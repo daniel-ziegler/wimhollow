@@ -10,7 +10,7 @@ import { teach } from '../src/rules/features/teaching';
 import { RECIPES, recipesOf } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { isPatch, needsPendant } from '../src/rules/patchwork';
-import { FROM_PARTS, LATE } from '../src/rules/teaches';
+import { FROM_PARTS, LATE, NOT_YET } from '../src/rules/teaches';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
@@ -82,7 +82,7 @@ it('teaches every patch after the trail', () => {
   for (const { id } of gardens) w.solve(id);
   for (const place of w.adventure.thingsOf('cairns')) w.adventure.change(place, { solved: true });
   for (const place of CAIRN_PLACE_IDS) for (const puzzle of puzzlesAt(place)) teach(w.adventure, puzzle);
-  const left = () => recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && !w.adventure.knows(id) && ![...Object.values(FROM_PARTS).flat(), ...LATE].includes(id));
+  const left = () => recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && !w.adventure.knows(id) && ![...Object.values(FROM_PARTS).flat(), ...LATE, ...NOT_YET].includes(id));
   // Those that need energy come with the first pendant, also when no puzzle is left.
   expect(left().filter(id => !needsPendant(RECIPES[id].makes))).toEqual([]); expect(left()).toContain('firecracker');
   w.adventure.give(w.ada, { ember: 1 }); w.wait(1000);

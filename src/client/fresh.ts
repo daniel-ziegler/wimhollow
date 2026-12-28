@@ -10,7 +10,7 @@ export interface Fresh {
   /** What to do and to look at, in a sentence or two. PRESS becomes "Right click", or on a phone "Press the round button with your weapon". */
   line: string;
   /** Weapon, -, pendant and boots, then patches, as "Copy this setup" writes them. The dash is where off-hands were. */
-  feel: string; fight: FeelFoes | `${ImpKind | 'seamantis' | 'bellwether'}${string}`; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt';
+  feel: string; fight: FeelFoes | `${ImpKind | 'seamantis' | 'bellwether'}${string}`; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt' | /** One of them runs around. */ 'runs';
   /** What "Mix anything" begins with: a material and an element, as `mix` in the address. */
   mix?: string;
   /** Not needed any more: the whole page has the newer gear. Only here so that lines written before that still fit. */
@@ -36,6 +36,7 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'helping-hand', name: 'New patch: a staff that heals friends too', line: 'Hold left click and point at a hurt friend: the beam heals. Point at an enemy and it hurts, 35% less than before. One friend stands and one runs around. At the right, under Gear, try the Silver Wand and the Silver Staff too.', feel: 'bloom_staff,-,yellow_pendant,leather_boots,way.helping_hand', fight: 'imp*3,still', ally: 'runs', sews: true, sliders: 'helping_hand', tests: 'running', said: 'This gear can now target allies' },
   { id: 'held-on', name: 'Holding a click: it goes on after a dash', line: 'Hold left click and dash without letting go. The beam is back as the dash ends, and every other weapon goes on as soon too. A charge or a shield on right click also comes back after a dash or the map, as long as you hold it. Let go in the dash, and you stop.', feel: 'bloom_staff,-,yellow_pendant,leather_boots', fight: 'apart', tests: 'done', said: 'With staff when I hold left click, then dash, and never let go of left click it stops shooting. It should just continue shooting right after the dash ends, like immediately' },
   { id: 'remade-2', name: 'Enemies: new Moletain, Oompaw and Grumblehive', line: 'The Grumpeak slaps up stones and then charges under the ground: lure it into its own stones. The Blarebell is wide open just before its blast: a blow into the flower stuffs it. The Grumblehive throws three times, and a heavy blow while it swells glues its friends to the ground. Fight each one alone, then with others. What is still missing to make them fun?', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'moletain', remade: true, tests: 'running' },
   { id: 'remade', name: 'Enemies: new Thistle cub and Fleecer', line: 'The Thistlurk is a flower that creeps up while you look away: turn around in time and it gets a fright. The Woolgather makes two quick stitches and a long one, and then its needles are stuck. Switch to today’s versions and move their sliders under Enemies. What is still missing to make them fun?', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'cub,fleecer', remade: true, tests: 'running' },

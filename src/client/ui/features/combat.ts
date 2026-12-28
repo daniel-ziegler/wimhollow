@@ -15,6 +15,10 @@ import { DamageNumbers } from './damage';
 import { damagePage } from './damage-try';
 import { Hearts } from './hearts';
 import { LowHealth } from './low-health';
+import { boardNow } from './patchwork';
+import { work } from '../../../rules/patchwork';
+import { HELPING } from '../../../rules/helping';
+import { knobsFor } from '../../tune';
 import { pullSliders } from './pull-sliders';
 import { aimed, clickless, DEV, keyAim, side, type StartScreen } from './screen';
 
@@ -22,6 +26,10 @@ import { aimed, clickless, DEV, keyAim, side, type StartScreen } from './screen'
 const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
 /** Whoever still presses after so many milliseconds is holding, and not just clicking. */
 const HOLD = 250;
+
+/** Sliders for the Helping Hand on the page for trying fights. */
+knobsFor('helping_hand', 'Helping Hand', HELPING, { weaker: ['Less damage to enemies', 0, 0.8], alone: ['Alone: this part of the healing', 0, 1], near: ['A friend counts as near up to, tiles', 2, 20], life: ['With Life: how many times the healing', 1, 3], aims: ['Beam: how much it prefers a hurt friend, tiles', 0, 3], wide: ['Silver Staff: extra reach for friends, tiles', 0, 2], twirl: ['Silver Staff: last hit heals', 0, 40] });
+knobsFor('helping_hand', 'Silver Staff: what its bolt heals', HELPING.bolt as unknown as Record<string, number>, { 0: ['A quick press', 0, 30], 1: ['A full charge', 0, 50] });
 
 export const combat: StartScreen = app => {
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
@@ -63,9 +71,12 @@ export const combat: StartScreen = app => {
   /** What you punched with last, which says where the next punch aims. */
   let using = '';
   const aim = () => (using === 'mouse' ? aimed(app) : using === 'Period' ? keyAim(app) : null);
+  /** Whether your weapon heals friends: with Life, or with a Helping Hand on the patchwork. */
+  let laid: ReturnType<typeof boardNow> = null, helps = false;
+  const mends = () => { const board = boardNow(); if (board !== laid) { laid = board; helps = !!board && !!work(board).cores.weapon?.friends; } return helps || elementsOf(app.game).edges.get(app.game.you) === 'life'; };
   fight.points = () => {
     fight.over = using === 'mouse' || (using === 'Period' && app.game.face !== null) ? app.foe?.id ?? null : null;
-    const onto = fight.channel ? fight.turnBeam(elementsOf(app.game).edges.get(app.game.you) === 'life' && app.pointedAt !== app.game.you ? app.pointedAt : null) : null; if (onto) app.ask('healing', onto);
+    const onto = fight.channel ? fight.turnBeam(mends() && app.pointedAt !== app.game.you ? app.pointedAt : null) : null; if (onto) app.ask('healing', onto);
   };
   menu.ways.sound = sounds;
   hud.prepend(low.element, hurt); hud.append(hearts.element, punch); if (DEV) side().append(...pullSliders(fight));
@@ -122,7 +133,7 @@ export const combat: StartScreen = app => {
       const to = fight.follow(now, aim()); if (to) app.ask('bow', to);
       const turned = fight.steer(now, aim(), using === 'mouse' || using === 'Period' ? hand : null, held.size > 0); if (turned) app.ask('combat', turned);
       go(now, aim());
-      const word = fight.weapon === 'fists' ? 'Punch' : kinOf(fight.weapon) === 'bloom_staff' ? elementsOf(app.game).edges.get(app.game.you) === 'life' ? 'Heal' : 'Shoot' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
+      const word = fight.weapon === 'fists' ? 'Punch' : kinOf(fight.weapon) === 'bloom_staff' ? mends() ? 'Heal' : 'Shoot' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
       if (punch.textContent !== word) punch.textContent = word;
       for (const h of fight.happened) {
         // You hear yourself wake up only once Wim's light lifts you.

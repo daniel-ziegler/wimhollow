@@ -11,7 +11,7 @@ import { enemiesNear, flurry, isDown, special, STRUCK, SWUNG, WARDS, WEAPONS, we
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
-import { heal, HEALED, mendsWith } from './healing';
+import { heal, HEALED, livens, mendsWith } from './healing';
 import type { Imp } from './imps';
 
 /** Distances in tiles, times in milliseconds. stops: how much room the leap leaves to the enemy it stops at. homes: how far it bends to one, in radians. steps: which part of the way each step of it goes. */
@@ -160,8 +160,8 @@ const light: Ability = {
     around(adventure, player, piece, player, wide, true, who => ({ dir: wayTo(player, who), push: push * (1.25 - 0.5 * Math.min(1, gap(who, player) / wide)) }));
     if (!mendsWith(piece)) return;
     for (const friend of adventure.players.values()) {
-      if (isDown(adventure, friend) || gap(friend, player) > wide) continue;
-      const much = heal(adventure, player, friend, (friend === player ? BURST.self : BURST.heals) * might(adventure, player, piece), 'staff', piece);
+      if (isDown(adventure, friend) || gap(friend, player) > wide || (friend === player && !livens(piece))) continue;
+      const much = heal(adventure, player, friend, (friend === player ? BURST.self : BURST.heals) * might(adventure, player, piece) * (piece.friends ?? 1), 'staff', piece);
       if (friend !== player) for (const heard of HEALED) heard(adventure, { player, friend, much, pulse: lastOf('cloud_staff') });
     }
   }),
