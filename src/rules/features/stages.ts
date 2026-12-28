@@ -29,6 +29,7 @@ import { lay } from './patchwork';
 import { allFences, fenceText, holds } from './puzzle-board';
 import { gardensOf, placeOfGarden, puzzlesAt, stepsAt, type CairnPlace } from './puzzle-places';
 import { AT_TABLET, fromRuin, ruinOf } from './ruin';
+import { nearlyBeaten } from './toad';
 import { traderSpot } from './trader';
 import { wim } from './wim';
 
@@ -59,6 +60,8 @@ export interface Stage {
   readonly solves?: readonly string[]; readonly stacks?: readonly CairnPlace[];
   /** `just`: right after it, so it isn't back yet. */
   readonly beats?: Win; readonly just?: true;
+  /** It begins with the last blow, and the game does the rest as always: the fall, the prizes and what comes after. What it brings stands in `gets` for the later stages. */
+  readonly falls?: true;
   /** How far on the way to the ruined market. Only on land that has it. */
   readonly market?: MarketStage;
   /** xp: on top of what the level takes. */
@@ -95,7 +98,7 @@ export const STAGES: readonly Stage[] = [
     gets: { waking_coal: 1, wind_patch: 1 }, sewn: { pockets: [[3, 3], [4, 3], [1, 2]], patches: [['ladybird', 3, 2, 0], ['fire_patch', 3, 3, 2], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]] },
     bag: { birch_wood: 8, branch: 16, stone: 12, reed: 6, thistle_tuft: 6, glow_gem: 6, amber: 4, glowcap: 8, beeswax: 2, bark_curl: 2, starberry: 4 },
   },
-  { id: 'after-wartlock', name: 'After the Wartlock', about: 'Choose an outfit, and try your new pendant', at: a => below(boss(a), 9), beats: 'wartlock', just: true, xp: 160, gets: { ember: 1, blue_pendant: 1 }, wears: { pendant: 'blue_pendant' } },
+  { id: 'after-wartlock', name: 'After the Wartlock', about: 'See it fall, then choose an outfit', at: a => below(boss(a), 4.5), beats: 'wartlock', falls: true, xp: 160, gets: { ember: 1, blue_pendant: 1 }, wears: { pendant: 'blue_pendant' } },
 
   {
     id: 'canoe', part: 'Down the river', name: 'The canoe', about: 'Put it on the river and ride to the beach', at: a => besideRiver(a.land.map), level: 5, xp: 90,
@@ -165,14 +168,15 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   const stage = STAGES.find(s => s.id === id);
   // The very beginning is the game as it is.
   if (!stage || stage === STAGES[0]) return;
-  const all = upTo(id), { land } = adventure, key = adventure.key(player), won = (boss: Win) => all.beaten.includes(boss), shrines = ['forest1', 'forest2', 'hollow1', 'forest3', 'hollow2', 'mountain3', 'hollow3', 'mountain1'];
+  // Before the last blow they have what they came with.
+  const all = upTo(stage.falls ? STAGES[STAGES.indexOf(stage) - 1]!.id : id), { land } = adventure, key = adventure.key(player), won = (boss: Win) => all.beaten.includes(boss), shrines = ['forest1', 'forest2', 'hollow1', 'forest3', 'hollow2', 'mountain3', 'hollow3', 'mountain1'];
   adventure.remember(`levels:xp:${key}`, xpUpTo(all.level) + all.xp);
   adventure.remember(`levels:shrines:${key}`, shrines.slice(0, all.level - 1));
   noFirstBench(adventure, player);
   if (at(all.step) > at('tablet')) giveGoals(adventure, player);
 
   // Whoever is just beaten is back after a few minutes, as in the game. The rules would put them there at their first step.
-  if (stage.just) adventure.remember(stage.beats === 'wartlock' ? 'toad:back' : backAt(stage.beats as BossKind), adventure.now + 5 * 60_000);
+  if (stage.just) adventure.remember(backAt(stage.beats as BossKind), adventure.now + 5 * 60_000);
   // The rules have to see the first trail before it ends, or they put up no shrines.
   wait(300);
 
@@ -198,11 +202,10 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   for (const [item, before] of [['workbench', 'bench'], ['planter', 'planter'], ['gem_seed', 'seed'], ['storage_chest', 'chest']] as const) if (at(all.step) > at(before)) hasPlaced(adventure, player, item);
   buildCamp(adventure, all.step);
   if (won('wartlock')) {
-    const now = stage.just === true && stage.beats === 'wartlock';
     // Won long ago, so that nobody is shown the light for the mist again.
-    if (!now) adventure.remember(`ending:${key}`, 'seen');
+    adventure.remember(`ending:${key}`, 'seen');
     finish(adventure, player);
-    if (!now) outfits.ask!(adventure, player, { choose: 'forest_warden' });
+    outfits.ask!(adventure, player, { choose: 'forest_warden' });
   }
   if (all.market && land.map.market) {
     adventure.remember(`market:${key}`, all.market);
@@ -232,6 +235,9 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   const spot = stage.at?.(adventure);
   if (spot) { const free = land.nearestFree(spot.x, spot.z); adventure.clearGround(free.x, free.z); adventure.moveTo(player, free.x, free.z); }
   wait(500);
+  if (stage.falls) nearlyBeaten(adventure, player);
 }
+/** Whether a stage begins with the last blow to the Wartlock. */
+export const beginsWithFall = (id: string) => STAGES.find(s => s.id === id)?.falls === true;
 /** The three puzzles of the first trail. */
 const TRAIL: readonly string[] = ['dawn', 'pen', 'glen'];
