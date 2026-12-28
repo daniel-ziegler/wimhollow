@@ -63,7 +63,7 @@ export const cooking: StartScreen = app => {
   const seasons = () => mix.length === POT && step() >= SEASONS_FROM && !dudNow();
   const dudNow = () => mix.length === POT && book.tried.includes(mixKey(mix.map(plainPart)));
   /** What goes into the pot as it is shown: once the oven is there, whole dishes that you have are on the shelf too. */
-  const shelfNow = (): (Part | SpiceId)[] => seasons() ? [...SPICE_IDS].sort((a, b) => Number(!game.bag[a]) - Number(!game.bag[b])) : [...INGREDIENTS, ...(can(step(), 'oven') ? PLATTERS.filter(id => (game.bag[id] ?? 0) > 0) : [])];
+  const shelfNow = (): (Part | SpiceId)[] => seasons() ? [...SPICE_IDS].sort((a, b) => Number(!game.bag[a]) - Number(!game.bag[b])) : [...INGREDIENTS.filter(id => id !== 'starlit_fruit' || (game.bag[id] ?? 0) > 0), ...(can(step(), 'oven') ? PLATTERS.filter(id => (game.bag[id] ?? 0) > 0) : [])];
   const full = () => mix.length === POT && !seasons();
   const drawn = new Map<HTMLElement, string>(), put = (where: HTMLElement, html: string) => { if (drawn.get(where) !== html) { drawn.set(where, html); where.innerHTML = html; } };
   const enough = (id: DishId) => holds(game.bag, mixOf(id));

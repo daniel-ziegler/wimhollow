@@ -7,6 +7,7 @@ import { cropFrom, cropInfo, lovesShade, CROP_IDS, PAILS, type PailId, SICKLES, 
 import { POT } from '../../rules/dishes';
 import { BUFFS, FOODS, GLOWS, healsInAll, isFood, NIGHT_CRITS, type BuffId, type Buffs, type FoodId } from '../../rules/food';
 import { BOW } from '../../rules/features/bow';
+import { STARS } from '../../rules/features/stars';
 import type { SlotBuild } from '../../rules/features/build';
 import { isWeapon, moveIn, WEAPONS, type Weapon, type WeaponName } from '../../rules/features/combat';
 import { DROPS, RARE_DROPS, TROPHIES } from '../../rules/features/drops';
@@ -228,6 +229,7 @@ export function buffEffects(id: BuffId, power: number, lasts?: number): Effect[]
       case 'rages': return [{ when: 'low', does: stat('damage', power) }];
       case 'quick': return [{ does: stat('attack', power) }];
       case 'dash': return [{ does: stat('dash', -power) }];
+      case 'stars': return [{ does: { k: 'stars', many: power, damage: STARS.damage, back: STARS.back } }];
       case 'steady': return [{ does: { k: 'firm' } }, ...(power > 1 ? [{ does: { k: 'sure' } } satisfies Effect] : [])];
     }
   };
