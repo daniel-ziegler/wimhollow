@@ -12,6 +12,7 @@ import { isSpared } from './chatting';
 import { dropsFor } from './drops';
 import type { Feature } from './feature';
 import { FINALE, finalePower, finaleReach, nextFinale, whirlOf, whirls, WINDS } from './finale';
+import { intoOf } from './way-numbers';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { GRUDGE, grudgesOf, type Mind } from './grudges';
@@ -108,7 +109,7 @@ export const WEAPONS = {
     { time: 225, contact: 104, damage: 5.5, stagger: 4, push: 1, pull: 0.1 },
     { time: 235, contact: 98, damage: 5.5, stagger: 4, push: 1, pull: 0.1 },
     { time: 780, contact: 370, damage: 17, stagger: 22, push: 5.5, pull: 0.45, reach: 2.3, line: 0.55, charges: true },
-  ], special: { time: 360, contact: 130, damage: 10, stagger: 6, push: 1.5, pull: 0.1, reach: 5.5, charges: true, afar: true } },
+  ], special: { time: 380, contact: 150, damage: 10, stagger: 6, push: 1.5, pull: 0.1, reach: 5.5, charges: true, afar: true } },
   /** Up from one side and up from the other, nearly all around, but for right behind, and then down in front with everything they have. The one before the last pushes only a little, so that whoever it hit still stands where the last comes down. The special spins with it, see twirl.ts: its numbers are for one cut of each turn, and its time is for all turns together. */
   frostfang: { reach: 2.2, arc: 2.1, most: 10, hearts: 0, from: 5.2, moves: [
     { time: 640, contact: 320, damage: 16, stagger: 12, push: 2.4, pull: 0.35, charges: true },
@@ -273,8 +274,8 @@ export const STRUCK: ((adventure: Adventure, struck: Struck) => void)[] = [];
 export const WARDS: ((adventure: Adventure, player: Player) => boolean)[] = [];
 /** Whoever has thrown their weapon, and can't swing until it is back. */
 export const EMPTY_HANDED = new WeakSet<Player>();
-/** What a weapon does that isn't a blow, called when its attack begins. at: where the mouse points, or null without one. quick: 1.2 is 20% quicker. move: which one of its combo. */
-export const CASTS: { [W in WeaponName]?: (adventure: Adventure, player: Player, at: { x: number; z: number } | null, quick: number, dir: number, move: number) => void } = {};
+/** What a weapon does that isn't a blow, called when its attack begins. at: where the mouse points, or null without one. quick: 1.2 is 20% quicker. move: which one of its combo. into: so much of the movement is over already, see OPENER. */
+export const CASTS: { [W in WeaponName]?: (adventure: Adventure, player: Player, at: { x: number; z: number } | null, quick: number, dir: number, move: number, into: number) => void } = {};
 /** Moves that throw the weapon itself, called as it leaves the hand. */
 export const HURLS: { [W in WeaponName]?: (adventure: Adventure, player: Player, dir: number, blow: Blow, move: number) => void } = {};
 /** Catches what they threw if it is nearly back, because messages arrive unevenly. Returns whether they have it. */
@@ -497,8 +498,8 @@ class Fight {
     hero.move = -1; hero.free = Math.min(hero.free, now); hero.again = Math.min(hero.again, now); this.settle(hero); hero.flurry = []; hero.leaps = now + DASHED;
   }
 
-  /** first: they pressed too late for the combo to go on, see `hurry`. on: it goes on after a dash, see Kept. pull: how far the swing will have taken them once it lands, along x and z. Those steps are still on their way. */
-  punch(player: Player, dir: number, seen: number, pull: readonly [number, number] = [0, 0], at: { x: number; z: number } | null = null, first = false, leaps = false, answers = false, on = false) {
+  /** first: they pressed too late for the combo to go on, see `hurry`. on: it goes on after a dash, see Kept. flows: they pressed while they still dashed, see OPENER in way-numbers.ts. pull: how far the swing will have taken them once it lands, along x and z. Those steps are still on their way. */
+  punch(player: Player, dir: number, seen: number, pull: readonly [number, number] = [0, 0], at: { x: number; z: number } | null = null, first = false, leaps = false, answers = false, on = false, flows = false) {
     const { adventure } = this, { now } = adventure, hero = this.hero(player), name = weaponOf(wornBy(adventure, player)), weapon: Weapon = WEAPONS[name];
     if (leaps && !hero.ahead && adventure.dashComes(player)) { this.breaksOff(player, hero, now); hero.ahead = true; }
     const out = leaps && now < hero.leaps;
@@ -513,19 +514,19 @@ class Fight {
     const guards = !raised ? 1 : slot !== 'weapon' ? GUARD.swings : answer || now > hero.free + GUARD.calm - 100 ? GUARD.out : 1;
     this.settle(hero);
     hero.move = next; hero.finale = finale; hero.kept = null;
-    const move = moveIn(name, next, finale, finale < hero.finales), quick = hero.quick * guards * (out ? FROM_DASH.quick : 1), begins = Math.max(now, hero.free, next || finale ? 0 : hero.again);
+    const move = moveIn(name, next, finale, finale < hero.finales), into = opens && flows && name !== 'bloom_staff' ? intoOf(move) : 0, quick = hero.quick * guards * (out ? FROM_DASH.quick : 1), begins = Math.max(now, hero.free, next || finale ? 0 : hero.again);
     hero.leaps = 0;
-    hero.pace = quick; hero.free = begins + move.time / quick; hero.again = begins + Math.max(move.time, weapon.pause ?? 0) / quick; hero.cut = false;
+    hero.pace = quick; hero.free = begins + (move.time - into) / quick; hero.again = begins + (Math.max(move.time, weapon.pause ?? 0) - into) / quick; hero.cut = false;
     hero.look = { dir, x: player.x, z: player.z };
     this.fights(hero);
-    adventure.news('combat', { swing: player.id, dir: round(dir), move: hero.move, weapon: name, ...(quick !== 1 && { quick: round(quick) }), ...(finale && { finale }) });
+    adventure.news('combat', { swing: player.id, dir: round(dir), move: hero.move, weapon: name, ...(quick !== 1 && { quick: round(quick) }), ...(finale && { finale }), ...(into && { into }) });
     const cast = CASTS[name];
-    if (cast) cast(adventure, player, at, quick, dir, hero.move);
+    if (cast) cast(adventure, player, at, quick, dir, hero.move, into);
     else {
       const fair = Math.hypot(...pull) <= move.pull * MOST_PULL + STRETCH, to = fair ? [player.pulled[0] + pull[0], player.pulled[1] + pull[1]] as const : player.pulled;
       if (move.charges) {
         const blade = bladeOf(name, next);
-        hero.blow = { at: now + move.contact / quick, dir, seen: seen + move.contact / quick, weapon, move, to: [...to], ...(blade && { sweep: { blade, ...sweepTime(blade, move.arc ?? weapon.arc), was: -Infinity, quick, met: new Map(), swing: null, stood: null } }) };
+        hero.blow = { at: now + (move.contact - into) / quick, dir, seen: seen + (move.contact - into) / quick, weapon, move, to: [...to], ...(blade && { sweep: { blade, ...sweepTime(blade, move.arc ?? weapon.arc), was: -Infinity, quick, met: new Map(), swing: null, stood: null } }) };
       }
       else this.strike(player, dir, seen, weapon, move, this.by(player, to, out ? adventure.dashEnds(player) : player));
     }
@@ -878,11 +879,11 @@ export const enemiesNear = (adventure: Adventure, at: { x: number; z: number }, 
 export const combat: Feature = {
   step(adventure) { fightIn(adventure).step(); },
   joined(adventure, player) { fightIn(adventure).joined(player); },
-  ask(adventure, player, { punch, seen, pull, at, first, leaps, answers, on, aim: turned }) {
+  ask(adventure, player, { punch, seen, pull, at, first, leaps, answers, on, flows, aim: turned }) {
     if (typeof turned === 'number' && Number.isFinite(turned)) { fightIn(adventure).turnTo(player, wrap(turned)); return; }
     if (typeof punch !== 'number' || !Number.isFinite(punch) || typeof seen !== 'number' || !Number.isFinite(seen)) return;
     const far = Array.isArray(pull) && pull.length === 2 && pull.every(n => typeof n === 'number' && Number.isFinite(n)) ? [pull[0] as number, pull[1] as number] as const : undefined;
     const aim = Array.isArray(at) && at.length === 2 && at.every(n => typeof n === 'number' && Number.isFinite(n)) ? { x: at[0] as number, z: at[1] as number } : null;
-    fightIn(adventure).punch(player, wrap(punch), seen, far, aim, first === true, leaps === true, answers === true, on === true);
+    fightIn(adventure).punch(player, wrap(punch), seen, far, aim, first === true, leaps === true, answers === true, on === true, flows === true);
   },
 };

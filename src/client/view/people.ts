@@ -14,6 +14,7 @@ import type { ItemId } from '../../rules/items';
 import { leansOf } from './features/bow-pose';
 import { CALM_WALK, GAITS, gaits } from './moves/gait';
 import { spotting, steadies } from './moves/head';
+import { isSheathed, LETS_GO, overHead, smooth } from './moves/sheath';
 import type { Blade, More, Person, Pose } from '../game';
 import { shieldOnArm, straps } from './acorn-shield';
 import { bent, Cloth } from './cloth';
@@ -110,8 +111,8 @@ export const tipOf = (weapon: string) => (weapon === 'storm_staff' ? 1 : kinOf(w
 const HIGHER = 0.2, LOWER = 0.23;
 /** The Silver Staff is held around its middle. */
 const MIDDLE = 0.45, APART = 0.36;
-/** The Silver Spear slides through the hand in front, which holds it somewhere between these two places up the shaft from the other hand, in tiles. It stays near `front`: ahead of the belly, in the figure's own units, whichever way the body has turned. */
-const SLIDES = { from: 0.13, to: 0.62, front: new THREE.Vector3(-5, 15, 11) } as const;
+/** The Silver Spear slides through the hand in front, which holds it somewhere between these two places up the shaft from the other hand, in tiles. It stays near `front`: ahead of the belly, in the figure's own units, whichever way the body has turned, and up to `across` further over when the shaft points to the other side. */
+const SLIDES = { from: 0.13, to: 0.62, front: new THREE.Vector3(-5, 15, 11), across: 8 } as const;
 const longGrip = (item: ItemId) => (item === 'storm_staff' ? MIDDLE : HIGHER);
 /** How far above the ground anything worn or held stays, in the figure's own units, and how far it may be tipped for that. Blows into the ground go where they go. */
 const CLEAR = { high: 1.5, most: 2 } as const;
@@ -195,7 +196,7 @@ function reach({ yaw, elev, wrist, roll, far, straight = 0, hands, slide = 0 }: 
 const sides = new WeakMap<object, THREE.Quaternion>();
 /** Turns `to` back toward `from` for as much as is missing of `much`. It keeps to the way around that it began with: where it should go moves meanwhile, and the shorter way would change sides in the middle, which looks like a jump. */
 function turnedOn(to: THREE.Quaternion, from: THREE.Quaternion, much: number, who: object) {
-  let was = sides.get(who); if (!was) sides.set(who, was = new THREE.Quaternion());
+  let was = sides.get(who); if (!was) sides.set(who, was = from.clone());
   const near = much < 0.05 ? from : was; if (to.dot(near) < 0) to.set(-to.x, -to.y, -to.z, -to.w);
   was.copy(to);
   const all = Math.acos(Math.max(-1, Math.min(1, to.dot(from)))), sin = Math.sin(all), a = sin < 1e-3 ? 1 - much : Math.sin((1 - much) * all) / sin, b = sin < 1e-3 ? much : Math.sin(much * all) / sin;
@@ -804,17 +805,22 @@ export class PeopleView {
         thing.joint.position.sub(parts.armL.position).applyQuaternion(fold).add(parts.armL.position);
         thing.joint.quaternion.premultiply(aim.identity().slerp(fold, WRIST));
       }
+      // Each time it is put away it takes the short way up, whatever way it came out.
+      if (drawn >= 1 && isSheathed(thing.item)) sides.delete(thing.joint);
       if (drawn < 1 && thing.string.length) overShoulder(thing.joint, worn!, parts.armL, usual, drawn);
       else if (drawn < 1) {
         // On its way between the back and the hand: over the shoulder, with the arm reaching for the grip.
         const { position: at, quaternion: way } = thing.joint;
         const over = drawn * drawn * (3 - 2 * drawn); // it sets off and arrives softly
-        at.lerpVectors(worn!.at, away.copy(at), over); at.y += Math.sin(over * Math.PI) * 9; at.x -= Math.sin(over * Math.PI) * 9;
-        turnedOn(way, worn!.turn, over, thing.joint);
+        if (isSheathed(thing.item)) overHead(thing.joint, worn!, drawn, turnedOn);
+        else {
+          at.lerpVectors(worn!.at, away.copy(at), over); at.y += Math.sin(over * Math.PI) * 9; at.x -= Math.sin(over * Math.PI) * 9;
+          turnedOn(way, worn!.turn, over, thing.joint);
+        }
         const to = away.copy(at).sub(parts.armL.position), long = Math.min(1.7, Math.max(0.8, to.length() / 9.1));
         parts.armL.scale.set(1.08, long, 1.08);
         aim.setFromUnitVectors(fold3.set(-0.43, -8.4 * long, 3.67).normalize(), to.normalize());
-        parts.armL.quaternion.copy(usual).slerp(aim, Math.min(1, drawn * 2.8)); // any faster and it is at the grip within one picture
+        parts.armL.quaternion.copy(usual).slerp(aim, isSheathed(thing.item) ? smooth(drawn / LETS_GO) : Math.min(1, drawn * 2.8)); // any faster and it is at the grip within one picture
       }
       // Before the other hand takes hold. The steps aren't known yet, so it stays a little higher.
       if (!held?.lie && (kinOf(thing.item) === 'greatsword' || thing.item === 'edelweiss_spear')) clears(up, thing.joint, thing.shape, slide / SIZE, (1 - (held?.strikes ?? 0)) * inHand(drawn), CLEAR.high + 1, hop - drop);
@@ -826,7 +832,7 @@ export class PeopleView {
         holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? Math.min(0.86, slide + APART * (1 - 0.85 * over)) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), holds, folds, 1.75 + 1.2 * over);
       }
       if (thing.item === 'edelweiss_spear' && holds > 0) {
-        const shaft = away.set(0, 1, 0).applyQuaternion(thing.joint.quaternion), front = fold3.copy(SLIDES.front).applyQuaternion(fold.copy(up.quaternion).invert());
+        const shaft = away.set(0, 1, 0).applyQuaternion(thing.joint.quaternion), front = fold3.copy(SLIDES.front).setX(SLIDES.front.x + SLIDES.across * smooth(yaw / 0.8)).applyQuaternion(fold.copy(up.quaternion).invert());
         const far = Math.min(SLIDES.to, Math.max(SLIDES.from, front.sub(thing.joint.position).dot(shaft) * SIZE)) / SIZE;
         holdOn(parts.armR, shaft.multiplyScalar(far).add(thing.joint.position), holds, folds, 2);
       }
