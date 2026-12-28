@@ -89,12 +89,12 @@ export class Grudges {
   }
 
   /** Makes these enemies go for someone at once. */
-  taunt(player: Player, foes: Iterable<number>) {
+  taunt(player: Player, foes: Iterable<number>, ms: number = TAUNT.lasts) {
     const { now } = this.adventure;
     for (const foe of foes) {
       this.add(player, foe, GRUDGE.taunt);
       const grudge = this.of(foe);
-      grudge.taunts = [...grudge.taunts.filter(t => t.until > now && t.who !== player.id), { who: player.id, until: now + TAUNT.lasts }];
+      grudge.taunts = [...grudge.taunts.filter(t => t.until > now && t.who !== player.id), { who: player.id, until: now + ms }];
     }
   }
 

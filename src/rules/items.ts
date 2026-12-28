@@ -8,6 +8,7 @@ export type Group = keyof typeof GROUPS;
 export const WEAR = { weapon: 'Main hand', offhand: 'Off-hand', boots: 'Boots', pendant: 'Pendant' } as const;
 export type WearSlot = keyof typeof WEAR;
 export const WEAR_SLOTS = Object.keys(WEAR) as WearSlot[];
+export const isWearSlot = (value: unknown): value is WearSlot => WEAR_SLOTS.some(slot => slot === value);
 /** The slots of a world. Only worlds with gear have an off-hand. */
 export const slotsOf = (gear: boolean) => WEAR_SLOTS.filter(slot => gear || slot !== 'offhand');
 export type Worn = Readonly<Record<WearSlot, ItemId | null>>;
@@ -15,6 +16,10 @@ export const NOTHING_WORN: Worn = { weapon: null, offhand: null, boots: null, pe
 /** What the ability of a slot belongs to. For a weapon that takes both hands, the off-hand's button is its own. */
 export const heldIn = (worn: Worn, slot: WearSlot): ItemId | null => worn[slot] ?? (slot === 'offhand' && takesBoth(worn.weapon) ? worn.weapon : null);
 export const takesBoth = (item: ItemId | null): boolean => item !== null && itemInfo(item).both === true;
+export const isBow = (item: ItemId | null): boolean => item !== null && itemInfo(item).bow === true;
+export const isQuiver = (item: ItemId | null): boolean => item !== null && itemInfo(item).arrows === true;
+/** Whether they hold a bow without a quiver, so that it doesn't shoot. Tobias asked for that. */
+export const lacksQuiver = ({ weapon, offhand }: Worn): boolean => isBow(weapon) && !isQuiver(offhand);
 /** How often someone can dash. recharge: milliseconds until a dash is back. pace: 1.05 is walking 5% faster. */
 export interface Dashing { charges: number; recharge: number; pace?: number }
 export interface ItemInfo {
@@ -27,6 +32,10 @@ export interface ItemInfo {
   wear?: WearSlot;
   /** For a main hand that takes both hands: nothing fits in the off-hand beside it, and its ability belongs to it. */
   both?: true;
+  /** For a bow: it only shoots with a quiver in the off-hand. */
+  bow?: true;
+  /** For an off-hand that a bow takes its arrows from. It has no ability of its own. */
+  arrows?: true;
   /** For boots: the dash they give. */
   dash?: Dashing;
   /** Everyone has their own, so nobody can put it down. */
@@ -54,7 +63,7 @@ export const ITEMS = {
   fire_pendant: { name: 'Fire Pendant', group: 'weapons', wear: 'pendant' },
   /** What you build with. It has no `use` word, because building.ts decides how you choose a wall, floor or door. */
   builders_wand: { name: 'Builder’s Wand', group: 'tools' },
-  thorn_sword: { name: 'Thistle Sword', group: 'weapons', wear: 'weapon' },
+  thorn_sword: { name: 'Wooden Sword', group: 'weapons', wear: 'weapon' },
   leather_boots: { name: 'Leather Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 4000 } },
   /** Placed on the ground, where it becomes the thing `workbench`. */
   workbench: { name: 'Workbench', group: 'tools', use: 'Place' },

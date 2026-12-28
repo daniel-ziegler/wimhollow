@@ -1,7 +1,10 @@
 // How the Moletain looks and moves: a stout mole with a star for a nose, huge pale hands, and a small snowy mountain on its back. From the concept art.
 import * as THREE from 'three';
 import type { Core } from './cores';
+import type { Spots } from './rank-looks';
 import { DIG, isUnder, MOLETAIN } from '../../../rules/features/kinds/moletain';
+import { reactsOf } from '../../../rules/features/reacts';
+import { whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { even, petal, spot, type Egg } from '../face';
 import { COLORS } from '../palette';
@@ -81,9 +84,15 @@ export class MoletainFigure extends Beast {
     this.clods = Array.from({ length: CLODS }, () => this.add(s.clod, this.group));
   }
 
+  /** Where its tier and traits show. */
+  get spots(): Spots[] {
+    const { flash, head } = this;
+    return [{ flash, size: 1.5, head: { on: head, at: [0, 0.27, -0.03], wide: 0.23 }, brow: { on: head, at: [0.185, 0.12, 0.32], turn: 0.5 }, neck: { on: head, at: [0, -0.02, -0.14], wide: 0.38, tip: 1.3 }, back: { on: head, at: [0, 0.16, -0.24], wide: 0.34 },
+      hands: this.arms.map((on, i) => ({ on, at: [i ? 0.13 : -0.13, -0.13, 0.74], way: [0, 0.1, 1] })) }];
+  }
   get core(): Core { return { on: this.beast, at: [0, 0.45, 0.05], wide: 0.76 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
-    const { state, t } = imp, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, under = isUnder(state), breath = Math.sin(time * 2.4);
+    const { state, t } = imp, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), under = isUnder(state), breath = Math.sin(time * 2.4);
     /** out: 0 with only the peak above the ground, 1 when all of it is out. lift: how far both arms are raised. */
     let out = under ? 0 : 1, lift = 0, pitch = -0.06, roll = 0, nod = breath * 0.03, look = 0, size = 1, hot = 0, squash = 1 + breath * 0.012, mood: keyof MoletainFigure['faces'] = 'calm', wiggle = 0.06, throws = 0;
     switch (state) {
@@ -96,12 +105,12 @@ export class MoletainFigure extends Beast {
       case 'tired': { const e = clamp(t / 300); nod = 0.08 * e + Math.sin(time * 6) * 0.045; pitch = 0.02; squash = 1 + Math.sin(time * 6) * 0.018; wiggle = 0.14; look = Math.sin(time * 1.7) * 0.12; break; }
       case 'dizzy': { const q = clamp(t / DIG.dizzy), e = 1 - smooth(clamp((q - 0.85) / 0.15)); out = Math.min(1.1, past(clamp(t / 260))); roll = Math.sin(time * 5) * 0.15 * e; pitch = Math.cos(time * 5) * 0.1 * e; look = Math.sin(time * 5) * 0.4 * e; lift = 0.5 * hump(t / 500); mood = 'ouch'; wiggle = 0.3; break; }
       case 'dive': { const q = clamp(t / DIG.dives); out = 1 - smooth(q) + 0.12 * hump(q * 2); pitch = 0.4 * hump(q); lift = 0.8 * hump(q); throws = q; break; }
-      case 'dead': { const q = clamp(t / 500); out = 1 + 0.35 * hump(q); roll = 0.5 * out3(q); lift = 1.3; mood = 'ouch'; size = 1 - smooth(clamp((t - 520) / 340)); break; }
+      case 'dead': { const q = clamp(t / 500); out = 1 + 0.35 * hump(q) * reacts.fling; roll = 0.5 * out3(q); lift = 1.3; mood = 'ouch'; size = 1 - smooth(clamp((t - 520) / 340)); break; }
       case 'sprout': size = past(clamp(t / MOLETAIN.sprout)); throws = 1; break;
     }
     const hit = sinceHit < 0.4 && state !== 'dead' ? Math.exp(-sinceHit * 9) : 0;
     // Only the rock was hit when it is down there, so nothing but that gives a little.
-    if (hit && !under) { squash *= 1 - 0.12 * hit * Math.cos(sinceHit * 26); nod -= 0.3 * hit; if (state === 'tired') mood = 'ouch'; }
+    if (hit && !under) { squash *= 1 - 0.12 * reacts.squash * hit * Math.cos(sinceHit * 26); nod -= 0.3 * reacts.bend * hit; if (state === 'tired') mood = 'ouch'; }
     this.dug += (out - this.dug) * Math.min(1, seconds * (state === 'slap' ? 40 : 22));
     const up = this.dug, shown = clamp(up);
     this.group.visible = size > 0.01; this.group.position.set(imp.x, 0, imp.z); this.group.rotation.y = imp.facing; this.group.scale.setScalar(SIZE * Math.max(0.01, size));
@@ -113,6 +122,6 @@ export class MoletainFigure extends Beast {
     this.arms.forEach((arm, i) => { const k = i ? 1 : -1; arm.rotation.set(-lift, k * (0.12 + lift * 0.12), k * lift * 0.12); });
     this.clods.forEach((clod, i) => { const q = (time * 2.1 + i / CLODS) % 1, a = i * 2.4 + Math.floor(time * 2.1 + i / CLODS); clod.visible = throws > 0.05; const far = 0.75 + q * 0.6; clod.position.set(Math.sin(a) * far, mix(0.4, 0.05, shown) + hump(q) * 0.6 * (0.4 + 0.6 * throws), Math.cos(a) * far); clod.rotation.set(q * 6, a, 0); clod.scale.setScalar(0.5 + 0.7 * hump(q)); });
     for (const [name, f] of Object.entries(this.faces)) f.visible = name === mood;
-    this.light(under ? 9 : sinceHit, hot);
+    this.light(under ? 0 : whiteAt(imp.kind, sinceHit), hot);
   }
 }

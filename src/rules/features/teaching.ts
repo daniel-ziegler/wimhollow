@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import { isRecipeId, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../items';
 import { isPatch } from '../patchwork';
-import { FIRST, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, TEACHES, WITH_NEEDLE } from '../teaches';
+import { COMES_WITH, FIRST, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, TEACHES, WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
 import { isPathOpen } from './ending';
 import type { Feature } from './feature';
@@ -32,7 +32,7 @@ function handOut(adventure: Adventure, player: Player) {
 }
 /** The recipes that are left for puzzles, without those that one certain puzzle or an item teaches. */
 const leftFor = (adventure: Adventure): RecipeId[] => {
-  const own: (RecipeId | undefined)[] = [...Object.values(ownOf(adventure)).map(t => t.recipe), ...Object.values(FROM_PARTS).flat(), ...(adventure.intro ? INTRO_KEEPS : [])];
+  const own: (RecipeId | undefined)[] = [...Object.values(ownOf(adventure)).map(t => t.recipe), ...Object.values(FROM_PARTS).flat(), ...Object.values(COMES_WITH), ...(adventure.intro ? INTRO_KEEPS : [])];
   return recipesOf(true).filter(id => !adventure.knows(id) && !own.includes(id) && (sews(adventure) || !isPatch(RECIPES[id].makes)));
 };
 /** Whether anyone in the group has ever had a needle. Before that, puzzles teach no patches. */
@@ -58,12 +58,19 @@ function pick(adventure: Adventure, all = false): RecipeId | undefined {
   const now = ready.filter(id => !LATE.includes(id)), from = isPathOpen(adventure) || (all && !now.length) ? (ready.length ? ready : left) : now;
   return from[Math.floor(adventure.random() * from.length)];
 }
+/** What a puzzle off the longer first trail brings each person right away: enough gem fruit for the wand or the sword. */
+const TREAT: ItemId = 'glow_gem', TREATS = 3;
+function treat(adventure: Adventure, puzzle: string) {
+  if (adventure.recall(`treat:${puzzle}`)) return;
+  adventure.remember(`treat:${puzzle}`, true);
+  for (const player of adventure.players.values()) { adventure.give(player, { [TREAT]: TREATS }); adventure.news('bag', { got: TREAT }, player); }
+}
 /** Call this when a puzzle is solved, in a world with gear. */
 export function teach(adventure: Adventure, puzzle: string) {
   if (isTaught(adventure, puzzle)) return;
   const own = ownOf(adventure)[puzzle]?.recipe, others = puzzlesLeft(adventure, puzzle);
   // On the longer first trail only its own puzzles teach something. What the others would have taught comes at its end (`step`).
-  if (!own && isIntro(adventure)) { waiting.add(adventure); return; }
+  if (!own && isIntro(adventure)) { waiting.add(adventure); treat(adventure, puzzle); return; }
   adventure.remember(note(puzzle), true);
   if (own && !adventure.knows(own)) adventure.learn(own);
   else if (!own || !isIntro(adventure)) {
@@ -102,6 +109,9 @@ export const teaching: Feature = {
   },
   joined: handOut,
   step(adventure) {
+    for (const [first, second] of Object.entries(COMES_WITH) as [RecipeId, RecipeId][]) if (adventure.knows(first) && !adventure.knows(second)) adventure.learn(second);
+    // A test link says itself which recipes people know.
+    if (adventure.land.map.empty) return;
     if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); teachSolved(adventure); }
     if (!caughtUp.has(adventure)) catchUp(adventure);
     if (!sews(adventure) && [...adventure.players.values()].some(p => adventure.bag(p).needle)) startSewing(adventure);

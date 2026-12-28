@@ -1,6 +1,6 @@
 // A clearing for trying weapons and off-hands alone, with any main hand, pendant and patch. A server never calls this.
 import type { Adventure } from '../adventure';
-import { takesBoth, type ItemId } from '../items';
+import { isBow, isQuiver, takesBoth, type ItemId } from '../items';
 import type { WorldMap } from '../map';
 import type { Board, Placed } from '../patchwork';
 import { far } from '../numbers';
@@ -22,13 +22,18 @@ export const FOES = { imps: ['imp', 'imp', 'imp', 'imp', 'imp', 'imp', 'imp'], m
 export type FoesName = keyof typeof FOES;
 /** What can be chosen. null: nothing there. */
 export const CHOICES = {
-  offhand: [null, 'acorn_shield', 'thistle_boomerang', 'thistle_whip', 'thistle_pot', 'thistle_glove', 'silver_knives'],
+  offhand: [null, 'acorn_shield', 'silver_knives', 'wooden_quiver'],
   // The first tier, and then the second.
   weapon: ['thorn_sword', 'greatsword', 'acorn_maul', 'willow_bow', 'harvest_sickle', 'bloom_staff', 'moonsliver', 'frostfang', 'bellringer', 'ramhorn_bow', 'cloud_staff', 'edelweiss_spear', 'storm_staff'],
   pendant: [null, 'fire_pendant', 'lightning_pendant', 'life_pendant'],
   patch: [null, 'bramble_thorn', 'quick_feather', 'puffcap', 'twin_cherry', 'balm_leaf', 'buckle', 'queen_bee', 'firefly'],
 } as const satisfies Record<string, readonly (ItemId | null)[]>;
 export type Choice = { -readonly [K in keyof typeof CHOICES]: (typeof CHOICES)[K][number] };
+/** Whoever tries a bow gets a quiver with it, and with the next weapon their off-hand from before. `shelved` keeps that. An off-hand that they pick themselves stays, to see that a bow doesn't shoot then. */
+export function withQuiver<T extends Pick<Choice, 'weapon' | 'offhand'>>(next: T, was: Pick<Choice, 'weapon' | 'offhand'>, shelved: { offhand: Choice['offhand'] }): T {
+  if (isBow(next.weapon) && !isBow(was.weapon) && !isQuiver(next.offhand)) { shelved.offhand = next.offhand; return { ...next, offhand: 'wooden_quiver' }; }
+  return isBow(was.weapon) && !isBow(next.weapon) && isQuiver(next.offhand) ? { ...next, offhand: shelved.offhand } : next;
+}
 export interface Trial { foes: FoesName; choice: Choice }
 export function trialOf(value: unknown): Trial | null {
   if (typeof value !== 'object' || value === null) return null;

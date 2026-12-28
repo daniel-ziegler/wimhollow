@@ -100,6 +100,10 @@ export class Adventure {
   get think() { return this.host.think; }
   get land(): Land { return this.world.land; }
   get players(): ReadonlyMap<number, Player> { return this.world.players; }
+  /** Whether their next steps begin a dash. */
+  dashComes(player: Player): boolean { return this.world.dashComes(player); }
+  /** Where their dash will take them. */
+  dashEnds(player: Player): { x: number; z: number } { return this.world.dashEnds(player); }
   get things(): ReadonlyMap<number, Thing> { return this.land.things; }
   thingsOf(kind: ThingKind): Thing[] { return [...this.things.values()].filter(t => t.kind === kind); }
   /** The same person next time too, unlike player.id. Use it in the key of a note about one person. */
@@ -149,6 +153,9 @@ export class Adventure {
     return true;
   }
 
+  /** Only for pages made for trying. It isn't told to anyone, and a save would keep the recipe. */
+  forget(recipe: RecipeId) { this.recipes.delete(recipe); }
+
   /**
    * Where a new thing would stand if someone asks for it at a point, or null if there is no room.
    * Floors go to the middle of the tile, and walls and doors to its nearest edge, with the `turn` for their state.
@@ -197,6 +204,8 @@ export class Adventure {
   news(feature: FeatureName, news: Note, to?: Player) { this.host.tell({ t: 'news', feature, news }, to); }
   /** Puts someone somewhere else at once, or as near as there is room. */
   moveTo(player: Player, x: number, z: number) { this.world.moveTo(player, x, z); }
+  /** Lets an attack carry someone this far, in tiles, for so many steps. Their browser sends the steps, and walls and water still stop them. later: how much of it is for after the first blow. */
+  lunge(player: Player, tiles: number, steps: number, later = 0) { player.lunge = { left: tiles, steps, later }; }
   /** Takes someone along with something that moves, such as a canoe. Call it on every step. Until it ends their own steps do nothing. */
   carry(player: Player, x: number, z: number, facing: number) { this.world.carry(player, x, z, facing); }
 

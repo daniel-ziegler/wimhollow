@@ -10,6 +10,7 @@ import { wornBy } from './gear';
 import { finish } from './ending';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, weaponOf, type Foe } from './combat';
 import { grudgesOf, TOAD_ID, type Mind } from './grudges';
+import { findPage } from './cooking';
 import type { Feature } from './feature';
 import { gainXp, XP } from './levels';
 import { crowdAt as countAt, crowdNow, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
@@ -177,7 +178,7 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), alone, crowd, fewer: 0, health: healthOf(alone, crowd), act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(11), dashAt: steps(3), claws: 0, began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
   const { boss } = fight;
   const mind: Mind = { id: TOAD_ID, get fights() { return isFighting(boss.act); }, get target() { return boss.target; }, hitBy: boss.hitBy, shake: part => shakeToad(adventure, part) };
-  fight.foe = { ...(adventure.gear && { mind }), get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger, far) => { hitToad(adventure, player, damage, stagger, far); } };
+  fight.foe = { ...(adventure.gear && { mind }), get left() { return boss.health / fullHealth(boss); }, get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger, far) => { hitToad(adventure, player, damage, stagger, far); } };
   addFoe(adventure, fight.foe);
   share(adventure, boss);
   return true;
@@ -315,7 +316,7 @@ function rest(adventure: Adventure, b: Boss) {
   b.stagger = Math.max(0, b.stagger - fullStagger(b) / steps(heals));
   b.health = Math.min(fullHealth(b), round(b.health + fullHealth(b) / steps(heals)));
   // Rested, it is ready for whoever comes next.
-  if (b.health === fullHealth(b) && (b.crowd > 1 || b.hitBy.size)) { b.crowd = 1; b.fewer = 0; b.health = b.alone; b.stagger = 0; b.hitBy.clear(); }
+  if (b.health === fullHealth(b) && (b.crowd > 1 || b.hitBy.size)) { b.crowd = 1; b.fewer = 0; b.health = b.alone; b.stagger = 0; b.hitBy.clear(); lost.delete(b); }
 }
 
 function act(adventure: Adventure, fight: Fight, b: Boss) {
@@ -519,6 +520,7 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
     tell(adventure, { t: 'out' });
     if (b.home) adventure.remember(BACK, adventure.now + TOAD.home.returns * 60_000);
     tell(adventure, { t: 'beaten', x: round(b.x), z: round(b.z), by: [...b.hitBy] });
+    if (adventure.gear) findPage(adventure, 'wartlock');
     // Everyone who hit it gets their own prize, and once they have them all, gems.
     for (const p of adventure.players.values()) if (b.hitBy.has(p.id)) {
       const prize = prizeFor(adventure, p);
@@ -533,9 +535,19 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
   return true;
 }
 
+/** Who hit it and then left, by their key. Whoever loses the connection comes back with a new id, and should still get their prize. */
+const lost = new WeakMap<Boss, Set<string>>();
+
 export const toad: Feature = {
+  left(adventure, player) {
+    const { boss } = fightOf(adventure);
+    if (!boss?.hitBy.has(player.id)) return;
+    if (!lost.has(boss)) lost.set(boss, new Set());
+    lost.get(boss)!.add(adventure.key(player));
+  },
   joined(adventure, player) {
     const { boss, burns } = fightOf(adventure);
+    if (boss && lost.get(boss)?.has(adventure.key(player))) boss.hitBy.add(player.id);
     if (boss) share(adventure, boss, player);
     // The small fires of the rain are out before anyone has arrived.
     for (const b of burns) if (b.id) tell(adventure, { t: 'burn', id: b.id, x: round(b.x), z: round(b.z), left: round(seconds(b.left)) }, player);

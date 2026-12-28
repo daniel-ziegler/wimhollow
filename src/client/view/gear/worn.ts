@@ -1,33 +1,32 @@
-// What people hold and wear in worlds with gear: weapons, the off-hand, boots and pendants. Weapons stand along y and are held at 0.16, like the Thistle Sword.
+// What people hold and wear in worlds with gear: weapons, the off-hand, boots and pendants. Weapons stand along y and are held at 0.16, like the Wooden Sword.
 import * as THREE from 'three';
 import { COLORS } from '../palette';
-import { leaf, put } from '../shapes';
+import { put } from '../shapes';
 import { petal } from '../soft';
 import type { Shape } from '../items';
 import type { Three } from '../soft';
 import { ball, bare, flank, golds, join, lathe, O, outline, piece, rod, scales, slab, TAU, teals, woods, wound, type Flat } from './pieces';
 
-const { leaves, plums } = COLORS, AMBER = 0xf5a51f, EDGE = 0xe4ebf5, CREAM = 0xfff0d4, NUT = 0xd08a45, ROSE = 0xf484b2;
+const { leaves, plums } = COLORS, EDGE = 0xe4ebf5, CREAM = 0xfff0d4, NUT = 0xd08a45;
 
-/** A crooked staff with a big open blossom around a drop of amber. */
+/** The Wooden Staff: a crooked branch whose end curls into a crook, around a burl of pale wood that hangs in it. */
 export function bloomStaff(): Shape {
-  const y = 1.04, ring = (n: number, lean: number, long: number, wide: number, color: number, turn: number, low: number) => Array.from({ length: n }, (_, i) =>
-    piece(petal({ long, wide, thick: 0.022, bend: -0.5, cup: 0.32, belly: 0.55, tip: 1.2, rows: 7, sides: 8 }).translate(0, 0, 0.035).rotateX(lean), color, [0, y + low, 0], [0, (i + turn) / n * TAU, 0]));
+  // The heart of its beam is at 1.2, see people.ts.
+  const y = 1.2;
   return { solid: join([
-    rod([[0.03, -0.3, 0], [-0.03, 0, 0], [0.02, 0.3, 0], [-0.03, 0.62, 0], [0, 0.98, 0]], t => 0.044 - 0.008 * t, woods[1], 18), piece(ball(), woods[2], [0.03, -0.31, 0], O, [0.06, 0.05, 0.06]),
+    rod([[0.03, -0.3, 0], [-0.03, 0, 0], [0.02, 0.3, 0], [-0.03, 0.62, 0], [-0.06, 0.86, 0], [-0.2, 1.04, 0], [-0.23, 1.25, 0], [-0.1, 1.44, 0], [0.11, 1.43, 0], [0.21, 1.27, 0], [0.17, 1.13, 0]], t => 0.046 - 0.004 * t - 0.022 * Math.max(0, t - 0.6) / 0.4, woods[1], 52), piece(ball(), woods[2], [0.03, -0.31, 0], O, [0.06, 0.05, 0.06]),
     ...wound(0.09, 5, 0.046),
-    rod([[-0.02, 0.6, 0], [0.09, 0.68, 0.02], [0.13, 0.78, 0.01]], t => 0.024 - 0.01 * t, woods[1], 6, 6), piece(leaf(0.17, 0.12, 0.3), leaves[3], [0.125, 0.76, 0.01], [0.2, 0.3, -0.6]),
-    ...Array.from({ length: 5 }, (_, i) => piece(petal({ long: 0.24, wide: 0.13, thick: 0.018, bend: 0.3, tip: 1.6 }).rotateX(1.75), i % 2 ? leaves[2] : leaves[1], [0, y - 0.03, 0], [0, i / 5 * TAU, 0])),
-    piece(ball(), leaves[1], [0, y - 0.03, 0], O, [0.07, 0.06, 0.07]),
-    ...ring(6, 1.02, 0.39, 0.25, ROSE, 0, 0), ...ring(5, 0.5, 0.33, 0.21, 0xfbc4d4, 0.3, 0.01),
-    piece(ball(14, 10), AMBER, [0, y + 0.16, 0], O, [0.1, 0.12, 0.1]), bare(piece(ball(8, 6), golds[3], [-0.035, y + 0.22, 0.065], O, 0.022)),
+    // A twig that was cut off, and a second one that holds the burl.
+    ...stub([0.0, 0.62, 0], -0.95, 0.034), rod([[-0.05, 0.86, 0], [0.03, 0.95, 0.01], [0.02, 1.08, 0]], t => 0.03 - 0.008 * t, woods[1], 10, 7),
+    piece(ball(16, 12), CARVED, [0, y, 0], O, [0.115, 0.13, 0.1]), ...[1, -1].flatMap(f => [0.07, 0.036].map(r => bare(piece(new THREE.TorusGeometry(r, 0.007, 5, 20), woods[2], [0, y, f * (r > 0.05 ? 0.078 : 0.094)], O, [1, 1.12, 1])))),
+    ...wound(1.075, 2, 0.045, undefined, 0.026),
   ]) };
 }
 
-/** Pale carved wood, from its light side to its dark one, and what a thistle is of: its thorns, and its petals from the outer ones to the inner. The two swords have the same, see thorn-sword.ts. */
-export const CARVED = 0xf0d2a0, THORN = plums[1], BLOOM = [plums[2], 0xb079c4, 0xc99ad8] as const;
+/** Pale carved wood, from its light side to its dark one, and what a thistle is of: its thorns, and its petals from the outer ones to the inner. The carved wood is that of the two swords, see thorn-sword.ts. */
+const CARVED = 0xf0d2a0, TWINE = 0xe6d9ba, THORN = plums[1], BLOOM = [plums[2], 0xb079c4, 0xc99ad8] as const;
 /** A thistle's head, which grows along +y from its stem at 0: a bud of green scales, and petals that open like a brush. `size` is how wide the bud is to each side. */
-export function thistle(size: number, around = 11): THREE.BufferGeometry[] {
+function thistle(size: number, around = 11): THREE.BufferGeometry[] {
   const petals = ([[around + 2, 0.72, 1.5, 0], [around, 0.42, 1.7, 0.5], [around - 3, 0.14, 1.75, 0.2]] as const).flatMap(([n, lean, long, off], row) => Array.from({ length: n }, (_, i) =>
     piece(petal({ long: size * long, wide: size * 0.5, thick: size * 0.1, bend: -0.25, cup: 0.25, belly: 0.62, tip: 1.1, rows: 5, sides: 6 }).translate(0, 0, size * (0.5 - row * 0.16)).rotateX(lean), BLOOM[row]!, [0, size * 1.25, 0], [0, (i + off) / n * TAU, 0])));
   const cup = Array.from({ length: 3 }, (_, row) => Array.from({ length: 9 }, (_, i) =>
@@ -37,17 +36,21 @@ export function thistle(size: number, around = 11): THREE.BufferGeometry[] {
 /** Turned and moved, with the ink lines that its corners remember turned along. */
 export const placed = (parts: THREE.BufferGeometry[], at: Three, turn: Three) => parts.map(g => put(g, at, turn));
 /** A thorn that points along `a`, in radians from straight up toward +x. */
-export const thorn = (x: number, y: number, a: number, long = 0.13, wide = 0.034) => piece(new THREE.ConeGeometry(wide, long, 6).translate(0, long * 0.35, 0), THORN, [x, y, 0], [0, 0, -a]);
+/** The stump of a twig that was cut off, with its pale end showing. It points `turn` from straight up, toward -x. */
+const stub = (at: Three, turn: number, size: number) => [
+  piece(new THREE.CylinderGeometry(size * 0.8, size * 1.1, size * 2, 8).translate(0, size * 0.5, 0), woods[1], at, [0, 0, turn]), piece(new THREE.CylinderGeometry(size * 0.66, size * 0.66, 0.012, 8).translate(0, size * 1.5, 0), CARVED, at, [0, 0, turn]),
+];
+const thorn = (x: number, y: number, a: number, long = 0.13, wide = 0.034) => piece(new THREE.ConeGeometry(wide, long, 6).translate(0, long * 0.35, 0), THORN, [x, y, 0], [0, 0, -a]);
 
-/** A wide hooked blade of carved wood with thorns along its back, which grows out of a thistle. */
+/** The Wooden Sickle: a wide hooked blade of carved wood, tied to its grip. */
 export function harvestSickle(): Shape {
   const way: Flat = [[0.02, 0.5], [-0.12, 0.72], [-0.13, 0.97], [0.05, 1.17], [0.31, 1.19], [0.52, 1.02]], swell = (t: number) => Math.min(1, t * 6 + 0.45) * Math.max(0, 1 - t ** 3.2), thick = (t: number) => 0.034 * Math.max(0.05, 1 - t ** 4);
   return { solid: join([
     rod([[0.02, -0.06, 0], [-0.012, 0.12, 0], [0.012, 0.32, 0], [0.02, 0.56, 0]], 0.05, woods[1], 12), piece(ball(), woods[2], [0.02, -0.06, 0], O, [0.066, 0.056, 0.066]),
     ...wound(0.08, 5, 0.053),
     piece(flank(way, t => 0.075 * swell(t), thick, -1), woods[3]), piece(flank(way, t => 0.085 * swell(t), thick, 1), CARVED),
-    ...([[-0.215, 0.79, -1.35], [-0.2, 1.01, -1.1], [-0.045, 1.215, -0.55], [0.185, 1.285, 0.1]] as const).map(([x, y, a]) => thorn(x, y, a, 0.14, 0.038)),
-    ...placed(thistle(0.082, 9), [0.03, 0.42, 0], [0, 0, 0.32]),
+    ...stub([-0.17, 0.8, 0], 1.25, 0.034), ...stub([-0.09, 1.13, 0], 0.7, 0.028),
+    ...wound(0.45, 5, 0.062, undefined, 0.03),
   ]) };
 }
 
@@ -62,7 +65,7 @@ export function acornMaul(): Shape {
   ]) };
 }
 
-/** An acorn cut in half: a scaly cup over a smooth nut, with a drop of amber in the middle. It faces +z, and its middle is at 0.27. */
+/** An acorn cut in half: a scaly cup over a smooth nut, with a wooden boss in the middle. It faces +z, and its middle is at 0.27. */
 export function acornShield(): Shape {
   const y = 0.27;
   return { solid: join([
@@ -71,21 +74,22 @@ export function acornShield(): Shape {
     lathe([[0, 0.06], [0.245, 0.06], [0.262, 0.1], [0.235, 0.18], [0.14, 0.25], [0, 0.27]], woods[0], [0, y, 0], O, [1, 1, 0.46], 26),
     ...scales(0.258, 0.17, 0.12, [woods[1], 0x9a5d46], 3, 16).map(g => g.translate(0, y + 0.085, 0)),
     piece(new THREE.CylinderGeometry(0.03, 0.04, 0.08, 9), woods[0], [0.005, y + 0.29, 0], [0, 0, -0.15]),
-    piece(new THREE.TorusGeometry(0.07, 0.02, 8, 20), golds[1], [0, y - 0.045, 0.084]), piece(ball(14, 10), AMBER, [0, y - 0.045, 0.084], O, [0.062, 0.062, 0.04]),
-    bare(piece(ball(8, 6), golds[3], [-0.02, y - 0.022, 0.12], O, [0.017, 0.017, 0.008])),
+    piece(new THREE.TorusGeometry(0.07, 0.02, 8, 20), woods[1], [0, y - 0.045, 0.084]), piece(ball(14, 10), CARVED, [0, y - 0.045, 0.084], O, [0.062, 0.062, 0.04]),
   ]) };
 }
 
-/** A bow of two bent switches with thorns on their backs and a thistle at each end of the grip. Its string is on the side of -x. Whoever holds it has a string that moves instead, see features/bow.ts. */
+/** The Wooden Bow: two bent switches, tied together at the grip. Its string is on the side of -x. Whoever holds it has a string that moves instead, see features/bow.ts. */
 export function willowBow(string = true): Shape {
   const y = 0.16, limb = (s: 1 | -1) => [
     rod([[0.03, y, 0], [0.045, y + s * 0.16, 0], [-0.015, y + s * 0.36, 0], [-0.125, y + s * 0.53, 0], [-0.17, y + s * 0.58, 0], [-0.165, y + s * 0.66, 0]], t => 0.046 - 0.026 * t, woods[2], 22),
-    piece(ball(), THORN, [-0.165, y + s * 0.67, 0], O, 0.03),
-    ...([[0.03, 0.33, 1.05, 0.13], [-0.045, 0.45, 0.85, 0.11]] as const).map(([x, up, a, long]) => thorn(x, y + s * up, s > 0 ? a : Math.PI - a, long, 0.032)),
-    ...placed(thistle(0.056, 8), [0.045, y + s * 0.09, 0.012], [0, 0, s > 0 ? -0.5 : Math.PI + 0.5]),
+    piece(ball(), woods[1], [-0.165, y + s * 0.67, 0], O, 0.03),
+    // Carved smooth and pale on its belly, and bound where it bends.
+    rod([[0.015, y + s * 0.2, 0], [-0.02, y + s * 0.34, 0], [-0.1, y + s * 0.48, 0]], t => 0.034 * Math.sin(Math.PI * (0.15 + t * 0.7)), CARVED, 12),
+    ...(s > 0 ? stub([0.02, y + 0.36, 0], -1.0, 0.026) : []),
+    ...[0.52, 0.55].map(up => piece(new THREE.TorusGeometry(0.03, 0.012, 6, 12), TWINE, [-0.118 - (up - 0.52) * 0.9, y + s * up, 0], [1.571, s * 0.6, 0])),
   ];
   return { solid: join([
-    ...limb(1), ...limb(-1), ...Array.from({ length: 5 }, (_, i) => piece(new THREE.TorusGeometry(0.05, 0.015, 6, 14), i % 2 ? leaves[2] : leaves[1], [0.034, y - 0.064 + i * 0.032, 0], [1.571, 0, 0])),
+    ...limb(1), ...limb(-1), ...Array.from({ length: 5 }, (_, i) => piece(new THREE.TorusGeometry(0.05, 0.015, 6, 14), TWINE, [0.034, y - 0.064 + i * 0.032, 0], [1.571, 0, 0])),
     ...(string ? [rod([[-0.17, y + 0.58, 0], [-0.17, y - 0.58, 0]], 0.009, CREAM, 2, 5)] : []),
   ]) };
 }
@@ -96,6 +100,16 @@ export function willowArrow(color?: number): THREE.BufferGeometry {
     rod([[0, 0, 0], [0, 0.66, 0]], 0.018, c(woods[3]), 1, 6), piece(new THREE.ConeGeometry(0.048, 0.15, 4), c(EDGE), [0, 0.705, 0], O, [1, 1, 0.55]),
     ...Array.from({ length: 3 }, (_, i) => { const a = i / 3 * TAU; return piece(new THREE.BoxGeometry(0.075, 0.17, 0.012), c(i ? CREAM : corals[2]), [Math.sin(a) * 0.045, 0.11, Math.cos(a) * 0.045], [0, a + Math.PI / 2, 0]); }),
   ]);
+}
+/** A quiver of the bow's wood with a pale carved band, bound with twine, a cut twig at its side and arrows in it. It stands on y = 0, and its mouth is at 0.56. */
+export function woodenQuiver(): Shape {
+  const top = 0.56, bound = (y: number, r: number) => [0, 1, 2].map(i => piece(new THREE.TorusGeometry(r + i * 0.001, 0.013, 6, 20), TWINE, [0, y + i * 0.024, 0], [Math.PI / 2, 0, 0]));
+  const arrows = ([[0, 0, 0.3, 0, 0], [0.05, 0.02, 0.25, 0.1, -0.13], [-0.05, 0.025, 0.27, 0.08, 0.14], [0.01, -0.05, 0.22, -0.14, -0.03]] as const).map(([x, z, up, a, b]) => willowArrow().rotateX(Math.PI).translate(0, up + 0.04, 0).rotateX(a).rotateZ(b).translate(x, top, z));
+  return { solid: join([
+    lathe([[0, 0], [0.07, 0.005], [0.092, 0.05], [0.098, 0.2], [0.112, top - 0.02], [0.118, top], [0.092, top], [0.08, top - 0.09], [0, top - 0.09]], woods[2]),
+    lathe([[0.1, 0.2], [0.11, 0.21], [0.115, 0.36], [0.104, 0.37]], CARVED), ...bound(0.11, 0.096), ...bound(0.4, 0.106),
+    piece(new THREE.TorusGeometry(0.112, 0.02, 7, 20), woods[1], [0, top - 0.01, 0], [Math.PI / 2, 0, 0]), ...stub([0.09, 0.28, 0.02], -1.0, 0.026), ...arrows,
+  ]) };
 }
 /** Four heart-shaped leaves around 0, facing +z. */
 const clover = (size: number, color: number): THREE.BufferGeometry[] => Array.from({ length: 4 }, (_, i) => {

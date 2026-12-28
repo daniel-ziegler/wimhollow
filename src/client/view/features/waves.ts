@@ -5,7 +5,7 @@ import { isItemId, type ItemId } from '../../../rules/items';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { Batch } from '../ink';
-import { ITEM_SHAPES } from '../items';
+import { shapeOfItem } from '../items';
 import type { FeatureView, Scene } from './scene';
 
 const WOOD = 0xdba468, CREAM = 0xfff3c0, PINK = 0xe27fa6, LEAF = 0xa3c763;
@@ -27,7 +27,7 @@ function live(game: Game): Scene {
   const batchesOf = (item: ItemId) => {
     let made = batches.get(item);
     if (!made) {
-      const { solid, glow } = ITEM_SHAPES[item]();
+      const { solid, glow } = shapeOfItem(item);
       batches.set(item, made = [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])]);
       for (const batch of made) group.add(batch.group);
     }

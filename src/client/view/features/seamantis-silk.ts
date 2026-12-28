@@ -40,7 +40,6 @@ const frame = () => join([
 ]);
 const cord = () => bar([0, 0, 0], [0, -DROP, 0], 0.03, 0.03, THREAD, 8);
 /** A loose piece of silk that flies off. */
-export const scrap = () => part(new THREE.SphereGeometry(0.13, 8, 6).scale(1.5, 0.25, 0.8), SILK);
 
 export class SilkFigure extends BossFigure {
   private readonly hangs = this.joint(this.whole, [0, CROSS, 0]); private readonly swing = new Springy(0, 26, 1.6); private readonly side = new Springy(0, 22, 1.4);

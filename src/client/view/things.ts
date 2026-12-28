@@ -1,26 +1,25 @@
 import * as THREE from 'three';
 import { cropOf, isRipe, wildCrop, type CropId } from '../../rules/crops';
+import type { Spot } from '../../rules/spots';
 import { thingInfo, type Thing, type ThingKind } from '../../rules/things';
 import { THING_SHAPES } from './features';
 import type { Beside } from './features/scene';
 import { Batch } from './ink';
+import { hides, roomAt } from './inside';
 import { heightAt } from './mountain/ground';
 import type { Rattle } from './rattle';
 import { LAMPLIGHT, type Lamp } from './sky';
 import { beside, CAIRNS } from '../../rules/features/cairns';
-import { wimIn } from '../../rules/features/wim';
 import { shrineLight } from './features/levels';
-import { WIM_LIGHT } from './features/wim';
 
 /** What shines around a thing when it is dark, if anything does. */
 function lampOf(thing: Thing): Lamp[] {
   const { kind, x, z, state } = thing;
   const lamp = (y: number, wide: number, color: keyof typeof LAMPLIGHT) => [{ x, y, z, wide, color: LAMPLIGHT[color] }];
   if (kind === 'workbench') return lamp(1.1, 2.8, 'gold');
+  if (kind === 'cooking_fire') return lamp(0.7, 4.2, 'gold');
   // The tablet's gem.
   if (kind === 'ruin') return lamp(1.6, 2.6, 'mint');
-  // Both grow brighter while Wim comes out.
-  if (kind === 'wim_lantern') { const at = wimIn([thing]); return at ? [{ x, y: 0.6, z, wide: 3, color: WIM_LIGHT.lantern }, { ...at, y: 1, wide: 2.6, color: WIM_LIGHT.wim }] : []; }
   // The cairn puzzle is told apart by color, so a pale light that changes none of them lies on its piles and its slates.
   if (kind === 'cairns') return [0.3, -CAIRNS.back].flatMap(down => [-1.5, 1.5].map(across => ({ ...beside({ x, z }, across, down), y: 1, wide: 2.7, color: LAMPLIGHT.pale })));
   // Dark for whoever has used it.
@@ -28,14 +27,20 @@ function lampOf(thing: Thing): Lamp[] {
   if (kind === 'landmark') return state.look === 'fire' ? lamp(0.7, 4.6, 'gold') : state.look === 'bellflower' ? lamp(1.1, 1.8, 'pale') : [];
   if (kind === 'test_lamp') return state.lit ? lamp(0.6, 3.4, 'gold') : [];
   // What shines by itself lights the ground around it once it is ripe.
-  const crop = wildCrop(thing) ?? (isRipe(thing) ? cropOf(thing) : null), color = crop && ({ gem: 'pink', moonmorel: 'pale', cloudberry: 'gold' } as Partial<Record<CropId, keyof typeof LAMPLIGHT>>)[crop];
+  const crop = wildCrop(thing) ?? (isRipe(thing) ? cropOf(thing) : null), color = crop && ({ gem: 'pink', moonmorel: 'pale', cloudberry: 'gold', elderberry: 'violet', lantern_gourd: 'gold', dusk_gourd: 'gold', glowcap: 'mint', moon_truffle: 'blue' } as Partial<Record<CropId, keyof typeof LAMPLIGHT>>)[crop];
   if (color && !state.gone) return lamp(0.6 + heightAt(x, z), 1.7, color);
   if (kind === 'gem_plant') return Number(state.stage) >= 3 ? lamp(0.5, 1.7, 'pink') : [];
   return (kind === 'pickup' || kind === 'loot') && state.item === 'glowcap' && !state.gone ? lamp(0.3, 1.2, 'mint') : [];
 }
 
-interface Places { places: THREE.Matrix4[]; ids: number[] }
+/** Copies of one shape. `by` has the numbers of the things that each slides down with, and `deep` how far that is. */
+interface Places { places: THREE.Matrix4[]; ids: number[]; by: (readonly number[])[]; deep: number }
 type Look = { [layer in 'solid' | 'glow']?: Batch };
+/** How fast walls slide down and up again: all the way takes about 0.15 seconds. */
+const SLIDES = 6.5;
+/** The four edges that meet in a corner. */
+const WAYS = [[0.5, 0], [0, -0.5], [-0.5, 0], [0, 0.5]] as const;
+const spot = (x: number, z: number) => `${x},${z}`;
 
 /** Draws everything in rules/things.ts, using the shapes in features/. */
 export class ThingsView {
@@ -48,36 +53,77 @@ export class ThingsView {
   /** Where everything stands when nothing shakes it, and which of these lists did shake in the last picture. */
   private lists = new Map<string, Places>();
   private shaking = new Set<string>();
+  /** Walls and doors by the middle of their edge, and the floors. */
+  private edges = new Map<string, Thing>();
+  private floors = new Set<string>();
+  /** The tile you were on when it was last worked out which walls are to be down, those walls, and how far down each is now, from 0 to 1. */
+  private tile = '';
+  private hiding = new Set<number>();
+  private readonly down = new Map<number, number>();
 
-  frame(things: Iterable<Thing>, rattle: Rattle) {
-    if (this.stale) this.arrange(things);
-    const struck = new Set(rattle.ids), were = this.shaking;
-    if (!struck.size && !were.size) return;
+  /** me: where you stand. toCamera: the way to the camera along the ground, 1 long. */
+  frame(things: Iterable<Thing>, rattle: Rattle, me: Spot | null, toCamera: Spot, elapsedMs: number) {
+    const fresh = this.stale, tile = me ? spot(Math.floor(me.x), Math.floor(me.z)) : '';
+    if (fresh) this.arrange(things);
+    if (fresh || tile !== this.tile) { this.tile = tile; this.lookInside(me, toCamera); }
+    const moved = this.slide(elapsedMs), struck = new Set(rattle.ids), were = this.shaking;
+    if (!fresh && !moved.size && !struck.size && !were.size) return;
     this.shaking = new Set();
     for (const [key, list] of this.lists) {
       const shakes = list.ids.some(id => struck.has(id));
-      if (shakes) { this.shaking.add(key); this.place(key, { places: list.places.map((place, i) => (struck.has(list.ids[i]!) ? rattle.apply(place.clone(), list.ids[i]!, 'stiff') : place)), ids: list.ids }); }
-      else if (were.has(key)) this.place(key, list);
+      if (shakes) this.shaking.add(key);
+      if (!fresh && !shakes && !were.has(key) && !(moved.size && list.deep && list.by.some(ids => ids.some(id => moved.has(id))))) continue;
+      this.place(key, { ...list, places: list.places.map((place, i) => {
+        const id = list.ids[i]!, low = list.deep && Math.min(...list.by[i]!.map(n => this.down.get(n) ?? 0)), shaken = struck.has(id);
+        if (!low && !shaken) return place;
+        const now = place.clone();
+        now.elements[13]! -= low * list.deep;
+        return shaken ? rattle.apply(now, id, 'stiff') : now;
+      }) });
     }
+  }
+
+  /** Finds the walls between the camera and the room you are in, if you are in one. */
+  private lookInside(me: Spot | null, toCamera: Spot) {
+    const room = me && this.edges.size ? roomAt(me, (x, z) => this.edges.has(spot(x, z)), (x, z) => this.floors.has(spot(x, z))) : null;
+    this.hiding = new Set(room ? [...this.edges.values()].filter(wall => hides(wall, room, toCamera)).map(wall => wall.id) : []);
+  }
+  /** Moves them a little further, and says which moved. */
+  private slide(elapsedMs: number): ReadonlySet<number> {
+    const moved = new Set<number>(), step = elapsedMs / 1000 * SLIDES;
+    for (const id of new Set([...this.hiding, ...this.down.keys()])) {
+      const was = this.down.get(id) ?? 0, now = this.hiding.has(id) ? Math.min(1, was + step) : Math.max(0, was - step);
+      if (now === was) continue;
+      if (now) this.down.set(id, now); else this.down.delete(id);
+      moved.add(id);
+    }
+    return moved;
   }
 
   private arrange(things: Iterable<Thing>) {
     this.stale = false;
-    const lists = new Map<string, Places>(), all = [...things], spot = (x: number, z: number) => `${x},${z}`;
+    const lists = new Map<string, Places>(), all = [...things];
     this.lamps = all.flatMap(lampOf);
-    const edges = new Map(all.filter(t => thingInfo(t.kind).grid === 'edge').map(t => [spot(t.x, t.z), t.kind]));
+    this.edges = new Map(all.filter(t => thingInfo(t.kind).grid === 'edge').map(t => [spot(t.x, t.z), t]));
+    this.floors = new Set(all.filter(t => thingInfo(t.kind).grid === 'floor').map(t => spot(t.x, t.z)));
     for (const { id, kind, x, z, state } of all) {
-      const beside: Beside = (dx, dz) => edges.get(spot(x + dx, z + dz)), { look } = THING_SHAPES[kind], word = look ? look(state, beside) : '';
+      const beside: Beside = (dx, dz) => this.edges.get(spot(x + dx, z + dz))?.kind, { look, also, sinks } = THING_SHAPES[kind], word = look ? look(state, beside) : '';
       if (word === null) continue;
-      const key = `${kind}/${word}`, list = lists.get(key);
       const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, heightAt(x, z), z);
-      if (list) { list.places.push(place); list.ids.push(id); } else lists.set(key, { places: [place], ids: [id] });
+      const add = (shape: string, by: readonly number[]) => {
+        const key = `${kind}/${shape}`;
+        let list = lists.get(key);
+        if (!list) lists.set(key, list = { places: [], ids: [], by: [], deep: sinks?.(shape) ?? 0 });
+        list.places.push(place); list.ids.push(id); list.by.push(by);
+      };
+      add(word, [id]);
+      for (const { look: shape, corner } of also?.(state, beside) ?? []) add(shape, corner ? WAYS.flatMap(([a, b]) => this.edges.get(spot(x + corner[0] + a, z + corner[1] + b))?.id ?? []) : [id]);
     }
-    for (const key of new Set([...this.looks.keys(), ...lists.keys()])) this.place(key, lists.get(key));
+    for (const key of this.looks.keys()) if (!lists.has(key)) this.place(key);
     this.lists = lists;
   }
 
-  private place(key: string, { places, ids }: Places = { places: [], ids: [] }) {
+  private place(key: string, { places, ids }: Pick<Places, 'places' | 'ids'> = { places: [], ids: [] }) {
     let look = this.looks.get(key);
     if (!look) {
       const cut = key.indexOf('/'), shapes = THING_SHAPES[key.slice(0, cut) as ThingKind].draw(key.slice(cut + 1));

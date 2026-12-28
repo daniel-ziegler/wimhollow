@@ -1,23 +1,19 @@
-// Small things that fly off when something is hit: petals, leaves, chips of wood, tufts of wool. Each sort flies and falls in its own way, so that you see what was hit.
+// Small things that fly off when something is hit: petals, leaves, chips of wood, tufts of wool. Each sort flies and falls in its own way, so that you see what was hit. The sorts are PIECES in client/makings/matter.ts.
 import * as THREE from 'three';
+import { PIECES, type Piece, type PieceSort, type Range } from '../../makings/matter';
 
-type Range = readonly [least: number, most: number];
-/** falls: how fast it is pulled down. drag: how soon it slows. sways: how far it drifts from side to side. puffs: it swells and shrinks again. shape: how long it is each way. */
-interface Sort { falls: number; drag: number; up: Range; life: Range; size: Range; shape: readonly [number, number, number]; sways?: number; puffs?: boolean }
-const SORTS = {
-  petal: { falls: 9, drag: 2.6, up: [1.2, 3.6], life: [0.45, 0.8], size: [0.055, 0.105], shape: [1, 0.3, 1.7] },
-  dust: { falls: 0, drag: 5, up: [0.5, 0.5], life: [0.25, 0.45], size: [0.09, 0.15], shape: [1, 1, 1], puffs: true },
-  leaf: { falls: 2.4, drag: 2.4, up: [0.8, 2.6], life: [0.8, 1.6], size: [0.07, 0.12], shape: [1, 0.2, 1.7], sways: 0.55 },
-  chip: { falls: 13, drag: 1.2, up: [1.8, 4], life: [0.4, 0.65], size: [0.05, 0.085], shape: [0.6, 0.4, 2.3] },
-  drop: { falls: 14, drag: 1, up: [1.4, 3.2], life: [0.35, 0.65], size: [0.045, 0.085], shape: [1, 1.25, 1] },
-  wool: { falls: 1.5, drag: 4.2, up: [0.7, 1.9], life: [0.7, 1.25], size: [0.075, 0.14], shape: [1, 0.85, 1.1], sways: 0.3 },
-  spore: { falls: -0.3, drag: 4, up: [0.3, 1], life: [0.55, 1], size: [0.05, 0.1], shape: [1, 1, 1], sways: 0.35, puffs: true },
-} as const satisfies Record<string, Sort>;
-export type BitSort = keyof typeof SORTS;
+type Sort = Omit<Piece, 'many' | 'fast'>;
+export type BitSort = PieceSort;
 
 interface Bit { sort: Sort; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; spin: number; color: THREE.Color }
-const MOST = 220;
+const MOST = 400;
 const within = ([least, most]: Range) => least + Math.random() * (most - least);
+
+/** Earth from a landing, sparks of a fire, light, thread and petals. Solid stones aren't here, because they have edges and a shadow. */
+const SCATTERS = {
+  dust: { sort: 'dust', colors: [0xe6d9ba, 0xf0e6cc, 0xc9bda6], large: 1.35 }, ember: { sort: 'spore', colors: [0xffc94f, 0xffe28a], large: 1 }, fire: { sort: 'spore', colors: [0xf0634a, 0xff9a4d, 0xffd06a], large: 1.1 },
+  silk: { sort: 'wool', colors: [0xfff8ee, 0xf8e6d6], large: 1.1 }, petal: { sort: 'petal', colors: [0xf2adc4, 0xf8d3da, 0xe898b6], large: 1.2 },
+} satisfies Record<string, { sort: PieceSort; colors: readonly number[]; large: number }>;
 
 export class Bits {
   readonly mesh: THREE.InstancedMesh;
@@ -29,7 +25,10 @@ export class Bits {
   }
   /** dir and spread: which way they fly, in radians. y: how high they start. wide: how far around the place they start. */
   throw(sort: BitSort, count: number, x: number, z: number, dir: number, spread: number, speed: number, colors: readonly number[], y = sort === 'dust' ? 0.08 : 0.6, wide = 0) {
-    const own: Sort = SORTS[sort];
+    this.fling(PIECES[sort], count, x, z, dir, spread, speed, colors, y, wide);
+  }
+  /** The same for pieces that an element has changed (client/makings/mix.ts). */
+  fling(own: Sort, count: number, x: number, z: number, dir: number, spread: number, speed: number, colors: readonly number[], y = 0.6, wide = 0) {
     for (let i = 0; i < count; i++) {
       const a = dir + (Math.random() * 2 - 1) * spread, v = speed * (0.45 + Math.random() * 0.7), off = wide * Math.sqrt(Math.random()), around = Math.random() * 7;
       if (this.list.length >= MOST) this.list.shift();
@@ -39,10 +38,15 @@ export class Bits {
       });
     }
   }
+  /** What something big throws up all around it. size: 1 for as large as from a blow. */
+  scatter(what: keyof typeof SCATTERS, x: number, y: number, z: number, count: number, fast: number, size = 1) {
+    const { sort, colors, large } = SCATTERS[what], own = PIECES[sort], k = size * large;
+    this.fling({ ...own, size: [own.size[0] * k, own.size[1] * k], life: [own.life[0] * 1.3, own.life[1] * 1.3] }, count, x, z, 0, Math.PI, fast * 1.3, colors, y, 0.2 * size);
+  }
   frame(seconds: number) {
     for (let i = this.list.length - 1; i >= 0; i--) if ((this.list[i]!.age += seconds) > this.list[i]!.life) this.list.splice(i, 1);
     this.list.forEach((b, i) => {
-      const { falls, drag, shape, sways = 0, puffs } = b.sort, slows = Math.exp(-seconds * drag);
+      const { falls, drag, shape, sways, puffs } = b.sort, slows = Math.exp(-seconds * drag);
       b.vy -= falls * seconds; b.vx *= slows; b.vz *= slows;
       // What drifts is held up by the air.
       if (sways) b.vy = Math.max(b.vy, -1.1);

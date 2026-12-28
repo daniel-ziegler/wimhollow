@@ -3,7 +3,7 @@
 import { STEP_MS, WALK_SPEED } from '../config';
 import type { Adventure, Note } from '../adventure';
 import type { BetweenNews } from './between';
-import type { ItemId, WearSlot } from '../items';
+import { lacksQuiver, type ItemId, type WearSlot } from '../items';
 import type { Player } from '../world';
 import { buildOf, type Element, type SlotBuild } from './build';
 import { BLOCKED, enemiesNear, isDown, stun, SWUNG, WEAPONS, weaponOf, zap } from './combat';
@@ -11,7 +11,7 @@ import { add } from './elements';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
-import { CAST, heal, neediest } from './healing';
+import { CAST, heal, mendsWith, neediest } from './healing';
 import { wrap } from './imps';
 import { round as tidy } from '../numbers';
 
@@ -33,13 +33,11 @@ export const LENT = {
     harvest_sickle: { damage: 5, reach: 2, arc: Math.PI, push: 1.6, stagger: 4 },
     willow_bow: { damage: 6, reach: 4, arc: 0.3, push: 1.4, stagger: 4 },
     acorn_shield: { damage: 6, reach: 1.8, arc: 1.2, push: 8, stagger: 6, daze: 500 },
-    thistle_boomerang: { damage: 4, reach: 2.4, arc: 0.7, push: 1, stagger: 4 },
-    thistle_whip: { damage: 4, reach: 2.4, arc: 0.7, push: 1, stagger: 4 },
-    thistle_pot: { damage: 6, reach: 2.4, arc: 0.7, push: 1, stagger: 4 },
-    thistle_glove: { damage: 6, reach: 2.4, arc: 0.7, push: 1, stagger: 4 },
-    silver_knives: { damage: 4, reach: 4, arc: 0.3, push: 1, stagger: 4 },
+    bloom_staff: { damage: 6, reach: 4, arc: 0.3, push: 1, stagger: 4 },
+    cloud_staff: { damage: 9, reach: 4.4, arc: 0.4, push: 1, stagger: 5 },
+    silver_knives: { damage: 12, reach: 4, arc: 0.3, push: 1, stagger: 4 },
   } as { readonly [I in ItemId]?: Hit },
-  /** For the person and for the friend within `near` who needs it most. */
+  /** With a Life Pendant attached, for the person and for the friend within `near` who needs it most. */
   heals: { bloom_staff: 4, cloud_staff: 5, harvest_sickle: 2 } as { readonly [I in ItemId]?: number }, near: 7,
   /** The leap: how far, how far away the enemy can be, and how much room it leaves. */
   leap: 2, sees: 5, room: 0.7,
@@ -75,7 +73,7 @@ function lend(adventure: Adventure, player: Player, piece: SlotBuild, to: WearSl
   }
   const own = LENDS[item];
   if (own && at === player) { own(adventure, player, piece, dir); return; }
-  const hit = LENT.hits[item], heals = LENT.heals[item];
+  const hit = LENT.hits[item], heals = mendsWith(piece) ? LENT.heals[item] : undefined;
   if (heals) {
     heal(adventure, player, player, heals * power, 'lent', piece);
     const friend = neediest(adventure, player, LENT.near, [player]);
@@ -92,10 +90,10 @@ function lend(adventure: Adventure, player: Player, piece: SlotBuild, to: WearSl
   for (const who of found) {
     const way = Math.atan2(who.x - at.x, who.z - at.z);
     // Before the blow, which could throw it out of reach.
-    if (hit.daze) stun(adventure, who, hit.daze);
+    if (hit.daze) stun(adventure, who, hit.daze * piece.efficacy);
     zap(adventure, player, who, way, { damage, stagger: hit.stagger, push: hit.push });
   }
-  if (element && found.length) add(adventure, player, element, found, damage);
+  if (element && found.length) add(adventure, player, element, found, damage, piece.efficacy);
 }
 
 /** The piece in this slot has just ended its own move. at: where, which is the person themselves unless it is a light, or the enemy that a thrown knife hit. */
@@ -104,7 +102,7 @@ export function borrow(adventure: Adventure, player: Player, slot: WearSlot, at:
   const { buckled, slots } = buildOf(adventure, player);
   if (!buckled?.includes(slot)) return;
   const other = buckled[0] === slot ? buckled[1] : buckled[0], piece = slots[other], all = waitsIn(adventure), key = `${adventure.key(player)}:${slot}`;
-  if (!piece || adventure.now < (all.get(key) ?? 0)) return;
+  if (!piece || (other === 'weapon' && lacksQuiver(wornBy(adventure, player))) || adventure.now < (all.get(key) ?? 0)) return;
   all.set(key, adventure.now + BORROW);
   // Shown like what every other patch sets off, see BetweenNews.
   adventure.news('between', { moment: { back: slot, front: other, item: 'buckle' } } satisfies BetweenNews as unknown as Note, player);

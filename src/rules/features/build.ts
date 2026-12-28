@@ -1,6 +1,6 @@
 // The one answer to what somebody's patchwork board does. Everything about fighting and healing asks buildOf() and never looks at the board itself.
 import type { Adventure } from '../adventure';
-import type { ItemId, WearSlot, Worn } from '../items';
+import { isQuiver, type ItemId, type WearSlot, type Worn } from '../items';
 import { cellsOf, coveredBy, keyOf, MOST_POCKETS, NEW_BOARD, PATCH, pieceOf, PIECES, work, wornIn, type Board, type Moment, type Placed } from '../patchwork';
 import type { Player } from '../world';
 import type { Feature } from './feature';
@@ -15,7 +15,9 @@ export interface SlotBuild {
   readonly item: ItemId;
   /** From a pendant that touches it. For the pendant itself, its own. */
   readonly element: Element | null;
-  /** More damage and more healing. */
+  /** Multiplies everything good that this piece does. `stronger` has it already, so this is only for what goes by neither damage nor healing of its own: how long a Stun, a Taunt or a glow lasts, and the fixed extras of the pendants. Never for waits, reach or penalties. */
+  readonly efficacy: number;
+  /** More damage and more healing, with the Efficacy in it. */
   readonly stronger: number;
   /** Divides how long a swing or a wait takes. */
   readonly quicker: number;
@@ -27,6 +29,8 @@ export interface SlotBuild {
   readonly twice: boolean;
   /** It also heals, see the Balm Leaf. */
   readonly mends: boolean;
+  /** For a main hand, see keen.ts: Life Steal besides that of a Life Pendant, the chance of a critical hit, and how much more it does to enemies who are almost beaten. */
+  readonly steals?: number; readonly crits?: number; readonly finishes?: number;
   /** Fully melded with a Life Pendant: a blade that does little damage and heals the friends it touches, see ETHEREAL in healing.ts. Only a test tool gives it so far. */
   readonly ethereal?: true;
 }
@@ -71,16 +75,17 @@ export function boardWith(rows: readonly Row[]): Board {
 }
 export const laidBoard = (id: BoardId): Board => boardWith(LAID[id].pieces);
 
-const PLAIN = { element: null, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false } as const;
+const PLAIN = { element: null, efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false } as const;
 /** What a board comes to with this on. */
 export function buildFrom(board: Board, worn: Worn): Build {
   const { cores, health, guards, buckled, moments } = work(board), passes = worn.pendant ? ELEMENTS[worn.pendant] ?? null : null;
   const slot = (id: WearSlot): SlotBuild | null => {
     const item = worn[id], core = cores[id];
-    if (!item) return null;
+    // A quiver does nothing by itself, so there is nothing to build up.
+    if (!item || isQuiver(item)) return null;
     if (core?.item !== item) return { ...PLAIN, item, element: ELEMENTS[item] ?? null };
-    const { stronger, quicker, bigger, twice, mends } = core;
-    return { item, element: core.element ? passes : null, stronger, quicker, bigger, grudge: core.grudge, twice, mends };
+    const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes } = core;
+    return { item, element: core.element ? passes : null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: core.grudge, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }) };
   };
   return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, guards, buckled, moments };
 }

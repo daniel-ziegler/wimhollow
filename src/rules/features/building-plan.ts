@@ -3,7 +3,7 @@ import { REACH } from '../config';
 import type { Items } from '../items';
 import type { Land } from '../land';
 import { CAIRNS_REACH } from './cairns';
-import { hides } from './gathering';
+import { hidden } from './gathering';
 import { reachOf } from './puzzle-board';
 import { ALL_GARDENS } from './puzzle-places';
 import { pieceAt, placeOf, spotFor, touches, type Place, type Spot } from '../spots';
@@ -40,7 +40,7 @@ export function planFor(land: Land, people: Iterable<Spot>, piece: Stands, x: nu
   if (piece !== 'floor' && Math.hypot(start.x - spot.x, start.z - spot.z) < START_ROOM) return null;
   for (const open of [boss, arena, mantis, ram]) if (open && Math.hypot(open.x - spot.x, open.z - spot.z) < open.radius + 0.5) return null;
   // Under a treetop nobody would find it again.
-  if (piece === 'storage_chest' && land.map.scenery.some(s => !land.felled.has(s.id) && hides(s, spot.x, spot.z))) return null;
+  if (piece === 'storage_chest' && hidden(land, spot.x, spot.z)) return null;
   for (const t of land.things.values()) {
     const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board);
     if (garden && Math.hypot(t.x - spot.x, t.z - spot.z) < reachOf(garden) + GARDEN_ROOM) return null;

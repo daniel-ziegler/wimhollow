@@ -86,7 +86,7 @@ function think(imp: Imp, step: KindStep): boolean {
       if (!breath && !aims) aim(adventure, imp);
       if (t >= long) {
         imp.facing = imp.dir; set(breath ? 'toot' : 'blow');
-        if (!breath) { blow(adventure, imp, aim(adventure, imp), true); imp.vx = -Math.sin(imp.dir) * blast.kick; imp.vz = -Math.cos(imp.dir) * blast.kick; }
+        if (!breath) { blow(adventure, imp, aim(adventure, imp), true, step.blow); imp.vx = -Math.sin(imp.dir) * blast.kick; imp.vz = -Math.cos(imp.dir) * blast.kick; }
       }
       return true;
     }
