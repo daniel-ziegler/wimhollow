@@ -33,11 +33,13 @@ void main() {
     }
   }
   float inside = 1. - smoothstep(-px, 0., d), edge = inside*smoothstep(-.09 - px, -.09, d);
-  vec3 c = mix(vec3(.87, .12, .16), vec3(1., .72, .2), edge); c = mix(c, vec3(1., .95, .62), bolt);
-  gl_FragColor = vec4(c, uShow*inside*max(max(edge*.95, bolt), mix(.36, .62, full)));
+  vec3 c = mix(vec3(.87, .12, .16), vec3(.42, .74, 1.), edge); c = mix(c, vec3(.88, .97, 1.), bolt);
+  gl_FragColor = vec4(c, uShow*inside*max(max(edge*.95, bolt), mix(.46, .72, full)));
   #include <colorspace_fragment>
 }`;
-export const isVolt = (look: string) => look === 'volt' || look === 'zaps' || look === 'stomp' || look === 'storm';
+/** Strips that it runs along, strike after strike. The second volley is a shape of its own. */
+const isZaps = (look: string) => look === 'zaps' || look === 'zaps2';
+export const isVolt = (look: string) => look === 'volt' || isZaps(look) || look === 'stomp' || look === 'storm';
 
 interface Volley { look: string; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; ids: Set<number>; at: { x: number; z: number }; reach: number; age: number; lands: number; off: number }
 const FADES = 0.2, /** Marks that come this soon after each other, from the same place, belong together. */ TOGETHER = 0.05;
@@ -55,7 +57,7 @@ export class VoltMarks {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
         transparent: true, ...ON_GROUND, side: THREE.DoubleSide, fragmentShader: FRAGMENT,
         vertexShader: 'varying vec2 vP; void main() { vP = (modelMatrix*vec4(position, 0.)).xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
-        uniforms: { uWay: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uWide: { value: new Array<number>(MOST).fill(0) }, uMany: { value: 0 }, uTime: { value: 0 }, uGrow: { value: 0 }, uFill: { value: 0 }, uShow: { value: 0 }, uFrom: { value: look === 'zaps' ? 0.2 : 1 } },
+        uniforms: { uWay: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uWide: { value: new Array<number>(MOST).fill(0) }, uMany: { value: 0 }, uTime: { value: 0 }, uGrow: { value: 0 }, uFill: { value: 0 }, uShow: { value: 0 }, uFrom: { value: isZaps(look) ? 0.2 : 1 } },
       }));
       mesh.renderOrder = -4; mesh.frustumCulled = false; mesh.position.set(x, 0.05, z); this.group.add(mesh);
       this.all.push(v = { look, mesh, ids: new Set(), at: { x, z }, reach: 0, age: 0, lands, off: -1 });
@@ -73,8 +75,8 @@ export class VoltMarks {
     this.all = this.all.filter(v => {
       v.age += seconds; if (v.off >= 0) v.off += seconds; else if (v.age >= v.lands) v.off = 0;
       if (v.off > FADES) { this.drop(v); return false; }
-      const u = v.mesh.material.uniforms, before = v.look === 'zaps' ? v.lands - sweep : v.lands, share = Math.min(1, v.age / before);
-      u.uTime!.value = v.age; u.uGrow!.value = Math.min(1, share * 1.05); u.uFill!.value = v.look === 'zaps' ? Math.max(0, (v.age - before) / sweep) : share;
+      const u = v.mesh.material.uniforms, before = isZaps(v.look) ? v.lands - sweep : v.lands, share = Math.min(1, v.age / before);
+      u.uTime!.value = v.age; u.uGrow!.value = Math.min(1, share * 1.05); u.uFill!.value = isZaps(v.look) ? Math.max(0, (v.age - before) / sweep) : share;
       u.uShow!.value = Math.min(1, v.age / 0.1) * (v.off < 0 ? 1 : 1 - v.off / FADES);
       return true;
     });

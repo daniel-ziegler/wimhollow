@@ -85,6 +85,8 @@ export class Effects {
   private live: Live[] = []; private quick = false;
   /** Toward the camera. */
   readonly facing = new THREE.Quaternion();
+  /** Other colors for all of its bolts, from the edge in. */
+  tints: readonly [string, string, string] | null = null;
   constructor() { this.group.add(this.field.mesh, this.slivers.mesh, this.grass.group); }
   /** What the living fire is made of now. */
   get element() { return this.field.element; } set element(e: Stuff) { this.field.element = e; }
@@ -488,11 +490,11 @@ export class Effects {
     }
   }
   /** Lightning that leaps through the air from one to the other, over the ground between them. */
-  arcTo(e: Element, a: () => End, b: () => End, life: number, size = 1, bow = 0.2, { punch = 1.9, still = false, wild = 1, front = 0, own = LOOK[e].size }: { punch?: number; still?: boolean; wild?: number; /** So far toward the camera, which changes nothing but what covers it. */ front?: number; own?: number } = {}) {
+  arcTo(e: Element, a: () => End, b: () => End, life: number, size = 1, bow = 0.2, { punch = 1.9, still = false, wild = 1, front = 0, own = LOOK[e].size, run = still ? 60 : 22 }: { punch?: number; /** How long it takes to get there. */ run?: number; still?: boolean; wild?: number; /** So far toward the camera, which changes nothing but what covers it. */ front?: number; own?: number } = {}) {
     if (this.land && !still && size >= 0.7) { const p = a(), q = b(); if (p.y < 1.6 && q.y > -1) this.land.pass(e, p, q, 0.45, 0.5); } // Plants under it jump.
-    const l = LOOK[e], bold = is(e, 8), soft = is(e, 9), colors = [l.deep, bold ? l.middle : l.bright, l.core];
+    const l = LOOK[e], bold = is(e, 8), soft = is(e, 9), colors = this.tints ?? [l.deep, bold ? l.middle : l.bright, l.core];
     const bolts = (still ? [0] : [0, 1, 2]).map(() => { const dice = Array.from({ length: 146 }, () => Math.random()), o = aside(() => new Bolt(colors, dice, (bold ? 0.1 : 0.068) * l.thick * own * size, (bold ? 0.26 : soft ? 0.14 : 0.24) * l.rough * (0.7 + 0.3 * size) * wild, (bold ? 1.7 : soft ? 1.6 : 2.6) * l.grain / wild ** 0.7, soft)); this.toFront(o.mesh, front); this.group.add(o.mesh); return o; });
-    const eye = new THREE.Vector3(0, 0, -1).applyQuaternion(this.facing), run = still ? 60 : 22;
+    const eye = new THREE.Vector3(0, 0, -1).applyQuaternion(this.facing);
     this.add(life, (q, age) => {
       const p = a(), t = b(), far = Math.hypot(t.x - p.x, t.z - p.z), head = Math.min(1, age / run + 0.1), beat = 42 / Math.max(0.3, l.speed), now = still ? 0 : Math.min(2, Math.floor(age / beat)),
         // It is there at once, thick and bright, and then only thins out.
