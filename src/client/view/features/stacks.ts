@@ -100,12 +100,15 @@ class StackScene implements Scene {
 
   private happens(m: Exclude<StacksNews, { t: 'on' }>) {
     switch (m.t) {
-      case 'shock': {
-        const bodies = m.path.map(mark => this.body(mark)), { x, z } = bodies[0]!.at();
-        this.draw('lightning', 1400, fx => {
-          fx.strike('lightning', x, z, 280, 0.9); fx.earth('lightning', x, z, 0.8); fx.zap('lightning', bodies[0]!.at, 1.3, bodies[0]!.front);
-          bodies.slice(1).forEach((next, i) => fx.leap('lightning', bodies[i]!.at, next.at, { wait: 80 + i * 70, size: 1.2, front: Math.max(bodies[i]!.front, next.front), lands: () => this.draw('lightning', 300, f => f.zap('lightning', next.at, 1, next.front)) }));
-        });
+      case 'burst': {
+        const struck = new Set(m.at.map(({ path }) => path[0]![0]));
+        // One clean bolt from the sky for each, one shortly after the other. Those that are struck themselves don't get the jumps of the others on top.
+        m.at.forEach(({ path }, n) => this.in(Math.min(180, n * 45), () => this.draw('lightning', 1400, fx => {
+          const bodies = path.map(mark => this.body(mark)), first = bodies[0]!, { x, z } = first.at();
+          fx.strike('lightning', x, z, 280, 1.25); fx.zap('lightning', first.at, 1.5, first.front);
+          if (!n) fx.earth('lightning', x, z, 0.8);
+          bodies.forEach((next, i) => { const from = bodies[i - 1]; if (from && !struck.has(path[i]![0])) fx.leap('lightning', from.at, next.at, { wait: 80 + i * 70, size: 1.2, front: Math.max(from.front, next.front), lands: () => this.draw('lightning', 300, f => f.zap('lightning', next.at, 1, next.front)) }); });
+        })));
         break;
       }
       case 'shine':
