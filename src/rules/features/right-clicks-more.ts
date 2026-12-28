@@ -18,7 +18,7 @@ import { throwKnife } from './offhands';
 /** Distances in tiles, times in milliseconds. stops: how much room the leap leaves to the enemy it stops at. homes: how far it bends to one, in radians. steps: which part of the way each step of it goes. */
 export const LEAP = { far: 3, stops: 1.1, homes: 0.35, steps: [0, 0.1, 0.4, 0.35, 0.15] };
 /** wide: around the spot it hooks into. to: how far in front of whoever swings they end up. */
-export const HOOK = { wide: 2.6, to: 1.35, /** What an enemy is pushed to go one tile. */ tile: 6.5 };
+export const HOOK = { wide: 4, to: 1.35, /** What an enemy is pushed to go one tile, before its slide is over. */ tile: 8 };
 /** falls: from the shot until the first arrows come down. hits: how often each enemy in it is hit, and every: how long between two. */
 export const RAIN = { wide: 1.9, falls: 450, hits: 5, every: 400 };
 /** near: friends this close get them too. */
@@ -48,11 +48,11 @@ const tenth = (n: number) => Math.round(n * 10) / 10;
 const lastOf = (weapon: WeaponName) => WEAPONS[weapon].moves.length - 1;
 
 /** Hits everyone within so many tiles of a spot, each its own way. counts: whether this is what counts as the end of a combo, which happens once for each press. */
-function around(adventure: Adventure, player: Player, piece: SlotBuild, at: { x: number; z: number }, wide: number, counts: boolean, how: (who: Enemy) => { dir: number; push: number }): Enemy[] {
+function around(adventure: Adventure, player: Player, piece: SlotBuild, at: { x: number; z: number }, wide: number, counts: boolean, how: (who: Enemy) => { dir: number; push: number; drag?: boolean }): Enemy[] {
   const weapon = piece.item as WeaponName, own = WEAPONS[weapon] as { special?: Blow }, damage = tenth(own.special!.damage * might(adventure, player, piece)), hit = enemiesNear(adventure, at, wide + 2).filter(who => gap(who, at) - wideOf(who) <= wide);
   hit.forEach((who, i) => {
-    const { dir, push } = how(who), move = counts && !i ? lastOf(weapon) : 0;
-    zap(adventure, player, who, dir, { damage, stagger: own.special!.stagger, push, ...(!push && { still: true }) });
+    const { dir, push, drag } = how(who), move = counts && !i ? lastOf(weapon) : 0;
+    zap(adventure, player, who, dir, { damage, stagger: own.special!.stagger, push, ...(!push && { still: true }), ...(drag && { drag }) });
     for (const heard of STRUCK) heard(adventure, { player, who, damage, dir, move });
   });
   if (counts) for (const heard of SWUNG) heard(adventure, { player, damage, dir: player.facing, move: lastOf(weapon) });
@@ -79,7 +79,7 @@ const hook: Ability = {
   wait: 700,
   use: (adventure, player, { dir }, piece) => special(adventure, player, dir, () => {
     const { ahead } = WEAPONS.acorn_maul.special, spot = (far: number) => ({ x: player.x + Math.sin(dir) * far, z: player.z + Math.cos(dir) * far }), at = spot(ahead), to = spot(HOOK.to), wide = HOOK.wide * piece.bigger;
-    const hit = around(adventure, player, piece, at, wide, true, who => ({ dir: wayTo(who, to), push: gap(who, to) * HOOK.tile }));
+    const hit = around(adventure, player, piece, at, wide, true, who => ({ dir: wayTo(who, to), push: gap(who, to) * HOOK.tile, drag: true }));
     tell(adventure, { t: 'hook', by: player.id, x: round(at.x), z: round(at.z), to: [round(to.x), round(to.z)], wide: round(wide), who: hit.flatMap(who => ('kind' in who ? [who.id] : [])), element: piece.element });
   }),
 };
