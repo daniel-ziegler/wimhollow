@@ -9,6 +9,7 @@ import { isWeapon, type WeaponName } from '../../rules/features/combat';
 import { tuned } from '../tune';
 import { Blaze, BLAZE_SHADER, type Swung } from './blaze';
 import { ARROW_FIRE, ARROW_VERTEX, ArrowFire } from './arrow-fire';
+import { BALL_FIRE, BALL_VERTEX, BallFire } from './ball-fire';
 import { linear, NOISE } from './field';
 import { aside } from './fx';
 import { LOOK, ORIGINAL, type Element, type Paint } from './look';
@@ -247,6 +248,11 @@ export function oneFlame() {
 }
 /** The flames of all burning arrows. Call `frame` in each picture. */
 export function arrowFire() { const all = aside(() => new ArrowFire(paints('fire', ARROW_VERTEX, ARROW_FIRE))); return Object.assign(all, { frame(now: number) { tune(all.mesh.material, 'fire', now); all.mesh.material.uniforms.uSolid!.value = 1; } }); }
+/** The fire of all flying fireballs. Call `frame` in each picture, once they are where they belong. */
+export function ballFire() {
+  const fire = oneFlame(), paint = aside(() => paints('fire', BALL_VERTEX, BALL_FIRE)), all = new BallFire(fire, paint);
+  return Object.assign(all, { frame(now: number, seconds: number) { all.step(seconds); tune(paint, 'fire', now); paint.uniforms.uSolid!.value = 1; fire.frame(now); } });
+}
 /** One of each, to make them ready before anybody swings. */
 export function edges(): THREE.Object3D[] {
   const square = new THREE.PlaneGeometry(1, 1), strip = new THREE.PlaneGeometry(1, 1); strip.setAttribute('aWay', strip.getAttribute('uv')); strip.deleteAttribute('uv'); strip.deleteAttribute('normal');

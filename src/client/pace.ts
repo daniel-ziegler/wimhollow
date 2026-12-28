@@ -22,6 +22,12 @@ export const slow = {
   /** One picture further, and then it stands still. */
   one() { now(); paused = true; shown += PICTURE_MS; },
 };
+// A slow picture holds up what listens to a press, but the browser knows when it was.
+let press: Event | null = null;
+for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'keydown', 'keyup']) window.addEventListener(type, e => { press = e; }, true);
+/** When the last press or release really was, on the clock of performance.now. */
+export const pressedAt = () => performance.now() - (press ? Math.min(500, Math.max(0, clock() - press.timeStamp)) * pace() : 0);
+
 /** Whether time goes as usual. */
 export const usual = () => pace() === 1;
 

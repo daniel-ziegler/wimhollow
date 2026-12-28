@@ -19,6 +19,8 @@ export interface Swung { wide: number; full: number; out: number; strong: number
 const FULL = 0.42;
 /** How long the air takes to hold fire back, in milliseconds. */
 const HELD = 90;
+/** For how long fire still grows after the blade was there, in milliseconds. After that it only gets less. */
+const YOUNG = 50;
 /** How much of someone's own way the fire goes along with. The blow gives it its shape, and walking or a dash only bends it: at 0 they would draw it out into lines. */
 const RIDES = 0.65;
 /** After how much of a turn its fire burns longest, in radians: a little more than half around. The very first of it burns half as long, so drawing back for a blow leaves next to nothing. */
@@ -56,7 +58,7 @@ void main() {
 export const BLAZE_SHADER = { vertex: VERTEX, fragment: FIRE };
 
 /** Where the weapon was at one moment. All but `ms` and `strong` in tiles in the world. */
-interface Moment { ms: number; strong: number; along: number; /** How far the blade has turned in this swing, in radians, where a slow part counts less, and when the swing began. */ since: number; began: number; pivot: THREE.Vector3; /** How fast the tip and the lower end go, in tiles a millisecond. */ goes: THREE.Vector3; goesLow: THREE.Vector3; /** From the pivot to where the fire begins, and to the tip. */ low: THREE.Vector3; tip: THREE.Vector3 }
+interface Moment { ms: number; strong: number; along: number; /** How far the blade has turned in this swing, in radians, where a slow part counts less, and when the swing began. */ since: number; began: number; /** How much of its time is over, and how strong it can still be. Neither ever goes back, or fire that has gone out would flash up again. */ old: number; most: number; pivot: THREE.Vector3; /** How fast the tip and the lower end go, in tiles a millisecond. */ goes: THREE.Vector3; goesLow: THREE.Vector3; /** From the pivot to where the fire begins, and to the tip. */ low: THREE.Vector3; tip: THREE.Vector3 }
 const STEPS = 200, MOST = 400, low = new THREE.Vector3(), tip = new THREE.Vector3(), pivot = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), turn = new THREE.Quaternion(), none = new THREE.Quaternion(), part = new THREE.Quaternion();
 /** Between two pictures a fast blade goes a quarter turn, and it went around the body and not straight. */
 function around(from: THREE.Vector3, to: THREE.Vector3, t: number, out: THREE.Vector3) {
@@ -87,7 +89,7 @@ export class Blaze {
     if (last && (last.pivot.distanceToSquared(body) > 4 || ms - last.ms > 150)) all.length = 0; // They were taken somewhere else, or nothing was drawn for a while.
     const was = all.at(-1);
     if (!was || ms > was.ms) {
-      const next: Moment = { ms, strong: 0, along: 0, since: 0, began: ms, goes: new THREE.Vector3(), goesLow: new THREE.Vector3(), pivot: body.clone(), low: from.clone().sub(body), tip: to.clone().sub(body) };
+      const next: Moment = { ms, strong: 0, along: 0, since: 0, began: ms, old: 0, most: 1, goes: new THREE.Vector3(), goesLow: new THREE.Vector3(), pivot: body.clone(), low: from.clone().sub(body), tip: to.clone().sub(body) };
       if (was) {
         const far = was.tip.angleTo(next.tip) * (was.tip.length() + next.tip.length()) / 2 + Math.abs(was.tip.length() - next.tip.length()), fast = far / (ms - was.ms) * 1000;
         const ms1 = ms - was.ms; next.goes.subVectors(next.tip, was.tip).divideScalar(ms1).lerp(was.goes, 0.35); next.goesLow.subVectors(next.low, was.low).divideScalar(ms1).lerp(was.goesLow, 0.35);
@@ -100,9 +102,13 @@ export class Blaze {
     const newest = all.at(-1)!; this.mesh.visible = all.length > 1 && all.some(m => m.strong > 0.01);
     if (!this.mesh.visible) { if (newest.along > 100) all.length = 0; return 0; }
     const latest = all.findLast(m => m.strong > 0.05), swing = latest?.began ?? ms, far = latest?.since ?? 0, oldOf = (age: number) => Math.min(1, age < full ? FULL * age / full : FULL + (1 - FULL) * (age - full) / out), long = newest.low.distanceTo(newest.tip), first = Math.max(all[0]!.ms, ms - lasts), lick = licks * 1.45 + 0.02; let k = 0;
+    for (const m of all) {
+      const age = ms - m.ms, x = m.since / LONGEST, hurry = m.began < swing ? (ms - swing) * HURRIES : Math.max(0, far - m.since - BEHIND) * SOONER;
+      m.old = Math.max(m.old, oldOf(age / ((0.5 + 0.5 * Math.min(1, m.since)) * (1 + BLAZE.order * x * Math.exp(1 - x))) + hurry));
+    }
     for (let i = 0; i <= STEPS; i++) {
       const t = first + (ms - first) * i / STEPS; while (k < all.length - 2 && all[k + 1]!.ms < t) k++;
-      const p = all[k]!, q = all[k + 1]!, u = clamp((t - p.ms) / (q.ms - p.ms)), age = Math.max(0, ms - t), since = p.since + (q.began === p.began ? q.since - p.since : 0) * u, x = since / LONGEST, hurry = p.began < swing ? (ms - swing) * HURRIES : Math.max(0, far - since - BEHIND) * SOONER, old = oldOf(age / ((0.5 + 0.5 * Math.min(1, since)) * (1 + BLAZE.order * x * Math.exp(1 - x))) + hurry), strong = p.strong + (q.strong - p.strong) * u, along = p.along + (q.along - p.along) * u;
+      const p = all[k]!, q = all[k + 1]!, u = clamp((t - p.ms) / (q.ms - p.ms)), age = Math.max(0, ms - t), old = p.old + (q.old - p.old) * u, strong = p.strong + (q.strong - p.strong) * u, along = p.along + (q.along - p.along) * u;
       pivot.lerpVectors(p.pivot, q.pivot, u).lerp(body, RIDES); around(p.low, q.low, u, low); around(p.tip, q.tip, u, tip);
       // It goes on with the blade for a moment, and the air soon holds it back. So it stays closer behind a blade that is fast, and runs past one that stops.
       const on = BLAZE.carry * HELD * (1 - Math.exp(-age / HELD)); low.addScaledVector(b.lerpVectors(p.goesLow, q.goesLow, u), on); tip.addScaledVector(b.lerpVectors(p.goes, q.goes, u), on);
@@ -121,6 +127,10 @@ export class Blaze {
       if (size > 1e-6) { const flat = clamp((Math.abs(b.dot(eye)) / size - 0.2) / 0.3), way1 = Math.sqrt(Math.max(1e-12, a.lengthSq() - a.dot(eye) ** 2)), own = Math.hypot(at.getX(j) - at.getX(j + 1), at.getY(j) - at.getY(j + 1), at.getZ(j) - at.getZ(j + 1)); const seen = Math.abs(b.dot(eye)) / way1; was1 = flat * clamp((seen / Math.max(own, 0.05) - 0.18) / 0.27) * clamp((seen - 0.14) / 0.2); }
       way.setW(j, way.getW(j) * was1); way.setW(j + 1, way.getW(j + 1) * was1);
     }
+    k = 0; for (let i = 0; i <= STEPS; i++) {
+      const t = first + (ms - first) * i / STEPS; while (k < all.length - 2 && all[k + 1]!.ms < t) k++;
+      const p = all[k]!, q = all[k + 1]!, most = p.most + (q.most - p.most) * clamp((t - p.ms) / (q.ms - p.ms)); if (way.getW(i * 2) > most) { way.setW(i * 2, most); way.setW(i * 2 + 1, most); }
+    }
     // Where fire begins or stops along the way, it runs out to a point. It would end there in a straight line as long as the blade otherwise. Its newest end stays, because it joins the fire on the blade.
     const runOut = (i: number, from: number) => { const most = way.getW(from * 2) + Math.abs(way.getX(i * 2) - way.getX(from * 2)) / (RUNS_OUT * (1 + 2 * way.getZ(i * 2))); if (way.getW(i * 2) > most) { way.setW(i * 2, most); way.setW(i * 2 + 1, most); } };
     way.setW(0, 0); way.setW(1, 0); for (let i = 1; i <= STEPS; i++) runOut(i, i - 1); for (let i = STEPS - 1; i >= 0; i--) runOut(i, i + 1);
@@ -133,6 +143,7 @@ export class Blaze {
       if (rest < 1) for (let j = i * 2; j <= end * 2 + 1; j++) way.setW(j, way.getW(j) * rest);
       end = -1;
     }
+    for (const m of all) if (ms - m.ms > YOUNG && m.ms >= first) { const s = (m.ms - first) / (ms - first) * STEPS, i = Math.min(STEPS - 1, Math.floor(s)); m.most = Math.min(m.most, way.getW(i * 2) + (way.getW(i * 2 + 2) - way.getW(i * 2)) * (s - i)); }
     this.at.needsUpdate = this.way.needsUpdate = this.end.needsUpdate = true;
     const u = this.mesh.material.uniforms; u.uLong!.value = long * wide; u.uTorn!.value = BLAZE.torn * how.torn; u.uLicks!.value = licks; u.uEmbers!.value = BLAZE.embers * how.embers; u.uMany!.value = how.many; u.uTaper!.value = 1 / Math.max(1, how.wide); u.uFuller!.value = Math.log2(how.thick) * 0.3;
     return newest.strong;

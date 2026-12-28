@@ -82,3 +82,11 @@
 /* The right click and Shift have a part of their own. */
 #hud .tip-text .part { margin: .55rem 0 0; padding-top: .4rem; border-top: 2px dashed #dcc9a0; font: 600 1rem/1.2 Fredoka, sans-serif; color: #1d1830; }
 #hud .tip-text .makes-of { margin-top: .45rem; font-size: .85em; color: #7a5130; }
+/* Beside the board of the patchwork: smaller where it wouldn't fit otherwise, and all the explained words on a card of their own at the other side. */
+#hud #tip.tight { padding: .5rem .8rem .55rem; }
+#hud #tip.tight .tip-text p { margin-top: .18rem; font-size: .84rem; line-height: 1.27; }
+#hud #tip.tight .tip-text .kind { margin-bottom: .25rem; font-size: .76rem; }
+#hud #tip.tight .stats { margin: .3em 0; font-size: .8rem; }
+#hud #tip.tight :is(p.words, dl.words) { margin-top: .35rem; font-size: .76rem; }
+#hud #tip dl.words.beside { position: fixed; box-sizing: border-box; margin: 0; padding: .7rem .95rem .8rem; border: 3px solid #1d1830; border-radius: 1.1rem; background: #fbf3dc; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38); }
+#hud #tip dl.words.beside.tight { padding: .5rem .8rem .55rem; font-size: .74rem; line-height: 1.24; }
