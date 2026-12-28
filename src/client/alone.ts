@@ -131,6 +131,7 @@ export class Alone {
       const { adventure } = this;
       this.behind = 3000;
       beginStage(adventure, this.you, FROM, ms => { for (let t = 0; t < ms; t += STEP_MS) { this.behind = Math.max(0, this.behind - STEP_MS); this.world.step(STEP_MS); adventure.step(); } });
+      if (at) adventure.moveTo(this.you, at.x, at.z);
       this.behind = 0;
     }
     const { id, look, x, z, facing } = this.you;

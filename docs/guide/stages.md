@@ -1,6 +1,6 @@
 # The stages of the game, to begin at any of them
 
-`/?stages` opens the whole game for one person alone, with a menu at the side of every stage from waking up to the last boss. A press begins there, with what somebody would usually have by then: bag, gear, patches, recipes, level, solved puzzles and beaten bosses. `/?stage=canoe` begins at one right away. It is the real game in every other way, so playing on from there works. Nothing is saved, and nobody sees the menu without that address.
+`/?stages` opens the whole game for one person alone, with a menu at the side of every stage from waking up to the last boss. A press begins there, with what somebody would usually have by then: bag, gear, patches, recipes, level, solved puzzles and beaten bosses. `/?stage=canoe` begins at one right away. With `&at=491.6,279.6` it begins at that place instead of the stage's own. It is the real game in every other way, so playing on from there works. Nothing is saved, and nobody sees the menu without that address.
 
 **When you add a mission, a boss or an area, add its stage.** It is one entry in `STAGES` in `src/rules/features/stages.ts`, at its place in the order. The menu needs nothing else.
 
