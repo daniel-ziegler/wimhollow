@@ -6,6 +6,7 @@ import type { Game } from '../../game';
 import { Batch, ON_GROUND } from '../ink';
 import { COLORS } from '../palette';
 import { part, put } from '../shapes';
+import { fillMark, isLand, LAND, landMark } from './land-marks';
 import { drapeShape, netShape, rockShape } from './net-shapes';
 import type { FeatureView, Scene } from './scene';
 
@@ -28,8 +29,11 @@ function live(game: Game): Scene {
   const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, opacity, transparent: true, ...ON_GROUND });
   const disc = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), ring = new THREE.RingGeometry(0.93, 1.02, 48).rotateX(-Math.PI / 2);
   const paints = [[disc, flat(corals[2], 0.3)], [disc, flat(corals[2], 0.45)], [ring, flat(golds[3], 0.95)]] as const;
-  const mark = (x: number, z: number) => paints.map(([shape, paint], i) => { const m = new THREE.Mesh(shape, paint); m.renderOrder = i - 3; m.position.set(x, 0.05, z); m.scale.setScalar(0.001); group.add(m); return m; });
-  const lift = (id: number) => { for (const m of flights.get(id)?.marks ?? []) group.remove(m); flights.delete(id); };
+  const mark = (x: number, z: number, wide: number, rock: boolean): THREE.Mesh[] => {
+    if (LAND.on) { const m = landMark(rock ? 'rock' : 'net', x, z, wide); group.add(m); return [m]; }
+    return paints.map(([shape, paint], i) => { const m = new THREE.Mesh(shape, paint); m.renderOrder = i - 3; m.position.set(x, 0.05, z); m.scale.setScalar(0.001); group.add(m); return m; });
+  };
+  const lift = (id: number) => { for (const m of flights.get(id)?.marks ?? []) { group.remove(m); if (isLand(m)) m.material.dispose(); } flights.delete(id); };
   const matrix = (x: number, y: number, z: number, [rx, ry, rz]: [number, number, number], wide: number, tall = wide) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(wide, tall, wide));
   const placeOf = (id: number) => game.people.get(id)?.shown ?? null;
   /** Pieces of cord fly off around someone. */
@@ -42,7 +46,7 @@ function live(game: Game): Scene {
     welcome() { for (const id of [...flights.keys()]) lift(id); caught.clear(); lying = []; scraps = []; chips = []; },
     news(news) {
       const m = news as NetNews;
-      if (m.t === 'cast') flights.set(m.id, { from: [m.x, m.z], to: m.to, flies: m.flies / 1000, wide: m.wide, age: 0, marks: mark(...m.to), rock: !!m.rock });
+      if (m.t === 'cast') flights.set(m.id, { from: [m.x, m.z], to: m.to, flies: m.flies / 1000, wide: m.wide, age: 0, marks: mark(...m.to, m.wide, !!m.rock), rock: !!m.rock });
       else if (m.t === 'down') { lift(m.id); if (m.rock) for (let i = 0; i < 7; i++) { const a = i * 0.9 + Math.random(), v = 1.5 + Math.random() * 1.8; chips.push({ x: m.x, y: 0.15, z: m.z, dx: Math.sin(a) * v, dy: 2 + Math.random() * 1.6, dz: Math.cos(a) * v, age: 0, turn: a, size: 0.2 + 0.25 * Math.random() }); } else if (!m.held.length) lying.push({ x: m.x, z: m.z, wide: m.wide, age: 0 }); }
       else if (m.t === 'held') {
         const was = caught.get(m.who);
@@ -55,7 +59,8 @@ function live(game: Game): Scene {
         const t = (f.age += seconds) / f.flies, at = Math.min(1, t);
         // The news of its landing is late or lost.
         if (t > 2) { lift(id); continue; }
-        f.marks.forEach((m, i) => m.scale.setScalar(f.wide * (i === 1 ? at : Math.min(1, f.age / 0.12))));
+        if (isLand(f.marks[0])) fillMark(f.marks[0], at, Math.min(1, f.age / 0.12), f.age);
+        else f.marks.forEach((m, i) => m.scale.setScalar(f.wide * (i === 1 ? at : Math.min(1, f.age / 0.12))));
         if (f.rock) { rocks.push(matrix(f.from[0] + (f.to[0] - f.from[0]) * at, ROCK_FROM * (1 - at) + 4 * ROCK_CLIMBS * at * (1 - at) + 0.12, f.from[1] + (f.to[1] - f.from[1]) * at, [f.age * 8, f.age * 3, 0], 1)); continue; }
         flying.push(matrix(f.from[0] + (f.to[0] - f.from[0]) * at, FROM * (1 - at) + 4 * CLIMBS * at * (1 - at) + 0.1, f.from[1] + (f.to[1] - f.from[1]) * at, [0.35 * (1 - 2 * at), -f.age * 11, 0], f.wide * (0.7 + 0.3 * out3(at)), 1));
       }

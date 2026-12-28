@@ -5,6 +5,7 @@ import type { Game } from '../../game';
 import { Batch, ON_GROUND } from '../ink';
 import { COLORS, INK } from '../palette';
 import { bare, join, part, put } from '../shapes';
+import { fillMark, isLand, LAND, landMark } from './land-marks';
 import type { FeatureView, Scene } from './scene';
 
 const { corals, golds } = COLORS, AMBER = 0xe08f24;
@@ -36,8 +37,9 @@ function live(_game: Game): Scene {
   const line = flat(new THREE.Color(INK).lerp(new THREE.Color(golds[0]), 0.5).getHex()), dark = flat(AMBER), gold = flat(golds[1]), pale = flat(golds[3]);
   const disc = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), ring = new THREE.RingGeometry(0.93, 1.02, 48).rotateX(-Math.PI / 2), red = flat(corals[2], 0.3), fill = flat(corals[2], 0.45), bright = flat(golds[3], 0.95);
 
-  const land = (id: number) => { for (const m of [...flings.get(id)?.marks ?? [], ...brews.get(id)?.marks ?? []]) group.remove(m); flings.delete(id); brews.delete(id); };
-  const markAt = (x: number, z: number) => {
+  const land = (id: number) => { for (const m of [...flings.get(id)?.marks ?? [], ...brews.get(id)?.marks ?? []]) { group.remove(m); if (isLand(m)) m.material.dispose(); } flings.delete(id); brews.delete(id); };
+  const markAt = (x: number, z: number, wide: number): THREE.Mesh[] => {
+    if (LAND.on) { const m = landMark('honey', x, z, wide); group.add(m); return [m]; }
     const marks = [lay(group, disc, red, -3), lay(group, disc, fill, -2), lay(group, ring, bright, -1)];
     for (const mark of marks) { mark.position.set(x, 0.05, z); mark.scale.setScalar(0.001); }
     return marks;
@@ -51,8 +53,8 @@ function live(_game: Game): Scene {
     news(news) {
       const m = news as HoneyNews;
       if (m.t === 'fling') {
-        flings.set(m.id, { from: { x: m.x, z: m.z }, to: m.to, size: m.size, age: 0, marks: markAt(...m.to) });
-      } else if (m.t === 'brew') brews.set(m.id, { size: m.size, age: 0, takes: m.takes / 1000, marks: markAt(m.x, m.z) });
+        flings.set(m.id, { from: { x: m.x, z: m.z }, to: m.to, size: m.size, age: 0, marks: markAt(...m.to, HONEY.splash * m.size) });
+      } else if (m.t === 'brew') brews.set(m.id, { size: m.size, age: 0, takes: m.takes / 1000, marks: markAt(m.x, m.z, HONEY.deep.radius * m.size) });
       else if (m.t === 'puddle') {
         land(m.id); lift(m.id);
         const whole = new THREE.Group();
@@ -70,7 +72,8 @@ function live(_game: Game): Scene {
         const t = (f.age += seconds) / (HONEY.flies / 1000), at = Math.min(1, t), grown = Math.min(1, f.age / 0.12) * HONEY.splash * f.size;
         // The news of its landing is late or lost.
         if (t > 2) { land(id); continue; }
-        f.marks.forEach((m, i) => m.scale.setScalar(i === 1 ? HONEY.splash * f.size * at : grown));
+        if (isLand(f.marks[0])) fillMark(f.marks[0], at, Math.min(1, f.age / 0.12), f.age);
+        else f.marks.forEach((m, i) => m.scale.setScalar(i === 1 ? HONEY.splash * f.size * at : grown));
         const climb = Math.atan2(FROM - 4 * CLIMBS * (1 - 2 * at), 6), x = f.from.x + (f.to[0] - f.from.x) * at, z = f.from.z + (f.to[1] - f.from.z) * at;
         if (t < 1) air.push(matrix(x, FROM * (1 - at) + 4 * CLIMBS * at * (1 - at) + 0.1, z, Math.atan2(f.to[0] - f.from.x, f.to[1] - f.from.z), climb, 1));
       }
@@ -78,7 +81,8 @@ function live(_game: Game): Scene {
       for (const [id, b] of brews) {
         const t = (b.age += seconds) / b.takes;
         if (t > 2) { land(id); continue; }
-        b.marks.forEach((m, i) => m.scale.setScalar(HONEY.deep.radius * b.size * Math.min(1, i === 1 ? t : b.age / 0.15)));
+        if (isLand(b.marks[0])) fillMark(b.marks[0], t, Math.min(1, b.age / 0.15), b.age);
+        else b.marks.forEach((m, i) => m.scale.setScalar(HONEY.deep.radius * b.size * Math.min(1, i === 1 ? t : b.age / 0.15)));
       }
       for (const [id, p] of puddles) {
         p.age += seconds; p.left -= seconds;

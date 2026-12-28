@@ -149,7 +149,7 @@ export class Seamantis extends Boss {
   }
   private bounce(long: number) {
     const to = this.fly(this.target && this.people.includes(this.target) ? this.target : this, long, MANTIS.pounce.most);
-    this.warn({ shape: 'spot', x: round(to.x), z: round(to.z), radius: MANTIS.pounce.radius }, long, m => { this.hurtIn(m, HEAVY, 1.8, m); this.did('pounce', m); }, { look: 'stomp' });
+    this.warn({ shape: 'spot', x: round(to.x), z: round(to.z), radius: MANTIS.pounce.radius }, long, m => { this.hurtIn(m, HEAVY, 1.8, m); this.did('pounce', m); }, { look: 'rip' });
     this.did('jump');
   }
   protected override get light() { return this.away; }
