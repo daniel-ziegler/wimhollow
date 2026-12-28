@@ -173,3 +173,37 @@
 #cook .makes-here .unknown img { filter: brightness(0); opacity: .22; }
 #cook .makes-here em { position: absolute; inset: 0; display: grid; place-items: center; font: 600 1.2rem/1 Fredoka, sans-serif; color: var(--ink); }
 #cook.cooks .makes-here { opacity: .55; pointer-events: none; }
+/* All the plants that can be a spice, each with the name of its trick, in two rows. */
+#cook .shelf.spices { display: grid; grid-template-columns: repeat(8, auto); gap: calc(20 * var(--p)) calc(4 * var(--p)); padding-bottom: calc(12 * var(--p)); }
+#hud #cook .shelf.spices .slot { width: calc(96 * var(--p)); height: calc(96 * var(--p)); overflow: visible; }
+#cook .shelf.spices .slot > img { left: calc(12 * var(--p)); top: calc(11 * var(--p)); width: calc(68 * var(--p)) !important; height: calc(68 * var(--p)) !important; }
+#cook .shelf.spices em { position: absolute; left: 50%; bottom: calc(-13 * var(--p)); translate: -50% 0; padding: .05rem .35rem; border-radius: .5rem; background: var(--ink); color: var(--cream); font: 700 max(calc(18 * var(--p)), .68rem)/1.2 Nunito, sans-serif; }
+@media (max-width: 560px) { #cook .shelf.spices { grid-template-columns: repeat(6, auto); gap: calc(30 * var(--p)) calc(8 * var(--p)); } #hud #cook .shelf.spices .slot { width: calc(106 * var(--p)); height: calc(106 * var(--p)); } }
+/* Plants that no dish uses as one of its three yet, but that work as a spice. */
+#hud #cook .shelf .only-spice { overflow: visible; background: #6b4c36; box-shadow: none; }
+#cook .shelf .only-spice > img { opacity: .7; }
+#cook .slots .pinch em { white-space: nowrap; }
+#cook .go.ready { animation: go-ready 1.1s ease-in-out infinite alternate; }
+@keyframes go-ready { to { background: var(--button-lit); outline: 4px solid #ffdf86; } }
+/* The panel stays low, so that the pot, pan, board and oven above it can be seen and clicked, however many plants there are. */
+#hud #cook .slots .slot { width: calc(84 * var(--p)); height: calc(84 * var(--p)); }
+#cook .slots .slot > img { left: calc(9 * var(--p)); top: calc(10 * var(--p)); width: calc(61 * var(--p)) !important; height: calc(61 * var(--p)) !important; }
+#cook .go { height: calc(84 * var(--p)); }
+#cook { gap: calc(13 * var(--p)); }
+#hud #cook .makes-here button { width: 2.6rem; height: 2.6rem; }
+#cook .shelf.many { display: grid; grid-template-columns: repeat(8, auto); gap: calc(7 * var(--p)); }
+#hud #cook .shelf:is(.many, .spices) .slot { width: calc(84 * var(--p)); height: calc(84 * var(--p)); }
+#cook .shelf:is(.many, .spices) .slot > img { left: calc(11 * var(--p)); top: calc(9 * var(--p)); width: calc(58 * var(--p)) !important; height: calc(58 * var(--p)) !important; }
+#cook .shelf.spices { gap: calc(18 * var(--p)) calc(7 * var(--p)); }
+@media (min-width: 900px) and (min-height: 521px) {
+  #cook .cook-level { position: absolute; left: calc(18 * var(--p) + 13rem); bottom: 100%; padding: .4rem .8rem; border: 3px solid var(--ink); border-bottom: 0; border-radius: 1rem 1rem 0 0; background: var(--strap); }
+  #cook .skill { flex-wrap: nowrap; white-space: nowrap; }
+  #cook .skill i { width: 4rem; }
+}
+@media (max-width: 560px) {
+  #cook .makes-here b { display: none; }
+  #cook .shelf.many { grid-template-columns: repeat(6, auto); }
+  #hud #cook .shelf:is(.many, .spices) .slot { width: calc(98 * var(--p)); height: calc(98 * var(--p)); }
+  #cook .shelf:is(.many, .spices) .slot > img { left: calc(14 * var(--p)); top: calc(11 * var(--p)); width: calc(66 * var(--p)) !important; height: calc(66 * var(--p)) !important; }
+  #cook .shelf.spices { gap: calc(26 * var(--p)) calc(7 * var(--p)); }
+}

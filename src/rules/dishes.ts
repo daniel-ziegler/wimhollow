@@ -48,13 +48,17 @@ export const mixKey = (mix: readonly Ingredient[]) => [...mix].sort().join();
 const BY_MIX = new Map(DISH_IDS.map(id => [mixKey(DISHES[id].mix), id]));
 export const dishOf = (mix: readonly Ingredient[]): DishId | null => BY_MIX.get(mixKey(mix)) ?? null;
 export const isPlatter = (id: DishId) => new Set(DISHES[id].mix).size === 1;
-/** Two of these three that go together in a mix that nobody has made yet, or null. Three of a kind doesn't count: two of the same say nothing new. */
-export function pairOf(mix: readonly Ingredient[], made: readonly DishId[]): [Ingredient, Ingredient] | null {
-  for (const id of DISH_IDS) if (!made.includes(id) && !isPlatter(id)) for (const skip of [0, 1, 2]) {
-    const two = mix.filter((_, i) => i !== skip) as [Ingredient, Ingredient], left: Ingredient[] = [...DISHES[id].mix];
-    if (two.every(one => { const at = left.indexOf(one); if (at >= 0) left.splice(at, 1); return at >= 0; })) return two;
+/** The mix that nobody has made yet which these two belong to, and what it needs besides them, or null. Three of a kind doesn't count: two of the same say nothing new. */
+export function missingFrom(two: readonly Ingredient[], made: readonly DishId[]): { dish: DishId; third: Ingredient } | null {
+  for (const dish of DISH_IDS) if (!made.includes(dish) && !isPlatter(dish)) {
+    const left: Ingredient[] = [...DISHES[dish].mix];
+    if (two.every(one => { const at = left.indexOf(one); if (at >= 0) left.splice(at, 1); return at >= 0; })) return { dish, third: left[0]! };
   }
   return null;
+}
+/** Two of these three that go together in a mix that nobody has made yet, or null. */
+export function pairOf(mix: readonly Ingredient[], made: readonly DishId[]): [Ingredient, Ingredient] | null {
+  return [0, 1, 2].map(skip => mix.filter((_, i) => i !== skip) as [Ingredient, Ingredient]).find(two => missingFrom(two, made)) ?? null;
 }
 
 /** A finished dish of three of a kind can go into the oven in place of that ingredient, and then two dishes come out. */
@@ -70,17 +74,6 @@ export const FINE_SALAD = 'fine_star_salad';
 export const shining = (item: DishId | typeof FINE_SALAD): ShiningId => `shining_${item}`;
 export const isShining = (item: unknown): item is ShiningId => typeof item === 'string' && item.startsWith('shining_');
 export const unboosted = (item: FoodId) => (isShining(item) ? item.slice('shining_'.length) : item) as Exclude<FoodId, ShiningId>;
-
-/** What a fourth ingredient does to any dish, on top of what the dish does. All of it works. */
-export const SEASONS = {
-  starberry: { name: 'Sweet', does: 'Heals a little more each time.' },
-  dewberry: { name: 'Juicy', does: 'Heals a whole heart with the first bite.' },
-  cloudberry: { name: 'Airy', does: 'One time in four, two dishes come out.' },
-  bellsquash: { name: 'Hearty', does: 'Lasts half as long again.' },
-  moonmorel: { name: 'Lucky', does: 'Three times as likely to come out boosted.' },
-  glowcap: { name: 'Glowing', does: 'You light up the dark while it lasts.' },
-} as const satisfies Record<Ingredient, { name: string; does: string }>;
-export const SEASONING = { sweet: 1, juicy: 20, airy: 0.25, hearty: 1.5, lucky: 3 } as const;
 
 /** The recipe book, which everyone shares. made: cooked at least once. pages: known from a page that somebody found. tried: mixes that gave nothing. */
 export interface Book { made: DishId[]; pages: DishId[]; tried: string[] }
