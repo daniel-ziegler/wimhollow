@@ -41,6 +41,9 @@ function readLayout(): Layout {
 const sections = new Map<string, Made>();
 /** Stands at the bottom edge of a side, below everything that scrolls. */
 let under: HTMLElement | null = null;
+/** The side where somebody changed something last. What stands under a side goes there, so that it is seen at once. */
+const USED = `${PAGE}-used`;
+let used = keptHere.read<SideName>(USED);
 let layout = fresh(), page: { [S in SideName]: { panel: HTMLElement; stack: HTMLElement; tab: HTMLButtonElement; reset: HTMLButtonElement } } | null = null, arranging = false;
 const press = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
 
@@ -53,6 +56,9 @@ function build() {
     panel.className = `feel-side ${at}`; stack.className = 'stack'; head.className = 'side-head'; reset.className = 'reset'; tab.className = `feel-tab ${at}`;
     fold.title = `Fold the ${at} side away`; fold.setAttribute('aria-label', fold.title);
     head.append(reset, fold); panel.append(head, stack);
+    // After the slider or button itself has done its part.
+    const uses = (e: Event) => { if (used === at || !under || under.hidden || !(e.target as Element).closest('.inside')) return; used = at; keptHere.write(USED, at); show(); };
+    stack.addEventListener('input', uses); stack.addEventListener('click', uses);
     panel.hidden = small.matches || kept.read(OPEN[at]) === false;
     // Nothing scrolls before the game shows and its sections are there, so it goes back to where it was once it can.
     const scrolled = `feel-scroll-${at}`, far = keptHere.read<number>(scrolled) ?? 0;
@@ -82,9 +88,9 @@ function show() {
     tab.hidden = !seen.length || (!panel.hidden && !small.matches); tab.setAttribute('aria-expanded', String(!panel.hidden));
     reset.hidden = !moved;
   }
-  // With the sliders, or on the other side while theirs is folded.
+  // Where something was changed last, or else with the sliders, and on the other side while that one is folded.
   if (under) {
-    const home: SideName = layout.right.includes('sliders') ? 'right' : 'left', other = home === 'left' ? 'right' : 'left', { panel } = p[p[home].panel.hidden && !p[other].panel.hidden ? other : home];
+    const home: SideName = used ?? (layout.right.includes('sliders') ? 'right' : 'left'), other = home === 'left' ? 'right' : 'left', { panel } = p[p[home].panel.hidden && !p[other].panel.hidden ? other : home];
     if (under.parentElement !== panel) panel.append(under);
   }
 }
