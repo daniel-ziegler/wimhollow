@@ -431,6 +431,8 @@ const WAYS: { readonly [W in Kin]?: readonly Cut[] } = { thorn_sword: CUTS, grea
 const flat = (yaw: number, elev: number, far: number, roll = 0): Blade => ({ yaw, elev, wrist: 0, roll, far });
 /** Where the blow of the Silver Hammer from above begins, in radians as in SMASH: on the ground behind them. */
 const FLIP = 3.4;
+/** While the Silver Hammer waits for its jump, they are in their knees already with the hammer far behind them, and sink a little deeper. The jump begins right there (its first pose in OWN). */
+const CROUCHED: readonly [Stance, Stance] = [[-0.7, -0.3, 4.2, -1, 0, 0, 1, 0.4, -0.4], [-0.85, -0.42, 6, -1.3, 0, 0, 1, 0.5, -0.5]];
 /** While the Silver Staff is charged, its crystal is behind them and gathers lightning, and its back end points where the bolt will go. It trembles more and more. */
 const CHARGE: Stance = [-0.7, 0.1, 3, 0.9, 0, 0, 0, 0], CHARGE_BLADE = two(-Math.PI, 0.16, [-1.15, -0.5], 1.05);
 /** While the Silver Spear is charged, they crouch behind it with the point ahead, and lean further and further back. */
@@ -504,7 +506,7 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { drags: true, body: ACTED, acts: [
       [110, [-0.8, -0.38, 5.4, -1.2, 0, 0, 1, 0.45, -0.45]], [190, [-0.55, -0.1, 0.4, -0.9, 0, 0, 1, 0.5, -0.55]], [345, [-0.75, -0.34, 0.6, -1.2, 0, 0, 1, 0.55, -0.65]], [410, [-0.25, -0.05, 0.6, -0.4, 0, 0, 1, 0.2, -0.5]],
       [490, [0.35, 0.42, 6, 1.6, 0, 0, 0.2, -1.1, 0.95]], [575, [0.4, 0.46, 7, 1.7, 0, 0, 0.2, -1.1, 1.05]], [760, [0.38, 0.42, 6.4, 1.7, 0, 0, 0.2, -1, 0.95]], [1000, [-0.4, 0.3, 5, 1.2, 0, 0, 0.4, -0.6, 0.45]],
-    ], leaps: { high: 30, from: 130, to: 478 }, blade: [{ ...smashing(0, FLIP), far: 1.45 }, { ...smashing(1), far: 1.6 }, flat(-1.1, -0.5, 1.5)], arc: t => ({ ...smashing(t, FLIP), far: 1.45 + 0.15 * t + 0.35 * Math.sin(Math.PI * t) }), gathers: 2.1, lifts: 110, from: 335, for: 145, stays: 220, rest: 1000, holds: 200, oomph: 2.9 },
+    ], leaps: { high: 36, from: 130, to: 478 }, blade: [{ ...smashing(0, FLIP), far: 1.45 }, { ...smashing(1), far: 1.6 }, flat(-1.1, -0.5, 1.5)], arc: t => ({ ...smashing(t, FLIP), far: 1.45 + 0.15 * t + 0.35 * Math.sin(Math.PI * t) }), gathers: 2.1, lifts: 110, from: 335, for: 145, stays: 220, rest: 1000, holds: 200, oomph: 2.9 },
   ],
   // A leap with the whole body behind the point, another stab, one that a long step carries, and a deep one with everything behind it. The last three are the dash: two that hardly draw back, and one that ends it.
   edelweiss_spear: [
@@ -1080,7 +1082,10 @@ class CombatScene implements Scene {
         held.moves = null; held.fought = now;
         const ms = now - fight.charging.get(person.id)!, much = heldFor(weapon, ms), shake = this.calm.matches ? 0 : Math.sin(now / 11) * 0.03 * much ** 2;
         person.drawn = Math.min(1, person.drawn + seconds / 0.075);
-        const { stance, blade } = straining(ms, much, held.stance, held.blade, ease(18)); held.stance = stance; held.blade = { ...blade, elev: blade.elev + shake * 0.4 };
+        if (weapon === 'willow_bow') { const { stance, blade } = straining(ms, much, held.stance, held.blade, ease(18)); held.stance = stance; held.blade = { ...blade, elev: blade.elev + shake * 0.4 }; } else {
+          const t = ease(12), to: Blade = { ...smashing(0, FLIP), far: 1.45 }, blade = blend(unwound(held.blade, to), to, t);
+          held.stance = each(held.stance, each(CROUCHED[0], CROUCHED[1], smooth(much)), t); held.blade = { ...blade, yaw: blade.yaw + shake, glow: 0.9 * much };
+        }
         if (held.more) held.more = calmer(held.more, ease(12));
       } else {
         if (weapon === 'edelweiss_spear') held.moves = null;
@@ -1269,13 +1274,15 @@ class CombatScene implements Scene {
       // n: how far it was charged, from 0 to 10.
       case 'blast': { const much = h.n / 10; bits.throw('dust', Math.round(6 + 10 * much), h.x, h.z, 0, Math.PI, 2.4 + 1.6 * much, SOIL); this.star(h.x, 0.7, h.z, 0.6 + 0.5 * much, now); this.stir.ring(h.x, h.z, 1.6 + 2.2 * much, 0.7 + 0.9 * much, now); if (h.by === this.game.you) { this.kicks(h.dir + Math.PI, 0.1 + 0.2 * much, now); this.fight.halt(35 + 60 * much); } break; }
       // n: 0 if it hit nobody, and otherwise 1 more than how far it was charged, from 0 to 10.
-      case 'jab': {
+      case 'lands': {
         if (!h.n) break;
-        const much = (h.n - 1) / 10, back = 0.5; bits.throw('petal', Math.round(5 + 8 * much), h.x, h.z, h.dir, 0.45, 6 + 3 * much, GLINTS, 0.5); this.star(h.x - Math.sin(h.dir) * back, 0.7, h.z - Math.cos(h.dir) * back, 0.7 + 0.6 * much, now);
-        if (much) { bits.throw('dust', Math.round(5 + 9 * much), h.x, h.z, h.dir, 0.8, 2.6 + 1.6 * much, SOIL); this.stir.ring(h.x, h.z, 1.2 + 1.6 * much, 0.5 + 0.8 * much, now); }
-        if (h.by === this.game.you) { this.kicks(h.dir, 0.14 + 0.2 * much, now); this.fight.halt(55 + 70 * much); }
+        const much = (h.n - 1) / 10; bits.throw('petal', Math.round(6 + 9 * much), h.x, h.z, h.dir, 1.1, 5 + 3 * much, petalsOf(elementsOf(this.game).edges.get(h.by)), 0.5); this.star(h.x, 0.7, h.z, 0.55 + 0.5 * much, now);
+        if (much) { bits.throw('dust', Math.round(5 + 9 * much), h.x, h.z, h.dir, 0.9, 2.6 + 1.6 * much, SOIL); this.stir.ring(h.x, h.z, 1.2 + 1.8 * much, 0.5 + 0.8 * much, now); }
+        if (h.by === this.game.you) this.fight.halt(30 + 55 * much);
         break;
       }
+      // The staff kicks back.
+      case 'shot': this.stir.loosed(h, h.dir, 0.6 + 0.12 * h.n); if (h.by === this.game.you) this.kicks(h.dir + Math.PI, 0.08 + 0.016 * h.n, now); break;
       case 'charged': case 'caught': break;
       // n: 0, or 1 for the large one.
       case 'wave': bits.throw('petal', 7 + 13 * h.n, h.x + Math.sin(h.dir) * 0.8, h.z + Math.cos(h.dir) * 0.8, h.dir, 0.55 + 0.35 * h.n, 6 + 2 * h.n, petalsOf(elementsOf(this.game).edges.get(h.by)), 0.5); if (h.n) { this.stir.ring(h.x, h.z, 2.6, 0.9, now); bits.throw('dust', 7, h.x, h.z, h.dir + Math.PI, 0.9, 2.4, DUST); } break;
