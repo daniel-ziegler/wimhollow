@@ -4,10 +4,11 @@ import { TRY } from '../../address';
 import * as THREE from 'three';
 import type { CragNews } from '../../../rules/features/crag-stones';
 import { BLAST, blastWay, longOf, type Way } from '../../../rules/features/horn-blast';
-import { FLEECE } from '../../../rules/features/kinds/fleecer';
+import { huntNow } from '../../../rules/features/kinds/woolgather';
 import { kindOf, paceOf } from '../../../rules/features/kinds';
 import { isUnder } from '../../../rules/features/kinds/moletain';
-import { HORN, hornOf } from '../../../rules/features/kinds/oompaw';
+import { hornNow } from '../../../rules/features/kinds/blarebell';
+import { hornOf } from '../../../rules/features/kinds/oompaw';
 import { fightOf, type Happening, type SeenImp } from '../../fight';
 import type { Game } from '../../game';
 import { Effects } from '../../pack/fx';
@@ -145,13 +146,14 @@ function live(game: Game): Scene {
 
   // What a bite of the Fleecer can reach: a wedge of ground in front of it, in the colors of the strips that others leap along. It fills up, and the wolf bites when it is full.
   const jaws = new Map<number, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>();
+  const MOST = 5;
   function wedge() {
-    const { bite } = FLEECE, m = new THREE.Mesh(new THREE.PlaneGeometry(bite.shows * 2 + 0.2, bite.shows + 0.2).rotateX(-Math.PI / 2).translate(0, 0, bite.shows / 2), new THREE.ShaderMaterial({
-      transparent: true, ...ON_GROUND, side: THREE.DoubleSide, uniforms: { uFill: { value: 0 }, uShow: { value: 0 } },
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(MOST * 2 + 0.2, MOST + 0.2).rotateX(-Math.PI / 2).translate(0, 0, MOST / 2), new THREE.ShaderMaterial({
+      transparent: true, ...ON_GROUND, side: THREE.DoubleSide, uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uFar: { value: 1.9 }, uArc: { value: 0.8 } },
       vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
-      fragmentShader: `varying vec2 vP; uniform float uFill, uShow;
-void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, vP.y)), d = min(${bite.shows.toFixed(3)} - r, r*sin(clamp(a, -1.57, 1.57))), w = fwidth(r);
-  float inside = smoothstep(-w, w, d), edge = inside*(1. - smoothstep(.05 - w, .05 + w, d)), full = step(r, uFill*${bite.shows.toFixed(3)});
+      fragmentShader: `varying vec2 vP; uniform float uFill, uShow, uFar, uArc;
+void main() { float r = length(vP), a = uArc - abs(atan(vP.x, vP.y)), d = min(uFar - r, r*sin(clamp(a, -1.57, 1.57))), w = fwidth(r);
+  float inside = smoothstep(-w, w, d), edge = inside*(1. - smoothstep(.05 - w, .05 + w, d)), full = step(r, uFill*uFar);
   gl_FragColor = vec4(mix(vec3(.87, .12, .07), vec3(.35, .03, .06), edge), inside*uShow*max(edge*.9, mix(.3, .62, full)));
   #include <colorspace_fragment>
 }`,
@@ -160,13 +162,13 @@ void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, 
     return m;
   }
   function jaw(imp: SeenImp) {
-    const { bite } = FLEECE; let m = jaws.get(imp.id);
+    const F = huntNow(), { bite } = F; let m = jaws.get(imp.id);
     if (!m) {
       m = wedge(); group.add(m); jaws.set(imp.id, m);
     }
     const n = biteOf(imp), warns = bite.warns[n]!, winds = imp.state === 'snarl', u = m.material.uniforms;
     // It stays where it was when the wolf stopped turning.
-    m.scale.setScalar(kindOf(imp).power?.reach ?? 1);
+    u.uFar!.value = Math.min(MOST, bite.shows * (n === 2 ? F.last ?? 1 : 1) * (kindOf(imp).power?.reach ?? 1)); u.uArc!.value = bite.arc;
     if (winds) { m.position.set(imp.x, 0.05 + aboveYou(imp.x, imp.z), imp.z); m.rotation.y = imp.facing; }
     u.uFill!.value = winds ? clamp(imp.t / warns) : 1; u.uShow!.value = winds ? clamp(imp.t / 90) : 1 - clamp((imp.t - 60) / 140);
   }
@@ -188,7 +190,7 @@ void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, 
     return made;
   }
   function showStave(imp: SeenImp, now: number) {
-    const s = staves.get(imp.id) ?? stave(imp.id), { warns, lock } = HORN.blast, wind = imp.state === 'wind';
+    const s = staves.get(imp.id) ?? stave(imp.id), { warns, lock } = hornNow().blast, wind = imp.state === 'wind';
     if (wind && imp.t < warns - lock - 150) s.way = null;
     // Until the server says which way it is, it goes where the horn points now.
     const way = s.way ?? blastWay(game.land, [...stones.values()].filter(o => now >= o.rises), hornOf(imp), imp.facing), long = longOf(way);
@@ -217,7 +219,7 @@ void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, 
   const charging = new Map<number, number>();
   function charge(imp: SeenImp, now: number) {
     if (!effects) return;
-    const q = clamp(imp.t / HORN.blast.warns), next = charging.get(imp.id) ?? 0, at = hornOf(imp);
+    const q = clamp(imp.t / hornNow().blast.warns), next = charging.get(imp.id) ?? 0, at = hornOf(imp);
     lift(imp); effects.gleam({ x: at.x, y: 0.5, z: at.z }, 1.5 * q ** 1.5);
     glowing.push({ x: at.x, z: at.z, dir: imp.facing, size: 0.3 * smooth(q) * (1 + 0.13 * Math.sin(now * 0.05) * q) });
     if (now < next || q < 0.12) return;
@@ -254,7 +256,7 @@ void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, 
   const air = airOf(game), puffing = new Map<number, 'toot' | 'brace'>();
   function gust(imp: SeenImp, state: 'toot' | 'brace', now: number) {
     if (puffing.get(imp.id) === state) return;
-    puffing.set(imp.id, state); const { toot } = HORN, pace = paceOf(imp), at = now - imp.t / pace, { x, z } = imp;
+    puffing.set(imp.id, state); const { toot } = hornNow(), pace = paceOf(imp), at = now - imp.t / pace, { x, z } = imp;
     if (state === 'toot') air.burst({ element: 'wind', x, z, from: 0.5, far: toot.reach * (kindOf(imp).power?.reach ?? 1) + 0.7, at, ends: at + toot.blows });
     else air.burst({ element: 'wind', x, z, from: 0.35, far: 3, at, ends: at + toot.breath / pace, by: imp, inward: true, air: 0.8, things: 0.8 });
   }
@@ -324,7 +326,7 @@ void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, 
         }
         if (imp.kind === 'oompaw' && (imp.state === 'toot' || imp.state === 'brace')) gust(imp, imp.state, now); else puffing.delete(imp.id);
         if (imp.kind === 'fleecer' && (imp.state === 'snarl' || imp.state === 'snap')) { loud.add(imp.id); jaw(imp); }
-        const dizzy = imp.state === 'topple' || imp.state === 'dizzy', high = imp.state === 'topple' ? 1 : imp.kind === 'fleecer' ? 1.45 : 1.75;
+        const dizzy = imp.state === 'topple' || imp.state === 'dizzy', high = imp.kind === 'bellstilt' ? 1.35 : imp.state === 'topple' ? 1 : imp.kind === 'fleecer' ? 1.45 : 1.75;
         if (dizzy) for (let i = 0; i < 4; i++) { const a = now * 0.004 + i / 4 * TAU; around.push(matrix(imp.x + Math.sin(a) * 0.55, high + Math.sin(a * 2) * 0.07, imp.z + Math.cos(a) * 0.55, [0, 0.733, now * 0.003 + i], 1.15)); }
       }
       for (const [id, m] of jaws) if (!loud.has(id)) { m.geometry.dispose(); m.material.dispose(); group.remove(m); jaws.delete(id); }

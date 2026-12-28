@@ -4,6 +4,7 @@ import type { Adventure, Note } from '../../adventure';
 import type { Player } from '../../world';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, type Foe } from '../combat';
 import { BOSS_IDS, grudgesOf, type Mind } from '../grudges';
+import { isChatting } from '../chatting';
 import { findPage } from '../cooking';
 import { gainXp } from '../levels';
 import { ONLY_NEAR, onlyOf } from '../one-attack';
@@ -182,7 +183,7 @@ export abstract class Boss {
   }
   protected stun(act = 'stunned') { this.call(false); this.stagger = 0; this.begin(act); }
   /** Takes back what it was about to do. */
-  private call(all: boolean) {
+  protected call(all: boolean) {
     const off = this.warned.filter(w => all || !w.loose);
     if (off.length) this.tell({ t: 'off', ids: off.map(w => w.id) });
     this.warned = this.warned.filter(w => !off.includes(w));
@@ -257,7 +258,7 @@ export abstract class Boss {
   }
   private get fights() { return this.act !== 'home' && this.act !== 'rise' && this.act !== 'beaten'; }
   /** Fills this part of its stagger bar, for a shield that stopped a whole blow. */
-  private shake(part: number) {
+  protected shake(part: number) {
     if (!this.fights || this.stunned) return;
     const full = this.bar * this.crowd;
     this.stagger = Math.min(full, this.stagger + full * part); this.quiet = 0;
@@ -309,7 +310,7 @@ export abstract class Boss {
   rouse() { if (this.act === 'home') this.wake(); }
   private play() {
     const { now, act } = this;
-    if (act === 'home') { if (this.people.some(p => far(p, this) < BOSS.home.wakes && this.opens(p))) this.wake(); return; }
+    if (act === 'home') { if (this.people.some(p => far(p, this) < BOSS.home.wakes && this.opens(p) && !isChatting(this.adventure, p))) this.wake(); return; }
     if (act === 'beaten') { this.goodbye(now); return; }
     if (act === 'rise') { const [p] = this.people; if (p) this.face(wayTo(this, p), 0.1); if (now >= BOSS.rise) { this.begin('wait'); this.rest = steps(0.7); } return; }
     if (this.stunned) { if (now >= BOSS.stunned) { this.stagger = 0; this.done(0); } return; }

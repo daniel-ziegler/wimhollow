@@ -99,8 +99,10 @@ function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: nu
   madeFirst(adventure, player, recipe);
   if (hand) {
     // Theirs is made, so the first puzzle doesn't bring another.
-    adventure.remember(`crafting:bench:${adventure.key(player)}`, true);
-    if (!atWorkbench(adventure, player)) adventure.news('bag', { got: recipe, made: true }, player);
+    const note = benchNote(adventure, player), first = !adventure.recall(note);
+    adventure.remember(note, true);
+    // Only the first one is celebrated. Any other just goes into their hand.
+    if (!atWorkbench(adventure, player)) adventure.news('bag', first ? { got: recipe, made: true } : { made: true }, player);
   }
   return true;
 }

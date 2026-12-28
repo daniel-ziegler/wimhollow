@@ -16,6 +16,8 @@
     "sliders": "node scripts/sliders.mjs",
     "film": "node scripts/film.mjs",
     "paths": "node scripts/paths.mjs",
+    "shakes": "node scripts/shakes.mjs",
+    "holds": "node scripts/holds.mjs",
     "load-speed": "node scripts/load-speed.mjs",
     "balance": "node scripts/balance/run.mjs",
     "balance:patchwork": "node scripts/balance/run.mjs --patchwork",

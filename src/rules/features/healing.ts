@@ -71,7 +71,8 @@ export type HealingNews =
   /** How everyone is, when somebody's health changed. */
   | { well: [who: number, health: number, most: number][] };
 
-interface Cast { player: Player; to: Player | null; foe: Imp | Foe | null; pulses: { at: number; heals: number; damage: number; nth: number }[] }
+/** dashes: how many dashes they had made when it began. A newer one ends it. */
+interface Cast { player: Player; dashes: number; to: Player | null; foe: Imp | Foe | null; pulses: { at: number; heals: number; damage: number; nth: number }[] }
 /** Whom a beam is on. It stays there from one cast to the next, also while the mouse is on nobody. A stop or losing them ends that, and pointing at somebody else moves it over (`turn`). free: when the swing of this one ends. */
 interface Kept { to: Player | null; foe: Imp | Foe | null; free: number }
 interface Healing { casts: Cast[]; kept: Map<Player, Kept>; /** Friends whom an ethereal blade is about to touch. */ touches: { at: number; player: Player; run: () => void }[]; balms: Map<string, number>; told: string; toldAt: number }
@@ -155,7 +156,9 @@ CASTS.bloom_staff = (adventure, player, at, quick) => {
   // With nobody to heal but themselves, the next cast looks again.
   mine.kept.set(player, { to: to === player ? null : to, foe, free: freeAt(adventure, player) });
   const { power } = grandOf(adventure, player);
-  mine.casts.push({ player, to, foe, pulses: STAFF.pulses.map((p, nth) => ({ at: now + p.at / quick, heals: p.heals * power, damage: p.damage * power, nth })) });
+  // Their dash is the wind-up of this one, as with every weapon, so it isn't over when that dash comes. Whatever is left of the one before is.
+  mine.casts = mine.casts.filter(c => c.player !== player);
+  mine.casts.push({ player, dashes: player.dashes + Number(adventure.dashComes(player)), to, foe, pulses: STAFF.pulses.map((p, nth) => ({ at: now + p.at / quick, heals: p.heals * power, damage: p.damage * power, nth })) });
   tell(adventure, { beam: player.id, to: to?.id ?? null, foe: idOf(foe), ms: Math.round(time) });
 };
 /** A beam that is for friends and enemies alike: whoever the pointer is on, then a friend who is hurt unless an enemy is clearly nearer to it, then whoever it was on. */
@@ -287,7 +290,7 @@ export const healing: Feature = {
     for (const cast of [...mine.casts]) if (!holds(adventure, cast.player, cast) && !isDown(adventure, cast.player)) stop(adventure, cast.player, true);
     mine.casts = mine.casts.filter(cast => {
       const { player } = cast;
-      if (isDown(adventure, player) || player.dash || isRaised(adventure, player)) { tell(adventure, { ends: player.id }); return false; }
+      if (isDown(adventure, player) || player.dashes > cast.dashes || isRaised(adventure, player)) { tell(adventure, { ends: player.id }); return false; }
       while (cast.pulses.length && cast.pulses[0]!.at <= now) pulse(adventure, cast, cast.pulses.shift()!);
       return cast.pulses.length > 0;
     });

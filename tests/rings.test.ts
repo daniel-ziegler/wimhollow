@@ -6,8 +6,8 @@ import { cairnsIn } from '../src/rules/features/cairns';
 import { GUIDE_NOTE, guideStep } from '../src/rules/features/guide-steps';
 import { allFences, fenceText, GARDENS, holds, type Garden } from '../src/rules/features/puzzle-board';
 import { CAIRN_PLACE_IDS, gardensOf, LESSON } from '../src/rules/features/puzzle-places';
-import { inFrontOf, puzzleGround } from '../src/rules/features/views';
-import { LANDS } from '../src/rules/lands';
+import { inFrontOf, insideOf, puzzleGround } from '../src/rules/features/views';
+import { ADVENTURES, LANDS, WORLDS, type LandName } from '../src/rules/lands';
 import { tileAt } from '../src/rules/map';
 import { arrivalOn } from '../src/rules/waterfall';
 import { AdventureSave } from '../src/server/adventure-save';
@@ -18,10 +18,10 @@ import { WildSave } from '../src/server/wild-save';
 // The shorter first trail was on this land, and saves may still stand on it.
 const LAND = 'wide-10', map = LANDS[LAND](), gardens = gardensOf(map, true), byId = (id: string) => gardens.find(g => g.id === id)!;
 const answer = ({ board }: Garden) => [...allFences(board)].find(f => holds(board, f))!;
-function world() {
+function world(land: LandName = LAND, on = map, gear = true) {
   const sqlite = new DatabaseSync(':memory:'), db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
   let now = 1e12;
-  const open = () => new Room(map, new Save(db), () => now, new WildSave(db, LAND), { save: new AdventureSave(db), testing: true, gear: true, random: () => 0.5 });
+  const open = () => new Room(on, new Save(db), () => now, new WildSave(db, land), { save: new AdventureSave(db), testing: true, gear, random: () => 0.5 });
   let room = open();
   return {
     get adventure() { return room['adventure']!; }, get land() { return room['world'].land; }, again() { room = open(); },
@@ -55,6 +55,32 @@ it('has nothing tall in front of any puzzle, also after a restart', () => {
   w.again();
   expect(w.land.felled).toEqual(felled);
   for (const puzzle of puzzleGround(w.adventure)) if (puzzle.middle.x > 0) expect(inFrontOf(w.adventure, puzzle), `at ${puzzle.middle.x}, ${puzzle.middle.z}`).toEqual([]);
+}, 60_000);
+
+it.each(['wide', 'gear', 'prototype', 'hollow'] as const)('has no tree, stump, rock or bush in any puzzle of the world %s, also after people chopped them', name => {
+  const land = WORLDS[name], w = world(land, LANDS[land](), ADVENTURES[name]?.gear === true), { adventure } = w;
+  const check = () => {
+    const { adventure } = w, bare = new Set(adventure.recall('chopping:bare') as number[] | undefined), puzzles = puzzleGround(adventure);
+    expect(puzzles.length).toBeGreaterThan(3);
+    for (const puzzle of puzzles) {
+      const at = `at ${puzzle.middle.x}, ${puzzle.middle.z}`;
+      // Without gear no stump can go, so there nothing may have been in a puzzle to begin with.
+      expect(insideOf(adventure, puzzle, adventure.gear ? undefined : 0).filter(s => !w.land.felled.has(s.id) || !bare.has(s.id)), at).toEqual([]);
+      if (puzzle.middle.x > 0) expect(inFrontOf(adventure, puzzle), at).toEqual([]);
+      const lies = [...adventure.things.values()].filter(t => (t.kind === 'pickup' || t.kind === 'ore_rock' || t.kind.startsWith('wild_')) && puzzle.spots.some(s => Math.hypot(s.x - t.x, s.z - t.z) < 0.4));
+      expect(lies, at).toEqual([]);
+    }
+  };
+  check();
+  if (!adventure.gear) return;
+  // A world saved before: the stumps are still there, and people chopped every tree around the puzzles, which are all due to grow back.
+  const near = w.adventure.land.map.scenery.filter(s => (s.kind === 'oak' || s.kind === 'hollowtree') && puzzleGround(adventure).some(p => Math.hypot(p.middle.x - s.x, p.middle.z - s.z) < 14)).map(s => s.id);
+  for (const id of near) adventure.fell(id);
+  adventure.remember('chopping:bare', []); adventure.remember('chopping:down', near.map(id => [id, 0]));
+  w.again();
+  w.wait(3000);
+  expect(near.some(id => !w.land.felled.has(id))).toBe(true);
+  check();
 }, 60_000);
 
 /** Every spot that people can walk to from the start, no farther than this from it. */

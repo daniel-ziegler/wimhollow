@@ -1,0 +1,22 @@
+// The Blarebell, the new version of the Oompaw: a bulb that walks on its roots, with a big orange flower for a horn. It fights as the Oompaw does, but one blast
+// is no longer most of your health. The flower swells while it breathes in, and just before the blast it is wide open: a blow right into it stuffs the blast back.
+import { blower, HORN, OOMPAW, type Horn } from './oompaw';
+import { REMADE } from './remade';
+
+/** The numbers of the Oompaw, but for these. They can change while it is there, in the combat lab. */
+export const BLARE: Horn & Required<Pick<Horn, 'hits' | 'parry'>> = {
+  ...HORN, blast: { ...HORN.blast, warns: 950, lock: 260, again: 1300 }, toot: { ...HORN.toot }, slide: { ...HORN.slide }, plug: { ...HORN.plug },
+  hits: { damage: 35, bounced: 20 }, parry: 250,
+};
+export const BLARES = { hp: 130 };
+const TAU = Math.PI * 2, apart = (a: number) => Math.abs(((a + Math.PI) % TAU + TAU) % TAU - Math.PI);
+export const BLAREBELL = Object.defineProperties({
+  // takes: so that a weapon with an element can stuff it too, see feelsAll in lighter.ts.
+  ...OOMPAW, takes: (_imp, _angle, { damage }) => damage, think: blower(BLARE), one: 'Blarebell', many: 'Blarebells', some: 'A Blarebell',
+  // memory.open: the flower is wide open. From the front only.
+  struck: (imp, angle, was, hit, gear, full) => (was === 'wind' && imp.memory.open && apart(angle + Math.PI - imp.facing) < 1.05 ? 'plug' : OOMPAW.struck!(imp, angle, was, hit, gear, full)),
+} satisfies typeof OOMPAW, {
+  hp: { get: () => BLARES.hp, enumerable: true }, wind: { get: () => BLARE.blast.warns, enumerable: true }, range: { get: () => BLARE.blast.from, enumerable: true },
+});
+/** The numbers that Oompaws go by now, today's or the new ones. */
+export const hornNow = (): Horn => (REMADE.on ? BLARE : HORN);
