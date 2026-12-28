@@ -5,12 +5,12 @@
 import { ITEMS, type ItemId, type WearSlot } from '../../../rules/items';
 import { rightOf } from '../../../rules/clicks';
 import { SPIRIT } from '../../../rules/spirit';
-import { waitWith, type Board, type Core, type Working } from '../../../rules/patchwork';
+import type { Board, Core, Working } from '../../../rules/patchwork';
 import { abilityOf, type Fact } from '../board-text';
-import { pricesOf, STATS, WHENS, type Price } from '../effect';
+import { plainOf, pricesOf, STATS, WHENS, type Price } from '../effect';
 import { stepsList, type Chain } from '../chain-text';
 import type { Gains, Part, Stat } from '../gains';
-import { shiftOf } from '../item-effects';
+import { rightPriceOf, shiftOf, withPiece } from '../item-effects';
 import { SLOT_COLORS } from '../kinds';
 import { picture } from '../pictures';
 import { rightKnown } from '../right-known';
@@ -29,18 +29,21 @@ function step(was: string | undefined, now: string, less = false): string {
   return !now.includes(',') && !was.includes(',') ? `<small>${was} →</small>` : Math.round(part * 100) ? `<small class="${tone}">${signed(part)}</small>` : '';
 }
 /** Where something comes from, for whoever points at it (patchwork.ts). */
-const partsOf = (all: readonly Part[], to: number | null) => `data-from="${fromOf(all.map(p => p.from))}" ${to === null ? '' : `data-to="${to}"`} ${all.length ? `data-parts="${all.map(p => `${p.name}${p.value ? ` ${p.value}` : ''}`).join(', ')}"` : ''}`;
+const partsOf = (all: readonly Part[], to: number | null) => `data-from="${fromOf(all.map(p => p.from))}" ${to === null ? '' : `data-to="${to}"`} ${all.length ? `data-parts="${[...new Set(all.map(p => `${p.name}${p.value ? ` ${p.value}` : ''}`))].map(said => { const n = all.filter(p => !p.value && p.name === said).length; return n > 1 ? `${n} × ${said}` : said; }).join(', ')}"` : ''}`;
 function factText(f: Fact, was: Fact | undefined, moving: boolean, about: string): string {
   // At rest it is only green or red, and pointing at it says why. While something is moved it is compared to how it is now.
   const moves = moving && was?.value !== f.value, by = step(moves ? was?.value : undefined, f.value, f.sort === 'wait'), tone = moves && was ? total(f.value) > total(was.value) !== (f.sort === 'wait') ? 'more' : 'less' : f.changed ? f.worse ? 'less' : 'more' : '';
   return `<span class="${tone} ${moves ? 'moves' : ''}" ${about}>${by.includes('→') ? `${by} ` : ''}<b>${f.value}</b> ${underlined(f.word)}${by && !by.includes('→') ? ` ${by}` : ''}</span>`;
 }
 /** A second line for what costs Energy: its button, the cost and how long the cooldown is. */
-const buttonText = (name: string, price: Price) => `<p class="right"><span>${name}</span>${pricesOf(price).map(p => `<span>${p}</span>`).join('')}</p>`;
-/** The same with what the board does to its cooldown. */
-const withBoard = (price: Price, core: Core | undefined): Price => (core && price.wait ? { ...price, wait: waitWith(price.wait, core) } : price);
-/** The right click of a main hand, with the newer kind of gear. */
-const rightText = (item: ItemId, core: Core | undefined) => { const right = SPIRIT.on && rightKnown() ? rightOf(item) : null; return right ? buttonText(WHENS.right, withBoard({ energy: right.costs, wait: right.wait, ...(!right.wait && { each: 'block' as const }) }, core)) : ''; };
+function buttonText(name: string, price: Price, was: Price | null, about: string): string {
+  const waits = price.wait ? pricesOf({ wait: price.wait, tone: price.tone }) : [], moves = !!waits.length && !!was?.wait && Math.round(was.wait) !== Math.round(price.wait!);
+  // While something is moved, its color says whether that makes it better than it is now.
+  const now = moves ? pricesOf({ wait: price.wait, tone: price.wait! < was.wait! ? 'better' : 'worse' }) : waits;
+  return `<p class="right"><span>${name}</span>${pricesOf({ ...price, wait: 0 }).map(p => `<span>${p}</span>`).join('')}${now.map(p => `<span class="${moves ? 'moves' : ''}" ${about}>${moves ? `<small>${plainOf(pricesOf({ wait: was.wait })[0]!).replace(` ${STATS.cooldown}`, '')} →</small> ` : ''}${p}</span>`).join('')}</p>`;
+}
+/** What the right click of a main hand costs, with the newer kind of gear. */
+const rightPrice = (item: ItemId, core: Core | undefined): Price | null => (SPIRIT.on && rightKnown() && rightOf(item) ? withPiece(rightPriceOf(item, core?.elements[0]), core, rightPriceOf(item).wait) : null);
 const fromOf = (all: Iterable<number | null>) => [...new Set(all)].filter(n => n !== null).join(' ');
 /** Pointing at its start lights up the whole chain, and at a step what does that. */
 const chainText = (c: Chain) => `<div class="chain" data-from="${fromOf([...c.from, ...c.steps.flatMap(s => s.from)])}"><b>${c.starts}:</b> ${stepsList(c, s => `data-from="${s.from.join(' ')}"`)}</div>`;
@@ -84,14 +87,15 @@ export function sumCards(before: Gains, after: Gains, board: Board, does: Workin
     const mine = now.filter(s => s.to === to), had = then.filter(s => s.to === to), html = (s: Stat, lost: boolean) => ({ stat: s, html: chip(s, had.find(b => b.sort === s.sort), moving, lost, at) });
     return [...mine.map(s => html(s, false)), ...had.filter(b => !mine.some(s => s.sort === b.sort)).map(s => html(s, true))];
   };
-  const gear = after.gear.map(({ slot, item, from, facts, lines }) => {
+  const gear = after.gear.map(({ slot, item, from, facts, lines, waits }) => {
     // The numbers of a pendant with Energy are its own, and Shift has a line below with what it costs.
     const shift = slot === 'pendant' ? shiftOf(item) : null, core = does.cores[slot], was = before.gear.find(g => g.slot === slot && g.item === item), results = facts.filter(f => RESULTS[f.sort]), inThem = new Set(results.flatMap(f => RESULTS[f.sort]!));
+    const priceOf = (on: Core | undefined) => (shift ? withPiece(shift.price, on) : slot === 'weapon' ? rightPrice(item, on) : null), price = priceOf(core);
     const shown = results.map(f => factText(f, was?.facts.find(b => b.sort === f.sort), moving && !!was, partsOf(after.stats.filter(s => s.to === slot && RESULTS[f.sort]!.includes(s.sort)).flatMap(s => s.parts), from)));
     const more = statsFor(slot, from).filter(({ stat }) => !inThem.has(stat.sort)).map(s => s.html);
     const draws = slot === 'pendant' && after.draws.length ? `<p class="draws"><span>${STATS.energy} per use</span>${after.draws.map(d => `<span class="gain" data-from="${d.from}"><i>${picture(board.pieces[d.from]!.item, false, true)}</i><b>${d.costs}</b></span>`).join('')}</p>` : '';
     return `<div class="worn" style="--slot:${SLOT_COLORS[slot]}" data-to="${from}" data-from="${fromOf(core?.added.map(a => a.from) ?? [])}"><i>${picture(item, false, true)}</i><div><h3>${ITEMS[item].name}${core ? `<small>${core.used}/${core.links} patches</small>` : ''}</h3>
-      <p>${shift ? '' : `<span>${abilityOf(item)}</span>`}${shown.join('')}${more.join('')}</p>${shift ? buttonText(abilityOf(item), withBoard(shift.price, core)) : rightText(item, core)}${draws}${addsText(lines, from)}${after.chains.filter(c => c.by === slot).map(chainText).join('')}</div></div>`;
+      <p>${shift ? '' : `<span>${abilityOf(item)}</span>`}${shown.join('')}${more.join('')}</p>${price ? buttonText(shift ? abilityOf(item) : WHENS.right, price, moving && was ? priceOf(was.core) : null, partsOf(waits, from)) : ''}${draws}${addsText(lines, from)}${after.chains.filter(c => c.by === slot).map(chainText).join('')}</div></div>`;
   }).join('');
 
   // For everything: what is no piece's own, the elements, and what the fight sets off.

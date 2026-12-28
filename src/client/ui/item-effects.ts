@@ -32,7 +32,7 @@ import { spinning, turnsOf } from '../../rules/features/twirl';
 import { GUARDED, HELPING, targetOf } from '../../rules/helping';
 import { energyIn, isShield, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
 import { BETTER as ROCK_FINDS, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
-import { isPatch, type Element } from '../../rules/patchwork';
+import { isPatch, waitWith, type Element } from '../../rules/patchwork';
 import { RELEASES } from '../../rules/spirit';
 import { linesOf, plainOf, type Does, type Effect, type Price, type RARITIES as HOW_RARE, type Shape, type Stat } from './effect';
 import { patchEffects, releaseEffects, rightTriggers } from './effects';
@@ -150,6 +150,12 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
     case 'storm_staff': return [...boltDamage(BOLTS[(elements === 'own' && piece.element) || 'none'], bigger, power), ...(elements === 'all' ? ELEMENT_IDS.flatMap(e => boltEffects(e, bigger, true)) : piece.element ? boltEffects(piece.element, bigger) : [...boltEffects(null, bigger), use('bolt')]), ...(rightTriggers(item) ? [] : [{ does: { k: 'no_special' }, bad: true } satisfies Effect])];
   }
   return [];
+}
+/** A price with what the board does to its cooldown. alone: how long that is with nothing attached. */
+export function withPiece(price: Price, piece: { quicker: number; cools?: number } | null | undefined, alone = price.wait): Price {
+  if (!price.wait || !alone || !piece) return price;
+  const wait = waitWith(price.wait, piece), by = Math.round(wait - alone);
+  return { ...price, wait, ...(by && { tone: by < 0 ? 'better' as const : 'worse' as const }) };
 }
 /** What a right click costs and how long it waits. */
 export function rightPriceOf(item: ItemId, element: Element | null = null): Price { const right = rightOf(item); return !right ? {} : right.wait ? { energy: right.costs, wait: right.wait * ((item === 'storm_staff' && BOLTS[element ?? 'none']?.waits) || 1) } : { energy: right.costs, each: 'block' }; }
