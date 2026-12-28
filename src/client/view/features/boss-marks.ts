@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { ahead, reachOf, type Mark } from '../../../rules/features/bosses/marks';
 import { ON_GROUND } from '../ink';
 import { COLORS } from '../palette';
+import { isVolt, VoltMarks } from './volt-marks';
 
 const { corals, golds } = COLORS, STITCH = 0xfff3dc, THREAD = 0xe23a42;
 type Point = readonly [x: number, z: number];
@@ -50,8 +51,12 @@ const FADES = 0.22;
 export class Marks {
   readonly group = new THREE.Group();
   readonly all = new Map<number, Shown>();
+  private readonly volts = new VoltMarks();
+  /** sweep: how long the zaps run along a strip of lightning. */
+  constructor(private readonly sweep = 0.5) { this.group.add(this.volts.group); }
 
   add(id: number, mark: Mark, lands: number, turns: boolean, look: string) {
+    if (isVolt(look)) { this.volts.add(id, mark, lands, look); return; }
     const group = new THREE.Group(), points = outline(mark), meshes: Shown['meshes'] = [];
     const lay = (shape: THREE.BufferGeometry, color: number, opacity: number, order: number) => { const mesh = new THREE.Mesh(shape, flat(color, opacity)); mesh.renderOrder = order; mesh.frustumCulled = false; group.add(mesh); meshes.push({ mesh, opacity }); return mesh; };
     const area = filled(points), big = mark.shape === 'ring';
@@ -69,12 +74,13 @@ export class Marks {
     this.group.add(group);
     this.all.set(id, { mark, group, fill, meshes, age: 0, lands, turns, off: -1, look });
   }
-  off(ids: readonly number[]) { for (const id of ids) { const m = this.all.get(id); if (m && m.off < 0) m.off = 0; } }
-  clear() { for (const id of [...this.all.keys()]) this.drop(id); }
+  off(ids: readonly number[]) { this.volts.off(ids); for (const id of ids) { const m = this.all.get(id); if (m && m.off < 0) m.off = 0; } }
+  clear() { this.volts.clear(); for (const id of [...this.all.keys()]) this.drop(id); }
   private drop(id: number) { const m = this.all.get(id)!; this.group.remove(m.group); for (const { mesh } of m.meshes) { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); } this.all.delete(id); }
 
   /** boss: where it is drawn, for the marks that turn with it. */
   frame(seconds: number, boss: { x: number; z: number; facing: number } | null) {
+    this.volts.frame(seconds, this.sweep);
     for (const [id, m] of this.all) {
       m.age += seconds;
       const share = Math.min(1, m.age / m.lands), grown = Math.min(1, m.age / 0.15), { mark } = m;
