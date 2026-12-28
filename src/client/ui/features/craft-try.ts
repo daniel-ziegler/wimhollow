@@ -149,6 +149,8 @@ export function craftPage(app: App) {
       setTimeout(() => {
         started = true;
         if (stage !== 3) know(stage);
+        // A test link fills the bag before anyone arrives. A page made with `npm run try` does it here.
+        if (__TRY__ && about) asks({ give: readBag(about.bag) });
         if (speed !== 1) asks({ speed });
         if (find) asks({ find });
         if (froze) app.say(frozeSays); else if (about) app.say(about.line);
