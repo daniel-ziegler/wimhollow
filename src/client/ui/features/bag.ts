@@ -890,8 +890,10 @@ export const bag: StartScreen = app => {
       if (isItemId(crafted)) { if (crafted === made && count(crafted)) { hand = null; take(FRESH); handed = true; } return; }
       if (!('bar' in (said as object))) return;
       const packed = said as Packed, last = made, from = slotBox(FRESH);
-      ({ chosen, placed } = packed); lay({ bar: packed.bar, part: packed.part }); made = packed.fresh; found = packed.until !== null;
+      ({ chosen, placed } = packed); lay({ bar: packed.bar, part: packed.part }); made = packed.fresh; found = made !== null && !packed.crafted;
       if (found && made !== last) landed = made;
+      // Its time was up while you held it: it stays in your hand from its new slot, if it got one.
+      if (hand === FRESH && !made && last && bar.includes(last)) hand = bar.indexOf(last);
       if (hand !== null && !inSlot(hand)) take(null);
       old = new Set(packed.old);
       news = news.filter(n => !n.recipe || !old!.has(n.recipe));
