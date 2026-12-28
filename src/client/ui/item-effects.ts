@@ -4,7 +4,7 @@ import { AXES, BETTER as WOOD_FINDS, findOf, axeFor, RARITIES, WOOD_IDS, WOODS, 
 import { rightOf } from '../../rules/clicks';
 import { cropFrom, cropInfo, CROP_IDS, PAIL, WATER, WILD_KINDS, WILD_CROPS, type WildKind } from '../../rules/crops';
 import { POT } from '../../rules/dishes';
-import { FOODS, healsInAll, isFood } from '../../rules/food';
+import { BUFFS, FOODS, GLOWS, healsInAll, isFood, NIGHT_CRITS, type BuffId, type Buffs, type FoodId } from '../../rules/food';
 import { BOW } from '../../rules/features/bow';
 import type { SlotBuild } from '../../rules/features/build';
 import { isWeapon, moveIn, WEAPONS, type Weapon, type WeaponName } from '../../rules/features/combat';
@@ -24,6 +24,7 @@ import { HEAVY, SLAM, THROW } from '../../rules/features/right-clicks';
 import { GUARD, THROW as FLIES } from '../../rules/features/shield';
 import { LUNGE, RUSH, stabsOf } from '../../rules/features/spear';
 import { STORM } from '../../rules/features/storm-staff';
+import { HEART_KINDS } from '../../rules/features/health';
 import { FEATHER, TOLL } from '../../rules/features/tiers';
 import { spinning, turnsOf } from '../../rules/features/twirl';
 import { energyIn, isShield, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
@@ -131,8 +132,8 @@ export function rightPriceOf(item: ItemId): Price { const right = rightOf(item);
 type Source = Omit<Extract<Does, { k: 'source' }>, 'k'>;
 /** Where each crop grows wild. As in SPOTS in rules/features/wild-crops.ts. */
 const WILD_IN: Record<WildKind, 'forest' | 'hollow' | 'mountain'> = {
-  wild_dewberry: 'forest', wild_bellsquash: 'forest', wild_starberry: 'forest', wild_elderberry: 'forest', wild_bell_oats: 'forest', wild_crook_barley: 'forest', wild_lantern_gourd: 'forest', wild_acorn_squash: 'forest', wild_unicorn_carrot: 'forest',
-  wild_moonmorel: 'hollow', wild_bilberry: 'hollow', wild_buckwheat: 'hollow', wild_braided_rye: 'hollow', wild_button_squash: 'hollow', wild_dusk_gourd: 'hollow', wild_heartbeet: 'hollow', wild_moon_truffle: 'hollow', wild_cloudberry: 'mountain',
+  wild_dewberry: 'forest', wild_bellsquash: 'forest', wild_starberry: 'forest', wild_elderberry: 'forest', wild_lantern_gourd: 'forest', wild_acorn_squash: 'forest', wild_unicorn_carrot: 'forest',
+  wild_moonmorel: 'hollow', wild_bilberry: 'hollow', wild_buckwheat: 'hollow', wild_button_squash: 'hollow', wild_heartbeet: 'hollow', wild_moon_truffle: 'hollow', wild_cloudberry: 'mountain',
 };
 /** What lies on the ground, as in LYING in rules/features/gathering.ts, and what only comes once. */
 const LIES: { readonly [I in ItemId]?: Source } = {
@@ -190,13 +191,44 @@ const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   pail: () => [use('fills'), use('waters', { many: PAIL.pours }), { does: stat('growth', WATER.quicker), lasts: WATER.lasts, per: 'watering' }, { does: { k: 'cap', stat: 'growth', by: WATER.quicker * WATER.most } }],
 };
 
+/** What a buff from food does, for so long. */
+export function buffEffects(id: BuffId, power: number, lasts?: number): Effect[] {
+  const does = (): Effect[] => {
+    switch (id) {
+      case 'mends': return [{ does: stat('mended', power) }];
+      case 'shows': return [{ does: { k: 'shows', far: power, rare: power >= BUFFS.shows.strong } }];
+      case 'armor': return [{ does: stat('armor', power, true) }];
+      case 'crits': return [{ does: stat('crit', power) }, { when: 'night', does: stat('crit', NIGHT_CRITS) }];
+      case 'hearts': return [{ does: stat('health', power * HEART_KINDS[0].adds, true) }];
+      case 'leads': return [{ does: { k: 'leads', many: power } }];
+      case 'glows': return [{ does: { k: 'lights', far: power * GLOWS } }];
+      case 'luck': return [{ does: stat('rare', power) }];
+      case 'flow': return [{ does: stat('flow', power) }];
+      case 'hides': return [{ does: { k: 'hides', longer: power > 1 } }];
+      case 'saves': return [{ does: { k: 'saves', part: power } }];
+      case 'rages': return [{ when: 'low', does: stat('damage', power) }];
+      case 'quick': return [{ does: stat('attack', power) }];
+      case 'dash': return [{ does: stat('dash', -power) }];
+      case 'steady': return [{ does: { k: 'firm' } }, ...(power > 1 ? [{ does: { k: 'sure' } } satisfies Effect] : [])];
+    }
+  };
+  return does().map(e => (lasts ? { ...e, lasts } : e));
+}
+const foodEffects = (item: FoodId): Effect[] => {
+  const { heals, does = {}, lasts } = FOODS[item];
+  return [...(heals ? [{ does: { k: 'heal', much: healsInAll(item) }, over: heals.each * heals.times } satisfies Effect] : []), ...(Object.entries(does) as [BuffId, number][]).flatMap(([id, power]) => buffEffects(id, power, lasts))];
+};
+/** All that a food or some of its buffs do, a line each, in plain words. */
+export const linesOfFood = (item: FoodId): string[] => linesOf(foodEffects(item)).map(line => plainOf(line.html));
+export const linesOfBuffs = (does: Buffs): string[] => (Object.entries(does) as [BuffId, number][]).flatMap(([id, power]) => linesOf(buffEffects(id, power)).map(line => plainOf(line.html)));
+
 /** Everything that an item does by itself, but for a patch (effects.ts), the right click and Shift, which have a part of their own in the tooltip. */
 export function itemEffects(item: ItemId, piece: SlotBuild = plain(item)): Effect[] {
   if (isWeapon(item)) return comboEffects(item, piece);
   if (isPatch(item) || item === 'buckle') return patchEffects(item);
   const seed = cropFrom(item), boss = OPENS[item], from = sourcesOf(item).map((source): Effect => ({ does: { k: 'source', ...source } })), power = powerOf(piece);
   if (seed) return [use('grows', { item: cropInfo(seed).fruit }), ...from];
-  if (isFood(item)) return [{ does: { k: 'heal', much: healsInAll(item) }, over: FOODS[item].lasts }, ...from];
+  if (isFood(item)) return [...foodEffects(item), ...from];
   if (boss) return [use('wakes', { names: [bossName(boss)] }), use('marks'), use('kept')];
   switch (item) {
     case 'silver_knives': return [{ does: { k: 'knife', much: KNIVES.damage * power }, to: 'first' }, { does: { k: 'sticks', by: KNIVES.each } }, { does: { k: 'returns', ms: KNIVES.lies } }];

@@ -9,6 +9,7 @@ import { buildOf, type SlotBuild } from './build';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-way';
 import { isSpared } from './chatting';
 import { dropsFor } from './drops';
+import { fedOf } from './fed';
 import type { Feature } from './feature';
 import { FINALE, finalePower, finaleReach, nextFinale, whirlOf, whirls, WINDS } from './finale';
 import { intoOf } from './way-numbers';
@@ -231,6 +232,9 @@ interface Sweep { blade: BladeWay; from: number; to: number; was: number; quick:
 /** Whoever turns past the blade between two steps is still hit, in milliseconds. */
 const SLIPS = 40;
 
+/** Nothing hurts whoever was just kept on their feet, for so many milliseconds. */
+const SAVED = 1500;
+
 interface Hero {
   health: number; most: number; safeUntil: number; downUntil: number; healAt: number; mendAt: number; /** When they last swung at or hit something. */ fought: number;
   /** The combo: which move was last, when the next may start and when the last one started. */
@@ -288,6 +292,8 @@ export const CATCHES: { now: (adventure: Adventure, player: Player) => boolean }
 /** Called once for each swing after that, also for one that hit nobody. */
 export const SWUNG: ((adventure: Adventure, swing: Omit<Struck, 'who'>) => void)[] = [];
 
+/** Asked when someone would be knocked out: which part of their health they stay up with instead, or 0. Whoever answers has used it up. */
+export const SAVES: ((adventure: Adventure, player: Player) => number)[] = [];
 /** Called for everyone who hit an enemy that is beaten now, and for whoever a blow just hurt, in worlds with gear. */
 export const KILLED: ((adventure: Adventure, player: Player, imp: Imp) => void)[] = [], HURT: ((adventure: Adventure, player: Player) => void)[] = [];
 /** Called when a shield stopped a whole blow of this enemy. dir: which way the blow went. */
@@ -413,7 +419,7 @@ class Fight {
     hero.bites = hero.bites.filter(b => b.steps > 0);
     if (hero.health >= hero.most || (adventure.gear && (now < hero.healAt || this.hunted(player)))) hero.mendAt = now + HERO.mend;
     else if (now >= hero.healAt) {
-      hero.health = Math.min(hero.most, hero.health + Math.ceil(hero.most * HERO.heals)); hero.healAt = now + HERO.heal; hero.mendAt = now + HERO.mend;
+      hero.health = Math.min(hero.most, hero.health + Math.ceil(hero.most * HERO.heals * (1 + (fedOf(player).mends ?? 0)))); hero.healAt = now + HERO.heal; hero.mendAt = now + HERO.mend;
       this.tell(player);
     } else if (now >= hero.mendAt) {
       hero.health = Math.min(hero.most, hero.health + HERO.mends); hero.mendAt = now + HERO.mend;
@@ -422,7 +428,7 @@ class Fight {
   }
 
   /** Whether an enemy is after them, or a boss fights near them. Nobody rests then, also while they only dodge. */
-  private hunted(player: Player): boolean {
+  hunted(player: Player): boolean {
     for (const imp of this.imps.all.values()) if (imp.target === player.id && !imp.returning && imp.state !== 'dead' && imp.state !== 'sprout') return true;
     for (const { mind, x, z } of this.foes) if (mind?.fights && Math.hypot(x - player.x, z - player.z) < BOSS_NEAR) return true;
     return false;
@@ -455,16 +461,25 @@ class Fight {
     const { adventure } = this, { now } = adventure;
     damage = this.sheltered(player, damage);
     // Armor is only for hits. What drains health, such as poison, goes past it.
-    if (adventure.gear) damage = round(damage * (1 - lessBy(givenBy(wornBy(adventure, player)).armor)));
+    if (adventure.gear) damage = round(damage * (1 - lessBy(givenBy(wornBy(adventure, player)).armor + (fedOf(player).armor ?? 0))));
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
-    if (!hero.health) hero.downUntil = now + HERO.down;
-    else {
+    if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
+    else if (!fedOf(player).steady) {
       const body = { x: player.x, z: player.z, facing: 0 }, parts = Math.ceil(push / STRIDE);
       for (let i = 0; i < parts; i++) adventure.land.walk(body, { dx: Math.sin(dir) * push / parts / STRIDE, dz: Math.cos(dir) * push / parts / STRIDE });
       adventure.moveTo(player, body.x, body.z);
     }
     adventure.news('combat', { bit: player.id, health: hero.health, dir: round(dir) });
     if (adventure.gear) for (const heard of HURT) heard(adventure, player);
+  }
+
+  /** Whether something keeps them on their feet. Nothing hurts them for a moment then. */
+  private saved(player: Player, hero: Hero): boolean {
+    for (const saves of SAVES) {
+      const part = saves(this.adventure, player);
+      if (part) { hero.health = Math.ceil(hero.most * part); hero.safeUntil = this.adventure.now + SAVED; return true; }
+    }
+    return false;
   }
 
   /** What is left of some damage beside people with Bluebells. */
@@ -481,7 +496,7 @@ class Fight {
     const { adventure } = this, { now } = adventure, hero = this.hero(player);
     if (hero.downUntil) return;
     hero.health = Math.max(0, hero.health - this.sheltered(player, damage)); hero.healAt = now + HERO.rest;
-    if (!hero.health) hero.downUntil = now + HERO.down;
+    if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
     adventure.news('combat', { drained: player.id, health: hero.health });
   }
 
@@ -715,10 +730,10 @@ class Fight {
   }
   /** far: with something thrown and not with what they hold. calm: it neither pushes an enemy nor stops it, as with fire and lightning. */
   private hit(player: Player, imp: Imp, dir: number, move: Pick<Blow, 'damage' | 'push' | 'still' | 'drag'>, far = false, calm = false) {
-    const { adventure } = this, had = imp.hp;
-    imp.hitBy.add(adventure.key(player));
+    const { adventure } = this, had = imp.hp, key = adventure.key(player), unseen = (fedOf(player).hides ?? 0) > 1 && !imp.grazed?.has(key) && this.imps.unseen(imp, player);
+    if (unseen) (imp.grazed ??= new Set()).add(key); else imp.hitBy.add(key);
     if (calm && !kindOf(imp).takes && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move, far);
-    imp.target = this.mind(player, imp, had, far);
+    if (unseen && imp.hp > 0) imp.target = null; else { imp.hitBy.add(key); imp.target = this.mind(player, imp, had, far); }
     adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: round(dir), did: round(had - imp.hp), ...(far && { far }) });
     if (imp.hp === 0) this.ended(imp);
   }
@@ -755,7 +770,7 @@ class Fight {
   }
   /** Gives health back, and returns how much of it was missing. */
   heal(player: Player, amount: number): number {
-    const hero = this.hero(player), given = hero.downUntil ? 0 : Math.min(amount, hero.most - hero.health);
+    const hero = this.hero(player), given = hero.downUntil ? 0 : Math.min(round(amount * (1 + (fedOf(player).mends ?? 0))), hero.most - hero.health);
     if (given <= 0) return 0;
     hero.health += given;
     this.tell(player);
@@ -858,6 +873,8 @@ export const canFight = (adventure: Adventure, player: Player): boolean => fight
 export const isDown = (adventure: Adventure, player: Player): boolean => fightIn(adventure).hero(player).downUntil > 0;
 /** When someone starts to heal. Every blow, given or taken, puts it off by HERO.rest. */
 export const healsAt = (adventure: Adventure, player: Player): number => fightIn(adventure).hero(player).healAt;
+/** Whether an enemy is after them, or a boss fights near them. */
+export const isHunted = (adventure: Adventure, player: Player): boolean => fightIn(adventure).hunted(player);
 /** When the punch that someone is in ends. It moves on with every new one. */
 /** How much more their weapon does right now, because it is a finale: for what isn't a blow, such as an arrow. */
 export const grandOf = (adventure: Adventure, player: Player): { finale: number; power: number; reach: number } => { const hero = fightIn(adventure).hero(player), finale = hero.move < 0 ? 0 : hero.finale; return { finale, power: finalePower(finale, buildOf(adventure, player).slots.weapon?.grander), reach: finaleReach(finale) }; };
