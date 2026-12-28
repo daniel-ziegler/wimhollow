@@ -5,6 +5,7 @@
 | File | What it has |
 | --- | --- |
 | `client/ui/effect.ts` | The generator. One fixed sentence for each kind of effect (`Does`), and the only lists of words: triggers (`WHENS`), targets (`WHOS`), numbers (`STATS`), places, sources, uses |
+| `client/ui/effect.ts`, `Why` and `LACKS` | Why a patch does nothing where it lies. `whyOf` in `board-text.ts` finds the reason as data, `whyText` has the only sentences for it. What a number is called before its value is in `NAMES` in `board-text.ts`, made from `STATS` |
 | `client/ui/effects.ts` | What states, patches, chains, Shift and Tags do, read from the rules |
 | `client/ui/item-effects.ts` | The same for weapons, right clicks, boots, food, tools, where materials come from, and traits of enemies |
 | `client/ui/item-class.ts` | The line below the name: "Bug · 1 pocket" |
