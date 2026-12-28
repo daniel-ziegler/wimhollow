@@ -82,7 +82,7 @@ export interface Imp {
   /** It does nothing of its own, for looking at blows (situation.ts). */
   rests?: boolean;
   /** How long it is stunned, and when it can be stunned again. */
-  stun: { ms: number; again: number };
+  stun: { ms: number; again: number; /** When the last one ended, or will. */ over: number };
   /** Where it walks to get around something on the way home, and until when. */
   via: { x: number; z: number; until: number } | null;
   stroll: { x: number; z: number; until: number };
@@ -177,7 +177,7 @@ export class Imps {
     if (!land.isFree(x, z) || (!orders && isHome(this.homes, { x, z })) || (room && roomAt(land, x, z) < room)) return null;
     const imp: Imp = {
       id: this.next++, kind, rank, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: fullHealth(own, { form }, this.adventure.gear), state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
-      home: { x, z }, returning: false, provoked: -Infinity, stun: { ms: 0, again: 0 }, via: null, stroll: { x, z, until: 0 }, orders, form, troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
+      home: { x, z }, returning: false, provoked: -Infinity, stun: { ms: 0, again: 0, over: 0 }, via: null, stroll: { x, z, until: 0 }, orders, form, troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
     };
     this.all.set(imp.id, imp);
     return imp;
@@ -243,11 +243,11 @@ export class Imps {
     this.set(imp, 'dead');
     return true;
   }
-  /** Holds it on the spot. Returns false for one that was stunned a moment ago. */
-  stun(imp: Imp, ms: number): boolean {
+  /** Holds it on the spot. Returns false for one that was stunned a moment ago. rests: how long after the last one it can be stunned by this, if it isn't as usual. */
+  stun(imp: Imp, ms: number, rests?: number): boolean {
     const { now } = this.adventure;
-    if (imp.state === 'dead' || imp.state === 'sprout' || now < imp.stun.again) return false;
-    imp.stun = { ms, again: now + ms + STUN_AGAIN };
+    if (imp.state === 'dead' || imp.state === 'sprout' || now < (rests === undefined ? imp.stun.again : imp.stun.over + rests)) return false;
+    imp.stun = { ms, again: now + ms + STUN_AGAIN, over: now + ms };
     imp.vx = imp.vz = 0; imp.barrier = null;
     this.set(imp, 'stunned');
     return true;
