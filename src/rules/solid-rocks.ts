@@ -52,7 +52,7 @@ export function withSolidRocks(land: WorldMap, gaps = GAPS): WorldMap {
     for (const [x, z, r] of feet.clumps[inHollow ? HOLLOW_CLUMPS[which]! : which]!) if (s.size > GREAT && r! * s.size > WIDEST) solids.push(...disc(s.x + x! * s.size, s.z + z! * s.size, r! * s.size, s.id)); else solids.push({ x: s.x + x! * s.size, z: s.z + z! * s.size, radius: r! * s.size, of: s.id });
   }
   for (const [rocks, circles] of [[FALLS, feet.falls], [AROUND_SPRING, feet.spring]] as const)
-    rocks.forEach(({ u, v }, i) => { const at = fallsAt(u, v); for (const [x, z, r] of circles[i]!) solids.push({ x: at.x + by.x + x!, z: at.z + by.z + z!, radius: r! }); });
+    rocks.forEach(({ u, v, stood = [u, v] }, i) => { const at = fallsAt(...stood); for (const [x, z, r] of circles[i]!) solids.push({ x: at.x + by.x + x!, z: at.z + by.z + z!, radius: r! }); });
   for (const [x, z] of gaps) solids.push({ x, z, radius: 0.15 });
   return { ...land, solids };
 }

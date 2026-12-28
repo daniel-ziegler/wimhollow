@@ -57,7 +57,8 @@ function run() {
   const rocks = [...all().falls, ...all().spring], curve = new THREE.CatmullRomCurve3(STREAM.map(p => V(p[0], p[1], p[2])), false, 'centripetal'), long = curve.getLength(), rows = Math.ceil(long / STEP), line = curve.getSpacedPoints(rows), n = WIDE + 1, none = () => Array(n).fill(0);
   const pos = [], flow = [], more = [], landed = [], hits = [], stones = [], hold = [], ys = Array(n).fill(null), last = Array(n), falls = none(), time = none(), past = none(), fresh = none();
   for (let i = 0; i <= rows; i++) {
-    const p = line[i], a = line[Math.max(0, i - 2)], b = line[Math.min(rows, i + 2)], l = Math.hypot(b.x - a.x, b.y - a.y), nx = -(b.y - a.y) / l, ny = (b.x - a.x) / l;
+    // Where it is wide, its rows turn slowly, so that they never cross in a bend.
+    const p = line[i], far = 2 + Math.round(24 * Math.min(1, Math.max(0, (p.y + 6.2) / 1.6))), a = line[Math.max(0, i - far)], b = line[Math.min(rows, i + far)], l = Math.hypot(b.x - a.x, b.y - a.y), nx = -(b.y - a.y) / l, ny = (b.x - a.x) / l;
     for (let j = 0; j < n; j++) {
       const t = (j / WIDE * 2 - 1) * p.z, q = fallsAt(p.x + nx * t, p.y + ny * t), { v } = fromFalls(q.x, q.z), land = raised(q.x, q.z), step = last[j] ? Math.hypot(q.x - last[j].x, q.z - last[j].z) : 0;
       // Up to the crest it follows the ground, which rises there only in the picture.
