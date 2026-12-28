@@ -103,13 +103,15 @@ addEventListener('wheel', e => { if (e.ctrlKey && held && shows()) e.preventDefa
 
 /** Someone found out how, so no tooltip says it any more. */
 export function learned() { try { localStorage.setItem(KNOWN, 'yes'); } catch { /* private browsing */ } }
-/** A whole tooltip with its words underlined, and below it what they mean, or how to see that. open: someone tapped one, which explains them all. A single word: the mouse points at that one. */
-export function withWords(html: string, open: boolean | WordId = false): string {
-  const found = new Set<WordId>(), text = underlined(html, found);
-  if (!found.size) return text;
-  if (!open && !held) return known() && !matchMedia('(pointer: coarse)').matches ? text : `${text}<p class="words">${matchMedia('(pointer: coarse)').matches ? 'Tap an <u>underlined</u> word to see what it means.' : 'Point at an <u>underlined</u> word to see what it means, or hold <kbd>C</kbd> for all of them.'}</p>`;
-  if (typeof open === 'string' && !held) return `${text}<dl class="words"><div><dt>${WORDS[open].name}</dt><dd>${WORDS[open].means}</dd></div></dl>`;
-  // An explanation may use another of these words.
-  for (const id of found) underlined(WORDS[id].means, found);
-  return `${text}<dl class="words">${[...found].map(id => `<div><dt>${WORDS[id].name}</dt><dd>${WORDS[id].means}</dd></div>`).join('')}</dl>`;
+/** The line below the name, such as "Charm · 2 pockets · Unique". It says what sort of thing it is, not what it does. */
+const KIND = /(<p class="kind">[\s\S]*?<\/p>)/;
+/** A whole tooltip with its words underlined, and below it what they mean, or how to see that. open: someone tapped it, which explains them all. A single word: the mouse points at that one. tapped: the word under the finger, if there was one.
+ * All of them are those that say what it does. Words of an explanation aren't explained too, and those in the line below the name only when someone points at one or taps it. */
+export function withWords(html: string, open: boolean | WordId = false, tapped: WordId | null = null): string {
+  const found = new Set<WordId>(), beside = new Set<WordId>(), text = html.split(KIND).map((part, i) => underlined(part, i % 2 ? beside : found)).join('');
+  if (!found.size && !beside.size) return text;
+  const wanted = held || open === true ? [...new Set([...found, ...(tapped ? [tapped] : [])])] : open ? [open] : [];
+  if (wanted.length) return `${text}<dl class="words">${wanted.map(id => `<div><dt>${WORDS[id].name}</dt><dd>${WORDS[id].means}</dd></div>`).join('')}</dl>`;
+  const touch = matchMedia('(pointer: coarse)').matches;
+  return known() && !touch ? text : `${text}<p class="words">${touch ? 'Tap an <u>underlined</u> word to see what it means.' : `Point at an <u>underlined</u> word to see what it means${found.size ? ', or hold <kbd>C</kbd> for all of them' : ''}.`}</p>`;
 }
