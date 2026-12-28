@@ -81,8 +81,8 @@ export const BETTER: Record<Rarity, { pick: Record<PickId, number>; lucky: numbe
 /** Boots of four-leaf clover bring luck. */
 export const LUCKY: ItemId = 'clover_boots';
 /** perfect: the share of someone's blows on this rock that were perfect. */
-export function oddsOf(ore: Ore, pick: PickId, lucky: boolean, perfect: number): Record<Rarity, number> {
-  const of = (r: Rarity) => ODDS[r] * ORES[ore].hides[r] * BETTER[r].pick[pick] * (lucky ? BETTER[r].lucky : 1) * (1 + (BETTER[r].perfect - 1) * perfect);
+export function oddsOf(ore: Ore, pick: PickId, lucky: boolean, perfect: number, luck = 1): Record<Rarity, number> {
+  const of = (r: Rarity) => ODDS[r] * ORES[ore].hides[r] * BETTER[r].pick[pick] * (lucky ? BETTER[r].lucky : 1) * (1 + (BETTER[r].perfect - 1) * perfect) * luck;
   return { rare: of('rare'), epic: of('epic') };
 }
 export const roll = (odds: Record<Rarity, number>, chance: number): Rarity | null => (chance < odds.epic ? 'epic' : chance < odds.epic + odds.rare ? 'rare' : null);

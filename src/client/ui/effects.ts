@@ -51,19 +51,29 @@ export function tagEffects(tag: Tag, step: 2 | 4 | 8, much = 1): Effect[] {
 /** rate: how much damage a second whoever reads this does, if that is known. */
 function holdEffects({ burns, slows, bursts, heals, shines, ties, deepens }: Hold, most: number, rate: number | null): Effect[] {
   return [
-    ...(burns ? [rate ? { does: { k: 'damage', much: rate * burns.part }, per: ['second', 'stack'], from: { part: burns.part, of: 'second' } } satisfies Effect : { does: { k: 'damage', part: burns.part, of: 'second' }, per: 'stack' } satisfies Effect] : []),
+    ...(burns ? [rate ? { does: { k: 'damage', much: rate * burns.part }, per: ['second', 'stack'] } satisfies Effect : { does: { k: 'damage', part: burns.part, of: 'second' }, per: 'stack' } satisfies Effect] : []),
     ...(slows ? [{ does: { k: 'slow', part: slows.part }, to: 'enemy', per: 'stack' } satisfies Effect, { does: { k: 'mixes' } } satisfies Effect] : []),
-    ...(bursts ? [{ when: { stacks: most }, does: { k: 'damage', part: bursts.part * most, of: 'stacked' }, to: 'enemy' }, { when: { stacks: most }, does: { k: 'stun' }, to: 'enemy', lasts: bursts.stuns }, { when: { stacks: most }, does: { k: 'uses_up' } }] satisfies Effect[] : []),
+    ...(bursts ? [{ when: { stacks: most }, does: { k: 'damage', part: bursts.part * most, of: 'stacked' } }, { when: { stacks: most }, does: { k: 'stun' }, to: 'enemy', lasts: bursts.stuns }, { when: { stacks: most }, does: { k: 'uses_up' } }] satisfies Effect[] : []),
     ...(heals ? [{ when: 'hit', does: { k: 'heal', part: heals.part }, per: 'stack' } satisfies Effect, ...(heals.friends ? [{ when: 'hit', does: { k: 'heal', part: heals.part * heals.friends }, to: 'friends', within: heals.reach, per: 'stack' } satisfies Effect] : [])] : []),
     ...(shines ? [{ when: 'hit', does: { k: 'damage', part: shines.part, of: 'hit' }, to: 'all', within: shines.reach, per: 'stack' } satisfies Effect] : []),
     ...(ties ? [{ when: 'hit', does: { k: 'damage', part: ties.part, of: 'hit' }, to: 'tied', within: ties.reach, per: 'stack' }, { does: { k: 'ramp', by: ties.grows, most: ties.most } }] satisfies Effect[] : []),
     ...(deepens ? [{ when: 'hit', does: { k: 'damage', part: deepens.part, of: 'hit' }, to: 'enemy', per: 'stack' } satisfies Effect, ...(deepens.hits > 1 ? [{ does: { k: 'after', hits: deepens.hits } } satisfies Effect] : [])] : []),
   ];
 }
-/** All that an element does, in the order in which it happens: how a stack gets there, what it does, how many there can be and for how long. */
+/** The same with that many stacks. */
+const times = (does: Does, many: number): Does => (does.k === 'slow' ? { ...does, part: does.part * many } : does.k === 'damage' || does.k === 'heal' ? { ...does, ...(does.much !== undefined && { much: does.much * many }), ...(does.part !== undefined && { part: does.part * many }) } : does);
+/** All that an element does, in the order in which it happens: how a stack gets there, what each does, how many there can be and for how long, and what they come to together. */
 export function stateEffects(e: Element, bends: readonly Bend[] = [], rate: number | null = null): Effect[] {
   const { most, lasts, hold } = rulesFor(e, bends);
-  return [{ when: 'hit', does: { k: 'stack', state: e, many: 1 } }, ...holdEffects(hold, most, rate), { does: { k: 'upto', state: e, most, ms: lasts } }, { does: { k: 'refresh', state: e } }];
+  const all = holdEffects(hold, most, rate), nth = all.findIndex(a => a.per === 'stack' || Array.isArray(a.per) && a.per.includes('stack')), each = all[nth], ramp = hold.ties ? 1 + hold.ties.most : 1;
+  if (each) {
+    // What goes on all the time reads as "7% for 6 s, up to 5 stacks". What a hit does needs to say that it counts for each stack.
+    const second = Array.isArray(each.per);
+    all[nth] = { ...each, stacks: { most, ms: lasts }, per: each.when ? each.per : second ? 'second' : undefined };
+    // The line after a tie says how it grows, and the most is with that.
+    all.splice(nth + (hold.ties ? 2 : 1), 0, { does: { k: 'max', does: times(each.does, most * ramp) }, ...(second && { per: 'second' as const }) });
+  } else all.push({ does: { k: 'stays', state: e, ms: lasts } });
+  return [{ when: 'hit', does: { k: 'stack', state: e, many: 1 } }, ...all, { does: { k: 'refresh', state: e } }];
 }
 
 /** What Shift does with a pendant's energy. */
@@ -75,11 +85,16 @@ export function releaseEffects(energy: Energy): Effect[] {
 // ---- patches ----
 
 const ALL_TAGS = Object.fromEntries(TAG_IDS.map(tag => [tag, 0])) as Record<Tag, number>;
-const isKind = (of: Tag | Kind): of is Kind => (KIND_IDS as readonly string[]).includes(of);
+export const isKind = (of: Tag | Kind): of is Kind => (KIND_IDS as readonly string[]).includes(of);
 export const placeIn = ({ shape, size }: Zone): Place => (shape === 'line' ? 'line' : shape === 'circle' ? 'around' : shape === 'outline' ? 'ring' : { squares: size });
 /** Which gear a change is only for. Null for any. */
 const ONLY: { readonly [K in keyof Change]?: WearSlot } = { steals: 'weapon', crits: 'weapon', finishes: 'weapon', finales: 'weapon', opens: 'weapon', mirrors: 'weapon', giant: 'weapon', brims: 'weapon', drinks: 'boots', holds: 'pendant', drums: 'pendant', bleeds: 'pendant' };
 const onlyFor = (change: Change): WearSlot | null => (Object.keys(change) as (keyof Change)[]).map(key => ONLY[key]).find(slot => !!slot) ?? null;
+
+/** What a patch would add with so much around it, without a board. */
+const probed = (change: NonNullable<PieceInfo['change']>, more: Partial<Around> = {}) => change({ empty: 0, charms: 0, seen: 0, tags: ALL_TAGS, ...more });
+/** What a patch wants at its arrow. */
+export function wants(item: ItemId): WearSlot | 'gear' | 'any' { const { change } = pieceOf(item) ?? {}, always = change && probed(change); return !always ? 'gear' : onlyFor(always) ?? (always.efficacy ? 'any' : 'gear'); }
 
 /** What a change does, to whatever `on` says: the gear at an arrow, or in an area. slot: the piece it is on, once that is known. */
 export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlot | null = onlyFor(change)): Effect[] {
@@ -140,20 +155,20 @@ export function chainEffects({ does, spell }: NonNullable<PieceInfo['chain']>, p
   return [];
 }
 
-/** Everything that a patch does, wherever it lies. rate: as in stateEffects. */
-export function patchEffects(item: ItemId, rate: number | null = null): Effect[] {
+/** Everything that a patch does, wherever it lies. rate and mine: as in stateEffects. */
+export function patchEffects(item: ItemId, rate: number | null = null, mine: readonly Bend[] = []): Effect[] {
   const info = pieceOf(item);
   if (!info) return [];
   const { arrows, change, turns, braids, passes, joins, copies, conducts, sewn, chain, health, grows, counts, guards, cools, bends, over } = info, all: Effect[] = [], at: At = arrows.length > 1 ? 'either' : 'front';
-  const probe = (more: Partial<Around> = {}) => change!({ empty: 0, charms: 0, seen: 0, tags: ALL_TAGS, ...more });
-  if (turns) all.push({ at, what: 'any', does: { k: 'turns', into: turns } }, ...stateEffects(turns, [], rate));
+  const probe = (more: Partial<Around> = {}) => probed(change!, more);
+  if (turns) all.push({ at, what: 'any', does: { k: 'turns', into: turns } }, ...stateEffects(turns, mine, rate));
   if (braids) all.push({ at, what: 'any', does: { k: 'elements', many: 2 } });
   if (passes) all.push({ does: { k: 'passes', many: arrows.length } });
   if (copies) all.push({ at, does: { k: 'copies' } });
   if (joins) all.push({ at, does: { k: 'joins' } });
   if (conducts) all.push({ does: { k: 'conducts' } });
   if (change) {
-    const always = probe(), only = onlyFor(always), what: What = only ?? (always.efficacy ? 'any' : 'gear'), on: Partial<Effect> = { at, what };
+    const always = probe(), only = onlyFor(always), what: What = wants(item), on: Partial<Effect> = { at, what };
     all.push(...changeEffects(always, on, only));
     // What grows with something around it: once with one of each, and nothing else.
     all.push(...changeEffects(probe({ charms: 1 }), on).filter(() => !Object.keys(always).some(key => always[key as keyof Change])).map((e): Effect => ({ ...e, per: 'touching' })).slice(0, hasSome(probe({ charms: 1 })) ? undefined : 0));

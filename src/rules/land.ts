@@ -1,7 +1,8 @@
+import { along, stepOf } from './station';
 import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
 import { CHUNK, oakFoot } from './forest';
 import { hasMarketRoom, inMarket, keepInMarket } from './market';
-import { hasRoom, isBeyond, keepClear } from './mountain';
+import { hasRoom, isBeyond, keepClear, nearRim } from './mountain';
 import { deckAt } from './decks';
 import { alongPerch, isPerched, STEEP } from './waterfall';
 import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
@@ -92,7 +93,9 @@ export class Land {
   }
 
   /** The tiles that a thing is found by: its own, and for a large curve all four around its spot. */
-  private keysOf({ kind, x, z, state }: Thing) {
+  private keysOf(thing: Thing) {
+    const { kind, x, z, state } = thing;
+    if (kind === 'cooking_fire') return [...new Set(along(thing, stepOf(thing)).map(p => this.key(Math.floor(p.x), Math.floor(p.z))))];
     const tx = Math.floor(x), tz = Math.floor(z), key = this.key(tx, tz);
     return thingInfo(kind).grid === 'edge' && formOf(state) === LARGE_CURVE ? [key, this.key(tx - 1, tz), this.key(tx, tz - 1), this.key(tx - 1, tz - 1)] : [key];
   }
@@ -296,9 +299,12 @@ export class Land {
   /** Who is in a net, by the body that walks, and how much of their speed that leaves them, also in a dash. features/nets.ts keeps this up to date, on both sides. */
   readonly nets = new Map<object, number>();
 
+  /** Whom honey doesn't slow down, by the body that walks. features/food.ts keeps this up to date, on both sides. */
+  readonly sure = new Set<object>();
+
   /** One step of a person, who honey and nets slow down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
   stride(body: Body, move: Move, quick = 1) {
-    const keeps = Math.min(move.dash ? 1 : this.pace(body), this.nets.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
+    const keeps = Math.min(move.dash || this.sure.has(body) ? 1 : this.pace(body), this.nets.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;
     this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, quick);
     this.keepOut(body);
@@ -368,14 +374,28 @@ export class Land {
     }
     const beyond = this.beyond(x, z);
     if (!person && beyond !== this.beyond(body.x, body.z)) return;
-    if (beyond) {
+    // The mountain's cliffs already keep people off just before the line where the painted land begins. Asked only past that line, they would be moved back over it
+    // and walk up to it again, over and over.
+    const atCliff = beyond || (person && this.map.mountain !== undefined && nearRim(x, z));
+    if (atCliff) {
       const at = { x, z };
-      if (this.inMarket(x, z)) keepInMarket(at); else keepClear(at);
+      if (!this.inMarket(x, z)) keepClear(at);
+      else {
+        keepInMarket(at);
+        // Outside the market nothing is known of its cliffs, so whoever is moved back out stops where they were and slides along.
+        if (!this.beyond(body.x, body.z) && !this.beyond(at.x, at.z)) {
+          const px = at.x - x, pz = at.z - z, far = Math.sqrt(px * px + pz * pz), back = far > 1e-6 ? ((at.x - body.x) * px + (at.z - body.z) * pz) / far : 0;
+          if (back > 0) { at.x -= px / far * back; at.z -= pz / far * back; }
+        }
+      }
       ({ x, z } = at);
     }
-    // Slide along water and the world's edge.
-    if (this.canWalk(x, z)) { body.x = x; body.z = z; }
-    else if (this.canWalk(x, body.z)) body.x = x;
-    else if (this.canWalk(body.x, z)) body.z = z;
+    // Slide along water and the world's edge. A cliff never moves anyone against the way they walk, or they would shake in its corners.
+    const goes = (toX: number, toZ: number) => {
+      if ((atCliff && (toX - body.x) * move.dx + (toZ - body.z) * move.dz < 1e-6) || !this.canWalk(toX, toZ)) return false;
+      body.x = toX; body.z = toZ;
+      return true;
+    };
+    if (!goes(x, z) && !goes(x, body.z)) goes(body.x, z);
   }
 }

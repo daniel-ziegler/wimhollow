@@ -39,6 +39,8 @@ export const ownStops = (weapon: WeaponName, hits: number): number[] => { const 
 /** Times this for every weapon at once. Tobias set it on 28 December 2026. ?test=feel has a slider for it, "Slowdown on hits". */
 export const SLOWDOWN = 0.2;
 export const slowdown = { now: SLOWDOWN };
+/** Whether this swing lets go of its own slash, which then flies on by itself. Then nothing else draws one. */
+export const sends = (swing: Pick<Swing, 'weapon' | 'move'> | undefined) => swing?.weapon === 'moonsliver' && swing.move === WEAPONS.moonsliver.moves.length;
 /** For the hit of this move, which is counted from 0. */
 const stopOf = (weapon: WeaponName, move: number, beats = false) => { const all = STOP_OWN[weapon] ?? STOP[kinOf(weapon)]; return ((beats ? all.at(-1) : all[move]) ?? 0) * slowdown.now; };
 /** How long the picture holds when you are hurt, and how much longer than an imp the boss holds it. */
@@ -653,7 +655,7 @@ export class Fight {
   /** Someone dashes, which cuts their punch short, but not your combo. */
   dashed(who: number, now: number) {
     if (who === this.game.you) {
-      const last = this.swings.get(who), { kept } = this, until = Math.max(now, dashOf(this.game).ends) + HERO.chain;
+      const last = this.swings.get(who), { kept } = this, until = Math.max(now, dashOf(this.game).ends) + HERO.dashed;
       if (last && last.move < WEAPONS[last.weapon].moves.length && now <= last.at + this.moveOf(last).time + HERO.chain + (last.flows ? FINALE.waits : 0)) this.kept = { weapon: last.weapon, move: last.move, finale: last.finale ?? 0, until };
       else this.kept = !last && kept && now <= kept.until ? { ...kept, until } : null;
     }
@@ -761,6 +763,8 @@ export class Fight {
     return this.answering(now) || now > Math.max(this.rests, last ? last.at + this.moveOf(last).time : -1e9) + GUARD.calm ? GUARD.out : 1;
   }
   /** How many times as fast you swing just now. */
+  /** How much quicker somebody swings through what they wear, 1 without anything. */
+  quickOf(who: number) { return this.built.get(who)?.quick ?? 1; }
   private quickness(leaps: boolean, now: number) { const { you } = this.game; return Math.round((this.built.get(you)?.quick ?? 1) * this.guards(now) * (leaps ? FROM_DASH.quick : 1) * 100) / 100; }
   /** You dashed and haven't attacked since. */
   private leaps = false;
@@ -896,7 +900,7 @@ export class Fight {
     // A spear stays as far away as its tip hits. Whoever is only just out of reach is still hit.
     const far = Math.max(0, Math.min(Math.max(much, Math.min(much && much + STRETCH, foe ? edge - (own.moves[move]!.reach ?? own.reach) * 0.85 : 0)), edge - (own.tip ? own.reach * 0.8 : APART), this.slack(now) - 0.4));
     const by = this.sweep(now, this.swings.get(you)!, far, contact);
-    return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND - this.lag), ...(kept ? { on: true as const } : !this.goesOn && { first: true as const }), ...(leaps && { leaps: true as const }), ...(into && { flows: true as const }), ...(answers && { answers: true as const }), ...(by && { pull: by }), ...(staff && at && { at: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] as const }) };
+    return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND - this.lag), ...(kept ? { on: true as const } : !goesOn && { first: true as const }), ...(leaps && { leaps: true as const }), ...(into && { flows: true as const }), ...(answers && { answers: true as const }), ...(by && { pull: by }), ...(staff && at && { at: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] as const }) };
   }
 }
 

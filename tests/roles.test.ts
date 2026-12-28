@@ -5,7 +5,8 @@ import { oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
 import { DASH, STEP_MS } from '../src/rules/config';
 import { BLADE_WAYS, ONE_BY_ONE, sweepTime, touches } from '../src/rules/features/blade-way';
 import { laidBoard } from '../src/rules/features/build';
-import { harm, healthOf, hurtPlayer, layDown, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
+import { drainPlayer, harm, healthOf, hurtPlayer, isDown, layDown, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
+import { fedOf } from '../src/rules/features/fed';
 import { snapsTo } from '../src/rules/features/healing';
 import { strike as ghost } from '../src/rules/features/echoes';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
@@ -75,7 +76,7 @@ describe('a wide swing that hits one after the other', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'greatsword'), done: string[] = [];
     m.run(4000);
     // The third blow goes all around.
-    m.punch(ada, 0); m.run(550); m.punch(ada, 0); m.run(550);
+    m.punch(ada, 0); m.run(620); m.punch(ada, 0); m.run(620);
     const imps = [-1.7, 0, 1.7, 3.1].map(way => m.imp(X + Math.sin(way) * 1.5, Z + Math.cos(way) * 1.5)), at: number[] = [];
     const struck = () => { done.push('struck'); }, swung = () => { done.push('swung'); };
     STRUCK.push(struck); SWUNG.push(swung); m.punch(ada, 0);
@@ -91,7 +92,7 @@ describe('a wide swing that hits one after the other', () => {
     expect(done).toEqual(['struck', 'struck', 'struck', 'struck', 'swung']);
   });
   it('leaves out whoever the blade had not come to when they dashed away', () => {
-    const { done, lost } = tried(() => around(400));
+    const { done, lost } = tried(() => around(450));
     expect(lost[0]).toBeGreaterThan(0); expect(lost[3]).toBe(0);
     expect(done.filter(d => d === 'swung')).toHaveLength(1); expect(done).toHaveLength(lost.filter(much => much > 0).length + 1);
   });
@@ -330,7 +331,7 @@ it('nothing of this is in a world without gear', () => {
 
 describe('food', () => {
   const hurtTo = (m: ReturnType<typeof meadow>, who: Player, health: number) => { (healthOf(m.adventure, who) as { health: number }).health = health; };
-  it('gives a star berry’s health back bit by bit, also in a fight, and only one berry at a time', () => {
+  it('gives a star berry’s health back bit by bit, also when it is eaten in a fight, and only one berry at a time', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'starberry', 'starberry', 'starberry');
     // Somebody is after Ada the whole time, so nothing else gives any health.
     const imp = m.imp(X + 3, Z), after = () => { imp.target = ada.id; imp.state = 'hurt'; };
@@ -344,6 +345,39 @@ describe('food', () => {
     expect(healthOf(m.adventure, ada).health).toBe(60);
     m.ask(ada, 'food', { eat: 'starberry' });
     expect(m.adventure.bag(ada).starberry).toBe(1);
+  });
+
+  it('keeps at most three buffs, gives nothing for nothing, and takes hearts back when they end', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'bellsquash', 'bellsquash', 'acorn_squash', 'buckwheat', 'dewberry'), most = healthOf(m.adventure, ada).most, eat = (food: string) => { m.ask(ada, 'food', { eat: food }); m.run(1000); };
+    eat('bellsquash'); eat('bellsquash');
+    expect([m.adventure.bag(ada).bellsquash, healthOf(m.adventure, ada).most]).toEqual([1, most + 20]);
+    eat('acorn_squash'); eat('buckwheat');
+    expect(Object.keys(fedOf(ada)).sort()).toEqual(['armor', 'hearts', 'quick']);
+    // The first one ends the soonest, so it makes room.
+    eat('dewberry');
+    expect([Object.keys(fedOf(ada)).sort(), healthOf(m.adventure, ada).most]).toEqual([['armor', 'mends', 'quick'], most]);
+    m.run(4 * 60_000);
+    expect(fedOf(ada)).toEqual({});
+  });
+
+  it('counts a dish once however much it does, and lets a weaker buff take over when the stronger ends', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'stuffed_squash', 'roasted_squash', 'lantern_soup', 'dewberry'), eat = (food: string) => { m.ask(ada, 'food', { eat: food }); m.run(60_000); }, hearts = () => fedOf(ada).hearts;
+    eat('roasted_squash'); const strong = hearts();
+    eat('stuffed_squash'); eat('lantern_soup');
+    expect(Object.keys(fedOf(ada)).sort()).toEqual(['glows', 'hearts', 'luck', 'mends']);
+    expect(hearts()).toBe(strong);
+    m.run(3.5 * 60_000);
+    expect(hearts()).toBeLessThan(strong!);
+    expect(fedOf(ada).luck).toBeGreaterThan(0);
+  });
+
+  it('lets a moon truffle keep someone on their feet once', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'moon_truffle');
+    m.ask(ada, 'food', { eat: 'moon_truffle' }); m.run(100);
+    drainPlayer(m.adventure, ada, 9999);
+    expect(isDown(m.adventure, ada)).toBe(false);
+    drainPlayer(m.adventure, ada, 9999);
+    expect(isDown(m.adventure, ada)).toBe(true);
   });
 });
 

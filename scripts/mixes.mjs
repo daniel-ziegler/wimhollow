@@ -25,7 +25,7 @@ if (!url) {
 const { page, tick, close } = await film(`${url}/?test=feel&time=day&fight=imp,still${link}`, { warm: 90 });
 await tick(1500);
 /** Presses a button of the panels by what it says. */
-const press = text => page.evaluate(t => { const b = [...document.querySelectorAll('.feel-side button')].find(b => (b.title || b.textContent).trim() === t || b.textContent.replace(/\d+$/, '').trim() === t); if (!b) return false; b.click(); return true; }, text);
+const press = text => page.evaluate(t => { const b = [...document.querySelectorAll('.feel-side button')].find(b => (b.title || b.textContent.trim() || b.getAttribute('aria-label') || '').trim() === t || b.textContent.replace(/\d+$/, '').trim() === t); if (!b) return false; b.click(); return true; }, text);
 const must = async text => { if (!await press(text)) { console.log(`No button "${text}"`); process.exit(1); } };
 if (near) { await page.mouse.move(640, 300); await page.mouse.wheel(0, -near); await tick(600); }
 const hits = () => page.evaluate(() => window.feelWatch.hits);

@@ -1,4 +1,4 @@
-// The chopping table: three star berries leave the bag, and a salad or the same berries come back, whatever happens in between.
+// Chopping at the cooking station: three star berries leave the bag, and a salad or the same berries come back, whatever happens in between.
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { listItems, type ItemId } from '../src/rules/items';
@@ -21,8 +21,8 @@ const TABLE = 9001, FAR = 9002, FIRE = 9003;
 beforeEach(() => {
   sqlite = new DatabaseSync(':memory:'); now = 1e12; start();
   const save = new AdventureSave(db);
-  save.thing({ id: TABLE, kind: 'chopping_table', ...SPOT, state: {} });
-  save.thing({ id: FAR, kind: 'chopping_table', x: SPOT.x + 20, z: SPOT.z, state: {} });
+  save.thing({ id: TABLE, kind: 'cooking_fire', ...SPOT, state: { step: 2 } });
+  save.thing({ id: FAR, kind: 'cooking_fire', x: SPOT.x + 20, z: SPOT.z, state: { step: 2 } });
   save.thing({ id: FIRE, kind: 'cooking_fire', x: spawn.x, z: spawn.z, state: {} });
   start();
 });
@@ -40,7 +40,7 @@ function join(name: string) {
   };
 }
 
-describe('the chopping table', () => {
+describe('the chopping board', () => {
   it('turns three star berries into a salad, and writes it into the recipe book once', () => {
     const ada = join('Ada'); ada.give({ starberry: 7 });
     ada.chop({ begin: TABLE });

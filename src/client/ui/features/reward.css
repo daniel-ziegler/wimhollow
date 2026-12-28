@@ -43,6 +43,7 @@
   #reward .stage { grid-row: 1 / 3; height: 100%; border-radius: calc(18 * var(--r)); }
   #reward .stage .halo { width: 100%; }
   #reward strong { align-self: end; margin: 0; font-size: calc(23 * var(--r)); }
+  #reward strong:last-child { grid-row: 1 / 3; align-self: center; }
   #reward em { align-self: start; justify-self: start; margin: calc(7 * var(--r)) 0 0; font-size: calc(18 * var(--r)); }
   #reward [aria-checked=true] { translate: none; scale: 1.02; }
   #reward .go { margin-top: calc(20 * var(--r)); min-width: calc(290 * var(--r)); font-size: calc(20 * var(--r)); }
