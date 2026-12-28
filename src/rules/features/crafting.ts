@@ -30,7 +30,7 @@ const START = 7.5, START_GONE = 'crafting:start-gone';
 /** Where a workbench may stand if there is no room right where someone tapped: round about it, nearest first. */
 const AROUND = [0, 0.4, 0.8].flatMap(far => (far ? Array.from({ length: 8 }, (_, i) => [Math.sin(i * Math.PI / 4) * far, Math.cos(i * Math.PI / 4) * far] as const) : [[0, 0] as const]));
 /** Room round a workbench or what people cook with, beside other things, and where people arrive. */
-const ROOM = { workbench: 0.7, cooking_fire: 0.75, chopping_table: 1.05, lantern: 0.3 } as const, THING_GAP = 1.1, LANTERN_GAP = 0.8, SPAWN_ROOM = 2;
+const ROOM = { workbench: 0.7, cooking_fire: 0.75, chopping_table: 1.05, lantern: 0.36 } as const, THING_GAP = 1.1, LANTERN_GAP = 0.8, SPAWN_ROOM = 2;
 /** The ground around the old ruin is heaped up to this far from its middle, and would cover the stones of a low fire. */
 const HEAPED = 4.8;
 export type Stand = keyof typeof ROOM;
