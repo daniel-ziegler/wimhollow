@@ -144,6 +144,13 @@ export class Companion {
     this.tells(line);
     this.murmur(rows[n % rows.length]!);
   }
+  /** Points out something new right here, once. Whether it did. */
+  points(line: WimLineId): boolean {
+    const me = this.game.me?.shown;
+    if (!me || !this.here || this.isAnswer || this.isDanger(me) || apart(this.at, me) > PACE.hushesBrief) return false;
+    this.chirp(line);
+    return true;
+  }
   /** Something short, which goes away again by itself. */
   private murmur(text: string) { this.say({ text, needs: [] }); this.brief = true; }
   /** Call for each picture while it hasn't said yet that you can go on without it. True once it has. */
