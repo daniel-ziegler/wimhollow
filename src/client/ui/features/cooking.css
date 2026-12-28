@@ -251,6 +251,34 @@
 @media (min-width: 561px) { #cook:has(.shelf.many) { --p: min(.86px, (100vw - 1.6rem) / 900); width: calc(880 * var(--p)); } }
 @media (min-width: 561px) and (max-height: 520px) { #cook:has(.shelf.many) { --p: min(.56px, (100vw - 1.6rem) / 900); } }
 
+/* ---- how many at once, beside the button ---- */
+#cook .does { display: flex; align-items: center; gap: .5rem; }
+#cook .times { display: flex; align-items: center; gap: .25rem; color: var(--paper); font: 600 1.25rem/1 Fredoka, sans-serif; }
+#cook .times[hidden] { display: none; }
+#cook .times b { min-width: 2rem; text-align: center; font-weight: 600; }
+#cook .times small { font-size: .85rem; opacity: .8; }
+#hud #cook .times button { width: 1.9rem; height: 1.9rem; min-height: 0; padding: 0; border: 2px solid var(--ink); border-radius: 50%; background: var(--button); color: var(--ink); font: 600 1.3rem/1 Fredoka, sans-serif; }
+#hud #cook .times button:disabled { background: #cdbfa8; color: #75697a; opacity: .7; }
+#cook .go.batch { width: auto; min-width: calc(210 * var(--p)); padding: 0 calc(22 * var(--p)); font-size: calc(34 * var(--p)) !important; }
+#cook .go.batch img { width: calc(52 * var(--p)); height: calc(52 * var(--p)); }
+#cook .row:has(.times:not([hidden])) { gap: calc(14 * var(--p)); }
+#cook .go.batch { white-space: nowrap; }
+@media (min-width: 600px) {
+  /* The label stays clear of the button, which is closer here. */
+  #cook .slots:has(+ .does .times:not([hidden])) .pinch em { translate: -66% 0; }
+  #cook .slots:has(+ .does .times:not([hidden])) { gap: calc(3 * var(--p)); }
+  #cook .does:has(.times:not([hidden])) .go { width: calc(200 * var(--p)); min-width: 0; padding: 0 calc(8 * var(--p)); }
+}
+@media (max-height: 520px) and (min-width: 600px) {
+  #cook .does { gap: .3rem; }
+  #cook .times small { display: none; }
+  #cook .times { gap: .1rem; }
+  #cook .times b { min-width: 1.2rem; }
+  #hud #cook .times button { width: 1.7rem; height: 1.7rem; }
+  #cook .does:has(.times:not([hidden])) .go { width: calc(165 * var(--p)); }
+  #cook .does .go.batch img { display: none; }
+}
+
 /* The flip of the pan: a ring closes around it, and the moment is when the two meet. */
 #hud #cook-flip { position: fixed; left: 0; top: 0; z-index: 3; width: 7.5rem; height: 7.5rem; min-height: 0; padding: 0; border: 4px solid #1d1830; border-radius: 50%; outline: 4px solid #fff3c0; outline-offset: -8px; background: none; box-shadow: none; pointer-events: auto; cursor: pointer; touch-action: none; }
 #hud #cook-flip[hidden] { display: none; }
