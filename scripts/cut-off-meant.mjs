@@ -7,7 +7,7 @@ export const MEANT = [
   ['vec4(uColor, uFlash)', 'a body that flashes when it is hit'],
   ['noise(vec2(x*.8 + seed*9., y*7. + seed*31.)), fine = noise(vec2(x*2.2', 'the wind of a trail folds over where the blade turns, most of all the Silver Wand with its sliders at their highest', .35],
   ['vec2 p = vGround; vec4 g = ground(p)', 'the land, which goes on in the next piece'],
-  ['vec2 p = vAt.xz, q = vec2(dot(p, uRight.xz)', 'the sea, which goes on in the next piece'],
+  ['The sea lies a little lower than the river', 'the sea, which goes on in the next piece'],
   ['The roots of a giant trunk', 'trunks and stems, which stand in the ground'],
   ['Tufts end in a ragged curve', 'grass, which stands in the ground'],
   ['vShown*(1. - smoothstep(1. - e*2.', 'snowflakes, which are only a few points big', .2],

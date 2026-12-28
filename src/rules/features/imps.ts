@@ -6,12 +6,14 @@ import { PLAYER_RADIUS, STEP_MS, WALK_SPEED } from '../config';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { CAIRNS_REACH } from './cairns';
+import { fedOf } from './fed';
 import { grudgesOf } from './grudges';
 import { blowOf, fullHealth, kindOf, paceOf, type ImpKind } from './kinds';
 import { REMADE } from './kinds/remade';
 import { easeOut, roam, roomAt, wayRound } from './kinds/roomy';
 import { reachOf } from './puzzle-board';
 import { reactsOf } from './reacts';
+import { tierOf } from './kinds/ranks';
 import { ALL_GARDENS } from './puzzle-places';
 import { wayAround } from './way';
 import { far } from '../numbers';
@@ -23,6 +25,9 @@ export { IMP } from './kinds/imp';
 /** The browser gets the place in this list, so add new ones at the end. */
 export const IMP_STATES = ['sprout', 'idle', 'chase', 'wind', 'pounce', 'tired', 'hurt', 'dead', 'lurk', 'peek', 'rush', 'slash', 'gather', 'bounce', 'tumble', 'swell', 'scoot', 'stunned', 'crouch', 'spring', 'snarl', 'snap', 'peel', 'brace', 'toot', 'blow', 'plug', 'topple', 'emerge', 'slap', 'dive', 'dizzy'] as const;
 export type ImpState = (typeof IMP_STATES)[number];
+
+/** Whom button squash hides people from, and how near they notice them anyway, in tiles. */
+const SMALL: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'totter', 'whirl', 'bellstilt', 'netter']), BUMPS = 0.9;
 
 /** What a feature can tell an imp to do. */
 export interface ImpOrders {
@@ -96,6 +101,8 @@ export interface Imp {
   readonly memory: Record<string, number>;
   /** Everyone who hit it, by adventure.key(). Each of them can get a tuft. */
   readonly hitBy: Set<string>;
+  /** Whose first hit it felt without seeing where it came from, see `hides` in food.ts. */
+  grazed?: Set<string>;
   /** Where it was lately, to judge a punch by what that player saw. */
   readonly trail: { at: number; x: number; z: number }[];
 }
@@ -139,7 +146,7 @@ export const gardensIn = (things: Iterable<Thing>): GardenSpot[] =>
 
 const KEEP_TRAIL = 700;
 /** How near someone has to come to an imp for that, in tiles. */
-const BUMPS = 3.2;
+const TOUCH = 3.2;
 /** How far to each side of straight ahead someone sees, in radians. */
 const LOOKS = 1.25;
 const TAU = Math.PI * 2, STEP = STEP_MS / 1000, STRIDE = WALK_SPEED * STEP;
@@ -166,7 +173,12 @@ export class Imps {
   ) {}
 
   /** Nobody goes after people in a safe home, except for those who were sent there, as in a raid. */
-  private canFight(imp: Imp, p: Player) { return this.mayFight(p, imp) && !this.atGarden(p) && (imp.orders !== null || !isHome(this.homes, p)); }
+  private canFight(imp: Imp, p: Player) { return this.mayGoFor(imp, p) && !this.unseen(imp, p); }
+  private mayGoFor(imp: Imp, p: Player) { return this.mayFight(p, imp) && !this.atGarden(p) && (imp.orders !== null || !isHome(this.homes, p)); }
+  /** Whether what they ate hides them from it: until they attack it, bump into it, or a friend of its own calls it. */
+  unseen(imp: Imp, p: Player): boolean {
+    return !!fedOf(p).hides && SMALL.has(imp.kind) && tierOf(imp.rank) !== 'elite' && imp.target !== p.id && !imp.hitBy.has(this.adventure.key(p)) && far(imp, p) > TOUCH;
+  }
   /** How far from its home it follows people, how soon it notices them, and how far away it loses them. All of it is more at night. */
   private ranges(imp: Imp): { roam: number; sight: number; lose: number } {
     const { roam, sight, lose } = kindOf(imp);
@@ -220,7 +232,7 @@ export class Imps {
 
   /** It goes for someone who didn't hit it. Returns whether that is news to it. */
   rouse(imp: Imp, player: Player): boolean {
-    if (imp.target !== null || !this.canFight(imp, player) || !FREE.has(imp.state)) return false;
+    if (imp.target !== null || !this.mayGoFor(imp, player) || !FREE.has(imp.state)) return false;
     imp.target = player.id; imp.returning = false; imp.provoked = this.adventure.now;
     if (imp.state === 'idle') this.set(imp, 'chase');
     return true;
@@ -298,7 +310,7 @@ export class Imps {
   /** It goes for whoever it has the biggest grudge against. That ends where its leash does, but a taunt pulls it along, also from its way home. */
   private resent(imp: Imp) {
     const grudges = grudgesOf(this.adventure), who = grudges.against(imp.id), taunted = grudges.tauntOn(imp.id) !== undefined;
-    if (!who || imp.going || !this.canFight(imp, who) || imp.state === 'dead' || !(taunted || (!imp.returning && this.keeps(imp, who)))) return;
+    if (!who || imp.going || !this.mayGoFor(imp, who) || imp.state === 'dead' || !(taunted || (!imp.returning && this.keeps(imp, who)))) return;
     imp.target = who.id;
     if (!taunted) return;
     imp.provoked = this.adventure.now; imp.returning = false;
@@ -432,7 +444,7 @@ export class Imps {
     const own = kindOf(imp), full = fullHealth(own, imp, this.adventure.gear);
     if (imp.hp < full && this.adventure.now % LEASH.heals < STEP_MS) imp.hp = Math.min(full, imp.hp + Math.ceil(full * LEASH.part));
     // Nobody has a share in it any more.
-    if (imp.hp >= full) imp.hitBy.clear();
+    if (imp.hp >= full) { imp.hitBy.clear(); imp.grazed = undefined; }
   }
 
   private think(imp: Imp) {

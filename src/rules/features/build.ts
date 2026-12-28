@@ -66,8 +66,9 @@ export interface Build {
   readonly tags: Readonly<Record<Tag, Tagged>>;
 }
 /** Called when someone's piece in this slot has done its thing: a combo has ended, a shield has stopped a whole blow, a dash is over, a spell is thrown. */
-export const USED: ((adventure: Adventure, player: Player, slot: WearSlot) => void)[] = [];
-export const used = (adventure: Adventure, player: Player, slot: WearSlot) => { for (const heard of USED) heard(adventure, player, slot); };
+export const USED: ((adventure: Adventure, player: Player, slot: WearSlot, left?: { x: number; z: number }) => void)[] = [];
+/** left: for a dash, where it began. */
+export const used = (adventure: Adventure, player: Player, slot: WearSlot, left?: { x: number; z: number }) => { for (const heard of USED) heard(adventure, player, slot, left); };
 /** Changes what someone's board does for a moment. */
 export const FOR_NOW: ((adventure: Adventure, player: Player, build: Build) => Build)[] = [];
 
