@@ -129,7 +129,8 @@ export function patchPlan(): boolean {
   box.addEventListener('drop', e => { const to = (e.target as Element).closest<HTMLElement>('.step, .aside'), before = (e.target as Element).closest<HTMLElement>('[data-patch]')?.dataset.patch as ItemId | undefined; if (!dragged || !to) return; e.preventDefault(); const patch = dragged; dragged = null; box.classList.remove('drags'); move(patch, to.dataset.step ? stepOf(to.dataset.step) : null, to.dataset.step ? before ?? null : null); });
   describeSetup(() => ({ link: linkTo(mine.plan), plan: planText(mine.plan), approved: [...mine.approved], comments: mine.comments }));
   onCopyInstead(draw);
-  document.body.append(box);
+  // In #hud, where the game's tooltips have their looks.
+  document.getElementById('hud')!.append(box);
   new Tip(box, tips);
   if (mine.fresh.length || mine.again.length) { keepDraft(mine); said = [mine.fresh.length ? `New in the game since you were here: ${mine.fresh.map(nameOf).join(', ')}.` : '', mine.again.length ? `Something changed in these steps, so approve them again: ${mine.again.map(nameOfStep).join(', ')}.` : ''].filter(Boolean).join(' '); }
   draw();

@@ -6,7 +6,7 @@ import { LOOK } from '../../pack/look';
 
 const E = 'lightning', BEAT = 110;
 /** The Tollstorm's own is blue, from the edge in. */
-const BLUE = ['#2352d8', '#62b6ff', '#f1fbff'] as const;
+export const BLUE = ['#2352d8', '#62b6ff', '#f1fbff'] as const;
 /** From the world to the camera, which never turns. */
 const FACING = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ'));
 export const TOWARD = new THREE.Vector3(0, 0, 1).applyQuaternion(FACING);

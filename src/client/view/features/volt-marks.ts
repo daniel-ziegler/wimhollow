@@ -6,7 +6,7 @@ import { ON_GROUND } from '../ink';
 
 /** The most strips and spots in one volley. */
 const MOST = 8;
-const FRAGMENT = /* glsl */`varying vec2 vP; uniform vec4 uWay[${MOST}]; uniform float uWide[${MOST}], uTime, uGrow, uFill, uShow, uFrom; uniform int uMany;
+const FRAGMENT = /* glsl */`varying vec2 vP; uniform vec4 uWay[${MOST}]; uniform float uWide[${MOST}], uTime, uGrow, uFill, uShow, uFrom, uBare; uniform int uMany;
 float h1(float n) { return fract(sin(n*127.1)*43758.5); }
 // A line that jumps to one side and the other, 0 where it begins. It takes another shape at every beat.
 float jag(float s, float step, float seed) { float i = floor(s/step), f = fract(s/step); return mix(h1(i + seed), h1(i + 1. + seed), f)*2. - 1.; }
@@ -19,15 +19,15 @@ void main() {
       vec2 dir = w.xy; s = dot(vP, dir); a = dot(vP, vec2(dir.y, -dir.x));
       float e = length(vec2(a, s - clamp(s, 0., w.w))) - r + .07*abs(jag(s + sign(a)*40., .34, seed));
       d = min(d, e);
-      float on = step(s, uGrow*w.w)*step(uFrom, s), off = abs(a - .55*r*jag(s, .42, seed)*smoothstep(uFrom, uFrom + .4, s)), thin = mix(1., .25, s/w.w);
+      float on = (1. - uBare)*step(s, uGrow*w.w)*step(uFrom, s), off = abs(a - .55*r*jag(s, .42, seed)*smoothstep(uFrom, uFrom + .4, s)), thin = mix(1., .25, s/w.w);
       bolt = max(bolt, on*(1. - smoothstep(.075*thin, .075*thin + px, off))); halo = max(halo, on*(1. - smoothstep(.15*thin + .02, .15*thin + .02 + px, off)));
       full = max(full, step(s, uFill*(w.w + r))*step(e, 0.));
     } else {
       vec2 p = vP - w.xy; float l = length(p), t = atan(p.x, p.y);
       d = min(d, l - r + .1*r*abs(jag(t*4., .55, seed)));
-      // Cracks run in from the edge to the middle, where it will strike.
+      // Cracks run in from the edge to the middle, where it will strike. Its jump and the lines that run out after it have real bolts instead (ground-lightning.ts).
       float n = 5., k = floor(t/6.2832*n + .5), q = t - k/n*6.2832; s = l*cos(q); a = l*sin(q);
-      float on = step(r*(1. - uGrow), l)*step(l, r*.9), off = abs(a - .16*r*jag(s, .3, seed + k*7.));
+      float on = (1. - uBare)*step(r*(1. - uGrow), l)*step(l, r*.9), off = abs(a - .16*r*jag(s, .3, seed + k*7.));
       bolt = max(bolt, on*(1. - smoothstep(.06, .06 + px, off))); halo = max(halo, on*(1. - smoothstep(.13, .13 + px, off)));
       full = max(full, step(l, uFill*r)*step(l, r));
     }
@@ -40,7 +40,7 @@ void main() {
   #include <colorspace_fragment>
 }`;
 /** Strips that it runs along, strike after strike. The second volley is a shape of its own. */
-const isZaps = (look: string) => look === 'zaps' || look === 'zaps2';
+export const isZaps = (look: string) => look === 'zaps' || look === 'zaps2';
 export const isVolt = (look: string) => look === 'volt' || isZaps(look) || look === 'stomp' || look === 'storm';
 
 interface Volley { look: string; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; ids: Set<number>; at: { x: number; z: number }; reach: number; age: number; lands: number; off: number }
@@ -59,7 +59,7 @@ export class VoltMarks {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
         transparent: true, ...ON_GROUND, side: THREE.DoubleSide, fragmentShader: FRAGMENT,
         vertexShader: 'varying vec2 vP; void main() { vP = (modelMatrix*vec4(position, 0.)).xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
-        uniforms: { uWay: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uWide: { value: new Array<number>(MOST).fill(0) }, uMany: { value: 0 }, uTime: { value: 0 }, uGrow: { value: 0 }, uFill: { value: 0 }, uShow: { value: 0 }, uFrom: { value: isZaps(look) ? 0.2 : 1 } },
+        uniforms: { uWay: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uWide: { value: new Array<number>(MOST).fill(0) }, uMany: { value: 0 }, uTime: { value: 0 }, uGrow: { value: 0 }, uFill: { value: 0 }, uShow: { value: 0 }, uBare: { value: Number(look === 'stomp' || isZaps(look)) }, uFrom: { value: isZaps(look) ? 0.2 : 1 } },
       }));
       mesh.renderOrder = -4; mesh.frustumCulled = false; mesh.position.set(x, 0.05, z); this.group.add(mesh);
       this.all.push(v = { look, mesh, ids: new Set(), at: { x, z }, reach: 0, age: 0, lands, off: -1 });

@@ -21,7 +21,6 @@ it('nothing puts another version of a patch in the place of the game’s own, wh
   const page = readFileSync('src/client/ui/patch-plan.ts', 'utf8') + readFileSync('src/client/ui/patch-kept.ts', 'utf8');
   for (const patch of PATCHES) expect(page.includes(ITEMS[patch].name), patch).toBe(false);
   expect(page).toContain('tipText(patch)'); expect(page).toContain('data-tip="${item}"');
-  expect(readFileSync('src/client/ui/tip.css', 'utf8')).not.toMatch(/#hud(?!, #patch-plan)/);
 });
 
 it('an order that somebody made keeps what they moved when the game gets, loses or moves patches', () => {
