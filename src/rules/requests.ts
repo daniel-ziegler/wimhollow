@@ -38,6 +38,7 @@ export const WISHES = {
   tart: special('meadow_tart', 'Something baked that tastes like a meadow. Star berries, and a single dewberry so that it isn’t dry.', { starlit_fruit: 1, cloudberry_seed: 2 }),
   pie: special('three_berry_pie', 'One pie, three berries, and no two of them alike.', { starlit_fruit: 1, edelweiss_seed: 1 }),
   stuffed: special('stuffed_squash', 'Hollow out a bellsquash. A mushroom goes in, something juicy goes in, and then all of it goes in the oven.', { starlit_fruit: 1, rose_truffle_seed: 1 }),
+  glazed: special('honey_carrots', 'Carrots that shine with honey, two for every spoonful, hot from the pan! The honey is the hard part, because the Grumblehive guards it.', { edelweiss_seed: 1, amber: 2 }),
 } as const satisfies Record<string, Wish>;
 export type WishId = keyof typeof WISHES;
 export const WISH_IDS = Object.keys(WISHES) as WishId[];
