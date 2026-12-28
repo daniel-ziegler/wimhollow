@@ -16,6 +16,8 @@ export const onMountain = (x: number, z: number) => { const dx = x - GATE.x, dz 
 export const fromMountain = (u: number, v: number) => { const a = u - GATE.u, b = v - GATE.v; return { x: GATE.x + a * RIGHT.x + b * DOWN.x, z: GATE.z + a * RIGHT.z + b * DOWN.z }; };
 /** Whether a place is past the end of the forest. */
 export const isBeyond = (x: number, z: number) => (x - GATE.x) * DOWN.x + (z - GATE.z) * DOWN.z < 0;
+/** Whether a place is on the forest's side of that line, but so close that the cliffs past it keep people off. */
+export const nearRim = (x: number, z: number) => { const past = (x - GATE.x) * DOWN.x + (z - GATE.z) * DOWN.z; return past >= 0 && past < PLAYER_RADIUS + 0.05; };
 
 const { left, back, each, wide, deep, step } = grid, levels = new Uint8Array(wide * deep);
 { let k = 0; for (const [, level, many] of grid.room.matchAll(/([a-z])(\d*)/g)) { const n = many ? Number(many) : 1; levels.fill(level!.charCodeAt(0) - 97, k, k + n); k += n; } }
