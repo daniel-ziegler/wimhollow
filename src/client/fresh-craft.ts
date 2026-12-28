@@ -30,7 +30,7 @@ const TOOLS = 'axe_silver,pick_silver,pail,deeper_backpack';
 export const FIRST_BAG = `${TOOLS},dewberry_seed*3,bellsquash_seed*3,moonmorel_seed*3,cloudberry_seed*3,gem_seed*3,branch*10,stone*10`;
 /** The newest first. */
 export const FRESH_CRAFT: readonly FreshCraft[] = [
-  { id: 'recipe-costs', name: 'Recipes: each needs something special', line: 'Under Recipes at the right: compare the new costs with those from before, open the list of all changes, and move the slider for how much everything costs.', bag: `${TOOLS},greatsword`, recipe: 'frostfang', tests: 'done' },
+  { id: 'recipe-costs', name: 'Recipes: each needs something special', line: 'Under Recipes at the right: compare the new costs with those from before, and the strongest gear with and without the rare drops of Elites and bosses. The slider changes what everything costs.', bag: `${TOOLS},greatsword`, recipe: 'frostfang', tests: 'done' },
   { id: 'stumps', name: 'Clearing tree stumps', line: 'Cut down a tree, wait a moment, then hit its stump three times. It is gone for good, and the tree never grows back.', bag: 'axe_silver,deeper_backpack', tests: 'done' },
   { id: 'craft-quiver', name: 'Wooden Quiver', line: 'Craft it at the workbench from birch wood and reeds. Every bow needs one now, and the recipe comes with the Wooden Bow’s.', bag: 'willow_bow,birch_wood*2,reed*3', recipe: 'wooden_quiver', tests: 'done' },
   { id: 'craft-birch-bow', name: 'Birch Bow: new recipe without silver', line: 'Craft it at the workbench: birch wood, Oompaw horn, birch sap and owl feathers, and no silver.', bag: 'willow_bow,redwood*6,horn_chip*2,red_resin*2,owl_feather*2', recipe: 'ramhorn_bow', tests: 'done' },

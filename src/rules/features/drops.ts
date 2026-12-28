@@ -11,7 +11,7 @@ export const DROPS: { readonly [K in ImpKind]?: ItemId } = { cub: 'soft_fur', hi
 export const RARE_DROPS: { readonly [K in ImpKind]: ItemId } = { imp: 'imp_thorn', cub: 'golden_mane', hive: 'royal_honey', totter: 'steady_stone', whirl: 'whirl_eye', bellstilt: 'whole_bell', fleecer: 'golden_fleece', oompaw: 'whole_horn', moletain: 'mountain_heart' };
 /** What a boss gives whoever beats it again, because its ember, thread or pearl comes only once. */
 export const TROPHIES = { wartlock: 'golden_wart', seamantis: 'shear_blade', bellwether: 'golden_clapper' } as const satisfies Record<string, ItemId>;
-/** on: only in the combat lab, until recipes need them. elite, champion: how often one drops its rarer thing, from 0 to 1. */
+/** on: also what the strongest recipes take, see rarer.ts, whose useRarer turns both on and off while a page runs. elite, champion: how often one drops its rarer thing, from 0 to 1. The first Elite of a kind always does for each person, because there are only four to seven homes of each kind on the mountain. */
 export const RARER = { on: false, elite: 0.35, champion: 1 };
 /** The first of a kind always drops its thing, and later ones this often. */
 const AGAIN = 0.5;
@@ -35,7 +35,11 @@ export function dropsFor(adventure: Adventure, player: Player, kind: ImpKind, ra
     if (first || finds || adventure.random() < AGAIN) found.push(...Array<ItemId>(Math.max(1, finds)).fill(usual));
   }
   const chance = !RARER.on ? 0 : { champion: RARER.champion, elite: RARER.elite, veteran: 0, grunt: 0 }[tierOf(rank)];
-  if (chance && adventure.random() < chance) found.push(RARE_DROPS[kind]);
+  if (chance) {
+    const rare = RARE_DROPS[kind], had = `drops:${rare}:${adventure.key(player)}`, first = adventure.recall(had) !== true;
+    if (first || adventure.random() < chance) found.push(rare);
+    if (first) adventure.remember(had, true);
+  }
   const lucky = adventure.random() < LUCKY.chance + better ? luckyFind(adventure, player) : null;
   return lucky ? [...found, lucky] : found;
 }

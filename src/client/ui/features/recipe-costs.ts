@@ -1,4 +1,5 @@
 // The recipes of /?test=craft with their costs from before and at any price, to compare them. Only that page asks for it: it runs the rules itself, so the workbench, the bag and the craft all go along.
+import { rarePart, useRarer } from '../../../rules/features/rarer';
 import { isRecipeId, listItems, RECIPES, type Items, type RecipeId } from '../../../rules/items';
 
 /** What these cost until 28 December 2026. Take the list out once the new costs are decided. */
@@ -72,15 +73,18 @@ export const BEFORE: { readonly [R in RecipeId]?: Items } = {
   seedling: { glow_gem: 1, dewberry: 3 },
   rainbow_ribbon: { reed: 4, glow_gem: 2, amber: 2, glowcap: 2 },
 };
+// Without the rarer drops, which costOf adds while they are on.
+useRarer(false);
 const NOW = Object.fromEntries(Object.entries(RECIPES).map(([id, { needs }]) => [id, { ...needs }])) as Record<RecipeId, Items>;
 
 export const PRICE = { least: 0.5, most: 3, step: 0.25 } as const;
 /** The cost of a recipe in the game itself, or before. */
-export const costOf = (id: RecipeId, before = false): Items => (before && BEFORE[id]) || NOW[id];
-export const isChanged = (id: RecipeId) => !!BEFORE[id];
+export const costOf = (id: RecipeId, before = false): Items => before ? BEFORE[id] ?? NOW[id] : { ...NOW[id], ...rarePart(id) };
+export const isChanged = (id: RecipeId) => !!BEFORE[id] || listItems(rarePart(id)).length > 0;
 
-/** Changes what every recipe takes on this page. price: 1 is as in the game. What is crafted itself, such as the sword in a better sword, stays one. */
-export function setCosts(price: number, before: boolean) {
+/** Changes what every recipe takes on this page. rarer: whether Elites, Champions and beaten bosses drop their rarer things and the strongest recipes take them. price: 1 is as in the game. What is crafted itself, such as the sword in a better sword, stays one. */
+export function setCosts(price: number, before: boolean, rarer: boolean) {
+  useRarer(rarer && !before);
   for (const id of Object.keys(NOW) as RecipeId[]) {
     const needs = Object.fromEntries(listItems(costOf(id, before)).map(([item, n]) => [item, isRecipeId(item) ? n : Math.max(1, Math.round(n * price))]));
     (RECIPES[id] as { needs: Items }).needs = needs;

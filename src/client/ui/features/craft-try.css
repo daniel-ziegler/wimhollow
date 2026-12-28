@@ -10,7 +10,7 @@
 .feel-side .price { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .1rem .4rem; margin-top: .4rem; font-size: .85rem; text-align: left; }
 .feel-side .price input { grid-column: 1 / -1; width: 100%; margin: 0; }
 .feel-side .changes ul { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .5rem; }
-.feel-side .changes div, .feel-side .compared { display: flex; flex-wrap: wrap; gap: .2rem .55rem; }
+.feel-side .changes li div, .feel-side .compared { display: flex; flex-wrap: wrap; gap: .2rem .55rem; }
 .feel-side .changes span, .feel-side .compared span { display: inline-flex; align-items: center; gap: .15rem; font-size: .82rem; font-variant-numeric: tabular-nums; }
 .feel-side .changes img, .feel-side .compared img { width: 1.4rem; height: 1.4rem; }
 .feel-side .changes .new, .feel-side .compared .new { color: #8fd8c4; font-weight: 800; }
