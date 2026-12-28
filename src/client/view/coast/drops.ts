@@ -51,9 +51,23 @@ export class Drops {
         if (!open(r) && (away === behind || nextAway === behind)) run.push(r); else yield* flush();
       }
       yield* flush();
+      if (behind) this.shade(rims.filter(r => !open(r) || !this.coast || this.coast.land(r.x, r.z) > 2));
       if (!into.empty) this.add(into, behind ? 0 : high);
     }
   }
+  /** Where the front of the step is turned away, only its rim shows. The lower ground right behind it lies in its shade, so that people see that it is lower. */
+  private shade(rims: readonly Rim[]) {
+    const at: number[] = [], dark: number[] = [], index: number[] = [], OUT = [0, 0.5, 1.3, 2.6], DARK = [0.5, 0.42, 0.24, 0];
+    rims.forEach((r, i) => {
+      const away = Math.min(1, Math.max(0, -(r.nx * DOWN.x + r.nz * DOWN.z) * 2.5)), before = rims[i - 1], n = i * OUT.length;
+      OUT.forEach((out, k) => { at.push(r.x + r.nx * out, 0.012, r.z + r.nz * out); dark.push(1, 1, 1, DARK[k]! * away); });
+      if (before && Math.hypot(before.x - r.x, before.z - r.z) < EACH * 2) for (let k = 1; k < OUT.length; k++) index.push(n + k, n + k - 1, n - OUT.length + k, n + k - 1, n - OUT.length + k - 1, n - OUT.length + k);
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(dark, 4)); g.setIndex(index); g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, this.shadow); mesh.matrixAutoUpdate = false; mesh.renderOrder = -1; this.group.add(mesh);
+  }
+  private readonly shadow = new THREE.MeshBasicMaterial({ color: '#173a3f', vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   /** Moved straight toward the camera, so that something this far below the ground comes to lie on it. */
   private add(into: Shapes, by: number) {
     const mesh = new THREE.Mesh(into.done(), this.paint); mesh.matrixAutoUpdate = false;
@@ -97,5 +111,5 @@ export class Drops {
       if (part.job) this.missing++;
     }
   }
-  dispose() { for (const mesh of this.group.children) if (mesh instanceof THREE.Mesh) mesh.geometry.dispose(); }
+  dispose() { for (const mesh of this.group.children) if (mesh instanceof THREE.Mesh) mesh.geometry.dispose(); this.shadow.dispose(); }
 }

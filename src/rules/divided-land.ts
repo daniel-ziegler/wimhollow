@@ -262,7 +262,8 @@ export function withDivides(land: WorldMap): WorldMap {
     const tree = s.kind === 'oak' || s.kind === 'hollowtree', grand = s.kind === 'grand' ? GRANDS[s.look!]! : null, foot = grand ? Math.max(0.5, grand.foot) : 0;
     if (grand && s.radius === -1) return true; // an older bridge
     if (Object.values(MOVED_GARDENS).some(([a, b]) => { const p = s.x - a, q = s.z - b, up = p * SIN + q * COS, right = p * COS - q * SIN; return length(right, up > 0 && tree ? Math.max(0, up - 5) : up) < 6.4; })) return false;
-    // No treetop hides one of the first two bridges.
+    // No treetop hides one of the first two bridges, or stairs.
+    if (tree) for (let up = 0; up <= 6; up++) if (stairs.some(d => length(s.x - SIN * up - d.x - d.dx, s.z - COS * up - d.z - d.dz) < 4.6)) return false;
     if (tree) for (let up = 0; up <= 7; up++) if (toBridge(s.x - SIN * up, s.z - COS * up) < 9) return false;
     if (newWay(s.x, s.z) < (tree ? 2.2 : grand ? foot + 1.5 : 1.6) || fresh(s.x, s.z) < (tree ? 1.8 : foot + 0.9) || toRim(s.x, s.z) < (tree ? 2.6 : foot + 2) || toGorge(s.x, s.z) < (tree ? 2 : foot + 0.8)) return false;
     if (tree) for (let up = 2; up <= 5; up++) if (newWay(s.x - SIN * up, s.z - COS * up) < 1.6 || flowing(s.x - SIN * up, s.z - COS * up) < 2.6) return false;
