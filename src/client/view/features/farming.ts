@@ -8,6 +8,7 @@ import type { Game } from '../../game';
 import { Batch } from '../ink';
 import { aboveYou } from '../mountain/ground';
 import { Moonshine } from '../moonshine';
+import { planterKind, type Kind, type Charm } from '../planter-kinds';
 import { earth, planterBox, plotCorner, SOIL } from '../planter';
 import { rattleOf } from '../rattle';
 import { bare, part } from '../shapes';
@@ -106,7 +107,7 @@ export const farming = {
   shapes: {
     // Drawn below, because they pop up when they are back.
     ...(Object.fromEntries(WILD_KINDS.map(kind => [kind, { look: () => null, draw: () => ({}) }])) as unknown as Record<WildKind, ThingShape>),
-    planter: { look: ({ bed }) => (bed ? 'plot' : 'one'), draw: look => ({ solid: look === 'plot' ? plotCorner() : planterBox() }) },
+    planter: { look: ({ bed, style }) => (style ? String(style) : bed ? 'plot' : 'one'), draw: look => { const [kind, step, ...charms] = look.split('/'); return step ? planterKind(kind as Kind, Number(step), charms.filter(p => p !== 'lit' && p !== 'cover') as Charm[], charms.includes('lit'), charms.includes('cover')) : { solid: look === 'plot' ? plotCorner() : planterBox() }; } },
   },
   live,
 } satisfies FeatureView;

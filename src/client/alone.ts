@@ -18,7 +18,7 @@ import { tryItems } from '../rules/features/items-try';
 import { isPageFrom } from '../rules/dishes';
 import { findPage } from '../rules/features/cooking';
 import { tryCooking } from '../rules/features/cooking-try';
-import { tryCrops, tryFarm } from '../rules/features/farm-try';
+import { tryCrops, tryFarm, tryPlanters } from '../rules/features/farm-try';
 import { askYard, keepYard, prepareYard, type YardAsk } from '../rules/features/yard-try';
 import { tryChopping } from '../rules/features/chopping-try';
 import { tryMining } from '../rules/features/mining-try';
@@ -174,6 +174,7 @@ export class Alone {
     if (this.adventure && TRY.includes('show=items')) tryItems(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=farm')) tryFarm(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=cooking')) tryCooking(this.adventure, this.you);
+    if (this.adventure && TRY.includes('show=planters')) tryPlanters(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=crops')) tryCrops(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=mining')) tryMining(this.adventure, this.you, TRY.includes('show=mining-epic') ? 'epic' : TRY.includes('show=mining-rare') ? 'rare' : null);
     if (this.adventure && TRY.includes('show=chopping')) tryChopping(this.adventure, this.you, (['uncommon', 'rare', 'superb', 'epic'] as const).find(r => TRY.includes(`show=chopping-${r}`)) ?? null, TRY.includes('show=chopping-'));

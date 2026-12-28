@@ -29,6 +29,27 @@ export function tryFarm(adventure: Adventure, player: Player) {
   hurtPlayer(adventure, player, 60, 0, 0);
 }
 
+/** SHOW=planters: sketches of upgraded planters for the proposal. */
+export function tryPlanters(adventure: Adventure, player: Player) {
+  const rows: readonly (readonly [string, (typeof CROP_IDS)[number]])[][] = [
+    [['forest/1/sun', 'dewberry'], ['hollow/1/tortoise', 'button_squash'], ['mountain/1/butterfly', 'cloudberry']],
+    [['forest/2/dandelion/melon', 'acorn_squash'], ['hollow/2/moon/star', 'heartbeet'], ['mountain/2/bell/egg', 'cloudberry']],
+  ];
+  const { land } = adventure, seen = open(land, closedWithGear(adventure), hides);
+  const from = (s: { x: number; z: number }, right: number, down: number) => ({ x: s.x + (right + down) / Math.SQRT2, z: s.z + (down - right) / Math.SQRT2 });
+  const spots = [-2, 0, 2.4, 5].flatMap(d => [-3, -1.5, 0, 1.5, 3].map(r => [r, d] as const));
+  let best = { x: player.x, z: player.z }, most = -1;
+  for (let far = 0; far < 60 && most < spots.length; far += 2) for (let a = 0; a < 6.28; a += 2 / Math.max(2, far)) {
+    const s = { x: player.x + Math.sin(a) * far, z: player.z + Math.cos(a) * far }, room = spots.filter(([r, d]) => { const at = from(s, r, d); return seen(at) && land.isFree(at.x, at.z, 0.6) && (land.map.wild?.shore(at.x, at.z) ?? 9) > 0.8; }).length;
+    if (room > most) { best = s; most = room; }
+  }
+  for (let r = -6; r <= 6; r += 1) for (let d = -4; d <= 7; d += 1) { const at = from(best, r, d); adventure.clearGround(at.x, at.z); }
+  rows.forEach((row, j) => row.forEach(([style, crop], i) => { const at = from(best, (i - 1) * 2.5, j * 2.7 - 1.5); adventure.add('planter', at.x, at.z, { style, crop, stage: RIPE }); }));
+  const plain = from(best, -1.7, 4.3), lit = from(best, 0.3, 4.3), you = from(best, 2.7, 3.8);
+  adventure.add('planter', plain.x, plain.z, { crop: 'dewberry', stage: RIPE }); adventure.add('planter', lit.x, lit.z, { style: 'forest/1/star/lit', crop: 'dewberry', stage: RIPE });
+  adventure.moveTo(player, you.x, you.z);
+}
+
 /** SHOW=crops: one of every crop, ripe and in rows, with an empty planter and a few seeds in front. On the nearest open ground that has room for them. */
 export function tryCrops(adventure: Adventure, player: Player) {
   const ACROSS = 7, GAP = 1.5, rows = Math.ceil(CROP_IDS.length / ACROSS), until = adventure.now + 600_000, { land } = adventure, seen = open(land, closedWithGear(adventure), hides);
