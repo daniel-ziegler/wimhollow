@@ -71,6 +71,7 @@ export const WIM_LINES = {
   'make.hand': { part: ANY, when: 'You ask Wim, and have everything to make it without a workbench', in: GEAR, text: 'You have it all! Look for the {thing} under Recipes in your bag.', fills: THING },
   putBench: { part: ANY, when: 'You ask Wim with a workbench in your bag', in: ALL, text: 'Are you carrying a whole workbench? Put it down somewhere nice.' },
 
+  'warn.woods': stones('the woods past the bridges, on land where a river runs around the start', 'I wouldn’t cross yet. It might not be safe over there.'),
   'warn.hollow': stones('the Mushroom Hollow', 'It gets harder from here. You might not be strong enough yet.'),
   'warn.giants': stones('the Giant Trees', 'This is a harder area. You might want to get stronger first.'),
   'warn.brook': stones('the Boulder Brook', 'Entering a harder area. You might not be strong enough yet.'),

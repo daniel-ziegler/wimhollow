@@ -3,9 +3,9 @@
 //
 // Like forest.ts, this may only use + - * / and square roots, because every browser and the server must grow the same.
 import { filled, listsKnown } from './ahead';
-import { bridgeAt, highBridges, sidesOf, type Bridge, type River } from './brook';
+import { bridgeAt, highBridges, sidesOf, WESTWARD, type Bridge, type River } from './brook';
 import { GRANDS } from './areas-map';
-import type { Outline } from './coast';
+import type { Mouth, Outline } from './coast';
 import type { Deck } from './decks';
 import { DEEP_RIVER, FLOWER_RIVER, FLOWER_SPRING, FURTHER_OFF, GROVE_RIM, HOLLOW_WAYS, KEPT_WAY, LOST_WAYS, MORE_SAND, MOVED_GARDENS, NEWER_DIRT, OUT_OF_THE_START, RIDGES, STRETCH, TO_THE_HOLLOW } from './divided-map';
 import { chance, CHUNK, noise, type Wild } from './forest';
@@ -133,7 +133,7 @@ const toDeep = (x: number, z: number) => {
 };
 /** Where a place counts as, so that the river's edges are rough like the island's own shore, but not evenly. Straight beside its bridges, of which the nearest is `near` tiles away. */
 const roughOf = (x: number, z: number, near: number): Point => {
-  const free = Math.min(1, Math.max(0, (near - 6) / 8));
+  const free = Math.min(1, Math.max(0, (near - 11) / 9));
   return [x + (30 * (noise(x / 34 + 60, z / 34 + 60, 951) - 0.5) + 11 * (noise(x / 13 + 60, z / 13 + 60, 952) - 0.5)) * free, z + (30 * (noise(x / 34 + 60, z / 34 + 60, 953) - 0.5) + 11 * (noise(x / 13 + 60, z / 13 + 60, 954) - 0.5)) * free];
 };
 const toBridge = (x: number, z: number) => OUT_OF_THE_START.reduce((least, b) => Math.min(least, length(b.x - x, b.z - z)), 99);
@@ -151,9 +151,10 @@ export function toGorge(x: number, z: number): number {
   const rough = toDeep(x, z);
   if (rough > 40) return 99;
   const near = toBridge(x, z), [u, v] = roughOf(x, z, near);
-  return toDeep(u, v) - Math.min(HALF + 3 * (noise(x / 15 + 60, z / 15 + 60, 956) - 0.5), UNDER_BRIDGE + Math.max(0, near - 3.4) * 0.4);
+  return toDeep(u, v) - Math.min(HALF + 3 * (noise(x / 15 + 60, z / 15 + 60, 956) - 0.5), UNDER_BRIDGE + Math.max(0, near - 5) * 0.4);
 }
 
+const mouth = (course: readonly Point[], at: Spot, half: number): Mouth => { const spot = movedSpot(at); return { ...spot, half, course: movedLine(course).filter(([x, z]) => length(x - spot.x, z - spot.z) < 60) }; };
 /** The outline of that island: the older one with its southern part further away, more sand, and the deep river. */
 export function dividedOutline(outline: Outline): Outline {
   const corners = movedLine(outline.corners), at = (spot: Point) => outline.corners.findIndex(c => c[0] === spot[0] && c[1] === spot[1]);
@@ -165,7 +166,7 @@ export function dividedOutline(outline: Outline): Outline {
   }
   return {
     ...outline, corners, beaches: outline.beaches.map(movedSpot), ...(outline.mouth && { mouth: movedSpot(outline.mouth) }),
-    sands: [...MORE_SAND.map(movedSpot), ...grove], gorge: toGorge, mouths: [{ ...movedSpot({ x: FLOWER_RIVER.at(-1)![0], z: FLOWER_RIVER.at(-1)![1] }) }],
+    sands: [...MORE_SAND.map(movedSpot), ...grove], gorge: toGorge, mouths: [mouth(WESTWARD.course, { x: 6, z: 199 }, 3.9), mouth(along(FLOWER_RIVER, 9), { x: 636, z: 410 }, 3.3)],
   };
 }
 
@@ -175,7 +176,7 @@ export interface Drop { readonly rim: readonly Point[]; readonly high: number; r
 export interface Stairs { readonly x: number; readonly z: number; /** The way down. */ readonly dx: number; readonly dz: number }
 /** How far down the screen the foot of a rock face is seen from its rim, for each tile that it is high. */
 export const SEEN_DOWN = 1.19;
-const GROVE_HIGH = 1.7, STAIRS_WIDE = 1.9;
+const GROVE_HIGH = 2.2, STAIRS_WIDE = 1.9;
 const evenly = (line: readonly Point[], each: number): [x: number, z: number, dx: number, dz: number][] => {
   const fine = along(line, 10), all: [number, number, number, number][] = [];
   let left = 0;
@@ -183,7 +184,7 @@ const evenly = (line: readonly Point[], each: number): [x: number, z: number, dx
   return all;
 };
 /** Its rim is as rough as everything else here. */
-const roughly = (line: readonly Point[], salt: number) => along(line, 6).map(([x, z]): Point => [x + 7 * (noise(x / 13 + 60, z / 13 + 60, salt) - 0.5) + 2.6 * (noise(x / 4 + 60, z / 4 + 60, salt + 1) - 0.5), z + 7 * (noise(x / 13 + 60, z / 13 + 60, salt + 2) - 0.5) + 2.6 * (noise(x / 4 + 60, z / 4 + 60, salt + 3) - 0.5)]);
+const roughly = (line: readonly Point[], salt: number) => along(line, 6).map(([x, z]): Point => [x + 24 * (noise(x / 17 + 60, z / 17 + 60, salt) - 0.5) + 2.6 * (noise(x / 5 + 60, z / 5 + 60, salt + 1) - 0.5), z + 24 * (noise(x / 17 + 60, z / 17 + 60, salt + 2) - 0.5) + 2.6 * (noise(x / 5 + 60, z / 5 + 60, salt + 3) - 0.5)]);
 
 export function withDivides(land: WorldMap): WorldMap {
   const old = land.wild!, { size } = land, lines = (list: readonly (readonly Point[])[]) => toLines(list.map(movedLine));
@@ -217,7 +218,11 @@ export function withDivides(land: WorldMap): WorldMap {
   const sideOf = (dx: number, dz: number) => ({ dx: dz, dz: -dx });
   const crossing = line.map(([x, z]) => path(x, z));
   for (let i = 0; i < line.length; i++) { if (crossing[i]! > 1.4) continue; let best = i; for (; i < line.length && crossing[i]! <= 1.4; i++) if (crossing[i]! < crossing[best]!) best = i; const [x, z] = line[best]!, a = line[Math.max(0, best - 6)]!, b = line[Math.min(line.length - 1, best + 6)]!, long = length(b[0] - a[0], b[1] - a[1]); if (stairs.every(s => length(s.x - x, s.z - z) > 9)) stairs.push({ x, z, ...sideOf((b[0] - a[0]) / long, (b[1] - a[1]) / long) }); }
-  for (const share of [0.13, 0.42, 0.66, 0.86]) { const at = Math.round(line.length * share), [x, z] = line[at]!, a = line[at - 6]!, b = line[at + 6]!, long = length(b[0] - a[0], b[1] - a[1]); if (stairs.every(s => length(s.x - x, s.z - z) > 26)) stairs.push({ x, z, ...sideOf((b[0] - a[0]) / long, (b[1] - a[1]) / long) }); }
+  for (const share of [0.13, 0.42, 0.66, 0.86]) { let at = Math.round(line.length * share);
+    // Where its front is turned to the camera most, because the stairs show best there.
+    const seen = (i: number) => { const a = line[i - 6]!, b = line[i + 6]!, side = sideOf(b[0] - a[0], b[1] - a[1]); return (side.dx * SIN + side.dz * COS) / length(side.dx, side.dz); };
+    for (let i = Math.max(6, at - 50), from = at + 50; i < Math.min(from, line.length - 7); i++) if (seen(i) > seen(at)) at = i;
+    const [x, z] = line[at]!, a = line[at - 6]!, b = line[at + 6]!, long = length(b[0] - a[0], b[1] - a[1]); if (stairs.every(s => length(s.x - x, s.z - z) > 26)) stairs.push({ x, z, ...sideOf((b[0] - a[0]) / long, (b[1] - a[1]) / long) }); }
   const drop: Drop = { rim, high: GROVE_HIGH, stairs }, seen = GROVE_HIGH * SEEN_DOWN, faces: Solid[] = [];
   for (const [x, z, dx, dz] of line) {
     const side = sideOf(dx, dz), front = side.dx * SIN + side.dz * COS > 0;
@@ -257,6 +262,8 @@ export function withDivides(land: WorldMap): WorldMap {
     const tree = s.kind === 'oak' || s.kind === 'hollowtree', grand = s.kind === 'grand' ? GRANDS[s.look!]! : null, foot = grand ? Math.max(0.5, grand.foot) : 0;
     if (grand && s.radius === -1) return true; // an older bridge
     if (Object.values(MOVED_GARDENS).some(([a, b]) => { const p = s.x - a, q = s.z - b, up = p * SIN + q * COS, right = p * COS - q * SIN; return length(right, up > 0 && tree ? Math.max(0, up - 5) : up) < 6.4; })) return false;
+    // No treetop hides one of the first two bridges.
+    if (tree) for (let up = 0; up <= 7; up++) if (toBridge(s.x - SIN * up, s.z - COS * up) < 9) return false;
     if (newWay(s.x, s.z) < (tree ? 2.2 : grand ? foot + 1.5 : 1.6) || fresh(s.x, s.z) < (tree ? 1.8 : foot + 0.9) || toRim(s.x, s.z) < (tree ? 2.6 : foot + 2) || toGorge(s.x, s.z) < (tree ? 2 : foot + 0.8)) return false;
     if (tree) for (let up = 2; up <= 5; up++) if (newWay(s.x - SIN * up, s.z - COS * up) < 1.6 || flowing(s.x - SIN * up, s.z - COS * up) < 2.6) return false;
     if ([...decks].some(d => length(d.x - s.x, d.z - s.z) < (tree ? 9.5 : 8) + foot)) return false;
@@ -266,7 +273,7 @@ export function withDivides(land: WorldMap): WorldMap {
   for (const s of found) { const key = Math.floor(s.z / CHUNK) * 1000 + Math.floor(s.x / CHUNK), list = byChunk.get(key); if (list) list.push(s); else byChunk.set(key, [s]); }
   const removed = new Set<number>(), scenery = (listsKnown() ? [] : land.scenery.filter(s => stays(s) || (removed.add(s.id), false))).concat(found);
   const wild: Wild = {
-    ...old, shore, path, earthen: soil, decks: [...old.decks ?? [], ...decks], drops: [drop], also: [river], start: (x, z) => inTheStart(x, z) && toGorge(x, z) > 1.6,
+    ...old, shore, path, earthen: soil, decks: [...old.decks ?? [], ...decks], drops: [drop], also: [river], start: (x, z) => inTheStart(x, z) && (toGorge(x, z) > 1.6 || toBridge(x, z) > 9), // beside a bridge it ends at the cliff, where the old stones stand
     stony: (x, z) => { const far = onLand(x, z, laid(x, z)); return Math.max(gone(x, z) ? 0 : stony(x, z), far > 5 ? 0 : Math.min(1, Math.max(0, Math.min(1.5 - far, soil(x, z) - 0.15)))); },
     scenery: (cx, cz) => { const key = (cz + 50) * 1000 + cx; let all = known.get(key); if (!all) known.set(key, all = [...old.scenery(cx, cz).filter(stays), ...byChunk.get(cz * 1000 + cx) ?? []]); return all; },
   };
@@ -279,7 +286,7 @@ export function withDivides(land: WorldMap): WorldMap {
 }
 /** The ground under a bridge over the deep river counts as dry, because the sea was laid there last. */
 export const withBridgesDry = (land: WorldMap): WorldMap => ({
-  ...land, tiles: land.tiles.map((tile, i): Tile => { if (tile !== 'water') return tile; const x = (i % land.size) + 0.5, z = Math.floor(i / land.size) + 0.5; return OUT_OF_THE_START.some(b => { const { cos, sin, long, wide } = bridgeAt(b.x, b.z, b.turn), dx = x - b.x, dz = z - b.z, t = dx * cos - dz * sin, across = dx * sin + dz * cos; return Math.abs(t) < long + 0.6 && Math.abs(across) < wide + 0.5; }) ? 'path' : tile; }),
+  ...land, tiles: land.tiles.map((tile, i): Tile => { if (tile !== 'water') return tile; const x = (i % land.size) + 0.5, z = Math.floor(i / land.size) + 0.5; return OUT_OF_THE_START.some(b => { const { cos, sin, long, wide } = bridgeAt(b.x, b.z, b.turn), dx = x - b.x, dz = z - b.z, t = dx * cos - dz * sin, across = dx * sin + dz * cos; return Math.abs(t) < long + 2.4 && Math.abs(across) < wide + 0.4; }) ? 'path' : tile; }),
 });
 
 /** Which ponds are in the way, found once by filling each from any point of it. Returns whether a place is on or beside one of those. */

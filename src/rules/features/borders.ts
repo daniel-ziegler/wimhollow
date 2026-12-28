@@ -2,7 +2,7 @@
 // The people who lived here once set them up. Which areas those are is in rules/hard-places.ts.
 import type { Adventure } from '../adventure';
 import { noise } from '../forest';
-import { hardGround } from '../hard-places';
+import { hardGround, hardness } from '../hard-places';
 import type { LandmarkLook } from '../things';
 import type { Feature } from './feature';
 import { hidden } from './gathering';
@@ -17,13 +17,13 @@ interface Spot { readonly x: number; readonly z: number }
 
 /** Where stones belong on this land, with how each looks. */
 function plan(adventure: Adventure): (Spot & { look: LandmarkLook })[] {
-  const { land } = adventure, { size, wild } = land.map, { fine } = EDGE, many = Math.floor(size / fine), kind = (i: number, j: number) => hardGround(land, (i + 0.5) * fine, (j + 0.5) * fine);
+  const { land } = adventure, { size, wild } = land.map, { fine } = EDGE, many = Math.floor(size / fine), kind = (i: number, j: number) => hardness(hardGround(land, (i + 0.5) * fine, (j + 0.5) * fine));
   const rows = Array.from({ length: many }, (_, j) => Array.from({ length: many }, (_, i) => kind(i, j))), edge: Spot[] = [];
   for (let j = 0; j < many - 1; j++) for (let i = 0; i < many - 1; i++) {
     const here = rows[j]![i]!;
     // Only where open land meets one. Between two hard ones nobody needs them.
-    if ((here === null) !== (rows[j]![i + 1]! === null)) edge.push({ x: (i + 1) * fine, z: (j + 0.5) * fine });
-    if ((here === null) !== (rows[j + 1]![i]! === null)) edge.push({ x: (i + 0.5) * fine, z: (j + 1) * fine });
+    if (here !== rows[j]![i + 1]!) edge.push({ x: (i + 1) * fine, z: (j + 0.5) * fine });
+    if (here !== rows[j + 1]![i]!) edge.push({ x: (i + 0.5) * fine, z: (j + 1) * fine });
   }
   const others = [...adventure.things.values()].filter(t => t.kind !== 'pickup' && !t.kind.startsWith('wild_')), path = (x: number, z: number) => wild!.path(x, z);
   const fits = ({ x, z }: Spot) => !land.beyond(x, z) && path(x, z) > 1.25 && wild!.shore(x, z) > 1.2 && land.isFree(x, z, 0.7) && !hidden(land, x, z) && others.every(t => Math.hypot(t.x - x, t.z - z) > 4);

@@ -48,13 +48,13 @@ function reached(land: Land) {
     return false;
   };
 }
-function started(name: 'prototype' | 'gear' | 'wide' | 'intro') {
+function started(name: 'prototype' | 'gear' | 'wide' | 'intro' | 'divided') {
   const skip = () => {}, world = new World(LANDS[WORLDS[name]]());
   let roll = 7;
   const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => 1e12, random: () => (roll = (roll * 16807) % 2147483647) / 2147483647, cleared: skip, tell: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip } }, false, name !== 'prototype');
   return { world, adventure };
 }
-it.each(['prototype', 'gear', 'wide', 'intro'] as const)('everything in the world %s can be walked to once the brambles are gone', name => {
+it.each(['prototype', 'gear', 'wide', 'intro', 'divided'] as const)('everything in the world %s can be walked to once the brambles are gone', name => {
   const { world, adventure } = started(name), { map } = world.land;
   for (const bramble of adventure.thingsOf('bramble')) adventure.remove(bramble);
   const canReach = reached(world.land), things = [...adventure.things.values()].filter(t => t.kind !== 'ruin_stone');

@@ -10,7 +10,7 @@ export const FURTHER_OFF = 40;
 export const STRETCH: readonly (readonly [across: number, from: number, to: number])[] = [[-338, 396, 506], [-184, 397, 495], [-134, 371, 464], [-100, 367, 456], [-47, 366, 440], [-9, 368, 426], [25, 370, 415], [63, 372, 420], [96, 377, 435], [162, 398, 484], [256, 414, 537], [370, 420, 552]];
 
 /** The middle of the deep river around the start, from the sea in the east to the sea in the west. */
-export const DEEP_RIVER: readonly Point[] = [[172, -6], [161, 6], [156.5, 22], [164.4, 44.3], [179.7, 71.5], [197.5, 97.4], [206.6, 125.6], [193.6, 153.7], [168.8, 170.6], [138.7, 168.6], [108.3, 154], [80.3, 139.1], [43.4, 130.5], [23.8, 137.1], [-4, 146], [-30, 150]];
+export const DEEP_RIVER: readonly Point[] = [[172, -6], [161, 6], [156.5, 22], [164.4, 44.3], [179.7, 71.5], [197.5, 97.4], [207.6, 125.6], [204.4, 140.6], [190.6, 153], [178.4, 169.6], [160, 171], [138.7, 168.6], [108.3, 154], [80.3, 139.1], [43.4, 130.5], [23.8, 137.1], [-4, 146], [-30, 150]];
 /** The two bridges over it: past the Seamantis to the Hollow, and to the west. `turn` is one of the painted bridges, see brook.ts. */
 export const OUT_OF_THE_START = [{ x: 197.2, z: 147, turn: 4 }, { x: 168.7, z: 170.4, turn: 3 }] as const;
 
@@ -62,7 +62,7 @@ export const LOST_WAYS: readonly (readonly Point[])[] = [
   [[203, 156.6], [209.4, 164], [215.6, 172.4], [221.4, 180.4], [226.6, 188.6], [231, 195.5]],
 ];
 /** The way from the bridge to the Hollow, in place of the last of those. Unlike everything else here this lies on the new ground, where it is meant to be. */
-export const TO_THE_HOLLOW: readonly Point[] = [[197.2, 141], [197.4, 147], [199.4, 154.5], [206.5, 162], [206, 172], [214.5, 180.5], [226.5, 184.5], [230.5, 196], [240.5, 205], [252.5, 208.5], [256.5, 220], [266.5, 228], [272.1, 237.4]];
+export const TO_THE_HOLLOW: readonly Point[] = [[197.6, 129], [193.4, 136.4], [192.6, 141.9], [197.2, 147], [201.8, 152.1], [205.6, 159], [207.4, 165.5], [206, 172], [214.5, 180.5], [226.5, 184.5], [230.5, 196], [240.5, 205], [252.5, 208.5], [256.5, 220], [266.5, 228], [272.1, 237.4]];
 /** Puzzles that lay where the deep river runs now, on the new ground. */
 export const MOVED_GARDENS = { 'even-2': [243, 191], 'mole-first': [205, 74], 'hogs-small': [92, 172] } as const satisfies { readonly [board: string]: Point };
 export const KEPT_WAY: readonly Point[] = [[172.6, 115.6], [181, 120.4], [189, 127.4], [194.6, 136.6]];
