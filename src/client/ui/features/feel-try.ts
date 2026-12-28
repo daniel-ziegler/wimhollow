@@ -51,7 +51,7 @@ import { elementsOf } from '../../elements';
 import { mixer, mixMoved, mixText, mixWords, readMix } from './mixer';
 import { HEAD } from '../../view/moves/head';
 import { WHIP } from '../../view/moves/whip';
-import { Gait, gaits } from '../../view/moves/gait';
+import { GAITS } from '../../view/moves/gait';
 
 const BETWEEN: Record<JointId, string> = { finish: 'Combo → off-hand', answer: 'Off-hand → combo', dash: 'Dash → combo', away: 'Combo → dash', cast: 'Shift → combo', feed: 'Combo → energy' };
 /** Worth trying first. */
@@ -107,7 +107,8 @@ export function feelPage(app: App) {
   const froze = frozeBefore() && ['tune', 'foe', 'rank', 'spread', 'slow', 'stacks'].some(name => query.has(name)) ? location.href : null;
   if (!froze) { readMoved(query.get('tune')); readReacts(query.get('foe')); readStacks(query.get('stacks')); readRankMoves(query.get('rank')); readSpread(query.get('spread')); }
   if (query.has('slow') && !froze) slowdown.now = Math.min(2, Math.max(0, Number(query.get('slow')) || 0));
-  SMASHES.best = query.get('smash') !== 'first';
+  // How it was before, only by its link.
+  WHIP.on = query.get('whip') !== 'off'; GAITS.on = query.get('walk') !== 'today'; SMASHES.best = query.get('smash') !== 'first';
   if (query.has('whip') && query.get('whip') !== 'off') WHIP.much = Math.min(2, Math.max(0, Number(query.get('whip')) || 0));
   if (query.has('lag')) WHIP.lag = Math.min(2, Math.max(0, Number(query.get('lag')) || 0));
   if (query.has('hangs')) HANGS.back = Math.min(4.2, Math.max(2, Number(query.get('hangs')) || HANGS.back));
@@ -278,7 +279,7 @@ export function feelPage(app: App) {
   })).part);
   if (!SPIRIT.on) gear.append(...toggles);
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${WHIP.much === 1 ? '' : `&whip=${WHIP.much}`}${SMASHES.best ? '' : '&smash=first'}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${SMASHES.best ? '' : '&smash=first'}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0, told: (() => void) | null = null;
   describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.much, reacts: reactText() || 'as in the game', elements: stackText() || 'as in the game', tiers: rankMoves() || 'as in the game', shows: waysText(), mix: mixText() || 'as in the game' }));
   const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
@@ -398,7 +399,6 @@ export function feelPage(app: App) {
   return {
     welcome() { if (!started) { started = true; setTimeout(() => { app.ask('testing', { feel }); if (waves.asked) waves.start(); else app.ask('testing', { meet: crowdText(crowd) }); if (friends) app.ask('testing', { friends }); if (froze !== null) app.say('This page stopped answering last time, so your sliders are as in the game. “Put my sliders back” is above them.'); else if (about) tell(about); }, 300); } },
     frame(now: number) {
-      for (const id of app.game.people.keys()) if (!gaits.has(id)) gaits.set(id, new Gait());
       document.body.classList.toggle('in-bag', !!document.querySelector('#bag:not([hidden])'));
       numbers.frame(now); mixes.frame(); waves.frame(); watched.hits += fight.happened.filter(h => h.t === 'hit').length;
       const swing = fight.swings.get(app.game.you), at = swing ? swing.move + (swing.finale ?? 0) : -1;

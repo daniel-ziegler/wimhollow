@@ -11,7 +11,7 @@ Read this before you change how a person moves, or when you want to see a moveme
 | Key poses | `moves/poses.ts` | Five to eight poses for each swing, each with its moment in milliseconds. `AFTER` lets some parts come earlier or later |
 | Animator's clips | `moves/clips.ts`, `clips-data.ts` | Read off KayKit Character Animations 1.1 by Kay Lousberg (CC0), squeezed so that the blow lands when the rules say |
 
-**Walking, stopping and the dash** are on the same page, today's beside a new one: `moves/gait.ts`. Springs carry starting, stopping and landing, and the dash has drawn poses (`DASH_KEYS`). `gaits` says who walks that way, and only the page fills it in.
+**Walking, stopping and the dash** of everyone in the game are in `moves/gait.ts`, and the same page shows them beside the way from before. Springs carry starting, stopping and landing, and the dash has drawn poses (`DASH_KEYS`). `walkAll` gives everyone theirs, and `GAITS.on` is off only to compare.
 
 All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, now also the weight over the feet, each foot, the head and the free arm. When a blow lands is up to the rules, never to the drawing.
 
@@ -25,7 +25,7 @@ All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, 
 
 ## Swings that whip
 
-`view/moves/whip.ts` is on by itself only on `/?test=feel`, for the weapons in `WHIPPED`, with "Moves, new and before" on the right to compare. It takes a weapon's own cuts from `combat.ts` and changes three things:
+`view/moves/whip.ts` moves everyone in the game, for the weapons in `WHIPPED`. `/?test=feel&whip=off` shows the swings from before. It takes a weapon's own cuts from `combat.ts` and changes three things:
 
 - **Whippy:** hips, chest, arm and blade set off one after the other (`LEADS`), and the hand goes ahead of the blade (`LOOP.drag`). The slider "Whip of the new swings" moves all of it.
 - **Connected:** every part leaves a strike as fast as it came, and goes to where the next strike begins in one curve. The blade turns around in a loop.
