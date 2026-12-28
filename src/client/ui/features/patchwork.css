@@ -78,6 +78,8 @@
 #hud .patchwork .now .tip-text :is(h2, p) { margin: 0; }
 #hud .patchwork .now .tip-text h2 { font-size: 1.05rem; }
 #hud .patchwork .now .tip-text p { font-size: .85rem; line-height: 1.25; }
+#hud .patchwork .now .when { color: #ffd98a; }
+#hud .patchwork .now .tip-text .when { color: #8a4a12; }
 .patchwork .does { flex: none; display: flex; gap: .5rem; }
 .patchwork .does[hidden] { display: none; }
 #hud #bag .patchwork .does button { min-height: 2.75rem; padding: .3rem 1.1rem; border: 2px solid var(--ink); border-radius: 1.4rem; background: var(--button); color: var(--ink); font: 600 1rem/1 Fredoka, sans-serif; }
