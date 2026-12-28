@@ -3,7 +3,7 @@
 import { USE_REACH } from '../../../rules/config';
 import { removeWord } from '../../../rules/features/placing';
 import { itemInfo, type ItemId } from '../../../rules/items';
-import { farFrom, type Thing } from '../../../rules/things';
+import { farFrom, useWord, type Thing } from '../../../rules/things';
 import { wand } from '../../building';
 import { fightOf } from '../../fight';
 import { ghostAhead, ghostAt, glide, placing as hand, type Ghost } from '../../placing';
@@ -67,7 +67,8 @@ export const placing: StartScreen = app => {
       if (thing) { remove.innerHTML = `<kbd aria-hidden="true">Q</kbd>Hold: ${removeWord(thing)}`; remove.setAttribute('aria-keyshortcuts', 'Q'); }
     }
     // With Q it is said for a few seconds and then not for a good while, because a base is full of these. Fingers need the button.
-    const shows = near !== null && (since !== null || (now - came > SHOWS_AFTER && (matchMedia('(pointer: coarse)').matches || hint('take-back', elapsed) !== null)));
+    // Over a lantern E already says so, while holding Q still works.
+    const shows = near !== null && useWord(near) !== 'Pick up' && (since !== null || (now - came > SHOWS_AFTER && (matchMedia('(pointer: coarse)').matches || hint('take-back', elapsed) !== null)));
     app.pin(remove, near && shows ? { x: near.x, y: 0, z: near.z } : null);
     const full = since === null ? 0 : Math.min(1, (now - since) / HOLD_MS);
     remove.style.setProperty('--full', full.toFixed(2));
