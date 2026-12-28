@@ -309,7 +309,7 @@ export function feelPage(app: App) {
   onWearBoard({ put: id => wear(sewnFeel(id)), now: () => feel.board });
   const open = button('Open the patchwork', () => app.ask('testing', { sees: true }));
 
-  picks('weapon', 'Main hand', choicesNow('weapon'));
+  picks('weapon', 'Weapon', choicesNow('weapon'));
   const how = document.createElement('p'); marks.push(() => { const text = bare.has('weapon') ? null : HOW[feel.weapon]; how.textContent = text ? plain(text) : ''; how.hidden = !text; }); gear.append(how);
   picks('pendant', 'Pendant, your spirit energy', choicesNow('pendant')); picks('boots', 'Boots', ['leather_boots', 'clover_boots']);
   // As many elements as there is room for.
