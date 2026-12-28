@@ -3,6 +3,7 @@
 import { DEEPER, holds, itemInfo, listItems } from '../../../rules/items';
 import { WARES, type Ware } from '../../../rules/features/trader';
 import { fightOf } from '../../fight';
+import { hasMoonPiece, moonDoor } from '../../market';
 import { traderIn } from '../../trader';
 import { ONDALO } from '../../view/ondalo';
 import { windowed } from '../pane';
@@ -16,6 +17,9 @@ const SAYS = 'Oh, it’s been a while since I’ve had someone to trade with. Co
 const ABOUT: Readonly<Record<Ware, string>> = { homeward_button: 'Press it anywhere, and it takes you home in a blink. It never wears out.', deeper_backpack: 'Nine more spaces for everything you carry.' };
 /** What it says once you have it. */
 const YOURS: Readonly<Record<Ware, string>> = { homeward_button: 'Yours. Take it in hand and press it to go home.', deeper_backpack: 'Yours. Your bag has nine more spaces now.' };
+const GIFT = 'This is something I found in the forest. Not sure it has any use.';
+/** For how long it speaks when it gives you something, and when in that the gift is in your hands, in milliseconds. */
+const GIVES_MS = 6000, HANDS_MS = 1500;
 /** In tiles: how close you can talk to it, and how far you can go until its wares close. */
 const REACH = 3, LEAVES = 5;
 /** With an angry enemy this close, a click fights. */
@@ -35,6 +39,8 @@ export const trader: StartScreen = app => {
   const { game } = app, fight = fightOf(game), hud = document.getElementById('hud')!, bubble = document.createElement('div'), wares = document.createElement('section'), blink = document.createElement('div');
   /** When it began to speak, and when its wares were last open. */
   let since: number | null = null, open = false, met = -Infinity, drawn = '', gone = 0;
+  /** Since when it gives you its gift, and whether you have that in your hands. The first time that you are done with its wares. */
+  let gives: number | null = null, given = false;
   /** Where the button last brought you. There it has nothing to offer. */
   let home: { x: number; z: number } | null = null;
   bubble.id = 'trader-says'; bubble.className = 'wim-says'; bubble.hidden = true; bubble.setAttribute('role', 'status'); bubble.innerHTML = `<h3>Ondalo</h3><p>${SAYS}</p>`;
@@ -44,9 +50,17 @@ export const trader: StartScreen = app => {
 
   const away = () => { const at = traderIn(game); return at ? Math.hypot(at.x - game.position.x, at.z - game.position.z) : Infinity; };
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
-  function close() { if (open) met = performance.now(); since = null; open = false; wares.hidden = true; drawn = ''; app.pin(bubble, null); }
+  const hello = () => { bubble.innerHTML = `<h3>Ondalo</h3><p>${SAYS}</p>`; };
+  /** You are done with its wares. */
+  function leave() {
+    const gift = open && moonDoor(game) !== null && !hasMoonPiece(game) && gives === null && !fight.isDown;
+    close();
+    if (gift) { gives = performance.now(); given = false; bubble.innerHTML = `<h3>Ondalo</h3><p>${GIFT}</p>`; }
+  }
+  function take() { if (!given) { given = true; app.ask('market', { gift: true }); } }
+  function close() { gives = null; if (open) met = performance.now(); since = null; open = false; wares.hidden = true; drawn = ''; app.pin(bubble, null); }
   function show() { open = true; wares.hidden = false; draw(); }
-  function talk() { if (open) close(); else if (since !== null || performance.now() - met < KNOWS_YOU_MS) show(); else since = performance.now(); }
+  function talk() { if (open) leave(); else if (since !== null || performance.now() - met < KNOWS_YOU_MS) show(); else { gives = null; hello(); since = performance.now(); } }
   function draw() {
     if (!open) return;
     const { bag } = game, html = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><h2>Ondalo’s wares</h2><p class="sub">Traded for what you find</p><div class="all">${(Object.keys(WARES) as Ware[]).map(ware => {
@@ -57,11 +71,11 @@ export const trader: StartScreen = app => {
   }
   wares.addEventListener('click', e => {
     const on = e.target as Element, ware = on.closest<HTMLElement>('[data-ware]')?.dataset.ware;
-    if (on.closest('.shut')) close(); else if (ware) app.ask('trader', { trade: ware });
+    if (on.closest('.shut')) leave(); else if (ware) app.ask('trader', { trade: ware });
     // So that the keys reach the game again.
     (document.activeElement as HTMLElement | null)?.blur();
   });
-  bubble.addEventListener('click', show);
+  bubble.addEventListener('click', () => { if (gives === null) show(); else { take(); close(); } });
 
   /** A click on it, or on the ground right under it. */
   const click = (x: number, z: number) => {
@@ -87,11 +101,17 @@ export const trader: StartScreen = app => {
     changed: draw,
     // You are home. A moment more, so that the land there is drawn.
     news(news) { if ((news as { home?: boolean }).home) setTimeout(() => { home = { ...game.position }; opens(); }, SHUTS_MS); },
-    key(code) { if ((!open && since === null) || code !== 'Escape') return false; close(); return true; },
+    key(code) { if ((!open && since === null) || code !== 'Escape') return false; leave(); return true; },
     frame(now) {
-      if (since === null && !open) return;
       const at = traderIn(game);
-      if (!at || away() > LEAVES || fight.isDown) { close(); return; }
+      if (gives !== null) {
+        const ms = now - gives;
+        if (ms > HANDS_MS) take();
+        if (!at || ms > GIVES_MS || away() > LEAVES + 2 || fight.isDown) close(); else overWim(app, bubble, { x: at.x, y: ONDALO.tall + 0.35, z: at.z });
+        return;
+      }
+      if (since === null && !open) return;
+      if (!at || away() > LEAVES || fight.isDown) { leave(); return; }
       if (since !== null && !open && now - since > SPEAKS_MS) show();
       // Beside its wares there is only room for what it said on a larger screen.
       if (since !== null && (!open || windowed())) overWim(app, bubble, { x: at.x, y: ONDALO.tall + 0.35, z: at.z }); else app.pin(bubble, null);

@@ -5,6 +5,8 @@ import { STORM } from '../../../rules/features/bosses/bellwether';
 import { BLARE, BLARES } from '../../../rules/features/kinds/blarebell';
 import { GLUE, GLUES } from '../../../rules/features/kinds/gluehive';
 import { IMPS, STACK, STILTS, TOPS } from '../../../rules/features/kinds/lighter';
+import { SNARE } from '../../../rules/features/kinds/netter';
+import { NET } from '../../../rules/features/nets';
 import { PEAK, PEAKS } from '../../../rules/features/kinds/grumpeak';
 import { RARER } from '../../../rules/features/drops';
 import { REMADE, remadeAnew, useRemade } from '../../../rules/features/kinds/remade';
@@ -23,6 +25,7 @@ const { bite, leap } = WOOL, wool = <T extends object>(of: T, at: Numbers<T> & (
 /** The same for the others: which kind, what its part of the list is called, and an id of its own where two numbers share a name. */
 const of = (kind: ImpKind, part: string) => <T extends object>(from: T, at: Numbers<T> & (string | number), id: string, name: string, min: number, max: number, step: number, parts = 1) => slider(kind, part, from, at, name, min, max, step, parts, id);
 const peak = of('moletain', 'Grumpeak'), blare = of('oompaw', 'Blarebell'), glue = of('hive', 'Grumblehive'), imp = of('imp', 'Thistle imp'), stack = of('totter', 'Totterstack'), top = of('whirl', 'Whirligill'), stilts = of('bellstilt', 'Bellstilt');
+const snare = of('netter', 'Snare imp');
 const storm = (at: keyof typeof STORM, name: string, min: number, max: number, step: number) => slider('bellwether', 'Tollstorm', STORM, at, name, min, max, step);
 const KNOBS: readonly Slider[] = [
   slider('all', 'All new versions', REMADE, 'most', 'How many attack one person at once', 1, 8, 1), slider('all', 'All new versions', REMADE, 'mean', 'How hard they hit (1: as built)', 0.5, 2, 0.05), slider('all', 'All new versions', RARER as { elite: number }, 'elite', 'How often an Elite drops its rare thing (1: always)', 0, 1, 0.05),
@@ -47,14 +50,20 @@ const KNOBS: readonly Slider[] = [
   stack(STACK, 'damage', 'damage', 'Damage of a slam (1: as today)', 0, 2, 0.05), stack(STACK, 'late', 'late', 'How often the second slam comes late (1: always)', 0, 1, 0.1), stack(STACK, 'waits', 'waits', 'How late, in seconds', 0.5, 2, 0.05, S), stack(STACK, 'tired', 'tired', 'Lies there after two slams, in seconds', 0.3, 4, 0.1, S),
   top(TOPS, 'hp', 'hp', 'Health (the Hollow makes it more)', 5, 80, 1), top(TOPS, 'damage', 'damage', 'Damage (the Hollow makes it more)', 0, 50, 1), top(TOPS, 'batted', 'batted', 'What it does to enemies when batted', 0, 80, 1),
   stilts(STILTS, 'hp', 'hp', 'Health (the Hollow makes it more)', 10, 120, 1), stilts(STILTS, 'again', 'again', 'From one cloud to the next, in seconds', 2, 15, 0.5, S), stilts(STILTS, 'petal', 'petal', 'Damage of a petal in all', 0, 60, 1), stilts(STILTS, 'hits', 'hits', 'Hits in a row that fell it', 1, 10, 1), stilts(STILTS, 'lies', 'lies', 'Lies there, in seconds', 0.5, 6, 0.1, S), stilts(STILTS, 'safe', 'safe', 'No hit stops it after that for, in seconds', 0, 10, 0.5, S),
+  snare(SNARE, 'hp', 'hp', 'Health', 5, 100, 1), snare(SNARE, 'speed', 'speed', 'How fast it runs away', 1, 5, 0.1), snare(SNARE, 'near', 'near', 'Runs when you are this close, in tiles', 1, 6, 0.1), snare(SNARE, 'far', 'far', 'How far it throws, in tiles', 4, 11, 0.5),
+  snare(SNARE, 'runs', 'runs', 'Runs for, in seconds', 0.3, 4, 0.1, S), snare(SNARE, 'breath', 'breath', 'Out of breath after that, in seconds', 0.3, 4, 0.1, S),
+  snare(SNARE, 'wind', 'wind', 'Whirls its net before a throw, in seconds', 0.3, 2.5, 0.05, S), snare(NET, 'flies', 'flies', 'The net flies for, in seconds', 0.2, 2, 0.05, S), snare(NET, 'wide', 'wide', 'How wide it catches, in tiles to each side', 0.4, 2.5, 0.05),
+  snare(NET, 'damage', 'damage', 'Damage of a net', 0, 40, 1), snare(NET, 'tugs', 'tugs', 'Swings until you are free', 1, 8, 1), snare(NET, 'holds', 'holds', 'Held tight at first, in seconds', 0, 3, 0.1, S), snare(NET, 'slow', 'slow', 'Speed in it after that (1: as usual)', 0.1, 1, 0.05),
+  snare(NET, 'lasts', 'lasts', 'Falls off by itself after, in seconds', 0.5, 8, 0.1, S), snare(SNARE, 'again', 'again', 'From one throw of it to the next, in seconds', 1, 20, 0.5, S), snare(NET, 'calm', 'calm', 'Nobody nets the same person again for, in seconds', 0, 20, 0.5, S),
+  snare(NET, 'tangles', 'tangles', 'A net that misses holds its friends for, in seconds', 0, 5, 0.1, S),
   storm('hp', 'Health for one person', 100, 3000, 50), storm('heavy', 'Damage of its branches and its landing', 0, 90, 1), storm('light', 'Damage of lightning and rings', 0, 60, 1), storm('charge', 'Damage of its charge', 0, 120, 1),
   storm('hits', 'Hits until its bell falls silent', 1, 15, 1), storm('more', 'More hits for each further person', 0, 10, 1), storm('shakes', 'How much of its stagger bar that fills (1: all)', 0, 1, 0.05),
 ];
 
 /** Those that have a new version. */
-export const REMADE_KINDS: readonly ImpKind[] = ['cub', 'fleecer', 'moletain', 'oompaw', 'hive', 'imp', 'totter', 'whirl', 'bellstilt'];
+export const REMADE_KINDS: readonly ImpKind[] = ['cub', 'fleecer', 'moletain', 'oompaw', 'hive', 'imp', 'totter', 'whirl', 'bellstilt', 'netter'];
 export const remadeMoved = () => KNOBS.filter(isMoved);
-export const remadeWords = () => (REMADE.on ? ['New versions of the enemies are on', ...inWords('', KNOBS)] : []);
+export const remadeWords = () => (REMADE.on ? inWords('', KNOBS) : ['The old versions of the enemies are on']);
 /** "on,cub.creep.5", for the address. */
 export const remadeText = () => [REMADE.on ? 'on' : 'off', ...remadeMoved().map(k => `${k.key}.${Number(k.get().toFixed(3))}`)].join(',');
 export function readRemade(text: string | null, on: boolean) {

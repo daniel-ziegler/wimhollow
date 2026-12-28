@@ -29,11 +29,17 @@
 /* The big one: in the middle, above the bar, over everything else. */
 #side #map.big { position: fixed; z-index: 2; left: 50%; top: calc(50% - 1.5rem); translate: -50% -50%; width: min(100vw - 2.5rem, 60rem, 145dvh - 16rem); height: min(100dvh - 11rem, 44rem, 125vw); border-radius: 2.4rem; }
 #side #map.big canvas { border-radius: 1.9rem; }
-#map.big .zooms { left: auto; right: .7rem; top: .7rem; translate: none; }
+#map.big .zooms { left: .7rem; top: .7rem; translate: none; }
 #side #map.big .zooms button { width: 2.5rem; height: 2.5rem; font-size: 1.6rem; }
 #side #map.big .zooms button::after { width: 2.9rem; height: 2.9rem; }
 #map.big kbd { right: .5rem; bottom: .5rem; }
 @media (max-height: 500px) { #side #map.big { top: 50%; width: min(100vw - 2.5rem, 150dvh); height: calc(100dvh - 2.5rem); } }
+#side #map .shut { display: none; }
+#side #map.big .shut { position: absolute; z-index: 2; right: .7rem; top: .7rem; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; min-height: 0; padding: 0; border: 2px solid var(--ink); border-radius: 50%; background: #ead3ab; box-shadow: 0 2px 0 rgb(29 24 48 / .42); }
+#side #map.big .shut:hover { background: #f5e3c3; }
+#side #map.big .shut svg { width: 1.4rem; fill: none; stroke: var(--ink); stroke-width: 3.2; stroke-linecap: round; }
+#map-beside { position: fixed; z-index: 1; inset: 0; background: rgb(29 24 48 / .28); pointer-events: auto; }
+#map-beside[hidden] { display: none; }
 /* A raid or the boss is still announced on top of it. */
 #hud:has(#map.big) :is(#waves, #toad-bar, #boss-bar, #notice) { z-index: 3; }
 

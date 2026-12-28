@@ -12,7 +12,7 @@ import { thingInfo, useWord, type Thing, type ThingKind } from '../../rules/thin
 import { fightOf } from '../fight';
 import type { Game } from '../game';
 import { pettingIn } from '../petting';
-import { TIPS } from '../ui/tips';
+import { shortOf } from '../ui/item-effects';
 import type { Adventuring } from '../adventuring';
 import { FIGURES } from '../view/features/figures';
 import type { View } from '../view/view';
@@ -36,6 +36,7 @@ export interface Target {
 /** One or two short sentences of flavor. How it fights and what helps is for people to find out, so never say that here. */
 const FOES: Readonly<Record<ImpKind, string>> = {
   imp: 'Small, grumpy and full of thistles.',
+  netter: 'It knits. Not scarves.',
   cub: 'All prickles and big eyes. Is it shy?',
   hive: 'Something in there is humming. It smells sweet.',
   totter: 'Three mushrooms who go everywhere together.',
@@ -60,6 +61,7 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
   shrine: { tall: 1.6, wide: 0.6, text: 'You level up here.' }, wild_dewberry: { tall: 0.7, wide: 0.45, text: 'Sweet and full of dew.', what: 'Plant' }, wild_bellsquash: { tall: 0.6, wide: 0.45, text: 'A fat squash.', what: 'Plant' },
   wild_moonmorel: { tall: 0.5, wide: 0.4, text: 'Mushrooms that shine at night.', what: 'Plant' }, wild_cloudberry: { tall: 0.5, wide: 0.4, text: 'Berries as soft as clouds.', what: 'Plant' },
   wild_starberry: { tall: 0.55, wide: 0.4, text: 'Sweet, with stars for seeds.', what: 'Plant' },
+  hideaway: { tall: 1.2, wide: 0.8, text: 'There could be something in it.' },
   chopping_table: { tall: 0.75, wide: 0.9, text: 'Chop three star berries into a salad.' },
   lantern: { tall: 1.3, wide: 0.36, text: 'It glows all night.' },
   cooking_fire: { tall: 1.35, wide: 0.8, text: 'Put three things in the pot and see what comes out.' },
@@ -125,7 +127,7 @@ export class Around {
       if (kind === 'pickup' || kind === 'loot') {
         const item = state.item;
         if (!isItemId(item)) continue;
-        out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: 0.35, wide: 0.3, low: 0, shape: { thing: id }, tell: () => ({ name: itemInfo(item).name, what: Number(state.count) > 1 ? `× ${state.count}` : '', text: ITEMS_SAY[item] ?? TIPS[item].does[0] ?? '', health: null, item, has: null }) });
+        out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: 0.35, wide: 0.3, low: 0, shape: { thing: id }, tell: () => ({ name: itemInfo(item).name, what: Number(state.count) > 1 ? `× ${state.count}` : '', text: ITEMS_SAY[item] ?? shortOf(item), health: null, item, has: null }) });
         continue;
       }
       const say = THINGS_SAY[kind];

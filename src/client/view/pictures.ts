@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { APART } from '../address';
 
-const all: Record<string, string> = import.meta.glob(['./**/*.{webp,png}', '!./mountain/**', '!./areas/**'], { eager: true, import: 'default' });
+const all: Record<string, string> = import.meta.glob(['./**/*.{webp,png}', '!./mountain/**', '!./areas/**', '!./market/**'], { eager: true, import: 'default' });
 /** Asks for them before anything needs them, so that they arrive while the page is busy with the rest. A page made for trying has them in it, and a test link only fetches those that it shows. */
 export function fetchPictures() { if (!__TRY__ && !APART) for (const url of Object.values(all)) new Image().src = url; }
 

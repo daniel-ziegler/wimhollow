@@ -54,6 +54,12 @@ const ACTS = {
   turning: async ({ page, tick }, me) => { for (let i = 0; i <= 90; i++) { const a = i / 90 * Math.PI * 4; await page.mouse.move(me.x + Math.cos(a) * 180, me.y + Math.sin(a) * 180); await tick(1000 / 60); } await tick(500); },
   dashing: async ({ page, tick }) => { for (const key of ['d', 'a']) { await page.keyboard.down(key); await tick(250); await page.keyboard.press('Space'); await tick(700); await page.keyboard.up(key); await tick(400); } },
   'swings while walking': async ({ page, tick }) => { await page.mouse.down(); for (const key of ['d', 'a']) { await page.keyboard.down(key); await tick(1300); await page.keyboard.up(key); } await page.mouse.up(); await tick(700); },
+  'middle click': async ({ page, tick }) => { for (const hold of [60, 900]) { await page.mouse.down({ button: 'middle' }); await tick(hold); await page.mouse.up({ button: 'middle' }); await tick(1300); } },
+  'right click while walking': async ({ page, tick }) => { for (const key of ['d', 'a']) { await page.keyboard.down(key); await tick(300); await page.mouse.down({ button: 'right' }); await tick(500); await page.mouse.up({ button: 'right' }); await tick(900); await page.keyboard.up(key); } await tick(500); },
+  'dash into swings': async ({ page, tick }) => { for (const [key, wait] of [['d', 100], ['a', 260]]) { await page.keyboard.down(key); await tick(200); await page.keyboard.press('Space'); await tick(wait); await page.mouse.down(); await tick(900); await page.keyboard.press('Space'); await tick(900); await page.mouse.up(); await page.keyboard.up(key); await tick(1200); } },
+  'dash into right click': async ({ page, tick }) => { await page.keyboard.down('d'); await tick(200); await page.keyboard.press('Space'); await tick(150); await page.mouse.down({ button: 'right' }); await tick(200); await page.mouse.up({ button: 'right' }); await tick(1000); await page.keyboard.up('d'); await tick(600); },
+  // Each blow goes another eighth of the way round.
+  'all around': async ({ page, tick }, me) => { await page.mouse.down(); for (let i = 0; i < 16; i++) { const a = i / 8 * Math.PI * 2; await page.mouse.move(me.x + Math.cos(a) * 180, me.y + Math.sin(a) * 180); await tick(420); } await page.mouse.up(); await tick(900); },
 };
 const all = [], sunk = [];
 /** What goes further into the ground than this is seen, in the figure's own units. */

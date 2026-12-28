@@ -1,5 +1,6 @@
 import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
 import { CHUNK, oakFoot } from './forest';
+import { hasMarketRoom, inMarket, keepInMarket } from './market';
 import { hasRoom, isBeyond, keepClear } from './mountain';
 import { deckAt } from './decks';
 import { alongPerch, isPerched, STEEP } from './waterfall';
@@ -69,8 +70,12 @@ export class Land {
 
   private key(tx: number, tz: number) { return (tz + PAST) * (this.map.size + PAST * 2) + tx + PAST; }
   private known(tx: number, tz: number) { const end = this.map.size + PAST; return tx >= -PAST && tz >= -PAST && tx < end && tz < end; }
-  /** Whether a place is on the mountain, or in the clouds around it. */
-  beyond(x: number, z: number) { return this.map.mountain !== undefined && isBeyond(x, z); }
+  /** Whether a place is in the ruined market, or on the cliffs around it. */
+  inMarket(x: number, z: number) { return this.map.market !== undefined && inMarket(x, z); }
+  /** Whether a place is on land that is painted ahead: on the mountain, in the clouds around it, or in the ruined market. */
+  beyond(x: number, z: number) { return (this.map.mountain !== undefined && isBeyond(x, z)) || this.inMarket(x, z); }
+  /** For places of which `beyond` is true: whether no cliff, wall or tree there is closer than this. */
+  hasRoom(x: number, z: number, radius: number) { return this.inMarket(x, z) ? hasMarketRoom(x, z, radius) : hasRoom(x, z, radius); }
   objectAt(tx: number, tz: number) { return this.byTile.get(this.key(tx, tz)); }
 
   add(object: PlacedObject) {
@@ -172,7 +177,7 @@ export class Land {
     return undefined;
   }
 
-  private dry(x: number, z: number) {
+  dry(x: number, z: number) {
     const r = PLAYER_RADIUS * 0.7;
     for (const [dx, dz] of [[r, r], [r, -r], [-r, r], [-r, -r]] as const) {
       const tile = tileAt(this.map, x + dx, z + dz);
@@ -192,12 +197,12 @@ export class Land {
 
   /** walls: false looks past walls and doors. */
   isFree(x: number, z: number, radius = PLAYER_RADIUS, walls = true) {
-    if (this.beyond(x, z)) return hasRoom(x, z, radius) && this.clearOf(x, z, radius, walls);
+    if (this.beyond(x, z)) return this.hasRoom(x, z, radius) && this.clearOf(x, z, radius, walls);
     return this.dry(x, z) && !this.steep(x, z) && this.clearOf(x, z, radius, walls);
   }
   /** Whether someone can walk here: also in the shallow edge of the water, where nothing can be put. */
   private canWalk(x: number, z: number) {
-    if (this.beyond(x, z)) return hasRoom(x, z, PLAYER_RADIUS / 2) && this.clearOf(x, z, PLAYER_RADIUS, true);
+    if (this.beyond(x, z)) return this.hasRoom(x, z, PLAYER_RADIUS / 2) && this.clearOf(x, z, PLAYER_RADIUS, true);
     return !this.steep(x, z) && (this.dry(x, z) || (this.map.wild !== undefined && tileAt(this.map, x, z) !== undefined && this.wading(x, z) < 1)) && this.clearOf(x, z, PLAYER_RADIUS, true);
   }
   private clearOf(x: number, z: number, radius: number, walls: boolean) {
@@ -219,7 +224,7 @@ export class Land {
 
   /** Whether something that flies, this wide, is stopped here. Only tree trunks, large rocks, walls and shut doors do. It passes over water and anything lower. */
   stopsShot(x: number, z: number, radius: number): boolean {
-    if ((this.map.wild?.raised?.(x, z) ?? 0) > SHOT_HIGH || (this.beyond(x, z) && !hasRoom(x, z, 0.05))) return true;
+    if (this.beyond(x, z) ? !this.hasRoom(x, z, 0.05) : (this.map.wild?.raised?.(x, z) ?? 0) > SHOT_HIGH) return true;
     const cx = Math.floor(x), cz = Math.floor(z), touches = (at: { x: number; z: number }, wide: number) => Math.hypot(at.x - x, at.z - z) < wide + radius;
     for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
       for (const s of this.standing(tx, tz)) if ((TRUNKS.has(s.kind) || ((s.kind === 'rock' || s.kind === 'boulder') && s.radius >= LARGE)) && touches(s, s.radius)) return true;
@@ -281,9 +286,12 @@ export class Land {
   /** Who is tied to what, by the body that walks. They can go `long` tiles from there at most. Whoever ties them keeps this up to date, on both sides. */
   readonly tethers = new Map<object, { readonly x: number; readonly z: number; readonly long: number }>();
 
-  /** One step of a person, who honey slows down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
+  /** Who is in a net, by the body that walks, and how much of their speed that leaves them, also in a dash. features/nets.ts keeps this up to date, on both sides. */
+  readonly nets = new Map<object, number>();
+
+  /** One step of a person, who honey and nets slow down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
   stride(body: Body, move: Move, quick = 1) {
-    const keeps = move.dash ? 1 : this.pace(body), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
+    const keeps = Math.min(move.dash ? 1 : this.pace(body), this.nets.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;
     this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, quick);
     this.keepOut(body);
@@ -355,7 +363,7 @@ export class Land {
     if (!person && beyond !== this.beyond(body.x, body.z)) return;
     if (beyond) {
       const at = { x, z };
-      keepClear(at);
+      if (this.inMarket(x, z)) keepInMarket(at); else keepClear(at);
       ({ x, z } = at);
     }
     // Slide along water and the world's edge.

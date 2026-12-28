@@ -1,7 +1,7 @@
 // The cairn puzzle in this browser: the stones as you move them, ahead of the server, and stones that show the way by themselves.
 // The screen (ui/features/cairns.ts) moves them, and the drawing (view/features/cairns.ts) shows them.
 import { after, allowed, fresh, isWon, landed, liftable, locks, movesText, perched, readMoves, showing, solve, withMove, type Move, type Step, type Stones } from '../rules/features/cairn-stones';
-import { CAIRN_STEP } from '../rules/features/crow';
+import { hintsAt } from '../rules/features/crow';
 import { CAIRN_PLACE_IDS, stepsAt, type CairnPlace } from '../rules/features/puzzle-places';
 
 /** Stones off the top of a pile. */
@@ -44,7 +44,7 @@ export class Stacking {
 
   get board(): Step { return this.steps[this.step]!; }
   /** Whether the crow gives hints for these stones. */
-  get hasHints() { return this.place === 'cairns1' && this.step === CAIRN_STEP; }
+  get hasHints() { return hintsAt(this.place, this.step); }
   get stones(): Stones { return after(this.board, this.moves); }
   get count() { return this.moves.length; }
   /** Whether the stones show by themselves how it goes. */
