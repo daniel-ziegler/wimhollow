@@ -18,6 +18,7 @@ import { PLAYER_RADIUS, PULL, STEP_MS } from '../rules/config';
 import type { ItemId } from '../rules/items';
 import { bladeWay, DRAWN, passes, SPIN, turnsOf } from '../rules/features/twirl';
 import { roam } from '../rules/features/kinds/roomy';
+import { snapsTo } from '../rules/features/healing';
 import { elementsOf } from './elements';
 import { dashOf } from './dash';
 import type { Game } from './game';
@@ -59,6 +60,8 @@ const HAND = { clear: 0.13, turned: 1.4, lasts: 1200, wide: 1.2, near: 1.7, on: 
 const TURNS = 450;
 /** How soon you face them, in 1/seconds: the higher, the sooner. It takes as long as the weapon is drawn back, so that you face them as the blow lands. Never slower than from, nor faster than to. */
 export const TURNING = { from: 8.5, to: 19 } as const;
+/** How people turn around for an attack the other way, above all out of a dash: from the click on, head first, and the same way around as the blow goes. on: off only to compare it with the way from before. */
+export const PIVOT = { on: true };
 /** An attack stops this far from an enemy's edge, in tiles. */
 const APART = 0.55;
 /** How fast people walk while they charge a staff or the spear, and while the spear carries them on. */
@@ -77,6 +80,7 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   /** That blow neither pushed it nor stopped it, as with fire and lightning. */ gentle?: boolean;
   /** It looks hurt, whatever it does. */ wince?: boolean;
   /** Whether this world has gear, where some kinds are stronger. */ gear?: boolean;
+  /** When something other than a blow set it on someone. */ startledAt?: number;
   /** Whether the "!" is over it, which nothing should hide. */ warns?: boolean;
 }
 /** Someone's punch. `at` is when it began, by this browser's clock. */
@@ -205,10 +209,8 @@ export class Fight {
 
   constructor(private readonly game: Game) {}
 
-  /** Whether you keep up the beam of your Wooden Staff. One press begins it and the next ends it. ui/features/combat.ts asks for one cast after the other meanwhile. */
+  /** Whether you keep up the beam of your Wooden Staff. It is on while the button is held. ui/features/combat.ts asks for one cast after the other meanwhile. */
   channel = false;
-  /** Whether your weapon has a Helping Hand, and whether it does full damage because no friend is near. */
-  hand: 'none' | 'helps' | 'alone' = 'none';
   /** Whether a press starts and stops what you hold, instead of one swing. */
   get channels() { return this.weapon === 'bloom_staff'; }
   /** The swing of someone's beam ends at once, and yours may begin again. */
@@ -343,6 +345,8 @@ export class Fight {
       if (m.by !== you || now - imp.hitAt > (arrow ? 60 : mine?.turns ? Math.max(200, 0.7 * moveIn(mine.weapon, mine.move).time / mine.turns) : 500)) this.mark(imp, num(m.dir), num(m.by), now, m.far === true);
       if (!imp.hp && m.by === you && (m.far === true ? kinOf(this.weapon) === 'willow_bow' || this.isAway(you) : this.busy(you, now)) && !mine?.turns && !this.hunted(you, this.game.position.x, this.game.position.z) && !this.nearest(this.game.position.x, this.game.position.z, LAST.alone, true)) this.slowed = LAST.long;
       if (!imp.hp) this.news_.push({ t: 'beaten', by: num(m.by), imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir: num(m.dir), weapon: this.weaponOf(num(m.by)) });
+    } else if (Array.isArray(m.startled)) {
+      for (const id of m.startled) { const imp = this.imps.get(num(id)); if (imp) imp.startledAt = now; }
     } else if ('stung' in m) {
       const imp = this.imps.get(num(m.stung));
       if (imp) this.harm(imp.id, num(m.by), num(m.did), imp, true, true);
@@ -801,14 +805,20 @@ export class Fight {
   turned = -Infinity;
   /** Whom your beam is on, as it is drawn (view/features/healing.ts). */
   beam: { to: number | null; foe: number | null } | null = null;
-  /** Your beam goes over to whoever the mouse is on, at once. On nobody, it stays where it is. friend: whom it can heal there. Returns where they are, for the server. */
-  turnBeam(friend: number | null): { turn: readonly [number, number] } | null {
-    const { beam, over, boss } = this, { people, position } = this.game;
-    if (!beam || (over === null ? friend === null || friend === beam.to || this.down.has(friend) : over === beam.foe || (over === 0 && beam.foe !== null && beam.foe <= 0))) return null;
-    const imp = over ? this.imps.get(over) : undefined, at = over === null ? people.get(friend!)?.shown : over ? imp : boss, radius = over === null ? PLAYER_RADIUS : imp ? kindOf(imp).target : boss?.radius ?? 0;
-    if (!at || (imp && !this.standing(imp)) || Math.hypot(at.x - position.x, at.z - position.z) - radius > WEAPONS.bloom_staff.reach) return null;
-    beam.to = over === null ? friend : null; beam.foe = over; this.turned = performance.now();
-    return { turn: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] };
+  /** Your beam goes over to whoever the mouse is on, at once. On nobody, it stays on a friend, and from an enemy it goes to the one nearest the mouse. friend: whom it can heal there. mouse: where it points, if it counts. Returns where they are, for the server. */
+  turnBeam(friend: number | null, mouse: { x: number; z: number } | null): { turn: readonly [number, number]; foe?: number } | null {
+    const { beam, over, boss } = this, { people, position, you } = this.game, now = performance.now();
+    if (!beam) return null;
+    const big = this.bigOf(you), on = beam.foe === null ? null : Math.max(beam.foe, 0), foes = [...this.imps.values()].filter(imp => this.standing(imp)).map(imp => ({ who: imp.id, x: imp.x, z: imp.z, radius: kindOf(imp).target }));
+    if (boss) foes.push({ who: 0, x: boss.x, z: boss.z, radius: boss.radius });
+    const reaches = (o: { x: number; z: number; radius: number } | undefined) => !!o && Math.hypot(o.x - position.x, o.z - position.z) - o.radius <= WEAPONS.bloom_staff.reach * big;
+    const pal = over === null && friend !== null && !this.down.has(friend) ? people.get(friend)?.shown : undefined, healed = pal && reaches({ x: pal.x, z: pal.z, radius: PLAYER_RADIUS }) ? pal : null;
+    const pointed = over !== null && reaches(foes.find(f => f.who === over));
+    // By itself it changes over only so often, because every time is a message.
+    const foe = healed ? null : pointed ? over : mouse && on !== null && now - this.turned > 120 ? snapsTo(foes, position, mouse, on, big) : null, at = healed ?? foes.find(f => f.who === foe);
+    if (!at || (healed ? friend === beam.to : foe === on)) return null;
+    beam.to = healed ? friend : null; beam.foe = foe; this.turned = now;
+    return { turn: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100], ...(foe && { foe }) };
   }
   /** Whether you turn to an enemy just now. */
   private turns = false;
@@ -816,6 +826,8 @@ export class Fight {
   steer(now: number, at: { x: number; z: number } | null, hand: { x: number; y: number } | null, pressing: boolean): { aim: number } | null {
     const { you } = this.game, kin = kinOf(this.weapon), swing = this.swings.get(you), busy = this.busy(you, now);
     this.turns = false;
+    // Whoever attacks out of a dash turns to them from the click on, while the dash still carries them the other way.
+    if (PIVOT.on && dashOf(this.game).active && this.wish !== null && kin !== 'bloom_staff' && kin !== 'willow_bow' && !this.isDown && !this.charging.has(you) && !this.flurry && !this.isAway(you)) { this.turns = true; this.looks.set(you, this.aimFor(now, at, hand, 0).dir); return null; }
     if (kin === 'bloom_staff' || kin === 'willow_bow' || this.isDown || this.charging.has(you) || dashOf(this.game).active || !(pressing || busy || now - this.pressedAt < TURNS)) return null;
     const { contact } = swing ? this.moveOf(swing) : { contact: 0 }, ms = swing ? now - swing.at : 0;
     // A special goes where it was aimed, and so does a blow that is on its way.

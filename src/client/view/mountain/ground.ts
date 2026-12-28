@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { again } from '../decoded';
 import { fromMountain, GATE, isBeyond, onMountain } from '../../../rules/mountain';
+import { HIGHS } from '../market/heights';
 import picture from './pictures/ground.webp';
 
 /** What the ground's picture covers: tiles right and down on the screen, as WHOLE in concept/picture.js. */
@@ -9,10 +10,10 @@ export const GRID = { left: -30, back: -40, each: 0.1, wide: 1940, deep: 840 } a
 const { left, back, each, wide, deep } = GRID;
 
 /** For the shadows of people, which lie on the ground: see ink.ts. */
-export const HEIGHTS = { uHeights: { value: null as THREE.Texture | null }, uHasHeights: { value: 0 } };
-export const HEIGHTS_GLSL = /* glsl */`uniform sampler2D uHeights; uniform float uHasHeights;
-/** How high the ground is that something stands on. It is flat everywhere but on the mountain. */
-float standsOn(vec2 p) { if (uHasHeights < .5) return 0.; vec2 d = p - vec2(${GATE.x.toFixed(2)}, ${GATE.z.toFixed(2)}); float u = ${GATE.u.toFixed(2)} + dot(d, vec2(.7431, -.6691)), v = ${GATE.v.toFixed(2)} + dot(d, vec2(.6691, .7431));
+export const HEIGHTS = { ...HIGHS.values, uHeights: { value: null as THREE.Texture | null }, uHasHeights: { value: 0 } };
+export const HEIGHTS_GLSL = /* glsl */`uniform sampler2D uHeights; uniform float uHasHeights; ${HIGHS.glsl}
+/** How high the ground is that something stands on. It is flat everywhere but on the mountain and in the ruined market. */
+float standsOn(vec2 p) { float low = inRuins(p); if (low != 0. || uHasHeights < .5) return low; vec2 d = p - vec2(${GATE.x.toFixed(2)}, ${GATE.z.toFixed(2)}); float u = ${GATE.u.toFixed(2)} + dot(d, vec2(.7431, -.6691)), v = ${GATE.v.toFixed(2)} + dot(d, vec2(.6691, .7431));
   if (v > ${(GATE.v + 2).toFixed(1)} || u < ${left.toFixed(1)} || u > ${(left + wide * each).toFixed(1)}) return 0.; return texelFetch(uHeights, clamp(ivec2(vec2(u - ${left.toFixed(1)}, v - ${back.toFixed(1)})/${each}), ivec2(0), ivec2(${wide - 1}, ${deep - 1})), 0).r; }`;
 
 let high: Float32Array | null = null, snow: Uint8Array | null = null, sunny: Uint8Array | null = null, asked: Promise<void> | undefined;
@@ -44,8 +45,10 @@ export const snowIn = (u: number, v: number) => snow !== null && read(snow, u, v
 export const sunIn = (u: number, v: number) => (sunny ? read(sunny, u, v) / 255 : 1);
 
 const FOOT = 0.16; // evens out the steps of the stairs
-/** How high someone stands on the mountain or its bridges, and 0 in the forest. */
+/** How high someone stands on the mountain or its bridges or in the ruined market, and 0 in the forest. */
 export function heightAt(x: number, z: number) {
+  const low = HIGHS.at(x, z);
+  if (low !== 0) return low;
   if (!high) return 0;
   const { u, v } = onMountain(x, z);
   if (v > GATE.v + 2 || (!isBeyond(x, z) && Math.abs(u - GATE.u) > 2)) return 0;
@@ -56,5 +59,5 @@ export function heightAt(x: number, z: number) {
 /** How high the ground is that you stand on, which everything that features draw is lifted by (`View.lift`). */
 export const yours = { lift: 0 };
 /** How much higher or lower than your own ground a place is, for something that a feature draws there. 0 in the forest. */
-export const aboveYou = (x: number, z: number) => (high ? heightAt(x, z) - yours.lift : 0);
+export const aboveYou = (x: number, z: number) => (high || yours.lift !== 0 ? heightAt(x, z) - yours.lift : 0);
 export { fromMountain, onMountain };

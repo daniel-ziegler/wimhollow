@@ -1,5 +1,5 @@
 // The bar of nine items and the slot for what you just crafted, the bag's window with its recipes, the patchwork's own window or an open storage chest beside it, and the list of what you still gather for the recipes you chose.
-import { GOOD_FOR, TIPS } from '../tips';
+import { shortOf } from '../item-effects';
 import { byHand } from '../../../rules/features/crafting';
 import { FRESH, MOST_CHOSEN, NO_ROOM, WAND, type Packed } from '../../../rules/features/bag';
 import { NO_SLOTS, rearrange, slotsWith, stacksIn, used as usedUp, without, type Bar, type Slots, type Stack } from '../../../rules/slots';
@@ -67,7 +67,7 @@ const SETTLES_MS = 3000, FLIES_MS = 520, LIT_MS = 2600;
 /** The sign over someone's first boots. Fingers have a round Dash button instead of a key. */
 const DASH_CALL = '<span class="call dash-call"><span class="keys">Hold <kbd>Space</kbd> to Dash</span><span class="fingers">Tap Dash to dash</span></span>';
 /** The sign over someone's first pendant of each kind, until they let its energy go. */
-const energyCall = (words: string) => `<span class="call dash-call energy-call">${words}</span>`;
+const energyCall = (words: string) => `<span class="call dash-call energy-call"><span>${words}</span></span>`;
 const ENERGY_CALLS: Record<Energy, string> = { yellow: energyCall('Press <kbd>Shift</kbd> to Rush'), blue: energyCall('Press <kbd>Shift</kbd>, then right click') };
 /** The same for fingers, beside the pendant's round button. */
 const ENERGY_TAPS: Record<Energy, () => string> = { yellow: () => 'Tap to Rush', blue: () => `Tap this, then the one ${matchMedia('(max-width: 660px)').matches ? 'above' : 'beside it'}` };
@@ -223,7 +223,7 @@ export const bag: StartScreen = app => {
     }
     if (others.length) {
       const who = [...new Set(others.flatMap(n => n.by ?? []))];
-      tell(others, who.length > 1 ? 'Friends solved puzzles!' : who.length ? `${game.people.get(who[0]!)?.name ?? 'Someone'} solved a puzzle!` : others.length > 1 ? 'New recipes!' : 'New recipe!', who.length ? 'New recipe' : undefined);
+      tell(others, who.length > 1 ? 'Friends solved puzzles for everyone!' : who.length ? `${game.people.get(who[0]!)?.name ?? 'Someone'} solved a puzzle for everyone!` : others.length > 1 ? 'New recipes!' : 'New recipe!', who.length ? 'New recipe' : undefined);
     }
   }
   /** The big ones wait for the end of a fight too, and go when one begins. A card that nobody had time to read comes again after it. */
@@ -253,8 +253,10 @@ export const bag: StartScreen = app => {
   const peeked = new Set<ItemId>(kept.read<ItemId[]>('peeked') ?? []);
   const peek = () => { const item = inSlot(hand); if (!item || peeked.has(item)) return; if (!open && hand !== null && !busy()) { peeked.add(item); kept.write('peeked', [...peeked]); tip?.peek(hotbar.querySelector(`[data-slot="${hand}"]`), inFight() ? TIP_IN_FIGHT_MS : TIP_MS); } };
   const fresh = () => (old ? [...game.recipes].filter(id => !old!.has(id)) : []);
+  /** By its id, because this is asked in every picture and looking through the page for it takes long. */
+  const isShown = (id: string) => document.getElementById(id)?.hidden === false;
   /** Whether something else fills the screen. */
-  const busy = () => open || document.body.matches('.at-garden:not(.between-stones), .reading') || document.querySelector('#bench:not([hidden]), #reward:not([hidden])') !== null;
+  const busy = () => open || document.body.matches('.at-garden:not(.between-stones), .reading') || isShown('bench') || isShown('reward');
   const markOld = (recipes: RecipeId[]) => { old = new Set([...(old ?? []), ...recipes]); app.ask('bag', { old: recipes }); };
   handOver.fresh = () => fresh().filter(id => !byHand(game.gear, id));
   handOver.looked = recipes => { if (recipes.length) { markOld(recipes); draw(); } };
@@ -340,7 +342,7 @@ export const bag: StartScreen = app => {
   /** With `where`, what is still missing says where to get it. */
   const needs = (id: RecipeId, where = false) => listItems(RECIPES[id].needs).map(([item, wanted]) => {
     const enough = count(item) >= wanted;
-    return `<li class="${enough ? 'enough' : ''}">${picture(item)}<span>${ITEMS[item].name}${where && !enough ? `<small>${TIPS[item].does[0] ?? ''}</small>` : ''}</span><b>${count(item)}/${wanted}</b><i>${enough ? TICK : ''}</i></li>`;
+    return `<li class="${enough ? 'enough' : ''}">${picture(item)}<span>${ITEMS[item].name}${where && !enough ? `<small>${shortOf(item)}</small>` : ''}</span><b>${count(item)}/${wanted}</b><i>${enough ? TICK : ''}</i></li>`;
   }).join('');
   const empty = (have: number, all: number) => '<div class="pocket none"></div>'.repeat(Math.max(0, all - have));
 
@@ -416,7 +418,7 @@ export const bag: StartScreen = app => {
     const craft = byHands ? `<button type="button" data-at="make" data-make="${id}" ${ready ? '' : 'disabled'}>${ready ? 'Craft' : `Still missing: ${missing.join(', ')}`}</button>` : `<p class="where">${ready ? 'You have everything. ' : ''}Craft it at a workbench.</p>`;
     return `<article class="makes" data-of="${id}"><button type="button" class="back" data-at="back" data-back aria-label="Back to all recipes">${CROSS}</button>
       <header>${picture(makes)}<div><h3>${ITEMS[makes].name}</h3><p>${kind ? `${kind}<br>` : ''}You have ${count(makes)}</p></div></header>
-      <div class="tells">${game.gear ? `<div class="tip-text">${withWords(`${GOOD_FOR[makes] ? `<p>${GOOD_FOR[makes]}</p>` : ''}${tipBody(makes, false)}`)}</div>` : ''}<ul>${needs(id, game.gear)}</ul></div>${craft}
+      <div class="tells">${game.gear ? `<div class="tip-text">${withWords(tipBody(makes, false))}</div>` : ''}<ul>${needs(id, game.gear)}</ul></div>${craft}
       ${ready && !on ? '' : `<button type="button" class="gather" data-at="gather" data-choose="${id}">${on ? 'Stop gathering for it' : 'Gather for this'}</button>`}</article>`;
   }
   /** Whether you have a workbench, or put one down before. */
@@ -521,7 +523,7 @@ export const bag: StartScreen = app => {
     if (open) { itemsPane.place(); boardPane.place(); chestPane.place(); }
     if (!open && showsBoard) anyBoard()?.show(showsBoard = false);
     // Nothing behind the bag can be reached with the Tab key.
-    for (const other of hud.children) if (other !== pack && other !== split && other !== ghost && other !== leaves.front && other.id !== 'tip') (other as HTMLElement).inert = open && !(windowed() && [hotbar, worn, satchel].includes(other as HTMLElement));
+    for (const other of hud.children) if (other !== pack && other !== split && other !== ghost && other !== leaves.front && other.id !== 'tip' && other.id !== 'write-note') (other as HTMLElement).inert = open && !(windowed() && [hotbar, worn, satchel].includes(other as HTMLElement));
     draw();
     arriving = false;
     if (open) for (const pocket of pack.querySelectorAll('.pocket.new')) { const { left, top, width, height } = pocket.getBoundingClientRect(); leaves.burst(left + width / 2, top + height / 2, { count: 26, speed: 900, unit: width / 300, from: 110, seconds: 1.7 }); }

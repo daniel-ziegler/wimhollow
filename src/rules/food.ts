@@ -28,8 +28,3 @@ export type FoodId = keyof typeof FOODS;
 export const isFood = (item: unknown): item is FoodId => typeof item === 'string' && Object.hasOwn(FOODS, item);
 /** All the health that it gives. */
 export const healsInAll = (id: FoodId): number => { const { heals, each, lasts }: Food = FOODS[id]; return heals * lasts / each; };
-/** What it does, in words, for the tooltip and for whoever eats it. */
-export function foodSays(id: FoodId): string {
-  const { lasts }: Food = FOODS[id];
-  return `Heals ${healsInAll(id)} health over ${lasts / 1000} s, also in a fight.`;
-}

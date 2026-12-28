@@ -6,7 +6,7 @@ import { far } from '../numbers';
 import { LANDMARK_RADIUS, type LandmarkLook } from '../things';
 import type { Player } from '../world';
 import type { Region } from '../wide-map';
-import { impsIn } from './combat';
+import { impsIn, rouse } from './combat';
 import { luckyFind } from './drops';
 import type { Feature } from './feature';
 import { hides } from './gathering';
@@ -30,14 +30,17 @@ const CHESTS: { readonly [region: string]: { readonly x: number; readonly z: num
   camp: { x: 2.6, z: -3.2, gives: { golden_acorn: 1, gem_seed: 2, thistle_tuft: 2, stone: 4, branch: 6 } },
   camp2: { x: -2.4, z: -3, gives: { golden_acorn: 2, gem_seed: 3, thistle_tuft: 4, moon_moss: 2, soft_fur: 2 } },
 };
-/** Nobody opens it while an imp is this close to it. `shares`: who stands this near gets as much as whoever opens it. */
-const CHEST = { guards: 11, shares: 14, back: 10 * 60_000 } as const;
+/** Nobody opens it while an enemy is this close to it. `shares`: who stands this near gets as much as whoever opens it. */
+export const CHEST = { guards: 11, shares: 14, back: 10 * 60_000 } as const;
+
+/** Whether this enemy keeps a camp's chest shut. The browser asks too, for the lock over it. */
+export const guardsIt = (imp: { kind: string; state: string; x: number; z: number }, chest: { x: number; z: number }) => imp.state !== 'dead' && far(imp, chest) < CHEST.guards;
 
 const areasOf = (adventure: Adventure): readonly Region[] => (adventure.gear ? adventure.land.map.places?.regions ?? [] : []);
 
 function furnish(adventure: Adventure, region: Region) {
   const { land } = adventure, { scenery } = land.map, near = scenery.filter(s => far(s, region) < region.radius + 9), stood: { x: number; z: number; r: number }[] = [];
-  const fits = (x: number, z: number, r: number, gap: number) => land.isFree(x, z, r + 0.15) && !near.some(s => hides(s, x, z)) && stood.every(o => Math.hypot(o.x - x, o.z - z) > o.r + r + gap) && (land.map.wild?.path(x, z) ?? 9) > r + 0.6;
+  const fits = (x: number, z: number, r: number, gap: number) => land.isFree(x, z, r + 0.15) && !land.inMarket(x, z) && !near.some(s => hides(s, x, z)) && stood.every(o => Math.hypot(o.x - x, o.z - z) > o.r + r + gap) && (land.map.wild?.path(x, z) ?? 9) > r + 0.6;
   const chest = CHESTS[region.id];
   if (chest) {
     const { x, z } = land.nearestFree(region.x + chest.x, region.z + chest.z);
@@ -72,8 +75,13 @@ export const regions: Feature = {
     camp_chest(adventure, player, chest) {
       const what = CHESTS[String(chest.state.region)];
       if (!what || chest.state.open) return;
-      const guards = [...impsIn(adventure).values()].filter(imp => imp.kind === 'imp' && imp.state !== 'dead' && far(imp, chest) < CHEST.guards).length;
-      if (guards) { adventure.say(player, guards === 1 ? 'An imp still guards this chest.' : `${guards} imps still guard this chest.`); return; }
+      const guards = [...impsIn(adventure).values()].filter(imp => guardsIt(imp, chest));
+      if (guards.length) {
+        adventure.say(player, guards.length === 1 ? 'One enemy still guards this chest.' : `${guards.length} enemies still guard this chest.`);
+        adventure.news('regions', { shut: chest.id });
+        rouse(adventure, guards, player);
+        return;
+      }
       adventure.change(chest, { open: true, until: adventure.now + CHEST.back });
       for (const one of adventure.players.values()) if (far(one, chest) < CHEST.shares) share(adventure, one, String(chest.state.region), what.gives);
     },

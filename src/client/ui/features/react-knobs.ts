@@ -1,6 +1,6 @@
 // The section "Enemy settings" of ?test=feel: what shows where a blow lands, and how enemies respond to it, for all kinds or for one.
 // The numbers are in rules/features/reacts.ts and view/features/hit-looks.ts.
-import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from '../../../rules/features/kinds';
+import { plainOf, IMP_KIND_IDS, type ImpKind } from '../../../rules/features/kinds';
 import { REACT_KEYS, reactOf, setReact, type Reacts, type Whose } from '../../../rules/features/reacts';
 import { HIT_NAMES, hitKnobs, hitLook, type HitLook } from '../../view/features/hit-looks';
 import { keptHere } from '../pane';
@@ -21,7 +21,7 @@ const slidersOf = (who: Whose): Slider[] => (Object.keys(WORDS) as (keyof Reacts
 export const reactText = () => WHOSE.flatMap(who => slidersOf(who).filter(k => Math.abs(k.get() - k.was) > 1e-6).map(k => `${who}.${k.key}.${Number(k.get().toFixed(3))}`)).join(',');
 /** Those sliders themselves. */
 export const reactMoved = (): Slider[] => WHOSE.flatMap(slidersOf).filter(isMoved);
-export const reactWords = (): string[] => WHOSE.flatMap(who => inWords(who === 'all' ? 'All enemies' : IMP_KINDS[who].one.replace(/^./, c => c.toUpperCase()), slidersOf(who)));
+export const reactWords = (): string[] => WHOSE.flatMap(who => inWords(who === 'all' ? 'All enemies' : plainOf(who).one.replace(/^./, c => c.toUpperCase()), slidersOf(who)));
 export function readReacts(text: string | null) {
   for (const one of (text ?? '').split(',')) {
     const [who, key, ...rest] = one.split('.'), value = Number(rest.join('.')), k = WHOSE.includes(who as Whose) ? slidersOf(who as Whose).find(s => s.key === key) : undefined;
@@ -41,7 +41,7 @@ export function reactKnobs(changed: () => void) {
   const others = () => { const all = document.createElement('details'), title = document.createElement('summary'), held = document.createElement('div'); held.className = 'picks'; title.textContent = 'Other hit effects'; all.open = opened.get('others') ?? hitLook.now !== 'splinters'; all.addEventListener('toggle', () => { opened.set('others', all.open); remember(); }); held.append(...(Object.keys(HIT_NAMES) as HitLook[]).map(look => pick(HIT_NAMES[look], look === hitLook.now, () => { hitLook.now = look; }))); all.append(title, held); return all; };
   function draw() {
     element.replaceChildren(
-      ...titled('Whose', pick('All enemies', who === 'all', () => { who = 'all'; }), ...here.map(kind => pick(IMP_KINDS[kind].one.replace(/^./, c => c.toUpperCase()), who === kind, () => { who = kind; }))),
+      ...titled('Whose', pick('All enemies', who === 'all', () => { who = 'all'; }), ...here.map(kind => pick(plainOf(kind).one.replace(/^./, c => c.toUpperCase()), who === kind, () => { who = kind; }))),
       ...sliderGroups(slidersOf(who), 'react', opened, remember, changed, draw),
       ...sliderGroups(hitKnobs(), 'hit', opened, remember, changed, draw),
       others());

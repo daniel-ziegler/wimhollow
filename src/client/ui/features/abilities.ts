@@ -15,7 +15,8 @@ import { dashOf } from '../../dash';
 import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import { buttonSigns, hasRight, SlotWaits } from '../slot-waits';
-import { MORE_TIPS, rightPrice } from '../tip';
+import { MORE_TIPS, rightPart } from '../tip';
+import { effectLines } from '../effect';
 import { tellRightKnown } from '../right-known';
 import { spiritOf } from '../../spirit';
 import './abilities.css';
@@ -38,7 +39,7 @@ export const abilities: StartScreen = app => {
   if (!game.gear) return {};
   const fight = fightOf(game), hud = document.getElementById('hud')!;
   hud.classList.add('with-abilities');
-  MORE_TIPS.set('fists', () => `<div class="tip-text"><h2>Fists</h2><p class="kind"><span>Main hand${matchMedia('(pointer: coarse)').matches ? '' : ' · Left click'}</span></p><p>Each punch deals ${WEAPONS.fists.moves[0].damage} damage.</p></div>`);
+  MORE_TIPS.set('fists', () => `<div class="tip-text"><h2>Fists</h2><p class="kind"><span>Main hand${matchMedia('(pointer: coarse)').matches ? '' : ' · Left click'}</span></p>${effectLines([{ when: 'hit', does: { k: 'damage', much: WEAPONS.fists.moves[0].damage } }])}</div>`);
   /** Every right click costs spirit energy, so there is none before the first pendant. */
   const locked = () => SPIRIT.on && energyIn(game.worn.pendant) === null;
   tellRightKnown(() => !locked());
@@ -52,7 +53,7 @@ export const abilities: StartScreen = app => {
     spiritOf(game).shortAt = now;
     return false;
   };
-  for (const [id, { right }] of Object.entries(CLICKS)) if (right) MORE_TIPS.set(`right-${id}`, () => locked() ? `<div class="tip-text"><h2>Locked</h2><p>${NEEDS}</p></div>` : `<div class="tip-text"><h2>Right click</h2><p class="kind"><span>${ITEMS[id as ItemId].name}</span></p><p>${right.says}</p><p>${rightPrice(right)}</p></div>`);
+  for (const [id, { right }] of Object.entries(CLICKS)) if (right) MORE_TIPS.set(`right-${id}`, () => locked() ? `<div class="tip-text"><h2>Locked</h2>${effectLines([{ does: { k: 'use', use: 'pendant' } }])}</div>` : `<div class="tip-text"><h2>${ITEMS[id as ItemId].name}</h2>${rightPart(id as ItemId, 'all')}</div>`);
   const signs = new SlotWaits(hud), fire = fireballsOf(game), dash = dashOf(game);
   // By what someone really uses, because many computers have a touch screen too.
   const touch = (is: boolean) => hud.classList.toggle('by-touch', is);
@@ -186,7 +187,7 @@ export const abilities: StartScreen = app => {
       slots.offhand.button.classList.toggle('up', up);
       // A beam has nothing to wait for. Its slot is lit for as long as it is on.
       // With the newer kind of gear the weapon's slot never dims, not even for a slow swing, because the only wait there is belongs to the right click.
-      signs.show('weapon', { hand: fight.hand, ...(fight.channels ? { left: 0, every: 0, on: fight.channel } : SPIRIT.on || swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing) });
+      signs.show('weapon', fight.channels ? { left: 0, every: 0, on: fight.channel } : SPIRIT.on || swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);
       const { shieldAgain } = fight;
       const second = { ...(shield && shieldAgain ? { left: Math.max(0, shieldAgain.until - now), every: shieldAgain.every } : waitOf(heldIn(game.worn, 'offhand'), now)), on: up, short: !affords(now), locked: locked(), ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }), taunts: shield && now >= fight.tauntAt };
       // With the newer kind of gear the right click has a sign of its own, so that the weapon never looks as if all of it had to wait.

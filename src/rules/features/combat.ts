@@ -1,10 +1,10 @@
 // Fighting, health and drops. The server decides every hit. How imps behave is in imps.ts.
 import type { Adventure } from '../adventure';
+import { guardedBy } from './aid';
 import { CALM, FALLS, REVIVE, wakesAt } from './revive';
 import { STEP_MS, WALK_SPEED } from '../config';
 import { isShield, lacksQuiver, shieldSlot, wearOf, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
-import { aidOf } from './aid';
 import { Dens } from './dens';
 import { buildOf, type SlotBuild } from './build';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-way';
@@ -449,14 +449,14 @@ class Fight {
     return true;
   }
 
-  /** What is left of some damage beside people with Bluebells, and of that after a friend's sword with a Helping Hand. */
+  /** What is left of some damage beside people with Bluebells. */
   private sheltered(player: Player, damage: number): number {
     const { adventure } = this;
     if (!adventure.gear) return damage;
     let guards = 0;
     for (const p of adventure.players.values()) if (p === player || (!this.hero(p).downUntil && Math.hypot(p.x - player.x, p.z - player.z) <= SHELTER.reach)) guards += buildOf(adventure, p).guards;
-    const aid = aidOf(adventure, player, 'guard');
-    return guards || aid ? round(damage * (1 - Math.min(SHELTER.most, guards)) * (1 - aid)) : damage;
+    const guarded = guardedBy(adventure, player);
+    return guards || guarded ? round(damage * (1 - Math.min(SHELTER.most, guards)) * (1 - guarded)) : damage;
   }
 
   /** Takes health without a blow, like poison: it pushes nobody, stops no swing, and being hurt a moment ago is no help. */
@@ -787,6 +787,11 @@ export const densOf = (adventure: Adventure): Dens => fightIn(adventure).dens.fi
 export const areDensPlanned = (adventure: Adventure) => fightIn(adventure).dens.planned;
 /** Every enemy that is an imp or like one, by its number. */
 export const impsIn = (adventure: Adventure): ReadonlyMap<number, Imp> => fightIn(adventure).imps.all;
+/** Someone did what these don't like, such as touching what they guard: all that may go for them do, and are startled first. */
+export function rouse(adventure: Adventure, who: Iterable<Imp>, player: Player) {
+  const startled = [...who].filter(imp => fightIn(adventure).imps.rouse(imp, player)).map(imp => imp.id);
+  if (startled.length) adventure.news('combat', { startled });
+}
 /** Everything else that can be hit. */
 export const foesIn = (adventure: Adventure): ReadonlySet<Foe> => fightIn(adventure).foes;
 /** Every boss that holds grudges and fights now, and where it is. */
@@ -836,6 +841,8 @@ export const healsAt = (adventure: Adventure, player: Player): number => fightIn
 /** When the punch that someone is in ends. It moves on with every new one. */
 /** How much more their weapon does right now, because it is a finale: for what isn't a blow, such as an arrow. */
 export const grandOf = (adventure: Adventure, player: Player): { finale: number; power: number; reach: number } => { const hero = fightIn(adventure).hero(player), finale = hero.move < 0 ? 0 : hero.finale; return { finale, power: finalePower(finale, buildOf(adventure, player).slots.weapon?.grander), reach: finaleReach(finale) }; };
+/** When they last swung at or hit something. */
+export const foughtAt = (adventure: Adventure, player: Player): number => fightIn(adventure).hero(player).fought;
 export const freeAt = (adventure: Adventure, player: Player): number => fightIn(adventure).hero(player).free;
 /** Someone falls asleep on the ground, and enemies leave them alone. */
 export const layDown = (adventure: Adventure, player: Player, sleep: number, calm: number) => { fightIn(adventure).layDown(player, sleep, calm); };

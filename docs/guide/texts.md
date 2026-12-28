@@ -1,0 +1,62 @@
+# Texts of tooltips
+
+**A tooltip is logic, not writing.** Nobody types a sentence for an item. An effect is data, the data comes from the rules, and one generator turns it into lines. A changed number changes its tooltip by itself, and a new patch has one as soon as it has rules.
+
+| File | What it has |
+| --- | --- |
+| `client/ui/effect.ts` | The generator. One fixed sentence for each kind of effect (`Does`), and the only lists of words: triggers (`WHENS`), targets (`WHOS`), numbers (`STATS`), places, sources, uses |
+| `client/ui/effects.ts` | What states, patches, chains, Shift and Tags do, read from the rules |
+| `client/ui/item-effects.ts` | The same for weapons, right clicks, boots, food, tools, where materials come from, and traits of enemies |
+| `client/ui/item-class.ts` | The line below the name: "Bug · 1 pocket" |
+| `client/ui/words.ts` | The defined words. Every tooltip underlines them, and pointing at one explains it. Holding C explains those that say what this item does, and no others |
+| `client/ui/stats.ts`, `numbers.ts` | The table of numbers and the strip with the hits of a combo, with everything attached |
+
+## How a line is built
+
+**Trigger: effect, amount, target, duration, limit.** Always in this order, one effect in each line.
+
+> **On Hit:** applies 1 Burn
+> **Finisher:** Stuns all enemies within 4.2 tiles for 0.5 s
+> **On Trigger:** deals 10 damage to all enemies within 2.6 tiles, at most every 1.5 s
+
+- **The trigger stands first and is bold.** Without one, the effect is always there.
+- **A stack has four lines:** what applies it, what each stack does, how many there can be and how long they last, and what refreshes them.
+- **Numbers are colored,** and they are what this person really gets: "1.5 damage per second per stack (7% of your damage per second)".
+- **A price or penalty is red.**
+- **A Combo shows as a strip,** one box for each hit with its damage. The Finisher is last and gold. An effect that a patch adds to a main hand has the same marks in front, lit for the hits that it happens at.
+- **Details of a word stay in the word.** A tooltip says "Stuns", and pointing at it says what a Stun is.
+
+| Trigger | When |
+| --- | --- |
+| On Hit | Every hit of a Combo, for each enemy it hits. The Finisher is a hit too, and so are right clicks |
+| Finisher | The last hit of a Combo |
+| On Trigger | The gear at the patch's green arrow did its thing: Finisher or Right Click (main hand), Dash, Shift or Perfect Block |
+| Hit 1, 2 | Only these hits of the Combo |
+| Held 0.9 s | The button was held that long |
+
+## Good and bad
+
+| Bad | Why | Good |
+| --- | --- | --- |
+| "Fire on an enemy in stacks. It takes damage all the time, more with each stack." | How much? How many stacks? What adds one? | **On Hit:** applies 1 Burn / Deals 1.5 damage per second per stack / Burn stacks up to 5 and lasts 6 s / A new stack of Burn refreshes all stacks |
+| "Without another hit, burn is gone after 6 seconds." | Says a rule backwards | Lasts 6 s. A new stack refreshes all stacks |
+| "Spins you around with the blade out." | A picture, not a rule | Spins while you can walk for 2 s / Deals 16 damage to all enemies within 2.4 tiles, 5 times |
+| "Much more health, and hard to push" | No number | +50% health / −30% knockback taken |
+| "The last hit", "third hit", "big hit" | Three names for one thing | **Finisher** |
+
+## Adding something
+
+1. **A new patch, food, crop, rock or weapon:** nothing to do. Look at its tooltip once.
+2. **An effect that no patch had before:** a new kind in `Does` with its one sentence in `deed`, and a line in `changeEffects` or `comboEffects` that makes it from the rules. Read the number from the rules, never type it.
+3. **A new trigger, target or number:** a word in the list it belongs to.
+4. **If it fits no pattern,** the rule is probably unclear. Make the rule simpler, or ask.
+
+`tests/effects.test.ts` fails if an item has no data, if an effect has a sentence in it, or if stacks, their time or the damage of a combo aren't what happens in a fight.
+
+## Where the patterns come from
+
+- **Hades 2** says each state as one sentence with target, effect and time: "Glow-afflicted foes take +15% damage for 5 seconds".
+- **He is Coming** puts the trigger in bold in front and explains each trigger once: "On Hit: Triggers when your strike hits."
+- **The Bazaar** begins with when: "At the start of each fight, Burn 12."
+- **Slay the Spire** and **Path of Exile** keep the card short, and explain a keyword only when someone points at it.
+- **Risk of Rain 2** shows the number and how it grows in one place: "(+x per stack)".

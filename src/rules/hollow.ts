@@ -32,8 +32,12 @@ export const placesIn = (at: Spot) => ({
 
 /** 1 in the Hollow and 0 far from it. Its edge, where the ground changes color, is at a half. */
 export function hollowness(at: Spot, x: number, z: number): number {
+  const far = length(x - at.x, z - at.z);
+  // The noise moves its edge by 2.5 at most, so further out or in than this it changes nothing. Most of the land is.
+  if (far > RADIUS + 4.6) return 0;
+  if (far < RADIUS - 4.6) return 1;
   const ragged = rough(at, x, z, 0.16, 911) * 5;
-  return Math.min(1, Math.max(0, (RADIUS + ragged - length(x - at.x, z - at.z)) / 4 + 0.5));
+  return Math.min(1, Math.max(0, (RADIUS + ragged - far) / 4 + 0.5));
 }
 
 /** Middle, half its width and half its depth. */
@@ -68,8 +72,10 @@ export function along(middle: Spot, points: typeof VINE, t: number): [x: number,
 const LOW_ARCH = { right: 0.3, up: 3.8, wide: 3.4 }, TALL_ARCH = { right: -11.2, up: 6.3, wide: 5 };
 /** The ground under these arches is worn bare, which shows that people can go through. */
 export function worn(at: Spot, under = [LOW_ARCH, TALL_ARCH]) {
-  const arches = under.map(({ right, up, wide }) => ({ ...spotAt(at, right, up), wide }));
+  // No arch wears the ground further out than this, whatever the noise says.
+  const arches = under.map(({ right, up, wide }) => ({ ...spotAt(at, right, up), wide, reach: 1.76 * Math.max(wide * 0.42, 2.5) }));
   return (x: number, z: number): number => {
+    if (!arches.some(a => Math.abs(x - a.x) < a.reach && Math.abs(z - a.z) < a.reach)) return 0;
     const ragged = rough(at, x, z, 1.3, 931) * 0.5;
     return Math.min(1, Math.max(0, ...arches.map(a => {
       const dx = x - a.x, dz = z - a.z;

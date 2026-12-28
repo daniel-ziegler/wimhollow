@@ -1,5 +1,7 @@
 // What Wim says, in a bubble over it: by itself when you come close (client/companion.ts), and when you talk to it with a click or tap on it, or with E while nothing else is there to use.
-import type { WimSays } from '../../../rules/features/wim';
+import type { NewAnimal, WimSays } from '../../../rules/features/wim';
+import { nearEnough } from '../../../rules/features/puzzle-board';
+import { FENCINGS } from '../../fencing';
 import { companionOf } from '../../companion';
 import { keepClear } from '../../keep-clear';
 import { fightOf } from '../../fight';
@@ -20,10 +22,20 @@ const LAST = 2.5;
 /** Down the screen, along the ground, and how much of a tile up is seen as one. */
 const DOWN = { x: 0.6691, z: 0.7431 }, UP = 0.8391;
 
+/** Something covers the screen that has to be read first. */
+export const isCovered = () => document.body.classList.contains('reading') || showing.waits || ['unlocked', 'gift'].some(id => { const e = document.getElementById(id); return e && !e.hidden; }) || document.getElementById('waking') !== null || isVictory();
+
 export const wim: StartScreen = (app: App) => {
   const { game } = app, mine = companionOf(game), fight = fightOf(game), bubble = document.createElement('div');
   /** Whether it has said that you can go on without it, as the rules keep it. null: they haven't said. */
   let parted: boolean | null = null;
+  /** The animals of the puzzles that it has pointed out, as the rules keep them. */
+  let animals: NewAnimal[] | null = null;
+  /** One that is new to you, in the fence puzzle that you are at. */
+  const newAnimal = (): NewAnimal | undefined => {
+    const { x, z } = game.position, board = document.body.classList.contains('at-garden') ? FENCINGS.find(f => f.open && !f.solved && Math.hypot(x - f.garden.x, z - f.garden.z) < nearEnough(f.garden, true))?.garden.board : undefined;
+    return ([['new.mole', board?.tunnel], ['new.hogs', board?.hogs]] as const).find(([id, is]) => is && !animals?.includes(id))?.[0];
+  };
   let shown: string | null = null, had = '', asked = false, again = false, still = 0, was = { x: 0, z: 0 };
   bubble.id = 'companion-says'; bubble.className = 'wim-says'; bubble.hidden = true;
   bubble.setAttribute('role', 'status');
@@ -45,8 +57,7 @@ export const wim: StartScreen = (app: App) => {
     talk();
     return true;
   };
-  /** Something covers the screen that has to be read or solved first. */
-  const isQuiet = () => { const { classList } = document.body, card = document.getElementById('unlocked'); return classList.contains('at-cairns') || classList.contains('reading') || showing.waits || [card, document.getElementById('gift')].some(e => e && !e.hidden) || document.getElementById('waking') !== null || isVictory(); };
+  const isQuiet = () => document.body.classList.contains('at-cairns') || isCovered();
   const away = () => Math.hypot(mine.at.x - game.position.x, mine.at.z - game.position.z);
   /** Whether it says that E talks to it. Where it leads you it speaks by itself, so there E only makes it say its short thing again. */
   const canTalk = () => mine.here && !mine.leading && still > STILL && !isBusy() && !isQuiet() && away() < REACH;
@@ -54,7 +65,7 @@ export const wim: StartScreen = (app: App) => {
     welcome() { mine.forget(); },
     /** What you just did may have been what it told you. */
     changed() { if (mine.isAnswer && asked && having() !== had) ask(); },
-    news(news) { const told = news as WimSays | { parted: boolean }; if ('parted' in told) parted = told.parted; else if (asked) mine.hears(told, again); },
+    news(news) { const told = news as WimSays | { parted: boolean; animals: NewAnimal[]; warned: string[] }; if ('parted' in told) { parted = told.parted; animals = told.animals; mine.warned = new Set(told.warned); } else if (asked) mine.hears(told, again); },
     key(code) { if (!mine.words || code !== 'Escape') return false; mine.hush(); return true; },
     frame(now, elapsedMs) {
       const { x, z } = game.position;
@@ -62,6 +73,10 @@ export const wim: StartScreen = (app: App) => {
       const quiet = isQuiet();
       mine.frame(now, elapsedMs, CALLING.at !== null || document.body.classList.contains('picking') || document.querySelector('#waking:not(.called)') !== null, quiet);
       if (parted === false && mine.parts(elapsedMs, quiet)) { parted = true; app.ask('wim', { parted: true }); }
+      const found = animals && !quiet ? newAnimal() : undefined;
+      if (found && mine.points(found)) { animals = [...animals!, found]; app.ask('wim', { animal: found }); }
+      const warns = mine.warns(now, quiet);
+      if (warns) app.ask('wim', { warned: warns });
       const words = quiet || !mine.here ? null : mine.line, key = words ? JSON.stringify(words) : null;
       if (key !== shown) { shown = key; if (words) fillBubble(bubble, words); else app.pin(bubble, null); }
       if (words) overWim(app, bubble, { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, keepClear(game));

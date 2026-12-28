@@ -80,7 +80,7 @@ function pick(adventure: Adventure, all = false): RecipeId | undefined {
   const now = ready.filter(id => !LATE.includes(id)), from = isPathOpen(adventure) || (all && !now.length) ? (ready.length ? ready : left) : now;
   return from[Math.floor(adventure.random() * from.length)];
 }
-/** What a puzzle off the longer first trail brings whoever solves it right away: enough gem fruit for the wand or the sword. */
+/** What a puzzle off the longer first trail brings right away, to whoever solves it, and if it is one that all share, such as the cairns, to everyone who plays: enough gem fruit for the wand or the sword. */
 const TREAT: ItemId = 'glow_gem', TREATS = 3;
 function treat(adventure: Adventure, player: Player, puzzle: string) {
   const note = `treat:${puzzle}:${adventure.key(player)}`;
@@ -109,7 +109,7 @@ export function teach(adventure: Adventure, puzzle: string, by?: Player) {
   if (isTaught(adventure, puzzle)) return;
   const own = ownOf(adventure)[puzzle]?.recipe, others = puzzlesLeft(adventure, puzzle);
   // On the longer first trail only its own puzzles teach something. What the others would have taught comes at its end (`step`).
-  if (!own && isIntro(adventure)) { waiting.add(adventure); if (by) treat(adventure, by, puzzle); return; }
+  if (!own && isIntro(adventure)) { waiting.add(adventure); if (by) for (const player of adventure.players.values()) if (player === by || isOnOwn(adventure, player)) treat(adventure, player, puzzle); return; }
   adventure.remember(note(puzzle), true);
   if (own && !adventure.knows(own)) adventure.learn(own);
   else if (!own || !isIntro(adventure)) {

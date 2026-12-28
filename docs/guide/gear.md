@@ -78,7 +78,7 @@ Read this before you change anything in the world `gear`: `/?world=gear`, `/?alo
 - **Life steal:** a Life Pendant attached to a main hand gives back part of the damage of its blows, with a limit for each second (`LIFE.steal` in `features/elements.ts`). A Mosquito patch does the same without a pendant, and both share that limit (`steal`). Nobody casts it, so it shows only a firefly or two on whoever is healed. The beam is for heals that someone casts. A combination should join what both things are for, as here, and not add a second effect beside the first.
 - **The Life Pendant's spell** only heals (`lifePendant` in `features/elements.ts`). It goes to whoever someone points at, friend or themselves, if they are hurt and in range, and otherwise to whoever has the least of their health left. An enemy under the mouse counts as nobody. If nobody is hurt, it stays ready. `app.pointedAt` is the friend with the line around them, also one that a finger tapped a moment ago.
 - **No weapon heals without a Life Patch.** The Wooden Staff, the Silver Wand and the Wooden Sickle heal friends only with one attached (`mendsWith` in `features/healing.ts`), and then look green. Without it they only do damage: the staff shoots a ray of pale wood with each pulse, and the wand's light is silver. Fire and lightning do on them what they do on any main hand. The Life Patch comes with what the Seamantis drops, as the staff does on the first trail. A new weapon that heals asks `mendsWith` too.
-- **The Wooden Staff's beam** starts with one press and stops with the next, with no wait in between. The browser asks for one cast after the other (`channel` in `client/fight.ts`), and the beam stays on whoever it began on until they are gone or out of reach (`Kept` in `features/healing.ts`). How it looks with Life is in `client/view/bloom-beam.ts`, and without in `RAY` in `client/view/features/healing.ts`. `/?test=bloom-life` opens it with two friends to heal, and `/?test=bloom` without the pendant.
+- **The Wooden Staff's beam** is on for as long as the button is held, with no wait in between. The browser asks for one cast after the other (`channel` in `client/fight.ts`). It always finds somebody in reach, wherever the mouse is: the enemy nearest the mouse, and it changes over only when another is clearly nearer (`snapsTo` and `STAFF.stays` in `features/healing.ts`, asked by both sides). A Life staff takes a friend near the mouse first, stays on them until somebody else is pointed at, and heals its holder if they point at themselves. How it looks with Life is in `client/view/bloom-beam.ts`, and without in `RAY` in `client/view/features/healing.ts`. `/?test=bloom-life` opens it with two friends to heal, and `/?test=bloom` without the pendant.
 - **The ethereal sword** is only to try, with `?alone&dev` and the button "Try the ethereal sword": a Life Pendant fully melded into a main hand (`ETHEREAL` in `features/combat.ts`, `ethereal` in `SlotBuild`). It does little damage, pushes nobody, and heals every friend it touches. No item gives it yet.
 - **Glow** (`features/glow.ts`): 40% more damage for 4 seconds for someone who was healed by a friend's weapon. Multiply new kinds of damage by `glowOf(adventure, player)`.
 - **Bosses:** everything in `bosses/boss.ts` already goes for its biggest grudge, obeys taunts, and is shaken by a clean block. A new kind only needs a number of its own in `BOSS_IDS` (`grudges.ts`), and `fight.boss.name` in the browser must be the same word. `pick()`, for several blows in a row, still takes anybody, unless somebody taunts. Any other `Foe` can do the same with a `mind`, as the Wartlock does in `toad.ts`. The Wartlock's health here is in `TOAD.gear`.
@@ -140,10 +140,12 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
   - A patch with `grows` gets stronger with each tag: Candle, Storm Kite, Seedling.
   - A new kind of tag is a word in `TAG_IDS`, its bonuses in `BONUS` and `features/tags.ts`, and its name, color and texts in `client/ui/tags.ts`. A new patch of an element needs its line in `TAGS`.
 - **What the whole patchwork gives** is `gainsOf` in `client/ui/gains.ts`: each stat with the pieces it comes from, each piece of gear, the chains, and the tags with their next step. The right side of the patchwork page is one list that scrolls: gear, then what the tags bring in words. The summary below it (`.gained`) has numbers only, never scrolls and always shows whole, so keep new lines there short. Never put one scrolling part inside another.
-- **Where something in hand fits** is in `patchwork-place.ts`: squares with room get a plus, the rest of the page steps back, and under the pointer there is a tick, or a cross with a word why. The first patch has a guide there too (`ShowsHow`). Nothing depends on color alone.
+- **Other gear keeps the patchwork** (`rules/refit.ts`): the new piece lies where the old one was, patches that still work stay, and only those in the way or cut off move, as little as possible. Whoever goes back to their old gear gets their old board exactly, as long as they changed nothing else (`regeared`, saved as `patchwork:layouts:…`). Over 180 random boards, 94 to 98% of what worked still worked with a weapon of another shape, against 66 to 74% before. Try it at `/?test=patch-gear`.
+- **Where something in hand fits** is in `patchwork-place.ts`: squares with room get a quiet warm tint (`TINT`), all else stays as it is, and only what is right under the pointer has a clear outline, or a cross with a word why. Crosses and strong colors all over the page were tried, and players found them ugly and in their face. All three looks so far are at `/?test=patch-marks` (`MARKS`), where the buttons and sliders stand beside the open patchwork in a wide window. Only the very first patch gets a plus. The first patch has a guide there too (`ShowsHow`). Nothing depends on color alone.
 - **Texts say where by the arrow, never by a side.** Playtesters didn't understand "gear in front". So it is "Point it at gear", "Gear at its red arrow" and "the patch it points at". `shapeOf` in `patchwork.ts` draws the same beside each patch's text, and `tellsNow` writes on the board what each piece gets from the one that is pointed at.
+- **On phones** nothing pops up beside a finger, so what a picked patch does stands below the patches, as long as it needs to be, and the whole page scrolls. On a phone on its side it stands where the panel is until the patch is let go. Try `/?test=patch-snap` upright and sideways after a change there.
 - **Lucky finds of patches** (`luckyFind` in `features/drops.ts`) begin once somebody's first patch is on, so that the first visit has only the patch that came with the Needle. The Acorn Rattle is only for people who have a shield or a healing weapon.
-- **Dropping something on what lies there** swaps the two (`patchwork-swap.ts`): the other one takes the old place, in the same turn unless it does more in another one. What has no room there goes back to the list beside the board, but worn gear moves to the closest room and never comes off. It is all shown before letting go. Plain moves always come first, and only what the pointer can't place otherwise swaps.
+- **Dropping something on what lies there** swaps the two (`patchwork-swap.ts`): the other one takes the old place, in the same turn unless it does more in another one. What has no room there goes back to the list beside the board, but worn gear moves to the closest room and never comes off. It is all shown before letting go: what makes room travels to its new place again and again until it is let go (`showWay`), because a still arrow alone didn't tell people that something would move. On letting go both travel to their places (`SWAPS`, `play`, sliders at `/?test=patch-swap`). Plain moves always come first, and only what the pointer can't place otherwise swaps.
 - **What is held snaps** to the most logical free spot close by, and turns itself (`patchwork-snap.ts`), but only if one is clearly better than the others. In the middle of a square that square always wins, and a turn that the person chose stays. The sliders are at `/?test=patch-snap`.
 - **Several patches move as one** (`patchwork-group.ts`): a group is only a list of squares, and whatever lies on them comes along, so nothing can get lost. The yellow handle or Shift and a drag takes a whole cloth, a double click everything that hangs together, a frame or Shift and clicks (on phones a finger that rests) whatever somebody likes. What is in the way moves aside. Undo and redo keep the boards since the page was loaded, only in the browser.
 - **Nothing may run away.** A moment never sets off another moment, each patch rests for `MOMENT.every`, bonuses of one kind add up, and `SOFT` halves what goes over +100% and stops at twice as fast. `tests/between.test.ts` tries boards that point in circles. Keep it so for every new patch.
@@ -171,7 +173,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 - Outlines are a soft brown, thinner than the ink elsewhere (`LINE`).
 - Pictures stay inside their own squares. `client/ui/shaped-art.ts` draws those that aren't a square: the Twin Cherry, the Forked Twig, the Wooden Sickle, boots and long weapons.
 
-**The words for patches.** Each means one thing. Use these everywhere, also in tooltips, and no others:
+**The words for patches.** Each means one thing. Use these everywhere and no others. Tooltips take theirs from the lists in `client/ui/effect.ts`:
 
 | Word | Means |
 | --- | --- |
@@ -179,8 +181,9 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | attached | The patch's arrow points at a piece that people wear, and the arrow is gold. Not "touches" |
 | Attached ability | What that piece does with its button: left click, right click, Space or Shift |
 | Triggered by | The name of the green arrow, only where the arrows are explained |
-| On trigger | What a triggered patch does: "On trigger: +60% damage with the next Wooden Sword Combo". Never say what triggers it, because its green arrow shows that. The word itself is explained in `client/ui/words.ts` |
-| on hit | Each time a main hand hits an enemy, or heals |
+| On Trigger | What a patch does when the gear at its green arrow does its thing: the Finisher of a main hand, a dash, Shift or a Perfect Block |
+| On Hit | Every hit of a Combo, for each enemy it hits. The Finisher is a hit too |
+| Finisher | The last hit of a Combo |
 | damage, healing | Each with a number or a percentage: "+20% damage and healing" |
 | Efficacy | Everything good that a piece or patch does is stronger, also healing and how long Stun lasts: "+15% Efficacy". Never for damage alone |
 | Speed | Swings are faster and cooldowns shorter: "+20% Speed" |
@@ -189,32 +192,15 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | Armor | Every hit deals less damage to you: "+25 Armor". A number and never a percentage, so that it can add up |
 | You: | For the person and not for one piece: "You: +15 health" |
 
-- **A patch's own text** is its rows (`client/ui/rows.ts`): its bonus, or "On trigger:" and what that brings, and its penalty in red, each with the real number. `about` in `tips.ts` is only for what the rows don't say.
-- **What it does right now** is said once it is attached, by `client/ui/board-text.ts`, in the same rows with the names of the gear. That shows beside the board, in the tooltips of both pieces, and before you let go of a patch.
+- **A patch's own text** is written from its data by `client/ui/effects.ts` and `effect.ts`, never by hand. See `texts.md`.
+- **What it does right now** is said once it is attached, by `client/ui/board-text.ts`, from the same data. That shows beside the board, in the tooltips of both pieces, and before you let go of a patch.
 - **No two patches do the same.** The Acorn Rattle changes the Grudge of one piece of gear, and the Bluebell protects you and friends beside you (`SHELTER` in `features/combat.ts`).
 
 **To try things** (`?dev`): "Patchwork: Tank" and so on lay a whole board for level 4 and give you its pieces. "Patchwork: every piece, 11 pockets" gives everything there is. The extra pockets last until the world restarts.
 
 ## Tooltips
 
-Simple, easy to read, and nothing more than people need. All texts are in `client/ui/tips.ts`, and `client/ui/tip.ts` shows them for anything on the screen with `data-tip="<item id>"`. A panel of its own can use `tipText(item)`. Places on the map use the same tooltip. Don't build a second one.
-
-1. **The name.**
-2. **What it is:** its slot and button, or "Charm · 1 pocket".
-3. **What it does,** exactly and with numbers. What it is good for stands in `GOOD_FOR` in `tips.ts`, for where people pick what to craft, and not in the tooltip.
-4. **Its numbers,** as a table, for what people wear and for seeds. `client/ui/stats.ts` reads them from the rules, always in the same order and with the same names, and shows how much better or worse each is than what you wear in that slot. The workbench and the bag's recipes show the same. For something that people wear, these are the real numbers with everything attached to it: the last hit of a combo shows its whole damage, burn and pendant included, and what changed is green, or red if it got worse. `client/ui/numbers.ts` works them out, also for the board, and `tests/shown-numbers.test.ts` compares some of them with what the game does. When a pendant or patch does something else than before, change it there.
-5. **What else it does:** at most two more short sentences.
-6. **"Only one fits on your patchwork"** for whatever has a `most` in `rules/patchwork.ts`, by itself. That is only the Buckle now.
-7. **What people make from it,** which `usesOf` adds by itself.
-
-- **An item says only what it does by itself.** What another item does to it stands on that other item. The pendant says that an attached sword burns enemies, and the sword says nothing about pendants. Otherwise every tooltip gets long.
-- Every item needs a text: the type checker asks for it.
-- Always the same words: health, damage, healing, speed, range, cooldown, Grudge, attached. What each means is under "The words for patches". Seconds as "4 s".
-- **The game's own words** (Grudge, Taunt, Perfect Block, Stun and so on) are explained in one place, `WORDS` in `client/ui/words.ts`. Every tooltip underlines them by itself, and pointing at one with the mouse, holding Control or C, or tapping one on a phone, explains them. Only the words of a tooltip catch the mouse, never the rest of it, and it waits a moment while the mouse is on its way to one (`REACHES_MS` in `tip.ts`). A panel of its own calls `withWords(html)`, or `underlined(html)` where there is no room for the explanations. A new word like these needs a line there. Everyone walks with W, and Ctrl+W closes the tab, which no page can stop: the browser is made to ask first.
-- Say what happens, not how it works inside. No story, no "allows you to".
-- Leave out what people see anyway, or learn by using it once, such as that the shield slows them down.
-- If three sentences aren't enough, make the item simpler, not the text longer.
-- Read a number from the rules, also inside a sentence. Don't type it.
+**Nobody writes a tooltip.** It is generated from the rules: read `texts.md` before you add an item, a patch or an effect. `client/ui/tip.ts` shows it for anything on the screen with `data-tip="<item id>"`. A panel of its own can use `tipText(item)`. Don't build a second one.
 
 **The first workbench:** in the world with gear it is crafted anywhere, straight from the bag (`byHand` in `rules/features/crafting.ts`), and everything else at a workbench. Its card is first among the recipes until you have put one down. What it needs and the button that makes it only open once someone clicks that card. Whoever makes one gets no free one with the first puzzle.
 

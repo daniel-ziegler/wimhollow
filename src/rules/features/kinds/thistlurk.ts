@@ -38,9 +38,10 @@ export const THISTLURK: Kind = {
     if (imp.form === SHUT) { if (!isHeavy(hit)) return true; imp.form = 0; memory.sore = 0; return 'dizzy'; }
     if (was === 'dizzy' || was === 'peek' || was === 'slash') return true;
     memory.sore = (memory.sore ?? 0) + 1;
-    // It closes up as soon as it has shaken off the last one.
-    if (memory.sore >= LURK.hits) memory.shutting = 1;
-    return null;
+    // It closes up as soon as it has shaken off the last one. Nothing holds it until then, or quick fists could keep it from ever doing anything.
+    if (memory.sore < LURK.hits) return null;
+    memory.shutting = 1;
+    return was === 'hurt' ? true : null;
   },
   think(imp, step) {
     const { adventure, t, goal, who, set, slow, turn, to, far, sees } = step, { now } = adventure, { memory } = imp, { watched, prey } = prowlers(step, LURK.near);
@@ -87,7 +88,7 @@ export const THISTLURK: Kind = {
       case 'chase':
         if (!who) { if (memory.angry) { calm(); return true; } return false; }
         if (!memory.angry) { if (!goal) { set('lurk'); return true; } return false; }
-        if (memory.shutting) { memory.shutting = memory.sore = 0; if (now >= (memory.shut ?? 0)) { memory.shut = now + LURK.again; imp.form = SHUT; set('lurk'); return true; } }
+        if (memory.shutting) { memory.shutting = memory.sore = 0; if (now >= (memory.shut ?? 0)) { memory.shut = now + LURK.again; imp.form = SHUT; set('lurk'); return true; } if (far(who) < LURK.leap && sees(who)) { memory.goes = 0; open(who); return true; } }
         if (!sees(who)) return false;
         turn(to(who), 12);
         // Waits for its turn a little way off.

@@ -59,8 +59,11 @@ export const partsOf = ({ hollowAt, hollowBeyond, hollowWider }: Pick<Wild, 'hol
   ...(hollowAt ? [{ at: hollowAt, families: FAMILIES, vine: VINE }] : []), ...(hollowBeyond ? [{ at: hollowBeyond, families: FAMILIES_BEYOND, vine: VINE_BEYOND }] : []), ...(hollowWider ? [{ at: hollowWider, families: FAMILIES_WIDER, vine: VINE_WIDER }] : []),
 ];
 
-/** Tiles from a spot out to the edge of the new shape. Below 0 is outside it. */
+/** Further from its middle than this, a spot is far outside every piece, however softly they join. */
+const FAR_OUT = Math.max(...PIECES.map(([right, up, reach]) => length(right, up) + reach)) + PIECES.length * MELT * 0.25 + 10;
+/** Tiles from a spot out to the edge of the new shape. Below 0 is outside it, and -99 far away. */
 function depth(x: number, z: number): number {
+  if (length(x - MIDDLE.x, z - MIDDLE.z) > FAR_OUT) return -99;
   const [r, u] = seenFrom(MIDDLE, x, z);
   let deep = -99;
   for (const [right, up, reach] of PIECES) {

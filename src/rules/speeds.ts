@@ -2,8 +2,19 @@
 // Browsers measure in client/speed-watch.ts, server/speed-save.ts keeps it. The game itself never reads any of it.
 import { cleanName } from './protocol';
 
-/** Where the server takes these and hands them out, to whoever has the family code. With ?all it hands out everything, otherwise the words of `Speeds`. */
+/** Where the server takes these and hands them out, to whoever has the family code or a key. With ?all it hands out every report, otherwise the words of `Speeds`. ?after and ?before pick a time, see `readPeriod`. */
 export const SPEEDS_PATH = '/api/speed';
+/** Fingerprints (SHA-256) of keys that read frame rates and nothing else, one for each person whose Claude reads them (docs/speeds.md). `READER` in notes.ts reads them too. The keys themselves are never in the repository. */
+export const SPEED_READERS: readonly string[] = [
+  '16e88d8e98dff30ca84760d2a7e3d5360557aef93000c3f34da91b57fa9d2cb5',
+];
+/** From when to when reports came, in milliseconds: the first moment counts, the last one doesn't. */
+export interface Period { from: number; to: number }
+/** Both are times such as 2026-12-28T06:11Z and can be left out. Null if one is no time. */
+export function readPeriod(after: string | null, before: string | null): Period | null {
+  const from = after === null ? 0 : Date.parse(after), to = before === null ? Number.MAX_SAFE_INTEGER : Date.parse(before);
+  return Number.isNaN(from) || Number.isNaN(to) ? null : { from, to };
+}
 /** The most letters in one report. */
 export const MOST_IN_REPORT = 12_000;
 /** A picture that takes longer than this is a stutter that people see. */
@@ -40,7 +51,7 @@ export interface SlowPicture {
   firsts: number; late: number;
   /** How long the page was busy in pieces of 50 ms or more, with the game's code or anything else, such as the browser's own work. Null where the browser doesn't tell, and in older reports. */
   busy: number | null;
-  /** What the time went into, the longest first, in milliseconds: parts of the game's code (client/laps.ts), and messages that came in before the next picture. */
+  /** Missing in reports from before 27 December 2026. What the time went into, the longest first, in milliseconds: parts of the game's code (client/laps.ts), and messages that came in before the next picture. */
   parts: [part: string, ms: number][];
   /** The longest that the page's own timer didn't run after the code was done. As long as the picture: the whole browser or computer stood still. Short: only the graphics did. Null in older reports. */
   stood: number | null;
@@ -153,7 +164,7 @@ export class Speeds {
       square.seconds += seconds; square.pictures += pictures; square.stutters += stutters;
       m.squares.set(at, square);
     }
-    for (const w of speed.worst) keepWorst(w.after < ARRIVING ? m.arriving : m.slow, { ...w, world, build, came });
+    for (const w of speed.worst) keepWorst(w.after < ARRIVING ? m.arriving : m.slow, { ...w, parts: w.parts ?? [], world, build, came });
   }
 
   words(now: number): string {

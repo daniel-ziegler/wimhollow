@@ -4,6 +4,7 @@ import type { Adventure } from '../../adventure';
 import { WALK_SPEED } from '../../config';
 import type { Player } from '../../world';
 import { addFoe, removeFoe, type Foe } from '../combat';
+import { gently } from './alike';
 import { Boss, BOSS, seconds, steps } from './boss';
 import { ahead, inLane, reachOf, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
 import { far, round } from '../../numbers';
@@ -40,13 +41,13 @@ export const RAM = {
 } as const;
 /** What the Tollstorm has of its own, its new version (see kinds/remade.ts): a thundercloud on burnt branches, with a cracked bell for a face. The rest is as above.
  * `hits` blows while it tolls, and `more` for each further person, silence its bell: it stops, and `shakes` of its stagger bar fills. */
-export const STORM = { hp: 1000, heavy: 30, light: 16, charge: 45, hits: 4, more: 2, shakes: 0.4 };
+export const STORM = { hp: 1000, heavy: 34, light: 18, charge: 45, hits: 4, more: 2, shakes: 0.4 };
 interface Boulder extends Rock { id: number; /** The step it broke, or 0. */ broke: number; /** The step it came up. */ up: number }
 export type LambAct = 'pop' | 'hop' | 'crouch' | 'leap' | 'rest' | 'fly';
 interface Lamb extends Spot { id: number; facing: number; health: number; act: LambAct; age: number; from: Spot; to: Spot; way: number; by: number; foe: Foe }
 
 export class Bellwether extends Boss {
-  readonly kind = 'bellwether'; readonly name = REMADE.on ? 'The Tollstorm' : 'The Bellwether'; readonly alone: number = REMADE.on ? STORM.hp : RAM.health; readonly radius = RAM.radius; readonly body = RAM.body;
+  readonly kind = 'bellwether'; readonly name = REMADE.on ? 'The Tollstorm' : 'The Bellwether'; readonly alone: number = gently(REMADE.on ? STORM.hp : RAM.health); readonly radius = RAM.radius; readonly body = RAM.body;
   protected override readonly pace = RAM.pace; protected override readonly bar = RAM.stagger;
   /** `stuck`: with its horns in a boulder. */
   protected override readonly stuns = new Set(['stunned', 'stuck']);

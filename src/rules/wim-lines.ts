@@ -18,10 +18,12 @@ interface Line {
 }
 
 const INTRO = ['intro'] as const, WIDE = ['wide'] as const, GEAR = ['intro', 'wide'] as const, SMALL = ['small'] as const, ALL = ['intro', 'wide', 'small'] as const;
-const OPENS = 'The opening', TRAIL = 'The first trail, when you come close to him. He hovers over what comes next', ANY = 'At any time', AFTER = 'After the first trail', FREE = 'Once you beat the Seamantis', MAIN = 'Only in the main world', OLD = 'Only in the old, small world', HOW = 'How to find things';
+const OPENS = 'The opening', TRAIL = 'The first trail, when you come close to him. He hovers over what comes next', NEW = 'As a new goal comes', ANY = 'At any time', AFTER = 'After the first trail', FREE = 'Once you beat the Seamantis', WARN = 'Once each, before you walk into a place that is too hard for you', MAIN = 'Only in the main world', OLD = 'Only in the old, small world', HOW = 'How to find things';
 const THING = { thing: 'Wooden Sword' };
 const go = (where: string, ...rows: string[]) => ({ part: TRAIL, when: where + ' (each row is another thing he says there, in turn)', in: INTRO, rows: true, text: rows.join('\n') }) as const;
+const fresh = (goal: string, text: string) => ({ part: NEW, when: `Beside you, just before the goal about ${goal} comes up`, in: INTRO, text }) as const;
 const now = (goal: string, text: string) => ({ part: FREE, when: `You click on him, and your goal is ${goal}`, in: GEAR, text }) as const;
+const warn = (place: string, text: string) => ({ part: WARN, when: `You come close to ${place}, and your level is low for it`, in: GEAR, text }) as const;
 const how = (thing: string, text: string, where: readonly WimWorld[] = GEAR) => ({ part: HOW, when: `Under the list of what you still need: ${thing}`, in: where, text }) as const;
 
 /** The ids are saved, so never rename one. One whose words are gone from the game can go. */
@@ -48,17 +50,39 @@ export const WIM_LINES = {
   'go.meet': go('The Seamantis, once your friends are ready too, until all of you are there', 'All together, or she won’t wake!', 'Where is everybody? Over here, over here!'),
   'go.sew': go('Beside you, once you have your first patch', 'Stitch, stitch! In your bag.'),
 
+  'new.puzzle': fresh('the first puzzle', 'Ooh. What’s that, down the path?'),
+  'new.tablet': fresh('the tablet', 'Old stones, over there. They have words on.'),
+  'new.garden2': fresh('the second puzzle', 'Another one! Up the forest path.'),
+  'new.garden3': fresh('the third puzzle', 'One more, farther along. Not that I’m counting.'),
+  'new.imps': fresh('the first imps', 'Something prickly, up ahead. Rude little things.'),
+  'new.mantis': fresh('the Seamantis', 'Shh. Somebody is sewing, up there.'),
+
   revive: { part: ANY, when: 'You lost your last heart, and Wim brings you back', in: ALL, text: 'There you are. You went out like a candle. Please don’t do that again. I only just found you.' },
   lantern: { part: ANY, when: 'Not said for now, because nights are calm. One minute before dusk of your first dangerous night. On the first trail, a little after you learn to make a lantern', in: GEAR, text: 'It gets dark soon. Spooky things can’t stand a lantern. Just saying.' },
   walls: { part: ANY, when: 'Not said for now, because nights are calm. The morning after your first dangerous night, if you have no safe home yet', in: GEAR, text: 'They’re getting braver. Next time a light won’t do. Walls keep them out, too.' },
   dusk: { part: ANY, when: 'Not said for now, because nights are calm. One minute before dusk, after your first dangerous night, on three evenings without a safe home', in: GEAR, text: 'Things get spooky when dark. Build home for safety.' },
   home: { part: ANY, when: 'Not said for now, because nights are calm. Your first home with walls all around and a light inside is done', in: GEAR, text: 'Walls! A light! Nothing spooky gets in here.' },
   chest: { part: ANY, when: 'You put your first things into a storage chest. Not said for now, because raids are paused', in: ALL, text: 'Ooh, treasure! Word gets around in this forest, you know.' },
+  'new.mole': { part: ANY, when: 'The first time you come close to a fence puzzle with a mole. He says it once', in: GEAR, text: 'That tunnel? Mice run right through it. Rude.' },
+  'new.hogs': { part: ANY, when: 'The first time you come close to a fence puzzle with thistlehogs. He says it once', in: GEAR, text: 'Two hogs. Fence them apart and they’ll cry.' },
   'make.gather': { part: ANY, when: 'You ask Wim, and still need things to make something. Pictures of them show below', in: ALL, text: 'For the {thing}, I think we need these:', fills: THING },
   'make.bench': { part: ANY, when: 'You ask Wim, and have everything to make it at a workbench', in: ALL, text: 'You have it all! Go on, make the {thing} at a workbench. Can I watch?', fills: THING },
   'make.hand': { part: ANY, when: 'You ask Wim, and have everything to make it without a workbench', in: GEAR, text: 'You have it all! Look for the {thing} under Recipes in your bag.', fills: THING },
   putBench: { part: ANY, when: 'You ask Wim with a workbench in your bag', in: ALL, text: 'Are you carrying a whole workbench? Put it down somewhere nice.' },
 
+  'warn.hollow': warn('the Mushroom Hollow', 'Purple means trouble. Just so you know.'),
+  'warn.giants': warn('the Giant Trees', 'Big trees. Big teeth under them. After you.'),
+  'warn.brook': warn('the Boulder Brook', 'Some of those rocks fall over. On people. On purpose.'),
+  'warn.birches': warn('the Birch Grove', 'So pretty in there. That’s how they get you.'),
+  'warn.flowers': warn('the Giant Flowers', 'Do you hear buzzing? You will.'),
+  'warn.caps': warn('the Mushroom Forest or the Cap Stacks', 'Everything wobbles in there. Mostly toward you.'),
+  'warn.shelves': warn('the Shelf Stumps', 'Somebody chopped all that down. They’re still in there.'),
+  'warn.puffs': warn('the Puffball Field or the Spinning Floor', 'Things spin in there. Fast. I’d get stronger first. Not that I care.'),
+  'warn.glow': warn('the Glowing Deeps or the Bell Marsh', 'Hold your breath in there. I’m serious. For once.'),
+  'warn.camp': warn('a camp of imps', 'That’s a lot of imps. More than you have hands.'),
+  'warn.down': warn('a field of thistle cubs', 'They look cuddly. They aren’t.'),
+  'warn.honey': warn('Honeywood', 'Sticky in there. And everybody’s grumpy.'),
+  'warn.mist': { part: WARN, when: 'You come close to the mist before the mountain, and don’t have the light of the Wartlock yet', in: GEAR, text: 'Nobody finds their way in that. The Crusty One keeps a light for it. Selfish.' },
   bye: { part: FREE, when: 'You beat the Seamantis. He says it once by himself, and from then on he only keeps you company', in: GEAR, text: 'Wow, you’ve got things under control. Now let’s explore the world!' },
   'now.sew': now('to sew on a patch', 'That patch wants a pocket. Look under Patchwork, in your bag.'),
   'now.dry': now('to connect a patch to your pendant', 'One of your patches is thirsty! It wants to sit beside your pendant.'),
@@ -68,10 +92,15 @@ export const WIM_LINES = {
   'now.stones': now('the stacked stones', 'Somebody stacked stones in the Mushroom Hollow. They never finished. Rude.'),
   'now.coal': now('to wake the Crusty One', 'That coal is still warm. The Crusty One will wake for it.'),
   'now.mountain': now('the puzzle on the mountain', 'There’s a puzzle up on the mountain. I peeked.'),
-  'now.bell': now('to wake the Bellwether', 'Somebody woolly up on the mountain is listening for that bell.'),
+  'now.bell': now('to wake the Tollstorm', 'A thundercloud up on the mountain is listening for that bell.'),
   'now.puzzles': now('the puzzles that are left', 'A few puzzles are still unfinished. Doesn’t that itch?'),
+  'now.market': now('to find the market', 'The market! It’s behind a door in the cliffs, by the giant trees. Come on, come on.'),
   'now.any': { part: FREE, when: 'You click on him, and your goal has no line of its own', in: GEAR, text: '“{goal}.” That’s what it says up there. I’m only the company.', fills: { goal: 'Forge the weapon' } },
   'now.none': now('nothing any more', 'Nothing left to do. We could just look at things.'),
+
+  'market.piece': { part: FREE, when: 'Ondalo gave you the moon piece', in: GEAR, text: 'Oh! I… that reminds me. I think I know where that’s from. That’s from the market. Let’s go!' },
+  'market.door': { part: FREE, when: 'You come close to the moon door in the cliff, and it is still shut', in: GEAR, text: 'Here! It’s a door. It’s missing its moon.' },
+  'market.ruins': { part: FREE, when: 'You come out of the way through the cliffs and see the market', in: GEAR, text: 'Oh… oh no. This is not how I remember it.' },
 
   puzzle1: { part: AFTER, when: 'The first puzzle isn’t solved yet', in: GEAR, text: 'There’s something odd at the end of the dirt path. Someone left it unfinished. Rude.' },
   puzzles: { part: AFTER, when: 'Some fence puzzles aren’t solved yet', in: GEAR, text: 'There’s another puzzle, deeper in the forest. It’s been waiting so long.' },
@@ -79,7 +108,7 @@ export const WIM_LINES = {
   needle: { part: AFTER, when: 'You have the Needle and a patch', in: GEAR, text: 'A Needle! And a patch to go with it. Look under Patchwork in your bag. I love a pocket.' },
   stones: { part: AFTER, when: 'The puzzle of stacked stones comes next', in: GEAR, text: 'Someone crusty sleeps in the Mushroom Hollow, down the stone path. First, somebody stacked stones there and never finished.' },
   coal: { part: AFTER, when: 'You can wake the Crusty One', in: GEAR, text: 'That coal is still warm. The Crusty One will wake for it, in the Mushroom Hollow. I’d bring something sharp.' },
-  mountain: { part: AFTER, when: 'You beat the Crusty One', in: GEAR, text: 'You beat the Crusty One! It looked so surprised. There’s a new path, up to the mountain. Do you think there’s a puzzle? I think there’s a puzzle.' },
+  mountain: { part: AFTER, when: 'You beat the Crusty One', in: GEAR, text: 'You beat the Crusty One! It looked so surprised. Now you have its light, and mist can’t stand that. There’s a new path, up to the mountain. Do you think there’s a puzzle? I think there’s a puzzle.' },
   bell: { part: AFTER, when: 'You have the Sky Bell', in: GEAR, text: 'I know that bell. I think. Somebody up on the mountain has been listening for it.' },
   beatAll: { part: AFTER, when: 'You beat every boss, and puzzles are left', in: GEAR, text: 'All of them! You’re a little frightening, you know. But a few puzzles are still unfinished. Doesn’t that itch?' },
   allDone: { part: AFTER, when: 'Every boss is beaten and every puzzle solved', in: GEAR, text: 'Nothing left to beat, and nothing left to solve. You’ll stay anyway, won’t you?' },
@@ -104,7 +133,7 @@ export const WIM_LINES = {
   'small.armed': { part: OLD, when: 'You have a weapon', in: SMALL, text: 'Ooh, pointy. Someone crusty lives in the Mushroom Hollow, down the stone path. I’d keep that sharp.' },
   'small.done': { part: OLD, when: 'Everything is done', in: SMALL, text: 'You did it all! It’s quiet again. The nice kind. You’ll stay anyway, won’t you?' },
 
-  'how.trail.branch': how('branches', 'Pick them up under trees'), 'how.trail.stone': how('stones', 'Pick them up beside water'),
+  'how.trail.branch': how('branches', 'Pick them up under trees, or split light wood at a workbench'), 'how.trail.stone': how('stones', 'Pick them up beside water'),
   'how.trail.thistle_tuft': how('thistle tufts', 'Beat an imp. Each one drops it'), 'how.trail.glow_gem': how('gem fruit', 'Some lies at the end of the old dirt path. More grows from gem seeds in a planter'),
   'how.reed': how('reeds', 'Pick it along the water in the forest', ALL), 'how.amber': how('amber', 'Break amber rocks with a pickaxe, a bit further out in the forest', ALL),
   'how.glowcap': how('glowcaps', 'Pick one in the Mushroom Hollow', ALL), 'how.moon_moss': how('moon moss', 'Pick it in the Mushroom Hollow', ALL),

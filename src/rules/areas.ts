@@ -19,12 +19,21 @@ import { REGIONS } from './wide-map';
 const COS = 0.7431, SIN = 0.6691; // the camera is turned by 42 degrees
 const length = (x: number, z: number) => Math.sqrt(x * x + z * z);
 type Point = readonly [x: number, z: number];
+const SQUARE = 16; // tiles
 /** Tiles to the nearest of some lines, or 99 far from all of them. */
 function toLines(lines: readonly (readonly Point[])[], pieces = 6) {
   const all = stretches(lines.map(points => along(points, pieces)));
+  // Most of the land has only a few of them close by, so each square of it knows its own.
+  const squares = new Map<number, typeof all>();
+  const around = (i: number, j: number) => {
+    const key = i * 4096 + j;
+    let some = squares.get(key);
+    if (!some) squares.set(key, some = all.filter(s => s.west - 8.1 < (i + 1) * SQUARE && s.east + 8.1 > i * SQUARE && s.north - 8.1 < (j + 1) * SQUARE && s.south + 8.1 > j * SQUARE));
+    return some;
+  };
   return (x: number, z: number) => {
     let near = 99 * 99;
-    for (const { west, east, north, south, pieces } of all) if (x > west - 8.1 && x < east + 8.1 && z > north - 8.1 && z < south + 8.1) for (const one of pieces) { const far = apart(one, x, z); if (far < near) near = far; }
+    for (const { west, east, north, south, pieces } of around(Math.floor(x / SQUARE), Math.floor(z / SQUARE))) if (x > west - 8.1 && x < east + 8.1 && z > north - 8.1 && z < south + 8.1) for (const one of pieces) { const far = apart(one, x, z); if (far < near) near = far; }
     return near > 64 ? 99 : Math.sqrt(near);
   };
 }
@@ -99,7 +108,12 @@ export function withAreas(land: WorldMap, whole = false, winding = false, island
   const old = land.wild!, { size } = land, chunks = size / CHUNK, { boss, arena, mantis } = land;
   const kept = [...REGIONS.map(({ x, z, radius }) => ({ x, z, radius: radius + 8 })), { x: 56, z: 66, radius: 60 }, { ...boss!, radius: 40 }];
   const known = zones(old, size, kept, island ? [...LINKS, ...TO_THE_SEA] : LINKS, west ? WEST_BANKS : []), water = west ? WESTWARD : SOUTHWARD, COURSE = water.course, dirt = toLines(NEW_DIRT), stones = toLines(NEW_STONES), river = winding ? toLines([COURSE], 1) : toLines([RIVER]);
-  const hollow = (x: number, z: number) => Math.max(old.hollow!(x, z), Math.min(1, Math.max(0, (known.purple(x, z) + (noise(x * 0.3, z * 0.3, 73) - 0.5) * 3) / 4 + 0.5)));
+  const newPart = (x: number, z: number) => {
+    const deep = known.purple(x, z);
+    // The noise moves its edge by 1.5 at most, so further out or in than this it changes nothing.
+    return deep < -3.6 ? 0 : deep > 3.6 ? 1 : Math.min(1, Math.max(0, (deep + (noise(x * 0.3, z * 0.3, 73) - 0.5) * 3) / 4 + 0.5));
+  };
+  const hollow = (x: number, z: number) => Math.max(old.hollow!(x, z), newPart(x, z));
 
   const over = west ? highBridges(WESTWARD, (x, z) => Math.min(dirt(x, z), old.path(x, z), stones(x, z)), (x, z) => Math.min(length(x - BROKEN[0], z - BROKEN[1]), old.shore(x, z) + 5)) : winding ? crossings((x, z) => Math.min(dirt(x, z), length(x - BROKEN[0], z - BROKEN[1])), size) : [], fords: readonly Point[] = winding ? over.filter(c => c.kind === 'ford').map(c => [c.x, c.z]) : FORDS, bridges = over.filter(c => c.kind === 'bridge');
   const fresh = (x: number, z: number) => {

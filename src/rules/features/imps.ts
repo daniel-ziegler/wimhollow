@@ -217,6 +217,14 @@ export class Imps {
     return best;
   }
 
+  /** It goes for someone who didn't hit it. Returns whether that is news to it. */
+  rouse(imp: Imp, player: Player): boolean {
+    if (imp.target !== null || !this.canFight(imp, player) || !FREE.has(imp.state)) return false;
+    imp.target = player.id; imp.returning = false; imp.provoked = this.adventure.now;
+    if (imp.state === 'idle') this.set(imp, 'chase');
+    return true;
+  }
+
   /** Someone hit it. `angle` is the way it is pushed. */
   strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean }, far = false) {
     const own = kindOf(imp), blow = { ...hit, far };
@@ -433,7 +441,7 @@ export class Imps {
     const to = (at: { x: number; z: number }) => Math.atan2(at.x - imp.x, at.z - imp.z);
     const goal = imp.orders?.goal ?? null;
     // Where the world is wide, an imp also goes for whoever walks right into it.
-    const { sight: sees, lose } = this.ranges(imp), sight = sees || (imp.kind === 'imp' && this.adventure.land.map.places ? BUMPS : 0);
+    const { sight: sees, lose } = this.ranges(imp), sight = sees || ((imp.kind === 'imp' || imp.kind === 'netter') && this.adventure.land.map.places ? BUMPS : 0);
     if (sight && imp.target === null && (imp.state === 'idle' || imp.state === 'chase')) {
       imp.target = this.prey(imp, sight)?.id ?? null;
       if (imp.target !== null && imp.state === 'idle') this.set(imp, 'chase');

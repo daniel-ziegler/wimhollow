@@ -1,5 +1,5 @@
 // The numbers of an item, in worlds with gear: a small table for the tooltip, the bag's recipes and the workbench, and how it compares to what you wear.
-// What you wear shows what it really does, with everything that is attached to it (numbers.ts). Every number comes from the rules, so nothing here gets old. What a number can't say is in tips.ts.
+// What you wear shows what it really does, with everything that is attached to it (numbers.ts). Every number comes from the rules, so nothing here gets old. What a number can't say is in item-effects.ts.
 import { DASH } from '../../rules/config';
 import { cropFrom, cropInfo } from '../../rules/crops';
 import { CLOVER, TRAIL } from '../../rules/features/boots';
@@ -8,7 +8,7 @@ import { WEAPONS, isWeapon, type Weapon } from '../../rules/features/combat';
 import { LIFE, LIGHTNING, THROW } from '../../rules/features/elements';
 import { GLOW } from '../../rules/features/glow';
 import { GRUDGE, TAUNT } from '../../rules/features/grudges';
-import { BALM, livens, mendsWith, staffOf } from '../../rules/features/healing';
+import { BALM, livens, staffOf } from '../../rules/features/healing';
 import { HEART_KINDS } from '../../rules/features/health';
 import { KNIVES } from '../../rules/features/offhands';
 import { givesOf, GUARD, lessBy } from '../../rules/features/shield';
@@ -16,6 +16,9 @@ import { ENERGIES, holdsOf } from '../../rules/spirit';
 import { energyIn, isPast, isQuiver, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
 import { numbersOf, plain } from './numbers';
 import { aboutRight, rightKnown } from './right-known';
+import { RATE } from './rate';
+import { rangesOf } from './item-effects';
+import { comboStrip } from './effect';
 
 /** One line of the table. much: for comparing. less: the smaller one is better. */
 export interface Stat { name: string; value: string; much?: number; less?: true }
@@ -33,7 +36,7 @@ const mark = (text: string, now: number, was: number | undefined, less = false) 
 const list = (all: readonly number[], was: readonly number[] = []) => all.map((n, i) => mark(String(n), n, was[i])).join(', ');
 const health = (much: number): Stat => ({ name: HEALTH, value: `+${much}`, much });
 /** What a shield gives as long as it is worn. */
-const worn = (item: ItemId): Stat[] => { const gives = givesOf(item); return [health(gives.health), { name: 'Armor', value: `+${gives.armor} <small>(hits deal ${percent(lessBy(gives.armor))} less damage)</small>`, much: gives.armor }]; };
+const worn = (item: ItemId): Stat[] => { const gives = givesOf(item); return [health(gives.health), { name: 'Armor', value: `+${gives.armor} <small>(−${percent(lessBy(gives.armor))} damage)</small>`, much: gives.armor }]; };
 
 /** The table of one piece as `piece` has it. */
 function gear(piece: SlotBuild): Stat[] {
@@ -45,24 +48,25 @@ function gear(piece: SlotBuild): Stat[] {
   /** The Balm Leaf works in its own moments, so it has a line of its own. */
   const balm = (when: string): Stat[] => (n.balm ? [{ name: n.heals ? '' : HEALING, value: `<b class="better">${n.balm}</b> ${when}` }] : []);
   if (isWeapon(item)) {
-    const { reach, arc, ahead, line, hearts, moves }: Weapon = WEAPONS[item], last = moves.at(-1)!, staff = staffOf(item) !== null, heals = n.heals ?? [], a = (much: number, ms = n.time!) => much / ms * 1000;
+    const { hearts }: Weapon = WEAPONS[item], heals = n.heals ?? [], a = (much: number, ms = n.time!) => much / ms * 1000;
     /** A combo's hits, and what they come to in a second, which is what is compared. */
-    const combo = (name: string, value: string, much: number, before: number): Stat => ({ name, value: `${value} <small>(${mark(`${Math.round(much)} a second`, much, before)})</small>`, much: Math.round(much) });
+    const combo = (name: string, value: string, much: number, before: number): Stat => ({ name, value: `${value} <small>(${mark(`${Math.round(much)} per second`, much, before)})</small>`, much: Math.round(much) });
     // What comes bit by bit doesn't add up from one combo to the next, and stolen life has its limit.
     const healed = a(sum(heals) - (n.grows ?? 0) - (n.stolen ?? 0)) + (n.grows ? Math.min(a(n.grows), 1000 / LIFE.every) : 0) + (n.stolen ? Math.min(a(n.stolen), LIFE.steal.most * piece.efficacy) : 0), once = heals.slice(0, -1).every(h => !h);
-    const reaches = item === 'willow_bow' ? `the first enemy, up to ${long(reach)} away` : item === 'ramhorn_bow' ? `the first enemy, up to ${long(reach)} away, then everyone up to ${long(last.reach!)}` : item === 'cloud_staff' ? `everyone in its way, ${long(reach)} ahead, then ${long(last.reach!)}` : item === 'bellringer' ? `all around, ${long(reach)}, then further ahead` : line ? `everyone in a line, ${long(reach)} ahead` : staff ? `one ${mendsWith(piece) ? 'friend or enemy' : 'enemy'}, ${long(reach)} away` : ahead ? `all in a circle ${long(reach * 2)} wide` : (last.arc ?? arc) >= Math.PI ? `${long(reach)}, then all around` : `${long(reach)} in front of you`;
+    // How far each hit goes, with the Finisher by itself where it goes further or less far than all the others.
+    const far = rangesOf(item, bigger).map(round), others = far.length > 1 ? far.slice(0, -1) : far, end = far.at(-1)!, tiles = (much: number) => mark(String(much), bigger, 1), least = Math.min(...others), most = Math.max(...others);
     return [
-      combo(DAMAGE, list(n.deals!, was.deals), a(sum(n.deals!)), a(sum(was.deals!), was.time)), ...jumps,
-      ...(n.heals ? [combo(HEALING, once ? `${list(heals.slice(-1), was.heals?.slice(-1))} with the last hit` : list(heals, was.heals), healed, a(sum(was.heals ?? []), was.time))] : []), ...balm(`every ${seconds(BALM.wait)}`),
-      { name: REACH, value: reaches }, ...(piece.quicker === 1 ? [] : [{ name: 'Speed', value: mark(`${piece.quicker > 1 ? '+' : '−'}${percent(Math.abs(piece.quicker - 1))}`, piece.quicker, 1) }]),
+      { name: DAMAGE, value: `${mark(String(Math.round(a(sum(n.deals!)))), a(sum(n.deals!)), a(sum(was.deals!), was.time))} per second`, much: Math.round(a(sum(n.deals!))) }, ...jumps,
+      ...(n.heals ? [combo(HEALING, once ? `${list(heals.slice(-1), was.heals?.slice(-1))} on the Finisher` : list(heals, was.heals), healed, a(sum(was.heals ?? []), was.time))] : []), ...balm(`every ${seconds(BALM.wait)}`),
+      { name: REACH, value: `${least === most ? tiles(most) : `${tiles(least)} to ${tiles(most)}`}${others.includes(end) ? '' : `, Finisher ${tiles(end)}`} tiles` }, ...(piece.quicker === 1 ? [] : [{ name: 'Speed', value: mark(`${piece.quicker > 1 ? '+' : '−'}${percent(Math.abs(piece.quicker - 1))}`, piece.quicker, 1) }]),
       ...(livens(piece) ? [glow] : []), ...(hearts ? [health(hearts * HEART_KINDS[0].adds)] : []),
-      ...(isShield(item) ? [...worn(item), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, { name: 'Perfect Block’s cooldown', value: seconds(GUARD.wait / piece.quicker) }] : []),
+      ...(isShield(item) ? [...worn(item), { name: 'Perfect Block’s cooldown', value: seconds(GUARD.wait / piece.quicker) }] : []),
     ];
   }
   const { pace = 1 } = itemInfo(item).dash ?? {};
   const dash = (): Stat[] => [{ name: 'Dash', value: `${tiles(sum(DASH.steps))}${n.charges! > was.charges! ? `, <b class="better">${n.charges} in a row</b>` : ''}` }, cooldown(), ...(pace > 1 ? [{ name: 'Movement speed', value: `+${percent(pace - 1)}`, much: pace }] : [])];
   const energy = energyIn(item);
-  if (energy) { const { fights, calm } = ENERGIES[energy], most = holdsOf(energy, piece.holds), flow = (much: number) => `${mark(`${round(much * piece.quicker)}`, piece.quicker, 1)} a second`; return [{ name: 'Energy', value: `${most}`, much: most }, { name: 'In a fight', value: `+${flow(fights)}`, much: fights * piece.quicker }, { name: 'Out of one', value: `+${flow(calm)}`, much: calm * piece.quicker }]; }
+  if (energy) { const { fights, calm } = ENERGIES[energy], most = holdsOf(energy, piece.holds), flow = (much: number) => `${mark(`${round(much * piece.quicker)}`, piece.quicker, 1)} per second`; return [{ name: 'Energy', value: `${most}`, much: most }, { name: 'In Combat', value: `+${flow(fights)}`, much: fights * piece.quicker }, { name: 'Out of Combat', value: `+${flow(calm)}`, much: calm * piece.quicker }]; }
   switch (item as ItemId) {
     case 'acorn_shield': return [...worn(item), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, cooldown('Perfect Block’s cooldown'),
       { name: 'Perfect Block hits', value: `${list(n.deals!, was.deals)}, within ${long(GUARD.reach)}` }, ...jumps, ...healing(' each, on a Perfect Block'), ...balm(`${n.heals ? 'around you' : 'around you, on a Perfect Block'}`),
@@ -82,14 +86,27 @@ function seed(item: ItemId): Stat[] {
 /** piece: with what is attached to it. Without one, the item by itself. */
 export const statsOf = (item: ItemId, piece: SlotBuild = plain(item)): Stat[] => (isQuiver(item) ? [] : itemInfo(item).wear ? gear(piece) : seed(item));
 
+/** A main hand's combo with what each hit deals. With a Spinning Top it has several Finishers. */
+export function stripOf(piece: SlotBuild): string {
+  const { deals } = numbersOf(piece);
+  return isWeapon(piece.item) && deals ? comboStrip(deals, (staffOf(piece.item)?.pulses ?? WEAPONS[piece.item].moves).length - 1) : '';
+}
+
 // ---- what this person has ----
 let who: () => { worn: Worn; recipes: ReadonlySet<RecipeId>; bag: Readonly<Items>; intro?: boolean } | null = () => null;
 export const statsFor = (person: typeof who) => { who = person; };
 let made: () => Build | null = () => null;
 /** What the board makes of what this person wears. */
 export const statsWith = (build: typeof made) => { made = build; };
+RATE.bends = () => made()?.bends ?? [];
+RATE.of = () => {
+  const weapon = who()?.worn.weapon;
+  if (!weapon) return null;
+  const { deals, time } = numbersOf(pieceNow(weapon) ?? plain(weapon));
+  return deals && time ? sum(deals) / time * 1000 : null;
+};
 /** What they wear in this item's place, with everything attached to it. */
-const pieceNow = (item: ItemId): SlotBuild | null => { const { wear } = itemInfo(item), piece = wear ? made()?.slots[wear] : null; return piece?.item === item ? piece : null; };
+export const pieceNow = (item: ItemId): SlotBuild | null => { const { wear } = itemInfo(item), piece = wear ? made()?.slots[wear] : null; return piece?.item === item ? piece : null; };
 const changed = (piece: SlotBuild | null) => !!piece && JSON.stringify(numbersOf(piece)) !== JSON.stringify(numbersOf(plain(piece.item)));
 /** Whether you have a needle. Without one, nothing says a word about the board. */
 export const sews = () => (who()?.bag.needle ?? 0) > 0;

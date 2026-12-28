@@ -67,6 +67,11 @@ export function hasLookedAt(adventure: Adventure, player: Player, recipes: reado
 }
 /** Only for pages made for trying: the bar holds no places for what is gone. */
 export function emptyBar(adventure: Adventure, player: Player) { const kept = read(adventure, player); if (kept) write(adventure, player, { ...kept, bar: EMPTY_BAR, part: [] }); }
+/** Only for the stages of ?stages: the bar as if they had picked everything up one after another, `first` before the rest. */
+export function fillBar(adventure: Adventure, player: Player, first: Readonly<Items>) {
+  const bag = adventure.bag(player), slots = settled(adventure, bag, settled(adventure, first, NO_SLOTS, {}), first);
+  write(adventure, player, { ...(read(adventure, player) ?? NOTHING_YET(adventure)), bar: slots.bar, part: slots.part, taken: true });
+}
 /** Someone took something off the ground, so they know how. */
 export function hasTaken(adventure: Adventure, player: Player) {
   const kept = read(adventure, player) ?? NOTHING_YET(adventure);

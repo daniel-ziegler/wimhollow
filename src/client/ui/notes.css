@@ -7,6 +7,12 @@
 #note button { min-height: 2.75rem; font-size: .9rem; }
 #note button.quiet { background: rgb(255 248 228 / .14); color: inherit; }
 #note button[aria-pressed="true"] { background: #f0634a; color: #fff; }
+/* Plain to see while the microphone is on. */
+#note.listening { box-shadow: 0 0 0 .2rem #f0634a, 0 .4rem 1.6rem rgb(0 0 0 / .35); }
+#note.listening .answers p { font-weight: 800; }
+#note.listening .answers p::before { content: ''; display: inline-block; width: .7rem; height: .7rem; margin-right: .45rem; border-radius: 50%; background: #f0634a; animation: note-hears 1.1s ease-in-out infinite; }
+@keyframes note-hears { 50% { opacity: .35; transform: scale(.75); } }
+@media (prefers-reduced-motion: reduce) { #note.listening .answers p::before { animation: none; } }
 #note .lock { display: contents; }
 #note input { font-size: .9rem; }
 @media (max-width: 480px), (max-height: 480px) { #note { bottom: auto; top: max(.6rem, env(safe-area-inset-top)); } #note img { width: 5rem; } #note .answers p { flex-basis: 100%; } }
@@ -55,3 +61,8 @@
 /* It stands under the left side of the pages for trying things, not on it. */
 @media (min-width: 741px) and (max-width: 1250px) { #side .feel-side.left { max-height: calc(100dvh - 17.8rem); } }
 @media (pointer: coarse) { #write-note { width: 2.5rem; height: 2.5rem; } }
+/* On a phone an open bag or workbench fills the screen. The button then sits in the corner of its frame, where it covers no words, and a finger can still hit it beside its edge. */
+@media (pointer: coarse) and (max-width: 520px), (pointer: coarse) and (max-height: 500px) {
+  body:has(:is(#bag, #bench):not([hidden])) #write-note { left: max(.15rem, env(safe-area-inset-left)); bottom: max(.15rem, env(safe-area-inset-bottom)); width: 2rem; min-height: 2rem; height: 2rem; opacity: 1; }
+  body:has(:is(#bag, #bench):not([hidden])) #write-note::after { content: ""; position: absolute; inset: -.5rem -.5rem -.2rem -.2rem; }
+}

@@ -23,13 +23,19 @@ const LIGHT: readonly (readonly [GuideStep, number])[] = [
 const PACE = 7, HOME = 10;
 /** The new day at the end: the light goes on to the middle of dawn, and stays about there for so long. */
 const DAWN = ROUND_MS + middleOf('dawn'), RESTS = 40 * SECOND;
+/** How long the night after the Seamantis lasts for whoever sews no patch on. Nobody has to, so morning comes without it too. */
+const NIGHT = 180 * SECOND;
 
 export class StoryLight {
   private at: number | null = null;
   private last: GuideStep | null = null;
   private rested = 0;
-  /** step: where the group is, or null where the light follows the clock. */
-  frame(step: GuideStep | null, elapsedMs: number) {
+  /** How long this night has lasted. */
+  private slept = 0;
+  /** now: where the group is, or null where the light follows the clock. */
+  frame(now: GuideStep | null, elapsedMs: number) {
+    this.slept = now === 'sew' ? this.slept + elapsedMs : 0;
+    const step = this.slept > NIGHT ? 'done' : now;
     const before = this.last;
     this.last = step;
     if (step === null || (step === 'done' && this.at === null)) { this.at = null; this.rested = 0; tellTime(null); return; }

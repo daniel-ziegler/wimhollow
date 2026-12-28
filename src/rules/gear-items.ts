@@ -18,7 +18,7 @@ export const DISH_ITEMS = {
   lantern_soup: { name: 'Lantern Soup', group: 'plants' },
   wartlock_stew: { name: 'Wartlock Stew', group: 'plants' },
   silk_soup: { name: 'Silk Swirl Soup', group: 'plants' },
-  cloud_pudding: { name: 'Bellwether Pudding', group: 'plants' },
+  cloud_pudding: { name: 'Tollstorm Pudding', group: 'plants' },
 } as const satisfies Record<string, ItemInfo>;
 
 /** Never rename an id, because saved bags hold it. */
@@ -129,6 +129,8 @@ export const GEAR_ITEMS = {
   /** What Ondalo trades, see features/trader.ts. The backpack makes room in the bag for as long as someone has it (spacesIn in items.ts). */
   homeward_button: { name: 'Homeward Button', group: 'tools', own: true },
   deeper_backpack: { name: 'Deeper Backpack', group: 'tools', own: true },
+  /** A gift from Ondalo. It opens the door to the ruined market, see features/market.ts. */
+  moon_piece: { name: 'Moon Piece', group: 'tools', own: true },
   dewberry_seed: { name: 'Dewberry seed', group: 'plants', use: 'Plant' },
   bellsquash_seed: { name: 'Bellsquash seed', group: 'plants', use: 'Plant' },
   moonmorel_seed: { name: 'Moonmorel spore', group: 'plants', use: 'Plant' },
@@ -186,6 +188,19 @@ export const GEAR_ITEMS = {
   cloud_wool: { name: 'Cloud wool', group: 'materials' },
   horn_chip: { name: 'Horn chip', group: 'materials' },
   iron_nugget: { name: 'Iron nugget', group: 'materials' },
+  // The rarer second drop of each kind of enemy, and what a boss gives whoever beats it again. See features/drops.ts.
+  imp_thorn: { name: 'Imp’s thorn', group: 'materials' },
+  golden_mane: { name: 'Golden mane', group: 'materials' },
+  royal_honey: { name: 'Royal honey', group: 'materials' },
+  steady_stone: { name: 'Unshakable stone', group: 'materials' },
+  whirl_eye: { name: 'Eye of the whirl', group: 'materials' },
+  whole_bell: { name: 'Whole bell', group: 'materials' },
+  golden_fleece: { name: 'Golden fleece', group: 'materials' },
+  whole_horn: { name: 'Whole horn', group: 'materials' },
+  mountain_heart: { name: 'Heart of the mountain', group: 'materials' },
+  golden_wart: { name: 'Golden wart', group: 'materials' },
+  shear_blade: { name: 'Shear blade', group: 'materials' },
+  golden_clapper: { name: 'Golden clapper', group: 'materials' },
   // Mined out of rocks, see rules/mining.ts. The rare ones are for strong gear, the extremely rare ones for very strong recipes, which don't exist yet.
   dawnsilver: { name: 'Silver', group: 'materials' },
   star_iron: { name: 'Chunk of star iron', group: 'gems' },
@@ -218,6 +233,8 @@ export type GearItemId = keyof typeof GEAR_ITEMS;
  * Never rename an id, because saves hold it. The Forked Twig, Acorn Rattle and Bluebell have no recipe: people win those.
  */
 export const GEAR_RECIPES = {
+  // For whoever has cut trees and is short of branches: in the playtest somebody had logs and couldn't make their first sword.
+  branch: { makes: 'branch', needs: { birch_wood: 1 }, gives: 3 },
   planter: { makes: 'planter', needs: { branch: 4, stone: 2 } },
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },

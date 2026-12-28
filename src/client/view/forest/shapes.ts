@@ -19,6 +19,12 @@ export type Blob = readonly [x: number, y: number, z: number, radius: number];
 export const LOW_LEAF = -1, CORE = 1.9;
 const BLOSSOM = -2, HEART = 1, BARK = 2.2, LINE = 3, BARK_LINE = 3.1, STONE = 1.7, STONE_LINE = 3.5;
 export const LEAF = 0, WOOD = 2;
+/** Whether a finished shape is nothing but leaves, wood in one color and what is behind them, without bark, rock or ink lines. */
+export function isLeafy(shape: THREE.BufferGeometry) {
+  const at = shape.getAttribute('aAt');
+  for (let i = 0; i < at.count; i++) { const part = at.getW(i); if (part > WOOD + 0.01 || Math.abs(part - STONE) < 0.1) return false; }
+  return true;
+}
 const cell = (name: Stamp) => { const i = STAMPS.indexOf(name); return [i % ACROSS, Math.floor(i / ACROSS)] as const; };
 
 export class Builder {
