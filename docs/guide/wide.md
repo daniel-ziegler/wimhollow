@@ -55,7 +55,7 @@ Read this before you change anything in the world `wide`, which everyone plays i
 - **No hedges**, and every puzzle can be solved from the start.
 - **Whoever goes to the Seamantis too early** without a sword in the group can't wake or hurt her (`canWake`), and the text at her silk hints at it.
 - The first imps come only once the group has a sword (`WIDE.calm` in `dens.ts`), and bite half as hard (`FIRST_BITES` in `combat.ts`). Whoever loses to them or to the Seamantis wakes up on the path close by (`onTheWay` in `revive.ts`).
-- Recipe cards wait until a fight is over (`bag.ts`).
+- Recipe cards and all else that pops up wait until a fight is over (`client/ui/moments.ts`).
 - To try one step: `WORLD=wide SHOW=trail-mantis npm run try`, with any name from `INTRO_STEPS`.
 
 **Puzzles get harder with the distance from the start.** Tobias asked for rings, and for nothing really hard until pretty far out. Where each lies is `WIDE_GARDENS` and `WIDE_CAIRNS` in `rules/wide-map.ts`, in tiles from where people arrive:

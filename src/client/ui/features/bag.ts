@@ -7,12 +7,13 @@ import { isFood } from '../../../rules/food';
 import { healthOf, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown, contents } from '../../../rules/features/storage';
 import { USE_REACH } from '../../../rules/config';
-import { GROUPS, holds, isItemId, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, spacesIn, spacesUsed, bestTool, toolSlotOf, heldIn, type Group, type ItemId, type RecipeId, type WearSlot } from '../../../rules/items';
+import { GROUPS, holds, isItemId, isKeepsake, isLoose, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, spacesIn, spacesUsed, bestTool, toolSlotOf, heldIn, type Group, type ItemId, type RecipeId, type WearSlot } from '../../../rules/items';
 import { Gift } from '../gift';
 import { Leaves, star } from '../leaves';
 import { inOrder, onShelves } from '../recipe-order';
 import { isPatch, kindOf } from '../kinds';
 import { looksNow, overlay, picture, SATCHEL, showKinds } from '../pictures';
+import { WHAT_NOW, moments } from '../moments';
 import { RecipeCard, sign, spray } from '../recipe-card';
 import { isArriving } from '../../arriving';
 import { chestPage, chestWindow, shelvesOf } from './chest-window';
@@ -81,8 +82,12 @@ const CALL_MS = 4000;
 const TIP_MS = 2800, TIP_IN_FIGHT_MS = 1500;
 /** How far a press moves before it is a drag, in pixels. */
 const DRAG = 7;
-/** How long a chest gets to open before the card of its recipe comes up, and how long after closing something else, in milliseconds. */
-const CARD_AFTER_MS = 1100, CARD_NEXT_MS = 350;
+/** Milliseconds: how long a chest gets to open before what was in it is said, how long after closing something else, and for how long after a puzzle whatever comes is from it. */
+const SAID_AFTER_MS = 1100, SAID_NEXT_MS = 350, FROM_PUZZLE_MS = 1000;
+/** Milliseconds until someone has surely read the big card of recipes. */
+const READ_MS = 1500;
+/** With more rows than this, the rest is only counted. */
+const MOST_ROWS = 4;
 /** How long Wim's warning stays in an open chest, in milliseconds. */
 const WARNS_MS = 12_000;
 const HALO = `<svg class="halo" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(16, 98, 80)}" fill="#ffdf86" stroke="#1d1830" stroke-width="2.5" stroke-linejoin="round"/><polygon points="${star(16, 84, 69)}" fill="#fff3c0"/></svg>`;
@@ -170,16 +175,70 @@ export const bag: StartScreen = app => {
   // ---- new recipes ----
   /** The recipes you have looked at in the bag. null until the rules said which. */
   let old: ReadonlySet<RecipeId> | null = null;
-  /** Every recipe that was known when this was last drawn, and the ones whose card still has to come up. */
-  let known = new Set<RecipeId>(), cards: RecipeId[] = [], cardAt = 0;
-  const leaves = new Leaves(), card = new RecipeCard(leaves, satchel, () => { satchel.classList.add('landed'); cardAt = performance.now() + CARD_NEXT_MS; draw(); });
-  /** Things you were just given, which are shown before any card. */
-  let gifts: ItemId[] = [], landed: ItemId | null = null;
+  /** Every recipe that was known when this was last drawn. */
+  let known = new Set<RecipeId>();
+  /** What still has to be said (moments.ts). mine: it is yours to celebrate, or null while nobody knows whose it is. by: who solved the puzzle that it came from. */
+  let news: { recipe?: RecipeId; item?: ItemId; now?: string; mine: boolean | null; by?: number }[] = [], sayAt = 0;
+  /** The last puzzle that was solved: by whom, whether you were at it too, and until when what comes is from it. */
+  let solved: { by: number; mine: boolean; until: number } | null = null;
+  let landed: ItemId | null = null;
   const slotOf = (item: ItemId) => (item === made ? hotbar.querySelector('.fresh') : bar.includes(item) ? hotbar.querySelector(`[data-slot="${bar.indexOf(item)}"]`) : toolOf(item) ? worn.querySelector(`[data-tool="${toolOf(item)}"]`) : null);
-  const gift = new Gift(leaves, item => slotOf(item) ?? satchel, item => { landed = item; cardAt = performance.now() + CARD_NEXT_MS; draw(); if (item === made && hand === FRESH) peek(); });
-  /** Whether an item's slot still looks empty, because the item is on its way there. */
-  const comes = (item: ItemId) => !open && (gift.item === item || gifts.includes(item)) && count(item) === 1;
+  const leaves = new Leaves();
+  /** Only for whoever solved the puzzle: what it gave, shown big one after the other, and then one big card with its recipes. bigAt: not before then. */
+  let gifts: ItemId[] = [], cards: RecipeId[] = [], onCard: RecipeId[] = [], cardSince = 0, bigAt = 0;
+  const next = () => { bigAt = performance.now() + SAID_NEXT_MS; draw(); };
+  const gift = new Gift(leaves, item => slotOf(item) ?? satchel, item => { landed = item; next(); if (item === made && hand === FRESH) peek(); });
+  const card = new RecipeCard(leaves, satchel, () => { satchel.classList.add('landed'); next(); });
   hud.append(gift.element, card.element, leaves.front);
+  /** Whether an item's slot still looks empty, because the item is on its way there. In a fight it is there at once. */
+  const comes = (item: ItemId) => !open && count(item) === 1 && !inFight() && (gift.item === item || gifts.includes(item) || news.some(n => n.item === item && n.mine && n.by !== undefined));
+  /** What is still to come or to be seen of the big ones. */
+  const isBig = () => gifts.length > 0 || cards.length > 0 || gift.item !== null || card.open;
+  const comesFrom = () => (solved && performance.now() < solved.until ? { by: solved.by, mine: solved.mine } : null);
+  const hear = (what: { recipe: RecipeId } | { item: ItemId; now?: string }, after: number) => { news.push({ mine: 'item' in what ? true : null, ...what, ...comesFrom() }); sayAt = performance.now() + after; };
+  moments.got = (item, now) => {
+    const same = news.find(n => n.item === item);
+    if (same) same.now = now; else hear({ item, now }, SAID_AFTER_MS);
+  };
+  /** What your own puzzle gave comes up big. All else that waits becomes one small moment for what is yours, and one for what others did. */
+  function sayAll() {
+    const all = news.splice(0), given = all.some(n => n.item && n.mine), alone = game.people.size < 2;
+    const isMine = (n: (typeof all)[number]) => n.mine ?? (given || alone), isOwnPuzzle = (n: (typeof all)[number]) => n.by !== undefined && isMine(n), mine = all.filter(n => isMine(n) && !isOwnPuzzle(n)), others = all.filter(n => !isMine(n));
+    const itemOf = (n: (typeof all)[number]) => n.item ?? RECIPES[n.recipe!].makes, nameOf = (n: (typeof all)[number]) => ITEMS[itemOf(n)].name;
+    for (const n of all.filter(isOwnPuzzle)) if (n.item) gifts.push(n.item); else cards.push(n.recipe!);
+    const tell = (some: typeof all, title: string, text?: string, begins?: () => void) => {
+      const rows = [...some.filter(n => n.item), ...some.filter(n => n.recipe)], more = rows.length - MOST_ROWS;
+      moments.tell({
+        title, begins,
+        rows: rows.slice(0, more > 0 ? MOST_ROWS - 1 : MOST_ROWS).map(n => ({ picture: picture(itemOf(n)), name: nameOf(n), text: n.item ? n.now ?? WHAT_NOW[n.item] : text })),
+        after: more > 0 ? `and ${more + 1} more` : undefined,
+      });
+    };
+    if (mine.length) {
+      const items = mine.filter(n => n.item), recipes = mine.filter(n => n.recipe);
+      tell(mine, !recipes.length ? 'You got' : recipes.length > 1 ? 'New recipes!' : 'New recipe!', items.length ? 'New recipe' : undefined, () => {
+        if (recipes.length) satchel.classList.add('landed');
+        landed = items[0]?.item ?? null; draw();
+        if (landed !== null && landed === made && hand === FRESH) peek();
+      });
+    }
+    if (others.length) {
+      const who = [...new Set(others.flatMap(n => n.by ?? []))];
+      tell(others, who.length > 1 ? 'Friends solved puzzles!' : who.length ? `${game.people.get(who[0]!)?.name ?? 'Someone'} solved a puzzle!` : others.length > 1 ? 'New recipes!' : 'New recipe!', who.length ? 'New recipe' : undefined);
+    }
+  }
+  /** The big ones wait for the end of a fight too, and go when one begins. A card that nobody had time to read comes again after it. */
+  function frameBig(now: number, covered: boolean) {
+    if (!isBig()) return;
+    if (covered || moments.inFight(game, now)) {
+      bigAt = Math.max(bigAt, now + SAID_NEXT_MS);
+      if (gift.item !== null) { gift.hide(); draw(); }
+      if (card.open) { if (now - cardSince < READ_MS) cards.unshift(...onCard); card.hide(); }
+    } else if (!card.open && gift.item === null && now >= bigAt) {
+      if (gifts.length) gift.show(gifts.shift()!);
+      else { onCard = cards.splice(0, game.gear ? 6 : 1); cardSince = now; card.show(onCard); }
+    }
+  }
   // It watches everything with a `data-tip` on the whole screen, not only the bag.
   showKinds(game.gear);
   statsFor(() => game);
@@ -194,14 +253,12 @@ export const bag: StartScreen = app => {
   /** Shows for a moment what you just took in hand, the first time you do. */
   const peeked = new Set<ItemId>();
   const peek = () => { const item = inSlot(hand); if (!item || peeked.has(item)) return; if (!open && hand !== null && !busy()) { peeked.add(item); tip?.peek(hotbar.querySelector(`[data-slot="${hand}"]`), inFight() ? TIP_IN_FIGHT_MS : TIP_MS); } };
-  /** Not the ones whose card is still to come. */
-  const fresh = () => (old ? [...game.recipes].filter(id => !old!.has(id) && !cards.includes(id)) : []);
+  const fresh = () => (old ? [...game.recipes].filter(id => !old!.has(id)) : []);
   /** Whether something else fills the screen. */
   const busy = () => open || document.body.matches('.at-garden:not(.between-stones), .reading') || document.querySelector('#bench:not([hidden]), #reward:not([hidden])') !== null;
   const markOld = (recipes: RecipeId[]) => { old = new Set([...(old ?? []), ...recipes]); app.ask('bag', { old: recipes }); };
   handOver.fresh = () => fresh().filter(id => !byHand(game.gear, id));
   handOver.looked = recipes => { if (recipes.length) { markOld(recipes); draw(); } };
-  const bringUp = (id: RecipeId, after: number) => { cards.push(id); cardAt = performance.now() + after; };
   if (DEV) {
     const again = document.createElement('button');
     let turn = 0;
@@ -210,10 +267,10 @@ export const bag: StartScreen = app => {
     again.addEventListener('click', () => {
       const all = recipesOf(game.gear), id = all[turn++ % all.length]!;
       again.blur();
-      if (card.open || cards.length) return;
+      if (news.length || isBig() || !moments.empty) return;
       if (!game.recipes.has(id)) { app.ask('testing', { learn: id }); return; }
       old = new Set([...(old ?? [])].filter(other => other !== id));
-      bringUp(id, 0); draw();
+      hear({ recipe: id }, 0); draw();
     });
     side().append(again);
   }
@@ -272,13 +329,13 @@ export const bag: StartScreen = app => {
   }
   const call = (item: ItemId, i: number) => `<span class="call" style="--at: ${i === FRESH ? 88 : 8 + i * 10.5}%"><kbd>${(i + 1) % 10}</kbd>${itemInfo(item).use} your ${ITEMS[item].name.toLowerCase()}${needsPlanter(item, game.gear) ? ' in a planter' : ''}!</span>`;
   const slots = () => { calls = calling(); return `<div class="strap">${bar.map((kept, i) => {
-    const n = stackIn(i)?.count ?? 0, item = kept && n && !comes(kept) ? kept : null, is = [!open && hand === i && 'on', picked && 'open-to', picked?.from === i && 'picked', item && landed === item && 'landed', calls === i && 'calls'].filter(Boolean).join(' ');
+    const n = stackIn(i)?.count ?? 0, item = kept && n && !comes(kept) ? kept : null, is = [!open && hand === i && 'on', picked && !(isKeepsake(picked.item) && !picked.chest) && 'open-to', picked?.from === i && 'picked', item && landed === item && 'landed', calls === i && 'calls'].filter(Boolean).join(' ');
     return `<button type="button" class="slot ${is}" data-at="slot-${i}" data-slot="${i}" ${item ? `data-tip="${item}"` : ''} aria-label="${i + 1}: ${item ? `${ITEMS[item].name}, ${n}` : 'empty'}" ${open ? '' : `aria-pressed="${hand === i}"`}><kbd>${i + 1}</kbd>${item ? `${picture(item)}<b class="count">${n}</b>` : ''}${item && calls === i ? call(item, i) : ''}</button>`;
   }).join('')}</div>`; };
   /** The slot for what is new. It is only there while it holds something, and empty for as long as that is still flying in. */
   const freshSlot = () => {
     if (!made) return '';
-    const item = made && !comes(made) ? made : null, n = stackIn(FRESH)?.count ?? 0, calls = calling() === FRESH, is = [item ? 'has' : 'bare', !open && hand === FRESH && 'on', picked?.from === FRESH && 'picked', item && landed === item && 'landed', calls && 'calls'].filter(Boolean).join(' ');
+    const item = !comes(made) ? made : null, n = stackIn(FRESH)?.count ?? 0, calls = calling() === FRESH, is = [item ? 'has' : 'bare', !open && hand === FRESH && 'on', picked?.from === FRESH && 'picked', item && landed === item && 'landed', calls && 'calls'].filter(Boolean).join(' ');
     return `<button type="button" class="slot fresh ${is}" data-at="slot-${FRESH}" data-slot="${FRESH}" ${item ? `data-tip="${item}"` : ''} aria-label="0, just ${found ? 'found' : 'crafted'}: ${item ? `${ITEMS[item].name}, ${n}` : 'nothing'}"><kbd>0</kbd>${item ? `${picture(item)}<b class="count">${n}</b>` : SPARKS}<em>${item && !found ? 'Just made' : 'New'}</em>${item && calls ? call(item, FRESH) : ''}</button>`;
   };
   /** With `where`, what is still missing says where to get it. */
@@ -297,6 +354,10 @@ export const bag: StartScreen = app => {
     kind: (a, b) => KIND_ORDER.indexOf(tabOf(a)) - KIND_ORDER.indexOf(tabOf(b)) || within(a) - within(b) || byName(a, b),
     newest: (a, b) => (arrived.get(b) ?? 0) - (arrived.get(a) ?? 0) || byName(a, b), name: byName, most: (a, b) => count(b) - count(a) || byName(a, b),
   };
+  /** The parts of the list. Only the first is counted, so that nothing looks as if it took a space that doesn't. The free spaces come last, so that nobody has to scroll past them. */
+  type Part = 'spaces' | 'bar' | 'free' | 'yours';
+  const PARTS: Record<Part, string> = { spaces: '', bar: 'In your bar', free: 'Takes no space', yours: 'Always with you' };
+  const partOf = (item: ItemId, slot: number | null): Part => (!canPutDown(item) ? 'yours' : slot !== null ? 'bar' : isLoose(item) ? 'spaces' : 'free');
   /** Whether the tab beside the list is about this item, or none is chosen. The others are gray and come after it. */
   const wanted = (item: ItemId) => group === null || tabOf(item) === group;
   /** Whether the search leaves this item in the list. */
@@ -305,19 +366,26 @@ export const bag: StartScreen = app => {
     const all = listItems(game.bag), mine = all.filter(([item]) => listed(item)).sort(([a], [b]) => Number(wanted(b)) - Number(wanted(a)) || ORDERS[sort](a, b)), whole = !search.trim(), used = spacesUsed(game.bag, bar), room = spacesIn(game.bag);
     // One pocket for each stack.
     const stacks = mine.flatMap(([item]) => stacksOf(item).map(({ count, slot }, i, all) => [item, count, i, slot, i === all.length - 1] as const));
-    const name = tabs().find(tab => tab.id === group)?.name, rest = group === null ? -1 : stacks.findIndex(([item]) => !wanted(item)), none = '<p class="nothing">' + (search.trim() ? `Nothing here is called “${plain(search.trim())}”.` : `You have no ${name?.toLowerCase()} right now.`) + '</p>';
+    const name = tabs().find(tab => tab.id === group)?.name, none = '<p class="nothing">' + (search.trim() ? `Nothing here is called “${plain(search.trim())}”.` : `You have no ${name?.toLowerCase()} right now.`) + '</p>';
+    // The parts with something of the chosen kind come first.
+    const parts = (Object.keys(PARTS) as Part[]).map(part => ({ part, has: stacks.filter(([item, , , slot]) => partOf(item, slot) === part) })).filter(({ has }) => has.length);
+    if (group !== null) parts.sort((a, b) => Number(b.has.some(([item]) => wanted(item))) - Number(a.has.some(([item]) => wanted(item))));
+    const full = `${used} of ${room} spaces full`, lacks = !stacks.length ? !whole : group !== null && !stacks.some(([item]) => wanted(item));
+    const pocket = ([item, n, nth, at, last]: (typeof stacks)[number]) => {
+      const news = item === made ? 'Just made' : unseen.has(item) ? 'New' : '', stays = chest() && !canPutDown(item);
+      return `<button type="button" class="pocket ${wanted(item) ? '' : 'other'} ${stays ? 'stays' : ''} ${picked?.item === item && !picked.chest && (picked.nth ?? picked.stack?.slot) === (picked.nth === undefined ? at : nth) ? 'picked' : ''} ${home?.item === item && last ? 'home' : ''}" data-at="item-${item}${nth || ''}" data-item="${item}" data-nth="${nth}" data-tip="${item}">${picture(item)}${many(item, n)}<span>${ITEMS[item].name}</span>${at !== null ? `<kbd>${at + 1}</kbd>` : ''}${news && !nth ? `<em>${news}</em>` : ''}${(slotFor(item) && game.worn[slotFor(item)!] === item) || (toolOf(item) && bestTool(game.bag, toolOf(item)!) === item) ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
+    };
     return `<nav aria-label="Put one kind first">${[{ id: 'all', name: 'Everything', icon: ALL }, ...tabs()].map(({ id, name, icon }) => {
       const n = id === 'all' ? all.length : all.filter(([item]) => tabOf(item) === id).length, on = id === (group ?? 'all'), lit = home && home.item && !listed(home.item) && tabOf(home.item) === id;
       return `<button type="button" class="${n ? '' : 'nothing'} ${lit ? 'lit' : ''}" data-at="group-${id}" data-group="${id}" aria-label="${name}: ${n}" title="${name}" aria-pressed="${on}">${icon}${n && id !== 'all' ? `<b>${n}</b>` : ''}</button>`;
     }).join('')}</nav>
-      <section class="with-gear whole-names"><header><h2>${name ?? 'Everything'}</h2><small class="spaces ${used >= room ? 'full' : ''}" title="What is in your bar takes no space here">${used} of ${room} spaces full</small>
+      <section class="with-gear whole-names"><header><h2>${name ?? 'Everything'}</h2>
         <label class="search">${LENS}<input type="search" name="item-filter" data-at="search" value="${plain(search)}" placeholder="Search" aria-label="Search your items" ${NO_FILL} spellcheck="false" maxlength="30"></label>
         <div class="sorts" role="group" aria-label="Sort by">${Object.entries(SORTS).map(([id, name]) => `<button type="button" data-at="sort-${id}" data-sort="${id}" aria-pressed="${id === sort}">${name}</button>`).join('')}</div></header>
-        ${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear, false, slot => backIn(game, slot))}<div class="pockets">${(group !== null && rest === 0) || (!whole && !stacks.length) ? none : ''}${stacks.map(([item, n, nth, at, last], i) => {
-        const news = item === made ? 'Just made' : unseen.has(item) ? 'New' : '';
-        return `${i === rest ? '<h3>Everything else</h3>' : ''}<button type="button" class="pocket ${wanted(item) ? '' : 'other'} ${picked?.item === item && !picked.chest && (picked.nth ?? picked.stack?.slot) === (picked.nth === undefined ? at : nth) ? 'picked' : ''} ${home?.item === item && last ? 'home' : ''}" data-at="item-${item}${nth || ''}" data-item="${item}" data-nth="${nth}" data-tip="${item}">${picture(item)}${many(item, n)}<span>${ITEMS[item].name}</span>${at !== null ? `<kbd>${at + 1}</kbd>` : ''}${news && !nth ? `<em>${news}</em>` : ''}${(slotFor(item) && game.worn[slotFor(item)!] === item) || (toolOf(item) && bestTool(game.bag, toolOf(item)!) === item) ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
-      }).join('')}${whole ? empty(used, room) : ''}</div></section>`;
+        ${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear, false, slot => backIn(game, slot))}<div class="pockets">${lacks ? none : ''}${parts.map(({ part, has }) => `<h3 class="${part} ${part === 'spaces' && used >= room ? 'full' : ''}">${part === 'spaces' ? full : `${PARTS[part]}${part === 'yours' && chest() ? ', not for chests' : ''}`}</h3>${has.map(pocket).join('')}`).join('')}${whole && used < room ? `<h3>${used ? `${room - used} free ${room - used === 1 ? 'space' : 'spaces'}` : `All ${room} spaces free`}</h3>${empty(used, room)}` : ''}</div></section>`;
   }
+  /** Why someone can't put this down or into a chest. */
+  const STAYS = 'Always with you: ', keeps = (item: ItemId) => `${STAYS}everyone has their own ${ITEMS[item].name}. It takes no space.`;
   /** Shows something flying from one place on the screen to another. */
   function fly(item: ItemId, from: DOMRect, to: Element | null, then?: () => void) {
     const at = to?.getBoundingClientRect();
@@ -369,13 +437,17 @@ export const bag: StartScreen = app => {
     return `<section class="outfits"><h2>Outfits</h2><div class="wearing"><div class="stage"><i></i><canvas></canvas></div><h3>${name(seen)}</h3><p>${seen ? `${HEART}+${healthOf(seen)} health` : 'No extra health'}</p><button type="button" data-at="put-on" data-puton ${on ? 'disabled' : ''}>${on ? 'Wearing it' : 'Wear'}</button></div>
       <div class="pockets">${all.map(id => `<button type="button" class="pocket" data-at="outfit-${id}" data-outfit="${id ?? ''}" aria-pressed="${seen === id}"><img src="${still(id)}" alt="" draggable="false"><span>${name(id)}</span>${clad() === id ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`).join('')}${empty(all.length, 8)}</div></section>`;
   }
+  /** Whether what was tapped can't go anywhere: a keepsake never, and nothing of your own into a chest. */
+  const stuck = ({ item, chest: lies }: { item: ItemId; chest?: boolean }) => !lies && (isKeepsake(item) || (!!chest() && !canPutDown(item)));
   /** What to do with what was tapped while a chest is open, and otherwise how things move. */
   const chestWords = () => note || (!picked ? (touch ? 'Drag things across, or tap one twice.' : 'Drag things across, or click one twice. Right-click for a part of it.') : picked.chest ? `Choose a slot for ${ITEMS[picked.item].name}, or take it.` : `Choose a slot for ${ITEMS[picked.item].name}, or put it in the chest.`);
-  const chestButton = () => (picked && chest() ? `<button type="button" data-at="across" data-across>${picked.chest ? 'Take' : 'Put in'}</button>` : '');
-  const words = () => chest() ? chestWords() : page === 'outfits' || page === 'board' ? '' : note || (picked ? slotFor(picked.item) ? `Choose the lit slot to wear the ${ITEMS[picked.item].name}.` : `Choose a slot for ${ITEMS[picked.item].name}.`
+  const chestButton = () => (picked && chest() && !stuck(picked) ? `<button type="button" data-at="across" data-across>${picked.chest ? 'Take' : 'Put in'}</button>` : '');
+  const words = () => !note && picked && stuck(picked) && page === 'items' ? keeps(picked.item) : chest() ? chestWords() : page === 'outfits' || page === 'board' ? '' : note || (picked ? slotFor(picked.item) ? `Choose the lit slot to wear the ${ITEMS[picked.item].name}.` : `Choose a slot for ${ITEMS[picked.item].name}.`
     : page === 'recipes' ? (game.recipes.size ? chosen.length ? `Gathering for ${chosen.length} of ${MOST_CHOSEN} recipes` : '' : 'You don’t know any recipes yet.')
     : listItems(game.bag).length ? QUICK ? `${touch ? 'Tap' : 'Click'} a weapon or other gear to put it on.` : touch ? 'Tap an item to move or drop it.' : 'Drag an item to a slot, or out of the window to drop it.' : 'Your bag is empty.');
-  const hint = () => `<span>${words()}</span>${!chest() && picked && game.gear && isFood(picked.item) && count(picked.item) ? `<button type="button" data-at="eat" data-eat="${picked.item}">Eat</button>` : ''}${chest() ? chestButton() : picked && count(picked.item) ? `<button type="button" data-at="drop" data-drop="${picked.item}">Drop</button>` : ''}${home && page === 'items' && !listed(home.item) ? `<button type="button" data-at="find" data-find="${home.item}">Show it</button>` : ''}`;
+  /** Whether the words say why something stays. */
+  const refused = () => note.startsWith(STAYS) || (picked !== null && stuck(picked));
+  const hint = () => `<span class="${refused() ? 'refused' : ''}">${words()}</span>${!chest() && picked && game.gear && isFood(picked.item) && count(picked.item) ? `<button type="button" data-at="eat" data-eat="${picked.item}">Eat</button>` : ''}${chest() ? chestButton() : picked && !stuck(picked) && count(picked.item) ? `<button type="button" data-at="drop" data-drop="${picked.item}">Drop</button>` : ''}${home && page === 'items' && !listed(home.item) ? `<button type="button" data-at="find" data-find="${home.item}">Show it</button>` : ''}`;
 
   let showsBoard = false;
   const boards = anyBoard();
@@ -459,6 +531,7 @@ export const bag: StartScreen = app => {
       if (!open) app.say(note);
       return;
     }
+    if (item !== null && isKeepsake(item)) { note = `${STAYS}your ${ITEMS[item].name} takes no space and needs no slot.`; if (!open) app.say(note); return; }
     const there = inSlot(slot), from = slotBox(slot);
     if (item !== null && slot === FRESH) { note = 'This slot is only for what you just made or found.'; return; }
     if (item !== null && there === item) return;
@@ -718,10 +791,9 @@ export const bag: StartScreen = app => {
     ghost.style.translate = `${e.clientX}px ${e.clientY}px`;
     ghost.classList.toggle('falls', outside(e));
     light(slotAt(e));
-    if (chest()) for (const pane of [crate, main]) pane.classList.toggle('takes', (pane === main) === (drag.chest !== undefined) && pane.contains(document.elementFromPoint(e.clientX, e.clientY)));
+    if (chest()) for (const pane of [crate, main]) pane.classList.toggle('takes', (pane === main) === (drag.chest !== undefined) && (pane === main || canPutDown(drag.item)) && pane.contains(document.elementFromPoint(e.clientX, e.clientY)));
   });
   function drop() { drag = null; ghost.hidden = true; document.body.classList.remove('dragging'); light(null); for (const pane of [crate, main]) pane.classList.remove('takes'); }
-  const keeps = (item: ItemId) => `Everyone has their own ${ITEMS[item].name}, so you keep yours.`;
   /** Puts a whole stack on the ground, for whoever takes it. One that ran out meanwhile only leaves the bar. */
   function putDown(item: ItemId, from: number, e: PointerEvent, stack?: Stack) {
     if (!count(item)) { move(null, from); return; }
@@ -780,9 +852,9 @@ export const bag: StartScreen = app => {
 
   return {
     still: () => open,
-    welcome() { lay(NO_SLOTS); made = null; before = null; arrived.clear(); unseen.clear(); arrivals = 0; settled = performance.now() + SETTLES_MS; chosen = []; placed = null; hand = null; told = ''; handed = false; old = null; known = new Set(game.recipes); cards = []; drop(); card.hide(); gifts = []; gift.hide(); landed = null; app.hold(null); show(false); },
+    welcome() { lay(NO_SLOTS); made = null; before = null; arrived.clear(); unseen.clear(); arrivals = 0; settled = performance.now() + SETTLES_MS; chosen = []; placed = null; hand = null; told = ''; handed = false; old = null; known = new Set(game.recipes); news = []; solved = null; gifts = []; cards = []; gift.hide(); card.hide(); moments.clear(); drop(); landed = null; app.hold(null); show(false); },
     changed() {
-      for (const id of game.recipes) if (!known.has(id)) { known.add(id); bringUp(id, CARD_AFTER_MS); }
+      for (const id of game.recipes) if (!known.has(id)) { known.add(id); hear({ recipe: id }, SAID_AFTER_MS); }
       for (const [id, n] of listItems(game.bag)) if (n > (before?.[id] ?? 0)) { arrived.set(id, ++arrivals); if (before && !before[id] && performance.now() > settled) unseen.add(id); }
       const held = inSlot(hand);
       // The rules do the same, so that the numbers are right at once.
@@ -801,28 +873,30 @@ export const bag: StartScreen = app => {
       drawSplit();
       draw();
     },
-    news(news) {
-      const { got, soon, made: byHands } = news as { got?: unknown; soon?: boolean; made?: boolean };
+    news(said) {
+      const { got, soon, made: byHands, solved: by } = said as { got?: unknown; soon?: boolean; made?: boolean; solved?: unknown };
+      // Whoever stood at it too, solved it too.
+      if (typeof by === 'number') { solved = { by, mine: by === game.you || document.body.matches('.at-garden'), until: performance.now() + FROM_PUZZLE_MS }; return; }
       if (isItemId(got)) {
         // Made in the bag: back to the world, where it goes.
         if (byHands) show(false);
         if (got === 'needle') { begins = true; anyBoard()?.begin(); }
-        gifts.push(got); cardAt = performance.now() + (soon ? 0 : CARD_AFTER_MS); draw(); return; }
+        hear({ item: got }, soon ? 0 : SAID_AFTER_MS); draw(); return; }
       // A page made for trying that begins at the board.
-      const { opens } = news as { opens?: unknown };
+      const { opens } = said as { opens?: unknown };
       if (opens === 'board' || opens === 'items') { page = opens; show(true); return; }
       // What you just crafted is in your hand at once.
-      const { crafted } = news as { crafted?: unknown };
+      const { crafted } = said as { crafted?: unknown };
       if (isItemId(crafted)) { if (crafted === made && count(crafted)) { hand = null; take(FRESH); handed = true; } return; }
-      if (!('bar' in (news as object))) return;
-      const packed = news as Packed, last = made, from = slotBox(FRESH);
+      if (!('bar' in (said as object))) return;
+      const packed = said as Packed, last = made, from = slotBox(FRESH);
       ({ chosen, placed } = packed); lay({ bar: packed.bar, part: packed.part }); made = packed.fresh; found = made !== null && !packed.crafted;
       if (found && made !== last) landed = made;
       // Its time was up while you held it: it stays in your hand from its new slot, if it got one.
       if (hand === FRESH && !made && last && bar.includes(last)) hand = bar.indexOf(last);
       if (hand !== null && !inSlot(hand)) take(null);
       old = new Set(packed.old);
-      cards = cards.filter(id => !old!.has(id));
+      news = news.filter(n => !n.recipe || !old!.has(n.recipe));
       draw();
       // Something else took its slot, or its time was up, so show where it went.
       if (last && last !== made && count(last) && from) fly(last, from, slotOf(last) ?? satchel);
@@ -837,12 +911,12 @@ export const bag: StartScreen = app => {
       if (at && (fightOf(game).isDown || Math.hypot(at.x - game.position.x, at.z - game.position.z) > USE_REACH + 0.4)) show(false);
       if (leaving && !Object.values(game.worn).includes(leaving.item)) { const { item, from } = leaving; leaving = null; goesHome(item, from); }
       if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && (calling() !== calls || dashCalling() !== dashCalls || energyCalling() !== energyCalls)) draw(); }
-      showing.waits = gifts.length > 0 || cards.length > 0;
-      if ((gifts.length || cards.length) && !card.open && gift.item === null) {
-        // On the longer first trail no card covers someone's first fight.
-        if (busy() || isVictory() || (game.intro && inFight())) cardAt = Math.max(cardAt, now + CARD_NEXT_MS);
-        else if (now >= cardAt && !isArriving(now)) { if (gifts.length) gift.show(gifts.shift()!); else card.show(cards.splice(0, game.gear ? 6 : 1)); }
-      }
+      const covered = busy() || isVictory() || document.body.matches('.picking') || document.getElementById('loading') !== null;
+      // All that comes while you fight is said in one go after it.
+      if (news.length) { if (covered || moments.inFight(game, now)) sayAt = Math.max(sayAt, now + SAID_NEXT_MS); else if (now >= sayAt && !isArriving(now)) sayAll(); }
+      frameBig(now, covered);
+      moments.frame(now, game, covered || isBig());
+      showing.waits = news.some(n => n.mine !== false) || gifts.length > 0 || cards.length > 0 || moments.own;
       const stage = open && page === 'outfits' ? pack.querySelector<HTMLCanvasElement>('.wearing canvas') : null;
       if (stage) { // It turns around once when it comes up, and then only looks about.
         seenFor += seconds;
