@@ -166,6 +166,8 @@ const LEAN = { push: 12.5, stiff: 250, slows: 19, squash: 0.45 };
 /** How hard each weapon tips them. */
 const DRIVES: Record<Kin, number> = { fists: 0.7, thorn_sword: 1, greatsword: 1.3, harvest_sickle: 0.9, acorn_maul: 1.2, bloom_staff: 0, willow_bow: 0, edelweiss_spear: 1.1, acorn_shield: 1.15 };
 const UPRIGHT = { wide: 1, tall: 1, hop: 0 };
+/** When several enemies come at once, those further away than this many tiles wait for the next picture once so many milliseconds are spent. */
+const CLOSE = 6, NEW_MS = 4;
 class Foe {
   readonly group = new THREE.Group();
   private readonly sting: Sting | null; private readonly worn: Worn | null;
@@ -982,10 +984,16 @@ class CombatScene implements Scene {
     fight.frame(now, elapsedMs);
     for (const [id, foe] of this.foes) if (!fight.imps.has(id)) { this.group.remove(foe.group); foe.dispose(); this.foes.delete(id); }
     for (const h of fight.happened) if (h.t === 'hit') { const imp = fight.imps.get(h.imp); if (imp) this.foes.get(h.imp)?.struck(imp, h.dir, h.far ? 0 : acrossOf(h.weapon, fight.swings.get(h.by)?.move ?? 0), h.weapon); }
+    const until = performance.now() + NEW_MS, { you } = game, at = game.people.get(you)?.shown;
+    let made = 0;
+    // The nearest first, and the others in the next pictures. They come into sight a little later at most.
+    const far = (imp: SeenImp) => (at ? Math.hypot(imp.x - at.x, imp.z - at.z) : 0), waits = [...fight.imps.values()].filter(imp => !this.foes.has(imp.id)).sort((a, b) => far(a) - far(b));
+    for (const imp of waits) { if (made++ && far(imp) > CLOSE && performance.now() > until) break; const foe = new Foe(imp, game); this.foes.set(imp.id, foe); this.group.add(foe.group); }
     for (const imp of fight.imps.values()) {
       let foe = this.foes.get(imp.id);
       // The combat page changes how tiers and traits show while they stand there.
       if (foe && imp.rank && foe.shows !== waysText()) { this.group.remove(foe.group); foe.dispose(); foe = undefined; }
+      if (!foe && !this.foes.has(imp.id)) continue;
       if (!foe) { this.foes.set(imp.id, foe = new Foe(imp, this.game)); this.group.add(foe.group); }
       foe.frame(imp, now, seconds);
     }
