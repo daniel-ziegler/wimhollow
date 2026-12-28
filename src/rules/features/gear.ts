@@ -2,6 +2,7 @@
 // A slot only points at an item, like the bar does: it stays in the bag, and the slot is empty once it leaves there.
 import type { Adventure } from '../adventure';
 import { isBow, isItemId, isQuiver, itemInfo, wearOf, lacksQuiver, listItems, NOTHING_WORN, takesBoth, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from '../items';
+import { SPIRIT } from '../spirit';
 import type { Player } from '../world';
 import type { Feature } from './feature';
 import { inFight, NOT_NOW } from './patchwork';
@@ -73,7 +74,7 @@ function firstBoots(adventure: Adventure, player: Player) {
 /** Worlds from before bows needed a quiver: whoever has a bow by then gets one, so that nobody is stuck. Looked at once for each person. */
 function firstQuiver(adventure: Adventure, player: Player) {
   const note = `gear:quiver:${adventure.key(player)}`;
-  if (!adventure.gear || adventure.recall(note)) return;
+  if (!adventure.gear || SPIRIT.on || adventure.recall(note)) return;
   adventure.remember(note, true);
   const bag = adventure.bag(player), has = listItems(bag).map(([item]) => item);
   if (!has.some(isBow) || has.some(isQuiver)) return;

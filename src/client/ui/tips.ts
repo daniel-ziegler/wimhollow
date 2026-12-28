@@ -40,7 +40,7 @@ export interface TipText { is?: string; about?: string; does: readonly string[] 
 const pockets = (n: number) => (n ? `${n} ${n === 1 ? 'pocket' : 'pockets'}` : 'no pocket');
 const patch = (is: string) => (item: ItemId, about: string, ...does: string[]): TipText => ({ is: `${is} · ${pockets(roomOf(item))}`, about, does });
 const charm = patch('Charm'), starter = patch('Chain starter'), chained = patch('Chain'), bug = patch('Bug'), area = patch('Area'), joins = patch('Connector');
-const holds = (kind: Energy, how: string): TipText => { const { name, most, fights, calm } = ENERGIES[kind]; return { does: [`Holds ${most} ${name}, for right clicks and patches that need it.`, how, `Every second ${fights} comes back in a fight, and ${calm} out of one.`] }; };
+const holds = (kind: Energy, how: string): TipText => { return { does: [`Holds ${ENERGIES[kind].name}, for right clicks and patches that need it.`, how] }; };
 const turner = (item: ItemId, into: string, hits: string): TipText => ({ is: `Element · ${pockets(roomOf(item))}`, does: [row('gains', 'In front', `turns into ${into}`), hits] });
 const signed = (n: number) => `${n > 0 ? '+' : '−'}${percent(Math.abs(n))}`, BOTH = 'damage and healing';
 /** What one patch changes, from the rules. */

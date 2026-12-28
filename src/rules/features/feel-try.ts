@@ -181,7 +181,7 @@ function boardOfPieces(pieces: readonly Placed[]): Board {
   }
   if (!best) return board;
   const first = coveredBy(PATCH, best).map(String);
-  return { ...board, patch: best, spaces: board.spaces.filter(c => !first.includes(String(c))) };
+  return { ...board, patch: best, spaces: pockets.filter(c => !first.includes(c)).map(c => c.split(',').map(Number) as [number, number]) };
 }
 /** Whether everything on it does what was asked, and nothing more. */
 function does(pieces: readonly Placed[], wants: readonly Want[], pendant: boolean): boolean {
