@@ -6,6 +6,7 @@ import { alongPerch, isPerched, STEEP } from './waterfall';
 import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
 import { nearestOn, solidRadius, thingInfo, type Thing } from './things';
+import { formOf, isEnd, LARGE_CURVE, tilesThrough } from './wall-forms';
 
 export interface Body { x: number; z: number; facing: number }
 /** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. pull: tiles that an attack moves them besides, along x and z. */
@@ -84,24 +85,35 @@ export class Land {
     this.byTile.delete(this.key(object.x, object.z));
   }
 
+  /** The tiles that a thing is found by: its own, and for a large curve all four around its spot. */
+  private keysOf({ kind, x, z, state }: Thing) {
+    const tx = Math.floor(x), tz = Math.floor(z), key = this.key(tx, tz);
+    return thingInfo(kind).grid === 'edge' && formOf(state) === LARGE_CURVE ? [key, this.key(tx - 1, tz), this.key(tx, tz - 1), this.key(tx - 1, tz - 1)] : [key];
+  }
   /** Adds a thing, or replaces the one with the same number. */
   putThing(thing: Thing) {
     this.deleteThing(thing.id);
     this.things.set(thing.id, thing);
-    const key = this.key(Math.floor(thing.x), Math.floor(thing.z));
-    this.thingsByTile.set(key, [...(this.thingsByTile.get(key) ?? []), thing]);
+    for (const key of this.keysOf(thing)) this.thingsByTile.set(key, [...(this.thingsByTile.get(key) ?? []), thing]);
   }
 
   deleteThing(id: number) {
     const thing = this.things.get(id);
     if (!thing) return;
     this.things.delete(id);
-    const key = this.key(Math.floor(thing.x), Math.floor(thing.z)), rest = this.thingsByTile.get(key)!.filter(t => t !== thing);
-    if (rest.length) this.thingsByTile.set(key, rest); else this.thingsByTile.delete(key);
+    for (const key of this.keysOf(thing)) {
+      const rest = this.thingsByTile.get(key)!.filter(t => t !== thing);
+      if (rest.length) this.thingsByTile.set(key, rest); else this.thingsByTile.delete(key);
+    }
   }
 
   thingsOn(tx: number, tz: number): readonly Thing[] {
     return !this.known(tx, tz) ? [] : this.thingsByTile.get(this.key(tx, tz)) ?? [];
+  }
+
+  /** The slanting or curved wall that goes through a tile. */
+  cutOn(tx: number, tz: number): Thing | undefined {
+    return this.thingsOn(tx, tz).find(t => thingInfo(t.kind).grid === 'edge' && tilesThrough(t).some(s => s.x === tx && s.z === tz));
   }
 
   /** The wall or door between a tile and the next one toward (dx, dz), which is one step along x or z. */
@@ -146,7 +158,7 @@ export class Land {
       if (object) yield { x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius };
       for (const thing of this.thingsByTile.get(this.key(tx, tz)) ?? []) {
         const radius = solidRadius(thing);
-        if (radius > 0 && (walls || thingInfo(thing.kind).grid !== 'edge')) { const at = nearestOn(thing, { x, z }); yield { ...at, radius, tip: Math.hypot(at.x - thing.x, at.z - thing.z) === 0.5 }; }
+        if (radius > 0 && (walls || thingInfo(thing.kind).grid !== 'edge')) { const at = nearestOn(thing, { x, z }); yield { ...at, radius, tip: thingInfo(thing.kind).grid === 'edge' && isEnd(thing, at) }; }
       }
     }
   }

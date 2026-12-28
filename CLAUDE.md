@@ -175,6 +175,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Ghosts of you that do whatever acts for free (echoes, the Slingshot), only in the world `gear`. Call `strike()` for anything new of that kind | `echoes.ts` | `echoes.ts` | |
 | Tags: what 2, 4 and 8 of Fire, Lightning or Life on the patchwork bring, only in the world `gear` | `tags.ts`, counted in `../patchwork.ts` | | `ui/tags.ts`, and `ui/gains.ts` for all that a patchwork gives |
 | The Spinning Top: one more, bigger hit at the end of any weapon's combo, only in the world `gear` | `finale.ts`, `moveIn` in `combat.ts` | `finale.ts` | |
+| The Grasshopper, Hand Mirror and Prize Pumpkin: a finisher out of a dash, a ghost that strikes behind you, a giant weapon, only in the world `gear` | `ways.ts`, `way-numbers.ts` | | |
 | Life Steal, critical hits and finishing blows from patches, only in the world `gear` | `keen.ts` | | |
 | Tank and healer, only in the world `gear`: grudges, taunt, shield, healing weapons | `grudges.ts`, `shield.ts`, `guard.ts`, `healing.ts`, `glow.ts` | `guard.ts`, `healing.ts` | |
 | The thrown Silver Shield, only in the world `gear` | `shield-throw.ts` | `shield-flight.ts` | |
@@ -228,7 +229,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 
 **Things that move all the time**, like enemies, are not things: every `change` is a row written, and the free plan has 100,000 a day. Keep them in your feature, send them with `news` and draw them in `live`. The same goes for fast actions: `ask` can carry a step number.
 
-**Solid things are round** (`radius` in `rules/things.ts`), which both sides use for walking. Walls and doors are lines instead, one tile long, on the edges between tiles: `x` is a whole number and `turn` is 1 when they run along z, or `z` is and `turn` is 0. `land.edge(tx, tz, dx, dz)` finds the one between two tiles, and `nearestOn` the nearest point of one.
+**Solid things are round** (`radius` in `rules/things.ts`), which both sides use for walking. Walls and doors are lines instead, one tile long, on the edges between tiles: `x` is a whole number and `turn` is 1 when they run along z, or `z` is and `turn` is 0. `land.edge(tx, tz, dx, dz)` finds the one between two tiles, and `nearestOn` the nearest point of one. Walls can also slant or bend through a tile (`form` in their state, `rules/wall-forms.ts`): `land.cutOn(tx, tz)` finds those.
 
 **Looks:** everything a player sees follows Becca's official art style, so read `docs/guide/looks.md` before you draw anything.
 

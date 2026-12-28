@@ -154,7 +154,7 @@ export class Fight {
   readonly woke = new Map<number, number>();
   private readonly armed = new Map<number, WeaponName>();
   /** What someone's board makes of their weapon: how quick it is, and how far it reaches. */
-  private readonly built = new Map<number, { quick: number; big: number; /** How many finales their combo has. */ finales: number }>();
+  private readonly built = new Map<number, { quick: number; big: number; /** How many finales their combo has. */ finales: number; /** See rules/features/ways.ts. */ opens: boolean; giant: number }>();
   /** What everyone has in their off-hand, and whose shield is up. guard's drawing keeps these up to date. */
   offhand: ReadonlyMap<number, ItemId> = new Map();
   raised: ReadonlySet<number> = new Set();
@@ -247,6 +247,8 @@ export class Fight {
   }
   /** How much further than usual their weapon reaches. */
   bigOf(who: number) { return (this.built.get(who)?.big ?? 1) * finaleReach(this.swings.get(who)?.finale ?? 0); }
+  /** How much bigger than usual their weapon is drawn: 0.5 is half again as big. */
+  giantOf(who: number) { return this.built.get(who)?.giant ?? 0; }
   /** What someone has in their off-hand. Yours changes at once. */
   offhandOf(who: number): ItemId | null { return who === this.game.you ? this.game.worn.offhand : this.offhand.get(who) ?? null; }
   /** The shield that someone has, as their weapon or in their off-hand. */
@@ -302,7 +304,7 @@ export class Fight {
     if (typeof news !== 'object' || news === null) return;
     const m = news as Record<string, unknown>, { you } = this.game;
     if (Array.isArray(m.imps)) this.snapshot(num(m.at), m.imps as number[][], now);
-    else if ('armed' in m) { this.armed.set(num(m.armed), weaponIn(m)); this.built.set(num(m.armed), { quick: num(m.quick) || 1, big: num(m.big) || 1, finales: num(m.finales) }); }
+    else if ('armed' in m) { this.armed.set(num(m.armed), weaponIn(m)); this.built.set(num(m.armed), { quick: num(m.quick) || 1, big: num(m.big) || 1, finales: num(m.finales), opens: m.opens === true, giant: num(m.giant) }); }
     else if ('swing' in m) {
       if (m.swing === you) return;
       const who = num(m.swing), weapon = weaponIn(m), dir = num(m.dir), move = num(m.move);
@@ -764,15 +766,15 @@ export class Fight {
     if (this.charging.has(you)) { this.wish = null; return null; }
     if (lacksQuiver(this.game.worn)) { this.wish = null; if (now - this.told > 2500) { this.told = now; this.news_.push({ t: 'no-arrows', who: you }); } return null; }
     if (this.flurry || this.away.has(you) || dash.comes(now)) return null;
-    const leaps = this.leaps && now <= dash.ends + FROM_DASH.lasts;
+    const leaps = this.leaps && now <= dash.ends + FROM_DASH.lasts, opens = leaps && !!this.built.get(you)?.opens && !this.answering(now);
     // The dash is the wind-up, so that the blow lands as it ends. One that takes longer begins with the dash.
-    if (now < dash.ends && (now < dash.began + FROM_DASH.least || now < dash.ends - moveIn(this.weapon, 0).contact / this.quickness(leaps, now))) return null;
+    if (now < dash.ends && (now < dash.began + FROM_DASH.least || now < dash.ends - moveIn(this.weapon, opens ? WEAPONS[this.weapon].moves.length - 1 : 0).contact / this.quickness(leaps, now))) return null;
     const position = this.stand;
     const over = Math.max(this.rests, last ? last.at + this.moveOf(last).time : -1e9), staff = kinOf(this.weapon) === 'bloom_staff', bow = kinOf(this.weapon) === 'willow_bow';
     if (now < over) return null;
     // What isn't in your hand can't strike.
     if (this.isAway(you)) return null;
-    const own: Weapon = WEAPONS[this.weapon], answers = this.answering(now), goesOn = last && !answers && last.weapon === this.weapon && last.move < own.moves.length && this.goesOn && now <= over + HERO.chain, finale = goesOn ? nextFinale(last.move === own.moves.length - 1, last.finale ?? 0, this.built.get(you)?.finales ?? 0) : 0, move = answers ? own.moves.length - 1 : finale ? last!.move : goesOn ? (last.move + 1) % own.moves.length : 0;
+    const own: Weapon = WEAPONS[this.weapon], answers = this.answering(now), goesOn = last && !answers && !opens && last.weapon === this.weapon && last.move < own.moves.length && this.goesOn && now <= over + HERO.chain, finale = goesOn ? nextFinale(last.move === own.moves.length - 1, last.finale ?? 0, this.built.get(you)?.finales ?? 0) : 0, move = answers || opens ? own.moves.length - 1 : finale ? last!.move : goesOn ? (last.move + 1) % own.moves.length : 0;
     if (!move && !finale && now < this.again) return null;
     this.wish = null;
     // By where you are drawn, because after a leap the picture is still on its way, and the mouse with it.

@@ -1,13 +1,13 @@
 // Floors on the tiles, walls and doors on the lines between them, and what the wand would do.
 import * as THREE from 'three';
-import { pieceAt } from '../../../rules/spots';
 import { STONE_SHAPES } from '../../../rules/features/building';
-import type { ThingKind, ThingState } from '../../../rules/things';
+import { thingInfo, type Thing, type ThingKind, type ThingState } from '../../../rules/things';
+import { endsOf, formOf, waysOf, type Form } from '../../../rules/wall-forms';
 import { wand } from '../../building';
 import type { Game } from '../../game';
 import { Batch, inkGhost } from '../ink';
 import { COLORS } from '../palette';
-import { lanternPost, pillar, stoneWall, yardGate } from '../yard';
+import { lanternPost, pillar, runOf, stoneWall, yardGate } from '../yard';
 import { bare, block, join, part, put } from '../shapes';
 import type { Beside, FeatureView, Scene } from './scene';
 
@@ -15,37 +15,53 @@ const { woods, stones, teals, golds, iron } = COLORS;
 const QUARTER = Math.PI / 2, TALL = 1.34;
 
 // ---- how walls meet ----
-/** The four ways out of a corner, along the ground. */
-const WAYS = [[0.5, 0], [0, -0.5], [-0.5, 0], [0, 0.5]] as const;
-/** Where one end of a wall is from its middle, turned as the shape is. */
-const endOf = (state: ThingState, end: -1 | 1): [number, number] => Number(state.turn) % 2 ? [0, -end / 2] : [end / 2, 0];
 /**
- * Whether a wall draws the post at one of its ends, -1 or 1. Walls that go straight on need none,
+ * Whether a wall draws the post at one of its ends. Where two go on in the same direction there is none, so a circle is smooth,
  * and where several meet only the first of them draws it.
  */
-export function hasPost(state: ThingState, beside: Beside, end: -1 | 1, own: ThingKind = 'wall'): boolean {
-  const [x, z] = endOf(state, end);
-  const there = WAYS.map(([dx, dz]) => { const at: [number, number] = [x + dx, z + dz]; return at[0] || at[1] ? beside(...at) : own; });
-  const met = there.filter(Boolean).length, straight = met === 2 && Boolean(there[0]) === Boolean(there[2]);
-  const mine = WAYS.findIndex(([dx, dz]) => x + dx === 0 && z + dz === 0);
-  return !straight && there.indexOf(own) === mine;
+export function hasPost(id: number, own: ThingKind, beside: Beside, end: 0 | 1): boolean {
+  const there = beside(end), [a, b] = there, straight = there.length === 2 && Math.hypot(a!.way.x + b!.way.x, a!.way.z + b!.way.z) < 0.01;
+  return !straight && there.find(e => e.kind === own)?.id === id;
 }
-/** Which of the two posts to draw: '', 'l', 'r' or 'lr'. */
-const postsOf = (state: ThingState, beside: Beside) => (hasPost(state, beside, -1) ? 'l' : '') + (hasPost(state, beside, 1) ? 'r' : '');
+const ENDS = [0, 1] as const;
+/** The posts of a wall, as looks: 'post', its form and its end. */
+const postsOf = ({ id, kind, state }: Thing, beside: Beside) => ENDS.filter(end => hasPost(id, kind, beside, end)).map(end => ({ look: `post${formOf(state)}${end}`, end }));
+/** Where that post stands, and whether a look is one. */
+const postAt = (look: string): readonly [number, number] | null => {
+  if (!look.startsWith('post')) return null;
+  const at = endsOf({ x: 0, z: 0, state: { form: Number(look[4]), turn: 0 } })[Number(look[5]) as 0 | 1];
+  return [at.x, at.z];
+};
 
 // ---- shapes ----
-const postShape = (posts: string) => (['l', 'r'] as const).filter(end => posts.includes(end)).flatMap(end => {
-  const x = end === 'l' ? -0.5 : 0.5;
-  return [part(block(0.22, TALL + 0.08, 0.22), woods[1], x, TALL / 2 + 0.04), part(block(0.29, 0.09, 0.29), woods[0], x, TALL + 0.08)];
-});
+const postShape = ([x, z]: readonly [number, number]) => [part(block(0.22, TALL + 0.08, 0.22), woods[1], x, TALL / 2 + 0.04, z), part(block(0.29, 0.09, 0.29), woods[0], x, TALL + 0.08, z)];
 /** Rough stones below, as under the cottage, then boards, with a beam on top. */
-const wallShape = (posts: string) => join([
+const straightWall = () => join([
   ...[[-0.35, 0.3, 2], [-0.03, 0.34, 3], [0.32, 0.36, 1]].map(([x, wide, i]) => part(block(wide!, 0.19, 0.2), stones[i!]!, x, 0.095)),
   ...[[-0.41, 0.18, 1], [-0.12, 0.4, 2], [0.29, 0.42, 3]].map(([x, wide, i]) => part(block(wide!, 0.18, 0.2), stones[i!]!, x, 0.28)),
   ...[-0.375, -0.125, 0.125, 0.375].map((x, i) => part(block(0.25, 0.92, 0.12, 0.015), woods[i % 2 ? 2 : 3], x, 0.82)),
   part(block(1, 0.09, 0.17), woods[0], 0, 0.41), part(block(1, 0.12, 0.22), woods[0], 0, TALL - 0.06),
-  ...postShape(posts),
 ]);
+/** The same along a slanting or curved wall. */
+const wallShape = (form: Form) => {
+  if (!form) return straightWall();
+  const { long, at, bend } = runOf(form);
+  /** `count` pieces along it, each a little longer than its share so that no gap shows. */
+  const row = (count: number, tall: number, deep: number, y: number, color: (i: number) => number, cut?: number, shift = 0) => Array.from({ length: count }, (_, i) => {
+    const wide = long / count, [x, z, turn] = at(Math.min(long - wide / 2, Math.max(wide / 2, (i + 0.5 + shift) * wide)));
+    return part(block(wide + (bend ? 0.02 : 0), tall, deep, cut), color(i), x, y, z, turn);
+  });
+  const beam = (tall: number, deep: number, y: number) => {
+    if (!bend) { const [x, z, turn] = at(long / 2); return part(block(long, tall, deep), woods[0], x, y, z, turn); }
+    const ring = new THREE.Shape().absarc(0, 0, bend + deep / 2, 0, QUARTER, false).absarc(0, 0, bend - deep / 2, QUARTER, 0, true);
+    return part(new THREE.ExtrudeGeometry(ring, { depth: tall, bevelEnabled: false, curveSegments: 10 }).rotateX(QUARTER), woods[0], -bend / 2, y + tall / 2, -bend / 2);
+  };
+  const stonesIn = Math.round(long / 0.33), boards = Math.round(long / 0.25);
+  return join([
+    ...row(stonesIn, 0.19, 0.2, 0.095, i => stones[1 + (i * 2) % 3]!), ...row(stonesIn + 1, 0.18, 0.2, 0.28, i => stones[1 + (i * 2 + 1) % 3]!),
+    ...row(boards, 0.92, 0.12, 0.82, i => woods[i % 2 ? 2 : 3], 0.015), beam(0.09, 0.17, 0.41), beam(0.12, 0.22, TALL - 0.06),
+  ]);
+};
 const doorBeam = () => part(block(1.02, 0.14, 0.28), woods[0], 0, 1.5);
 const doorShape = (look: string, beam = true) => {
   // Moved to its hinge before it turns, so that its ink lines turn with it.
@@ -66,18 +82,16 @@ const STUB = 0.34;
 const shapes = {
   // Each post is drawn by itself, because it stays up beside a wall that does.
   wall: {
-    look: () => 'boards', sinks: () => TALL - STUB,
-    also: (s, beside) => ([-1, 1] as const).filter(end => hasPost(s, beside, end)).map(end => ({ look: end < 0 ? 'l' : 'r', corner: endOf(s, end) })),
-    draw: look => ({ solid: look === 'boards' ? wallShape('') : join(postShape(look)) }),
+    look: s => `boards${formOf(s)}`, sinks: () => TALL - STUB, also: postsOf,
+    draw: look => { const post = postAt(look); return { solid: post ? join(postShape(post)) : wallShape(Number(look.slice(6)) as Form) }; },
   },
   floor: { draw: () => ({ solid: floorShape() }) },
   // Its beam goes all the way down, so that it doesn't lie across the doorway like a wall.
   door: { look: s => (s.open ? 'open' : 'shut'), sinks: look => (look === 'beam' ? 1.7 : 1.5 - STUB), also: () => [{ look: 'beam' }], draw: look => ({ solid: look === 'beam' ? join([doorBeam()]) : doorShape(look, false) }) },
   // Low enough to look over, so it never slides down.
   stone_wall: {
-    look: s => String(Math.abs(Math.floor(Number(s.shape))) % STONE_SHAPES),
-    also: (s, beside) => ([-1, 1] as const).filter(end => hasPost(s, beside, end, 'stone_wall')).map(end => ({ look: end < 0 ? 'l' : 'r' })),
-    draw: look => ({ solid: look === 'l' || look === 'r' ? put(pillar(), [look === 'l' ? -0.5 : 0.5, 0, 0]) : stoneWall(Number(look)) }),
+    look: s => `${Math.abs(Math.floor(Number(s.shape))) % STONE_SHAPES}${formOf(s)}`, also: postsOf,
+    draw: look => { const post = postAt(look); return { solid: post ? put(pillar(), [post[0], 0, post[1]]) : stoneWall(Number(look[0]), Number(look[1]) as Form) }; },
   },
   stone_gate: { look: s => (s.open ? 'open' : 'shut'), draw: look => ({ solid: yardGate(look === 'open') }) },
   lantern: { draw: lanternPost },
@@ -100,7 +114,11 @@ function live(game: Game): Scene {
   group.add(ghost, tile, sparks.group);
 
   /** What the ghost would meet, by the same rules as the walls themselves. */
-  const besides = (x: number, z: number): Beside => (dx, dz) => pieceAt(game.land, 'edge', { x: x + dx, z: z + dz })?.kind;
+  const besides = (ghost: Thing, but?: Thing): Beside => end => {
+    const { x, z } = endsOf(ghost)[end], there = new Set<Thing>();
+    for (const [dx, dz] of [[0, 0], [-1, 0], [0, -1], [-1, -1]] as const) for (const t of game.land.thingsOn(x + dx, z + dz)) if (thingInfo(t.kind).grid === 'edge' && t !== but && t.id !== ghost.id) there.add(t);
+    return [ghost, ...there].flatMap(t => { const ways = waysOf(t); return endsOf(t).flatMap((at, i) => (at.x === x && at.z === z ? [{ id: t.id, kind: t.kind, way: ways[i]! }] : [])); });
+  };
   return {
     group,
     welcome() { bursts = []; },
@@ -111,8 +129,9 @@ function live(game: Game): Scene {
       tile.visible = ghost.visible && (aim && 'take' in aim ? aim.take.kind : aim?.build) === 'floor';
       if (aim) {
         const taking = 'take' in aim, kind = taking ? aim.take.kind : aim.build, { x, z } = taking ? aim.take : aim.plan;
-        const state: ThingState = taking ? aim.take.state : { turn: aim.plan.turn ?? 0 }, look = kind === 'wall' ? postsOf(state, besides(x, z)) : state.open ? 'open' : 'shut';
-        behind.geometry = ghost.geometry = shapeOf(`${kind}/${look}`, () => (kind === 'stone_wall' ? stoneWall(0) : kind === 'stone_gate' ? yardGate(look === 'open') : kind === 'wall' ? wallShape(look) : kind === 'door' ? doorShape(look) : floorShape()));
+        const state: ThingState = taking ? aim.take.state : { turn: aim.plan.turn ?? 0, form: aim.plan.form ?? 0 }, form = formOf(state);
+        const posts = kind === 'wall' ? postsOf(taking ? aim.take : { id: -1, kind, x, z, state }, besides(taking ? aim.take : { id: -1, kind, x, z, state }, taking ? undefined : aim.plan.instead)).map(p => p.look) : [];
+        behind.geometry = ghost.geometry = shapeOf(`${kind}/${form}/${posts.join()}/${state.open ?? ''}`, () => (kind === 'stone_wall' ? stoneWall(0, form) : kind === 'stone_gate' ? yardGate(state.open === true) : kind === 'wall' ? join([wallShape(form), ...posts.flatMap(p => postShape(postAt(p)!))]) : kind === 'door' ? doorShape(state.open ? 'open' : 'shut') : floorShape()));
         ghost.position.set(x, 0.01, z); ghost.rotation.y = Number(state.turn ?? 0) * QUARTER;
         ghost.scale.setScalar(taking || aim.plan.instead ? 1.03 : 1);
         tile.position.set(x, 0, z);
