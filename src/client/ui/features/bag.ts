@@ -139,7 +139,7 @@ export const bag: StartScreen = app => {
   /** Whether crafting put it in your hand, so that reaching for it doesn't put it away. */
   let handed = false;
   /** What a weapon took the place of in your hand. It comes back once the weapon is on your back again and the fight is over. */
-  let waits: { item: ItemId; slot: number } | null = null;
+  let waits: { item: ItemId; slot: number; bar: Bar; had: number } | null = null;
   /** Your last swing, and how far the weapon was out in the last picture. */
   let swung: unknown, out = 0;
   /** Tells everyone what you hold. */
@@ -663,10 +663,20 @@ export const bag: StartScreen = app => {
     const fight = fightOf(game), drawn = game.me?.holds ? game.me.drawn : 0, swing = fight.swings.get(game.you), item = inSlot(hand);
     const comes = drawn > out || (swing !== swung && swing !== undefined && swing.weapon !== 'fists') || fight.isUp(game.you);
     out = drawn; swung = swing;
-    if (comes && item && hand !== null) { const slot = hand; take(null); waits = { item, slot }; }
+    if (comes && item && hand !== null) { const slot = hand; take(null); waits = { item, slot, bar, had: count(item) }; }
+    if (waits) follow(waits);
     if (!waits || drawn > 0 || open || busy() || moments.inFight(game, now)) return;
-    const slot = inSlot(waits.slot) === waits.item ? waits.slot : bar.indexOf(waits.item);
-    if (slot < 0) waits = null; else take(slot);
+    take(waits.slot);
+  }
+  /** Keeps to the same stack wherever people drag it, as an item can have several. One that left the bar no longer waits, but after one that was used up comes the next, as in your hand. */
+  function follow(was: NonNullable<typeof waits>) {
+    const { item } = was, n = count(item);
+    let { slot } = was;
+    if (inSlot(slot) !== item) {
+      slot = bar.findIndex((other, i) => other === item && was.bar[i] !== item);
+      if (slot < 0 && (was.slot === FRESH || n < was.had)) slot = bar.indexOf(item);
+    }
+    waits = slot < 0 ? null : { item, slot, bar, had: n };
   }
   /** What you crafted more of and have in the bar anyway gives up the slot for new things once you put it away. */
   function clears() { if (hand !== FRESH && made && bar.includes(made)) { made = null; app.ask('bag', { item: null, slot: FRESH }); } }
