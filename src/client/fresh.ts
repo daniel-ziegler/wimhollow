@@ -10,7 +10,7 @@ export interface Fresh {
   /** What to do and to look at, in a sentence or two. PRESS becomes "Right click", or on a phone "Press the round button with your weapon". */
   line: string;
   /** Weapon, -, pendant and boots, then patches, as "Copy this setup" writes them. The dash is where off-hands were. */
-  feel: string; fight: FeelFoes | `${ImpKind}${string}`; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt';
+  feel: string; fight: FeelFoes | `${ImpKind}${string}`; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt' | /** One of them runs around. */ 'runs';
   /** What "Mix anything" begins with: a material and an element, as `mix` in the address. */
   mix?: string;
   /** Not needed any more: the whole page has the newer gear. Only here so that lines written before that still fit. */
@@ -35,6 +35,7 @@ export interface Fresh {
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
   { id: 'thorns', name: 'Bramble Thorn: enemies hit you harder too', line: 'Three Thorns are on your sword, so you hit about twice as hard, and so do the imps. Let one hit you. “Bramble Thorn” under Patches shows how it was, and has a slider for the price.', feel: 'moonsliver,-,yellow_pendant,leather_boots,board.thorns', fight: 'imp*4', sews: true, tests: 'running' },
+  { id: 'helping-hand', name: 'New patch: a weapon that helps friends too', line: 'Hold left click and point at a hurt friend: the beam heals. Enemies take 35% less damage. Then try other weapons at the right, under Gear: swords protect friends, hammers make them stronger and bows make them faster.', feel: 'bloom_staff,-,yellow_pendant,leather_boots,way.helping_hand', fight: 'imp*3,still', ally: 'runs', sews: true, sliders: 'helping_hand', tests: 'running', said: 'This gear can now target allies' },
   { id: 'groups', name: 'Enemies: ready-made mixed groups', line: 'Eight groups are on the right, under Enemies, one click each. The enemies are as they are in the game, only together: honey slows you while imps pounce, or a horn takes aim while you are busy. Which are fun, and which are unfair?', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'imp*3,hive*2', tests: 'running' },
   { id: 'enemies', name: 'Enemies: all of them, one attack at a time', line: 'All enemies and the three giants are on the right, under Enemies, as they are in the game. Pick a tier and traits, then click to add some. “One attack at a time” repeats a single attack, and nobody falls. Slow it down at the bottom.', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'imp,cub,hive', tests: 'done' },
   { id: 'walk-calm', name: 'Walking: calmer arms, less wobble, a soft stop', line: 'Walk around and stop a few times. Your arms swing less, your body wobbles about half as much, and you come to rest without rocking back and forth. Under the sliders, the boots have one for the arms and one for the wobble.', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'still', sliders: 'leather_boots', tests: 'running', said: 'Arms slightly more chill, slightly less wobbly when walking, and no wobbling back and forth when you stop' },

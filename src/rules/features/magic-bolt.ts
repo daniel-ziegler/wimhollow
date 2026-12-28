@@ -8,6 +8,7 @@ import type { Player } from '../world';
 import type { Element, SlotBuild } from './build';
 import { enemiesNear, STRUCK, SWUNG, WEAPONS, zap, type Foe } from './combat';
 import { heal, neediest } from './healing';
+import { mendOnWay } from './helping';
 import { wrap, type Imp } from './imps';
 import { tellTier } from './tier-news';
 
@@ -47,7 +48,7 @@ const LAST = WEAPONS.storm_staff.moves.length - 1;
 
 type Enemy = Imp | Foe;
 /** What a press sent out: one bolt, and whatever it splits into. */
-interface Press { by: Player; piece: SlotBuild; damage: number; stagger: number; charge: number; met: Set<Enemy>; struck: boolean }
+interface Press { by: Player; piece: SlotBuild; damage: number; stagger: number; charge: number; met: Set<Enemy>; /** Friends whom a Helping Hand healed with it. */ healed: Set<Player>; struck: boolean }
 interface Orb { id: number; press: Press; way: BoltWay; x: number; z: number; dir: number; left: number; size: number; part: number; small: boolean }
 interface State { next: number; orbs: Orb[] }
 const states = new WeakMap<Adventure, State>();
@@ -62,7 +63,7 @@ function send(adventure: Adventure, press: Press, way: BoltWay, from: { x: numbe
 }
 /** One bolt from someone's staff. stagger and damage: of a full hit. */
 export function shoot(adventure: Adventure, by: Player, piece: SlotBuild, way: BoltWay, dir: number, far: number, damage: number, stagger: number, charge: number) {
-  const press: Press = { by, piece, damage, stagger, charge, met: new Set(), struck: false };
+  const press: Press = { by, piece, damage, stagger, charge, met: new Set(), healed: new Set(), struck: false };
   // Nobody shoots through a wall right in front of them.
   const free = !adventure.land.stopsShot(by.x + Math.sin(dir) * START, by.z + Math.cos(dir) * START, 0.06), start = free ? START : 0;
   send(adventure, press, way, { x: by.x + Math.sin(dir) * start, z: by.z + Math.cos(dir) * start }, dir, far, grown(way.size, charge) * piece.bigger, way.part);
@@ -112,6 +113,7 @@ function fly(adventure: Adventure, orb: Orb): boolean {
   for (let parts = Math.ceil(far / 0.2), i = 0; i < parts; i++) {
     const long = Math.min(far / parts, orb.left), x = orb.x + Math.sin(orb.dir) * long, z = orb.z + Math.cos(orb.dir) * long;
     if (adventure.land.stopsShot(x, z, 0.1)) { ends(adventure, orb, null); return false; }
+    mendOnWay(adventure, orb.press.by, orb.press.piece, orb, { x, z }, orb.size, orb.press.charge, orb.press.healed);
     orb.x = x; orb.z = z; orb.left -= long;
     const touching = enemiesNear(adventure, orb, orb.size + 2).filter(who => !met.has(who) && gap(who, orb) - wideOf(who) <= orb.size);
     if (way.through) { for (const who of touching) strike(adventure, orb, who, orb.dir, orb.part, grown(way.push, orb.press.charge)); if (touching.length) counts(adventure, orb); }

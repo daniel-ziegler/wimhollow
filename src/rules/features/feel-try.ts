@@ -41,7 +41,7 @@ export type Turn = `${Element}.${'weapon' | 'boots'}`;
 export const PATCHES = ['firefly', 'queen_bee', 'balm_leaf', 'buckle', 'twin_cherry', 'quick_feather', 'bramble_thorn'] as const satisfies readonly ItemId[];
 type Patch = (typeof PATCHES)[number];
 /** Patches that change how a main hand fights, see ways.ts. */
-export const WAYS_TO = ['prize_pumpkin', 'hand_mirror', 'grasshopper'] as const satisfies readonly ItemId[];
+export const WAYS_TO = ['prize_pumpkin', 'hand_mirror', 'grasshopper', 'helping_hand'] as const satisfies readonly ItemId[];
 export type Way = (typeof WAYS_TO)[number];
 /** Without the Buckle, which the newer kind of gear doesn't have. */
 export const patchesNow = () => PATCHES.filter(p => !SPIRIT.on || p !== 'buckle');
