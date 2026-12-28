@@ -7,11 +7,10 @@ import { SHELTER } from '../../rules/features/combat';
 import { aidFrom } from '../../rules/helping';
 import { givenBy } from '../../rules/features/shield';
 import { energyIn, ITEMS, shieldSlot, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
-import { ENERGY_PATCHES } from '../../rules/spirit';
 import { BONUS, pieceOf, PRICE, stepOf, TAG_IDS, TAG_STEPS, work, wornOn, type Board, type Change, type Tag } from '../../rules/patchwork';
-import { attachedOn, signed, sumOf, type Fact } from './board-text';
+import { attachedOn, NAMES, PLENTY, signed, sumOf, type Fact } from './board-text';
 import { chainsOn, type Chain } from './chain-text';
-import { STATS } from './effect';
+import { STATS, upper, WHENS } from './effect';
 import { bothOf } from './effects';
 import type { Tone } from './rows';
 import { percent } from './stats';
@@ -53,34 +52,34 @@ export function gainsOf(board: Board): Gains {
     const of = (key: keyof Change): Part[] => core.added.flatMap(({ from, change }) => { const n = change?.[key]; return typeof n === 'number' && n ? [{ from, name: nameOf(from), value: signed(n) }] : []; });
     const pays = core.added.filter(a => a.pays), both = STATS[piece.friends ? 'damage' : bothOf(piece)];
     if (core.friends) add('friends', aidFrom(core.item) ? 'Helps friends' : 'Heals friends', 1, 'yes', slot, core.added.flatMap(({ from, change }) => (change?.friends ? [{ from, name: nameOf(from), value: '' }] : [])));
-    add('stronger', both.replace(/^./, c => c.toUpperCase()), core.stronger - 1, signed(core.stronger - 1), slot, [...of('stronger'), ...(slot === 'weapon' ? pays.map(a => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.stronger) })) : [])]);
-    add('efficacy', 'Efficacy', core.efficacy - 1, signed(core.efficacy - 1), slot, of('efficacy'));
+    add('stronger', upper(both), core.stronger - 1, signed(core.stronger - 1), slot, [...of('stronger'), ...(slot === 'weapon' ? pays.map(a => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.stronger) })) : [])]);
+    add('efficacy', NAMES.efficacy, core.efficacy - 1, signed(core.efficacy - 1), slot, of('efficacy'));
     const storm = bonus('lightning', 2, signed(BONUS.lightning.quicker * tags.lightning.much));
     // What the tags add to it is the last part of one sum, before anything that makes it wait.
     const adds = storm.length ? BONUS.lightning.quicker * tags.lightning.much : 0, sums = 1 + adds + core.added.reduce((n, { change }) => n + (change?.quicker ?? 0), 0), alone = core.quicker * (sums - adds) / sums;
-    if (slot === 'weapon') add('quicker', 'Speed', core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...storm], false, alone - 1);
+    if (slot === 'weapon') add('quicker', NAMES.speed, core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...storm], false, alone - 1);
     // A pendant with energy fills faster.
-    else if (energyIn(core.item)) { add('holds', 'Energy it holds', core.holds, signed(core.holds), slot, of('holds')); add('energy', 'Energy each second', core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...storm, ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.wait - 1) }))], false, alone - 1); }
+    else if (energyIn(core.item)) { add('holds', NAMES.energy, core.holds, signed(core.holds), slot, of('holds')); add('energy', NAMES.gains, core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...storm, ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.wait - 1) }))], false, alone - 1); }
     // Everything else waits, so more Speed is a shorter cooldown.
-    else add('wait', 'Cooldown', 1 / core.quicker - 1, signed(1 / core.quicker - 1), slot, [...[...of('quicker'), ...storm].map((p): Part => ({ ...p, value: `${p.value} Speed` })), ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.wait - 1) })), ...cools], true, 1 / alone - 1);
-    add('bigger', 'Range', core.bigger - 1, signed(core.bigger - 1), slot, of('bigger'));
-    add('steals', 'Life Steal', core.steals, `+${percent(core.steals)}`, slot, [...of('steals'), ...bonus('life', 2, signed(BONUS.life.steals * tags.life.much))], false, core.steals - (stepOf(tags.life.count) ? BONUS.life.steals * tags.life.much : 0), n => `+${percent(n)}`);
-    add('crits', 'Critical Hits', core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));
-    add('finales', 'Extra finishers', core.finales, `+${Math.min(FINALE.most, core.finales)}`, slot, core.added.flatMap(({ from, change }) => (change?.finales ? [{ from, name: nameOf(from), value: `+${change.finales}` }] : [])));
-    if (core.opens) add('opens', 'First hit out of a dash', 1, 'finisher', slot, core.added.flatMap(({ from, change }) => (change?.opens ? [{ from, name: nameOf(from), value: '' }] : [])));
-    add('mirrors', 'Ghost beside you', core.mirrors, `${percent(core.mirrors)} damage`, slot, of('mirrors'));
-    add('brims', `${both.replace(/^./, c => c.toUpperCase())} at ${percent(ENERGY_PATCHES.plenty)} energy`, core.brims, signed(core.brims), slot, of('brims'));
-    add('finishes', `Damage below ${percent(KEEN.low)} health`, core.finishes, `+${percent(core.finishes)}`, slot, of('finishes'));
-    add('grudge', 'Grudge', core.grudge - 1, signed(core.grudge - 1), slot, of('grudge'));
+    else add('wait', NAMES.wait, 1 / core.quicker - 1, signed(1 / core.quicker - 1), slot, [...[...of('quicker'), ...storm].map((p): Part => ({ ...p, value: `${p.value} ${STATS.speed}` })), ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.wait - 1) })), ...cools], true, 1 / alone - 1);
+    add('bigger', NAMES.range, core.bigger - 1, signed(core.bigger - 1), slot, of('bigger'));
+    add('steals', NAMES.steals, core.steals, `+${percent(core.steals)}`, slot, [...of('steals'), ...bonus('life', 2, signed(BONUS.life.steals * tags.life.much))], false, core.steals - (stepOf(tags.life.count) ? BONUS.life.steals * tags.life.much : 0), n => `+${percent(n)}`);
+    add('crits', NAMES.crits, core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));
+    add('finales', NAMES.finales, core.finales, `+${Math.min(FINALE.most, core.finales)}`, slot, core.added.flatMap(({ from, change }) => (change?.finales ? [{ from, name: nameOf(from), value: `+${change.finales}` }] : [])));
+    if (core.opens) add('opens', NAMES.opens, 1, WHENS.finisher, slot, core.added.flatMap(({ from, change }) => (change?.opens ? [{ from, name: nameOf(from), value: '' }] : [])));
+    add('mirrors', NAMES.mirrors, core.mirrors, `${percent(core.mirrors)} ${STATS.damage}`, slot, of('mirrors'));
+    add('brims', `${upper(both)} ${PLENTY}`, core.brims, signed(core.brims), slot, of('brims'));
+    add('finishes', NAMES.finishes, core.finishes, `+${percent(core.finishes)}`, slot, of('finishes'));
+    add('grudge', NAMES.grudge, core.grudge - 1, signed(core.grudge - 1), slot, of('grudge'));
   }
   const worn = wornOn(board), shield = shieldSlot(worn), gives = givenBy(worn), health = does.health + gives.health;
   /** The shield itself, for what it gives. */
   const from = (much: number): Part[] => (shield && much ? [{ from: cores[shield]?.placed ?? null, name: ITEMS[worn[shield]!].name, value: `+${much}` }] : []);
-  add('health', 'Health', health, `+${health}`, null, [...from(gives.health), ...[...does.healths].map(([from, n]) => ({ from, name: nameOf(from), value: `+${n}` }))]);
-  add('armor', 'Armor', gives.armor, `+${gives.armor}`, null, from(gives.armor));
+  add('health', NAMES.health, health, `+${health}`, null, [...from(gives.health), ...[...does.healths].map(([from, n]) => ({ from, name: nameOf(from), value: `+${n}` }))]);
+  add('armor', NAMES.armor, gives.armor, `+${gives.armor}`, null, from(gives.armor));
   add('pricks', 'Damage taken from hits', does.pricks, signed(does.pricks), null, Object.values(cores).flatMap(core => core.added.flatMap(({ from, change }) => (change?.pricks ? [{ from, name: nameOf(from), value: signed(change.pricks) }] : []))), true);
   const guards = Math.min(SHELTER.most, does.guards);
-  add('guards', 'Damage taken', -guards, signed(-guards), null, on.flatMap(({ id, info, much }) => (info.guards ? [{ from: id, name: nameOf(id), value: signed(-info.guards * much) }] : [])), true);
+  add('guards', NAMES.taken, -guards, signed(-guards), null, on.flatMap(({ id, info, much }) => (info.guards ? [{ from: id, name: nameOf(id), value: signed(-info.guards * much) }] : [])), true);
 
   return {
     gear: sum.slots.map(({ slot, item, facts }) => { const from = cores[slot]?.item === item ? cores[slot].placed : null; return { slot, item, from, facts, lines: attached.filter(a => a.to === from && !a.quiet).map(a => ({ from: a.from, patch: a.patch, text: a.bare, tone: a.tone })) }; }),

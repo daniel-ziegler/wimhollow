@@ -76,11 +76,16 @@ export function releaseEffects(energy: Energy): Effect[] {
 // ---- patches ----
 
 const ALL_TAGS = Object.fromEntries(TAG_IDS.map(tag => [tag, 0])) as Record<Tag, number>;
-const isKind = (of: Tag | Kind): of is Kind => (KIND_IDS as readonly string[]).includes(of);
+export const isKind = (of: Tag | Kind): of is Kind => (KIND_IDS as readonly string[]).includes(of);
 export const placeIn = ({ shape, size }: Zone): Place => (shape === 'line' ? 'line' : shape === 'circle' ? 'around' : shape === 'outline' ? 'ring' : { squares: size });
 /** Which gear a change is only for. Null for any. */
 const ONLY: { readonly [K in keyof Change]?: WearSlot } = { steals: 'weapon', crits: 'weapon', finishes: 'weapon', finales: 'weapon', opens: 'weapon', mirrors: 'weapon', giant: 'weapon', brims: 'weapon', drinks: 'boots', holds: 'pendant', drums: 'pendant', bleeds: 'pendant', friends: 'weapon' };
 const onlyFor = (change: Change): WearSlot | null => (Object.keys(change) as (keyof Change)[]).map(key => ONLY[key]).find(slot => !!slot) ?? null;
+
+/** What a patch would add with so much around it, without a board. */
+const probed = (change: NonNullable<PieceInfo['change']>, more: Partial<Around> = {}) => change({ empty: 0, charms: 0, seen: 0, tags: ALL_TAGS, ...more });
+/** What a patch wants at its arrow. */
+export function wants(item: ItemId): WearSlot | 'gear' | 'any' { const { change } = pieceOf(item) ?? {}, always = change && probed(change); return !always ? 'gear' : onlyFor(always) ?? (always.efficacy ? 'any' : 'gear'); }
 
 /** What a change does, to whatever `on` says: the gear at an arrow, or in an area. slot: the piece it is on, once that is known. */
 export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlot | null = onlyFor(change)): Effect[] {
@@ -181,7 +186,7 @@ export function patchEffects(item: ItemId, rate: number | null = null): Effect[]
   const info = pieceOf(item);
   if (!info) return [];
   const { arrows, change, turns, braids, passes, joins, copies, conducts, sewn, chain, health, grows, counts, guards, cools, bends, over } = info, all: Effect[] = [], at: At = arrows.length > 1 ? 'either' : 'front';
-  const probe = (more: Partial<Around> = {}) => change!({ empty: 0, charms: 0, seen: 0, tags: ALL_TAGS, ...more });
+  const probe = (more: Partial<Around> = {}) => probed(change!, more);
   if (turns) all.push({ at, what: 'any', does: { k: 'turns', into: turns } }, ...stateEffects(turns, [], rate));
   if (braids) all.push({ at, what: 'any', does: { k: 'elements', many: 2 } });
   if (passes) all.push({ does: { k: 'passes', many: arrows.length } });
@@ -189,7 +194,7 @@ export function patchEffects(item: ItemId, rate: number | null = null): Effect[]
   if (joins) all.push({ at, does: { k: 'joins' } });
   if (conducts) all.push({ does: { k: 'conducts' } });
   if (change) {
-    const always = probe(), only = onlyFor(always), what: What = only ?? (always.efficacy ? 'any' : 'gear'), on: Partial<Effect> = { at, what };
+    const always = probe(), only = onlyFor(always), what: What = wants(item), on: Partial<Effect> = { at, what };
     all.push(...(always.friends ? helpEffects(at) : changeEffects(always, on, only)));
     // What grows with something around it: once with one of each, and nothing else.
     all.push(...changeEffects(probe({ charms: 1 }), on).filter(() => !Object.keys(always).some(key => always[key as keyof Change])).map((e): Effect => ({ ...e, per: 'touching' })).slice(0, hasSome(probe({ charms: 1 })) ? undefined : 0));

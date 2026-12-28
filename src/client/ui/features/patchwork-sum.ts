@@ -7,6 +7,7 @@ import { rightOf } from '../../../rules/clicks';
 import { SPIRIT } from '../../../rules/spirit';
 import { pieceOf, type Board, type Working } from '../../../rules/patchwork';
 import { abilityOf, type Fact } from '../board-text';
+import { lower, pricesOf, STATS, WHENS } from '../effect';
 import { stepsList, type Chain } from '../chain-text';
 import type { Gains, Stat } from '../gains';
 import { SLOT_COLORS, SLOT_ICONS } from '../kinds';
@@ -36,7 +37,7 @@ function factText(f: Fact, was: Fact | undefined, moving: boolean): string {
 /** Whether a patch only changes numbers, or only costs something. Both stand among the numbers. */
 const isNumber = (does: Working, to: number, from: number) => { const added = Object.values(does.cores).find(c => c.placed === to)?.added.filter(a => a.from === from) ?? []; return added.length > 0 && added.every(a => a.pays || a.change && !a.change.twice && !a.change.mends && !a.setBy && !a.element); };
 /** What the right click does and how long its cooldown is, with the newer kind of gear. */
-const rightText = (item: ItemId) => { const right = SPIRIT.on && rightKnown() ? rightOf(item) : null; return right ? `<p class="right"><span>${matchMedia('(pointer: coarse)').matches ? 'Special' : 'Right click'}</span><span><b>${right.costs}</b> energy${right.wait ? '' : ' each block'}</span>${right.wait ? `<span><b>${right.wait / 1000}</b> s cooldown</span>` : ''}</p>` : ''; };
+const rightText = (item: ItemId) => { const right = SPIRIT.on && rightKnown() ? rightOf(item) : null; return right ? `<p class="right"><span>${matchMedia('(pointer: coarse)').matches ? 'Special' : WHENS.right}</span>${pricesOf({ energy: right.costs, wait: right.wait, ...(!right.wait && { each: 'block' as const }) }).map(p => `<span>${p}</span>`).join('')}</p>` : ''; };
 const slotSign = (slot: WearSlot) => `<svg class="for" viewBox="0 0 48 48" style="background:${SLOT_COLORS[slot]}" role="img" aria-label="${slot}"><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${SLOT_ICONS[slot]}</g></svg>`;
 const fromOf = (all: Iterable<number | null>) => [...new Set(all)].filter(n => n !== null).join(' ');
 /** Pointing at its start lights up the whole chain, and at a step what does that. */
@@ -74,7 +75,7 @@ export function sumCards(before: Gains, after: Gains, board: Board, does: Workin
   };
   const stats = names.map(name => `<div><dt>${underlined(name)}</dt><dd>${[...now.filter(s => s.name === name).map(s => chip(s, false)), ...gone.filter(s => s.name === name).map(s => chip(s, true))].join('')}</dd></div>`).join('');
   // What each patch takes from the pendant.
-  const draws = after.draws.length ? `<div><dt>Energy per use</dt><dd>${after.draws.map(d => `<span class="gain" data-from="${d.from}"><i>${picture(board.pieces[d.from]!.item, false, true)}</i><b>${d.costs}</b></span>`).join('')}</dd></div>` : '';
+  const draws = after.draws.length ? `<div><dt>${STATS.energy} per use</dt><dd>${after.draws.map(d => `<span class="gain" data-from="${d.from}"><i>${picture(board.pieces[d.from]!.item, false, true)}</i><b>${d.costs}</b></span>`).join('')}</dd></div>` : '';
 
   // What single patches do. The same on two pieces of gear is one line.
   const lines = new Map<string, { patch: ItemId; text: string; from: number[]; slots: WearSlot[]; to: number[] }>();
@@ -84,7 +85,7 @@ export function sumCards(before: Gains, after: Gains, board: Board, does: Workin
     line.from.push(l.from); line.to.push(from); if (!line.slots.includes(slot)) line.slots.push(slot);
     lines.set(id, line);
   }
-  const said = [...lines.values()].map(l => { const { sewn } = pieceOf(l.patch)!, triggers = !!sewn && 'moment' in sewn; return `<li data-from="${fromOf([...l.from, ...l.to])}"><i>${picture(l.patch, false, true)}</i>${l.slots.map(slotSign).join('')}<span>${triggers ? `${underlined('On trigger')}: ${underlined(l.text.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase()))}` : underlined(l.text)}</span></li>`; }).join('');
+  const said = [...lines.values()].map(l => { const { sewn } = pieceOf(l.patch)!, triggers = !!sewn && 'moment' in sewn; return `<li data-from="${fromOf([...l.from, ...l.to])}"><i>${picture(l.patch, false, true)}</i>${l.slots.map(slotSign).join('')}<span>${triggers ? `${underlined(WHENS.trigger)}: ${underlined(lower(l.text))}` : underlined(l.text)}</span></li>`; }).join('');
 
   // What is about to be gone altogether stays until it is.
   const lostTags = moving ? before.tags.filter(b => !after.tags.some(t => t.tag === b.tag)).map((t): Tag => ({ ...t, count: 0, next: t.steps[0]!.at, from: [], steps: t.steps.map(s => ({ ...s, on: false })) })) : [];
