@@ -78,7 +78,7 @@ export const WEAPONS = {
     { time: 960, contact: 440, damage: 20, stagger: 22, push: 4.5, pull: 0.4, reach: 2.3, arc: Math.PI, charges: true },
   ], special: { time: 900, contact: 415, damage: 22, stagger: 24, push: 0, pull: 0, reach: 2.2, arc: 0.45, charges: true } },
   /** Its beam is in healing.ts, with the damage of each pulse. The damage here is for the whole beam. */
-  bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, moves: [{ time: 1800, contact: 450, damage: 22, stagger: 1, push: 0, pull: 0, charges: true }], special: { time: 460, contact: 40, damage: 10, stagger: 14, push: 6, pull: 0, reach: 3, charges: true } },
+  bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, moves: [{ time: 1800, contact: 450, damage: 33, stagger: 1, push: 0, pull: 0, charges: true }], special: { time: 460, contact: 40, damage: 10, stagger: 14, push: 6, pull: 0, reach: 3, charges: true } },
   harvest_sickle: { reach: 1.54, arc: 1.75, most: 8, hearts: 0, from: 4.2, moves: [
     // A slash, two quick ones, and a short breath before two turns, which both hit all around.
     { time: 260, contact: 140, damage: 5, stagger: 4, push: 1.4, pull: 0.12 },

@@ -15,6 +15,7 @@ import { ENERGIES, ENERGY_PATCHES, holdsOf, RELEASES } from '../../rules/spirit'
 import { KIND_NAMES, nameOfKind, whereIn } from './kind-text';
 import { isDry, cellsOf, pieceOf, PIECES, type Sewn, PRICE, WAYS, work, wornIn, wornOn, type Added, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { LAST, lentBy, numbersOf, plain } from './numbers';
+import { rightKnown } from './right-known';
 import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
 import { elementShort } from './element-text';
@@ -81,7 +82,7 @@ const soonerText = (item: ItemId, much: number) => seconds(Math.min(MOMENT.soone
 /** What a triggered patch gives this piece. What triggers it is never said, because its green arrow shows that. named: with the piece's name, for where that isn't there already. */
 export function triggered({ does, much = 1 }: Pick<Added, 'does' | 'much'>, item: ItemId, both: string, named = false): string {
   const gives = pieceOf(does)!.sewn, what = gives && 'moment' in gives ? gives.moment : null, name = named ? ` ${ITEMS[item].name}` : '', next = `next${name} ${isWeapon(item) ? 'Combo' : 'use'}`;
-  return what === 'sooner' ? item === 'silver_knives' ? `one extra${name} throw, once some knives are gone. That knife doesn’t stick` : `${isWeapon(item) ? `right click${named ? ` of the ${ITEMS[item].name}` : ''} ready` : named ? `${ITEMS[item].name} ready` : 'ready'} ${soonerText(item, much)} sooner` : what === 'mends' ? `${isWeapon(item) ? `next${name} hit` : next} also heals you and friends within ${BALM.reach} tiles for ${tenth(BALM.heals * much)}` : `+${part((MOMENT.stronger - 1) * much)} ${both} with the ${next}`;
+  return what === 'sooner' ? item === 'silver_knives' ? `one extra${name} throw, once some knives are gone. That knife doesn’t stick` : `${isWeapon(item) && rightKnown() ? `right click${named ? ` of the ${ITEMS[item].name}` : ''} ready` : named ? `${ITEMS[item].name} ready` : 'ready'} ${soonerText(item, much)} sooner` : what === 'mends' ? `${isWeapon(item) ? `next${name} hit` : next} also heals you and friends within ${BALM.reach} tiles for ${tenth(BALM.heals * much)}` : `+${part((MOMENT.stronger - 1) * much)} ${both} with the ${next}`;
 }
 /** The pendant on a main hand, in a few words. Null where the usual text is short already. */
 function briefElement({ item, efficacy }: SlotBuild, element: Element): string | null {

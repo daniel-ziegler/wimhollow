@@ -15,6 +15,7 @@ import { givesOf, GUARD, lessBy } from '../../rules/features/shield';
 import { ENERGIES, holdsOf } from '../../rules/spirit';
 import { energyIn, isPast, isQuiver, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
 import { numbersOf, plain } from './numbers';
+import { aboutRight, rightKnown } from './right-known';
 
 /** One line of the table. much: for comparing. less: the smaller one is better. */
 export interface Stat { name: string; value: string; much?: number; less?: true }
@@ -96,10 +97,10 @@ export const sews = () => (who()?.bag.needle ?? 0) > 0;
 const ORDER = [DAMAGE, JUMPS, HEALING, '', REACH, 'Speed', GLOWS, HEALTH];
 /** The table as HTML. Beside a number: how much more or less than what is worn in the same place. */
 export function statTable(item: ItemId): string {
-  const { wear } = itemInfo(item), worn = wear ? who()?.worn[wear] ?? null : null, stats = statsOf(item, (worn === item && pieceNow(item)) || undefined);
+  const { wear } = itemInfo(item), worn = wear ? who()?.worn[wear] ?? null : null, told = (stats: Stat[]) => (rightKnown() ? stats : stats.filter(s => !aboutRight(s.name))), stats = told(statsOf(item, (worn === item && pieceNow(item)) || undefined));
   if (!stats.length) return '';
   // Compared as they are by themselves, because the patches would work on either.
-  const theirs = worn && worn !== item ? statsOf(worn) : null;
+  const theirs = worn && worn !== item ? told(statsOf(worn)) : null;
   // What you would lose shows too.
   const lost = (theirs ?? []).filter(o => o.much !== undefined && !o.less && !stats.some(s => s.name === o.name)).map((o): Stat => ({ name: o.name, value: 'none', much: 0 }));
   const place = ({ name }: Stat) => { const at = ORDER.indexOf(name); return at < 0 ? ORDER.length : at; }, all = [...stats, ...lost].sort((a, b) => place(a) - place(b));
