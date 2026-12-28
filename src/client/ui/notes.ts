@@ -1,4 +1,4 @@
-// Press N and say what is wrong while you play on: the box only listens, and the keys and the mouse stay with the game. Enter stops listening, the next Enter sends. A click into the box is for typing. The note goes to Claude with a picture and what was going on (docs/notes.md).
+// N opens a note, and Enter sends it. On the pages for trying things the keys and the mouse stay with the game meanwhile: B starts and stops dictating, and N once more or a click into the note is for typing. Elsewhere N is for typing at once, because B builds there. The note goes to Claude with a picture and what was going on (docs/notes.md).
 // Only on the prototype and test copies, never at the live game's address. A page made with "npm run try" has no server to send it to.
 import { phaseAt } from '../../rules/daytime';
 import { MOST, NOTES_PATH, prototypeOf, takesNotes, type Followed, type Note, type OpenTest } from '../../rules/notes';
@@ -17,7 +17,7 @@ import { side } from './features/screen';
 import { watchLogin } from './log-in';
 import { Newer } from './newer';
 import { noteWords, rememberCopied } from './note-copy';
-import { canDictate, Dictation, microphoneAllowed, type Dictating } from './note-dictation';
+import { canDictate, Dictation, type Dictating } from './note-dictation';
 import { Outbox, type Posted } from './note-outbox';
 import { askPass, dropPass, notePass } from './note-pass-on';
 import { copiesInstead, copyInstead, onSendSetup, setupNow } from './setup';
@@ -25,11 +25,13 @@ import { hideSection, section, sidesOn } from './sides';
 import { ToTestPanel } from './to-test';
 import './notes.css';
 
-const KEY = 'KeyN', DRAFT = 'wimhollow-note', WIDEST = 1280, WAITS_MS = 20_000, PATIENCE_MS = 4000, ERRORS = 5, PICTURE_MS = 400, SHOWS = 20, WORDS = 400;
+const KEY = 'KeyN', TALK = 'KeyB', DRAFT = 'wimhollow-note', WIDEST = 1280, WAITS_MS = 20_000, PATIENCE_MS = 4000, ERRORS = 5, PICTURE_MS = 400, SHOWS = 20, WORDS = 400;
 const WRITES = 'input:not([type="range"], [type="checkbox"]), textarea, select, [contenteditable]';
 /** On a test copy: the prototype, which takes its comments. */
 const PROTOTYPE = prototypeOf(location.hostname);
 const NO_NOTES = 'This test copy can’t send notes. Enter copies yours, then paste it into the chat with Claude.';
+/** Whether B dictates here. In the ordinary game it builds. */
+const TALKS = canDictate && TEST !== null;
 export interface Around { game: Game; view: View; world: string; alone: boolean; using(): string | null; pointer(): { x: number; z: number } | null; say(text: string): void; /** Whether the world shows and nothing else needs the keys. */ ready(): boolean }
 
 const kept = { read: () => { try { return localStorage.getItem(DRAFT) ?? ''; } catch { return ''; } }, write: (text: string) => { try { localStorage.setItem(DRAFT, text); } catch { /* private browsing */ } } };
@@ -67,8 +69,6 @@ export class Notes {
   /** The button that opened the box, because the family code was missing, and the draft that was in it before. */
   private pressed = ''; private before = '';
   private sending = false;
-  /** Whether the browser began to listen, so that a refused microphone leaves people typing, and a later mistake doesn't take their keys away in the middle of a fight. */
-  private heard = false;
   private readonly talk: HTMLButtonElement;
   private readonly dictation = new Dictation({ read: () => this.text.value, write: text => { this.text.value = text.slice(0, MOST.text); this.text.scrollTop = this.text.scrollHeight; }, changed: (state, why) => this.dictating(state, why) });
   private readonly errors: string[] = [];
@@ -79,7 +79,7 @@ export class Notes {
     const press = (label: string, act: () => void, quiet = true) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (quiet) b.className = 'quiet'; b.addEventListener('click', act); return b; };
     this.send = press('Send', () => void this.post(), false);
     this.copy = press('Copy note', () => void this.copied(), false); this.copy.hidden = true;
-    this.talk = press('Dictate', () => { this.talk.blur(); if (this.dictation.state === 'off') this.listen(); else void this.dictation.stop(); });
+    this.talk = press('Dictate', () => { this.talk.blur(); this.turn(); });
     if (!this.on) return;
     if (!PROTOTYPE) void status().then(state => { if (state === 'not-set-up') this.copyOnly(); }, () => { /* sending says so itself */ });
     const { box, picture, text, note, code } = this, top = document.createElement('div'), answers = document.createElement('div');
@@ -106,11 +106,13 @@ export class Notes {
         e.stopImmediatePropagation();
         if (e.isComposing) return;
         if (e.code === 'Escape') { e.preventDefault(); this.close(true); }
-        else if (e.key === 'Enter' && !e.shiftKey && (!inside || e.target === text || e.target === code)) { e.preventDefault(); if (!e.repeat) this.entered(); }
+        else if (e.key === 'Enter' && !e.shiftKey && (!inside || e.target === text || e.target === code)) { e.preventDefault(); if (!e.repeat) void this.post(); }
         return;
       }
-      if (e.code !== KEY || e.repeat || e.ctrlKey || e.metaKey || e.altKey || elsewhere || !this.around()?.ready()) return;
-      e.preventDefault(); e.stopImmediatePropagation(); void this.talkAtOnce();
+      const talks = TALKS && e.code === TALK;
+      if ((e.code !== KEY && !talks) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || elsewhere || !this.around()?.ready()) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (talks) this.turn(); else if (TALKS && box.hidden) { this.open(); this.toEdge(); } else this.open();
     }, true);
     window.addEventListener('error', e => this.failed(`${e.message} (${e.filename.split('/').pop()}:${e.lineno}:${e.colno})`));
     window.addEventListener('unhandledrejection', e => this.failed(String(e.reason)));
@@ -264,27 +266,25 @@ export class Notes {
     return shows;
   }
 
-  /** After N: on the pages for trying things, and elsewhere only where the microphone is allowed already, so that no player is asked for it by surprise. Everyone else types. */
-  private async talkAtOnce() {
-    if (!this.box.hidden) { this.listen(); return; }
-    this.open();
-    if (canDictate && TEST !== null) this.listen(); else if (canDictate && await microphoneAllowed() && !this.box.hidden && this.text.value === kept.read()) this.listen();
-  }
   /** Small, at the edge, and with the keys and the mouse left to the game. */
-  private listen() { if (!canDictate) return; this.box.classList.add('aside'); this.text.blur(); this.dictation.start(); }
+  private toEdge() { this.box.classList.add('aside'); this.text.blur(); if (!copiesInstead()) this.say('B dictates, N or a click types, Enter sends.'); }
+  /** Starts to listen, or stops. What it hears goes behind what is there. */
+  private turn() {
+    const { state } = this.dictation;
+    if (state === 'waiting' || state === 'listening') { void this.dictation.stop(); return; }
+    if (this.box.hidden) this.open();
+    this.toEdge();
+    void this.dictation.stop().then(() => { if (!this.box.hidden) this.dictation.start(); });
+  }
   private dictating(state: Dictating, why?: string) {
-    const on = state === 'waiting' || state === 'listening', does = copiesInstead() ? 'copies' : 'sends';
+    const on = state === 'waiting' || state === 'listening', does = copiesInstead() ? 'copies' : 'sends', types = TALKS ? 'N or a click types' : 'a click here types', again = TALKS ? 'B' : 'Dictate';
     this.box.classList.toggle('listening', state === 'listening');
     this.talk.setAttribute('aria-pressed', String(on)); this.talk.textContent = on ? 'Stop' : 'Dictate';
-    if (why && !this.heard) { this.say(`${why} Just type.`); this.text.focus(); }
-    else if (why) this.say(`${why} Press N to go on, or click here to type.`);
-    else if (state === 'waiting') { this.heard = false; this.say('If the browser asks, allow the microphone.'); }
-    else if (state === 'listening') { this.heard = true; this.say(`Listening while you play. Enter stops, then Enter ${does}.`); }
-    else if (state === 'off') this.say(this.text.value.trim() ? `Enter ${does} it. N goes on, a click here lets you change it.` : 'Nothing heard. Press N to try again, or click here to type.');
+    if (why) this.say(`${why} ${types[0]!.toUpperCase()}${types.slice(1)}.`);
+    else if (state === 'waiting') this.say('If the browser asks, allow the microphone.');
+    else if (state === 'listening') this.say(`Listening while you play. ${TALKS ? 'B' : 'Stop'} ends it, Enter ${does}.`);
+    else if (state === 'off') this.say(this.text.value.trim() ? `Enter ${does} it. ${again} goes on, ${types}.` : `Nothing heard. ${again} tries again, ${types}.`);
   }
-  /** The first Enter ends the dictation and leaves the text to look over. One more sends it, also before the last words are in. */
-  private entered() { if (this.dictation.state === 'waiting' || this.dictation.state === 'listening') void this.dictation.stop(); else void this.post(); }
-
   private async post() {
     if (this.sending || this.box.hidden) return;
     this.sending = true;
