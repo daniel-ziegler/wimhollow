@@ -232,7 +232,7 @@ Every tree of the land but the giants can be felled with an axe, only in worlds 
 
 With the newer gear (`SPIRIT.on`), every hit puts a stack of each of its elements on the enemy. Nothing uses stacks up: they do something as long as they are there, and go once nobody has hit that enemy for a while.
 
-- **`rules/elementals.ts` only describes:** how many stacks, how long, and what they do (`Hold`: burns, slows, shocks, heals, shines, ties, deepens). `MIXES` says how one element strengthens another, and grows with the stacks of both. Shadow has two versions to compare, `SHADOWS`.
+- **`rules/elementals.ts` only describes:** how many stacks, how long, and what they do (`Hold`: burns, slows, shocks, heals, shines, ties, deepens). `MIXES` says how one element strengthens another, and grows with the stacks of both. Shadow has two ways, `SHADOWS`: threads, and with the Night Owl patch a hunt of one enemy.
 - **`rules/features/stacks.ts` runs them** and never asks which element it is. Anything that hits calls `addAll` of `elements.ts`, or `soak`.
 - **A patch changes them with a `Bend`** (`bending()` in `rules/patchwork.ts`): more stacks, longer, other numbers, or something else entirely. A cash-out that people build themselves would be one more kind of it.
 - **To see and to tune:** `/?test=stoked`, and the section Elements there. `&stacks=` in the address keeps what was moved.
