@@ -4,10 +4,11 @@ import { phaseAt } from '../daytime';
 import type { Player } from '../world';
 import { STONE_SHAPES } from './building';
 import { noFirstBench } from './crafting';
-import { beginNights } from './night';
+import { beginNights, NIGHTS } from './night';
 import { openGround } from './raid-try';
 
 export function tryNight(adventure: Adventure, player: Player, yard: boolean) {
+  NIGHTS.on = true;
   const at = openGround(adventure, player, 4, 4, 5), wide = 3.5;
   for (const recipe of ['thorn_sword', 'stone_wall', 'lantern', 'storage_chest'] as const) adventure.learn(recipe);
   noFirstBench(adventure, player);
