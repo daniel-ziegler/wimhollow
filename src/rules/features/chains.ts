@@ -58,7 +58,7 @@ function useFree(adventure: Adventure, player: Player, slot: WearSlot, power: nu
 /** The Firecracker: a burst around someone, with the element of their pendant and those of the patches that point at it. */
 function burst(adventure: Adventure, player: Player, power: number, own: readonly Element[]) {
   const { pendant } = buildOf(adventure, player).slots, elements = [...new Set([...(pendant?.elements ?? []), ...own])], damage = round(CHAIN.burst.damage * power * glowOf(adventure, player));
-  showSweeps(adventure, { by: player.id, x: player.x, z: player.z, dir: player.facing, reach: CHAIN.burst.reach, arc: Math.PI, heals: false }, elements);
+  showSweeps(adventure, { by: player.id, x: player.x, z: player.z, dir: player.facing, reach: CHAIN.burst.reach, arc: Math.PI, heals: false, pops: true }, elements);
   const found = enemiesNear(adventure, player, CHAIN.burst.reach);
   for (const who of found) harm(adventure, player, who, damage);
   addAll(adventure, player, elements, found, damage, power);
