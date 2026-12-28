@@ -1,5 +1,5 @@
-// The panel at the right of the patchwork, in two cards. Gear: what each piece does right now and how many patches it holds. Bonuses: everything that the patches add, each thing once (gains.ts):
-// numbers, what single patches do, the elements with their steps, and what sets off what. An element without a bonus yet stands last.
+// The panel at the right of the patchwork, in two cards. Gear: what each piece does right now, and all that patches do to this very piece. Bonuses: only what is for everything (gains.ts):
+// numbers without a piece, what patches change about elements, the elements with their steps, and what the fight sets off. Each thing stands in one of the two. An element without a bonus yet stands last.
 // They get the board as it is and as it would be, so while a patch is moved, everything that changes is marked and numbers show what they were.
 // data-from and data-to are places in board.pieces: patchwork.ts lights up those when someone points at a line.
 import { ITEMS, type ItemId, type WearSlot } from '../../../rules/items';
@@ -9,18 +9,16 @@ import type { Board, Working } from '../../../rules/patchwork';
 import { abilityOf, type Fact } from '../board-text';
 import { pricesOf, STATS, WHENS, type Price } from '../effect';
 import { stepsList, type Chain } from '../chain-text';
-import type { Gains, Stat } from '../gains';
+import type { Gains, Part, Stat } from '../gains';
 import { shiftOf } from '../item-effects';
-import { SLOT_COLORS, SLOT_ICONS } from '../kinds';
+import { SLOT_COLORS } from '../kinds';
 import { picture } from '../pictures';
 import { rightKnown } from '../right-known';
 import { TAG_COLORS } from '../tags';
 import { underlined } from '../words';
 
-/** What a piece does, which its line says. All else that a patchwork gives it is a bonus. */
-const RESULTS = ['energy', 'gains', 'damage', 'jumps', 'healing', 'wait'];
-/** What a few of these are called among the bonuses. */
-const SAME: Readonly<Record<string, string>> = { speed: 'quicker', range: 'bigger' };
+/** What a piece does comes first on its card, and each says which bonuses are in it already (`sort` in gains.ts). Those don't stand there a second time. */
+const RESULTS: Readonly<Record<string, readonly string[]>> = { energy: ['holds'], gains: ['energy'], damage: ['stronger'], jumps: ['stronger'], healing: ['stronger'], wait: ['wait'] };
 /** All numbers in a text, added up: "7, 7, 14" is 28. */
 const total = (text: string) => (text.replace(/−/g, '-').match(/-?\d+(\.\d+)?/g) ?? []).reduce((n, one) => n + Number(one), 0);
 const signed = (part: number) => `${part < 0 ? '−' : '+'}${Math.round(Math.abs(part) * 100)}%`;
@@ -30,18 +28,17 @@ function step(was: string | undefined, now: string, less = false): string {
   const by = total(now) - total(was), tone = !by ? '' : by > 0 !== less ? 'better' : 'worse', part = total(was) ? by / total(was) : 0;
   return !now.includes(',') && !was.includes(',') ? `<small>${was} →</small>` : Math.round(part * 100) ? `<small class="${tone}">${signed(part)}</small>` : '';
 }
-function factText(f: Fact, was: Fact | undefined, moving: boolean): string {
-  // At rest it is only green or red, because why it is so stands among the bonuses. While something is moved it is compared to how it is now.
+/** Where something comes from, for whoever points at it (patchwork.ts). */
+const partsOf = (all: readonly Part[], to: number | null) => `data-from="${fromOf(all.map(p => p.from))}" ${to === null ? '' : `data-to="${to}"`} ${all.length ? `data-parts="${all.map(p => `${p.name}${p.value ? ` ${p.value}` : ''}`).join(', ')}"` : ''}`;
+function factText(f: Fact, was: Fact | undefined, moving: boolean, about: string): string {
+  // At rest it is only green or red, and pointing at it says why. While something is moved it is compared to how it is now.
   const moves = moving && was?.value !== f.value, by = step(moves ? was?.value : undefined, f.value, f.sort === 'wait'), tone = moves && was ? total(f.value) > total(was.value) !== (f.sort === 'wait') ? 'more' : 'less' : f.changed ? f.worse ? 'less' : 'more' : '';
-  return `<span class="${tone} ${moves ? 'moves' : ''}">${by.includes('→') ? `${by} ` : ''}<b>${f.value}</b> ${underlined(f.word)}${by && !by.includes('→') ? ` ${by}` : ''}</span>`;
+  return `<span class="${tone} ${moves ? 'moves' : ''}" ${about}>${by.includes('→') ? `${by} ` : ''}<b>${f.value}</b> ${underlined(f.word)}${by && !by.includes('→') ? ` ${by}` : ''}</span>`;
 }
-/** Whether a patch only changes numbers, or only costs something. Both stand among the numbers. */
-const isNumber = (does: Working, to: number, from: number) => { const added = Object.values(does.cores).find(c => c.placed === to)?.added.filter(a => a.from === from) ?? []; return added.length > 0 && added.every(a => a.pays || a.change && !a.change.twice && !a.change.mends && !a.setBy && !a.element); };
 /** A second line for what costs Energy: its button, the cost and how long the cooldown is. */
 const buttonText = (name: string, price: Price) => `<p class="right"><span>${name}</span>${pricesOf(price).map(p => `<span>${p}</span>`).join('')}</p>`;
 /** The right click of a main hand, with the newer kind of gear. */
 const rightText = (item: ItemId) => { const right = SPIRIT.on && rightKnown() ? rightOf(item) : null; return right ? buttonText(WHENS.right, { energy: right.costs, wait: right.wait, ...(!right.wait && { each: 'block' as const }) }) : ''; };
-const slotSign = (slot: WearSlot) => `<svg class="for" viewBox="0 0 48 48" style="background:${SLOT_COLORS[slot]}" role="img" aria-label="${slot}"><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${SLOT_ICONS[slot]}</g></svg>`;
 const fromOf = (all: Iterable<number | null>) => [...new Set(all)].filter(n => n !== null).join(' ');
 /** Pointing at its start lights up the whole chain, and at a step what does that. */
 const chainText = (c: Chain) => `<div class="chain" data-from="${fromOf([...c.from, ...c.steps.flatMap(s => s.from)])}"><b>${c.starts}:</b>${stepsList(c, s => `data-from="${s.from.join(' ')}"`)}</div>`;
@@ -60,40 +57,46 @@ function elementText(t: Tag, was: Tag | undefined, board: Board, moving: boolean
 /** brief: the next step of an element that has a bonus is only a number, and pointing at it says the rest. Which of the two is better is still being tried (/?test=patch-panel). */
 export const LOOK = { brief: false };
 
+/** Without what the elements add, which their own blocks say. */
+const alone = (all: readonly Stat[]) => all.flatMap(s => (s.own ? [{ ...s, ...s.own }] : []));
+/** One number that adds up, with its value as it was if that changes. lost: it is about to be gone. */
+function chip(s: Stat, was: Stat | undefined, moving: boolean, lost: boolean, to: number | null): string {
+  const moves = moving && (lost || was?.value !== s.value), better = lost ? s.much > 0 === !!s.less : (s.much - (was?.much ?? 0) > 0) !== !!s.less, good = s.much > 0 !== !!s.less;
+  const value = lost ? `<small>${s.value} →</small> <b>none</b>` : `${moves && was ? `<small>${was.value} →</small> ` : ''}<b>${s.value}</b>`;
+  return `<span class="${s.to ? '' : 'gain'} ${(moves ? better : good) ? 'more' : 'less'} ${moves ? 'moves' : ''}" ${lost ? '' : partsOf(s.parts.filter(p => !p.tag), to)}>${s.to ? `${value} ${underlined(s.word)}` : value}</span>`;
+}
+
+/** What single patches do that is no number. Two of the same say it once. */
+function addsText(lines: Gains['everywhere'], to: number | null): string {
+  const said = new Map<string, { patch: ItemId; text: string; from: number[] }>();
+  for (const l of lines) { const id = `${l.patch} ${l.text}`, line = said.get(id) ?? { patch: l.patch, text: l.text, from: [] }; line.from.push(l.from); said.set(id, line); }
+  const all = [...said.values()].map(l => `<li data-from="${fromOf(l.from)}" ${to === null ? '' : `data-to="${to}"`}><i>${picture(l.patch, false, true)}</i><span>${l.from.length > 1 ? `<b>×${l.from.length}</b> ` : ''}${underlined(l.text)}</span></li>`).join('');
+  return all && `<ul class="adds">${all}</ul>`;
+}
+
 /** before: as the board is now. after: as it would be, or the same. board and does: the one it would be. moving: they are to be compared. */
 export function sumCards(before: Gains, after: Gains, board: Board, does: Working, moving: boolean): string {
-  const gear = after.gear.map(({ slot, item, from, facts }) => {
+  const now = alone(after.stats), then = moving ? alone(before.stats) : [];
+  /** What adds up for one piece, or for everything (null). */
+  const statsFor = (to: WearSlot | null, at: number | null) => {
+    const mine = now.filter(s => s.to === to), had = then.filter(s => s.to === to), html = (s: Stat, lost: boolean) => ({ stat: s, html: chip(s, had.find(b => b.sort === s.sort), moving, lost, at) });
+    return [...mine.map(s => html(s, false)), ...had.filter(b => !mine.some(s => s.sort === b.sort)).map(s => html(s, true))];
+  };
+  const gear = after.gear.map(({ slot, item, from, facts, lines }) => {
     // The numbers of a pendant with Energy are its own, and Shift has a line below with what it costs.
-    const shift = slot === 'pendant' ? shiftOf(item) : null, core = does.cores[slot], was = before.gear.find(g => g.slot === slot && g.item === item);
-    const shown = facts.filter(f => RESULTS.includes(f.sort) || !after.stats.some(s => s.sort === (SAME[f.sort] ?? f.sort) && s.to === slot));
+    const shift = slot === 'pendant' ? shiftOf(item) : null, core = does.cores[slot], was = before.gear.find(g => g.slot === slot && g.item === item), results = facts.filter(f => RESULTS[f.sort]), inThem = new Set(results.flatMap(f => RESULTS[f.sort]!));
+    const shown = results.map(f => factText(f, was?.facts.find(b => b.sort === f.sort), moving && !!was, partsOf(after.stats.filter(s => s.to === slot && RESULTS[f.sort]!.includes(s.sort)).flatMap(s => s.parts), from)));
+    const more = statsFor(slot, from).filter(({ stat }) => !inThem.has(stat.sort)).map(s => s.html);
+    const draws = slot === 'pendant' && after.draws.length ? `<p class="draws"><span>${STATS.energy} per use</span>${after.draws.map(d => `<span class="gain" data-from="${d.from}"><i>${picture(board.pieces[d.from]!.item, false, true)}</i><b>${d.costs}</b></span>`).join('')}</p>` : '';
     return `<div class="worn" data-to="${from}" data-from="${fromOf(core?.added.map(a => a.from) ?? [])}"><i style="background:${SLOT_COLORS[slot]}">${picture(item, false, true)}</i><div><h3>${ITEMS[item].name}${core ? `<small>${core.used}/${core.links} patches</small>` : ''}</h3>
-      <p>${shift ? '' : `<span>${abilityOf(item)}</span>`}${shown.map(f => factText(f, was?.facts.find(b => b.sort === f.sort), moving && !!was)).join('')}</p>${shift ? buttonText(abilityOf(item), shift.price) : rightText(item)}</div></div>`;
+      <p>${shift ? '' : `<span>${abilityOf(item)}</span>`}${shown.join('')}${more.join('')}</p>${shift ? buttonText(abilityOf(item), shift.price) : rightText(item)}${draws}${addsText(lines, from)}${after.chains.filter(c => c.by === slot).map(chainText).join('')}</div></div>`;
   }).join('');
 
-  const alone = (all: readonly Stat[]) => all.flatMap(s => (s.own ? [{ ...s, ...s.own }] : [])), now = alone(after.stats), then = alone(before.stats);
-  const key = (s: Stat) => `${s.name} ${s.to}`, gone = moving ? then.filter(b => !now.some(a => key(a) === key(b))) : [], names = [...new Set([...now, ...gone].map(s => s.name))];
-  const placeOf = (slot: WearSlot | null) => after.gear.find(g => g.slot === slot)?.from ?? null;
-  const chip = (s: Stat, lost: boolean) => {
-    const was = moving ? then.find(b => key(b) === key(s)) : undefined, moves = moving && (lost || was?.value !== s.value), better = lost ? s.much > 0 === !!s.less : (s.much - (was?.much ?? 0) > 0) !== !!s.less, good = s.much > 0 !== !!s.less;
-    return `<span class="gain ${(moves ? better : good) ? 'more' : 'less'} ${moves ? 'moves' : ''}" ${lost ? '' : `data-from="${fromOf(s.parts.map(p => p.from))}" ${s.to ? `data-to="${placeOf(s.to)}"` : ''} data-parts="${s.parts.filter(p => !p.tag).map(p => `${p.name}${p.value ? ` ${p.value}` : ''}`).join(', ')}"`}>${s.to ? slotSign(s.to) : ''}${lost ? `<small>${s.value} →</small> <b>none</b>` : `${moves && was ? `<small>${was.value} →</small> ` : ''}<b>${s.value}</b>`}</span>`;
-  };
-  const stats = names.map(name => `<div><dt>${underlined(name)}</dt><dd>${[...now.filter(s => s.name === name).map(s => chip(s, false)), ...gone.filter(s => s.name === name).map(s => chip(s, true))].join('')}</dd></div>`).join('');
-  // What each patch takes from the pendant.
-  const draws = after.draws.length ? `<div><dt>${STATS.energy} per use</dt><dd>${after.draws.map(d => `<span class="gain" data-from="${d.from}"><i>${picture(board.pieces[d.from]!.item, false, true)}</i><b>${d.costs}</b></span>`).join('')}</dd></div>` : '';
-
-  // What single patches do. The same on two pieces of gear is one line.
-  const lines = new Map<string, { patch: ItemId; text: string; from: number[]; slots: WearSlot[]; to: number[] }>();
-  for (const { slot, from, lines: all } of after.gear) for (const l of all) {
-    if (from === null || l.tone === 'sets' || l.tone === 'pays' || isNumber(does, from, l.from)) continue;
-    const id = `${l.patch} ${l.text}`, line = lines.get(id) ?? { patch: l.patch, text: l.text, from: [], slots: [], to: [] };
-    line.from.push(l.from); line.to.push(from); if (!line.slots.includes(slot)) line.slots.push(slot);
-    lines.set(id, line);
-  }
-  const said = [...lines.values()].map(l => `<li data-from="${fromOf([...l.from, ...l.to])}"><i>${picture(l.patch, false, true)}</i>${l.slots.map(slotSign).join('')}<span>${underlined(l.text)}</span></li>`).join('');
-
+  // For everything: what is no piece's own, the elements, and what the fight sets off.
+  const stats = statsFor(null, null).map(({ stat, html }) => `<div><dt>${underlined(stat.name)}</dt><dd>${html}</dd></div>`).join('');
   // What is about to be gone altogether stays until it is.
   const lostTags = moving ? before.tags.filter(b => !after.tags.some(t => t.tag === b.tag)).map((t): Tag => ({ ...t, count: 0, next: t.steps[0]!.at, from: [], steps: t.steps.map(s => ({ ...s, on: false })) })) : [];
   const elements = [...after.tags, ...lostTags].sort((a, b) => b.count - a.count).map(t => ({ on: t.steps[0]!.on, html: elementText(t, before.tags.find(b => b.tag === t.tag), board, moving) })), part = (on: boolean) => elements.filter(e => e.on === on).map(e => e.html).join('');
-  const bonuses = `${stats || draws ? `<dl>${stats}${draws}</dl>` : ''}${said ? `<ul>${said}</ul>` : ''}${part(true)}${after.chains.map(chainText).join('')}${part(false)}`;
+  const bonuses = `${stats ? `<dl>${stats}</dl>` : ''}${addsText(after.everywhere, null)}${part(true)}${after.chains.filter(c => !c.by).map(chainText).join('')}${part(false)}`;
   return `<section class="wears"><div>${gear}</div></section>${bonuses ? `<section class="bonuses"><div><h3>Bonuses</h3>${bonuses}</div></section>` : ''}`;
 }
