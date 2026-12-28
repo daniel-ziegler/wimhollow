@@ -80,10 +80,10 @@ export function tallOfTotter(imp: SeenImp) {
 }
 /** Both slams show where they will land. */
 export function slamStrip(imp: SeenImp): Strip | null {
-  const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, { long, wide, wind, bounce } = slamOf(imp.form, imp.gear, size * reach), { state, t } = imp;
+  const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, { long, wide, wind, bounce, late } = slamOf(imp.form, imp.gear, size * reach), { state, t } = imp;
   if (state === 'pounce') return { long, wide, fill: 1, show: 1 - clamp((t - SLAM.fall) / (SLAM.down - SLAM.fall)), aims: false };
-  if (state !== 'wind' && state !== 'bounce') return null;
-  return { long, wide, fill: t / (state === 'wind' ? wind : bounce), show: clamp(t / 110), aims: true };
+  if (state !== 'wind' && state !== 'bounce' && state !== 'crouch') return null;
+  return { long, wide, fill: t / (state === 'wind' ? wind : state === 'crouch' ? late : bounce), show: clamp(t / 110), aims: true };
 }
 
 class Mushroom {
@@ -137,14 +137,16 @@ export class TotterFigure {
     const { state, t, form } = imp, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), sp = clamp(imp.speed / TOTTER.speed), inside = mushroomsIn(form), n = inside.length;
     if (this.form !== form) { for (const i of inside) if (this.form && !(this.form & (1 << i))) this.all[i]!.joined = now; this.form = form; }
     this.stride += imp.speed * seconds * 5;
-    const { wind, bounce, tired, long } = slamOf(form, imp.gear);
+    const { wind, bounce, late, tired, long } = slamOf(form, imp.gear);
 
     // The tower: lean is -1 when it is drawn back, 1 when it lies on the ground.
-    let lean = 0.05 * sp, tall = 1 + Math.sin(time * 2.4) * 0.02 * (1 - sp), y = Math.abs(Math.sin(this.stride)) * 0.05 * sp, shake = 0, up = 0.9, mood: Mood = 'angry', reach = 0;
+    let lean = 0.05 * sp, tall = 1 + Math.sin(time * 2.4) * 0.02 * (1 - sp), y = Math.abs(Math.sin(this.stride)) * 0.05 * sp, shake = 0, up = 0.9, mood: Mood = 'angry', reach = 0, tossed = 0;
     const sway = (k: number) => Math.sin(this.stride + k * 0.9) * 0.1 * sp + Math.sin(time * 2 + k) * 0.035;
     switch (state) {
       case 'wind': { const q = clamp(t / wind), e = out3(clamp(q * 1.7)); lean = -e; tall = 1 - 0.09 * e; shake = Math.sin(now * 0.09) * 0.025 * q; up = 1.3; break; }
       case 'bounce': { const q = clamp(t / (bounce * 0.62)), e = out3(q); lean = mix(1, -0.9, e); reach = 1 - e; y = Math.sin(q * Math.PI) * 0.34; tall = 1 + 0.12 * Math.sin(q * Math.PI); up = 1.3; break; }
+      // The second slam comes late: the tower holds back and trembles, until the cap it threw up is down again.
+      case 'crouch': { const e = out3(clamp(t / 260)); lean = mix(1, -1, e); reach = 1 - e; tall = 1 - 0.08 * e; shake = Math.sin(now * 0.09) * 0.025 * clamp(t / late); up = 1.3; tossed = Math.sin(clamp((t - 120) / (late - 120)) * Math.PI) * 1.5; break; }
       case 'pounce': {
         const q = clamp(t / SLAM.fall), after = clamp((t - SLAM.fall) / 160);
         lean = q < 1 ? mix(-1, 1, q * q) : 1 - 0.1 * Math.sin(after * Math.PI); reach = q; mood = 'slam'; up = 1.4;
@@ -156,7 +158,7 @@ export class TotterFigure {
       case 'hurt': { const e = reacts.bend * (1 - smooth(clamp(t / TOTTER.hurt))); lean = -0.7 * e; shake = Math.sin(t / 45) * 0.12 * e; mood = 'sore'; break; }
     }
     const apart = state === 'idle' || state === 'sprout', dead = state === 'dead', gone = clamp(t / 420), grown = state === 'sprout' ? out3(clamp(t / TOTTER.sprout)) : 1;
-    if ((sinceHit < 0.25 || imp.wince) && state !== 'pounce' && state !== 'wind' && state !== 'bounce') mood = 'sore';
+    if ((sinceHit < 0.25 || imp.wince) && state !== 'pounce' && state !== 'wind' && state !== 'bounce' && state !== 'crouch') mood = 'sore';
     const nudge = 0.1 * reacts.jerk * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
     tall *= 1 + springOf(imp.kind, sinceHit, 0.16);
 
@@ -176,7 +178,7 @@ export class TotterFigure {
       roll += sway(k) * (1 - Math.abs(lean)) + shake;
       // The lowest one lies on its belly and doesn't sink into the ground.
       if (k === 0) at.y += Math.max(0, r * 0.75 - r * 0.84 * Math.cos(pitch)) * clamp(lean * 2);
-      const tower: Place = { x: at.x, y: at.y, z: at.z, pitch, yaw: 0, roll, arms: up + Math.sin(time * 7 + i) * 0.1, feet: k === 0, size: 1 };
+      const tower: Place = { x: at.x, y: at.y + (k === n - 1 ? tossed : 0), z: at.z, pitch, yaw: k === n - 1 ? tossed * 4 : 0, roll, arms: up + Math.sin(time * 7 + i) * 0.1, feet: k === 0, size: 1 };
       at.add(step.set(0, r * STANDS * tall, r * BACK).applyEuler(turn.set(pitch, 0, roll)));
 
       const [right, forward, look] = n === 1 ? [0, 0, 0] : APART[k]!, hop = Math.abs(Math.sin(time * 4.2 + i * 2.1)) * (0.1 + 0.12 * clamp(Math.sin(time * 0.9 + i * 2.1) * 3)), turns = n === 1 ? 0 : look + Math.sin(time * 1.1 + i) * 0.5;

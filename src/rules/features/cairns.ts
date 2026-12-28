@@ -145,6 +145,6 @@ export const cairns: Feature = {
       laySlabs(adventure, thing, next, place);
     }
     const puzzle = adventure.gear && isWon(after(now, moves)) && puzzleOfStep(place, Number(step));
-    if (puzzle) teach(adventure, puzzle);
+    if (puzzle) teach(adventure, puzzle, player);
   },
 };

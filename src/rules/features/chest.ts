@@ -35,6 +35,13 @@ export function openChest(adventure: Adventure, chest: Thing) {
   }
 }
 
+/** The same for one person who goes along the longer first trail by themselves. */
+export function openOwn(adventure: Adventure, player: Player, chest: Thing) {
+  if (isRecipeId(chest.state.recipe)) adventure.learnFor(player, chest.state.recipe);
+  adventure.give(player, { golden_acorn: 1 });
+  adventure.news('bag', { got: 'golden_acorn' }, player);
+}
+
 const hasKey = (adventure: Adventure, player: Player) => (adventure.bag(player).chest_key ?? 0) > 0;
 const putAway = (adventure: Adventure, player: Player) => { adventure.take(player, { chest_key: adventure.bag(player).chest_key ?? 0 }); };
 /** Gives a key to those of them who have none. */
