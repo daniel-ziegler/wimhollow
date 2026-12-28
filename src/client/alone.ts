@@ -1,5 +1,6 @@
 // A world that runs in this page only: no server, no family code, nothing saved but your look. For trying things quickly.
 import { query, STAGE, TEST, TRY } from './address';
+import { BEGINS } from './intro';
 import { drainPlayer } from '../rules/features/combat';
 import { finish as finishWartlock } from '../rules/features/ending';
 import { Adventure, NEW_ADVENTURE, type SavedAdventure } from '../rules/adventure';
@@ -37,7 +38,7 @@ import { traderSpot } from '../rules/features/trader';
 import { besideRiver } from '../rules/features/canoe';
 import { openTrail } from '../rules/features/guide';
 import { stepsOf } from '../rules/features/guide-steps';
-import { CHOICES, isLook } from '../rules/features/look';
+import { CHOICES, isLook, type Picks } from '../rules/features/look';
 import { nameKey } from '../rules/protocol';
 import { isLone } from '../rules/lone-worlds';
 import { ADVENTURES, WORLDS, type WorldName } from '../rules/lands';
@@ -69,8 +70,11 @@ const FROM = isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
 /** How long the Wartlock is seen standing before the last blow, in milliseconds and at least so many pictures. */
 const SEEN_FOR = 900, SEEN_PICTURES = 15;
 type Notes = SavedAdventure['notes'];
-/** Whoever has never picked a look goes straight to the stage in the first one of each. It isn't kept, so the real game still asks. */
-const plainLook = (): Notes => [[`look:${nameKey('You')}`, Object.fromEntries(Object.keys(CHOICES).map(choice => [choice, 0]))]];
+/** Whoever has never picked a look goes straight in with the first one of each, unless this is about the beginning. It isn't kept, so the real game still asks. */
+export const PLAIN = Object.fromEntries(Object.keys(CHOICES).map(choice => [choice, 0])) as Picks;
+const asNote = (picks: Picks): Notes => [[`look:${nameKey('You')}`, picks]];
+/** What someone wears in the world they share is what they have when they try something in this browser. */
+export const keepOwnLook = (picks: Picks) => keepLook(asNote(picks));
 function keptLook(): Notes { try { const kept = localStorage.getItem(LOOK); return kept && !__TRY__ ? JSON.parse(kept) as Notes : []; } catch { return []; } }
 function keepLook(notes: Notes | null) {
   if (TRY) return;
@@ -113,7 +117,7 @@ export class Alone {
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
     const kept = keptLook();
-    this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: FROM && !kept.length ? plainLook() : kept }, {
+    this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: !TRY && !BEGINS && !kept.length ? asNote(PLAIN) : kept }, {
       now: () => (NIGHT ? clock() : Date.now() - this.behind), moment, random: Math.random, ...(__TRY__ && { think: thinkHere() }), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { if (isLook(key)) keepLook([[key, value]]); } },
       // Copied, as a connection would, so that the page can't share memory with the rules.
       failed: (what, error) => console.error(`Error in ${what}`, error),

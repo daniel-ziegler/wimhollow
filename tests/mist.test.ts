@@ -5,7 +5,7 @@ import type { Game } from '../src/client/game';
 import { mistOf } from '../src/client/mist';
 import { STEP_MS } from '../src/rules/config';
 import { FEATURES } from '../src/rules/features';
-import { MIST, mistAt, openGround } from '../src/rules/features/mist';
+import { isMistCleared, MIST, mistAt, openGround } from '../src/rules/features/mist';
 import { LANDS } from '../src/rules/lands';
 import { fromMountain, GATE, isBeyond } from '../src/rules/mountain';
 import type { ServerMessage } from '../src/rules/protocol';
@@ -67,18 +67,18 @@ describe('the mist', () => {
     expect(mistAt(map, ada.x, ada.z)).toBeLessThan(0);
     expect(fromStart(ada)).toBeGreaterThan(30);
   });
-  it('keeps everyone off the mountain who has no light, unless a friend with one is close', () => {
+  it('keeps everyone off the mountain who has no light, until a friend carries one into the mist, which clears it for good', () => {
     const w = woods(LANDS['forest-14']()), spot = fromMountain(-12, 32), start = fromMountain(GATE.u, GATE.v + 4), ada = w.join('Ada', start.x, start.z);
     const enter = (p: Player) => { w.adventure.moveTo(p, spot.x, spot.z); w.step(); return isBeyond(p.x, p.z); };
     expect(enter(ada)).toBe(false);
     expect(Math.hypot(ada.x - start.x, ada.z - start.z)).toBeLessThan(MIST.search);
     const ben = w.join('Ben', start.x, start.z);
     w.adventure.remember(`ending:${w.adventure.key(ben)}`, 'seen');
+    expect(enter(ada)).toBe(false);
     expect(enter(ben)).toBe(true);
-    expect(enter(ada)).toBe(true);
     w.adventure.moveTo(ben, start.x, start.z);
-    w.step();
-    expect(isBeyond(ada.x, ada.z)).toBe(false);
+    expect(enter(ada)).toBe(true);
+    expect(isMistCleared(w.adventure)).toBe(true);
   });
   it('lets you walk again if the server never says so', () => {
     const at = { x: 61, z: map.size - 1 }, mine = mistOf({ position: at, land: { map }, me: {}, you: 7 } as unknown as Game);

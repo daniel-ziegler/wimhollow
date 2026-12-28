@@ -8,7 +8,7 @@ import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
 import { REACH } from '../rules/config';
 import { middleOf, PHASES } from '../rules/daytime';
-import { Alone } from './alone';
+import { Alone, keepOwnLook, PLAIN } from './alone';
 import { Connection, status, type Ending } from './connection';
 import { Game } from './game';
 import { understood } from './newer';
@@ -46,9 +46,9 @@ import { awaitingPictures, fetchPictures } from './view/pictures';
 import type { ForestSettings } from './view/forest/style';
 import { ringed } from './view/forest/plants';
 import { keepTime, startTime } from './view/sky';
-import { FIRST_STAGE, isStage } from '../rules/features/stages';
 import { stagesMenu } from './ui/stages';
 import { takesNotes } from '../rules/notes';
+import { BEGINS, WAKES } from './intro';
 import { View } from './view/view';
 import { finish } from './view/wear';
 import { windowed } from './ui/pane';
@@ -69,11 +69,11 @@ const world = WORLD, alone = world !== 'main' && query.has('alone');
 /** Where to begin in a world that runs alone: &at=140,116. */
 const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX && atZ ? { x: atX, z: atZ } : undefined;
 
-// With ?dev, &time=night keeps that time of day on this screen, and &time=130 the moment that many seconds after dawn begins.
-const time = DEV || TRY ? query.get('time') : null, phase = PHASES.find(p => p === time);
+// With ?dev or ?alone, &time=night keeps that time of day on this screen, and &time=130 the moment that many seconds after dawn begins.
+const time = DEV || TRY || alone ? query.get('time') : null, phase = PHASES.find(p => p === time);
 if (phase) keepTime(middleOf(phase)); else if (time && Number.isFinite(Number(time))) keepTime(Number(time) * 1000);
-// A stage of the game begins by day, except the very first, which has its own dawn.
-if (time === null && isStage(STAGE) && STAGE !== FIRST_STAGE) startTime(middleOf('day'));
+// Whoever tries something begins by day. The beginning of the game has its own dawn.
+if (time === null && alone && !TRY && !BEGINS) startTime(middleOf('day'));
 if (TRY && Number(query.get('from'))) startTime(Number(query.get('from')) * 1000);
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -156,8 +156,6 @@ const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : n
 /** The screen for your own look. Pages made for trying and test links only have it with SHOW=colors, and the speed test never, because it starts by itself. */
 const picksLook = adventuring !== null && (TRY ? ['colors', 'waking'].includes(query.get('show') ?? '') : !query.has('speed-test'));
 let colors: Colors | null = null, waking: Waking | null = null;
-/** Shows the beginning again to someone who has a look: ?wake. */
-const wakes = query.has('wake') || query.get('show') === 'waking';
 /** Your look is still to be picked, once the loading screen is gone. */
 let picksFirst = false;
 const pickLook = (kept?: Partial<KeptLook>) => (colors ??= new Colors(game, view, {
@@ -261,13 +259,18 @@ function take(sent: ServerMessage) {
   }
 }
 /** Your look is asked for once. With ?dev the button to change it is there from the start. */
-function meetLook({ choose }: LookNews) { if (choose || ((wakes || callsAgain()) && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook(); }
+function meetLook({ looks, choose }: LookNews) {
+  const own = looks.find(([id]) => id === game.me?.id)?.[1];
+  if (own && !alone) keepOwnLook(own);
+  if (!BEGINS) { if (choose) connection?.send({ t: 'ask', feature: 'look', ask: { picks: PLAIN } }); else if (DEV) pickLook(); return; }
+  if (choose || ((WAKES || callsAgain()) && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook();
+}
 /** The longer first trail begins with Wim's call, also for people who have a look from another world, until someone has solved a puzzle. */
 const callsAgain = () => { const things = [...game.land.things.values()]; return game.intro && hasWim(things) && !things.some(t => t.kind === 'garden' && t.state.solved === true); };
 /** How the game begins for someone without a look: Wim calls them first, on land where it lives, and then they pick one. */
 function begin() {
   if (colors?.isOpen) return; // it began before the connection was lost
-  const calls = hasWim(game.land.things.values()) && !(TRY && !wakes);
+  const calls = hasWim(game.land.things.values()) && !(TRY && !WAKES);
   waking?.stop(); // Wim may still be talking from the time before
   hud.begins(true);
   waking = calls ? new Waking(game, view, () => colors?.wait()) : null;

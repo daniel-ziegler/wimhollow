@@ -1,4 +1,4 @@
-// Where notes from inside the game are kept (rules/notes.ts), apart from every world. When there are too many, the oldest go.
+// Where notes from inside the game are kept (rules/notes.ts), apart from every world. When there are too many, the oldest pictures go, and then the oldest notes.
 import { MOST_TESTS, readAnswer, readNote, readTest, type Followed, type KeptNote, type MyNotes, type NoteState, type OpenTest, type Waiting } from '../rules/notes';
 import type { Database, Row } from './save';
 
@@ -32,6 +32,8 @@ export class NoteSave {
     if (note.mine) this.db.run("INSERT INTO answers (note, owner, state, answer, made) VALUES (?, ?, 'sent', '', 0)", Number(row!.id), note.mine);
     this.letters += note.text.length + about.length + note.picture.length;
     while (this.letters > this.most) {
+      const [old] = this.db.run("SELECT id, length(picture) AS n FROM notes WHERE picture != '' ORDER BY id LIMIT 1");
+      if (old && Number(old.id) !== Number(row!.id)) { this.db.run("UPDATE notes SET picture = '' WHERE id = ?", Number(old.id)); this.letters -= Number(old.n); continue; }
       const [gone] = this.db.run('DELETE FROM notes WHERE id = (SELECT min(id) FROM notes) RETURNING id, length(text) + length(about) + length(picture) AS n');
       if (!gone) break;
       this.letters -= Number(gone.n);
