@@ -206,10 +206,9 @@ export const patchwork: StartScreen = app => {
   if (!game.gear) return {};
   const element = document.createElement('div');
   element.className = 'patchwork';
-  element.innerHTML = `<div class="tray" role="group" aria-label="Pieces in your bag"></div>
+  element.innerHTML = `<div class="pieces"><div class="steps-back"><button type="button" data-back="undo" aria-label="Undo" title="Undo (Ctrl+Z)">${CURL}</button><button type="button" data-back="redo" aria-label="Redo" title="Redo (Ctrl+Y)">${CURL}</button></div><div class="tray" role="group" aria-label="Pieces in your bag"></div></div>
     <div class="field"><div class="magic" aria-hidden="true"><svg viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}">${GROUND}</svg>${MOTES}</div><svg class="auras" viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}" aria-hidden="true"></svg><svg class="cloths" viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}" role="group" aria-label="Your patchwork"></svg><div class="frame" hidden></div></div>
     <div class="told"><div class="now" role="status"></div><div class="does"><button type="button" data-does="turn">Turn</button><button type="button" data-does="over">Turn over</button><button type="button" data-does="off">Take off</button></div></div>
-    <div class="steps-back"><button type="button" data-back="undo" aria-label="Undo" title="Undo (Ctrl+Z)">${CURL}</button><button type="button" data-back="redo" aria-label="Redo" title="Redo (Ctrl+Y)">${CURL}</button></div>
     <div class="sum"></div>`;
   const part = <E extends Element>(selector: string) => element.querySelector<E & HTMLElement>(selector)!;
   const tray = part('.tray'), svg = element.querySelector<SVGSVGElement>('.cloths')!, glows = element.querySelector<SVGSVGElement>('.auras')!, now = part('.now'), sum = part('.sum'), does = part('.does');

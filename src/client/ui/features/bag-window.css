@@ -108,11 +108,12 @@
 
 #hud .windowed .has-board .page { padding: 14px 16px 12px; }
 #bag .pull span { display: none; }
-/* A window that isn't wide enough for three columns: what it does stays beside the board, and the pieces go below both. */
-@container pane (max-width: 960px) and (min-aspect-ratio: 9/10) {
-  #hud .windowed .patchwork { --told: 5rem; grid-template: minmax(0, 1fr) var(--told) 6.5rem / minmax(0, 1.3fr) minmax(13.5rem, 1fr); grid-template-areas: "field sum" "told sum" "tray tray"; gap: .5rem 1rem; }
+/* A window that isn't wide enough for three columns: what it does has the whole height at the right, and the pieces go below the board. Undo and Redo stand above them, beside the line of text. */
+@container pane (max-width: 1100px) and (min-aspect-ratio: 9/10) {
+  #hud .windowed .patchwork { --told: 5rem; grid-template: minmax(0, 1fr) var(--told) 6.5rem / minmax(0, min(100cqh - 288px, 51cqw)) minmax(13.5rem, 1fr); grid-template-areas: "field sum" "told sum" "tray sum"; gap: .5rem 1rem; }
   #hud .windowed .patchwork .field { width: min(100%, 100cqh - 288px); height: auto; align-self: center; }
-  #hud .windowed .patchwork .told { height: auto; }
+  #hud .windowed .patchwork .told { box-sizing: border-box; height: auto; padding-left: 5rem; }
+  #hud .windowed .patchwork .steps-back { margin-top: -2.6rem; align-self: flex-start; }
   #hud .windowed .patchwork .tray { display: flex; gap: .4rem; overflow: auto hidden; }
   #hud .windowed .patchwork .tray button { flex: none; width: 5.2rem; padding: .25rem .1rem .3rem; touch-action: pan-x; }
   #hud .windowed .patchwork .tray svg { width: 3.4rem; height: 3.4rem; }
@@ -120,7 +121,7 @@
   #hud .windowed .patchwork .tray > .extra { order: 1; margin: 0; }
 }
 @container pane (max-aspect-ratio: 9/10) {
-  #hud .windowed .patchwork .field { width: min(100%, 100cqh - 420px); }
+  #hud .windowed .patchwork .field { width: min(100%, 100cqh - 458px); }
 }
 
 /* ---- the workbench as a window ---- */

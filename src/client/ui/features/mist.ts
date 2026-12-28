@@ -16,7 +16,7 @@ export const mist: StartScreen = app => {
       const said = news as MistNews;
       if ('asleep' in said) mine.fell(said.asleep, performance.now());
       else if ('light' in said) mine.light = new Set(said.light);
-      else moments.tell({ title: 'You got a light!', rows: [{ picture: PICTURE, name: 'The Wartlock’s light', text: 'The mist before the mountain draws back from it' }], after: 'A path to the mountain has appeared by the waterfall.' });
+      else moments.tell({ title: 'You got a light!', rows: [{ picture: PICTURE, name: 'The Wartlock’s light', text: 'With it you can walk through the mist before the mountain' }], after: 'A path to the mountain has appeared by the waterfall.' });
     },
     frame() { const now = still(); if (slept && !now) app.say('What happened in there?'); slept = now; },
     still, press: still, key: still,
