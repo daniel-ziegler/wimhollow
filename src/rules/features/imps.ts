@@ -8,6 +8,7 @@ import type { Player } from '../world';
 import { CAIRNS_REACH } from './cairns';
 import { SPICE } from '../spices';
 import { fedOf } from './fed';
+import { lureOf } from './lure';
 import { grudgesOf } from './grudges';
 import { QUICK } from './kinds/kind';
 import { blowOf, fullHealth, kindOf, paceOf, type ImpKind } from './kinds';
@@ -334,7 +335,10 @@ export class Imps {
 
   /** It goes for whoever it has the biggest grudge against. That ends where its leash does, but a taunt pulls it along, also from its way home. */
   private resent(imp: Imp) {
-    const grudges = grudgesOf(this.adventure), who = grudges.against(imp.id), taunted = grudges.tauntOn(imp.id) !== undefined;
+    const grudges = grudgesOf(this.adventure), taunted = grudges.tauntOn(imp.id) !== undefined;
+    // The smell of a sausage counts for more than a grudge, but not for more than a taunt.
+    const smells = !taunted && imp.target !== null && SMALL.has(imp.kind) && tierOf(imp.rank) !== 'elite' && tierOf(imp.rank) !== 'champion' ? lureOf(imp, this.adventure.players.values(), p => this.mayGoFor(imp, p) && this.keeps(imp, p)) : undefined;
+    const who = smells ?? grudges.against(imp.id);
     if (!who || imp.going || !this.mayGoFor(imp, who) || imp.state === 'dead' || !(taunted || (!imp.returning && this.keeps(imp, who)))) return;
     this.turnTo(imp, who.id);
     if (!taunted) return;

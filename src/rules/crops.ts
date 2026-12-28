@@ -99,6 +99,8 @@ export const PAILS = { pail: 5, pail_lily: 10 } as const, PAIL = { reach: 1.2 } 
 export type PailId = keyof typeof PAILS;
 /** The pail that someone uses, which is the best one they have. */
 export const pailOf = (bag: Readonly<Items>) => bestTool(bag, 'pail') as PailId | null;
+/** A rain chain: how many mornings it waters its plot after a rainy day, how long after dawn begins, and how near to a plot's middle it has to be put. */
+export const RAIN_CHAIN = { mornings: 3, at: 30_000, near: 1.3 } as const;
 
 export interface Wet { /** When the soil dries. */ wet: number; /** Days of watering so far. */ days: number }
 /** What decides how fast something grows here: how many times as fast as usual by day and at night. What only grows at night has 0 by day. */

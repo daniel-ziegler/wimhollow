@@ -22,6 +22,7 @@ import { LANDS, WORLDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
 import { fits, needsPendant, pack, unpack } from '../src/rules/patchwork';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
+import type { Thing } from '../src/rules/things';
 import { FIRST, KNOWN, TEACHES } from '../src/rules/teaches';
 import { World, type Player } from '../src/rules/world';
 import { RECIPES, type ItemId } from '../src/rules/items';
@@ -395,6 +396,27 @@ describe('the pail', () => {
     expect(m.news('farming').at(-1)).toEqual({ who: ada.id, water: 0 });
     m.ask(ada, 'farming', { fill: true });
     expect(m.news('farming').at(-1)).toEqual({ who: ada.id, water: 5, fills: true });
+    m.adventure.give(ada, { pail_lily: 1 }); m.ask(ada, 'farming', { fill: true });
+    expect(m.news('farming').at(-1)).toEqual({ who: ada.id, water: 10, fills: true, lily: true });
+  });
+});
+describe('the rain chain', () => {
+  it('fills on a rainy day and waters its plot on the next three mornings, also while nobody plays', async () => {
+    const { isRainyDay } = await import('../src/rules/rain'), { ROUND_MS } = await import('../src/rules/daytime'), { stepChains } = await import('../src/rules/features/rain-chain');
+    let day = 10_000; while (!isRainyDay(day) || [1, 2, 3, 4].some(d => isRainyDay(day + d))) day++;
+    const things = new Map<number, Thing>(), add = (kind: Thing['kind'], id: number, state: Thing['state']) => { const t: Thing = { id, kind, x: 0, z: 0, state }; things.set(id, t); return t; };
+    const planter = add('planter', 1, { crop: 'moonmorel', stage: 0, until: Infinity, wet: 0, days: 0, bed: 1, turn: 0 }), chain = add('rain_chain', 2, { bed: 1, water: 0, day: day - 1 });
+    const world = { now: 0, get moment() { return this.now; }, things, thingsOf: (kind: string) => [...things.values()].filter(t => t.kind === kind), change: (t: Thing, state: object) => Object.assign(t.state, state) };
+    const at = (d: number) => { world.now = (day + d) * ROUND_MS + 300_000; planter.state.until = world.now + 1e9; stepChains(world as unknown as Adventure); return [chain.state.water, planter.state.days]; };
+    expect(at(0)).toEqual([3, 0]);
+    expect([at(1), at(1), at(2), at(3), at(4)]).toEqual([[2, 1], [2, 1], [1, 2], [0, 3], [0, 3]]);
+    // Three mornings at once.
+    Object.assign(chain.state, { water: 0, day: day - 1 }); planter.state.days = 0;
+    at(0);
+    expect(at(4)).toEqual([0, 3]);
+    // Nothing grows, so the water waits.
+    Object.assign(chain.state, { water: 3, day }); planter.state.crop = '';
+    expect(at(3)[0]).toBe(3);
   });
 });
 

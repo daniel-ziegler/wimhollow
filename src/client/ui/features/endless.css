@@ -20,4 +20,4 @@
 .endless-best b, .endless-best small { text-align: right; }
 .in-bag :is(.endless-line, .endless-card) { visibility: hidden; }
 @media (max-height: 500px) { .endless-card { padding: .5rem .8rem; transform: translate(-50%, -50%); } }
-@media (max-width: 740px) { .endless-line { top: 6.6rem; left: auto; right: .5rem; transform: none; } .endless-line.new { animation: none; } }
+@media (max-width: 740px) { /* Below the signs of what you ate, and beside the bar with what there is to try. */ .endless-line { top: 10.2rem; left: auto; right: .5rem; transform: none; box-sizing: border-box; max-width: 9.6rem; flex-wrap: wrap; justify-content: center; gap: .1rem .4rem; padding: .35rem .5rem; font-size: .8rem; } .endless-line.new { animation: none; } }
