@@ -7,7 +7,7 @@ import { GUIDE_NOTE, guideStep } from '../src/rules/features/guide-steps';
 import { allFences, fenceText, GARDENS, holds, type Garden } from '../src/rules/features/puzzle-board';
 import { CAIRN_PLACE_IDS, gardensOf, LESSON } from '../src/rules/features/puzzle-places';
 import { inFrontOf, puzzleGround } from '../src/rules/features/views';
-import { LANDS, WORLDS } from '../src/rules/lands';
+import { LANDS } from '../src/rules/lands';
 import { tileAt } from '../src/rules/map';
 import { arrivalOn } from '../src/rules/waterfall';
 import { AdventureSave } from '../src/server/adventure-save';
@@ -15,12 +15,13 @@ import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
 import { WildSave } from '../src/server/wild-save';
 
-const map = LANDS[WORLDS.wide](), gardens = gardensOf(map, true), byId = (id: string) => gardens.find(g => g.id === id)!;
+// The shorter first trail was on this land, and saves may still stand on it.
+const LAND = 'wide-10', map = LANDS[LAND](), gardens = gardensOf(map, true), byId = (id: string) => gardens.find(g => g.id === id)!;
 const answer = ({ board }: Garden) => [...allFences(board)].find(f => holds(board, f))!;
 function world() {
   const sqlite = new DatabaseSync(':memory:'), db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
   let now = 1e12;
-  const open = () => new Room(map, new Save(db), () => now, new WildSave(db, WORLDS.wide), { save: new AdventureSave(db), testing: true, gear: true, random: () => 0.5 });
+  const open = () => new Room(map, new Save(db), () => now, new WildSave(db, LAND), { save: new AdventureSave(db), testing: true, gear: true, random: () => 0.5 });
   let room = open();
   return {
     get adventure() { return room['adventure']!; }, get land() { return room['world'].land; }, again() { room = open(); },
