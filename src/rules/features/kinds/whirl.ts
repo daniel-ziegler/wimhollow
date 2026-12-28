@@ -75,7 +75,7 @@ export const WHIRLIGILL: Kind = {
     imp.vx = Math.sin(angle) * light; imp.vz = Math.cos(angle) * light;
     return 'hurt';
   },
-  think,
+  think: (imp, step) => today(imp, step),
 };
 
 const TAU = Math.PI * 2, wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI, clamp = (v: number, most: number) => Math.max(-most, Math.min(most, v));
@@ -101,7 +101,9 @@ function bounce(imp: Imp, { adventure: { land } }: KindStep, speed: number): boo
   return true;
 }
 
-function think(imp: Imp, step: KindStep): boolean {
+/** What its new version changes: what it does to people, and to an enemy that it is batted into. */
+export interface Top { damage: number; batted: number }
+export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): boolean {
   const { adventure, t, who } = step, { now, gear } = adventure, { memory } = imp, walk = gear ? WHIRL_WITH_GEAR.walk : WHIRLIGILL.speed;
   /** At full speed at once, the way it is going. */
   const fly = (speed: number) => { imp.vx = Math.sin(imp.dir) * speed * step.quick; imp.vz = Math.cos(imp.dir) * speed * step.quick; imp.facing = imp.dir; };
@@ -142,7 +144,7 @@ function think(imp: Imp, step: KindStep): boolean {
       const seen = trail(imp, now - WHIRL.late);
       memory.clock = now; memory.gap = Math.min(...[...adventure.players.values()].filter(p => step.may(p)).map(p => Math.hypot(p.x - seen.x, p.z - seen.z)));
       // While it hops back it hurts nobody, although people still see it come for a moment.
-      if (!hops && now >= memory.hit!) for (const p of adventure.players.values()) if (Math.hypot(p.x - seen.x, p.z - seen.z) < WHIRL.touch * step.reach && step.may(p) && step.sees(p) && step.hurt(p, WHIRLIGILL.damage)) { memory.hit = now + WHIRL.again; if (gear) hopBack(imp, away(p, seen), WHIRL_WITH_GEAR.met); else off(away(p, seen)); }
+      if (!hops && now >= memory.hit!) for (const p of adventure.players.values()) if (Math.hypot(p.x - seen.x, p.z - seen.z) < WHIRL.touch * step.reach && step.may(p) && step.sees(p) && step.hurt(p, own.damage)) { memory.hit = now + WHIRL.again; if (gear) hopBack(imp, away(p, seen), WHIRL_WITH_GEAR.met); else off(away(p, seen)); }
       if (memory.bounces! > WHIRL.bounces || t > spin) { memory.ready = now + WHIRLIGILL.tired + WHIRL.every; step.set('tired'); return true; }
       const left = ((memory.back ?? 0) - now) / (memory.backFor || 1);
       if (left > 0) { imp.dir = memory.backWay!; fly(memory.backSpeed! * left); if (who && !memory.wall) memory.way = step.to(who); memory.even = t; return true; }
@@ -150,13 +152,13 @@ function think(imp: Imp, step: KindStep): boolean {
       return true;
     }
     case 'slash': {
-      const left = 1 - t / WHIRL.fly.time, { near, damage, push } = WHIRL.fly;
+      const left = 1 - t / WHIRL.fly.time, { near, push } = WHIRL.fly;
       bounce(imp, step, WHIRL.fly.speed);
       fly(WHIRL.fly.speed * (0.35 + 0.65 * left));
       for (const other of step.others) if (other.state !== 'dead' && other.state !== 'sprout' && other.id !== memory.met && step.far(other) < near + step.wide(other)) {
         const angle = Math.atan2(other.x - imp.x, other.z - imp.z);
         memory.met = other.id;
-        step.bowl(other, damage, push, angle);
+        step.bowl(other, own.batted, push, angle);
         // It glances off, as one ball off another.
         imp.dir = angle + (wrap(imp.dir - angle) >= 0 ? 1.4 : -1.4);
         break;
@@ -166,7 +168,8 @@ function think(imp: Imp, step: KindStep): boolean {
     }
     default: return false;
   }
-}
+};
+const today = spinner({ damage: WHIRLIGILL.damage, batted: WHIRL.fly.damage });
 const away = (from: Player, at: { x: number; z: number }) => Math.atan2(at.x - from.x, at.z - from.z);
 /** Where it was at that moment, which is about where people see it now. */
 function trail(imp: Imp, when: number): { x: number; z: number } {

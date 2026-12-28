@@ -1,6 +1,6 @@
 // Wim brings back whoever lost their last heart: everything goes dark, and they lie beside the waterfall, where Wim's light wakes them.
 // Being beaten itself is in combat.ts. This has only when each part comes and where they wake, which the server and the drawing share.
-import { hasReached, isIntro } from './guide-steps';
+import { hasOwnReached, isOnOwn } from './guide-steps';
 import type { Adventure } from '../adventure';
 import { tileAt } from '../map';
 import { revivedOn } from '../waterfall';
@@ -21,11 +21,11 @@ const CROWDED = 1.2, ASIDE = 2.2;
 /** On the longer first trail, so many tiles before a fight, for whoever loses there. */
 const BEFORE = 24;
 /** On the longer first trail nobody walks the whole way again for the first imps or the Seamantis. */
-function onTheWay(adventure: Adventure): { x: number; z: number } | null {
+function onTheWay(adventure: Adventure, player: Player): { x: number; z: number } | null {
   const { mantis, places } = adventure.land.map;
-  if (!isIntro(adventure) || !hasReached(adventure, 'imps') || !mantis || !places) return null;
+  if (!isOnOwn(adventure, player) || !hasOwnReached(adventure, player, 'imps') || !mantis || !places) return null;
   const [x, z] = places.firstImps, imps = { x, z }, puzzle = GARDENS.find(g => g.chest);
-  const [fight, from] = hasReached(adventure, 'mantis') || !puzzle ? [mantis, imps] : [imps, puzzle], share = BEFORE / Math.hypot(from.x - fight.x, from.z - fight.z);
+  const [fight, from] = hasOwnReached(adventure, player, 'mantis') || !puzzle ? [mantis, imps] : [imps, puzzle], share = BEFORE / Math.hypot(from.x - fight.x, from.z - fight.z);
   const near = { x: fight.x + (from.x - fight.x) * share, z: fight.z + (from.z - fight.z) * share };
   // On a path, where no tree hides them.
   for (let r = 0; r < BEFORE; r += 0.5) for (let turn = 0; turn < 6.28; turn += 0.5 / Math.max(r, 0.5)) {
@@ -36,7 +36,7 @@ function onTheWay(adventure: Adventure): { x: number; z: number } | null {
 }
 /** Where someone wakes up: beside the waterfall, next to whoever is there already. */
 export function wakesAt(adventure: Adventure, player: Player): { x: number; z: number } {
-  const { land, players } = adventure, near = onTheWay(adventure);
+  const { land, players } = adventure, near = onTheWay(adventure, player);
   if (near) return land.nearestFree(near.x, near.z);
   for (let n = 0; n < 6; n++) {
     const at = revivedOn(land.map, n * ASIDE);

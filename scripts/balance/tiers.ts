@@ -1,5 +1,6 @@
 // "npm run balance:tiers": one computer player against one enemy of each tier, with a sword to begin with and a good one. It says how long each
 // takes and how much it hurts. The player swings whenever something is in reach and steps aside from some attacks, so compare the numbers with each other and not with people.
+// With NEW=on in front it takes the new versions of enemies (kinds/remade.ts).
 // "npm run balance:tiers -- imp,cub 12 0.6 deadly" does only those kinds, twelve times each, with someone who sees 60% of attacks coming, and with these traits on top.
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
 import { STEP_MS } from '../../src/rules/config';
@@ -8,6 +9,7 @@ import { healthOf, impsIn, isDown, spawnFoe, WEAPONS, type Weapon } from '../../
 import { boardFor, provoke, type Choice } from '../../src/rules/features/offhands-try';
 import { grudgesOf } from '../../src/rules/features/grudges';
 import { IMP_KIND_IDS, IMP_KINDS, kindOf, threatOf, type ImpKind } from '../../src/rules/features/kinds';
+import { useRemade } from '../../src/rules/features/kinds/remade';
 import { rankOf, TIER_IDS, TIERS, type TraitId } from '../../src/rules/features/kinds/ranks';
 import { lay, liftPockets } from '../../src/rules/features/patchwork';
 import { LANDS } from '../../src/rules/lands';
@@ -16,6 +18,8 @@ import { World } from '../../src/rules/world';
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [], empty: true };
 const random = (seed: number) => { let n = seed; return () => (n = (n * 48271) % 2147483647) / 2147483647; };
 const [, , only = '', times = '8', skill = '0.6', more = ''] = process.argv;
+
+useRemade(process.env.NEW === 'on');
 
 interface Result { seconds: number; won: boolean; hurt: number }
 /** The states in which something is about to land. */

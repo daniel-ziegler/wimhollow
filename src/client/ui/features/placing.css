@@ -4,4 +4,4 @@
 body.at-garden #remove-sign { display: none; }
 @media (pointer: coarse) { #remove-sign kbd { display: none; } }
 /* A mouse clicks the ground itself, and has Q for the other. */
-@media (pointer: fine) { :is(#place-sign, #remove-sign) { pointer-events: none; } #remove-sign { height: 2rem; margin-top: 2.5rem; } }
+@media (pointer: fine) { :is(#place-sign, #remove-sign) { pointer-events: none; } #remove-sign { height: 2rem; margin-top: 2.5rem; } #remove-sign.calm { height: 1.6rem; padding: 0 .7rem; border-width: 1px; font-size: .78rem; opacity: .85; } }

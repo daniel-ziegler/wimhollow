@@ -7,6 +7,7 @@ import { STEP_MS } from '../../config';
 import type { Player } from '../../world';
 import { wrap, type Imp } from '../imps';
 import type { Kind, KindStep } from './kind';
+import { REMADE } from './remade';
 
 /** The mushrooms in a form, from the ground up: 0 is the big one, 2 the small one. */
 export const mushroomsIn = (form: number): number[] => [0, 1, 2].filter(i => form & (1 << i));
@@ -17,6 +18,8 @@ const BY_HEIGHT = {
   /** How long it takes for everything it does in a slam, next to a full tower. */
   pace: [1, 0.75, 0.87, 1],
 } as const;
+/** What its new version changes, see remade.ts. damage: how much a slam does, next to today's. late: how often the second slam comes late, from 0 to 1, and `waits` is how long the tower holds back then. It shows that by throwing up the cap on top. */
+export const STACK = { damage: 0.67, late: 0.5, waits: 950, tired: 1500 };
 const heightOf = (form: number) => mushroomsIn(form).length as 0 | 1 | 2 | 3;
 export const TOTTER_EACH = 15;
 export const SLAM = {
@@ -36,7 +39,7 @@ export const SLAM = {
 /** size: how big this one is and how much further it reaches, see ranks.ts. */
 export function slamOf(form: number, gear = false, size = 1) {
   const n = heightOf(form), pace = BY_HEIGHT.pace[n];
-  return { long: (gear ? BY_HEIGHT.longWithGear : BY_HEIGHT.long)[n] * size, wide: (gear ? SLAM.wideWithGear : SLAM.wide) * size, damage: BY_HEIGHT.damage[n], speed: BY_HEIGHT.speed[n], wind: SLAM.wind * pace, bounce: SLAM.bounce * pace, tired: SLAM.tired * pace };
+  return { long: (gear ? BY_HEIGHT.longWithGear : BY_HEIGHT.long)[n] * size, wide: (gear ? SLAM.wideWithGear : SLAM.wide) * size, damage: BY_HEIGHT.damage[n] * (REMADE.on ? STACK.damage : 1), speed: BY_HEIGHT.speed[n], wind: SLAM.wind * pace, bounce: SLAM.bounce * pace, late: STACK.waits * pace, tired: (REMADE.on ? STACK.tired : SLAM.tired) * pace };
 }
 export const TROUPE = {
   /** How long they need to climb up. */
@@ -92,8 +95,8 @@ function think(imp: Imp, step: KindStep): boolean {
       else step.go(slam.speed, imp.facing);
       return true;
     }
-    case 'wind': case 'bounce': {
-      const long = imp.state === 'wind' ? slam.wind : slam.bounce;
+    case 'wind': case 'bounce': case 'crouch': {
+      const long = imp.state === 'wind' ? slam.wind : imp.state === 'crouch' ? slam.late : slam.bounce;
       const aims = who && t < long - SLAM.lock ? who : null;
       if (aims) step.turn(ahead(imp, aims, step), imp.state === 'wind' ? 11 : 16);
       // It hops after someone who backs off, so walking away isn't enough.
@@ -109,7 +112,7 @@ function think(imp: Imp, step: KindStep): boolean {
         memory.landed = 2;
         for (const p of adventure.players.values()) if (memory[`under${p.id}`] && under(imp, p, slam) && step.may(p) && step.sees(p)) step.hurt(p, slam.damage, SLAM.push);
       }
-      if (t >= SLAM.down) { memory.slams = (memory.slams ?? 0) + 1; step.set(memory.slams < 2 ? 'bounce' : 'tired'); }
+      if (t >= SLAM.down) { memory.slams = (memory.slams ?? 0) + 1; step.set(memory.slams > 1 ? 'tired' : REMADE.on && heightOf(imp.form) > 1 && adventure.random() < STACK.late ? 'crouch' : 'bounce'); }
       return true;
     case 'tired':
       step.slow(9);

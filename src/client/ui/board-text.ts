@@ -196,11 +196,11 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
   if (isDry(does, id)) return DRY;
   if (info?.conducts) return !SPIRIT.on ? 'No effect: only pendants with spirit energy need it.' : !does.flows.some(f => f.to === id) ? DRY : does.flows.some(f => f.from === id) ? null : 'No effect yet: put a patch that uses spirit energy beside it.';
   const by = does.off.get(id);
-  if (by !== undefined) return `No effect: ${board.pieces[by]!.item === placed!.item ? `it touches another ${ITEMS[placed!.item].name}` : board.pieces[by]!.item === 'hot_coal' ? 'patches that touch a Hot Coal stop working' : 'it lies on the sharp side of a Bramble Thorn'}.`;
+  if (by !== undefined) return `No effect: ${board.pieces[by]!.item === placed!.item ? `it touches another ${ITEMS[placed!.item].name}` : board.pieces[by]!.item === 'hot_coal' ? 'patches that touch a Hot Coal stop working' : 'the red arrow of a Bramble Thorn points at it'}.`;
   if (placed && info?.chain) {
     if (does.chains.some(l => l.from === id)) return null;
     const front = mine.find(a => !a.back), nothing = mine.find(a => a.back && a.to === null);
-    if (nothing) return 'No effect: nothing triggers it. Put gear at its green arrow, or point another chain patch at it.';
+    if (nothing) return 'No effect: nothing triggers it. Put gear at its green arrow, or point another patch at it that triggers.';
     if (info.chain.does !== 'uses') return 'No effect: point its yellow arrow at a patch that can be triggered, such as a Slingshot, a Firecracker or a Firefly.';
     return front?.state === 'full' ? `No effect: the ${ITEMS[board.pieces[front.to!]!.item].name} has no room for more patches.` : 'No effect: point its yellow arrow at gear that didn’t trigger it.';
   }
@@ -213,7 +213,7 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
     const front = mine.find(a => !a.back), behind = mine.find(a => a.back), nameOf = (to: number) => ITEMS[board.pieces[to]!.item].name;
     if (front?.state === 'full') return `No effect: the ${nameOf(front.to!)} has no room for more patches.`;
     if (!front || front.to === null) return 'No effect: point its yellow arrow at your gear.';
-    if (behind && behind.to === null) return `No effect: it also needs gear at its back, ${behind.back === 'pays' ? 'which pays for it' : 'which triggers it'}.`;
+    if (behind && behind.to === null && !('push' in sewn)) return `No effect: ${behind.back === 'pays' ? 'it also needs gear at its red arrow, which pays for it' : 'it also needs gear at its green arrow, which triggers it'}.`;
     if (placed.item === 'queen_bee' && wornIn(board.pieces[front.to]!.item) === 'weapon' && !rightWait(board.pieces[front.to]!.item)) return `No effect: the ${nameOf(front.to)} has no cooldown.`;
     if (behind && does.moments.some(m => m.item === placed.item && m.item !== 'queen_bee' && does.cores[m.front]?.placed === front.to && (m.back ? does.cores[m.back]?.placed : null) === behind.to)) return `No effect: another ${ITEMS[placed.item].name} already does this here.`;
     if (behind && Object.values(does.cores).some(c => c.placed === behind.to && c.added.some(a => a.pays && a.does !== 'bramble_thorn'))) return `No effect: the ${nameOf(behind.to!)} already has a penalty.`;
@@ -235,14 +235,14 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
     return to === null ? 'No effect: point its arrow at your main hand, your boots, or a patch that does something by itself, such as a Firecracker.' : at!.state === 'full' ? `No effect: the ${ITEMS[to].name} takes no more patches.` : wornIn(to) === 'pendant' ? 'No effect: a pendant has no hits or dashes to turn into an element.' : Object.values(does.cores).some(c => c.placed === at!.to && c.elements.includes(info.turns!)) ? `No effect: the ${ITEMS[to].name} has this element already.` : `No effect on the ${ITEMS[to].name}.`;
   }
   const at = mine.find(a => a.to !== null), name = at ? `the ${ITEMS[board.pieces[at.to!]!.item].name}` : '', full = mine.some(a => a.state === 'full');
-  if (info.joins) return full ? 'No effect: one of the two takes no more patches.' : 'No effect: it has to lie between your main hand and your boots.';
+  if (info.joins) return full ? 'No effect: one of the two takes no more patches.' : 'No effect: both its arrows have to point at your main hand, off-hand or boots.';
   if (info.passes) return 'No effect: point a charm at it, and its own arrow at a piece you wear.';
   if (full) return `No effect: ${name || 'that piece'} takes no more patches.`;
   if (at && PIECES[placed.item]?.change && ['mosquito', 'stag_beetle', 'lucky_penny', 'spinning_top', 'grasshopper', 'hand_mirror', 'prize_pumpkin'].includes(placed.item)) return `No effect: it only helps a main hand.`;
   const only = ({ rain_barrel: 'pendant', kettle_drum: 'pendant', blood_thistle: 'pendant', swallow: 'boots', full_moon: 'main hand' } as { readonly [I in ItemId]?: string })[placed.item];
   if (only) return `No effect: point its arrow at your ${only}.`;
   if (!at) return `No effect: point its arrow at ${placed.item === 'sun_button' ? 'gear or a patch' : 'a piece you wear'}.`;
-  if (info.copies) return `No effect: it needs a charm behind it that helps ${name}.`;
+  if (info.copies) return `No effect: on the side away from its arrow, it needs a charm that helps ${name}.`;
   if (does.cores.boots?.placed === at.to && !does.cores.boots.element) return `No effect: the ${ITEMS[board.pieces[at.to!]!.item].name} have no damage, healing or range.`;
   if (placed.item === 'shy_snail') return 'No effect: it needs an empty pocket beside it.';
   if (placed.item === 'magpie_nest') return 'No effect: it needs a charm or connector beside it.';

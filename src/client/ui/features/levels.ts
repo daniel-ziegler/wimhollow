@@ -4,6 +4,7 @@ import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
 import { hasUsed, hearLevels, shrineFor, standingOf } from '../../levels';
 import { canSew } from '../../sewing';
+import { moments } from '../moments';
 import { MORE_TIPS } from '../tip';
 import { yourFace } from './you';
 import './levels.css';
@@ -13,7 +14,7 @@ import { DEV, side, type StartScreen } from './screen';
 const REACH = 2.6, ANGRY = 5, OVER = 2.55;
 /** Room between them and the edge of the screen, in points. */
 const EDGE = 8;
-/** How long the words about a new level stay, and what you just got, in milliseconds. */
+/** How long the sign over the shrine stays away after a new level, and how long what you just got shows, in milliseconds. */
 const STAYS = 3200, GOT = 1500;
 const RING = `<svg viewBox="-24 -24 48 48" aria-hidden="true"><circle r="15" fill="#3fc7b4"/><path d="M10 0Q9 -10 -1 -10Q5 -6 2 -1ZM-10 0Q-9 10 1 10Q-5 6 -2 1Z" fill="#e4fff7"/>${Array.from({ length: 10 }, (_, i) => `<rect x="-5" y="-22" width="10" height="7.5" rx="2.2" transform="rotate(${i * 36})" fill="#e6d9ba" stroke="#1d1830" stroke-width="2.2"/>`).join('')}</svg>`;
 
@@ -21,13 +22,12 @@ export const levels: StartScreen = app => {
   const { game } = app, face = yourFace(game);
   // Without gear there are no levels, only your face.
   if (!game.gear) return { frame: () => face(false) };
-  const hud = document.getElementById('hud')!, words = document.createElement('div'), card = document.createElement('div'), moment = document.createElement('div');
+  const hud = document.getElementById('hud')!, words = document.createElement('div'), card = document.createElement('div');
   words.id = 'level';
   card.id = 'shrine'; card.hidden = true;
   card.innerHTML = '<h2>Shrine</h2><p></p><button type="button"><kbd aria-hidden="true">E</kbd>Level up</button>';
   const text = card.querySelector('p')!, button = card.querySelector('button')!;
-  moment.id = 'level-up'; moment.hidden = true; moment.setAttribute('role', 'status');
-  hud.append(words, card, moment);
+  hud.append(words, card);
 
   /** On the longer first trail none of it shows yet. */
   let hides = game.intro;
@@ -66,7 +66,7 @@ export const levels: StartScreen = app => {
       if ('up' in (news as object)) {
         const { up, level } = news as LevelUpNews;
         if (up !== game.me?.id) return;
-        moment.innerHTML = `${RING}<h2>Level ${level}</h2><p>+1 pocket${canSew(game) ? '' : '<br>Saved until you have a needle'}</p>`;
+        moments.tell({ title: `Level ${level}!`, rows: [{ picture: RING, name: '+1 pocket', text: canSew(game) ? undefined : 'Saved until you have a needle' }] });
         newAt = performance.now();
         return;
       }
@@ -82,10 +82,9 @@ export const levels: StartScreen = app => {
       if (hides) { say(words, ''); near = null; app.pin(card, null); return; }
       // Below your face: what you just got, or where to go once it is full.
       say(words, now - gotAt < GOT ? `+${sum} XP` : standingOf(game).ready > 0 ? hint() : '');
-      moment.hidden = now - newAt > STAYS;
       near = beside();
-      // The words about the new level are enough while they show.
-      if (!near || !moment.hidden) { app.pin(card, null); return; }
+      // The light goes over to you first.
+      if (!near || now - newAt < STAYS) { app.pin(card, null); return; }
       const { level, have, needs } = standingOf(game), can = canUse(near);
       say(text, can ? `Level ${level + 1} gives you 1 more pocket.${later()}` : hasUsed(game, near) ? 'You have used this one. Each shrine works once.' : `Level ${level + 1} needs ${needs - have} more XP.`);
       button.hidden = !can;

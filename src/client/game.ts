@@ -23,7 +23,7 @@ export interface Person { id: number; name: string; look: number; /** What they 
  * twist: the body turned at the hips, with the left shoulder forward. drop: how far they crouch. stride: the left foot set forward, or with less than 0 the right one.
  * blade: where a held thing points, see Blade. It takes over the first arm.
  * arms: the left and the right one. up: 1 holds the hand in front of them. out: 1 throws it forward, and less than 0 draws it back. */
-export interface Pose { /** How much of `turn` is the body turning around in a swing, in radians. */ spin?: number; /** Their eyes are closed. */ asleep?: boolean; turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; /** How far they fold forward at the waist, and less than 0 arches the back, in radians. */ bend?: number; /** How high both feet are off the ground, in the figure's own units. */ hop?: number; /** How much their feet trail behind them in the air, from 0 to 1. */ flies?: number; stride?: number; arms?: readonly [Arm, Arm]; blade?: Blade; /** They hold what they carry in front of them with both hands, one on each side: how far ahead of their feet and how high, in the figure's own units, and how far it tips forward, in radians. much: 0 for arms that hang and 1 for hands on it. */ both?: { ahead: number; high: number; tip: number; much: number }; /** How far they step forward for as long as it lasts, in tiles. */ step?: number; more?: More; /** How high they float, in tiles. */ lift?: number; /** They are in a boat or on their way in or out: `lift` is then how high their feet are over the water, whatever ground or bridge is there. */ afloat?: boolean; /** How much they glow in Wim's light blue, from 0 to 1. */ glow?: number }
+export interface Pose { /** How much of a blow this is, from 0 to 1. Only a blow may take a weapon into the ground. */ strikes?: number; /** How much of `turn` is the body turning around in a swing, in radians. */ spin?: number; /** Their eyes are closed. */ asleep?: boolean; turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; /** How far they fold forward at the waist, and less than 0 arches the back, in radians. */ bend?: number; /** How high both feet are off the ground, in the figure's own units. */ hop?: number; /** How much their feet trail behind them in the air, from 0 to 1. */ flies?: number; stride?: number; arms?: readonly [Arm, Arm]; blade?: Blade; /** They hold what they carry in front of them with both hands, one on each side: how far ahead of their feet and how high, in the figure's own units, and how far it tips forward, in radians. much: 0 for arms that hang and 1 for hands on it. */ both?: { ahead: number; high: number; tip: number; much: number }; /** How far they step forward for as long as it lasts, in tiles. */ step?: number; more?: More; /** How high they float, in tiles. */ lift?: number; /** They are in a boat or on their way in or out: `lift` is then how high their feet are over the water, whatever ground or bridge is there. */ afloat?: boolean; /** How much they glow in Wim's light blue, from 0 to 1. */ glow?: number }
 export interface Arm { up: number; out: number }
 /** What the ways of moving on trial add to a pose (view/moves/). side: tipped to the side. x, z: how far the body is beside and ahead of the feet. give: how far it is pressed together, or stretched below 0. head: turned, leaning and tipped on top of the body.
  * free: where the other arm points, as for a blade, and how much it does. feet: the left and the right one, from where they usually stand: beside, up, ahead and turned. Lengths are in the figure's own units. */
@@ -221,7 +221,7 @@ export class Game {
     me.shown = {
       x: this.before.x + (this.body.x - this.before.x) * share + this.slip.x,
       z: this.before.z + (this.body.z - this.before.z) * share + this.slip.z,
-      facing: turn(me.shown.facing, this.body.facing, 1 - Math.exp(-elapsedMs / (TURNS.usual + TURNS.settling * this.settling))),
+      facing: turning(me, this.body.facing, TURNS.usual + TURNS.settling * this.settling, elapsedMs),
     };
     this.settling = Math.max(0, this.settling - elapsedMs / TURNS.lasts);
     const at = this.tickNow(now) - BEHIND;
@@ -249,16 +249,24 @@ export class Game {
 
 /** How long most of a turn takes you, in milliseconds. settling: how much longer at first when you begin or stop looking at the mouse, and lasts: until that is over. */
 const TURNS = { usual: 60, settling: 200, lasts: 700 } as const;
+/** How fast each person turns right now, in radians a second. */
+const spins = new WeakMap<Person, number>();
+/** Turns someone toward `to`, most of the way in `long` milliseconds. They speed up and slow down for it, because half a turn that starts at full speed looks like a flip. Never past it. */
+function turning(person: Person, to: number, long: number, elapsedMs: number) {
+  const { facing } = person.shown, firm = 1570 / long, t = Math.min(100, elapsedMs) / 1000, gone = Math.exp(-firm * t), off = facing - turn(facing, to, 1), v = spins.get(person) ?? 0, push = v + firm * off;
+  spins.set(person, (v - firm * push * t) * gone);
+  return facing + (off + push * t) * gone - off;
+}
 const fine = (n: number) => Math.round(n * 1000) / 1000;
 
 function show(person: Person, tick: number, elapsedMs: number) {
-  const s = person.samples, was = person.shown.facing;
+  const s = person.samples;
   while (s.length > 1 && s[1]!.tick <= tick) s.shift();
   const from = s[0]!, to = s[1];
   // News of someone turning on the spot comes only now and then, so they turn softly.
-  const soft = 1 - Math.exp(-elapsedMs / 80);
+  const soft = 80;
   person.walking = to !== undefined && from.tick <= tick && Math.hypot(to.x - from.x, to.z - from.z) > 1e-3;
-  if (!to || from.tick > tick) { person.shown = { x: from.x, z: from.z, facing: turn(was, from.facing, soft) }; return; }
+  if (!to || from.tick > tick) { person.shown = { x: from.x, z: from.z, facing: turning(person, from.facing, soft, elapsedMs) }; return; }
   const share = (tick - from.tick) / (to.tick - from.tick);
-  person.shown = { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share, facing: turn(was, turn(from.facing, to.facing, share), soft) };
+  person.shown = { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share, facing: turning(person, turn(from.facing, to.facing, share), soft, elapsedMs) };
 }

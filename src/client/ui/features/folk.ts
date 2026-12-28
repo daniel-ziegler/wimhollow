@@ -7,7 +7,7 @@ import { TALK } from '../../../rules/talks';
 import { fightOf } from '../../fight';
 import { talkIn } from '../../folk';
 import { Leaves } from '../leaves';
-import { Gift, type Present } from '../gift';
+import { moments } from '../moments';
 import { NO_FILL } from '../no-fill';
 import { LANTERN, pictureUrl } from '../pictures';
 import { Reunion, wakeChime } from '../reunion';
@@ -46,10 +46,9 @@ export const folk: StartScreen = app => {
   bar.id = 'folk-bar'; bar.hidden = true;
   bar.innerHTML = `<p id="folk-you"></p><div><input id="folk-text" name="folk-words" maxlength="${TALK.typed}" ${NO_FILL} enterkeyhint="send" aria-label="What you say" placeholder="Say something…"><button id="folk-say">Say</button></div><footer><button type="button" id="folk-sit">Sit down quietly</button><button type="button" id="folk-bye">Walk on</button></footer>`;
   const leaves = new Leaves(), reunion = new Reunion(leaves, () => [...document.querySelectorAll<HTMLImageElement>('#hotbar img')].find(i => i.src === pictureUrl(PRIZE)) ?? document.getElementById('satchel'));
-  /** The lantern isn't in the bag, so it is shown big once, and then goes to where you carry it. */
-  const lantern: Present = { name: 'Lantern', picture: `<img src="${LANTERN}" alt="" draggable="false">`, now: 'Moths see its light in the dark' };
-  const gift = new Gift<Present>(leaves, () => { const { x, y } = app.onScreen({ x: game.position.x, y: 0.5, z: game.position.z }); return { getBoundingClientRect: () => new DOMRect(x, y, 0, 0) }; }, () => {});
-  hud.append(bubble, bar, leaves.behind, reunion.element, gift.element, leaves.front);
+  /** The lantern isn't in the bag, so it is said once where you carry it. */
+  const lantern = () => moments.tell({ title: 'You got a Lantern!', rows: [{ picture: `<img src="${LANTERN}" alt="" draggable="false">`, name: 'You carry it', text: 'Moths see its light in the dark' }] });
+  hud.append(bubble, bar, leaves.behind, reunion.element, leaves.front);
   const find = <T extends HTMLElement>(id: string) => bar.querySelector<T>(`#${id}`)!, input = find<HTMLInputElement>('folk-text'), you = find('folk-you');
   let shown = '', said = '', told = -Infinity;
   /** How far the story was when the rules last said, whether the lantern still has to be shown, and whether you know who follows you. */
@@ -87,7 +86,7 @@ export const folk: StartScreen = app => {
     return true;
   };
   return {
-    welcome() { stage = null; lent = false; close(); reunion.hide(); gift.hide(); leaves.clear(); },
+    welcome() { stage = null; lent = false; close(); reunion.hide(); leaves.clear(); },
     news(news) {
       const now = news as FolkNews;
       if (now.reunited) reunion.show(PRIZE);
@@ -105,8 +104,7 @@ export const folk: StartScreen = app => {
       }
       if (talk.follows && !named) { named = true; app.say('The moth’s sister follows your light! Don’t run too far ahead of her.'); }
       // Once you have read what they say with it.
-      if (lent && !talk.with) { lent = false; gift.show(lantern); }
-      gift.frame(seconds);
+      if (lent && !talk.with) { lent = false; lantern(); }
       leaves.frame(seconds);
       const who = talk.with;
       if (!who) return;

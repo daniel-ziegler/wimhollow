@@ -27,9 +27,8 @@ export const WORDS = {
   speed: { name: 'Speed', find: '(?<!movement )speed', means: 'Main hands swing faster. Other gear has a shorter cooldown.' },
   efficacy: { name: 'Efficacy', find: 'efficacy', means: 'Multiplies everything good that gear or a patch does: damage, healing, and how long Stun and Taunt last. Penalties and cooldowns stay the same.' },
   trigger: { name: 'Trigger', find: 'triggers?', means: 'The gear at the patch’s green arrow sets it off: a main hand by finishing a Combo, boots by dashing, a shield with a Perfect Block, other gear whenever you use it. A patch that points at it sets it off too.' },
-  attached: { name: 'Attached', find: 'attached', means: 'On your patchwork, an arrow points from one to the other, and the arrow is lit.' },
   pocket: { name: 'Pocket', find: 'pockets?', means: 'A square on your patchwork that holds patches. You get one with each level.' },
-  tag: { name: 'Tag', find: 'tags?', get means() { return `${SPIRIT.on ? 'Fire, Lightning, Life, Wind, Shadow or Radiance. Patches have one or more, and gear has those of the element patches that point at it' : 'Fire, Lightning or Life. Patches and pendants have one or more, and gear has that of the pendant attached to it'}. Patches count while they have an effect, and 2, 4 and 8 of the same Tag each bring a bonus.`; } },
+  tag: { name: 'Tag', find: 'tags?', get means() { return `${SPIRIT.on ? 'Fire, Lightning, Life, Wind, Shadow or Radiance. Patches have one or more, and gear has those of the element patches that point at it' : 'Fire, Lightning or Life. Patches and pendants have one or more, and gear has that of the pendant that points at it'}. Patches count while they have an effect, and 2, 4 and 8 of the same Tag each bring a bonus.`; } },
   bug: { name: 'Bug', find: 'bugs?', means: `A kind of patch: ${allOf('bug')}.` },
   plant: { name: 'Plant', find: 'plants?', capital: true, means: `A kind of patch: ${allOf('plant')}.` },
   bird: { name: 'Bird', find: 'birds?(?! bath)', capital: true, means: `A kind of patch: ${allOf('bird')}.` },
@@ -68,7 +67,7 @@ function hold(now: boolean) {
   if (now === held) return;
   held = now;
   for (const then of heard) then();
-  if (now && shows()) try { localStorage.setItem(KNOWN, 'yes'); } catch { /* private browsing */ }
+  if (now && shows()) learned();
   if (down.has('Control') && shows()) addEventListener('beforeunload', ask); else removeEventListener('beforeunload', ask);
 }
 addEventListener('keydown', e => {
@@ -82,11 +81,14 @@ addEventListener('blur', () => { down.clear(); hold(false); });
 // Control and the wheel would make the whole page bigger or smaller.
 addEventListener('wheel', e => { if (e.ctrlKey && held && shows()) e.preventDefault(); }, { passive: false, capture: true });
 
-/** A whole tooltip with its words underlined, and below it what they mean, or how to see that. open: someone tapped one. */
-export function withWords(html: string, open = false): string {
+/** Someone found out how, so no tooltip says it any more. */
+export function learned() { try { localStorage.setItem(KNOWN, 'yes'); } catch { /* private browsing */ } }
+/** A whole tooltip with its words underlined, and below it what they mean, or how to see that. open: someone tapped one, which explains them all. A single word: the mouse points at that one. */
+export function withWords(html: string, open: boolean | WordId = false): string {
   const found = new Set<WordId>(), text = underlined(html, found);
   if (!found.size) return text;
-  if (!open && !held) return known() && !matchMedia('(pointer: coarse)').matches ? text : `${text}<p class="words">${matchMedia('(pointer: coarse)').matches ? 'Tap an <u>underlined</u> word to see what it means.' : 'Hold <kbd>Ctrl</kbd> or <kbd>C</kbd> to explain the <u>underlined</u> words.'}</p>`;
+  if (!open && !held) return known() && !matchMedia('(pointer: coarse)').matches ? text : `${text}<p class="words">${matchMedia('(pointer: coarse)').matches ? 'Tap an <u>underlined</u> word to see what it means.' : 'Point at an <u>underlined</u> word to see what it means, or hold <kbd>C</kbd> for all of them.'}</p>`;
+  if (typeof open === 'string' && !held) return `${text}<dl class="words"><div><dt>${WORDS[open].name}</dt><dd>${WORDS[open].means}</dd></div></dl>`;
   // An explanation may use another of these words.
   for (const id of found) underlined(WORDS[id].means, found);
   return `${text}<dl class="words">${[...found].map(id => `<div><dt>${WORDS[id].name}</dt><dd>${WORDS[id].means}</dd></div>`).join('')}</dl>`;
