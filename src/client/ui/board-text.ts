@@ -47,7 +47,7 @@ function factsOf(piece: SlotBuild): Fact[] {
   if (piece.crits) add('crits', part(Math.min(KEEN.most, piece.crits)), '', 'Critical Hit chance');
   if (piece.finales) add('finales', `+${piece.finales}`, '', piece.finales > 1 ? 'hits at the end of the combo' : 'hit at the end of the combo');
   if (piece.opens) add('opens', 'finisher', '', 'as the first hit out of a dash');
-  if (piece.mirrors) add('mirrors', part(piece.mirrors), '', 'damage from a ghost behind you');
+  if (piece.mirrors) add('mirrors', part(piece.mirrors), '', 'damage from a ghost beside you');
   if (piece.finishes) add('finishes', `+${part(piece.finishes)}`, '', `damage below ${part(KEEN.low)} health`);
   if (grudge !== 1) add('grudge', signed(grudge - 1), '', 'Grudge');
   return facts;
@@ -86,7 +86,7 @@ function briefElement({ item, efficacy }: SlotBuild, element: Element): string |
   if (element === 'lightning') return `: jumps to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} damage, last hit +${tenth(LAST.lightning * efficacy)} and stuns`;
   return `: heals you for ${part(LIFE.steal.part)} of its damage`;
 }
-export const NAMES: Readonly<Record<string, string>> = { damage: 'Damage', jumps: 'Lightning jumps', healing: 'Healing', wait: 'Cooldown', speed: 'Speed', range: 'Range', efficacy: 'Efficacy', grudge: 'Grudge', steals: 'Life Steal', crits: 'Critical Hits', finales: 'Extra finishers', opens: 'Hit out of a dash', mirrors: 'Ghost behind you', finishes: `Below ${part(KEEN.low)} health` };
+export const NAMES: Readonly<Record<string, string>> = { damage: 'Damage', jumps: 'Lightning jumps', healing: 'Healing', wait: 'Cooldown', speed: 'Speed', range: 'Range', efficacy: 'Efficacy', grudge: 'Grudge', steals: 'Life Steal', crits: 'Critical Hits', finales: 'Extra finishers', opens: 'Hit out of a dash', mirrors: 'Ghost beside you', finishes: `Below ${part(KEEN.low)} health` };
 /** The numbers of a worn piece, from what it has by itself to what it has now. */
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort]}</dt><dd>${f.changed ? `${f.was ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');
 /** Whether more strength means damage, healing or both for this piece. */
@@ -119,7 +119,7 @@ function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string 
   if (change.crits) said.push(`${part(change.crits)} chance of a Critical Hit`);
   if (change.finales) said.push(`one more hit after the last, with ${signed(finalePower(1, change.grander) - 1)} ${both} and ${signed(FINALE.reach - 1)} range`);
   if (change.opens) said.push('the first hit out of a dash is the last hit of the combo');
-  if (change.mirrors) said.push(`a ghost of you also strikes behind you for ${part(change.mirrors)} of the damage`);
+  if (change.mirrors) said.push(`a ghost beside you strikes the same way for ${part(change.mirrors)} of the damage`);
   if (change.finishes) said.push(`+${part(change.finishes)} damage to enemies below ${part(KEEN.low)} health`);
   if (change.grudge && all) said.push(`${signed(change.grudge)} Grudge`);
   return `: ${said.join(', ')}`;

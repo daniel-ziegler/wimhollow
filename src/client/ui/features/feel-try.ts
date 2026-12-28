@@ -261,7 +261,7 @@ export function feelPage(app: App) {
     shines.textContent = [...on, ...[...much].map(([id, n]) => `${ITEMS[board.pieces[id]!.item].name} +${percent(n - 1)}`)].join(', '); shines.hidden = !shines.textContent;
   });
   const tops = row('Finisher, a bigger last blow', ...([0, 1, 2] as const).map(n => pressed(button(n ? `${n} Spinning Top${n > 1 ? 's' : ''}` : 'None', () => wear({ ...wish, tops: n })), () => (feel.tops ?? 0) === n)));
-  const WAY: Record<Way, string> = { grasshopper: 'Finisher right after a dash', hand_mirror: 'A ghost strikes behind you', prize_pumpkin: 'Giant weapon' };
+  const WAY: Record<Way, string> = { grasshopper: 'Finisher right after a dash', hand_mirror: 'A ghost strikes with you', prize_pumpkin: 'Giant weapon' };
   const ways = row('How you fight', ...([...WAYS_TO].reverse()).map(w => pressed(button(WAY[w], () => wear({ ...wish, ways: WAYS_TO.filter(o => (o === w) !== !!wish.ways?.includes(o)) })), () => !!feel.ways?.includes(w))));
   patched.append(suns.part, shines); patched.prepend(tops.part, ways.part);
   patched.prepend(row('Whole boards to try', ...sewnNow().filter(id => !([...TAG_BOARDS, ...AREA_BOARDS] as readonly string[]).includes(id) && !ELEMENT_BOARDS.some(ids => (ids as readonly string[]).includes(id))).map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part);

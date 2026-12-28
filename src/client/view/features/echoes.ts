@@ -20,7 +20,7 @@ import { FACING, poseOf, soloOf, type Solo, type Stance } from './combat';
 import type { FeatureView, Scene } from './scene';
 
 const LIGHT = tuned('echo_shell', 'Ghosts: how they look', { solid: 0.84, edge: 0.8, own: 0.22, trail: 0.8, thin: 0.07 }, { solid: ['How solid they are', 0, 1], edge: ['How bright the edge is', 0, 1], own: ['Colors of your own clothes', 0, 1], trail: ['Trail of the weapon', 0, 1.5], thin: ['How much fainter with each one more', 0, 0.6] });
-const COUNT = tuned('echo_shell', 'Ghosts: how many and where', { most: 6, apart: 0.85, out: 2.4, holds: 110, fades: 300 }, { most: ['Most at once, for each person', 1, 12], apart: ['How far apart they stand', 0, 1.6], out: ['How far they step away from you', 0.3, 5], holds: ['How long they stay after the strike, ms', 0, 500], fades: ['Time to dissolve, ms', 40, 900] });
+const COUNT = tuned('echo_shell', 'Ghosts: how many and where', { most: 6, apart: 0.85, out: 2.4, beside: 0.95, holds: 110, fades: 300 }, { most: ['Most at once, for each person', 1, 12], apart: ['How far apart they stand', 0, 1.6], out: ['How far they step away from you', 0.3, 5], beside: ['How far to the side one stands that swings along with you', 0.4, 2], holds: ['How long they stay after the strike, ms', 0, 500], fades: ['Time to dissolve, ms', 40, 900] });
 knobsFor('echo_shell', 'Ghosts: when they strike', ECHO, { lead: ['Time until they strike, ms', 80, 600], gap: ['Time between two of them, ms', 0, 300], most: ['Longest wait, ms', 0, 1500], shows: ['For trying: ghosts for each strike', 1, 20] });
 
 /** Of no element: moonlight. */
@@ -96,8 +96,10 @@ function live(game: Game): Scene {
   const leave = (g: Ghost) => { g.mesh.used = false; g.mesh.group.visible = false; };
   const colorsOf = (e: EchoNews['element']) => (e ? { body: LOOK[e].middle, light: LOOK[e].core } : null);
   /** Where it stands as it strikes, and which way it looks. */
-  const standing = ({ news: { to, item, slot, dir }, place, solo }: Ghost, { x, z }: { x: number; z: number }) => {
+  const standing = ({ news: { to, item, slot, dir, beside }, place, solo }: Ghost, { x, z }: { x: number; z: number }) => {
     const weapon = slot === 'weapon' && isWeapon(item) ? item : null, afar = !weapon || (solo.straight === true && kinOf(weapon) !== 'edelweiss_spear') || weapon === 'cloud_staff', side = place * COUNT.apart;
+    // Shoulder to shoulder with you, half a step back, on one side and then the other.
+    if (beside) { const way = dir + Math.sign(place) * 1.85, far = COUNT.beside + 0.35 * (Math.abs(place) - 1); return { x: x + Math.sin(way) * far, z: z + Math.cos(way) * far, dir }; }
     if (afar || !to) {
       // Whoever throws or shoots stays beside you, in a row that bends around you.
       const way = dir + Math.sign(side) * Math.min(2.6, 0.9 + Math.abs(side) * 0.6), far = 0.75 + 0.12 * Math.abs(place), at = { x: x + Math.sin(way) * far, z: z + Math.cos(way) * far };
