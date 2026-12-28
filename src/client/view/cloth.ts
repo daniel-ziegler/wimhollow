@@ -35,7 +35,7 @@ export function bent<T extends { y: number; z: number }>(p: T, bend: number): T 
   return p;
 }
 /** How someone moves right now. ahead and side: which way they go, seen from the way they look. */
-export interface Motion { seconds: number; stride: number; sway: number; ahead: number; side: number; turn: number; /** As in Pose. */ bend?: number }
+export interface Motion { seconds: number; stride: number; sway: number; ahead: number; side: number; turn: number; /** How far the body is turned on its feet. */ twist?: number; /** As in Pose. */ bend?: number }
 
 /** How loose a corner of the cloak is, from 0 to 1: the most at its hem. */
 const SKIRT = (_x: number, y: number) => (1 - smooth(4, 19, y)) ** 1.2;
@@ -63,7 +63,7 @@ export class Cloth {
   private readonly scarf: Record<'position' | 'normal' | 'aOut', ArrayLike<number>> & { hung: Hung };
   private readonly springs = { x: { at: 0, v: 0 }, z: { at: 0, v: 0 }, hemX: { at: 0, v: 0 }, hemZ: { at: 0, v: 0 }, swing: { at: 0, v: 0 } };
   private chains: Link[][] | null = null;
-  private readonly was = { x: 0, z: 0, turn: 0 };
+  private readonly was = { x: 0, z: 0, turn: 0, twist: 0 };
   private bends = false;
   private readonly speed = new THREE.Vector3();
 
@@ -95,11 +95,12 @@ export class Cloth {
 
   /** Call after the pose is set. */
   move(group: THREE.Object3D, motion: Motion) {
-    const seconds = Math.min(LONGEST, motion.seconds), { stride, sway, ahead, side, turn } = motion, c = this.springs;
-    if (!this.chains) this.was.turn = turn;
-    const whole = angle(turn - this.was.turn), spun = seconds > 0 ? limit(whole / seconds, 8) : 0;
+    const seconds = Math.min(LONGEST, motion.seconds), { stride, sway, ahead, side, turn, twist = 0 } = motion, c = this.springs;
+    if (!this.chains) { this.was.turn = turn; this.was.twist = twist; }
+    // The clothes are parts of the body, so they go along when it twists on its feet. If the scarf were turned by that too, it would shoot ahead and snap back.
+    const whole = angle(turn - this.was.turn), spun = seconds > 0 ? limit((whole + twist - this.was.twist) / seconds, 8) : 0;
     this.hang(group, { ...motion, seconds }, whole, limit(follow(c.swing, spun, seconds, 11, 0.7) * SCARF.turn, SCARF.most));
-    this.was.turn = turn;
+    this.was.turn = turn; this.was.twist = twist;
     const step = Math.sin(stride) * sway, bob = Math.cos(stride * 2) * sway;
     const x = follow(c.x, step * SWAY.hood - side * sway * SWAY.hoodTrail + spun * SWAY.turn, seconds, 15, 0.35), z = follow(c.z, -ahead * sway * SWAY.hoodTrail, seconds, 12, 0.35);
     const hemX = follow(c.hemX, step * SWAY.hem - side * sway * SWAY.hemTrail - spun * SWAY.turn * 0.4, seconds, 18, 0.4), hemZ = follow(c.hemZ, -ahead * sway * SWAY.hemTrail, seconds, 14, 0.4);
