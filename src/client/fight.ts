@@ -22,9 +22,9 @@ const BEHIND = 130;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
 const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
-const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 77], acorn_maul: [77, 77, 77, 91] } as const satisfies Record<Kin, readonly number[]>;
+const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
-const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 91], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 119], storm_staff: [46, 65, 85, 90, 95, 125, 28, 135] };
+const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 91], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 90, 95, 125, 28, 135] };
 /** Moves that go on through a hit instead of stopping: how much of that time they lose. The Silver Staff creeps on through its hits, so that each is felt and the movement still never ends. */
 const GOES_ON: { readonly [W in WeaponName]?: readonly number[] } = { storm_staff: [1, 0.93, 0.93, 0.93] };
 /** For trying (view/features/swing-knobs.ts): this weapon's own list, which can be changed from now on. The last number is still for a hit that beats one. */
@@ -102,6 +102,8 @@ export type Happening =
   | { t: 'drop'; x: number; z: number; weight: number }
   | { t: 'bit' | 'fell'; who: number; dir: number }
   | { t: 'woke'; who: number }
+  /** A thrown weapon is back in the hand. */
+  | { t: 'caught'; by: number; x: number; z: number }
   | { t: 'cast' | 'taunt' | 'healed'; who: number }
   /** One of the three pulses of a Wooden Staff, from 0. */
   | { t: 'pulse'; who: number; n: number }
@@ -192,6 +194,8 @@ export class Fight {
   readonly pull = { fists: 1, thorn_sword: 1, from: 1 };
   /** Who holds the Silver Staff or the Silver Spear to charge it, and since when, by this browser's clock. */
   readonly charging = new Map<number, number>();
+  /** Whose weapon is on its way through the air, so that nothing is in their hand. view/features/right-clicks.ts keeps it. */
+  readonly away = new Set<number>();
   /** What a patch lent your main hand for this combo, or null. view/features/between.ts keeps it up to date, and the trail of the blade has its color. */
   lent: 'stronger' | 'mends' | null = null;
   /** Set by ui/features/abilities.ts, for as long as the button of the off-hand is held too. dropCharge: a new press of the other button ends the charging.
@@ -265,7 +269,7 @@ export class Fight {
   get isDown() { return this.down.has(this.game.you); }
   get serverNow() { return this.now + (this.offset ?? 0); }
 
-  welcome() { this.lent = null; this.channel = false; this.charging.clear(); this.flurry = null; this.held = null; this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.fell.clear(); this.woke.clear(); this.armed.clear(); this.built.clear(); this.raised = new Set(); this.pressed.until = -1e9; this.foughtAt = -1e9; this.tauntAt = 0; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; this.harm_ = []; for (const p of this.game.people.values()) p.pose = null; }
+  welcome() { this.lent = null; this.channel = false; this.charging.clear(); this.away.clear(); this.flurry = null; this.held = null; this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.fell.clear(); this.woke.clear(); this.armed.clear(); this.built.clear(); this.raised = new Set(); this.pressed.until = -1e9; this.foughtAt = -1e9; this.tauntAt = 0; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; this.harm_ = []; for (const p of this.game.people.values()) p.pose = null; }
 
   receive(news: unknown, now: number) {
     if (typeof news !== 'object' || news === null) return;
@@ -544,7 +548,7 @@ export class Fight {
   /** The special of a weapon for both hands begins, as the server will say too. moves: its blows one after another, if it has several, counted on from the combo. Returns false while you can't. */
   special(now: number, dir: number, moves: readonly number[] | null = null, far = 0): boolean {
     const { you } = this.game, { weapon } = this, last = this.swings.get(you);
-    if (this.isDown || dashOf(this.game).active || !(WEAPONS[weapon] as Weapon).special || last && last.move >= WEAPONS[weapon].moves.length && this.busy(you, now)) return false;
+    if (this.isDown || this.away.has(you) || dashOf(this.game).active || !(WEAPONS[weapon] as Weapon).special || last && last.move >= WEAPONS[weapon].moves.length && this.busy(you, now)) return false;
     this.wish = null;
     if (moves) { this.flurry = { dir, moves: [...moves] }; this.game.pullAlong(dir, lungeSteps(far)); this.stab(now, dir, moves[0]!, far); return true; }
     this.game.stopPull(); this.looks.set(you, dir);
@@ -692,7 +696,7 @@ export class Fight {
     // Nobody swings a staff while they charge it. A new press ends that first, see `want`.
     if (this.charging.has(you)) { this.wish = null; return null; }
     if (lacksQuiver(this.game.worn)) { this.wish = null; if (now - this.told > 2500) { this.told = now; this.news_.push({ t: 'no-arrows', who: you }); } return null; }
-    if (this.flurry || dash.comes(now)) return null;
+    if (this.flurry || this.away.has(you) || dash.comes(now)) return null;
     const leaps = this.leaps && now <= dash.ends + FROM_DASH.lasts;
     // The dash is the wind-up, so that the blow lands as it ends. One that takes longer begins with the dash.
     if (now < dash.ends && (now < dash.began + FROM_DASH.least || now < dash.ends - moveIn(this.weapon, 0).contact / this.quickness(leaps))) return null;

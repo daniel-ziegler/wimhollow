@@ -72,6 +72,8 @@ export interface Imp {
   returning: boolean;
   /** When someone last hit it. */
   provoked: number;
+  /** Wind on it slows it down to this part of its speed, see stacks.ts. */
+  slowed?: number;
   /** It does nothing of its own, for looking at blows (situation.ts). */
   rests?: boolean;
   /** How long it is stunned, and when it can be stunned again. */
@@ -256,7 +258,9 @@ export class Imps {
     for (const imp of this.all.values()) {
       if (this.adventure.gear) this.resent(imp);
       if (!this.leash(imp)) this.think(imp);
-      this.move(imp, imp.vx * STEP, imp.vz * STEP);
+      // What throws it back does so as far as ever.
+      const pace = imp.state === 'hurt' || imp.state === 'dead' || imp.state === 'stunned' ? 1 : imp.slowed ?? 1;
+      this.move(imp, imp.vx * STEP * pace, imp.vz * STEP * pace);
       if (imp.state !== 'dead' && imp.state !== 'pounce' && imp.state !== 'scoot' && imp.state !== 'sprout' && imp.state !== 'slash') this.giveWay(imp);
       const { now } = this.adventure;
       imp.trail.push({ at: now, x: imp.x, z: imp.z });

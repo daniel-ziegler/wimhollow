@@ -28,7 +28,7 @@ export const LOOKS = {
 } as const satisfies Record<string, NumberLook>;
 
 const CREAM = '#fff3c0', GOLD = '#ffc93d';
-const TINTS: Partial<Record<Element, readonly [usual: string, strong: string]>> = { fire: ['#ffb27a', '#ff7a2e'], lightning: ['#b8f4ff', '#5fe3ff'], life: ['#d3f7b0', '#8fe06a'] };
+const TINTS: Partial<Record<Element, readonly [usual: string, strong: string]>> = { fire: ['#ffb27a', '#ff7a2e'], lightning: ['#b8f4ff', '#5fe3ff'], life: ['#d3f7b0', '#8fe06a'], wind: ['#dcfbee', '#a5efda'], shadow: ['#dc9cff', '#c565ff'], radiance: ['#fff0a6', '#ffdf5c'] };
 /** From here on a hit takes a lot. A strong number is so much bigger. */
 const MUCH = 15, BIGGER = 1.62;
 /** What comes on top of a blow, such as a burn, is smaller. */

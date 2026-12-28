@@ -13,6 +13,7 @@ import type { Feature } from './feature';
 import { glowOf } from './glow';
 import { GIVEN, heal } from './healing';
 import type { Imp } from './imps';
+import { stacksOn } from './stacks';
 
 /** fights: until when they are in a fight. given: health since the last flowers. */
 interface Mine { blows: Struck[]; hits: number; fights: number; given: number; storm: number; garden: number }
@@ -40,7 +41,7 @@ STRUCK.push((adventure, struck) => {
 HURT.push((adventure, player) => { mineOf(adventure, player).fights = adventure.now + BONUS.fight; });
 KILLED.push((adventure, player, imp) => {
   const much = power(adventure, player, 'fire', 4), { x, z } = imp, { damage, reach } = BONUS.fire.bursts;
-  if (!much || !isBurning(adventure, imp)) return;
+  if (!much || !(isBurning(adventure, imp) || stacksOn(adventure, imp, 'fire'))) return;
   // A moment later, so that a whole crowd goes up one after another.
   worldOf(adventure).later.push({ at: adventure.now + 120, run: () => { ignite(adventure, player, burst(adventure, player, { x, z }, reach, damage * much, 'fire').map(who => ({ who, damage: damage / 2 * much }))); } });
 });

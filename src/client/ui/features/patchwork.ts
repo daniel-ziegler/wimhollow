@@ -33,7 +33,7 @@ const isEven = (item: ItemId) => { const { cells, arrows } = pieceOf(item)!; ret
 /** How far a press moves before it is a drag, in pixels. */
 const DRAG = 7;
 const INK = '#1d1830';
-const ELEMENT_COLORS: Record<Kind, string> = { fire: '#ff8a3c', lightning: '#ffd84a', life: '#93dc78' };
+const ELEMENT_COLORS: Record<Kind, string> = { fire: '#ff8a3c', lightning: '#ffd84a', life: '#93dc78', wind: '#a5efda', shadow: '#b06ae6', radiance: '#fff0a6' };
 
 /** What is in hand: a piece, one of the pockets, a new pocket, or the first two. from: its place in the board's list, or -1 if it isn't on the board. */
 type Held = { what: 'piece'; item: ItemId; from: number; over: boolean } | { what: 'space'; from: number } | { what: 'patch' };

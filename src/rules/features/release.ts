@@ -18,7 +18,7 @@ const HITS_FOR = 1700;
 const tell = (adventure: Adventure, news: ReleaseNews) => { adventure.news('release', news as unknown as Note); };
 /** Their lines in ABILITIES (abilities.ts), which this file must not load, because that one loads this. */
 export const release = (kind: Energy): Ability => ({
-  wait: RELEASES[kind].wait,
+  get wait() { return RELEASES[kind].wait; },
   use(adventure, player) {
     if (kind === 'blue' && !spend(adventure, player, RELEASES.blue.costs)) return false;
     const { lasts } = RELEASES[kind];

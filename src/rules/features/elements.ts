@@ -11,8 +11,9 @@ import { glowOf } from './glow';
 import { HEALED, heal as healWith, neediest, SICKLE, staffOf } from './healing';
 import type { Imp } from './imps';
 import { GUARD } from './shield';
-import { far, round } from '../numbers';
+import { soak } from './stacks';
 import { SPIRIT } from '../spirit';
+import { far, round } from '../numbers';
 
 /** Distances in tiles, times in milliseconds. */
 export const LIGHTNING = {
@@ -189,6 +190,7 @@ export function add(adventure: Adventure, player: Player, element: Element, hit:
 }
 /** The same for everything that something is made of. */
 export function addAll(adventure: Adventure, player: Player, elements: readonly Element[], hit: readonly Enemy[], damage: number, efficacy = 1) {
+  if (SPIRIT.on) { soak(adventure, player, elements, hit.map(who => ({ who, damage }))); return; }
   if (hit.length) for (const element of elements) add(adventure, player, element, hit, damage, efficacy);
 }
 /** What a dash leaves behind it. Only a picture: boots.ts has what it does. */
@@ -200,7 +202,8 @@ export function showTrail(adventure: Adventure, player: Player, element: Element
 }
 STRUCK.push((adventure, struck) => {
   const elements = elementsIn(adventure, struck.player);
-  if (!elements.length) return;
+  // With the newer gear they put stacks on whoever is hit instead, see stacks.ts.
+  if (!elements.length || SPIRIT.on) return;
   // At once, before the blow throws it back.
   if (elements.includes('lightning') && isLast(adventure, struck.player, struck.move)) stun(adventure, struck.who, LIGHTNING.stun * efficacyOf(adventure, struck.player));
   const { blows } = worldOf(adventure), mine = blows.get(struck.player);
