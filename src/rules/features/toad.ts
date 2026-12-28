@@ -1,6 +1,7 @@
 // The Wartlock, the strong enemy of the Mushroom Hollow: a hermit crab wizard toad that leans on its staff.
 // It smashes and sweeps with its claw, and throws fireballs. The server decides every hit.
 // Hearts, being knocked out and the players' own blows are in combat.ts.
+import { RARER, TROPHIES } from './drops';
 import type { Adventure, Note } from '../adventure';
 import { STEP_MS, WALK_SPEED } from '../config';
 import type { Body } from '../land';
@@ -10,12 +11,14 @@ import { wornBy } from './gear';
 import { finish } from './ending';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, weaponOf, type Foe } from './combat';
 import { grudgesOf, TOAD_ID, type Mind } from './grudges';
+import { isChatting } from './chatting';
 import { findPage } from './cooking';
 import type { Feature } from './feature';
 import { gainXp, XP } from './levels';
 import { crowdAt as countAt, crowdNow, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
 import { EDGE, turnTo, wayTo } from './bosses/marks';
 import { far, round } from '../numbers';
+import { ONLY_NEAR, onlyOf } from './one-attack';
 
 /** Everything to tune about the fight, in seconds, tiles and health. A plain heart is 20. Its poses in toad-figure.ts follow the same times. */
 export const TOAD = {
@@ -233,6 +236,7 @@ const reel = (b: Boss) => { if (b.stagger >= fullStagger(b) && !isCasting(b.act)
 
 /** Only the smash can come twice in a row. Each of these is as likely as its number. */
 function choose(adventure: Adventure, b: Boss, target: Player) {
+  const only = onlyOf(adventure, 'wartlock') as ToadAct | null;
   const away = far(b, target), rain = b.rainAt <= 0 ? 2 : 0, { most, early } = adventure.gear ? TOAD.gear : TOAD.casts;
   const casts = away < TOAD.shoots && b.claws > 0 && (b.claws >= most || adventure.random() < early);
   const all: [ToadAct, number][] = casts ? [[rain ? 'rain' : 'fire', 1]]
@@ -241,8 +245,9 @@ function choose(adventure: Adventure, b: Boss, target: Player) {
     : [['dash', away < 9 && b.dashAt <= 0 ? 2 : 0], ['rain', away < TOAD.rain.farthest ? rain : 0], ['fire', 4]];
   const can = all.filter(([act, n]) => n > 0 && (act === 'smash' || act !== b.last));
   // Nothing new to do from here, so it comes closer first.
-  if (!can.length) { b.last = 'wait'; b.rest = steps(1.2); return; }
-  const act = pickOne(can, () => adventure.random());
+  if (!can.length && !only) { b.last = 'wait'; b.rest = steps(1.2); return; }
+  if (only && away > ONLY_NEAR) { b.rest = steps(0.2); return; }
+  const act = only ?? pickOne(can, () => adventure.random());
   b.last = act;
   b.began = b.step;
   b.claws = isCasting(act) ? 0 : b.claws + 1;
@@ -325,7 +330,7 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
   const held = adventure.gear ? grudgesOf(adventure).against(TOAD_ID) : undefined, holder = held && near.find(p => p === held);
   const target = holder ?? near.find(p => p.id === b.target) ?? near[0], now = seconds(b.age);
   if (isTucked(b.act)) {
-    if (people.some(p => wakesFor(adventure, p) && far(p, b) < TOAD.rise.near)) { rise(adventure, b); return; }
+    if (people.some(p => wakesFor(adventure, p) && far(p, b) < TOAD.rise.near && !isChatting(adventure, p))) { rise(adventure, b); return; }
     if (b.act === 'grumble') { if (now >= TOAD.grumble.lasts) begin(b, 'shell'); } else if (b.grumbleAt <= 0 && people.some(p => far(p, b) < TOAD.grumble.near)) grumble(b);
     rest(adventure, b);
     return;
@@ -524,8 +529,9 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
     // Everyone who hit it gets their own prize, and once they have them all, gems.
     for (const p of adventure.players.values()) if (b.hitBy.has(p.id)) {
       // With gear also their first pendant, which spirit energy begins with.
-      const prize = prizeFor(adventure, p), pendant = adventure.gear && !adventure.bag(p).blue_pendant;
-      adventure.give(p, { ...(prize ? { [prize]: 1 } : { glow_gem: TOAD.gems }), ...(pendant && { blue_pendant: 1 }) });
+      const prize = prizeFor(adventure, p), pendant = adventure.gear && !adventure.bag(p).blue_pendant, again = RARER.on && adventure.gear && !prize;
+      adventure.give(p, { ...(prize ? { [prize]: 1 } : { glow_gem: TOAD.gems }), ...(pendant && { blue_pendant: 1 }), ...(again && { [TROPHIES.wartlock]: 1 }) });
+      if (again) adventure.news('bag', { got: TROPHIES.wartlock }, p);
       if (prize || pendant) adventure.news('gear', { found: pendant ? 'blue_pendant' : prize! }, p);
       adventure.say(p, pendant ? `You beat the Wartlock! It guarded a ${ITEMS.blue_pendant.name}, which is yours now.${prize ? ' Its Ember makes a Fireball, a patch, at a workbench.' : ''}` : !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? 'You beat the Wartlock! Its Ember makes a Fireball, a patch, at a workbench.' : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
       finish(adventure, p);

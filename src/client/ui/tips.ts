@@ -4,7 +4,7 @@
 // - `is`: what kind of thing it is, and what it takes: "Charm · 1 pocket". What people wear gets its slot and button by itself.
 // - The numbers of what people wear, and of seeds, come from the rules by themselves (stats.ts), as a table. Don't write them here again. Another number that belongs in a sentence is read from the rules too.
 // - `does`: at most three lines, the most important first. Each says exactly what happens, with its number: "+40% Grudge", never "enemies go for you more".
-// - Always the same words: health, damage, healing, Speed, range, Grudge, attached. Seconds as "4 s". No "you can", no "allows", no story, and nothing vague such as "much" or "a little" where there is a number.
+// - Always the same words: health, damage, healing, Speed, range, Grudge. Where something lies is said by the arrow on the patch and never by a side: "Point it at your main hand", "Gear at its red arrow". No "in front", "behind", "back" or "attached". Seconds as "4 s". No "you can", no "allows", no story, and nothing vague such as "much" or "a little" where there is a number.
 // - The game's own words are in words.ts, with a capital letter. They are underlined and explained by themselves, so don't explain them here.
 // - An item says only what it does by itself. What another item does to it stands on that other item: "with a pendant" is never on a weapon.
 // - What a player sees anyway, or finds out by using it once, stays out. If three lines aren't enough, the item is too complicated: make it simpler.
@@ -49,13 +49,13 @@ const charm = patch('Charm'), starter = patch('Chain starter'), chained = patch(
 const BEADS = 'Passes spirit energy on from your pendant to every patch and connector that touches it. It does nothing else.';
 const holds = (kind: Energy, how: string, shift: string): TipText => ({ does: [`Holds ${ENERGIES[kind].name}, for right clicks, for Shift and for patches that draw on it. ${how}`, `${RELEASES[kind].name}: ${shift}. Cooldown ${seconds(RELEASES[kind].wait)}.`] });
 /** hits: what it does without the newer gear, where only three of them are. */
-const turner = (e: Element, hits?: string): TipText => ({ is: `Element · ${pockets(roomOf(`${e}_patch`))}`, get does() { return [row('gains', 'In front', `turns into ${ELEMENTALS[e].name}`), ...(hits && !SPIRIT.on ? [hits] : [elementText(e).join(' ')])]; } });
+const turner = (e: Element, hits?: string): TipText => ({ is: `Element · ${pockets(roomOf(`${e}_patch`))}`, get does() { return [row('gains', 'Point it at gear or a patch', `turns into ${ELEMENTALS[e].name}`), ...(hits && !SPIRIT.on ? [hits] : [elementText(e).join(' ')])]; } });
 const bender = (item: ItemId, ...does: string[]): TipText => ({ is: `Charm · ${pockets(roomOf(item))}`, does });
 const signed = (n: number) => `${n > 0 ? '+' : '−'}${percent(Math.abs(n))}`, BOTH = 'damage and healing';
 /** What one patch changes, from the rules. */
 const sewn = (item: ItemId): Partial<{ pull: Change; free: Change; push: Change; spread: number; near: number; least: number; change: Change }> => (PIECES[item]!.sewn ?? {}) as object;
 /** The gear that the yellow arrow points at, and what a patch does to it. */
-const front = (text: string) => row('gains', 'Gear in front', text), back = (text: string) => row('pays', 'Gear at its back', text);
+const front = (text: string) => row('gains', 'Point it at gear', text), back = (text: string) => row('pays', 'Gear at its red arrow', text);
 const COST = `main hand ${signed(PRICE.stronger)} damage, other gear ${signed(PRICE.wait - 1)} cooldown`, often = aside(`At most once every ${MOMENT.every / 1000} s.`);
 /** What it gives to each piece in its area, and where that is. */
 const gives = (item: ItemId) => sewn(item).change!, where = (item: ItemId) => whereIn(zoneOf(item)!), counting = (item: ItemId) => PIECES[item]!.change!({ empty: 0, charms: 0, seen: 1 }) as Change;
@@ -65,11 +65,12 @@ const partOf = (boss: string): TipText => ({ is: 'Boss part', does: [`From ${bos
 const from = (where: string): TipText => ({ is: 'Material', does: [where] });
 /** What enemies drop, by the names that the raid's list has for them too. */
 const drops = (kind: ImpKind, where = ''): TipText => from(`From ${IMP_KINDS[kind].many}${where}.`);
+const rares = (kind: ImpKind, where = ''): TipText => from(`Rare, from Elite and Champion ${IMP_KINDS[kind].many}${where}.`);
 
 /** What a charm changes, with one of whatever it counts beside it: "+20%". */
 const by = (item: ItemId, what: 'stronger' | 'quicker' | 'bigger') => { const much = (PIECES[item]!.change!({ empty: 1, charms: 1 }) as Change)[what] ?? 0; return `${much < 0 ? '−' : '+'}${percent(Math.abs(much))}`; };
 
-const starts = (when: string) => row('sets', when, 'triggers the patch in front'), once = (ms: number) => aside(`At most once every ${seconds(ms)}.`), REST = 'the rest of the chain gets';
+const starts = (when: string) => row('sets', when, 'triggers the patch it points at'), once = (ms: number) => aside(`At most once every ${seconds(ms)}.`), REST = 'the rest of the chain gets';
 const keen = (item: ItemId) => PIECES[item]!.change!({ empty: 0, charms: 0 }) as Change;
 const barrel = (over = false) => PIECES.rain_barrel!.change!({ empty: 0, charms: 0, over }) as Change;
 /** For one tag. */
@@ -77,7 +78,7 @@ const each = (item: ItemId) => PIECES[item]!.change!({ empty: 0, charms: 0, tags
 const GRUDGES = (PIECES.acorn_rattle!.change!({ empty: 0, charms: 0 }) as Change).grudge!;
 
 /** What fire and lightning do to the other pieces. */
-const hurts = () => `Attached boots deal ${TRAIL.damage} damage.`;
+const hurts = () => `Boots it points at deal ${TRAIL.damage} damage.`;
 /** What a better tool does next to the first one. */
 const pick = (id: 'pick_amber' | 'pick_silver') => `${percent(1 - PICKS[id].blows / PICKS.pick_stone.blows)} fewer blows than the Stone Pickaxe, and ${percent(PICKS[id].steady - 1)} more time for a perfect one. Rare finds are ${ROCK_FINDS.rare.pick[id]} times as likely.`;
 const axe = (id: 'axe_amber' | 'axe_silver') => `Each blow cuts ${percent(AXES[id].bite - 1)} deeper than the Stone Axe, with ${percent(AXES[id].steady - 1)} more time for a perfect one. Rare finds are ${WOOD_FINDS.rare.axe[id]} times as likely.`;
@@ -95,7 +96,7 @@ export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   leather_boots: 'Getting out of the way.', clover_boots: 'Getting around faster, and luck for mining and woodcutting.',
   fire_pendant: 'More damage to one enemy.', lightning_pendant: 'Damage to groups.', life_pendant: 'Healing yourself or a friend in a fight.',
   buckle: 'Getting two moves out of one button.', forked_twig: 'Sharing one strong patch between two pieces of gear.', raindrop: 'Using a strong charm twice.', glass_bead: 'More patches that use energy than fit around your pendant.', bead_string: 'Energy for the other side of your patchwork.', bead_corner: 'Energy around a corner.',
-  bramble_thorn: 'The most damage for one pocket, if its left side stays empty.', quick_feather: 'Making your favorite gear faster at the cost of another piece.', puffcap: 'Hitting or healing more at once.', twin_cherry: 'Pendants and other strong single uses.', grumpy_stone: 'Heavy hits that don’t need to be fast.', magpie_nest: 'Patchworks full of patches.',
+  bramble_thorn: 'The most damage for one pocket, if nothing is at its red arrow.', quick_feather: 'Making your favorite gear faster at the cost of another piece.', puffcap: 'Hitting or healing more at once.', twin_cherry: 'Pendants and other strong single uses.', grumpy_stone: 'Heavy hits that don’t need to be fast.', magpie_nest: 'Patchworks full of patches.',
   ladybird: 'A small bonus for two pieces, with no penalty.', shy_snail: 'Patchworks with empty pockets.', queen_bee: 'Using long cooldowns more often.', firefly: 'Using your gear in turns.', balm_leaf: 'Healing without a healing weapon.',
   acorn_rattle: 'Tanks. Turned over, for healers and fighters whom enemies should leave alone.', bluebell: 'Tanks and anyone who fights close to friends.', beehive: 'Patchworks with several bugs.', sun_button: 'Making everything that one piece of gear or one patch does stronger, with no penalty.', sunflower: 'Gear and strong patches close together.', hot_coal: 'Several pieces of gear close together.',
   woodpecker: 'Starting chains with fast weapons.', crow_feather: 'Starting chains in fights with many small enemies.', hedgehog: 'Tanks who start chains.', slingshot: 'Using your gear without pressing a button.', firecracker: 'Enemies all around you.', echo_shell: 'Chains with weapons that hit hard.', domino: 'Setting off several patches at once.', snowball: 'Long chains, near their start.', jam_jar: 'Chains that begin often, for one strong burst.',
@@ -136,52 +137,52 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   leather_boots: { does: ['A dash.'] },
   clover_boots: { does: ['A dash.', `Rare finds in rocks and trees are ${ROCK_FINDS.rare.lucky} times as likely.`] },
   // Pendants. What they do to other pieces stands here, and never on those pieces.
-  fire_pendant: { does: ['Throws a ball of fire.', `An attached main hand Burns enemies for ${percent(FIRE.part)} more damage. The last hit of its Combo deals ${FIRE.third} more.`, hurts()] },
-  lightning_pendant: { does: ['Throws lightning that jumps on to more enemies.', `An attached main hand also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its Combo deals ${LIGHTNING.bolt} more and Stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
-  life_pendant: { does: ['Heals the friend you point at, or whoever in range has the least health left. That may be you.', `An attached main hand has Life Steal: ${percent(LIFE.steal.part)} of its damage. Attached to a Wooden Staff, Silver Wand or Wooden Sickle, it lets them heal friends.`, `Attached boots deal ${TRAIL.damage} damage.`] },
+  fire_pendant: { does: ['Throws a ball of fire.', `A main hand it points at Burns enemies for ${percent(FIRE.part)} more damage. The last hit of its Combo deals ${FIRE.third} more.`, hurts()] },
+  lightning_pendant: { does: ['Throws lightning that jumps on to more enemies.', `A main hand it points at also hits ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage. The last hit of its Combo deals ${LIGHTNING.bolt} more and Stuns for ${seconds(LIGHTNING.stun)}.`, hurts()] },
+  life_pendant: { does: ['Heals the friend you point at, or whoever in range has the least health left. That may be you.', `A main hand it points at has Life Steal: ${percent(LIFE.steal.part)} of its damage. A Wooden Staff, Silver Wand or Wooden Sickle it points at can heal friends.`, `Boots it points at deal ${TRAIL.damage} damage.`] },
   // Spirit energy. The numbers are in rules/spirit.ts.
   yellow_pendant: holds('yellow', 'Little of it, and it comes back fast, also in a fight.', `costs ${RELEASES.yellow.costs}. For ${seconds(RELEASES.yellow.lasts)}, your main hand is ${signed(RELEASES.yellow.quicker)} faster, and every swing that hits gives back ${RELEASES.yellow.gives}`),
   blue_pendant: holds('blue', 'A lot of it, but in a fight it comes back slowly.', `spends ${RELEASES.blue.costs}, and your next right click is ${RELEASES.blue.stronger} times as strong. With a shield, the next blow you block goes back instead`),
   // One for each element. They say what every hit with it does, so that the same goes for a weapon, a dash and a burst.
-  fireball_patch: chained('fireball_patch', '', onTrigger(`throws a Fireball for ${THROW.damage} damage, and ${THROW.near} to enemies beside it. They Burn. Then it triggers the patch in front.`), once(CHAIN.rests.casts)),
-  bolt_patch: chained('bolt_patch', '', onTrigger(`strikes the nearest enemy with Lightning for ${THROW.damage} damage. It jumps to ${LIGHTNING.jumps} more for ${THROW.near}. Then it triggers the patch in front.`), once(CHAIN.rests.casts)),
-  healing_patch: chained('healing_patch', '', onTrigger(`heals whoever needs it most, you or a friend near you, for ${LIFE.heals + LIFE.health}. Then it triggers the patch in front.`), once(CHAIN.rests.casts)),
-  knife_patch: chained('knife_patch', '', onTrigger(`throws ${FAN.many} knives for ${KNIVES.damage} damage each. Then it triggers the patch in front.`), once(CHAIN.rests.casts)),
+  fireball_patch: chained('fireball_patch', '', onTrigger(`throws a Fireball for ${THROW.damage} damage, and ${THROW.near} to enemies beside it. They Burn. Then it triggers the patch it points at.`), once(CHAIN.rests.casts)),
+  bolt_patch: chained('bolt_patch', '', onTrigger(`strikes the nearest enemy with Lightning for ${THROW.damage} damage. It jumps to ${LIGHTNING.jumps} more for ${THROW.near}. Then it triggers the patch it points at.`), once(CHAIN.rests.casts)),
+  healing_patch: chained('healing_patch', '', onTrigger(`heals whoever needs it most, you or a friend near you, for ${LIFE.heals + LIFE.health}. Then it triggers the patch it points at.`), once(CHAIN.rests.casts)),
+  knife_patch: chained('knife_patch', '', onTrigger(`throws ${FAN.many} knives for ${KNIVES.damage} damage each. Then it triggers the patch it points at.`), once(CHAIN.rests.casts)),
   fire_patch: turner('fire', `Hits Burn for ${percent(FIRE.part)} more damage.`),
   lightning_patch: turner('lightning', `Hits jump to ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage.`),
   wind_patch: turner('wind'), shadow_patch: turner('shadow'), radiance_patch: turner('radiance'),
-  friendship_braid: { is: `Connector · ${pockets(roomOf('friendship_braid'))}`, does: [row('gains', 'In front', 'can have a second element')] },
+  friendship_braid: { is: `Connector · ${pockets(roomOf('friendship_braid'))}`, does: [row('gains', 'Point it at gear or a patch', 'can have a second element')] },
   acorn_cup: bender('acorn_cup', `Enemies hold ${PIECES.acorn_cup!.bends!.most} more stacks of each of your elements.`),
   honey_drop: bender('honey_drop', 'Life Spirit also heals friends close by when you hit.'),
   night_owl: bender('night_owl', `Your Shadow doesn’t tie enemies together any more. Instead, each hit in a row on one enemy does more, up to ${percent(SHADOWS.hunt.hold.deepens.part)} for each stack after ${SHADOWS.hunt.hold.deepens.hits} hits.`),
   tinderbox: bender('tinderbox', `Your Fire doesn’t burn over time any more. Instead, hits do ${percent(PIECES.tinderbox!.bends!.hold!.deepens!.part)} more for each stack of Burn.`),
   life_patch: turner('life', `Hits of a main hand give back ${percent(LIFE.steal.part)} of their damage as health. Everything else heals you and a friend for ${LIFE.health}.`),
   // Connectors
-  buckle: joins('buckle', 'Lies between two of your main hand, off-hand and boots.', row('gains', 'Both', `finishing a move with one uses the other for free, where it hit. At most once every ${seconds(BORROW)}`)),
+  buckle: joins('buckle', '', row('gains', 'Point both arrows at your main hand, off-hand or boots', `finishing a move with one uses the other for free, where it hit. At most once every ${seconds(BORROW)}`)),
   forked_twig: joins('forked_twig', 'Passes the patch that points at it on to 2 pieces of gear, at full strength for each.'),
-  raindrop: joins('raindrop', 'Copies the charm behind it for the gear in front, with its penalty.'),
+  raindrop: joins('raindrop', 'Put it between a charm and gear. It repeats what the charm does, penalty included, for the gear it points at.'),
   glass_bead: joins('glass_bead', BEADS), bead_string: joins('bead_string', BEADS), bead_corner: joins('bead_corner', BEADS),
   // Charms, bugs and areas. What one does to a certain piece is said by board-text.ts, once it is on the patchwork.
-  bramble_thorn: charm('bramble_thorn', '', front(`${signed(sewn('bramble_thorn').push!.stronger!)} ${BOTH}`), row('pays', 'Gear on its left', COST), row('pays', 'Patch on its left', 'stops working')),
-  quick_feather: charm('quick_feather', '', front(`${signed(sewn('quick_feather').pull!.quicker!)} Speed`), back(COST), aside(`With no gear at its back: ${signed(sewn('quick_feather').free!.quicker!)} Speed, no penalty.`)),
-  puffcap: charm('puffcap', '', row('gains', 'Gear at both arrows', `${by('puffcap', 'bigger')} range`)),
-  twin_cherry: charm('twin_cherry', '', front(`works twice, the second time at ${percent(TWICE.part)} strength`), back(COST), aside('With no gear at its back: no effect.')),
+  bramble_thorn: charm('bramble_thorn', '', front(`${signed(sewn('bramble_thorn').push!.stronger!)} ${BOTH}`), row('pays', 'Gear at its red arrow', COST), row('pays', 'Patch at its red arrow', 'stops working')),
+  quick_feather: charm('quick_feather', '', front(`${signed(sewn('quick_feather').pull!.quicker!)} Speed`), back(COST), aside(`With no gear at its red arrow: ${signed(sewn('quick_feather').free!.quicker!)} Speed, no penalty.`)),
+  puffcap: charm('puffcap', '', row('gains', 'Gear at either arrow', `${by('puffcap', 'bigger')} range`)),
+  twin_cherry: charm('twin_cherry', '', front(`works twice, the second time at ${percent(TWICE.part)} strength`), back(COST), aside('With no gear at its red arrow: no effect.')),
   grumpy_stone: charm('grumpy_stone', '', front(`${by('grumpy_stone', 'stronger')} ${BOTH}`), row('pays', 'Same gear', `${by('grumpy_stone', 'quicker')} Speed`)),
   magpie_nest: charm('magpie_nest', '', front(`${by('magpie_nest', 'stronger')} ${BOTH} and ${by('magpie_nest', 'bigger')} range for each patch that touches the nest. Hearts don’t count.`)),
-  ladybird: charm('ladybird', '', row('gains', 'Gear at both ends', `${by('ladybird', 'stronger')} ${BOTH}`)),
+  ladybird: charm('ladybird', '', row('gains', 'Gear at either arrow', `${by('ladybird', 'stronger')} ${BOTH}`)),
   shy_snail: charm('shy_snail', '', front(`${by('shy_snail', 'stronger')} ${BOTH} for each empty pocket beside the snail`)),
-  queen_bee: charm('queen_bee', '', onTrigger(`gear in front is ready ${MOMENT.sooner / 1000} s sooner`), often),
-  firefly: charm('firefly', '', onTrigger(`gear in front gets ${signed(MOMENT.stronger - 1)} ${BOTH} with its next use. For a main hand, that is a whole Combo.`), often),
-  balm_leaf: charm('balm_leaf', '', onTrigger(`the next use of the gear in front also heals you and friends within ${BALM.reach} tiles for ${BALM.heals}`), often),
+  queen_bee: charm('queen_bee', '', onTrigger(`the gear it points at is ready ${MOMENT.sooner / 1000} s sooner`), often),
+  firefly: charm('firefly', '', onTrigger(`the gear it points at gets ${signed(MOMENT.stronger - 1)} ${BOTH} with its next use. For a main hand, that is a whole Combo.`), often),
+  balm_leaf: charm('balm_leaf', '', onTrigger(`the next use of the gear it points at also heals you and friends within ${BALM.reach} tiles for ${BALM.heals}`), often),
   // What to do with spirit energy, see features/energy.ts.
-  rain_barrel: charm('rain_barrel', '', row('gains', 'Pendant in front', `holds ${signed(barrel().holds!)} energy`), row('pays', 'Same pendant', `${signed(barrel().quicker!)} energy each second`), row('gains', 'Turned over', `${signed(barrel(true).quicker!)} energy each second, but it holds ${signed(barrel(true).holds!)}`)),
-  swallow: charm('swallow', '', row('gains', 'Boots in front', `a dash through an enemy gives you ${keen('swallow').drinks} energy, once in each dash`)),
-  full_moon: charm('full_moon', '', row('gains', 'Main hand in front', `${signed(keen('full_moon').brims!)} ${BOTH} while you have at least ${percent(ENERGY_PATCHES.plenty)} of your energy`)),
-  blood_thistle: charm('blood_thistle', '', row('gains', 'Pendant in front', 'your patches go on working when your energy runs out'), row('pays', 'You', `1 health for each ${1 / ENERGY_PATCHES.health} energy that is missing. It stops at ${percent(ENERGY_PATCHES.spares)} of your health.`)),
-  kettle_drum: charm('kettle_drum', '', row('gains', 'Yellow pendant in front', `a Rush goes on ${seconds(ENERGY_PATCHES.longer)} longer for each enemy you knock out in it, up to ${seconds(ENERGY_PATCHES.longest)} in all`), row('gains', 'Blue pendant in front', `a Surge also hits everyone within ${ENERGY_PATCHES.ring.reach} tiles for ${ENERGY_PATCHES.ring.damage} damage and pushes them away`)),
+  rain_barrel: charm('rain_barrel', '', row('gains', 'Point it at your pendant', `holds ${signed(barrel().holds!)} energy`), row('pays', 'Same pendant', `${signed(barrel().quicker!)} energy each second`), row('gains', 'Turned over', `${signed(barrel(true).quicker!)} energy each second, but it holds ${signed(barrel(true).holds!)}`)),
+  swallow: charm('swallow', '', row('gains', 'Point it at your boots', `a dash through an enemy gives you ${keen('swallow').drinks} energy, once in each dash`)),
+  full_moon: charm('full_moon', '', row('gains', 'Point it at your main hand', `${signed(keen('full_moon').brims!)} ${BOTH} while you have at least ${percent(ENERGY_PATCHES.plenty)} of your energy`)),
+  blood_thistle: charm('blood_thistle', '', row('gains', 'Point it at your pendant', 'your patches go on working when your energy runs out'), row('pays', 'You', `1 health for each ${1 / ENERGY_PATCHES.health} energy that is missing. It stops at ${percent(ENERGY_PATCHES.spares)} of your health.`)),
+  kettle_drum: charm('kettle_drum', '', row('gains', 'Point it at a yellow pendant', `a Rush goes on ${seconds(ENERGY_PATCHES.longer)} longer for each enemy you knock out in it, up to ${seconds(ENERGY_PATCHES.longest)} in all`), row('gains', 'Point it at a blue pendant', `a Surge also hits everyone within ${ENERGY_PATCHES.ring.reach} tiles for ${ENERGY_PATCHES.ring.damage} damage and pushes them away`)),
   acorn_rattle: charm('acorn_rattle', '', front(`${signed(GRUDGES)} Grudge`), row('gains', 'Turned over', `${signed(-GRUDGES)} Grudge`)),
   bluebell: charm('bluebell', '', row('gains', `You and friends within ${SHELTER.reach} tiles`, `${signed(-PIECES.bluebell!.guards!)} damage taken`), aside(`Bluebells add up, to ${signed(-SHELTER.most)} at most.`)),
-  sun_button: charm('sun_button', '', row('gains', 'Gear or patch in front', `${signed((PIECES.sun_button!.change!({ empty: 0, charms: 0 }) as Change).efficacy!)} Efficacy`)),
+  sun_button: charm('sun_button', '', row('gains', 'Point it at gear or a patch', `${signed((PIECES.sun_button!.change!({ empty: 0, charms: 0 }) as Change).efficacy!)} Efficacy`)),
   sunflower: charm('sunflower', '', row('gains', 'Gear and patches that touch it', `${signed(gives('sunflower').efficacy!)} Efficacy`)),
   beehive: area('beehive', '', row('gains', `Bugs within ${REACH} squares`, `${signed(gives('beehive').efficacy!)} Efficacy`)),
   hot_coal: area('hot_coal', '', row('gains', `Gear within ${REACH} squares`, `${signed(sewn('hot_coal').change!.stronger!)} ${BOTH}`), row('pays', 'Patches that touch it', 'stop working')),
@@ -195,20 +196,20 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   woodpecker: starter('woodpecker', '', starts(`Every ${CHAIN.hits}th hit of your main hand`)),
   crow_feather: starter('crow_feather', '', starts('When an enemy that you hit is defeated')),
   hedgehog: starter('hedgehog', '', starts('When you get hurt'), once(CHAIN.rests.hurt)),
-  slingshot: chained('slingshot', '', onTrigger('uses the gear in front for free. Patches with that gear at their back go on.'), once(CHAIN.rests.uses)),
-  firecracker: chained('firecracker', '', onTrigger(`${CHAIN.burst.damage} damage to enemies within ${CHAIN.burst.reach} tiles, with the element of your pendant. Then it triggers the patch in front.`), once(CHAIN.rests.bursts)),
-  echo_shell: chained('echo_shell', '', onTrigger(`repeats the last hit of your main hand for ${percent(CHAIN.echo.part)} damage. Then it triggers the patch in front.`), once(CHAIN.rests.echoes)),
+  slingshot: chained('slingshot', '', onTrigger('uses the gear it points at for free. That triggers each patch with this gear at its green arrow.'), once(CHAIN.rests.uses)),
+  firecracker: chained('firecracker', '', onTrigger(`${CHAIN.burst.damage} damage to enemies within ${CHAIN.burst.reach} tiles, with the element of your pendant. Then it triggers the patch it points at.`), once(CHAIN.rests.bursts)),
+  echo_shell: chained('echo_shell', '', onTrigger(`repeats the last hit of your main hand for ${percent(CHAIN.echo.part)} damage. Then it triggers the patch it points at.`), once(CHAIN.rests.echoes)),
   domino: chained('domino', '', onTrigger('triggers the patch at each of its 4 arrows')),
-  snowball: chained('snowball', '', onTrigger(`triggers the patch in front, and ${REST} ${signed(CHAIN.grows)} Efficacy`)),
-  jam_jar: chained('jam_jar', '', onTrigger(`keeps it. Every ${CHAIN.jar}rd one triggers the patch in front, and ${REST} ${signed(CHAIN.stored)} Efficacy.`)),
-  mosquito: charm('mosquito', '', row('gains', 'Main hand in front', `+${percent(keen('mosquito').steals!)} Life Steal`)),
-  stag_beetle: charm('stag_beetle', '', row('gains', 'Main hand in front', `+${percent(keen('stag_beetle').finishes!)} damage to enemies below ${percent(KEEN.low)} health`)),
-  lucky_penny: charm('lucky_penny', '', row('gains', 'Main hand in front', `${percent(keen('lucky_penny').crits!)} chance of a Critical Hit`)),
-  spinning_top: charm('spinning_top', '', row('gains', 'Main hand in front', `one more hit at the end of its combo: its last hit again, with ${signed(FINALE.power)} damage and healing and ${signed(FINALE.reach - 1)} range`), aside('A second Spinning Top adds another hit, just as strong, right out of the first.')),
-  grasshopper: charm('grasshopper', '', row('gains', 'Main hand in front', 'your first hit out of a dash is the last hit of its combo')),
-  hand_mirror: charm('hand_mirror', '', row('gains', 'Main hand in front', `with each hit, a ghost beside you strikes the same way for ${percent(keen('hand_mirror').mirrors!)} of its damage`)),
-  prize_pumpkin: charm('prize_pumpkin', '', row('gains', 'Main hand in front', `it becomes a giant: ${by('prize_pumpkin', 'bigger')} range and ${by('prize_pumpkin', 'stronger')} damage and healing`), row('pays', 'Main hand in front', `${by('prize_pumpkin', 'quicker')} Speed`)),
-  dragonfly: charm('dragonfly', '', row('gains', 'Gear at both ends', `${by('dragonfly', 'quicker')} Speed`)),
+  snowball: chained('snowball', '', onTrigger(`triggers the patch it points at, and ${REST} ${signed(CHAIN.grows)} Efficacy`)),
+  jam_jar: chained('jam_jar', '', onTrigger(`keeps it. Every ${CHAIN.jar}rd one triggers the patch it points at, and ${REST} ${signed(CHAIN.stored)} Efficacy.`)),
+  mosquito: charm('mosquito', '', row('gains', 'Point it at your main hand', `+${percent(keen('mosquito').steals!)} Life Steal`)),
+  stag_beetle: charm('stag_beetle', '', row('gains', 'Point it at your main hand', `+${percent(keen('stag_beetle').finishes!)} damage to enemies below ${percent(KEEN.low)} health`)),
+  lucky_penny: charm('lucky_penny', '', row('gains', 'Point it at your main hand', `${percent(keen('lucky_penny').crits!)} chance of a Critical Hit`)),
+  spinning_top: charm('spinning_top', '', row('gains', 'Point it at your main hand', `one more hit at the end of its combo: its last hit again, with ${signed(FINALE.power)} damage and healing and ${signed(FINALE.reach - 1)} range`), aside('A second Spinning Top adds another hit, just as strong, right out of the first.')),
+  grasshopper: charm('grasshopper', '', row('gains', 'Point it at your main hand', 'your first hit out of a dash is the last hit of its combo')),
+  hand_mirror: charm('hand_mirror', '', row('gains', 'Point it at your main hand', `with each hit, a ghost beside you strikes the same way for ${percent(keen('hand_mirror').mirrors!)} of its damage`)),
+  prize_pumpkin: charm('prize_pumpkin', '', row('gains', 'Point it at your main hand', `it becomes a giant: ${by('prize_pumpkin', 'bigger')} range and ${by('prize_pumpkin', 'stronger')} damage and healing`), row('pays', 'Same main hand', `${by('prize_pumpkin', 'quicker')} Speed`)),
+  dragonfly: charm('dragonfly', '', row('gains', 'Gear at either arrow', `${by('dragonfly', 'quicker')} Speed`)),
   pocket_watch: charm('pocket_watch', '', row('gains', 'You', `all cooldowns ${percent(PIECES.pocket_watch!.cools!)} shorter`)),
   // They go by the tags on the patchwork, see gains.ts.
   candle: charm('candle', '', front(`${signed(each('candle').stronger!)} ${BOTH} for each active Fire Tag, its own included`)),
@@ -290,6 +291,9 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   cloud_wool: drops('fleecer', ' on the mountain'), horn_chip: drops('oompaw', ' on the mountain'), dawnsilver: from('From silver rocks on the mountain.'),
   star_iron: from('Rare, in plain rocks. Any pickaxe breaks them.'), black_opal: from('Extremely rare, in plain rocks.'), blue_amber: from('Rare, in amber rocks, a bit further out in the forest.'), sunstone: from('Extremely rare, in amber rocks.'), moonstone: from('Rare, in silver rocks on the mountain.'), star_sapphire: from('Extremely rare, in silver rocks.'),
   iron_nugget: drops('moletain', ' on the mountain'),
+  imp_thorn: rares('imp'), golden_mane: rares('cub'), royal_honey: rares('hive'), steady_stone: rares('totter'), whirl_eye: rares('whirl'), whole_bell: rares('bellstilt'),
+  golden_fleece: rares('fleecer', ' on the mountain'), whole_horn: rares('oompaw', ' on the mountain'), mountain_heart: rares('moletain', ' on the mountain'),
+  golden_wart: from('From the Wartlock, each time you beat it again.'), shear_blade: from('From the Seamantis, each time you beat it again.'), golden_clapper: from('From the Bellwether, each time you beat it again.'),
   birch_wood: from('From green trees. Any axe cuts them.'), oak_wood: from('From the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), redwood: from('From the white birches of the Birch Grove. It takes a Silver Axe.'),
   bark_curl: from('Uncommon, out of green trees. Any axe cuts them.'), owl_feather: from('Rare, out of green trees. Any axe cuts them.'), blue_egg: from('Very rare, out of green trees.'), golden_leaf: from('Extremely rare, out of green trees.'),
   big_acorn: from('Uncommon, out of the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), curly_wood: from('Rare, out of the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), clover: from('Rare, out of the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), glow_mushroom: from('Very rare, out of purple trees.'), silver_acorn: from('Extremely rare, out of purple trees.'),

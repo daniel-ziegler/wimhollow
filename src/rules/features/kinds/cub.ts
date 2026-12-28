@@ -5,7 +5,7 @@
 // until they are knocked out or far away.
 // In a raid it goes for walls, plants and chests as imps do, and for people who turn their backs on it.
 import type { Player } from '../../world';
-import type { Kind } from './kind';
+import type { Kind, KindStep } from './kind';
 
 /** Its game. Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const AMBUSH = {
@@ -23,6 +23,19 @@ export const AMBUSH = {
   follow: 4.2, close: 3.2, aim: 380,
 } as const;
 
+/** Whether anyone looks at it, and who is near enough to go for. */
+export function prowlers(step: KindStep, within: number) {
+  const people = () => [...step.adventure.players.values()];
+  return {
+    watched: () => people().some(p => step.far(p) < AMBUSH.watch && step.faces(p) && step.sees(p)),
+    prey: () => {
+      let best: Player | null = null, near = within;
+      for (const p of people()) if (step.far(p) < near && step.may(p) && step.keeps(p) && step.sees(p)) { best = p; near = step.far(p); }
+      return best;
+    },
+  };
+}
+
 export const CUB: Kind = {
   one: 'thistle cub', many: 'thistle cubs', some: 'A thistle cub',
   hp: 18, radius: 0.32, target: 0.58, speed: 3.7, stroll: 1.3, sight: 0, lose: 11.5, roam: 18, sprout: 600,
@@ -33,13 +46,8 @@ export const CUB: Kind = {
   forest: { share: 3, group: [1], nearest: 18, alone: 24 },
 
   think(imp, step) {
-    const { adventure, t, goal, who } = step;
-    const watched = () => [...adventure.players.values()].some(p => step.far(p) < AMBUSH.watch && step.faces(p) && step.sees(p));
-    const prey = () => {
-      let best: Player | null = null, near: number = AMBUSH.near;
-      for (const p of adventure.players.values()) if (step.far(p) < near && step.may(p) && step.keeps(p) && step.sees(p)) { best = p; near = step.far(p); }
-      return best;
-    };
+    const { t, goal, who } = step;
+    const { watched, prey } = prowlers(step, AMBUSH.near);
     if (imp.mad) imp.memory.angry = 1;
     const angry = () => imp.memory.angry === 1;
     /** Calm again, and back to its walk, or to what it was sent for. */

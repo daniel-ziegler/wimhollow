@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
-import { DIG, isUnder, MOLETAIN } from '../../../rules/features/kinds/moletain';
+import { DIG, isUnder, MOLETAIN, type Dig } from '../../../rules/features/kinds/moletain';
 import { reactsOf } from '../../../rules/features/reacts';
 import { whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
@@ -17,7 +17,7 @@ export const ROCK = [0x8d96ab, 0xa2a5b4, 0x737d99] as const, SNOW = 0xf4f8fb;
 const HEAD: Egg = { at: O, size: [0.4, 0.34, 0.36] };
 
 /** A small mountain, all in flat faces. It is cut off below, where its back is. */
-function mountain(rows: readonly (readonly [r: number, y: number])[], seed: number, sides = 9, grown = 0) {
+export function mountain(rows: readonly (readonly [r: number, y: number])[], seed: number, sides = 9, grown = 0) {
   const at: number[] = [], uneven = (i: number, k: number) => { const v = Math.sin(i * 12.99 + k * 78.2 + seed) * 43758.5; return v - Math.floor(v); };
   const point = (row: number, i: number): P => { const [r, y] = rows[row]!, k = i % sides, a = (k + (row % 2) * 0.5) / sides * TAU, far = r * (0.86 + 0.28 * uneven(k, row)) + (r ? grown : 0); return [Math.sin(a) * far, y + (r ? (uneven(k, row + 9) - 0.5) * 0.13 : 0) + grown * 0.5, Math.cos(a) * far * 0.92]; };
   for (let row = 0; row + 1 < rows.length; row++) for (let i = 0; i < sides; i++) {
@@ -63,7 +63,8 @@ function shapes() {
   const clod = new Model(); clod.add(new THREE.IcosahedronGeometry(0.1, 0), SOIL[1]);
   return { mount: join(mount.parts), flag: join(flag.parts), body: join(body.parts), head: join(head.parts), star: join(star.parts), arms: [-1, 1].map(arm), clod: join(clod.parts), faces: { calm: face('calm'), cross: face('cross'), ouch: face('ouch') } };
 }
-let made: ReturnType<typeof shapes> | null = null;
+export type MoleShapes = ReturnType<typeof shapes>;
+let made: MoleShapes | null = null;
 const SIZE = 1.12;
 /** How far down the mountain is while it digs. Only the flag on its peak looks out of the hump of turf, see crags.ts. */
 const DEEP = 0.94, CLODS = 7;
@@ -72,9 +73,9 @@ export class MoletainFigure extends Beast {
   private readonly all; private readonly mount; private readonly flag; private readonly beast; private readonly head; private readonly star; private readonly arms; private readonly faces; private readonly clods;
   private dug = 0; private pushed = 0;
 
-  constructor() {
+  /** The new version has other shapes and numbers, see grumpeak-figure.ts. */
+  constructor(s: MoleShapes = made ??= shapes(), private readonly numbers: () => Dig = () => DIG) {
     super();
-    const s = made ??= shapes();
     this.all = this.joint(this.group); this.beast = this.joint(this.all); this.add(s.body, this.beast);
     this.mount = this.joint(this.all, [0, 0, -0.2]); this.add(s.mount, this.mount); this.flag = this.add(s.flag, this.mount, [0.01, 1.7, 0]);
     this.head = this.joint(this.beast, [0, 0.52, 0.58]); this.add(s.head, this.head);
@@ -92,19 +93,22 @@ export class MoletainFigure extends Beast {
   }
   get core(): Core { return { on: this.beast, at: [0, 0.45, 0.05], wide: 0.76 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
-    const { state, t } = imp, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), under = isUnder(state), breath = Math.sin(time * 2.4);
+    const { state, t } = imp, D = this.numbers(), time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), under = isUnder(state), breath = Math.sin(time * 2.4);
     /** out: 0 with only the peak above the ground, 1 when all of it is out. lift: how far both arms are raised. */
     let out = under ? 0 : 1, lift = 0, pitch = -0.06, roll = 0, nod = breath * 0.03, look = 0, size = 1, hot = 0, squash = 1 + breath * 0.012, mood: keyof MoletainFigure['faces'] = 'calm', wiggle = 0.06, throws = 0;
     switch (state) {
       case 'idle': roll = Math.sin(time * 1.3) * 0.015; break;
       case 'chase': { const go = clamp(imp.speed / 2); this.pushed += imp.speed * seconds; roll = Math.sin(this.pushed * 7) * 0.09 * go; pitch = 0.12 * go; out = 0.05 + 0.05 * Math.sin(this.pushed * 9) * go; throws = go; break; }
-      case 'emerge': { const q = clamp(t / DIG.emerges); out = past(q); lift = 0.7 * hump(q); nod = -0.3 * hump(q); throws = 1 - q; break; }
+      // It shakes under the ground before it charges, and then only its peak comes at you.
+      case 'crouch': { const q = clamp(t / (D.charge?.warns ?? 1)); roll = Math.sin(t * 0.07) * (0.05 + 0.1 * q); out = 0.1 + 0.16 * q; throws = 0.4 + 0.6 * q; break; }
+      case 'spring': pitch = 0.3; out = 0.16; roll = Math.sin(t * 0.05) * 0.1; throws = 1; break;
+      case 'emerge': { const q = clamp(t / D.emerges); out = past(q); lift = 0.7 * hump(q); nod = -0.3 * hump(q); throws = 1 - q; break; }
       // Up on its back legs with both hands in the air, higher and higher.
-      case 'wind': { const q = clamp(t / DIG.raises), e = out3(clamp(q * 1.35)); lift = 1.75 * e + (q > 0.7 ? Math.sin(t * 0.08) * 0.04 : 0); pitch = -0.06 - 0.36 * e; nod = -0.15 * e; out = 1 + 0.14 * e; mood = 'cross'; hot = q > 0.7 ? 0.28 : 0; break; }
-      case 'slap': { const q = clamp(t / DIG.slaps), e = out3(clamp(q * 4)); lift = mix(1.75, -0.12, e); pitch = mix(-0.42, 0.24, e) * (1 - smooth(clamp((q - 0.6) / 0.4))); out = mix(1.14, 0.94, e); squash = 1 - 0.2 * hump(q * 1.3); mood = 'cross'; throws = 1 - q; break; }
+      case 'wind': { const q = clamp(t / D.raises), e = out3(clamp(q * 1.35)); lift = 1.75 * e + (q > 0.7 ? Math.sin(t * 0.08) * 0.04 : 0); pitch = -0.06 - 0.36 * e; nod = -0.15 * e; out = 1 + 0.14 * e; mood = 'cross'; hot = q > 0.7 ? 0.28 : 0; break; }
+      case 'slap': { const q = clamp(t / D.slaps), e = out3(clamp(q * 4)); lift = mix(1.75, -0.12, e); pitch = mix(-0.42, 0.24, e) * (1 - smooth(clamp((q - 0.6) / 0.4))); out = mix(1.14, 0.94, e); squash = 1 - 0.2 * hump(q * 1.3); mood = 'cross'; throws = 1 - q; break; }
       case 'tired': { const e = clamp(t / 300); nod = 0.08 * e + Math.sin(time * 6) * 0.045; pitch = 0.02; squash = 1 + Math.sin(time * 6) * 0.018; wiggle = 0.14; look = Math.sin(time * 1.7) * 0.12; break; }
-      case 'dizzy': { const q = clamp(t / DIG.dizzy), e = 1 - smooth(clamp((q - 0.85) / 0.15)); out = Math.min(1.1, past(clamp(t / 260))); roll = Math.sin(time * 5) * 0.15 * e; pitch = Math.cos(time * 5) * 0.1 * e; look = Math.sin(time * 5) * 0.4 * e; lift = 0.5 * hump(t / 500); mood = 'ouch'; wiggle = 0.3; break; }
-      case 'dive': { const q = clamp(t / DIG.dives); out = 1 - smooth(q) + 0.12 * hump(q * 2); pitch = 0.4 * hump(q); lift = 0.8 * hump(q); throws = q; break; }
+      case 'dizzy': { const q = clamp(t / D.dizzy), e = 1 - smooth(clamp((q - 0.85) / 0.15)); out = Math.min(1.1, past(clamp(t / 260))); roll = Math.sin(time * 5) * 0.15 * e; pitch = Math.cos(time * 5) * 0.1 * e; look = Math.sin(time * 5) * 0.4 * e; lift = 0.5 * hump(t / 500); mood = 'ouch'; wiggle = 0.3; break; }
+      case 'dive': { const q = clamp(t / D.dives); out = 1 - smooth(q) + 0.12 * hump(q * 2); pitch = 0.4 * hump(q); lift = 0.8 * hump(q); throws = q; break; }
       case 'dead': { const q = clamp(t / 500); out = 1 + 0.35 * hump(q) * reacts.fling; roll = 0.5 * out3(q); lift = 1.3; mood = 'ouch'; size = 1 - smooth(clamp((t - 520) / 340)); break; }
       case 'sprout': size = past(clamp(t / MOLETAIN.sprout)); throws = 1; break;
     }

@@ -6,9 +6,11 @@ import { Edges } from './edges';
 import { PLAYER_RADIUS } from '../../rules/config';
 import type { Land } from '../../rules/land';
 import type { WorldMap } from '../../rules/map';
-import { isPerched, landingOn, perchHigh } from '../../rules/waterfall';
+import { isPerched, landingOn, perchHigh, revivedOn } from '../../rules/waterfall';
 import { companionOf } from '../companion';
+import { fightOf } from '../fight';
 import type { Game } from '../game';
+import { LEVELS, type Level } from '../quality';
 import { footingAt } from './forest/soil';
 import { hasGround, heightAt, yours } from './mountain/ground';
 import { renewComing, sendComing } from './decoded';
@@ -30,10 +32,6 @@ const DISTANCE = 60, SHADOW_REACH = 17;
 /** Tiles beyond the edge of the picture that still count as near: a few seconds of walking, and room for zooming out. */
 const SOON = 20;
 const RIGHT = new THREE.Vector3(), UP = new THREE.Vector3(), TOWARD = new THREE.Vector3();
-/** The most points of the picture for each point of the page, across and down. Phones have more, but nobody tells them apart in motion, and each one costs. */
-const SHARPEST = 2;
-/** The same for trees, plants and the ground, see backdrop.ts. They are most of the picture, and look as good with fewer. Whoever walks there doesn't. */
-const SHARPEST_LAND = 1.5;
 const SUN = new THREE.Vector3(-0.52, 0.86, 0.5).normalize();
 
 /** Somewhere to look other than at yourself: its middle, and its size across and down the screen, in tiles along the ground. */
@@ -88,6 +86,8 @@ export class View {
   private readonly backdrop = new Backdrop();
   readonly shaders: Shaders;
   private sharpness = 1;
+  /** How finely it draws. Phones have more points than the finest shows, but nobody tells them apart in motion, and each one costs. */
+  private level: Level = LEVELS[0]!;
   private tall = innerWidth < innerHeight ? 14 : 16; // tiles of height in view
   private width = 1;
   private height = 1;
@@ -136,7 +136,7 @@ export class View {
     this.scene.add(this.land.group);
     if (this.forest) this.scene.add(this.backdrop.group); else this.scene.remove(this.backdrop.group);
     this.paintEarth();
-    if (this.forest) for (const call of this.followers) call(this.forest);
+    if (this.forest) { this.forest.draws(this.level.plants); for (const call of this.followers) call(this.forest); }
   }
 
   /** Call when `earth`, `leafy` or the land changed. */
@@ -150,7 +150,10 @@ export class View {
   follow(call: (land: ForestView) => void) { this.followers.push(call); if (this.forest) call(this.forest); }
   private readonly followers: ((land: ForestView) => void)[] = [];
 
-  /** 1 is as sharp as the game goes. Lower draws fewer points, which is faster. */
+  /** Draws finer or plainer from now on, see client/quality.ts. */
+  fit(level: Level) { this.level = level; this.forest?.draws(level.plants); this.resize(); }
+
+  /** 1 is as sharp as its level goes. Lower draws fewer points, which is faster. */
   sharpen(sharpness: number) { this.sharpness = sharpness; this.resize(); }
 
   /** Leaves out one part of the picture until you call it with another, or with null. */
@@ -192,9 +195,9 @@ export class View {
   private resize() {
     this.width = this.canvas.clientWidth || 1;
     this.height = this.canvas.clientHeight || 1;
-    const most = Math.min(devicePixelRatio, SHARPEST);
+    const { points, ratio, land } = this.level, most = Math.min(devicePixelRatio, ratio, Math.sqrt(points / (this.width * this.height)));
     this.renderer.setPixelRatio(most * this.sharpness);
-    this.backdrop.fine = Math.min(1, SHARPEST_LAND / most);
+    this.backdrop.fine = Math.min(1, land / most);
     this.renderer.setSize(this.width, this.height, false);
     this.aim();
   }
@@ -350,6 +353,7 @@ export class View {
     });
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
+    if (this.forest) { this.forest.halfway = this.backdrop.halfway; this.forest.beyond = this.backdrop.spare; this.forest.ahead = game && this.map && fightOf(game).down.has(game.you) ? revivedOn(this.map) : null; }
     this.land.frame({ focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : me?.shown ?? null, wim: tour || !game ? null : this.wimIn(game), people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
     lap('land');
     putInPlace(this.scene);
@@ -371,7 +375,7 @@ export class View {
       this.shaders.show();
       lap('drawing');
       this.over?.draw(this.renderer, this.camera, this.width, this.height); info.autoReset = false;
-      this.edges.smooth(this.renderer);
+      if (this.level.smooth) this.edges.smooth(this.renderer);
       lap('edges');
     }
     this.tall = tall;

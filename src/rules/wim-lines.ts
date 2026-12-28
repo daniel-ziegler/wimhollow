@@ -44,6 +44,8 @@ export const WIM_LINES = {
   'go.wall': go('Where your first walls could stand', 'Wall, wall, wall!', 'Build a bit. Just a bit.'),
   'go.imps': go('The first imps', 'Jumpy, jumpy! Bop, bop.', 'Swish, swish. Poke!'),
   'go.mantis': go('The Seamantis', 'Shh. Big, big, big.', 'Tickle the silk.'),
+  'go.wait': go('The Seamantis, while your friends aren’t as far as you yet', 'Not yet, not yet. Your friends have to catch up first!', 'We wait for the others. Tap, tap, tap.'),
+  'go.meet': go('The Seamantis, once your friends are ready too, until all of you are there', 'All together, or she won’t wake!', 'Where is everybody? Over here, over here!'),
   'go.sew': go('Beside you, once you have your first patch', 'Stitch, stitch! In your bag.'),
 
   revive: { part: ANY, when: 'You lost your last heart, and Wim brings you back', in: ALL, text: 'There you are. You went out like a candle. Please don’t do that again. I only just found you.' },
@@ -57,7 +59,7 @@ export const WIM_LINES = {
   'make.hand': { part: ANY, when: 'You ask Wim, and have everything to make it without a workbench', in: GEAR, text: 'You have it all! Look for the {thing} under Recipes in your bag.', fills: THING },
   putBench: { part: ANY, when: 'You ask Wim with a workbench in your bag', in: ALL, text: 'Are you carrying a whole workbench? Put it down somewhere nice.' },
 
-  bye: { part: FREE, when: 'You beat the Seamantis. He says it once by himself, and from then on he only keeps you company', in: GEAR, text: 'Wow, you know your way around. You can take it from here.' },
+  bye: { part: FREE, when: 'You beat the Seamantis. He says it once by himself, and from then on he only keeps you company', in: GEAR, text: 'Wow, you’ve got things under control. Now let’s explore the world!' },
   'now.sew': now('to sew on a patch', 'That patch wants a pocket. Look under Patchwork, in your bag.'),
   'now.dry': now('to connect a patch to your pendant', 'One of your patches is thirsty! It wants to sit beside your pendant.'),
   'now.beads': now('to connect a patch, once you have a connector', 'Ooh, beads! Pendant, bead, thirsty patch. Trickle, trickle.'),

@@ -1,11 +1,14 @@
 // What the bosses after the Wartlock have in common: health that grows with the players near, a stagger bar, walking, and pauses between attacks.
 // The numbers here are the Wartlock's, as they ended up after many rounds of playing: see TOAD in ../toad.ts.
+import { RARER, TROPHIES } from '../drops';
 import type { Adventure, Note } from '../../adventure';
 import type { Player } from '../../world';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, type Foe } from '../combat';
 import { BOSS_IDS, grudgesOf, type Mind } from '../grudges';
+import { isChatting } from '../chatting';
 import { findPage } from '../cooking';
 import { gainXp } from '../levels';
+import { ONLY_NEAR, onlyOf } from '../one-attack';
 import { ITEMS, type Items, type ItemId } from '../../items';
 import { crowdAt, crowdNow, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './alike';
 import { ahead, isIn, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
@@ -77,7 +80,7 @@ export abstract class Boss {
   private began = 0;
   health = 0;
   /** null: it is whole again once nobody fights it. Or the share of its health that it has at least when the next try begins, and until then it stays as hurt as it is. */
-  protected readonly keeps: number | null = null;
+  protected get keeps(): number | null { return null; }
   private stagger = 0; private quiet = 0; crowd = 1; fewer = 0; private bored = 0;
   private via: Via | null = null;
   protected target: Player | null = null;
@@ -104,7 +107,7 @@ export abstract class Boss {
   // ---- What each kind has of its own ----
   /** What wakes it for whoever carries it, and what someone hears who tries without. */
   protected abstract readonly key: ItemId;
-  protected abstract readonly locked: string;
+  protected abstract lockedFor(p: Player): string;
   /** What it drops for everyone who took part, and what that is made into. */
   protected abstract readonly gift: { readonly item: ItemId; readonly makes: ItemId; readonly says: string; /** Also this, for everyone who has none yet. */ readonly pendant?: ItemId };
   /** Picks what to do next with someone this far away: each as likely as its number. */
@@ -181,7 +184,7 @@ export abstract class Boss {
   }
   protected stun(act = 'stunned') { this.call(false); this.stagger = 0; this.begin(act); }
   /** Takes back what it was about to do. */
-  private call(all: boolean) {
+  protected call(all: boolean) {
     const off = this.warned.filter(w => all || !w.loose);
     if (off.length) this.tell({ t: 'off', ids: off.map(w => w.id) });
     this.warned = this.warned.filter(w => !off.includes(w));
@@ -209,12 +212,16 @@ export abstract class Boss {
     this.tell({ t: 'gone' });
   }
   /** Whether it can be woken at all by now. */
-  protected canWake(): boolean { return true; }
-  private opens(p: Player) { return this.canWake() && (this.adventure.bag(p)[this.key] ?? 0) > 0; }
+  protected canWake(_p: Player): boolean { return true; }
+  /** Whether someone can be part of the fight. Nobody else can hurt it, and they get nothing from it. */
+  protected counts(_p: Player): boolean { return true; }
+  /** It is about to wake. */
+  protected wakes() {}
+  private opens(p: Player) { return this.canWake(p) && (this.adventure.bag(p)[this.key] ?? 0) > 0; }
   /** What someone gets, and what they are told: a part of their own, or gem fruit once they have one or made it into something. Add to `items` for more. */
   protected gifts(p: Player): { items: Items; says: string } {
     const { item, makes, says, pendant } = this.gift, bag = this.adventure.bag(p), lacks = pendant && !bag[pendant] ? pendant : null, more = lacks ? { [lacks]: 1 } : {}, hangs = lacks ? `It wore a ${ITEMS[lacks].name}, which is yours now. ` : '';
-    return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { ...more, glow_gem: BOSS.gems }, says: `${hangs}You got ${BOSS.gems} × ${ITEMS.glow_gem.name}.` } : { items: { ...more, [item]: 1 }, says: hangs + says };
+    return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { ...more, glow_gem: BOSS.gems, ...(RARER.on && { [TROPHIES[this.kind]]: 1 }) }, says: `${hangs}You got ${BOSS.gems} × ${ITEMS.glow_gem.name}${RARER.on ? ` and a ${ITEMS[TROPHIES[this.kind]].name}` : ''}.` } : { items: { ...more, [item]: 1 }, says: hangs + says };
   }
   private reward(p: Player) {
     if (!this.owed.delete(p)) return;
@@ -240,10 +247,11 @@ export abstract class Boss {
     if (this.act === 'home') {
       this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by: player.id, big: false, blocked: true, far: thrown });
       if (this.opens(player)) this.wake();
-      else if (this.quiet > steps(4)) { this.quiet = 0; this.adventure.say(player, this.locked); }
+      else if (this.quiet > steps(4)) { this.quiet = 0; this.adventure.say(player, this.lockedFor(player)); }
       return;
     }
     if (this.act === 'beaten' || this.act === 'rise' || this.away) return;
+    if (!this.counts(player)) { this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by: player.id, big: false, blocked: true, far: thrown }); return; }
     this.hitBy.add(player.id); this.quiet = 0;
     const had = this.health;
     this.suffer(player.id, damage, stagger, thrown);
@@ -251,7 +259,7 @@ export abstract class Boss {
   }
   private get fights() { return this.act !== 'home' && this.act !== 'rise' && this.act !== 'beaten'; }
   /** Fills this part of its stagger bar, for a shield that stopped a whole blow. */
-  private shake(part: number) {
+  protected shake(part: number) {
     if (!this.fights || this.stunned) return;
     const full = this.bar * this.crowd;
     this.stagger = Math.min(full, this.stagger + full * part); this.quiet = 0;
@@ -269,7 +277,7 @@ export abstract class Boss {
       this.call(true); this.ends(); this.begin('beaten'); findPage(this.adventure, this.kind);
       this.adventure.remember(backAt(this.kind), this.adventure.now + BOSS.home.returns * 60_000);
       this.tell({ t: 'beaten', x: round(this.x), z: round(this.z) });
-      for (const p of this.adventure.players.values()) if (this.hitBy.has(p.id) || far(p, this) < BOSS.shares) { this.owed.add(p); gainXp(this.adventure, p, BOSS.xp, 'fight'); }
+      for (const p of this.adventure.players.values()) if (this.counts(p) && (this.hitBy.has(p.id) || far(p, this) < BOSS.shares)) { this.owed.add(p); gainXp(this.adventure, p, BOSS.xp, 'fight'); }
       if (!this.farewell.gives) for (const p of this.owed) this.reward(p);
     } else if (!stunned && this.stagger >= full) this.stun();
     this.share();
@@ -295,12 +303,15 @@ export abstract class Boss {
   /** The fight begins, with as many players as are near. */
   private wake() {
     const share = this.keeps === null ? 1 : Math.max(this.keeps, this.left);
+    this.wakes();
     this.crowd = Math.max(1, this.near(BOSS.sees)); this.health = round(share * this.full); this.stagger = 0; this.fewer = 0; this.bored = 0; this.last = ''; this.hitBy.clear();
     this.begin('rise');
   }
+  /** For trying it: awake without what usually wakes it. */
+  rouse() { if (this.act === 'home') this.wake(); }
   private play() {
     const { now, act } = this;
-    if (act === 'home') { if (this.people.some(p => far(p, this) < BOSS.home.wakes && this.opens(p))) this.wake(); return; }
+    if (act === 'home') { if (this.people.some(p => far(p, this) < BOSS.home.wakes && this.opens(p) && !isChatting(this.adventure, p))) this.wake(); return; }
     if (act === 'beaten') { this.goodbye(now); return; }
     if (act === 'rise') { const [p] = this.people; if (p) this.face(wayTo(this, p), 0.1); if (now >= BOSS.rise) { this.begin('wait'); this.rest = steps(0.7); } return; }
     if (this.stunned) { if (now >= BOSS.stunned) { this.stagger = 0; this.done(0); } return; }
@@ -327,6 +338,8 @@ export abstract class Boss {
   }
   private choose(target: Player, away: number): boolean {
     this.target = target;
+    const only = onlyOf(this.adventure, this.kind);
+    if (only) { if (away < ONLY_NEAR) { this.began = this.step; this.begin(only); } return away < ONLY_NEAR; }
     const can = Object.entries(this.choices(away)).filter(([act, n]) => n > 0 && act !== this.last);
     // Nothing new to do from here, so it comes closer first.
     if (!can.length) { this.last = ''; this.rest = steps(0.8); return false; }

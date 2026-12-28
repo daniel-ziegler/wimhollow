@@ -5,6 +5,7 @@
 import type { Adventure, Note } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
 import { isItemId, ITEM_IDS, itemInfo, ITEMS, listItems, type ItemId, type Items } from '../items';
+import { isPatch } from '../patchwork';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { hasPlaced, hasTaken, justFound, partWith, roomOf, slotsOf } from './bag';
@@ -21,8 +22,8 @@ export type StorageNews = { open: number } | { says: WimLineId }
 
 /** How close you have to be to pick up what a thief dropped, in tiles. */
 const PICK_UP = 0.9;
-/** How far from someone their things land, and how much room each has from others that lie there, in tiles. */
-const NEAREST = 0.7, FARTHEST = 2.4, APART = 0.55;
+/** How far from someone their things land, and how much room each has from others that lie there, in tiles. Within USE_REACH, so that E takes it back from where they stand. */
+const NEAREST = 0.7, FARTHEST = USE_REACH - 0.1, APART = 0.55;
 /** Counts treetops as this much bigger, so that no part of an item is under their leaves. */
 const CROWN = 1.3;
 /** Which ways to try, from where someone aims, in radians. */
@@ -103,13 +104,15 @@ function takePile(adventure: Adventure, player: Player, pile: Thing, item: ItemI
 }
 /** Everyone has their own key, and gets a new one if it is gone, so theirs stay with them. */
 export const canPutDown = (item: ItemId) => !itemInfo(item).own;
+/** Whether it goes into a chest. Patches are only on the Patchwork page, and people drop them there for each other. The ones in chests from before can be taken out. */
+export const canStore = (item: ItemId) => canPutDown(item) && !isPatch(item);
 
 /**
  * What goes along when someone puts everything in that the chest already has some of: the count of each item. What they
  * have in the bar to use from there, such as seeds, stays. The browser asks too, to show whether there is anything.
  */
 export const matching = (chest: Pick<Thing, 'state'>, bag: Readonly<Items>, bar: readonly (ItemId | null)[]): Items =>
-  Object.fromEntries(listItems(bag).filter(([item]) => Number(chest.state[item]) > 0 && canPutDown(item) && !(itemInfo(item).use && bar.includes(item))));
+  Object.fromEntries(listItems(bag).filter(([item]) => Number(chest.state[item]) > 0 && canStore(item) && !(itemInfo(item).use && bar.includes(item))));
 
 /** Wim warns each person once, as they put their first things into a chest, for as long as raiders can still come. One vague line that doesn't name them: the rest is theirs to find out. */
 function warn(adventure: Adventure, player: Player, before: number) {
@@ -123,7 +126,7 @@ function store(adventure: Adventure, player: Player, chest: Thing, items: Items,
   const before = stored(chest);
   for (const [item, count] of listItems(items)) {
     const some = Math.min(count, adventure.bag(player)[item] ?? 0);
-    if (some < 1 || !canPutDown(item)) continue;
+    if (some < 1 || !canStore(item)) continue;
     partWith(adventure, player, item, some, from, () => adventure.take(player, { [item]: some }) && (putIn(adventure, chest, item, some), true));
   }
   if (stored(chest) > before) warn(adventure, player, before);
@@ -176,6 +179,8 @@ export const storage: Feature = {
     }
     if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1) return;
     if (isItemId(put)) {
+      if (!canPutDown(put)) { adventure.say(player, `Everyone has their own ${ITEMS[put].name}, so yours stays with you.`); return; }
+      if (!canStore(put)) { adventure.say(player, 'Patches stay in your Patchwork. You can drop one there for a friend.'); return; }
       store(adventure, player, chest, { [put]: count }, from);
     } else if (isItemId(take) && hasRoom(adventure, player, take)) {
       const some = takeOut(adventure, chest, take, Math.min(count, roomOf(adventure, player, take)));

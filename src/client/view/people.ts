@@ -11,6 +11,7 @@ import { BLOOM_BEAM } from './bloom-beam';
 import { kinOf } from '../../rules/features/combat';
 import { GIANT } from '../../rules/features/way-numbers';
 import type { ItemId } from '../../rules/items';
+import { leansOf } from './features/bow-pose';
 import { CALM_WALK, GAITS, gaits } from './moves/gait';
 import { spotting, steadies } from './moves/head';
 import type { Blade, More, Person, Pose } from '../game';
@@ -40,7 +41,7 @@ const DEEP = 0.24; // how far the water comes up at its deepest
 
 interface Figure { /** All of their own shape at once, or null for those who are drawn part by part. */ joined: Joined | null; /** Their usual arm and the one that holds a sword, of which one shows. */ arms: readonly THREE.Object3D[]; group: THREE.Group; up: THREE.Group; parts: Record<Part, THREE.Group>; label: HTMLElement; /** Whether they stand on the rock by the waterfall. */ perched: boolean; /** What part of their health the label shows. */ well: number; stride: number; sway: number; /** Where they were, and which way they go, smoothed. */ was: { x: number; z: number }; way: { x: number; z: number }; /** How far they duck, from 0 to 1. */ duck: number; held: Held | null; carried: Carried | null; quiver: Slung | null; shield: Strapped | null; flash: THREE.ShaderMaterial; flashes: THREE.Mesh[]; lids: THREE.Mesh; /** Only of someone who chose their own colors. */ dress: Dress | null; /** The outfit they wear in place of their own clothes, with the color of their skin. */ wears: string; cloth: Cloth; /** The arm of the sword while it hangs down, and with a sword in hand. */ swordArms: readonly [THREE.BufferGeometry, THREE.BufferGeometry]; /** The other arm, and the upper half of its sleeve while it draws a bow, see `drawWith`. */ freeArm: THREE.BufferGeometry; upper: THREE.Group | null; /** And the lower half, which takes the whole arm's place then. */ fore: THREE.Group | null }
 /** A weapon with its sheath. The two shining copies show only while it charges. */
-interface Held { item: ItemId; /** What it is made of instead, for trying. */ of: Material | null; ethereal: boolean; shape: THREE.BufferGeometry; joint: THREE.Group; back: THREE.Group; shine: THREE.Group; paints: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial]; /** The two halves of a bow's string. */ string: THREE.Mesh[]; /** What bends of a bow. */ limbs: Limbs | null }
+interface Held { item: ItemId; /** What it is made of instead, for trying. */ of: Material | null; ethereal: boolean; shape: THREE.BufferGeometry; joint: THREE.Group; back: THREE.Group; shine: THREE.Group; paints: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial]; /** The two halves of a bow's string. */ string: THREE.Mesh[]; /** What bends of a bow. */ limbs: Limbs | null; /** Which way a bow leans over: to its archer's right at 1 and to their left at 0. */ over: number }
 
 /** Anything else from the item bar, in the other fist. turn: how it lies in the hand. */
 interface Carried { item: ItemId; /** How many waterings are in it. */ water: number; joint: THREE.Group; turn: THREE.Quaternion }
@@ -80,7 +81,7 @@ const WORN = { at: new THREE.Vector3(-9.5, 30.5, -7), turn: new THREE.Quaternion
 /** A spear lies across the back, held at its middle. */
 const WORN_SPEAR = { at: new THREE.Vector3(3, 17, -9.5), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.65)) };
 /** The Silver Staff and Ram's bow are longer than people are high, so on the back they lie flatter and higher up, with their lower end above the ground. */
-const WORN_STAFF = { at: new THREE.Vector3(10, 24, -9.5), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.8)) };
+const WORN_STAFF = { at: new THREE.Vector3(10, 24, -9.5), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -1.1)) };
 const WORN_LONG = { at: new THREE.Vector3(-13, 32.5, -8.5), turn: new THREE.Quaternion() };
 for (const [worn, x, y, z] of [[WORN, 0.56, -0.79, -0.24], [WORN_LONG, 0.86, -0.5, -0.06]] as const) {
   const down = new THREE.Vector3(x, y, z).normalize(), behind = new THREE.Vector3(0, 0, -1), side = new THREE.Vector3().crossVectors(down, behind).normalize();
@@ -112,8 +113,70 @@ const MIDDLE = 0.45, APART = 0.36;
 /** The Silver Spear slides through the hand in front, which holds it somewhere between these two places up the shaft from the other hand, in tiles. It stays near `front`: ahead of the belly, in the figure's own units, whichever way the body has turned. */
 const SLIDES = { from: 0.13, to: 0.62, front: new THREE.Vector3(-5, 15, 11) } as const;
 const longGrip = (item: ItemId) => (item === 'storm_staff' ? MIDDLE : HIGHER);
+/** How far above the ground anything worn or held stays, in the figure's own units, and how far it may be tipped for that. Blows into the ground go where they go. */
+const CLEAR = { high: 1.5, most: 2 } as const;
+/** The outermost points of each shape: whichever way it is turned, the lowest one is among them. */
+const outermost = new WeakMap<THREE.BufferGeometry, THREE.Vector3[]>();
+function outerOf(shape: THREE.BufferGeometry): THREE.Vector3[] {
+  let known = outermost.get(shape);
+  if (!known) {
+    const spots = shape.getAttribute('position'), found = new Set<number>(), many = 120, p = new THREE.Vector3(), way = new THREE.Vector3();
+    for (let k = 0; k < many; k++) {
+      const y = 1 - 2 * (k + 0.5) / many, wide = Math.sqrt(1 - y * y), around = k * 2.39996; way.set(Math.cos(around) * wide, y, Math.sin(around) * wide);
+      let best = 0, far = -Infinity; for (let i = 0; i < spots.count; i++) { const d = p.fromBufferAttribute(spots, i).dot(way); if (d > far) { far = d; best = i; } }
+      found.add(best);
+    }
+    outermost.set(shape, known = [...found].map(i => new THREE.Vector3().fromBufferAttribute(spots, i)));
+  }
+  return known;
+}
+const skyward = new THREE.Vector3(), axle = new THREE.Vector3(), pivot = new THREE.Vector3(), reaches = new THREE.Vector3(), across = new THREE.Vector3(), tips = new THREE.Quaternion();
+/** How much something is in the hand and not on the back any more, while it is on its way between the two. */
+const inHand = (drawn: number) => { const t = clamp(drawn * 1.6); return t * t * (3 - 2 * t); };
+/** How far each was tipped last, so that it doesn't jump. */
+const tipped = new WeakMap<THREE.Object3D, number>();
+/** How far below `clear` something reaches once it is turned by an angle around `axle`. */
+function deepAt(angle: number, thing: THREE.Object3D, shape: THREE.BufferGeometry, clear: number) {
+  const cos = Math.cos(angle), sin = Math.sin(angle); let deep = 0;
+  for (const p of outerOf(shape)) { reaches.copy(p).applyQuaternion(thing.quaternion).sub(pivot); deep = Math.max(deep, clear - reaches.dot(skyward) * cos - across.crossVectors(axle, reaches).dot(skyward) * sin); }
+  return deep;
+}
+/** How far something has to turn if not all of it can stay clear, as with the hand close to the ground: the way that takes its deepest point in the least. */
+function leastDeep(thing: THREE.Object3D, shape: THREE.BufferGeometry, from: number, to: number, clear: number) {
+  let best = from, depth = Infinity;
+  for (let i = 0; i <= 16; i++) {
+    const angle = from + (to - from) * i / 16, deep = deepAt(angle, thing, shape, clear);
+    if (deep < depth - 0.01) { depth = deep; best = angle; }
+  }
+  return best;
+}
+/** Tips something up around where it is held, just as far as it needs to stay above the ground. grip: how far below its middle the hand is. much: 0 to 1. level: how high the body is, if that isn't where it stands now. ease: how much of the way there it goes at once. */
+function clears(up: THREE.Object3D, thing: THREE.Object3D, shape: THREE.BufferGeometry, grip: number, much: number, high: number = CLEAR.high, level?: number, ease = 1) {
+  if (much <= 0) return;
+  up.updateMatrix();
+  const e = up.matrix.elements; skyward.set(e[1]!, e[5]!, e[9]!);
+  const shaft = axle.set(0, 1, 0).applyQuaternion(thing.quaternion); pivot.copy(shaft).multiplyScalar(-grip);
+  const least = high - (across.copy(thing.position).add(pivot).dot(skyward) + (level ?? e[13]!));
+  // Something that stands straight up or down has no side to tip to.
+  axle.cross(skyward); const flat = axle.length(); if (flat < 0.05) return; axle.divideScalar(flat);
+  // Turning one end up takes the other one down. So one end says how far it has to turn at least, and the other how far it may.
+  let needs = -Infinity, may = Infinity;
+  for (const p of outerOf(shape)) {
+    reaches.copy(p).applyQuaternion(thing.quaternion).sub(pivot);
+    const high = reaches.dot(skyward), side = across.crossVectors(axle, reaches).dot(skyward), long = Math.hypot(high, side); if (long < 1) continue;
+    const free = Math.acos(Math.max(-1, Math.min(0.6, least / long))) - Math.atan2(Math.abs(side), high);
+    if (side > 0) needs = Math.max(needs, -free); else may = Math.min(may, free);
+  }
+  const now = needs > may ? leastDeep(thing, shape, may, needs, least) : Math.max(needs, Math.min(may, 0)), was = tipped.get(thing) ?? now;
+  // The deeper it would be, the sooner it comes up.
+  const angle = was + (now - was) * (ease < 1 ? 1 - (1 - ease) ** (1 + deepAt(was, thing, shape, least) * much / 6) : 1);
+  if (ease < 1) tipped.set(thing, angle);
+  if (Math.abs(angle) < 1e-4) return;
+  tips.setFromAxisAngle(axle, Math.max(-CLEAR.most, Math.min(CLEAR.most, angle)) * much * Math.min(1, (flat - 0.05) / 0.15));
+  thing.position.add(pivot); thing.quaternion.premultiply(tips); thing.position.sub(pivot.applyQuaternion(tips));
+}
 const AHEAD = new THREE.Vector3(0, 0, 1), SIDEWAYS = new THREE.Vector3(1, 0, 0), UPRIGHT = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
-const angles = new THREE.Euler(), aim = new THREE.Quaternion(), fold = new THREE.Quaternion(), rest = new THREE.Quaternion(), away = new THREE.Vector3();
+const angles = new THREE.Euler(), drawsBy = new THREE.Quaternion(), aim = new THREE.Quaternion(), fold = new THREE.Quaternion(), rest = new THREE.Quaternion(), away = new THREE.Vector3();
 /** The arm that holds something, inside a body turned by `body`. The arm always starts at the shoulder. The held thing stands along its own y. */
 function reach({ yaw, elev, wrist, roll, far, straight = 0, hands, slide = 0 }: Blade, body: THREE.Quaternion, arm: THREE.Object3D, thing: THREE.Object3D) {
   aim.setFromEuler(angles.set(-(hands?.elev ?? elev), hands?.yaw ?? yaw, 0, 'YXZ')).premultiply(fold.copy(body).invert());
@@ -128,6 +191,16 @@ function reach({ yaw, elev, wrist, roll, far, straight = 0, hands, slide = 0 }: 
   thing.quaternion.copy(aim).multiply(fold.setFromEuler(angles.set(-wrist, 0, roll, 'XYZ'))).multiply(UPRIGHT);
   if (slide) thing.position.addScaledVector(fold3.set(0, 1, 0).applyQuaternion(thing.quaternion), slide / SIZE);
 }
+/** Where each weapon on its way was turned to in the picture before. */
+const sides = new WeakMap<object, THREE.Quaternion>();
+/** Turns `to` back toward `from` for as much as is missing of `much`. It keeps to the way around that it began with: where it should go moves meanwhile, and the shorter way would change sides in the middle, which looks like a jump. */
+function turnedOn(to: THREE.Quaternion, from: THREE.Quaternion, much: number, who: object) {
+  let was = sides.get(who); if (!was) sides.set(who, was = new THREE.Quaternion());
+  const near = much < 0.05 ? from : was; if (to.dot(near) < 0) to.set(-to.x, -to.y, -to.z, -to.w);
+  was.copy(to);
+  const all = Math.acos(Math.max(-1, Math.min(1, to.dot(from)))), sin = Math.sin(all), a = sin < 1e-3 ? 1 - much : Math.sin((1 - much) * all) / sin, b = sin < 1e-3 ? much : Math.sin(much * all) / sin;
+  to.set(from.x * a + to.x * b, from.y * a + to.y * b, from.z * a + to.z * b, from.w * a + to.w * b).normalize();
+}
 /** Reaches with the other arm for a point beside the body. much: how far it has got there, from 0 to 1. */
 function holdOn(arm: THREE.Object3D, to: THREE.Vector3, much: number, folds: number, most = 1.75) {
   arm.position.lerp(bent(fold3.set(-SHOULDER[0], SHOULDER[1], SHOULDER[2]), folds), much); to.sub(arm.position);
@@ -139,8 +212,11 @@ function holdOn(arm: THREE.Object3D, to: THREE.Vector3, much: number, folds: num
 const OPENS = { chest: 0.16, deep: 0.05, shoulders: 0.3, back: 3.4 } as const;
 /** How the arm that draws a bow bends: from the hand to the elbow, in the figure's own units, and how long the upper arm may be. */
 const ELBOW = { long: 8.2, upper: [4.5, 14] } as const, pole = new THREE.Vector3(), EASY = [0, 0.55] as const, pullsBack = new THREE.Vector3(), upward = new THREE.Vector3(), elbowAt = new THREE.Vector3(), handAt = new THREE.Vector3(), foreArm = new THREE.Quaternion();
+/** Which way an elbow points, seen from the body, and when that was, in seconds. */
+interface Bends { way: THREE.Vector3; at: number }
+const bending = new WeakMap<THREE.Object3D, Bends>();
 /** Moves an elbow to where both halves of the arm reach it: the upper arm only gets so long, and then the elbow folds instead, toward the same side. */
-function meet(shoulder: THREE.Vector3, hand: THREE.Vector3, elbow: THREE.Vector3) {
+function meet(shoulder: THREE.Vector3, hand: THREE.Vector3, elbow: THREE.Vector3, bends: Bends, time: number) {
   const axis = away.copy(hand).sub(shoulder), d = Math.max(0.01, axis.length()), wish = pole.copy(elbow).sub(shoulder);
   let upper = Math.min(ELBOW.upper[1], Math.max(ELBOW.upper[0], wish.length())), fore = elbow.distanceTo(hand);
   const reach = d / (upper + fore); if (reach > 1) { upper *= reach; fore *= reach; }
@@ -148,15 +224,20 @@ function meet(shoulder: THREE.Vector3, hand: THREE.Vector3, elbow: THREE.Vector3
   axis.divideScalar(d);
   const along = (upper * upper - fore * fore + d * d) / (2 * d), aside = Math.sqrt(Math.max(0, upper * upper - along * along));
   wish.addScaledVector(axis, -wish.dot(axis)); if (wish.lengthSq() < 0.01) wish.set(0, -1, 0); wish.normalize();
+  // When the arm is nearly straight or folded, a tiny move of the hand turns the elbow far around. It goes there softly.
+  const gone = time - bends.at; bends.at = time;
+  if (gone >= 0 && gone < 0.15) { wish.lerp(bends.way, Math.exp(-gone / 0.03)); wish.addScaledVector(axis, -wish.dot(axis)); if (wish.lengthSq() < 0.01) wish.set(0, -1, 0); wish.normalize(); }
+  bends.way.copy(wish);
   elbow.copy(shoulder).addScaledVector(axis, along).addScaledVector(wish, aside);
 }
 /** Draws a bow: the hand is at `to`, and the elbow behind it in line with the arrow, or ahead of it on the way back. `back` points from the target to the archer. The arm itself becomes the forearm, and `upper` goes from the shoulder to the elbow. */
-function drawWith(arm: THREE.Object3D, upper: THREE.Object3D, to: THREE.Vector3, back: THREE.Vector3, up: THREE.Vector3, [ahead, high, behind = 0]: readonly [ahead: number, high: number, behind?: number], much: number, folds: number, open: number) {
+function drawWith(arm: THREE.Object3D, upper: THREE.Object3D, to: THREE.Vector3, back: THREE.Vector3, up: THREE.Vector3, [ahead, high, behind = 0]: readonly [ahead: number, high: number, behind?: number], much: number, folds: number, open: number, time: number) {
+  let bends = bending.get(upper); if (!bends) bending.set(upper, bends = { way: new THREE.Vector3(), at: -1 });
   const shoulder = bent(fold3.set(-SHOULDER[0] * (1 + OPENS.shoulders * open), SHOULDER[1], SHOULDER[2] - OPENS.back * open), folds);
   handAt.copy(to); arm.position.lerp(shoulder, much); upper.position.copy(arm.position);
   // Low it hangs under the hand, and high it is a little above the arrow.
   elbowAt.copy(back).addScaledVector(up, -0.75 + 1.02 * high).normalize().multiplyScalar(ELBOW.long).addScaledVector(back, ahead / SIZE).add(handAt); elbowAt.z -= behind * ELBOW.long;
-  meet(shoulder, handAt, elbowAt);
+  meet(shoulder, handAt, elbowAt, bends, time);
   arm.position.lerp(elbowAt, much);
   for (const [part, from, end] of [[arm, elbowAt, handAt], [upper, upper.position, arm.position]] as const) {
     // Each half is exactly as long as its way, or the arm would come apart.
@@ -319,8 +400,10 @@ const shownIn = ({ wears, picking }: Person) => (wears && !picking && isReady(we
 const wearsOf = (person: Person) => { const id = shownIn(person); return id ? `${id} ${person.outfit?.skin ?? ''}` : ''; };
 
 /** Sees nobody, so their clothes hang still. */
-const ASIDE = new THREE.OrthographicCamera(1e3, 1002, 1, -1); ASIDE.updateMatrixWorld();
+const ASIDE = new THREE.OrthographicCamera(1e3, 1002, 1, -1); ASIDE.rotation.y = Math.PI / 4; ASIDE.updateMatrixWorld();
 /** Hooded explorers with a name above. */
+/** For scripts/shakes.mjs: where the parts of your own figure are in each picture, in its own units and seen from the ground under it. Nothing is written down until `on`. */
+export const PARTS_SEEN: { on: boolean; seen: { seconds: number; at: Record<string, number[]> }[] } = { on: false, seen: [] };
 export class PeopleView {
   readonly group = new THREE.Group();
   private readonly figures = new Map<number, Figure>();
@@ -400,7 +483,7 @@ export class PeopleView {
     const string = bends ? [0, 1].map(() => new THREE.Mesh(this.thread, this.twine)) : [];
     if (string.length) { joint.add(...string); bend(string, limbs, 0); }
     figure.up.add(joint, back);
-    figure.held = { item, of, ethereal, shape, joint, back, shine, paints, string, limbs };
+    figure.held = { item, of, ethereal, shape, joint, back, shine, paints, string, limbs, over: 1 };
     if (bends && !figure.upper) {
       const sleeve = figure.wears ? inLight(figure.freeArm) : figure.freeArm, [upper, fore] = [upperOf(sleeve), foreOf(sleeve)].map(half => {
         const part = new THREE.Group(), over = new THREE.Mesh(half, figure.flash);
@@ -449,9 +532,9 @@ export class PeopleView {
     const { id } = person;
     this.update(new Map([[id, person]]), id, 0, ASIDE, 1, 1);
     for (const all of [nocks, blossoms, wielded, carriedOn]) all.delete(id);
-    const { group, cloth } = this.figures.get(id)!, pieces: Piece[] = [];
+    const { group, up, cloth } = this.figures.get(id)!, pieces: Piece[] = [];
     // Nobody sees this one on the screen, so its scarf isn't hung otherwise.
-    cloth.move(group, { seconds: 0, stride: 0, sway: 0, ahead: 0, side: 0, turn: person.pose?.turn ?? person.shown.facing });
+    cloth.move(group, up, { seconds: 0, stride: 0, sway: 0, ahead: 0, side: 0, turn: person.pose?.turn ?? person.shown.facing });
     group.updateMatrixWorld(true);
     group.traverseVisible(o => { if (o instanceof THREE.Mesh && (o.castShadow || o.geometry === this.thread)) pieces.push({ joint: o, shape: o.geometry }); });
     return pieces;
@@ -535,7 +618,8 @@ export class PeopleView {
       const { was, way } = figure, dx = x - was.x, dz = z - was.z, gone = Math.hypot(dx, dz), soon = Math.min(1, seconds * 14);
       if (person.walking && gone > 1e-4) { way.x += (dx / gone - way.x) * soon; way.z += (dz / gone - way.z) * soon; }
       was.x = x; was.z = z;
-      const go = way.x || way.z ? Math.atan2(way.x, way.z) - turn : 0;
+      // How much they go the way they look, and how much to the side. Both pass through 0 as they turn back, or the whole body would flip over in one picture.
+      const ahead = way.x * Math.sin(turn) + way.z * Math.cos(turn), side = way.x * Math.cos(turn) - way.z * Math.sin(turn);
       figure.duck += ((this.hollowAt ? ducking(this.hollowAt, x, z) : 0) - figure.duck) * Math.min(1, seconds * 10);
       const glow = person.pose?.glow ?? 0, bright = glow || person.flash;
       figure.flash.uniforms.uFlash!.value = bright; (figure.flash.uniforms.uColor!.value as THREE.Color).set(glow ? 0xbfe2ff : FLASH);
@@ -551,8 +635,10 @@ export class PeopleView {
       if (figure.joined) figure.arms.forEach((arm, i) => { arm.visible = fights === (i === 1); });
       else for (const mesh of figure.parts.armL.children) (mesh as THREE.Mesh).geometry = swordArm;
       if (figure.held) { figure.held.joint.visible = !person.empty; figure.held.joint.scale.setScalar(1 + (person.giant ?? 0) * (kinOf(figure.held.item) === 'willow_bow' ? GIANT.bow : 1)); }
-      this.pose(figure, this.time + person.id * 1.7, person.pose, drawn, Math.cos(go), Math.sin(go), person.shield);
-      gaits.get(person.id)?.put(figure, { seconds, walking: person.walking, stride: figure.stride, ahead: Math.cos(go), side: Math.sin(go), calm: 1 - (person.pose?.more?.free.much ?? 0), still: figure.held?.string.length ? drawn : 0, hop: person.pose?.hop ?? 0, arms: drawn <= 0 && !person.pose?.both && !person.hand && !person.off && !person.shield, raised: raisedIn(person.pose), step: drawn <= 0 ? (person.pose?.stride ?? 0) * 4.5 * (1 - figure.sway) : 0 });
+      if (figure.held?.string.length) this.leansAway(figure.held, turn, camera, drawn > 0 && camera !== ASIDE ? seconds : 1);
+      this.pose(figure, this.time + person.id * 1.7, person.pose, drawn, ahead, side, person.shield);
+      gaits.get(person.id)?.put(figure, { seconds, walking: person.walking, stride: figure.stride, ahead, side, calm: 1 - (person.pose?.more?.free.much ?? 0), still: figure.held?.string.length ? drawn : 0, hop: person.pose?.hop ?? 0, arms: drawn <= 0 && !person.pose?.both && !person.hand && !person.off && !person.shield, raised: raisedIn(person.pose), step: drawn <= 0 ? (person.pose?.stride ?? 0) * 4.5 * (1 - figure.sway) : 0 });
+      this.overGround(figure, person.pose, drawn, 1 - Math.exp(-seconds * 35));
       if (figure.held && drawn > 0 && !person.empty) { const { item, joint, shape } = figure.held; wielded.set(person.id, { item, joint, shape, drawn }); } else wielded.delete(person.id);
       if (figure.held && !person.empty) carriedOn.set(person.id, figure.held); else carriedOn.delete(person.id);
       if (figure.held?.string.length) {
@@ -566,8 +652,9 @@ export class PeopleView {
       } else blossoms.delete(person.id);
       this.at.set(x, 1.5 + ground, z).project(camera);
       // Clothes move only on people in the picture, or so near its edge that their shadow could be.
-      if (Math.abs(this.at.x) < 1.4 && Math.abs(this.at.y) < 1.4) figure.cloth.move(figure.group, { seconds, stride: figure.stride, sway: figure.sway, ahead: Math.cos(go), side: Math.sin(go), turn: turn + (person.pose?.more ? person.pose.twist ?? 0 : 0), bend: person.pose?.bend });
+      if (Math.abs(this.at.x) < 1.4 && Math.abs(this.at.y) < 1.4) figure.cloth.move(figure.group, figure.up, { seconds, stride: figure.stride, sway: figure.sway, ahead, side, turn: turn + (person.pose?.more ? person.pose.twist ?? 0 : 0), bend: person.pose?.bend });
       else figure.cloth.rest();
+      if (PARTS_SEEN.on && person.id === you) PARTS_SEEN.seen.push({ seconds, at: this.limbs(figure) });
       figure.joined?.follow();
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
       figure.label.hidden = !seen;
@@ -577,6 +664,51 @@ export class PeopleView {
       if (well !== figure.well) { figure.well = well; figure.label.classList.toggle('hurt', well < 1); figure.label.style.setProperty('--well', String(well)); }
       if (seen) figure.label.style.transform = `translate(-50%, -100%) translate(${((this.at.x + 1) / 2 * width).toFixed(1)}px, ${((1 - this.at.y) / 2 * height).toFixed(1)}px)`;
     }
+  }
+  /** The top of a bow leans away from the camera, so that you see all of its curve. Leaning toward it, it would be a thin line. It changes sides only when they clearly face the other way. */
+  private leansAway(held: Held, turn: number, camera: THREE.Camera, seconds: number) {
+    const e = camera.matrixWorld.elements, faces = Math.sin(turn) * e[0]! + Math.cos(turn) * e[2]!, right = faces > 0.3 ? false : faces < -0.3 ? true : held.over > 0.5;
+    held.over = clamp(held.over + (right ? seconds : -seconds) / 0.28);
+  }
+  /** What hangs on the back comes up a little too where tipping isn't enough, as in a dash close to the ground. */
+  private wornClear(up: THREE.Object3D, thing: THREE.Object3D, shape: THREE.BufferGeometry, ease: number, much = 1) {
+    clears(up, thing, shape, 0, much, CLEAR.high, undefined, ease);
+    const e = up.matrix.elements; skyward.set(e[1]!, e[5]!, e[9]!);
+    let low = Infinity; for (const p of outerOf(shape)) low = Math.min(low, reaches.copy(p).applyQuaternion(thing.quaternion).add(thing.position).dot(skyward) + e[13]!);
+    if (low < CLEAR.high) thing.position.addScaledVector(skyward, (CLEAR.high - low) * much / skyward.lengthSq());
+  }
+  /** Once the body and its steps are where they are: nothing worn or held goes into the ground, except in a blow. A bow in the hand goes where its string takes it. */
+  private overGround({ up, held: thing }: Figure, pose: Pose | null, drawn: number, ease: number) {
+    if (!thing || pose?.lie) return;
+    const { joint, back, shape } = thing, sheathed = back.children.length > 0;
+    if (sheathed) this.wornClear(up, back, this.cover!, ease);
+    if (drawn <= 0) this.wornClear(up, joint, sheathed ? this.cover! : shape, ease);
+    else if (!thing.string.length) {
+      // On its way to the back it goes from the one to the other, or it would turn all at once as it gets there.
+      const much = 1 - (pose?.strikes ?? 0), hand = inHand(drawn);
+      clears(up, joint, shape, (pose?.blade?.slide ?? 0) / SIZE, much * hand, CLEAR.high, undefined, ease);
+      if (hand < 1) this.wornClear(up, joint, sheathed ? this.cover! : shape, 1, much * (1 - hand));
+    }
+  }
+  /** The place of whatever is held or worn that is nearest to the ground, or furthest in it. */
+  private lowest(joint: THREE.Object3D, group: THREE.Object3D): number[] {
+    const low = new THREE.Vector3(0, Infinity, 0), p = new THREE.Vector3();
+    joint.traverseVisible(o => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const spots = (o.geometry as THREE.BufferGeometry).getAttribute('position');
+      for (let i = 0; i < spots.count; i++) if (p.fromBufferAttribute(spots, i).applyMatrix4(o.matrixWorld).y < low.y) low.copy(p);
+    });
+    return low.sub(group.position).divideScalar(SIZE).toArray();
+  }
+  private limbs({ group, up, parts, held, fore, cloth }: Figure): Record<string, number[]> {
+    group.updateMatrixWorld(true);
+    const at = (from: THREE.Object3D, x: number, y: number, z: number) => away.set(x, y, z).applyMatrix4(from.matrixWorld).sub(group.position).divideScalar(SIZE).toArray();
+    const right = fore?.visible ? fore : parts.armR, [x, y, z] = FIST;
+    return {
+      body: group.position.clone().divideScalar(SIZE).toArray(), chest: at(up, 0, 24, 0), head: at(parts.head, 0, 8, 6), 'left hand': at(parts.armL, -x, y, z), 'right hand': at(right, x, y, z), 'right arm': at(right, 0, 0, 0), 'left foot': at(parts.left, 0, 0, 3), 'right foot': at(parts.right, 0, 0, 3),
+      ...(held ? { grip: at(held.joint, 0, 0, 0), 'weapon tip': at(held.joint, 0, tipOf(held.item) / SIZE, 0), lowest: this.lowest(held.joint, group) } : {}),
+      ...Object.fromEntries(cloth.ends.map((p, i) => [`scarf ${i + 1}`, at(parts.tail, p.x, p.y, p.z)])),
+    };
   }
   /** Both hands on what they carry, at the height of its rim, so that it tips between them like on an axle. */
   private withBoth(up: THREE.Group, parts: Record<Part, THREE.Group>, joint: THREE.Group, { ahead, high, tip, much }: NonNullable<Pose['both']>, folds: number) {
@@ -662,6 +794,7 @@ export class PeopleView {
       const usual = calmArm.copy(parts.armL.quaternion), { yaw, elev, wrist, roll, far, straight, hands, slide = 0, second, fingers = 0, hand: free, loose: calm = 0 } = held?.blade ?? CARRY;
       bent(parts.armL.position.set(SHOULDER[0] * (1 + OPENS.shoulders * open), SHOULDER[1], SHOULDER[2]), folds);
       reach({ yaw, elev: elev + Math.sin(time * 2) * 0.02 * calm, wrist: wrist + lift * 0.05 * calm, roll, far, straight, hands, slide }, up.quaternion, parts.armL, thing.joint);
+      const leans = bow ? leansOf(thing.item as WeaponName) * (2 * thing.over * thing.over * (3 - 2 * thing.over) - 1) : 0; if (bow) thing.joint.quaternion.multiply(fold.setFromAxisAngle(SIDEWAYS, leans));
       if (calm > 0) {
         // The arm swings as in any walk, and the wrist takes up part of it.
         fold.setFromAxisAngle(SIDEWAYS, -swing * ahead * swings * calm);
@@ -673,28 +806,34 @@ export class PeopleView {
       else if (drawn < 1) {
         // On its way between the back and the hand: over the shoulder, with the arm reaching for the grip.
         const { position: at, quaternion: way } = thing.joint;
-        at.lerpVectors(worn!.at, away.copy(at), drawn); at.y += Math.sin(drawn * Math.PI) * 9; at.x -= Math.sin(drawn * Math.PI) * 9;
-        way.slerpQuaternions(worn!.turn, fold.copy(way), drawn);
+        const over = drawn * drawn * (3 - 2 * drawn); // it sets off and arrives softly
+        at.lerpVectors(worn!.at, away.copy(at), over); at.y += Math.sin(over * Math.PI) * 9; at.x -= Math.sin(over * Math.PI) * 9;
+        turnedOn(way, worn!.turn, over, thing.joint);
         const to = away.copy(at).sub(parts.armL.position), long = Math.min(1.7, Math.max(0.8, to.length() / 9.1));
         parts.armL.scale.set(1.08, long, 1.08);
         aim.setFromUnitVectors(fold3.set(-0.43, -8.4 * long, 3.67).normalize(), to.normalize());
-        parts.armL.quaternion.copy(usual).slerp(aim, Math.min(1, drawn * 4));
+        parts.armL.quaternion.copy(usual).slerp(aim, Math.min(1, drawn * 2.8)); // any faster and it is at the grip within one picture
       }
-      if (kinOf(thing.item) === 'greatsword' && drawn >= 1) {
+      // Before the other hand takes hold. The steps aren't known yet, so it stays a little higher.
+      if (!held?.lie && (kinOf(thing.item) === 'greatsword' || thing.item === 'edelweiss_spear')) clears(up, thing.joint, thing.shape, slide / SIZE, (1 - (held?.strikes ?? 0)) * inHand(drawn), CLEAR.high + 1, hop - drop);
+      // The other hand comes to the grip while the weapon is still on its way, and doesn't hop there at the end.
+      const joins = clamp((drawn - 0.3) / 0.7), holds = joins * joins * (3 - 2 * joins);
+      if (kinOf(thing.item) === 'greatsword' && holds > 0) {
         // The other hand holds on to the grip too, wherever the blade goes. Over the head both hands meet at the middle of the staff, or the arms would cross while it twirls.
         const over = thing.item === 'storm_staff' ? Math.min(1, Math.max(0, ((hands?.elev ?? 0) - 0.2) / 0.7)) : 0;
-        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? Math.min(0.86, slide + APART * (1 - 0.85 * over)) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), 1, folds, 1.75 + 1.2 * over);
+        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? Math.min(0.86, slide + APART * (1 - 0.85 * over)) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), holds, folds, 1.75 + 1.2 * over);
       }
-      if (thing.item === 'edelweiss_spear' && drawn >= 1) {
+      if (thing.item === 'edelweiss_spear' && holds > 0) {
         const shaft = away.set(0, 1, 0).applyQuaternion(thing.joint.quaternion), front = fold3.copy(SLIDES.front).applyQuaternion(fold.copy(up.quaternion).invert());
         const far = Math.min(SLIDES.to, Math.max(SLIDES.from, front.sub(thing.joint.position).dot(shaft) * SIZE)) / SIZE;
-        holdOn(parts.armR, shaft.multiplyScalar(far).add(thing.joint.position), 1, folds, 2);
+        holdOn(parts.armR, shaft.multiplyScalar(far).add(thing.joint.position), holds, folds, 2);
       }
-      if (second && drawn >= 1) holdOn(parts.armR, away.set(0, second.at / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), second.firm, folds);
+      if (second && holds > 0) holdOn(parts.armR, away.set(0, second.at / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), second.firm * holds, folds);
       // The hand goes to the string itself, so that it is always drawn straight back. Once it has let go it has a way of its own.
       if (upper && fore && thing.string.length && fingers * taken > 0) {
-        const { quaternion: way } = thing.joint, much = fingers * taken;
-        drawWith(parts.armR, upper, (free ? away.set(-free[0], free[1], free[2]).divideScalar(SIZE) : away.copy(mid)).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), pullsBack.set(-1, 0, 0).applyQuaternion(way), upward.set(0, 1, 0).applyQuaternion(way), held?.blade?.elbow ?? EASY, much, folds, open);
+        // The bow leans over, but the arm that draws it doesn't.
+        const way = drawsBy.copy(thing.joint.quaternion).multiply(fold.setFromAxisAngle(SIDEWAYS, -leans)), much = fingers * taken;
+        drawWith(parts.armR, upper, (free ? away.set(-free[0], free[1], free[2]).divideScalar(SIZE) : away.copy(mid)).applyQuaternion(way).add(thing.joint.position), pullsBack.set(-1, 0, 0).applyQuaternion(way), upward.set(0, 1, 0).applyQuaternion(way), held?.blade?.elbow ?? EASY, much, folds, open, time);
         if (much > 0.15) { upper.visible = fore.visible = true; parts.armR.visible = false; fore.position.copy(parts.armR.position); fore.quaternion.copy(parts.armR.quaternion); fore.scale.copy(parts.armR.scale); }
       }
       const glow = held?.blade?.glow ?? 0;

@@ -7,6 +7,7 @@ import { TABLE_REACH } from '../../../rules/features/slicing';
 import { healsInAll, isFood } from '../../../rules/food';
 import { ITEMS } from '../../../rules/items';
 import { star } from '../leaves';
+import { moments } from '../moments';
 import { picture } from '../pictures';
 import type { StartScreen } from './screen';
 import './cooking.css';
@@ -24,21 +25,20 @@ const DOWN = Math.SQRT1_2, TOAST_MS = 6000;
 export const cooking: StartScreen = app => {
   const { game } = app;
   if (!game.gear) return {};
-  const hud = document.getElementById('hud')!, panel = document.createElement('div'), open = document.createElement('div'), won = document.createElement('div'), tells = document.createElement('div');
+  const hud = document.getElementById('hud')!, panel = document.createElement('div'), open = document.createElement('div'), won = document.createElement('div');
   panel.id = 'cook'; panel.hidden = true; panel.tabIndex = -1; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Cooking pot');
   panel.innerHTML = `<p class="hint" role="status"></p><div class="row"><div class="slots"></div><button type="button" class="go"></button></div><div class="shelf"></div>
     <button type="button" class="book">${BOOK}<span>Recipe book</span><b></b></button><button type="button" class="shut" aria-label="Leave the fire">${CROSS}</button>`;
   open.id = 'cookbook'; open.hidden = true; open.tabIndex = -1; open.setAttribute('role', 'dialog'); open.setAttribute('aria-label', 'Recipe book');
   open.innerHTML = `<div class="cover"><div class="left"><h2>Recipe book</h2><p class="found"></p><div class="dishes"></div></div><div class="right"></div><button type="button" class="shut" aria-label="Close the book">${CROSS}</button></div>`;
   won.id = 'cooked'; won.hidden = true; won.setAttribute('role', 'dialog');
-  tells.id = 'page-found'; tells.setAttribute('role', 'status');
-  hud.append(panel, open, won, tells);
+  hud.append(panel, open, won);
   const get = <T extends HTMLElement = HTMLElement>(what: string, from: HTMLElement = panel) => from.querySelector<T>(what)!;
   const slots = get('.slots'), shelf = get('.shelf'), go = get<HTMLButtonElement>('.go'), hint = get('.hint'), dishes = get('.dishes', open), right = get('.right', open);
 
   let at: number | null = null, mix: Ingredient[] = [], book: Book = EMPTY_BOOK, shown: DishId = DISH_IDS[0]!;
   /** Until when it cooks here, and until when the last words stay. */
-  let busy = 0, words = '', said = 0, told = 0;
+  let busy = 0, words = '', said = 0;
   const known = (id: DishId) => book.made.includes(id) || book.pages.includes(id);
   const left = (id: Ingredient) => (game.bag[id] ?? 0) - mix.filter(m => m === id).length;
   const drawn = new Map<HTMLElement, string>(), put = (where: HTMLElement, html: string) => { if (drawn.get(where) !== html) { drawn.set(where, html); where.innerHTML = html; } };
@@ -163,12 +163,12 @@ export const cooking: StartScreen = app => {
       else if ('book' in now) { book = now.book; draw(); }
       else if ('done' in now) { if (now.done.fire === at) done(now.done); else if (now.done.dish) app.say(`${ITEMS[now.done.dish].name} added to your bag`); }
       else {
-        shown = now.page; told = performance.now() + TOAST_MS;
-        tells.innerHTML = `${picture(now.page, false, true)}<div><b>Recipe page found!</b><span>${ITEMS[now.page].name}</span></div>`; tells.classList.add('on');
+        // Everyone hears of it, whoever found it.
+        shown = now.page;
+        moments.tell({ title: `Recipe page found: ${ITEMS[now.page].name}`, rows: [{ picture: picture(now.page, false, true), name: '' }], quiet: true });
       }
     },
     frame(now) {
-      if (told && now > told) { told = 0; tells.classList.remove('on'); }
       if (at === null) return;
       const fire = game.land.things.get(at), { x, z } = game.position;
       if (!fire || Math.hypot(fire.x - x, fire.z - z) > USE_REACH + USE_SLACK) { show(null); return; }

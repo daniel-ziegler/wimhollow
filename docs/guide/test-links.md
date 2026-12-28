@@ -13,8 +13,9 @@ What can be asked for, also together. Names are the ids in the code, `*5` is how
 | In the address | What it does |
 | --- | --- |
 | `wear=moonsliver,silver_knives,leather_boots,fire_pendant,buckle` | Puts these on: a main hand, an off-hand, boots, a pendant and one patch. Without a main hand it is the Wooden Sword |
+| `first` | The very first visit to the Patchwork: only the two white pockets, nothing on them yet. With `wear` and `bag=ladybird` it is what a new player sees (`/?test=first-patch`) |
 | `bag=branch*10,gem_seed*3` | Has these in the bag |
-| `foes=imp*5,cub` | These come at once, up the screen from you, and again 2.5 seconds after the last one fell or you did. The ids are in `rules/features/kinds/index.ts`. `foes=wartlock` calls the Wartlock |
+| `foes=imp*5,cub` | These come at once, up the screen from you, and again 2.5 seconds after the last one fell or you did. The ids are in `rules/features/kinds/index.ts`. `foes=wartlock`, `seamantis` or `bellwether` calls that giant |
 | `still` | The enemies only stand there, never hit back and never fall |
 | `space=1.7` | The enemies begin that much further apart |
 | `put=workbench,storage_chest` | Things that stand around you, from `rules/things.ts` |
@@ -49,6 +50,8 @@ Whatever the game doesn't know, it says on the screen. Open your link once befor
 **A whole board to try** for patches that do more than lie between two pieces of gear: give it a name in `SEWN` (`rules/features/feel-try.ts`), and `board.<name>` after the boots in `feel` opens it.
 
 **`/?test=feel` is the playground for how fighting feels.** Weapon, off-hand, pendant and the patches between them are swapped with one press while you fight, and a strip shows the hits of the combo and which patch fires on which. A setup can stand in the address: `&feel=moonsliver,silver_knives,lightning_pendant,leather_boots,finish.buckle,answer.firefly`. The places are `finish` (combo to off-hand), `answer` (off-hand to combo), `dash` (dash to combo) and `away` (combo to dash). The board for it is found by `boardOfFeel` in `rules/features/feel-try.ts`, and the screen is `client/ui/features/feel-try.ts`. On the left are sliders for whatever is worn, see `tuning.md`. "Copy this setup" makes the link, with the sliders that were moved in `&tune=`. The address always holds the same link, so a note with N has it too. `fight=imps` is whom you meet: a name from `FOES` in the rules file, or `imp*4,cub,wartlock,still`, as the Enemies section writes it, where each press adds one. `ally=2` is how many hurt friends stand beside you, and `about=spear` which entry of `FRESH` is being tried. The two sides are made of sections (`client/ui/sides.ts`), which people drag by the heading and fold. To add one, call `section({ id, name, side, element })` and leave out a heading and a box of your own.
+
+**One attack at a time** (`rules/features/one-attack.ts`) lets any enemy or giant do the same attack again and again on that page, and nobody falls: `fight=fleecer.elite,only.fleecer.bites`, or `fight=seamantis,only.seamantis.sew`. A new attack needs a line in `ATTACKS`.
 
 **Endless waves** (`rules/features/endless.ts`, `client/ui/features/endless.ts`) are a real fight on that page: random enemies from all sides until you fall, with the health, healing and gear of the game. `/?test=endless` begins at once. Each wave has a budget and buys from all kinds, tiers and traits at the price of `threatOf`, so a new kind comes by itself. `LEADS` says from which wave each tier comes. The same number gives the same waves. The best run with each gear stays in the browser.
 
