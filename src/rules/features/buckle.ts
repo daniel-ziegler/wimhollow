@@ -74,7 +74,7 @@ function leap(adventure: Adventure, player: Player) {
 /** Whoever something reaches from here. */
 const reached = (adventure: Adventure, at: { x: number; z: number }, reach: number) => enemiesNear(adventure, at, reach + 1.5).filter(who => Math.hypot(who.x - at.x, who.z - at.z) - ('radius' in who ? who.radius : 0.3) <= reach);
 /** A small move of this piece, for free, which a ghost of them does. to: whose move it ends.
- * left: where the dash that set it off began. The ghost stays behind there, unless it reaches someone only from where the dash ended. */
+ * left: where the dash that set it off began. The ghost strikes from there if it reaches someone only from there, and otherwise where the dash ended. */
 export function lend(adventure: Adventure, player: Player, piece: SlotBuild, to: WearSlot, at: { x: number; z: number }, dir: number, left?: { x: number; z: number }) {
   if (piece === buildOf(adventure, player).slots.boots) {
     if (to === 'weapon') leap(adventure, player);
@@ -83,12 +83,14 @@ export function lend(adventure: Adventure, player: Player, piece: SlotBuild, to:
   }
   const slot = (Object.entries(buildOf(adventure, player).slots) as [WearSlot, SlotBuild | null | undefined][]).find(([, worn]) => worn?.item === piece.item)?.[0] ?? 'weapon', near = at === player;
   if (left && near && !LENDS[piece.item]) {
-    const reach = reachOf(piece), [first] = reached(adventure, left, reach), here = { x: left.x, z: left.z };
-    if (first || !reached(adventure, player, reach).length) {
-      const way = first ? Math.atan2(first.x - here.x, first.z - here.z) : dir;
-      strike(adventure, player, { item: piece.item, slot, element: piece.element, dir: way, to: first ? { x: first.x, z: first.z } : null, stays: here }, through => { land(adventure, player, piece, here, near, way, through); });
+    const reach = reachOf(piece), [there] = reached(adventure, player, reach), [first] = there ? [] : reached(adventure, left, reach), here = { x: left.x, z: left.z };
+    if (first) {
+      const way = Math.atan2(first.x - here.x, first.z - here.z);
+      strike(adventure, player, { item: piece.item, slot, element: piece.element, dir: way, to: { x: first.x, z: first.z }, stays: here }, through => { land(adventure, player, piece, here, near, way, through); });
       return;
     }
+    // Also at whoever they dashed past.
+    if (there) dir = Math.atan2(there.x - player.x, there.z - player.z);
   }
   // It goes on from where they stand now, also if they walk on.
   const from = { x: at.x, z: at.z }, [first] = enemiesNear(adventure, from, LENT.sees).filter(who => near ? Math.abs(wrap(Math.atan2(who.x - from.x, who.z - from.z) - dir)) < 1.2 : true);

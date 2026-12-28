@@ -45,7 +45,8 @@ function eat(adventure: Adventure, player: Player, food: FoodId) {
   if (!adventure.take(player, { [food]: 1 })) return;
   const season = seasoningOn(adventure, player, food), longer = season === 'bellsquash' ? SEASONING.hearty : 1, eaten = afterEating(fed.eaten, food, now, longer);
   if (heals) { const times = Math.round(heals.times * longer); fed.healing = { food, next: now + heals.each, left: times, times, much: heals.much + (season === 'starberry' ? SEASONING.sweet : 0) }; }
-  if (season === 'dewberry') ate(adventure, player, heal(adventure, player, SEASONING.juicy));
+  // The same dish can be eaten again every few seconds. Only one that isn't working yet heals at once, so that it is no endless potion in a fight.
+  if (season === 'dewberry' && !fed.eaten.some(e => e.food === food && e.until > now)) ate(adventure, player, heal(adventure, player, SEASONING.juicy));
   if (season === 'glowcap') fed.glows = now + FOODS[food].lasts;
   if (eaten) change(adventure, player, eaten);
   work(adventure, player);
