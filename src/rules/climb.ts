@@ -36,6 +36,7 @@ const LAKE = { u: -14, v: -161 } as const;
 /** What is where, in the mountain's own tiles. Each spot is used once: enemies get the first ones, which lie furthest apart, then things take turns. */
 const placed = (() => {
   const things: { [K in Kind]: Spot[] } = { edelweiss: [], ice_shard: [], cloudberry: [], stone: [], branch: [], reed: [], dawnsilver: [] }, homes: { readonly at: Spot; readonly kind: ImpKind; readonly area: ClimbId }[] = [];
+  const free = new Map<ClimbId, readonly Spot[]>();
   for (const [id, area] of ALL) {
     const left = [...list[id].spots] as [u: number, v: number, snowy: number][];
     // Not right where people arrive over the bridge from the start.
@@ -49,9 +50,12 @@ const placed = (() => {
       if (!next) break;
       left.splice(left.indexOf(next), 1); things[thing].push(fromMountain(next[0], next[1]));
     }
+    free.set(id, left.map(([u, v]) => fromMountain(u, v)));
   }
-  return { things, homes };
+  return { things, homes, free };
 })();
+/** Level ground in each area where nothing of this list is, such as for hiding places. */
+export const CLIMB_FREE: ReadonlyMap<ClimbId, readonly Spot[]> = placed.free;
 /** Where all of one thing lies up there. */
 export const climbSpots = (thing: string): readonly Spot[] => (Object.hasOwn(placed.things, thing) ? placed.things[thing as Kind] : []);
 export const CLIMB_HOMES = placed.homes;
