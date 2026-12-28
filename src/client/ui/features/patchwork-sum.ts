@@ -5,12 +5,12 @@
 import { ITEMS, type ItemId, type WearSlot } from '../../../rules/items';
 import { rightOf } from '../../../rules/clicks';
 import { SPIRIT } from '../../../rules/spirit';
-import type { Board, Core, Working } from '../../../rules/patchwork';
+import type { Board, Working } from '../../../rules/patchwork';
 import { abilityOf, type Fact } from '../board-text';
-import { plainOf, pricesOf, STATS, WHENS, type Price } from '../effect';
+import { pricesOf, STATS, WHENS, type Price } from '../effect';
 import { stepsList, type Chain } from '../chain-text';
 import type { Gains, Part, Stat } from '../gains';
-import { rightPriceOf, shiftOf, withPiece } from '../item-effects';
+import { shiftOf } from '../item-effects';
 import { SLOT_COLORS } from '../kinds';
 import { picture } from '../pictures';
 import { rightKnown } from '../right-known';
@@ -29,38 +29,33 @@ function step(was: string | undefined, now: string, less = false): string {
   return !now.includes(',') && !was.includes(',') ? `<small>${was} →</small>` : Math.round(part * 100) ? `<small class="${tone}">${signed(part)}</small>` : '';
 }
 /** Where something comes from, for whoever points at it (patchwork.ts). */
-const partsOf = (all: readonly Part[], to: number | null) => `data-from="${fromOf(all.map(p => p.from))}" ${to === null ? '' : `data-to="${to}"`} ${all.length ? `data-parts="${[...new Set(all.map(p => `${p.name}${p.value ? ` ${p.value}` : ''}`))].map(said => { const n = all.filter(p => !p.value && p.name === said).length; return n > 1 ? `${n} × ${said}` : said; }).join(', ')}"` : ''}`;
+const partsOf = (all: readonly Part[], to: number | null) => `data-from="${fromOf(all.map(p => p.from))}" ${to === null ? '' : `data-to="${to}"`} ${all.length ? `data-parts="${all.map(p => `${p.name}${p.value ? ` ${p.value}` : ''}`).join(', ')}"` : ''}`;
 function factText(f: Fact, was: Fact | undefined, moving: boolean, about: string): string {
   // At rest it is only green or red, and pointing at it says why. While something is moved it is compared to how it is now.
   const moves = moving && was?.value !== f.value, by = step(moves ? was?.value : undefined, f.value, f.sort === 'wait'), tone = moves && was ? total(f.value) > total(was.value) !== (f.sort === 'wait') ? 'more' : 'less' : f.changed ? f.worse ? 'less' : 'more' : '';
   return `<span class="${tone} ${moves ? 'moves' : ''}" ${about}>${by.includes('→') ? `${by} ` : ''}<b>${f.value}</b> ${underlined(f.word)}${by && !by.includes('→') ? ` ${by}` : ''}</span>`;
 }
 /** A second line for what costs Energy: its button, the cost and how long the cooldown is. */
-function buttonText(name: string, price: Price, was: Price | null, about: string): string {
-  const waits = price.wait ? pricesOf({ wait: price.wait, tone: price.tone }) : [], moves = !!waits.length && !!was?.wait && Math.round(was.wait) !== Math.round(price.wait!);
-  // While something is moved, its color says whether that makes it better than it is now.
-  const now = moves ? pricesOf({ wait: price.wait, tone: price.wait! < was.wait! ? 'better' : 'worse' }) : waits;
-  return `<p class="right"><span>${name}</span>${pricesOf({ ...price, wait: 0 }).map(p => `<span>${p}</span>`).join('')}${now.map(p => `<span class="${moves ? 'moves' : ''}" ${about}>${moves ? `<small>${plainOf(pricesOf({ wait: was.wait })[0]!).replace(` ${STATS.cooldown}`, '')} →</small> ` : ''}${p}</span>`).join('')}</p>`;
-}
-/** What the right click of a main hand costs, with the newer kind of gear. */
-const rightPrice = (item: ItemId, core: Core | undefined): Price | null => (SPIRIT.on && rightKnown() && rightOf(item) ? withPiece(rightPriceOf(item, core?.elements[0]), core, rightPriceOf(item).wait) : null);
+const buttonText = (name: string, price: Price) => `<p class="right"><span>${name}</span>${pricesOf(price).map(p => `<span>${p}</span>`).join('')}</p>`;
+/** The right click of a main hand, with the newer kind of gear. */
+const rightText = (item: ItemId) => { const right = SPIRIT.on && rightKnown() ? rightOf(item) : null; return right ? buttonText(WHENS.right, { energy: right.costs, wait: right.wait, ...(!right.wait && { each: 'block' as const }) }) : ''; };
 const fromOf = (all: Iterable<number | null>) => [...new Set(all)].filter(n => n !== null).join(' ');
 /** Pointing at its start lights up the whole chain, and at a step what does that. */
-const chainText = (c: Chain) => `<div class="chain" data-from="${fromOf([...c.from, ...c.steps.flatMap(s => s.from)])}"><b>${c.starts}:</b> ${stepsList(c, s => `data-from="${s.from.join(' ')}"`)}</div>`;
+const chainText = (c: Chain) => `<div class="chain" data-from="${fromOf([...c.from, ...c.steps.flatMap(s => s.from)])}"><b>${c.starts}:</b>${stepsList(c, s => `data-from="${s.from.join(' ')}"`)}</div>`;
 
 type Tag = Gains['tags'][number];
 /** One element: how many there are, as pictures of what counts, and a row for each step that is reached and the one after it. */
-function elementText(t: Tag, was: Tag | undefined, board: Board, moving: boolean, brief: boolean): string {
+function elementText(t: Tag, was: Tag | undefined, board: Board, moving: boolean): string {
   const steps = t.steps.filter((s, i) => s.on || !i || t.steps[i - 1]!.on), had = (at: number) => !!was?.steps.find(s => s.at === at)?.on;
   // What counts, and an empty place for each that is missing for the next step.
   const who = [...t.from.map(id => `<i data-from="${id}">${picture(board.pieces[id]!.item, false, true)}</i>`), ...Array.from({ length: Math.max(0, (t.next ?? t.count) - t.count) }, () => '<i class="none"></i>')].join('');
   const count = moving && (was?.count ?? 0) !== t.count ? `moves ${t.count > (was?.count ?? 0) ? 'better' : 'worse'}` : '';
-  const hides = (s: Tag['steps'][number]) => brief && !s.on, seen = steps.filter(s => !hides(s));
-  return `<div class="element ${steps[0]!.on ? '' : 'waits'}" style="--tag:${TAG_COLORS[t.tag]}" data-from="${fromOf(t.from)}"><h4><span class="${count}">${t.count} ${t.name}</span><span class="who">${who}</span>${steps.filter(hides).map(s => `<span class="next" data-from="${fromOf(t.from)}" data-says="${`Needs ${s.at - t.count} more. ${s.text}`.replace(/"/g, '&quot;')}"><b>${s.at}</b></span>`).join('')}</h4>${seen.length ? `<ol>${seen.map(s => `<li class="${s.on ? 'on' : ''} ${moving && had(s.at) !== s.on ? `moves ${s.on ? 'better' : 'worse'}` : ''}"><b>${s.at}</b><span>${s.on ? '' : `<span class="lacks">Needs ${s.at - t.count} more.</span> `}${s.lines.map(l => `<span class="line">${underlined(l)}</span>`).join('')}</span></li>`).join('')}</ol>` : ''}</div>`;
+  const hides = (s: Tag['steps'][number]) => LOOK.brief && !s.on && steps[0]!.on;
+  return `<div class="element ${steps[0]!.on ? '' : 'waits'}" style="--tag:${TAG_COLORS[t.tag]}" data-from="${fromOf(t.from)}"><h4><span class="${count}">${t.count} ${t.name}</span><span class="who">${who}</span>${steps.filter(hides).map(s => `<span class="next" data-from="${fromOf(t.from)}" data-says="${`Needs ${s.at - t.count} more. ${s.text}`.replace(/"/g, '&quot;')}"><b>${s.at}</b></span>`).join('')}</h4><ol>${steps.filter(s => !hides(s)).map(s => `<li class="${s.on ? 'on' : ''} ${moving && had(s.at) !== s.on ? `moves ${s.on ? 'better' : 'worse'}` : ''}"><b>${s.at}</b><span>${s.on ? '' : `<span class="lacks">Needs ${s.at - t.count} more.</span> `}${s.lines.map(l => `<span class="line">${underlined(l)}</span>`).join('')}</span></li>`).join('')}</ol></div>`;
 }
 
-/** full: every next step is spelled out, also where the panel then has to scroll. Otherwise only where there is room (patchwork.ts). Still being tried (/?test=patch-panel). */
-export const LOOK = { full: false };
+/** brief: the next step of an element that has a bonus is only a number, and pointing at it says the rest. Which of the two is better is still being tried (/?test=patch-panel). */
+export const LOOK = { brief: false };
 
 /** Without what the elements add, which their own blocks say. */
 const alone = (all: readonly Stat[]) => all.flatMap(s => (s.own ? [{ ...s, ...s.own }] : []));
@@ -79,30 +74,29 @@ function addsText(lines: Gains['everywhere'], to: number | null): string {
   return all && `<ul class="adds">${all}</ul>`;
 }
 
-/** before: as the board is now. after: as it would be, or the same. board and does: the one it would be. moving: they are to be compared. brief: the next step of an element is only its number, and pointing at it says the rest. */
-export function sumCards(before: Gains, after: Gains, board: Board, does: Working, moving: boolean, brief: boolean): string {
+/** before: as the board is now. after: as it would be, or the same. board and does: the one it would be. moving: they are to be compared. */
+export function sumCards(before: Gains, after: Gains, board: Board, does: Working, moving: boolean): string {
   const now = alone(after.stats), then = moving ? alone(before.stats) : [];
   /** What adds up for one piece, or for everything (null). */
   const statsFor = (to: WearSlot | null, at: number | null) => {
     const mine = now.filter(s => s.to === to), had = then.filter(s => s.to === to), html = (s: Stat, lost: boolean) => ({ stat: s, html: chip(s, had.find(b => b.sort === s.sort), moving, lost, at) });
     return [...mine.map(s => html(s, false)), ...had.filter(b => !mine.some(s => s.sort === b.sort)).map(s => html(s, true))];
   };
-  const gear = after.gear.map(({ slot, item, from, facts, lines, waits }) => {
+  const gear = after.gear.map(({ slot, item, from, facts, lines }) => {
     // The numbers of a pendant with Energy are its own, and Shift has a line below with what it costs.
     const shift = slot === 'pendant' ? shiftOf(item) : null, core = does.cores[slot], was = before.gear.find(g => g.slot === slot && g.item === item), results = facts.filter(f => RESULTS[f.sort]), inThem = new Set(results.flatMap(f => RESULTS[f.sort]!));
-    const priceOf = (on: Core | undefined) => (shift ? withPiece(shift.price, on) : slot === 'weapon' ? rightPrice(item, on) : null), price = priceOf(core);
     const shown = results.map(f => factText(f, was?.facts.find(b => b.sort === f.sort), moving && !!was, partsOf(after.stats.filter(s => s.to === slot && RESULTS[f.sort]!.includes(s.sort)).flatMap(s => s.parts), from)));
     const more = statsFor(slot, from).filter(({ stat }) => !inThem.has(stat.sort)).map(s => s.html);
     const draws = slot === 'pendant' && after.draws.length ? `<p class="draws"><span>${STATS.energy} per use</span>${after.draws.map(d => `<span class="gain" data-from="${d.from}"><i>${picture(board.pieces[d.from]!.item, false, true)}</i><b>${d.costs}</b></span>`).join('')}</p>` : '';
-    return `<div class="worn" style="--slot:${SLOT_COLORS[slot]}" data-to="${from}" data-from="${fromOf(core?.added.map(a => a.from) ?? [])}"><i>${picture(item, false, true)}</i><div><h3>${ITEMS[item].name}${core ? `<small>${core.used}/${core.links} patches</small>` : ''}</h3>
-      <p>${shift ? '' : `<span>${abilityOf(item)}</span>`}${shown.join('')}${more.join('')}</p>${price ? buttonText(shift ? abilityOf(item) : WHENS.right, price, moving && was ? priceOf(was.core) : null, partsOf(waits, from)) : ''}${draws}${addsText(lines, from)}${after.chains.filter(c => c.by === slot).map(chainText).join('')}</div></div>`;
+    return `<div class="worn" data-to="${from}" data-from="${fromOf(core?.added.map(a => a.from) ?? [])}"><i style="background:${SLOT_COLORS[slot]}">${picture(item, false, true)}</i><div><h3>${ITEMS[item].name}${core ? `<small>${core.used}/${core.links} patches</small>` : ''}</h3>
+      <p>${shift ? '' : `<span>${abilityOf(item)}</span>`}${shown.join('')}${more.join('')}</p>${shift ? buttonText(abilityOf(item), shift.price) : rightText(item)}${draws}${addsText(lines, from)}${after.chains.filter(c => c.by === slot).map(chainText).join('')}</div></div>`;
   }).join('');
 
   // For everything: what is no piece's own, the elements, and what the fight sets off.
   const stats = statsFor(null, null).map(({ stat, html }) => `<div><dt>${underlined(stat.name)}</dt><dd>${html}</dd></div>`).join('');
   // What is about to be gone altogether stays until it is.
   const lostTags = moving ? before.tags.filter(b => !after.tags.some(t => t.tag === b.tag)).map((t): Tag => ({ ...t, count: 0, next: t.steps[0]!.at, from: [], steps: t.steps.map(s => ({ ...s, on: false })) })) : [];
-  const elements = [...after.tags, ...lostTags].sort((a, b) => b.count - a.count).map(t => ({ on: t.steps[0]!.on, html: elementText(t, before.tags.find(b => b.tag === t.tag), board, moving, brief) })), part = (on: boolean) => elements.filter(e => e.on === on).map(e => e.html).join('');
+  const elements = [...after.tags, ...lostTags].sort((a, b) => b.count - a.count).map(t => ({ on: t.steps[0]!.on, html: elementText(t, before.tags.find(b => b.tag === t.tag), board, moving) })), part = (on: boolean) => elements.filter(e => e.on === on).map(e => e.html).join('');
   const bonuses = `${stats ? `<dl>${stats}</dl>` : ''}${addsText(after.everywhere, null)}${part(true)}${after.chains.filter(c => !c.by).map(chainText).join('')}${part(false)}`;
-  return `<section class="wears"><div><h3>Gear</h3>${gear}</div></section>${bonuses ? `<section class="bonuses"><div><h3>Bonuses</h3>${bonuses}</div></section>` : ''}`;
+  return `<section class="wears"><div>${gear}</div></section>${bonuses ? `<section class="bonuses"><div><h3>Bonuses</h3>${bonuses}</div></section>` : ''}`;
 }

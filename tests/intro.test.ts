@@ -7,12 +7,11 @@ import { guide, openTrail } from '../src/rules/features/guide';
 import { ownStep, ownStepNote } from '../src/rules/features/guide-steps';
 import { allFences, holds } from '../src/rules/features/puzzle-board';
 import { CAIRN_PLACE_IDS, gardensOf, puzzlesAt } from '../src/rules/features/puzzle-places';
-import { isPatchTime, openStep } from '../src/rules/features/patch-steps';
-import { teach, trickle } from '../src/rules/features/teaching';
+import { teach } from '../src/rules/features/teaching';
 import { RECIPES, recipesOf } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
-import { isPatch } from '../src/rules/patchwork';
-import { PATCH_STEPS } from '../src/rules/patch-order';
+import { isPatch, needsPendant } from '../src/rules/patchwork';
+import { FROM_PARTS, LATE } from '../src/rules/teaches';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
@@ -77,22 +76,17 @@ it('goes on after the first puzzle, and in worlds that stood at the lantern', ()
   expect(w.step()).toBe('bench');
 }, 60_000);
 
-it('teaches every patch after the trail, step by step', () => {
+it('teaches every patch after the trail', () => {
   const w = world();
   w.adventure.give(w.ada, { needle: 1, thorn_sword: 1, bramble_thorn: 1 }); openTrail(w.adventure); w.wait(1000);
-  // Each boss and rock brings what its patches are made of.
-  w.adventure.give(w.ada, { ember: 1, living_thread: 1, storm_pearl: 1, dawnsilver: 1 });
+  // Every puzzle there is brings all of them.
   for (const { id } of gardens) w.solve(id);
   for (const place of w.adventure.thingsOf('cairns')) w.adventure.change(place, { solved: true });
-  const left = () => recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && !w.adventure.knows(id));
-  // Nothing of a step comes before it, however many puzzles are solved.
   for (const place of CAIRN_PLACE_IDS) for (const puzzle of puzzlesAt(place)) teach(w.adventure, puzzle);
-  expect(recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && w.adventure.knows(id) && !isPatchTime(w.adventure, w.ada, RECIPES[id].makes))).toEqual([]);
-  expect(left()).toContain('firecracker');
-  // And once all have come, fights bring whatever no puzzle is left for.
-  for (const { id } of PATCH_STEPS) openStep(w.adventure, w.ada, id);
-  w.adventure.give(w.ada, { blue_pendant: 1 });
-  for (let i = 0; i < 1000; i++) trickle(w.adventure, w.ada);
+  const left = () => recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && !w.adventure.knows(id) && ![...Object.values(FROM_PARTS).flat(), ...LATE].includes(id));
+  // Those that need energy come with the first pendant, also when no puzzle is left.
+  expect(left().filter(id => !needsPendant(RECIPES[id].makes))).toEqual([]); expect(left()).toContain('firecracker');
+  w.adventure.give(w.ada, { ember: 1 }); w.wait(1000);
   expect(left()).toEqual([]);
 }, 120_000);
 

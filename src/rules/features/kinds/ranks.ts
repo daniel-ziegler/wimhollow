@@ -102,4 +102,4 @@ export function readRank(words: readonly string[]): number | null {
   return rankOf(tier, traits);
 }
 /** How hard a plain one of each kind is to beat, next to an imp. */
-export const THREAT: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.3, hive: 1.4, totter: 2.2, whirl: 1.6, bellstilt: 2.8, fleecer: 4, oompaw: 3.5, moletain: 4.5, netter: 1.6, thistlurk: 1.4 };
+export const THREAT: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.3, hive: 1.4, totter: 2.2, whirl: 1.6, bellstilt: 2.8, fleecer: 4, oompaw: 3.5, moletain: 4.5, netter: 1.6 };

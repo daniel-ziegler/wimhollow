@@ -21,12 +21,9 @@ import { join, part } from '../shapes';
 import { airOf } from '../wind/wind';
 import { hump, past, TAU } from './beast';
 import { FACING } from './combat';
-import { Fissures } from './fissure';
 import { biteOf, coatShape } from './fleecer-figure';
 import { ROCK } from './moletain-figure';
-import { REMADE } from '../../../rules/features/kinds/remade';
 import type { FeatureView, Scene } from './scene';
-import { stretch, stripMesh, type StripMesh } from './strip';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const { corals, golds } = COLORS, EARTH = 0x7d5646, CREAM = golds[3];
@@ -83,7 +80,7 @@ function live(game: Game): Scene {
   const clear = (g: THREE.Group) => { for (const m of g.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) { m.geometry.dispose(); m.material.dispose(); } };
 
   // How the ground breaks: cracks that run out, the places where stones come up, and what the Moletain does to it.
-  const turf = new Turf(), /** The same on level ground. */ level = new Fissures(); group.add(turf.group, level.mesh);
+  const turf = new Turf(); group.add(turf.group);
   interface Crack { line: Point[]; /** How near each point is to a place where a stone comes up, 0 to 1, and when that is. */ gapes: { much: number; at: number }[]; seats: { left: Seats; right: Seats }; /** How far along the whole crack it begins, 0 to 1, and how wide it gets. */ after: number; wide: number; from: number; lands: number; ends: number }
   let cracks: Crack[] = [], scars: { x: number; z: number; seats: Seats; at: number }[] = [];
   const HEALS = 1400;
@@ -95,24 +92,13 @@ function live(game: Game): Scene {
     for (let i = 3; i < long; i += 6) { const [x, z] = line[i]!, [nx, nz] = line[i + 1]!, a = Math.atan2(nx - x, nz - z) + (i % 12 === 3 ? 1 : -1) * 0.95, far = 0.55 + 0.35 * ((i * 0.618) % 1); add([0, 1, 2, 3, 4].map(k => { const w = a + 0.35 * Math.sin(k * 2.4), d = 0.08 + far * k / 4; return [x + Math.sin(w) * d, z + Math.cos(w) * d] as const; }), i / long, 0.06); }
     sound('crack', { x: path[0]!, z: path[1]! });
   }
-  /** clods: puts a lump of earth on its edge there, this big. */
-  function drawCracks(now: number, clods: (x: number, z: number, size: number, turn: number) => void) {
+  function drawCracks(now: number) {
     cracks = cracks.filter(c => now < c.ends + HEALS);
     for (const c of cracks) {
       // It tears along the ground at once, and gapes when the stones come. In the end the ground closes again.
       const q = clamp((now - c.from) / (c.lands - c.from)), run = out3(clamp(q / 0.45)) * 1.15, gapes = 0.8 + 0.2 * past(clamp((now - c.lands) / 160 + 0.35)), closed = 1 - smooth(clamp((now - c.ends) / HEALS)), many = c.line.length - 1;
       const open = (i: number) => { const t = i / many, along = c.after || t, tip = c.after ? Math.sin(Math.PI * clamp(0.5 + t / 2)) : Math.min(1, (1 - t) * 5 + 0.15) * Math.min(1, t * 8 + 0.4); const g = c.gapes[i]!, swell = g.much * past(clamp((now - g.at) / 170 + 0.55)); return Math.max(0.0001, (c.wide + 0.2 * swell) * tip * (0.75 + 0.25 * Math.sin(i * 2.1)) * clamp((run - along) * 6) * gapes * closed); };
-      const hot = now < c.lands ? q * (0.6 + 0.4 * Math.sin(now * 0.02)) : 1 - clamp((now - c.lands) / 500);
-      if (!turf.ready) {
-        level.split(c.line, open, hot);
-        // Lumps of earth lie along it, and more of them where a stone came up.
-        c.line.forEach(([x, z], i) => {
-          const much = c.gapes[i]!.much, next = c.line[Math.min(many, i + 1)]!, last = c.line[Math.max(0, i - 1)]!, a = Math.atan2(next[0] - last[0], next[1] - last[1]), w = open(i);
-          for (const side of [-1, 1]) { const luck = lump(x * 9 + side, z * 9); if (luck < 0.7 - 0.12 * much || w < 0.03) continue; const d = side * (w + 0.06 + 0.1 * luck); clods(x + Math.cos(a) * d, z - Math.sin(a) * d, (0.02 + 0.07 * luck + 0.03 * much) * clamp(w / 0.1), i + side); }
-        });
-        continue;
-      }
-      turf.split(c.line, open, { lift: (c.after ? 0.05 : 0.15) * closed, raised: i => { const g = c.gapes[i]!; return 1 + g.much * (0.9 * clamp((now - g.at) / 560 + 1) ** 1.6 + (now > g.at ? 0.5 : 0)); }, hot }, c.seats);
+      turf.split(c.line, open, { lift: (c.after ? 0.05 : 0.15) * closed, raised: i => { const g = c.gapes[i]!; return 1 + g.much * (0.9 * clamp((now - g.at) / 560 + 1) ** 1.6 + (now > g.at ? 0.5 : 0)); }, hot: now < c.lands ? q * (0.6 + 0.4 * Math.sin(now * 0.02)) : 1 - clamp((now - c.lands) / 500) }, c.seats);
     }
   }
   /** Where a stone comes up: the turf swells and tears first, and then lies in clods around it. */
@@ -158,17 +144,33 @@ function live(game: Game): Scene {
     });
   }
 
-  // What a bite of the Fleecer can reach: a wedge of ground in front of it. It fills up, and it stitches when that is full.
-  const jaws = new Map<number, StripMesh>();
+  // What a bite of the Fleecer can reach: a wedge of ground in front of it, in the colors of the strips that others leap along. It fills up, and the wolf bites when it is full.
+  const jaws = new Map<number, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>();
+  const MOST = 5;
+  function wedge() {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(MOST * 2 + 0.2, MOST + 0.2).rotateX(-Math.PI / 2).translate(0, 0, MOST / 2), new THREE.ShaderMaterial({
+      transparent: true, ...ON_GROUND, side: THREE.DoubleSide, uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uFar: { value: 1.9 }, uArc: { value: 0.8 } },
+      vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+      fragmentShader: `varying vec2 vP; uniform float uFill, uShow, uFar, uArc;
+void main() { float r = length(vP), a = uArc - abs(atan(vP.x, vP.y)), d = min(uFar - r, r*sin(clamp(a, -1.57, 1.57))), w = fwidth(r);
+  float inside = smoothstep(-w, w, d), edge = inside*(1. - smoothstep(.05 - w, .05 + w, d)), full = step(r, uFill*uFar);
+  gl_FragColor = vec4(mix(vec3(.87, .12, .07), vec3(.35, .03, .06), edge), inside*uShow*max(edge*.9, mix(.3, .62, full)));
+  #include <colorspace_fragment>
+}`,
+    }));
+    m.renderOrder = 3; m.frustumCulled = false;
+    return m;
+  }
   function jaw(imp: SeenImp) {
     const F = huntNow(), { bite } = F; let m = jaws.get(imp.id);
     if (!m) {
-      m = stripMesh(); m.visible = true; group.add(m); jaws.set(imp.id, m);
+      m = wedge(); group.add(m); jaws.set(imp.id, m);
     }
-    const n = biteOf(imp), warns = bite.warns[n]!, winds = imp.state === 'snarl', far = bite.shows * (n === 2 ? F.last ?? 1 : 1) * (kindOf(imp).power?.reach ?? 1);
+    const n = biteOf(imp), warns = bite.warns[n]!, winds = imp.state === 'snarl', u = m.material.uniforms;
     // It stays where it was when the wolf stopped turning.
+    u.uFar!.value = Math.min(MOST, bite.shows * (n === 2 ? F.last ?? 1 : 1) * (kindOf(imp).power?.reach ?? 1)); u.uArc!.value = bite.arc;
     if (winds) { m.position.set(imp.x, 0.05 + aboveYou(imp.x, imp.z), imp.z); m.rotation.y = imp.facing; }
-    stretch(m, far, 0, winds ? clamp(imp.t / warns) : 1, winds ? clamp(imp.t / 90) : 1 - clamp((imp.t - 60) / 140), { look: REMADE.on ? 'knit' : 'claw', arc: bite.arc, side: n % 2 ? -1 : 1, age: imp.t / 1000 });
+    u.uFill!.value = winds ? clamp(imp.t / warns) : 1; u.uShow!.value = winds ? clamp(imp.t / 90) : 1 - clamp((imp.t - 60) / 140);
   }
 
   // The way of a blast: five fine lines, as music is written on, which fill up. They turn with the Oompaw, and off a wall. The part behind the wall is paler.
@@ -191,7 +193,7 @@ function live(game: Game): Scene {
     const s = staves.get(imp.id) ?? stave(imp.id), { warns, lock } = hornNow().blast, wind = imp.state === 'wind';
     if (wind && imp.t < warns - lock - 150) s.way = null;
     // Until the server says which way it is, it goes where the horn points now.
-    const way = s.way ?? blastWay(game.land, [...stones.values()].filter(o => now >= o.rises), hornOf(imp), imp.facing, hornNow().further), long = longOf(way);
+    const way = s.way ?? blastWay(game.land, [...stones.values()].filter(o => now >= o.rises), hornOf(imp), imp.facing), long = longOf(way);
     let done = 0;
     s.legs.forEach(({ group: leg, fill }, i) => {
       const a = way[i], b = way[i + 1], far = a && b ? Math.hypot(b.x - a.x, b.z - a.z) : 0;
@@ -265,7 +267,7 @@ function live(game: Game): Scene {
   const hitBy = (by: number, at: { x: number; z: number }) => { const who = game.people.get(by)?.shown ?? game.position; fight.struck(by, at.x, at.z, Math.atan2(at.x - who.x, at.z - who.z), false, fight.isHeavy(by)); };
 
   return {
-    group, first: () => [stripMesh()],
+    group, first: () => [wedge()],
     welcome() { stones.clear(); later.length = 0; rings = []; effects?.clear(); coats.clear(); bits = []; crumbs = []; heals = []; cracks = []; scars = []; tunnels.clear(); puffing.clear(); },
     news(message) {
       const m = message as CragNews, now = performance.now();
@@ -295,17 +297,17 @@ function live(game: Game): Scene {
       if (turf.ready) {
         for (const imp of fight.imps.values()) if (imp.kind === 'moletain') dig(imp, now, seconds);
         for (const id of tunnels.keys()) if (!fight.imps.has(id)) tunnels.delete(id);
+        drawCracks(now);
         scars = scars.filter(s => now - s.at < HEALS);
         for (const s of scars) drawPit(s.x, s.z, 0, 1, 1 - smooth((now - s.at) / HEALS), s.seats);
       }
-      level.begin(); drawCracks(now, (x, z, size, a) => loose.push(matrix(x, size * 0.25, z, [0, a * 2, 0], size, size * 0.6))); level.end();
       for (const s of stones.values()) {
         const to = s.rises - now;
         if (to > 0) {
           // The ground swells and crumbs of it hop higher and higher where one is about to come up.
           const near = clamp(1 - to / 560);
           if (turf.ready && !s.cracked) drawPit(s.x, s.z, near, 0, 1, s.seats);
-          if (turf.ready || !s.cracked) for (let i = 0; i < 5; i++) { const a = i * 1.257 + s.seed, hop = Math.abs(Math.sin(now * 0.016 + i * 1.7)) * 0.4 * near ** 2; loose.push(matrix(s.x + Math.sin(a) * 0.27, 0.05 + 0.25 * near ** 2 + hop, s.z + Math.cos(a) * 0.27, [now * 0.004 * near + i, a, 0], (0.05 + 0.07 * ((i * 0.618) % 1)) * smooth(clamp(near * 2)) + 0.001)); }
+          for (let i = 0; i < 5; i++) { const a = i * 1.257 + s.seed, hop = Math.abs(Math.sin(now * 0.016 + i * 1.7)) * 0.4 * near ** 2; loose.push(matrix(s.x + Math.sin(a) * 0.27, 0.05 + 0.25 * near ** 2 + hop, s.z + Math.cos(a) * 0.27, [now * 0.004 * near + i, a, 0], (0.05 + 0.07 * ((i * 0.618) % 1)) * smooth(clamp(near * 2)) + 0.001)); }
           continue;
         }
         if (!s.told) { s.told = true; sound('rise', s); burst(crumbs, s.x, 0.2, s.z, 11, 3, 0.1, 560); }

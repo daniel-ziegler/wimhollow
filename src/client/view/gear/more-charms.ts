@@ -60,17 +60,6 @@ export const pocketWatch = () => one(
   disc(0.2, 0.07, GOLD, [0, 0.21, 0]), disc(0.16, 0.012, CREAM, [0, 0.21, 0.038]), round(new THREE.TorusGeometry(0.18, 0.02, 8, 36), GOLD, [0, 0.21, 0.036]),
   ...Array.from({ length: 12 }, (_, i) => { const a = i / 12 * TAU; return bare(round(ball(8, 6), DARK, [Math.sin(a) * 0.135, 0.21 + Math.cos(a) * 0.135, 0.046], O, i % 3 ? 0.006 : 0.011)); }),
   stick([[0, 0.21, 0.052], [0, 0.31, 0.052]], 0.008, RED), stick([[0, 0.21, 0.052], [0.065, 0.25, 0.052]], 0.01, RED), ...flat(0, 0.155, 0.046, 0.05, 0.034), round(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 14), GOLD, [0, 0.425, 0]), charmRing(0.49, 0, 0, 0.05));
-export const hourglass = () => one(
-  ...[0.035, 0.425].map(y => disc2(0.15, 0.05, WOOD, y)), ...[-1, 1].flatMap(s => [stick([[s * 0.125, 0.05, 0], [s * 0.125, 0.41, 0]], 0.016, GOLD)]),
-  round(new THREE.LatheGeometry([[0.002, 0.06], [0.1, 0.065], [0.105, 0.12], [0.07, 0.185], [0.018, 0.23], [0.07, 0.275], [0.105, 0.34], [0.1, 0.395], [0.002, 0.4]].map(([x, y]) => new THREE.Vector2(x, y)), 26), WING),
-  round(new THREE.ConeGeometry(0.108, 0.075, 24), GOLD, [0, 0.1, 0]), round(new THREE.CylinderGeometry(0.109, 0.075, 0.055, 24), GOLD, [0, 0.312, 0]), ...flat(0, 0.36, 0.102, 0.045, 0.034), charmRing(0.49, 0, 0, 0.045));
-export const cuckooClock = () => {
-  const head: Egg = { at: [0, 0.335, 0.13], size: [0.06, 0.056, 0.055] };
-  return one(box(0.3, 0.3, 0.14, WOOD, [0, 0.24, 0]), ...[-1, 1].map(s => round(new THREE.BoxGeometry(0.28, 0.045, 0.2, 4, 2, 2), RED, [s * 0.1, 0.435, 0], [0, 0, -s * 0.62])),
-    disc(0.095, 0.02, CREAM, [0, 0.175, 0.075]), round(new THREE.TorusGeometry(0.095, 0.013, 8, 30), GOLD, [0, 0.175, 0.082]), stick([[0, 0.175, 0.095], [0, 0.235, 0.095]], 0.009, DARK), stick([[0, 0.175, 0.095], [0.045, 0.155, 0.095]], 0.009, DARK),
-    disc(0.07, 0.012, DARK, [0, 0.335, 0.072]), round(ball(18, 12), TEAL, head.at, O, head.size), ...face(head, 0.026, 0.008, 0.024), round(new THREE.ConeGeometry(0.016, 0.05, 10).rotateX(Math.PI / 2), GOLD, [0, 0.322, 0.2]),
-    ...[-1, 1].flatMap(s => [stick([[s * 0.08, 0.1, 0.02], [s * 0.08, 0.0, 0.02]], 0.007, GOLD), round(ball(12, 10), GOLD, [s * 0.08, -0.02, 0.02], O, [0.024, 0.042, 0.024])]), charmRing(0.56, 0, 0, 0.045));
-};
 export const woodpecker = () => {
   const head: Egg = { at: [0.02, 0.35, 0], size: [0.105, 0.1, 0.095] };
   return one(round(ball(20, 14), CREAM, [0, 0.19, 0], [0, 0, 0.2], [0.11, 0.17, 0.1]), round(ball(20, 14), CREAM, head.at, O, head.size), ...face(head, 0.045, 0.005, 0.04), round(new THREE.ConeGeometry(0.028, 0.17, 12).rotateX(Math.PI / 2), GOLD, [0.02, 0.33, 0.165]),

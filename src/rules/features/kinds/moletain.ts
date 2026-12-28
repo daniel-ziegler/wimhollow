@@ -1,7 +1,6 @@
 // The Moletain: a mole with a small mountain on its back. It digs with only the peak showing, comes up, and slaps the ground:
 // a crack runs out, and stones come up along it and stay. Its hands hurt whoever is right in front. Its back is solid rock, so hit it from the front while it is up. Under the ground nothing hurts it, and it gets a little health back.
 // Breaking a stone right next to it makes it flinch. Hurt badly enough, it also fences people in.
-import { STEP_MS } from '../../config';
 import { CRAGS, raise, stoneAt, takeTurn } from '../crag-stones';
 import type { Loose } from './remade';
 import type { Imp, ImpState } from '../imps';
@@ -11,7 +10,7 @@ import type { Kind, KindStep } from './kind';
 export const DIG = {
   /** It comes up between `near` and `far` from you, once it has dug for `least`. After `most` it comes up right beside you too, so that nobody has to chase it. */
   near: 2.2, far: 5.6, keeps: 3.6, least: 650, most: 1400,
-  emerges: 380, raises: 520, lock: 170, slaps: 380, up: 1900, /** How fast it turns to you while it is tired, in radians a second. */ turns: 1.5, quick: 900, dives: 450,
+  emerges: 380, raises: 520, lock: 170, slaps: 380, up: 1900, quick: 900, dives: 450,
   /** What it gets back each time it is under the ground again: a share of its full health, and a share of what it is missing. One of a higher tier gets back no more than any other. */
   heals: { full: 0.05, missing: 0.05 },
   /** Its hands come down on whoever is right in front of it. `after`: how long into the slap. */
@@ -28,8 +27,6 @@ export const DIG = {
 
 /** Its numbers. What only the new version has can be left out. */
 export type Dig = Loose<typeof DIG> & {
-  /** How fast it digs, and for how long it goes around a stone of its own before it charges anyway. */
-  digs?: number; detours?: number;
   /** What a stone that comes up takes. */
   stone?: number;
   /**
@@ -77,7 +74,7 @@ function slap(D: Dig, imp: Imp, { adventure, who, sees, full, blow, reach, haste
 
 /** How one with these numbers behaves. */
 export function digger(D: Dig) { return (imp: Imp, step: KindStep): boolean => {
-  const { adventure, t, who, set, go, slow, turn, to, far, sees } = step, { memory } = imp, digs = D.digs ?? MOLETAIN.speed;
+  const { adventure, t, who, set, go, slow, turn, to, far, sees } = step, { memory } = imp;
   // crags.ts says so when a stone broke next to it.
   if (memory.shaken) { memory.shaken = 0; if (imp.state !== 'dizzy') { imp.vx = imp.vz = 0; set('dizzy'); return true; } }
   switch (imp.state) {
@@ -87,15 +84,15 @@ export function digger(D: Dig) { return (imp: Imp, step: KindStep): boolean => {
       turn(a, 6);
       if (D.charge && memory.next) {
         // It goes around you first when one of its own stones is right in front of it. After a while it doesn't care.
-        const blocked = t < (D.detours ?? 2200) && [0.8, 1.6].some(d => stoneAt(adventure, { x: imp.x + Math.sin(a) * d, z: imp.z + Math.cos(a) * d }, 0.3));
+        const blocked = t < 2200 && [0.8, 1.6].some(d => stoneAt(adventure, { x: imp.x + Math.sin(a) * d, z: imp.z + Math.cos(a) * d }, 0.3));
         if (t > D.least && !blocked && gap < D.charge.long && sees(who) && takeTurn(adventure, who, imp, D.charge.warns + 900)) { imp.dir = a; set('crouch'); }
-        else go(digs * (gap > D.keeps + 0.5 ? 1 : 0.4), gap > D.keeps + 0.5 ? a : a + (imp.id % 2 ? 1.5 : -1.5));
+        else go(MOLETAIN.speed * (gap > D.keeps + 0.5 ? 1 : 0.4), gap > D.keeps + 0.5 ? a : a + (imp.id % 2 ? 1.5 : -1.5));
         return true;
       }
       if (t > D.least && (gap > D.near || t > D.most) && gap < D.far && sees(who) && !stoneAt(adventure, imp, 0.8) && takeTurn(adventure, who, imp, D.emerges + D.raises + D.row.warns + 700)) { set('emerge'); return true; }
       // It keeps its distance, and digs around stones that are in its way.
       const way = gap > D.keeps + 0.5 ? a : gap < D.keeps - 0.8 ? a + Math.PI : a + (imp.id % 2 ? 1.5 : -1.5);
-      go(digs * (Math.abs(gap - D.keeps) > 0.8 ? 1 : 0.5), way);
+      go(MOLETAIN.speed * (Math.abs(gap - D.keeps) > 0.8 ? 1 : 0.5), way);
       return true;
     }
     case 'crouch': {
@@ -128,7 +125,7 @@ export function digger(D: Dig) { return (imp: Imp, step: KindStep): boolean => {
       if (t >= D.slaps) set('tired');
       return true;
     // It turns to you, but slowly.
-    case 'tired': slow(14); if (who) imp.facing += Math.max(-D.turns * STEP_MS / 1000, Math.min(D.turns * STEP_MS / 1000, wrap(to(who) - imp.facing))); if (t >= (memory.up ?? D.up)) set('dive'); return true;
+    case 'tired': slow(14); if (who) imp.facing += Math.max(-0.075, Math.min(0.075, wrap(to(who) - imp.facing))); if (t >= (memory.up ?? D.up)) set('dive'); return true;
     case 'dizzy': slow(14); if (t >= (memory.stunned || D.dizzy)) { memory.stunned = 0; set('dive'); }; return true;
     case 'dive': slow(14); if (t >= D.dives) { const hp = step.full, plain = Math.min(1, MOLETAIN.hp / hp); imp.hp = Math.min(hp, imp.hp + Math.round((hp * D.heals.full + (hp - imp.hp) * D.heals.missing) * plain)); set('chase'); } return true;
     default: return false;

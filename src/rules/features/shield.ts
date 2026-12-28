@@ -34,13 +34,8 @@ export const givesOf = (item: ItemId): Readonly<Gives> => (SHIELDS as { [I in It
 export function givenBy(worn: Worn): Readonly<Gives> { const slot = shieldSlot(worn), item = slot && worn[slot]; return item ? givesOf(item) : NOTHING; }
 /** What part of each hit armor takes off. Every point makes health last 1% longer against hits, so more of it is always worth the same and nobody ever becomes invulnerable. */
 export const lessBy = (armor: number) => armor / (100 + armor);
-/** A shield that is thrown and comes back. far and wide: in tiles. fast: in tiles a second as it leaves the hand. From there it gets slower all the way, and stands still for a moment only where it turns. gathers: how quickly it picks up speed again on its way back, in tiles a second for each second, and home: the most it gets to. pull: how fast it comes, in tiles a second, once whoever threw it wants to block and pulls it back. back: this part of its damage on the way back. near: so close to the hand it is caught. */
-export const THROW = { far: 5.5, wide: 0.5, fast: 30, home: 26, gathers: 120, pull: 50, back: 0.5, near: 0.55 };
-/** How long it is on its way out, in milliseconds, and how far it is after so many of them. Browser and server both ask these. */
-export const outTime = (far: number) => far * 2 / THROW.fast * 1000;
-export const outWay = (far: number, ms: number) => { const left = far > 0 ? Math.max(0, 1 - ms / outTime(far)) : 0; return far * (1 - left * left); };
-/** How far it has come back so many milliseconds after it turned. */
-export function homeWay(ms: number) { const s = ms / 1000, full = THROW.home / THROW.gathers; return s < full ? THROW.gathers * s * s / 2 : THROW.home * (s - full / 2); }
+/** A shield that is thrown and comes back. far and wide: in tiles. fast and home: in tiles a second, on the way out and on the way back. pull: the same, once whoever threw it wants to block and pulls it back. hangs: how long it stays where it turns, in milliseconds. back: this part of its damage on the way back. near: so close to the hand it is caught. */
+export const THROW = { far: 5.5, wide: 0.5, fast: 17, home: 19, pull: 50, hangs: 70, back: 0.5, near: 0.55 };
 
 /** When the next strike can begin after raising a shield ended one that began at 0. Both sides ask this. */
 export const freeAfter = (contact: number, quick: number) => Math.max(contact / quick + GUARD.soon, GUARD.least);

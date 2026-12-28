@@ -51,6 +51,6 @@ export class GrumpeakFigure extends MoletainFigure { constructor() { super(made 
 export function chargeStrip(imp: SeenImp): Strip | null {
   const { charge } = digNow(), reach = kindOf(imp).power?.reach ?? 1;
   if (!charge || (imp.state !== 'crouch' && imp.state !== 'spring')) return null;
-  const strip = { long: charge.long * reach, wide: charge.wide * reach, look: 'charge' as const };
+  const strip = { long: charge.long * reach, wide: charge.wide * reach };
   return imp.state === 'crouch' ? { ...strip, fill: clamp(imp.t / charge.warns), show: clamp(imp.t / 110), aims: true } : { ...strip, fill: 1, show: 1 - clamp(imp.t / 350), aims: false };
 }

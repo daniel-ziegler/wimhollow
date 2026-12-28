@@ -44,7 +44,7 @@
 #worn .kit .slot > kbd { min-width: max(30 * var(--p), .85rem); height: max(30 * var(--p), .85rem); box-sizing: border-box; border: max(2 * var(--p), 1.5px) solid var(--ink); border-radius: 2rem; background: var(--paper); color: var(--ink); font: 600 max(18 * var(--p), .58rem)/1 Fredoka, sans-serif; }
 #hud#hud #worn .kit .slot:is(.on, .calls) { background: var(--stitch); }
 #worn .kit .on > kbd { background: var(--button); }
-:where(.by-touch) { #worn .kit .slot > kbd { display: none; } }
+@media (pointer: coarse) { #worn .kit .slot > kbd { display: none; } }
 
 /* What was in an empty slot, which a right click brings back. */
 #hud #worn .gear .slot.was { opacity: .8; }

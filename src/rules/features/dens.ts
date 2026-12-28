@@ -12,7 +12,7 @@ import { gardenAt, gardensIn, type Imp, type Imps } from './imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import type { Habit } from './kinds/kind';
 import { roomAt } from './kinds/roomy';
-import { CAMPS, campSize, crewFor, evenOut } from './camps';
+import { CAMPS, campSize, crewFor } from './camps';
 import { mistAt } from './mist';
 import { LIVES, peakAt, PEAKS, placeOf } from './area-mix';
 import { dangerOf, ranksFor } from './tier-spread';
@@ -307,9 +307,8 @@ export class Dens {
       else if (night !== null && !extra.length && !(calm && den === this.first)) this.fill(den, night, people);
       if (here.length > extra.length) continue;
       if (near > DENS.wakes || near < DENS.people) continue;
-      const fresh = now >= den.due;
-      if (fresh) den.left = this.size(den); else if (!den.left) continue;
-      if (!this.settle(den, fresh)) den.due = now + 10_000;
+      if (now >= den.due) den.left = this.size(den); else if (!den.left) continue;
+      if (!this.settle(den)) den.due = now + 10_000;
     }
   }
 
@@ -338,8 +337,7 @@ export class Dens {
     den.more = grown;
   }
 
-  /** fresh: whether all of them come, and not only those who were left. */
-  private settle(den: Den, fresh: boolean): boolean {
+  private settle(den: Den): boolean {
     const { adventure } = this, { random } = { random: () => adventure.random() };
     let at: Spot | null = den.used ? null : den;
     for (let i = 0; i < 12; i++) {
@@ -349,9 +347,7 @@ export class Dens {
     }
     if (!at) return false;
     // The first imps that people ever meet are always plain ones.
-    const turn = random() * Math.PI * 2, r = den.left > 1 ? den.crew ? CAMPS.beside : DENS.beside : 0, rolled = den === this.first ? [] : ranksFor(adventure, den, this.fromStart(den), den.left);
-    const ranks = den.crew && fresh ? evenOut(den.crew[0]!, rolled, !!den.group) : rolled;
-    if (den.crew && fresh) den.left = ranks.length;
+    const turn = random() * Math.PI * 2, r = den.left > 1 ? den.crew ? CAMPS.beside : DENS.beside : 0, ranks = den === this.first ? [] : ranksFor(adventure, den, this.fromStart(den), den.left);
     let grown = 0;
     for (let i = 0; i < den.left; i++) {
       const angle = turn + (i / den.left) * Math.PI * 2, x = at.x + Math.sin(angle) * r, z = at.z + Math.cos(angle) * r;

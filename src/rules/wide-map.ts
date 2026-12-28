@@ -149,10 +149,10 @@ export interface Region {
 }
 export const REGIONS: readonly Region[] = [
   { id: 'camp', name: 'The Imp Camp', line: 'Imps live here, and they guard a chest.', x: 183, z: 86, radius: 15, kind: 'imp', apart: 8, group: [1, 2, 1], open: 12 },
-  { id: 'down', name: 'Thistle Down', line: 'Thistle cubs everywhere.', x: 106, z: 200, radius: 18, kind: 'cub', apart: 8, group: [2, 2], open: 13 },
+  { id: 'down', name: 'Thistle Down', line: 'Thistlurks everywhere.', x: 106, z: 200, radius: 18, kind: 'cub', apart: 8, group: [2, 2], open: 13 },
   { id: 'honey', name: 'Honeywood', line: 'Mind the honey.', x: 247, z: 126, radius: 17, kind: 'hive', apart: 9, group: [3, 1], open: 9 },
   { id: 'camp2', name: 'The Far Camp', line: 'Imps live here too, and they guard a chest.', x: 356, z: 128, radius: 14, kind: 'imp', apart: 7, group: [0, 2, 1], open: 11 },
-  { id: 'down2', name: 'The South Down', line: 'Thistlurks everywhere.', x: 160, z: 358, radius: 18, kind: 'thistlurk', apart: 8, group: [1, 2], open: 13 },
+  { id: 'down2', name: 'The South Down', line: 'Thistlurks everywhere.', x: 160, z: 358, radius: 18, kind: 'cub', apart: 8, group: [1, 2], open: 13 },
   { id: 'caps', name: 'The Cap Stacks', line: 'Totters stand in rows here.', x: 304, z: 188, radius: 16, kind: 'totter', apart: 9.5, group: [3, 1], open: 0 },
   { id: 'spin', name: 'The Spinning Floor', line: 'Whirls come in packs here.', x: 228, z: 262, radius: 18, kind: 'whirl', apart: 10.5, group: [1, 2, 1], open: 0 },
   { id: 'bells', name: 'The Bell Marsh', line: 'Hold your breath.', x: 318, z: 268, radius: 18, kind: 'bellstilt', apart: 12, group: [1], open: 0 },

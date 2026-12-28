@@ -18,12 +18,12 @@
 /* Beside an open window instead of over it. */
 body:has(:is(#bag, #bench, #wares, #map.big, #menu):not([hidden])) #note.aside { left: auto; right: max(.6rem, env(safe-area-inset-right)); top: auto; bottom: max(.6rem, env(safe-area-inset-bottom)); transform: none; width: min(15rem, calc(100vw - 1.2rem)); }
 #note.aside img { display: none; }
-:where(:root:not(.by-touch)) { #note.aside .quiet:not([aria-pressed]) { display: none; } }
+@media (pointer: fine) { #note.aside .quiet:not([aria-pressed]) { display: none; } }
 #note.aside textarea { min-height: 0; height: 3.5rem; padding: .3rem .6rem; font-size: .92rem; line-height: 1.35; }
 #note.aside textarea:focus { height: 7rem; }
 #note.aside .answers p { flex-basis: 8rem; line-height: 1.3; }
 #note.aside button { min-height: 2.1rem; padding: .2rem .8rem; font-size: .85rem; }
-:where(.by-touch) { #note.aside button { min-height: 2.75rem; } }
+@media (pointer: coarse) { #note.aside button { min-height: 2.75rem; } }
 #note .lock { display: contents; }
 #note input { font-size: .9rem; }
 @media (max-width: 480px), (max-height: 480px) { #note { bottom: auto; top: max(.6rem, env(safe-area-inset-top)); } #note img { width: 5rem; } #note .answers p { flex-basis: 100%; } }
@@ -75,9 +75,9 @@ body:has(:is(#bag, #bench, #wares, #map.big, #menu):not([hidden])) #note.aside {
 @media (max-width: 1250px) { #write-note { bottom: max(8.6rem, calc(env(safe-area-inset-bottom) + 8.3rem)); } }
 /* It stands under the left side of the pages for trying things, not on it. */
 @media (min-width: 741px) and (max-width: 1250px) { #side .feel-side.left { max-height: calc(100dvh - 17.8rem); } }
-:where(.by-touch) { #write-note { width: 2.5rem; height: 2.5rem; } #write-note kbd { display: none; } }
+@media (pointer: coarse) { #write-note { width: 2.5rem; height: 2.5rem; } }
 /* On a phone an open bag or workbench fills the screen. The button then sits in the corner of its frame, where it covers no words, and a finger can still hit it beside its edge. */
-@media (max-width: 520px), (max-height: 500px) { :where(.by-touch) {
+@media (pointer: coarse) and (max-width: 520px), (pointer: coarse) and (max-height: 500px) {
   body:has(:is(#bag, #bench):not([hidden])) #write-note { left: max(.15rem, env(safe-area-inset-left)); bottom: max(.15rem, env(safe-area-inset-bottom)); width: 2rem; min-height: 2rem; height: 2rem; opacity: 1; }
   body:has(:is(#bag, #bench):not([hidden])) #write-note::after { content: ""; position: absolute; inset: -.5rem -.5rem -.2rem -.2rem; }
-} }
+}

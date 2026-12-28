@@ -27,7 +27,7 @@ const blossom = (at: Three, size: number, turn: Three, petals: Tones = PALE, eye
 const starMark = (at: Three, a: number, dip: number, size: number, tones: Tones) => put(mark(V(0, 0, 0.012), many(10, i => { const b = i * TAU / 10, k = i % 2 ? size * 0.45 : size; return V(Math.sin(b) * k, Math.cos(b) * k, 0); }), V(0, 0, 1), tones), at, [-dip, a, 0]);
 /** A stem that rolls up at its end, like a young fern. */
 const fiddle = (at: Three, a: number, lean: number, tall: number, roll: number, tones: Tones, thick = 0.013) => put(stem([[0, 0, 0], [0, tall * 0.5, -0.01], ...many(13, i => { const b = Math.PI - i * 0.62, k = roll * (1 - i * 0.06); return [0, tall + Math.sin(b) * k, roll + Math.cos(b) * k] as Three; })], thick, thick * 0.8, tones, 20, 5), at, [lean, a, 0]);
-const PLUM: Tones = [0x271a4a, 0x573b92, 0xa58ad8], WINE: Tones = [0x7a2a48, 0xb8486a, 0xe08a96];
+const PLUM: Tones = [0x17123c, 0x3a3282, 0x7f7ad0], WINE: Tones = [0x7a2a48, 0xb8486a, 0xe08a96];
 const feather = (at: Three, a: number, lean: number, long: number, tones: Tones) => put(join([stem([[0, 0, 0], [0, long * 0.75, 0]], 0.009, 0.006, STALK, 3, 5), blade([0, long * 0.66, 0], 0, 0.1, long * 0.5, long * 0.27, tones),
   ...[0.3, 0.58].flatMap(y => [-1, 1].map(s => fine(put(soft(petal({ long: long * 0.46, wide: long * 0.25, thick: 0.012, bend: 0.3, rows: 5 }), tones, veined), [0, y * long, 0], [0.12, 0, -s * 1.05]), 0.8)))]), at, [lean, a, 0]);
 /** Umbrellas of berries all the way up a slender small tree: where each is, and how wide. */
@@ -56,10 +56,10 @@ const lanterns = (ripe: boolean): Shape => { const size = ripe ? 1 : 0.74, hang 
   return { solid: put(join([...HOOKS.map((h, i) => stem(h, i ? 0.022 : 0.036, i ? 0.016 : 0.024, STALK, 16, 8)), ...hang.flatMap(([p, r]) => many(5, i => blade([p[0], p[1] + 0.02, p[2]], i * TAU / 5, 1.75, r * 0.9, r * 0.6, LIGHT, { bend: 0.3 }))),
       ...[[-0.27, 0.45, 2.6], [-0.27, 0.82, 3.9], [-0.05, 1.2, 4.6], [-0.2, 0.22, 1.9]].map(([x, y, a], i) => blade([x!, y!, -0.06], a!, 1.05, 0.26, 0.25, i % 2 ? GREEN : LIGHT, { lobes: 2.2, belly: 0.5, tip: 0.8, rows: 12, sides: 8 })), curl([-0.02, 1.2, 0.08], 0.2, 0.2), ...(ripe ? [] : [blossom([0.2, 0.2, 0.2], 0.13, [0.5, 0, 0], [0x8b78d8, 0xc9b8f6, 0xf4ecff])]), ...(ripe ? [] : [stem([[0.02, 0, 0], [0.16, 0.1, 0.12], [0.2, 0.2, 0.2]], 0.014, 0.011, STALK)])]), [0, 0, 0], [0, 0, 0], size),
     glow: put(join(hang.map(([p, r, lean]) => lantern(r, p, lean))), [0, 0, 0], [0, 0, 0], size) }; };
-/** An acorn squash: wide, with deep ribs down to a point, deep green with a golden patch where it lay in the sun, and a small scaly cap like an acorn's. */
-const NUT: Tones = [0x1f5146, 0x3f8a55, 0x9cc470], CAP: Tones = [0x5e3a34, 0x9a6448, 0xc89468], SUNNY = new THREE.Color(0xffa63c);
+/** An acorn squash: wide, with deep ribs down to a point, orange all around, with green that runs down from the top in the grooves, and a small scaly cap like an acorn's. */
+const NUT: Tones = [0xb0502c, 0xf59236, 0xffcb74], CAP: Tones = [0x5e3a34, 0x9a6448, 0xc89468], VERDANT = new THREE.Color(0x3f8a55);
 const acorn = (r: number, at: Three, turn: Three, tones = NUT) => { const rib = (a: number) => Math.abs(Math.sin(a * 4)) ** 0.55; return put(join([
-  soft(rings(26, 72, (t, a) => { const e = t * Math.PI, w = Math.sin(e) ** 0.74 * (0.72 + 0.3 * t) * (0.72 + 0.28 * rib(a)); return V(Math.cos(a) * w, -Math.cos(e) * 0.84 - 0.3 * Math.max(0, 1 - t * 4) ** 1.5, Math.sin(a) * w); }, (t, a) => V(a, t, 0)), tones, c => { const k = rib(c.l.x); times(c, 0.72 + 0.3 * k); if (tones === NUT) toward(c, SUNNY, Math.max(0, Math.min(1, 1.5 * Math.max(0, Math.sin(c.l.x)) - 0.1 - Math.abs(c.l.y - 0.42) * 1.6)) * (0.45 + 0.5 * k)); }),
+  soft(rings(26, 72, (t, a) => { const e = t * Math.PI, w = Math.sin(e) ** 0.74 * (0.72 + 0.3 * t) * (0.72 + 0.28 * rib(a)); return V(Math.cos(a) * w, -Math.cos(e) * 0.84 - 0.3 * Math.max(0, 1 - t * 4) ** 1.5, Math.sin(a) * w); }, (t, a) => V(a, t, 0)), tones, c => { const k = rib(c.l.x); times(c, 0.72 + 0.3 * k); if (tones === NUT) toward(c, VERDANT, Math.max(0, Math.min(0.9, (c.l.y - 0.42 - 0.3 * k) * 4))); }),
   ...many(2, row => many(9 - row * 3, i => { const a = (i + row % 2 / 2) * TAU / (9 - row * 3), e = 0.5 - row * 0.26; return fine(ball([Math.sin(a) * Math.sin(e) * 0.82, 0.03 + Math.cos(e) * 0.88, Math.cos(a) * Math.sin(e) * 0.82], [0.17, 0.08, 0.16], CAP, [e, a, 0], undefined, 7, 5), 0.6); })).flat(), ball([0, 0.79, 0], [0.4, 0.13, 0.4], CAP, [0, 0, 0], undefined, 14, 6),
   stem([[0, 0.85, 0], [0.03, 1.08, 0], [0.17, 1.22, 0.03]], 0.1, 0.075, STALK, 5, 7)]), at, turn, r); };
 /** A squash like a mushroom: a wide freckled cap on a pale, ribbed bulb. */
@@ -127,10 +127,12 @@ const heartRoot = () => { const g = new THREE.SphereGeometry(1, 22, 16), p = g.g
 const beets = (up: number, r: number, tall: number): Shape => ({ solid: join(BEETS.flatMap(([x, z, k], n) => [put(heartRoot(), [x, up * k, z], [-0.3, (n - 1) * 0.12, (n - 1) * 0.12], r * k), ball([x, 0, z], [r * k * 1.05, 0.03, r * k], EARTH),
   ...many(n ? 3 : 7, i => beetLeaf([x, up * k + r * k * 0.55, z - r * k * 0.1], i * TAU / (n ? 3 : 7) + n * 0.8 + 0.45, n ? 0.4 : 0.2 + 0.35 * (i % 2), tall * (n ? 0.5 : 1 - 0.22 * (i % 2)), i % 2 ? SAGE : TONES.teal))])) });
 const ROSE: Tones = [0xa8406e, 0xf08cae, 0xffc8d6];
-/** A round truffle whose skin folds round and round like a rose that is still half closed. */
-const roseBall = () => { const deep = new THREE.Color(0x9c3a68), pale = new THREE.Color(0xffe9e2);
-  const fold = (t: number, a: number) => { const f = (1 - t) * 4.2 + a / TAU + 0.13 * Math.sin(a * 3 + (1 - t) * 5); return f - Math.floor(f); };
-  return put(soft(rings(44, 38, (t, a) => { const e = t * Math.PI, k = 0.86 + 0.2 * fold(t, a) ** 1.4 * Math.min(1, t * 3) * Math.min(1, (1 - t) * 9); return V(Math.sin(e) * Math.cos(a) * k, -Math.cos(e) * k * 0.92, Math.sin(e) * Math.sin(a) * k); }, (t, a) => V(a, t, 0)), ROSE, c => { const f = fold(c.l.y, c.l.x); toward(c, deep, 0.6 * Math.max(0, 1 - f * 3.2)); toward(c, pale, 0.85 * Math.max(0, (f - 0.72) / 0.28)); }), [0, 0.24, 0], [0.5, 0, -0.12], 0.27); };
+/** A round truffle wrapped in thick, soft petals like a rose. open: from 0, a bud, to 1, with a ring of petals that lie around it. Everything is round and plain, because a pattern on it looked like corners. */
+const FRILL: Tones = [0xb4487a, 0xee86ac, 0xffc2d4], OUTER: Tones = [0xc7648c, 0xf9b3c8, 0xffe6ea];
+const roseBall = (open = 0) => { const ringOf = (n: number, far: number, high: number, lean: number, size: Three, tones: Tones, from: number) => many(n, i => { const a = from + i * TAU / n; return ball([Math.sin(a) * far, high, Math.cos(a) * far], size, tones, [lean, a, 0], undefined, 24, 16); });
+  // The turns above are first around the middle, then outward, so each petal faces away from it.
+  return join([ball([0, 0.26, 0], [0.13, 0.16, 0.13], ROSE, [0, 0, 0], undefined, 24, 16), ...ringOf(3, 0.085, 0.25, 0.16, [0.135, 0.17, 0.055], FRILL, 0.5), ...ringOf(5, 0.165, 0.2, 0.3 + 0.12 * open, [0.15, 0.175, 0.055], FRILL, 0.2),
+    ...(open > 0.3 ? ringOf(6, 0.27, 0.135, 0.85, [0.165, 0.175, 0.05], OUTER, 0.5) : []), ...(open > 0.7 ? ringOf(7, 0.37, 0.07, 1.25, [0.17, 0.17, 0.045], OUTER, 0.1) : [])]); };
 const MOONY: Tones = [0x9a90c4, 0xe8ecf8, 0xffffff], CRATER = new THREE.Color(0xa7b4dc);
 const PITS = [[0.35, 0.45, 0.8, 0.27], [-0.5, 0.25, 0.8, 0.2], [0.05, -0.1, 1, 0.17], [-0.2, 0.85, 0.45, 0.22], [0.75, 0.0, 0.6, 0.18], [0.5, 0.85, -0.1, 0.2], [-0.85, 0.5, 0.1, 0.24], [-0.65, -0.2, 0.7, 0.13]].map(([x, y, z, r]) => ({ way: V(x!, y!, z!).normalize(), r: r! }));
 /** A round, pale truffle with craters, like a small full moon. */
@@ -141,11 +143,8 @@ const MOSS: Tones = [0x3f6f8c, 0x86c2c4, 0xcdeee0];
 const moss = () => [...mound(), ...([[0.17, 0.12, 0.13], [-0.18, 0.08, 0.14], [0, -0.17, 0.13], [-0.05, 0.22, 0.11], [0.26, -0.08, 0.1], [-0.27, -0.1, 0.1]] as const).map(([x, z, r]) => ball([x, 0.03, z], [r, r * 0.62, r], MOSS, [0, 0, 0], undefined, 10, 7))];
 /** On long stems, one cap above the other. */
 const caps = (size: number) => (): Shape => { const { solid, glow } = glowcaps(TALL_CLUMP); return { solid: join([...moss(), put(solid, [0, 0.02, 0], [0, 0, 0], size)]), glow: put(glow, [0, 0.02, 0], [0, 0, 0], size) }; };
-/** One big truffle in the middle of a rose that opens on the ground, wider and wider: three rings of petals, how many, how far out they lean and how long. Two buds are beside it. */
-const FRILL: Tones = [0x9c3a68, 0xe886aa, 0xffd3dc], OUTER: Tones = [0xb8567c, 0xf6b4c6, 0xffeceb];
-const PETALS = [[5, 0.5, 0.36, 0.34], [7, 0.95, 0.42, 0.33], [8, 1.35, 0.46, 0.32]] as const;
-const rose = (at: Three, size: number, open: number, turn: number) => put(join([put(roseBall(), [0, 0.03, 0], [0.25, 0, 0], 0.88),
-  ...PETALS.slice(0, open > 0.5 ? 3 : 2).flatMap(([n, lean, long, wide], row) => many(n, i => blade([0, 0.015, 0], (i + row * 0.5) * TAU / n, lean * (0.45 + 0.55 * open), long, wide, row === 2 ? OUTER : FRILL, { belly: 0.72, tip: 0.45, bend: 0.45 - 0.9 * open * (row / 2), cup: 0.3, rows: 7, sides: 8 })))]), at, [0, turn, 0], size);
+/** One big rose truffle, and two buds beside it when it is bigger. */
+const rose = (at: Three, size: number, open: number, turn: number) => put(roseBall(open), at, [0.12, turn, 0], size);
 const roses = (size: number, open: number) => (): Shape => ({ solid: join([...mound(), ...([[0.3, 0.12, 0.09], [-0.32, 0.02, 0.09], [0.06, -0.3, 0.1]] as const).map(([x, z, r]) => ball([x, 0.02, z], [r, r * 0.6, r], MOSS)),
   rose([0, 0.03, -0.04], size, open, 0.2), ...(open > 0.2 ? [rose([-0.27, 0.01, 0.27], size * 0.36, open * 0.4, 1), rose([0.31, 0.01, 0.24], size * 0.3, open * 0.3, 2)] : [])]) });
 /** In a crescent that is open toward the front, biggest at the back and smaller toward both ends, like the moon through a month: how far around, and how big. */
@@ -154,6 +153,15 @@ const moons = (size: number) => (): Shape => ({ solid: join([...mound(), ...([[0
   glow: join(CRESCENT.map(([a, k]) => put(moonBall(), [Math.sin(a) * 0.32, -0.04 * k * size, Math.cos(a) * 0.26 + 0.02], [0, a * 0.4, 0], k * size))) });
 
 type Grown = readonly [sprout: () => Shape, before: () => Shape, ripe: () => Shape];
+const WOOLLY: Tones = [0x7f93a0, 0xb9cbc0, 0xe6f0dc], SNOWY: Tones = [0xb7b9d4, 0xf3f1f6, 0xffffff], SLATE: Tones = [0x5f5f80, 0x9a9cb8, 0xc9cde0];
+const rocks = (k: number) => [ball([-0.17, 0.03, -0.08], [0.15 * k, 0.12 * k, 0.12 * k], SLATE, [0, 0.4, 0.1], undefined, 7, 5), ball([0.19, 0.02, -0.12], [0.1 * k, 0.08 * k, 0.09 * k], SLATE, [0, 1.4, 0], undefined, 7, 5)];
+/** A white star with a yellow middle that looks up and to the front. */
+const edelStar = (at: Three, size: number, a: number) => put(join([...many(7, i => fine(soft(put(petal({ long: 1, wide: 0.42, thick: 0.08, bend: 0.2, belly: 0.4, tip: 1.6, rows: 5, sides: 5 }).rotateX(1.35), [0, 0, 0], [0, i * TAU / 7, 0]), SNOWY, veined), 0.7)),
+  ...many(6, i => fine(soft(put(petal({ long: 0.62, wide: 0.34, thick: 0.08, bend: 0.1, rows: 4, sides: 5 }).rotateX(1.15), [0, 0.05, 0], [0, (i + 0.5) * TAU / 6, 0]), SNOWY), 0.7)), ...many(6, i => { const b = i * TAU / 5, r = i === 5 ? 0 : 0.17; return fine(ball([Math.sin(b) * r, 0.16, Math.cos(b) * r], 0.11, GOLD, [0, 0, 0], undefined, 7, 5), 0.6); })]), at, [0.65, a, 0], size);
+const EDEL = [[0, 0.62, 0.02, 0.23], [0.24, 0.44, 0.1, 0.19], [-0.24, 0.48, 0.08, 0.2], [0.08, 0.3, 0.27, 0.17], [-0.13, 0.27, 0.25, 0.15]] as const;
+const stars = (ripe: boolean): Shape => ({ solid: join([...mound(), ...rocks(1), ...many(9, i => blade([0, 0.03, 0.03], i * TAU / 9, 1.0, 0.24, 0.06, i % 2 ? WOOLLY : SAGE)),
+  ...EDEL.flatMap(([x, y, z, size], i) => { const h = ripe ? y : y * 0.68; return [stem([[x * 0.2, 0, z * 0.3], [x * 0.7, h * 0.55, z * 0.7], [x, h, z]], 0.016, 0.012, WOOLLY, 5), blade([x * 0.6, h * 0.45, z * 0.6], i * 2.4, 0.8, 0.12, 0.04, WOOLLY), ripe ? edelStar([x, h, z], size, i * 0.25 - 0.3) : ball([x, h + 0.02, z], [0.045, 0.06, 0.045], SNOWY)]; })]) });
+
 export const FARM_PLANTS = {
   // A bare twig with a tuft on top.
   elderberry: [() => ({ solid: join([...mound(), stem([[0, 0, 0], [0.05, 0.16, 0], [-0.02, 0.34, 0]], 0.03, 0.018, TONES.bark), ...many(5, i => feather([-0.02, 0.33, 0], i * TAU / 5 + 0.4, 0.95, 0.25, i % 2 ? GREEN : LIGHT))]) }), () => elder(false), () => elder(true)],
@@ -170,8 +178,10 @@ export const FARM_PLANTS = {
   button_squash: [() => ({ solid: join([...mound(), stem([[0, 0, 0], [0.03, 0.14, 0], [0, 0.27, 0]], 0.024, 0.017, STALK), ...many(3, i => blade([0, 0.26, 0], i * TAU / 3 + 0.8, 1.45, 0.19, 0.24, HOLLOW_LEAVES[i % 2]!, { belly: 0.55, tip: 0.6 })), blade([0, 0.1, 0], 2.0, 1.0, 0.13, 0.12, SAGE)]) }), () => buttons(false), () => buttons(true)],
   heartbeet: [() => ({ solid: join([...mound(), ...many(4, i => beetLeaf([0, 0.02, 0], i * TAU / 4 + 0.75, 0.42, 0.32 - 0.05 * (i % 2), i % 2 ? SAGE : TONES.teal))]) }), () => beets(0.03, 0.1, 0.42), () => beets(0.15, 0.175, 0.5)],
   glowcap: [caps(0.32), caps(0.64), caps(1)],
-  rose_truffle: [roses(0.42, 0), roses(0.74, 0.4), roses(1.06, 1)],
+  rose_truffle: [roses(0.42, 0), roses(0.74, 0.4), roses(0.92, 1)],
   moon_truffle: [moons(0.2), moons(0.45), moons(0.7)],
+  // White woolly stars on silver stalks, over a small gray rock.
+  edelweiss: [() => ({ solid: join([...mound(), ...rocks(0.7), ...many(6, i => blade([0.02, 0.03, 0.05], i * TAU / 6, 0.8, 0.17, 0.05, i % 2 ? WOOLLY : SAGE))]) }), () => stars(false), () => stars(true)],
 } satisfies Record<string, Grown>;
 
 /** The clump of an elderberry, closer up. */

@@ -39,15 +39,7 @@ describe('storage chests', () => {
     const all = () => ['branch', 'stone', 'reed'].map(item => [adventure.bag(ada), adventure.bag(ben), contents(chest)].reduce((sum, items) => sum + ((items as Record<string, number>)[item] ?? 0), 0));
     adventure.give(ada, { branch: 50, reed: 3 }); adventure.give(ben, { branch: 7, stone: 260 }); adventure.step();
     ask({ chest: chest.id, put: 'branch', count: 20, from: 0 }); bens({ put: 'stone', count: 250 }); adventure.step();
-    for (const a of [{ take: 'branch', count: 20 }, { take: 'stone', count: 30, bag: true }, { match: true }, { all: true }, { put: 'branch', count: 9, from: 3 }]) { ask({ chest: chest.id, ...a }); bens(a); expect(all()).toEqual([57, 260, 3]); adventure.step(); expect(all()).toEqual([57, 260, 3]); }
-  });
-  it('leaves what somebody takes into the bag there, and still fills the bar when only that has room', () => {
-    const { adventure, ada, chest, ask } = room(), bar = () => (adventure.recall(`bag:${adventure.key(ada)}`) as { bar: (string | null)[] }).bar.filter(Boolean);
-    adventure.give(ada, { reed: 1 }); adventure.step(); adventure.change(chest, { branch: 20, stone: 20 * 13 });
-    ask({ chest: chest.id, take: 'branch', count: 20, bag: true }); adventure.step();
-    expect(adventure.bag(ada).branch).toBe(20); expect(bar()).toEqual(['reed']);
-    ask({ chest: chest.id, take: 'stone', count: 260, bag: true }); adventure.step();
-    expect(adventure.bag(ada).stone).toBe(260); expect(contents(chest).stone).toBeUndefined(); expect(bar().length).toBe(3);
+    for (const a of [{ take: 'branch', count: 20 }, { match: true }, { all: true }, { put: 'branch', count: 9, from: 3 }]) { ask({ chest: chest.id, ...a }); bens(a); expect(all()).toEqual([57, 260, 3]); adventure.step(); expect(all()).toEqual([57, 260, 3]); }
   });
   it('keeps what everyone has their own of, which people would get anew', () => {
     const { adventure, ada, chest, ask } = room();

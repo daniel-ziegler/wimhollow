@@ -37,9 +37,7 @@ function world(at: number, fresh = false, seed = 3) {
   };
   return { adventure, ada, run, says, yard, move: (at: { x: number; z: number }, dx = 0) => { ada.x = at.x + dx; ada.z = at.z; } };
 }
-/** With room beside it for a yard and for whoever stands around that. Who lives where changes with the enemies there are. */
-const homeOf = (w: ReturnType<typeof world>) => { const { land } = w.adventure, open = (x: number, z: number) => { for (let i = 0; i < 24; i++) if (!land.isFree(x + Math.sin(i) * i * 0.4, z + Math.cos(i) * i * 0.4)) return false; return true; };
-  return densOf(w.adventure).finish().all.filter(d => d.kind === 'imp' && !d.region && !d.onMountain && !isKept(land, d) && open(d.x + 8, d.z)).at(-1)!; };
+const homeOf = (w: ReturnType<typeof world>) => densOf(w.adventure).finish().all.filter(d => d.kind === 'imp' && !d.region && !d.onMountain && !isKept(w.adventure.land, d)).at(-1)!;
 
 // Apart from the next one, because each world plans its dens anew, which took both together over the time limit on GitHub.
 it('by day none of the extra ones of the night are there', () => {
@@ -93,7 +91,7 @@ it('nobody gets into a safe home or hurts people there, also through an open gat
   const w = world(NIGHTFALL + 1000), home = homeOf(w), at = w.yard({ x: home.x + 8, z: home.z });
   w.adventure.add('lantern', at.x + 1, at.z - 1);
   w.move(at); w.run(600);
-  expect([3.6, 4.2, 4.8].some(d => spawnFoe(w.adventure, 'imp', at.x, at.z + d, null))).toBe(true);
+  expect(spawnFoe(w.adventure, 'imp', at.x, at.z + 3.6, null)).not.toBe(null);
   const foes = [...impsIn(w.adventure).values()]; expect(foes.length).toBeGreaterThan(0);
   for (const foe of foes) { foe.target = w.ada.id; foe.state = 'chase'; }
   for (let i = 0; i < 60; i++) { w.run(500); for (const imp of impsIn(w.adventure).values()) expect(Math.max(Math.abs(imp.x - at.x), Math.abs(imp.z - at.z))).toBeGreaterThan(2.4); }

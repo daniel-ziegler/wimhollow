@@ -16,14 +16,15 @@ export const mixOf = (id: DishId): Items => { const all: { [I in Ingredient]?: n
 /** Where to find out about a dish that nobody knows yet. */
 export function whereToFind(id: DishId): string {
   const { page } = DISHES[id];
+  if (DISHES[id].special) return 'A Starlit Fruit goes in. Try it with two different berries.';
   return isPlatter(id) ? 'Three of the same thing.' : page ? `Its page may turn up ${page === 'forest' || page === 'hollow' ? `while you explore ${PLACES[page]}` : `after you beat ${PLACES[page]}`}. Or guess the mix yourself.` : 'No page tells of this one. Try things out!';
 }
 
 const percent = (part: number) => Math.round(part * 100);
-/** Your cooking level with a bar that fills up toward the next one, and how often you make a boosted dish. step: at a station of this step, and with what a spice adds, or null for what your level brings anywhere. */
-export function cookSign(step: number | null, more = 1): string {
+/** Your cooking level with a bar that fills up toward the next one, and how often you make a boosted dish. step: at a station of this step, or null for what your level brings anywhere. */
+export function cookSign(step: number | null): string {
   const { learned } = cookbook, level = cookLevel(learned), { name, from, boost } = COOKS[level - 1]!, next = COOKS[level], full = next ? (learned - from) / (next.from - from) : 1;
-  const says = step !== null ? `${percent(boostOf(step, learned, more))} in 100 dishes boosted` : boost ? `${percent(boost)} more in 100 dishes boosted` : 'Every new dish teaches you a lot';
+  const says = step !== null ? `${percent(boostOf(step, learned))} in 100 dishes boosted` : boost ? `${percent(boost)} more in 100 dishes boosted` : 'Every new dish teaches you a lot';
   return `<div class="skill"><b aria-label="Cooking level ${level}">${level}</b><span>${name}</span><i role="img" aria-label="${next ? `${learned} of ${next.from} to the next level` : 'The highest level'}"><u style="width:${percent(full)}%"></u></i><small>${says}</small></div>`;
 }
 /** How long the card of a finished dish stays, in milliseconds, and longer when it tells something new. It has no buttons and lets every click through: the dish is in the bag already. */

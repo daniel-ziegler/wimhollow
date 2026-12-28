@@ -7,6 +7,7 @@ import { listsKnown } from './ahead';
 import type { Coast } from './coast';
 import type { River } from './brook';
 import type { Deck } from './decks';
+import type { Drop } from './divided-land';
 import { seeded, type Scenery, type Tile, type WorldMap } from './map';
 
 export const CHUNK = 8; // tiles along each side of a chunk
@@ -48,6 +49,12 @@ export interface Wild {
   decks?: readonly Deck[];
   /** The river that runs through the Boulder Brook, on land where it winds. */
   river?: River;
+  /** More rivers, on land that has them. */
+  also?: readonly River[];
+  /** Steps down in the land, see divided-land.ts. */
+  drops?: readonly Drop[];
+  /** Whether a place is on the plateau where everyone starts, on land where a deep river runs around it. */
+  start?(x: number, z: number): boolean;
   /** Where the land ends in the sea, on land that is an island. */
   coast?: Coast;
   /** Nothing grows here but grass and daisies. */
