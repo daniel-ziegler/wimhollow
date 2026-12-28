@@ -40,6 +40,7 @@ import './bag.css';
 import './bag-window.css';
 import { DEV, side, type StartScreen } from './screen';
 import { studio, type Clothes, type Model } from '../../view/studio';
+import { hands } from '../../hands';
 
 const line = (paths: string, width = 3.6) => `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 const ICONS: Record<Group, string> = {
@@ -173,7 +174,7 @@ export const bag: StartScreen = app => {
   let warning: string | null = null;
   /** What was just dropped, and how many there were, until the rules have taken it. */
   let falling: { item: ItemId; had: number } | null = null;
-  let touch = matchMedia('(pointer: coarse)').matches, swallow = false;
+  let touch = hands.touch, swallow = false;
 
   // ---- new recipes ----
   /** The recipes you have looked at in the bag. null until the rules said which. */

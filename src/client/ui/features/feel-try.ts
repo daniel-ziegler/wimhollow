@@ -66,6 +66,7 @@ import { GAITS } from '../../view/moves/gait';
 import { PARTS_SEEN } from '../../view/people';
 import { linesOf, plainOf as wordsOf } from '../effect';
 import { traitEffects } from '../item-effects';
+import { hands } from '../../hands';
 
 const traitText = (id: TraitId) => linesOf(traitEffects(id)).map(l => wordsOf(l.html)).join(', ');
 
@@ -113,9 +114,11 @@ export function feelPage(app: App) {
   /** What is being tried of what is new. */
   let about: Fresh | null = FRESH.find(f => f.id === query.get('about')) ?? null;
   let feel: Feel = readFeel(query.get('feel')) ?? readFeel(about?.feel ?? null) ?? READY[0]!.feel, joint: JointId = 'dash', started = false;
-  const touch = matchMedia('(pointer: coarse)').matches, press = touch ? 'Press the round button with your weapon' : 'Right click';
   /** Within a sentence it begins with a small letter. */
-  const plain = (text: string) => text.replace(/(, |: |then )?PRESS/g, (_, before = '') => before + (before ? press.replace(/^./, c => c.toLowerCase()) : press)).replace(/old left click/g, touch ? 'old Swing' : 'old left click').replace(/ress Shift/g, touch ? 'ress the round button with your pendant' : 'ress Shift');
+  const plain = (text: string) => {
+    const { touch } = hands, press = touch ? 'Press the round button with your weapon' : 'Right click';
+    return text.replace(/(, |: |then )?PRESS/g, (_, before = '') => before + (before ? press.replace(/^./, c => c.toLowerCase()) : press)).replace(/old left click/g, touch ? 'old Swing' : 'old left click').replace(/ress Shift/g, touch ? 'ress the round button with your pendant' : 'ress Shift');
+  };
   readLooks(query.get('look')); readHit(query.get('hit')); readWind(query.get('wind'), WIND); readMix(query.get('mix') ?? about?.mix ?? null);
   const { froze, back, says: frozeSays } = afterFreeze(['tune', 'foe', 'rank', 'spread', 'thread', 'versions', 'new', 'slow', 'stacks']);
   if (!froze) { readMoved(query.get('tune')); readReacts(query.get('foe')); readStacks(query.get('stacks')); readRankMoves(query.get('rank')); readSpread(query.get('spread')); readThread(query.get('thread')); }
@@ -176,7 +179,7 @@ export function feelPage(app: App) {
   const befriend = (count: number) => { friends = count; app.ask('testing', { friends }); };
   const meet = (whom: Crowd) => { if (waves.on) waves.quit(); crowd = whom; numbers.clear(); counts.clear(); app.ask('testing', { meet: crowdText(crowd) }); mark(); };
   // The patchwork doesn't open by itself, because it would cover the bar at the top and stop whoever goes from one entry to the next.
-  const tell = (f: Fresh) => app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${matchMedia('(pointer: coarse)').matches ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
+  const tell = (f: Fresh) => app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${hands.touch ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
   // The rarer drops are tried here first.
   RARER.on = true;
   onTryFresh(f => {

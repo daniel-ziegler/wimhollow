@@ -17,6 +17,7 @@ import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
 import { SPIRIT } from '../../rules/spirit';
 import { TAG_NAMES } from './tags';
+import { hands } from '../hands';
 
 export const BUTTONS: Record<WearSlot, string> = { weapon: 'left click', offhand: 'right click', boots: 'Space', pendant: 'Shift' };
 /** Spells and throws have a name of their own. */
@@ -27,7 +28,7 @@ function moveOf(item: ItemId): string {
   return slot === 'weapon' ? 'Combo' : slot === 'boots' ? 'Dash' : energy ? RELEASES[energy].name : isShield(item) ? 'Block' : CASTS[item] ?? ITEMS[item].name;
 }
 /** "Dash (Space)". On a phone there are no keys. */
-export const abilityOf = (item: ItemId) => `${moveOf(item)}${matchMedia('(pointer: coarse)').matches ? '' : ` (${BUTTONS[wornIn(item)!]})`}`;
+export const abilityOf = (item: ItemId) => `${moveOf(item)}${hands.touch ? '' : ` (${BUTTONS[wornIn(item)!]})`}`;
 
 /** One thing to know. sort: what is compared before and after. word: comes after the value. */
 export interface Fact { sort: string; value: string; word: string; /** It isn't as the piece is by itself. */ changed: boolean; /** What it is by itself, if it can be compared, and whether it got worse. */ was?: string; worse?: boolean }

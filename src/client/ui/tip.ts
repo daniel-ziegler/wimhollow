@@ -14,10 +14,11 @@ import { plain } from './numbers';
 import { rightKnown } from './right-known';
 import { pieceNow, sews, statTable, stripOf, usesOf } from './stats';
 import { explains, learned, onExplain, WORDS, withWords, type WordId } from './words';
+import { hands } from '../hands';
 import './tip.css';
 
 const BUTTONS: Record<WearSlot, string> = { weapon: 'Left click', offhand: 'Right click', boots: 'Space', pendant: 'Shift' };
-const coarse = () => matchMedia('(pointer: coarse)').matches;
+const coarse = () => hands.touch;
 
 /** "Main hand · Left click", or "Charm · 1 pocket". */
 export function kindLine(item: ItemId): string {
@@ -155,7 +156,7 @@ export class Tip {
   }
   /** Whether it shows a button with this key right now. */
   offers(key: string): boolean { return !this.card.hidden && this.card.querySelector('.tip-do kbd')?.textContent === key; }
-  private pointed() { return matchMedia('(hover: hover)').matches && this.on?.matches(':hover') === true; }
+  private pointed() { return !hands.touch && this.on?.matches(':hover') === true; }
   /** Whether the mouse is on the card, or this close to it. Only its words catch the mouse, so that it hides nothing below it. */
   private isNear(slack: number): boolean {
     const { left, right, top, bottom } = this.card.getBoundingClientRect(), { x, y } = this.mouse;

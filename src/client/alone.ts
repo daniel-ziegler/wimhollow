@@ -50,6 +50,7 @@ import { Helpers } from './helpers';
 import { usual } from './pace';
 import { thinkHere } from './think';
 import { clock, moment } from './view/sky';
+import { hands } from './hands';
 
 /** Your look stays in this browser until the world is reset, so that its screen comes once and not at every visit. Pages made for trying don't keep it. */
 const LOOK = 'look-alone';
@@ -193,7 +194,7 @@ export class Alone {
       situation.begin();
       const friends = Number(query.get('friends'));
       if (friends && this.helpers) { this.helpers.practice = query.get('hurt') !== null; this.helpers.set(Math.min(5, friends)); }
-      const say = query.get('say')?.replace('PRESS', matchMedia('(pointer: coarse)').matches ? 'The round weapon button' : 'Right click');
+      const say = query.get('say')?.replace('PRESS', hands.touch ? 'The round weapon button' : 'Right click');
       const text = situation.unknown.length ? `This link asks for what the game doesn’t know: ${situation.unknown.join(', ')}` : say;
       if (text) this.tell({ t: 'say', text });
     }, 50);

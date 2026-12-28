@@ -12,6 +12,7 @@ import { itemEffects, rightEffects } from '../item-effects';
 import { hitNumbers } from './hit-numbers';
 import { side, type App, type StartScreen } from './screen';
 import { onQuickGear } from '../quick-gear';
+import { hands } from '../../hands';
 
 const TRYING = TRY.includes('show=offhands');
 const NAMES: Record<keyof Choice, string> = { offhand: 'Off-hand', weapon: 'Main hand', pendant: 'Pendant', patch: 'Patch' };
@@ -32,7 +33,7 @@ export const HOW: Record<string, string> = {
 };
 
 function page(app: App) {
-  const touch = matchMedia('(pointer: coarse)').matches, small = matchMedia('(max-width: 740px), (max-height: 500px)').matches;
+  const small = matchMedia('(max-width: 740px), (max-height: 500px)').matches;
   const choice: Choice = { offhand: 'silver_knives', weapon: 'moonsliver', pendant: null, patch: null };
   let foes: FoesName = 'imps', from = 0, over = true, friend = false;
   document.body.classList.add('trying-offhands');
@@ -44,6 +45,7 @@ function page(app: App) {
     for (const mark of marks) mark();
     // An off-hand without a line here is told in the words of its tooltip.
     const key = choice.offhand ?? (choice.weapon in HOW ? choice.weapon : 'none');
+    const { touch } = hands;
     how.textContent = ((HOW[key] ?? `PRESS: ${linesOf([...itemEffects(key as ItemId), ...rightEffects(key as ItemId)]).map(l => plainOf(l.html)).join('. ')}`).replace('Hold left click', touch ? kinOf(choice.weapon) === 'willow_bow' ? 'Hold Shoot' : 'Hold Swing' : 'Hold left click')).replace('PRESS', touch ? 'tap the round off-hand button' : 'right click').replace(/^./, c => c.toUpperCase());
     // What the pendant and the patch do to it, in the words of the board.
     const said = attachedOn(boardFor(choice)).filter(a => a.item === (choice.offhand ?? choice.weapon) || (a.item === choice.weapon && a.patch === choice.patch))

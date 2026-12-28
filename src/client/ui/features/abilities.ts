@@ -23,6 +23,7 @@ import './abilities.css';
 import { CLICKS, rightCosts } from '../../../rules/clicks';
 import { RELEASES, SPIRIT } from '../../../rules/spirit';
 import { aimed, clickless, keyAim, type StartScreen } from './screen';
+import { hands } from '../../hands';
 
 export const isPendantKey = (code: string) => code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyF';
 /** In tiles: how near to the mouse an enemy has to be to aim at it, and how far away one is still aimed at without a mouse. */
@@ -39,7 +40,7 @@ export const abilities: StartScreen = app => {
   if (!game.gear) return {};
   const fight = fightOf(game), hud = document.getElementById('hud')!;
   hud.classList.add('with-abilities');
-  MORE_TIPS.set('fists', () => `<div class="tip-text"><h2>Fists</h2><p class="kind"><span>Main hand${matchMedia('(pointer: coarse)').matches ? '' : ' · Left click'}</span></p>${effectLines([{ when: 'hit', does: { k: 'damage', much: WEAPONS.fists.moves[0].damage } }])}</div>`);
+  MORE_TIPS.set('fists', () => `<div class="tip-text"><h2>Fists</h2><p class="kind"><span>Main hand${hands.touch ? '' : ' · Left click'}</span></p>${effectLines([{ when: 'hit', does: { k: 'damage', much: WEAPONS.fists.moves[0].damage } }])}</div>`);
   /** Every right click costs spirit energy, so there is none before the first pendant. */
   const locked = () => SPIRIT.on && energyIn(game.worn.pendant) === null;
   tellRightKnown(() => !locked());
@@ -55,10 +56,6 @@ export const abilities: StartScreen = app => {
   };
   for (const [id, { right }] of Object.entries(CLICKS)) if (right) MORE_TIPS.set(`right-${id}`, () => locked() ? `<div class="tip-text"><h2>Locked</h2>${effectLines([{ does: { k: 'use', use: 'pendant' } }])}</div>` : `<div class="tip-text"><h2>${ITEMS[id as ItemId].name}</h2>${rightPart(id as ItemId, 'all')}</div>`);
   const signs = new SlotWaits(hud), fire = fireballsOf(game), dash = dashOf(game);
-  // By what someone really uses, because many computers have a touch screen too.
-  const touch = (is: boolean) => hud.classList.toggle('by-touch', is);
-  touch(matchMedia('(pointer: coarse)').matches);
-  for (const type of ['pointerdown', 'pointermove'] as const) window.addEventListener(type, e => touch(e.pointerType !== 'mouse'), { capture: true, passive: true });
 
   /** What is held to charge it, and the feature that hears of it. */
   const CHARGED: { readonly [I in ItemId]?: 'storm' | 'spear' | 'rightClicks' } = { storm_staff: 'storm', edelweiss_spear: 'spear', bellringer: 'rightClicks', willow_bow: 'rightClicks' };

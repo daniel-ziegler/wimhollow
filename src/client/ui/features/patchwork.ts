@@ -34,6 +34,7 @@ import { backAgain, between, fliers, SWAPS, play, showWay, swapMark, swapped, sw
 import { dusk, isFirst, roomForPiece, roomForPockets, ShowsHow, TINT, tints, verdict, wasFirst, whyNoRoom } from './patchwork-place';
 import { sumCards } from './patchwork-sum';
 import type { StartScreen } from './screen';
+import { hands } from '../../hands';
 
 /** One square of the board in its drawing. */
 const Q = 64;
@@ -215,7 +216,7 @@ export const patchwork: StartScreen = app => {
   ghost.id = 'piece'; ghost.hidden = true;
   document.getElementById('hud')!.append(ghost);
 
-  let board: Board = NEW_BOARD, pockets = PATCH.length, fights = false, open = false, touch = matchMedia('(pointer: coarse)').matches;
+  let board: Board = NEW_BOARD, pockets = PATCH.length, fights = false, open = false, touch = hands.touch;
   /** What is in hand, by a tap or while it is dragged. grab: which of its squares the pointer has. turned: the person chose its turn themselves. */
   let held: Held | null = null, turn = 0, grab = 0, turned = false, hover: Cell | null = null;
   /** Where exactly the pointer is, in squares, and what was found out for this spot already. */
