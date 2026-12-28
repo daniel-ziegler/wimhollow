@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { STONE_SHAPES } from '../../../rules/features/building';
 import { thingInfo, type Thing, type ThingKind, type ThingState } from '../../../rules/things';
+import { outlineOf, partNamed } from '../../../rules/floor-parts';
 import { endsOf, formOf, waysOf, type Form } from '../../../rules/wall-forms';
 import { wand } from '../../building';
 import type { Game } from '../../game';
@@ -73,6 +74,19 @@ const doorShape = (look: string, beam = true) => {
     ...[-0.07, 0.07].map(z => leaf(new THREE.SphereGeometry(0.045, 10, 8), golds[1], 0.27, 0.74, z)),
   ]);
 };
+/** The boards of a floor that ends at a slanting or curved wall: those of a whole one, cut along it. */
+const cutFloor = (word: string) => {
+  const piece = partNamed(word), boards: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 4; i++) {
+    const x = i / 4 + 0.0025, joint = i % 2 ? 0.59 : 0.41;
+    for (const [from, to, color] of [[0.005, joint, i % 2 ? 2 : 3], [joint, 0.995, i % 2 ? 3 : 2]] as const) {
+      const line = outlineOf(piece, x, x + 0.245, from, to);
+      // Its outline lies in x and y until it is laid down.
+      if (line) boards.push(part(new THREE.ExtrudeGeometry(new THREE.Shape(line.map(([a, b]) => new THREE.Vector2(a - 0.5, b - 0.5))), { depth: 0.05, bevelEnabled: false }).rotateX(QUARTER), woods[color], 0, 0.05, 0));
+    }
+  }
+  return boards.length ? join(boards) : new THREE.BufferGeometry();
+};
 const floorShape = () => join([-0.375, -0.125, 0.125, 0.375].flatMap((x, i) => [
   part(new THREE.BoxGeometry(0.245, 0.05, i % 2 ? 0.58 : 0.4), woods[i % 2 ? 2 : 3], x, 0.025, i % 2 ? -0.205 : -0.295), part(new THREE.BoxGeometry(0.245, 0.05, i % 2 ? 0.4 : 0.58), woods[i % 2 ? 3 : 2], x, 0.025, i % 2 ? 0.295 : 0.205),
   ...[-0.45, 0.45].map(z => bare(part(new THREE.CylinderGeometry(0.016, 0.016, 0.056, 6), woods[0], x, 0.026, z)))]));
@@ -85,7 +99,8 @@ const shapes = {
     look: s => `boards${formOf(s)}`, sinks: () => TALL - STUB, also: postsOf,
     draw: look => { const post = postAt(look); return { solid: post ? join(postShape(post)) : wallShape(Number(look.slice(6)) as Form) }; },
   },
-  floor: { draw: () => ({ solid: floorShape() }) },
+  // Its looks at slanting and curved walls have the names of rules/floor-parts.ts.
+  floor: { draw: look => (look ? { solid: cutFloor(look) } : { solid: floorShape() }) },
   // Its beam goes all the way down, so that it doesn't lie across the doorway like a wall.
   door: { look: s => (s.open ? 'open' : 'shut'), sinks: look => (look === 'beam' ? 1.7 : 1.5 - STUB), also: () => [{ look: 'beam' }], draw: look => ({ solid: look === 'beam' ? join([doorBeam()]) : doorShape(look, false) }) },
   // Low enough to look over, so it never slides down.
