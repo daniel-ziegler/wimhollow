@@ -111,6 +111,8 @@ export const LEASH = { more: 6, close: 3, minds: 3200, heals: 200, part: 0.05, t
 const HOLLOW_EDGE = { people: 0.5, enemy: 0.8 } as const;
 /** It can give up in these. It ends an attack first. */
 const FREE: ReadonlySet<ImpState> = new Set(['idle', 'chase', 'lurk', 'peek', 'rush', 'gather']);
+/** lately: whoever tried to attack this recently still wants to. keeps: a blow or a few steps in between, up to this long, don't cost anybody their place. */
+const ASKS = { lately: 100, keeps: 4000 };
 /** What an attack begins with, and all that belongs to one. */
 const BEGINS: ReadonlySet<ImpState> = new Set(['wind', 'peek', 'snarl', 'bounce', 'emerge', 'crouch']);
 const ATTACKS: ReadonlySet<ImpState> = new Set([...BEGINS, 'pounce', 'slash', 'spring', 'snap', 'blow', 'slap']);
@@ -204,9 +206,18 @@ export class Imps {
     if (state === 'tired') { imp.row = 0; imp.mad = false; }
   }
 
-  /** Whether it has to wait before it begins to attack, because enough others attack the same person. Only while new versions are tried, see remade.ts. */
+  /** Since when each has waited for its turn to attack, and when it last tried to. */
+  private readonly asks = new WeakMap<Imp, { since: number; last: number }>();
+  /** Whether it has to wait before it begins to attack, because enough others attack the same person, or have waited longer. Only while new versions are tried, see remade.ts. */
   private waits(imp: Imp, state: ImpState): boolean {
-    return BEGINS.has(state) && (FREE.has(imp.state) || imp.state === 'toot') && this.isTheirTurn(imp);
+    if (!REMADE.on || imp.target === null || !BEGINS.has(state) || !(FREE.has(imp.state) || imp.state === 'toot' || imp.state === 'hurt')) return false;
+    if (this.attacks(imp)) return this.isTheirTurn(imp);
+    const { now } = this.adventure, asked = this.asks.get(imp), ask = { since: asked && now - asked.last < ASKS.keeps ? asked.since : now, last: now };
+    const others = [...this.all.values()].filter(o => o !== imp && o.target === imp.target && o.state !== 'dead');
+    const first = others.filter(o => { const other = this.asks.get(o); return !this.attacks(o) && other && now - other.last <= ASKS.lately && (other.since < ask.since || (other.since === ask.since && o.id < imp.id)); });
+    const waits = others.filter(o => this.attacks(o)).length + first.length >= REMADE.most;
+    if (waits) this.asks.set(imp, ask); else this.asks.delete(imp);
+    return waits;
   }
   /** Whether as many others as may already attack the person it is after. */
   private isTheirTurn(imp: Imp, who = imp.target): boolean {
@@ -350,7 +361,11 @@ export class Imps {
     if (who && this.keeps(imp, who)) return false;
     // A friend who fought it too, or whom it sees, is next.
     const { sight } = this.ranges(imp), next = [...this.adventure.players.values()].filter(p => p.id !== imp.target && this.canFight(imp, p) && this.keeps(imp, p) && (imp.hitBy.has(this.adventure.key(p)) || (far(p, imp) < sight && this.sees(imp, p))));
-    if (next.length) { imp.target = next.sort((a, b) => far(a, imp) - far(b, imp))[0]!.id; return false; }
+    if (next.length) {
+      imp.target = next.sort((a, b) => far(a, imp) - far(b, imp))[0]!.id;
+      if (this.attacks(imp) && this.isTheirTurn(imp)) this.set(imp, imp.state === 'rush' ? 'tired' : 'chase');
+      return false;
+    }
     // Out of breath first.
     if (imp.state === 'rush') { this.set(imp, 'tired'); return false; }
     this.calm(imp); imp.returning = true;
