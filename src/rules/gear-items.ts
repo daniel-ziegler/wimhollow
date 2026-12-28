@@ -51,6 +51,7 @@ export const GEAR_ITEMS = {
   // What goes on the patchwork board.
   // One small patch for each element. Its arrow turns what it points at into that.
   fire_patch: { name: 'Fire Patch', group: 'weapons' }, lightning_patch: { name: 'Lightning Patch', group: 'weapons' }, life_patch: { name: 'Life Patch', group: 'weapons' },
+  fireball_patch: { name: 'Fireball', group: 'weapons' }, bolt_patch: { name: 'Lightning Bolt', group: 'weapons' }, healing_patch: { name: 'Healing Light', group: 'weapons' }, knife_patch: { name: 'Throwing Knives', group: 'weapons' },
   buckle: { name: 'Buckle', group: 'weapons' },
   forked_twig: { name: 'Forked Twig', group: 'weapons' },
   root_knot: { name: 'Root Knot', group: 'weapons' },

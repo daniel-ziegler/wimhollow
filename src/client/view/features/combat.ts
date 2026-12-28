@@ -940,7 +940,7 @@ class CombatScene implements Scene {
     const { fight, game } = this, elements = elementsOf(game);
     for (const [id, held] of this.held) if (!game.people.has(id)) { this.group.remove(held.streak.mesh, held.slash.mesh, held.behind.mesh); held.slash.mesh.geometry.dispose(); held.behind.mesh.geometry.dispose(); this.held.delete(id); }
     for (const person of game.people.values()) {
-      const { shown } = person, swing = fight.swings.get(person.id), down = fight.down.has(person.id), busy = !down && swing !== undefined && fight.busy(person.id, now), weapon = fight.weaponOf(person.id), sword = weapon !== 'fists', edge = elements.edges.get(person.id), element = ownTrail(weapon, edge) ? edge : undefined;
+      const { shown } = person, swing = fight.swings.get(person.id), down = fight.down.has(person.id), busy = !down && swing !== undefined && fight.busy(person.id, now), weapon = fight.weaponOf(person.id), sword = weapon !== 'fists', element = elements.made.get(person.id)?.find(e => ownTrail(weapon, e));
       let hop = 0;
       person.holds = weapon === 'fists' ? null : weapon; person.ethereal = elements.ethereal.has(person.id);
       let held = this.held.get(person.id);
@@ -1091,7 +1091,7 @@ class CombatScene implements Scene {
 
   /** What the item does, in one of the other looks. What comes from afar is an arrow, or the wave of a wand while it swings. Fireballs and what else is thrown have effects of their own. */
   private struck(h: Extract<Happening, { t: 'hit' | 'beaten' }>, move: number, across: ReturnType<typeof acrossOf>, hard: number, now: number) {
-    const element = elementsOf(this.game).edges.get(h.by), imp = this.fight.imps.get(h.imp), l = HIT_LOOKS[hitLook.now], kin = kinOf(h.weapon);
+    const element = elementsOf(this.game).nth(h.by, move), imp = this.fight.imps.get(h.imp), l = HIT_LOOKS[hitLook.now], kin = kinOf(h.weapon);
     if (h.far && kin !== 'willow_bow' && !(kin === 'bloom_staff' && this.fight.swings.has(h.by))) return;
     const { wide, tall } = FIGURES[h.kind], { happened } = this.fight, among = happened.filter(o => o.t === 'hit' && o.by === h.by).length;
     // The tip of a spear hits harder than the rest of it.
@@ -1107,7 +1107,7 @@ class CombatScene implements Scene {
         const calm = elementsOf(this.game).calm(h.by), move = this.fight.swings.get(h.by)?.move ?? 0, across = h.far ? 0 : acrossOf(h.weapon, move), heavy = across === null, strong = h.by === this.game.you && !h.far && this.fight.lent === 'stronger' ? 1.3 : 1, hard = (h.far && kinOf(h.weapon) !== 'bloom_staff' ? 1 : Math.min(1.7, waysOf(h.weapon)?.[move]?.oomph ?? 1)) * strong;
         // The picture goes along with the blow, also to the side.
         if (h.by === this.game.you && !h.far) this.kicks(h.dir + (across ?? 0) * 0.6, (heavy ? 0.14 : 0.11) * hard, now);
-        throwOff(bits, h, move, calm && !h.far && hitLook.now === 'star', h.far && kinOf(h.weapon) !== 'willow_bow' ? null : elementsOf(this.game).edges.get(h.by));
+        throwOff(bits, h, move, calm && !h.far && hitLook.now === 'star', h.far && kinOf(h.weapon) !== 'willow_bow' ? null : elementsOf(this.game).nth(h.by, move + 1));
         if (hitLook.now !== 'star') { this.struck(h, move, across, hard, now); break; }
         // What the element does shows by itself, and a star over it would be too much. A fireball brings its own sparks.
         if (calm || h.far || kinOf(h.weapon) === 'willow_bow') break;

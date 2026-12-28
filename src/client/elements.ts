@@ -31,6 +31,8 @@ export class Elements {
   ail(id: number): Ail { return this.ails.get(id) ?? this.ails.set(id, { twitch: -1e9, burn: -1e9, burnt: -1e9 }).get(id)!; }
   /** From now on someone's weapon is made of these. */
   turn(who: number, elements: readonly Element[]) { const [first] = elements; if (first) { this.made.set(who, elements); this.edges.set(who, first); } else { this.made.delete(who); this.edges.delete(who); } }
+  /** One of all that their weapon is made of, in turns, for hits: what it breaks into shows one and the pieces that fly off the next, so that two of them are both there each time. */
+  nth(who: number, n: number): Element | undefined { const all = this.made.get(who); return all?.[n % all.length]; }
   clear() { this.edges.clear(); this.made.clear(); this.ethereal.clear(); this.ails.clear(); this.cuts = []; this.life = []; }
 }
 

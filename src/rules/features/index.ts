@@ -1,5 +1,6 @@
 // Every feature of the prototype. Each one is a file of its own, and only that feature's owner changes it.
 import { abilities } from './abilities';
+import { letGo as release } from './release';
 import { spirit } from './spirit';
 import { bag } from './bag';
 import { bellstilt } from './bellstilt';
@@ -73,6 +74,6 @@ import { wildCrops } from './wild-crops';
 import { wim } from './wim';
 
 export type { Feature } from './feature';
-export const FEATURES = { canoe, puzzle, cairns, crow, ruin, chest, gear, gathering, mining, chopping, plants, placing, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, mist, revive, bag, toad, bosses, fireball, ending, bellstilt, crags, goals, map, look, outfits, wim, folk, teaching, patchwork, build, abilities, spirit, elements, keen, tags, guard, healing, levels, farming, wildCrops, food, cooking, slicing, guide, regions, testing, buckle, boots, bow, greatsword, twirling, tiers, storm, spear, between, chains, echoes, views, givenBack, offhands, trader, night } as const satisfies Record<string, Feature>;
+export const FEATURES = { canoe, puzzle, cairns, crow, ruin, chest, gear, gathering, mining, chopping, plants, placing, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, mist, revive, bag, toad, bosses, fireball, ending, bellstilt, crags, goals, map, look, outfits, wim, folk, teaching, patchwork, build, abilities, spirit, release, elements, keen, tags, guard, healing, levels, farming, wildCrops, food, cooking, slicing, guide, regions, testing, buckle, boots, bow, greatsword, twirling, tiers, storm, spear, between, chains, echoes, views, givenBack, offhands, trader, night } as const satisfies Record<string, Feature>;
 export type FeatureName = keyof typeof FEATURES;
 export const isFeatureName = (value: unknown): value is FeatureName => typeof value === 'string' && Object.hasOwn(FEATURES, value);

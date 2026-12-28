@@ -17,6 +17,8 @@ export interface Fresh {
   waves?: true;
   /** It is about the patchwork, so the line also says how to open it. */
   sews?: true;
+  /** It is about the newer kind of gear: three slots and spirit energy (rules/spirit.ts). The page opens anew for it, and again for one that isn't. */
+  gear?: 'new';
   /** Whose sliders are shown first, in place of the weapon's. */
   sliders?: ItemId;
   /** Raise it by one when the feel really changed, and it is asked about again. A small improvement needs nothing: it is found by itself (scripts/merged.ts). */
@@ -32,6 +34,8 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'yellow-energy', name: 'Three slots, and yellow spirit energy', line: 'Every 4th hit throws knives and a dash calls lightning, and both cost energy. Out of it? Press Shift for a Rush: hits then give it back.', feel: 'moonsliver,-,yellow_pendant,leather_boots,board.quick', fight: 'imp*6,cub*2', gear: 'new', sews: true, sliders: 'yellow_pendant', tests: 'running' },
+  { id: 'blue-energy', name: 'Blue spirit energy, with two elements at once', line: 'Press Shift for a Surge, then PRESS: it hits 2.5 times as hard. Your greatsword is Fire and Lightning at once.', feel: 'greatsword,-,blue_pendant,clover_boots,board.deep', fight: 'imp*6,cub*2', gear: 'new', sews: true, sliders: 'blue_pendant', tests: 'running' },
   { id: 'cut-off', name: 'Effects: no more cut-off edges', line: 'Hold left click. Where a swing stops, its fire now runs out to a point instead of ending in a straight line. The wind of a trail, the leaf shield, small pieces of hits, the dust of a dash, the Bellstilt’s cloud and lightning trails at the highest slider values also end by themselves now.', feel: 'moonsliver,-,fire_pendant,leather_boots', fight: 'still', tests: 'done' },
   { id: 'echo-ghosts', name: 'Echoes: a ghost of you does the free strikes', line: 'Hold left click. Every 4th hit, see-through ghosts of you step out and do the free strikes and throws with your own moves. For a real crowd, move “For trying: ghosts for each strike” up at the left, under “Ghosts: when they strike”.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,board.echoes', fight: 'still', sliders: 'echo_shell', tests: 'done' },
   { id: 'one-flame', name: 'Fire Pendant: fire goes around the weapon', line: 'Stand still and turn around once, also with the Silver Staff. The weapon is inside the fire from every side, the fire is less see-through, and no flame hangs below your feet.', feel: 'frostfang,-,fire_pendant,leather_boots', fight: 'still', round: 2, said: 'A little less see-through, and less like a flat plane that cuts through the sword.', tests: 'done' },
