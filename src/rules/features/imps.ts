@@ -441,7 +441,7 @@ export class Imps {
     const to = (at: { x: number; z: number }) => Math.atan2(at.x - imp.x, at.z - imp.z);
     const goal = imp.orders?.goal ?? null;
     // Where the world is wide, an imp also goes for whoever walks right into it.
-    const { sight: sees, lose } = this.ranges(imp), sight = sees || (imp.kind === 'imp' && this.adventure.land.map.places ? BUMPS : 0);
+    const { sight: sees, lose } = this.ranges(imp), sight = sees || ((imp.kind === 'imp' || imp.kind === 'netter') && this.adventure.land.map.places ? BUMPS : 0);
     if (sight && imp.target === null && (imp.state === 'idle' || imp.state === 'chase')) {
       imp.target = this.prey(imp, sight)?.id ?? null;
       if (imp.target !== null && imp.state === 'idle') this.set(imp, 'chase');
