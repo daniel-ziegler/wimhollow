@@ -19,6 +19,7 @@ import { IMP_KIND_IDS, IMP_KINDS, plainOf } from '../../../rules/features/kinds'
 import type { ImpKind } from '../../../rules/features/kinds';
 import { rankOf, TIER_IDS, TIERS, TRAIT_IDS, TRAITS, type TierId, type TraitId } from '../../../rules/features/kinds/ranks';
 import { REMADE_KINDS, readRemade, remadeKnobs, remadeMoved, remadeText, remadeWords } from './remade-knobs';
+import { RARER } from '../../../rules/features/drops';
 import { REMADE, useRemade } from '../../../rules/features/kinds/remade';
 import { readThread, threadKnobs, threadMoved, threadMoves, threadWords } from './thread-knobs';
 import { readSpread, spreadKnobs, spreadMoved, spreadMoves, spreadWords } from './spread-knobs';
@@ -194,6 +195,8 @@ export function feelPage(app: App) {
   const tell = (f: Fresh) => app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${matchMedia('(pointer: coarse)').matches ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
   /** The group that its line speaks of. */
   const opens = (f: Fresh) => { const at = /under (Elements|Gear|Patches|Enem(?:ies|y settings))/.exec(f.line); if (at) unfold(PLACES[at[1]!]!); };
+  // The rarer drops are tried here first.
+  RARER.on = true;
   onTryFresh(f => {
     const to = readFeel(f.feel); if (!to) return;
     const mixed = about?.mix; about = null; bare.clear(); wear(to); about = f;

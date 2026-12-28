@@ -66,6 +66,7 @@ const partOf = (boss: string): TipText => ({ is: 'Boss part', does: [`From ${bos
 const from = (where: string): TipText => ({ is: 'Material', does: [where] });
 /** What enemies drop, by the names that the raid's list has for them too. */
 const drops = (kind: ImpKind, where = ''): TipText => from(`From ${IMP_KINDS[kind].many}${where}.`);
+const rares = (kind: ImpKind, where = ''): TipText => from(`Rare, from Elite and Champion ${IMP_KINDS[kind].many}${where}.`);
 
 /** What a charm changes, with one of whatever it counts beside it: "+20%". */
 const by = (item: ItemId, what: 'stronger' | 'quicker' | 'bigger') => { const much = (PIECES[item]!.change!({ empty: 1, charms: 1 }) as Change)[what] ?? 0; return `${much < 0 ? '−' : '+'}${percent(Math.abs(much))}`; };
@@ -297,6 +298,9 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   cloud_wool: drops('fleecer', ' on the mountain'), horn_chip: drops('oompaw', ' on the mountain'), dawnsilver: from('From silver rocks on the mountain.'),
   star_iron: from('Rare, in plain rocks. Any pickaxe breaks them.'), black_opal: from('Extremely rare, in plain rocks.'), blue_amber: from('Rare, in amber rocks, a bit further out in the forest.'), sunstone: from('Extremely rare, in amber rocks.'), moonstone: from('Rare, in silver rocks on the mountain.'), star_sapphire: from('Extremely rare, in silver rocks.'),
   iron_nugget: drops('moletain', ' on the mountain'),
+  imp_thorn: rares('imp'), golden_mane: rares('cub'), royal_honey: rares('hive'), steady_stone: rares('totter'), whirl_eye: rares('whirl'), whole_bell: rares('bellstilt'),
+  golden_fleece: rares('fleecer', ' on the mountain'), whole_horn: rares('oompaw', ' on the mountain'), mountain_heart: rares('moletain', ' on the mountain'),
+  golden_wart: from('From the Wartlock, each time you beat it again.'), shear_blade: from('From the Seamantis, each time you beat it again.'), golden_clapper: from('From the Bellwether, each time you beat it again.'),
   birch_wood: from('From green trees. Any axe cuts them.'), oak_wood: from('From the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), redwood: from('From the white birches of the Birch Grove. It takes a Silver Axe.'),
   bark_curl: from('Uncommon, out of green trees. Any axe cuts them.'), owl_feather: from('Rare, out of green trees. Any axe cuts them.'), blue_egg: from('Very rare, out of green trees.'), golden_leaf: from('Extremely rare, out of green trees.'),
   big_acorn: from('Uncommon, out of the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), curly_wood: from('Rare, out of the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), clover: from('Rare, out of the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), glow_mushroom: from('Very rare, out of purple trees.'), silver_acorn: from('Extremely rare, out of purple trees.'),
