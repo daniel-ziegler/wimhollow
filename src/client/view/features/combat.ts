@@ -81,13 +81,13 @@ class Lane {
       this.mesh.visible = strip !== null;
       if (!strip) return;
       if (strip.aims) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
-      stretch(this.mesh, strip.long, strip.wide, strip.fill, strip.show);
+      stretch(this.mesh, strip.long, strip.wide, strip.fill, strip.show, { look: strip.look, age: imp.t / 1000, side: strip.side });
       return;
     }
     this.mesh.visible = lane && (wind || jump);
     if (wind) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
     const { leap, power } = kindOf(imp);
-    stretch(this.mesh, leap, 0.5 * (power ? power.size * power.reach : 1), jump ? 1 : imp.t / windOf(imp), jump ? 1 - clamp(imp.t / kindOf(imp).pounce) : clamp(imp.t / 110));
+    stretch(this.mesh, leap, 0.5 * (power ? power.size * power.reach : 1), jump ? 1 : imp.t / windOf(imp), jump ? 1 - clamp(imp.t / kindOf(imp).pounce) : clamp(imp.t / 110), { look: 'leap' });
   }
 }
 

@@ -133,7 +133,7 @@ export class Bellwether extends Boss {
     this.again = false; this.rounds = part; this.wheel = null;
     // Asleep again, and the next fight starts from the beginning.
     if (act === 'home') { this.part = 0; this.due.length = 0; this.lane = null; for (const b of this.boulders) if (b.broke) this.raise(b.id); }
-    if (act === 'butt') this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: butt.radius, arc: butt.arc }, butt.lands, m => { this.hurtIn(m, this.does.heavy, 1.8); this.did('butt'); }, { turns: true });
+    if (act === 'butt') this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: butt.radius, arc: butt.arc }, butt.lands, m => { this.hurtIn(m, this.does.heavy, 1.8); this.did('butt'); }, { turns: true, look: 'horns' });
     if (act === 'charge') { this.wait(act, charge.again); this.lane = null; this.met.clear(); }
     if (act === 'toll') { this.knocks = 0; this.wait(act, toll.again); this.ring(toll.lands); this.struck = 1 + part; }
     if (act === 'burst') this.wait(act, burst.again);
