@@ -44,7 +44,6 @@ import { handOver } from './hand-over';
 import { slowButtons } from './slow';
 import { patchTry } from './patchwork-sum-try';
 import { LOOK as SUM_LOOK } from './patchwork-sum';
-import { TIPS } from '../tip';
 import { afterFreeze, button, inside, marking, none, pick, row } from './try-parts';
 import { knobsOf } from '../../tune';
 import { HELPING } from '../../../rules/helping';
@@ -208,7 +207,7 @@ export function feelPage(app: App) {
   const asNow = () => {
     LAND.on = PIVOT.on = GAITS.on = WHIP.on = true; FIRST.on = false; HELPING.bare = 1; BOW_SOUND.heavy = false; chargeLook.now = 'bar'; counted = null;
     hitLook.now = 'splinters'; wind.trail = wind.ring = WIND; rankWays.tier = rankWays.trait = 'both';
-    TIPS.at = 'panel'; SUM_LOOK.full = false;
+    SUM_LOOK.full = false;
     for (const e of ELEMENT_IDS) ELEMENTALS[e].most = MOST_STACKS[e];
   };
   onTryFresh(f => {
