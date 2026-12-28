@@ -8,6 +8,7 @@ import type { Player } from '../world';
 import { isPathOpen } from './ending';
 import type { Feature } from './feature';
 import { guideStep, hasReached, isIntro } from './guide-steps';
+import { hadShorterTrail } from './older-trail';
 import { isCairnPlace, placeOfGarden, puzzlesAt } from './puzzle-places';
 
 const PARTS = (Object.entries(FROM_PARTS) as [ItemId, readonly RecipeId[]][]).flatMap(([part, recipes]) => recipes.map(recipe => [part, recipe] as const));
@@ -26,7 +27,8 @@ const puzzlesIn = (adventure: Adventure): string[] => [
 const isEarly = (adventure: Adventure, player: Player) => isIntro(adventure) && guideStep(adventure) !== 'sew' && !(hasReached(adventure, 'mantis') && listItems(adventure.bag(player)).some(([item]) => itemInfo(item).wear === 'boots'));
 /** Gives someone every boss item of the solved puzzles that they don't have. Nobody can lose one, so this happens once for each. */
 function handOut(adventure: Adventure, player: Player) {
-  for (const [puzzle, { gives }] of Object.entries(ownOf(adventure))) {
+  // On the shorter trail the Golden Thimble came from another puzzle, which may be the only one of the two that is solved.
+  for (const [puzzle, { gives }] of [...Object.entries(ownOf(adventure)), ...(hadShorterTrail(adventure) ? Object.entries(TEACHES) : [])]) {
     if (!gives || !isTaught(adventure, puzzle) || adventure.bag(player)[gives] || isEarly(adventure, player)) continue;
     adventure.give(player, { [gives]: 1 });
     adventure.news('bag', { got: gives }, player);

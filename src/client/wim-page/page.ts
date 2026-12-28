@@ -5,7 +5,7 @@ import { enter, status } from '../connection';
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = '') => { const e = document.createElement(tag); e.className = className; e.textContent = text; return e; };
 const say = (text: string) => { get('say').textContent = text; };
-const WORLDS: { readonly [W in WimWorld]: string } = { intro: 'Intro', wide: 'Main world', small: 'Old small world' };
+const WORLDS: { readonly [W in WimWorld]: string } = { intro: 'Main world', wide: 'Shorter start from before', small: 'Old small world' };
 /** What isn't sent yet stays on this device, also when the page closes. */
 const DRAFTS = 'wim-page-drafts';
 const LOST = 'The server doesn’t answer right now. Your words are still here. Please try again in a moment.';

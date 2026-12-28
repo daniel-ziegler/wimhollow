@@ -320,6 +320,8 @@ export class Companion {
         if ((far <= leash || clear < 0) && this.isClear(i)) { clear = i; if (far > leash) break; }
       }
       if (clear >= 0) this.goal = clear;
+      // Treetops hide all of the way that is near. It sets off anyway, a little at a time, or nobody would know which way to go.
+      else if (this.goal <= Math.max(this.along, mine)) { const next = Math.min(steps.length - 1, from + 3); if (apart(steps[next]!, me) <= leash) this.goal = next; }
     }
     this.followed = follows;
     if (this.goal < this.along) return steps[Math.max(this.goal, this.along - 3)]!;
