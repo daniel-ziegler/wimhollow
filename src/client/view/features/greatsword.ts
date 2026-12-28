@@ -14,7 +14,7 @@ import type { FeatureView, Scene } from './scene';
 const { woods } = COLORS;
 type Look = Element | 'none';
 /** The lower and the upper half of a thorn. */
-const PAINT: Record<Look, readonly [number, number]> = { none: [woods[1], woods[3]], fire: [0xc9452b, 0xffb04a], lightning: [0x3f69b8, 0xbfe4ff], life: [0x2f8a57, 0xb6f27a] };
+const PAINT: Record<Look, readonly [number, number]> = { none: [woods[1], woods[3]], fire: [0xc9452b, 0xffb04a], lightning: [0x3f69b8, 0xbfe4ff], life: [0x2f8a57, 0xb6f27a], wind: [0x2f8f8a, 0xc4f5ea], shadow: [0x35205a, 0xb06ae6], radiance: [0xd08a1e, 0xfff0a6] };
 /** Milliseconds: how fast one comes up, how long it stands, and how fast it goes. apart: tiles from one to the next. */
 const THORNS = tuned('greatsword', 'Thorns', { size: 1, up: 95, stays: 620, down: 260, apart: 0.4, lean: 0.32, over: 0.25 }, { size: ['Size', 0.3, 3], up: ['Time to come up, ms', 20, 500], stays: ['How long they stand, ms', 0, 2000], down: ['Time to sink, ms', 50, 1000], apart: ['Space between them', 0.15, 1.2], lean: ['How far they lean', -0.8, 0.8], over: ['Shoot up too far first', 0, 1] });
 

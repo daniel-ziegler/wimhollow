@@ -27,7 +27,7 @@ import { knobsFor, tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
 
 /** The outer and the inner color of each, by element. */
-const COLOR: Record<Element, readonly [number, number]> = { fire: [0xff8722, 0xfff0a8], lightning: [0x86b5f4, 0xe4ffff], life: [0x4fc26a, 0xe6ffc8] };
+const COLOR: Record<Element, readonly [number, number]> = { fire: [0xff8722, 0xfff0a8], lightning: [0x86b5f4, 0xe4ffff], life: [0x4fc26a, 0xe6ffc8], wind: [0x5cc4b8, 0xf2fffa], shadow: [0x6a35a8, 0xe2b8ff], radiance: [0xf2b93a, 0xfffbe0] };
 /** The same as the air that a lance of light is drawn with. */
 const HOT = Object.fromEntries(Object.entries(COLOR).map(([name, [shade, light]]) => [name, [new THREE.Color(light), new THREE.Color(shade)]])) as unknown as Record<Element, Tint>;
 const colorsOf = (element: Element | null) => (element ? COLOR[element] : DAWNLIGHT);

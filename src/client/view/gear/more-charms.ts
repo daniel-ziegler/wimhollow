@@ -93,10 +93,16 @@ export const rainbowRibbon = () => one(
   round(petal({ long: 0.27, wide: 0.1, thick: 0.02, tip: 0.6 }), RED, [0, 0.27, -0.01], [0, 0, 2.72]), round(petal({ long: 0.27, wide: 0.1, thick: 0.02, tip: 0.6 }), [0x2f6f9c, 0x58a8d8, 0xa0d6f2], [0, 0.27, -0.01], [0, 0, -2.72]),
   round(ball(20, 14), CREAM, [0, 0.29, 0.03], O, [0.066, 0.062, 0.05]), ...flat(0, 0.295, 0.08, 0.026, 0.024), charmRing(0.36, 0, 0, 0.045));
 
-/** The patches that turn something into an element: a round button of felt in its color, with a small sign of it on top. A new element needs its colors and its sign here, and in scripts/items/elements.mjs for its picture. */
-const FELT: Record<Element, { button: Tones; sign: () => THREE.BufferGeometry[] }> = {
+/** The patches that turn something into an element, and those that change what elements do: a round button of felt in its color, with a small sign of it on top. A new element needs its colors and its sign here, and in scripts/items/elements.mjs for its picture. */
+const FELT: Record<Element | 'cup' | 'honey' | 'tinder', { button: Tones; sign: () => THREE.BufferGeometry[] }> = {
   fire: { button: [0xb8431f, 0xf0743a, 0xffa86a], sign: () => [round(ball(18, 14), [0xd9602e, 0xffb03d, 0xffd97a], [0, 0.4, 0], O, [0.07, 0.11, 0.05])] },
   lightning: { button: [0x5a4a9c, 0x8d7bd0, 0xc0b2f0], sign: () => [stick([[0.05, 0.5, 0], [-0.04, 0.42, 0], [0.04, 0.4, 0], [-0.03, 0.32, 0]], 0.024, GOLD)] },
   life: { button: [0x3f8840, 0x6fbb5a, 0xaee08c], sign: () => [-1, 1].map(s => round(petal({ long: 0.17, wide: 0.1, thick: 0.02, bend: 0.05, tip: 1.6 }), TONES.leaf, [0, 0.34, 0], [0, 0, -s * 0.8])) },
+  wind: { button: [0x3f9a94, 0x6cc7bd, 0xb4ebe0], sign: () => [stick([[-0.09, 0.36, 0], [0.04, 0.37, 0], [0.08, 0.42, 0], [0.04, 0.47, 0], [0, 0.44, 0]], 0.02, CREAM), stick([[-0.05, 0.31, 0], [0.1, 0.32, 0]], 0.016, CREAM)] },
+  shadow: { button: [0x2a1740, 0x4d2d73, 0x8656b8], sign: () => [round(new THREE.TorusGeometry(0.07, 0.026, 8, 24, 4.2).rotateZ(0.95), [0x7a3fb0, 0xb06ae6, 0xdcaeff], [0, 0.4, 0])] },
+  radiance: { button: [0xc98a24, 0xf6c343, 0xffe594], sign: () => [round(ball(18, 12), [0xf2a531, 0xffd257, 0xfff0a6], [0, 0.4, 0], O, [0.05, 0.05, 0.03]), ...Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return stick([[Math.sin(a) * 0.065, 0.4 + Math.cos(a) * 0.065, 0], [Math.sin(a) * 0.1, 0.4 + Math.cos(a) * 0.1, 0]], 0.011, GOLD); })] },
+  cup: { button: [0x8a5240, 0xb0714a, 0xe3b478], sign: () => [round(turned([[0, 0.34], [0.05, 0.35], [0.09, 0.42], [0.095, 0.45], [0, 0.44]], 10, 24), BARK)] },
+  honey: { button: [0xc9781c, 0xf0a530, 0xffd98a], sign: () => [round(ball(18, 14), [0xe08a1c, 0xffc23d, 0xffe9a0], [0, 0.39, 0], O, [0.055, 0.075, 0.045])] },
+  tinder: { button: [0x5a4a44, 0x8a7466, 0xc4ae98], sign: () => [stick([[-0.07, 0.33, 0], [0.05, 0.45, 0]], 0.014, BARK), stick([[0.07, 0.33, 0], [-0.05, 0.45, 0]], 0.014, BARK), round(ball(12, 10), [0xd9602e, 0xffb03d, 0xffd97a], [0, 0.44, 0.01], O, [0.035, 0.05, 0.03])] },
 };
-export const elementPatch = (e: Element) => one(disc(0.18, 0.06, FELT[e].button, [0, 0.19, 0]), round(new THREE.TorusGeometry(0.17, 0.016, 8, 36), CREAM, [0, 0.19, 0.02]), ...flat(0, 0.18, 0.032, 0.055, 0.044), ...FELT[e].sign());
+export const elementPatch = (e: keyof typeof FELT) => one(disc(0.18, 0.06, FELT[e].button, [0, 0.19, 0]), round(new THREE.TorusGeometry(0.17, 0.016, 8, 36), CREAM, [0, 0.19, 0.02]), ...flat(0, 0.18, 0.032, 0.055, 0.044), ...FELT[e].sign());
