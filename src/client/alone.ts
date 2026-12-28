@@ -65,7 +65,8 @@ const MOUNTAIN = TRY.includes('show=mountain'), OFFHANDS = TRY.includes('show=of
 /** The playground for gathering and crafting. */
 const YARD = TRY.includes('show=craft');
 // Buffs from food, spices and the kitchen are on trial there (rules/buffs.ts).
-if (YARD) KITCHEN.on = true;
+// The entry about the plants' buffs shows the ones that the game has.
+if (YARD && TEST !== 'buffs') KITCHEN.on = true;
 /** SHOW=canoe: beside the river with a canoe, a good way above the sea. */
 const CANOE = TRY.includes('show=canoe');
 /** There the rules have the same time of day as the picture, or no monsters would come. */

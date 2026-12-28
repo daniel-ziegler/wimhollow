@@ -14,6 +14,7 @@ import { grudgesOf, TOAD_ID, type Mind } from './grudges';
 import { isChatting } from './chatting';
 import { findPage } from './cooking';
 import type { Feature } from './feature';
+import { fedOf } from './fed';
 import { gainXp, XP } from './levels';
 import { crowdAt as countAt, crowdNow, gently, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
 import { EDGE, turnTo, wayTo } from './bosses/marks';
@@ -345,7 +346,7 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
   }
   if (b.act === 'rise') {
     if (target) face(b, wayTo(b, target), 0.1);
-    if (b.age === steps(TOAD.rise.bursts)) for (const p of people) if (far(p, b) < 2.8) {
+    if (b.age === steps(TOAD.rise.bursts)) for (const p of people) if (far(p, b) < 2.8 && !fedOf(p).steady) {
       const way = wayTo(b, p), body = { x: p.x, z: p.z, facing: 0 };
       for (let i = 0; i < 8; i++) adventure.land.walk(body, { dx: Math.sin(way) * TOAD.rise.push / 8 / STRIDE, dz: Math.cos(way) * TOAD.rise.push / 8 / STRIDE });
       adventure.moveTo(p, body.x, body.z);

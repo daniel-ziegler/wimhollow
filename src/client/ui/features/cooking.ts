@@ -1,7 +1,7 @@
 // Cooking at a fire: a small panel under a close view of the pot, and the recipe book, which fills up as people find mixes that work.
-import { shortOf } from '../item-effects';
 import { BUFFS, chanceOf, COOK_NAMES, FINE, FINE_IDS, isSpice, isTrack, KIND_NAMES, KITCHEN, LEVELS, plateOf, SPICE_IDS, spicesIn, starsOf, TRACKS, type SpiceId, type Track } from '../../../rules/buffs';
 import { TRY } from '../../address';
+import { linesOfFood } from '../item-effects';
 import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FINE_SALAD, INGREDIENTS, isDishId, isIngredient, isPlatter, mixKey, PLACES, POT, type Book, type DishId, type Ingredient, type PageFrom } from '../../../rules/dishes';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
 import type { CookingNews } from '../../../rules/features/cooking';
@@ -24,10 +24,8 @@ const plain = (id: ItemId): Ingredient => FINE[id]?.as ?? id as Ingredient;
 const STARS = (n: number) => '★'.repeat(n);
 /** What a spice does, in a few words. */
 const SPICE_TEXT: Record<SpiceId, string> = { beeswax: 'heals double', bell_petal: 'lasts 60% longer', edelweiss: '30% stronger', moon_moss: 'also for friends' };
-/** Pages made to try cooking also say what each dish could do later. */
-const IDEAS = TRY.includes('show=cooking');
-/** What a dish does, and while cooking is tried also what it might do one day. */
-const dishText = (id: DishId) => KITCHEN.on && BUFFS[id] ? `<b class="kind ${BUFFS[id].kind}">${KIND_NAMES[BUFFS[id].kind]}</b> ${buffText(id, plateOf([], [], home.level, true))}` : `${shortOf(id)}${IDEAS && DISHES[id].idea ? `. Planned: ${DISHES[id].idea}` : ''}`;
+/** What a dish does. */
+const dishText = (id: DishId) => (KITCHEN.on && BUFFS[id] ? `<b class="kind ${BUFFS[id].kind}">${KIND_NAMES[BUFFS[id].kind]}</b> ${buffText(id, plateOf([], [], home.level, true))}` : isFood(id) ? linesOfFood(id).join('<br>') : '');
 /** Where the view goes: how far down the screen the pot stands above the middle, so that the panel fits below. */
 const DOWN = Math.SQRT1_2, TOAST_MS = 6000;
 
@@ -86,7 +84,7 @@ export const cooking: StartScreen = app => {
     put(season, room ? `<span class="label">${room > 1 ? `Spices ${spices.length}/${room}` : 'Spice'}</span>${SPICE_IDS.map(id => { const n = game.bag[id] ?? 0, on = spices.includes(id), chance = chanceOf([id], home.level, home.kitchen); return `<button type="button" class="spice ${on ? 'on' : ''}" data-spice="${id}" aria-pressed="${on}" ${n > 0 && !cooks && !chopped ? '' : 'disabled'}>${picture(id, false, true)}<span>${SPICE_TEXT[id]}</span><small class="${chance < 1 ? 'risky' : ''}">${n ? chance < 1 ? `${Math.round(chance * 100)}% works` : `${n} left` : 'none left'}</small></button>`; }).join('')}` : `<span class="label">Build a ${TRACKS.station[1].name} to cook with spices.</span>`);
     const knows = dish !== null && known(dish) && !chopped, chance = chanceOf(spices, home.level, home.kitchen);
     fate.hidden = !knows && (chance === 1 || dish === null && mix.length < POT);
-    if (!knows) put(fate, chance < 1 ? `<span class="risk">${Math.round((1 - chance) * 100)}% risk: too much spice, and it lasts half as long</span>` : ''); else put(fate, `${BUFFS[dish] ? `<b class="kind ${BUFFS[dish].kind}">${KIND_NAMES[BUFFS[dish].kind]}</b> ${buffText(dish, plateOf(mix, spices, home.level, true))}` : shortOf(dish)}${chance < 1 ? ` <span class="risk">${Math.round((1 - chance) * 100)}% risk: too much spice, and it lasts half as long</span>` : ''}`);
+    if (!knows) put(fate, chance < 1 ? `<span class="risk">${Math.round((1 - chance) * 100)}% risk: too much spice, and it lasts half as long</span>` : ''); else put(fate, `${BUFFS[dish] ? `<b class="kind ${BUFFS[dish].kind}">${KIND_NAMES[BUFFS[dish].kind]}</b> ${buffText(dish, plateOf(mix, spices, home.level, true))}` : dishText(dish)}${chance < 1 ? ` <span class="risk">${Math.round((1 - chance) * 100)}% risk: too much spice, and it lasts half as long</span>` : ''}`);
   }
   function drawKitchen() {
     const { level, skill } = home, from = LEVELS[level - 1]!, to = LEVELS[level], part = to === undefined ? 1 : (skill - from) / (to - from);
