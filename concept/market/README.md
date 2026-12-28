@@ -20,3 +20,4 @@ The world `divided` has the same ruins, way and door on a larger, uneven plateau
 - `land.bin` is `coastOf(760, dividedOutline(RIVER_WEST)).land`, 800 by 760 of them, from `fromMarket(-112, -96)` on.
 - The shadows are drawn around each square (`shadesAt`), because the plateau is too large for one picture of them.
 - The door's slab is the one of the smaller plateau.
+- The map in the game shows its trees from `src/client/view/market/trees-divided.json`: what `dress` in `village/market.ts` hands to `tree` (along the screen, down it, size). Write them down again when the plateau is painted again.

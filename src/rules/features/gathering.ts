@@ -6,7 +6,7 @@ import { partsOf } from '../hollow-wide';
 import { isItemId, type ItemId } from '../items';
 import type { Land } from '../land';
 import { tileAt, type Scenery } from '../map';
-import { WILD_CROPS, wildCrop } from '../crops';
+import { CROP_IDS, CROPS, WILD_CROPS, wildCrop } from '../crops';
 import type { Thing } from '../things';
 import { hasTaken, justFound } from './bag';
 import { hasRoom } from './storage';
@@ -22,10 +22,14 @@ import { isOut, WIDE_LYING } from './gathering-wide';
 import { bramblesOn, toGrove, trailFrom } from './grove';
 import { GARDENS, reachOf, type Garden } from './puzzle-board';
 import { gardensLaid } from './puzzle-places';
+import { underMoon } from './fed';
 import { sporeFrom } from './wild-crops';
 
 /** How long after it was taken an item lies there again. Items that aren't listed are gone for good, like something an enemy dropped. */
 export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: GROWS_BACK_MS, branch: GROWS_BACK_MS, stone: GROWS_BACK_MS, glowcap: GROWS_BACK_MS, golden_acorn: GROWS_BACK_MS, rose_truffle: GROWS_BACK_MS, reed: GROWS_BACK_MS, moon_moss: GROWS_BACK_MS, edelweiss: GROWS_BACK_MS, ice_shard: GROWS_BACK_MS };
+
+/** What grew where it lies: the fruit of crops, acorns and reeds. */
+const PLANTS: ReadonlySet<ItemId> = new Set<ItemId>([...CROP_IDS.map(id => CROPS[id].fruit), 'golden_acorn', 'reed']);
 
 /** Low items that tall grass would hide. Seeds and reeds are taller, and look better standing in it. */
 const LOW: readonly string[] = ['moon_moss', 'branch', 'stone', 'glowcap', 'golden_acorn', 'rose_truffle'] satisfies ItemId[];
@@ -171,7 +175,8 @@ export const gathering: Feature = {
       const { item } = thing.state;
       if (!isItemId(item) || !hasRoom(adventure, player, item)) return;
       hasTaken(adventure, player);
-      adventure.give(player, { [item]: 1 });
+      // Twigs, stones, ice and gem seeds aren't worth a harvest moon.
+      adventure.give(player, PLANTS.has(item) ? underMoon(adventure, player, { [item]: 1 }) : { [item]: 1 });
       justFound(adventure, player, item);
       sporeFrom(adventure, player, item);
       if (item === 'chest_key') keyTaken(adventure, player);

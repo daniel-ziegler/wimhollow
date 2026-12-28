@@ -90,6 +90,31 @@ export const grumbleHoney = (): Shape => {
     glow: join([round(ball(24, 14), HONEY, [0, 0.275, 0], O, [0.165, 0.05, 0.165]), ...([[0.02, 0.19, 0.13], [-0.1, 0.165, 0.09], [0.115, 0.15, 0.075]] as const).map(([x, z, long]) => round(tube([[x, 0.28, z * 0.8], [x * 1.12, 0.25, z * 1.06], [x * 1.16, 0.25 - long, z * 1.1]], t => 0.026 + 0.014 * t, 10, 10), HONEY)),
       ...[0, 1, 2].map(i => round(ball(16, 8), HONEY, [0.045 + i * 0.022, 0.325 + i * 0.042, 0], [0, 0, -0.48], [0.062 - Math.abs(i - 1) * 0.012, 0.018, 0.062 - Math.abs(i - 1) * 0.012]))]) };
 };
+/** A plump sausage, tied at both ends, with a bite of the string left. */
+export const pilferedSausage = () => {
+  const SKIN: Tones = [0x8f2f2c, 0xd9623f, 0xffa878], SEAR: Tones = [0x5e2424, 0x8a3a2c, 0xb0563a], at = (t: number) => { const a = (t - 0.5) * 2.1; return [Math.sin(a) * 0.25, 0.4 - Math.cos(a) * 0.25, 0] as const; };
+  const path = Array.from({ length: 9 }, (_, i) => at(i / 8)), fat = (t: number) => 0.092 * (1 - Math.abs(2 * t - 1) ** 7) ** 0.5 + 0.004;
+  return one(round(tube(path, fat, 40, 18), SKIN), ...[0.26, 0.42, 0.58, 0.74].map(t => { const [x, y] = at(t); return round(ball(14, 8), SEAR, [x, y + 0.012, 0.082], [0, 0, (t - 0.5) * 2.1 + 0.7], [0.013, 0.05, 0.014]); }),
+    ...[0, 1].flatMap(t => { const [x, y] = at(t), s = t ? 1 : -1; return [round(ball(12, 8), SKIN, [x + s * 0.018, y + 0.034, 0], O, 0.03), round(new THREE.TorusGeometry(0.02, 0.011, 7, 16), TONES.cream, [x + s * 0.005, y + 0.012, 0], [Math.PI / 2, s * 0.5, 0])]; }),
+    round(tube([[at(1)[0], at(1)[1] + 0.02, 0.01], [0.3, 0.42, 0.03], [0.24, 0.47, 0.04], [0.32, 0.52, 0.02]], () => 0.009, 24, 6), TONES.cream), glint([-0.13, 0.245, 0.083], [0.04, 0.011, 0.008], [0, -0.3, -0.45]));
+};
+/** Half an eggshell with an egg in it that is scrambled already, and still in a whirl. */
+export const scrambledEgg = () => {
+  const SHELL: Tones = [0xc79a7c, 0xf8e2c8, 0xfffaf0], EGG: Tones = [0xd98a1e, 0xffd34a, 0xfff3b0];
+  const rim = (a: number) => 0.225 + 0.022 * Math.abs(((a / TAU * 9) % 1) * 2 - 1);
+  const shell = rings(12, 36, (t, a) => { const h = t * rim(a), r = 0.185 * Math.sqrt(Math.max(0, 1 - (1 - h / 0.21) ** 2)) + 0.001; return V(Math.sin(a) * (h > 0.21 ? 0.185 : r), h, Math.cos(a) * (h > 0.21 ? 0.185 : r)); }, (t, a) => V(Math.sin(a), t, Math.cos(a)));
+  return one(round(shell, SHELL, O, O, 1, c => times(c, 0.94 + 0.06 * Math.sin(c.p.x * 60) * Math.sin(c.p.y * 70))), round(ball(22, 12), EGG, [0, 0.215, 0], O, [0.17, 0.07, 0.17]),
+    round(tube(Array.from({ length: 26 }, (_, i) => { const t = i / 25, a = t * TAU * 2.6, r = 0.135 * (1 - t) + 0.012; return [Math.sin(a) * r, 0.255 + 0.2 * t, Math.cos(a) * r] as const; }), t => 0.052 * (1 - t * 0.72), 80, 10), EGG), ...([[-0.07, 0.3, 0.1], [0.09, 0.27, 0.09], [0.02, 0.36, 0.07]] as const).map(([x, y, z]) => round(ball(12, 8), [0xe0c49a, 0xfff6da, 0xffffff], [x, y, z], O, [0.03, 0.019, 0.024])));
+};
+/** A round cheese with a slice cut out, on a bed of wool. */
+export const cloudCheese = () => {
+  const RIND: Tones = [0xd9953c, 0xffd76e, 0xfff2b8], PASTE: Tones = [0xe0a84a, 0xfff0b4, 0xfffbe4], HOLE: Tones = [0xb8742a, 0xe3a040, 0xf2bd62], y = 0.13, high = 0.17, from = 0.45, gap = 0.95;
+  const wheel = new THREE.CylinderGeometry(0.215, 0.215, high, 40, 1, false, from + gap / 2, TAU - gap), side = (a: number) => put(new THREE.PlaneGeometry(0.215, high), [Math.sin(a) * 0.1075, y + high / 2, Math.cos(a) * 0.1075], [0, a - Math.PI / 2, 0]);
+  const faces = [from + gap / 2, from - gap / 2].map((a, i) => i ? put(new THREE.PlaneGeometry(0.215, high), [Math.sin(a) * 0.1075, y + high / 2, Math.cos(a) * 0.1075], [0, a + Math.PI / 2, 0]) : side(a));
+  return one(round(wheel, RIND, [0, y + high / 2, 0]), ...faces.map(f => soft(f, PASTE)), round(new THREE.TorusGeometry(0.205, 0.016, 8, 40, TAU - gap).rotateX(Math.PI / 2), RIND, [0, y + high, 0], [0, from + gap / 2 - Math.PI / 2 + TAU - gap, 0]),
+    ...([[-0.09, 0.0, 0.034], [-0.02, -0.12, 0.028], [-0.14, -0.09, 0.022], [0.03, -0.05, 0.02]] as const).map(([x, z, r]) => round(ball(12, 8), HOLE, [x, y + high, z], O, [r, 0.006, r])), ...([[-0.12, 0.09, 0.03], [0.0, 0.06, 0.022], [-0.05, 0.12, 0.017]] as const).map(([a, up, r]) => round(ball(12, 8), HOLE, [Math.sin(a - 0.35) * 0.214, y + up, Math.cos(a - 0.35) * 0.214], [0, a - 0.35, 0], [r, r * 0.9, 0.008])),
+    ...Array.from({ length: 9 }, (_, i) => { const a = i / 9 * TAU; return round(ball(14, 10), [0x9d97cc, 0xf0edfc, 0xffffff], [Math.sin(a) * 0.19, 0.075 + 0.02 * (i % 2), Math.cos(a) * 0.19], O, [0.085, 0.075, 0.085]); }), round(ball(16, 10), [0x9d97cc, 0xf0edfc, 0xffffff], [0, 0.07, 0], O, [0.17, 0.07, 0.17]));
+};
 /** Three round stones that don't quite balance. */
 export const wobbleStone = () => one(...([[0, 0.085, 0.17, 0.085, 0.03, [0x68617c, 0xa59aa8, 0xd8cec8]], [-0.035, 0.235, 0.13, 0.075, -0.14, [0x3f7f7c, 0x74bdaf, 0xb6e4cf]], [0.03, 0.365, 0.09, 0.06, 0.2, [0xb0683c, 0xe9ac66, 0xffd99c]]] as const).map(([x, y, w, h, lean, tones]) => round(ball(22, 16), tones, [x, y, 0], [0, 0, lean], [w, h, w * 0.86], c => times(c, 1 + 0.06 * Math.sin(c.p.x * 30 + y * 40) * Math.sin(c.p.y * 34)))));
 const WHIRL: Flat = [[0.1, 0.0], [0.17, 0.14], [0.14, 0.32], [-0.02, 0.41], [-0.16, 0.33], [-0.16, 0.2], [-0.05, 0.16], [0.0, 0.23]];

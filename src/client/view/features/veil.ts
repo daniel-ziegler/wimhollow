@@ -2,7 +2,7 @@
 // A light works once: carried into the mist it flares up, goes out, and the mist opens from there until none is left, for good. Becca asked for that.
 // Where it stops people is `veilAt` in rules/mountain.ts, and who has a light is in client/mist.ts.
 import * as THREE from 'three';
-import { fromMountain, onMountain, VEIL } from '../../../rules/mountain';
+import { CLIMB_BRIDGE, CLIMB_VEIL, fromMountain, onMountain, VEIL } from '../../../rules/mountain';
 import { between as smooth } from '../../../rules/numbers';
 import type { Game } from '../../game';
 import type { MistAround } from '../../mist';
@@ -17,7 +17,9 @@ const SHEETS = { many: 7, low: 0.3, high: 6.4 } as const;
 /** What they cover, in the mountain's own tiles. */
 const OVER = { left: -52, right: 2, back: 16, front: 45 } as const;
 /** The middle of the first island. */
-const ISLAND = { u: -8, v: 31 } as const;
+const FIRST_ISLAND = { u: -8, v: 31 } as const;
+/** The same for the bridge to the larger mountain, and its middle. */
+const OVER_CLIMB = { left: -34, right: -2, back: -8, front: 26 } as const, CLIMB = { u: (CLIMB_BRIDGE.foot.u + CLIMB_BRIDGE.ends.u) / 2, v: (CLIMB_VEIL.from + CLIMB_VEIL.to) / 2 } as const;
 /** The clear spot around a light: how far it is wide open, and how soft its edge is, in tiles. */
 const SPOT = { open: 3.8, soft: 3.4 } as const;
 /** Toward the camera along the ground for each tile of height, so that the spot is around the person in the picture for every sheet, also those above them. */
@@ -43,30 +45,27 @@ export class Veil {
   private readonly lights = new Lights();
   private readonly values = { uTime: { value: 0 }, uTint: SKY.uTint, uPale: { value: COLORS.mist.map(c => new THREE.Color(c)) }, uHoles: { value: Array.from({ length: HOLES }, () => new THREE.Vector3()) },
     /** From where the mist opens, and how far it has. Below 0 while it stays. */
-    uOpen: { value: new THREE.Vector3(0, 0, -1) } };
+    uOpen: { value: new THREE.Vector3(0, 0, -1) }, uClimb: { value: 0 } };
   /** Since when each person has a light, by their number. */
   private readonly since = new Map<number, number>();
   /** Where the light went out. */
   private from: { x: number; z: number } | null = null;
   private readonly sheets: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
+  private climb: boolean | null = null;
+
   constructor() {
-    const at: number[] = [], uv: number[] = [], index: number[] = [];
-    for (let i = 0; i < SHEETS.many; i++) {
-      const y = SHEETS.low + (SHEETS.high - SHEETS.low) * i / (SHEETS.many - 1), n = i * 4;
-      for (const [u, v] of [[OVER.left, OVER.back], [OVER.left, OVER.front], [OVER.right, OVER.front], [OVER.right, OVER.back]] as const) { const { x, z } = fromMountain(u, v); at.push(x, y, z); uv.push(u, v); }
-      index.push(n, n + 1, n + 2, n, n + 2, n + 3);
-    }
     const shape = new THREE.BufferGeometry();
-    shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); shape.setIndex(index);
     this.sheets = new THREE.Mesh(shape, new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, uniforms: this.values, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: /* glsl */`out vec3 vAt; out vec2 vOn; void main() { vAt = position; vOn = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }`,
-      fragmentShader: /* glsl */`${MIST_GLSL} uniform vec3 uHoles[${HOLES}], uOpen; in vec3 vAt; in vec2 vOn; out vec4 o;
+      fragmentShader: /* glsl */`${MIST_GLSL} uniform vec3 uHoles[${HOLES}], uOpen; uniform float uClimb; in vec3 vAt; in vec2 vOn; out vec4 o;
         void main() {
           float high = (vAt.y - ${SHEETS.low})/${(SHEETS.high - SHEETS.low).toFixed(2)}, wave = (ns(vOn*vec2(.16, .3) + uTime*.04) - .5)*3.;
           // From the middle of the first bridge to the middle of the second, and not as far back as the plateau, so none lies on the bigger islands.
           float v = vOn.y - (vAt.y - .3)*.95, deep = min(min((39.2 - v + wave)/3.6, (v - 21. + wave)/4.), min((vOn.x + 46. + wave*2.)/14., (${(VEIL.right + 2).toFixed(2)} - vOn.x + wave*.8)/3.5));
+          // Over the bridge to the larger mountain, between its two ends.
+          if (uClimb > .5) deep = min(min((${CLIMB_VEIL.from.toFixed(1)} - v + wave*.6)/2.6, (v - ${CLIMB_VEIL.to.toFixed(1)} + wave*.6)/2.6), (8.5 - abs(vOn.x - ${CLIMB_BRIDGE.foot.u.toFixed(2)} - (v - ${CLIMB_BRIDGE.foot.v.toFixed(2)})*${((CLIMB_BRIDGE.ends.u - CLIMB_BRIDGE.foot.u) / (CLIMB_BRIDGE.ends.v - CLIMB_BRIDGE.foot.v)).toFixed(4)}) + wave)/3.5);
           for (int i = 0; i < ${HOLES}; i++) if (uHoles[i].z > 0.) deep = min(deep, mix(1.3, (distance(vAt.xz - vAt.y*vec2(${SLANT.x.toFixed(3)}, ${SLANT.z.toFixed(3)}), uHoles[i].xy) - ${SPOT.open.toFixed(2)})/${SPOT.soft.toFixed(2)}, uHoles[i].z));
           deep = min(deep, 1.35);
           if (uOpen.z >= 0.) deep = min(deep, (distance(vAt.xz - vAt.y*vec2(${SLANT.x.toFixed(3)}, ${SLANT.z.toFixed(3)}), uOpen.xy) - uOpen.z + wave*1.5)/${OPENS.soft.toFixed(2)});
@@ -82,6 +81,18 @@ export class Veil {
     this.group.add(this.sheets, this.lights.mesh);
   }
 
+  /** Its sheets over this mountain's first bridge. */
+  private lay(climb: boolean) {
+    const at: number[] = [], uv: number[] = [], index: number[] = [], over = climb ? OVER_CLIMB : OVER, shape = this.sheets.geometry;
+    this.climb = climb; this.values.uClimb.value = climb ? 1 : 0;
+    for (let i = 0; i < SHEETS.many; i++) {
+      const y = SHEETS.low + (SHEETS.high - SHEETS.low) * i / (SHEETS.many - 1), n = i * 4;
+      for (const [u, v] of [[over.left, over.back], [over.left, over.front], [over.right, over.front], [over.right, over.back]] as const) { const { x, z } = fromMountain(u, v); at.push(x, y, z); uv.push(u, v); }
+      index.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    }
+    shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); shape.setIndex(index);
+  }
+
   frame(game: Game, mist: MistAround, now: number) {
     const me = game.me?.shown, { mountain } = game.land.map;
     // How long ago a light cleared it, or null while the mist is there.
@@ -89,6 +100,8 @@ export class Veil {
     this.lamps.length = 0; this.group.visible = Boolean(mountain && me && open < 1);
     if (ago === null || open >= 1) this.from = null;
     if (!mountain || !me || open >= 1) return;
+    if (this.climb !== (mountain === 'climb')) this.lay(mountain === 'climb');
+    const ISLAND = this.climb ? CLIMB : FIRST_ISLAND;
     const mine = onMountain(me.x, me.z), far = Math.hypot(mine.u - ISLAND.u, mine.v - ISLAND.v);
     this.sheets.visible = far < 75;
     // The whole scene is lifted to where you stand, but the mist stays where it is.

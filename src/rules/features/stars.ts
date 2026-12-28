@@ -17,7 +17,8 @@ interface State { /** From when each star of a person can shoot. */ ready: Map<P
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { ready: new Map(), due: [] }).get(adventure)!;
 const alive = (adventure: Adventure, who: Enemy) => ('kind' in who ? who.hp > 0 && who.state !== 'dead' && impsIn(adventure).has(who.id) : foesIn(adventure).has(who));
-const fights = (who: Enemy) => ('kind' in who ? who.state !== 'idle' && who.state !== 'sprout' && who.state !== 'dead' : who.mind?.fights ?? false);
+/** Whether it has noticed somebody. */
+export const fights = (who: Enemy) => ('kind' in who ? who.state !== 'idle' && who.state !== 'sprout' && who.state !== 'dead' : who.mind?.fights ?? false);
 
 export const stars: Feature = {
   gear: true,

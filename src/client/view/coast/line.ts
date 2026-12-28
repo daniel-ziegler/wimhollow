@@ -28,7 +28,7 @@ export class CoastLine {
     // Where an arm of the sea cuts through the land, the other part has a line of its own: every edge that no line runs along yet.
     if (coast.parted) for (let z = 4; z < size; z += 8) for (let x = -56; x < size + 60; x += 8) {
       const a = coast.land(x, z), b = coast.land(x + 8, z);
-      if (a > 0 === b > 0 || Math.max(coast.misty(x, z), coast.misty(x + 8, z)) > LOST) continue;
+      if (a > 0 === b > 0 || (!coast.clouds && Math.max(coast.misty(x, z), coast.misty(x + 8, z)) > LOST)) continue;
       let low = x, high = x + 8;
       for (let k = 0; k < 6; k++) { const mid = (low + high) / 2; if (coast.land(mid, z) > 0 === a > 0) low = mid; else high = mid; }
       if (this.off(low, z) > 4) this.follow(low, z);

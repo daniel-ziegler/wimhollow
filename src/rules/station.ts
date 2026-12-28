@@ -10,16 +10,18 @@ export interface Step {
   needs: Items; dishes: number;
   /** How likely a dish comes out boosted. */
   boost: number;
+  /** So many of a dish at once at most, in one go on the fire. The board makes one at a time. */
+  batch: number;
   /** What is new, in short lines for players. */
   brings: readonly string[];
 }
 /** The first is the fire as people build it. Every number here is a first guess. */
 export const STATION: readonly Step[] = [
-  { name: 'Campfire Pot', needs: {}, dishes: 0, boost: 0, brings: ['Soups, stews and puddings'] },
-  { name: 'Pan and Board', needs: { birch_wood: 4, stone: 10, beeswax: 2 }, dishes: 3, boost: 0.05, brings: ['A pan for roasts and skewers', 'A board and a flint knife for salads'] },
-  { name: 'Stone Kitchen', needs: { oak_wood: 6, amber: 4, stone: 15 }, dishes: 6, boost: 0.1, brings: ['Seasoning: a fourth ingredient', 'An amber knife that needs fewer taps'] },
+  { name: 'Campfire Pot', needs: {}, dishes: 0, boost: 0, batch: 1, brings: ['Soups, stews and puddings'] },
+  { name: 'Pan and Board', needs: { birch_wood: 4, stone: 10, beeswax: 2 }, dishes: 3, boost: 0.05, batch: 2, brings: ['A pan for roasts and skewers', 'A board and a flint knife for salads', 'Cook 2 of a dish at once'] },
+  { name: 'Stone Kitchen', needs: { oak_wood: 6, amber: 4, stone: 15 }, dishes: 6, boost: 0.1, batch: 3, brings: ['Seasoning: a fourth ingredient', 'An amber knife that needs fewer taps', 'Cook 3 of a dish at once'] },
   // Many more can be made by then, so nobody has to find every last page first.
-  { name: 'Toadstool Kitchen', needs: { dawnsilver: 8, redwood: 4, iron_nugget: 2, stone: 20 }, dishes: 8, boost: 0.15, brings: ['An oven: every buff in a pie is stronger, and lasts the longest', 'A ghost that chops for you'] },
+  { name: 'Toadstool Kitchen', needs: { dawnsilver: 8, redwood: 4, iron_nugget: 2, stone: 20 }, dishes: 8, boost: 0.15, batch: 5, brings: ['An oven: every buff in a pie is stronger, and lasts the longest', 'A ghost that chops for you', 'Cook 5 of a dish at once'] },
 ];
 /** From which step on there is a pan, a board and so on. */
 export const SINCE: Readonly<Record<How, number>> = { pot: 1, pan: 2, board: 2, oven: 4 };
@@ -27,6 +29,8 @@ export const SINCE: Readonly<Record<How, number>> = { pot: 1, pan: 2, board: 2, 
 export const SEASONS_FROM = 3;
 /** The step of a fire, from 1. Fires from before they could grow have none. */
 export const stepOf = ({ state }: { readonly state: Readonly<Record<string, unknown>> }) => Math.min(STATION.length, Math.max(1, Math.floor(Number(state.step) || 1)));
+/** The largest batch at this step. */
+export const batchOf = (step: number) => STATION[step - 1]?.batch ?? 1;
 export const can = (step: number, how: How) => step >= SINCE[how];
 
 /** How long the buffs of a dish work, in milliseconds: the better the way it is made, the longer. Those of a raw plant work for 4 minutes. */
