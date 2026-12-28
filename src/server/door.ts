@@ -42,6 +42,19 @@ export async function hasPass(code: string, cookies: string | null, now: number)
   return same(text.encode(hex(await sign(code, `pass:${match[1]}`))), text.encode(match[2]!));
 }
 
+const NOTE_PASS_DAYS = 60;
+/** Lets one test copy write comments here, and nothing else. Only whoever is inside gets one, and a new family code cancels it like every pass. */
+export async function makeNotePass(code: string, copy: string, now: number): Promise<string> {
+  const until = Math.floor(now / 1000) + NOTE_PASS_DAYS * 86400;
+  return `${until}.${hex(await sign(code, `note:${copy}:${until}`))}`;
+}
+/** header: "Authorization: Bearer <note pass>". */
+export async function hasNotePass(code: string, copy: string, header: string | null, now: number): Promise<boolean> {
+  const match = /^Bearer (\d{1,12})\.([0-9a-f]{64})$/.exec(header ?? '');
+  if (!match || Number(match[1]) * 1000 < now) return false;
+  return same(text.encode(hex(await sign(code, `note:${copy}:${match[1]}`))), text.encode(match[2]!));
+}
+
 /** Whether a request brings the key that reads notes: "Authorization: Bearer <key>". */
 export const readsNotes = (header: string | null) => bringsKey(header, [READER]);
 /** Whether it brings a key that reads everyone's frame rates. The one for notes does that too. */

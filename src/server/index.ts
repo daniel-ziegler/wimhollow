@@ -1,8 +1,8 @@
 // The front door. Pages and scripts are served by Cloudflare before this runs, so only /api/ requests get here.
-import { codeIsSet, codeMatches, hasPass, makePassCookie, readsNotes, readsSpeeds } from './door';
+import { codeIsSet, codeMatches, hasNotePass, hasPass, makeNotePass, makePassCookie, readsNotes, readsSpeeds } from './door';
 import { ATTEMPTS_PATH } from '../rules/attempts';
 import { HOME, isSharedWorld } from '../rules/lands';
-import { ANSWERS_PATH, isMine, MINE, MOST, NOTES_PATH, takesNotes, TESTS_PATH } from '../rules/notes';
+import { ANSWERS_PATH, copyFrom, isMine, MINE, MOST, NOTE_PASS_PATH, NOTES_PATH, takesNotes, TESTS_PATH } from '../rules/notes';
 import { PLAYTEST_PATH } from '../rules/playtest';
 import { WIM_PATH } from '../rules/wim-lines';
 import { SPEEDS_PATH } from '../rules/speeds';
@@ -97,6 +97,15 @@ export default {
     // What people wrote for Wim on the page /wim. The live game has only its own words.
     if (url.pathname === WIM_PATH && request.method === 'GET' && takesNotes(url.hostname)) return (await inside()) ? env.NOTES.getByName('wim').fetch(request) : answer(401, { state: 'outside' });
 
+    // Comments from a test copy of this same game. Its browser has no login here, but a note pass that was given to that copy.
+    const copy = url.pathname === NOTES_PATH ? copyFrom(request.headers.get('Origin'), url.hostname) : null;
+    if (copy !== null) {
+      const open = { 'Access-Control-Allow-Origin': `https://${copy}`, Vary: 'Origin' };
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...open, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' } });
+      const said = request.method !== 'POST' ? answer(404, { state: 'not-found' }) : await hasNotePass(code, copy, request.headers.get('Authorization'), Date.now()) ? await addNote(request, env) : answer(401, { state: 'outside' });
+      return new Response(said.body, { status: said.status, headers: { ...Object.fromEntries(said.headers), ...open } });
+    }
+
     // Everything below changes something, so it must come from our own page and not another website.
     if (request.headers.get('Origin') !== url.origin) return answer(403, { state: 'wrong-site' });
 
@@ -109,10 +118,12 @@ export default {
     }
 
     if (url.pathname === NOTES_PATH && request.method === 'POST' && takesNotes(url.hostname)) {
+      return (await inside()) ? addNote(request, env) : answer(401, { state: 'outside' });
+    }
+    if (url.pathname === NOTE_PASS_PATH && request.method === 'POST' && takesNotes(url.hostname)) {
       if (!(await inside())) return answer(401, { state: 'outside' });
-      if (!(await env.GUESSES.limit({ key: `note ${network(request.headers.get('CF-Connecting-IP') ?? 'local')}` })).success) return answer(429, { state: 'wait' });
-      if (Number(request.headers.get('Content-Length') ?? Infinity) > (MOST.text + MOST.about) * 4 + MOST.picture) return answer(413, { state: 'too-long' });
-      return env.NOTES.getByName('all').fetch(request);
+      const wants = copyFrom(url.searchParams.get('for'), url.hostname);
+      return wants === null ? answer(400, { state: 'not-a-copy' }) : answer(200, { pass: await makeNotePass(code, wants, Date.now()) });
     }
 
     if (url.pathname === '/api/enter' && request.method === 'POST') {
@@ -131,6 +142,13 @@ export default {
     return answer(404, { state: 'not-found' });
   },
 } satisfies ExportedHandler<Env>;
+
+/** Whoever calls this has checked who it is. */
+async function addNote(request: Request, env: Env): Promise<Response> {
+  if (!(await env.GUESSES.limit({ key: `note ${network(request.headers.get('CF-Connecting-IP') ?? 'local')}` })).success) return answer(429, { state: 'wait' });
+  if (Number(request.headers.get('Content-Length') ?? Infinity) > (MOST.text + MOST.about) * 4 + MOST.picture) return answer(413, { state: 'too-long' });
+  return env.NOTES.getByName('all').fetch(request);
+}
 
 /** What changes nothing. */
 const PLAYTEST_READS = ['state', 'list', 'file'];
