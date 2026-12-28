@@ -61,7 +61,7 @@ it('exchanges gear from before the pendants held energy, once, and loses nothing
   bagOf('cleo', { needle: 1, moonsliver: 1, lightning_pendant: 1, ladybird: 1 });
   save.note('gear:cleo', { weapon: 'moonsliver', offhand: null, boots: null, pendant: 'lightning_pendant' });
   save.note('patchwork:board:cleo', { patch: [3, 2, 0], spaces: [], pieces: [['moonsliver', 2, 1, 0], ['lightning_pendant', 1, 2, 0], ['ladybird', 3, 2, 0]] });
-  save.recipe('lightning_pendant');
+  save.recipe('lightning_pendant'); save.note('teaches:needle', true);
   const { id } = first.add('storage_chest', 60.5, 60.5, { fire_pendant: 2, fire_patch: 1, branch: 3 });
   first.add('loot', 62.5, 60.5, { item: 'buckle', count: 1 });
 
@@ -77,7 +77,7 @@ it('exchanges gear from before the pendants held energy, once, and loses nothing
     expect(contents(adventure.things.get(id)!)).toEqual({ fire_patch: 3, fireball_patch: 2, branch: 3 });
     expect(adventure.thingsOf('loot').map(t => t.state.item).sort()).toEqual(['beeswax', 'stone', 'wobble_stone']);
     expect(adventure.knows('lightning_pendant')).toBe(false);
-    expect(adventure.knows('bolt_patch')).toBe(true);
+    for (const recipe of ['bolt_patch', 'glass_bead', 'blue_pendant'] as const) expect(adventure.knows(recipe), recipe).toBe(true);
     expect(adventure.bag(who('Cleo'))).toMatchObject({ lightning_patch: 1, bolt_patch: 1, yellow_pendant: 1, ladybird: 1 });
     expect(heard.filter(m => m.includes('Your Silver Sword has no element')).length).toBe(times + 1);
     const was = adventure.recall('olderGear:before:ada') as unknown as { bag: Items; gear: unknown; board: unknown };
