@@ -67,3 +67,5 @@
 }
 .feel-side .more { margin-top: .6rem; }
 .feel-side .more > div { display: grid; gap: .5rem; padding: .45rem .1rem .1rem; }
+/* With one element on the weapon, the row above already says whose sliders these are. */
+.feel-knobs.single > .picks:first-of-type { display: none; }

@@ -4,7 +4,8 @@ import { buildFrom } from '../../rules/features/build';
 import { FINALE } from '../../rules/features/finale';
 import { KEEN } from '../../rules/features/keen';
 import { SHELTER } from '../../rules/features/combat';
-import { energyIn, ITEMS, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
+import { givenBy } from '../../rules/features/shield';
+import { energyIn, ITEMS, shieldSlot, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { ENERGY_PATCHES } from '../../rules/spirit';
 import { BONUS, pieceOf, PRICE, stepOf, TAG_IDS, TAG_STEPS, work, wornOn, type Board, type Change, type Tag } from '../../rules/patchwork';
 import { attachedOn, bothOf, signed, sumOf, type Fact } from './board-text';
@@ -60,7 +61,11 @@ export function gainsOf(board: Board): Gains {
     add('finishes', `Damage below ${percent(KEEN.low)} health`, core.finishes, `+${percent(core.finishes)}`, slot, of('finishes'));
     add('grudge', 'Grudge', core.grudge - 1, signed(core.grudge - 1), slot, of('grudge'));
   }
-  add('health', 'Health', does.health, `+${does.health}`, null, [...does.healths].map(([from, n]) => ({ from, name: nameOf(from), value: `+${n}` })));
+  const worn = wornOn(board), shield = shieldSlot(worn), gives = givenBy(worn), health = does.health + gives.health;
+  /** The shield itself, for what it gives. */
+  const from = (much: number): Part[] => (shield && much ? [{ from: cores[shield]?.placed ?? null, name: ITEMS[worn[shield]!].name, value: `+${much}` }] : []);
+  add('health', 'Health', health, `+${health}`, null, [...from(gives.health), ...[...does.healths].map(([from, n]) => ({ from, name: nameOf(from), value: `+${n}` }))]);
+  add('armor', 'Armor', gives.armor, `+${gives.armor}`, null, from(gives.armor));
   const guards = Math.min(SHELTER.most, does.guards);
   add('guards', 'Damage taken', -guards, signed(-guards), null, on.flatMap(({ id, info, much }) => (info.guards ? [{ from: id, name: nameOf(id), value: signed(-info.guards * much) }] : [])), true);
 

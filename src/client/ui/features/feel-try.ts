@@ -289,7 +289,7 @@ export function feelPage(app: App) {
   marks.push(() => ranks.shows([tier, ...traits]));
   /** The elements that patches turn things into now. */
   const sewnElements = () => (feel.board ? sewnBoard(feel.board).pieces.flatMap(p => pieceOf(p.item)?.turns ?? []) : ELEMENT_IDS.filter(e => feel.turns?.includes(`${e}.weapon`)));
-  marks.push(() => { const on = sewnElements(); if (on.length) stacked.show(on); });
+  marks.push(() => { const on = [...new Set(sewnElements())]; if (on.length) stacked.show(on); stacked.element.classList.toggle('single', on.length === 1); });
   marks.push(() => reacts.meets(crowd.foes.map(f => f.kind)));
   const pendantOf = (e: Element | null) => CHOICES.pendant.find(p => p && ELEMENTS[p] === e) ?? null, any = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!;
   const mixes = mixer({

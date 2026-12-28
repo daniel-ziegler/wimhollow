@@ -1,4 +1,4 @@
-// Your health: hearts that drain from the top, with the exact number under them.
+// Your health: hearts that drain from the top, with the exact number beside them. They stand on one plate with your spirit energy, which spirit.ts puts right beneath them.
 import { HEART_KINDS, heartsFor } from '../../../rules/features/health';
 import { clamp } from '../../../rules/numbers';
 
@@ -36,8 +36,9 @@ ${c.sign && full > 0.6 ? c.sign : ''}<path d="${SHAPE}" fill="none" stroke="${IN
 
 export class Hearts {
   readonly element = document.createElement('div');
+  private readonly life = document.createElement('div');
   private readonly row = document.createElement('div');
-  private readonly number = document.createElement('div');
+  private readonly number = document.createElement('b');
   private health = -1; private most = 0;
   /** What is drawn now. Both run after the real health, `was` more slowly. */
   private shown = 0; private was = 0; private hitAt = 0;
@@ -45,9 +46,9 @@ export class Hearts {
   private kinds: readonly number[] = [];
 
   constructor() {
-    this.element.id = 'hearts'; this.element.setAttribute('role', 'img');
-    this.number.className = 'number';
-    this.element.append(this.row, this.number);
+    this.element.id = 'hearts'; this.life.className = 'life'; this.life.setAttribute('role', 'img');
+    this.row.className = 'line'; this.number.className = 'number'; this.number.innerHTML = '<i></i> <small></small>';
+    this.life.append(this.row, this.number); this.element.append(this.life);
   }
 
   frame(health: number, most: number, now: number, elapsedMs: number) {
@@ -72,8 +73,8 @@ export class Hearts {
     this.kinds = heartsFor(most);
     if (this.row.children.length !== this.kinds.length) { this.row.innerHTML = '<svg viewBox="0 0 32 30" aria-hidden="true"></svg>'.repeat(this.kinds.length); this.drawn.length = 0; }
     if (!first && grew) this.kinds.forEach((kind, i) => { if (kind !== before[i]) this.row.children[i]!.animate([{ transform: 'scale(.4)' }, { transform: 'scale(1.35)' }, { transform: 'none' }], 450); });
-    this.element.classList.toggle('low', isLow(health, most));
-    this.element.setAttribute('aria-label', `${written(health)} of ${written(most)} health`);
+    this.element.classList.toggle('low', isLow(health, most)); this.element.classList.toggle('many', this.kinds.length > 5); this.element.classList.toggle('long', most >= 1000);
+    this.life.setAttribute('aria-label', `${written(health)} of ${written(most)} health`);
     this.draw();
   }
 
@@ -84,10 +85,10 @@ export class Hearts {
       if (this.drawn[i] === key) return;
       this.drawn[i] = key; this.row.children[i]!.innerHTML = heart(`heart${i}`, kind, full, was);
     });
-    this.number.textContent = `${short(this.shown)} / ${short(this.most)}`;
+    this.number.firstElementChild!.textContent = short(this.shown); this.number.lastElementChild!.textContent = `/ ${short(this.most)}`;
   }
 
-  /** How much it was, floating away from the number. */
+  /** How much it was, floating away from the plate. */
   private pop(by: number) {
     const e = document.createElement('span');
     e.className = by < 0 ? 'lost' : 'won'; e.textContent = `${by < 0 ? '−' : '+'}${short(Math.abs(by))}`;
