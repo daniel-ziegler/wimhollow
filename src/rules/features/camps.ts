@@ -45,11 +45,11 @@ export function crewFor(home: { readonly kind: ImpKind; readonly inHollow: boole
 export const campSize = (danger: number, together: boolean, random: () => number) => Math.min(CAMPS.most, CAMPS.few + Number(random() < 0.5) + Number(danger > CAMPS.hard) + Number(together));
 /** Kinds that are over quickly, so that a camp behind a plain one of them needs one more. */
 const LIGHT: readonly ImpKind[] = ['imp', 'cub', 'hive'];
-/** Evens out who lives in a camp. ranks: of everyone in it, the leader first. A camp behind a plain light one has one more. For somebody alone a strong leader has
+/** Evens out who lives in a camp. ranks: of everyone in it, the leader first. crowded: whether other homes are close by, as in the Imp Camp, so that none needs more. A camp behind a plain light one has one more. For somebody alone a strong leader has
  * one helper less and only Grunts, and no big kind leads as a Champion: `npm run balance:camps` lost such fights nearly always. */
-export function evenOut(leader: ImpKind, ranks: readonly number[], alone: boolean): number[] {
+export function evenOut(leader: ImpKind, ranks: readonly number[], alone: boolean, crowded = false): number[] {
   const [first = 0, ...others] = ranks, tier = TIER_IDS.indexOf(tierOf(first)), light = LIGHT.includes(leader);
-  if (!tier && light) return ranks.length < CAMPS.most ? [...ranks, 0] : [...ranks];
+  if (!tier && light) return !crowded && ranks.length < CAMPS.most ? [...ranks, 0] : [...ranks];
   if (!alone || tier < 2) return [...ranks];
   return [tier > 2 && !light ? first - 1 : first, ...others.slice(0, Math.max(CAMPS.few - 1, others.length - 1)).map(() => 0)];
 }

@@ -352,7 +352,7 @@ export class Dens {
     if (!at) return false;
     // The first imps that people ever meet are always plain ones.
     const turn = random() * Math.PI * 2, r = den.left > 1 ? den.crew ? CAMPS.beside : DENS.beside : 0, rolled = den === this.first ? [] : ranksFor(adventure, den, this.fromStart(den), den.left);
-    const ranks = den.crew && fresh ? evenOut(den.crew[0]!, rolled, this.isAlone(den)) : rolled;
+    const ranks = den.crew && fresh ? evenOut(den.crew[0]!, rolled, this.isAlone(den), !!den.group) : rolled;
     if (den.crew && fresh) den.left = ranks.length;
     let grown = 0;
     for (let i = 0; i < den.left; i++) {
