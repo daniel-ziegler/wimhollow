@@ -3,15 +3,15 @@
 import { isPatch, pieceOf } from '../../rules/patchwork';
 import { WOOD_IDS, WOODS, FINDS as IN_TREES } from '../../rules/chopping';
 import { FINDS as IN_ROCKS, ORES, type Ore } from '../../rules/mining';
-import { isRecipeId, itemInfo, listItems, RECIPE_IDS, RECIPES, TOOL_SLOTS, TOOLS, toolSlotOf, WEAR_SLOTS, type ItemId, type RecipeId } from '../../rules/items';
+import { isRecipeId, itemInfo, listItems, RECIPE_IDS, RECIPES, TOOL_SLOTS, TOOLS, toolSlotOf, wearOf, WEAR_SLOTS, type ItemId, type RecipeId } from '../../rules/items';
 import { FIRST, LATE } from '../../rules/teaches';
 import './recipe-order.css';
 
 /** The headings, in their order. */
-export const SHELVES = { weapon: 'Weapons', worn: 'Off-hands, boots and pendants', tool: 'Tools', place: 'Things to place', charm: 'Patches: charms', connector: 'Patches: connectors', heart: 'Patches: hearts', rest: 'Other things' } as const;
+export const SHELVES = { weapon: 'Weapons', worn: 'Boots and pendants', tool: 'Tools', place: 'Things to place', charm: 'Patches: charms', connector: 'Patches: connectors', heart: 'Patches: hearts', rest: 'Other things' } as const;
 export type Shelf = keyof typeof SHELVES;
 function shelfOf(id: RecipeId): Shelf {
-  const item = RECIPES[id].makes, { wear, group, use } = itemInfo(item);
+  const item = RECIPES[id].makes, { group, use } = itemInfo(item), wear = wearOf(item);
   if (wear) return wear === 'weapon' ? 'weapon' : 'worn';
   if (isPatch(item)) { const piece = pieceOf(item)!; return piece.charm ? 'charm' : piece.health ? 'heart' : 'connector'; }
   return (use || item === 'stone_wall') && group === 'tools' ? 'place' : group === 'tools' ? 'tool' : 'rest';
@@ -37,7 +37,7 @@ const at = (list: readonly unknown[], what: unknown) => { const i = list.indexOf
 
 /** What decides, one after the other. */
 function keysOf(id: RecipeId): number[] {
-  const item = RECIPES[id].makes, { wear } = itemInfo(item), slot = toolSlotOf(item), root = rootOf(id);
+  const item = RECIPES[id].makes, wear = wearOf(item), slot = toolSlotOf(item), root = rootOf(id);
   return [
     Object.keys(SHELVES).indexOf(shelfOf(id)),
     // Boots beside boots, and each axe after the one before it.

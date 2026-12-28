@@ -162,7 +162,8 @@ export const abilities: StartScreen = app => {
       const { offhand, pendant } = game.worn, shield = shielded(), up = shield && fight.isUp(game.you), { boots } = dash, swing = fight.swingLeft(now);
       slots.offhand.button.classList.toggle('up', up);
       // A beam has nothing to wait for. Its slot is lit for as long as it is on.
-      signs.show('weapon', fight.channels ? { left: 0, every: 0, on: fight.channel } : swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);
+      // With the newer kind of gear the weapon's slot never dims, not even for a slow swing, because the only wait there is belongs to the right click.
+      signs.show('weapon', fight.channels ? { left: 0, every: 0, on: fight.channel } : SPIRIT.on || swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);
       const { shieldAgain } = fight;
       const second = { ...(shield && shieldAgain ? { left: Math.max(0, shieldAgain.until - now), every: shieldAgain.every } : waitOf(heldIn(game.worn, 'offhand'), now)), on: up, ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }), taunts: shield && now >= fight.tauntAt };
       // With the newer kind of gear the right click has a sign of its own, so that the weapon never looks as if all of it had to wait.

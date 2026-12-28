@@ -5,6 +5,7 @@ import { Adventure } from '../rules/adventure';
 import type { Cleared } from '../rules/land';
 import { asksReset, asksReturn } from '../rules/features/testing';
 import type { WorldMap } from '../rules/map';
+import { SPIRIT } from '../rules/spirit';
 import { CLOSE, nameKey, parseClientMessage, type ClientMessage, type PlayerInfo, type ServerMessage } from '../rules/protocol';
 import type { Think } from '../rules/talks';
 import { World, type Player } from '../rules/world';
@@ -59,6 +60,7 @@ export class Room {
   constructor(map: WorldMap, private readonly save: Save, private readonly now: () => number, private readonly wild?: WildSave,
     /** startOver: makes the whole world new, and calls end() here. bringBack: the same with the world from before the last reset. failed: hears of errors in one feature, which then stop nothing else. */
     private readonly extra?: { save: AdventureSave; testing: boolean; gear?: boolean; intro?: boolean; random: () => number; attempts?: AttemptSave; think?: Think; failed?: (what: string, error: unknown) => void; startOver?: () => void; /** Says why, if it can't. */ bringBack?: () => string | null }) {
+    this.enter();
     this.world = new World(map, save.objects(), save.nextObjectId(), wild?.changes());
     this.adventure = extra ? new Adventure(this.world, extra.save.load(), {
       now, random: extra.random, keep: extra.save, attempts: extra.attempts, think: extra.think, failed: extra.failed,
@@ -72,6 +74,9 @@ export class Room {
     }, extra.testing, extra.gear, extra.intro) : null;
     this.lastStep = this.lastBeat = this.lastSave = this.startedAt = now();
   }
+
+  /** Several worlds can run in one process, and only those with gear have the newer kind (rules/spirit.ts). So this comes first wherever something reaches the rules. */
+  private enter() { SPIRIT.on = this.extra?.gear === true; }
 
   get empty() { return this.guests.size === 0; }
 
@@ -92,6 +97,7 @@ export class Room {
 
   /** Call every STEP_MS while anyone is connected. */
   step() {
+    this.enter();
     const now = this.now();
     const moved = this.world.step(now - this.lastStep);
     this.lastStep = now;
@@ -123,6 +129,7 @@ export class Room {
   }
 
   private receive(guest: Guest, data: unknown) {
+    this.enter();
     const now = this.now();
     guest.allowance = Math.min(MESSAGE_BURST, guest.allowance + ((now - guest.allowanceAt) / 1000) * MESSAGES_PER_SECOND);
     guest.allowanceAt = now;
@@ -236,6 +243,7 @@ export class Room {
 
   private drop(guest: Guest, code?: number, reason = '') {
     if (!this.guests.delete(guest)) return;
+    this.enter();
     if (code !== undefined) try { guest.connection.close(code, reason); } catch { /* already closed */ }
     const player = guest.player;
     if (!player) return;
