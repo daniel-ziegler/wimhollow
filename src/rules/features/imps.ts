@@ -208,19 +208,21 @@ export class Imps {
   }
 
   /** Someone hit it. `angle` is the way it is pushed. */
-  strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean }, far = false) {
+  strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean }, far = false) {
     const own = kindOf(imp), blow = { ...hit, far };
     imp.hp = Math.max(0, imp.hp - (own.takes?.(imp, angle, blow) ?? hit.damage));
     imp.row++;
     imp.returning = false; imp.provoked = this.adventure.now;
     const dead = imp.hp === 0, maddened = imp.row >= own.temper;
     // Whoever is stunned stays stunned, where it is.
+    const drag = !dead && hit.drag;
+    if (drag && imp.state === 'stunned') { imp.vx = Math.sin(angle) * hit.push * 1.5; imp.vz = Math.cos(angle) * hit.push * 1.5; }
     if (!dead && imp.state === 'stunned') return;
-    const tough = !dead && (own.steady?.(imp) || imp.mad && imp.state !== 'tired');
-    const push = hit.still ? 0 : dead ? own.killPush : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
-    const reacts = reactsOf(imp.kind), { pushed = 1, slips = 0 } = own.power ?? {}, goes = push * (dead ? reacts.flies : reacts.push * pushed);
+    const tough = !dead && (own.steady?.(imp) || !drag && imp.mad && imp.state !== 'tired');
+    const push = hit.still ? 0 : dead ? own.killPush : drag ? hit.push : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
+    const reacts = reactsOf(imp.kind), { pushed = 1, slips = 0 } = own.power ?? {}, goes = push * (dead ? reacts.flies : drag ? 1 : reacts.push * pushed);
     // A nimble one goes off to one side.
-    const off = dead ? angle : angle + (slips && imp.row % 2 ? slips : -slips);
+    const off = dead || drag ? angle : angle + (slips && imp.row % 2 ? slips : -slips);
     imp.vx = Math.sin(off) * goes; imp.vz = Math.cos(off) * goes;
     if (tough) return;
     const special = dead ? null : own.struck?.(imp, angle, imp.state, blow, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? null;

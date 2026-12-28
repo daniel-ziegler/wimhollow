@@ -14,8 +14,9 @@ export interface Breaking extends Broken { of: Material }
 export interface Changed { colors: Four; pieces: Flying[]; sorts: Broken[]; /** How far it has become the element, from 0 to 1. */ tint: number; /** How much it shines by itself: above 0 is brighter than daylight, below is dark. */ bright: number }
 export interface Mix { making: Making; element: Element | null; /** The weapon's half and the enemy's. */ item: Changed & { sorts: Breaking[] }; body: Changed; /** How long the element goes on in this enemy. 1 is as long as in an imp. */ stays: number; /** The air that a blow with it moves: its trail and the ring of a slam. */ air: Air }
 
-/** Only for trying (the section "Mix anything" of ?test=feel): how much each part does, where 1 is the game's own, and what somebody put in place of the real material and element. */
-export const PARTS = { element: 1, material: 1, enemy: 1 };
+/** How much each part does, where 1 is all that matter.ts says. Tobias wanted only a few pieces, on 28 December 2026. The section "Mix anything" of ?test=feel has a slider for each. */
+export const PARTS = { element: 1, material: 0.1, enemy: 0.1 };
+/** Only for trying, in the same section: what somebody put in place of the real material and element. */
 export const swapped: { material: Material | null; element: Element | null } = { material: null, element: null };
 
 const TRAITS = ['hard', 'shines', 'glows', 'burns', 'leads', 'lives', 'wet'] as const satisfies readonly Trait[];

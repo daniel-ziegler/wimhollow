@@ -25,6 +25,7 @@ const PLAIN = {
   frog: { felt: '#86cc6e', rim: '#4f9a4c', sign: [-1, 1].map(s => `<circle cx="${128 + s * 42}" cy="72" r="30" fill="#86cc6e"/><circle cx="${128 + s * 42}" cy="70" r="17" fill="#fff"/><circle cx="${128 + s * 42}" cy="72" r="9" fill="#2a1c2e"/>`).join('') },
   pinwheel: { felt: '#6cc7bd', rim: '#3f9a94', sign: ['#f0605a', '#ffc93f', '#58a8d8', '#a684e0'].map((c, i) => `<path transform="rotate(${i * 90} 128 56)" d="M128 56V6C160 6 166 34 128 56Z" fill="${c}"/>`).join('') + '<circle cx="128" cy="56" r="8" fill="#fff6e0"/>' },
   fairy_ring: { felt: '#c9b2ea', rim: '#9a7fc4', sign: [[70, 70, 0.8], [186, 70, 0.8], [128, 52, 1.1]].map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-10 0V34H10V0Z" fill="#fff1dc"/><path d="M-34 4C-32 -42 32 -42 34 4Z" fill="#e8504a"/><circle cx="-12" cy="-12" r="6" fill="#fff" stroke="none"/><circle cx="12" cy="-16" r="5" fill="#fff" stroke="none"/></g>`).join('') },
+  glass_bead: { felt: '#a4dcf0', rim: '#5a9cc4', sign: `<path d="M26 58h50M180 58h50" stroke-width="15"/><path d="M26 58h50M180 58h50" stroke="#ffd23f" stroke-width="6"/><circle cx="128" cy="56" r="50" fill="#c8f0fb"/><circle cx="128" cy="56" r="27" fill="#fff3b0" stroke="none"/><path d="M94 48c5-14 14-21 26-24" fill="none" stroke="#fff" stroke-width="8"/>` },
   garden_gnome: { felt: '#f6cfab', rim: '#d99a72', sign: `<path d="M60 108C76 60 104 34 140 6C146 44 172 70 196 108Z" fill="#e8504a"/><path d="M58 106C96 90 160 90 198 106" fill="none" stroke-width="26"/><path d="M58 106C96 90 160 90 198 106" fill="none" stroke="#fff6e0" stroke-width="14"/>` },
   bird_bath: { felt: '#b8c0cc', rim: '#858d9b', sign: `<path d="M50 56h156c-6 32-34 50-78 50s-72-18-78-50Z" fill="#d5dbe4"/><path d="M62 56h132c-20 12-112 12-132 0Z" fill="#74c4ee"/><path d="M112 50c-2-26 16-40 36-36c10 2 14 10 14 16l14 6l-14 4c-2 12-12 18-26 18c-12 0-20-2-24-8Z" fill="#5aa6e0"/><circle cx="150" cy="28" r="4" fill="#2a1c2e" stroke="none"/>` },
 };
@@ -57,11 +58,16 @@ const SPELLS = {
   knife_patch: scroll(`${[-32, 0, 32].map(a => `<g transform="rotate(${a} 128 168)"><path d="M128 66c10 12 12 28 10 52h-20c-2-24 0-40 10-52Z" fill="#dff3f8"/><path d="M114 120h28" /><path d="M128 122v22" stroke-width="13"/><path d="M128 123v20" stroke="#4fb8bd" stroke-width="6"/></g>`).join('')}`),
 };
 
+/** Connectors for spirit energy with several squares: a glass bead with a face for each, on a golden thread. */
+const beads = (r, ...at) => `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><g stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M${at.map(p => p.join(' ')).join('L')}" stroke="${INK}" stroke-width="24"/><path d="M${at.map(p => p.join(' ')).join('L')}" stroke="#ffd23f" stroke-width="11"/></g>
+${at.map(([x, y]) => `<g transform="translate(${x} ${y}) scale(${r / 40})"><circle r="40" fill="#a4dcf0" stroke="${INK}" stroke-width="6"/><circle cy="4" r="22" fill="#fff3b0" opacity=".75"/><path d="M-27-8c4-11 11-16 20-19" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><circle cx="-11" cy="3" r="5" fill="#2a1c2e"/><circle cx="11" cy="3" r="5" fill="#2a1c2e"/><path d="M-6 12q6 6 12 0" fill="none" stroke="#2a1c2e" stroke-width="3" stroke-linecap="round"/><ellipse cx="-20" cy="12" rx="5" ry="3.5" fill="#ff9db0"/><ellipse cx="20" cy="12" rx="5" ry="3.5" fill="#ff9db0"/></g>`).join('')}</svg>`;
+const STRINGS = { bead_string: beads(38, [44, 128], [128, 128], [212, 128]), bead_corner: beads(50, [66, 72], [190, 72], [190, 190]) };
+
 const root = fileURLToPath(new URL('../../', import.meta.url)), find = createRequire(import.meta.url);
 let playwright;
 try { playwright = find('playwright'); } catch { playwright = find(`${execSync('npm root -g', { encoding: 'utf8' }).trim()}/playwright`); }
 const browser = await playwright.chromium.launch(), page = await browser.newPage();
-const all = { ...Object.fromEntries([...Object.entries(LOOKS).map(([e, look]) => [`${e}_patch`, svg(look)]), ...Object.entries(PLAIN).map(([item, look]) => [item, svg(look)])]), ...PENDANTS, ...SPELLS };
+const all = { ...Object.fromEntries([...Object.entries(LOOKS).map(([e, look]) => [`${e}_patch`, svg(look)]), ...Object.entries(PLAIN).map(([item, look]) => [item, svg(look)])]), ...PENDANTS, ...SPELLS, ...STRINGS };
 for (const item of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(all)) {
   const url = await page.evaluate(async src => {
     const image = new Image(); image.src = `data:image/svg+xml,${encodeURIComponent(src)}`; await image.decode();

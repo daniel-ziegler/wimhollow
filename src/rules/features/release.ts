@@ -24,8 +24,8 @@ export const release = (kind: Energy): Ability => ({
       // One at a time, and only with a right click that can use it.
       if (isOn(adventure, player, 'blue')) return false;
       if (!rightOf(wornBy(adventure, player).weapon ?? null)) { adventure.say(player, 'Surge needs a weapon with a right click.'); return false; }
-      if (!spend(adventure, player, RELEASES.blue.costs)) return false;
     }
+    if (!spend(adventure, player, RELEASES[kind].costs)) return false;
     const lasts = kind === 'yellow' ? RELEASES.yellow.lasts : null;
     on.set(player, { kind, until: adventure.now + (lasts ?? Infinity), swing: 0 });
     tell(adventure, { by: player.id, kind, ms: lasts });
