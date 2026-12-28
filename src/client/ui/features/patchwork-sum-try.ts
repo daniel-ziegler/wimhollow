@@ -1,5 +1,5 @@
 // Only for trying the patchwork: a box of the test page, below the game's window. /?test=patch-panel has few and many patches and two ways to show next steps, and /?test=patch-tips boards to point at.
-// It goes away, with LOOK in patchwork-sum.ts, once one is chosen.
+// The second goes away, with LOOK in patchwork-sum.ts, once one is chosen.
 import { PANEL_BOARDS, sewnName, type SewnId } from '../../../rules/features/feel-try';
 import { LOOK } from './patchwork-sum';
 import { side } from './screen';

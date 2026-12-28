@@ -178,6 +178,12 @@
     .windowed .patchwork .tray { display: flex; gap: .4rem; padding: .2rem; overflow: auto hidden; scrollbar-width: thin; }
     #bag .windowed .patchwork .tray button { flex: none; width: 4.7rem; padding: .2rem .1rem .3rem; touch-action: pan-x; }
   }
+  /* The search stands beside Undo and Redo too, and makes way there for what is said about a patch, unless someone is typing in it. */
+  @container pane ((max-width: 1179px) and (max-aspect-ratio: 41/50)) or ((max-width: 1179px) and (min-width: 640px) and (min-aspect-ratio: 4/3)) {
+    #bag .windowed .patchwork .finds { position: relative; z-index: 2; height: 2.1rem; margin: calc(-1 * var(--row) - .15rem) 0 .5rem 4.9rem; }
+    #bag .windowed .patchwork:has(.now:not(:empty), .does button:not([hidden])):not(:has(.finds input:focus)) .finds { visibility: hidden; }
+    #bag .windowed .patchwork:has(.finds input:focus) .told { visibility: hidden; }
+  }
   /* The same where the game itself is that narrow, and the pane fills all of it. */
   @container pane (max-width: 859px) and (max-aspect-ratio: 41/50) {
     .items:not(.windowed) .patchwork { --row: 2.5rem; --field: min(100cqw - 40px, 100cqh - 84px - 11rem); grid-template: var(--field) var(--row) max-content max-content / minmax(0, 1fr); grid-template-areas: "field" "told" "tray" "sum"; box-sizing: border-box; height: calc(100% + 12px); margin: -6px; padding: 6px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; }

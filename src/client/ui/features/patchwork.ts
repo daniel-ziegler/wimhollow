@@ -955,7 +955,7 @@ export const patchwork: StartScreen = app => {
 
   page = {
     element, waiting, heard: () => {},
-    show(value) { open = value; if (open) widths.begin(); else { stop(); search = find.value = ''; take(null); praise = ''; how.hide(); PINS.changed(); } const sews = open && begins; if (sews) { begins = false; sewnAt = performance.now() + SEWS_MS + 700; } if (open) how.opens(); draw(); if (sews) sewOn(field); },
+    show(value) { open = value; if (open) { widths.begin(); how.opens(); } else { stop(); search = find.value = ''; take(null); praise = ''; how.hide(); PINS.changed(); } const sews = open && begins; if (sews) { begins = false; sewnAt = performance.now() + SEWS_MS + 700; } draw(); if (sews) sewOn(field); },
     begin() { begins = true; },
     clears() { const had = !!search; search = find.value = ''; if (had) draw(); return had; },
     control(code, shift) {
