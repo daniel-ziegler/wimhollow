@@ -15,6 +15,9 @@ function owed(adventure: Adventure, whose: string, has: Counts): { needs: Items;
   return { needs, ids };
 }
 
+/** Lays these around a spot, for anyone to take. */
+const leave = (adventure: Adventure, { x, z }: { x: number; z: number }, needs: Items) => listItems(needs).forEach(([item, count], i, { length }) => { const way = i / length * Math.PI * 2; adventure.add('loot', x + Math.sin(way) * 0.3, z + Math.cos(way) * 0.3, { item, count, placed: true }); });
+
 export const givenBack: Feature = {
   gear: true,
   open(adventure) {
@@ -23,12 +26,14 @@ export const givenBack: Feature = {
       const { needs, ids } = owed(adventure, `chest:${chest.id}`, Object.fromEntries(GONE_IDS.map(id => [id, Number(chest.state[id]) || 0])));
       if (ids.length) adventure.change(chest, Object.fromEntries(listItems(needs).map(([item, count]) => [item, (contents(chest)[item] ?? 0) + count])));
     }
-    for (const pile of adventure.thingsOf('loot')) {
+    // A table that stood somewhere lies there as what it was made of.
+    for (const table of [...adventure.thingsOf('chopping_table')]) { adventure.remove(table); leave(adventure, table, GONE_ITEMS.chopping_table.needs); }
+    for (const pile of [...adventure.thingsOf('loot')]) {
       const { item, count } = pile.state;
       if (!isGone(item)) continue;
-      const parts = listItems(owed(adventure, `loot:${pile.id}`, { [item]: Number(count) || 1 }).needs);
-      parts.forEach(([part, many], i) => { const way = i / parts.length * Math.PI * 2; adventure.add('loot', pile.x + Math.sin(way) * 0.3, pile.z + Math.cos(way) * 0.3, { item: part, count: many, placed: true }); });
+      const { needs } = owed(adventure, `loot:${pile.id}`, { [item]: Number(count) || 1 });
       adventure.remove(pile);
+      leave(adventure, pile, needs);
     }
   },
   joined(adventure, player) {
