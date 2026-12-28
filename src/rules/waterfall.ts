@@ -52,15 +52,15 @@ export function raised(x: number, z: number): number {
 }
 
 /** A rock: its middle, half its width, its height, and half its depth. */
-export interface Boulder { readonly u: number; readonly v: number; readonly wide: number; readonly high: number; readonly deep: number; readonly flat?: number; readonly moss?: false; /** Without steps broken out of it. */ readonly whole?: true; /** Water runs over its top, which is as high as the ground here. */ readonly sill?: readonly [u: number, v: number] }
+export interface Boulder { readonly u: number; readonly v: number; readonly wide: number; readonly high: number; readonly deep: number; readonly flat?: number; readonly moss?: false; /** Without steps broken out of it. */ readonly whole?: true; /** Water runs over its top, which is as high as the ground here. */ readonly sill?: readonly [u: number, v: number]; /** Where it stood when people began to live on this land, if it is drawn elsewhere now. What stops people stays there, because a saved land never changes. */ readonly stood?: readonly [u: number, v: number] }
 const rock = (u: number, v: number, wide: number, high: number, deep: number, more: Partial<Boulder> = {}): Boulder => ({ u, v, wide, high, deep, ...more });
 /** The rocks of the waterfall. */
 export const FALLS: readonly Boulder[] = [
   rock(0, -4.2, 1.25, 1, 0.56, { flat: 1, moss: false, sill: [0.3, -4.7] }), rock(0.85, -2.95, 1.45, 1, 0.6, { flat: 1, moss: false, sill: [0.45, -3.45] }), rock(0.8, -1.7, 1.6, 1, 0.7, { flat: 1, moss: false, sill: [0.7, -2.2] }),
   // These part the water.
-  rock(-0.72, -3.05, 0.74, 1.75, 0.66, { whole: true }), rock(1.55, -2.3, 0.64, 1.25, 0.58, { whole: true }), rock(0.45, -0.95, 0.84, 1.15, 0.72, { whole: true }),
+  rock(-0.72, -3.05, 0.74, 1.75, 0.66, { whole: true }), rock(1.55, -2.3, 0.64, 1.25, 0.58, { whole: true, stood: [1.62, -2.25] }), rock(0.45, -0.95, 0.84, 1.15, 0.72, { whole: true }),
   // Its banks.
-  rock(-1.25, -4.15, 0.72, 1.75, 0.66, { whole: true }), rock(2.2, -4.25, 0.7, 1.15, 0.6, { whole: true }), rock(-1.95, -2.3, 1.25, 2.5, 1.05, { flat: 0.6 }), rock(3.55, -2.5, 1.1, 2.35, 0.95, { flat: 0.4 }), rock(2.35, -1.3, 0.62, 1.05, 0.56), rock(-1.35, -1.25, 0.68, 1.15, 0.62),
+  rock(-1.25, -4.15, 0.72, 1.75, 0.66, { whole: true }), rock(2.2, -4.25, 0.7, 1.15, 0.6, { whole: true, stood: [1.95, -4.1] }), rock(-1.95, -2.3, 1.25, 2.5, 1.05, { flat: 0.6 }), rock(3.55, -2.5, 1.1, 2.35, 0.95, { flat: 0.4, stood: [2.95, -2.45] }), rock(2.35, -1.3, 0.62, 1.05, 0.56), rock(-1.35, -1.25, 0.68, 1.15, 0.62),
   rock(-3.95, -2.45, 1.15, 1.95, 1), rock(5, -2.7, 1.05, 1.75, 0.95), rock(-2.75, -0.95, 0.8, 0.95, 0.7), rock(3.3, -0.95, 0.8, 0.95, 0.7), rock(-5.4, -3.6, 0.85, 1.1, 0.8), rock(6.1, -4.1, 0.8, 1, 0.75),
   rock(-1.9, 1.7, 0.62, 0.48, 0.52, { flat: 0.9 }), rock(3.9, 1.5, 0.85, 0.68, 0.7, { flat: 0.9 }),
 ];
