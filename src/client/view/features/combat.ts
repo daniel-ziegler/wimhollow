@@ -72,17 +72,15 @@ export const FACING = new THREE.Quaternion().setFromEuler(new THREE.Euler(-THREE
 /** Marks on top of everything, such as an imp's health. */
 const mark = (color: number, order: number) => new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, name: `mark ${order}` });
 
-/** Room on the ground for a strip that is a little longer and wider than the kind's own jump, in tiles. */
-const SPARE = 1.3;
 /** The strip where a pounce will land. It fills up, and is drawn on the ground, never over people or trees. */
 class Lane {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   constructor(private readonly kind: SeenImp['kind']) {
-    const leap = FIGURES[kind].laneLong ?? kindOf({ kind }).leap, long = leap + 1 + SPARE;
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.06 + SPARE + (REMADE.on ? 1.4 : 0), long).rotateX(-Math.PI / 2).translate(0, 0.03, leap / 2), new THREE.ShaderMaterial({
+    // From 0 to 1 along it and from -1 to 1 across. It is stretched to whatever the strip needs, so that no size of enemy cuts off the round ends.
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 1).rotateX(-Math.PI / 2).translate(0, 0.03, 0.5), new THREE.ShaderMaterial({
       transparent: true, ...ON_GROUND, side: THREE.DoubleSide,
-      uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uLong: { value: leap }, uWide: { value: 0.5 } },
-      vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+      uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uLong: { value: kindOf({ kind }).leap }, uWide: { value: 0.5 } },
+      vertexShader: 'varying vec2 vP; uniform float uLong, uWide; void main() { float r = uWide + .1; vP = vec2(position.x*r, mix(-r, uLong + r, position.z)); gl_Position = projectionMatrix*modelViewMatrix*vec4(vP.x, position.y, vP.y, 1.); }',
       fragmentShader: `varying vec2 vP; uniform float uFill, uShow, uLong, uWide;
 void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - uWide, w = fwidth(d);
   float inside = 1. - smoothstep(-w, w, d), edge = inside*smoothstep(-.05 - w, -.05 + w, d), full = step(vP.y, uFill*(uLong + 2.*uWide) - uWide);
@@ -476,8 +474,8 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { ...STABS[2]!, body: [STABS[2]!.body[0], STABS[2]!.body[1], CUTS[1]!.body[0]], blade: [STABS[2]!.blade[0], STABS[2]!.blade[1], CLEAR[1].blade[0]], from: 84, for: 46, stays: 80, rest: 370, holds: 60, oomph: 1.25 },
     { ...CLEAR[1], from: 40, for: 74, rest: 195 }, { ...CLEAR[0], from: 44, for: 74, rest: 195 }, { ...CLEAR[1], from: 40, for: 74, rest: 200 },
     { ...STABS[2]!, body: [[-1.5, -0.3, 3.4, -1.3, 0, 0, 1, 0.4], [1.15, 0.56, 4.4, 1.9, 0, 0, 0, -1.2], [1.2, 0.54, 4.4, 1.9, 0, 0, 0, -1.2]], from: 320, for: 52, rest: 640, holds: 90, oomph: 1.7, glows: true },
-    // The right click: one wide, flat slash with the whole body behind it, and the arc of wind leaves the blade in the middle of it.
-    { ...CLEAR[0], body: [[-1.5, -0.12, 3, -1.1, 0, 0, 1, 0.3, -0.25], [1.2, 0.22, 3.6, 1.7, 0, 0, 0.1, -1.1, 0.25], [1.35, 0.2, 3.4, 1.7, 0, 0, 0.1, -1.1, 0.2]], from: 92, for: 80, rest: 340, holds: 70, oomph: 1.4, glows: true },
+    // The right click: out of a crouch, from low beside the right foot to high over the left shoulder. The tip runs over the grass first and drags a line of air up with it, which flies off in the middle of the slash. The whip lifts where a cut begins, so it is drawn back lower here than it ends up.
+    { ...CLEAR[0], body: [[-1.35, 0.3, 5.2, -1.2, 0, 0, 0.6, 0.3, 0.42], [1, -0.08, 0.4, 1.5, 0, 0, 0.5, -0.9, -0.24], [1.15, -0.06, 0.8, 1.4, 0, 0, 0.5, -0.9, -0.18]], blade: [two(-1.7, -1.15, [-1, -1.05], 1.1), two(1.25, 1, [0.85, 0.75], 1.35), two(1.5, 0.95, [1, 0.6], 1.2)], sinks: true, from: 100, for: 92, rest: 360, holds: 90, oomph: 1.4, glows: true },
   ],
   // Up from one side, up from the other, and then it is drawn far back and goes nearly all around, from behind one shoulder to behind the other. There it is heaved up over the head and comes down, and slowly goes over to the side where the first begins. The last is the spin, see `twirling`: drawn back, held out as they turn, and at rest.
   frostfang: [
@@ -920,6 +918,9 @@ class Streak {
   }
 }
 
+/** The way on the ground that goes straight down the screen. */
+const FACING_DOWN = 0.733;
+
 /** The comic star where a hit lands. */
 function star(): THREE.Group {
   const group = new THREE.Group();
@@ -1303,6 +1304,15 @@ class CombatScene implements Scene {
       case 'rift': bits.throw('dust', h.n ? 4 : 12, h.x, h.z, h.n ? 0 : h.dir, h.n ? Math.PI : 0.9, h.n ? 1.8 : 3.2, SOIL); bits.throw('petal', h.n ? 1 : 3, h.x, h.z, h.dir, 1, 2.2, FRESH); if (!h.n) { this.stir.ring(h.x, h.z, 2.6, 1.2, now); if (h.by === this.game.you) this.kicks(h.dir, 0.26, now); } break;
       case 'feather': bits.throw('petal', 5, h.x, h.z, h.dir, 0.7, 5, GLINTS, 0.5); if (h.by === this.game.you) this.kicks(h.dir, 0.12, now); break;
       case 'toll': bits.throw('dust', 16, h.x, h.z, 0, Math.PI, 5, SOIL); this.stir.ring(h.x, h.z, 4.2, 1.5, now); if (h.by === this.game.you) this.kicks(h.dir, 0.2, now); break;
+      case 'drum': {
+        // Whoever it meets is pressed flat for a moment, and the picture stops with them.
+        const mine = h.by === this.game.you, { x, z } = this.game.position, away = Math.hypot(x - h.x, z - h.z);
+        for (const imp of this.fight.imps.values()) if (Math.hypot(imp.x - h.x, imp.z - h.z) < h.reach + 0.6) { this.foes.get(imp.id)?.squeezed(imp, Math.atan2(imp.x - h.x, imp.z - h.z), 0.45, now); this.star(imp.x, 0.62, imp.z, 0.62, now); }
+        this.stir.ring(h.x, h.z, h.reach + 1.2, 1.6, now); bits.throw('dust', 14, h.x, h.z, 0, Math.PI, 5, DUST, 0.08, 0.6);
+        if (mine) this.fight.halt(75);
+        if (away < 6) this.jolt(FACING_DOWN, 0.34 * (1 - away / 6), now);
+        break;
+      }
       case 'tip': this.star(h.x - Math.sin(h.dir) * 0.3, 0.7, h.z - Math.cos(h.dir) * 0.3, 0.8, now, true); bits.throw('petal', 5, h.x, h.z, h.dir, 0.5, 5.5, [0xffffff, 0xf7cb52]); if (h.by === this.game.you) this.kicks(h.dir, 0.1, now); break;
       // The ground trembles once more, without another ring.
       // Dust and grass go around with it. The last turn sends the air out all around. Nothing shakes, because it goes on for so long.

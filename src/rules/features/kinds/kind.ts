@@ -150,3 +150,5 @@ export interface KindStep {
   /** Hits another enemy, as a blow from whoever it goes for. Nothing happens when nobody is there to have done it. */
   bowl(other: Imp, damage: number, push: number, angle: number): void;
 }
+/** A mad one winds up in this part of its usual time. */
+export const QUICK = 0.7;

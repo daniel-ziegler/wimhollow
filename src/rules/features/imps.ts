@@ -7,6 +7,7 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { CAIRNS_REACH } from './cairns';
 import { grudgesOf } from './grudges';
+import { QUICK } from './kinds/kind';
 import { blowOf, fullHealth, kindOf, paceOf, type ImpKind } from './kinds';
 import { REMADE } from './kinds/remade';
 import { easeOut, roam, roomAt, wayRound } from './kinds/roomy';
@@ -117,8 +118,6 @@ const ASKS = { lately: 100, keeps: 4000 };
 const BEGINS: ReadonlySet<ImpState> = new Set(['wind', 'peek', 'snarl', 'bounce', 'emerge', 'crouch']);
 const ATTACKS: ReadonlySet<ImpState> = new Set([...BEGINS, 'pounce', 'slash', 'spring', 'snap', 'blow', 'slap']);
 
-/** A mad one winds up in this part of its usual time. */
-const QUICK = 0.7;
 /** How long it winds up, in milliseconds. */
 export const windOf = (imp: { readonly kind: ImpKind; readonly mad: boolean }) => kindOf(imp).wind * (imp.mad ? QUICK : 1);
 /** After a stun, nothing stuns the same enemy again for this long, in milliseconds. So nobody can keep one from ever doing anything. */
