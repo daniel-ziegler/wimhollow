@@ -5,7 +5,7 @@ export const MEANT = [
   ['atan(vAt.x - uFrom.', 'a coat of light around a body'],
   ['Everything stays in its place on the body, whichever way the enemy turns', 'the element that an enemy wears on its body'],
   ['vec4(uColor, uFlash)', 'a body that flashes when it is hit'],
-  ['noise(vec2(x*.8 + seed*9., y*7. + seed*31.)), fine = noise(vec2(x*2.2', 'the wind of a trail folds over where the blade turns', .3],
+  ['noise(vec2(x*.8 + seed*9., y*7. + seed*31.)), fine = noise(vec2(x*2.2', 'the wind of a trail folds over where the blade turns, up to 42% with its sliders at their highest', .45],
   ['vec2 p = vGround; vec4 g = ground(p)', 'the land, which goes on in the next piece'],
   ['vec2 p = vAt.xz, q = vec2(dot(p, uRight.xz)', 'the sea, which goes on in the next piece'],
   ['The roots of a giant trunk', 'trunks and stems, which stand in the ground'],

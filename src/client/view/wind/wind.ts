@@ -205,8 +205,9 @@ export class Wind {
         // Across its way and across its width. It never turns over, also when a blade comes over the head.
         const k = spots.indexOf(spot); along.subVectors(spots[Math.min(spots.length - 1, k + 1)]!.tip, spots[Math.max(0, k - 1)]!.tip); side.subVectors(b, a); const broad = side.length(); along.cross(side);
         if (along.lengthSq() > 1e-10) { along.normalize(); if (along.dot(bulge) < 0) along.negate(); bulge.copy(along); }
-        // Seen from its narrow side it is flat, or it would fold over and end in a hard line there.
-        const thick = l.thick * Math.min(1, broad / 0.5) * (1 - 0.5 * age) * smooth(clamp((Math.abs(bulge.dot(eye)) - 0.1) / 0.5)), strong = l.strong * t.strong * smooth(clamp((gone - begin.gone) / 0.3)) * smooth(clamp((front - gone) / 0.2));
+        // Seen from its narrow side it is flat, and its middle never stands out past its edge on the screen, or it would fold over and end in a hard line there.
+        side.addScaledVector(eye, -side.dot(eye)); const seen = side.length(), leans = seen > 1e-4 ? Math.abs(bulge.dot(side)) / seen : 1;
+        const thick = Math.min(l.thick * Math.min(1, broad / 0.5) * (1 - 0.5 * age) * smooth(clamp((Math.abs(bulge.dot(eye)) - 0.1) / 0.5)), 0.8 * RIDGE * seen / Math.max(0.01, leans)), strong = l.strong * t.strong * smooth(clamp((gone - begin.gone) / 0.3)) * smooth(clamp((front - gone) / 0.2));
         ridge.lerpVectors(a, b, RIDGE);
         rows.push({ edge: a.clone(), ridge: ridge.clone(), inner: b.clone(), out: bulge.clone().multiplyScalar(thick), looks: bulge.y, gone, age, strong, body, joins: open });
         open = true; drawn = gone; continue;
