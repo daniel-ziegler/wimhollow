@@ -89,7 +89,7 @@ export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlo
   if (efficacy) add(stat('efficacy', efficacy));
   // What a Helping Hand costs is only damage.
   if (stronger) add(stat(friends ? 'damage' : 'both', stronger));
-  if (pricks) all.push({ does: stat('taken', pricks), to: 'you', bad: true });
+  if (pricks) all.push({ does: stat('hits', pricks), bad: true });
   if (bigger) add(stat('range', bigger));
   if (holds) add(stat('holds', holds));
   if (quicker) add(stat(slot === 'pendant' ? 'flow' : 'speed', quicker));
@@ -114,11 +114,11 @@ export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlo
 }
 /** What a weapon gives friends for a while, longer with its Efficacy. */
 function aidEffect(item: ItemId, gives: AidId, efficacy = 1): Effect {
-  const { much, lasts, tiles } = aidBy(item, gives), passes = HELPERS.bow.items.some(bow => bow === item), does = stat(({ guard: 'taken', strong: 'both', quick: 'speed' } as const)[gives], gives === 'guard' ? -much : much);
+  const { much, lasts, tiles } = aidBy(item, gives), passes = HELPERS.bow.items.some(bow => bow === item), does = stat(({ guard: 'taken', strong: 'both', quick: 'attack' } as const)[gives], gives === 'guard' ? -much : much);
   return { when: passes ? 'passes' : 'finisher', does, lasts: lasts * efficacy, ...(passes ? { to: 'passed' } : { to: 'friends', within: tiles }) };
 }
 /** With no friend near, whoever holds it has no price to pay, or a little help for themselves. */
-const aloneEffect = (): Effect => ({ when: { alone: HELPING.near }, does: HELPING.lifts ? { k: 'nothing', free: true } : { k: 'share', part: HELPING.alone } });
+const aloneEffect = (): Effect => ({ when: { alone: HELPING.near, ms: HELPING.waits }, does: HELPING.lifts ? { k: 'nothing', free: true } : { k: 'share', part: HELPING.alone } });
 /** The kinds of weapons that `of` answers the same for, together. */
 function alike<T>(of: (item: ItemId) => T): { what: HelperId[]; same: T }[] {
   const groups = new Map<string, { what: HelperId[]; same: T }>();
@@ -141,7 +141,9 @@ function helpsWith(piece: SlotBuild): Effect[] {
   const { item, efficacy } = piece, aid = aidFrom(item), { heals = [] } = numbersOf(piece), last = heals.at(-1) ?? 0;
   if (!helpOf(item)) return [];
   if (aid) return [aidEffect(item, aid, efficacy)];
-  return [item === 'harvest_sickle' ? { when: 'finisher', does: { k: 'heal', much: last }, to: 'weakest', within: SICKLE.reach } : item === 'storm_staff' ? { when: 'finisher', does: { k: 'heal', much: last }, to: 'friends' } : { does: { k: 'blows', each: heals, heals: true }, to: item === 'bloom_staff' ? 'friend' : 'friends' }];
+  if (item === 'harvest_sickle') return [{ when: 'finisher', does: { k: 'heal', much: last }, to: 'weakest', within: SICKLE.reach, if: 'hits' }];
+  if (item === 'storm_staff') { const [least, most] = HELPING.bolt.map(much => much * piece.stronger * (piece.twice ? 1 + TWICE.part : 1) * (piece.friends ?? 1)) as [number, number]; return [{ when: 'finisher', does: { k: 'heal', much: last }, to: 'friends' }, { when: 'right', does: { k: 'charged', least, most }, to: 'crossed' }]; }
+  return [{ does: { k: 'blows', each: heals, heals: true }, to: item === 'bloom_staff' ? 'friend' : 'friends' }];
 }
 /** What gear pays that lies where a patch has its red arrow. */
 export const priceEffect = (slot: WearSlot): Does => (slot === 'weapon' ? stat('both', PRICE.stronger) : slot === 'pendant' && SPIRIT.on ? stat('flow', 1 / PRICE.wait - 1) : stat('cooldown', PRICE.wait - 1));
