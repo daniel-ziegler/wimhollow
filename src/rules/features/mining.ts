@@ -10,6 +10,7 @@ import { isDown } from './combat';
 import type { Feature } from './feature';
 import { closedWithGear, hides } from './gathering';
 import { wornBy } from './gear';
+import { hasMined } from './guide';
 import { gainXp, XP } from './levels';
 import { rockSpots } from './mining-spots';
 
@@ -63,7 +64,7 @@ function strike(adventure: Adventure, player: Player, thing: Thing, late: number
   // The news comes first, so that screens know of a find before it is in the bag.
   tell(adventure, { broke: thing.id, by: player.id, helped: got.map(g => [g.who.id, g.whole] as [number, boolean]), finds: got.flatMap(g => (g.find ? [[g.who.id, g.find] as [number, Rarity]] : [])) });
   adventure.change(thing, { gone: true, until: now + ORES[ore].back });
-  for (const { who, items } of got) { adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); }
+  for (const { who, items } of got) { hasMined(adventure, who); adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); }
 }
 
 /** Whether a rock has room to come back. */
