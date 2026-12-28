@@ -25,7 +25,8 @@ export const ATTACKS = {
     net: { name: 'Throws a net', tip: 'Stand still for it, then swing to tear it.', holds: imp => { imp.memory.rock = NEVER; } },
     rock: { name: 'Throws rocks', holds: imp => { imp.memory.ready = NEVER; } },
   },
-  cub: { rush: { name: 'Rush and slash', tip: 'It waits until you look away from it.' } },
+  cub: { rush: { name: 'Runs after you and slashes' } },
+  thistlurk: { whirl: { name: 'Whirls along a line, twice if it misses' } },
   hive: {
     fling: { name: 'Flings honey', holds: imp => { imp.memory.borne = 0; } },
     swell: { name: 'Swells and scoots off', tip: 'Stay close to it.', holds: (imp, now) => { imp.memory.ready = NEVER; soon(imp, 'calm', now + 1500); } },

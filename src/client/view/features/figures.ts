@@ -12,7 +12,7 @@ import { fuse } from '../fused';
 import { BellstiltFigure } from './bellstilt-figure';
 import type { Core } from './cores';
 import { growAhead, type Spots } from './rank-looks';
-import { CubFigure } from './cub';
+import { CubFigure, pawStrip } from './cub';
 import { FleecerFigure, leapStrip } from './fleecer-figure';
 import { HogFigure } from './hogs';
 import { HiveFigure } from './hive-figure';
@@ -52,7 +52,8 @@ function jumpStrip(imp: SeenImp): Strip {
 export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; tall: number; tallNow?(imp: SeenImp): number; lane: boolean | ((imp: SeenImp) => Strip | null); fluff: readonly number[] }>> = {
   imp: { make: () => new ImpFigure(), wide: 0.42, tall: 1.3, lane: imp => (REMADE.on ? slashStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.imp.colors },
   netter: { make: () => new ImpFigure(true), wide: 0.42, tall: 1.3, lane: false, fluff: BODIES.netter.colors },
-  cub: { make: () => (REMADE.on ? new ThistlurkFigure() : new CubFigure()), wide: 0.44, tall: 1.3, lane: imp => (REMADE.on ? whirlStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.cub.colors },
+  cub: { make: () => new CubFigure(REMADE.on), wide: 0.44, tall: 1.3, lane: imp => (REMADE.on ? pawStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.cub.colors },
+  thistlurk: { make: () => new ThistlurkFigure(), wide: 0.44, tall: 1.3, lane: whirlStrip, fluff: BODIES.thistlurk.colors },
   hive: { make: () => new HiveFigure(), wide: 0.55, tall: 1.75, lane: false, fluff: BODIES.hive.colors },
   totter: { make: () => new TotterFigure(), wide: 0.46, tall: 2.3, tallNow: tallOfTotter, lane: slamStrip, fluff: BODIES.totter.colors },
   whirl: { make: () => new WhirlFigure(), wide: 0.4, tall: 1.15, lane: false, fluff: BODIES.whirl.colors },

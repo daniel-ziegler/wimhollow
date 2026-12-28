@@ -37,7 +37,8 @@ export interface Target {
 const FOES: Readonly<Record<ImpKind, string>> = {
   imp: 'Small, grumpy and full of thistles.',
   netter: 'It knits. Not scarves.',
-  cub: 'All prickles and big eyes. Is it shy?',
+  cub: 'All prickles and big eyes. It wants to play. You don’t.',
+  thistlurk: 'Was that flower there before?',
   hive: 'Something in there is humming. It smells sweet.',
   totter: 'Three mushrooms who go everywhere together.',
   whirl: 'It never sits still.',
@@ -46,7 +47,7 @@ const FOES: Readonly<Record<ImpKind, string>> = {
 };
 /** The same for the new versions that are being tried in the combat lab. */
 const NEW_FOES: Partial<Record<ImpKind, string>> = {
-  cub: 'Was that flower there before?', fleecer: 'A bit of wool that lost its sheep. Probably.', oompaw: 'A bulb with a very loud flower.', moletain: 'A small mountain. It got up on the wrong side.',
+  fleecer: 'A bit of wool that lost its sheep. Probably.', oompaw: 'A bulb with a very loud flower.', moletain: 'A small mountain. It got up on the wrong side.',
 };
 const ITEMS_SAY: Partial<Record<ItemId, string>> = {
   branch: 'Good dry wood, for a workbench and for walls.', stone: 'Smooth and heavy. You need some for a workbench.',

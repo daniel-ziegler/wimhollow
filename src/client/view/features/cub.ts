@@ -2,12 +2,15 @@
 import * as THREE from 'three';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
+import { kindOf } from '../../../rules/features/kinds';
 import { AMBUSH, CUB } from '../../../rules/features/kinds/cub';
+import { CHASE, pawOf } from '../../../rules/features/kinds/thistle-cub';
 import { reactsOf } from '../../../rules/features/reacts';
 import { springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { ball, softBrow, even, eye, MARK, onEgg, petal, spot, type Egg } from '../face';
 import { tube as bent } from '../model';
+import type { Strip } from './figures';
 import { flashOf, litPart } from './lit';
 import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
@@ -138,7 +141,8 @@ export class CubFigure {
   private readonly claws = new THREE.Mesh(claws(), new THREE.MeshBasicMaterial({ color: 0xfffdf0, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }));
   private stride = 0;
 
-  constructor() {
+  /** newer: it raises its paw while it runs after you, before it slashes. */
+  constructor(private readonly newer = false) {
     const s = made ??= shapes();
     const add = (shape: THREE.BufferGeometry, to: THREE.Object3D, at: Three = NONE) => {
       const whole = litPart(shape, this.flash);
@@ -159,7 +163,7 @@ export class CubFigure {
 
   /** Three curved lines in the air where it slashed. They run from one side to the other and fade. */
   private slashed(ms: number) {
-    const q = clamp((ms - AMBUSH.swipe + 40) / 240);
+    const q = clamp((ms - (this.newer ? CHASE.lands - 30 : AMBUSH.swipe - 40)) / 240);
     this.claws.visible = q > 0 && q < 1;
     this.claws.material.opacity = 0.95 * (1 - q ** 3); this.claws.rotation.set(0, mix(-0.8, 0.4, out3(q)), 0.22); this.claws.scale.setScalar(1.25 + 0.4 * out3(q));
   }
@@ -178,7 +182,8 @@ export class CubFigure {
     /** y: how far the belly is above its place. air: 1 when the legs hang free. reach: front paws forward and back paws behind. swing: how far the legs go in a step. */
     let y = 0, pitch = 0, roll = 0, turn = 0, air = 0, reach = 0, swing = 0, nod = 0, look = 0, flare = 0, lash = 0.35, hot = 0, spin = 0, size = 1, paw = 0, mood: 'calm' | 'fierce' | 'shut' = 'calm';
     this.stride += imp.speed * seconds * 3.4;
-    const run = state === 'chase' || state === 'rush' ? clamp((imp.speed - 1.4) / 1.4) : 0;
+    const rears = this.newer && state === 'peek';
+    const run = state === 'chase' || state === 'rush' || rears ? clamp((imp.speed - 1.4) / 1.4) : 0;
     switch (state) {
       case 'idle': case 'chase': case 'rush': {
         const go = clamp(imp.speed / CUB.stroll);
@@ -201,9 +206,14 @@ export class CubFigure {
       // Ready to jump: chest on the ground, back end up, eyes on you. It sways slowly from paw to paw.
       case 'lurk': { const e = back(clamp(imp.t / 260)); y = -0.07 * e; pitch = 0.3 * e; nod = -0.34 * e; turn = Math.sin(time * 2.4) * 0.07 * e; roll = Math.sin(time * 2.4) * 0.05 * e; flare = 0.1 * e + Math.sin(time * 5) * 0.02; lash = 0.75; mood = 'fierce'; break; }
       // Your back is turned! Lower still, and a fast wiggle.
-      case 'peek': { const e = clamp(imp.t / 120); y = -0.07 - 0.02 * e; pitch = 0.3 + 0.06 * e; nod = -0.34 - 0.06 * e; turn = Math.sin(t * 42) * 0.15 * e; flare = 0.1 + 0.12 * e; lash = 1.1; mood = 'fierce'; if (imp.mad) hot = 0.35 * e * (0.5 + 0.5 * Math.sin(t * 30)); break; }
+      case 'peek': if (rears) {
+        // Its paw comes up while it still runs, and is held there for a moment.
+        const e = out3(clamp(imp.t / (CHASE.wind - CHASE.lock))), held = imp.t > CHASE.wind - CHASE.lock;
+        swing = 0.7 * run; y = 0.05 + 0.09 * e; pitch = -0.5 * e; turn = 0.55 * e; nod = 0.34 * e; paw = e; reach = 0.35; air = 0.45 * e; flare = 0.24 * e; lash = 1.1; mood = 'fierce'; hot = held ? 0.5 : 0.18 * e;
+        break;
+      } else { const e = clamp(imp.t / 120); y = -0.07 - 0.02 * e; pitch = 0.3 + 0.06 * e; nod = -0.34 - 0.06 * e; turn = Math.sin(t * 42) * 0.15 * e; flare = 0.1 + 0.12 * e; lash = 1.1; mood = 'fierce'; if (imp.mad) hot = 0.35 * e * (0.5 + 0.5 * Math.sin(t * 30)); break; }
       // Up on its back paws, and one front paw comes round.
-      case 'slash': { const e = clamp(imp.t / (AMBUSH.swipe * 0.7)), hit = smooth(clamp((imp.t - AMBUSH.swipe * 0.7) / 110)), rest = clamp((imp.t - 320) / 100); y = 0.16 * Math.sin(Math.PI * clamp(imp.t / 330)); pitch = -0.55 * e * (1 - hit) + 0.12 * hit * (1 - rest); turn = mix(0.5 * e, -0.55, hit) * (1 - rest); nod = -pitch * 0.7; air = 0.75 * (1 - rest) * e; reach = 0.35; paw = mix(e, -0.4, hit) * (1 - rest); flare = 0.2; mood = 'fierce'; break; }
+      case 'slash': { const lifts = AMBUSH.swipe * 0.7, e = this.newer ? 1 : clamp(imp.t / lifts), hit = smooth(clamp(this.newer ? imp.t / 90 : (imp.t - lifts) / 110)), rest = clamp((imp.t - (this.newer ? CHASE.slash - 100 : 320)) / 100); y = 0.16 * Math.sin(Math.PI * clamp(imp.t / 330)); pitch = -0.55 * e * (1 - hit) + 0.12 * hit * (1 - rest); turn = mix(0.5 * e, -0.55, hit) * (1 - rest); nod = -pitch * 0.7; air = 0.75 * (1 - rest) * e; reach = 0.35; paw = mix(e, -0.4, hit) * (1 - rest); flare = 0.2; mood = 'fierce'; break; }
       case 'hurt': { const q = clamp(sinceHit < 0.5 ? sinceHit / 0.42 : imp.t / CUB.hurt), e = reacts.bend * (1 - smooth(q)); y = Math.sin(Math.min(1, q * 1.5) * Math.PI) * 0.14 * reacts.bend; pitch = -0.4 * e; nod = -0.25 * e; air = e; reach = 0.4 * e; flare = 0.2 * e; break; }
       case 'dead': { const q = clamp(imp.t / 220); y = Math.sin(q * 1.6) * 0.4 * reacts.fling; pitch = -0.8 * q; spin = q * 6 * reacts.fling; air = 1; reach = 0.6; flare = 0.3; size = 1 - 0.25 * q; break; }
       case 'sprout': { const q = clamp(imp.t / CUB.sprout), u = q - 1, e = 1 + 2.2 * u ** 3 + 1.2 * u ** 2; size = Math.max(0.01, e); y = Math.sin(q * Math.PI) * 0.18; air = Math.sin(q * Math.PI); flare = 0.2 * (1 - q); break; }
@@ -233,4 +243,10 @@ export class CubFigure {
     this.flash.color.set(blink > hot ? 0xffffff : COLORS.corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
     this.flash.visible = this.flash.opacity > 0.01;
   }
+}
+/** Where its slash hits. */
+export function pawStrip(imp: SeenImp): Strip | null {
+  const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, strip = pawOf(size * reach), { state, t } = imp;
+  if (state === 'peek') return { ...strip, fill: clamp(t / CHASE.wind), show: clamp(t / 80), aims: true };
+  return state === 'slash' ? { ...strip, fill: 1, show: 1 - clamp(t / 200), aims: false } : null;
 }

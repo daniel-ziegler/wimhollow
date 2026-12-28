@@ -10,6 +10,7 @@ import { NET, ROCK } from '../../../rules/features/nets';
 import { PEAK, PEAKS } from '../../../rules/features/kinds/grumpeak';
 import { RARER } from '../../../rules/features/drops';
 import { REMADE, remadeAnew, useRemade } from '../../../rules/features/kinds/remade';
+import { CHASE } from '../../../rules/features/kinds/thistle-cub';
 import { LURK } from '../../../rules/features/kinds/thistlurk';
 import { WOOL, WOOLS } from '../../../rules/features/kinds/woolgather';
 import { button, inWords, isMoved, sliderLine, type Slider } from './feel-knobs';
@@ -20,7 +21,8 @@ function slider<T extends object>(kind: string, part: string, of: T, at: Numbers
   const all = of as Record<string | number, number>, get = () => Math.round(all[at]! * parts * 1000) / 1000;
   return { part, key: `${kind}.${id}`, name, min, max, step, was: get(), get, set: value => { all[at] = value / parts; remadeAnew(); } };
 }
-const S = 0.001, lurk = (at: Numbers<typeof LURK>, name: string, min: number, max: number, step: number, parts = 1) => slider('cub', 'Thistlurk', LURK, at, name, min, max, step, parts);
+const S = 0.001, lurk = (at: Numbers<typeof LURK>, name: string, min: number, max: number, step: number, parts = 1) => slider('thistlurk', 'Thistlurk', LURK, at, name, min, max, step, parts);
+const cub = (at: Numbers<typeof CHASE>, name: string, min: number, max: number, step: number, parts = 1) => slider('cub', 'Thistle cub', CHASE, at, name, min, max, step, parts);
 const { bite, leap } = WOOL, wool = <T extends object>(of: T, at: Numbers<T> & (string | number), name: string, min: number, max: number, step: number, parts = 1, id?: string) => slider('fleecer', 'Woolgather', of, at, name, min, max, step, parts, id);
 /** The same for the others: which kind, what its part of the list is called, and an id of its own where two numbers share a name. */
 const of = (kind: ImpKind, part: string) => <T extends object>(from: T, at: Numbers<T> & (string | number), id: string, name: string, min: number, max: number, step: number, parts = 1) => slider(kind, part, from, at, name, min, max, step, parts, id);
@@ -29,10 +31,12 @@ const snare = of('netter', 'Snare imp');
 const storm = (at: keyof typeof STORM, name: string, min: number, max: number, step: number) => slider('bellwether', 'Tollstorm', STORM, at, name, min, max, step);
 const KNOBS: readonly Slider[] = [
   slider('all', 'All new versions', REMADE, 'most', 'How many attack one person at once', 1, 8, 1), slider('all', 'All new versions', REMADE, 'mean', 'How hard they hit (1: as built)', 0.5, 2, 0.05), slider('all', 'All new versions', RARER as { elite: number }, 'elite', 'How often an Elite drops its rare thing (1: always)', 0, 1, 0.05),
-  lurk('hp', 'Health', 5, 100, 1), lurk('damage', 'Damage', 0, 60, 1), lurk('speed', 'Speed in the open', 1, 7, 0.1), lurk('creep', 'Speed while it creeps', 1, 8, 0.1),
-  lurk('patience', 'Comes out anyway after, in seconds', 0.5, 20, 0.5, S),
+  cub('hp', 'Health', 5, 100, 1), cub('damage', 'Damage', 0, 60, 1), cub('runs', 'Speed (a walk is 4.4)', 2, 9, 0.1), cub('chases', 'Speed with its paw raised', 0, 9, 0.1), cub('near', 'Sees you from, in tiles', 3, 14, 0.5),
+  cub('start', 'Raises its paw this near, in tiles', 1, 5, 0.1), cub('wind', 'Warning, in seconds', 0.1, 1.5, 0.01, S), cub('lock', 'Stops turning this long before, in seconds', 0, 0.6, 0.01, S), cub('long', 'How far it slashes, in tiles', 0.5, 3, 0.05), cub('wide', 'How wide it slashes, to each side', 0.3, 1.8, 0.05),
+  cub('rest', 'Rests after a hit, in seconds', 0, 3, 0.05, S), cub('again', 'Rests after a miss, in seconds', 0, 3, 0.05, S),
+  lurk('hp', 'Health', 5, 100, 1), lurk('damage', 'Damage', 0, 60, 1), lurk('speed', 'Speed', 1, 7, 0.1),
   lurk('wind', 'Warning, in seconds', 0.2, 1.5, 0.05, S), lurk('lock', 'Stops turning this long before, in seconds', 0, 0.6, 0.05, S), lurk('leap', 'How far it whirls, in tiles', 1, 5, 0.1), lurk('wide', 'How wide it cuts, to each side', 0.4, 1.4, 0.05), lurk('times', 'Whirls in a row, if it misses', 1, 5, 1),
-  lurk('rest', 'Out of breath, in seconds', 0.2, 3, 0.05, S), lurk('fright', 'Stands there after a fright, in seconds', 0.2, 4, 0.1, S), lurk('hits', 'Hits until it closes up', 1, 10, 1), lurk('hides', 'Stays closed, in seconds', 0.3, 4, 0.1, S), lurk('shell', 'What small hits do while it is closed', 0, 1, 0.05),
+  lurk('rest', 'Out of breath, in seconds', 0.2, 3, 0.05, S), lurk('dazed', 'Dazed after it was cracked open, in seconds', 0.2, 4, 0.1, S), lurk('hits', 'Hits until it closes up', 1, 10, 1), lurk('hides', 'Stays closed, in seconds', 0.3, 4, 0.1, S), lurk('shell', 'What small hits do while it is closed', 0, 1, 0.05),
   wool(WOOLS, 'hp', 'Health', 30, 400, 5), wool(bite, 'damage', 'Damage of a quick stitch', 0, 60, 1, 1, 'quick'), wool(bite, 'hard', 'Damage of the last stitch', 0, 80, 1), wool(WOOL, 'runs', 'Speed', 1, 8, 0.1),
   wool(bite.warns, 0, '1st stitch: warning, in seconds', 0.2, 1.5, 0.05, S, 'first'), wool(bite.warns, 1, '2nd stitch: warning, in seconds', 0.2, 1.5, 0.05, S, 'second'), wool(bite.warns, 2, 'Last stitch: warning, in seconds', 0.3, 2, 0.05, S, 'third'),
   // What the ground shows goes along with it.
@@ -65,7 +69,7 @@ const KNOBS: readonly Slider[] = [
 ];
 
 /** Those that have a new version. */
-export const REMADE_KINDS: readonly ImpKind[] = ['cub', 'fleecer', 'moletain', 'oompaw', 'hive', 'imp', 'totter', 'whirl', 'bellstilt', 'netter'];
+export const REMADE_KINDS: readonly ImpKind[] = ['cub', 'thistlurk', 'fleecer', 'moletain', 'oompaw', 'hive', 'imp', 'totter', 'whirl', 'bellstilt', 'netter'];
 export const remadeMoved = () => KNOBS.filter(isMoved);
 export const remadeWords = () => (REMADE.on ? inWords('', KNOBS) : ['The old versions of the enemies are on']);
 /** "on,cub.creep.5", for the address. */
