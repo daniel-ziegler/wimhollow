@@ -17,7 +17,7 @@ import { beamHeals, SICKLE, STAFF, sweepHeals, WAVES_OF_LIGHT } from '../../rule
 import { IMP_KIND_IDS, plainOf as kindNow } from '../../rules/features/kinds';
 import { GIANT_NAMES, type GiantId } from '../../rules/features/one-attack';
 import { TRAITS, type Power, type TraitId } from '../../rules/features/kinds/ranks';
-import { BOLTS } from '../../rules/features/magic-bolt';
+import { BOLTS, CHARGED, widthOf } from '../../rules/features/magic-bolt';
 import { KNIVES } from '../../rules/features/offhands';
 import { BURST, HOOK, LEAP, PETALS, RAIN } from '../../rules/features/right-clicks-more';
 import { HEAVY, SLAM, THROW } from '../../rules/features/right-clicks';
@@ -94,7 +94,7 @@ function boltEffects(e: Element | null, bigger: number): Effect[] {
   const { through, seeks, bursts, drags, splits, heals } = way;
   return [
     ...(through ? [{ ...on, does: { k: 'area', shape: 'way', far: STORM.reach * bigger } } satisfies Effect] : []), ...(seeks ? [{ ...on, does: { k: 'seeks' } } satisfies Effect] : []),
-    ...(drags ? [{ ...on, does: { k: 'pull' }, to: 'all', within: drags.wide[1] * bigger } satisfies Effect] : []), ...(bursts ? [{ ...on, does: { k: 'damage', part: bursts.part, of: 'hit' }, to: 'others', within: bursts.wide[1] * bigger } satisfies Effect] : []),
+    ...(drags ? [{ ...on, does: { k: 'pull' }, to: 'all', within: widthOf(way, 0) * bigger } satisfies Effect] : []), ...(bursts ? [{ ...on, does: { k: 'damage', part: bursts.part, of: 'hit' }, to: 'others', within: widthOf(way, 0) * bigger } satisfies Effect, { ...on, when: { held: STORM.full }, does: stat('burst', (drags ? CHARGED.drags : CHARGED.bursts) - 1) } satisfies Effect] : []),
     ...(splits ? [{ ...on, does: { k: 'splits', many: splits.into[1], part: splits.part } } satisfies Effect] : []), ...(heals ? [{ ...on, does: { k: 'heal', much: heals.much[1] }, to: 'you', if: 'hits' } satisfies Effect] : []),
   ];
 }
@@ -128,7 +128,7 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
       const when = many === 1 ? 'tap' as const : { held: RUSH.held[many - 2]! }, far = [LUNGE.one, LUNGE.two, LUNGE.three][many - 1]!;
       return [{ when, does: { k: 'move', far } }, { when, does: { k: 'blows', each: stabsOf(many).map(m => moveIn('edelweiss_spear', m).damage * power) }, to: 'line' }];
     });
-    case 'storm_staff': return [{ when: 'tap', does: damage(STORM.quick * power), to: 'first', within: STORM.reach * bigger }, { when: { held: STORM.full }, does: damage(STORM.damage[1] * power), to: 'first', within: STORM.reach * bigger }, ...(elements === 'all' ? ELEMENT_IDS.flatMap(e => boltEffects(e, bigger)) : piece.element ? boltEffects(piece.element, bigger) : [use('bolt')]), ...(rightTriggers(item) ? [] : [{ does: { k: 'no_special' }, bad: true } satisfies Effect])];
+    case 'storm_staff': return [{ when: 'tap', does: damage(STORM.quick * power), to: 'first', within: STORM.reach * bigger }, { when: { held: STORM.full }, does: damage(STORM.damage[1] * power), to: 'first', within: STORM.reach * bigger }, ...(elements === 'all' ? ELEMENT_IDS.flatMap(e => boltEffects(e, bigger)) : piece.element ? boltEffects(piece.element, bigger) : [...boltEffects(null, bigger), use('bolt')]), ...(rightTriggers(item) ? [] : [{ does: { k: 'no_special' }, bad: true } satisfies Effect])];
   }
   return [];
 }

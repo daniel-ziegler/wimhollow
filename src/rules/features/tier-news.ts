@@ -17,7 +17,7 @@ export type TierNews = { by: number; x: number; z: number } & (
   /** It ends here. wide: how far it bursts. met: the small enemy that it hit first. mended: whom it healed. 0 for none. */
   | { t: 'spent'; id: number; wide: number; hits: number; met: number; mended: number }
   /** Someone begins to charge the Silver Staff or the Silver Spear, or gives it up. */
-  | { t: 'charge'; on: boolean }
+  | { t: 'charge'; on: boolean; /** How much wider than usual what they charge will burst. */ bigger?: number }
   /** The tip of a spear met somebody here. */
   | { t: 'tip'; dir: number });
 export const tellTier = (adventure: Adventure, news: TierNews) => adventure.news('tiers', news as unknown as Note);

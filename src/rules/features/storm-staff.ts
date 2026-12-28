@@ -6,7 +6,7 @@ import type { ItemId } from '../items';
 import { clamp, far as gap, round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
-import type { SlotBuild } from './build';
+import { buildOf, type SlotBuild } from './build';
 import { alongLine, cutShort, enemiesNear, isDown, special, STRUCK, SWUNG, WEAPONS, weaponOf, zap, type Foe } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
@@ -102,7 +102,7 @@ export const storm: Feature = {
     if (hold !== true || holdingIn(adventure).has(player) || isDown(adventure, player) || weaponOf(wornBy(adventure, player)) !== 'storm_staff') return;
     if (cut === true) cutShort(adventure, player);
     holdingIn(adventure).set(player, adventure.now);
-    tellTier(adventure, { t: 'charge', by: player.id, x: round(player.x), z: round(player.z), on: true });
+    tellTier(adventure, { t: 'charge', by: player.id, x: round(player.x), z: round(player.z), on: true, bigger: round(buildOf(adventure, player).slots.weapon?.bigger ?? 1) });
   },
   step(adventure) {
     stepBolts(adventure);
