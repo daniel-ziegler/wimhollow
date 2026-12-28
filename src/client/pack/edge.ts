@@ -145,7 +145,9 @@ vec2 straight(vec2 p) { p.y -= clamp(p.y - .5*(uBox.z + uBox.w)*vShort, -blur, b
 float hot(float y) { vec3 e = y < 0. ? uLow : uHigh; float v = clamp((abs(y) - e.x)/max(.05, e.y - e.x), 0., 1.), far = v > uSource ? (v - uSource)/max(.05, 1. - uSource) : (uSource - v)*.55; return e.z*(1. - uThins*(1. - .55*uLeft)*smoothstep(0., 1., far*.55 + .45*sqrt(far))); }
 /** How far outside the weapon a point is, in tiles as they are seen. heat1 is how hot the weapon is there. */
 float heat1;
-float outside(vec2 p) { vec2 at = straight(p); heat1 = hot(at.y); vec2 in1 = clamp(at, uBox.xz + .013, uBox.yw - .013); float d = (texture(uMap, (in1 - uBox.xz)/(uBox.yw - uBox.xz)).r - .5)*${(FURTHEST * 2).toFixed(2)}; d = d*mix(min(abs(vAcross), vShort), 1., .5) + length((at - in1)*vec2(abs(vAcross), vShort)); 
+/** A hook, like a sickle's, goes on to the side, so its tip is further from the hand than its height says and would else burn by itself. */
+float along1(vec2 at) { return at.y + (at.y < 0. ? -1. : 1.)*3.*max(0., abs(clamp(at.x, uBox.x, uBox.y)) - .26); }
+float outside(vec2 p) { vec2 at = straight(p); heat1 = hot(along1(at)); vec2 in1 = clamp(at, uBox.xz + .013, uBox.yw - .013); float d = (texture(uMap, (in1 - uBox.xz)/(uBox.yw - uBox.xz)).r - .5)*${(FURTHEST * 2).toFixed(2)}; d = d*mix(min(abs(vAcross), vShort), 1., .5) + length((at - in1)*vec2(abs(vAcross), vShort)); 
   // What is stuck in the ground doesn't burn. So the flames begin at what can be seen, instead of being cut off there.
   float under1 = (uLift - vStands.x - vStands.y*at.y)*vShort/max(abs(vStands.y), .15); return max(d, under1); }
 void main() {
