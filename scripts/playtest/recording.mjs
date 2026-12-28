@@ -29,7 +29,7 @@ export function readRecording(file) {
 
 const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /** What the screen always shows, so that it says nothing. */
-const ALWAYS = ['worn', 'hotbar', 'satchel', 'map', 'friends', 'leaves-layer', 'cairn-buttons', 'gathered', 'who', 'punch', 'dash', 'over'];
+const ALWAYS = ['worn', 'hotbar', 'satchel', 'map', 'friends', 'leaves-layer', 'cairn-buttons', 'gathered', 'punch', 'dash', 'over'];
 
 /** Follows one player through the recording. rules: what read.mjs loaded from src/rules. */
 export class Follow {

@@ -1,4 +1,4 @@
-// The sounds of chopping, made on the spot: the knife on the board, a small tune for an even beat, and slices that land in the bowl. The sound button of the fights turns them off too.
+// The sounds of chopping, made on the spot: the knife on the board, a small tune for an even beat, and slices that land in the bowl. The menu's sound switch turns them off too.
 let audio: AudioContext | null = null, wood: AudioBuffer | null = null;
 const loud = () => { try { return localStorage.getItem('sound') !== 'off'; } catch { return true; } };
 /** Call it at a press, because browsers allow no sound before. */
