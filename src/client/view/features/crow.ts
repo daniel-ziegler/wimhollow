@@ -89,19 +89,19 @@ class Bird {
 /** What one place asks of its crow in each picture. */
 interface Place { readonly id: string; readonly food: ItemId; readonly group: THREE.Group; readonly bird: Bird; /** Whether it is there, and where it sits. */ now(): { perch: THREE.Vector3; rest: THREE.Vector3 } | null; frame?(now: number, here: boolean): void; forget?(): void }
 type Things = Pick<Game, 'land' | 'people' | 'intro'>;
-const thingsOf = (game: Things, kind: string) => [...game.land.things.values()].filter(t => t.kind === kind);
+const boardOf = (game: Things, id: string) => { for (const t of game.land.ofKind('garden')) if (t.state.board === id) return t; return undefined; };
 
 function gardenPlace(game: Things, fencing: Fencing): Place {
   const { garden } = fencing, { board, id } = garden, group = new THREE.Group(), bird = new Bird(), crossed = new Batch(twigs()), strings = new Map<number, Batch>();
   const spot = perchAt(garden), perch = new THREE.Vector3(spot.x, PERCH, spot.z);
   const middle = (line: number) => { const { a, b } = board.lines[line]!, { x, z } = toLand(garden, along(furrow(board, a, b), 0.5)); return new THREE.Vector3(x, 0.1, z); };
-  const mine = () => thingsOf(game, 'garden').find(t => t.state.board === id);
+  const mine = () => boardOf(game, id);
   /** The marks you see, and since when. `told` also counts those that it is still on its way to. */
   let marks: { clue: Clue; since: number }[] = [], told: number | null = null;
   group.add(crossed.group);
   return {
     id, food: FOOD.garden, group, bird,
-    now: () => (mine() && waitsAt(garden, other => thingsOf(game, 'garden').find(t => t.state.board === other)?.state.solved === true, game.intro) ? { perch, rest: perch } : null),
+    now: () => (mine() && waitsAt(garden, other => boardOf(game, other)?.state.solved === true, game.intro) ? { perch, rest: perch } : null),
     forget() { marks = []; told = null; },
     frame(now, here) {
       const clues = cluesIn(garden, mine()?.state.clues);
@@ -132,7 +132,7 @@ function gardenPlace(game: Things, fencing: Fencing): Place {
 }
 /** At the cairns it can show the next move. At some it is part of the puzzle instead. */
 function cairnsPlace(game: Things, at: CairnPlace): Place {
-  const stacking = STACKINGS[at], mine = () => cairnsIn(thingsOf(game, 'cairns'), at), bird = new Bird();
+  const stacking = STACKINGS[at], mine = () => cairnsIn(game.land.ofKind('cairns'), at), bird = new Bird();
   let kept = 0;
   return {
     id: crowAt(at), food: FOOD.cairns, group: new THREE.Group(), bird,

@@ -40,7 +40,11 @@ export const BEYOND_FIRST = 110_000;
 /** The same land with the bigger Hollow. */
 export function withHollowBeyond(land: WorldMap): WorldMap {
   const old = land.wild!, { size } = land, chunks = size / CHUNK, first = old.hollow!, at: Spot = { x: old.hollowAt!.x + AWAY.x, z: old.hollowAt!.z + AWAY.z };
-  const beyond = (x: number, z: number) => Math.min(1, Math.max(0, (REACH + (noise(x * 0.16, z * 0.16, 951) - 0.5) * 6 - length(x - at.x, z - at.z)) / 4 + 0.5));
+  const beyond = (x: number, z: number) => {
+    const far = length(x - at.x, z - at.z);
+    // The noise moves its edge by 3 at most, so further out or in than this it changes nothing.
+    return far > REACH + 5.1 ? 0 : far < REACH - 5.1 ? 1 : Math.min(1, Math.max(0, (REACH + (noise(x * 0.16, z * 0.16, 951) - 0.5) * 6 - far) / 4 + 0.5));
+  };
   const hollow = (x: number, z: number) => Math.max(first(x, z), beyond(x, z));
   const pools = (x: number, z: number) => {
     const [r, u] = seenFrom(at, x, z);

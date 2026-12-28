@@ -65,7 +65,7 @@ export const wim: StartScreen = (app: App) => {
     welcome() { mine.forget(); },
     /** What you just did may have been what it told you. */
     changed() { if (mine.isAnswer && asked && having() !== had) ask(); },
-    news(news) { const told = news as WimSays | { parted: boolean; animals: NewAnimal[] }; if ('parted' in told) { parted = told.parted; animals = told.animals; } else if (asked) mine.hears(told, again); },
+    news(news) { const told = news as WimSays | { parted: boolean; animals: NewAnimal[]; warned: string[] }; if ('parted' in told) { parted = told.parted; animals = told.animals; mine.warned = new Set(told.warned); } else if (asked) mine.hears(told, again); },
     key(code) { if (!mine.words || code !== 'Escape') return false; mine.hush(); return true; },
     frame(now, elapsedMs) {
       const { x, z } = game.position;
@@ -75,6 +75,8 @@ export const wim: StartScreen = (app: App) => {
       if (parted === false && mine.parts(elapsedMs, quiet)) { parted = true; app.ask('wim', { parted: true }); }
       const found = animals && !quiet ? newAnimal() : undefined;
       if (found && mine.points(found)) { animals = [...animals!, found]; app.ask('wim', { animal: found }); }
+      const warns = mine.warns(now, quiet);
+      if (warns) app.ask('wim', { warned: warns });
       const words = quiet || !mine.here ? null : mine.line, key = words ? JSON.stringify(words) : null;
       if (key !== shown) { shown = key; if (words) fillBubble(bubble, words); else app.pin(bubble, null); }
       if (words) overWim(app, bubble, { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, keepClear(game));

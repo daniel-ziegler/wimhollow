@@ -43,6 +43,7 @@ export class Land {
   /** Only in worlds with the prototype's features. */
   readonly things = new Map<number, Thing>();
   private readonly thingsByTile = new Map<number, Thing[]>();
+  private readonly thingsByKind = new Map<string, Set<Thing>>();
   private readonly sceneryByTile = new Map<number, Scenery[]>();
   private readonly solidsByTile = new Map<number, Solid[]>();
 
@@ -99,6 +100,8 @@ export class Land {
   putThing(thing: Thing) {
     this.deleteThing(thing.id);
     this.things.set(thing.id, thing);
+    const alike = this.thingsByKind.get(thing.kind);
+    if (alike) alike.add(thing); else this.thingsByKind.set(thing.kind, new Set([thing]));
     for (const key of this.keysOf(thing)) this.thingsByTile.set(key, [...(this.thingsByTile.get(key) ?? []), thing]);
   }
 
@@ -106,11 +109,15 @@ export class Land {
     const thing = this.things.get(id);
     if (!thing) return;
     this.things.delete(id);
+    this.thingsByKind.get(thing.kind)?.delete(thing);
     for (const key of this.keysOf(thing)) {
       const rest = this.thingsByTile.get(key)!.filter(t => t !== thing);
       if (rest.length) this.thingsByTile.set(key, rest); else this.thingsByTile.delete(key);
     }
   }
+
+  /** All things of one kind, without going through the thousands of others. For whatever asks in every picture. */
+  ofKind(kind: Thing['kind']): Iterable<Thing> { return this.thingsByKind.get(kind) ?? []; }
 
   thingsOn(tx: number, tz: number): readonly Thing[] {
     return !this.known(tx, tz) ? [] : this.thingsByTile.get(this.key(tx, tz)) ?? [];
@@ -286,9 +293,12 @@ export class Land {
   /** Who is tied to what, by the body that walks. They can go `long` tiles from there at most. Whoever ties them keeps this up to date, on both sides. */
   readonly tethers = new Map<object, { readonly x: number; readonly z: number; readonly long: number }>();
 
-  /** One step of a person, who honey slows down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
+  /** Who is in a net, by the body that walks, and how much of their speed that leaves them, also in a dash. features/nets.ts keeps this up to date, on both sides. */
+  readonly nets = new Map<object, number>();
+
+  /** One step of a person, who honey and nets slow down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
   stride(body: Body, move: Move, quick = 1) {
-    const keeps = move.dash ? 1 : this.pace(body), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
+    const keeps = Math.min(move.dash ? 1 : this.pace(body), this.nets.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;
     this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, quick);
     this.keepOut(body);

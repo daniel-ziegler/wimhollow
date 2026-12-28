@@ -117,6 +117,9 @@ export function nextStep(adventure: Adventure, player: Player): WimSays {
   return says('small.armed');
 }
 
+/** Which hard places it has warned them of, see hard-places.ts. */
+const warnedNote = (adventure: Adventure, player: Player) => `wim:warned:${adventure.key(player)}`;
+const warnedOf = (adventure: Adventure, player: Player): string[] => { const kept = adventure.recall(warnedNote(adventure, player)); return typeof kept === 'string' && kept ? kept.split(' ') : []; };
 const partedNote = (adventure: Adventure, player: Player) => `wim:parted:${adventure.key(player)}`;
 
 /** What it says the first time that someone comes to a puzzle with one of these animals. */
@@ -126,11 +129,12 @@ const animalsNote = (adventure: Adventure, player: Player) => `wim:animals:${adv
 const animalsBy = (adventure: Adventure, player: Player) => (adventure.recall(animalsNote(adventure, player)) ?? []) as NewAnimal[];
 
 export const wim: Feature = {
-  joined(adventure, player) { if (adventure.gear && hasWim(adventure.thingsOf('ruin'))) adventure.news('wim', { parted: adventure.recall(partedNote(adventure, player)) === true, animals: animalsBy(adventure, player) }, player); },
-  /** { talk: true }: they talk to it. { parted: true }: it has told them that they can go on without it. { animal }: it has pointed that one out. */
-  ask(adventure, player, { talk, parted, animal }) {
+  joined(adventure, player) { if (adventure.gear && hasWim(adventure.thingsOf('ruin'))) adventure.news('wim', { parted: adventure.recall(partedNote(adventure, player)) === true, animals: animalsBy(adventure, player), warned: warnedOf(adventure, player) }, player); },
+  /** { talk: true }: they talk to it. { parted: true }: it has told them that they can go on without it. { animal }: it has pointed that one out. { warned: line }: it has said this before a hard place. */
+  ask(adventure, player, { talk, parted, animal, warned }) {
     const seen = NEW_ANIMALS.find(a => a === animal), before = seen && adventure.gear ? animalsBy(adventure, player) : null;
     if (before && !before.includes(seen!)) adventure.remember(animalsNote(adventure, player), [...before, seen!]);
+    if (typeof warned === 'string' && warned.startsWith('warn.') && isWimLine(warned) && adventure.gear) { const all = warnedOf(adventure, player); if (!all.includes(warned)) adventure.remember(warnedNote(adventure, player), [...all, warned].join(' ')); }
     if (parted === true && adventure.gear) adventure.remember(partedNote(adventure, player), true);
     if (talk !== true || !hasWim(adventure.thingsOf('ruin'))) return;
     const next = nextStep(adventure, player);

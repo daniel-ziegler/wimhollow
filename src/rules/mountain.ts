@@ -52,6 +52,16 @@ export function clearing(x: number, z: number) {
   return v < GATE.v ? 1 : Math.min(1, Math.max(0, 1 - (Math.abs(u - GATE.u) - WAY.wide) / WAY.soft));
 }
 
+/** The mist over the first island, which is in the way of whoever has no light (`features/mist.ts`). In the mountain's own tiles: where it begins on the bridge, where it ends on the way to the next island, and behind the first one, and how far it takes to get so thick that you lose yourself. */
+export const VEIL = { from: 39.3, right: 1, behind: 21, thickens: 6, side: 5 } as const;
+/** How thick that mist is: 0 or less is clear, and from 1 nobody stays awake in it. */
+export function veilAt(x: number, z: number) {
+  const { u, v } = onMountain(x, z);
+  return Math.max(-4, Math.min((VEIL.from - v) / VEIL.thickens, (VEIL.right - u) / VEIL.side, (v - VEIL.behind) / VEIL.side));
+}
+/** In front of the bridge, where people wake up who lost themselves in it. */
+export const BEFORE_VEIL = fromMountain(GATE.u, GATE.v + 5);
+
 /** The middle of the large clearing on the plateau, where the Bellwether sleeps in worlds with gear. */
 const RAM_AT = { u: 3, v: -13, radius: 10 };
 /** Trees and rocks make way for the bridge, so far to each side and down the screen. */

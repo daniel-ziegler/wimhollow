@@ -193,7 +193,8 @@ export class Dens {
     const rest = new Set(spots.sort((a, b) => far(a, map.spawn) - far(b, map.spawn)));
     if (places) { this.planPlaces(spots).forEach(at => rest.delete(at)); yield; }
     // Each kind gets a home before the rest is up to chance, so that none is ever missing. The pickiest is last in the list.
-    for (const inHollow of [true, false]) for (const kind of [...IMP_KIND_IDS].reverse()) {
+    const wild = IMP_KIND_IDS.filter(kind => { const { forest, hollow, mountain } = kindOf({ kind }); return forest || hollow || mountain; });
+    for (const inHollow of [true, false]) for (const kind of [...wild].reverse()) {
       const around = [...rest].filter(s => s.inHollow === inHollow), could = around.filter(at => rest.has(at) && this.suits(kind, at, inHollow));
       // One that shuns others lives where it leaves them the most room.
       const lost = (at: Spot) => (this.habit({ kind, inHollow }).shuns ? around.filter(s => far(s, at) < DENS.shuns).length : 0);

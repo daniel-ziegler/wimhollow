@@ -18,11 +18,12 @@ interface Line {
 }
 
 const INTRO = ['intro'] as const, WIDE = ['wide'] as const, GEAR = ['intro', 'wide'] as const, SMALL = ['small'] as const, ALL = ['intro', 'wide', 'small'] as const;
-const OPENS = 'The opening', TRAIL = 'The first trail, when you come close to him. He hovers over what comes next', NEW = 'As a new goal comes', ANY = 'At any time', AFTER = 'After the first trail', FREE = 'Once you beat the Seamantis', MAIN = 'Only in the main world', OLD = 'Only in the old, small world', HOW = 'How to find things';
+const OPENS = 'The opening', TRAIL = 'The first trail, when you come close to him. He hovers over what comes next', NEW = 'As a new goal comes', ANY = 'At any time', AFTER = 'After the first trail', FREE = 'Once you beat the Seamantis', WARN = 'Once each, before you walk into a place that is too hard for you', MAIN = 'Only in the main world', OLD = 'Only in the old, small world', HOW = 'How to find things';
 const THING = { thing: 'Wooden Sword' };
 const go = (where: string, ...rows: string[]) => ({ part: TRAIL, when: where + ' (each row is another thing he says there, in turn)', in: INTRO, rows: true, text: rows.join('\n') }) as const;
 const fresh = (goal: string, text: string) => ({ part: NEW, when: `Beside you, just before the goal about ${goal} comes up`, in: INTRO, text }) as const;
 const now = (goal: string, text: string) => ({ part: FREE, when: `You click on him, and your goal is ${goal}`, in: GEAR, text }) as const;
+const warn = (place: string, text: string) => ({ part: WARN, when: `You come close to ${place}, and your level is low for it`, in: GEAR, text }) as const;
 const how = (thing: string, text: string, where: readonly WimWorld[] = GEAR) => ({ part: HOW, when: `Under the list of what you still need: ${thing}`, in: where, text }) as const;
 
 /** The ids are saved, so never rename one. One whose words are gone from the game can go. */
@@ -69,6 +70,19 @@ export const WIM_LINES = {
   'make.hand': { part: ANY, when: 'You ask Wim, and have everything to make it without a workbench', in: GEAR, text: 'You have it all! Look for the {thing} under Recipes in your bag.', fills: THING },
   putBench: { part: ANY, when: 'You ask Wim with a workbench in your bag', in: ALL, text: 'Are you carrying a whole workbench? Put it down somewhere nice.' },
 
+  'warn.hollow': warn('the Mushroom Hollow', 'Purple means trouble. Just so you know.'),
+  'warn.giants': warn('the Giant Trees', 'Big trees. Big teeth under them. After you.'),
+  'warn.brook': warn('the Boulder Brook', 'Some of those rocks fall over. On people. On purpose.'),
+  'warn.birches': warn('the Birch Grove', 'So pretty in there. That’s how they get you.'),
+  'warn.flowers': warn('the Giant Flowers', 'Do you hear buzzing? You will.'),
+  'warn.caps': warn('the Mushroom Forest or the Cap Stacks', 'Everything wobbles in there. Mostly toward you.'),
+  'warn.shelves': warn('the Shelf Stumps', 'Somebody chopped all that down. They’re still in there.'),
+  'warn.puffs': warn('the Puffball Field or the Spinning Floor', 'Things spin in there. Fast. I’d get stronger first. Not that I care.'),
+  'warn.glow': warn('the Glowing Deeps or the Bell Marsh', 'Hold your breath in there. I’m serious. For once.'),
+  'warn.camp': warn('a camp of imps', 'That’s a lot of imps. More than you have hands.'),
+  'warn.down': warn('a field of thistle cubs', 'They look cuddly. They aren’t.'),
+  'warn.honey': warn('Honeywood', 'Sticky in there. And everybody’s grumpy.'),
+  'warn.mist': { part: WARN, when: 'You come close to the mist before the mountain, and don’t have the light of the Wartlock yet', in: GEAR, text: 'Nobody finds their way in that. The Crusty One keeps a light for it. Selfish.' },
   bye: { part: FREE, when: 'You beat the Seamantis. He says it once by himself, and from then on he only keeps you company', in: GEAR, text: 'Wow, you’ve got things under control. Now let’s explore the world!' },
   'now.sew': now('to sew on a patch', 'That patch wants a pocket. Look under Patchwork, in your bag.'),
   'now.dry': now('to connect a patch to your pendant', 'One of your patches is thirsty! It wants to sit beside your pendant.'),
@@ -94,7 +108,7 @@ export const WIM_LINES = {
   needle: { part: AFTER, when: 'You have the Needle and a patch', in: GEAR, text: 'A Needle! And a patch to go with it. Look under Patchwork in your bag. I love a pocket.' },
   stones: { part: AFTER, when: 'The puzzle of stacked stones comes next', in: GEAR, text: 'Someone crusty sleeps in the Mushroom Hollow, down the stone path. First, somebody stacked stones there and never finished.' },
   coal: { part: AFTER, when: 'You can wake the Crusty One', in: GEAR, text: 'That coal is still warm. The Crusty One will wake for it, in the Mushroom Hollow. I’d bring something sharp.' },
-  mountain: { part: AFTER, when: 'You beat the Crusty One', in: GEAR, text: 'You beat the Crusty One! It looked so surprised. There’s a new path, up to the mountain. Do you think there’s a puzzle? I think there’s a puzzle.' },
+  mountain: { part: AFTER, when: 'You beat the Crusty One', in: GEAR, text: 'You beat the Crusty One! It looked so surprised. Now you have its light, and mist can’t stand that. There’s a new path, up to the mountain. Do you think there’s a puzzle? I think there’s a puzzle.' },
   bell: { part: AFTER, when: 'You have the Sky Bell', in: GEAR, text: 'I know that bell. I think. Somebody up on the mountain has been listening for it.' },
   beatAll: { part: AFTER, when: 'You beat every boss, and puzzles are left', in: GEAR, text: 'All of them! You’re a little frightening, you know. But a few puzzles are still unfinished. Doesn’t that itch?' },
   allDone: { part: AFTER, when: 'Every boss is beaten and every puzzle solved', in: GEAR, text: 'Nothing left to beat, and nothing left to solve. You’ll stay anyway, won’t you?' },
