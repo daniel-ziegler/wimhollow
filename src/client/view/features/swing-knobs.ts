@@ -5,6 +5,7 @@ import { PULL_SHAPES, type PullShape } from '../../../rules/features/swing-pull'
 import { SPIN, spinning } from '../../../rules/features/twirl';
 import { tuned, type Words } from '../../tune';
 import type { Blade } from '../../game';
+import { WHIPPED } from '../moves/whip';
 import type { Cut, Stance } from './combat';
 
 /** How wide the trail is, how long it stays behind the blade and takes to go, in milliseconds, and how strong it is. */
@@ -14,6 +15,12 @@ const RAD = Math.PI / 180, degrees = (much: number) => Math.round(Math.abs(much)
 
 /** The combo of these runs on one clock of its own, so only what doesn't touch the time or the poses can be moved here. */
 const OWN_CLOCK: ReadonlySet<WeaponName> = new Set(['storm_staff']);
+
+/** For all weapons that swing at once: how much of their time to draw back and to rest between two hits they take. 1 is the game's own. */
+export const RHYTHM = { wind: 1, wait: 1 };
+const again: (() => void)[] = [];
+/** After RHYTHM changed. */
+export const retime = () => { for (const apply of again) apply(); };
 
 /** base: the combo as it stands in the code. stops: how long each hit holds the picture, which is changed in place. trail: the same. put: takes the combo with everything that was moved. */
 export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly Cut[], stops: number[], trail: TrailLook, put: (cuts: readonly Cut[]) => void) {
@@ -40,8 +47,9 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
     };
     return { was: { ...values }, is: tuned(weapon, name, values, words, () => apply()) };
   });
-  const apply = () => put(base.map((cut, i) => {
-    const { was, is } = hits[i]!, rule = rules[i]!, by = <K extends keyof typeof was>(key: K) => is[key] - was[key], end = cut.from + cut.for;
+  const pause = own.pause, paced = WHIPPED.has(weapon) && !clocked;
+  const apply = () => { const next = base.map((cut, i) => {
+    const { was, is: set } = hits[i]!, paces = paced && i < own.moves.length ? RHYTHM : { wind: 1, wait: 1 }, is = { ...set, wind: set.wind * paces.wind, after: set.after * paces.wait }, rule = rules[i]!, by = <K extends keyof typeof was>(key: K) => is[key] - was[key], end = cut.from + cut.for;
     // Moments before the swing move with its beginning, and later ones with its end.
     const when = (ms: number) => (ms <= cut.from ? ms * is.wind / cut.from : ms <= end ? is.wind + (ms - cut.from) * is.cut / cut.for : ms + by('wind') + by('cut') + (ms >= rule.time ? by('after') : 0)) / all.speed;
     const span = (ms: readonly [number, number]) => [when(ms[0]), when(ms[1])] as const;
@@ -63,10 +71,15 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
       ...(arc && { arc: t => held(arc(t)) }), ...(path && { path: t => held(path(t)) }),
       ...(cut.stays && { stays: cut.stays / all.speed }), ...(cut.lifts && { lifts: cut.lifts * is.wind / cut.from / all.speed }),
       ...(cut.acts && { acts: cut.acts.map(([ms, stance]) => [when(ms), moved(stance, 0)] as const) }), ...(cut.strains && { strains: span(cut.strains) }),
+      ...(cut.tracks && { tracks: Object.fromEntries(Object.entries(cut.tracks).map(([part, spots]) => [part, spots.map(([ms, at]) => [when(ms), at] as const)])) }),
       ...(cut.leaps && { leaps: { high: is.high, from: when(cut.leaps.from), to: when(cut.leaps.to) } }),
     };
     return moves;
-  }));
+  });
+    if (pause) (own as Changing<Weapon>).pause = Math.round(pause * own.moves[0]!.time / rules[0]!.time);
+    put(next);
+  };
+  if (paced) again.push(apply);
 }
 
 /** The Silver Greatsword's spin. Its numbers belong to the rules, which run in this page too. */

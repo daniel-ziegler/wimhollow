@@ -7,6 +7,7 @@ Several people change this game at once, each with their own Claude. Keep change
 | Branch | Address | Who it is for |
 | --- | --- | --- |
 | `prototype` | The live game's address with `prototype-` in front: `prototype-wimhollow.….workers.dev` | Where new work comes together and is tried. It has worlds and saves of its own |
+| The lab, named in `src/rules/lab.ts` | The prototype's address with `/?test=feel` and the other test pages | Things to try that aren't in the normal game yet. The one link for trying things, see `docs/guide/test-links.md` |
 | `main` | `wimhollow.….workers.dev` | The live game, with the playthrough. It stands still until someone in the project asks to bring `prototype` over, see `docs/guide/live-game.md` |
 
 **The branch isn't the world of the same name.** In the code, `prototype` is also the name of a world, the smaller one without the guided start. The old playthrough on `main` is saved under that name. Never rename it.
@@ -31,7 +32,7 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `moves.md` | How a person moves: swings, and the ways of moving on trial. Also to see any movement picture by picture |
 | `tuning.md` | The numbers of a weapon's swing or an effect. Also to give a new animation or effect sliders in `/?test=feel` |
 | `pictures.md` | Nothing: read it before you take a picture of the game or play through something |
-| `test-links.md` | Nothing: read it before you give someone a thing to try. All combat work goes on the one page `/?test=feel`, by a line in `client/fresh.ts`, and all gathering and crafting on `/?test=craft`, by one in `client/fresh-craft.ts` |
+| `test-links.md` | Nothing: read it before you give someone a thing to try. The link must open in the game itself, never at the intro or "Choose your look", unless those are what is tried. All combat work goes on the one page `/?test=feel`, by a line in `client/fresh.ts`, and all gathering and crafting on `/?test=craft`, by one in `client/fresh-craft.ts` |
 | `stages.md` | Nothing: read it when you add a mission, a boss or an area, which then gets its stage in the menu of `/?stages`. Also to begin at any part of the game |
 | `music.md` | The music, or how loud it is |
 | `live-game.md` | Anything on `main` |
@@ -197,13 +198,15 @@ Each feature has its own files, already connected. Change only your own feature'
 | The eight large areas (Giant Trees, Glowing Deeps and so on), only in the world `wide` | `../areas-map.ts`, `../areas.ts` | `client/view/areas/` | |
 | Areas with one kind of enemy, and the imp camps, only in the world `wide` | `regions.ts` | `regions.ts` | |
 | What lies and lives in each area, only in the world `wide` | `area-mix.ts` | | |
+| The divided land, only in the world `divided`, which nobody is asked to play in yet (`/?alone&world=divided`): a start on a plateau with a deep river around it, two bridges out, areas parted by rivers, rocks and steps, and a level for each. See `docs/guide/land.md` | `../divided-map.ts`, `../divided-land.ts`, levels in `../hard-places.ts` | `client/view/coast/drops.ts` for steps down in the land | |
 | Old stones at the edge of hard areas, Wim's warnings, and hiding places to look into, only in the world `wide` | `borders.ts`, `../hard-places.ts`, `finds.ts` | shapes in `regions.ts` and `finds.ts` | `companion.ts` |
 | What the six elements put on enemies, and how Wind strengthens the others, only with the newer gear (`/?test=stoked`) | `stacks.ts`, described in `../elementals.ts` | `stacks.ts` | sliders in `stack-knobs.ts` |
 | Mining, only in the world `gear`: rocks, pickaxes, rare finds | `mining.ts`, `mining-spots.ts`, `../mining.ts` | `mining.ts`, all of it in `client/mining/` | `mining.ts` |
 | Cutting wood, only in the world `gear`: any tree, axes, what falls out of them | `chopping.ts`, `../chopping.ts` | `chopping.ts`, all of it in `client/chopping/` | `chopping.ts` |
+| Eating, only in worlds with gear: each plant has a buff of its own, up to three foods work at once, and people can eat at any time (`/?test=buffs`) | `food.ts`, `fed.ts`, numbers in `../food.ts` | `food.ts`, `client/view/food-lights.ts` | `food.ts`, `ui/buff-signs.ts` |
 | Farming, only in the world `gear`: planters, garden plots, the pail, crops and where they grow wild | `farming.ts`, `wild-crops.ts`, `../crops.ts` | `farming.ts`, `../planter.ts`, `../crops.ts` | `farming.ts` |
-| Cooking, only in worlds with gear: the fire with its pot, dishes, and the recipe book that everyone shares. Bosses and wild plants bring its pages (`findPage`) (`WORLD=gear SHOW=cooking AT=55.4,65.9 npm run try`) | `cooking.ts`, `../dishes.ts`, healing in `../food.ts` | `cooking.ts`, `../dishes.ts` | `cooking.ts` |
-| Chopping star berries at a table, on a beat. Better knives and the haunted table are only on the try page of cooking, because how people get them isn't decided | `slicing.ts` | `slicing.ts`, all of it in `client/view/slicing/` | `slicing.ts` |
+| Cooking, only in worlds with gear: the station that grows from a pot to a kitchen in four steps, dishes, spices, and the recipe book that everyone shares. Bosses and wild plants bring its pages (`findPage`). Everyone has a cooking level of their own, `../cooks.ts` (`WORLD=gear SHOW=station AT=53.2,67.6 npm run try`) | `cooking.ts`, `../station.ts`, `../dishes.ts` | `cooking.ts`, `../kitchen.ts`, `../dishes.ts` | `cooking.ts` |
+| Chopping star berries at the station's board, on a beat, until its ghost does it | `slicing.ts` | `slicing.ts`, all of it in `client/view/slicing/` | `slicing.ts` |
 | Alpha 1.0, only in the world `gear`: off-hand and pendant buttons, the board, levels and shrines | `abilities.ts`, `build.ts`, `levels.ts`, `shrine-spots.ts` | `levels.ts` | `abilities.ts`, `levels.ts`, `ui/tip.ts` |
 
 The project's prototype plan says what each step does, and the task board says who is on it and what they agreed. Read your step's task and its notes first. What the steps hand to each other:

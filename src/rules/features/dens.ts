@@ -59,7 +59,7 @@ const MOUNTAIN = {
 } as const;
 /** How far the areas around it reach from their middles. */
 const PEAK = { wide: 26, deep: 20 } as const;
-const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'cooking_fire', 'chopping_table', 'stone_wall', 'stone_gate', 'lantern'];
+const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern'];
 /** Those of them that also stand there by themselves, and could keep the first imps away for good. */
 const WILD: readonly ThingKind[] = ['gem_plant', 'shrine'];
 /** THICK: darts for each home that would fit in the Hollow side by side. */
@@ -130,7 +130,7 @@ export class Dens {
   /** Whether something could live here. */
   private isGood(at: Spot, inHollow: boolean): boolean {
     const { land } = this.adventure, { map } = land, { wild, keyChest } = map;
-    if (!land.isFree(at.x, at.z, 0.6) || this.fromStart(at) < DENS.start) return false;
+    if (!land.isFree(at.x, at.z, 0.6) || land.inMarket(at.x, at.z) || this.fromStart(at) < DENS.start) return false;
     if (wild) {
       const share = wild.hollow?.(at.x, at.z) ?? 0;
       // As if the mist never parted, so that nothing lives by the bridge or on the mountain.
@@ -276,12 +276,12 @@ export class Dens {
     return choices.find(c => (roll -= c.share) < 0)?.kind ?? choices.at(-1)?.kind ?? null;
   }
 
-  /** How many live together there this time. With friends around it is the bigger of two rolls. */
+  /** How many live together there this time, however many people play. */
   private size(den: Den): number {
-    if (den.crew && !den.group) return campSize(dangerOf(this.adventure, den, this.fromStart(den)), this.adventure.players.size > 1, () => this.adventure.random());
-    const { players } = this.adventure, { few } = this.habit(den), group = den.group ?? this.habit(den).group, sum = group.reduce((a, b) => a + b, 0);
-    const roll = () => { let left = this.adventure.random() * sum; const i = group.findIndex(share => (left -= share) < 0); return i < 0 ? group.length : i + 1; };
-    const many = players.size > 1 ? Math.max(roll(), roll()) : roll();
+    if (den.crew && !den.group) return campSize(dangerOf(this.adventure, den, this.fromStart(den)), () => this.adventure.random());
+    const { few } = this.habit(den), group = den.group ?? this.habit(den).group, sum = group.reduce((a, b) => a + b, 0);
+    let left = this.adventure.random() * sum;
+    const i = group.findIndex(share => (left -= share) < 0), many = i < 0 ? group.length : i + 1;
     if (den.crew) return Math.max(CAMPS.few, many);
     return !den.group && this.fromStart(den) < (few ?? 0) ? Math.min(2, many) : many;
   }

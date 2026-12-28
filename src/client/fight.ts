@@ -3,6 +3,7 @@
 import { isItemId, isShield, lacksQuiver } from '../rules/items';
 import { alongLine, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, STRETCH, FROM_DASH, type Kept, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches } from '../rules/features/blade-way';
+import { intoOf } from '../rules/features/way-numbers';
 import { FINALE, finaleReach, nextFinale, whirlOf, whirls, WINDS } from '../rules/features/finale';
 import { pullAlong, pulled, pullShape } from '../rules/features/swing-pull';
 import { freeAfter, GUARD, THROW } from '../rules/features/shield';
@@ -38,6 +39,8 @@ export const ownStops = (weapon: WeaponName, hits: number): number[] => { const 
 /** Times this for every weapon at once. Tobias set it on 28 December 2026. ?test=feel has a slider for it, "Slowdown on hits". */
 export const SLOWDOWN = 0.2;
 export const slowdown = { now: SLOWDOWN };
+/** Whether this swing lets go of its own slash, which then flies on by itself. Then nothing else draws one. */
+export const sends = (swing: Pick<Swing, 'weapon' | 'move'> | undefined) => swing?.weapon === 'moonsliver' && swing.move === WEAPONS.moonsliver.moves.length;
 /** For the hit of this move, which is counted from 0. */
 const stopOf = (weapon: WeaponName, move: number, beats = false) => { const all = STOP_OWN[weapon] ?? STOP[kinOf(weapon)]; return ((beats ? all.at(-1) : all[move]) ?? 0) * slowdown.now; };
 /** How long the picture holds when you are hurt, and how much longer than an imp the boss holds it. */
@@ -84,7 +87,9 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   /** Whether the "!" is over it, which nothing should hide. */ warns?: boolean; /** Whether its health bar shows right now. */ barred?: boolean;
 }
 /** Someone's punch. `at` is when it began, by this browser's clock. */
-export interface Swing { /** Whom your own blade came to so far, for a swing that hits one after the other (rules/features/blade-way.ts). */ met?: Set<number>; /** For how long those after the first held it, in milliseconds. */ held?: number; weapon: WeaponName; dir: number; move: number; at: number; checked: boolean; /** 1.2 is 20% quicker than the weapon usually is. */ quick: number; /** Which finale it is, see rules/features/finale.ts. */ finale?: number; /** Another one can follow it. */ flows?: boolean; /** The server has heard where the arrow goes. */ aimed?: boolean; /** The shield has left the hand. */ thrown?: boolean; /** Which way it went as it began, as the server knows it. */ told?: number; /** Of the Silver Greatsword's spin: how many turns there are, and how far the blade was around in the last picture. */ turns?: number; way?: number; /** For how many milliseconds more a dash holds it back, just before it lands. Only the first blow of a special has it. */ holds?: number }
+export interface Swing { /** Whom your own blade came to so far, for a swing that hits one after the other (rules/features/blade-way.ts). */ met?: Set<number>; /** For how long those after the first held it, in milliseconds. */ held?: number; weapon: WeaponName; dir: number; move: number; at: number; checked: boolean; /** 1.2 is 20% quicker than the weapon usually is. */ quick: number; /** Which finale it is, see rules/features/finale.ts. */ finale?: number; /** Another one can follow it. */ flows?: boolean; /** So much of its movement was over already when it began, right out of a dash. `at` is before that. */ into?: number; /** The server has heard where the arrow goes. */ aimed?: boolean; /** The shield has left the hand. */ thrown?: boolean; /** Which way it went as it began, as the server knows it. */ told?: number; /** Of the Silver Greatsword's spin: how many turns there are, and how far the blade was around in the last picture. */ turns?: number; way?: number; /** For how many milliseconds more a dash holds it back, just before it lands. Only the first blow of a special has it. */ holds?: number }
+/** When it really began. */
+export const beganAt = ({ at, into = 0, quick }: Swing) => at + into / quick;
 /** How far a swing is along the movement of its weapon, in milliseconds. A finale draws the wind-up out for its whirl, and strikes as quickly as always. Whatever follows a swing asks this and not the clock. */
 export function msOf({ weapon, move, at, quick, finale }: Swing, now: number): number {
   const ms = (now - at) * quick, winds = moveIn(weapon, move).contact * WINDS, whirl = whirlOf(weapon, winds, finale ?? 0), all = winds + whirl;
@@ -326,7 +331,7 @@ export class Fight {
       if (m.swing === you) return;
       const who = num(m.swing), weapon = weaponIn(m), dir = num(m.dir), move = num(m.move);
       this.charging.delete(who);
-      this.looks.set(who, dir); this.swings.set(who, { weapon, dir, move, at: now, checked: true, quick: num(m.quick) || 1, ...(num(m.turns) && { turns: num(m.turns) }), ...(m.holds !== undefined && { holds: num(m.holds) }), ...(num(m.finale) && { finale: num(m.finale), flows: num(m.finale) < (this.built.get(who)?.finales ?? 0) }) });
+      this.looks.set(who, dir); this.swings.set(who, { weapon, dir, move, at: now - num(m.into) / (num(m.quick) || 1), checked: true, quick: num(m.quick) || 1, ...(num(m.into) && { into: num(m.into) }), ...(num(m.turns) && { turns: num(m.turns) }), ...(m.holds !== undefined && { holds: num(m.holds) }), ...(num(m.finale) && { finale: num(m.finale), flows: num(m.finale) < (this.built.get(who)?.finales ?? 0) }) });
       this.news_.push({ t: 'swing', who, move, weapon });
     }
     else if ('aimed' in m) {
@@ -650,7 +655,7 @@ export class Fight {
   /** Someone dashes, which cuts their punch short, but not your combo. */
   dashed(who: number, now: number) {
     if (who === this.game.you) {
-      const last = this.swings.get(who), { kept } = this, until = Math.max(now, dashOf(this.game).ends) + HERO.chain;
+      const last = this.swings.get(who), { kept } = this, until = Math.max(now, dashOf(this.game).ends) + HERO.dashed;
       if (last && last.move < WEAPONS[last.weapon].moves.length && now <= last.at + this.moveOf(last).time + HERO.chain + (last.flows ? FINALE.waits : 0)) this.kept = { weapon: last.weapon, move: last.move, finale: last.finale ?? 0, until };
       else this.kept = !last && kept && now <= kept.until ? { ...kept, until } : null;
     }
@@ -758,6 +763,8 @@ export class Fight {
     return this.answering(now) || now > Math.max(this.rests, last ? last.at + this.moveOf(last).time : -1e9) + GUARD.calm ? GUARD.out : 1;
   }
   /** How many times as fast you swing just now. */
+  /** How much quicker somebody swings through what they wear, 1 without anything. */
+  quickOf(who: number) { return this.built.get(who)?.quick ?? 1; }
   private quickness(leaps: boolean, now: number) { const { you } = this.game; return Math.round((this.built.get(you)?.quick ?? 1) * this.guards(now) * (leaps ? FROM_DASH.quick : 1) * 100) / 100; }
   /** You dashed and haven't attacked since. */
   private leaps = false;
@@ -852,7 +859,7 @@ export class Fight {
 
   /** Starts the punch you asked for, as soon as you are free to. at: where the mouse points, or null to go for whatever is near. hand: where it is on the screen, whose shorter side is 1. Without it, as with a tap, `at` always counts.
    * Returns what to send to the server. */
-  punch(now: number, at: { x: number; z: number } | null, hand: { x: number; y: number } | null = null): { punch: number; seen: number; first?: boolean; /** The combo goes on after a dash, see Kept. */ on?: boolean; /** Out of a dash, see FROM_DASH. */ leaps?: true; /** Right after a clean block, see GUARD. */ answers?: true; pull?: readonly [number, number]; at?: readonly [number, number] } | null {
+  punch(now: number, at: { x: number; z: number } | null, hand: { x: number; y: number } | null = null): { punch: number; seen: number; first?: boolean; /** The combo goes on after a dash, see Kept. */ on?: boolean; /** Out of a dash, see FROM_DASH. */ leaps?: true; /** Pressed during that dash, see OPENER in rules/features/way-numbers.ts. */ flows?: true; /** Right after a clean block, see GUARD. */ answers?: true; pull?: readonly [number, number]; at?: readonly [number, number] } | null {
     const { wish } = this, { you } = this.game, last = this.swings.get(you), dash = dashOf(this.game);
     if (wish === null) return null;
     if (now - wish > EARLY || this.isDown) { this.wish = null; return null; }
@@ -868,8 +875,10 @@ export class Fight {
     if (this.isAway(you)) return null;
     const own: Weapon = WEAPONS[this.weapon], answers = this.answering(now), kept = !last && !answers && !opens && this.kept?.weapon === this.weapon && now <= this.kept.until ? this.kept : null, was = kept ?? last,
       goesOn = kept !== null || last !== undefined && !answers && !opens && last.weapon === this.weapon && last.move < own.moves.length && this.goesOn && now <= over + HERO.chain + (last.flows ? FINALE.waits : 0), finale = goesOn ? nextFinale(was!.move === own.moves.length - 1, was!.finale ?? 0, this.built.get(you)?.finales ?? 0) : 0, move = answers || opens ? own.moves.length - 1 : finale ? was!.move : goesOn ? (was!.move + 1) % own.moves.length : 0;
+    // Whoever presses while they dash goes right on into the last blow. Holding the button isn't enough.
+    const timed = opens && this.weapon !== 'bloom_staff' && !this.wishes && wish >= dash.began && wish <= dash.ends, into = timed ? intoOf(own.moves[move]!) : 0;
     // The dash is the wind-up, so that the blow lands as it ends. One that takes longer begins with the dash.
-    if (now < dash.ends && (now < dash.began + FROM_DASH.least || now < dash.ends - moveIn(this.weapon, move, finale).contact / this.quickness(leaps, now))) return null;
+    if (now < dash.ends && (now < dash.began + FROM_DASH.least || now < dash.ends - (moveIn(this.weapon, move, finale).contact - into) / this.quickness(leaps, now))) return null;
     if (!move && !finale && now < this.again) return null;
     this.wish = null; this.kept = null;
     // By where you are drawn, because after a leap the picture is still on its way, and the mouse with it.
@@ -882,16 +891,16 @@ export class Fight {
     const mark = bow ? this.shotAt(at) : null;
     if (mark && Math.hypot(mark.x - position.x, mark.z - position.z) > 0.05) dir = Math.atan2(mark.x - position.x, mark.z - position.z);
     const quick = this.quickness(leaps, now), flows = finale < (this.built.get(you)?.finales ?? 0); this.leaps = false; this.answerUntil = -1e9;
-    this.again = now + Math.max(moveIn(this.weapon, move, finale, flows).time, own.pause ?? 0) / quick;
+    this.again = now + (Math.max(moveIn(this.weapon, move, finale, flows).time, own.pause ?? 0) - into) / quick;
     this.looks.set(you, dir);
-    this.swings.set(you, { weapon: this.weapon, dir, told: dir, move, at: now, checked: false, quick, ...(finale && { finale, flows }) });
+    this.swings.set(you, { weapon: this.weapon, dir, told: dir, move, at: now - into / quick, checked: false, quick, ...(into && { into }), ...(finale && { finale, flows }) });
     this.news_.push({ t: 'swing', who: you, move, weapon: this.weapon });
     // Its weight pulls you along while the blade is on its way, see swing-pull.ts, but never into an enemy.
     const { pull, contact } = own.moves[move]!, much = pull * this.pull[this.weapon === 'fists' ? 'fists' : 'thorn_sword'], edge = foe ? Math.hypot(foe.x - position.x, foe.z - position.z) - foe.radius : Infinity;
     // A spear stays as far away as its tip hits. Whoever is only just out of reach is still hit.
     const far = Math.max(0, Math.min(Math.max(much, Math.min(much && much + STRETCH, foe ? edge - (own.moves[move]!.reach ?? own.reach) * 0.85 : 0)), edge - (own.tip ? own.reach * 0.8 : APART), this.slack(now) - 0.4));
     const by = this.sweep(now, this.swings.get(you)!, far, contact);
-    return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND - this.lag), ...(kept ? { on: true as const } : !this.goesOn && { first: true as const }), ...(leaps && { leaps: true as const }), ...(answers && { answers: true as const }), ...(by && { pull: by }), ...(staff && at && { at: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] as const }) };
+    return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND - this.lag), ...(kept ? { on: true as const } : !goesOn && { first: true as const }), ...(leaps && { leaps: true as const }), ...(into && { flows: true as const }), ...(answers && { answers: true as const }), ...(by && { pull: by }), ...(staff && at && { at: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] as const }) };
   }
 }
 

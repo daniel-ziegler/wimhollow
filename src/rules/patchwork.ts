@@ -154,11 +154,6 @@ const corner: readonly Cell[] = [[0, 0], [1, 0], [0, 1]], near: Zone = { shape: 
 /** Does something for whatever is in its area, without an arrow. */
 const area = (cells: readonly Cell[], zone: Zone, to: 'gear' | 'patch' | 'all' | Kind, change: Change, more: { once?: true; smothers?: true; loner?: true } = {}): PieceInfo => { const { loner, ...rest } = more; return { cells, arrows: [], charm: true, sewn: { area: zone, to, change, ...rest }, ...(loner && { loner }) }; };
 
-/** Two ways for the Acorn Cup. The game has `anywhere`: more stacks of every element, wherever it lies. The combat page tries `joined`: it has to point at an element patch, and only that element gets them. */
-export const CUPS = { anywhere: bending({ most: 3 }, { most: 1 }), joined: bending({ most: 3 }, { most: 1, arrows: [[0, R]], binds: true }) } as const satisfies Record<string, PieceInfo>;
-export type CupWay = keyof typeof CUPS;
-export const cupNow = (way: CupWay) => { (PIECES as { [I in ItemId]?: PieceInfo }).acorn_cup = CUPS[way]; };
-
 /** Everything that can lie on the board. When a number changes here, change it in client/ui/tips.ts too. */
 export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   // It takes as many squares as a main hand and an off-hand together, and as many arrows.
@@ -172,7 +167,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   yellow_pendant: wear(one, 3), blue_pendant: wear(one, 3),
   fire_patch: elemental('fire'), lightning_patch: elemental('lightning'), life_patch: elemental('life'), wind_patch: elemental('wind'), shadow_patch: elemental('shadow'), radiance_patch: elemental('radiance'),
   friendship_braid: { cells: one, arrows: [[0, R]], charm: true, braids: true, most: 1 },
-  acorn_cup: CUPS.anywhere, honey_drop: bending({ on: 'life', plus: { 'heals.friends': 1 } }), night_owl: bending({ on: 'shadow', hold: SHADOWS.hunt.hold }), tinderbox: bending({ on: 'fire', hold: { deepens: { part: 0.1, hits: 1 } } }),
+  acorn_cup: bending({ most: 3 }, { most: 1, arrows: [[0, R]], binds: true }), honey_drop: bending({ on: 'life', plus: { 'heals.friends': 1 } }), night_owl: bending({ on: 'shadow', hold: SHADOWS.hunt.hold }), tinderbox: bending({ on: 'fire', hold: { deepens: { part: 0.1, hits: 1 } } }),
 
   buckle: { cells: one, arrows: [[0, L], [0, R]], joins: true, free: true, most: 1 },
   forked_twig: { cells: [[0, 0], [1, 0], [2, 0], [1, 1]], arrows: [[0, L], [2, R]], passes: { in: 3 } },
