@@ -42,7 +42,7 @@ import { Waterfall } from '../waterfall/waterfall';
 import { Market } from '../market/market';
 import { cutGround, FOREST_ENDS, Mountain } from '../mountain/mountain';
 import { besideStream } from '../../../rules/waterfall';
-import { MOUNTAIN_PATH, withMountainPath } from '../../../rules/mountain-path';
+import { mountainPath, withMountainPath } from '../../../rules/mountain-path';
 import { feet } from './feet';
 import { copyHoles, noHoles, type Behind, type Holes, type Stirred } from '../backdrop';
 import { STYLE, usualSettings, type ForestSettings } from './style';
@@ -50,6 +50,7 @@ import { STYLE, usualSettings, type ForestSettings } from './style';
 /** Points of the ground map along each tile. The largest land has fewer, or a phone couldn't hold the map. */
 const dotsOn = (size: number) => (size > 600 ? 3 : 4);
 const MARGIN = 4; // chunks grown past the edge of the world, so you never see it end
+const APRON = 12; // the same past its first edges, where the land itself goes on there
 const SPARE = 1; // chunks kept ready just off the screen
 /** Chunks just off the picture that grow with each picture: as you walk, and behind the loading screen. */
 const GROW = { walking: 1, hurried: 8 };
@@ -228,6 +229,8 @@ export class ForestView implements LandView {
   /** The same for the bank at the waterfall, which isn't flat. */
   private readonly bankShape = new THREE.PlaneGeometry(CHUNK, CHUNK, PIECES, PIECES).rotateX(-Math.PI / 2).translate(CHUNK / 2, 0, CHUNK / 2);
   private readonly waterfall: Waterfall | null = null;
+  /** Chunks grown past the first edges of the map. */
+  private readonly margin: number;
   readonly mountain: Mountain | null = null;
   private readonly market: Market | null = null;
 
@@ -236,8 +239,8 @@ export class ForestView implements LandView {
     this.away = this.lookFrom.clone().negate();
     this.right = new THREE.Vector3().crossVectors(this.away, new THREE.Vector3(0, 1, 0)).normalize();
     this.up = new THREE.Vector3().crossVectors(this.right, this.away);
-    this.along = land.map.size / CHUNK + MARGIN * 2; const DOTS = this.fine = dotsOn(land.map.size);
-    const side = this.along * CHUNK * DOTS, tiles = this.along * CHUNK, start = -MARGIN * CHUNK;
+    this.margin = this.wild.apron ? APRON : MARGIN; this.along = land.map.size / CHUNK + this.margin + MARGIN; const DOTS = this.fine = dotsOn(land.map.size);
+    const side = this.along * CHUNK * DOTS, tiles = this.along * CHUNK, start = -this.margin * CHUNK;
     this.dots = new Uint8Array(side * side * 4);
     this.map = new THREE.DataTexture(this.dots, side, side);
     this.map.minFilter = this.map.magFilter = THREE.LinearFilter;
@@ -271,7 +274,7 @@ export class ForestView implements LandView {
     if (this.wild.decks) this.group.add(this.river = riverBand(land.map, this.paint.river));
     if (coast) { this.shore = new CoastView(this.wild, coast, land.map.size, this.paint, this.right, this.up); this.group.add(this.shore.group); }
     if (this.wild.drops) { this.drops = new Drops(this.wild.drops, coast, this.paint.cliffs); this.group.add(this.drops.group); }
-    if (land.map.mountain) { this.mountain = new Mountain(this.tread); this.group.add(this.mountain.group); }
+    if (land.map.mountain) { this.mountain = new Mountain(this.tread, land.map); this.group.add(this.mountain.group); }
     if (land.map.market) { this.market = new Market(land.map.market); this.group.add(this.market.group); }
     ({ shapes: this.shapes, crowns: this.crowns } = this.wild.plain && !this.wild.trees ? NO_SHAPES : growShapes(this.sun, this.away, this.wild.hollow !== undefined));
     const masks = new Masks(this.paint.values.uStamps.value.image as HTMLCanvasElement);
@@ -296,8 +299,8 @@ export class ForestView implements LandView {
 
   /** Past the end of the forest the sun always shines on people, and there is no water. The last point there counts for all that lies further out. */
   private brighten() {
-    const DOTS = this.fine, { beyond } = this.wild, wide = this.along * CHUNK * DOTS, near = (MARGIN * 2 + 2) * CHUNK * DOTS;
-    if (beyond) for (let j = 0; j < near; j++) for (let i = 0; i < near; i++) if (beyond((i + 0.5) / DOTS - MARGIN * CHUNK, (j + 0.5) / DOTS - MARGIN * CHUNK)) { const at = j * wide + i; this.dots[at * 4] = this.dots[at * 4 + 3] = this.late[at] = 255; }
+    const DOTS = this.fine, { beyond } = this.wild, wide = this.along * CHUNK * DOTS, { margin } = this, near = (margin * 2 + 2) * CHUNK * DOTS;
+    if (beyond) for (let j = 0; j < near; j++) for (let i = 0; i < near; i++) if (beyond((i + 0.5) / DOTS - margin * CHUNK, (j + 0.5) / DOTS - margin * CHUNK)) { const at = j * wide + i; this.dots[at * 4] = this.dots[at * 4 + 3] = this.late[at] = 255; }
   }
   /** Where the sun reaches the ground, for lighting everything else that stands here. */
   get sunMap() { return { texture: this.map, box: this.paint.values.uMapBox.value }; }
@@ -428,9 +431,9 @@ export class ForestView implements LandView {
     const { map } = this.land;
     if (!map.mountain || open === this.pathed) return;
     this.pathed = open;
-    this.wild = open ? withMountainPath(map.wild!) : map.wild!;
-    const { data, width } = this.place.image as { data: Uint8Array; width: number }, start = MARGIN * CHUNK, chunks = new Set<Chunk>();
-    for (const [x, z] of MOUNTAIN_PATH) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) {
+    this.wild = open ? withMountainPath(map, map.wild!) : map.wild!;
+    const { data, width } = this.place.image as { data: Uint8Array; width: number }, start = this.margin * CHUNK, chunks = new Set<Chunk>();
+    for (const [x, z] of mountainPath(map)) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) {
       const tx = Math.floor(x) + a, tz = Math.floor(z) + b, chunk = this.chunks.get(this.key(Math.floor(tx / CHUNK), Math.floor(tz / CHUNK)));
       data[((tz + start) * width + tx + start) * 4 + 2] = this.dirtAt(tx + 0.5, tz + 0.5);
       if (chunk) chunks.add(chunk);
@@ -445,8 +448,8 @@ export class ForestView implements LandView {
   // ---- growing ----
   /** Whether a chunk lies in the sea with all of its ground. */
   private atSea(cx: number, cz: number) { const { coast } = this.wild; return coast !== undefined && [0, 0.5, 1].every(b => [0, 0.5, 1].every(a => coast.land((cx + a) * CHUNK, (cz + b) * CHUNK) < -4)); }
-  private key(cx: number, cz: number) { return (cz + MARGIN) * this.along + cx + MARGIN; }
-  private inside(cx: number, cz: number) { const n = this.along - MARGIN; return cx >= -MARGIN && cz >= -MARGIN && cx < n && cz < n; }
+  private key(cx: number, cz: number) { return (cz + this.margin) * this.along + cx + this.margin; }
+  private inside(cx: number, cz: number) { const { margin } = this, n = this.along - margin; return cx >= -margin && cz >= -margin && cx < n && cz < n; }
   private isCleared = (tx: number, tz: number) => { const { size } = this.land.map; return tx >= 0 && tz >= 0 && tx < size && tz < size && this.land.isCleared(tx, tz); };
   /** Trees whose stump people took away too, so that nothing of them is left (client/chopping/). */
   bare: ReadonlySet<number> = new Set();
@@ -460,7 +463,7 @@ export class ForestView implements LandView {
   /** Scenery past the edge is only for looks, and its numbers could match real ones, so it never counts as felled. */
   private isStanding(cx: number, cz: number, item: Scenery) {
     const across = this.land.map.size / CHUNK;
-    return cx < 0 || cz < 0 || cx >= across || cz >= across || !this.land.felled.has(item.id);
+    return (!this.wild.apron && (cx < 0 || cz < 0)) || cx >= across || cz >= across || !this.land.felled.has(item.id);
   }
 
   private grow(cx: number, cz: number, now: boolean) {
@@ -479,7 +482,7 @@ export class ForestView implements LandView {
     this.growTime = performance.now() - began;
   }
   /** The ground of a chunk that the end of the forest goes through. */
-  private cut(cx: number, cz: number) { const { beyond } = this.wild, x = cx * CHUNK, z = cz * CHUNK; return beyond?.(x - 1, z - 1) ? cutGround(x, z, CHUNK) : null; }
+  private cut(cx: number, cz: number) { const { beyond } = this.wild, x = cx * CHUNK, z = cz * CHUNK; return beyond?.(x - 1, z - 1) && this.land.map.mountain !== 'climb' ? cutGround(x, z, CHUNK) : null; }
   private drop(chunk: Chunk) {
     if (chunk.ground.geometry !== this.groundShape && chunk.ground.geometry !== this.bankShape) chunk.ground.geometry.dispose();
     this.release(chunk.plants.geometry); this.due.delete(chunk);
@@ -576,7 +579,7 @@ export class ForestView implements LandView {
       cast(s.x, tall, s.z, r);
     }
     const bareness = this.bareness(cx, cz, clearedAround(cx, cz, this.isCleared));
-    const DOTS = this.fine, wide = this.along * CHUNK * DOTS, x0 = (cx + MARGIN) * CHUNK * DOTS, z0 = (cz + MARGIN) * CHUNK * DOTS, n = CHUNK * DOTS, stones = riverStones(this.land.map, cx * CHUNK, cz * CHUNK, CHUNK);
+    const DOTS = this.fine, wide = this.along * CHUNK * DOTS, x0 = (cx + this.margin) * CHUNK * DOTS, z0 = (cz + this.margin) * CHUNK * DOTS, n = CHUNK * DOTS, stones = riverStones(this.land.map, cx * CHUNK, cz * CHUNK, CHUNK);
     for (let j = 0; j < n; j++) {
       const mid = cz * CHUNK + (j + 0.5) / DOTS, inRow = (s: Dark) => Math.abs(s.z - mid) < s.r + reach, nearRow = near.filter(inRow), laterRow = later.filter(inRow);
       for (let i = 0; i < n; i++) {
@@ -697,7 +700,7 @@ export class ForestView implements LandView {
     const { x, z } = look.focus, missing: { cx: number; cz: number; far: number; chunk: Chunk | undefined }[] = [];
     const reach = Math.ceil((look.wide + look.tall * 2) / 2 / CHUNK) + 2, mx = Math.floor(x / CHUNK), mz = Math.floor(z / CHUNK);
     for (let cz = mz - reach; cz <= mz + reach; cz++) for (let cx = mx - reach; cx <= mx + reach; cx++) {
-      if (!this.inside(cx, cz) || this.wild.beyond && (this.wild.beyond((cx + 1) * CHUNK, (cz + 1) * CHUNK) || (cz + 1) * CHUNK <= FOREST_ENDS) || this.atSea(cx, cz)) continue;
+      if (!this.inside(cx, cz) || this.wild.beyond && (this.wild.beyond((cx + 1) * CHUNK, (cz + 1) * CHUNK) || (!this.wild.apron && (cz + 1) * CHUNK <= FOREST_ENDS)) || this.atSea(cx, cz)) continue;
       const seen = this.onScreen((cx + 0.5) * CHUNK, (cz + 0.5) * CHUNK, CHUNK * 0.71, look);
       if (seen > SPARE * CHUNK) continue;
       const key = this.key(cx, cz);

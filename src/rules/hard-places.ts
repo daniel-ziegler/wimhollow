@@ -1,6 +1,7 @@
 // The places that are hard for whoever comes too early: what Wim says there, and from which level on he doesn't (client/companion.ts).
 // Old stones mark the edge of the large ones, see features/borders.ts. Nothing says the name of a place, because Becca didn't like that.
 import { AREAS } from './areas-map';
+import { CLIMB_AREAS, climbAt } from './climb';
 import type { Land } from './land';
 import { far } from './numbers';
 import type { WimLineId } from './wim-lines';
@@ -34,6 +35,8 @@ const LEVELS: { readonly [place in HardId]?: number } = { woods: 2.5, hollow: 3,
 /** Only on land with a start of its own, and past it. Elsewhere it is the distance that counts, see features/tier-spread.ts. */
 export function levelThere(land: Pick<Land, 'map'>, x: number, z: number): number | null {
   if (!land.map.wild?.start) return null;
+  const up = climbAt(land.map, x, z);
+  if (up) return CLIMB_AREAS[up].level;
   const id = hardGround(land, x, z);
   return (id && LEVELS[id]) ?? 1;
 }

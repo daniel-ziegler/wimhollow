@@ -9,8 +9,8 @@ export const SQUARE = 8;
 /** Squares are numbered by row and column, so that their numbers stay the same when the land gets wider. Those of the mountain are below 0. */
 const ROW = 1000;
 const placeOf = (square: number) => { const row = Math.floor((square + ROW / 2) / ROW); return { x: square - row * ROW, z: row }; };
-/** The mountain lies up to this many tiles past the first corner of the land. */
-export const PAST = 160;
+/** The mountain lies up to this many tiles past the first corner of the land, or the larger one. */
+export const pastOf = (mountain: WorldMap['mountain']) => (mountain === 'climb' ? 400 : 160);
 export const squareAt = (x: number, z: number) => Math.floor(z / SQUARE) * ROW + Math.floor(x / SQUARE);
 /** The middle of a square, in tiles. */
 export const middleOfSquare = (square: number) => { const { x, z } = placeOf(square); return { x: (x + 0.5) * SQUARE, z: (z + 0.5) * SQUARE }; };
@@ -30,7 +30,7 @@ export const hasSeen = (player: Player, { x, z }: { x: number; z: number }): boo
 
 /** The squares that someone at this spot sees. */
 function around(at: { x: number; z: number }, { size, mountain }: WorldMap): number[] {
-  const { x, z } = placeOf(squareAt(at.x, at.z)), first = mountain ? -PAST / SQUARE : 0, last = Math.ceil(size / SQUARE) - 1, found: number[] = [];
+  const { x, z } = placeOf(squareAt(at.x, at.z)), first = mountain ? -pastOf(mountain) / SQUARE : 0, last = Math.ceil(size / SQUARE) - 1, found: number[] = [];
   for (let b = Math.max(first, z - 2); b <= Math.min(last, z + 2); b++) for (let a = Math.max(first, x - 2); a <= Math.min(last, x + 2); a++) if (Math.hypot((a + 0.5) * SQUARE - at.x, (b + 0.5) * SQUARE - at.z) < SIGHT) found.push(b * ROW + a);
   return found;
 }

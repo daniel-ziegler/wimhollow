@@ -1,25 +1,38 @@
 // How high the ground of the mountain is, where its snow lies, and what the drawing needs to know about both. The rules only know where people can walk.
 import * as THREE from 'three';
 import { again } from '../decoded';
-import { fromMountain, GATE, isBeyond, onMountain } from '../../../rules/mountain';
+import type { WorldMap } from '../../../rules/map';
+import { CLIMB_BRIDGE, fromMountain, GATE, mountainOf, onMountain } from '../../../rules/mountain';
 import { HIGHS } from '../market/heights';
+import climbPicture from './pictures/climb-ground.webp';
 import picture from './pictures/ground.webp';
 
 /** What the ground's picture covers: tiles right and down on the screen, as WHOLE in concept/picture.js. */
-export const GRID = { left: -30, back: -40, each: 0.1, wide: 1940, deep: 840 } as const;
-const { left, back, each, wide, deep } = GRID;
+interface Grid { readonly left: number; readonly back: number; readonly each: number; readonly wide: number; readonly deep: number }
+const ISLANDS: Grid = { left: -30, back: -40, each: 0.1, wide: 1940, deep: 840 };
+/** The same for the larger mountain, as CLIMB_WHOLE there. */
+const CLIMB: Grid = { left: -270, back: -312, each: 0.2, wide: 2900, deep: 1680 };
+/** The mountain of the land that is drawn. A page only ever draws one kind. */
+let grid = ISLANDS, mine = mountainOf({});
+/** What a page draws: the larger mountain, or the small islands of every older land. */
+export const isClimb = () => grid === CLIMB;
+/** Past the end of the forest, on the mountain that is drawn. */
+export const isUpThere = (x: number, z: number) => mine.isBeyond(x, z);
 
 /** For the shadows of people, which lie on the ground: see ink.ts. */
-export const HEIGHTS = { ...HIGHS.values, uHeights: { value: null as THREE.Texture | null }, uHasHeights: { value: 0 } };
-export const HEIGHTS_GLSL = /* glsl */`uniform sampler2D uHeights; uniform float uHasHeights; ${HIGHS.glsl}
+export const HEIGHTS = { ...HIGHS.values, uHeights: { value: null as THREE.Texture | null }, uHasHeights: { value: 0 }, uGrid: { value: new THREE.Vector4() }, uGridSize: { value: new THREE.Vector4() } };
+const say = () => { const { left, back, each, wide, deep } = grid; HEIGHTS.uGrid.value.set(left, back, each, isClimb() ? 1 : 0); HEIGHTS.uGridSize.value.set(wide, deep, 0, 0); };
+say();
+export const HEIGHTS_GLSL = /* glsl */`uniform sampler2D uHeights; uniform float uHasHeights; uniform vec4 uGrid, uGridSize; ${HIGHS.glsl}
 /** How high the ground is that something stands on. It is flat everywhere but on the mountain and in the ruined market. */
 float standsOn(vec2 p) { float low = inRuins(p); if (low != 0. || uHasHeights < .5) return low; vec2 d = p - vec2(${GATE.x.toFixed(2)}, ${GATE.z.toFixed(2)}); float u = ${GATE.u.toFixed(2)} + dot(d, vec2(.7431, -.6691)), v = ${GATE.v.toFixed(2)} + dot(d, vec2(.6691, .7431));
-  if (v > ${(GATE.v + 2).toFixed(1)} || u < ${left.toFixed(1)} || u > ${(left + wide * each).toFixed(1)}) return 0.; return texelFetch(uHeights, clamp(ivec2(vec2(u - ${left.toFixed(1)}, v - ${back.toFixed(1)})/${each}), ivec2(0), ivec2(${wide - 1}, ${deep - 1})), 0).r; }`;
+  bool up = uGrid.w < .5 ? v < ${(GATE.v + 2).toFixed(1)} : v < ${CLIMB_BRIDGE.line.toFixed(1)} || (v < ${(CLIMB_BRIDGE.foot.v + 0.4).toFixed(2)} && abs(u - ${CLIMB_BRIDGE.foot.u.toFixed(2)} - (v - ${CLIMB_BRIDGE.foot.v.toFixed(2)})*${((CLIMB_BRIDGE.ends.u - CLIMB_BRIDGE.foot.u) / (CLIMB_BRIDGE.ends.v - CLIMB_BRIDGE.foot.v)).toFixed(4)}) < 2.2);
+  if (!up || u < uGrid.x || u > uGrid.x + uGridSize.x*uGrid.z) return 0.; return texelFetch(uHeights, clamp(ivec2((vec2(u, v) - uGrid.xy)/uGrid.z), ivec2(0), ivec2(uGridSize.xy) - 1), 0).r; }`;
 
 let high: Float32Array | null = null, snow: Uint8Array | null = null, sunny: Uint8Array | null = null, asked: Promise<void> | undefined;
 
 async function load() {
-  const data = await (await fetch(picture)).blob(), image = await createImageBitmap(data, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const { wide, deep } = grid, data = await (await fetch(isClimb() ? climbPicture : picture)).blob(), image = await createImageBitmap(data, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const canvas = new OffscreenCanvas(wide, deep * 2), pen = canvas.getContext('2d', { willReadFrequently: true })!, n = wide * deep;
   pen.drawImage(image, 0, 0); image.close();
   const dots = pen.getImageData(0, 0, wide, deep * 2).data, y = new Float32Array(n), white = new Uint8Array(n), sun = new Uint8Array(n);
@@ -31,11 +44,15 @@ async function load() {
   HEIGHTS.uHeights.value = texture; HEIGHTS.uHasHeights.value = 1;
 }
 /** Loads it once, for land with the mountain. */
-export const groundReady = () => (asked ??= again(load));
+export const groundReady = (map?: WorldMap) => {
+  if (map && !asked) { grid = map.mountain === 'climb' ? CLIMB : ISLANDS; mine = mountainOf(map); say(); }
+  return (asked ??= again(load));
+};
 export const hasGround = () => high !== null;
 
 /** Between four points of a list. */
 function read(list: ArrayLike<number>, u: number, v: number) {
+  const { left, back, each, wide, deep } = grid;
   const a = Math.min(wide - 1.001, Math.max(0, (u - left) / each - 0.5)), b = Math.min(deep - 1.001, Math.max(0, (v - back) / each - 0.5)), i = Math.floor(a), j = Math.floor(b), x = a - i, y = b - j, k = j * wide + i;
   return (list[k]! * (1 - x) + list[k + 1]! * x) * (1 - y) + (list[k + wide]! * (1 - x) + list[k + wide + 1]! * x) * y;
 }
@@ -51,7 +68,7 @@ export function heightAt(x: number, z: number) {
   if (low !== 0) return low;
   if (!high) return 0;
   const { u, v } = onMountain(x, z);
-  if (v > GATE.v + 2 || (!isBeyond(x, z) && Math.abs(u - GATE.u) > 2)) return 0;
+  if (isClimb() ? !mine.isBeyond(x, z) : v > GATE.v + 2 || (!mine.isBeyond(x, z) && Math.abs(u - GATE.u) > 2)) return 0;
   let sum = 0;
   for (const [a, b] of [[0, 0], [FOOT, 0], [-FOOT, 0], [0, FOOT], [0, -FOOT]] as const) sum += Math.max(-1.2, highIn(u + a, v + b));
   return sum / 5;

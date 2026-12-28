@@ -6,7 +6,8 @@ import { chance } from '../forest';
 import { CROPS, type CropId } from '../crops';
 import type { ItemId } from '../items';
 import type { Land } from '../land';
-import { fromMountain, isBeyond, roomIn } from '../mountain';
+import { CLIMB_FREE } from '../climb';
+import { fromMountain, mountainOf } from '../mountain';
 import { far } from '../numbers';
 import type { Player } from '../world';
 import { ON_WIDE_MOUNTAIN, peakAt, placeOf, share, type Place } from './area-mix';
@@ -20,7 +21,7 @@ import { isIntro } from './guide-steps';
 import { gainXp, XP } from './levels';
 
 /** Raise it after a change to where they are: worlds that people play in then get them anew. Saved as a note. */
-const ROUND = 2, NOTE = 'finds:round';
+const ROUND = 2, NOTE = 'finds:round', roundOn = (land: Land) => (land.map.mountain === 'climb' ? `${ROUND} climb` : ROUND);
 /** The places of area-mix.ts, the sand, and the areas of the mountain. */
 type Where = Place | 'beach' | `peak-${string}`;
 interface Holds { /** How many there are. Most are between the giant flowers, where people looked around and found little. */ readonly many: number; /** They take turns. */ readonly looks: readonly HideawayLook[]; /** What can be in one: a crop that grows there, and one of the other things. */ readonly crops: readonly CropId[]; readonly things: readonly { readonly [I in ItemId]?: number }[] }
@@ -45,8 +46,11 @@ const HOLDS: { readonly [W in Where]?: Holds } = {
   'peak-firs': { many: 3, looks: ['snowhole', 'bigcone'], crops: ['cloudberry', 'edelweiss'], things: [{ ice_shard: 2 }, { cloud_wool: 1 }] },
   'peak-crystal': { many: 3, looks: ['geode', 'crystalnook'], crops: ['edelweiss'], things: [{ ice_shard: 2 }, { iron_nugget: 1 }] },
   'peak-lake': { many: 3, looks: ['iceblock', 'icehole'], crops: ['edelweiss', 'cloudberry'], things: [{ ice_shard: 2 }, { reed: 3 }] },
+  // Only on the larger mountain.
+  'peak-foot': { many: 3, looks: ['nest', 'needleheap'], crops: ['cloudberry', 'edelweiss'], things: [{ cloud_wool: 1 }, { horn_chip: 1 }] },
+  'peak-peaks': { many: 4, looks: ['snowhole', 'crystalnook'], crops: ['edelweiss'], things: [{ ice_shard: 3 }, { horn_chip: 1 }] },
 };
-const whereIs = (land: Land, at: Spot): Where => { if (land.map.mountain && isBeyond(at.x, at.z)) return `peak-${peakAt(at)?.id ?? 'first'}`; return (land.map.wild?.coast?.sand(at.x, at.z) ?? 0) > 0 ? 'beach' : placeOf(land, at); };
+const whereIs = (land: Land, at: Spot): Where => { if (land.map.mountain && mountainOf(land.map).isBeyond(at.x, at.z)) return `peak-${peakAt(at)?.id ?? 'first'}`; return (land.map.wild?.coast?.sand(at.x, at.z) ?? 0) > 0 ? 'beach' : placeOf(land, at); };
 /** In tiles: how finely spots are tried, how far off the paths and from the start they are, and how near people share what one holds. */
 const WHERE = { fine: 4, path: 3.2, start: 45, shares: 8, /** From the water and the grass, on the beach. */ sand: 1.2, /** On the mountain, from what lies there on level ground, and from cliffs and trees. */ beside: [1.8, 2.5, 3.2], room: 0.65 } as const;
 /** How often there is a page of a recipe in one too, or a lucky find that this person doesn't have. */
@@ -62,6 +66,8 @@ const FIRST: { readonly [I in ItemId]?: number } = { golden_acorn: 1 };
 function onPeaks(land: Land): Map<Where, Spot[]> {
   const known = Object.values(ON_WIDE_MOUNTAIN).flat(), found = new Map<Where, Spot[]>();
   if (!land.map.mountain) return found;
+  if (land.map.mountain === 'climb') return new Map([...CLIMB_FREE].map(([area, spots]) => [`peak-${area === 'bridges' ? 'pillars' : area}`, [...spots]]));
+  const roomIn = (u: number, v: number) => mountainOf(land.map).roomIn(u, v);
   for (const [u, v] of known) for (const out of WHERE.beside) for (let i = 0; i < 8; i++) {
     const a = u + out * TURNS[i]![0], b = v + out * TURNS[i]![1], spot = fromMountain(a, b), where = whereIs(land, spot), room = where === 'peak-pillars' ? 0 : WHERE.room; // hardly any room between the pillars
     // Not behind a tree, which would hide it from the camera.
@@ -103,7 +109,7 @@ function* lay(adventure: Adventure): Generator<void, void> {
   for (const [where, there] of onPeaks(land)) { yield; apart(where, there, clear); }
   for (const old of [...adventure.thingsOf('hideaway')]) adventure.remove(old);
   for (const { x, z, look } of chosen) { adventure.clearGround(x, z); adventure.add('hideaway', x, z, { look }); }
-  adventure.remember(NOTE, ROUND);
+  adventure.remember(NOTE, roundOn(land));
 }
 /** Worlds where they are being laid right now. */
 const laying = new WeakMap<Adventure, Generator<void, void>>();
@@ -124,7 +130,7 @@ export const finds: Feature = {
   step(adventure) {
     for (const thing of adventure.things.values()) if (thing.kind === 'hideaway' && thing.state.open && adventure.now >= Number(thing.state.until)) adventure.change(thing, { open: false, until: 0 });
     // Nothing for later lies around on the longer first trail.
-    if (!adventure.land.map.places || !adventure.land.map.wild?.area || adventure.recall(NOTE) === ROUND || (isIntro(adventure) && !adventure.recall(EARLY))) return;
+    if (!adventure.land.map.places || !adventure.land.map.wild?.area || adventure.recall(NOTE) === roundOn(adventure.land) || (isIntro(adventure) && !adventure.recall(EARLY))) return;
     const work = laying.get(adventure) ?? lay(adventure);
     laying.set(adventure, work);
     if (work.next().done) laying.delete(adventure);
