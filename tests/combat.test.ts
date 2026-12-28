@@ -6,6 +6,7 @@ import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { HERO, hurtPlayer, removeImp, spawnFoe, spawnImp, WEAPONS } from '../src/rules/features/combat';
 import { IMP, type Imp, type ImpOrders } from '../src/rules/features/imps';
+import { castNet, NET } from '../src/rules/features/nets';
 import { GARDENS, reachOf } from '../src/rules/features/puzzle-board';
 import type { WorldMap } from '../src/rules/map';
 import type { ServerMessage } from '../src/rules/protocol';
@@ -35,6 +36,32 @@ function meadow(luck = 0.99) {
   const news = (key: string, to?: Player) => told.flatMap(({ message: m, to: who }) => (m.t === 'news' && m.feature === 'combat' && (!to || !who || who === to) && key in (m.news as News) ? [m.news as News] : []));
   return { adventure, world, join, run, imp, anger, punch, beat, news, get now() { return now; } };
 }
+
+describe('a net', () => {
+  it('always lets go: by itself, after a few swings, or when a friend cuts it', () => {
+    for (const how of ['waits', 'swings', 'friend'] as const) {
+      const m = meadow(), ada = m.join('Ada'), ben = m.join('Ben', MID + 1.2, MID), { nets } = m.adventure.land;
+      let held = 0;
+      castNet(m.adventure, { x: MID, z: MID + 6 }, ada, 1);
+      ben.x = MID + 1.2;
+      m.run(NET.flies + NET.lasts + 200, () => {
+        if (!nets.has(ada)) return;
+        held += STEP_MS;
+        if (how === 'swings') m.punch(ada, { x: MID, z: MID + 1 }); else if (how === 'friend') m.punch(ben, ada);
+      });
+      expect(held).toBeGreaterThan(0);
+      expect(held).toBeLessThanOrEqual(how === 'waits' ? NET.lasts + STEP_MS : how === 'swings' ? NET.lasts * 0.7 : 200);
+      expect(nets.size).toBe(0);
+    }
+  });
+  it('goes when whoever is in it leaves', () => {
+    const m = meadow(), ada = m.join('Ada');
+    castNet(m.adventure, { x: MID, z: MID + 6 }, ada, 1); m.run(NET.flies + 100);
+    expect(m.adventure.land.nets.size).toBe(1);
+    m.adventure.left(ada);
+    expect(m.adventure.land.nets.size).toBe(0);
+  });
+});
 
 describe('punches', () => {
   it('hit only what is in front and in reach, and everyone hears the same health', () => {
@@ -84,7 +111,8 @@ describe('punches', () => {
         was = foe.state;
       });
       expect(attacks.length, `${kind}, ${count} people`).toBeGreaterThanOrEqual(4);
-      expect(Math.max(...attacks.slice(1).map((at, i) => at - attacks[i]!))).toBeLessThan(3000);
+      // The Thistlurk closes up for a while in between.
+      expect(Math.max(...attacks.slice(1).map((at, i) => at - attacks[i]!))).toBeLessThan(kind === 'cub' ? 5000 : 3000);
     }
   });
 });

@@ -1,3 +1,4 @@
+import { prototypeOf } from '../src/rules/notes';
 import { expect, it } from 'vitest';
 import { codeIsSet, codeMatches, hasPass, makePassCookie } from '../src/server/door';
 
@@ -21,4 +22,12 @@ it('accepts only its own unexpired passes', async () => {
   expect(await hasPass('another long code', cookie, now)).toBe(false);
   expect(await hasPass(code, cookie.replace(/=\d/, '=9'), now)).toBe(false);
   expect(await hasPass(code, null, now)).toBe(false);
+});
+
+// Whatever this lets through may send comments with the pass of whoever has the prototype open.
+it('only test copies of the same game may pass comments on to the prototype', () => {
+  const home = 'wimhollow.someone.workers.dev';
+  expect(prototypeOf(`claude-lab-x1-${home}`)).toBe(`prototype-${home}`);
+  for (const host of [home, `prototype-${home}`, 'evil.example', `x-${home}.evil.example`, 'x-wimhollow.evil.example', `x.y-${home}`, 'localhost']) expect(prototypeOf(host)).toBeNull();
+  expect(prototypeOf('x-wimhollow.other.workers.dev')).not.toBe(`prototype-${home}`);
 });

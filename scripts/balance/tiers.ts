@@ -1,6 +1,6 @@
 // "npm run balance:tiers": one computer player against one enemy of each tier, with a sword to begin with and a good one. It says how long each
 // takes and how much it hurts. The player swings whenever something is in reach and steps aside from some attacks, so compare the numbers with each other and not with people.
-// With NEW=on in front it takes the new versions of enemies (kinds/remade.ts).
+// With NEW=off in front it takes the older versions of enemies (kinds/remade.ts).
 // "npm run balance:tiers -- imp,cub 12 0.6 deadly" does only those kinds, twelve times each, with someone who sees 60% of attacks coming, and with these traits on top.
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
 import { STEP_MS } from '../../src/rules/config';
@@ -19,7 +19,7 @@ const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(
 const random = (seed: number) => { let n = seed; return () => (n = (n * 48271) % 2147483647) / 2147483647; };
 const [, , only = '', times = '8', skill = '0.6', more = ''] = process.argv;
 
-useRemade(process.env.NEW === 'on');
+useRemade(process.env.NEW !== 'off');
 
 interface Result { seconds: number; won: boolean; hurt: number }
 /** The states in which something is about to land. */

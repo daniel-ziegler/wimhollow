@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { FOUND_MS, FRESH, MADE_MS, type Packed } from '../src/rules/features/bag';
 import { needsFor } from '../src/rules/features/crafting';
-import { SPACES, spacesUsed, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../src/rules/items';
+import { givesFor, SPACES, spacesUsed, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../src/rules/items';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { isOlder } from '../src/rules/older-gear';
@@ -132,7 +132,7 @@ describe('crafting', () => {
       expect(count, recipe).toBeDefined();
       ada.give(needsFor(recipe, count)); ada.give({ spark: 1 });
       ada.craft(recipe, count);
-      expect(ada.bag()).toEqual({ spark: 1, [RECIPES[recipe].makes]: count });
+      expect(ada.bag()).toEqual({ spark: 1, [RECIPES[recipe].makes]: count * givesFor(recipe) });
       expect(ada.news().at(-1)).toEqual({ made: recipe, count });
     }
   });
@@ -154,14 +154,14 @@ describe('crafting', () => {
     const ada = join('Ada'), all = needsFor('thorn_sword', 2);
     ada.walkToBench(); ada.tool({ learn: 'thorn_sword' }); ada.give(all);
     for (const count of [0, -1, 1.5, '1', null, undefined, 1e300]) ada.craft('thorn_sword', count);
-    for (const make of ['toString', 'branch', 7, null]) ada.craft(make, 1);
+    for (const make of ['toString', 'glow_gem', 7, null]) ada.craft(make, 1);
     expect([ada.bag(), ada.news()]).toEqual([all, []]);
   });
 });
 
 describe('the costs in worlds with gear', () => {
   it('ask for a rarer drop only while it drops, each in one recipe, and never before the mountain', () => {
-    const takes = () => (Object.keys(RARE_NEEDS) as RecipeId[]).map(id => (needsFor(id, 1) as Record<string, number>)[RARE_NEEDS[id]!] ?? 0), rare = Object.values(RARE_NEEDS), all = [...Object.values(RARE_DROPS), ...Object.values(TROPHIES)];
+    const takes = () => (Object.keys(RARE_NEEDS) as RecipeId[]).map(id => (needsFor(id, 1) as Record<string, number>)[RARE_NEEDS[id]!] ?? 0), rare = Object.values(RARE_NEEDS), all = [...new Set([...Object.values(RARE_DROPS), ...Object.values(TROPHIES)])]; // Two kinds of enemies can drop the same.
     expect([...rare].sort()).toEqual([...all].sort());
     expect((Object.keys(RARE_NEEDS) as RecipeId[]).filter(id => ![...LATE, ...FROM_PARTS.dawnsilver!].includes(id))).toEqual([]);
     const was = RARER.on;

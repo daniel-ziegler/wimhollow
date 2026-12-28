@@ -11,8 +11,12 @@ import type { GuideStep } from '../rules/features/guide-steps';
 import { REVIVE } from '../rules/features/revive';
 import { beatsOf, reading } from './beats';
 import { fightOf } from './fight';
+import { HARD, hardAt } from '../rules/hard-places';
+import { veilAt } from '../rules/mountain';
+import { mistOf } from './mist';
 import type { Game } from './game';
 import { goalsLeft, isFree, nextFor, type Next, type Stop } from './goals';
+import { toMarket } from './market';
 import { revivedFor } from './revive';
 import { Route } from './route';
 import { keepClear } from './keep-clear';
@@ -54,6 +58,8 @@ const PACE = {
   unseen: 0.6, fetched: 2,
   /** It looks where to go next this often, in milliseconds. */
   looks: 400,
+  /** So far ahead of you it looks for places that are too hard for you, in tiles, and how fast you have to walk there, in tiles a second. */
+  warns: [4, 7], strolls: 1,
   /** It stays this far from the light that you time your blows by, in tiles. */
   apart: 0.6,
   /** How far it goes until it looks up the trees around it again, in tiles. */
@@ -126,6 +132,7 @@ export class Companion {
 
   /** You talked to it, and it says something if there is something to say here. false: only the rules know what, see `ask` in rules/features/wim.ts. */
   answers(): boolean {
+    if (this.toMarket) { this.murmur(wimText('now.market')); return true; }
     if (this.free) {
       // Another goal each time, if there are several.
       const left = goalsLeft(this.game), goal = left[this.spokeOf++ % Math.max(1, left.length)];
@@ -138,11 +145,26 @@ export class Companion {
     if (!stop || (me && this.isAt(stop, me))) this.chirp(line);
     return true;
   }
+  /** Says this short thing about what comes next, once. false: it can't right now, so ask again. True also if it has said it before. */
+  leadsIn(line: WimLineId): boolean {
+    const me = this.game.me?.shown;
+    if (this.told.has(line)) return true;
+    if (!me || !this.here || this.words || this.isDanger(me)) return false;
+    this.chirp(line);
+    return true;
+  }
   /** Something short, by itself. */
   private chirp(line: WimLineId) {
     const rows = wimRows(line), n = this.told.get(line)?.times ?? 0;
     this.tells(line);
     this.murmur(rows[n % rows.length]!);
+  }
+  /** Points out something new right here, once. Whether it did. */
+  points(line: WimLineId): boolean {
+    const me = this.game.me?.shown;
+    if (!me || !this.here || this.isAnswer || this.isDanger(me) || apart(this.at, me) > PACE.hushesBrief) return false;
+    this.chirp(line);
+    return true;
   }
   /** Something short, which goes away again by itself. */
   private murmur(text: string) { this.say({ text, needs: [] }); this.brief = true; }
@@ -155,13 +177,33 @@ export class Companion {
     return true;
   }
 
+  /** What it has said before a hard place already, as the rules keep it. null: they haven't said. */
+  warned: Set<string> | null = null; private warnedAt = -Infinity;
+  /** Call for each picture. Says something before you walk into a place that is too hard for you, once for each, and gives that line then. */
+  warns(now: number, quiet: boolean): WimLineId | null {
+    const { game, warned } = this, me = game.me?.shown;
+    if (!warned || !me || quiet || this.words || !this.here || now - this.warnedAt < PACE.looks || Math.hypot(this.pace.x, this.pace.z) < PACE.strolls || this.isDanger(me)) return null;
+    this.warnedAt = now;
+    const { level } = standingOf(game), here = hardAt(game.land, me.x, me.z), speed = Math.hypot(this.pace.x, this.pace.z);
+    for (const far of PACE.warns) {
+      const x = me.x + this.pace.x / speed * far, z = me.z + this.pace.z / speed * far, place = hardAt(game.land, x, z);
+      const line: WimLineId | null = game.land.map.mountain && veilAt(x, z) > 0 && !mistOf(game).light.has(game.you) && !game.land.beyond(me.x, me.z) ? 'warn.mist' : place && place !== here && HARD[place].level > level ? HARD[place].line : null;
+      if (!line || warned.has(line)) continue;
+      warned.add(line); this.murmur(wimText(line));
+      return line;
+    }
+    return null;
+  }
+
   /** It has only just begun, so a click was meant for something else. */
   get isNew() { return this.words !== null && this.said < 700; }
   forget() { this.step = this.words = this.route = null; this.next = { stop: null, line: null }; this.waiting = false; this.clear = 0; this.looked = -Infinity; this.told.clear(); this.idle = 0; this.off = false; }
   /** Whether you have beaten the Seamantis. Then it only keeps you company, and leads nowhere. */
   get free() { return isFree(this.game); }
   /** Whether it leads you along the longer first trail. */
-  get leading() { return this.step !== null && !this.free; }
+  get leading() { return this.toMarket || (this.step !== null && !this.free); }
+  /** Whether it leads you to the ruined market. Then it sets off at once. */
+  get toMarket() { return toMarket(this.game) !== null; }
   /** Whether you can see it and talk to it. */
   get here() { return this.clear > 0.5; }
 
@@ -224,7 +266,7 @@ export class Companion {
     const { next: { stop }, at, going } = this, far = stop ? Math.max(0, apart(stop, me) - stop.aside) : Infinity;
     this.waiting = far < (narrow ? (this.waiting ? PACE.leavesNarrow : PACE.waitsNarrow) : this.waiting ? PACE.leaves : PACE.waits);
     const { leading } = this;
-    if (stop && leading && (far < PACE.joins || this.idle > PACE.patience)) this.off = true;
+    if (stop && leading && (far < PACE.joins || this.idle > PACE.patience || (this.toMarket && !this.words))) this.off = true;
     if (leading) this.waiting = false;
     const wants = leading && stop !== null && this.off;
     this.unseen = wants && !this.inView ? this.unseen + dt : 0;
@@ -244,12 +286,13 @@ export class Companion {
       at[axis] += going[axis] * dt;
     }
   }
-  /** The trees around here, looked up again only after some tiles, because there are thousands. */
-  private trees: { x: number; z: number; map: unknown; near: Scenery[] } | null = null;
+  /** The trees around the last few places it was asked about, because there are thousands: around Wim, and around where it leads, which is far away. Each is looked up again only after some tiles. */
+  private trees: { x: number; z: number; map: unknown; near: Scenery[] }[] = [];
   private trunksAt(spot: Spot) {
     const { map, felled } = this.game.land;
-    if (!this.trees || this.trees.map !== map || apart(this.trees, spot) > PACE.trees) this.trees = { x: spot.x, z: spot.z, map, near: map.scenery.filter(s => apart(s, spot) < PACE.trees * 2 + 12) };
-    return trunksOver(this.trees.near, felled, spot, 1.15);
+    let here = this.trees.find(t => t.map === map && apart(t, spot) <= PACE.trees);
+    if (!here) { here = { x: spot.x, z: spot.z, map, near: map.scenery.filter(s => apart(s, spot) < PACE.trees * 2 + 12) }; this.trees = [here, ...this.trees.slice(0, 5)]; }
+    return trunksOver(here.near, felled, spot, 1.15);
   }
   /** The same spot, or one to the side of the trunk that would hide Wim there. It takes the side where it is already. Becca doesn't want it to stop behind one. */
   private besideTrunks(spot: Spot): Spot {
