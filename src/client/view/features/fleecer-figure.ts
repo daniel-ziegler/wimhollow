@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { COAT, crouchOf, FLEECE, FLEECER } from '../../../rules/features/kinds/fleecer';
+import { kindOf } from '../../../rules/features/kinds';
 import { reactsOf } from '../../../rules/features/reacts';
 import { whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
@@ -295,7 +296,7 @@ export function biteOf({ id, state }: SeenImp) {
 }
 /** The strip of ground that it leaps along. It lights up fully once it doesn't turn any more. */
 export function leapStrip(imp: SeenImp): Strip | null {
-  const { leap } = FLEECE, strip = { long: 5, wide: 0.6 };
+  const { leap } = FLEECE, strip = { long: 5, wide: 0.6 * (kindOf(imp).power?.reach ?? 1) };
   if (imp.state === 'wind' || imp.state === 'crouch') { const most = crouchOf(imp.state); return { ...strip, fill: clamp(imp.t / (most - leap.lock * 0.4)), show: clamp(imp.t / 110), aims: true }; }
   if (imp.state === 'pounce' || imp.state === 'spring') return { ...strip, fill: 1, show: 1 - clamp(imp.t / 330), aims: false };
   return null;

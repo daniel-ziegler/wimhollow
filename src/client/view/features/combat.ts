@@ -98,7 +98,8 @@ void main() { float d = length(vec2(vP.x, vP.y - clamp(vP.y, 0., uLong))) - uWid
     }
     this.mesh.visible = lane && (wind || jump);
     if (wind) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
-    u.uWide!.value = 0.5 * (kindOf(imp).power?.size ?? 1);
+    const { leap, power } = kindOf(imp);
+    u.uWide!.value = 0.5 * (power ? power.size * power.reach : 1); u.uLong!.value = leap;
     u.uFill!.value = jump ? 1 : imp.t / windOf(imp);
     u.uShow!.value = jump ? 1 - clamp(imp.t / kindOf(imp).pounce) : clamp(imp.t / 110);
   }
