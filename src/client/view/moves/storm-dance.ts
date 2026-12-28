@@ -181,7 +181,7 @@ export function stormDance(move: number, was: Moment, before: { moves: Moves; ms
   if (!move) again.add(goes);
   return goes;
 }
-/** Between which moments a swing leaves a trail. It runs on through all of them, and from one round into the next. Only the first slice out of standing still begins without one. */
-export const trailOf = (move: number, moves: Moves): { from: number; for: number } => (move || again.has(moves) ? { from: -400, for: 400 + (BEGINS[move + 1] ?? ROUND) - BEGINS[move]! } : { from: 115, for: BEGINS[1] - 115 });
+/** Between which moments a swing leaves a trail. It runs on through all of them, and from one round into the next. Only the first slice out of standing still begins without one. The right click has none of this. */
+export const trailOf = (move: number, moves: Moves): { from: number; for: number } | null => (move > 4 ? null : move || again.has(moves) ? { from: -400, for: 400 + (BEGINS[move + 1] ?? ROUND) - BEGINS[move]! } : { from: 115, for: BEGINS[1] - 115 });
 /** How far they have wound up for the last slice, from 0 to 1. It grows all through the whirl, and is over when they stop on the way. */
 export const windingUp = (move: number, ms: number) => (move === 4 ? (ms < 230 ? clamp((ms + 50) / 280) : 0) : move < 2 || ms >= Math.min(RELEASE, BEGINS[move + 1]!) - BEGINS[move]! ? 0 : clamp((BEGINS[move]! + ms - 890) / (RELEASE - 890)));
