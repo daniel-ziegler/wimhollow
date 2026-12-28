@@ -10,8 +10,9 @@ import { raiseShield } from './guard';
 import { balm } from './healing';
 import { wrap } from './imps';
 import { release, surged, surgeOf } from './release';
-import { rightOf, rightWait } from '../clicks';
+import { rightCosts, rightOf, rightWait } from '../clicks';
 import { SPIRIT } from '../spirit';
+import { canSpend, hasRightClick, spend } from './spirit';
 
 export type PressSlot = 'offhand' | 'pendant';
 /** dir: which way. at: the spot that the mouse points at, or the enemy that a key or a tap went for. Null when there is neither. who: whom they point at, themselves included, or null. */
@@ -68,10 +69,15 @@ export const abilities: Feature = {
     if (now < ready - EARLY) return;
     // With the newer kind of gear the wait of a right click is in clicks.ts.
     const right = SPIRIT.on && press === 'offhand' ? rightOf(piece.item) : null;
+    // It costs energy, so without a pendant there is none. A shield pays for each blow that it blocks, see guard.ts.
+    if (right && !hasRightClick(adventure, player)) return;
+    const costs = right && !isShield(piece.item) ? rightCosts(piece.item) : 0;
+    if (!canSpend(adventure, player, costs)) { spend(adventure, player, costs); return; }
     const at = number(x) && number(z) && Math.hypot(x - player.x, z - player.z) < FAR ? { x, z } : null;
     // A right click takes the Surge that is waiting, unless nothing comes of it. A shield keeps it for the blow that it stops.
     const power = right && !isShield(piece.item) ? surgeOf(adventure, player) : 1;
     if (!ability.use(adventure, player, { dir: wrap(dir), up: up !== false, power, at, who: (number(who) && adventure.players.get(who)) || null }, power > 1 ? { ...piece, stronger: piece.stronger * power } : piece, build)) return;
+    spend(adventure, player, costs);
     if (power > 1) surged(adventure, player);
     if (!ability.wait) return;
     // The shield has no wait: it does this when it blocks, see guard.ts.
