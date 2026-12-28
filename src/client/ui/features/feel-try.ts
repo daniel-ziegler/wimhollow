@@ -4,7 +4,6 @@ import { PRETEND } from '../../levels';
 import { query } from '../../address';
 import { fightOf, PIVOT, SLOWDOWN, slowdown } from '../../fight';
 import { dashOf } from '../../dash';
-import { frozeBefore } from '../../froze';
 import { LOOK, type Element } from '../../pack/look';
 import { askAbout } from '../answered';
 import { ELEMENTS } from '../../../rules/features/build';
@@ -42,6 +41,7 @@ import { hitNumbers } from './hit-numbers';
 import { feelKnobs, inWords, isMoved, movedKnobs, movedText, movedWords, readMoved, sliderLine, type Slider } from './feel-knobs';
 import { handOver } from './hand-over';
 import { slowButtons } from './slow';
+import { afterFreeze, button, inside, marking, none, pick, row } from './try-parts';
 import { knobsOf } from '../../tune';
 import { pieceOf } from '../../../rules/patchwork';
 import { SPIRIT } from '../../../rules/spirit';
@@ -50,11 +50,10 @@ import { StackMarks } from './stack-marks';
 import { readStacks, stackKnobs, stackMoved, stackText, stackWords } from './stack-knobs';
 import { reactKnobs, reactMoved, reactText, reactWords, readReacts } from './react-knobs';
 import type { App } from './screen';
-import { clearView, foot, section, unfold } from '../sides';
+import { clearView, foot, section, unfoldNamed } from '../sides';
 import { USUAL, waysText } from '../../view/features/rank-ways';
 import { endlessWaves } from './endless';
 import { onQuickGear } from '../quick-gear';
-import { MARKS } from './patchwork-place';
 import { HIT_LOOKS, hitKnobs, hitLook, type HitLook } from '../../view/features/hit-looks';
 import { HANGS } from '../../view/features/combat';
 import { readWind, wind, windKnobs, windText } from '../../view/wind/looks';
@@ -77,8 +76,6 @@ const READY: readonly { name: string; feel: Feel }[] = [
   { name: 'Blue, one after another', feel: { weapon: 'frostfang', offhand: null, pendant: 'blue_pendant', boots: 'leather_boots', turns: ['fire.weapon', 'lightning.weapon'], joints: { feed: 'queen_bee' } } },
   { name: 'Spear that heals', feel: { weapon: 'edelweiss_spear', offhand: null, pendant: 'yellow_pendant', boots: 'clover_boots', turns: ['life.weapon', 'lightning.boots'], joints: { dash: 'firefly' } } },
 ];
-/** Where a line of fresh.ts sends people with "under Elements". */
-const PLACES: Record<string, string> = { Elements: 'elements', Gear: 'gear', Patches: 'patches', Enemies: 'fight', 'Enemy settings': 'reacts' };
 /** A patch sets something off again after this long (MOMENT and BORROW in the rules), in milliseconds. */
 const RESTS = { buckle: 3000, other: 4000 };
 
@@ -120,8 +117,7 @@ export function feelPage(app: App) {
   /** Within a sentence it begins with a small letter. */
   const plain = (text: string) => text.replace(/(, |: |then )?PRESS/g, (_, before = '') => before + (before ? press.replace(/^./, c => c.toLowerCase()) : press)).replace(/old left click/g, touch ? 'old Swing' : 'old left click').replace(/ress Shift/g, touch ? 'ress the round button with your pendant' : 'ress Shift');
   readLooks(query.get('look')); readHit(query.get('hit')); readWind(query.get('wind'), WIND); readMix(query.get('mix') ?? about?.mix ?? null);
-  // A slider that froze the page must not do it again right away.
-  const froze = frozeBefore() && ['tune', 'foe', 'rank', 'spread', 'thread', 'versions', 'new', 'slow', 'stacks'].some(name => query.has(name)) ? location.href : null;
+  const { froze, back, says: frozeSays } = afterFreeze(['tune', 'foe', 'rank', 'spread', 'thread', 'versions', 'new', 'slow', 'stacks']);
   if (!froze) { readMoved(query.get('tune')); readReacts(query.get('foe')); readStacks(query.get('stacks')); readRankMoves(query.get('rank')); readSpread(query.get('spread')); readThread(query.get('thread')); }
   readRemade(froze ? null : (query.get('versions') ?? query.get('new')), true);
   if (query.has('slow') && !froze) slowdown.now = Math.min(2, Math.max(0, Number(query.get('slow')) || 0));
@@ -135,20 +131,7 @@ export function feelPage(app: App) {
   document.body.classList.add('trying-feel');
   PRETEND.on = true;
 
-  const button = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
-  const row = (title: string, ...inside: HTMLElement[]) => { const part = document.createElement('div'), head = document.createElement('strong'), picks = document.createElement('div'); head.textContent = title; picks.className = 'picks'; picks.append(...inside); part.append(head, picks); return { part, head, picks }; };
-  const marks: (() => void)[] = [], mark = () => { for (const m of marks) m(); };
-  const pressed = (b: HTMLElement, is: () => boolean) => { marks.push(() => b.setAttribute('aria-pressed', String(is()))); return b; };
-  /** What is in a section of the two sides (ui/sides.ts). */
-  const inside = (...what: HTMLElement[]) => { const all = document.createElement('div'); all.append(...what); return all; };
-  /** What is needed now and then: one line, until somebody opens it or something in it is on. */
-  const more = (name: string, ...what: HTMLElement[]) => {
-    const all = document.createElement('details'), title = document.createElement('summary'), held = document.createElement('div');
-    let was = false;
-    all.className = 'more'; title.textContent = name; held.append(...what); all.append(title, held);
-    marks.push(() => { const on = !!held.querySelector('[aria-pressed="true"]:not(.pick), .moved'); if (on && !was) all.open = true; was = on; });
-    return all;
-  };
+  const { marks, mark, pressed, more } = marking();
   const fights = inside(), gear = inside(), patched = inside();
 
   /** What was asked for last, also what doesn't fit just now: whoever tries a weapon for both hands gets the off-hand and its patches back with the next one. */
@@ -194,8 +177,6 @@ export function feelPage(app: App) {
   const meet = (whom: Crowd) => { if (waves.on) waves.quit(); crowd = whom; numbers.clear(); counts.clear(); app.ask('testing', { meet: crowdText(crowd) }); mark(); };
   // The patchwork doesn't open by itself, because it would cover the bar at the top and stop whoever goes from one entry to the next.
   const tell = (f: Fresh) => app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${matchMedia('(pointer: coarse)').matches ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
-  /** The group that its line speaks of. */
-  const opens = (f: Fresh) => { const at = /under (Elements|Gear|Patches|Enem(?:ies|y settings))/.exec(f.line); if (at) unfold(PLACES[at[1]!]!); };
   // The rarer drops are tried here first.
   RARER.on = true;
   onTryFresh(f => {
@@ -204,7 +185,7 @@ export function feelPage(app: App) {
     if (f.mix || mixed) { readMix(f.mix ?? null); mixes.again(); }
     if (friends !== friendsFor(f)) befriend(friendsFor(f));
     useRemade(true);
-    meet(crowdFor(f)); tell(f); clearView(); opens(f); unfoldNew(f); if (f.waves) waves.start();
+    meet(crowdFor(f)); tell(f); clearView(); unfoldNamed(f.line); unfoldNew(f); if (f.waves) waves.start();
   });
   marks.push(() => askAbout(about && { id: about.id, says: about.name }));
 
@@ -270,9 +251,8 @@ export function feelPage(app: App) {
   fights.append(more('One attack at a time', shown, ...IMP_KIND_IDS.map(kind => shows(kind, upper(plainOf(kind).one))), ...GIANT_IDS.map(id => shows(id, GIANT_NAMES[id]))));
   const picks = <K extends 'weapon' | 'offhand' | 'pendant' | 'boots'>(key: K, title: string, all: readonly Feel[K][]) => {
     const { part, head } = row(title, ...all.map(item => {
-      const name = item ? ITEMS[item].name : 'None', b = button(item ? picture(item, false, true) : '<i>–</i>', () => { bare.delete(key); wear({ ...wish, [key]: item }); });
-      b.title = name; b.setAttribute('aria-label', name); b.className = 'pick';
-      return pressed(b, () => feel[key] === item && !bare.has(key));
+      const act = () => { bare.delete(key); wear({ ...wish, [key]: item }); };
+      return pressed(item ? pick(item, act) : none(act), () => feel[key] === item && !bare.has(key));
     }));
     marks.push(() => { const item = bare.has(key) ? null : feel[key]; head.textContent = `${title}: ${item ? ITEMS[item].name : 'None'}`; });
     gear.append(part);
@@ -291,12 +271,11 @@ export function feelPage(app: App) {
   const chips = jointsNow().map(j => { const b = button('', () => { joint = j; mark(); }); b.className = 'joint'; marks.push(() => { const patch = feel.joints[j]; b.innerHTML = `<span>${BETWEEN[j]}</span>${patch ? picture(patch, false, true) : '<i>–</i>'}`; }); return pressed(b, () => joint === j); });
   patched.append(row('What sets off what', ...chips).part);
   const patches = row('', ...[null, ...patchesNow()].map(patch => {
-    const name = patch ? ITEMS[patch].name : 'None', b = button(patch ? picture(patch, false, true) : '<i>–</i>', () => {
+    const act = () => {
       // There is only one Buckle, so it moves over.
       const joints = Object.fromEntries(Object.entries(wish.joints).filter(([j, p]) => j !== joint && !(patch === 'buckle' && p === 'buckle')));
       wear({ ...wish, joints: patch ? { ...joints, [joint]: patch } : joints }, joint);
-    });
-    b.title = name; b.setAttribute('aria-label', name); b.className = 'pick';
+    }, b = patch ? pick(patch, act) : none(act);
     // By itself in this place, so that it says whether it can do anything there at all.
     marks.push(() => { b.disabled = patch !== null && !boardOfFeel({ ...feel, joints: { [joint]: patch } }); });
     return pressed(b, () => (feel.joints[joint] ?? null) === patch);
@@ -308,7 +287,7 @@ export function feelPage(app: App) {
     does.innerHTML = [...new Set(said.map(a => a.text))].join('<br>'); does.hidden = !said.length;
   });
   patched.append(patches.part, does);
-  const suns = row('Efficacy', ...SUNS.map(sun => { const b = button(picture(sun, false, true), () => wear({ ...wish, suns: SUNS.filter(s => (s === sun) !== !!feel.suns?.includes(s)) })); b.title = ITEMS[sun].name; b.setAttribute('aria-label', b.title); b.className = 'pick'; return pressed(b, () => !!feel.suns?.includes(sun)); }));
+  const suns = row('Efficacy', ...SUNS.map(sun => pressed(pick(sun, () => wear({ ...wish, suns: SUNS.filter(s => (s === sun) !== !!feel.suns?.includes(s)) })), () => !!feel.suns?.includes(sun))));
   const shines = document.createElement('p'); shines.className = 'does';
   marks.push(() => {
     const board = boardOfFeel(feel)!, { cores, much } = work(board), on = WEAR_SLOTS.flatMap(slot => { const core = cores[slot]; return core && core.efficacy !== 1 ? [`${ITEMS[core.item].name} +${percent(core.efficacy - 1)}`] : []; });
@@ -329,8 +308,7 @@ export function feelPage(app: App) {
   picks('pendant', 'Pendant, your spirit energy', choicesNow('pendant')); picks('boots', 'Boots', ['leather_boots', 'clover_boots']);
   // As many elements as there is room for.
   const toggles = (['weapon', 'boots'] as const).map(to => row(`Elements on your ${to}`, ...ELEMENT_IDS.map(e => {
-    const turn = `${e}.${to}` as const, item = `${e}_patch` as const, b = button(picture(item, false, true), () => wear({ ...wish, turns: TURNS.filter(t => (t === turn) !== !!wish.turns?.includes(t)) }));
-    b.title = ITEMS[item].name; b.setAttribute('aria-label', b.title); b.className = 'pick';
+    const turn = `${e}.${to}` as const, b = pick(`${e}_patch`, () => wear({ ...wish, turns: TURNS.filter(t => (t === turn) !== !!wish.turns?.includes(t)) }));
     return pressed(b, () => !!feel.turns?.includes(turn));
   })).part);
   if (!SPIRIT.on) gear.append(...toggles);
@@ -364,8 +342,7 @@ export function feelPage(app: App) {
   });
   marks.push(() => mixes.wears(feel.weapon, elementOf(feel), crowd.foes[0]?.kind ?? null));
   // Only its own link compares the looks. Everywhere else it is the game's.
-  const marked = row('Where a patch fits', ...([['calm', 'Calm, as in the game'], ['loud', 'Loud, from the playtest'], ['before', 'Before that']] as const).map(([look, name]) => pressed(button(name, () => { MARKS.look = look; mark(); }), () => MARKS.look === look))).part;
-  marks.push(() => { const compares = about?.id === 'patch-marks'; marked.hidden = !compares; document.body.classList.toggle('tunes-patchwork', about?.sliders === 'ladybird'); if (!compares) MARKS.look = 'calm'; });
+  marks.push(() => { document.body.classList.toggle('tunes-patchwork', about?.sliders === 'ladybird'); });
   /** Patches on a whole board, if they have sliders. */
   const sewn = (): ItemId[] => (feel.board ? [...new Set(sewnBoard(feel.board).pieces.map(p => p.item))].filter(item => !wearOf(item) && knobsOf(item).length) : []);
   let slid: Fresh | null = null;
@@ -386,8 +363,7 @@ export function feelPage(app: App) {
   patched.prepend(open, bonuses);
   const slows = document.createElement('div'); slows.className = 'feel-knobs';
   slows.append(sliderLine(slow, remember), more('How every weapon swings', ...[whip, lag, hangs, leap, head].map(k => sliderLine(k, remember))));
-  const back = froze === null ? null : button('Put my sliders back', () => { location.href = froze; });
-  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...(back ? [back] : []), marked, slows, knobs.element) });
+  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, slows, knobs.element) });
   foot(sends.element); told = sends.again;
   // One element goes on whatever weapon you hold. The others are whole boards with gear of their own.
   const only = (e: GearElement) => { const { board: _, ...rest } = wish; wear({ ...rest, turns: [`${e}.weapon`] }); };
@@ -402,7 +378,7 @@ export function feelPage(app: App) {
   section({ id: 'gear', name: 'Gear', side: 'right', element: gear });
   section({ id: 'patches', name: 'Patches', side: 'right', element: patched });
   unfoldNew(about);
-  if (about && !query.has('feel')) opens(about);
+  if (about && !query.has('feel')) unfoldNamed(about.line);
 
   // ---- which patch fires on which hit ----
   const speeds = slowButtons(), strip = document.createElement('div'); strip.className = 'feel-strip'; document.getElementById('hud')!.append(strip);
@@ -463,7 +439,7 @@ export function feelPage(app: App) {
 
   mark(); lay();
   return {
-    welcome() { if (!started) { started = true; setTimeout(() => { app.ask('testing', { feel }); if (waves.asked) waves.start(); else app.ask('testing', { meet: crowdText(crowd) }); if (friends) app.ask('testing', { friends }); if (froze !== null) app.say('This page stopped answering last time, so your sliders are as in the game. “Put my sliders back” is above them.'); else if (about) tell(about); }, 300); } },
+    welcome() { if (!started) { started = true; setTimeout(() => { app.ask('testing', { feel }); if (waves.asked) waves.start(); else app.ask('testing', { meet: crowdText(crowd) }); if (friends) app.ask('testing', { friends }); if (froze) app.say(frozeSays); else if (about) tell(about); }, 300); } },
     frame(now: number) {
       const inBag = !!document.querySelector('#bag:not([hidden])'); document.body.classList.toggle('in-bag', inBag);
       // The bag lets nothing behind it be used, and these sliders stand beside it.
