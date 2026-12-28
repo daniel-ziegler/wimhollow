@@ -25,7 +25,7 @@ export function kindLine(item: ItemId): string {
   return `${wear ? `${WEAR[wear]}${coarse() || !button ? '' : ` · ${button}`}` : isPatch(item) && !sews() ? 'Patch' : classOf(item)}${tags}${onlyOne(item) && sews() ? ' · Unique' : ''}${sews() && PIECES[item]?.loner ? ' · Loner' : ''}`;
 }
 /** Everything that a patch does, wherever it lies, and what it costs each time. */
-export const patchLines = (item: ItemId): string => { const energy = SPIRIT.on && drawOf(item); return `${effectLines(patchEffects(item, RATE.of()), { arrows: true })}${energy ? priceLine({ energy, each: 'trigger' }) : ''}`; };
+export const patchLines = (item: ItemId): string => { const energy = SPIRIT.on && drawOf(item); return `${effectLines(patchEffects(item, RATE.of(), RATE.bends()), { arrows: true })}${energy ? priceLine({ energy, each: 'trigger' }) : ''}`; };
 /** A part of a tooltip with a heading of its own, such as the right click. */
 const part = (name: string, effects: readonly Effect[], price: Price) => (effects.length ? `<h3 class="part">${name}</h3>${effectLines(effects)}${priceLine(price)}` : '');
 /** The right click of a main hand. elements: what each element would do to it too. */
@@ -89,6 +89,19 @@ function shrink(text: HTMLElement, fits: () => boolean, by: 'zoom' | 'fontSize' 
 }
 /** What stays open because somebody clicked it, so that the mouse can go to a word in its tooltip. of: that, or null. changed: call it when it may be something else, or was drawn again. */
 export const PINS = { of: (): HTMLElement | null => null, changed: () => {} };
+/** Until when nothing pops up under a mouse that rests, because the page shows something there, and where the mouse was. */
+const calm = { until: 0, x: 0, y: 0 };
+export function stayCalm(ms: number, { clientX: x, clientY: y }: Pick<MouseEvent, 'clientX' | 'clientY'>) { Object.assign(calm, { until: performance.now() + ms, x, y }); }
+/** The squares of a piece on the board, in pixels, or the box of anything else. The box of a piece is larger than its cloth, because its picture is turned and has empty corners. */
+function squaresOf(piece: Element): DOMRect[] {
+  const cells = (piece as HTMLElement).dataset.cells, svg = (piece as Partial<SVGElement>).ownerSVGElement;
+  if (!cells || !svg) return [piece.getBoundingClientRect()];
+  const { left, top, width } = svg.getBoundingClientRect(), { x, y, width: all } = svg.viewBox.baseVal, one = width / all;
+  return cells.split(' ').map(c => { const [cx, cy] = c.split(',').map(Number) as [number, number]; return new DOMRect(left + (cx * SQUARE - x) * one, top + (cy * SQUARE - y) * one, SQUARE * one, SQUARE * one); });
+}
+/** How wide a square of the board is in its drawing, as Q in features/patchwork.ts. */
+const SQUARE = 64;
+const aroundAll = (all: readonly DOMRect[]) => { const left = Math.min(...all.map(r => r.left)), top = Math.min(...all.map(r => r.top)); return new DOMRect(left, top, Math.max(...all.map(r => r.right)) - left, Math.max(...all.map(r => r.bottom)) - top); };
 export class Tip {
   private readonly card = document.createElement('div');
   /** What it is about, and the panel around that. */
@@ -205,6 +218,7 @@ export class Tip {
       if (!this.word && !this.reaching) this.reaching = window.setTimeout(() => this.settle(), REACHES_MS);
       return;
     }
+    if (mouse && performance.now() < calm.until && Math.hypot(this.mouse.x - calm.x, this.mouse.y - calm.y) < 30) { this.show(null); return; }
     const on = target instanceof Element && this.within.contains(target) ? target.closest<HTMLElement>('[data-tip]') : null;
     // The mouse on its way over the world doesn't end a short look.
     if (on ? on !== this.on || this.card.classList.contains('fades') : !this.timer) this.show(on);
@@ -277,14 +291,16 @@ export class Tip {
   }
   /** As close to what it is about as it gets, without lying on that or on anything else that is sewn on. */
   private goesNear(on: HTMLElement, page: Element, gains: DOMRect) {
-    const { card } = this, own = on.getBoundingClientRect(), list = page.querySelector('.tray')!.getBoundingClientRect(), inList = list.left <= own.left && list.right >= own.right, lies = [own.left, own.top, own.width, own.height].map(Math.round).join();
-    const sewn = [...page.querySelectorAll('.field .piece[data-piece]')].filter(p => p !== on).map(p => p.getBoundingClientRect()), taken = [own, ...sewn, ...(inList ? [list] : [])];
+    const { card } = this, mine = squaresOf(on), own = aroundAll(mine), list = page.querySelector('.tray')!.getBoundingClientRect(), inList = list.left <= own.left && list.right >= own.right, lies = [own.left, own.top, own.width, own.height].map(Math.round).join();
+    const sewn = [...page.querySelectorAll('.field .piece[data-piece]')].filter(p => p !== on).flatMap(squaresOf), taken = [...mine, ...sewn, ...(inList ? [list] : [])];
     const over = (r: DOMRect, x: number, y: number, w: number, h: number) => x < r.right && x + w > r.left && y < r.bottom && y + h > r.top, covers = (x: number, y: number, w: number, h: number) => y + h > innerHeight - 8 || taken.some(r => over(r, x, y, w, h));
     // While someone reads it, it stays where it is, as long as all of it has room there.
     const was = this.near?.lies === lies ? this.near : null;
     if (was) { const { tall } = this.sizes(was.wide, innerHeight - 16); if (this.word || !covers(was.x, was.y, was.wide, tall)) { this.sizes(was.wide, innerHeight - 8 - was.y); return; } }
     let best = { far: Infinity, x: 8, y: 8, wide: WIDE };
     for (const wide of [300, 360, 260]) {
+      // Measuring takes a moment, so the other widths are only tried where this one stands far away.
+      if (best.far < 45) break;
       const { tall, all } = this.sizes(wide, innerHeight - 16), mostX = innerWidth - 8 - wide, mostY = innerHeight - 8 - tall;
       const xs = new Set([8, mostX, own.left + own.width / 2 - wide / 2, ...taken.flatMap(r => [r.left - NEAR - wide, r.right + NEAR, r.left, r.right - wide])].map(x => Math.round(Math.max(8, Math.min(x, mostX)))));
       const ys = new Set([8, mostY, own.top + own.height / 2 - tall / 2, ...taken.flatMap(r => [r.top - NEAR - tall, r.bottom + NEAR, r.top, r.bottom - tall])].map(y => Math.round(Math.max(8, Math.min(y, mostY)))));

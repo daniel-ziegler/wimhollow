@@ -19,7 +19,7 @@ import { statsWith, stripOf } from '../stats';
 import { itemEffects } from '../item-effects';
 import { chainRow, chainsOn } from '../chain-text';
 import { around } from '../kinds';
-import { INSTEAD, isAside, kindLine, partsOf, patchLines, PICTURE, PINS, tipBody, tipText } from '../tip';
+import { INSTEAD, isAside, kindLine, partsOf, patchLines, PICTURE, PINS, stayCalm, tipBody, tipText } from '../tip';
 import { effectLines } from '../effect';
 import { stateEffects } from '../effects';
 import { RATE } from '../rate';
@@ -275,7 +275,7 @@ export const patchwork: StartScreen = app => {
     if (drawn) lines.push(aside(drawn));
     const shone = why ? null : shoneOn(board, id, does);
     if (shone) { if (!lines.length) lines.push(patchLines(item)); lines.push(`<p class="none">${shone}</p>`); }
-    return lines.length || why ? `<div class="tip-text">${head}${why ? patchLines(item) : lines.join('')}${why ? `<p class="none">${why}</p>` : ''}</div>` : null;
+    return lines.length || why ? `<div class="tip-text">${head}${why ? `<p class="none why">${why}</p>${patchLines(item)}` : lines.join('')}</div>` : null;
   };
   PICTURE.of = shapeOf;
   INSTEAD.push(item => cardOf(item, wornIn(item) ? board.pieces.findIndex(p => p.item === item) : pointed ?? -1));
@@ -513,7 +513,7 @@ export const patchwork: StartScreen = app => {
     const next = ({ x, y, way }: Shown) => { const [dx, dy] = WAYS[way]!; return shown.pieces.find(p => cellsOf(p).some(c => c[0] === x + dx && c[1] === y + dy)); };
     const mine = (p: Placed) => (h?.what === 'group' ? inGroup(preview?.ok ? preview.cells : h.cells, p) : h?.what === 'piece' && (preview?.ok ? p.item === h.item && p.x === preview.placed!.x && p.y === preview.placed!.y : board.pieces[h.from] !== undefined && p === board.pieces[h.from]));
     const makesRoom = preview?.ok ? preview.swap ?? preview.pushes : undefined, lands = (p: Placed) => !!makesRoom?.moves.some(m => m.to.item === p.item && m.to.x === p.x && m.to.y === p.y);
-    const drawn = shown.pieces.map((p, id) => `<g class="piece ${whyNot(shown, id, does_) ? 'loose' : ''} ${mine(p) ? (moving && !preview?.ok ? 'lifted' : 'held') : ''} ${lands(p) ? 'lands' : ''} ${makesRoom && mine(p) ? 'raised' : ''}" ${makesRoom ? `style="--lift:${SWAPS.lift};--wait:${SWAPS.wait}ms"` : ''} data-piece="${id}" ${touch ? '' : `data-tip="${p.item}"`} tabindex="0" role="button" aria-label="${ITEMS[p.item].name}">${halo(cellsOf(p))}${back(p.item, cellsOf(p), helps(p, id))}${mine(p) ? cellsOf(p).map(([x, y]) => `<rect x="${x * Q + 7}" y="${y * Q + 7}" width="${Q - 14}" height="${Q - 14}" rx="11" fill="#fff" opacity=".45"/>`).join('') : ''}${art(p)}${side(p)}${veil(cellsOf(p))}</g>`);
+    const drawn = shown.pieces.map((p, id) => `<g class="piece ${whyNot(shown, id, does_) ? 'loose' : ''} ${mine(p) ? (moving && !preview?.ok ? 'lifted' : 'held') : ''} ${lands(p) ? 'lands' : ''} ${makesRoom && mine(p) ? 'raised' : ''}" ${makesRoom ? `style="--lift:${SWAPS.lift};--wait:${SWAPS.wait}ms"` : ''} data-piece="${id}" data-cells="${cellsOf(p).map(c => c.join()).join(' ')}" ${touch ? '' : `data-tip="${p.item}"`} tabindex="0" role="button" aria-label="${ITEMS[p.item].name}">${halo(cellsOf(p))}${back(p.item, cellsOf(p), helps(p, id))}${mine(p) ? cellsOf(p).map(([x, y]) => `<rect x="${x * Q + 7}" y="${y * Q + 7}" width="${Q - 14}" height="${Q - 14}" rx="11" fill="#fff" opacity=".45"/>`).join('') : ''}${art(p)}${side(p)}${veil(cellsOf(p))}</g>`);
     // What is held lies on top, and below it whatever makes room for it slides out.
     const pieces = makesRoom ? `${drawn.filter((_, id) => !mine(shown.pieces[id]!)).join('')}${fliers(makesRoom, asItLies)}${drawn.filter((_, id) => mine(shown.pieces[id]!)).join('')}` : drawn.join('');
     /** How many patches do nothing. */
@@ -648,6 +648,8 @@ export const patchwork: StartScreen = app => {
   function accuse(id: number) {
     const by = id < 0 ? [] : stoppedBy(board, id);
     if (!by.length) return;
+    // What the line below the board says about it can be read first.
+    if (mouse) stayCalm(2200, mouse);
     const middle = (o: number) => { const cells = cellsOf(board.pieces[o]!); return [0, 1].map(i => cells.reduce((n, c) => n + c[i]! + 0.5, 0) / cells.length * Q).join(' '); };
     const over = document.createElement('div'); over.className = 'accuses';
     over.innerHTML = `<svg viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}" aria-hidden="true">${by.map(o => `<path class="thread" d="M${middle(id)}L${middle(o)}"/><path class="ring" d="${around(cellsOf(board.pieces[o]!), Q, 3, 14)}"/>`).join('')}</svg>`;
@@ -869,7 +871,8 @@ export const patchwork: StartScreen = app => {
       if (tried?.ok) put(tried, touch);
       // A wrong square says why, and what was taken from the list stays in hand.
       else if (tried && held && held.what !== 'group' && 'from' in held && held.from < 0 && !(click && 'from' in click && click.from < 0)) { refuse(held, `${reasonOf(held, tried.cells)}.`); return; }
-      else take(again ? null : click);
+      // Whoever only read about a piece is done with it, and picks up no pocket by that.
+      else take(again || reads(held) && click?.what !== 'piece' ? null : click);
     }
     draw();
   });

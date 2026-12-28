@@ -175,7 +175,7 @@ function whyOf(board: Board, id: number, does: Working): Why | null {
   const at = mine.find(a => a.to !== null), item = at ? itemAt(at.to!) : null, point = info.arrows.length > 1 ? 'either' : 'front', full = mine.find(a => a.state === 'full');
   if (info.braids) return !item || wornIn(item) === 'pendant' ? needs({ what: 'element', at: point }) : { k: 'elements', item };
   const crowd = does.crowded.get(id);
-  if (crowd && item) return { k: 'has', item, elements: crowd, crowded: true, by: elementsAt(board, at!.to!, does).filter(o => o !== id && !wornIn(itemAt(o))).map(itemAt) };
+  if (crowd && item) return { k: 'has', item, elements: crowd, takenBy: [...new Set(does.arrows.filter(a => a.to === at!.to && a.from !== id && a.state === 'on').map(a => itemAt(a.from)).filter(o => !wornIn(o) && (pieceOf(o)!.turns || pieceOf(o)!.copies)))] };
   if (info.turns) {
     if (!item || wornIn(item) === 'pendant') return needs({ what: 'element', at: point });
     return full ? { k: 'full', item } : Object.values(does.cores).some(c => c.placed === at!.to && c.elements.includes(info.turns!)) ? { k: 'has', item, elements: [info.turns] } : { k: 'useless', item };
