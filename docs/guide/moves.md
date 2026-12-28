@@ -30,7 +30,7 @@ All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, 
 
 - **"jumps"**: a part went much further in one picture than in those around it. Something was switched and not carried over: an angle that took the other way around, a direction that flipped, an easing that starts at full speed.
 - **"shakes"**: it went back and forth within a few pictures.
-- **"IN THE FACE"**: a drawn bow or its string went into the face or the hood.
+- **"IN THE FACE"**, **"IN THE COAT"**: a drawn bow went into the face, the hood, the clothes or the feet.
 - The numbers are in the figure's own units, which is 42 tall, and the time is counted from the start of that act. Under 3 nobody sees it. The short stop of a heavy weapon as it hits shows up as a jump and is meant.
 - `--acts "swings,walking"` plays only those, and `--again` reads the last recordings again. They are in `/tmp/shakes/`, one list of places for each picture.
 
