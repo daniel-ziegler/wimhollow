@@ -3,7 +3,6 @@ import type { Adventure } from '../adventure';
 import { isQuiver, type ItemId, type WearSlot, type Worn } from '../items';
 import { cellsOf, coveredBy, inField, keyOf, MOST_POCKETS, NEW_BOARD, PATCH, pieceOf, PIECES, work, wornIn, type Board, type Cell, type Element, type Link, type Moment, type Placed, type Tag, type Tagged } from '../patchwork';
 import { tagBends, type Bend } from '../elementals';
-import { HELPING, LIVELY, OWN } from '../helping';
 import type { Player } from '../world';
 import type { Feature } from './feature';
 import { FINALE } from './finale';
@@ -41,13 +40,9 @@ export interface SlotBuild {
   /** So many finales end the combo of a main hand, and how much their strength is multiplied, see finale.ts. */
   readonly finales?: number; readonly grander?: number;
   /** See ways.ts. */
-  readonly opens?: true; readonly mirrors?: number; readonly giant?: number;
+  /** How many times as strong its help for friends is, with a Helping Hand. */ readonly kinder?: number; readonly opens?: true; readonly mirrors?: number; readonly giant?: number;
   /** What patches do with spirit energy, see `Change` in patchwork.ts and features/energy.ts. */
   readonly holds?: number; readonly drums?: number; readonly drinks?: number; readonly brims?: number; readonly bleeds?: true;
-  /** With a Helping Hand it helps friends too, this many times as strong as `stronger` says, which has the cost in it. See rules/helping.ts. */
-  readonly friends?: number;
-  /** What takes the cost of the Helping Hand off `stronger` again, for whoever has no friend near. */
-  readonly full?: number;
   /** Fully melded with a Life Pendant: a blade that does little damage and heals the friends it touches, see ETHEREAL in healing.ts. Only a test tool gives it so far. */
   readonly ethereal?: true;
 }
@@ -115,24 +110,22 @@ export function buildFrom(board: Board, worn: Worn): Build {
     // A quiver does nothing by itself, so there is nothing to build up.
     if (!item || isQuiver(item)) return null;
     if (core?.item !== item) { const own = ELEMENTS[item]; return { ...PLAIN, item, elements: own ? [own] : [], element: own ?? null }; }
-    const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes, finales, grander, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, friends } = core;
-    return { item, elements: core.elements, element: core.elements[0] ?? null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: core.grudge, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }), ...(opens && { opens }), ...(mirrors && { mirrors: Math.min(MIRROR.most, mirrors) }), ...(giant && { giant: Math.min(GIANT.most, giant) }), ...(holds && { holds }), ...(drums && { drums }), ...(drinks && { drinks }), ...(brims && { brims }), ...(bleeds && { bleeds }), ...(friends && { friends: Math.round(friends * (LIVELY.includes(item) && core.elements.includes('life') ? HELPING.life : 1) * 1000) / 1000, full: friends }) };
+    const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes, finales, grander, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, kinder } = core;
+    return { item, elements: core.elements, element: core.elements[0] ?? null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: core.grudge, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }), ...(opens && { opens }), ...(mirrors && { mirrors: Math.min(MIRROR.most, mirrors) }), ...(giant && { giant: Math.min(GIANT.most, giant) }), ...(holds && { holds }), ...(drums && { drums }), ...(drinks && { drinks }), ...(brims && { brims }), ...(bleeds && { bleeds }), ...(kinder && { kinder: 1 + kinder }) };
   };
   return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, pricks, cools, guards, buckled, moments, chains, tags, bends: [...bends, ...tagBends(tags)] };
 }
 /** Whose Life Pendant is melded into their main hand, to try that. */
 const melded = new WeakSet<Player>();
 const BLADES: ReadonlySet<ItemId> = new Set<ItemId>(['thorn_sword', 'moonsliver', 'harvest_sickle', 'acorn_maul', 'bellringer', 'edelweiss_spear']);
-/** Sliders can change these. */
-const helping = () => `${HELPING.weaker} ${HELPING.life} ${HELPING.raised} ${OWN.cost.weaker}`;
-const made = new WeakMap<Player, { board: Board; worn: Worn; meld: boolean; helping: string; build: Build }>();
+const made = new WeakMap<Player, { board: Board; worn: Worn; meld: boolean; build: Build }>();
 /** What someone's gear and board do right now. */
 export function buildOf(adventure: Adventure, player: Player): Build {
   const worn = wornBy(adventure, player), board = boardOf(adventure, player), meld = melded.has(player), last = made.get(player), now = (build: Build) => FOR_NOW.reduce((b, change) => change(adventure, player, b), build);
-  if (last && last.board === board && last.worn === worn && last.meld === meld && last.helping === helping()) return now(last.build);
+  if (last && last.board === board && last.worn === worn && last.meld === meld) return now(last.build);
   const plain = buildFrom(board, worn), { weapon } = plain.slots;
   const build = meld && weapon?.elements.includes('life') && BLADES.has(weapon.item) ? { ...plain, slots: { ...plain.slots, weapon: { ...weapon, ethereal: true as const } } } : plain;
-  made.set(player, { board, worn, meld, helping: helping(), build });
+  made.set(player, { board, worn, meld, build });
   return now(build);
 }
 

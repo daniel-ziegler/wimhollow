@@ -12,7 +12,7 @@ import { addAll } from './elements';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
-import { CAST, heal, mendsWith, neediest } from './healing';
+import { CAST, heal, livens, neediest } from './healing';
 import { wrap } from './imps';
 import { round as tidy } from '../numbers';
 
@@ -84,7 +84,7 @@ export function lend(adventure: Adventure, player: Player, piece: SlotBuild, to:
 function land(adventure: Adventure, player: Player, piece: SlotBuild, at: { x: number; z: number }, near: boolean, dir: number, through: Through) {
   const { item, elements, stronger, bigger, twice } = piece, power = stronger * (twice ? 1.5 : 1), own = LENDS[item];
   if (own && near) { own(adventure, player, piece, dir); return; }
-  const hit = LENT.hits[item], heals = mendsWith(piece) ? LENT.heals[item] : undefined;
+  const hit = LENT.hits[item], heals = livens(piece) ? LENT.heals[item] : undefined;
   if (heals) {
     heal(adventure, player, player, heals * power, 'lent', piece);
     const friend = neediest(adventure, player, LENT.near, [player]);
