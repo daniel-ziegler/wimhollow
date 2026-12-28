@@ -1,0 +1,21 @@
+// What kind of thing an item is, in a word or two: "Bug · 1 pocket", "Material". It follows from the rules, so a new item has it by itself.
+import { cropFrom } from '../../rules/crops';
+import { isDishId, isShining } from '../../rules/dishes';
+import { isFood } from '../../rules/food';
+import { itemInfo, WEAR, type ItemId } from '../../rules/items';
+import { KINDS, pieceOf, roomOf } from '../../rules/patchwork';
+import { KIND_NAMES } from './kind-text';
+
+/** Only for what doesn't show it in the rules. */
+const CLASSES: { readonly [I in ItemId]?: string } = {
+  chest_key: 'Key', spark: 'Keepsake', golden_thimble: 'Boss key', waking_coal: 'Boss key', sky_bell: 'Boss key', living_thread: 'Boss part', ember: 'Boss part', storm_pearl: 'Boss part',
+  planter: 'Garden', garden_plot: 'Garden', pail: 'Garden', cooking_fire: 'Cooking', stone_wall: 'Building', lantern: 'Building', homeward_button: 'Tool', deeper_backpack: 'Tool', canoe: 'Tool', moon_piece: 'Tool', whet_amber: 'Garden', whet_silver: 'Garden',
+};
+export function classOf(item: ItemId): string {
+  const piece = pieceOf(item), { group, wear } = itemInfo(item);
+  if (piece && (!piece.free || piece.joins)) {
+    const { turns, health, chain, charm, sewn, braids } = piece, kind = KINDS[item], what = turns ? 'Element' : health ? 'Heart' : chain ? chain.starts ? 'Chain starter' : 'Chain' : !charm || braids ? 'Connector' : sewn && 'change' in sewn && !kind ? 'Area' : kind ? null : 'Charm', pockets = roomOf(item);
+    return [...(kind ? [KIND_NAMES[kind]] : []), ...(what ? [what] : []), pockets ? `${pockets} ${pockets === 1 ? 'pocket' : 'pockets'}` : 'no pocket'].join(' · ');
+  }
+  return wear ? WEAR[wear] : CLASSES[item] ?? (cropFrom(item) ? 'Seed' : isShining(item) ? 'Boosted dish' : isDishId(item) || item === 'fine_star_salad' ? 'Dish' : isFood(item) ? 'Food' : group === 'tools' ? 'Tool' : 'Material');
+}

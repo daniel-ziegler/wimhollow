@@ -17,7 +17,7 @@ import { removeImp, spawnFoe } from './combat';
 import type { Feature } from './feature';
 import { isIntro } from './guide-steps';
 import type { Imp, ImpOrders } from './imps';
-import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from './kinds';
+import { plainOf, IMP_KIND_IDS, type ImpKind } from './kinds';
 import { biteCrop } from './farming';
 import { chopPlant } from './plants';
 import { contents, drop, putIn, stored, takeOut } from './storage';
@@ -41,7 +41,7 @@ const STOLEN = 'waves:stolen';
 export type RaiderKind = ImpKind;
 export type Count = { readonly [K in RaiderKind]?: number };
 /** Like "2 imps, 1 thistle cub and 1 Grumblehive". */
-export const countOf = (count: Count) => IMP_KIND_IDS.flatMap(k => (count[k] ? [`${count[k]} ${IMP_KINDS[k][count[k] === 1 ? 'one' : 'many']}`] : [])).join(', ').replace(/, ([^,]*)$/, ' and $1');
+export const countOf = (count: Count) => IMP_KIND_IDS.flatMap(k => (count[k] ? [`${count[k]} ${plainOf(k)[count[k] === 1 ? 'one' : 'many']}`] : [])).join(', ').replace(/, ([^,]*)$/, ' and $1');
 /** It has made up its mind, so it gets no new goal. */
 const busy = (imp: Imp) => imp.state === 'wind' || imp.state === 'pounce';
 /** Who comes in each wave for one player, and how many more imps in each for everyone else who is near. They never get tougher. */
@@ -196,7 +196,7 @@ function lead(adventure: Adventure, attack: Attack) {
     if (off && attack.stuff.some(t => Math.hypot(t.x - imp.x, t.z - imp.z) < off)) { raider.breaks = null; raider.orders.goal = { x: imp.x, z: imp.z }; raider.orders.reach = 0; continue; }
     const paths = raider.loot ? attack.away ??= new Paths(adventure.land, attack.home, attack.exits) : attack.paths;
     if (raider.loot && paths.there(imp)) {
-      for (const player of adventure.players.values()) adventure.say(player, `${IMP_KINDS[raider.kind].some} got away with ${name(raider.loot)}.`);
+      for (const player of adventure.players.values()) adventure.say(player, `${plainOf(raider.kind).some} got away with ${name(raider.loot)}.`);
       removeImp(adventure, imp);
       gone(adventure, attack, imp, false);
       if (attacks.get(adventure) !== attack || attack.wait) return;
@@ -256,7 +256,7 @@ function steal(adventure: Adventure, attack: Attack, imp: Imp, raider: Raider, c
   raider.breaks = null;
   note(adventure, attack);
   tell(adventure, { t: 'loot', imp: imp.id, item });
-  for (const player of adventure.players.values()) adventure.say(player, `${IMP_KINDS[raider.kind].some} stole ${name(raider.loot)}! Catch it!`);
+  for (const player of adventure.players.values()) adventure.say(player, `${plainOf(raider.kind).some} stole ${name(raider.loot)}! Catch it!`);
 }
 const note = (adventure: Adventure, { raiders }: Attack) =>
   adventure.remember(STOLEN, [...raiders.values()].flatMap(({ loot }) => (loot ? [{ ...loot }] : [])));

@@ -1,9 +1,10 @@
 // Workbenches: everyone gets one from the first chest and puts it where they like.
 // At one you craft any known recipe, as many at once as the bag has enough for.
 import type { Adventure } from '../adventure';
-import { USE_REACH, USE_SLACK } from '../config';
-import { isRecipeId, itemInfo, listItems, RECIPES, type Items, type RecipeId } from '../items';
+import { PLAYER_RADIUS, USE_REACH, USE_SLACK } from '../config';
+import { givesFor, isRecipeId, itemInfo, listItems, RECIPES, type Items, type RecipeId } from '../items';
 import type { Land } from '../land';
+import { tileAt } from '../map';
 import { spotFor, type Spot } from '../spots';
 import { thingInfo } from '../things';
 import { arrivalOn } from '../waterfall';
@@ -13,7 +14,7 @@ import { CAIRNS_REACH } from './cairns';
 import type { Feature } from './feature';
 import { hasOwnReached } from './guide-steps';
 import { madeFirst } from './levels';
-import { hidden, keepOut } from './gathering';
+import { gardensOn, hidden, keepOut } from './gathering';
 
 /** What the workbench tells the browser: to open its screen, or how a craft went. made is null when it didn't work. */
 export type CraftingNews = { open: number } | { made: RecipeId | null; count: number };
@@ -32,12 +33,12 @@ const AROUND = Array.from({ length: 8 }, (_, ring) => Array.from({ length: 16 },
 /** How much a spot near the last one counts against one near where someone points, and how far away the last one still does. Otherwise the see-through one would flicker while someone walks. */
 const STAYS = { near: 0.35, far: 1.3 } as const;
 /** Room round a workbench or what people cook with, beside other things, and where people arrive. */
-const ROOM = { workbench: 0.7, cooking_fire: 0.75, chopping_table: 1.05, lantern: 0.36 } as const, THING_GAP = 1.1, LANTERN_GAP = 0.8, SPAWN_ROOM = 2;
+const ROOM = { workbench: 0.7, cooking_fire: 0.75, lantern: 0.36 } as const, THING_GAP = 1.1, LANTERN_GAP = 0.8, SPAWN_ROOM = 2;
 /** The ground around the old ruin is heaped up to this far from its middle, and would cover the stones of a low fire. */
 const HEAPED = 4.8;
 export type Stand = keyof typeof ROOM;
 
-/** A spot for a workbench, a cooking fire, a chopping table or a lantern near this one that is in nobody's way, or null. The browser asks too, to show where it would go, and says where it showed it last. */
+/** A spot for a workbench, a cooking fire or a lantern near this one that is in nobody's way, or null. The browser asks too, to show where it would go, and says where it showed it last. */
 export function benchSpot(land: Land, people: Iterable<Spot>, x: number, z: number, kind: Stand = 'workbench', last?: Spot | null): Spot | null {
   const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z), near = (a: Spot, b: Spot, gap: number) => far(a, b) < gap, around = { x, z };
   const things = [...land.things.values()].filter(t => near(t, around, 8)), closed = keepOut({ land }).filter(c => near(c, around, c.radius + 3)), cairns = things.filter(t => t.kind === 'cairns'), ruins = kind === 'workbench' ? [] : things.filter(t => t.kind === 'ruin'), all = [...people], room = ROOM[kind], arrival = arrivalOn(land.map);
@@ -61,10 +62,25 @@ export function benchSpot(land: Land, people: Iterable<Spot>, x: number, z: numb
   return best;
 }
 
+/** Why nothing of this kind can go right here, in words for players. The most telling reason first. For whatever else people put down too, which has rules of its own but the same reasons. */
+export function whyNotStand(land: Land, people: Iterable<Spot>, x: number, z: number, kind: Stand = 'workbench'): string {
+  const near = (a: Spot, gap: number) => Math.hypot(a.x - x, a.z - z) < gap, things = [...land.things.values()], room = ROOM[kind], tile = tileAt(land.map, x, z);
+  if (tile === undefined || tile === 'water' || !(land.beyond(x, z) || land.dry(x, z))) return 'too close to the water';
+  if (near(arrivalOn(land.map), SPAWN_ROOM)) return 'this is where everyone arrives';
+  if (gardensOn(land).some(g => near(g, g.radius + room)) || things.some(t => t.kind === 'cairns' && near(t, CAIRNS_REACH))) return 'too close to a puzzle';
+  if (things.some(t => t.kind === 'ruin' && near(t, HEAPED))) return 'too close to the ruin';
+  const other = things.find(t => t.kind !== 'ruin' && thingInfo(t.kind).grid === undefined && near(t, THING_GAP));
+  if (other) return 'something already stands here';
+  if (hidden(land, x, z)) return 'a treetop would hide it';
+  for (const p of people) if (near(p, room + PLAYER_RADIUS)) return 'someone is standing here';
+  if (keepOut({ land }).some(c => near(c, c.radius + room))) return 'the path has to stay free';
+  return 'there isn’t enough room';
+}
+
 /** Puts one down near where someone pointed, out of their bag. */
 export function putStand(adventure: Adventure, player: Player, kind: Stand, { x, z }: Spot) {
   const spot = benchSpot(adventure.land, adventure.players.values(), x, z, kind);
-  if (!spot) { adventure.say(player, `There’s no good place for a ${itemInfo(kind).name.toLowerCase()} here.`); return; }
+  if (!spot) { adventure.say(player, `Your ${itemInfo(kind).name.toLowerCase()} can’t go here: ${whyNotStand(adventure.land, adventure.players.values(), x, z, kind)}`); return; }
   if (!adventure.take(player, { [kind]: 1 })) return;
   adventure.clearGround(spot.x, spot.z);
   adventure.add(kind, spot.x, spot.z);
@@ -94,8 +110,9 @@ function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: nu
   const hand = byHand(adventure.gear, recipe);
   if (!hand && !atWorkbench(adventure, player)) { adventure.say(player, 'Walk back to a workbench to craft.'); return false; }
   if (count > enoughFor(adventure.bag(player), recipe) || !adventure.take(player, needsFor(recipe, count))) return false;
-  adventure.give(player, { [RECIPES[recipe].makes]: count });
-  if (adventure.bag(player)[RECIPES[recipe].makes]) justMade(adventure, player, RECIPES[recipe].makes);
+  adventure.give(player, { [RECIPES[recipe].makes]: count * givesFor(recipe) });
+  // A handful of branches isn't something new to hold.
+  if (givesFor(recipe) === 1 && adventure.bag(player)[RECIPES[recipe].makes]) justMade(adventure, player, RECIPES[recipe].makes);
   madeFirst(adventure, player, recipe);
   if (hand) {
     // Theirs is made, so the first puzzle doesn't bring another.

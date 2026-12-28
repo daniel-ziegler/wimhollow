@@ -8,7 +8,7 @@ export const CAIRN_WARMUPS = {
   crow: { marks: 2, sizes: 3, spots: [[1, 3], [2, 13], [11, 12]], crow: 0, warmup: true },
 } as const satisfies Record<string, Step>;
 
-/** Three that lead up to the real ones: 7, 10 and 13 moves at best, where the last of STEPS takes 18. */
+/** Three that lead up to the real ones: 7, 10 and 13 moves at best, where the last of STEPS takes 9. */
 export const CAIRN_EASY: readonly Step[] = [
   { marks: 2, sizes: 3, spots: [[2, 11], [12, 3], [13, 1]] },
   { marks: 3, sizes: 3, spots: [[22, 13, 11], [12, 2], [1, 21], [3, 23]] },

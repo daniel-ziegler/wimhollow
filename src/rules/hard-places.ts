@@ -1,0 +1,34 @@
+// The places that are hard for whoever comes too early: what Wim says there, and from which level on he doesn't (client/companion.ts).
+// Old stones mark the edge of the large ones, see features/borders.ts. Nothing says the name of a place, because Becca didn't like that.
+import { AREAS } from './areas-map';
+import type { Land } from './land';
+import { far } from './numbers';
+import type { WimLineId } from './wim-lines';
+
+export interface HardPlace { /** From this level on Wim says nothing. */ readonly level?: number; readonly line: WimLineId }
+/** By how far out each lies and what lives there. */
+export const HARD = {
+  // The large ones, whose edge the old stones mark. Whoever passes those is warned every time, until they have beaten the Seamantis. Becca asked for that.
+  hollow: { line: 'warn.hollow' }, giants: { line: 'warn.giants' }, brook: { line: 'warn.brook' }, birches: { line: 'warn.birches' }, flowers: { line: 'warn.flowers' },
+  caps: { line: 'warn.caps' }, shelves: { line: 'warn.shelves' }, puffs: { line: 'warn.puffs' }, glow: { line: 'warn.glow' },
+  // The small ones with one kind of enemy, see REGIONS in wide-map.ts. They have no stones, so he says something once, before they walk in.
+  'region-camp': { level: 3, line: 'warn.camp' }, 'region-camp2': { level: 4, line: 'warn.camp' }, 'region-down': { level: 3, line: 'warn.down' }, 'region-down2': { level: 4, line: 'warn.down' },
+  'region-honey': { level: 3, line: 'warn.honey' }, 'region-bells': { level: 4, line: 'warn.glow' }, 'region-spin': { level: 4, line: 'warn.puffs' }, 'region-caps': { level: 4, line: 'warn.caps' },
+} as const satisfies { readonly [place: string]: HardPlace };
+export type HardId = keyof typeof HARD;
+/** What he says in turn at the stones after the first time at each place, so that he doesn't repeat himself. They fit anywhere. */
+export const AT_STONES = ['warn.brook', 'warn.hollow', 'warn.flowers', 'warn.caps', 'warn.giants'] as const satisfies readonly WimLineId[];
+export const isHardId = (id: unknown): id is HardId => typeof id === 'string' && Object.hasOwn(HARD, id);
+
+/** Which of the large ones a spot is in, or null. Only on land with areas. */
+export function hardGround({ map }: Pick<Land, 'map'>, x: number, z: number): HardId | null {
+  const { wild } = map;
+  if (!wild?.area) return null;
+  const id = AREAS[wild.area(x, z)]?.id ?? ((wild.hollow?.(x, z) ?? 0) > 0.5 ? 'hollow' : null);
+  return isHardId(id) ? id : null;
+}
+/** Which one a spot is in, the small ones first. */
+export function hardAt(land: Pick<Land, 'map'>, x: number, z: number): HardId | null {
+  const region = land.map.places?.regions.find(r => far(r, { x, z }) < r.radius), id = region && `region-${region.id}`;
+  return isHardId(id) ? id : hardGround(land, x, z);
+}

@@ -97,14 +97,16 @@ export function feelKnobs(changed: () => void) {
   const remember = () => keptHere.write('feel-knobs', { shown, opened: [...opened] });
   /** Parts that somebody opened or closed. The first one is open otherwise. */
   const opened = new Map<string, boolean>(before?.opened);
+  let first: string | null = null;
   function draw() {
     const tabs = document.createElement('div'), title = document.createElement('strong'); tabs.className = 'picks';
-    for (const item of items) { const b = button(picture(item, false, true), () => { shown = item; remember(); draw(); }); b.className = 'pick'; b.title = ITEMS[item].name; b.setAttribute('aria-label', `Sliders of ${ITEMS[item].name}`); b.setAttribute('aria-pressed', String(item === shown)); tabs.append(b); }
+    for (const item of items) { const b = button(picture(item, false, true), () => { shown = item; remember(); draw(); }); b.className = 'pick'; b.dataset.tip = item; b.setAttribute('aria-label', `Sliders of ${ITEMS[item].name}`); b.setAttribute('aria-pressed', String(item === shown)); tabs.append(b); }
     element.replaceChildren(tabs, title);
     if (!shown) return;
     const item = shown, burns = items.map(i => ELEMENTS[i]).find(e => e), own = isWeapon(item) && ownTrail(item, burns);
     // How the wind looks is the same for all weapons, and stands in the address by itself. What an element draws in its place has no use for its sliders, and only fire goes by those of the weapon's trail.
     const all = [...allOf(item).filter(k => !(own && k.part === 'Trail of the blade' && !hasWake(burns!))), ...(wearOf(item) === 'weapon' ? windKnobs(!own) : [])];
+    if (first) all.sort((a, b) => Number(b.part === first) - Number(a.part === first));
     title.textContent = ITEMS[item].name;
     if (!all.length) { const none = document.createElement('p'); none.textContent = 'No sliders for this one yet.'; element.append(none); return; }
     element.append(...sliderGroups(all, shown, opened, remember, changed, draw));
@@ -120,6 +122,8 @@ export function feelKnobs(changed: () => void) {
     },
     /** The sliders of this one, if it is worn. */
     show(item: ItemId) { if (items.includes(item)) { shown = item; draw(); } },
+    /** This part of the sliders stands first, so it is also open. */
+    puts(part: string | null) { if (first !== part) { first = part; draw(); } },
     /** Other numbers are shown now. */
     again: draw,
     /** The part of the hit that is happening is lit. */

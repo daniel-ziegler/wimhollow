@@ -29,24 +29,22 @@ export const AMOUNTS = {
   // Beside those of the first part of the Hollow, which `truffleSpots` in crow.ts picks.
   rose_truffle: { caps: 6 },
   moon_moss: { hollow: 6, caps: 2, shelves: 12, 'region-bells': 1 },
-  wild_dewberry: { meadow: 4, birches: 8 },
-  wild_bellsquash: { meadow: 4, flowers: 8 },
-  wild_starberry: { meadow: 6, birches: 4 },
-  wild_moonmorel: { hollow: 2, glow: 2, puffs: 8 },
-  wild_elderberry: { meadow: 3, giants: 5 },
-  wild_bell_oats: { meadow: 3, flowers: 5 },
-  wild_crook_barley: { meadow: 3, birches: 5 },
-  wild_unicorn_carrot: { meadow: 4, flowers: 4 },
-  wild_lantern_gourd: { meadow: 3, brook: 5 },
-  wild_acorn_squash: { meadow: 4, giants: 4 },
-  wild_bilberry: { hollow: 3, caps: 5 },
-  wild_buckwheat: { hollow: 3, puffs: 5 },
-  wild_braided_rye: { hollow: 3, shelves: 5 },
-  wild_button_squash: { hollow: 4, caps: 4 },
-  wild_dusk_gourd: { hollow: 3, glow: 5 },
-  wild_heartbeet: { hollow: 3, shelves: 5 },
+  // Of the crops, each of these is a small patch. Raise PATCHES in wild-crops.ts after a change to them, not SPREAD.
+  // A few kinds grow all over the forest or the Hollow, and each of the eight large areas has one that grows only there.
+  wild_dewberry: { meadow: 24, brook: 7 },
+  wild_starberry: { meadow: 9, flowers: 2, birches: 3 },
+  wild_unicorn_carrot: { meadow: 4, giants: 7 },
+  wild_acorn_squash: { giants: 7 },
+  wild_elderberry: { birches: 8 },
+  wild_bellsquash: { flowers: 9 },
+  wild_lantern_gourd: { brook: 7 },
+  wild_moonmorel: { hollow: 6, shelves: 3, glow: 2 },
+  wild_bilberry: { hollow: 5, puffs: 3, caps: 2 },
+  wild_button_squash: { caps: 7 },
+  wild_buckwheat: { puffs: 7 },
+  wild_heartbeet: { shelves: 7 },
   // The rarest one.
-  wild_moon_truffle: { hollow: 1, glow: 3 },
+  wild_moon_truffle: { glow: 5 },
 } as const satisfies { readonly [thing: string]: Amounts };
 /** Saved with a world, as the note `gathering:spread`: which round of the amounts it has. */
 export const SPREAD = 7;

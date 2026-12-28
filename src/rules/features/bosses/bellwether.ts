@@ -4,6 +4,7 @@ import type { Adventure } from '../../adventure';
 import { WALK_SPEED } from '../../config';
 import type { Player } from '../../world';
 import { addFoe, removeFoe, type Foe } from '../combat';
+import { gently } from './alike';
 import { Boss, BOSS, seconds, steps } from './boss';
 import { ahead, inLane, reachOf, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
 import { far, round } from '../../numbers';
@@ -46,7 +47,7 @@ export type LambAct = 'pop' | 'hop' | 'crouch' | 'leap' | 'rest' | 'fly';
 interface Lamb extends Spot { id: number; facing: number; health: number; act: LambAct; age: number; from: Spot; to: Spot; way: number; by: number; foe: Foe }
 
 export class Bellwether extends Boss {
-  readonly kind = 'bellwether'; readonly name = REMADE.on ? 'The Tollstorm' : 'The Bellwether'; readonly alone: number = REMADE.on ? STORM.hp : RAM.health; readonly radius = RAM.radius; readonly body = RAM.body;
+  readonly kind = 'bellwether'; readonly name = REMADE.on ? 'The Tollstorm' : 'The Bellwether'; readonly alone: number = gently(REMADE.on ? STORM.hp : RAM.health); readonly radius = RAM.radius; readonly body = RAM.body;
   protected override readonly pace = RAM.pace; protected override readonly bar = RAM.stagger;
   /** `stuck`: with its horns in a boulder. */
   protected override readonly stuns = new Set(['stunned', 'stuck']);

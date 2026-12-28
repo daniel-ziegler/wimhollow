@@ -14,7 +14,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   ...Object.fromEntries(FRESH_CRAFT.map(({ id, bag }) => [id, `${CRAFT}&about=${id}&bag=${bag}`])),
   craft: `${CRAFT}&bag=${FIRST_BAG}`,
   farm: 'world=gear&show=farm',
-  cooking: 'world=gear&show=cooking&at=55.4,65.9',
+  cooking: 'world=gear&show=station&at=53.2,67.6&quiet',
+  station: 'world=gear&show=station&at=53.2,67.6&quiet',
   crops: 'world=gear&show=crops',
   mountain: 'world=gear&show=mountain',
   seamantis: 'world=gear&show=seamantis',
@@ -23,6 +24,7 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   'first-patch': 'first&wear=thorn_sword,leather_boots&bag=ladybird&say=Open the Patchwork (P) and put your first patch on.',
   canoe: 'world=wide&show=canoe&quiet',
   trader: 'world=wide&show=trader&quiet',
+  market: 'world=wide&show=market&quiet',
   house: 'show=house&quiet',
   walls: 'world=wide&show=walls&quiet&time=day&at=232,258',
   // Both 70 seconds before dusk, so that Wim's warning comes first: the first dangerous night, and a later one in a yard.

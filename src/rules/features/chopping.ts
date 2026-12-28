@@ -4,11 +4,13 @@ import type { Adventure } from '../adventure';
 import { bestAxe, cuts, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, STUMP, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type Rarity, type Tree } from '../chopping';
 import { LUCKY } from '../mining';
 import type { ItemId } from '../items';
+import { countsFrom } from '../late';
 import { far } from '../numbers';
 import { solidRadius } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
+import { fedOf } from './fed';
 import { wornBy } from './gear';
 import { gainXp, XP } from './levels';
 import { insideOf, puzzleGround, wouldBlock } from './views';
@@ -41,7 +43,7 @@ const BARE = 'chopping:bare';
 
 interface Part { blows: number; perfects: number; work: number }
 interface Cut { work: number; at: number; parts: Map<string, Part> }
-interface State { trees: Map<number, Cut>; /** The same as is saved. */ down: Map<number, number>; /** The same as is saved. */ bare: Set<number>; stumps: Map<number, { blows: number; at: number }>; people: Map<number, { streak: number; at: number }>; looked: number }
+interface State { trees: Map<number, Cut>; /** The same as is saved. */ down: Map<number, number>; /** The same as is saved. */ bare: Set<number>; stumps: Map<number, { blows: number; at: number }>; people: Map<number, { streak: number; at: number; /** See countsFrom. */ from: number }>; looked: number }
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure) => { let s = states.get(adventure); if (!s) states.set(adventure, s = { trees: new Map(), down: new Map((adventure.recall(DOWN) as [number, number][] | undefined) ?? []), bare: new Set((adventure.recall(BARE) as number[] | undefined) ?? []), stumps: new Map(), people: new Map(), looked: 0 }); return s; };
 const tell = (adventure: Adventure, news: ChoppingNews, player?: Player) => adventure.news('chopping', news as never, player);
@@ -50,16 +52,16 @@ const short = (work: number) => Math.min(1, Math.round(work * 1000) / 1000);
 function strike(adventure: Adventure, player: Player, it: Tree, late: number, long: number) {
   const { wood, id } = it, axe = bestAxe(adventure.bag(player)), { now } = adventure, { trees, people, down } = stateOf(adventure);
   if (!axe || !cuts(axe, wood) || isDown(adventure, player) || far(player, it) > reachOf(it) + SLACK || isHeld(adventure.land, it)) return;
-  const last = people.get(player.id), since = last ? now - last.at : Infinity;
+  const last = people.get(player.id), since = last ? now - last.from : Infinity;
   const off = Math.max(-1000, Math.min(1000, late)), said = gradeOf(off, long, wood, axe), grade = since < soonest(long, said) ? 'early' : said;
   if (since < soonest(long, 'early')) return;
-  const before = last && since < HELD.rests ? last.streak : 0, streak = grade === 'perfect' ? before + 1 : grade === 'good' ? before : 0, work = workOf(grade, long, before, wood, axe);
-  people.set(player.id, { streak, at: now });
+  const before = last && now - last.at < HELD.rests ? last.streak : 0, streak = grade === 'perfect' ? before + 1 : grade === 'good' ? before : 0, work = workOf(grade, long, before, wood, axe);
+  people.set(player.id, { streak, at: now, from: last ? countsFrom(last.from, soonest(long, grade), now) : now });
   const tree = trees.get(id) ?? { work: 0, at: now, parts: new Map<string, Part>() }, key = adventure.key(player), part = tree.parts.get(key) ?? { blows: 0, perfects: 0, work: 0 };
   trees.set(id, tree); tree.parts.set(key, part);
   part.blows++; part.work += work; if (grade === 'perfect') part.perfects++;
   tree.work += work; tree.at = now;
-  const find = wish.find ?? roll(oddsOf(work, grade, wood, axe, wornBy(adventure, player).boots === LUCKY), adventure.random());
+  const find = wish.find ?? roll(oddsOf(work, grade, wood, axe, wornBy(adventure, player).boots === LUCKY, 1 + (fedOf(player).luck ?? 0)), adventure.random());
   const item = find && findOf(wood, find, adventure.random());
   // The news comes first, so that screens know of a find before it is in the bag.
   tell(adventure, { blow: id, by: player.id, axe, grade, long, streak, work: short(tree.work), find, item });
@@ -76,7 +78,7 @@ function strike(adventure: Adventure, player: Player, it: Tree, late: number, lo
 function clear(adventure: Adventure, player: Player, it: Tree) {
   const { wood, id } = it, axe = bestAxe(adventure.bag(player)), { now } = adventure, { down, bare, stumps, people } = stateOf(adventure), until = down.get(id), last = people.get(player.id);
   if (bare.has(id) || !axe || !cuts(axe, wood) || isDown(adventure, player) || far(player, it) > reachOf(it) + SLACK || last && now - last.at < STUMP.apart || until !== undefined && now < until - WOODS[wood].back + STUMP.rests) return;
-  people.set(player.id, { streak: 0, at: now });
+  people.set(player.id, { streak: 0, at: now, from: now });
   const before = stumps.get(id), blows = (before && now - before.at < HEALS ? before.blows : 0) + 1, left = STUMP.blows - blows;
   tell(adventure, { stump: id, by: player.id, axe, left });
   if (left > 0) { stumps.set(id, { blows, at: now }); return; }

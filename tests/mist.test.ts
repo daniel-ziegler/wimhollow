@@ -5,16 +5,18 @@ import type { Game } from '../src/client/game';
 import { mistOf } from '../src/client/mist';
 import { STEP_MS } from '../src/rules/config';
 import { FEATURES } from '../src/rules/features';
-import { MIST, mistAt, openGround } from '../src/rules/features/mist';
+import { isMistCleared, MIST, mistAt, openGround } from '../src/rules/features/mist';
 import { LANDS } from '../src/rules/lands';
+import { ARRIVES, fromMarket, LIGHT_AT } from '../src/rules/market';
+import { fromMountain, GATE, isBeyond } from '../src/rules/mountain';
 import type { ServerMessage } from '../src/rules/protocol';
 import { World, type Player } from '../src/rules/world';
 
 const map = LANDS['forest-2']();
 
-function woods() {
+function woods(land = map) {
   let now = 1e12;
-  const world = new World(map), told: { to: Player | undefined; message: ServerMessage }[] = [], keep = () => {};
+  const world = new World(land), told: { to: Player | undefined; message: ServerMessage }[] = [], keep = () => {};
   const adventure = new Adventure(world, NEW_ADVENTURE, {
     now: () => now, random: () => 0.5, tell: (message, to) => { told.push({ message, to }); }, cleared: keep,
     keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep },
@@ -65,6 +67,38 @@ describe('the mist', () => {
     w.step();
     expect(mistAt(map, ada.x, ada.z)).toBeLessThan(0);
     expect(fromStart(ada)).toBeGreaterThan(30);
+  });
+  it('keeps everyone off the mountain who has no light, until a friend carries one into the mist, which clears it for good', () => {
+    const w = woods(LANDS['forest-14']()), spot = fromMountain(-12, 32), start = fromMountain(GATE.u, GATE.v + 4), ada = w.join('Ada', start.x, start.z);
+    const enter = (p: Player) => { w.adventure.moveTo(p, spot.x, spot.z); w.step(); return isBeyond(p.x, p.z); };
+    expect(enter(ada)).toBe(false);
+    expect(Math.hypot(ada.x - start.x, ada.z - start.z)).toBeLessThan(MIST.search);
+    const ben = w.join('Ben', start.x, start.z);
+    w.adventure.remember(`ending:${w.adventure.key(ben)}`, 'seen');
+    expect(enter(ada)).toBe(false);
+    expect(enter(ben)).toBe(true);
+    w.adventure.moveTo(ben, start.x, start.z);
+    expect(enter(ada)).toBe(true);
+    expect(isMistCleared(w.adventure)).toBe(true);
+  });
+  it('has a light in the temple that everyone can reach and take, and that opens the way', () => {
+    const w = woods(LANDS['intro-4']()), start = fromMountain(GATE.u, GATE.v + 4), spot = fromMountain(-12, 32), ada = w.join('Ada', start.x, start.z);
+    const take = () => FEATURES.mist.ask!(w.adventure, ada, { take: true }), enter = () => { w.adventure.moveTo(ada, spot.x, spot.z); w.step(); return isBeyond(ada.x, ada.z); };
+    take();
+    expect(enter()).toBe(false);
+    // On foot from where the way through the cliffs ends.
+    const from = fromMarket(ARRIVES.r, ARRIVES.u), seen = new Set(['0,0']), next = [[0, 0]];
+    let there = false;
+    for (const [i, j] of next) for (const [a, b] of [[i! + 1, j!], [i! - 1, j!], [i!, j! + 1], [i!, j! - 1]] as const) {
+      const x = from.x + a / 2, z = from.z + b / 2;
+      if (seen.has(`${a},${b}`) || Math.hypot(a, b) > 130 || !w.world.land.isFree(x, z)) continue;
+      seen.add(`${a},${b}`); next.push([a, b]); there ||= Math.hypot(x - LIGHT_AT.x, z - LIGHT_AT.z) < 1;
+    }
+    expect(there).toBe(true);
+    w.adventure.moveTo(ada, LIGHT_AT.x, LIGHT_AT.z);
+    take();
+    expect(enter()).toBe(true);
+    expect(isMistCleared(w.adventure)).toBe(true);
   });
   it('lets you walk again if the server never says so', () => {
     const at = { x: 61, z: map.size - 1 }, mine = mistOf({ position: at, land: { map }, me: {}, you: 7 } as unknown as Game);

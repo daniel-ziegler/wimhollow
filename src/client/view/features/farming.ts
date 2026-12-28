@@ -1,16 +1,19 @@
 // Planters and garden plots with their soil, dry or wet, what grows in them, and the drops when someone waters.
 import * as THREE from 'three';
-import { clamp } from '../../../rules/numbers';
+import { clamp, mix } from '../../../rules/numbers';
 import { cropOf, isWet, RIPE, WILD_KINDS, wildCrop, type CropId, type WildKind } from '../../../rules/crops';
-import type { FarmingNews } from '../../../rules/features/farming';
+import { isChoose, isReap, type FarmingNews, type ReapNews } from '../../../rules/features/farming';
 import { fightOf } from '../../fight';
-import type { Game } from '../../game';
+import type { Blade, Game } from '../../game';
 import { Batch } from '../ink';
 import { aboveYou } from '../mountain/ground';
 import { Moonshine } from '../moonshine';
+import { between, CARRY } from '../people';
 import { earth, planterBox, plotCorner, SOIL } from '../planter';
 import { rattleOf } from '../rattle';
 import { bare, part } from '../shapes';
+import { Bits } from './bits';
+import { poseOf, type Stance } from './combat';
 import { growing, turnOf, type Growing } from './plants';
 import type { FeatureView, Scene, ThingShape } from './scene';
 
@@ -28,6 +31,13 @@ function toWater(game: Game, { x, z, facing }: { x: number; z: number; facing: n
   }
   return { way: facing, far: 0.8 };
 }
+/** One cut through a plant with the sickle, in milliseconds: how long it is, until when they draw back, and when the blade is through. */
+const REAP = 620, BACK = 170, THROUGH = 310;
+/** How they stand when it is drawn back and when it is through, and where the blade is: low, from their side across the plant. */
+const WOUND: Stance = [-0.8, 0.12, 2.6, 0.4, 0, 0, 0.7, 0.3], LOW: Stance = [0.7, 0.42, 3.6, 0.9, 0, 0, 0.4, -0.8];
+const SWEEP: readonly [Blade, Blade] = [{ yaw: -1.7, elev: -0.1, wrist: 0, roll: 0, far: 1.1 }, { yaw: 1.3, elev: -0.35, wrist: 0, roll: 0, far: 1.35 }];
+/** What falls when it is cut, and the glint of a sharper blade. */
+const CUT_LEAVES = [0x86a84a, 0xa9c561, 0x5f8a45], GLINTS = { harvest_sickle: null, whet_amber: [0xffcf62, 0xffe9ae], whet_silver: [0xffffff, 0xe6def5] } as const;
 const DROPS = 9, FALL_MS = 420, POUR_MS = 1100;
 
 function live(game: Game): Scene {
@@ -40,7 +50,9 @@ function live(game: Game): Scene {
   const water = new Map<number, number>(), scoops = new Map<number, { at: number; way: number; far: number; had: number }>(), fight = fightOf(game);
   const ripples = new Batch(bare(part(new THREE.TorusGeometry(1, 0.07, 5, 40).rotateX(Math.PI / 2).scale(1, 0.3, 1), 0xb4ece6)), true);
   const moonshine = new Moonshine(), CLOSE = 16; // tiles
-  group.add(drops.group, ripples.group, moonshine.mesh);
+  const cuts = new Map<number, ReapNews & { at: number; cut: boolean }>(), bits = new Bits();
+  let before = 0;
+  group.add(bits.mesh, drops.group, ripples.group, moonshine.mesh);
   /** Down into the water with the pail, and up again with the water in it. */
   function scoop(now: number, falling: THREE.Matrix4[]) {
     const rings: THREE.Matrix4[] = [];
@@ -64,14 +76,33 @@ function live(game: Game): Scene {
     }
     ripples.place(rings);
   }
+  /** Whoever harvests with a sickle swings it once, low through the plant, whatever they hold otherwise. A walk or a fight goes on at once. */
+  function reap(now: number) {
+    for (const [who, s] of cuts) {
+      const person = game.people.get(who), ms = now - s.at;
+      if (!person || ms > REAP || person.walking || fight.busy(who, now)) { cuts.delete(who); continue; }
+      const { x, z, facing } = person.shown, way = Math.atan2(s.x - x, s.z - z), wrap = Math.atan2(Math.sin(way - facing), Math.cos(way - facing));
+      const drawn = smooth(0, BACK, ms), through = smooth(BACK, THROUGH, ms), rests = smooth(THROUGH + 90, REAP, ms);
+      person.holds = 'harvest_sickle'; person.drawn = 1; person.off = null; person.empty = false;
+      person.pose = poseOf(LOW.map((_, i) => mix(mix(mix(0, WOUND[i]!, drawn), LOW[i]!, through), 0, rests)) as unknown as Stance, between(between(between(CARRY, SWEEP[0], drawn), SWEEP[1], through), CARRY, rests), facing + wrap * drawn * (1 - rests));
+      if (s.cut || ms < (BACK + THROUGH) / 2) continue;
+      s.cut = true;
+      const y = aboveYou(s.x, s.z) + SOIL, glint = GLINTS[s.reaps];
+      bits.throw('leaf', 9, s.x, s.z, way, 1.6, 1.5, CUT_LEAVES, y + 0.25, 0.2);
+      if (glint) bits.throw('spore', 7, s.x, s.z, way, 1.6, 1.2, glint, y + 0.35, 0.25);
+    }
+    bits.frame(Math.min(0.1, (now - before) / 1000)); before = now;
+  }
   return {
     group,
     news(news) {
+      if (isChoose(news)) return;
+      if (isReap(news)) { cuts.set(news.who, { ...news, at: performance.now(), cut: false }); return; }
       const { who, water: now, fills } = news as FarmingNews, person = game.people.get(who);
       if (fills && person) scoops.set(who, { at: performance.now(), ...toWater(game, person.shown), had: water.get(who) ?? 0 });
       water.set(who, now);
     },
-    welcome() { water.clear(); scoops.clear(); plants.welcome(); wets = new Map(); poured = new Map(); arrived = true; },
+    welcome() { water.clear(); scoops.clear(); cuts.clear(); plants.welcome(); wets = new Map(); poured = new Map(); arrived = true; },
     frame(now) {
       const lists = new Map<string, THREE.Matrix4[]>([...soils.keys()].map(key => [key, []])), here: Growing<CropId>[] = [], falling: THREE.Matrix4[] = [], clock = Date.now(), still = new Map<number, number>();
       for (const thing of game.land.things.values()) {
@@ -93,6 +124,7 @@ function live(game: Game): Scene {
       wets = still; arrived = false;
       for (const [key, batch] of soils) batch.place(lists.get(key)!);
       scoop(now, falling);
+      reap(now);
       drops.place(falling);
       plants.frame(now, here);
       const { x, z } = game.position;

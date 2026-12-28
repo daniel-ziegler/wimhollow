@@ -1,4 +1,4 @@
-/* The chopping table's small panel. The card for the finished salad looks like the pot's, see cooking.css. */
+/* The chopping board's small panel. The card for the finished salad looks like the pot's, see cooking.css. */
 #chop-area { position: fixed; inset: 0; z-index: 2; cursor: pointer; touch-action: none; pointer-events: auto; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 :is(#chop-area, #chop)[hidden] { display: none; }
 #hud #chop { position: fixed; z-index: 3; left: 50%; bottom: max(.9rem, env(safe-area-inset-bottom)); translate: -50% 0; width: min(33rem, 100vw - 1.6rem); padding: 1.1rem 1.4rem 1.15rem; border: 3px solid var(--ink); border-radius: 1.7rem; background: var(--strap); box-shadow: 0 5px 0 rgb(29 24 48 / .4); display: grid; justify-items: center; gap: .6rem; color: var(--paper); text-align: center; }
@@ -22,6 +22,8 @@
 #chop .knives button { display: grid; justify-items: center; align-content: start; gap: .1rem; padding: .3rem .1rem .4rem; border: 2px solid transparent; border-radius: .9rem; background: none; color: var(--paper); font-size: .82rem; line-height: 1.1; }
 #chop .knives button:hover { background: rgb(255 255 255 / .12); }
 #chop .knives button[aria-pressed=true] { border-color: var(--ink); background: var(--button); color: var(--ink); }
+#chop .helps { grid-template-columns: 1fr 1fr; }
+#chop .knives[hidden] { display: none; }
 #chop .knives img { display: block; width: 2.6rem; height: 2.6rem; pointer-events: none; }
 #chopped.fine { box-shadow: 0 .5rem 0 rgb(29 24 48 / .4), 0 0 0 6px #ffdf86, 0 0 3rem .6rem rgb(255 214 110 / .8); }
 #chopped .do { flex-wrap: wrap; justify-content: center; }

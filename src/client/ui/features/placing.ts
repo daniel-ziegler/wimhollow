@@ -15,10 +15,12 @@ import type { StartScreen } from './screen';
 /** How long you stay beside something before the button shows, so that it doesn't come up all over a garden as you walk. Q works at once. */
 const SHOWS_AFTER = 600;
 /** How long to hold it, how near an angry enemy hides it, and how high the sign floats over each see-through thing. */
-const HOLD_MS = 550, ANGRY = 5, OVER = { gem_seed: 1.55, workbench: 1.25, storage_chest: 0.95, planter: 0.8, garden_plot: 0.8, cooking_fire: 1.6, chopping_table: 0.95, lantern: 1.55, canoe: 0.9, dewberry_seed: 1.35, bellsquash_seed: 1.2, moonmorel_seed: 1.3, cloudberry_seed: 1.3, starberry_seed: 1.2,
-  elderberry_seed: 1.65, bell_oats_seed: 1.45, crook_barley_seed: 1.4, lantern_gourd_seed: 1.75, acorn_squash_seed: 1.2, unicorn_carrot_seed: 1.2, bilberry_seed: 1.3, buckwheat_seed: 1.4, braided_rye_seed: 1.75, button_squash_seed: 1.2, dusk_gourd_seed: 1.35, heartbeet_seed: 1.2, moon_truffle_seed: 1.2, glowcap_seed: 1.2, rose_truffle_seed: 1.2 } as const;
+const HOLD_MS = 550, ANGRY = 5, OVER = { gem_seed: 1.55, workbench: 1.25, storage_chest: 0.95, planter: 0.8, garden_plot: 0.8, cooking_fire: 1.6, lantern: 1.55, canoe: 0.9, dewberry_seed: 1.35, bellsquash_seed: 1.2, moonmorel_seed: 1.3, cloudberry_seed: 1.3, starberry_seed: 1.2,
+  elderberry_seed: 1.65, lantern_gourd_seed: 1.75, acorn_squash_seed: 1.2, unicorn_carrot_seed: 1.2, bilberry_seed: 1.3, buckwheat_seed: 1.4, button_squash_seed: 1.2, heartbeet_seed: 1.2, moon_truffle_seed: 1.2, glowcap_seed: 1.2, rose_truffle_seed: 1.2 } as const;
 /** With something in hand E puts it down, unless a thing to use is even closer than this, in tiles. */
 const FIRST = 0.6;
+/** How long something has no room before it says why, so that it doesn't flicker as you walk past trees. */
+const SAYS_AFTER = 250;
 /** How often to look again while you stand still, because others move and build too. */
 const AGAIN_MS = 250;
 
@@ -28,14 +30,25 @@ const useOfItem = (item: ItemId): Use => ({ word: itemInfo(item).use ?? '', name
 const above = ({ item, x, z }: Ghost) => ({ x, y: OVER[item as keyof typeof OVER] ?? 1, z });
 
 export const placing: StartScreen = app => {
-  const { game } = app, fight = fightOf(game), sign = overButton(() => place()), remove = document.createElement('button');
+  const { game } = app, fight = fightOf(game), sign = overButton(() => place()), remove = document.createElement('button'), refusal = document.createElement('div');
+  refusal.id = 'no-place'; refusal.hidden = true; refusal.setAttribute('role', 'status');
   sign.id = 'place-sign'; remove.id = 'remove-sign'; remove.type = 'button'; remove.hidden = true;
   // Under everything else on the screen.
-  document.getElementById('hud')!.prepend(remove);
+  document.getElementById('hud')!.prepend(remove, refusal);
 
   // ---- putting down ----
   /** What the last ghost was worked out from. */
   let key = '', looked = 0;
+  let refused: number | null = null;
+  /** Why it can't go where you point. */
+  function refuse(now: number) {
+    const { ghost } = hand, why = ghost && !ghost.allowed ? ghost.why : undefined;
+    if (!why) { refused = null; app.pin(refusal, null); return; }
+    refused ??= now;
+    const words = `Can’t go here: ${why}`;
+    if (refusal.textContent !== words) refusal.textContent = words;
+    app.pin(refusal, now - refused > SAYS_AFTER ? above({ ...ghost!, ...hand.shown }) : null);
+  }
   const place = () => { const { ghost } = hand; if (ghost) app.useItem(ghost.item, ghost); };
   function aim(now: number) {
     const item = app.aimed, { facing } = game.position, { x, z } = game.me?.shown ?? game.position, { pointer } = app;
@@ -89,6 +102,7 @@ export const placing: StartScreen = app => {
     frame(now, elapsed) {
       aim(now); glide(game, elapsed); takeBack(now, elapsed);
       const { ghost } = hand;
+      refuse(now);
       app.pin(sign, ghost?.allowed ? above({ ...ghost, ...hand.shown }) : null);
     },
     offer() {

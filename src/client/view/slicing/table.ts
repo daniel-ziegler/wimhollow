@@ -26,9 +26,12 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t, ease = (t: num
 
 export interface TableEvents { /** Something to show: a tap, a new round. */ changed(): void; /** Everything is in the bowl. fine: chopped on the beat. */ done(fine: boolean): void; /** The haunted table is ready for more berries. */ hungry(): void }
 export type Table = ReturnType<typeof makeTable>;
+/** A board on something else than its own stump, such as the counter of a cooking station. ground: how far the grass is below its feet, in its own measure. rest: the level it shows while nobody chops. */
+export interface On { yaw: number; size: number; ground: number; rest: number }
 /** x, y, z: where it stands in the world. */
-export function makeTable(x0: number, y: number, z0: number) {
-  const table = new THREE.Group(); table.position.set(x0, y, z0); table.rotation.y = YAW; table.scale.setScalar(SIZE);
+export function makeTable(x0: number, y: number, z0: number, on_?: On) {
+  const size0 = on_?.size ?? SIZE, rest = on_?.rest ?? 0;
+  const table = new THREE.Group(); table.position.set(x0, y, z0); table.rotation.y = on_?.yaw ?? YAW; table.scale.setScalar(size0);
   /** Whether somebody works here. */
   let used = false;
   let on: TableEvents = { changed() {}, done() {}, hungry() {} };
@@ -42,7 +45,7 @@ export function makeTable(x0: number, y: number, z0: number) {
     /* glsl */`void main() { o = vec4(mix(vec3(1.), pow(uShade/uSun, vec3(.4545)), .82), 1.); }`, { uHigh: { value: high } }, {
       transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
       stencilWrite: true, stencilRef: what, stencilFuncMask: what | SHADED, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
-  const BOARD_TOP = S.TOP + S.PLATE.thick + 0.016, onBoard = onTable(y + BOARD_TOP * SIZE, BOARD), onStump = onTable(y + (S.TOP + 0.02) * SIZE, FLAT);
+  const BOARD_TOP = S.TOP + S.PLATE.thick + 0.016, onBoard = onTable(y + BOARD_TOP * size0, BOARD), onStump = onTable(y + (S.TOP + 0.02) * size0, FLAT);
   interface Look { paint?: THREE.Material; outline?: THREE.Material | null; shade?: THREE.Material | null }
   function thing(shape: THREE.BufferGeometry, { paint = fill, outline = line, shade = onBoard }: Look = {}, into: THREE.Object3D = table) {
     const group = new THREE.Group();
@@ -53,7 +56,7 @@ export function makeTable(x0: number, y: number, z0: number) {
   const reshape = (group: THREE.Group, shape: THREE.BufferGeometry) => { for (const m of group.children) if (m instanceof THREE.Mesh) m.geometry = shape; };
 
   // ---- what stands there ----
-  const top = thing(S.stumpTop(), { paint: fillFlat, outline: null, shade: null }); top.position.y = 0.004; // The thing itself has the same top, for where nothing moves.
+  if (!on_) { const top = thing(S.stumpTop(), { paint: fillFlat, outline: null, shade: null }); top.position.y = 0.004; } // The thing itself has the same top, for where nothing moves.
   const plate = thing(S.choppingBoard(), { paint: fillBoard, outline: lineBoard, shade: onStump }); plate.position.set(S.PLATE.x, S.TOP + S.PLATE.thick / 2 + 0.014, 0);
   const bowl = new THREE.Group(); table.add(bowl); thing(S.bowl(), { shade: onStump }, bowl);
   const BOWL_AT = new THREE.Vector3(S.BOWL.x, S.TOP + 0.016, S.BOWL.z);
@@ -73,15 +76,14 @@ export function makeTable(x0: number, y: number, z0: number) {
     pieces.push({ group: g, age: 0, move: p => { const t = p.age / life; g.position.set(x + 0.05 * Math.sin(p.age * 3 + sway), y + 0.75 * t, z); g.rotation.set(-0.6, 0, sway + p.age); g.scale.setScalar(Math.max(0.001, size * Math.sin(Math.PI * clamp(t)) * (0.8 + 0.3 * Math.sin(p.age * 13 + sway)))); return t >= 1; } });
   }
   const haunted = new THREE.Group(); table.add(haunted);
-  thing(S.toadstools(), { shade: shadow }, haunted);
-  const lantern = handLantern(true, 'blue');
+  if (!on_) thing(S.toadstools(), { shade: shadow }, haunted);
   const LANTERN: [number, number, number] = [1.6, 0.02, -0.62];
-  { const at = (g: THREE.BufferGeometry) => put(g, LANTERN, [0, 0.2, 0], 0.72); thing(at(lantern.solid), { shade: shadow }, haunted); thing(at(lantern.glow!), { paint: glow, shade: null }, haunted); }
+  if (!on_) { const at = (g: THREE.BufferGeometry) => put(g, LANTERN, [0, 0.2, 0], 0.72), lantern = handLantern(true, 'blue'); thing(at(lantern.solid), { shade: shadow }, haunted); thing(at(lantern.glow!), { paint: glow, shade: null }, haunted); }
   const CANDLES = [[1.3, -0.28, 0.17], [1.12, -0.46, 0.25], [0.6, 0.66, 0.14]] as const;
   const flames = CANDLES.map(([x, z, high]) => { const c = thing(S.candle(high), { shade: onStump }, haunted); c.position.set(x, S.TOP + 0.016, z); const f = thing(S.flame(), { paint: glow, outline: null, shade: null }, haunted); f.position.set(x, S.TOP + high + 0.02, z); return f; });
   /** Where the ghost's berries come from. */
-  const CRATE: [number, number, number] = [-1.95, 0, 0.35];
-  { thing(put(crate(), CRATE, [0, 0.35, 0], 0.72), { shade: shadow }, haunted); const pile = CROP_ITEMS.starberry().solid; [[-0.16, 0.1, 0.4], [0.12, 0.12, 1.9], [0, -0.13, 3.1]].forEach(([x, z, turn]) => { const b = thing(pile, { shade: null }, haunted); b.position.set(CRATE[0] + x!, 0.6, CRATE[2] + z!); b.rotation.set(-1.2, turn!, 0); b.scale.setScalar(0.62); }); }
+  const CRATE: [number, number, number] = on_ ? [-2.3, on_.ground, 0.75] : [-1.95, 0, 0.35];
+  { thing(put(crate(), CRATE, [0, 0.35, 0], 0.72), { shade: shadow }, haunted); const pile = CROP_ITEMS.starberry().solid; [[-0.16, 0.1, 0.4], [0.12, 0.12, 1.9], [0, -0.13, 3.1]].forEach(([x, z, turn]) => { const b = thing(pile, { shade: null }, haunted); b.position.set(CRATE[0] + x!, CRATE[1] + 0.6, CRATE[2] + z!); b.rotation.set(-1.2, turn!, 0); b.scale.setScalar(0.62); }); }
   const spook = new THREE.Group(), GHOST = new THREE.Vector3(-0.42, 1.47, -0.98); haunted.add(spook);
   thing(S.ghost(), { paint: glow, outline: softLine, shade: null }, spook);
   { const cap = thing(S.hat(), { paint: glow, outline: softLine, shade: null }, spook); cap.position.set(0.015, 0.265, -0.02); cap.rotation.set(-0.12, 0, -0.1); }
@@ -228,7 +230,7 @@ export function makeTable(x0: number, y: number, z0: number) {
       b.drop += dt; b.hit = Math.max(0, b.hit - dt * 7);
       if (b.gone) continue;
       const t = clamp(b.drop / (ghostly() ? 0.55 : 0.3)), y = high(b); b.group.visible = b.drop > 0;
-      if (ghostly()) { const e = ease(t); b.group.position.set(mix(CRATE[0], b.x, e), mix(0.7, y, e) + Math.sin(Math.PI * t) * 0.75, mix(CRATE[2], 0, e) - Z0); b.group.rotation.set(LYING + (1 - e) * 3, 0, (1 - e) * 4); }
+      if (ghostly()) { const e = ease(t); b.group.position.set(mix(CRATE[0], b.x, e), mix(CRATE[1] + 0.7, y, e) + Math.sin(Math.PI * t) * 0.75, mix(CRATE[2], 0, e) - Z0); b.group.rotation.set(LYING + (1 - e) * 3, 0, (1 - e) * 4); }
       else { const bounce = t < 1 ? 0 : Math.max(0, Math.sin(clamp((b.drop - 0.3) / 0.16) * Math.PI)) * 0.06; b.group.position.set(b.x, mix(y + 1.3, y, t * t) + bounce, -Z0); b.group.rotation.set(LYING, 0, (1 - t) * (i - 1) * 0.6); }
       const squash = 1 - b.hit * 0.06; b.group.scale.set(b.size * (2 - squash), b.size, b.size * squash);
       const { id } = LEVELS[level]!;
@@ -320,12 +322,12 @@ export function makeTable(x0: number, y: number, z0: number) {
   let hover = 0;
   const pointed = () => { const b = berries[hover]; return b && open(b) ? b : berries.find(open) ?? null; };
   function setLevel(n: number) { level = n; made = 0; haunted.visible = ghostly(); for (const id of Object.keys(knives) as S.KnifeId[]) knives[id].visible = LEVELS[n]!.id === id; knife.set(0.5, 1.5, 0.3); changed(); }
-  setLevel(0);
+  setLevel(rest);
   const lampAt = (x: number, high: number, z: number, wide: number, color: Lamp['color']): Lamp => { const v = new THREE.Vector3(x, high, z).applyMatrix4(table.matrixWorld); return { x: v.x, y: v.y, z: v.z, wide, color }; };
   return {
     group: table, step, chop: (i: number) => chop(berries[i] ?? null), round, setLevel,
     /** Whoever works here hears what happens. null: nobody does, and the board is cleared. */
-    listen(to: TableEvents | null) { used = to !== null; on = to ?? { changed() {}, done() {}, hungry() {} }; if (!to) { clear(); empty(); setLevel(0); } },
+    listen(to: TableEvents | null) { used = to !== null; on = to ?? { changed() {}, done() {}, hungry() {} }; if (!to) { clear(); empty(); setLevel(rest); } },
     clear() { clear(); empty(); changed(); },
     point(i: number) { hover = i; },
     /** The ghost waves. */
@@ -334,7 +336,7 @@ export function makeTable(x0: number, y: number, z0: number) {
     berryAt(i: number) { const b = berries[i]; return b && open(b) ? table.localToWorld(new THREE.Vector3(b.x, BOARD_TOP + 0.15, 0)) : null; },
     ghostAt: () => table.localToWorld(spook.position.clone()),
     /** Warm and even over the board, so that berries stay red at night, with blue around it where it is haunted. */
-    lamps(): Lamp[] { table.updateMatrixWorld(); return used ? [lampAt(-0.1, 1.3, 0.25, 1.9, [0.62, 0.5, 0.4]), ...(ghostly() ? [lampAt(LANTERN[0] - 0.1, 0.8, LANTERN[2] + 0.2, 0.7, LAMPLIGHT.blue), lampAt(GHOST.x, 1.7, GHOST.z - 0.35, 0.8, [0.3, 0.75, 0.85])] : [])] : []; },
+    lamps(): Lamp[] { table.updateMatrixWorld(); return used ? [lampAt(-0.1, 1.3, 0.25, 1.9, [0.62, 0.5, 0.4]), ...(ghostly() ? [...(on_ ? [] : [lampAt(LANTERN[0] - 0.1, 0.8, LANTERN[2] + 0.2, 0.7, LAMPLIGHT.blue)]), lampAt(GHOST.x, 1.7, GHOST.z - 0.35, 0.8, [0.3, 0.75, 0.85])] : [])] : []; },
     get state() { return { level, over, made, busy: berries.length > 0, ghost: ghostly(), beats: beats as readonly boolean[], taps: taps.length, onBeat: berries.some(open) && onBeat(), fine: over && steadyHands() }; },
   };
 }

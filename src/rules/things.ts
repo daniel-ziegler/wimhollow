@@ -1,6 +1,8 @@
 // Things in the prototype world that remember something: a chest that is open, a plant that has grown.
 // (objects.ts is older and simpler: decorations that people place, with nothing to remember.)
 
+import { nearestAlong, stepOf } from './station';
+import { HIDEAWAY, type HideawayLook } from './hideaways';
 import { ROCK_WIDE } from './mining';
 import { nearestOnWall } from './wall-forms';
 
@@ -28,6 +30,8 @@ export interface ThingInfo {
 /** How each landmark looks, and how far from its middle it stops people. Saved by name, so never rename one. */
 export const LANDMARK_RADIUS = {
   tent: 0.95, fire: 0.5, stakes: 0.42, banner: 0.15, thistle: 0.3, thistles: 0.5, honeypot: 0.42, skep: 0.5, caps: 0.55, smallcaps: 0.35, whorl: 0, pinwheel: 0.2, bellflower: 0.25,
+  /** Old stones at the edge of a hard area, see features/borders.ts. */
+  watcher: 0.42, leaner: 0.42, stump: 0.4,
 } as const;
 export type LandmarkLook = keyof typeof LANDMARK_RADIUS;
 
@@ -66,24 +70,22 @@ export const THINGS = {
   canoe: { name: 'Canoe', radius: 0, state: { turn: 0, afloat: true, ridden: false }, use: s => (s.ridden ? null : s.afloat ? 'Get in' : 'Take') },
   /** The trader at the end of the river. It never leaves its place, see features/trader.ts. */
   trader: { name: 'Ondalo', radius: 0.68, state: {} },
+  /** The door to the ruined market. Once somebody has put a moon piece into it, it stays open. See features/market.ts. */
+  moon_door: { name: 'Moon door', radius: s => (s.open ? 0 : 1.35), state: { open: false } },
   wild_elderberry: { name: 'Moonlit elderberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_bell_oats: { name: 'Bell oats', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_crook_barley: { name: 'Crook barley', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_lantern_gourd: { name: 'Lantern gourds', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_acorn_squash: { name: 'Acorn squash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_unicorn_carrot: { name: 'Unicorn carrots', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_bilberry: { name: 'Starry bilberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_buckwheat: { name: 'Gilded buckwheat', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_braided_rye: { name: 'Braided rye', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_button_squash: { name: 'Button squash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_dusk_gourd: { name: 'Dusk gourds', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_heartbeet: { name: 'Heartbeets', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_moon_truffle: { name: 'Moon truffles', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   workbench: { name: 'Workbench', radius: 0.65, state: {}, use: () => 'Craft' },
-  /** A fire with a pot. While something cooks, mix lists what is in it, dish says what comes out, and until says when, and by is who cooks. See features/cooking.ts. */
-  cooking_fire: { name: 'Cooking fire', radius: 0.62, state: { mix: '', dish: '', until: 0, by: 0 }, use: s => (s.mix ? null : 'Cook') },
-  /** Where salads are chopped. See features/chopping.ts. */
-  chopping_table: { name: 'Chopping table', radius: 1, state: {}, use: () => 'Chop' },
+  /** A fire with a pot. While something cooks, mix lists what is in it, dish says what comes out, and until says when, and by is who cooks. step says how far it has grown, see station.ts. See features/cooking.ts. */
+  cooking_fire: { name: 'Cooking fire', radius: 0.62, state: { mix: '', dish: '', until: 0, by: 0, step: 1 }, use: s => (s.mix ? null : 'Cook') },
+  /** No longer in the game: the cooking station has a board. A saved world may still have some, which turn into their wood and stone as it opens, see features/given-back.ts. */
+  chopping_table: { name: 'Chopping table', radius: 1, state: {} },
   wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0, form: 0 } },
   floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
   door: { name: 'Door', radius: s => (s.open ? 0 : 0.08), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
@@ -104,6 +106,8 @@ export const THINGS = {
   landmark: { name: 'Landmark', radius: s => LANDMARK_RADIUS[s.look as LandmarkLook] ?? 0, state: { look: 'tent', turn: 0 } },
   /** The chest that a camp of imps guards. It fills up again: until says when. */
   camp_chest: { name: 'Camp chest', radius: 0.45, state: { region: '', open: false, until: 0 }, use: s => (s.open ? null : 'Open') },
+  /** A huge bud, a hollow log or a toppled cap with something in it. It fills up again: until says when. See features/finds.ts. */
+  hideaway: { name: 'Hiding place', radius: s => HIDEAWAY.looks[s.look as HideawayLook] ?? 0.6, state: { look: 'log', open: false, until: 0 }, use: s => (s.open ? null : 'Look inside') },
   /** The example. See features/testing.ts. */
   test_lamp: { name: 'Test lamp', radius: 0.25, state: { lit: false, until: 0 }, use: s => (s.lit ? 'Put out' : 'Light') },
 } as const satisfies Record<string, ThingInfo>;
@@ -112,13 +116,14 @@ export type ThingKind = keyof typeof THINGS;
 export const isThingKind = (value: unknown): value is ThingKind => typeof value === 'string' && Object.hasOwn(THINGS, value);
 export const thingInfo = (kind: ThingKind): ThingInfo => THINGS[kind];
 export const solidRadius = ({ kind, state }: Thing) => { const { radius } = thingInfo(kind); return typeof radius === 'number' ? radius : radius(state); };
-/** The point of a thing that is nearest to a spot: its middle, or anywhere along a wall, a door or a canoe. */
+/** The point of a thing that is nearest to a spot: its middle, or anywhere along a wall, a door, a canoe or a cooking station. */
 export function nearestOn(thing: Thing, to: { x: number; z: number }): { x: number; z: number } {
   const { kind, x, z, state } = thing;
   if (kind === 'canoe') {
     const way = Number(state.turn) * Math.PI / 2, dx = Math.sin(way), dz = Math.cos(way), on = Math.max(-1.3, Math.min(1.3, (to.x - x) * dx + (to.z - z) * dz));
     return { x: x + dx * on, z: z + dz * on };
   }
+  if (kind === 'cooking_fire') return nearestAlong(thing, stepOf(thing), to);
   return thingInfo(kind).grid === 'edge' ? nearestOnWall(thing, to) : { x, z };
 }
 /** How far someone is from a thing, as far as reaching it goes. */

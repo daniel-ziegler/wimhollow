@@ -27,14 +27,19 @@ export function whyNoRoom(board: Board, item: ItemId | null, cells: readonly Cel
 }
 
 /** How a square with room looks. It is quiet on purpose: a player found crosses and strong colors all over the page ugly and in their face. */
-export const TINT = tuned('ladybird', 'Patchwork: where it fits', { much: 1 }, { much: ['How strongly squares with room are tinted', 0, 3] });
+export const TINT = tuned('ladybird', 'Patchwork: where it fits', { much: 1, gray: 0.5, pulse: 0.45, beat: 2400 }, {
+  much: ['How strongly squares with room are tinted', 0, 3], gray: ['How gray the purple area gets', 0, 1], pulse: ['How much squares pulse where it does something', 0, 1], beat: ['How long one pulse takes', 600, 5000],
+});
 /** A warm tint in the color of the thread, with a fine seam where it would do something. first: with a plus, for somebody's very first patch. */
 function tint([x, y]: Cell, light: boolean, best: boolean, first: boolean): string {
   const much = (n: number) => Math.min(1, n * TINT.much).toFixed(2), inset = 7, color = light ? '#c9881f' : '#ffe3a1';
-  return `<g class="room"><rect x="${x * Q + inset}" y="${y * Q + inset}" width="${Q - 2 * inset}" height="${Q - 2 * inset}" rx="12" fill="${light ? '#ffcf5e' : '#ffe3a1'}" fill-opacity="${much(light ? best ? 0.42 : 0.2 : best ? 0.17 : 0.06)}" ${best ? `stroke="${color}" stroke-opacity="${much(light ? 0.6 : 0.4)}" stroke-width="2.5" stroke-dasharray="7 6" stroke-linecap="round"` : ''}/>`
+  return `<g class="room ${best ? 'best' : ''}"><rect x="${x * Q + inset}" y="${y * Q + inset}" width="${Q - 2 * inset}" height="${Q - 2 * inset}" rx="12" fill="${light ? '#ffcf5e' : '#ffe3a1'}" fill-opacity="${much(light ? best ? 0.46 : 0.09 : best ? 0.17 : 0.04)}" ${best ? `stroke="${color}" stroke-opacity="${much(light ? 0.6 : 0.4)}" stroke-width="2.5" stroke-dasharray="7 6" stroke-linecap="round"` : ''}/>`
     + `${first ? `<path d="M${(x + 0.5) * Q - 9} ${(y + 0.5) * Q}h18M${(x + 0.5) * Q} ${(y + 0.5) * Q - 9}v18" stroke="${color}" stroke-opacity=".8" stroke-width="4.5" stroke-linecap="round"/>` : ''}</g>`;
 }
+/** What marks the squares with room. */
 export const tints = (room: ReadonlySet<number>, best: ReadonlySet<number>, pockets: ReadonlySet<number>, first: boolean) => [...room].map(k => tint([k % FIELD, Math.floor(k / FIELD)], pockets.has(k), best.has(k), first)).join('');
+/** Gray over the purple field, below the pockets, for whatever only goes in pockets. */
+export const dusk = (inPockets: boolean) => (inPockets && TINT.gray ? `<rect x="2" y="2" width="${S - 4}" height="${S - 4}" rx="20" fill="#3d3c46" fill-opacity="${TINT.gray}"/>` : '');
 
 const corner = (cells: readonly Cell[]) => cells.reduce((a, c) => (c[1] < a[1] || (c[1] === a[1] && c[0] > a[0]) ? c : a));
 /** An outline around what is in hand: whole where it fits, in stitches where it does nothing, and with a cross where it can't go. */
@@ -43,12 +48,6 @@ export function verdict(cells: readonly Cell[], is: 'fits' | 'idle' | 'no'): str
   return `<g class="verdict"><path d="${d}" fill="${no ? BAD : 'none'}" fill-opacity=".14" stroke="#fff8e6" stroke-width="7" stroke-opacity=".7"/><path d="${d}" fill="none" stroke="${no ? BAD : THREAD}" stroke-width="3.5" ${is === 'fits' ? '' : 'stroke-dasharray="10 8"'}/>`
     + (no ? `<g transform="translate(${(x + 1) * Q - 6} ${y * Q + 6})"><circle r="12" fill="${BAD}" stroke="#fff8e6" stroke-width="2.5"/><path d="M-4 -4L4 4M4 -4L-4 4" fill="none" stroke="#fff8e6" stroke-width="3.5" stroke-linecap="round"/></g></g>` : '</g>');
 }
-/** Where the word goes that says why not: over the piece, or below it in the top row. In parts of the field. */
-export function besideIt(cells: readonly Cell[]): { left: string; top: string; below: boolean } {
-  const xs = cells.map(c => c[0]), ys = cells.map(c => c[1]), below = Math.min(...ys) < 1, part = (n: number) => `${(n * Q + 6) / (S + 12) * 100}%`;
-  return { left: part(Math.min(FIELD - 1.9, Math.max(1.9, (Math.min(...xs) + Math.max(...xs) + 1) / 2))), top: part(below ? Math.max(...ys) + 1.12 : Math.min(...ys) - 0.12), below };
-}
-
 // ---- the first patch ----
 const DONE = 'wimhollow-first-patch';
 let done = false;

@@ -17,7 +17,7 @@ export const chatting: StartScreen = app => {
   return {
     welcome() { told = null; },
     frame() {
-      const now = performance.now(), chats = talk.with !== null || wim.isAnswer || isOpen('note') || isOpen('wares') || isOpen('trader-says');
+      const now = performance.now(), chats = talk.with !== null || wim.isAnswer || (isOpen('note') && !document.querySelector('#note.aside')) || isOpen('wares') || isOpen('trader-says');
       // It begins, or they say something new.
       if (chats !== was || talk.says !== heard) { was = chats; heard = talk.says; active = now; }
       if (chats && now - active < QUIET_MS) { if (told === null || now - told > CHAT.again) { told = now; app.ask('chatting', { on: true }); } }

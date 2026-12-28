@@ -18,8 +18,14 @@ export const DISH_ITEMS = {
   lantern_soup: { name: 'Lantern Soup', group: 'plants' },
   wartlock_stew: { name: 'Wartlock Stew', group: 'plants' },
   silk_soup: { name: 'Silk Swirl Soup', group: 'plants' },
-  cloud_pudding: { name: 'Bellwether Pudding', group: 'plants' },
+  cloud_pudding: { name: 'Tollstorm Pudding', group: 'plants' },
 } as const satisfies Record<string, ItemInfo>;
+
+type Dishes = typeof DISH_ITEMS & { fine_star_salad: ItemInfo };
+/** A boosted dish is an item of its own: `shining_` and the id of the plain one. */
+export type ShiningId = `shining_${keyof Dishes}`;
+const FINE = { fine_star_salad: { name: 'Fine Star Berry Salad', group: 'plants' } } as const satisfies Record<string, ItemInfo>;
+const SHINING_ITEMS = Object.fromEntries(Object.entries({ ...DISH_ITEMS, ...FINE }).map(([id, { name, group }]) => [`shining_${id}`, { name: `Shining ${name}`, group }])) as Readonly<Record<ShiningId, ItemInfo>>;
 
 /** Never rename an id, because saved bags hold it. */
 export const GEAR_ITEMS = {
@@ -114,11 +120,12 @@ export const GEAR_ITEMS = {
   axe_stone: { name: 'Stone Axe', group: 'tools' },
   axe_amber: { name: 'Amber Axe', group: 'tools' },
   axe_silver: { name: 'Silver Axe', group: 'tools' },
-  // For the garden, see features/farming.ts.
+  // For the garden, see features/farming.ts. The whetstones sharpen the sickle for harvests, see SICKLES in crops.ts.
+  whet_amber: { name: 'Amber Whetstone', group: 'tools', own: true },
+  whet_silver: { name: 'Silver Whetstone', group: 'tools', own: true },
   planter: { name: 'Planter', group: 'tools', use: 'Place' },
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' },
   cooking_fire: { name: 'Cooking Fire', group: 'tools', use: 'Place' },
-  chopping_table: { name: 'Chopping Table', group: 'tools', use: 'Place' },
   /** In hand it builds like the wand does, see features/building.ts. */
   stone_wall: { name: 'Stone Wall', group: 'tools' },
   lantern: { name: 'Lantern', group: 'tools', use: 'Place' },
@@ -128,22 +135,20 @@ export const GEAR_ITEMS = {
   /** What Ondalo trades, see features/trader.ts. The backpack makes room in the bag for as long as someone has it (spacesIn in items.ts). */
   homeward_button: { name: 'Homeward Button', group: 'tools', own: true },
   deeper_backpack: { name: 'Deeper Backpack', group: 'tools', own: true },
+  /** A gift from Ondalo. It opens the door to the ruined market, see features/market.ts. */
+  moon_piece: { name: 'Moon Piece', group: 'tools', own: true },
   dewberry_seed: { name: 'Dewberry seed', group: 'plants', use: 'Plant' },
   bellsquash_seed: { name: 'Bellsquash seed', group: 'plants', use: 'Plant' },
   moonmorel_seed: { name: 'Moonmorel spore', group: 'plants', use: 'Plant' },
   cloudberry_seed: { name: 'Cloudberry seed', group: 'plants', use: 'Plant' },
   starberry_seed: { name: 'Star berry seed', group: 'plants', use: 'Plant' },
   elderberry_seed: { name: 'Moonlit elderberry seed', group: 'plants', use: 'Plant' },
-  bell_oats_seed: { name: 'Bell oats seed', group: 'plants', use: 'Plant' },
-  crook_barley_seed: { name: 'Crook barley seed', group: 'plants', use: 'Plant' },
   lantern_gourd_seed: { name: 'Lantern gourd seed', group: 'plants', use: 'Plant' },
   acorn_squash_seed: { name: 'Acorn squash seed', group: 'plants', use: 'Plant' },
   unicorn_carrot_seed: { name: 'Unicorn carrot seed', group: 'plants', use: 'Plant' },
   bilberry_seed: { name: 'Starry bilberry seed', group: 'plants', use: 'Plant' },
   buckwheat_seed: { name: 'Gilded buckwheat seed', group: 'plants', use: 'Plant' },
-  braided_rye_seed: { name: 'Braided rye seed', group: 'plants', use: 'Plant' },
   button_squash_seed: { name: 'Button squash seed', group: 'plants', use: 'Plant' },
-  dusk_gourd_seed: { name: 'Dusk gourd seed', group: 'plants', use: 'Plant' },
   heartbeet_seed: { name: 'Heartbeet seed', group: 'plants', use: 'Plant' },
   moon_truffle_seed: { name: 'Moon truffle spore', group: 'plants', use: 'Plant' },
   glowcap_seed: { name: 'Glowcap spore', group: 'plants', use: 'Plant' },
@@ -157,18 +162,16 @@ export const GEAR_ITEMS = {
   // What people cook, see dishes.ts.
   ...DISH_ITEMS,
   /** A star berry salad that somebody chopped well. */
-  fine_star_salad: { name: 'Fine Star Berry Salad', group: 'plants' },
+  ...FINE,
+  // The same, boosted.
+  ...SHINING_ITEMS,
   elderberry: { name: 'Moonlit elderberry', group: 'plants' },
-  bell_oats: { name: 'Bell oats', group: 'plants' },
-  crook_barley: { name: 'Crook barley', group: 'plants' },
   lantern_gourd: { name: 'Lantern gourd', group: 'plants' },
   acorn_squash: { name: 'Acorn squash', group: 'plants' },
   unicorn_carrot: { name: 'Unicorn carrot', group: 'plants' },
   bilberry: { name: 'Starry bilberry', group: 'plants' },
   buckwheat: { name: 'Gilded buckwheat', group: 'plants' },
-  braided_rye: { name: 'Braided rye', group: 'plants' },
   button_squash: { name: 'Button squash', group: 'plants' },
-  dusk_gourd: { name: 'Dusk gourd', group: 'plants' },
   heartbeet: { name: 'Heartbeet', group: 'plants' },
   moon_truffle: { name: 'Moon truffle', group: 'plants' },
   // What people find, and what enemies drop.
@@ -230,11 +233,12 @@ export type GearItemId = keyof typeof GEAR_ITEMS;
  * Never rename an id, because saves hold it. The Forked Twig, Acorn Rattle and Bluebell have no recipe: people win those.
  */
 export const GEAR_RECIPES = {
+  // For whoever has cut trees and is short of branches: in the playtest somebody had logs and couldn't make their first sword.
+  branch: { makes: 'branch', needs: { birch_wood: 1 }, gives: 3 },
   planter: { makes: 'planter', needs: { branch: 4, stone: 2 } },
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
   cooking_fire: { makes: 'cooking_fire', needs: { branch: 6, stone: 5 } },
-  chopping_table: { makes: 'chopping_table', needs: { branch: 6, stone: 2 } },
   stone_wall: { makes: 'stone_wall', needs: { stone: 1 } },
   lantern: { makes: 'lantern', needs: { branch: 3, stone: 2 } },
   canoe: { makes: 'canoe', needs: { birch_wood: 10, reed: 6, beeswax: 3 } },
@@ -248,6 +252,8 @@ export const GEAR_RECIPES = {
   fire_pendant: { makes: 'fire_pendant', needs: { ember: 1, amber: 3, glowcap: 3, star_iron: 1 } },
   bloom_staff: { makes: 'bloom_staff', needs: { branch: 6, glow_gem: 3, reed: 1 } },
   harvest_sickle: { makes: 'harvest_sickle', needs: { branch: 6, reed: 2, glow_gem: 2 } },
+  whet_amber: { makes: 'whet_amber', needs: { stone: 4, amber: 4, reed: 2 } },
+  whet_silver: { makes: 'whet_silver', needs: { whet_amber: 1, dawnsilver: 4, star_iron: 1 } },
   acorn_maul: { makes: 'acorn_maul', needs: { thistle_tuft: 5, birch_wood: 3, stone: 4, bark_curl: 1 } },
   // Strong gear also takes rare finds from trees and rocks, and what takes both hands takes several. A tool never takes a find that only itself or a better one brings.
   // The thistle ones take what lies around, what imps drop, or what a Stone Axe cuts: never amber, nor oak, which takes an Amber Axe. Each weapon of the second tier is made from the older one that it is held like. All of them take METAL, which people mine on the mountain. A rock gives 2.

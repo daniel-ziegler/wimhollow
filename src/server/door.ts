@@ -2,9 +2,10 @@
 // so the code itself isn't kept in the browser. Changing the code cancels every pass.
 
 import { READER } from '../rules/notes';
+import { SPEED_READERS } from '../rules/speeds';
 
 export const MIN_CODE_LENGTH = 12;
-const PASS_DAYS = 180;
+const PASS_DAYS = 180, RENEW_DAYS = 7;
 const COOKIE = 'wimhollow_pass';
 const text = new TextEncoder();
 
@@ -41,8 +42,29 @@ export async function hasPass(code: string, cookies: string | null, now: number)
   return same(text.encode(hex(await sign(code, `pass:${match[1]}`))), text.encode(match[2]!));
 }
 
+/** Whether a pass is more than a few days old, so that it is worth a new one. Ask only about one that hasPass took. */
+export const isAging = (cookies: string | null, now: number) => Number(new RegExp(`(?:^|;\\s*)${COOKIE}=(\\d{1,12})\\.`).exec(cookies ?? '')?.[1] ?? 0) * 1000 < now + (PASS_DAYS - RENEW_DAYS) * 86400_000;
+
+const NOTE_PASS_DAYS = 60;
+/** Lets one test copy write comments here, and nothing else. Only whoever is inside gets one, and a new family code cancels it like every pass. */
+export async function makeNotePass(code: string, copy: string, now: number): Promise<string> {
+  const until = Math.floor(now / 1000) + NOTE_PASS_DAYS * 86400;
+  return `${until}.${hex(await sign(code, `note:${copy}:${until}`))}`;
+}
+/** header: "Authorization: Bearer <note pass>". */
+export async function hasNotePass(code: string, copy: string, header: string | null, now: number): Promise<boolean> {
+  const match = /^Bearer (\d{1,12})\.([0-9a-f]{64})$/.exec(header ?? '');
+  if (!match || Number(match[1]) * 1000 < now) return false;
+  return same(text.encode(hex(await sign(code, `note:${copy}:${match[1]}`))), text.encode(match[2]!));
+}
+
 /** Whether a request brings the key that reads notes: "Authorization: Bearer <key>". */
-export async function readsNotes(header: string | null): Promise<boolean> {
+export const readsNotes = (header: string | null) => bringsKey(header, [READER]);
+/** Whether it brings a key that reads everyone's frame rates. The one for notes does that too. */
+export const readsSpeeds = (header: string | null) => bringsKey(header, [READER, ...SPEED_READERS]);
+async function bringsKey(header: string | null, fingerprints: readonly string[]): Promise<boolean> {
   const key = /^Bearer ([0-9a-f]{64})$/.exec(header ?? '')?.[1];
-  return key !== undefined && same(text.encode(hex(new Uint8Array(await crypto.subtle.digest('SHA-256', text.encode(key))))), text.encode(READER));
+  if (key === undefined) return false;
+  const print = text.encode(hex(new Uint8Array(await crypto.subtle.digest('SHA-256', text.encode(key)))));
+  return fingerprints.some(known => same(print, text.encode(known)));
 }

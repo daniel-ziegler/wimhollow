@@ -1,4 +1,4 @@
-// The small map at the top left, and the arrows to friends who are close but outside your screen. M or a tap makes the map big.
+// The small map at the top left, and the arrows to friends who are close but outside your screen. M or a tap makes the map big, and M, Escape, the X or a click beside it small again.
 // Both zoom with + and −, the scroll wheel and two fingers. Zoomed in, the big one can be dragged.
 import { floorParts, outlineOf } from '../../../rules/floor-parts';
 import { CURVE, formOf, pathOf } from '../../../rules/wall-forms';
@@ -18,6 +18,7 @@ import { onPictureBack } from '../lost';
 import { FINE, MapPicture } from './map-picture';
 import { drawIcon } from './map-icons';
 import { placesOn, type MapPlace } from './map-places';
+import { squaresOf, WHOLE } from './map-whole';
 import './map.css';
 import { sizeOf } from '../size';
 import { MORE_TIPS, Tip } from '../tip';
@@ -43,7 +44,7 @@ const NEXT = { blue: '#7fd4ff', rings: 1800 } as const;
 const RAID = { red: '#ff3b4e', rings: 1100, loud: 9000 } as const;
 
 /** What a base is made of. Pieces this many tiles apart belong together, and a few of them, or a workbench, make a base. */
-const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'floor', 'door', 'workbench', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'chopping_table', 'stone_wall', 'stone_gate', 'lantern']), APART = 8, ENOUGH = 6;
+const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'floor', 'door', 'workbench', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern']), APART = 8, ENOUGH = 6;
 interface Spot { x: number; z: number }
 
 /** The middle of each base. */
@@ -90,8 +91,14 @@ export const map: StartScreen = app => {
     zooms.append(button);
     return button;
   }) as [HTMLButtonElement, HTMLButtonElement];
-  box.append(canvas, opener, names, key, zooms);
-  side().prepend(box);
+  const shut = document.createElement('button'), beside = document.createElement('div');
+  shut.type = 'button'; shut.className = 'shut'; shut.ariaLabel = 'Close the map'; shut.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+  /** All that lies beside the big map. A click there closes it, and does nothing in the world. */
+  beside.id = 'map-beside'; beside.hidden = true;
+  shut.addEventListener('click', e => { e.stopPropagation(); grow(false); shut.blur(); });
+  beside.addEventListener('click', () => grow(false));
+  box.append(canvas, opener, names, key, zooms, shut);
+  side().prepend(beside, box);
   friends.id = 'friends'; friends.ariaHidden = 'true';
   const hud = document.getElementById('hud')!;
   hud.prepend(friends);
@@ -103,12 +110,14 @@ export const map: StartScreen = app => {
   let from: { x: number; y: number } | null = null, middleAt: Spot | null = null, view: (Spot & { k: number }) | null = null;
   const arrows = new Map<number, HTMLElement>(), calm = matchMedia('(prefers-reduced-motion: reduce)');
 
+  /** The squares of land on the map. */
+  const shownOf = () => (WHOLE ? squaresOf(game.land.map) : [...exploredOf(game)]);
   /** Painting the land takes a moment, so it is done behind the loading screen. */
   function prepare(land: WorldMap) {
     const done = () => picture?.map === land && picture.pathed === pathed;
     if (done()) return;
     if (picture?.map !== land) picture = null;
-    const paint = () => ahead(() => { if (game.land.map !== land || done()) return; picture = new MapPicture(land, pathed); picture.reveal([...exploredOf(game)]); drawnAt = 0; });
+    const paint = () => ahead(() => { if (game.land.map !== land || done()) return; picture = new MapPicture(land, pathed); picture.reveal(shownOf()); drawnAt = 0; });
     if (land.mountain) void groundReady().then(paint); else paint();
   }
   function grow(to: boolean) {
@@ -116,7 +125,7 @@ export const map: StartScreen = app => {
     // The big one always opens with everything on it. The small one stays as you left it.
     bigZoom = wanted = big ? 1 : smallZoom; from = null; middleAt = null;
     names.replaceChildren(); // This also puts their tooltip away.
-    box.classList.toggle('big', big);
+    box.classList.toggle('big', big); beside.hidden = !big;
     opener.setAttribute('aria-label', big ? 'Make the map small' : 'Make the map big');
     opener.setAttribute('aria-expanded', String(big));
   }
@@ -152,7 +161,7 @@ export const map: StartScreen = app => {
   /** The press moved the map, so the click at its end means nothing. */
   let dragged = false, went = 0;
   box.addEventListener('pointerdown', e => {
-    if (e.button || (e.target as Element).closest('.zooms')) return;
+    if (e.button || (e.target as Element).closest('.zooms, .shut')) return;
     if (!fingers.size) { dragged = false; went = 0; }
     fingers.set(e.pointerId, fromMiddle(e));
   });
@@ -172,8 +181,8 @@ export const map: StartScreen = app => {
   });
   for (const end of ['pointerup', 'pointercancel'] as const) addEventListener(end, e => { fingers.delete(e.pointerId); });
 
-  /** Nothing is on the map before you have seen where it is, except your friends. */
-  const isSeen = (at: Spot) => isExplored(game, at);
+  /** Nothing is on the map before you have seen where it is, except your friends. On the prototype all of it is. */
+  const isSeen = (at: Spot) => WHOLE || isExplored(game, at);
   function look() {
     stale = false;
     const things = [...game.land.things.values()].filter(isSeen);
@@ -206,7 +215,7 @@ export const map: StartScreen = app => {
   /** What the big map shows: all that you have seen, from the side of the camera. */
   function whole(me: Spot, wide: number, high: number) {
     let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
-    for (const { x, z } of [me, ...[...exploredOf(game)].map(middleOfSquare)]) {
+    for (const { x, z } of [me, ...shownOf().map(middleOfSquare)]) {
       const a = x * RIGHT.x + z * RIGHT.z, b = x * DOWN.x + z * DOWN.z;
       left = Math.min(left, a); right = Math.max(right, a); top = Math.min(top, b); bottom = Math.max(bottom, b);
     }
@@ -253,13 +262,15 @@ export const map: StartScreen = app => {
     };
     const solid = (path: Path2D, color: string, line = 2.4) => { pen.lineWidth = line * 2; pen.stroke(path); pen.fillStyle = color; pen.fill(path); };
     const at = me.shown, shown: { place: MapPlace; x: number; y: number; wide: number }[] = [];
+    // With the whole land on it there are many, so they are smaller until you zoom in.
+    const less = WHOLE && big ? Math.min(1, (wide < 500 ? 0.62 : 0.8) * Math.sqrt(bigZoom)) : 1;
     // Fewer icons are easier to read, so one that would lie on another isn't drawn.
     for (const place of places) {
       const p = inside(spot(place), place.boss ? 14 : 11);
       // The small map shows only what is in its range, bosses too, and where you should go now. The big one shows them all until you zoom in.
       if (p.out && (!big || bigZoom > 1) && !place.wanted) continue;
-      const wide = 24 * (place.boss ? 1.1 : 0.85) * (big ? 1.15 : 0.9) * small;
-      if (shown.some(o => Math.hypot(o.x - p.x, o.y - p.y) < (o.wide + wide) * 0.42)) continue;
+      const wide = 24 * (place.boss ? 1.1 : 0.85) * (big ? 1.15 : 0.9) * small * less;
+      if (shown.some(o => Math.hypot(o.x - p.x, o.y - p.y) < (o.wide + wide) * (WHOLE && big ? 0.34 : 0.42))) continue;
       shown.push({ place, x: p.x, y: p.y, wide });
     }
     // The first ones last, so that they lie on top.
@@ -364,6 +375,7 @@ export const map: StartScreen = app => {
       if ('t' in (news as MapNews | PathNews)) { pathed = (news as PathNews).open; prepare(game.land.map); return; }
       const m = news as MapNews;
       hearExplored(game, m); stale = true;
+      if (WHOLE) return;
       if (m.all) picture?.forget();
       picture?.reveal(m.seen);
     },

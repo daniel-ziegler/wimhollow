@@ -6,12 +6,12 @@
 import { itemInfo, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 import { isPatch, pieceOf, type Cell } from '../../rules/patchwork';
 import { sews } from './stats';
-import { TIPS } from './tips';
+import { classOf } from './item-class';
 export { isPatch };
 
 export type Kind = 'gear' | 'charm' | 'connector' | 'heart' | 'boss' | 'tool' | 'material';
-/** What Ondalo trades is everyone's own too, but no boss gave it. */
-const TRADED: readonly ItemId[] = ['homeward_button', 'deeper_backpack'];
+/** What Ondalo trades and gives is everyone's own too, and so are whetstones, but no boss gave them. */
+const TRADED: readonly ItemId[] = ['homeward_button', 'deeper_backpack', 'moon_piece', 'whet_amber', 'whet_silver'];
 export function kindOf(item: ItemId): Kind {
   const { wear, own, group } = itemInfo(item), piece = pieceOf(item);
   return wear ? 'gear' : piece ? piece.charm ? 'charm' : piece.health ? 'heart' : 'connector' : own && !TRADED.includes(item) ? 'boss' : group === 'tools' ? 'tool' : 'material';
@@ -20,7 +20,7 @@ export function kindOf(item: ItemId): Kind {
 export function kindWord(item: ItemId): string {
   const { wear } = itemInfo(item);
   if (isPatch(item) && !sews()) return 'Patch';
-  return wear ? WEAR[wear] : kindOf(item) === 'material' ? '' : TIPS[item]?.is?.split(' · ')[0] ?? '';
+  return wear ? WEAR[wear] : kindOf(item) === 'material' ? '' : classOf(item).split(' · ')[0]!;
 }
 
 const INK = '#1d1830';

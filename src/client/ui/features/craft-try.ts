@@ -1,21 +1,23 @@
 // The playground for gathering and crafting (?test=craft): any tool, material and recipe with one click, and nothing takes long. What stands there comes from rules/features/yard-try.ts.
 // "Copy this setup" makes a link that opens the same again. For a new kind of thing to try, such as cooking, add a section at the end.
 import { RARITIES } from '../../../rules/chopping';
-import { DISH_IDS, DISHES, FINE_SALAD, INGREDIENTS } from '../../../rules/dishes';
+import { DISH_IDS, DISHES, FINE_SALAD, INGREDIENTS, isShining } from '../../../rules/dishes';
+import { MADE } from '../../../rules/station';
 import { SPEEDS, type YardAsk } from '../../../rules/features/yard-try';
 import { isLoose, isRecipeId, itemInfo, wearOf, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
 import { isPatch } from '../../../rules/patchwork';
-import { query } from '../../address';
+import { query, TEST } from '../../address';
 import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
 import { askAbout, onAnswered } from '../answered';
 import { picture } from '../pictures';
 import { inOrder, stageOf } from '../recipe-order';
 import { describeSetup } from '../setup';
-import { clearView, foot, section } from '../sides';
+import { clearView, foot, section, unfold, unfoldNamed } from '../sides';
 import { craftKnobs } from './craft-knobs';
 import { feelKnobs, movedKnobs, movedText, movedWords, readMoved } from './feel-knobs';
 import { handOver } from './hand-over';
 import { slowButtons } from './slow';
+import { afterFreeze, button, inside, marking, pick as pictured, row } from './try-parts';
 import type { App } from './screen';
 import './feel-try.css';
 import './craft-try.css';
@@ -35,27 +37,26 @@ export function craftPage(app: App) {
   const askedStage = query.has('stage') ? Number(query.get('stage')) : about?.stage ?? 3, askedRecipe = query.get('recipe') ?? about?.recipe, askedSpeed = Number(query.get('speed')), askedFind = query.get('find') ?? '';
   let stage: Stage = isStage(askedStage) ? askedStage : 3, chosen: RecipeId | null = isRecipeId(askedRecipe) ? askedRecipe : null;
   let speed: number = SPEEDS.find(s => s === askedSpeed) ?? 1, find = Object.hasOwn(FINDS, askedFind) ? askedFind : '', started = false;
-  craftKnobs(); readMoved(query.get('tune'));
+  craftKnobs(); const { froze, back, says: frozeSays } = afterFreeze(['tune']); if (!froze) readMoved(query.get('tune'));
   document.body.classList.add('trying-feel');
 
-  const button = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
-  const row = (title: string, ...inside: HTMLElement[]) => { const part = document.createElement('div'), head = document.createElement('strong'), picks = document.createElement('div'); head.textContent = title; picks.className = 'picks'; picks.append(...inside); part.append(head, picks); return { part, head, picks }; };
-  const marks: (() => void)[] = [], mark = () => { for (const m of marks) m(); };
-  const pressed = (b: HTMLButtonElement, is: () => boolean) => { marks.push(() => b.setAttribute('aria-pressed', String(is()))); return b; };
-  const inside = (...what: HTMLElement[]) => { const all = document.createElement('div'); all.append(...what); return all; };
-  /** An item as a small picture that says what it is and how many are in the bag. */
-  const pick = (item: ItemId, act: () => void, says = ITEMS[item].name) => {
-    const b = button(`${picture(item, false, true)}<b class="has"></b>`, act), has = b.querySelector('b')!;
-    b.className = 'pick'; b.title = says; b.setAttribute('aria-label', says);
+  const { marks, mark, pressed, more } = marking();
+  /** With how many are in the bag. */
+  const pick = (item: ItemId, act: () => void) => {
+    const b = pictured(item, act), has = document.createElement('b'); has.className = 'has'; b.append(has);
     marks.push(() => { const n = game.bag[item] ?? 0; has.textContent = n && isLoose(item) ? `${n}` : ''; });
     return b;
   };
+  /** Below the tooltip of something that people make: what goes into it. */
+  const takes = (b: HTMLElement, what: Items, from = 'Takes') => { b.dataset.note = `${from}: ${listItems(what).map(([item, n]) => `${n} ${ITEMS[item].name}`).join(', ')}`; return b; };
+  /** The group that an entry is about: what its line names, or else the recipe it is about. */
+  const opens = (f: FreshCraft) => { if (!unfoldNamed(f.line) && f.recipe) unfold('recipes'); };
   const give = (item: ItemId, n: number) => { asks({ give: { [item]: n } }); };
 
   // ---- what is new, which the line at the top offers (ui/newer.ts) ----
   onTryCraft(f => {
     about = f; chosen = isRecipeId(f.recipe) ? f.recipe : null;
-    asks({ empty: true }); asks({ give: readBag(f.bag) }); know(f.stage ?? 3); app.say(f.line); clearView(); mark();
+    asks({ empty: true }); asks({ give: readBag(f.bag) }); know(f.stage ?? 3); app.say(f.line); clearView(); mark(); opens(f);
   });
   marks.push(() => askAbout(about && { id: about.id, says: about.name })); onAnswered(mark);
 
@@ -72,12 +73,12 @@ export function craftPage(app: App) {
   const missing = (id: RecipeId): Items => Object.fromEntries(listItems(RECIPES[id].needs).map(([item, n]) => [item, n - (game.bag[item] ?? 0)] as const).filter(([, n]) => n > 0));
   const stages = row('You know the recipes of', ...([0, 1, 2, 3] as const).map(s => pressed(button(STAGES[s], () => know(s)), () => stage === s)));
   const pockets = row('Click one to get what it takes', ...every.map(id => {
-    const b = button(picture(RECIPES[id].makes, false, true), () => { chosen = id; asks({ give: missing(id) }); mark(); }), name = ITEMS[RECIPES[id].makes].name;
-    b.className = 'pick'; b.title = name; b.setAttribute('aria-label', `What ${name} takes`);
+    const { makes } = RECIPES[id], b = pictured(makes, () => { chosen = id; asks({ give: missing(id) }); mark(); }, `What ${ITEMS[makes].name} takes`);
+    takes(b, RECIPES[id].needs);
     marks.push(() => { b.hidden = stageOf(id) > stage; });
     return pressed(b, () => chosen === id);
   }));
-  const needs = document.createElement('div'), more = button('Five times as much', () => { if (chosen) asks({ give: Object.fromEntries(listItems(RECIPES[chosen].needs).map(([item, n]) => [item, n * 5])) }); });
+  const needs = document.createElement('div'), lots = button('Five times as much', () => { if (chosen) asks({ give: Object.fromEntries(listItems(RECIPES[chosen].needs).map(([item, n]) => [item, n * 5])) }); });
   needs.className = 'needs';
   marks.push(() => {
     needs.parentElement!.hidden = !chosen;
@@ -90,29 +91,32 @@ export function craftPage(app: App) {
   const tools = inside(row('Axe', ...TOOLS.axe.map(tool)).part, row('Pickaxe', ...TOOLS.pick.map(tool)).part, row('Pail and wand', ...[...TOOLS.pail, ...TOOLS.wand].map(tool)).part);
   const all = itemsOf(game.gear), used = new Set(every.flatMap(id => listItems(RECIPES[id].needs).map(([item]) => item)));
   const loose = (title: string, some: readonly ItemId[], n = SOME) => row(title, ...some.map(item => pick(item, () => give(item, n)))).part;
-  const ready: readonly ItemId[] = [...DISH_IDS, FINE_SALAD], things = all.filter(id => isLoose(id) && !isPatch(id) && !ready.includes(id));
+  const ready: readonly ItemId[] = [...DISH_IDS, FINE_SALAD], things = all.filter(id => isLoose(id) && !isShining(id) && !isPatch(id) && !ready.includes(id));
   const empty = button('Empty the bag', () => asks({ empty: true }));
   const materials = inside(
     inside(empty),
     loose(`Materials, ${SOME} for each click`, things.filter(id => itemInfo(id).group === 'materials')), loose('Plants and seeds', things.filter(id => itemInfo(id).group === 'plants')), loose('Gems', things.filter(id => itemInfo(id).group === 'gems')),
     loose('From bosses', all.filter(id => used.has(id) && itemInfo(id).group === 'tools' && !isRecipeId(id)), 1), loose('To place', all.filter(id => itemInfo(id).use && itemInfo(id).group === 'tools'), 1));
-  const equipment = inside(...WEAR_SLOTS.map(slot => loose(WEAR[slot], all.filter(id => wearOf(id) === slot), 1)), loose('Patches', all.filter(isPatch), 1));
+  const equipment = inside(...WEAR_SLOTS.map(slot => [slot, all.filter(id => wearOf(id) === slot)] as const).filter(([, some]) => some.length).map(([slot, some]) => loose(WEAR[slot], some, 1)), more('Patches', loose('', all.filter(isPatch), 1)));
 
   // ---- cooking ----
   const cooking = inside(
     row('Click a dish to get what goes in', ...DISH_IDS.map(id => {
-      const b = button(picture(id, false, true), () => { const needs: Items = {}; for (const one of DISHES[id].mix) needs[one] = (needs[one] ?? 0) + 1; asks({ give: needs }); app.say(`${DISHES[id].chopped ? 'At the chopping table' : 'In the pot'}: ${listItems(needs).map(([item, n]) => `${n} ${ITEMS[item].name}`).join(', ')}.`); }), name = ITEMS[id].name;
-      b.className = 'pick'; b.title = name; b.setAttribute('aria-label', `What goes into ${name}`);
+      const needs: Items = {}, where = `Made ${MADE[DISHES[id].how]}`;
+      for (const one of DISHES[id].mix) needs[one] = (needs[one] ?? 0) + 1;
+      const b = pictured(id, () => { asks({ give: needs }); app.say(`${b.dataset.note}.`); }, `What goes into ${ITEMS[id].name}`);
+      takes(b, needs, where);
       return b;
     })).part,
     loose(`Ingredients, ${SOME} for each click`, INGREDIENTS), loose('Ready to eat', ready, 1),
     row('Recipe book', button('Show every dish', () => asks({ dishes: 'all' })), button('Empty it', () => asks({ dishes: 'none' }))).part);
 
   // ---- the place ----
-  const place = inside(row('Slow motion', slowButtons()).part,
+  const place = inside(
     row('', button('Everything grows back now', () => asks({ back: true })), button('Start the place over', () => asks({ again: true }))).part,
     row('How fast things grow', ...SPEEDS.map(s => pressed(button(s === 1 ? 'As usual' : `${s} times`, () => { speed = s; asks({ speed }); mark(); }), () => speed === s))).part,
-    row('What falls out of trees and rocks', ...['', ...RARITIES].map(r => pressed(button(FINDS[r]!, () => { find = r; asks({ find: find || null }); mark(); }), () => find === r))).part);
+    row('What falls out of trees and rocks', ...['', ...RARITIES].map(r => pressed(button(FINDS[r]!, () => { find = r; asks({ find: find || null }); mark(); }), () => find === r))).part,
+    row('Slow motion', slowButtons()).part);
 
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
   const linkOf = () => { const moved = movedText(); return `/?test=craft&bag=${textOf(game.bag)}${stage === (about?.stage ?? 3) ? '' : `&stage=${stage}`}${speed === 1 ? '' : `&speed=${speed}`}${find && `&find=${find}`}${chosen === (about?.recipe ?? null) ? '' : `&recipe=${chosen ?? '-'}`}${about ? `&about=${about.id}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
@@ -124,13 +128,14 @@ export function craftPage(app: App) {
   const sends = handOver({ linkOf, moved: movedKnobs, words: movedWords, changed: () => remember() });
 
   section({ id: 'place', name: 'Time and finds', side: 'left', element: place });
-  section({ id: 'sliders', name: 'Sliders', side: 'left', element: knobs.element });
+  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, knobs.element) });
   foot(sends.element); told = sends.again;
-  section({ id: 'recipes', name: 'Recipes', side: 'right', element: inside(stages.part, pockets.part, inside(needs, more)) });
+  section({ id: 'recipes', name: 'Recipes', side: 'right', element: inside(stages.part, pockets.part, inside(needs, lots)) });
   section({ id: 'cooking', name: 'Cooking', side: 'right', element: cooking });
   section({ id: 'tools', name: 'Tools', side: 'right', element: tools });
   section({ id: 'materials', name: 'Materials', side: 'right', element: materials });
-  section({ id: 'equipment', name: 'Equipment and patches', side: 'right', element: equipment });
+  section({ id: 'equipment', name: 'Equipment', side: 'right', element: equipment });
+  if (about && TEST === about.id) opens(about);
   mark();
 
   return {
@@ -141,7 +146,7 @@ export function craftPage(app: App) {
         if (stage !== 3) know(stage);
         if (speed !== 1) asks({ speed });
         if (find) asks({ find });
-        if (about) app.say(about.line);
+        if (froze) app.say(frozeSays); else if (about) app.say(about.line);
         mark();
       }, 300);
     },

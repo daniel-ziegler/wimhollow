@@ -16,7 +16,7 @@ export interface WoodInfo {
   /** How often something falls out of it. */ hides: number; /** How long it takes until it is back, in milliseconds. */ back: number;
 }
 export const WOODS: Readonly<Record<Wood, WoodInfo>> = {
-  birch: { many: 'green trees', level: 1, gives: { birch_wood: 3, branch: 3 }, wood: 'birch_wood', well: 1, tough: 0.7, eases: 1.15, hides: 0.7, back: 10 * 60_000 },
+  birch: { many: 'green trees', level: 1, gives: { birch_wood: 3, branch: 5 }, wood: 'birch_wood', well: 1, tough: 0.7, eases: 1.15, hides: 0.7, back: 10 * 60_000 },
   oak: { many: 'the purple trees', level: 2, gives: { oak_wood: 3, branch: 4 }, wood: 'oak_wood', well: 1, tough: 1.2, eases: 1, hides: 1, back: 15 * 60_000 },
   redwood: { many: 'the white birches', level: 3, gives: { redwood: 3, branch: 4 }, wood: 'redwood', well: 1, tough: 1.7, eases: 0.85, hides: 1.5, back: 20 * 60_000 },
 };
@@ -136,8 +136,8 @@ const MISSED = 0.3;
  * The chance that one blow shakes something loose. It goes with the work that the blow does, so fewer and harder blows bring just as much as many weak ones, and a better axe and a perfect blow bring more on top of that.
  * An axe that needs half the blows therefore finds more than twice as much with each. work: what `workOf` says.
  */
-export function oddsOf(work: number, grade: Grade, wood: Wood, axe: AxeId, lucky: boolean): Record<Rarity, number> {
-  const of = (r: Rarity) => Math.min(0.5, work * ODDS[r] * WOODS[wood].hides * BETTER[r].axe[axe] * (lucky ? BETTER[r].lucky : 1) * (grade === 'perfect' ? BETTER[r].perfect : grade === 'good' ? 1 : MISSED));
+export function oddsOf(work: number, grade: Grade, wood: Wood, axe: AxeId, lucky: boolean, luck = 1): Record<Rarity, number> {
+  const of = (r: Rarity) => Math.min(0.5, luck * work * ODDS[r] * WOODS[wood].hides * BETTER[r].axe[axe] * (lucky ? BETTER[r].lucky : 1) * (grade === 'perfect' ? BETTER[r].perfect : grade === 'good' ? 1 : MISSED));
   return { uncommon: of('uncommon'), rare: of('rare') * (SECOND[wood] ? 2 : 1), superb: of('superb'), epic: of('epic') };
 }
 /** chance: from 0 to 1. */
