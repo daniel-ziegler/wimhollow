@@ -30,6 +30,7 @@ const TOOLS = 'axe_silver,pick_silver,pail,deeper_backpack';
 export const FIRST_BAG = `${TOOLS},dewberry_seed*3,bellsquash_seed*3,moonmorel_seed*3,cloudberry_seed*3,gem_seed*3,branch*10,stone*10`;
 /** The newest first. */
 export const FRESH_CRAFT: readonly FreshCraft[] = [
+  { id: 'item-away', name: 'What you hold is put away while you fight', line: 'Take branches from the hotbar in hand, then swing. The branches go away while the weapon is out, and a few seconds later they are back in your hand.', bag: 'willow_bow,wooden_quiver,thorn_sword,branch*10,gem_seed*3' },
   { id: 'recipe-costs', name: 'Recipes: each needs something special', line: 'Under Recipes at the right: compare the new costs with those from before, and the strongest gear with and without the rare drops of Elites and bosses. The slider changes what everything costs.', bag: `${TOOLS},greatsword`, recipe: 'frostfang', tests: 'done' },
   { id: 'stumps', name: 'Clearing tree stumps', line: 'Cut down a tree, wait a moment, then hit its stump three times. It is gone for good, and the tree never grows back.', bag: 'axe_silver,deeper_backpack', tests: 'done' },
   { id: 'craft-quiver', name: 'Wooden Quiver', line: 'Craft it at the workbench from birch wood and reeds. Every bow needs one now, and the recipe comes with the Wooden Bow’s.', bag: 'willow_bow,birch_wood*2,reed*3', recipe: 'wooden_quiver', tests: 'done' },
