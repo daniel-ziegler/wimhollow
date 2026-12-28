@@ -1,26 +1,18 @@
 // The list at the left with what became of your comments (docs/notes.md): sent, seen, being worked on, ready to test.
 // Once a change is online, one click loads it in the same spot with the same gear, and then asks about exactly that comment.
-import { ANSWERS_PATH, isMine, MINE, type Followed, type MyNotes, type NoteState } from '../../rules/notes';
+import { ANSWERS_PATH, MINE, type Followed, type MyNotes, type NoteState } from '../../rules/notes';
 import { query, TEST } from '../address';
 import { fetchPage, reloadAndReturn } from '../still';
 import { kept } from './pane';
+import { mine } from './mine';
 import { heard, LIST } from './to-try';
 import { openSection, sidesOn } from './sides';
 
 const TICK_MS = 5000, OFTEN_MS = 20_000, SELDOM_MS = 60_000, STAYS_MS = 4 * 24 * 3600_000, REMEMBERS = 60;
-const SECRET = 'notes-mine', DONE = 'notes-done', BACK = 'notes-back', TOLD = 'notes-told', SMALL = 'notes-small', TRIES = 'trying-note';
+const DONE = 'notes-done', BACK = 'notes-back', TOLD = 'notes-told', SMALL = 'notes-small', TRIES = 'trying-note';
 const SAYS: Record<NoteState, string> = { sent: 'Sent', seen: 'Seen by Claude', working: 'Being worked on', ready: 'Ready to test', answered: 'Answered' };
 
 const SMALL_SCREEN = matchMedia('(max-width: 740px), (max-height: 500px)');
-let secret = '';
-/** This browser's own secret, which shows what became of its comments and nobody else's. */
-export function mine(): string {
-  const had = secret || kept.read<string>(SECRET);
-  if (isMine(had)) return (secret = had);
-  secret = [...crypto.getRandomValues(new Uint8Array(16))].map(n => n.toString(16).padStart(2, '0')).join('');
-  kept.write(SECRET, secret);
-  return secret;
-}
 /** What this page tries, for Claude to know that somebody is waiting. */
 const TRYING = TEST === null ? '' : TEST || query.get('about') || 'something';
 
