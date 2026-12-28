@@ -67,6 +67,8 @@ const nowText = (item: ItemId) => NOW.map(say => say(item) ?? '').join('');
 
 /** Something that can be done with what a tooltip is about: a button in it, and a key. */
 export interface Deed { text: string; key: string; run(): void }
+/** A small bag, on the button. */
+const POUCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 8.5C8.5 1.5 15.5 1.5 15.5 8.5" fill="none" stroke="#1d1830" stroke-width="2"/><path d="M4.5 8.5h15l1.5 9.5q0 3-3 3H6q-3 0-3-3Z" fill="#f1c98f" stroke="#1d1830" stroke-width="2" stroke-linejoin="round"/><path d="M4 13.5q8 5 16 0" fill="none" stroke="#8f5a36" stroke-width="1.7" stroke-dasharray="2.2 1.8"/><circle cx="12" cy="15.7" r="1.9" fill="#8fd8c4" stroke="#1d1830" stroke-width="1.3"/></svg>';
 const GAP = 12, WIDE = 300;
 /** How long it takes to fade, in milliseconds, as in tip.css. */
 const FADES_MS = 300;
@@ -156,13 +158,14 @@ export class Tip {
     const { on } = this, item = on?.dataset.tip;
     this.card.hidden = !on || !item || !(MORE_TIPS.has(item) || isItemId(item));
     if (this.card.hidden || !on) return;
+    this.card.classList.toggle('small', on.closest('#hotbar, #worn') !== null);
     const text = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? `${tipText(item as ItemId)}${nowText(item as ItemId)}`;
     this.card.innerHTML = item!.startsWith('word-') ? text : withWords(text, this.tapped);
     // What only holds for this one, such as how many of a patch are free.
     if (on.dataset.note) this.card.querySelector('.tip-text')?.insertAdjacentHTML('beforeend', `<p class="only">${on.dataset.note}</p>`);
     // Not in a short look that a key brought up, where a blow could land on it.
     const deed = this.timer && !coarse() && !this.pointed() ? null : this.deedOf(on);
-    if (deed) this.card.insertAdjacentHTML('beforeend', `<button type="button" class="tip-do" tabindex="-1">${deed.text}<kbd>${deed.key}</kbd></button>`);
+    if (deed) this.card.insertAdjacentHTML('beforeend', `<button type="button" class="tip-do" tabindex="-1">${POUCH}<span>${deed.text}</span><kbd>${deed.key}</kbd></button>`);
     const at = on.getBoundingClientRect(), { offsetWidth: wide, offsetHeight: tall } = this.card, keep = (value: number, most: number) => Math.max(8, Math.min(value, most - 8));
     // Beside it. Above it in the bar, where it would cover the other slots, where the screen is narrow, so that a finger doesn't cover it, and above something long.
     // On the patchwork it goes to the left of the whole cloth, or as far as the screen goes: the area of a patch lights up around it, and what it changes at the right.
