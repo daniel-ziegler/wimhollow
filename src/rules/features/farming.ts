@@ -161,6 +161,15 @@ function alter(adventure: Adventure, planter: Thing, change: PlanterChange & { c
   if (left !== null) adventure.change(planter, { until: grownAt(now, left, soilOf(planter)) });
 }
 
+/** What grows here is this part of its whole time further. */
+export function hurry(adventure: Adventure, planter: Thing, part: number, note: Thing['state'] = {}) {
+  const crop = cropOf(planter), { now } = adventure;
+  if (!crop || isRipe(planter)) return;
+  const soil = soilOf(planter), left = grownIn(now, Math.max(now, Number(planter.state.until)), soil) - CROPS[crop].grows * part / fasterOf(planter);
+  // More than was left of this stage counts for the next one, which step begins at `until`.
+  adventure.change(planter, { ...note, until: left > 0 ? grownAt(now, left, soil) : now + left });
+}
+
 /** The word for taking back a planter or what is in it. A cover comes off first. */
 export const planterWord = (planter: Thing) => (isCovered(planter) ? 'Take off cover' : cropOf(planter) ? 'Dig up' : 'Pack up');
 /** Digging up gives the seed back. Packing up takes the whole plot, with a seed and the cover of everything in it, its frame and its trinkets. Nothing that is ready is lost. */
