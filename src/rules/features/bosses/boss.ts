@@ -182,7 +182,7 @@ export abstract class Boss {
   }
   protected stun(act = 'stunned') { this.call(false); this.stagger = 0; this.begin(act); }
   /** Takes back what it was about to do. */
-  private call(all: boolean) {
+  protected call(all: boolean) {
     const off = this.warned.filter(w => all || !w.loose);
     if (off.length) this.tell({ t: 'off', ids: off.map(w => w.id) });
     this.warned = this.warned.filter(w => !off.includes(w));
@@ -257,7 +257,7 @@ export abstract class Boss {
   }
   private get fights() { return this.act !== 'home' && this.act !== 'rise' && this.act !== 'beaten'; }
   /** Fills this part of its stagger bar, for a shield that stopped a whole blow. */
-  private shake(part: number) {
+  protected shake(part: number) {
     if (!this.fights || this.stunned) return;
     const full = this.bar * this.crowd;
     this.stagger = Math.min(full, this.stagger + full * part); this.quiet = 0;
