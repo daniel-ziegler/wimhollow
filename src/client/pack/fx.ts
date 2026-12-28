@@ -238,6 +238,16 @@ export class Effects {
     this.passes(e, q => ({ x: x + way.x * far * q, z: z + way.z * far * q }), life, 0.3 + 0.35 * size, 0.6);
     this.add(life, (q, age, seconds) => { const at = { x: x + way.x * far * q, y: 0.72, z: z + way.z * far * q }; show(at, way, age); this.field.glow(at, 0.7 * size); if (age > 80) this.shed(e, at.x - way.x * 0.7, at.y, at.z - way.z * 0.7, dir, far / life * 1000, seconds); }, this.drop(s));
   }
+  /** A ball that somebody else flies. `now`: where it is, which way it goes and how big it is, or null once it is over. */
+  flies(e: Element, now: () => { at: End; dir: number; by: number } | null, size: number, speed: number, life: number) {
+    const { s, show } = this.comet(e, size); let was: Spot | null = null;
+    this.add(life, (_, age, seconds) => {
+      const o = now(); s.mesh.visible = !!o; if (!o) return;
+      const { at, dir, by } = o, way = { x: Math.sin(dir), y: 0, z: Math.cos(dir) };
+      show(at, way, age, by); this.field.glow(at, 0.6 * size * by); if (was) this.land?.pass(e, was, at, 0.3 + 0.3 * size, 0.7); was = { x: at.x, z: at.z };
+      if (age > 60) this.shed(e, at.x - way.x * 0.6, at.y, at.z - way.z * 0.6, dir, speed, seconds);
+    }, this.drop(s));
+  }
   /** A ball that grows in somebody's hand, leaves it after `charge` and flies to `to`. If it hits someone there, the same ball is pressed flat against them, and opens. */
   thrown(e: Element, hand: () => End, charge: number, to: () => End, life: number, size: number, hits: boolean) {
     const press = hits ? (is(e, 13, 14, 22) ? 190 : 130) : 0, { s, show } = this.comet(e, 1), from = { x: 0, y: 0, z: 0 }, end = { x: 0, y: 0, z: 0 }, way = new THREE.Vector3(1, 0, 0), wind = is(e, 13, 14, 22); let left = false, was: Spot | null = null;
@@ -641,6 +651,25 @@ export class Effects {
       return { head: 1, tail: 0, big: () => shown, path: t => { const a = spin + t * 7; return new THREE.Vector3(x + Math.sin(a) * 0.4, 0.15 + 1.15 * t, z + Math.cos(a) * 0.4); } };
     }, 1.4);
     this.ends = undefined;
+  }
+  /** Wisps that rise from the ground around somebody and curl in to them, or with `out` fly from them to all sides and sink. Each finds its own way. big: 1 is the size of other wisps. */
+  wisps(e: Element, who: () => Spot, r: number, count: number, life: number, { big = 1, curl = 1, out = false }: { big?: number; curl?: number; out?: boolean } = {}) {
+    const g = growth(e), l = LOOK[e], from = Math.random() * 6.283;
+    for (let i = 0; i < count; i++) {
+      const s = this.skin('bit', e, 11.5), line = aside(() => new Ribbon([l.deep, l.middle, l.bright])), a0 = from + (i + 0.7 * Math.random()) / count * 6.283, far = r * (0.45 + 0.55 * Math.sqrt(Math.random())), late = Math.random() * life * 0.35, lasts = life * (0.65 + 0.3 * Math.random()), beat = Math.random() * 6.283, way = (Math.random() < 0.8 ? 1 : -1) * (1 + 0.8 * Math.random()) * curl, high = 0.5 + 0.7 * Math.random(), own = (g?.big ?? 0.12) * l.size * big * (0.8 + 0.6 * Math.random()), start = who();
+      s.box(-1.4, 1.4, -1.2, 1.2); s.set({ uNear: 0.35 }); this.group.add(line.mesh);
+      const place = (t: number) => {
+        const k = clamp(t), near = out ? 1 - (1 - k) ** 2.2 : 1 - k * k * (3 - 2 * k), here = who(), held = out ? 0 : k * k, R = 0.22 + (far - 0.22) * near + 0.1 * Math.sin(k * 9 + beat) * Math.sin(k * Math.PI), a = a0 + way * (out ? 0.6 * k : 1.7 * k * k);
+        // It comes up where the ground was, and the nearer it gets the more it goes along with whoever it is for.
+        return new THREE.Vector3(start.x + (here.x - start.x) * held + Math.sin(a) * R, out ? 0.7 + high * Math.sin(k * 2.6) - 0.6 * k * k : 0.1 + 0.65 * k + high * 0.6 * Math.sin(k * Math.PI) + 0.06 * Math.sin(k * 13 + beat), start.z + (here.z - start.z) * held + Math.cos(a) * R);
+      };
+      this.add(late + lasts, (_, age) => {
+        const t = (age - late) / lasts, { right, up } = this; s.mesh.visible = line.mesh.visible = t >= 0; if (t < 0) return;
+        const size = own * Math.min(1, t * 6, (1 - t) * 5) * (1 + 0.15 * Math.sin(age / 90 + beat)), p = place(t), w = 0.18 * Math.sin(age / 160 + beat), c = Math.cos(w) * size, n = Math.sin(w) * size;
+        s.lay(p, right.clone().multiplyScalar(c).addScaledVector(up, n), right.clone().multiplyScalar(-n).addScaledVector(up, c));
+        line.show(v => place(t - 0.17 * (1 - v)), 0, 1, v => size * 0.42 * v, this.eye); this.field.glow(p, 0.3 * big);
+      }, () => { this.drop(s)(); this.group.remove(line.mesh); line.dispose(); });
+    }
   }
   /** A beam that winds around somebody from the ground up. A loose one opens out at the top. */
   coil(e: Element, who: () => Spot, life: number, { r = 0.45, high = 1.05, loose = 0, turns = 2.4 }: { r?: number; high?: number; loose?: number; turns?: number } = {}) {

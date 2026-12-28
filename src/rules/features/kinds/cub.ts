@@ -69,7 +69,7 @@ export const CUB: Kind = {
       case 'rush':
         if (!who || t > AMBUSH.tire) { leave(); return true; }
         step.turn(step.to(who), 16); step.go(AMBUSH.speed, step.to(who));
-        if (step.far(who) < AMBUSH.start && step.sees(who)) { imp.bitten = false; step.set('slash'); }
+        if (step.far(who) < AMBUSH.start * step.reach && step.sees(who)) { imp.bitten = false; step.set('slash'); }
         return true;
       case 'slash':
         if (t < AMBUSH.swipe && who) {
@@ -78,7 +78,7 @@ export const CUB: Kind = {
           return true;
         }
         step.slow(10);
-        if (!imp.bitten) { imp.bitten = true; if (who && step.far(who) < AMBUSH.reach && step.sees(who) && step.hurt(who, CUB.damage)) imp.memory.angry = 1; }
+        if (!imp.bitten) { imp.bitten = true; if (who && step.far(who) < AMBUSH.reach * step.reach && step.sees(who) && step.hurt(who, CUB.damage)) imp.memory.angry = 1; }
         if (t >= AMBUSH.slash) step.set('tired');
         return true;
       case 'chase': {

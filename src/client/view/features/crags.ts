@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { CragNews } from '../../../rules/features/crag-stones';
 import { BLAST, blastWay, longOf, type Way } from '../../../rules/features/horn-blast';
 import { FLEECE } from '../../../rules/features/kinds/fleecer';
+import { kindOf, paceOf } from '../../../rules/features/kinds';
 import { isUnder } from '../../../rules/features/kinds/moletain';
 import { HORN, hornOf } from '../../../rules/features/kinds/oompaw';
 import { fightOf, type Happening, type SeenImp } from '../../fight';
@@ -165,6 +166,7 @@ void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, 
     }
     const n = biteOf(imp), warns = bite.warns[n]!, winds = imp.state === 'snarl', u = m.material.uniforms;
     // It stays where it was when the wolf stopped turning.
+    m.scale.setScalar(kindOf(imp).power?.reach ?? 1);
     if (winds) { m.position.set(imp.x, 0.05 + aboveYou(imp.x, imp.z), imp.z); m.rotation.y = imp.facing; }
     u.uFill!.value = winds ? clamp(imp.t / warns) : 1; u.uShow!.value = winds ? clamp(imp.t / 90) : 1 - clamp((imp.t - 60) / 140);
   }
@@ -196,7 +198,7 @@ void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, 
       leg.visible = far > 0.05;
       if (!a || !b || !leg.visible) return;
       const y = aboveYou(a.x, a.z), up = aboveYou(b.x, b.z) - y;
-      leg.position.set(a.x, 0.05 + y, a.z); leg.rotation.set(-Math.atan2(up, far), Math.atan2(b.x - a.x, b.z - a.z), 0, 'YXZ'); leg.scale.set(1, 1, Math.hypot(far, up));
+      leg.position.set(a.x, 0.05 + y, a.z); leg.rotation.set(-Math.atan2(up, far), Math.atan2(b.x - a.x, b.z - a.z), 0, 'YXZ'); leg.scale.set(kindOf(imp).power?.reach ?? 1, 1, Math.hypot(far, up));
       const q = clamp(((wind ? clamp(imp.t / warns) : 1) * long - done) / far); fill.visible = q > 0; fill.scale.z = Math.max(0.01, q); done += far;
       fade(leg, wind ? clamp(imp.t / 200) : 1 - clamp(imp.t / 200));
     });
@@ -252,9 +254,9 @@ void main() { float r = length(vP), a = ${bite.arc.toFixed(3)} - abs(atan(vP.x, 
   const air = airOf(game), puffing = new Map<number, 'toot' | 'brace'>();
   function gust(imp: SeenImp, state: 'toot' | 'brace', now: number) {
     if (puffing.get(imp.id) === state) return;
-    puffing.set(imp.id, state); const { toot } = HORN, at = now - imp.t, { x, z } = imp;
-    if (state === 'toot') air.burst({ element: 'wind', x, z, from: 0.5, far: toot.reach + 0.7, at, ends: at + toot.blows });
-    else air.burst({ element: 'wind', x, z, from: 0.35, far: 3, at, ends: at + toot.breath, by: imp, inward: true, air: 0.8, things: 0.8 });
+    puffing.set(imp.id, state); const { toot } = HORN, pace = paceOf(imp), at = now - imp.t / pace, { x, z } = imp;
+    if (state === 'toot') air.burst({ element: 'wind', x, z, from: 0.5, far: toot.reach * (kindOf(imp).power?.reach ?? 1) + 0.7, at, ends: at + toot.blows });
+    else air.burst({ element: 'wind', x, z, from: 0.35, far: 3, at, ends: at + toot.breath / pace, by: imp, inward: true, air: 0.8, things: 0.8 });
   }
 
   const burst = (list: Bit[], x: number, y: number, z: number, count: number, speed: number, size: number, life: number) => { for (let i = 0; i < count; i++) { const a = Math.random() * TAU, v = speed * (0.4 + Math.random() * 0.7); list.push({ x, y, z, vx: Math.sin(a) * v, vy: speed * (0.4 + Math.random() * 0.8), vz: Math.cos(a) * v, at: performance.now(), life: life * (0.7 + Math.random() * 0.6), size: size * (0.6 + Math.random() * 0.8) }); } };

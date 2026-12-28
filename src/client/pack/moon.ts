@@ -2,7 +2,7 @@
 // it reaches, as one light: it opens from the side where the beam comes in, and flows on the same way.
 import * as THREE from 'three';
 import { linear, NOISE } from './field';
-import { LOOK, type Stuff } from './look';
+import { LOOK, type Paint, type Stuff } from './look';
 
 /** `uNear`: how far toward the camera it is drawn, so that a body covers it or doesn't. */
 const VERTEX = /* glsl */`uniform vec3 uAt, uA, uB; uniform vec4 uBox; uniform float uNear; out vec2 vAt; out float vHigh;
@@ -54,8 +54,9 @@ function sheet(fragmentShader: string, order: number, near: number, own: Record<
   }));
   mesh.frustumCulled = false; mesh.renderOrder = order; return mesh;
 }
-function set(mesh: Sheet, e: Stuff, more: Record<string, number>) {
-  const all = mesh.material.uniforms, l = LOOK[e];
+const paintOf = (e: Stuff | Paint) => (typeof e === 'string' ? LOOK[e] : e);
+function set(mesh: Sheet, e: Stuff | Paint, more: Record<string, number>) {
+  const all = mesh.material.uniforms, l = paintOf(e);
   for (const [k, v] of Object.entries({ uRise: l.rise, uTall: l.tall, uRough: l.rough, uGrain: l.grain, uCore: l.coreSize, uFlat: l.flat, uSolid: l.opacity, uGlow: l.light, ...more })) all[k]!.value = v;
   all.uLight!.value.copy(plain(l.glow)); [l.deep, l.middle, l.bright, l.core].forEach((c, i) => (all.uColors!.value as THREE.Vector3[])[i]!.copy(linear(c)));
 }
@@ -68,9 +69,9 @@ export class MoonBeam {
   /** Behind the body, and a soft light in front of it. */
   private readonly around = [sheet(AROUND, 11, -0.3, { uFrom: new THREE.Vector2(1, 0), uR: new THREE.Vector2(1, 1), uOpen: 0, uLeft: 1, uBeat: 0 }), sheet(AROUND, 13, 0.55, { uFrom: new THREE.Vector2(1, 0), uR: new THREE.Vector2(1, 1), uOpen: 0, uLeft: 1, uBeat: 0 }, { FRONT: 1 })];
   constructor() { this.group.add(this.beam, ...this.around); }
-  /** `wide`: half as wide as the beam is. `big`: how far the light around somebody reaches, 0 for none. */
-  show(e: Stuff, from: THREE.Vector3, to: THREE.Vector3, { tail, head, wave, open, left }: Shine, wide: number, big: number, time: number, facing: THREE.Quaternion) {
-    const l = LOOK[e], right = new THREE.Vector3(1, 0, 0).applyQuaternion(facing), up = new THREE.Vector3(0, 1, 0).applyQuaternion(facing), eye = new THREE.Vector3(0, 0, -1).applyQuaternion(facing), way = new THREE.Vector3().subVectors(to, from), full = way.length();
+  /** `e`: what it is made of, or a look of its own. `wide`: half as wide as the beam is. `big`: how far the light around somebody reaches, 0 for none. */
+  show(e: Stuff | Paint, from: THREE.Vector3, to: THREE.Vector3, { tail, head, wave, open, left }: Shine, wide: number, big: number, time: number, facing: THREE.Quaternion) {
+    const l = paintOf(e), right = new THREE.Vector3(1, 0, 0).applyQuaternion(facing), up = new THREE.Vector3(0, 1, 0).applyQuaternion(facing), eye = new THREE.Vector3(0, 0, -1).applyQuaternion(facing), way = new THREE.Vector3().subVectors(to, from), full = way.length();
     this.beam.visible = head > tail && full > 0.01 && wide > 0.004;
     if (full > 0.01) way.divideScalar(full);
     if (this.beam.visible) {
