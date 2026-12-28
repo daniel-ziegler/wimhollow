@@ -5,7 +5,7 @@ import type { EndlessNews } from '../../../rules/features/endless';
 import type { ItemId } from '../../../rules/items';
 import { kept } from '../pane';
 import { picture } from '../pictures';
-import { clearView, section } from '../sides';
+import { clearView } from '../sides';
 import type { App } from './screen';
 import './endless.css';
 
@@ -65,9 +65,9 @@ export function endlessWaves(app: App, page: Page) {
   });
   let leaving = false;
   inside.append(again, make('p', '', 'Random enemies from all sides, harder each wave, until you fall. Health is real. You keep what you wear.'), list);
-  section({ id: 'waves', name: 'Endless waves', side: 'right', element: inside });
   show();
   return {
+    element: inside,
     start,
     get on() { return now !== null; },
     /** Other enemies were called, so it ends without a word. */

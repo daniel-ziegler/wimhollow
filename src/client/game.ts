@@ -27,7 +27,7 @@ export interface Pose { /** How much of `turn` is the body turning around in a s
 export interface Arm { up: number; out: number }
 /** What the ways of moving on trial add to a pose (view/moves/). side: tipped to the side. x, z: how far the body is beside and ahead of the feet. give: how far it is pressed together, or stretched below 0. head: turned, leaning and tipped on top of the body.
  * free: where the other arm points, as for a blade, and how much it does. feet: the left and the right one, from where they usually stand: beside, up, ahead and turned. Lengths are in the figure's own units. */
-export interface More { side: number; x: number; z: number; give: number; head: readonly [number, number, number]; free: { yaw: number; elev: number; far: number; much: number }; feet: readonly [Foot, Foot] }
+export interface More { /** How far the chest is open: the shoulders go apart and the chest gets wider. */ open?: number; side: number; x: number; z: number; give: number; head: readonly [number, number, number]; free: { yaw: number; elev: number; far: number; much: number }; feet: readonly [Foot, Foot] }
 type Foot = readonly [x: number, y: number, z: number, turn: number];
 /** The arm with a sword, seen from the way the person faces, however far the body has turned. yaw: to the side, and less than 0 is the sword's own side.
  * elev: up from level. wrist: how far the blade is folded up from the arm. roll: turned about its own length. far: how much the arm stretches, 1 is not at all. glow: how much it shines, up to 1, and light: in which color. */
@@ -39,7 +39,7 @@ export interface Blade { yaw: number; elev: number; wrist: number; roll: number;
   /** For an axe or a pickaxe: how far up its handle the other hand holds it, in tiles from the first one, and how firmly, from 0 to 1. */
   second?: { at: number; firm: number };
   /** For a bow. straight: how far it points the way the person faces, wherever the arm goes, from 0 to 1. pull: how far the string is back, up to 1, and below 0 it swings through. fingers: how firmly the other hand holds the string, from 0 to 1. */
-  straight?: number; pull?: number; fingers?: number; /** Its elbow: how far it runs ahead of the hand on the way back, in tiles, and how high it is, from 0 to 1. */ elbow?: readonly [ahead: number, high: number]; /** Where that hand is when it isn't on the string: tiles behind, above and beside the grip. */ hand?: readonly [number, number, number] }
+  straight?: number; pull?: number; fingers?: number; /** Its elbow: how far it runs ahead of the hand on the way back, in tiles, how high it is, from 0 to 1, and how far it goes around behind the back. */ elbow?: readonly [ahead: number, high: number, behind?: number]; /** Where that hand is when it isn't on the string: tiles behind, above and beside the grip. */ hand?: readonly [number, number, number] }
 
 /** How far behind the newest news others are shown, in steps. Hides uneven arrival. */
 const BEHIND = 2.5;

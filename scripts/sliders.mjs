@@ -103,7 +103,6 @@ if (pages.includes('feel')) {
   await visit(`${link}&about=echo-ghosts&feel=moonsliver,silver_knives,fire_pendant,leather_boots,board.echoes`, [], fights);
   await visit(`${link}&about=tags-life&feel=harvest_sickle,-,yellow_pendant,leather_boots,board.life8`, [], fights);
   for (const gear of await buttonsOf(link, 'gear', 'Wooden Sword')) await visit(link, [gear], fights);
-  for (const wind of await buttonsOf(link, 'wind')) await visit(link, [wind], fights);
   for (const look of await buttonsOf(link, 'reacts', 'Splinters')) await visit(link, [look], fights);
 }
 if (pages.includes('craft')) { await visit('/?test=craft&about=chopping&time=day', [], gathers); await visit('/?test=craft&about=mining&time=day', ['Silver Pickaxe'], gathers); }

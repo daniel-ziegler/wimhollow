@@ -64,4 +64,4 @@ The air that a weapon moves is in `client/view/wind/`: `looks.ts` has the looks 
 
 ## Your health, energy and XP
 
-Hearts and spirit energy stand on one plate at the top right (`ui/features/hearts.ts`, `spirit.ts`, `combat.css`), never higher than 5rem, because the goals and the boss bars below it count on that. Three more designs are on trial in `/?test=feel` under “Health, energy and XP”: `ui/features/plates.ts` and `plates.css`, or `&plate=face`, `window` or `belt` in the address. `Studio.portrait` draws the small picture of you.
+Hearts and spirit energy stand on one plate at the top right (`ui/features/hearts.ts`, `spirit.ts`, `combat.css`), never higher than 5rem, because the goals and the boss bars below it count on that. Three more designs are on trial in `/?test=feel` under Gear, “Health, energy and XP”: `ui/features/plates.ts` and `plates.css`, or `&plate=face`, `window` or `belt` in the address. `Studio.portrait` draws the small picture of you.

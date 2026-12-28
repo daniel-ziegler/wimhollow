@@ -145,6 +145,7 @@ export function silverShield(): Shape {
     lathe([[0.165, 0.068], [0.24, 0.034], [0.285, 0], [0.24, -0.012], [0.165, 0.01]], body, [0, y, 0], faces, 1, 32),
     lathe([[0, -0.012], [0.235, -0.012], [0.24, 0.012], [0, 0.03]], WOOD, [0, y, 0], faces, 1, 28),
     piece(ground(0.25, 0.312, 0.034, 0.036, 8, 1), edge, [0, y, 0]), piece(ground(0.25, 0.312, 0.034, 0.036, 8, -1), light, [0, y, 0]), ring(0.252, 0.009, 0.034, shade), ring(0.172, 0.013, 0.066, shade),
+    ...Array.from({ length: 8 }, (_, i) => { const a = i / 8 * TAU, far = i % 2 ? 0.105 : 0.125; return piece(new THREE.ConeGeometry(0.026, i % 2 ? 0.08 : 0.13, 6), edge, [Math.sin(a) * far, y + Math.cos(a) * far, 0.084], [0, 0, -a], [1, 1, 0.5]); }),
     // Bright studs between the rings show how fast it spins.
     ...Array.from({ length: 4 }, (_, i) => { const a = (i + 0.5) / 4 * TAU; return piece(ball(), CREAM, [Math.sin(a) * 0.213, y + Math.cos(a) * 0.213, 0.05], O, [0.024, 0.024, 0.016]); }),
     piece(ball(), MOON, [0, y, 0.1], O, [0.062, 0.062, 0.042]),
