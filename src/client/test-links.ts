@@ -18,7 +18,7 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   station: 'world=gear&show=station&at=53.2,67.6&quiet',
   crops: 'world=gear&show=crops',
   // Three thistlehogs around you, and carrots to give them.
-  'hog-treats': 'world=gear&show=hogs&at=57.6,62.6&quiet&bag=unicorn_carrot*5&say=Take the carrot in hand and give it to a thistlehog.',
+  'hog-treats': 'world=gear&show=hogs&at=57.6,62.6&quiet&say=Take the carrot in hand and give it to a thistlehog.',
   mountain: 'world=gear&show=mountain',
   seamantis: 'world=gear&show=seamantis',
   bellwether: 'world=gear&show=bellwether',
