@@ -381,7 +381,7 @@ const shownIn = ({ wears, picking }: Person) => (wears && !picking && isReady(we
 const wearsOf = (person: Person) => { const id = shownIn(person); return id ? `${id} ${person.outfit?.skin ?? ''}` : ''; };
 
 /** Sees nobody, so their clothes hang still. */
-const ASIDE = new THREE.OrthographicCamera(1e3, 1002, 1, -1); ASIDE.updateMatrixWorld();
+const ASIDE = new THREE.OrthographicCamera(1e3, 1002, 1, -1); ASIDE.rotation.y = Math.PI / 4; ASIDE.updateMatrixWorld();
 /** Hooded explorers with a name above. */
 /** For scripts/shakes.mjs: where the parts of your own figure are in each picture, in its own units and seen from the ground under it. Nothing is written down until `on`. */
 export const PARTS_SEEN: { on: boolean; seen: { seconds: number; at: Record<string, number[]> }[] } = { on: false, seen: [] };
