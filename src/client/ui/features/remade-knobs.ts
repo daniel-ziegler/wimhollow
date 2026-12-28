@@ -6,6 +6,7 @@ import { BLARE, BLARES } from '../../../rules/features/kinds/blarebell';
 import { GLUE, GLUES } from '../../../rules/features/kinds/gluehive';
 import { IMPS, STACK, STILTS, TOPS } from '../../../rules/features/kinds/lighter';
 import { PEAK, PEAKS } from '../../../rules/features/kinds/grumpeak';
+import { RARER } from '../../../rules/features/drops';
 import { REMADE, remadeAnew, useRemade } from '../../../rules/features/kinds/remade';
 import { LURK } from '../../../rules/features/kinds/thistlurk';
 import { WOOL, WOOLS } from '../../../rules/features/kinds/woolgather';
@@ -24,7 +25,7 @@ const of = (kind: ImpKind, part: string) => <T extends object>(from: T, at: Numb
 const peak = of('moletain', 'Grumpeak'), blare = of('oompaw', 'Blarebell'), glue = of('hive', 'Grumblehive'), imp = of('imp', 'Thistle imp'), stack = of('totter', 'Totterstack'), top = of('whirl', 'Whirligill'), stilts = of('bellstilt', 'Bellstilt');
 const storm = (at: keyof typeof STORM, name: string, min: number, max: number, step: number) => slider('bellwether', 'Tollstorm', STORM, at, name, min, max, step);
 const KNOBS: readonly Slider[] = [
-  slider('all', 'All new versions', REMADE, 'most', 'How many attack one person at once', 1, 8, 1), slider('all', 'All new versions', REMADE, 'mean', 'How hard they hit (1: as built)', 0.5, 2, 0.05),
+  slider('all', 'All new versions', REMADE, 'most', 'How many attack one person at once', 1, 8, 1), slider('all', 'All new versions', REMADE, 'mean', 'How hard they hit (1: as built)', 0.5, 2, 0.05), slider('all', 'All new versions', RARER as { elite: number }, 'elite', 'How often an Elite drops its rare thing (1: always)', 0, 1, 0.05),
   lurk('hp', 'Health', 5, 100, 1), lurk('damage', 'Damage', 0, 60, 1), lurk('speed', 'Speed in the open', 1, 7, 0.1), lurk('creep', 'Speed while it creeps', 1, 8, 0.1),
   lurk('patience', 'Comes out anyway after, in seconds', 0.5, 20, 0.5, S),
   lurk('wind', 'Warning, in seconds', 0.2, 1.5, 0.05, S), lurk('lock', 'Stops turning this long before, in seconds', 0, 0.6, 0.05, S), lurk('leap', 'How far it whirls, in tiles', 1, 5, 0.1), lurk('wide', 'How wide it cuts, to each side', 0.4, 1.4, 0.05), lurk('times', 'Whirls in a row, if it misses', 1, 5, 1),
