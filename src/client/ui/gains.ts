@@ -65,7 +65,6 @@ export function gainsOf(board: Board): Gains {
     add('crits', NAMES.crits, core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));
     add('finales', NAMES.finales, core.finales, `+${Math.min(FINALE.most, core.finales)}`, slot, core.added.flatMap(({ from, change }) => (change?.finales ? [{ from, name: nameOf(from), value: `+${change.finales}` }] : [])));
     if (core.opens) add('opens', NAMES.opens, 1, WHENS.finisher, slot, core.added.flatMap(({ from, change }) => (change?.opens ? [{ from, name: nameOf(from), value: '' }] : [])));
-    add('kinder', NAMES.kinder, core.kinder, signed(core.kinder), slot, of('kinder'));
     add('mirrors', NAMES.mirrors, core.mirrors, `${percent(core.mirrors)} ${STATS.damage}`, slot, of('mirrors'));
     add('brims', `${upper(both)} ${PLENTY}`, core.brims, signed(core.brims), slot, of('brims'));
     add('finishes', NAMES.finishes, core.finishes, `+${percent(core.finishes)}`, slot, of('finishes'));

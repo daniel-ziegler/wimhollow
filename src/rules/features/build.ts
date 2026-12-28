@@ -40,7 +40,7 @@ export interface SlotBuild {
   /** So many finales end the combo of a main hand, and how much their strength is multiplied, see finale.ts. */
   readonly finales?: number; readonly grander?: number;
   /** See ways.ts. */
-  /** How many times as strong its help for friends is, with a Helping Hand. */ readonly kinder?: number; readonly opens?: true; readonly mirrors?: number; readonly giant?: number;
+  readonly opens?: true; readonly mirrors?: number; readonly giant?: number;
   /** What patches do with spirit energy, see `Change` in patchwork.ts and features/energy.ts. */
   readonly holds?: number; readonly drums?: number; readonly drinks?: number; readonly brims?: number; readonly bleeds?: true;
   /** Fully melded with a Life Pendant: a blade that does little damage and heals the friends it touches, see ETHEREAL in healing.ts. Only a test tool gives it so far. */
@@ -110,8 +110,8 @@ export function buildFrom(board: Board, worn: Worn): Build {
     // A quiver does nothing by itself, so there is nothing to build up.
     if (!item || isQuiver(item)) return null;
     if (core?.item !== item) { const own = ELEMENTS[item]; return { ...PLAIN, item, elements: own ? [own] : [], element: own ?? null }; }
-    const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes, finales, grander, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, kinder } = core;
-    return { item, elements: core.elements, element: core.elements[0] ?? null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: core.grudge, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }), ...(opens && { opens }), ...(mirrors && { mirrors: Math.min(MIRROR.most, mirrors) }), ...(giant && { giant: Math.min(GIANT.most, giant) }), ...(holds && { holds }), ...(drums && { drums }), ...(drinks && { drinks }), ...(brims && { brims }), ...(bleeds && { bleeds }), ...(kinder && { kinder: 1 + kinder }) };
+    const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes, finales, grander, opens, mirrors, giant, holds, drums, drinks, brims, bleeds } = core;
+    return { item, elements: core.elements, element: core.elements[0] ?? null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: core.grudge, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }), ...(opens && { opens }), ...(mirrors && { mirrors: Math.min(MIRROR.most, mirrors) }), ...(giant && { giant: Math.min(GIANT.most, giant) }), ...(holds && { holds }), ...(drums && { drums }), ...(drinks && { drinks }), ...(brims && { brims }), ...(bleeds && { bleeds }) };
   };
   return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, pricks, cools, guards, buckled, moments, chains, tags, bends: [...bends, ...tagBends(tags)] };
 }

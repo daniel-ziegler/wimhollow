@@ -10,8 +10,7 @@ import type { Feature } from './feature';
 SWUNG.push((adventure, { player, move }) => {
   const piece = buildOf(adventure, player).slots.weapon;
   if (!piece || !isShield(piece.item) || move !== WEAPONS[piece.item as WeaponName].moves.length - 1) return;
-  const much = Math.min(GUARDED.most, GUARDED.much * (piece.kinder ?? 1));
-  for (const friend of adventure.players.values()) if (friend !== player && !isDown(adventure, friend) && gap(friend, player) <= GUARDED.tiles * piece.bigger) protect(adventure, friend, much, GUARDED.lasts * piece.efficacy);
+  for (const friend of adventure.players.values()) if (friend !== player && !isDown(adventure, friend) && gap(friend, player) <= GUARDED.tiles * piece.bigger) protect(adventure, friend, GUARDED.much, GUARDED.lasts * piece.efficacy);
 });
 
 export const helping: Feature = { gear: true, left(_, player) { endProtection(player); } };

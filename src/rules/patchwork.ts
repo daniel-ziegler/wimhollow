@@ -1,7 +1,6 @@
 // The patchwork board: how its pieces look, where they may lie, and what they do for each other. It is a page of the bag in worlds with gear.
 // Nothing here changes anything, so the browser and the server always agree. features/patchwork.ts keeps everyone's board, and features/build.ts
 // turns what lies on it into numbers for the fight.
-import { canHelp, HELPING } from './helping';
 import { SHADOWS, type Bend } from './elementals';
 import { COSTS, SPIRIT } from './spirit';
 import { rightWait } from './clicks';
@@ -19,7 +18,6 @@ export interface Change { /** Multiplies everything good that the piece does, se
   /** Only for a main hand, see features/keen.ts: the part of its damage that it steals as life, its chance of a critical hit, and how much more it does to enemies who are almost beaten. */ steals?: number; crits?: number; finishes?: number;
   /** Also only for a main hand, see features/finale.ts: so many more blows at the end of its combo. grander: 1 for each of them, and more with Efficacy. */ finales?: number; grander?: number;
   /** The same, see features/ways.ts. opens: the first hit out of a dash is the last one of the combo. mirrors: a ghost beside them does this part of each blow again. giant: how much bigger the weapon itself is. */ opens?: true; mirrors?: number; giant?: number;
-  /** The Helping Hand, for a main hand that helps friends: this much more help. */ kinder?: number;
   /** What a patch does with spirit energy, see features/energy.ts. For a pendant, holds: how much more it holds, and drums: Shift does more, 1 is as usual. For boots, drinks: energy for a dash through an enemy. bleeds: patches take health for the energy that is missing. For a main hand, brims: how much stronger it is while there is plenty. */ holds?: number; drums?: number; drinks?: number; brims?: number; bleeds?: true;
   /** How much harder enemies hit whoever wears it. It is a price, so Efficacy leaves it as it is. */ pricks?: number }
 /** What a charm sees around it. empty: free pockets beside it. charms: how many others touch it. */
@@ -131,8 +129,8 @@ const soft = (n: number) => (n > 1 + SOFT.from ? 1 + SOFT.from + (n - 1 - SOFT.f
 /** What a patch with this much Efficacy changes. Its penalties stay as they are. */
 export function scaled(change: Change, much: number): Change {
   if (much === 1) return change;
-  const more = (n: number | undefined) => (n && n > 0 ? tidy(n * much) : n), { efficacy, stronger, quicker, bigger, grudge, steals, crits, finishes, grander, mirrors, holds, drums, drinks, brims, kinder } = change;
-  return { ...change, ...(efficacy && { efficacy: more(efficacy)! }), ...(stronger && { stronger: more(stronger)! }), ...(quicker && { quicker: more(quicker)! }), ...(bigger && { bigger: more(bigger)! }), ...(grudge && { grudge: tidy(grudge * much) }), ...(steals && { steals: tidy(steals * much) }), ...(crits && { crits: tidy(crits * much) }), ...(finishes && { finishes: tidy(finishes * much) }), ...(mirrors && { mirrors: tidy(mirrors * much) }), ...(holds && { holds: more(holds)! }), ...(drums && { drums: tidy(drums * much) }), ...(drinks && { drinks: tidy(drinks * much) }), ...(brims && { brims: tidy(brims * much) }), ...(kinder && { kinder: tidy(kinder * much) }), ...(grander && { grander: tidy(grander * much) }) };
+  const more = (n: number | undefined) => (n && n > 0 ? tidy(n * much) : n), { efficacy, stronger, quicker, bigger, grudge, steals, crits, finishes, grander, mirrors, holds, drums, drinks, brims } = change;
+  return { ...change, ...(efficacy && { efficacy: more(efficacy)! }), ...(stronger && { stronger: more(stronger)! }), ...(quicker && { quicker: more(quicker)! }), ...(bigger && { bigger: more(bigger)! }), ...(grudge && { grudge: tidy(grudge * much) }), ...(steals && { steals: tidy(steals * much) }), ...(crits && { crits: tidy(crits * much) }), ...(finishes && { finishes: tidy(finishes * much) }), ...(mirrors && { mirrors: tidy(mirrors * much) }), ...(holds && { holds: more(holds)! }), ...(drums && { drums: tidy(drums * much) }), ...(drinks && { drinks: tidy(drinks * much) }), ...(brims && { brims: tidy(brims * much) }), ...(grander && { grander: tidy(grander * much) }) };
 }
 const R = 0, D = 1, L = 2, U = 3;
 const one: readonly Cell[] = [[0, 0]], two: readonly Cell[] = [[0, 0], [1, 0]], three: readonly Cell[] = [[0, 0], [0, 1], [0, 2]], four: readonly Cell[] = [[0, 0], [1, 0], [0, 1], [1, 1]], both: readonly Cell[] = [[0, 0], [0, 1], [0, 2], [0, 3], [1, 2]];
@@ -224,7 +222,6 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   // What to do with spirit energy, see features/energy.ts. The barrel has two sides, and each gives something up.
   rain_barrel: charm(two, [[1, R]], ({ over }) => (over ? { holds: -0.35, quicker: 0.6 } : { holds: 1, quicker: -0.1 }), { over: true }),
   swallow: charm(one, [[0, R]], () => ({ drinks: 10 })),
-  helping_hand: charm(one, [[0, R]], () => ({ kinder: HELPING.more })),
   full_moon: charm(one, [[0, R]], () => ({ brims: 0.2 })),
   blood_thistle: charm(one, [[0, R]], () => ({ bleeds: true })),
   kettle_drum: charm(two, [[1, R]], () => ({ drums: 1 }), { most: 1 }),
@@ -374,7 +371,7 @@ export interface Added { from: number; does: ItemId; change?: Change; element?: 
 export interface Moment { from: number; item: ItemId; gives: 'stronger' | 'sooner' | 'mends'; /** Null if only other patches set it off. */ back: WearSlot | null; front: WearSlot; /** How many times as much. */ much: number }
 /** A patch with an area, and which pieces in it feel it. */
 export interface Area { from: number; cells: Cell[]; feels: number[] }
-export interface Core { placed: number; item: ItemId; links: number; used: number; /** Whether it has any. */ element: boolean; elements: Element[]; efficacy: number; stronger: number; quicker: number; bigger: number; grudge: number; twice: boolean; mends: boolean; steals: number; crits: number; finishes: number; finales: number; grander: number; opens: boolean; mirrors: number; giant: number; holds: number; drums: number; drinks: number; brims: number; bleeds: boolean; kinder: number; added: Added[] }
+export interface Core { placed: number; item: ItemId; links: number; used: number; /** Whether it has any. */ element: boolean; elements: Element[]; efficacy: number; stronger: number; quicker: number; bigger: number; grudge: number; twice: boolean; mends: boolean; steals: number; crits: number; finishes: number; finales: number; grander: number; opens: boolean; mirrors: number; giant: number; holds: number; drums: number; drinks: number; brims: number; bleeds: boolean; added: Added[] }
 export interface Working { /** Element patches that do nothing because what they point at has its elements already, and which those are. */ crowded: ReadonlyMap<number, readonly Element[]>; cores: { readonly [S in WearSlot]?: Core }; arrows: Shown[]; health: number; /** How much harder enemies hit you. */ pricks: number; /** Which patches the health comes from. */ healths: ReadonlyMap<number, number>; /** See PieceInfo.guards. */ guards: number; /** The part that all cooldowns are shorter. */ cools: number; /** What patches change about elements. */ bends: readonly Bend[]; /** The same for those that are bound to one element, by the patch it comes from. */ bound: ReadonlyMap<number, Bend>; buckled: readonly [WearSlot, WearSlot] | null; moments: readonly Moment[]; /** Only those that something can set off. */ chains: readonly Link[]; /** off: patches that something stops, and what does. */ areas: readonly Area[]; off: ReadonlyMap<number, number>; /** How many times as much each patch does, with its Efficacy. Those that aren't in it do as much as always. */ much: ReadonlyMap<number, number>; /** How many of each tag are active, and what they come from. */ tags: Readonly<Record<Tag, Tagged>>; /** Where spirit energy goes, from the pendant outwards. */ flows: readonly Flow[]; /** What gives a patch its Efficacy: from which piece to which patch, and how much. What gear gets is in its core. */ shines: readonly Shine[] }
 /** Spirit energy goes from one piece into the one beside it. x, y: the square of `from` where it leaves, and which way. draws: what `to` uses each time, or 0 if it only passes energy on. */
 export interface Flow { from: number; to: number; x: number; y: number; way: number; draws: number }
@@ -385,12 +382,11 @@ export interface Shine { from: number; to: number; adds: number }
 interface Reach { from: number; nth: number; x: number; y: number; way: number; to: number | null; via: number[] }
 
 /** Whether a charm does anything for this piece. If not, it isn't attached. Boots only dash: without a pendant they have no damage, no healing and no reach. */
-function helps({ item, element, elements }: Core, { efficacy = 0, stronger = 0, quicker = 0, bigger = 0, grudge = 0, twice, mends, steals, crits, finishes, finales, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, kinder }: Change): boolean {
+function helps({ item, element }: Core, { efficacy = 0, stronger = 0, quicker = 0, bigger = 0, grudge = 0, twice, mends, steals, crits, finishes, finales, opens, mirrors, giant, holds, drums, drinks, brims, bleeds }: Change): boolean {
   // A pendant with energy has nothing but that, which comes back faster with more Speed.
   if (energyIn(item)) return quicker > 0 || !!mends || !!holds || !!drums || !!bleeds;
   // What is only about energy does nothing for other gear. Otherwise the Rain Barrel's faster side speeds up a weapon for free.
   if (holds || drums || bleeds) return false;
-  if (kinder) return wearOf(item) === 'weapon' && canHelp(item, elements.includes('life'));
   if (drinks) return SPIRIT.on && wearOf(item) === 'boots';
   if (brims) return SPIRIT.on && wearOf(item) === 'weapon';
   if (steals || crits || finishes || finales || opens || mirrors || giant) return wearOf(item) === 'weapon';
@@ -450,7 +446,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     ids.flatMap(id => arrows(id).flatMap((a, nth) => follow(pointsAt(id, a), id, nth))).sort((a, b) => a.y - b.y || a.x - b.x || a.way - b.way);
 
   const cores = new Map<number, Core>(), shown = new Map<string, Shown>(), carries = new Map<number, string>();
-  pieces.forEach(({ item }, id) => { const links = linksOf(item); if (links) cores.set(id, { placed: id, item, links, used: 0, element: false, elements: [], efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false, steals: 0, crits: 0, finishes: 0, finales: 0, grander: 0, opens: false, mirrors: 0, giant: 0, holds: 0, drums: 0, drinks: 0, brims: 0, bleeds: false, kinder: 0, added: [] }); });
+  pieces.forEach(({ item }, id) => { const links = linksOf(item); if (links) cores.set(id, { placed: id, item, links, used: 0, element: false, elements: [], efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false, steals: 0, crits: 0, finishes: 0, finales: 0, grander: 0, opens: false, mirrors: 0, giant: 0, holds: 0, drums: 0, drinks: 0, brims: 0, bleeds: false, added: [] }); });
   /** Arrows that end at a patch: those of Sun Buttons. */
   const beams = new Set<string>();
   const show = (r: Reach, state: ArrowState, element: Element | null) => {
@@ -603,7 +599,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     core.efficacy += change.efficacy ?? 0; core.stronger += change.stronger ?? 0; core.quicker += change.quicker ?? 0; core.bigger += change.bigger ?? 0;
     core.grudge += (change.grudge ?? 0) * (pieces[by!]!.over ? -1 : 1);
     core.steals += change.steals ?? 0; core.crits += change.crits ?? 0; core.finishes += change.finishes ?? 0; core.finales += change.finales ?? 0; core.grander += change.grander ?? 0; core.opens ||= !!change.opens; core.mirrors += change.mirrors ?? 0; core.giant += change.giant ?? 0;
-    core.holds += change.holds ?? 0; core.drums += change.drums ?? 0; core.drinks += change.drinks ?? 0; core.brims += change.brims ?? 0; core.bleeds ||= !!change.bleeds; core.kinder += change.kinder ?? 0;
+    core.holds += change.holds ?? 0; core.drums += change.drums ?? 0; core.drinks += change.drinks ?? 0; core.brims += change.brims ?? 0; core.bleeds ||= !!change.bleeds;
     core.twice ||= !!change.twice; core.mends ||= !!change.mends;
     core.added.push({ from, does: pieces[by!]!.item, change: { ...change, ...(change.grudge && { grudge: change.grudge * (pieces[by!]!.over ? -1 : 1) }) }, ...(much > 1 && { much }) });
     return true;

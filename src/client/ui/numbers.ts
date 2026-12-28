@@ -67,7 +67,7 @@ export function numbersOf(piece: SlotBuild): Numbers {
     // Each finale is the last hit again, or a whole beam, see finale.ts.
     for (let nth = 1; nth <= finales; nth++) combo.push(...(staff ? own : own.slice(-1)).map((damage, i) => ({ damage, of: staff ? i : own.length - 1, power: power * finalePower(nth, grander) })));
     const hits = combo.map(h => tenth(h.damage * h.power)), ends = (i: number) => combo[i]!.of === own.length - 1, times = [...moves.map((_, i) => moveIn(item, i)), ...Array.from({ length: finales }, (_, i) => moveIn(item, moves.length - 1, i + 1, i + 1 < finales))].map(m => m.time / quicker), stolen = life && !SPIRIT.on && !staff ? steals(hits.map((n, i) => n * arrowsIn(item, combo[i]!.of)), times, efficacy) : [];
-    const mends = mendsWith(piece), kinder = piece.kinder ?? 1, heals = hits.map((_, i) => tenth((mends && staff ? staff.pulses[combo[i]!.of]!.heals * combo[i]!.power * kinder * (item === 'bloom_staff' ? beamHeals() : 1) : mends && item === 'harvest_sickle' && ends(i) ? sweepHeals() * power * kinder : 0) + (stolen[i] ?? 0) + (staff && life && ends(i) ? grown : 0)));
+    const mends = mendsWith(piece), heals = hits.map((_, i) => tenth((mends && staff ? staff.pulses[combo[i]!.of]!.heals * combo[i]!.power * (item === 'bloom_staff' ? beamHeals() : 1) : mends && item === 'harvest_sickle' && ends(i) ? sweepHeals() * power : 0) + (stolen[i] ?? 0) + (staff && life && ends(i) ? grown : 0)));
     return {
       ...all, time: times.reduce((sum, t) => sum + t, 0),
       deals: hits.map((n, i) => tenth((n + (fire ? burns(n) : 0)) * arrowsIn(item, combo[i]!.of) + (ends(i) ? tenth(((fire ? LAST.fire : 0) + (lightning ? LAST.lightning : 0)) * efficacy) : 0))),

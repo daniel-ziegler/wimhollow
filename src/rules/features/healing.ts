@@ -228,7 +228,7 @@ function beat(adventure: Adventure, { player, to, foe }: Cast, { heals, damage: 
     return;
   }
   if (!to || !mendsWith(piece) || (to === player && !livens(piece))) return;
-  const last = nth === STAFF.pulses.length - 1, much = heal(adventure, player, to, heals * stronger * (to === player ? STAFF.self : beamHeals() * (piece?.kinder ?? 1)), 'staff', piece);
+  const last = nth === STAFF.pulses.length - 1, much = heal(adventure, player, to, heals * stronger * (to === player ? STAFF.self : beamHeals()), 'staff', piece);
   if (piece?.mends) balmOnHit(adventure, player, to);
   for (const heard of HEALED) heard(adventure, { player, friend: to, much, pulse: nth });
   if (last && livens(piece)) glow(adventure, player, to);
@@ -244,7 +244,7 @@ STRUCK.push((adventure, { player, move }) => {
   const power = piece.stronger * twice(piece) * grandOf(adventure, player).power, friend = neediest(adventure, player, SICKLE.reach, [player]);
   if (livens(piece)) heal(adventure, player, player, SICKLE.heals * power, 'sickle', piece);
   if (!friend) return;
-  const got = heal(adventure, player, friend, sweepHeals() * power * (piece.kinder ?? 1), 'sickle', piece);
+  const got = heal(adventure, player, friend, sweepHeals() * power, 'sickle', piece);
   for (const heard of HEALED) heard(adventure, { player, friend, much: got, pulse: move });
   if (livens(piece)) glow(adventure, player, friend);
 });

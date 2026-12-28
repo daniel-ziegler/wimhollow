@@ -51,7 +51,7 @@ function shine(adventure: Adventure, light: Light, to: number) {
   if (mends) for (const friend of adventure.players.values()) {
     if (met.has(friend) || isDown(adventure, friend) || !touches(light, to, friend, 0.3)) continue;
     met.add(friend);
-    const much = heal(adventure, by, friend, light.heals * (piece?.kinder ?? 1), 'staff', piece);
+    const much = heal(adventure, by, friend, light.heals, 'staff', piece);
     for (const heard of HEALED) heard(adventure, { player: by, friend, much, pulse: nth });
     if (livens(piece) && nth === LAST) glow(adventure, by, friend);
     if (piece?.mends) balmOnHit(adventure, by, friend);
