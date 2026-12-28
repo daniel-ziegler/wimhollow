@@ -59,7 +59,7 @@ export function inFight(adventure: Adventure, player: Player): boolean {
 }
 export const NOT_NOW = 'You can change your gear 6 seconds after a fight.';
 
-const room = (adventure: Adventure, player: Player) => Math.min(MOST_POCKETS, Math.max(pocketsOf(adventure, player), lifted.get(adventure)?.get(adventure.key(player)) ?? 0));
+const room = (adventure: Adventure, player: Player) => Math.max(Math.min(MOST_POCKETS, pocketsOf(adventure, player)), lifted.get(adventure)?.get(adventure.key(player)) ?? 0);
 const tell = (adventure: Adventure, player: Player, { board, pockets }: { board: Board; pockets: number }) => adventure.news('patchwork', { board: pack(board), pockets, layouts: layoutsOf(adventure, player).map(pack) }, player);
 
 /** Someone's board as it is right now. It stays the same object until something on it changes. */
