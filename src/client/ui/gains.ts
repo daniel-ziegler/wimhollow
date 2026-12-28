@@ -40,7 +40,8 @@ export function gainsOf(board: Board): Gains {
   const nameOf = (from: number) => ITEMS[board.pieces[from]!.item].name, bonus = (tag: Tag, step: number, value: string): Part[] => (stepOf(tags[tag].count) ? [{ from: null, tag, name: `${step} ${TAG_NAMES[tag]}`, value }] : []);
   const add = (sort: string, name: string, much: number, value: string, to: WearSlot | null, parts: Part[], less = false, own: number | null = null, say: (n: number) => string = signed) => {
     if (Math.abs(much) < 0.001) return;
-    const tagged = parts.some(p => p.from === null && p.tag), alone = own ?? much;
+    // Before tags are shown, nothing else on the page says what they add.
+    const tagged = tagsShown() && parts.some(p => p.from === null && p.tag), alone = own ?? much;
     stats.push({ sort, name, value, much: tidy(much), ...(less && { less }), to, parts, own: !tagged ? { value, much: tidy(much) } : Math.abs(alone) < 0.001 ? null : { value: say(alone), much: tidy(alone) } });
   };
   const on = board.pieces.flatMap((p, id) => (does.off.has(id) ? [] : [{ id, info: pieceOf(p.item)!, much: does.much.get(id) ?? 1 }]));
