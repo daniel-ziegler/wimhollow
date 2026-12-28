@@ -14,6 +14,8 @@ import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
 import { toMarket } from './market';
+import { mistOf } from './mist';
+import { BEFORE_VEIL } from '../rules/mountain';
 import { LESSON, placeOfGarden } from '../rules/features/puzzle-places';
 import { GUIDE_STEPS, INTRO_STEPS, type GuideStep } from '../rules/features/guide-steps';
 import { TUFTS } from '../rules/features/guide';
@@ -98,6 +100,9 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
   }
   const puzzles = things.filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
   if (ram && !bag.storm_pearl && !bag.bolt_patch) {
+    // Up there is nothing to do until the mist is gone. With the light that is a goal of its own.
+    if (mistOf(game).waits) return [{ text: 'Find a way through the mountain mist', done: false, id: 'mist', about: 'now.veil', places: () => [] }];
+    if (mistOf(game).carries) return [];
     if (bag.sky_bell) return [{ text: 'Wake the Tollstorm with your Sky Bell, and beat it', done: false, id: 'mountain', about: 'now.bell', places: big(ram, true) }];
     return [{ text: 'Solve the puzzle up on the mountain', done: false, id: 'mountain', about: 'now.mountain', places: big(things.find(t => t.kind === 'garden' && placeOfGarden(String(t.state.board)) === 'garden6')) }];
   }
@@ -240,8 +245,10 @@ function marketGoal(game: Game): Goal[] {
   const to = toMarket(game);
   return to ? [{ text: 'Follow Wim to the market', done: false, id: 'market', about: 'now.market', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }] : [];
 }
+/** With the light from the temple. */
+const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: 'Clear the mountain mist', done: false, id: 'mist', about: 'now.mist', places: () => [{ ...BEFORE_VEIL, wide: 2.4, ...STARS }] }] : []);
 /** Everyone solves the puzzles together. The weapon and the Wartlock are your own. */
-export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...marketGoal(game), ...usualGoals(game, told)];
+export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...marketGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
 function usualGoals(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {
     const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...shrineGoal(game), ...rolesGoal(game), ...nextLight(game, told)];
