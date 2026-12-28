@@ -1,0 +1,11 @@
+/* Each row hangs on the middle of an enemy's health bar. 1em is how high a mark is. */
+.stack-marks { --ink: #1d1830; position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.stack-marks span { position: absolute; left: 0; top: 0; }
+.stack-marks b { position: absolute; display: grid; place-items: center; width: 1em; height: 1em; margin: -.5em; box-sizing: border-box; }
+.stack-marks.badge b { border-radius: 50%; background: var(--tint); box-shadow: 0 0 0 .1em var(--ink); }
+.stack-marks.badge b, .stack-marks.number b { font-family: Fredoka, Nunito, sans-serif; font-weight: 700; line-height: 1; }
+.stack-marks.badge b { color: var(--ink); font-size: 1em; }
+.stack-marks.badge b { text-box: trim-both cap alphabetic; }
+.stack-marks.number b { color: var(--tint); -webkit-text-stroke: .28em var(--ink); paint-order: stroke fill; }
+.stack-marks.dots b { display: flex; justify-content: center; gap: .08em; width: 6em; height: .4em; margin: -.2em -3em; }
+.stack-marks.dots i { width: .36em; height: .36em; border-radius: 50%; background: var(--tint); box-shadow: 0 0 0 .07em var(--ink); }
