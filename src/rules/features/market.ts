@@ -1,0 +1,61 @@
+// The way to the ruined market. Ondalo gives everyone a moon piece after their first talk, and Wim remembers where it is from and leads them to a door of stone in the cliffs.
+// Whoever has a piece opens the door with it, for everyone and for good. Where people have got to with it is kept for each of them. The land is in rules/market.ts.
+import type { Adventure } from '../adventure';
+import { ARRIVES, doorSpot, fromMarket } from '../market';
+import type { Player } from '../world';
+import { isDown } from './combat';
+import type { Feature } from './feature';
+
+/** go: they have the piece, and Wim leads them to the market. seen: they have been there. */
+export type MarketStage = 'go' | 'seen';
+/** now: it has just come to that, and they weren't told before. */
+export interface MarketNews { stage: MarketStage | null; now?: true }
+
+/** From how far away people can take the gift and use the door, in tiles, with some room for a message that comes late. */
+const NEAR = 8, REACH = 4;
+const noteOf = (adventure: Adventure, player: Player) => `market:${adventure.key(player)}`;
+export const marketStage = (adventure: Adventure, player: Player): MarketStage | null => { const at = adventure.recall(noteOf(adventure, player)); return at === 'go' || at === 'seen' ? at : null; };
+const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+function moves(adventure: Adventure, player: Player, stage: MarketStage) {
+  adventure.remember(noteOf(adventure, player), stage);
+  adventure.news('market', { stage, now: true } satisfies MarketNews, player);
+}
+
+/** What Ondalo gives after the first talk with it. */
+export function giveMoonPiece(adventure: Adventure, player: Player) {
+  if (!adventure.land.map.market || marketStage(adventure, player) !== null) return;
+  moves(adventure, player, 'go');
+  adventure.give(player, { moon_piece: 1 });
+}
+
+const ARRIVED = fromMarket(ARRIVES.r, ARRIVES.u);
+export const market: Feature = {
+  gear: true,
+  open(adventure) {
+    if (!adventure.land.map.market || adventure.thingsOf('moon_door').length) return;
+    // A world that moved here may have something growing where the cliffs are now.
+    for (const thing of [...adventure.things.values()]) if (/^(wild_|ore_rock|pickup)/.test(thing.kind) && adventure.land.inMarket(thing.x, thing.z)) adventure.remove(thing);
+    const { x, z } = doorSpot();
+    adventure.add('moon_door', x, z);
+  },
+  joined(adventure, player) { adventure.news('market', { stage: marketStage(adventure, player) } satisfies MarketNews, player); },
+  step(adventure) {
+    if (!adventure.land.map.market) return;
+    for (const player of adventure.players.values()) {
+      if (far(player, ARRIVED) > ARRIVES.radius || marketStage(adventure, player) === 'seen') continue;
+      moves(adventure, player, 'seen');
+      // A friend's piece opened the door, so theirs has nothing left to do.
+      adventure.take(player, { moon_piece: 1 });
+    }
+  },
+  ask(adventure, player, { gift, place }) {
+    if (isDown(adventure, player)) return;
+    if (gift === true) {
+      const [trader] = adventure.thingsOf('trader');
+      if (trader && far(trader, player) < NEAR) giveMoonPiece(adventure, player);
+    } else if (place === true) {
+      const [door] = adventure.thingsOf('moon_door');
+      if (door && door.state.open !== true && far(door, player) < REACH && adventure.take(player, { moon_piece: 1 })) adventure.change(door, { open: true });
+    }
+  },
+};

@@ -77,6 +77,7 @@ import { storage } from './storage';
 import { teaching } from './teaching';
 import { testing } from './testing';
 import { toad } from './toad';
+import { market } from './market';
 import { trader } from './trader';
 import { views } from './views';
 import { waves } from './waves';
@@ -85,6 +86,6 @@ import { wim } from './wim';
 
 export type { Feature } from './feature';
 // The first two, because they change how far the group is and what people have before anything else looks at it.
-export const FEATURES = { olderTrail, olderGear, canoe, puzzle, cairns, crow, ruin, chest, gear, gathering, mining, chopping, plants, placing, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, mist, revive, bag, toad, bosses, fireball, ending, bellstilt, crags, goals, map, look, outfits, wim, folk, teaching, patchwork, build, abilities, spirit, firstEnergy, release, energy, elements, stacks, keen, tags, guard, healing, levels, farming, wildCrops, food, cooking, slicing, guide, regions, testing, buckle, boots, bow, greatsword, rightClicks, moreRightClicks, twirling, tiers, storm, spear, between, chains, echoes, ways, views, givenBack, offhands, shieldThrow, trader, night, chatting } as const satisfies Record<string, Feature>;
+export const FEATURES = { olderTrail, olderGear, canoe, puzzle, cairns, crow, ruin, chest, gear, gathering, mining, chopping, plants, placing, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, mist, revive, bag, toad, bosses, fireball, ending, bellstilt, crags, goals, map, look, outfits, wim, folk, teaching, patchwork, build, abilities, spirit, firstEnergy, release, energy, elements, stacks, keen, tags, guard, healing, levels, farming, wildCrops, food, cooking, slicing, guide, regions, testing, buckle, boots, bow, greatsword, rightClicks, moreRightClicks, twirling, tiers, storm, spear, between, chains, echoes, ways, views, givenBack, offhands, shieldThrow, trader, market, night, chatting } as const satisfies Record<string, Feature>;
 export type FeatureName = keyof typeof FEATURES;
 export const isFeatureName = (value: unknown): value is FeatureName => typeof value === 'string' && Object.hasOwn(FEATURES, value);

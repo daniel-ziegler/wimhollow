@@ -240,6 +240,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   stone_wall: { is: 'For your home', does: ['Take it in hand to build walls and gates.'] },
   lantern: { is: 'For your home', does: ['Shines all night.'] },
   chopping_table: { is: 'For cooking', does: ['Chop three star berries into a salad. An even beat makes it better.'] },
+  moon_piece: { is: 'From Ondalo', does: ['A crescent of pale stone. It looks as if it broke off something bigger.'] },
   homeward_button: { is: 'From Ondalo', does: ['Take it in hand and press it. It takes you home to the waterfall in a blink, from anywhere.', 'It never wears out.'] },
   deeper_backpack: { is: 'From Ondalo', does: ['Nine more spaces in your bag, for as long as you have it.'] },
   canoe: { is: 'For the river', does: ['Put it on the river in the Boulder Brook and get in. It takes you down to the sea.'] },

@@ -13,6 +13,7 @@ import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
+import { toMarket } from './market';
 import { LESSON, placeOfGarden } from '../rules/features/puzzle-places';
 import { GUIDE_STEPS, INTRO_STEPS, type GuideStep } from '../rules/features/guide-steps';
 import { TUFTS } from '../rules/features/guide';
@@ -127,6 +128,8 @@ export interface Next { stop: Stop | null; line: WimLineId | null }
 export function nextFor(game: Game, now: Stop | null): Next {
   const told = TOLD.get(game), far = (p: { x: number; z: number }) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
   if (!told) return { stop: null, line: null };
+  const market = toMarket(game);
+  if (market) return { stop: { x: market.x, z: market.z, aside: 0.7 }, line: market.open ? null : 'market.door' };
   if (isFree(game)) return { stop: null, line: null };
   if (game.intro) {
     const { hover, line = null, places } = onIntro(game, ownStep(game, told.guide ?? 'done')).at(-1)!, at = hover?.(now) ?? null, place = at ? null : places()[0];
@@ -225,8 +228,14 @@ function benchGoal(game: Game, done: boolean): Goal {
   return { text, done, id: 'bench', ...(done || game.bag.workbench || have === all ? {} : { count: `${have}/${all}` }), places: () => [] };
 }
 
+/** With the moon piece in the bag. The first goal, whatever else there is to do. */
+function marketGoal(game: Game): Goal[] {
+  const to = toMarket(game);
+  return to ? [{ text: 'Follow Wim to the market', done: false, id: 'market', about: 'now.market', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }] : [];
+}
 /** Everyone solves the puzzles together. The weapon and the Wartlock are your own. */
-export function goalsOf(game: Game, told: GoalsNews): Goal[] {
+export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...marketGoal(game), ...usualGoals(game, told)];
+function usualGoals(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {
     const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...shrineGoal(game), ...rolesGoal(game), ...nextLight(game, told)];
     // Whoever hasn't sewn yet, while the others have gone on, can go on too.
