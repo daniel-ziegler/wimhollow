@@ -37,7 +37,7 @@ const areasOf = (adventure: Adventure): readonly Region[] => (adventure.gear ? a
 
 function furnish(adventure: Adventure, region: Region) {
   const { land } = adventure, { scenery } = land.map, near = scenery.filter(s => far(s, region) < region.radius + 9), stood: { x: number; z: number; r: number }[] = [];
-  const fits = (x: number, z: number, r: number, gap: number) => land.isFree(x, z, r + 0.15) && !near.some(s => hides(s, x, z)) && stood.every(o => Math.hypot(o.x - x, o.z - z) > o.r + r + gap) && (land.map.wild?.path(x, z) ?? 9) > r + 0.6;
+  const fits = (x: number, z: number, r: number, gap: number) => land.isFree(x, z, r + 0.15) && !land.inMarket(x, z) && !near.some(s => hides(s, x, z)) && stood.every(o => Math.hypot(o.x - x, o.z - z) > o.r + r + gap) && (land.map.wild?.path(x, z) ?? 9) > r + 0.6;
   const chest = CHESTS[region.id];
   if (chest) {
     const { x, z } = land.nearestFree(region.x + chest.x, region.z + chest.z);

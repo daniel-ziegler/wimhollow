@@ -37,6 +37,7 @@ import { cornerOf, heights, onBank } from '../waterfall/bank';
 import { PIECES } from '../waterfall/picture';
 import { drawnShore } from '../waterfall/water';
 import { Waterfall } from '../waterfall/waterfall';
+import { Market } from '../market/market';
 import { cutGround, FOREST_ENDS, Mountain } from '../mountain/mountain';
 import { besideStream } from '../../../rules/waterfall';
 import { MOUNTAIN_PATH, withMountainPath } from '../../../rules/mountain-path';
@@ -181,6 +182,7 @@ export class ForestView implements LandView {
   private readonly bankShape = new THREE.PlaneGeometry(CHUNK, CHUNK, PIECES, PIECES).rotateX(-Math.PI / 2).translate(CHUNK / 2, 0, CHUNK / 2);
   private readonly waterfall: Waterfall | null = null;
   readonly mountain: Mountain | null = null;
+  private readonly market: Market | null = null;
 
   constructor(private land: Land) {
     this.wild = land.map.wild!;
@@ -221,6 +223,7 @@ export class ForestView implements LandView {
     if (this.wild.decks) this.group.add(this.river = riverBand(land.map, this.paint.river));
     if (coast) { this.shore = new CoastView(this.wild, coast, land.map.size, this.paint, this.right, this.up); this.group.add(this.shore.group); }
     if (land.map.mountain) { this.mountain = new Mountain(this.tread); this.group.add(this.mountain.group); }
+    if (land.map.market) { this.market = new Market(); this.group.add(this.market.group); }
     ({ shapes: this.shapes, crowns: this.crowns } = this.wild.plain && !this.wild.trees ? NO_SHAPES : growShapes(this.sun, this.away, this.wild.hollow !== undefined));
     const masks = new Masks(this.paint.values.uStamps.value.image as HTMLCanvasElement);
     for (const shape of Object.keys(this.shapes) as Shape[]) this.shapes[shape].forEach((g, version) => {
@@ -352,7 +355,7 @@ export class ForestView implements LandView {
   /** The graphics chip lost everything. Three.js sends most of it again by itself, and this sees to the rest. */
   renew() {
     for (const map of [this.map, this.lateMap]) { map.clearUpdateRanges(); map.needsUpdate = true; }
-    this.tread.renew(); this.mountain?.renew(); this.areas?.renew();
+    this.tread.renew(); this.mountain?.renew(); this.market?.renew(); this.areas?.renew();
   }
 
   /** Sends the graphics chip what changed since the last picture. Call before drawing one. */
@@ -523,6 +526,8 @@ export class ForestView implements LandView {
         this.dots[at + 2] = ((this.wild.hollow?.(x, z) ?? 0) > 0.3 ? bare : wornAt(x, z, bare)) * 255; // bare ground of its own color in the Hollow, and earth elsewhere
         const land = shoreAt(stones, x, z, this.wild.shore(x, z)), shore = this.wild.falls ? drawnShore(x, z, land, this.wild.falls) : land;
         this.dots[at + 3] = Math.min(1, Math.max(0, (shore + 4) / 8)) * 255;
+        // The sun on the ruined market is painted on already, and there is no water.
+        if (this.land.inMarket(x, z)) this.dots[at] = this.dots[at + 3] = this.late[at / 4] = 255;
       }
       // Three.js counts four numbers for each point, also where there is only one.
       for (const map of [this.map, this.lateMap]) map.addUpdateRange(((z0 + j) * wide + x0) * 4, n * 4);
@@ -579,8 +584,8 @@ export class ForestView implements LandView {
     }
     missing.sort((a, b) => a.far - b.far);
     this.mountain?.frame(look, this.hurried);
-    this.shore?.frame(look, this.hurried);
-    this.missing = missing.length + this.due.size + (this.mountain?.missing ?? 0) + (this.shore?.missing ?? 0);
+    this.shore?.frame(look, this.hurried); this.market?.frame(look, this.hurried);
+    this.missing = missing.length + this.due.size + (this.mountain?.missing ?? 0) + (this.market?.missing ?? 0) + (this.shore?.missing ?? 0);
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
     missing.forEach(({ cx, cz, far, chunk }, i) => { if (far > 0 && i >= (this.hurried ? GROW.hurried : GROW.walking)) return; if (chunk) this.plant(chunk); else this.grow(cx, cz, far <= 0); });
     if (this.chunks.size > needed.size + 60) for (const [key, chunk] of this.chunks) if (!needed.has(key)) this.drop(chunk);
@@ -811,7 +816,7 @@ export class ForestView implements LandView {
     this.gone = true;
     this.forget();
     for (const { mesh } of this.stands) { mesh.geometry.dispose(); mesh.dispose(); }
-    this.hollow?.dispose(); this.waterfall?.dispose(); this.mountain?.dispose(); this.paint.values.uHigh.value?.dispose(); this.paint.bank.dispose(); this.paint.bankPlants.dispose(); this.bankShape.dispose(); this.unseen.dispose();
+    this.hollow?.dispose(); this.waterfall?.dispose(); this.mountain?.dispose(); this.market?.dispose(); this.paint.values.uHigh.value?.dispose(); this.paint.bank.dispose(); this.paint.bankPlants.dispose(); this.bankShape.dispose(); this.unseen.dispose();
     this.fireflies.dispose(); this.flapkins.dispose(); lateShadows(null); this.lateMap.dispose();
     this.shore?.dispose(); this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.paint.values.uTints.value.dispose(); this.areas?.dispose(); this.heaps?.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uClouds.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
     for (const band of this.river?.children ?? []) (band as THREE.Mesh).geometry.dispose(); this.paint.river.dispose();
