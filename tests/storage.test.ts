@@ -50,6 +50,16 @@ describe('storage chests', () => {
     adventure.remember(`bag:${adventure.key(ada)}`, { bar: ['chest_key', 'branch'], part: [] });
     expect(slotsOf(adventure, ada).bar.slice(0, 2)).toEqual([null, 'branch']);
   });
+  it('takes no patches, but gives back those that were put in before', () => {
+    const { adventure, ada, chest, ask } = room();
+    adventure.give(ada, { ladybird: 2 }); adventure.change(chest, { firefly: 1, ladybird: 1 });
+    ask({ chest: chest.id, put: 'ladybird', count: 1 }); ask({ chest: chest.id, match: true });
+    expect(contents(chest)).toEqual({ firefly: 1, ladybird: 1 }); expect(adventure.bag(ada)).toEqual({ ladybird: 2 });
+    ask({ chest: chest.id, take: 'firefly', count: 1 }); ask({ chest: chest.id, take: 'ladybird', count: 1 });
+    expect(contents(chest)).toEqual({}); expect(adventure.bag(ada)).toEqual({ ladybird: 3, firefly: 1 });
+    adventure.remember(`bag:${adventure.key(ada)}`, { bar: ['ladybird', 'branch'], part: [] });
+    expect(slotsOf(adventure, ada).bar.slice(0, 2)).toEqual([null, 'branch']);
+  });
   it('is put down from the bag, and packed up only while it is empty', () => {
     const { adventure, ada } = room(), chests = () => adventure.thingsOf('storage_chest');
     const pack = (id: number) => adventure.receive(ada, { t: 'ask', feature: 'placing', ask: { remove: id } });
