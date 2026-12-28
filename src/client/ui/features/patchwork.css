@@ -153,6 +153,10 @@
 .patchwork .bonuses > div > :is(.all, .chain) { padding: .4rem .5rem .45rem; border: 2px solid var(--ink); border-radius: .6rem; background: #fffdf5; }
 #hud .patchwork .stats-of-all { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .15rem .6rem; margin: 0; padding: 0; list-style: none; }
 #hud .patchwork .bonuses .all .adds:first-child { margin-top: 0; }
+#hud#hud .patchwork :is(.stats-of-all, .stats-of-all li) { margin: 0; padding: 0; }
+/* A bad one has a line of its own. */
+#hud .patchwork .stats-of-all li:has(> .less) { grid-column: 1 / -1; }
+#hud .patchwork .stats-of-all li > .less { display: flex; align-items: baseline; padding: .05rem .3rem; text-align: left; }
 /* Something bad: all of it is red, with an arrow down. */
 .patchwork .sum .less:not(.moves) { color: #a81d17; background: #ffd9d2; box-shadow: 0 0 0 2px #ffd9d2; border-radius: .3rem; }
 .patchwork .sum .less:not(.moves)::before { content: ""; flex: none; display: inline-block; width: .6em; height: .5em; margin-right: .3em; background: #c2261f; clip-path: polygon(0 0, 100% 0, 50% 100%); }

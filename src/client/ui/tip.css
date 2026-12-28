@@ -105,4 +105,4 @@
 #hud #tip.docked { background: #e3d9ff; }
 #hud #tip.docked :is(.stats, .part) { border-color: #a996e0; }
 #hud #tip.docked .combo span:not(.last) { background: #cdbff7; }
-#hud #tip.docked .fx > i.dot { background: #7f6cb8; }
+#hud #tip.docked .fx:not(.pays) > i.dot { background: #7f6cb8; }
