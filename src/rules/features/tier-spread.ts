@@ -2,6 +2,7 @@
 // Only in worlds with gear, and never in the intro. The combat page has sliders for SPREAD and shows what comes of it (client/ui/features/spread-knobs.ts).
 import type { Adventure } from '../adventure';
 import { ROUND_MS } from '../daytime';
+import { levelThere } from '../hard-places';
 import { clamp, mix } from '../numbers';
 import { hasWon, isPathOpen } from './ending';
 import { isIntro } from './guide-steps';
@@ -68,9 +69,14 @@ export function ranksAt(danger: number, many: number, random: () => number, more
   const follows = SPREAD.follows + SPREAD.more * danger;
   return Array.from({ length: many }, (_, i) => anyRank(TIER_IDS[i ? leads && random() < follows ? 1 + Math.floor(random() * (leads - 1)) : 0 : leads]!, random));
 }
-type Home = { readonly inHollow: boolean; readonly onMountain?: true };
+type Home = { readonly x: number; readonly z: number; readonly inHollow: boolean; readonly onMountain?: true };
 /** The danger of a home of this world. way: how far it is from the start. */
-export const dangerOf = (adventure: Adventure, home: Home, way: number) => dangerAt(way + (home.onMountain ? HARDER.mountain : home.inHollow ? HARDER.hollow : 0), lateIn(adventure));
+export function dangerOf(adventure: Adventure, home: Home, way: number) {
+  // Where areas have levels, those count and not the distance: level 1 is as easy as the start, and level 7 as hard as it gets.
+  const level = home.onMountain ? null : levelThere(adventure.land, home.x, home.z);
+  if (level !== null) return dangerAt(SPREAD.near + (SPREAD.far - SPREAD.near) * (level - 1) / 6, lateIn(adventure));
+  return dangerAt(way + (home.onMountain ? HARDER.mountain : home.inHollow ? HARDER.hollow : 0), lateIn(adventure));
+}
 /** The same as `ranksAt` for a home of this world. */
 export function ranksFor(adventure: Adventure, home: Home, way: number, many: number, more = false): number[] {
   if (!adventure.gear || isIntro(adventure)) return Array.from({ length: many }, () => 0);
