@@ -250,22 +250,22 @@ export interface Lack { readonly what: keyof typeof LACKS | { readonly kind: Kin
 /** Why a patch does nothing where it lies. item: the piece at its arrow, or the patch that stops it. */
 export type Why =
   | { readonly k: 'needs'; readonly all: readonly Lack[] } | { readonly k: 'full' | 'penalty' | 'elements' | 'useless'; readonly item: ItemId }
-  | { readonly k: 'touches' | 'another' | 'pointed' | 'twice'; readonly item: ItemId } | { readonly k: 'has'; readonly item: ItemId; readonly elements: readonly Element[] } | { readonly k: 'lacks'; readonly item: ItemId; readonly stats: readonly Stat[] };
+  | { readonly k: 'touches' | 'another' | 'pointed' | 'twice'; readonly item: ItemId } | { readonly k: 'has'; readonly item: ItemId; readonly elements: readonly Element[]; /** Another element could fit with a Friendship Braid. */ readonly crowded?: true } | { readonly k: 'lacks'; readonly item: ItemId; readonly stats: readonly Stat[] };
 const lackOf = ({ what, at, place }: Lack) => `${at ? `its ${ATS[at]} ${at === 'either' ? 'need' : 'needs'}` : 'needs'} ${typeof what === 'string' ? LACKS[what] : 'kind' in what ? `a ${KINDS[what.kind]}` : `an active ${ELEMENTALS[what.tag].name} Tag`}${place ? ` ${placeOf(place)}` : ''}`;
 function reason(why: Why): string {
   if (why.k === 'needs') return why.all.map(lackOf).join(', and ');
   const { name } = ITEMS[why.item];
   switch (why.k) {
     case 'full': return `no room for more patches on the ${name}`;
-    case 'penalty': return `the ${name} already has a penalty`;
-    case 'elements': return `the ${name} needs 2 different elements`;
+    case 'penalty': return `already a penalty on the ${name}`;
+    case 'elements': return `needs 2 different elements on the ${name}`;
     case 'useless': return `nothing to improve on the ${name}`;
     case 'touches': return `touches a ${name}`;
     case 'another': return `touches another ${name}`;
     case 'pointed': return `at the ${ATS.back} of a ${name}`;
     case 'twice': return `another ${name} already does this here`;
-    case 'has': return `the ${name} already has ${why.elements.map(e => ELEMENTALS[e].name).join(' and ')}, at most ${why.elements.length > 1 ? 2 : `1 without a ${ITEMS.friendship_braid.name}`}`;
-    case 'lacks': return `the ${name} has no ${why.stats.map(s => STATS[s]).join(', ')}`;
+    case 'has': return `already ${why.elements.map(e => ELEMENTALS[e].name).join(' and ')} on the ${name}${why.crowded ? `, at most ${why.elements.length > 1 ? 2 : `1 without a ${ITEMS.friendship_braid.name}`}` : ''}`;
+    case 'lacks': return `no ${why.stats.map(s => STATS[s]).join(', ').replace(/, (?=[^,]*$)/, ' or ')} on the ${name}`;
   }
 }
 /** "No effect: its yellow arrow needs gear." Without HTML. */
