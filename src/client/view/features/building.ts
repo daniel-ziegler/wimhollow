@@ -8,7 +8,7 @@ import { wand } from '../../building';
 import type { Game } from '../../game';
 import { Batch, inkGhost } from '../ink';
 import { COLORS } from '../palette';
-import { lanternPost, pillar, runOf, stoneWall, yardGate } from '../yard';
+import { logLantern, pillar, runOf, stoneWall, yardGate } from '../yard';
 import { bare, block, join, part, put } from '../shapes';
 import type { Beside, FeatureView, Scene } from './scene';
 
@@ -109,7 +109,7 @@ const shapes = {
     draw: look => { const post = postAt(look); return { solid: post ? put(pillar(), [post[0], 0, post[1]]) : stoneWall(Number(look[0]), Number(look[1]) as Form) }; },
   },
   stone_gate: { look: s => (s.open ? 'open' : 'shut'), draw: look => ({ solid: yardGate(look === 'open') }) },
-  lantern: { draw: lanternPost },
+  lantern: { draw: logLantern },
 } satisfies FeatureView['shapes'];
 
 // ---- the wand ----
