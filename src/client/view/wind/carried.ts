@@ -6,6 +6,7 @@ import { clamp } from '../../../rules/numbers';
 import type { Light, Wears } from '../../makings/matter';
 import { silhouetteOf } from '../../pack/silhouette';
 import { SIZE, wielded } from '../people';
+import { FACING } from '../features/combat';
 import { aboveYou } from '../mountain/ground';
 import { LEAF, tinted } from './burst';
 import type { Tint } from './looks';
@@ -16,6 +17,15 @@ import type { Wind } from './wind';
 const AIR = { rest: 58, swing: 34, slows: 6.5, lets: 0.85, fastest: 5.5, around: [0.13, 0.27], turns: [2.2, 4], climbs: 0.14, least: 5, each: 5.5, most: 14 } as const;
 /** A blade that is faster than this, in tiles a second, tears the wisps off, because a swing has the wind of its weapon. */
 const TEARS = 4.5;
+
+/** The faint light around each of them: how much wider than the thing itself, and at least how wide, in tiles. */
+const HALO = { wide: 2.6, least: 0.12 } as const;
+const halo = () => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, uniforms: { uColor: { value: new THREE.Color() }, uStrong: { value: 0 } },
+  vertexShader: 'varying vec2 vAt; void main() { vAt = uv * 2. - 1.; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.); }',
+  // It runs out before the edge of its card.
+  fragmentShader: 'uniform vec3 uColor; uniform float uStrong; varying vec2 vAt; void main() { float a = max(0., 1. - length(vAt) * 1.05); gl_FragColor = vec4(uColor, a * a * uStrong); }',
+});
 
 const between = ([a, b]: readonly [number, number]) => a + Math.random() * (b - a);
 const V = () => new THREE.Vector3();
@@ -28,16 +38,18 @@ interface Wisp { q: number; way: number; seed: number; gone: number; points: { p
 export class Carried {
   readonly group = new THREE.Group();
   private readonly mesh = new THREE.InstancedMesh(LEAF, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), AIR.most);
+  private readonly halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), halo(), AIR.most);
   private all: One[] = []; private wisps: Wisp[] = [];
   private who = 0; private ms = 0; private clock = 0; private roused = 0; private fresh = false; private worn: Wears | null = null; private tint: Tint | null = null;
   constructor(private readonly wind: Wind) {
     this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.setColorAt(0, new THREE.Color());
+    this.halos.frustumCulled = false; this.halos.count = 0; this.halos.renderOrder = 1;
     // The weapon has its place only after everyone is posed, as for the coat of the other elements (pack/edge.ts).
     const follower = new THREE.Object3D(); follower.updateMatrixWorld = () => this.follow();
-    this.group.add(follower, this.mesh);
+    this.group.add(follower, this.halos, this.mesh);
   }
-  end() { this.all = []; this.mesh.count = 0; this.fresh = false; for (const w of this.wisps) w.points = []; }
-  dispose() { this.mesh.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+  end() { this.all = []; this.mesh.count = this.halos.count = 0; this.fresh = false; for (const w of this.wisps) w.points = []; }
+  dispose() { this.mesh.dispose(); (this.mesh.material as THREE.Material).dispose(); this.halos.dispose(); this.halos.geometry.dispose(); this.halos.material.dispose(); }
   /** ms: since the last picture, and 0 while a blow stands still. roused: from 0, at rest, to 1 in a swing. */
   frame(worn: Wears, who: number, roused: number, ms: number, tint: Tint) {
     if (worn !== this.worn) {
@@ -84,8 +96,10 @@ export class Carried {
       // Fast ones point the way they fly.
       spot.position.copy(o.p); spot.rotation.set(t * 0.8 + o.part * 6, Math.atan2(o.v.x, o.v.z) + 0.5 * Math.sin(t), t * 0.5);
       size.set(o.sort.shape[0], 1, o.sort.shape[1]).multiplyScalar(o.sort.size * (0.8 + 0.4 * o.part) * Math.max(1e-4, o.grown * clamp(left))); spot.scale.copy(size); spot.updateMatrix(); this.mesh.setMatrixAt(i, spot.matrix);
+      if (worn.glows) { spot.quaternion.copy(FACING); spot.scale.setScalar(size.y < 2e-4 ? 1e-4 : Math.max(HALO.least, o.sort.size * HALO.wide) * o.grown * clamp(left)); spot.updateMatrix(); this.halos.setMatrixAt(i, spot.matrix); }
     }
-    this.mesh.count = many; this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.count = many; this.mesh.instanceMatrix.needsUpdate = true; this.halos.count = worn.glows ? many : 0;
+    if (worn.glows) { this.halos.instanceMatrix.needsUpdate = true; const { uColor, uStrong } = this.halos.material.uniforms; (uColor!.value as THREE.Color).set(worn.glows.color).convertLinearToSRGB(); uStrong!.value = worn.glows.bits; }
     this.stream(parts, joint, seconds);
   }
   /** The wisps: each point of them stays in the air where the blade left it, and goes along with the air. */

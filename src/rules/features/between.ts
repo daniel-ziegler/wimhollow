@@ -114,8 +114,8 @@ FOR_NOW.push((_adventure, player, build) => {
   return lit;
 });
 
-/** Forgets everything that waits for someone's next use. */
-export function calmDown(player: Player) { all.delete(player); }
+/** Forgets everything that waits for someone's next use. What their browser was told stays known, so that `step` tells it that nothing waits any more, or its lights would stay on the blade. */
+export function calmDown(player: Player) { const told = all.get(player)?.told; all.delete(player); if (told) of(player).told = told; }
 
 export const between: Feature = {
   gear: true,
