@@ -154,7 +154,7 @@ export class Imps {
 
   /** mayFight: whether an imp may go after someone. bite: a pounce reached someone. hurt: an attack of a kind's own did. facing: which way someone looks. */
   constructor(
-    private readonly adventure: Adventure, private readonly mayFight: (p: Player) => boolean, private readonly bite: (p: Player, imp: Imp) => void,
+    private readonly adventure: Adventure, private readonly mayFight: (p: Player, imp: Imp) => boolean, private readonly bite: (p: Player, imp: Imp) => void,
     private readonly hurt: (p: Player, imp: Imp, damage: number, dir: number, push?: number) => boolean,
     private readonly facing: (p: Player) => number,
     /** One enemy was thrown into another by this player. */
@@ -162,7 +162,7 @@ export class Imps {
   ) {}
 
   /** Nobody goes after people in a safe home, except for those who were sent there, as in a raid. */
-  private canFight(imp: Imp, p: Player) { return this.mayFight(p) && !this.atGarden(p) && (imp.orders !== null || !isHome(this.homes, p)); }
+  private canFight(imp: Imp, p: Player) { return this.mayFight(p, imp) && !this.atGarden(p) && (imp.orders !== null || !isHome(this.homes, p)); }
   /** How far from its home it follows people, how soon it notices them, and how far away it loses them. All of it is more at night. */
   private ranges(imp: Imp): { roam: number; sight: number; lose: number } {
     const { roam, sight, lose } = kindOf(imp);
@@ -341,7 +341,7 @@ export class Imps {
     if (!imp.prowl) {
       if (this.target(imp) || !this.homes.size) return false;
       for (const p of players.values()) {
-        if (!isHome(this.homes, p) || !this.mayFight(p) || !this.keeps(imp, p) || !(imp.target === p.id || far(imp, p) < sees)) continue;
+        if (!isHome(this.homes, p) || !this.mayFight(p, imp) || !this.keeps(imp, p) || !(imp.target === p.id || far(imp, p) < sees)) continue;
         if ([...this.all.values()].filter(o => o.prowl?.id === p.id && o.state !== 'dead').length >= most) continue;
         this.calm(imp); imp.prowl = { id: p.id, x: imp.x, z: imp.z, until: now + adventure.random() * 1500, notices: null };
         break;
@@ -349,7 +349,7 @@ export class Imps {
       if (!imp.prowl) return false;
     }
     const { prowl } = imp, who = players.get(prowl.id);
-    if (!who || !this.mayFight(who) || !this.keeps(imp, who)) { imp.prowl = undefined; return false; }
+    if (!who || !this.mayFight(who, imp) || !this.keeps(imp, who)) { imp.prowl = undefined; return false; }
     // Not all at once, or whoever steps out is bitten from all sides.
     if (isHome(this.homes, who)) prowl.notices = null; else prowl.notices ??= now + adventure.random() * slow;
     const next = this.prey(imp, this.ranges(imp).sight);
