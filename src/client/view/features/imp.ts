@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { IMP, windOf } from '../../../rules/features/imps';
+import { IMPS } from '../../../rules/features/kinds/lighter';
 import { reactsOf } from '../../../rules/features/reacts';
 import { springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
@@ -114,8 +115,8 @@ export class ImpFigure {
   pose(imp: SeenImp, now: number, seconds: number) {
     const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), sp = Math.min(1, imp.speed / IMP.speed);
     // Your own punch shows at once, and the server's answer follows.
-    const state = sinceHit < 0.25 && imp.state !== 'dead' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
-    let tall = 1, y = 0, pitch = 0, roll = 0, turn = 0, flare = 0, arms = 0, armX = 0, hot = 0, spin = 0, walk = 0;
+    const state = sinceHit < 0.25 && imp.state !== 'dead' && imp.state !== 'plug' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
+    let tall = 1, y = 0, pitch = 0, roll = 0, turn = 0, flare = 0, arms = 0, armX = 0, hot = 0, spin = 0, walk = 0, kicks = 0;
     this.stride += imp.speed * seconds * 3.6;
     switch (state) {
       case 'idle': case 'chase': {
@@ -132,6 +133,8 @@ export class ImpFigure {
         break;
       }
       case 'pounce': { const q = clamp(imp.t / IMP.pounce); y = Math.sin(q * Math.PI) * 13; tall = 1.1; pitch = 0.75 - 0.4 * q; arms = 1.3; armX = -1.1; flare = -0.35; hot = 0.2; break; }
+      // Its thistle is stuck in the ground, and it kicks with its feet until it pops out.
+      case 'plug': { const into = out3(clamp(imp.t / 140)), out = smooth(clamp((imp.t - IMPS.stuck + 220) / 220)), e = into * (1 - out); y = 27 * e + Math.sin(out * Math.PI) * 9; pitch = Math.PI * e; roll = Math.sin(time * 17) * 0.13 * e; arms = 1.3; armX = Math.sin(time * 15) * 0.5; kicks = e; break; }
       case 'tired': { const q = clamp(imp.t / IMP.tired); tall = 1 - 0.26 * Math.exp(-t * 7) + Math.sin(time * 11) * 0.03; roll = Math.sin(t * 9) * 0.12 * (1 - q); turn = Math.sin(t * 7) * 0.25 * (1 - q); flare = -0.3 * (1 - q); arms = -0.3; break; }
       case 'hurt': { const q = clamp(Math.min(imp.state === 'hurt' ? imp.t / IMP.hurt : 0, sinceHit / 0.5) || sinceHit / 0.5), e = reacts.bend * (1 - smooth(q)); y = Math.sin(Math.min(1, q * 1.5) * Math.PI) * 5 * reacts.bend; pitch = -0.5 * e; arms = 1.2 * e; flare = 0.5 * e; break; }
       case 'dead': { const q = clamp(imp.t / 220); y = Math.sin(q * 1.6) * 14 * reacts.fling; pitch = -0.9 * q; spin = q * 5 * reacts.fling; tall = 1 + q * 0.15; arms = 1.4; flare = 0.8; break; }
@@ -151,8 +154,9 @@ export class ImpFigure {
     this.arms[0]!.rotation.set(0, armX, arms * 0.9 - 0.35); this.arms[1]!.rotation.set(0, armX, -arms * 0.9 + 0.35);
     const w = Math.sin(this.stride) * walk, air = y > 1 ? y * 0.8 : 0, under = state === 'sprout' ? y : 0;
     this.feet[0]!.position.set(4.4, Math.max(0, w) * 3 + air + under, w * 5); this.feet[1]!.position.set(-4.4, Math.max(0, -w) * 3 + air + under, -w * 5);
+    if (kicks) this.feet.forEach((foot, i) => foot.position.set(i ? -4.4 : 4.4, y - 2 * kicks + Math.sin(time * 19 + i * Math.PI) * 3 * kicks, Math.cos(time * 19 + i * Math.PI) * 3 * kicks));
     // Also when it is too mad to stop, or those hits would seem to do nothing.
-    const sore = state === 'hurt' || state === 'dead' || sinceHit < 0.25 || !!imp.wince;
+    const sore = state === 'hurt' || state === 'dead' || state === 'plug' || sinceHit < 0.25 || !!imp.wince;
     const angry = !sore && (state === 'wind' || state === 'pounce');
     this.ouch.visible = sore; this.angry.visible = angry; this.calm.visible = !sore && !angry;
     const blink = whiteAt(imp.kind, sinceHit);
