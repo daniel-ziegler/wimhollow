@@ -40,6 +40,7 @@ export const DISH_ITEMS = {
   squash_roast: { name: 'Two-Squash Roast', group: 'plants' },
   tiptoe_fritters: { name: 'Tiptoe Fritters', group: 'plants' },
   shooting_star_pie: { name: 'Shooting Star Pie', group: 'plants' },
+  harvest_moon_crepes: { name: 'Harvest Moon Crêpes', group: 'plants' },
 } as const satisfies Record<string, ItemInfo>;
 
 type Dishes = typeof DISH_ITEMS & { fine_star_salad: ItemInfo };

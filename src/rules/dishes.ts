@@ -67,6 +67,7 @@ export const DISHES: Readonly<Record<DishId, Dish>> = {
   tiptoe_fritters: { mix: ['button_squash', 'button_squash', 'cloudberry'], how: 'pan' },
   // With a starlit fruit.
   shooting_star_pie: { mix: ['dewberry', 'cloudberry', 'starlit_fruit'], how: 'oven', special: { stars: 3 } },
+  harvest_moon_crepes: { mix: ['buckwheat', 'buckwheat', 'starlit_fruit'], how: 'pan', special: { bounty: 10 } },
 };
 
 /** The same mix always reads the same, whatever went in first. */

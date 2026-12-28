@@ -8,7 +8,7 @@ import { FOR_NOW, type Build } from './build';
 import { heal, healthOf, isDown, SAVES } from './combat';
 import { spiceOn, useSpice } from './cooking';
 import type { Feature } from './feature';
-import { fedOf, setFed, setSpices } from './fed';
+import { fedOf, setFed, setSpend, setSpices } from './fed';
 import { ate } from './healing';
 import { HEART_KINDS } from './health';
 
@@ -73,6 +73,15 @@ SAVES.push((adventure, player) => {
   return saves;
 });
 
+/** One less of a buff that counts down. The last one uses it up. */
+function countDown(adventure: Adventure, player: Player, buff: BuffId) {
+  const left = (fedOf(player)[buff] ?? 0) - 1;
+  if (left < 0) return;
+  if (left) change(adventure, player, fedIn(adventure, player).eaten.map(e => (e.does[buff] ? { ...e, does: { ...e.does, [buff]: Math.min(e.does[buff]!, left) } } : e))); else useUp(adventure, player, buff);
+  work(adventure, player); tell(adventure, player);
+}
+setSpend((adventure, player) => countDown(adventure, player, 'bounty'));
+
 /** Builds with something from food in them, so that each is made only once. */
 const lits = new WeakMap<Build, WeakMap<Buffs, Build>>();
 FOR_NOW.push((_, player, build) => {
@@ -118,11 +127,6 @@ export const food: Feature = {
   /** { eat } with the id of a food in their bag. { found: true }: the light has led them to a place that they hadn't found yet. */
   ask(adventure, player, { eat: item, found }) {
     if (isFood(item)) eat(adventure, player, item);
-    else if (found === true) {
-      const fed = fedIn(adventure, player), { leads } = fedOf(player);
-      if (!leads) return;
-      if (leads > 1) change(adventure, player, fed.eaten.map(e => (e.does.leads ? { ...e, does: { ...e.does, leads: Math.min(e.does.leads, leads - 1) } } : e))); else useUp(adventure, player, 'leads');
-      work(adventure, player); tell(adventure, player);
-    }
+    else if (found === true) countDown(adventure, player, 'leads');
   },
 };

@@ -2,7 +2,7 @@
 // It comes with the recipe book, see giveBook in rules/features/cooking.ts. ui/features/cooking.ts hears from the server, and ui/features/bag.ts shows the page.
 import { boostOf, cookLevel, COOKS } from '../../rules/cooks';
 import { WATER } from '../../rules/crops';
-import { DISH_IDS, DISHES, EMPTY_BOOK, INGREDIENTS, isIngredient, isPlatter, PLACES, type Book, type DishId, type Ingredient } from '../../rules/dishes';
+import { DISH_IDS, DISHES, EMPTY_BOOK, INGREDIENTS, isIngredient, isPlatter, PLACES, POT, type Book, type DishId, type Ingredient } from '../../rules/dishes';
 import { BUFF_OF, FOODS, isFood, MOST_FOODS, type BuffId } from '../../rules/food';
 import { holds, ITEMS, listItems, RECIPES, type ItemId, type Items } from '../../rules/items';
 import { HOME_IDS, HOMES } from '../../rules/planters';
@@ -19,10 +19,11 @@ export const cookbook = { book: EMPTY_BOOK as Book, has: false, learned: 0, rose
 export const knowsDish = (id: DishId) => cookbook.book.made.includes(id) || cookbook.book.pages.includes(id);
 
 export const mixOf = (id: DishId): Items => { const all: { [I in Ingredient]?: number } = {}; for (const one of DISHES[id].mix) all[one] = (all[one] ?? 0) + 1; return all; };
+const isTwice = (id: DishId) => new Set(DISHES[id].mix).size < POT;
 /** Where to find out about a dish that nobody knows yet. */
 export function whereToFind(id: DishId): string {
   const { page } = DISHES[id];
-  if (DISHES[id].special) return 'A Starlit Fruit goes in. Try it with two different berries.';
+  if (DISHES[id].special) return isTwice(id) ? 'A Starlit Fruit goes in. Try it with two of the same grain.' : 'A Starlit Fruit goes in. Try it with two different berries.';
   return isPlatter(id) ? 'Three of the same thing.' : page ? `Its page may turn up ${page === 'forest' || page === 'hollow' ? `while you explore ${PLACES[page]}` : `after you beat ${PLACES[page]}`}. Or guess the mix yourself.` : 'No page tells of this one. Try things out!';
 }
 
