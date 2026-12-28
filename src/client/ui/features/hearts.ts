@@ -39,6 +39,7 @@ export class Hearts {
   private readonly life = document.createElement('div');
   private readonly row = document.createElement('div');
   private readonly number = document.createElement('b');
+  private readonly sign = document.createElement('span');
   private health = -1; private most = 0;
   /** What is drawn now. Both run after the real health, `was` more slowly. */
   private shown = 0; private was = 0; private hitAt = 0;
@@ -48,7 +49,10 @@ export class Hearts {
   constructor() {
     this.element.id = 'hearts'; this.life.className = 'life'; this.life.setAttribute('role', 'img');
     this.row.className = 'line'; this.number.className = 'number'; this.number.innerHTML = '<i></i> <small></small>';
-    this.life.append(this.row, this.number); this.element.append(this.life);
+    // For the designs with a bar (plates.css): a heart of your best kind, and the bar.
+    this.sign.className = 'sign'; this.sign.setAttribute('aria-hidden', 'true');
+    const tube = document.createElement('span'); tube.className = 'life-tube'; tube.innerHTML = '<i class="was"></i><i class="is"></i>';
+    this.life.append(this.sign, this.row, tube, this.number); this.element.append(this.life);
   }
 
   frame(health: number, most: number, now: number, elapsedMs: number) {
@@ -66,11 +70,13 @@ export class Hearts {
     else if (by < 0) {
       this.hitAt = now;
       this.row.animate([{ transform: 'scale(1.3) translateX(-7px)' }, { transform: 'scale(1.22) translateX(6px)' }, { transform: 'scale(1.1) translateX(-3px)' }, { transform: 'none' }], 380);
+      this.element.querySelector('.you')?.animate([{ transform: 'scale(1.12) translateX(-5px)' }, { transform: 'scale(1.08) translateX(4px)' }, { transform: 'none' }], 320);
     }
     if (!first && by) this.pop(by);
     this.health = health; this.most = most;
     const before = this.kinds;
     this.kinds = heartsFor(most);
+    if (this.kinds[0] !== before[0]) this.sign.innerHTML = `<svg viewBox="0 0 32 30">${heart('heart-sign', this.kinds[0]!, 1, 1)}</svg>`;
     if (this.row.children.length !== this.kinds.length) { this.row.innerHTML = '<svg viewBox="0 0 32 30" aria-hidden="true"></svg>'.repeat(this.kinds.length); this.drawn.length = 0; }
     if (!first && grew) this.kinds.forEach((kind, i) => { if (kind !== before[i]) this.row.children[i]!.animate([{ transform: 'scale(.4)' }, { transform: 'scale(1.35)' }, { transform: 'none' }], 450); });
     this.element.classList.toggle('low', isLow(health, most)); this.element.classList.toggle('many', this.kinds.length > 5); this.element.classList.toggle('long', most >= 1000);
@@ -85,6 +91,7 @@ export class Hearts {
       if (this.drawn[i] === key) return;
       this.drawn[i] = key; this.row.children[i]!.innerHTML = heart(`heart${i}`, kind, full, was);
     });
+    this.life.style.setProperty('--life', clamp(this.shown / this.most).toFixed(3)); this.life.style.setProperty('--was', clamp(this.was / this.most).toFixed(3));
     this.number.firstElementChild!.textContent = short(this.shown); this.number.lastElementChild!.textContent = `/ ${short(this.most)}`;
   }
 

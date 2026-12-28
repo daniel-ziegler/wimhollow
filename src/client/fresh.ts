@@ -3,6 +3,7 @@
 import type { FeelFoes } from '../rules/features/feel-try';
 import type { ImpKind } from '../rules/features/kinds';
 import type { ItemId } from '../rules/items';
+import type { PlateId } from './ui/features/plates';
 
 export interface Fresh {
   /** Also the id for answers and comments about it (docs/notes.md). */
@@ -15,6 +16,8 @@ export interface Fresh {
   mix?: string;
   /** Not needed any more: the whole page has the newer gear. Only here so that lines written before that still fit. */
   gear?: 'new';
+  /** Which design for your health, energy and XP it shows (ui/features/plates.ts). */
+  plate?: PlateId;
   /** Begins the endless waves too. */
   waves?: true;
   /** It is about the patchwork, so the line also says how to open it. */
@@ -34,6 +37,9 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'plate-face', name: 'Health, energy, XP: your face in a circle', plate: 'face', line: 'Look at the top right while you fight. Your face is in a circle, your XP goes around it, and your health and energy come out from behind it. The XP bar at the bottom is gone. On the right, under “Health, energy and XP”, you can switch between all four designs.', feel: 'moonsliver,-,yellow_pendant,leather_boots,board.quick', fight: 'imp*6,cub*2', sliders: 'yellow_pendant', tests: 'running' },
+  { id: 'plate-window', name: 'Health, energy, XP: you in a window', plate: 'window', line: 'Look at the top right while you fight. You stand in a small window, and your hearts, energy and XP are three rows beside you. The XP bar at the bottom is gone.', feel: 'moonsliver,-,yellow_pendant,leather_boots,board.quick', fight: 'imp*6,cub*2', sliders: 'yellow_pendant', tests: 'running' },
+  { id: 'plate-belt', name: 'Health, energy, XP: all along your items', plate: 'belt', line: 'Look at the bottom while you fight. Health and energy are two long bars right over your items, and the XP is right below, so all of it is close to you. The top right is empty.', feel: 'moonsliver,-,yellow_pendant,leather_boots,board.quick', fight: 'imp*6,cub*2', sliders: 'yellow_pendant', tests: 'running' },
   { id: 'one-plate', name: 'Health and energy: together on one plate', line: 'Look at the top right while you fight. Your energy is now right beneath your hearts, on the same plate, and both have their number at the end. Use Shift and dashes to spend energy, and let them hit you once.', feel: 'moonsliver,-,yellow_pendant,leather_boots,board.quick', fight: 'imp*6,cub*2', sliders: 'yellow_pendant', tests: 'running' },
   { id: 'long-rush', name: 'Shift with the yellow pendant: a faster weapon', line: 'Press Shift for a Rush, then hold left click: your weapon is half as fast again for 4 seconds, and every hit gives energy back. The Kettle Drum on this patchwork makes the Rush last longer for each enemy you knock out, up to 8 seconds.', feel: 'bellringer,-,yellow_pendant,leather_boots,board.drum_rush', fight: 'imp*6', sews: true, sliders: 'yellow_pendant', tests: 'running' },
   { id: 'wood-smash', name: 'Wooden Sword: the smash, best of both', line: 'Hold left click. The second slash carries the sword on into the overhead smash, it goes a little further back, and your body leads. “Moves, new and before” on the right brings back the first smash.', feel: 'thorn_sword,-,yellow_pendant,leather_boots', fight: 'still', round: 2, tests: 'running', said: 'See if we can get the best of both worlds. Also the sword needs to maybe go even a little bit further back in the swing' },

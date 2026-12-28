@@ -42,7 +42,14 @@ export interface Standing {
   /** You have used every shrine there is. XP goes on collecting for later ones. */
   top: boolean;
 }
+/** On the page for trying fights there are no shrines, so there you begin at level 4 and go up by yourself, to see the XP move. `full` shows it with a level waiting. */
+export const PRETEND = { on: false, full: false };
 export function standingOf(game: Game): Standing {
+  if (PRETEND.on) {
+    let level = 4; const xp = xpUpTo(4) + 70 + told(game).xp;
+    while (level < MOST_LEVEL && xp >= xpUpTo(level + 1)) level++;
+    return { level, have: PRETEND.full ? xpFor(level) : xp - xpUpTo(level), needs: xpFor(level), ready: PRETEND.full ? 1 : 0, top: false };
+  }
   const { xp, used } = told(game), level = Math.min(MOST_LEVEL, 1 + used.size);
   let ready = 0, left = 0;
   for (const thing of game.land.things.values()) if (thing.kind === 'shrine' && !hasUsed(game, thing)) left++;
