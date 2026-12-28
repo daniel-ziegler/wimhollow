@@ -8,7 +8,7 @@ import { WEAPONS, isWeapon, type Weapon } from '../../rules/features/combat';
 import { LIFE, LIGHTNING, THROW } from '../../rules/features/elements';
 import { GLOW } from '../../rules/features/glow';
 import { GRUDGE, TAUNT } from '../../rules/features/grudges';
-import { BALM, mendsWith, staffOf } from '../../rules/features/healing';
+import { BALM, livens, staffOf } from '../../rules/features/healing';
 import { HEART_KINDS } from '../../rules/features/health';
 import { KNIVES } from '../../rules/features/offhands';
 import { givesOf, GUARD, lessBy } from '../../rules/features/shield';
@@ -59,7 +59,7 @@ function gear(piece: SlotBuild): Stat[] {
       { name: DAMAGE, value: `${mark(String(Math.round(a(sum(n.deals!)))), a(sum(n.deals!)), a(sum(was.deals!), was.time))} per second`, much: Math.round(a(sum(n.deals!))) }, ...jumps,
       ...(n.heals ? [combo(HEALING, once ? `${list(heals.slice(-1), was.heals?.slice(-1))} on the Finisher` : list(heals, was.heals), healed, a(sum(was.heals ?? []), was.time))] : []), ...balm(`every ${seconds(BALM.wait)}`),
       { name: REACH, value: `${least === most ? tiles(most) : `${tiles(least)} to ${tiles(most)}`}${others.includes(end) ? '' : `, Finisher ${tiles(end)}`} tiles` }, ...(piece.quicker === 1 ? [] : [{ name: 'Speed', value: mark(`${piece.quicker > 1 ? '+' : '−'}${percent(Math.abs(piece.quicker - 1))}`, piece.quicker, 1) }]),
-      ...(mendsWith(piece) ? [glow] : []), ...(hearts ? [health(hearts * HEART_KINDS[0].adds)] : []),
+      ...(livens(piece) ? [glow] : []), ...(hearts ? [health(hearts * HEART_KINDS[0].adds)] : []),
       ...(isShield(item) ? [...worn(item), { name: 'Perfect Block’s cooldown', value: seconds(GUARD.wait / piece.quicker) }] : []),
     ];
   }
@@ -99,12 +99,6 @@ let made: () => Build | null = () => null;
 /** What the board makes of what this person wears. */
 export const statsWith = (build: typeof made) => { made = build; };
 RATE.bends = () => made()?.bends ?? [];
-RATE.of = () => {
-  const weapon = who()?.worn.weapon;
-  if (!weapon) return null;
-  const { deals, time } = numbersOf(pieceNow(weapon) ?? plain(weapon));
-  return deals && time ? sum(deals) / time * 1000 : null;
-};
 /** What they wear in this item's place, with everything attached to it. */
 export const pieceNow = (item: ItemId): SlotBuild | null => { const { wear } = itemInfo(item), piece = wear ? made()?.slots[wear] : null; return piece?.item === item ? piece : null; };
 const changed = (piece: SlotBuild | null) => !!piece && JSON.stringify(numbersOf(piece)) !== JSON.stringify(numbersOf(plain(piece.item)));

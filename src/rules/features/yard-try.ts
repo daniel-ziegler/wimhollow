@@ -3,7 +3,8 @@
 import type { Adventure } from '../adventure';
 import { RARITIES as IN_TREES } from '../chopping';
 import { onYard } from '../craft-yard';
-import { CROP_IDS, cropInfo, lovesShade, RIPE, WILD_KINDS } from '../crops';
+import { HOMES, type HomeId } from '../planters';
+import { CROP_IDS, lovesShade, RIPE, WILD_KINDS } from '../crops';
 import { isItemId, isRecipeId, itemInfo, itemsOf, listItems, recipesOf, TOOLS, toolSlotOf, type ItemId, type Items } from '../items';
 import { ORES, type Ore } from '../mining';
 import type { ThingKind } from '../things';
@@ -56,7 +57,15 @@ export function layYard(adventure: Adventure) {
   ([[-0.5, -0.5], [-0.5, 0.5], [0.5, 0.5], [0.5, -0.5]] as const).forEach(([dx, dz], turn) => { const made = put('planter', { x: bedX + dx, z: bedZ + dz }, { turn, bed }); if (!bed) { bed = made.id; adventure.change(made, { bed }); } });
   // Finished ones with a frame, an arch and trinkets.
   FINISHED.forEach((state, i) => put('planter', onYard([5.2, 6.7, 8.5, 10.3][i]!, -1.2), { stage: RIPE, ...state }));
-  CROP_IDS.forEach((crop, i) => put('planter', onYard(-2 + (i % 5) * 1.5, -6.2 - Math.floor(i / 5) * 1.8), { crop, stage: RIPE, cover: lovesShade(crop) ? 1 : 0, home: cropInfo(crop).only ?? '' }));
+  // Every crop, in three long planters: what loves the forest, what loves the Hollow, and the rest.
+  const start = onYard(-2.6, -5.6), long = 6, own = (home: HomeId) => HOMES[home].loves.slice(0, long), rest = CROP_IDS.filter(crop => ![...own('forest'), ...own('hollow')].includes(crop));
+  ([['forest', own('forest'), 'sun_catcher', 'butterfly'], ['hollow', own('hollow'), 'tortoise', 'moonlight'], ['mountain', rest, 'falling_star', 'giant_melon']] as const).forEach(([home, crops, left, right], row) => {
+    let first = 0;
+    for (let nth = 0; nth < long; nth++) {
+      const crop = crops[nth], made = put('planter', { x: Math.floor(start.x) + 0.5 + nth, z: Math.floor(start.z) + 0.5 + row * 2.0 }, { long, nth, turn: 0, bed: first, home, arch: 1, left, right, ...(crop && { crop, stage: RIPE, cover: lovesShade(crop) ? 1 : 0 }) });
+      if (!first) { first = made.id; adventure.change(made, { bed: first }); }
+    }
+  });
 }
 
 /** As if so much more time had gone by for whatever grows or comes back. */

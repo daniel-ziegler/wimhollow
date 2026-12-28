@@ -53,10 +53,15 @@
 #hud .fx > i.gains { border-left: .7rem solid #ffc93d; border-right: 0; }
 #hud .fx > i.pays { border-left: .7rem solid #e5322d; border-right: 0; }
 #hud .fx > i.sets { border-right: .7rem solid #4fc4b0; border-left: 0; }
-#hud .fx .num, #hud .price .num { font-weight: 800; color: #2f6b3c; }
+#hud .fx .num, #hud .price .num { font-weight: 800; }
+#hud .fx .num, #hud .num.better { color: #2f6b3c; }
+#hud .num.worse { color: #c2261f; }
 #hud .fx.pays, #hud .fx.pays .num { color: #c2261f; }
 #hud .when { font-weight: 800; color: #8a4a12; }
 #hud .fx.pays .when { color: inherit; }
+/* Whom a click is for. Whatever helps friends has the green of the healing numbers in the world. */
+#hud .fx .target { padding: 0 .45em; border-radius: .5em; font-weight: 800; color: #1d1830; background: #ecd9b4; }
+#hud .fx .target.both, #hud .fx .target.friends { background: #b6f28a; }
 #hud .fx small { font: inherit; font-size: .86em; color: #7a5130; }
 #hud .fx small.by::before { content: "· "; }
 #hud .tip-text .price { margin: .45rem 0 0; font-size: .85em; color: #7a5130; }
