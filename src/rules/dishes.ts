@@ -11,9 +11,6 @@ export const isDishId = (value: unknown): value is DishId => typeof value === 's
 export const INGREDIENTS = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap', 'starlit_fruit'] as const;
 export type Ingredient = (typeof INGREDIENTS)[number];
 export const isIngredient = (value: unknown): value is Ingredient => INGREDIENTS.includes(value as Ingredient);
-/** What can also go in as a fourth one. A starlit fruit is far too rare for that. */
-export type Season = Exclude<Ingredient, 'starlit_fruit'>;
-export const isSeason = (value: unknown): value is Season => isIngredient(value) && value !== 'starlit_fruit';
 /** How many go in at once. */
 export const POT = 3;
 
@@ -77,17 +74,6 @@ export const FINE_SALAD = 'fine_star_salad';
 export const shining = (item: DishId | typeof FINE_SALAD): ShiningId => `shining_${item}`;
 export const isShining = (item: unknown): item is ShiningId => typeof item === 'string' && item.startsWith('shining_');
 export const unboosted = (item: FoodId) => (isShining(item) ? item.slice('shining_'.length) : item) as Exclude<FoodId, ShiningId>;
-
-/** What a fourth ingredient does to any dish, on top of what the dish does. All of it works. */
-export const SEASONS = {
-  starberry: { name: 'Sweet', does: 'Heals a little more each time.' },
-  dewberry: { name: 'Juicy', does: 'Heals a whole heart with the first bite.' },
-  cloudberry: { name: 'Airy', does: 'One time in four, two dishes come out.' },
-  bellsquash: { name: 'Hearty', does: 'Lasts half as long again.' },
-  moonmorel: { name: 'Lucky', does: 'Three times as likely to come out boosted.' },
-  glowcap: { name: 'Glowing', does: 'You light up the dark while it lasts.' },
-} as const satisfies Record<Season, { name: string; does: string }>;
-export const SEASONING = { sweet: 1, juicy: 20, airy: 0.25, hearty: 1.5, lucky: 3 } as const;
 
 /** The recipe book, which everyone shares. made: cooked at least once. pages: known from a page that somebody found. tried: mixes that gave nothing. */
 export interface Book { made: DishId[]; pages: DishId[]; tried: string[] }
