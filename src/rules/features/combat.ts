@@ -156,7 +156,7 @@ export const WEAPONS = {
     { time: 350, contact: 155, damage: 8, stagger: 8, push: 2, pull: 0.15 },
     { time: 820, contact: 350, damage: 14, stagger: 16, push: 3, pull: 0.2, charges: true, throws: true },
   ] },
-  /** It takes both hands. A slice, a slash forward, one hit from a twirl over the head, and two from a whole turn of the body. How it moves is one curve over all five, with these times in it (client/view/moves/storm-dance.ts), so change both together. Its special is in storm-staff.ts. */
+  /** It takes both hands. Three slashes to and fro, the third the biggest, and two hits from a whole turn of the body. How it moves is one curve over all five, with these times in it (client/view/moves/storm-dance.ts), so change both together. Its special is in storm-staff.ts. */
   storm_staff: { reach: 1.95, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
     { time: 320, contact: 185, damage: 9, stagger: 7, push: 1.4, pull: 0.25, charges: true },
     { time: 340, contact: 200, damage: 9, stagger: 7, push: 1.4, pull: 0.35, charges: true },
