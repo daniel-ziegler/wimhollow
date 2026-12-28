@@ -74,6 +74,7 @@ export const DISHES: Readonly<Record<DishId, Dish>> = {
   hog_biscuits: { mix: ['buckwheat', 'buckwheat', 'unicorn_carrot'], how: 'pan' },
   // With a starlit fruit.
   shooting_star_pie: { mix: ['dewberry', 'cloudberry', 'starlit_fruit'], how: 'oven', special: { stars: 3 } },
+  harvest_moon_crepes: { mix: ['buckwheat', 'buckwheat', 'starlit_fruit'], how: 'pan', special: { bounty: 10 } },
   // With something from an enemy, and two of a plant.
   honey_carrots: { mix: ['grumble_honey', 'unicorn_carrot', 'unicorn_carrot'], how: 'pan', special: { bee: 1 } },
   picnic_skillet: { mix: ['pilfered_sausage', 'acorn_squash', 'acorn_squash'], how: 'pan', special: { lures: 1 } },

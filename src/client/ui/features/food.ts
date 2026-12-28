@@ -62,11 +62,11 @@ export const food: StartScreen = app => {
     if (!row.isConnected) document.getElementById('tracks')?.prepend(row);
     for (const [id, el] of signs) if (!all.some(s => s.food === id)) { el.remove(); signs.delete(id); }
     for (const sign of all) {
-      const { food: item, does, rests, season } = sign, shows = [...does.map(id => `${id}${rests.has(id) ? '-' : ''}`), season ?? ''].join(' ');
+      const { food: item, does, rests, season } = sign, shows = [...does.map(id => `${id}${rests.has(id) ? '-' : ''}`), season ?? ''].join(' '), many = sign.buffs.bounty;
       let el = signs.get(item);
       if (!el) {
         signs.set(item, el = document.createElement('span')); el.dataset.tip = `fed-${item}`; el.tabIndex = 0; el.setAttribute('role', 'listitem');
-        el.innerHTML = `<svg class="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><circle class="left" cx="24" cy="24" r="21" pathLength="100"/></svg><b></b><i>${picture(item, false, true)}</i><em hidden></em>`;
+        el.innerHTML = `<svg class="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><circle class="left" cx="24" cy="24" r="21" pathLength="100"/></svg><b></b><i>${picture(item, false, true)}</i><em hidden></em><u hidden></u>`;
       }
       el.setAttribute('aria-label', `${ITEMS[item].name}: ${namesOf(sign)}`);
       if (el.dataset.shows !== shows) {
@@ -76,6 +76,9 @@ export const food: StartScreen = app => {
         const pinch = el.querySelector('em')!;
         pinch.hidden = !season || !does.length; pinch.innerHTML = season ? picture(season, false, true) : '';
       }
+      // How often it still works, for what counts down.
+      const count = el.querySelector('u')!, says = many ? String(many) : '';
+      if (count.textContent !== says) { if (count.textContent && says) count.animate([{ transform: 'scale(1.6)' }, { transform: 'none' }], 300); count.textContent = says; count.hidden = !says; }
       row.append(el);
     }
     row.hidden = !all.length;

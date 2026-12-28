@@ -9,7 +9,7 @@ import { solidRadius, type Thing } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
-import { fedOf } from './fed';
+import { fedOf, underMoon } from './fed';
 import { closedWithGear, hides } from './gathering';
 import { wornBy } from './gear';
 import { hasMined } from './guide';
@@ -60,7 +60,7 @@ function strike(adventure: Adventure, player: Player, thing: Thing, late: number
   const helped = [...adventure.players.values()].flatMap(who => { const did = rock.parts.get(adventure.key(who)); return did && (who === player || did.work >= HELPED) ? [{ who, did }] : []; });
   const got = helped.map(({ who, did }) => {
     const with_ = bestPick(adventure.bag(who)) ?? pick, find = wish.find ?? roll(oddsOf(ore, with_, wornBy(adventure, who).boots === LUCKY, did.perfects / did.blows, 1 + (fedOf(who).luck ?? 0)), adventure.random());
-    const whole = did.goods / did.blows >= WHOLE, items: Items = { ...givesOf(ore, whole) }; if (find) items[FINDS[ore][find]] = 1;
+    const whole = did.goods / did.blows >= WHOLE, items: Items = { ...underMoon(adventure, who, givesOf(ore, whole)) }; if (find) items[FINDS[ore][find]] = 1;
     return { who, find, items, whole };
   });
   // The news comes first, so that screens know of a find before it is in the bag.

@@ -1,6 +1,7 @@
 // What food does for each person right now. Eating (food.ts) keeps it up to date, and whatever a buff changes asks here, so none of them has to know about eating.
 import type { Adventure } from '../adventure';
-import type { Buffs } from '../food';
+import { BOUNTY, type Buffs } from '../food';
+import { listItems, type Items } from '../items';
 import { SPICE, type SpiceId } from '../spices';
 import type { Player } from '../world';
 
@@ -15,6 +16,15 @@ const NONE: ReadonlySet<SpiceId> = new Set(), spices = new WeakMap<Player, Reado
 export const hasSpice = (player: Player, id: SpiceId): boolean => (spices.get(player) ?? NONE).has(id);
 /** Whether a plant that they pick gives one more. It stands here so that gathering needs nothing of fighting. */
 export const givesMore = (adventure: Adventure, player: Player): boolean => hasSpice(player, 'acorn_squash') && adventure.random() < SPICE.nutty;
+let spend = (_adventure: Adventure, _player: Player): void => {};
+/** Only for food.ts: what makes the harvest moon one smaller. */
+export const setSpend = (how: typeof spend) => { spend = how; };
+/** What someone gets for one wild plant, rock or tree: three times as much under a harvest moon, which is one smaller then. Call it once for each, and only with what it always gives. */
+export function underMoon(adventure: Adventure, player: Player, items: Items): Items {
+  if (!fedOf(player).bounty) return items;
+  spend(adventure, player);
+  return Object.fromEntries(listItems(items).map(([item, many]) => [item, many * BOUNTY]));
+}
 /** Only for food.ts. */
 export const setSpices = (player: Player, now: readonly SpiceId[]) => { spices.set(player, new Set(now)); };
 
