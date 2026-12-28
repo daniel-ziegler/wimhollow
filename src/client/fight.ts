@@ -4,7 +4,7 @@ import { isItemId, isShield, lacksQuiver } from '../rules/items';
 import { alongLine, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, STRETCH, FROM_DASH, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
 import { FINALE, finaleReach, nextFinale, whirlOf, whirls, WINDS } from '../rules/features/finale';
 import { pullAlong, pulled, pullShape } from '../rules/features/swing-pull';
-import { GUARD, THROW } from '../rules/features/shield';
+import { freeAfter, GUARD, THROW } from '../rules/features/shield';
 import { ShieldFlight } from './shield-flight';
 import { SLAM } from '../rules/features/right-clicks';
 import { LEAP } from '../rules/features/right-clicks-more';
@@ -111,7 +111,7 @@ export type Happening =
   /** A turn of the Silver Greatsword's spin begins, and after the last one it comes to rest. n: which of them, from 0, and of: how many there are. */
   | { t: 'turn'; by: number; x: number; z: number; dir: number; n: number; of: number }
   /** Someone's shield leaves their hand, turns around, or is back in it. See view/features/shield-flight.ts. */
-  | { t: 'thrown' | 'turned' | 'shield-caught'; by: number; x: number; z: number; dir: number }
+  | { t: 'thrown' | 'turned' | 'pulled' | 'shield-caught'; by: number; x: number; z: number; dir: number; /** It was pulled back, and lands in the hand hard. */ hard?: true }
   /** What arrows do, see view/features/bow.ts. n: how many, or which one in a row. */
   | { t: 'bow'; does: 'quick' | 'fan' | 'twin' | 'ray' | 'stick' | 'pierce'; by: number; x: number; z: number; dir: number; n: number }
   | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName; /** With something thrown. */ far?: boolean }
@@ -267,7 +267,12 @@ export class Fight {
   /** You raise your shield. fresh: you pressed just now, which cuts a swing short. Otherwise it comes back after a dash. */
   raiseShield(now: number, fresh: boolean) {
     this.pressed = { up: true, until: now + TRUST, at: this.isUp(this.game.you) ? this.pressed.at : now, stays: -1e9 };
-    if (fresh) this.cutShort(this.game.you, now);
+    if (!fresh) return;
+    const { you } = this.game, last = this.swings.get(you);
+    this.cutShort(you, now);
+    // As on the server: the next strike doesn't wait for the rest of this swing.
+    if (last && last.weapon !== 'fists' && isShield(last.weapon)) { const { contact } = this.moveOf(last), lands = last.at + contact, { quick } = last; this.rests = Math.min(this.rests, now < lands && this.moveOf(last).charges ? now : Math.max(now, last.at + freeAfter(contact * quick, quick))); this.again = Math.min(this.again, this.rests); }
+    this.pulls(you);
   }
   /** You let go of it. After a tap it stays up a moment longer, as on the server. */
   lowerShield(now: number) {
@@ -455,7 +460,9 @@ export class Fight {
     if (hit.length) this.stop = { left: stopOf('silver_shield', 2) * (flight.back ? 0.6 : 1), imps: hit };
     if (flight.near(home, THROW.near)) this.catches(who, home, dir);
   }
-  private catches(who: number, { x, z }: { x: number; z: number }, dir: number) { this.flights.delete(who); this.news_.push({ t: 'shield-caught', by: who, x, z, dir }); }
+  private catches(who: number, { x, z }: { x: number; z: number }, dir: number) { const hard = this.flights.get(who)?.pulled; this.flights.delete(who); this.news_.push({ t: 'shield-caught', by: who, x, z, dir, ...(hard && { hard }) }); }
+  /** Someone wants to block and pulls their shield back. */
+  pulls(who: number) { const flight = this.flights.get(who); if (flight?.pull()) this.news_.push({ t: 'pulled', by: who, x: flight.at.x, z: flight.at.z, dir: flight.dir }); }
 
   /** One picture of a spin. Your own blade cuts right as it comes past, and doesn't wait for the server's word. */
   private turn(who: number, swing: Swing, turns: number, now: number) {
