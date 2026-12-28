@@ -25,6 +25,7 @@ import { IN_WATER, Ripples } from './ripples';
 import { CoastView } from '../coast/coast';
 import { CLUMPS } from './rocks';
 import { riverBand, riverStones, shoreAt } from './river';
+import { Pieces } from '../pieces';
 import { Tread } from './tread';
 import { ahead } from '../ahead';
 import { openAt, Opening } from '../opening';
@@ -50,6 +51,8 @@ const MARGIN = 4; // chunks grown past the edge of the world, so you never see i
 const SPARE = 1; // chunks kept ready just off the screen
 /** Chunks just off the picture that grow with each picture: as you walk, and behind the loading screen. */
 const GROW = { walking: 1, hurried: 8 };
+/** How long a picture may grow land where you are about to be moved, in milliseconds. At least one piece grows in each. */
+const AHEAD_MS = 12;
 /** How long a picture may spend on chunks that grow again, in milliseconds. */
 const AGAIN_MS = 3;
 const FALL_SECONDS = 0.9;
@@ -128,6 +131,8 @@ export class ForestView implements LandView {
   missing = 0;
   /** While nobody sees the picture, everything grows as fast as it can. */
   hurried = false;
+  /** Where you are about to be moved, for whom the land there grows ahead. */
+  ahead: { x: number; z: number } | null = null;
 
   private wild;
   private pathed = false;
@@ -137,6 +142,7 @@ export class ForestView implements LandView {
   /** The sunlight in the map once more, for dusk and night, when the light comes from the other side. */
   private readonly late: Uint8Array<ArrayBuffer>;
   private readonly lateMap: THREE.DataTexture;
+  private readonly pieces: readonly Pieces[];
   private readonly moons;
   private readonly fireflies: Fireflies;
   private readonly flapkins = new Flapkins((cx, cz) => this.inTheWay(cx, cz));
@@ -206,6 +212,7 @@ export class ForestView implements LandView {
     this.lateMap = new THREE.DataTexture(this.late, side, side, THREE.RedFormat);
     this.lateMap.minFilter = this.lateMap.magFilter = THREE.LinearFilter;
     this.lateMap.needsUpdate = true;
+    this.pieces = [new Pieces(this.map, this.dots, 4), new Pieces(this.lateMap, this.late, 1)];
     lateShadows(this.lateMap);
     this.moons = moonsIn(land.map);
     this.fireflies = new Fireflies(this.right, this.up, land.map);
@@ -361,12 +368,12 @@ export class ForestView implements LandView {
   private dirtAt(x: number, z: number) { const { earthen, path, shore } = this.wild; return fromPath((earthen ?? path)(x, z), shore(x, z)) * 255; }
   /** The graphics chip lost everything. Three.js sends most of it again by itself, and this sees to the rest. */
   renew() {
-    for (const map of [this.map, this.lateMap]) { map.clearUpdateRanges(); map.needsUpdate = true; }
+    for (const map of this.pieces) map.renew();
     this.tread.renew(); this.mountain?.renew(); this.areas?.renew();
   }
 
   /** Sends the graphics chip what changed since the last picture. Call before drawing one. */
-  send(renderer: THREE.WebGLRenderer) { this.tread.send(renderer); }
+  send(renderer: THREE.WebGLRenderer) { this.tread.send(renderer); for (const map of this.pieces) map.send(renderer); }
 
   /** Sends it a little more of the pictures that are on their way. Call once for each picture, also while nothing is drawn. */
   sendMore(renderer: THREE.WebGLRenderer) { this.areas?.send(renderer); }
@@ -547,10 +554,8 @@ export class ForestView implements LandView {
         const land = shoreAt(stones, x, z, this.wild.shore(x, z)), shore = this.wild.falls ? drawnShore(x, z, land, this.wild.falls) : land;
         this.dots[at + 3] = Math.min(1, Math.max(0, (shore + 4) / 8)) * 255;
       }
-      // Three.js counts four numbers for each point, also where there is only one.
-      for (const map of [this.map, this.lateMap]) map.addUpdateRange(((z0 + j) * wide + x0) * 4, n * 4);
     }
-    this.map.needsUpdate = this.lateMap.needsUpdate = true;
+    for (const map of this.pieces) map.changed(x0, z0, n, n);
   }
 
   /** Whether someone here walks over the water, on a bridge or a stepping stone. */
@@ -589,23 +594,14 @@ export class ForestView implements LandView {
     this.fireflies.frame(look, [...this.chunks.values()].flatMap(c => c.lamp ?? []));
     this.flapkins.frame(look, this.chunks.values());
     this.regrow();
-    const missing: { cx: number; cz: number; far: number; chunk: Chunk | undefined }[] = [], needed = new Set<number>();
-    const reach = Math.ceil((look.wide + look.tall * 2) / 2 / CHUNK) + 2, mx = Math.floor(x / CHUNK), mz = Math.floor(z / CHUNK);
-    for (let cz = mz - reach; cz <= mz + reach; cz++) for (let cx = mx - reach; cx <= mx + reach; cx++) {
-      if (!this.inside(cx, cz) || this.wild.beyond && (this.wild.beyond((cx + 1) * CHUNK, (cz + 1) * CHUNK) || (cz + 1) * CHUNK <= FOREST_ENDS) || this.atSea(cx, cz)) continue;
-      const seen = this.onScreen((cx + 0.5) * CHUNK, (cz + 0.5) * CHUNK, CHUNK * 0.71, look);
-      if (seen > SPARE * CHUNK) continue;
-      const key = this.key(cx, cz);
-      needed.add(key);
-      const chunk = this.chunks.get(key);
-      if (!chunk?.planted) missing.push({ cx, cz, far: seen, chunk });
-    }
-    missing.sort((a, b) => a.far - b.far);
+    const needed = new Set<number>(), missing = this.missingIn(look, needed), soon = this.ahead ? this.missingIn({ ...look, focus: this.ahead }, needed) : [];
     this.mountain?.frame(look, this.hurried);
     this.shore?.frame(look, this.hurried);
     this.missing = missing.length + this.due.size + (this.mountain?.missing ?? 0) + (this.shore?.missing ?? 0);
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
     missing.forEach(({ cx, cz, far, chunk }, i) => { if (far > 0 && i >= (this.hurried ? GROW.hurried : GROW.walking)) return; if (chunk) this.plant(chunk); else this.grow(cx, cz, far <= 0); });
+    const until = performance.now() + AHEAD_MS;
+    if (!missing.some(m => m.far <= 0)) for (const { cx, cz, chunk } of soon) { if (chunk) this.plant(chunk); else this.grow(cx, cz, true); if (performance.now() > until) break; }
     if (this.chunks.size > needed.size + 60) for (const [key, chunk] of this.chunks) if (!needed.has(key)) this.drop(chunk);
 
     for (const [id, fall] of this.falling) {
@@ -654,6 +650,21 @@ export class ForestView implements LandView {
     return least;
   }
 
+  /** The pieces of land to grow for this picture, those you would see first. needed: gets all that it shows, also what is there already. */
+  private missingIn(look: Look, needed: Set<number>) {
+    const { x, z } = look.focus, missing: { cx: number; cz: number; far: number; chunk: Chunk | undefined }[] = [];
+    const reach = Math.ceil((look.wide + look.tall * 2) / 2 / CHUNK) + 2, mx = Math.floor(x / CHUNK), mz = Math.floor(z / CHUNK);
+    for (let cz = mz - reach; cz <= mz + reach; cz++) for (let cx = mx - reach; cx <= mx + reach; cx++) {
+      if (!this.inside(cx, cz) || this.wild.beyond && (this.wild.beyond((cx + 1) * CHUNK, (cz + 1) * CHUNK) || (cz + 1) * CHUNK <= FOREST_ENDS) || this.atSea(cx, cz)) continue;
+      const seen = this.onScreen((cx + 0.5) * CHUNK, (cz + 0.5) * CHUNK, CHUNK * 0.71, look);
+      if (seen > SPARE * CHUNK) continue;
+      const key = this.key(cx, cz);
+      needed.add(key);
+      const chunk = this.chunks.get(key);
+      if (!chunk?.planted) missing.push({ cx, cz, far: seen, chunk });
+    }
+    return missing.sort((a, b) => a.far - b.far);
+  }
   /** How far outside the screen a round spot is, in tiles. 0 or less can be seen. */
   private onScreen(x: number, z: number, radius: number, look: Look, height = TREE_HEIGHT) {
     const dx = x - look.focus.x, dz = z - look.focus.z, across = dx * this.right.x + dz * this.right.z, upward = dx * this.up.x + dz * this.up.z;
