@@ -35,7 +35,7 @@ import { Meter } from './speed';
 import { Quality } from './quality';
 import { SpeedWatch } from './speed-watch';
 import { lap, nextPicture, startLap } from './laps';
-import { fetchPage, leaveForUpdate, liftPicture, reloadAndReturn, reloadBehindPicture, wasUpdated, zoomBefore } from './still';
+import { VERSION, fetchPage, leaveForUpdate, liftPicture, reloadAndReturn, reloadBehindPicture, wasUpdated, zoomBefore } from './still';
 import { Loading } from './ui/loading';
 import { showUpdate } from './ui/updated';
 import { Waking } from './ui/waking';
@@ -289,7 +289,7 @@ function resetNotice() {
 /** After an update everyone reconnects, still running the old page. Fetch the new one while they play on, then change to it, once. */
 async function reloadIfUpdated() {
   try {
-    const { build } = (await (await fetch('/version.json', { cache: 'no-store' })).json()) as { build: string };
+    const { build } = (await (await fetch(VERSION, { cache: 'no-store' })).json()) as { build: string };
     if (build === __BUILD__ || sessionStorage.getItem('reloaded-for') === build) return;
     for (let tries = 0; tries < 5 && !(await fetchPage(build)); tries++) await new Promise(done => setTimeout(done, 1500));
     sessionStorage.setItem('reloaded-for', build);
@@ -308,7 +308,7 @@ async function renew() {
   hud.notice(text, true); loading.say(text);
   for (;;) {
     try {
-      const { build } = (await (await fetch('/version.json', { cache: 'no-store' })).json()) as { build: string };
+      const { build } = (await (await fetch(VERSION, { cache: 'no-store' })).json()) as { build: string };
       if (build !== __BUILD__ && await fetchPage(build)) break;
     } catch { /* offline: try again */ }
     await new Promise(done => setTimeout(done, 1500));
