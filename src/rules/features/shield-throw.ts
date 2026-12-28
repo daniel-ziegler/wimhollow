@@ -4,7 +4,7 @@ import type { Adventure } from '../adventure';
 import { far } from '../numbers';
 import type { Player } from '../world';
 import { buildOf } from './build';
-import { CATCHES, caught, enemiesNear, foesIn, hurled, HURLS, impsIn, isDown, weaponOf, type Blow, type Foe } from './combat';
+import { CATCHES, caught, enemiesNear, foesIn, grandOf, hurled, HURLS, impsIn, isDown, weaponOf, type Blow, type Foe } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import type { Imp } from './imps';
@@ -26,8 +26,8 @@ const flights = new WeakMap<Adventure, Map<Player, Flight>>();
 const flightsIn = (adventure: Adventure) => flights.get(adventure) ?? flights.set(adventure, new Map()).get(adventure)!;
 
 HURLS.silver_shield = (adventure, player, dir, blow, move) => {
-  const from = { x: player.x, z: player.z }, big = buildOf(adventure, player).slots.weapon?.bigger ?? 1;
-  flightsIn(adventure).set(player, { from, at: { ...from }, dir, far: throwsTo(adventure.land, from, dir, THROW.far * big), off: adventure.now, back: false, met: new Set(), blow, move });
+  const from = { x: player.x, z: player.z }, big = buildOf(adventure, player).slots.weapon?.bigger ?? 1, grand = grandOf(adventure, player);
+  flightsIn(adventure).set(player, { from, at: { ...from }, dir, far: throwsTo(adventure.land, from, dir, THROW.far * big * grand.reach), off: adventure.now, back: false, met: new Set(), blow: { ...blow, damage: blow.damage * grand.power }, move });
   setAway(adventure, player, true);
 };
 

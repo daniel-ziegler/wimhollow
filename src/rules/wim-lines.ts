@@ -46,7 +46,9 @@ export const WIM_LINES = {
   'go.sew': go('Beside you, once you have your first patch', 'Stitch, stitch! In your bag.'),
 
   revive: { part: ANY, when: 'You lost your last heart, and Wim brings you back', in: ALL, text: 'There you are. You went out like a candle. Please don’t do that again. I only just found you.' },
-  dusk: { part: ANY, when: 'One minute before dusk, once you can build stone walls, on your first three evenings without a safe home. On the first trail, a little after you learn to build', in: GEAR, text: 'Things get spooky when dark. Build home for safety.' },
+  lantern: { part: ANY, when: 'One minute before dusk of your first dangerous night. On the first trail, a little after you learn to make a lantern', in: GEAR, text: 'It gets dark soon. Spooky things can’t stand a lantern. Just saying.' },
+  walls: { part: ANY, when: 'The morning after your first dangerous night, if you have no safe home yet', in: GEAR, text: 'They’re getting braver. Next time a light won’t do. Walls keep them out, too.' },
+  dusk: { part: ANY, when: 'One minute before dusk, after your first dangerous night, on three evenings without a safe home', in: GEAR, text: 'Things get spooky when dark. Build home for safety.' },
   home: { part: ANY, when: 'Your first home with walls all around and a light inside is done', in: GEAR, text: 'Walls! A light! Nothing spooky gets in here.' },
   chest: { part: ANY, when: 'You put your first things into a storage chest. Not said for now, because raids are paused', in: ALL, text: 'Ooh, treasure! Word gets around in this forest, you know.' },
   'make.gather': { part: ANY, when: 'You ask Wim, and still need things to make something. Pictures of them show below', in: ALL, text: 'For the {thing}, I think we need these:', fills: THING },

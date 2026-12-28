@@ -1,9 +1,10 @@
 // What a piece really does with everything that is attached to it: each hit of a combo as an enemy feels it, each heal, each cooldown.
 // The tooltips (stats.ts) and the board (board-text.ts) both read it, so they always say the same. Every number comes from the rules, and tests/shown-numbers.test.ts compares them with what the game does.
+import { finalePower } from '../../rules/features/finale';
 import { CLOVER, TRAIL } from '../../rules/features/boots';
 import { LENT } from '../../rules/features/buckle';
 import type { Element, SlotBuild } from '../../rules/features/build';
-import { isWeapon, WEAPONS } from '../../rules/features/combat';
+import { isWeapon, moveIn, WEAPONS } from '../../rules/features/combat';
 import { FIRE, grows, LIFE, LIGHTNING, STRENGTH, THROW, TWICE } from '../../rules/features/elements';
 import { BALM, mendsWith, SICKLE, staffOf } from '../../rules/features/healing';
 import { KNIVES } from '../../rules/features/offhands';
@@ -56,15 +57,18 @@ export const powerOf = ({ stronger, twice }: SlotBuild) => stronger * (twice ? 1
 const withElement = (damage: number, elements: readonly Element[]) => ({ deals: [tenth(damage + (elements.includes('fire') ? burns(damage) : 0))], ...(elements.includes('lightning') && { jumps: [jumps(damage)] }) });
 
 export function numbersOf(piece: SlotBuild): Numbers {
-  const { item, elements, efficacy, stronger, quicker, bigger, twice, mends } = piece, [fire, lightning, life] = [elements.includes('fire'), elements.includes('lightning'), elements.includes('life')], grown = grows(efficacy), power = powerOf(piece), wait = itemInfo(item).dash?.recharge ?? 0;
+  const { item, elements, efficacy, stronger, quicker, bigger, twice, mends, finales = 0, grander } = piece, [fire, lightning, life] = [elements.includes('fire'), elements.includes('lightning'), elements.includes('life')], grown = grows(efficacy), power = powerOf(piece), wait = itemInfo(item).dash?.recharge ?? 0;
   const all = { bigger, ...(mends && { balm: BALM.heals }) }, dash = { wait: wait / quicker, charges: (itemInfo(item).dash?.charges ?? 0) + (twice ? 1 : 0) };
   if (isWeapon(item)) {
-    const staff = staffOf(item), { moves } = WEAPONS[item], hits = (staff ? staff.pulses.map(p => p.damage) : moves.map(m => m.damage)).map(n => tenth(n * power)), end = hits.length - 1, stolen = life && !staff ? steals(hits.map((n, i) => n * arrowsIn(item, i)), moves.map(m => m.time / quicker), efficacy) : [];
-    const mends = mendsWith(piece), heals = hits.map((_, i) => tenth((mends && staff ? staff.pulses[i]!.heals * power : mends && item === 'harvest_sickle' && i === end ? SICKLE.heals * power : 0) + (stolen[i] ?? 0) + (staff && life && i === end ? grown : 0)));
+    const staff = staffOf(item), { moves } = WEAPONS[item], own = staff ? staff.pulses.map(p => p.damage) : moves.map(m => m.damage), combo = own.map((damage, i) => ({ damage, of: i, power }));
+    // Each finale is the last hit again, or a whole beam, see finale.ts.
+    for (let nth = 1; nth <= finales; nth++) combo.push(...(staff ? own : own.slice(-1)).map((damage, i) => ({ damage, of: staff ? i : own.length - 1, power: power * finalePower(nth, grander) })));
+    const hits = combo.map(h => tenth(h.damage * h.power)), ends = (i: number) => combo[i]!.of === own.length - 1, times = [...moves.map((_, i) => moveIn(item, i)), ...Array.from({ length: finales }, (_, i) => moveIn(item, moves.length - 1, i + 1))].map(m => m.time / quicker), stolen = life && !staff ? steals(hits.map((n, i) => n * arrowsIn(item, combo[i]!.of)), times, efficacy) : [];
+    const mends = mendsWith(piece), heals = hits.map((_, i) => tenth((mends && staff ? staff.pulses[combo[i]!.of]!.heals * combo[i]!.power : mends && item === 'harvest_sickle' && ends(i) ? SICKLE.heals * power : 0) + (stolen[i] ?? 0) + (staff && life && ends(i) ? grown : 0)));
     return {
-      ...all, time: moves.reduce((sum, m) => sum + m.time, 0) / quicker,
-      deals: hits.map((n, i) => tenth((n + (fire ? burns(n) : 0)) * arrowsIn(item, i) + (i === end ? tenth(((fire ? LAST.fire : 0) + (lightning ? LAST.lightning : 0)) * efficacy) : 0))),
-      ...(lightning && { jumps: hits.map(jumps) }), ...(heals[end] && { heals }), ...(staff && life && { grows: grown }), ...(stolen.length && { stolen: stolen.reduce((a, b) => a + b, 0) }),
+      ...all, time: times.reduce((sum, t) => sum + t, 0),
+      deals: hits.map((n, i) => tenth((n + (fire ? burns(n) : 0)) * arrowsIn(item, combo[i]!.of) + (ends(i) ? tenth(((fire ? LAST.fire : 0) + (lightning ? LAST.lightning : 0)) * efficacy) : 0))),
+      ...(lightning && { jumps: hits.map(jumps) }), ...(heals.some(h => h) && { heals }), ...(staff && life && { grows: grown }), ...(stolen.length && { stolen: stolen.reduce((a, b) => a + b, 0) }),
     };
   }
   switch (item as ItemId) {

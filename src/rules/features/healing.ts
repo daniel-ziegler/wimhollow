@@ -4,7 +4,7 @@
 import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import { buildOf, type SlotBuild } from './build';
-import { CASTS, ETHEREAL, foesIn, freeAt, heal as giveHealth, healthOf, impsIn, isDown, letGo, mindsIn, STRUCK, SWUNG, touched, WEAPONS, zap, type Foe, type Weapon, type WeaponName } from './combat';
+import { CASTS, ETHEREAL, foesIn, freeAt, grandOf, heal as giveHealth, healthOf, impsIn, isDown, letGo, mindsIn, STRUCK, SWUNG, touched, WEAPONS, zap, type Foe, type Weapon, type WeaponName } from './combat';
 import type { Feature } from './feature';
 import { giveGlow, dimGlow, GLOW, glowLeft, glowOf } from './glow';
 import { GRUDGE, grudgesOf } from './grudges';
@@ -136,7 +136,8 @@ CASTS.bloom_staff = (adventure, player, at, quick) => {
   if (!mends && !foe && at && !told.has(player) && [...adventure.players.values()].some(p => p !== player && gap(p, at) <= aim)) { told.add(player); adventure.say(player, 'This staff heals only with a Life Pendant attached.'); }
   // With nobody to heal but themselves, the next cast looks again.
   mine.kept.set(player, { to: to === player ? null : to, foe, free: freeAt(adventure, player) });
-  mine.casts.push({ player, to, foe, pulses: STAFF.pulses.map((p, nth) => ({ at: now + p.at / quick, heals: p.heals, damage: p.damage, nth })) });
+  const { power } = grandOf(adventure, player);
+  mine.casts.push({ player, to, foe, pulses: STAFF.pulses.map((p, nth) => ({ at: now + p.at / quick, heals: p.heals * power, damage: p.damage * power, nth })) });
   tell(adventure, { beam: player.id, to: to?.id ?? null, foe: foe ? ('id' in foe ? foe.id : foe.mind?.id ?? null) : null, ms: Math.round(time) });
 };
 function closest(adventure: Adventure, at: { x: number; z: number }, reach: number): Imp | Foe | null {
@@ -186,7 +187,7 @@ STRUCK.push((adventure, { player, move }) => {
   if (piece?.mends) balmOnHit(adventure, player);
   if (piece?.item !== 'harvest_sickle' || !mendsWith(piece) || move !== WEAPONS.harvest_sickle.moves.length - 1 || swept.get(player) === adventure.now) return;
   swept.set(player, adventure.now);
-  const much = SICKLE.heals * piece.stronger * twice(piece), friend = neediest(adventure, player, SICKLE.reach, [player]);
+  const much = SICKLE.heals * piece.stronger * twice(piece) * grandOf(adventure, player).power, friend = neediest(adventure, player, SICKLE.reach, [player]);
   heal(adventure, player, player, much, 'sickle', piece);
   if (!friend) return;
   const got = heal(adventure, player, friend, much, 'sickle', piece);
@@ -198,18 +199,18 @@ STRUCK.push((adventure, { player, move }) => {
 SWUNG.push((adventure, { player, dir, move }) => {
   const piece = buildOf(adventure, player).slots.weapon;
   if (!piece?.ethereal || !(piece.item in WEAPONS)) return;
-  const weapon: Weapon = WEAPONS[piece.item as WeaponName], blow = weapon.moves[move]!, reach = (blow.reach ?? weapon.reach) * piece.bigger + ETHEREAL.wide, arc = blow.arc ?? weapon.arc;
+  const weapon: Weapon = WEAPONS[piece.item as WeaponName], blow = weapon.moves[move]!, grand = grandOf(adventure, player), reach = (blow.reach ?? weapon.reach) * piece.bigger * grand.reach + ETHEREAL.wide, arc = blow.arc ?? weapon.arc;
   const touch = () => {
     if (isDown(adventure, player)) return;
     const from = { x: player.x + Math.sin(dir) * (weapon.ahead ?? 0), z: player.z + Math.cos(dir) * (weapon.ahead ?? 0) };
     for (const friend of adventure.players.values()) {
       if (friend === player || isDown(adventure, friend) || gap(friend, from) > reach || (gap(friend, from) > 0.2 && Math.abs(wrap(Math.atan2(friend.x - from.x, friend.z - from.z) - dir)) > arc)) continue;
-      const much = heal(adventure, player, friend, blow.damage * ETHEREAL.heals * piece.stronger * twice(piece), 'ethereal', piece);
+      const much = heal(adventure, player, friend, blow.damage * ETHEREAL.heals * piece.stronger * twice(piece) * grand.power, 'ethereal', piece);
       for (const heard of HEALED) heard(adventure, { player, friend, much, pulse: move });
       if (move === weapon.moves.length - 1) glow(adventure, player, friend);
     }
   };
-  if (blow.charges) touch(); else healingIn(adventure).touches.push({ at: adventure.now + blow.contact, player, run: touch });
+  if (blow.charges || grand.finale) touch(); else healingIn(adventure).touches.push({ at: adventure.now + blow.contact, player, run: touch });
 });
 
 /** Not more often than this, in milliseconds. */

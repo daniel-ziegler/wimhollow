@@ -15,6 +15,8 @@ export class Cuts {
   on(tx: number, tz: number) { return this.through.get(name(tx, tz)); }
   /** The part of a tile that a spot is in. The spot may be on its edge, so the tile is asked for too. */
   partOf(tx: number, tz: number, at: Spot) { const cut = this.on(tx, tz); return cut ? `${tx},${tz}${isAcross(cut, at) ? '+' : '-'}` : name(tx, tz); }
+  /** All parts of a tile. */
+  partsOf(tx: number, tz: number) { return this.on(tx, tz) ? [`${tx},${tz}+`, `${tx},${tz}-`] : [name(tx, tz)]; }
   /** The part that a spot is in. */
   at(at: Spot) { return this.partOf(Math.floor(at.x), Math.floor(at.z), at); }
 }

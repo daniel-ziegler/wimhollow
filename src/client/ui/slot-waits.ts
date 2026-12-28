@@ -6,8 +6,8 @@ import './slot-waits.css';
 
 const mouse = (button: string) => `<svg viewBox="0 0 20 26" aria-hidden="true"><path d="${button}" fill="#f0634a"/><path d="M10 2a7 7 0 0 1 7 7v8a7 7 0 0 1-14 0V9a7 7 0 0 1 7-7ZM10 2v9M3 11h14" fill="none" stroke="#1d1830" stroke-width="2.4"/></svg>`;
 const KEYS: Record<WearSlot, string> = { weapon: mouse('M10 2v9H3V9a7 7 0 0 1 7-7Z'), offhand: mouse('M10 2v9h7V9a7 7 0 0 0-7-7Z'), boots: 'Space', pendant: 'Shift' };
-/** What lies over the picture of a slot. With the newer kind of gear a main hand has both mouse buttons, and a pendant none. An empty slot has no key, because there is nothing to press. */
-export const slotSigns = (slot: WearSlot, empty: boolean) => `<i class="wait"></i><b class="left" aria-hidden="true"></b><i class="charges"></i>${empty || (SPIRIT.on && slot === 'pendant') ? '' : `<kbd aria-hidden="true">${KEYS[slot]}${SPIRIT.on && slot === 'weapon' ? KEYS.offhand : ''}</kbd>`}`;
+/** What lies over the picture of a slot. With the newer kind of gear a main hand has both mouse buttons. An empty slot has no key, because there is nothing to press. */
+export const slotSigns = (slot: WearSlot, empty: boolean) => `<i class="wait"></i><b class="left" aria-hidden="true"></b><i class="charges"></i>${empty ? '' : `<kbd aria-hidden="true">${KEYS[slot]}${SPIRIT.on && slot === 'weapon' ? KEYS.offhand : ''}</kbd>`}`;
 
 export interface SlotState {
   /** Milliseconds until it is ready, and how long the whole wait is. */

@@ -65,7 +65,7 @@ class StackScene implements Scene {
   /** Until when a hit runs along the threads of this one. */
   private readonly runs = new Map<number, number>();
   private readonly later: { at: number; run: () => void }[] = [];
-  private now = performance.now();
+  private now = performance.now(); /** When the next ring of light may come. */ private rings = 0;
   constructor(private readonly game: Game) {
     this.elements = elementsOf(game); this.fight = fightOf(game);
     for (const e of IDS) {
@@ -111,9 +111,9 @@ class StackScene implements Scene {
       case 'shine':
         this.draw('radiance', 900, fx => m.at.forEach(({ at, reach, many }, i) => {
           const body = this.body(at), { x, z } = body.at(), strong = Math.min(1, many / 5);
-          fx.halo('radiance', body.at, 0.45 + 0.5 * strong, 360, strong > 0.7);
-          // One ring for the whole swing, as far as it shines.
-          if (!i) fx.ring('radiance', x, z, 0.3, reach, 260 + 200 * strong);
+          fx.halo('radiance', body.at, 0.35 + 0.3 * strong, 320, false);
+          // A ring as far as it shines, but not with every hit, or they would never stop.
+          if (!i && this.now >= this.rings) { this.rings = this.now + 1100; fx.ring('radiance', x, z, 0.3, reach, 260 + 200 * strong); }
         }));
         break;
       case 'share': this.runs.set(m.at[0], this.now + 260); for (const to of m.to) { const b = this.body(to); this.in(130, () => this.draw('shadow', 500, fx => { const p = b.at(); for (let i = 0; i < 3; i++) fx.spark('shadow', p); })); } break;
