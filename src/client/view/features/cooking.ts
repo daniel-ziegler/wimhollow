@@ -70,7 +70,7 @@ const pot = () => join([
 const spoon = () => join([stick([[0, -0.08, 0], [0, 0.2, 0], [0.01, 0.46, 0]], 0.021, TONES.wood), soft(put(new THREE.SphereGeometry(1, 10, 8), [0, -0.1, 0], [0, 0, 0], [0.055, 0.075, 0.03]), TONES.wood)]);
 const SOUPS: Record<Ingredient | 'water', Tones> = {
   water: [0x2f7f9c, 0x66bccb, 0xb6ecee], starberry: [0xa02a44, 0xec5560, 0xffa38e], dewberry: [0x44348a, 0x7b69cc, 0xb8abf2], cloudberry: [0xcf7430, 0xfbb04c, 0xffe19a],
-  bellsquash: [0xb85a34, 0xf28d42, 0xffc27c], moonmorel: [0x6d74b8, 0xaebaf0, 0xe9efff], glowcap: [0x2f86a8, 0x62cfe0, 0xbdf7f0],
+  bellsquash: [0xb85a34, 0xf28d42, 0xffc27c], moonmorel: [0x6d74b8, 0xaebaf0, 0xe9efff], glowcap: [0x2f86a8, 0x62cfe0, 0xbdf7f0], starlit_fruit: [0xe08a2c, 0xffd45a, 0xfff6c4],
 };
 const disc = (tones: Tones) => bare(soft(new THREE.CylinderGeometry(1, 1, 0.02, 28), tones)), puff = (tones: Tones) => soft(new THREE.IcosahedronGeometry(1, 2), tones);
 const starShape = () => { const s = new THREE.Shape(Array.from({ length: 28 }, (_, i) => { const a = i / 28 * TAU, r = i % 2 ? 0.72 : 1; return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r); })); return bare(part(new THREE.ShapeGeometry(s), 0xffe9a0)); };

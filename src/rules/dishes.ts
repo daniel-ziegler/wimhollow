@@ -1,6 +1,6 @@
 // What people can cook, in worlds with gear: what goes in the pot, which mixes of three work, and where each dish is made. What a dish does follows from its mix, see food.ts. How cooking runs is in features/cooking.ts.
 import { DISH_ITEMS, type ShiningId } from './gear-items';
-import type { FoodId } from './food';
+import type { Buffs, FoodId } from './food';
 import type { How } from './station';
 
 export type DishId = keyof typeof DISH_ITEMS;
@@ -8,7 +8,7 @@ export const DISH_IDS = Object.keys(DISH_ITEMS) as DishId[];
 export const isDishId = (value: unknown): value is DishId => typeof value === 'string' && Object.hasOwn(DISH_ITEMS, value);
 
 /** What the pot takes. */
-export const INGREDIENTS = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap'] as const;
+export const INGREDIENTS = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap', 'starlit_fruit'] as const;
 export type Ingredient = (typeof INGREDIENTS)[number];
 export const isIngredient = (value: unknown): value is Ingredient => INGREDIENTS.includes(value as Ingredient);
 /** How many go in at once. */
@@ -24,6 +24,8 @@ export interface Dish {
   page?: PageFrom;
   /** Where it is made. What is chopped on the board never sees a fire, see features/slicing.ts. */
   how: How;
+  /** It does this too, which no plant can. Such a dish always comes out boosted, and only one of them works at a time. */
+  special?: Buffs;
 }
 export const DISHES: Readonly<Record<DishId, Dish>> = {
   // Three of a kind: the same as eating one, but stronger.
@@ -41,6 +43,8 @@ export const DISHES: Readonly<Record<DishId, Dish>> = {
   wartlock_stew: { mix: ['moonmorel', 'moonmorel', 'glowcap'], how: 'pot', page: 'wartlock' },
   silk_soup: { mix: ['bellsquash', 'bellsquash', 'starberry'], how: 'pot', page: 'seamantis' },
   cloud_pudding: { mix: ['cloudberry', 'cloudberry', 'starberry'], how: 'pot', page: 'bellwether' },
+  // With a starlit fruit.
+  shooting_star_pie: { mix: ['dewberry', 'cloudberry', 'starlit_fruit'], how: 'oven', special: { stars: 3 } },
 };
 
 /** The same mix always reads the same, whatever went in first. */

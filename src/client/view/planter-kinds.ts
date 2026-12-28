@@ -127,6 +127,8 @@ export function framedPlanter({ home, arch, turn, left, right }: Framed): { soli
 }
 
 const star = (at: Three, k: number) => shining(new THREE.ExtrudeGeometry(new THREE.Shape(starry(5, 0.1, 0.045).map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.03, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 }), at, 0xffe27a, [-0.5, 0.73, 0], k);
+/** One that circles whoever ate a Shooting Star Pie. */
+export const littleStar = () => star([0, 0, 0], 2);
 /** What a ripe plant with a starlit fruit has on top: a few gold stars that shine by themselves. */
 export const starlit = () => join([star([0.1, 1.0, 0.1], 1.5), star([-0.25, 0.75, 0.3], 0.7), star([0.4, 0.8, -0.1], 0.6)]);
 /** A wreath of golden leaves on the soil around a golden plant. */
