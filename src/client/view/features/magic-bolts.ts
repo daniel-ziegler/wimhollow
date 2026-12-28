@@ -28,7 +28,11 @@ const LOOKS = tuned('storm_staff', 'Magic bolt', { size: 1.2, long: 1.9, spin: 1
 for (const [name, way] of Object.entries(BOLTS)) if (way?.speed) knobsFor('storm_staff', name === 'none' ? 'Magic bolt: how fast' : `Magic bolt with ${name}: how fast`, way, { speed: ['Speed, tiles a second', 2, 40] });
 for (const [name, way] of Object.entries(BOLTS)) if (way?.bursts) knobsFor('storm_staff', name === 'none' ? 'Magic bolt: its burst' : `Magic bolt with ${name}: its burst`, way.bursts, { wide: ['How wide with a quick press, tiles', 0.3, 4], part: ['Damage to all others, as a part', 0, 1] });
 knobsFor('storm_staff', 'Magic bolt: how wide it bursts', CHARGED, { bursts: ['With a full charge, times as wide', 1, 5] });
-for (const [name, way] of Object.entries(BOLTS)) { const lasts = way?.pours ?? way?.stays; if (way && lasts) { knobsFor('storm_staff', `Magic bolt with ${name}: how long`, lasts, { lasts: ['How long, ms', 500, 8000], part: ['Damage of all its hits together, as a part', 0, 3] }); knobsFor('storm_staff', `Magic bolt with ${name}: the wait after it`, way as { waits: number }, { waits: ['Times as long as without an element', 0.5, 5] }); } }
+for (const [name, way] of Object.entries(BOLTS)) { const lasts = way?.pours ?? way?.stays; if (way && lasts) { knobsFor('storm_staff', `Magic bolt with ${name}: how long`, lasts, { lasts: ['How long, ms', 500, 8000], part: ['Damage of all its hits together, as a part', 0, 3] }); knobsFor('storm_staff', `Magic bolt with ${name}: the wait after it`, way as { waits: number }, { waits: ['Times as long as without an element', 0.5, 5] });
+  // How much it spares everyone but the one that it is meant for.
+  if (lasts?.others !== undefined) knobsFor('storm_staff', `Magic bolt with ${name}: the other enemies`, lasts as { others: number }, { others: ['Damage to them, as a part', 0, 1] });
+  if (lasts?.more) knobsFor('storm_staff', `Magic bolt with ${name}: stacks on the others`, lasts.more as unknown as { 1: number }, { 1: ['With a full charge', 0, 5] });
+}
 /** How high they fly, in tiles, and how long one takes to come out of the staff onto its way, in milliseconds. */
 const HIGH = 0.68, OUT = 90;
 const GARDEN = tuned('storm_staff', 'Magic bolt with life: the garden', { flowers: 3.2, tall: 0.5 }, { flowers: ['Flowers on each tile', 0, 10], tall: ['How tall', 0.1, 1.5] });
