@@ -48,6 +48,18 @@ export const cropFrom = (seed: ItemId): CropId | null => CROP_IDS.find(id => CRO
 /** The kinds of seeds in a bag that grow in a planter. */
 export const seedsIn = (bag: Readonly<Items>): ItemId[] => CROP_IDS.map(id => CROPS[id].seed).filter(seed => bag[seed]);
 
+/** What a sickle adds to a harvest, for whoever carries one: how often a crop with a single harvest stays and grows on, how often there is one more seed, and how many more fruits each plant gives. By hand such a plant is always used up. A better sickle, as a weapon too, goes to the end of this list with what makes it better. */
+export const SICKLES = {
+  harvest_sickle: { stays: 0.3, seed: 0.15, more: 1 },
+  whet_amber: { stays: 0.55, seed: 0.3, more: 2 },
+  whet_silver: { stays: 0.75, seed: 0.45, more: 3 },
+} as const satisfies { readonly [I in ItemId]?: { readonly stays: number; readonly seed: number; readonly more: number } };
+export type SickleId = keyof typeof SICKLES;
+/** The best that someone has. A whetstone is of no use without the sickle. */
+export const bestSickle = (bag: Readonly<Items>): SickleId | null => (bag.harvest_sickle ? (Object.keys(SICKLES) as SickleId[]).findLast(id => bag[id])! : null);
+/** A plant that stays has only its leaves left: it goes back to this stage. */
+export const CUT_TO = 1;
+
 /** The crops that also grow wild, by the kind of thing. Picking one gives `fruit`, and a seed the first time and then this often. It is back after a day. */
 export const WILD = { fruit: 2, seed: 0.25, back: ROUND_MS } as const;
 export const WILD_CROPS = {
