@@ -7,9 +7,10 @@ import { rightOf } from '../../../rules/clicks';
 import { SPIRIT } from '../../../rules/spirit';
 import { pieceOf, type Board, type Working } from '../../../rules/patchwork';
 import { abilityOf, type Fact } from '../board-text';
-import { lower, pricesOf, STATS, WHENS } from '../effect';
+import { lower, pricesOf, STATS, WHENS, type Price } from '../effect';
 import { stepsList, type Chain } from '../chain-text';
 import type { Gains, Stat } from '../gains';
+import { shiftOf } from '../item-effects';
 import { SLOT_COLORS, SLOT_ICONS } from '../kinds';
 import { picture } from '../pictures';
 import { rightKnown } from '../right-known';
@@ -36,8 +37,10 @@ function factText(f: Fact, was: Fact | undefined, moving: boolean): string {
 }
 /** Whether a patch only changes numbers, or only costs something. Both stand among the numbers. */
 const isNumber = (does: Working, to: number, from: number) => { const added = Object.values(does.cores).find(c => c.placed === to)?.added.filter(a => a.from === from) ?? []; return added.length > 0 && added.every(a => a.pays || a.change && !a.change.twice && !a.change.mends && !a.setBy && !a.element); };
-/** What the right click does and how long its cooldown is, with the newer kind of gear. */
-const rightText = (item: ItemId) => { const right = SPIRIT.on && rightKnown() ? rightOf(item) : null; return right ? `<p class="right"><span>${matchMedia('(pointer: coarse)').matches ? 'Special' : WHENS.right}</span>${pricesOf({ energy: right.costs, wait: right.wait, ...(!right.wait && { each: 'block' as const }) }).map(p => `<span>${p}</span>`).join('')}</p>` : ''; };
+/** A second line for what costs Energy: its button, the cost and how long the cooldown is. */
+const buttonText = (name: string, price: Price) => `<p class="right"><span>${name}</span>${pricesOf(price).map(p => `<span>${p}</span>`).join('')}</p>`;
+/** The right click of a main hand, with the newer kind of gear. */
+const rightText = (item: ItemId) => { const right = SPIRIT.on && rightKnown() ? rightOf(item) : null; return right ? buttonText(matchMedia('(pointer: coarse)').matches ? 'Special' : WHENS.right, { energy: right.costs, wait: right.wait, ...(!right.wait && { each: 'block' as const }) }) : ''; };
 const slotSign = (slot: WearSlot) => `<svg class="for" viewBox="0 0 48 48" style="background:${SLOT_COLORS[slot]}" role="img" aria-label="${slot}"><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${SLOT_ICONS[slot]}</g></svg>`;
 const fromOf = (all: Iterable<number | null>) => [...new Set(all)].filter(n => n !== null).join(' ');
 /** Pointing at its start lights up the whole chain, and at a step what does that. */
@@ -60,10 +63,11 @@ export const LOOK = { brief: false };
 /** before: as the board is now. after: as it would be, or the same. board and does: the one it would be. moving: they are to be compared. */
 export function sumCards(before: Gains, after: Gains, board: Board, does: Working, moving: boolean): string {
   const gear = after.gear.map(({ slot, item, from, facts }) => {
-    const core = does.cores[slot], was = before.gear.find(g => g.slot === slot && g.item === item);
+    // The numbers of a pendant with Energy are its own, and Shift has a line below with what it costs.
+    const shift = slot === 'pendant' ? shiftOf(item) : null, core = does.cores[slot], was = before.gear.find(g => g.slot === slot && g.item === item);
     const shown = facts.filter(f => RESULTS.includes(f.sort) || !after.stats.some(s => s.sort === (SAME[f.sort] ?? f.sort) && s.to === slot));
     return `<div class="worn" data-to="${from}" data-from="${fromOf(core?.added.map(a => a.from) ?? [])}"><i style="background:${SLOT_COLORS[slot]}">${picture(item, false, true)}</i><div><h3>${ITEMS[item].name}${core ? `<small>${core.used}/${core.links} patches</small>` : ''}</h3>
-      <p><span>${abilityOf(item)}</span>${shown.map(f => factText(f, was?.facts.find(b => b.sort === f.sort), moving && !!was)).join('')}</p>${rightText(item)}</div></div>`;
+      <p>${shift ? '' : `<span>${abilityOf(item)}</span>`}${shown.map(f => factText(f, was?.facts.find(b => b.sort === f.sort), moving && !!was)).join('')}</p>${shift ? buttonText(abilityOf(item), shift.price) : rightText(item)}</div></div>`;
   }).join('');
 
   const alone = (all: readonly Stat[]) => all.flatMap(s => (s.own ? [{ ...s, ...s.own }] : [])), now = alone(after.stats), then = alone(before.stats);
