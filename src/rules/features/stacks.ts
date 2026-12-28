@@ -8,7 +8,7 @@ import type { Element } from '../patchwork';
 import { SPIRIT } from '../spirit';
 import type { Player } from '../world';
 import { buildOf } from './build';
-import { enemiesNear, foesIn, harm, impsIn, isDown, KILLED, STRUCK, stun, type Foe, type Struck } from './combat';
+import { enemiesNear, foesIn, harm, impsIn, isDown, STRUCK, stun, type Foe, type Struck } from './combat';
 import type { Feature } from './feature';
 import { heal } from './healing';
 import type { Imp } from './imps';
@@ -83,8 +83,8 @@ const tiedTo = (adventure: Adventure, who: Enemy, reach: number): Enemy[] => [..
 export function soak(adventure: Adventure, player: Player, elements: readonly Element[], hits: readonly { who: Enemy; damage: number }[]) {
   if (!elements.length) return;
   const { on } = worldOf(adventure), { now } = adventure, bends = bendsOf(adventure, player), lit: { at: Mark; reach: number; many: number }[] = [], struck = new Set(hits.map(h => h.who));
-  // Whoever they turn away from isn't hit in a row any more.
-  for (const [who, all] of on) if (!struck.has(who)) for (const s of all.values()) if (s.by === player) s.row = 0;
+  // Whoever they turn away from isn't hit in a row any more. Only for these elements, so that a Fireball doesn't end a hunt.
+  for (const [who, all] of on) if (!struck.has(who)) for (const element of elements) { const s = all.get(element); if (s?.by === player) s.row = 0; }
   for (const { who, damage } of hits) {
     if (isGone(adventure, who)) continue;
     const all = on.get(who) ?? on.set(who, new Map()).get(who)!;
@@ -128,7 +128,6 @@ STRUCK.push((adventure, struck) => {
   const all = swings.get(adventure) ?? swings.set(adventure, new Map()).get(adventure)!, mine = all.get(struck.player);
   if (mine) mine.push(struck); else all.set(struck.player, [struck]);
 });
-KILLED.push((adventure, _player, imp) => { worldOf(adventure).on.delete(imp); });
 
 export const stacks: Feature = {
   gear: true,
@@ -145,6 +144,7 @@ export const stacks: Feature = {
         if (ties) s.tied = tiedTo(adventure, who, ties.reach).length ? s.tied + 0.05 : 0;
         if (burns && now >= s.bite) { s.bite = now + BITE; hurt(adventure, s.by, who, s.power * burns.part * s.many * BITE / 1000); }
       }
+      // Stacks of whoever fell stay until here, so that what a defeat sets off can still ask for them.
       const gone = isGone(adventure, who);
       if ('kind' in who) who.slowed = gone || !all.size ? 1 : Math.max(SLOWEST, slow);
       if (gone || !all.size) world.on.delete(who);

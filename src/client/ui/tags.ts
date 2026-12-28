@@ -1,6 +1,7 @@
 // The tags of the patchwork in words: what they are called, and what 2, 4 and 8 of one bring. The numbers are BONUS in rules/patchwork.ts.
 import { LIGHTNING } from '../../rules/features/elements';
 import { BONUS, TAG_STEPS, type Tag } from '../../rules/patchwork';
+import { SPIRIT } from '../../rules/spirit';
 import { percent, seconds } from './stats';
 
 export const TAG_NAMES: Record<Tag, string> = { fire: 'Fire', lightning: 'Lightning', life: 'Life', wind: 'Wind', shadow: 'Shadow', radiance: 'Radiance' };
@@ -10,8 +11,8 @@ const tenth = (n: number) => Math.round(n * 10) / 10;
 export const bonusText = (tag: Tag, step: (typeof TAG_STEPS)[number], much = 1): string => {
   const { fire, lightning, life, wind, shadow, radiance } = BONUS, n = (value: number) => tenth(value * much), part = (value: number) => percent(value * much);
   switch (`${tag} ${step}` as const) {
-    case 'fire 2': return `Hits of your main hand Burn for ${part(fire.burns)} more damage.`;
-    case 'fire 4': return `Burning enemies burst when they are defeated: ${n(fire.bursts.damage)} damage within ${fire.bursts.reach} tiles, and it sets others on fire.`;
+    case 'fire 2': return SPIRIT.on ? `Burn does ${part(fire.hotter)} more damage.` : `Hits of your main hand Burn for ${part(fire.burns)} more damage.`;
+    case 'fire 4': return `Burning enemies burst when they are defeated: ${n(fire.bursts.damage)} damage within ${fire.bursts.reach} tiles, and it ${SPIRIT.on ? 'puts Burn on them' : 'sets others on fire'}.`;
     case 'fire 8': return `Every swing that hits erupts in flames: ${part(fire.erupts.part)} of its damage to all enemies within ${fire.erupts.reach} tiles.`;
     case 'lightning 2': return `+${part(lightning.quicker)} Speed for all your gear.`;
     case 'lightning 4': return `Every ${lightning.bolt.hits}th hit of your main hand calls down a bolt: ${n(lightning.bolt.damage)} damage, and ${n(lightning.bolt.damage * LIGHTNING.part)} to ${LIGHTNING.jumps} more enemies.`;

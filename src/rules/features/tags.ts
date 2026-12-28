@@ -4,6 +4,7 @@
 import type { Adventure } from '../adventure';
 import { round } from '../numbers';
 import { BONUS, stepOf, type Tag } from '../patchwork';
+import { SPIRIT } from '../spirit';
 import type { Player } from '../world';
 import { showSweep } from './buckle';
 import { buildOf, type Element } from './build';
@@ -13,7 +14,7 @@ import type { Feature } from './feature';
 import { glowOf } from './glow';
 import { GIVEN, heal } from './healing';
 import type { Imp } from './imps';
-import { stacksOn } from './stacks';
+import { soak, stacksOn } from './stacks';
 
 /** fights: until when they are in a fight. given: health since the last flowers. */
 interface Mine { blows: Struck[]; hits: number; fights: number; given: number; storm: number; garden: number }
@@ -43,7 +44,11 @@ KILLED.push((adventure, player, imp) => {
   const much = power(adventure, player, 'fire', 4), { x, z } = imp, { damage, reach } = BONUS.fire.bursts;
   if (!much || !(isBurning(adventure, imp) || stacksOn(adventure, imp, 'fire'))) return;
   // A moment later, so that a whole crowd goes up one after another.
-  worldOf(adventure).later.push({ at: adventure.now + 120, run: () => { ignite(adventure, player, burst(adventure, player, { x, z }, reach, damage * much, 'fire').map(who => ({ who, damage: damage / 2 * much }))); } });
+  worldOf(adventure).later.push({ at: adventure.now + 120, run: () => {
+    const lit = burst(adventure, player, { x, z }, reach, damage * much, 'fire');
+    if (SPIRIT.on) soak(adventure, player, ['fire'], lit.map(who => ({ who, damage: damage * much })));
+    else ignite(adventure, player, lit.map(who => ({ who, damage: damage / 2 * much })));
+  } });
 });
 GIVEN.push((adventure, player, much) => {
   const strong = power(adventure, player, 'life', 4), { health, damage, reach } = BONUS.life.blooms;
@@ -60,7 +65,8 @@ function swung(adventure: Adventure, player: Player, mine: Mine, hit: readonly S
   const burns = power(adventure, player, 'fire', 2), erupts = power(adventure, player, 'fire', 8), bolts = power(adventure, player, 'lightning', 4), [first] = hit, { bolt } = BONUS.lightning;
   mine.fights = adventure.now + BONUS.fight;
   if (erupts) { const { part, reach } = BONUS.fire.erupts, { who, damage } = first!; burst(adventure, player, who, reach, damage * part * erupts, 'fire'); }
-  if (burns) ignite(adventure, player, hit.map(({ who, damage }) => ({ who, damage: damage * BONUS.fire.burns * burns })), !!erupts);
+  // With elements as stacks there is only one Burn, and this bonus makes it stronger: see tagBends in elementals.ts.
+  if (burns && !SPIRIT.on) ignite(adventure, player, hit.map(({ who, damage }) => ({ who, damage: damage * BONUS.fire.burns * burns })), !!erupts);
   if (bolts && ++mine.hits % bolt.hits === 0) callBolt(adventure, player, first!.who, bolt.damage * bolts, true);
 }
 

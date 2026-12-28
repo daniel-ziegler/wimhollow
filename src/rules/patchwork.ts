@@ -28,7 +28,8 @@ export type Tag = (typeof TAG_IDS)[number];
 export const TAG_STEPS = [2, 4, 8] as const;
 /** How the bonuses are in numbers. features/tags.ts does them, but for `quicker` and `steals`, which work() adds. Distances in tiles, times in milliseconds. */
 export const BONUS = {
-  fire: { burns: 0.1, bursts: { damage: 12, reach: 2.2 }, erupts: { part: 0.5, reach: 2 } },
+  /** hotter: with elements as stacks (SPIRIT), the first bonus makes Burn so much stronger, instead of a small burn of its own. */
+  fire: { burns: 0.1, hotter: 0.3, bursts: { damage: 12, reach: 2.2 }, erupts: { part: 0.5, reach: 2 } },
   lightning: { quicker: 0.1, bolt: { hits: 4, damage: 12 }, storm: { every: 900, damage: 9, reach: 6 } },
   /** What these change about their element's stacks, see Bend in elementals.ts. */
   wind: { mixes: 0.25, stacks: 2, more: 0.75 }, shadow: { stronger: 0.25, stacks: 2, more: 0.6 }, radiance: { further: 0.2, stacks: 2, more: 0.6 },
