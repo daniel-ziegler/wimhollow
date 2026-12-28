@@ -72,10 +72,11 @@ function posed(weapon: WeaponName, twist: number, elev: number, far: number, { e
   const give = Math.min(0.4, Math.max(-0.35, weight * way.squash * (0.75 * effort + 0.45 * strains + gathers) - way.pops * k));
   // The bow stays where it aims while the body goes down behind it.
   const lifts = ((stance[2] - 0.8) + 21 * give) / (9.1 * far);
+  const aims = holding(twist, elev + lifts + 0.012 * shakes, far + way.whips * k - 0.12 * gathers);
   return {
     stance,
     more: { ...still, give, z: -way.kicks * k - 1.1 * weight * way.leans * 8 * effort, x: 0.12 * shakes, head: [0, 0.1 * weight * (effort * 0.6 + strains) + 0.2 * gathers - 0.16 * k, 0.07 * weight * effort] },
-    blade: { ...holding(twist, elev + lifts + 0.012 * shakes, far + way.whips * k - 0.12 * gathers), fingers: 1, elbow: [0, 0.35] },
+    blade: { ...aims, wrist: aims.wrist - lifts, fingers: 1, elbow: [0, 0.35] },
   };
 }
 export function wayDrawing(weapon: WeaponName, move: number, ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade; more: More } {

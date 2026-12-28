@@ -1,24 +1,20 @@
 // What a board comes to, in words and numbers. For each piece that people wear: its numbers ("7.2, 7.2, 19.4 damage", with everything attached), and what every attached patch does to it
 // ("heals you and friends within 2 tiles for 8 on use"). What the words mean is in docs/guide/gear.md, "The words for patches".
-import { buildFrom, type Build, type Element, type SlotBuild } from '../../rules/features/build';
-import { BORROW } from '../../rules/features/buckle';
+import { buildFrom, type SlotBuild } from '../../rules/features/build';
 import { rightWait } from '../../rules/clicks';
-import { aloneWait, MOMENT } from '../../rules/features/between';
-import { isWeapon, SHELTER } from '../../rules/features/combat';
-import { FIRE, grows, LIFE, LIGHTNING, TWICE } from '../../rules/features/elements';
+import { SHELTER } from '../../rules/features/combat';
+import { LIGHTNING } from '../../rules/features/elements';
 import { givesOf } from '../../rules/features/shield';
-import { FINALE, finalePower } from '../../rules/features/finale';
 import { KEEN } from '../../rules/features/keen';
-import { BALM, mendsWith, staffOf } from '../../rules/features/healing';
-import { energyIn, isShield, itemInfo, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
+import { energyIn, isShield, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { ENERGIES, ENERGY_PATCHES, holdsOf, RELEASES } from '../../rules/spirit';
 import { KIND_NAMES, nameOfKind, whereIn } from './kind-text';
-import { isDry, cellsOf, pieceOf, PIECES, type Sewn, PRICE, WAYS, work, wornIn, wornOn, type Added, type Board, type Placed, type Working } from '../../rules/patchwork';
-import { LAST, lentBy, numbersOf, plain } from './numbers';
-import { rightKnown } from './right-known';
+import { isDry, cellsOf, pieceOf, PIECES, type Sewn, WAYS, work, wornIn, wornOn, type Board, type Placed, type Working } from '../../rules/patchwork';
+import { numbersOf, plain } from './numbers';
+import { linesOf, plainOf, STATS, type Effect } from './effect';
+import { attachedEffects, bothOf } from './effects';
 import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
-import { elementShort } from './element-text';
 import { SPIRIT } from '../../rules/spirit';
 import { TAG_NAMES } from './tags';
 
@@ -50,7 +46,7 @@ function factsOf(piece: SlotBuild): Fact[] {
   if (piece.finales) add('finales', `+${piece.finales}`, '', piece.finales > 1 ? 'hits at the end of the combo' : 'hit at the end of the combo');
   if (piece.opens) add('opens', 'finisher', '', 'as the first hit out of a dash');
   if (piece.mirrors) add('mirrors', part(piece.mirrors), '', 'damage from a ghost beside you');
-  if (piece.brims) add('brims', signed(piece.brims), '', `${bothOf(piece)} at ${part(ENERGY_PATCHES.plenty)} energy or more`);
+  if (piece.brims) add('brims', signed(piece.brims), '', `${STATS[bothOf(piece)]} at ${part(ENERGY_PATCHES.plenty)} energy or more`);
   if (piece.drinks) add('drinks', `+${tenth(piece.drinks)}`, '', 'energy for a dash through an enemy');
   if (piece.finishes) add('finishes', `+${part(piece.finishes)}`, '', `damage below ${part(KEEN.low)} health`);
   if (isShield(piece.item)) { const { health, armor } = givesOf(piece.item); add('health', `+${health}`, `+${health}`, 'health'); add('armor', `+${armor}`, `+${armor}`, 'Armor'); }
@@ -58,92 +54,17 @@ function factsOf(piece: SlotBuild): Fact[] {
   return facts;
 }
 
-/** What a pendant does to the piece it is attached to. Its damage and healing are among the piece's numbers already, so this says how much of them is the pendant's. */
-function elementOn(piece: SlotBuild, element: Element): string {
-  const { item } = piece, n = numbersOf(piece), grown = grows(piece.efficacy), friend = `heals you and a friend for ${grown} over ${seconds(grown * LIFE.every)}`, whole = 'a Perfect Block also', jump = (much: number | undefined) => `jumps on to ${LIGHTNING.jumps} more enemies for ${much}`;
-  const last = element !== 'fire' && element !== 'lightning' ? '' : `${staffOf(item) ? 'the last pulse' : 'the last hit'} does ${tenth(LAST[element] * piece.efficacy)} more to the nearest enemy`, steals = `heals you${item === 'harvest_sickle' ? ' and a friend' : ''} for ${part(LIFE.steal.part)} of all its damage, up to ${tenth(LIFE.steal.most * piece.efficacy)} a second`;
-  if (mendsWith(piece)) return `: heals ${item === 'bloom_staff' ? 'the friend you aim at' : item === 'cloud_staff' ? 'every friend its light meets' : 'you and a friend with the last hit'}. ${staffOf(item) ? `The last pulse heals ${grown} more over ${seconds(grown * LIFE.every)}. ` : ''}On an enemy, it ${steals}`;
-  if (item === 'acorn_shield') return `: ${whole} ${element === 'life' ? friend : element === 'fire' ? `burns, for ${tenth(n.deals![0]! - numbersOf({ ...piece, elements: [], element: null }).deals![0]!)} of its damage` : `sends out lightning, which ${jump(n.jumps![0])}`}`;
-  if (item === 'leather_boots') return `leaves a trail that does ${n.deals![0]} damage`;
-  if (item === 'clover_boots') return `ends in a burst that does ${n.deals![0]} damage${element === 'fire' ? ', burning included' : element === 'lightning' ? ` and ${jump(n.jumps![0])}` : `. If it hits, it ${friend}`}`;
-  if (wornIn(item) === 'offhand') return element === 'fire' ? `: burns for ${part(FIRE.part)} more damage` : element === 'lightning' ? `: jumps on to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} of the damage` : `: ${friend} if it hits`;
-  if (element === 'fire') return `: burns for ${part(FIRE.part)} more damage. ${last[0]!.toUpperCase()}${last.slice(1)}`;
-  if (element === 'lightning') return `: jumps on to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} of the damage. ${last[0]!.toUpperCase()}${last.slice(1)}, and stuns`;
-  return `: steals life. It ${steals}`;
-}
-/** The small move that a Buckle adds, with its numbers. other: the piece that lends it. to: whose move ends with it. */
-function lentText(other: SlotBuild, to: WearSlot, onto: ItemId): string {
-  const { deals, jumps, heals, grows } = lentBy(other), name = ITEMS[other.item].name, often = `once every ${seconds(BORROW)}`;
-  if (wornIn(other.item) === 'boots') return `${to === 'weapon' ? 'ends with a leap at an enemy' : 'makes your dash ready again'}, ${often}, from the ${name}`;
-  const throws = other.item === 'silver_knives' && to === 'weapon', flies = throws ? 'ends by throwing a free knife' : onto === 'silver_knives' ? `also strikes with the ${name} where it hits` : null, does = [...(deals ? [`does ${deals[0]} damage${jumps ? ` and jumps on for ${jumps[0]}` : ''}`] : []), ...(heals ? [`heals you and a friend for ${heals[0]}`] : []), ...(grows ? [`heals you and a friend for ${grows}${heals ? ' more' : ''} if it hits`] : [])];
-  return `${flies ?? `ends with a small move of the ${name}`}, ${often}. It ${does.join(' and ')}${throws ? ' and sticks' : ''}`;
-}
-const soonerText = (item: ItemId, much: number) => seconds(Math.min(MOMENT.sooner * much, (aloneWait(item) ?? Infinity) / 2));
-/** What a triggered patch gives this piece. What triggers it is never said, because its green arrow shows that. named: with the piece's name, for where that isn't there already. */
-export function triggered({ does, much = 1 }: Pick<Added, 'does' | 'much'>, item: ItemId, both: string, named = false): string {
-  const gives = pieceOf(does)!.sewn, what = gives && 'moment' in gives ? gives.moment : null, name = named ? ` ${ITEMS[item].name}` : '', next = `next${name} ${isWeapon(item) ? 'Combo' : 'use'}`;
-  return what === 'sooner' ? item === 'silver_knives' ? `one extra${name} throw, once some knives are gone. That knife doesn’t stick` : `${isWeapon(item) && rightKnown() ? `right click${named ? ` of the ${ITEMS[item].name}` : ''} ready` : named ? `${ITEMS[item].name} ready` : 'ready'} ${soonerText(item, much)} sooner` : what === 'mends' ? `${isWeapon(item) ? `next${name} hit` : next} also heals you and friends within ${BALM.reach} tiles for ${tenth(BALM.heals * much)}` : `+${part((MOMENT.stronger - 1) * much)} ${both} with the ${next}`;
-}
-/** The pendant on a main hand, in a few words. Null where the usual text is short already. */
-function briefElement({ item, efficacy }: SlotBuild, element: Element): string | null {
-  if (!isWeapon(item) || (staffOf(item) && element === 'life')) return null;
-  if (element === 'fire') return `: burns for +${part(FIRE.part)} damage, last hit +${tenth(LAST.fire * efficacy)}`;
-  if (element === 'lightning') return `: jumps to ${LIGHTNING.jumps} more enemies for ${part(LIGHTNING.part)} damage, last hit +${tenth(LAST.lightning * efficacy)} and stuns`;
-  return `: heals you for ${part(LIFE.steal.part)} of its damage`;
-}
 export const NAMES: Readonly<Record<string, string>> = { health: 'Your health', armor: 'Armor', damage: 'Damage', jumps: 'Lightning jumps', healing: 'Healing', wait: 'Cooldown', speed: 'Speed', range: 'Range', efficacy: 'Efficacy', grudge: 'Grudge', steals: 'Life Steal', crits: 'Critical Hits', finales: 'Extra finishers', opens: 'Hit out of a dash', mirrors: 'Ghost beside you', energy: 'Energy', gains: 'Each second in a fight', bleeds: 'Health for energy', brims: `With ${part(ENERGY_PATCHES.plenty)} energy`, drinks: 'Dash through an enemy', finishes: `Below ${part(KEEN.low)} health` };
 /** The numbers of a worn piece, from what it has by itself to what it has now. */
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort]}</dt><dd>${f.changed ? `${f.was ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');
-/** Whether more strength means damage, healing or both for this piece. */
-export function bothOf(piece: SlotBuild): string {
-  const { deals, heals = [], grows = 0 } = numbersOf(piece);
-  return heals.reduce((a, b) => a + b, 0) <= grows ? 'damage' : deals ? 'damage and healing' : 'healing';
-}
-/** What one patch does to this piece. It goes on after the ability's name: "Dash (Space)" and "heals you …", or ": +20% damage". */
-function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string {
-  // Health that a pendant gives bit by bit is always the same much, so nothing raises it. Stolen life goes along with the damage.
-  const { item, element } = piece, { change = {}, joins } = added, said: string[] = [], both = bothOf(piece);
-  if (added.element) { const { turns } = pieceOf(added.does)!; return SPIRIT.on || !['fire', 'lightning', 'life'].includes(turns!) ? elementShort(turns!) : briefElement(piece, turns!) || elementOn(piece, turns!); }
-  if (added.braids) return ': has two elements';
-  if (added.pays) return `: ${isWeapon(item) ? `${signed(PRICE.stronger)} ${both}` : `${signed(PRICE.wait - 1)} cooldown`}`;
-  if (added.uses) return `: used for free on trigger${(added.much ?? 1) > 1 ? `, at ${part(added.much!)} strength` : ''}`;
-  if (added.sets || added.starts) return ': triggers it';
-  if (added.setBy) return `: ${triggered(added, item, both)}`;
-  if (joins) return lentText(slots[joins]!, wornIn(item)!, item);
-  if (change.mends) return `heals you and friends within ${BALM.reach} tiles for ${BALM.heals} ${isWeapon(item) ? `on hit, once every ${seconds(BALM.wait)}` : isShield(item) ? 'on a Perfect Block' : 'on use'}`;
-  if (change.twice) {
-    if (isWeapon(item) || wornIn(item) === 'offhand') return `: ×${1 + TWICE.part} ${both}`;
-    return itemInfo(item).dash ? 'can be used twice in a row' : 'throws a second time, at half strength';
-  }
-  // Boots without a pendant have only their speed.
-  const all = wornIn(item) !== 'boots' || element;
-  if (change.efficacy && all) said.push(`${signed(change.efficacy)} Efficacy`);
-  if (change.stronger && all) said.push(`${signed(change.stronger)} ${both}`);
-  if (change.quicker) said.push(`${signed(change.quicker)} ${energyIn(item) ? 'energy each second' : 'speed'}`);
-  if (change.bigger && all) said.push(`${signed(change.bigger)} range`);
-  if (change.steals) said.push(`+${part(change.steals)} Life Steal`);
-  if (change.crits) said.push(`${part(change.crits)} chance of a Critical Hit`);
-  if (change.finales) said.push(`one more hit after the last, with ${signed(finalePower(1, change.grander) - 1)} ${both} and ${signed(FINALE.reach - 1)} range`);
-  if (change.opens) said.push('the first hit out of a dash is the last hit of the combo');
-  if (change.mirrors) said.push(`a ghost beside you strikes the same way for ${part(change.mirrors)} of the damage`);
-  if (change.holds) said.push(`holds ${signed(change.holds)} energy`);
-  if (change.bleeds) said.push('your patches take health when your energy runs out');
-  if (change.brims) said.push(`${signed(change.brims)} ${both} while you have at least ${part(ENERGY_PATCHES.plenty)} of your energy`);
-  if (change.drinks) said.push(`through an enemy, it gives you ${tenth(change.drinks)} energy`);
-  if (change.drums) said.push(energyIn(item) === 'blue' ? `a Surge also hits everyone around you for ${Math.round(ENERGY_PATCHES.ring.damage * change.drums)} damage` : `a Rush goes on ${tenth(ENERGY_PATCHES.longer * change.drums / 1000)} s longer for each enemy you knock out in it`);
-  if (change.finishes) said.push(`+${part(change.finishes)} damage to enemies below ${part(KEEN.low)} health`);
-  if (change.grudge && all) said.push(`${signed(change.grudge)} Grudge`);
-  return `: ${said.join(', ')}`;
-}
-
-/** One patch on one piece. from, to: their places in board.pieces. text: a whole sentence without its full stop. after: only what comes after the ability's name. */
-export interface Attached { from: number; to: number; patch: ItemId; item: ItemId; text: string; after: string; /** What it is for this piece. */ tone: Tone; /** `after` without its capital. */ bare: string; /** For a patch that something triggers: what that brings, with the piece's name. */ onTrigger?: string; /** Only the patch says so, because a chain is told on what starts it (chain-text.ts), not on the gear that it uses. */ quiet?: true }
+/** One patch on one piece. from, to: their places in board.pieces. effects: what it does there, as data. text: that in plain words, with the name of the piece. bare: as HTML, without the name. */
+export interface Attached { from: number; to: number; patch: ItemId; item: ItemId; effects: Effect[]; text: string; bare: string; /** What it is for this piece. */ tone: Tone; /** Something has to set it off first. */ onTrigger?: true; /** Only the patch says so, because a chain is told on what starts it (chain-text.ts), not on the gear that it uses. */ quiet?: true }
 /** Everything that is attached to something. */
 export function attachedOn(board: Board, does: Working = work(board)): Attached[] {
   const { slots } = buildFrom(board, wornOn(board));
   return WEAR_SLOTS.flatMap(slot => {
     const core = does.cores[slot];
-    return core ? core.added.map(added => { const text = addedTo(slots[slot]!, added, slots), bare = text.replace(/^: /, ''); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, text: `${abilityOf(core.item)}${text.startsWith(':') ? '' : ' '}${text}`, after: bare[0]!.toUpperCase() + bare.slice(1), tone: added.pays ? 'pays' : added.sets || added.starts ? 'sets' : 'gains', bare, ...(added.setBy && { onTrigger: triggered(added, core.item, bothOf(slots[slot]!), true) }), ...((added.uses || added.starts || added.setBy === 'patch') && { quiet: true as const }) }; }) : [];
+    return core ? core.added.map((added): Attached => { const effects = attachedEffects(slots[slot]!, added, slots), bare = linesOf(effects).map(l => l.html).join(', '); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, effects, bare, text: `${ITEMS[core.item].name}: ${plainOf(bare)}`, tone: added.pays ? 'pays' : added.sets || added.starts ? 'sets' : 'gains', ...(added.setBy && { onTrigger: true as const }), ...((added.uses || added.starts || added.setBy === 'patch') && { quiet: true as const }) }; }) : [];
   });
 }
 /** What a patch gives Efficacy to or turns into an element, other than gear, a line for each kind of patch. */
@@ -172,7 +93,7 @@ export function shoneOn(board: Board, id: number, does: Working): string | null 
   const much = does.much.get(id), from = does.shines.filter(s => s.to === id), placed = board.pieces[id]!;
   if (!much || !from.length) return null;
   const givers = new Set(from.map(s => board.pieces[s.from]!)), less: Board = { ...board, pieces: board.pieces.filter(p => !givers.has(p)) }, at = less.pieces.indexOf(placed);
-  const lines = (b: Board, i: number) => [...new Set(attachedOn(b).filter(a => a.from === i && a.tone === 'gains').map(a => a.onTrigger ?? a.bare))], now = lines(board, id), was = lines(less, at).filter(l => !now.includes(l));
+  const lines = (b: Board, i: number) => [...new Set(attachedOn(b).filter(a => a.from === i && a.tone === 'gains').map(a => a.bare))], now = lines(board, id), was = lines(less, at).filter(l => !now.includes(l));
   return `${signed(much - 1)} Efficacy from the ${from.map(s => ITEMS[board.pieces[s.from]!.item].name).filter((n, i, all) => all.indexOf(n) === i).join(' and the ')}.${was.length ? ` Without it: ${was.join(', ')}.` : ''}`;
 }
 /** What the patch behind a Raindrop does between pieces, if anything. */

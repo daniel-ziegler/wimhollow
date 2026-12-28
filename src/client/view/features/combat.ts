@@ -167,6 +167,8 @@ const LEAN = { push: 12.5, stiff: 250, slows: 19, squash: 0.45 };
 /** How hard each weapon tips them. */
 const DRIVES: Record<Kin, number> = { fists: 0.7, thorn_sword: 1, greatsword: 1.3, harvest_sickle: 0.9, acorn_maul: 1.2, bloom_staff: 0, willow_bow: 0, edelweiss_spear: 1.1, acorn_shield: 1.15 };
 const UPRIGHT = { wide: 1, tall: 1, hop: 0 };
+/** When several enemies come at once, those further away than this many tiles wait for the next picture once so many milliseconds are spent. */
+const CLOSE = 6, NEW_MS = 4;
 class Foe {
   readonly group = new THREE.Group();
   private readonly sting: Sting | null; private readonly worn: Worn | null;
@@ -559,9 +561,9 @@ const unwound = (blade: Blade, to: Blade, onward = false): Blade => {
 const CASTING: Stance = [0.25, 0.1, 1, 0.6, 0, 0, 0.55, 0.1], CASTING_BLADE: Blade = { yaw: 0.05, elev: 0.1, wrist: 0.85, roll: 0, far: 1.1 };
 /** The Wooden Staff's right click: its foot comes down on the ground at once, which sends out the blast, and they stay low for a moment as it goes. Each with its moment. */
 const PLANTS: readonly (readonly [ms: number, stance: Stance, blade: Blade])[] = [
-  [65, [0.2, 0.28, 5, 0.9, 0, 0, 0.9, 0.7, 0.4], { yaw: 0.2, elev: 1.5, wrist: 0, roll: 0, far: 1.15, hands: { yaw: 0.2, elev: -0.35 } }],
-  [120, [0.2, 0.3, 5.4, 1, 0, 0, 0.9, 0.7, 0.42], { yaw: 0.2, elev: 1.5, wrist: 0, roll: 0, far: 1.17, hands: { yaw: 0.2, elev: -0.38 } }],
-  [260, [0.2, 0.2, 3.8, 0.9, 0, 0, 0.9, 0.7, 0.3], { yaw: 0.2, elev: 1.5, wrist: 0, roll: 0, far: 1.12, hands: { yaw: 0.2, elev: -0.3 } }],
+  [65, [0.2, 0.28, 5, 0.9, 0, 0, 0.9, 0.7, 0.4], { yaw: 0.2, elev: 1.5, wrist: 0, roll: 0, far: 1.15, hands: { yaw: 0.2, elev: -0.35 }, slide: 0.17 }],
+  [120, [0.2, 0.3, 5.4, 1, 0, 0, 0.9, 0.7, 0.42], { yaw: 0.2, elev: 1.5, wrist: 0, roll: 0, far: 1.17, hands: { yaw: 0.2, elev: -0.38 }, slide: 0.17 }],
+  [260, [0.2, 0.2, 3.8, 0.9, 0, 0, 0.9, 0.7, 0.3], { yaw: 0.2, elev: 1.5, wrist: 0, roll: 0, far: 1.12, hands: { yaw: 0.2, elev: -0.3 }, slide: 0.17 }],
   [460, CASTING, CASTING_BLADE],
 ];
 function planting(ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
@@ -983,10 +985,16 @@ class CombatScene implements Scene {
     fight.frame(now, elapsedMs);
     for (const [id, foe] of this.foes) if (!fight.imps.has(id)) { this.group.remove(foe.group); foe.dispose(); this.foes.delete(id); }
     for (const h of fight.happened) if (h.t === 'hit') { const imp = fight.imps.get(h.imp); if (imp) this.foes.get(h.imp)?.struck(imp, h.dir, h.far ? 0 : acrossOf(h.weapon, fight.swings.get(h.by)?.move ?? 0), h.weapon); }
+    const until = performance.now() + NEW_MS, { you } = game, at = game.people.get(you)?.shown;
+    let made = 0;
+    // The nearest first, and the others in the next pictures. They come into sight a little later at most.
+    const far = (imp: SeenImp) => (at ? Math.hypot(imp.x - at.x, imp.z - at.z) : 0), waits = [...fight.imps.values()].filter(imp => !this.foes.has(imp.id)).sort((a, b) => far(a) - far(b));
+    for (const imp of waits) { if (made++ && far(imp) > CLOSE && performance.now() > until) break; const foe = new Foe(imp, game); this.foes.set(imp.id, foe); this.group.add(foe.group); }
     for (const imp of fight.imps.values()) {
       let foe = this.foes.get(imp.id);
       // The combat page changes how tiers and traits show while they stand there.
       if (foe && imp.rank && foe.shows !== waysText()) { this.group.remove(foe.group); foe.dispose(); foe = undefined; }
+      if (!foe && !this.foes.has(imp.id)) continue;
       if (!foe) { this.foes.set(imp.id, foe = new Foe(imp, this.game)); this.group.add(foe.group); }
       foe.frame(imp, now, seconds);
     }
@@ -1138,8 +1146,8 @@ class CombatScene implements Scene {
       if (whirl) hop += whirl.hop;
       const calm = kinOf(weapon) === 'willow_bow' || kinOf(weapon) === 'greatsword' || weapon === 'edelweiss_spear' || sword && isSword(weapon) ? person.drawn === 0 : (person.drawn === 0 || Math.abs(held.blade.yaw - CARRY.yaw) + Math.abs(held.blade.elev - CARRY.elev) < 0.05);
       person.pose = held.turn === null && !spin && held.lie < 0.01 && held.ready < 0.01 && (!sword || calm) && !held.more ? null : poseOf(stance, sword && person.drawn > 0 ? blade : null, spin ? (held.turn ?? shown.facing) + spin : held.turn, held.lie, hop, held.more);
-      // The spear never goes into the ground, also when a dash catches it in a stab.
-      const blow = weapon !== 'edelweiss_spear' && (busy || lingering && held.broke !== swing); held.strikes += (Number(blow) - held.strikes) * ease(blow ? 30 : held.broke === swing ? 90 : 9);
+      // The spear and the Wooden Staff never go into the ground, also when a dash catches the spear in a stab.
+      const blow = weapon !== 'edelweiss_spear' && weapon !== 'bloom_staff' && (busy || lingering && held.broke !== swing); held.strikes += (Number(blow) - held.strikes) * ease(blow ? 30 : held.broke === swing ? 90 : 9);
       if (person.pose) person.pose.strikes = held.strikes;
       if (person.pose && spin) person.pose.spin = spin;
       this.reel(person, now);

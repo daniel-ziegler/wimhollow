@@ -28,6 +28,8 @@ export interface ThingInfo {
 /** How each landmark looks, and how far from its middle it stops people. Saved by name, so never rename one. */
 export const LANDMARK_RADIUS = {
   tent: 0.95, fire: 0.5, stakes: 0.42, banner: 0.15, thistle: 0.3, thistles: 0.5, honeypot: 0.42, skep: 0.5, caps: 0.55, smallcaps: 0.35, whorl: 0, pinwheel: 0.2, bellflower: 0.25,
+  /** Old stones at the edge of a hard area, see features/borders.ts. */
+  watcher: 0.42, leaner: 0.42, stump: 0.4,
 } as const;
 export type LandmarkLook = keyof typeof LANDMARK_RADIUS;
 
@@ -66,6 +68,8 @@ export const THINGS = {
   canoe: { name: 'Canoe', radius: 0, state: { turn: 0, afloat: true, ridden: false }, use: s => (s.ridden ? null : s.afloat ? 'Get in' : 'Take') },
   /** The trader at the end of the river. It never leaves its place, see features/trader.ts. */
   trader: { name: 'Ondalo', radius: 0.68, state: {} },
+  /** The door to the ruined market. Once somebody has put a moon piece into it, it stays open. See features/market.ts. */
+  moon_door: { name: 'Moon door', radius: s => (s.open ? 0 : 1.35), state: { open: false } },
   wild_elderberry: { name: 'Moonlit elderberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_bell_oats: { name: 'Bell oats', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_crook_barley: { name: 'Crook barley', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },

@@ -1,0 +1,56 @@
+// Old stones with a faded red eye along the edge of every hard area, so that people see where one begins: a pair wherever a path leads in, and single ones between them.
+// The people who lived here once set them up. Which areas those are is in rules/hard-places.ts.
+import type { Adventure } from '../adventure';
+import { noise } from '../forest';
+import { hardGround } from '../hard-places';
+import type { LandmarkLook } from '../things';
+import type { Feature } from './feature';
+import { hidden } from './gathering';
+
+/** Raise it after a change here or to where an area lies: worlds that people play in then get their stones anew. Saved as a note. */
+const ROUND = 1, NOTE = 'borders:round';
+/** In tiles: how finely the edge is looked for, how far apart stones stand, how close to a path a pair stands, and how much further the next pair is. */
+const EDGE = { fine: 3, apart: 24, path: 1.2, pairs: 16 } as const;
+const LOOKS = ['watcher', 'leaner', 'stump'] as const satisfies readonly LandmarkLook[];
+const isBorder = (look: unknown) => LOOKS.some(l => l === look);
+interface Spot { readonly x: number; readonly z: number }
+
+/** Where stones belong on this land, with how each looks. */
+function plan(adventure: Adventure): (Spot & { look: LandmarkLook })[] {
+  const { land } = adventure, { size, wild } = land.map, { fine } = EDGE, many = Math.floor(size / fine), kind = (i: number, j: number) => hardGround(land, (i + 0.5) * fine, (j + 0.5) * fine);
+  const rows = Array.from({ length: many }, (_, j) => Array.from({ length: many }, (_, i) => kind(i, j))), edge: Spot[] = [];
+  for (let j = 0; j < many - 1; j++) for (let i = 0; i < many - 1; i++) {
+    const here = rows[j]![i]!;
+    // Only where open land meets one. Between two hard ones nobody needs them.
+    if ((here === null) !== (rows[j]![i + 1]! === null)) edge.push({ x: (i + 1) * fine, z: (j + 0.5) * fine });
+    if ((here === null) !== (rows[j + 1]![i]! === null)) edge.push({ x: (i + 0.5) * fine, z: (j + 1) * fine });
+  }
+  const others = [...adventure.things.values()].filter(t => t.kind !== 'pickup' && !t.kind.startsWith('wild_')), path = (x: number, z: number) => wild!.path(x, z);
+  const fits = ({ x, z }: Spot) => !land.beyond(x, z) && path(x, z) > 1.25 && wild!.shore(x, z) > 1.2 && land.isFree(x, z, 0.7) && !hidden(land, x, z) && others.every(t => Math.hypot(t.x - x, t.z - z) > 4);
+  const stones: (Spot & { look: LandmarkLook })[] = [], apart = (at: Spot, all: readonly Spot[], least: number) => all.every(o => Math.hypot(o.x - at.x, o.z - at.z) >= least);
+  // Both sides of every path that leads in.
+  const gates: Spot[] = [];
+  for (const at of edge) {
+    if (path(at.x, at.z) > EDGE.path || !apart(at, gates, EDGE.pairs)) continue;
+    const near = [2, 2.6, 3.2, 3.8, 4.4].flatMap(out => Array.from({ length: 16 }, (_, i) => ({ x: Math.round((at.x + Math.sin(i / 16 * Math.PI * 2) * out) * 100) / 100, z: Math.round((at.z + Math.cos(i / 16 * Math.PI * 2) * out) * 100) / 100 }))).filter(fits), one = near[0];
+    if (!one) continue;
+    const across = near.find(o => (o.x - at.x) * (one.x - at.x) + (o.z - at.z) * (one.z - at.z) < -2.5);
+    gates.push(at); stones.push({ ...one, look: 'watcher' }); if (across) stones.push({ ...across, look: 'leaner' });
+  }
+  // The rest at uneven distances, a little off the line.
+  for (const at of edge) {
+    const own = noise(at.x / 7, at.z / 7, 911), x = Math.round((at.x + (own - 0.5) * 3) * 100) / 100, z = Math.round((at.z + (noise(at.x / 7, at.z / 7, 912) - 0.5) * 3) * 100) / 100;
+    if (apart({ x, z }, stones, EDGE.apart * (0.75 + 0.5 * own)) && fits({ x, z })) stones.push({ x, z, look: LOOKS[Math.floor(own * 97) % LOOKS.length]! });
+  }
+  return stones;
+}
+
+export const borders: Feature = {
+  gear: true,
+  open(adventure) {
+    if (!adventure.land.map.places || !adventure.land.map.wild?.area || adventure.recall(NOTE) === ROUND) return;
+    for (const thing of [...adventure.thingsOf('landmark')]) if (isBorder(thing.state.look)) adventure.remove(thing);
+    for (const { x, z, look } of plan(adventure)) { adventure.clearGround(x, z); adventure.add('landmark', x, z, { look, turn: 0 }); }
+    adventure.remember(NOTE, ROUND);
+  },
+};
