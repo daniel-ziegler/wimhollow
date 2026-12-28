@@ -12,7 +12,6 @@ import { FAN, KNIVES } from '../../rules/features/offhands';
 import { BORROW } from '../../rules/features/buckle';
 import type { Build, SlotBuild } from '../../rules/features/build';
 import { CLOVER, TRAIL } from '../../rules/features/boots';
-import { AID_IDS, aidBy, aidFrom, type AidId } from '../../rules/helping';
 import { energyIn, isShield, wearOf, type ItemId, type WearSlot } from '../../rules/items';
 import { BONUS, CHAIN, KIND_IDS, pieceOf, PRICE, TAG_IDS, type Added, type Around, type Change, type Element, type Kind, type PieceInfo, type Tag, type Zone } from '../../rules/patchwork';
 import { ENERGY_PATCHES, GIVES, RELEASES, SPIRIT, type Energy } from '../../rules/spirit';
@@ -79,18 +78,15 @@ export function releaseEffects(energy: Energy): Effect[] {
 const ALL_TAGS = Object.fromEntries(TAG_IDS.map(tag => [tag, 0])) as Record<Tag, number>;
 const isKind = (of: Tag | Kind): of is Kind => (KIND_IDS as readonly string[]).includes(of);
 export const placeIn = ({ shape, size }: Zone): Place => (shape === 'line' ? 'line' : shape === 'circle' ? 'around' : shape === 'outline' ? 'ring' : { squares: size });
-/** A weapon for each way of helping, to say how much it usually is. */
-const AID_OF: Record<AidId, ItemId> = { guard: 'thorn_sword', strong: 'acorn_maul', quick: 'willow_bow' };
 /** Which gear a change is only for. Null for any. */
-const ONLY: { readonly [K in keyof Change]?: WearSlot } = { steals: 'weapon', crits: 'weapon', finishes: 'weapon', finales: 'weapon', opens: 'weapon', mirrors: 'weapon', giant: 'weapon', brims: 'weapon', friends: 'weapon', drinks: 'boots', holds: 'pendant', drums: 'pendant', bleeds: 'pendant', friends: 'weapon' };
+const ONLY: { readonly [K in keyof Change]?: WearSlot } = { steals: 'weapon', crits: 'weapon', finishes: 'weapon', finales: 'weapon', opens: 'weapon', mirrors: 'weapon', giant: 'weapon', brims: 'weapon', drinks: 'boots', holds: 'pendant', drums: 'pendant', bleeds: 'pendant', friends: 'weapon' };
 const onlyFor = (change: Change): WearSlot | null => (Object.keys(change) as (keyof Change)[]).map(key => ONLY[key]).find(slot => !!slot) ?? null;
 
 /** What a change does, to whatever `on` says: the gear at an arrow, or in an area. slot: the piece it is on, once that is known. */
 export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlot | null = onlyFor(change)): Effect[] {
-  const { efficacy, stronger, quicker, bigger, grudge, twice, mends, steals, crits, finishes, finales, grander = finales, opens, mirrors, holds, drums, drinks, brims, bleeds, friends, pricks, pricks, friends } = change, all: Effect[] = [];
+  const { efficacy, stronger, quicker, bigger, grudge, twice, mends, steals, crits, finishes, finales, grander = finales, opens, mirrors, holds, drums, drinks, brims, bleeds, pricks, friends } = change, all: Effect[] = [];
   const add = (does: Does, more: Partial<Effect> = {}) => { all.push({ ...on, does, ...(does.k === 'stat' && does.by < 0 && !['grudge', 'cooldown', 'taken'].includes(does.stat) && { bad: true as const }), ...more }); };
   if (efficacy) add(stat('efficacy', efficacy));
-  // What a weapon that helps friends pays is only its damage.
   // What a Helping Hand costs is only damage.
   if (stronger) add(stat(friends ? 'damage' : 'both', stronger));
   if (pricks) all.push({ does: stat('taken', pricks), to: 'you', bad: true });
@@ -108,8 +104,6 @@ export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlo
   if (drinks) add({ k: 'gain', much: drinks }, { when: 'dash_hit' });
   if (bleeds) add({ k: 'pays', health: ENERGY_PATCHES.health, least: ENERGY_PATCHES.spares });
   if (twice) { if (slot) add(slot === 'boots' ? stat('charge', 1, true) : stat('both', TWICE.part)); else add({ k: 'by', of: [['weapon', stat('both', TWICE.part)], ['boots', stat('charge', 1, true)]] }); }
-  // It is about you and not about the gear.
-  if (pricks) all.push({ does: stat('taken', pricks), to: 'you', bad: true });
   if (mends) add({ k: 'heal', much: BALM.heals }, { to: 'group', within: BALM.reach });
   if (drums) {
     const { ring, longer, longest } = ENERGY_PATCHES;
@@ -180,11 +174,6 @@ export function chainEffects({ does, spell }: NonNullable<PieceInfo['chain']>, p
   return [];
 }
 
-/** What friends get for a while from a weapon with a Helping Hand. A bow helps whoever its arrows pass, and all others with the last hit. */
-function aidEffect(item: ItemId, aid: AidId): Effect {
-  const { much, lasts, tiles } = aidBy(item, aid), bow = aid === 'quick' && item !== 'edelweiss_spear';
-  return { ...(!bow && { when: 'finisher' as const, within: tiles }), does: aid === 'guard' ? stat('taken', -much) : aid === 'strong' ? stat('damage', much) : stat('speed', much), to: 'friends', lasts };
-}
 /** Everything that a patch does, wherever it lies. rate: as in stateEffects. */
 export function patchEffects(item: ItemId, rate: number | null = null): Effect[] {
   const info = pieceOf(item);
@@ -200,7 +189,6 @@ export function patchEffects(item: ItemId, rate: number | null = null): Effect[]
   if (change) {
     const always = probe(), only = onlyFor(always), what: What = only ?? (always.efficacy ? 'any' : 'gear'), on: Partial<Effect> = { at, what };
     all.push(...(always.friends ? helpEffects(at) : changeEffects(always, on, only)));
-    if (always.friends) all.push({ at, what: 'healer', does: { k: 'mends' } }, ...AID_IDS.map((aid): Effect => { const { when: _, ...rest } = aidEffect(AID_OF[aid], aid); return { at, what: aid, ...rest }; }));
     // What grows with something around it: once with one of each, and nothing else.
     all.push(...changeEffects(probe({ charms: 1 }), on).filter(() => !Object.keys(always).some(key => always[key as keyof Change])).map((e): Effect => ({ ...e, per: 'touching' })).slice(0, hasSome(probe({ charms: 1 })) ? undefined : 0));
     if (hasSome(probe({ empty: 1 })) && !hasSome(always)) all.push(...changeEffects(probe({ empty: 1 }), on).map((e): Effect => ({ ...e, per: 'pocket' })));
@@ -291,6 +279,5 @@ export function attachedEffects(piece: SlotBuild, added: Added, slots: Build['sl
   if (added.joins) return lentEffects(slots[added.joins]!, piece);
   // Boots without an element have only their speed.
   const { efficacy, stronger, bigger, grudge, ...rest } = change, useful = slot !== 'boots' || elements.length ? change : rest;
-  if (change.friends) { const aid = aidFrom(item); return [aid ? aidEffect(item, aid) : { does: { k: 'mends' } }, ...changeEffects(change, {}, slot)]; }
   return [...(change.friends ? helpsWith(piece) : []), ...changeEffects(useful, {}, slot).map((e): Effect => ({ ...e, does: own(e.does) })), ...(change.friends ? [aloneEffect()] : [])];
 }

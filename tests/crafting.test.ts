@@ -162,7 +162,7 @@ describe('crafting', () => {
 
 describe('the costs in worlds with gear', () => {
   it('ask for a rarer drop only while it drops, each in one recipe, and never before the mountain', () => {
-    const takes = () => (Object.keys(RARE_NEEDS) as RecipeId[]).map(id => (needsFor(id, 1) as Record<string, number>)[RARE_NEEDS[id]!] ?? 0), rare = Object.values(RARE_NEEDS), all = [...Object.values(RARE_DROPS), ...Object.values(TROPHIES)];
+    const takes = () => (Object.keys(RARE_NEEDS) as RecipeId[]).map(id => (needsFor(id, 1) as Record<string, number>)[RARE_NEEDS[id]!] ?? 0), rare = Object.values(RARE_NEEDS), all = [...new Set([...Object.values(RARE_DROPS), ...Object.values(TROPHIES)])]; // Two kinds of enemies can drop the same.
     expect([...rare].sort()).toEqual([...all].sort());
     expect((Object.keys(RARE_NEEDS) as RecipeId[]).filter(id => ![...LATE, ...FROM_PARTS.dawnsilver!].includes(id) && !(id in PATCH_PARTS))).toEqual([]);
     const was = RARER.on;
