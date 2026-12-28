@@ -13,7 +13,6 @@ import { fourOf } from '../../makings/mix';
 import { Ribbon } from '../../pack/vine';
 import { tuned } from '../../tune';
 import { willowArrow } from '../gear/worn';
-import { Batch } from '../ink';
 import { tintOf } from '../wind/looks';
 import { LEAF } from '../wind/burst';
 import { airOf } from '../wind/wind';
@@ -29,9 +28,9 @@ const specialOf = (weapon: keyof typeof WEAPONS) => (WEAPONS[weapon] as { specia
 sliders('thorn_sword', 'Leap', { far: LEAP.far, stops: LEAP.stops }, { far: ['How far, in tiles', 0.5, 7], stops: ['Room to the enemy, in tiles', 0.4, 2] }, ({ far, stops }) => { Object.assign(LEAP, { far, stops }); });
 sliders('moonsliver', 'Thrown knife', { damage: specialOf('moonsliver').damage, range: specialOf('moonsliver').reach, each: KNIVES.each * 100, lies: KNIVES.lies / 1000 }, { damage: ['Damage', 0, 40], range: ['Range, in tiles', 2, 14], each: ['More damage for each knife, %', 0, 30], lies: ['How long it stays, s', 1, 20] },
   ({ damage, range, each, lies }) => { Object.assign(specialOf('moonsliver'), { damage, reach: range }); Object.assign(KNIVES, { each: each / 100, lies: lies * 1000 }); });
-sliders('acorn_maul', 'Hook', { wide: HOOK.wide, ahead: specialOf('acorn_maul').ahead, to: HOOK.to }, { wide: ['How wide it grabs, in tiles', 0.5, 5], ahead: ['How far ahead it hooks in', 0.5, 6], to: ['How far in front of you they end up', 0.5, 3] }, ({ wide, ahead, to }) => { Object.assign(HOOK, { wide, to }); specialOf('acorn_maul').ahead = ahead; });
-const RAINS = sliders('ramhorn_bow', 'Rain of arrows', { wide: RAIN.wide, damage: specialOf('ramhorn_bow').damage, hits: RAIN.hits, every: RAIN.every, falls: RAIN.falls, many: 9 }, {
-  wide: ['How wide, in tiles', 0.5, 5], damage: ['Damage of each hit', 0, 30], hits: ['How many hits', 1, 15], every: ['Time between two hits, ms', 100, 1000], falls: ['Until the first come down, ms', 100, 1500], many: ['Arrows for each hit', 2, 30],
+sliders('acorn_maul', 'Hook', { wide: HOOK.wide, ahead: specialOf('acorn_maul').ahead, to: HOOK.to }, { wide: ['How wide it grabs, in tiles', 0.5, 7], ahead: ['How far ahead it hooks in', 0.5, 6], to: ['How far in front of you they end up', 0.5, 3] }, ({ wide, ahead, to }) => { Object.assign(HOOK, { wide, to }); specialOf('acorn_maul').ahead = ahead; });
+const RAINS = sliders('ramhorn_bow', 'Rain of arrows', { wide: RAIN.wide, damage: specialOf('ramhorn_bow').damage, hits: RAIN.hits, every: RAIN.every, falls: RAIN.falls, many: 9, size: 0.85, clear: 0.7 }, {
+  wide: ['How wide, in tiles', 0.5, 5], damage: ['Damage of each hit', 0, 30], hits: ['How many hits', 1, 15], every: ['Time between two hits, ms', 100, 1000], falls: ['Until the first come down, ms', 100, 1500], many: ['Arrows for each hit', 2, 30], size: ['Size of an arrow, 1 is as when you shoot', 0.3, 2], clear: ['How solid an arrow is', 0.1, 1],
 }, ({ wide, damage, hits, every, falls }) => { Object.assign(RAIN, { wide, hits: Math.round(hits), every, falls }); specialOf('ramhorn_bow').damage = damage; });
 const PETAL = sliders('bloom_staff', 'Petals', { lasts: PETALS.lasts / 1000, near: PETALS.near, burst: specialOf('bloom_staff').damage, size: 1.6, out: 0.85, turns: 0.32 }, {
   lasts: ['How long they stay, s', 1, 30], near: ['Friends this close get them, in tiles', 0, 10], burst: ['Damage as they burst', 0, 40], size: ['Size', 0.4, 2.5], out: ['Distance from the body', 0.3, 1.2], turns: ['Turns in a second', 0, 2],
@@ -49,19 +48,27 @@ const PINK = [0xf48fae, 0xffc2d1, 0xfff0ee] as const, petalColors = (element: El
 const GRABS = 70, PULLS = 330, GOES = 170;
 /** In milliseconds: how long an arrow falls, stands in the ground, and takes to go. SKY: from how high, in tiles. LONG: how long one is. */
 const FALLS = 210, STANDS = 420, SHRINKS = 160, SKY = 7, LONG = 0.78;
+/** The light that an arrow draws behind it as it falls: how long, in tiles. */
+const TAIL = 1.5;
 const MANY = 6;
+/** Along y from 0 to 1: brightest at its foot, and nothing at its end. */
+function tail() {
+  const shape = new THREE.ConeGeometry(0.03, 1, 5, 1, true).translate(0, 0.5, 0), at = shape.getAttribute('position');
+  return shape.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: at.count }, (_, i) => [1, 1, 1, at.getY(i) > 0.5 ? 0 : 0.75]).flat(), 4));
+}
 
 interface Root { ribbon: Ribbon; at: number; from: THREE.Vector3; who: number | null; end: THREE.Vector3; bends: number }
 interface Drop { at: number; x: number; z: number; way: THREE.Vector3; look: Element | null; hit: boolean; rises: boolean }
 interface Worn { at: number; until: number; element: Element | null }
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), fight = fightOf(game), arrows = new Map<Element | null, Batch>(), roots: Root[] = [], worn = new Map<number, Worn>();
+  const group = new THREE.Group(), fight = fightOf(game), roots: Root[] = [], worn = new Map<number, Worn>();
   let drops: Drop[] = [];
   const petals = new THREE.InstancedMesh(LEAF, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 96), one = new THREE.Object3D(), tint = new THREE.Color();
   petals.setColorAt(0, tint); petals.frustumCulled = false; petals.count = 0; group.add(petals);
-  const arrowsOf = (look: Element | null) => { let batch = arrows.get(look); if (!batch) { batch = new Batch(look ? willowArrow(GLOWS[look]) : willowArrow(), !!look); arrows.set(look, batch); group.add(batch.group); } return batch; };
-  arrowsOf(null);
+  // The arrows of the rain are the bow's own, but see-through, and each falls with a line of light behind it.
+  const paint = (more: THREE.MeshBasicMaterialParameters = {}) => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, ...more }), many = <M extends THREE.Material>(shape: THREE.BufferGeometry, material: M) => { const mesh = new THREE.InstancedMesh(shape, material, 220); mesh.setColorAt(0, tint); mesh.frustumCulled = false; mesh.count = 0; group.add(mesh); return mesh; };
+  const arrows = many(willowArrow(), paint()), tails = many(tail(), paint({ depthWrite: false, side: THREE.DoubleSide }));
   const drop = (r: Root) => { group.remove(r.ribbon.mesh); r.ribbon.dispose(); };
   return {
     group, early: true,
@@ -112,17 +119,22 @@ function live(game: Game): Scene {
         // They shoot out along the ground and arch a little, and go back into the earth from the far end.
         r.ribbon.show(k => r.from.clone().lerp(end, k).addScaledVector(side, Math.sin(k * Math.PI) * Math.cos(k * 5)).addScaledVector(UP, Math.sin(k * Math.PI) * 0.22), 0, clamp(ms / GRABS) * (1 - gone), k => (imp ? 0.11 : 0.07) * (1 - k * 0.55) * (1 - gone * 0.5), EYE);
       }
-      const places = new Map<Element | null, THREE.Matrix4[]>([...arrows.keys()].map(k => [k, []])), turn = new THREE.Quaternion(), size = new THREE.Vector3(), at = new THREE.Vector3();
+      let shot = 0; const place = new THREE.Matrix4(), turn = new THREE.Quaternion(), size = new THREE.Vector3(), at = new THREE.Vector3();
       drops = drops.filter(d => now < d.at + (d.rises ? 260 : FALLS + STANDS + SHRINKS));
       for (const d of drops) {
         const ms = now - d.at; if (ms < 0) continue;
         if (d.rises) at.set(d.x, 1.1, d.z).addScaledVector(d.way, ms * 0.036); else at.set(d.x, -0.12, d.z).addScaledVector(d.way, -SKY * (1 - clamp(ms / FALLS)));
         if (!d.hit && ms >= FALLS) { d.hit = true; if (Math.random() < 0.35) airOf(game).ring({ x: d.x, z: d.z, far: 0.42, from: 0.1, at: now, ends: now + 130, tint: tintOf('ramhorn_bow', d.look) }); if (Math.random() < 0.5) fight.note({ t: 'bow', does: 'stick', by: 0, x: d.x, z: d.z, dir: 0, n: 1 }); }
-        const shiver = ms > FALLS ? Math.sin(ms / 14) * 0.16 * Math.exp(-(ms - FALLS) / 90) : 0, left = d.rises ? 1 : 1 - clamp((ms - FALLS - STANDS) / SHRINKS), big = 1.25, way = d.way.clone().add(new THREE.Vector3(shiver, 0, shiver)).normalize();
-        let list = places.get(d.look); if (!list) { arrowsOf(d.look); places.set(d.look, list = []); }
-        list.push(new THREE.Matrix4().compose(at.clone().addScaledVector(way, -LONG * big * left), turn.setFromUnitVectors(UP, way), size.set(big * 1.4, big * Math.max(0.02, left), big * 1.4)));
+        const shiver = ms > FALLS ? Math.sin(ms / 14) * 0.16 * Math.exp(-(ms - FALLS) / 90) : 0, left = d.rises ? 1 : 1 - clamp((ms - FALLS - STANDS) / SHRINKS), big = RAINS.size, way = d.way.clone().add(new THREE.Vector3(shiver, 0, shiver)).normalize();
+        if (shot >= 220) break;
+        const back = at.clone().addScaledVector(way, -LONG * big * left);
+        arrows.setMatrixAt(shot, place.compose(back, turn.setFromUnitVectors(UP, way), size.set(big, big * Math.max(0.02, left), big))); arrows.setColorAt(shot, tint.set(d.look ? GLOWS[d.look] : 0xffffff));
+        // It is drawn into the arrow as that comes to rest.
+        const trails = TAIL * (d.rises ? 1 : 1 - clamp((ms - FALLS) / 120));
+        tails.setMatrixAt(shot, place.compose(back, turn.setFromUnitVectors(UP, way.clone().negate()), size.set(1, Math.max(0.001, trails), 1))); tails.setColorAt(shot++, tint.set(GLOWS[d.look ?? 'none']));
       }
-      for (const [look, list] of places) arrowsOf(look).place(list);
+      for (const mesh of [arrows, tails]) { mesh.count = shot; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true; }
+      arrows.material.opacity = RAINS.clear;
       let n = 0;
       for (const [who, w] of worn) {
         const person = game.people.get(who), left = (w.until - now) / 1000;
