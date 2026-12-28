@@ -6,7 +6,7 @@ import type { Stuck } from './view/features/cores';
 
 export interface SeenArrow {
   /** The server's number for it. Below 0 as long as only this browser knows of it: it leaves the string in the same picture as the string goes, and the server's word comes a moment later. */
-  id: number; by: number; element: Element | null; /** The slow one of the Birch Bow. */ ray: boolean;
+  id: number; by: number; element: Element | null; /** The slow one of the Birch Bow. */ ray: boolean; /** The big one of the Wooden Bow, which flies straight on and fades. */ heavy: boolean;
   /** When the server's word came. */
   sure: number;
   /** Where it began, which way, how far, and when. */

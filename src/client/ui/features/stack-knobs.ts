@@ -8,7 +8,7 @@ import { inWords, isMoved, sliderGroups, type Slider } from './feel-knobs';
 const WORDS: Readonly<Record<string, string | readonly [name: string, max: number, whole?: true]>> = {
   most: ['Most stacks', 12, true], lasts: 'How long stacks stay',
   'burns.part': 'Burns for, each stack', 'slows.part': ['Slows, each stack', 0.15],
-  'shocks.often': 'How often it shocks, each stack', 'shocks.part': 'Damage of a shock', 'shocks.stuns': 'How long it stuns', 'shocks.jumps': ['Jumps to others', 6], 'shocks.reach': 'How far it jumps',
+  'bursts.part': 'Damage of the burst, each stack', 'bursts.stuns': 'How long it stuns', 'bursts.rests': 'Time before it can stun again', 'bursts.staggers': ['Fills a boss’s stagger bar by', 0.5], 'bursts.jumps': ['Jumps to others', 6], 'bursts.jumped': ['Damage of a jump', 1], 'bursts.reach': 'How far it jumps',
   'heals.part': 'Health from a hit, each stack', 'heals.friends': ['Part of it for friends', 1], 'heals.reach': 'How far friends can be',
   'shines.part': 'Damage around, each stack', 'shines.reach': 'How far it shines',
   'ties.part': 'Damage it shares, each stack', 'ties.reach': 'How long a thread can be', 'ties.grows': 'How fast the bond grows', 'ties.most': 'How strong it gets',

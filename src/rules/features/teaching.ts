@@ -87,10 +87,12 @@ export function teach(adventure: Adventure, puzzle: string) {
   for (const player of adventure.players.values()) handOut(adventure, player);
 }
 
-/** Worlds whose puzzles were all solved before some recipe was there learn it now, because nothing else would teach it. */
+/** Saved worlds that are past the moment that teaches a recipe learn it now, because nothing else would. */
 const caughtUp = new WeakSet<Adventure>();
 function catchUp(adventure: Adventure) {
   caughtUp.add(adventure);
+  // Whoever had a needle before these came with it. Patches that use energy need the pendant.
+  if (sews(adventure)) for (const recipe of [...WITH_NEEDLE, 'yellow_pendant'] as const) adventure.learn(recipe);
   if (puzzlesIn(adventure).length && !puzzlesLeft(adventure)) for (const recipe of leftFor(adventure)) adventure.learn(recipe);
 }
 
