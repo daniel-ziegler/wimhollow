@@ -1,5 +1,7 @@
 // In worlds with gear: what each slot left of the bar says about its ability, and how long until it is ready again.
 // features/abilities.ts works that out for each picture, and gearSlots() in features/gear.ts puts slotSigns() into the slots.
+import { linesOf, plainOf } from './effect';
+import { rightEffects } from './item-effects';
 import { itemInfo, type ItemId, type WearSlot } from '../../rules/items';
 import { rightOf } from '../../rules/clicks';
 import { SPIRIT } from '../../rules/spirit';
@@ -17,7 +19,7 @@ const SIGNS = '<i class="wait"></i><b class="left" aria-hidden="true"></b><i cla
 /** Whether there is anything to press the right button for. A shield is held up. */
 export const hasRight = (item: ItemId | null): item is ItemId => item !== null && (rightOf(item) !== null || itemInfo(item).shield === true);
 /** With the newer kind of gear: the right click of a main hand, a round sign beside its slot. It alone shows the wait, because the left click always works. */
-export const rightSign = (item: ItemId | null) => (SPIRIT.on && hasRight(item) ? `<div class="right"><div class="right-click" role="img" data-tip="right-${item}" aria-label="${rightKnown() ? `Right click: ${rightOf(item)?.says ?? 'Hold to block.'}` : 'Locked: needs a pendant'}">${rightArt(item)}${SIGNS}${LOCK}<kbd aria-hidden="true">${KEYS.offhand}</kbd></div></div>` : '');
+export const rightSign = (item: ItemId | null) => (SPIRIT.on && hasRight(item) ? `<div class="right"><div class="right-click" role="img" data-tip="right-${item}" aria-label="${rightKnown() ? `Right Click: ${linesOf(rightEffects(item)).map(l => plainOf(l.html)).join('. ')}` : 'Locked: needs a pendant'}">${rightArt(item)}${SIGNS}${LOCK}<kbd aria-hidden="true">${KEYS.offhand}</kbd></div></div>` : '');
 /** The same picture and wait on the round button for fingers. */
 export const buttonSigns = (item: ItemId, slot: 'offhand' | 'pendant') => `${slot === 'offhand' && SPIRIT.on ? rightArt(item) : picture(item, false, true)}${SPIRIT.on ? SIGNS : ''}${slot === 'offhand' && SPIRIT.on ? LOCK : ''}`;
 

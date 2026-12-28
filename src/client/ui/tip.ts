@@ -1,8 +1,7 @@
 // The one tooltip for items. Anything on the screen with data-tip="<item id>" gets it: point at it, move there with the Tab key, or tap it on a phone.
-// What it says is in tips.ts.
-import { rightOf, type RightClick } from '../../rules/clicks';
+// Nobody writes what it says: effects.ts and item-effects.ts have it as data from the rules, and effect.ts turns that into lines. See docs/guide/texts.md.
 import { SPIRIT } from '../../rules/spirit';
-import { effectLines, priceLine } from './effect';
+import { effectLines, priceLine, type Effect, type Price } from './effect';
 import { patchEffects } from './effects';
 import { RATE } from './rate';
 import { isItemId, ITEMS, WEAR, wearOf, type ItemId, type WearSlot } from '../../rules/items';
@@ -10,9 +9,11 @@ import { mark } from './kinds';
 import { tagsShown } from '../tags-shown';
 import { TAG_NAMES } from './tags';
 import { drawOf, isPatch, mostOf, PIECES, TAG_IDS, TAGS } from '../../rules/patchwork';
-import { aboutRight, rightKnown } from './right-known';
-import { sews, statTable, usesOf } from './stats';
-import { TIPS } from './tips';
+import { classOf } from './item-class';
+import { itemEffects, rightEffects, rightPriceOf, shiftOf } from './item-effects';
+import { plain } from './numbers';
+import { rightKnown } from './right-known';
+import { pieceNow, sews, statTable, stripOf, usesOf } from './stats';
 import { explains, learned, onExplain, WORDS, withWords, type WordId } from './words';
 import './tip.css';
 
@@ -22,29 +23,31 @@ const coarse = () => matchMedia('(pointer: coarse)').matches;
 /** "Main hand · Left click", or "Charm · 1 pocket". */
 export function kindLine(item: ItemId): string {
   const wear = wearOf(item), button = wear && BUTTONS[wear], tags = sews() && tagsShown() && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
-  return `${wear ? `${WEAR[wear]}${coarse() || !button ? '' : ` · ${button}`}` : isPatch(item) && !sews() ? 'Patch' : TIPS[item].is ?? ''}${tags}${onlyOne(item) && sews() ? ' · Unique' : ''}${sews() && PIECES[item]?.loner ? ' · Loner' : ''}`;
+  return `${wear ? `${WEAR[wear]}${coarse() || !button ? '' : ` · ${button}`}` : isPatch(item) && !sews() ? 'Patch' : classOf(item)}${tags}${onlyOne(item) && sews() ? ' · Unique' : ''}${sews() && PIECES[item]?.loner ? ' · Loner' : ''}`;
 }
 /** Everything that a patch does, wherever it lies, and what it costs each time. */
 export const patchLines = (item: ItemId): string => { const energy = SPIRIT.on && drawOf(item); return `${effectLines(patchEffects(item, RATE.of()), { arrows: true })}${energy ? priceLine({ energy, each: 'trigger' }) : ''}`; };
-/** What a right click costs, for whoever holds the weapon and whoever only looks at it. */
-export const rightPrice = ({ wait, costs }: RightClick) => (wait ? `Right click costs ${costs} spirit energy. Cooldown: ${wait / 1000} s.` : `Each hit you block costs ${costs} spirit energy.`);
-/** What a main hand's tooltip says with the newer kind of gear: every one has a right click with a cooldown once you have a pendant, and none needs both hands or a quiver. */
-function newer(item: ItemId, texts: readonly string[]): readonly string[] {
-  if (!SPIRIT.on || wearOf(item) !== 'weapon') return texts;
-  const right = rightOf(item), all = texts.filter(text => !text.includes('quiver')).map(text => text.replace('Takes both hands. ', '').replace('with a Life Pendant attached', 'with Life on it').replace('With a pendant attached, a ray of its element', 'With an element on it, a ray of that element').replace(/ Cooldown [\d.]+ s\.?$/, ''));
-  if (!right) return all;
-  if (!rightKnown()) return all.filter(text => !aboutRight(text));
-  return [...all, ...(all.some(text => text.startsWith('Right click')) ? [] : [`Right click: ${right.says}`]), rightPrice(right)];
+/** A part of a tooltip with a heading of its own, such as the right click. */
+const part = (name: string, effects: readonly Effect[], price: Price) => (effects.length ? `<h3 class="part">${name}</h3>${effectLines(effects)}${priceLine(price)}` : '');
+/** The right click of a main hand. elements: what each element would do to it too. */
+export const rightPart = (item: ItemId, elements: 'all' | 'own' = 'own'): string => part('Right Click', rightEffects(item, pieceNow(item) ?? undefined, elements), rightPriceOf(item));
+/** What Shift does with a pendant. */
+export function shiftPart(item: ItemId): string { const shift = SPIRIT.on ? shiftOf(item) : null; return shift ? part(`Shift: ${shift.name}`, shift.effects, shift.price) : ''; }
+/** The parts below the main one: the right click and Shift. */
+export const partsOf = (item: ItemId): string => `${SPIRIT.on && rightKnown() ? rightPart(item) : ''}${shiftPart(item)}`;
+/** Everything that something does by itself, from the rules (item-effects.ts). */
+export function aboutItem(item: ItemId): string {
+  const piece = pieceNow(item) ?? plain(item);
+  return `${stripOf(piece)}${statTable(item)}${effectLines(itemEffects(item, piece))}${partsOf(item)}`;
 }
-/** A patch that someone finds before they have a needle. */
-const EARLY = { does: ['This is for later. Keep it until you have a Needle: then it makes your gear stronger.'] } as const;
 /** Whether a second one is of no use, because only one fits on the patchwork. */
 export const onlyOne = (item: ItemId) => isPatch(item) && mostOf(item) === 1;
 /** Everything about an item below its name: what kind it is, what it is for, its numbers next to what you wear, and what people make from it. kind: false where that stands somewhere else already. */
 export function tipBody(item: ItemId, kind = true): string {
-  if (sews() && isPatch(item)) { const uses = usesOf(item); return `${kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : ''}${PICTURE.of?.(item) ?? ''}${patchLines(item)}${uses ? `<p>${uses}</p>` : ''}`; }
-  const [first, ...others] = newer(item, (sews() || !isPatch(item) ? TIPS[item] : EARLY).does), rest = others.filter(text => sews() || !/it points at/i.test(text)), uses = usesOf(item), line = (text: string) => `<p>${text}</p>`;
-  return `${kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : ''}${first ? line(first) : ''}${statTable(item)}${rest.map(line).join('')}${onlyOne(item) && !sews() ? '<p class="only">Only one fits on the cloth.</p>' : ''}${uses ? line(uses) : ''}`;
+  const uses = usesOf(item), line = kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : '', makes = uses ? `<p class="makes-of">${uses}</p>` : '';
+  if (!isPatch(item)) return `${line}${aboutItem(item)}${makes}`;
+  // A patch that someone finds before they have a needle only says that it needs one.
+  return sews() ? `${line}${PICTURE.of?.(item) ?? ''}${patchLines(item)}${makes}` : `${line}${effectLines([{ does: { k: 'use', use: 'sewable' } }])}${makes}`;
 }
 /** The text alone, for a panel that has more to say, such as what a recipe needs. */
 export const tipText = (item: ItemId): string => `<div class="tip-text"><h2>${ITEMS[item].name}</h2>${tipBody(item)}</div>`;

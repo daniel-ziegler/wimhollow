@@ -1,6 +1,7 @@
 // Eating: E or a click with food in hand, or the button in the bag. What it does is shown when you eat it, and then a small sign counts down.
+import { shortOf } from '../item-effects';
 import type { FoodNews } from '../../../rules/features/food';
-import { FOODS, foodSays, isFood, type FoodId } from '../../../rules/food';
+import { FOODS, isFood, type FoodId } from '../../../rules/food';
 import { ITEMS } from '../../../rules/items';
 import { fightOf } from '../../fight';
 import { picture } from '../pictures';
@@ -29,9 +30,9 @@ export const food: StartScreen = app => {
       meal = { food: item, ends: at + left };
       // Below your health, over the goals.
       document.getElementById('tracks')?.prepend(sign);
-      sign.innerHTML = `<i>${picture(item, false, true)}</i><span></span>`; sign.title = foodSays(item); sign.hidden = false;
+      sign.innerHTML = `<i>${picture(item, false, true)}</i><span></span>`; sign.title = shortOf(item); sign.hidden = false;
       if (!now) return;
-      says.innerHTML = `${picture(item, false, true)}<div><h2>${ITEMS[item].name}</h2><p>${foodSays(item)}</p></div>`;
+      says.innerHTML = `${picture(item, false, true)}<div><h2>${ITEMS[item].name}</h2><p>${shortOf(item)}</p></div>`;
       says.classList.add('on'); read = at + READ_MS;
     },
     /** With food in hand it comes before anything else that E does, until it works. */
