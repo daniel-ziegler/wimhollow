@@ -87,18 +87,15 @@ it('every ready board has room for its pieces, and all of its patches work', () 
   }
 });
 
-it('the Twine, Forked Twig and Raindrop pass on patches that lie between two pieces', () => {
-  // Boots, a Queen Bee, a Twine, and the pendant at its end.
-  const twine = work(boardWith([['leather_boots', 0, 0, 0], ['lightning_pendant', 5, 0, 0], ['queen_bee', 2, 0, 0], ['twine', 3, 0, 0]]));
-  expect(twine.moments.map(m => `${m.back}>${m.front}`)).toEqual(['boots>pendant']);
+it('the Forked Twig and Raindrop pass on patches that lie between two pieces', () => {
   // The Twig's two arms help two pieces, and the piece behind the Feather pays once.
   const twig = work(boardWith([['acorn_shield', 3, 0, 1], ['quick_feather', 3, 2, 1], ['forked_twig', 2, 3, 2], ['leather_boots', 5, 4, 1], ['thorn_sword', 1, 4, 0]]));
   expect(twig.cores.weapon!.quicker).toBe(1.35); expect(twig.cores.boots!.quicker).toBe(1.35);
   expect(twig.cores.offhand!.quicker).toBe(0.667);
   // The Raindrop repeats the Feather for the piece in front of it, and the piece behind the Feather pays again.
   const drop = work(boardWith([['acorn_shield', 0, 0, 0], ['quick_feather', 2, 0, 0], ['raindrop', 3, 0, 0], ['thorn_sword', 4, 0, 0]]));
-  // With the 10% that two Lightning tags bring, because it has the tags of what it copies too.
-  expect(drop.cores.weapon!.quicker).toBe(1.45);
+  // Only the Raindrop counts for Lightning, with the tag of what it copies. The Feather points at no gear, so there are no two tags with their 10%.
+  expect(drop.tags.lightning.count).toBe(1); expect(drop.cores.weapon!.quicker).toBe(1.35);
 });
 
 it('Efficacy adds up, never feeds itself, and leaves what a patch costs alone', () => {

@@ -97,14 +97,13 @@ export function bothOf(piece: SlotBuild): string {
 /** What one patch does to this piece. It goes on after the ability's name: "Dash (Space)" and "heals you …", or ": +20% damage". */
 function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string {
   // Health that a pendant gives bit by bit is always the same much, so nothing raises it. Stolen life goes along with the damage.
-  const { item, element } = piece, { change = {}, room, joins } = added, said: string[] = [], both = bothOf(piece);
+  const { item, element } = piece, { change = {}, joins } = added, said: string[] = [], both = bothOf(piece);
   if (added.element) { const { turns } = pieceOf(added.does)!; return SPIRIT.on || !['fire', 'lightning', 'life'].includes(turns!) ? elementShort(turns!) : briefElement(piece, turns!) || elementOn(piece, turns!); }
   if (added.pays) return `: ${isWeapon(item) ? `${signed(PRICE.stronger)} ${both}` : `${signed(PRICE.wait - 1)} cooldown`}`;
   if (added.uses) return `: used for free on trigger${(added.much ?? 1) > 1 ? `, at ${part(added.much!)} strength` : ''}`;
   if (added.sets || added.starts) return ': triggers it';
   if (added.setBy) return `: ${triggered(added, item, both)}`;
   if (joins) return lentText(slots[joins]!, wornIn(item)!, item);
-  if (room) return `: ${room} more patches can be attached${wornIn(item) === 'pendant' ? ', and it has arrows on all four sides' : ''}`;
   if (change.mends) return `heals you and friends within ${BALM.reach} tiles for ${BALM.heals} ${isWeapon(item) ? `on hit, once every ${seconds(BALM.wait)}` : isShield(item) ? 'on a Perfect Block' : 'on use'}`;
   if (change.twice) {
     if (isWeapon(item) || wornIn(item) === 'offhand') return `: ×${1 + TWICE.part} ${both}`;
