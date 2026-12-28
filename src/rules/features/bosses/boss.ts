@@ -171,11 +171,11 @@ export abstract class Boss {
   protected hurt(p: Player, damage: number, from: Spot, push: number): boolean { return hurtPlayer(this.adventure, p, damage, wayTo(from, p), push, this.id); }
   protected hurtIn(mark: Mark, damage: number, push: number, from: Spot = this) { for (const p of this.people) if (isIn(mark, p)) this.hurt(p, damage, from, push); }
   private placed({ mark, turns }: Warned): Mark { return turns && 'way' in mark ? { ...mark, ...ahead(this, this.facing, mark.z), way: this.facing + mark.way } : mark; }
-  /** Shows where something will hit, and does it when the time is up. */
-  protected warn(mark: Mark, lands: number, then: (mark: Mark) => void, { turns = false, loose = false, look = '' } = {}) {
+  /** Shows where something will hit, and does it when the time is up. shows: false for a part of something that shows already. */
+  protected warn(mark: Mark, lands: number, then: (mark: Mark) => void, { turns = false, loose = false, look = '', shows = true } = {}) {
     const id = this.nextMark++;
     this.warned.push({ id, mark, turns, left: steps(lands), since: 0, then, loose });
-    this.tell({ t: 'mark', id, mark, lands, turns, look });
+    if (shows) this.tell({ t: 'mark', id, mark, lands, turns, look });
   }
   /** The attack is over, and it pauses. */
   protected done(spent = seconds(this.step - this.began)) {

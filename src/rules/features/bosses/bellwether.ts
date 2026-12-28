@@ -26,8 +26,9 @@ export const RAM = {
   toll: { lands: 1.2, second: 0.95, ends: 0.6, from: 1.6, reach: 9, speed: 6.5, again: 8 },
   /** Lightning runs along the ground from its horns, in lanes `apart` from each other, and then `second` later in the gaps between them. Boulders stop it. */
   fork: { aims: 0.45, lands: 1.15, second: 0.75, ends: 0.55, from: 1.4, long: 10.5, wide: 0.55, apart: 0.62, again: 5 },
-  /** It jumps up out of reach at `up`, comes down where you were at that moment, and lightning strikes around there `later`. In the storm it jumps twice. */
-  leap: { up: 0.55, lands: 1.65, ends: 0.6, radius: 2.7, most: 9, high: 4.6, bolts: 6, out: 4.3, later: 0.8, again: 9 },
+  /** It jumps up out of reach at `up` and slams down where you were at that moment. From there lightning runs outward in `arms` lines, one of them at you: `later` after it landed, `zaps` strikes one after another
+   * within `runs`, from the edge of where it landed to `long`. Boulders stop it. In the storm it jumps twice. */
+  leap: { up: 0.55, lands: 1.65, ends: 0.9, radius: 2.7, most: 9, high: 5.4, arms: 5, zaps: 5, later: 0.6, runs: 0.5, long: 9, wide: 0.75, again: 9 },
   /** Three long arms of lightning go around it, all the same way. Walk along with them, dash through them, or stand behind a boulder. `turns` is in radians a second. */
   wheel: { starts: 1.25, spins: 5.2, ends: 0.5, arms: 3, from: 1.5, long: 9, wide: 0.42, turns: 0.72, again: 16 },
   /** Spots show one after another, and lightning strikes them in that order. Every third is meant for someone. */
@@ -198,8 +199,18 @@ export class Bellwether extends Boss {
     this.hurtIn(m, this.does.heavy, 2.2, m);
     for (const b of this.solids()) if (far(b, m) < leap.radius + 0.4) this.break(b);
     this.did('land', m);
-    const turn = this.adventure.random() * 6.28;
-    for (let i = 0; i < leap.bolts; i++) this.strike(ahead(m, turn + i / leap.bolts * Math.PI * 2, leap.out), leap.later);
+    const near = this.people.sort((a, b) => far(a, m) - far(b, m))[0], turn = near ? wayTo(m, near) : this.facing, at = { x: round(m.x), z: round(m.z) }, step = (leap.long - leap.radius) / leap.zaps, rocks = this.solids();
+    for (let i = 0; i < leap.arms; i++) {
+      const way = round(turn + i / leap.arms * Math.PI * 2), long = round(reachOf(at, way, leap.long, rocks));
+      if (long < leap.radius) continue;
+      this.warn({ shape: 'lane', ...at, way, long, wide: leap.wide }, leap.later + leap.runs, () => {}, { loose: true, look: 'zaps' });
+      // The first one reaches from the middle to the edge of where it landed, and hits together with the next.
+      for (let n = 0; n < leap.zaps; n++) {
+        const from = n ? leap.radius + n * step : 0, to = Math.min(long, leap.radius + (n + 1) * step);
+        if (to - from < 0.2) break;
+        this.warn({ shape: 'lane', ...ahead(at, way, from), way, long: to - from, wide: leap.wide }, leap.later + (n + 1) / leap.zaps * leap.runs, s => { this.hurtIn(s, this.does.light, 0.4, at); this.did('zap', ahead(at, way, to - step / 2), way); }, { loose: true, shows: false });
+      }
+    }
   }
 
   private charge(now: number) {

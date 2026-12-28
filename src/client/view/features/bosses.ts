@@ -72,9 +72,12 @@ function flewAt(s: number): { x: number; y: number; z: number; way: number } {
   return { ...now, way: Math.atan2(next.x - now.x, next.z - now.z) };
 }
 
+/** How high the Tollstorm is on its jump: up fast, hanging there for a moment, and then straight down ever faster. */
+const soar = (t: number) => (t < 0.45 ? 1 - (1 - t / 0.45) ** 2.6 : t < 0.72 ? 1 + 0.06 * Math.sin((t - 0.45) / 0.27 * Math.PI) : Math.max(0, 1 - ((t - 0.72) / 0.28) ** 2.2));
+
 /** The scene of one of them. Both can be about at once, each in its own place. */
 function sceneOf(game: Game, kind: BossKind): Scene {
-  const group = new THREE.Group(), marks = new Marks(), sparks = new BlowSparks(), fight = fightOf(game), calm = matchMedia('(prefers-reduced-motion: reduce)'), nudge = { x: 0, z: 0 };
+  const group = new THREE.Group(), marks = new Marks(RAM.leap.runs), sparks = new BlowSparks(), fight = fightOf(game), calm = matchMedia('(prefers-reduced-motion: reduce)'), nudge = { x: 0, z: 0 };
   group.add(marks.group, sparks.mesh);
   coresOf(game).bosses.push(() => (figure?.group.visible ? figure.core : silk?.group.visible ? silk.core : null));
   let figure: BossFigure | null = null, silk: SilkFigure | null = null, open = false, news: Boss | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 }, clock = 0, clocked = '';
@@ -195,7 +198,11 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'boulder': burst('dust', x, 0.15, z, 14, 2.4, 1.5); note('rumble'); break;
       // Its bell is knocked silent.
       case 'silent': shake(0.18); if (figure instanceof BellwetherFigure) figure.strike(1.6); burst('chunk', x, 1.6, z, 12, 3.4, 0.8); burst('dust', x, 1.2, z, 18, 3, 1.4); note('crash'); break;
-      case 'butt': claw('bellwether', x, z, at.facing, RAM.butt.arc, RAM.butt.radius, { y: 0.7, deep: 0.5 }); note('swoosh'); break;
+      case 'butt': claw('bellwether', x, z, at.facing, RAM.butt.arc, RAM.butt.radius, { y: 0.7, deep: 0.5 }); note('swoosh'); shake(0.1);
+        // Sparks fly off its horns, along the way they swung.
+        for (const off of [-0.7, 0, 0.7]) { const from = ahead(at, at.facing + off * 0.5, 1.5), to = ahead(at, at.facing + off, RAM.butt.radius); lightning().spark(() => ({ x: from.x, y: 0.9, z: from.z }), () => ({ x: to.x, y: 0.25, z: to.z }), 1.1, 230, 0.2); }
+        burst('dust', x + Math.sin(at.facing) * 2.2, 0.15, z + Math.cos(at.facing) * 2.2, 12, 3, 1.4);
+        break;
       case 'charge': note('gallop'); burst('dust', x, 0.15, z, 16, 3, 1.7); break;
       case 'crash': shake(0.2); note('crash'); burst('chunk', x, 0.9, z, 12, 3.4, 1); burst('dust', x, 0.4, z, 22, 3.6, 1.9); ring('bellwether', x, z, 2.6); break;
       case 'stop': shake(0.07); burst('dust', x + Math.sin(way) * 1.2, 0.15, z + Math.cos(way) * 1.2, 16, 2.6, 1.7); note('skid'); break;
@@ -209,9 +216,19 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'bolt': {
         lightning().strike(x, z); burst('dust', x, 0.1, z, 8, 2.4, 1.3); note('zap'); break;
       }
-      case 'fork': { const e = ahead({ x, z }, way, long); lightning().run({ x, y: 0.12, z }, { x: e.x, y: 0.12, z: e.z }); if (performance.now() - forked > 100) { forked = performance.now(); note('crackle'); shake(0.07); const h = horns(); burst('dust', h.x, 0.15, h.z, 14, 2.8, 1.5); } break; }
-      case 'jump': note('leap'); burst('dust', x, 0.12, z, 22, 3.2, 1.7); ring('bellwether', x, z, 2.2); break;
-      case 'land': shake(0.24); note('thud'); burst('dust', x, 0.15, z, 34, 4.6, 2.1); burst('chunk', x, 0.2, z, 10, 3.6, 0.8); gust('bellwether', x, z, RAM.leap.radius + 0.6, 0.35); break;
+      case 'fork': { const e = ahead({ x, z }, way, long); lightning().run({ x, y: 0.12, z }, { x: e.x, y: 0.12, z: e.z }); if (performance.now() - forked > 100) { forked = performance.now(); note('crackle'); shake(0.16); const h = horns(); burst('dust', h.x, 0.15, h.z, 14, 2.8, 1.5); } break; }
+      // One of the strikes that run outward after it landed. Those of all lines come together, and make one sound.
+      case 'zap': {
+        lightning().strike(x, z, 0.75); burst('ember', x, 0.2, z, 3, 2.6, 0.8);
+        if (performance.now() - forked > 60) { forked = performance.now(); note('zap'); shake(0.09); }
+        break;
+      }
+      case 'jump': note('leap'); burst('dust', x, 0.12, z, 26, 3.8, 1.8); burst('chunk', x, 0.1, z, 5, 2.4, 0.6); ring('bellwether', x, z, 2.2); break;
+      case 'land':
+        shake(0.42); note('crash'); note('thud'); burst('dust', x, 0.15, z, 44, 6, 2.3); burst('chunk', x, 0.2, z, 18, 5, 1); gust('bellwether', x, z, RAM.leap.radius + 0.9, 0.3, 'lightning');
+        lightning().strike(x, z, 1.7); if (figure instanceof BellwetherFigure) figure.strike(1.4);
+        for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + Math.random() * 0.5, e = ahead({ x, z }, a, RAM.leap.radius); lightning().run({ x, y: 0.12, z }, { x: e.x, y: 0.12, z: e.z }); }
+        break;
       case 'wheel': if (performance.now() - forked > 100) { forked = performance.now(); note('crackle'); shake(0.12); charged(); } break;
       case 'part': { charged(); note('bleat'); note('zap'); shake(0.12); gust('bellwether', x, z, 4.5, 0.5, 'lightning'); break; }
       case 'shed': note('baa'); burst('dust', x, 1.6, z, 26, 3.4, 1.9); break;
@@ -311,7 +328,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         const trembles = fight.frozen ? 0.05 * Math.sin(now * 0.4) : 0;
         const air = news.more.air as [number, number] | null | undefined, t = air ? Math.min(1, Math.max(0, (age - air[0]) / (air[1] - air[0]))) : 0;
         // Up fast, a moment at the top, and down faster.
-        const high = (act === 'pounce' && air && air[0] > 0.3 && air[1] - air[0] < 0.82 ? 2.9 : HIGH[act] ?? 0) * Math.sin(Math.PI * t ** 1.25) ** 0.8;
+        const high = act === 'leap' ? HIGH.leap! * soar(t) : (act === 'pounce' && air && air[0] > 0.3 && air[1] - air[0] < 0.82 ? 2.9 : HIGH[act] ?? 0) * Math.sin(Math.PI * t ** 1.25) ** 0.8;
         shadow.visible = high > 0.05; shadow.position.set(at.x, 0.06, at.z); shadow.scale.setScalar(SIZE[kind].wide * (1 - high * 0.07)); (shadow.material as THREE.MeshBasicMaterial).opacity = 0.4 * Math.min(1, high);
         figure.group.position.set(at.x + shove.x * shove.size + trembles, high, at.z + shove.z * shove.size); figure.group.rotation.y = at.facing;
         if (yields) {
