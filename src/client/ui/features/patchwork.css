@@ -2,6 +2,9 @@
 #bag .tabs.four { gap: calc(14 * var(--p)); }
 #bag .tabs.four button { width: calc(218 * var(--p)); }
 #bag .tabs.four [data-page=board] { width: calc(258 * var(--p)); }
+#bag .tabs.five { gap: calc(9 * var(--p)); }
+#bag .tabs.five button { width: calc(186 * var(--p)); font-size: max(33 * var(--p), 1rem); }
+#bag .tabs.five [data-page=board] { width: calc(226 * var(--p)); }
 /* The key that opens it, on the corner of its tab. */
 #hud #bag .tabs kbd { position: absolute; left: calc(-14 * var(--p)); bottom: calc(-10 * var(--p)); min-width: 1.25rem; height: 1.25rem; padding: 0 .2rem; font-size: .78rem; line-height: 1; }
 @media (pointer: coarse) { #hud #bag .tabs kbd { display: none; } }
@@ -213,6 +216,10 @@
   #bag .tabs.four { left: calc(26 * var(--p)); gap: calc(5 * var(--p)); }
   #bag .tabs.four button { width: calc(150 * var(--p)); font-size: max(30 * var(--p), .88rem); }
   #bag .tabs.four [data-page=board] { width: calc(190 * var(--p)); }
+  /* The fifth ends before the button that closes the bag. */
+  #hud#hud #bag .items:not(.windowed) .tabs.five { left: 3%; width: 81%; gap: 2px; }
+  #hud#hud #bag .items:not(.windowed) .tabs.five button { flex: 1 1 0; width: 0; min-width: 0; padding: 0; font-size: clamp(.68rem, 3.1cqw, 1.4rem); }
+  #hud#hud #bag .items:not(.windowed) .tabs.five [data-page=board] { flex-grow: 1.2; }
   #bag .has-board .page { padding: 70px 10px 10px; }
   .patchwork { grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "field" "told" "tray" "sum"; gap: .45rem; }
   .patchwork .field { height: auto; width: min(100%, 52cqh); }

@@ -1,11 +1,11 @@
-// Eating, in worlds with gear. What each food does is in rules/food.ts, and what works for someone right now in fed.ts. People eat before a fight, not in one.
+// Eating, in worlds with gear. What each food does is in rules/food.ts, and what works for someone right now in fed.ts. People can eat at any time, also in a fight.
 // Buffs are saved, because the world starts anew whenever the game changes. Health that comes back isn't: one food does that at a time, and another kind takes its place.
 import type { Adventure, Note } from '../adventure';
 import { SEASONING, type Ingredient } from '../dishes';
 import { afterEating, buffsNow, canEat, FOODS, isBuffId, isFood, isNight, NIGHT_CRITS, type BuffId, type Buffs, type Eaten, type FoodId } from '../food';
 import type { Player } from '../world';
 import { FOR_NOW, type Build } from './build';
-import { heal, healthOf, isDown, isHunted, SAVES } from './combat';
+import { heal, healthOf, isDown, SAVES } from './combat';
 import { seasoningOn } from './cooking';
 import type { Feature } from './feature';
 import { fedOf, setFed } from './fed';
@@ -42,11 +42,11 @@ function tell(adventure: Adventure, player: Player, more: Pick<FoodNews, 'now' |
 function eat(adventure: Adventure, player: Player, food: FoodId) {
   const fed = fedIn(adventure, player), { now } = adventure, { heals } = FOODS[food];
   if (isDown(adventure, player) || !canEat(fed.eaten, fed.healing?.food ?? null, food, now) || !adventure.bag(player)[food]) return;
-  if (isHunted(adventure, player)) { adventure.say(player, 'No time to eat in a fight.'); return; }
   if (!adventure.take(player, { [food]: 1 })) return;
   const season = seasoningOn(adventure, player, food), longer = season === 'bellsquash' ? SEASONING.hearty : 1, eaten = afterEating(fed.eaten, food, now, longer);
   if (heals) { const times = Math.round(heals.times * longer); fed.healing = { food, next: now + heals.each, left: times, times, much: heals.much + (season === 'starberry' ? SEASONING.sweet : 0) }; }
-  if (season === 'dewberry') ate(adventure, player, heal(adventure, player, SEASONING.juicy));
+  // The same dish can be eaten again every few seconds. Only one that isn't working yet heals at once, so that it is no endless potion in a fight.
+  if (season === 'dewberry' && !fed.eaten.some(e => e.food === food && e.until > now)) ate(adventure, player, heal(adventure, player, SEASONING.juicy));
   if (season === 'glowcap') fed.glows = now + FOODS[food].lasts;
   if (eaten) change(adventure, player, eaten);
   work(adventure, player);
