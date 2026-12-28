@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
-import { CROWDED, HIVE } from '../../../rules/features/kinds/hive';
+import { hiveNow } from '../../../rules/features/kinds/gluehive';
+import { HIVE } from '../../../rules/features/kinds/hive';
+import { REMADE } from '../../../rules/features/kinds/remade';
 import { softBrow, even, eye, MARK, onEgg, petal, piece, spot } from '../face';
 import { reactsOf } from '../../../rules/features/reacts';
 import { springOf, whiteAt } from './reacts';
@@ -71,8 +73,11 @@ function shapes() {
   bee.add(new THREE.TorusGeometry(0.056, 0.014, 5, 10), INK, [0, 0, -0.012]).mark(new THREE.TorusGeometry(0.044, 0.014, 5, 10), INK, [0, 0, -0.05]);
   for (const q of [-1, 1]) bee.add(petal(6, 6), 0xeaf7ff, [q * 0.02, 0.045, 0], [0.1, 0, -q * 0.9], [0.045, 0.14, 0.012]).spot(INK, [q * 0.028, 0.015, 0.075], 0.014);
 
+  const pollen = new Model().blob(golds[2], O, 0.062);
+  for (let i = 0; i < 7; i++) { const a = i * 2.4, h = 1 - (i + 0.5) / 7 * 2, r = Math.sqrt(1 - h * h); pollen.blob(golds[1], [Math.sin(a) * r * 0.06, h * 0.06, Math.cos(a) * r * 0.06], 0.024); }
+
   const whole = (m: Model) => join(m.parts);
-  return { body: whole(body), calm: look('calm'), angry: look('angry'), sore: look('sore'), arm: dark(whole(arm)), dip: whole(dip), legs: legs.map(l => dark(whole(l))), bee: whole(bee), palm, tip };
+  return { body: whole(body), calm: look('calm'), angry: look('angry'), sore: look('sore'), arm: dark(whole(arm)), dip: whole(dip), legs: legs.map(l => dark(whole(l))), bee: whole(bee), pollen: whole(pollen), palm, tip };
 }
 let made: ReturnType<typeof shapes> | null = null;
 
@@ -105,7 +110,8 @@ export class HiveFigure {
     this.dip.position.set(0, 0.62, 0).applyEuler(new THREE.Euler(...s.tip, 'YXZ')).add(new THREE.Vector3(...s.palm));
     this.dip.rotation.set(...s.tip, 'YXZ');
     this.legs = s.legs.map((leg, i) => { const l = add(leg, this.group), [x, , z] = FEET[i]!; l.position.set(x * 0.8, HIP, z * 0.8); return l; });
-    this.bees = [0, 1, 2].map(() => add(s.bee, this.group));
+    // The new version has sparks of pollen instead.
+    this.bees = [0, 1, 2].map(() => add(REMADE.on ? s.pollen : s.bee, this.group));
   }
   get bare() { return Object.values(this.faces); }
   dispose() { this.flash.dispose(); }
@@ -129,7 +135,9 @@ export class HiveFigure {
       // New honey swells on the dipper.
       case 'tired': { const q = clamp(t / HIVE.tired); arm = mix(0.35, REST, smooth(clamp(q * 2))) + step * 0.12 * sp; honey = smooth(clamp((q - 0.25) / 0.7)); break; }
       // It squats, puffs itself up and jiggles, more and more, until it pops off its own honey.
-      case 'swell': { const q = clamp(t / CROWDED.swells), e = out3(Math.min(1, q * 2)); puff = 0.12 * e + 0.2 * q * q; tall = 1 - 0.2 * e + 0.1 * q; y = -0.07 * e; pitch = 0.1 * e; roll = Math.sin(now * (0.03 + 0.012 * q)) * (0.04 + 0.07 * q); arm = -0.5 * e; break; }
+      case 'swell': { const q = clamp(t / hiveNow().swells), e = out3(Math.min(1, q * 2)); puff = 0.12 * e + 0.2 * q * q; tall = 1 - 0.2 * e + 0.1 * q; y = -0.07 * e; pitch = 0.1 * e; roll = Math.sin(now * (0.03 + 0.012 * q)) * (0.04 + 0.07 * q); arm = -0.5 * e; break; }
+      // Burst. It sits there, sticky and flat, and sways.
+      case 'dizzy': { const e = clamp(t / 120); tall = 1 - 0.24 * e; y = -0.1 * e + Math.sin(clamp(t / 260) * Math.PI) * 0.3; roll = Math.sin(time * 6) * 0.16 * e; pitch = -0.16 * e; arm = 0.5 * e; honey = 0; break; }
       // A hop out of it, and then as fast as its legs go, leaning far forward.
       case 'scoot': { const hop = clamp(t / 260); y = hop < 1 ? Math.sin(hop * Math.PI) * 0.42 : Math.abs(step) * 0.09; tall = hop < 1 ? 1 + 0.16 * Math.sin(hop * Math.PI) : 1; pitch = 0.3 * hop; roll = step * 0.17 * hop; arm = -0.9 + step * 0.25; honey = 1; break; }
       case 'hurt': { const e = reacts.bend * (1 - smooth(clamp(t / HIVE.hurt))); pitch = -0.32 * e; arm = -0.7 * e; roll = Math.sin(t / 45) * 0.12 * e; break; }
@@ -150,7 +158,7 @@ export class HiveFigure {
       const w = Math.sin(this.stride + (i === 0 || i === 3 ? 0 : Math.PI)) * sp;
       leg.position.y = HIP + Math.max(0, w) * 0.09 + (state === 'sprout' || state === 'dead' || (state === 'scoot' && t < 260) ? y : 0); leg.rotation.x = -w * 0.4;
     });
-    const sore = state === 'hurt' || state === 'dead' || sinceHit < 0.25 || !!hive.wince, angry = !sore && (state === 'wind' || state === 'pounce' || state === 'swell');
+    const sore = state === 'hurt' || state === 'dead' || state === 'dizzy' || sinceHit < 0.25 || !!hive.wince, angry = !sore && (state === 'wind' || state === 'pounce' || state === 'swell');
     this.faces.sore.visible = sore; this.faces.angry.visible = angry; this.faces.calm.visible = !sore && !angry;
     // The bees go round, wider and faster while it is upset.
     const upset = sore || angry ? 1 : 0;

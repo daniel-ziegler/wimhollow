@@ -4,14 +4,16 @@ import { Attempts, type AttemptKeep } from './attempts';
 import { USE_REACH, USE_SLACK } from './config';
 import { FEATURES, type Feature, type FeatureName } from './features';
 import { settled, slotsOf } from './features/bag';
+import { isOnOwn } from './features/guide-steps';
 import { leave } from './features/storage';
 import type { GoneId } from './gone-items';
-import { holds, listItems, isPast, roomFor, type ItemId, type Items, type RecipeId } from './items';
+import { holds, isRecipeId, listItems, isPast, roomFor, type ItemId, type Items, type RecipeId } from './items';
 import type { Cleared, Land } from './land';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
 import { spotFor, type Place } from './spots';
 import type { Think } from './talks';
 import { farFrom, thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
+import { INTRO_KEEPS, KNOWN } from './teaches';
 import type { Player, World } from './world';
 
 export type Note = string | number | boolean | null | Note[] | { [key: string]: Note };
@@ -26,6 +28,9 @@ export interface SavedAdventure {
 }
 /** Something couldn't be written down, so memory and save differ. Unlike any other error, no feature may be left out and the rest go on. */
 export class SaveError extends Error {}
+/** What everyone knows from the start, also on the longer first trail. */
+const ALWAYS = KNOWN.filter(id => !INTRO_KEEPS.includes(id));
+const ownRecipes = (key: string) => `recipes:${key}`;
 export const NEW_ADVENTURE: SavedAdventure = { things: [], nextThing: 1, bags: [], recipes: [], notes: [] };
 
 /** What the adventure needs from whoever runs it. */
@@ -106,6 +111,8 @@ export class Adventure {
   dashEnds(player: Player): { x: number; z: number } { return this.world.dashEnds(player); }
   get things(): ReadonlyMap<number, Thing> { return this.land.things; }
   thingsOf(kind: ThingKind): Thing[] { return [...this.things.values()].filter(t => t.kind === kind); }
+  /** The keys of everyone who has ever had anything here. */
+  get known(): string[] { return [...new Set([...this.bags.keys(), ...[...this.notes.keys()].flatMap(note => (note.startsWith('crafting:bench:') ? note.slice('crafting:bench:'.length) : []))])]; }
   /** The same person next time too, unlike player.id. Use it in the key of a note about one person. */
   key(player: Player) { return nameKey(player.name); }
 
@@ -143,17 +150,37 @@ export class Adventure {
     this.host.tell({ t: 'bag', bag }, player);
   }
 
+  /** Whether the group knows it. */
   knows(recipe: RecipeId) { return this.recipes.has(recipe) && !isPast(recipe); }
   /** Also of a recipe that the newer kind of gear left out. Only for older-gear.ts. */
   knew(recipe: RecipeId) { return this.recipes.has(recipe); }
-  /** Teaches everyone. Returns false if they knew it already. */
+  /** Teaches the group, which is everyone but those who still go along the longer first trail by themselves. Returns false if they knew it already. */
   learn(recipe: RecipeId): boolean {
     if (this.recipes.has(recipe)) return false;
     this.recipes.add(recipe);
     this.host.keep.recipe(recipe);
-    this.host.tell({ t: 'learned', recipe });
+    if (!this.intro) this.host.tell({ t: 'learned', recipe });
+    else for (const player of this.players.values()) if (!isOnOwn(this, player)) this.host.tell({ t: 'learned', recipe }, player);
     return true;
   }
+  /** What this person knows: the group's recipes, or only their own while they go along the longer first trail by themselves. */
+  recipesOf(player: Player): RecipeId[] { return (isOnOwn(this, player) ? this.ownRecipes(this.key(player)) : [...this.recipes]).filter(id => !isPast(id)); }
+  private ownRecipes(key: string): RecipeId[] { const own = this.recall(ownRecipes(key)); return [...ALWAYS, ...(Array.isArray(own) ? own.filter(isRecipeId) : [])]; }
+  hasLearned(player: Player, recipe: RecipeId) { return isOnOwn(this, player) ? this.ownRecipes(this.key(player)).includes(recipe) : this.knows(recipe); }
+  /** Teaches this person alone while they go by themselves, and otherwise the group. */
+  learnFor(player: Player, recipe: RecipeId): boolean {
+    if (!isOnOwn(this, player)) return this.learn(recipe);
+    if (this.hasLearned(player, recipe)) return false;
+    this.keepOwn(this.key(player), [recipe]);
+    this.host.tell({ t: 'learned', recipe }, player);
+    return true;
+  }
+  /** Teaches the group and everyone who is here, wherever they are on the trail. For the test tools. */
+  learnAll(recipe: RecipeId) { this.learn(recipe); for (const player of this.players.values()) this.learnFor(player, recipe); }
+  /** Someone knows these by themselves from now on. Nobody is told. */
+  keepOwn(key: string, recipes: readonly RecipeId[]) { this.remember(ownRecipes(key), [...new Set([...this.ownRecipes(key), ...recipes])].filter(id => !ALWAYS.includes(id))); }
+  /** Tells someone that they know these now, who has just become part of the group. */
+  tellLearned(player: Player, recipes: readonly RecipeId[]) { for (const recipe of recipes) this.host.tell({ t: 'learned', recipe }, player); }
 
   /** Only for pages made for trying. It isn't told to anyone, and a save would keep the recipe. */
   forget(recipe: RecipeId) { this.recipes.delete(recipe); }
@@ -193,7 +220,14 @@ export class Adventure {
   regrow(ids: readonly number[]) { const back = ids.filter(id => this.land.felled.delete(id)); if (back.length) this.host.grown?.(back); }
   private shareThing(thing: Thing) {
     this.host.keep.thing(thing);
-    this.host.tell({ t: 'thing', thing });
+    if (this.intro && this.features.some(f => f.seen?.[thing.kind])) for (const player of this.players.values()) this.show(player, thing);
+    else this.host.tell({ t: 'thing', thing });
+  }
+  /** Shows someone a thing as it is for them. */
+  show(player: Player, thing: Thing) { this.host.tell({ t: 'thing', thing: this.seenBy(player, thing) }, player); }
+  private seenBy(player: Player, thing: Thing): Thing {
+    for (const feature of this.features) { const state = feature.seen?.[thing.kind]?.(this, player, thing); if (state) return state === thing.state ? thing : { ...thing, state }; }
+    return thing;
   }
 
   /** Anything else a feature has to remember. Start the key with the feature's name, like `combat:kills:${key(player)}`. */
@@ -213,7 +247,7 @@ export class Adventure {
 
   // ---- for whoever runs the world ----
   /** What someone needs to know when they arrive. */
-  welcome(player: Player) { return { things: [...this.things.values()], bag: this.bag(player), recipes: [...this.recipes].filter(id => !isPast(id)) }; }
+  welcome(player: Player) { return { things: [...this.things.values()].map(t => (this.intro ? this.seenBy(player, t) : t)), bag: this.bag(player), recipes: this.recipesOf(player) }; }
   /** Call after the welcome is sent. */
   joined(player: Player) { for (const feature of this.features) this.guarded(feature, 'joined', () => feature.joined?.(this, player)); }
   left(player: Player) {
