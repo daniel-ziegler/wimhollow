@@ -29,7 +29,7 @@ function shake(adventure: Adventure, stone: Stone) { for (const o of impsIn(adve
 /** Moves a blast on, and returns whether it is still under way. */
 function fly(adventure: Adventure, blast: Blast): boolean {
   const from = blast.gone, to = blast.gone += BLAST.speed * STEP_MS / 1000;
-  let start = 0;
+  let start = 0; const wide = BLAST.hits * (kindOf(blast.by).power?.reach ?? 1);
   for (const [i, a] of blast.way.entries()) {
     const b = blast.way[i + 1];
     if (!b) break;
@@ -38,7 +38,7 @@ function fly(adventure: Adventure, blast: Blast): boolean {
       // At first it also hits whoever stands beside the horn.
       const p = at(from ? Math.max(0, from - start) : -1), q = at(Math.min(long, to - start));
       if (i > 0) for (const o of impsIn(adventure).values()) if (o.kind === 'oompaw' && hornOpen(o) && besideLine(hornOf(o), p, q) < HORN.mouth && Math.cos(dir - o.facing) < 0) { o.memory.plugged = 1; return false; }
-      for (const who of adventure.players.values()) if (!blast.hit.has(who) && besideLine(who, p, q) < BLAST.hits && canBeHurt(adventure, who)) { blast.hit.add(who); hurtPlayer(adventure, who, blast.blow(i ? BLAST.bounced : BLAST.damage), dir, BLAST.push); }
+      for (const who of adventure.players.values()) if (!blast.hit.has(who) && besideLine(who, p, q) < wide && canBeHurt(adventure, who)) { blast.hit.add(who); hurtPlayer(adventure, who, blast.blow(i ? BLAST.bounced : BLAST.damage), dir, BLAST.push); }
     }
     start += long;
   }

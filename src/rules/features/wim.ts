@@ -1,4 +1,4 @@
-// Wim, the light blue spirit, a small spark that is beside each person from the beginning, on every land with a ruin. Nothing of it is saved.
+// Wim, the light blue spirit, a small spark that is beside each person from the beginning, on every land with a ruin. All that is saved is whom it has told that they can go on without it, after the Seamantis.
 // Talk to it, and it says the first step that you haven't done yet. On the longer first trail it says a short thing by itself when you come close (client/companion.ts). That file moves it, and client/ui/features/companion.ts shows what it says.
 import { byHand } from './crafting';
 import type { Adventure, Note } from '../adventure';
@@ -80,10 +80,6 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
     if (listItems(bag).some(([item]) => isPatch(item))) return says('needle');
     if (adventure.knows('bramble_thorn')) return make(adventure, player, 'bramble_thorn');
   }
-  // After the longer first trail: the way into the two other roles.
-  if (adventure.intro && !bag.acorn_shield && !bag.bloom_staff && adventure.knows('acorn_shield')) {
-    return before(['roles'], make(adventure, player, 'acorn_shield'));
-  }
   if (hasWon(adventure, player)) {
     const rest = [...adventure.thingsOf('garden'), ...adventure.thingsOf('cairns')].some(t => t.state.solved !== true);
     if (bag.storm_pearl || bag.bolt_patch) return rest ? says('beatAll') : says('allDone');
@@ -120,9 +116,13 @@ export function nextStep(adventure: Adventure, player: Player): WimSays {
   return says('small.armed');
 }
 
+const partedNote = (adventure: Adventure, player: Player) => `wim:parted:${adventure.key(player)}`;
+
 export const wim: Feature = {
-  /** { talk: true }: they talk to it. */
-  ask(adventure, player, { talk }) {
+  joined(adventure, player) { if (adventure.gear && hasWim(adventure.thingsOf('ruin'))) adventure.news('wim', { parted: adventure.recall(partedNote(adventure, player)) === true }, player); },
+  /** { talk: true }: they talk to it. { parted: true }: it has told them that they can go on without it. */
+  ask(adventure, player, { talk, parted }) {
+    if (parted === true && adventure.gear && (adventure.bag(player).needle ?? 0) > 0) adventure.remember(partedNote(adventure, player), true);
     if (talk !== true || !hasWim(adventure.thingsOf('ruin'))) return;
     const next = nextStep(adventure, player);
     // Where the goals don't show from the start, they come from Wim. In worlds with gear this note is for the tablet, a step of the longer trail.

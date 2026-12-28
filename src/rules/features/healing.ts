@@ -56,6 +56,10 @@ export type HealingNews =
   /** Someone's Balm Leaf did its work for these people, also for those who had full health. */
   | { balm: number; to: number[] }
   | { glow: number; ms: number }
+  /** The garden of 8 Life tags did its work around someone, for these people. */
+  | { garden: number; reach: number; to: number[] }
+  /** The flowers of 4 Life tags burst around someone. */
+  | { flowers: number; reach: number }
   /** How everyone is, when somebody's health changed. */
   | { well: [who: number, health: number, most: number][] };
 
@@ -94,6 +98,8 @@ export function neediest(adventure: Adventure, at: { x: number; z: number }, rea
   const share = (p: Player) => { const { health, most } = healthOf(adventure, p); return health / most; };
   return [...adventure.players.values()].filter(p => !without.includes(p) && !isDown(adventure, p) && gap(p, at) <= reach).sort((a, b) => share(a) - share(b) || gap(a, at) - gap(b, at))[0];
 }
+export const showGarden = (adventure: Adventure, player: Player, reach: number, to: readonly Player[]) => tell(adventure, { garden: player.id, reach, to: to.map(p => p.id) });
+export const showFlowers = (adventure: Adventure, player: Player, reach: number) => tell(adventure, { flowers: player.id, reach });
 /** The Balm Leaf: whoever uses the piece it is attached to, and friends around `at`. much: with its Efficacy. */
 export function balm(adventure: Adventure, player: Player, at: { x: number; z: number } = player, much = 1) {
   const to = [...adventure.players.values()].filter(p => (p === player || gap(p, at) <= BALM.reach) && !isDown(adventure, p));

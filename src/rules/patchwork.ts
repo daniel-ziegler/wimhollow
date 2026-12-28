@@ -248,7 +248,7 @@ export interface Board { patch: Spot; spaces: Cell[]; pieces: Placed[] }
 export const PATCH = two;
 /** Two from the start, and one for each level after the first. */
 export const MOST_POCKETS = 11;
-/** The Small Patch is somebody's from the start. Its pockets touch the main hand, the off-hand and the boots in their HOMES, so the first patch in one works at once. */
+/** The Small Patch is somebody's from the start. Its pockets touch the main hand, the off-hand and the boots in their HOMES, so the first patch in one works at once. With spirit energy a pendant takes the place of the off-hand, because patches have to touch it. */
 export const NEW_BOARD: Board = { patch: { x: 3, y: 2, turn: 0 }, spaces: [], pieces: [] };
 /** Where something goes when it is put on by itself. */
 const HOMES: Record<WearSlot, Spot> = { weapon: { x: 2, y: 1, turn: 0 }, offhand: { x: 3, y: 1, turn: 0 }, pendant: { x: 1, y: 2, turn: 0 }, boots: { x: 5, y: 2, turn: 0 } };
@@ -318,7 +318,7 @@ export function settle(board: Board, bag: Readonly<Items>, worn: Worn, pockets: 
   for (const slot of WEAR_SLOTS) {
     const item = worn[slot];
     if (!item || !PIECES[item]) continue;
-    const old = wears.find(p => wornIn(p.item) === slot), placed = { ...(old ?? HOMES[slot]), item };
+    const old = wears.find(p => wornIn(p.item) === slot), placed = { ...(old ?? (SPIRIT.on && slot === 'pendant' ? HOMES.offhand : HOMES[slot])), item };
     if (old && fits(now, placed)) now.pieces.push(placed); else homeless.push(placed);
   }
   if (!pocketsFit(now, coveredBy(PATCH, now.patch), new Set())) now.patch = NEW_BOARD.patch;

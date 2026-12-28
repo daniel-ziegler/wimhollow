@@ -5,7 +5,7 @@ import { STEP_MS } from '../src/rules/config';
 import { guide } from '../src/rules/features/guide';
 import { GUIDE_NOTE, guideStep } from '../src/rules/features/guide-steps';
 import { allFences, holds } from '../src/rules/features/puzzle-board';
-import { gardensOf } from '../src/rules/features/puzzle-places';
+import { CAIRN_PLACE_IDS, gardensOf, puzzlesAt } from '../src/rules/features/puzzle-places';
 import { teach } from '../src/rules/features/teaching';
 import { RECIPES, recipesOf } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
@@ -82,7 +82,7 @@ it('teaches every patch after the trail', () => {
   // Every puzzle there is brings all of them.
   for (const { id } of gardens) w.solve(id);
   for (const place of w.adventure.thingsOf('cairns')) w.adventure.change(place, { solved: true });
-  for (const puzzle of ['cairns1', 'cairns2', 'cairns3', 'cairns4', 'cairns5', 'cairns6']) teach(w.adventure, puzzle);
+  for (const place of CAIRN_PLACE_IDS) for (const puzzle of puzzlesAt(place)) teach(w.adventure, puzzle);
   expect(recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && !w.adventure.knows(id) && ![...Object.values(FROM_PARTS).flat(), ...LATE].includes(id))).toEqual([]);
 }, 120_000);
 
