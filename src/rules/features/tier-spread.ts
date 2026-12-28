@@ -1,36 +1,75 @@
-// Which tiers live where: Grunts close to the start, and harder ones the further out a home is. Only in worlds with gear.
+// Which tiers live where, and when: Grunts close to the start of a new game, and more of the harder ones the further out a home is and the further a group has come.
+// Only in worlds with gear, and never in the intro. The combat page has sliders for SPREAD and shows what comes of it (client/ui/features/spread-knobs.ts).
 import type { Adventure } from '../adventure';
-import { mix } from '../numbers';
+import { ROUND_MS } from '../daytime';
+import { clamp, mix } from '../numbers';
+import { hasWon, isPathOpen } from './ending';
 import { isIntro } from './guide-steps';
 import { anyRank, TIER_IDS } from './kinds/ranks';
+import { levelOf, MOST_LEVEL } from './levels';
 
-/** By tiles from the start: how often the leader of a home is a Veteran, an Elite and a Champion. In between it goes over evenly, and the rest are Grunts. */
-const BY_WAY = [
-  { from: 60, chances: [0, 0, 0] },
-  { from: 120, chances: [0.06, 0, 0] },
-  { from: 200, chances: [0.24, 0.04, 0] },
-  { from: 320, chances: [0.34, 0.12, 0.015] },
-  { from: 500, chances: [0.4, 0.22, 0.05] },
-  { from: 700, chances: [0.42, 0.3, 0.1] },
+/** How far out and how late are both from 0 to 1, and together they give the danger of a home, also from 0 to 1. */
+export const SPREAD = {
+  /** Up to `near` tiles from the start distance counts nothing, and from `far` on all of it. */
+  near: 60, far: 600,
+  /** The danger of the furthest homes in a new game, of the closest late in it, and what the two together add on top. */
+  out: 0.5, late: 0.18, both: 0.32,
+  /** Everyone but the leader of a home has a tier below the leader's, or is a Veteran beside a Veteran, this often, and more often by `more` where danger is highest. The rest are Grunts. */
+  follows: 0.3, more: 0.55,
+};
+/** The Mushroom Hollow and the mountain are harder than their way there: they count as this many tiles further out. */
+const HARDER = { hollow: 60, mountain: 300 } as const;
+/** How much each says about how late it is: the three big bosses, the levels of who plays, and the days that somebody played, up to `days`. */
+const LATER = { bosses: 0.45, levels: 0.35, played: 0.2, days: 15 } as const;
+/** By danger: how often the leader of a home is a Veteran, an Elite and a Champion. In between it goes over evenly, and the rest are Grunts. */
+const BY_DANGER = [
+  { from: 0, chances: [0, 0, 0] },
+  { from: 0.1, chances: [0.12, 0, 0] },
+  { from: 0.25, chances: [0.34, 0.07, 0] },
+  { from: 0.5, chances: [0.42, 0.24, 0.05] },
+  { from: 0.75, chances: [0.35, 0.36, 0.14] },
+  { from: 1, chances: [0.24, 0.42, 0.26] },
 ] as const;
-/** The Mushroom Hollow and the mountain are harder than their way there: they count as this much further out. */
-const HARDER = { hollow: 60, mountain: 120 } as const;
-/** Everyone else in a home is at least one tier below its leader, and that only this often. */
-const FOLLOWS = 0.35;
 
-export function chancesAt(way: number): readonly number[] {
-  const next = BY_WAY.findIndex(b => way < b.from);
-  if (next === 0) return BY_WAY[0].chances;
-  if (next < 0) return BY_WAY.at(-1)!.chances;
-  const a = BY_WAY[next - 1]!, b = BY_WAY[next]!, t = (way - a.from) / (b.from - a.from);
+/** way: tiles from the start. late: from 0 to 1. */
+export function dangerAt(way: number, late: number): number {
+  const out = clamp((way - SPREAD.near) / Math.max(1, SPREAD.far - SPREAD.near));
+  return clamp(SPREAD.out * out + SPREAD.late * late + SPREAD.both * out * late);
+}
+export function chancesAt(danger: number): readonly number[] {
+  const next = BY_DANGER.findIndex(b => danger < b.from);
+  if (next < 0) return BY_DANGER.at(-1)!.chances;
+  const a = BY_DANGER[next - 1]!, b = BY_DANGER[next]!, t = (danger - a.from) / (b.from - a.from);
   return a.chances.map((chance, i) => mix(chance, b.chances[i]!, t));
 }
-/** The ranks of those who grow in a home, the leader first. way: how far it is from the start. */
-export function ranksFor(adventure: Adventure, home: { inHollow: boolean; onMountain?: true }, way: number, many: number): number[] {
-  const random = () => adventure.random();
-  if (!adventure.gear || isIntro(adventure)) return Array.from({ length: many }, () => 0);
-  const chances = chancesAt(way + (home.onMountain ? HARDER.mountain : home.inHollow ? HARDER.hollow : 0));
+
+/** The days that somebody played, and which was the last. Real days pass much faster than those, because time goes on while nobody plays. */
+const DAYS = 'tiers:days';
+function daysOf(adventure: Adventure): number {
+  const kept = adventure.recall(DAYS), [days, last] = Array.isArray(kept) ? kept.map(Number) as [number, number] : [0, -1], today = Math.floor(adventure.now / ROUND_MS);
+  if (today === last) return days;
+  adventure.remember(DAYS, [days + 1, today]);
+  return days + 1;
+}
+/** How far the group has come, from 0 for a new game to 1. */
+export function lateIn(adventure: Adventure): number {
+  const people = [...adventure.players.values()];
+  // A boss that was beaten once has a note of when it comes back (`backAt` in bosses/boss.ts), which stays.
+  const beaten = Number(isPathOpen(adventure) || people.some(p => hasWon(adventure, p))) + ['seamantis:back', 'bellwether:back'].filter(note => adventure.recall(note) !== undefined).length;
+  const level = people.length ? people.reduce((sum, p) => sum + levelOf(adventure, p), 0) / people.length : 1;
+  return clamp(LATER.bosses * beaten / 3 + LATER.levels * (level - 1) / (MOST_LEVEL - 1) + LATER.played * Math.min(1, (daysOf(adventure) - 1) / LATER.days));
+}
+
+/** The ranks of those who live together, the leader first. more: they only join a home for the night, so no Champion leads them. */
+export function ranksAt(danger: number, many: number, random: () => number, more = false): number[] {
   let roll = random(), leads = 0;
-  chances.forEach((chance, i) => { if (!leads && (roll -= chance) < 0) leads = i + 1; });
-  return Array.from({ length: many }, (_, i) => { const tier = i ? leads > 1 && random() < FOLLOWS ? leads - 1 : 0 : leads; return anyRank(TIER_IDS[tier]!, random); });
+  chancesAt(danger).forEach((chance, i) => { if (!leads && (roll -= chance) < 0) leads = i + 1; });
+  if (more) leads = Math.min(leads, 2);
+  const follows = SPREAD.follows + SPREAD.more * danger;
+  return Array.from({ length: many }, (_, i) => anyRank(TIER_IDS[i ? leads && random() < follows ? 1 + Math.floor(random() * (leads - 1)) : 0 : leads]!, random));
+}
+/** The same for a home of this world. way: how far it is from the start. */
+export function ranksFor(adventure: Adventure, home: { inHollow: boolean; onMountain?: true }, way: number, many: number, more = false): number[] {
+  if (!adventure.gear || isIntro(adventure)) return Array.from({ length: many }, () => 0);
+  return ranksAt(dangerAt(way + (home.onMountain ? HARDER.mountain : home.inHollow ? HARDER.hollow : 0), lateIn(adventure)), many, () => adventure.random(), more);
 }

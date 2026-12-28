@@ -309,7 +309,7 @@ export class Dens {
     if (near > DENS.wakes || near < DENS.people) return;
     if (den.night !== night) { den.night = night; den.more = this.size(den) * (NIGHT.times - 1); }
     if (!den.more) return;
-    const { adventure } = this, ranks = ranksFor(adventure, den, this.fromStart(den), den.more), made = this.made();
+    const { adventure } = this, ranks = ranksFor(adventure, den, this.fromStart(den), den.more, true), made = this.made();
     let grown = 0;
     for (let i = 0; i < 8 * den.more && grown < den.more; i++) {
       const way = adventure.random() * Math.PI * 2, r = NIGHT.from + adventure.random() * (NIGHT.to - NIGHT.from), at = { x: den.x + Math.sin(way) * r, z: den.z + Math.cos(way) * r };

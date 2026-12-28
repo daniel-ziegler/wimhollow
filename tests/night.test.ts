@@ -47,8 +47,9 @@ it('three times as many are there at night, and the extra ones wander off one by
   const w = world(ROUND_MS - 90_000); densOf(w.adventure).finish(); w.move({ x: 204, z: 242 }); w.run(2000);
   const all = () => [...impsIn(w.adventure).values()].filter(i => i.state !== 'dead'), extra = () => all().filter(i => i.night).length;
   const first = extra(), usual = all().length - first; expect(first).toBeGreaterThan(usual);
-  const left: number[] = [];
-  for (let i = 0; i < 8; i++) { w.run(28_000); left.push(extra()); }
+  // Whoever is beaten wakes up far away, and then all of them are gone at once.
+  const left: number[] = [], well = () => { const hero = healthOf(w.adventure, w.ada); (hero as { health: number }).health = hero.most; };
+  for (let i = 0; i < 8; i++) { for (let k = 0; k < 56; k++) { w.run(500); well(); } left.push(extra()); }
   expect(left[0]).toBeGreaterThan(first / 2); expect(new Set(left).size).toBeGreaterThan(3); expect(left.at(-1)).toBe(0);
   expect(all().length).toBeGreaterThanOrEqual(usual - 1);
 });
