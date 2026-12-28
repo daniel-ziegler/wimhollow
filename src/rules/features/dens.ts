@@ -130,7 +130,7 @@ export class Dens {
   /** Whether something could live here. */
   private isGood(at: Spot, inHollow: boolean): boolean {
     const { land } = this.adventure, { map } = land, { wild, keyChest } = map;
-    if (!land.isFree(at.x, at.z, 0.6) || this.fromStart(at) < DENS.start) return false;
+    if (!land.isFree(at.x, at.z, 0.6) || land.inMarket(at.x, at.z) || this.fromStart(at) < DENS.start) return false;
     if (wild) {
       const share = wild.hollow?.(at.x, at.z) ?? 0;
       // As if the mist never parted, so that nothing lives by the bridge or on the mountain.
