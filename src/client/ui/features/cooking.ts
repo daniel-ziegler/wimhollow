@@ -1,6 +1,6 @@
 // Cooking at a fire: a small panel under a close view of the pot, and the recipe book, which fills up as people find mixes that work.
-import { shortOf } from '../item-effects';
 import { TRY } from '../../address';
+import { linesOfFood } from '../item-effects';
 import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FINE_SALAD, INGREDIENTS, isDishId, isIngredient, isPlatter, mixKey, PLACES, POT, type Book, type DishId, type Ingredient, type PageFrom } from '../../../rules/dishes';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
 import type { CookingNews } from '../../../rules/features/cooking';
@@ -16,10 +16,8 @@ import './cooking.css';
 const CROSS = '<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"><path d="m9 9 30 30M39 9 9 39"/></svg>';
 const BOOK = '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#1d1830" stroke-width="3.5" stroke-linejoin="round"><path d="M24 12C18 7 10 7 4 9v29c6-2 14-2 20 3 6-5 14-5 20-3V9c-6-2-14-2-20 3Z" fill="#fbf3dc"/><path d="M24 12v29" fill="none"/><path d="M10 17c3-.6 6-.2 8 1M10 24c3-.6 6-.2 8 1M30 18c2-1.200 5-1.600 8-1M30 25c2-1.200 5-1.600 8-1" fill="none" stroke="#b98a58" stroke-width="3" stroke-linecap="round"/></svg>';
 const name = (id: Ingredient) => ITEMS[id].name;
-/** Pages made to try cooking also say what each dish could do later. */
-const IDEAS = TRY.includes('show=cooking');
-/** What a dish does, and while cooking is tried also what it might do one day. */
-const dishText = (id: DishId) => `${shortOf(id)}${IDEAS && DISHES[id].idea ? `. Planned: ${DISHES[id].idea}` : ''}`;
+/** What a dish does. */
+const dishText = (id: DishId) => (isFood(id) ? linesOfFood(id).join('<br>') : '');
 /** On a phone a tip would cover the pot's three places right after a tap. */
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 /** Where the view goes: how far down the screen the pot stands above the middle, so that the panel fits below. */

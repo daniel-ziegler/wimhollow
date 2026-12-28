@@ -10,6 +10,7 @@ import { solidRadius } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
+import { fedOf } from './fed';
 import { wornBy } from './gear';
 import { gainXp, XP } from './levels';
 import { insideOf, puzzleGround, wouldBlock } from './views';
@@ -60,7 +61,7 @@ function strike(adventure: Adventure, player: Player, it: Tree, late: number, lo
   trees.set(id, tree); tree.parts.set(key, part);
   part.blows++; part.work += work; if (grade === 'perfect') part.perfects++;
   tree.work += work; tree.at = now;
-  const find = wish.find ?? roll(oddsOf(work, grade, wood, axe, wornBy(adventure, player).boots === LUCKY), adventure.random());
+  const find = wish.find ?? roll(oddsOf(work, grade, wood, axe, wornBy(adventure, player).boots === LUCKY, 1 + (fedOf(player).luck ?? 0)), adventure.random());
   const item = find && findOf(wood, find, adventure.random());
   // The news comes first, so that screens know of a find before it is in the bag.
   tell(adventure, { blow: id, by: player.id, axe, grade, long, streak, work: short(tree.work), find, item });
