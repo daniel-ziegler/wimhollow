@@ -7,7 +7,7 @@ export type Energy = 'yellow' | 'blue';
  * To add a kind: a line here and in ENERGY_LOOKS (client/ui/features/spirit.ts), and a pendant with that `energy` in gear-items.ts. */
 export const ENERGIES: Record<Energy, { name: string; most: number; fights: number; calm: number }> = {
   yellow: { name: 'Yellow Spirit', most: 30, fights: 6, calm: 12 },
-  blue: { name: 'Blue Spirit', most: 120, fights: 2.5, calm: 20 },
+  blue: { name: 'Blue Spirit', most: 120, fights: 4, calm: 20 },
 };
 /** What Shift does with each kind. lasts: how long it goes on, or waits for you. wait: until it can be done again. Milliseconds.
  * costs: what it takes at once. yellow: every swing that hits gives back so much, and the main hand is so much faster. blue: the next right click is so many times as strong, however long it waits. */
