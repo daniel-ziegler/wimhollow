@@ -7,7 +7,7 @@ import { CONNECTS } from './board-text';
 import { isItemId, ITEMS, WEAR, wearOf, type ItemId, type WearSlot } from '../../rules/items';
 import { mark } from './kinds';
 import { TAG_NAMES } from './tags';
-import { drawOf, isPatch, mostOf, TAG_IDS, TAGS } from '../../rules/patchwork';
+import { drawOf, isPatch, mostOf, PIECES, TAG_IDS, TAGS } from '../../rules/patchwork';
 import { sews, statTable, usesOf } from './stats';
 import { TIPS } from './tips';
 import { explains, onExplain, WORDS, withWords } from './words';
