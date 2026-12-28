@@ -10,7 +10,7 @@ import { KIND_NAMES } from './kind-text';
 /** Only for what doesn't show it in the rules. */
 const CLASSES: { readonly [I in ItemId]?: string } = {
   chest_key: 'Key', spark: 'Keepsake', golden_thimble: 'Boss key', waking_coal: 'Boss key', sky_bell: 'Boss key', living_thread: 'Boss part', ember: 'Boss part', storm_pearl: 'Boss part',
-  planter: 'Garden', garden_plot: 'Garden', planter_row: 'Garden', long_planter: 'Garden', shade_cover: 'Garden', heirloom_seed: 'Rare seed', ...Object.fromEntries(FITS.map(item => [item, isTrinket(item) ? 'Trinket' : 'Garden'])), pail: 'Garden', pail_lily: 'Garden', cooking_fire: 'Cooking', stone_wall: 'Building', lantern: 'Building', homeward_button: 'Tool', deeper_backpack: 'Tool', canoe: 'Tool', moon_piece: 'Tool', whet_amber: 'Garden', whet_silver: 'Garden',
+  planter: 'Garden', garden_plot: 'Garden', planter_row: 'Garden', long_planter: 'Garden', shade_cover: 'Garden', rain_chain: 'Garden', heirloom_seed: 'Rare seed', ...Object.fromEntries(FITS.map(item => [item, isTrinket(item) ? 'Trinket' : 'Garden'])), pail: 'Garden', pail_lily: 'Garden', cooking_fire: 'Cooking', stone_wall: 'Building', lantern: 'Building', homeward_button: 'Tool', deeper_backpack: 'Tool', canoe: 'Tool', moon_piece: 'Tool', whet_amber: 'Garden', whet_silver: 'Garden',
 };
 export function classOf(item: ItemId): string {
   const piece = pieceOf(item), { group, wear } = itemInfo(item);

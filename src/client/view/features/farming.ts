@@ -17,6 +17,8 @@ import { rattleOf } from '../rattle';
 import { bare, part } from '../shapes';
 import { Bits } from './bits';
 import { poseOf, type Stance } from './combat';
+import { chainWater } from './rain-chain';
+import { rainChain } from '../rain-chain';
 import { growing, turnOf, type Growing } from './plants';
 import type { FeatureView, Scene, ThingShape } from './scene';
 
@@ -57,7 +59,7 @@ function live(game: Game): Scene {
   /** Which planters had a starlit fruit in the last picture. */
   let lit = new Set<number>();
   /** Who has the Lily Pail, everyone's water, and who scoops some up right now. */
-  const lilies = new Set<number>(), sharps = new Map<number, SickleId | null>();
+  const lilies = new Set<number>(), sharps = new Map<number, SickleId | null>(), chains = chainWater(game);
   const water = new Map<number, number>(), scoops = new Map<number, { at: number; way: number; far: number; had: number }>(), fight = fightOf(game);
   const ripples = new Batch(bare(part(new THREE.TorusGeometry(1, 0.07, 5, 40).rotateX(Math.PI / 2).scale(1, 0.3, 1), 0xb4ece6)), true);
   const wreaths = new Batch(goldenWreath()), lights = new Batch(starlit(), true), covers = new Map<string, Batch>(), moonshine = new Moonshine(), CLOSE = 16; // tiles
@@ -130,9 +132,10 @@ function live(game: Game): Scene {
       if (fills && person) scoops.set(who, { at: performance.now(), ...toWater(game, person.shown), had: water.get(who) ?? 0 });
       water.set(who, now);
     },
-    welcome() { lit.clear(); lilies.clear(); sharps.clear(); water.clear(); scoops.clear(); cuts.clear(); plants.welcome(); wets = new Map(); poured = new Map(); arrived = true; },
+    welcome() { lit.clear(); chains.welcome(); lilies.clear(); sharps.clear(); water.clear(); scoops.clear(); cuts.clear(); plants.welcome(); wets = new Map(); poured = new Map(); arrived = true; },
     frame(now) {
       const lists = new Map<string, THREE.Matrix4[]>([...soils.keys()].map(key => [key, []])), here: Growing<CropId>[] = [], falling: THREE.Matrix4[] = [], clock = Date.now(), still = new Map<number, number>(), covered = new Map<string, { at: THREE.Matrix4[]; ids: number[] }>(), cloths = new Map<string, Thing>(), golden: THREE.Matrix4[] = [], shining: THREE.Matrix4[] = [];
+      chains.frame(now, falling);
       const stood = new Map([...cuts.values()].filter(s => !s.done).flatMap(s => [...s.stood]));
       for (const person of game.people.values()) person.sharp = sharps.get(person.id) ?? null;
       for (const real of game.land.things.values()) {
@@ -153,7 +156,8 @@ function live(game: Game): Scene {
         // It turns dark when the first drops are down.
         lists.get(`${isWet(thing, clock) && since > FALL_MS}/${!state.bed}/${dim}`)!.push(rattle.apply(new THREE.Matrix4().makeTranslation(x, y, z), id, 'stiff'));
         if (crop) here.push({ id, crop, stage: Number(state.stage), x, y: y + SOIL - 0.03, z, dim });
-        if (since < POUR_MS + FALL_MS) for (let i = 0; i < DROPS * 2; i++) {
+        // What a rain chain gives comes from its bowl, see rain-chain.ts.
+        if (since < POUR_MS + FALL_MS && !chains.pours(Number(state.bed), now)) for (let i = 0; i < DROPS * 2; i++) {
           const t = (since - i / (DROPS * 2) * POUR_MS) / FALL_MS, a = i * 2.4 + id, r = 0.38 * Math.sqrt((i * 0.618) % 1);
           if (t > 0 && t < 1) falling.push(new THREE.Matrix4().makeTranslation(x + Math.sin(a) * r, y + SOIL + 1.15 * (1 - t * t), z + Math.cos(a) * r));
         }
@@ -187,6 +191,7 @@ export const farming = {
   shapes: {
     // Drawn below, because they pop up when they are back.
     ...(Object.fromEntries(WILD_KINDS.map(kind => [kind, { look: () => null, draw: () => ({}) }])) as unknown as Record<WildKind, ThingShape>),
+    rain_chain: { look: ({ water }) => String(water), draw: look => ({ solid: rainChain(Number(look)) }) },
     planter: {
       look: state => {
         const planter = { state } as Thing, home = homeOf(planter), { left, right } = state, row = state.long ? `${state.long}.${state.nth}` : '', l = hasCorner(planter, 'left'), r = hasCorner(planter, 'right');
