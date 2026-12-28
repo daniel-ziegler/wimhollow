@@ -17,7 +17,7 @@ import { BACK_AFTER_MS } from './gathering';
 import { wish as fromRocks } from './mining';
 
 /** What people use, and where it stands: so many tiles to the right of the middle, and so many up the screen. */
-const STATIONS: readonly (readonly [kind: ThingKind, right: number, up: number])[] = [['workbench', 0, 3.2], ['storage_chest', 2.4, 3], ['cooking_fire', -2.6, 2.2], ['chopping_table', -4.4, 0.4]];
+const STATIONS: readonly (readonly [kind: ThingKind, right: number, up: number, state?: { step: number }])[] = [['workbench', 0, 3.2], ['storage_chest', 2.4, 3], ['cooking_fire', -2.6, 2.2, { step: 4 }]];
 /** Kinds that change by themselves after a while, and so can be hurried. */
 const GROWS: readonly ThingKind[] = ['planter', 'pickup', 'ore_rock', 'gem_plant', ...WILD_KINDS];
 
@@ -36,7 +36,7 @@ export function layYard(adventure: Adventure) {
   hastenTrees(adventure, Infinity);
   adventure.regrow([...adventure.land.felled]);
   const put = (kind: ThingKind, { x, z }: { x: number; z: number }, state = {}) => { for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) adventure.clearGround(x + dx, z + dz); return adventure.add(kind, x, z, state); };
-  for (const [kind, right, up] of STATIONS) put(kind, onYard(right, up));
+  for (const [kind, right, up, state] of STATIONS) put(kind, onYard(right, up), state);
   // Two of each rock, the easy ones closest.
   (Object.keys(ORES) as Ore[]).forEach((ore, i) => { for (const row of [0, 1]) put('ore_rock', onYard(4 + row * 1.7, 0.2 + i * 1.9), { ore, shape: (i + row) % 3 }); });
   // What lies around, two of each, down the screen at the left.

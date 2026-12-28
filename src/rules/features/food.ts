@@ -1,18 +1,21 @@
 // Eating, in worlds with gear. What each food does is in rules/food.ts, and what works for someone right now in fed.ts. People eat before a fight, not in one.
 // Buffs are saved, because the world starts anew whenever the game changes. Health that comes back isn't: one food does that at a time, and another kind takes its place.
 import type { Adventure, Note } from '../adventure';
+import { SEASONING, type Ingredient } from '../dishes';
 import { afterEating, buffsNow, canEat, FOODS, isBuffId, isFood, isNight, NIGHT_CRITS, type BuffId, type Buffs, type Eaten, type FoodId } from '../food';
 import type { Player } from '../world';
 import { FOR_NOW, type Build } from './build';
 import { heal, healthOf, isDown, isHunted, SAVES } from './combat';
+import { seasoningOn } from './cooking';
 import type { Feature } from './feature';
 import { fedOf, setFed } from './fed';
 import { ate } from './healing';
 import { HEART_KINDS } from './health';
 
 /** What works for someone. lasts and left in milliseconds. healing: the food whose health is coming back to them. now: they eat this right now. saved: something in their food just kept them on their feet. */
-export interface FoodNews { who: number; eaten: { food: FoodId; left: number; lasts: number; does: Buffs }[]; healing: { food: FoodId; left: number; lasts: number } | null; now?: FoodId; saved?: true }
-interface Fed { eaten: Eaten[]; healing: { food: FoodId; next: number; left: number } | null }
+export interface FoodNews { who: number; eaten: { food: FoodId; left: number; lasts: number; does: Buffs }[]; healing: { food: FoodId; left: number; lasts: number } | null; now?: FoodId; saved?: true; /** The spice in what they eat right now. */ season?: Ingredient; /** For how long they still glow from a glowcap used as a spice. */ glow?: number }
+/** times and much: of all this healing, with what a spice adds. glows: until when a spice makes them glow. */
+interface Fed { eaten: Eaten[]; healing: { food: FoodId; next: number; left: number; times: number; much: number } | null; glows: number }
 const all = new WeakMap<Adventure, Map<string, Fed>>();
 const noteOf = (key: string) => `food:${key}`;
 
@@ -25,15 +28,15 @@ function saved(note: unknown): Eaten[] {
 }
 function fedIn(adventure: Adventure, player: Player): Fed {
   const here = all.get(adventure) ?? all.set(adventure, new Map()).get(adventure)!, key = adventure.key(player);
-  return here.get(key) ?? here.set(key, { eaten: saved(adventure.recall(noteOf(key))), healing: null }).get(key)!;
+  return here.get(key) ?? here.set(key, { eaten: saved(adventure.recall(noteOf(key))), healing: null, glows: 0 }).get(key)!;
 }
 function change(adventure: Adventure, player: Player, eaten: Eaten[]) {
   fedIn(adventure, player).eaten = eaten;
   adventure.remember(noteOf(adventure.key(player)), eaten.length ? eaten as unknown as Note : null);
 }
-function tell(adventure: Adventure, player: Player, more: Pick<FoodNews, 'now' | 'saved'> = {}, to?: Player) {
-  const { eaten, healing } = fedIn(adventure, player), { now } = adventure, heals = healing && FOODS[healing.food].heals!;
-  adventure.news('food', { who: player.id, eaten: eaten.map(({ food, until, lasts, does }) => ({ food, left: until - now, lasts, does })), healing: healing && { food: healing.food, left: healing.next - now + (healing.left - 1) * heals!.each, lasts: heals!.each * heals!.times }, ...more } satisfies FoodNews as unknown as Note, to);
+function tell(adventure: Adventure, player: Player, more: Pick<FoodNews, 'now' | 'saved' | 'season'> = {}, to?: Player) {
+  const { eaten, healing, glows } = fedIn(adventure, player), { now } = adventure, heals = healing && FOODS[healing.food].heals!;
+  adventure.news('food', { who: player.id, eaten: eaten.map(({ food, until, lasts, does }) => ({ food, left: until - now, lasts, does })), healing: healing && { food: healing.food, left: healing.next - now + (healing.left - 1) * heals!.each, lasts: heals!.each * healing.times }, ...(glows > now && { glow: glows - now }), ...more } satisfies FoodNews as unknown as Note, to);
 }
 
 function eat(adventure: Adventure, player: Player, food: FoodId) {
@@ -41,11 +44,13 @@ function eat(adventure: Adventure, player: Player, food: FoodId) {
   if (isDown(adventure, player) || !canEat(fed.eaten, fed.healing?.food ?? null, food, now) || !adventure.bag(player)[food]) return;
   if (isHunted(adventure, player)) { adventure.say(player, 'No time to eat in a fight.'); return; }
   if (!adventure.take(player, { [food]: 1 })) return;
-  const eaten = afterEating(fed.eaten, food, now);
-  if (heals) fed.healing = { food, next: now + heals.each, left: heals.times };
+  const season = seasoningOn(adventure, player, food), longer = season === 'bellsquash' ? SEASONING.hearty : 1, eaten = afterEating(fed.eaten, food, now, longer);
+  if (heals) { const times = Math.round(heals.times * longer); fed.healing = { food, next: now + heals.each, left: times, times, much: heals.much + (season === 'starberry' ? SEASONING.sweet : 0) }; }
+  if (season === 'dewberry') ate(adventure, player, heal(adventure, player, SEASONING.juicy));
+  if (season === 'glowcap') fed.glows = now + FOODS[food].lasts;
   if (eaten) change(adventure, player, eaten);
   work(adventure, player);
-  tell(adventure, player, { now: food });
+  tell(adventure, player, { now: food, ...(season && { season }) });
 }
 
 /** Works out what counts at this moment. */
@@ -98,7 +103,7 @@ export const food: Feature = {
     for (const player of adventure.players.values()) {
       const fed = fedIn(adventure, player), { healing } = fed;
       if (healing) {
-        const { much, each } = FOODS[healing.food].heals!;
+        const { much } = healing, { each } = FOODS[healing.food].heals!;
         if (isDown(adventure, player)) { fed.healing = null; tell(adventure, player); }
         else {
           for (; healing.left && healing.next <= now; healing.next += each, healing.left--) ate(adventure, player, heal(adventure, player, much));
