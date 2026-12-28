@@ -1,0 +1,16 @@
+.sound-board { display: grid; gap: .6rem; font-size: .85rem; }
+.sound-board .picks { display: flex; flex-wrap: wrap; gap: .3rem; }
+.sound-board strong { display: block; margin-bottom: .25rem; }
+.sound-board strong:empty { display: none; }
+.sound-board p { margin: 0; }
+.sound-board .choose { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; font-weight: 700; }
+.sound-board select { min-width: 0; min-height: 2.1rem; padding: 0 .5rem; border: 0; border-radius: 8px; background: #342c4f; color: #fff3c0; font: inherit; }
+.sound-board .slide { display: grid; grid-template-columns: 1fr auto; text-align: left; }
+.sound-board .slide b { font-variant-numeric: tabular-nums; }
+.sound-board .slide input { grid-column: 1 / -1; width: 100%; min-height: 1.6rem; margin: 0; padding: 0; background: none; accent-color: #8fd8c4; }
+.sound-board .line { display: grid; grid-template-columns: 6.4rem minmax(0, 1fr); align-items: center; min-height: 1.25rem; font-size: .78rem; }
+.sound-board .track { position: relative; height: .8rem; overflow: hidden; border-radius: 4px; background: #fff3c014; }
+.sound-board .track i { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 3px; background: #8fd8c4; }
+.sound-board .track[data-layer='hit'] i { background: #f0a868; } .sound-board .track[data-layer='element'] i { background: #c79bf0; } .sound-board .track[data-layer='tail'] i { background: #ffdf86; }
+.sound-board .track u { position: absolute; top: 0; bottom: 0; width: 1px; background: #fff; }
+.sound-board summary { font-weight: 700; cursor: pointer; padding: .25rem 0; }

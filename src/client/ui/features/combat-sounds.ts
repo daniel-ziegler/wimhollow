@@ -8,7 +8,10 @@ import { TEST } from '../../address';
 import { looseAt } from '../../view/features/bow-pose';
 import { BOSS_SOUNDS } from './boss-sounds';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
-import { inSeconds, PITCH, SwordSounds, swordSound, VOLUME, type Moment } from './sword-sounds';
+import { slow } from '../../pace';
+import { hitOf, strengthOf, swingOf, type Asked } from '../../makings/sounds';
+import { codedSources, strikesFrom, weaving, Woven } from './woven';
+import { inSeconds, PITCH, recordings, SwordSounds, swordSound, VOLUME, type Moment } from './sword-sounds';
 
 const FAR = 14;
 /** How high each kind's voice is, next to an imp's. */
@@ -44,6 +47,28 @@ export class FightSounds {
     if (TEST === null) return;
     const sword = this.sword = new SwordSounds(a, this.out), needs = () => { if (Object.values(swordSound.picked).some(take => take !== 'today')) void sword.load(); };
     swordSound.load = needs; needs();
+    weaving.hear = (parts, after = 0, first = true) => { this.wake(); void this.weaves().then(woven => { if (first) woven.hush(); if (this.on) woven.play(parts, a.currentTime + 0.03 + after); }); };
+    if (weaving.on) void this.weaves();
+  }
+  private woven: Woven | null = null;
+  private weaver: Promise<Woven> | null = null;
+  /** The sounds that are put together from parts (woven.ts). Their recordings come when somebody first wants them. */
+  private weaves(): Promise<Woven> {
+    const a = this.audio!;
+    return this.weaver ??= Promise.all([codedSources(a.sampleRate), recordings(a).catch(() => [])]).then(([coded, all]) => this.woven = new Woven(a, this.out, { ...coded, ...strikesFrom(all) }));
+  }
+  /** Whether all of this is heard from parts. A blow on a boss, and falling down, still have today's sound too. */
+  private weave(h: Happening, game: Game, t: number, near: number): boolean {
+    if (h.t !== 'swing' && h.t !== 'hit' && h.t !== 'beaten') return false;
+    if (!this.woven) { void this.weaves(); return false; }
+    const who = h.t === 'swing' ? h.who : h.by, swing = fightOf(game).swings.get(who), same = swing?.weapon === h.weapon ? swing : null, move = moveIn(h.weapon, h.t === 'swing' ? h.move : same?.move ?? 0, same?.finale ?? 0);
+    const made = (elementsOf(game).made.get(who) ?? []).slice(0, 3), of: Asked = { weapon: h.weapon, element: made[0] ?? null, foe: h.t === 'swing' ? null : h.kind, long: move.time / (same?.quick ?? 1), strong: strengthOf(move.stagger) }, pace = Math.max(0.05, slow.paused ? 1 : slow.speed);
+    const again = h.t !== 'swing' && t - (this.struck.get(who) ?? -1) < 0.06, at = h.t === 'swing' ? t + (same ? inSeconds(whenOf(same, move.contact) - performance.now()) : move.contact / 1000) : t;
+    if (h.t !== 'swing') this.struck.set(who, t);
+    const parts = (asked: Asked) => (h.t === 'swing' ? swingOf(asked) : hitOf(asked, again)), share = 1 / Math.sqrt(Math.max(1, made.length));
+    // Each further element adds only its own layer.
+    this.woven.play([...parts(of), ...made.slice(1).flatMap(element => parts({ ...of, element }).filter(p => p.layer === 'element'))].map(p => (p.layer === 'element' ? { ...p, loud: p.loud * share } : p)), at, near, pace);
+    return h.t !== 'beaten';
   }
   /** Whether the recordings for them are here, or not needed. */
   get readySword() { return !this.sword || this.sword.ready; }
@@ -95,6 +120,7 @@ export class FightSounds {
     const at = 'x' in h ? h : as ? game.position : game.people.get(h.who)?.shown, me = game.position, near = at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0;
     if (near <= 0) return;
     const moment = as ?? this.momentOf(h, game), t = a.currentTime + 0.001, p = 0.94 + Math.random() * 0.12;
+    if (weaving.on && !as && this.weave(h, game, t, near)) return;
     if (moment && this.sword) {
       const who = 'who' in h ? h.who : 'by' in h ? h.by : game.you, swing = fightOf(game).swings.get(who), move = 'move' in h ? h.move : swing?.weapon === 'moonsliver' ? swing.move : 0, elements = elementsOf(game).made.get(who) ?? [];
       const again = (moment === 'hit' || moment === 'last') && t - (this.struck.get(who) ?? -1) < 0.06;

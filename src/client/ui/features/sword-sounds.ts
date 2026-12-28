@@ -40,6 +40,8 @@ const LAYER = tuned('moonsliver', 'Sounds, layers of the new ones', { thump: 1, 
 /** The recordings, by name. All of one kind are "thump-1", "thump-2" and so on. */
 const FILES = TEST === null ? {} : import.meta.glob('./sword-clips/*.mp3', { eager: true, import: 'default', query: '?url' });
 const NAMES = Object.keys(FILES).map(path => [path.slice(path.lastIndexOf('/') + 1, -4), FILES[path]!] as const);
+/** All of them, for the sounds that are put together from parts (woven.ts). */
+export const recordings = (audio: BaseAudioContext) => Promise.all(NAMES.map(async ([name, url]) => { const answer = await fetch(url); if (!answer.ok) throw new Error(String(answer.status)); return [name, await audio.decodeAudioData(await answer.arrayBuffer())] as const; }));
 interface Clip { buffer: AudioBuffer; /** Some browsers leave silence before an MP3, which would make every blow late. */ from: number; /** How long after that it is loudest, in seconds. */ peak: number }
 
 /** Brings every take to about the loudness of today's sound, so that nobody picks one only because it is louder. Measured, not heard. Only the dash is louder than today's, which can hardly be heard in a fight. */
