@@ -17,7 +17,7 @@ const learned = () => { try { return Number(localStorage.getItem(KEPT)) || 0; } 
 export const chopping: StartScreen = app => {
   const { game } = app, trees = choppingOf(game), fight = fightOf(game), panel = new Panel(), canvas = document.getElementById('view')!;
   document.getElementById('hud')!.append(panel.root);
-  let good = learned(), told = -Infinity;
+  let good = learned(), told = -Infinity, key = false;
   const danger = () => { const { x, z } = game.position, angry = fight.nearest(x, z, ANGRY, true); return fight.isDown || angry !== null && !(angry === fight.boss && fight.boss.resting) || fight.nearest(x, z, IN_REACH) !== null; };
   /** Says which axe a tree takes, or what holds it. */
   const without = ({ wood }: Tree) => {
@@ -33,13 +33,20 @@ export const chopping: StartScreen = app => {
   if (__TRY__) Object.assign(globalThis, { chopping: trees }); // for trying it from a script
   trees.links = { panel, strike: (tree, off, long) => app.ask('chopping', { tree, off, long }), clear: stump => app.ask('chopping', { stump }), say: text => app.say(text), onScreen: at => app.onScreen(at), danger };
 
+  // A stump takes one blow after the other for as long as people hold the mouse, a finger or E.
+  const hold = (stump: Tree) => { key = false; trees.sounds.wake(); trees.hew(stump); };
+  for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, e => { if (e.isPrimary && !key) trees.letGo(); }, true);
+  window.addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat) key = true; }, true);
+  window.addEventListener('keyup', e => { if (e.code === 'KeyE') { key = false; trees.letGo(); } }, true);
+  window.addEventListener('blur', () => { key = false; trees.letGo(); });
+
   // Before the game's own listeners, for which a press on a phone means walking, and a click a punch.
   window.addEventListener('pointerdown', e => {
     if (e.target !== canvas || e.button !== 0) return;
     if (!e.isPrimary || app.aimed || wand.out || clickless() || danger()) return;
     const at = app.ground(e.clientX, e.clientY), going = trees.engaged(at), stump = going ? null : trees.stumpAt(at), tree = going ?? stump ?? trees.treeAt(at);
     if (!tree || !trees.axe) return;
-    if (stump && cuts(trees.axe, stump.wood)) { e.stopImmediatePropagation(); e.preventDefault(); window.focus(); trees.sounds.wake(); trees.hew(stump); return; }
+    if (stump && cuts(trees.axe, stump.wood)) { e.stopImmediatePropagation(); e.preventDefault(); window.focus(); hold(stump); try { canvas.setPointerCapture(e.pointerId); } catch { /* up again already */ } return; }
     // The press is still a punch then, or a step.
     if (!trees.cuttable(tree)) { without(tree); return; }
     e.stopImmediatePropagation(); e.preventDefault(); window.focus(); trees.sounds.wake();
@@ -48,9 +55,10 @@ export const chopping: StartScreen = app => {
 
   return {
     offer(): Offer | null {
-      const near = trees.closest, stump = trees.swings ? null : trees.closestStump;
+      const near = trees.closest, stump = trees.swings ? null : trees.closestStump, hews = trees.hewn;
+      if (hews) return { word: 'Hold: Clear', name: 'Stump', far: 0, at: { ...trees.offerAt(hews), y: 1.1 }, sign: nothing, use() {} };
       if (!near && !stump || danger()) return null;
-      if (stump && (!near || stump.far < near.far)) { const { tree } = stump; return { word: 'Clear', name: 'Stump', far: stump.far, at: { ...trees.offerAt(tree), y: 1.1 }, use() { trees.sounds.wake(); trees.hew(tree); } }; }
+      if (stump && (!near || stump.far < near.far)) { const { tree } = stump; return { word: 'Hold: Clear', name: 'Stump', far: stump.far, at: { ...trees.offerAt(tree), y: 1.1 }, hold: () => hold(tree), use() { trees.sounds.wake(); trees.hew(tree); if (!key) trees.letGo(); } }; }
       if (!near) return null;
       const { tree, far } = near, at = trees.offerAt(tree);
       return { word: 'Chop', name: nameOf(tree), far: trees.busy ? 0 : far, at, ...((trees.busy || trees.swings) && { sign: nothing }), use() { trees.sounds.wake(); trees.down(tree); } };
