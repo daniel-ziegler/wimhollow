@@ -1,0 +1,94 @@
+// "npm run shakes" looks for movement that jitters: it plays every weapon, walking, turning, stopping and dashing, and writes down where the body, head, hands, feet, scarf and weapon are in each picture.
+// From the pictures before, it works out where each part should be next. A part that is far from there for one picture has jumped, and one that turns back and forth within a few pictures shakes.
+// It plays the built game, so run "npm run build" first. docs/guide/moves.md says how to use it.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { serveBuilt } from './built.mjs';
+import { film } from './film.mjs';
+
+const given = process.argv.slice(2), has = name => { const at = given.indexOf(`--${name}`); return at >= 0 && !!given.splice(at, 1); }, take = (name, or) => { const at = given.indexOf(`--${name}`); return at < 0 ? or : given.splice(at, 2)[1]; };
+const url = take('url'), out = take('out', '/tmp/shakes'), most = Number(take('lines', 6)), strict = has('strict'), again = has('again');
+const ALL = ['thorn_sword', 'harvest_sickle', 'moonsliver', 'greatsword', 'frostfang', 'acorn_maul', 'bellringer', 'edelweiss_spear', 'storm_staff', 'bloom_staff', 'cloud_staff', 'willow_bow', 'ramhorn_bow', 'acorn_shield', 'silver_shield'];
+const weapons = take('weapons', ALL.join(',')).split(','), acts = take('acts')?.split(',');
+if (given.length) { console.log('npm run shakes -- [--weapons moonsliver,willow_bow] [--acts "swings,walking"] [--lines 6] [--strict] [--again] [--url address] [--out folder]'); process.exit(2); }
+mkdirSync(out, { recursive: true });
+
+/** What a part may do before it counts, in the figure's own units. It is 42 tall. jump: how far from where it should be. shake: how far back and forth. */
+const FINE = { jump: 2.2, shake: 0.35 };
+/** So many pictures at most between two turns, or it's a movement and no shaking. */
+const SOON = 5;
+const SCARF = { jump: 3, shake: 0.7 };
+
+/** Everything that a part does too suddenly. */
+function sudden(part, way) {
+  const { jump, shake } = part.startsWith('scarf') ? SCARF : FINE, found = [], step = way.slice(1).map((p, i) => p.map((v, k) => v - way[i][k])), long = step.map(s => Math.hypot(...s));
+  for (let i = 1; i < step.length - 1; i++) {
+    // One picture alone moves much further than the ones around it. A fast swing speeds up over a few of them.
+    const past = long[i] - 1.5 * Math.max(long[i - 1], long[i + 1]);
+    if (past > jump) found.push({ kind: 'jumps', at: i + 1, much: past });
+  }
+  // It turns around, and around again soon after. The smallest of the three ways, before, between and after, is how much it shakes: a quick wind-up before a blow is long in only one of them.
+  const turns = [], far = (a, b) => Math.hypot(...way[a].map((v, k) => v - way[b][k]));
+  for (let i = 1; i < step.length; i++) if (long[i] > 0.05 && long[i - 1] > 0.05 && step[i].reduce((sum, v, k) => sum + v * step[i - 1][k], 0) / (long[i] * long[i - 1]) < -0.3) turns.push(i);
+  turns.forEach((i, n) => {
+    const next = turns[n + 1]; if (next === undefined || next - i > SOON) return;
+    const much = Math.min(far(i, Math.max(turns[n - 1] ?? 0, i - SOON)), far(i, next), far(next, Math.min(turns[n + 2] ?? way.length - 1, next + SOON)));
+    if (much > shake) found.push({ kind: 'shakes', at: next, much });
+  });
+  return found;
+}
+
+const server = url || again ? null : await serveBuilt(), base = url ?? server?.url;
+const at = p => ({ x: p.x ?? p[0], y: p.y ?? p[1] });
+const ACTS = {
+  resting: async ({ page, tick }) => {
+    // First with the weapon on the back, then in the hand after a blow, and until it is on the back again.
+    for (const click of [false, true]) {
+      if (click) { await page.mouse.down(); await tick(40); await page.mouse.up(); await tick(1500); }
+      await page.keyboard.down('d'); await tick(500); await page.keyboard.up('d'); await tick(click ? 2500 : 400);
+    }
+  },
+  swings: async ({ page, tick }) => { await page.mouse.down(); await tick(5200); await page.mouse.up(); await tick(900); },
+  'slow clicks': async ({ page, tick }) => { for (let i = 0; i < 5; i++) { await page.mouse.down(); await tick(60); await page.mouse.up(); await tick(760); } },
+  'right click': async ({ page, tick }) => { for (const hold of [60, 900]) { await page.mouse.down({ button: 'right' }); await tick(hold); await page.mouse.up({ button: 'right' }); await tick(1300); } },
+  walking: async ({ page, tick }) => { for (const key of ['d', 'a', 'd']) { await page.keyboard.down(key); await tick(900); await page.keyboard.up(key); } await tick(700); },
+  turning: async ({ page, tick }, me) => { for (let i = 0; i <= 90; i++) { const a = i / 90 * Math.PI * 4; await page.mouse.move(me.x + Math.cos(a) * 180, me.y + Math.sin(a) * 180); await tick(1000 / 60); } await tick(500); },
+  dashing: async ({ page, tick }) => { for (const key of ['d', 'a']) { await page.keyboard.down(key); await tick(250); await page.keyboard.press('Space'); await tick(700); await page.keyboard.up(key); await tick(400); } },
+  'swings while walking': async ({ page, tick }) => { await page.mouse.down(); for (const key of ['d', 'a']) { await page.keyboard.down(key); await tick(1300); await page.keyboard.up(key); } await page.mouse.up(); await tick(700); },
+};
+const all = [], sunk = [];
+/** What goes further into the ground than this is seen, in the figure's own units. */
+const DEEP = 0.3;
+function note(weapon, act, seen) {
+  const time = []; seen.reduce((sum, s, i) => (time[i] = sum + s.seconds * 1000), 0);
+  const deep = seen.map(s => -(s.at.lowest?.[1] ?? 0)), worst = deep.reduce((most, v, i) => (v > deep[most] ? i : most), 0);
+  if (deep[worst] > DEEP) sunk.push({ weapon, act, much: deep[worst], ms: Math.round(time[worst]), long: Math.round(seen.reduce((sum, s, i) => sum + (deep[i] > DEEP ? s.seconds * 1000 : 0), 0)) });
+  for (const part of Object.keys(seen[0]?.at ?? {}).filter(part => part !== 'lowest')) for (const s of sudden(part, seen.map(s => s.at[part] ?? seen[0].at[part]))) all.push({ weapon, act, part, kind: s.kind, much: s.much, ms: Math.round(time[s.at]) });
+}
+async function play(weapon) {
+  const it = await film(`${base}/?test=feel&feel=${weapon},-,yellow_pendant,leather_boots&fight=still`), { page, tick } = it;
+  await tick(1500);
+  const me = at(await page.evaluate(() => window.feelWatch.me()));
+  for (const [name, act] of Object.entries(ACTS)) {
+    if (acts && !acts.includes(name)) continue;
+    await page.mouse.move(me.x + 200, me.y + 10); await tick(600);
+    await page.evaluate(() => { const { limbs } = window.feelWatch; limbs.seen.length = 0; limbs.on = true; });
+    await act(it, me);
+    const seen = await page.evaluate(() => { const { limbs } = window.feelWatch; limbs.on = false; return limbs.seen; });
+    writeFileSync(`${out}/${weapon}-${name.replaceAll(' ', '-')}.json`, JSON.stringify(seen));
+    note(weapon, name, seen);
+  }
+  await it.close();
+}
+if (again) for (const weapon of weapons) for (const name of Object.keys(ACTS)) { if (acts && !acts.includes(name)) continue; note(weapon, name, JSON.parse(readFileSync(`${out}/${weapon}-${name.replaceAll(' ', '-')}.json`))); }
+const queue = again ? [] : [...weapons]; await Promise.all([0, 1, 2].map(async () => { for (let w; (w = queue.shift());) await play(w).catch(error => { console.log(`BROKE  ${w}: ${error.message.split('\n')[0]}`); process.exitCode = 1; }); }));
+server?.close();
+for (const weapon of weapons) {
+  const by = new Map();
+  for (const l of all.filter(l => l.weapon === weapon)) { const key = `${l.act}, ${l.part} ${l.kind}`, was = by.get(key); by.set(key, { times: (was?.times ?? 0) + 1, much: Math.max(was?.much ?? 0, l.much), ms: was && was.much >= l.much ? was.ms : l.ms }); }
+  const worst = [...by].sort((a, b) => b[1].much * Math.sqrt(b[1].times) - a[1].much * Math.sqrt(a[1].times));
+  console.log(`${weapon === '-' ? 'empty hands' : weapon}: ${worst.length ? '' : 'smooth'}`);
+  for (const [key, { times, much, ms }] of worst.slice(0, most)) console.log(`  ${key} ${times} times, at most ${much.toFixed(1)} at ${ms} ms`);
+  for (const { act, much, ms, long } of sunk.filter(s => s.weapon === weapon)) console.log(`  ${act}, IN THE GROUND for ${long} ms, at most ${much.toFixed(1)} deep at ${ms} ms`);
+}
+if (strict && (all.length || sunk.length)) process.exitCode = 1;
+process.exit();
