@@ -875,8 +875,6 @@ export const canFight = (adventure: Adventure, player: Player): boolean => fight
 export const isDown = (adventure: Adventure, player: Player): boolean => fightIn(adventure).hero(player).downUntil > 0;
 /** When someone starts to heal. Every blow, given or taken, puts it off by HERO.rest. */
 export const healsAt = (adventure: Adventure, player: Player): number => fightIn(adventure).hero(player).healAt;
-/** Whether an enemy is after them, or a boss fights near them. */
-export const isHunted = (adventure: Adventure, player: Player): boolean => fightIn(adventure).hunted(player);
 /** When the punch that someone is in ends. It moves on with every new one. */
 /** How much more their weapon does right now, because it is a finale: for what isn't a blow, such as an arrow. */
 export const grandOf = (adventure: Adventure, player: Player): { finale: number; power: number; reach: number } => { const hero = fightIn(adventure).hero(player), finale = hero.move < 0 ? 0 : hero.finale; return { finale, power: finalePower(finale, buildOf(adventure, player).slots.weapon?.grander), reach: finaleReach(finale) }; };
