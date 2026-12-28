@@ -207,7 +207,7 @@ export const GEAR_RECIPES = {
   cooking_fire: { makes: 'cooking_fire', needs: { branch: 6, stone: 5 } },
   chopping_table: { makes: 'chopping_table', needs: { branch: 6, stone: 2 } },
   stone_wall: { makes: 'stone_wall', needs: { stone: 1 } },
-  lantern: { makes: 'lantern', needs: { branch: 2, stone: 1, glow_gem: 1 } },
+  lantern: { makes: 'lantern', needs: { branch: 3, stone: 2 } },
   canoe: { makes: 'canoe', needs: { birch_wood: 10, reed: 6, beeswax: 3 } },
   pick_stone: { makes: 'pick_stone', needs: { branch: 3, stone: 4 } },
   pick_amber: { makes: 'pick_amber', needs: { pick_stone: 1, birch_wood: 2, amber: 6, bark_curl: 1 } },

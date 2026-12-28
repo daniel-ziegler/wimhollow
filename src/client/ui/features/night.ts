@@ -1,4 +1,4 @@
-// Wim says by itself that it gets dark soon, and that the first safe home is done. When is in rules/features/night.ts.
+// Wim says by itself that it gets dark soon, that walls help too, and that the first safe home is done. When is in rules/features/night.ts.
 import type { NightNews } from '../../../rules/features/night';
 import { companionOf } from '../../companion';
 import { wimText } from '../../wim-lines';
