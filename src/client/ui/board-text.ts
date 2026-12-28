@@ -179,6 +179,7 @@ function copiedBy(board: Board, drop: Placed, seen: readonly Placed[] = []): Sew
 }
 /** How a patch gets its spirit energy, which is in work() in rules/patchwork.ts. */
 export const CONNECTS = 'It has to touch your pendant or a connected Glass Bead.';
+const DRY = `No effect: ${CONNECTS.replace('It', 'it')}`;
 /** What a patch that uses energy says about it where it lies, or null if it is not one of them. */
 export function drawsOn(id: number, does: Working): string | null {
   const flow = does.flows.find(f => f.to === id), pendant = does.cores.pendant;
@@ -187,8 +188,8 @@ export function drawsOn(id: number, does: Working): string | null {
 /** Why a patch does nothing. Null if it does something, or if it needs no piece, such as a heart. */
 export function whyNot(board: Board, id: number, does: Working = work(board)): string | null {
   const placed = board.pieces[id], info = placed && pieceOf(placed.item), mine = does.arrows.filter(a => a.from === id);
-  if (isDry(does, id)) return `No effect: it needs a connection to your pendant. ${CONNECTS}`;
-  if (info?.conducts) return !SPIRIT.on ? 'No effect: only pendants with spirit energy need it.' : !does.flows.some(f => f.to === id) ? `No effect: it needs a connection to your pendant. ${CONNECTS}` : does.flows.some(f => f.from === id) ? null : 'No effect yet: put a patch that uses spirit energy beside it.';
+  if (isDry(does, id)) return DRY;
+  if (info?.conducts) return !SPIRIT.on ? 'No effect: only pendants with spirit energy need it.' : !does.flows.some(f => f.to === id) ? DRY : does.flows.some(f => f.from === id) ? null : 'No effect yet: put a patch that uses spirit energy beside it.';
   const by = does.off.get(id);
   if (by !== undefined) return `No effect: ${board.pieces[by]!.item === placed!.item ? `it touches another ${ITEMS[placed!.item].name}` : board.pieces[by]!.item === 'hot_coal' ? 'patches that touch a Hot Coal stop working' : 'it lies on the sharp side of a Bramble Thorn'}.`;
   if (placed && info?.chain) {

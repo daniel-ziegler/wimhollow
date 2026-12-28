@@ -59,6 +59,8 @@ export const WIM_LINES = {
 
   bye: { part: FREE, when: 'You beat the Seamantis. He says it once by himself, and from then on he only keeps you company', in: GEAR, text: 'Wow, you know your way around. You can take it from here.' },
   'now.sew': now('to sew on a patch', 'That patch wants a pocket. Look under Patchwork, in your bag.'),
+  'now.dry': now('to connect a patch to your pendant', 'One of your patches is thirsty! It wants to sit beside your pendant.'),
+  'now.beads': now('to connect a patch, once you have a connector', 'Ooh, beads! Pendant, bead, thirsty patch. Trickle, trickle.'),
   'now.shrine': now('to level up at a shrine', 'You’re brighter than before. A shrine would like that.'),
   'now.roles': now('to make a shield or a staff', 'A shield or a staff? I’d pick one. You have the hands.'),
   'now.stones': now('the stacked stones', 'Somebody stacked stones in the Mushroom Hollow. They never finished. Rude.'),

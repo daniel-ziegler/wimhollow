@@ -19,6 +19,7 @@ import { TUFTS } from '../rules/features/guide';
 import { AT_TABLET, fromRuin, ruinOf } from '../rules/features/ruin';
 import { INTRO_SPOTS } from '../rules/intro-land';
 import { canSew, hasSewn } from './sewing';
+import { spiritOf } from './spirit';
 
 /** Somewhere that sparkles: its middle, how far the sparkles reach across and down the screen and up, in tiles, and how many show at once. */
 export interface Place { x: number; z: number; wide: number; deep: number; tall: number; count: number; /** How far they stay in front of its middle, so that nothing round hides them. */ front?: number }
@@ -93,6 +94,12 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
     return [{ text: 'Solve the puzzle up on the mountain', done: false, id: 'mountain', about: 'now.mountain', places: big(things.find(t => t.kind === 'garden' && placeOfGarden(String(t.state.board)) === 'garden6')) }];
   }
   return solved < puzzles.length ? [{ text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', about: 'now.puzzles', places: () => [] }] : [];
+}
+/** While the first patch that needs energy has no connection, and then done. */
+function energyGoal(game: Game): Goal[] {
+  const first = spiritOf(game).first;
+  if (!first || !(first.dry || first.linked)) return [];
+  return [{ text: first.dry ? `Connect your ${itemInfo(first.dry).name} to your pendant: side by side${first.beads ? ', or with beads between them' : ''}` : 'Connect a patch to your pendant', done: first.linked, id: 'energy', about: first.beads ? 'now.beads' : 'now.dry', places: () => [] }];
 }
 /** What each game was told last, for the map. */
 const TOLD = new WeakMap<Game, GoalsNews>();
@@ -208,7 +215,7 @@ function benchGoal(game: Game, done: boolean): Goal {
 /** Everyone solves the puzzles together. The weapon and the Wartlock are your own. */
 export function goalsOf(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {
-    const step = ownStep(game, told.guide ?? 'done'), after = () => [...shrineGoal(game), ...rolesGoal(game), ...nextLight(game, told)];
+    const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...shrineGoal(game), ...rolesGoal(game), ...nextLight(game, told)];
     // Whoever hasn't sewn yet, while the others have gone on, can go on too.
     return [...lightsGoal(game, told), ...(step === 'done' ? [] : onIntro(game, step)), ...(step === 'done' || (step === 'sew' && !told.guide) ? after() : [])];
   }
@@ -244,6 +251,7 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
     },
     ...boss('seamantis', 'Defeat the silky one', 'golden_thimble', 'living_thread', 'healing_patch'),
     ...(game.gear && canSew(game) ? [{ text: 'Sew a patch into your patchwork', about: 'now.sew' as const, done: hasSewn(game), places: () => [] }] : []),
+    ...energyGoal(game),
     {
       text: 'Defeat the crusty one', done: told.won,
       // Not in a fight, where people have to see what it does.
