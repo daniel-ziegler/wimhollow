@@ -97,11 +97,16 @@
 #hud #tip.tight .stats { margin: .3em 0; font-size: .8rem; }
 #hud #tip.tight :is(p.words, dl.words) { margin-top: .35rem; font-size: .76rem; }
 /* A click keeps it, and then the mouse can go into it. */
-#hud #tip.pinned { pointer-events: auto; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38), 0 0 0 3px #ffc93d; }
+#hud #tip.pinned { pointer-events: auto; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38), 0 0 0 4px #ffc93d; }
 #hud #tip.long { overflow-y: auto; scrollbar-width: thin; }
 
-/* On the patchwork it has a color of its own, so that it is never taken for the cream panel beside the board or for a pocket. */
-#hud #tip.docked { background: #e3d9ff; }
-#hud #tip.docked :is(.stats, .part) { border-color: #a996e0; }
-#hud #tip.docked .combo span:not(.last) { background: #cdbff7; }
-#hud #tip.docked .fx > i.dot { background: #7f6cb8; }
+/* In the bag and on the patchwork it has a color of its own, so that it is never taken for the cream panel beside the board or for a pocket. */
+#hud #tip.in-bag { background: #e3d9ff; }
+#hud #tip.in-bag :is(.stats, .part) { border-color: #a996e0; }
+#hud #tip.in-bag .combo span:not(.last) { background: #cdbff7; }
+#hud #tip.in-bag .fx > i.dot { background: #7f6cb8; }
+/* The picture of what it is about, in front of its name. */
+#hud #tip.in-bag .tip-text > h2 { display: flex; align-items: center; gap: .5rem; }
+#hud #tip.in-bag .tip-text > h2 > :is(img, .no-picture) { flex: none; width: 2.3rem; height: 2.3rem; object-fit: contain; }
+/* On the patchwork, the same light is around it, around what it is about, and in the thread between them. */
+#hud #tip.docked:not(.pinned) { box-shadow: 0 .3rem 0 rgb(29 24 48 / .38), 0 0 0 4px #b99cff; }
