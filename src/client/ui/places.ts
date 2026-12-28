@@ -7,7 +7,8 @@ import { heldIn, isKeepsake, isLoose, stackOf, toolSlotOf, wearOf, type ItemId, 
 export interface Lying { item: ItemId; count: number; started: boolean; nth: number }
 /** What a pocket remembers, so that the same stack stays in it. */
 export type Kept = Pick<Lying, 'item' | 'started'> | null;
-export interface Wish { item: ItemId; cell: number }
+/** leaves: what still lies there and is on its way out, because the server answers one after the other. */
+export interface Wish { item: ItemId; cell: number; leaves?: ItemId | undefined }
 
 /** Lays stacks into pockets: each where it was, then where somebody just put it, and the rest into the first free ones. least: how many pockets there are, though nothing is ever left out. */
 export function arrange(kept: readonly Kept[], stacks: readonly Lying[], least: number, wishes: readonly Wish[] = []): (Lying | null)[] {
@@ -15,7 +16,12 @@ export function arrange(kept: readonly Kept[], stacks: readonly Lying[], least: 
   const lay = (cell: number, is: (s: Lying) => boolean) => { const i = cells[cell] ? -1 : rest.findIndex(is); if (i >= 0) cells[cell] = rest.splice(i, 1)[0]!; };
   kept.forEach((k, cell) => { if (k) lay(cell, s => s.item === k.item && s.started === k.started); });
   kept.forEach((k, cell) => { if (k) lay(cell, s => s.item === k.item); });
-  for (const { item, cell } of wishes) if (cell >= 0 && cell < cells.length) lay(cell, s => s.item === item);
+  for (const { item, cell, leaves } of wishes) {
+    if (cell < 0 || cell >= cells.length) continue;
+    const there = cells[cell];
+    if (there && there.item === leaves && rest.some(s => s.item === item)) { cells[cell] = null; rest.push(there); }
+    lay(cell, s => s.item === item);
+  }
   for (const s of rest) { const free = cells.indexOf(null); if (free < 0) cells.push(s); else cells[free] = s; }
   // Pockets past the last one are only there while something is in them.
   while (cells.length > least && !cells.at(-1)) cells.pop();
