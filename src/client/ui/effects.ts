@@ -113,7 +113,7 @@ export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlo
 export const priceEffect = (slot: WearSlot): Does => (slot === 'weapon' ? stat('both', PRICE.stronger) : slot === 'pendant' && SPIRIT.on ? stat('flow', 1 / PRICE.wait - 1) : stat('cooldown', PRICE.wait - 1));
 const PAYS: Effect = { at: 'back', does: { k: 'by', of: [['weapon', priceEffect('weapon')], ['boots', priceEffect('boots')], ['pendant', { k: 'stat', stat: 'flow', by: 1 / PRICE.wait - 1 }]] } };
 /** What sets a patch off, and how often at most. */
-const SETS: Effect = { at: 'starts', does: { k: 'sets' } };
+const SETS: Effect = { at: 'starts', what: 'special', does: { k: 'sets' } };
 
 /** What a triggered patch gives the piece in front of it. much: with its Efficacy. */
 export function momentDoes(gives: 'stronger' | 'sooner' | 'mends', slot: WearSlot, much = 1): Pick<Effect, 'does' | 'to' | 'within' | 'next'> {
@@ -212,6 +212,8 @@ export function bothOf(piece: SlotBuild): 'both' | 'damage' | 'healing' {
 }
 /** What people do with this piece to set off a patch at its green arrow. */
 export const usedBy = (item: ItemId): keyof typeof WHENS => (wearOf(item) === 'boots' ? 'dash' : wearOf(item) === 'weapon' ? 'finisher' : isShield(item) ? 'block' : energyIn(item) ? 'shift' : 'use');
+/** Whether a main hand's right click triggers patches as its Finisher does. The bolts of the Silver Staff don't, because magic-bolt.ts counts them as a move of their own. */
+export const rightTriggers = (item: ItemId) => item !== 'storm_staff';
 /** What an element does to a piece. Boots hit nobody themselves: some leave a trail, and some burst where the dash ends. */
 export function elementOn({ item, stronger }: Pick<SlotBuild, 'item' | 'stronger'>, element: Element): Effect[] {
   const puts: Does = { k: 'stack', state: element, many: 1 };
@@ -240,7 +242,7 @@ export function attachedEffects(piece: SlotBuild, added: Added, slots: Build['sl
   if (added.braids) return [{ does: { k: 'elements', many: 2 } }];
   if (added.pays) return [{ does: own(priceEffect(slot)), bad: true }];
   if (added.uses) return [{ when: 'trigger', does: slot === 'boots' ? stat('charge', 1, true) : { k: 'swing' } }];
-  if (added.sets || added.starts) return [{ does: { k: 'sets', by: usedBy(item) } }];
+  if (added.sets || added.starts) return [{ does: { k: 'sets', by: usedBy(item), ...(!rightTriggers(item) && { alone: true as const }) } }];
   if (added.setBy) { const gives = givesTo(added, piece); return gives ? [{ when: 'trigger', ...gives }] : []; }
   if (added.joins) return lentEffects(slots[added.joins]!, piece);
   // Boots without an element have only their speed.
