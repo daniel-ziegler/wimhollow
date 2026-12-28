@@ -48,12 +48,14 @@ describe('what a tooltip says about stacks is what happens', () => {
     for (let i = 1; i <= most; i++) { f.hit(element); expect(f.on(element)).toBe(uses && i === most ? 0 : i); }
     if (!uses) { f.hit(element); expect(f.on(element)).toBe(most); }
   });
-  it('Burn deals its part of the damage per second for each stack', () => {
-    const f = fight(), part = JSON.stringify(stateEffects('fire')).match(/"part":([\d.]+)/)![1]!;
-    // 10 damage each second for long enough that it is what people do in a second.
-    for (let i = 0; i < 20; i++) { f.hit('fire'); f.run(1000); }
-    const had = f.foe.hp; f.run(2000);
-    expect((had - f.foe.hp) / 2).toBeCloseTo(10 * Number(part) * f.on('fire'), 0);
+  it('Burn deals its damage each second for each stack, however hard the hits are', () => {
+    const each = (stateEffects('fire').map(e => e.does).find(d => d.k === 'damage') as { much: number }).much;
+    for (const damage of [1, 50]) {
+      const f = fight();
+      for (let i = 0; i < 5; i++) f.hit('fire', damage);
+      const had = f.foe.hp; f.run(4000);
+      expect((had - f.foe.hp) / 4).toBeCloseTo(each * f.on('fire'), 0);
+    }
   });
   it('With the Tinderbox, only a Finisher uses up all Burn, and deals its part of what was left', () => {
     const bends = [pieceOf('tinderbox')!.bends!], { part } = says(stateEffects('fire', bends), 'flares'), f = fight(['moonsliver', 'fire_patch', 'tinderbox', 'needle']), build = buildOf(f.adventure, f.ada), own = [...build.bends];
@@ -61,8 +63,8 @@ describe('what a tooltip says about stacks is what happens', () => {
     for (let i = 0; i < 20; i++) { f.hit('fire'); f.run(1000); }
     expect(f.on('fire')).toBe(5);
     const had = f.foe.hp; soak(f.adventure, f.ada, ['fire'], [{ who: f.foe, damage: 10 }], true);
-    // 10 damage a second, five stacks, and all of their six seconds, because the blow itself put a stack on.
-    expect(f.on('fire')).toBe(0); expect(had - f.foe.hp).toBeCloseTo(10 * ELEMENTALS.fire.hold.burns!.part * 5 * 6 * part, 0);
+    // The burn of five stacks, and all of their six seconds, because the blow itself put a stack on.
+    expect(f.on('fire')).toBe(0); expect(had - f.foe.hp).toBeCloseTo(ELEMENTALS.fire.hold.burns!.rate * 5 * 6 * part, 0);
     (build as { bends: readonly Bend[] }).bends = own;
   });
 });

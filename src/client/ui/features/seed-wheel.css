@@ -10,7 +10,8 @@
 #seeds i b { position: absolute; left: 50%; top: 50%; margin: -.7rem 0 0 -.8rem; min-width: 1.35rem; padding: 0 .25rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--paper); font-size: .78rem; line-height: 1.1rem; text-align: center; }
 #seeds .moon { position: static; display: inline-block; width: .8rem; height: .8rem; margin-right: .2rem; vertical-align: -.1rem; overflow: visible; filter: none; animation: none; }
 #seeds .moon path { fill: #7d86e0; stroke: var(--ink); stroke-width: 1.4; paint-order: stroke; }
-#seeds i .moon { position: absolute; left: -4px; top: -4px; width: 1.15rem; height: 1.15rem; margin: 0; }
+#seeds i u { position: absolute; left: 50%; top: 50%; width: 1.15rem; height: 1.15rem; margin: -.575rem; }
+#seeds i .moon { display: block; width: 100%; height: 100%; margin: 0; }
 #seeds .hub { position: absolute; left: calc(-1 * var(--hub)); top: calc(-1 * var(--hub)); width: calc(2 * var(--hub)); height: calc(2 * var(--hub)); min-height: 0; padding: 0 .4rem; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 3px solid var(--ink); border-radius: 50%; background: var(--paper); color: var(--ink); font-size: calc(.78rem * var(--fit, 1)); line-height: 1.2; }
 #seeds .hub b { max-width: 6.4rem; font: 600 calc(1.02rem * var(--fit, 1))/1.05 Fredoka, sans-serif; text-wrap: balance; }
 #seeds .hub span { color: #6b4c36; }

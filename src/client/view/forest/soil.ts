@@ -1,7 +1,7 @@
 // The soil that an oak's roots push up around its foot, and the grass on its slope. Each tree turns, stretches and colors it with its trunk.
 import { GATE, onMountain } from '../../../rules/mountain';
 import { heapHigh } from '../areas/heaps';
-import { inMarket } from '../../../rules/market';
+import { marketOf } from '../../../rules/market';
 import { heightAt } from '../mountain/ground';
 import * as THREE from 'three';
 import type { Scenery, WorldMap } from '../../../rules/map';
@@ -93,7 +93,7 @@ function rootAt(tree: Scenery, x: number, z: number) {
 const FOOT = 0.14; // how far around their middle someone feels the ground, which evens out small lumps
 /** How high someone stands here, on the soil and roots around an oak. It is only for looks: for the rules all ground is flat. */
 export function footingAt(map: WorldMap, x: number, z: number) {
-  if (map.mountain && onMountain(x, z).v < GATE.v + 2 || map.market && inMarket(x, z)) return heightAt(x, z);
+  if (map.mountain && onMountain(x, z).v < GATE.v + 2 || map.market && marketOf(map.market).has(x, z)) return heightAt(x, z);
   const perch = perchHigh(map, x, z);
   if (perch > 0) return perch;
   const deck = deckAt(map.wild?.decks, x, z);

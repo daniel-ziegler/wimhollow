@@ -81,6 +81,27 @@ describe('crops', () => {
     for (const item of Object.keys(all) as (keyof typeof all)[]) expect([item, now[item]]).toEqual([item, had[item]]);
   });
 
+  it('in long planters come back whole, and trinkets swapped at a corner are never lost or doubled', () => {
+    for (const [item, squares, frames] of [['planter_row', 3, 2], ['long_planter', 6, 3]] as const) for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
+      const { adventure, join } = start(), ada = join(), all = { [item]: 1, forest_frame: frames, forest_arch: frames, sun_catcher: 1, butterfly: 1, tortoise: 1 } satisfies Items;
+      adventure.give(ada, all);
+      // Away from where everyone arrives.
+      Object.assign(ada, { x: Math.floor(X) + 10.5, z: Math.floor(Z) + 0.5 });
+      const x = ada.x + dx, z = ada.z + dz;
+      const put = (what: ItemId) => adventure.receive(ada, { t: 'useItem', item: what, x, z }), stand = () => [...adventure.thingsOf('planter')];
+      put(item);
+      expect(new Set(stand().map(t => `${t.x},${t.z}`)).size).toBe(squares);
+      put('forest_frame'); put('forest_arch'); put('sun_catcher');
+      const id = stand().find(t => t.x === x && t.z === z)!.id, hang = (side: string, trinket?: string) => adventure.receive(ada, { t: 'ask', feature: 'farming', ask: { hang: id, side, ...(trinket && { trinket }) } } as never);
+      // Swapped, asked for twice, not in the bag, no trinket, and taken off, which leaves only the right one. Another by hand goes to the empty corner.
+      hang('left', 'tortoise'); hang('right', 'tortoise'); hang('right', 'butterfly'); hang('right', 'moonlight'); hang('right', 'stone'); hang('middle', 'sun_catcher'); hang('left'); hang('left'); put('sun_catcher');
+      expect(stand().map(t => [t.state.home, t.state.arch, t.state.left, t.state.right])).toEqual(Array(squares).fill(['forest', 1, 'sun_catcher', 'butterfly']));
+      takeBack(adventure, ada, adventure.things.get(id)!);
+      expect(stand()).toEqual([]);
+      expect(Object.fromEntries(Object.keys(all).map(i => [i, adventure.bag(ada)[i as ItemId]]))).toEqual(all);
+    }
+  });
+
   it('that need the sun stay in the bag at a covered planter, and no cover goes over them', () => {
     const { adventure, join } = start(), ada = join(), covered = adventure.add('planter', X + 1, Z, { cover: 1 }), sunny = adventure.add('planter', X - 1, Z);
     adventure.give(ada, { dewberry_seed: 2, shade_cover: 1 });
