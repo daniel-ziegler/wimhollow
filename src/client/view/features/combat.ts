@@ -528,10 +528,15 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
 const MOVED = new Map<WeaponName, readonly Cut[]>();
 /** Which of the two smashes the Wooden Sword has: the first one, which the game has, or on ?test=feel that with a longer way back and the flow of the newer swings. */
 export const SMASHES = { best: false };
-/** How far back it goes, and how far it leans over to the side, as in SMASH. */
-const FURTHER = 3.06, TILTS = 0.3;
-/** The first smash with what the newer swings have: the second slash carries the blade on, up and over the shoulder, further back than before, the hips and the chest go ahead of it, and they land with all their weight. It lands at the same moment. */
-const BEST: readonly Cut[] = [CUTS[0]!, CUTS[1]!, { ...CUTS[2]!, hangs: true, lofts: true, body: [[-0.7, -0.46, -1.6, -1.1, 0, 0, 1, 0.35, -0.2], [0.35, 0.5, 4.6, 1.3, 0, 0, 0.3, -0.9, 0.3], CUTS[2]!.body[2]], arc: t => smashing(t, FURTHER, TILTS), blade: [smashing(0, FURTHER, TILTS), smashing(1, FURTHER, TILTS), CUTS[2]!.blade[2]], leaps: { high: 1.8, from: 235, to: 398 }, oomph: 1.3 }, ...CUTS.slice(3)];
+/** How far back the blade goes and how far the arm does, and how far both lean over to the side, as in SMASH. The arm is ahead of the blade until they land. */
+const FURTHER = { blade: 3.85, arm: 2.45, tip: 0.3 };
+const reaching = (t: number): Blade => {
+  const blade = smashing(t, FURTHER.blade, FURTHER.tip), arm = smashing(1 - (1 - t) ** 1.5, FURTHER.arm, FURTHER.tip);
+  // Behind them it passes the place where left turns into right, and it has to come from the right.
+  return { ...blade, yaw: blade.yaw > 2 ? blade.yaw - Math.PI * 2 : blade.yaw, hands: { yaw: arm.yaw, elev: arm.elev } };
+};
+/** The first smash with what the newer swings have: the second slash carries the blade on, up and over the shoulder. The legs stay under them, only the chest arches back a little, and the sword goes far behind the back. The hips and the chest go ahead of it, and it lands at the same moment. */
+const BEST: readonly Cut[] = [CUTS[0]!, CUTS[1]!, { ...CUTS[2]!, hangs: true, lofts: true, body: [[-0.6, -0.06, 0.5, -0.7, 0, 0, 1, 0.35, -0.22], [0.35, 0.36, 3.8, 1.2, 0, 0, 0.3, -0.9, 0.35], CUTS[2]!.body[2]], arc: reaching, blade: [reaching(0), reaching(1), CUTS[2]!.blade[2]], leaps: { high: 1.2, from: 250, to: 398 }, oomph: 1.3 }, ...CUTS.slice(3)];
 const waysOf = (weapon: WeaponName): readonly Cut[] | undefined => MOVED.get(weapon) ?? (weapon === 'thorn_sword' && WHIP.on && SMASHES.best ? BEST : undefined) ?? OWN[weapon] ?? WAYS[kinOf(weapon)];
 /** The same blade, with as few whole turns as it can have on its way to another. The Silver Staff goes around and around. */
 const unwound = (blade: Blade, to: Blade, onward = false): Blade => {
