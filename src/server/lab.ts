@@ -6,8 +6,16 @@ const WAITS_MS = 4000, YEAR = 'public, max-age=31536000, immutable';
 /** The headers of our own page that the lab's gets too, whatever its build says. */
 const GUARDS = ['Content-Security-Policy', 'X-Content-Type-Options', 'Referrer-Policy', 'X-Robots-Tag'];
 
+/** Our own file, or the page that says there is none. Cloudflare doesn't answer with that page by itself, because then it would never ask this Worker for the lab's files (`not_found_handling` in wrangler.jsonc). */
+async function orMissing(assets: { fetch(request: Request): Promise<Response> }, request: Request): Promise<Response> {
+  const found = await assets.fetch(request);
+  if (found.status !== 404) return found;
+  const says = await assets.fetch(new Request(new URL('/404', request.url)));
+  return new Response(request.method === 'HEAD' ? null : says.body, { status: 404, headers: says.headers });
+}
+
 export async function page(request: Request, assets: { fetch(request: Request): Promise<Response> }): Promise<Response> {
-  const url = new URL(request.url), lab = labOf(url.hostname), file = url.pathname.startsWith('/assets/'), own = () => assets.fetch(request);
+  const url = new URL(request.url), lab = labOf(url.hostname), file = url.pathname.startsWith('/assets/'), own = () => orMissing(assets, request);
   if (!lab || request.method !== 'GET' || !(file || (['/', '/version.json'].includes(url.pathname) && showsLab(url.searchParams)))) return own();
   const ours = await assets.fetch(new Request(new URL('/', url)));
   let why: string;
