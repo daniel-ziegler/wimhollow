@@ -68,8 +68,8 @@ export const WEAPONS = {
     { time: 460, contact: 135, damage: 2, stagger: 1, push: 2, pull: 0.15 },
   ] },
   /** Players see it as the Wooden Sword. */
-  // The first slash is over at once, and clicks at a calm pace repeat it, good for hitting something at the right moment. Because of its pause that does only about half as much harm in the same time as the combo.
-  thorn_sword: { reach: 1.35, arc: 1.75, most: 8, hearts: 1, from: 3.9, hurry: 150, pause: 495, moves: [
+  // The first slash is over at once, and clicks at a calm pace, slower than about three a second, repeat it, good for hitting something at the right moment. Because of its pause that does only about half as much harm in the same time as the combo.
+  thorn_sword: { reach: 1.35, arc: 1.75, most: 8, hearts: 1, from: 3.9, hurry: 320, pause: 495, moves: [
     { time: 250, contact: 105, damage: 5, stagger: 4, push: 1.6, pull: 0.15 },
     { time: 255, contact: 118, damage: 5, stagger: 4, push: 1.7, pull: 0.15 },
     { time: 800, contact: 400, damage: 14, stagger: 22, push: 5.25, pull: 0.3, reach: 1.69, charges: true },
@@ -103,13 +103,13 @@ export const WEAPONS = {
   ], special: { time: 860, contact: 330, damage: 12, stagger: 14, push: 0, pull: 0, ahead: 2.6, charges: true, afar: true } },
   // The second tier. Each is held like an older one, and has a combo and tricks of its own, see tiers.ts.
   /** A stab, three quick cuts, and a deep stab that sends a feather of light ahead. */
-  moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 4, hurry: 150, pause: 560, moves: [
+  moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 4, hurry: 320, pause: 560, moves: [
     { time: 375, contact: 130, damage: 10, stagger: 8, push: 2.4, pull: 0.3, reach: 2, line: 0.4 },
     { time: 225, contact: 98, damage: 5.5, stagger: 4, push: 1, pull: 0.1 },
     { time: 225, contact: 104, damage: 5.5, stagger: 4, push: 1, pull: 0.1 },
     { time: 235, contact: 98, damage: 5.5, stagger: 4, push: 1, pull: 0.1 },
     { time: 780, contact: 370, damage: 17, stagger: 22, push: 5.5, pull: 0.45, reach: 2.3, line: 0.55, charges: true },
-  ], special: { time: 380, contact: 150, damage: 10, stagger: 6, push: 1.5, pull: 0.1, reach: 5.5, charges: true, afar: true } },
+  ], special: { time: 460, contact: 225, damage: 10, stagger: 6, push: 1.5, pull: 0.1, reach: 5.5, charges: true, afar: true } },
   /** Up from one side and up from the other, nearly all around, but for right behind, and then down in front with everything they have. The one before the last pushes only a little, so that whoever it hit still stands where the last comes down. The special spins with it, see twirl.ts: its numbers are for one cut of each turn, and its time is for all turns together. */
   frostfang: { reach: 2.2, arc: 2.1, most: 10, hearts: 0, from: 5.2, moves: [
     { time: 640, contact: 320, damage: 16, stagger: 12, push: 2.4, pull: 0.35, charges: true },
