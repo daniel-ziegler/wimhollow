@@ -1,5 +1,6 @@
 // Planters, garden plots and the pail, in worlds with gear. What grows in them, and how water helps, is in rules/crops.ts.
 // A garden plot is four planters with the same `bed`: one pour waters all of it, and one pick takes everything that is ready.
+import { givesMore } from './fed';
 import type { Adventure } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
 import { ROUND_MS } from '../daytime';
@@ -135,6 +136,8 @@ function pick(adventure: Adventure, player: Player, planter: Thing) {
     adventure.change(one, again ? { stage: RIPE - 1, lit: 0, faster, until: grownAt(now, again / faster, soilOf(one)) } : stays ? { stage: CUT_TO, lit: 0, faster, until: grownAt(now, grows / RIPE / faster, soilOf(one)) } : EMPTY);
     gainHarvestXp(adventure, player, one.id);
   }
+  const [first] = listItems(got);
+  if (first && givesMore(adventure, player)) got[first[0]] = first[1] + 1;
   adventure.give(player, got);
   for (const item of ['heirloom_seed', 'starlit_fruit'] as const) if (got[item]) { adventure.news('bag', { got: item }, player); break; }
   if (sickle) tellReap(adventure, player, sickle, planter);
@@ -200,6 +203,16 @@ function pour(adventure: Adventure, player: Player, planter: Thing) {
 
 export const farming: Feature = {
   gear: true,
+  /** Growing times got shorter since some of these were planted: none waits longer for its next stage than one planted now. */
+  open(adventure) {
+    const { now } = adventure;
+    for (const planter of adventure.thingsOf('planter')) {
+      const crop = cropOf(planter);
+      if (!crop || isRipe(planter)) continue;
+      const { grows, again } = cropInfo(crop), latest = grownAt(now, (again && Number(planter.state.stage) === RIPE - 1 ? again : grows / RIPE) / fasterOf(planter), soilOf(planter));
+      if (Number(planter.state.until) > latest) adventure.change(planter, { until: latest });
+    }
+  },
   joined(adventure, player) {
     tellWater(adventure, player);
     for (const other of adventure.players.values()) if (other !== player) tellWater(adventure, other, player);

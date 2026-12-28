@@ -174,3 +174,9 @@
 /* On a phone the list has all the room until you choose something. */
 @container pane (max-width: 640px) { #bag .dishes .makes.beside { display: none; } }
 @media (max-aspect-ratio: 1/1) { #cookbook .dish.how span { display: none; } #cookbook .dish.how svg { width: 100%; } }
+/* All the plants that can be a spice, each with the name of its trick, in two rows. */
+#cook .shelf.spices { display: grid; grid-template-columns: repeat(8, auto); gap: calc(20 * var(--p)) calc(4 * var(--p)); padding-bottom: calc(12 * var(--p)); }
+#hud #cook .shelf.spices .slot { width: calc(96 * var(--p)); height: calc(96 * var(--p)); overflow: visible; }
+#cook .shelf.spices .slot > img { left: calc(12 * var(--p)); top: calc(11 * var(--p)); width: calc(68 * var(--p)) !important; height: calc(68 * var(--p)) !important; }
+#cook .shelf.spices em { position: absolute; left: 50%; bottom: calc(-13 * var(--p)); translate: -50% 0; padding: .05rem .35rem; border-radius: .5rem; background: var(--ink); color: var(--cream); font: 700 max(calc(18 * var(--p)), .68rem)/1.2 Nunito, sans-serif; }
+@media (max-width: 560px) { #cook .shelf.spices { grid-template-columns: repeat(6, auto); gap: calc(30 * var(--p)) calc(8 * var(--p)); } #hud #cook .shelf.spices .slot { width: calc(106 * var(--p)); height: calc(106 * var(--p)); } }

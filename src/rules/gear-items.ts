@@ -19,6 +19,7 @@ export const DISH_ITEMS = {
   wartlock_stew: { name: 'Wartlock Stew', group: 'plants' },
   silk_soup: { name: 'Silk Swirl Soup', group: 'plants' },
   cloud_pudding: { name: 'Tollstorm Pudding', group: 'plants' },
+  shooting_star_pie: { name: 'Shooting Star Pie', group: 'plants' },
 } as const satisfies Record<string, ItemInfo>;
 
 type Dishes = typeof DISH_ITEMS & { fine_star_salad: ItemInfo };
@@ -304,7 +305,7 @@ export const GEAR_RECIPES = {
   moonsliver: { makes: 'moonsliver', needs: { thorn_sword: 1, dawnsilver: 6, moonstone: 1 } },
   frostfang: { makes: 'frostfang', needs: { greatsword: 1, dawnsilver: 10, moonstone: 1, star_iron: 2, curly_wood: 1 } },
   bellringer: { makes: 'bellringer', needs: { acorn_maul: 1, oak_wood: 3, dawnsilver: 8, star_iron: 2, big_acorn: 2 } },
-  ramhorn_bow: { makes: 'ramhorn_bow', needs: { willow_bow: 1, redwood: 6, red_resin: 2, owl_feather: 2 } },
+  ramhorn_bow: { makes: 'ramhorn_bow', needs: { willow_bow: 1, redwood: 6, horn_chip: 2, red_resin: 2, owl_feather: 2 } },
   cloud_staff: { makes: 'cloud_staff', needs: { bloom_staff: 1, birch_wood: 4, dawnsilver: 6, blue_amber: 1 } },
   edelweiss_spear: { makes: 'edelweiss_spear', needs: { redwood: 3, dawnsilver: 8, moonstone: 1, red_resin: 2 } },
   storm_staff: { makes: 'storm_staff', needs: { bloom_staff: 1, redwood: 3, dawnsilver: 8, moonstone: 2, red_resin: 1 } },

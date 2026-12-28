@@ -56,7 +56,7 @@ describe('what a tooltip says about stacks is what happens', () => {
     expect((had - f.foe.hp) / 2).toBeCloseTo(10 * Number(part) * f.on('fire'), 0);
   });
   it('With the Tinderbox, only a Finisher uses up all Burn, and deals its part of what was left', () => {
-    const bends = [pieceOf('tinderbox').bends!], { part } = says(stateEffects('fire', bends), 'flares'), f = fight(['moonsliver', 'fire_patch', 'tinderbox', 'needle']), build = buildOf(f.adventure, f.ada), own = [...build.bends];
+    const bends = [pieceOf('tinderbox')!.bends!], { part } = says(stateEffects('fire', bends), 'flares'), f = fight(['moonsliver', 'fire_patch', 'tinderbox', 'needle']), build = buildOf(f.adventure, f.ada), own = [...build.bends];
     (build as { bends: readonly Bend[] }).bends = bends;
     for (let i = 0; i < 20; i++) { f.hit('fire'); f.run(1000); }
     expect(f.on('fire')).toBe(5);

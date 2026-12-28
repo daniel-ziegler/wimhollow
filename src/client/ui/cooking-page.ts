@@ -19,14 +19,15 @@ export const mixOf = (id: DishId): Items => { const all: { [I in Ingredient]?: n
 /** Where to find out about a dish that nobody knows yet. */
 export function whereToFind(id: DishId): string {
   const { page } = DISHES[id];
+  if (DISHES[id].special) return 'A Starlit Fruit goes in. Try it with two different berries.';
   return isPlatter(id) ? 'Three of the same thing.' : page ? `Its page may turn up ${page === 'forest' || page === 'hollow' ? `while you explore ${PLACES[page]}` : `after you beat ${PLACES[page]}`}. Or guess the mix yourself.` : 'No page tells of this one. Try things out!';
 }
 
 const percent = (part: number) => Math.round(part * 100);
-/** Your cooking level with a bar that fills up toward the next one, and how often you make a boosted dish. step: at a station of this step, and with what a spice adds, or null for what your level brings anywhere. */
-export function cookSign(step: number | null, more = 1): string {
+/** Your cooking level with a bar that fills up toward the next one, and how often you make a boosted dish. step: at a station of this step, or null for what your level brings anywhere. */
+export function cookSign(step: number | null): string {
   const { learned } = cookbook, level = cookLevel(learned), { name, from, boost } = COOKS[level - 1]!, next = COOKS[level], full = next ? (learned - from) / (next.from - from) : 1;
-  const says = step !== null ? `${percent(boostOf(step, learned, more))} in 100 dishes boosted` : boost ? `${percent(boost)} more in 100 dishes boosted` : 'Every new dish teaches you a lot';
+  const says = step !== null ? `${percent(boostOf(step, learned))} in 100 dishes boosted` : boost ? `${percent(boost)} more in 100 dishes boosted` : 'Every new dish teaches you a lot';
   return `<div class="skill"><b aria-label="Cooking level ${level}">${level}</b><span>${name}</span><i role="img" aria-label="${next ? `${learned} of ${next.from} to the next level` : 'The highest level'}"><u style="width:${percent(full)}%"></u></i><small>${says}</small></div>`;
 }
 /** How long the card of a finished dish stays, in milliseconds, and longer when it tells something new. It has no buttons and lets every click through: the dish is in the bag already. */
@@ -49,11 +50,11 @@ export function howToCook(): string {
     ${part('dewberry', '1. Pick', 'Berries, squash and mushrooms grow wild beside the paths. The first of each kind that you pick also gives you a seed.')}
     ${part('planter', '2. Plant', 'Craft a planter at a workbench, put it down and plant the seed in it.', 'Mushrooms and truffles love the dark. They grow at night, or all day under a Shade Cover.')}
     ${part('pail', '3. Water', `Craft a pail, fill it at a pond and water your plants once a day. After ${WATER.most} days of water they grow ${WATER.quicker * WATER.most === 1 ? 'twice as fast' : `${Math.round(WATER.quicker * WATER.most * 100)}% faster`}.`, 'A dry plant never dies. It only takes longer.')}
-    ${part('cooking_fire', '4. Cook', `Craft a Cooking Fire (${listItems(fire).map(([item, n]) => `${n} ${item === 'branch' ? 'branches' : item === 'stone' ? 'stones' : ITEMS[item].name}`).join(' and ')}), put it down and open it. Put in three ingredients and press the button.`, 'Three of the same is always a dish. Then try mixes: if one doesn’t work, you get everything back.')}
+    ${part('cooking_fire', '4. Cook', `Craft a Cooking Fire (${listItems(fire).map(([item, n]) => `${n} ${item === 'branch' ? 'branches' : item === 'stone' ? 'stones' : ITEMS[item].name}`).join(' and ')}), put it down and open it. Put in three ingredients and press the button.`, 'Three of the same berry, squash or mushroom are always a dish. Then try mixes: if one doesn’t work, you get everything back.')}
     ${part('dewberry_compote', '5. Eat', `Take food in hand and eat it at any time. A raw plant helps you for ${minutes(FOODS.dewberry.lasts)} minutes, a dish for ${minutes(Math.min(...lasts))} to ${minutes(Math.max(...lasts))}.`, `Up to ${MOST_FOODS} different foods work at once. Eating the same one again starts its time over.`)}
     <section class="wide"><h4>Pot, pan, board or oven</h4><p>You never have to choose. Your mix decides where it is made, and the button says so: Cook, Fry, Chop or Bake.</p><p>At first you only have the pot. Press Upgrade at your station to see what the next step needs:</p><ol>${steps}</ol></section>
     <section class="wide"><h4>If a mix doesn’t work</h4><p>Sometimes you hear that two of your ingredients go well together. Leave those two in and try another plant as the third.</p><p>Recipe pages turn up while you explore and after you beat a boss. You can make a dish before you find its page.</p></section>
-    <section class="wide"><h4>Special dishes</h4><p><b>Spice:</b> a ${STATION[SEASONS_FROM - 1]!.name} has a fourth place for one more ingredient, which adds a small trick to the dish. You can always leave it empty.</p><p><b>Boosted:</b> now and then a dish comes out shining and lasts ${LONGER === 2 ? 'twice' : `${LONGER} times`} as long. This happens more often the better you cook and the further your station has grown. Every dish teaches you, and a new one teaches the most.</p></section>
+    <section class="wide"><h4>Special dishes</h4><p><b>Spice:</b> from the ${STATION[SEASONS_FROM - 1]!.name} on, you can add a spice after your three ingredients. Each one adds a small trick. You never need one: just press the button without it.</p><p><b>Boosted:</b> now and then a dish comes out shining and lasts ${LONGER === 2 ? 'twice' : `${LONGER} times`} as long. This happens more often the better you cook and the further your station has grown. Every dish teaches you, and a new one teaches the most.</p></section>
   </div>`;
 }
 

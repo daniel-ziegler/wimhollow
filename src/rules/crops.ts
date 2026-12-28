@@ -20,29 +20,29 @@ export interface Crop {
   only?: HomeId;
 }
 const DAY = ROUND_MS;
-/** Never rename one, because planters are saved with it. The wheel for choosing a seed shows them in this order. The times are in days of the game, of 18 minutes each: from a little over one to five, because longer felt too slow in a playtest. */
+/** Never rename one, because planters are saved with it. The wheel for choosing a seed shows them in this order. The times are in days of the game, of 18 minutes each: from a little over half of one to two, because more felt far too slow in two playtests. */
 export const CROPS = {
-  dewberry: { seed: 'dewberry_seed', fruit: 'dewberry', grows: 2 * DAY, again: 1.25 * DAY, gives: [2, 4], back: 0.1 },
-  bellsquash: { seed: 'bellsquash_seed', fruit: 'bellsquash', grows: 1.25 * DAY, gives: [3, 5], back: 1 },
-  moonmorel: { seed: 'moonmorel_seed', fruit: 'moonmorel', shade: true, grows: 3.5 * DAY, gives: [3, 5], back: 1 },
-  cloudberry: { seed: 'cloudberry_seed', fruit: 'cloudberry', grows: 2.5 * DAY, again: 2 * DAY, gives: [2, 4], back: 0.1 },
-  starberry: { seed: 'starberry_seed', fruit: 'starberry', grows: 1.25 * DAY, gives: [3, 5], back: 1 },
+  dewberry: { seed: 'dewberry_seed', fruit: 'dewberry', grows: 1 * DAY, again: 0.6 * DAY, gives: [2, 4], back: 0.1 },
+  bellsquash: { seed: 'bellsquash_seed', fruit: 'bellsquash', grows: 0.6 * DAY, gives: [3, 5], back: 1 },
+  moonmorel: { seed: 'moonmorel_seed', fruit: 'moonmorel', shade: true, grows: 1.5 * DAY, gives: [3, 5], back: 1 },
+  cloudberry: { seed: 'cloudberry_seed', fruit: 'cloudberry', grows: 1.25 * DAY, again: 1 * DAY, gives: [2, 4], back: 0.1 },
+  starberry: { seed: 'starberry_seed', fruit: 'starberry', grows: 0.6 * DAY, gives: [3, 5], back: 1 },
   /** As fast and as good as in the grass, see features/plants.ts. */
   gem: { seed: 'gem_seed', fruit: 'glow_gem', grows: 120_000, again: 80_000, gives: [2, 2], back: 0.25 },
-  elderberry: { seed: 'elderberry_seed', fruit: 'elderberry', grows: 3.5 * DAY, again: 2 * DAY, gives: [2, 4], back: 0.1 },
-  lantern_gourd: { seed: 'lantern_gourd_seed', fruit: 'lantern_gourd', grows: 4 * DAY, gives: [2, 4], back: 1 },
-  acorn_squash: { seed: 'acorn_squash_seed', fruit: 'acorn_squash', grows: 3 * DAY, gives: [2, 4], back: 1 },
-  unicorn_carrot: { seed: 'unicorn_carrot_seed', fruit: 'unicorn_carrot', grows: 2 * DAY, gives: [3, 5], back: 1 },
-  bilberry: { seed: 'bilberry_seed', fruit: 'bilberry', grows: 3 * DAY, again: 1.25 * DAY, gives: [2, 4], back: 0.1 },
-  buckwheat: { seed: 'buckwheat_seed', fruit: 'buckwheat', grows: 2 * DAY, gives: [3, 5], back: 1 },
-  button_squash: { seed: 'button_squash_seed', fruit: 'button_squash', grows: 2.5 * DAY, gives: [2, 4], back: 1 },
-  heartbeet: { seed: 'heartbeet_seed', fruit: 'heartbeet', grows: 2.5 * DAY, gives: [3, 5], back: 1 },
-  moon_truffle: { seed: 'moon_truffle_seed', fruit: 'moon_truffle', shade: true, grows: 5 * DAY, gives: [2, 3], back: 1 },
+  elderberry: { seed: 'elderberry_seed', fruit: 'elderberry', grows: 1.75 * DAY, again: 1 * DAY, gives: [2, 4], back: 0.1 },
+  lantern_gourd: { seed: 'lantern_gourd_seed', fruit: 'lantern_gourd', grows: 2 * DAY, gives: [2, 4], back: 1 },
+  acorn_squash: { seed: 'acorn_squash_seed', fruit: 'acorn_squash', grows: 1.5 * DAY, gives: [2, 4], back: 1 },
+  unicorn_carrot: { seed: 'unicorn_carrot_seed', fruit: 'unicorn_carrot', grows: 1 * DAY, gives: [3, 5], back: 1 },
+  bilberry: { seed: 'bilberry_seed', fruit: 'bilberry', grows: 1.5 * DAY, again: 0.6 * DAY, gives: [2, 4], back: 0.1 },
+  buckwheat: { seed: 'buckwheat_seed', fruit: 'buckwheat', grows: 1 * DAY, gives: [3, 5], back: 1 },
+  button_squash: { seed: 'button_squash_seed', fruit: 'button_squash', grows: 1.25 * DAY, gives: [2, 4], back: 1 },
+  heartbeet: { seed: 'heartbeet_seed', fruit: 'heartbeet', grows: 1.25 * DAY, gives: [3, 5], back: 1 },
+  moon_truffle: { seed: 'moon_truffle_seed', fruit: 'moon_truffle', shade: true, grows: 2 * DAY, gives: [2, 3], back: 1 },
   // These two lie in the Hollow anyway. Taking one there gives a spore the first time, and then now and again, see features/gathering.ts.
-  glowcap: { seed: 'glowcap_seed', fruit: 'glowcap', shade: true, grows: 1.25 * DAY, gives: [3, 5], back: 1 },
-  rose_truffle: { seed: 'rose_truffle_seed', fruit: 'rose_truffle', shade: true, grows: 5 * DAY, gives: [2, 3], back: 1 },
+  glowcap: { seed: 'glowcap_seed', fruit: 'glowcap', shade: true, grows: 0.6 * DAY, gives: [3, 5], back: 1 },
+  rose_truffle: { seed: 'rose_truffle_seed', fruit: 'rose_truffle', shade: true, grows: 2 * DAY, gives: [2, 3], back: 1 },
   /** From the mountain, and at home only in a Mountain Planter. Its seeds come as those spores do. */
-  edelweiss: { seed: 'edelweiss_seed', fruit: 'edelweiss', only: 'mountain', grows: 3.5 * DAY, gives: [2, 3], back: 1 },
+  edelweiss: { seed: 'edelweiss_seed', fruit: 'edelweiss', only: 'mountain', grows: 1.75 * DAY, gives: [2, 3], back: 1 },
 } as const satisfies Record<string, Crop>;
 export type CropId = keyof typeof CROPS;
 export const CROP_IDS = Object.keys(CROPS) as CropId[];
@@ -50,6 +50,8 @@ export const CROP_IDS = Object.keys(CROPS) as CropId[];
 export const PLANTER_SEEDS: readonly ItemId[] = CROP_IDS.filter(id => id !== 'gem').map(id => CROPS[id].seed);
 export const isCropId = (value: unknown): value is CropId => typeof value === 'string' && Object.hasOwn(CROPS, value);
 export const cropInfo = (id: CropId): Crop => CROPS[id];
+/** What loves the dark grows so many times as fast in the nights of an open planter, the only time when it grows there. So it takes about half again as long as under a cover, and not three times. */
+export const OPEN_NIGHT = 2;
 export const lovesShade = (id: CropId): boolean => !!cropInfo(id).shade;
 export const isCovered = ({ state }: Thing): boolean => !!state.cover;
 /** Whether this could be planted here: under a shade cover only what loves the dark, and what needs a certain frame only there. */
@@ -104,8 +106,8 @@ export interface Soil extends Wet { day: number; night: number }
 export const isWet = ({ state }: Thing, now: number) => Number(state.wet) > now;
 /** For what grows in a planter, or for a crop that would. */
 export function soilOf(planter: Thing, crop = cropOf(planter)): Soil {
-  const usual = (1 + (crop && loves(planter, crop) ? AT_HOME : 0) + (hangsOn(planter, 'sun_catcher') ? TRINKETS.sun_catcher.faster : 0)) / (hangsOn(planter, 'tortoise') ? TRINKETS.tortoise.slower : 1);
-  return { wet: Number(planter.state.wet), days: Number(planter.state.days), day: crop !== null && lovesShade(crop) && !isCovered(planter) ? 0 : usual, night: usual * (hangsOn(planter, 'moonlight') ? TRINKETS.moonlight.night : 1) };
+  const open = crop !== null && lovesShade(crop) && !isCovered(planter), usual = (1 + (crop && loves(planter, crop) ? AT_HOME : 0) + (hangsOn(planter, 'sun_catcher') ? TRINKETS.sun_catcher.faster : 0)) / (hangsOn(planter, 'tortoise') ? TRINKETS.tortoise.slower : 1);
+  return { wet: Number(planter.state.wet), days: Number(planter.state.days), day: open ? 0 : usual, night: usual * (open ? OPEN_NIGHT : 1) * (hangsOn(planter, 'moonlight') ? TRINKETS.moonlight.night : 1) };
 }
 export const isNightly = (soil: Soil) => soil.day === 0;
 const pace = ({ days }: Wet) => 1 + WATER.quicker * Math.min(WATER.most, days);
