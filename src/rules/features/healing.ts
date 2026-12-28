@@ -45,6 +45,8 @@ export const mendsWith = (piece: Pick<SlotBuild, 'item' | 'elements'> | null): b
 /** The same with Life on it. That also heals whoever holds it and makes friends glow. */
 export const livens = (piece: Pick<SlotBuild, 'item' | 'elements'> | null): boolean => !!piece?.elements.includes('life') && isMending(piece.item);
 export const isHurt = (adventure: Adventure, player: Player) => { const { health, most } = healthOf(adventure, player); return health < most; };
+/** How many times as much as STAFF says the beam heals a friend. */
+export const beamHeals = () => (HELPING.bare ? HELPING.beam : 1);
 /** What the sickle's Finisher heals for a friend. */
 export const sweepHeals = () => (HELPING.bare ? HELPING.sweep : SICKLE.heals);
 /** What its Finisher heals for you with a Life Pendant, and how far away the friend can be who needs it most, in tiles. What that friend gets is HELPING.sweep. */
@@ -226,7 +228,7 @@ function beat(adventure: Adventure, { player, to, foe }: Cast, { heals, damage: 
     return;
   }
   if (!to || !mendsWith(piece) || (to === player && !livens(piece))) return;
-  const last = nth === STAFF.pulses.length - 1, much = heal(adventure, player, to, heals * stronger * (to === player ? STAFF.self : piece?.kinder ?? 1), 'staff', piece);
+  const last = nth === STAFF.pulses.length - 1, much = heal(adventure, player, to, heals * stronger * (to === player ? STAFF.self : beamHeals() * (piece?.kinder ?? 1)), 'staff', piece);
   if (piece?.mends) balmOnHit(adventure, player, to);
   for (const heard of HEALED) heard(adventure, { player, friend: to, much, pulse: nth });
   if (last && livens(piece)) glow(adventure, player, to);
