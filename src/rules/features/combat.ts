@@ -13,7 +13,7 @@ import { FINALE, finalePower, finaleReach, nextFinale, whirlOf, whirls, WINDS } 
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { GRUDGE, grudgesOf, type Mind } from './grudges';
-import { isIntro } from './guide-steps';
+import { isIntro, isOnOwn } from './guide-steps';
 import { gainXp, XP } from './levels';
 import { outfitHearts } from './outfits';
 import { FIRST_HEALTH, nextHealth } from './health';
@@ -258,7 +258,7 @@ interface Hero {
 }
 
 /** Something that isn't an imp but can be punched, such as a boss. Its place is read again at every punch. */
-export interface Foe { /** The part of its health that it has left, for a boss. */ readonly left?: number; /** For a boss that holds grudges. */ readonly mind?: Mind; readonly x: number; readonly z: number; readonly radius: number; hit(player: Player, damage: number, dir: number, stagger: number, /** With something thrown. */ far?: boolean): void; /** Harm on top of a blow, which no armor stops. Without it, a weak hit does the same. */ harm?(player: Player, damage: number): void }
+export interface Foe { /** Not an enemy but something in the way, such as a thread: a swing meets it on top of whoever else it hits, and it sets nothing off. */ readonly aside?: true; /** The part of its health that it has left, for a boss. */ readonly left?: number; /** For a boss that holds grudges. */ readonly mind?: Mind; readonly x: number; readonly z: number; readonly radius: number; hit(player: Player, damage: number, dir: number, stagger: number, /** With something thrown. */ far?: boolean): void; /** Harm on top of a blow, which no armor stops. Without it, a weak hit does the same. */ harm?(player: Player, damage: number): void }
 
 /** A blow of someone's weapon that landed. move: which one of its combo, from 0. */
 export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number; /** By the tip of a spear. */ tip?: boolean; /** It sent out a ring of its own already. */ rang?: true }
@@ -413,7 +413,7 @@ class Fight {
   }
 
   private bite(player: Player, hero: Hero, bite: Hero['bites'][number]) {
-    const own = kindOf({ kind: bite.by, rank: bite.rank }), damage = blowOf(own, own.damage, this.adventure.gear) * (isIntro(this.adventure) ? FIRST_BITES : 1);
+    const own = kindOf({ kind: bite.by, rank: bite.rank }), damage = blowOf(own, own.damage, this.adventure.gear) * (isIntro(this.adventure) || isOnOwn(this.adventure, player) ? FIRST_BITES : 1);
     if (hero.safeUntil <= this.adventure.now && Math.hypot(player.x - bite.x, player.z - bite.z) <= own.bite) this.hurt(player, Math.round(damage), bite.dir, HERO.knock, bite.imp);
   }
 
@@ -613,8 +613,9 @@ class Fight {
     };
     [
       ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => reached(imp, Imps.at(imp, when), kindOf(imp).target, tip => { this.hit(player, imp, dir, { ...blow, damage: harder(tip) }, false, calm); landed(imp, harder(tip), tip); })),
-      ...[...this.foes].flatMap(foe => reached(foe, foe, foe.radius, tip => { foe.hit(player, harder(tip), dir, buildOf(adventure, player).slots.weapon?.ethereal ? 0 : move.stagger); landed(foe, harder(tip), tip); }, breadth(player, foe))),
+      ...[...this.foes].filter(foe => !foe.aside).flatMap(foe => reached(foe, foe, foe.radius, tip => { foe.hit(player, harder(tip), dir, buildOf(adventure, player).slots.weapon?.ethereal ? 0 : move.stagger); landed(foe, harder(tip), tip); }, breadth(player, foe))),
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most - (sweep?.met.size ?? 0)).forEach(o => o.hit());
+    for (const foe of [...this.foes]) if (foe.aside && reached(foe, foe, foe.radius, () => {}).length) foe.hit(player, blow.damage, dir, 0);
     if (adventure.gear && !sweep) for (const heard of SWUNG) heard(adventure, swing);
   }
 

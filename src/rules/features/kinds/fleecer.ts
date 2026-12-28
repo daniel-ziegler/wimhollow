@@ -30,7 +30,14 @@ export const FLEECE = {
   howl: 900, howls: { after: 330, reach: 2.6, push: 1.6 }, flies: 1.7,
   /** It ran its head into something. */
   dizzy: 1700, bareDizzy: 1100,
-} as const;
+};
+/** What the Woolgather, its new version, has of its own on top. */
+export type Hunt = typeof FLEECE & {
+  /** How much further the last bite reaches, and how long it stands there after it. */
+  last?: number; stuck?: number;
+  /** It walks between you and its friends, as long as it has its wool. */
+  guards?: boolean;
+};
 /** What `form` says. */
 export const COAT = 1, BARE = 0;
 
@@ -38,18 +45,19 @@ const TAU = Math.PI * 2, wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU
 /** What nothing stops once it has begun. */
 const BUSY = new Set<Imp['state']>(['peel', 'wind', 'pounce', 'crouch', 'spring', 'snarl', 'snap']);
 
-export const FLEECER: Kind = {
+/** One that hunts by these numbers, which may change while it does. */
+export const hunter = (F: Hunt): Kind => ({
   one: 'Fleecer', many: 'Fleecers', some: 'A Fleecer',
   hp: 170, radius: 0.45, target: 0.75, speed: 5.6, stroll: 0.8, sight: 7.5, lose: 14, roam: 12, sprout: 600,
   // Its attacks are its own, so `leap` and `bite` are 0.
-  range: FLEECE.around, wind: FLEECE.leap.crouch, lock: FLEECE.leap.lock, pounce: 440, leap: 0, tired: FLEECE.leap.pants, bite: 0, damage: FLEECE.leap.damage,
+  range: F.around, wind: F.leap.crouch, lock: F.leap.lock, pounce: 440, leap: 0, tired: F.leap.pants, bite: 0, damage: F.leap.damage,
   hurt: 260, dead: 800, temper: Infinity, madPush: 0, killPush: 6, together: 1, tufts: false,
   forest: null, mountain: { share: 1, group: [1], nearest: 0 }, form: COAT,
-  takes: ({ form }, _angle, hit) => (form === COAT && !isHeavy(hit) ? Math.ceil(hit.damage * FLEECE.soaks) : hit.damage),
+  takes: ({ form }, _angle, hit) => (form === COAT && !isHeavy(hit) ? Math.ceil(hit.damage * F.soaks) : hit.damage),
   struck: (imp, angle, was, hit, _gear, full) => {
     const { memory } = imp;
     if (imp.form === COAT) {
-      if (!isHeavy(hit) && imp.hp > full * FLEECE.sheds) { if (was === 'lurk') memory.sheep = 0; return true; }
+      if (!isHeavy(hit) && imp.hp > full * F.sheds) { if (was === 'lurk') memory.sheep = 0; return true; }
       imp.form = BARE; memory.off = angle;
       return 'peel';
     }
@@ -57,19 +65,20 @@ export const FLEECER: Kind = {
     memory.sore = (memory.sore ?? 0) + 1;
     return BUSY.has(was) || memory.sore % 2 === 0 ? true : null;
   },
-  think,
-};
+  think: (imp, step) => think(F, imp, step),
+});
+export const FLEECER = hunter(FLEECE);
 /** How long it crouches before the leap that comes next. */
-export const crouchOf = (state: Imp['state']) => (state === 'crouch' ? FLEECE.leap.again : FLEECE.leap.crouch);
+export const crouchOf = (state: Imp['state'], F: Hunt = FLEECE) => (state === 'crouch' ? F.leap.again : F.leap.crouch);
 
 /** Where somebody will be when it gets there, if they go on like this. */
-function ahead(imp: Imp, who: Player, wait: number) {
+function ahead(F: Hunt, imp: Imp, who: Player, wait: number) {
   const { memory } = imp, vx = memory.vx ?? 0, vz = memory.vz ?? 0;
   let x = who.x, z = who.z;
-  for (let i = 0; i < 2; i++) { const s = wait / 1000 + Math.hypot(x - imp.x, z - imp.z) / FLEECE.leap.speed; x = who.x + vx * s; z = who.z + vz * s; }
+  for (let i = 0; i < 2; i++) { const s = wait / 1000 + Math.hypot(x - imp.x, z - imp.z) / F.leap.speed; x = who.x + vx * s; z = who.z + vz * s; }
   return { x, z };
 }
-function watch(imp: Imp, who: Player) {
+export function watch(imp: Imp, who: Player) {
   const { memory } = imp;
   if (memory.of === who.id) {
     // Steps are 50 ms apart. More than a dash can do is somebody who was moved.
@@ -79,8 +88,8 @@ function watch(imp: Imp, who: Player) {
   memory.px = who.x; memory.pz = who.z;
 }
 
-function think(imp: Imp, step: KindStep): boolean {
-  const { adventure, t, who, set, go, slow, turn, to, far, sees } = step, { now } = adventure, { memory } = imp, { leap, bite, sheep } = FLEECE, bare = imp.form === BARE;
+function think(F: Hunt, imp: Imp, step: KindStep): boolean {
+  const { adventure, t, who, set, go, slow, turn, to, far, sees } = step, { now } = adventure, { memory } = imp, { leap, bite, sheep } = F, bare = imp.form === BARE;
   const blocked = (angle: number, by: number) => { const p = { x: imp.x + Math.sin(angle) * by, z: imp.z + Math.cos(angle) * by }; return !adventure.land.isFree(p.x, p.z, 0.1) || !!stoneAt(adventure, p, 0.1); };
   if (who) watch(imp, who);
   switch (imp.state) {
@@ -96,11 +105,18 @@ function think(imp: Imp, step: KindStep): boolean {
       if (gap < bite.from && now >= (memory.bite ?? 0) && sees(who) && takeTurn(adventure, who, imp, 2700)) { imp.dir = angle; memory.bites = 0; set('snarl'); return true; }
       memory.ready ||= now + 300;
       if (gap > 1.6 && gap < leap.most && now >= memory.ready && sees(who) && takeTurn(adventure, who, imp, 2600)) { memory.leaps = 0; imp.dir = angle; set('wind'); return true; }
-      const speed = bare ? FLEECE.bareRuns : FLEECE.runs;
-      if (gap > FLEECE.around + 1.4) { turn(angle, 11); go(speed, imp.facing); return true; }
+      const speed = bare ? F.bareRuns : F.runs;
+      if (gap > F.around + 1.4) { turn(angle, 11); go(speed, imp.facing); return true; }
+      // Whoever goes for its friends has to get past it.
+      const friend = F.guards && !bare ? [...step.others].filter(o => o.kind !== imp.kind && o.state !== 'dead' && o.target === who.id && far(o) < 8).sort((a, b) => far(a) - far(b))[0] : undefined;
+      if (friend) {
+        const a = Math.atan2(friend.x - who.x, friend.z - who.z), off = Math.min(2.4, Math.hypot(friend.x - who.x, friend.z - who.z) * 0.6), at = { x: who.x + Math.sin(a) * off, z: who.z + Math.cos(a) * off };
+        turn(angle, 9); if (far(at) > 0.35) go(speed, to(at)); else slow(10);
+        return true;
+      }
       // Around you, and suddenly the other way.
       memory.way ??= imp.id % 2 ? 1 : -1; memory.turns ??= now + 900;
-      const out = Math.max(-0.8, Math.min(0.8, (gap - FLEECE.around) * 0.7)), way = angle + memory.way * (Math.PI / 2 - out);
+      const out = Math.max(-0.8, Math.min(0.8, (gap - F.around) * 0.7)), way = angle + memory.way * (Math.PI / 2 - out);
       if (now > memory.turns || (blocked(way, 0.9) && now > (memory.turned ?? 0))) { memory.way = -memory.way; memory.turned = now + 500; memory.turns = now + 800 + adventure.random() * 1300; }
       turn(way, 12); go(speed, way);
       return true;
@@ -115,8 +131,8 @@ function think(imp: Imp, step: KindStep): boolean {
     }
     case 'wind': case 'crouch': {
       slow(imp.state === 'crouch' ? 9 : 14);
-      const left = crouchOf(imp.state) - t;
-      if (who && left > leap.lock) { const at = ahead(imp, who, left), a = to(at); imp.dir += Math.max(-0.42, Math.min(0.42, wrap(a - imp.dir))); memory.goes = Math.max(leap.least, Math.min(leap.most, far(at) + leap.past)); }
+      const left = crouchOf(imp.state, F) - t;
+      if (who && left > leap.lock) { const at = ahead(F, imp, who, left), a = to(at); imp.dir += Math.max(-0.42, Math.min(0.42, wrap(a - imp.dir))); memory.goes = Math.max(leap.least, Math.min(leap.most, far(at) + leap.past)); }
       imp.facing = imp.dir;
       if (left <= 0) {
         // It stops short of a wall behind you, but not of a stone.
@@ -155,36 +171,36 @@ function think(imp: Imp, step: KindStep): boolean {
     case 'snap': {
       const hard = memory.bites === 2;
       if (t < 130 && who && far(who) > 0.8) { imp.vx = Math.sin(imp.dir) * bite.lunges; imp.vz = Math.cos(imp.dir) * bite.lunges; } else slow(12);
-      if (!imp.bitten && t >= bite.bites && t < bite.until) for (const p of adventure.players.values()) if (far(p) < bite.reach * step.reach && Math.abs(wrap(to(p) - imp.dir)) < bite.arc && step.may(p) && sees(p)) { imp.bitten = true; step.hurt(p, hard ? bite.hard : bite.damage, hard ? bite.hardPush : bite.push); }
+      if (!imp.bitten && t >= bite.bites && t < bite.until) for (const p of adventure.players.values()) if (far(p) < bite.reach * step.reach * (hard ? F.last ?? 1 : 1) && Math.abs(wrap(to(p) - imp.dir)) < bite.arc && step.may(p) && sees(p)) { imp.bitten = true; step.hurt(p, hard ? bite.hard : bite.damage, hard ? bite.hardPush : bite.push); }
       if (t >= bite.snaps) {
         memory.bites = (memory.bites ?? 0) + 1;
         if (memory.bites < 3 && who && far(who) < 3.6) set('snarl');
-        else { memory.bite = now + bite.pants + bite.again; memory.rests = bite.pants; set('tired'); }
+        else { memory.bite = now + bite.pants + bite.again; memory.rests = (hard && F.stuck) || bite.pants; set('tired'); }
       }
       return true;
     }
     case 'tired':
       slow(5);
-      if (t >= (memory.rests ?? leap.pants)) { memory.ready = now + (imp.form === BARE ? FLEECE.bareWaits : FLEECE.waits) + adventure.random() * FLEECE.more; set('chase'); }
+      if (t >= (memory.rests ?? leap.pants)) { memory.ready = now + (imp.form === BARE ? F.bareWaits : F.waits) + adventure.random() * F.more; set('chase'); }
       return true;
     case 'dizzy':
       slow(7);
-      if (memory.lose && t > 250) { memory.lose = 0; imp.form = BARE; toss(imp, step, imp.dir + Math.PI); }
-      if (t >= (memory.howled ? FLEECE.bareDizzy : FLEECE.dizzy)) { memory.ready = now + 200; if (!memory.howled) set('peel'); else set('chase'); }
+      if (memory.lose && t > 250) { memory.lose = 0; imp.form = BARE; toss(F, imp, step, imp.dir + Math.PI); }
+      if (t >= (memory.howled ? F.bareDizzy : F.dizzy)) { memory.ready = now + 200; if (!memory.howled) set('peel'); else set('chase'); }
       return true;
     case 'peel':
       slow(8);
-      if (!coatOf(adventure, imp)) toss(imp, step, memory.off ?? imp.facing + Math.PI);
+      if (!coatOf(adventure, imp)) toss(F, imp, step, memory.off ?? imp.facing + Math.PI);
       if (who) turn(to(who), 8);
-      if (!memory.howled && t >= FLEECE.howls.after) { memory.howled = 1; for (const p of adventure.players.values()) if (far(p) < FLEECE.howls.reach && step.may(p)) step.hurt(p, 0, FLEECE.howls.push); }
-      if (t >= FLEECE.howl) { memory.howled = 1; memory.ready = now; memory.bite = 0; set('chase'); }
+      if (!memory.howled && t >= F.howls.after) { memory.howled = 1; for (const p of adventure.players.values()) if (far(p) < F.howls.reach && step.may(p)) step.hurt(p, 0, F.howls.push); }
+      if (t >= F.howl) { memory.howled = 1; memory.ready = now; memory.bite = 0; set('chase'); }
       return true;
     default: return false;
   }
 }
 /** The coat lands where there is room for it. */
-function toss(imp: Imp, { adventure }: KindStep, off: number) {
+function toss(F: Hunt, imp: Imp, { adventure }: KindStep, off: number) {
   const { x, z } = imp;
-  dropCoat(adventure, imp, [0, 0.6, -0.6, 1.3, -1.3, 2, -2].map(a => ({ x: x + Math.sin(off + a) * FLEECE.flies, z: z + Math.cos(off + a) * FLEECE.flies })).find(p => adventure.land.isFree(p.x, p.z) && !stoneAt(adventure, p, 0.3)) ?? { x, z });
+  dropCoat(adventure, imp, [0, 0.6, -0.6, 1.3, -1.3, 2, -2].map(a => ({ x: x + Math.sin(off + a) * F.flies, z: z + Math.cos(off + a) * F.flies })).find(p => adventure.land.isFree(p.x, p.z) && !stoneAt(adventure, p, 0.3)) ?? { x, z });
   imp.memory.sore = 0; imp.memory.sheep = 0;
 }

@@ -78,7 +78,7 @@ export abstract class Boss {
   private began = 0;
   health = 0;
   /** null: it is whole again once nobody fights it. Or the share of its health that it has at least when the next try begins, and until then it stays as hurt as it is. */
-  protected readonly keeps: number | null = null;
+  protected get keeps(): number | null { return null; }
   private stagger = 0; private quiet = 0; crowd = 1; fewer = 0; private bored = 0;
   private via: Via | null = null;
   protected target: Player | null = null;
@@ -105,7 +105,7 @@ export abstract class Boss {
   // ---- What each kind has of its own ----
   /** What wakes it for whoever carries it, and what someone hears who tries without. */
   protected abstract readonly key: ItemId;
-  protected abstract readonly locked: string;
+  protected abstract lockedFor(p: Player): string;
   /** What it drops for everyone who took part, and what that is made into. */
   protected abstract readonly gift: { readonly item: ItemId; readonly makes: ItemId; readonly says: string; /** Also this, for everyone who has none yet. */ readonly pendant?: ItemId };
   /** Picks what to do next with someone this far away: each as likely as its number. */
@@ -210,8 +210,12 @@ export abstract class Boss {
     this.tell({ t: 'gone' });
   }
   /** Whether it can be woken at all by now. */
-  protected canWake(): boolean { return true; }
-  private opens(p: Player) { return this.canWake() && (this.adventure.bag(p)[this.key] ?? 0) > 0; }
+  protected canWake(_p: Player): boolean { return true; }
+  /** Whether someone can be part of the fight. Nobody else can hurt it, and they get nothing from it. */
+  protected counts(_p: Player): boolean { return true; }
+  /** It is about to wake. */
+  protected wakes() {}
+  private opens(p: Player) { return this.canWake(p) && (this.adventure.bag(p)[this.key] ?? 0) > 0; }
   /** What someone gets, and what they are told: a part of their own, or gem fruit once they have one or made it into something. Add to `items` for more. */
   protected gifts(p: Player): { items: Items; says: string } {
     const { item, makes, says, pendant } = this.gift, bag = this.adventure.bag(p), lacks = pendant && !bag[pendant] ? pendant : null, more = lacks ? { [lacks]: 1 } : {}, hangs = lacks ? `It wore a ${ITEMS[lacks].name}, which is yours now. ` : '';
@@ -241,10 +245,11 @@ export abstract class Boss {
     if (this.act === 'home') {
       this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by: player.id, big: false, blocked: true, far: thrown });
       if (this.opens(player)) this.wake();
-      else if (this.quiet > steps(4)) { this.quiet = 0; this.adventure.say(player, this.locked); }
+      else if (this.quiet > steps(4)) { this.quiet = 0; this.adventure.say(player, this.lockedFor(player)); }
       return;
     }
     if (this.act === 'beaten' || this.act === 'rise' || this.away) return;
+    if (!this.counts(player)) { this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by: player.id, big: false, blocked: true, far: thrown }); return; }
     this.hitBy.add(player.id); this.quiet = 0;
     const had = this.health;
     this.suffer(player.id, damage, stagger, thrown);
@@ -270,7 +275,7 @@ export abstract class Boss {
       this.call(true); this.ends(); this.begin('beaten'); findPage(this.adventure, this.kind);
       this.adventure.remember(backAt(this.kind), this.adventure.now + BOSS.home.returns * 60_000);
       this.tell({ t: 'beaten', x: round(this.x), z: round(this.z) });
-      for (const p of this.adventure.players.values()) if (this.hitBy.has(p.id) || far(p, this) < BOSS.shares) { this.owed.add(p); gainXp(this.adventure, p, BOSS.xp, 'fight'); }
+      for (const p of this.adventure.players.values()) if (this.counts(p) && (this.hitBy.has(p.id) || far(p, this) < BOSS.shares)) { this.owed.add(p); gainXp(this.adventure, p, BOSS.xp, 'fight'); }
       if (!this.farewell.gives) for (const p of this.owed) this.reward(p);
     } else if (!stunned && this.stagger >= full) this.stun();
     this.share();
@@ -296,6 +301,7 @@ export abstract class Boss {
   /** The fight begins, with as many players as are near. */
   private wake() {
     const share = this.keeps === null ? 1 : Math.max(this.keeps, this.left);
+    this.wakes();
     this.crowd = Math.max(1, this.near(BOSS.sees)); this.health = round(share * this.full); this.stagger = 0; this.fewer = 0; this.bored = 0; this.last = ''; this.hitBy.clear();
     this.begin('rise');
   }

@@ -15,7 +15,7 @@ const TRYING = BOSS_KINDS.some(kind => TRY.includes(`show=${kind}`));
 const NEAR = 14;
 const NAMES: Record<BossKind, string> = { seamantis: 'The Seamantis', bellwether: 'The Bellwether' };
 /** Each time the Seamantis ties you, until you have jammed her scissors once. */
-const TIED = 'You’re tied! Lay the red thread across her dashed lines. Once it turns gold, it will jam her.', JAMMED = 'jammed-her';
+const TIED = 'You’re tied! Hit the red bow to break free. Or lay the thread across her dashed lines to jam her.', JAMMED = 'jammed-her';
 
 /** What the Seamantis says when she gives up, and how high over the ground the tip of its bubble is. */
 const LINE = 'Fine, you got me… for now! Next time I’ll sew tighter.', OVER = 3.75, /** Room beside it, in points. */ EDGE = 10;
