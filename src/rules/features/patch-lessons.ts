@@ -10,8 +10,7 @@ const fallen = new WeakSet<object>();
 KILLED.push((adventure, _, imp) => {
   if (fallen.has(imp) || adventure.land.map.empty) return;
   fallen.add(imp);
-  foughtWith(adventure, [...adventure.players.values()].filter(p => imp.hitBy.has(adventure.key(p))));
-  trickle(adventure);
+  for (const player of adventure.players.values()) if (imp.hitBy.has(adventure.key(player))) { foughtWith(adventure, player); trickle(adventure, player); }
 });
 LET_GO.push(shifted);
 
