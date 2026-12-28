@@ -11,12 +11,12 @@ const COLORS: Record<Energy, { light: string; rim: string }> = { yellow: { light
 const RUSH = { many: 9, size: 0.07, tall: 1.9, turns: 0.9, out: 0.5, low: 0.15, rises: 1.3 };
 /** many: how many drops. rim: how far the light stands out around the weapon, in tiles. runs: how often a drop goes along it each second. off: how far beside it the drops are. */
 const SURGE = { many: 6, size: 0.075, rim: 0.075, runs: 0.8, off: 0.12 };
-/** The weapon's own shape once more: from behind, and larger, it is the rim, and from the front the light that runs along it. */
+/** The weapon's own shape once more: from behind, and larger, it is the rim, and from the front the light that runs along it. `aOut` is where its ink line goes, which has no gaps at hard edges. */
 const shine = (color: string, back: boolean) => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: back ? THREE.BackSide : THREE.FrontSide, polygonOffset: !back, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   uniforms: { uColor: { value: new THREE.Color(color).convertLinearToSRGB() }, uGrow: { value: back ? SURGE.rim / SIZE : 0 }, uShown: { value: 0 }, uTime: { value: 0 }, uEnds: { value: new THREE.Vector2(0, 1) }, uBack: { value: back } },
-  vertexShader: `uniform float uGrow; uniform vec2 uEnds; varying float vAt;
-    void main() { vAt = (position.y - uEnds.x) / max(.001, uEnds.y - uEnds.x); gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position + normal * uGrow, 1.); }`,
+  vertexShader: `attribute vec3 aOut; uniform float uGrow; uniform vec2 uEnds; varying float vAt;
+    void main() { vAt = (position.y - uEnds.x) / max(.001, uEnds.y - uEnds.x); gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position + aOut / max(length(aOut), 1e-4) * uGrow, 1.); }`,
   fragmentShader: `uniform vec3 uColor; uniform float uShown, uTime; uniform bool uBack; varying float vAt;
     void main() { float runs = smoothstep(.72, 1., fract(vAt * .8 - uTime * 1.1)), beat = .5 + .5 * sin(uTime * 7.);
       gl_FragColor = uBack ? vec4(uColor, (.75 + .25 * beat) * uShown) : vec4(mix(uColor, vec3(1.), runs * .7), (.46 + .16 * beat + .4 * runs) * uShown); }`,
