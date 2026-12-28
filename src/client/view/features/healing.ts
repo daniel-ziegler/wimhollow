@@ -105,7 +105,7 @@ function live(game: Game): Scene {
     },
     frame(now) {
       for (const [who, swing] of fight.swings) {
-        if (swing.weapon !== 'bloom_staff') continue;
+        if (swing.weapon !== 'bloom_staff' || swing.move) continue;
         const ms = (now - swing.at) * swing.quick, n = STAFF.pulses.filter(p => p.at <= ms).length, had = pulsed.get(who) ?? 0;
         if (n > had) { fight.note({ t: 'pulse', who, n: n - 1 }); shoot(who, n - 1); }
         pulsed.set(who, n);

@@ -24,6 +24,8 @@ const RAMHORN_READY: Blade = { ...BOW_READY_BLADE, elev: 0.18 };
 export const bowReady = (weapon: WeaponName) => (weapon === 'ramhorn_bow' ? RAMHORN_READY : BOW_READY_BLADE);
 /** Each move drawn all the way: how high the arm with the bow is, and how far out it pushes. */
 const DRAWN = [[0.03, 1.2], [0, 1.2], [0.05, 1.26], [0.04, 1.28]] as const;
+/** The Birch Bow's right click goes up into the sky. */
+const UP = [0.95, 1.2] as const, drawnAt = (weapon: WeaponName, move: number) => (weapon === 'ramhorn_bow' && move === 3 ? UP : DRAWN[move]!);
 /** What a shot feels like. Each bow has numbers of its own, and ?test=feel has a slider for each. */
 const feels = (item: 'willow_bow' | 'ramhorn_bow', own: { pop: number; settle: number }) => ({
   draw: tuned(item, 'Drawing', { turn: 1, lead: 0.16, high: 1, pull: 1, creep: 0.3, tremble: 0.005 }, { turn: ['How much the body turns', 0, 1.6], lead: ['Elbow goes ahead of the hand', 0, 0.4], high: ['How high the elbow is', 0, 1.6], pull: ['How far the string goes back', 0.4, 1.5], creep: ['Goes on straining when held', 0, 0.6], tremble: ['Trembles when held', 0, 0.05] }),
@@ -60,7 +62,7 @@ function flung(since: number, left: number, from: number, far: number): readonly
   return [mix(behind, STRING.back, k), 0.05 * gone * (1 - k) + 0.16 * Math.sin(Math.PI * k), -0.1 * gone * (1 - k)];
 }
 export function drawing(weapon: WeaponName, move: number, ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
-  const goes = looseAt(weapon, move), { time } = moveIn(weapon, move), { draw, release } = feelOf(weapon), pull = move === 3 && ms < goes ? mix(fromBlade.pull ?? 0, draw.pull, out(clamp(ms / goes * 1.3))) : pullOf(weapon, move, ms), [elev, far] = DRAWN[move]!, last = move >= 2;
+  const goes = looseAt(weapon, move), { time } = moveIn(weapon, move), { draw, release } = feelOf(weapon), pull = move === 3 && ms < goes ? mix(fromBlade.pull ?? 0, draw.pull, out(clamp(ms / goes * 1.3))) : pullOf(weapon, move, ms), [elev, far] = drawnAt(weapon, move), last = move >= 2;
   const turned = (t: number) => mix(TURNED.on, t, draw.turn), full = turned(TURNED.full + (last ? 0.1 : 0));
   if (ms < goes) {
     // The elbow and the shoulders set off first and take the hand and the string along. Before a long draw they reach forward for it.

@@ -25,7 +25,7 @@ const LATER = ['frost', 'wind', 'shadow', 'radiance'] as const, LOOKS: readonly 
 const byRule = <T,>(make: (four: ReturnType<typeof fourOf>) => T) => Object.fromEntries(LATER.map(e => [e, make(fourOf(e))])) as Record<(typeof LATER)[number], T>;
 /** What flies behind an arrow, from the edge in. */
 const TRAILS: Record<Look, readonly string[]> = { none: ['#3a7f86', '#9be0d2', '#f7fff4'], honey: ['#8a5240', '#f2be55', '#fff3dc'], fire: ['#8f2b1c', '#ff8a3c', '#ffe28a'], lightning: ['#27407f', '#86c4f8', '#f4fbff'], life: ['#22624c', '#83ea3e', '#f3ffc9'], ...byRule(([deep, middle, , core]) => [deep, middle, core].map(c => `#${c.toString(16).padStart(6, '0')}`)) };
-const GLOWS: Record<Look, number> = { none: 0xf7fff4, honey: 0xffe2a8, fire: 0xff9a4a, lightning: 0xb4dcff, life: 0xb6f27a, ...byRule(([, middle]) => middle) };
+export const GLOWS: Record<Look, number> = { none: 0xf7fff4, honey: 0xffe2a8, fire: 0xff9a4a, lightning: 0xb4dcff, life: 0xb6f27a, ...byRule(([, middle]) => middle) };
 /** From the camera into the world. */
 const EYE = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.7, 0.733, 0, 'YXZ'))), UP = new THREE.Vector3(0, 1, 0);
 /** How long an arrow is, how high it leaves, how much it rises for each tile, and how deep it goes into the ground. */
@@ -120,7 +120,7 @@ function live(game: Game): Scene {
   /** How much of the next arrow lies on each person's string, from 0 to 1. */
   const ready = new Map<number, number>();
   const FAN = 0.11, spread = (count: number, i: number) => (count > 1 ? (i / (count - 1) - 0.5) * Math.min(0.9, count * FAN) : 0);
-  const countOf = ({ weapon, move }: Swing) => (weapon === 'ramhorn_bow' ? move === 1 ? 2 : 1 : move === 2 ? 3 : 1);
+  const countOf = ({ weapon, move }: Swing) => (weapon === 'ramhorn_bow' ? move === 1 ? 2 : move === 3 ? 3 : 1 : move === 2 ? 3 : 1);
   /** Where the arrows on someone's string are: their tips, and which way they point. pull: they open into a fan as the string goes back. */
   const onString = (who: number, count: number, pull: number) => {
     const held = nocks.get(who), person = game.people.get(who); if (!held || !person) return [];
@@ -137,6 +137,8 @@ function live(game: Game): Scene {
   /** The string goes: the same arrows fly off that lay on it, in this very picture. The server says a moment later what became of them. */
   const loose = (who: number, swing: Swing) => {
     const person = game.people.get(who); if (!person) return;
+    // Those that go up into the sky are in right-clicks-more.ts.
+    if (swing.weapon === 'ramhorn_bow' && swing.move === 3) return;
     const { weapon, move, dir } = swing, birch = weapon === 'ramhorn_bow', ray = birch ? move === 2 : move === 3, at = who === game.you ? game.position : person.shown, reach = (moveIn(weapon, move).reach ?? WEAPONS[weapon].reach) * fight.bigOf(who), element = elementsOf(game).edges.get(who) ?? null;
     const count = countOf(swing), ways = move === 2 && !birch ? BOW.fan.map(a => dir + a) : Array.from({ length: count }, () => dir), from = onString(who, count, 1);
     const arrows = ways.map((way, i) => {
