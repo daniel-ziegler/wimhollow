@@ -11,7 +11,7 @@ import type { Player } from '../world';
 import { hasPlaced, justMade } from './bag';
 import { CAIRNS_REACH } from './cairns';
 import type { Feature } from './feature';
-import { hasReached } from './guide-steps';
+import { hasOwnReached } from './guide-steps';
 import { madeFirst } from './levels';
 import { hidden, keepOut } from './gathering';
 
@@ -90,7 +90,7 @@ const atWorkbench = (adventure: Adventure, player: Player) =>
   adventure.thingsOf('workbench').some(t => Math.hypot(t.x - player.x, t.z - player.z) <= USE_REACH + USE_SLACK);
 
 function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: number): boolean {
-  if (!adventure.knows(recipe)) return false;
+  if (!adventure.hasLearned(player, recipe)) return false;
   const hand = byHand(adventure.gear, recipe);
   if (!hand && !atWorkbench(adventure, player)) { adventure.say(player, 'Walk back to a workbench to craft.'); return false; }
   if (count > enoughFor(adventure.bag(player), recipe) || !adventure.take(player, needsFor(recipe, count))) return false;
@@ -120,7 +120,7 @@ export const crafting: Feature = {
   step(adventure) {
     // With gear everyone knows the workbench from the start, and gets theirs along with the first thing to make at it.
     // On the longer first trail it comes with the first puzzle that they solve, whichever that is.
-    if (adventure.intro ? hasReached(adventure, 'bench') || adventure.knows('planter') || adventure.knows('thorn_sword') : adventure.knows(adventure.gear ? 'thorn_sword' : 'workbench')) for (const player of adventure.players.values()) firstBench(adventure, player);
+    for (const player of adventure.players.values()) if (adventure.intro ? hasOwnReached(adventure, player, 'bench') || adventure.hasLearned(player, 'planter') || adventure.hasLearned(player, 'thorn_sword') : adventure.knows(adventure.gear ? 'thorn_sword' : 'workbench')) firstBench(adventure, player);
   },
   useItem: {
     workbench: (adventure, player, at) => putStand(adventure, player, 'workbench', at),

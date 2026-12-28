@@ -47,6 +47,12 @@ export function faceOn(egg: Egg, mood: Mood, { apart, eyes, w, h, brow, blush, c
     ...onEgg(egg, s * cheek[0], cheek[1], 0, [spot(blush, O, [cheek[2] * (mood === 'shy' ? 1.45 : 1), cheek[2] * (mood === 'shy' ? 0.85 : 0.6), cheek[2] * 0.2])]),
   ]);
 }
+/** A tiny mouth on the front of an egg, `y` high and `w` to each side. */
+export function onFace(egg: Egg, look: 'smile' | 'grin' | 'oh' | 'frown', y: number, w: number): THREE.BufferGeometry[] {
+  if (look === 'oh' || look === 'grin') return onEgg(egg, 0, y, 0, [spot(0x5a1f48, O, [w * (look === 'grin' ? 1 : 0.7), w * 0.7, w * 0.25]), spot(COLORS.pinks[2], [0, -w * 0.28, w * 0.1], [w * 0.55, w * 0.3, w * 0.2])]);
+  const up = look === 'smile' ? 1 : -1;
+  return onEgg(egg, 0, y, 0.004, [strokeOf([[-w, up * w * 0.35, 0], [0, -up * w * 0.3, w * 0.1], [w, up * w * 0.35, 0]], w * 0.22)]);
+}
 /** A thin line along a curve, for mouths. */
 export const strokeOf = (points: readonly P[], thick: number, color = MARK) => bare(part(tube(points, t => thick * (0.6 + 0.4 * Math.sin(Math.PI * t)), 14, 5), color));
 export { bare, join, part, put };
