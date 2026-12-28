@@ -116,7 +116,7 @@ class StackScene implements Scene {
           if (!i) fx.ring('radiance', x, z, 0.3, reach, 260 + 200 * strong);
         }));
         break;
-      case 'share': this.runs.set(m.at[0], this.now + 260); for (const to of m.to) { const b = this.body(to); this.in(130, () => this.draw('shadow', 500, fx => fx.halo('shadow', b.at, 0.42, 300))); } break;
+      case 'share': this.runs.set(m.at[0], this.now + 260); for (const to of m.to) { const b = this.body(to); this.in(130, () => this.draw('shadow', 500, fx => { const p = b.at(); for (let i = 0; i < 3; i++) fx.spark('shadow', p); })); } break;
       case 'deep': { const b = this.body(m.at); if (m.part > 0.15) this.draw('shadow', 700, fx => { const { x, z } = b.at(); fx.open('shadow', b.at, null, 0.45 + 0.85 * m.part, 0.4 + 0.7 * m.part, []); if (m.part >= 1) fx.ring('shadow', x, z, 1.3, 0.2, 260); }); break; }
       case 'heal': { const from = this.body(m.at), many = this.on.get(m.at[0])?.has.find(h => h.element === 'life')?.many ?? 1; this.draw('life', 900, fx => { for (const id of m.to) { fx.strand('life', from.at, this.person(id), { run: 140, stay: 130, go: 200, size: 0.45 + 0.12 * many, bow: 0.18, many: many > 3 ? 2 : 1 }); fx.lift('life', this.person(id), 1 + Math.round(many / 3), 700); } }); break; }
     }

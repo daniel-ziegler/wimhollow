@@ -44,7 +44,7 @@ const pockets = (n: number) => (n ? `${n} ${n === 1 ? 'pocket' : 'pockets'}` : '
 const patch = (is: string) => (item: ItemId, about: string, ...does: string[]): TipText => ({ is: `${is} · ${pockets(roomOf(item))}`, about, does });
 const charm = patch('Charm'), starter = patch('Chain starter'), chained = patch('Chain'), bug = patch('Bug'), area = patch('Area'), joins = patch('Connector');
 /** hits: what it does without the newer gear, where only three of them are. */
-const turner = (e: Element, hits?: string): TipText => ({ is: `Element · ${pockets(roomOf(`${e}_patch`))}`, get does() { return [row('gains', 'In front', `turns into ${ELEMENTALS[e].name}`), ...(hits && !SPIRIT.on ? [hits] : elementText(e))]; } });
+const turner = (e: Element, hits?: string): TipText => ({ is: `Element · ${pockets(roomOf(`${e}_patch`))}`, get does() { return [row('gains', 'In front', `turns into ${ELEMENTALS[e].name}`), ...(hits && !SPIRIT.on ? [hits] : [elementText(e).join(' ')])]; } });
 const bender = (item: ItemId, ...does: string[]): TipText => ({ is: `Charm · ${pockets(roomOf(item))}`, does });
 const holds = (kind: Energy, how: string): TipText => { return { does: [`Holds ${ENERGIES[kind].name}, for right clicks and patches that need it.`, how] }; };
 const signed = (n: number) => `${n > 0 ? '+' : '−'}${percent(Math.abs(n))}`, BOTH = 'damage and healing';
