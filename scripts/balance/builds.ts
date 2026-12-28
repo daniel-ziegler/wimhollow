@@ -1,6 +1,6 @@
 // "npm run balance:builds -- 4 crowd": looks for the strongest whole builds that somebody can have at a step of the patch order (rules/patch-order.ts), in fights by the real rules (arena.ts),
 // and then how good the best build is that has to have a certain patch, or a certain weapon. So it says which patches and weapons are never worth it, and which are in every good build.
-// The numbers: step 1 to 6, the kind of fight, a seed, and how long to look. It prints JSON lines, which builds-table.mjs reads.
+// The numbers: step 1 to 6, the kind of fight, a seed, and how long to look. It prints one JSON line for each weapon, then one for each patch.
 import { arena, type Fight, type Habit, type Outcome } from './arena';
 import { boardWith, buildFrom, type Row } from '../../src/rules/features/build';
 import type { ItemId } from '../../src/rules/items';
