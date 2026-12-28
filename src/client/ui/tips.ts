@@ -28,7 +28,7 @@ import { BALM, SICKLE, STAFF, WAVES_OF_LIGHT } from '../../rules/features/healin
 import { MOMENT } from '../../rules/features/between';
 import { KEEN } from '../../rules/features/keen';
 import { CHAIN, PIECES, PRICE, REACH, roomOf, SWARM, type Change, type Element } from '../../rules/patchwork';
-import { ELEMENTALS } from '../../rules/elementals';
+import { ELEMENTALS, SHADOWS } from '../../rules/elementals';
 import { elementText } from './element-text';
 import { BETTER as WOOD_FINDS, AXES } from '../../rules/chopping';
 import { BETTER as ROCK_FINDS, PICKS } from '../../rules/mining';
@@ -78,7 +78,7 @@ const axe = (id: 'axe_amber' | 'axe_silver') => `Each blow cuts ${percent(AXES[i
 /** What something that people craft is good for, or how it plays, in one plain line. For where someone picks what to craft. The tooltips leave it out, so that they stay short. */
 export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   fire_patch: 'Damage that goes on after the hit.', lightning_patch: 'Groups that stand close together.', life_patch: 'Staying alive while you attack.', wind_patch: 'Making other elements stronger.', shadow_patch: 'Groups, the longer a fight lasts.', radiance_patch: 'Big groups.',
-  acorn_cup: 'Long fights with strong enemies.', honey_drop: 'Healing friends while you attack.', tinderbox: 'Fast hits on one enemy.',
+  acorn_cup: 'Long fights with strong enemies.', honey_drop: 'Healing friends while you attack.', tinderbox: 'Fast hits on one enemy.', night_owl: 'Long fights with one strong enemy.',
   yellow_pendant: 'Using small things again and again.', blue_pendant: 'Using big things one right after another.',
   thorn_sword: 'Fast, for fighting one or two enemies up close.', greatsword: 'Slow and strong, for groups. Leaves no hand for a shield.', harvest_sickle: 'Enemies all around you, or healing friends beside you with a Life Pendant.', acorn_maul: 'Slow, for hitting many enemies at once.', willow_bow: 'Damage from a safe distance.', bloom_staff: 'One enemy from a safe distance, or healing one friend with a Life Pendant.',
   moonsliver: 'Fast, and its last stab also reaches enemies further away.', frostfang: 'Very strong hits up close, and a spin for when they are all around you.', bellringer: 'Slow, for hitting and stunning whole groups.', ramhorn_bow: 'Damage from far away, best when enemies stand in a line.', cloud_staff: 'Many enemies in a line, or healing friends with the same wave with a Life Pendant.', edelweiss_spear: 'Keeping enemies at the tip, two steps away from you, and dashing through groups.', storm_staff: 'Groups up close, and a charged jab, or a ray from afar with a pendant.',
@@ -138,6 +138,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   wind_patch: turner('wind'), shadow_patch: turner('shadow'), radiance_patch: turner('radiance'),
   acorn_cup: bender('acorn_cup', `Enemies hold ${PIECES.acorn_cup!.bends!.most} more stacks of each of your elements.`),
   honey_drop: bender('honey_drop', 'Life Spirit also heals friends close by when you hit.'),
+  night_owl: bender('night_owl', `Your Shadow doesn’t tie enemies together any more. Instead, each hit in a row on one enemy does more, up to ${percent(SHADOWS.hunt.hold.deepens.part)} for each stack after ${SHADOWS.hunt.hold.deepens.hits} hits.`),
   tinderbox: bender('tinderbox', `Your Fire doesn’t burn over time any more. Instead, hits do ${percent(PIECES.tinderbox!.bends!.hold!.deepens!.part)} more for each stack of Burn.`),
   life_patch: turner('life', `Hits of a main hand give back ${percent(LIFE.steal.part)} of their damage as health. Everything else heals you and a friend for ${LIFE.health}.`),
   // Connectors

@@ -22,12 +22,11 @@ export interface Hold {
 }
 export interface Elemental { /** What people see. */ name: string; /** What its stacks are called. */ stack: string; /** The most stacks. */ most: number; /** Without another hit they are gone after this long. */ lasts: number; hold: Hold }
 
-/** Two ways for shadow, to compare. Which one it is stands in ELEMENTALS. */
+/** Two ways for shadow. Threads are its own, and the Night Owl patch makes it the other. */
 export const SHADOWS = {
   threads: { name: 'Threads between enemies', hold: { ties: { part: 0.07, reach: 5, grows: 0.25, most: 2 } } },
   hunt: { name: 'One enemy, harder each hit', hold: { deepens: { part: 0.15, hits: 10 } } },
 } satisfies Record<string, { name: string; hold: Hold }>;
-export type ShadowWay = keyof typeof SHADOWS;
 
 export const ELEMENTALS: Record<Element, Elemental> = {
   fire: { name: 'Fire', stack: 'Burn', most: 5, lasts: 6000, hold: { burns: { part: 0.07 } } },
@@ -37,8 +36,6 @@ export const ELEMENTALS: Record<Element, Elemental> = {
   shadow: { name: 'Shadow', stack: 'Shadow', most: 5, lasts: 6000, hold: SHADOWS.threads.hold },
   radiance: { name: 'Radiance', stack: 'Glow', most: 5, lasts: 6000, hold: { shines: { part: 0.04, reach: 3 } } },
 };
-export const shadowWay = (): ShadowWay => (ELEMENTALS.shadow.hold === SHADOWS.hunt.hold ? 'hunt' : 'threads');
-export const setShadow = (way: ShadowWay) => { ELEMENTALS.shadow.hold = SHADOWS[way].hold; };
 
 /** Changes numbers of a Hold by their names, such as 'burns.part'. What isn't there stays away. */
 export type Numbers = Readonly<Record<string, number>>;

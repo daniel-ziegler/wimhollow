@@ -19,6 +19,7 @@ const LOOKS = {
 const PLAIN = {
   acorn_cup: { felt: '#c98a5a', rim: '#96603f', sign: `<path d="M74 40c4 40 26 56 54 56s50-16 54-56Z" fill="#a0683c"/><path d="M90 58h76M100 76h56" stroke="${THREAD}" stroke-width="4" stroke-dasharray="9 7"/><path d="M70 40h116" stroke-width="16" stroke="${INK}"/><path d="M72 40h112" stroke="#c99a63" stroke-width="7"/>` },
   honey_drop: { felt: '#f0a530', rim: '#c9781c', sign: `<path d="M128 8c16 28 34 42 34 62a34 34 0 0 1-68 0c0-20 18-34 34-62Z" fill="#ffc23d"/><path d="M112 72c0 10 5 16 13 18" fill="none" stroke="#fff3c0" stroke-width="6"/>` },
+  night_owl: { felt: '#4d4680', rim: '#2f2a52', sign: `<path d="M80 10c8 12 20 16 48 16s40-4 48-16c8 22 8 50-4 72H84C72 60 72 32 80 10Z" fill="#8470b8"/><circle cx="108" cy="52" r="17" fill="#ffd257"/><circle cx="148" cy="52" r="17" fill="#ffd257"/><circle cx="108" cy="52" r="5" fill="#2a1c2e"/><circle cx="148" cy="52" r="5" fill="#2a1c2e"/><path d="M122 66h12l-6 11Z" fill="#f29a3a"/>` },
   tinderbox: { felt: '#9a8272', rim: '#6d594d', sign: `<path d="M84 92L160 34M172 92L96 34" stroke-width="28"/><path d="M84 92L160 34M172 92L96 34" stroke="#c98a5a" stroke-width="14"/><path d="M128 8c8 16 22 24 20 42c-1 12-10 19-20 19s-19-7-20-19c-1-16 14-24 20-42Z" fill="#ff9a3c"/>` },
 };
 const svg = ({ felt, rim, sign }) => `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
