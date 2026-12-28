@@ -31,7 +31,7 @@ const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
 const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: [42, 46, 70, 90] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
-const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 112, 125, 28, 135], silver_shield: [45, 49, 52, 88] };
+const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 112, 125, 28, 135], silver_shield: [20, 49, 20, 49, 0, 88] };
 /** Moves that go on through a hit instead of stopping: how much of that time they lose. The Silver Staff creeps on through its hits, so that each is felt and the movement still never ends. */
 const GOES_ON: { readonly [W in WeaponName]?: readonly number[] } = { storm_staff: [0.85, 0.85, 0.85, 0.85, 0.85] };
 /** For trying (view/features/swing-knobs.ts): this weapon's own list, which can be changed from now on. The last number is still for a hit that beats one. */
@@ -442,7 +442,8 @@ export class Fight {
       if (now - swing.at > move.time + 500 + (swing.flows ? FINALE.waits : 0)) this.swings.delete(who);
     }
     for (const [who, swing] of this.swings) if (swing.turns) this.turn(who, swing, swing.turns, now);
-    if (!this.stop) for (const [who, flight] of this.flights) this.flies(who, flight, elapsedMs * this.tempo, now);
+    // Nothing holds up a shield in the air: not a hit, not a blow that you take, and not the slow moment after the last enemy.
+    for (const [who, flight] of this.flights) this.flies(who, flight, elapsedMs, now);
     if (this.flurry) {
       const last = this.swings.get(you), next = this.flurry.moves[0];
       if (!last || this.isDown || last.weapon !== this.weapon || next === undefined) this.flurry = null;
@@ -495,15 +496,12 @@ export class Fight {
     if (!home || this.down.has(who) || this.weaponOf(who) !== flight.item) { this.flights.delete(who); return; }
     const turned = flight.back, { from, to, dir } = flight.fly(ms, home), dx = to.x - from.x, dz = to.z - from.z, long = Math.hypot(dx, dz);
     if (flight.back && !turned) this.news_.push({ t: 'turned', by: who, x: to.x, z: to.z, dir });
-    const hit: SeenImp[] = [];
     if (mine) for (const imp of this.imps.values()) {
       if (flight.met.has(imp.id) || !this.standing(imp)) continue;
       const t = long > 0.01 ? Math.max(0, Math.min(1, ((imp.x - from.x) * dx + (imp.z - from.z) * dz) / long ** 2)) : 0;
       if (Math.hypot(imp.x - from.x - dx * t, imp.z - from.z - dz * t) > THROW.wide + kindOf(imp).target) continue;
-      flight.met.add(imp.id); this.mark(imp, dir, who, now, true); hit.push(imp);
+      flight.met.add(imp.id); this.mark(imp, dir, who, now, true);
     }
-    // A short stop, because it flies on through them.
-    if (hit.length) this.stop = { left: stopOf('silver_shield', 2) * (flight.back ? 0.6 : 1), imps: hit };
     if (flight.near(home, THROW.near)) this.catches(who, home, dir);
   }
   private catches(who: number, { x, z }: { x: number; z: number }, dir: number) { const hard = this.flights.get(who)?.pulled; this.flights.delete(who); this.news_.push({ t: 'shield-caught', by: who, x, z, dir, ...(hard && { hard }) }); }
@@ -666,7 +664,7 @@ export class Fight {
       else this.kept = !last && kept && now <= kept.until ? { ...kept, until } : null;
     }
     this.swings.delete(who); this.looks.delete(who);
-    if (who === this.game.you) { this.flurry = null; this.leaps = true; this.again = this.rests = -1e9; this.pressed = { up: false, until: now + TRUST, at: -1e9, stays: -1e9 }; const { answers } = this; this.answers = []; for (const answer of answers) this.receive(answer, now); }
+    if (who === this.game.you) { if (this.pairs) this.wish = null; this.flurry = null; this.leaps = true; this.again = this.rests = -1e9; this.pressed = { up: false, until: now + TRUST, at: -1e9, stays: -1e9 }; const { answers } = this; this.answers = []; for (const answer of answers) this.receive(answer, now); }
     this.news_.push({ t: 'dash', who });
   }
 
@@ -749,13 +747,15 @@ export class Fight {
   private told = -1e9;
   /** Whether the punch you wait for is only one because you hold the button. */
   private wishes = false;
+  /** Whether it is the second of a pair, which nobody pressed for, see `leads`. */
+  private pairs = false;
   /** You let go of it, so that one is off. A press of its own still counts. */
   unwant() { if (this.wishes) this.wish = null; }
   /** Asks for a punch. held: you didn't press again, but hold the button. A press that still waits goes first. */
   want(now: number, held = false) {
     if (held && this.wish !== null) return;
     this.goesOn = held || now - this.pressedAt <= ((WEAPONS[this.weapon] as Weapon).hurry ?? Infinity);
-    this.wish = now; this.wishes = held; this.slowed = 0;
+    this.wish = now; this.wishes = held; this.pairs = false; this.slowed = 0;
     if (!held) { this.pressedAt = now; this.dropCharge?.(); }
   }
 
@@ -901,6 +901,7 @@ export class Fight {
     this.looks.set(you, dir);
     this.swings.set(you, { weapon: this.weapon, dir, told: dir, move, at: now - into / quick, checked: false, quick, ...(into && { into }), ...(finale && { finale, flows }) });
     this.news_.push({ t: 'swing', who: you, move, weapon: this.weapon });
+    if (!finale && own.moves[move]?.leads) { this.wish = now; this.wishes = false; this.pairs = true; }
     // Its weight pulls you along while the blade is on its way, see swing-pull.ts, but never into an enemy.
     const { pull, contact } = own.moves[move]!, much = pull * this.pull[this.weapon === 'fists' ? 'fists' : 'thorn_sword'], edge = foe ? Math.hypot(foe.x - position.x, foe.z - position.z) - foe.radius : Infinity;
     // A spear stays as far away as its tip hits. Whoever is only just out of reach is still hit.

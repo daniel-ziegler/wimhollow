@@ -75,7 +75,7 @@ export type Does =
   | { readonly k: 'pays'; readonly health: number; readonly least: number } | { readonly k: 'longer'; readonly ms: number; readonly most: number }
   | { readonly k: 'tags' } | { readonly k: 'charge'; readonly ms: number; readonly to: number } | { readonly k: 'ends' } | { readonly k: 'least'; readonly much: number } | { readonly k: 'negates' }
   /** Gust makes the other elements stronger, see MIXES. */ | { readonly k: 'mixes' } | { readonly k: 'ramp'; readonly by: number; readonly most: number } | { readonly k: 'after'; readonly hits: number }
-  | { readonly k: 'joins' } | { readonly k: 'nothing' } | { readonly k: 'cap'; readonly stat: Stat; readonly by: number } | { readonly k: 'replaces'; readonly state: Element }
+  | { readonly k: 'joins' } | { readonly k: 'nothing' } | { readonly k: 'replaces'; readonly state: Element }
   /** What each kind of gear gets, where that isn't the same. */ | { readonly k: 'by'; readonly of: readonly (readonly [WearSlot, Does])[] }
   /** The gear there sets this patch off, by its Special (WORDS in words.ts). by: what that is, once the gear is known. */ | { readonly k: 'sets'; readonly by?: keyof typeof WHENS; /** Not its right click. */ readonly alone?: true } /** It is a right click that triggers nothing. */ | { readonly k: 'no_special' } | { readonly k: 'swing' }
   /** Whom a hit reaches, see SHAPES. */ | { readonly k: 'area'; readonly shape: Shape; readonly far?: number }
@@ -84,7 +84,7 @@ export type Does =
   | { readonly k: 'knife'; readonly much: number } | { readonly k: 'sticks'; readonly by: number } | { readonly k: 'returns'; readonly ms: number } | { readonly k: 'spins' } | { readonly k: 'jumps'; readonly many: number } | { readonly k: 'rays'; readonly many: number; readonly part: number } | { readonly k: 'seeks' | 'draws' | 'carries' }
   /** What an item is for, see USES. */ | { readonly k: 'use'; readonly use: keyof typeof USES; readonly many?: number; /** In place of many: a part. */ readonly percent?: number; readonly item?: ItemId; readonly names?: readonly string[] }
   /** Where to get it. */ | { readonly k: 'source'; readonly from: keyof typeof SOURCES | { readonly name: string }; readonly rarity?: keyof typeof RARITIES; readonly needs?: ItemId } | { readonly k: 'leap' }
-  /** What only food does. */ | { readonly k: 'shows'; readonly far: number; readonly rare: boolean } | { readonly k: 'leads'; readonly many: number } | { readonly k: 'lights'; readonly far: number } | { readonly k: 'hides'; readonly longer: boolean } | { readonly k: 'saves'; readonly part: number } | { readonly k: 'stars'; readonly many: number; readonly damage: number; readonly back: number } | { readonly k: 'firm' } | { readonly k: 'sure' }
+  /** What only food does. */ | { readonly k: 'shows'; readonly far: number; readonly rare: boolean } | { readonly k: 'leads'; readonly many: number } | { readonly k: 'lights'; readonly far: number } | { readonly k: 'hides'; readonly longer: boolean } | { readonly k: 'saves'; readonly part: number } | { readonly k: 'stars'; readonly many: number; readonly damage: number; readonly back: number } | { readonly k: 'bee'; readonly part: number } | { readonly k: 'firm' } | { readonly k: 'sure' }
   | { readonly k: 'attacks' } | { readonly k: 'grudge'; readonly much: number; readonly per?: 'damage' | 'health' };
 
 export interface Effect {
@@ -104,6 +104,7 @@ export interface Effect {
   /** Until the piece was used once. */ readonly next?: 'use' | 'combo' | 'hit' | /** Whatever the gear is. */ 'either';
   readonly if?: If;
   /** Once for each swing, however many it hits. */ readonly once?: true;
+  /** Several of the same come to this part at most, such as Bluebells or waterings. */ readonly capped?: number;
   /** It is a price, and not a gain. */ readonly bad?: true;
 }
 /** What stands small below the effects: what it costs, and how long it waits. */
@@ -173,7 +174,6 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'after': return `reaches full strength after ${n(does.hits)} hits in a row on the same enemy`;
     case 'joins': return `using one uses the other for free, at most every ${time(BORROW)}`;
     case 'nothing': return 'no effect';
-    case 'cap': return `${signed(does.by)} ${STATS[does.stat]} at most in total`;
     case 'replaces': return `${ELEMENTALS[does.state].stack} loses its usual effect`;
     case 'by': return does.of.map(([slot, what]) => `${deed(what, who, per)} (${WHATS[slot].toLowerCase()})`).join(', ');
     case 'sets': return `${does.by === 'finisher' && !does.alone ? `${WHENS.finisher} or ${WHENS.right} ` : does.by ? `${WHENS[does.by]} ` : ''}triggers this patch`;
@@ -211,6 +211,7 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'hides': return `small enemies don’t notice you until you attack or touch them${does.longer ? ' twice' : ''}`;
     case 'saves': return `the next hit that would knock you out leaves you with ${pct(does.part)} health`;
     case 'stars': return `${n(does.many)} little stars circle you, and each deals ${n(does.damage)} damage to an enemy nearby every ${time(does.back)}`;
+    case 'bee': return `what grows in each planter you pass gets ${pct(does.part)} riper, once a day, from a bee that follows you`;
     case 'firm': return 'nothing pushes you';
     case 'sure': return 'honey doesn’t slow you';
     case 'negates': return `negates the next hit on ${who}`;
@@ -231,13 +232,13 @@ function ownLabel({ does, when, at, what = 'gear', items, place, of = 'gear' }: 
 }
 /** What happens, without the label. */
 export function textOf(e: Effect): string {
-  const { when, at, gear, place, does, to, within, per, where, times, every, lasts, next, if: cond, once, rests, over, nth: nths, state, stacks } = e;
+  const { when, at, gear, place, does, to, within, per, where, times, every, lasts, next, if: cond, once, capped, rests, over, nth: nths, state, stacks } = e;
   const who = to === undefined ? '' : `${typeof to === 'object' ? `${n(to.more)} more enemies` : WHOS[to]}${within === undefined || to === 'you' ? '' : ` within ${n(round(within))} tiles`}`;
   // A piece of the patchwork that something sets off: "the gear gets +60% damage and healing". What says for each kind of gear what it gets needs no more.
   const there = gear ? `the ${ITEMS[gear].name}` : when && at && does.k !== 'by' && !isOnly(e) ? 'the gear' : '', use = next === 'combo' ? 'Combo' : next === 'either' ? `Combo (${WHATS.weapon.toLowerCase()}) or use` : next, later = next && does.k === 'stat', piece = later ? there && `${there} gets ` : next ? `next ${use}${there && ` of ${there}`} ` : there && `${there}: `;
   const each = `${per ? ` ${perOf(per)}` : ''}${state && per === 'stack' ? ` of ${ELEMENTALS[state].stack}` : ''}${where ? ` ${placeOf(where)}` : ''}`, said = deed(does, who, each, !!place), left = said.includes(each) ? '' : each;
   return [piece, every && `every ${time(every)}, `, said, times && `, ${n(times)} times`, left, later && ` for ${there ? 'its' : 'the'} next ${use}`, lasts && ` for ${time(lasts)}`, stacks && (when ? `, up to ${n(stacks.most)} stacks for ${time(stacks.ms)}` : ` for ${time(stacks.ms)}, up to ${n(stacks.most)} stacks`), over && ` over ${time(over)}`, nths && `, every ${n(nth(nths))} time`,
-    cond && ` ${does.k === 'stat' && typeof cond === 'object' && 'below' in cond ? `against enemies ${ifOf(cond)}` : ifOf(cond)}`, once && ', once per swing', rests && `, at most every ${time(rests)}`,
+    cond && ` ${does.k === 'stat' && typeof cond === 'object' && 'below' in cond ? `against enemies ${ifOf(cond)}` : ifOf(cond)}`, once && ', once per swing', capped && ` (capped at ${pct(capped)})`, rests && `, at most every ${time(rests)}`,
   ].filter(Boolean).join('');
 }
 export const upper = (text: string) => text.replace(/^(<[^>]*>)?([a-z])/, (_, tag: string | undefined, c: string) => `${tag ?? ''}${c.toUpperCase()}`);

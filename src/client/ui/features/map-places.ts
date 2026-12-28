@@ -31,7 +31,7 @@ export interface MapPlace {
   faded?: boolean;
 }
 
-const REGION_ICONS: { readonly [K in ImpKind]?: IconName } = { imp: 'camp', cub: 'thistle', hive: 'honey', totter: 'caps', whirl: 'spin', bellstilt: 'bell' };
+const REGION_ICONS: { readonly [K in ImpKind]?: IconName } = { imp: 'camp', cub: 'thistle', thistlurk: 'thistle', hive: 'honey', totter: 'caps', whirl: 'spin', bellstilt: 'bell' };
 const rides = new WeakMap<WorldMap, { x: number; z: number } | null>();
 /** Where the stage of the canoe begins, looked for once because that takes a moment. */
 function rideOf(map: WorldMap) {

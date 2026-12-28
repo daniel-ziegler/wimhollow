@@ -135,7 +135,7 @@ export function withClimb(land: WorldMap): WorldMap {
   return { ...land, scenery: land.scenery.filter(s => !gone.has(s.id)), ...(land.solids && { solids: land.solids.filter(s => s.of === undefined || !gone.has(s.of)) }), wild, mountain: 'climb', ram: { ...fromMountain(CLIMB_RAM.u, CLIMB_RAM.v), radius: CLIMB_RAM.radius } };
 }
 /** Two puzzles lie up there: moles at the springs, where the ground is as low as in the forest, because a garden's own ground can't lie higher, which bring what wakes the boss, and the hardest cairns in the ravine. */
-export const withClimbPuzzles = (land: WorldMap): WorldMap => (land.places ? { ...land, places: { ...land.places, gardens: { ...land.places.gardens, 'mole-1': spotOf(186.2, -36.2) }, cairns: { ...land.places.cairns, cairns4: spotOf(240.2, -147.8) } } } : land);
+export const withClimbPuzzles = (land: WorldMap): WorldMap => (land.places ? { ...land, places: { ...land.places, gardens: { ...land.places.gardens, 'mole-1': spotOf(187.2, -29.2) }, cairns: { ...land.places.cairns, cairns4: spotOf(240.2, -147.8) } } } : land);
 /** What grows past the first edges of the map counts there, because people walk there. */
 export function withApron(land: WorldMap): WorldMap {
   const old = land.wild!, grown = new Map<string, Scenery[]>(), all: Scenery[] = [], last = land.size / 8;

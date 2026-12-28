@@ -9,6 +9,7 @@ import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { tuned } from '../../tune';
+import { SICKLES, type SickleId } from '../../../rules/crops';
 import { harvestSickle } from '../gear/worn';
 import { Batch } from '../ink';
 import { tintOf } from '../wind/looks';
@@ -37,8 +38,8 @@ const SOFT = 28;
 interface Flight { by: number; element: Element | null; dir: number; at: THREE.Vector3; /** Where it is drawn. */ shown: THREE.Vector3; since: number; /** When it turned around. */ home: number | null; left: number }
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), fight = fightOf(game), flights = new Map<number, Flight>(), spinning = new Batch(harvestSickle().solid!.translate(-MIDDLE[0], -MIDDLE[1], 0));
-  group.add(spinning.group);
+  const group = new THREE.Group(), fight = fightOf(game), flights = new Map<number, Flight>(), kinds = Object.keys(SICKLES) as SickleId[], spinning = new Map(kinds.map(kind => [kind, new Batch(harvestSickle(kind).solid!.translate(-MIDDLE[0], -MIDDLE[1], 0))]));
+  group.add(...[...spinning.values()].map(b => b.group));
   const turn = new THREE.Quaternion(), spot = new THREE.Vector3(), full = new Set<number>();
   let was = 0;
   /** Where the hand is that throws and catches it. */
@@ -62,7 +63,7 @@ function live(game: Game): Scene {
       else if (m.by !== game.you) { if (m.on) fight.charging.set(m.by, now); else fight.charging.delete(m.by); }
     },
     frame(now) {
-      const seconds = Math.min(0.1, (now - was) / 1000), air = airOf(game), placed: THREE.Matrix4[] = []; was = now;
+      const seconds = Math.min(0.1, (now - was) / 1000), air = airOf(game), placed = new Map<SickleId, THREE.Matrix4[]>(kinds.map(kind => [kind, []])); was = now;
       for (const flight of [...flights.values()]) {
         const person = game.people.get(flight.by), hand = handOf(flight.by);
         if (!person || !hand) { end(flight.by, false); continue; }
@@ -75,7 +76,7 @@ function live(game: Game): Scene {
         flight.at.y = FLIES.high;
         const { shown } = flight, spin = -(now - flight.since) / 1000 * FLIES.turns * Math.PI * 2, reach = REACH * FLIES.size;
         shown.lerp(flight.at, 1 - Math.exp(-seconds * 1000 / SOFT));
-        placed.push(new THREE.Matrix4().compose(shown, turn.setFromAxisAngle(spot.set(0, 0, 1), spin).premultiply(FLAT), new THREE.Vector3().setScalar(FLIES.size)));
+        placed.get(person.sharp ?? 'harvest_sickle')!.push(new THREE.Matrix4().compose(shown, turn.setFromAxisAngle(spot.set(0, 0, 1), spin).premultiply(FLAT), new THREE.Vector3().setScalar(FLIES.size)));
         // Its edge goes first. What the blade and the end of the grip draw behind them are parts of one circle around its middle, and go along with it.
         const arc = Math.min(FLIES.trail / 180 * Math.PI, -spin); if (arc < 0.2 || FLIES.strong <= 0) continue;
         for (const [end, wide, strong] of [[BLADE, 0.15, 1], [GRIP, 0.09, 0.7]] as const) {
@@ -83,7 +84,7 @@ function live(game: Game): Scene {
           air.ribbon(points, FLIES.strong * strong, 0.3, tintOf('harvest_sickle', flight.element));
         }
       }
-      spinning.place(placed);
+      for (const [kind, batch] of spinning) batch.place(placed.get(kind)!);
       // Once it is charged all the way, it sounds and a ring of air runs off the weapon's end.
       for (const [who, since] of fight.charging) {
         const person = game.people.get(who), weapon = person?.holds ?? null;
