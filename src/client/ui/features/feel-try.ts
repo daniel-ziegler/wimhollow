@@ -42,7 +42,6 @@ import { feelKnobs, inWords, isMoved, movedKnobs, movedText, movedWords, readMov
 import { handOver } from './hand-over';
 import { slowButtons } from './slow';
 import { onWearBoard } from './patchwork-sum-try';
-import { PINS, TIPS } from '../tip';
 import { afterFreeze, button, inside, marking, none, pick, row } from './try-parts';
 import { knobsOf } from '../../tune';
 import { pieceOf } from '../../../rules/patchwork';
@@ -84,7 +83,7 @@ const RESTS = { buckle: 3000, other: 4000 };
 
 const isTurn = (text: string) => (TURNS as readonly string[]).includes(text);
 /** What the main hand is made of first: from its patch. */
-const elementOf = (f: Feel): GearElement | null => ELEMENT_IDS.find(e => f.turns?.includes(`${e}.weapon`)) ?? null;
+const elementOf = (f: Feel): GearElement | null => { const first = f.turns?.find(t => t.endsWith('.weapon')); return ELEMENT_IDS.find(e => first === `${e}.weapon`) ?? null; };
 /** "moonsliver,silver_knives,-,leather_boots,finish.buckle" and back. An element patch is fire.weapon. */
 const textOf = (f: Feel) => [f.weapon, f.offhand ?? '-', f.pendant ?? '-', f.boots, ...JOINT_IDS.flatMap(j => (f.joints[j] ? [`${j}.${f.joints[j]}`] : [])), ...(f.suns ?? []), ...(f.turns ?? []), ...(f.tops ? [`tops.${f.tops}`] : []), ...(f.ways ?? []).map(w => `way.${w}`), ...(f.board ? [`board.${f.board}`] : [])].join(',');
 function readFeel(text: string | null): Feel | null {
@@ -162,7 +161,7 @@ export function feelPage(app: App) {
     for (const j of JOINT_IDS) if (to.joints[j] && !boardOfFeel({ ...to, joints: { [j]: to.joints[j] } })) drop(j);
     for (const j of [...JOINT_IDS.filter(id => id !== keep).reverse(), ...(keep ? [keep] : [])]) if (to.joints[j] && !boardOfFeel(to)) drop(j);
     if (!boardOfFeel(to)) return;
-    for (const turn of wish.turns ?? []) { const more = { ...to, turns: TURNS.filter(t => t === turn || to.turns?.includes(t)) }; if (boardOfFeel(more)) to = more; else { const [, on] = turn.split('.'); app.say((to.turns ?? []).filter(t => t.endsWith(`.${on}`)).length > 1 ? `Your ${on} can't have more than two elements.` : `No room for ${turn.replace('.', ' on your ')} with this.`); } }
+    for (const turn of wish.turns ?? []) { const more = { ...to, turns: [...(to.turns ?? []), turn] }; if (boardOfFeel(more)) to = more; else { const [, on] = turn.split('.'); app.say((to.turns ?? []).filter(t => t.endsWith(`.${on}`)).length > 1 ? `Your ${on} can't have more elements.` : `No room for ${turn.replace('.', ' on your ')} with this.`); } }
     for (let tops = 1; tops <= (wish.tops ?? 0); tops++) if (boardOfFeel({ ...to, tops })) to = { ...to, tops };
     for (const way of wish.ways ?? []) { const more = { ...to, ways: WAYS_TO.filter(w => w === way || to.ways?.includes(w)) }; if (boardOfFeel(more)) to = more; else app.say(`No room for the ${ITEMS[way].name} with this.`); }
     for (const sun of wish.suns ?? []) { const more = { ...to, suns: SUNS.filter(s => s === sun || to.suns?.includes(s)) }; if (boardOfFeel(more)) to = more; }
@@ -314,7 +313,7 @@ export function feelPage(app: App) {
   picks('pendant', 'Pendant, your spirit energy', choicesNow('pendant')); picks('boots', 'Boots', ['leather_boots', 'clover_boots']);
   // As many elements as there is room for.
   const toggles = (['weapon', 'boots'] as const).map(to => row(`Elements on your ${to}`, ...ELEMENT_IDS.map(e => {
-    const turn = `${e}.${to}` as const, b = pick(`${e}_patch`, () => wear({ ...wish, turns: TURNS.filter(t => (t === turn) !== !!wish.turns?.includes(t)) }));
+    const turn = `${e}.${to}` as const, b = pick(`${e}_patch`, () => wear({ ...wish, turns: wish.turns?.includes(turn) ? wish.turns.filter(t => t !== turn) : [...(wish.turns ?? []), turn] }));
     return pressed(b, () => !!feel.turns?.includes(turn));
   })).part);
   if (!SPIRIT.on) gear.append(...toggles);
@@ -351,10 +350,7 @@ export function feelPage(app: App) {
   const besideBag = () => about?.sliders === 'ladybird' || about?.id === 'patch-tips';
   // Only its own link compares the looks. Everywhere else it is the game's.
   marks.push(() => { document.body.classList.toggle('tunes-patchwork', besideBag()); });
-  // Goes away, with the other places of TIPS in ui/tip.ts, once one is chosen.
-  const PLACES = { panel: 'Instead of the panel', near: 'Right beside it', across: 'Over the list' } as const;
   const places = inside(
-    row('Where tooltips stand', ...(Object.keys(PLACES) as (keyof typeof PLACES)[]).map(at => pressed(button(PLACES[at], () => { TIPS.at = at; PINS.changed(); mark(); }), () => TIPS.at === at))).part,
     row('Patchwork', ...([['dash', 'Some patches'], ['panel20', 'Full board'], ['roomy', 'Room for more']] as const).map(([id, name]) => pressed(button(name, () => wear(sewnFeel(id))), () => feel.board === id))).part,
   );
   marks.push(() => { places.hidden = about?.id !== 'patch-tips'; });

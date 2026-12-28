@@ -9,7 +9,7 @@ import { attempt, CRAFT, heard, keepSaid, LIST, saidElsewhere, saidOf, showsHere
 import { keptHere } from './pane';
 import './newer.css';
 
-const ASKS_MS = 15_000, TESTS_MS = 60_000, TICK_MS = 1000, TRYING = 'trying-now', BEFORE = `tried-before${CRAFT}`, HIDES = 'KeyH', STEPS = 30, UNDO_MS = 6000, SETTLES_MS = 600;
+const ASKS_MS = 15_000, TESTS_MS = 60_000, TICK_MS = 1000, TRYING = 'trying-now', BEFORE = `tried-before${CRAFT}`, HIDES = 'KeyH', ABOUT = 'about-open', NEWS = 4, STEPS = 30, UNDO_MS = 6000, SETTLES_MS = 600;
 const GOOD = 'Feels good', NOT_YET = 'Not yet', ALREADY = 'Already answered', HOST = 'Tobias';
 const STATES: Record<State, string> = { new: 'Not tried', changed: 'Changed since your feedback', tried: 'Tried, no feedback yet', done: '' }, TESTS = { running: 'Early, still being tested', done: 'Tested' };
 /** Here the list lies over the game, so it closes once something is chosen. */
@@ -30,6 +30,8 @@ export class Newer {
   private readonly bar = make('div', 'bar');
   private readonly button = make('button', 'latest', 'Load the latest');
   private readonly list = make('div', 'list');
+  /** What the one in the bar is about, under it. It stays open from one entry to the next. */
+  private readonly about = make('div', 'about'); private told = keptHere.read<boolean>(ABOUT) ?? false; private tells = '';
   private readonly back = make('button', '', 'Show tools');
   /** What "Load the latest" brings. */
   private brings: string[] = [];
@@ -51,12 +53,12 @@ export class Newer {
 
   constructor(private readonly around: Around) {
     const { box, bar, button, list, back } = this;
-    box.id = 'newer'; button.hidden = list.hidden = true; bar.setAttribute('role', 'status'); list.setAttribute('aria-label', 'Everything to try');
+    box.id = 'newer'; button.hidden = list.hidden = true; bar.setAttribute('role', 'status'); list.setAttribute('aria-label', 'Everything to try'); this.about.id = 'newer-about';
     button.type = back.type = 'button'; button.addEventListener('click', () => { button.blur(); void this.load(); });
     back.id = 'show-tools'; back.append(make('kbd', '', 'H')); back.addEventListener('click', () => this.hide(false));
     bar.append(button); box.append(bar, list); document.body.append(box, back);
     // What stands below moves down as far as this grows (newer.css).
-    new ResizeObserver(() => document.body.style.setProperty('--newer', `${bar.offsetHeight}px`)).observe(bar);
+    const grows = new ResizeObserver(() => document.body.style.setProperty('--newer', `${bar.offsetHeight + (this.about.isConnected ? this.about.offsetHeight + 6 : 0)}px`)); grows.observe(bar); grows.observe(this.about);
     for (const type of ['pointerdown', 'wheel'] as const) box.addEventListener(type, e => e.stopPropagation());
     if (sidesOn()) {
       onAnswered(() => this.show());
@@ -73,6 +75,9 @@ export class Newer {
   }
   /** For playing without any of it. */
   private hide(all: boolean) { this.back.blur(); document.body.classList.toggle('only-play', all); }
+  /** Everything else in the bar is made again, also while somebody presses "Load the latest". A button that was taken out meanwhile gets no click, so that one stays where it is. */
+  private lay(before: HTMLElement[], after: HTMLElement[] = []) { const { bar, button } = this; for (const e of [...bar.children]) if (e !== button) e.remove(); button.before(...before); button.after(...after); }
+  /** Once, as the button appears. More versions while it stands there change nothing about it. */
   private shine() { this.box.classList.remove('shines'); void this.box.offsetWidth; this.box.classList.add('shines'); }
 
   private press(label: string, title: string, act: () => void, name = '') { const b = make('button', name, label); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', () => { b.blur(); act(); }); return b; }
@@ -115,6 +120,26 @@ export class Newer {
     return !!next;
   }
 
+  /** The title and the small button beside it, which open what it is about. */
+  private title(name: HTMLElement, f: ToTry) {
+    const told = this.told, act = () => { this.told = !told; keptHere.write(ABOUT, this.told); this.show(); this.bar.querySelector<HTMLElement>('.tells')?.focus({ preventScroll: true }); };
+    const b = this.press('', told ? 'Close the description' : `What “${f.name}” is about`, act, 'more tells'); b.setAttribute('aria-expanded', String(told)); b.setAttribute('aria-controls', this.about.id); b.append(make('i'));
+    const text = make('span', 'title', name.textContent ?? ''); text.addEventListener('click', act);
+    name.replaceChildren(text, ' ', b);
+  }
+  private tell(f: ToTry) {
+    const { about } = this, said = saidOf(f), comment = heard.get(f.id), part = (title: string, ...all: string[]) => { const p = make('section'); p.append(make('h3', '', title), ...all.map(t => make('div', '', t))); return p; };
+    const day = (at: number) => new Date(at).toLocaleString('en', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    about.replaceChildren(
+      ...(f.about ? [part('What this is', f.about)] : []),
+      ...(f.line ? [part('Try this', doing(f))] : []),
+      ...(!f.about && !f.line ? [part('What this is', 'This came into the game without a description. The title says what changed.')] : []),
+      ...(said && said !== ALREADY || comment ? [part('Your last feedback', ...(comment ? [`“${comment.text}”`] : [`“${said}”`]), ...(comment?.answer ? [`Claude: ${comment.answer}`] : []))] : []),
+      ...(f.sets && f.news.length ? [part('What changed', ...f.news.slice(0, NEWS).map(n => `${n.title} (${day(n.at)})`))] : []),
+      make('small', '', [f.tests && TESTS[f.tests], f.by && f.by !== HOST && `By ${f.by}`, 'N writes a note about it'].filter(Boolean).join(' · ')));
+    if (this.tells !== f.id) { this.tells = f.id; about.scrollTop = 0; }
+  }
+
   /** What was sent stays with Claude, so it hears that it no longer counts. */
   private undo() {
     const { after } = this;
@@ -129,12 +154,13 @@ export class Newer {
   }
   private show() {
     // Other pages for trying only hear of what is newer.
-    if (!sidesOn()) { this.button.title = this.brings.join('\n'); this.bar.replaceChildren(make('p', '', `Ready: ${this.brings[0]}`), this.button); return; }
-    const { bar, list, after, button } = this, left = waiting(), now = this.now ??= left[0] ?? LIST[0] ?? null, open = this.open && !!now, trying = this.trying && !!now, done = !!now && stateOf(now) === 'done';
+    if (!sidesOn()) { this.button.title = this.brings.join('\n'); this.lay([make('p', '', `Ready: ${this.brings[0]}`)]); return; }
+    const { list, after, button } = this, left = waiting(), now = this.now ??= left[0] ?? LIST[0] ?? null, open = this.open && !!now, trying = this.trying && !!now, done = !!now && stateOf(now) === 'done';
     list.hidden = !open; document.body.classList.toggle('to-try-open', open);
     if (!now) return;
     const name = make('p', '', trying ? now.name : left.length ? `Next: ${now.name}` : 'You gave feedback on everything'), buttons = make('div', 'buttons');
     name.title = [now.name, now.line].filter(Boolean).join(': ');
+    if (trying || left.length) this.title(name, now);
     const saved = make('span', 'saved'); if (after) saved.append('Saved', this.press('Undo', `Take back “${after.said}” for “${after.f.name}”`, () => this.undo(), 'plain'));
     const back = this.press('Back', this.earlier() ? `Back to “${this.earlier()!.name}”` : 'Nothing was tried before this', () => this.goBack()), next = this.following(now); back.disabled = !this.earlier();
     if (trying) {
@@ -152,12 +178,12 @@ export class Newer {
     more.setAttribute('aria-expanded', String(open)); more.append(make('i'));
     const hide = this.press('', 'Hide all of this and just play (H)', () => this.hide(true), 'plain hide'); hide.append(make('span', '', 'Hide'), make('kbd', '', 'H'));
     button.title = this.brings.join('\n');
-    bar.replaceChildren(name, ...(after ? [saved] : []), buttons, button, more, hide);
-    if (open) {
-      this.fill(left, trying ? now : null);
-      // The list says what to do already.
-      const notice = document.getElementById('notice'); if (trying && notice && notice.textContent?.startsWith(doing(now))) notice.hidden = true;
-    }
+    const told = this.told && (trying || left.length > 0), far = this.about.scrollTop;
+    if (told) this.tell(now);
+    this.lay([name, ...(after ? [saved] : []), buttons], [more, hide, ...(told ? [this.about] : [])]); if (told) this.about.scrollTop = far;
+    if (open) this.fill(left, trying ? now : null);
+    // The list or the description says what to do already.
+    const notice = document.getElementById('notice'); if ((open || told) && trying && notice && notice.textContent?.startsWith(doing(now))) notice.hidden = true;
   }
   private fill(left: readonly ToTry[], first: ToTry | null) {
     const { list, brings } = this, far = list.scrollTop, done = LIST.filter(f => f !== first && !left.includes(f));
@@ -201,7 +227,7 @@ export class Newer {
       // Something that can't be noticed here only waits in the list. Without a history nobody can tell.
       if (!what.length && version.merged?.length) return;
       this.brings = what.length ? what : [version.pull?.title ?? 'small changes'];
-      this.button.hidden = this.bar.hidden = false; this.show(); this.shine();
+      const first = this.button.hidden; this.button.hidden = this.bar.hidden = false; this.show(); if (first) this.shine();
     } catch { /* the next time */ }
   }
   /** The new page is fetched first, so that the old one never comes back. */
