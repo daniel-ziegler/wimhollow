@@ -1,16 +1,18 @@
 // Holding up a shield, its taunt, and the red line that shows whom an enemy turns to. Only in worlds with gear.
 // shield.ts has its numbers and what it stops, and grudges.ts whom enemies go for.
 import type { Adventure, Note } from '../adventure';
+import { rightCosts } from '../clicks';
 import { shieldSlot, type ItemId } from '../items';
 import type { Player } from '../world';
 import type { Ability } from './abilities';
 import { buildOf } from './build';
-import { BLOCKED, cutShort, impsIn, isDown, mindsIn, zap } from './combat';
+import { BLOCKED, cutShort, impsIn, isDown, mindsIn, PAYS, zap } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { GRUDGE, grudgesOf, TAUNT, type Line } from './grudges';
 import { balm } from './healing';
 import { dropShield, GUARD, holdShield, isRaised, moveShield, raisedAt } from './shield';
+import { hasRightClick, spend } from './spirit';
 
 /** What the browser hears. `block` is sent by combat.ts, where the blow is judged. dir: which way the blow went. */
 export type GuardNews =
@@ -49,6 +51,7 @@ const raise = (adventure: Adventure, player: Player) => { if (moveShield(adventu
 export const raiseShield: Ability = {
   wait: 0,
   use(adventure, player, { up }) {
+    if (up && !hasRightClick(adventure, player)) return false;
     // Only a new press ends a swing. A shield that comes back after a dash doesn't.
     if (holdShield(adventure, player, up) && !player.dash) cutShort(adventure, player);
     raise(adventure, player);
@@ -57,6 +60,8 @@ export const raiseShield: Ability = {
   },
 };
 
+// Each blow that it stops or halves costs a little energy. With too little of it, the blow goes through.
+PAYS.push((adventure, player) => spend(adventure, player, rightCosts(shieldPiece(adventure, player)?.item ?? null)));
 BLOCKED.push((adventure, player, foe) => {
   const piece = shieldPiece(adventure, player);
   if (!piece) return;
@@ -81,7 +86,7 @@ export const guard: Feature = {
       const down = isDown(adventure, player), worn = wornBy(adventure, player), item = worn.offhand;
       if (item) offhand.push([player.id, item]);
       if (down) grudges.forgive(player.id);
-      if (down || !shieldSlot(worn)) dropShield(adventure, player); else raise(adventure, player);
+      if (down || !shieldSlot(worn) || !hasRightClick(adventure, player)) dropShield(adventure, player); else raise(adventure, player);
       const up = isRaised(adventure, player);
       if (up) raised.push(player.id);
       player.stride = up && adventure.now - raisedAt(adventure, player) > LATE ? GUARD.pace + SPARE : 1;

@@ -4,7 +4,7 @@
 import { KNIVES } from '../../../rules/features/offhands';
 import { knivesLeft } from '../../view/features/offhands';
 import type { AbilityNews, PressSlot } from '../../../rules/features/abilities';
-import { heldIn, isQuiver, isShield, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
+import { energyIn, heldIn, isQuiver, isShield, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
 import { FIREBALL } from '../../../rules/features/fireball';
 import { WEAPONS } from '../../../rules/features/combat';
 import { RUSH, stabsAfter, stabsOf } from '../../../rules/features/spear';
@@ -15,10 +15,10 @@ import { dashOf } from '../../dash';
 import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import { buttonSigns, hasRight, SlotWaits } from '../slot-waits';
-import { MORE_TIPS } from '../tip';
+import { MORE_TIPS, rightPrice } from '../tip';
 import { spiritOf } from '../../spirit';
 import './abilities.css';
-import { CLICKS } from '../../../rules/clicks';
+import { CLICKS, rightCosts } from '../../../rules/clicks';
 import { RELEASES, SPIRIT } from '../../../rules/spirit';
 import { aimed, clickless, keyAim, type StartScreen } from './screen';
 
@@ -29,6 +29,8 @@ const HELP = 1, REACH = 9;
 const SLOW_SWING = 600;
 /** Milliseconds: after so long a press counts as holding, and while held it is tried again this often, because not every try does something. */
 const HOLD = 250, AGAIN = 500;
+/** What someone without a pendant hears, at most this often, in milliseconds. */
+const NEEDS = 'You need a pendant for this. Its spirit energy powers your right click.', SAYS = 6000;
 
 export const abilities: StartScreen = app => {
   const { game } = app;
@@ -36,7 +38,19 @@ export const abilities: StartScreen = app => {
   const fight = fightOf(game), hud = document.getElementById('hud')!;
   hud.classList.add('with-abilities');
   MORE_TIPS.set('fists', () => `<div class="tip-text"><h2>Fists</h2><p class="kind"><span>Main hand${matchMedia('(pointer: coarse)').matches ? '' : ' · Left click'}</span></p><p>Each punch deals ${WEAPONS.fists.moves[0].damage} damage.</p></div>`);
-  for (const [id, { right }] of Object.entries(CLICKS)) if (right) MORE_TIPS.set(`right-${id}`, () => `<div class="tip-text"><h2>Right click</h2><p class="kind"><span>${ITEMS[id as ItemId].name}</span></p><p>${right.says}</p>${right.wait ? `<p>Cooldown: ${right.wait / 1000} s.</p>` : ''}</div>`);
+  /** Every right click costs spirit energy, so there is none before the first pendant. */
+  const locked = () => SPIRIT.on && energyIn(game.worn.pendant) === null;
+  const affords = (now: number) => !SPIRIT.on || spiritOf(game).has(rightCosts(heldIn(game.worn, 'offhand')), now);
+  /** Whether a new press may do anything. If not, it says why: a line of text without a pendant, and a shake of the energy bar when there is too little. */
+  let said = -Infinity;
+  const may = () => {
+    const now = performance.now();
+    if (locked()) { if (now - said > SAYS) { said = now; app.say(NEEDS); } return false; }
+    if (affords(now)) return true;
+    spiritOf(game).shortAt = now;
+    return false;
+  };
+  for (const [id, { right }] of Object.entries(CLICKS)) if (right) MORE_TIPS.set(`right-${id}`, () => `<div class="tip-text"><h2>Right click</h2><p class="kind"><span>${ITEMS[id as ItemId].name}</span></p><p>${right.says}</p><p>${rightPrice(right)}</p>${locked() ? `<p>${NEEDS}</p>` : ''}</div>`);
   const signs = new SlotWaits(hud), fire = fireballsOf(game), dash = dashOf(game);
   // By what someone really uses, because many computers have a touch screen too.
   const touch = (is: boolean) => hud.classList.toggle('by-touch', is);
@@ -48,6 +62,7 @@ export const abilities: StartScreen = app => {
   /** since: when they began to charge it, if they did. */
   const press = (slot: PressSlot, to: { x: number; z: number } | null, since?: number) => {
     const item = heldIn(game.worn, slot);
+    if (slot === 'offhand' && !may()) return false;
     const { position: me } = game, charged = chargeOf(performance.now() - (since ?? Infinity)), foe = item === 'storm_staff' && to ? fight.meantBy(to, HELP, STORM.reach, 0.2 + 0.3 * charged) : to ? fight.nearest(to.x, to.z, HELP) : fight.nearest(me.x, me.z, REACH), at = foe ?? to;
     const stabs = item === 'edelweiss_spear' ? stabsAfter(since === undefined ? 0 : performance.now() - since) : null;
     const aim = at && Math.hypot(at.x - me.x, at.z - me.z) > 0.2 ? Math.atan2(at.x - me.x, at.z - me.z) : fight.looks.get(game.you) ?? me.facing;
@@ -96,7 +111,7 @@ export const abilities: StartScreen = app => {
   fight.dropCharge = drop;
   fight.between = (now, left) => {
     const item = heldIn(game.worn, 'offhand');
-    if (!holding.down || !item || fight.isDown || dash.active || clickless() || waitOf(item, now).left > 0) return;
+    if (!holding.down || !item || fight.isDown || dash.active || clickless() || waitOf(item, now).left > 0 || locked() || !affords(now)) return;
     if (charges()) { if (left === null || holding.at > left) charge(now); }
     else if (!isShield(item) && now - holding.at > HOLD && now - holding.asked > AGAIN) { holding.asked = now; press('offhand', holding.down === 'button' ? null : keyAim(app)); }
   };
@@ -115,6 +130,7 @@ export const abilities: StartScreen = app => {
   document.addEventListener('visibilitychange', () => { if (document.hidden) giveUp(); });
   /** Uses it, or begins to charge it. */
   const use = (slot: PressSlot, to: { x: number; z: number } | null, button: string) => {
+    if (slot === 'offhand' && !unable() && !may()) return;
     if (slot === 'offhand' && shielded()) {
       if (unable()) return;
       begin(button);
@@ -150,7 +166,7 @@ export const abilities: StartScreen = app => {
     second(x, z) { if (!has('offhand')) return false; use('offhand', aimed(app, { x, z }), 'mouse'); return true; },
     frame(now) {
       if (guards) {
-        if (!shielded() || unable()) giveUp();
+        if (!shielded() || unable() || locked()) giveUp();
         // A dash took it down. The server brings it back by itself too, and hears of it again in case it saw that differently.
         else if (!dash.active && !fight.isAway(game.you) && !fight.isUp(game.you)) { fight.raiseShield(now, false); tellShield(true); }
       }
@@ -158,7 +174,7 @@ export const abilities: StartScreen = app => {
         // A dash is the way out of charging the spear.
         if (fight.isDown || (dash.active && fight.charging.has(game.you) && charges() === 'spear') || (!charges() && (holding.off || fight.charging.has(game.you)))) giveUp();
         else if (holding.off) goOff();
-        else if (holding.fresh) { holding.fresh = false; if (charges() && !dash.active && waitOf(heldIn(game.worn, 'offhand'), now).left <= 0) charge(now); }
+        else if (holding.fresh) { holding.fresh = false; if (charges() && !dash.active && waitOf(heldIn(game.worn, 'offhand'), now).left <= 0 && affords(now)) charge(now); }
       }
       const charged = fight.charging.get(game.you);
       const { offhand, pendant } = game.worn, shield = shielded(), up = shield && fight.isUp(game.you), { boots } = dash, swing = fight.swingLeft(now);
@@ -167,7 +183,7 @@ export const abilities: StartScreen = app => {
       // With the newer kind of gear the weapon's slot never dims, not even for a slow swing, because the only wait there is belongs to the right click.
       signs.show('weapon', fight.channels ? { left: 0, every: 0, on: fight.channel } : SPIRIT.on || swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);
       const { shieldAgain } = fight;
-      const second = { ...(shield && shieldAgain ? { left: Math.max(0, shieldAgain.until - now), every: shieldAgain.every } : waitOf(heldIn(game.worn, 'offhand'), now)), on: up, ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }), taunts: shield && now >= fight.tauntAt };
+      const second = { ...(shield && shieldAgain ? { left: Math.max(0, shieldAgain.until - now), every: shieldAgain.every } : waitOf(heldIn(game.worn, 'offhand'), now)), on: up, short: !affords(now), locked: locked(), ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }), taunts: shield && now >= fight.tauntAt };
       // With the newer kind of gear the right click has a sign of its own, so that the weapon never looks as if all of it had to wait.
       if (SPIRIT.on) { signs.show('right', second); if (has('offhand')) signs.show(slots.offhand.button, second); } else signs.show('offhand', second);
       signs.show('boots', boots ? { left: Math.max(0, 1 - dash.charge) * boots.recharge, every: boots.recharge, charges: [Math.floor(Math.min(boots.charges, dash.charge) + 1e-6), boots.charges] } : { left: 0, every: 0 });

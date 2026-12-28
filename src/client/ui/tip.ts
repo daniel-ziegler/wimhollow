@@ -1,6 +1,6 @@
 // The one tooltip for items. Anything on the screen with data-tip="<item id>" gets it: point at it, move there with the Tab key, or tap it on a phone.
 // What it says is in tips.ts.
-import { rightOf } from '../../rules/clicks';
+import { rightOf, type RightClick } from '../../rules/clicks';
 import { aside } from './rows';
 import { SPIRIT } from '../../rules/spirit';
 import { CONNECTS } from './board-text';
@@ -26,12 +26,14 @@ function costOf(item: ItemId): string {
   const draws = drawOf(item);
   return draws ? aside(`Draws ${draws} spirit energy each time. ${CONNECTS}`) : '';
 }
+/** What a right click costs, for whoever holds the weapon and whoever only looks at it. */
+export const rightPrice = ({ wait, costs }: RightClick) => (wait ? `Right click costs ${costs} spirit energy. Cooldown: ${wait / 1000} s.` : `Each hit you block costs ${costs} spirit energy.`);
 /** What a main hand's tooltip says with the newer kind of gear: every one has a right click with a cooldown, and none needs both hands or a quiver. */
 function newer(item: ItemId, texts: readonly string[]): readonly string[] {
   if (!SPIRIT.on || wearOf(item) !== 'weapon') return texts;
   const right = rightOf(item), all = texts.filter(text => !text.includes('quiver')).map(text => text.replace('Takes both hands. ', '').replace('with a Life Pendant attached', 'with Life on it').replace('With a pendant attached, a ray of its element', 'With an element on it, a ray of that element').replace(/ Cooldown [\d.]+ s\.?$/, ''));
   if (!right) return all;
-  return [...all, ...(all.some(text => text.startsWith('Right click')) ? [] : [`Right click: ${right.says}`]), ...(right.wait ? [`Right click cooldown: ${right.wait / 1000} s.`] : [])];
+  return [...all, ...(all.some(text => text.startsWith('Right click')) ? [] : [`Right click: ${right.says}`]), rightPrice(right)];
 }
 /** A patch that someone finds before they have a needle. */
 const EARLY = { does: ['It gives your gear power once it is sewn onto magic cloth. Keep it until you have a needle.'] } as const;
