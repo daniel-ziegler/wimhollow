@@ -31,7 +31,7 @@ const SLOW_SWING = 600;
 /** Milliseconds: after so long a press counts as holding, and while held it is tried again this often, because not every try does something. */
 const HOLD = 250, AGAIN = 500;
 /** What someone without a pendant hears, at most this often, in milliseconds. */
-const NEEDS = 'You need a pendant for this. Its spirit energy powers your right click.', SAYS = 6000;
+const NEEDS = 'You need a pendant for this.', SAYS = 6000;
 
 export const abilities: StartScreen = app => {
   const { game } = app;
@@ -52,7 +52,7 @@ export const abilities: StartScreen = app => {
     spiritOf(game).shortAt = now;
     return false;
   };
-  for (const [id, { right }] of Object.entries(CLICKS)) if (right) MORE_TIPS.set(`right-${id}`, () => `<div class="tip-text"><h2>Right click</h2><p class="kind"><span>${ITEMS[id as ItemId].name}</span></p><p>${right.says}</p><p>${rightPrice(right)}</p>${locked() ? `<p>${NEEDS}</p>` : ''}</div>`);
+  for (const [id, { right }] of Object.entries(CLICKS)) if (right) MORE_TIPS.set(`right-${id}`, () => locked() ? `<div class="tip-text"><h2>Locked</h2><p>${NEEDS}</p></div>` : `<div class="tip-text"><h2>Right click</h2><p class="kind"><span>${ITEMS[id as ItemId].name}</span></p><p>${right.says}</p><p>${rightPrice(right)}</p></div>`);
   const signs = new SlotWaits(hud), fire = fireballsOf(game), dash = dashOf(game);
   // By what someone really uses, because many computers have a touch screen too.
   const touch = (is: boolean) => hud.classList.toggle('by-touch', is);
