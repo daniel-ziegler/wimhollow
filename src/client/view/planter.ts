@@ -71,7 +71,7 @@ export function shadeCover(wide = 1, deep = 1, tall = CLOTH): THREE.BufferGeomet
     const hem = (way: (t: number) => THREE.Vector3) => soft(tube(Array.from({ length: 11 }, (_, i): Three => { const p = way(i / 10); return [p.x, p.y, p.z]; }), () => 0.015, 24, 6), HEM);
     const star = (b: number, c: number, r: number, turn: number) => mark(on(1 - b - c, b, c, 0.022), Array.from({ length: 10 }, (_, i) => { const w = i * Math.PI / 5 + turn, k = i % 2 ? r * 0.45 : r, bb = b + Math.sin(w) * k / step, cc = c + Math.cos(w) * k / (side * 2); return on(1 - bb - cc, bb, cc, 0.022); }), new THREE.Vector3(0, 1, 0), TONES.gold);
     return [soft(cloth, NIGHT), hem(t => on(1 - t, t, 0)), hem(t => on(1 - t, 0, t)), hem(t => on(0, 1 - t, t)),
-      ...([[0.32, 0.33, 0.1], [0.62, 0.14, 0.052], [0.13, 0.62, 0.06], [0.16, 0.14, 0.045], [0.45, 0.46, 0.036]] as const).map(([b, c, r], k) => star(b, c, r, 0.733 + k * 0.5)), twig(from, side, NEAR), ...(nth ? [] : [twig(from, -side, FAR)]), twig(from + step, -side, FAR)];
+      ...([[0.32, 0.33, 0.1], [0.62, 0.14, 0.052], [0.13, 0.62, 0.06], [0.16, 0.14, 0.045]] as const).map(([b, c, r], k) => star(b, c, r, 0.733 + k * 0.5)), twig(from, side, NEAR), ...(nth ? [] : [twig(from, -side, FAR)]), twig(from + step, -side, FAR)];
   };
   return join(Array.from({ length: count }, (_, i) => sail(i)).flat()).translate(BACK, 0, BACK);
 }
