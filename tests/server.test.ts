@@ -144,6 +144,7 @@ it('keeps strangers out, lets the family share a world, and remembers it after a
 
 it('stops someone guessing codes', async () => {
   let status = 0;
-  for (let i = 0; i < 40 && status !== 429; i++) status = (await enter(`guess number ${i}`)).status;
+  // 20 are allowed in each minute of the clock, so when a minute ends in between, 40 can all get through.
+  for (let i = 0; i < 60 && status !== 429; i++) status = (await enter(`guess number ${i}`)).status;
   expect(status).toBe(429);
 });
