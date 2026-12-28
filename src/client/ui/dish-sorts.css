@@ -1,0 +1,12 @@
+/* ---- sorting the dishes, in the book and in the bag ---- */
+.sort-by { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .6rem; }
+:is(#cookbook, #hud #bag .dishes) .sorts button { min-height: 0; padding: .3rem .8rem; border: 2px solid var(--ink); border-radius: 1rem !important; background: var(--button); box-shadow: none; color: var(--ink); font: 700 .9rem/1.2 Nunito, ui-rounded, system-ui, sans-serif; }
+:is(#cookbook, #hud #bag .dishes) .sorts button[aria-pressed=true] { background: var(--ink); color: var(--cream); }
+.sort-plants { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.4rem, 1fr)); gap: .3rem; margin-bottom: .7rem; }
+:is(#cookbook, #hud #bag .dishes) .sorts .sort-plants button { aspect-ratio: 1; padding: .15rem; border-radius: .7rem; }
+.sort-plants img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+:is(#cookbook, #hud #bag .dishes) .sorts .sort-plants button[aria-pressed=true] { background: var(--t3); outline: 3px solid var(--t1); }
+.sort-title, .sort-more { grid-column: 1 / -1; margin: .35rem 0 0; }
+.sort-title { font: 600 1.1rem/1.2 Fredoka, sans-serif; }
+.sort-title:first-child { margin-top: 0; }
+.sort-more { font-size: .9rem; opacity: .85; }

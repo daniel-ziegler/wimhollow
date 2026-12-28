@@ -1,5 +1,5 @@
 // Cooking at a fire: a small panel under a close view of the pot, and the recipe book, which fills up as people find mixes that work.
-import { CARD_MS, cookbook, cookSign, knowsDish, mixOf, roseText, whereDish, whereToFind } from '../cooking-page';
+import { CARD_MS, cookbook, cookSign, knowsDish, mixOf, roseText, sortBar, sortClick, sortedDishes, whereDish, whereToFind } from '../cooking-page';
 import { linesOfFood } from '../item-effects';
 import { TRY } from '../../address';
 import { boostOf } from '../../../rules/cooks';
@@ -43,7 +43,7 @@ export const cooking: StartScreen = app => {
   panel.innerHTML = `<p class="hint" role="status"></p><div class="row"><div class="slots"></div><button type="button" class="go"></button></div><div class="shelf"></div><div class="cook-level"></div>
     <button type="button" class="book">${BOOK}<span>Recipe book</span><b></b></button><button type="button" class="grow">Upgrade</button><button type="button" class="shut" aria-label="Leave the fire">${CROSS}</button>`;
   open.id = 'cookbook'; open.hidden = true; open.tabIndex = -1; open.setAttribute('role', 'dialog'); open.setAttribute('aria-label', 'Recipe book');
-  open.innerHTML = `<div class="cover"><div class="left"><h2>Recipe book</h2><p class="found"></p><div class="dishes"></div></div><div class="right"></div><button type="button" class="shut" aria-label="Close the book">${CROSS}</button></div>`;
+  open.innerHTML = `<div class="cover"><div class="left"><h2>Recipe book</h2><p class="found"></p><div class="sorts"></div><div class="dishes"></div></div><div class="right"></div><button type="button" class="shut" aria-label="Close the book">${CROSS}</button></div>`;
   won.id = 'cooked'; won.hidden = true; won.setAttribute('role', 'status');
   grow.id = 'grow'; grow.hidden = true; grow.tabIndex = -1; grow.setAttribute('role', 'dialog'); grow.setAttribute('aria-label', 'Upgrade the station');
   hud.append(panel, open, won, grow);
@@ -113,7 +113,9 @@ export const cooking: StartScreen = app => {
   function plan(on: boolean) { grow.hidden = !on; if (on) drawGrow(); draw(); inert(); }
   function drawBook() {
     put(get('.found', open), `${book.made.length} of ${DISH_IDS.length} dishes made`);
-    put(dishes, DISH_IDS.map(id => `<button type="button" class="dish ${book.made.includes(id) ? 'made' : known(id) ? 'page' : 'unknown'} ${id === shown ? 'chosen' : ''}" data-dish="${id}" aria-pressed="${id === shown}" aria-label="${known(id) ? ITEMS[id].name : 'Unknown dish'}">${picture(id, false, true)}${known(id) ? '' : '<b>?</b>'}</button>`).join(''));
+    put(get('.sorts', open), sortBar());
+    const button = (id: DishId) => `<button type="button" class="dish ${book.made.includes(id) ? 'made' : known(id) ? 'page' : 'unknown'} ${id === shown ? 'chosen' : ''}" data-dish="${id}" aria-pressed="${id === shown}" aria-label="${known(id) ? ITEMS[id].name : 'Unknown dish'}">${picture(id, false, true)}${known(id) ? '' : '<b>?</b>'}</button>`;
+    put(dishes, sortedDishes(DISH_IDS, button));
     const knows = known(shown), made = book.made.includes(shown);
     const where = whereToFind(shown);
     const tried = book.tried.length ? `<details><summary>Mixes that didn’t work (${book.tried.length})</summary><div class="tried">${book.tried.map(key => `<span>${key.split(',').filter(isIngredient).map(one => picture(one, false, true)).join('')}</span>`).join('')}</div></details>` : '';
@@ -178,6 +180,7 @@ export const cooking: StartScreen = app => {
   slots.addEventListener('click', e => { const i = (e.target as Element).closest<HTMLElement>('[data-slot]')?.dataset.slot; if (i === 'season') change(mix, null); else if (i) change(mix.filter((_, k) => k !== Number(i))); });
   go.addEventListener('click', cook);
   get('.shut').addEventListener('click', () => show(null));
+  get('.sorts', open).addEventListener('click', e => { if (sortClick(e.target as Element)) { drawBook(); dishes.parentElement!.scrollTop = 0; } });
   get('.book').addEventListener('click', () => turn(true));
   get('.grow').addEventListener('click', () => plan(true));
   grow.addEventListener('click', e => { const on = e.target as Element; if (on === grow || on.closest('.shut')) plan(false); else if (on.closest('.up') && at !== null) app.ask('cooking', { grow: at }); });

@@ -1,10 +1,12 @@
 // The Cooking page of the bag: every dish that you know, with what goes in and how much of it you have, and the shapes of those that you still have to find.
 // It comes with the recipe book, see giveBook in rules/features/cooking.ts. ui/features/cooking.ts hears from the server, and ui/features/bag.ts shows the page.
 import { boostOf, cookLevel, COOKS } from '../../rules/cooks';
-import { DISH_IDS, DISHES, EMPTY_BOOK, isPlatter, PLACES, type Book, type DishId, type Ingredient } from '../../rules/dishes';
-import { isFood } from '../../rules/food';
+import { DISH_IDS, DISHES, EMPTY_BOOK, INGREDIENTS, isIngredient, isPlatter, PLACES, type Book, type DishId, type Ingredient } from '../../rules/dishes';
+import { BUFF_OF, isFood, type BuffId } from '../../rules/food';
+import { HOME_IDS, HOMES } from '../../rules/planters';
 import { holds, ITEMS, listItems, type ItemId, type Items } from '../../rules/items';
 import { MADE } from '../../rules/station';
+import './dish-sorts.css';
 import { linesOfFood } from './item-effects';
 import { picture } from './pictures';
 
@@ -18,6 +20,43 @@ export function whereToFind(id: DishId): string {
   const { page } = DISHES[id];
   if (DISHES[id].special) return 'A Starlit Fruit goes in. Try it with two different berries.';
   return isPlatter(id) ? 'Three of the same thing.' : page ? `Its page may turn up ${page === 'forest' || page === 'hollow' ? `while you explore ${PLACES[page]}` : `after you beat ${PLACES[page]}`}. Or guess the mix yourself.` : 'No page tells of this one. Try things out!';
+}
+
+// ---- finding a dish, in the book and in the bag ----
+const EFFECTS: readonly (readonly [string, readonly (BuffId | 'heals')[]])[] = [
+  ['Fighting', ['crits', 'rages', 'quick']], ['Staying alive', ['hearts', 'armor', 'saves', 'steady', 'mends', 'heals']], ['Dash and energy', ['dash', 'flow']], ['Finding and exploring', ['shows', 'leads', 'luck', 'glows', 'hides']],
+];
+const SORTS = { all: 'All', effect: 'Effect', region: 'Region', plant: 'Plant' } as const;
+/** How the dishes are sorted now, everywhere, and for `plant` which one. */
+const sorted: { by: keyof typeof SORTS; plant: Ingredient } = { by: 'effect', plant: 'dewberry' };
+/** What a dish is mostly about: the plant that is in it twice or more, or all of them. */
+const mainOf = (id: DishId): readonly Ingredient[] => { const { mix } = DISHES[id], twice = mix.filter((one, i) => mix.indexOf(one) !== i); return twice.length ? twice : mix; };
+const effectOf = (plant: Ingredient): BuffId | 'heals' | null => (plant === 'starberry' ? 'heals' : plant === 'starlit_fruit' ? null : BUFF_OF[plant]);
+/** The parts of the list, each with its dishes. A dish that is about several things is in each part that it fits. */
+function parts(): readonly (readonly [title: string, dishes: readonly DishId[]])[] {
+  const { by, plant } = sorted, about = (fits: (one: Ingredient) => boolean) => DISH_IDS.filter(id => mainOf(id).some(fits));
+  if (by === 'effect') return [...EFFECTS.map(([title, ids]) => [title, about(one => { const effect = effectOf(one); return effect !== null && ids.includes(effect); })] as const), ['Starlit', DISH_IDS.filter(id => DISHES[id].special)] as const];
+  if (by === 'region') return HOME_IDS.map(home => [HOMES[home].name, about(one => HOMES[home].loves.some(crop => crop === one))]);
+  // What is in a dish that nobody knows yet stays a riddle.
+  if (by === 'plant') return [['', DISH_IDS.filter(id => knowsDish(id) && DISHES[id].mix.includes(plant))]];
+  return [['', DISH_IDS]];
+}
+export function sortBar(): string {
+  const { by, plant } = sorted;
+  return `<div class="sort-by" role="group" aria-label="Sort dishes">${Object.entries(SORTS).map(([id, title]) => `<button type="button" data-sort="${id}" data-at="sort-${id}" aria-pressed="${id === by}">${title}</button>`).join('')}</div>${by === 'plant' ? `<div class="sort-plants" role="group" aria-label="Choose a plant">${INGREDIENTS.map(id => `<button type="button" data-plant="${id}" data-at="plant-${id}" aria-pressed="${id === plant}" aria-label="${ITEMS[id].name}">${picture(id, false, true)}</button>`).join('')}</div>` : ''}`;
+}
+/** ids: in which order. button: how one of them is drawn. */
+export function sortedDishes(ids: readonly DishId[], button: (id: DishId) => string): string {
+  const { by, plant } = sorted, more = DISH_IDS.filter(id => !knowsDish(id) && DISHES[id].mix.includes(plant)).length;
+  return parts().filter(([, of]) => of.length).map(([title, of]) => `${title ? `<h4 class="sort-title">${title}</h4>` : ''}${ids.filter(id => of.includes(id)).map(button).join('')}`).join('')
+    + (by === 'plant' ? `<p class="sort-more">${more ? `${more} ${more === 1 ? 'dish' : 'dishes'} with ${ITEMS[plant].name} still to find.` : `You know every dish with ${ITEMS[plant].name}.`}</p>` : '');
+}
+/** Whether this click chose how to sort. Then whoever shows the dishes draws them again. */
+export function sortClick(target: Element): boolean {
+  const { sort, plant } = target.closest<HTMLElement>('[data-sort], [data-plant]')?.dataset ?? {};
+  if (sort && Object.hasOwn(SORTS, sort)) { sorted.by = sort as keyof typeof SORTS; return true; }
+  if (isIngredient(plant)) { sorted.plant = plant; return true; }
+  return false;
 }
 
 const percent = (part: number) => Math.round(part * 100);
@@ -51,5 +90,5 @@ export function cookingPage(bag: Readonly<Items>, shown: DishId | null, cross: s
     const knows = knowsDish(id);
     return `<button type="button" class="pocket ${knows ? holds(bag, mixOf(id)) ? 'ready' : '' : 'unknown'} ${shown === id ? 'picked' : ''}" data-at="dish-${id}" data-dish="${id}" aria-pressed="${shown === id}">${picture(id)}<span>${knows ? ITEMS[id].name : '?'}</span></button>`;
   };
-  return `<section class="recipes dishes whole-names ${shown ? 'opened' : ''}"><div class="top"><h2>Cooking</h2>${cookSign(null)}</div><div class="pockets">${ids.map(pocket).join('')}</div>${shown ? details(shown, bag, cross, tick) : '<p class="makes none">Click a dish to see what goes in.</p>'}</section>`;
+  return `<section class="recipes dishes whole-names ${shown ? 'opened' : ''}"><div class="top"><h2>Cooking</h2>${cookSign(null)}<div class="sorts">${sortBar()}</div></div><div class="pockets">${sortedDishes(ids, pocket)}</div>${shown ? details(shown, bag, cross, tick) : '<p class="makes none">Click a dish to see what goes in.</p>'}</section>`;
 }
