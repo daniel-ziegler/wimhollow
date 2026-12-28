@@ -75,7 +75,7 @@ export type Does =
   | { readonly k: 'pays'; readonly health: number; readonly least: number } | { readonly k: 'longer'; readonly ms: number; readonly most: number }
   | { readonly k: 'tags' } | { readonly k: 'charge'; readonly ms: number; readonly to: number } | { readonly k: 'ends' } | { readonly k: 'least'; readonly much: number } | { readonly k: 'negates' }
   /** Gust makes the other elements stronger, see MIXES. */ | { readonly k: 'mixes' } | { readonly k: 'ramp'; readonly by: number; readonly most: number } | { readonly k: 'after'; readonly hits: number }
-  | { readonly k: 'joins' } | { readonly k: 'nothing' } | { readonly k: 'cap'; readonly stat: Stat; readonly by: number } | { readonly k: 'replaces'; readonly state: Element }
+  | { readonly k: 'joins' } | { readonly k: 'nothing' } | { readonly k: 'replaces'; readonly state: Element }
   /** What each kind of gear gets, where that isn't the same. */ | { readonly k: 'by'; readonly of: readonly (readonly [WearSlot, Does])[] }
   /** The gear there sets this patch off, by its Special (WORDS in words.ts). by: what that is, once the gear is known. */ | { readonly k: 'sets'; readonly by?: keyof typeof WHENS; /** Not its right click. */ readonly alone?: true } /** It is a right click that triggers nothing. */ | { readonly k: 'no_special' } | { readonly k: 'swing' }
   /** Whom a hit reaches, see SHAPES. */ | { readonly k: 'area'; readonly shape: Shape; readonly far?: number }
@@ -104,7 +104,7 @@ export interface Effect {
   /** Until the piece was used once. */ readonly next?: 'use' | 'combo' | 'hit' | /** Whatever the gear is. */ 'either';
   readonly if?: If;
   /** Once for each swing, however many it hits. */ readonly once?: true;
-  /** Several of the same patch come to this part at most. */ readonly capped?: number;
+  /** Several of the same come to this part at most, such as Bluebells or waterings. */ readonly capped?: number;
   /** It is a price, and not a gain. */ readonly bad?: true;
 }
 /** What stands small below the effects: what it costs, and how long it waits. */
@@ -174,7 +174,6 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'after': return `reaches full strength after ${n(does.hits)} hits in a row on the same enemy`;
     case 'joins': return `using one uses the other for free, at most every ${time(BORROW)}`;
     case 'nothing': return 'no effect';
-    case 'cap': return `${signed(does.by)} ${STATS[does.stat]} at most in total`;
     case 'replaces': return `${ELEMENTALS[does.state].stack} loses its usual effect`;
     case 'by': return does.of.map(([slot, what]) => `${deed(what, who, per)} (${WHATS[slot].toLowerCase()})`).join(', ');
     case 'sets': return `${does.by === 'finisher' && !does.alone ? `${WHENS.finisher} or ${WHENS.right} ` : does.by ? `${WHENS[does.by]} ` : ''}triggers this patch`;
