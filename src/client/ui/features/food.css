@@ -1,4 +1,4 @@
-/* What the food you just ate does: over the item bar while it is new, and then as a small sign that counts down below the hearts. */
+/* What the food you just ate does: over the item bar while it is new, and then as a small sign that counts down below your health. */
 #ate { position: absolute; left: 50%; bottom: calc(max(.8rem, env(safe-area-inset-bottom)) + 9.4rem); translate: -50% 0; display: flex; align-items: center; gap: .7rem; width: max-content; max-width: min(24rem, calc(100vw - 2rem)); padding: .55rem 1.1rem .55rem .7rem; border-radius: 18px; background: rgb(29 24 48 / .88); color: #fff8e4; pointer-events: none; transition: opacity .35s, transform .35s; }
 #ate:not(.on) { opacity: 0; transform: translateY(10px); }
 #ate img { flex: none; width: 3.2rem; height: 3.2rem; object-fit: contain; }
