@@ -1,14 +1,14 @@
 // The goals, which stay on the screen. Without gear they come once you have talked to Wim or read the ruin's tablet.
 // The browser sees for itself whether the puzzles are solved and whether you have a weapon. See client/ui/features/goals.ts.
-import type { Adventure } from '../adventure';
+import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import { hasWon } from './ending';
 import type { Feature } from './feature';
-import { guideStep, type GuideStep } from './guide-steps';
+import { ownStep, waitsFor, type GuideStep, type Waits } from './guide-steps';
 import { goalsNote, hasGoals } from './has-goals';
 import { AT_TABLET, fromRuin, ruinOf } from './ruin';
 
-export type GoalsNews = { /** Whether they have read the tablet. */ read: boolean; /** Whether they have beaten the Wartlock. */ won: boolean; /** What the group is learning on the first trail, until all of it is done. */ guide?: GuideStep; /** Somebody has put a workbench down, even if it is packed up again. */ bench: boolean; };
+export type GoalsNews = { /** Whether they have read the tablet. */ read: boolean; /** Whether they have beaten the Wartlock. */ won: boolean; /** What they are learning on the first trail, until all of it is done. */ guide?: GuideStep; /** Whom they wait for at the Seamantis. */ waits?: Waits; /** Somebody has put a workbench down, even if it is packed up again. */ bench: boolean; };
 
 /** Until the rules have said anything. */
 export const NOTHING_TOLD: GoalsNews = { read: false, won: false, bench: false };
@@ -26,14 +26,14 @@ export const goals: Feature = {
   joined(_, player) { heard.delete(player); },
   // Looks at what is saved, so that it also hears when that is cleared.
   step(adventure) {
-    const step = guideStep(adventure);
     if (!adventure.recall(BENCH) && adventure.thingsOf('workbench').length) adventure.remember(BENCH, true);
     const bench = adventure.recall(BENCH) === true;
     for (const player of adventure.players.values()) {
-      const news: GoalsNews = { read: hasGoals(adventure, player), won: hasWon(adventure, player), bench, ...(step && step !== 'done' && { guide: step }) }, text = `${news.read} ${news.won} ${step} ${bench}`;
+      const step = ownStep(adventure, player), waits = waitsFor(adventure, player);
+      const news: GoalsNews = { read: hasGoals(adventure, player), won: hasWon(adventure, player), bench, ...(step && step !== 'done' && { guide: step }), ...(waits && { waits }) }, text = `${news.read} ${news.won} ${step} ${bench} ${JSON.stringify(waits)}`;
       if (heard.get(player) === text) continue;
       heard.set(player, text);
-      adventure.news('goals', news, player);
+      adventure.news('goals', news as unknown as Note, player);
     }
   },
   /** { read: true }: they opened the tablet. */

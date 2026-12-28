@@ -2,11 +2,14 @@
 // The game never reads it back. Whatever goes wrong here only stops the writing for a while, never a puzzle or the world.
 // A puzzle takes part with `boards` in its feature, and `now`, `wrong`, `no`, `hint` and `over` where things happen. The rest is worked out here.
 import type { Adventure, Note } from './adventure';
+import { isOnOwn } from './features/guide-steps';
 import type { Player } from './world';
 
 /** A puzzle that is open and not solved yet. */
 export interface PuzzleBoard {
   puzzle: string; board: string;
+  /** Whose it is, where everyone has their own (features/own-puzzles.ts): someone's key, or '' for the group's. Left out where there is only one for everyone. */
+  of?: string;
   /** Where it is, and how near someone is at it: closer than `come`, until they are farther than `go`. */
   x: number; z: number; come: number; go: number;
   /** What it looks like before the first move. Saved once, so that an attempt can be replayed after the puzzle has changed. */
@@ -42,7 +45,7 @@ const MOST_EVENTS = 5000;
 const PAUSE_MS = 10 * 60_000; // after an error
 
 interface Open {
-  puzzle: string; board: string; layout: unknown; began: number; start: Note[];
+  puzzle: string; board: string; of?: string; layout: unknown; began: number; start: Note[];
   id: number | null; part: number; moves: Note[]; fresh: AttemptEvent[]; count: number; lastMs: number; touched: boolean; wroteAt: number;
   people: string[]; near: Set<string>;
   awaySince: number | null; ending: Ending; wroteEnding: Ending;
@@ -89,7 +92,7 @@ export class Attempts {
     this.safely(() => { const one = this.at(player, puzzle, board); if (one) this.add(one, player, 'hint', shown); });
   }
   /** Solved, or started over from outside. */
-  over(puzzle: string, board: string, ending: 'solved' | 'reset') { this.safely(() => { const one = this.find(puzzle, board); if (one) this.close(one, ending); }); }
+  over(puzzle: string, board: string, ending: 'solved' | 'reset', by?: Player) { this.safely(() => { const one = by ? this.find(puzzle, board, this.whose(by)) : this.find(puzzle, board); if (one) this.close(one, ending); }); }
 
   // ---- for the adventure ----
   step() {
@@ -99,7 +102,8 @@ export class Attempts {
     this.safely(() => {
       this.dropOld();
       for (const board of this.boards()) for (const player of this.adventure.players.values()) {
-        const one = this.find(board.puzzle, board.board), key = this.adventure.key(player), here = one?.near.has(key) ?? false;
+        if (board.of !== undefined && board.of !== this.whose(player)) continue;
+        const one = this.find(board.puzzle, board.board, board.of), key = this.adventure.key(player), here = one?.near.has(key) ?? false;
         const near = Math.hypot(player.x - board.x, player.z - board.z) < (here ? board.go : board.come);
         if (near && !here) this.arrive(one ?? this.begin(board), player);
         else if (!near && here) this.leave(one!, player);
@@ -122,11 +126,12 @@ export class Attempts {
       this.keep.failed(error);
     }
   }
-  private find(puzzle: string, board: string) { return this.open.find(o => o.puzzle === puzzle && o.board === board); }
+  private whose(player: Player) { return isOnOwn(this.adventure, player) ? this.adventure.key(player) : ''; }
+  private find(puzzle: string, board: string, of?: string) { return this.open.find(o => o.puzzle === puzzle && o.board === board && (o.of ?? '') === (o.of === undefined ? '' : of ?? '')); }
   private dropOld() { this.open = this.open.filter(o => o.awaySince === null || this.adventure.now - o.awaySince < AWAY_MS); }
-  private begin({ puzzle, board, layout, moves }: PuzzleBoard): Open {
+  private begin({ puzzle, board, of, layout, moves }: PuzzleBoard): Open {
     const { now } = this.adventure, one: Open = {
-      puzzle, board, layout, began: now, start: [...moves], id: null, part: 0, moves: [...moves], fresh: [], count: 0, lastMs: 0, touched: false, wroteAt: now,
+      puzzle, board, ...(of !== undefined && { of }), layout, began: now, start: [...moves], id: null, part: 0, moves: [...moves], fresh: [], count: 0, lastMs: 0, touched: false, wroteAt: now,
       people: [], near: new Set(), awaySince: null, ending: null, wroteEnding: null,
     };
     this.open.push(one);
@@ -135,8 +140,9 @@ export class Attempts {
   /** The attempt that this person is part of. */
   private at(player: Player, puzzle: string, board: string): Open | undefined {
     this.dropOld();
-    let one = this.find(puzzle, board);
-    if (!one) { const found = this.boards().find(b => b.puzzle === puzzle && b.board === board); if (!found) return undefined; one = this.begin(found); }
+    const of = this.whose(player);
+    let one = this.find(puzzle, board, of);
+    if (!one) { const found = this.boards().find(b => b.puzzle === puzzle && b.board === board && (b.of === undefined || b.of === of)); if (!found) return undefined; one = this.begin(found); }
     if (!one.near.has(this.adventure.key(player))) this.arrive(one, player);
     return one;
   }

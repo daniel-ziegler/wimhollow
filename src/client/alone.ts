@@ -150,7 +150,7 @@ export class Alone {
     if (this.adventure && TRY.includes('show=chopping')) tryChopping(this.adventure, this.you, (['uncommon', 'rare', 'superb', 'epic'] as const).find(r => TRY.includes(`show=chopping-${r}`)) ?? null, TRY.includes('show=chopping-'));
     if (this.adventure && TRY.includes('show=sparkles')) {
       giveGoals(this.adventure, this.you);
-      this.adventure.learn('thorn_sword');
+      this.adventure.learnAll('thorn_sword');
       this.adventure.add('workbench', this.you.x + 1.5, this.you.z - 3);
     }
     if (this.adventure && TRY.includes('show=hints')) tryHints(this.adventure, this.you, 'glen');

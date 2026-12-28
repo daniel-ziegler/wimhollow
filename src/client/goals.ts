@@ -101,6 +101,8 @@ function energyGoal(game: Game): Goal[] {
   if (!first || !(first.dry || first.linked)) return [];
   return [{ text: first.dry ? `Connect your ${itemInfo(first.dry).name} to your pendant: side by side${first.beads ? ', or with beads between them' : ''}` : 'Connect a patch to your pendant', done: first.linked, id: 'energy', about: first.beads ? 'now.beads' : 'now.dry', places: () => [] }];
 }
+/** What to do while the Seamantis doesn't wake yet, because everyone has to be ready and there. */
+const WAITING = { behind: 'Wait for your friends to catch up', apart: 'Meet your friends at the Seamantis' } as const;
 /** What each game was told last, for the map. */
 const TOLD = new WeakMap<Game, GoalsNews>();
 export const hearGoals = (game: Game, told: GoalsNews) => { TOLD.set(game, told); };
@@ -130,8 +132,7 @@ export function nextFor(game: Game, now: Stop | null): Next {
 }
 
 /**
- * The group goes along the trail together, but the sword, the boots and the Needle are your own: whoever has none yet needs that first, wherever the others are.
- * So whoever wasn't there when the others beat the Seamantis still goes to her.
+ * The rules say how far you are yourself (`ownStep` in rules/features/guide-steps.ts). Whoever has lost their sword or boots since, or is past the Seamantis without her Needle, needs that first.
  */
 function ownStep(game: Game, group: GuideStep): GuideStep {
   const { bag } = game, steps: readonly GuideStep[] = INTRO_STEPS, at = steps.indexOf(group), wears = (slot: 'weapon' | 'boots') => listItems(bag).some(([item]) => itemInfo(item).wear === slot);
@@ -201,7 +202,10 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
     sword: () => craft('Craft a Wooden Sword', 'thorn_sword'),
     imps: () => ({ text: 'Beat thistle imps and collect their tufts', count: `${Math.min(TUFTS, bag.thistle_tuft ?? 0)}/${TUFTS}`, places: imps, line: 'go.imps' }),
     boots: () => craft('Craft Leather Boots', 'leather_boots'),
-    mantis: () => { const at = map.mantis; return { text: now !== 'mantis' || fightOf(game).boss?.resting !== false ? 'Find the Seamantis' : 'Beat the Seamantis', places: () => (at && fightOf(game).boss?.resting !== false ? [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []), line: 'go.mantis' }; },
+    mantis: () => {
+      const at = map.mantis, waits = now === 'mantis' && fightOf(game).boss?.resting !== false ? TOLD.get(game)?.waits : undefined;
+      return { text: waits ? WAITING[waits.why] : now !== 'mantis' || fightOf(game).boss?.resting !== false ? 'Find the Seamantis' : 'Beat the Seamantis', ...(waits && { count: `${waits.ready}/${waits.all}` }), places: () => (at && fightOf(game).boss?.resting !== false ? [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []), line: waits ? (waits.why === 'behind' ? 'go.wait' : 'go.meet') : 'go.mantis' };
+    },
     sew: () => ({ text: 'Sew your patch on, under Patchwork in your bag', places: () => [], line: 'go.sew', about: 'now.sew' }),
   };
   // Whoever left a puzzle out on the way hasn't done it.
