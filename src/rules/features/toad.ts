@@ -10,6 +10,7 @@ import { wornBy } from './gear';
 import { finish } from './ending';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, weaponOf, type Foe } from './combat';
 import { grudgesOf, TOAD_ID, type Mind } from './grudges';
+import { isChatting } from './chatting';
 import { findPage } from './cooking';
 import type { Feature } from './feature';
 import { gainXp, XP } from './levels';
@@ -328,7 +329,7 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
   const held = adventure.gear ? grudgesOf(adventure).against(TOAD_ID) : undefined, holder = held && near.find(p => p === held);
   const target = holder ?? near.find(p => p.id === b.target) ?? near[0], now = seconds(b.age);
   if (isTucked(b.act)) {
-    if (people.some(p => wakesFor(adventure, p) && far(p, b) < TOAD.rise.near)) { rise(adventure, b); return; }
+    if (people.some(p => wakesFor(adventure, p) && far(p, b) < TOAD.rise.near && !isChatting(adventure, p))) { rise(adventure, b); return; }
     if (b.act === 'grumble') { if (now >= TOAD.grumble.lasts) begin(b, 'shell'); } else if (b.grumbleAt <= 0 && people.some(p => far(p, b) < TOAD.grumble.near)) grumble(b);
     rest(adventure, b);
     return;

@@ -195,7 +195,7 @@ export function feelPage(app: App) {
     if (f.mix || mixed) { readMix(f.mix ?? null); mixes.again(); }
     if (friends !== friendsFor(f)) befriend(friendsFor(f));
     useRemade(!!f.remade);
-    meet(crowdFor(f)); tell(f); clearView(); opens(f); if (f.waves) waves.start();
+    meet(crowdFor(f)); tell(f); clearView(); opens(f); unfoldNew(f); if (f.waves) waves.start();
   });
   marks.push(() => askAbout(about && { id: about.id, says: about.name }));
 
@@ -236,12 +236,18 @@ export function feelPage(app: App) {
   fights.prepend(row('Ready-made groups', ...GROUPS.map(g => pressed(button(g.name, () => meet(crowdOf(g.fight)!)), () => inGroup() === g))).part, why);
   // New versions of enemies, beside today's. Whoever is there comes back as the other version.
   const versions = row('Which enemies', ...([true, false] as const).map(on => pressed(button(on ? 'New versions' : 'As in the game', () => { useRemade(on); meet(crowd); }), () => REMADE.on === on))).part;
-  const fresh = document.createElement('div');
-  fresh.append(...REMADE_KINDS.map(kind => {
-    const { part, head } = row('', ...([['One', kind], ['Three', `${kind}*3`], ['With others', kind === 'cub' ? 'cub*2,hive,imp*2' : `${kind},imp*3`]] as const).map(([name, fight]) => pressed(button(name, () => meet(crowdOf(fight)!)), () => crowdText(crowd) === crowdText(crowdOf(fight)!))));
-    marks.push(() => { head.textContent = upper(plainOf(kind).one); });
-    return part;
-  }));
+  // Each folds open by itself, and the one that is being tried is open: whom to fight it with, and its sliders.
+  const fresh = document.createElement('div'), folds = new Map<ImpKind | 'bellwether', HTMLDetailsElement>();
+  const newOne = (kind: ImpKind | 'bellwether', name: () => string, fightsWith: readonly (readonly [string, string])[]) => {
+    const fold = document.createElement('details'), title = document.createElement('summary');
+    marks.push(() => { title.textContent = name(); });
+    fold.append(title, row('', ...fightsWith.map(([says, fight]) => pressed(button(says, () => meet(crowdOf(fight)!)), () => crowdText(crowd) === crowdText(crowdOf(fight)!)))).part, remadeKnobs(kind, () => remember()));
+    folds.set(kind, fold);
+    return fold;
+  };
+  fresh.append(...REMADE_KINDS.map(kind => newOne(kind, () => upper(plainOf(kind).one), [['One', kind], ['Three', `${kind}*3`], ['With others', kind === 'cub' ? 'cub*2,hive,imp*2' : `${kind},imp*3`]])),
+    newOne('bellwether', () => (REMADE.on ? 'Tollstorm, a giant' : 'Bellwether, a giant'), [['Fight it', 'bellwether']]));
+  const unfoldNew = (f: Fresh | null) => { for (const [kind, fold] of folds) if (f?.remade) fold.open = f.remade === kind; };
   fights.prepend(versions, fresh);
   // One attack by itself, from any of them, with the tier and traits picked above. Once more on the same one ends it.
   const shown = document.createElement('p');
@@ -323,7 +329,7 @@ export function feelPage(app: App) {
   const ranks = rankKnobs(remember); fights.append(ranks.element);
   const kinds: readonly ImpKind[] = ['imp', 'cub', 'hive', 'whirl'];
   fights.append(spreadKnobs(remember, tiers => { const kind = kinds[Math.floor(Math.random() * kinds.length)]!; meet({ ...crowd, foes: tiers.map(rank => ({ kind, rank })), boss: null }); }).element);
-  fresh.after(remadeKnobs(remember).element);
+  fresh.after(remadeKnobs('all', remember));
   fights.append(threadKnobs(remember).element);
   marks.push(() => ranks.shows([tier, ...traits]));
   /** The elements that patches turn things into now. */
@@ -340,7 +346,7 @@ export function feelPage(app: App) {
   /** Patches on a whole board, if they have sliders. */
   const sewn = (): ItemId[] => (feel.board ? [...new Set(sewnBoard(feel.board).pieces.map(p => p.item))].filter(item => !wearOf(item) && knobsOf(item).length) : []);
   let slid: Fresh | null = null;
-  marks.push(() => { knobs.wears([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...new Set([...(feel.tops ? ['spinning_top' as const] : []), ...(feel.ways ?? []), ...JOINT_IDS.map(j => feel.joints[j] ?? null), ...sewn()])].filter(item => item !== null)); if (about?.sliders && about !== slid) knobs.show(about.sliders); slid = about; remember(); });
+  marks.push(() => { knobs.wears([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...new Set([...(feel.tops ? ['spinning_top' as const] : []), ...(feel.ways ?? []), ...JOINT_IDS.map(j => feel.joints[j] ?? null), ...sewn(), ...(about?.sliders ? [about.sliders] : [])])].filter(item => item !== null)); if (about?.sliders && about !== slid) knobs.show(about.sliders); slid = about; remember(); });
   /** For every weapon at once. Each hit has its own below. */
   const slow: Slider = { part: '', key: 'slow', name: 'Slowdown on hits, all weapons', min: 0, max: 2, step: 0.05, was: SLOWDOWN, get: () => slowdown.now, set: value => { slowdown.now = value; } };
   const leap: Slider = { part: '', key: 'leap', name: 'Attack out of a dash, times as fast', min: 1, max: 3, step: 0.05, was: FROM_DASH.quick, get: () => FROM_DASH.quick, set: value => { FROM_DASH.quick = value; } };
@@ -373,6 +379,7 @@ export function feelPage(app: App) {
   section({ id: 'reacts', name: 'Enemy settings', side: 'right', element: reacts.element });
   section({ id: 'gear', name: 'Gear', side: 'right', element: gear });
   section({ id: 'patches', name: 'Patches', side: 'right', element: patched });
+  unfoldNew(about);
   if (about && !query.has('feel')) opens(about);
 
   // ---- which patch fires on which hit ----

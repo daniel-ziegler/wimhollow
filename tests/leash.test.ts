@@ -42,6 +42,23 @@ describe.each(IMP_KIND_IDS)('%s', kind => {
   });
 });
 
+it.each(IMP_KIND_IDS)('%s leaves whoever is chatting alone, but not while they fight', kind => {
+  const m = meadow(), ada = m.join('Ada', MID + 1.6), chat = (on: boolean) => m.adventure.receive(ada, { t: 'ask', feature: 'chatting', ask: { on } });
+  chat(true);
+  const foe = spawnFoe(m.adventure, kind, MID, MID)!;
+  let noticed = 0;
+  m.run(25_000, () => { if (foe.target !== null) noticed++; });
+  expect([noticed, m.hurt]).toEqual([0, 0]);
+  // One that is after her lets go, and nothing lands from then on.
+  foe.target = ada.id; foe.state = 'chase'; chat(true);
+  m.run(4000); const had = m.hurt; m.run(6000);
+  expect([foe.target, m.hurt]).toEqual([null, had]);
+  // Whoever hits it can be hit back, chat or not.
+  chat(true); ada.x = foe.x + 1; ada.z = foe.z; foe.state = 'idle'; foe.returning = false; foe.hp = 1000;
+  m.punch(ada, foe); m.run(1000);
+  expect(foe.target).toBe(ada.id);
+});
+
 it('finds its way home around a wall', () => {
   const m = meadow(), ada = m.join('Ada', MID + 30), foe = spawnFoe(m.adventure, 'imp', MID, MID)!;
   for (let z = -4; z <= 4; z++) m.adventure.add('wall', MID + 5, MID + 0.5 + z, { turn: 1 });
