@@ -38,6 +38,8 @@ export const TREE = 16;
 /** The soil heaped up around a trunk. Shadows leave it out: they lie flat and can't climb a trunk, so they would come out below it as a dark step. */
 export const HEAP = 128;
 const SHADED = 2;
+/** For what shows only where something hides it, but not on people and creatures. */
+export const BEHIND = { depthFunc: THREE.GreaterDepth, stencilWrite: true, stencilWriteMask: 0, stencilRef: PERSON, stencilFuncMask: PERSON, stencilFunc: THREE.NotEqualStencilFunc } as const;
 /** `forceSinglePass` belongs to every see-through paint in one color with two sides: without it Three.js draws each side by itself, and looks up its shader twice in every picture. */
 export const marks = (what: number) => ({ stencilWrite: true, stencilRef: what, stencilWriteMask: what, stencilZPass: THREE.ReplaceStencilOp }) as const;
 /** For flat marks that lie on the ground: over the grass, but never over people, trees or anything else solid. Draw them after those. */

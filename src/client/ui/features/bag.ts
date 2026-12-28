@@ -732,6 +732,8 @@ export const bag: StartScreen = app => {
   // While the bag is open, the keys for walking and fighting must not reach the world behind it.
   addEventListener('keydown', e => {
     if (open && e.target instanceof HTMLInputElement && main.contains(e.target)) { e.stopImmediatePropagation(); if (e.code === 'Escape' || e.code === 'Enter') { if (e.code === 'Escape' && search) { search = ''; draw(); } else e.target.blur(); } return; }
+    // By the letter, because Z and Y change places on some keyboards.
+    if (open && showsBoard && (e.ctrlKey || e.metaKey) && !e.altKey && boardPage()?.control(`Key${e.key?.toUpperCase()}`, e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (open && showsBoard && !(e.ctrlKey || e.metaKey || e.altKey) && boardPage()?.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (chest() && e.code === 'KeyE' && !e.repeat && !parting) { e.preventDefault(); e.stopImmediatePropagation(); show(false); return; }
     if (open && !/^(KeyI|KeyP|Escape|Digit[0-9]|Tab)$/.test(e.code)) e.stopImmediatePropagation();

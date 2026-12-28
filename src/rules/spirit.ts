@@ -21,3 +21,8 @@ export const COSTS = { uses: 15, bursts: 10, echoes: 10, casts: 15 };
 export const GIVES = { bee: 10 };
 /** Milliseconds. fight: how long a fight goes on after the last hit, given or taken. */
 export const FLOW = { fight: 4000 };
+/** For the patches that change what energy does (features/energy.ts). least: no pendant holds less, so that Shift always fits in. plenty: a Full Moon works from this part of all it holds. health: what a Blood Thistle takes for each energy that is missing, and spares: this part of all health it never touches.
+ * rests: milliseconds between two drinks of a Swallow. rush: how much faster a Kettle Drum makes a main hand during a Rush. ring: what it adds to a Surge, all around. */
+export const ENERGY_PATCHES = { least: 25, plenty: 0.8, health: 1, spares: 0.25, rests: 1000, rush: 0.3, ring: { damage: 25, reach: 3, stagger: 300, push: 1.2 } };
+/** How much a pendant holds, with what patches add to it (`holds`). */
+export const holdsOf = (kind: Energy, more = 0): number => (more ? Math.max(ENERGY_PATCHES.least, Math.round(ENERGIES[kind].most * (1 + more))) : ENERGIES[kind].most);

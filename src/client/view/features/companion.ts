@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { companionOf } from '../../companion';
 import type { Game } from '../../game';
 import type { Lamp } from '../sky';
+import { RIGHT } from '../ruin/picture';
 import { WimBody } from '../wim-body';
 import { Lights } from './goals';
 import type { FeatureView, Scene } from './scene';
@@ -16,11 +17,13 @@ export const CALLING: { at: { x: number; z: number } | null; grown: number } = {
 export const CALLS = { high: 1.15, size: 2.6 } as const;
 /** Its light trail: a new bit after so many tiles, or after so many seconds while it waits, how long each one lasts, how large it is, and at most how many there are. */
 const TRAIL = { every: 0.32, waits: 0.5, lasts: 1.9, size: 0.17, most: 40 } as const;
+/** Small sparks that rise around it, and show only where a trunk or anything else hides them, so that you find it there: how many, how long each takes, how far to the side and up they go, and how large they are. */
+const SPARKS = { many: 7, lasts: 1.7, wide: 0.42, low: -0.25, high: 0.6, size: 0.13 } as const;
 interface Bit { x: number; y: number; z: number; age: number; own: number }
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), body = new WimBody(), lights = new Lights(), lamps: Lamp[] = [], at = new THREE.Vector3(), bits: Bit[] = [], last = new THREE.Vector3();
-  group.add(body.group, lights.mesh);
+  const group = new THREE.Group(), body = new WimBody(), lights = new Lights(), sparks = new Lights(true), lamps: Lamp[] = [], at = new THREE.Vector3(), bits: Bit[] = [], last = new THREE.Vector3();
+  group.add(body.group, lights.mesh, sparks.mesh); sparks.mesh.renderOrder = 10;
   let jumps = -1, since = 0;
   return {
     group, early: true, lamps,
@@ -46,6 +49,11 @@ function live(game: Game): Scene {
         lights.put(n++, bit.x + Math.sin(bit.own) * 0.25 * t, bit.y - 0.35 * t + 0.06 * Math.sin(bit.age * 3 + bit.own), bit.z + Math.cos(bit.own) * 0.25 * t, TRAIL.size * (1 - 0.5 * t), Math.min(1, t * 8, (1 - t) * 2));
       }
       lights.done(n);
+      if (shows && !calls) for (let i = 0; i < SPARKS.many; i++) {
+        const round = now / 1000 / SPARKS.lasts + i / SPARKS.many, t = round % 1, own = Math.floor(round) * 2.4 + i * 2.1, across = Math.sin(own) * SPARKS.wide + 0.05 * Math.sin(now / 300 + i * 2);
+        sparks.put(i, at.x + RIGHT.x * across, at.y + SPARKS.low + (SPARKS.high - SPARKS.low) * t, at.z + RIGHT.z * across, SPARKS.size * (1 - 0.4 * t), mine.clear * Math.min(1, t * 5, (1 - t) * 2.5));
+      }
+      sparks.done(shows && !calls ? SPARKS.many : 0);
     },
   };
 }

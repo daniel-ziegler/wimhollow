@@ -8,7 +8,7 @@ import { UNDER } from './one-flame';
 import { clamp } from '../../rules/numbers';
 
 /** lasts: how long a spot burns, in milliseconds. slow and fast: how quickly the tip has to move to leave any fire, and all of it, in tiles a second. */
-export const BLAZE = tuned('fire_pendant', 'Fire behind a swing', { lasts: 300, wide: 0.96, carry: 0.2, torn: 1, licks: 0.16, embers: 1, slow: 7, fast: 20 }, {
+export const BLAZE = tuned('fire_pendant', 'Fire behind a swing', { lasts: 300, wide: 0.96, carry: 0.2, torn: 1, licks: 0.16, embers: 0, slow: 7, fast: 20 }, {
   lasts: ['How long it burns, ms', 40, 900], wide: ['How much of the blade leaves fire', 0.1, 1], carry: ['Flies on with the blade', 0, 0.8], torn: ['How torn it is', 0, 2.5], licks: ['Tongues past the tip', 0, 0.6], embers: ['Embers', 0, 2], slow: ['Slowest swing that leaves fire', 0, 80], fast: ['Swing that leaves all of it', 5, 150],
 });
 
@@ -34,7 +34,7 @@ void main() {
   float lick = ns(vec2(s*3.2 + T*2.4, 4.)), outer = y + uLicks*lick*(.1 + 1.35*old), inner = uLong*(1. - .55*uTaper*pow(old, .6) + .34*uTorn*(ns(vec2(s*1.3 - T*.5, 8.)) - .5)*smoothstep(0., .4, old)) - y - .05; inner = min(inner, vEnd - y - .02); // It ends by itself before the shape that it is drawn on does.
   float edge = min(outer/.13, inner/.3), h = min(1.05, edge) + uFuller*clamp(edge, 0., 1.) + (n - .5)*1.5*uTorn*(.3 + old) - old*1.12 - (1. - strong)*1.1;
   // Late, only the longest streaks would be left, as thin lines. So gaps open along the way, and what is thin goes out first.
-  h -= smoothstep(.28, .75, old)*(.16 + 1.3*uTorn*smoothstep(.35, .75, ns(vec2(s*2.6*uGrain, 21.))));
+  h -= smoothstep(.28, .75, old)*(.45 + .8*uTorn*smoothstep(.35, .75, ns(vec2(s*2.6*uGrain, 21.))));
   // What is left of it at the end: a few embers.
   vec3 c = cell(vec2(s*4.6 - T*.4, y*6.)); float big = .3*uEmbers*smoothstep(.3, .55, old)*(1. - smoothstep(.7, 1., old))*step(1. - .19*uMany, c.z); big = min(big, 6.*min(y + uLicks*1.45, vEnd - y)); float d = big - length((c.xy - vec2(s*4.6 - T*.4, y*6.))*vec2(1., .8));
   if (d > 0. && h <= 0. && y < uLong) h = .27 + 2.*d;
