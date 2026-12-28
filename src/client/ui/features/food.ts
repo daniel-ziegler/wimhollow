@@ -1,4 +1,4 @@
-// Eating: E or a click with food in hand, or the button in the bag. What it does is shown when you eat it.
+// Eating: E or a click with food in hand, or the button in the bag. In a fight a click strikes, and E still eats. What it does is shown when you eat it.
 // After that each food has a round sign below your health with all its buffs in it, and a ring around it that runs out.
 import { linesOfBuffs, linesOfFood } from '../item-effects';
 import type { FoodNews } from '../../../rules/features/food';
@@ -39,7 +39,7 @@ export const food: StartScreen = app => {
       ...on.map(({ food: item, until, lasts, does }): Sign => { const ids = Object.keys(does) as BuffId[]; return { food: item, until, lasts, does: ids, rests: new Set(ids.filter(id => does[id]! < counts[id]!)), buffs: does }; }),
     ];
   };
-  const mine = () => { const { held } = app; return isFood(held) && game.bag[held] && !fight.isDown && !fight.fighting(performance.now()) && wouldEat(game, held) ? held : null; };
+  const mine = () => { const { held } = app; return isFood(held) && game.bag[held] && !fight.isDown && wouldEat(game, held) ? held : null; };
   const eat = (item: FoodId) => app.ask('food', { eat: item });
   const tell = (item: FoodId, name: string, lines: readonly string[]) => {
     says.innerHTML = `${picture(item, false, true)}<div><h2>${name}</h2>${lines.map(l => `<p>${l}</p>`).join('')}</div>`;
@@ -92,7 +92,7 @@ export const food: StartScreen = app => {
       const item = mine();
       return item && { word: 'Eat', name: ITEMS[item].name, far: BEHIND, at: { x: game.position.x, y: 1.9, z: game.position.z }, use: () => eat(item) };
     },
-    press() { const item = mine(); if (item) eat(item); return item !== null; },
+    press() { const item = fight.fighting(performance.now()) ? null : mine(); if (item) eat(item); return item !== null; },
     frame(at) {
       keepSure(game);
       if (LED.delete(game)) app.ask('food', { found: true });

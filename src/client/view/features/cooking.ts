@@ -14,7 +14,7 @@ import { kitchen, OVEN, PAN } from '../kitchen';
 import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
 import { bare, boulder, join, part, put } from '../shapes';
-import { hoop, petal, soft, times, TONES, tube, turned, veined, type Three, type Tones } from '../soft';
+import { board, hoop, petal, soft, times, TONES, tube, turned, veined, type Three, type Tones } from '../soft';
 import type { FeatureView, Scene } from './scene';
 
 const { golds, stones, plums } = COLORS, TAU = Math.PI * 2;
@@ -249,8 +249,20 @@ function live(game: Game): Scene {
 /** All of the fire that stands still, for the bag and for putting it down. */
 export const fireShape = () => join([hearth(), frame(), put(pot(), [0, BAR, 0], [0, TURN, 0])]);
 
+/** An open book on a flat stone, a little toward the camera so that people see its pages. */
+function bookShape() {
+  const cover: Tones = [0x6e3a34, 0xa8574a, 0xcf8168], paper: Tones = [0xcdb084, 0xf3e4bd, 0xfffaf0], ink: Tones = [0x7a5130, 0x9a6b42, 0xb98a58], stone: Tones = [0x5d6a78, 0x8b98a3, 0xb9c4c8];
+  const side = (way: number) => [
+    put(soft(board(0.46, 0.035, 0.62), cover), [way * 0.225, 0.02, 0], [0, 0, way * 0.12]), put(soft(board(0.42, 0.07, 0.56, 0.03), paper), [way * 0.21, 0.065, 0], [0, 0, way * 0.12]),
+    ...[-0.17, -0.07, 0.03].map((z, i) => put(soft(board(i === 2 ? 0.18 : 0.27, 0.012, 0.026, 0.005), ink), [way * 0.21, 0.106, z], [0, 0, way * 0.12])),
+  ];
+  const berry = (x: number, z: number) => put(soft(new THREE.SphereGeometry(0.04, 12, 9), [0x9c3563, 0xd05c8c, 0xee9bb4]), [x, 0.13, z]);
+  const open = join([...side(-1), ...side(1), berry(0.18, 0.17), berry(0.25, 0.15), put(soft(petal({ long: 0.2, wide: 0.07, bend: 0.3 }), [0x2f7446, 0x4a9a54, 0x7cba62]), [-0.27, 0.12, 0.14], [1.2, 0.9, 0])]);
+  return join([put(soft(turned([[0, 0], [0.62, 0.01], [0.6, 0.15], [0.5, 0.2], [0, 0.21]]), stone), [0, 0, 0], [0, 0.4, 0], [1, 1, 0.82]), put(open, [0, 0.27, 0], [0.32, 0.73, 0])]);
+}
+
 export const cooking = {
-  shapes: { cooking_fire: { look: s => String(s.step ?? 1), draw(look) {
+  shapes: { recipe_book: { look: () => 'book', draw: () => ({ solid: bookShape() }) }, cooking_fire: { look: s => String(s.step ?? 1), draw(look) {
     const { solid, glow } = kitchen(Number(look)), turn = (parts: THREE.BufferGeometry[]) => put(join(parts), [0, 0, 0], [0, TURN, 0]);
     return { solid: join([hearth(), frame(), ...(solid.length ? [turn(solid)] : [])]), ...(glow.length ? { glow: turn(glow) } : {}) };
   } } },
