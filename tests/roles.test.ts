@@ -175,10 +175,10 @@ describe('a shield as the weapon', () => {
   afterEach(() => { SPIRIT.on = false; });
   it('flies out and back, hits both ways, never blocks meanwhile, and is always caught, also by whoever walks off', () => {
     const { m, ada, hold } = armed('silver_shield'), far = m.imp(X + 4, Z), stays = () => { far.x = X + 4; far.z = Z; };
-    for (let n = 0; n < 4; n++) { m.punch(ada, Math.PI / 2); m.run(450, stays); }
+    for (let n = 0; n < 4; n++) { m.punch(ada, Math.PI / 2); m.run(650, stays); }
     expect(far.hp).toBe(1000);
     m.punch(ada, Math.PI / 2); hold(true); m.run(50); hold(false); m.run(400); expect(isAway(m.adventure, ada)).toBe(false); // the block cut it short
-    m.run(3000, stays); for (let n = 0; n < 5; n++) { m.punch(ada, Math.PI / 2); m.run(n < 4 ? 450 : 420, stays); }
+    m.run(3000, stays); for (let n = 0; n < 5; n++) { m.punch(ada, Math.PI / 2); m.run(n < 4 ? 650 : 420, stays); }
     expect(isAway(m.adventure, ada)).toBe(true); ada.x -= 6; m.run(1500, stays);
     expect(isAway(m.adventure, ada)).toBe(false);
     expect(m.news('combat').filter(n => n.hit === far.id && n.far === true).length).toBe(2);
@@ -190,7 +190,7 @@ describe('a shield as the weapon', () => {
   });
   it('comes back at once for whoever wants to block, and lets them strike right out of it', () => {
     const { m, ada, hold } = armed('silver_shield'), swings = () => m.news('combat').filter(n => n.swing === ada.id).length;
-    for (let n = 0; n < 5; n++) { m.punch(ada, Math.PI / 2); m.run(n < 4 ? 450 : 600); }
+    for (let n = 0; n < 5; n++) { m.punch(ada, Math.PI / 2); m.run(n < 4 ? 650 : 600); }
     expect(isAway(m.adventure, ada)).toBe(true); hold(true); expect(isRaised(m.adventure, ada)).toBe(false);
     m.run(200); expect(isAway(m.adventure, ada)).toBe(false); expect(isRaised(m.adventure, ada)).toBe(true);
     m.punch(ada, Math.PI / 2); expect(swings()).toBe(6);
