@@ -2,7 +2,7 @@
 // The mist itself always stays. Becca asked for that: the light only lets people through.
 // Where it stops people is `veilAt` in rules/mountain.ts, and who has a light is in client/mist.ts.
 import * as THREE from 'three';
-import { fromMountain, onMountain } from '../../../rules/mountain';
+import { fromMountain, onMountain, VEIL } from '../../../rules/mountain';
 import { between as smooth } from '../../../rules/numbers';
 import type { Game } from '../../game';
 import type { MistAround } from '../../mist';
@@ -15,7 +15,7 @@ import { MIST_GLSL } from './mist-close';
 /** Its flat sheets, one above the other: how many, and the height of the lowest and the highest, in tiles. */
 const SHEETS = { many: 7, low: 0.3, high: 6.4 } as const;
 /** What they cover, in the mountain's own tiles. */
-const OVER = { left: -52, right: 24, back: 8, front: 44 } as const;
+const OVER = { left: -52, right: 2, back: 16, front: 45 } as const;
 /** The middle of the first island. */
 const ISLAND = { u: -8, v: 31 } as const;
 /** The clear spot around a light: how far it is wide open, and how soft its edge is, in tiles. */
@@ -50,8 +50,8 @@ export class Veil {
       fragmentShader: /* glsl */`${MIST_GLSL} uniform vec3 uHoles[${HOLES}]; in vec3 vAt; in vec2 vOn; out vec4 o;
         void main() {
           float high = (vAt.y - ${SHEETS.low})/${(SHEETS.high - SHEETS.low).toFixed(2)}, wave = (ns(vOn*vec2(.16, .3) + uTime*.04) - .5)*3.;
-          // From the middle of the bridge on, and thinner again toward the next island.
-          float v = vOn.y - (vAt.y - .3)*.95, deep = min(min((39.2 - v + wave)/3.6, (v - 13. + wave)/9.), min((vOn.x + 46. + wave*2.)/14., (14. - vOn.x + wave*2.)/14.));
+          // From the middle of the first bridge to the middle of the second, and not as far back as the plateau, so none lies on the bigger islands.
+          float v = vOn.y - (vAt.y - .3)*.95, deep = min(min((39.2 - v + wave)/3.6, (v - 21. + wave)/4.), min((vOn.x + 46. + wave*2.)/14., (${(VEIL.right + 2).toFixed(2)} - vOn.x + wave*.8)/3.5));
           for (int i = 0; i < ${HOLES}; i++) if (uHoles[i].z > 0.) deep = min(deep, mix(1.3, (distance(vAt.xz - vAt.y*vec2(${SLANT.x.toFixed(3)}, ${SLANT.z.toFixed(3)}), uHoles[i].xy) - ${SPOT.open.toFixed(2)})/${SPOT.soft.toFixed(2)}, uHoles[i].z));
           deep = min(deep, 1.35);
           float c = deep + (billow(vAt.xz*.8 + high*17.) - .62)*.8 - high*.3, e = fwidth(c) + 1e-4, a = smoothstep(-e, e, c);
