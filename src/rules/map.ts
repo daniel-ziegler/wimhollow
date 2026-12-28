@@ -2,6 +2,7 @@
 // Placeholder valley. World generation isn't decided yet: anything that returns a WorldMap can replace valley().
 
 import type { Wild } from './forest';
+import type { MarketShape } from './market';
 import type { Places } from './wide-map';
 
 export type Tile = 'grass' | 'path' | 'water' | 'bridge';
@@ -25,7 +26,7 @@ export interface WorldMap {
   /** Whether the mountain lies past its first corner, see mountain.ts. */
   mountain?: true;
   /** With the ruined market behind its moon door, see market.ts. */
-  market?: true;
+  market?: MarketShape;
   /** With the start on a plateau of its own and rivers, rocks and steps between the areas, see divided-land.ts. */
   divided?: true;
   /** The open ground where the Seamantis hangs in her silk, on land that has a place for her. No enemy lives there and nothing can be built. See features/bosses/. */

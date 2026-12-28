@@ -202,7 +202,7 @@ export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[]
     if ('spread' in sewn) all.push({ does: stat('health', sewn.spread, true) }, { does: stat('health', -sewn.near, true), per: 'heart', where: { squares: 2 }, bad: true }, { does: { k: 'least', much: sewn.least } });
   } else if (health) all.push({ does: stat('health', health, true) });
   if (grows) all.push({ does: stat('health', grows.health, true), per: grows.tag ? { tag: grows.tag } : { kind: counts!.of as Kind }, ...(counts && !grows.tag && { where: placeIn(counts.zone) }) });
-  if (guards) all.push({ does: stat('taken', -guards), to: 'group', within: SHELTER.reach }, { does: { k: 'cap', stat: 'taken', by: -SHELTER.most } });
+  if (guards) all.push({ does: stat('taken', -guards), to: 'group', within: SHELTER.reach, capped: SHELTER.most });
   if (cools) all.push({ does: stat('cooldowns', -cools) });
   if (chain) {
     const starts = chain.starts === 'hits' ? { nth: CHAIN.hits } : chain.starts === 'kills' ? 'kill' as const : 'hurt' as const, does = chain.does, each = does === 'passes' ? 'each' as const : 'front' as const;

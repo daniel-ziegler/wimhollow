@@ -15,7 +15,7 @@ import { LIFE, LIGHTNING, THROW as CAST } from '../../rules/features/elements';
 import { GLOW } from '../../rules/features/glow';
 import { RIFT } from '../../rules/features/greatsword';
 import { TAUNT } from '../../rules/features/grudges';
-import { SICKLE, STAFF, WAVES_OF_LIGHT } from '../../rules/features/healing';
+import { beamHeals, SICKLE, STAFF, sweepHeals, WAVES_OF_LIGHT } from '../../rules/features/healing';
 import { IMP_KIND_IDS, plainOf as kindNow } from '../../rules/features/kinds';
 import { GIANT_NAMES, type GiantId } from '../../rules/features/one-attack';
 import { TRAITS, type Power, type TraitId } from '../../rules/features/kinds/ranks';
@@ -29,6 +29,7 @@ import { STORM } from '../../rules/features/storm-staff';
 import { HEART_KINDS } from '../../rules/features/health';
 import { FEATHER, TOLL } from '../../rules/features/tiers';
 import { spinning, turnsOf } from '../../rules/features/twirl';
+import { GUARDED, HELPING, targetOf } from '../../rules/helping';
 import { energyIn, isShield, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
 import { BETTER as ROCK_FINDS, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
 import { isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
@@ -66,25 +67,29 @@ export function rangesOf(name: WeaponName, bigger = 1): number[] {
 }
 /** What the combo of a weapon does besides its damage. */
 export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as ItemId)): Effect[] {
-  const weapon: Weapon = WEAPONS[name], { bigger, efficacy } = piece, last = weapon.moves.length, reaches = reachesOf(name), finisher = 'finisher' as const, life = 'life' as const;
+  const weapon: Weapon = WEAPONS[name], { bigger, efficacy } = piece, power = powerOf(piece), last = weapon.moves.length, reaches = reachesOf(name), finisher = 'finisher' as const, life = 'life' as const;
   const areas = reaches.map(({ shape, hits }): Effect => ({ ...(reaches.length > 1 && { when: hits.length === 1 && hits[0] === last ? finisher : { hits } }), does: { k: 'area', shape } }));
+  const guards: Effect = { when: finisher, does: stat('taken', -GUARDED.much), to: 'friends', within: GUARDED.tiles * bigger, lasts: GUARDED.lasts * efficacy };
   const glow: Effect = { with: life, when: finisher, does: stat('damage', GLOW.stronger - 1), to: name === 'cloud_staff' ? 'friends' : name === 'harvest_sickle' ? 'weakest' : 'friend', lasts: GLOW.lasts };
+  /** What heals friends by itself says so without a word about Life. */
+  const own = HELPING.bare ? {} : { with: life }, target: Effect = { does: { k: 'target', at: targetOf(name as ItemId, 'left', piece.elements.includes(life)) } };
   const more = ((): Effect[] => {
     switch (name) {
       case 'moonsliver': return [{ when: finisher, does: { k: 'damage', part: FEATHER.part, of: 'hit' }, to: 'missed', within: FEATHER.far * bigger }];
       case 'bellringer': return [{ when: finisher, does: { k: 'damage', part: TOLL.part, of: 'hit' }, to: 'missed', within: TOLL.far * bigger }, { when: finisher, does: { k: 'stun' }, to: 'all', within: TOLL.far * bigger, lasts: TOLL.stuns * efficacy }];
       case 'willow_bow': return [{ when: finisher, does: { k: 'arrows', many: BOW.fan.length } }, { when: finisher, does: { k: 'fewer', part: BOW.again } }];
       case 'ramhorn_bow': return [{ when: { hits: [2] }, does: { k: 'arrows', many: 2 } }];
-      case 'bloom_staff': return [{ with: life, does: { k: 'blows', each: STAFF.pulses.map(p => p.heals), heals: true }, to: 'friend' }, { with: life, when: 'nobody', does: { k: 'heal', part: STAFF.self, of: 'that' } }, glow];
-      case 'cloud_staff': return [{ with: life, does: { k: 'blows', each: WAVES_OF_LIGHT.map(w => w.heals), heals: true }, to: 'friends' }, { with: life, when: 'hit', does: { k: 'blows', each: WAVES_OF_LIGHT.map(w => w.back), heals: true }, to: 'you' }, glow];
-      case 'harvest_sickle': return [{ with: life, when: finisher, does: { k: 'heal', much: SICKLE.heals }, to: 'both', within: SICKLE.reach, if: 'hits' }, glow];
-      case 'silver_shield': return [{ when: finisher, does: { k: 'back', part: FLIES.back } }, { when: finisher, does: { k: 'away' }, bad: true }];
+      case 'bloom_staff': return [{ ...own, does: { k: 'blows', each: STAFF.pulses.map(p => p.heals * power * beamHeals()), heals: true }, to: 'friend' }, { with: life, when: 'nobody', does: { k: 'heal', part: STAFF.self / beamHeals(), of: 'that' } }, glow];
+      case 'cloud_staff': return [{ ...own, does: { k: 'blows', each: WAVES_OF_LIGHT.map(w => w.heals * power), heals: true }, to: 'friends' }, { with: life, when: 'hit', does: { k: 'blows', each: WAVES_OF_LIGHT.map(w => w.back), heals: true }, to: 'you' }, glow];
+      case 'harvest_sickle': return [{ ...own, when: finisher, does: { k: 'heal', much: sweepHeals() * power }, to: 'weakest', within: SICKLE.reach, if: 'hits' }, { with: life, when: finisher, does: { k: 'heal', much: SICKLE.heals * power }, to: 'you', if: 'hits' }, glow];
+      case 'acorn_shield': return [guards];
+      case 'silver_shield': return [guards, { when: finisher, does: { k: 'back', part: FLIES.back } }, { when: finisher, does: { k: 'away' }, bad: true }];
     }
     return [];
   })();
   // More elements than anything else takes, and stronger ones.
   const { takes, imbues } = (SPIRIT.on && pieceOf(name as ItemId)) || {}, holds: Effect[] = [...(takes ? [{ does: { k: 'elements', many: takes } } satisfies Effect] : []), ...(imbues ? [{ does: stat('imbued', imbues) } satisfies Effect] : [])];
-  return [...holds, ...areas, ...(weapon.tip ? [{ does: { k: 'tip', from: weapon.tip.from, by: weapon.tip.harder - 1 } } satisfies Effect] : []), ...more, ...(weapon.hurry ? [{ does: { k: 'restarts' } } satisfies Effect] : [])];
+  return [target, ...holds, ...areas, ...(weapon.tip ? [{ does: { k: 'tip', from: weapon.tip.from, by: weapon.tip.harder - 1 } } satisfies Effect] : []), ...more, ...(weapon.hurry ? [{ does: { k: 'restarts' } } satisfies Effect] : [])];
 }
 
 /** The two damages of the Silver Staff's right click: pressed, and charged all the way. */
@@ -123,6 +128,10 @@ const ELEMENT_IDS: readonly Element[] = ['fire', 'lightning', 'life', 'wind', 's
 
 /** What the right click does. piece: with what is attached to it. elements: also what each element would do that isn't on it. */
 export function rightEffects(item: ItemId, piece: SlotBuild = plain(item), elements: 'all' | 'own' = 'own'): Effect[] {
+  const all = rightDoes(item, piece, elements);
+  return all.length ? [{ does: { k: 'target', at: targetOf(item, 'right', item === 'storm_staff' ? piece.element === 'life' : piece.elements.includes('life')) } }, ...all] : all;
+}
+function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Effect[] {
   if (!isWeapon(item)) return [];
   const { special }: Weapon = WEAPONS[item], { bigger, efficacy, quicker } = piece, power = powerOf(piece), hit = damage((special?.damage ?? 0) * power), reach = (special?.reach ?? 0) * bigger;
   if (isShield(item)) return [
@@ -140,7 +149,7 @@ export function rightEffects(item: ItemId, piece: SlotBuild = plain(item), eleme
     case 'willow_bow': return [{ when: 'tap', does: damage(special!.damage * HEAVY.damage[0] * power), to: 'way', within: HEAVY.reach[0] * bigger }, { when: { held: HEAVY.full }, does: damage(special!.damage * HEAVY.damage[1] * power), to: 'way', within: HEAVY.reach[1] * bigger }, { does: { k: 'push' }, to: 'hit' }];
     case 'ramhorn_bow': return [{ does: hit, to: 'all', within: RAIN.wide * bigger, times: RAIN.hits, over: RAIN.hits * RAIN.every }];
     case 'bloom_staff': return [{ does: hit, to: 'all', within: reach }, { does: { k: 'push' }, to: 'hit' }, { does: { k: 'negates' }, to: 'group', within: PETALS.near * bigger, lasts: PETALS.lasts * efficacy }, { when: 'stopped', does: hit, to: 'all', within: reach }];
-    case 'cloud_staff': return [{ does: hit, to: 'all', within: reach }, { does: { k: 'push' }, to: 'hit' }, { with: 'life', does: { k: 'heal', much: BURST.heals * power }, to: 'friends', within: reach }, { with: 'life', does: { k: 'heal', much: BURST.self * power }, to: 'you' }];
+    case 'cloud_staff': return [{ does: hit, to: 'all', within: reach }, { does: { k: 'push' }, to: 'hit' }, { ...(!HELPING.bare && { with: 'life' as const }), does: { k: 'heal', much: BURST.heals * power }, to: 'friends', within: reach }, { with: 'life', does: { k: 'heal', much: BURST.self * power }, to: 'you' }];
     case 'edelweiss_spear': return [1, 2, 3].flatMap((many): Effect[] => {
       const when = many === 1 ? 'tap' as const : { held: RUSH.held[many - 2]! }, far = [LUNGE.one, LUNGE.two, LUNGE.three][many - 1]!;
       return [{ when, does: { k: 'move', far } }, { when, does: { k: 'blows', each: stabsOf(many).map(m => moveIn('edelweiss_spear', m).damage * power) }, to: 'line' }];
@@ -234,7 +243,7 @@ const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   needle: () => [use('sews'), use('kept')], chest_key: () => [use('opens', { item: 'chest_key', names: ['the chest in the Mushroom Hollow'] })], workbench: () => [use('crafts')], storage_chest: () => [use('stores'), use('shared')], builders_wand: () => [use('builds', { names: ['walls', 'floors', 'doors'] })], spark: () => [use('nothing')],
   pick_stone: () => pick('pick_stone'), pick_amber: () => pick('pick_amber'), pick_silver: () => pick('pick_silver'), axe_stone: () => axe('axe_stone'), axe_amber: () => axe('axe_amber'), axe_silver: () => axe('axe_silver'),
   whet_amber: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_amber')], whet_silver: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_silver')],
-  planter: () => [use('holds', { many: 1 }), use('safe')], garden_plot: () => [use('holds', { many: 4 }), use('safe')], shade_cover: () => [use('shades'), use('sunless')], cooking_fire: () => [use('cooks', { many: POT }), use('shared')], stone_wall: () => [use('builds', { names: ['stone walls', 'gates'] })], lantern: () => [use('shines')],
+  planter: () => [use('holds', { many: 1 }), use('safe')], garden_plot: () => [use('holds', { many: 4 }), use('safe')], planter_row: () => [use('holds', { many: 3 }), use('safe')], long_planter: () => [use('holds', { many: 6 }), use('safe')], shade_cover: () => [use('shades'), use('sunless')], cooking_fire: () => [use('cooks', { many: POT }), use('shared')], stone_wall: () => [use('builds', { names: ['stone walls', 'gates'] })], lantern: () => [use('shines')],
   ...PARTS, reed_cloth: () => [use('woven')], heirloom_seed: () => [use('golden'), { does: stat('starlit', STARLIT.golden / STARLIT.chance - 1) }],
   homeward_button: () => [use('home'), use('kept')], deeper_backpack: () => [use('spaces', { many: 9 })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
   pail: () => waters('pail'), pail_lily: () => waters('pail_lily'),
@@ -269,6 +278,8 @@ const foodEffects = (item: FoodId): Effect[] => {
   return [...(heals ? [{ does: { k: 'heal', much: healsInAll(item) }, over: heals.each * heals.times } satisfies Effect] : []), ...(Object.entries(does) as [BuffId, number][]).flatMap(([id, power]) => buffEffects(id, power, lasts))];
 };
 /** All that a food or some of its buffs do, a line each, in plain words. */
+/** What a trinket does, without where it goes. */
+export const linesOfTrinket = (item: TrinketId): string[] => linesOf(HANGS[item]).map(line => plainOf(line.html));
 export const linesOfFood = (item: FoodId): string[] => linesOf(foodEffects(item)).map(line => plainOf(line.html));
 export const linesOfBuffs = (does: Buffs): string[] => (Object.entries(does) as [BuffId, number][]).flatMap(([id, power]) => linesOf(buffEffects(id, power)).map(line => plainOf(line.html)));
 

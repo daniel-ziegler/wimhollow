@@ -33,22 +33,25 @@ const leafAt = (at: Three, turn: Three, long: number, tones: Tones) => soft(put(
 const side = (kind: Kind, tall: number, from = -0.42, to = 0.42) => {
   const wide = to - from, x = (from + to) / 2, w = WOODS[kind], rows = tall > 0 ? 3 : 2, all: G[] = [], step = (0.29 + tall) / rows;
   for (let i = 0; i < rows; i++) all.push(soft(put(board(wide, step * 0.94, 0.08, 0.02), [x, 0.015 + step * (i + 0.5), -0.455 - (i % 2 ? 0.006 : 0)]), w, c => times(c, i % 2 ? 0.92 : 1.02)));
-  if (kind === 'mountain') all.push(soft(put(board(wide + 0.02, 0.045, 0.12, 0.02), [x, 0.32 + tall, -0.455]), SNOW));
+  if (kind === 'mountain') all.push(soft(put(board(wide + 0.02, 0.045, 0.092, 0.02), [x, 0.32 + tall, -0.452]), SNOW));
   return all;
 };
+/** How far from the middle the posts stand, in tiles. */
+const EDGE = 0.425;
 const post = (kind: Kind, tall: number, i: number): { solid: G[]; glow: G[] } => {
-  const x = -0.44, z = -0.44, top = 0.36 + tall, glow: G[] = [];
-  const solid = [soft(put(board(0.15, top, 0.15, 0.03), [x, top / 2, z]), kind === 'mountain' ? SILVER : kind === 'forest' ? TONES.bark : PURPLE, c => times(c, kind === 'hollow' ? 0.8 : 1))];
-  if (kind === 'forest') solid.push(...acorn([x, top, z], 1 + tall));
-  if (kind === 'hollow') { solid.push(...mushroom([x, top - 0.02, z], 1 + tall * 1.4)); glow.push(...spots([x, top - 0.02, z], 1 + tall * 1.4)); }
-  if (kind === 'mountain') { solid.push(ball([x, top + 0.01, z], [0.1, 0.045, 0.1], SNOW), shaft([x, top + 0.03, z], 0.9 + tall), ice([x, top + 0.03, z], 0.9 + tall), shaft([x + 0.05, top + 0.02, z + 0.04], 0.55, [0.3, i, -0.4]), ice([x + 0.05, top + 0.02, z + 0.04], 0.55, [0.3, i, -0.4])); }
+  // Nothing on it reaches over to the next planter.
+  const x = -EDGE, z = -EDGE, top = 0.36 + tall, glow: G[] = [];
+  const solid = [soft(put(board(0.14, top, 0.14, 0.03), [x, top / 2, z]), kind === 'mountain' ? SILVER : kind === 'forest' ? TONES.bark : PURPLE, c => times(c, kind === 'hollow' ? 0.8 : 1))];
+  if (kind === 'forest') solid.push(...acorn([x + 0.02, top, z + 0.02], 0.78));
+  if (kind === 'hollow') { const at: Three = [x + 0.03, top - 0.02, z + 0.03]; solid.push(...mushroom(at, 0.72)); glow.push(...spots(at, 0.72)); }
+  if (kind === 'mountain') { solid.push(ball([x, top + 0.01, z], [0.08, 0.045, 0.08], SNOW), shaft([x, top + 0.03, z], 0.9 + tall), ice([x, top + 0.03, z], 0.9 + tall), shaft([x + 0.05, top + 0.02, z + 0.04], 0.55, [0.3, i, -0.4]), ice([x + 0.05, top + 0.02, z + 0.04], 0.55, [0.3, i, -0.4])); }
   return { solid, glow };
 };
 
 // ---- the arch ----
 /** It stands at the back left. half: how far it reaches to both sides, and it is higher over a plot. */
-const crown = (kind: Kind, half = 0.44): { solid: G[]; glow: G[] } => {
-  const solid: G[] = [], glow: G[] = [], B = -0.44, plot = half > 0.5, H = plot ? 1.5 : 1.16, many = plot ? 27 : 15;
+const crown = (kind: Kind, half = 0.42): { solid: G[]; glow: G[] } => {
+  const solid: G[] = [], glow: G[] = [], B = -0.41, plot = half > 0.5, H = plot ? 1.5 : 1.16, many = plot ? 27 : 15;
   if (kind === 'mountain') {
     for (const z of [half, -half]) solid.push(soft(put(board(0.11, H - 0.36, 0.11, 0.03), [B, (H + 0.34) / 2, z]), SILVER));
     solid.push(soft(put(board(0.14, 0.1, half * 2 + 0.18, 0.03), [B, H - 0.02, 0]), SLATE), soft(put(board(0.17, 0.05, half * 2 + 0.22, 0.025), [B, H + 0.05, 0]), SNOW));
@@ -101,28 +104,44 @@ function trinket(what: TrinketId): G[] {
 const REED: Tones = [0x9c7a3e, 0xe0c27a, 0xfff0bd], WEFT = new THREE.Color(0x7fae6a);
 /** Paints the reeds of woven cloth: over and under, a little green in between. */
 const woven = (c: Corner, fine = 26) => { const over = Math.sin(c.p.x * fine * 2) * Math.sin(c.p.z * fine * 2 + c.p.y * fine * 2); times(c, 0.93 + 0.13 * (over > 0 ? 1 : 0)); if (Math.abs(Math.sin(c.p.x * fine / 3)) < 0.2) toward(c, WEFT, 0.7); };
-/** One on a hook at the left corner of what people see, or at the right one, in a strip of cloth. */
+/** Where a trinket hangs, from the middle of its square: just inside the left corner of what people see, or the right one, so that it never reaches over to the next planter. */
+export const hangsAt = (right: boolean, arch: boolean): Three => { const s = right ? 1 : -1; return [s * HANGS, 0.5 + (arch ? 0.1 : 0), -s * HANGS]; };
+const HANGS = 0.36;
+/** One on a crook that stands on the corner post, in a strip of cloth. */
 function hung(what: TrinketId, tall: number, right: boolean, kind: Kind): G[] {
-  const s = right ? 1 : -1, h = 0.31 + tall, at = (out: number, y: number): Three => [s * (0.44 + out / Math.SQRT2), y, -s * (0.44 + out / Math.SQRT2)];
-  return [soft(tube([at(0.06, h - 0.02), at(0.15, h + 0.12), at(0.27, h + 0.13), at(0.3, h + 0.09)], () => 0.017, 14, 7), kind === 'mountain' ? SILVER : [0x4a3a4c, 0x8a7484, 0xc4b0b8]),
-    soft(put(board(0.05, 0.13, 0.014, 0.006), at(0.3, h + 0.035), [0, Math.PI / 4, 0]), REED),
-    ...trinket(what).map(g => put(g, at(0.3, h - 0.125), [0, Math.PI / 4, 0], 1.06))];
+  const s = right ? 1 : -1, h = 0.34 + tall, [x, y, z] = hangsAt(right, tall > 0), at = (out: number, up: number): Three => [s * (EDGE + out), up, -s * (EDGE + out)];
+  return [soft(tube([at(0.02, h - 0.02), at(0.03, h + 0.2), at(0.015, h + 0.37), at(-0.03, h + 0.43), at(-0.065, h + 0.37)], () => 0.017, 16, 7), kind === 'mountain' ? SILVER : [0x4a3a4c, 0x8a7484, 0xc4b0b8]),
+    soft(put(board(0.045, 0.1, 0.014, 0.006), [x, y + 0.2, z], [0, Math.PI / 4, 0]), REED),
+    ...trinket(what).map(g => put(g, [x, y, z], [0, Math.PI / 4, 0], 0.95))];
 }
 
 // ---- all of it ----
-export interface Framed { home: HomeId; arch: boolean; /** Which corner of a garden plot this is, or null for one by itself. */ turn: number | null; left?: TrinketId | undefined; right?: TrinketId | undefined }
-/** A planter with a frame, without its soil. The corners of a plot are drawn turned, so their arch and trinkets are turned back. */
-export function framedPlanter({ home, arch, turn, left, right }: Framed): { solid: G; glow?: G } {
+export interface Framed { home: HomeId; arch: boolean; /** Which corner of a garden plot this is, how a row lies, or null for one by itself. */ turn: number | null; /** How long its row is, and which square of it this is. */ row?: { long: number; nth: number } | undefined; left?: TrinketId | undefined; right?: TrinketId | undefined; /** Not for a square in the middle: whether these corners are on it. */ corners?: { left: boolean; right: boolean } }
+/** One square of a planter with a frame, without its soil. Those of a plot and a row are drawn turned, so what faces the camera is turned back. */
+export function framedPlanter({ home, arch, turn, row, left, right, corners = { left: true, right: true } }: Framed): { solid: G; glow?: G } {
   const tall = arch ? 0.1 : 0, solid: G[] = [], glow: G[] = [], back = (parts: G[]) => (turn ? quarter(parts, -turn) : parts);
-  if (turn === null) for (let i = 0; i < 4; i++) { const p = post(home, tall, i); solid.push(...quarter([...side(home, tall), ...p.solid], i)); glow.push(...quarter(p.glow, i)); }
-  else { const p = post(home, tall, turn); solid.push(...side(home, tall, -0.42, 0.5), ...quarter(side(home, tall, -0.5, 0.42), 1), ...p.solid); glow.push(...p.glow); }
+  const posts = (i: number, along = 0) => { const p = post(home, tall, i), to = (parts: G[]) => quarter(parts, i).map(g => put(g, [along, 0, 0])); solid.push(...to(p.solid)); glow.push(...to(p.glow)); };
+  const arches = (half: number, to: Three, i = 0) => { const c = crown(home, half); for (const [from, all] of [[c.solid, solid], [c.glow, glow]] as const) all.push(...quarter(from, i).map(g => put(g, to))); };
+  if (row) {
+    // Along x. An arch stands across each end, and across the middle of the long one.
+    const { long, nth } = row, first = nth === 0, last = nth === long - 1, middle = long > 4 && nth === long / 2 - 1, from = first ? -0.42 : -0.5, to = last ? 0.42 : 0.5;
+    solid.push(...side(home, tall, from, to), ...quarter(side(home, tall, -to, -from), 2));
+    if (first) { solid.push(...quarter(side(home, tall), 1)); posts(0); posts(1); if (arch) arches(0.42, [0, 0, 0]); }
+    if (last) { solid.push(...quarter(side(home, tall), 3)); posts(2); posts(3); if (arch) arches(0.42, [0, 0, 0], 2); }
+    if (middle) { posts(2, 0.5 - EDGE); posts(3, 0.5 - EDGE); if (arch) arches(0.42, [0.91, 0, 0]); }
+  } else if (turn === null) {
+    for (let i = 0; i < 4; i++) { solid.push(...quarter(side(home, tall), i)); posts(i); }
+    if (arch) arches(0.42, [0, 0, 0]);
+  } else {
+    const p = post(home, tall, turn);
+    solid.push(...side(home, tall, -0.42, 0.5), ...quarter(side(home, tall, -0.5, 0.42), 1), ...p.solid); glow.push(...p.glow);
+    if (arch && !turn) arches(0.92, [0, 0, 0.5]);
+  }
   const lies: G[] = [];
-  if (home === 'forest') for (let i = 0; i < 3; i++) lies.push(leafAt([-0.3 + i * 0.07, 0.3 + tall, 0.47], [0.9, i * 0.9 - 0.8, 0], 0.13, i % 2 ? RUST : AUTUMN));
-  if (home === 'hollow') lies.push(...[[-0.3, 0.31, 0.46, 0.055], [-0.22, 0.32, 0.47, 0.04]].map(([x, y, z, r]) => ball([x!, y! + tall, z!], r!, MOSS)));
-  if (turn === null || turn === 1) solid.push(...back(lies));
-  if (arch && !turn) { const c = crown(home, turn === null ? 0.44 : 0.94), to: Three = [0, 0, turn === null ? 0 : 0.5]; solid.push(...c.solid.map(g => put(g, to))); glow.push(...c.glow.map(g => put(g, to))); }
-  if (left && (turn === null || turn === 1)) solid.push(...back(hung(left, tall, false, home)));
-  if (right && (turn === null || turn === 3)) solid.push(...back(hung(right, tall, true, home)));
+  if (home === 'forest') for (let i = 0; i < 3; i++) lies.push(leafAt([-0.3 + i * 0.07, 0.3 + tall, 0.42], [0.9, i * 0.9 - 0.8, 0], 0.13, i % 2 ? RUST : AUTUMN));
+  if (home === 'hollow') lies.push(...[[-0.3, 0.31, 0.44, 0.055], [-0.22, 0.32, 0.45, 0.04]].map(([x, y, z, r]) => ball([x!, y! + tall, z!], r!, MOSS)));
+  if (corners.left) solid.push(...back(lies), ...(left ? back(hung(left, tall, false, home)) : []));
+  if (corners.right && right) solid.push(...back(hung(right, tall, true, home)));
   return { solid: join(solid), ...(glow.length && { glow: join(glow) }) };
 }
 
