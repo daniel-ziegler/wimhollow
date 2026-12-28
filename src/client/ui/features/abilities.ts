@@ -118,7 +118,7 @@ export const abilities: StartScreen = app => {
     if (slot === 'offhand' && shielded()) {
       if (unable()) return;
       begin(button);
-      if (!guards) { guards = true; if (!dash.active) fight.raiseShield(performance.now(), true); tellShield(true); }
+      if (!guards) { guards = true; if (!dash.active) fight.raiseShield(performance.now(), true); else fight.pulls(game.you); tellShield(true); }
       return;
     }
     if (slot === 'offhand') begin(button);
