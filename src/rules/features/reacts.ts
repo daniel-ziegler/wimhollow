@@ -24,8 +24,8 @@ export interface Reacts {
 const SAME: Reacts = { bend: 1, squash: 1, jerk: 1, lasts: 1, white: 1, lean: 1, sway: 1, hop: 0, push: 1, slide: 1, dazed: 1, flies: 1, fling: 1, fall: 1 };
 export const REACT_KEYS = Object.keys(SAME) as (keyof Reacts)[];
 
-/** Tobias picked these on 27 December 2026. */
-const EVERY: Partial<Reacts> = { bend: 0.6, squash: 0.5, jerk: 0.6, lasts: 0.75 };
+/** Tobias picked these on 27 and 28 December 2026. */
+const EVERY: Partial<Reacts> = { bend: 0.6, squash: 0.5, jerk: 0.6, lasts: 0.75, white: 0.8 };
 const OWN: { readonly [K in ImpKind]?: Partial<Reacts> } = {};
 
 export type Whose = ImpKind | 'all';
