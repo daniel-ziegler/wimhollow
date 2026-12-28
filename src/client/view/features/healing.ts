@@ -143,19 +143,23 @@ function live(game: Game): Scene {
     const sprite = new THREE.Sprite(written(`+${Math.max(1, whole(much))}`)); sprite.renderOrder = 7; group.add(sprite);
     counts.push({ who, much, at: now, x: at.x, z: at.z, sprite });
   };
-  const aided = new Map<string, { who: number; kind: AidId; ends: number; /** When the next lights rise. */ next: number }>();
-  const aid = (who: number, kind: AidId, ms: number, now: number) => {
-    const key = `${who} ${kind}`, had = aided.get(key), { word, color } = AID_LOOK[kind];
-    aided.set(key, { who, kind, ends: now + ms, next: had?.next ?? now });
-    if (had) return;
+  /** A word over someone's head. */
+  const word = (who: number, text: string, color: string, now: number) => {
     const at = game.people.get(who)?.shown;
     if (!at) return;
-    const sprite = new THREE.Sprite(written(word, color, 2)); sprite.renderOrder = 7; group.add(sprite);
+    const sprite = new THREE.Sprite(written(text, color, 2)); sprite.renderOrder = 7; group.add(sprite);
     counts.push({ who, much: 0, at: now, x: at.x, z: at.z, sprite, wide: 2 });
+  };
+  const aided = new Map<string, { who: number; kind: AidId; ends: number; /** When the next lights rise. */ next: number }>();
+  const aid = (who: number, kind: AidId, ms: number, now: number) => {
+    const key = `${who} ${kind}`, had = aided.get(key), { word: says, color } = AID_LOOK[kind];
+    aided.set(key, { who, kind, ends: now + ms, next: had?.next ?? now });
+    if (had) return;
+    word(who, says, color, now);
   };
   return {
     group, first: () => [new THREE.Sprite(written('+1')), ...light.first(), new LittleFlowers().group],
-    welcome() { for (const c of counts.splice(0)) group.remove(c.sprite); beams.clear(); pulsed.clear(); glows.clear(); tended.clear(); aided.clear(); flowers.clear(); },
+    welcome() { for (const c of counts.splice(0)) group.remove(c.sprite); beams.clear(); pulsed.clear(); glows.clear(); fight.hand = 'none'; tended.clear(); aided.clear(); flowers.clear(); },
     news(news) {
       const m = news as HealingNews, now = performance.now();
       if ('well' in m) for (const [who, health, most] of m.well) { const person = game.people.get(who); if (person) person.well = health / most; }
@@ -163,6 +167,10 @@ function live(game: Game): Scene {
       else if ('heal' in m) { if (m.from !== 'steal') count(m.to, m.much, now); if (m.from === 'ethereal' || m.from === 'helping' || (m.from === 'staff' && game.people.get(m.heal)?.holds === 'cloud_staff' && m.to !== m.heal)) touch(m.to); if (m.from !== 'staff' && m.from !== 'steal' && m.from !== 'food') fight.note({ t: 'healed', who: m.to }); }
       else if ('ends' in m) { const b = beams.get(m.ends); if (b && !b.ended) b.ended = now; if (m.ends !== game.you || m.lost) fight.letGo(m.ends); }
       else if ('glow' in m) { if (m.ms) { const had = glows.get(m.glow); glows.set(m.glow, { at: had?.at ?? now, ends: now + m.ms }); if (!had) swarm(m.glow); } else glows.delete(m.glow); }
+      else if ('hand' in m) {
+        const was = fight.hand; fight.hand = m.hand;
+        if (was !== 'none' && m.hand !== 'none') word(game.you, m.hand === 'alone' ? 'Full damage' : 'Helping', m.hand === 'alone' ? '#fff8e4' : '#f7b3c4', now);
+      }
       else if ('aid' in m) aid(m.aid, m.kind, m.ms, now);
       else if ('garden' in m) {
         for (const who of m.to) {
