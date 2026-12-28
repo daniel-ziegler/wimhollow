@@ -81,7 +81,7 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   /** It looks hurt, whatever it does. */ wince?: boolean;
   /** Whether this world has gear, where some kinds are stronger. */ gear?: boolean;
   /** When something other than a blow set it on someone. */ startledAt?: number;
-  /** Whether the "!" is over it, which nothing should hide. */ warns?: boolean;
+  /** Whether the "!" is over it, which nothing should hide. */ warns?: boolean; /** Whether its health bar shows right now. */ barred?: boolean;
 }
 /** Someone's punch. `at` is when it began, by this browser's clock. */
 export interface Swing { /** Whom your own blade came to so far, for a swing that hits one after the other (rules/features/blade-way.ts). */ met?: Set<number>; /** For how long those after the first held it, in milliseconds. */ held?: number; weapon: WeaponName; dir: number; move: number; at: number; checked: boolean; /** 1.2 is 20% quicker than the weapon usually is. */ quick: number; /** Which finale it is, see rules/features/finale.ts. */ finale?: number; /** Another one can follow it. */ flows?: boolean; /** The server has heard where the arrow goes. */ aimed?: boolean; /** The shield has left the hand. */ thrown?: boolean; /** Which way it went as it began, as the server knows it. */ told?: number; /** Of the Silver Greatsword's spin: how many turns there are, and how far the blade was around in the last picture. */ turns?: number; way?: number; /** For how many milliseconds more a dash holds it back, just before it lands. Only the first blow of a special has it. */ holds?: number }
