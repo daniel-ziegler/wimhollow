@@ -37,11 +37,11 @@ export const pocketsBack = (pockets: readonly Cell[]) => `<path d="${around(pock
 export const pluses = (room: ReadonlySet<number>, best: ReadonlySet<number>, pockets: ReadonlySet<number>) => [...room].map(k => plus([k % FIELD, Math.floor(k / FIELD)], pockets.has(k), best.has(k))).join('');
 
 const corner = (cells: readonly Cell[]) => cells.reduce((a, c) => (c[1] < a[1] || (c[1] === a[1] && c[0] > a[0]) ? c : a));
-/** An outline around what is in hand, with a tick, a cross, or a line where it fits but does nothing. */
-export function verdict(cells: readonly Cell[], is: 'fits' | 'idle' | 'no'): string {
+/** An outline around what is in hand, with a tick, a cross, or a line where it fits but does nothing. bare: without that sign. */
+export function verdict(cells: readonly Cell[], is: 'fits' | 'idle' | 'no', bare = false): string {
   const color = is === 'no' ? BAD : is === 'idle' ? '#e0a020' : '#23997f', [x, y] = corner(cells), d = around(cells, Q, 1, 15);
   return `<g class="verdict"><path d="${d}" fill="${is === 'no' ? BAD : 'none'}" fill-opacity=".22" stroke="#fff" stroke-width="9" stroke-opacity=".85"/><path d="${d}" fill="none" stroke="${color}" stroke-width="5" ${is === 'fits' ? '' : 'stroke-dasharray="11 8"'}/>`
-    + `<g transform="translate(${(x + 1) * Q - 6} ${y * Q + 6})"><circle r="14" fill="${color}" stroke="#fff" stroke-width="3"/><path d="${is === 'no' ? 'M-5 -5L5 5M5 -5L-5 5' : is === 'idle' ? 'M-6 0H6' : 'M-6.5 .5L-2 5L6.5 -4.5'}" fill="none" stroke="${is === 'idle' ? INK : '#fff'}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g></g>`;
+    + (bare ? '</g>' : `<g transform="translate(${(x + 1) * Q - 6} ${y * Q + 6})"><circle r="14" fill="${color}" stroke="#fff" stroke-width="3"/><path d="${is === 'no' ? 'M-5 -5L5 5M5 -5L-5 5' : is === 'idle' ? 'M-6 0H6' : 'M-6.5 .5L-2 5L6.5 -4.5'}" fill="none" stroke="${is === 'idle' ? INK : '#fff'}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g></g>`);
 }
 /** Where the word goes that says why not: over the piece, or below it in the top row. In parts of the field. */
 export function besideIt(cells: readonly Cell[]): { left: string; top: string; below: boolean } {

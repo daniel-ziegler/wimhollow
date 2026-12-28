@@ -23,6 +23,7 @@ import { hearSewn } from '../../sewing';
 import './patchwork.css';
 import { appears, auras, back, bridge, edgeLit, GROUND, halo, LINE, linen, MOTES, seam, veil, type Helps } from './patchwork-cloth';
 import { allOf, clothAt, clothsOf, clusterAt, framed, handleOf, inGroup, joined, placeGroup, toggled } from './patchwork-group';
+import { swapMark, swapped, swapWays, type Swap } from './patchwork-swap';
 import { besideIt, fieldBack, isFirst, pluses, pocketsBack, roomForPiece, roomForPockets, ShowsHow, verdict, wasFirst, whyNoRoom } from './patchwork-place';
 import { sumCards } from './patchwork-sum';
 import type { StartScreen } from './screen';
@@ -42,7 +43,7 @@ const ELEMENT_COLORS: Record<Kind, string> = { fire: '#ff8a3c', lightning: '#ffd
 type Held = { what: 'piece'; item: ItemId; from: number; over: boolean } | { what: 'space'; from: number } | { what: 'patch' } | Group;
 /** Several things at once, by their squares (patchwork-group.ts). at: the square that the pointer has, around which it turns. */
 interface Group { what: 'group'; cells: Cell[]; at: Cell }
-interface Try { board: Board; /** The squares it would cover. */ cells: Cell[]; ok: boolean; placed: Placed | null; /** Where a group then is. */ group?: Group }
+interface Try { board: Board; /** The squares it would cover. */ cells: Cell[]; ok: boolean; placed: Placed | null; /** Where a group then is. */ group?: Group; /** What made room for it. */ swap?: Swap }
 
 /** The page itself, for the bag. Null where there is no gear. */
 export interface BoardPage { readonly element: HTMLElement; /** Pockets that wait for a place. */ waiting(): number; show(open: boolean): void; /** You just got your needle: the first time you see the board, it is sewn on. */ begin(): void; key(code: string, again?: boolean): boolean; /** Ctrl or Cmd with this key. */ control(code: string, shift: boolean): boolean; /** Takes a patch that is being dragged out of the bag, if it can still go on. */ lift(item: ItemId, e: PointerEvent): boolean; /** Called when that number changes. */ heard: () => void }
@@ -312,8 +313,27 @@ export const patchwork: StartScreen = app => {
     const { arrows, areas, off } = work(b), sharp = (a: Shown) => a.back === 'pays' && 'push' in pieceOf(b.pieces[a.from]!.item)!.sewn!;
     return arrows.reduce((n, a) => n + (a.state !== 'on' ? 0 : sharp(a) ? -0.5 : 1), 0) + areas.reduce((n, a) => n + (zoneOf(b.pieces[a.from]!.item) ? a.feels.length : -a.feels.length), 0) - off.size;
   };
+  /** Lets what is in hand change places with what lies there: with as little as possible back in the bag, and best by the square that was grabbed. */
+  function swap(h: Held, at: Cell): Try | null {
+    if (h.what !== 'piece') return null;
+    const gone = new Set(board.pieces.flatMap((p, i) => (i !== h.from && wornIn(h.item) && wornIn(p.item) === wornIn(h.item) ? [i] : [])));
+    let found: Try | null = null, most = -Infinity;
+    for (let t = 0; t < 4; t++) for (let g = 0; g < pieceOf(h.item)!.cells.length; g++) {
+      if (t && turned) continue;
+      const way = turn + t & 3, [dx, dy] = coveredBy(pieceOf(h.item)!.cells, { x: 0, y: 0, turn: way })[g]!, placed: Placed = { item: h.item, x: at[0] - dx, y: at[1] - dy, turn: way, ...(h.over && { over: true as const }) };
+      const swaps = swapped(board, placed, h.from, gone, working);
+      if (!swaps) continue;
+      const after = settled(swaps.board), much = working(after) + (t ? 0 : 0.25) + (g === grab ? 50 : 0) - swaps.bags.length * 100;
+      if (much > most && after.pieces.length === swaps.board.pieces.length && after.spaces.length === board.spaces.length) { most = much; found = { board: after, cells: cellsOf(placed), ok: true, placed, swap: swaps }; }
+    }
+    return found;
+  }
+  /** What the swap does, in words. */
+  const swapText = ({ moves, bags }: Swap, h: Held) => { const names = (all: readonly ItemId[]) => all.map(item => ITEMS[item].name).join(' and '); return [...(moves.length ? [`${'from' in h && h.from < 0 ? 'Moves aside:' : 'Swaps with'} ${names(moves.map(m => m.from.item))}`] : []), ...(bags.length ? [`${names(bags.map(p => p.item))} ${bags.length > 1 ? 'go' : 'goes'} back to your bag`] : [])].join('. '); };
+  /** What comes of letting go there: where there is no room, it changes places with what is in the way. */
+  function best(h: Held, at: Cell): Try { const plain = fitting(h, at); return plain.ok ? plain : swap(h, at) ?? plain; }
   /** In the turn that connects the most there, unless the person turned it themselves. */
-  function best(h: Held, at: Cell): Try {
+  function fitting(h: Held, at: Cell): Try {
     const asIs = attempt(h, at, turn, grab);
     if (turned && !asIs.ok && h.what === 'piece') for (let g = 0; g < pieceOf(h.item)!.cells.length; g++) { const other = attempt(h, at, turn, g); if (other.ok) return other; }
     if (turned || (h.what === 'piece' && isEven(h.item)) || h.what === 'space' || h.what === 'group') return asIs;
@@ -450,9 +470,9 @@ export const patchwork: StartScreen = app => {
     // Where it doesn't fit, it still shows under the pointer, with a cross.
     const lies = preview && !preview.ok ? h!.what === 'group' ? h!.cells.map(([x, y]) => { let dx = x - h!.at[0], dy = y - h!.at[1]; for (let i = 0; i < turn; i++) [dx, dy] = [-dy, dx]; return [hover![0] + dx, hover![1] + dy] as const; }) : preview.cells : null;
     const no = lies ? `${h!.what === 'piece' && preview!.placed ? `<g opacity=".8">${back(h!.item, lies)}${art(preview!.placed)}${side(preview!.placed)}</g>` : ''}${verdict(lies, 'no')}` : '';
-    const yes = preview?.ok ? verdict(preview.cells, preview.placed && whyNot(shown, shown.pieces.findIndex(p => p.item === preview.placed!.item && p.x === preview.placed!.x && p.y === preview.placed!.y), does_) || h!.what === 'group' && idle(shown, does_) > idle(board) ? 'idle' : 'fits') : '';
-    whyLine.hidden = !lies || fights;
-    if (lies) { const { below, ...at } = besideIt(lies); whyLine.textContent = reasonOf(h!, lies); whyLine.classList.toggle('below', below); Object.assign(whyLine.style, at); }
+    const yes = preview?.ok ? verdict(preview.cells, preview.placed && whyNot(shown, shown.pieces.findIndex(p => p.item === preview.placed!.item && p.x === preview.placed!.x && p.y === preview.placed!.y), does_) || h!.what === 'group' && idle(shown, does_) > idle(board) ? 'idle' : 'fits', !!preview.swap) + (preview.swap ? swapWays(preview.swap) + swapMark(preview.cells) : '') : '';
+    whyLine.hidden = !(lies || preview?.swap) || fights; whyLine.classList.toggle('swaps', !!preview?.swap);
+    if (lies || preview?.swap) { const { below, ...at } = besideIt(lies ?? preview!.cells); whyLine.textContent = lies ? reasonOf(h!, lies) : swapText(preview!.swap!, h!); whyLine.classList.toggle('below', below); Object.assign(whyLine.style, at); }
     const chosen = h?.what === 'space' && h.from >= 0 ? [board.spaces[h.from]!] : h?.what === 'patch' ? coveredBy(PATCH, board.patch) : h?.what === 'group' ? h.cells : [], ring = h && h.what !== 'piece' && preview?.ok ? preview.cells : chosen, around = !ring.length ? '' : `<g class="chosen">${halo(ring).replace('class="halo"', '')}</g>`;
     grips = drag?.moving || drag?.frame && !frame.hidden || fights ? [] : clothsOf(shown).filter(c => c.length > 2 || shown.pieces.some(p => inGroup(c, p)));
     const cloths = `${onPockets ? fieldBack : ''}${grid}${spaces}${places}${pieces}<g class="over">${around}${yes}${does_.arrows.map(a => { const from = shown.pieces[a.from]!, beside = a.state === 'on' && next(a); return beside ? `<g class="seam" data-seam="${a.from} ${shown.pieces.indexOf(beside)}" transform="${over(a)}">${seam(helps(from, a.from), wornIn(from.item), wornIn(beside.item))}</g>` : ''; }).join('')}${does_.areas.map(a => areaOf(shown.pieces[a.from]!, a, shown.pieces)).join('')}${does_.arrows.map(a => arrow(a)).join('')}${shown.pieces.map((_, id) => pips(id)).join('')}${shown.pieces.map((p, id) => sunny(cellsOf(p), Object.values(does_.cores).find(c => c.placed === id)?.efficacy ?? does_.much.get(id) ?? 1)).join('')}${currents(shown.pieces, does_)}${[...does_.off.keys()].map(id => (isDry(does_, id) ? dry : stopped)(cellsOf(shown.pieces[id]!))).join('')}${no}${grips.map((c, i) => handle(c, handleOf(shown, c), i)).join('')}<g class="tells"></g></g>`, lights_ = auras(shown.pieces);
@@ -471,11 +491,11 @@ export const patchwork: StartScreen = app => {
     const loose = shown.pieces.flatMap((p, id) => { const why = whyNot(shown, id, does_); return why ? [`<b>${ITEMS[p.item].name}</b><br>${why}`] : []; });
     const line = fights ? 'You can change your patchwork 6 seconds after a fight.' : sorry ? sorry
       : preview && h!.what === 'group' ? preview.ok ? changes(before, after).join('<br>') || 'Everything keeps working as it did.' : 'There is no room for all of it here.'
-      : preview ? preview.ok ? comes() : `${reasonOf(h!, preview.cells)}.`
+      : preview ? preview.ok ? `${preview.swap ? `<b>${swapText(preview.swap, h!)}.</b><br>` : ''}${comes()}` : `${reasonOf(h!, preview.cells)}.`
       : praise ? praise
       : h?.what === 'group' && moving && !preview ? 'Let go here, and it all goes back to where it was.'
       : h?.what === 'group' ? `<b>${picked(h)} picked.</b> ${touch ? 'Drag to move them together. Tap others to add them.' : 'Drag to move them together. R turns them, Shift-click adds more.'}`
-      : h && room && !room.size ? h.what === 'piece' && !pieceOf(h.item)!.free ? `There is no room for the ${ITEMS[h.item].name}. ${fresh ? 'Put a new pocket on first.' : 'Take another patch off first.'}` : 'There is no room for it.'
+      : h && room && !room.size ? h.what === 'piece' && !pieceOf(h.item)!.free ? `There is no room for the ${ITEMS[h.item].name}. ${fresh ? 'Put a new pocket on first, or drop it on another patch to swap.' : 'Drop it on another patch to swap the two.'}` : 'There is no room for it.'
       : h?.what === 'piece' && h.from < 0 && first ? 'Put it on a square with a plus.'
       : h ? h.what === 'piece' ? touch ? underlined(chosenText(h.item, h.from)) : `The ${ITEMS[h.item].name} goes on squares with a plus. ${isEven(h.item) ? '' : `The scroll wheel or R turns it${pieceOf(h.item)!.over ? ', and ' : '.'}`}${pieceOf(h.item)!.over ? 'F turns it over.' : ''}` : `The ${h.what === 'patch' ? 'pockets go' : 'pocket goes'} on squares with a plus.`
       : first ? `<b>Drag the ${ITEMS[first.item].name} into a white pocket.</b>`
@@ -497,10 +517,11 @@ export const patchwork: StartScreen = app => {
     light();
 
     const chosenItem = h?.what === 'piece' && h.from < 0 ? h.item : null, newPocket = h?.what === 'space' && h.from < 0;
+    const bagged = new Set(preview?.swap?.bags.map(p => p.item));
     const buttons = `${fresh ? `<button type="button" class="new ${newPocket ? 'on' : ''} ${first ? 'later' : ''}" data-new aria-label="New pocket"><svg viewBox="-36 -36 136 136" aria-hidden="true">${linen([[0, 0]])}</svg><span>New pocket</span>${fresh > 1 ? `<b class="count">${fresh}</b>` : ''}</button>` : ''}${owned().map(({ item, n, on, left }) => {
       const { name } = ITEMS[item], free = `${n - on} of ${n} free`, note = `${free}.${on ? ` ${n === 1 ? 'It is' : on === n ? 'All are' : on === 1 ? '1 is' : `${on} are`} on your patchwork.` : ''}${left > 0 || on === n ? '' : ` Only ${mostOf(item) === 1 ? 'one' : mostOf(item)} of these can be on it.`}`, inside = `${alone(item, turns.get(item), overs.has(item))}<span>${name}</span><b class="count">${n - on}/${n}</b>`;
-      return left > 0 ? `<button type="button" class="${chosenItem === item ? 'on' : ''} ${first?.item === item && !h ? 'first' : ''}" data-spare="${item}" aria-label="${name}, ${free}" ${touch ? '' : `data-tip="${item}" data-note="${note}"`}>${inside}</button>`
-        : `<button type="button" class="used" data-used="${item}" aria-disabled="true" aria-label="${name}, ${free}" data-tip="${item}" data-note="${note}">${inside}</button>`;
+      return left > 0 ? `<button type="button" class="${chosenItem === item ? 'on' : ''} ${bagged.has(item) ? 'gets' : ''} ${first?.item === item && !h ? 'first' : ''}" data-spare="${item}" aria-label="${name}, ${free}" ${touch ? '' : `data-tip="${item}" data-note="${note}"`}>${inside}</button>`
+        : `<button type="button" class="used ${bagged.has(item) ? 'gets' : ''}" data-used="${item}" aria-disabled="true" aria-label="${name}, ${free}" data-tip="${item}" data-note="${note}">${inside}</button>`;
     }).join('')}`, more = extra();
     const html = `${buttons || '<p>Every piece you can use is on the patchwork.</p>'}${more.length ? `<p class="extra"><b>Only one of each fits.</b> Still in your bag: ${more.length > 2 ? `${more.reduce((sum, { n }) => sum + n, 0)} more patches` : more.map(({ item, n }) => `${n} × ${ITEMS[item].name}`).join(', ')}.</p>` : ''}`;
     if (html !== drawnTray) { const at = [tray.scrollLeft, tray.scrollTop] as const; tray.innerHTML = drawnTray = html; [tray.scrollLeft, tray.scrollTop] = at; }
@@ -755,7 +776,7 @@ export const patchwork: StartScreen = app => {
       // A tap: first on what to move, then on where it goes. Another piece that is in the way is chosen instead.
       // On some test links, gear beside the board goes on with one click.
       if (click?.what === 'piece' && click.from < 0 && wornIn(click.item) && pageWears({ item: click.item })) { take(null); draw(); return; }
-      const tried = held && at && !fights && !again && !(click?.what === 'piece' && click.from >= 0) ? best(held, at) : null;
+      const tried = held && at && !fights && !again && !(click?.what === 'piece' && click.from >= 0 && !(held.what === 'piece' && held.from < 0)) ? best(held, at) : null;
       if (tried?.ok) put(tried, touch);
       // A wrong square says why, and what was taken from the list stays in hand.
       else if (tried && held && held.what !== 'group' && 'from' in held && held.from < 0 && !(click && 'from' in click && click.from < 0)) { refuse(held, `${reasonOf(held, tried.cells)}.`); return; }

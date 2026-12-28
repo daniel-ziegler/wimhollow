@@ -145,6 +145,8 @@
 .patchwork.holds .tray button:not(.on) { opacity: .5; }
 .patchwork .why-not { position: absolute; z-index: 3; translate: -50% -100%; width: max-content; max-width: 12rem; padding: .3rem .7rem .35rem; border: 2px solid var(--ink); border-radius: .8rem; background: #fff3da; color: #a3241b; font: 800 .95rem/1.15 Nunito, ui-rounded, system-ui, sans-serif; text-align: center; pointer-events: none; }
 .patchwork .why-not.below { translate: -50% 0; }
+.patchwork .why-not.swaps { color: #14604f; }
+#hud #bag .patchwork .tray .gets { outline: 4px solid #6fe3ce; outline-offset: -2px; opacity: 1; }
 .patchwork .why-not[hidden] { display: none; }
 /* The very first patch: its button breathes, and a hand shows where it goes. */
 .patchwork { position: relative; }
