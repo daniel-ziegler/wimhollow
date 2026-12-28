@@ -342,7 +342,7 @@ export class View {
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
     if (this.known !== hasGround()) { this.known = hasGround(); this.things.stale = true; }
     if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land.things.values(), rattle, me ? me.shown : null, this.axes.down, elapsedMs); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
-    if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height);
+    if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height, (x, z) => this.near(x, z, 2, me?.shown));
     this.people.group.visible = !this.look?.alone;
     lap('people and things');
     this.movePins();

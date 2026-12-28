@@ -150,7 +150,7 @@ export const crafting: StartScreen = app => {
     hud.classList.toggle('with-windows', at !== null && windowed());
     if (at !== null) pane.place();
     // Nothing behind the workbench can be reached with the Tab key.
-    for (const other of hud.children) if (other !== bench && other.id !== 'tip') (other as HTMLElement).inert = at !== null && !(windowed() && ['hotbar', 'worn', 'satchel'].includes(other.id));
+    for (const other of hud.children) if (other !== bench && other.id !== 'tip' && other.id !== 'write-note') (other as HTMLElement).inert = at !== null && !(windowed() && ['hotbar', 'worn', 'satchel'].includes(other.id));
     if (at === null) { (document.activeElement as HTMLElement | null)?.blur(); return; }
     draw();
     // At the top, unless what is chosen would be out of sight.

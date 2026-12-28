@@ -19,9 +19,15 @@ import { SPIRIT } from '../../rules/spirit';
 import { TAG_NAMES } from './tags';
 
 export const BUTTONS: Record<WearSlot, string> = { weapon: 'left click', offhand: 'right click', boots: 'Space', pendant: 'Shift' };
-const ABILITY: { readonly [I in ItemId]?: string } = { bloom_staff: 'Heal', acorn_maul: 'Stamp', bellringer: 'Ring', cloud_staff: 'Wave', ramhorn_bow: 'Shoot', edelweiss_spear: 'Stab', acorn_shield: 'Shield', silver_shield: 'Shield', silver_knives: 'Knife', willow_bow: 'Shoot', leather_boots: 'Dash', clover_boots: 'Dash', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Heal', yellow_pendant: RELEASES.yellow.name, blue_pendant: RELEASES.blue.name };
+/** Spells and throws have a name of their own. */
+const CASTS: { readonly [I in ItemId]?: string } = { silver_knives: 'Knife', fire_pendant: 'Fireball', lightning_pendant: 'Lightning', life_pendant: 'Heal' };
+/** What the numbers beside it are of. For a main hand these are the hits of its Combo, whatever it looks like: the Wooden Staff hurts enemies with every hit, and heals only with Life. */
+function moveOf(item: ItemId): string {
+  const slot = wornIn(item), energy = energyIn(item);
+  return slot === 'weapon' ? 'Combo' : slot === 'boots' ? 'Dash' : energy ? RELEASES[energy].name : isShield(item) ? 'Block' : CASTS[item] ?? ITEMS[item].name;
+}
 /** "Dash (Space)". On a phone there are no keys. */
-export const abilityOf = (item: ItemId) => `${ABILITY[item] ?? 'Swing'}${matchMedia('(pointer: coarse)').matches ? '' : ` (${BUTTONS[wornIn(item)!]})`}`;
+export const abilityOf = (item: ItemId) => `${moveOf(item)}${matchMedia('(pointer: coarse)').matches ? '' : ` (${BUTTONS[wornIn(item)!]})`}`;
 
 /** One thing to know. sort: what is compared before and after. word: comes after the value. */
 export interface Fact { sort: string; value: string; word: string; /** It isn't as the piece is by itself. */ changed: boolean; /** What it is by itself, if it can be compared, and whether it got worse. */ was?: string; worse?: boolean }
@@ -54,7 +60,7 @@ function factsOf(piece: SlotBuild): Fact[] {
   return facts;
 }
 
-export const NAMES: Readonly<Record<string, string>> = { health: 'Your health', armor: 'Armor', damage: 'Damage', jumps: 'Lightning jumps', healing: 'Healing', wait: 'Cooldown', speed: 'Speed', range: 'Range', efficacy: 'Efficacy', grudge: 'Grudge', steals: 'Life Steal', crits: 'Critical Hits', finales: 'Extra finishers', opens: 'Hit out of a dash', mirrors: 'Ghost beside you', energy: 'Energy', gains: 'Each second in a fight', bleeds: 'Health for energy', brims: `With ${part(ENERGY_PATCHES.plenty)} energy`, drinks: 'Dash through an enemy', finishes: `Below ${part(KEEN.low)} health` };
+export const NAMES: Readonly<Record<string, string>> = { health: 'Your health', armor: 'Armor', damage: 'Damage', jumps: 'Lightning jumps', healing: 'Healing', wait: 'Cooldown', speed: 'Speed', range: 'Range', efficacy: 'Efficacy', grudge: 'Grudge', steals: 'Life Steal', crits: 'Critical Hits', finales: 'Extra Finishers', opens: 'First hit after a dash', mirrors: 'Ghost beside you', energy: 'Energy', gains: 'Energy per second', bleeds: 'Health for energy', brims: `With ${part(ENERGY_PATCHES.plenty)} energy`, drinks: 'Dash through an enemy', finishes: `Below ${part(KEEN.low)} health` };
 /** The numbers of a worn piece, from what it has by itself to what it has now. */
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort]}</dt><dd>${f.changed ? `${f.was ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');
 /** One patch on one piece. from, to: their places in board.pieces. effects: what it does there, as data. text: that in plain words, with the name of the piece. bare: as HTML, without the name. */

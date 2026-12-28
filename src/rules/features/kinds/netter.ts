@@ -1,0 +1,66 @@
+// The Snare imp: a cousin of the thistle imp that never comes close. It whirls a net of vines over its head and throws it at people, see nets.ts,
+// so that the others get them. Whoever walks up to it makes it run, and it soon runs out of breath.
+import { castNet, mayNet, NET } from '../nets';
+import type { Kind } from './kind';
+
+/** Distances are in tiles, times in milliseconds. */
+export const SNARE = {
+  hp: 22, speed: 3,
+  /** It keeps between these two from whoever it goes for, and throws from there. */
+  near: 3.4, far: 7.5,
+  /** It whirls its net this long before it throws, and stands there for `rests` after that. */
+  wind: 900, rests: 900,
+  /** From one of its throws to the next. */
+  again: 7000,
+  /** It runs from people for this long at most, and then has to catch its breath for `breath`. */
+  runs: 1300, breath: 1500,
+};
+/** How long its arm takes, once the net is out of its hands. */
+const THROWS = 300;
+
+export const NETTER: Kind = Object.defineProperties({
+  one: 'Snare imp', many: 'Snare imps', some: 'A Snare imp',
+  hp: 22, radius: 0.36, target: 0.6, speed: 3, stroll: 1, sight: 0, lose: 11, roam: 11.5, sprout: 750,
+  // `pounce` is the throw. It never jumps or bites.
+  range: 7.5, wind: 900, lock: 200, pounce: THROWS, leap: 0, tired: 900, bite: 0, damage: 0,
+  // Once it is mad, it runs, and no hit stops it.
+  hurt: 520, dead: 700, temper: 3, madPush: 4, killPush: 7, strikesBack: 'chase', together: 1, tufts: true,
+  // Only where a camp or the combat lab calls it.
+  forest: null,
+  think(imp, { adventure, t, who, set, slow, turn, go, to, far, may, sees, blow, reach, haste }) {
+    const { memory } = imp, { now, land } = adventure;
+    switch (imp.state) {
+      case 'chase': {
+        if (!who) return false;
+        const gap = far(who);
+        // Away from whoever is close. `ran`: how long it has been running, which it forgets while it stands.
+        if (gap < SNARE.near) {
+          memory.ran = (memory.ran ?? 0) + 50;
+          if (memory.ran >= SNARE.runs) { memory.ran = 0; memory.rest = SNARE.breath; set('tired'); return true; }
+          const away = to(who) + Math.PI, clear = (a: number) => [0.6, 1.2, 1.8].every(d => land.isFree(imp.x + Math.sin(a) * d, imp.z + Math.cos(a) * d));
+          const way = [0, 0.5, -0.5, 1, -1, 1.5, -1.5].map(a => away + a).find(clear) ?? away;
+          turn(way, 14); go(SNARE.speed, way);
+          return true;
+        }
+        memory.ran = Math.max(0, (memory.ran ?? 0) - 25);
+        if (gap > SNARE.far || !sees(who)) return false;
+        turn(to(who), 8); slow(10);
+        if (t > 300 && now >= (memory.ready ?? 0) && may(who) && mayNet(adventure, who)) { imp.dir = to(who); set('wind'); }
+        return true;
+      }
+      case 'wind':
+        slow(12);
+        // They got away, or another one was quicker.
+        if (!who || far(who) > SNARE.far + 2 || !mayNet(adventure, who)) { set('chase'); return true; }
+        turn(to(who), 12); imp.dir = to(who);
+        if (t < SNARE.wind) return true;
+        memory.ready = now + SNARE.again / haste; memory.rest = SNARE.rests;
+        castNet(adventure, imp, who, blow(NET.damage), reach);
+        set('pounce');
+        return true;
+      case 'pounce': slow(12); if (t >= THROWS) set('tired'); return true;
+      case 'tired': slow(9); if (t >= (memory.rest ?? SNARE.rests)) set('chase'); return true;
+      default: return false;
+    }
+  },
+} satisfies Kind, { hp: { get: () => SNARE.hp, enumerable: true }, wind: { get: () => SNARE.wind, enumerable: true }, speed: { get: () => SNARE.speed, enumerable: true } });

@@ -4,12 +4,12 @@ import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { wornBy } from '../src/rules/features/gear';
 import { boardOf } from '../src/rules/features/patchwork';
 import { beginStage, STAGES, upTo } from '../src/rules/features/stages';
-import { LANDS, WORLDS } from '../src/rules/lands';
+import { LANDS } from '../src/rules/lands';
 import { seeded } from '../src/rules/map';
 import { World } from '../src/rules/world';
 
 it('begins at a stage with all of its things', () => {
-  const map = LANDS[WORLDS.wide]();
+  const map = LANDS['intro-4']();
   // Those that change the patches, and the last, which has the most. All of them would take a minute.
   for (const { id } of STAGES.filter((stage, i) => stage.sewn || i === STAGES.length - 1)) {
     let now = 1e12;

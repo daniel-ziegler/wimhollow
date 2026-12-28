@@ -59,6 +59,8 @@ const HAND = { clear: 0.13, turned: 1.4, lasts: 1200, wide: 1.2, near: 1.7, on: 
 const TURNS = 450;
 /** How soon you face them, in 1/seconds: the higher, the sooner. It takes as long as the weapon is drawn back, so that you face them as the blow lands. Never slower than from, nor faster than to. */
 export const TURNING = { from: 8.5, to: 19 } as const;
+/** How people turn around for an attack the other way, above all out of a dash: from the click on, head first, and the same way around as the blow goes. on: off only to compare it with the way from before. */
+export const PIVOT = { on: true };
 /** An attack stops this far from an enemy's edge, in tiles. */
 const APART = 0.55;
 /** How fast people walk while they charge a staff or the spear, and while the spear carries them on. */
@@ -817,6 +819,8 @@ export class Fight {
   steer(now: number, at: { x: number; z: number } | null, hand: { x: number; y: number } | null, pressing: boolean): { aim: number } | null {
     const { you } = this.game, kin = kinOf(this.weapon), swing = this.swings.get(you), busy = this.busy(you, now);
     this.turns = false;
+    // Whoever attacks out of a dash turns to them from the click on, while the dash still carries them the other way.
+    if (PIVOT.on && dashOf(this.game).active && this.wish !== null && kin !== 'bloom_staff' && kin !== 'willow_bow' && !this.isDown && !this.charging.has(you) && !this.flurry && !this.isAway(you)) { this.turns = true; this.looks.set(you, this.aimFor(now, at, hand, 0).dir); return null; }
     if (kin === 'bloom_staff' || kin === 'willow_bow' || this.isDown || this.charging.has(you) || dashOf(this.game).active || !(pressing || busy || now - this.pressedAt < TURNS)) return null;
     const { contact } = swing ? this.moveOf(swing) : { contact: 0 }, ms = swing ? now - swing.at : 0;
     // A special goes where it was aimed, and so does a blow that is on its way.

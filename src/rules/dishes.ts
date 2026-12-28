@@ -1,5 +1,4 @@
 // What people can cook, in worlds with gear: what goes in the pot, which mixes of three work, and what each dish is for. How cooking runs is in features/cooking.ts.
-import { foodSays, isFood } from './food';
 import { DISH_ITEMS } from './gear-items';
 
 export type DishId = keyof typeof DISH_ITEMS;
@@ -43,9 +42,6 @@ export const DISHES: Readonly<Record<DishId, Dish>> = {
   silk_soup: { mix: ['bellsquash', 'bellsquash', 'starberry'], idea: '1 more heart.', page: 'seamantis' },
   cloud_pudding: { mix: ['cloudberry', 'cloudberry', 'starberry'], idea: 'A quicker dash.', page: 'bellwether' },
 };
-
-/** What it does, in words. ideas: also what it doesn't do yet. */
-export const dishSays = (id: DishId, ideas = false) => [isFood(id) && foodSays(id), ideas && DISHES[id].idea && `Planned: ${DISHES[id].idea}`].filter(Boolean).join(' ');
 
 /** The same mix always reads the same, whatever went in first. */
 export const mixKey = (mix: readonly Ingredient[]) => [...mix].sort().join();

@@ -2,32 +2,35 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // First, because it and elementals.ts need each other.
 import { isPatch, TAG_IDS, type Element } from '../src/rules/patchwork';
-import type { Does, Effect } from '../src/client/ui/effect';
+import { linesOf, plainOf, type Does, type Effect } from '../src/client/ui/effect';
+import { itemEffects, rightEffects, shiftOf } from '../src/client/ui/item-effects';
 import { patchEffects, stateEffects, tagEffects } from '../src/client/ui/effects';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
-import { spawnFoe } from '../src/rules/features/combat';
+import { isWeapon, spawnFoe, WEAPONS, type Weapon } from '../src/rules/features/combat';
 import { soak, stacksOn } from '../src/rules/features/stacks';
-import { ITEMS, type ItemId } from '../src/rules/items';
+import { isShield, ITEMS, type ItemId } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
 import { SPIRIT } from '../src/rules/spirit';
 import { World } from '../src/rules/world';
 
 const valley = LANDS['valley-1'](), OPEN: WorldMap = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] }, { x, z } = OPEN.spawn;
+const ALL = Object.keys(ITEMS) as ItemId[];
 const STATES: readonly Element[] = ['fire', 'lightning', 'life', 'wind', 'shadow', 'radiance'];
 let was = false;
 beforeAll(() => { was = SPIRIT.on; SPIRIT.on = true; });
 afterAll(() => { SPIRIT.on = was; });
 
-function fight() {
+function fight(wears: readonly ItemId[] = []) {
   let now = 1e12;
   const world = new World(OPEN), skip = () => {};
   const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: () => 0.5, cleared: skip, tell: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip } }, true, true);
   const ada = world.join('Ada', 0, { x, z, facing: 0 }); adventure.joined(ada);
+  for (const item of wears) adventure.give(ada, { [item]: 1 });
   const foe = spawnFoe(adventure, 'cub', x, z + 1)!; foe.hp = 100_000;
-  const run = (ms: number) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; foe.state = 'hurt'; world.step(STEP_MS); adventure.step(); } };
-  return { run, foe, hit: (e: Element, damage = 10) => soak(adventure, ada, [e], [{ who: foe, damage }]), on: (e: Element) => stacksOn(adventure, foe, e) };
+  const run = (ms: number, each = () => {}) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; each(); foe.state = 'hurt'; world.step(STEP_MS); adventure.step(); } };
+  return { run, foe, ada, adventure, hit: (e: Element, damage = 10) => soak(adventure, ada, [e], [{ who: foe, damage }]), on: (e: Element) => stacksOn(adventure, foe, e) };
 }
 const says = <K extends Does['k']>(all: readonly Effect[], k: K) => all.map(e => e.does).find((d): d is Extract<Does, { k: K }> => d.k === k)!;
 
@@ -52,6 +55,22 @@ describe('what a tooltip says about stacks is what happens', () => {
   });
 });
 
+describe('a right click deals what its tooltip says', () => {
+  for (const item of ALL) {
+    if (!isWeapon(item) || isShield(item) || !rightEffects(item).length) continue;
+    it(item, () => {
+      // Tapped, and next to the enemy, so what is only for held ones and for others further away doesn't count.
+      const own = rightEffects(item).filter(e => !e.with && (!e.when || e.when === 'tap') && e.to !== 'others'), says = own.flatMap(({ does, times = 1 }) => (does.k === 'blows' ? does.each : does.k === 'damage' ? Array.from({ length: times }, () => does.much!) : does.k === 'back' ? [(WEAPONS[item] as Weapon).special!.damage * does.part] : []));
+      const f = fight([item, 'blue_pendant']), took: number[] = [];
+      f.run(30_000);
+      let had = f.foe.hp;
+      f.adventure.receive(f.ada, { t: 'ask', feature: 'abilities', ask: { press: 'offhand', dir: 0, x, z: z + 1.5 } } as never);
+      f.run(4000, () => { if (f.foe.hp !== had) took.push(had - f.foe.hp); had = f.foe.hp; f.foe.x = x; f.foe.z = z + 1.5; });
+      expect(took.map(Math.round)).toEqual(says.map(Math.round));
+    });
+  }
+});
+
 /** Every string in an effect is a word of the generator, never a sentence. */
 const texts = (what: unknown): string[] => (typeof what === 'string' ? [what] : what && typeof what === 'object' ? Object.values(what).flatMap(texts) : []);
 it('effects have no text of their own', () => {
@@ -60,4 +79,19 @@ it('effects have no text of their own', () => {
 });
 it('every patch says what it does', () => {
   expect((Object.keys(ITEMS) as ItemId[]).filter(item => isPatch(item) && !patchEffects(item).length)).toEqual([]);
+});
+
+describe('every item', () => {
+  it('has data for its tooltip', () => {
+    // Leather Boots only dash, which their numbers say.
+    expect(ALL.filter(item => item !== 'leather_boots' && !itemEffects(item).length && !shiftOf(item))).toEqual([]);
+  });
+  it('has no text of its own', () => {
+    // Names of things and places are no sentences.
+    const named = (all: readonly Effect[]) => all.map(e => (e.does.k === 'source' || e.does.k === 'use' ? { ...e, does: e.does.k } : e));
+    expect(texts(ALL.flatMap(item => [...named(itemEffects(item)), ...named(rightEffects(item, undefined, 'all'))])).filter(t => /\s/.test(t))).toEqual([]);
+  });
+  it('makes lines without a hole', () => {
+    expect(ALL.flatMap(item => linesOf([...itemEffects(item), ...rightEffects(item, undefined, 'all')]).map(l => `${item}: ${plainOf(l.html)}`)).filter(line => /NaN|undefined|null|Infinity| {2}/.test(line))).toEqual([]);
+  });
 });
