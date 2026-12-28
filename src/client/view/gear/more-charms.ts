@@ -35,6 +35,10 @@ export const stagBeetle = () => {
 export const luckyPenny = () => one(
   disc(0.21, 0.05, [0x9a5530, 0xd98a3d, 0xffc27a], [0, 0.22, 0]), disc(0.165, 0.02, [0xb8743c, 0xf2b45c, 0xffdf9a], [0, 0.22, 0.03]), round(new THREE.TorusGeometry(0.195, 0.016, 8, 36), GOLD, [0, 0.22, 0.026]),
   ...[45, 135, 225, 315].map(a => { const t = a / 360 * TAU; return round(ball(12, 8), TONES.leaf, [Math.sin(t) * 0.042, 0.275 + Math.cos(t) * 0.042, 0.045], O, [0.036, 0.036, 0.012]); }), ...flat(0, 0.17, 0.042, 0.055, 0.04), charmRing(0.46, 0, 0, 0.045));
+export const spinningTop = () => one(
+  round(new THREE.LatheGeometry([[0.002, 0], [0.03, 0.04], [0.2, 0.2], [0.215, 0.25], [0.16, 0.31], [0.05, 0.35], [0.032, 0.37], [0.032, 0.46], [0.002, 0.47]].map(([x, y]) => new THREE.Vector2(x, y)), 28), RED, [0, 0, 0]),
+  round(new THREE.TorusGeometry(0.205, 0.022, 8, 36).rotateX(Math.PI / 2), GOLD, [0, 0.225, 0]), round(new THREE.TorusGeometry(0.13, 0.014, 8, 30).rotateX(Math.PI / 2), CREAM, [0, 0.13, 0]), round(ball(14, 10), GOLD, [0, 0.47, 0], O, 0.045),
+  ...flat(0, 0.265, 0.198, 0.06, 0.04), charmRing(0.55, 0, 0, 0.045));
 export const dragonfly = () => {
   const head: Egg = { at: [0, 0.36, 0.02], size: [0.1, 0.09, 0.085] };
   return one(round(tube([[0, 0.31, 0], [0, 0.15, 0], [0, 0.01, 0]], t => 0.045 - 0.022 * t, 14, 12), TEAL), ...[0.23, 0.16, 0.09].map(y => round(new THREE.TorusGeometry(0.036, 0.006, 6, 18).rotateX(Math.PI / 2), CREAM, [0, y, 0])), round(ball(20, 14), [0x2f8f96, 0x68cbcd, 0xb9f0e6], head.at, O, head.size), ...face(head, 0.05, 0.005, 0.044),

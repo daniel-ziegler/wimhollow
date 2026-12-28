@@ -8,6 +8,7 @@ import { Dens } from './dens';
 import { buildOf, type SlotBuild } from './build';
 import { dropsFor } from './drops';
 import type { Feature } from './feature';
+import { FINALE, finalePower, finaleReach, nextFinale, whirlOf } from './finale';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { GRUDGE, grudgesOf, type Mind } from './grudges';
@@ -49,7 +50,7 @@ export interface Weapon {
   /** The combo, one after another. time: until the next can begin. contact: when it lands. stagger: how far it brings a foe with a stagger bar toward falling. Imps have none. push: about 6.5 for each tile.
    * reach and arc: instead of the weapon's own. charges: the hit is decided when it lands and not when it begins, because so much can happen before.
    * pull: how far the weight of the swing takes you along, in tiles, or less when an enemy is close. When and which way is in swing-pull.ts. steps: it is a blow of a dash, which begins at once. line and ahead: instead of the weapon's own, and 0 for none. behind: for a `flurry`, everyone they ran past during this blow is hit too, and so many tiles further back. */
-  moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; pull: number; reach?: number; arc?: number; line?: number; ahead?: number; behind?: number; steps?: boolean; charges?: boolean; /** It takes the same time however quick the weapon is. */ steady?: boolean; /** The weapon leaves the hand as this lands, see HURLS. */ throws?: boolean }[];
+  moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; pull: number; reach?: number; arc?: number; line?: number; ahead?: number; behind?: number; steps?: boolean; charges?: boolean; /** It takes the same time however quick the weapon is. */ steady?: boolean; /** The weapon leaves the hand as this lands, see HURLS. */ throws?: boolean; /** Which finale it is, see finale.ts. */ finale?: number }[];
   /** What the right mouse button does with a weapon that takes both hands. It isn't part of the combo, and counts as the move after its last. */
   special?: Weapon['moves'][number];
   /** More blows of the special, one right after another, see `flurry`. They count as the moves after it. */
@@ -172,7 +173,10 @@ export function kinOf(name: string): string { return (KIN as Record<string, stri
 export const ETHEREAL = { damage: 0.2, heals: 0.4, wide: 0.4 } as const;
 export type WeaponName = keyof typeof WEAPONS;
 /** One move of a weapon. The one after its combo is its special, and then come the other blows of that. */
-export const moveIn = (name: WeaponName, move: number): Weapon['moves'][number] => { const { moves, special, then }: Weapon = WEAPONS[name]; return moves[move] ?? then?.[move - moves.length - 1] ?? special ?? moves[0]!; };
+export const moveIn = (name: WeaponName, move: number, finale = 0): Weapon['moves'][number] => {
+  const { moves, special, then }: Weapon = WEAPONS[name], own = moves[move] ?? then?.[move - moves.length - 1] ?? special ?? moves[0]!, whirl = finale ? whirlOf(name) : 0;
+  return finale ? { ...own, finale, contact: own.contact + whirl, time: own.time + whirl + (whirl && FINALE.rest), push: own.push * FINALE.push, stagger: own.stagger * FINALE.push, charges: true } : own;
+};
 /** What someone fights with. */
 export const isWeapon = (name: unknown): name is WeaponName => typeof name === 'string' && Object.hasOwn(WEAPONS, name) && (name === 'fists' || wearOf(name as ItemId) === 'weapon');
 export const weaponOf = ({ weapon }: Worn): WeaponName => (isWeapon(weapon) ? weapon : 'fists');
@@ -218,6 +222,8 @@ interface Hero {
   health: number; most: number; safeUntil: number; downUntil: number; healAt: number; mendAt: number;
   /** The combo: which move was last, when the next may start and when the last one started. */
   move: number; free: number;
+  /** Which finale the last move was, 0 for none, and how many their board gives. */
+  finale: number; finales: number;
   /** When the first move may start again, see `pause`. */
   again: number;
   /** Which way they last punched, and where. They look there until they walk on, or with a mouse until the blow is over. */
@@ -296,7 +302,7 @@ class Fight {
   hero(player: Player): Hero {
     const key = this.adventure.key(player);
     let hero = this.heroes.get(key);
-    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, mendAt: this.adventure.now + HERO.mend, move: -1, free: 0, again: 0, dashes: player.dashes, ahead: false, leaps: 0, answers: 0, bites: [], alone: false, weapon: 'fists', quick: 1, big: 1, cut: false, flurry: [], began: { x: 0, z: 0 }, blow: null, look: null });
+    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, mendAt: this.adventure.now + HERO.mend, move: -1, finale: 0, finales: 0, free: 0, again: 0, dashes: player.dashes, ahead: false, leaps: 0, answers: 0, bites: [], alone: false, weapon: 'fists', quick: 1, big: 1, cut: false, flurry: [], began: { x: 0, z: 0 }, blow: null, look: null });
     return hero;
   }
   /** The most health someone has of their own. It is saved. */
@@ -326,15 +332,15 @@ class Fight {
 
   joined(player: Player) {
     const hero = this.hero(player);
-    hero.alone = false; hero.bites = []; hero.weapon = 'fists'; hero.quick = hero.big = 1; hero.blow = null; hero.flurry = [];
+    hero.alone = false; hero.bites = []; hero.weapon = 'fists'; hero.quick = hero.big = 1; hero.finales = 0; hero.blow = null; hero.flurry = [];
     for (const other of this.adventure.players.values()) if (other !== player && this.hero(other).weapon !== 'fists') this.arm(other, player);
     this.tell(player);
   }
 
   /** Tells what someone fights with, and what their board makes of it. */
   private arm(who: Player, to?: Player) {
-    const { weapon, quick, big } = this.hero(who);
-    this.adventure.news('combat', { armed: who.id, weapon, ...(this.adventure.gear && { quick, big }) }, to);
+    const { weapon, quick, big, finales } = this.hero(who);
+    this.adventure.news('combat', { armed: who.id, weapon, ...(this.adventure.gear && { quick, big, ...(finales && { finales }) }) }, to);
   }
 
   step() {
@@ -349,8 +355,8 @@ class Fight {
 
   private look(player: Player) {
     const { adventure } = this, { now } = adventure, hero = this.hero(player), weapon = weaponOf(wornBy(adventure, player));
-    const { quicker = 1, bigger = 1 } = adventure.gear ? buildOf(adventure, player).slots.weapon ?? {} : {};
-    if (weapon !== hero.weapon || quicker !== hero.quick || bigger !== hero.big) { hero.weapon = weapon; hero.quick = quicker; hero.big = bigger; this.arm(player); }
+    const { quicker = 1, bigger = 1, finales = 0 } = adventure.gear ? buildOf(adventure, player).slots.weapon ?? {} : {};
+    if (weapon !== hero.weapon || quicker !== hero.quick || bigger !== hero.big || finales !== hero.finales) { hero.weapon = weapon; hero.finales = finales; hero.quick = quicker; hero.big = bigger; this.arm(player); }
     this.measure(player);
     if (hero.look && now < hero.free) { hero.look.x = player.x; hero.look.z = player.z; }
     if (hero.downUntil) {
@@ -461,17 +467,18 @@ class Fight {
     if (hero.downUntil || now < hero.free - 120 || lacksQuiver(wornBy(adventure, player)) || EMPTY_HANDED.has(player) || (isAway(adventure, player) && !CATCHES.now(adventure, player))) return;
     // Out of the block it goes at once, and after a clean one straight to the last blow.
     const slot = shieldSlot(wornBy(adventure, player)), raised = isRaised(adventure, player), answer = answers && slot === 'weapon' && now < hero.answers;
-    const next = answer ? weapon.moves.length - 1 : !(first && weapon.hurry) && now <= hero.free + HERO.chain ? (hero.move + 1) % weapon.moves.length : 0;
-    if (!next && now < hero.again - 120) return;
+    const goesOn = !answer && !(first && weapon.hurry) && now <= hero.free + HERO.chain, finale = goesOn ? nextFinale(hero.move === weapon.moves.length - 1, hero.finale, hero.finales) : 0;
+    const next = answer ? weapon.moves.length - 1 : finale ? hero.move : goesOn ? (hero.move + 1) % weapon.moves.length : 0;
+    if (!next && !finale && now < hero.again - 120) return;
     if (answer) hero.answers = 0;
     const guards = !raised ? 1 : slot !== 'weapon' ? GUARD.swings : answer || now > hero.free + GUARD.calm - 100 ? GUARD.out : 1;
-    hero.move = next;
-    const move = weapon.moves[next]!, quick = hero.quick * guards * (out ? FROM_DASH.quick : 1), begins = Math.max(now, hero.free, next ? 0 : hero.again);
+    hero.move = next; hero.finale = finale;
+    const move = moveIn(name, next, finale), quick = hero.quick * guards * (out ? FROM_DASH.quick : 1), begins = Math.max(now, hero.free, next || finale ? 0 : hero.again);
     hero.leaps = 0;
     hero.free = begins + move.time / quick; hero.again = begins + Math.max(move.time, weapon.pause ?? 0) / quick; hero.cut = false;
     hero.look = { dir, x: player.x, z: player.z };
     hero.healAt = Math.max(hero.healAt, now + HERO.rest);
-    adventure.news('combat', { swing: player.id, dir: round(dir), move: hero.move, weapon: name, ...(quick !== 1 && { quick: round(quick) }) });
+    adventure.news('combat', { swing: player.id, dir: round(dir), move: hero.move, weapon: name, ...(quick !== 1 && { quick: round(quick) }), ...(finale && { finale }) });
     const cast = CASTS[name];
     if (cast) cast(adventure, player, at, quick, dir, hero.move);
     else {
@@ -538,19 +545,19 @@ class Fight {
 
   /** Hits whatever is in reach. seen: the moment that the player saw as they did it. */
   private strike(player: Player, dir: number, seen: number, weapon: Weapon, move: Weapon['moves'][number], from: { x: number; z: number } = player) {
-    const { adventure } = this, { now } = adventure, long = (move.reach ?? weapon.reach) * this.hero(player).big, arc = move.arc ?? weapon.arc, ahead = move.ahead ?? weapon.ahead, line = move.line ?? weapon.line, blow = { ...move, damage: round(move.damage * this.might(player)) };
+    const { adventure } = this, { now } = adventure, grown = this.hero(player).big * finaleReach(move.finale ?? 0), long = (move.reach ?? weapon.reach) * grown, arc = move.arc ?? weapon.arc, ahead = move.ahead ?? weapon.ahead, line = move.line ?? weapon.line, piece = adventure.gear ? buildOf(adventure, player).slots.weapon : null, blow = { ...move, damage: round(move.damage * this.might(player) * finalePower(move.finale ?? 0, piece?.grander)) };
     if (ahead) from = { x: from.x + Math.sin(dir) * ahead, z: from.z + Math.cos(dir) * ahead };
     const when = Math.min(now, Math.max(now - LATE, seen));
     const calm = isCalm(adventure.gear ? buildOf(adventure, player).slots.weapon : null);
     // The last blow of a special counts as the end of a combo, and those before it as the one before that.
-    const { moves, special, then } = weapon, combo = moves.indexOf(move), swing = { player, damage: blow.damage, dir, move: combo >= 0 ? combo : moves.length - (move === (then?.at(-1) ?? special) ? 1 : 2) };
+    const { moves, special, then } = weapon, combo = move.finale ? moves.length - 1 : moves.indexOf(move), swing = { player, damage: blow.damage, dir, move: combo >= 0 ? combo : moves.length - (move === (then?.at(-1) ?? special) ? 1 : 2) };
     const { began } = this.hero(player), back = move.behind === undefined ? 0 : move.behind + Math.hypot(from.x - began.x, from.z - began.z);
     const landed = (who: Imp | Foe, damage: number, tip: boolean) => { if (adventure.gear) for (const heard of STRUCK) heard(adventure, { ...swing, damage, who, ...(tip && { tip }) }); };
     const harder = (tip: boolean) => (tip ? round(blow.damage * weapon.tip!.harder) : blow.damage);
     const reached = (at: { x: number; z: number }, radius: number, hit: (tip: boolean) => void, wide = 0) => {
       const dx = at.x - from.x, dz = at.z - from.z, gap = Math.hypot(dx, dz) - radius;
       if (line) {
-        const { on, off } = alongLine(dx, dz, dir), tip = weapon.tip !== undefined && on - radius + 0.3 >= weapon.reach * this.hero(player).big * weapon.tip.from;
+        const { on, off } = alongLine(dx, dz, dir), tip = weapon.tip !== undefined && on - radius + 0.3 >= weapon.reach * grown * weapon.tip.from;
         return on > -back && on - radius <= long + SLACK && off <= line + radius ? [{ gap: on - radius, hit: () => hit(tip) }] : [];
       }
       return gap <= long + SLACK && (Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc + wide || gap < 0.14) ? [{ gap, hit: () => hit(false) }] : [];
@@ -763,6 +770,8 @@ export const isDown = (adventure: Adventure, player: Player): boolean => fightIn
 /** When someone starts to heal. Every blow, given or taken, puts it off by HERO.rest. */
 export const healsAt = (adventure: Adventure, player: Player): number => fightIn(adventure).hero(player).healAt;
 /** When the punch that someone is in ends. It moves on with every new one. */
+/** How much more their weapon does right now, because it is a finale: for what isn't a blow, such as an arrow. */
+export const grandOf = (adventure: Adventure, player: Player): { finale: number; power: number; reach: number } => { const hero = fightIn(adventure).hero(player), finale = hero.move < 0 ? 0 : hero.finale; return { finale, power: finalePower(finale, buildOf(adventure, player).slots.weapon?.grander), reach: finaleReach(finale) }; };
 export const freeAt = (adventure: Adventure, player: Player): number => fightIn(adventure).hero(player).free;
 /** Someone falls asleep on the ground, and enemies leave them alone. */
 export const layDown = (adventure: Adventure, player: Player, sleep: number, calm: number) => { fightIn(adventure).layDown(player, sleep, calm); };

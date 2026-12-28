@@ -35,7 +35,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   ladybird: charms.ladybird, shy_snail: charms.shySnail, queen_bee: charms.queenBee, firefly: charms.firefly, balm_leaf: charms.balmLeaf, acorn_rattle: charms.acornRattle, bluebell: charms.bluebell,
   sun_button: charms.sunButton, sunflower: charms.sunflower, beehive: charms.beehive, hot_coal: charms.hotCoal,
   woodpecker: more.woodpecker, crow_feather: more.crowFeather, hedgehog: more.hedgehog, slingshot: more.slingshot, firecracker: more.firecracker, domino: more.domino, snowball: more.snowball, jam_jar: more.jamJar, echo_shell: more.echoShell,
-  mosquito: more.mosquito, stag_beetle: more.stagBeetle, lucky_penny: more.luckyPenny, dragonfly: more.dragonfly, pocket_watch: more.pocketWatch,
+  mosquito: more.mosquito, stag_beetle: more.stagBeetle, lucky_penny: more.luckyPenny, dragonfly: more.dragonfly, spinning_top: more.spinningTop, pocket_watch: more.pocketWatch,
   candle: more.candle, storm_kite: more.stormKite, seedling: more.seedling, rainbow_ribbon: more.rainbowRibbon,
   cloth_heart: charms.clothHeart, quilted_heart: charms.quiltedHeart, gem_heart: charms.gemHeart,
   golden_thimble: materials.goldenThimble, waking_coal: materials.wakingCoal, sky_bell: materials.skyBell, living_thread: materials.livingThread, ember: materials.ember, storm_pearl: materials.stormPearl, needle: materials.needle,

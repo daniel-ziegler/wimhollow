@@ -107,6 +107,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | `push` | Bramble Thorn | The front gains, and what lies on its left is hurt: gear pays, a patch stops |
 | `area` | Beehive, Hot Coal, Sunflower | Something for everything within `REACH` steps. The Coal stops patches that touch it. The Sunflower only reaches what touches it, gear and patches |
 | `front` | Mosquito, Stag Beetle, Lucky Penny, Dragonfly | A simple bonus for the gear in front, with no cost. The first three only help a main hand, and `features/keen.ts` adds them to every blow that landed (`KEEN` has the limits) |
+| `front`, on a combo | Spinning Top | One more hit at the end of a main hand's combo: its own last hit after a whirl of the body, bigger (`FINALE` in `features/finale.ts`). It keeps the number of the last move and has `finale` beside it, so whatever happens on a last hit happens on it too. No weapon has code of its own for it, and a new one needs none, but anything drawn by a swing's clock has to ask `msOf()` in `client/fight.ts` |
 | `cools` | Pocket Watch | All cooldowns shorter, except a main hand's. It has no arrow and fills three pockets |
 | `chain` | Woodpecker, Crow Feather, Hedgehog, and Slingshot, Firecracker, Domino, Snowball, Jam Jar, Echo Shell | They set each other off, see below |
 | `spread` | Hearts | Health, a quarter less for each other heart within reach |
