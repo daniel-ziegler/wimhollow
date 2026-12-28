@@ -159,8 +159,8 @@ export class Hover {
     return { target: current, meant: !came || Math.hypot(at.x - came.x, at.y - came.y) > 3 };
   }
 
-  /** Call for each picture, after the game's own. */
-  frame(now: number, elapsed: number) {
+  /** Finds what the mouse is on. Call first for each picture, so that attacks go there in that same picture. */
+  point(now: number) {
     const { mouse, tap } = this, at = this.away ? null : mouse.at, busy = this.view.look !== null; // close to a puzzle, for example
     if (busy || (!at && !tap && !this.current)) { this.targets = []; this.current = null; }
     else {
@@ -175,6 +175,9 @@ export class Hover {
       if (now - this.seen > (this.tapped ? TAPPED : at ? LINGERS : LEAVES)) this.current = null;
     }
     this.tap = null; this.was = at && { ...at };
+  }
+  /** Call for each picture, after the game's own. */
+  frame(now: number, elapsed: number) {
     this.tell(); this.outline(now, elapsed);
   }
 
