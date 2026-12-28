@@ -28,9 +28,9 @@ const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
 const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: [42, 46, 70, 90] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
-const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 90, 95, 125, 28, 135], silver_shield: [45, 49, 52, 88] };
+const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 95, 125, 28, 135], silver_shield: [45, 49, 52, 88] };
 /** Moves that go on through a hit instead of stopping: how much of that time they lose. The Silver Staff creeps on through its hits, so that each is felt and the movement still never ends. */
-const GOES_ON: { readonly [W in WeaponName]?: readonly number[] } = { storm_staff: [0.85, 0.85, 0.85, 0.85, 0.85, 0.85] };
+const GOES_ON: { readonly [W in WeaponName]?: readonly number[] } = { storm_staff: [0.85, 0.85, 0.85, 0.85, 0.85] };
 /** For trying (view/features/swing-knobs.ts): this weapon's own list, which can be changed from now on. The last number is still for a hit that beats one. */
 export const ownStops = (weapon: WeaponName, hits: number): number[] => { const all = STOP_OWN[weapon] ?? STOP[kinOf(weapon)]; return STOP_OWN[weapon] = Array.from({ length: Math.max(hits + 1, all.length) }, (_, i) => (i < all.length - 1 ? all[i]! : all.at(-1)!)) as number[]; };
 /** Times this for every weapon at once. Tobias set it on 28 December 2026. ?test=feel has a slider for it, "Slowdown on hits". */
@@ -751,6 +751,10 @@ export class Fight {
   }
   /** The enemy with the line around it, because the mouse is on it. 0 is the boss. Attacks that go on change over to it. */
   over: number | null = null;
+  /** Takes over whom the mouse is on and turns the beam there (ui/features/combat.ts). Whatever draws an attack at them calls it first, so that it goes there in the same picture. */
+  points: (() => void) | null = null;
+  /** When your beam last went over to somebody else. What the server says shortly after may still be about the one before. */
+  turned = -Infinity;
   /** Whom your beam is on, as it is drawn (view/features/healing.ts). */
   beam: { to: number | null; foe: number | null } | null = null;
   /** Your beam goes over to whoever the mouse is on, at once. On nobody, it stays where it is. friend: whom it can heal there. Returns where they are, for the server. */
@@ -759,7 +763,7 @@ export class Fight {
     if (!beam || (over === null ? friend === null || friend === beam.to || this.down.has(friend) : over === beam.foe || (over === 0 && beam.foe !== null && beam.foe <= 0))) return null;
     const imp = over ? this.imps.get(over) : undefined, at = over === null ? people.get(friend!)?.shown : over ? imp : boss, radius = over === null ? PLAYER_RADIUS : imp ? kindOf(imp).target : boss?.radius ?? 0;
     if (!at || (imp && !this.standing(imp)) || Math.hypot(at.x - position.x, at.z - position.z) - radius > WEAPONS.bloom_staff.reach) return null;
-    beam.to = over === null ? friend : null; beam.foe = over;
+    beam.to = over === null ? friend : null; beam.foe = over; this.turned = performance.now();
     return { turn: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] };
   }
   /** Whether you turn to an enemy just now. */

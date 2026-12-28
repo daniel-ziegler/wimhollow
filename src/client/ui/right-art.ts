@@ -17,7 +17,8 @@ const shield = (fill: string) => shape('M24 4 41 9V23C41 34 33 41 24 45 15 41 7 
 const RIGHT_ART: { readonly [I in ItemId]?: string } = {
   // A leap with the blade ahead.
   thorn_sword: put(blade(GREEN), 29, 25, 62, 0.98) + dashes('M4 13H15M2 22H9M4 41C9 33 13 31 17 31'),
-  moonsliver: put(shape('M0-20 5-9V5H-5V-9Z', STEEL) + shape('M-3 5H3V18H-3Z', '#7d6bd0'), 29, 19, 45, 1.05) + dashes('M4 30 11 23M10 41 19 32M22 45 27 40'),
+  // An arc that flies out.
+  moonsliver: shape('M20 5C39 11 46 30 39 45 36 30 29 18 13 12 14 9 17 6 20 5Z', '#d8f4f1') + dashes('M5 23 13 29M5 36 17 38M17 21 24 27', TEAL),
   // Thorns that come out of the ground, higher and higher.
   greatsword: shape('M4 39C5 32 8 28 9 25 11 29 14 33 15 39Z', GREEN) + shape('M13 39C14 28 18 21 20 15 23 22 27 29 28 39Z', GREEN) + shape('M25 39C26 24 32 13 36 5 39 15 44 27 45 39Z', GREEN) + dashes('M3 43H45'),
   frostfang: dashes('M24 5A19 19 0 0 1 42 29M24 43A19 19 0 0 1 6 19', '#3c7fc0') + dashes('M31 41A19 19 0 0 0 38 37M17 7A19 19 0 0 0 10 11', '#3c7fc0') + put(blade('#a9dcf5'), 24, 24, 45, 0.88),

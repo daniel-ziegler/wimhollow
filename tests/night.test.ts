@@ -7,14 +7,14 @@ import { FEATURES } from '../src/rules/features';
 import { densOf, healthOf, impsIn, spawnFoe } from '../src/rules/features/combat';
 import { isKept, NIGHTS } from '../src/rules/features/night';
 import { homesOf } from '../src/rules/homes';
-import { LANDS, WORLDS } from '../src/rules/lands';
+import { LANDS } from '../src/rules/lands';
 import type { ThingKind } from '../src/rules/things';
 import { World } from '../src/rules/world';
 
 // They are paused in the game, and still work here.
 NIGHTS.on = true;
 const NIGHTFALL = 12 * 60_000;
-const made = LANDS[WORLDS.wide]();
+const made = LANDS['wide-10']();
 /** at: how long after dawn it begins. fresh: before the first dangerous night, which is long over otherwise. */
 function world(at: number, fresh = false, seed = 3) {
   let now = ROUND_MS * 1000 + at, n = seed; const keep = () => {}, says: string[] = [];

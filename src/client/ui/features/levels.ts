@@ -1,11 +1,11 @@
-// Your level and the XP bar, a thin line below the item bar, the few words over a shrine, and the moment you level up. The rules are in rules/features/levels.ts.
+// What you just got in XP, the few words over a shrine, and the moment you level up. The rules are in rules/features/levels.ts.
 import type { LevelNews, LevelUpNews } from '../../../rules/features/levels';
 import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
 import { hasUsed, hearLevels, shrineFor, standingOf } from '../../levels';
 import { canSew } from '../../sewing';
 import { MORE_TIPS } from '../tip';
-import { youOnPlate } from './plates';
+import { yourFace } from './you';
 import './levels.css';
 import { DEV, side, type StartScreen } from './screen';
 
@@ -18,44 +18,32 @@ const STAYS = 3200, GOT = 1500;
 const RING = `<svg viewBox="-24 -24 48 48" aria-hidden="true"><circle r="15" fill="#3fc7b4"/><path d="M10 0Q9 -10 -1 -10Q5 -6 2 -1ZM-10 0Q-9 10 1 10Q-5 6 -2 1Z" fill="#e4fff7"/>${Array.from({ length: 10 }, (_, i) => `<rect x="-5" y="-22" width="10" height="7.5" rx="2.2" transform="rotate(${i * 36})" fill="#e6d9ba" stroke="#1d1830" stroke-width="2.2"/>`).join('')}</svg>`;
 
 export const levels: StartScreen = app => {
-  const { game } = app;
-  if (!game.gear) return {};
-  const hud = document.getElementById('hud')!, bar = document.createElement('div'), card = document.createElement('div'), moment = document.createElement('div');
-  bar.id = 'level'; bar.tabIndex = 0; bar.dataset.tip = 'level';
-  bar.innerHTML = '<div class="xp"><i></i></div><em></em><b></b>';
-  const [xp, words, number] = bar.children as unknown as [HTMLElement, HTMLElement, HTMLElement], fill = xp.firstElementChild as HTMLElement;
+  const { game } = app, face = yourFace(game);
+  // Without gear there are no levels, only your face.
+  if (!game.gear) return { frame: () => face(false) };
+  const hud = document.getElementById('hud')!, words = document.createElement('div'), card = document.createElement('div'), moment = document.createElement('div');
+  words.id = 'level';
   card.id = 'shrine'; card.hidden = true;
   card.innerHTML = '<h2>Shrine</h2><p></p><button type="button"><kbd aria-hidden="true">E</kbd>Level up</button>';
   const text = card.querySelector('p')!, button = card.querySelector('button')!;
   moment.id = 'level-up'; moment.hidden = true; moment.setAttribute('role', 'status');
-  hud.append(bar, card, moment);
+  hud.append(words, card, moment);
 
-  const you = youOnPlate(game);
   /** On the longer first trail none of it shows yet. */
   let hides = game.intro;
-  bar.hidden = hides;
-  let drawn = '', sum = 0, gotAt = -Infinity, newAt = -Infinity, near: Thing | null = null;
+  let sum = 0, gotAt = -Infinity, newAt = -Infinity, near: Thing | null = null;
   const say = (element: HTMLElement, words: string) => { if (element.textContent !== words) element.textContent = words; };
 
   /** Pockets are of no use before someone has a needle, so they wait. */
   const later = () => (canSew(game) ? '' : ' It waits until you have a needle.');
   MORE_TIPS.set('level', () => {
     const { level, have, needs, ready, top } = standingOf(game), kind = top ? 'Highest level' : ready > 1 ? `${ready} levels ready` : `${have} of ${needs} XP`;
-    return `<div class="tip-text"><h2>Level ${level}</h2><p class="kind"><span>${kind}</span></p>${top ? '<p>You have used every shrine.</p>' : `<p>When the bar is full, level up at a shrine.</p><p>Each level gives you 1 more pocket.${canSew(game) ? '' : ' They wait until you have a needle.'}</p>`}</div>`;
+    return `<div class="tip-text"><h2>Level ${level}</h2><p class="kind"><span>${kind}</span></p>${top ? '<p>You have used every shrine.</p>' : `<p>When the ring is full, level up at a shrine.</p><p>Each level gives you 1 more pocket.${canSew(game) ? '' : ' They wait until you have a needle.'}</p>`}</div>`;
   });
   const levelUp = () => { if (near) app.ask('levels', { shrine: near.id }); };
   button.addEventListener('click', () => { button.blur(); levelUp(); });
 
   const hint = () => { const shrine = shrineFor(game); return !shrine ? '' : shrine === 'unseen' ? 'Find a shrine' : 'Go to the shrine on your map'; };
-  function draw() {
-    const { level, have, needs, ready, top } = standingOf(game), now = `${level} ${have} ${top}`;
-    if (now === drawn) return;
-    drawn = now;
-    say(number, String(level));
-    fill.style.transform = `scaleX(${top ? 1 : Math.min(1, have / needs).toFixed(3)})`;
-    bar.classList.toggle('full', ready > 0);
-    bar.setAttribute('aria-label', top ? `Level ${level}, the highest` : `Level ${level}, ${have} of ${needs} XP`);
-  }
   /** The closest shrine that you stand beside, unless you are in a fight. */
   function beside(): Thing | null {
     if (hides) return null;
@@ -83,18 +71,17 @@ export const levels: StartScreen = app => {
         return;
       }
       const { gain } = news as LevelNews;
-      hides = (news as LevelNews).later === true; bar.hidden = hides;
+      hides = (news as LevelNews).later === true;
       hearLevels(game, news as LevelNews);
       if (!gain || hides) return;
       const now = performance.now();
       sum = now - gotAt < GOT ? sum + gain : gain; gotAt = now;
     },
     frame(now) {
-      you();
-      if (hides) { near = null; app.pin(card, null); return; }
-      draw();
-      // On the line: what you just got, or where to go once it is full.
-      say(words, now - gotAt < GOT ? `+${sum} XP` : bar.classList.contains('full') ? hint() : '');
+      face(!hides);
+      if (hides) { say(words, ''); near = null; app.pin(card, null); return; }
+      // Below your face: what you just got, or where to go once it is full.
+      say(words, now - gotAt < GOT ? `+${sum} XP` : standingOf(game).ready > 0 ? hint() : '');
       moment.hidden = now - newAt > STAYS;
       near = beside();
       // The words about the new level are enough while they show.

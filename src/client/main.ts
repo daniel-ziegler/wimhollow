@@ -425,6 +425,7 @@ function picture() {
     return adventuring ? adventuring.pace(move) : move;
   });
   view.objects.preview(preview());
+  if (loaded) hover?.point(now);
   adventuring?.frame(now, elapsed, online);
   if (loaded) hover?.frame(now, elapsed);
   lap('hover');
