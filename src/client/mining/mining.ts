@@ -11,6 +11,8 @@ import { ORES, bestPick, BLOW, DONE, FINDS, givesOf, isGood, isOre, judge, PICKS
 import { clamp, out3, smooth } from '../../rules/numbers';
 import type { Thing } from '../../rules/things';
 import { arriving } from '../arriving';
+import { pressedAt } from '../pace';
+import { closestIn, Seen } from '../seen';
 import type { Game, Person } from '../game';
 import type { Clear } from '../keep-clear';
 import { RIGHT as ACROSS, UP as UPWARD } from '../view/ruin/picture';
@@ -273,18 +275,19 @@ export class Mining implements Scene {
     if (holds) this.hold();
   }
   up() {
-    const { press } = this;
+    const { press } = this, at = pressedAt();
     this.isDown = false; this.press = null; this.sounds.strain(null);
-    if (press?.started && this.now - press.at > FEEL.tap) this.letGo(press);
+    if (press?.started && at - press.at > FEEL.tap) this.letGo(press, closestIn(this.seen.span(at), press.at + press.sweet));
   }
   /** Puts the pickaxe down without a blow, such as when an enemy comes. */
   letGoOfAll() { this.isDown = false; this.press = null; this.going = null; this.sounds.strain(null); }
   stopWalking() { this.going = null; }
   private hold() { if (this.now - this.stroke > BLOW.rests) this.streak = 0; this.press = { at: this.now, started: false, sweet: sweetFor(this.streak) }; }
-  private letGo(press: { at: number; sweet: number }) {
+  private readonly seen = new Seen();
+  private letGo(press: { at: number; sweet: number }, at: number) {
     const rock = this.here(), { me, mine } = this;
     if (!rock || !me || mine.blow || !rock.glint || this.breathless) return;
-    const off = Math.round(this.now - press.at - press.sweet), quality = judge(off, rock.ore, mine.pick), before = this.streak, work = Math.min(1, rock.work + workOf(off, before, rock.ore, mine.pick));
+    const off = Math.round(at - press.at - press.sweet), quality = judge(off, rock.ore, mine.pick), before = this.streak, work = Math.min(1, rock.work + workOf(off, before, rock.ore, mine.pick));
     this.streak = isGood(quality) ? before + 1 : 0;
     this.links?.strike(rock.id, off);
     this.start(me, mine, rock, quality, this.streak, work, mine.arm.strain);
@@ -448,7 +451,7 @@ export class Mining implements Scene {
 
   // ---- every picture ----
   frame(now: number, elapsed: number, near?: Near) {
-    this.now = now; this.list();
+    this.now = now; this.seen.frame(now, elapsed); this.list();
     const seconds = Math.max(0, Math.min(elapsed, 100)) / 1000, me = this.me;
     let any = this.flying.length + this.drops.length > 0 || this.shown !== null || this.miners.size > 1;
     if (this.known !== hasGround()) { this.known = hasGround(); for (const r of this.rocks.values()) { r.y = heightAt(r.x, r.z); r.at.position.y = r.y; r.at.updateMatrixWorld(true); } this.moved = true; }
@@ -486,7 +489,7 @@ export class Mining implements Scene {
         // Held for too long, the arms get tired, and soon the pickaxe comes down by itself.
         mine.arm.strain = over > 0 ? Math.max(0.35, 1 - over / 400) : out3(share);
         this.sounds.near(1); this.sounds.strain(over > 0 ? null : share);
-        if (over > FEEL.tires) { this.letGo(press); this.hold(); }
+        if (over > FEEL.tires) { this.letGo(press, now); this.hold(); }
       }
     }
     if (!rock) this.sounds.strain(null);
