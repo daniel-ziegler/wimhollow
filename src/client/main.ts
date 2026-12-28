@@ -1,7 +1,7 @@
 import './pace';
 import './ui/unchanged';
 import './ui/sideways';
-import { APART, query, TRY, WORLD } from './address';
+import { APART, query, STAGE, TRY, WORLD } from './address';
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
@@ -45,6 +45,8 @@ import { awaitingPictures, fetchPictures } from './view/pictures';
 import type { ForestSettings } from './view/forest/style';
 import { ringed } from './view/forest/plants';
 import { keepTime, startTime } from './view/sky';
+import { FIRST_STAGE, isStage } from '../rules/features/stages';
+import { stagesMenu } from './ui/stages';
 import { View } from './view/view';
 import { finish } from './view/wear';
 import { windowed } from './ui/pane';
@@ -68,6 +70,8 @@ const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX
 // With ?dev, &time=night keeps that time of day on this screen, and &time=130 the moment that many seconds after dawn begins.
 const time = DEV || TRY ? query.get('time') : null, phase = PHASES.find(p => p === time);
 if (phase) keepTime(middleOf(phase)); else if (time && Number.isFinite(Number(time))) keepTime(Number(time) * 1000);
+// A stage of the game begins by day, except the very first, which has its own dawn.
+if (time === null && isStage(STAGE) && STAGE !== FIRST_STAGE) startTime(middleOf('day'));
 if (TRY && Number(query.get('from'))) startTime(Number(query.get('from')) * 1000);
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -168,6 +172,7 @@ const recorder = new Recorder({
   using: () => usingNow(),
 });
 const usingNow = () => { const target = adventuring?.using; if (!target) return null; const { word, name } = 'word' in target ? target : useOf(target); return `${word}: ${name}`; };
+if (STAGE !== null) stagesMenu(game.land.map);
 if (adventuring) {
   noted = { game, view, world, alone, using: usingNow, say: text => hud.notice(text), pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null), ready: () => loaded && !lost.shown && !colors?.isOpen && game.me !== undefined };
   notes.offer();

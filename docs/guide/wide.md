@@ -1,8 +1,8 @@
 # The world `wide`: the first trail and the distinct areas
 
-Read this before you change anything in the world `wide`, which everyone plays in: the plain address on the branch `prototype` opens it, and so does `/?world=wide`. `/?alone&dev` tries things without saving. It has everything of Alpha 1.0 (`gear.md`) on a land of its own, `intro-3`, 720 tiles along each side. No other world's land or save has any of it.
+Read this before you change anything in the world `wide`, which everyone plays in: the plain address on the branch `prototype` opens it, and so does `/?world=wide`. `/?alone&dev` tries things without saving. It has everything of Alpha 1.0 (`gear.md`) on a land of its own, `intro-4`, 720 tiles along each side. No other world's land or save has any of it.
 
-**The land** is made in `rules/wide-land.ts` from the lists in `rules/wide-map.ts`: ponds, dirt paths, the puzzles, the hedge around the first trail, and `REGIONS`. Never change `wide-1` to `wide-10` or `intro-1` to `intro-3`: a newer map needs new lists and a new name in `rules/lands.ts`. A world that is already open keeps the land it was opened with, so a new layout doesn't move it (`land.md`). `map.places` is what tells the rules that a land has a trail and areas. Without it, everything below is off.
+**The land** is made in `rules/wide-land.ts` from the lists in `rules/wide-map.ts`: ponds, dirt paths, the puzzles, the hedge around the first trail, and `REGIONS`. Never change `wide-1` to `wide-10` or `intro-1` to `intro-4`: a newer map needs new lists and a new name in `rules/lands.ts`. A world that is already open keeps the land it was opened with, so a new layout doesn't move it (`land.md`). `map.places` is what tells the rules that a land has a trail and areas. Without it, everything below is off.
 
 **The eight large areas** came with `wide-2`: the Giant Trees, the Birch Grove, the Giant Flowers and the Boulder Brook in the meadow, and the Mushroom Forest, the Glowing Deeps, the Shelf Stumps and the Puffball Field in a larger Mushroom Hollow. `wide-2` is `wide-1` with these around it, at the same places, so a world that people play in moves over with everything they made.
 - **Where they lie** is in `rules/areas-map.ts`: each area is a list of overlapping `spots`, with uneven edges, and the new paths, the river, its fords and the old gates are beside it. `rules/areas.ts` makes the land from it. Both are part of the land, so a change needs a new one.
@@ -44,7 +44,7 @@ Read this before you change anything in the world `wide`, which everyone plays i
 - What Wim says is `wide.…` in `rules/wim-lines.ts`, and the goals are in `client/goals.ts`.
 - A page made for trying: `WORLD=wide SHOW=trail`, `SHOW=trail-seed` for one step, `SHOW=opened AT=183,90` for any place outside. In the test tools, "Open the first trail" does it.
 
-**The longer first trail** is what everyone's world `wide` begins with, about 15 minutes long. The world `intro` (`/?world=intro`) is the same with a save of its own, where it was tried first. For a fresh start every time, open `/?alone`. Both lie on `intro-3`: the wide land with a dirt path along the whole way and no puzzle in the glade (`rules/intro-land.ts`). So the next land of `wide` is `intro-4`, for both.
+**The longer first trail** is what everyone's world `wide` begins with, about 15 minutes long. The world `intro` (`/?world=intro`) is the same with a save of its own, where it was tried first. For a fresh start every time, open `/?alone`. Both lie on `intro-4`: the wide land with a dirt path along the whole way and no puzzle in the glade (`rules/intro-land.ts`). So the next land of `wide` is `intro-5`, for both.
 - **Whoever played before it came keeps everything** (`features/older-trail.ts`): a world where people had begun on the shorter trail counts as through with this one, so shrines, recipes and what they built stay. Only a new world, or one after **Reset world**, begins with it. `tests/longer-trail.test.ts` moves such a world.
 - `intro: true` in `ADVENTURES` turns it on.
 - **Everyone goes through it on their own** until they have beaten the Seamantis, because Becca asked for that: their own step (`ownStep` in `guide-steps.ts`, note `guide:step:<name>`), goals, Wim, recipes (`learnFor`, `hasLearned` and `recipesOf` in `adventure.ts`, note `recipes:<name>`) and fence gardens (`own-puzzles.ts`, note `puzzle:own:<garden>:<name>`). A browser hears of a garden or chest as it is for its own player (`seen` in `feature.ts`). So on the trail ask `hasLearned(player, recipe)`, never `knows(recipe)`, and `gardenFor`, never the garden's own state. The note `guide:step` is how far whoever is furthest has come. Trees, drops, buildings and the cairns belong to everybody.
@@ -64,19 +64,30 @@ Read this before you change anything in the world `wide`, which everyone plays i
 - Recipe cards and all else that pops up wait until a fight is over (`client/ui/moments.ts`).
 - To try one step: `WORLD=wide SHOW=trail-mantis npm run try`, with any name from `INTRO_STEPS`.
 
+**Hard ground warns people first**, because several playtesters wandered into areas far too hard for them. `rules/hard-places.ts` says for which level each area, small region and the Hollow are, and which of Wim's lines goes with it.
+- **Old stones with a faded eye** stand along the edge: a pair wherever a path goes in, and single ones about every 24 tiles (`features/borders.ts`). They are landmarks, so worlds that people play in get them too. Raise `ROUND` there after moving an area, and they are laid again. They never glow and have no words.
+- **Wim says one short line** the first time someone below that level comes close (`warns` in `client/companion.ts`, `warn.…` in `rules/wim-lines.ts`), once for each place and person, kept as the note `wim:warned:<name>`. Becca wants no title or announcement when people enter an area, so add none.
+
+**Finds in the wild**, because people looked around between the giant flowers for a long time and found little, and nobody found the wild crops:
+- **Wild crops grow in small patches beside the paths** (`PATCH` in `features/wild-crops.ts`), some of the first kinds close to the start (`CLOSE`), and none behind a giant flower or stump (`behindGrand` in `gathering.ts`). Raise `PATCHES` there after a change to where they are.
+- **Hiding places lie off the paths** (`features/finds.ts`, drawn in `client/view/features/finds.ts`): huge buds between the giant flowers, hollow logs in the woods, toppled caps in the Hollow. `MANY` is how many each area has, `HOLDS` what can be inside, for everyone near. They fill up again after a day in the game. Raise `ROUND` after a change to where they are.
+- Both come only once the first trail is over.
+
 **Puzzles get harder with the distance from the start.** Tobias asked for rings, and for nothing really hard until pretty far out. Where each lies is `WIDE_GARDENS` and `WIDE_CAIRNS` in `rules/wide-map.ts`, in tiles from where people arrive:
 
 | Tiles | Fence gardens | Cairns |
 | --- | --- | --- |
-| 11 | `dawn`, 5 beds, on the first trail | |
-| 31 to 64 | `first`, `pen` and `glen`: 4, 10 and 12 beds, one after the other | |
-| 60 to 120 | `mole-first` with 6, `hogs-small` with 10, `even-2` with 14 | |
-| 120 to 230 | `even-1` with 12, past the Seamantis, `hogs-mid` with 14, `mole-mid` with 15 | `cairns6`, 7 to 13 moves |
-| 230 to 320 | `more-2`, `more-3`, `mole-2`, `mole-3`, `more-1`, `hogs-1`, with 18 to 20 | `cairns1`, `cairns2`, `cairns5`, 18 to 24 moves |
-| 320 and more | `hogs-2`, `both-1`, `hogs-3`, `both-2` | `cairns3`, with the crow |
+| 24 to 64, on the first trail | `dawn`, `pen` and `glen`: 5, 10 and 12 beds | |
+| 60 to 125 | `hogs-small` with 10, `mole-first` with 6, `even-1` with 12 | |
+| 160 to 250 | `even-2` with 14, past the Seamantis, `hogs-mid` with 14, `mole-mid` with 15 | `cairns6`, 7 to 13 moves, and `cairns1`, 3 to 9 |
+| 240 to 320 | `mole-2`, `more-2`, `both-1`, with 18 | `cairns5`, 18 to 24 moves |
+| 340 and more | `hogs-2`, `hogs-3`, `both-2`, `hogs-1`, `more-3`, `mole-3`, `more-1`, with 18 to 20, about one in each large area | `cairns2`, and `cairns3` with the crow |
 
+- Players in a playtest met hard ones too early, and found three close together and then none for a long way. So past the first trail no two puzzles lie closer than 45 tiles.
+- `cairns1` wakes the Wartlock, so everybody has to solve it. Its last step took 18 moves until people found that too hard for the first stones they meet.
+- At least six puzzles besides `cairns1` have to lie between the Seamantis and the Wartlock, because patches and recipes come from them.
 - `mole-1` and `cairns4` are on the mountain. They are close in tiles, but nobody gets there before the Wartlock is beaten, so they may be hard.
-- How hard a board is was judged by its beds and by how many stretches somebody tries who backs out at each dead end. No person has compared the gardens yet. The first person who played all ten of `CAIRN_POOL` found the cairns with the crow (`cairns3` and `cairns4`) a step harder than the others, so `cairns3` lies in the last ring.
+- How hard a board is was judged by its beds and by how many stretches somebody tries who backs out at each dead end. From `mole-first`, `hogs-small`, `pen`, `glen`, `even-1`, `even-2`, `hogs-mid`, `mole-mid` to `more-2` that goes up steadily, and the last ten are about the same. The first person who played all ten of `CAIRN_POOL` found the cairns with the crow (`cairns3` and `cairns4`) a step harder than the others, so `cairns3` lies in the last ring.
 - Moving a puzzle or changing which lies where is safe: a saved world moves it along at its next start, solved or not (`tests/rings.test.ts`). `PUZZLE_ROOM` is where trees made room and is part of the land, so it never changes. Any other spot needs free ground by itself, on every land that `wide` may have. Treetops in front of it go by themselves, see `puzzles.md`.
 
 **What each area has of its own** is in `features/area-mix.ts`, as Becca chose it: `AMOUNTS` is how many of each thing lie in each area, `LIVES` which enemies live there, `ON_WIDE_MOUNTAIN` the spots on the mountain, picked by hand, and `PEAKS` who lives in its six areas.

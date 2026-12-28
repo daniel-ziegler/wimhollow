@@ -30,6 +30,8 @@ export interface Goal {
   places(): Place[];
   /** What Wim says there. */
   line?: WimLineId;
+  /** What Wim says as this goal comes, where the story goes on. Only there, because Becca found that Wim said too much. */
+  leads?: WimLineId;
   /** What Wim says about it to whoever talks to it once it no longer leads them. */
   about?: WimLineId;
   /** Where Wim hovers, if that is somewhere else than the first of `places`. now: where it does so already. */
@@ -160,6 +162,11 @@ export function isFree(game: Game): boolean {
   if (!canSew(game)) return false;
   return !game.intro || ['sew', 'done'].includes(ownStep(game, told.guide ?? 'done'));
 }
+/** Whether you still go along the longer first trail by yourself, as the rules see it (`isOnOwn` in rules/features/guide-steps.ts): your puzzles, recipes and rewards are your own. */
+export function isOnOwn(game: Game): boolean {
+  const step = TOLD.get(game)?.guide, steps: readonly GuideStep[] = INTRO_STEPS;
+  return game.intro && step !== undefined && steps.indexOf(step) < steps.indexOf('sew');
+}
 /** The goals that you still have, for Wim to talk about. */
 export const goalsLeft = (game: Game): Goal[] => { const told = TOLD.get(game); return told ? goalsOf(game, told).filter(goal => !goal.done) : []; };
 /** The longer first trail: only what comes next, and before it the one that was just done. The words are short and plain, because Becca wants a new player to understand each of them. Wim is the playful one. What a recipe takes stands with the recipe. */
@@ -186,33 +193,33 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
       if (planters.some(isRipe)) return { text, places: () => near('planter', 1.2, (_, t) => isRipe(t)), line: 'go.ripe' };
       return planters.some(t => cropOf(t) !== null) ? { text, places: () => near('planter', 1.2, (_, t) => cropOf(t) !== null), line: 'go.grow' } : { text, places: () => near('planter', 1.2), line: 'go.seed' };
     }
-    if (missing.includes('thistle_tuft') && at > steps.indexOf('sword')) return { text, places: imps, line: 'go.imps' };
+    if (missing.includes('thistle_tuft') && at > steps.indexOf('sword')) return { text, places: imps, line: 'go.imps', leads: 'new.imps' };
     return { text, places: nowhere, line: missing.includes('reed') ? 'go.reeds' : 'go.more' };
   };
   const camp = () => ({ x: INTRO_SPOTS.camp[0], z: INTRO_SPOTS.camp[1] });
   const all: { readonly [S in GuideStep]?: () => Omit<Goal, 'done'> } = {
-    puzzle: () => ({ text: 'Solve the puzzle down the path', places: () => garden(LESSON), line: 'go.puzzle' }),
+    puzzle: () => ({ text: 'Solve the puzzle down the path', places: () => garden(LESSON), line: 'go.puzzle', leads: 'new.puzzle' }),
     // Wim knows a good place for it, but any other is as good.
     bench: () => ({ text: 'Put down your workbench', places: () => [], hover: camp, line: 'go.put' }),
     axe: () => craft('Craft an axe at your workbench', 'axe_stone'),
     // Any tree will do.
     wood: () => ({ text: 'Cut down a tree with your axe', places: () => [], hover: tree, line: 'go.wood' }),
-    tablet: () => { const ruin = ruinOf(things), at = ruin && fromRuin(ruin, AT_TABLET.x, AT_TABLET.z + 1.2); return { text: 'Read the tablet in the ruins', places: () => (at ? [{ ...at, wide: 1.6, ...STARS }] : []), line: 'go.tablet' }; },
+    tablet: () => { const ruin = ruinOf(things), at = ruin && fromRuin(ruin, AT_TABLET.x, AT_TABLET.z + 1.2); return { text: 'Read the tablet in the ruins', places: () => (at ? [{ ...at, wide: 1.6, ...STARS }] : []), line: 'go.tablet', leads: 'new.tablet' }; },
     pick: () => craft('Craft a pickaxe', 'pick_stone'),
     rock: () => ({ text: 'Break a big gray rock with your pickaxe', places: () => near('ore_rock', 1.8, s => s.ore === 'stone' && !s.gone), line: 'go.rock' }),
-    garden2: () => ({ text: 'Solve the puzzle up the forest path', places: () => garden('pen'), line: 'go.puzzle' }),
+    garden2: () => ({ text: 'Solve the puzzle up the forest path', places: () => garden('pen'), line: 'go.puzzle', leads: 'new.garden2' }),
     planter: () => (bag.planter ? { text: 'Put down your planter', places: () => near('workbench', 1.8), line: 'go.put' } : craft('Craft a planter to grow things in', 'planter')),
     seed: () => ({ text: 'Plant your gem seed in the planter', places: () => near('planter', 1.2, s => !s.crop), line: 'go.seed' }),
     wand: () => craft('Craft a Builder’s Wand', 'builders_wand'),
     build: () => ({ text: 'Build walls with your wand', places: () => near('planter', 1.2), line: 'go.wall' }),
     chest: () => (bag.storage_chest ? { text: 'Put down your storage chest', places: () => near('workbench', 1.8), line: 'go.put' } : craft('Craft a storage chest', 'storage_chest')),
-    garden3: () => ({ text: 'Solve the puzzle farther along the path', places: () => garden('glen'), line: 'go.puzzle' }),
+    garden3: () => ({ text: 'Solve the puzzle farther along the path', places: () => garden('glen'), line: 'go.puzzle', leads: 'new.garden3' }),
     sword: () => craft('Craft a Wooden Sword', 'thorn_sword'),
     imps: () => ({ text: 'Beat thistle imps and collect their tufts', count: `${Math.min(TUFTS, bag.thistle_tuft ?? 0)}/${TUFTS}`, places: imps, line: 'go.imps' }),
     boots: () => craft('Craft Leather Boots', 'leather_boots'),
     mantis: () => {
       const at = map.mantis, waits = now === 'mantis' && fightOf(game).boss?.resting !== false ? TOLD.get(game)?.waits : undefined;
-      return { text: waits ? WAITING[waits.why] : now !== 'mantis' || fightOf(game).boss?.resting !== false ? 'Find the Seamantis' : 'Beat the Seamantis', ...(waits && { count: `${waits.ready}/${waits.all}` }), places: () => (at && fightOf(game).boss?.resting !== false ? [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []), line: waits ? (waits.why === 'behind' ? 'go.wait' : 'go.meet') : 'go.mantis' };
+      return { text: waits ? WAITING[waits.why] : now !== 'mantis' || fightOf(game).boss?.resting !== false ? 'Find the Seamantis' : 'Beat the Seamantis', ...(waits && { count: `${waits.ready}/${waits.all}` }), places: () => (at && fightOf(game).boss?.resting !== false ? [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []), line: waits ? (waits.why === 'behind' ? 'go.wait' : 'go.meet') : 'go.mantis', leads: 'new.mantis' };
     },
     sew: () => ({ text: 'Sew your patch on, under Patchwork in your bag', places: () => [], line: 'go.sew', about: 'now.sew' }),
   };
