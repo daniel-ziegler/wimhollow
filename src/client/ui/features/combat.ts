@@ -17,7 +17,7 @@ import { Hearts } from './hearts';
 import { LowHealth } from './low-health';
 import { boardNow } from './patchwork';
 import { work } from '../../../rules/patchwork';
-import { AID_REACH, AIDS, HELPING } from '../../../rules/helping';
+import { AID_REACH, AIDS, HELPING, OWN } from '../../../rules/helping';
 import { knobsFor } from '../../tune';
 import { pullSliders } from './pull-sliders';
 import { aimed, clickless, DEV, keyAim, side, type StartScreen } from './screen';
@@ -28,12 +28,16 @@ const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
 const HOLD = 250;
 
 /** Sliders for the Helping Hand on the page for trying fights. */
-knobsFor('helping_hand', 'Helping Hand', HELPING, { weaker: ['Less damage to enemies', 0, 0.8], waits: ['Alone or not: how long until it changes, ms', 0, 10000], alone: ['With the penalty kept alone: this part of it for yourself', 0, 1], near: ['A friend counts as near up to, tiles', 2, 20], life: ['With Life: how many times the healing', 1, 3], aims: ['Beam: how much it prefers a hurt friend, tiles', 0, 3], wide: ['Silver Staff and arrows: extra reach for friends, tiles', 0, 2], sweep: ['Wooden Sickle: last hit heals', 0, 40], twirl: ['Silver Staff: last hit heals', 0, 40] });
+knobsFor('helping_hand', 'Helping Hand', HELPING, { weaker: ['Less damage to enemies', 0, 0.8], waits: ['Alone or not: how long until it changes, ms', 0, 10000], alone: ['With the penalty kept alone: this part of it for yourself', 0, 1], near: ['A friend counts as near up to, tiles', 2, 20], life: ['With Life: how many times the healing', 1, 3], aims: ['Beam: how much it prefers a hurt friend, tiles', 0, 3], wide: ['Silver Staff and arrows: extra reach for friends, tiles', 0, 2], sweep: ['Wooden Sickle, earlier numbers: last hit heals', 0, 40], twirl: ['Silver Staff: last hit heals', 0, 40] });
 knobsFor('helping_hand', 'Silver Staff: what its bolt heals', HELPING.bolt as unknown as Record<string, number>, { 0: ['A quick press', 0, 30], 1: ['A full charge', 0, 50] });
-knobsFor('helping_hand', 'Swords and shields: friends take less damage', AIDS.guard, { much: ['How much less', 0, 0.8], lasts: ['How long, ms', 500, 12000] });
+knobsFor('helping_hand', 'Swords: friends take less damage', AIDS.guard, { much: ['How much less', 0, 0.8], lasts: ['How long, ms', 500, 12000] });
 knobsFor('helping_hand', 'Hammers: friends do more damage', AIDS.strong, { much: ['How much more', 0, 1], lasts: ['How long, ms', 500, 12000] });
-knobsFor('helping_hand', 'Bows and spear: friends attack faster', AIDS.quick, { much: ['How much faster', 0, 1], lasts: ['How long, ms', 500, 12000] });
-knobsFor('helping_hand', 'All of these but bows: how far it reaches', AID_REACH, { tiles: ['Tiles', 1, 10] });
+knobsFor('helping_hand', 'Bows: friends attack faster', AIDS.quick, { much: ['How much faster', 0, 1], lasts: ['How long, ms', 500, 12000] });
+knobsFor('helping_hand', 'Swords and hammers: how far it reaches', AID_REACH, { tiles: ['Tiles', 1, 10] });
+knobsFor('helping_hand', 'Sickle, spear and shields: less damage to enemies', OWN.cost, { weaker: ['How much less', 0, 0.8] });
+knobsFor('helping_hand', 'Wooden Sickle: healing', OWN.sickle, { heals: ['Last hit heals', 0, 60] });
+knobsFor('helping_hand', 'Shields: friends take less damage', OWN.shield, { much: ['How much less', 0, 0.8], lasts: ['How long, ms', 500, 12000], tiles: ['Tiles', 1, 10] });
+knobsFor('helping_hand', 'Silver Spear: friends attack faster', OWN.spear, { much: ['How much faster', 0, 1], lasts: ['How long, ms', 500, 12000], tiles: ['Tiles', 1, 10] });
 
 export const combat: StartScreen = app => {
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;

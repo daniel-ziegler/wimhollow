@@ -2,7 +2,7 @@
 // Nothing here changes anything, so the browser and the server always agree. features/patchwork.ts keeps everyone's board, and features/build.ts
 // turns what lies on it into numbers for the fight.
 import { SHADOWS, type Bend } from './elementals';
-import { canHelp, HELPING } from './helping';
+import { canHelp, HELPING, weakerOf } from './helping';
 import { COSTS, SPIRIT } from './spirit';
 import { rightWait } from './clicks';
 import { energyIn, isItemId, takesBoth, wearOf, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from './items';
@@ -573,7 +573,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     return { tags: counts, seen: found.get(id)?.length ?? 0, empty: [...next].filter(k => pockets.has(k) && !owner.has(k)).length, charms: touching.filter(i => i.joins || (!i.free && !i.health)).length };
   };
   run(reaches(helpers).filter(({ from, nth, to }) => to !== null || !beams.has(`${from}:${nth}`)), true, null, (core, from) => {
-    const by = does(from), once = by === null ? undefined : infos[by]!.change?.({ ...beside(from), over: !!pieces[by]!.over }), much = muchOf(from), change = once && scaled(once, much);
+    const by = does(from), once = by === null ? undefined : infos[by]!.change?.({ ...beside(from), over: !!pieces[by]!.over }), much = muchOf(from), more = once && scaled(once, much), change = more?.friends ? { ...more, stronger: -weakerOf(core.item) } : more;
     if (!change || !helps(core, change)) return false;
     core.efficacy += change.efficacy ?? 0; core.stronger += change.stronger ?? 0; core.quicker += change.quicker ?? 0; core.bigger += change.bigger ?? 0;
     core.grudge += (change.grudge ?? 0) * (pieces[by!]!.over ? -1 : 1);
@@ -671,7 +671,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
   for (const core of cores.values()) if (cools && slotOf(core.placed) !== 'weapon') waits.set(core, (waits.get(core) ?? 1) * (1 - cools));
   if (stepOf(counts.lightning)) for (const core of cores.values()) core.quicker += BONUS.lightning.quicker * tags.lightning.much;
   if (stepOf(counts.life)) for (const core of cores.values()) if (slotOf(core.placed) === 'weapon') core.steals = tidy(core.steals + BONUS.life.steals * tags.life.much);
-  for (const core of cores.values()) { core.efficacy = soft(core.efficacy); core.grudge = Math.max(SOFT.least, core.grudge); const forFriends = core.friends * soft(core.stronger + HELPING.weaker); core.stronger = Math.max(SOFT.least, soft(core.stronger)); core.friends = tidy(forFriends / core.stronger); core.quicker = Math.min(SOFT.quickest, Math.max(SOFT.least, core.quicker) / (waits.get(core) ?? 1)); }
+  for (const core of cores.values()) { core.efficacy = soft(core.efficacy); core.grudge = Math.max(SOFT.least, core.grudge); const forFriends = core.friends * soft(core.stronger + weakerOf(core.item)); core.stronger = Math.max(SOFT.least, soft(core.stronger)); core.friends = tidy(forFriends / core.stronger); core.quicker = Math.min(SOFT.quickest, Math.max(SOFT.least, core.quicker) / (waits.get(core) ?? 1)); }
   for (const id of all) if (infos[id]!.passes) infos[id]!.arrows.forEach((a, nth) => { const p = pointsAt(id, a); if (!shown.has(`${id}:${nth}`)) show({ from: id, nth, x: p.x, y: p.y, way: p.way, to: null, via: [] }, 'off', null); });
 
   const healths = new Map<number, number>();

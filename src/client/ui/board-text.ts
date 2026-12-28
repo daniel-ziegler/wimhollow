@@ -20,7 +20,7 @@ import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
 import { elementShort } from './element-text';
 import { SPIRIT } from '../../rules/spirit';
-import { AID_REACH, aidFrom, AIDS, HELPING } from '../../rules/helping';
+import { aidBy, aidFrom, HELPING } from '../../rules/helping';
 import { TAG_NAMES } from './tags';
 
 export const BUTTONS: Record<WearSlot, string> = { weapon: 'left click', offhand: 'right click', boots: 'Space', pendant: 'Shift' };
@@ -106,9 +106,9 @@ const mendsAlready = (piece: SlotBuild) => livens(piece) && staffOf(piece.item) 
 export function helpText(item: ItemId): string {
   const aid = aidFrom(item);
   if (!aid) return item === 'harvest_sickle' ? `last hit heals the friend within ${SICKLE.reach} tiles who needs it most` : 'also heals friends';
-  const much = AIDS[aid].much, lasts = `for ${seconds(AIDS[aid].lasts)}`;
+  const by = aidBy(item, aid), { much } = by, lasts = `for ${seconds(by.lasts)}`;
   if (itemInfo(item).bow) return `arrows that pass friends give them ${signed(much)} Speed ${lasts}`;
-  return `last hit gives friends within ${AID_REACH.tiles} tiles ${aid === 'guard' ? `${signed(-much)} damage taken` : aid === 'strong' ? `${signed(much)} damage` : `${signed(much)} Speed`} ${lasts}`;
+  return `last hit gives friends within ${by.tiles} tiles ${aid === 'guard' ? `${signed(-much)} damage taken` : aid === 'strong' ? `${signed(much)} damage` : `${signed(much)} Speed`} ${lasts}`;
 }
 /** What one patch does to this piece. It goes on after the ability's name: "Dash (Space)" and "heals you …", or ": +20% damage". */
 function addedTo(piece: SlotBuild, added: Added, slots: Build['slots']): string {
