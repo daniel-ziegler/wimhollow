@@ -11,7 +11,7 @@ import { BLOOM_BEAM } from './bloom-beam';
 import { kinOf } from '../../rules/features/combat';
 import { GIANT } from '../../rules/features/way-numbers';
 import type { ItemId } from '../../rules/items';
-import { gaits } from './moves/gait';
+import { CALM_WALK, GAITS, gaits } from './moves/gait';
 import { spotting, steadies } from './moves/head';
 import type { Blade, More, Person, Pose } from '../game';
 import { shieldOnArm, straps } from './acorn-shield';
@@ -611,7 +611,7 @@ export class PeopleView {
   /** Steps while walking. ahead and side: which way they go, seen from the way they look: 1, 0 is straight ahead and -1, 0 backwards. Standing still, they breathe and look around. Arms are put up for a fight. */
   private pose({ up, parts, stride, sway, duck, held: thing, carried, quiver, shield, upper, fore }: Figure, time: number, held: Pose | null, drawn: number, ahead: number, side: number, guard: Person['shield']) {
     const { lean = 0, twist = 0, drop = 0, bend: folds = 0, hop = 0, stride: stance = 0, arms = [REST, REST], more, flies = 0 } = held ?? {}, set = stance * 4.5 * (1 - sway);
-    const swing = Math.sin(stride) * sway, lift = Math.cos(stride) * sway;
+    const swing = Math.sin(stride) * sway, lift = Math.cos(stride) * sway, swings = GAITS.on ? -0.7 * CALM_WALK.arms : 0.4;
     // Sideways the feet close and open instead of passing each other, and they point a little that way.
     parts.left.position.set(-3.2 + swing * side * 2, Math.max(0, -lift) * 2.6 + hop, swing * ahead * 4.4 + set);
     parts.right.position.set(3.2 - swing * side * 2, Math.max(0, lift) * 2.6 + hop, -swing * ahead * 4.4 - set);
@@ -624,7 +624,7 @@ export class PeopleView {
     arms.forEach(({ up: raised, out }, i) => {
       const side = i ? 1 : -1, arm = i ? parts.armR : parts.armL, far = Math.max(0, out), back = Math.max(0, -out);
       // The arm always starts at the shoulder. It stretches to throw a fist, which goes straight ahead however far the body has turned, and swings down and back to draw one.
-      arm.rotation.set(side * swing * ahead * 0.4 * (1 - raised) - (1.75 - far * 0.25) * (1 - back * 1.1) * raised, side * -0.35 * raised * (1 - far) - twist * Math.min(1, far), 0, 'YXZ');
+      arm.rotation.set(side * swing * ahead * swings * (1 - raised) - (1.75 - far * 0.25) * (1 - back * 1.1) * raised, side * -0.35 * raised * (1 - far) - twist * Math.min(1, far), 0, 'YXZ');
       bent(arm.position.set(side * (7 - raised * 1.4), 21, 1.5 - raised * 0.7), folds);
       arm.scale.set(1 + far * 0.2, 1 + far * 0.4, 1 + far * 0.2);
     });
@@ -664,7 +664,7 @@ export class PeopleView {
       reach({ yaw, elev: elev + Math.sin(time * 2) * 0.02 * calm, wrist: wrist + lift * 0.05 * calm, roll, far, straight, hands, slide }, up.quaternion, parts.armL, thing.joint);
       if (calm > 0) {
         // The arm swings as in any walk, and the wrist takes up part of it.
-        fold.setFromAxisAngle(SIDEWAYS, -swing * ahead * 0.4 * calm);
+        fold.setFromAxisAngle(SIDEWAYS, -swing * ahead * swings * calm);
         parts.armL.quaternion.premultiply(fold);
         thing.joint.position.sub(parts.armL.position).applyQuaternion(fold).add(parts.armL.position);
         thing.joint.quaternion.premultiply(aim.identity().slerp(fold, WRIST));

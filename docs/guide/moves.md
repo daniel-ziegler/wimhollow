@@ -11,7 +11,7 @@ Read this before you change how a person moves, or when you want to see a moveme
 | Key poses | `moves/poses.ts` | Five to eight poses for each swing, each with its moment in milliseconds. `AFTER` lets some parts come earlier or later |
 | Animator's clips | `moves/clips.ts`, `clips-data.ts` | Read off KayKit Character Animations 1.1 by Kay Lousberg (CC0), squeezed so that the blow lands when the rules say |
 
-**Walking, stopping and the dash** of everyone in the game are in `moves/gait.ts`, and the same page shows them beside the way from before. Springs carry starting, stopping and landing, and the dash has drawn poses (`DASH_KEYS`). `walkAll` gives everyone theirs, and `GAITS.on` is off only to compare.
+**Walking, stopping and the dash** of everyone in the game are in `moves/gait.ts`, and the same page shows them beside the way from before. Springs carry starting, stopping and landing, and the dash has drawn poses (`DASH_KEYS`). `walkAll` gives everyone theirs, and `GAITS.on` is off only to compare. How calm it is stands in `CALM_WALK`, with sliders under the boots. Stopping never swings past its end. `raised` keeps the walk off an arm that punches, throws or eats: any new pose for empty hands goes through `arms` for that.
 
 All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, now also the weight over the feet, each foot, the head and the free arm. When a blow lands is up to the rules, never to the drawing.
 
