@@ -30,7 +30,7 @@ export interface BoltWay {
   heals?: { much: Grows };
 }
 /** How many times as wide a full charge makes what bursts, and what drags. What is drawn goes by the same width as what is hit. */
-export const CHARGED = { bursts: 2.5, drags: 2 };
+export const CHARGED = { bursts: 3, drags: 2 };
 /** null: it is there at once and jumps on from enemy to enemy, see storm-staff.ts. */
 export const BOLTS: Record<Element | 'none', BoltWay | null> = {
   none: { speed: 17, size: [0.28, 0.45], part: 1, push: [1, 5], bursts: { wide: 1, part: 0.5 } },
