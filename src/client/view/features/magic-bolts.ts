@@ -15,6 +15,7 @@ import { DAWN } from '../gear/dawnsilver';
 import { tintOf } from '../wind/looks';
 import { airOf } from '../wind/wind';
 import { FACING } from './combat';
+import { middleOf } from './cores';
 
 interface Spot { x: number; y: number; z: number }
 type Orb = Extract<TierNews, { t: 'orb' }>;
@@ -100,17 +101,18 @@ export class MagicBolts {
   ends(news: Spent, now: number): { dir: number; small: boolean; power: number } | null {
     const one = this.all.get(news.id); if (!one) return null;
     this.drop(news.id);
-    const { x, z, wide, met, hits, lasts } = news, { news: { element, power, small, size }, dir } = one, imp = met ? fightOf(this.game).imps.get(met) : undefined;
-    const last = { x: imp?.x ?? x, y: HIGH, z: imp?.z ?? z }, at = () => { const o = met ? fightOf(this.game).imps.get(met) : undefined; if (o) { last.x = o.x; last.z = o.z; } return last; };
+    const { x, z, wide, met, hits, lasts } = news, { news: { element, power, small, size }, dir } = one;
+    // It bursts out of the middle of the body that it hit, where people see that, however big it is and wherever it walks.
+    const body = met === null ? null : middleOf(this.game, this.group, met, x, z), at = body?.at ?? (() => ({ x, y: HIGH, z })), last = { ...at() };
     if (!element) {
-      for (let i = this.calm() ? 0 : Math.round((hits ? 16 : 7) * (1 + 1.5 * power)); i > 0; i--) { const a = Math.random() * 6.28, v = (1 + 2.6 * Math.random()) * wide; this.twinkle({ x: last.x, y: HIGH, z: last.z, vx: Math.sin(a) * v, vy: 0.4 + 1.6 * Math.random(), vz: Math.cos(a) * v, at: now, lasts: 260 + 340 * Math.random(), size: 0.12 + 0.14 * Math.random() }, SPARKLES); }
+      for (let i = this.calm() ? 0 : Math.round((hits ? 16 : 7) * (1 + 1.5 * power)); i > 0; i--) { const a = Math.random() * 6.28, v = (1 + 2.6 * Math.random()) * wide; this.twinkle({ x: last.x, y: last.y, z: last.z, vx: Math.sin(a) * v, vy: 0.4 + 1.6 * Math.random(), vz: Math.cos(a) * v, at: now, lasts: 260 + 340 * Math.random(), size: 0.12 + 0.14 * Math.random() }, SPARKLES); }
       // One ring runs out to where it hits, and a stronger one stays further in.
-      for (const part of [1, 0.6]) airOf(this.game).ring({ x, z, far: wide * part, from: 0.2, at: now, ends: now + 130 + 40 * wide * part, tint: tintOf('storm_staff', null) });
+      for (const part of [1, 0.6]) airOf(this.game).ring({ x: last.x, z: last.z, far: wide * part, from: 0.2, at: now, ends: now + 130 + 40 * wide * part, tint: tintOf('storm_staff', null) });
     } else {
       const { stays, bursts, carries } = BOLTS[element as keyof typeof BOLTS] ?? {}, big = size / 0.3;
       elementsOf(this.game).drawn.push({ element, ms: 900, draw: fx => {
         fx.open(element, at, dir, small ? 0.6 : big, small ? 0.6 : Math.max(0.8, carries ? size : lasts ? 0.9 : wide), []);
-        if (bursts && !lasts) { fx.ring(element, x, z, 0.3, wide, 260); fx.patch(element, x, z, wide * 0.6, 900); }
+        if (bursts && !lasts) { fx.ring(element, last.x, last.z, 0.3, wide, 260); fx.patch(element, last.x, last.z, wide * 0.6, 900); }
         if (carries) fx.ring(element, x, z, 0.3, size * 1.5, 280);
       } });
       if (stays && lasts) this.stays(element, stays, news);

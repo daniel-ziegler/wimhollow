@@ -28,8 +28,8 @@ export interface BoltWay {
   drags?: { wide: number };
   /** With `through`: it takes whoever it meets along with it, hits them again and again, and throws them out where it ends. part: of each of those hits. */
   carries?: { every: number; part: number };
-  /** Nothing flies. It pours out of the staff for so long, in a cone that goes along with whoever holds it. far: in tiles. half: how wide to each side, in radians. part: of all its hits on one enemy together. */
-  pours?: { lasts: number; every: number; far: Grows; half: Grows; part: number };
+  /** Nothing flies. It pours out of the staff for so long, in a cone that goes along with whoever holds it. far: in tiles. half: how wide to each side, in radians. part: of all its hits on the nearest enemy together, and others: how much of that everyone else gets. stacks, more: how many stacks of its element the nearest one gets, and everyone else. What it hits after that leaves no more of them and doesn't renew them. */
+  pours?: { lasts: number; every: number; far: Grows; half: Grows; part: number; others: number; stacks: Grows; more: Grows };
   /** Stays where it hits or ends, or where the mouse points if that is nearer, and does something again and again to everyone so close by. */
   stays?: Stays;
   /** It takes so many times as long as a plain one until the next. */
@@ -42,7 +42,7 @@ export const CHARGED = { bursts: 3 };
 /** null: it is there at once and jumps on from enemy to enemy, see storm-staff.ts. */
 export const BOLTS: Record<Element | 'none', BoltWay | null> = {
   none: { speed: 17, size: [0.28, 0.45], part: 1, push: [1, 5], bursts: { wide: 1, part: 0.5 } },
-  fire: { speed: 0, size: [0, 0], part: 1, push: [0, 0], pours: { lasts: 1750, every: 250, far: [3.6, 6.5], half: [0.38, 0.62], part: 1 }, waits: 2.4 },
+  fire: { speed: 0, size: [0, 0], part: 1, push: [0, 0], pours: { lasts: 1750, every: 250, far: [3.6, 6.5], half: [0.38, 0.62], part: 0.4, others: 0.4, stacks: [2, 3], more: [1, 2] }, waits: 2.4 },
   lightning: null,
   life: { speed: 12, size: [0.3, 0.45], part: 0.4, push: [0, 0], seeks: 3, stays: { lasts: 4000, every: [500, 500], wide: [1.7, 3.2], part: 0.7, heals: [1.2, 2.4] }, waits: 2.7 },
   wind: { speed: 7, size: [0.8, 1.5], part: 0.3, push: [6, 11], through: true, carries: { every: 250, part: 0.14 }, waits: 1.4 },
@@ -61,7 +61,7 @@ const LAST = WEAPONS.storm_staff.moves.length - 1;
 
 type Enemy = Imp | Foe;
 /** What a press sent out: one bolt, and whatever comes of it. heard: those whose first hit counted as one of the staff. All others only put on what its element does. */
-interface Press { by: Player; piece: SlotBuild; damage: number; stagger: number; charge: number; heard: Set<Enemy>; struck: boolean }
+interface Press { by: Player; piece: SlotBuild; damage: number; stagger: number; charge: number; heard: Set<Enemy>; struck: boolean; /** How many stacks a cone has put on each so far. */ stacks: Map<Enemy, number> }
 /** met: whom it doesn't hit again. */
 interface Orb { id: number; press: Press; way: BoltWay; x: number; z: number; dir: number; left: number; size: number; part: number; small: boolean; met: Set<Enemy>; next: number }
 /** What pours out of a staff, or stays somewhere. */
@@ -79,7 +79,7 @@ function send(adventure: Adventure, press: Press, way: BoltWay, from: { x: numbe
 }
 /** One press of someone's staff. stagger and damage: of a full hit. far: how far it can fly. to: how far away the mouse points, if it does. */
 export function shoot(adventure: Adventure, by: Player, piece: SlotBuild, way: BoltWay, dir: number, far: number, damage: number, stagger: number, charge: number, to: number | null = null) {
-  const press: Press = { by, piece, damage, stagger, charge, heard: new Set(), struck: false };
+  const press: Press = { by, piece, damage, stagger, charge, heard: new Set(), struck: false, stacks: new Map() };
   if (way.pours) {
     stateOf(adventure).lasting.push({ press, way, x: by.x, z: by.z, from: adventure.now, next: adventure.now, count: 0 });
     tellTier(adventure, { t: 'pours', by: by.id, x: round(by.x), z: round(by.z), element: piece.element, dir: round(dir), power: round(charge), ...coneOf(way.pours, piece, charge), lasts: way.pours.lasts });
@@ -90,11 +90,12 @@ export function shoot(adventure: Adventure, by: Player, piece: SlotBuild, way: B
   send(adventure, press, way, { x: by.x + Math.sin(dir) * start, z: by.z + Math.cos(dir) * start }, dir, way.stays && to !== null ? Math.max(0.1, Math.min(far, to - start)) : far, grown(way.size, charge) * piece.bigger, way.part);
 }
 const coneOf = ({ far, half }: NonNullable<BoltWay['pours']>, piece: SlotBuild, charge: number) => ({ far: round(grown(far, charge) * piece.bigger), half: round(grown(half, charge)) });
-/** soft: it neither pushes nor stops them. Only the first hit of a press on somebody counts as one of the staff, or a cone of flames would set off everything seven times. */
-function strike(adventure: Adventure, press: Press, who: Enemy, dir: number, part: number, push: number, { drag = false, soft = false } = {}) {
+/** soft: it neither pushes nor stops them. stacks: how many hits of a press leave a stack of its element. Only the first hit of a press on somebody counts as one of the staff, or a cone of flames would set off everything seven times. */
+function strike(adventure: Adventure, press: Press, who: Enemy, dir: number, part: number, push: number, { drag = false, soft = false, stacks = Infinity } = {}) {
   const { by: player, heard, piece } = press, damage = round(press.damage * part), move = heard.size ? 0 : LAST;
   if (soft) harm(adventure, player, who, damage); else zap(adventure, player, who, dir, { damage, stagger: press.stagger * part, push, ...(!push && { still: true }), ...(drag && push > 0 && { drag }) });
-  if (heard.has(who)) { if (SPIRIT.on) soak(adventure, player, piece.elements, [{ who, damage }]); return; }
+  const has = press.stacks.get(who) ?? 0; press.stacks.set(who, has + 1);
+  if (heard.has(who)) { if (SPIRIT.on && has < stacks) soak(adventure, player, piece.elements, [{ who, damage }]); return; }
   heard.add(who);
   for (const hears of STRUCK) hears(adventure, { player, who, damage, dir, move });
 }
@@ -108,15 +109,17 @@ function counts(adventure: Adventure, press: Press) {
 const within = (adventure: Adventure, at: { x: number; z: number }, wide: number) => enemiesNear(adventure, at, wide + 2).filter(who => gap(who, at) - wideOf(who) <= wide);
 /** It hit somebody or got to its end, and does all that it does there. */
 function ends(adventure: Adventure, orb: Orb, first: Enemy | null) {
-  const { press, way, x, z, dir, part, small } = orb, { charge, piece, by } = press, at = { x, z }, { stays, carries } = way;
+  const { press, way, dir, part, small } = orb, { charge, piece, by } = press, { stays, carries } = way;
+  // Around the middle of whoever it hit, not where it touched them. Taken before the blow throws them.
+  const at = first ? { x: first.x, z: first.z } : { x: orb.x, z: orb.z };
   // What stays bursts only once it is over.
   const wide = small || stays ? 0 : widthOf(way, charge) * piece.bigger, near = wide ? within(adventure, at, wide).filter(who => who !== first) : [];
   if (first) strike(adventure, press, first, dir, part, grown(way.push, charge), { soft: small });
   for (const who of near) strike(adventure, press, who, wayTo(at, who), part * way.bursts!.part, grown(way.push, charge));
   if (carries) for (const who of within(adventure, at, orb.size)) strike(adventure, press, who, wayTo(at, who), carries.part, grown(way.push, charge));
   const lasts = small ? null : stays;
-  tellTier(adventure, { t: 'spent', by: by.id, x: round(x), z: round(z), id: orb.id, wide: round(lasts ? grown(lasts.wide, charge) * piece.bigger : wide), hits: near.length + (first ? 1 : 0), met: first && 'kind' in first ? first.id : 0, lasts: lasts?.lasts ?? 0, ends: round(lasts ? widthOf(way, charge) * piece.bigger : 0) });
-  if (lasts) stateOf(adventure).lasting.push({ press, way, x, z, from: adventure.now, next: adventure.now + grown(lasts.every, charge), count: 0 });
+  tellTier(adventure, { t: 'spent', by: by.id, x: round(at.x), z: round(at.z), id: orb.id, wide: round(lasts ? grown(lasts.wide, charge) * piece.bigger : wide), hits: near.length + (first ? 1 : 0), met: first && ('kind' in first ? first.id : 0), lasts: lasts?.lasts ?? 0, ends: round(lasts ? widthOf(way, charge) * piece.bigger : 0) });
+  if (lasts) stateOf(adventure).lasting.push({ press, way, ...at, from: adventure.now, next: adventure.now + grown(lasts.every, charge), count: 0 });
   counts(adventure, press);
 }
 /** Moves it for one step. Returns whether it goes on. */
@@ -164,7 +167,7 @@ function goesOn(adventure: Adventure, one: Lasting): boolean {
     for (const who of within(adventure, by, out)) {
       const away = gap(who, by), off = Math.abs(wrap(wayTo(by, who) - by.facing));
       if (off > half + Math.asin(Math.min(1, wideOf(who) / Math.max(0.01, away))) || covered(adventure, by, who)) continue;
-      strike(adventure, press, who, wayTo(by, who), pours.part / many, 0, { soft: true }); hits++;
+      strike(adventure, press, who, wayTo(by, who), pours.part * (hits ? pours.others : 1) / many, 0, { soft: true, stacks: Math.round(grown(hits ? pours.more : pours.stacks, charge)) }); hits++;
     }
     if (hits) counts(adventure, press);
     return one.count < many;

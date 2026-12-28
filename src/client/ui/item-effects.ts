@@ -92,7 +92,7 @@ export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as 
 /** The two damages of the Silver Staff's right click: pressed, and charged all the way. */
 function boltDamage(way: BoltWay | null, bigger: number, power: number): Effect[] {
   return ([[STORM.quick, 0, 'tap'], [STORM.damage[1], 1, { held: STORM.full }]] as const).map(([much, charge, when]): Effect => (way?.pours
-    ? { when, does: damage(much * way.pours.part * power), to: 'cone', within: grown(way.pours.far, charge) * bigger, over: way.pours.lasts }
+    ? { when, does: damage(much * way.pours.part * power), to: 'first', within: grown(way.pours.far, charge) * bigger, over: way.pours.lasts }
     : { when, does: damage(much * (way?.part ?? 1) * power), to: way?.through ? 'way' : 'first', within: STORM.reach * bigger }));
 }
 /** What else it does with an element. all: beside those of the other elements, where the two damages are those without one. */
@@ -103,7 +103,8 @@ function boltEffects(e: Element | null, bigger: number, all = false): Effect[] {
   // Alone it says what its own first hit does, so everything after that is a part of that one.
   const of = (part: number): Effect['does'] => ({ k: 'damage', part: part / (all ? 1 : way.part), of: 'hit' });
   const does: Effect[] = [
-    ...(pours && all ? [{ does: { k: 'damage', part: pours.part, of: 'hit' }, to: 'cone', within: grown(pours.far, 1) * bigger, over: pours.lasts } satisfies Effect] : []),
+    ...(pours && all ? [{ does: { k: 'damage', part: pours.part, of: 'hit' }, to: 'first', within: grown(pours.far, 1) * bigger, over: pours.lasts } satisfies Effect] : []),
+    ...(pours && e ? [{ does: { k: 'damage', part: all ? pours.part * pours.others : pours.others, of: 'hit' }, to: 'cone' } satisfies Effect, { when: full, does: { k: 'stack', state: e, many: grown(pours.stacks, 1) }, to: 'first' } satisfies Effect, { when: full, does: { k: 'stack', state: e, many: grown(pours.more, 1) }, to: 'others' } satisfies Effect] : []),
     ...(all && e && !pours ? [{ does: of(way.part), to: way.through ? 'way' : 'first' } satisfies Effect] : []),
     ...(seeks ? [{ does: { k: 'seeks' } } satisfies Effect] : []),
     ...(carries ? [{ does: { k: 'carries' }, to: 'hit' } satisfies Effect, { does: of(carries.part), to: 'hit', every: carries.every } satisfies Effect] : []),
