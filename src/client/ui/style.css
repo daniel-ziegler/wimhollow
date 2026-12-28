@@ -1,5 +1,10 @@
+/* --ui is the size of the interface that somebody chose in the menu (menu.ts): nearly everything is in rem, and the bar takes it by itself (bag.css).
+   Windows like the bag are as large as the screen allows already, and their words are cut off beyond 100%. So while one is open, everything in rem goes back to that, and only what stands behind it is kept as large as it was. */
+:root.paned { font-size: 16px; }
+.paned :is(#side, #hearts, #tracks) { zoom: var(--ui); }
+.paned #hud#hud #tracks { --p: clamp(.82px, min(100vw / 1920, 100dvh / 1080), 1.15px); }
 /* Buttons are light beige, never yellow, because Becca asked for that: the button, its light edge or chosen look, and under the mouse. */
-:root { --button: #e5cea8; --button-top: #f5e9d2; --button-lit: #eedcbd; color-scheme: dark; font: 16px/1.4 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; color: #fff8e4; }
+:root { --button: #e5cea8; --button-top: #f5e9d2; --button-lit: #eedcbd; color-scheme: dark; font: calc(16px * var(--ui, 1))/1.4 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; color: #fff8e4; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #24504f; overscroll-behavior: none; }

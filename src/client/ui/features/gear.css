@@ -38,6 +38,8 @@
 #hud#hud #worn .kit .slot > :is(img, .no-picture) { left: 4%; top: 4%; width: 92% !important; height: 92% !important; }
 #hud#hud #worn .kit .slot > svg { left: 18%; top: 18%; width: 64%; color: var(--t3); }
 #hud#hud #worn .kit .slot.bare { background: none; border-color: var(--t0) !important; opacity: .6; }
+/* Nothing to see before the first tool. */
+#worn .kit:not(:has(.slot:not(.bare))) { display: none; }
 /* The wand's slot has a key, and is lit while you build. */
 #worn .kit .slot > kbd { min-width: max(30 * var(--p), .85rem); height: max(30 * var(--p), .85rem); box-sizing: border-box; border: max(2 * var(--p), 1.5px) solid var(--ink); border-radius: 2rem; background: var(--paper); color: var(--ink); font: 600 max(18 * var(--p), .58rem)/1 Fredoka, sans-serif; }
 #hud#hud #worn .kit .slot:is(.on, .calls) { background: var(--stitch); }
