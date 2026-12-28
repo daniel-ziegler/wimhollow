@@ -122,3 +122,24 @@ export function edelweissSpear(): Shape {
     piece(ball(), MOON, [0, y, 0], O, [0.075, 0.075, 0.055]), piece(ball(), shade, [0, y - 0.09, 0], O, [0.058, 0.05, 0.058]),
   ]) };
 }
+
+/** How far up a shield's middle is. */
+export const SHIELD_MIDDLE = 0.27;
+/** Silver Shield: a round, shallow disc that flies as well as it covers, with a sharp bright rim, and a moonstone in a star of silver in its middle. It faces +z, like the Acorn Shield. */
+export function silverShield(): Shape {
+  const y = SHIELD_MIDDLE, faces = [Math.PI / 2, 0, 0] as const;
+  const ring = (wide: number, thick: number, deep: number, color: number) => piece(new THREE.TorusGeometry(wide, thick, 8, 36), color, [0, y, deep]);
+  return { solid: join([
+    // Its curved face, darker toward the rim, and a wooden back.
+    lathe([[0, 0.095], [0.1, 0.088], [0.17, 0.066], [0.18, 0.02], [0, 0.02]], light, [0, y, 0], faces, 1, 32),
+    lathe([[0.165, 0.068], [0.24, 0.034], [0.285, 0], [0.24, -0.012], [0.165, 0.01]], body, [0, y, 0], faces, 1, 32),
+    lathe([[0, -0.012], [0.235, -0.012], [0.24, 0.012], [0, 0.03]], WOOD, [0, y, 0], faces, 1, 28),
+    ring(0.29, 0.02, 0, edge), ring(0.172, 0.013, 0.066, shade),
+    ...Array.from({ length: 8 }, (_, i) => { const a = i / 8 * TAU, far = i % 2 ? 0.105 : 0.125; return piece(new THREE.ConeGeometry(0.026, i % 2 ? 0.08 : 0.13, 6), edge, [Math.sin(a) * far, y + Math.cos(a) * far, 0.084], [0, 0, -a], [1, 1, 0.5]); }),
+    // Bright studs between the rings show how fast it spins.
+    ...Array.from({ length: 4 }, (_, i) => { const a = (i + 0.5) / 4 * TAU; return piece(ball(), CREAM, [Math.sin(a) * 0.23, y + Math.cos(a) * 0.23, 0.04], O, [0.024, 0.024, 0.016]); }),
+    piece(ball(), MOON, [0, y, 0.1], O, [0.062, 0.062, 0.042]),
+    // The grip behind it.
+    rod([[0, y - 0.09, -0.01], [0, y - 0.05, -0.06], [0, y + 0.05, -0.06], [0, y + 0.09, -0.01]], 0.017, CREAM, 8),
+  ]) };
+}

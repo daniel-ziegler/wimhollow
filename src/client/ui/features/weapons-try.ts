@@ -25,6 +25,7 @@ export const HOW: Record<string, string> = {
   cloud_staff: 'Hold left click: a wave of light, then a longer breath and a much larger wave. The light hurts every enemy in its way. With a Life Pendant it heals friends too: press “A friend” to have someone to heal.',
   edelweiss_spear: 'It takes both hands. Hold left click: two stabs, one with a step forward, and a bigger one. PRESS and hold to charge, and let go to dash into an enemy: the first stab ends the dash, and two more follow at once. Let go early for a shorter dash with one or two. Whoever the tip reaches takes half as much damage again.',
   storm_staff: 'It takes both hands. Hold left click: a slice, a slash forward, a twirl overhead that hits with both ends, and one big turn. PRESS for a jab with the sharp back end, or keep holding for up to 3 seconds: the longer, the harder and the further. With a pendant it is a ray of that element instead.',
+  silver_shield: 'Hold left click for two slashes and a throw that comes back. PRESS and hold to block.',
   acorn_shield: 'PRESS and hold to keep your shield up, and let go to lower it. Raised just before a blow, it stops all of it.',
   none: 'Only the main hand, to compare.',
 };

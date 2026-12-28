@@ -1,14 +1,14 @@
 // Alpha 1.0: whom enemies go for, the shield, healing and the glow, what pendants add, the board, levels, and what puzzles teach.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
 import { DASH, STEP_MS } from '../src/rules/config';
 import { laidBoard } from '../src/rules/features/build';
-import { harm, healthOf, layDown, spawnFoe, zap } from '../src/rules/features/combat';
+import { harm, healthOf, hurtPlayer, layDown, spawnFoe, zap } from '../src/rules/features/combat';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { carriesOn, carrySteps, lungeOf, lungeSteps, stabsOf } from '../src/rules/features/spear';
-import { isRaised } from '../src/rules/features/shield';
+import { isAway, isRaised } from '../src/rules/features/shield';
 import { gainXp, levelOf, pocketsOf, xpUpTo } from '../src/rules/features/levels';
 import { boardOf } from '../src/rules/features/patchwork';
 import { teach } from '../src/rules/features/teaching';
@@ -19,6 +19,7 @@ import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
 import { FIRST, KNOWN, TEACHES } from '../src/rules/teaches';
 import { World, type Player } from '../src/rules/world';
 import type { ItemId } from '../src/rules/items';
+import { SPIRIT } from '../src/rules/spirit';
 
 const valley = LANDS['valley-1'](), OPEN: WorldMap = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] }, { x: X, z: Z } = OPEN.spawn;
 
@@ -118,6 +119,28 @@ describe('the shield', () => {
     m.run(5000); send(); m.run(STEP_MS); hold(false); m.run(1000); expect(isUp()).toBe(false);
     hold(true); m.run(500); layDown(m.adventure, ada, 1000, 0); m.run(1500); expect(isUp()).toBe(false);
     hold(true); expect(isUp()).toBe(true); m.adventure.take(ada, { acorn_shield: 1 }); m.run(100); m.adventure.give(ada, { acorn_shield: 1 }); m.run(500); expect(isUp()).toBe(false);
+  });
+});
+
+describe('a shield as the weapon', () => {
+  const armed = (item: ItemId) => { SPIRIT.on = true; const m = meadow(), ada = m.join('Ada', X, Z, item); m.ask(ada, 'gear', { wear: item }); m.run(300); return { m, ada, hold: (up: boolean) => m.ask(ada, 'abilities', { press: 'offhand', dir: 0, up }) }; };
+  afterEach(() => { SPIRIT.on = false; });
+  it('flies out and back, hits both ways, never blocks meanwhile, and is always caught, also by whoever walks off', () => {
+    const { m, ada, hold } = armed('silver_shield'), far = m.imp(X + 4, Z);
+    for (let n = 0; n < 2; n++) { m.punch(ada, Math.PI / 2); m.run(400); }
+    expect(far.hp).toBe(1000);
+    m.punch(ada, Math.PI / 2); hold(true); m.run(50); hold(false); m.run(400); expect(isAway(m.adventure, ada)).toBe(false); // the block cut it short
+    m.run(3000); for (let n = 0; n < 3; n++) { m.punch(ada, Math.PI / 2); m.run(n < 2 ? 400 : 420); }
+    expect(isAway(m.adventure, ada)).toBe(true); hold(true); m.run(50); expect(isRaised(m.adventure, ada)).toBe(false);
+    ada.x -= 6; m.run(1500);
+    expect(isAway(m.adventure, ada)).toBe(false); expect(isRaised(m.adventure, ada)).toBe(true);
+    expect(m.news('combat').filter(n => n.hit === far.id && n.far === true).length).toBe(2);
+  });
+  it('answers a Perfect Block with its last blow, and only then', () => {
+    const { m, ada, hold } = armed('acorn_shield'), moves = () => m.news('combat').flatMap(n => (n.swing === ada.id ? [n.move] : [])), answer = () => m.ask(ada, 'combat', { punch: 0, seen: 0, answers: true });
+    ada.facing = 0; answer(); m.run(3000); hold(true); m.run(100);
+    const before = healthOf(m.adventure, ada); hurtPlayer(m.adventure, ada, 10, Math.PI, 5, m.imp(X, Z + 1).id); expect(healthOf(m.adventure, ada)).toBe(before);
+    answer(); expect(moves()).toEqual([0, 2]);
   });
 });
 
