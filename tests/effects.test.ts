@@ -39,7 +39,7 @@ const says = <K extends Does['k']>(all: readonly Effect[], k: K) => all.map(e =>
 
 describe('what a tooltip says about stacks is what happens', () => {
   for (const element of STATES) it(element, () => {
-    const all = stateEffects(element), { most, ms } = says(all, 'upto'), uses = element === 'lightning', f = fight();
+    const all = stateEffects(element), uses = element === 'lightning', { most, ms } = uses ? { most: all.map(e => e.when).find((w): w is { stacks: number } => typeof w === 'object' && 'stacks' in w)!.stacks, ms: says(all, 'stays').ms } : all.find(e => e.stacks)!.stacks!, f = fight();
     f.hit(element);
     expect(f.on(element)).toBe(says(all, 'stack').many);
     // A hit just before the end keeps every stack, and without one they are gone.
