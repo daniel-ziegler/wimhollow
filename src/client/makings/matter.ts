@@ -113,7 +113,7 @@ export const POWERS: Readonly<Record<Element, Power>> = {
   shadow: { name: 'Shadow', always: { tint: 0.65, bright: -0.35, xFast: 0.75, xLife: 1.4, falls: -7, sways: 0.25, floats: 0.5 }, on: { shines: { tint: 0.2, bright: -0.2 }, lives: { xSize: 0.8, xLife: 0.85 } }, stays: { lives: 0.4 }, air: [0xa06cc8, 0x3c1762], after: { how: 'clings', ms: 900, size: 0.55 },
     // Dark smoke that lags behind the blade.
     wears: { many: 0.6, drift: [0.12, 0.45, 0.05], sinks: -0.35, wisps: { many: 7, lasts: 700, wide: 0.17, strong: 0.95, air: [0x8a45c4, 0x32134f] }, things: [{ part: 1, size: 0.055, shape: [0.8, 1], colors: [0x32134f, 0x5a2490, 0x8a45c4] }] } },
-  radiance: { name: 'Radiance', always: { tint: 0.5, bright: 0.4, falls: -4, xLife: 1.1, floats: 0.3 }, on: { shines: { tint: 0.3, bright: 0.4, xMany: 1.35, xLong: 1.3 } }, stays: { shines: 0.5 }, after: { how: 'carries', ms: 700, size: 0.12 },
+  radiance: { name: 'Radiance', always: { tint: 0.5, bright: 0.4, falls: -4, xLife: 1.1, floats: 0.3 }, on: { shines: { tint: 0.3, bright: 0.4, xMany: 1.35, xLong: 1.3 } }, stays: { shines: 0.5 },
     // Motes of light that rise as over a sunny meadow.
     wears: { many: 1.15, drift: [0.1, 0.4, 0.1], sinks: -0.6, shines: true, wisps: { many: 3, lasts: 480, wide: 0.055, strong: 0.95, air: [0xfffbe0, 0xffd257] }, things: [{ part: 3, size: 0.05, shape: [1, 1], colors: [0xffffff, 0xfff3b0, 0xffd65c] }, { part: 1, size: 0.08, shape: [0.35, 1.2], colors: [0xfff3b0, 0xffd65c] }] } },
   // Plants bloom, and all else floats and takes a green shimmer.
