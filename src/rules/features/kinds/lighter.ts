@@ -65,8 +65,8 @@ export const NEW_WHIRL: Kind = Object.defineProperties({
   },
 } satisfies Kind, { hp: { get: () => TOPS.hp, enumerable: true }, damage: { get: () => TOPS.damage, enumerable: true } });
 
-/** The Bellstilt: more clouds, and a heavy blow or `hits` in a row knock its stilts away. Then its bell `lies` on the ground, and no hit stops it for `safe` after that. */
-export const STILTS = { hp: 38, again: 7500, petal: 19, hits: 4, lies: 2400, safe: 5000 };
+/** The Bellstilt: more clouds, and a heavy blow or `hits` in a row knock its stilts away. Then its bell `lies` on the ground, it lets out a cloud as it gets up, and no hit stops it for `safe` after that. */
+export const STILTS = { hp: 52, again: 7500, petal: 19, hits: 4, lies: 1400, safe: 5000 };
 export const NEW_BELLSTILT: Kind = Object.defineProperties({
   // Nobody makes it mad: being felled, and standing firm after that, is its own answer to many hits.
   ...BELLSTILT_KIND, takes: feelsAll, think: stilted(STILTS), temper: Infinity,

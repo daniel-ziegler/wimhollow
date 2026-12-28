@@ -205,6 +205,8 @@ export class ToadFigure {
 
   /** How big the staff's flame burns. 1 is at rest, and it grows while a fireball is coming. */
   fire = 1;
+  /** How far its staff is down after a throw. When it charges again right away, it comes up from there. */
+  private thrown = 0;
 
   /** A blow landed. strong: 1 for most, and more for a heavy one. bright: how white it gets. */
   hurt(strong: number, bright: number) { this.jolt = strong; this.light.hurt(strong, bright); }
@@ -220,6 +222,7 @@ export class ToadFigure {
   /** act: what it does, and for how many seconds. moved: tiles since the last picture. */
   pose(act: ToadAct, age: number, moved: number, seconds: number) {
     this.time += seconds; this.stride += moved * 3.4;
+    if (act !== 'fire') this.thrown = 0;
     this.going += ((moved > 0.0008 ? 1 : 0) - this.going) * Math.min(1, seconds * 8);
     this.jolt *= Math.exp(-seconds * 8);
     const { time, going, jolt } = this, breath = Math.sin(time * 1.9), haul = Math.sin(this.stride), step = Math.max(0, Math.cos(this.stride)) * going;
@@ -254,7 +257,7 @@ export class ToadFigure {
     } else if (act === 'fire') {
       age = fit(age, TOAD.fire, 1, 1.85);
       // With the staff in the air nothing holds it up, so it sinks onto its belly.
-      const up = over(age, 0, 0.5), throwIt = over(age, 0.95, 1.08), back = over(age, 1.35, 1.85), high = up * (1 - back);
+      const up = over(age, 0, 0.5), thrown = over(age, 0.95, 1.08), throwIt = this.thrown = Math.max(thrown, this.thrown - seconds * 5), back = over(age, 1.35, 1.85), high = up * (1 - back);
       y -= high * 0.2; roll -= high * 0.16; pitch += -high * 0.12 + throwIt * (1 - back) * 0.22; staffY = high * 0.42; staffX += -high * 0.3 + throwIt * (1 - back) * 0.85; staffZ = high * 0.06;
       jawX += high * (1 - throwIt) * 0.16 + throwIt * (1 - back) * 0.34; fire = (1 + over(age, 0, 0.95) * 1.6) * (1 - throwIt) + back; clawX -= high * 0.35;
     } else if (act === 'beaten') {

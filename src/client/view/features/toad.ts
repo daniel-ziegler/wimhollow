@@ -17,6 +17,7 @@ import { acrossOf } from '../../makings/ways';
 import { coresOf } from './cores';
 import type { FeatureView, Scene } from './scene';
 import { PLOPS, shard } from './toad-fall';
+import { stretch, stripMesh } from './strip';
 import { ToadFigure } from './toad-figure';
 
 const { corals, golds, woods } = COLORS;
@@ -68,6 +69,30 @@ function live(game: Game): Scene {
   const sweep = under(wedge(0.1, 1), both(flat(corals[2], 0.28)), -3), sweepFull = under(wedge(0.1, 1), both(flat(corals[2], 0.4)), -2), sweepEdge = under(wedge(0.965, 1.01), both(flat(golds[3], 0.95)), -1);
 
   // Where a fireball will come down, and what it leaves. The edge is ragged like a scorch mark, but keeps to the size that burns.
+  // Where its next fireballs will fly, while it charges, and the ball that grows over its staff.
+  const ways = [0, 1, 2].map(() => { const m = stripMesh(); m.renderOrder = -1; group.add(m); return m; });
+  let growing: FlatBall | null = null;
+  /** age: how far its charge is, or null once the ball is on its way. three: whether it throws three. */
+  const charge = (age: number | null, three: boolean) => {
+    if (age === null) { if (growing) { douse(growing); growing = null; } return; }
+    const { aims, lands, spread, radius } = TOAD.fire;
+    growing ??= throwOne(staffAt.x, staffAt.y, staffAt.z, at.facing, 0.1);
+    // It swells in jolts, and sits still for the moment before it flies.
+    const q = Math.min(1, Math.max(0, age - 0.12) / (aims - 0.12)), jolts = q < 1 ? 0.1 * Math.sin(age * 38) * q : 0.04 * Math.sin(age * 90);
+    growing.grow(BIG * 1.2 * (0.12 + 0.88 * q * (2 - q) + jolts));
+    growing.show(staffAt.x, staffAt.y + 0.35 * q, staffAt.z, 0.4 + age, { x: 0, y: 1, z: 0 });
+    growing.tail(0.4);
+    fire.glow({ x: staffAt.x, y: staffAt.y, z: staffAt.z }, 1.2 + 1.6 * q);
+    // The way to whoever stands there, as far as the ball will fly.
+    const spots: { x: number; z: number }[] = [game.position, ...[...game.people.values()].map(p => p.shown)];
+    const ahead = spots.map(p => { const off = Math.atan2(p.x - at.x, p.z - at.z) - at.facing; return { far: Math.hypot(p.x - at.x, p.z - at.z), off: Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) }; }).filter(p => p.off < 0.5).sort((a, b) => a.off - b.off)[0];
+    const far = Math.min(TOAD.fire.range, Math.max(3, (ahead?.far ?? 7) + 0.2));
+    for (const i of three ? [0, 1, 2] : [1]) {
+      const way = at.facing + (i - 1) * spread, m = ways[i]!;
+      m.visible = true; m.position.set(at.x + Math.sin(way) * TOAD.radius, 0, at.z + Math.cos(way) * TOAD.radius); m.rotation.y = way;
+      stretch(m, Math.max(0.5, far - TOAD.radius), radius, age / lands, Math.min(1, age / 0.15));
+    }
+  };
   const disc = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), rim = new THREE.RingGeometry(0.94, 1.02, 56).rotateX(-Math.PI / 2), scorch = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
   { const p = scorch.getAttribute('position'); for (let i = 1; i < p.count; i++) { const a = ((i - 1) / 40) * 6.283, k = 1.04 + 0.05 * Math.sin(a * 5) + 0.04 * Math.sin(a * 9 + 1); p.setXYZ(i, p.getX(i) * k, 0, p.getZ(i) * k); } }
   const front = new THREE.RingGeometry(0.93, 1, 64).rotateX(-Math.PI / 2), trail = new THREE.RingGeometry(0.76, 0.94, 64).rotateX(-Math.PI / 2);
@@ -163,7 +188,7 @@ function live(game: Game): Scene {
     },
     frame(now, elapsed) {
       const seconds = Math.min(elapsed, 100) / 1000;
-      for (const m of [spot, full, edge, outer, outerEdge, sweep, sweepFull, sweepEdge]) m.visible = false;
+      for (const m of [spot, full, edge, outer, outerEdge, sweep, sweepFull, sweepEdge, ...ways]) m.visible = false;
       // It lives in one place, so most of the time nobody sees it.
       const seen = toad !== null && news !== null && Math.hypot(news.x - game.position.x, news.z - game.position.z) < SEEN;
       if (toad) toad.group.visible = seen;
@@ -224,6 +249,7 @@ function live(game: Game): Scene {
           for (const [mesh, size] of [[sweep, grown], [sweepFull, radius * coming], [sweepEdge, grown]] as const) { mesh.visible = coming > 0.05; mesh.position.set(at.x, 0.06, at.z); mesh.rotation.y = at.facing; mesh.scale.setScalar(size); }
         }
         fire.hold(toad.flameAt(staffAt), seconds, STAFF * toad.fire);
+        charge(act === 'fire' && age < TOAD.fire.lands ? age : null, news.health * 2 <= news.full);
         if (act === 'fire' && age < TOAD.fire.lands + 0.3 && Math.random() < seconds * 26) { const p = toad.flameAt(new THREE.Vector3()), a = Math.random() * 6.28; air.bits?.scatter('fire', p.x + Math.sin(a) * 0.7, p.y, p.z + Math.cos(a) * 0.7, 1, 1.2, 0.8); }
       }
 
