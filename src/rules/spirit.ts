@@ -23,6 +23,6 @@ export const GIVES = { bee: 10 };
 export const FLOW = { fight: 4000 };
 /** For the patches that change what energy does (features/energy.ts). least: no pendant holds less, so that Shift always fits in. plenty: a Full Moon works from this part of all it holds. health: what a Blood Thistle takes for each energy that is missing, and spares: this part of all health it never touches.
  * rests: milliseconds between two drinks of a Swallow. longer: how much longer a Kettle Drum makes a Rush for each enemy that you knock out in it, and longest: how long one can get, in milliseconds. Keep that below the `wait` of a Rush, so that none goes on forever. ring: what it adds to a Surge, all around. */
-export const ENERGY_PATCHES = { least: 25, plenty: 0.8, health: 1, spares: 0.25, rests: 1000, longer: 1500, longest: 8000, ring: { damage: 25, reach: 3, stagger: 300, push: 1.2 } };
+export const ENERGY_PATCHES = { least: 25, plenty: 0.8, health: 1, spares: 0.25, rests: 1000, longer: 1500, longest: 8000, falls: 175, ring: { damage: 25, reach: 3, stagger: 300, push: 1.2 } };
 /** How much a pendant holds, with what patches add to it (`holds`). */
 export const holdsOf = (kind: Energy, more = 0): number => (more ? Math.max(ENERGY_PATCHES.least, Math.round(ENERGIES[kind].most * (1 + more))) : ENERGIES[kind].most);

@@ -105,7 +105,7 @@ export const WIM_LINES = {
   'now.plant': now('to plant your first seed', 'That seed is dreaming of a planter. I can tell.'),
   'now.water': now('to water your first plant', 'Thirsty little thing. Water makes it grow faster. Drip, drip.'),
   'now.book': now('to read the recipe book', 'Somebody left a book beside the ruins. It smells of soup.'),
-  'now.cook': now('to cook your first dish', 'Three of the same, into the pot. Then we wait. Then we sniff.'),
+  'now.cook': now('to cook your first dish', 'Three things, into the pot. Then we wait. Then we sniff.'),
   'now.grow': now('to upgrade the cooking fire', 'Your little fire wants to be a kitchen. Feed it something new.'),
   'now.any': { part: FREE, when: 'You click on him, and your goal has no line of its own', in: GEAR, text: '“{goal}.” That’s what it says up there. I’m only the company.', fills: { goal: 'Forge the weapon' } },
   'now.none': now('nothing any more', 'Nothing left to do. We could just look at things.'),

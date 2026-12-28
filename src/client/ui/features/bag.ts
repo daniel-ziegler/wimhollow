@@ -11,6 +11,7 @@ import { USE_REACH } from '../../../rules/config';
 import { GROUPS, holds, isItemId, isKeepsake, isLoose, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, spacesIn, spacesUsed, bestTool, toolSlotOf, heldIn, type Group, type ItemId, type RecipeId, type WearSlot } from '../../../rules/items';
 import { Gift } from '../gift';
 import { cookbook, cookingPage } from '../cooking-page';
+import { levelRow } from '../level-row';
 import { Leaves, star } from '../leaves';
 import { inOrder, onShelves } from '../recipe-order';
 import { isPatch, kindOf } from '../kinds';
@@ -390,7 +391,7 @@ export const bag: StartScreen = app => {
     }).join('')}</nav>
       <section class="with-gear whole-names"><header><h2>${name ?? 'Everything'}</h2>
         <label class="search">${LENS}<input type="search" name="item-filter" data-at="search" value="${plain(search)}" placeholder="Search" aria-label="Search your items" ${NO_FILL} spellcheck="false" maxlength="30"></label>
-        <div class="sorts" role="group" aria-label="Sort by">${Object.entries(SORTS).map(([id, name]) => `<button type="button" data-at="sort-${id}" data-sort="${id}" aria-pressed="${id === sort}">${name}</button>`).join('')}</div></header>
+        <div class="sorts" role="group" aria-label="Sort by">${Object.entries(SORTS).map(([id, name]) => `<button type="button" data-at="sort-${id}" data-sort="${id}" aria-pressed="${id === sort}">${name}</button>`).join('')}</div>${game.gear && !chest() ? levelRow(game) : ''}</header>
         ${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear, false, slot => backIn(game, slot))}<div class="pockets">${lacks ? none : ''}${parts.map(({ part, has }) => `<h3 class="${part} ${part === 'spaces' && used >= room ? 'full' : ''}">${part === 'spaces' ? full : `${PARTS[part]}${part === 'yours' && chest() ? ', not for chests' : ''}`}</h3>${has.map(pocket).join('')}`).join('')}${whole && used < room ? `<h3>${used ? `${room - used} free ${room - used === 1 ? 'space' : 'spaces'}` : `All ${room} spaces free`}</h3>${empty(used, room)}` : ''}</div></section>`;
   }
   /** Why someone can't put this down or into a chest. */
@@ -461,7 +462,7 @@ export const bag: StartScreen = app => {
   let showsBoard = false;
   const boards = anyBoard();
   if (boards) boards.heard = () => { if (open) draw(); };
-  cookbook.heard = () => { if (open && page === 'cooking') draw(); };
+  cookbook.heard = () => { if (open && (page === 'cooking' || page === 'items')) draw(); };
   cookbook.show = () => { if (!open) show(true); page = 'cooking'; picked = null; shown = null; dish = 'how'; draw(); };
   function draw() {
     if (drag?.moving) return; // The finger is on something that this would replace.

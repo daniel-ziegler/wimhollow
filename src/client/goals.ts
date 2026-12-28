@@ -3,13 +3,12 @@
 import { isThirsty } from '../rules/features/farming';
 import type { FarmStep } from '../rules/features/farm-steps';
 import type { GoalsNews } from '../rules/features/goals';
-import { DISHES } from '../rules/dishes';
 import { BASICS } from '../rules/recipe-book';
 import { STATION } from '../rules/station';
-import { cookbook } from './ui/cooking-page';
+import { cookbook, mixOf } from './ui/cooking-page';
 import { openShrine, standingOf } from './levels';
 import { bestAxe, cuts, treesOf } from '../rules/chopping';
-import { cropOf, isRipe, pailOf, PLANTER_SEEDS, seedsIn, wildCrop } from '../rules/crops';
+import { CROPS, cropOf, isRipe, pailOf, PLANTER_SEEDS, seedsIn, wildCrop } from '../rules/crops';
 import type { Thing } from '../rules/things';
 import type { WimLineId } from '../rules/wim-lines';
 import type { BossKind } from '../rules/features/bosses/boss';
@@ -150,9 +149,11 @@ function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'pla
     case 'book': return { text: 'Read the recipe book beside the ruins', places: near(t => t.kind === 'recipe_book', 1.2) };
     case 'cook': {
       if (!things.some(t => t.kind === 'cooking_fire')) return make('cooking_fire', 'cooking fire', 'to cook on');
-      // The easy dishes of the book are three of a kind.
-      const kinds = [...new Set(BASICS.map(id => DISHES[id].mix[0]))], have = Math.max(...kinds.map(one => bag[one] ?? 0));
-      return have >= 3 || things.some(t => t.kind === 'cooking_fire' && t.state.mix) ? { text: 'Cook three of a kind at your cooking fire', places: fire } : { text: `Gather three of a kind to cook: ${kinds.map(one => itemInfo(one).name).join(' or ')}`, count: `${have}/3`, places: near(t => { const crop = wildCrop(t); return crop !== null && (kinds as readonly string[]).includes(crop) && !t.state.gone; }) };
+      // The easy dish of the book that you have the most for.
+      const [dish, needs, have] = BASICS.map(id => { const needs = listItems(mixOf(id)); return [id, needs, needs.reduce((sum, [item, of]) => sum + Math.min(of, bag[item] ?? 0), 0)] as const; }).reduce((best, next) => (next[2] > best[2] ? next : best));
+      const all = needs.reduce((sum, [, of]) => sum + of, 0), missing = needs.filter(([item, of]) => (bag[item] ?? 0) < of).map(([item]) => item);
+      if (have === all || things.some(t => t.kind === 'cooking_fire' && t.state.mix)) return { text: 'Cook your first dish at your cooking fire', places: fire };
+      return { text: `Gather for ${itemInfo(dish).name}: ${listed(needs.map(([item, of]) => `${of} ${itemInfo(item).name}`))}`, count: `${have}/${all}`, places: near(t => { const crop = wildCrop(t); return crop !== null && missing.includes(CROPS[crop].fruit) && !t.state.gone; }) };
     }
     case 'grow': {
       const { dishes } = STATION[1]!, made = cookbook.book.made.length;
