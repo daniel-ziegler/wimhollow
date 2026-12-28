@@ -168,9 +168,9 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   quick_feather: between(one, { pull: { quicker: 0.35 }, free: { quicker: 0.12 } }),
   puffcap: charm(two, [[0, D], [1, R]], () => ({ bigger: 0.3 })),
   twin_cherry: between(two, { pull: { twice: true }, free: null }),
-  grumpy_stone: charm(two, [[0, L]], () => ({ stronger: 0.45, quicker: -0.2 })),
+  grumpy_stone: charm(two, [[0, L]], () => ({ stronger: 0.7, quicker: -0.2 })),
   magpie_nest: charm([[0, 0], [1, 0], [0, 1], [1, 1]], [[3, R]], ({ charms }) => ({ stronger: 0.07 * charms, bigger: 0.07 * charms })),
-  ladybird: charm(one, [[0, R], [0, L]], () => ({ stronger: 0.1 })),
+  ladybird: charm(one, [[0, R], [0, L]], () => ({ stronger: 0.15 })),
   shy_snail: charm(one, [[0, R]], ({ empty }) => ({ stronger: 0.1 * empty })),
   queen_bee: between(one, { moment: 'sooner' }),
   firefly: between(one, { moment: 'stronger' }),
@@ -180,11 +180,11 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   stag_beetle: charm(one, [[0, R]], () => ({ finishes: 0.4 })),
   lucky_penny: charm(one, [[0, R]], () => ({ crits: 0.15 })),
   spinning_top: charm(two, [[1, R]], () => ({ finales: 1, grander: 1 })),
+  dragonfly: charm(two, [[1, R], [0, L]], () => ({ quicker: 0.15 })),
+  pocket_watch: charm([[0, 0], [1, 0], [0, 1]], [], undefined, { cools: 0.25 }),
   grasshopper: charm(one, [[0, R]], () => ({ opens: true })),
   hand_mirror: charm(two, [[1, R]], () => ({ mirrors: 0.5 })),
   prize_pumpkin: charm(four, [[1, R]], () => ({ giant: 0.7, bigger: 0.5, stronger: 0.25, quicker: -0.2 })),
-  dragonfly: charm(two, [[1, R], [0, L]], () => ({ quicker: 0.12 })),
-  pocket_watch: charm([[0, 0], [1, 0], [0, 1]], [], undefined, { cools: 0.15 }),
   woodpecker: starter('hits'), crow_feather: starter('kills'), hedgehog: starter('hurt'),
   slingshot: answer('uses'), firecracker: answer('bursts'), snowball: answer('grows'), echo_shell: answer('echoes'), jam_jar: answer('stores', two),
   fireball_patch: caster('fireball'), bolt_patch: caster('bolt'), healing_patch: caster('heals'), knife_patch: caster('knives'),
@@ -201,9 +201,9 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   bird_bath: charm(one, [[0, R]], ({ seen = 0 }) => ({ quicker: 0.1 * seen }), { counts: { zone: near, of: 'bird' } }),
   acorn_rattle: charm(one, [[0, R]], () => ({ grudge: 0.4 }), { over: true }),
   bluebell: charm(one, [], undefined, { guards: 0.1 }),
-  candle: charm(one, [[0, R]], ({ tags }) => ({ stronger: 0.06 * (tags?.fire ?? 0) })),
-  storm_kite: charm(two, [[1, R]], ({ tags }) => ({ quicker: 0.04 * (tags?.lightning ?? 0) })),
-  seedling: charm(one, [], undefined, { grows: { tag: 'life', health: 4 } }),
+  candle: charm(one, [[0, R]], ({ tags }) => ({ stronger: 0.06 * (tags?.fire ?? 0) }), { most: 1 }),
+  storm_kite: charm(two, [[1, R]], ({ tags }) => ({ quicker: 0.04 * (tags?.lightning ?? 0) }), { most: 1 }),
+  seedling: charm(one, [], undefined, { grows: { tag: 'life', health: 4 }, most: 1 }),
   rainbow_ribbon: charm(two, [], undefined),
   glass_bead: beads(one), bead_string: beads([[0, 0], [1, 0], [2, 0]]), bead_corner: beads([[0, 0], [1, 0], [1, 1]]),
   cloth_heart: heart(20), quilted_heart: heart(40), gem_heart: heart(60),
@@ -213,7 +213,7 @@ export const TAGS: { readonly [I in ItemId]?: readonly Tag[] } = {
   fire_pendant: ['fire'], lightning_pendant: ['lightning'], life_pendant: ['life'],
   fire_patch: ['fire'], lightning_patch: ['lightning'], life_patch: ['life'], wind_patch: ['wind'], shadow_patch: ['shadow'], radiance_patch: ['radiance'],
   fireball_patch: ['fire'], bolt_patch: ['lightning'], healing_patch: ['life'],
-  candle: ['fire'], hot_coal: ['fire'], firecracker: ['fire'], sun_button: ['fire'], bramble_thorn: ['fire'], firefly: ['fire', 'lightning'],
+  candle: ['fire'], hot_coal: ['fire'], firecracker: ['fire'], sun_button: ['radiance'], bramble_thorn: ['life'], firefly: ['lightning'],
   storm_kite: ['lightning'], quick_feather: ['lightning'], dragonfly: ['lightning'], woodpecker: ['lightning'], slingshot: ['lightning'],
   seedling: ['life'], balm_leaf: ['life'], mosquito: ['life'], queen_bee: ['life'], bluebell: ['life'], sunflower: ['life'], cloth_heart: ['life'], quilted_heart: ['life'], gem_heart: ['life'],
   rainbow_ribbon: TAG_IDS, pinwheel: ['wind'], bird_bath: ['wind'], fairy_ring: ['radiance'], garden_gnome: ['life'],
@@ -226,6 +226,8 @@ export const KINDS: { readonly [I in ItemId]?: Kind } = {
 };
 /** The bonuses that this many bring: 0, 2, 4 or 8. */
 export const stepOf = (count: number): 0 | (typeof TAG_STEPS)[number] => TAG_STEPS.findLast(s => count >= s) ?? 0;
+/** How many arrows can work on something that people wear. The largest weapons took as many as a main hand and an off-hand together. The newer gear has no off-hand, so there they take as many as the other big ones. */
+export const linksOf = (item: ItemId): number => { const links = PIECES[item]?.links ?? 0; return SPIRIT.on ? Math.min(links, 4) : links; };
 export const pieceOf = (item: ItemId): PieceInfo | null => PIECES[item] ?? null;
 /** As many as people have. Only one Buckle works, though. */
 export const mostOf = (item: ItemId) => PIECES[item]?.most ?? Infinity;
@@ -396,7 +398,7 @@ export function work(board: Board, wired = false): Working {
     ids.flatMap(id => arrows(id).flatMap((a, nth) => follow(pointsAt(id, a), id, nth))).sort((a, b) => a.y - b.y || a.x - b.x || a.way - b.way);
 
   const cores = new Map<number, Core>(), shown = new Map<string, Shown>(), carries = new Map<number, string>();
-  pieces.forEach(({ item }, id) => { const { links } = infos[id]!; if (links) cores.set(id, { placed: id, item, links, used: 0, element: false, elements: [], efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false, steals: 0, crits: 0, finishes: 0, finales: 0, grander: 0, opens: false, mirrors: 0, giant: 0, added: [] }); });
+  pieces.forEach(({ item }, id) => { const links = linksOf(item); if (links) cores.set(id, { placed: id, item, links, used: 0, element: false, elements: [], efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false, steals: 0, crits: 0, finishes: 0, finales: 0, grander: 0, opens: false, mirrors: 0, giant: 0, added: [] }); });
   /** Arrows that end at a patch: those of Sun Buttons. */
   const beams = new Set<string>();
   const show = (r: Reach, state: ArrowState, element: Element | null) => {

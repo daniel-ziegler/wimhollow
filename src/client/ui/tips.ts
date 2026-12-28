@@ -43,7 +43,7 @@ export interface TipText { is?: string; about?: string; does: readonly string[] 
 
 const pockets = (n: number) => (n ? `${n} ${n === 1 ? 'pocket' : 'pockets'}` : 'no pocket');
 /** What kind of patch it is stands first: "Bug · 1 pocket", "Bird · Chain starter · 1 pocket". */
-const patch = (is: string) => (item: ItemId, about: string, ...does: string[]): TipText => { const kind = KINDS[item], loner = PIECES[item]!.loner; return { is: `${[...(kind ? [KIND_NAMES[kind]] : []), ...(kind && is === 'Charm' ? [] : [is]), pockets(roomOf(item))].join(' · ')}`, about, does: loner ? [...does, aside('Loner.')] : does }; };
+const patch = (is: string) => (item: ItemId, about: string, ...does: string[]): TipText => { const kind = KINDS[item]; return { is: `${[...(kind ? [KIND_NAMES[kind]] : []), ...(kind && is === 'Charm' ? [] : [is]), pockets(roomOf(item))].join(' · ')}`, about, does }; };
 const charm = patch('Charm'), starter = patch('Chain starter'), chained = patch('Chain'), area = patch('Area'), joins = patch('Connector');
 /** What connectors for spirit energy do, in any shape. */
 const BEADS = 'Passes spirit energy on from your pendant to every patch and connector that touches it. It does nothing else.';

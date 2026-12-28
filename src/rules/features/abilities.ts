@@ -10,9 +10,8 @@ import { raiseShield } from './guard';
 import { balm } from './healing';
 import { wrap } from './imps';
 import { release, surged, surgeOf } from './release';
-import { canSpend, spend } from './spirit';
 import { rightOf } from '../clicks';
-import { FLOW, SPIRIT } from '../spirit';
+import { SPIRIT } from '../spirit';
 
 export type PressSlot = 'offhand' | 'pendant';
 /** dir: which way. at: the spot that the mouse points at, or the enemy that a key or a tap went for. Null when there is neither. who: whom they point at, themselves included, or null. */
@@ -63,22 +62,19 @@ export const abilities: Feature = {
     const ability = ABILITIES[piece.item], { now } = adventure, all = waitsIn(adventure), key = `${adventure.key(player)}:${piece.item}`, ready = all.get(key) ?? 0;
     if (!ability) { adventure.say(player, `The ${itemInfo(piece.item).name} does nothing yet.`); return; }
     if (now < ready - EARLY) return;
-    // With the newer kind of gear a right click has no wait but a short gap, and costs energy.
+    // With the newer kind of gear the wait of a right click is in clicks.ts.
     const right = SPIRIT.on && press === 'offhand' ? rightOf(piece.item) : null;
-    if (right && !canSpend(adventure, player, right.costs)) { spend(adventure, player, right.costs); return; }
     const at = number(x) && number(z) && Math.hypot(x - player.x, z - player.z) < FAR ? { x, z } : null;
     // A right click takes the Surge that is waiting, unless nothing comes of it. A shield keeps it for the blow that it stops.
     const power = right && !isShield(piece.item) ? surgeOf(adventure, player) : 1;
     if (!ability.use(adventure, player, { dir: wrap(dir), up: up !== false, power, at, who: (number(who) && adventure.players.get(who)) || null }, power > 1 ? { ...piece, stronger: piece.stronger * power } : piece, build)) return;
     if (power > 1) surged(adventure, player);
-    if (!ability.wait) { if (right) spend(adventure, player, right.costs); return; }
-    if (right) spend(adventure, player, right.costs);
+    if (!ability.wait) return;
     // The shield has no wait: it does this when it blocks, see guard.ts.
     if (piece.mends) balm(adventure, player);
-    const every = right ? FLOW.gap : ability.wait / piece.quicker;
+    const every = (right?.wait ?? ability.wait) / piece.quicker;
     all.set(key, Math.max(now, ready) + every);
     adventure.news('abilities', { slot: press, ready: every, every } satisfies AbilityNews as Note, player);
-    // A pendant has done its thing whenever its energy was used for something.
-    used(adventure, player, right ? 'pendant' : press);
+    used(adventure, player, press);
   },
 };

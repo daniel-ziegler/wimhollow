@@ -1,10 +1,8 @@
 // What the right clicks in rules/features/right-clicks.ts look like: the Wooden Sickle on its way out and back, and the light on what is held to charge it.
 // How people stand and swing for them is in combat.ts and bow-pose.ts, and the heavy arrow in bow.ts.
 import * as THREE from 'three';
-import { CLICKS } from '../../../rules/clicks';
 import type { Element } from '../../../rules/features/build';
 import { HEAVY, heldFor, isHeld, SLAM, THROW, type RightNews } from '../../../rules/features/right-clicks';
-import type { ItemId } from '../../../rules/items';
 import { clamp } from '../../../rules/numbers';
 import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
@@ -17,19 +15,17 @@ import { tintOf } from '../wind/looks';
 import { airOf, type RibbonPoint } from '../wind/wind';
 import type { FeatureView, Scene } from './scene';
 
-/** A slider for what a right click costs. */
-const costOf = (item: ItemId) => CLICKS[item]!.right!;
 /** turns: in a second. high: how high it flies, in tiles. trail: for how long its tip leaves one, in milliseconds. */
-const FLIES = tuned('harvest_sickle', 'Throw', { costs: costOf('harvest_sickle').costs, far: THROW.far, out: THROW.out, home: THROW.home, wide: THROW.wide, size: 1.25, turns: 3.6, high: 0.62, trail: 210, strong: 0.9 }, {
-  costs: ['Spirit energy it costs', 0, 40], far: ['How far, in tiles', 2, 12], out: ['Speed on the way out, tiles a second', 4, 40], home: ['Speed on the way back, tiles a second', 4, 40], wide: ['How wide it hits, in tiles', 0.2, 2],
+const FLIES = tuned('harvest_sickle', 'Throw', { far: THROW.far, out: THROW.out, home: THROW.home, wide: THROW.wide, size: 1.25, turns: 3.6, high: 0.62, trail: 210, strong: 0.9 }, {
+  far: ['How far, in tiles', 2, 12], out: ['Speed on the way out, tiles a second', 4, 40], home: ['Speed on the way back, tiles a second', 4, 40], wide: ['How wide it hits, in tiles', 0.2, 2],
   size: ['Size', 0.5, 3], turns: ['Spins in a second', 0, 8], high: ['Height', 0.2, 1.4], trail: ['Length of the trail, ms', 0, 600], strong: ['Strength of the trail', 0, 1],
-}, () => { const { costs, far, out, home, wide } = FLIES; Object.assign(THROW, { far, out, home, wide }); costOf('harvest_sickle').costs = costs; });
-const SLAMS = tuned('bellringer', 'Charged slam', { costs: costOf('bellringer').costs, full: SLAM.full, tap: SLAM.damage[0], most: SLAM.damage[1], ringTap: SLAM.ring[0], ringMost: SLAM.ring[1], stunTap: SLAM.stuns[0], stunMost: SLAM.stuns[1] }, {
-  costs: ['Spirit energy it costs', 0, 40], full: ['Time to a full charge, ms', 200, 3000], tap: ['Damage of a tap, × the hit', 0.1, 2], most: ['Damage of a full charge, × the hit', 0.5, 4], ringTap: ['Ring of a tap, in tiles', 1, 8], ringMost: ['Ring of a full charge, in tiles', 2, 12], stunTap: ['Stun of a tap, ms', 0, 3000], stunMost: ['Stun of a full charge, ms', 0, 5000],
-}, () => { const s = SLAMS; Object.assign(SLAM, { full: s.full, damage: [s.tap, s.most], ring: [s.ringTap, s.ringMost], stuns: [s.stunTap, s.stunMost] }); costOf('bellringer').costs = s.costs; });
-const SHOTS = tuned('willow_bow', 'Heavy shot', { costs: costOf('willow_bow').costs, full: HEAVY.full, tap: HEAVY.damage[0], most: HEAVY.damage[1], pushTap: HEAVY.push[0], pushMost: HEAVY.push[1] }, {
-  costs: ['Spirit energy it costs', 0, 40], full: ['Time to a full draw, ms', 200, 3000], tap: ['Damage of a tap, × the hit', 0.1, 2], most: ['Damage of a full draw, × the hit', 0.5, 4], pushTap: ['Push of a tap', 0, 10], pushMost: ['Push of a full draw', 0, 20],
-}, () => { const s = SHOTS; Object.assign(HEAVY, { full: s.full, damage: [s.tap, s.most], push: [s.pushTap, s.pushMost] }); costOf('willow_bow').costs = s.costs; });
+}, () => { const { far, out, home, wide } = FLIES; Object.assign(THROW, { far, out, home, wide }); });
+const SLAMS = tuned('bellringer', 'Charged slam', { full: SLAM.full, tap: SLAM.damage[0], most: SLAM.damage[1], ringTap: SLAM.ring[0], ringMost: SLAM.ring[1], stunTap: SLAM.stuns[0], stunMost: SLAM.stuns[1] }, {
+  full: ['Time to a full charge, ms', 200, 3000], tap: ['Damage of a tap, × the hit', 0.1, 2], most: ['Damage of a full charge, × the hit', 0.5, 4], ringTap: ['Ring of a tap, in tiles', 1, 8], ringMost: ['Ring of a full charge, in tiles', 2, 12], stunTap: ['Stun of a tap, ms', 0, 3000], stunMost: ['Stun of a full charge, ms', 0, 5000],
+}, () => { const s = SLAMS; Object.assign(SLAM, { full: s.full, damage: [s.tap, s.most], ring: [s.ringTap, s.ringMost], stuns: [s.stunTap, s.stunMost] }); });
+const SHOTS = tuned('willow_bow', 'Heavy shot', { full: HEAVY.full, tap: HEAVY.damage[0], most: HEAVY.damage[1], pushTap: HEAVY.push[0], pushMost: HEAVY.push[1] }, {
+  full: ['Time to a full draw, ms', 200, 3000], tap: ['Damage of a tap, × the hit', 0.1, 2], most: ['Damage of a full draw, × the hit', 0.5, 4], pushTap: ['Push of a tap', 0, 10], pushMost: ['Push of a full draw', 0, 20],
+}, () => { const s = SHOTS; Object.assign(HEAVY, { full: s.full, damage: [s.tap, s.most], push: [s.pushTap, s.pushMost] }); });
 
 /** Its middle, so that it spins around that, and how far its tip is from there. */
 const MIDDLE = 0.72, TIP = 0.52;
