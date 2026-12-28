@@ -111,6 +111,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | --- | --- | --- |
 | `pull` | Quick Feather, Twin Cherry | The front gains, the piece behind pays (`PRICE`): a main hand 25% of its damage, anything else waits 1.5 times as long. One piece pays for one patch at most |
 | `moment` | Queen Bee, Firefly, Balm Leaf | When the piece behind is used, the one in front gets something once. `features/between.ts` runs it, with its numbers in `MOMENT` |
+| `pricks` | Bramble Thorn on `/?test=feel` | A second way for it, on trial (`THORN` in `rules/patchwork.ts`): no red arrow, and enemies hit you harder. The game has the first way until one is chosen |
 | `push` | Bramble Thorn | The front gains, and what lies on its left is hurt: gear pays, a patch stops |
 | `area` | Beehive, Hot Coal, Sunflower, Pinwheel, Fairy Ring | Something for everything in its area that `to` names: gear, patches, both, or one kind of patch. The Coal stops patches that touch it |
 | `counts` | Frog, Garden Gnome, Bird Bath | Gets something from each patch in its area that has a certain tag or is of a certain kind |

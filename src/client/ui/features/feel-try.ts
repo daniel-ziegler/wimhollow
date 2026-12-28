@@ -22,7 +22,7 @@ import { rankKnobs, rankKnobsMoved, rankMoves, rankMoved, readRankMoves } from '
 import { CHOICES, choicesNow, withQuiver } from '../../../rules/features/offhands-try';
 import { wearOf, ITEMS, takesBoth, WEAR_SLOTS, type ItemId, type WearSlot } from '../../../rules/items';
 import type { ChainNews } from '../../../rules/features/chains';
-import { CHAIN, work, type Working } from '../../../rules/patchwork';
+import { CHAIN, work, type Working, THORN, thornNow } from '../../../rules/patchwork';
 import { percent } from '../stats';
 import { ELEMENT_IDS, type Element as GearElement } from '../../../rules/patchwork';
 import { whole } from '../../../rules/numbers';
@@ -95,6 +95,7 @@ function readHit(text: string | null) {
   for (const one of moved) { const [key, ...rest] = one.split('.'), value = Number(rest.join('.')), knob = hitKnobs().find(k => k.key === key); if (knob && rest.length && Number.isFinite(value)) knob.set(Math.min(knob.max, Math.max(knob.min, value))); }
 }
 
+const THORN_PRICKS = THORN.pricks;
 /** The look of the wind that this page begins with: the game's own. */
 const WIND = wind.trail;
 
@@ -116,6 +117,9 @@ export function feelPage(app: App) {
   if (query.has('whip') && query.get('whip') !== 'off') WHIP.much = Math.min(2, Math.max(0, Number(query.get('whip')) || 0));
   if (query.has('lag')) WHIP.lag = Math.min(2, Math.max(0, Number(query.get('lag')) || 0));
   if (query.has('hangs')) HANGS.back = Math.min(4.2, Math.max(2, Number(query.get('hangs')) || HANGS.back));
+  // The game still has the first way.
+  thornNow(query.get('thorn') === 'arrow' ? 'arrow' : 'hits');
+  if (query.has('pricks')) THORN.pricks = Math.min(1, Math.max(0, Number(query.get('pricks')) || 0));
   if (query.has('onebyone')) ONE_BY_ONE.on = query.get('onebyone') !== 'off';
   if (query.has('leap')) FROM_DASH.quick = Math.min(3, Math.max(1, Number(query.get('leap')) || FROM_DASH.quick));
   if (query.has('head')) HEAD.turns = Math.min(1.5, Math.max(0, Number(query.get('head'))));
@@ -298,8 +302,10 @@ export function feelPage(app: App) {
     return pressed(b, () => !!feel.turns?.includes(turn));
   })).part);
   if (!SPIRIT.on) gear.append(...toggles);
+  const thornArrow = () => !!pieceOf('bramble_thorn')?.sewn;
+  const pricks: Slider = { part: 'Bramble Thorn', key: 'pricks', name: 'Enemies hit you harder by, each Thorn', min: 0, max: 1, step: 0.05, was: THORN_PRICKS, get: () => THORN.pricks, set: value => { THORN.pricks = value; if (started) wear({ ...wish }); } };
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${ONE_BY_ONE.on ? '' : '&onebyone=off'}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${thornArrow() ? '&thorn=arrow' : ''}${isMoved(pricks) ? `&pricks=${pricks.get()}` : ''}${ONE_BY_ONE.on ? '' : '&onebyone=off'}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0, told: (() => void) | null = null;
   describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, wideSwings: ONE_BY_ONE.on ? 'one by one' : 'all at once', whip: WHIP.much, reacts: reactText() || 'as in the game', elements: stackText() || 'as in the game', tiers: rankMoves() || 'as in the game', shows: waysText(), mix: mixText() || 'as in the game' }));
   const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
@@ -332,11 +338,14 @@ export function feelPage(app: App) {
   const hangs: Slider = { part: '', key: 'hangs', name: 'How far back the greatsword goes', min: 2, max: 4.2, step: 0.05, was: HANGS.back, get: () => HANGS.back, set: value => { HANGS.back = value; } };
   const sends = handOver({
     linkOf, changed: () => remember(),
-    moved: () => [...[slow, whip, lag, hangs, leap, head, ...hitKnobs(), ...windKnobs()].filter(isMoved), ...movedKnobs(), ...reactMoved(), ...stackMoved(), ...rankKnobsMoved(), ...spreadMoved(), ...mixMoved()],
-    words: () => [...(ONE_BY_ONE.on ? [] : ['Wide swings hit: all at once']), ...inWords('', [slow, whip, lag, hangs, leap, head]), ...movedWords(), ...reactWords(), ...stackWords(), ...rankMoved(), ...spreadWords(), ...inWords('', hitKnobs()), ...inWords('', windKnobs()), ...mixWords()],
+    moved: () => [...[slow, whip, lag, hangs, leap, head, ...hitKnobs(), ...windKnobs()].filter(isMoved), ...[pricks].filter(isMoved), ...movedKnobs(), ...reactMoved(), ...stackMoved(), ...rankKnobsMoved(), ...spreadMoved(), ...mixMoved()],
+    words: () => [...(ONE_BY_ONE.on ? [] : ['Wide swings hit: all at once']), ...inWords('', [slow, whip, lag, hangs, leap, head, pricks]), ...(thornArrow() ? ['Bramble Thorn: with its red arrow'] : []), ...movedWords(), ...reactWords(), ...stackWords(), ...rankMoved(), ...spreadWords(), ...inWords('', hitKnobs()), ...inWords('', windKnobs()), ...mixWords()],
   });
   patched.append(more('Ready-made patchworks', boards('Chains and more', sewnNow().filter(id => !elsewhere.includes(id))), boards('Areas of different shapes', AREA_BOARDS), boards('Tags: 2, 4 and 8 of one', TAG_BOARDS)));
-  patched.prepend(open, bonuses);
+  // Another way needs the page to begin again, because boards, tooltips and pictures were made for the first one.
+  const thorn = row('Bramble Thorn', ...(['hits', 'arrow'] as const).map(way => pressed(button(way === 'hits' ? 'Enemies hit you harder' : 'Red arrow, as it was', () => { if ((way === 'arrow') === thornArrow()) return; const to = new URL(linkOf(), location.href); if (way === 'arrow') to.searchParams.set('thorn', 'arrow'); else to.searchParams.delete('thorn'); location.href = to.href; }), () => (way === 'arrow') === thornArrow()))).part;
+  const priced = document.createElement('div'); priced.className = 'feel-knobs'; priced.append(sliderLine(pricks, remember)); priced.hidden = thornArrow();
+  patched.prepend(open, thorn, priced, bonuses);
   const slows = document.createElement('div'); slows.className = 'feel-knobs';
   const oneByOne = row('Wide swings hit', pressed(button('One by one', () => { ONE_BY_ONE.on = true; mark(); }), () => ONE_BY_ONE.on), pressed(button('All at once', () => { ONE_BY_ONE.on = false; mark(); }), () => !ONE_BY_ONE.on)).part;
   slows.append(oneByOne, sliderLine(slow, remember), more('How every weapon swings', ...[whip, lag, hangs, leap, head].map(k => sliderLine(k, remember))));

@@ -66,6 +66,7 @@ export function gainsOf(board: Board): Gains {
   const from = (much: number): Part[] => (shield && much ? [{ from: cores[shield]?.placed ?? null, name: ITEMS[worn[shield]!].name, value: `+${much}` }] : []);
   add('health', 'Health', health, `+${health}`, null, [...from(gives.health), ...[...does.healths].map(([from, n]) => ({ from, name: nameOf(from), value: `+${n}` }))]);
   add('armor', 'Armor', gives.armor, `+${gives.armor}`, null, from(gives.armor));
+  add('pricks', 'Damage taken from hits', does.pricks, signed(does.pricks), null, Object.values(cores).flatMap(core => core.added.flatMap(({ from, change }) => (change?.pricks ? [{ from, name: nameOf(from), value: signed(change.pricks) }] : []))), true);
   const guards = Math.min(SHELTER.most, does.guards);
   add('guards', 'Damage taken', -guards, signed(-guards), null, on.flatMap(({ id, info, much }) => (info.guards ? [{ from: id, name: nameOf(id), value: signed(-info.guards * much) }] : [])), true);
 
