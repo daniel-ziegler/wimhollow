@@ -3,7 +3,7 @@ import type { Adventure } from '../adventure';
 import { isQuiver, type ItemId, type WearSlot, type Worn } from '../items';
 import { cellsOf, coveredBy, inField, keyOf, MOST_POCKETS, NEW_BOARD, PATCH, pieceOf, PIECES, work, wornIn, type Board, type Cell, type Element, type Link, type Moment, type Placed, type Tag, type Tagged } from '../patchwork';
 import { tagBends, type Bend } from '../elementals';
-import { HELPING } from '../helping';
+import { HELPING, OWN } from '../helping';
 import type { Player } from '../world';
 import type { Feature } from './feature';
 import { FINALE } from './finale';
@@ -126,7 +126,7 @@ export function buildFrom(board: Board, worn: Worn): Build {
 const melded = new WeakSet<Player>();
 const BLADES: ReadonlySet<ItemId> = new Set<ItemId>(['thorn_sword', 'moonsliver', 'harvest_sickle', 'acorn_maul', 'bellringer', 'edelweiss_spear']);
 /** Sliders can change these. */
-const helping = () => `${HELPING.weaker} ${HELPING.life}`;
+const helping = () => `${HELPING.weaker} ${HELPING.life} ${HELPING.raised} ${OWN.cost.weaker}`;
 const made = new WeakMap<Player, { board: Board; worn: Worn; meld: boolean; helping: string; build: Build }>();
 /** What someone's gear and board do right now. */
 export function buildOf(adventure: Adventure, player: Player): Build {

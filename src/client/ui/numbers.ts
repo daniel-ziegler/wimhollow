@@ -1,6 +1,6 @@
 // What a piece really does with everything that is attached to it: each hit of a combo as an enemy feels it, each heal, each cooldown.
 // The tooltips (stats.ts) and the board (board-text.ts) both read it, so they always say the same. Every number comes from the rules, and tests/shown-numbers.test.ts compares them with what the game does.
-import { HELPING } from '../../rules/helping';
+import { HELPING, sweepHeals } from '../../rules/helping';
 import { finalePower } from '../../rules/features/finale';
 import { CLOVER, TRAIL } from '../../rules/features/boots';
 import { LENT } from '../../rules/features/buckle';
@@ -65,7 +65,7 @@ export function numbersOf(piece: SlotBuild): Numbers {
     // Each finale is the last hit again, or a whole beam, see finale.ts.
     for (let nth = 1; nth <= finales; nth++) combo.push(...(staff ? own : own.slice(-1)).map((damage, i) => ({ damage, of: staff ? i : own.length - 1, power: power * finalePower(nth, grander) })));
     const hits = combo.map(h => tenth(h.damage * h.power)), ends = (i: number) => combo[i]!.of === own.length - 1, times = [...moves.map((_, i) => moveIn(item, i)), ...Array.from({ length: finales }, (_, i) => moveIn(item, moves.length - 1, i + 1, i + 1 < finales))].map(m => m.time / quicker), stolen = life && !staff ? steals(hits.map((n, i) => n * arrowsIn(item, combo[i]!.of)), times, efficacy) : [];
-    const mends = mendsWith(piece), heals = hits.map((_, i) => tenth((mends && staff ? staff.pulses[combo[i]!.of]!.heals * combo[i]!.power * (piece.friends ?? 1) : piece.friends && item === 'storm_staff' && ends(i) ? HELPING.twirl * combo[i]!.power * piece.friends : item === 'harvest_sickle' && ends(i) && (mends || piece.friends) ? (piece.friends ? HELPING.sweep * piece.friends : SICKLE.heals) * power : 0) + (stolen[i] ?? 0) + (staff && life && ends(i) ? grown : 0)));
+    const mends = mendsWith(piece), heals = hits.map((_, i) => tenth((mends && staff ? staff.pulses[combo[i]!.of]!.heals * combo[i]!.power * (piece.friends ?? 1) : piece.friends && item === 'storm_staff' && ends(i) ? HELPING.twirl * combo[i]!.power * piece.friends : item === 'harvest_sickle' && ends(i) && (mends || piece.friends) ? (piece.friends ? sweepHeals() * piece.friends : SICKLE.heals) * power : 0) + (stolen[i] ?? 0) + (staff && life && ends(i) ? grown : 0)));
     return {
       ...all, time: times.reduce((sum, t) => sum + t, 0),
       deals: hits.map((n, i) => tenth((n + (fire ? burns(n) : 0)) * arrowsIn(item, combo[i]!.of) + (ends(i) ? tenth(((fire ? LAST.fire : 0) + (lightning ? LAST.lightning : 0)) * efficacy) : 0))),

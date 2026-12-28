@@ -10,7 +10,7 @@ import { giveGlow, dimGlow, GLOW, glowLeft, glowOf } from './glow';
 import { GRUDGE, grudgesOf } from './grudges';
 import { wrap, type Imp } from './imps';
 import { isRaised } from './shield';
-import { HELPING, type AidId } from '../helping';
+import { HELPING, sweepHeals, type AidId } from '../helping';
 import { far as gap } from '../numbers';
 
 /** One cast is three pulses, at these moments. The last one gives the glow. The beam is on for as long as the button is held: until then the browser asks for one cast after the other (`channel` in client/fight.ts). */
@@ -233,7 +233,7 @@ STRUCK.push((adventure, { player, move }) => {
   const alive = livens(piece), power = piece.stronger * twice(piece) * grandOf(adventure, player).power, friend = neediest(adventure, player, SICKLE.reach, [player]);
   if (alive) heal(adventure, player, player, SICKLE.heals * power, 'sickle', piece);
   if (!friend) return;
-  const got = heal(adventure, player, friend, (piece.friends ? HELPING.sweep * piece.friends : SICKLE.heals) * power, piece.friends ? 'helping' : 'sickle', piece);
+  const got = heal(adventure, player, friend, (piece.friends ? sweepHeals() * piece.friends : SICKLE.heals) * power, piece.friends ? 'helping' : 'sickle', piece);
   for (const heard of HEALED) heard(adventure, { player, friend, much: got, pulse: move });
   if (alive) glow(adventure, player, friend);
 });
