@@ -10,7 +10,7 @@ import { canPutDown, canStore, contents } from '../../../rules/features/storage'
 import { USE_REACH } from '../../../rules/config';
 import { GROUPS, holds, isItemId, isKeepsake, isLoose, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, recipesOf, spacesIn, spacesUsed, bestTool, toolSlotOf, heldIn, type Group, type ItemId, type RecipeId, type WearSlot } from '../../../rules/items';
 import { Gift } from '../gift';
-import { cookbook, cookingPage } from '../cooking-page';
+import { cookbook, cookingPage, sortClick } from '../cooking-page';
 import { levelRow } from '../level-row';
 import { Leaves, star } from '../leaves';
 import { inOrder, onShelves } from '../recipe-order';
@@ -746,6 +746,7 @@ export const bag: StartScreen = app => {
     else if (isRecipeId(data.make)) { app.ask('crafting', { make: data.make, count: 1 }); return; }
     else if (isRecipeId(data.choose)) { choose(data.choose); return; }
     else if (data.back !== undefined && dish) { const id = dish; dish = null; draw(); main.querySelector<HTMLElement>(`[data-dish="${id}"]`)?.focus({ preventScroll: true }); return; }
+    else if (page === 'cooking' && sortClick(e.target as Element)) { dish = null; draw(); return; }
     else if (data.dish === 'how' || isDishId(data.dish)) { dish = data.dish; draw(); main.querySelector(`[data-dish="${dish}"]`)?.scrollIntoView({ block: 'nearest' }); return; }
     else if (data.back !== undefined) { const id = shown; shown = null; draw(); main.querySelector<HTMLElement>(`[data-recipe="${id}"]`)?.focus({ preventScroll: true }); return; }
     else if (isRecipeId(data.recipe)) { shown = data.recipe; draw(); main.querySelector(`[data-recipe="${shown}"]`)?.scrollIntoView({ block: 'nearest' }); return; }
