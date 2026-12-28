@@ -181,6 +181,7 @@ function whyOf(board: Board, id: number, does: Working): Why | null {
   if (info.passes) return needs({ what: 'points' }, { what: 'gear', at: point });
   const want = wants(placed.item);
   if (!item || want !== 'gear' && want !== 'any') return needs({ what: want, at: point });
+  if (placed.item === 'hourglass') return { k: 'lacks', item, stats: ['cooldown'] };
   if (info.copies) return needs({ what: 'behind' });
   if (does.cores.boots?.placed === at!.to && !does.cores.boots.element) return { k: 'lacks', item, stats: ['damage', 'healing', 'range'] };
   const per = patchEffects(placed.item).map(e => e.per);
