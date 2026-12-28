@@ -215,7 +215,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   bird_bath: charm(one, [[0, R]], ({ seen = 0 }) => ({ quicker: 0.1 * seen }), { counts: { zone: near, of: 'bird' } }),
   acorn_rattle: charm(one, [[0, R]], () => ({ grudge: 0.4 }), { over: true }),
   // What to do with spirit energy, see features/energy.ts. The barrel has two sides, and each gives something up.
-  rain_barrel: charm(two, [[1, R]], ({ over }) => (over ? { holds: -0.35, quicker: 0.3 } : { holds: 0.5, quicker: -0.25 }), { over: true }),
+  rain_barrel: charm(two, [[1, R]], ({ over }) => (over ? { holds: -0.35, quicker: 0.6 } : { holds: 1, quicker: -0.1 }), { over: true }),
   swallow: charm(one, [[0, R]], () => ({ drinks: 10 })),
   full_moon: charm(one, [[0, R]], () => ({ brims: 0.2 })),
   blood_thistle: charm(one, [[0, R]], () => ({ bleeds: true })),
@@ -381,6 +381,8 @@ interface Reach { from: number; nth: number; x: number; y: number; way: number; 
 function helps({ item, element, friends: already }: Core, { efficacy = 0, stronger = 0, quicker = 0, bigger = 0, grudge = 0, twice, mends, steals, crits, finishes, finales, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, friends }: Change): boolean {
   // A pendant with energy has nothing but that, which comes back faster with more Speed.
   if (energyIn(item)) return quicker > 0 || !!mends || !!holds || !!drums || !!bleeds;
+  // What is only about energy does nothing for other gear. Otherwise the Rain Barrel's faster side speeds up a weapon for free.
+  if (holds || drums || bleeds) return false;
   if (drinks) return SPIRIT.on && wearOf(item) === 'boots';
   if (brims) return SPIRIT.on && wearOf(item) === 'weapon';
   // A second one would only cost more.
