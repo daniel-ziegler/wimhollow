@@ -1,9 +1,10 @@
 // The cooking station: it grows only for its price, keeps its step in the bag, and never loses or doubles what goes into it.
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
+import { TEACHES } from '../src/rules/cooks';
 import { COOK_MS, DISH_IDS } from '../src/rules/dishes';
 import '../src/rules/features';
-import { hasRoom, writeBook } from '../src/rules/features/cooking';
+import { hasRoom, skillOf, writeBook } from '../src/rules/features/cooking';
 import { givenBack } from '../src/rules/features/given-back';
 import type { Items } from '../src/rules/items';
 import { Land } from '../src/rules/land';
@@ -54,6 +55,13 @@ it('bakes two from a finished dish, and now and then a boosted one that lasts lo
   const s = at(4, { dewberry_compote: 1, starberry: 2, cloudberry: 2, dewberry: 1 });
   s.cook(['dewberry_compote', 'starberry', 'cloudberry']); s.done(); expect(s.bag()).toEqual({ three_berry_pie: 2, starberry: 1, cloudberry: 1, dewberry: 1 });
   s.time.luck = 0; s.cook(['dewberry', 'starberry', 'cloudberry']); s.done(); expect(s.bag()).toEqual({ three_berry_pie: 2, shining_three_berry_pie: 1 });
+});
+it('teaches each cook, a dish that is new to them the most, and keeps it', () => {
+  const s = at(1, { glowcap: 9 }), broth = ['glowcap', 'glowcap', 'glowcap'], learned = () => skillOf(s.adventure, s.ada).learned;
+  s.cook(broth); s.done(); expect(learned()).toBe(TEACHES.first);
+  s.cook(broth); s.done(); expect(learned()).toBe(TEACHES.first + TEACHES.again);
+  // By itself a fire of the first step never makes a boosted dish. A better cook does.
+  s.time.luck = 0.01; s.cook(broth); s.done(); expect(s.bag()).toEqual({ glowcap_broth: 2, shining_glowcap_broth: 1 });
 });
 it('turns the chopping tables of before into their wood and stone, once', () => {
   const s = at(1, {}); s.adventure.add('chopping_table', SPOT.x + 3, SPOT.z);
