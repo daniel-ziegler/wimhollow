@@ -829,15 +829,15 @@ export function trailNow(weapon: WeaponName, move: number): TrailLook {
   const { wide, tail, fade, strong } = trails.get(weapon) ?? TRAIL, hard = (cuts?: readonly Cut[]) => cuts?.[move]?.oomph ?? 1;
   return { wide: wide / TRAIL.wide * hard(waysOf(weapon)) / hard(OWN[weapon] ?? WAYS[kinOf(weapon)]), tail: tail / TRAIL.tail, fade: fade / TRAIL.fade, strong: strong / TRAIL.strong };
 }
-/** Whether an element on this weapon draws the trail, and there is no wind. One that is air itself leaves the trail to the wind. */
-/** That slash: made of the wind of the blade, or of the element on it, as strong in color as the element is elsewhere. It leaves as the blow lands. */
-function slashOf(game: Game, swing: Swing, { x, z }: { x: number; z: number }, now: number, big: number, element: Element | null): Pick<WindBlade, 'tint' | 'flies'> {
-  const { contact, reach } = WEAPONS.moonsliver.special, late = msOf(swing, now) - contact, colors = element && element !== 'frost' ? fourOf(element).map(c => new THREE.Color(c)) : null;
+/** The slash that flies: made of the wind of the blade, or of the element on it (pack/flying-slash.ts). It leaves as the blow lands. */
+function slashOf(game: Game, swing: Swing, { x, z }: { x: number; z: number }, now: number, big: number, made: readonly Element[]): Pick<WindBlade, 'tint' | 'flies'> {
+  const { contact, reach } = WEAPONS.moonsliver.special, late = msOf(swing, now) - contact, element = made.includes('fire') ? 'fire' : made[0] ?? null, colors = element && element !== 'frost' ? fourOf(element).map(c => new THREE.Color(c)) : null;
   // Its front is already as far away as the blade is long.
-  return { tint: colors ? [colors[2]!, colors[1]!] : tintOf('moonsliver', element), flies: late < 0 ? null : { at: now - late, dir: swing.dir, far: Math.max(0.3, arcFar(game.land, x, z, swing.dir, reach * big) - tipOf('moonsliver') * big), speed: ARC.speed, thick: SLASH.thick } };
+  return { tint: colors ? [colors[2]!, colors[1]!] : tintOf('moonsliver', element), flies: late < 0 ? null : { at: now - late, dir: swing.dir, far: Math.max(0.3, arcFar(game.land, x, z, swing.dir, reach * big) - tipOf('moonsliver') * big), speed: ARC.speed, thick: SLASH.thick, element, also: made.filter(e => e !== element) } };
 }
 /** How much wider it is than the trail of another swing. */
 export const SLASH = { thick: 1.35 };
+/** Whether an element on this weapon draws the trail, and there is no wind. One that is air itself leaves the trail to the wind. */
 export const ownTrail = (weapon: WeaponName, e: Stuff | null | undefined) => e === 'fire' || (!!e && !looseOnly(e) && kinOf(weapon) === 'thorn_sword');
 /** The bands of a trail, from its edge inward: how far in, as part of its width, which color, and how strong. Each two make one. */
 const BANDS: readonly (readonly [inside: number, color: 0 | 1 | 2, alpha: number])[] = [[0, 0, 1], [0.13, 0, 1], [0.13, 1, 0.95], [0.42, 1, 0.8], [0.42, 2, 0.62], [1, 2, 0]];
@@ -1164,7 +1164,7 @@ class CombatScene implements Scene {
       }
       if (swing && waysOf(swing.weapon) && !down && !element) {
         const how = [swing.weapon, fight.bigOf(person.id), shown, held.turn ?? shown.facing, swing.move, msOf(swing, now), held.from, held.fromBlade, held.moves, person.id === this.game.you ? fight.lent : null, swing.turns ?? 0] as const;
-        if (wind.trail === 'today') held.slash.frame(...how); else { const blade = Slash.wind(swing, ...how, elementsOf(this.game).edges.get(person.id) ?? null); if (blade) this.wind.blade(person.id, { ...blade, ...(sends(swing) && slashOf(this.game, swing, shown, now, fight.bigOf(person.id), elementsOf(this.game).edges.get(person.id) ?? null)) }, now); }
+        if (wind.trail === 'today') held.slash.frame(...how); else { const blade = Slash.wind(swing, ...how, elementsOf(this.game).edges.get(person.id) ?? null); if (blade) this.wind.blade(person.id, { ...blade, ...(sends(swing) && slashOf(this.game, swing, shown, now, fight.bigOf(person.id), elementsOf(this.game).made.get(person.id) ?? [])) }, now); }
       }
       // A finale begins with a turn of the whole body, over whatever the weapon does meanwhile.
       const q = busy ? whirling(swing, now) : null, whirl = q === null ? null : whirled(q, wayOf(swing!.weapon, swing!.move), swing!.finale! > 1), spin = held.spin + (whirl?.spin ?? 0);

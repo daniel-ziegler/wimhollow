@@ -6,6 +6,8 @@ import { clamp, mix } from '../../../rules/numbers';
 import type { Bits } from '../features/bits';
 import { aboveYou } from '../mountain/ground';
 import { Bursts, type BurstOf } from './burst';
+import type { FlyingSlashes } from '../../pack/flying-slash';
+import type { Element } from '../../pack/look';
 import { lookBehind, PAINTS, type PaintName } from './paint';
 import { TINTS, wind, WIND_LOOKS, type Tint, type WindLook } from './looks';
 
@@ -63,7 +65,9 @@ export interface Blade {
   /** The blade lets go of all of its wind, which flies on by itself from then on. */ flies?: Flight | null;
 }
 /** The slash that leaves the blade and flies on (the right click of the Silver Sword). at: when it lets go, on the clock of `now`. dir: which way it flies, far: how many tiles, and speed: in tiles a second. thick: how much wider than another trail. */
-export interface Flight { at: number; dir: number; far: number; speed: number; thick: number }
+export interface Flight { at: number; dir: number; far: number; speed: number; thick: number; /** What it is made of, if not only of air, and what else it carries. */ element?: Element | null; also?: readonly Element[] }
+/** A part of that slash: its front edge, how far in its body reaches, and how far along it is, in tiles. */
+export interface FlyingRow { edge: THREE.Vector3; inner: THREE.Vector3; gone: number }
 /** From which part of its way on a slash that flies fades, and how long it still moves after its way is over, slower and slower, in milliseconds. */
 const FADES = 0.5, DRIFTS = 170;
 /** How much of its height it loses where it would be seen from its edge, and how high its lowest part is, in tiles. */
@@ -95,6 +99,8 @@ export interface RibbonPoint { p: THREE.Vector3; gone: number; age: number; wide
 export class Wind {
   readonly group = new THREE.Group();
   bits: Bits | null = null;
+  /** Draws what an element makes of a slash that flies (pack/flying-slash.ts). */
+  slashes: FlyingSlashes | null = null;
   /** Ribbons of torn air for this one picture, from whoever has some. */
   private ribbons: { points: readonly RibbonPoint[]; strong: number; seed: number; tint: Tint }[] = [];
   private trails: Trail[] = []; private rings: Ring[] = []; private puffs: Puff[] = [];
@@ -235,6 +241,8 @@ export class Wind {
       }
       if (open) strip.join(); open = true; drawn = gone;
     }
+    if (flies?.element && this.slashes) for (const row of rows) row.strong *= this.slashes.airOf(flies.element);
+    if (flies?.element && this.slashes?.show(t.key, flies.element, rows, Math.max(0, flown(flies, since)), over, flies.dir, now, flies.also)) return;
     // The side that looks away first and the one toward the camera over it, or they would shine through each other in stripes.
     for (const up of rows.length ? rows[rows.length >> 1]!.out.dot(eye) > 0 ? [1, -1] : [-1, 1] : []) for (const { edge, ridge, inner, out, looks, gone, age, strong, body, joins } of rows) {
       const own = sideOf(tint, looks * up); c.copy(ridge).addScaledVector(out, up); c.y = Math.max(0.05, c.y);
