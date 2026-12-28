@@ -3,6 +3,7 @@
 import type { FeelFoes } from '../rules/features/feel-try';
 import type { ImpKind } from '../rules/features/kinds';
 import type { ItemId } from '../rules/items';
+import { SPIRIT } from '../rules/spirit';
 
 export interface Fresh {
   /** Also the id for answers and comments about it (docs/notes.md). */
@@ -13,6 +14,8 @@ export interface Fresh {
   feel: string; fight: FeelFoes | `${ImpKind}${string}`; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt';
   /** What "Mix anything" begins with: a material and an element, as `mix` in the address. */
   mix?: string;
+  /** Only with the newer kind of gear: a weapon with two clicks, a pendant with energy, and boots (rules/spirit.ts). */
+  gear?: 'new';
   /** Begins the endless waves too. */
   waves?: true;
   /** It is about the patchwork, so the line also says how to open it. */
@@ -32,6 +35,9 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
+  { id: 'sickle-throw', name: 'Wooden Sickle: right click throws it', line: 'PRESS toward an enemy. The sickle spins out, cuts everyone on its way, and comes back to your hand by itself. It costs 10 of your yellow energy.', feel: 'harvest_sickle,-,yellow_pendant,leather_boots', fight: 'still', gear: 'new', tests: 'running', said: 'It’s just a throw and comes back to you' },
+  { id: 'hammer-slam', name: 'Silver Hammer: right click charges a slam', line: 'PRESS and hold to heave the hammer over your head, then let go. The longer you hold, the harder it hits, and the further its ring runs out and Stuns. It costs 25 energy.', feel: 'bellringer,-,blue_pendant,leather_boots', fight: 'still', gear: 'new', tests: 'running' },
+  { id: 'bow-heavy', name: 'Wooden Bow: right click draws a heavy arrow', line: 'PRESS and hold to draw, then let go. One big arrow flies through everyone in a line and throws them back. It costs 15 energy.', feel: 'willow_bow,-,yellow_pendant,leather_boots', fight: 'still', gear: 'new', tests: 'running' },
   { id: 'cut-off', name: 'Effects: no more cut-off edges', line: 'Hold left click. Where a swing stops, its fire now runs out to a point instead of ending in a straight line. The wind of a trail, the leaf shield, small pieces of hits, the dust of a dash, the Bellstilt’s cloud and lightning trails at the highest slider values also end by themselves now.', feel: 'moonsliver,-,fire_pendant,leather_boots', fight: 'still', tests: 'done' },
   { id: 'echo-ghosts', name: 'Echoes: a ghost of you does the free strikes', line: 'Hold left click. Every 4th hit, see-through ghosts of you step out and do the free strikes and throws with your own moves. For a real crowd, move “For trying: ghosts for each strike” up at the left, under “Ghosts: when they strike”.', feel: 'moonsliver,silver_knives,fire_pendant,leather_boots,board.echoes', fight: 'still', sliders: 'echo_shell', tests: 'done' },
   { id: 'one-flame', name: 'Fire Pendant: fire goes around the weapon', line: 'Stand still and turn around once, also with the Silver Staff. The weapon is inside the fire from every side, the fire is less see-through, and no flame hangs below your feet.', feel: 'frostfang,-,fire_pendant,leather_boots', fight: 'still', round: 2, said: 'A little less see-through, and less like a flat plane that cuts through the sword.', tests: 'done' },
@@ -103,6 +109,8 @@ export const onTryFresh = (put: (entry: Fresh) => void) => { puts = put; };
 export function tryFresh(id: string): boolean {
   const entry = FRESH.find(f => f.id === id);
   if (!entry || !puts) return false;
+  // Which kind of gear there is gets decided as the page opens.
+  if ((entry.gear === 'new') !== SPIRIT.on) { location.href = `/?test=${id}`; return true; }
   puts(entry);
   return true;
 }
