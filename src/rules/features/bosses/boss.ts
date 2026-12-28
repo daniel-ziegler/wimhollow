@@ -106,7 +106,7 @@ export abstract class Boss {
   protected abstract readonly key: ItemId;
   protected abstract readonly locked: string;
   /** What it drops for everyone who took part, and what that is made into. */
-  protected abstract readonly gift: { readonly item: ItemId; readonly makes: ItemId; readonly says: string };
+  protected abstract readonly gift: { readonly item: ItemId; readonly makes: ItemId; readonly says: string; /** Also this, for everyone who has none yet. */ readonly pendant?: ItemId };
   /** Picks what to do next with someone this far away: each as likely as its number. */
   protected abstract choices(away: number): Record<string, number>;
   /** One step of an attack. */
@@ -213,8 +213,8 @@ export abstract class Boss {
   private opens(p: Player) { return this.canWake() && (this.adventure.bag(p)[this.key] ?? 0) > 0; }
   /** What someone gets, and what they are told: a part of their own, or gem fruit once they have one or made it into something. Add to `items` for more. */
   protected gifts(p: Player): { items: Items; says: string } {
-    const { item, makes, says } = this.gift, bag = this.adventure.bag(p);
-    return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { glow_gem: BOSS.gems }, says: `You got ${BOSS.gems} × ${ITEMS.glow_gem.name}.` } : { items: { [item]: 1 }, says };
+    const { item, makes, says, pendant } = this.gift, bag = this.adventure.bag(p), lacks = pendant && !bag[pendant] ? pendant : null, more = lacks ? { [lacks]: 1 } : {}, hangs = lacks ? `It wore a ${ITEMS[lacks].name}, which is yours now. ` : '';
+    return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { ...more, glow_gem: BOSS.gems }, says: `${hangs}You got ${BOSS.gems} × ${ITEMS.glow_gem.name}.` } : { items: { ...more, [item]: 1 }, says: hangs + says };
   }
   private reward(p: Player) {
     if (!this.owed.delete(p)) return;

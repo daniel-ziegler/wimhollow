@@ -14,11 +14,11 @@ import { boardOf } from '../src/rules/features/patchwork';
 import { teach } from '../src/rules/features/teaching';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
-import { fits, pack, unpack } from '../src/rules/patchwork';
+import { fits, needsPendant, pack, unpack } from '../src/rules/patchwork';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
 import { FIRST, KNOWN, TEACHES } from '../src/rules/teaches';
 import { World, type Player } from '../src/rules/world';
-import type { ItemId } from '../src/rules/items';
+import { RECIPES, type ItemId } from '../src/rules/items';
 import { SPIRIT } from '../src/rules/spirit';
 
 const valley = LANDS['valley-1'](), OPEN: WorldMap = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] }, { x: X, z: Z } = OPEN.spawn;
@@ -131,10 +131,16 @@ describe('a shield as the weapon', () => {
     expect(far.hp).toBe(1000);
     m.punch(ada, Math.PI / 2); hold(true); m.run(50); hold(false); m.run(400); expect(isAway(m.adventure, ada)).toBe(false); // the block cut it short
     m.run(3000); for (let n = 0; n < 3; n++) { m.punch(ada, Math.PI / 2); m.run(n < 2 ? 400 : 420); }
-    expect(isAway(m.adventure, ada)).toBe(true); hold(true); m.run(50); expect(isRaised(m.adventure, ada)).toBe(false);
-    ada.x -= 6; m.run(1500);
-    expect(isAway(m.adventure, ada)).toBe(false); expect(isRaised(m.adventure, ada)).toBe(true);
+    expect(isAway(m.adventure, ada)).toBe(true); ada.x -= 6; m.run(1500);
+    expect(isAway(m.adventure, ada)).toBe(false);
     expect(m.news('combat').filter(n => n.hit === far.id && n.far === true).length).toBe(2);
+  });
+  it('comes back at once for whoever wants to block, and lets them strike right out of it', () => {
+    const { m, ada, hold } = armed('silver_shield'), swings = () => m.news('combat').filter(n => n.swing === ada.id).length;
+    for (let n = 0; n < 3; n++) { m.punch(ada, Math.PI / 2); m.run(n < 2 ? 400 : 600); }
+    expect(isAway(m.adventure, ada)).toBe(true); hold(true); expect(isRaised(m.adventure, ada)).toBe(false);
+    m.run(200); expect(isAway(m.adventure, ada)).toBe(false); expect(isRaised(m.adventure, ada)).toBe(true);
+    m.punch(ada, Math.PI / 2); expect(swings()).toBe(4);
   });
   it('answers a Perfect Block with its last blow, and only then', () => {
     const { m, ada, hold } = armed('acorn_shield'), moves = () => m.news('combat').flatMap(n => (n.swing === ada.id ? [n.move] : [])), answer = () => m.ask(ada, 'combat', { punch: 0, seen: 0, answers: true });
@@ -202,6 +208,16 @@ describe('what puzzles teach', () => {
     expect(m.learned().slice(before)).toEqual(FIRST.slice(0, 3));
     expect(m.adventure.bag(ada)[TEACHES.garden2!.gives!]).toBe(1);
     const ben = m.join('Ben'); expect(m.adventure.bag(ben)[TEACHES.garden2!.gives!]).toBe(1);
+  });
+  it('teaches nothing that needs energy before a boss brought the first pendant, and everything after it', () => {
+    const m = meadow(LANDS[WORLDS.gear]()), ada = m.join('Ada'), empty = () => m.learned().filter(id => needsPendant(RECIPES[id].makes));
+    m.adventure.give(ada, { needle: 1, living_thread: 1, dawnsilver: 1 }); m.run(200);
+    for (const thing of [...m.adventure.thingsOf('garden'), ...m.adventure.thingsOf('cairns')]) m.adventure.change(thing, { solved: true });
+    for (let i = 1; i <= 40; i++) for (const kind of ['garden', 'cairns']) teach(m.adventure, `${kind}${i}`);
+    m.run(200); expect(empty()).toEqual([]); expect(m.adventure.knows('blue_pendant') || m.adventure.knows('yellow_pendant')).toBe(false);
+    m.adventure.take(ada, { living_thread: 1 }); m.adventure.give(ada, { ember: 1, living_thread: 1 }); m.run(200);
+    expect(empty()).toEqual(expect.arrayContaining(['glass_bead', 'firecracker', 'fireball_patch', 'healing_patch', 'knife_patch'])); expect(m.adventure.knows('yellow_pendant')).toBe(false);
+    m.adventure.give(ada, { storm_pearl: 1 }); m.run(200); expect(m.adventure.knows('yellow_pendant')).toBe(true);
   });
 });
 
