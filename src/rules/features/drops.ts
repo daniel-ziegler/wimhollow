@@ -8,7 +8,7 @@ import { hasSewn } from './patchwork';
 
 export const DROPS: { readonly [K in ImpKind]?: ItemId } = { cub: 'soft_fur', hive: 'beeswax', totter: 'wobble_stone', whirl: 'whirl_feather', bellstilt: 'bell_petal', fleecer: 'cloud_wool', oompaw: 'horn_chip', moletain: 'iron_nugget' };
 /** The rarer second drop: a whole or better piece of the creature, from its higher tiers only. */
-export const RARE_DROPS: { readonly [K in ImpKind]: ItemId } = { imp: 'imp_thorn', cub: 'golden_mane', hive: 'royal_honey', totter: 'steady_stone', whirl: 'whirl_eye', bellstilt: 'whole_bell', fleecer: 'golden_fleece', oompaw: 'whole_horn', moletain: 'mountain_heart' };
+export const RARE_DROPS: { readonly [K in ImpKind]: ItemId } = { imp: 'imp_thorn', cub: 'golden_mane', hive: 'royal_honey', totter: 'steady_stone', whirl: 'whirl_eye', bellstilt: 'whole_bell', fleecer: 'golden_fleece', oompaw: 'whole_horn', moletain: 'mountain_heart', netter: 'imp_thorn' };
 /** What a boss gives whoever beats it again, because its ember, thread or pearl comes only once. */
 export const TROPHIES = { wartlock: 'golden_wart', seamantis: 'shear_blade', bellwether: 'golden_clapper' } as const satisfies Record<string, ItemId>;
 /** on: only in the combat lab, until recipes need them. elite, champion: how often one drops its rarer thing, from 0 to 1. */

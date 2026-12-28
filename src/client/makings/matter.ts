@@ -64,6 +64,7 @@ export type Foe = ImpKind | BossKind | 'wartlock';
 /** What each kind of enemy is made of. Without colors of their own, its pieces have all four. */
 export const BODIES: Readonly<Record<Foe, Matter>> = {
   imp: matter('Thistle and leaves', [0xe27fa6, 0xeda0bd, 0xc94f86, 0x8b78d8], [['petal', 9], ['leaf', 4]], { burns: 0.9, leads: 0.4, lives: 1, wet: 0.2 }),
+  netter: matter('Thistle and vines', [0x3f9d8f, 0x8fdcc0, 0xe6f2b0, 0x7c5a3a], [['petal', 7], ['leaf', 7]], { burns: 0.9, leads: 0.4, lives: 1, wet: 0.2 }),
   cub: matter('Thistle down', [0xffc93f, 0xffeb94, 0xf0962f, 0xd4682a], [['petal', 7], ['wool', 5]], { burns: 1, leads: 0.4, lives: 0.8 }),
   hive: matter('Honeycomb', [0xe9ad3e, 0xf2be55, 0xf5a51f, 0xffeb94], [['drop', 9, HONEY], ['chip', 5, COMB]], { hard: 0.3, glows: 0.5, burns: 0.4, leads: 0.5, wet: 0.7 }),
   totter: matter('Mushroom', [0x4c9d90, 0xdfaa50, 0xd66f5e, 0xf3dcc0], [['spore', 7], ['chip', 5]], { hard: 0.2, burns: 0.5, leads: 0.6, lives: 0.8, wet: 0.5 }),

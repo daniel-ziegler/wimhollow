@@ -36,6 +36,7 @@ export interface Target {
 /** One or two short sentences of flavor. How it fights and what helps is for people to find out, so never say that here. */
 const FOES: Readonly<Record<ImpKind, string>> = {
   imp: 'Small, grumpy and full of thistles.',
+  netter: 'It knits. Not scarves.',
   cub: 'All prickles and big eyes. Is it shy?',
   hive: 'Something in there is humming. It smells sweet.',
   totter: 'Three mushrooms who go everywhere together.',

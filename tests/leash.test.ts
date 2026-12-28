@@ -33,9 +33,9 @@ describe.each(IMP_KIND_IDS)('%s', kind => {
   it('never goes beyond the end, however close someone stays, and then goes home and is well again', () => {
     const m = meadow(), ada = m.join('Ada', MID + 2), foe = angry(m, ada);
     foe.hp -= 5;
-    // Once it has given up on her, she stays away, so that it doesn't matter when exactly the minute ends.
-    let most = 0, left = false;
-    m.run(60_000, () => { if (!left) { tease(ada, foe, 2.2); ada.x = Math.max(ada.x, MID + 2); } most = Math.max(most, far(foe, foe.home)); if (foe.returning || far(ada, foe.home) > end) { left = true; ada.x = MID + end + 12; } });
+    // Once it has given up on her, she stays away, so that it doesn't matter when exactly the minute ends. One that runs from people never follows her that far, so she leaves by herself.
+    let most = 0, left = false, steps = 0;
+    m.run(60_000, () => { if (!left) { tease(ada, foe, 2.2); ada.x = Math.max(ada.x, MID + 2); } most = Math.max(most, far(foe, foe.home)); if (foe.returning || far(ada, foe.home) > end || ++steps > 25_000 / STEP_MS) { left = true; ada.x = MID + end + 12; } });
     expect(most).toBeLessThanOrEqual(end + 0.01);
     expect(far(foe, foe.home)).toBeLessThan(LEASH.there + 3.5);
     expect(foe).toMatchObject({ target: null, returning: false, state: 'idle', hp: own.hp, home: { x: MID, z: MID } });
