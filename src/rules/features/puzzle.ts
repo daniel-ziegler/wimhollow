@@ -227,6 +227,8 @@ export const puzzle: Feature = {
     // What is saved is the fence pulled back already. Everyone hears of the raid first, and sees it pulled back once the mice have eaten.
     if (wrong) tell(adventure, player, { garden: garden.id, raid: fence });
     const text = fenceText(wrong ? pulledBack(fence) : fence);
+    // Before whatever it brings, so that the screens of those it is for know whose it is.
+    if (solved) for (const one of sharing(adventure, player)) adventure.news('bag', { solved: player.id }, one);
     if (text !== state.fence) changeGarden(adventure, player, thing, { fence: text, solved });
     else if (!wrong) show(adventure, garden, thing);
     if (solved && whose(adventure, player)) {

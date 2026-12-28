@@ -3,6 +3,7 @@
 import { PRETEND } from '../../levels';
 import { query } from '../../address';
 import { fightOf, SLOWDOWN, slowdown } from '../../fight';
+import { dashOf } from '../../dash';
 import { frozeBefore } from '../../froze';
 import { LOOK, type Element } from '../../pack/look';
 import { askAbout } from '../answered';
@@ -345,7 +346,7 @@ export function feelPage(app: App) {
   /** Patches on a whole board, if they have sliders. */
   const sewn = (): ItemId[] => (feel.board ? [...new Set(sewnBoard(feel.board).pieces.map(p => p.item))].filter(item => !wearOf(item) && knobsOf(item).length) : []);
   let slid: Fresh | null = null;
-  marks.push(() => { knobs.wears([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...new Set([...(feel.tops ? ['spinning_top' as const] : []), ...(feel.ways ?? []), ...JOINT_IDS.map(j => feel.joints[j] ?? null), ...sewn()])].filter(item => item !== null)); if (about?.sliders && about !== slid) knobs.show(about.sliders); slid = about; remember(); });
+  marks.push(() => { knobs.wears([feel.weapon, feel.offhand, feel.pendant, feel.boots, ...new Set([...(feel.tops ? ['spinning_top' as const] : []), ...(feel.ways ?? []), ...JOINT_IDS.map(j => feel.joints[j] ?? null), ...sewn(), ...(about?.sliders ? [about.sliders] : [])])].filter(item => item !== null)); if (about?.sliders && about !== slid) knobs.show(about.sliders); slid = about; remember(); });
   /** For every weapon at once. Each hit has its own below. */
   const slow: Slider = { part: '', key: 'slow', name: 'Slowdown on hits, all weapons', min: 0, max: 2, step: 0.05, was: SLOWDOWN, get: () => slowdown.now, set: value => { slowdown.now = value; } };
   const leap: Slider = { part: '', key: 'leap', name: 'Attack out of a dash, times as fast', min: 1, max: 3, step: 0.05, was: FROM_DASH.quick, get: () => FROM_DASH.quick, set: value => { FROM_DASH.quick = value; } };
@@ -436,7 +437,7 @@ export function feelPage(app: App) {
 
   /** For scripts/mixes.mjs, which waits for hits and points at the nearest enemy. */
   const watched = { hits: 0, /** Which way the weapon of yours points as it is drawn, in radians, and how high. */ blade: () => { const you = app.game.people.get(app.game.you), pose = you?.pose; return pose?.blade ? [(pose.turn ?? you!.shown.facing) + pose.blade.yaw, pose.blade.elev + pose.blade.wrist, fight.swings.get(app.game.you)?.move ?? -1] : null; }, me: () => app.onScreen({ x: app.game.position.x, y: 0.5, z: app.game.position.z }), foe: () => { const me = app.game.position, near = [...fight.imps.values()].filter(i => i.state !== 'dead').sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; return near ? app.onScreen({ x: near.x, y: 0.5, z: near.z }) : null; } };
-  Object.assign(window, { feelWatch: Object.assign(watched, { limbs: PARTS_SEEN }) });
+  Object.assign(window, { feelWatch: Object.assign(watched, { limbs: PARTS_SEEN, fight: fightOf(app.game), dash: dashOf(app.game) }) });
 
   mark(); lay();
   return {

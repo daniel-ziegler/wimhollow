@@ -4,6 +4,7 @@ import type { Adventure, Note } from '../../adventure';
 import type { Player } from '../../world';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, type Foe } from '../combat';
 import { BOSS_IDS, grudgesOf, type Mind } from '../grudges';
+import { isChatting } from '../chatting';
 import { findPage } from '../cooking';
 import { gainXp } from '../levels';
 import { ONLY_NEAR, onlyOf } from '../one-attack';
@@ -309,7 +310,7 @@ export abstract class Boss {
   rouse() { if (this.act === 'home') this.wake(); }
   private play() {
     const { now, act } = this;
-    if (act === 'home') { if (this.people.some(p => far(p, this) < BOSS.home.wakes && this.opens(p))) this.wake(); return; }
+    if (act === 'home') { if (this.people.some(p => far(p, this) < BOSS.home.wakes && this.opens(p) && !isChatting(this.adventure, p))) this.wake(); return; }
     if (act === 'beaten') { this.goodbye(now); return; }
     if (act === 'rise') { const [p] = this.people; if (p) this.face(wayTo(this, p), 0.1); if (now >= BOSS.rise) { this.begin('wait'); this.rest = steps(0.7); } return; }
     if (this.stunned) { if (now >= BOSS.stunned) { this.stagger = 0; this.done(0); } return; }

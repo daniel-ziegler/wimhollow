@@ -176,11 +176,11 @@ export class Adventuring implements App {
     this.pin(button, offer?.sign || hidden || !shows ? null : at);
   }
   /** The closest thing that can be used right now. */
-  private nearest(from: { x: number; z: number }, reach: number): Thing | null {
+  private nearest(from: { x: number; z: number }, reach: number, leave?: (thing: Thing) => boolean): Thing | null {
     let best: Thing | null = null;
     for (const thing of this.game.land.things.values()) {
       const far = farFrom(thing, from);
-      if (far < reach && useWord(thing)) { best = thing; reach = far; }
+      if (far < reach && useWord(thing) && !leave?.(thing)) { best = thing; reach = far; }
     }
     return best;
   }
@@ -235,10 +235,10 @@ export class Adventuring implements App {
     return this.screens.some(([, screen]) => screen.press?.(x, z) ?? false) ? 'done' : 'tap';
   }
   second(x: number, z: number) { this.screens.some(([, screen]) => screen.second?.(x, z) ?? false); }
-  /** What a tap here would use. */
+  /** What a tap here would use. Never a lantern, which has E and its button: a blow beside one would take it along. */
   private usable(x: number, z: number): Thing | null {
     // The top of something points at the ground behind it, so look a little nearer to the camera too.
-    const { down } = this.view.axes, thing = this.nearest({ x, z }, 0.7) ?? this.nearest({ x: x + down.x * 0.8, z: z + down.z * 0.8 }, 0.7), from = this.game.position;
+    const { down } = this.view.axes, lantern = (t: Thing) => t.kind === 'lantern', thing = this.nearest({ x, z }, 0.7, lantern) ?? this.nearest({ x: x + down.x * 0.8, z: z + down.z * 0.8 }, 0.7, lantern), from = this.game.position;
     return thing && farFrom(thing, from) <= USE_REACH ? thing : null;
   }
   /** A tap on the ground with no tool in hand. Returns true if it did something here, and false to walk there. */
