@@ -232,7 +232,7 @@ it('a ghost beside you hits once for each of your hits, for its part of the dama
 });
 
 it('the ghost of a bow hits no more enemies than its arrow could, and the ghost of a healing staff does something too', () => {
-  const lostWith = (weapon: ItemId, mirror: boolean) => {
+  const lostWith = (weapon: Parameters<typeof boardOfFeel>[0]['weapon'] & ItemId, mirror: boolean) => {
     const valley = LANDS['valley-1'](), land = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
     let now = 1e12;
     const world = new World(land), adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: () => 0.5, cleared() {}, keep: { thing() {}, thingGone() {}, bag() {}, recipe() {}, note() {} }, tell() {} }, true, true);
