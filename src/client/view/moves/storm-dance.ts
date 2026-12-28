@@ -38,18 +38,18 @@ const DANCE: readonly Omit<Key, 'go'>[] = [
   { at: 1035, spin: 0, rise: 0.12, hand: [0.32, 1.34], far: 2.87, body: [0, -0.03, 1.6, 0, 0, 0, 0, 0], glow: 0.55 },
   { at: 1110, spin: 0, rise: 0.34, hand: [0.1, 1.2], far: 2.7, body: [-0.9, 0.32, 5, -1.7, 0, 0, 0, 0], glow: 0.7 },
   { at: 1150, spin: 0, rise: 0.36, hand: [-0.15, 1], far: 2.4, body: [-1.1, 0.24, 5.2, -1.6, 0, 0, 0, 0, 0.1], glow: 0.75 },
-  { at: 1195, spin: 0, rise: 0.36, hand: [-0.7, 0.6], far: 1.6, body: [-1.3, 0.12, 6.4, -1.5, 0, 0, 0, 0, 0.24], glow: 0.9 },
-  { at: BEGINS[4] + RELEASE, spin: 0, rise: WOUND.rise, hand: WOUND.hand, far: WOUND.far, body: WOUND.body, glow: 1 },
+  { at: 1195, spin: 0.1, rise: 0.36, hand: [-0.7, 0.6], far: 1.6, body: [-1.3, 0.12, 6.4, -1.5, 0, 0, 0, 0, 0.24], glow: 0.9 },
+  { at: BEGINS[4] + RELEASE, spin: 0.3, rise: WOUND.rise, hand: WOUND.hand, far: WOUND.far, body: WOUND.body, glow: 1 },
   // It lets go, hips first, into one whole turn of the body that never slows down in the middle, with the feet stepping around. The staff strikes as they come past the front, runs out, and is dragged along behind them.
   // On the way the hands slide down to its end, so that it reaches out long when it is whipped all the way around for the last blow.
-  { at: 1280, spin: 0.28, rise: 0.16, hand: [-0.95, 0.08], far: 1.35, body: [-1, 0.24, 7, -0.6, 0, 0, 0, 0, 0.3], glow: 0.9 },
-  { at: 1330, spin: 0.75, rise: -0.08, hand: [-0.45, -0.08], far: 1.75, body: [0.35, 0.34, 5.6, 1.6, 0, 0, 0, 0, 0.3], glow: 0.7, slide: 0.12 },
-  { at: 1390, spin: 1.7, rise: -0.02, hand: [0.1, 0], far: 1.7, body: [0.45, 0.24, 4.4, 0.3, 0, 0, 0, 0, 0.2], glow: 0.6, slide: 0.18 },
-  { at: 1480, spin: 3.2, rise: 0.12, hand: [-0.35, 0.1], far: 1.55, body: [0, 0.18, 4.8, -1.5, 0, 0, 0, 0, 0.2], hop: 1, glow: 0.8, slide: 0.28 },
-  { at: 1565, spin: 4.75, rise: 0.26, hand: [-0.8, 0.2], far: 1.5, body: [-0.55, 0.16, 5.8, 1, 0, 0, 0, 0, 0.2], hop: 2.5, glow: 1, slide: 0.36 },
-  { at: 1630, spin: 5.7, rise: 0.22, hand: [-0.95, 0.12], far: 1.6, body: [-0.6, 0.24, 7, -0.6, 0, 0, 0, 0, 0.3], glow: 1, slide: 0.4 },
-  { at: BEGINS[5] + 270, spin: 6.15, rise: -0.1, hand: [0.1, -0.16], far: 2, body: [0.6, 0.42, 7.4, 2.1, 0, 0, 0, 0, 0.45], glow: 1, slide: 0.44 },
-  { at: 1750, spin: TURN, rise: -0.06, hand: [0.55, -0.18], far: 1.9, body: [0.95, 0.36, 7.4, 2, 0, 0, 0, 0, 0.45], glow: 0.6, slide: 0.42 },
+  { at: 1280, spin: 0.62, rise: 0.16, hand: [-0.95, 0.08], far: 1.35, body: [-1.05, 0.24, 7, -0.6, 0, 0, 0, 0, 0.3], glow: 0.9 },
+  { at: 1330, spin: 1.15, rise: -0.08, hand: [-0.45, -0.08], far: 1.75, body: [-0.2, 0.34, 5.6, 1.6, 0, 0, 0, 0, 0.3], glow: 0.7, slide: 0.12 },
+  { at: 1390, spin: 1.85, rise: -0.02, hand: [0.1, 0], far: 1.7, body: [0.3, 0.24, 4.4, 0.3, 0, 0, 0, 0, 0.2], glow: 0.6, slide: 0.18 },
+  { at: 1480, spin: 2.95, rise: 0.12, hand: [-0.35, 0.1], far: 1.55, body: [0, 0.18, 4.8, -1.5, 0, 0, 0, 0, 0.2], hop: 1, glow: 0.8, slide: 0.28 },
+  { at: 1565, spin: 3.95, rise: 0.26, hand: [-0.8, 0.2], far: 1.5, body: [-0.55, 0.16, 5.8, 1, 0, 0, 0, 0, 0.2], hop: 2.5, glow: 1, slide: 0.36 },
+  { at: 1630, spin: 4.8, rise: 0.22, hand: [-0.95, 0.12], far: 1.6, body: [-0.6, 0.24, 7, -0.6, 0, 0, 0, 0, 0.3], glow: 1, slide: 0.4 },
+  { at: BEGINS[5] + 270, spin: 5.66, rise: -0.1, hand: [0.1, -0.16], far: 2, body: [0.6, 0.42, 7.4, 2.1, 0, 0, 0, 0, 0.45], glow: 1, slide: 0.44 },
+  { at: 1750, spin: 6.05, rise: -0.06, hand: [0.55, -0.18], far: 1.9, body: [0.95, 0.36, 7.4, 2, 0, 0, 0, 0, 0.45], glow: 0.6, slide: 0.42 },
   // It isn't caught there. It runs on around behind them, as the hands take it up over the shoulder, and comes down from there into the first slice of the next round.
   { at: 1870, spin: TURN, rise: 0.12, hand: [0.7, 0.3], far: 1.95, body: [0.85, 0.16, 4.2, 1.2, 0, 0, 0, 0, 0.15], glow: 0.2, slide: 0.28 },
   { at: 1990, spin: TURN, rise: 0.3, hand: [0.45, 0.8], far: 2.1, body: [0.1, 0, 1.8, 0.1, 0, 0, 0, 0], slide: 0.12 },
@@ -94,7 +94,7 @@ const TURNS = tuned('storm_staff', 'Rotation', { steady: 7 }, { steady: ['Steady
 const BLOWS = [
   { at: 185, go: 0, rises: 95, falls: 60 },
   { at: 520, go: TURN, rises: 85, falls: 35 }, { at: 885, go: 2 * TURN, rises: 85, falls: 25 }, { at: 1110, go: 2.5 * TURN, rises: 60, falls: 20 },
-  { at: 1330, go: 3 * TURN, rises: 65, falls: 25 }, { at: BEGINS[5] + 270, go: 4 * TURN, rises: 100, falls: 45 },
+  { at: 1330, go: 3 * TURN, rises: 65, falls: 25 }, { at: BEGINS[5] + 270, go: 4 * TURN, rises: 135, falls: 60 },
 ] as const;
 /** How much of a swell of `long` milliseconds, from nothing to all, is through after t of them. */
 const swell = (t: number, long: number) => { const q = clamp(t / long); return long * (q / 2 - Math.sin(Math.PI * q) / (2 * Math.PI)); };

@@ -48,6 +48,7 @@ function live(game: Game): Scene {
         fight.note({ t: m.clean ? 'block' : 'clink', by: m.block, x, z, dir: m.dir, weapon: 'fists', heavy: false });
         if (!m.clean) return;
         ring(at.x, at.z, GUARD.reach, RINGS.block, RINGS.blockStrong, [ENERGY[3]!, ENERGY[1]!]);
+      } else if ('pulls' in m) { if (m.pulls !== game.you) fight.pulls(m.pulls);
       } else if ('taunt' in m) {
         fight.note({ t: 'taunt', who: m.taunt });
         if (m.taunt === game.you) fight.tauntAt = now + TAUNT.wait;

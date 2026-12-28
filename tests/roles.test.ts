@@ -131,10 +131,16 @@ describe('a shield as the weapon', () => {
     expect(far.hp).toBe(1000);
     m.punch(ada, Math.PI / 2); hold(true); m.run(50); hold(false); m.run(400); expect(isAway(m.adventure, ada)).toBe(false); // the block cut it short
     m.run(3000); for (let n = 0; n < 3; n++) { m.punch(ada, Math.PI / 2); m.run(n < 2 ? 400 : 420); }
-    expect(isAway(m.adventure, ada)).toBe(true); hold(true); m.run(50); expect(isRaised(m.adventure, ada)).toBe(false);
-    ada.x -= 6; m.run(1500);
-    expect(isAway(m.adventure, ada)).toBe(false); expect(isRaised(m.adventure, ada)).toBe(true);
+    expect(isAway(m.adventure, ada)).toBe(true); ada.x -= 6; m.run(1500);
+    expect(isAway(m.adventure, ada)).toBe(false);
     expect(m.news('combat').filter(n => n.hit === far.id && n.far === true).length).toBe(2);
+  });
+  it('comes back at once for whoever wants to block, and lets them strike right out of it', () => {
+    const { m, ada, hold } = armed('silver_shield'), swings = () => m.news('combat').filter(n => n.swing === ada.id).length;
+    for (let n = 0; n < 3; n++) { m.punch(ada, Math.PI / 2); m.run(n < 2 ? 400 : 600); }
+    expect(isAway(m.adventure, ada)).toBe(true); hold(true); expect(isRaised(m.adventure, ada)).toBe(false);
+    m.run(200); expect(isAway(m.adventure, ada)).toBe(false); expect(isRaised(m.adventure, ada)).toBe(true);
+    m.punch(ada, Math.PI / 2); expect(swings()).toBe(4);
   });
   it('answers a Perfect Block with its last blow, and only then', () => {
     const { m, ada, hold } = armed('acorn_shield'), moves = () => m.news('combat').flatMap(n => (n.swing === ada.id ? [n.move] : [])), answer = () => m.ask(ada, 'combat', { punch: 0, seen: 0, answers: true });
