@@ -1,6 +1,6 @@
 # The stages of the game, to begin at any of them
 
-`/?stages` opens the whole game for one person alone, with a menu at the side of every stage from waking up to the last boss. A press begins there, with what somebody would usually have by then: bag, gear, patches, recipes, level, solved puzzles and beaten bosses. `/?stage=canoe` begins at one right away. With `&at=491.6,279.6` it begins at that place instead of the stage's own. It is the real game in every other way, so playing on from there works. Nothing is saved.
+`/?stages` opens the whole game for one person alone, with a menu at the side of every stage from waking up to the last boss. A press begins there, with what somebody would usually have by then: bag, gear, patches, recipes, level, solved puzzles and beaten bosses. `/?stage=canoe` begins at one right away. With `&at=491.6,279.6` it begins at that place instead of the stage's own. It is the real game in every other way, so playing on from there works. Nothing is saved. Only `/?stage=waking` has Wim's call and "Choose your look", every other stage and `/?stages` leave them out.
 
 Every other world of the prototype has the same menu, folded up. Picking a stage there leaves that world as it is, and **Leave** goes back to it. The live game and the pages for trying one thing (`?test=`) don't have it.
 

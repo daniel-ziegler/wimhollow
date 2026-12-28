@@ -1,5 +1,6 @@
 // A world that runs in this page only: no server, no family code, nothing saved but your look. For trying things quickly.
 import { query, STAGE, TEST, TRY } from './address';
+import { BEGINS } from './intro';
 import { drainPlayer } from '../rules/features/combat';
 import { finish as finishWartlock } from '../rules/features/ending';
 import { Adventure, NEW_ADVENTURE, type SavedAdventure } from '../rules/adventure';
@@ -18,7 +19,8 @@ import { isPageFrom } from '../rules/dishes';
 import { findPage } from '../rules/features/cooking';
 import { tryCooking } from '../rules/features/cooking-try';
 import { tryCrops, tryFarm } from '../rules/features/farm-try';
-import { askYard, keepYard, prepareYard, type YardAsk } from '../rules/features/yard-try';
+import { armYard, askYard, keepYard, prepareYard, type YardAsk } from '../rules/features/yard-try';
+import { KITCHEN } from '../rules/buffs';
 import { tryChopping } from '../rules/features/chopping-try';
 import { tryMining } from '../rules/features/mining-try';
 import { bringHog } from '../rules/features/hogs';
@@ -37,7 +39,7 @@ import { traderSpot } from '../rules/features/trader';
 import { besideRiver } from '../rules/features/canoe';
 import { openTrail } from '../rules/features/guide';
 import { stepsOf } from '../rules/features/guide-steps';
-import { CHOICES, isLook } from '../rules/features/look';
+import { CHOICES, isLook, type Picks } from '../rules/features/look';
 import { nameKey } from '../rules/protocol';
 import { isLone } from '../rules/lone-worlds';
 import { ADVENTURES, WORLDS, type WorldName } from '../rules/lands';
@@ -61,6 +63,8 @@ const ENDS = BOSS !== undefined && TRY.includes(`show=${BOSS}-ends`);
 const MOUNTAIN = TRY.includes('show=mountain'), OFFHANDS = TRY.includes('show=offhands'), BETWEEN = TRY.includes('show=between'), NUMBERS = TRY.includes('show=numbers'), FEEL = NUMBERS || TRY.includes('show=feel');
 /** The playground for gathering and crafting. */
 const YARD = TRY.includes('show=craft');
+// Buffs from food, spices and the kitchen are on trial there (rules/buffs.ts).
+if (YARD) KITCHEN.on = true;
 /** SHOW=canoe: beside the river with a canoe, a good way above the sea. */
 const CANOE = TRY.includes('show=canoe');
 /** There the rules have the same time of day as the picture, or no monsters would come. */
@@ -70,8 +74,11 @@ const FROM = isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
 /** How long the Wartlock is seen standing before the last blow, in milliseconds and at least so many pictures. */
 const SEEN_FOR = 900, SEEN_PICTURES = 15;
 type Notes = SavedAdventure['notes'];
-/** Whoever has never picked a look goes straight to the stage in the first one of each. It isn't kept, so the real game still asks. */
-const plainLook = (): Notes => [[`look:${nameKey('You')}`, Object.fromEntries(Object.keys(CHOICES).map(choice => [choice, 0]))]];
+/** Whoever has never picked a look goes straight in with the first one of each, unless this is about the beginning. It isn't kept, so the real game still asks. */
+export const PLAIN = Object.fromEntries(Object.keys(CHOICES).map(choice => [choice, 0])) as Picks;
+const asNote = (picks: Picks): Notes => [[`look:${nameKey('You')}`, picks]];
+/** What someone wears in the world they share is what they have when they try something in this browser. */
+export const keepOwnLook = (picks: Picks) => keepLook(asNote(picks));
 function keptLook(): Notes { try { const kept = localStorage.getItem(LOOK); return kept && !__TRY__ ? JSON.parse(kept) as Notes : []; } catch { return []; } }
 function keepLook(notes: Notes | null) {
   if (TRY) return;
@@ -114,7 +121,7 @@ export class Alone {
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
     const kept = keptLook();
-    this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: FROM && !kept.length ? plainLook() : kept }, {
+    this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: !TRY && !BEGINS && !kept.length ? asNote(PLAIN) : kept }, {
       now: () => (NIGHT ? clock() : Date.now() - this.behind), moment, random: Math.random, ...(__TRY__ && { think: thinkHere() }), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { if (isLook(key)) keepLook([[key, value]]); } },
       // Copied, as a connection would, so that the page can't share memory with the rules.
       failed: (what, error) => console.error(`Error in ${what}`, error),
@@ -272,7 +279,7 @@ export class Alone {
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && 'between' in m.ask) { const asked = askedOf(m.ask.between); if (this.adventure && this.helpers && asked) { this.helpers.set(asked.tank && asked.fight ? 1 : 0); fightBetween(this.adventure, you, asked); } }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') { if (this.helpers) { this.helpers.practice = true; this.helpers.runs = m.ask.runs === true; this.helpers.set(Math.min(MOST_FRIENDS, Math.max(0, Math.floor(m.ask.friends)))); } }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'feel' in m.ask) { const feel = feelOf(m.ask.feel); if (this.adventure && feel) wearFeel(this.adventure, you, feel, Array.isArray(m.ask.bare) ? m.ask.bare.filter(isWearSlot) : []); }
-        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only); }
+        else if ((FEEL || YARD) && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (YARD && this.adventure) armYard(this.adventure, you); if (crowd) this.endless?.stop(); if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'spawn' in m.ask) { const comer = comerOf(m.ask.spawn); if (comer) this.situation?.add(comer); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.endless === 'number') { if (this.adventure) { this.endless?.stop(); this.situation?.meet([], false); this.helpers?.set(0); this.endless = new Endless(this.adventure, you, m.ask.endless); } }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && m.ask.endless === false) this.endless?.stop();

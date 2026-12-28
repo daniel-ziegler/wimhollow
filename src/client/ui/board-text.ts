@@ -70,7 +70,7 @@ function factsOf(piece: SlotBuild): Fact[] {
 export const NAMES = {
   health: upper(STATS.health), armor: STATS.armor, damage: upper(STATS.damage), jumps: 'Lightning jumps', healing: upper(STATS.healing), wait: upper(STATS.cooldown), speed: STATS.speed, range: upper(STATS.range), efficacy: STATS.efficacy, grudge: STATS.grudge, steals: STATS.steal, crits: STATS.crit, taken: upper(STATS.taken),
   finales: `Extra ${WHENS.finisher}s`, opens: 'First hit after a dash', mirrors: 'Ghost that repeats each hit', finishes: `${upper(STATS.damage)} below ${part(KEEN.low)} health`,
-  pricks: upper(STATS.hits), energy: upper(STATS.holds), gains: STATS.flow, bleeds: `Health per missing ${STATS.energy}`, brims: upper(PLENTY), drinks: `${STATS.energy} per ${lower(WHENS.dash_hit)}`,
+  pricks: upper(STATS.hits), burn: upper(STATS.burn), energy: upper(STATS.holds), gains: STATS.flow, bleeds: `Health per missing ${STATS.energy}`, brims: upper(PLENTY), drinks: `${STATS.energy} per ${lower(WHENS.dash_hit)}`,
 } as const;
 /** The numbers of a worn piece, from what it has by itself to what it has now. */
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort as keyof typeof NAMES]}</dt><dd>${f.changed ? `${f.was ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');
@@ -171,7 +171,7 @@ function whyOf(board: Board, id: number, does: Working): Why | null {
   const at = mine.find(a => a.to !== null), item = at ? itemAt(at.to!) : null, point = info.arrows.length > 1 ? 'either' : 'front', full = mine.find(a => a.state === 'full');
   if (info.braids) return !item || wornIn(item) === 'pendant' ? needs({ what: 'element', at: point }) : { k: 'elements', item };
   const crowd = does.crowded.get(id);
-  if (crowd && item) return { k: 'has', item, elements: crowd, crowded: true };
+  if (crowd && item) return { k: 'has', item, elements: crowd, takenBy: [...new Set(does.arrows.filter(a => a.to === at!.to && a.from !== id && a.state === 'on').map(a => itemAt(a.from)).filter(o => !wornIn(o) && (pieceOf(o)!.turns || pieceOf(o)!.copies)))] };
   if (info.turns) {
     if (!item || wornIn(item) === 'pendant') return needs({ what: 'element', at: point });
     return full ? { k: 'full', item } : Object.values(does.cores).some(c => c.placed === at!.to && c.elements.includes(info.turns!)) ? { k: 'has', item, elements: [info.turns] } : { k: 'useless', item };

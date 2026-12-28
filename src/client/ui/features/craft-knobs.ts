@@ -2,6 +2,7 @@
 import { PACE, WOODS, type Wood } from '../../../rules/chopping';
 import { ITEMS, listItems } from '../../../rules/items';
 import { BLOW, ORES, type Ore } from '../../../rules/mining';
+import { COOKED } from '../../../rules/buffs';
 import { knobsFor, type Words } from '../../tune';
 
 const TREES: Record<Wood, string> = { birch: 'Green trees', oak: 'Purple trees', redwood: 'White birches' };
@@ -9,6 +10,7 @@ const SHARED: { [K in 'tough' | 'eases']: Words } = { eases: ['Time for a good b
 const gives = (items: object) => Object.fromEntries(listItems(items).map(([item]) => [item, [`Gives ${ITEMS[item].name.toLowerCase()}`, 0, 20] as Words]));
 
 export function craftKnobs() {
+  knobsFor('pick_stone', 'Buffs from food', COOKED, { minutes: ['How long they last, in minutes', 0.5, 15], strength: ['How strong they are', 0.3, 3], level: ['Minutes more with each cooking level', 0, 2], star: ['Stronger with each star of an ingredient', 0, 0.25], spoiled: ['What is left of one with too much spice', 0.1, 1] });
   knobsFor('axe_stone', 'The light', PACE.quick, { shortest: ['Quickest light, in ms', 250, 590] });
   knobsFor('axe_stone', 'The slow light', PACE.big, { longest: ['Slowest light, in ms', 940, 2000], hard: ['How hard its blow is', 1, 8] });
   for (const wood of Object.keys(WOODS) as Wood[]) { knobsFor('axe_stone', TREES[wood], WOODS[wood], { ...SHARED, hides: ['How often something falls out', 0, 20] }); knobsFor('axe_stone', TREES[wood], WOODS[wood].gives, gives(WOODS[wood].gives)); }

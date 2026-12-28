@@ -1,5 +1,5 @@
-// The mist over the first island of the mountain, which hides the far half of the bridge and leaves only an outline of what comes after it, and the light of the Wartlock that makes a clear spot in it around whoever has one.
-// The mist itself always stays. Becca asked for that: the light only lets people through.
+// The mist over the first island of the mountain, which hides the far half of the bridge and leaves only an outline of what comes after it, and the light of the Wartlock that floats beside whoever has one.
+// A light works once: carried into the mist it flares up, goes out, and the mist opens from there until none is left, for good. Becca asked for that.
 // Where it stops people is `veilAt` in rules/mountain.ts, and who has a light is in client/mist.ts.
 import * as THREE from 'three';
 import { fromMountain, onMountain, VEIL } from '../../../rules/mountain';
@@ -26,13 +26,21 @@ const SLANT = { x: 0.669 * 1.19, z: 0.743 * 1.19 } as const;
 const HOLES = 6;
 /** The light floats beside whoever has it this near to the island, in tiles. */
 const SHOWS = { from: 52, whole: 42 } as const;
+/** How a light goes out, in milliseconds: until it is brightest, and until it is gone. */
+const OUT = { bright: 650, gone: 1900 } as const;
+/** How the mist then opens from there: after how long, how long it takes, and how far it reaches, in tiles. */
+const OPENS = { after: 450, takes: 4600, wide: 70, soft: 9 } as const;
 const GOLD = { uPale: 0xfff3c4, uBlue: 0xffc65c, uGlow: 0xffd98a } as const;
 
 export class Veil {
   readonly group = new THREE.Group();
   readonly lamps: Lamp[] = [];
   private readonly lights = new Lights();
-  private readonly values = { uTime: { value: 0 }, uTint: SKY.uTint, uPale: { value: COLORS.mist.map(c => new THREE.Color(c)) }, uHoles: { value: Array.from({ length: HOLES }, () => new THREE.Vector3()) } };
+  private readonly values = { uTime: { value: 0 }, uTint: SKY.uTint, uPale: { value: COLORS.mist.map(c => new THREE.Color(c)) }, uHoles: { value: Array.from({ length: HOLES }, () => new THREE.Vector3()) },
+    /** From where the mist opens, and how far it has. Below 0 while it stays. */
+    uOpen: { value: new THREE.Vector3(0, 0, -1) } };
+  /** Where the light went out. */
+  private from: { x: number; z: number } | null = null;
   private readonly sheets: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
   constructor() {
@@ -47,13 +55,14 @@ export class Veil {
     this.sheets = new THREE.Mesh(shape, new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, uniforms: this.values, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: /* glsl */`out vec3 vAt; out vec2 vOn; void main() { vAt = position; vOn = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }`,
-      fragmentShader: /* glsl */`${MIST_GLSL} uniform vec3 uHoles[${HOLES}]; in vec3 vAt; in vec2 vOn; out vec4 o;
+      fragmentShader: /* glsl */`${MIST_GLSL} uniform vec3 uHoles[${HOLES}], uOpen; in vec3 vAt; in vec2 vOn; out vec4 o;
         void main() {
           float high = (vAt.y - ${SHEETS.low})/${(SHEETS.high - SHEETS.low).toFixed(2)}, wave = (ns(vOn*vec2(.16, .3) + uTime*.04) - .5)*3.;
           // From the middle of the first bridge to the middle of the second, and not as far back as the plateau, so none lies on the bigger islands.
           float v = vOn.y - (vAt.y - .3)*.95, deep = min(min((39.2 - v + wave)/3.6, (v - 21. + wave)/4.), min((vOn.x + 46. + wave*2.)/14., (${(VEIL.right + 2).toFixed(2)} - vOn.x + wave*.8)/3.5));
           for (int i = 0; i < ${HOLES}; i++) if (uHoles[i].z > 0.) deep = min(deep, mix(1.3, (distance(vAt.xz - vAt.y*vec2(${SLANT.x.toFixed(3)}, ${SLANT.z.toFixed(3)}), uHoles[i].xy) - ${SPOT.open.toFixed(2)})/${SPOT.soft.toFixed(2)}, uHoles[i].z));
           deep = min(deep, 1.35);
+          if (uOpen.z >= 0.) deep = min(deep, (distance(vAt.xz - vAt.y*vec2(${SLANT.x.toFixed(3)}, ${SLANT.z.toFixed(3)}), uOpen.xy) - uOpen.z + wave*1.5)/${OPENS.soft.toFixed(2)});
           float c = deep + (billow(vAt.xz*.8 + high*17.) - .62)*.8 - high*.3, e = fwidth(c) + 1e-4, a = smoothstep(-e, e, c);
           if (a < .01) discard;
           vec3 color = mix(uPale[0], uPale[1], smoothstep(.12 - e, .12 + e, high + (.2 - c)*.35)); color = mix(uPale[2], color, smoothstep(.05 - e, .05 + e, c));
@@ -68,25 +77,33 @@ export class Veil {
 
   frame(game: Game, mist: MistAround, now: number) {
     const me = game.me?.shown, { mountain } = game.land.map;
-    this.lamps.length = 0; this.group.visible = Boolean(mountain && me);
-    if (!mountain || !me) return;
+    // How long ago a light cleared it, or null while the mist is there.
+    const ago = mist.clearedAt === null ? null : now - mist.clearedAt, open = ago === null ? 0 : Math.min(1, Math.max(0, (ago - OPENS.after) / OPENS.takes));
+    this.lamps.length = 0; this.group.visible = Boolean(mountain && me && open < 1);
+    if (ago === null || open >= 1) this.from = null;
+    if (!mountain || !me || open >= 1) return;
     const mine = onMountain(me.x, me.z), far = Math.hypot(mine.u - ISLAND.u, mine.v - ISLAND.v);
     this.sheets.visible = far < 75;
     // The whole scene is lifted to where you stand, but the mist stays where it is.
     this.sheets.position.y = -heightAt(me.x, me.z);
-    const { uTime, uHoles } = this.values;
+    const { uTime, uHoles, uOpen } = this.values;
     uTime.value = now / 1000 % 5000;
     for (const hole of uHoles.value) hole.z = 0;
+    if (ago !== null) this.from ??= { ...(game.people.get(mist.clearedBy ?? -1)?.shown ?? me) };
+    if (this.from) { const y = heightAt(this.from.x, this.from.z); uOpen.value.set(this.from.x - y * SLANT.x, this.from.z - y * SLANT.z, open > 0 ? OPENS.wide * open ** 1.6 : -1); } else uOpen.value.z = -1;
+    // It flares up, rises a little and is gone, while its sparks fly apart.
+    const flare = ago === null ? 0 : smooth(0, OUT.bright, ago), out = ago === null ? 0 : smooth(OUT.bright, OUT.gone, ago);
     let n = 0, holes = 0;
     for (const at of far < 90 ? mist.lights : []) {
       const on = onMountain(at.x, at.z), shows = smooth(SHOWS.from, SHOWS.whole, Math.hypot(on.u - ISLAND.u, on.v - ISLAND.v));
       if (shows <= 0) continue;
       if (holes < HOLES) { const y = heightAt(at.x, at.z); uHoles.value[holes++]!.set(at.x - y * SLANT.x, at.z - y * SLANT.z, shows); }
       // It circles slowly over their head, with a few sparks around it.
-      const t = now / 1000, turn = t * 0.7 + holes * 2, x = at.x + Math.cos(turn) * 0.55, z = at.z + Math.sin(turn) * 0.55, y = 2.35 + 0.09 * Math.sin(t * 1.9), high = heightAt(at.x, at.z) - heightAt(me.x, me.z);
-      this.lights.put(n++, x, y + high, z, 0.62 * (1 + 0.05 * Math.sin(t * 5.3)), shows);
-      for (let i = 0; i < 4; i++) { const k = (t / 1.6 + i / 4) % 1, a = i * 1.9 + Math.floor(t / 1.6 + i / 4) * 2.4; this.lights.put(n++, x + Math.cos(a) * 0.4 * k, y + high + 0.5 * k, z + Math.sin(a) * 0.4 * k, 0.12, shows * Math.min(1, k * 5, (1 - k) * 2)); }
-      this.lamps.push({ x: at.x, y: 1.4 + high, z: at.z, wide: 4.5 * shows, color: LAMPLIGHT.gold });
+      const t = now / 1000, turn = t * 0.7 + holes * 2, left = shows * (1 - out), x = at.x + Math.cos(turn) * 0.55, z = at.z + Math.sin(turn) * 0.55, y = 2.35 + 0.09 * Math.sin(t * 1.9) + 0.5 * flare + 0.7 * out, high = heightAt(at.x, at.z) - heightAt(me.x, me.z);
+      this.lights.put(n++, x, y + high, z, 0.62 * (1 + 0.05 * Math.sin(t * 5.3)) * (1 + 0.9 * flare) * (1 - 0.85 * out), left);
+      if (out > 0 && out < 1) for (let i = 0; i < 14; i++) { const a = i * 2.4, far = (0.5 + (i % 4) * 0.55) * (1 - (1 - out) ** 2) * 1.6; this.lights.put(n++, x + Math.cos(a) * far, y + high + ((i % 5) - 1.5) * 0.4 * out, z + Math.sin(a) * far, 0.2 * (1 - out * 0.6), shows * (1 - out)); }
+      for (let i = 0; i < 4; i++) { const k = (t / 1.6 + i / 4) % 1, a = i * 1.9 + Math.floor(t / 1.6 + i / 4) * 2.4; this.lights.put(n++, x + Math.cos(a) * 0.4 * k, y + high + 0.5 * k, z + Math.sin(a) * 0.4 * k, 0.12, left * Math.min(1, k * 5, (1 - k) * 2)); }
+      this.lamps.push({ x: at.x, y: 1.4 + high, z: at.z, wide: 4.5 * left * (1 + 0.8 * flare), color: LAMPLIGHT.gold });
     }
     this.lights.done(n);
   }

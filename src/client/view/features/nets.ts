@@ -9,11 +9,12 @@ import { part, put } from '../shapes';
 import { fillMark, isLand, LAND, landMark } from './land-marks';
 import { drapeShape, netShape, rockShape } from './net-shapes';
 import type { FeatureView, Scene } from './scene';
+import { Throw } from './throws';
 
 const { corals, golds } = COLORS;
-/** How high it leaves the imp and how high it climbs, in tiles, and how long one that caught nobody lies there, in seconds. */
-const ROCK_FROM = 1.45, ROCK_CLIMBS = 0.9, FROM = 1.35, CLIMBS = 1.5, LIES = 1.4, SCRAPS = 14;
-interface Flight { from: [number, number]; to: [number, number]; flies: number; wide: number; age: number; marks: THREE.Mesh[]; rock: boolean }
+/** How high each leaves an imp that nobody sees and how high it climbs, in tiles, and how long one that caught nobody lies there, in seconds. */
+const ROCK_FROM = 1, ROCK_CLIMBS = 0.35, FROM = 1.6, CLIMBS = 1.1, LIES = 1.4, SCRAPS = 14;
+interface Flight { throw: Throw; wide: number; marks: THREE.Mesh[]; rock: boolean }
 interface Lying { x: number; z: number; wide: number; age: number }
 interface Caught { left: number; of: number; age: number; /** Seconds since the last tug. */ tugged: number }
 /** What is left of a rock that came down. */
@@ -46,7 +47,7 @@ function live(game: Game): Scene {
     welcome() { for (const id of [...flights.keys()]) lift(id); caught.clear(); lying = []; scraps = []; chips = []; },
     news(news) {
       const m = news as NetNews;
-      if (m.t === 'cast') flights.set(m.id, { from: [m.x, m.z], to: m.to, flies: m.flies / 1000, wide: m.wide, age: 0, marks: mark(...m.to, m.wide, !!m.rock), rock: !!m.rock });
+      if (m.t === 'cast') flights.set(m.id, { throw: new Throw(game, m.by, { x: m.x, y: m.rock ? ROCK_FROM : FROM, z: m.z }, m.to, m.flies / 1000), wide: m.wide, marks: mark(...m.to, m.wide, !!m.rock), rock: !!m.rock });
       else if (m.t === 'down') { lift(m.id); if (m.rock) for (let i = 0; i < 7; i++) { const a = i * 0.9 + Math.random(), v = 1.5 + Math.random() * 1.8; chips.push({ x: m.x, y: 0.15, z: m.z, dx: Math.sin(a) * v, dy: 2 + Math.random() * 1.6, dz: Math.cos(a) * v, age: 0, turn: a, size: 0.2 + 0.25 * Math.random() }); } else if (!m.held.length) lying.push({ x: m.x, z: m.z, wide: m.wide, age: 0 }); }
       else if (m.t === 'held') {
         const was = caught.get(m.who);
@@ -56,13 +57,15 @@ function live(game: Game): Scene {
     frame(_now, elapsed) {
       const seconds = Math.min(elapsed, 100) / 1000, flying: THREE.Matrix4[] = [], over: THREE.Matrix4[] = [], rocks: THREE.Matrix4[] = [];
       for (const [id, f] of flights) {
-        const t = (f.age += seconds) / f.flies, at = Math.min(1, t);
+        const t = f.throw.step(seconds, group), { age, flies } = f.throw, lands = Math.min(1, age / flies);
         // The news of its landing is late or lost.
-        if (t > 2) { lift(id); continue; }
-        if (isLand(f.marks[0])) fillMark(f.marks[0], at, Math.min(1, f.age / 0.12), f.age);
-        else f.marks.forEach((m, i) => m.scale.setScalar(f.wide * (i === 1 ? at : Math.min(1, f.age / 0.12))));
-        if (f.rock) { rocks.push(matrix(f.from[0] + (f.to[0] - f.from[0]) * at, ROCK_FROM * (1 - at) + 4 * ROCK_CLIMBS * at * (1 - at) + 0.12, f.from[1] + (f.to[1] - f.from[1]) * at, [f.age * 8, f.age * 3, 0], 1)); continue; }
-        flying.push(matrix(f.from[0] + (f.to[0] - f.from[0]) * at, FROM * (1 - at) + 4 * CLIMBS * at * (1 - at) + 0.1, f.from[1] + (f.to[1] - f.from[1]) * at, [0.35 * (1 - 2 * at), -f.age * 11, 0], f.wide * (0.7 + 0.3 * out3(at)), 1));
+        if (age > flies * 2) { lift(id); continue; }
+        if (isLand(f.marks[0])) fillMark(f.marks[0], lands, Math.min(1, age / 0.12), age);
+        else f.marks.forEach((m, i) => m.scale.setScalar(f.wide * (i === 1 ? lands : Math.min(1, age / 0.12))));
+        if (t === null) continue;
+        const at = Math.min(1, t), { x, y, z } = f.throw.at(at, f.rock ? ROCK_CLIMBS : CLIMBS), { way } = f.throw;
+        if (f.rock) rocks.push(matrix(x, y, z, [age * 17, way, 0], 1));
+        else flying.push(matrix(x, y, z, [0.5 * (1 - 1.6 * at), way - age * 16, 0], 1 + (f.wide - 1) * at, 1));
       }
       lying = lying.filter(l => (l.age += seconds) < LIES);
       for (const l of lying) { const gone = Math.max(0, (l.age - LIES + 0.35) / 0.35); flying.push(matrix(l.x, 0.05, l.z, [0, 0, 0], l.wide * (1 - gone) + 0.001, 0.35 * (1 - gone) + 0.001)); }

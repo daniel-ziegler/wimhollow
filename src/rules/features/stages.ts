@@ -11,6 +11,7 @@ import type { ThingKind, ThingState } from '../things';
 import type { Player } from '../world';
 import { ARRIVES, DOOR, fromMarket } from '../market';
 import type { WorldMap } from '../map';
+import { isBeyond } from '../mountain';
 import { fillBar, hasLookedAt, hasPlaced } from './bag';
 import { backAt, type BossKind } from './bosses/boss';
 import { cairnsIn } from './cairns';
@@ -23,6 +24,7 @@ import { openTrail } from './guide';
 import type { MarketStage } from './market';
 import { INTRO_STEPS, type GuideStep } from './guide-steps';
 import { solvedBefore, xpUpTo } from './levels';
+import { clearMist } from './mist';
 import { outfits } from './outfits';
 import { changeGarden } from './own-puzzles';
 import { lay } from './patchwork';
@@ -233,7 +235,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   fillBar(adventure, player, all.own);
   hasLookedAt(adventure, player, adventure.recipesOf(player));
   const spot = stage.at?.(adventure);
-  if (spot) { const free = land.nearestFree(spot.x, spot.z); adventure.clearGround(free.x, free.z); adventure.moveTo(player, free.x, free.z); }
+  if (spot) { const free = land.nearestFree(spot.x, spot.z); adventure.clearGround(free.x, free.z); adventure.moveTo(player, free.x, free.z); if (land.map.mountain && isBeyond(free.x, free.z)) clearMist(adventure); }
   wait(500);
   if (stage.falls) nearlyBeaten(adventure, player);
 }

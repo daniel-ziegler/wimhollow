@@ -47,7 +47,7 @@ void main() {
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(x, y); float e = length(o + .15 + .7*vec2(h2(cell + o), h2(cell + o + 40.)) - f); if (e < near) { next = near; near = e; } else next = min(next, e); }
   ink = .95*(1. - smoothstep(0., px, burnt)); glow = .9*line(next - near, .045, px*1.5)*step(burnt, 0.)*step(.3, h2(cell + 7.)); glowOf = vec3(1., .42, .1);
   glow = max(glow, line(burnt, .05, px));
-  rim = vec3(1., .66, .2); wide = .09;
+  rim = vec3(1., .66, .2); wide = .09; weak = .52; base = vec3(.93, .1, .07);
 #elif LOOK == 2
   // The rim of the net hangs in small bows between its weights.
   d = l - R*(1. - .07*abs(sin(t*7.)));

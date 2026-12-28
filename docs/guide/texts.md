@@ -23,6 +23,8 @@
 - **The trigger stands first and is bold.** Without one, the effect is always there.
 - **A stack has four lines:** what applies it, what each stack does, how many there can be and how long they last, and what refreshes them.
 - **Numbers are colored,** and they are what this person really gets: "1.5 damage per second per stack (7% of your damage per second)".
+- **Say a thing once.** Lines about the same moment or piece stand below each other, and only the first says which. A definition doesn't repeat the tooltip, so an element patch, which tells all about its stacks, doesn't explain them again on C.
+- **What stacks do has one form:** what a stack does, how long and up to how many in one line, then what they come to together, then that new ones refresh the old ones.
 - **A price or penalty is red.**
 - **A Combo shows as a strip,** one box for each hit with its damage. The Finisher is last and gold. An effect that a patch adds to a main hand has the same marks in front, lit for the hits that it happens at.
 - **Details of a word stay in the word.** A tooltip says "Stuns", and pointing at it says what a Stun is.
@@ -40,8 +42,8 @@
 
 | Bad | Why | Good |
 | --- | --- | --- |
-| "Fire on an enemy in stacks. It takes damage all the time, more with each stack." | How much? How many stacks? What adds one? | **On Hit:** applies 1 Burn / Deals 2 damage per second per stack / Burn stacks up to 5 and lasts 6 s / A new stack of Burn refreshes all stacks |
-| "Without another hit, burn is gone after 6 seconds." | Says a rule backwards | Lasts 6 s. A new stack refreshes all stacks |
+| "Fire on an enemy in stacks. It takes damage all the time, more with each stack." | How much? How many stacks? What adds one? | **On Hit:** applies 1 Burn / Deals 2 damage per second for 6 s, up to 5 stacks / Max 10 damage per second / New stacks refresh old ones |
+| "Without another hit, burn is gone after 6 seconds." | Says a rule backwards | For 6 s. New stacks refresh old ones |
 | "Spins you around with the blade out." | A picture, not a rule | Spins while you can walk for 2 s / Deals 16 damage to all enemies within 2.4 tiles, 5 times |
 | "Much more health, and hard to push" | No number | +50% health / −30% knockback taken |
 | "The last hit", "third hit", "big hit" | Three names for one thing | **Finisher** |
