@@ -138,9 +138,9 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 - **Efficacy multiplies whatever something does** and never what it costs. All bonuses to one thing add up, `SOFT` halves what goes over +100%, and then it multiplies once.
   - On gear it is `efficacy` in `buildOf`: damage and healing, Burn and what else an element adds, and how long Stun, Taunt and a glow last. Not range, Speed or cooldowns. `stronger` already includes it, so use `efficacy` by itself only for an effect that `stronger` doesn't touch, and never both.
   - On a patch it is `much` in `work()`: all it gives, also Speed, range, Grudge, health and what it does on trigger. A new kind of patch must multiply by `muchOf(id)`.
-  - Nothing that only happens or doesn't gets more of it: the Buckle, Twine, Forked Twig, Root Knot and Twin Cherry. The Sun Button's arrow works on gear and on any other patch, and patches that give Efficacy give more when they get some themselves, but two Sunflowers never feed each other. In a circle nobody counts twice (`muchWith`). `shines` in `work()` says who gives how much to which patch, and the board shows the total on a small sun.
+  - Nothing that only happens or doesn't gets more of it: the Buckle, Forked Twig and Twin Cherry. The Sun Button's arrow works on gear and on any other patch, and patches that give Efficacy give more when they get some themselves, but two Sunflowers never feed each other. In a circle nobody counts twice (`muchWith`). `shines` in `work()` says who gives how much to which patch, and the board shows the total on a small sun.
 - People may lay as many of one patch as they have, except for the Buckle (`mostOf`).
-- Twine, the Forked Twig and the Raindrop pass on or copy these patches too, the Raindrop with their cost.
+- The Forked Twig and the Raindrop pass on or copy these patches too, the Raindrop with their cost.
 - Every cost shows on the board without a tooltip: a red arrow at whatever pays, and a red X on a patch that is stopped.
 - When a patch changes its shape or its rules, boards that people have stay as they are where that still fits. The rest goes back in the bag by itself (`settle`), so nothing is ever lost.
 - `WORLD=wide SHOW=between npm run try` begins with boards and fights to try (`features/between-try.ts`).
