@@ -143,7 +143,7 @@ export const teaching: Feature = {
     if (!isIntro(adventure)) for (const [part, recipe] of PARTS) {
       if (adventure.knows(recipe) || waits(adventure, recipe)) continue;
       // Whoever knows the Fireball had an ember, even if it is used up by now. The same goes for the Lightning Bolt and what waited for a pendant.
-      const had = (recipe === 'canoe' || PENDANTS.includes(recipe) || needsPendant(RECIPES[recipe].makes)) && FROM_PARTS[part]!.some(id => adventure.knows(id));
+      const had = (recipe === 'canoe' || recipe === 'friendship_braid' || PENDANTS.includes(recipe) || needsPendant(RECIPES[recipe].makes)) && FROM_PARTS[part]!.some(id => adventure.knows(id));
       if (had || [...adventure.players.values()].some(p => adventure.bag(p)[part])) adventure.learn(recipe);
     }
   },

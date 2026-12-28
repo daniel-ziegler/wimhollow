@@ -157,7 +157,7 @@ export function feelPage(app: App) {
     for (const j of JOINT_IDS) if (to.joints[j] && !boardOfFeel({ ...to, joints: { [j]: to.joints[j] } })) drop(j);
     for (const j of [...JOINT_IDS.filter(id => id !== keep).reverse(), ...(keep ? [keep] : [])]) if (to.joints[j] && !boardOfFeel(to)) drop(j);
     if (!boardOfFeel(to)) return;
-    for (const turn of wish.turns ?? []) { const more = { ...to, turns: TURNS.filter(t => t === turn || to.turns?.includes(t)) }; if (boardOfFeel(more)) to = more; else app.say(`No room for ${turn.replace('.', ' on your ')} with this.`); }
+    for (const turn of wish.turns ?? []) { const more = { ...to, turns: TURNS.filter(t => t === turn || to.turns?.includes(t)) }; if (boardOfFeel(more)) to = more; else { const [, on] = turn.split('.'); app.say((to.turns ?? []).filter(t => t.endsWith(`.${on}`)).length > 1 ? `Your ${on} can't have more than two elements.` : `No room for ${turn.replace('.', ' on your ')} with this.`); } }
     for (let tops = 1; tops <= (wish.tops ?? 0); tops++) if (boardOfFeel({ ...to, tops })) to = { ...to, tops };
     for (const way of wish.ways ?? []) { const more = { ...to, ways: WAYS_TO.filter(w => w === way || to.ways?.includes(w)) }; if (boardOfFeel(more)) to = more; else app.say(`No room for the ${ITEMS[way].name} with this.`); }
     for (const sun of wish.suns ?? []) { const more = { ...to, suns: SUNS.filter(s => s === sun || to.suns?.includes(s)) }; if (boardOfFeel(more)) to = more; }

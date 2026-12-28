@@ -85,7 +85,7 @@ const axe = (id: 'axe_amber' | 'axe_silver') => `Each blow cuts ${percent(AXES[i
 /** What something that people craft is good for, or how it plays, in one plain line. For where someone picks what to craft. The tooltips leave it out, so that they stay short. */
 export const GOOD_FOR: { readonly [I in ItemId]?: string } = {
   fire_patch: 'Damage that goes on after the hit.', lightning_patch: 'Groups that stand close together.', life_patch: 'Staying alive while you attack.', wind_patch: 'Making other elements stronger.', shadow_patch: 'Groups, the longer a fight lasts.', radiance_patch: 'Big groups.',
-  acorn_cup: 'Long fights with strong enemies.', honey_drop: 'Healing friends while you attack.', tinderbox: 'Fast hits on one enemy.', night_owl: 'Long fights with one strong enemy.',
+  friendship_braid: 'Two elements that help each other, such as Wind and Fire.', acorn_cup: 'Long fights with strong enemies.', honey_drop: 'Healing friends while you attack.', tinderbox: 'Fast hits on one enemy.', night_owl: 'Long fights with one strong enemy.',
   yellow_pendant: 'Using small things again and again.', blue_pendant: 'Using big things one right after another.',
   fireball_patch: 'Groups, from a distance.', bolt_patch: 'Enemies that are far apart.', healing_patch: 'Healing without a button.', knife_patch: 'Lots of hits, so point an element at it.',
   thorn_sword: 'Fast, for fighting one or two enemies up close.', greatsword: 'Slow and strong, for groups.', harvest_sickle: 'Enemies all around you, or healing friends beside you with a Life Patch.', acorn_maul: 'Slow, for hitting many enemies at once.', willow_bow: 'Damage from a safe distance.', bloom_staff: 'One enemy from a safe distance, or healing one friend with a Life Patch.',
@@ -150,6 +150,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   fire_patch: turner('fire', `Hits Burn for ${percent(FIRE.part)} more damage.`),
   lightning_patch: turner('lightning', `Hits jump to ${LIGHTNING.jumps} more enemies for ${percent(LIGHTNING.part)} of the damage.`),
   wind_patch: turner('wind'), shadow_patch: turner('shadow'), radiance_patch: turner('radiance'),
+  friendship_braid: { is: `Connector · ${pockets(roomOf('friendship_braid'))}`, does: [row('gains', 'In front', 'can have a second element')] },
   acorn_cup: bender('acorn_cup', `Enemies hold ${PIECES.acorn_cup!.bends!.most} more stacks of each of your elements.`),
   honey_drop: bender('honey_drop', 'Life Spirit also heals friends close by when you hit.'),
   night_owl: bender('night_owl', `Your Shadow doesn’t tie enemies together any more. Instead, each hit in a row on one enemy does more, up to ${percent(SHADOWS.hunt.hold.deepens.part)} for each stack after ${SHADOWS.hunt.hold.deepens.hits} hits.`),
