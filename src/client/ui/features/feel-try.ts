@@ -42,7 +42,7 @@ import { hitNumbers } from './hit-numbers';
 import { feelKnobs, inWords, isMoved, movedKnobs, movedText, movedWords, readMoved, sliderLine, type Slider } from './feel-knobs';
 import { handOver } from './hand-over';
 import { slowButtons } from './slow';
-import { panelTry } from './patchwork-sum-try';
+import { patchTry } from './patchwork-sum-try';
 import { TIPS } from '../tip';
 import { afterFreeze, button, inside, marking, none, pick, row } from './try-parts';
 import { knobsOf } from '../../tune';
@@ -332,7 +332,7 @@ export function feelPage(app: App) {
   const bonuses = document.createElement('div'); bonuses.className = 'does';
   marks.push(() => { bonuses.innerHTML = gainsOf(boardOfFeel(feel)!).tags.map(t => `<p><b>${t.name} ${t.count}</b>${t.next ? `, next at ${t.next}` : ''}${t.steps.filter(s => s.on).map(s => `<br>${s.at}: ${s.lines.join('<br>')}`).join('')}</p>`).join(''); });
   const boards = (name: string, ids: readonly Parameters<typeof sewnFeel>[0][]) => row(name, ...ids.map(id => pressed(button(sewnName(id), () => wear(sewnFeel(id))), () => feel.board === id))).part, elsewhere: readonly string[] = [...TAG_BOARDS, ...PANEL_BOARDS, ...AREA_BOARDS, ...ELEMENT_BOARDS.flat()];
-  const panel = panelTry({ put: id => wear(sewnFeel(id)), now: () => feel.board, mark });
+  const panel = patchTry({ put: id => wear(sewnFeel(id)), now: () => feel.board, mark });
   marks.push(panel.again);
   const open = button('Open the patchwork', () => app.ask('testing', { sees: true }));
 
@@ -495,7 +495,7 @@ export function feelPage(app: App) {
       const inBag = !!document.querySelector('#bag:not([hidden])'); document.body.classList.toggle('in-bag', inBag);
       // The bag lets nothing behind it be used, and these sliders stand beside it.
       if (inBag && besideBag()) { const side = document.querySelector<HTMLElement>('#side')!; if (side.inert) side.inert = false; }
-      panel.show(inBag && about?.id === 'patch-panel');
+      panel.show(inBag ? about?.id ?? null : null);
       counts.on = countsNow(); counts.frame(now);
       numbers.frame(now); mixes.frame(); waves.frame(); watched.hits += fight.happened.filter(h => h.t === 'hit').length;
       const swing = fight.swings.get(app.game.you), at = swing ? swing.move + (swing.finale ?? 0) : -1;
