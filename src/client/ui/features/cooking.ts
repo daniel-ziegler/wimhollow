@@ -1,10 +1,12 @@
 // Cooking at a fire: a small panel under a close view of the pot, and the recipe book, which fills up as people find mixes that work.
+import { cookbook, knowsDish, mixOf, whereToFind } from '../cooking-page';
 import { linesOfFood } from '../item-effects';
 import { TRY } from '../../address';
-import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FINE_SALAD, INGREDIENTS, isDishId, isIngredient, isPart, isPlatter, isShining, mixKey, PLACES, plainPart, PLATTERS, POT, SEASONS, type Book, type DishId, type Ingredient, type Part } from '../../../rules/dishes';
+import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FINE_SALAD, INGREDIENTS, isDishId, isIngredient, isPart, isPlatter, isShining, mixKey, plainPart, PLATTERS, POT, SEASONS, type Book, type DishId, type Ingredient, type Part } from '../../../rules/dishes';
+import { BASICS } from '../../../rules/recipe-book';
 import { can, LONGER, MADE, SEASONS_FROM, SINCE, STATION, stepOf, type How } from '../../../rules/station';
 import { farFrom } from '../../../rules/things';
-import { listItems } from '../../../rules/items';
+import { holds, listItems } from '../../../rules/items';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
 import { whyNotGrow, type CookingNews, type NotYet } from '../../../rules/features/cooking';
 import { healsInAll, isFood } from '../../../rules/food';
@@ -46,7 +48,7 @@ export const cooking: StartScreen = app => {
   let at: number | null = null, mix: Part[] = [], season: Ingredient | null = null, book: Book = EMPTY_BOOK, shown: DishId = DISH_IDS[0]!;
   /** Until when it cooks here, and until when the last words stay. */
   let busy = 0, words = '', said = 0;
-  const known = (id: DishId) => book.made.includes(id) || book.pages.includes(id);
+  const known = knowsDish;
   const left = (id: Part) => (game.bag[id] ?? 0) - mix.filter(m => m === id).length - (season === id ? 1 : 0);
   const fireNow = () => (at === null ? undefined : game.land.things.get(at)), step = () => { const fire = fireNow(); return fire ? stepOf(fire) : 1; };
   /** The name of the step that brings what this dish is made in. */
@@ -56,8 +58,7 @@ export const cooking: StartScreen = app => {
   const shelfNow = (): Part[] => [...INGREDIENTS, ...(can(step(), 'oven') ? PLATTERS.filter(id => (game.bag[id] ?? 0) > 0) : [])];
   const full = () => mix.length === POT && (step() < SEASONS_FROM || season !== null);
   const drawn = new Map<HTMLElement, string>(), put = (where: HTMLElement, html: string) => { if (drawn.get(where) !== html) { drawn.set(where, html); where.innerHTML = html; } };
-  const need = (id: DishId) => { const count = new Map<Ingredient, number>(); for (const one of DISHES[id].mix) count.set(one, (count.get(one) ?? 0) + 1); return count; };
-  const enough = (id: DishId) => [...need(id)].every(([one, n]) => (game.bag[one] ?? 0) >= n);
+  const enough = (id: DishId) => holds(game.bag, mixOf(id));
 
   function draw() {
     get('.book b').textContent = `${book.made.length}/${DISH_IDS.length}`;
@@ -100,8 +101,8 @@ export const cooking: StartScreen = app => {
   function drawBook() {
     put(get('.found', open), `${book.made.length} of ${DISH_IDS.length} dishes made`);
     put(dishes, DISH_IDS.map(id => `<button type="button" class="dish ${book.made.includes(id) ? 'made' : known(id) ? 'page' : 'unknown'} ${id === shown ? 'chosen' : ''}" data-dish="${id}" aria-pressed="${id === shown}" aria-label="${known(id) ? ITEMS[id].name : 'Unknown dish'}">${picture(id, false, true)}${known(id) ? '' : '<b>?</b>'}</button>`).join(''));
-    const { page } = DISHES[shown], knows = known(shown), made = book.made.includes(shown);
-    const where = isPlatter(shown) ? 'Three of the same thing.' : page ? `Its page may turn up ${page === 'forest' || page === 'hollow' ? `while you explore ${PLACES[page]}` : `after you beat ${PLACES[page]}`}. Or guess the mix yourself.` : 'No page tells of this one. Try things out!';
+    const knows = known(shown), made = book.made.includes(shown);
+    const where = whereToFind(shown);
     const tried = book.tried.length ? `<details><summary>Mixes that didn’t work (${book.tried.length})</summary><div class="tried">${book.tried.map(key => `<span>${key.split(',').filter(isIngredient).map(one => picture(one, false, true)).join('')}</span>`).join('')}</div></details>` : '';
     put(right, `<div class="hero ${knows ? '' : 'unknown'}"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 78)}" fill="${knows ? '#ffdf86' : '#ead9b0'}"/></svg>${picture(shown, false, true)}</div>
       <h3>${knows ? ITEMS[shown].name : '? ? ?'}</h3>
@@ -205,7 +206,12 @@ export const cooking: StartScreen = app => {
     news(news) {
       const now = news as CookingNews;
       if ('open' in now) show(now.open);
-      else if ('book' in now) { book = now.book; draw(); }
+      else if ('book' in now) { book = cookbook.book = now.book; draw(); cookbook.heard(); }
+      else if ('has' in now) {
+        cookbook.has = true; cookbook.heard();
+        if (now.read === 'first') moments.tell({ title: 'You found a recipe book', rows: BASICS.map(id => ({ picture: picture(id, false, true), name: ITEMS[id].name })), quiet: true });
+        if (now.read) cookbook.show();
+      }
       else if ('done' in now) { if (now.done.fire === at) done(now.done); else if (now.done.item) app.say(`${ITEMS[now.done.item].name} added to your bag`); }
       else if ('grown' in now) {
         const { fire, step } = now.grown;

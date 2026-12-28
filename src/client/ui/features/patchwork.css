@@ -2,6 +2,9 @@
 #bag .tabs.four { gap: calc(14 * var(--p)); }
 #bag .tabs.four button { width: calc(218 * var(--p)); }
 #bag .tabs.four [data-page=board] { width: calc(258 * var(--p)); }
+#bag .tabs.five { gap: calc(9 * var(--p)); }
+#bag .tabs.five button { width: calc(186 * var(--p)); font-size: max(33 * var(--p), 1rem); }
+#bag .tabs.five [data-page=board] { width: calc(226 * var(--p)); }
 /* The key that opens it, on the corner of its tab. */
 #hud #bag .tabs kbd { position: absolute; left: calc(-14 * var(--p)); bottom: calc(-10 * var(--p)); min-width: 1.25rem; height: 1.25rem; padding: 0 .2rem; font-size: .78rem; line-height: 1; }
 @media (pointer: coarse) { #hud #bag .tabs kbd { display: none; } }
