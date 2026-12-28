@@ -24,6 +24,7 @@
     "balance:patchwork": "node scripts/balance/run.mjs --patchwork",
     "balance:tiers": "node scripts/balance/run.mjs --tiers",
     "notes": "node scripts/notes.mjs",
+    "lab": "node scripts/lab/join.mjs",
     "speeds": "node scripts/speeds.mjs",
     "playtest": "node scripts/playtest/read.mjs",
     "types": "tsc -p src/rules && tsc -p src/server && tsc -p src/client",

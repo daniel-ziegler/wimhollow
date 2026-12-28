@@ -43,6 +43,7 @@ import { feelKnobs, inWords, isMoved, movedKnobs, movedText, movedWords, readMov
 import { handOver } from './hand-over';
 import { slowButtons } from './slow';
 import { panelTry } from './patchwork-sum-try';
+import { TIPS } from '../tip';
 import { afterFreeze, button, inside, marking, none, pick, row } from './try-parts';
 import { knobsOf } from '../../tune';
 import { HELPING } from '../../../rules/helping';
@@ -164,7 +165,7 @@ export function feelPage(app: App) {
       feel = wish = next; bare.clear();
       const theirs = about && readFeel(about.feel)?.board, few = (id: string | null | undefined) => (PANEL_BOARDS as readonly unknown[]).includes(id);
       // The buttons for few and many patches stay with their entry.
-      if (about && theirs !== feel.board && !(few(theirs) && few(feel.board))) about = null;
+      if (about && about.id !== 'patch-tips' && theirs !== feel.board && !(few(theirs) && few(feel.board))) about = null;
       app.ask('testing', { feel, bare: [] }); mark(); lay();
       return;
     }
@@ -377,8 +378,17 @@ export function feelPage(app: App) {
     surprise: () => { bare.delete('weapon'); wear({ ...wish, weapon: any(choicesNow('weapon') as readonly Feel['weapon'][]) }); meet({ ...crowd, foes: Array(3).fill({ kind: any(IMP_KIND_IDS), rank: 0 }), still: true, boss: null }); },
   });
   marks.push(() => mixes.wears(feel.weapon, elementOf(feel), crowd.foes[0]?.kind ?? null));
+  /** Whether what there is to try stands beside the open bag. */
+  const besideBag = () => about?.sliders === 'ladybird' || about?.id === 'patch-tips';
   // Only its own link compares the looks. Everywhere else it is the game's.
-  marks.push(() => { document.body.classList.toggle('tunes-patchwork', about?.sliders === 'ladybird'); });
+  marks.push(() => { document.body.classList.toggle('tunes-patchwork', besideBag()); });
+  // Goes away, with the other places of TIPS in ui/tip.ts, once one is chosen.
+  const PLACES = { panel: 'Instead of the panel', near: 'Right beside it', across: 'Over the list' } as const;
+  const places = inside(
+    row('Where tooltips stand', ...(Object.keys(PLACES) as (keyof typeof PLACES)[]).map(at => pressed(button(PLACES[at], () => { TIPS.at = at; mark(); }), () => TIPS.at === at))).part,
+    row('Patchwork', ...(['dash', 'panel20'] as const).map(id => pressed(button(id === 'dash' ? 'Some patches' : 'Full board', () => wear(sewnFeel(id))), () => feel.board === id))).part,
+  );
+  marks.push(() => { places.hidden = about?.id !== 'patch-tips'; });
   /** Patches on a whole board, if they have sliders. */
   const sewn = (): ItemId[] => (feel.board ? [...new Set(sewnBoard(feel.board).pieces.map(p => p.item))].filter(item => !wearOf(item) && knobsOf(item).length) : []);
   let slid: Fresh | null = null;
@@ -404,7 +414,7 @@ export function feelPage(app: App) {
   patched.prepend(open, order, cup, thorn, priced, bonuses);
   const slows = document.createElement('div'); slows.className = 'feel-knobs';
   slows.append(sliderLine(slow, remember), more('How every weapon swings', ...[whip, lag, hangs, leap, head].map(k => sliderLine(k, remember))));
-  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, slows, knobs.element) });
+  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, places, slows, knobs.element) });
   foot(sends.element); told = sends.again;
   // One element goes on whatever weapon you hold. The others are whole boards with gear of their own.
   const only = (e: GearElement) => { const { board: _, ...rest } = wish; wear({ ...rest, turns: [`${e}.weapon`] }); };
@@ -484,7 +494,7 @@ export function feelPage(app: App) {
     frame(now: number) {
       const inBag = !!document.querySelector('#bag:not([hidden])'); document.body.classList.toggle('in-bag', inBag);
       // The bag lets nothing behind it be used, and these sliders stand beside it.
-      if (inBag && about?.sliders === 'ladybird') { const side = document.querySelector<HTMLElement>('#side')!; if (side.inert) side.inert = false; }
+      if (inBag && besideBag()) { const side = document.querySelector<HTMLElement>('#side')!; if (side.inert) side.inert = false; }
       panel.show(inBag && about?.id === 'patch-panel');
       counts.on = countsNow(); counts.frame(now);
       numbers.frame(now); mixes.frame(); waves.frame(); watched.hits += fight.happened.filter(h => h.t === 'hit').length;

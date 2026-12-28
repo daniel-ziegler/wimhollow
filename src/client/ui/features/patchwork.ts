@@ -271,7 +271,7 @@ export const patchwork: StartScreen = app => {
     if (area && counts && !why) lines.push(...(does.healths.get(id) ? [row('gains', 'You', `+${does.healths.get(id)} health`)] : []), aside(`It counts ${area.feels.length} ${nameOfKind(counts.of)}${area.feels.length === 1 ? '' : 's'} ${whereIn(counts.zone)}.`));
     // An element is told whole, because what its stacks do is what people came to read.
     const { turns } = pieceOf(item)!;
-    if (turns && !why && lines.length) lines.push(effectLines(stateEffects(turns, RATE.bends(), RATE.of()).slice(1)));
+    if (turns && !why && lines.length) lines.push(effectLines(stateEffects(turns, RATE.bends()).slice(1)));
     if (!why && !starts) lines.push(...triggers(all, id, named));
     lines.push(...shinesOn(board, id, does));
     for (const [o, by] of does.off) if (by === id && o !== id) lines.push(row('pays', ITEMS[board.pieces[o]!.item].name, 'stops working'));
@@ -550,7 +550,7 @@ export const patchwork: StartScreen = app => {
     greet(); element.classList.toggle('fights', fights); element.classList.toggle('moving', moving);
 
     const before = sumOf(board), after = sumOf(shown), all = attachedOn(shown, does_), fresh = waiting(), first = firstPatch();
-    linked = [...all.map((a): [number, number] => [a.from, a.to]), ...does_.shines.map((s): [number, number] => [s.from, s.to]), ...does_.areas.flatMap(a => a.feels.map((f): [number, number] => [a.from, f])), ...[...does_.off].flatMap(([o, by]): [number, number][] => (o === by ? [] : [[by, o]])), ...does_.flows.map((f): [number, number] => [f.from, f.to]), ...does_.arrows.flatMap((a): [number, number][] => (a.state === 'on' && a.to !== null && (pieceOf(shown.pieces[a.from]!.item)!.passes || pieceOf(shown.pieces[a.from]!.item)!.chain) ? [[a.from, a.to]] : []))];
+    linked = [...all.map((a): [number, number] => [a.from, a.to]), ...does_.shines.map((s): [number, number] => [s.from, s.to]), ...does_.areas.flatMap(a => a.feels.map((f): [number, number] => [a.from, f])), ...[...does_.off].flatMap(([o, by]): [number, number][] => (o === by ? [] : [[by, o]])), ...does_.flows.map((f): [number, number] => [f.from, f.to]), ...does_.arrows.flatMap((a): [number, number][] => (a.state === 'on' && a.to !== null && (pieceOf(shown.pieces[a.from]!.item)!.passes || pieceOf(shown.pieces[a.from]!.item)!.chain || does_.kindles.has(a.from) || does_.bound.has(a.from)) ? [[a.from, a.to]] : []))];
     tones = all;
     const inHand = preview?.placed && preview.ok ? shown.pieces.findIndex(p => p.item === preview.placed!.item && p.x === preview.placed!.x && p.y === preview.placed!.y) : h?.what === 'piece' && h.from >= 0 && !preview ? h.from : -1;
     if (h) pointed = inHand < 0 ? null : inHand;

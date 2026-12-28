@@ -45,7 +45,7 @@ function live(game: Game): Scene {
         if (places.at(-1)?.ms !== flight.age) places.push({ ms: flight.age, x, z });
         if (places.length > 90) places.shift();
         const side = new THREE.Vector3(Math.cos(flight.dir), 0, -Math.sin(flight.dir)).applyAxisAngle(ACROSS, LOOKS.tilt), weapon = fight.weaponOf(who);
-        if (places.length > 1) air.blade(-1000 - who, { key: flight, from: places[0]!.ms, to: 2000, ms: flight.age, x: 0, z: 0, hard: 1.2, strong: LOOKS.strong * (flight.pulled ? 1.5 : 1), tint: tintOf(weapon, elementsOf(game).edges.get(who)), at(ms, tip, inner) {
+        if (places.length > 1) air.blade(-1000 - who, { key: flight, from: places[0]!.ms, to: 2000, ms: flight.age, x: 0, z: 0, turn: 0, hard: 1.2, strong: LOOKS.strong * (flight.pulled ? 1.5 : 1), tint: tintOf(weapon, elementsOf(game).edges.get(who)), at(ms, tip, inner) {
           let i = places.length - 1; while (i > 1 && places[i - 1]!.ms > ms) i--;
           const a = places[i - 1]!, b = places[i]!, q = Math.max(0, Math.min(1, (ms - a.ms) / Math.max(0.01, b.ms - a.ms)));
           tip.set(a.x + (b.x - a.x) * q, LOOKS.high, a.z + (b.z - a.z) * q); inner.copy(tip).addScaledVector(side, -LOOKS.wide); tip.addScaledVector(side, LOOKS.wide);

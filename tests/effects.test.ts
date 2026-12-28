@@ -39,7 +39,7 @@ const says = <K extends Does['k']>(all: readonly Effect[], k: K) => all.map(e =>
 
 describe('what a tooltip says about stacks is what happens', () => {
   for (const element of STATES) it(element, () => {
-    const all = stateEffects(element), { most, ms } = says(all, 'upto'), uses = element === 'lightning', f = fight();
+    const all = stateEffects(element), uses = element === 'lightning', { most, ms } = uses ? { most: all.map(e => e.when).find((w): w is { stacks: number } => typeof w === 'object' && 'stacks' in w)!.stacks, ms: says(all, 'stays').ms } : all.find(e => e.stacks)!.stacks!, f = fight();
     f.hit(element);
     expect(f.on(element)).toBe(says(all, 'stack').many);
     // A hit just before the end keeps every stack, and without one they are gone.
@@ -49,12 +49,14 @@ describe('what a tooltip says about stacks is what happens', () => {
     for (let i = 1; i <= most; i++) { f.hit(element); expect(f.on(element)).toBe(uses && i === most ? 0 : i); }
     if (!uses) { f.hit(element); expect(f.on(element)).toBe(most); }
   });
-  it('Burn deals its part of the damage per second for each stack', () => {
-    const f = fight(), part = JSON.stringify(stateEffects('fire')).match(/"part":([\d.]+)/)![1]!;
-    // 10 damage each second for long enough that it is what people do in a second.
-    for (let i = 0; i < 20; i++) { f.hit('fire'); f.run(1000); }
-    const had = f.foe.hp; f.run(2000);
-    expect((had - f.foe.hp) / 2).toBeCloseTo(10 * Number(part) * f.on('fire'), 0);
+  it('Burn deals its damage each second for each stack, however hard the hits are', () => {
+    const each = (stateEffects('fire').map(e => e.does).find(d => d.k === 'damage') as { much: number }).much;
+    for (const damage of [1, 50]) {
+      const f = fight();
+      for (let i = 0; i < 5; i++) f.hit('fire', damage);
+      const had = f.foe.hp; f.run(4000);
+      expect((had - f.foe.hp) / 4).toBeCloseTo(each * f.on('fire'), 0);
+    }
   });
 });
 
