@@ -45,7 +45,7 @@ import { slowButtons } from './slow';
 import { patchTry } from './patchwork-sum-try';
 import { CELLS } from './patchwork-battery';
 import { LOOK as SUM_LOOK } from './patchwork-sum';
-import { PINS, TIPS } from '../tip';
+import { TIPS } from '../tip';
 import { afterFreeze, button, inside, marking, none, pick, row } from './try-parts';
 import { knobsOf } from '../../tune';
 import { HELPING } from '../../../rules/helping';
@@ -385,16 +385,9 @@ export function feelPage(app: App) {
   });
   marks.push(() => mixes.wears(feel.weapon, elementOf(feel), crowd.foes[0]?.kind ?? null));
   /** Whether what there is to try stands beside the open bag. */
-  const besideBag = () => about?.sliders === 'ladybird' || about?.id === 'patch-tips';
+  const besideBag = () => about?.sliders === 'ladybird';
   // Only its own link compares the looks. Everywhere else it is the game's.
   marks.push(() => { document.body.classList.toggle('tunes-patchwork', besideBag()); });
-  // Goes away, with the other places of TIPS in ui/tip.ts, once one is chosen.
-  const PLACES = { panel: 'Instead of the panel', near: 'Right beside it', across: 'Over the list' } as const;
-  const places = inside(
-    row('Where tooltips stand', ...(Object.keys(PLACES) as (keyof typeof PLACES)[]).map(at => pressed(button(PLACES[at], () => { TIPS.at = at; PINS.changed(); mark(); }), () => TIPS.at === at))).part,
-    row('Patchwork', ...([['dash', 'Some patches'], ['panel20', 'Full board'], ['roomy', 'Room for more']] as const).map(([id, name]) => pressed(button(name, () => wear(sewnFeel(id))), () => feel.board === id))).part,
-  );
-  marks.push(() => { places.hidden = about?.id !== 'patch-tips'; });
   /** Patches on a whole board, if they have sliders. */
   const sewn = (): ItemId[] => (feel.board ? [...new Set(sewnBoard(feel.board).pieces.map(p => p.item))].filter(item => !wearOf(item) && knobsOf(item).length) : []);
   let slid: Fresh | null = null;
@@ -428,7 +421,7 @@ export function feelPage(app: App) {
   };
   setInterval(lastsNow, 300);
   slows.append(sliderLine(slow, remember), ...rhythm.map(k => sliderLine(k, remember)), lasts, more('How every weapon swings', ...[whip, lag, hangs, leap, head].map(k => sliderLine(k, remember))));
-  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, places, slows, knobs.element) });
+  section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, slows, knobs.element) });
   foot(sends.element); told = sends.again;
   // One element goes on whatever weapon you hold. The others are whole boards with gear of their own.
   const only = (e: GearElement) => { const { board: _, ...rest } = wish; wear({ ...rest, turns: [`${e}.weapon`] }); };

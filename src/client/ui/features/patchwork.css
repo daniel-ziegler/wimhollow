@@ -106,8 +106,8 @@
 
 .patchwork .sum { grid-area: sum; overflow: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: .5rem; }
 /* It makes way for a tooltip, and waits a moment before it comes back, so that it doesn't flicker on the way from one patch to the next. */
-.patchwork .sum { transition: opacity .12s .18s; }
-.patchwork.tells .sum { opacity: 0; transition: opacity .08s; }
+.patchwork .sum > * { transition: opacity .12s .18s; }
+.patchwork.tells .sum > .covered { opacity: 0; transition: opacity .08s; }
 /* Gear and bonuses stand beside each other where both have room, and otherwise the bonuses below. */
 #hud #bag .patchwork .sum section { position: relative; flex: 1 1 17rem; min-width: 0; box-sizing: border-box; display: block; padding: .6rem .7rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--paper); color: var(--ink); }
 #bag .patchwork .sum section::before { content: ""; position: absolute; inset: 4px; border: 2px dashed var(--sewn); border-radius: .45rem; opacity: .75; pointer-events: none; }
