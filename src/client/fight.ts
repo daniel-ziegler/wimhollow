@@ -763,6 +763,8 @@ export class Fight {
     return this.answering(now) || now > Math.max(this.rests, last ? last.at + this.moveOf(last).time : -1e9) + GUARD.calm ? GUARD.out : 1;
   }
   /** How many times as fast you swing just now. */
+  /** How much quicker somebody swings through what they wear, 1 without anything. */
+  quickOf(who: number) { return this.built.get(who)?.quick ?? 1; }
   private quickness(leaps: boolean, now: number) { const { you } = this.game; return Math.round((this.built.get(you)?.quick ?? 1) * this.guards(now) * (leaps ? FROM_DASH.quick : 1) * 100) / 100; }
   /** You dashed and haven't attacked since. */
   private leaps = false;

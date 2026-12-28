@@ -23,16 +23,16 @@ const ROUND = 1, NOTE = 'finds:round';
 const MANY: { readonly [P in Place]?: number } = { meadow: 16, flowers: 16, giants: 7, birches: 7, brook: 6, hollow: 8, caps: 7, glow: 6, shelves: 6, puffs: 7 };
 /** What can be in one of each place: a crop that grows there, and one of the other things. */
 const HOLDS: { readonly [P in Place]?: { readonly crops: readonly CropId[]; readonly things: readonly { readonly [I in ItemId]?: number }[] } } = {
-  meadow: { crops: ['dewberry', 'starberry', 'bellsquash', 'acorn_squash'], things: [{ golden_acorn: 1 }, { branch: 4 }, { soft_fur: 1 }] },
-  flowers: { crops: ['bellsquash', 'bell_oats', 'unicorn_carrot'], things: [{ beeswax: 2 }, { gem_seed: 2 }, { glow_gem: 3 }, { golden_acorn: 1 }] },
-  giants: { crops: ['elderberry', 'acorn_squash'], things: [{ golden_acorn: 2 }, { soft_fur: 2 }] },
-  birches: { crops: ['dewberry', 'crook_barley'], things: [{ whirl_feather: 1 }, { golden_acorn: 1 }] },
-  brook: { crops: ['lantern_gourd'], things: [{ reed: 3 }, { wobble_stone: 1 }] },
-  hollow: { crops: ['bilberry', 'buckwheat', 'heartbeet'], things: [{ glowcap: 3 }, { moon_moss: 1 }] },
-  caps: { crops: ['bilberry', 'button_squash'], things: [{ wobble_stone: 1 }, { rose_truffle: 1 }] },
-  glow: { crops: ['dusk_gourd', 'moonmorel'], things: [{ glowcap: 4 }, { bell_petal: 1 }] },
-  shelves: { crops: ['braided_rye', 'heartbeet'], things: [{ moon_moss: 2 }, { thistle_tuft: 2 }] },
-  puffs: { crops: ['moonmorel', 'buckwheat'], things: [{ whirl_feather: 1 }, { glowcap: 3 }] },
+  meadow: { crops: ['dewberry', 'starberry', 'unicorn_carrot'], things: [{ golden_acorn: 1 }, { branch: 4 }, { soft_fur: 1 }] },
+  flowers: { crops: ['bellsquash', 'starberry'], things: [{ beeswax: 2 }, { gem_seed: 2 }, { glow_gem: 3 }, { golden_acorn: 1 }] },
+  giants: { crops: ['acorn_squash', 'unicorn_carrot'], things: [{ golden_acorn: 2 }, { soft_fur: 2 }] },
+  birches: { crops: ['elderberry', 'starberry'], things: [{ whirl_feather: 1 }, { golden_acorn: 1 }] },
+  brook: { crops: ['lantern_gourd', 'dewberry'], things: [{ reed: 3 }, { wobble_stone: 1 }] },
+  hollow: { crops: ['bilberry', 'moonmorel'], things: [{ glowcap: 3 }, { moon_moss: 1 }] },
+  caps: { crops: ['button_squash', 'bilberry'], things: [{ wobble_stone: 1 }, { rose_truffle: 1 }] },
+  glow: { crops: ['moon_truffle', 'moonmorel'], things: [{ glowcap: 4 }, { bell_petal: 1 }] },
+  shelves: { crops: ['heartbeet', 'moonmorel'], things: [{ moon_moss: 2 }, { thistle_tuft: 2 }] },
+  puffs: { crops: ['buckwheat', 'bilberry'], things: [{ whirl_feather: 1 }, { glowcap: 3 }] },
 };
 /** In tiles: how finely spots are tried, how far off the paths and from the start they are, and how near people share what one holds. */
 const WHERE = { fine: 4, path: 3.2, start: 45, shares: 8 } as const;

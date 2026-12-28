@@ -33,7 +33,7 @@ export function handLantern(lit: boolean, fire: keyof typeof FIRES = 'gold'): { 
 }
 
 /** A board in wood of its own shade, with a few lines of grain on the sides that show. It lies along x, and `turn` turns it in place. */
-function plank(wide: number, tall: number, deep: number, at: Three, shade: number, tones: Tones = TONES.wood, turn: Three = [0, 0, 0]) {
+export function plank(wide: number, tall: number, deep: number, at: Three, shade: number, tones: Tones = TONES.wood, turn: Three = [0, 0, 0]) {
   const tone = 0.93 + 0.14 * (shade * 7.3 % 1), grain: Tones = [0x633a30, tones === TONES.wood ? 0xa9764e : 0x8a573f, tones === TONES.wood ? 0xc39866 : 0xa97a55];
   const line = (y: number, from: number, to: number, side: (along: number, across: number) => THREE.Vector3, out: THREE.Vector3, room: number) => strip(Array.from({ length: 7 }, (_, i) => {
     const s = i / 6, x = (from + (to - from) * s) * wide / 2, bow = y * room / 2 + 0.012 * Math.sin(s * 5 + shade * 20), thick = 0.0052 * Math.sin(Math.PI * s);

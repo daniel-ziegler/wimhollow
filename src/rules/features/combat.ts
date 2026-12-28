@@ -9,6 +9,7 @@ import { buildOf, type SlotBuild } from './build';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-way';
 import { isSpared } from './chatting';
 import { dropsFor } from './drops';
+import { fedOf } from './fed';
 import type { Feature } from './feature';
 import { FINALE, finalePower, finaleReach, nextFinale, whirlOf, whirls, WINDS } from './finale';
 import { intoOf } from './way-numbers';
@@ -68,27 +69,27 @@ export const WEAPONS = {
   ] },
   /** Players see it as the Wooden Sword. */
   // The first slash is over at once, and clicks at a calm pace, slower than about four and a half a second, repeat it, good for hitting something at the right moment. Because of its pause that does only about half as much harm in the same time as the combo.
-  thorn_sword: { reach: 1.35, arc: 1.75, most: 8, hearts: 1, from: 3.9, hurry: 220, pause: 495, moves: [
-    { time: 250, contact: 105, damage: 5, stagger: 4, push: 1.6, pull: 0.15 },
-    { time: 255, contact: 118, damage: 5, stagger: 4, push: 1.7, pull: 0.15 },
-    { time: 800, contact: 400, damage: 14, stagger: 22, push: 5.25, pull: 0.3, reach: 1.69, charges: true },
+  thorn_sword: { reach: 1.35, arc: 1.75, most: 8, hearts: 1, from: 3.9, hurry: 220, pause: 600, moves: [
+    { time: 330, contact: 145, damage: 6, stagger: 5, push: 1.6, pull: 0.15 },
+    { time: 345, contact: 168, damage: 6, stagger: 5, push: 1.7, pull: 0.15 },
+    { time: 860, contact: 400, damage: 16, stagger: 24, push: 5.25, pull: 0.3, reach: 1.69, charges: true },
   ], special: { time: 520, contact: 240, damage: 16, stagger: 16, push: 3, pull: 0, reach: 1.9, line: 0.5, behind: 0.4, steps: true, charges: true } },
   // The ones from here on are only in worlds with gear.
   /** It takes both hands. The special's blow is here, and the thorns it raises are in greatsword.ts. */
   greatsword: { reach: 2.1, arc: 1.9, most: 10, hearts: 0, from: 5, moves: [
-    { time: 520, contact: 270, damage: 12, stagger: 9, push: 2.4, pull: 0.3, charges: true },
-    { time: 510, contact: 240, damage: 12, stagger: 9, push: 2.4, pull: 0.3, charges: true },
-    { time: 960, contact: 440, damage: 20, stagger: 22, push: 4.5, pull: 0.4, reach: 2.3, arc: Math.PI, charges: true },
+    { time: 590, contact: 310, damage: 13, stagger: 10, push: 2.4, pull: 0.3, charges: true },
+    { time: 580, contact: 280, damage: 13, stagger: 10, push: 2.4, pull: 0.3, charges: true },
+    { time: 1040, contact: 470, damage: 23, stagger: 25, push: 4.5, pull: 0.4, reach: 2.3, arc: Math.PI, charges: true },
   ], special: { time: 900, contact: 415, damage: 22, stagger: 24, push: 0, pull: 0, reach: 2.2, arc: 0.45, charges: true } },
   /** Its beam is in healing.ts, with the damage of each pulse. The damage here is for the whole beam. */
   bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, moves: [{ time: 1800, contact: 450, damage: 33, stagger: 1, push: 0, pull: 0, charges: true }], special: { time: 460, contact: 40, damage: 10, stagger: 14, push: 6, pull: 0, reach: 3, charges: true } },
   harvest_sickle: { reach: 1.54, arc: 1.75, most: 8, hearts: 0, from: 4.2, moves: [
     // A slash, two quick ones, and a short breath before two turns, which both hit all around.
-    { time: 260, contact: 140, damage: 5, stagger: 4, push: 1.4, pull: 0.12 },
-    { time: 215, contact: 105, damage: 4, stagger: 3, push: 0.8, pull: 0.1 },
-    { time: 285, contact: 108, damage: 4, stagger: 3, push: 1.2, pull: 0.12 },
+    { time: 330, contact: 180, damage: 6, stagger: 5, push: 1.4, pull: 0.12 },
+    { time: 285, contact: 145, damage: 5, stagger: 4, push: 0.8, pull: 0.1 },
+    { time: 355, contact: 148, damage: 5, stagger: 4, push: 1.2, pull: 0.12 },
     { time: 385, contact: 290, damage: 6, stagger: 6, push: 0.6, pull: 0.2, reach: 1.8, arc: Math.PI, charges: true },
-    { time: 520, contact: 115, damage: 8, stagger: 10, push: 3, pull: 0.25, reach: 1.9, arc: Math.PI, charges: true },
+    { time: 580, contact: 115, damage: 9, stagger: 11, push: 3, pull: 0.25, reach: 1.9, arc: Math.PI, charges: true },
   ], special: { time: 430, contact: 210, damage: 7, stagger: 6, push: 1.2, pull: 0, reach: 1.4, line: 0.6, charges: true } },
   /** See bow.ts, which looses the arrows. The numbers here are for each arrow, and the last move has three. */
   willow_bow: { reach: 8.8, arc: 0, most: 1, hearts: 0, from: 0, moves: [
@@ -102,19 +103,19 @@ export const WEAPONS = {
   ], special: { time: 860, contact: 330, damage: 12, stagger: 14, push: 0, pull: 0, ahead: 2.6, charges: true, afar: true } },
   // The second tier. Each is held like an older one, and has a combo and tricks of its own, see tiers.ts.
   /** A stab, three quick cuts, and a deep stab that sends a feather of light ahead. */
-  moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 4, hurry: 220, pause: 560, moves: [
-    { time: 375, contact: 130, damage: 10, stagger: 8, push: 2.4, pull: 0.3, reach: 2, line: 0.4 },
-    { time: 225, contact: 98, damage: 5.5, stagger: 4, push: 1, pull: 0.1 },
-    { time: 225, contact: 104, damage: 5.5, stagger: 4, push: 1, pull: 0.1 },
-    { time: 235, contact: 98, damage: 5.5, stagger: 4, push: 1, pull: 0.1 },
-    { time: 780, contact: 370, damage: 17, stagger: 22, push: 5.5, pull: 0.45, reach: 2.3, line: 0.55, charges: true },
+  moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 4, hurry: 220, pause: 760, moves: [
+    { time: 495, contact: 190, damage: 13.5, stagger: 11, push: 2.4, pull: 0.3, reach: 2, line: 0.4 },
+    { time: 350, contact: 178, damage: 7.5, stagger: 5, push: 1, pull: 0.1 },
+    { time: 350, contact: 184, damage: 7.5, stagger: 5, push: 1, pull: 0.1 },
+    { time: 375, contact: 178, damage: 7.5, stagger: 5, push: 1, pull: 0.1 },
+    { time: 920, contact: 430, damage: 23, stagger: 30, push: 5.5, pull: 0.45, reach: 2.3, line: 0.55, charges: true },
   ], special: { time: 460, contact: 225, damage: 10, stagger: 6, push: 1.5, pull: 0.1, reach: 5.5, charges: true, afar: true } },
   /** Up from one side and up from the other, nearly all around, but for right behind, and then down in front with everything they have. The one before the last pushes only a little, so that whoever it hit still stands where the last comes down. The special spins with it, see twirl.ts: its numbers are for one cut of each turn, and its time is for all turns together. */
   frostfang: { reach: 2.2, arc: 2.1, most: 10, hearts: 0, from: 5.2, moves: [
-    { time: 640, contact: 320, damage: 16, stagger: 12, push: 2.4, pull: 0.35, charges: true },
-    { time: 610, contact: 285, damage: 16, stagger: 12, push: 2.4, pull: 0.35, charges: true },
-    { time: 780, contact: 400, damage: 22, stagger: 18, push: 2.8, pull: 0.4, reach: 2.6, arc: 2.55, charges: true },
-    { time: 1000, contact: 480, damage: 30, stagger: 28, push: 6, pull: 0.5, reach: 3, line: 0.95, charges: true },
+    { time: 730, contact: 370, damage: 18, stagger: 13, push: 2.4, pull: 0.35, charges: true },
+    { time: 700, contact: 335, damage: 18, stagger: 13, push: 2.4, pull: 0.35, charges: true },
+    { time: 860, contact: 440, damage: 24, stagger: 20, push: 2.8, pull: 0.4, reach: 2.6, arc: 2.55, charges: true },
+    { time: 1060, contact: 480, damage: 33, stagger: 31, push: 6, pull: 0.5, reach: 3, line: 0.95, charges: true },
   ], special: { time: 2640, contact: 260, damage: 16, stagger: 10, push: 0.5, pull: 0, reach: 2.4, arc: Math.PI, charges: true, steady: true } },
   /** They drag it around from one side and then from the other, and bring it down far ahead. */
   bellringer: { reach: 2.1, arc: 2.1, most: 12, hearts: 0, from: 5.2, moves: [
@@ -231,6 +232,9 @@ interface Sweep { blade: BladeWay; from: number; to: number; was: number; quick:
 /** Whoever turns past the blade between two steps is still hit, in milliseconds. */
 const SLIPS = 40;
 
+/** Nothing hurts whoever was just kept on their feet, for so many milliseconds. */
+const SAVED = 1500;
+
 interface Hero {
   health: number; most: number; safeUntil: number; downUntil: number; healAt: number; mendAt: number; /** When they last swung at or hit something. */ fought: number;
   /** The combo: which move was last, when the next may start and when the last one started. */
@@ -288,6 +292,8 @@ export const CATCHES: { now: (adventure: Adventure, player: Player) => boolean }
 /** Called once for each swing after that, also for one that hit nobody. */
 export const SWUNG: ((adventure: Adventure, swing: Omit<Struck, 'who'>) => void)[] = [];
 
+/** Asked when someone would be knocked out: which part of their health they stay up with instead, or 0. Whoever answers has used it up. */
+export const SAVES: ((adventure: Adventure, player: Player) => number)[] = [];
 /** Called for everyone who hit an enemy that is beaten now, and for whoever a blow just hurt, in worlds with gear. */
 export const KILLED: ((adventure: Adventure, player: Player, imp: Imp) => void)[] = [], HURT: ((adventure: Adventure, player: Player) => void)[] = [];
 /** Called when a shield stopped a whole blow of this enemy. dir: which way the blow went. */
@@ -413,7 +419,7 @@ class Fight {
     hero.bites = hero.bites.filter(b => b.steps > 0);
     if (hero.health >= hero.most || (adventure.gear && (now < hero.healAt || this.hunted(player)))) hero.mendAt = now + HERO.mend;
     else if (now >= hero.healAt) {
-      hero.health = Math.min(hero.most, hero.health + Math.ceil(hero.most * HERO.heals)); hero.healAt = now + HERO.heal; hero.mendAt = now + HERO.mend;
+      hero.health = Math.min(hero.most, hero.health + Math.ceil(hero.most * HERO.heals * (1 + (fedOf(player).mends ?? 0)))); hero.healAt = now + HERO.heal; hero.mendAt = now + HERO.mend;
       this.tell(player);
     } else if (now >= hero.mendAt) {
       hero.health = Math.min(hero.most, hero.health + HERO.mends); hero.mendAt = now + HERO.mend;
@@ -422,7 +428,7 @@ class Fight {
   }
 
   /** Whether an enemy is after them, or a boss fights near them. Nobody rests then, also while they only dodge. */
-  private hunted(player: Player): boolean {
+  hunted(player: Player): boolean {
     for (const imp of this.imps.all.values()) if (imp.target === player.id && !imp.returning && imp.state !== 'dead' && imp.state !== 'sprout') return true;
     for (const { mind, x, z } of this.foes) if (mind?.fights && Math.hypot(x - player.x, z - player.z) < BOSS_NEAR) return true;
     return false;
@@ -455,16 +461,25 @@ class Fight {
     const { adventure } = this, { now } = adventure;
     damage = this.sheltered(player, damage);
     // Armor is only for hits. What drains health, such as poison, goes past it.
-    if (adventure.gear) damage = round(damage * (1 - lessBy(givenBy(wornBy(adventure, player)).armor)));
+    if (adventure.gear) damage = round(damage * (1 - lessBy(givenBy(wornBy(adventure, player)).armor + (fedOf(player).armor ?? 0))));
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
-    if (!hero.health) hero.downUntil = now + HERO.down;
-    else {
+    if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
+    else if (!fedOf(player).steady) {
       const body = { x: player.x, z: player.z, facing: 0 }, parts = Math.ceil(push / STRIDE);
       for (let i = 0; i < parts; i++) adventure.land.walk(body, { dx: Math.sin(dir) * push / parts / STRIDE, dz: Math.cos(dir) * push / parts / STRIDE });
       adventure.moveTo(player, body.x, body.z);
     }
     adventure.news('combat', { bit: player.id, health: hero.health, dir: round(dir) });
     if (adventure.gear) for (const heard of HURT) heard(adventure, player);
+  }
+
+  /** Whether something keeps them on their feet. Nothing hurts them for a moment then. */
+  private saved(player: Player, hero: Hero): boolean {
+    for (const saves of SAVES) {
+      const part = saves(this.adventure, player);
+      if (part) { hero.health = Math.ceil(hero.most * part); hero.safeUntil = this.adventure.now + SAVED; return true; }
+    }
+    return false;
   }
 
   /** What is left of some damage beside people with Bluebells. */
@@ -481,7 +496,7 @@ class Fight {
     const { adventure } = this, { now } = adventure, hero = this.hero(player);
     if (hero.downUntil) return;
     hero.health = Math.max(0, hero.health - this.sheltered(player, damage)); hero.healAt = now + HERO.rest;
-    if (!hero.health) hero.downUntil = now + HERO.down;
+    if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
     adventure.news('combat', { drained: player.id, health: hero.health });
   }
 
@@ -715,10 +730,10 @@ class Fight {
   }
   /** far: with something thrown and not with what they hold. calm: it neither pushes an enemy nor stops it, as with fire and lightning. */
   private hit(player: Player, imp: Imp, dir: number, move: Pick<Blow, 'damage' | 'push' | 'still' | 'drag'>, far = false, calm = false) {
-    const { adventure } = this, had = imp.hp;
-    imp.hitBy.add(adventure.key(player));
+    const { adventure } = this, had = imp.hp, key = adventure.key(player), unseen = (fedOf(player).hides ?? 0) > 1 && !imp.grazed?.has(key) && this.imps.unseen(imp, player);
+    if (unseen) (imp.grazed ??= new Set()).add(key); else imp.hitBy.add(key);
     if (calm && !kindOf(imp).takes && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move, far);
-    imp.target = this.mind(player, imp, had, far);
+    if (unseen && imp.hp > 0) imp.target = null; else { imp.hitBy.add(key); imp.target = this.mind(player, imp, had, far); }
     adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: round(dir), did: round(had - imp.hp), ...(far && { far }) });
     if (imp.hp === 0) this.ended(imp);
   }
@@ -755,7 +770,7 @@ class Fight {
   }
   /** Gives health back, and returns how much of it was missing. */
   heal(player: Player, amount: number): number {
-    const hero = this.hero(player), given = hero.downUntil ? 0 : Math.min(amount, hero.most - hero.health);
+    const hero = this.hero(player), given = hero.downUntil ? 0 : Math.min(round(amount * (1 + (fedOf(player).mends ?? 0))), hero.most - hero.health);
     if (given <= 0) return 0;
     hero.health += given;
     this.tell(player);
@@ -858,6 +873,8 @@ export const canFight = (adventure: Adventure, player: Player): boolean => fight
 export const isDown = (adventure: Adventure, player: Player): boolean => fightIn(adventure).hero(player).downUntil > 0;
 /** When someone starts to heal. Every blow, given or taken, puts it off by HERO.rest. */
 export const healsAt = (adventure: Adventure, player: Player): number => fightIn(adventure).hero(player).healAt;
+/** Whether an enemy is after them, or a boss fights near them. */
+export const isHunted = (adventure: Adventure, player: Player): boolean => fightIn(adventure).hunted(player);
 /** When the punch that someone is in ends. It moves on with every new one. */
 /** How much more their weapon does right now, because it is a finale: for what isn't a blow, such as an arrow. */
 export const grandOf = (adventure: Adventure, player: Player): { finale: number; power: number; reach: number } => { const hero = fightIn(adventure).hero(player), finale = hero.move < 0 ? 0 : hero.finale; return { finale, power: finalePower(finale, buildOf(adventure, player).slots.weapon?.grander), reach: finaleReach(finale) }; };

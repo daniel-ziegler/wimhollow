@@ -9,6 +9,7 @@ export const POSES: { readonly [I in ItemId]?: { turn?: readonly [number, number
   thorn_sword: { turn: [0, 0.2, -0.75], from: 0.05 }, greatsword: { turn: [0, 0.2, -0.75], from: 0.05 }, moonsliver: { turn: [0, 0.2, -0.75], from: 0.05 }, frostfang: { turn: [0, 0.2, -0.75], from: 0.05 }, bellringer: { turn: [0, -0.3, -0.5], from: 0.1 }, ramhorn_bow: { turn: [0, 0.2, -0.6], from: 0.05 }, cloud_staff: { turn: [0, 0.2, -0.6], from: 0.12 }, storm_staff: { turn: [0, 0.2, -0.6], from: 0.12 }, edelweiss_spear: { turn: [0, 0.3, -0.78], from: 0.05 }, willow_bow: { turn: [0, 0.2, -0.6], from: 0.05 },
   clover_boots: { turn: [0, 0.85, 0], from: 0.32 }, lightning_pendant: { turn: [0, -0.2, 0], from: 0.05 }, life_pendant: { turn: [0, -0.2, 0], from: 0.05 },
   needle: { turn: [0, 0, -0.6], from: 0.05 },
+  whet_amber: { turn: [0, 0.35, -0.55], from: 0.1 }, whet_silver: { turn: [0, 0.35, -0.55], from: 0.1 },
   axe_stone: { turn: [0, 0.2, -0.5], from: 0.1 }, axe_amber: { turn: [0, 0.2, -0.5], from: 0.1 }, axe_silver: { turn: [0, 0.2, -0.5], from: 0.1 },
   birch_wood: { turn: [0, -0.75, 0], from: 0.5 }, oak_wood: { turn: [0, -0.75, 0], from: 0.5 }, redwood: { turn: [0, -0.75, 0], from: 0.5 },
   bark_curl: { turn: [0, 0.4, -0.7], from: 0.45 }, owl_feather: { turn: [0, 0.2, -0.6], from: 0.1 }, ember_feather: { turn: [0, 0.2, -0.6], from: 0.1 }, golden_leaf: { turn: [0, 0.2, -0.4], from: 0.1 },
@@ -16,7 +17,7 @@ export const POSES: { readonly [I in ItemId]?: { turn?: readonly [number, number
   storage_chest: { turn: [0, 0.6, 0], from: 0.5 },
   star_salad: { from: 0.5 }, fine_star_salad: { from: 0.5 }, dewberry_compote: { from: 0.5 }, cloudberry_crumble: { from: 0.55 }, roasted_squash: { from: 0.5 }, morel_skewers: { turn: [0, 0.6, 0], from: 0.8 }, glowcap_broth: { from: 0.55 },
   meadow_tart: { from: 0.65 }, three_berry_pie: { turn: [0, 0.5, 0], from: 0.65 }, stuffed_squash: { from: 0.5 }, lantern_soup: { from: 0.55 }, wartlock_stew: { from: 0.45 }, silk_soup: { from: 0.65 }, cloud_pudding: { from: 0.4 },
-  cooking_fire: { turn: [0, 0.1, 0], from: 0.45 }, chopping_table: { turn: [0, -0.55, 0], from: 0.75 }, stone_wall: { turn: [0, 0.45, 0], from: 0.4 }, lantern: { turn: [0, -0.85, 0], from: 0.35 },
+  cooking_fire: { turn: [0, 0.1, 0], from: 0.45 }, stone_wall: { turn: [0, 0.45, 0], from: 0.4 }, lantern: { turn: [0, -0.85, 0], from: 0.35 },
   unicorn_carrot: { turn: [0, 0, -0.65], from: 0.15 },
   planter: { turn: [0, 0.75, 0], from: 0.6 }, garden_plot: { turn: [0, 0.75, 0], from: 0.7 },
 };

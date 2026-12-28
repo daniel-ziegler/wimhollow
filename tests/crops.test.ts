@@ -53,7 +53,7 @@ describe('crops', () => {
   }, 90_000); // Laying out the wide world takes a while on a busy machine.
 
   it('that are new to a world people already play in come one kind after another, and only once', () => {
-    const { adventure, wait } = start(LANDS[WORLDS.gear]()), late = ['wild_elderberry', 'wild_dusk_gourd'] as const, there = () => late.map(kind => adventure.thingsOf(kind).length);
+    const { adventure, wait } = start(LANDS[WORLDS.gear]()), late = ['wild_elderberry', 'wild_heartbeet'] as const, there = () => late.map(kind => adventure.thingsOf(kind).length);
     const before = there();
     for (const kind of late) { for (const { id } of [...adventure.thingsOf(kind)]) adventure.remove(adventure.things.get(id)!); adventure.remember(`farming:wild:${WILD_CROPS[kind]}`, false); }
     wildCrops.open!(adventure);
