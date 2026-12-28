@@ -214,6 +214,8 @@ export function textOf(e: Effect): string {
     from && ` <small>(${pct(from.part)} of ${from.of === 'second' ? 'your damage per second' : 'the hit’s damage'})</small>`].filter(Boolean).join('');
 }
 export const upper = (text: string) => text.replace(/^(<[^>]*>)?([a-z])/, (_, tag: string | undefined, c: string) => `${tag ?? ''}${c.toUpperCase()}`);
+/** The same for a word that stands in the middle of a line: "in Combat". */
+export const lower = (text: string) => text.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
 /** Whether it is good, a price, or what sets a patch off. */
 export const toneOf = (e: Effect): 'gains' | 'pays' | 'sets' => (e.at === 'starts' || (e.does.k === 'triggers' && !!e.when) ? 'sets' : e.bad || e.at === 'back' || e.does.k === 'stops' ? 'pays' : 'gains');
 /** Without HTML tags around it: "<b>On Hit:</b> applies 1 Burn". */
@@ -232,11 +234,41 @@ export function effectLines(all: readonly Effect[], { arrows = false, combo = 0,
 export const pips = (combo: number, last: boolean) => `<span class="hits" aria-hidden="true">${Array.from({ length: combo }, (_, i) => `<i class="${i === combo - 1 ? 'last' : ''} ${!last || i === combo - 1 ? 'on' : ''}"></i>`).join('')}</span>`;
 /** A combo, hit by hit, with the Finisher at its end: what each deals. last: the first Finisher, because a Spinning Top adds more. */
 export const comboStrip = (deals: readonly number[], last = deals.length - 1) => `<p class="combo">${deals.map((much, i) => `<span class="${i >= last ? 'last' : ''}"><i></i><small>${i >= last ? WHENS.finisher : i ? i + 1 : `Hit ${i + 1}`}</small><b>${much}</b></span>`).join('')}</p>`;
-export function priceLine({ energy, wait, each }: Price): string {
-  const all = [energy && `${n(energy)} Energy${each === 'block' ? ' per blocked hit' : each === 'trigger' ? ' each time, while connected to your pendant' : ''}`, wait && `${time(wait)} cooldown`].filter(Boolean);
+export const pricesOf = ({ energy, wait, each }: Price): string[] => [...(energy ? [`${n(energy)} ${STATS.energy}${each === 'block' ? ` ${PERS.block}` : each === 'trigger' ? ' each time, while connected to your pendant' : ''}`] : []), ...(wait ? [`${time(wait)} ${STATS.cooldown}`] : [])];
+export function priceLine(price: Price): string {
+  const all = pricesOf(price);
   return all.length ? `<p class="price">${all.join(' · ')}</p>` : '';
 }
 /** One line of a definition, with the same dot in front. */
 export const bullet = (html: string) => `<p class="fx"><i class="dot"></i><span>${html}</span></p>`;
+/** What a patch can lack where it lies. */
+const LACKS = {
+  gear: 'gear', patch: 'a patch', any: 'gear or a patch', weapon: 'your main hand', offhand: 'your off-hand', boots: 'your boots', pendant: 'your pendant', pocket: 'an empty pocket', helped: 'gear or a patch that Efficacy helps', helped_patch: 'a patch that Efficacy helps', element: 'your main hand, your boots or a patch that can have an element', worn: 'your main hand, off-hand or boots',
+  energy: 'a pendant with Energy', connected: `your pendant or a connected ${ITEMS.glass_bead.name}`, draws: 'a patch that uses Energy', trigger: 'gear or a patch that triggers it', triggered: 'a patch that can be triggered', other: `different gear than its ${ATS.starts}`, points: 'a patch that points at it', behind: `a patch behind it that helps what is at its ${ATS.front}`,
+} as const;
+export interface Lack { readonly what: keyof typeof LACKS | { readonly kind: Kind } | { readonly tag: Tag }; readonly at?: At; readonly place?: Place }
+/** Why a patch does nothing where it lies. item: the piece at its arrow, or the patch that stops it. */
+export type Why =
+  | { readonly k: 'needs'; readonly all: readonly Lack[] } | { readonly k: 'full' | 'penalty' | 'elements' | 'useless'; readonly item: ItemId }
+  | { readonly k: 'touches' | 'another' | 'pointed' | 'twice'; readonly item: ItemId } | { readonly k: 'has'; readonly item: ItemId; readonly elements: readonly Element[] } | { readonly k: 'lacks'; readonly item: ItemId; readonly stats: readonly Stat[] };
+const lackOf = ({ what, at, place }: Lack) => `${at ? `its ${ATS[at]} ${at === 'either' ? 'need' : 'needs'}` : 'needs'} ${typeof what === 'string' ? LACKS[what] : 'kind' in what ? `a ${KINDS[what.kind]}` : `an active ${ELEMENTALS[what.tag].name} Tag`}${place ? ` ${placeOf(place)}` : ''}`;
+function reason(why: Why): string {
+  if (why.k === 'needs') return why.all.map(lackOf).join(', and ');
+  const { name } = ITEMS[why.item];
+  switch (why.k) {
+    case 'full': return `no room for more patches on the ${name}`;
+    case 'penalty': return `the ${name} already has a penalty`;
+    case 'elements': return `the ${name} needs 2 different elements`;
+    case 'useless': return `nothing to improve on the ${name}`;
+    case 'touches': return `touches a ${name}`;
+    case 'another': return `touches another ${name}`;
+    case 'pointed': return `at the ${ATS.back} of a ${name}`;
+    case 'twice': return `another ${name} already does this here`;
+    case 'has': return `the ${name} already has ${why.elements.map(e => ELEMENTALS[e].name).join(' and ')}, at most ${why.elements.length > 1 ? 2 : `1 without a ${ITEMS.friendship_braid.name}`}`;
+    case 'lacks': return `the ${name} has no ${why.stats.map(s => STATS[s]).join(', ')}`;
+  }
+}
+/** "No effect: its yellow arrow needs gear." Without HTML. */
+export const whyText = (why: Why) => plainOf(`${upper(USES.nothing())}: ${reason(why)}.`);
 /** Plain words, for a title or a label that no HTML fits in. */
 export const plainOf = (html: string) => html.replace(/<[^>]*>/g, '');
