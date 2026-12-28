@@ -108,6 +108,8 @@ export function whirling({ weapon, move, at, quick, finale }: Swing, now: number
 export type Matter = 'wood' | 'leaves' | 'stone' | 'mushroom';
 /** Things that happen in a moment. The drawing and the sounds go through these each frame. */
 export type Happening =
+  /** Someone lands in a puddle, or walks through one. big: from 0 to 1. */
+  | { t: 'splash'; who: number; big: number }
   | { t: 'swing'; who: number; move: number; weapon: WeaponName }
   /** A ghost of someone strikes, see view/features/echoes.ts. heavy: from 0 to 1. */
   | { t: 'echo'; who: number; x: number; z: number; heavy: number }

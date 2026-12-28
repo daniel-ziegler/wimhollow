@@ -23,7 +23,7 @@ import { Outline } from './outline';
 import { Shaders } from './shaders';
 import { COLORS } from './palette';
 import { PeopleView } from './people';
-import { FADE, LAMPLIGHT, lightLamps, moment, shine, showMoons, type Lamp } from './sky';
+import { PICTURE, FADE, LAMPLIGHT, lightLamps, moment, shine, weather, showMoons, type Lamp } from './sky';
 import { putInPlace } from './placing';
 import { ThingsView } from './things';
 import { rattleOf } from './rattle';
@@ -225,6 +225,7 @@ export class View {
     const points = this.renderer.domElement.height / this.tall;
     this.camera.updateMatrixWorld(); this.camera.matrixWorld.extractBasis(RIGHT, UP, TOWARD);
     for (const way of [RIGHT, UP]) { const at = this.camera.position.dot(way) * points; this.camera.position.addScaledVector(way, (Math.round(at) - at) / points); }
+    PICTURE.uAt.value.set(x + this.nudge.x, y, z + this.nudge.z); PICTURE.uAcross.value.copy(RIGHT); PICTURE.uUpward.value.copy(UP); PICTURE.uWide.value.set(side * 2, this.tall);
     this.camera.near = near;
     this.camera.updateMatrixWorld();
     this.camera.updateProjectionMatrix();
@@ -279,6 +280,7 @@ export class View {
     this.inHollow = this.inHollow === null ? hollow : hollow + (this.inHollow - hollow) * Math.exp(-elapsedMs / 1500);
     const deeps = shareOf(this.map?.wild, 'glow', x, z);
     this.deeps = this.deeps === null ? deeps : deeps + (this.deeps - deeps) * Math.exp(-elapsedMs / 1500);
+    weather(elapsedMs, forest !== null);
     shine(forest ? moment() : null, this.inHollow, this.deeps);
     if (!forest) return;
     const reach = Math.hypot(this.tall * this.width / this.height, this.tall * 1.6) / 2, far = (l: Lamp) => Math.hypot(l.x - x, l.z - z) - l.wide * FADE;

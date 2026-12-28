@@ -10,3 +10,7 @@
 .sort-title { font: 600 1.1rem/1.2 Fredoka, sans-serif; }
 .sort-title:first-child { margin-top: 0; }
 .sort-more { font-size: .9rem; opacity: .85; }
+/* Above a heading, "How to cook" is a flat button instead of a tile alone in its row. */
+:is(#cookbook, #hud #bag .dishes) .how:has(+ .sort-title) { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-start; gap: .6rem; aspect-ratio: auto; width: auto; height: 2.9rem; min-height: 0; padding: .3rem .8rem; }
+:is(#cookbook, #hud #bag .dishes) .how:has(+ .sort-title) svg { position: static; flex: none; width: 1.9rem; height: 1.9rem; margin: 0; }
+:is(#cookbook, #hud #bag .dishes) .how:has(+ .sort-title) span { display: block; position: static; width: auto; font-size: .95rem; text-align: left; }

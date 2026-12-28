@@ -63,6 +63,7 @@ export function findPage(adventure: Adventure, from: PageFrom): DishId | null {
   return dish;
 }
 
+export const hasBook = (adventure: Adventure, player: Player) => adventure.recall(hasOf(adventure, player)) === true;
 /** Puts these into the book, unless they are in it. */
 function addPages(adventure: Adventure, pages: readonly DishId[]) {
   const book = bookOf(adventure), more = pages.filter(id => !book.made.includes(id) && !book.pages.includes(id));
