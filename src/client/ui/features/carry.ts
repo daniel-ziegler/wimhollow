@@ -38,7 +38,7 @@ export function carrying(host: Host) {
   // ---- what lies where ----
   const cells = new Map<string, readonly Kept[]>(TEST === null ? Object.entries(stored.read<Record<string, Kept[]>>('pockets') ?? {}) : []);
   let wishes: (Wish & { of: string; until: number })[] = [];
-  const wish = (of: string, item: ItemId, cell: number) => { if (cell >= 0) wishes.push({ of, item, cell, until: performance.now() + WAITS }); };
+  const wish = (of: string, item: ItemId, cell: number, leaves?: ItemId) => { if (cell >= 0) wishes.push({ of, item, cell, leaves, until: performance.now() + WAITS }); };
   const chestOf = () => { const at = host.chest(); return at ? `chest-${at.id}` : ''; };
   function laid(of: string, stacks: readonly Lying[], least: number) {
     const now = performance.now(), had = cells.get(of) ?? [];
@@ -159,7 +159,7 @@ export function carrying(host: Host) {
     const slotOf = (q: Place) => (q.in === 'bar' ? q.slot : q.in === 'new' ? NEW : null), of = slotOf(from);
     const other = swap && to.in === 'bar' ? host.stackIn(to.slot) : swap && to.in === 'bag' ? host.stacks(swap.item)[all.bag[to.cell]!.nth] : undefined;
     held = null; plan = null;
-    if (swap && 'cell' in swap.to) wish(swap.to.in === 'bag' ? 'bag' : chestOf(), swap.item, swap.to.cell);
+    if (swap && 'cell' in swap.to) wish(swap.to.in === 'bag' ? 'bag' : chestOf(), swap.item, swap.to.cell, item);
     if (from.in === to.in && 'cell' in from && 'cell' in to) {
       const name = from.in === 'bag' ? 'bag' : chestOf(), all = [...cells.get(name) ?? []], a = all[from.cell] ?? null;
       all[from.cell] = all[to.cell] ?? null; all[to.cell] = a; cells.set(name, Array.from(all, k => k ?? null));
