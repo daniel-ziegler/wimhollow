@@ -35,7 +35,7 @@ function homesOf(seed: number): Home[] {
   const dens = densOf(adventure), inner = dens as unknown as { size(den: Den): number; fromStart(den: Den): number };
   return dens.all.map(den => {
     const way = inner.fromStart(den) + (den.onMountain ? 300 : den.inHollow ? 60 : 0);
-    return { zone: den.onMountain ? 'mountain' : den.inHollow ? 'hollow' : way < 200 ? 'near' : way < 400 ? 'further' : 'far', way, den, size: (together, danger, roll) => (den.crew && !den.group ? campSize(danger, together, roll) : inner.size(den) + Number(together && roll() < 0.4)) };
+    return { zone: den.onMountain ? 'mountain' : den.inHollow ? 'hollow' : way < 200 ? 'near' : way < 400 ? 'further' : 'far', way, den, size: (_, danger, roll) => (den.crew && !den.group ? campSize(danger, roll) : inner.size(den)) };
   });
 }
 

@@ -97,6 +97,8 @@ export class Companion {
   private next: Next = { stop: null, line: null }; private looked = -Infinity; private waiting = false;
   /** How long it has been beside you since something new came next, whether it has gone there, and what you had when it last looked. */
   private idle = 0; private off = false; private peace = 0; private spokeOf = 0; private had = '';
+  /** It is on its way and doesn't stop here, so a trunk may hide it for a moment. */
+  private passes = false;
   private route: Route | null = null; private along = 0; private reached = 0; private rested = 0;
   /** The step of the way where it waits for you to follow, and which steps it would be seen at. */
   private goal = 0; private followed = false; private readonly pace = { x: 0, z: 0 }; private readonly clearest = new Map<number, boolean>();
@@ -112,6 +114,8 @@ export class Companion {
   }
   /** Says this now, over anything else. */
   say(words: WimSays) { this.words = words; this.said = this.beat = this.shown = 0; this.beats = beatsOf(words.text); this.brief = false; }
+  /** Says this now too, and it goes away again by itself, also when Wim flies on with it. */
+  remarks(words: WimSays) { this.say(words); this.brief = true; }
   /** What the rules answered. again: you didn't ask again, but what you have changed while it talked. Then it goes on with the same words instead of starting over. */
   hears(says: WimSays, again: boolean) {
     // What it says before the next step comes only once.
@@ -202,7 +206,7 @@ export class Companion {
   get free() { return isFree(this.game); }
   /** Whether it leads you along the longer first trail. */
   get leading() { return this.toMarket || (this.step !== null && !this.free); }
-  /** Whether it leads you to the ruined market. Then it sets off at once. */
+  /** Whether it leads you to the ruined market. Then it sets off at once, with the last of its words about it. */
   get toMarket() { return toMarket(this.game) !== null; }
   /** Whether you can see it and talk to it. */
   get here() { return this.clear > 0.5; }
@@ -266,12 +270,12 @@ export class Companion {
     const { next: { stop }, at, going } = this, far = stop ? Math.max(0, apart(stop, me) - stop.aside) : Infinity;
     this.waiting = far < (narrow ? (this.waiting ? PACE.leavesNarrow : PACE.waitsNarrow) : this.waiting ? PACE.leaves : PACE.waits);
     const { leading } = this;
-    if (stop && leading && (far < PACE.joins || this.idle > PACE.patience || (this.toMarket && !this.words))) this.off = true;
+    if (stop && leading && (far < PACE.joins || this.idle > PACE.patience || (this.toMarket && (!this.words || this.isLast)))) this.off = true;
     if (leading) this.waiting = false;
     const wants = leading && stop !== null && this.off;
     this.unseen = wants && !this.inView ? this.unseen + dt : 0;
     this.fetches = wants && (this.unseen > PACE.unseen || (this.fetches && apart(at, me) > PACE.fetched));
-    const leads = wants && !this.fetches, to = leads ? this.lead(me, stop, narrow, dt) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me), goes = this.clearOf(this.besideTrunks(to), me);
+    const leads = wants && !this.fetches, to = leads ? this.lead(me, stop, narrow, dt) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me), goes = this.clearOf(leads && this.passes ? to : this.besideTrunks(to), me);
     if (!leads) {
       this.route = null;
       // It comes back to you, and you see it come.
@@ -294,7 +298,7 @@ export class Companion {
     if (!here) { here = { x: spot.x, z: spot.z, map, near: map.scenery.filter(s => apart(s, spot) < PACE.trees * 2 + 12) }; this.trees = [here, ...this.trees.slice(0, 5)]; }
     return trunksOver(here.near, felled, spot, 1.15);
   }
-  /** The same spot, or one to the side of the trunk that would hide Wim there. It takes the side where it is already. Becca doesn't want it to stop behind one. */
+  /** The same spot, or one to the side of the trunk that would hide Wim there. It takes the side where it is already. Becca doesn't want it to stop behind one, but on its way it flies straight past (`passes`), because dodging each one looked like zigzagging. */
   private besideTrunks(spot: Spot): Spot {
     let at = spot, side = 0;
     for (let tries = 0; tries < 3; tries++) {
@@ -331,6 +335,7 @@ export class Companion {
    * it goes to the farthest spot of the way that is near you and has no treetop in front of it, and waits there. As soon as you walk its way it goes on, and keeps ahead of you until you stop or turn away.
    */
   private lead(me: Spot, stop: Stop, narrow: boolean, dt: number): Spot {
+    this.passes = false;
     const { at } = this, to = this.by(stop), leash = narrow ? PACE.leashNarrow : PACE.leash;
     // Whoever is nearly there needs no waiting for.
     const isThere = apart(me, stop) - stop.aside < PACE.joins;
@@ -380,6 +385,7 @@ export class Companion {
     for (let far = 0; far < ahead && i < this.goal; i++) far += apart(steps[i + 1]!, steps[i]!);
     // Nothing stops a spark, so where the way ends it flies straight on.
     if (i >= steps.length - 1) return to;
+    this.passes = follows || i < this.goal;
     return steps[i]!;
   }
   /** Whether you walk its way: toward it, or along the way that it leads. */

@@ -549,6 +549,14 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
   return true;
 }
 
+/** For a stage of the game that begins with its end: it stands there stunned, and one more blow beats it. Returns false once it has fallen, or if it isn't there. */
+export function nearlyBeaten(adventure: Adventure, player: Player): boolean {
+  const b = fightOf(adventure).boss;
+  if (!b || b.act === 'beaten') return false;
+  begin(b, 'dizzy'); b.health = 1; b.angry = true; b.bored = 0; b.facing = wayTo(b, player);
+  return true;
+}
+
 /** Who hit it and then left, by their key. Whoever loses the connection comes back with a new id, and should still get their prize. */
 const lost = new WeakMap<Boss, Set<string>>();
 

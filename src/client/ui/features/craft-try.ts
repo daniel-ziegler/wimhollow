@@ -58,6 +58,8 @@ export function craftPage(app: App) {
 
   // ---- what is new, which the line at the top offers (ui/newer.ts) ----
   onTryCraft(f => {
+    // The old costs and other prices were picked for another entry.
+    price = 1; before = false; rarer = true; pay();
     about = f; chosen = isRecipeId(f.recipe) ? f.recipe : null;
     asks({ empty: true }); asks({ give: readBag(f.bag) }); know(f.stage ?? 3); app.say(f.line); clearView(); mark(); opens(f);
   });

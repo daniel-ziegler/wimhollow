@@ -29,7 +29,7 @@ import { layOut } from '../rules/features/uses-try';
 import { tryHouse, tryWalls } from '../rules/features/house-try';
 import { tryNight } from '../rules/features/night-try';
 import { tryRaid } from '../rules/features/raid-try';
-import { beginStage, FIRST_STAGE, isStage } from '../rules/features/stages';
+import { beginsWithFall, beginStage, FIRST_STAGE, isStage } from '../rules/features/stages';
 import { Situation } from '../rules/features/situation';
 import { giveMoonPiece } from '../rules/features/market';
 import { DOOR, fromMarket } from '../rules/market';
@@ -44,7 +44,7 @@ import { ADVENTURES, WORLDS, type WorldName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { askedOf, beLevel, fightBetween, isWay, keepTryingBetween, layWay, prepareBetween } from '../rules/features/between-try';
-import { endToad, toadOf, wakeToad } from '../rules/features/toad';
+import { endToad, hitToad, nearlyBeaten, toadOf, wakeToad } from '../rules/features/toad';
 import { World, type Player } from '../rules/world';
 import { Helpers } from './helpers';
 import { usual } from './pace';
@@ -67,6 +67,8 @@ const CANOE = TRY.includes('show=canoe');
 const NIGHT = TRY.includes('show=night');
 /** Which stage of the game it begins at, for ?stages. null: the game as it is. */
 const FROM = isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
+/** How long the Wartlock is seen standing before the last blow, in milliseconds and at least so many pictures. */
+const SEEN_FOR = 900, SEEN_PICTURES = 15;
 type Notes = SavedAdventure['notes'];
 /** Whoever has never picked a look goes straight to the stage in the first one of each. It isn't kept, so the real game still asks. */
 const plainLook = (): Notes => [[`look:${nameKey('You')}`, Object.fromEntries(Object.keys(CHOICES).map(choice => [choice, 0]))]];
@@ -149,6 +151,7 @@ export class Alone {
     if (this.adventure && TRY.includes('show=chopping')) openTrail(this.adventure);
     this.adventure?.joined(this.you);
     if (this.situation) this.beginSituation(this.situation);
+    if (FROM && beginsWithFall(FROM) && this.adventure) this.beginFall(this.adventure);
     if (this.adventure && TRY.includes('show=hog')) bringHog(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=revive')) { const { adventure } = this; const wait = window.setInterval(() => { if (document.getElementById('loading')) return; clearInterval(wait); window.setTimeout(() => drainPlayer(adventure, this.you, 1000), 3000); }, 100); }
     if (this.adventure && TRY.includes('show=shrine')) {
@@ -183,6 +186,21 @@ export class Alone {
     if (BOSS) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, golden_thimble: 1, sky_bell: 1 });
     if (MOUNTAIN) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1 });
     if (TRY.includes('show=worn')) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, builders_wand: 1, branch: 12, gem_seed: 3 });
+  }
+
+  /** The Wartlock stands there stunned until the loading screen is gone and one has seen it. Then the last blow lands. */
+  private beginFall(adventure: Adventure) {
+    let seen: number | null = null, pictures = 0;
+    // On a slow device the first pictures take a while, and nobody should miss the fall.
+    const count = () => { if (++pictures < SEEN_PICTURES) requestAnimationFrame(count); };
+    const wait = window.setInterval(() => {
+      if (this.adventure !== adventure || !nearlyBeaten(adventure, this.you)) { clearInterval(wait); return; }
+      if (document.querySelector('#loading:not(.gone)')) return;
+      if (seen === null) { seen = performance.now(); requestAnimationFrame(count); }
+      if (performance.now() - seen < SEEN_FOR || pictures < SEEN_PICTURES) return;
+      clearInterval(wait);
+      hitToad(adventure, this.you, 1000, 0);
+    }, 50);
   }
 
   /** Once the loading screen is gone, so that nobody is hit before they see anything. */

@@ -68,7 +68,7 @@ describe('the mist', () => {
     expect(fromStart(ada)).toBeGreaterThan(30);
   });
   it('keeps everyone off the mountain who has no light, unless a friend with one is close', () => {
-    const w = woods(LANDS['forest-14']()), spot = fromMountain(-8.5, 31), start = fromMountain(GATE.u, GATE.v + 4), ada = w.join('Ada', start.x, start.z);
+    const w = woods(LANDS['forest-14']()), spot = fromMountain(-12, 32), start = fromMountain(GATE.u, GATE.v + 4), ada = w.join('Ada', start.x, start.z);
     const enter = (p: Player) => { w.adventure.moveTo(p, spot.x, spot.z); w.step(); return isBeyond(p.x, p.z); };
     expect(enter(ada)).toBe(false);
     expect(Math.hypot(ada.x - start.x, ada.z - start.z)).toBeLessThan(MIST.search);

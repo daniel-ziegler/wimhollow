@@ -6,7 +6,7 @@ import { TIER_IDS, tierOf } from './kinds/ranks';
 export const CAMPS = {
   /** How often a home is a camp, and how far from the start the first ones are, in tiles. */
   share: 0.68, from: 60,
-  /** How many live in one: `few` or one more, another where danger is above `hard` (tier-spread.ts), and another when people are together. Never more than `most`. */
+  /** How many live in one: `few` or one more, and another where danger is above `hard` (tier-spread.ts). Never more than `most`. How many people play makes no difference. */
   few: 2, hard: 0.4, most: 5,
   /** How far they stand from the middle, in tiles, and how near the others have to be to come along when one of them goes for somebody. */
   beside: 2, calls: 9,
@@ -43,7 +43,7 @@ export function crewFor(home: { readonly kind: ImpKind; readonly inHollow: boole
   return crews[Math.floor(random() * crews.length)] ?? null;
 }
 /** How many live there this time. */
-export const campSize = (danger: number, together: boolean, random: () => number) => Math.min(CAMPS.most, CAMPS.few + Number(random() < 0.5) + Number(danger > CAMPS.hard) + Number(together));
+export const campSize = (danger: number, random: () => number) => Math.min(CAMPS.most, CAMPS.few + Number(random() < 0.5) + Number(danger > CAMPS.hard));
 /** Kinds that are over quickly, so that a camp behind a plain one of them needs one more. */
 const LIGHT: readonly ImpKind[] = ['imp', 'cub', 'thistlurk', 'hive'];
 /** Evens out who lives in a camp. ranks: of everyone in it, the leader first. crowded: whether other homes are close by, as in the Imp Camp, so that none needs more. A camp behind a plain light one has one more. For somebody alone a strong leader has

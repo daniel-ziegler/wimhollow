@@ -278,12 +278,12 @@ export class Dens {
 
   /** Whether at most one person is anywhere near it. */
   private isAlone(den: Den) { return [...this.adventure.players.values()].filter(p => far(p, den) < CAMPS.near).length < 2; }
-  /** How many live together there this time. With friends around it is the bigger of two rolls. */
+  /** How many live together there this time, however many people play. */
   private size(den: Den): number {
-    if (den.crew && !den.group) return campSize(dangerOf(this.adventure, den, this.fromStart(den)), !this.isAlone(den), () => this.adventure.random());
-    const { players } = this.adventure, { few } = this.habit(den), group = den.group ?? this.habit(den).group, sum = group.reduce((a, b) => a + b, 0);
-    const roll = () => { let left = this.adventure.random() * sum; const i = group.findIndex(share => (left -= share) < 0); return i < 0 ? group.length : i + 1; };
-    const many = players.size > 1 ? Math.max(roll(), roll()) : roll();
+    if (den.crew && !den.group) return campSize(dangerOf(this.adventure, den, this.fromStart(den)), () => this.adventure.random());
+    const { few } = this.habit(den), group = den.group ?? this.habit(den).group, sum = group.reduce((a, b) => a + b, 0);
+    let left = this.adventure.random() * sum;
+    const i = group.findIndex(share => (left -= share) < 0), many = i < 0 ? group.length : i + 1;
     if (den.crew) return Math.max(CAMPS.few, many);
     return !den.group && this.fromStart(den) < (few ?? 0) ? Math.min(2, many) : many;
   }
