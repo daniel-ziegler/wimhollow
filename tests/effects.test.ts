@@ -16,7 +16,7 @@ import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
 import { SPIRIT } from '../src/rules/spirit';
 import { World } from '../src/rules/world';
-import { boardOfFeel, FEEL, sewnFeel } from '../src/rules/features/feel-try';
+import { boardOfFeel, sewnFeel } from '../src/rules/features/feel-try';
 import { hearTags } from '../src/client/tags-shown';
 import { gainsOf } from '../src/client/ui/gains';
 
@@ -114,7 +114,7 @@ describe('every item', () => {
 });
 // The small bonuses of Tags count from the start, but the page tells about Tags only later. Until then they have to be in the numbers.
 it('the side panel leaves out no bonus of a Tag before Tags are shown', () => {
-  const speed = () => gainsOf(boardOfFeel({ ...FEEL, ...sewnFeel('lightning2') })!).stats.find(s => s.sort === 'quicker')!;
+  const speed = () => gainsOf(boardOfFeel(sewnFeel('lightning2'))!).stats.find(s => s.sort === 'quicker')!;
   try {
     hearTags(true); expect(speed().own?.much ?? 0).toBeLessThan(speed().much);
     hearTags(false); expect(speed().own?.much).toBe(speed().much);
