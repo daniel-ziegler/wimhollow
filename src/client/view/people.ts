@@ -287,6 +287,21 @@ export function onBlade(at: { x: number; z: number; facing?: number }, pose: Pos
   return out;
 }
 
+const low = new THREE.Vector3();
+/** A pose with its weapon held so high that neither its point nor its other end goes into the ground, however far the body leans. from, to: those two ends, in tiles from the hand. The arm lifts it, so it keeps pointing the same way, and only if that isn't enough does the weapon itself tip up. */
+export function offGround(pose: Pose, from: number, to: number, high = 0.17): Pose {
+  if (!pose.blade) return pose;
+  let blade = pose.blade;
+  const under = () => { const next = { ...pose, blade }; return high - Math.min(onBlade({ x: 0, z: 0 }, next, to, low).y, onBlade({ x: 0, z: 0 }, next, from, low).y); };
+  for (let i = 0; i < 6; i++) {
+    const more = under(); if (more < 0.003) return i ? { ...pose, blade } : pose;
+    const { yaw, elev } = blade.hands ?? blade, arm = 8.4 * blade.far * SIZE;
+    blade = { ...blade, hands: { yaw, elev: Math.asin(Math.min(0.95, Math.sin(elev) + more / arm)) } };
+  }
+  // The whole body comes up by what is left.
+  return { ...pose, blade, hop: (pose.hop ?? 0) + Math.max(0, under()) / SIZE };
+}
+
 const fist = new THREE.Vector3(), fistTurn = new THREE.Euler();
 /** Where the free hand is in a pose. */
 export function freeFist(at: { x: number; z: number; facing: number }, pose: Pose | null): { x: number; y: number; z: number } {
