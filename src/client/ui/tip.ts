@@ -1,9 +1,10 @@
 // The one tooltip for items. Anything on the screen with data-tip="<item id>" gets it: point at it, move there with the Tab key, or tap it on a phone.
 // What it says is in tips.ts.
 import { rightOf, type RightClick } from '../../rules/clicks';
-import { aside } from './rows';
 import { SPIRIT } from '../../rules/spirit';
-import { CONNECTS } from './board-text';
+import { effectLines, priceLine } from './effect';
+import { patchEffects } from './effects';
+import { RATE } from './rate';
 import { isItemId, ITEMS, WEAR, wearOf, type ItemId, type WearSlot } from '../../rules/items';
 import { mark } from './kinds';
 import { TAG_NAMES } from './tags';
@@ -22,11 +23,8 @@ export function kindLine(item: ItemId): string {
   const wear = wearOf(item), button = wear && BUTTONS[wear], tags = sews() && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
   return `${wear ? `${WEAR[wear]}${coarse() || !button ? '' : ` · ${button}`}` : isPatch(item) && !sews() ? 'Patch' : TIPS[item].is ?? ''}${tags}${onlyOne(item) && sews() ? ' · Unique' : ''}${sews() && PIECES[item]?.loner ? ' · Loner' : ''}`;
 }
-/** What a patch costs each time, with the newer kind of gear. */
-function costOf(item: ItemId): string {
-  const draws = drawOf(item);
-  return draws ? aside(`Draws ${draws} spirit energy each time. ${CONNECTS}`) : '';
-}
+/** Everything that a patch does, wherever it lies, and what it costs each time. */
+export const patchLines = (item: ItemId): string => { const energy = SPIRIT.on && drawOf(item); return `${effectLines(patchEffects(item, RATE.of()), { arrows: true })}${energy ? priceLine({ energy, each: 'trigger' }) : ''}`; };
 /** What a right click costs, for whoever holds the weapon and whoever only looks at it. */
 export const rightPrice = ({ wait, costs }: RightClick) => (wait ? `Right click costs ${costs} spirit energy. Cooldown: ${wait / 1000} s.` : `Each hit you block costs ${costs} spirit energy.`);
 /** What a main hand's tooltip says with the newer kind of gear: every one has a right click with a cooldown once you have a pendant, and none needs both hands or a quiver. */
@@ -39,14 +37,11 @@ function newer(item: ItemId, texts: readonly string[]): readonly string[] {
 }
 /** A patch that someone finds before they have a needle. */
 const EARLY = { does: ['It gives your gear power once it is sewn onto magic cloth. Keep it until you have a needle.'] } as const;
-/** What a patch does, in a sentence or two. */
-export const aboutOf = (item: ItemId): string => { const text = sews() && TIPS[item].about; return text ? `<p class="about">${text}</p>` : ''; };
 /** Whether a second one is of no use, because only one fits on the patchwork. */
 export const onlyOne = (item: ItemId) => isPatch(item) && mostOf(item) === 1;
 /** Everything about an item below its name: what kind it is, what it is for, its numbers next to what you wear, and what people make from it. kind: false where that stands somewhere else already. */
 export function tipBody(item: ItemId, kind = true): string {
-  // A patch's lines are whole paragraphs already, with their arrows (rows.ts).
-  if (sews() && isPatch(item)) { const uses = usesOf(item); return `${kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : ''}${PICTURE.of?.(item) ?? ''}${aboutOf(item)}${SPIRIT.on ? TIPS[item].does.join('').replace('with the element of your pendant', 'with every element that points at it') : TIPS[item].does.join('')}${costOf(item)}${uses ? `<p>${uses}</p>` : ''}`; }
+  if (sews() && isPatch(item)) { const uses = usesOf(item); return `${kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : ''}${PICTURE.of?.(item) ?? ''}${patchLines(item)}${uses ? `<p>${uses}</p>` : ''}`; }
   const [first, ...others] = newer(item, (sews() || !isPatch(item) ? TIPS[item] : EARLY).does), rest = others.filter(text => sews() || !/it points at/i.test(text)), uses = usesOf(item), line = (text: string) => `<p>${text}</p>`;
   return `${kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : ''}${first ? line(first) : ''}${statTable(item)}${rest.map(line).join('')}${onlyOne(item) && !sews() ? '<p class="only">Only one fits on the cloth.</p>' : ''}${uses ? line(uses) : ''}`;
 }
@@ -56,7 +51,7 @@ export const tipText = (item: ItemId): string => `<div class="tip-text"><h2>${IT
 /** Tooltips for what isn't an item, by the word in its data-tip. */
 export const MORE_TIPS = new Map<string, () => string>();
 // Every word that is underlined somewhere has one, for where it doesn't stand in a tooltip already.
-for (const [id, { name, means }] of Object.entries(WORDS)) MORE_TIPS.set(`word-${id}`, () => `<div class="tip-text"><h2>${name}</h2><p>${means}</p></div>`);
+for (const [id, word] of Object.entries(WORDS)) MORE_TIPS.set(`word-${id}`, () => `<div class="tip-text"><h2>${word.name}</h2>${word.means}</div>`);
 
 /** Draws how a patch works, for beside its text. The patchwork page fills it in. */
 export const PICTURE: { of: ((item: ItemId) => string | null) | null } = { of: null };
