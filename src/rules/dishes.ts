@@ -7,10 +7,12 @@ export type DishId = keyof typeof DISH_ITEMS;
 export const DISH_IDS = Object.keys(DISH_ITEMS) as DishId[];
 export const isDishId = (value: unknown): value is DishId => typeof value === 'string' && Object.hasOwn(DISH_ITEMS, value);
 
-/** What the pot takes: every plant that people can eat. Each has at least a dish of three of its kind, except the starlit fruit, which is for special dishes. */
-export const INGREDIENTS = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap', 'unicorn_carrot', 'acorn_squash', 'elderberry', 'lantern_gourd', 'bilberry', 'button_squash', 'moon_truffle', 'heartbeet', 'buckwheat', 'edelweiss', 'starlit_fruit'] as const;
+/** What the pot takes: every plant that people can eat. Each has at least a dish of three of its kind, except the starlit fruit, which is for special dishes, as is what enemies drop (INGREDIENTS_OF in features/drops.ts). */
+export const INGREDIENTS = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap', 'unicorn_carrot', 'acorn_squash', 'elderberry', 'lantern_gourd', 'bilberry', 'button_squash', 'moon_truffle', 'heartbeet', 'buckwheat', 'edelweiss', 'starlit_fruit', 'grumble_honey'] as const;
 export type Ingredient = (typeof INGREDIENTS)[number];
 export const isIngredient = (value: unknown): value is Ingredient => INGREDIENTS.includes(value as Ingredient);
+/** What nobody has at first, so it isn't shown to them before they have found one. */
+export const isRareIngredient = (id: Ingredient) => id === 'starlit_fruit' || id === 'grumble_honey';
 /** How many go in at once. */
 export const POT = 3;
 
@@ -67,6 +69,8 @@ export const DISHES: Readonly<Record<DishId, Dish>> = {
   tiptoe_fritters: { mix: ['button_squash', 'button_squash', 'cloudberry'], how: 'pan' },
   // With a starlit fruit.
   shooting_star_pie: { mix: ['dewberry', 'cloudberry', 'starlit_fruit'], how: 'oven', special: { stars: 3 } },
+  // With something from an enemy, and two of a plant.
+  honey_carrots: { mix: ['grumble_honey', 'unicorn_carrot', 'unicorn_carrot'], how: 'pan', special: { bee: 1 } },
 };
 
 /** The same mix always reads the same, whatever went in first. */

@@ -23,7 +23,7 @@ import { Pivot } from '../moves/pivot';
 import { dashOf } from '../../dash';
 import { beganAt, fightOf, msOf, whirling, ownStops, sends, PIVOT, TURNING, type Happening, type SeenImp, type Swing } from '../../fight';
 import type { Blade, Game, More, Person, Pose } from '../../game';
-import { DROPS } from '../../../rules/features/drops';
+import { DROPS, INGREDIENTS_OF } from '../../../rules/features/drops';
 import { isShield, type ItemId } from '../../../rules/items';
 import { mixOf } from '../../makings/mix';
 import { Sting } from '../../pack/sting';
@@ -1010,7 +1010,7 @@ class CombatScene implements Scene {
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(private readonly game: Game) {
-    soonShown(['thistle_tuft', ...Object.values(DROPS)]);
+    soonShown(['thistle_tuft', ...Object.values(DROPS), ...Object.values(INGREDIENTS_OF)]);
     coresOf(game).foe = id => this.foes.get(id)?.core ?? null;
     this.fight = fightOf(game); this.marks = hitsOf(game); this.marks.bits = this.bits; this.wind = airOf(game); this.wind.bits = this.bits;
     this.stir = new Stir(game, this.fight, this.bits, this.sparks, (dir, tiles, now) => this.kicks(dir, tiles, now));
