@@ -12,9 +12,10 @@ import { gardenAt, gardensIn, type Imp, type Imps } from './imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import type { Habit } from './kinds/kind';
 import { roomAt } from './kinds/roomy';
+import { CAMPS, campSize, crewFor } from './camps';
 import { mistAt } from './mist';
 import { LIVES, peakAt, PEAKS, placeOf } from './area-mix';
-import { ranksFor } from './tier-spread';
+import { dangerOf, ranksFor } from './tier-spread';
 import { far } from '../numbers';
 import { isEnding, NIGHT, nightNow } from './night';
 
@@ -82,6 +83,8 @@ export interface Den extends Spot {
   readonly region?: Region;
   /** How many live together there, where that isn't up to their kind: how often one, two, three and so on. */
   readonly group?: readonly number[];
+  /** Those who live there as a camp, the leader first, or null for a pack of `kind` (camps.ts). */
+  crew?: readonly ImpKind[] | null;
   /** Whether it was lived in before. The first time it is exactly at its spot. */
   used: boolean;
 }
@@ -199,6 +202,8 @@ export class Dens {
     }
     for (const at of rest) { const kind = this.pick(at, at.inHollow); if (kind) settle(at, kind); }
     if (map.mountain && adventure.gear) { yield; this.planUp(); }
+    // The first imps that people meet are only imps.
+    if (adventure.gear) for (const den of this.all) if (den !== this.first) den.crew = crewFor(den, this.fromStart(den), roomAt(adventure.land, den.x, den.z), random);
   }
   /** The homes in each area, all of one kind and close together, and the first imps, close to where the first trail ends. */
   private planAreas(regions: readonly Region[]) {
@@ -272,9 +277,11 @@ export class Dens {
 
   /** How many live together there this time. With friends around it is the bigger of two rolls. */
   private size(den: Den): number {
+    if (den.crew && !den.group) return campSize(dangerOf(this.adventure, den, this.fromStart(den)), this.adventure.players.size > 1, () => this.adventure.random());
     const { players } = this.adventure, { few } = this.habit(den), group = den.group ?? this.habit(den).group, sum = group.reduce((a, b) => a + b, 0);
     const roll = () => { let left = this.adventure.random() * sum; const i = group.findIndex(share => (left -= share) < 0); return i < 0 ? group.length : i + 1; };
     const many = players.size > 1 ? Math.max(roll(), roll()) : roll();
+    if (den.crew) return Math.max(CAMPS.few, many);
     return !den.group && this.fromStart(den) < (few ?? 0) ? Math.min(2, many) : many;
   }
 
@@ -292,6 +299,7 @@ export class Dens {
       if (den === this.first ? waits : calm && (this.fromStart(den) < WIDE.calm || (glade && far(den, glade) < glade.radius + WIDE.around))) continue;
       const here = living.get(den) ?? [], near = Math.min(Infinity, ...people.map(p => Math.min(far(p, den), ...here.map(imp => far(p, imp)))));
       if (here.length && near > DENS.sleeps) { for (const imp of here) this.imps.all.delete(imp.id); continue; }
+      if (den.crew) this.call(here);
       const extra = here.filter(imp => imp.night);
       // Each at a time of its own (goAway in imps.ts).
       if (ending) { for (const imp of extra) imp.leaves ??= now + this.adventure.random() * NIGHT.goes.over; }
@@ -300,6 +308,14 @@ export class Dens {
       if (near > DENS.wakes || near < DENS.people) continue;
       if (now >= den.due) den.left = this.size(den); else if (!den.left) continue;
       if (!this.settle(den)) den.due = now + 10_000;
+    }
+  }
+
+  /** Whoever in a camp goes for somebody brings the others along. */
+  private call(here: readonly Imp[]) {
+    for (const imp of here) {
+      const at = imp.target === null || imp.returning ? undefined : this.adventure.players.get(imp.target);
+      if (at) for (const o of here) if (o.target === null && !o.returning && far(o, imp) < CAMPS.calls) this.imps.rouse(o, at);
     }
   }
 
@@ -314,7 +330,7 @@ export class Dens {
     for (let i = 0; i < 8 * den.more && grown < den.more; i++) {
       const way = adventure.random() * Math.PI * 2, r = NIGHT.from + adventure.random() * (NIGHT.to - NIGHT.from), at = { x: den.x + Math.sin(way) * r, z: den.z + Math.cos(way) * r };
       if (!(den.onMountain ? this.isGoodUp(at) : this.isGood(at, den.inHollow)) || !this.isLonely(at, false, made) || out.some(p => far(p, at) < DENS.people)) continue;
-      const imp = this.imps.spawn(at.x, at.z, null, den.kind, ranks[grown]);
+      const imp = this.imps.spawn(at.x, at.z, null, den.crew?.[grown % den.crew.length] ?? den.kind, ranks[grown]);
       if (imp) { imp.troupe.band = den; imp.night = true; grown++; }
     }
     den.more = grown;
@@ -330,11 +346,11 @@ export class Dens {
     }
     if (!at) return false;
     // The first imps that people ever meet are always plain ones.
-    const turn = random() * Math.PI * 2, r = den.left > 1 ? DENS.beside : 0, ranks = den === this.first ? [] : ranksFor(adventure, den, this.fromStart(den), den.left);
+    const turn = random() * Math.PI * 2, r = den.left > 1 ? den.crew ? CAMPS.beside : DENS.beside : 0, ranks = den === this.first ? [] : ranksFor(adventure, den, this.fromStart(den), den.left);
     let grown = 0;
     for (let i = 0; i < den.left; i++) {
       const angle = turn + (i / den.left) * Math.PI * 2, x = at.x + Math.sin(angle) * r, z = at.z + Math.cos(angle) * r;
-      const imp = this.imps.spawn(x, z, null, den.kind, ranks[i]) ?? this.imps.spawn(at.x, at.z, null, den.kind, ranks[i]);
+      const kind = den.crew?.[i % den.crew.length] ?? den.kind, imp = this.imps.spawn(x, z, null, kind, ranks[i]) ?? this.imps.spawn(at.x, at.z, null, kind, ranks[i]);
       if (imp) { imp.troupe.band = den; grown++; }
     }
     den.left = grown; den.used = true;

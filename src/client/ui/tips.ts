@@ -20,7 +20,7 @@ import { SPIN, spinning } from '../../rules/features/twirl';
 import type { ItemId } from '../../rules/items';
 import { DISH_IDS, dishSays, type DishId } from '../../rules/dishes';
 import { PAIL, WATER } from '../../rules/crops';
-import { IMP_KINDS, type ImpKind } from '../../rules/features/kinds';
+import { plainOf, type ImpKind } from '../../rules/features/kinds';
 import { TRAIL } from '../../rules/features/boots';
 import { FIRE, LIFE, LIGHTNING, THROW, TWICE } from '../../rules/features/elements';
 import { BORROW } from '../../rules/features/buckle';
@@ -64,8 +64,8 @@ const opens = (boss: string, where?: string): TipText => ({ is: 'Opens a boss', 
 const partOf = (boss: string): TipText => ({ is: 'Boss part', does: [`From ${boss}.`] });
 const from = (where: string): TipText => ({ is: 'Material', does: [where] });
 /** What enemies drop, by the names that the raid's list has for them too. */
-const drops = (kind: ImpKind, where = ''): TipText => from(`From ${IMP_KINDS[kind].many}${where}.`);
-const rares = (kind: ImpKind, where = ''): TipText => from(`Rare, from Elite and Champion ${IMP_KINDS[kind].many}${where}.`);
+const drops = (kind: ImpKind, where = ''): TipText => from(`From ${plainOf(kind).many}${where}.`);
+const rares = (kind: ImpKind, where = ''): TipText => from(`Rare, from Elite and Champion ${plainOf(kind).many}${where}.`);
 
 /** What a charm changes, with one of whatever it counts beside it: "+20%". */
 const by = (item: ItemId, what: 'stronger' | 'quicker' | 'bigger') => { const much = (PIECES[item]!.change!({ empty: 1, charms: 1 }) as Change)[what] ?? 0; return `${much < 0 ? '−' : '+'}${percent(Math.abs(much))}`; };
@@ -218,9 +218,9 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   rainbow_ribbon: charm('rainbow_ribbon', 'It has every Tag there is, so it counts for all of them at once.'),
   cloth_heart: heart('cloth_heart'), quilted_heart: heart('quilted_heart'), gem_heart: heart('gem_heart'),
   // Bosses
-  golden_thimble: opens('the Seamantis', 'Your map shows where she is once you have found her.'), waking_coal: opens('the Wartlock', 'Your map shows where it is once you have found it.'), sky_bell: opens('the Bellwether', 'Your map shows where it is once you have found it.'),
+  golden_thimble: opens('the Seamantis', 'Your map shows where she is once you have found her.'), waking_coal: opens('the Wartlock', 'Your map shows where it is once you have found it.'), sky_bell: opens('the Tollstorm', 'Your map shows where it is once you have found it.'),
   needle: { is: 'Tool', does: ['Sews patches onto your patchwork, a magic cloth that copies what you wear. Open it in your bag, or press P.', 'You keep it.'] },
-  living_thread: partOf('the Seamantis'), ember: partOf('the Wartlock'), storm_pearl: partOf('the Bellwether'),
+  living_thread: partOf('the Seamantis'), ember: partOf('the Wartlock'), storm_pearl: partOf('the Tollstorm'),
   // Tools
   chest_key: { is: 'Key', does: ['Opens the chest in the Mushroom Hollow.'] },
   workbench: { is: 'Tool', does: ['Place it and use it to craft everything you have a recipe for.'] },
@@ -285,7 +285,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   rose_truffle_seed: { is: 'Spore', does: ['Grows in a planter.'] },
   // Materials: only where to get more. What people make from them is added by itself, see usesOf in stats.ts.
   gem_seed: { is: 'Seed', does: ['Grows in a planter. It lies in the forest.'] }, glow_gem: from('Grows from gem seeds.'), branch: from('Lies under the trees in the forest, and comes from every tree you cut. A workbench splits light wood into branches.'), stone: from('From rocks, and beside water in the forest.'), glowcap: from('Grows in the Mushroom Hollow.'),
-  thistle_tuft: from('From imps and thistle cubs.'), golden_acorn: from('Rare, in the forest. The crow by the gardens trades a hint for it.'), rose_truffle: from('Rare, in the Mushroom Hollow. The crow by the cairns trades a hint for it.'),
+  thistle_tuft: from('From imps and Thistlurks.'), golden_acorn: from('Rare, in the forest. The crow by the gardens trades a hint for it.'), rose_truffle: from('Rare, in the Mushroom Hollow. The crow by the cairns trades a hint for it.'),
   reed: from('Grows along the water in the forest.'), amber: from('From amber rocks, a bit further out in the forest. Any pickaxe breaks them.'), moon_moss: from('Grows in the Mushroom Hollow.'),
   edelweiss: from('Grows on the mountain.'), ice_shard: from('Lies on the mountain.'),
   soft_fur: drops('cub'), beeswax: drops('hive'), wobble_stone: drops('totter'), whirl_feather: drops('whirl'), bell_petal: drops('bellstilt'),
@@ -294,7 +294,7 @@ export const TIPS: Readonly<Record<ItemId, TipText>> = {
   iron_nugget: drops('moletain', ' on the mountain'),
   imp_thorn: rares('imp'), golden_mane: rares('cub'), royal_honey: rares('hive'), steady_stone: rares('totter'), whirl_eye: rares('whirl'), whole_bell: rares('bellstilt'),
   golden_fleece: rares('fleecer', ' on the mountain'), whole_horn: rares('oompaw', ' on the mountain'), mountain_heart: rares('moletain', ' on the mountain'),
-  golden_wart: from('From the Wartlock, each time you beat it again.'), shear_blade: from('From the Seamantis, each time you beat it again.'), golden_clapper: from('From the Bellwether, each time you beat it again.'),
+  golden_wart: from('From the Wartlock, each time you beat it again.'), shear_blade: from('From the Seamantis, each time you beat it again.'), golden_clapper: from('From the Tollstorm, each time you beat it again.'),
   birch_wood: from('From green trees. Any axe cuts them.'), oak_wood: from('From the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), redwood: from('From the white birches of the Birch Grove. It takes a Silver Axe.'),
   bark_curl: from('Uncommon, out of green trees. Any axe cuts them.'), owl_feather: from('Rare, out of green trees. Any axe cuts them.'), blue_egg: from('Very rare, out of green trees.'), golden_leaf: from('Extremely rare, out of green trees.'),
   big_acorn: from('Uncommon, out of the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), curly_wood: from('Rare, out of the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), clover: from('Rare, out of the purple trees of the Mushroom Hollow. It takes an Amber Axe.'), glow_mushroom: from('Very rare, out of purple trees.'), silver_acorn: from('Extremely rare, out of purple trees.'),
