@@ -53,6 +53,7 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
   const longer = (i: number) => (!pairs || !beat ? 0 : own.moves[i]?.leads ? beat.within - pairs.within : own.moves[i + 1]?.leads ? beat.between - pairs.between : 0);
   // It only says whether a tap goes on with the combo, and never makes a blow come sooner.
   if (own.hurry) knobsFor(weapon, 'Tapping', own, { hurry: ['Taps this close together go on with the combo, ms', 100, 900] });
+  if (first >= 0 && own.moves[first + 1]!.hurry) knobsFor(weapon, 'Tapping from pair to pair', own.moves[first + 1]!, { hurry: ['Taps this close together go on to the second pair, ms', 100, 1100] });
   const pause = own.pause, paced = WHIPPED.has(weapon) && !clocked;
   const apply = () => { const next = base.map((cut, i) => {
     const { was, is: set } = hits[i]!, paces = paced && i < own.moves.length ? RHYTHM : { wind: 1, wait: 1 }, is = { ...set, wind: set.wind * paces.wind, after: set.after * paces.wait + longer(i) }, rule = rules[i]!, by = <K extends keyof typeof was>(key: K) => is[key] - was[key], end = cut.from + cut.for;
@@ -82,7 +83,7 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
     };
     return moves;
   });
-    if (pause) (own as Changing<Weapon>).pause = Math.round(pause * own.moves[0]!.time / rules[0]!.time);
+    if (pause) (own as Changing<Weapon>).pause = Math.round(pairs && beat ? pause + beat.between - pairs.between : pause * own.moves[0]!.time / rules[0]!.time);
     put(next);
   };
   if (paced) again.push(apply);
