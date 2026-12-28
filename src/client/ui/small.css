@@ -119,6 +119,9 @@
   #wares#wares .in { padding: .6rem .7rem .7rem; }
   #wares#wares h2 { margin-bottom: .45rem; font-size: 1.3rem; }
   #wares#wares .sub { display: none; }
+  #wares#wares .tabs { margin: .1rem 0 .5rem; }
+  #wares#wares .tabs button { min-height: 2.2rem; }
+  #wares#wares .gift { margin-bottom: .45rem; font-size: .88rem; }
   #wares#wares .all { gap: .6rem; }
   #wares#wares article { grid-template-columns: 4.4rem 1fr; gap: .35rem .8rem; padding: .55rem .7rem; }
   #wares#wares .art { width: 4.4rem; height: 4.4rem; border-radius: 1rem 1rem 1.6rem 1.6rem; }
