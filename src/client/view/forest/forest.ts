@@ -25,6 +25,7 @@ import { IN_WATER, Ripples } from './ripples';
 import { CoastView } from '../coast/coast';
 import { CLUMPS } from './rocks';
 import { riverBand, riverStones, shoreAt } from './river';
+import { Pieces } from '../pieces';
 import { Tread } from './tread';
 import { ahead } from '../ahead';
 import { openAt, Opening } from '../opening';
@@ -137,6 +138,7 @@ export class ForestView implements LandView {
   /** The sunlight in the map once more, for dusk and night, when the light comes from the other side. */
   private readonly late: Uint8Array<ArrayBuffer>;
   private readonly lateMap: THREE.DataTexture;
+  private readonly pieces: readonly Pieces[];
   private readonly moons;
   private readonly fireflies: Fireflies;
   private readonly flapkins = new Flapkins((cx, cz) => this.inTheWay(cx, cz));
@@ -206,6 +208,7 @@ export class ForestView implements LandView {
     this.lateMap = new THREE.DataTexture(this.late, side, side, THREE.RedFormat);
     this.lateMap.minFilter = this.lateMap.magFilter = THREE.LinearFilter;
     this.lateMap.needsUpdate = true;
+    this.pieces = [new Pieces(this.map, this.dots, 4), new Pieces(this.lateMap, this.late, 1)];
     lateShadows(this.lateMap);
     this.moons = moonsIn(land.map);
     this.fireflies = new Fireflies(this.right, this.up, land.map);
@@ -361,12 +364,12 @@ export class ForestView implements LandView {
   private dirtAt(x: number, z: number) { const { earthen, path, shore } = this.wild; return fromPath((earthen ?? path)(x, z), shore(x, z)) * 255; }
   /** The graphics chip lost everything. Three.js sends most of it again by itself, and this sees to the rest. */
   renew() {
-    for (const map of [this.map, this.lateMap]) { map.clearUpdateRanges(); map.needsUpdate = true; }
+    for (const map of this.pieces) map.renew();
     this.tread.renew(); this.mountain?.renew(); this.areas?.renew();
   }
 
   /** Sends the graphics chip what changed since the last picture. Call before drawing one. */
-  send(renderer: THREE.WebGLRenderer) { this.tread.send(renderer); }
+  send(renderer: THREE.WebGLRenderer) { this.tread.send(renderer); for (const map of this.pieces) map.send(renderer); }
 
   /** Sends it a little more of the pictures that are on their way. Call once for each picture, also while nothing is drawn. */
   sendMore(renderer: THREE.WebGLRenderer) { this.areas?.send(renderer); }
@@ -547,10 +550,8 @@ export class ForestView implements LandView {
         const land = shoreAt(stones, x, z, this.wild.shore(x, z)), shore = this.wild.falls ? drawnShore(x, z, land, this.wild.falls) : land;
         this.dots[at + 3] = Math.min(1, Math.max(0, (shore + 4) / 8)) * 255;
       }
-      // Three.js counts four numbers for each point, also where there is only one.
-      for (const map of [this.map, this.lateMap]) map.addUpdateRange(((z0 + j) * wide + x0) * 4, n * 4);
     }
-    this.map.needsUpdate = this.lateMap.needsUpdate = true;
+    for (const map of this.pieces) map.changed(x0, z0, n, n);
   }
 
   /** Whether someone here walks over the water, on a bridge or a stepping stone. */
