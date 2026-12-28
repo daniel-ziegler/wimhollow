@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { BOSS, BOSS_KINDS, homeOf, type BossKind, type BossNews } from '../../../rules/features/bosses';
 import { RAM, type LambAct } from '../../../rules/features/bosses/bellwether';
 import { ahead, cross, reachOf, type Rock, type Spot } from '../../../rules/features/bosses/marks';
-import { MANTIS } from '../../../rules/features/bosses/seamantis';
+import { MANTIS, THREAD } from '../../../rules/features/bosses/seamantis';
 import type { ItemId } from '../../../rules/items';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
@@ -27,7 +27,7 @@ import { hitLook, hitsOf } from './hit-looks';
 import { drivenBy } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
 import type { FeatureView, Scene } from './scene';
-import { button, needle, SeamantisFigure } from './seamantis-figure';
+import { bead, button, knot, needle, SeamantisFigure, wisp } from './seamantis-figure';
 import { SilkFigure } from './seamantis-silk';
 import { far } from '../../../rules/numbers';
 
@@ -41,7 +41,7 @@ interface Boulder extends Spot { age: number; /** Seconds since it broke, or -1.
 interface Ring extends Spot { radius: number; rocks: Rock[]; mesh: THREE.Mesh; wake: THREE.Mesh }
 interface Seam { from: Spot; way: number; at: number; shown: number }
 interface LambSeen extends Spot { facing: number; act: LambAct; age: number; heard: number; hurt: number; hops: number }
-interface Thread { a: number; b: number; button: Spot | null; left: number }
+interface Thread { a: number; b: number; button: Spot | null; left: number; strands: number; of: number }
 interface Shade extends Spot { facing: number; age: number; swing: number }
 
 /** How wide each is down where the plants are, and how far out and how high a blow lands on it. */
@@ -82,7 +82,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const nearest = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
   const between = (now: number) => { const t = Math.min(1, (now - heard) / gap), to = news ?? before; return { x: before.x + (to.x - before.x) * t, z: before.z + (to.z - before.z) * t, facing: before.facing + nearest(to.facing - before.facing) * t }; };
   const chunks: Bit[] = [], boulders = new Map<number, Boulder>(), rings: Ring[] = [], seams: Seam[] = [], needles: (Spot & { age: number; turn: number })[] = [], blows: { m: Hit; at: number }[] = [];
-  let thread: Thread | null = null, tied = 0, shade: Shade | null = null, shadeAt: Shade | null = null, shadeHurt = 9;
+  let thread: Thread | null = null, tied = 0, frayed = 9, onButton = false, shade: Shade | null = null, shadeAt: Shade | null = null, shadeHurt = 9;
 
   /** What she throws to people when she gives up, and the stitches that she leaves in the air as she flies off. */
   const parcels: { who: number; item: ItemId; age: number; from: THREE.Vector3; aside: number }[] = [], sewn: { at: THREE.Vector3; turn: THREE.Quaternion; age: number }[] = [];
@@ -160,6 +160,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     if (fight.boss?.name === kind) fight.boss = null;
     figure = null; silk = null; open = false; news = null; shown = ''; thread = shade = shadeAt = null; blows.length = parcels.length = seams.length = needles.length = 0; boulders.clear(); marks.clear();
     for (const r of rings) dropRing(r); rings.length = 0;
+    if (kind === 'seamantis') fight.knots.length = 0;
     storm?.clear(); armsOn = false; lambs.clear(); shadow.visible = false;
     nudge.x = nudge.z = 0; thump = 9; line.visible = edge.visible = false;
   };
@@ -225,6 +226,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'tie': tied = 0; note('thread'); break;
       case 'jam': note('jam'); shake(0.08); burst('ember', at.x + Math.sin(at.facing) * 1.8, 1.4, at.z + Math.cos(at.facing) * 1.8, 16, 3, 1.4); break;
       case 'untied': note('untied'); break;
+      case 'fray': frayed = 0; onButton = !!thread?.button && far(thread.button, { x, z }) < 0.3; note('fray'); sparks.throw(x, 0.7, z, Math.random() * 6, 12, 0.7, PALE); burst('silk', x, 0.7, z, 5, 2, 0.7); break;
+      case 'snap': note('snap'); shake(0.06); burst('silk', x, 0.7, z, 16, 3.2, 1.1); burst('ember', x, 0.7, z, 8, 2.8, 1); sparks.throw(x, 0.7, z, Math.random() * 6, 24, 1.1, HOT); break;
       case 'shade': note('shade'); burst('dust', x, 0.3, z, 14, 1.8, 1.3); break;
       case 'slash': air.sweep({ x, z, y: 0.6, dir: way, arc: MANTIS.shade.arc, far: MANTIS.shade.reach, tint: tintOfBody('seamantis', 'shadow') }, performance.now()); note('swoosh'); break;
       case 'shadehit': shadeHurt = 0; note('soft'); sparks.throw(x, 0.8, z, Math.random() * 6, 12, 0.7, PALE); break;
@@ -410,20 +413,34 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       for (let i = needles.length - 1; i >= 0; i--) { const n = needles[i]!, t = (n.age += seconds); if (t > 0.85) { needles.splice(i, 1); continue; } const high = t < 0.1 ? t / 0.1 : t > 0.6 ? 1 - (t - 0.6) / 0.25 : 1; up.push(matrix(n.x, (high - 1) * 1.45, n.z, n.turn, 1.15, 0.22)); }
       place('needle', needle, up);
 
-      const spots = ends();
+      const spots = ends(), bows: THREE.Matrix4[] = [], loose: THREE.Matrix4[] = [], on: THREE.Matrix4[] = [], off: THREE.Matrix4[] = [];
+      frayed += seconds; if (kind === 'seamantis') fight.knots.length = 0;
       line.visible = edge.visible = spots !== null;
       if (spots) {
         tied += seconds;
         // It flies out from her spool, and then sags between the two, less the further they are apart.
         const [a, b] = spots, grown = Math.min(1, tied / 0.18), from = figure instanceof SeamantisFigure && grown < 1 ? figure.spool(new THREE.Vector3()) : b, end = from.clone().lerp(b, grown), long = a.distanceTo(end), sag = Math.min(0.42, 2.2 / Math.max(2, long)), golden = caught(a, b);
+        // Thinner with every hit.
+        const { strands, of } = thread!, whole = 0.6 + 0.4 * strands / of;
         const curve = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => { const t = i / 8, p = a.clone().lerp(end, t); p.y = Math.max(0.06, p.y - Math.sin(Math.PI * t) * sag); return p; }));
-        for (const [mesh, thick] of [[line, golden ? 0.06 : 0.045], [edge, golden ? 0.09 : 0.07]] as const) { mesh.geometry.dispose(); mesh.geometry = new THREE.TubeGeometry(curve, 22, thick, 7); }
+        for (const [mesh, thick] of [[line, (golden ? 0.06 : 0.045) * whole], [edge, (golden ? 0.09 : 0.07) * whole]] as const) { mesh.geometry.dispose(); mesh.geometry = new THREE.TubeGeometry(curve, 22, thick, 7); }
         const paint = line.material as THREE.MeshBasicMaterial, rim = edge.material as THREE.MeshBasicMaterial;
         // Gold: her scissors would cut it here. It blinks shortly before it lets go by itself.
         paint.color.copy(golden ? GOLD : RED); rim.color.copy(golden ? GOLD_EDGE : RED_EDGE);
-        if (thread!.left < 1.5 && Math.sin(now * 0.03) > 0.3) line.visible = edge.visible = false;
+        const blinks = thread!.left < 1.5 && Math.sin(now * 0.03) > 0.3;
+        if (blinks) line.visible = edge.visible = false;
+        if (grown === 1) {
+          // The bow shakes when somebody hits it, pieces come loose, and the beads over it say how many hits are left.
+          const at = curve.getPoint(0.5), jolt = Math.max(0, 1 - frayed / 0.28), lean = Math.sin(frayed * 55) * 0.5 * jolt, size = 1 + (onButton ? 0.15 : 0.45) * jolt, y = Math.max(0.42, at.y + 0.12), lost = of - strands;
+          fight.knots.push({ x: at.x, z: at.z, radius: THREAD.knot }); if (thread!.button) fight.knots.push({ ...thread!.button, radius: THREAD.button });
+          if (!blinks) bows.push(matrix(at.x, y, at.z, 0.2 + lean, size));
+          for (let i = 0; i < lost * 2; i++) loose.push(new THREE.Matrix4().compose(new THREE.Vector3(at.x, y, at.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.25, 0, (i % 2 ? 1 : -1) * (0.45 + (i >> 1) * 0.62) + lean * 0.4)), new THREE.Vector3(1, 1, 1)));
+          for (let i = 0; i < of; i++) (i < strands ? on : off).push(matrix(at.x + (i - (of - 1) / 2) * 0.27, y + 0.72, at.z, 0, 1 + (i === strands ? 0.8 * jolt : 0)));
+        }
       }
-      place('button', button, thread?.button ? [matrix(thread.button.x, 0, thread.button.z, 0.4, Math.min(1, 0.3 + tied * 5))] : []);
+      place('knot', knot, bows); place('wisp', wisp, loose); place('bead', bead(true), on, true); place('spent', bead(false), off);
+      const rocks = onButton ? Math.sin(frayed * 50) * 0.22 * Math.max(0, 1 - frayed / 0.3) : 0;
+      place('button', button, thread?.button ? [matrix(thread.button.x, 0, thread.button.z, 0.4, Math.min(1, 0.3 + tied * 5), rocks)] : []);
 
       if (shade) {
         shadeAt ??= { ...shade };

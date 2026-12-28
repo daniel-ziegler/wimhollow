@@ -163,7 +163,7 @@ export class BellstiltFigure implements Figure {
     this.id = imp.id;
     const time = now / 1000 + imp.id * 1.7, t = imp.t, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind);
     // Your own blow shows at once, and the server's answer follows.
-    const state = sinceHit < 0.25 && imp.state !== 'dead' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
+    const state = sinceHit < 0.25 && imp.state !== 'dead' && imp.state !== 'topple' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
     let size = 1, high = HIGH, pitch = -0.1, roll = 0, tall = 1, wide = 1, hot = 0, mood: Mood = 'calm';
     switch (state) {
       case 'idle': case 'chase': {
@@ -175,6 +175,8 @@ export class BellstiltFigure implements Figure {
       // The hop does the rest.
       case 'wind': case 'pounce': pitch = 0; mood = 'angry'; break;
       case 'tired': { const q = clamp(t / BELLSTILT.tired); high += Math.sin(time * 5) * 0.015; roll = Math.sin(t / 150) * 0.04 * Math.sin(Math.PI * q); break; }
+      // Its stilts slid away, and the bell sits on the ground.
+      case 'topple': high = 0.86 + Math.exp(-t / 160) * Math.abs(Math.sin(t / 90)) * 0.2; pitch = -0.45; roll = 0.3 + Math.sin(time * 7) * 0.06; mood = 'sore'; break;
       case 'hurt': { const e = reacts.bend * (1 - smooth(clamp(sinceHit / 0.4))); high -= 0.1 * e; roll = Math.sin(sinceHit * 40) * 0.06 * e; tall = 1 - 0.1 * e * reacts.squash; mood = 'sore'; break; }
       case 'dead': size = 1 - smooth(clamp(t / 320)); high -= 0.3 * clamp(t / 320); mood = 'sore'; break;
       case 'sprout': size = out3(t / 900); high -= 0.35 * (1 - smooth(clamp(t / 900))); break;
