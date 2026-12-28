@@ -78,6 +78,7 @@ export const GEAR_ITEMS = {
   frog: { name: 'Frog', group: 'weapons' }, pinwheel: { name: 'Pinwheel', group: 'weapons' }, fairy_ring: { name: 'Fairy Ring', group: 'weapons' }, garden_gnome: { name: 'Garden Gnome', group: 'weapons' }, bird_bath: { name: 'Bird Bath', group: 'weapons' },
   sunflower: { name: 'Sunflower', group: 'weapons' },
   glass_bead: { name: 'Glass Bead', group: 'weapons' }, bead_string: { name: 'String of Beads', group: 'weapons' }, bead_corner: { name: 'Corner of Beads', group: 'weapons' },
+  rain_barrel: { name: 'Rain Barrel', group: 'weapons' }, swallow: { name: 'Swallow', group: 'weapons' }, full_moon: { name: 'Full Moon', group: 'weapons' }, blood_thistle: { name: 'Blood Thistle', group: 'weapons' }, kettle_drum: { name: 'Kettle Drum', group: 'weapons' },
   beehive: { name: 'Beehive', group: 'weapons' },
   hot_coal: { name: 'Hot Coal', group: 'weapons' },
   woodpecker: { name: 'Woodpecker', group: 'weapons' }, crow_feather: { name: 'Crow Feather', group: 'weapons' }, hedgehog: { name: 'Hedgehog', group: 'weapons' },
