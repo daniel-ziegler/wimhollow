@@ -23,6 +23,7 @@ import type { FeatureView, Scene, ThingShape } from './scene';
 /** In milliseconds: a scoop with the pail, when it goes into the water and comes out again, and how long the splash and the ripple take. */
 export const SCOOP = 1200;
 const IN = 330, OUT = 700, SPLASH = 520, RIPPLE = 900;
+const isPail = (item: string | null | undefined) => item === 'pail' || item === 'pail_lily';
 const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 /** The way to the nearest water from here, and how far it is. */
 function toWater(game: Game, { x, z, facing }: { x: number; z: number; facing: number }): { way: number; far: number } {
@@ -52,7 +53,8 @@ function live(game: Game): Scene {
   let wets = new Map<number, number>(), poured = new Map<number, number>(), arrived = true;
   /** Which planters had a starlit fruit in the last picture. */
   let lit = new Set<number>();
-  /** Everyone's water, and who scoops some up right now. */
+  /** Who has the Lily Pail, everyone's water, and who scoops some up right now. */
+  const lilies = new Set<number>();
   const water = new Map<number, number>(), scoops = new Map<number, { at: number; way: number; far: number; had: number }>(), fight = fightOf(game);
   const ripples = new Batch(bare(part(new THREE.TorusGeometry(1, 0.07, 5, 40).rotateX(Math.PI / 2).scale(1, 0.3, 1), 0xb4ece6)), true);
   const wreaths = new Batch(goldenWreath()), lights = new Batch(starlit(), true), covers = new Batch(shadeCover()), moonshine = new Moonshine(), CLOSE = 16; // tiles
@@ -64,7 +66,7 @@ function live(game: Game): Scene {
     const rings: THREE.Matrix4[] = [];
     for (const person of game.people.values()) {
       const s = scoops.get(person.id), ms = s ? now - s.at : 0;
-      if (s && (ms > SCOOP + RIPPLE || person.walking || fight.busy(person.id, now))) { scoops.delete(person.id); if (person.shows === 'pail') person.shows = null; }
+      if (s && (ms > SCOOP + RIPPLE || person.walking || fight.busy(person.id, now))) { scoops.delete(person.id); if (isPail(person.shows)) person.shows = null; }
       person.water = s && ms < OUT - 90 ? s.had : water.get(person.id) ?? 0;
       if (!s || !scoops.has(person.id)) continue;
       const { x, z } = person.shown, y = aboveYou(x, z), ax = x + Math.sin(s.way) * s.far, az = z + Math.cos(s.way) * s.far;
@@ -72,9 +74,9 @@ function live(game: Game): Scene {
         // One sweep that never stops, with both hands on the pail: down, through the water and up again. It points into the water and rights itself on the way out.
         const down = smooth(0, IN + 60, ms) * (1 - smooth(OUT - 60, SCOOP - 120, ms)), through = smooth(IN - 60, OUT + 60, ms), dip = smooth(60, IN, ms) * (1 - smooth(IN + 40, OUT + 20, ms)), ends = 1 - smooth(SCOOP - 200, SCOOP, ms), begins = smooth(0, 160, ms), wrap = Math.atan2(Math.sin(s.way - person.shown.facing), Math.cos(s.way - person.shown.facing)), step = Math.min(0.5, s.far - 0.6);
         const reach = (s.far - step) / 0.03 - 5 + 7 * through;
-        person.shows = 'pail';
+        person.shows = lilies.has(person.id) ? 'pail_lily' : 'pail';
         person.pose = { ...person.pose, turn: person.shown.facing + wrap * begins * ends, lean: 0.55 * down, drop: 3.6 * down, step: step * down, twist: 0, stride: 0, arms: undefined, both: { ahead: 12 + (reach - 12) * down, high: 14 - 11 * down, tip: 1.35 * dip, much: Math.min(smooth(0, 130, ms), ends) } };
-      } else if (person.shows === 'pail') person.shows = null;
+      } else if (isPail(person.shows)) person.shows = null;
       // One splash and one ring, where it comes out full.
       const t = (ms - OUT + 60) / SPLASH, r = (ms - OUT + 60) / RIPPLE, many = 16;
       if (t > 0 && t < 1) for (let i = 0; i < many; i++) { const a = i * 2.4, out = (0.1 + 0.26 * ((i * 0.618) % 1)) * (0.4 + t), up = 0.85 * (0.6 + 0.4 * ((i * 0.38) % 1)); falling.push(new THREE.Matrix4().makeTranslation(ax + Math.sin(a) * out, y + 4 * up * t * (1 - t), az + Math.cos(a) * out)); }
@@ -104,11 +106,12 @@ function live(game: Game): Scene {
     news(news) {
       if (isChoose(news)) return;
       if (isReap(news)) { cuts.set(news.who, { ...news, at: performance.now(), cut: false }); return; }
-      const { who, water: now, fills } = news as FarmingNews, person = game.people.get(who);
+      const { who, water: now, fills, lily } = news as FarmingNews, person = game.people.get(who);
+      if (lily) lilies.add(who); else lilies.delete(who);
       if (fills && person) scoops.set(who, { at: performance.now(), ...toWater(game, person.shown), had: water.get(who) ?? 0 });
       water.set(who, now);
     },
-    welcome() { lit.clear(); water.clear(); scoops.clear(); cuts.clear(); plants.welcome(); wets = new Map(); poured = new Map(); arrived = true; },
+    welcome() { lit.clear(); lilies.clear(); water.clear(); scoops.clear(); cuts.clear(); plants.welcome(); wets = new Map(); poured = new Map(); arrived = true; },
     frame(now) {
       const lists = new Map<string, THREE.Matrix4[]>([...soils.keys()].map(key => [key, []])), here: Growing<CropId>[] = [], falling: THREE.Matrix4[] = [], clock = Date.now(), still = new Map<number, number>(), covered: THREE.Matrix4[] = [], ids: number[] = [], golden: THREE.Matrix4[] = [], shining: THREE.Matrix4[] = [];
       for (const thing of game.land.things.values()) {

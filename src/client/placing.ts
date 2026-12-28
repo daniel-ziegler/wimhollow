@@ -9,6 +9,7 @@ import { emptyPlanterAt, fitSpot, goldenSpot, planterSpot, plotSpot, shadeSpot, 
 import { whyNotPlant } from '../rules/features/plants';
 import type { ItemId } from '../rules/items';
 import { FITS } from '../rules/planters';
+import type { Thing } from '../rules/things';
 import type { Spot } from '../rules/spots';
 import type { Game } from './game';
 
@@ -47,14 +48,27 @@ export const hasPlaceFor = ({ land, position, gear }: Game, item: ItemId): boole
   || [...land.things.values()].some(t => t.kind === 'planter' && (item === 'heirloom_seed' ? cropOf(t) !== null : FITS.includes(item) || cropOf(t) === null) && Math.hypot(t.x - position.x, t.z - position.z) < PLANTER_NEAR);
 
 const peopleIn = (game: Game) => [...game.people.values()].map(p => (p.id === game.you ? at(game) : p.shown));
+/** What goes onto a planter jumps over to one this near to where you point, in tiles. */
+const JUMPS = 1;
+type Find = (land: Game['land'], x: number, z: number) => Thing | null;
+function nearPlanter(game: Game, x: number, z: number, find: Find): Spot | null {
+  const me = at(game);
+  let best: Spot | null = null, reach = JUMPS;
+  for (const t of game.land.things.values()) {
+    const far = Math.hypot(t.x - x, t.z - z);
+    if (t.kind === 'planter' && far < reach && Math.hypot(t.x - me.x, t.z - me.z) < USE_REACH && find(game.land, t.x, t.z) === t) { best = t; reach = far; }
+  }
+  return best;
+}
+const jump = (game: Game, x: number, z: number, find: Find) => find(game.land, x, z) ?? nearPlanter(game, x, z, find);
 /** Where each item may go near a spot, by the same rules as on the server, or null. */
 const PLACES: { readonly [I in ItemId]?: (game: Game, x: number, z: number, last: Spot | null) => (Spot & { way?: number }) | null } = {
   canoe: ({ land }, x, z) => canoeSpot(land, x, z),
   gem_seed: ({ land, gear }, x, z) => { const planter = emptyPlanterAt(land, x, z, 'gem'); return planter ? { x: planter.x, z: planter.z } : gear || whyNotPlant(land, x, z) ? null : { x, z }; },
   ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, ({ land }: Game, x: number, z: number) => emptyPlanterAt(land, x, z, cropFrom(seed))])),
-  shade_cover: ({ land }, x, z) => shadeSpot(land, x, z),
-  heirloom_seed: ({ land }, x, z) => goldenSpot(land, x, z),
-  ...Object.fromEntries(FITS.map(item => [item, ({ land }: Game, x: number, z: number) => fitSpot(land, x, z, item)])),
+  shade_cover: (game, x, z) => jump(game, x, z, shadeSpot),
+  heirloom_seed: (game, x, z) => jump(game, x, z, goldenSpot),
+  ...Object.fromEntries(FITS.map(item => [item, (game: Game, x: number, z: number) => jump(game, x, z, (land, x, z) => fitSpot(land, x, z, item))])),
   workbench: (game, x, z, last) => benchSpot(game.land, peopleIn(game), x, z, 'workbench', last),
   cooking_fire: (game, x, z, last) => benchSpot(game.land, peopleIn(game), x, z, 'cooking_fire', last),
   lantern: (game, x, z, last) => benchSpot(game.land, peopleIn(game), x, z, 'lantern', last),

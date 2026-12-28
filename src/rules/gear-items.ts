@@ -145,7 +145,7 @@ export const GEAR_ITEMS = {
   /** In hand it builds like the wand does, see features/building.ts. */
   stone_wall: { name: 'Stone Wall', group: 'tools' },
   lantern: { name: 'Lantern', group: 'tools', use: 'Place' },
-  pail: { name: 'Pail', group: 'tools' },
+  pail: { name: 'Pail', group: 'tools' }, pail_lily: { name: 'Lily Pail', group: 'tools' },
   /** For the river, see features/canoe.ts. */
   canoe: { name: 'Canoe', group: 'tools', use: 'Place' },
   /** What Ondalo trades, see features/trader.ts. The backpack makes room in the bag for as long as someone has it (spacesIn in items.ts). */
@@ -259,6 +259,7 @@ export const GEAR_RECIPES = {
   branch: { makes: 'branch', needs: { birch_wood: 1 }, gives: 3 },
   planter: { makes: 'planter', needs: { branch: 4, stone: 2 } },
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
+  pail_lily: { makes: 'pail_lily', needs: { pail: 1, birch_wood: 3, amber: 3, beeswax: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
   shade_cover: { makes: 'shade_cover', needs: { branch: 3, reed: 2 } },
   reed_cloth: { makes: 'reed_cloth', needs: { reed: 3 } },

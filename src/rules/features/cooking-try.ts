@@ -10,7 +10,8 @@ import { alwaysBoost, writeBook } from './cooking';
 export function tryStation(adventure: Adventure, player: Player, step: number) {
   const x = Math.round(player.x), z = Math.round(player.z) - 3;
   for (let dx = -4; dx <= 4; dx++) for (let dz = -4; dz <= 4; dz++) adventure.clearGround(x + dx, z + dz);
-  for (const thing of [...adventure.things.values()]) if (thing.kind.startsWith('wild_') && Math.hypot(thing.x - x, thing.z - z) < 4.5) adventure.remove(thing);
+  // The recipe book would be right beside it here, and E would read that instead. The station brings one anyway.
+  for (const thing of [...adventure.things.values()]) if ((thing.kind.startsWith('wild_') || thing.kind === 'recipe_book') && Math.hypot(thing.x - x, thing.z - z) < 4.5) adventure.remove(thing);
   const front = beside({ x, z }, -0.3, 1.5);
   adventure.moveTo(player, front.x, front.z);
   adventure.add('cooking_fire', x, z, { step });

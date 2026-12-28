@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
 import { ROUND_MS } from '../daytime';
-import { bedOf, bestSickle, CROPS, CUT_TO, type Crop, cropFrom, type CropId, cropInfo, cropOf, fasterOf, grownAt, growsHere, grownIn, isCovered, isRipe, isWet, lovesShade, PAIL, PLANTER_SEEDS, RIPE, seedsIn, SICKLES, type SickleId, starlitChance, WATER, whyNotGrows, soilOf } from '../crops';
+import { bedOf, bestSickle, CROPS, CUT_TO, type Crop, cropFrom, type CropId, cropInfo, cropOf, fasterOf, grownAt, growsHere, grownIn, isCovered, isRipe, isWet, lovesShade, PAIL, pailOf, PAILS, PLANTER_SEEDS, RIPE, seedsIn, SICKLES, type SickleId, starlitChance, WATER, whyNotGrows, soilOf } from '../crops';
 import { isItemId, itemInfo, listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
 import { LUCKY } from '../mining';
@@ -23,7 +23,8 @@ import { hidden, keepOut } from './gathering';
 import { gainHarvestXp } from './levels';
 
 /** To everyone, because they see it in someone's hand: how many waterings are in whose pail, and whether they fill it right now. */
-export interface FarmingNews { who: number; water: number; fills?: true }
+/** lily: their pail is the Lily Pail. */
+export interface FarmingNews { who: number; water: number; fills?: true; lily?: true }
 /** To everyone: someone cut something with this sickle, at this spot. */
 export interface ReapNews { reaps: SickleId; who: number; x: number; z: number }
 export const isReap = (news: unknown): news is ReapNews => typeof (news as Partial<ReapNews>).reaps === 'string';
@@ -173,10 +174,11 @@ export function biteCrop(adventure: Adventure, planter: Thing) {
 // ---- water ----
 const pailNote = (adventure: Adventure, player: Player) => `farming:water:${adventure.key(player)}`;
 const waterOf = (adventure: Adventure, player: Player) => Number(adventure.recall(pailNote(adventure, player)) ?? 0);
-const tellWater = (adventure: Adventure, who: Player, to?: Player) => adventure.news('farming', { who: who.id, water: waterOf(adventure, who) } satisfies FarmingNews, to);
+const lily = (adventure: Adventure, who: Player) => pailOf(adventure.bag(who)) === 'pail_lily' && { lily: true as const };
+const tellWater = (adventure: Adventure, who: Player, to?: Player) => adventure.news('farming', { who: who.id, water: waterOf(adventure, who), ...lily(adventure, who) } satisfies FarmingNews, to);
 function setWater(adventure: Adventure, player: Player, water: number, fills = false) {
   adventure.remember(pailNote(adventure, player), water);
-  if (fills) adventure.news('farming', { who: player.id, water, fills } satisfies FarmingNews); else tellWater(adventure, player);
+  if (fills) adventure.news('farming', { who: player.id, water, fills, ...lily(adventure, player) } satisfies FarmingNews); else tellWater(adventure, player);
 }
 /** Whether water would help here: something still grows and the soil is dry. */
 export const isThirsty = (bed: readonly Thing[], now: number) => bed.some(p => cropOf(p) && !isRipe(p) && !isWet(p, now));
@@ -275,8 +277,9 @@ export const farming: Feature = {
     const near = (id: unknown) => { const t = typeof id === 'number' ? adventure.things.get(id) : undefined; return t?.kind === 'planter' && Math.hypot(t.x - player.x, t.z - player.z) <= USE_REACH + USE_SLACK ? t : null; };
     const empty = near(plant);
     if (empty && isItemId(seed)) sow(adventure, player, empty, seed);
-    if (!adventure.bag(player).pail) return;
-    if (fill === true && byWater(adventure.land, player)) setWater(adventure, player, PAIL.pours, true);
+    const pail = pailOf(adventure.bag(player));
+    if (!pail) return;
+    if (fill === true && byWater(adventure.land, player)) setWater(adventure, player, PAILS[pail], true);
     const planter = near(id);
     if (planter) pour(adventure, player, planter);
   },
