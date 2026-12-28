@@ -1,0 +1,20 @@
+// How a finale looks, the bigger last blow that a Spinning Top adds (rules/features/finale.ts): a jump with a whole turn of the body, on the way the last blow went, and then the weapon's own last move out of it, at its own speed.
+// It is laid over whatever pose a weapon has by then, so no weapon has a finale of its own.
+import { FINALE } from '../../../rules/features/finale';
+import { knobsFor, tuned } from '../../tune';
+
+export const WHIRL = tuned('spinning_top', 'Finale: how it looks', { high: 0.42, lead: 0.5, trails: 0.75, glow: 0.8, ring: 1.35, shake: 0.16 }, {
+  high: ['How high they jump', 0, 1.5], lead: ['How far the chest goes ahead', 0, 1.5], trails: ['How far the weapon hangs back', 0, 2], glow: ['Glow of the weapon', 0, 1], ring: ['Size of the ring where it lands', 0, 4], shake: ['Shake of the picture', 0, 0.6],
+});
+knobsFor('spinning_top', 'Finale: what it does', FINALE, {
+  power: ['Extra damage of each one', 0, 2], whirl: ['Length of the whirl, in ms', 0, 700], rest: ['Pause after it, in ms', 0, 500], reach: ['Reach', 1, 2], push: ['Push', 0, 4], stop: ['Slowdown on the hit', 0, 4],
+});
+
+const TURN = Math.PI * 2;
+export interface Whirled { /** Of the whole body, in radians. */ spin: number; hop: number; /** The chest goes ahead of the hips, and the weapon comes last. */ twist: number; yaw: number; glow: number }
+/** q: from 0 to 1 through the whirl. way: 1 or -1, the side that the last blow went to. */
+export function whirled(q: number, way: number): Whirled {
+  // It gathers slowly and still turns when the blow takes over, so that nothing stops in between.
+  const turned = 0.45 * q * q * (3 - 2 * q) + 0.55 * q ** 1.9, much = Math.sin(Math.PI * q);
+  return { spin: way * TURN * turned, hop: WHIRL.high * Math.sin(Math.PI * Math.min(1, q * 1.04)) ** 1.2, twist: way * WHIRL.lead * much, yaw: -way * WHIRL.trails * much, glow: WHIRL.glow * q };
+}

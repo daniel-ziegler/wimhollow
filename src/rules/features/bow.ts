@@ -3,7 +3,7 @@
 import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import { buildOf, type Element, type SlotBuild } from './build';
-import { CASTS, enemiesNear, foesIn, impsIn, isDown, moveIn, STRUCK, SWUNG, WEAPONS, weaponOf, zap, type Foe } from './combat';
+import { CASTS, enemiesNear, foesIn, grandOf, impsIn, isDown, moveIn, STRUCK, SWUNG, WEAPONS, weaponOf, zap, type Foe } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
@@ -64,10 +64,10 @@ const LAST = WEAPONS.willow_bow.moves.length - 1;
 export const shootHeavy = (adventure: Adventure, player: Player, dir: number, { damage, push, reach, element }: { damage: number; push: number; reach: number; element: Element | null }) =>
   loose(adventure, player, [dir], { damage, again: 1, reach, move: LAST, kind: 'ray', element, through: 99, push });
 CASTS.willow_bow = CASTS.ramhorn_bow = (adventure, player, _at, quick, dir, move) => {
-  const state = stateOf(adventure), name = weaponOf(wornBy(adventure, player)), { contact } = moveIn(name, move);
+  const state = stateOf(adventure), name = weaponOf(wornBy(adventure, player)), grand = grandOf(adventure, player), { contact } = moveIn(name, move, grand.finale);
   // It is loosed also when someone dashes meanwhile. Only a fall ends it.
   state.later.push({ at: adventure.now + contact / quick, by: player, run: (aimed = dir) => {
-    const dir = aimed, { weapon } = buildOf(adventure, player).slots, power = might(adventure, player, weapon), { damage, reach: own = WEAPONS[name].reach } = moveIn(name, move), reach = own * (weapon?.bigger ?? 1), element = weapon?.element ?? null;
+    const dir = aimed, { weapon } = buildOf(adventure, player).slots, power = might(adventure, player, weapon) * grand.power, { damage, reach: own = WEAPONS[name].reach } = moveIn(name, move), reach = own * (weapon?.bigger ?? 1) * grand.reach, element = weapon?.element ?? null;
     if (weaponOf(wornBy(adventure, player)) !== name) return;
     if (name === 'ramhorn_bow' && move) {
       if (move === LAST) loose(adventure, player, [dir], { damage: damage * power, again: 1, reach, move, kind: 'ray', element, through: 99 });

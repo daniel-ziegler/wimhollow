@@ -5,7 +5,7 @@ import type { Adventure } from '../adventure';
 import { far as gap, round } from '../numbers';
 import type { Player } from '../world';
 import { buildOf } from './build';
-import { CASTS, enemiesNear, healthOf, isDown, moveIn, STRUCK, weaponOf, zap, type Foe } from './combat';
+import { CASTS, enemiesNear, grandOf, healthOf, isDown, moveIn, STRUCK, weaponOf, zap, type Foe } from './combat';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { balmOnHit, CAST, glow, heal, HEALED, mendsWith, neediest, LIGHT_GOES, WAVES_OF_LIGHT } from './healing';
@@ -28,8 +28,8 @@ function ahead(adventure: Adventure, player: Player, reach: number): number {
   return to && gap(to, player) > 0.05 ? Math.atan2(to.x - player.x, to.z - player.z) : player.facing;
 }
 CASTS.cloud_staff = (adventure, player, at, quick, _dir, move) => {
-  const { bigger: big = 1, element = null } = buildOf(adventure, player).slots.weapon ?? {}, power = might(adventure, player), later = (ms: number, run: () => void) => waitingIn(adventure).push({ by: player, at: adventure.now + ms / quick, run });
-  later(moveIn('cloud_staff', move).contact, () => {
+  const { bigger = 1, element = null } = buildOf(adventure, player).slots.weapon ?? {}, grand = grandOf(adventure, player), big = bigger * grand.reach, power = might(adventure, player) * grand.power, later = (ms: number, run: () => void) => waitingIn(adventure).push({ by: player, at: adventure.now + ms / quick, run });
+  later(moveIn('cloud_staff', move, grand.finale).contact, () => {
     const { x, z } = player, own = WAVES_OF_LIGHT[move]!, far = own.reach * big, dir = at && gap(at, player) > 0.2 ? Math.atan2(at.x - x, at.z - z) : ahead(adventure, player, far);
     lightsIn(adventure).push({ by: player, x, z, dir, at: 0, far, big, nth: move, heals: own.heals * power, damage: own.damage * power, met: new Set([player]) });
     tellTier(adventure, { t: 'wave', by: player.id, x: round(x), z: round(z), dir: round(dir), far: round(far), big: round(big), element, nth: move });
