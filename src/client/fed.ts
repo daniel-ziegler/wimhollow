@@ -1,6 +1,6 @@
 // What food does for you and for everyone around right now, as the rules last told this browser. The icons by your health, the lights in the world and eating itself look here.
 import type { FoodNews } from '../rules/features/food';
-import { afterEating, buffsNow, canEat, type BuffId, type Buffs, type Eaten, type FoodId } from '../rules/food';
+import { afterEating, buffsNow, canEat, type Buffs, type Eaten, type FoodId } from '../rules/food';
 import type { Game } from './game';
 
 /** Times are by this page's clock. */
@@ -24,8 +24,8 @@ export function keepSure(game: Game) {
   if (is !== sure.has(game.position)) { sure.clear(); if (is) sure.add(game.position); }
 }
 export const wouldEat = (game: Game, food: FoodId): boolean => { const now = performance.now(), { eaten, healing } = fedOf(game); return canEat(eaten, healing && healing.until > now ? healing.food : null, food, now); };
-/** Which of their buffs would go if you ate this. */
-export function wouldLose(game: Game, food: FoodId): BuffId[] {
-  const now = performance.now(), { eaten } = fedOf(game), after = afterEating(eaten, food, now);
-  return after ? (Object.keys(buffsNow(eaten, now)) as BuffId[]).filter(id => buffsNow(after, now)[id] === undefined) : [];
+/** Which foods would make room if you ate this. */
+export function wouldLose(game: Game, food: FoodId): FoodId[] {
+  const { eaten } = fedOf(game), after = afterEating(eaten, food, performance.now());
+  return after ? eaten.filter(e => e.until > performance.now() && !after.some(a => a.food === e.food)).map(e => e.food) : [];
 }

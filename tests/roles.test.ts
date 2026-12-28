@@ -358,6 +358,17 @@ describe('food', () => {
     expect(fedOf(ada)).toEqual({});
   });
 
+  it('counts a dish once however much it does, and lets a weaker buff take over when the stronger ends', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'stuffed_squash', 'roasted_squash', 'lantern_soup', 'dewberry'), eat = (food: string) => { m.ask(ada, 'food', { eat: food }); m.run(60_000); }, hearts = () => fedOf(ada).hearts;
+    eat('roasted_squash'); const strong = hearts();
+    eat('stuffed_squash'); eat('lantern_soup');
+    expect(Object.keys(fedOf(ada)).sort()).toEqual(['glows', 'hearts', 'luck', 'mends']);
+    expect(hearts()).toBe(strong);
+    m.run(3.5 * 60_000);
+    expect(hearts()).toBeLessThan(strong!);
+    expect(fedOf(ada).luck).toBeGreaterThan(0);
+  });
+
   it('lets a moon truffle keep someone on their feet once', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'moon_truffle');
     m.ask(ada, 'food', { eat: 'moon_truffle' }); m.run(100);

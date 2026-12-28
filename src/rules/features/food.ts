@@ -113,8 +113,9 @@ export const food: Feature = {
   ask(adventure, player, { eat: item, found }) {
     if (isFood(item)) eat(adventure, player, item);
     else if (found === true) {
-      const fed = fedIn(adventure, player), leads = fedOf(player).leads ?? 0;
-      if (leads > 1) change(adventure, player, fed.eaten.map(e => (e.does.leads ? { ...e, does: { ...e.does, leads: leads - 1 } } : e))); else if (leads) useUp(adventure, player, 'leads'); else return;
+      const fed = fedIn(adventure, player), { leads } = fedOf(player);
+      if (!leads) return;
+      if (leads > 1) change(adventure, player, fed.eaten.map(e => (e.does.leads ? { ...e, does: { ...e.does, leads: Math.min(e.does.leads, leads - 1) } } : e))); else useUp(adventure, player, 'leads');
       work(adventure, player); tell(adventure, player);
     }
   },
