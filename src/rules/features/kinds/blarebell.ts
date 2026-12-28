@@ -11,7 +11,8 @@ export const BLARE: Horn & Required<Pick<Horn, 'hits' | 'parry'>> = {
 export const BLARES = { hp: 130 };
 const TAU = Math.PI * 2, apart = (a: number) => Math.abs(((a + Math.PI) % TAU + TAU) % TAU - Math.PI);
 export const BLAREBELL = Object.defineProperties({
-  ...OOMPAW, think: blower(BLARE), one: 'Blarebell', many: 'Blarebells', some: 'A Blarebell',
+  // takes: so that a weapon with an element can stuff it too, see feelsAll in lighter.ts.
+  ...OOMPAW, takes: (_imp, _angle, { damage }) => damage, think: blower(BLARE), one: 'Blarebell', many: 'Blarebells', some: 'A Blarebell',
   // memory.open: the flower is wide open. From the front only.
   struck: (imp, angle, was, hit, gear, full) => (was === 'wind' && imp.memory.open && apart(angle + Math.PI - imp.facing) < 1.05 ? 'plug' : OOMPAW.struck!(imp, angle, was, hit, gear, full)),
 } satisfies typeof OOMPAW, {

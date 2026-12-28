@@ -3,6 +3,7 @@
 import type { ImpKind } from '../../../rules/features/kinds';
 import { BLARE, BLARES } from '../../../rules/features/kinds/blarebell';
 import { GLUE, GLUES } from '../../../rules/features/kinds/gluehive';
+import { IMPS, STACK, STILTS, TOPS } from '../../../rules/features/kinds/lighter';
 import { PEAK, PEAKS } from '../../../rules/features/kinds/grumpeak';
 import { REMADE, remadeAnew, useRemade } from '../../../rules/features/kinds/remade';
 import { LURK } from '../../../rules/features/kinds/thistlurk';
@@ -19,7 +20,7 @@ const S = 0.001, lurk = (at: Numbers<typeof LURK>, name: string, min: number, ma
 const { bite, leap } = WOOL, wool = <T extends object>(of: T, at: Numbers<T> & (string | number), name: string, min: number, max: number, step: number, parts = 1, id?: string) => slider('fleecer', 'Woolgather', of, at, name, min, max, step, parts, id);
 /** The same for the others: which kind, what its part of the list is called, and an id of its own where two numbers share a name. */
 const of = (kind: ImpKind, part: string) => <T extends object>(from: T, at: Numbers<T> & (string | number), id: string, name: string, min: number, max: number, step: number, parts = 1) => slider(kind, part, from, at, name, min, max, step, parts, id);
-const peak = of('moletain', 'Grumpeak'), blare = of('oompaw', 'Blarebell'), glue = of('hive', 'Grumblehive');
+const peak = of('moletain', 'Grumpeak'), blare = of('oompaw', 'Blarebell'), glue = of('hive', 'Grumblehive'), imp = of('imp', 'Thistle imp'), stack = of('totter', 'Totterstack'), top = of('whirl', 'Whirligill'), stilts = of('bellstilt', 'Bellstilt');
 const KNOBS: readonly Slider[] = [
   slider('all', 'All new versions', REMADE, 'most', 'How many attack one person at once', 1, 8, 1),
   lurk('hp', 'Health', 5, 100, 1), lurk('damage', 'Damage', 0, 60, 1), lurk('speed', 'Speed in the open', 1, 7, 0.1), lurk('creep', 'Speed while it creeps', 1, 8, 0.1),
@@ -39,10 +40,14 @@ const KNOBS: readonly Slider[] = [
   blare(BLARE, 'parry', 'parry', 'How long a blow can stuff it, in seconds', 0, 0.9, 0.05, S), blare(BLARE.plug, 'lies', 'lies', 'Lies there when stuffed, in seconds', 0.5, 6, 0.1, S), blare(BLARE.blast, 'again', 'again', 'Pause before the next blast, in seconds', 0, 5, 0.1, S), blare(BLARE.toot, 'again', 'toot', 'Burst of air: at the soonest every, in seconds', 1, 15, 0.5, S),
   glue(GLUES, 'hp', 'hp', 'Health', 10, 150, 1), glue(GLUE.volley, 'many', 'many', 'Throws in a row', 1, 6, 1), glue(GLUE.volley, 'apart', 'apart', 'Time between them, in seconds', 0.15, 1.2, 0.05, S), glue(GLUE.volley, 'ahead', 'ahead', 'How far ahead of you it aims (1: where you will be)', 0, 2, 0.1), glue(GLUE.volley, 'damage', 'damage', 'Damage of a throw', 0, 40, 1),
   glue(GLUE, 'every', 'every', 'From one row of throws to the next, in seconds', 1, 10, 0.2, S), glue(GLUE, 'swells', 'swells', 'Swells up for, in seconds', 0.4, 3, 0.1, S), glue(GLUE.bursts, 'reach', 'reach', 'How far its honey glues its friends, in tiles', 0, 7, 0.1), glue(GLUE.bursts, 'glued', 'glued', 'They are glued for, in seconds', 0, 6, 0.1, S), glue(GLUE.bursts, 'dazed', 'dazed', 'Sits there after it burst, in seconds', 0.3, 5, 0.1, S),
+  imp(IMPS, 'hp', 'hp', 'Health', 5, 100, 1), imp(IMPS, 'damage', 'damage', 'Damage', 0, 60, 1), imp(IMPS, 'stuck', 'stuck', 'Thistle stuck after a miss, in seconds', 0.3, 4, 0.1, S),
+  stack(STACK, 'damage', 'damage', 'Damage of a slam (1: as today)', 0, 2, 0.05), stack(STACK, 'late', 'late', 'How often the second slam comes late (1: always)', 0, 1, 0.1), stack(STACK, 'waits', 'waits', 'How late, in seconds', 0.5, 2, 0.05, S), stack(STACK, 'tired', 'tired', 'Lies there after two slams, in seconds', 0.3, 4, 0.1, S),
+  top(TOPS, 'hp', 'hp', 'Health (the Hollow makes it more)', 5, 80, 1), top(TOPS, 'damage', 'damage', 'Damage (the Hollow makes it more)', 0, 50, 1), top(TOPS, 'batted', 'batted', 'What it does to enemies when batted', 0, 80, 1),
+  stilts(STILTS, 'hp', 'hp', 'Health (the Hollow makes it more)', 10, 120, 1), stilts(STILTS, 'again', 'again', 'From one cloud to the next, in seconds', 2, 15, 0.5, S), stilts(STILTS, 'petal', 'petal', 'Damage of a petal in all', 0, 60, 1), stilts(STILTS, 'hits', 'hits', 'Hits in a row that fell it', 1, 10, 1), stilts(STILTS, 'lies', 'lies', 'Lies there, in seconds', 0.5, 6, 0.1, S), stilts(STILTS, 'safe', 'safe', 'No hit stops it after that for, in seconds', 0, 10, 0.5, S),
 ];
 
 /** Those that have a new version. */
-export const REMADE_KINDS: readonly ImpKind[] = ['moletain', 'oompaw', 'hive', 'cub', 'fleecer'];
+export const REMADE_KINDS: readonly ImpKind[] = ['imp', 'totter', 'whirl', 'bellstilt', 'moletain', 'oompaw', 'hive', 'cub', 'fleecer'];
 export const remadeMoved = () => KNOBS.filter(isMoved);
 export const remadeWords = () => (REMADE.on ? ['New versions of the enemies are on', ...inWords('', KNOBS)] : []);
 /** "on,cub.creep.5", for the address. */

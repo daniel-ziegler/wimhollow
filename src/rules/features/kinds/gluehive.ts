@@ -11,6 +11,8 @@ export const GLUE: Hive & Required<Pick<Hive, 'every' | 'volley' | 'bursts'>> = 
 export const GLUES = { hp: 48 };
 export const GLUEHIVE = Object.defineProperties({
   ...HIVE, think: thrower(GLUE),
+  // So that a weapon with an element can burst it too, see feelsAll in lighter.ts.
+  takes: (_imp, _angle, { damage }) => damage,
   struck: (imp, _angle, was, hit) => {
     if (was === 'swell' && isHeavy(hit)) { imp.memory.burst = 1; return 'dizzy'; }
     return was === 'swell' || was === 'scoot' || was === 'dizzy' ? true : null;
