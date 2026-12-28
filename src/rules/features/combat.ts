@@ -283,6 +283,8 @@ export interface Foe { /** Not an enemy but something in the way, such as a thre
 export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number; /** By the tip of a spear. */ tip?: boolean; /** It sent out a ring of its own already. */ rang?: true }
 /** Called for each of them, after it did its damage, in worlds with gear. Elements and anything else that comes on top of a blow add themselves here. */
 export const STRUCK: ((adventure: Adventure, struck: Struck) => void)[] = [];
+/** What changes how much a hit of an enemy hurts, after armor. Each gets what is left of the damage and returns what is left then. */
+export const HURTS: ((adventure: Adventure, player: Player, damage: number) => number)[] = [];
 /** What can stop a whole blow of an enemy without a shield. Whoever says true has used it up. */
 export const WARDS: ((adventure: Adventure, player: Player) => boolean)[] = [];
 /** Whoever has thrown their weapon, and can't swing until it is back. */
@@ -466,6 +468,7 @@ class Fight {
     damage = this.sheltered(player, damage);
     // Armor and thorns are only for hits. What drains health, such as poison, goes past them.
     if (adventure.gear) damage = round(damage * (1 + buildOf(adventure, player).pricks) * (1 - lessBy(givenBy(wornBy(adventure, player)).armor + (fedOf(player).armor ?? 0))));
+    if (adventure.gear && foe !== undefined) for (const less of HURTS) damage = less(adventure, player, damage);
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
     if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
     else if (!fedOf(player).steady) {

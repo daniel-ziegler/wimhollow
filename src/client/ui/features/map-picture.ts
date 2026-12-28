@@ -1,18 +1,18 @@
 // The picture of the whole land for the map: flat colors, drawn once. Only the parts that you have seen are copied to the picture that shows.
 import { AREAS, GRANDS, type AreaId } from '../../../rules/areas-map';
-import { middleOfSquare, PAST, SQUARE } from '../../../rules/features/map';
+import { middleOfSquare, pastOf, SQUARE } from '../../../rules/features/map';
 import { noise } from '../../../rules/forest';
 import { INLAND, type Coast } from '../../../rules/coast';
 import type { SceneryKind, Tile, WorldMap } from '../../../rules/map';
 import { MIST, mistAt } from '../../../rules/features/mist';
-import { isBeyond, onMountain, roomIn } from '../../../rules/mountain';
+import { mountainOf, onMountain } from '../../../rules/mountain';
 import { fromMarket, marketOf, type MarketShape } from '../../../rules/market';
-import { MOUNTAIN_PATH } from '../../../rules/mountain-path';
+import { mountainPath } from '../../../rules/mountain-path';
 import { waterIn } from '../../view/mountain/areas';
 import { highIn, snowIn } from '../../view/mountain/ground';
 
-/** Points for each tile. Fewer look blurred once the map is zoomed in. */
-export const FINE = 5;
+/** Points for each tile. Fewer look blurred once the map is zoomed in, and with more the largest land would not fit into the memory of a phone. */
+const fineOf = (map: WorldMap) => (map.mountain === 'climb' ? 4 : 5);
 const COLORS = {
   grass: '#4c9854', hollow: '#7656a6', path: '#debc8a', shore: '#e2f6e8', water: '#3e9c9c', mist: '#b4c6de', sea: ['#7fc6b6', '#3f9ea2', '#2a7f95', '#1f6884'], sand: '#efd9a8',
   cloud: '#dfe6f0', cliff: '#7f8bab', cliffs: '#3f8250', meadow: '#5cab74', snow: '#ffffff',
@@ -42,12 +42,12 @@ function spots(pen: CanvasRenderingContext2D, color: string, all: readonly (read
 }
 
 /** Snow, meadows, cliffs and the clouds below, from what the mountain's ground is like. */
-function paintMountain(pen: CanvasRenderingContext2D, size: number) {
-  const fine = 0.5;
-  for (let z = -PAST; z < 40; z += fine) for (let x = -PAST; x < size; x += fine) {
-    if (!isBeyond(x, z)) continue;
+function paintMountain(pen: CanvasRenderingContext2D, map: WorldMap) {
+  const fine = 0.5, { size } = map, shape = mountainOf(map), PAST = pastOf(map.mountain);
+  for (let z = -PAST; z < 120; z += fine) for (let x = -PAST; x < size; x += fine) {
+    if (!shape.isBeyond(x, z)) continue;
     const { u, v } = onMountain(x, z), high = highIn(u, v);
-    pen.fillStyle = COLORS[high < -1.5 ? 'cloud' : roomIn(u, v) <= 0 ? (waterIn(u, v) ? 'water' : 'cliff') : snowIn(u, v) ? 'snow' : 'meadow'];
+    pen.fillStyle = COLORS[high < -1.5 ? 'cloud' : shape.roomIn(u, v) <= 0 ? (waterIn(map, u, v) ? 'water' : 'cliff') : snowIn(u, v) ? 'snow' : 'meadow'];
     pen.fillRect(x, z, fine * 1.5, fine * 1.5);
   }
 }
@@ -60,7 +60,7 @@ function paintMarket(pen: CanvasRenderingContext2D, shape: MarketShape) {
 
 /** The sea around an island, deeper further out, with its beaches, and the mist where the mountain begins. */
 function paintSea(pen: CanvasRenderingContext2D, map: WorldMap, coast: Coast) {
-  const { size } = map, fine = 1 / FINE, depths = [0.8, 3, 7], more = fine * 0.4;
+  const { size } = map, FINE = fineOf(map), fine = 1 / FINE, depths = [0.8, 3, 7], more = fine * 0.4;
   for (let tz = 0; tz < size; tz++) for (let tx = 0; tx < size; tx++) {
     // Most tiles are all land or all deep sea, and only those near the edge are looked at point by point.
     const middle = coast.land(tx + 0.5, tz + 0.5);
@@ -95,11 +95,21 @@ function paintMist(pen: CanvasRenderingContext2D, map: WorldMap) {
   }
 }
 
+/** The land that goes on past the first edges of the map, and the clouds that its coast falls off into there. */
+function paintApron(pen: CanvasRenderingContext2D, map: WorldMap) {
+  const coast = map.wild!.coast!, fine = 0.5;
+  for (let z = -100; z < 80; z += fine) for (let x = -100; x < 190; x += fine) {
+    const land = coast.land(x, z), past = x < 0 || z < 0;
+    if (land > 0 ? !past : !past && coast.misty(x, z) < 0.55) continue;
+    pen.fillStyle = land > 0 ? COLORS.grass : coast.misty(x, z) < 0.55 ? COLORS.sea[3] : COLORS.cloud; pen.fillRect(x, z, fine * 1.4, fine * 1.4);
+  }
+}
+
 /** On land with the mountain the picture begins this many tiles before the land. */
-const before = (map: WorldMap) => (map.mountain ? PAST : 0);
+const before = (map: WorldMap) => (map.mountain ? pastOf(map.mountain) : 0);
 
 function paint(map: WorldMap, pathed: boolean): HTMLCanvasElement {
-  const { size, wild } = map, picture = canvas((size + before(map)) * FINE), pen = picture.getContext('2d')!;
+  const { size, wild } = map, FINE = fineOf(map), picture = canvas((size + before(map)) * FINE), pen = picture.getContext('2d')!;
   pen.scale(FINE, FINE);
   pen.translate(before(map), before(map));
   pen.fillStyle = COLORS.grass;
@@ -117,11 +127,11 @@ function paint(map: WorldMap, pathed: boolean): HTMLCanvasElement {
   }
   const tiles = (wanted: readonly Tile[], radius: number) => map.tiles.flatMap((tile, i) => (wanted.includes(tile) && !(tile === 'water' && wild?.coast && wild.coast.land(i % size + 0.5, Math.floor(i / size) + 0.5) < 1.6) ? [[i % size + 0.5, Math.floor(i / size) + 0.5, radius] as const] : []));
   spots(pen, COLORS.path, tiles(['path', 'bridge'], 0.95));
-  if (pathed) spots(pen, COLORS.path, MOUNTAIN_PATH.map(([x, z]) => [x, z, 1.15]));
+  if (pathed) spots(pen, COLORS.path, mountainPath(map).map(([x, z]) => [x, z, 1.15]));
   spots(pen, COLORS.shore, tiles(['water'], 1.3));
   spots(pen, COLORS.water, tiles(['water'], 0.8));
   // An area that reaches past the land's own tiles, beside the sea.
-  if (wild?.coast && map.mountain) { pen.clearRect(-PAST, -PAST, PAST + size, PAST); pen.clearRect(-PAST, 0, PAST, size); }
+  if (wild?.coast && map.mountain) { const PAST = pastOf(map.mountain); pen.clearRect(-PAST, -PAST, PAST + size, PAST); pen.clearRect(-PAST, 0, PAST, size); }
   if (wild?.coast) paintSea(pen, map, wild.coast);
   if (map.market) paintMarket(pen, map.market);
   // The light comes from the left of the screen, which is this way on the land.
@@ -131,8 +141,8 @@ function paint(map: WorldMap, pathed: boolean): HTMLCanvasElement {
     const { area, foot, room } = GRANDS[s.look!]!, of = TOPS_OF[area];
     if (foot > 0 && of) spots(pen, of[s.look! % of.length]!, [[s.x, s.z, Math.max(0.9, foot > 1 ? foot : room * 0.7)]]);
   }
-  if (wild?.coast) paintMist(pen, map); else if (wild) { pen.strokeStyle = COLORS.mist; pen.lineWidth = MIST.begins; pen.strokeRect(0, 0, size, size); }
-  if (map.mountain) paintMountain(pen, size);
+  if (wild?.apron) paintApron(pen, map); else if (wild?.coast) paintMist(pen, map); else if (wild) { pen.strokeStyle = COLORS.mist; pen.lineWidth = MIST.begins; pen.strokeRect(0, 0, size, size); }
+  if (map.mountain) paintMountain(pen, map);
   return picture;
 }
 
@@ -141,16 +151,19 @@ export class MapPicture {
   readonly shown: HTMLCanvasElement;
   /** In tiles: where it begins, along both sides. */
   readonly start: number;
+  /** Points for each tile. */
+  readonly fine: number;
   private readonly whole: HTMLCanvasElement;
 
   constructor(readonly map: WorldMap, /** With the path to the mountain. */ readonly pathed = false) {
-    this.whole = paint(map, pathed); this.start = -before(map);
+    this.fine = fineOf(map); this.whole = paint(map, pathed); this.start = -before(map);
     this.shown = canvas(this.whole.width);
   }
 
   /** Copies more of it, in round pieces that overlap, so that the edge of what you know looks like a cloud. */
   reveal(squares: readonly number[]) {
     if (!squares.length) return;
+    const FINE = this.fine;
     const pen = this.shown.getContext('2d')!;
     pen.save();
     pen.beginPath();

@@ -73,7 +73,7 @@ type Home = { readonly x: number; readonly z: number; readonly inHollow: boolean
 /** The danger of a home of this world. way: how far it is from the start. */
 export function dangerOf(adventure: Adventure, home: Home, way: number) {
   // Where areas have levels, those count and not the distance: level 1 is as easy as the start, and level 7 as hard as it gets.
-  const level = home.onMountain ? null : levelThere(adventure.land, home.x, home.z);
+  const level = home.onMountain && adventure.land.map.mountain !== 'climb' ? null : levelThere(adventure.land, home.x, home.z);
   if (level !== null) return dangerAt(SPREAD.near + (SPREAD.far - SPREAD.near) * (level - 1) / 6, lateIn(adventure));
   return dangerAt(way + (home.onMountain ? HARDER.mountain : home.inHollow ? HARDER.hollow : 0), lateIn(adventure));
 }

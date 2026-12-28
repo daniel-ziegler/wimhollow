@@ -1,5 +1,6 @@
 // Everything that a patchwork gives right now, for whoever shows it: each piece of gear with its numbers, what adds up, the chains and the tags.
 // Every `from` is a place in board.pieces, so that a page can light up where something comes from.
+import { tagsShown } from '../tags-shown';
 import { buildFrom } from '../../rules/features/build';
 import { TWICE } from '../../rules/features/elements';
 import { KEEN } from '../../rules/features/keen';
@@ -12,7 +13,6 @@ import { chainsOn, type Chain } from './chain-text';
 import { linesOf, STATS, toneOf, upper, type Effect } from './effect';
 import { bothOf, isWait, patchEffects } from './effects';
 import { percent } from './stats';
-import { tagsShown } from '../tags-shown';
 import { bonusLines, bonusText, TAG_NAMES } from './tags';
 
 /** from: which patch, or null for the bonus of a tag. */

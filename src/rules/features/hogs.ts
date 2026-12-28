@@ -7,6 +7,7 @@ import { ROUND_MS } from '../daytime';
 import type { ItemId } from '../items';
 import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
+import { CLIMB_HOGS } from '../climb';
 import { fromMountain } from '../mountain';
 import { placeOf } from './area-mix';
 import { areDensPlanned, densOf, isDown } from './combat';
@@ -42,9 +43,11 @@ export const HOG = {
 export const HOG_STATES = ['walk', 'sniff', 'greet', 'curl', 'pet', 'treat'] as const;
 export type HogState = (typeof HOG_STATES)[number];
 /** What it takes as a treat. */
-export const TREATS = ['unicorn_carrot'] as const satisfies readonly ItemId[];
+export const TREATS = ['unicorn_carrot', 'hog_biscuits', 'shining_hog_biscuits'] as const satisfies readonly ItemId[];
 export const isTreat = (item: unknown): item is (typeof TREATS)[number] => TREATS.includes(item as never);
-/** What it digs up: how often each comes. The rest are seeds of any crop that grows in a plain planter. Every number is a first guess. */
+/** For a biscuit it always digs up one of these, and two for a boosted one. */
+const TREASURES = ['moon_truffle', 'rose_truffle', 'golden_acorn'] as const satisfies readonly ItemId[];
+/** What it digs up for a carrot: how often each comes. The rest are seeds of any crop that grows in a plain planter. Every number is a first guess. */
 const FINDS = { truffle: 0.15, gems: 0.2 } as const;
 const SEEDS: readonly ItemId[] = CROP_IDS.filter(id => id !== 'gem' && !cropInfo(id).only).map(id => cropInfo(id).seed);
 /** What the browser hears. `at` and `since` are times on the server's clock. `by`: who pets it. `full`: 1 while it wants no treat. */
@@ -60,6 +63,8 @@ export interface Hog {
   shyUntil: number;
   /** Who pets it, until when, and where they stood as they began. It goes to the first of them. */
   readonly pets: Map<number, { until: number; x: number; z: number }>;
+  /** The last treat it took. */
+  treat?: ItemId;
   /** It wants no treat before this. */
   fullUntil: number;
   /** Whom it trusts, until when. */
@@ -117,13 +122,14 @@ class Hogs {
     if (!hog || hog.state === 'treat' || now < hog.fullUntil || far(hog, player) > HOG.reach + USE_SLACK || isDown(adventure, player) || !adventure.take(player, { [treat]: 1 })) return;
     hog.pets.clear();
     hog.trusts.set(player.id, now + HOG.trust);
-    hog.fullUntil = now + HOG.full;
+    hog.fullUntil = now + HOG.full; hog.treat = treat;
     this.set(hog, 'treat', HOG.munch + HOG.dig);
   }
   /** What it dug up lies in front of it, for whoever comes first. */
   private unearth(hog: Hog) {
     const { adventure } = this, roll = adventure.random(), ahead = { x: hog.x + Math.sin(hog.facing) * HOG.finds, z: hog.z + Math.cos(hog.facing) * HOG.finds }, { x, z } = adventure.land.isFree(ahead.x, ahead.z) ? ahead : hog;
-    if (roll < FINDS.truffle) drop(adventure, x, z, 'moon_truffle', 1);
+    if (hog.treat && hog.treat !== 'unicorn_carrot') drop(adventure, x, z, TREASURES[Math.floor(roll * TREASURES.length)]!, hog.treat === 'hog_biscuits' ? 1 : 2);
+    else if (roll < FINDS.truffle) drop(adventure, x, z, 'moon_truffle', 1);
     else if (roll < FINDS.truffle + FINDS.gems) drop(adventure, x, z, 'gem_seed', 2);
     else drop(adventure, x, z, SEEDS[Math.floor(adventure.random() * SEEDS.length)]!, 1);
   }
@@ -143,7 +149,7 @@ class Hogs {
     for (let apart: number = HOG.widest; homes.length < HOG.others && apart >= HOG.between; apart -= 10) homes = dens.quiet(HOG.others, HOG.fromStart, apart, HOG.peace);
     if (adventure.land.map.places) homes = [
       ...homes.slice(0, 1), ...dens.quiet(2, HOG.fromStart, HOG.between, HOG.peace, at => placeOf(adventure.land, at) === 'brook'),
-      ...SPRINGS.map(([u, v]) => fromMountain(u, v)).filter(at => this.may(at)),
+      ...(adventure.land.map.mountain === 'climb' ? CLIMB_HOGS : SPRINGS.map(([u, v]) => fromMountain(u, v))).filter(at => this.may(at)),
     ];
     for (const home of homes) this.begin(home, adventure.random() * Math.PI * 2);
   }
