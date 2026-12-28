@@ -29,17 +29,20 @@ export const MANTIS = {
   sew: { aims: 0.45, lands: 0.85, second: 0.7, lasts: 2.15, from: 1.4, long: 11, wide: 0.7, every: 0.8, speed: 19, spread: 0.42 },
   /** She ties two people together, or one to a button. Whoever is hurt shares `shares` of it with the other. It lets nobody go further than `long`
    * from the other end, and pulls in whoever is, at `reels` tiles a second. */
-  tie: { throws: 0.7, lasts: 1.2, holds: 11, shares: 0.5, long: 4.5, reels: 3, button: 3.6, again: 8 },
+  tie: { throws: 0.7, lasts: 1.2, shares: 0.5, long: 4.5, reels: 3, button: 3.6, again: 8 },
   /** Below half her health: she cuts someone's shadow loose. It strikes when they do, wherever it stands. */
   shade: { cuts: 0.9, lasts: 1.4, radius: 0.45, health: 15, speed: 2.4, near: 1.5, waits: 1.5, lands: 0.65, reach: 2, arc: 1, fades: 14, again: 13 },
   /** Beaten, she isn't dead. She drops to her knees, says her line, throws everyone their part, and flies away. */
   farewell: { kneels: 0.4, says: 0.85, quiet: 3.05, gives: 3.6, stands: 3.9, flies: 3.9, lasts: 6.7 },
 } as const;
+/** Her thread can be hit until it breaks, by whoever is tied and by everyone else: on the knot in its middle, and on the button. ?test=feel has sliders for these.
+ * strands: how many hits it takes, however hard they are. holds: when it lets go by itself, in seconds. every: hits of one person count this far apart, so that quick weapons and beams don't go through it at once. */
+export const THREAD = { strands: 3, holds: 11, every: 0.25, /** A swing has to go this way, give or take, in radians. */ meant: 0.8, /** How wide around it counts, in tiles. */ knot: 0.5, button: 0.66 };
 /** The first time, on the longer first trail: for one person with their first sword and boots. */
 const GENTLE = { health: 240, hits: 0.55, /** Whoever is beaten and comes back finds her as hurt as she was, but never closer to the end than this. */ keeps: 0.3 } as const;
 /** This close to the middle of a path, in tiles. */
 const ON_PATH = 1.8;
-interface Thread { a: Player; b: Player | null; button: Spot | null; until: number }
+interface Thread { a: Player; b: Player | null; button: Spot | null; until: number; /** What is left of it, and of how many. */ strands: number; of: number; foes: Foe[]; /** When each person's last hit on it counted. */ hits: Map<number, number> }
 interface Shade extends Spot { of: Player; facing: number; health: number; age: number; swing: number; free: number; foe: Foe }
 
 export class Seamantis extends Boss {
@@ -74,7 +77,7 @@ export class Seamantis extends Boss {
   }
   protected override more() {
     const { thread, shade } = this;
-    return { low: this.bounces, side: this.side, cut: this.cutFrom, thread: thread && { a: thread.a.id, b: thread.b?.id ?? 0, button: thread.button && [round(thread.button.x), round(thread.button.z)], left: round((thread.until - this.step) / steps(1)) },
+    return { low: this.bounces, side: this.side, cut: this.cutFrom, thread: thread && { a: thread.a.id, b: thread.b?.id ?? 0, button: thread.button && [round(thread.button.x), round(thread.button.z)], left: round((thread.until - this.step) / steps(1)), strands: thread.strands, of: thread.of },
       shade: shade && { x: round(shade.x), z: round(shade.z), facing: round(shade.facing), of: shade.of.id, age: round(shade.age / steps(1)), swing: round(shade.swing / steps(1)), health: shade.health } };
   }
   /** Where the thread runs. */
@@ -187,13 +190,30 @@ export class Seamantis extends Boss {
       for (const turn of [1.57, 1.1, 2, 0.7]) for (const side of [first, -first]) { const at = ahead(a, across + side * turn, tie.button); if (!button && land.isFree(at.x, at.z, 0.7) && far(at, this) > 2.4) button = at; }
       button ??= ahead(a, across, 3);
     }
-    this.thread = { a, b, button, until: this.step + steps(tie.holds) };
+    const other = b ?? button!, { strands, holds } = THREAD, foes = [this.holding({ get x() { return (a.x + other.x) / 2; }, get z() { return (a.z + other.z) / 2; } }, THREAD.knot), ...(button ? [this.holding(button, THREAD.button)] : [])];
+    this.thread = { a, b, button, until: this.step + steps(holds), strands, of: strands, foes, hits: new Map() };
+    for (const foe of foes) addFoe(this.adventure, foe);
     // The other end moves when it is a person, so it is looked at again at every step.
     const hold = (p: Player, to: Spot) => land.tethers.set(p, { get x() { return to.x; }, get z() { return to.z; }, long: tie.long });
-    hold(a, b ?? button!); if (b) hold(b, a);
+    hold(a, other); if (b) hold(b, a);
     this.did('tie', a);
   }
-  private untie(why: string) { if (!this.thread) return; const { a, b } = this.thread, at = { x: a.x, z: a.z }; this.adventure.land.tethers.delete(a); if (b) this.adventure.land.tethers.delete(b); this.thread = null; this.did(why, at); }
+  /** A part of the thread that can be hit. Only blows and shots count: what burns on along with them does nothing to it. */
+  private holding(at: Spot, radius: number): Foe {
+    return { aside: true, get x() { return at.x; }, get z() { return at.z; }, radius, harm: () => {}, hit: (player, _damage, dir, _stagger, thrown) => {
+      const { thread } = this;
+      if (!thread || this.step - (thread.hits.get(player.id) ?? -Infinity) < steps(THREAD.every)) return;
+      // A wide swing at her that only brushes it leaves it whole, or nobody would ever get her to cut it herself.
+      if (!thrown && Math.abs(turnTo(dir, wayTo(player, at))) > THREAD.meant) return;
+      thread.hits.set(player.id, this.step); thread.strands--;
+      const spot = { x: at.x, z: at.z };
+      if (thread.strands > 0) { this.did('fray', spot); this.share(); return; }
+      this.untie('snap', spot);
+      // She has to thread her needle again first.
+      this.wait('tie', MANTIS.tie.again); this.share();
+    } };
+  }
+  private untie(why: string, where?: Spot) { if (!this.thread) return; const { a, b, foes } = this.thread, at = where ?? { x: a.x, z: a.z }; for (const foe of foes) removeFoe(this.adventure, foe); this.adventure.land.tethers.delete(a); if (b) this.adventure.land.tethers.delete(b); this.thread = null; this.did(why, at); }
   /** Tied people feel each other's hits. */
   protected override hurt(p: Player, damage: number, from: Spot, push: number) {
     const hit = super.hurt(p, this.gentle ? Math.round(damage * GENTLE.hits) : damage, from, push), { thread } = this;

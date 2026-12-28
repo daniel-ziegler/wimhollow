@@ -10,7 +10,7 @@ export interface Fresh {
   /** What to do and to look at, in a sentence or two. PRESS becomes "Right click", or on a phone "Press the round button with your weapon". */
   line: string;
   /** Weapon, -, pendant and boots, then patches, as "Copy this setup" writes them. The dash is where off-hands were. */
-  feel: string; fight: FeelFoes | `${ImpKind}${string}`; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt';
+  feel: string; fight: FeelFoes | `${ImpKind | 'seamantis' | 'bellwether'}${string}`; /** Two friends stand beside you, who are hurt again and again. */ ally?: 'hurt';
   /** What "Mix anything" begins with: a material and an element, as `mix` in the address. */
   mix?: string;
   /** Not needed any more: the whole page has the newer gear. Only here so that lines written before that still fit. */
@@ -34,7 +34,8 @@ export interface Fresh {
 }
 /** The newest first. */
 export const FRESH: readonly Fresh[] = [
-  { id: 'groups', name: 'Enemies: ready-made mixed groups', line: 'Eight groups are on the right, under Enemies, one click each. The enemies are as they are in the game, only together: honey slows you while imps pounce, or a horn takes aim while you are busy. Which are fun, and which are unfair?', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'imp*3,hive*2', tests: 'running' },
+  { id: 'thread', name: 'Seamantis: her thread can be broken', line: 'She ties you to a button again and again here. Hit the red bow or the button: after three hits the thread snaps. Friends can hit it too. It has sliders under Enemies. Is three right?', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'seamantis,only.seamantis.tie', tests: 'running' },
+  { id: 'groups', name: 'Enemies: ready-made mixed groups', line: 'Eight groups are on the right, under Enemies, one click each. The enemies are as they are in the game, only together: honey slows you while imps pounce, or a horn takes aim while you are busy. Which are fun, and which are unfair?', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'imp*3,hive*2', tests: 'done' },
   { id: 'enemies', name: 'Enemies: all of them, one attack at a time', line: 'All enemies and the three giants are on the right, under Enemies, as they are in the game. Pick a tier and traits, then click to add some. “One attack at a time” repeats a single attack, and nobody falls. Slow it down at the bottom.', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'imp,cub,hive', tests: 'done' },
   { id: 'sword-hold', name: 'Swords are held out and forward', line: 'Swing once, then stand and walk around. Your hand is a bit further out to the right, and the blade points ahead, almost level with the ground. The Thistle Sword is held the same way. Three sliders under “Between swings” change it.', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'still', sliders: 'moonsliver', tests: 'done', said: 'Sword is being held at a slightly weird angle by default, needs to be a bit out (to the right) and a good amount more forward almost parallel to the ground' },
   { id: 'no-jitter', name: 'No more jittery scarf, arms and turns', line: 'Hold left click, walk back and forth while you swing, and watch the scarf. It hangs from your neck now and no longer shakes, and you turn around smoothly. Any other weapon does the same, and heavy ones come off your back in one arc.', feel: 'moonsliver,-,yellow_pendant,leather_boots', fight: 'still', tests: 'done', said: 'A lot of jitteriness with the bow, the scarf, the arm, and the hand' },

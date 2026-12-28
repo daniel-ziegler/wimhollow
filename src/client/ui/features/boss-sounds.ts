@@ -25,6 +25,9 @@ export const BOSS_SOUNDS: Readonly<Record<string, (tools: Tools) => void>> = {
   snip: ({ t, tone, hiss }) => { hiss(t, 0.1, 2600, 6800, 0.8, 0.02); tone(t + 0.04, 0.22, 2500, 2350, 0.2, 'triangle'); tone(t + 0.04, 0.09, 420, 180, 0.4); },
   stitch: ({ t, tone, hiss }) => { for (let i = 0; i < 9; i++) { tone(t + i * 0.055, 0.05, 900 + i * 45, 620, 0.16, 'triangle'); hiss(t + i * 0.055, 0.03, 2600, 1400, 0.25, 0.002); } },
   thread: ({ t, tone, hiss }) => { hiss(t, 0.18, 900, 3400, 0.35, 0.04); [523, 659].forEach((f, i) => tone(t + 0.12 + i * 0.07, 0.16, f, f, 0.18, 'triangle')); },
+  // One strand of her thread gives, and then all of it.
+  fray: ({ t, p, tone, hiss }) => { hiss(t, 0.07, 2400, 1200, 0.45, 0.002); tone(t, 0.16, 330 * p, 250 * p, 0.34, 'triangle'); tone(t + 0.02, 0.05, 990 * p, 700, 0.14, 'triangle'); },
+  snap: ({ t, tone, hiss }) => { hiss(t, 0.12, 4200, 900, 0.7, 0.002); tone(t, 0.2, 440, 120, 0.5, 'triangle'); [523, 784].forEach((f, i) => tone(t + 0.08 + i * 0.08, 0.2, f, f, 0.18, 'triangle')); },
   untied: ({ t, tone }) => [659, 494].forEach((f, i) => tone(t + i * 0.07, 0.14, f, f * 0.98, 0.14, 'triangle')),
   jam: ({ t, tone, hiss }) => { for (let i = 0; i < 4; i++) { hiss(t + i * 0.07, 0.05, 1800, 900, 0.6, 0.003); tone(t + i * 0.07, 0.06, 320 - i * 40, 150, 0.4, 'square'); } [784, 988, 1175].forEach((f, i) => tone(t + 0.3 + i * 0.07, 0.24, f, f, 0.16, 'triangle')); },
   shade: ({ t, tone, hiss }) => { hiss(t, 0.5, 2400, 500, 0.4, 0.05); tone(t, 0.6, 330, 165, 0.2, 'triangle'); },
