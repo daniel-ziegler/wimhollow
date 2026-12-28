@@ -17,6 +17,11 @@ export class MistAround {
   cover = 0;
   /** Who has the light of the Wartlock, by their number. */
   light: ReadonlySet<number> = new Set();
+  /** When a light cleared the mist on the mountain, or null while it is there. It was long ago for whoever came later. */
+  clearedAt: number | null = null;
+  /** Whose light that was. The mist opens from there. */
+  clearedBy: number | null = null;
+  clears(who: number, now: number) { this.clearedAt = now; this.clearedBy = who; }
   /** When each person fell asleep. */
   readonly asleep = new Map<number, number>();
   /** When it shut around you, until the server says that you sleep. */
@@ -33,7 +38,7 @@ export class MistAround {
   still(now: number) { return (this.shut !== null && now - this.shut < PATIENCE) || this.sleeps(now); }
   private sleeps(now: number) { return now - (this.asleep.get(this.game.you) ?? -Infinity) < MIST.sleep; }
   frame(now: number) {
-    const { position, land, me, you } = this.game, k = me ? (mistFor(land.map, position.x, position.z, land.map.mountain ? this.lights : []) - CLOSES) / (1 - CLOSES) : 0;
+    const { position, land, me, you } = this.game, k = me ? (mistFor(land.map, position.x, position.z, this.clearedAt !== null ? null : land.map.mountain ? this.lights : []) - CLOSES) / (1 - CLOSES) : 0;
     const opening = 1 - (now - (this.asleep.get(you) ?? -Infinity) - HOLD) / OPEN;
     if (k >= 1 && !this.sleeps(now)) this.shut ??= now;
     else if (this.shut !== null && now - this.shut > PATIENCE) this.shut = null;

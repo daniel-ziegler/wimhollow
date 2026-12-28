@@ -3,11 +3,12 @@ import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 import { keepSafe } from './combat';
 import type { Feature } from './feature';
+import { isMistCleared } from './mist';
 import { forgetOutfits, isChoosingOutfit, offerOutfit } from './outfits';
 
 /** Nothing hurts someone while they choose, nor for this long after, in milliseconds. */
 const SAFE = 2000;
-/** Milliseconds after the first win until someone hears of the light that lets them through the mist on the mountain (`mist.ts`), and of the path there, so that they have read what they got. */
+/** Milliseconds after the first win until someone hears of the light that clears the mist on the mountain (`mist.ts`), and of the path there, so that they have read what they got. */
 const PATH_AFTER = 7000;
 /** Goes to `ending` for the land and to `map` for the small map: whether the path to the mountain is there. */
 export type PathNews = { t: 'path'; open: boolean };
@@ -74,7 +75,7 @@ export const ending: Feature = {
     }
     for (const [player, at] of path) if (adventure.now >= at && !choosing.has(player)) {
       path.delete(player);
-      adventure.news('mist', { got: 'light' }, player);
+      if (!isMistCleared(adventure)) adventure.news('mist', { got: 'light' }, player);
     }
   },
 };
