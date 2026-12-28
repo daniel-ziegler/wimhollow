@@ -2,6 +2,8 @@
 // They get the board as it is and as it would be, so while a patch is moved, every number that changes shows what it was.
 // data-from and data-to are places in board.pieces: patchwork.ts lights up those when someone points at a line.
 import { ITEMS, type ItemId, type WearSlot } from '../../../rules/items';
+import { rightOf } from '../../../rules/clicks';
+import { SPIRIT } from '../../../rules/spirit';
 import { pieceOf, type Working } from '../../../rules/patchwork';
 import { abilityOf, type Fact } from '../board-text';
 import { stepsList, type Chain } from '../chain-text';
@@ -11,7 +13,7 @@ import { picture } from '../pictures';
 import { underlined } from '../words';
 
 /** What a piece does, which its card says. All else that a patchwork gives it stands below. */
-const RESULTS = ['damage', 'jumps', 'healing', 'wait'];
+const RESULTS = ['energy', 'gains', 'damage', 'jumps', 'healing', 'wait'];
 /** What a few of the card's numbers are called below it. */
 const SAME: Readonly<Record<string, string>> = { speed: 'quicker', range: 'bigger' };
 /** All numbers in a text, added up: "7, 7, 14" is 28. */
@@ -31,6 +33,8 @@ function factText(f: Fact, was: Fact | undefined, moving: boolean): string {
 }
 /** Whether a patch only changes numbers that stand below. Then the card of the gear doesn't repeat it. */
 const isNumber = (does: Working, to: number, from: number) => { const added = Object.values(does.cores).find(c => c.placed === to)?.added.filter(a => a.from === from) ?? []; return added.length > 0 && added.every(a => a.change && !a.change.twice && !a.change.mends && !a.pays && !a.setBy && !a.element); };
+/** What the right click does and costs, with the newer kind of gear. */
+const rightText = (item: ItemId) => { const right = SPIRIT.on ? rightOf(item) : null; return right ? `<p class="right"><span>${matchMedia('(pointer: coarse)').matches ? 'Special' : 'Right click'}</span>${right.costs ? `<span><b>${right.costs}</b> energy</span>` : ''}</p>` : ''; };
 const slotSign = (slot: WearSlot) => `<svg class="for" viewBox="0 0 48 48" style="background:${SLOT_COLORS[slot]}" role="img" aria-label="${slot}"><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${SLOT_ICONS[slot]}</g></svg>`;
 const fromOf = (all: readonly (number | null)[]) => all.filter(n => n !== null).join(' ');
 /** Pointing at its start lights up the whole chain, and at a step what does that. */
@@ -43,7 +47,7 @@ export function sumCards(before: Gains, after: Gains, does: Working, moving: boo
     const core = does.cores[slot], was = before.gear.find(g => g.slot === slot && g.item === item), said = lines.filter(l => l.tone !== 'sets' && from !== null && !isNumber(does, from, l.from));
     const shown = facts.filter(f => RESULTS.includes(f.sort) || !after.stats.some(s => s.sort === (SAME[f.sort] ?? f.sort) && s.to === slot));
     return `<section data-to="${from}"><i style="background:${SLOT_COLORS[slot]}">${picture(item, false, true)}</i><div><h3>${ITEMS[item].name}${core ? `<small>${core.used} of ${core.links} attached</small>` : ''}</h3>
-      <p><span>${abilityOf(item)}</span>${shown.map(f => factText(f, was?.facts.find(b => b.sort === f.sort), moving && !!was)).join('')}</p>${said.length ? `<ul>${said.map(l => `<li class="${l.tone}" data-from="${l.from}" data-to="${from}"><i>${picture(l.patch, false, true)}</i><span><b>${underlined(nameOf(l.patch, l.tone !== 'pays' && !!pieceOf(l.patch)?.sewn && 'moment' in pieceOf(l.patch)!.sewn!))}:</b> ${underlined(l.text.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase()))}</span></li>`).join('')}</ul>` : ''}${after.chains.filter(c => c.by === slot).map(chainText).join('')}</div></section>`;
+      <p><span>${abilityOf(item)}</span>${shown.map(f => factText(f, was?.facts.find(b => b.sort === f.sort), moving && !!was)).join('')}</p>${rightText(item)}${said.length ? `<ul>${said.map(l => `<li class="${l.tone}" data-from="${l.from}" data-to="${from}"><i>${picture(l.patch, false, true)}</i><span><b>${underlined(nameOf(l.patch, l.tone !== 'pays' && !!pieceOf(l.patch)?.sewn && 'moment' in pieceOf(l.patch)!.sewn!))}:</b> ${underlined(l.text.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase()))}</span></li>`).join('')}</ul>` : ''}${after.chains.filter(c => c.by === slot).map(chainText).join('')}</div></section>`;
   }).join('');
 
   const key = (s: Stat) => `${s.name} ${s.to}`, gone = moving ? before.stats.filter(b => !after.stats.some(a => key(a) === key(b))) : [], names = [...new Set([...after.stats, ...gone].map(s => s.name))];

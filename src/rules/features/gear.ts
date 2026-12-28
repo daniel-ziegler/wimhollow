@@ -1,7 +1,8 @@
 // What people wear: a weapon in the main hand, in worlds with gear something in the off-hand, boots and a pendant. What a worn item does is decided by whoever asks wornBy().
 // A slot only points at an item, like the bar does: it stays in the bag, and the slot is empty once it leaves there.
 import type { Adventure } from '../adventure';
-import { isBow, isItemId, isQuiver, itemInfo, lacksQuiver, listItems, NOTHING_WORN, takesBoth, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from '../items';
+import { isBow, isItemId, isQuiver, itemInfo, wearOf, lacksQuiver, listItems, NOTHING_WORN, takesBoth, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from '../items';
+import { SPIRIT } from '../spirit';
 import type { Player } from '../world';
 import type { Feature } from './feature';
 import { inFight, NOT_NOW } from './patchwork';
@@ -16,7 +17,7 @@ const noteOf = (adventure: Adventure, player: Player) => `gear:${adventure.key(p
 const lastOf = (adventure: Adventure, player: Player) => `gear:last:${adventure.key(player)}`;
 /** Who was given their first boots, so that boots put away in a chest don't come back as a second pair. */
 const bootsOf = (adventure: Adventure, player: Player) => `gear:boots:${adventure.key(player)}`;
-const slotOf = (item: ItemId): WearSlot | undefined => itemInfo(item).wear;
+const slotOf = (item: ItemId): WearSlot | undefined => wearOf(item);
 
 /** What each person wore, and what was in their bag then. */
 const known = new WeakMap<Player, { bag: Readonly<Items>; worn: Worn }>();
@@ -73,7 +74,7 @@ function firstBoots(adventure: Adventure, player: Player) {
 /** Worlds from before bows needed a quiver: whoever has a bow by then gets one, so that nobody is stuck. Looked at once for each person. */
 function firstQuiver(adventure: Adventure, player: Player) {
   const note = `gear:quiver:${adventure.key(player)}`;
-  if (!adventure.gear || adventure.recall(note)) return;
+  if (!adventure.gear || SPIRIT.on || adventure.recall(note)) return;
   adventure.remember(note, true);
   const bag = adventure.bag(player), has = listItems(bag).map(([item]) => item);
   if (!has.some(isBow) || has.some(isQuiver)) return;

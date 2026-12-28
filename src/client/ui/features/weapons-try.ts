@@ -4,7 +4,7 @@ import { METAL } from '../../../rules/gear-items';
 import './weapons-try.css';
 import { boardFor, CHOICES, withQuiver, type Choice, type FoesName } from '../../../rules/features/offhands-try';
 import { kinOf } from '../../../rules/features/combat';
-import { itemInfo, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
+import { wearOf, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
 import { attachedOn } from '../board-text';
 import { picture } from '../pictures';
 import { TIPS } from '../tips';
@@ -64,7 +64,7 @@ function page(app: App) {
     start();
   };
   onQuickGear(what => {
-    const key = 'off' in what ? what.off : itemInfo(what.item).wear!, item = 'off' in what ? null : what.item;
+    const key = 'off' in what ? what.off : wearOf(what.item)!, item = 'off' in what ? null : what.item;
     if (key !== 'boots' && (CHOICES[key] as readonly (ItemId | null)[]).includes(item)) pick(key, item);
     return true;
   });

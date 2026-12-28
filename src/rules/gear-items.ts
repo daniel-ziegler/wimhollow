@@ -36,7 +36,7 @@ export const GEAR_ITEMS = {
   bloom_staff: { name: 'Wooden Staff', group: 'weapons', wear: 'weapon' },
   harvest_sickle: { name: 'Wooden Sickle', group: 'weapons', wear: 'weapon' },
   acorn_maul: { name: 'Thistle Hammer', group: 'weapons', wear: 'weapon' },
-  acorn_shield: { name: 'Acorn Shield', group: 'weapons', wear: 'offhand' },
+  acorn_shield: { name: 'Acorn Shield', group: 'weapons', wear: 'offhand', shield: true },
   // For doing damage, see features/offhands.ts.
   silver_knives: { name: 'Silver Throwing Knives', group: 'weapons', wear: 'offhand' },
   willow_bow: { name: 'Wooden Bow', group: 'weapons', wear: 'weapon', bow: true },
@@ -45,6 +45,9 @@ export const GEAR_ITEMS = {
   clover_boots: { name: 'Clover Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 3000, pace: 1.05 } },
   lightning_pendant: { name: 'Lightning Pendant', group: 'weapons', wear: 'pendant' },
   life_pendant: { name: 'Life Pendant', group: 'weapons', wear: 'pendant' },
+  // These hold spirit energy and are no element, see spirit.ts.
+  yellow_pendant: { name: 'Yellow Spirit Pendant', group: 'weapons', wear: 'pendant', energy: 'yellow' },
+  blue_pendant: { name: 'Blue Spirit Pendant', group: 'weapons', wear: 'pendant', energy: 'blue' },
   // What goes on the patchwork board.
   // One small patch for each element. Its arrow turns what it points at into that.
   fire_patch: { name: 'Fire Patch', group: 'weapons' }, lightning_patch: { name: 'Lightning Patch', group: 'weapons' }, life_patch: { name: 'Life Patch', group: 'weapons' },
