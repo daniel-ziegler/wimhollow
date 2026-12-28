@@ -67,7 +67,7 @@ export function sumCards(before: Gains, after: Gains, does: Working, moving: boo
   };
   const counts = after.tags.map(t => tagOf(t, 'span')).join('');
   // What the tags bring in words, at the end of the list. The summary below it has only numbers, so it is always short enough to show whole.
-  const bonuses = after.tags.map(t => { const next = t.steps.find(s => !s.on); return `<li data-from="${fromOf(t.from)}">${tagOf(t, 'p')}${t.steps.filter(s => s.on).map(s => `<span>${underlined(s.text)}</span>`).join('')}${next ? `<span class="next">With ${next.at}: ${underlined(next.text)}</span>` : ''}</li>`; }).join('');
+  const bonuses = after.tags.map(t => { const next = t.steps.find(s => !s.on); return `<li data-from="${fromOf(t.from)}">${tagOf(t, 'p')}${t.steps.filter(s => s.on).flatMap(s => s.lines).map(line => `<span>${underlined(line)}</span>`).join('')}${next ? `<span class="next">With ${next.at}: ${next.lines.map(line => underlined(line)).join('<br>')}</span>` : ''}</li>`; }).join('');
   return gear + (bonuses || chains ? `<section class="bonuses"><div>${bonuses ? `<h3>Tags</h3><ul>${bonuses}</ul>` : ''}${chains}</div></section>` : '')
     + (stats || counts ? `<section class="gained"><div><h3>From your Patchwork</h3>${stats ? `<dl>${stats}</dl>` : ''}${counts ? `<p>${counts}</p>` : ''}</div></section>` : '');
 }
