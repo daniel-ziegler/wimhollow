@@ -24,7 +24,9 @@ import { FACING } from './combat';
 import { Fissures } from './fissure';
 import { biteOf, coatShape } from './fleecer-figure';
 import { ROCK } from './moletain-figure';
+import { REMADE } from '../../../rules/features/kinds/remade';
 import type { FeatureView, Scene } from './scene';
+import { stretch, stripMesh, type StripMesh } from './strip';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const { corals, golds } = COLORS, EARTH = 0x7d5646, CREAM = golds[3];
@@ -156,33 +158,17 @@ function live(game: Game): Scene {
     });
   }
 
-  // What a bite of the Fleecer can reach: a wedge of ground in front of it, in the colors of the strips that others leap along. It fills up, and the wolf bites when it is full.
-  const jaws = new Map<number, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>();
-  const MOST = 5;
-  function wedge() {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(MOST * 2 + 0.2, MOST + 0.2).rotateX(-Math.PI / 2).translate(0, 0, MOST / 2), new THREE.ShaderMaterial({
-      transparent: true, ...ON_GROUND, side: THREE.DoubleSide, uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uFar: { value: 1.9 }, uArc: { value: 0.8 } },
-      vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
-      fragmentShader: `varying vec2 vP; uniform float uFill, uShow, uFar, uArc;
-void main() { float r = length(vP), a = uArc - abs(atan(vP.x, vP.y)), d = min(uFar - r, r*sin(clamp(a, -1.57, 1.57))), w = fwidth(r);
-  float inside = smoothstep(-w, w, d), edge = inside*(1. - smoothstep(.05 - w, .05 + w, d)), full = step(r, uFill*uFar);
-  gl_FragColor = vec4(mix(vec3(.87, .12, .07), vec3(.35, .03, .06), edge), inside*uShow*max(edge*.9, mix(.3, .62, full)));
-  #include <colorspace_fragment>
-}`,
-    }));
-    m.renderOrder = 3; m.frustumCulled = false;
-    return m;
-  }
+  // What a bite of the Fleecer can reach: a wedge of ground in front of it. It fills up, and it stitches when that is full.
+  const jaws = new Map<number, StripMesh>();
   function jaw(imp: SeenImp) {
     const F = huntNow(), { bite } = F; let m = jaws.get(imp.id);
     if (!m) {
-      m = wedge(); group.add(m); jaws.set(imp.id, m);
+      m = stripMesh(); m.visible = true; group.add(m); jaws.set(imp.id, m);
     }
-    const n = biteOf(imp), warns = bite.warns[n]!, winds = imp.state === 'snarl', u = m.material.uniforms;
+    const n = biteOf(imp), warns = bite.warns[n]!, winds = imp.state === 'snarl', far = bite.shows * (n === 2 ? F.last ?? 1 : 1) * (kindOf(imp).power?.reach ?? 1);
     // It stays where it was when the wolf stopped turning.
-    u.uFar!.value = Math.min(MOST, bite.shows * (n === 2 ? F.last ?? 1 : 1) * (kindOf(imp).power?.reach ?? 1)); u.uArc!.value = bite.arc;
     if (winds) { m.position.set(imp.x, 0.05 + aboveYou(imp.x, imp.z), imp.z); m.rotation.y = imp.facing; }
-    u.uFill!.value = winds ? clamp(imp.t / warns) : 1; u.uShow!.value = winds ? clamp(imp.t / 90) : 1 - clamp((imp.t - 60) / 140);
+    stretch(m, far, 0, winds ? clamp(imp.t / warns) : 1, winds ? clamp(imp.t / 90) : 1 - clamp((imp.t - 60) / 140), { look: REMADE.on ? 'knit' : 'claw', arc: bite.arc, side: n % 2 ? -1 : 1, age: imp.t / 1000 });
   }
 
   // The way of a blast: five fine lines, as music is written on, which fill up. They turn with the Oompaw, and off a wall. The part behind the wall is paler.
@@ -279,7 +265,7 @@ void main() { float r = length(vP), a = uArc - abs(atan(vP.x, vP.y)), d = min(uF
   const hitBy = (by: number, at: { x: number; z: number }) => { const who = game.people.get(by)?.shown ?? game.position; fight.struck(by, at.x, at.z, Math.atan2(at.x - who.x, at.z - who.z), false, fight.isHeavy(by)); };
 
   return {
-    group, first: () => [wedge()],
+    group, first: () => [stripMesh()],
     welcome() { stones.clear(); later.length = 0; rings = []; effects?.clear(); coats.clear(); bits = []; crumbs = []; heals = []; cracks = []; scars = []; tunnels.clear(); puffing.clear(); },
     news(message) {
       const m = message as CragNews, now = performance.now();

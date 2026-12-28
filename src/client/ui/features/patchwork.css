@@ -108,13 +108,13 @@
 .patchwork .sum .line + .line { margin-top: .15rem; }
 .patchwork .sum h3 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 .3rem; margin: 0; font: 600 .9rem/1.25 Fredoka, sans-serif; }
 .patchwork .sum small { font: 700 .72rem/1 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; white-space: nowrap; }
-.patchwork .sum :is(.worn, .bonuses > div > *) + * { margin-top: .5rem; }
+.patchwork .sum section > div > * + * { margin-top: .5rem; }
 .patchwork .sum i { font-style: normal; }
 .patchwork .sum .no-picture { font-size: .5rem; }
 /* What you wear: a line for each piece. */
-.patchwork .worn { display: flow-root; border-radius: .5rem; }
+.patchwork .worn { display: flow-root; padding: .4rem .5rem .45rem; border: 2px solid var(--ink); border-radius: .6rem; background: color-mix(in srgb, var(--slot) 20%, #fffaf0); }
 /* The words use the whole width, below the picture too. */
-.patchwork .worn > i { float: left; margin: 0 .5rem .2rem 0; width: 2.5rem; height: 2.5rem; box-sizing: border-box; padding: .2rem; border: 2px solid var(--ink); border-radius: .7rem; }
+.patchwork .worn > i { float: left; margin: 0 .5rem .2rem 0; width: 2.5rem; height: 2.5rem; box-sizing: border-box; padding: .2rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--slot); }
 .patchwork .worn p { margin: 0; }
 .patchwork .worn p > span { display: inline-block; margin-right: .5rem; }
 .patchwork .sum .more b { color: #2f6b3c; }
@@ -237,7 +237,7 @@
   #hud#hud#hud .windowed .patchwork .now { max-height: 100%; color: var(--ink); font-size: .85rem; font-weight: 700; line-height: 1.2; }
   #hud#hud#hud .windowed .patchwork .does { margin: 0; }
   #hud#hud#hud .windowed .patchwork .tray { grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr)); padding: .3rem .1rem .3rem .2rem; }
-  #hud#hud#hud #bag .windowed .patchwork .bonuses { flex-grow: 2; }
+  #hud#hud#hud #bag .windowed .patchwork .bonuses { flex-grow: 1.2; }
   #hud#hud#hud .windowed .patchwork .sum { gap: .4rem; margin-right: -.5rem; }
   /* The numbers that are for everything stand beside the heading. */
   .windowed .patchwork .bonuses h3 { float: left; margin-right: 1.2rem; }
@@ -252,7 +252,9 @@
   #hud#hud#hud #bag .windowed .patchwork .sum section { flex-basis: 16rem; padding: .4rem .6rem; }
   #hud#hud#hud .windowed .patchwork .sum :is(p, dl, ul, ol, li, .chain) { font-size: .8rem; line-height: 1.2; }
   #hud#hud#hud .windowed .patchwork .sum :is(ul, li) { margin-top: 0; padding-top: 0; }
-  #hud#hud#hud .windowed .patchwork .sum :is(.worn, .bonuses > div > *) + * { margin-top: .25rem; }
+  #hud#hud#hud .windowed .patchwork .sum section > div > * + * { margin-top: .25rem; }
+  #hud#hud#hud .windowed .patchwork .worn { padding: .15rem .4rem; }
+  #hud#hud#hud .windowed .patchwork .worn > i { width: 2.1rem; height: 2.1rem; padding: .12rem; margin: .1rem .4rem .1rem 0; }
   #hud#hud#hud .windowed .patchwork .sum .worn .chain { margin-top: .15rem; }
   #hud#hud#hud .windowed .patchwork .element { padding: .2rem .4rem; }
   #hud#hud#hud .windowed .patchwork .element h4 { font-size: .9rem; }

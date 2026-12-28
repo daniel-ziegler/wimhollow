@@ -30,7 +30,8 @@ const SHOWS = { from: 52, whole: 42 } as const;
 const OUT = { bright: 650, gone: 1900 } as const;
 /** How the mist then opens from there: after how long, how long it takes, and how far it reaches, in tiles. */
 const OPENS = { after: 450, takes: 4600, wide: 70, soft: 9 } as const;
-const GOLD = { uPale: 0xfff3c4, uBlue: 0xffc65c, uGlow: 0xffd98a } as const;
+/** The colors of the light, also where it is found (temple-light.ts). */
+export const GOLD = { uPale: 0xfff3c4, uBlue: 0xffc65c, uGlow: 0xffd98a } as const;
 
 export class Veil {
   readonly group = new THREE.Group();
@@ -98,12 +99,12 @@ export class Veil {
       const on = onMountain(at.x, at.z), shows = smooth(SHOWS.from, SHOWS.whole, Math.hypot(on.u - ISLAND.u, on.v - ISLAND.v));
       if (shows <= 0) continue;
       if (holes < HOLES) { const y = heightAt(at.x, at.z); uHoles.value[holes++]!.set(at.x - y * SLANT.x, at.z - y * SLANT.z, shows); }
-      // It circles slowly over their head, with a few sparks around it.
-      const t = now / 1000, turn = t * 0.7 + holes * 2, left = shows * (1 - out), x = at.x + Math.cos(turn) * 0.55, z = at.z + Math.sin(turn) * 0.55, y = 2.35 + 0.09 * Math.sin(t * 1.9) + 0.5 * flare + 0.7 * out, high = heightAt(at.x, at.z) - heightAt(me.x, me.z);
+      // It circles slowly over their head, with a few sparks around it. Lights are drawn at their real height, but lamps are lifted to where you stand.
+      const t = now / 1000, turn = t * 0.7 + holes * 2, left = shows * (1 - out), x = at.x + Math.cos(turn) * 0.55, z = at.z + Math.sin(turn) * 0.55, y = 2.35 + 0.09 * Math.sin(t * 1.9) + 0.5 * flare + 0.7 * out, high = heightAt(at.x, at.z);
       this.lights.put(n++, x, y + high, z, 0.62 * (1 + 0.05 * Math.sin(t * 5.3)) * (1 + 0.9 * flare) * (1 - 0.85 * out), left);
       if (out > 0 && out < 1) for (let i = 0; i < 14; i++) { const a = i * 2.4, far = (0.5 + (i % 4) * 0.55) * (1 - (1 - out) ** 2) * 1.6; this.lights.put(n++, x + Math.cos(a) * far, y + high + ((i % 5) - 1.5) * 0.4 * out, z + Math.sin(a) * far, 0.2 * (1 - out * 0.6), shows * (1 - out)); }
       for (let i = 0; i < 4; i++) { const k = (t / 1.6 + i / 4) % 1, a = i * 1.9 + Math.floor(t / 1.6 + i / 4) * 2.4; this.lights.put(n++, x + Math.cos(a) * 0.4 * k, y + high + 0.5 * k, z + Math.sin(a) * 0.4 * k, 0.12, left * Math.min(1, k * 5, (1 - k) * 2)); }
-      this.lamps.push({ x: at.x, y: 1.4 + high, z: at.z, wide: 4.5 * left * (1 + 0.8 * flare), color: LAMPLIGHT.gold });
+      this.lamps.push({ x: at.x, y: 1.4 + high - heightAt(me.x, me.z), z: at.z, wide: 4.5 * left * (1 + 0.8 * flare), color: LAMPLIGHT.gold });
     }
     this.lights.done(n);
   }
