@@ -13,10 +13,10 @@ import { Game } from './game';
 import { understood } from './newer';
 import { Input } from './input';
 import { Adventuring } from './adventuring';
-import { hiddenSwitch } from './ui/dev-mode';
 import { Door } from './ui/door';
 import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
+import { menu } from './ui/menu';
 import { Mouse } from './mouse';
 import { askWimLines } from './wim-lines';
 import { Hover } from './hover/hover';
@@ -132,7 +132,12 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
 }) : null;
 hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
-hiddenSwitch(document.getElementById('who')!, DEV, on => {
+{
+  const first = view.zoomed;
+  menu.ways.zoom = { at: () => first / view.zoomed, by: factor => view.zoom(1 / factor) };
+  if (menu.zoomed) view.zoom(1 / menu.zoomed);
+}
+menu.begin(on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
   // Alone there is no door to walk back in through.
   if (alone) location.reload(); else reloading = true;
@@ -228,9 +233,8 @@ function take(sent: ServerMessage) {
   game.receive(message, performance.now());
   adventuring?.receive(message);
   switch (message.t) {
-    case 'welcome': if (complaint) loading.say('Walking in…'); calm(); online = true; hud.notice(loaded ? resetNotice() : ''); view.showLand(game.land); view.objects.update(game.land.objects.values()); listPeople(); break;
-    case 'joined': hud.notice(`${message.player.name} is here`); listPeople(); break;
-    case 'left': listPeople(); break;
+    case 'welcome': if (complaint) loading.say('Walking in…'); calm(); online = true; hud.notice(loaded ? resetNotice() : ''); view.showLand(game.land); view.objects.update(game.land.objects.values()); break;
+    case 'joined': hud.notice(`${message.player.name} is here`); break;
     case 'placed': case 'removed': view.objects.update(game.land.objects.values()); view.forest?.furnished(); break;
     case 'felled': view.forest?.felled(message.id); break;
     case 'grown': view.forest?.grown(message.ids); break;
@@ -241,7 +245,7 @@ function take(sent: ServerMessage) {
     // Those worn as you arrive are worked out before the first picture, when a pause doesn't show.
     case 'news': if (message.feature === 'outfits' && !loaded) for (const [, outfit] of (message.news as unknown as OutfitNews).wears) if (outfit) finish(outfit);
       if (message.feature === 'look' && picksLook) meetLook(message.news as unknown as LookNews); break;
-    case 'tick': case 'bag': case 'learned': break;
+    case 'left': case 'tick': case 'bag': case 'learned': break;
   }
 }
 /** Your look is asked for once. With ?dev the button to change it is there from the start. */
@@ -303,7 +307,6 @@ async function renew() {
   leaveForUpdate();
   if (loaded && !document.hidden) reloading = true; else reloadAndReturn();
 }
-function listPeople() { hud.who([...game.people.values()].map(p => p.name)); }
 
 /** How long the world has been drawn behind the loading screen, how many smooth pictures came in a row, and how many since your look's screen opened. */
 let drawnFor = 0, smooth = 0, after = -1;
@@ -340,7 +343,12 @@ const input = new Input({
   axes: () => view.axes,
   zoom: factor => view.zoom(factor),
   hover: (x, z) => { pointedAt = { x, z }; pointed = { x: Math.floor(x), z: Math.floor(z) }; },
-  key: code => { if (online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.key(code)) hud.key(code); },
+  key(code) {
+    if (code === 'Escape' && menu.open) { menu.show(false); return; }
+    if (!online || !loaded || lost.shown || colors?.isOpen || adventuring?.key(code)) return;
+    // Escape closes whatever is open first, and only then opens the menu.
+    if (code === 'Escape' && !hud.tool) menu.show(true); else hud.key(code);
+  },
   press(x, z) {
     if (!adventuring) return 'walk';
     return online && !hud.tool ? adventuring.press(x, z) : 'tap';

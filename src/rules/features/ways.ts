@@ -20,10 +20,9 @@ SWUNG.push((adventure, { player, dir, damage, move }) => {
     return gap <= reach && Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= Math.min(1.3, Math.max(0.5, hit.arc));
   });
   const [first] = struck();
-  strike(adventure, player, { item, slot: 'weapon', move: Math.min(move, WEAPONS[item].moves.length - 1), element: elements[0] ?? null, dir, to: first ? { x: first.x, z: first.z } : null, beside: true }, () => {
+  strike(adventure, player, { item, slot: 'weapon', move: Math.min(move, WEAPONS[item].moves.length - 1), element: elements[0] ?? null, dir, to: first ? { x: first.x, z: first.z } : null, beside: true }, through => {
     const found = struck(), much = round(damage * mirrors);
-    for (const who of found) zap(adventure, player, who, Math.atan2(who.x - at.x, who.z - at.z), { damage: much, stagger: blow.stagger * mirrors, push: blow.push * MIRROR.push });
-    addAll(adventure, player, elements, found, much, efficacy);
+    through(at, found, who => { zap(adventure, player, who, Math.atan2(who.x - at.x, who.z - at.z), { damage: much, stagger: blow.stagger * mirrors, push: blow.push * MIRROR.push }); }, () => { addAll(adventure, player, elements, found, much, efficacy); });
   });
 });
 

@@ -75,6 +75,8 @@ const ENERGY_CALLS: Record<Energy, string> = { yellow: energyCall('Press <kbd>Sh
 const ENERGY_TAPS: Record<Energy, () => string> = { yellow: () => 'Tap to Rush', blue: () => `Tap this, then the one ${matchMedia('(max-width: 660px)').matches ? 'above' : 'beside it'}` };
 /** How near an angry enemy hides the sign over something to put down, in tiles, and how often to look whether it should show, in milliseconds. */
 const ANGRY = 12, LOOKS_EVERY = 250;
+/** How long each sign over the bar shows, once in this browser, in milliseconds. */
+const CALL_MS = 4000;
 /** How long the tooltip of what you take in hand stays, and in a fight, in milliseconds. */
 const TIP_MS = 2800, TIP_IN_FIGHT_MS = 1500;
 /** How far a press moves before it is a drag, in pixels. */
@@ -241,7 +243,10 @@ export const bag: StartScreen = app => {
   /** Which small slot a tool has, in worlds with gear. */
   function toolOf(item: ItemId) { return game.gear ? toolSlotOf(item) : undefined; }
   /** The slot of something for the ground that you never put there yet, with a sign over it until you take it in hand. Not in a fight, not while there is nowhere to put it, and for seeds only until you planted any. */
-  const calling = () => { if (open || hand !== null || !placed || inFight()) return -1; const i = [...bar, made].findIndex(item => item && itemInfo(item).use && count(item) && !comes(item) && !placed!.includes(item) && !(isSeed(item) && placed!.some(isSeed)) && hasPlaceFor(game, item)); return i < 0 && inSlot(WAND) && count('branch') && !placed.includes('builders_wand') ? WAND : i; };
+  const callOf = (item: ItemId) => (isSeed(item) ? 'seed' : item);
+  const calling = () => { if (open || hand !== null || !placed || inFight()) return -1; const i = [...bar, made].findIndex(item => item && !called.has(callOf(item)) && itemInfo(item).use && count(item) && !comes(item) && !placed!.includes(item) && !(isSeed(item) && placed!.some(isSeed)) && hasPlaceFor(game, item)); return i < 0 && inSlot(WAND) && count('branch') && !placed.includes('builders_wand') && !called.has('builders_wand') ? WAND : i; };
+  /** The signs that this person has seen, all seeds as one, and how long the others have shown so far. */
+  const called = new Set(kept.read<string[]>('called') ?? []), callSeen = new Map<string, number>();
   const isSeed = (item: ItemId) => itemInfo(item).use === 'Plant';
   const inFight = () => { const { x, z } = game.position; return fightOf(game).nearest(x, z, ANGRY, true) !== null; };
   /** How many there are. One that shows something else about itself, such as its water, only says so from two up. */
@@ -249,10 +254,21 @@ export const bag: StartScreen = app => {
   const dash = dashOf(game);
   let calls = -1, lookedAt = 0, dashCalls = false;
   /** Over the boots until you dash for the first time. One sign at a time beside the bar, so it waits for the wand's. */
-  const dashCalling = () => !open && calls !== WAND && dash.calls;
+  const dashCalling = () => !open && calls !== WAND && dash.calls && !called.has('dash');
   /** Over the pendant, after the dash and the wand. */
   let energyCalls: Energy | null = null;
-  const energyCalling = () => (!open && calls === -1 && !dashCalling() ? spiritOf(game).calls : null);
+  const energyCalling = () => { const energy = !open && calls === -1 && !dashCalling() ? spiritOf(game).calls : null; return energy && !called.has(energy) ? energy : null; };
+  /** Counts how long the sign that shows now was really in sight. After that it never comes back. */
+  function countCall(ms: number) {
+    if (busy() || gift.item !== null || card.open || document.body.classList.contains('picking') || document.getElementById('loading')) return;
+    const item = calls === -1 ? null : inSlot(calls), all = [item && callOf(item), dashCalls && 'dash', energyCalls].filter(name => typeof name === 'string');
+    for (const name of all) {
+      const seen = (callSeen.get(name) ?? 0) + Math.min(ms, 100);
+      callSeen.set(name, seen);
+      if (seen < CALL_MS || called.has(name)) continue;
+      called.add(name); kept.write('called', [...called]); lookedAt = 0;
+    }
+  }
   const call = (item: ItemId, i: number) => `<span class="call" style="--at: ${i === FRESH ? 88 : 8 + i * 10.5}%"><kbd>${(i + 1) % 10}</kbd>${itemInfo(item).use} your ${ITEMS[item].name.toLowerCase()}${needsPlanter(item, game.gear) ? ' in a planter' : ''}!</span>`;
   const slots = () => { calls = calling(); return `<div class="strap">${bar.map((kept, i) => {
     const n = stackIn(i)?.count ?? 0, item = kept && n && !comes(kept) ? kept : null, is = [!open && hand === i && 'on', picked && 'open-to', picked?.from === i && 'picked', item && landed === item && 'landed', calls === i && 'calls'].filter(Boolean).join(' ');
@@ -812,6 +828,7 @@ export const bag: StartScreen = app => {
       const looks = looksNow();
       if (looks !== lookedLike) { lookedLike = looks; draw(); }
       const seconds = Math.min(0.05, elapsed / 1000);
+      countCall(elapsed);
       if (leaving && now > leaving.until) leaving = null;
       const at = chest();
       if (at && (fightOf(game).isDown || Math.hypot(at.x - game.position.x, at.z - game.position.z) > USE_REACH + 0.4)) show(false);

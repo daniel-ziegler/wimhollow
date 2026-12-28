@@ -51,6 +51,8 @@ export function underlined(html: string, found = new Set<WordId>()): string {
 
 // ---- holding a key ----
 let held = false;
+/** Whoever has done it once doesn't need to be told how in every tooltip. */
+const KNOWN = 'wimhollow-explained', known = () => { try { return localStorage.getItem(KNOWN) !== null; } catch { return false; } };
 const heard: (() => void)[] = [];
 /** Whether someone holds Control or C now. */
 export const explains = () => held;
@@ -66,6 +68,7 @@ function hold(now: boolean) {
   if (now === held) return;
   held = now;
   for (const then of heard) then();
+  if (now && shows()) try { localStorage.setItem(KNOWN, 'yes'); } catch { /* private browsing */ }
   if (down.has('Control') && shows()) addEventListener('beforeunload', ask); else removeEventListener('beforeunload', ask);
 }
 addEventListener('keydown', e => {
@@ -83,7 +86,7 @@ addEventListener('wheel', e => { if (e.ctrlKey && held && shows()) e.preventDefa
 export function withWords(html: string, open = false): string {
   const found = new Set<WordId>(), text = underlined(html, found);
   if (!found.size) return text;
-  if (!open && !held) return `${text}<p class="words">${matchMedia('(pointer: coarse)').matches ? 'Tap an <u>underlined</u> word to see what it means.' : 'Hold <kbd>Ctrl</kbd> or <kbd>C</kbd> to explain the <u>underlined</u> words.'}</p>`;
+  if (!open && !held) return known() && !matchMedia('(pointer: coarse)').matches ? text : `${text}<p class="words">${matchMedia('(pointer: coarse)').matches ? 'Tap an <u>underlined</u> word to see what it means.' : 'Hold <kbd>Ctrl</kbd> or <kbd>C</kbd> to explain the <u>underlined</u> words.'}</p>`;
   // An explanation may use another of these words.
   for (const id of found) underlined(WORDS[id].means, found);
   return `${text}<dl class="words">${[...found].map(id => `<div><dt>${WORDS[id].name}</dt><dd>${WORDS[id].means}</dd></div>`).join('')}</dl>`;

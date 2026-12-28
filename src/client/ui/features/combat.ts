@@ -10,6 +10,7 @@ import './combat.css';
 import { TRY } from '../../address';
 import { ahead } from '../../view/ahead';
 import { FightSounds } from './combat-sounds';
+import { menu } from '../menu';
 import { DamageNumbers } from './damage';
 import { damagePage } from './damage-try';
 import { Hearts } from './hearts';
@@ -25,8 +26,8 @@ const HOLD = 250;
 export const combat: StartScreen = app => {
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; return e; };
-  const damage = new DamageNumbers(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement, sound = document.createElement('button');
-  punch.type = sound.type = 'button'; punch.textContent = 'Punch';
+  const damage = new DamageNumbers(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
+  punch.type = 'button'; punch.textContent = 'Punch';
   // With gear, slot-waits.css shows it to whoever plays with their fingers.
   punch.hidden = !app.game.gear && !matchMedia('(pointer: coarse)').matches;
   // On press and not on release, so that it feels quick. Only a keyboard's click has no pointer.
@@ -66,10 +67,8 @@ export const combat: StartScreen = app => {
     fight.over = using === 'mouse' || (using === 'Period' && app.game.face !== null) ? app.foe?.id ?? null : null;
     const onto = fight.channel ? fight.turnBeam(elementsOf(app.game).edges.get(app.game.you) === 'life' && app.pointedAt !== app.game.you ? app.pointedAt : null) : null; if (onto) app.ask('healing', onto);
   };
-  const label = () => { sound.textContent = sounds.on ? 'Sound: on' : 'Sound: off'; };
-  sound.addEventListener('click', () => { sounds.toggle(); label(); sound.blur(); });
-  label();
-  hud.prepend(low.element, hurt); hud.append(hearts.element, punch); side().append(sound, ...(DEV ? pullSliders(fight) : []));
+  menu.ways.sound = sounds;
+  hud.prepend(low.element, hurt); hud.append(hearts.element, punch); if (DEV) side().append(...pullSliders(fight));
 
   ahead(() => sounds.prepare());
   // The browser prepares the round shade over a slot that waits, and a wide soft glow, only when it first paints one, which can stop the picture for up to 0.3 seconds.

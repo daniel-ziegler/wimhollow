@@ -24,7 +24,6 @@ button:disabled { opacity: .55; cursor: default; }
 #door-note:empty { min-height: 0; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; }
-#who { position: absolute; pointer-events: auto; touch-action: manipulation; user-select: none; -webkit-user-select: none; margin: 0; top: max(.7rem, env(safe-area-inset-top)); left: max(.8rem, env(safe-area-inset-left)); padding: .25rem .8rem; border-radius: 1rem; background: rgb(24 28 52 / .75); font-size: .88rem; max-width: 60vw; }
 #notice { position: absolute; z-index: 1; margin: 0; top: max(3.4rem, calc(env(safe-area-inset-top) + 3rem)); left: 50%; transform: translateX(-50%); padding: .45rem 1rem; border-radius: 1rem; background: rgb(24 28 52 / .92); text-align: center; width: max-content; max-width: 90vw; }
 #tools { position: absolute; bottom: max(1rem, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; gap: .4rem; padding: .4rem; border-radius: 1rem; background: rgb(24 28 52 / .82); pointer-events: auto; }
 #tools button { background: transparent; color: inherit; font-size: .88rem; min-width: 4.3rem; padding: .3rem .6rem; }
@@ -54,7 +53,7 @@ body.at-garden .over { display: none; }
 /* Something optional, about to go away by itself. */
 .over.fade { opacity: 0; transition: opacity .4s; }
 @keyframes over-in { from { opacity: 0; } }
-#side { position: absolute; top: max(3.2rem, calc(env(safe-area-inset-top) + 2.8rem)); left: max(.8rem, env(safe-area-inset-left)); display: grid; justify-items: start; gap: .5rem; pointer-events: none; }
+#side { position: absolute; top: max(.8rem, env(safe-area-inset-top)); left: max(.8rem, env(safe-area-inset-left)); display: grid; justify-items: start; gap: .5rem; pointer-events: none; }
 #side > * { pointer-events: auto; }
 #side button { min-height: 2.75rem; font-size: .88rem; }
 .panel { width: min(17rem, calc(100vw - 1.6rem)); max-height: calc(50dvh - 6rem); overflow: auto; display: flex; flex-wrap: wrap; gap: .4rem; padding: .7rem; border-radius: 1rem; background: rgb(24 28 52 / .92); }
