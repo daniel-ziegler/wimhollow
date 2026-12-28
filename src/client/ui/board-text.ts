@@ -12,7 +12,7 @@ import { KIND_NAMES, nameOfKind, whereIn } from './kind-text';
 import { isDry, cellsOf, pieceOf, PIECES, type Sewn, WAYS, work, wornIn, wornOn, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { numbersOf, plain } from './numbers';
 import { linesOf, plainOf, STATS, type Effect } from './effect';
-import { attachedEffects, bothOf } from './effects';
+import { attachedEffects, bendEffects, bothOf } from './effects';
 import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
 import { SPIRIT } from '../../rules/spirit';
@@ -80,6 +80,8 @@ export const shinesOn = (board: Board, from: number, does: Working): string[] =>
   for (const s of does.shines) if (s.from === from) { const line = `${ITEMS[board.pieces[s.to]!.item].name}|${signed(s.adds)}`; to.set(line, (to.get(line) ?? 0) + 1); }
   const { turns } = pieceOf(board.pieces[from]!.item)!, turned = turns && does.arrows.filter(a => a.from === from && a.state === 'on' && a.to !== null && !wornIn(board.pieces[a.to]!.item)).map(a => row('gains', ITEMS[board.pieces[a.to!]!.item].name, `turns into ${TAG_NAMES[turns]}`));
   if (turned?.length) return turned;
+  const bend = does.bound.get(from), at = bend && does.arrows.find(a => a.from === from && a.state === 'on')?.to;
+  if (bend && at != null) return [row('gains', ITEMS[board.pieces[at]!.item].name, linesOf(bendEffects(bend)).map(l => l.html).join(', '))];
   return [...to].map(([line, n]) => { const [name, adds] = line.split('|'); return row('gains', `${name}${n > 1 ? ` ×${n}` : ''}`, `${adds} Efficacy`); });
 };
 /** "Firefly, 2 Slingshots and Firecracker". */
@@ -151,6 +153,10 @@ export function whyNot(board: Board, id: number, does: Working = work(board)): s
   if (info.braids) {
     const to = mine[0]?.to == null ? null : board.pieces[mine[0].to]!.item;
     return to === null || wornIn(to) === 'pendant' ? 'No effect: point its arrow at your main hand, your boots, or a patch that takes an element.' : `No effect yet: point two different element patches at the ${ITEMS[to].name}.`;
+  }
+  if (info.binds) {
+    const to = mine[0]?.to, there = to == null ? undefined : pieceOf(board.pieces[to]!.item);
+    return there && !there.links && (there.turns || there.copies) ? `No effect: the ${ITEMS[board.pieces[to!]!.item].name} at its arrow has no effect either.` : 'No effect: point its arrow at an element patch.';
   }
   const crowd = does.crowded.get(id);
   if (crowd) {

@@ -17,8 +17,8 @@ export const WHENS = {
 export type At = keyof typeof ATS;
 export const ATS = { front: 'yellow arrow', either: 'yellow arrows', back: 'red arrow', starts: 'green arrow' } as const;
 /** What lies there. */
-export type What = 'gear' | 'special' | 'patch' | 'any' | 'helper' | WearSlot | 'yellow_pendant' | 'blue_pendant';
-const WHATS: Record<What, string> = { gear: 'Gear', special: 'Special', patch: 'Patch', any: 'Gear or patch', weapon: 'Main hand', helper: 'Main hand that targets Friends or Both', offhand: 'Off-hand', boots: 'Boots', pendant: 'Pendant', yellow_pendant: 'Yellow Pendant', blue_pendant: 'Blue Pendant' };
+export type What = 'gear' | 'special' | 'patch' | 'element' | 'any' | 'helper' | WearSlot | 'yellow_pendant' | 'blue_pendant';
+const WHATS: Record<What, string> = { gear: 'Gear', special: 'Special', patch: 'Patch', element: 'Element patch', any: 'Gear or patch', weapon: 'Main hand', helper: 'Main hand that targets Friends or Both', offhand: 'Off-hand', boots: 'Boots', pendant: 'Pendant', yellow_pendant: 'Yellow Pendant', blue_pendant: 'Blue Pendant' };
 
 /** Who gets it. */
 export type Who = keyof typeof WHOS | { readonly more: number };
@@ -61,7 +61,7 @@ export type Does =
   | { readonly k: 'stat'; readonly stat: Stat; readonly by: number; /** Whole numbers, not a part. */ readonly flat?: true }
   | { readonly k: 'damage'; /** A number, or a part of what `of` does. */ readonly much?: number; readonly part?: number; readonly of?: 'hit' | 'second' | 'stacked' | 'taken' }
   | { readonly k: 'stack'; readonly state: Element; readonly many: number }
-  | { readonly k: 'most'; readonly state: Element | 'each'; readonly by: number }
+  | { readonly k: 'most'; readonly state: Element | 'each' | 'its'; readonly by: number }
   | { readonly k: 'heal'; readonly much?: number; readonly part?: number; /** Of what the line before says. */ readonly of?: 'that' }
   /** Whom a click is for. */ | { readonly k: 'target'; readonly at: Target }
   | { readonly k: 'stun' } | { readonly k: 'taunt' } | { readonly k: 'slow'; readonly part: number }
@@ -128,7 +128,7 @@ function deed(does: Does, who: string, per = '', many = false): string {
       return `deals ${own || `${pct(does.part!)} ${of}`}${per}${to}`;
     }
     case 'stack': return `applies ${n(does.many)} ${ELEMENTALS[does.state].stack}${to}`;
-    case 'most': return `${signed(does.by, true)} maximum stacks of ${does.state === 'each' ? 'each element' : ELEMENTALS[does.state].stack}`;
+    case 'most': return `${signed(does.by, true)} maximum stacks of ${does.state === 'each' ? 'each element' : does.state === 'its' ? 'its element' : ELEMENTALS[does.state].stack}`;
     case 'heal': return `heals ${who || 'you'} for ${does.much === undefined ? `${pct(does.part!)} of ${does.of === 'that' ? 'that' : 'the hit’s damage'}` : `${n(round(does.much))} health`}${per}`;
     case 'target': return `<span class="target ${does.at}">${TARGETS[does.at]}</span>`;
     case 'stun': return `Stuns ${who}`;

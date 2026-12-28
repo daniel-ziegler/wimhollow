@@ -1,8 +1,10 @@
 // When each step of rules/patch-order.ts opens. Everyone goes through them at their own pace: a step opens once its moment in the game has come and this person has fought with a patch of the step before it.
 // Nobody ever has to do this to get on. Whoever leaves the Patchwork alone simply hears of nothing more.
 import type { Adventure, Note } from '../adventure';
-import type { ItemId } from '../items';
+import { isRecipeId, type ItemId } from '../items';
 import { isPatch } from '../patchwork';
+import { canHelp } from '../helping';
+import { CLICKS } from '../clicks';
 import { PATCH_STEPS, patchesOf, stepOfPatch, type StepId } from '../patch-order';
 import { PENDANTS } from '../teaches';
 import type { Player } from '../world';
@@ -41,11 +43,16 @@ export const hadPendant = (adventure: Adventure, player: Player): boolean => min
 export const isPatchTime = (adventure: Adventure, player: Player, item: ItemId): boolean => { const step = stepOfPatch(item); return step !== undefined && isStepOpen(adventure, player, step); };
 const isUsed = ({ own, any }: Mine, id: StepId) => (own[id] ?? 0) >= STEPPING.fights || (any[id] ?? 0) >= STEPPING.orAny;
 
+/** The weapons that help friends, which are the only ones that a Helping Hand does something for. */
+const HELPERS = (Object.keys(CLICKS) as ItemId[]).filter(item => canHelp(item));
+/** Whether they have one, or know how to make one. */
+const canHaveHelper = (adventure: Adventure, player: Player) => HELPERS.some(item => adventure.bag(player)[item] || (isRecipeId(item) && adventure.hasLearned(player, item)));
+
 /** Which step comes before each, and what else has to have happened. The first one is opened by someone's Needle (teaching.ts). */
 const OPENS: Record<Exclude<StepId, 'first'>, { after: StepId; when?(adventure: Adventure, player: Player, mine: Mine): boolean }> = {
   tricks: { after: 'first' },
-  // Beside the others: whoever plays alone misses nothing, and it comes once somebody joins.
-  friends: { after: 'tricks', when: a => [...a.players.values()].filter(p => !isOnOwn(a, p)).length > 1 },
+  // Beside the others: whoever plays alone misses nothing, and it comes once somebody joins, and never before they can have a weapon that helps friends.
+  friends: { after: 'tricks', when: (a, p) => [...a.players.values()].filter(o => !isOnOwn(a, o)).length > 1 && canHaveHelper(a, p) },
   elements: { after: 'tricks', when: (a, p) => levelOf(a, p) >= LEVEL.elements },
   price: { after: 'elements', when: (a, p) => levelOf(a, p) >= LEVEL.price },
   energy: { after: 'price', when: (_a, _p, mine) => mine.pendants.length > 0 },
