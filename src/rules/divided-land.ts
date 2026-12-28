@@ -198,6 +198,11 @@ export function onStairs(drops: readonly Drop[] | undefined, x: number, z: numbe
     return down > -0.1 && down < 1.2 && Math.abs(across) < STAIRS_WIDE + 0.4;
   })) ?? false;
 }
+/** Whether something is in the strip in front of a rim where its rock face is drawn, or right beside it. */
+export const atRockFace = (drops: readonly Drop[] | undefined, x: number, z: number) => drops?.some(({ rim, high }) => {
+  const far = high * SEEN_DOWN;
+  return [0, 0.25, 0.5, 0.75, 1].some(share => rim.some(([a, b]) => length(a + SIN * far * share - x, b + COS * far * share - z) < 2.6));
+}) ?? false;
 /** The lower ground lies on the left of a rim. */
 const sideOf = (dx: number, dz: number) => ({ dx: dz, dz: -dx });
 /** A step down along a rim, with stairs wherever a way crosses it and close to these shares of its length, and what stops people at its rock face. */
