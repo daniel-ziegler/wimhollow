@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { digNow } from '../../../rules/features/kinds/grumpeak';
 import { kindOf } from '../../../rules/features/kinds';
-import { clamp } from '../../../rules/numbers';
+import { clamp, mix } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import { even, petal, type Egg } from '../face';
 import { Model, tube } from '../model';
@@ -48,7 +48,16 @@ let made: MoleShapes | null = null;
 export class GrumpeakFigure extends MoletainFigure { constructor() { super(made ??= shapes(), digNow); } }
 
 /** The way that it charges along under the ground. */
-export function chargeStrip(imp: SeenImp): Strip | null {
+const slapped = new Set<number>();
+export function grumpeakStrip(imp: SeenImp): Strip | null {
+  // Its slap: the ground in front of it, first where its hands land and then as far as stones come up. What the strip shows is all that can be hit.
+  const { lane, row, slam, raises, slaps } = digNow(), { state, t } = imp, far = kindOf(imp).power?.reach ?? 1;
+  if (state === 'slap') slapped.add(imp.id); else if (state !== 'tired') slapped.delete(imp.id);
+  if (lane && (state === 'wind' || slapped.has(imp.id))) {
+    const long = row.first + (row.count - 1) * row.apart * far, all = long + 2 * lane, hands = (slam.reach * far + lane) / all, since = state === 'tired' ? slaps + t : t, ends = row.warns + row.count * row.each;
+    if (state === 'wind') return { long, wide: lane, look: 'crack', fill: hands * clamp(t / raises), show: clamp(t / 110), aims: true };
+    return since > ends + 200 ? null : { long, wide: lane, look: 'crack', fill: mix(hands, 1, clamp(since / ends)), show: 1 - clamp((since - ends) / 200), aims: false };
+  }
   const { charge } = digNow(), reach = kindOf(imp).power?.reach ?? 1;
   if (!charge || (imp.state !== 'crouch' && imp.state !== 'spring')) return null;
   const strip = { long: charge.long * reach, wide: charge.wide * reach, look: 'charge' as const };
