@@ -17,7 +17,7 @@ export function goToMenu(game: Game, go: (at: { x: number; z: number }) => void)
     for (const { name, part, at } of subbiomesOn(game.land, game.gear)) {
       if (part !== last) { const heading = document.createElement('li'); heading.className = 'part'; heading.textContent = last = part; list.append(heading); }
       const item = document.createElement('li'), button = document.createElement('button'), title = document.createElement('strong');
-      button.type = 'button'; title.textContent = name; button.append(title);
+      button.type = 'button'; title.textContent = name.replace(/^The /, ''); button.append(title);
       button.addEventListener('click', () => {
         go(at); button.blur();
         for (const old of list.querySelectorAll('[aria-current]')) old.removeAttribute('aria-current');
