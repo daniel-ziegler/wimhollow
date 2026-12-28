@@ -21,8 +21,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   bellwether: 'world=gear&show=bellwether',
   // The very first patch, as people have it after the Seamantis.
   'first-patch': 'first&wear=thorn_sword,leather_boots&bag=ladybird&say=Open the Patchwork (P) and put your first patch on.',
-  // The order in which patches come: a bar goes from step to step, with what people have by then.
-  patches: 'step=1&foes=imp*3',
+  // The order in which patches come, to change, play and approve. With &step=4 it plays from that step.
+  patches: '',
   canoe: 'world=wide&show=canoe&quiet',
   trader: 'world=wide&show=trader&quiet',
   market: 'world=wide&show=market&quiet',

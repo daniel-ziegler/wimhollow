@@ -1,13 +1,31 @@
-#patch-tour { position: fixed; left: .75rem; top: 11rem; z-index: 6; display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; width: 12.5rem; padding: .55rem .7rem; border-radius: 1rem; background: #fff6df; color: #4a3423; box-shadow: 0 .2rem .8rem #1d183055; pointer-events: auto; font-size: .85rem; line-height: 1.35; }
-#patch-tour > div { grid-column: 1 / -1; }
-#patch-tour h2 { margin: 0; font-size: 1rem; }
-#patch-tour p { margin: .1rem 0 0; }
-#patch-tour small { font-size: .78rem; opacity: .8; }
-#patch-tour button { min-width: 2.75rem; min-height: 2.75rem; font-size: 1.3rem; }
-#patch-tour button:disabled { opacity: .35; }
+/* While somebody plays an order of the patches: the bar at the left, and the choice between two patches. */
+#patch-tour { position: fixed; left: .75rem; top: 11rem; z-index: 6; display: grid; gap: .35rem; width: 13.5rem; padding: .65rem .75rem; border: 3px solid #1d1830; border-radius: 1rem; background: #fff6df; color: #1d1830; pointer-events: auto; font-size: .85rem; line-height: 1.35; }
+#patch-tour .fold { position: relative; display: grid; padding: 0 1.6rem 0 0; border: 0; background: none; text-align: left; font-weight: 500; }
+#patch-tour .fold strong { font: 600 1.05rem/1.2 Fredoka, sans-serif; }
+#patch-tour .fold i { position: absolute; right: .3rem; top: .9rem; width: .5rem; height: .5rem; border: solid; border-width: 0 2.5px 2.5px 0; transform: rotate(-135deg); }
+#patch-tour .fold[aria-expanded='false'] i { transform: translateY(-.15rem) rotate(45deg); }
+#patch-tour.folded > :not(.fold, .fresh) { display: none; }
+#patch-tour p { margin: .15rem 0; }
+#patch-tour small { font-size: .78rem; color: #4f4152; }
+#patch-tour button { min-height: 2.5rem; padding: .25rem .6rem; font-size: .84rem; line-height: 1.2; }
+#patch-tour .fresh { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .6rem; font-weight: 700; }
+#patch-tour .fresh b { color: #5b4bc4; }
+#patch-tour .fresh span { display: inline-flex; align-items: center; gap: .3rem; }
+#patch-tour .fresh img { width: 1.8rem; height: 1.8rem; object-fit: contain; }
+#patch-tour .next { border-color: #1d1830; }
+#patch-tour [aria-pressed='true'] { background: #cfe3b4; }
+#patch-choice { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 1rem; background: #1d183099; pointer-events: auto; }
+#patch-choice[hidden] { display: none; }
+#patch-choice .offer { width: min(34rem, 100%); padding: 1rem; border: 3px solid #1d1830; border-radius: 1.2rem; background: #fff6df; color: #1d1830; }
+#patch-choice h2 { margin: 0 0 .7rem; font: 600 1.3rem/1.2 Fredoka, sans-serif; text-align: center; }
+#patch-choice .offer > div { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+#patch-choice button { display: grid; justify-items: center; align-content: start; gap: .4rem; padding: .8rem; border: 2px solid #1d183040; background: #f3e4c4; font-weight: 500; }
+#patch-choice button:hover { border-color: #1d1830; background: var(--button-lit); }
+#patch-choice img { width: 4.5rem; height: 4.5rem; object-fit: contain; }
 @media (max-width: 740px) {
-  #patch-tour { left: 50%; top: 7.5rem; transform: translateX(-50%); grid-template-columns: auto 1fr auto; align-items: center; width: calc(100vw - 1.5rem); font-size: .78rem; }
-  #patch-tour > div { grid-area: 1 / 2; }
+  #patch-tour { left: .6rem; right: .6rem; top: 7.5rem; width: auto; grid-template-columns: 1fr 1fr; padding: .5rem .6rem; font-size: .78rem; }
+  #patch-tour > div, #patch-tour .fold, #patch-tour .fresh { grid-column: 1 / -1; }
+  #patch-tour button { min-height: 2.75rem; }
   /* The patchwork takes the whole screen there. */
   body:has(#bag:not([hidden])) #patch-tour { display: none; }
 }
