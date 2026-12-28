@@ -531,16 +531,16 @@ const unwound = (blade: Blade, to: Blade, onward = false): Blade => {
 };
 /** The staff points ahead while its beam flows, and dips a little with each pulse. It stays up at the end, because the beam mostly goes on. */
 const CASTING: Stance = [0.25, 0.1, 1, 0.6, 0, 0, 0.55, 0.1], CASTING_BLADE: Blade = { yaw: 0.05, elev: 0.1, wrist: 0.85, roll: 0, far: 1.1 };
-/** The Wooden Staff's right click: it goes up over their head as they rise, and its foot comes down on the ground, which wakes the petals. Each with its moment. */
+/** The Wooden Staff's right click: its foot comes down on the ground at once, which sends out the blast, and they stay low for a moment as it goes. Each with its moment. */
 const PLANTS: readonly (readonly [ms: number, stance: Stance, blade: Blade])[] = [
-  [175, [-0.35, -0.16, -0.8, 0.4, 0, 0, 1.3, 0.6, -0.25], { yaw: 0.2, elev: 1.3, wrist: 0, roll: 0, far: 1.05, hands: { yaw: 0.2, elev: 0.75 } }],
-  [270, [0.2, 0.26, 4.4, 0.9, 0, 0, 0.9, 0.7, 0.4], { yaw: 0.2, elev: 1.5, wrist: 0, roll: 0, far: 1.15, hands: { yaw: 0.2, elev: -0.35 } }],
-  [430, [0.2, 0.2, 3.8, 0.9, 0, 0, 0.9, 0.7, 0.3], { yaw: 0.2, elev: 1.5, wrist: 0, roll: 0, far: 1.12, hands: { yaw: 0.2, elev: -0.3 } }],
-  [620, CASTING, CASTING_BLADE],
+  [65, [0.2, 0.28, 5, 0.9, 0, 0, 0.9, 0.7, 0.4], { yaw: 0.2, elev: 1.5, wrist: 0, roll: 0, far: 1.15, hands: { yaw: 0.2, elev: -0.35 } }],
+  [120, [0.2, 0.3, 5.4, 1, 0, 0, 0.9, 0.7, 0.42], { yaw: 0.2, elev: 1.5, wrist: 0, roll: 0, far: 1.17, hands: { yaw: 0.2, elev: -0.38 } }],
+  [260, [0.2, 0.2, 3.8, 0.9, 0, 0, 0.9, 0.7, 0.3], { yaw: 0.2, elev: 1.5, wrist: 0, roll: 0, far: 1.12, hands: { yaw: 0.2, elev: -0.3 } }],
+  [460, CASTING, CASTING_BLADE],
 ];
 function planting(ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade } {
   let before: readonly [number, Stance, Blade] = [0, from, fromBlade];
-  for (const key of PLANTS) { if (ms < key[0]) { const q = clamp((ms - before[0]) / (key[0] - before[0])), t = key === PLANTS[1] ? q * q : smooth(q); return { stance: each(before[1], key[1], t), blade: { ...blend(before[2], key[2], t), glow: 0.6 * Math.exp(-(((ms - 270) / 110) ** 2)) } }; } before = key; }
+  for (const key of PLANTS) { if (ms < key[0]) { const q = clamp((ms - before[0]) / (key[0] - before[0])), t = key === PLANTS[0] ? 1 - (1 - q) ** 2 : smooth(q); return { stance: each(before[1], key[1], t), blade: { ...blend(before[2], key[2], t), glow: 0.6 * Math.exp(-(((ms - 40) / 110) ** 2)) } }; } before = key; }
   return { stance: before[1], blade: before[2] };
 }
 function casting(ms: number, from: Stance, fromBlade: Blade, move = 0): { stance: Stance; blade: Blade } {

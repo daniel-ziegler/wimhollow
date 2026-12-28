@@ -20,7 +20,7 @@ const COUNTS = 1100, ADDS = 250;
 /** Health that somebody just got, over their head. */
 interface Count { who: number; much: number; at: number; x: number; z: number; sprite: THREE.Sprite }
 /** In milliseconds: the beam gets there, lets go, and a wave of health runs along it before it heals. */
-const REACHES = 220, LETS_GO = 180, WAVE = 260;
+const REACHES = 110, LETS_GO = 90, WAVE = 260;
 /** It waits so long for the next cast, which can come late over a slow connection, before it lets go by itself. */
 const WAITS = 600;
 /** With an element other than life, each pulse also shoots a ray of it along the beam. last: how much thicker the third one is. */
@@ -50,7 +50,7 @@ function live(game: Game): Scene {
     light.begin();
     for (const who of game.people.keys()) {
       const swing = fight.swings.get(who), b = beams.get(who), on = (swing?.weapon === 'bloom_staff' && !swing.move) || (who === game.you && fight.channel);
-      const much = clamp((lit.get(who) ?? 0) + passed / (on ? 120 : -220)), at = game.people.get(who)?.shown, tip = blossoms.get(who);
+      const much = clamp((lit.get(who) ?? 0) + passed / (on ? 50 : -110)), at = game.people.get(who)?.shown, tip = blossoms.get(who);
       if (!much || !at || !tip) { lit.delete(who); continue; }
       lit.set(who, much);
       const element = elements.edges.get(who) ?? null, from = { x: at.x + tip.x, y: tip.y, z: at.z + tip.z }, to = b?.last ? { ...b.last, y: b.to === null && b.foe !== null && b.foe <= 0 ? 0.9 : 0.6 } : null;
