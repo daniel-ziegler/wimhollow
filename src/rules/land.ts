@@ -1,7 +1,7 @@
 import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
 import { CHUNK, oakFoot } from './forest';
 import { hasMarketRoom, inMarket, keepInMarket } from './market';
-import { hasRoom, isBeyond, keepClear } from './mountain';
+import { hasRoom, isBeyond, keepClear, nearRim } from './mountain';
 import { deckAt } from './decks';
 import { alongPerch, isPerched, STEEP } from './waterfall';
 import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
@@ -368,14 +368,28 @@ export class Land {
     }
     const beyond = this.beyond(x, z);
     if (!person && beyond !== this.beyond(body.x, body.z)) return;
-    if (beyond) {
+    // The mountain's cliffs already keep people off just before the line where the painted land begins. Asked only past that line, they would be moved back over it
+    // and walk up to it again, over and over.
+    const atCliff = beyond || (person && this.map.mountain !== undefined && nearRim(x, z));
+    if (atCliff) {
       const at = { x, z };
-      if (this.inMarket(x, z)) keepInMarket(at); else keepClear(at);
+      if (!this.inMarket(x, z)) keepClear(at);
+      else {
+        keepInMarket(at);
+        // Outside the market nothing is known of its cliffs, so whoever is moved back out stops where they were and slides along.
+        if (!this.beyond(body.x, body.z) && !this.beyond(at.x, at.z)) {
+          const px = at.x - x, pz = at.z - z, far = Math.sqrt(px * px + pz * pz), back = far > 1e-6 ? ((at.x - body.x) * px + (at.z - body.z) * pz) / far : 0;
+          if (back > 0) { at.x -= px / far * back; at.z -= pz / far * back; }
+        }
+      }
       ({ x, z } = at);
     }
-    // Slide along water and the world's edge.
-    if (this.canWalk(x, z)) { body.x = x; body.z = z; }
-    else if (this.canWalk(x, body.z)) body.x = x;
-    else if (this.canWalk(body.x, z)) body.z = z;
+    // Slide along water and the world's edge. A cliff never moves anyone against the way they walk, or they would shake in its corners.
+    const goes = (toX: number, toZ: number) => {
+      if ((atCliff && (toX - body.x) * move.dx + (toZ - body.z) * move.dz < 1e-6) || !this.canWalk(toX, toZ)) return false;
+      body.x = toX; body.z = toZ;
+      return true;
+    };
+    if (!goes(x, z) && !goes(x, body.z)) goes(body.x, z);
   }
 }
