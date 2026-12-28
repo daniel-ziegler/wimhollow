@@ -5,17 +5,19 @@ import type { Player } from '../world';
 import type { Feature } from './feature';
 import { HEART_KINDS } from './health';
 
-/** hearts: what one adds while it is worn, which is the same for all. Their ids are saved, so never rename one. */
+/** The hearts that any outfit adds while it is worn. 0 for now, so that they only change how someone looks. With 1, they give health again and the screens say so. */
+const HEARTS: number = 0;
+/** Their ids are saved, so never rename one. */
 export const OUTFITS = {
-  forest_warden: { name: 'Forest Warden', hearts: 1 },
-  mushroom_sage: { name: 'Mushroom Sage', hearts: 1 },
-  moonmoth: { name: 'Moonmoth', hearts: 1 },
+  forest_warden: { name: 'Forest Warden' },
+  mushroom_sage: { name: 'Mushroom Sage' },
+  moonmoth: { name: 'Moonmoth' },
 } as const;
 export type OutfitId = keyof typeof OUTFITS;
 export const OUTFIT_IDS = Object.keys(OUTFITS) as OutfitId[];
 export const isOutfitId = (value: unknown): value is OutfitId => typeof value === 'string' && Object.hasOwn(OUTFITS, value);
-/** The health that an outfit adds, as screens say it. */
-export const healthOf = (id: OutfitId) => OUTFITS[id].hearts * HEART_KINDS[0].adds;
+/** The health that an outfit adds, as screens say it, and 0 for none. */
+export const OUTFIT_HEALTH = HEARTS * HEART_KINDS[0].adds;
 /** What the Wartlock's fall lets someone choose from. */
 export const REWARD: readonly OutfitId[] = ['forest_warden', 'mushroom_sage', 'moonmoth'];
 
@@ -44,7 +46,7 @@ function keep(adventure: Adventure, player: Player, next: Closet) {
 
 export const outfitWornBy = (adventure: Adventure, player: Player): OutfitId | null => closet(adventure, player).worn;
 /** The hearts that their outfit adds. */
-export const outfitHearts = (adventure: Adventure, player: Player): number => { const worn = outfitWornBy(adventure, player); return worn ? OUTFITS[worn].hearts : 0; };
+export const outfitHearts = (adventure: Adventure, player: Player): number => (outfitWornBy(adventure, player) ? HEARTS : 0);
 /** Lets them choose one, unless they have one. Returns whether they may. */
 export function offerOutfit(adventure: Adventure, player: Player): boolean {
   const own = closet(adventure, player);

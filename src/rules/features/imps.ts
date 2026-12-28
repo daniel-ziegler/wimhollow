@@ -178,7 +178,8 @@ export class Imps {
   spawn(x: number, z: number, orders: ImpOrders | null, kind: ImpKind = 'imp', rank = 0): Imp | null {
     const { land, now } = this.adventure;
     const own = kindOf({ kind, rank }), { room, form = 0 } = own;
-    if (!land.isFree(x, z) || (!orders && isHome(this.homes, { x, z })) || (room && roomAt(land, x, z) < room)) return null;
+    // Becca wants no enemies in the ruined market, so nothing appears in there, comes in or goes after anyone inside.
+    if (!land.isFree(x, z) || land.inMarket(x, z) || (!orders && isHome(this.homes, { x, z })) || (room && roomAt(land, x, z) < room)) return null;
     const imp: Imp = {
       id: this.next++, kind, rank, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: fullHealth(own, { form }, this.adventure.gear), state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
       home: { x, z }, returning: false, provoked: -Infinity, stun: { ms: 0, again: 0, over: 0 }, via: null, stroll: { x, z, until: 0 }, orders, form, troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
@@ -313,6 +314,7 @@ export class Imps {
   private minds(imp: Imp, p: Player) { return p.id === imp.target && this.adventure.now - imp.provoked < LEASH.minds; }
   /** Whether it still goes after someone where they are now. */
   private keeps(imp: Imp, p: Player): boolean {
+    if (this.adventure.land.inMarket(p.x, p.z)) return false;
     if (imp.orders) return true;
     const { roam, lose } = this.ranges(imp), out = far(p, imp.home), gap = far(p, imp);
     if (this.minds(imp, p)) return true;
@@ -578,6 +580,7 @@ export class Imps {
     const out = far(body, imp.home);
     if (!imp.orders && !imp.going && out > this.ranges(imp).roam + LEASH.more && out > far(imp, imp.home)) return;
     if (!imp.going && this.leavesHollow(imp, body, HOLLOW_EDGE.enemy)) return;
+    if (land.inMarket(body.x, body.z)) return;
     // Whoever is in there already may leave.
     if (!imp.orders && ((isHome(this.homes, body) && !isHome(this.homes, imp)) || (this.isNight && isKept(land, body) && !isKept(land, imp)))) return;
     imp.x = body.x; imp.z = body.z;
