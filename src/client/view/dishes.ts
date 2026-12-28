@@ -44,6 +44,8 @@ const bowl = (tones: Tones, band?: Tones, wide = 0.31) => [
 ];
 /** The bottom crust of a pie with its wavy rim. */
 const crust = () => { const n = 14; return [soft(turned([[0, 0], [0.26, 0], [0.34, 0.12], [0.33, 0.13], [0, 0.12]], 16, 36), CLAY), ...Array.from({ length: n }, (_, i) => { const a = i / n * TAU; return ball([Math.sin(a) * 0.325, 0.145, Math.cos(a) * 0.325], [0.08, 0.042, 0.055], CRUST, [0, a, 0]); })]; };
+/** Strips of crust over a pie, there and across. */
+const lattice = (at: readonly number[]) => at.flatMap(x => [soft(put(new THREE.CapsuleGeometry(0.028, 0.48, 4, 10), [x, 0.17, 0], [Math.PI / 2, 0, 0]), CRUST), soft(put(new THREE.CapsuleGeometry(0.028, 0.48, 4, 10), [0, 0.185, x], [0, 0, Math.PI / 2]), CRUST)]);
 const shell = (tones: Tones, ribs: number) => soft(turned([[0, 0], [0.17, 0], [0.3, 0.09], [0.33, 0.2], [0.28, 0.3], [0.25, 0.3], [0.27, 0.2], [0.2, 0.17], [0, 0.17]], 28, 48), tones, c => { const rib = Math.cos(Math.atan2(c.p.z, c.p.x) * ribs); times(c, 0.9 + 0.1 * rib, 0.8 + 0.18 * rib, 0.78 + 0.18 * rib); });
 /** A jar full of jam or syrup, with a cloth tied over it. */
 const jar = (tones: Tones, cloth: Tones) => [
@@ -76,6 +78,13 @@ export const DISH_SHAPES: Record<DishId, () => Shape> = {
   three_berry_pie: () => serve(...crust(), pool(0.29, 0.14, PLUM),
     ...[-0.17, 0, 0.17].flatMap((x, i) => { const long = i === 1 ? 0.6 : 0.5; return [soft(put(new THREE.CapsuleGeometry(0.028, long, 4, 10), [x, 0.17, 0], [Math.PI / 2, 0, 0]), CRUST), soft(put(new THREE.CapsuleGeometry(0.028, long, 4, 10), [0, 0.195, x], [0, 0, Math.PI / 2]), CRUST)]; }),
     fruit('starberry', [-0.085, 0.2, 0.12], [0.6, -0.4, 0.2], 0.42), fruit('dewberry', [0.09, 0.14, 0.08], [0, 1, 0], 0.55), fruit('cloudberry', [0, 0.16, -0.09], O, 0.6), sprig([-0.08, 0.2, -0.08], [1, -2, 0], 0.15)),
+  // A whole nut in its shell on top, with an edelweiss beside it.
+  nutshell_pie: () => serve(...crust(), pool(0.29, 0.14, HONEY), ...lattice([-0.17, 0.17]),
+    roasted(fruit('acorn_squash', [-0.05, 0.13, -0.03], [0.15, 0.3, 0.12], 0.5)), fruit('edelweiss', [0.13, 0.2, 0.13], [0.5, 0.3, -0.15], 0.5), roasted(fruit('bellsquash', [0.17, 0.13, -0.11], [0.1, 1, -0.2], 0.42)), sprig([-0.2, 0.19, 0.12], [1, -0.7, 0], 0.17)),
+  // A nest of crust, with something in it that glitters.
+  magpie_pie: () => serve(...crust(), pool(0.29, 0.14, CARROT),
+    ...Array.from({ length: 16 }, (_, i) => { const a = i / 16 * TAU, r = 0.21 + 0.022 * Math.sin(i * 2.3); return soft(put(new THREE.CapsuleGeometry(0.021, 0.15, 4, 8), [Math.sin(a) * r, 0.175 + 0.028 * (i % 3), Math.cos(a) * r], [Math.PI / 2, a + Math.PI / 2 + 0.3 * Math.sin(i * 1.7), 0]), i % 4 ? CRUST : HONEY); }),
+    fruit('lantern_gourd', [-0.02, 0.16, -0.02], [0.05, 0.4, 0.1], 0.46), fruit('moonmorel', [0.13, 0.15, 0.06], [0.2, 0, -0.35], 0.42), ball([-0.12, 0.2, 0.1], 0.045, TONES.gold), ball([0.02, 0.19, 0.15], 0.036, SKY), soft(put(petal({ long: 0.27, wide: 0.075, thick: 0.014, bend: 0.25, rows: 8, sides: 8 }), [-0.13, 0.2, -0.07], [0.3, -0.4, 0.35]), [0x245a66, 0x3f9d9a, 0x9be0d2])),
   // Five long points of crust with gold in the middle.
   shooting_star_pie: () => { const { solid, glow } = GARDEN_ITEMS.starlit_fruit(), fruits = (['dewberry', 'cloudberry', 'dewberry', 'cloudberry', 'dewberry'] as const).map((id, i) => { const a = (i + 0.5) / 5 * TAU; return fruit(id, [Math.sin(a) * 0.23, 0.13, Math.cos(a) * 0.23], [0, i, 0], 0.27); });
     return serve(...crust(), pool(0.29, 0.14, PLUM), ...Array.from({ length: 5 }, (_, i) => soft(put(petal({ long: 0.31, wide: 0.15, thick: 0.05, bend: 0.05, tip: 1.7, belly: 0.2, rows: 6, sides: 8 }), [0, 0.18, 0], [Math.PI / 2, 0, i / 5 * TAU]), CRUST)),

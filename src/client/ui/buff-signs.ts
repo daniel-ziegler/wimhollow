@@ -37,10 +37,16 @@ const SIGNS: Record<BuffId | 'heals', string> = {
   quick: cord('M6 40 31 11', '#fff8e4', 5) + cord('M18 43 42 16', '#ffd86a', 5) + line('M5 17h9M3 25h7', '#a8e6ff', 3),
   // A foot that flies.
   dash: shape('M22 8h11v18l9 5c3 2 3 8 0 8H20c-3 0-4-2-3-5l5-11Z', '#f3a86a') + line('M4 14h11M2 23h11M5 32h8', '#a8e6ff', 3.4),
-  // A mountain.
   stars: shape('M24 4l5.500 13.500L44 18.500 33 28l3.500 14.500L24 34.500 11.500 42.500 15 28 4 18.500l14.500-1Z', '#ffd23f') + line('M17 22l5-7', '#fffbe0', 3.4),
   // A bee.
   bee: shape('M20 19c-8-12-17-8-13 0 2 4 8 5 13 3ZM26 19c8-12 17-8 13 0-2 4-8 5-13 3Z', '#e6f6ff') + shape('M23 17c9 0 14 5 14 12s-5 12-14 12S9 36 9 29s5-12 14-12Z', '#ffc93d') + line('M18 18c-2 7-2 15 0 22M26 18c2 7 2 15 0 22', '#4a2f2a', 4),
+  // Two feet of wind, one after the other.
+  leaps: cord('M7 12l11 12L7 36', '#a8e6ff', 5) + cord('M24 12l11 12-11 12', '#fff8e4', 5),
+  // An acorn in its cap.
+  shell: shape('M10 21h28c0 11-6 19-14 23C16 40 10 32 10 21Z', '#f0b45c') + line('M17 26c1 5 3 8 6 11', '#ffe2a8', 3.2) + shape('M6 21c0-9 8-13 18-13s18 4 18 13c-9 3-27 3-36 0Z', '#a3683c') + cord('M24 8c0-3 1-4 3-5', '#a3683c', 2.6) + line('M14 17l4-4M23 17l4-4M32 17l3-3', '#d99a62', 2.6),
+  // The head of a magpie.
+  magpie: shape('M30 20 46 25 30 30Z', '#ffc94d') + shape('M6 42c0-8 1-12 3-16C10 13 17 6 24 6c8 0 13 6 13 14 0 9-6 13-10 15l-2 7Z', '#3d3a6b') + shape('M13 42c0-7 4-11 11-9l3 2-2 7Z', '#fff8e4') + `<circle cx="26" cy="18" r="4" fill="#fff8e4"/><circle cx="27" cy="18" r="2.6" fill="#2a1a1c"/>` + line('M13 21c1-4 3-7 6-9', '#5fc2c4', 3),
+  // A mountain.
   steady: shape('M3 41 18 11l7 11 5-7 15 26Z', '#9aa6c4') + shape('M18 11l7 11-4 3-4-4-4 3-2-1Z', '#fffdf4'),
 };
 export const buffSign = (id: BuffId | 'heals') => `<svg viewBox="0 0 48 48" aria-hidden="true">${SIGNS[id]}</svg>`;
@@ -48,5 +54,5 @@ export const buffSign = (id: BuffId | 'heals') => `<svg viewBox="0 0 48 48" aria
 /** What a buff is called, in two words at most. */
 export const BUFF_NAMES: Record<BuffId | 'heals', string> = {
   heals: 'Healing', mends: 'Better healing', shows: 'Finder’s eye', armor: 'Tough skin', crits: 'Lucky strikes', hearts: 'More hearts', leads: 'Guiding light', glows: 'Glow', luck: 'Luck',
-  flow: 'Quick spirit', hides: 'Stealth', saves: 'Second chance', rages: 'Rage', quick: 'Quick hands', dash: 'Quick feet', steady: 'Sure footing', stars: 'Little stars', bee: 'Busy bee',
+  flow: 'Quick spirit', hides: 'Stealth', saves: 'Second chance', rages: 'Rage', quick: 'Quick hands', dash: 'Quick feet', steady: 'Sure footing', stars: 'Little stars', bee: 'Busy bee', leaps: 'Double dash', shell: 'Nutshell', magpie: 'Magpie',
 };
