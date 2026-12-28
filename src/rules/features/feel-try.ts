@@ -2,7 +2,7 @@
 // People choose what sets off what, and the board that does it is found here, so nobody has to sew one first.
 import type { Adventure } from '../adventure';
 import { energyIn, recipesOf, takesBoth, type ItemId, type WearSlot } from '../items';
-import { linksOf, cellsOf, coveredBy, FIELD, fits, isPatch, PATCH, pieceOf, ELEMENT_IDS, PIECES, WAYS, work, wornIn, type Board, type Element, type Placed, type Spot } from '../patchwork';
+import { linksOf, keyOf, pocketsIn, cellsOf, coveredBy, FIELD, fits, isPatch, PATCH, pieceOf, ELEMENT_IDS, PIECES, WAYS, work, wornIn, type Board, type Cell, type Element, type Placed, type Spot } from '../patchwork';
 import { WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
 import { readyAgain } from './abilities';
@@ -89,6 +89,7 @@ export function crowdText({ foes, still, apart, boss, only }: Crowd): string {
 /** Whole boards to try with one click, for patches that work in ways the four places between gear can't show. The gear is part of them. */
 const SEWN = {
   suns: { name: 'Suns on patches', pieces: [['moonsliver', 4, 4, 2], ['yellow_pendant', 4, 3, 0], ['leather_boots', 2, 0, 2], ['fire_patch', 5, 6, 2], ['ladybird', 5, 5, 2], ['sun_button', 5, 4, 0], ['mosquito', 3, 4, 0], ['sun_button', 5, 3, 1], ['sunflower', 6, 4, 0]] },
+  roomy: { name: 'Room for more patches', pieces: [['moonsliver', 3, 2, 0], ['yellow_pendant', 2, 0, 0], ['leather_boots', 5, 3, 0], ['mosquito', 2, 2, 0]], room: [[2, 3], [2, 4], [3, 1], [4, 1], [4, 2], [4, 3], [4, 4], [3, 5], [5, 2], [6, 2], [5, 4], [6, 4]] },
   keen: { name: 'Simple ones', pieces: [['moonsliver', 3, 2, 0], ['yellow_pendant', 2, 0, 0], ['leather_boots', 5, 3, 0], ['fire_patch', 3, 5, 3], ['mosquito', 2, 2, 0], ['lucky_penny', 2, 3, 0], ['dragonfly', 5, 1, 3], ['pocket_watch', 0, 0, 0]] },
   dash: { name: 'Dash chain', pieces: [['moonsliver', 3, 0, 3], ['yellow_pendant', 1, 3, 0], ['leather_boots', 0, 1, 3], ['fireball_patch', 1, 1, 0], ['firecracker', 2, 1, 0], ['slingshot', 3, 1, 3], ['fire_patch', 6, 0, 2], ['bead_string', 1, 2, 0]] },
   hits: { name: 'Every 4th hit', pieces: [['moonsliver', 0, 2, 3], ['yellow_pendant', 5, 2, 2], ['leather_boots', 2, 5, 2], ['woodpecker', 3, 0, 1], ['domino', 3, 1, 1], ['firefly', 3, 2, 2], ['knife_patch', 4, 2, 1], ['fireball_patch', 5, 1, 0], ['firecracker', 6, 1, 3], ['fire_patch', 1, 1, 1], ['glass_bead', 6, 2, 2]] },
@@ -145,7 +146,7 @@ const SEWN = {
   area_ring: { name: 'Outline: Fairy Ring', pieces: [['moonsliver', 3, 2, 2], ['yellow_pendant', 4, 0, 0], ['leather_boots', 1, 3, 0], ['fairy_ring', 2, 2, 2], ['lucky_penny', 2, 4, 0], ['mosquito', 3, 1, 1], ['bramble_thorn', 4, 2, 2]] },
   area_gnome: { name: 'Circle: Garden Gnome', pieces: [['moonsliver', 3, 3, 0], ['yellow_pendant', 5, 3, 1], ['leather_boots', 1, 4, 3], ['garden_gnome', 3, 2, 1], ['puffcap', 1, 3, 0], ['bramble_thorn', 4, 3, 2], ['sunflower', 2, 2, 3], ['seedling', 4, 2, 2], ['bluebell', 4, 1, 0]] },
   area_birds: { name: 'Diamond: Bird Bath', pieces: [['moonsliver', 3, 2, 1], ['yellow_pendant', 2, 1, 2], ['leather_boots', 5, 3, 1], ['bird_bath', 3, 1, 1], ['woodpecker', 2, 2, 2], ['crow_feather', 1, 1, 1], ['quick_feather', 3, 3, 3], ['firecracker', 1, 2, 1]] },
-} as const satisfies Record<string, { name: string; pieces: readonly Row[] }>;
+} as const satisfies Record<string, { name: string; pieces: readonly Row[]; /** Empty pockets beside them. */ room?: readonly Cell[] }>;
 /** Those for the elements, in lines. */
 export const ELEMENT_BOARDS = [['only_fire', 'only_lightning', 'only_life', 'only_wind', 'only_shadow', 'only_radiance'], ['wind_fire', 'wind_lightning', 'wind_life', 'wind_shadow', 'wind_radiance', 'three_mixed'], ['bend_cup', 'bend_tinder', 'bend_honey', 'bend_owl']] as const satisfies readonly (readonly (keyof typeof SEWN)[])[];
 /** Those for areas. */
@@ -159,10 +160,11 @@ const FIRST = ['linked', 'quick', 'deep', 'mender'] as const satisfies readonly 
 export const sewnNow = () => [...FIRST, ...SEWN_IDS.filter(id => !(FIRST as readonly SewnId[]).includes(id))];
 /** A whole board as it lies. */
 export function sewnBoard(id: SewnId): Board {
-  const old = laid.get(id), made = old ?? connected(boardWith(rowsNow(SEWN[id].pieces)));
+  const old = laid.get(id), sewn: { pieces: readonly Row[]; room?: readonly Cell[] } = SEWN[id], made = old ?? withRoom(connected(boardWith(rowsNow(sewn.pieces))), sewn.room ?? []);
   if (!old) laid.set(id, made);
   return made;
 }
+const withRoom = (board: Board, room: readonly Cell[]): Board => { const has = pocketsIn(board); return { ...board, spaces: [...board.spaces, ...room.filter(c => !has.has(keyOf(...c)))] }; };
 const laid = new Map<SewnId, Board>();
 /** Those without a pendant get the yellow one, where there is room. */
 function rowsNow(rows: readonly Row[]): readonly Row[] {

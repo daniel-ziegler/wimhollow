@@ -90,7 +90,6 @@
     #hud#hud .items:not(.windowed) .patchwork { --field: min(100cqh - 132px, 60cqw - 5.5rem); grid-template: auto minmax(0, 1fr) / minmax(4.3rem, 1fr) auto minmax(0, 2.3fr); grid-template-areas: "tray field sum" "tray told sum"; gap: .4rem .7rem; }
     #hud#hud .items:not(.windowed) nav { gap: 5px; padding-top: 6px; }
     #hud#hud .items:not(.windowed) nav button { height: clamp(22px, (100cqh - 170px) / 7, 44px); }
-    #hud#hud .items:not(.windowed) .with-gear .spaces { display: none; }
     #hud#hud .items:not(.windowed) .tabs [data-page=board] { width: 6.4rem; }
     #hud#hud #bench:not(.windowed) .tabs button { width: 7rem; }
     #hud#hud #bench:not(.windowed) .page { gap: 8px; padding-right: 10px; padding-bottom: 8px; }

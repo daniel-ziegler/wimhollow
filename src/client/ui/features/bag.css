@@ -87,8 +87,6 @@
 :is(#bag, #bench) nav [aria-pressed="true"] { width: calc(150 * var(--p)); background: var(--button-top); color: var(--ink); }
 :is(#bag, #bench) section { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 :is(#bag, #bench) h2 { font: 600 max(46 * var(--p), 1.35rem)/1.1 Fredoka, sans-serif; }
-#bag .spaces { margin-left: .7em; font: 800 max(24 * var(--p), .85rem)/1 Nunito, sans-serif; color: var(--t3); white-space: nowrap; }
-#bag .spaces.full { color: var(--gold2); }
 :is(#bag, #bench) .hint { position: absolute; right: calc(48 * var(--p)); top: calc(36 * var(--p)); font-size: max(24 * var(--p), .85rem); color: var(--t3); text-align: right; }
 :is(#bag, #bench) .pockets { --p: var(--pocket); flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; display: grid; grid-template-columns: repeat(auto-fill, calc(184 * var(--p))); align-content: start; gap: calc(18 * var(--p)); padding: calc(18 * var(--p)) calc(20 * var(--p)) calc(24 * var(--p)) calc(8 * var(--p)); margin-left: calc(-8 * var(--p)); }
 :is(#bag, #bench) .pocket { height: calc(184 * var(--p)); border-radius: calc(26 * var(--p)) calc(26 * var(--p)) calc(46 * var(--p)) calc(46 * var(--p)); background: var(--t1); box-shadow: inset 0 calc(15 * var(--p)) 0 var(--t2), inset 0 calc(18 * var(--p)) 0 var(--ink); cursor: grab; }
