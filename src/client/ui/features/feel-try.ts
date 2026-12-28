@@ -1,5 +1,6 @@
 // The playground for how fighting feels (?test=feel): swap weapon, off-hand, pendant and the patches between them while you fight, and see which patch fires on which hit.
 // The boards come from rules/features/feel-try.ts. "Copy this setup" makes a link that opens the same again.
+import { PRETEND } from '../../levels';
 import { query } from '../../address';
 import { fightOf, SLOWDOWN, slowdown } from '../../fight';
 import { frozeBefore } from '../../froze';
@@ -115,6 +116,7 @@ export function feelPage(app: App) {
   if (query.has('leap')) FROM_DASH.quick = Math.min(3, Math.max(1, Number(query.get('leap')) || FROM_DASH.quick));
   if (query.has('head')) HEAD.turns = Math.min(1.5, Math.max(0, Number(query.get('head'))));
   document.body.classList.add('trying-feel');
+  PRETEND.on = true;
 
   const button = (html: string, act: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
   const row = (title: string, ...inside: HTMLElement[]) => { const part = document.createElement('div'), head = document.createElement('strong'), picks = document.createElement('div'); head.textContent = title; picks.className = 'picks'; picks.append(...inside); part.append(head, picks); return { part, head, picks }; };

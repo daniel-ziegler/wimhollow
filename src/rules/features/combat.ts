@@ -19,7 +19,7 @@ import { FIRST_HEALTH, nextHealth } from './health';
 import { IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
 import { blowOf, IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import { powerOf } from './kinds/ranks';
-import { dropShield, givenBy, GUARD, isAway, isRaised, lessBy, stops } from './shield';
+import { dropShield, freeAfter, givenBy, GUARD, isAway, isRaised, lessBy, stops } from './shield';
 import { round } from '../numbers';
 
 /** Whether blows with it neither push nor stop anyone. client/elements.ts says the same. */
@@ -105,7 +105,7 @@ export const WEAPONS = {
     { time: 225, contact: 104, damage: 5.5, stagger: 4, push: 1, pull: 0.1 },
     { time: 235, contact: 98, damage: 5.5, stagger: 4, push: 1, pull: 0.1 },
     { time: 780, contact: 370, damage: 17, stagger: 22, push: 5.5, pull: 0.45, reach: 2.3, line: 0.55, charges: true },
-  ], special: { time: 340, contact: 130, damage: 10, stagger: 5, push: 0, pull: 0, reach: 7.5, charges: true, afar: true } },
+  ], special: { time: 360, contact: 130, damage: 10, stagger: 6, push: 1.5, pull: 0.1, reach: 5.5, charges: true, afar: true } },
   /** Up from one side and up from the other, nearly all around, but for right behind, and then down in front with everything they have. The one before the last pushes only a little, so that whoever it hit still stands where the last comes down. The special spins with it, see twirl.ts: its numbers are for one cut of each turn, and its time is for all turns together. */
   frostfang: { reach: 2.2, arc: 2.1, most: 10, hearts: 0, from: 5.2, moves: [
     { time: 640, contact: 320, damage: 16, stagger: 12, push: 2.4, pull: 0.35, charges: true },
@@ -144,7 +144,7 @@ export const WEAPONS = {
   acorn_shield: { reach: 1.25, arc: 1.6, most: 6, hearts: 0, from: 3.8, moves: [
     { time: 340, contact: 145, damage: 5, stagger: 6, push: 2, pull: 0.15 },
     { time: 340, contact: 150, damage: 5, stagger: 6, push: 2, pull: 0.15 },
-    { time: 680, contact: 340, damage: 12, stagger: 30, push: 8, pull: 0.5, reach: 1.45, arc: 0.95, charges: true },
+    { time: 800, contact: 340, damage: 14, stagger: 30, push: 8, pull: 0.5, reach: 1.45, arc: 0.95, charges: true },
   ] },
   /** The same two slashes, and then it flies out, comes back, and hits both ways. How it flies is THROW in shield.ts, and the next strike waits until it is caught. */
   silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, moves: [
@@ -242,6 +242,8 @@ interface Hero {
   weapon: WeaponName;
   /** What their board makes of it, and whether the shield cut their last blow short. */
   quick: number; big: number; cut: boolean;
+  /** How many times as fast as usual their last swing went, with all that quickened it. */
+  pace: number;
   /** The blows of a special that are still to come, see `flurry`. */
   flurry: { at: number; dir: number; move: number; /** For how many milliseconds a dash holds this blow back. */ holds: number; /** So many times as strong as usual. */ power: number }[];
   /** Where the last blow of those began. */
@@ -310,7 +312,7 @@ class Fight {
   hero(player: Player): Hero {
     const key = this.adventure.key(player);
     let hero = this.heroes.get(key);
-    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, mendAt: this.adventure.now + HERO.mend, move: -1, finale: 0, finales: 0, opens: false, giant: 0, free: 0, again: 0, dashes: player.dashes, ahead: false, leaps: 0, answers: 0, bites: [], alone: false, weapon: 'fists', quick: 1, big: 1, cut: false, flurry: [], began: { x: 0, z: 0 }, blow: null, look: null });
+    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, mendAt: this.adventure.now + HERO.mend, move: -1, finale: 0, finales: 0, opens: false, giant: 0, free: 0, again: 0, dashes: player.dashes, ahead: false, leaps: 0, answers: 0, bites: [], alone: false, weapon: 'fists', quick: 1, pace: 1, big: 1, cut: false, flurry: [], began: { x: 0, z: 0 }, blow: null, look: null });
     return hero;
   }
   /** The most health someone has of their own. It is saved. */
@@ -488,7 +490,7 @@ class Fight {
     hero.move = next; hero.finale = finale;
     const move = moveIn(name, next, finale, finale < hero.finales), quick = hero.quick * guards * (out ? FROM_DASH.quick : 1), begins = Math.max(now, hero.free, next || finale ? 0 : hero.again);
     hero.leaps = 0;
-    hero.free = begins + move.time / quick; hero.again = begins + Math.max(move.time, weapon.pause ?? 0) / quick; hero.cut = false;
+    hero.pace = quick; hero.free = begins + move.time / quick; hero.again = begins + Math.max(move.time, weapon.pause ?? 0) / quick; hero.cut = false;
     hero.look = { dir, x: player.x, z: player.z };
     hero.healAt = Math.max(hero.healAt, now + HERO.rest);
     adventure.news('combat', { swing: player.id, dir: round(dir), move: hero.move, weapon: name, ...(quick !== 1 && { quick: round(quick) }), ...(finale && { finale }) });
@@ -545,7 +547,15 @@ class Fight {
   }
 
   /** Their shield went up, which ends a blow of theirs. The next one still takes as long to begin. */
-  cutShort(player: Player) { const hero = this.hero(player); hero.blow = null; hero.flurry = []; hero.cut = true; hero.move = -1; }
+  cutShort(player: Player) {
+    const hero = this.hero(player), { now } = this.adventure, name = weaponOf(wornBy(this.adventure, player));
+    // With a shield as the weapon, block and strike go over into each other without waiting for the rest of the swing.
+    if (shieldSlot(wornBy(this.adventure, player)) === 'weapon' && hero.move >= 0 && now < hero.free) {
+      const { time, contact } = moveIn(name, hero.move, hero.finale, hero.finale < hero.finales), at = hero.blow ? now : hero.free - time / hero.pace + freeAfter(contact, hero.pace);
+      hero.free = Math.min(hero.free, Math.max(now, at)); hero.again = Math.min(hero.again, hero.free);
+    }
+    hero.blow = null; hero.flurry = []; hero.cut = true; hero.move = -1;
+  }
   /** They let go of what they hold on with, such as a beam, and may begin again at once. until: when it would have ended, so that this never shortens another swing. */
   letGo(player: Player, until: number) { const hero = this.hero(player), { now } = this.adventure; if (hero.free === until) hero.free = hero.again = Math.min(hero.free, now); }
   /** What someone's weapon makes of its damage: their board, and a glow. */

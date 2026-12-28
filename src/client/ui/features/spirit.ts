@@ -1,4 +1,4 @@
-// Your spirit energy, as a bar right beneath your hearts and on the same plate (hearts.ts). Only with the newer kind of gear (rules/spirit.ts).
+// Your spirit energy, as a bar right beneath your health (hearts.ts). Only with the newer kind of gear (rules/spirit.ts).
 // The energy's picture is at its left. Marks show how often the right click fits in, and it shakes when something needs more than there is.
 import '../../address';
 import { CLICKS, type Clicks } from '../../../rules/clicks';

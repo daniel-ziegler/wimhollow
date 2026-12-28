@@ -134,9 +134,9 @@ function holdOn(arm: THREE.Object3D, to: THREE.Vector3, much: number, folds: num
   arm.quaternion.slerp(aim.setFromUnitVectors(fold3.set(0.43, -8.4 * long, 3.67).normalize(), to.normalize()), much);
 }
 /** An open chest: how much wider it gets, and how far the shoulders go apart and the drawing one back. */
-const OPENS = { chest: 0.13, deep: 0.05, shoulders: 0.24, back: 2.2 } as const;
+const OPENS = { chest: 0.16, deep: 0.05, shoulders: 0.3, back: 3.4 } as const;
 /** How the arm that draws a bow bends: from the hand to the elbow, in the figure's own units, and how long the upper arm may be. */
-const ELBOW = { long: 8.2, upper: [4.5, 12.5] } as const, pole = new THREE.Vector3(), EASY = [0, 0.55] as const, pullsBack = new THREE.Vector3(), upward = new THREE.Vector3(), elbowAt = new THREE.Vector3(), handAt = new THREE.Vector3(), foreArm = new THREE.Quaternion();
+const ELBOW = { long: 8.2, upper: [4.5, 14] } as const, pole = new THREE.Vector3(), EASY = [0, 0.55] as const, pullsBack = new THREE.Vector3(), upward = new THREE.Vector3(), elbowAt = new THREE.Vector3(), handAt = new THREE.Vector3(), foreArm = new THREE.Quaternion();
 /** Moves an elbow to where both halves of the arm reach it: the upper arm only gets so long, and then the elbow folds instead, toward the same side. */
 function meet(shoulder: THREE.Vector3, hand: THREE.Vector3, elbow: THREE.Vector3) {
   const axis = away.copy(hand).sub(shoulder), d = Math.max(0.01, axis.length()), wish = pole.copy(elbow).sub(shoulder);

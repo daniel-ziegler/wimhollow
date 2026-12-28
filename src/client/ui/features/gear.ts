@@ -1,7 +1,7 @@
 // The slots for what you wear, beside the pockets of the bag and left of the bar. bag.ts puts them there and hears the presses.
 // And a small sign for the first boots and the Wartlock's pendant.
 import type { GearNews } from '../../../rules/features/gear';
-import { bestTool, heldIn, isQuiver, itemInfo, wearOf, ITEMS, lacksQuiver, slotsOf, takesBoth, TOOL_SLOTS, WEAR, WEAR_SLOTS, type Items, type ToolSlot, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
+import { bestTool, energyIn, heldIn, isQuiver, itemInfo, wearOf, ITEMS, lacksQuiver, slotsOf, takesBoth, TOOL_SLOTS, WEAR, WEAR_SLOTS, type Items, type ToolSlot, type ItemId, type WearSlot, type Worn } from '../../../rules/items';
 import type { Game } from '../../game';
 import { SLOT_ICONS } from '../kinds';
 import { rightSign, slotSigns } from '../slot-waits';
@@ -70,7 +70,7 @@ export const gear: StartScreen = app => {
       if (document.body.classList.contains('at-garden')) at = now + WAITS;
       else if (document.querySelector(':is(#gift, #unlocked):not([hidden])')) at = now + AFTER_CARD;
       if (now < at) return;
-      sign.innerHTML = `${picture(found)}<p><b>${ITEMS[found].name}</b>${itemInfo(found).dash ? 'Now you can dash!' : isQuiver(found) ? 'Bows need a quiver in the off-hand now. Here is yours!' : found === 'fire_pendant' ? `${matchMedia('(pointer: coarse)').matches ? 'The Fireball button' : app.game.gear ? 'Shift' : 'Right click or the comma key'} throws a fireball!` : ''}</p>`;
+      sign.innerHTML = `${picture(found)}<p><b>${ITEMS[found].name}</b>${itemInfo(found).dash ? 'Now you can dash!' : isQuiver(found) ? 'Bows need a quiver in the off-hand now. Here is yours!' : energyIn(found) ? `Spirit energy! ${matchMedia('(pointer: coarse)').matches ? 'The round button with your pendant' : 'Shift'} uses it.` : found === 'fire_pendant' ? `${matchMedia('(pointer: coarse)').matches ? 'The Fireball button' : app.game.gear ? 'Shift' : 'Right click or the comma key'} throws a fireball!` : ''}</p>`;
       sign.hidden = false; found = null; until = now + STAYS;
     },
   };

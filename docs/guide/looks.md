@@ -61,3 +61,7 @@ The air that a weapon moves is in `client/view/wind/`: `looks.ts` has the looks 
 - **Trail:** it comes from the way of the blade in `waysOf`. A stab calls `airOf(game).stab(…)`.
 - **Ring:** call `airOf(game).ring({ x, z, far, at, ends, tint })`, where `far` is how far the blow really reaches at the moment `ends`. One ring for each blow.
 - **Elements:** a burning blade has a trail of its own flames (`view/features/elements.ts`) and no wind. A ring takes the element's color from `TINT_OF`.
+
+## Your health, energy and XP
+
+All of it is at the top right, as Tobias chose: your face with the XP as a ring around it and your level below (`ui/features/you.ts`), and your health (`hearts.ts`) and spirit energy (`spirit.ts`) as bars that come out from behind it. The look is in `combat.css`. It is never higher than 5rem, because the goals and the boss bars below it count on that. The heart in front shows the best kind you have. `Studio.portrait` draws the picture of you, only when you look different.

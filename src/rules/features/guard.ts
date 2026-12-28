@@ -11,12 +11,15 @@ import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { GRUDGE, grudgesOf, TAUNT, type Line } from './grudges';
 import { balm } from './healing';
+import { pullBack } from './shield-throw';
 import { dropShield, GUARD, holdShield, isRaised, moveShield, raisedAt } from './shield';
 import { hasRightClick, spend } from './spirit';
 
 /** What the browser hears. `block` is sent by combat.ts, where the blow is judged. dir: which way the blow went. */
 export type GuardNews =
   | { block: number; dir: number; clean: boolean }
+  /** They pull their thrown shield back. */
+  | { pulls: number }
   | { taunt: number; x: number; z: number }
   /** Everyone whose shield is up, what everyone has in their off-hand, and every red line. Sent whenever any of it changes. */
   | { raised: number[]; offhand: [who: number, item: ItemId][]; lines: Line[] };
@@ -53,7 +56,7 @@ export const raiseShield: Ability = {
   use(adventure, player, { up }) {
     if (up && !hasRightClick(adventure, player)) return false;
     // Only a new press ends a swing. A shield that comes back after a dash doesn't.
-    if (holdShield(adventure, player, up) && !player.dash) cutShort(adventure, player);
+    if (holdShield(adventure, player, up)) { if (!player.dash) cutShort(adventure, player); if (pullBack(adventure, player)) adventure.news('guard', { pulls: player.id } satisfies GuardNews as Note); }
     raise(adventure, player);
     if (!isRaised(adventure, player)) player.stride = 1;
     return true;
