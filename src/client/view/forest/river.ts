@@ -1,18 +1,22 @@
 // The running water of the Boulder Brook. A band of ground along the river knows at every point how far the water has come and what stones it meets, and paint.ts moves the water by that.
 // The banks and the depth come from the ground's own map, so they stand still. Only for looks.
 import * as THREE from 'three';
+import type { River } from '../../../rules/brook';
 import type { WorldMap } from '../../../rules/map';
 import { along } from '../../../rules/trail';
 
 /** Something in the water that it runs around: its place, and how wide it is. */
 interface Stone { readonly x: number; readonly z: number; readonly r: number }
 const STEP = 0.3, PIECE = 90, OUT = 24; // tiles between two corners, rows of corners in one piece, and how many tiles around its end the sea knows of a river
+type Wild = WorldMap['wild'] & object;
+/** Every river of a land. */
+const riversOf = (wild: Wild): readonly River[] => (wild.river ? [wild.river, ...wild.also ?? []] : []);
 const inRiver = new WeakMap<WorldMap, Stone[]>();
 function stonesIn(map: WorldMap): Stone[] {
   let all = inRiver.get(map);
   if (all) return all;
-  const { shore, river, decks = [] } = map.wild!, course = river!.course, reach = river!.aside + 1;
-  const close = (x: number, z: number) => course.some(p => Math.abs(p[0] - x) < reach && Math.abs(p[1] - z) < reach);
+  const { shore, decks = [] } = map.wild!, rivers = riversOf(map.wild!);
+  const close = (x: number, z: number) => rivers.some(({ course, aside }) => course.some(p => Math.abs(p[0] - x) < aside + 1 && Math.abs(p[1] - z) < aside + 1));
   const near = map.scenery.filter(s => s.kind === 'rock' && shore(s.x, s.z) < s.size * 0.3 && close(s.x, s.z));
   inRiver.set(map, all = [...near.map(s => ({ x: s.x, z: s.z, r: s.size * 0.56 })), ...decks.filter(d => d.long === 0 && shore(d.x, d.z) < 0.1).map(d => ({ x: d.x, z: d.z, r: 0.48 }))]);
   return all;
@@ -23,12 +27,12 @@ export const riverStones = (map: WorldMap, x: number, z: number, wide: number) =
 export const shoreAt = (stones: readonly Stone[], x: number, z: number, shore: number) => { for (const s of stones) shore = Math.max(shore, (s.r - Math.hypot(x - s.x, z - s.z)) * 2.4); return shore; };
 
 interface Row { readonly x: number; readonly z: number; readonly run: number; readonly dx: number; readonly dz: number }
-const rowsOfMap = new WeakMap<WorldMap['wild'] & object, Row[]>();
+const rowsOfRiver = new WeakMap<River, Row[]>();
 /** Places at even distances along the river, how far the water has come there, and which way it runs. */
-function rowsOf(wild: WorldMap['wild'] & object): Row[] {
-  const known = rowsOfMap.get(wild);
+function rowsOf(river: River): Row[] {
+  const known = rowsOfRiver.get(river);
   if (known) return known;
-  const fine: { x: number; z: number; run: number }[] = [], line = along(wild.river!.course, 6);
+  const fine: { x: number; z: number; run: number }[] = [], line = along(river.course, 6);
   let left = 0, run = 0;
   for (let i = 1; i < line.length; i++) {
     const [ax, az] = line[i - 1]!, [bx, bz] = line[i]!, long = Math.hypot(bx - ax, bz - az);
@@ -39,23 +43,29 @@ function rowsOf(wild: WorldMap['wild'] & object): Row[] {
     const a = fine[Math.max(0, i - 3)]!, b = fine[Math.min(fine.length - 1, i + 3)]!, long = Math.hypot(b.x - a.x, b.z - a.z) || 1;
     return { ...p, dx: (b.x - a.x) / long, dz: (b.z - a.z) / long };
   });
-  rowsOfMap.set(wild, rows);
+  rowsOfRiver.set(river, rows);
   return rows;
 }
-/** For the sea around a river's mouth, the same as the band knows: how far its water has come, and how far it is from the middle. Then 1, or 0 where no river is near. */
-export function flowAt(wild: WorldMap['wild'] & object, x: number, z: number): [run: number, aside: number, near: number] {
-  if (!wild.decks || !wild.river) return [0, 0, 0];
-  const rows = rowsOf(wild), end = rows.at(-1)!;
-  if (Math.hypot(end.x - x, end.z - z) > OUT * 2) return [0, 0, 0];
-  let least = OUT * OUT, best: Row | null = null;
+/** For the sea around a river's mouth, the same as the band knows: how far its water has come, and how far it is from the middle. Then 1, less further away, and 0 where no river is near. */
+export function flowAt(wild: Wild, x: number, z: number): [run: number, aside: number, near: number] {
+  if (!wild.decks) return [0, 0, 0];
+  const rows = riversOf(wild).map(rowsOf).find(r => Math.hypot(r.at(-1)!.x - x, r.at(-1)!.z - z) <= OUT * 2);
+  if (!rows) return [0, 0, 0];
+  const end = rows.at(-1)!;
+  let least = Infinity, best = end;
   for (let i = Math.max(0, rows.length - Math.round(OUT * 2 / STEP)); i < rows.length; i++) { const r = rows[i]!, far = (r.x - x) ** 2 + (r.z - z) ** 2; if (far < least) { least = far; best = r; } }
-  if (!best) return [0, 0, 0];
-  const ox = x - best.x, oz = z - best.z;
-  return [best.run + ox * best.dx + oz * best.dz, oz * best.dx - ox * best.dz, 1];
+  // It fades out all around, so that no line shows where the sea along a beach stops knowing of it.
+  const ox = x - best.x, oz = z - best.z, near = Math.min(1, Math.max(0, (OUT - Math.sqrt(least)) / 9));
+  return [best.run + ox * best.dx + oz * best.dz, oz * best.dx - ox * best.dz, near * near * (3 - 2 * near)];
 }
 
 export function riverBand(map: WorldMap, paint: THREE.Material): THREE.Group {
-  const { aside: ASIDE } = map.wild!.river!, group = new THREE.Group(), rows = rowsOf(map.wild!), count = Math.round(ASIDE * 2 / STEP) + 1;
+  const group = new THREE.Group();
+  for (const river of riversOf(map.wild!)) bandOf(map, river, paint, group);
+  return group;
+}
+function bandOf(map: WorldMap, river: River, paint: THREE.Material, group: THREE.Group) {
+  const { aside: ASIDE } = river, rows = rowsOf(river), count = Math.round(ASIDE * 2 / STEP) + 1;
   // How much it bends there: 1 over the radius, above 0 where it turns to the side that t counts up on.
   const bends = rows.map((_, i) => { const a = rows[Math.max(0, i - 5)]!, b = rows[Math.min(rows.length - 1, i + 5)]!; return (a.dx * b.dz - a.dz * b.dx) / Math.max(STEP, b.run - a.run); });
   const flow = new Float32Array(rows.length * count * 4), rock = new Float32Array(rows.length * count * 3), at = new Float32Array(rows.length * count * 3);
@@ -88,5 +98,4 @@ export function riverBand(map: WorldMap, paint: THREE.Material): THREE.Group {
     form.setIndex(index); form.computeBoundingSphere();
     const mesh = new THREE.Mesh(form, paint); mesh.matrixAutoUpdate = false; group.add(mesh);
   }
-  return group;
 }
