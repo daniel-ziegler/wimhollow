@@ -99,7 +99,7 @@
 #hud #bag .patchwork .sum em { all: unset; font-weight: 800; }
 .patchwork .sum .line { display: block; }
 .patchwork .sum .line + .line { margin-top: .15rem; }
-.patchwork .sum h3 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 .3rem; margin: 0; font: 600 .95rem/1.25 Fredoka, sans-serif; }
+.patchwork .sum h3 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 .3rem; margin: 0; font: 600 .9rem/1.25 Fredoka, sans-serif; }
 .patchwork .sum small { font: 700 .72rem/1 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; white-space: nowrap; }
 .patchwork .sum :is(.worn, .bonuses > div > *) + * { margin-top: .5rem; }
 .patchwork .sum i { font-style: normal; }
@@ -192,9 +192,7 @@
   #bag .tabs.four button { width: calc(150 * var(--p)); font-size: max(30 * var(--p), .88rem); }
   #bag .tabs.four [data-page=board] { width: calc(190 * var(--p)); }
   #bag .has-board .page { padding: 70px 10px 10px; }
-  /* All of it scrolls, because beside the board there would be no room for the panel. */
-  .patchwork { grid-template: repeat(4, max-content) / minmax(0, 1fr); grid-template-areas: "field" "told" "tray" "sum"; gap: .45rem; overflow: hidden auto; scrollbar-width: none; }
-  .patchwork .sum { overflow: visible; }
+  .patchwork { grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "field" "told" "tray" "sum"; gap: .45rem; }
   .patchwork .field { height: auto; width: min(100%, 52cqh); }
   .patchwork .told { display: flex; flex-direction: column; height: 9.2rem; min-height: 0; }
   .patchwork .told .now { flex: 0 1 auto; min-height: 0; overflow: auto; scrollbar-width: none; }
@@ -204,6 +202,11 @@
   .patchwork .tray svg { width: 3.2rem; height: 3.2rem; }
   .patchwork .tray > p { flex: none; max-width: 13rem; align-self: center; }
   .patchwork .tray > .extra { order: 1; margin: 0; }
+}
+/* A phone: all of it scrolls, because below the board there is no room for the panel. */
+@container pane (max-aspect-ratio: 6/5) and (max-width: 520px) {
+  #bag .items:not(.windowed) .patchwork { grid-template-rows: repeat(4, max-content); margin: -6px; padding: 6px; height: calc(100% + 12px); box-sizing: border-box; overflow: hidden auto; scrollbar-width: none; }
+  #bag .items:not(.windowed) .patchwork .sum { overflow: visible; }
 }
 /* A phone on its side. */
 @container pane (max-height: 500px) and (min-aspect-ratio: 6/5) {
