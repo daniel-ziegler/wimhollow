@@ -29,8 +29,8 @@ export const SEASONS_FROM = 3;
 export const stepOf = ({ state }: { readonly state: Readonly<Record<string, unknown>> }) => Math.min(STATION.length, Math.max(1, Math.floor(Number(state.step) || 1)));
 export const can = (step: number, how: How) => step >= SINCE[how];
 
-/** How long a dish works, in milliseconds: the better the way it is made, the longer. A raw star berry works for 20 seconds. */
-export const LASTS: Readonly<Record<How, number>> = { pot: 30_000, pan: 40_000, board: 40_000, oven: 60_000 };
+/** How long the buffs of a dish work, in milliseconds: the better the way it is made, the longer. Those of a raw plant work for 3 minutes. */
+export const LASTS: Readonly<Record<How, number>> = { pot: 270_000, pan: 360_000, board: 360_000, oven: 540_000 };
 /** How much longer a boosted dish works than a plain one. */
 export const LONGER = 2;
 

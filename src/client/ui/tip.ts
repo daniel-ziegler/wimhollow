@@ -25,7 +25,7 @@ export function kindLine(item: ItemId): string {
   return `${wear ? `${WEAR[wear]}${coarse() || !button ? '' : ` · ${button}`}` : isPatch(item) && !sews() ? 'Patch' : classOf(item)}${tags}${onlyOne(item) && sews() ? ' · Unique' : ''}${sews() && PIECES[item]?.loner ? ' · Loner' : ''}`;
 }
 /** Everything that a patch does, wherever it lies, and what it costs each time. */
-export const patchLines = (item: ItemId): string => { const energy = SPIRIT.on && drawOf(item); return `${effectLines(patchEffects(item, RATE.of()), { arrows: true })}${energy ? priceLine({ energy, each: 'trigger' }) : ''}`; };
+export const patchLines = (item: ItemId): string => { const energy = SPIRIT.on && drawOf(item); return `${effectLines(patchEffects(item, RATE.of(), RATE.bends()), { arrows: true })}${energy ? priceLine({ energy, each: 'trigger' }) : ''}`; };
 /** A part of a tooltip with a heading of its own, such as the right click. */
 const part = (name: string, effects: readonly Effect[], price: Price) => (effects.length ? `<h3 class="part">${name}</h3>${effectLines(effects)}${priceLine(price)}` : '');
 /** The right click of a main hand. elements: what each element would do to it too. */
@@ -71,6 +71,10 @@ export interface Deed { text: string; key: string; run(): void }
 /** A small bag, on the button. */
 const POUCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 8.5C8.5 1.5 15.5 1.5 15.5 8.5" fill="none" stroke="#1d1830" stroke-width="2"/><path d="M4.5 8.5h15l1.5 9.5q0 3-3 3H6q-3 0-3-3Z" fill="#f1c98f" stroke="#1d1830" stroke-width="2" stroke-linejoin="round"/><path d="M4 13.5q8 5 16 0" fill="none" stroke="#8f5a36" stroke-width="1.7" stroke-dasharray="2.2 1.8"/><circle cx="12" cy="15.7" r="1.9" fill="#8fd8c4" stroke="#1d1830" stroke-width="1.3"/></svg>';
 const GAP = 12, WIDE = 300;
+/** How close it comes to what is sewn on, where it stands right beside it. */
+const NEAR = 7;
+/** Where the tooltips of the patchwork stand: in place of the gains beside the board, right beside what they are about, or across: over the list for whatever is on the board, and in place of the gains for whatever is in the list. Being tried on /?test=patch-tips. */
+export const TIPS: { at: 'panel' | 'near' | 'across' } = { at: 'panel' };
 /** How long it takes to fade, in milliseconds, as in tip.css. */
 const FADES_MS = 300;
 /** How long the mouse has to get from something to a word in its tooltip, over whatever lies between and below, in milliseconds. */
@@ -104,7 +108,7 @@ export class Tip {
   /** within: what it listens to. home: where the card goes. */
   constructor(private readonly within: HTMLElement, home = within) {
     this.card.id = 'tip'; this.card.hidden = true; this.card.setAttribute('role', 'tooltip');
-    home.append(this.card);
+    home.append(this.card); Tip.all.add(this);
     // On the whole page, because the world lies outside of `within`, and going there has to take it away.
     document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !e.buttons) { this.mouse = { x: e.clientX, y: e.clientY }; this.over(e.target, true); } });
     document.addEventListener('pointermove', e => {
@@ -128,6 +132,9 @@ export class Tip {
   }
 
   hide() { this.show(null); }
+  private static readonly all = new Set<Tip>();
+  /** Takes every card away, for something that is said in its place. */
+  static hideAll() { for (const tip of Tip.all) tip.hide(); }
   /** Shows it for a moment, such as when a key takes something in hand. Pointing at it keeps it. */
   peek(on: HTMLElement | null, ms: number) {
     if (!on || getComputedStyle(on).visibility === 'hidden') return;
@@ -194,32 +201,92 @@ export class Tip {
     this.on = on; this.tapped = false; this.tappedWord = null; this.word = null; this.panel = on?.closest('[id]') ?? null;
     this.fill();
   }
-  /** On the patchwork every tooltip has the same place, over the gains beside the board, so that nothing ever lies on the board itself. Returns whether this is there. */
+  /** On the patchwork no tooltip ever lies on something that is sewn on. Where it stands instead is TIPS. Returns whether this is there. */
   private docks(on: HTMLElement): boolean {
     const { card } = this, page = coarse() ? null : on.closest('.patchwork'), gains = page?.querySelector('.sum'), board = page?.querySelector('.field')?.getBoundingClientRect();
-    card.classList.remove('tight'); card.style.width = card.style.maxWidth = '';
+    card.classList.remove('tight', 'docked'); card.style.width = card.style.maxWidth = '';
+    this.tells(null);
     if (!page || !gains || !board) return false;
-    const place = gains.getBoundingClientRect(), inGains = gains.contains(on);
-    const wide = Math.min(place.width, 440), beside = place.left >= board.right - 1;
-    card.style.width = card.style.maxWidth = `${wide}px`; card.style.left = `${place.left}px`;
-    // All the explained words are long. They get a card of their own at the other side of the board, over the list.
-    const words = card.querySelector<HTMLElement>('dl.words'), free = Math.min(400, board.left - GAP - 8);
-    if (words && beside && (explains() || this.tapped) && free >= 120) { words.classList.add('beside'); Object.assign(words.style, { left: `${board.left - GAP - free}px`, width: `${free}px`, top: `${place.top}px` }); }
+    card.classList.add('docked');
+    const place = gains.getBoundingClientRect(), inGains = gains.contains(on), beside = place.left >= board.right - 1, free = Math.min(400, board.left - GAP - 8);
+    const words = card.querySelector<HTMLElement>('dl.words');
+    const left = { left: board.left - GAP - free, width: free }, right = { left: place.left, width: Math.min(place.width, 440) };
+    if (TIPS.at === 'near' && !inGains) {
+      // What a word means stands on a card of its own, so that this one stays where it is under the mouse.
+      if (words && beside) words.classList.add('beside');
+      this.goesNear(on, page, place);
+      if (words && beside) {
+        const at = card.getBoundingClientRect(), hides = (p: typeof left) => p.left < at.right && p.left + p.width > at.left;
+        this.setWords(words, free >= 200 && (!hides(left) || hides(right)) ? left : right, place.top);
+      }
+      return true;
+    }
+    // Over the list, which nobody needs while they look at the board, so that what lights up in the gains can be read too.
+    const onList = TIPS.at === 'across' && beside && free >= 230 && on.closest('.field') !== null, at = onList ? left : right;
+    if (!inGains && !onList) this.tells(page);
+    card.style.width = card.style.maxWidth = `${at.width}px`; card.style.left = `${at.left}px`;
+    // All the explained words are long. They get a card of their own at the other side of the board.
+    if (words && beside && (explains() || this.tapped) && free >= 120) this.setWords(words, onList ? right : left, place.top);
     // Below the board it can't move up, and what it is about in the gains stays free.
-    const at = on.getBoundingClientRect(), first = beside ? 8 : Math.max(8, board.bottom + 4), room = innerHeight - 8 - first;
-    if (card.offsetHeight > room) card.classList.add('tight');
-    const text = card.querySelector<HTMLElement>('.tip-text');
-    if (text && card.offsetHeight > room) shrink(text, () => card.offsetHeight <= room);
+    const around = on.getBoundingClientRect(), first = beside ? 8 : Math.max(8, board.bottom + 4);
+    this.fitsIn(innerHeight - 8 - first);
     const tall = card.offsetHeight, most = innerHeight - 8 - tall;
-    const top = !inGains ? place.top : at.bottom + GAP + tall <= innerHeight - 8 || at.top - GAP - tall < first ? at.bottom + GAP : at.top - GAP - tall;
+    const top = !inGains ? place.top : around.bottom + GAP + tall <= innerHeight - 8 || around.top - GAP - tall < first ? around.bottom + GAP : around.top - GAP - tall;
     card.style.top = `${Math.max(first, Math.min(top, most))}px`;
-    if (words?.classList.contains('beside')) { const fits = () => words.offsetHeight <= innerHeight - 16; if (!fits()) words.classList.add('tight'); if (!fits()) shrink(words, fits, 'fontSize'); words.style.top = `${Math.max(8, Math.min(place.top, innerHeight - 8 - words.offsetHeight))}px`; }
     return true;
   }
+  /** The page whose gains make way for it. */
+  private told: Element | null = null;
+  private tells(page: Element | null) { if (this.told !== page) this.told?.classList.remove('tells'); page?.classList.add('tells'); this.told = page; }
+  /** Smaller, until it is no higher than this. */
+  private fitsIn(room: number) {
+    const { card } = this, fits = () => card.offsetHeight <= room, text = card.querySelector<HTMLElement>('.tip-text');
+    if (!fits()) card.classList.add('tight');
+    if (text && !fits()) shrink(text, fits);
+  }
+  /** The explained words, on a card of their own. */
+  private setWords(words: HTMLElement, { left, width }: { left: number; width: number }, top: number) {
+    words.classList.add('beside'); Object.assign(words.style, { left: `${left}px`, width: `${width}px`, top: `${top}px` });
+    const fits = () => words.offsetHeight <= innerHeight - 16;
+    if (!fits()) words.classList.add('tight');
+    if (!fits()) shrink(words, fits, 'fontSize');
+    words.style.top = `${Math.max(8, Math.min(top, innerHeight - 8 - words.offsetHeight))}px`;
+  }
+  /** As close to what it is about as it gets, without lying on that or on anything else that is sewn on. */
+  private goesNear(on: HTMLElement, page: Element, gains: DOMRect) {
+    const { card } = this, own = on.getBoundingClientRect(), list = page.querySelector('.tray')!.getBoundingClientRect(), inList = list.left <= own.left && list.right >= own.right;
+    const sewn = [...page.querySelectorAll('.field .piece[data-piece]')].filter(p => p !== on).map(p => p.getBoundingClientRect()), taken = [own, ...sewn, ...(inList ? [list] : [])];
+    const over = (r: DOMRect, x: number, y: number, w: number, h: number) => x < r.right && x + w > r.left && y < r.bottom && y + h > r.top;
+    let best = { far: Infinity, x: 8, y: 8, wide: WIDE };
+    for (const wide of [300, 360, 260]) {
+      this.setWide(wide);
+      const tall = card.offsetHeight, mostX = innerWidth - 8 - wide, mostY = innerHeight - 8 - tall;
+      const xs = new Set([8, mostX, own.left + own.width / 2 - wide / 2, ...taken.flatMap(r => [r.left - NEAR - wide, r.right + NEAR, r.left, r.right - wide])].map(x => Math.round(Math.max(8, Math.min(x, mostX)))));
+      const ys = new Set([8, mostY, own.top + own.height / 2 - tall / 2, ...taken.flatMap(r => [r.top - NEAR - tall, r.bottom + NEAR, r.top, r.bottom - tall])].map(y => Math.round(Math.max(8, Math.min(y, mostY)))));
+      for (const x of xs) for (const y of ys) {
+        const gap = Math.hypot(Math.max(0, own.left - x - wide, x - own.right), Math.max(0, own.top - y - tall, y - own.bottom));
+        // Of two that are as close, the one that leaves the list and the gains free, and then the one that stands more beside it.
+        const far = gap + (over(list, x, y, wide, tall) ? 40 : 0) + (over(gains, x, y, wide, tall) ? 25 : 0) + Math.hypot(x + wide / 2 - own.left - own.width / 2, y + tall / 2 - own.top - own.height / 2) * 0.05;
+        if (far < best.far && !taken.some(r => over(r, x, y, wide, tall))) best = { far, x, y, wide };
+      }
+    }
+    // While a word in it is read, it stays where it is.
+    if (this.near && this.word) best = this.near;
+    else if (best.far === Infinity) best = { far: 0, x: gains.left, y: gains.top, wide: Math.min(gains.width, 440) };
+    this.near = best;
+    this.setWide(best.wide); card.style.left = `${best.x}px`; card.style.top = `${best.y}px`;
+  }
+  private setWide(wide: number) {
+    const { card } = this, text = card.querySelector<HTMLElement>('.tip-text');
+    card.classList.remove('tight'); if (text) text.style.zoom = '';
+    card.style.width = card.style.maxWidth = `${wide}px`;
+    this.fitsIn(innerHeight - 16);
+  }
+  private near: { far: number; x: number; y: number; wide: number } | null = null;
   private fill() {
     const { on } = this, item = on?.dataset.tip;
     this.card.hidden = !on || !item || !(MORE_TIPS.has(item) || isItemId(item));
-    if (this.card.hidden || !on) return;
+    if (this.card.hidden || !on) { this.tells(null); return; }
     this.card.classList.toggle('small', on.closest('#hotbar, #worn') !== null);
     const text = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? `${tipText(item as ItemId)}${nowText(item as ItemId)}`;
     this.card.innerHTML = item!.startsWith('word-') ? text : withWords(text, this.tapped || (this.word ?? false), this.tappedWord);

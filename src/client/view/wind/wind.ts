@@ -54,12 +54,12 @@ interface Spot { tip: THREE.Vector3; inner: THREE.Vector3; at: number; gone: num
 /** One line of a strand, with the moment the wind got to each point of it. */
 interface Strand { from: number; long: number; deep: number; wide: number; seed: number; /** Whether it rolls up at its end. With all of them it looks like handwriting. */ curls: boolean; points: { at: number; p: THREE.Vector3 }[]; done: boolean }
 interface Puff { p: THREE.Vector3; v: THREE.Vector3; at: number; last: number; size: number; seed: number; tint: Tint }
-interface Trail { look: WindLook; key: object; spots: Spot[]; ms: number; /** How long until the next spot, in milliseconds. */ step: number; share: number; over: boolean; tint: Tint; strong: number; hard: number; seed: number; strands: Strand[]; next: number; shed: number; hand: { x: number; z: number }; flies?: Flight | null }
+interface Trail { look: WindLook; key: object; spots: Spot[]; ms: number; /** How long until the next spot, in milliseconds. */ step: number; share: number; over: boolean; tint: Tint; strong: number; hard: number; seed: number; strands: Strand[]; next: number; shed: number; hand: { x: number; z: number; turn: number }; flies?: Flight | null }
 /** What a swing tells about itself in one picture. */
 export interface Blade {
   /** The swing it belongs to: a new one begins a new trail. */ key: object;
   /** Between which of its moments the blade leaves a trail, and where it is now, in milliseconds. */ from: number; to: number; ms: number;
-  /** Where whoever swings stands. */ x: number; z: number;
+  /** Where whoever swings stands, and which way they look, in radians. */ x: number; z: number; turn: number;
   /** Puts the tip and the inner end of its wind at a moment into these two, seen from where they stand now. */ at(ms: number, tip: THREE.Vector3, inner: THREE.Vector3): void;
   tint: Tint; /** 1 for most, more for a heavy one. */ hard: number; strong: number;
   /** The blade lets go of all of its wind, which flies on by itself from then on. */ flies?: Flight | null;
@@ -116,20 +116,27 @@ export class Wind {
   clear() { this.trails = []; this.rings = []; this.puffs = []; this.ribbons = []; this.latest.clear(); this.bursts.clear(); }
 
   /** Call for each picture of a swing that leaves a trail. */
-  blade(who: number, { key, from, to, ms, x, z, at, tint, hard, strong, flies }: Blade, now: number) {
+  blade(who: number, { key, from, to, ms, x, z, turn, at, tint, hard, strong, flies }: Blade, now: number) {
     if (wind.trail === 'today') return;
     let t = this.latest.get(who);
     // A swing whose trail begins before itself goes on with that of the last one, if the blade never stopped.
     if (t && t.key !== key && from < 0 && ms > 0 && ms <= to && t.spots.length && now - t.spots.at(-1)!.at < 60) Object.assign(t, { key, ms: ms - (now - t.spots.at(-1)!.at), over: false, tint, strong, hard });
-    if (t?.key !== key) { if (ms <= from || ms > to + 60) return; t = { look: wind.trail, key, spots: [], ms: from, step: 2, share: 0, over: false, tint, strong, hard, seed: Math.random(), strands: [], next: 0, shed: 0, hand: { x, z } }; this.latest.set(who, t); this.trails.push(t); }
+    if (t?.key !== key) { if (ms <= from || ms > to + 60) return; t = { look: wind.trail, key, spots: [], ms: from, step: 2, share: 0, over: false, tint, strong, hard, seed: Math.random(), strands: [], next: 0, shed: 0, hand: { x, z, turn } }; this.latest.set(who, t); this.trails.push(t); }
     if (flies) t.flies ??= flies;
-    const last = Math.min(ms, to), first = t.ms, back = t.hand;
+    const last = Math.min(ms, to), first = t.ms, back = t.hand, turned = Math.atan2(Math.sin(back.turn - turn), Math.cos(back.turn - turn));
+    // As long as the blade draws it, all of it goes along with whoever swings, as one piece. Otherwise steps and dashes would bend the arc.
+    if (!t.over && !(t.flies && now >= t.flies.at)) {
+      const dx = x - back.x, dz = z - back.z; for (const s of t.spots) { s.tip.x += dx; s.tip.z += dz; s.inner.x += dx; s.inner.z += dz; }
+      for (const s of t.strands) for (const { p } of s.points) { p.x += dx; p.z += dz; }
+    }
     if (!t.over && last > first) {
       const least = (last - first) / 40; let when = first, step = Math.max(least, t.step);
       while (when < last) {
         when = last - when < step * 1.3 ? last : when + step;
-        const tip = V(), inner = V(), had = t.spots.at(-1), q = (last - when) / (last - first), ox = (back.x - x) * q, oz = (back.z - z) * q;
-        at(when, tip, inner); tip.x += ox; tip.z += oz; inner.x += ox; inner.z += oz;
+        const tip = V(), inner = V(), had = t.spots.at(-1), q = (last - when) / (last - first), sin = Math.sin(turned * q), cos = Math.cos(turned * q);
+        at(when, tip, inner);
+        // They look somewhere else in each picture, and turned there little by little.
+        for (const p of [tip, inner]) { const px = p.x - x, pz = p.z - z; p.x = x + px * cos + pz * sin; p.z = z + pz * cos - px * sin; }
         const gone = had ? had.tip.distanceTo(tip) : 0, then = now - (ms - when), took = had ? then - had.at : 0, fast = took > 0 ? clamp(gone / took / FAST) : 1;
         t.spots.push({ tip, inner, at: then, gone: had ? had.gone + gone : 0, fast: mix(had?.fast ?? fast, fast, clamp(took / 32)) });
         if (gone) step = Math.max(least, Math.min(EACH, step * Math.max(0.4, Math.min(2, APART / gone))));
@@ -137,7 +144,7 @@ export class Wind {
       t.step = step;
       t.ms = last; t.share = (last - from) / Math.max(1, to - from);
     }
-    t.hand = { x, z };
+    t.hand = { x, z, turn };
     if (ms >= to) t.over = true;
   }
   /** A stab or a punch, which goes straight: from the hand to its point, and half as wide as `wide`. */
@@ -147,7 +154,7 @@ export class Wind {
     if (long < 0.05) return;
     side.set(to.z - from.z, 0, from.x - to.x).normalize().multiplyScalar(wide);
     for (let i = 0; i <= n; i++) { const p = V().lerpVectors(from, to, i / n), w = Math.sin(Math.PI * (0.15 + 0.8 * i / n)); spots.push({ tip: p.clone().addScaledVector(side, w), inner: p.addScaledVector(side, -w), at: now + 45 * i / n, gone: long * i / n }); }
-    this.trails.push({ look: wind.trail, key: {}, spots, ms: 0, step: EACH, share: 0, over: true, tint, strong: 1, hard: 1, seed: Math.random(), strands: [], next: 0, shed: 0, hand: from });
+    this.trails.push({ look: wind.trail, key: {}, spots, ms: 0, step: EACH, share: 0, over: true, tint, strong: 1, hard: 1, seed: Math.random(), strands: [], next: 0, shed: 0, hand: { x: from.x, z: from.z, turn: 0 } });
     if (wind.trail === 'gust') this.bits?.throw('leaf', Math.round(4 * WIND_LOOKS.gust.amount), to.x, to.z, Math.atan2(to.x - from.x, to.z - from.z), 0.3, 5 * WIND_LOOKS.gust.drift, LEAVES, to.y, 0.12);
   }
   /** A claw, a horn or anything else without a blade sweeps past, `arc` to each side of `dir`, as far as `far` and as deep as `deep` of that. It takes `ms`, and goes the other way with `back`. */
@@ -156,7 +163,7 @@ export class Wind {
     const n = Math.max(10, Math.ceil(arc * far * 5)), spots: Spot[] = [];
     // Outermost in the middle of its way, as a claw is.
     for (let i = 0; i <= n; i++) { const q = i / n, w = dir + arc * (2 * q - 1) * (back ? -1 : 1), r = far * (0.86 + 0.14 * Math.sin(Math.PI * q)), near = r * (1 - deep), high = aboveYou(x, z) + y + 0.25 * (0.5 - q); spots.push({ tip: V().set(x + Math.sin(w) * r, high, z + Math.cos(w) * r), inner: V().set(x + Math.sin(w) * near, high, z + Math.cos(w) * near), at: now + ms * q, gone: 2 * arc * far * q }); }
-    this.trails.push({ look: wind.trail, key: {}, spots, ms: 0, step: EACH, share: 0, over: true, tint, strong: 1, hard, seed: Math.random(), strands: [], next: 0, shed: 0, hand: { x, z } });
+    this.trails.push({ look: wind.trail, key: {}, spots, ms: 0, step: EACH, share: 0, over: true, tint, strong: 1, hard, seed: Math.random(), strands: [], next: 0, shed: 0, hand: { x, z, turn: 0 } });
   }
   /** A heavy blow came down. */
   ring(ring: RingOf) { if (wind.ring !== 'today') this.rings.push({ ...ring, look: wind.ring, seed: Math.random(), shed: 0, spin: Math.random() < 0.5 ? 1 : -1 }); }

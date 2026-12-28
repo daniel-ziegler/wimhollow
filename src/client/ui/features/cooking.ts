@@ -1,5 +1,5 @@
 // Cooking at a fire: a small panel under a close view of the pot, and the recipe book, which fills up as people find mixes that work.
-import { shortOf } from '../item-effects';
+import { linesOfFood } from '../item-effects';
 import { TRY } from '../../address';
 import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FINE_SALAD, INGREDIENTS, isDishId, isIngredient, isPart, isPlatter, isShining, mixKey, PLACES, plainPart, PLATTERS, POT, SEASONS, type Book, type DishId, type Ingredient, type PageFrom, type Part } from '../../../rules/dishes';
 import { can, LONGER, MADE, SEASONS_FROM, SINCE, STATION, stepOf, type How } from '../../../rules/station';
@@ -22,10 +22,8 @@ const STEPS = import.meta.glob('../station/*.webp', { eager: true, import: 'defa
 /** What the button says, by where the dish is made. */
 const DO: Readonly<Record<How, string>> = { pot: 'Cook', pan: 'Fry', board: 'Chop', oven: 'Bake' };
 const name = (id: Part) => ITEMS[id].name;
-/** Pages made to try cooking also say what each dish could do later. */
-const IDEAS = TRY.includes('show=cooking');
-/** What a dish does, and while cooking is tried also what it might do one day. */
-const dishText = (id: DishId) => `${shortOf(id)}${IDEAS && DISHES[id].idea ? `. Planned: ${DISHES[id].idea}` : ''}`;
+/** What a dish does. */
+const dishText = (id: DishId) => (isFood(id) ? linesOfFood(id).join('<br>') : '');
 /** On a phone a tip would cover the pot's three places right after a tap. */
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 /** Where the view goes: how far down the screen the pot stands above the middle, so that the panel fits below. */
@@ -154,7 +152,7 @@ export const cooking: StartScreen = app => {
     won.classList.toggle('fine', boosted);
     won.setAttribute('aria-label', ITEMS[item].name);
     won.innerHTML = `${first || boosted ? `<b class="new">${boosted ? 'Boosted!' : 'New dish!'}</b>` : ''}<div class="hero"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#ffdf86"/><polygon points="${star(14, 82, 65)}" fill="#fff8dc"/></svg>${picture(item, false, true)}</div><h2>${many > 1 ? `${many} × ` : ''}${ITEMS[item].name}</h2>
-      <p>${shortOf(item)}${IDEAS && DISHES[dish].idea ? `. Planned: ${DISHES[dish].idea}` : ''}</p>${notes.map(line => `<p class="soft">${line}</p>`).join('')}<div class="do">${isFood(item) ? '<button type="button" data-do="eat">Eat now</button>' : ''}<button type="button" data-do="keep">Put in bag</button></div>`;
+      <p>${isFood(item) ? linesOfFood(item).join('<br>') : ''}</p>${notes.map(line => `<p class="soft">${line}</p>`).join('')}<div class="do">${isFood(item) ? '<button type="button" data-do="eat">Eat now</button>' : ''}<button type="button" data-do="keep">Put in bag</button></div>`;
     won.dataset.dish = item; won.tabIndex = -1; won.hidden = false;
     draw(); inert();
   }

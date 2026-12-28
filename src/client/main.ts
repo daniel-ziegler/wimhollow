@@ -1,4 +1,5 @@
 import './old-link';
+import './no-lab';
 import './pace';
 import './ui/unchanged';
 import './ui/sideways';
