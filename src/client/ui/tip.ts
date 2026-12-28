@@ -257,9 +257,11 @@ export class Tip {
     if (!inGains && !onList) this.tells(page);
     // Below the board it can't move up, and what it is about in the gains stays free.
     const around = on.getBoundingClientRect(), first = beside ? 8 : Math.max(8, board.bottom + 4), column = gains.firstElementChild?.getBoundingClientRect().width || place.width, wide = onList ? free : Math.min(inGains ? place.width : column, 440);
+    // In a narrow window the gains are further down, maybe out of sight. There it stands right below the board, or below the list for what is in that.
+    const begins = beside ? place.top : Math.min(place.top, (on.closest('.tray') ?? page.querySelector('.told') ?? gains).getBoundingClientRect().bottom + 4);
     // It grows downward from where it always begins, and moves up only if even smaller words don't fit there.
-    const { tall } = (!inGains && this.sizes(wide, innerHeight - 8 - Math.max(first, place.top), true)) || this.sizes(wide, innerHeight - 8 - first)!;
-    const top = !inGains ? place.top : around.bottom + GAP + tall <= innerHeight - 8 || around.top - GAP - tall < first ? around.bottom + GAP : around.top - GAP - tall;
+    const { tall } = (!inGains && this.sizes(wide, innerHeight - 8 - Math.max(first, begins), true)) || this.sizes(wide, innerHeight - 8 - first)!;
+    const top = !inGains ? begins : around.bottom + GAP + tall <= innerHeight - 8 || around.top - GAP - tall < first ? around.bottom + GAP : around.top - GAP - tall;
     card.style.left = `${onList ? board.left - GAP - free : place.left}px`; card.style.top = `${Math.max(first, Math.min(top, innerHeight - 8 - tall))}px`;
     if (this.told) this.fadesBelow(gains);
     return true;
