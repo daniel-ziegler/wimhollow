@@ -6,7 +6,7 @@ import { REMADE } from './remade';
 
 /** The numbers of the Moletain, but for these. They can change while it is there, in the combat lab. */
 export const PEAK: Dig & Required<Pick<Dig, 'stone' | 'charge'>> = {
-  ...DIG, least: 420, emerges: 310, raises: 560, lock: 180, up: 2400, heals: { full: 0, missing: 0 },
+  ...DIG, least: 420, emerges: 310, raises: 560, lock: 180, up: 2400, turns: 2.1, heals: { full: 0, missing: 0 },
   slam: { ...DIG.slam, damage: 34 }, row: { ...DIG.row, warns: 490, each: 50 }, fence: { ...DIG.fence, below: 0 }, stone: 26,
   charge: { warns: 720, lock: 230, speed: 11.8, long: 7, wide: 0.85, damage: 30, push: 1.8, bumps: 3000, up: 900 },
 };
