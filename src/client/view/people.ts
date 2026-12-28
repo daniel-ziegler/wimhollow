@@ -128,6 +128,16 @@ function reach({ yaw, elev, wrist, roll, far, straight = 0, hands, slide = 0 }: 
   thing.quaternion.copy(aim).multiply(fold.setFromEuler(angles.set(-wrist, 0, roll, 'XYZ'))).multiply(UPRIGHT);
   if (slide) thing.position.addScaledVector(fold3.set(0, 1, 0).applyQuaternion(thing.quaternion), slide / SIZE);
 }
+/** Where each weapon on its way was turned to in the picture before. */
+const sides = new WeakMap<object, THREE.Quaternion>();
+/** Turns `to` back toward `from` for as much as is missing of `much`. It keeps to the way around that it began with: where it should go moves meanwhile, and the shorter way would change sides in the middle, which looks like a jump. */
+function turnedOn(to: THREE.Quaternion, from: THREE.Quaternion, much: number, who: object) {
+  let was = sides.get(who); if (!was) sides.set(who, was = new THREE.Quaternion());
+  const near = much < 0.05 ? from : was; if (to.dot(near) < 0) to.set(-to.x, -to.y, -to.z, -to.w);
+  was.copy(to);
+  const all = Math.acos(Math.max(-1, Math.min(1, to.dot(from)))), sin = Math.sin(all), a = sin < 1e-3 ? 1 - much : Math.sin((1 - much) * all) / sin, b = sin < 1e-3 ? much : Math.sin(much * all) / sin;
+  to.set(from.x * a + to.x * b, from.y * a + to.y * b, from.z * a + to.z * b, from.w * a + to.w * b).normalize();
+}
 /** Reaches with the other arm for a point beside the body. much: how far it has got there, from 0 to 1. */
 function holdOn(arm: THREE.Object3D, to: THREE.Vector3, much: number, folds: number, most = 1.75) {
   arm.position.lerp(bent(fold3.set(-SHOULDER[0], SHOULDER[1], SHOULDER[2]), folds), much); to.sub(arm.position);
@@ -687,24 +697,27 @@ export class PeopleView {
       else if (drawn < 1) {
         // On its way between the back and the hand: over the shoulder, with the arm reaching for the grip.
         const { position: at, quaternion: way } = thing.joint;
-        at.lerpVectors(worn!.at, away.copy(at), drawn); at.y += Math.sin(drawn * Math.PI) * 9; at.x -= Math.sin(drawn * Math.PI) * 9;
-        way.slerpQuaternions(worn!.turn, fold.copy(way), drawn);
+        const over = drawn * drawn * (3 - 2 * drawn); // it sets off and arrives softly
+        at.lerpVectors(worn!.at, away.copy(at), over); at.y += Math.sin(over * Math.PI) * 9; at.x -= Math.sin(over * Math.PI) * 9;
+        turnedOn(way, worn!.turn, over, thing.joint);
         const to = away.copy(at).sub(parts.armL.position), long = Math.min(1.7, Math.max(0.8, to.length() / 9.1));
         parts.armL.scale.set(1.08, long, 1.08);
         aim.setFromUnitVectors(fold3.set(-0.43, -8.4 * long, 3.67).normalize(), to.normalize());
         parts.armL.quaternion.copy(usual).slerp(aim, Math.min(1, drawn * 4));
       }
-      if (kinOf(thing.item) === 'greatsword' && drawn >= 1) {
+      // The other hand comes to the grip while the weapon is still on its way, and doesn't hop there at the end.
+      const joins = clamp((drawn - 0.3) / 0.7), holds = joins * joins * (3 - 2 * joins);
+      if (kinOf(thing.item) === 'greatsword' && holds > 0) {
         // The other hand holds on to the grip too, wherever the blade goes. Over the head both hands meet at the middle of the staff, or the arms would cross while it twirls.
         const over = thing.item === 'storm_staff' ? Math.min(1, Math.max(0, ((hands?.elev ?? 0) - 0.2) / 0.7)) : 0;
-        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? Math.min(0.86, slide + APART * (1 - 0.85 * over)) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), 1, folds, 1.75 + 1.2 * over);
+        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? Math.min(0.86, slide + APART * (1 - 0.85 * over)) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), holds, folds, 1.75 + 1.2 * over);
       }
-      if (thing.item === 'edelweiss_spear' && drawn >= 1) {
+      if (thing.item === 'edelweiss_spear' && holds > 0) {
         const shaft = away.set(0, 1, 0).applyQuaternion(thing.joint.quaternion), front = fold3.copy(SLIDES.front).applyQuaternion(fold.copy(up.quaternion).invert());
         const far = Math.min(SLIDES.to, Math.max(SLIDES.from, front.sub(thing.joint.position).dot(shaft) * SIZE)) / SIZE;
-        holdOn(parts.armR, shaft.multiplyScalar(far).add(thing.joint.position), 1, folds, 2);
+        holdOn(parts.armR, shaft.multiplyScalar(far).add(thing.joint.position), holds, folds, 2);
       }
-      if (second && drawn >= 1) holdOn(parts.armR, away.set(0, second.at / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), second.firm, folds);
+      if (second && holds > 0) holdOn(parts.armR, away.set(0, second.at / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), second.firm * holds, folds);
       // The hand goes to the string itself, so that it is always drawn straight back. Once it has let go it has a way of its own.
       if (upper && fore && thing.string.length && fingers * taken > 0) {
         const { quaternion: way } = thing.joint, much = fingers * taken;
