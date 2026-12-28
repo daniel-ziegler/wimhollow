@@ -72,7 +72,7 @@ export const crow: StartScreen = app => {
   }
   /** A crow comes by about something new in your bag, once nothing else wants your attention. */
   function visits(now: number) {
-    const { classList } = document.body, { x, z } = game.position;
+    const { classList } = document.body;
     if (visitor.wants) {
       if (visitor.at && !talksUntil) talksUntil = now + TALKS;
       if (talksUntil && (now > talksUntil || fightOf(game).fighting(now))) { visitor.leaves = true; talksUntil = 0; app.pin(says, null); return; }
