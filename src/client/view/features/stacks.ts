@@ -52,7 +52,7 @@ class StackScene implements Scene {
     const m = message as StacksNews, now = performance.now(); this.now = now;
     if (m.t === 'on') { this.shows(m, now); return; }
     // The server decides a blow before it lands on this screen.
-    this.in(this.fight.untilContact(m.by, now), () => this.happens(m));
+    this.in(this.fight.untilContact(m.by, now, true), () => this.happens(m));
   }
   private shows(m: Extract<StacksNews, { t: 'on' }>, now: number) {
     const seen = new Set<number>();

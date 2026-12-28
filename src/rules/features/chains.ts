@@ -10,7 +10,7 @@ import { setOffBy } from './between';
 import { lend, showSweeps } from './buckle';
 import { buildOf, USED } from './build';
 import { enemiesNear, harm, HURT, isDown, KILLED, STRUCK, type Foe, type Struck } from './combat';
-import { strike } from './echoes';
+import { strike, type Through } from './echoes';
 import { addAll, castFree } from './elements';
 import type { Feature } from './feature';
 import { send } from './fireball';
@@ -69,10 +69,10 @@ function echo(adventure: Adventure, player: Player, power: number, own: readonly
   if (!last || adventure.now - last.at > CHAIN.echo.lasts) return;
   const near = (who: Imp | Foe) => enemiesNear(adventure, who, 0.5).includes(who), [first] = last.hit;
   if (!last.hit.some(h => near(h.who))) return;
-  const { weapon } = buildOf(adventure, player).slots, hit = [...last.hit], strikes = () => {
+  const { weapon } = buildOf(adventure, player).slots, hit = [...last.hit], from = { x: player.x, z: player.z }, strikes = (through?: Through) => {
     const found = hit.filter(({ who }) => near(who)), part = CHAIN.echo.part * power;
-    for (const { who, damage } of found) harm(adventure, player, who, round(damage * part));
-    if (found[0]) addAll(adventure, player, own, found.map(h => h.who), found[0].damage * part, power);
+    const one = (who: Imp | Foe) => { harm(adventure, player, who, round(found.find(h => h.who === who)!.damage * part)); }, all = found.map(h => h.who), then = () => { if (found[0]) addAll(adventure, player, own, all, found[0].damage * part, power); };
+    if (through) through(from, all, one, then); else { all.forEach(one); then(); }
   };
   if (weapon) strike(adventure, player, { item: weapon.item, slot: 'weapon', move: first!.move, element: own[0] ?? weapon.element, dir: last.dir, to: { x: first!.who.x, z: first!.who.z } }, strikes); else strikes();
 }

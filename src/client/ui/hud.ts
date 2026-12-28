@@ -1,3 +1,4 @@
+import { kept } from './pane';
 import { OBJECT_KINDS, OBJECTS, type ObjectKind } from '../../rules/objects';
 
 export type Tool = ObjectKind | 'remove' | 'chop' | null;
@@ -36,16 +37,17 @@ export class Hud {
   choose(tool: Tool) {
     this.tool = tool;
     clearTimeout(this.hintTimer);
-    get('hint').hidden = this.early;
-    if (!tool) this.hintTimer = window.setTimeout(() => { get('hint').hidden = true; }, 12_000);
+    // How to walk is said once in each browser.
+    get('hint').hidden = this.early || (!tool && this.fights && kept.read('walks') === true);
+    if (!tool) this.hintTimer = window.setTimeout(() => { if (!get('hint').hidden && !document.getElementById('loading')) kept.write('walks', true); get('hint').hidden = true; }, 12_000);
     for (const [t, button] of this.buttons) button.setAttribute('aria-pressed', String(t === tool));
     get('hint').textContent =
       tool === 'chop' ? `${touch ? 'Tap' : 'Click'} a nearby tree to fell it, or the ground to clear brush.${this.fights && !touch ? '' : ' Hold to walk.'}`
       : tool === 'remove' ? `${touch ? 'Tap' : 'Click'} something nearby to remove it`
       : tool ? `${touch ? 'Tap' : 'Click'} the ground nearby to place it`
-      : touch ? 'Tap or hold to walk. Pinch to zoom.'
-      : this.fights ? 'Walk with WASD or the arrow keys. Click to punch. Scroll to zoom.'
-      : 'Walk with WASD, the arrow keys, or hold the mouse. Scroll to zoom.';
+      : touch ? 'Tap or hold to walk.'
+      : this.fights ? 'Walk with WASD or the arrow keys. Click to punch.'
+      : 'Walk with WASD, the arrow keys, or hold the mouse.';
   }
 
   key(code: string) {
@@ -53,8 +55,6 @@ export class Hud {
     const tool = [...this.buttons.keys()][Number(/^Digit([1-9])$/.exec(code)?.[1] ?? 0) - 1];
     if (tool) this.choose(this.tool === tool ? null : tool);
   }
-
-  who(names: string[]) { get('who').textContent = names.length < 2 ? 'Only you are here' : `Here: ${names.join(', ')}`; }
 
   /** Shows a message, for a few seconds unless it should stay. */
   notice(text: string, stay = false) {

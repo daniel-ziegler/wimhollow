@@ -7,7 +7,7 @@ import { lacksQuiver, type ItemId, type WearSlot } from '../items';
 import type { Player } from '../world';
 import { buildOf, type Element, type SlotBuild } from './build';
 import { BLOCKED, enemiesNear, isDown, stun, SWUNG, WEAPONS, weaponOf, zap } from './combat';
-import { strike } from './echoes';
+import { strike, type Through } from './echoes';
 import { addAll } from './elements';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
@@ -78,10 +78,10 @@ export function lend(adventure: Adventure, player: Player, piece: SlotBuild, to:
   const slot = (Object.entries(buildOf(adventure, player).slots) as [WearSlot, SlotBuild | null | undefined][]).find(([, worn]) => worn?.item === piece.item)?.[0] ?? 'weapon', near = at === player;
   // It goes on from where they stand now, also if they walk on.
   const from = { x: at.x, z: at.z }, [first] = enemiesNear(adventure, from, LENT.sees).filter(who => near ? Math.abs(wrap(Math.atan2(who.x - from.x, who.z - from.z) - dir)) < 1.2 : true);
-  strike(adventure, player, { item: piece.item, slot, element: piece.element, dir, to: first ? { x: first.x, z: first.z } : near ? null : from }, () => { land(adventure, player, piece, from, near, dir); });
+  strike(adventure, player, { item: piece.item, slot, element: piece.element, dir, to: first ? { x: first.x, z: first.z } : near ? null : from }, through => { land(adventure, player, piece, from, near, dir, through); });
 }
 /** near: it began at the person themselves. */
-function land(adventure: Adventure, player: Player, piece: SlotBuild, at: { x: number; z: number }, near: boolean, dir: number) {
+function land(adventure: Adventure, player: Player, piece: SlotBuild, at: { x: number; z: number }, near: boolean, dir: number, through: Through) {
   const { item, elements, stronger, bigger, twice } = piece, power = stronger * (twice ? 1.5 : 1), own = LENDS[item];
   if (own && near) { own(adventure, player, piece, dir); return; }
   const hit = LENT.hits[item], heals = mendsWith(piece) ? LENT.heals[item] : undefined;
@@ -98,13 +98,12 @@ function land(adventure: Adventure, player: Player, piece: SlotBuild, at: { x: n
     return gap <= reach && (gap < 0.2 || Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc);
   });
   const damage = Math.round(hit.damage * power * glowOf(adventure, player) * 10) / 10;
-  for (const who of found) {
+  through(at, found, who => {
     const way = Math.atan2(who.x - at.x, who.z - at.z);
     // Before the blow, which could throw it out of reach.
     if (hit.daze) stun(adventure, who, hit.daze * piece.efficacy);
     zap(adventure, player, who, way, { damage, stagger: hit.stagger, push: hit.push });
-  }
-  addAll(adventure, player, elements, found, damage, piece.efficacy);
+  }, () => { addAll(adventure, player, elements, found, damage, piece.efficacy); });
 }
 
 /** The piece in this slot has just ended its own move. at: where, which is the person themselves unless it is a light, or the enemy that a thrown knife hit. */
