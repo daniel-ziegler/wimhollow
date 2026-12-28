@@ -91,6 +91,19 @@ Put buttons for the answer into the game itself with one command, using the link
 
 Give the link as soon as it runs, and go on checking meanwhile. On the task board, set the task to blocked on whoever should try it, put the direct https link in it, and say whether your checks are still running. The status page of what is ready to play takes both from there.
 
+## Working with someone who is trying things in the lab
+
+They have `/?test=craft` or `/?test=feel` open the whole time and never need another link. Each round goes like this:
+
+1. **Merge as soon as it runs.** Once `npm run check` passes and you have seen it once, open the pull request to `prototype` and merge it yourself, with `tests: 'running'` on its entry. Don't wait for GitHub's tests. The lab takes over every merge by itself, usually within a few minutes. Something that shouldn't be on `prototype` yet gets the label `lab` on its open pull request instead, and the lab has it all the same.
+2. **Test in the background.** Go on testing after the merge. Fix what you find with another small merge, and take the entry to `tests: 'done'`.
+3. **Tell them to reload the moment it is there.** The page asks every 15 seconds, and "Load the latest" lights up in the bar by itself, with your pull request's title. Look at `/version.json?test=craft` until it has your merge, then say in the chat: "Press Load the latest: …", with what to look at. Never say it earlier. Nothing reloads by itself, and their setup and spot come back.
+4. **Look for their comments every minute or two** while they try things (`docs/notes.md`): `npm run notes`. Answer each at once with `--state working`, and with `--state ready --commit <the merge>` once it is there, so that they see both in the game.
+
+**Before the first round, try the way back once.** Ask them to press N, type "test" and press Enter. If you can read it, all is well. The first time it asks for the family code. While a comment is still on its way, a yellow button at the bottom left says so, and it is sent again by itself. Without the notes key you can't read any: ask for the key at once, and until then ask them to write in the chat.
+
+If a merge isn't there after ten minutes, look at the last run of `lab.yml` on GitHub: "LEFT OUT" in its log says what couldn't be joined and which files are in the way. Join it by hand once with `npm run lab`, or ask the Claude whose change it is.
+
 ## The list of what to try
 
 `?test=feel` and `?test=craft` share one list (`client/ui/to-try.ts`), the newest first. What is being tried stands on top until it is answered, and nothing else moves. Any later page of this kind uses the same one.
@@ -103,6 +116,7 @@ Give the link as soon as it runs, and go on checking meanwhile. On the task boar
 - **`name` is a title that says it all:** the weapon or part first, then what changed, in up to about 45 letters. "Spear: faster dash", not "New dash". People have thirty of these and read only the title. Give the new name when you raise `round`. When it answers a comment, the comment gets the same title through `--entry` (`docs/notes.md`).
 - **A fix or polish needs nothing.** The build reads the last merges (`scripts/merged.ts`). The button "Load the latest" lights up, and your entry shows "Better since:" with the **title of your pull request**. So write that title for a player: what got better, in plain words.
 - **It works out by itself** which page a merge belongs to, by its files, and whose entry it goes on with, by the Claude session in the commit. A merge that fits a page and belongs to no entry gets a line of its own, with who made it. If a new folder of combat or crafting isn't noticed, add it to `ABOUT` there.
+- **`about` is for whoever hasn’t followed the work.** The small button beside the title in the bar opens it, with `line`, their last feedback and what was merged for it. Say what it is, how it was before, and end with what feedback would help (“Useful to hear: …”). Two to four sentences. The rest fills in by itself.
 - **Raise `round`** (1, 2, …) only when the feel changed enough to ask again. The id stays. It then returns to the top as "Changed since your feedback". Small fixes don't ask again.
 - **After feedback** set `old: true` and `said: 'Feels good'`, or what was said. When you raise `round`, take `old` out and leave `said`, so that people see what they had said.
 - **`by`** is for work by somebody else than the merge says. Tobias's name is left out, because nearly everything there is made with them.
