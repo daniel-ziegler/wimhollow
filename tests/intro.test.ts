@@ -2,6 +2,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
+import { guide } from '../src/rules/features/guide';
 import { GUIDE_NOTE, guideStep } from '../src/rules/features/guide-steps';
 import { allFences, holds } from '../src/rules/features/puzzle-board';
 import { gardensOf } from '../src/rules/features/puzzle-places';
@@ -84,3 +85,15 @@ it('teaches every patch after the trail', () => {
   for (const puzzle of ['cairns1', 'cairns2', 'cairns3', 'cairns4', 'cairns5', 'cairns6']) teach(w.adventure, puzzle);
   expect(recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && !w.adventure.knows(id) && ![...Object.values(FROM_PARTS).flat(), ...LATE].includes(id))).toEqual([]);
 }, 120_000);
+
+it('takes out the workbenches that used to stand ready, and never one that somebody put down', () => {
+  const w = world();
+  w.adventure.remember(GUIDE_NOTE, 'imps'); w.wait(1000);
+  expect(w.adventure.thingsOf('workbench')).toEqual([]);
+  // Where they stood in worlds from before, and one of somebody's beside each.
+  const old = [[79.2, 45.4], [103.4, 29.4], [120.6, 55.800000000000004]] as const;
+  for (const [x, z] of old) { w.adventure.add('workbench', x, z); w.adventure.add('workbench', x + 1.5, z + 0.2); }
+  w.adventure.remember('guide:no-benches', false);
+  guide.open!(w.adventure);
+  expect(w.adventure.thingsOf('workbench').map(t => t.x)).toEqual(old.map(([x]) => x + 1.5));
+}, 60_000);
