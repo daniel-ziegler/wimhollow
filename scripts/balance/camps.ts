@@ -31,8 +31,7 @@ const quiet = () => { const skip = () => {}; return { cleared: skip, tell: skip,
 type Home = { zone: string; way: number; den: Den; size: (together: boolean, danger: number, luck: () => number) => number };
 /** Every home of a new world, and how many live there. */
 function homesOf(seed: number): Home[] {
-  const land = LANDS[WORLDS.wide](), luck = random(seed * 7001 + 3), adventure = new Adventure(new World(land as never), NEW_ADVENTURE, { now: () => 1e12, random: luck, ...quiet() } as never, FEATURES);
-  adventure.gear = true;
+  const land = LANDS[WORLDS.wide](), luck = random(seed * 7001 + 3), adventure = new Adventure(new World(land as never), NEW_ADVENTURE, { now: () => 1e12, random: luck, ...quiet() } as never, true, true);
   const dens = densOf(adventure), inner = dens as unknown as { size(den: Den): number; fromStart(den: Den): number };
   return dens.all.map(den => {
     const way = inner.fromStart(den) + (den.onMountain ? 300 : den.inHollow ? 60 : 0);
@@ -45,8 +44,7 @@ interface Result { seconds: number; /** Of all their health, for each person. */
 function fight(foes: readonly { kind: ImpKind; rank: number }[], people: number, pieces: Pieces, seed: number): Result {
   let now = 1e12, most = 0, seconds = 150;
   const luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), world = new World(OPEN as never), { spawn } = OPEN;
-  const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: luck, ...quiet() } as never, FEATURES);
-  adventure.gear = true;
+  const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: luck, ...quiet() } as never, true, true);
   const weapon: Weapon = WEAPONS[pieces.some(([item]) => item === 'moonsliver') ? 'moonsliver' : 'thorn_sword'], hurt = Array<number>(people).fill(0);
   const bots = Array.from({ length: people }, (_, i) => {
     const p = world.join(`P${i}`, 0);

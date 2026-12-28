@@ -713,7 +713,7 @@ class Fight {
     const { adventure } = this, had = imp.hp;
     imp.hitBy.add(adventure.key(player));
     if (calm && !kindOf(imp).takes && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move, far);
-    imp.target = this.mind(player, imp, had, far);
+    this.imps.turnTo(imp, this.mind(player, imp, had, far));
     adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: round(dir), did: round(had - imp.hp), ...(far && { far }) });
     if (imp.hp === 0) this.ended(imp);
   }
@@ -744,7 +744,7 @@ class Fight {
     imp.hitBy.add(this.adventure.key(player));
     const hero = this.hero(player), had = imp.hp; this.fights(hero);
     const over = this.imps.sting(imp, damage), minds = this.mind(player, imp, had, true);
-    if (this.adventure.gear) imp.target = minds; else imp.target ??= player.id;
+    if (this.adventure.gear) this.imps.turnTo(imp, minds); else imp.target ??= player.id;
     const did = round(had - imp.hp);
     if (over) this.beaten(player, imp, did); else if (did) this.adventure.news('combat', { stung: imp.id, by: player.id, did }, player);
   }

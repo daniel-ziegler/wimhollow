@@ -206,12 +206,19 @@ export class Imps {
 
   /** Whether it has to wait before it begins to attack, because enough others attack the same person. Only while new versions are tried, see remade.ts. */
   private waits(imp: Imp, state: ImpState): boolean {
-    return BEGINS.has(state) && FREE.has(imp.state) && this.isTheirTurn(imp);
+    return BEGINS.has(state) && (FREE.has(imp.state) || imp.state === 'toot') && this.isTheirTurn(imp);
   }
   /** Whether as many others as may already attack the person it is after. */
-  private isTheirTurn(imp: Imp): boolean {
-    if (!REMADE.on || imp.target === null) return false;
-    return [...this.all.values()].filter(o => o !== imp && o.target === imp.target && (ATTACKS.has(o.state) || (o.kind === 'whirl' && o.state === 'rush'))).length >= REMADE.most;
+  private isTheirTurn(imp: Imp, who = imp.target): boolean {
+    if (!REMADE.on || who === null) return false;
+    return [...this.all.values()].filter(o => o !== imp && o.target === who && this.attacks(o)).length >= REMADE.most;
+  }
+  private attacks(imp: Imp): boolean { return ATTACKS.has(imp.state) || (imp.kind === 'whirl' && imp.state === 'rush'); }
+  /** It goes for this person from now on. In the middle of an attack it finishes that first if as many as may already attack them, except after a taunt. */
+  turnTo(imp: Imp, who: number) {
+    const was = this.target(imp);
+    if (this.adventure.gear && was && was.id !== who && this.attacks(imp) && this.canFight(imp, was) && this.isTheirTurn(imp, who) && !grudgesOf(this.adventure).tauntOn(imp.id)) return;
+    imp.target = who;
   }
 
   /** Where it was at a moment, for someone who saw it late. */
@@ -302,7 +309,7 @@ export class Imps {
   private resent(imp: Imp) {
     const grudges = grudgesOf(this.adventure), who = grudges.against(imp.id), taunted = grudges.tauntOn(imp.id) !== undefined;
     if (!who || imp.going || !this.canFight(imp, who) || imp.state === 'dead' || !(taunted || (!imp.returning && this.keeps(imp, who)))) return;
-    imp.target = who.id;
+    this.turnTo(imp, who.id);
     if (!taunted) return;
     imp.provoked = this.adventure.now; imp.returning = false;
     if (imp.state === 'idle') this.set(imp, 'chase');
