@@ -40,7 +40,7 @@ Elsewhere people talk to it, and `nextStep` in `rules/features/wim.ts` goes thro
 
 **In the world `gear`** there are more gardens and cairns, and every puzzle teaches one recipe. `gear.md` says where that is set.
 
-**Nothing tall in front of a puzzle:** each time a world starts, `features/views.ts` fells the trees and bushes that would hide part of a fence garden or of the cairns, wherever those lie now. That is saved as for any felled tree, and a tree leaves its stump. Trees beside a bramble stay, because they are part of the hedge. How far up the screen each kind reaches is `COVERS` there: an oak hides what lies up to 9.4 tiles behind it. Look at a puzzle while you stand at its **back**, because at the front the leaves open around you and you don't see the problem.
+**Nothing tall in front of a puzzle:** each time a world starts, `features/views.ts` fells the trees and bushes that would hide part of a fence garden or of the cairns, wherever those lie now. That is saved as for any felled tree, and a tree leaves its stump. **Nothing grows in a puzzle:** in worlds with gear, whatever stands in one or within a tile of it goes without leaving a stump (`clearPuzzles` in `features/chopping.ts`), and a tree that people chopped never grows back where it would be in a puzzle or hide one. `tests/rings.test.ts` checks that for every puzzle of every world. Trees beside a bramble stay, because they are part of the hedge. How far up the screen each kind reaches is `COVERS` there: an oak hides what lies up to 9.4 tiles behind it. Look at a puzzle while you stand at its **back**, because at the front the leaves open around you and you don't see the problem.
 
 ## What Wim says, and the page that changes it
 
