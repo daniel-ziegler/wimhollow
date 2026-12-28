@@ -254,6 +254,18 @@ describe("the Wooden Staff's beam", () => {
   });
 });
 
+describe('a combo', () => {
+  it('goes on after a dash only when the browser says so, and only from where it was', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'moonsliver', 'leather_boots'), hit = (more = {}) => { m.ask(ada, 'combat', { punch: 0, seen: 0, ...more }); m.run(500); return m.news('combat').filter(n => 'swing' in n).at(-1)!.move; };
+    const dash = () => { ada.charge = 1; m.world.receive(ada, ada.received + DASH.steps.length, DASH.steps.map((_, i) => ({ dx: 0, dz: 1, dash: i + 1 }))); m.run(DASH.steps.length * STEP_MS); };
+    m.run(300);
+    expect([hit(), hit()]).toEqual([0, 1]); dash(); expect(hit({ leaps: true, on: true })).toBe(2);
+    dash(); expect(hit({ leaps: true })).toBe(0);
+    // Without a combo before it there is nothing to go on with.
+    m.run(4000); dash(); expect(hit({ leaps: true, on: true })).toBe(0);
+  });
+});
+
 describe('healing', () => {
   it('needs a Life Pendant on the staff', () => {
     for (const pendant of [null, 'fire_pendant', 'life_pendant'] as const) for (const staff of ['bloom_staff', 'cloud_staff'] as const) {
