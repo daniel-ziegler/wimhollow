@@ -28,21 +28,24 @@ export function mergedLately(): Merged[] {
   let log = '';
   // Cloudflare copies only the last commit. Without the rest the list just has fewer lines, so nothing here may stop a build.
   try { if (git('rev-parse', '--is-shallow-repository').trim() === 'true') execFileSync('git', ['fetch', '-q', '--no-tags', `--deepen=${DEEPER}`, 'origin', git('rev-parse', 'HEAD').trim()], { stdio: 'ignore', timeout: 40_000 }); } catch { /* fewer lines */ }
-  try { log = git('log', `-${LOOKS_BACK}`, '--first-parent', '--format=%H%x1f%an%x1f%ct%x1f%s%x1f%b%x1e'); } catch { return []; }
+  // The lab takes prototype in with joins of its own, so what was merged isn't on its first line of commits. Only what a merge is called tells.
+  try { log = git('log', `-${LOOKS_BACK}`, '--extended-regexp', '--grep=^Merge pull request #[0-9]+ from |\\(#[0-9]+\\)$', '--format=%H%x1f%an%x1f%ct%x1f%s%x1f%b%x1e'); } catch { return []; }
   const found: Merged[] = [], /** What each Claude, by its session, brought last. */ last = new Map<string, string>();
   for (const commit of log.split('\x1e').map(c => c.trim()).filter(Boolean).reverse()) {
     const [hash = '', author = '', when = '', subject = '', body = ''] = commit.split('\x1f');
     const squashed = /^(.+?)\s*\(#(\d+)\)$/.exec(subject), merge = /^Merge pull request #(\d+) from (\S+)/.exec(subject);
     if (!squashed && !merge) continue;
+    const n = Number(squashed?.[2] ?? merge![1]);
+    if (found.some(m => m.n === n)) continue;
     try {
       const title = squashed ? squashed[1]! : body.split('\n')[0]!.trim(), files = git('diff', '--name-only', `${hash}^1`, hash).split('\n').filter(f => f && !TRYING.test(f));
-      const rounds = (sign: string) => new Map(Object.values(LISTS).flatMap(file => [...git('diff', '-U0', `${hash}^1`, hash, '--', file).matchAll(new RegExp(`^\\${sign}\\s*\\{ id: '([\\w-]+)'.*`, 'gm'))].map(m => [m[1]!, Number(/, round: (\d+)/.exec(m[0])?.[1] ?? 0)] as const)));
+      const lists = git('diff', '-U0', `${hash}^1`, hash, '--', ...Object.values(LISTS)), rounds = (sign: string) => new Map([...lists.matchAll(new RegExp(`^\\${sign}\\s*\\{ id: '([\\w-]+)'.*`, 'gm'))].map(m => [m[1]!, Number(/, round: (\d+)/.exec(m[0])?.[1] ?? 0)] as const));
       const had = rounds('-'), raises = [...rounds('+')].filter(([id, round]) => round > (had.get(id) ?? -1)).map(([id]) => id);
-      const brings = Object.values(LISTS).flatMap(file => [...git('diff', '-U0', `${hash}^1`, hash, '--', file).matchAll(/^\+\s*\{ id: '([\w-]+)'(?!.*old: true)/gm)].map(m => m[1]!));
+      const brings = [...lists.matchAll(/^\+\s*\{ id: '([\w-]+)'(?!.*old: true)/gm)].map(m => m[1]!);
       // A squash has the session in its own words, and a merge in those of its commits.
       const session = /Claude-Session: (\S+)/.exec(merge ? git('log', '--no-merges', '--format=%b', `${hash}^1..${hash}`) : body)?.[1] ?? merge?.[2] ?? '';
       const pages = QUIET.test(title) ? [] : (Object.keys(ABOUT) as TryPage[]).filter(page => files.length > 0 && files.filter(f => ABOUT[page].test(f)).length / files.length >= SHARE);
-      found.push({ n: Number(squashed?.[2] ?? merge![1]), title: title.replace(/\[(skip ci|ci skip)\]/gi, '').trim(), by: NAMES[author] ?? author, at: Number(when) * 1000, brings, raises, betters: brings.length || !pages.length ? null : last.get(session) ?? null, pages });
+      found.push({ n, title: title.replace(/\[(skip ci|ci skip)\]/gi, '').trim(), by: NAMES[author] ?? author, at: Number(when) * 1000, brings, raises, betters: brings.length || !pages.length ? null : last.get(session) ?? null, pages });
       if (brings.length && session) last.set(session, brings[0]!);
     } catch { /* Its beginning isn't in the history that this build has. */ }
   }

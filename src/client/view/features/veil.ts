@@ -1,4 +1,4 @@
-// The mist over the first island of the mountain, which hides the far half of the bridge and leaves only an outline of what comes after it, and the light of the Wartlock that floats beside whoever has one.
+// The mist over the first island of the mountain, which hides the far half of the bridge and leaves only an outline of what comes after it, and the light from the temple that floats beside whoever has one, wherever they go.
 // A light works once: carried into the mist it flares up, goes out, and the mist opens from there until none is left, for good. Becca asked for that.
 // Where it stops people is `veilAt` in rules/mountain.ts, and who has a light is in client/mist.ts.
 import * as THREE from 'three';
@@ -24,8 +24,12 @@ const SPOT = { open: 3.8, soft: 3.4 } as const;
 const SLANT = { x: 0.669 * 1.19, z: 0.743 * 1.19 } as const;
 /** At most this many lights of other people make a hole in it. */
 const HOLES = 6;
-/** The light floats beside whoever has it this near to the island, in tiles. */
-const SHOWS = { from: 52, whole: 42 } as const;
+/** How near to the island a light begins to make a clear spot in the mist, in tiles. */
+const PARTS = { from: 52, whole: 42 } as const;
+/** From how far other people's lights are drawn, in tiles. */
+const SEEN = 40;
+/** How high a light floats over the ground beside someone, how big it is, and when it appears there after someone got it, in milliseconds. The one from the temple flies there first (temple-light.ts). */
+export const BESIDE = { high: 2.35, size: 0.62, from: 520, whole: 750 } as const;
 /** How a light goes out, in milliseconds: until it is brightest, and until it is gone. */
 const OUT = { bright: 650, gone: 1900 } as const;
 /** How the mist then opens from there: after how long, how long it takes, and how far it reaches, in tiles. */
@@ -40,6 +44,8 @@ export class Veil {
   private readonly values = { uTime: { value: 0 }, uTint: SKY.uTint, uPale: { value: COLORS.mist.map(c => new THREE.Color(c)) }, uHoles: { value: Array.from({ length: HOLES }, () => new THREE.Vector3()) },
     /** From where the mist opens, and how far it has. Below 0 while it stays. */
     uOpen: { value: new THREE.Vector3(0, 0, -1) } };
+  /** Since when each person has a light, by their number. */
+  private readonly since = new Map<number, number>();
   /** Where the light went out. */
   private from: { x: number; z: number } | null = null;
   private readonly sheets: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -95,13 +101,16 @@ export class Veil {
     // It flares up, rises a little and is gone, while its sparks fly apart.
     const flare = ago === null ? 0 : smooth(0, OUT.bright, ago), out = ago === null ? 0 : smooth(OUT.bright, OUT.gone, ago);
     let n = 0, holes = 0;
-    for (const at of far < 90 ? mist.lights : []) {
-      const on = onMountain(at.x, at.z), shows = smooth(SHOWS.from, SHOWS.whole, Math.hypot(on.u - ISLAND.u, on.v - ISLAND.v));
-      if (shows <= 0) continue;
-      if (holes < HOLES) { const y = heightAt(at.x, at.z); uHoles.value[holes++]!.set(at.x - y * SLANT.x, at.z - y * SLANT.z, shows); }
+    for (const who of this.since.keys()) if (!mist.light.has(who)) this.since.delete(who);
+    for (const who of mist.light) {
+      const at = game.people.get(who)?.shown;
+      if (!this.since.has(who)) this.since.set(who, now);
+      if (!at || Math.hypot(at.x - me.x, at.z - me.z) > SEEN) continue;
+      const on = onMountain(at.x, at.z), parts = smooth(PARTS.from, PARTS.whole, Math.hypot(on.u - ISLAND.u, on.v - ISLAND.v)), shows = smooth(BESIDE.from, BESIDE.whole, now - this.since.get(who)!);
+      if (parts > 0 && holes < HOLES) { const y = heightAt(at.x, at.z); uHoles.value[holes++]!.set(at.x - y * SLANT.x, at.z - y * SLANT.z, parts); }
       // It circles slowly over their head, with a few sparks around it. Lights are drawn at their real height, but lamps are lifted to where you stand.
-      const t = now / 1000, turn = t * 0.7 + holes * 2, left = shows * (1 - out), x = at.x + Math.cos(turn) * 0.55, z = at.z + Math.sin(turn) * 0.55, y = 2.35 + 0.09 * Math.sin(t * 1.9) + 0.5 * flare + 0.7 * out, high = heightAt(at.x, at.z);
-      this.lights.put(n++, x, y + high, z, 0.62 * (1 + 0.05 * Math.sin(t * 5.3)) * (1 + 0.9 * flare) * (1 - 0.85 * out), left);
+      const t = now / 1000, turn = t * 0.7 + who * 2, left = shows * (1 - out), x = at.x + Math.cos(turn) * 0.55, z = at.z + Math.sin(turn) * 0.55, y = BESIDE.high + 0.09 * Math.sin(t * 1.9) + 0.5 * flare + 0.7 * out, high = heightAt(at.x, at.z);
+      this.lights.put(n++, x, y + high, z, BESIDE.size * (1 + 0.05 * Math.sin(t * 5.3)) * (1 + 0.9 * flare) * (1 - 0.85 * out), left);
       if (out > 0 && out < 1) for (let i = 0; i < 14; i++) { const a = i * 2.4, far = (0.5 + (i % 4) * 0.55) * (1 - (1 - out) ** 2) * 1.6; this.lights.put(n++, x + Math.cos(a) * far, y + high + ((i % 5) - 1.5) * 0.4 * out, z + Math.sin(a) * far, 0.2 * (1 - out * 0.6), shows * (1 - out)); }
       for (let i = 0; i < 4; i++) { const k = (t / 1.6 + i / 4) % 1, a = i * 1.9 + Math.floor(t / 1.6 + i / 4) * 2.4; this.lights.put(n++, x + Math.cos(a) * 0.4 * k, y + high + 0.5 * k, z + Math.sin(a) * 0.4 * k, 0.12, left * Math.min(1, k * 5, (1 - k) * 2)); }
       this.lamps.push({ x: at.x, y: 1.4 + high - heightAt(me.x, me.z), z: at.z, wide: 4.5 * left * (1 + 0.8 * flare), color: LAMPLIGHT.gold });

@@ -81,13 +81,17 @@ export const mixKey = (mix: readonly Ingredient[]) => [...mix].sort().join();
 const BY_MIX = new Map(DISH_IDS.map(id => [mixKey(DISHES[id].mix), id]));
 export const dishOf = (mix: readonly Ingredient[]): DishId | null => BY_MIX.get(mixKey(mix)) ?? null;
 export const isPlatter = (id: DishId) => new Set(DISHES[id].mix).size === 1;
-/** Two of these three that go together in a mix that nobody has made yet, or null. Three of a kind doesn't count: two of the same say nothing new. */
-export function pairOf(mix: readonly Ingredient[], made: readonly DishId[]): [Ingredient, Ingredient] | null {
-  for (const id of DISH_IDS) if (!made.includes(id) && !isPlatter(id)) for (const skip of [0, 1, 2]) {
-    const two = mix.filter((_, i) => i !== skip) as [Ingredient, Ingredient], left: Ingredient[] = [...DISHES[id].mix];
-    if (two.every(one => { const at = left.indexOf(one); if (at >= 0) left.splice(at, 1); return at >= 0; })) return two;
+/** The mix that nobody has made yet which these two belong to, and what it needs besides them, or null. Three of a kind doesn't count: two of the same say nothing new. */
+export function missingFrom(two: readonly Ingredient[], made: readonly DishId[]): { dish: DishId; third: Ingredient } | null {
+  for (const dish of DISH_IDS) if (!made.includes(dish) && !isPlatter(dish)) {
+    const left: Ingredient[] = [...DISHES[dish].mix];
+    if (two.every(one => { const at = left.indexOf(one); if (at >= 0) left.splice(at, 1); return at >= 0; })) return { dish, third: left[0]! };
   }
   return null;
+}
+/** Two of these three that go together in a mix that nobody has made yet, or null. */
+export function pairOf(mix: readonly Ingredient[], made: readonly DishId[]): [Ingredient, Ingredient] | null {
+  return [0, 1, 2].map(skip => mix.filter((_, i) => i !== skip) as [Ingredient, Ingredient]).find(two => missingFrom(two, made)) ?? null;
 }
 
 /** A finished dish of three of a kind can go into the oven in place of that ingredient, and then two dishes come out. */
