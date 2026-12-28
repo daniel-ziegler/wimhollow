@@ -6,10 +6,12 @@ import { BLARE, BLARES } from '../../../rules/features/kinds/blarebell';
 import { GLUE, GLUES } from '../../../rules/features/kinds/gluehive';
 import { IMPS, STACK, STILTS, TOPS } from '../../../rules/features/kinds/lighter';
 import { SNARE } from '../../../rules/features/kinds/netter';
-import { NET } from '../../../rules/features/nets';
+import { NET, ROCK } from '../../../rules/features/nets';
 import { PEAK, PEAKS } from '../../../rules/features/kinds/grumpeak';
 import { RARER } from '../../../rules/features/drops';
+import { LAND } from '../../view/features/land-marks';
 import { REMADE, remadeAnew, useRemade } from '../../../rules/features/kinds/remade';
+import { CHASE } from '../../../rules/features/kinds/thistle-cub';
 import { LURK } from '../../../rules/features/kinds/thistlurk';
 import { WOOL, WOOLS } from '../../../rules/features/kinds/woolgather';
 import { button, inWords, isMoved, sliderLine, type Slider } from './feel-knobs';
@@ -20,7 +22,8 @@ function slider<T extends object>(kind: string, part: string, of: T, at: Numbers
   const all = of as Record<string | number, number>, get = () => Math.round(all[at]! * parts * 1000) / 1000;
   return { part, key: `${kind}.${id}`, name, min, max, step, was: get(), get, set: value => { all[at] = value / parts; remadeAnew(); } };
 }
-const S = 0.001, lurk = (at: Numbers<typeof LURK>, name: string, min: number, max: number, step: number, parts = 1) => slider('cub', 'Thistlurk', LURK, at, name, min, max, step, parts);
+const S = 0.001, lurk = (at: Numbers<typeof LURK>, name: string, min: number, max: number, step: number, parts = 1) => slider('thistlurk', 'Thistlurk', LURK, at, name, min, max, step, parts);
+const cub = (at: Numbers<typeof CHASE>, name: string, min: number, max: number, step: number, parts = 1) => slider('cub', 'Thistle cub', CHASE, at, name, min, max, step, parts);
 const { bite, leap } = WOOL, wool = <T extends object>(of: T, at: Numbers<T> & (string | number), name: string, min: number, max: number, step: number, parts = 1, id?: string) => slider('fleecer', 'Woolgather', of, at, name, min, max, step, parts, id);
 /** The same for the others: which kind, what its part of the list is called, and an id of its own where two numbers share a name. */
 const of = (kind: ImpKind, part: string) => <T extends object>(from: T, at: Numbers<T> & (string | number), id: string, name: string, min: number, max: number, step: number, parts = 1) => slider(kind, part, from, at, name, min, max, step, parts, id);
@@ -29,45 +32,53 @@ const snare = of('netter', 'Snare imp');
 const storm = (at: keyof typeof STORM, name: string, min: number, max: number, step: number) => slider('bellwether', 'Tollstorm', STORM, at, name, min, max, step);
 const KNOBS: readonly Slider[] = [
   slider('all', 'All new versions', REMADE, 'most', 'How many attack one person at once', 1, 8, 1), slider('all', 'All new versions', REMADE, 'mean', 'How hard they hit (1: as built)', 0.5, 2, 0.05), slider('all', 'All new versions', RARER as { elite: number }, 'elite', 'How often an Elite drops its rare thing (1: always)', 0, 1, 0.05),
-  lurk('hp', 'Health', 5, 100, 1), lurk('damage', 'Damage', 0, 60, 1), lurk('speed', 'Speed in the open', 1, 7, 0.1), lurk('creep', 'Speed while it creeps', 1, 8, 0.1),
-  lurk('patience', 'Comes out anyway after, in seconds', 0.5, 20, 0.5, S),
+  cub('hp', 'Health', 5, 100, 1), cub('damage', 'Damage', 0, 60, 1), cub('runs', 'Speed (a walk is 4.4)', 2, 9, 0.1), cub('chases', 'Speed with its paw raised', 0, 9, 0.1), cub('near', 'Sees you from, in tiles', 3, 14, 0.5),
+  cub('start', 'Raises its paw this near, in tiles', 1, 5, 0.1), cub('wind', 'Warning, in seconds', 0.1, 1.5, 0.01, S), cub('lock', 'Stops turning this long before, in seconds', 0, 0.6, 0.01, S), cub('long', 'How far it slashes, in tiles', 0.5, 3, 0.05), cub('wide', 'How wide it slashes, to each side', 0.3, 1.8, 0.05),
+  cub('rest', 'Rests after a hit, in seconds', 0, 3, 0.05, S), cub('again', 'Rests after a miss, in seconds', 0, 3, 0.05, S),
+  lurk('hp', 'Health', 5, 100, 1), lurk('damage', 'Damage', 0, 60, 1), lurk('speed', 'Speed', 1, 7, 0.1),
   lurk('wind', 'Warning, in seconds', 0.2, 1.5, 0.05, S), lurk('lock', 'Stops turning this long before, in seconds', 0, 0.6, 0.05, S), lurk('leap', 'How far it whirls, in tiles', 1, 5, 0.1), lurk('wide', 'How wide it cuts, to each side', 0.4, 1.4, 0.05), lurk('times', 'Whirls in a row, if it misses', 1, 5, 1),
-  lurk('rest', 'Out of breath, in seconds', 0.2, 3, 0.05, S), lurk('fright', 'Stands there after a fright, in seconds', 0.2, 4, 0.1, S), lurk('hits', 'Hits until it closes up', 1, 10, 1), lurk('hides', 'Stays closed, in seconds', 0.3, 4, 0.1, S), lurk('shell', 'What small hits do while it is closed', 0, 1, 0.05),
+  lurk('rest', 'Out of breath, in seconds', 0.2, 3, 0.05, S), lurk('dazed', 'Dazed after it was cracked open, in seconds', 0.2, 4, 0.1, S), lurk('hits', 'Hits until it closes up', 1, 10, 1), lurk('hides', 'Stays closed, in seconds', 0.3, 4, 0.1, S), lurk('shell', 'What small hits do while it is closed', 0, 1, 0.05),
   wool(WOOLS, 'hp', 'Health', 30, 400, 5), wool(bite, 'damage', 'Damage of a quick stitch', 0, 60, 1, 1, 'quick'), wool(bite, 'hard', 'Damage of the last stitch', 0, 80, 1), wool(WOOL, 'runs', 'Speed', 1, 8, 0.1),
   wool(bite.warns, 0, '1st stitch: warning, in seconds', 0.2, 1.5, 0.05, S, 'first'), wool(bite.warns, 1, '2nd stitch: warning, in seconds', 0.2, 1.5, 0.05, S, 'second'), wool(bite.warns, 2, 'Last stitch: warning, in seconds', 0.3, 2, 0.05, S, 'third'),
   // What the ground shows goes along with it.
   { ...wool(bite, 'reach', 'How far it stitches', 0.7, 3, 0.05), set: value => { bite.shows = 2 * value / 1.45; bite.reach = value; } },
   wool(WOOL as { last: number }, 'last', 'How much further the last one reaches', 1, 2, 0.05), wool(WOOL as { stuck: number }, 'stuck', 'Stuck after the last one, in seconds', 0.3, 4, 0.1, S),
   wool(leap, 'damage', 'Damage of its leap', 0, 80, 1, 1, 'leap'), wool(leap, 'crouch', 'Warning before its leap, in seconds', 0.3, 1.5, 0.05, S), wool(leap, 'leaps', 'Leaps in a row', 1, 4, 1), wool(WOOL, 'waits', 'Pause before the next attack, in seconds', 0, 4, 0.1, S), wool(WOOL, 'soaks', 'What small hits do through the wool', 0, 1, 0.05),
-  peak(PEAKS, 'hp', 'hp', 'Health', 30, 400, 5), peak(PEAK, 'raises', 'raises', 'Slap: warning, in seconds', 0.2, 1.5, 0.05, S), peak(PEAK.slam, 'damage', 'slam', 'Damage of its hands', 0, 90, 1), peak(PEAK, 'stone', 'stone', 'Damage of a stone', 0, 80, 1), peak(PEAK.row, 'count', 'count', 'Stones in a row', 1, 10, 1),
-  peak(PEAK, 'up', 'up', 'Tired after the slap, in seconds', 0.5, 5, 0.1, S), peak(PEAK.charge, 'warns', 'warns', 'Charge: warning, in seconds', 0.3, 2, 0.05, S), peak(PEAK.charge, 'speed', 'speed', 'Speed of its charge', 4, 18, 0.5), peak(PEAK.charge, 'long', 'long', 'How far it charges, in tiles', 2, 8, 0.5),
+  peak(PEAKS, 'hp', 'hp', 'Health', 30, 400, 5), peak(PEAK, 'raises', 'raises', 'Slap: warning, in seconds', 0.2, 1.5, 0.05, S), peak(PEAK, 'lane', 'lane', 'Slap: how far to each side it hits, in tiles', 0.4, 1.6, 0.05), peak(PEAK.slam, 'damage', 'slam', 'Damage of its hands', 0, 90, 1), peak(PEAK, 'stone', 'stone', 'Damage of a stone', 0, 80, 1), peak(PEAK.row, 'count', 'count', 'Stones in a row', 1, 10, 1),
+  peak(PEAK, 'turns', 'turns', 'How fast it turns to you while it is tired', 0.5, 5, 0.1), peak(PEAK, 'up', 'up', 'Tired after the slap, in seconds', 0.3, 5, 0.05, S), peak(PEAK.charge, 'up', 'charge-up', 'Tired after a charge, in seconds', 0.2, 3, 0.05, S), peak(PEAK, 'least', 'least', 'Shortest time under the ground, in seconds', 0.1, 2, 0.05, S), peak(PEAK.charge, 'warns', 'warns', 'Charge: warning, in seconds', 0.3, 2, 0.05, S), peak(PEAK.charge, 'speed', 'speed', 'Speed of its charge', 4, 18, 0.5), peak(PEAK.charge, 'long', 'long', 'How far it charges, in tiles', 2, 8, 0.5),
   peak(PEAK.charge, 'damage', 'damage', 'Damage of its charge', 0, 80, 1), peak(PEAK.charge, 'bumps', 'bumps', 'Stunned when it runs into something, in seconds', 0.5, 6, 0.1, S), peak(PEAK, 'most', 'most', 'Longest time under the ground, in seconds', 0.6, 5, 0.1, S),
-  blare(BLARES, 'hp', 'hp', 'Health', 30, 400, 5), blare(BLARE.hits, 'damage', 'damage', 'Damage of its blast', 0, 90, 1), blare(BLARE.hits, 'bounced', 'bounced', 'Damage of a blast off a wall', 0, 60, 1), blare(BLARE.blast, 'warns', 'warns', 'Blast: warning, in seconds', 0.3, 2, 0.05, S), blare(BLARE.blast, 'lock', 'lock', 'Stops turning this long before, in seconds', 0.05, 0.8, 0.05, S),
+  blare(BLARES, 'hp', 'hp', 'Health', 30, 400, 5), blare(BLARE.hits, 'damage', 'damage', 'Damage of its blast', 0, 90, 1), blare(BLARE.hits, 'bounced', 'bounced', 'Damage of a blast off a wall', 0, 60, 1), blare(BLARE.blast, 'warns', 'warns', 'Blast: warning, in seconds', 0.3, 2, 0.05, S), blare(BLARE, 'further', 'further', 'How far its blast goes (1: as the Oompaw)', 0.5, 2, 0.05), blare(BLARE.blast, 'lock', 'lock', 'Stops turning this long before, in seconds', 0.05, 0.8, 0.05, S),
   blare(BLARE, 'gust', 'gust', 'Damage of its burst of air', 0, 60, 1), blare(BLARE, 'parry', 'parry', 'How long a blow can stuff it, in seconds', 0, 0.9, 0.05, S), blare(BLARE.plug, 'lies', 'lies', 'Lies there when stuffed, in seconds', 0.5, 6, 0.1, S), blare(BLARE.blast, 'again', 'again', 'Pause before the next blast, in seconds', 0, 5, 0.1, S), blare(BLARE.toot, 'again', 'toot', 'Burst of air: at the soonest every, in seconds', 1, 15, 0.5, S),
-  glue(GLUES, 'hp', 'hp', 'Health', 10, 150, 1), glue(GLUE.volley, 'many', 'many', 'Throws in a row', 1, 6, 1), glue(GLUE.volley, 'apart', 'apart', 'Time between them, in seconds', 0.15, 1.2, 0.05, S), glue(GLUE.volley, 'ahead', 'ahead', 'How far ahead of you it aims (1: where you will be)', 0, 2, 0.1), glue(GLUE.volley, 'damage', 'damage', 'Damage of a throw', 0, 40, 1),
+  glue(GLUES, 'hp', 'hp', 'Health', 10, 150, 1), ...(['grunt', 'veteran', 'elite', 'champion'] as const).map(tier => glue(GLUE.volley.many, tier, `many-${tier}`, `Throws in a row as a ${tier[0]!.toUpperCase()}${tier.slice(1)}`, 1, 10, 1)), glue(GLUE.volley, 'apart', 'apart', 'Time between them, in seconds', 0.15, 1.2, 0.05, S), glue(GLUE.volley, 'ahead', 'ahead', 'How far ahead of you it aims (1: where you will be)', 0, 2, 0.1), glue(GLUE.volley, 'damage', 'damage', 'Damage of a throw', 0, 40, 1),
   glue(GLUE, 'every', 'every', 'From one row of throws to the next, in seconds', 1, 10, 0.2, S), glue(GLUE, 'swells', 'swells', 'Swells up for, in seconds', 0.4, 3, 0.1, S), glue(GLUE.bursts, 'reach', 'reach', 'How far its honey glues its friends, in tiles', 0, 7, 0.1), glue(GLUE.bursts, 'glued', 'glued', 'They are glued for, in seconds', 0, 6, 0.1, S), glue(GLUE.bursts, 'dazed', 'dazed', 'Sits there after it burst, in seconds', 0.3, 5, 0.1, S),
-  imp(IMPS, 'hp', 'hp', 'Health', 5, 100, 1), imp(IMPS, 'damage', 'damage', 'Damage', 0, 60, 1), imp(IMPS, 'stuck', 'stuck', 'Thistle stuck after a miss, in seconds', 0.3, 4, 0.1, S),
-  stack(STACK, 'damage', 'damage', 'Damage of a slam (1: as today)', 0, 2, 0.05), stack(STACK, 'late', 'late', 'How often the second slam comes late (1: always)', 0, 1, 0.1), stack(STACK, 'waits', 'waits', 'How late, in seconds', 0.5, 2, 0.05, S), stack(STACK, 'tired', 'tired', 'Lies there after two slams, in seconds', 0.3, 4, 0.1, S),
+  imp(IMPS, 'hp', 'hp', 'Health', 5, 100, 1), imp(IMPS, 'damage', 'damage', 'Damage of a slash', 0, 60, 1), imp(IMPS, 'speed', 'speed', 'Speed', 1, 7, 0.1), imp(IMPS, 'runs', 'runs', 'Speed while it winds up', 0, 7, 0.1),
+  imp(IMPS, 'wind', 'wind', '1st slash: warning, in seconds', 0.2, 1.5, 0.02, S), imp(IMPS, 'again', 'again', '2nd slash: warning, in seconds', 0.2, 1.5, 0.02, S), imp(IMPS, 'lock', 'lock', 'Stands still this long before each, in seconds', 0, 0.6, 0.02, S),
+  imp(IMPS, 'long', 'long', 'How far it slashes, in tiles', 0.5, 3, 0.05), imp(IMPS, 'wide', 'wide', 'How wide it slashes, to each side', 0.3, 1.5, 0.05), imp(IMPS, 'rest', 'rest', 'Out of breath after both, in seconds', 0.2, 3, 0.05, S),
+  stack(STACK, 'wind', 'wind', 'First slam: warning, in seconds', 0.2, 1.5, 0.02, S), stack(STACK, 'bounce', 'bounce', 'Second slam: warning, in seconds', 0.2, 1.5, 0.02, S), stack(STACK, 'turns', 'turns', 'Still turns at the start of a slam for, in seconds', 0, 0.6, 0.05, S), stack(STACK, 'size', 'size', 'How long and wide a slam is (1: as today)', 0.6, 1.8, 0.05), stack(STACK, 'damage', 'damage', 'Damage of a slam (1: as today)', 0, 2, 0.05), stack(STACK, 'late', 'late', 'How often the second slam comes late (1: always)', 0, 1, 0.1), stack(STACK, 'waits', 'waits', 'How late, in seconds', 0.5, 2, 0.05, S), stack(STACK, 'tired', 'tired', 'Lies there after two slams, in seconds', 0.3, 4, 0.1, S),
   top(TOPS, 'hp', 'hp', 'Health (the Hollow makes it more)', 5, 80, 1), top(TOPS, 'damage', 'damage', 'Damage (the Hollow makes it more)', 0, 50, 1), top(TOPS, 'batted', 'batted', 'What it does to enemies when batted', 0, 80, 1),
   stilts(STILTS, 'hp', 'hp', 'Health (the Hollow makes it more)', 10, 120, 1), stilts(STILTS, 'again', 'again', 'From one cloud to the next, in seconds', 2, 15, 0.5, S), stilts(STILTS, 'petal', 'petal', 'Damage of a petal in all', 0, 60, 1), stilts(STILTS, 'hits', 'hits', 'Hits in a row that fell it', 1, 10, 1), stilts(STILTS, 'lies', 'lies', 'Lies there, in seconds', 0.5, 6, 0.1, S), stilts(STILTS, 'safe', 'safe', 'No hit stops it after that for, in seconds', 0, 10, 0.5, S),
   snare(SNARE, 'hp', 'hp', 'Health', 5, 100, 1), snare(SNARE, 'speed', 'speed', 'How fast it runs away', 1, 5, 0.1), snare(SNARE, 'near', 'near', 'Runs when you are this close, in tiles', 1, 6, 0.1), snare(SNARE, 'far', 'far', 'How far it throws, in tiles', 4, 11, 0.5),
   snare(SNARE, 'runs', 'runs', 'Runs for, in seconds', 0.3, 4, 0.1, S), snare(SNARE, 'breath', 'breath', 'Out of breath after that, in seconds', 0.3, 4, 0.1, S),
   snare(SNARE, 'wind', 'wind', 'Whirls its net before a throw, in seconds', 0.3, 2.5, 0.05, S), snare(NET, 'flies', 'flies', 'The net flies for, in seconds', 0.2, 2, 0.05, S), snare(NET, 'wide', 'wide', 'How wide it catches, in tiles to each side', 0.4, 2.5, 0.05),
-  snare(NET, 'damage', 'damage', 'Damage of a net', 0, 40, 1), snare(NET, 'tugs', 'tugs', 'Swings until you are free', 1, 8, 1), snare(NET, 'holds', 'holds', 'Held tight at first, in seconds', 0, 3, 0.1, S), snare(NET, 'slow', 'slow', 'Speed in it after that (1: as usual)', 0.1, 1, 0.05),
+  snare(NET, 'damage', 'damage', 'Damage of a net', 0, 40, 1), snare(NET, 'cuts', 'cuts', 'Each hit on it takes off this share of the time left', 0, 0.5, 0.01), snare(NET, 'holds', 'holds', 'Held tight at first, in seconds', 0, 3, 0.1, S), snare(NET, 'slow', 'slow', 'Speed in it after that (1: as usual)', 0.1, 1, 0.05),
   snare(NET, 'lasts', 'lasts', 'Falls off by itself after, in seconds', 0.5, 8, 0.1, S), snare(SNARE, 'again', 'again', 'From one throw of it to the next, in seconds', 1, 20, 0.5, S), snare(NET, 'calm', 'calm', 'Nobody nets the same person again for, in seconds', 0, 20, 0.5, S),
+  snare(ROCK, 'every', 'rock-every', 'Rock: from one to the next, in seconds', 0.5, 10, 0.1, S), snare(ROCK, 'calm', 'rock-calm', 'Rock: nobody throws at the same person again for, in seconds', 0, 10, 0.1, S), snare(ROCK, 'wind', 'rock-wind', 'Rock: warning, in seconds', 0.2, 2, 0.05, S),
+  snare(ROCK, 'fast', 'rock-fast', 'Rock: how fast it flies, in tiles a second', 5, 40, 1), snare(ROCK, 'far', 'rock-far', 'Rock: how far it throws, in tiles', 4, 12, 0.5), snare(ROCK, 'wide', 'rock-wide', 'Rock: how wide it hits, in tiles to each side', 0.3, 2, 0.05), snare(ROCK, 'damage', 'rock-damage', 'Rock: damage', 0, 40, 1),
+  snare(NET, 'lies', 'lies', 'A net that misses stays on the ground for, in seconds', 0, 12, 0.5, S), snare(NET, 'drags', 'drags', 'Speed while you walk over it (1: as usual)', 0.1, 1, 0.05),
   snare(NET, 'tangles', 'tangles', 'A net that misses holds its friends for, in seconds', 0, 5, 0.1, S),
   storm('hp', 'Health for one person', 100, 3000, 50), storm('heavy', 'Damage of its branches and its landing', 0, 90, 1), storm('light', 'Damage of lightning and rings', 0, 60, 1), storm('charge', 'Damage of its charge', 0, 120, 1),
   storm('hits', 'Hits until its bell falls silent', 1, 15, 1), storm('more', 'More hits for each further person', 0, 10, 1), storm('shakes', 'How much of its stagger bar that fills (1: all)', 0, 1, 0.05),
 ];
 
 /** Those that have a new version. */
-export const REMADE_KINDS: readonly ImpKind[] = ['cub', 'fleecer', 'moletain', 'oompaw', 'hive', 'imp', 'totter', 'whirl', 'bellstilt', 'netter'];
+export const REMADE_KINDS: readonly ImpKind[] = ['cub', 'thistlurk', 'fleecer', 'moletain', 'oompaw', 'hive', 'imp', 'totter', 'whirl', 'bellstilt', 'netter'];
 export const remadeMoved = () => KNOBS.filter(isMoved);
 export const remadeWords = () => (REMADE.on ? inWords('', KNOBS) : ['The old versions of the enemies are on']);
-/** "on,cub.creep.5", for the address. */
-export const remadeText = () => [REMADE.on ? 'on' : 'off', ...remadeMoved().map(k => `${k.key}.${Number(k.get().toFixed(3))}`)].join(',');
+/** "on,circles,cub.creep.5", for the address. circles: where attacks land shows as plain circles. */
+export const remadeText = () => [REMADE.on ? 'on' : 'off', ...(LAND.on ? [] : ['circles']), ...remadeMoved().map(k => `${k.key}.${Number(k.get().toFixed(3))}`)].join(',');
 export function readRemade(text: string | null, on: boolean) {
   const [first, ...moves] = (text ?? '').split(',');
+  LAND.on = !moves.includes('circles');
   for (const one of moves) {
     const [kind, key, ...rest] = one.split('.'), value = Number(rest.join('.')), k = KNOBS.find(s => s.key === `${kind}.${key}`);
     if (k && rest.length && Number.isFinite(value)) k.set(Math.min(k.max, Math.max(k.min, value)));
