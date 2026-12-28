@@ -7,7 +7,7 @@ import { COOK_MS, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FINE_SALAD, isDishId, is
 import { isFood, type FoodId } from '../food';
 import { listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
-import { BASICS, bookSpot } from '../recipe-book';
+import { BASICS, bookSpot, WITH_STEP } from '../recipe-book';
 import type { Spot } from '../spots';
 import { isSpice, type Seasoned, type SpiceId } from '../spices';
 import { along, beside, can, SEASONS_FROM, STATION, stepOf } from '../station';
@@ -40,9 +40,11 @@ interface Job { player: Player; mix: Part[]; season: SpiceId | null }
 const jobs = new WeakMap<Adventure, Map<number, Job>>();
 const jobsIn = (adventure: Adventure) => { let all = jobs.get(adventure); if (!all) jobs.set(adventure, all = new Map()); return all; };
 
+/** Not in any dish that came later either. */
+const worksNot = (key: string) => !dishOf(key.split(',').filter(isIngredient));
 export function bookOf(adventure: Adventure): Book {
   const note = adventure.recall(BOOK) as Partial<Book> | undefined;
-  return note ? { made: (note.made ?? []).filter(isDishId), pages: (note.pages ?? []).filter(isDishId), tried: note.tried ?? [] } : EMPTY_BOOK;
+  return note ? { made: (note.made ?? []).filter(isDishId), pages: (note.pages ?? []).filter(isDishId), tried: (note.tried ?? []).filter(worksNot) } : EMPTY_BOOK;
 }
 export function writeBook(adventure: Adventure, book: Book) {
   adventure.remember(BOOK, book as unknown as Note);
@@ -61,11 +63,15 @@ export function findPage(adventure: Adventure, from: PageFrom): DishId | null {
   return dish;
 }
 
+/** Puts these into the book, unless they are in it. */
+function addPages(adventure: Adventure, pages: readonly DishId[]) {
+  const book = bookOf(adventure), more = pages.filter(id => !book.made.includes(id) && !book.pages.includes(id));
+  if (more.length) writeBook(adventure, { ...book, pages: [...book.pages, ...more] });
+}
 /** This person has the recipe book from now on, with the easy dishes in it. Returns whether that is new. */
 function giveBook(adventure: Adventure, player: Player): boolean {
   if (adventure.recall(hasOf(adventure, player))) return false;
-  const book = bookOf(adventure), more = BASICS.filter(id => !book.made.includes(id) && !book.pages.includes(id));
-  if (more.length) writeBook(adventure, { ...book, pages: [...book.pages, ...more] });
+  addPages(adventure, BASICS);
   adventure.remember(hasOf(adventure, player), true);
   return true;
 }
@@ -180,6 +186,7 @@ function grow(adventure: Adventure, player: Player, fire: Thing) {
   if (isDown(adventure, player) || !near(fire, player) || whyNotGrow(adventure.land, fire, adventure.bag(player), bookOf(adventure).made.length) || !adventure.take(player, STATION[step - 1]!.needs)) return;
   adventure.change(fire, { step });
   settle(adventure, fire);
+  addPages(adventure, WITH_STEP.slice(0, step).flat());
   adventure.news('cooking', { grown: { fire: fire.id, step } });
 }
 
@@ -225,7 +232,7 @@ export const cooking: Feature = {
   useItem: { cooking_fire: put },
   use: {
     // Whoever never came past the book by the ruin has it from their first cooking station.
-    cooking_fire(adventure, player, fire) { if (giveBook(adventure, player)) adventure.news('cooking', { has: true }, player); adventure.news('cooking', { open: fire.id }, player); },
+    cooking_fire(adventure, player, fire) { if (giveBook(adventure, player)) adventure.news('cooking', { has: true }, player); addPages(adventure, WITH_STEP.slice(0, stepOf(fire)).flat()); adventure.news('cooking', { open: fire.id }, player); },
     recipe_book: (adventure, player) => adventure.news('cooking', { has: true, read: giveBook(adventure, player) ? 'first' : 'again' }, player),
   },
   /** { fire, mix } cooks, with a fourth ingredient as `season`. { grow } makes that station grow by a step. */

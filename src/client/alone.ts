@@ -155,6 +155,7 @@ export class Alone {
     if (this.situation) this.beginSituation(this.situation);
     if (FROM && beginsWithFall(FROM) && this.adventure) this.beginFall(this.adventure);
     if (this.adventure && TRY.includes('show=hog')) bringHog(this.adventure, this.you);
+    if (this.adventure && TRY.includes('show=hogs')) { this.adventure.give(this.you, { unicorn_carrot: 5 }); for (const x of [-1.6, 1.6]) bringHog(this.adventure, { x: this.you.x + x, z: this.you.z }); }
     if (this.adventure && TRY.includes('show=revive')) { const { adventure } = this; const wait = window.setInterval(() => { if (document.getElementById('loading')) return; clearInterval(wait); window.setTimeout(() => drainPlayer(adventure, this.you, 1000), 3000); }, 100); }
     if (this.adventure && TRY.includes('show=shrine')) {
       const first = this.adventure.thingsOf('shrine')[0];
