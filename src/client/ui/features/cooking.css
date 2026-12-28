@@ -98,3 +98,7 @@
   #cookbook .hero { width: 7rem; height: 7rem; }
 }
 @media (max-height: 520px) { #cook { --p: min(.62px, (100vw - 1.6rem) / 760); left: auto; right: .8rem; translate: none; } :is(#cooked, #chopped) .hero { width: 6rem; height: 6rem; } }
+
+/* Only on the page made to look at the steps of the cooking station. */
+#station-steps { position: absolute; left: 50%; bottom: calc(var(--bar, 4rem) + 2.5rem); translate: -50% 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; width: min(56rem, 94vw); }
+#station-steps [aria-pressed='true'] { background: var(--button-lit); outline: 3px solid #1d1830; }

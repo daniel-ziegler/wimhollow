@@ -13,6 +13,7 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   craft: `${CRAFT}&bag=${FIRST_BAG}`,
   farm: 'world=gear&show=farm',
   cooking: 'world=gear&show=cooking&at=55.4,65.9',
+  station: 'world=gear&show=station&at=53.2,67.6&quiet',
   crops: 'world=gear&show=crops',
   mountain: 'world=gear&show=mountain',
   seamantis: 'world=gear&show=seamantis',

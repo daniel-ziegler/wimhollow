@@ -9,6 +9,7 @@ import { Batch } from '../ink';
 import { ITEM_SHAPES } from '../items';
 import { some } from '../flames';
 import { Field } from '../../pack/field';
+import { kitchen, OVEN, PAN } from '../kitchen';
 import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
 import { bare, boulder, join, part, put } from '../shapes';
@@ -167,6 +168,15 @@ function live(game: Game): Scene {
       add(k.steam, at(x + Math.sin(a) * 0.1 + 0.07 * Math.sin(t * 5 + i), y + BAR + SOUP + 0.12 + t * (0.62 + hot * 0.25), z + Math.cos(a) * 0.1, (0.04 + 0.024 * hot) * Math.sin(Math.PI * t) ** 0.7 * (1 + t * 0.4)));
     }
     burn(x, y, z, s, hot);
+    const step = Number(fire.state.step ?? 1), beside = (dx: number, dz: number) => ({ x: x + dx * Math.cos(TURN) + dz * Math.sin(TURN), z: z - dx * Math.sin(TURN) + dz * Math.cos(TURN) });
+    if (step >= 2) {
+      const to = beside(PAN.x, PAN.z);
+      if (step === 2) for (let i = 0; i < 4; i++) { const field = fieldAt(y, BEHIND), a = i * 1.57 + 0.4; for (let n = some(PUFFS * 0.6 * seconds); n > 0; n--) field.jet({ x: to.x - AWAY.x * BEHIND + Math.sin(a) * 0.2, y: 0.12, z: to.z - AWAY.z * BEHIND + Math.cos(a) * 0.2 }, 0, 0.2, 0, 0.26, 0.3); }
+      // It sizzles.
+      for (let i = 0; i < 3; i++) { const t = (s * 0.42 + i / 3) % 1, a = i * 2.4; add(k.steam, at(to.x + Math.sin(a) * 0.14, y + PAN.y[step]! + 0.26 + t * 0.42, to.z + Math.cos(a) * 0.14, 0.034 * Math.sin(Math.PI * t) ** 0.7)); }
+    }
+    // Smoke from the chimney.
+    if (step >= 4) { const to = beside(OVEN.x + 0.12, -1.05); for (let i = 0; i < 4; i++) { const t = (s * 0.2 + i / 4) % 1; add(k.steam, at(to.x + 0.12 * Math.sin(t * 4 + i), y + 2.2 + t * 0.7, to.z, 0.085 * Math.sin(Math.PI * Math.min(1, t + 0.08)) ** 0.7)); } }
     if (!job) return;
     // In they hop, one after the other, in a high arc from whoever cooks.
     const over = y + BAR + SOUP;
@@ -219,6 +229,9 @@ function live(game: Game): Scene {
 export const fireShape = () => join([hearth(), frame(), put(pot(), [0, BAR, 0], [0, TURN, 0])]);
 
 export const cooking = {
-  shapes: { cooking_fire: { draw: () => ({ solid: join([hearth(), frame()]) }) } },
+  shapes: { cooking_fire: { look: s => String(s.step ?? 1), draw(look) {
+    const { solid, glow } = kitchen(Number(look)), turn = (parts: THREE.BufferGeometry[]) => put(join(parts), [0, 0, 0], [0, TURN, 0]);
+    return { solid: join([hearth(), frame(), ...(solid.length ? [turn(solid)] : [])]), ...(glow.length ? { glow: turn(glow) } : {}) };
+  } } },
   live: game => (game.gear ? live(game) : { group: new THREE.Group() }),
 } satisfies FeatureView;

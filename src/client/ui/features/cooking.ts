@@ -154,6 +154,17 @@ export const cooking: StartScreen = app => {
     hud.append(tools);
   }
 
+  // A page to look at each step that the fire could grow through. Nothing in the game brings them yet.
+  if (TRY.includes('show=station')) {
+    const steps = document.createElement('div'), names = ['Campfire Pot', 'Pan and Board', 'Stone Kitchen', 'Toadstool Kitchen'];
+    let close = true, now = Number(/step=([1-4])/.exec(TRY)?.[1] ?? 1);
+    steps.id = 'station-steps';
+    const paint = () => { steps.innerHTML = `${names.map((name, i) => `<button type="button" data-step="${i + 1}" aria-pressed="${now === i + 1}">${i + 1}. ${name}</button>`).join('')}<button type="button" data-close>${close ? 'Walk around' : 'Look closer'}</button>`; };
+    const see = () => { const fire = [...game.land.things.values()].find(t => t.kind === 'cooking_fire'); app.look(close && fire ? { x: fire.x - 0.4, z: fire.z - 0.45, wide: 6.4, deep: 5.4 } : null); };
+    steps.addEventListener('click', e => { const button = (e.target as Element).closest<HTMLButtonElement>('button'); if (!button) return; if (button.dataset.step) { now = Number(button.dataset.step); app.ask('testing', { step: now }); } else { close = !close; see(); } paint(); });
+    paint(); hud.append(steps); setTimeout(see, 1500);
+  }
+
   return {
     welcome() { show(null); },
     changed: draw,
