@@ -1,0 +1,15 @@
+// The recipe book that lies beside the ruin near the start, in worlds with gear. Whoever reads it has the Cooking page in their bag from then on, see features/cooking.ts.
+import type { DishId } from './dishes';
+import { fromRuin } from './features/ruin';
+import type { Land } from './land';
+import type { Spot } from './spots';
+
+/** The dishes that are in it from the beginning: easy ones for the first pot. */
+export const BASICS: readonly DishId[] = ['dewberry_compote', 'glowcap_broth'];
+/** Seen from the ruin's middle, the first of these with room. All are in front of the heaped ground around it, which would cover the book. */
+const BESIDE: readonly (readonly [x: number, z: number])[] = [[-2.6, 4.4], [2.6, 4.4], [-4, 4.2], [4, 4.2], [0, 5], [-5.6, 1.5], [5.6, 1.5]];
+/** Where it lies, or null where something is in the way everywhere. */
+export function bookSpot(land: Land, ruin: Spot): Spot | null {
+  const clear = (p: Spot) => land.isFree(p.x, p.z, 0.45) && [...land.things.values()].every(t => t.kind === 'pickup' || Math.hypot(t.x - p.x, t.z - p.z) > 1);
+  return BESIDE.map(([x, z]) => fromRuin(ruin, x, z)).find(clear) ?? null;
+}
