@@ -17,6 +17,8 @@ import { send } from './fireball';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import type { Imp } from './imps';
+import { canCast, SPELLS } from './casts';
+import { surged } from './release';
 import { spend } from './spirit';
 import { COSTS } from '../spirit';
 
@@ -90,7 +92,10 @@ function go(adventure: Adventure, { player, id, boost, met, links, back }: Spark
   const { item, does, starts, much, next, fronts } = link, power = much + boost, rest = does ? CHAIN.rests[does] : starts === 'hurt' ? CHAIN.rests.hurt : 0;
   if (adventure.now < (mine.rests.get(id) ?? 0)) return;
   // Too little spirit energy, and the chain ends here.
-  if ((does === 'uses' || does === 'bursts' || does === 'echoes') && !spend(adventure, player, COSTS[does], true)) return;
+  if (does === 'casts' && !canCast(adventure, player, link.spell!, enemiesNear(adventure, player, CHAIN.sees).length > 0)) return;
+  const costs = does === 'uses' || does === 'bursts' || does === 'echoes' || does === 'casts';
+  if (costs && !spend(adventure, player, COSTS[does], true)) return;
+  const strong = costs ? power * surged(adventure, player) : power;
   if (rest) mine.rests.set(id, adventure.now + rest);
   if (does === 'stores') {
     const full = (mine.jars.get(id) ?? 0) + 1;
@@ -101,14 +106,15 @@ function go(adventure: Adventure, { player, id, boost, met, links, back }: Spark
   tell(item, fronts[0] ?? null);
   if (does === 'uses') {
     for (const slot of fronts) {
-      useFree(adventure, player, slot, power, link.elements);
+      useFree(adventure, player, slot, strong, link.elements);
       // Whatever has this piece at its back goes on.
       on([...links.filter(l => l.back === slot), ...moments.filter(m => m.back === slot)].map(o => o.from), boost);
     }
     return;
   }
-  if (does === 'bursts') burst(adventure, player, power, link.elements); else if (does === 'echoes') echo(adventure, player, power, link.elements);
-  on(next, boost + (does === 'grows' ? CHAIN.grows * much : does === 'bursts' || does === 'echoes' ? 0 : much - 1));
+  if (does === 'bursts') burst(adventure, player, strong, link.elements); else if (does === 'echoes') echo(adventure, player, strong, link.elements);
+  else if (does === 'casts') SPELLS[link.spell!](adventure, player, aim(adventure, player), strong, link.elements);
+  on(next, boost + (does === 'grows' ? CHAIN.grows * much : does === 'bursts' || does === 'echoes' || does === 'casts' ? 0 : much - 1));
 }
 /** Begins a chain at each patch that this fits. It runs in the next step, because whatever happened may still be going on. */
 function begin(adventure: Adventure, player: Player, which: (link: Link) => boolean, back: WearSlot | null = null) {

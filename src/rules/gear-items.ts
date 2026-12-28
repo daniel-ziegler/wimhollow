@@ -53,6 +53,7 @@ export const GEAR_ITEMS = {
   // What goes on the patchwork board.
   // One small patch for each element. Its arrow turns what it points at into that.
   fire_patch: { name: 'Fire Patch', group: 'weapons' }, lightning_patch: { name: 'Lightning Patch', group: 'weapons' }, life_patch: { name: 'Life Patch', group: 'weapons' },
+  fireball_patch: { name: 'Fireball', group: 'weapons' }, bolt_patch: { name: 'Lightning Bolt', group: 'weapons' }, healing_patch: { name: 'Healing Light', group: 'weapons' }, knife_patch: { name: 'Throwing Knives', group: 'weapons' },
   wind_patch: { name: 'Wind Patch', group: 'weapons' }, shadow_patch: { name: 'Shadow Patch', group: 'weapons' }, radiance_patch: { name: 'Radiance Patch', group: 'weapons' },
   // These change what elements do on enemies.
   acorn_cup: { name: 'Acorn Cup', group: 'weapons' }, honey_drop: { name: 'Honey Drop', group: 'weapons' }, tinderbox: { name: 'Tinderbox', group: 'weapons' }, night_owl: { name: 'Night Owl', group: 'weapons' },
@@ -219,7 +220,7 @@ export const GEAR_RECIPES = {
   cooking_fire: { makes: 'cooking_fire', needs: { branch: 6, stone: 5 } },
   chopping_table: { makes: 'chopping_table', needs: { branch: 6, stone: 2 } },
   stone_wall: { makes: 'stone_wall', needs: { stone: 1 } },
-  lantern: { makes: 'lantern', needs: { branch: 2, stone: 1, glow_gem: 1 } },
+  lantern: { makes: 'lantern', needs: { branch: 3, stone: 2 } },
   canoe: { makes: 'canoe', needs: { birch_wood: 10, reed: 6, beeswax: 3 } },
   pick_stone: { makes: 'pick_stone', needs: { branch: 3, stone: 4 } },
   pick_amber: { makes: 'pick_amber', needs: { pick_stone: 1, birch_wood: 2, amber: 6, bark_curl: 1 } },

@@ -1,11 +1,12 @@
 // The one tooltip for items. Anything on the screen with data-tip="<item id>" gets it: point at it, move there with the Tab key, or tap it on a phone.
 // What it says is in tips.ts.
 import { rightOf } from '../../rules/clicks';
-import { SPIRIT } from '../../rules/spirit';
+import { aside } from './rows';
+import { COSTS, SPIRIT } from '../../rules/spirit';
 import { isItemId, ITEMS, WEAR, wearOf, type ItemId, type WearSlot } from '../../rules/items';
 import { mark } from './kinds';
 import { TAG_NAMES } from './tags';
-import { isPatch, mostOf, TAG_IDS, TAGS } from '../../rules/patchwork';
+import { isPatch, mostOf, PIECES, TAG_IDS, TAGS } from '../../rules/patchwork';
 import { sews, statTable, usesOf } from './stats';
 import { TIPS } from './tips';
 import { explains, onExplain, WORDS, withWords } from './words';
@@ -16,8 +17,13 @@ const coarse = () => matchMedia('(pointer: coarse)').matches;
 
 /** "Main hand · Left click", or "Charm · 1 pocket". */
 export function kindLine(item: ItemId): string {
-  const wear = wearOf(item), button = SPIRIT.on && wear === 'pendant' ? '' : wear && BUTTONS[wear], tags = sews() && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
+  const wear = wearOf(item), button = wear && BUTTONS[wear], tags = sews() && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
   return `${wear ? `${WEAR[wear]}${coarse() || !button ? '' : ` · ${button}`}` : isPatch(item) && !sews() ? 'Patch' : TIPS[item].is ?? ''}${tags}`;
+}
+/** What a patch costs each time, with the newer kind of gear. */
+function costOf(item: ItemId): string {
+  const { chain, sewn } = PIECES[item] ?? {}, does = chain?.does, costs = !SPIRIT.on ? 0 : sewn && 'moment' in sewn ? COSTS.moment : does && does in COSTS ? COSTS[does as keyof typeof COSTS] : 0;
+  return costs ? aside(`Costs ${costs} spirit energy each time.`) : '';
 }
 /** What a main hand's tooltip says with the newer kind of gear: every one has a right click that costs energy, and none needs both hands or a quiver. */
 function newer(item: ItemId, texts: readonly string[]): readonly string[] {
@@ -35,7 +41,7 @@ export const onlyOne = (item: ItemId) => isPatch(item) && mostOf(item) === 1;
 /** Everything about an item below its name: what kind it is, what it is for, its numbers next to what you wear, and what people make from it. kind: false where that stands somewhere else already. */
 export function tipBody(item: ItemId, kind = true): string {
   // A patch's lines are whole paragraphs already, with their arrows (rows.ts).
-  if (sews() && isPatch(item)) { const uses = usesOf(item); return `${kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : ''}${aboutOf(item)}${TIPS[item].does.join('')}${uses ? `<p>${uses}</p>` : ''}`; }
+  if (sews() && isPatch(item)) { const uses = usesOf(item); return `${kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : ''}${aboutOf(item)}${SPIRIT.on ? TIPS[item].does.join('').replace('with the element of your pendant', 'with every element that points at it') : TIPS[item].does.join('')}${costOf(item)}${uses ? `<p>${uses}</p>` : ''}`; }
   const [first, ...others] = newer(item, (sews() || !isPatch(item) ? TIPS[item] : EARLY).does), rest = others.filter(text => sews() || !/attached/i.test(text)), uses = usesOf(item), line = (text: string) => `<p>${text}</p>`;
   return `${kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : ''}${first ? line(first) : ''}${statTable(item)}${rest.map(line).join('')}${onlyOne(item) ? `<p class="only">Only one fits on ${sews() ? 'your patchwork' : 'the cloth'}.</p>` : ''}${uses ? line(uses) : ''}`;
 }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { eye, onEgg, spot } from '../face';
 import type { Shape } from '../items';
-import type { Element } from '../../../rules/patchwork';
+import type { Element, Spell } from '../../../rules/patchwork';
 import { faceted, petal, TONES, tube, turned, type Three, type Tones } from '../soft';
 import { ball, bare, charmRing, join, O, round, stitch, TAU, V } from './pieces';
 
@@ -123,3 +123,12 @@ const FELT: Record<Element | 'cup' | 'honey' | 'tinder' | 'owl', { button: Tones
   tinder: { button: [0x5a4a44, 0x8a7466, 0xc4ae98], sign: () => [stick([[-0.07, 0.33, 0], [0.05, 0.45, 0]], 0.014, BARK), stick([[0.07, 0.33, 0], [-0.05, 0.45, 0]], 0.014, BARK), round(ball(12, 10), [0xd9602e, 0xffb03d, 0xffd97a], [0, 0.44, 0.01], O, [0.035, 0.05, 0.03])] },
 };
 export const elementPatch = (e: keyof typeof FELT) => one(disc(0.18, 0.06, FELT[e].button, [0, 0.19, 0]), round(new THREE.TorusGeometry(0.17, 0.016, 8, 36), CREAM, [0, 0.19, 0.02]), ...flat(0, 0.18, 0.032, 0.055, 0.044), ...FELT[e].sign());
+
+/** The patches that cast a spell: a dark scroll of cloth, rolled at both ends, with what it casts on its front. The pictures are drawn in scripts/items/elements.mjs. */
+const SPELL: Record<Spell, () => THREE.BufferGeometry[]> = {
+  fireball: () => [round(ball(18, 14), [0xc9452a, 0xf2803d, 0xffb066], [0, 0.27, 0.05], O, [0.085, 0.085, 0.05]), bare(round(ball(12, 10), GOLD, [0.01, 0.26, 0.085], O, [0.045, 0.045, 0.03]))],
+  bolt: () => [stick([[0.04, 0.37, 0.05], [-0.04, 0.28, 0.05], [0.04, 0.26, 0.05], [-0.03, 0.16, 0.05]], 0.022, GOLD)],
+  heals: () => [round(new THREE.BoxGeometry(0.05, 0.17, 0.04, 2, 4, 2), TONES.leaf, [0, 0.27, 0.05]), round(new THREE.BoxGeometry(0.17, 0.05, 0.04, 4, 2, 2), TONES.leaf, [0, 0.27, 0.05])],
+  knives: () => [-1, 0, 1].map(s => round(petal({ long: 0.2, wide: 0.055, thick: 0.02, tip: 1.4 }), WING, [s * 0.02, 0.17, 0.05], [0, 0, -s * 0.5])),
+};
+export const spellPatch = (spell: Spell) => one(box(0.3, 0.32, 0.05, VIOLET, [0, 0.26, 0]), ...[0.08, 0.44].map(y => round(new THREE.CylinderGeometry(0.035, 0.035, 0.38, 16).rotateZ(Math.PI / 2), CREAM, [0, y, 0.01])), ...SPELL[spell]());
