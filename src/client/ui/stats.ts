@@ -99,12 +99,6 @@ let made: () => Build | null = () => null;
 /** What the board makes of what this person wears. */
 export const statsWith = (build: typeof made) => { made = build; };
 RATE.bends = () => made()?.bends ?? [];
-RATE.of = () => {
-  const weapon = who()?.worn.weapon;
-  if (!weapon) return null;
-  const { deals, time } = numbersOf(pieceNow(weapon) ?? plain(weapon));
-  return deals && time ? sum(deals) / time * 1000 : null;
-};
 /** What they wear in this item's place, with everything attached to it. */
 export const pieceNow = (item: ItemId): SlotBuild | null => { const { wear } = itemInfo(item), piece = wear ? made()?.slots[wear] : null; return piece?.item === item ? piece : null; };
 const changed = (piece: SlotBuild | null) => !!piece && JSON.stringify(numbersOf(piece)) !== JSON.stringify(numbersOf(plain(piece.item)));
