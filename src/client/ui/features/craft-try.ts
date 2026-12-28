@@ -180,6 +180,8 @@ export function craftPage(app: App) {
       setTimeout(() => {
         started = true;
         if (stage !== 3) know(stage);
+        // A test link fills the bag before anyone arrives. A page made with `npm run try` does it here.
+        if (__TRY__ && about) asks({ give: readBag(about.bag) });
         if (speed !== 1) asks({ speed });
         if (find) asks({ find });
         if (froze) app.say(frozeSays); else if (about) app.say(about.line);
@@ -187,6 +189,6 @@ export function craftPage(app: App) {
       }, 300);
     },
     changed: mark,
-    frame() { document.body.classList.toggle('in-bag', !!document.querySelector('#bag:not([hidden]), #bench:not([hidden])')); },
+    frame() { document.body.classList.toggle('in-bag', !!document.querySelector('#bag:not([hidden]), #bench:not([hidden]), #wares:not([hidden])')); },
   };
 }

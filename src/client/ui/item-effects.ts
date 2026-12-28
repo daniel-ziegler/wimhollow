@@ -129,7 +129,7 @@ const ELEMENT_IDS: readonly Element[] = ['fire', 'lightning', 'life', 'wind', 's
 /** What the right click does. piece: with what is attached to it. elements: also what each element would do that isn't on it. */
 export function rightEffects(item: ItemId, piece: SlotBuild = plain(item), elements: 'all' | 'own' = 'own'): Effect[] {
   const all = rightDoes(item, piece, elements);
-  return all.length ? [{ does: { k: 'target', at: targetOf(item, 'right', piece.elements.includes('life')) } }, ...all] : all;
+  return all.length ? [{ does: { k: 'target', at: targetOf(item, 'right', item === 'storm_staff' ? piece.element === 'life' : piece.elements.includes('life')) } }, ...all] : all;
 }
 function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Effect[] {
   if (!isWeapon(item)) return [];
@@ -243,7 +243,7 @@ const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   needle: () => [use('sews'), use('kept')], chest_key: () => [use('opens', { item: 'chest_key', names: ['the chest in the Mushroom Hollow'] })], workbench: () => [use('crafts')], storage_chest: () => [use('stores'), use('shared')], builders_wand: () => [use('builds', { names: ['walls', 'floors', 'doors'] })], spark: () => [use('nothing')],
   pick_stone: () => pick('pick_stone'), pick_amber: () => pick('pick_amber'), pick_silver: () => pick('pick_silver'), axe_stone: () => axe('axe_stone'), axe_amber: () => axe('axe_amber'), axe_silver: () => axe('axe_silver'),
   whet_amber: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_amber')], whet_silver: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_silver')],
-  planter: () => [use('holds', { many: 1 }), use('safe')], garden_plot: () => [use('holds', { many: 4 }), use('safe')], shade_cover: () => [use('shades'), use('sunless')], cooking_fire: () => [use('cooks', { many: POT }), use('shared')], stone_wall: () => [use('builds', { names: ['stone walls', 'gates'] })], lantern: () => [use('shines')],
+  planter: () => [use('holds', { many: 1 }), use('safe')], garden_plot: () => [use('holds', { many: 4 }), use('safe')], planter_row: () => [use('holds', { many: 3 }), use('safe')], long_planter: () => [use('holds', { many: 6 }), use('safe')], shade_cover: () => [use('shades'), use('sunless')], cooking_fire: () => [use('cooks', { many: POT }), use('shared')], stone_wall: () => [use('builds', { names: ['stone walls', 'gates'] })], lantern: () => [use('shines')],
   ...PARTS, reed_cloth: () => [use('woven')], heirloom_seed: () => [use('golden'), { does: stat('starlit', STARLIT.golden / STARLIT.chance - 1) }],
   homeward_button: () => [use('home'), use('kept')], deeper_backpack: () => [use('spaces', { many: 9 })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
   pail: () => waters('pail'), pail_lily: () => waters('pail_lily'),
@@ -278,6 +278,8 @@ const foodEffects = (item: FoodId): Effect[] => {
   return [...healing, ...(Object.entries(does) as [BuffId, number][]).flatMap(([id, power]) => buffEffects(id, power, lasts))];
 };
 /** All that a food or some of its buffs do, a line each, in plain words. */
+/** What a trinket does, without where it goes. */
+export const linesOfTrinket = (item: TrinketId): string[] => linesOf(HANGS[item]).map(line => plainOf(line.html));
 export const linesOfFood = (item: FoodId): string[] => linesOf(foodEffects(item)).map(line => plainOf(line.html));
 export const linesOfBuffs = (does: Buffs): string[] => (Object.entries(does) as [BuffId, number][]).flatMap(([id, power]) => linesOf(buffEffects(id, power)).map(line => plainOf(line.html)));
 

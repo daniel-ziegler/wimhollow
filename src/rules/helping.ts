@@ -10,8 +10,10 @@ export const HELPING = { bare: 1, beam: 2, aims: 1, sweep: 12 };
 export const GUARDED = { much: 0.25, lasts: 5000, tiles: 5 };
 /** Which clicks heal, and so need a Life Patch without `HELPING.bare`. */
 const HEALS: { readonly [I in ItemId]?: readonly ('left' | 'right')[] } = { bloom_staff: ['left'], cloud_staff: ['left', 'right'], harvest_sickle: ['left'] };
-/** Whom a click of this weapon is for. life: whether it has a Life Patch. */
+/** Whom a click of this weapon is for. life: whether it has a Life Patch, and for the right click of the Silver Staff whether Life is its first element. */
 export function targetOf(item: ItemId, click: 'left' | 'right', life = false): Target {
   const clicks = CLICKS[item], at = (click === 'left' ? clicks?.left : clicks?.right?.at) ?? 'enemies';
+  // The garden that Life makes of its right click also heals friends (features/magic-bolt.ts).
+  if (item === 'storm_staff' && click === 'right' && life) return 'both';
   return HEALS[item]?.includes(click) && !HELPING.bare && !life ? 'enemies' : at;
 }

@@ -4,7 +4,7 @@
 import type { ItemId, RecipeId } from './items';
 
 /** The plain ones, which everyone knows from the start. */
-export const KNOWN: readonly RecipeId[] = ['workbench', 'planter', 'pail', 'garden_plot', 'pick_stone', 'axe_stone'];
+export const KNOWN: readonly RecipeId[] = ['workbench', 'planter', 'pail', 'garden_plot', 'planter_row', 'long_planter', 'pick_stone', 'axe_stone'];
 /** A sword and a dash, a shield for whoever protects the others, and a staff for whoever heals them. */
 export const FIRST: readonly RecipeId[] = ['thorn_sword', 'leather_boots', 'acorn_shield', 'bloom_staff'];
 /** The very first patch: more damage and nothing else, whichever way it lies beside a weapon. Keep it that plain. */
@@ -24,7 +24,7 @@ export const LATE: readonly RecipeId[] = ['clover_boots', 'magpie_nest', 'queen_
 
 export interface Teaches { /** Always this one, whenever it is solved. */ recipe?: RecipeId; /** For each person, once: what opens a boss. */ gives?: ItemId }
 /** What the longer first trail keeps for one of its steps or for the Seamantis, so no puzzle teaches it. */
-export const INTRO_KEEPS: readonly RecipeId[] = ['axe_stone', 'planter', 'pick_stone', 'builders_wand', 'storage_chest', 'leather_boots', 'pail', 'garden_plot', 'acorn_shield', 'bloom_staff'];
+export const INTRO_KEEPS: readonly RecipeId[] = ['axe_stone', 'planter', 'pick_stone', 'builders_wand', 'storage_chest', 'leather_boots', 'pail', 'garden_plot', 'planter_row', 'long_planter', 'acorn_shield', 'bloom_staff'];
 /** What the Seamantis teaches there, for the two other roles. She also drops the part of them that nobody has by then, enough for both. */
 export const FROM_MANTIS = { recipes: ['acorn_shield', 'bloom_staff'], gives: { amber: 2, [FIRST_PATCH]: 1 } } as const;
 /** The puzzles that bring something of their own. */
