@@ -1,30 +1,39 @@
-// Press N while you play, write or say what is wrong, press Enter and play on. The note goes to Claude with a picture and what was going on (docs/notes.md).
+// N opens a note, and Enter sends it. On the pages for trying things the keys and the mouse stay with the game meanwhile: B starts and stops dictating, and N once more or a click into the note is for typing. Elsewhere N is for typing at once, because B builds there. The note goes to Claude with a picture and what was going on (docs/notes.md).
 // Only on the prototype and test copies, never at the live game's address. A page made with "npm run try" has no server to send it to.
 import { phaseAt } from '../../rules/daytime';
-import { MOST, NOTES_PATH, takesNotes, type Followed, type Note, type OpenTest } from '../../rules/notes';
+import { MOST, NOTES_PATH, prototypeOf, takesNotes, type Followed, type Note, type OpenTest } from '../../rules/notes';
 import { round } from '../../rules/numbers';
 import { TEST } from '../address';
-import { enter } from '../connection';
+import { enter, status } from '../connection';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
 import { chipName } from '../speed';
 import { moment } from '../view/sky';
 import type { View } from '../view/view';
-import { Comments, mine } from './comments';
+import { Comments } from './comments';
+import { mine } from './mine';
 import { boardNow } from './features/patchwork';
 import { side } from './features/screen';
+import { watchLogin } from './log-in';
 import { Newer } from './newer';
-import { onSendSetup, setupNow } from './setup';
+import { noteWords, rememberCopied } from './note-copy';
+import { pageNow } from './page-picture';
+import { canDictate, Dictation, type Dictating } from './note-dictation';
+import { Outbox, type Posted } from './note-outbox';
+import { askPass, dropPass, notePass } from './note-pass-on';
+import { copiesInstead, copyInstead, onSendSetup, setupNow } from './setup';
 import { hideSection, section, sidesOn } from './sides';
 import { ToTestPanel } from './to-test';
 import './notes.css';
 
-const KEY = 'KeyN', DRAFT = 'wimhollow-note', WIDEST = 1280, WAITS_MS = 20_000, ERRORS = 5, SHOWS = 20, WORDS = 400;
+const KEY = 'KeyN', TALK = 'KeyB', DRAFT = 'wimhollow-note', WIDEST = 1600, WAITS_MS = 20_000, PATIENCE_MS = 4000, ERRORS = 5, PICTURE_MS = 400, WINDOWS_MS = 1500, SHOWS = 20, WORDS = 400;
+const WRITES = 'input:not([type="range"], [type="checkbox"]), textarea, select, [contenteditable]';
+/** On a test copy: the prototype, which takes its comments. */
+const PROTOTYPE = prototypeOf(location.hostname);
+const NO_NOTES = 'This test copy can’t send notes. Enter copies yours, then paste it into the chat with Claude.';
+/** Whether B dictates here. In the ordinary game it builds. */
+const TALKS = canDictate && TEST !== null;
 export interface Around { game: Game; view: View; world: string; alone: boolean; using(): string | null; pointer(): { x: number; z: number } | null; say(text: string): void; /** Whether the world shows and nothing else needs the keys. */ ready(): boolean }
-
-/** What browsers offer for dictation. Not all of them do. */
-interface Listener { lang: string; continuous: boolean; interimResults: boolean; start(): void; stop(): void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null }
-const Listening = (window as unknown as Record<string, (new () => Listener) | undefined>).SpeechRecognition ?? (window as unknown as Record<string, (new () => Listener) | undefined>).webkitSpeechRecognition;
 
 const kept = { read: () => { try { return localStorage.getItem(DRAFT) ?? ''; } catch { return ''; } }, write: (text: string) => { try { localStorage.setItem(DRAFT, text); } catch { /* private browsing */ } } };
 const ownName = () => { try { return localStorage.getItem('wimhollow-name') || 'Someone'; } catch { return 'Someone'; } };
@@ -38,6 +47,13 @@ export class Notes {
   private readonly note = document.createElement('p');
   private readonly code = document.createElement('input');
   private readonly send: HTMLButtonElement;
+  /** Puts the note on the clipboard instead: always on a test copy without a family code, and elsewhere once sending failed. */
+  private readonly copy: HTMLButtonElement;
+  private readonly waiting = document.createElement('button');
+  private readonly outbox = new Outbox({
+    waitsForPass: !!PROTOTYPE, post: note => this.put(note), changed: () => this.waits(),
+    arrived: ({ note, link, quick }, id) => { if (quick) this.comments?.done(id); else if (!PROTOTYPE) this.comments?.sent(id, note.text, link); this.around()?.say('Your waiting comment has arrived.'); },
+  });
   private panel: ToTestPanel | null = null;
   /** What the note is about, if it began at the panel. */
   private test: OpenTest | null = null;
@@ -47,11 +63,17 @@ export class Notes {
   private follows: Followed | null = null;
   private about: Record<string, unknown> = {};
   private jpeg = '';
+  /** From when the box opened, and for whoever played on while talking also from when they send. */
+  private pictures: HTMLCanvasElement[] = [];
+  /** Done once the open windows are in all of them. */
+  private windows: Promise<unknown> = Promise.resolve();
+  private second: (() => void) | null = null;
   private wasAt = '';
   /** The button that opened the box, because the family code was missing, and the draft that was in it before. */
   private pressed = ''; private before = '';
   private sending = false;
-  private hearing: Listener | null = null;
+  private readonly talk: HTMLButtonElement;
+  private readonly dictation = new Dictation({ read: () => this.text.value, write: text => { this.text.value = text.slice(0, MOST.text); this.text.scrollTop = this.text.scrollHeight; }, changed: (state, why) => this.dictating(state, why) });
   private readonly errors: string[] = [];
   private readonly on = !__TRY__ && takesNotes(location.hostname);
 
@@ -59,7 +81,10 @@ export class Notes {
   constructor(private readonly around: () => Around | null) {
     const press = (label: string, act: () => void, quiet = true) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (quiet) b.className = 'quiet'; b.addEventListener('click', act); return b; };
     this.send = press('Send', () => void this.post(), false);
+    this.copy = press('Copy note', () => void this.copied(), false); this.copy.hidden = true;
+    this.talk = press('Dictate', () => { this.talk.blur(); this.turn(); });
     if (!this.on) return;
+    if (!PROTOTYPE) void status().then(state => { if (state === 'not-set-up') this.copyOnly(); }, () => { /* sending says so itself */ });
     const { box, picture, text, note, code } = this, top = document.createElement('div'), answers = document.createElement('div');
     box.id = 'note'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'A note for Claude');
     top.className = 'top'; answers.className = 'answers';
@@ -69,21 +94,28 @@ export class Notes {
     // In a form of its own: Chrome takes a password box without one as a pair with any text box before it, and wrote people's names into the bag's search.
     const lock = document.createElement('form'); lock.className = 'lock'; lock.append(code); lock.addEventListener('submit', e => e.preventDefault());
     top.append(picture, text); answers.append(note);
-    if (Listening) { const talk = press('Dictate', () => this.listen(talk)); talk.title = 'Your browser turns speech into text. It may send the sound to its maker for that.'; answers.append(talk); }
-    answers.append(press('Close', () => this.close()), this.send);
+    if (canDictate) { this.talk.title = 'Your browser turns speech into text. It may send the sound to its maker for that.'; answers.append(this.talk); }
+    const close = press('Close', () => this.close()); close.title = 'Your text is still here next time. Escape drops it.';
+    answers.append(close, this.copy, this.send);
     box.append(top, lock, answers); document.body.append(box);
     text.addEventListener('paste', e => { const file = [...e.clipboardData?.files ?? []].find(f => f.type.startsWith('image/')); if (file) { e.preventDefault(); void this.pasted(file); } });
+    // Whoever begins to type goes on by hand, or the next words heard would write over it.
+    text.addEventListener('input', () => this.dictation.drop());
     for (const type of ['pointerdown', 'wheel'] as const) box.addEventListener(type, e => e.stopPropagation());
     window.addEventListener('keydown', e => {
-      if (e.target instanceof Node && box.contains(e.target)) {
+      const inside = e.target instanceof Node && box.contains(e.target), elsewhere = e.target instanceof HTMLElement && e.target.matches(WRITES);
+      // While the box is open, Enter is for it, also from the game and over an open window. Escape comes from the game, once nothing else is left to close there (escape()).
+      if (inside || (!box.hidden && !elsewhere && e.key === 'Enter')) {
         e.stopImmediatePropagation();
         if (e.isComposing) return;
-        if (e.code === 'Escape') { e.preventDefault(); this.close(); }
-        else if (e.key === 'Enter' && !e.shiftKey && (e.target === text || e.target === code)) { e.preventDefault(); void this.post(); }
+        if (e.code === 'Escape') { e.preventDefault(); this.close(true); }
+        else if (e.key === 'Enter' && !e.shiftKey && (!inside || e.target === text || e.target === code)) { e.preventDefault(); if (!e.repeat) void this.post(); }
         return;
       }
-      if (e.code !== KEY || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && e.target.matches('input:not([type="range"], [type="checkbox"]), textarea, select, [contenteditable]')) || !this.around()?.ready()) return;
-      e.preventDefault(); e.stopImmediatePropagation(); this.open();
+      const talks = TALKS && e.code === TALK;
+      if ((e.code !== KEY && !talks) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || elsewhere || !this.around()?.ready()) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (talks) this.turn(); else if (TALKS && box.hidden) { this.open(); this.toEdge(); } else this.open();
     }, true);
     window.addEventListener('error', e => this.failed(`${e.message} (${e.filename.split('/').pop()}:${e.lineno}:${e.colno})`));
     window.addEventListener('unhandledrejection', e => this.failed(String(e.reason)));
@@ -97,7 +129,8 @@ export class Notes {
     b.type = 'button'; b.id = 'write-note'; b.title = 'Comment (N): tell Claude what’s wrong or good. It gets a picture and your setup by itself.'; b.setAttribute('aria-label', 'Comment');
     b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-5 4v-4H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"/></svg>${matchMedia('(pointer: coarse)').matches ? '' : '<kbd>N</kbd>'}`;
     b.addEventListener('click', () => { b.blur(); if (this.around()?.ready()) this.open(); });
-    document.getElementById('hud')!.append(b);
+    this.waiting.type = 'button'; this.waiting.id = 'notes-wait'; this.waiting.addEventListener('click', () => { this.waiting.blur(); void this.sendWaiting(); });
+    document.getElementById('hud')!.append(b, this.waiting); this.waits();
     const feedback = document.createElement('div'); feedback.id = 'feedback';
     if (sidesOn()) {
       // One section there, out of sight while it has nothing to say.
@@ -112,6 +145,7 @@ export class Notes {
         work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)),
       });
     }
+    watchLogin(() => this.outbox.again());
     if (TEST !== null) onSendSetup(words => this.settings(words));
     // Pages with a list of their own ask there.
     if (!sidesOn()) this.panel = new ToTestPanel(feedback, () => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)) });
@@ -124,40 +158,49 @@ export class Notes {
 
   /** For "Send to Claude" beside the sliders: a comment like any other, without opening the box unless the family code is missing. */
   private async settings(words: string): Promise<boolean> {
+    if (copiesInstead()) return this.toClipboard(words, { ...this.now(), settings: true });
     if (this.sending || !this.around()?.ready()) return false;
     this.sending = true;
-    const text = words.slice(0, MOST.text), said = await this.deliver({ name: this.playing(), text, about: { ...this.now(), settings: true }, picture: '', mine: mine() });
+    const text = words.slice(0, MOST.text), said = await this.deliver({ name: this.playing(), text, about: { ...this.now(), settings: true }, picture: '', mine: mine() }, this.link());
     this.sending = false;
-    if (typeof said === 'number') { this.comments?.sent(said, text, this.link()); return true; }
-    if (!this.code.hidden) { const had = kept.read(); this.open(); this.text.value = [text, had].filter(Boolean).join('\n\n'); this.code.hidden = false; this.code.focus(); this.say(said); } else this.around()?.say(said.replace(' Your note is still here, so', ' Please'));
+    if (typeof said === 'number') { if (said && !PROTOTYPE) this.comments?.sent(said, text, this.link()); return true; }
+    if (!this.code.hidden) { const had = kept.read(); this.open(); this.text.value = [text, had].filter(Boolean).join('\n\n'); this.code.hidden = false; this.code.focus(); this.say(said); } else this.around()?.say(said.replace(' Your note is still here, so try again or copy it.', ' Please try again.'));
     return false;
   }
 
   private playing() { const around = this.around(); return around?.alone ? ownName() : around?.game.me?.name || ownName(); }
   /** A button's answer goes out by itself, and the panel hears whether it arrived. */
   private async quick(what: Record<string, unknown>, words: string, box: () => void): Promise<boolean> {
-    const said = await this.deliver({ name: this.playing(), text: words, about: { ...this.now(), ...what, quick: true }, picture: '', mine: mine() });
+    if (copiesInstead()) return this.toClipboard(words, { ...this.now(), ...what });
+    const said = await this.deliver({ name: this.playing(), text: words, about: { ...this.now(), ...what, quick: true }, picture: '', mine: mine() }, this.link());
     // It is an answer itself, so nothing is left to follow.
-    if (typeof said === 'number') this.comments?.done(said);
+    if (typeof said === 'number' && said) this.comments?.done(said);
     // Without the code there is nowhere to type it but in the box, so that opens with the answer in it.
     if (typeof said === 'string' && !this.code.hidden && this.around()?.ready()) { const had = kept.read(); box(); this.text.value = words; this.pressed = words; this.before = had; this.code.hidden = false; this.code.focus(); this.say(said); return false; }
-    this.around()?.say(typeof said === 'number' ? `“${words}” is saved for Claude.` : said.replace(' Your note is still here, so', ' Please'));
+    this.around()?.say(typeof said === 'number' ? (said ? `“${words}” is saved for Claude.` : this.keptWords()) : said.replace(' Your note is still here, so try again or copy it.', ' Please try again.'));
     return typeof said === 'number';
   }
+
+  /** Escape, with no window open. True if it dropped a note. */
+  escape(): boolean { if (this.box.hidden) return false; this.close(true); return true; }
 
   private open(test: OpenTest | null = null, follows: Followed | null = null) {
     if (test || follows) { this.test = test; this.follows = follows; }
     if (!this.box.hidden) { this.text.focus(); return; }
     this.test = test; this.follows = follows;
     // As it is right now, before the box covers anything or somebody walks on.
-    this.about = this.now(); this.wasAt = this.link(); this.jpeg = ''; this.picture.removeAttribute('src'); this.wants = true;
+    this.about = this.now(); this.wasAt = this.link(); this.jpeg = ''; this.pictures = []; this.box.classList.remove('aside'); this.picture.removeAttribute('src'); this.wants = true;
     this.text.value = kept.read(); this.code.hidden = true;
-    this.say(follows ? `Still not right: “${follows.text.slice(0, 60)}”. What’s missing?` : test ? `About “${test.title}”. Enter sends it.` : Listening ? 'Enter sends it. The world goes on meanwhile.' : 'Enter sends it. Your own dictation works here too.');
+    this.say(follows ? `Still not right: “${follows.text.slice(0, 60)}”. What’s missing?` : test ? `About “${test.title}”. Enter sends it.` : canDictate ? 'Enter sends it. The world goes on meanwhile.' : 'Enter sends it. Your own dictation works here too.');
+    this.copy.hidden = !copiesInstead(); if (copiesInstead()) this.say(NO_NOTES);
     this.box.hidden = false; this.pressed = this.before = ''; this.text.focus();
   }
-  private close() {
-    this.hearing?.stop(); this.hearing = null; this.wants = false;
-    kept.write(this.pressed && this.text.value === this.pressed ? this.before : this.text.value); this.box.hidden = true; this.text.blur();
+  /** What is in the box stays for the next time, unless it is dropped. */
+  private close(drop = false) {
+    this.dictation.drop(); this.wants = false; this.second?.();
+    const button = !!this.pressed && this.text.value === this.pressed, had = !!this.text.value.trim();
+    kept.write(button ? this.before : drop ? '' : this.text.value); this.box.hidden = true; this.text.blur();
+    if (drop && had && !button) this.around()?.say('Note dropped.');
   }
   private say(text: string) { this.note.textContent = text; }
 
@@ -166,18 +209,36 @@ export class Notes {
     this.newer?.drawn(canvas, zoom);
     if (!this.wants) return;
     this.wants = false;
-    this.draw(canvas, canvas.width, canvas.height);
+    this.draw(canvas, canvas.width, canvas.height, true);
+    this.second?.();
   }
-  private draw(from: CanvasImageSource, wide: number, high: number) {
+  /** Whoever talked while playing is somewhere else by now, so the end goes along too: the same picture has both, one above the other. */
+  private async alsoNow() {
+    if (!this.box.matches('.aside') || !this.pictures.length || this.about.pasted) return;
+    const { x, z } = this.around()!.game.position, setup = setupNow();
+    this.about.whenSent = { at: [round(x), round(z)], ...(JSON.stringify(setup) !== JSON.stringify(this.about.setup) && { setup }), shows: this.shows() };
+    // On a phone nothing is drawn behind an open window, so the first picture has to do then.
+    await new Promise<void>(done => { const end = () => { this.second = null; clearTimeout(late); done(); }, late = setTimeout(end, PICTURE_MS); this.second = end; this.wants = true; });
+    this.wants = false;
+  }
+  /** windows: also what stands over the world, which takes a moment longer. Until then the world alone is there. */
+  private draw(from: CanvasImageSource, wide: number, high: number, windows = false) {
     try {
       const small = document.createElement('canvas'), share = Math.min(1, WIDEST / Math.max(wide, high));
       small.width = Math.round(wide * share); small.height = Math.round(high * share);
       small.getContext('2d')!.drawImage(from, 0, 0, small.width, small.height);
-      for (const good of [0.8, 0.6, 0.4]) {
-        const url = small.toDataURL('image/jpeg', good), jpeg = url.slice(url.indexOf(',') + 1);
-        if (jpeg.length <= MOST.picture) { this.jpeg = jpeg; this.picture.src = url; return; }
-      }
+      this.pictures = this.second ? [...this.pictures.slice(0, 1), small] : [small]; this.encode();
+      if (windows) this.windows = Promise.all([this.windows, pageNow()(small).then(() => { if (this.pictures.includes(small)) this.encode(); })]).catch(error => this.failed(`No windows in the picture: ${error}`));
     } catch (error) { this.failed(String(error)); }
+  }
+  private encode() {
+    const { pictures } = this, whole = document.createElement('canvas'), on = whole.getContext('2d')!; let y = 0;
+    whole.width = Math.max(...pictures.map(p => p.width)); whole.height = pictures.reduce((all, p) => all + p.height, 0);
+    for (const p of pictures) { on.drawImage(p, 0, y); y += p.height; }
+    for (const good of [0.8, 0.6, 0.4, 0.25]) {
+      const url = whole.toDataURL('image/jpeg', good), jpeg = url.slice(url.indexOf(',') + 1);
+      if (jpeg.length <= MOST.picture) { this.jpeg = jpeg; this.picture.src = url; return; }
+    }
   }
   private async pasted(file: File) {
     try { const image = await createImageBitmap(file); this.draw(image, image.width, image.height); image.close(); this.about.pasted = true; this.say('Your screenshot goes with it.'); } catch { this.say('That picture didn’t work.'); }
@@ -194,50 +255,118 @@ export class Notes {
   /** What Claude needs to find the same place and moment again. */
   private now(): Record<string, unknown> {
     const { game, view, world, alone, using, pointer } = this.around()!, { x, z, facing } = game.position, fight = fightOf(game), mouse = pointer(), { info } = view.renderer;
+    return {
+      setup: setupNow(), build: __BUILD__, pull: __PULL__?.number ?? null, world, alone, land: game.landName, address: `${location.pathname}${location.search}`,
+      at: [round(x), round(z)], facing: round(facing), zoom: round(view.zoomed), pointer: mouse && [round(mouse.x), round(mouse.z)], time: phaseAt(moment()).phase,
+      health: [fight.health, fight.most], worn: game.worn, board: boardNow()?.pieces.map(p => p.item) ?? null, bag: game.bag, using: using(), people: [...game.people.values()].map(p => p.name), corrections: game.corrections,
+      shows: this.shows(), errors: this.errors, window: [innerWidth, innerHeight, devicePixelRatio], touch: matchMedia('(pointer: coarse)').matches, draws: info.render.calls, chip: chipName(view.renderer.getContext() as WebGL2RenderingContext), browser: navigator.userAgent,
+    };
+  }
+  /** The words on the screen. */
+  private shows() {
     const shows: Record<string, string> = {};
     for (const e of document.querySelectorAll('#hud > *, #side > *, dialog[open]')) {
       if (Object.keys(shows).length >= SHOWS || e.id === 'side' || e.id === 'write-note' || e.id === 'comments' || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       const words = (e.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, WORDS);
       if (words) shows[e.id || e.className.toString().split(' ')[0] || e.tagName.toLowerCase()] = words;
     }
-    return {
-      setup: setupNow(), build: __BUILD__, pull: __PULL__?.number ?? null, world, alone, land: game.landName, address: `${location.pathname}${location.search}`,
-      at: [round(x), round(z)], facing: round(facing), zoom: round(view.zoomed), pointer: mouse && [round(mouse.x), round(mouse.z)], time: phaseAt(moment()).phase,
-      health: [fight.health, fight.most], worn: game.worn, board: boardNow()?.pieces.map(p => p.item) ?? null, bag: game.bag, using: using(), people: [...game.people.values()].map(p => p.name), corrections: game.corrections,
-      shows, errors: this.errors, window: [innerWidth, innerHeight, devicePixelRatio], touch: matchMedia('(pointer: coarse)').matches, draws: info.render.calls, chip: chipName(view.renderer.getContext() as WebGL2RenderingContext), browser: navigator.userAgent,
-    };
+    return shows;
   }
 
-  private listen(button: HTMLButtonElement) {
-    if (this.hearing) { this.hearing.stop(); return; }
-    const hearing = new Listening!(), before = this.text.value.trimEnd();
-    hearing.lang = navigator.language; hearing.continuous = true; hearing.interimResults = true;
-    hearing.onresult = e => { const said = Array.from(e.results, r => r[0]!.transcript).join('').trim(); this.text.value = `${before}${before && said ? ' ' : ''}${said}`.slice(0, MOST.text); };
-    hearing.onerror = () => this.say('The browser couldn’t listen. Your computer’s own dictation works here too.');
-    hearing.onend = () => { if (this.hearing === hearing) this.hearing = null; button.setAttribute('aria-pressed', 'false'); button.textContent = 'Dictate'; };
-    try { hearing.start(); } catch { this.say('The browser couldn’t listen.'); return; }
-    this.hearing = hearing; button.setAttribute('aria-pressed', 'true'); button.textContent = 'Listening…'; this.text.focus();
+  /** Small, at the edge, and with the keys and the mouse left to the game. */
+  private toEdge() { this.box.classList.add('aside'); this.text.blur(); if (!copiesInstead()) this.say('B dictates, N or a click types, Enter sends.'); }
+  /** Starts to listen, or stops. What it hears goes behind what is there. */
+  private turn() {
+    const { state } = this.dictation;
+    if (state === 'waiting' || state === 'listening') { void this.dictation.stop(); return; }
+    if (this.box.hidden) this.open();
+    this.toEdge();
+    void this.dictation.stop().then(() => { if (!this.box.hidden) this.dictation.start(); });
   }
-
+  private dictating(state: Dictating, why?: string) {
+    const on = state === 'waiting' || state === 'listening', does = copiesInstead() ? 'copies' : 'sends', types = TALKS ? 'N or a click types' : 'a click here types', again = TALKS ? 'B' : 'Dictate';
+    this.box.classList.toggle('listening', state === 'listening');
+    this.talk.setAttribute('aria-pressed', String(on)); this.talk.textContent = on ? 'Stop' : 'Dictate';
+    if (why) this.say(`${why} ${types[0]!.toUpperCase()}${types.slice(1)}.`);
+    else if (state === 'waiting') this.say('If the browser asks, allow the microphone.');
+    else if (state === 'listening') this.say(`Listening while you play. ${TALKS ? 'B' : 'Stop'} ends it, Enter ${does}.`);
+    else if (state === 'off') this.say(this.text.value.trim() ? `Enter ${does} it. ${again} goes on, ${types}.` : `Nothing heard. ${again} tries again, ${types}.`);
+  }
   private async post() {
+    if (this.sending || this.box.hidden) return;
+    this.sending = true;
+    await Promise.all([this.dictation.state !== 'off' && this.dictation.stop(), this.text.value.trim() && !copiesInstead() && this.alsoNow()]);
+    // A quick press needs no picture, and a slow browser sends the world alone.
+    if (this.text.value.trim() && !copiesInstead()) await Promise.race([this.windows, new Promise(done => setTimeout(done, WINDOWS_MS))]);
+    this.sending = false;
     const { text, code } = this, words = text.value.trim();
-    if (!words || this.sending) { text.focus(); return; }
-    this.hearing?.stop(); this.sending = this.send.disabled = true; this.say('Sending…');
-    const { test, follows } = this, button = words === this.pressed, answer = button ? words : 'Not yet', about = { ...this.about, ...(button && { quick: true }), ...(test && { test, answer }), ...(follows && { follows: follows.id, was: follows.text, answer }) }, said = await this.deliver({ name: this.playing(), text: words, about, picture: this.jpeg, mine: mine() });
+    if (this.box.hidden) return;
+    if (!words) { if (this.box.matches('.aside')) this.close(); else text.focus(); return; }
+    if (copiesInstead()) { await this.copied(); return; }
+    this.sending = this.send.disabled = true; this.say('Sending…'); kept.write(text.value);
+    const { test, follows } = this, button = words === this.pressed, answer = button ? words : 'Not yet', about = { ...this.about, ...(button && { quick: true }), ...(test && { test, answer }), ...(follows && { follows: follows.id, was: follows.text, answer }) }, said = await this.deliver({ name: this.playing(), text: words, about, picture: this.jpeg, mine: mine() }, this.wasAt);
     this.sending = this.send.disabled = false;
-    if (typeof said === 'number') { code.value = ''; if (!button) text.value = ''; this.close(); if (test) this.panel?.answered(test); /* The next entry says what to do there, so nothing else is said over it. */ const goes = !!test && !!this.newer?.answered(test, words); if (follows) this.comments?.done(follows.id); if (button) { this.comments?.done(said); if (!goes) this.around()?.say(`“${words}” is saved for Claude.`); } else { this.comments?.sent(said, words, this.wasAt); if (!goes) this.around()?.say('Sent. The list shows what becomes of it.'); } return; }
+    if (typeof said === 'number') { code.value = ''; if (!button) text.value = ''; this.close(); if (test) this.panel?.answered(test); /* The next entry says what to do there, so nothing else is said over it. */ const goes = !!test && !!this.newer?.answered(test, words); if (follows) this.comments?.done(follows.id); if (!said) { this.around()?.say(this.keptWords()); return; } if (button) { this.comments?.done(said); if (!goes) this.around()?.say(`“${words}” is saved for Claude.`); } else { if (!PROTOTYPE) this.comments?.sent(said, words, this.wasAt); if (!goes) this.around()?.say(PROTOTYPE ? 'Sent. The list on the prototype shows what becomes of it.' : 'Sent. The list shows what becomes of it.'); } return; }
     this.say(said); kept.write(text.value);
+    if (code.hidden) this.copy.hidden = false;
   }
-  /** The note's number, or what went wrong. Nothing written is lost then. */
-  private async deliver(note: Note): Promise<number | string> {
-    try {
-      if (!this.code.hidden && this.code.value) { const state = await enter(this.code.value); if (state !== 'inside') return 'That isn’t the family code. Your note is still here.'; }
-      // The bag and what the screen says can be long. The note matters more.
-      if (JSON.stringify(note.about).length > MOST.about) { const { bag: _, shows: __, ...rest } = note.about; note = { ...note, about: rest }; }
-      const answer = await fetch(NOTES_PATH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(note), signal: AbortSignal.timeout(WAITS_MS) });
-      if (answer.ok) return ((await answer.json()) as { id: number }).id;
-      if (answer.status === 401) { this.code.hidden = false; this.code.focus(); return 'Enter the family code once on this device, then send.'; }
-      return answer.status === 429 ? 'That was a lot at once. Try again in a minute.' : 'The server didn’t take it. Your note is still here, so try again.';
-    } catch { return 'No connection right now. Your note is still here, so try again.'; }
+  private keptWords() { return this.outbox.held === 'pass' ? 'Kept in this browser. Press the button at the bottom left to send it.' : 'Kept in this browser. It goes out by itself.'; }
+  private copyOnly() {
+    copyInstead();
+    this.send.hidden = this.picture.hidden = true; this.copy.hidden = false;
+  }
+  private async copied() {
+    if (this.dictation.state !== 'off') await this.dictation.stop();
+    const { text, test, follows } = this, words = text.value.trim();
+    if (!words) { text.focus(); return; }
+    if (!await this.toClipboard(words, { ...this.about, ...(test && { test }), ...(follows && { follows: follows.id, was: follows.text }) }, this.wasAt)) return;
+    text.value = ''; this.close();
+  }
+  /** Everything but the picture, together with the notes copied shortly before, because a new copy would push those off the clipboard. */
+  private async toClipboard(words: string, about: Record<string, unknown>, link = this.link()): Promise<boolean> {
+    const all = rememberCopied(noteWords(words, about, link && `${location.origin}${link}`)), whole = all.join('\n\n');
+    try { await navigator.clipboard.writeText(whole); } catch {
+      // Such as in a browser that doesn't allow it. The box has it all then, already selected.
+      if (this.box.hidden) this.open();
+      this.text.value = whole; this.text.focus(); this.text.select(); this.say('The browser didn’t let me copy. Press Ctrl+C (or Cmd+C) now.');
+      return false;
+    }
+    this.around()?.say(all.length > 1 ? `Copied, with your last ${all.length} notes in one. Paste it into the chat with Claude.` : 'Copied. Paste it into the chat with Claude.');
+    return true;
+  }
+  /** The note's number, 0 if it waits in this browser and goes out by itself, or what went wrong. Call it straight from a click or a key: it may have to open a window. */
+  private async deliver(note: Note, link: string): Promise<number | string> {
+    const { bag: _, shows: __, whenSent: ___, ...rest } = note.about, copy = PROTOTYPE && { copy: location.hostname.split('.')[0] };
+    if (PROTOTYPE && !notePass()) { this.say('Once for this copy: a small window lets it send comments.'); await askPass(PROTOTYPE); }
+    if (!PROTOTYPE && !this.code.hidden && this.code.value) try { if (await enter(this.code.value) !== 'inside') return 'That isn’t the family code. Your note is still here.'; } catch { return 'No connection right now. Your note is still here, so try again or copy it.'; }
+    // The bag and what the screen says can be long. The note matters more.
+    const about = { ...(JSON.stringify(note.about).length > MOST.about - 200 ? rest : note.about), ...copy }, said = await this.outbox.send({ ...note, about }, link, note.about.quick === true, PATIENCE_MS);
+    if (said.is === 'sent') return said.id;
+    if (said.is === 'later' || (said.is === 'pass' && PROTOTYPE)) return 0;
+    if (said.is === 'pass') { this.code.hidden = false; this.code.focus(); return 'Enter the family code once on this device, then send.'; }
+    return copiesInstead() ? NO_NOTES : 'The server didn’t take it. Your note is still here, so try again or copy it.';
+  }
+  /** One try, for the outbox. */
+  private async put(note: Note): Promise<Posted> {
+    const pass = PROTOTYPE ? notePass() : null;
+    if (PROTOTYPE && !pass) return { is: 'pass' };
+    const answer = await fetch(`${PROTOTYPE ? `https://${PROTOTYPE}` : ''}${NOTES_PATH}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(pass && { Authorization: `Bearer ${pass.pass}` }) }, body: JSON.stringify({ ...note, ...(pass && { mine: pass.mine }) }), signal: AbortSignal.timeout(WAITS_MS) });
+    if (answer.ok) return { is: 'sent', id: ((await answer.json()) as { id: number }).id };
+    if (answer.status === 401) { if (PROTOTYPE) dropPass(); return { is: 'pass' }; }
+    if (answer.status === 503 && !PROTOTYPE && (await answer.text()).includes('not-set-up')) { this.copyOnly(); return { is: 'refused' }; }
+    if (answer.status === 400 || answer.status === 413) return note.picture ? this.put({ ...note, picture: '' }) : { is: 'refused' };
+    return { is: 'later' };
+  }
+  /** The small button that shows while a comment waits. */
+  private waits() {
+    const n = this.outbox.waiting, held = this.outbox.held === 'pass';
+    this.waiting.hidden = n <= 0;
+    this.waiting.textContent = `${n} ${n === 1 ? 'comment waits' : 'comments wait'}. ${held ? 'Press to send' : 'Trying again…'}`;
+  }
+  private async sendWaiting() {
+    if (this.outbox.held === 'pass' && PROTOTYPE) { const why = await askPass(PROTOTYPE); if (why) this.around()?.say(`${why} Allow pop-ups for this page and press again.`); }
+    // Its login ran out meanwhile, so the box asks for the family code again.
+    else if (this.outbox.held === 'pass') { if (!this.around()?.ready()) return; const texts = this.outbox.empty().map(w => w.note.text); this.open(); this.text.value = [...texts, this.text.value].filter(Boolean).join('\n\n'); this.code.hidden = false; this.code.focus(); this.say('Enter the family code once on this device, then send.'); return; }
+    this.outbox.again();
   }
 }

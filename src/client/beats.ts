@@ -13,5 +13,7 @@ export function beatsOf(text: string): string[] {
   }
   return beats;
 }
-/** In milliseconds: how long it takes to read a beat. */
-export const reading = (beat: string) => 1900 + beat.length * 60;
+/** Each sentence for itself, however short, and one that trails off too. */
+export const breathsOf = (text: string): string[] => text.split(/(?<=[.!?…]) +/);
+/** In milliseconds: how long it takes to read a beat. brisk: with less time to look for the bubble, for words that follow closely. */
+export const reading = (beat: string, brisk = false) => (brisk ? 1000 : 1900) + beat.length * (brisk ? 50 : 60);

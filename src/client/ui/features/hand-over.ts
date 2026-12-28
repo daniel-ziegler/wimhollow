@@ -1,7 +1,7 @@
 // The foot of a side of the pages for trying things. Once a slider was moved it says how many, and sends them to Claude (docs/notes.md), puts them back, or copies a link that opens the same again.
 import { TRY } from '../../address';
 import { keptHere } from '../pane';
-import { canSend, sendSetup } from '../setup';
+import { canSend, copiesInstead, onCopyInstead, sendSetup } from '../setup';
 import { putBack, type Slider } from './feel-knobs';
 import './hand-over.css';
 
@@ -49,14 +49,14 @@ export function handOver({ linkOf, moved, words, changed }: Handed): { element: 
     if (!now) return;
     // Such as another material, which has no slider.
     const much = n ? `${n} ${n === 1 ? 'slider' : 'sliders'}` : 'Your setup';
-    says.textContent = there ? `Sent to Claude: ${much[0]!.toLowerCase()}${much.slice(1)}` : `${much} changed`; back.hidden = !n;
+    says.textContent = there ? `${copiesInstead() ? 'Copied, now paste it into the chat' : 'Sent to Claude'}: ${much[0]!.toLowerCase()}${much.slice(1)}` : `${much} changed`; back.hidden = !n;
     // Where comments can't be sent, there is nothing to press.
-    send.hidden = there || !canSend(); text.hidden = send.hidden; send.disabled = busy; send.textContent = busy ? 'Sending' : 'Send to Claude';
+    send.hidden = there || !canSend(); text.hidden = send.hidden; send.disabled = busy; send.textContent = copiesInstead() ? 'Copy for Claude' : busy ? 'Sending' : 'Send to Claude';
     element.classList.toggle('sent', there);
   }
   const top = document.createElement('div'), row = document.createElement('div'); top.className = 'top'; row.className = 'row';
   top.append(says, copy); row.append(send, back); element.append(top, text, row);
   // Sending is ready a moment after the page's own parts.
-  setTimeout(again);
+  setTimeout(again); onCopyInstead(again);
   return { element, again };
 }

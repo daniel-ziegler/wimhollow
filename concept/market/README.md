@@ -1,0 +1,13 @@
+# How the ruined market was painted
+
+`src/client/view/market/` shows pictures that this folder made. `village/ruins.ts` builds the old village as it looks now (`town.ts` as it looked before), `market.ts` puts the cliffs, the way and the moon door around it, and `bake.ts` draws all of it with the game's own paints, from the game's camera.
+
+It needs the game as it was at commit `09a2879e`, with `drawing.patch` on it, because it reaches into the drawing of that day:
+
+1. `git worktree add /tmp/bake 09a2879e`, apply `drawing.patch` there, copy `village/` into it, and link `node_modules`.
+2. `npx vite --config village/vite.config.ts` in it. `/still.html` is for looking at it, and `/` is for painting.
+3. `node village/bake.cjs one a "$(cat squares.json)"` paints the 71 squares into `/tmp/market`, about 15 seconds each with three at a time (`one b` and `one c` for the others). `node village/bake.cjs walks a` saves where people can walk and where the cliffs are. `land.bin` is `coastOf(720, RIVER_WEST).land` as 32-bit numbers, 540 by 640 of them, for every quarter of a tile from `fromMarket(-67, -62)` on. Put it into `/tmp/market` and into `village/public/` before you start: the raised land around the way fills the sea up to the island's edge by it.
+4. The slab of the door is the difference between `node village/bake.cjs one door '[["slab",24,-46,8,7,336]]'` and the same with `b` and `noslab`.
+5. From the game's folder: `python3 concept/market/rooms.py` writes where people can walk (`src/rules/market-room.json`) and how high the ground is, `pack.py` the squares, and `slab.py` the door. Changing where people can walk needs a new land in `rules/lands.ts` if worlds already stand on this one.
+
+**The way from the door** (`WAY` in `village/market.ts`) runs through one raised piece of land, `FILLS` tiles to each side or up to the island's edge, because Becca wants everything around the path lifted, without narrow ridges or sea behind them. It keeps as far from the island as it can, so that the low forest isn't in view. The rocks nearer to the viewer are lower (`part_`) and have no trees or tall plants at their rim, so they don't hide whoever walks there. `rooms.py` lets the zone grow only over the sea, so the land of the saved worlds stays the same (`tests/lands.test.ts`).

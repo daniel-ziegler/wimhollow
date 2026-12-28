@@ -1,8 +1,10 @@
-// The small menu that Escape opens once nothing else is left to close: sound, how close the world is, and how large the interface is. Phones have a small round button for it below the map.
+// The small menu that Escape opens once nothing else is left to close: sound and music, how close the world is, how large the interface is, and how finely the picture is drawn. Phones have a small round button for it below the map.
 // It holds nothing else on purpose. The world goes on behind it, and you can still walk.
 import { DEV, side } from './features/screen';
 import { hiddenSwitch } from './dev-mode';
 import { kept } from './pane';
+import type { Pick } from '../quality';
+import { music } from '../music';
 import './menu.css';
 
 /** What it turns on and off, and what it moves. Whoever has the sounds and the view gives them. */
@@ -10,6 +12,7 @@ interface Ways {
   sound: { readonly on: boolean; toggle(): void } | null;
   /** at: how close now, where 1 is as the game begins. by: above 1 for closer. */
   zoom: { at(): number; by(factor: number): void } | null;
+  quality: { pick: Pick } | null;
 }
 const STEP = 1.15, KEPT = 'zoom';
 /** The size of everything that lies over the world, in percent. public/still.js sets it before the page shows. */
@@ -25,10 +28,13 @@ function resize(to: number) {
 }
 const COG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>';
 
+const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6l10-2v11.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.6" rx="2.9" ry="2.3" fill="currentColor"/><ellipse cx="16.6" cy="15.6" rx="2.9" ry="2.3" fill="currentColor"/><path class="off" d="M3.5 3.5l17 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
+
 export class Menu {
-  readonly ways: Ways = { sound: null, zoom: null };
+  readonly ways: Ways = { sound: null, zoom: null, quality: null };
   private readonly box = document.createElement('div');
   private readonly way = document.createElement('button');
+  private readonly note = document.createElement('button');
   private readonly draws: (() => void)[] = [];
 
   /** Puts it on the screen. turned: dev mode was switched by pressing the title seven times. */
@@ -41,21 +47,29 @@ export class Menu {
     shut.type = way.type = 'button'; shut.className = 'shut'; shut.textContent = '×'; shut.setAttribute('aria-label', 'Close the menu');
     shut.addEventListener('click', () => this.show(false));
     card.append(title, shut);
-    const { sound, zoom } = this.ways;
+    const { sound, zoom, quality } = this.ways;
     if (sound) this.row(card, 'Sound', [['Off', () => { if (sound.on) sound.toggle(); }, () => !sound.on], ['On', () => { if (!sound.on) sound.toggle(); }, () => sound.on]]);
+    this.row(card, 'Music', [['Off', () => { if (music.on) music.toggle(); }, () => !music.on], ['On', () => { if (!music.on) music.toggle(); }, () => music.on]]);
     if (zoom) {
       const by = (factor: number) => { zoom.by(factor); kept.write(KEPT, zoom.at()); };
       this.steps(card, 'Zoom', () => `${Math.round(zoom.at() * 100)}%`, ['Further away', 'Closer'], way => by(STEP ** way));
       box.addEventListener('wheel', e => { by(Math.exp(-e.deltaY * 0.0012)); this.draw(); }, { passive: true });
     }
     this.steps(card, 'Interface size', () => `${sizeNow()}%`, ['Smaller', 'Larger'], way => resize(sizeNow() + way * SIZE.step));
+    if (quality) this.row(card, 'Picture', ([['Low', 'low'], ['Normal', 'normal'], ['Auto', 'auto']] as const).map(([text, pick]) => [text, () => { quality.pick = pick; }, () => quality.pick === pick]));
     box.append(card);
     box.addEventListener('click', e => { if (e.target === box) this.show(false); });
     way.id = 'menu-way'; way.innerHTML = COG; way.setAttribute('aria-label', 'Menu');
     way.addEventListener('click', () => { this.show(true); way.blur(); });
+    // Music has a button of its own on every screen, because people look for it at once.
+    const { note } = this, ways = document.createElement('div'), drawNote = () => { const says = music.on ? 'Mute the music' : 'Play the music'; note.setAttribute('aria-label', says); note.title = says; note.classList.toggle('muted', !music.on); this.draw(); };
+    note.type = 'button'; note.id = 'music-way'; note.innerHTML = NOTE;
+    note.addEventListener('click', () => { music.toggle(); note.blur(); });
+    music.changed.push(drawNote); drawNote();
+    ways.id = 'small-ways'; ways.append(way, note);
     document.getElementById('hud')!.append(box);
     const map = document.getElementById('map');
-    if (map) map.after(way); else side().prepend(way);
+    if (map) map.after(ways); else side().prepend(ways);
   }
 
   get open() { return !this.box.hidden; }

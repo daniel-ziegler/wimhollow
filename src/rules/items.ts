@@ -95,6 +95,8 @@ export const isItemId = (value: unknown): value is ItemId => typeof value === 's
 export const itemInfo = (id: ItemId): ItemInfo => ITEMS[id];
 /** The items of a world. The newer kind of gear leaves out some older ones (older-gear.ts). */
 export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
+/** What people only need to have, such as the key of a boss: it works from the bag and stays with them. So it never takes a slot of the bar. The Homeward Button is taken in hand. */
+export const isKeepsake = (id: ItemId) => itemInfo(id).own === true && id !== 'homeward_button';
 /** Small finds such as branches and seeds, and not a tool, weapon or key. */
 export const isLoose = (id: ItemId) => { const { group } = itemInfo(id); return group !== 'tools' && group !== 'weapons'; };
 
@@ -104,6 +106,11 @@ export type ToolSlot = keyof typeof TOOLS;
 export const TOOL_SLOTS = Object.keys(TOOLS) as ToolSlot[];
 export const toolSlotOf = (item: ItemId) => TOOL_SLOTS.find(slot => (TOOLS[slot] as readonly ItemId[]).includes(item));
 export const bestTool = (bag: Readonly<Items>, slot: ToolSlot): ItemId | null => (TOOLS[slot] as readonly ItemId[]).findLast(id => bag[id]) ?? null;
+/** The tool that a better one takes the place of, out of what someone had before it, or what its recipe used up. Null for the first of its kind, and for one that is no better. */
+export function replacedBy(had: Readonly<Items>, item: ItemId): ItemId | null {
+  const slot = toolSlotOf(item), old = slot ? bestTool(had, slot) : null, order: readonly ItemId[] = slot ? TOOLS[slot] : [];
+  return old && order.indexOf(old) < order.indexOf(item) ? old : null;
+}
 
 /** Some of each item: what's in a bag, what a recipe needs, or what to give someone. */
 export type Items = Partial<Record<ItemId, number>>;
@@ -136,7 +143,7 @@ export function roomFor(bag: Items, item: ItemId, bar: InBar): number {
   return (has ? stacksOf(item, has) * stackOf(item) - has : 0) + Math.max(!has && freeSlot(bag, bar) >= 0 ? 1 : 0, spacesIn(bag) + slots - stacks) * stackOf(item);
 }
 
-export interface Recipe { makes: ItemId; needs: Items }
+export interface Recipe { makes: ItemId; needs: Items; /** How many it makes, if that isn't one. */ gives?: number }
 /** The whole group learns recipes together. Never rename an id, because saves hold it. */
 export const RECIPES = {
   builders_wand: { makes: 'builders_wand', needs: { glow_gem: 3, thistle_tuft: 1, branch: 4, stone: 2 } },
@@ -148,6 +155,8 @@ export const RECIPES = {
 
 export type RecipeId = keyof typeof RECIPES;
 export const RECIPE_IDS = Object.keys(RECIPES) as RecipeId[];
+/** How many of its item one craft of a recipe makes. */
+export const givesFor = (id: RecipeId): number => (RECIPES[id] as Recipe).gives ?? 1;
 export const isRecipeId = (value: unknown): value is RecipeId => typeof value === 'string' && Object.hasOwn(RECIPES, value);
 /** The recipes that a world can teach. */
 export const recipesOf = (gear: boolean) => RECIPE_IDS.filter(id => (gear ? !isPast(id) : !Object.hasOwn(GEAR_RECIPES, id)));

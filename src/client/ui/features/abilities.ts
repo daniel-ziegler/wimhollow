@@ -15,7 +15,8 @@ import { dashOf } from '../../dash';
 import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import { buttonSigns, hasRight, SlotWaits } from '../slot-waits';
-import { MORE_TIPS, rightPrice } from '../tip';
+import { MORE_TIPS, rightPart } from '../tip';
+import { effectLines } from '../effect';
 import { tellRightKnown } from '../right-known';
 import { spiritOf } from '../../spirit';
 import './abilities.css';
@@ -38,7 +39,7 @@ export const abilities: StartScreen = app => {
   if (!game.gear) return {};
   const fight = fightOf(game), hud = document.getElementById('hud')!;
   hud.classList.add('with-abilities');
-  MORE_TIPS.set('fists', () => `<div class="tip-text"><h2>Fists</h2><p class="kind"><span>Main hand${matchMedia('(pointer: coarse)').matches ? '' : ' · Left click'}</span></p><p>Each punch deals ${WEAPONS.fists.moves[0].damage} damage.</p></div>`);
+  MORE_TIPS.set('fists', () => `<div class="tip-text"><h2>Fists</h2><p class="kind"><span>Main hand${matchMedia('(pointer: coarse)').matches ? '' : ' · Left click'}</span></p>${effectLines([{ when: 'hit', does: { k: 'damage', much: WEAPONS.fists.moves[0].damage } }])}</div>`);
   /** Every right click costs spirit energy, so there is none before the first pendant. */
   const locked = () => SPIRIT.on && energyIn(game.worn.pendant) === null;
   tellRightKnown(() => !locked());
@@ -52,7 +53,7 @@ export const abilities: StartScreen = app => {
     spiritOf(game).shortAt = now;
     return false;
   };
-  for (const [id, { right }] of Object.entries(CLICKS)) if (right) MORE_TIPS.set(`right-${id}`, () => locked() ? `<div class="tip-text"><h2>Locked</h2><p>${NEEDS}</p></div>` : `<div class="tip-text"><h2>Right click</h2><p class="kind"><span>${ITEMS[id as ItemId].name}</span></p><p>${right.says}</p><p>${rightPrice(right)}</p></div>`);
+  for (const [id, { right }] of Object.entries(CLICKS)) if (right) MORE_TIPS.set(`right-${id}`, () => locked() ? `<div class="tip-text"><h2>Locked</h2>${effectLines([{ does: { k: 'use', use: 'pendant' } }])}</div>` : `<div class="tip-text"><h2>${ITEMS[id as ItemId].name}</h2>${rightPart(id as ItemId, 'all')}</div>`);
   const signs = new SlotWaits(hud), fire = fireballsOf(game), dash = dashOf(game);
   // By what someone really uses, because many computers have a touch screen too.
   const touch = (is: boolean) => hud.classList.toggle('by-touch', is);
@@ -113,7 +114,7 @@ export const abilities: StartScreen = app => {
   fight.dropCharge = drop;
   fight.between = (now, left) => {
     const item = heldIn(game.worn, 'offhand');
-    if (!holding.down || !item || fight.isDown || dash.active || clickless() || waitOf(item, now).left > 0 || locked() || !affords(now)) return;
+    if (!holding.down || !item || unable() || dash.active || waitOf(item, now).left > 0 || locked() || !affords(now)) return;
     if (charges()) { if (left === null || holding.at > left) charge(now); }
     else if (!isShield(item) && now - holding.at > HOLD && now - holding.asked > AGAIN) { holding.asked = now; press('offhand', holding.down === 'button' ? null : keyAim(app)); }
   };
@@ -126,8 +127,8 @@ export const abilities: StartScreen = app => {
   window.addEventListener('keyup', e => { if (e.code === 'Comma') letGo('key'); });
   for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, e => { if (e.pointerId === finger) letGo('button'); });
   // Some releases never arrive: over another window, or a key's while Command is down.
-  window.addEventListener('pointermove', e => { if (guards && holding.down === 'mouse' && e.pointerType === 'mouse' && !(e.buttons & 2)) letGo('mouse'); }, { capture: true, passive: true });
-  window.addEventListener('keyup', e => { if (guards && e.key === 'Meta') letGo('key'); });
+  window.addEventListener('pointermove', e => { if (shielded() && holding.down === 'mouse' && e.pointerType === 'mouse' && !(e.buttons & 2)) letGo('mouse'); }, { capture: true, passive: true });
+  window.addEventListener('keyup', e => { if (shielded() && e.key === 'Meta') letGo('key'); });
   window.addEventListener('blur', giveUp);
   document.addEventListener('visibilitychange', () => { if (document.hidden) giveUp(); });
   /** Uses it, or begins to charge it. */
@@ -168,13 +169,16 @@ export const abilities: StartScreen = app => {
     second(x, z) { if (!has('offhand')) return false; use('offhand', aimed(app, { x, z }), 'mouse'); return true; },
     frame(now) {
       if (guards) {
-        if (!shielded() || unable() || locked()) giveUp();
+        if (!shielded() || locked()) giveUp();
+        else if (unable()) lower();
         // A dash took it down. The server brings it back by itself too, and hears of it again in case it saw that differently.
         else if (!dash.active && !fight.isAway(game.you) && !fight.isUp(game.you)) { fight.raiseShield(now, false); tellShield(true); }
-      }
+      } else if (holding.down && shielded() && !unable() && !locked()) { guards = true; if (!dash.active) fight.raiseShield(now, false); tellShield(true); }
       if (holding.down || holding.off || fight.charging.has(game.you)) {
-        // A dash is the way out of charging the spear.
-        if (fight.isDown || (dash.active && fight.charging.has(game.you) && charges() === 'spear') || (!charges() && (holding.off || fight.charging.has(game.you)))) giveUp();
+        const begun = holding.off || fight.charging.has(game.you);
+        if (!charges() && begun) giveUp();
+        // A dash is the way out of charging the spear, and nothing goes off behind a window. Whoever still holds the button afterwards begins anew, see `between`.
+        else if (begun && (unable() || (dash.active && fight.charging.has(game.you) && charges() === 'spear'))) drop();
         else if (holding.off) goOff();
         else if (holding.fresh) { holding.fresh = false; if (charges() && !dash.active && waitOf(heldIn(game.worn, 'offhand'), now).left <= 0 && affords(now)) charge(now); }
       }

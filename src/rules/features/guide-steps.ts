@@ -1,6 +1,8 @@
 // How far the group is on the first trail, for whoever needs to know. What each step asks for and opens is in guide.ts.
+// On the longer trail everyone goes by themselves, because Becca wants each person to learn all of it: `ownStep` is how far someone is, and the group is as far as whoever is furthest.
 import type { Adventure } from '../adventure';
 import type { RecipeId } from '../items';
+import type { Player } from '../world';
 import { GARDENS } from './puzzle-board';
 import { LESSON } from './puzzle-places';
 
@@ -18,10 +20,12 @@ export const stepsOf = (intro: boolean): readonly GuideStep[] => (intro ? INTRO_
 /** On the longer trail, what the group learns as a step begins. Its puzzles have taught some of it by then, see INTRO_TEACHES in rules/teaches.ts, but whoever does things in another order gets it here at the latest. */
 export const LEARNS: { readonly [S in GuideStep]?: readonly RecipeId[] } = { axe: ['axe_stone'], pick: ['pick_stone'], planter: ['planter'], wand: ['builders_wand'], chest: ['storage_chest'], sword: ['thorn_sword'], boots: ['leather_boots'], done: ['pail', 'garden_plot'] };
 export const GUIDE_NOTE = 'guide:step';
-/** What the group is learning now. null on land without a first trail. */
+/** What the group is learning now, on the longer trail whoever is furthest. null on land without a first trail. */
 export function guideStep(adventure: Adventure): GuideStep | null {
   if (!adventure.gear || !adventure.land.map.places) return null;
-  const saved = adventure.recall(GUIDE_NOTE);
+  return readStep(adventure, adventure.recall(GUIDE_NOTE));
+}
+function readStep(adventure: Adventure, saved: unknown): GuideStep {
   // Cutting a way out through the roses used to come last.
   if (saved === 'briar') return 'done';
   // Wim used to sit in a lantern, which people lit before the workbench here. Elsewhere that came first of all.
@@ -29,6 +33,30 @@ export function guideStep(adventure: Adventure): GuideStep | null {
   const steps = stepsOf(adventure.intro);
   return steps.find(s => s === saved) ?? steps[0]!;
 }
+/** How far one person is, saved by their key. Never rename it. */
+export const ownStepNote = (key: string) => `guide:step:${key}`;
+/** What this person is learning now. On the shorter trail that is the same for everyone. */
+export function ownStep(adventure: Adventure, player: Player): GuideStep | null {
+  const group = guideStep(adventure);
+  return group === null || !adventure.intro ? group : readStep(adventure, adventure.recall(ownStepNote(adventure.key(player))));
+}
+export const hasOwnReached = (adventure: Adventure, player: Player, step: GuideStep) => { const steps = stepsOf(adventure.intro), now = ownStep(adventure, player); return now !== null && steps.indexOf(now) >= steps.indexOf(step); };
+/** Whether someone still goes along the longer trail by themselves, up to the Seamantis. Until she is beaten, their recipes and fence puzzles are their own, and nothing that others solve or learn reaches them. */
+export const isOnOwn = (adventure: Adventure, player: Player) => adventure.intro && ownStep(adventure, player) !== null && !hasOwnReached(adventure, player, 'sew');
+
+/** Within so many tiles of the Seamantis people count as there. */
+const TOGETHER = 14;
+/** Whom someone who is ready for the Seamantis waits for. behind: others aren't as far yet. apart: all are, and not all are with her. `ready` of `all` are. */
+export interface Waits { why: 'behind' | 'apart'; ready: number; all: number }
+/** null: nobody. Only people who are here now count, so nobody who left can hold up the others, and neither do those who have beaten her. */
+export function waitsFor(adventure: Adventure, player: Player): Waits | null {
+  const home = adventure.land.map.mantis;
+  if (!home || !isOnOwn(adventure, player) || !hasOwnReached(adventure, player, 'mantis')) return null;
+  const all = [...adventure.players.values()].filter(p => isOnOwn(adventure, p)), ready = all.filter(p => hasOwnReached(adventure, p, 'mantis')), here = ready.filter(p => Math.hypot(p.x - home.x, p.z - home.z) < TOGETHER);
+  if (ready.length < all.length) return { why: 'behind', ready: ready.length, all: all.length };
+  return here.length < all.length && all.length > 1 ? { why: 'apart', ready: here.length, all: all.length } : null;
+}
+
 /** Whether the first trail still holds people in. */
 export const isGuided = (adventure: Adventure) => { const step = guideStep(adventure); return step !== null && step !== 'done'; };
 /** Whether the longer trail is still going on, which keeps for later what would only distract from it. */

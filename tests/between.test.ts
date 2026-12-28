@@ -9,7 +9,8 @@ import { buildOf, USED } from '../src/rules/features/build';
 import { chains } from '../src/rules/features/chains';
 import { boardOfFeel, SEWN_IDS, sewnBoard, sewnFeel } from '../src/rules/features/feel-try';
 import { spawnFoe, SWUNG } from '../src/rules/features/combat';
-import { lay, liftPockets } from '../src/rules/features/patchwork';
+import { wearAll } from '../src/rules/features/gear';
+import { boardOf, lay, liftPockets } from '../src/rules/features/patchwork';
 import type { ItemId, WearSlot } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
 import { cellsOf, pack, pieceOf, settle, unpack, work, wornIn, wornOn } from '../src/rules/patchwork';
@@ -221,4 +222,28 @@ it('a ghost beside you hits once for each of your hits, for its part of the dama
   expect(swings).toBeGreaterThan(4); expect(ghosts).toBe(swings);
   const part = buildOf(adventure, you).slots.weapon!.mirrors!;
   expect(lost[1]).toBe(0); expect(lost[0]! / own).toBeCloseTo(1 + part, 1);
+});
+
+it('switching gear keeps the patchwork, and going back to the old gear brings it back exactly', () => {
+  const valley = LANDS['valley-1'](), land = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
+  for (const id of SEWN_IDS) {
+    const world = new World(land), adventure = new Adventure(world, NEW_ADVENTURE, { now: () => 1e12, random: () => 0.5, cleared() {}, keep: { thing() {}, thingGone() {}, bag() {}, recipe() {}, note() {} }, tell() {} }, true, true);
+    const you = world.join('Ada', 0, { x: 87.5, z: 93.5, facing: 0 });
+    prepareBetween(adventure, you); adventure.joined(you); liftPockets(adventure, you, 30);
+    for (const p of sewnBoard(id).pieces) adventure.give(you, { [p.item]: 1 });
+    lay(adventure, you, sewnBoard(id));
+    const first = boardOf(adventure, you), worn = wornOn(first), others = (['greatsword', 'acorn_maul', 'harvest_sickle', 'thorn_sword'] as const).filter(w => w !== worn.weapon);
+    adventure.give(you, Object.fromEntries(others.map(w => [w, 1])));
+    for (const weapon of [...others, ...others]) {
+      wearAll(adventure, you, { ...worn, weapon });
+      const now = boardOf(adventure, you);
+      expect(wornOn(now).weapon, id).toBe(weapon);
+      expect(settle(now, adventure.bag(you), wornOn(now), 30), id).toEqual(now);
+      expect(now.spaces.length, id).toBe(first.spaces.length);
+      // On a full board, one patch may find no place beside a weapon of another shape.
+      expect(now.pieces.length, `${id} with ${weapon}`).toBeGreaterThanOrEqual(first.pieces.length - 1);
+    }
+    wearAll(adventure, you, worn);
+    expect(pack(boardOf(adventure, you)), id).toEqual(pack(first));
+  }
 });

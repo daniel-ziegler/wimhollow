@@ -1,11 +1,11 @@
 /* The cooking panel, the recipe book and the card for a finished dish. They use the bag's colors and its pockets. --p is one pixel of Becca's concept art. */
-:is(#cook, #cookbook, #cooked, #chop, #chopped, #page-found, #find-pages) {
+:is(#cook, #cookbook, #cooked, #chop, #chopped, #find-pages) {
   --ink: #1d1830; --deep: #184557; --t0: #1f5768; --t1: #2f7f83; --t2: #59b3a4; --t3: #8fd8c4; --cream: #fff3c0; --paper: #fbf3dc; --strap: #8f6a45; --stitch: #dcb27a; --tan1: #b98a58;
   font: 800 1rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; color: var(--ink); outline: none; user-select: none; -webkit-user-select: none; pointer-events: auto;
 }
 :is(#cook, #cookbook, :is(#cooked, #chopped))[hidden] { display: none; }
-:is(#cook, #cookbook, :is(#cooked, #chopped), #page-found) :is(h2, h3, p) { margin: 0; }
-:is(#cook, #cookbook, :is(#cooked, #chopped), #page-found) img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+:is(#cook, #cookbook, :is(#cooked, #chopped)) :is(h2, h3, p) { margin: 0; }
+:is(#cook, #cookbook, :is(#cooked, #chopped)) img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 :is(#cook, #cookbook, :is(#cooked, #chopped)) button { min-height: 0; padding: 0; font: inherit; color: inherit; }
 :is(#cook, #cookbook) .shut { position: absolute; right: -.7rem; top: -.7rem; width: 2.6rem; height: 2.6rem; padding: .65rem !important; border: 3px solid var(--ink); border-radius: 50%; background: var(--button); }
 /* The rest of the screen makes room. */
@@ -79,11 +79,6 @@
 :is(#cooked, #chopped) .do button { padding: .75rem 1.2rem .6rem; font-size: 1.15rem; }
 :is(#cooked, #chopped) .soft:empty { display: none; }
 
-#page-found { position: fixed; z-index: 4; left: 50%; top: 1rem; translate: -50% -160%; display: flex; align-items: center; gap: .7rem; padding: .5rem 1.2rem .5rem .7rem; border: 3px solid var(--ink); border-radius: 1.2rem; background: var(--paper); box-shadow: 0 .3rem 0 rgb(29 24 48 / .4); opacity: 0; transition: translate .35s, opacity .35s; pointer-events: none; }
-#page-found.on { translate: -50% 0; opacity: 1; }
-#page-found img { width: 3.4rem; height: 3.4rem; }
-#page-found :is(b, span) { display: block; white-space: nowrap; }
-#page-found b { font: 600 1.15rem/1.2 Fredoka, sans-serif; }
 #find-pages { position: fixed; z-index: 1; left: .8rem; bottom: 8.6rem; width: 9rem; padding: .5rem; border: 3px solid var(--ink); border-radius: 1rem; background: var(--paper); font-size: .85rem; }
 #find-pages summary { cursor: pointer; }
 #find-pages button { display: block; width: 100%; margin-top: .3rem; min-height: 0; padding: .3rem .6rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--button); color: var(--ink); font: inherit; }

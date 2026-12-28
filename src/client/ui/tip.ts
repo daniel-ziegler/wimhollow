@@ -1,17 +1,19 @@
 // The one tooltip for items. Anything on the screen with data-tip="<item id>" gets it: point at it, move there with the Tab key, or tap it on a phone.
-// What it says is in tips.ts.
-import { rightOf, type RightClick } from '../../rules/clicks';
-import { aside } from './rows';
+// Nobody writes what it says: effects.ts and item-effects.ts have it as data from the rules, and effect.ts turns that into lines. See docs/guide/texts.md.
 import { SPIRIT } from '../../rules/spirit';
-import { CONNECTS } from './board-text';
+import { effectLines, priceLine, type Effect, type Price } from './effect';
+import { patchEffects } from './effects';
+import { RATE } from './rate';
 import { isItemId, ITEMS, WEAR, wearOf, type ItemId, type WearSlot } from '../../rules/items';
 import { mark } from './kinds';
 import { TAG_NAMES } from './tags';
 import { drawOf, isPatch, mostOf, PIECES, TAG_IDS, TAGS } from '../../rules/patchwork';
-import { aboutRight, rightKnown } from './right-known';
-import { sews, statTable, usesOf } from './stats';
-import { TIPS } from './tips';
-import { explains, onExplain, WORDS, withWords } from './words';
+import { classOf } from './item-class';
+import { itemEffects, rightEffects, rightPriceOf, shiftOf } from './item-effects';
+import { plain } from './numbers';
+import { rightKnown } from './right-known';
+import { pieceNow, sews, statTable, stripOf, usesOf } from './stats';
+import { explains, learned, onExplain, WORDS, withWords, type WordId } from './words';
 import './tip.css';
 
 const BUTTONS: Record<WearSlot, string> = { weapon: 'Left click', offhand: 'Right click', boots: 'Space', pendant: 'Shift' };
@@ -20,35 +22,31 @@ const coarse = () => matchMedia('(pointer: coarse)').matches;
 /** "Main hand · Left click", or "Charm · 1 pocket". */
 export function kindLine(item: ItemId): string {
   const wear = wearOf(item), button = wear && BUTTONS[wear], tags = sews() && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
-  return `${wear ? `${WEAR[wear]}${coarse() || !button ? '' : ` · ${button}`}` : isPatch(item) && !sews() ? 'Patch' : TIPS[item].is ?? ''}${tags}${onlyOne(item) && sews() ? ' · Unique' : ''}${sews() && PIECES[item]?.loner ? ' · Loner' : ''}`;
+  return `${wear ? `${WEAR[wear]}${coarse() || !button ? '' : ` · ${button}`}` : isPatch(item) && !sews() ? 'Patch' : classOf(item)}${tags}${onlyOne(item) && sews() ? ' · Unique' : ''}${sews() && PIECES[item]?.loner ? ' · Loner' : ''}`;
 }
-/** What a patch costs each time, with the newer kind of gear. */
-function costOf(item: ItemId): string {
-  const draws = drawOf(item);
-  return draws ? aside(`Draws ${draws} spirit energy each time. ${CONNECTS}`) : '';
+/** Everything that a patch does, wherever it lies, and what it costs each time. */
+export const patchLines = (item: ItemId): string => { const energy = SPIRIT.on && drawOf(item); return `${effectLines(patchEffects(item, RATE.of()), { arrows: true })}${energy ? priceLine({ energy, each: 'trigger' }) : ''}`; };
+/** A part of a tooltip with a heading of its own, such as the right click. */
+const part = (name: string, effects: readonly Effect[], price: Price) => (effects.length ? `<h3 class="part">${name}</h3>${effectLines(effects)}${priceLine(price)}` : '');
+/** The right click of a main hand. elements: what each element would do to it too. */
+export const rightPart = (item: ItemId, elements: 'all' | 'own' = 'own'): string => part('Right Click', rightEffects(item, pieceNow(item) ?? undefined, elements), rightPriceOf(item));
+/** What Shift does with a pendant. */
+export function shiftPart(item: ItemId): string { const shift = SPIRIT.on ? shiftOf(item) : null; return shift ? part(`Shift: ${shift.name}`, shift.effects, shift.price) : ''; }
+/** The parts below the main one: the right click and Shift. */
+export const partsOf = (item: ItemId): string => `${SPIRIT.on && rightKnown() ? rightPart(item) : ''}${shiftPart(item)}`;
+/** Everything that something does by itself, from the rules (item-effects.ts). */
+export function aboutItem(item: ItemId): string {
+  const piece = pieceNow(item) ?? plain(item);
+  return `${stripOf(piece)}${statTable(item)}${effectLines(itemEffects(item, piece))}${partsOf(item)}`;
 }
-/** What a right click costs, for whoever holds the weapon and whoever only looks at it. */
-export const rightPrice = ({ wait, costs }: RightClick) => (wait ? `Right click costs ${costs} spirit energy. Cooldown: ${wait / 1000} s.` : `Each hit you block costs ${costs} spirit energy.`);
-/** What a main hand's tooltip says with the newer kind of gear: every one has a right click with a cooldown once you have a pendant, and none needs both hands or a quiver. */
-function newer(item: ItemId, texts: readonly string[]): readonly string[] {
-  if (!SPIRIT.on || wearOf(item) !== 'weapon') return texts;
-  const right = rightOf(item), all = texts.filter(text => !text.includes('quiver')).map(text => text.replace('Takes both hands. ', '').replace('with a Life Pendant attached', 'with Life on it').replace('With a pendant attached, a ray of its element', 'With an element on it, a ray of that element').replace(/ Cooldown [\d.]+ s\.?$/, ''));
-  if (!right) return all;
-  if (!rightKnown()) return all.filter(text => !aboutRight(text));
-  return [...all, ...(all.some(text => text.startsWith('Right click')) ? [] : [`Right click: ${right.says}`]), rightPrice(right)];
-}
-/** A patch that someone finds before they have a needle. */
-const EARLY = { does: ['It gives your gear power once it is sewn onto magic cloth. Keep it until you have a needle.'] } as const;
-/** What a patch does, in a sentence or two. */
-export const aboutOf = (item: ItemId): string => { const text = sews() && TIPS[item].about; return text ? `<p class="about">${text}</p>` : ''; };
 /** Whether a second one is of no use, because only one fits on the patchwork. */
 export const onlyOne = (item: ItemId) => isPatch(item) && mostOf(item) === 1;
 /** Everything about an item below its name: what kind it is, what it is for, its numbers next to what you wear, and what people make from it. kind: false where that stands somewhere else already. */
 export function tipBody(item: ItemId, kind = true): string {
-  // A patch's lines are whole paragraphs already, with their arrows (rows.ts).
-  if (sews() && isPatch(item)) { const uses = usesOf(item); return `${kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : ''}${aboutOf(item)}${SPIRIT.on ? TIPS[item].does.join('').replace('with the element of your pendant', 'with every element that points at it') : TIPS[item].does.join('')}${costOf(item)}${uses ? `<p>${uses}</p>` : ''}`; }
-  const [first, ...others] = newer(item, (sews() || !isPatch(item) ? TIPS[item] : EARLY).does), rest = others.filter(text => sews() || !/attached/i.test(text)), uses = usesOf(item), line = (text: string) => `<p>${text}</p>`;
-  return `${kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : ''}${first ? line(first) : ''}${statTable(item)}${rest.map(line).join('')}${onlyOne(item) && !sews() ? '<p class="only">Only one fits on the cloth.</p>' : ''}${uses ? line(uses) : ''}`;
+  const uses = usesOf(item), line = kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : '', makes = uses ? `<p class="makes-of">${uses}</p>` : '';
+  if (!isPatch(item)) return `${line}${aboutItem(item)}${makes}`;
+  // A patch that someone finds before they have a needle only says that it needs one.
+  return sews() ? `${line}${PICTURE.of?.(item) ?? ''}${patchLines(item)}${makes}` : `${line}${effectLines([{ does: { k: 'use', use: 'sewable' } }])}${makes}`;
 }
 /** The text alone, for a panel that has more to say, such as what a recipe needs. */
 export const tipText = (item: ItemId): string => `<div class="tip-text"><h2>${ITEMS[item].name}</h2>${tipBody(item)}</div>`;
@@ -56,7 +54,10 @@ export const tipText = (item: ItemId): string => `<div class="tip-text"><h2>${IT
 /** Tooltips for what isn't an item, by the word in its data-tip. */
 export const MORE_TIPS = new Map<string, () => string>();
 // Every word that is underlined somewhere has one, for where it doesn't stand in a tooltip already.
-for (const [id, { name, means }] of Object.entries(WORDS)) MORE_TIPS.set(`word-${id}`, () => `<div class="tip-text"><h2>${name}</h2><p>${means}</p></div>`);
+for (const [id, word] of Object.entries(WORDS)) MORE_TIPS.set(`word-${id}`, () => `<div class="tip-text"><h2>${word.name}</h2>${word.means}</div>`);
+
+/** Draws how a patch works, for beside its text. The patchwork page fills it in. */
+export const PICTURE: { of: ((item: ItemId) => string | null) | null } = { of: null };
 
 /** The whole tooltip in place of the usual one, for something that is on the board. Null for the usual one. */
 export const INSTEAD: ((item: ItemId) => string | null)[] = [];
@@ -72,6 +73,14 @@ const POUCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 8.5C8.5
 const GAP = 12, WIDE = 300;
 /** How long it takes to fade, in milliseconds, as in tip.css. */
 const FADES_MS = 300;
+/** How long the mouse has to get from something to a word in its tooltip, over whatever lies between and below, in milliseconds. */
+const REACHES_MS = 350;
+/** The defined word that this is on, if it is one. */
+const wordAt = (target: EventTarget | null) => ((target instanceof Element && target.closest<HTMLElement>('u[data-tip]')?.dataset.tip?.slice('word-'.length)) || null) as WordId | null;
+/** Makes a long text smaller, in a small window, until it fits. */
+function shrink(text: HTMLElement, fits: () => boolean, by: 'zoom' | 'fontSize' = 'zoom') {
+  for (let size = 0.95; size > 0.69 && !fits(); size -= 0.05) text.style[by] = by === 'zoom' ? `${size}` : `${(size * 0.74).toFixed(3)}rem`;
+}
 export class Tip {
   private readonly card = document.createElement('div');
   /** What it is about, and the panel around that. */
@@ -79,8 +88,15 @@ export class Tip {
   private panel: Element | null = null;
   /** Runs while it only shows for a moment. */
   private timer = 0;
-  /** Someone tapped a word in it, so it explains them all until it goes away. */
+  /** Someone tapped it, so it explains all of its words until it goes away. */
   private tapped = false;
+  /** The word that they tapped, if it was one. */
+  private tappedWord: WordId | null = null;
+  /** The word in it that the mouse points at, or last did. */
+  private word: WordId | null = null;
+  /** Runs while the mouse may be on its way to a word. */
+  private reaching = 0;
+  private mouse = { x: 0, y: 0 };
 
   /** What can be done with something, for a button at the end of its tooltip. */
   deedOf: (on: HTMLElement) => Deed | null = () => null;
@@ -90,14 +106,19 @@ export class Tip {
     this.card.id = 'tip'; this.card.hidden = true; this.card.setAttribute('role', 'tooltip');
     home.append(this.card);
     // On the whole page, because the world lies outside of `within`, and going there has to take it away.
-    document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !e.buttons) this.over(e.target); });
+    document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !e.buttons) { this.mouse = { x: e.clientX, y: e.clientY }; this.over(e.target, true); } });
+    document.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse' || !this.word && !this.reaching) return;
+      this.mouse = { x: e.clientX, y: e.clientY };
+      if (!this.isNear(GAP + 4)) this.settle();
+    });
     within.addEventListener('focusin', e => { if ((e.target as Element).matches(':focus-visible')) this.over(e.target); });
     // A tap shows it until the next one. The press itself may draw everything again, so this waits for that.
     within.addEventListener('click', e => {
       if ((e.target as Element).closest('#tip .tip-do')) { this.act(); return; }
-      if (this.card.contains(e.target as Node)) { clearTimeout(this.timer); this.timer = 0; this.card.classList.remove('fades'); this.tapped = !this.tapped; this.fill(); return; }
-      // Not for what a press only brought up under the finger.
-      if ((e as PointerEvent).pointerType === 'mouse' || !(e.target as Element).closest('[data-tip]')) return; const { x, y } = e as PointerEvent; setTimeout(() => this.over(document.elementFromPoint(x, y)));
+      if (this.card.contains(e.target as Node)) { clearTimeout(this.timer); this.timer = 0; this.card.classList.remove('fades'); this.tapped = !this.tapped; this.tappedWord = this.tapped ? wordAt(e.target) : null; this.fill(); return; }
+      // Not for what a press only brought up under the finger, and not over the buttons of a page for trying things.
+      if ((e as PointerEvent).pointerType === 'mouse' || !(e.target as Element).closest('[data-tip]') || (e.target as Element).closest('.feel-side')) return; const { x, y } = e as PointerEvent; setTimeout(() => this.over(document.elementFromPoint(x, y)));
     });
     onExplain(() => { if (this.on) { this.card.classList.remove('fades'); this.fill(); } });
     // Away while something is dragged, and when what it is about has gone.
@@ -135,8 +156,27 @@ export class Tip {
   /** Whether it shows a button with this key right now. */
   offers(key: string): boolean { return !this.card.hidden && this.card.querySelector('.tip-do kbd')?.textContent === key; }
   private pointed() { return matchMedia('(hover: hover)').matches && this.on?.matches(':hover') === true; }
-  private over(target: EventTarget | null) {
-    if (target instanceof Node && this.card.contains(target)) return;
+  /** Whether the mouse is on the card, or this close to it. Only its words catch the mouse, so that it hides nothing below it. */
+  private isNear(slack: number): boolean {
+    const { left, right, top, bottom } = this.card.getBoundingClientRect(), { x, y } = this.mouse;
+    return !this.card.hidden && x > left - slack && x < right + slack && y > top - slack && y < bottom + slack;
+  }
+  /** The mouse didn't go to a word, or is done with it: on to whatever it is over now. */
+  private settle() {
+    clearTimeout(this.reaching); this.reaching = 0; this.word = null;
+    this.over(document.elementFromPoint(this.mouse.x, this.mouse.y));
+  }
+  /** mouse: it only just got there, so it may be on its way to a word. */
+  private over(target: EventTarget | null, mouse = false) {
+    if (target instanceof Node && this.card.contains(target)) {
+      const id = mouse && wordAt(target);
+      if (id && id !== this.word) { clearTimeout(this.reaching); this.reaching = 0; this.word = id; learned(); this.fill(); }
+      return;
+    }
+    if (mouse && this.card.classList.contains('points') && !(target instanceof Node && this.on?.contains(target)) && this.isNear(GAP + 4)) {
+      if (!this.word && !this.reaching) this.reaching = window.setTimeout(() => this.settle(), REACHES_MS);
+      return;
+    }
     const on = target instanceof Element && this.within.contains(target) ? target.closest<HTMLElement>('[data-tip]') : null;
     // The mouse on its way over the world doesn't end a short look.
     if (on ? on !== this.on || this.card.classList.contains('fades') : !this.timer) this.show(on);
@@ -149,10 +189,32 @@ export class Tip {
     if (now?.dataset.tip) { this.on = now; this.fill(); } else this.show(null);
   }
   private show(on: HTMLElement | null) {
-    clearTimeout(this.timer); this.timer = 0;
+    clearTimeout(this.timer); this.timer = 0; clearTimeout(this.reaching); this.reaching = 0;
     this.card.classList.remove('fades');
-    this.on = on; this.tapped = false; this.panel = on?.closest('[id]') ?? null;
+    this.on = on; this.tapped = false; this.tappedWord = null; this.word = null; this.panel = on?.closest('[id]') ?? null;
     this.fill();
+  }
+  /** On the patchwork every tooltip has the same place, over the gains beside the board, so that nothing ever lies on the board itself. Returns whether this is there. */
+  private docks(on: HTMLElement): boolean {
+    const { card } = this, page = coarse() ? null : on.closest('.patchwork'), gains = page?.querySelector('.sum'), board = page?.querySelector('.field')?.getBoundingClientRect();
+    card.classList.remove('tight'); card.style.width = card.style.maxWidth = '';
+    if (!page || !gains || !board) return false;
+    const place = gains.getBoundingClientRect(), inGains = gains.contains(on);
+    const wide = Math.min(place.width, 440), beside = place.left >= board.right - 1;
+    card.style.width = card.style.maxWidth = `${wide}px`; card.style.left = `${place.left}px`;
+    // All the explained words are long. They get a card of their own at the other side of the board, over the list.
+    const words = card.querySelector<HTMLElement>('dl.words'), free = Math.min(400, board.left - GAP - 8);
+    if (words && beside && (explains() || this.tapped) && free >= 120) { words.classList.add('beside'); Object.assign(words.style, { left: `${board.left - GAP - free}px`, width: `${free}px`, top: `${place.top}px` }); }
+    // Below the board it can't move up, and what it is about in the gains stays free.
+    const at = on.getBoundingClientRect(), first = beside ? 8 : Math.max(8, board.bottom + 4), room = innerHeight - 8 - first;
+    if (card.offsetHeight > room) card.classList.add('tight');
+    const text = card.querySelector<HTMLElement>('.tip-text');
+    if (text && card.offsetHeight > room) shrink(text, () => card.offsetHeight <= room);
+    const tall = card.offsetHeight, most = innerHeight - 8 - tall;
+    const top = !inGains ? place.top : at.bottom + GAP + tall <= innerHeight - 8 || at.top - GAP - tall < first ? at.bottom + GAP : at.top - GAP - tall;
+    card.style.top = `${Math.max(first, Math.min(top, most))}px`;
+    if (words?.classList.contains('beside')) { const fits = () => words.offsetHeight <= innerHeight - 16; if (!fits()) words.classList.add('tight'); if (!fits()) shrink(words, fits, 'fontSize'); words.style.top = `${Math.max(8, Math.min(place.top, innerHeight - 8 - words.offsetHeight))}px`; }
+    return true;
   }
   private fill() {
     const { on } = this, item = on?.dataset.tip;
@@ -160,17 +222,20 @@ export class Tip {
     if (this.card.hidden || !on) return;
     this.card.classList.toggle('small', on.closest('#hotbar, #worn') !== null);
     const text = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? `${tipText(item as ItemId)}${nowText(item as ItemId)}`;
-    this.card.innerHTML = item!.startsWith('word-') ? text : withWords(text, this.tapped);
+    this.card.innerHTML = item!.startsWith('word-') ? text : withWords(text, this.tapped || (this.word ?? false), this.tappedWord);
+    // Not in a short look, where a word would catch a blow.
+    this.card.classList.toggle('points', !this.timer && !coarse() && this.card.querySelector('u[data-tip]') !== null);
     // What only holds for this one, such as how many of a patch are free.
     if (on.dataset.note) this.card.querySelector('.tip-text')?.insertAdjacentHTML('beforeend', `<p class="only">${on.dataset.note}</p>`);
     // Not in a short look that a key brought up, where a blow could land on it.
     const deed = this.timer && !coarse() && !this.pointed() ? null : this.deedOf(on);
     if (deed) this.card.insertAdjacentHTML('beforeend', `<button type="button" class="tip-do" tabindex="-1">${POUCH}<span>${deed.text}</span><kbd>${deed.key}</kbd></button>`);
+    if (this.docks(on)) return;
     const at = on.getBoundingClientRect(), { offsetWidth: wide, offsetHeight: tall } = this.card, keep = (value: number, most: number) => Math.max(8, Math.min(value, most - 8));
     // Beside it. Above it in the bar, where it would cover the other slots, where the screen is narrow, so that a finger doesn't cover it, and above something long.
-    // On the patchwork it goes to the left of the whole cloth, or as far as the screen goes: the area of a patch lights up around it, and what it changes at the right.
-    const cloth = coarse() ? null : on.closest('.cloths');
-    if (cloth && innerWidth > 3 * wide) { this.card.style.left = `${Math.max(8, cloth.getBoundingClientRect().left - GAP - wide)}px`; this.card.style.top = `${keep(at.top, innerHeight - tall)}px`; return; }
+    // On the pages for trying things it goes beside the whole side, so that the other pictures there stay free.
+    const side = coarse() ? null : on.closest('.feel-side')?.getBoundingClientRect();
+    if (side) { this.card.style.left = `${side.left - GAP - wide > 8 ? side.left - GAP - wide : keep(side.right + GAP, innerWidth - wide)}px`; this.card.style.top = `${keep(at.top, innerHeight - tall)}px`; return; }
     const left = at.left - GAP - wide > 8, right = at.right + GAP + wide < innerWidth - 8, beside = !coarse() && !on.closest('#hotbar, #worn') && at.width < WIDE && (right || left);
     this.card.style.left = `${beside ? (right ? at.right + GAP : at.left - GAP - wide) : keep(at.left + at.width / 2 - wide / 2, innerWidth - wide)}px`;
     this.card.style.top = `${beside ? keep(at.top, innerHeight - tall) : at.top - GAP - tall > 8 ? at.top - GAP - tall : keep(at.bottom + GAP, innerHeight - tall)}px`;

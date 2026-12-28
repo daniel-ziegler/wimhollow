@@ -4,6 +4,7 @@ import type { Adventure } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
 import type { Items } from '../items';
 import { farFrom, type Thing } from '../things';
+import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { planterWord, takeBack } from './farming';
@@ -17,13 +18,19 @@ export const removeWord = (thing: Thing): string | null => { const { kind } = th
 const givesBack = ({ kind, state }: Thing): Items =>
   kind === 'workbench' || kind === 'lantern' || kind === 'storage_chest' || kind === 'cooking_fire' || kind === 'chopping_table' ? { [kind]: 1 } : kind === 'canoe' ? { canoe: 1 } : { gem_seed: 1, ...(Number(state.stage) >= READY && { glow_gem: HARVEST.gems }) };
 
+function pack(adventure: Adventure, player: Player, thing: Thing) {
+  adventure.remove(thing);
+  adventure.give(player, givesBack(thing));
+}
+
 export const placing: Feature = {
+  // E has nothing else to do at a lantern, so it takes one along, without holding Q.
+  use: { lantern: (adventure, player, lantern) => pack(adventure, player, lantern) },
   /** { remove } takes back the plant or workbench with that number. */
   ask(adventure: Adventure, player, { remove }) {
     const thing = typeof remove === 'number' ? adventure.things.get(remove) : undefined;
     if (!thing || removeWord(thing) === null || isDown(adventure, player) || farFrom(thing, player) > USE_REACH + USE_SLACK) return;
     if (thing.kind === 'planter') { takeBack(adventure, player, thing); return; }
-    adventure.remove(thing);
-    adventure.give(player, givesBack(thing));
+    pack(adventure, player, thing);
   },
 };

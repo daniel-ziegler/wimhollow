@@ -2,9 +2,9 @@
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
-import { FOUND_MS, FRESH, type Packed } from '../src/rules/features/bag';
+import { FOUND_MS, FRESH, MADE_MS, type Packed } from '../src/rules/features/bag';
 import { needsFor } from '../src/rules/features/crafting';
-import { SPACES, spacesUsed, listItems, RECIPES, recipesOf, type ItemId } from '../src/rules/items';
+import { givesFor, SPACES, spacesUsed, listItems, RECIPES, recipesOf, type ItemId } from '../src/rules/items';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { arrivalOn } from '../src/rules/waterfall';
@@ -107,10 +107,13 @@ describe('crafting', () => {
     expect(packed().fresh).toBe('stone');
     ada.say({ t: 'ask', feature: 'bag', ask: { hand: null, at: null } }); room.step();
     expect([packed().fresh, packed().bar.filter(item => item === 'stone').length, ada.bag().stone]).toEqual([null, 2, 30]);
-    // What they crafted stays there, and neither gear nor a tool takes its place.
+    // What they crafted stays there for longer, and neither gear nor a tool takes its place.
     for (const learn of ['planter', 'axe_stone', 'builders_wand', 'thorn_sword'] as const) { ada.tool({ learn }); ada.give(needsFor(learn, 1)); }
     ada.walkToBench(); ada.craft('planter', 1); ada.craft('axe_stone', 1); ada.craft('builders_wand', 1); ada.craft('thorn_sword', 1); wait(FOUND_MS + 1);
     expect([packed().fresh, ada.bag().axe_stone, ada.bag().builders_wand, ada.bag().thorn_sword, packed().bar.some(item => item === 'axe_stone' || item === 'builders_wand' || item === 'thorn_sword')]).toEqual(['planter', 1, 1, 1, false]);
+    // Then it goes to the bar too, even out of their hand.
+    ada.say({ t: 'ask', feature: 'bag', ask: { hand: 'planter', at: FRESH } }); wait(MADE_MS);
+    expect([packed().fresh, packed().bar.includes('planter'), ada.bag().planter]).toEqual([null, true, 1]);
   });
   // Those of the world with gear are only known there. It takes a while to make, so one is there for all of them.
   it.each(['prototype', 'gear'] as const)('makes three of anything at once, and leaves what is over (%s)', name => {
@@ -124,7 +127,7 @@ describe('crafting', () => {
       expect(count, recipe).toBeDefined();
       ada.give(needsFor(recipe, count)); ada.give({ spark: 1 });
       ada.craft(recipe, count);
-      expect(ada.bag()).toEqual({ spark: 1, [RECIPES[recipe].makes]: count });
+      expect(ada.bag()).toEqual({ spark: 1, [RECIPES[recipe].makes]: count * givesFor(recipe) });
       expect(ada.news().at(-1)).toEqual({ made: recipe, count });
     }
   });
@@ -146,7 +149,7 @@ describe('crafting', () => {
     const ada = join('Ada'), all = needsFor('thorn_sword', 2);
     ada.walkToBench(); ada.tool({ learn: 'thorn_sword' }); ada.give(all);
     for (const count of [0, -1, 1.5, '1', null, undefined, 1e300]) ada.craft('thorn_sword', count);
-    for (const make of ['toString', 'branch', 7, null]) ada.craft(make, 1);
+    for (const make of ['toString', 'glow_gem', 7, null]) ada.craft(make, 1);
     expect([ada.bag(), ada.news()]).toEqual([all, []]);
   });
 });

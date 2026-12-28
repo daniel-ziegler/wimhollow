@@ -87,8 +87,6 @@
 :is(#bag, #bench) nav [aria-pressed="true"] { width: calc(150 * var(--p)); background: var(--button-top); color: var(--ink); }
 :is(#bag, #bench) section { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 :is(#bag, #bench) h2 { font: 600 max(46 * var(--p), 1.35rem)/1.1 Fredoka, sans-serif; }
-#bag .spaces { margin-left: .7em; font: 800 max(24 * var(--p), .85rem)/1 Nunito, sans-serif; color: var(--t3); white-space: nowrap; }
-#bag .spaces.full { color: var(--gold2); }
 :is(#bag, #bench) .hint { position: absolute; right: calc(48 * var(--p)); top: calc(36 * var(--p)); font-size: max(24 * var(--p), .85rem); color: var(--t3); text-align: right; }
 :is(#bag, #bench) .pockets { --p: var(--pocket); flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; display: grid; grid-template-columns: repeat(auto-fill, calc(184 * var(--p))); align-content: start; gap: calc(18 * var(--p)); padding: calc(18 * var(--p)) calc(20 * var(--p)) calc(24 * var(--p)) calc(8 * var(--p)); margin-left: calc(-8 * var(--p)); }
 :is(#bag, #bench) .pocket { height: calc(184 * var(--p)); border-radius: calc(26 * var(--p)) calc(26 * var(--p)) calc(46 * var(--p)) calc(46 * var(--p)); background: var(--t1); box-shadow: inset 0 calc(15 * var(--p)) 0 var(--t2), inset 0 calc(18 * var(--p)) 0 var(--ink); cursor: grab; }
@@ -188,6 +186,8 @@
 /* The one over the boots reaches to the left, away from the bar. */
 #hud .dash-call { --at: 72%; pointer-events: none; }
 #hud .energy-call { --at: 82%; }
+/* In a narrow window the bar begins at the edge, so the sign needs room to its left. */
+@media (max-width: 64rem) { #hud .energy-call { --at: 50%; } }
 /* Fingers use the round button of the pendant, so there the sign stands beside that. */
 .by-touch .energy-call { display: none !important; }
 #hud.by-touch #pendant:not([data-call=""])[data-call]::before { content: attr(data-call); position: absolute; right: calc(100% + .7rem); top: 50%; translate: 0 -50%; padding: .45rem .95rem; border: 3px solid var(--ink); border-radius: 1.2rem; background: var(--button-top); color: var(--ink); font: 600 1.05rem/1.2 Fredoka, sans-serif; white-space: nowrap; box-shadow: 0 .3rem 0 rgb(29 24 48 / .42); animation: bag-call 1.1s ease-in-out infinite alternate; }
@@ -252,6 +252,7 @@ body.at-garden :is(#hotbar, #worn, #satchel, #tracks) { opacity: 0; pointer-even
 #bag .wearing h3 { margin: calc(14 * var(--p)) 0 0; font: 600 max(34 * var(--p), 1.15rem)/1.1 Fredoka, sans-serif; }
 #bag .wearing p { display: flex; align-items: center; gap: .35em; margin: calc(6 * var(--p)) 0 calc(12 * var(--p)); min-height: 1.5em; font-size: max(24 * var(--p), .9rem); }
 #bag .wearing .heart { width: 1.35em; }
+#bag .wearing h3 + button { margin-top: calc(14 * var(--p)); }
 #bag .wearing button { min-height: max(62 * var(--p), 2.75rem); width: 100%; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--button); color: var(--ink); font: 600 max(28 * var(--p), 1.05rem)/1 Fredoka, sans-serif; }
 #bag .wearing button:hover:not(:disabled) { background: var(--button-top); }
 #bag .wearing button:disabled { opacity: 1; background: var(--tan1); cursor: default; }

@@ -23,6 +23,21 @@ All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, 
 - `--who "Today,Key poses"` takes only those rows.
 - `--do steps.mjs` films anything else: that file has `export default async ({ page, tick, strip, named, out }) => { ... }`. `await tick(100)` lets a tenth of a second pass, and `await strip(path, [{ title, box: { x, y, w, h } }], [0, 50, 100])` takes the pictures.
 
+## Does it jitter?
+
+**Run this after every change to how something moves:** `npm run build && npm run shakes -- --weapons willow_bow,moonsliver`. Without `--weapons` it plays all of them in about a minute and a half. It holds the button, clicks slowly, uses the right click, walks back and forth, turns, dashes and swings while walking, and writes down where the body, head, hands, feet, scarf and weapon are in every picture.
+
+- **"jumps"**: a part went much further in one picture than in those around it. Something was switched and not carried over: an angle that took the other way around, a direction that flipped, an easing that starts at full speed.
+- **"shakes"**: it went back and forth within a few pictures.
+- The numbers are in the figure's own units, which is 42 tall, and the time is counted from the start of that act. Under 3 nobody sees it. The short stop of a heavy weapon as it hits shows up as a jump and is meant.
+- `--acts "swings,walking"` plays only those, and `--again` reads the last recordings again. They are in `/tmp/shakes/`, one list of places for each picture.
+
+- **Dashes and swings:** `dash into swings` and `dash into right click` go from one into the other, also away from the mouse, and `all around` swings in all eight directions. Between the two, `gait.ts` lets the body lean only as far as the further one asks for (`leans`). Never add the two up.
+- **Turning around for a blow** is in `pivot.ts`: from the click on, also while a dash still carries them the other way, head first, and the same way around as the blow goes. The blow itself is never later for it. `?test=feel&pivot=today` is the way from before.
+- **"IN THE GROUND"**: how long and how deep something held or worn was below the grass. In `resting`, `walking` and `turning` that should be nothing, apart from the blow that `resting` begins with. `clears` in `people.ts` tips everything up just as far as it needs, except in a blow (`strikes` in the pose) and except a bow in the hand, so a new weapon needs nothing of its own. If one is tipped a lot, give it a better place in `wornAt` or `HELD`.
+
+What caused it before, so that it doesn't come back: something eased with `x += (to - x) * share`, which starts at full speed (`turning` in `game.ts` speeds up first), an angle worked out from a direction that passes through 0, a part that hangs on another but was moved as if that one stood still (the scarf, `cloth.ts`), and a turn that picks its shorter side anew in every picture (`turnedOn` in `people.ts`).
+
 ## Swings that whip
 
 `view/moves/whip.ts` moves everyone in the game, for the weapons in `WHIPPED`. `/?test=feel&whip=off` shows the swings from before. It takes a weapon's own cuts from `combat.ts` and changes three things:
@@ -30,6 +45,8 @@ All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, 
 - **Whippy:** hips, chest, arm and blade set off one after the other (`LEADS`), and the hand goes ahead of the blade (`LOOP.drag`). The slider "Whip of the new swings" moves all of it.
 - **Connected:** every part leaves a strike as fast as it came, and goes to where the next strike begins in one curve. The blade turns around in a loop.
 - **Snappy:** the strike itself is the cut from `combat.ts`, at the same times, so hits land as before.
+
+**How quick a cut is:** `SNAPS` in `view/features/combat.ts` makes the cut of a blow shorter without changing when it lands or when the next begins, so attack speed and damage stay. The windup and the recovery get the time. Measure `BLADE_WAYS` again after changing it.
 
 `npm run paths -- --weapons moonsliver,frostfang` draws the way of the tip through the whole combo, before and after, into `/tmp/paths/paths.png`: slow is blue and fast is red, and the red ring is the hit. Below are the speed of the tip (red), the body (green), the arm (blue) and the blade (black). A good strike is one clean arc with one peak. A corner between two strikes is a kink, unless it is dark blue and tiny.
 

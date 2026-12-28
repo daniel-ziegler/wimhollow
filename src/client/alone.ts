@@ -1,6 +1,8 @@
 // A world that runs in this page only: no server, no family code, nothing saved but your look. For trying things quickly.
-import { query, TEST, TRY } from './address';
+import { query, STAGE, TEST, TRY } from './address';
+import { BEGINS } from './intro';
 import { drainPlayer } from '../rules/features/combat';
+import { finish as finishWartlock } from '../rules/features/ending';
 import { Adventure, NEW_ADVENTURE, type SavedAdventure } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
 import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
@@ -28,18 +30,22 @@ import { layOut } from '../rules/features/uses-try';
 import { tryHouse, tryWalls } from '../rules/features/house-try';
 import { tryNight } from '../rules/features/night-try';
 import { tryRaid } from '../rules/features/raid-try';
+import { beginsWithFall, beginStage, FIRST_STAGE, isStage } from '../rules/features/stages';
 import { Situation } from '../rules/features/situation';
+import { giveMoonPiece } from '../rules/features/market';
+import { DOOR, fromMarket } from '../rules/market';
 import { traderSpot } from '../rules/features/trader';
 import { besideRiver } from '../rules/features/canoe';
 import { openTrail } from '../rules/features/guide';
 import { stepsOf } from '../rules/features/guide-steps';
-import { isLook } from '../rules/features/look';
+import { CHOICES, isLook, type Picks } from '../rules/features/look';
+import { nameKey } from '../rules/protocol';
 import { isLone } from '../rules/lone-worlds';
 import { ADVENTURES, WORLDS, type WorldName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { askedOf, beLevel, fightBetween, isWay, keepTryingBetween, layWay, prepareBetween } from '../rules/features/between-try';
-import { endToad, toadOf, wakeToad } from '../rules/features/toad';
+import { endToad, hitToad, nearlyBeaten, toadOf, wakeToad } from '../rules/features/toad';
 import { World, type Player } from '../rules/world';
 import { Helpers } from './helpers';
 import { usual } from './pace';
@@ -59,7 +65,16 @@ const YARD = TRY.includes('show=craft');
 const CANOE = TRY.includes('show=canoe');
 /** There the rules have the same time of day as the picture, or no monsters would come. */
 const NIGHT = TRY.includes('show=night');
+/** Which stage of the game it begins at, for ?stages. null: the game as it is. */
+const FROM = isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
+/** How long the Wartlock is seen standing before the last blow, in milliseconds and at least so many pictures. */
+const SEEN_FOR = 900, SEEN_PICTURES = 15;
 type Notes = SavedAdventure['notes'];
+/** Whoever has never picked a look goes straight in with the first one of each, unless this is about the beginning. It isn't kept, so the real game still asks. */
+export const PLAIN = Object.fromEntries(Object.keys(CHOICES).map(choice => [choice, 0])) as Picks;
+const asNote = (picks: Picks): Notes => [[`look:${nameKey('You')}`, picks]];
+/** What someone wears in the world they share is what they have when they try something in this browser. */
+export const keepOwnLook = (picks: Picks) => keepLook(asNote(picks));
 function keptLook(): Notes { try { const kept = localStorage.getItem(LOOK); return kept && !__TRY__ ? JSON.parse(kept) as Notes : []; } catch { return []; } }
 function keepLook(notes: Notes | null) {
   if (TRY) return;
@@ -76,6 +91,8 @@ export class Alone {
   /** Endless waves, while they last. */
   private endless: Endless | null = null;
   private last = performance.now();
+  /** While a stage is made ready, how far the rules are behind the clock, in milliseconds. */
+  private behind = 0;
 
   /** map: the land, which the page has already made. Making it takes long, and nobody changes it: what people fell and clear is kept elsewhere. */
   constructor(private readonly name: WorldName, private readonly map: WorldMap, private readonly tell: (message: ServerMessage) => void, at?: { x: number; z: number }) {
@@ -99,8 +116,9 @@ export class Alone {
     if (TRY.includes('show=chopping')) at ??= { x: 125.6, z: 126.9 };
     const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
-    this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: keptLook() }, {
-      now: () => (NIGHT ? clock() : Date.now()), moment, random: Math.random, ...(__TRY__ && { think: thinkHere() }), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { if (isLook(key)) keepLook([[key, value]]); } },
+    const kept = keptLook();
+    this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: !TRY && !BEGINS && !kept.length ? asNote(PLAIN) : kept }, {
+      now: () => (NIGHT ? clock() : Date.now() - this.behind), moment, random: Math.random, ...(__TRY__ && { think: thinkHere() }), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { if (isLook(key)) keepLook([[key, value]]); } },
       // Copied, as a connection would, so that the page can't share memory with the rules.
       failed: (what, error) => console.error(`Error in ${what}`, error),
       cleared: chunks => { if (arrived) tell({ t: 'cleared', chunks: structuredClone(chunks) }); },
@@ -115,18 +133,28 @@ export class Alone {
     if (FEEL && this.adventure) prepareFeel(this.adventure, this.you);
     if (OFFHANDS && this.adventure) prepareOffhands(this.adventure, this.you);
     if (BETWEEN && this.adventure) prepareBetween(this.adventure, this.you);
+    if (FROM && this.adventure) {
+      const { adventure } = this;
+      this.behind = 3000;
+      beginStage(adventure, this.you, FROM, ms => { for (let t = 0; t < ms; t += STEP_MS) { this.behind = Math.max(0, this.behind - STEP_MS); this.world.step(STEP_MS); adventure.step(); } });
+      if (at) adventure.moveTo(this.you, at.x, at.z);
+      this.behind = 0;
+    }
     const { id, look, x, z, facing } = this.you;
     tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [...this.world.land.felled], cleared: structuredClone([...this.world.land.cleared.values()]) },
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });
     arrived = true;
     const from = stepsOf(extra?.intro === true).find(step => TRY.includes(`show=trail-${step}`));
     if (this.adventure && from) { openTrail(this.adventure, from); this.adventure.give(this.you, from === 'sword' ? { glow_gem: 3, branch: 2, thistle_tuft: 1 } : {}); }
-    if (this.adventure && TRY.includes('show=opened')) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); }
+    if (this.adventure && TRY.includes('show=acorn')) { this.adventure.give(this.you, { golden_acorn: 2, rose_truffle: 2 }); }
+    if (this.adventure && TRY.includes('show=opened')) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); if (TRY.includes('show=opened-lit')) finishWartlock(this.adventure, this.you); }
     if (this.adventure && CANOE) { openTrail(this.adventure); this.adventure.learn('canoe'); this.adventure.give(this.you, { canoe: 1, thorn_sword: 1, leather_boots: 1 }); }
     if (this.adventure && TRY.includes('show=trader')) { openTrail(this.adventure); this.adventure.give(this.you, { leather_boots: 1, glow_gem: 9, glowcap: 6, reed: 9, branch: 24 }); const { x, z } = traderSpot(this.map) ?? this.you; this.adventure.moveTo(this.you, x + 1.7, z - 1.1); }
+    if (this.adventure && TRY.includes('show=market')) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); const inside = TRY.includes('show=market-in'), { x, z } = inside ? fromMarket(8, 48) : fromMarket(DOOR.r, DOOR.u + 3); this.adventure.moveTo(this.you, x, z); giveMoonPiece(this.adventure, this.you); if (inside) for (const door of this.adventure.thingsOf('moon_door')) this.adventure.change(door, { open: true }); }
     if (this.adventure && TRY.includes('show=chopping')) openTrail(this.adventure);
     this.adventure?.joined(this.you);
     if (this.situation) this.beginSituation(this.situation);
+    if (FROM && beginsWithFall(FROM) && this.adventure) this.beginFall(this.adventure);
     if (this.adventure && TRY.includes('show=hog')) bringHog(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=revive')) { const { adventure } = this; const wait = window.setInterval(() => { if (document.getElementById('loading')) return; clearInterval(wait); window.setTimeout(() => drainPlayer(adventure, this.you, 1000), 3000); }, 100); }
     if (this.adventure && TRY.includes('show=shrine')) {
@@ -151,7 +179,7 @@ export class Alone {
     if (this.adventure && TRY.includes('show=chopping')) tryChopping(this.adventure, this.you, (['uncommon', 'rare', 'superb', 'epic'] as const).find(r => TRY.includes(`show=chopping-${r}`)) ?? null, TRY.includes('show=chopping-'));
     if (this.adventure && TRY.includes('show=sparkles')) {
       giveGoals(this.adventure, this.you);
-      this.adventure.learn('thorn_sword');
+      this.adventure.learnAll('thorn_sword');
       this.adventure.add('workbench', this.you.x + 1.5, this.you.z - 3);
     }
     if (this.adventure && TRY.includes('show=hints')) tryHints(this.adventure, this.you, 'glen');
@@ -162,6 +190,21 @@ export class Alone {
     if (BOSS) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, golden_thimble: 1, sky_bell: 1 });
     if (MOUNTAIN) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1 });
     if (TRY.includes('show=worn')) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, builders_wand: 1, branch: 12, gem_seed: 3 });
+  }
+
+  /** The Wartlock stands there stunned until the loading screen is gone and one has seen it. Then the last blow lands. */
+  private beginFall(adventure: Adventure) {
+    let seen: number | null = null, pictures = 0;
+    // On a slow device the first pictures take a while, and nobody should miss the fall.
+    const count = () => { if (++pictures < SEEN_PICTURES) requestAnimationFrame(count); };
+    const wait = window.setInterval(() => {
+      if (this.adventure !== adventure || !nearlyBeaten(adventure, this.you)) { clearInterval(wait); return; }
+      if (document.querySelector('#loading:not(.gone)')) return;
+      if (seen === null) { seen = performance.now(); requestAnimationFrame(count); }
+      if (performance.now() - seen < SEEN_FOR || pictures < SEEN_PICTURES) return;
+      clearInterval(wait);
+      hitToad(adventure, this.you, 1000, 0);
+    }, 50);
   }
 
   /** Once the loading screen is gone, so that nobody is hit before they see anything. */

@@ -2,6 +2,22 @@
 
 Read this before you hand anything to a person to try. A test link opens the game already in the situation: it holds the item, faces the enemy, stands beside the place. It asks for no name, code or look, saves nothing, and runs in that browser alone, so it never reaches a world that anyone plays in.
 
+**One address, always logged in, and it shows the lab.** `/?test=…` at the prototype's address shows the newest build of the **lab**, the branch named in `src/rules/lab.ts`, with things that aren't in the normal game yet. Only the page comes from there (`src/server/lab.ts`). Comments, answers and the login stay the prototype's, and since a test page runs in the browser alone, no shared world meets the lab. A push to that branch is there about a minute later, without a merge. If the lab doesn't answer, the prototype's own page opens (the header `X-Lab` says why). So:
+
+- What you merge into `prototype` shows on the test pages once the lab branch has it too.
+- Test links at the lab branch's own address lead here by themselves (`client/old-link.ts`), unless a comment still waits there or `&own` is in the address.
+- `&own` behind a test link shows the prototype's own version, to check a merge. `npm run look --commit` adds it by itself.
+- `npm run notes -- --answer … --state ready` waits for the lab. With `--game` it waits for the normal game.
+- When another branch becomes the lab, change `LAB` in `src/rules/lab.ts` in one merge, once Cloudflare has built that branch.
+- The page asks for the family code at once when the login is missing (`client/ui/log-in.ts`). Each visit renews it.
+
+**Nobody goes through Wim's call or "Choose your look" to try something else.** Becca asked for this. `/?test=…`, `/?stage=…`, `/?stages`, anything with `alone`, and every address of a branch's test copy go straight into the game, by day, with the look last picked in that browser or a plain one (`BEGINS` in `client/intro.ts`). So never send someone to the plain shared address to try a change. Give the link that is closest to it:
+
+- one weapon, enemy, item or puzzle: `/?test=…`, below;
+- a part of the real game, with what people have by then: `/?stage=trader`, also with `&at=x,z` (`stages.md`);
+- a place: `/?alone&at=x,z`, with `&show=…` for a scene and `&time=night` for a time of day. The first trail is still at its beginning there, so prefer a stage when that matters;
+- the beginning itself: `/?alone&wake` or `/?stage=waking`. Only these two show it to one person alone.
+
 Put it behind the address of the prototype, or of your branch's test copy:
 
 - **Any mix of material and element** is under "Mix anything" on `/?test=feel`, and `&mix=wood,frost` behind that opens it with one. `makings.md` says how the parts work.
@@ -13,6 +29,7 @@ What can be asked for, also together. Names are the ids in the code, `*5` is how
 | In the address | What it does |
 | --- | --- |
 | `wear=moonsliver,silver_knives,leather_boots,fire_pendant,buckle` | Puts these on: a main hand, an off-hand, boots, a pendant and one patch. Without a main hand it is the Wooden Sword |
+| `first` | The very first visit to the Patchwork: only the two white pockets, nothing on them yet. With `wear` and `bag=ladybird` it is what a new player sees (`/?test=first-patch`) |
 | `bag=branch*10,gem_seed*3` | Has these in the bag |
 | `foes=imp*5,cub` | These come at once, up the screen from you, and again 2.5 seconds after the last one fell or you did. The ids are in `rules/features/kinds/index.ts`. `foes=wartlock`, `seamantis` or `bellwether` calls that giant |
 | `still` | The enemies only stand there, never hit back and never fall |
@@ -57,7 +74,7 @@ Whatever the game doesn't know, it says on the screen. Open your link once befor
 **Everything about gathering and crafting is tried on `/?test=craft`:** trees, rocks, what lies around, crops, tools, recipes, the workbench, the chest, the cooking fire and the chopping table. What the line at the top offers is `FRESH_CRAFT` in `client/fresh-craft.ts`, and it works like the list for combat: a name, what to do, what is in the bag, and maybe which recipes people know. `/?test=<its id>` opens the page with that line chosen. In the address, `bag=` is what you have, `stage=0` to `3` the recipes you know, `speed=10` how fast things grow, `find=rare` what falls out of everything, and `recipe=moonsliver` the recipe whose materials are listed. The ids of both lists are links of one kind, so an id may stand in only one of the two, or the later one takes the link.
 - **What stands there** is laid by `rules/features/yard-try.ts`, on the land `rules/craft-yard.ts` (the meadow with trees and a pond). A new ore, crop, wild crop or item that comes back stands there by itself, and a new recipe or material is in the panels by itself.
 - **A new station** needs a line in `STATIONS` there. If it changes with time in a field `until`, add its kind to `GROWS`, so that "Everything grows back now" and the speeds work for it too.
-- **A new section** in a panel is one call of `section` in `client/ui/features/craft-try.ts`. What it asks of the rules goes through `askYard`.
+- **A new part of a panel** goes into one of the five groups at the right (Recipes, Cooking, Tools, Materials, Equipment), in `client/ui/features/craft-try.ts`. What it asks of the rules goes through `askYard`.
 - **Sliders** for the numbers of the rules are in `client/ui/features/craft-knobs.ts`, one line for each group.
 
 **`/?test&show=numbers&foes=imp*4&still&space=1.5` is for the look of the damage numbers** (`client/ui/features/damage.ts`): the game's own look, whose size, motion, colors and strong hits can be changed, or all looks side by side, one over each enemy. "Copy this look" makes the link, with `&numbers=` in it.
@@ -76,6 +93,8 @@ Give the link as soon as it runs, and go on checking meanwhile. On the task boar
 
 `?test=feel` and `?test=craft` share one list (`client/ui/to-try.ts`), the newest first. What is being tried stands on top until it is answered, and nothing else moves. Any later page of this kind uses the same one.
 
+**Whatever is only for trying stands outside the game's own windows,** in the panels at the sides or the bar at the top, never in the bag, the Patchwork or another window of the game. Otherwise whoever tests can't tell what players will get, and comments on things that aren't in the game.
+
 **Everything on these pages has one place, and nothing lies over anything at any window size** (`client/ui/newer.css`). The bar at the top is the only one: the thing being tried, its answers, "Load the latest" and how many are left. The list takes the place of the left side while it is open. Sections go into the sides (`sides.ts`), and what belongs to the fight goes into the strip at the bottom. Don't add a floating box or a second button for something that is there already. H hides all of it.
 
 - **Merge early, then go on testing.** Add your entry to `FRESH` or `FRESH_CRAFT` with `tests: 'running'`, which shows as "Early, still being tested". Take it to `'done'` with a later merge.
@@ -87,4 +106,6 @@ Give the link as soon as it runs, and go on checking meanwhile. On the task boar
 - **`by`** is for work by somebody else than the merge says. Tobias's name is left out, because nearly everything there is made with them.
 - **Feedback given elsewhere**, such as in a chat: `npm run notes -- --said <id> "Feels good"` marks it at once, without a merge (`docs/notes.md`).
 
-**The menus of `/?test=feel` stay small.** The right side has six groups, one open at a time (`ONE` in `ui/sides.ts`): Gear, Elements, Patches, Enemies, Enemy settings, Mix anything. Put new buttons into one of these and not into a section of their own. What is rarely needed goes into a folded line (`more()` in `feel-try.ts`). A switch between new and before goes away once it is decided. A line in `fresh.ts` that says “under Elements” opens that group by itself.
+**What the two pages have in common is made once,** so that a change reaches both: rows, buttons, pictures of items with the game's tooltip, folded lines and the guard against a slider that froze the page are in `ui/features/try-parts.ts`, the sides and their groups in `ui/sides.ts`. Don't write a copy of any of these into one page.
+
+**The menus of both pages stay small.** The right side has groups, one open at a time (`HOME` in `ui/sides.ts`). For combat these are Gear, Elements, Patches, Enemies, Enemy settings and Mix anything. Put new buttons into one of these and not into a section of their own. What is rarely needed goes into a folded line (`more()` in `try-parts.ts`). A switch between new and before goes away once it is decided. A line in `fresh.ts` or `fresh-craft.ts` that says “under Elements” or “under Cooking” opens the group of that name by itself.

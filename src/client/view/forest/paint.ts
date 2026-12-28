@@ -16,7 +16,7 @@ import { STYLE } from './style';
 import { noHoles } from '../backdrop';
 import { BEND_UNIT, type Tread } from './tread';
 import { HILL, HIGH_GLSL, SLOPE } from '../waterfall/bank';
-import { OPEN_SEA, ROCK_FRAGMENT, ROCK_VERTEX, SAND, SEA_FRAGMENT, SEA_VERTEX } from '../coast/paint';
+import { FOAM, MOUTH, OPEN_SEA, RUNS, ROCK_FRAGMENT, ROCK_VERTEX, SAND, SEA_FRAGMENT, SEA_VERTEX } from '../coast/paint';
 
 const vec = (color: number) => new THREE.Color(color);
 const cellOf = (name: Stamp) => { const i = STAMPS.indexOf(name); return new THREE.Vector2(i % ACROSS, Math.floor(i / ACROSS)); };
@@ -81,6 +81,9 @@ vec3 softly(vec3 c, float leafy) { float much = max(leafy, petals);
 
 /** Roots go on under the ground. Where it covers them, it takes their mark away again. */
 const UNMARKED = { ...marks(TREE), stencilRef: 0 };
+
+/** Longer than any edge of a triangle in the heart of a treetop, in tiles of a tree of size 1. */
+const HEART = 0.6;
 
 /** place says where the Mushroom Hollow is, and where the path of stones runs, each from 0 to 1, and how far the dirt paths are. It covers the same ground as the map. */
 export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread, mapBox: THREE.Vector4, tints: THREE.Texture, axes: { right: THREE.Vector3; up: THREE.Vector3; away: THREE.Vector3 }, /** The only drawings of plants that this land needs. */ only?: ReadonlySet<Stamp>) {
@@ -150,13 +153,13 @@ ${PLOT}
       // vFlow: how far the water has come, how far it is from the middle, how far outside in a bend, and how much it runs. vRock: how close to the foam of a stone, how sheltered behind it, and how far it is pushed aside.
       in vec4 vFlow; in vec3 vRock;
 #endif
-${OPEN_SEA}
+${OPEN_SEA}${MOUTH}
       vec3 water(vec2 p, float w) { int k = hollow(p) > .5 ? 5 : 0;
         vec2 v = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); v += vec2(sin(v.y*2.6 + uTime*.9), sin(v.x*1.7 + uTime*.7)*.35)*.07;
         float rough = ns(v*vec2(.5, 1.5) + vec2(uTime*.05, 0.)), d = clamp(-w/2.6, 0., 1.) + (rough - .5)*.14 + (ns(p*.55 + 7.) - .5)*.04;
 #ifdef RIVER
         // Everything in it moves down the river at one speed, and spreads around stones. Its banks stand still.
-        float run = vFlow.x - uTime*3.4, aside = vFlow.y - vRock.z + (ns(vec2(run*.16, 3.)) - .5)*.7;
+        float run = vFlow.x - uTime*${RUNS}, aside = vFlow.y - vRock.z + (ns(vec2(run*.16, 3.)) - .5)*.7;
         rough = mix(rough, ns(vec2(run*.3, aside*1.15)), vFlow.w); d = clamp(-w/2.6, 0., 1.) + (rough - .5)*.2;
 #endif
         // Three clear depths with a narrow soft edge between them. The bank up the screen throws its shade on the water below it.
@@ -168,12 +171,13 @@ ${OPEN_SEA}
           *(1. - vFlow.w)
 #endif
           );
+        // Close to the sea it slowly turns into it, and the line along its banks into the foam of the waves there.
+        float edge = coast(p), open = smoothstep(4.6, .2, edge), beach = smoothstep(2.6, 0., edge); vec2 wide = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); if (open > 0.) c = mix(c, openSea(wide, min(DEEP, max(0., -w)*1.25), 0.), open);
 #ifdef RIVER
-        // Long soft streaks run with it, more of them in the middle, and none in the calm water behind a stone.
-        float fast = vFlow.w*smoothstep(-.25, -.9, w)*(1. - min(1., vRock.y)), streak = ns(vec2(run*.42, aside*3.1 + 20.))*.72 + ns(vec2(run*1.1, aside*6.5))*.28;
-        c = mix(c, uWater[k + 0], smoothstep(.54, .84, streak)*fast*.5); c *= 1. - smoothstep(.46, .22, streak)*fast*.13;
-        c = mix(c, uWater[k + 4], smoothstep(.8, .95, ns(vec2(run*.6 + 40., aside*5.)))*fast*.32);
+        // More streaks run in the middle, and none in the calm water behind a stone.
+        c = running(c, run, aside, vFlow.w*smoothstep(-.25, -.9, w)*(1. - min(1., vRock.y)), uWater[k + 0], uWater[k + 4]);
 #endif
+        if (beach > 0.) c = surf(c, p, wide, max(0., -w), beach*waves(-w), ${FOAM});
         float lap = w + .16 + .05*sin(p.x*4. + p.y*3. + uTime*1.3) + .03*sin(uTime*.9 + p.x*.8);
         // Where the water gets deeper only slowly, as in a corner, the line along the shore would spread into a white patch.
         float steep = clamp(length(vec2(dFdx(w), dFdy(w)))/max(length(vec2(length(dFdx(p)), length(dFdy(p))))*.71, 1e-5), .25, 1.);
@@ -188,9 +192,8 @@ ${OPEN_SEA}
         float churn = ns(vec2(run*2.1, aside*5.))*.6 + ns(vec2(run*4.6 + 9., aside*10.))*.4, meets = max(vRock.x, min(1., vFlow.z)*smoothstep(-.6, -.15, w)*.7);
         ring = max(ring, smoothstep(.62, .76, meets*.62 + churn*.62)*smoothstep(-.02, -.12, w)*vFlow.w);
 #endif
-        // Close to the sea it slowly turns into it.
-        float open = smoothstep(4.6, .2, coast(p)); if (open > 0.) { c = mix(c, openSea(vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55), max(0., -w)*1.25, 0.), open); ring *= 1. - open; }
-        rim = max(ring*.9, smoothstep(.045, .025, abs(lap)/steep)*.85); return mix(c, uWater[k + 4], rim); }
+        ring *= 1. - open;
+        rim = max(ring*.9, smoothstep(.045, .025, abs(lap)/steep)*.85*(1. - beach)); return mix(c, uWater[k + 4], rim); }
       /** The moon and stars in the water at night. No clouds or colored sky at dawn and dusk, because Becca asked for clear water. */
       vec3 mirrored(vec3 c, vec2 p, float w) { vec2 q = vec2(dot(p, ACROSS), dot(p, UPWARD)); float inside = smoothstep(-.2, -.3, w);
         if (uMoon <= 0.) return c;
@@ -230,7 +233,7 @@ ${SAND}
 #ifdef HILL
         c = banked(c, p, vAt.y, stroke);
 #endif
-        if (sandy(p) > -2.) { float rag = sandy(p) + stroke*.35 + (ns(p*1.9) - .5)*.8; c = mix(c, sand(p, edge), smoothstep(-.04, .04, rag)); }
+        if (sandy(p) > -2.) { float rag = sandy(p) + stroke*.35 + (ns(p*1.9) - .5)*.8; c = mix(c, sand(p, min(edge, shore*1.3 + edge*.4)), smoothstep(-.04, .04, rag)); }
         c = lit(c, s);
         // The path's stones have their light painted on, as the big rocks do. In the Hollow their moss is blue.
         if (stony(p) > .02) { vec4 stone = slab(p); if (dusk) stone.rgb = stone.g > stone.r*1.08 ? stone.rgb*vec3(.5, .8, 2.2) : stone.rgb*vec3(.62, .56, 1.05); c = c*(1. - stone.a) + stone.rgb*mix(min(uShade/uSun, 1.), vec3(1.), s); }
@@ -328,7 +331,11 @@ ${HIGH_GLSL}${SLOPE}
         if (abs(aAt.w - 1.7) < .1) vInk = -3.;
         vUv = uv; vColor = (vCalm > 0. || abs(vWay.x) + abs(vWay.y) + abs(vWay.z) > 0. ? vec3(1.) : aColor)*(abs(aAt.w) < 1.5 ? mix(vec3(.84, 1.02, 1.12), vec3(1.08, 1., .84), hash(floor(instanceMatrix[3].xz*8.))) : vec3(1.))*(length(instanceMatrix[3].xz - uPick) < .01 ? 1.35 : 1.); vec3 seen = leaf > .5 ? at : w; vLight = vec4(lightOn(seen), mistOn(seen)); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.);
 #ifdef NEARBY
-        if (!crown || (leaf > .5 && vHole >= 0.)) gl_Position = vec4(2., 2., 2., 1.);
+        // Whole pieces go that every point of them would leave out: past the places where the backdrop left something out, and where the treetop is wide open. Drawing them for nothing was most of the work under trees without a good graphics chip.
+        float piece = ${HEART}*size, past = 1e9; bool open = false;
+        for (int i = 0; i < 2; i++) { vec3 d = at - uHole[i].xyz - vec3(0., .5, 0.); if (uHole[i].w > 0. && dot(d, uAway) < 3. + piece) past = min(past, length(vec2(dot(d, uRight), dot(d, uUp))) - uHole[i].w); }
+        for (int i = 0; i < 2; i++) { vec3 d = i == 0 ? at - uMe - vec3(0., .5, 0.) : at - uWim.xyz; if (dot(d, uAway) <= -.4 - piece && length(vec2(dot(d, uRight), dot(d, uUp))) < (i == 0 ? uOpen : uWim.w)*.89 - piece) open = true; }
+        if (!crown || (leaf > .5 ? vHole >= 0. : past > piece + .05 || open)) gl_Position = vec4(2., 2., 2., 1.);
 #endif
       }`, /* glsl */`
       in vec4 vLight; in vec2 vUv; in vec3 vColor; in float vOpen, vHole; in vec3 vWay; in float vHigh, vCalm, vUnder; flat in float vPart, vInk, vTree, vDusk; uniform vec3 uTreeLine, uGround[9]; uniform vec3 uInk; uniform sampler2D uRocks;
@@ -343,15 +350,19 @@ ${HIGH_GLSL}${SLOPE}
         if (vHole < 0.) discard;
 #endif
         if (vPart > 0. ? vHigh < vPart : vPart < 0. && vHigh > -vPart) discard;
-        if (vOpen > .6) discard; dusky = vDusk; vec3 under = mix(vec3(1.), vec3(.5, .5, .72), vUnder*vDusk);
+        if (vOpen > .6) discard;
+#ifndef TOPS
+        dusky = vDusk; vec3 under = mix(vec3(1.), vec3(.5, .5, .72), vUnder*vDusk);
         if (vInk > .5) { if (gl_FrontFacing) discard; if (vInk > 1.2 && vInk < 1.4) { o = shown(inMist(inLight(bark(normalize(vWay), vUv, vHigh, vTree, 1.)*under*vColor*mix(.7, 1., smoothstep(.15, .6, vCalm)), vLight.rgb), vLight.a)); return; }
           o = shown(vInk > 1.5 ? inMist(inLight(vColor, vLight.rgb), vLight.a) : lineOf(uInk, vColor)*uTint); return; }
         if (vInk < -2.5) { o = shown(inMist(inLight(texture(uRocks, vUv).rgb*vColor, vLight.rgb), vLight.a)); return; }
         if (vInk < -.5) { vec3 c = bark(normalize(vWay), vUv, vHigh, vTree, vCalm)*under*vColor;
           // Earth clings to the lowest part.
           float dusty = vHigh + (ns(vUv*4. + vTree*90.) - .5)*.2; c = mix(c, vDusk > .5 ? vec3(.055, .03, .14) : mix(uGround[2], vec3(.2, .095, .045), .5)*.72, .5*smoothstep(.36, .3, dusty) + .2*smoothstep(.27, .22, dusty)); o = shown(inMist(inLight(c, vLight.rgb), vLight.a)); return; }
+#endif
         leafLine = uTreeLine; vec4 c = stamp(vUv, vColor, vColor); c.rgb = softly(c.rgb, platter(vUv)*.75); o = shown(inMist(inLight(c.rgb, vLight.rgb), vLight.a)); }`, true, { ...marks(TREE), ...extra });
 
+  const hidden = around();
   return {
     values: u,
     ground: ground({}), plants: plants(),
@@ -373,9 +384,11 @@ ${HIGH_GLSL}${SLOPE}
     },
 
     /** For backdrop.ts, which finds trees by what the picture keeps. `leaves` is for all that is drawn right on the page. */
-    trees: Object.assign(trees({ defines: { KEPT: '.5', HOLE: '', BEHIND: '' } }), { uniforms: around() }), leaves: trees(),
+    trees: Object.assign(trees({ defines: { KEPT: '.5', HOLE: '', BEHIND: '' } }), { uniforms: hidden }), leaves: trees(),
+    /** The same for treetops and bushes, which are nothing but leaves. Bark, rocks and lines are left out of it, because some graphics chips work all of that out for every point, whether it is used or not. */
+    tops: Object.assign(trees({ defines: { KEPT: '.5', HOLE: '', BEHIND: '', TOPS: '' } }), { uniforms: hidden }),
     /** The treetops around you that the backdrop leaves out while they hide you, so that they open right where you are. */
-    nearby: Object.assign(trees({ defines: { HOLE: '', NEARBY: '' } }), { uniforms: around() }),
+    nearby: Object.assign(trees({ defines: { HOLE: '', NEARBY: '', TOPS: '' } }), { uniforms: around() }),
 
     /** Marks on the ground show on it as they do on the ground itself. */
     soil: make(SOIL_VERTEX, SOIL_FRAGMENT, true, { ...UNMARKED, stencilRef: HEAP, stencilWriteMask: TREE | HEAP }),

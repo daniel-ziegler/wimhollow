@@ -1,0 +1,5 @@
+/* Each row hangs on the middle of an enemy's health bar. 1em is how high a symbol is, with the room around it. */
+.stack-marks { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.stack-marks span { position: absolute; left: 0; top: 0; }
+.stack-marks b { position: absolute; width: 1em; height: 1em; margin: -.5em; }
+.stack-marks svg { display: block; width: 100%; height: 100%; }

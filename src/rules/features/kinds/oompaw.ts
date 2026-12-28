@@ -3,11 +3,12 @@
 // plugged. When you stay close it shoots you back with a burst of air and breathes in for its blast at once, or it slides away.
 import { moveBy } from '../crag-moves';
 import { blow, cragsIn, stoneAt, takeTurn } from '../crag-stones';
-import { blastWay, type Way } from '../horn-blast';
+import { BLAST, blastWay, type Way } from '../horn-blast';
 import type { Adventure } from '../../adventure';
 import { STEP_MS } from '../../config';
 import type { Imp } from '../imps';
 import { isHeavy, type Kind, type KindStep } from './kind';
+import type { Loose } from './remade';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const HORN = {
@@ -22,6 +23,16 @@ export const HORN = {
   plug: { swells: 950, lies: 2600 },
 } as const;
 
+/** Its numbers. What only the new version has can be left out. */
+export type Horn = Loose<typeof HORN> & {
+  /** What its blast takes, straight and off a wall, if not as in BLAST. */
+  hits?: { damage: number; bounced: number };
+  /** A blow into the horn, from the front, in the last so many milliseconds before the blast plugs it. */
+  parry?: number;
+  /** What its burst of air takes from whoever is still beside it. Without it, it only pushes. */
+  gust?: number;
+};
+
 const TAU = Math.PI * 2, wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
 export const hornOf = (imp: { x: number; z: number; facing: number }) => ({ x: imp.x + Math.sin(imp.facing) * HORN.long, z: imp.z + Math.cos(imp.facing) * HORN.long });
 /** In these its horn stands ready, so that a blast can go into it. */
@@ -35,7 +46,7 @@ export const OOMPAW: Kind = {
   forest: null, mountain: { share: 1, group: [1], nearest: 0 },
   // Only a heavy blow stops its tune, and nothing does while it can't move anyway.
   struck: (_imp, _angle, was, hit) => (was === 'plug' || was === 'topple' || was === 'scoot' || was === 'toot' || ((was === 'wind' || was === 'blow' || was === 'brace') && !isHeavy(hit)) ? true : null),
-  think,
+  think: blower(HORN),
 };
 
 /** The way that each one has shown and keeps to. */
@@ -54,8 +65,9 @@ function aim(adventure: Adventure, imp: Imp): Way {
   return way;
 }
 
-function think(imp: Imp, step: KindStep): boolean {
-  const { adventure, t, who, set, slow, turn, to, far, sees } = step, { now } = adventure, { memory } = imp, { blast, toot, slide, plug } = HORN;
+/** How one with these numbers behaves. */
+export function blower(H: Horn) { return (imp: Imp, step: KindStep): boolean => {
+  const { adventure, t, who, set, slow, turn, to, far, sees } = step, { now } = adventure, { memory } = imp, { blast, toot, slide, plug } = H;
   if (memory.plugged) { memory.plugged = 0; imp.mad = false; imp.row = 0; set('plug'); return true; }
   /** Slides away from you, or to whichever side has the most room. */
   const slip = () => {
@@ -83,10 +95,12 @@ function think(imp: Imp, step: KindStep): boolean {
       slow(12);
       if (who && aims) imp.dir += wrap(to(who) - imp.dir) * 0.35;
       turn(imp.dir, 14);
+      memory.open = !breath && H.parry && t >= long - H.parry ? 1 : 0;
       if (!breath && !aims) aim(adventure, imp);
       if (t >= long) {
         imp.facing = imp.dir; set(breath ? 'toot' : 'blow');
-        if (!breath) { blow(adventure, imp, aim(adventure, imp), true, step.blow); imp.vx = -Math.sin(imp.dir) * blast.kick; imp.vz = -Math.cos(imp.dir) * blast.kick; }
+        if (breath && H.gust) for (const p of adventure.players.values()) if (far(p) < toot.reach * step.reach && step.may(p) && sees(p)) step.hurt(p, H.gust, 0);
+        if (!breath) { blow(adventure, imp, aim(adventure, imp), true, H.hits ? damage => step.blow(damage === BLAST.damage ? H.hits!.damage : H.hits!.bounced) : step.blow); imp.vx = -Math.sin(imp.dir) * blast.kick; imp.vz = -Math.cos(imp.dir) * blast.kick; }
       }
       return true;
     }
@@ -109,4 +123,4 @@ function think(imp: Imp, step: KindStep): boolean {
     case 'topple': slow(12); if (t >= plug.lies) { memory.ready = now + 900; set('chase'); } return true;
     default: return false;
   }
-}
+}; }

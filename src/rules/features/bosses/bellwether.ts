@@ -4,9 +4,11 @@ import type { Adventure } from '../../adventure';
 import { WALK_SPEED } from '../../config';
 import type { Player } from '../../world';
 import { addFoe, removeFoe, type Foe } from '../combat';
+import { gently } from './alike';
 import { Boss, BOSS, seconds, steps } from './boss';
 import { ahead, inLane, reachOf, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
 import { far, round } from '../../numbers';
+import { REMADE } from '../kinds/remade';
 
 export const RAM = {
   health: 1000, radius: 2.2, body: 1.5,
@@ -37,12 +39,15 @@ export const RAM = {
   /** They stand around the middle of the clearing. A broken one comes up again somewhere else `back` later, with the next stroke of the bell or by itself. */
   boulders: { count: 4, radius: 1.05, away: 6.6, back: 9 },
 } as const;
+/** What the Tollstorm has of its own, its new version (see kinds/remade.ts): a thundercloud on burnt branches, with a cracked bell for a face. The rest is as above.
+ * `hits` blows while it tolls, and `more` for each further person, silence its bell: it stops, and `shakes` of its stagger bar fills. */
+export const STORM = { hp: 1000, heavy: 34, light: 18, charge: 45, hits: 4, more: 2, shakes: 0.4 };
 interface Boulder extends Rock { id: number; /** The step it broke, or 0. */ broke: number; /** The step it came up. */ up: number }
 export type LambAct = 'pop' | 'hop' | 'crouch' | 'leap' | 'rest' | 'fly';
 interface Lamb extends Spot { id: number; facing: number; health: number; act: LambAct; age: number; from: Spot; to: Spot; way: number; by: number; foe: Foe }
 
 export class Bellwether extends Boss {
-  readonly kind = 'bellwether'; readonly name = 'The Bellwether'; readonly alone = RAM.health; readonly radius = RAM.radius; readonly body = RAM.body;
+  readonly kind = 'bellwether'; readonly name = REMADE.on ? 'The Tollstorm' : 'The Bellwether'; readonly alone: number = gently(REMADE.on ? STORM.hp : RAM.health); readonly radius = RAM.radius; readonly body = RAM.body;
   protected override readonly pace = RAM.pace; protected override readonly bar = RAM.stagger;
   /** `stuck`: with its horns in a boulder. */
   protected override readonly stuns = new Set(['stunned', 'stuck']);
@@ -61,9 +66,12 @@ export class Bellwether extends Boss {
   /** Attacks it does as soon as it can, when a new part of the fight begins. */
   private readonly due: string[] = [];
   private part = 0;
+  /** Blows on its bell since it began to toll. */
+  private knocks = 0;
+  private get does() { return REMADE.on ? STORM : { heavy: RAM.heavy, light: RAM.light, charge: RAM.charge.damage }; }
 
   protected readonly key = 'sky_bell';
-  protected readonly locked = 'It sleeps too deeply to notice. A Sky Bell would wake it.';
+  protected lockedFor() { return 'It sleeps too deeply to notice. A Sky Bell would wake it.'; }
   protected readonly gift = { item: 'storm_pearl', makes: 'bolt_patch', says: 'Its Storm Pearl makes a Lightning Bolt, a patch, at a workbench.', pendant: 'yellow_pendant' } as const;
 
   constructor(adventure: Adventure, home: Spot) {
@@ -118,9 +126,9 @@ export class Bellwether extends Boss {
     this.again = false; this.rounds = part; this.wheel = null;
     // Asleep again, and the next fight starts from the beginning.
     if (act === 'home') { this.part = 0; this.due.length = 0; this.lane = null; for (const b of this.boulders) if (b.broke) this.raise(b.id); }
-    if (act === 'butt') this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: butt.radius, arc: butt.arc }, butt.lands, m => { this.hurtIn(m, RAM.heavy, 1.8); this.did('butt'); }, { turns: true });
+    if (act === 'butt') this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: butt.radius, arc: butt.arc }, butt.lands, m => { this.hurtIn(m, this.does.heavy, 1.8); this.did('butt'); }, { turns: true });
     if (act === 'charge') { this.wait(act, charge.again); this.lane = null; this.met.clear(); }
-    if (act === 'toll') { this.wait(act, toll.again); this.ring(toll.lands); this.struck = 1 + part; }
+    if (act === 'toll') { this.knocks = 0; this.wait(act, toll.again); this.ring(toll.lands); this.struck = 1 + part; }
     if (act === 'burst') this.wait(act, burst.again);
     if (act === 'fork') this.wait(act, fork.again);
     if (act === 'leap') { this.wait(act, leap.again); this.rounds = part > 1 ? 1 : 0; }
@@ -172,7 +180,7 @@ export class Bellwether extends Boss {
   }
   private bolt(off: number, lands: number) {
     const way = this.facing + off, long = reachOf(this, way, RAM.fork.long, this.solids());
-    this.warn({ shape: 'lane', x: round(this.x), z: round(this.z), way: round(way), long: round(long), wide: RAM.fork.wide }, lands, m => { this.hurtIn(m, RAM.light, 0.4); this.tell({ t: 'did', what: 'fork', x: round(this.x), z: round(this.z), way: round(way), long: round(long) }); }, { look: 'volt' });
+    this.warn({ shape: 'lane', x: round(this.x), z: round(this.z), way: round(way), long: round(long), wide: RAM.fork.wide }, lands, m => { this.hurtIn(m, this.does.light, 0.4); this.tell({ t: 'did', what: 'fork', x: round(this.x), z: round(this.z), way: round(way), long: round(long) }); }, { look: 'volt' });
   }
   private leap(now: number, leap: typeof RAM.leap) {
     if (now <= leap.up) this.look();
@@ -187,7 +195,7 @@ export class Bellwether extends Boss {
   }
   private land(m: Mark) {
     const { leap } = RAM;
-    this.hurtIn(m, RAM.heavy, 2.2, m);
+    this.hurtIn(m, this.does.heavy, 2.2, m);
     for (const b of this.solids()) if (far(b, m) < leap.radius + 0.4) this.break(b);
     this.did('land', m);
     const turn = this.adventure.random() * 6.28;
@@ -214,7 +222,7 @@ export class Bellwether extends Boss {
         if (this.met.has(p.id) || along < was - 0.6 || along > this.run_ + RAM.body || Math.abs(aside) > charge.wide + 0.25) continue;
         // It throws people out of its way, to the side they are on.
         this.met.add(p.id);
-        this.hurt(p, charge.damage, ahead(p, way + (aside < 0 ? 1 : -1) * Math.PI / 2, 1), 1.8);
+        this.hurt(p, this.does.charge, ahead(p, way + (aside < 0 ? 1 : -1) * Math.PI / 2, 1), 1.8);
       }
       if (this.run_ < long) return;
       this.run_ = long; this.age = steps(goes) + 1;
@@ -243,7 +251,7 @@ export class Bellwether extends Boss {
   }
   /** Lightning from the sky. */
   private strike(at: Spot, lands: number) {
-    this.warn({ shape: 'spot', x: round(at.x), z: round(at.z), radius: RAM.burst.radius }, lands, m => { this.hurtIn(m, RAM.light, 0.4, m); this.did('bolt', m); }, { loose: true, look: 'storm' });
+    this.warn({ shape: 'spot', x: round(at.x), z: round(at.z), radius: RAM.burst.radius }, lands, m => { this.hurtIn(m, this.does.light, 0.4, m); this.did('bolt', m); }, { loose: true, look: 'storm' });
   }
 
   // ---- The lambs ----
@@ -294,7 +302,7 @@ export class Bellwether extends Boss {
         l.facing += Math.min(0.2, Math.max(-0.2, turnTo(l.facing, way)));
         if (far(l, p) < lamb.sees) {
           this.set(l, 'crouch', l.from, { x: p.x, z: p.z });
-          this.warn({ shape: 'spot', x: round(p.x), z: round(p.z), radius: lamb.blast }, lamb.crouch, m => { if (this.lambs.includes(l) && (l.act === 'leap' || l.act === 'rest' || l.act === 'crouch')) { this.hurtIn(m, RAM.light, 0.5, m); this.did('lambzap', m); } }, { loose: true, look: 'storm' });
+          this.warn({ shape: 'spot', x: round(p.x), z: round(p.z), radius: lamb.blast }, lamb.crouch, m => { if (this.lambs.includes(l) && (l.act === 'leap' || l.act === 'rest' || l.act === 'crouch')) { this.hurtIn(m, this.does.light, 0.5, m); this.did('lambzap', m); } }, { loose: true, look: 'storm' });
           return;
         }
         for (const o of [...this.lambs.filter(o => o !== l).map(o => ({ x: o.x, z: o.z, radius: 0.6 })), ...this.solids(), { x: this.x, z: this.z, radius: this.body }]) { const off = turnTo(way, wayTo(l, o)); if (far(l, o) < o.radius + 0.9 && Math.abs(off) < 1.4) way = wayTo(l, o) - Math.sign(off || 1) * 1.6; }
@@ -303,6 +311,12 @@ export class Bellwether extends Boss {
     }
   }
 
+  protected override suffer(by: number, damage: number, stagger: number, thrown: boolean) {
+    super.suffer(by, damage, stagger, thrown);
+    if (!REMADE.on || this.act !== 'toll' || !stagger || ++this.knocks < STORM.hits + STORM.more * (this.crowd - 1)) return;
+    this.call(false); this.did('silent'); this.shake(STORM.shakes);
+    if (!this.stunned) this.done();
+  }
   protected override always() {
     const { toll, boulders, wheel, parts } = RAM, { adventure } = this;
     // A new part of the fight begins, and it starts over if everyone leaves and it heals.
@@ -317,7 +331,7 @@ export class Bellwether extends Boss {
         if (r.met.has(p.id) || away < from - 0.25 || away >= r.radius + 0.2) continue;
         r.met.add(p.id);
         if (this.leaps(p) || away >= reachOf(r, wayTo(r, p), toll.reach, r.rocks)) continue;
-        this.hurt(p, RAM.light, r, 0.7);
+        this.hurt(p, this.does.light, r, 0.7);
       }
       return r.radius < toll.reach;
     });
@@ -331,7 +345,7 @@ export class Bellwether extends Boss {
         const { along, aside } = inLane(this, way, p);
         if (along < 0 || along > reachOf(this, way, wheel.long, rocks) || Math.abs(aside) > wheel.wide + 0.2 || this.leaps(p) || this.step < (turning.hurt.get(p.id) ?? 0)) continue;
         turning.hurt.set(p.id, this.step + steps(1));
-        this.hurt(p, RAM.light, this, 0.5);
+        this.hurt(p, this.does.light, this, 0.5);
       }
     }
     for (const l of [...this.lambs]) this.live(l);

@@ -7,8 +7,9 @@ import { COMES_WITH, FIRST, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE,
 import type { Player } from '../world';
 import { isPathOpen } from './ending';
 import type { Feature } from './feature';
-import { guideStep, hasReached, isIntro } from './guide-steps';
+import { hasOwnReached, isIntro, isOnOwn } from './guide-steps';
 import { hadShorterTrail } from './older-trail';
+import { gardenFor } from './own-puzzles';
 import { isCairnPlace, placeOfGarden, puzzlesAt } from './puzzle-places';
 
 const PARTS = (Object.entries(FROM_PARTS) as [ItemId, readonly RecipeId[]][]).flatMap(([part, recipes]) => recipes.map(recipe => [part, recipe] as const));
@@ -23,13 +24,15 @@ const puzzlesIn = (adventure: Adventure): string[] => [
   ...adventure.thingsOf('cairns').flatMap(({ state }) => puzzlesAt(isCairnPlace(state.place) ? state.place : 'cairns1')),
 ];
 
-/** On the longer first trail, what wakes the Seamantis comes only when she is next: once the group has got to her and you have your boots. Before that it would send people to her too early. */
-const isEarly = (adventure: Adventure, player: Player) => isIntro(adventure) && guideStep(adventure) !== 'sew' && !(hasReached(adventure, 'mantis') && listItems(adventure.bag(player)).some(([item]) => itemInfo(item).wear === 'boots'));
+/** On the longer first trail, what wakes the Seamantis comes only when she is next: once you have got to her and have your boots. Before that it would send people to her too early. */
+const isEarly = (adventure: Adventure, player: Player) => isOnOwn(adventure, player) && !(hasOwnReached(adventure, player, 'mantis') && listItems(adventure.bag(player)).some(([item]) => itemInfo(item).wear === 'boots'));
+/** Whether this person has solved it. While they go along the longer first trail by themselves only its own puzzles count. */
+const hasFrom = (adventure: Adventure, player: Player, puzzle: string) => (isOnOwn(adventure, player) ? INTRO_TEACHES[puzzle]?.recipe !== undefined && adventure.thingsOf('garden').some(t => placeOfGarden(String(t.state.board)) === puzzle && gardenFor(adventure, player, t).solved === true) : isTaught(adventure, puzzle));
 /** Gives someone every boss item of the solved puzzles that they don't have. Nobody can lose one, so this happens once for each. */
 function handOut(adventure: Adventure, player: Player) {
   // On the shorter trail the Golden Thimble came from another puzzle, which may be the only one of the two that is solved.
   for (const [puzzle, { gives }] of [...Object.entries(ownOf(adventure)), ...(hadShorterTrail(adventure) ? Object.entries(TEACHES) : [])]) {
-    if (!gives || !isTaught(adventure, puzzle) || adventure.bag(player)[gives] || isEarly(adventure, player)) continue;
+    if (!gives || adventure.bag(player)[gives] || isEarly(adventure, player) || !hasFrom(adventure, player, puzzle)) continue;
     adventure.give(player, { [gives]: 1 });
     adventure.news('bag', { got: gives }, player);
   }
@@ -77,19 +80,36 @@ function pick(adventure: Adventure, all = false): RecipeId | undefined {
   const now = ready.filter(id => !LATE.includes(id)), from = isPathOpen(adventure) || (all && !now.length) ? (ready.length ? ready : left) : now;
   return from[Math.floor(adventure.random() * from.length)];
 }
-/** What a puzzle off the longer first trail brings each person right away: enough gem fruit for the wand or the sword. */
+/** What a puzzle off the longer first trail brings right away, to whoever solves it, and if it is one that all share, such as the cairns, to everyone who plays: enough gem fruit for the wand or the sword. */
 const TREAT: ItemId = 'glow_gem', TREATS = 3;
-function treat(adventure: Adventure, puzzle: string) {
-  if (adventure.recall(`treat:${puzzle}`)) return;
-  adventure.remember(`treat:${puzzle}`, true);
-  for (const player of adventure.players.values()) { adventure.give(player, { [TREAT]: TREATS }); adventure.news('bag', { got: TREAT }, player); }
+function treat(adventure: Adventure, player: Player, puzzle: string) {
+  const note = `treat:${puzzle}:${adventure.key(player)}`;
+  if (adventure.recall(note)) return;
+  adventure.remember(note, true);
+  adventure.give(player, { [TREAT]: TREATS }); adventure.news('bag', { got: TREAT }, player);
+}
+/** The same for someone who goes along the longer first trail by themselves. */
+export function teachOwn(adventure: Adventure, player: Player, puzzle: string) {
+  const recipe = INTRO_TEACHES[puzzle]?.recipe;
+  if (!recipe) { treat(adventure, player, puzzle); return; }
+  adventure.learnFor(player, recipe);
+  handOut(adventure, player);
+}
+/** What someone who has just become part of the group solved before that nobody else had. */
+export function teachGroup(adventure: Adventure, boards: readonly string[]) {
+  for (const board of boards) {
+    const puzzle = placeOfGarden(board);
+    if (!puzzle) continue;
+    // They bring its recipe along, so it teaches no other.
+    if (INTRO_TEACHES[puzzle]?.recipe) adventure.remember(note(puzzle), true); else teach(adventure, puzzle);
+  }
 }
 /** Call this when a puzzle is solved, in a world with gear. */
-export function teach(adventure: Adventure, puzzle: string) {
+export function teach(adventure: Adventure, puzzle: string, by?: Player) {
   if (isTaught(adventure, puzzle)) return;
   const own = ownOf(adventure)[puzzle]?.recipe, others = puzzlesLeft(adventure, puzzle);
   // On the longer first trail only its own puzzles teach something. What the others would have taught comes at its end (`step`).
-  if (!own && isIntro(adventure)) { waiting.add(adventure); treat(adventure, puzzle); return; }
+  if (!own && isIntro(adventure)) { waiting.add(adventure); if (by) for (const player of adventure.players.values()) if (player === by || isOnOwn(adventure, player)) treat(adventure, player, puzzle); return; }
   adventure.remember(note(puzzle), true);
   if (own && !adventure.knows(own)) adventure.learn(own);
   else if (!own || !isIntro(adventure)) {
@@ -130,11 +150,14 @@ export const teaching: Feature = {
   },
   joined: handOut,
   step(adventure) {
-    for (const [first, others] of Object.entries(COMES_WITH) as [RecipeId, readonly RecipeId[]][]) if (adventure.knows(first)) for (const other of others) if (!adventure.knows(other)) adventure.learn(other);
+    for (const [first, others] of Object.entries(COMES_WITH) as [RecipeId, readonly RecipeId[]][]) {
+      if (adventure.knows(first)) for (const other of others) if (!adventure.knows(other)) adventure.learn(other);
+      if (adventure.intro) for (const player of adventure.players.values()) if (isOnOwn(adventure, player) && adventure.hasLearned(player, first)) for (const other of others) adventure.learnFor(player, other);
+    }
     // A test link says itself which recipes people know.
     if (adventure.land.map.empty) return;
     // What was too early when its puzzle was solved.
-    if (adventure.intro && hasReached(adventure, 'mantis')) for (const player of adventure.players.values()) handOut(adventure, player);
+    if (adventure.intro) for (const player of adventure.players.values()) if (hasOwnReached(adventure, player, 'mantis')) handOut(adventure, player);
     if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); teachSolved(adventure); }
     if (!caughtUp.has(adventure)) catchUp(adventure);
     if (!sews(adventure) && [...adventure.players.values()].some(p => adventure.bag(p).needle)) startSewing(adventure);

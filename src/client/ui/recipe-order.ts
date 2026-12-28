@@ -22,15 +22,16 @@ const LATER: { [I in ItemId]?: number } = {
   glowcap: 1, moon_moss: 1, rose_truffle: 1, wobble_stone: 1, whirl_feather: 1, bell_petal: 1, dewberry: 1, bellsquash: 1, moonmorel: 1,
   living_thread: 2, ember: 2,
   cloudberry: 3, edelweiss: 3, ice_shard: 3, cloud_wool: 3, horn_chip: 3, iron_nugget: 3, storm_pearl: 3,
+  steady_stone: 1, whirl_eye: 1, whole_bell: 1, golden_wart: 2, shear_blade: 2, golden_fleece: 3, whole_horn: 3, mountain_heart: 3, golden_clapper: 3,
 };
 for (const wood of WOOD_IDS) for (const item of [WOODS[wood].wood, ...Object.values(IN_TREES[wood])]) LATER[item] = WOODS[wood].level;
 const ROCKS: Record<Ore, number> = { stone: 1, amber: 1, dawnsilver: 3 };
 for (const ore of Object.keys(ORES) as Ore[]) for (const item of Object.values(IN_ROCKS[ore])) LATER[item] = ROCKS[ore];
 Object.assign(LATER, { amber: ROCKS.amber, dawnsilver: ROCKS.dawnsilver });
 
-/** What it is made from that people craft too, such as the Wooden Sword for the Silver Sword. */
-const madeFrom = (id: RecipeId) => listItems(RECIPES[id].needs).map(([item]) => item).filter(isRecipeId);
-export const stageOf = (id: RecipeId): number => Math.max(LATE.includes(id) ? 3 : 0, ...listItems(RECIPES[id].needs).map(([item]) => LATER[item] ?? (isRecipeId(item) ? stageOf(item) : 0)));
+/** What it is made from that people craft too, such as the Wooden Sword for the Silver Sword. Branches don't count, because they mostly lie around. */
+const madeFrom = (id: RecipeId) => listItems(RECIPES[id].needs).map(([item]) => item).filter(isRecipeId).filter(from => from !== 'branch');
+export const stageOf = (id: RecipeId): number => Math.max(LATE.includes(id) ? 3 : 0, ...listItems(RECIPES[id].needs).map(([item]) => LATER[item] ?? (isRecipeId(item) && item !== 'branch' ? stageOf(item) : 0)));
 const rootOf = (id: RecipeId): RecipeId => { const [from] = madeFrom(id); return from ? rootOf(from) : id; };
 const depthOf = (id: RecipeId): number => Math.max(0, ...madeFrom(id).map(from => depthOf(from) + 1));
 const at = (list: readonly unknown[], what: unknown) => { const i = list.indexOf(what); return i < 0 ? list.length : i; };

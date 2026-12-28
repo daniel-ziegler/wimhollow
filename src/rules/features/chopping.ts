@@ -4,6 +4,7 @@ import type { Adventure } from '../adventure';
 import { bestAxe, cuts, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, STUMP, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type Rarity, type Tree } from '../chopping';
 import { LUCKY } from '../mining';
 import type { ItemId } from '../items';
+import { countsFrom } from '../late';
 import { far } from '../numbers';
 import { solidRadius } from '../things';
 import type { Player } from '../world';
@@ -11,6 +12,7 @@ import { isDown } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { gainXp, XP } from './levels';
+import { insideOf, puzzleGround, wouldBlock } from './views';
 
 /** work: how far along the tree is, from 0 to 1. long: the speed of the light. streak: how many perfect blows in a row. find: what fell out. */
 export interface BlowNews { blow: number; by: number; axe: AxeId; grade: Grade; long: number; streak: number; work: number; /** How rare a find is, and what it is. */ find: Rarity | null; item: ItemId | null }
@@ -40,7 +42,7 @@ const BARE = 'chopping:bare';
 
 interface Part { blows: number; perfects: number; work: number }
 interface Cut { work: number; at: number; parts: Map<string, Part> }
-interface State { trees: Map<number, Cut>; /** The same as is saved. */ down: Map<number, number>; /** The same as is saved. */ bare: Set<number>; stumps: Map<number, { blows: number; at: number }>; people: Map<number, { streak: number; at: number }>; looked: number }
+interface State { trees: Map<number, Cut>; /** The same as is saved. */ down: Map<number, number>; /** The same as is saved. */ bare: Set<number>; stumps: Map<number, { blows: number; at: number }>; people: Map<number, { streak: number; at: number; /** See countsFrom. */ from: number }>; looked: number }
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure) => { let s = states.get(adventure); if (!s) states.set(adventure, s = { trees: new Map(), down: new Map((adventure.recall(DOWN) as [number, number][] | undefined) ?? []), bare: new Set((adventure.recall(BARE) as number[] | undefined) ?? []), stumps: new Map(), people: new Map(), looked: 0 }); return s; };
 const tell = (adventure: Adventure, news: ChoppingNews, player?: Player) => adventure.news('chopping', news as never, player);
@@ -49,11 +51,11 @@ const short = (work: number) => Math.min(1, Math.round(work * 1000) / 1000);
 function strike(adventure: Adventure, player: Player, it: Tree, late: number, long: number) {
   const { wood, id } = it, axe = bestAxe(adventure.bag(player)), { now } = adventure, { trees, people, down } = stateOf(adventure);
   if (!axe || !cuts(axe, wood) || isDown(adventure, player) || far(player, it) > reachOf(it) + SLACK || isHeld(adventure.land, it)) return;
-  const last = people.get(player.id), since = last ? now - last.at : Infinity;
+  const last = people.get(player.id), since = last ? now - last.from : Infinity;
   const off = Math.max(-1000, Math.min(1000, late)), said = gradeOf(off, long, wood, axe), grade = since < soonest(long, said) ? 'early' : said;
   if (since < soonest(long, 'early')) return;
-  const before = last && since < HELD.rests ? last.streak : 0, streak = grade === 'perfect' ? before + 1 : grade === 'good' ? before : 0, work = workOf(grade, long, before, wood, axe);
-  people.set(player.id, { streak, at: now });
+  const before = last && now - last.at < HELD.rests ? last.streak : 0, streak = grade === 'perfect' ? before + 1 : grade === 'good' ? before : 0, work = workOf(grade, long, before, wood, axe);
+  people.set(player.id, { streak, at: now, from: last ? countsFrom(last.from, soonest(long, grade), now) : now });
   const tree = trees.get(id) ?? { work: 0, at: now, parts: new Map<string, Part>() }, key = adventure.key(player), part = tree.parts.get(key) ?? { blows: 0, perfects: 0, work: 0 };
   trees.set(id, tree); tree.parts.set(key, part);
   part.blows++; part.work += work; if (grade === 'perfect') part.perfects++;
@@ -75,7 +77,7 @@ function strike(adventure: Adventure, player: Player, it: Tree, late: number, lo
 function clear(adventure: Adventure, player: Player, it: Tree) {
   const { wood, id } = it, axe = bestAxe(adventure.bag(player)), { now } = adventure, { down, bare, stumps, people } = stateOf(adventure), until = down.get(id), last = people.get(player.id);
   if (bare.has(id) || !axe || !cuts(axe, wood) || isDown(adventure, player) || far(player, it) > reachOf(it) + SLACK || last && now - last.at < STUMP.apart || until !== undefined && now < until - WOODS[wood].back + STUMP.rests) return;
-  people.set(player.id, { streak: 0, at: now });
+  people.set(player.id, { streak: 0, at: now, from: now });
   const before = stumps.get(id), blows = (before && now - before.at < HEALS ? before.blows : 0) + 1, left = STUMP.blows - blows;
   tell(adventure, { stump: id, by: player.id, axe, left });
   if (left > 0) { stumps.set(id, { blows, at: now }); return; }
@@ -84,12 +86,20 @@ function clear(adventure: Adventure, player: Player, it: Tree) {
   adventure.give(player, { [WOODS[wood].wood]: STUMP.gives });
 }
 
-/** Whether a tree can come back: 'wait' while someone stands there, and 'never' once people have built there. */
+/** Nothing is left of what grew in a puzzle, not even a stump, and it never comes back. Worlds that people play in lose theirs the next time they start. */
+function clearPuzzles(adventure: Adventure) {
+  const { down, bare } = stateOf(adventure), all = puzzleGround(adventure).flatMap(puzzle => insideOf(adventure, puzzle)).filter(s => s.kind !== 'grand' && !bare.has(s.id));
+  if (!all.length) return;
+  for (const { id } of all) { adventure.fell(id); bare.add(id); down.delete(id); }
+  adventure.remember(BARE, [...bare]); adventure.remember(DOWN, [...down]);
+}
+
+/** Whether a tree can come back: 'wait' while someone stands there, and 'never' once people have built there, or where it would be in the way of a puzzle. */
 function roomFor(adventure: Adventure, tree: Tree): 'yes' | 'wait' | 'never' {
   const x = Math.floor(tree.x), z = Math.floor(tree.z), reach = tree.wide + CLEAR, tiles = Math.ceil(reach);
   for (let dz = -tiles; dz <= tiles; dz++) for (let dx = -tiles; dx <= tiles; dx++) for (const t of adventure.land.thingsOn(x + dx, z + dz)) if ((solidRadius(t) > 0 || t.kind === 'door' || t.kind === 'stone_gate' || t.kind === 'gem_plant' || t.kind === 'floor') && far(t, tree) < reach) return 'never';
   for (const p of adventure.players.values()) if (far(p, tree) < reach) return 'wait';
-  return 'yes';
+  return wouldBlock(adventure, tree.item) ? 'never' : 'yes';
 }
 function regrow(adventure: Adventure) {
   const { down } = stateOf(adventure), { now } = adventure, back: number[] = [], due = [...down].filter(([, until]) => now >= until);
@@ -117,6 +127,7 @@ export const chopping: Feature = {
     // On new land, some of these may stand again.
     const { bare } = stateOf(adventure), stands = [...bare].filter(id => !land.felled.has(id));
     if (stands.length) { for (const id of stands) bare.delete(id); adventure.remember(BARE, [...bare]); }
+    clearPuzzles(adventure);
   },
   joined(adventure, player) { tell(adventure, { work: [...stateOf(adventure).trees].map(([id, t]) => [id, short(t.work)]) }, player); tell(adventure, { bare: [...stateOf(adventure).bare] }, player); },
   left(adventure, player) { stateOf(adventure).people.delete(player.id); },

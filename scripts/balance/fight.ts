@@ -7,15 +7,22 @@ import { buildOf, type Build } from '../../src/rules/features/build';
 import { healthOf, isDown } from '../../src/rules/features/combat';
 import { liftPockets, lay } from '../../src/rules/features/patchwork';
 import { isRaised } from '../../src/rules/features/shield';
+import { FIRST } from '../../src/rules/features/bosses/alike';
 import { Bellwether } from '../../src/rules/features/bosses/bellwether';
 import { isIn } from '../../src/rules/features/bosses/marks';
 import { Seamantis } from '../../src/rules/features/bosses/seamantis';
 import { BOSS_IDS, grudgesOf, TOAD_ID } from '../../src/rules/features/grudges';
 import { TOAD, toadOf, wakeToad } from '../../src/rules/features/toad';
+import { useRemade } from '../../src/rules/features/kinds/remade';
 import type { ItemId } from '../../src/rules/items';
 import { LANDS } from '../../src/rules/lands';
 import { cellsOf, isPatch, MOST_POCKETS, pieceOf, unpack } from '../../src/rules/patchwork';
 import { World, type Player } from '../../src/rules/world';
+
+// "NEW=off npm run balance" fights the older version of a boss, where there are two.
+useRemade(process.env.NEW !== 'off');
+// "FIRST=on" gives the Wartlock and the Bellwether the health of a gentle first meeting.
+FIRST.on = process.env.FIRST === 'on';
 
 export type BossName = 'seamantis' | 'wartlock' | 'bellwether';
 export type Pieces = readonly (readonly (string | number)[])[];

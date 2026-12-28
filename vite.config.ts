@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { defineConfig, runnerImport, type Plugin } from 'vite';
 import { mergedLately } from './scripts/merged';
@@ -20,13 +22,15 @@ function newestPull(): { number: number; title: string } | null {
   return null;
 }
 const pull = newestPull();
+/** The branch that Cloudflare builds, or empty on this computer. */
+const branch = process.env.WORKERS_CI_BRANCH ?? '';
 /** When this version was made. A page with a later one has everything that an earlier one had. */
 const made = Date.now();
 /** What was merged lately, for the lists on the pages for trying things. */
 const merged = mergedLately();
 
-/** The game, the page that records playtests, and the one that changes what Wim says. */
-const PAGES = ['index.html', 'playtest.html', 'wim.html'];
+/** The game, the page that records playtests, the one that changes what Wim says, and the one that sends comments on from test copies. */
+const PAGES = ['index.html', 'playtest.html', 'wim.html', 'pass-on.html'];
 
 /** Puts the script and styles inside the page, so that it is one file that works anywhere. */
 const onePage: Plugin = {
@@ -69,6 +73,17 @@ const versionFile: Plugin = {
   },
 };
 
+/** A test copy sends its comments to the prototype (client/ui/note-pass-on.ts). Everywhere else the page may only talk to its own address. */
+const copyMayTell: Plugin = {
+  name: 'copy-may-tell',
+  writeBundle({ dir }) {
+    if (!dir || ['', 'main', 'prototype'].includes(branch)) return;
+    const file = join(dir, '_headers'), had = readFileSync(file, 'utf8'), now = had.replace("connect-src 'self'", "connect-src 'self' https://*.workers.dev");
+    if (now === had) throw new Error('public/_headers has no connect-src to widen');
+    writeFileSync(file, now);
+  },
+};
+
 /** The land everyone plays on, made ahead for the server. Not while `npm run dev` builds again and again, because it takes seconds. */
 const landAhead: Plugin = {
   name: 'land-ahead',
@@ -80,8 +95,8 @@ const landAhead: Plugin = {
   },
 };
 
-/** Small pictures go into the script, except the mountain's: it fetches them, and the page's rules (public/_headers) don't allow that for what is in the script. */
-const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false : undefined;
+/** Small pictures go into the script, except those of the mountain and the market: the game fetches them, and the page's rules (public/_headers) don't allow that for what is in the script. */
+const asFiles = (path: string) => /\/(mountain|market)\/pictures\//.test(path) ? false : undefined;
 
 // "npm run try" makes one page that needs no server, for showing a change before it has a pull request.
 // It opens the smaller world `prototype`, or the one that WORLD names, such as WORLD=wide for the one everyone plays in. SHOW=raid begins with the raid instead of the Wartlock,
@@ -91,6 +106,7 @@ const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false :
 // WORLD=gear SHOW=seamantis begins beside the Seamantis in her silk, with a sword, boots and the Golden Thimble. SHOW=bellwether does the same on the mountain. With -ends behind either, one blow beats it.
 // WORLD=gear SHOW=farm AT=88.5,133 begins at a pond, beside a garden plot and a planter, with a pail and seeds. SHOW=crops begins below one of every crop, ripe.
 // WORLD=gear SHOW=mining begins between a rock of each kind with a Stone Pickaxe. SHOW=mining-rare and SHOW=mining-epic put something rare in every rock.
+// WORLD=wide SHOW=market begins at the moon door with the piece for it, and SHOW=market-in behind it, close to the ruins.
 // WORLD=wide SHOW=chopping begins beside green trees with a Stone Axe, and SHOW=chopping-silver with the best one. SHOW=chopping-uncommon, -rare, -superb and -epic shake that loose with every blow. features/chopping-try.ts says where the other trees are.
 // WORLD=wide SHOW=between begins in her glade in the world everyone plays in, with every patch in the bag, boards to load, levels, and fights to try them in.
 // WORLD=gear SHOW=offhands begins in a meadow with every weapon and damage off-hand to try, with any pendant and patch.
@@ -108,13 +124,14 @@ const asFiles = (path: string) => path.includes('/mountain/pictures/') ? false :
 // SHOW=house begins in front of a house with two rooms, to see its walls slide down, with the wand to change it.
 // WORLD=wide SHOW=walls AT=232,258 has a round house and a yard with slanting and round corners, and plenty to build more.
 // SHOW=hog begins next to a thistlehog, and SHOW=ending with a Wartlock that is almost beaten.
+// WORLD=wide SHOW=acorn begins with your first golden acorn, so a crow comes by. With AT=66.6,131 you are at a fence garden instead, and with AT=177,198 at stacked stones.
 // SHOW=hints begins at the last fence garden with plenty to feed the crow, and has buttons to the other puzzles.
 // SHOW=gardens begins at the last fence garden, and has buttons to put any of the spare boards there. Best with TIME=day.
 // SHOW=goals makes the list of goals pop up every time you have read the tablet. With AT=56.3,62.4 you begin next to it.
 // SHOW=sparkles begins with the goals and a workbench. With AT=66,51 the first puzzle is close, and with AT=187,168 the Wartlock.
 // SHOW=colors begins with the screen for your own look, which everyone else sees once, when they first come.
 // SHOW=waking begins as the game does for someone new: Wim calls you, and then comes that screen.
-// WORLD=wide SHOW=trail begins the first trail as someone new does, and SHOW=trail-seed at that step of it (GUIDE_STEPS in guide-steps.ts). SHOW=opened has all its gates open, with a sword and boots, for a look at any place with AT.
+// WORLD=wide SHOW=trail begins the first trail as someone new does, and SHOW=trail-seed at that step of it (GUIDE_STEPS in guide-steps.ts). SHOW=opened has all its gates open, with a sword and boots, for a look at any place with AT. SHOW=opened-lit adds the light for the mist on the mountain.
 // SHOW=updated begins with the message that people get after an update.
 // AT says where you begin, such as AT=156,132.
 // DEV=1 also shows what ?dev shows in the game.
@@ -126,6 +143,6 @@ export default defineConfig(({ mode }) => {
   return {
     define: { __BUILD__: JSON.stringify(build), __PULL__: JSON.stringify(pull), __MADE__: String(made), __MERGED__: JSON.stringify(merged), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
     build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : asFiles, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
-    plugins: trying ? [onePage] : [stylesInside, versionFile, landAhead],
+    plugins: trying ? [onePage] : [stylesInside, versionFile, landAhead, copyMayTell],
   };
 });

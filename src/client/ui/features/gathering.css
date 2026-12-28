@@ -7,7 +7,7 @@
 #gathered b { font: 600 1.2rem/1 Fredoka, sans-serif; color: #ffdf86; font-variant-numeric: tabular-nums; }
 @keyframes gathered { from { opacity: 0; transform: translateX(-1rem); } }
 @media (prefers-reduced-motion: reduce) { #gathered p { animation: none; } }
-body.at-garden #gathered { opacity: 0; }
+body.at-garden:not(.between-stones) #gathered { opacity: 0; }
 /* On a phone the row above the bar is below it, and the wand's buttons too while you build. */
 @media (max-width: 660px) {
   #gathered { left: 10px; bottom: calc(var(--above) + 70px); }

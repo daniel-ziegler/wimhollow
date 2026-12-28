@@ -1,4 +1,4 @@
-// The card for a recipe that the group just learned, after Becca's concept art: it pops up in a burst of leaves, and flies into the bag when you go on.
+// The big card for recipes from a puzzle, only for whoever solved it, after Becca's concept art. Everybody else hears of them from moments.ts. It pops up in a burst of leaves, and flies into the bag when you go on.
 import { ITEMS, listItems, RECIPES, type RecipeId } from '../../rules/items';
 import { LEAF, leaf, star, type Leaves } from './leaves';
 import { picture } from './pictures';

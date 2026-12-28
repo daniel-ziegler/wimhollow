@@ -3,11 +3,12 @@ import type { Adventure } from '../adventure';
 import type { BossKind } from './bosses';
 import type { Imp } from './imps';
 import type { ImpKind } from './kinds';
+import { REMADE } from './kinds/remade';
 import type { ToadAct } from './toad';
 
 export type GiantId = 'wartlock' | BossKind;
 export const GIANT_IDS: readonly GiantId[] = ['wartlock', 'seamantis', 'bellwether'];
-export const GIANT_NAMES: Readonly<Record<GiantId, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', bellwether: 'The Bellwether' };
+export const GIANT_NAMES: Readonly<Record<GiantId, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; } };
 export const isGiant = (id: string): id is GiantId => (GIANT_IDS as readonly string[]).includes(id);
 export type FoeId = ImpKind | GiantId;
 
@@ -20,6 +21,7 @@ const soon = (imp: Imp, key: string, at: number) => { imp.memory[key] = Math.min
 /** Every attack there is. The ids of the giants' attacks are the names of what they do in their own files. */
 export const ATTACKS = {
   imp: { pounce: { name: 'Pounce' } },
+  netter: { net: { name: 'Throws a net', tip: 'Stand still for it, then swing to tear it.' } },
   cub: { rush: { name: 'Rush and slash', tip: 'It waits until you look away from it.' } },
   hive: {
     fling: { name: 'Flings honey', holds: imp => { imp.memory.borne = 0; } },

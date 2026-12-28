@@ -3,6 +3,7 @@
 import type { Adventure } from '../adventure';
 import type { Items } from '../items';
 import { bestPick, BLOW, DONE, FINDS, givesOf, isGood, isOre, judge, LUCKY, oddsOf, ORES, ROCK_REACH, roll, WHOLE, workOf, type PickId, type Quality, type Rarity } from '../mining';
+import { countsFrom } from '../late';
 import { far } from '../numbers';
 import { solidRadius, type Thing } from '../things';
 import type { Player } from '../world';
@@ -10,6 +11,7 @@ import { isDown } from './combat';
 import type { Feature } from './feature';
 import { closedWithGear, hides } from './gathering';
 import { wornBy } from './gear';
+import { hasMined } from './guide';
 import { gainXp, XP } from './levels';
 import { rockSpots } from './mining-spots';
 
@@ -35,7 +37,7 @@ const CLEAR = 1.25;
 
 interface Part { blows: number; goods: number; perfects: number; work: number }
 interface Rock { work: number; at: number; parts: Map<string, Part> }
-interface State { rocks: Map<number, Rock>; people: Map<number, { streak: number; at: number }>; looked: number }
+interface State { rocks: Map<number, Rock>; people: Map<number, { streak: number; at: number; /** See countsFrom. */ from: number }>; looked: number }
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure) => { let s = states.get(adventure); if (!s) states.set(adventure, s = { rocks: new Map(), people: new Map(), looked: 0 }); return s; };
 const tell = (adventure: Adventure, news: MiningNews, player?: Player) => adventure.news('mining', news as never, player);
@@ -44,9 +46,9 @@ function strike(adventure: Adventure, player: Player, thing: Thing, late: number
   const { ore } = thing.state, pick = bestPick(adventure.bag(player)), { now } = adventure, { rocks, people } = stateOf(adventure);
   if (!isOre(ore) || !pick || isDown(adventure, player) || far(player, thing) > ROCK_REACH + SLACK) return;
   const last = people.get(player.id);
-  if (last && now - last.at < BLOW.apart) return;
+  if (last && now - last.from < BLOW.apart) return;
   const before = last && now - last.at < BLOW.rests ? last.streak : 0, off = Math.max(-1000, Math.min(1000, late)), quality = judge(off, ore, pick), streak = isGood(quality) ? before + 1 : 0, work = workOf(off, before, ore, pick);
-  people.set(player.id, { streak, at: now });
+  people.set(player.id, { streak, at: now, from: last ? countsFrom(last.from, BLOW.apart, now) : now });
   const rock = rocks.get(thing.id) ?? { work: 0, at: now, parts: new Map<string, Part>() }, key = adventure.key(player), part = rock.parts.get(key) ?? { blows: 0, goods: 0, perfects: 0, work: 0 };
   rocks.set(thing.id, rock); rock.parts.set(key, part);
   part.blows++; if (isGood(quality)) part.goods++; part.work += work; if (quality === 'perfect') part.perfects++;
@@ -63,7 +65,7 @@ function strike(adventure: Adventure, player: Player, thing: Thing, late: number
   // The news comes first, so that screens know of a find before it is in the bag.
   tell(adventure, { broke: thing.id, by: player.id, helped: got.map(g => [g.who.id, g.whole] as [number, boolean]), finds: got.flatMap(g => (g.find ? [[g.who.id, g.find] as [number, Rarity]] : [])) });
   adventure.change(thing, { gone: true, until: now + ORES[ore].back });
-  for (const { who, items } of got) { adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); }
+  for (const { who, items } of got) { hasMined(adventure, who); adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); }
 }
 
 /** Whether a rock has room to come back. */

@@ -1,14 +1,13 @@
 // Test tools: any item, recipe or thing. Shown in dev mode only (?dev). The rules answer them where ADVENTURES says testing.
-// Only "Reset world" is for everyone, on the prototype and test copies.
-import { query, TRY } from '../../address';
+// Only "Reset world" is for everyone, on the live game too.
+import { query, STAGE, TRY } from '../../address';
 import { ITEMS, itemsOf, RECIPES, recipesOf } from '../../../rules/items';
-import { IMP_KIND_IDS, IMP_KINDS, type ImpKind } from '../../../rules/features/kinds';
+import { plainOf, IMP_KIND_IDS, type ImpKind } from '../../../rules/features/kinds';
 import { isThingKind, THINGS } from '../../../rules/things';
 import { middleOf, PHASES } from '../../../rules/daytime';
 import { keepTime } from '../../view/sky';
 import { BOARDS, type BoardId } from '../../../rules/features/build';
 import { RESET_WORD, RETURN_WORD } from '../../../rules/features/testing';
-import { takesNotes } from '../../../rules/notes';
 import { attemptsList } from './attempts';
 import { speedsList } from './speeds';
 import { NO_FILL } from '../no-fill';
@@ -16,8 +15,8 @@ import { DEV, side, type App, type StartScreen } from './screen';
 import './testing.css';
 
 const ALONE = query.has('alone');
-/** Never on the live game, whichever branch this code is on: that address is the only one without notes. A page for trying one thing starts over when it is loaded again. */
-const FOR_EVERYONE = !__TRY__ && !query.has('test') && takesNotes(location.hostname);
+/** Whether everyone gets "Reset world", without dev mode. A page for trying one thing starts over when it is loaded again, and a stage of the game when it is pressed again. */
+const FOR_EVERYONE = !__TRY__ && !query.has('test') && STAGE === null;
 interface Question { title: string; text: string; word: string; /** A press is enough, because it is nobody else's. */ easy?: boolean; stay: string; go: string }
 const RESET: Question = {
   title: 'Reset the whole world?', word: RESET_WORD, easy: ALONE, stay: 'Keep the world', go: ALONE ? 'Start over' : 'Erase it for everyone',
@@ -73,7 +72,7 @@ export const testing: StartScreen = app => {
     time.textContent = `Time of day: ${phase ?? 'as it is'}`;
     keepTime(phase && middleOf(phase));
   });
-  const call = (foe: ImpKind) => button(`Call ${IMP_KINDS[foe].some.toLowerCase()}`, () => app.ask('testing', { foe }));
+  const call = (foe: ImpKind) => button(`Call ${plainOf(foe).some.toLowerCase()}`, () => app.ask('testing', { foe }));
   const open = button('Test tools', () => { panel.hidden = !panel.hidden; open.setAttribute('aria-expanded', String(!panel.hidden)); });
   open.setAttribute('aria-expanded', 'false');
   // A Life Pendant fully melded into the sword, with two hurt friends to swing it at. Not in the game yet.
@@ -119,7 +118,7 @@ export const testing: StartScreen = app => {
     button('Call the Wartlock', () => app.ask('testing', { boss: true })),
     button('Call a weak Wartlock', () => app.ask('testing', { boss: 'weak' })),
     button('Bring it back home', () => app.ask('testing', { boss: 'home' })),
-    ...(app.game.gear ? [button('Bring the Seamantis back home', () => app.ask('testing', { boss: 'seamantis' })), button('Bring the Bellwether back home', () => app.ask('testing', { boss: 'bellwether' }))] : []),
+    ...(app.game.gear ? [button('Bring the Seamantis back home', () => app.ask('testing', { boss: 'seamantis' })), button('Bring the Tollstorm back home', () => app.ask('testing', { boss: 'bellwether' }))] : []),
     ...IMP_KIND_IDS.map(call),
     button('Empty my bag', () => app.ask('testing', { empty: true })),
     ...Object.keys(THINGS).filter(isThingKind).map(kind => button(`Put ${THINGS[kind].name}`, () => app.ask('testing', { put: kind }))),

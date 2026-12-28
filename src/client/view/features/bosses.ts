@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { BOSS, BOSS_KINDS, homeOf, type BossKind, type BossNews } from '../../../rules/features/bosses';
 import { RAM, type LambAct } from '../../../rules/features/bosses/bellwether';
 import { ahead, cross, reachOf, type Rock, type Spot } from '../../../rules/features/bosses/marks';
-import { MANTIS } from '../../../rules/features/bosses/seamantis';
+import { MANTIS, THROW, THREAD } from '../../../rules/features/bosses/seamantis';
 import type { ItemId } from '../../../rules/items';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
@@ -13,10 +13,12 @@ import { Batch } from '../ink';
 import { aboveYou, heightAt } from '../mountain/ground';
 import { shapeOfItem, type Shape } from '../items';
 import { COLORS } from '../palette';
-import { join, put } from '../shapes';
+import { bare, part, join, put } from '../shapes';
 import { tintOfBody } from '../wind/looks';
 import { airOf } from '../wind/wind';
 import { BellwetherFigure, boulderShape, chunk, lambShape } from './bellwether-figure';
+import { REMADE } from '../../../rules/features/kinds/remade';
+import { stormlingShape, TollstormFigure } from './tollstorm-figure';
 import { BlowSparks, HOT, PALE } from './blow-sparks';
 import { bar, over, type BossFigure } from './boss-figure';
 import { BossLightning, TOWARD } from './boss-lightning';
@@ -27,7 +29,7 @@ import { hitLook, hitsOf } from './hit-looks';
 import { drivenBy } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
 import type { FeatureView, Scene } from './scene';
-import { button, needle, SeamantisFigure } from './seamantis-figure';
+import { bead, button, knot, needle, SeamantisFigure, wisp } from './seamantis-figure';
 import { SilkFigure } from './seamantis-silk';
 import { far } from '../../../rules/numbers';
 
@@ -41,20 +43,22 @@ interface Boulder extends Spot { age: number; /** Seconds since it broke, or -1.
 interface Ring extends Spot { radius: number; rocks: Rock[]; mesh: THREE.Mesh; wake: THREE.Mesh }
 interface Seam { from: Spot; way: number; at: number; shown: number }
 interface LambSeen extends Spot { facing: number; act: LambAct; age: number; heard: number; hurt: number; hops: number }
-interface Thread { a: number; b: number; button: Spot | null; left: number }
-interface Shade extends Spot { facing: number; age: number; swing: number }
+interface Thread { a: number; b: number; button: Spot | null; left: number; strands: number; of: number }
+interface Shade extends Spot { of: number; facing: number; age: number; swing: number }
 
 /** How wide each is down where the plants are, and how far out and how high a blow lands on it. */
 const SIZE: Record<BossKind, { wide: number; out: number; high: number; make: () => BossFigure }> = {
-  bellwether: { wide: 1.7, out: 1.55, high: 1.15, make: () => new BellwetherFigure().fuse() }, seamantis: { wide: 1.3, out: 1.05, high: 1.2, make: () => new SeamantisFigure().fuse() },
+  bellwether: { wide: 1.7, out: 1.55, high: 1.15, make: () => (REMADE.on ? new TollstormFigure() : new BellwetherFigure()).fuse() }, seamantis: { wide: 1.3, out: 1.05, high: 1.2, make: () => new SeamantisFigure().fuse() },
 };
 /** The silk bursts this long after she has begun to move in it, in seconds. */
 const BURSTS = 0.35, /** Above the grass of the mountain, which is a little uneven. */ OVER = 0.07, SEEN = 40, SIDES = 96;
-/** Someone's shadow that stands up: the shape of a player, all dark but for pale eyes. */
+/** Someone's shadow that stands up: the shape of a player, violet with a pale hem, a black face and bright eyes, so that nobody takes it for a friend or for a shadow on the ground. */
 function shadeShape() {
-  const dark = { cloak: 0x4a3c66, rim: 0x5d4d7c, scarf: 0x3f3358, ends: 0x3f3358, skin: 0x332a4a, eye: 0xf3e4ff, blush: 0x332a4a, nose: 0x332a4a, hood: outfitOf(0).hood } as const, parts = explorer(dark);
+  const dark = { cloak: 0x6c4fb0, rim: 0xd9c4ff, scarf: 0xd9c4ff, ends: 0xb79bf0, skin: 0x241a3a, eye: 0xffffff, blush: 0x241a3a, nose: 0x241a3a, hood: outfitOf(0).hood } as const, parts = explorer(dark);
   return join((['left', 'right', 'body', 'armL', 'armR', 'head'] as const).map(name => put(parts[name], JOINTS[name]))).scale(0.031, 0.031, 0.031);
 }
+/** Around its feet, and in a row on the ground from there to whom it belongs to. */
+const shadeRing = () => bare(part(new THREE.TorusGeometry(0.62, 0.045, 6, 40).rotateX(Math.PI / 2), 0xd9c4ff)), shadeDot = () => bare(part(new THREE.SphereGeometry(0.085, 10, 8).scale(1, 0.4, 1), 0xb79bf0));
 /** How high each jump goes, in tiles. */
 const HIGH: Record<string, number> = { leap: RAM.leap.high, pounce: 4.3, hop: 1.6 };
 
@@ -82,7 +86,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const nearest = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
   const between = (now: number) => { const t = Math.min(1, (now - heard) / gap), to = news ?? before; return { x: before.x + (to.x - before.x) * t, z: before.z + (to.z - before.z) * t, facing: before.facing + nearest(to.facing - before.facing) * t }; };
   const chunks: Bit[] = [], boulders = new Map<number, Boulder>(), rings: Ring[] = [], seams: Seam[] = [], needles: (Spot & { age: number; turn: number })[] = [], blows: { m: Hit; at: number }[] = [];
-  let thread: Thread | null = null, tied = 0, shade: Shade | null = null, shadeAt: Shade | null = null, shadeHurt = 9;
+  /** Her needle on its way, with the thread behind it. */
+  let needleOut: { from: Spot; way: number; at: number } | null = null;
+  let thread: Thread | null = null, tied = 0, frayed = 9, onButton = false, shade: Shade | null = null, shadeAt: Shade | null = null, shadeHurt = 9;
 
   /** What she throws to people when she gives up, and the stitches that she leaves in the air as she flies off. */
   const parcels: { who: number; item: ItemId; age: number; from: THREE.Vector3; aside: number }[] = [], sewn: { at: THREE.Vector3; turn: THREE.Quaternion; age: number }[] = [];
@@ -158,8 +164,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     if (figure) group.remove(figure.group);
     if (silk) group.remove(silk.group);
     if (fight.boss?.name === kind) fight.boss = null;
-    figure = null; silk = null; open = false; news = null; shown = ''; thread = shade = shadeAt = null; blows.length = parcels.length = seams.length = needles.length = 0; boulders.clear(); marks.clear();
+    figure = null; silk = null; open = false; news = null; shown = ''; thread = shade = shadeAt = needleOut = null; blows.length = parcels.length = seams.length = needles.length = 0; boulders.clear(); marks.clear();
     for (const r of rings) dropRing(r); rings.length = 0;
+    if (kind === 'seamantis') fight.knots.length = 0;
     storm?.clear(); armsOn = false; lambs.clear(); shadow.visible = false;
     nudge.x = nudge.z = 0; thump = 9; line.visible = edge.visible = false;
   };
@@ -186,6 +193,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     switch (what) {
       // The Bellwether
       case 'boulder': burst('dust', x, 0.15, z, 14, 2.4, 1.5); note('rumble'); break;
+      // Its bell is knocked silent.
+      case 'silent': shake(0.18); if (figure instanceof BellwetherFigure) figure.strike(1.6); burst('chunk', x, 1.6, z, 12, 3.4, 0.8); burst('dust', x, 1.2, z, 18, 3, 1.4); note('crash'); break;
       case 'butt': claw('bellwether', x, z, at.facing, RAM.butt.arc, RAM.butt.radius, { y: 0.7, deep: 0.5 }); note('swoosh'); break;
       case 'charge': note('gallop'); burst('dust', x, 0.15, z, 16, 3, 1.7); break;
       case 'crash': shake(0.2); note('crash'); burst('chunk', x, 0.9, z, 12, 3.4, 1); burst('dust', x, 0.4, z, 22, 3.6, 1.9); ring('bellwether', x, z, 2.6); break;
@@ -222,9 +231,13 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         break;
       }
       case 'seam': seams.push({ from: { x, z }, way, at: MANTIS.sew.from, shown: MANTIS.sew.from }); note('stitch'); break;
-      case 'tie': tied = 0; note('thread'); break;
+      case 'throw': needleOut = { from: { x, z }, way, at: 0.8 }; note('swoosh'); break;
+      case 'missed': needleOut = null; burst('dust', x, 0.1, z, 6, 1.6, 1); note('untied'); break;
+      case 'tie': tied = 0; needleOut = null; note('thread'); burst('silk', x, 0.7, z, 10, 2.4, 0.8); break;
       case 'jam': note('jam'); shake(0.08); burst('ember', at.x + Math.sin(at.facing) * 1.8, 1.4, at.z + Math.cos(at.facing) * 1.8, 16, 3, 1.4); break;
       case 'untied': note('untied'); break;
+      case 'fray': frayed = 0; onButton = !!thread?.button && far(thread.button, { x, z }) < 0.3; note('fray'); sparks.throw(x, 0.7, z, Math.random() * 6, 12, 0.7, PALE); burst('silk', x, 0.7, z, 5, 2, 0.7); break;
+      case 'snap': note('snap'); shake(0.06); burst('silk', x, 0.7, z, 16, 3.2, 1.1); burst('ember', x, 0.7, z, 8, 2.8, 1); sparks.throw(x, 0.7, z, Math.random() * 6, 24, 1.1, HOT); break;
       case 'shade': note('shade'); burst('dust', x, 0.3, z, 14, 1.8, 1.3); break;
       case 'slash': air.sweep({ x, z, y: 0.6, dir: way, arc: MANTIS.shade.arc, far: MANTIS.shade.reach, tint: tintOfBody('seamantis', 'shadow') }, performance.now()); note('swoosh'); break;
       case 'shadehit': shadeHurt = 0; note('soft'); sparks.throw(x, 0.8, z, Math.random() * 6, 12, 0.7, PALE); break;
@@ -396,7 +409,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         else if (l.act === 'fly') { y = 0.3 + Math.abs(Math.sin(age * 6)) * 0.4; turn += age * 16; lean = age * 11; }
         herd.push(matrix(l.x, y, l.z, turn, [1.25 * (1 + squash) * (2 - tall), 1.25 * tall * (1 - squash), 1.25 * (1 + squash) * (2 - tall)], lean));
       }
-      place('lamb', lambShape, herd);
+      place(REMADE.on ? 'stormling' : 'lamb', REMADE.on ? stormlingShape : lambShape, herd);
       storm?.frame(Math.min(elapsed, 100));
 
       // The seam: a needle every so often, up and back down, and a stitch of thread between them.
@@ -408,22 +421,50 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       }
       const up: THREE.Matrix4[] = [];
       for (let i = needles.length - 1; i >= 0; i--) { const n = needles[i]!, t = (n.age += seconds); if (t > 0.85) { needles.splice(i, 1); continue; } const high = t < 0.1 ? t / 0.1 : t > 0.6 ? 1 - (t - 0.6) / 0.25 : 1; up.push(matrix(n.x, (high - 1) * 1.45, n.z, n.turn, 1.15, 0.22)); }
+      const paints = (golden: boolean) => { (line.material as THREE.MeshBasicMaterial).color.copy(golden ? GOLD : RED); (edge.material as THREE.MeshBasicMaterial).color.copy(golden ? GOLD_EDGE : RED_EDGE); };
+      const lays = (curve: THREE.Curve<THREE.Vector3>, thick: number, around: number) => { for (const [mesh, size] of [[line, thick], [edge, around]] as const) { mesh.geometry.dispose(); mesh.geometry = new THREE.TubeGeometry(curve, 22, size, 7); } };
+      // Big and level, with its eye behind, where the thread is.
+      let tip: THREE.Vector3 | null = null;
+      if (needleOut) {
+        needleOut.at = Math.min(THROW.long, needleOut.at + THROW.speed * seconds);
+        const p = ahead(needleOut.from, needleOut.way, needleOut.at); tip = new THREE.Vector3(p.x, 0.75, p.z);
+        up.push(matrix(p.x, 0.75, p.z, needleOut.way + Math.PI, 1.5, Math.PI / 2));
+      }
       place('needle', needle, up);
 
-      const spots = ends();
-      line.visible = edge.visible = spots !== null;
+      const spots = ends(), bows: THREE.Matrix4[] = [], loose: THREE.Matrix4[] = [], on: THREE.Matrix4[] = [], off: THREE.Matrix4[] = [];
+      frayed += seconds; if (kind === 'seamantis') fight.knots.length = 0;
+      line.visible = edge.visible = spots !== null || tip !== null;
+      if (tip && !spots && figure instanceof SeamantisFigure) {
+        const hand = figure.spool(new THREE.Vector3()), way = tip.clone().sub(hand), side = new THREE.Vector3(way.z, 0, -way.x).normalize();
+        // It wriggles a little on its way.
+        paints(false);
+        lays(new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => { const t = i / 8; return hand.clone().addScaledVector(way, t).addScaledVector(side, Math.sin(t * 9 - now * 0.03) * 0.16 * Math.sin(Math.PI * t)); })), 0.055, 0.085);
+      }
       if (spots) {
         tied += seconds;
-        // It flies out from her spool, and then sags between the two, less the further they are apart.
-        const [a, b] = spots, grown = Math.min(1, tied / 0.18), from = figure instanceof SeamantisFigure && grown < 1 ? figure.spool(new THREE.Vector3()) : b, end = from.clone().lerp(b, grown), long = a.distanceTo(end), sag = Math.min(0.42, 2.2 / Math.max(2, long)), golden = caught(a, b);
+        // The needle goes on from whom it caught to the other end. Then the thread sags between the two, less the further they are apart.
+        const [a, b] = spots, grown = Math.min(1, tied / 0.18), end = a.clone().lerp(b, Math.max(0.02, grown)), long = a.distanceTo(end), sag = Math.min(0.42, 2.2 / Math.max(2, long)), golden = caught(a, b);
+        // Thinner with every hit.
+        const { strands, of } = thread!, whole = 0.6 + 0.4 * strands / of;
         const curve = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => { const t = i / 8, p = a.clone().lerp(end, t); p.y = Math.max(0.06, p.y - Math.sin(Math.PI * t) * sag); return p; }));
-        for (const [mesh, thick] of [[line, golden ? 0.06 : 0.045], [edge, golden ? 0.09 : 0.07]] as const) { mesh.geometry.dispose(); mesh.geometry = new THREE.TubeGeometry(curve, 22, thick, 7); }
-        const paint = line.material as THREE.MeshBasicMaterial, rim = edge.material as THREE.MeshBasicMaterial;
+        lays(curve, (golden ? 0.06 : 0.045) * whole, (golden ? 0.09 : 0.07) * whole);
         // Gold: her scissors would cut it here. It blinks shortly before it lets go by itself.
-        paint.color.copy(golden ? GOLD : RED); rim.color.copy(golden ? GOLD_EDGE : RED_EDGE);
-        if (thread!.left < 1.5 && Math.sin(now * 0.03) > 0.3) line.visible = edge.visible = false;
+        paints(golden);
+        const blinks = thread!.left < 1.5 && Math.sin(now * 0.03) > 0.3;
+        if (blinks) line.visible = edge.visible = false;
+        if (grown === 1) {
+          // The bow shakes when somebody hits it, pieces come loose, and the beads over it say how many hits are left.
+          const at = curve.getPoint(0.5), jolt = Math.max(0, 1 - frayed / 0.28), lean = Math.sin(frayed * 55) * 0.5 * jolt, size = 1 + (onButton ? 0.15 : 0.45) * jolt, y = Math.max(0.42, at.y + 0.12), lost = of - strands;
+          fight.knots.push({ x: at.x, z: at.z, radius: THREAD.knot }); if (thread!.button) fight.knots.push({ ...thread!.button, radius: THREAD.button });
+          if (!blinks) bows.push(matrix(at.x, y, at.z, 0.2 + lean, size));
+          for (let i = 0; i < lost * 2; i++) loose.push(new THREE.Matrix4().compose(new THREE.Vector3(at.x, y, at.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.25, 0, (i % 2 ? 1 : -1) * (0.45 + (i >> 1) * 0.62) + lean * 0.4)), new THREE.Vector3(1, 1, 1)));
+          for (let i = 0; i < of; i++) (i < strands ? on : off).push(matrix(at.x + (i - (of - 1) / 2) * 0.27, y + 0.72, at.z, 0, 1 + (i === strands ? 0.8 * jolt : 0)));
+        }
       }
-      place('button', button, thread?.button ? [matrix(thread.button.x, 0, thread.button.z, 0.4, Math.min(1, 0.3 + tied * 5))] : []);
+      place('knot', knot, bows); place('wisp', wisp, loose); place('bead', bead(true), on, true); place('spent', bead(false), off);
+      const rocks = onButton ? Math.sin(frayed * 50) * 0.22 * Math.max(0, 1 - frayed / 0.3) : 0;
+      place('button', button, thread?.button ? [matrix(thread.button.x, 0, thread.button.z, 0.4, Math.min(1, 0.3 + tied * 5), rocks)] : []);
 
       if (shade) {
         shadeAt ??= { ...shade };
@@ -434,8 +475,12 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       if (shadeAt) {
         // It gets up from the ground, and winds up before it strikes.
         const { lands } = MANTIS.shade, rise = Math.min(1, shadeAt.age / 0.5), s = shadeAt.swing, wind = s < 0 ? 0 : s < lands ? -Math.min(1, s / (lands * 0.8)) * 0.75 : Math.max(0, 1 - (s - lands) / 0.3) * 0.95, squash = Math.max(0, 1 - shadeHurt / 0.2) * 0.18;
-        place('shade', shadeShape, [matrix(shadeAt.x, Math.sin(now * 0.004) * 0.03, shadeAt.z, shadeAt.facing + wind, [1 + squash, Math.max(0.03, rise) * (1 - squash), 1 + squash], s >= 0 && s < lands ? -0.12 * Math.min(1, s / lands) : 0)]);
-      } else place('shade', shadeShape, []);
+        place('shade', shadeShape, [matrix(shadeAt.x, Math.sin(now * 0.004) * 0.03, shadeAt.z, shadeAt.facing + wind, [1.12 + squash, Math.max(0.03, rise) * 1.12 * (1 - squash), 1.12 + squash], s >= 0 && s < lands ? -0.12 * Math.min(1, s / lands) : 0)]);
+        const owner = shade && personAt(shade.of), dots: THREE.Matrix4[] = [], away = owner ? far(owner, shadeAt) : 0;
+        // The dots run from its owner to it.
+        if (owner) for (let d = 0.75 + (now * 0.0012) % 0.45; d < away - 0.4; d += 0.45) { const t = d / away; dots.push(matrix(owner.x + (shadeAt.x - owner.x) * t, 0.07, owner.z + (shadeAt.z - owner.z) * t, 0, 1)); }
+        place('shade-ring', shadeRing, [matrix(shadeAt.x, 0.07, shadeAt.z, 0, rise * (1 + 0.06 * Math.sin(now * 0.006)))], true); place('shade-dot', shadeDot, dots, true);
+      } else { place('shade', shadeShape, []); place('shade-ring', shadeRing, [], true); place('shade-dot', shadeDot, [], true); }
 
       // What she throws, in a high curve to each person, spinning.
       const thrown = new Map<ItemId, THREE.Matrix4[]>();

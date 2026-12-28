@@ -3,17 +3,21 @@ import * as THREE from 'three';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { IMP, windOf } from '../../../rules/features/imps';
+import { tube } from '../model';
+import { REMADE } from '../../../rules/features/kinds/remade';
+import { IMPS } from '../../../rules/features/kinds/lighter';
 import { reactsOf } from '../../../rules/features/reacts';
 import { springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { ball, even, eye, onEgg, petal, piece, softBrow, spot } from '../face';
 import { dark } from '../ink';
 import { flashOf, litPart } from './lit';
+import { bundleShape, netShape } from './net-shapes';
 import { COLORS, INK } from '../palette';
 import { bare, join } from '../shapes';
 import { clamp, out3, smooth } from '../../../rules/numbers';
 
-const { plums, violets, pinks, woods } = COLORS;
+const { violets, pinks, woods } = COLORS;
 const TUFT = [violets[2], pinks[0], pinks[2], 0xf58fbd, 0xffc4dc];
 /** The models are made in small units, and the imp is about 1 tile tall. */
 const UNIT = 0.0275;
@@ -44,10 +48,21 @@ const sore = () => [
   ...cheeks(), ...onEgg(EGG, 0, -2.5, 0, [spot(LIP, FLAT, [1.2, 1.2, 0.5])]),
 ];
 
-function shapes() {
+/** The new version's hair stands up like a flame, so that nobody takes it for a thistlehog, whose petals lie in a low, wide dome. When it is about to pounce, it opens. */
+const FLAME = { up: [0.95, 1.08, 1.2, 1.34, 1.5], long: [15, 18.5, 21, 23, 25], colors: [0xb93078, 0xe04a7c, 0xf5686c, 0xff9766, 0xffd38c] } as const;
+/** A bent thorn at each side of its head. */
+const thorn = (s: number) => piece(tube([[0, 0, 0], [s * 3.6, 1.2, 0.4], [s * 5.6, 4.6, 0.8], [s * 5.2, 8.6, 1]], t => 1.75 * (1 - t) + 0.12, 14, 8), 0xf3dcb0, [s * 7.2, 18, 0.6]);
+
+/** The Snare imp: the color of a pond, with hair like a wet mop that hangs to one side, and a coil of vines around its middle. */
+const MOP = { up: [0.55, 0.8, 1.02, 1.22, 1.45], long: [15, 16.5, 17, 16, 14], colors: [0x1f6f6d, 0x2f9488, 0x56bda0, 0x9be0bd, 0xe6f6c4] } as const, POND = [0x1d5358, 0x2b7473, 0x3d9189] as const, VINE = [0xf3dcb0, 0xd9b678] as const;
+/** The coil, one ring over the other from hip to shoulder. */
+const coil = () => [0, 1, 2].map(i => piece(new THREE.TorusGeometry(10.9 - i * 0.25, 1, 7, 30), VINE[i % 2]!, [0, 8.2 + i * 1.9, 0], [Math.PI / 2 + 0.1 * (i - 1), 0.12, 0]));
+
+function shapes(newer: boolean, snare: boolean) {
+  const plums: readonly number[] = snare ? POND : COLORS.plums;
   const torso = [
-    even(piece(ball(32, 24), plums[2], EGG.at, FLAT, EGG.size), 0.5),
-    piece(ball(), plums[0], [0, 20, -1.6], FLAT, [6.8, 3, 6]),
+    even(piece(ball(32, 24), plums[2]!, EGG.at, FLAT, EGG.size), 0.5),
+    piece(ball(), plums[0]!, [0, 20, -1.6], FLAT, [6.8, 3, 6]),
   ];
   for (let row = 0; row < 2; row++) for (let i = 0; i < 9; i++) {
     const a = (i + row * 0.5) / 9 * TAU;
@@ -55,21 +70,24 @@ function shapes() {
     torso.push(piece(spike(), plums[row]!, [Math.sin(a) * (8.6 - row * 1.6), 17 + row * 2.4, Math.cos(a) * (7.8 - row * 1.4)], [2.35, a, 0], [2.9, 9, 0.9]));
   }
 
+  if (snare) torso.push(...coil()); else if (newer) torso.push(thorn(1), thorn(-1));
+
   const calm = face(false), angry = face(true), ouch = sore();
-  const tuft = TUFT.flatMap((color, k) => {
-    const count = [12, 11, 9, 7, 3][k]!, up = [0.2, 0.48, 0.78, 1.08, 1.4][k]!, long = [11, 13.5, 15, 16, 16][k]!;
+  const own = snare ? MOP : FLAME, tuft = (newer ? own.colors : TUFT).flatMap((color, k) => {
+    const count = [12, 11, 9, 7, 3][k]!, up = (newer ? own.up : [0.2, 0.48, 0.78, 1.08, 1.4])[k]!, long = (newer ? own.long : [11, 13.5, 15, 16, 16])[k]!;
     return Array.from({ length: count }, (_, i) => {
-      const a = (i + k * 0.5) / count * TAU, short = Math.cos(a) > 0.4 && k < 2 ? 0.62 : 1;
+      const a = (i + k * 0.5) / count * TAU, short = !newer && Math.cos(a) > 0.4 && k < 2 ? 0.62 : 1;
       return piece(spike(), color, [Math.sin(a) * (4 - k * 0.8), k * 0.5, Math.cos(a) * (4 - k * 0.8)], [Math.PI / 2 - up, a, 0], [1.75, long * short * (0.92 + (i * 7 % 5) * 0.04), 1]);
     });
   });
   const arm = (s: number) => dark(join([
-    piece(new THREE.CapsuleGeometry(1.4, 6, 3, 7), plums[0], [s * 3.6, 0, 0], [0, 0, Math.PI / 2]),
-    ...[-0.65, 0, 0.65].map(q => piece(spike(), plums[1], [s * 6.4, 0, 0], [Math.PI / 2, s * Math.PI / 2 + q, 0], [1.3, 5.6, 0.8])),
+    piece(new THREE.CapsuleGeometry(1.4, 6, 3, 7), plums[0]!, [s * 3.6, 0, 0], [0, 0, Math.PI / 2]),
+    ...[-0.65, 0, 0.65].map(q => piece(spike(), plums[1]!, [s * 6.4, 0, 0], [Math.PI / 2, s * Math.PI / 2 + q, 0], [1.3, 5.6, 0.8])),
   ]));
   return { torso: join(torso), calm: join(calm), angry: join(angry), ouch: join(ouch), tuft: join(tuft), foot: dark(piece(ball(10, 7), woods[0], [0, 1.7, 1.4], FLAT, [3.1, 2, 4.4])), left: arm(1), right: arm(-1) };
 }
-let made: ReturnType<typeof shapes> | null = null;
+const made: { [version: string]: ReturnType<typeof shapes> } = {};
+let held: { bundle: THREE.BufferGeometry; open: THREE.BufferGeometry } | null = null;
 
 
 // Marked like people, so that nobody's see-through version shows on top of an imp.
@@ -82,9 +100,14 @@ export class ImpFigure {
   private readonly flash = flashOf();
   private readonly calm; private readonly angry; private readonly ouch; private readonly feet; private readonly arms;
   private stride = 0;
+  /** What a Snare imp holds: its net rolled up, and the one that it whirls over its head. */
+  private readonly bundle: THREE.Object3D | null = null; private readonly net: THREE.Object3D | null = null;
+  private readonly newer: boolean;
 
-  constructor() {
-    const s = made ??= shapes();
+  /** snare: the one that throws nets, which has only one version. */
+  constructor(private readonly snare = false) {
+    const newer = snare || REMADE.on, s = made[snare ? 'snare' : String(newer)] ??= shapes(newer, snare);
+    this.newer = newer;
     const add = (shape: THREE.BufferGeometry, to: THREE.Object3D) => {
       const whole = litPart(shape, this.flash);
       to.add(whole);
@@ -97,6 +120,11 @@ export class ImpFigure {
     this.feet = [add(s.foot, this.group), add(s.foot, this.group)];
     this.arms = [add(s.left, this.body), add(s.right, this.body)];
     this.arms.forEach((a, i) => a.position.set(i ? -8.6 : 8.6, 12.5, 1));
+    if (snare) {
+      const { bundle, open } = held ??= { bundle: bundleShape(), open: netShape() };
+      this.bundle = add(bundle, this.arms[1]!); this.bundle.position.set(-9, -1, 1); this.bundle.scale.setScalar(1 / UNIT);
+      this.net = add(open, this.group); this.net.visible = false;
+    }
     this.body.rotation.order = 'YXZ';
     this.group.scale.setScalar(UNIT);
   }
@@ -114,8 +142,8 @@ export class ImpFigure {
   pose(imp: SeenImp, now: number, seconds: number) {
     const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), sp = Math.min(1, imp.speed / IMP.speed);
     // Your own punch shows at once, and the server's answer follows.
-    const state = sinceHit < 0.25 && imp.state !== 'dead' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
-    let tall = 1, y = 0, pitch = 0, roll = 0, turn = 0, flare = 0, arms = 0, armX = 0, hot = 0, spin = 0, walk = 0;
+    const state = sinceHit < 0.25 && imp.state !== 'dead' && imp.state !== 'plug' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
+    let tall = 1, y = 0, pitch = 0, roll = 0, turn = 0, flare = 0, arms = 0, armX = 0, hot = 0, spin = 0, walk = 0, kicks = 0;
     this.stride += imp.speed * seconds * 3.6;
     switch (state) {
       case 'idle': case 'chase': {
@@ -127,16 +155,21 @@ export class ImpFigure {
       }
       case 'wind': {
         const wind = windOf(imp), q = clamp(imp.t / wind), e = out3(Math.min(1, q * 1.6)), last = imp.t > wind - IMP.lock;
+        // It stands tall under its net and sways with it.
+        if (this.snare) { tall = 1 + 0.08 * e; pitch = -0.12 * e; roll = Math.sin(t * 15) * 0.1 * e; flare = 0.35 * e; arms = 1.9 * e; hot = last ? 0.45 : 0.12 * e * (0.5 + 0.5 * Math.sin(t * 24)); this.whirls(q, t); break; }
         tall = 1 - 0.3 * e; pitch = -0.3 * e; roll = Math.sin(time * 48) * 0.035 * q; flare = e * 1.1 + (last ? 0.4 : 0); arms = e;
         hot = last ? 0.5 : (imp.mad ? 0.36 : 0.2) * e * (0.5 + 0.5 * Math.sin(t * 24));
         break;
       }
-      case 'pounce': { const q = clamp(imp.t / IMP.pounce); y = Math.sin(q * Math.PI) * 13; tall = 1.1; pitch = 0.75 - 0.4 * q; arms = 1.3; armX = -1.1; flare = -0.35; hot = 0.2; break; }
+      case 'pounce': if (this.snare) { const q = out3(clamp(imp.t / 180)); pitch = 0.55 * q; arms = 1.1; armX = -1.3 * q; flare = -0.2; break; } { const q = clamp(imp.t / IMP.pounce); y = Math.sin(q * Math.PI) * 13; tall = 1.1; pitch = 0.75 - 0.4 * q; arms = 1.3; armX = -1.1; flare = -0.35; hot = 0.2; break; }
+      // Its thistle is stuck in the ground, and it kicks with its feet until it pops out.
+      case 'plug': { const into = out3(clamp(imp.t / 140)), out = smooth(clamp((imp.t - IMPS.stuck + 220) / 220)), e = into * (1 - out); y = 27 * e + Math.sin(out * Math.PI) * 9; pitch = Math.PI * e; roll = Math.sin(time * 17) * 0.13 * e; arms = 1.3; armX = Math.sin(time * 15) * 0.5; kicks = e; break; }
       case 'tired': { const q = clamp(imp.t / IMP.tired); tall = 1 - 0.26 * Math.exp(-t * 7) + Math.sin(time * 11) * 0.03; roll = Math.sin(t * 9) * 0.12 * (1 - q); turn = Math.sin(t * 7) * 0.25 * (1 - q); flare = -0.3 * (1 - q); arms = -0.3; break; }
       case 'hurt': { const q = clamp(Math.min(imp.state === 'hurt' ? imp.t / IMP.hurt : 0, sinceHit / 0.5) || sinceHit / 0.5), e = reacts.bend * (1 - smooth(q)); y = Math.sin(Math.min(1, q * 1.5) * Math.PI) * 5 * reacts.bend; pitch = -0.5 * e; arms = 1.2 * e; flare = 0.5 * e; break; }
       case 'dead': { const q = clamp(imp.t / 220); y = Math.sin(q * 1.6) * 14 * reacts.fling; pitch = -0.9 * q; spin = q * 5 * reacts.fling; tall = 1 + q * 0.15; arms = 1.4; flare = 0.8; break; }
       case 'sprout': { const q = clamp(imp.t / IMP.sprout), u = (q - 0.45) / 0.55 - 1, e = q < 0.45 ? 0.32 * out3(q / 0.45) : 0.32 + 0.68 * (1 + 2.4 * u ** 3 + 1.4 * u ** 2); y = -30 * (1 - e); roll = q < 0.55 ? Math.sin(time * 40) * 0.05 : 0; flare = q < 0.5 ? -0.35 : 0.3 * (1 - q); arms = 1 - q; break; }
     }
+    if (this.net) { this.net.visible = state === 'wind'; this.bundle!.visible = state === 'idle' || state === 'chase' || state === 'hurt' || state === 'sprout'; }
     // A hit squashes it for a moment, and nudges it before the server's push arrives.
     const squash = springOf(imp.kind, sinceHit, 0.42), nudge = 0.24 * reacts.jerk * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
     // It trembles while the hit holds the picture.
@@ -147,16 +180,24 @@ export class ImpFigure {
     this.group.position.set(imp.x + Math.sin(imp.hitDir) * nudge + Math.cos(imp.hitDir) * shiver, 0, imp.z + Math.cos(imp.hitDir) * nudge - Math.sin(imp.hitDir) * shiver);
     this.group.rotation.y = imp.facing + spin;
     this.body.position.y = y; this.body.scale.set(wide, tall, wide); this.body.rotation.set(pitch - 0.2, turn, roll);
-    this.hair.scale.set(1 + flare * 0.34, 1 + Math.abs(flare) * 0.14, 1 + flare * 0.34); this.hair.rotation.x = -pitch * 0.6 - 0.1;
+    const opens = this.newer ? 0.6 : 0.34, lower = this.newer ? -0.2 : 0.14;
+    this.hair.scale.set(1 + Math.max(-0.5, flare * opens), 1 + Math.abs(flare) * lower, 1 + Math.max(-0.5, flare * opens)); this.hair.rotation.x = -pitch * 0.6 - 0.1;
     this.arms[0]!.rotation.set(0, armX, arms * 0.9 - 0.35); this.arms[1]!.rotation.set(0, armX, -arms * 0.9 + 0.35);
     const w = Math.sin(this.stride) * walk, air = y > 1 ? y * 0.8 : 0, under = state === 'sprout' ? y : 0;
     this.feet[0]!.position.set(4.4, Math.max(0, w) * 3 + air + under, w * 5); this.feet[1]!.position.set(-4.4, Math.max(0, -w) * 3 + air + under, -w * 5);
+    if (kicks) this.feet.forEach((foot, i) => foot.position.set(i ? -4.4 : 4.4, y - 2 * kicks + Math.sin(time * 19 + i * Math.PI) * 3 * kicks, Math.cos(time * 19 + i * Math.PI) * 3 * kicks));
     // Also when it is too mad to stop, or those hits would seem to do nothing.
-    const sore = state === 'hurt' || state === 'dead' || sinceHit < 0.25 || !!imp.wince;
+    const sore = state === 'hurt' || state === 'dead' || state === 'plug' || sinceHit < 0.25 || !!imp.wince;
     const angry = !sore && (state === 'wind' || state === 'pounce');
     this.ouch.visible = sore; this.angry.visible = angry; this.calm.visible = !sore && !angry;
     const blink = whiteAt(imp.kind, sinceHit);
     this.flash.color.set(blink > hot ? COLORS.golds[3] : COLORS.corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
     this.flash.visible = this.flash.opacity > 0.01;
+  }
+  /** The net opens over its head and turns faster and faster. q: how far along it is, t: seconds. */
+  private whirls(q: number, t: number) {
+    const open = out3(Math.min(1, q * 2.2)) * (0.62 + 0.38 * q), size = open / UNIT;
+    this.net!.position.set(0, 41 + 3 * q, 0); this.net!.scale.set(size, size * 0.8, size);
+    this.net!.rotation.set(0.16 * Math.sin(t * 15), -(t * 7 + t * t * 9), 0.16 * Math.cos(t * 15));
   }
 }

@@ -10,6 +10,7 @@ import { BALM, mendsWith, SICKLE, staffOf } from '../../rules/features/healing';
 import { KNIVES } from '../../rules/features/offhands';
 import { GUARD } from '../../rules/features/shield';
 import { itemInfo, type ItemId } from '../../rules/items';
+import { SPIRIT } from '../../rules/spirit';
 
 export interface Numbers {
   /** For each hit of a combo, or each throw: all that the nearest enemy takes. */
@@ -53,17 +54,19 @@ const arrowsIn = (item: ItemId, move: number) => (item === 'ramhorn_bow' && move
 const again = (n: number, twice: boolean) => (twice ? [tenth(n), tenth(n * TWICE.part)] : [tenth(n)]);
 /** A main hand and a shield don't act twice with it: they are this much stronger. */
 export const powerOf = ({ stronger, twice }: SlotBuild) => stronger * (twice ? 1 + TWICE.part : 1);
+/** Elements that add something to the hit itself. With the newer gear they put stacks on whoever is hit instead, which effects.ts tells. */
+const instant = (elements: readonly Element[]): readonly Element[] => (SPIRIT.on ? [] : elements);
 /** What an element adds to a hit that isn't a main hand's own. */
-const withElement = (damage: number, elements: readonly Element[]) => ({ deals: [tenth(damage + (elements.includes('fire') ? burns(damage) : 0))], ...(elements.includes('lightning') && { jumps: [jumps(damage)] }) });
+const withElement = (damage: number, all: readonly Element[]) => { const elements = instant(all); return  ({ deals: [tenth(damage + (elements.includes('fire') ? burns(damage) : 0))], ...(elements.includes('lightning') && { jumps: [jumps(damage)] }) }); };
 
 export function numbersOf(piece: SlotBuild): Numbers {
-  const { item, elements, efficacy, stronger, quicker, bigger, twice, mends, finales = 0, grander } = piece, [fire, lightning, life] = [elements.includes('fire'), elements.includes('lightning'), elements.includes('life')], grown = grows(efficacy), power = powerOf(piece), wait = itemInfo(item).dash?.recharge ?? 0;
+  const { item, elements, efficacy, stronger, quicker, bigger, twice, mends, finales = 0, grander } = piece, [fire, lightning] = [instant(elements).includes('fire'), instant(elements).includes('lightning')], life = elements.includes('life'), grown = grows(efficacy), power = powerOf(piece), wait = itemInfo(item).dash?.recharge ?? 0;
   const all = { bigger, ...(mends && { balm: BALM.heals }) }, dash = { wait: wait / quicker, charges: (itemInfo(item).dash?.charges ?? 0) + (twice ? 1 : 0) };
   if (isWeapon(item)) {
     const staff = staffOf(item), { moves } = WEAPONS[item], own = staff ? staff.pulses.map(p => p.damage) : moves.map(m => m.damage), combo = own.map((damage, i) => ({ damage, of: i, power }));
     // Each finale is the last hit again, or a whole beam, see finale.ts.
     for (let nth = 1; nth <= finales; nth++) combo.push(...(staff ? own : own.slice(-1)).map((damage, i) => ({ damage, of: staff ? i : own.length - 1, power: power * finalePower(nth, grander) })));
-    const hits = combo.map(h => tenth(h.damage * h.power)), ends = (i: number) => combo[i]!.of === own.length - 1, times = [...moves.map((_, i) => moveIn(item, i)), ...Array.from({ length: finales }, (_, i) => moveIn(item, moves.length - 1, i + 1, i + 1 < finales))].map(m => m.time / quicker), stolen = life && !staff ? steals(hits.map((n, i) => n * arrowsIn(item, combo[i]!.of)), times, efficacy) : [];
+    const hits = combo.map(h => tenth(h.damage * h.power)), ends = (i: number) => combo[i]!.of === own.length - 1, times = [...moves.map((_, i) => moveIn(item, i)), ...Array.from({ length: finales }, (_, i) => moveIn(item, moves.length - 1, i + 1, i + 1 < finales))].map(m => m.time / quicker), stolen = life && !SPIRIT.on && !staff ? steals(hits.map((n, i) => n * arrowsIn(item, combo[i]!.of)), times, efficacy) : [];
     const mends = mendsWith(piece), heals = hits.map((_, i) => tenth((mends && staff ? staff.pulses[combo[i]!.of]!.heals * combo[i]!.power : mends && item === 'harvest_sickle' && ends(i) ? SICKLE.heals * power : 0) + (stolen[i] ?? 0) + (staff && life && ends(i) ? grown : 0)));
     return {
       ...all, time: times.reduce((sum, t) => sum + t, 0),
@@ -78,7 +81,7 @@ export function numbersOf(piece: SlotBuild): Numbers {
     }
     case 'silver_knives': return { ...all, wait: KNIVES.wait / quicker, ...withElement(tenth(KNIVES.damage * power), elements) };
     case 'leather_boots': return { ...all, ...dash, ...(elements.length && { deals: [tenth(TRAIL.damage * stronger)] }) };
-    case 'clover_boots': return { ...all, ...dash, ...(elements.length && withElement(tenth(CLOVER.damage * stronger), elements)), ...(life && { heals: [grown], grows: grown }) };
+    case 'clover_boots': return { ...all, ...dash, ...(elements.length && withElement(tenth(CLOVER.damage * stronger), elements)), ...(life && !SPIRIT.on && { heals: [grown], grows: grown }) };
     case 'life_pendant': { const [first = 0, ...more] = again(LIFE.heals * stronger, twice); return { ...all, wait: THROW.every / quicker, heals: [tenth(first + grown), ...more], grows: grown }; }
     case 'fire_pendant': case 'lightning_pendant': return { ...all, wait: THROW.every / quicker, deals: again(THROW.damage * stronger, twice), near: again(THROW.near * stronger, twice) };
   }
@@ -88,5 +91,5 @@ export function numbersOf(piece: SlotBuild): Numbers {
 /** The small move that this piece lends through a Buckle. */
 export function lentBy(piece: SlotBuild): Numbers {
   const power = powerOf(piece), hit = LENT.hits[piece.item], heals = (mendsWith(piece) && LENT.heals[piece.item]) || 0;
-  return { bigger: piece.bigger, ...(hit && withElement(tenth(hit.damage * power), piece.elements)), ...(heals && { heals: [tenth(heals * power)] }), ...(hit && piece.elements.includes('life') && { grows: grows(piece.efficacy) }) };
+  return { bigger: piece.bigger, ...(hit && withElement(tenth(hit.damage * power), piece.elements)), ...(heals && { heals: [tenth(heals * power)] }), ...(hit && !SPIRIT.on && piece.elements.includes('life') && { grows: grows(piece.efficacy) }) };
 }

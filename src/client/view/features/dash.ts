@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { DASH, STEP_MS } from '../../../rules/config';
 import type { Game } from '../../game';
-import { fightOf } from '../../fight';
+import { beganAt, fightOf } from '../../fight';
 import { gaits, walkAll } from '../moves/gait';
 import { COLORS } from '../palette';
 import { tuned } from '../../tune';
@@ -50,7 +50,8 @@ class DashScene implements Scene {
       run.streak.visible = ms >= 0;
       if (ms < 0) continue;
       const { x, z } = person.shown;
-      if (!run.from) { run.from = { x, z }; gaits.get(id)?.dash(); }
+      // Others are seen a moment late, but their blows at once. One that came out of this dash is already on its way, so they don't dive anymore.
+      if (!run.from) { run.from = { x, z }; const swing = id === you ? null : fightOf(this.game).swings.get(id); if (!swing || beganAt(swing) < run.at - LATER) gaits.get(id)?.dash(); }
       const dx = x - run.from.x, dz = z - run.from.z, far = Math.min(LOOKS.longest, Math.hypot(dx, dz)) * (1 - over);
       run.streak.visible = far > 0.1;
       run.streak.position.set(x, 0.5, z); run.streak.rotation.y = Math.atan2(dx, dz); run.streak.scale.set((1 - over * 0.6) * LOOKS.wide, 1, far);

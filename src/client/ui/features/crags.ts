@@ -8,7 +8,7 @@ import { fightOf } from '../../fight';
 import { side, type App, type StartScreen } from './screen';
 
 const TRYING = TRY.includes('show=mountain');
-const NAMES: Record<FightName, string> = { fleecer: 'Fleecer', oompaw: 'Oompaw', moletain: 'Moletain', all: 'All three' };
+const NAMES: Record<FightName, string> = { fleecer: 'Woolgather', oompaw: 'Blarebell', moletain: 'Grumpeak', all: 'All three' };
 const HINTS: Record<FightName, string> = {
   fleecer: 'It leaps where you are heading, so turn when it leaps. The third, heavy swing takes its coat off, and then it gets wild.',
   oompaw: 'Get out of the way before it blows. A blast that comes straight back off a wall plugs its horn.',

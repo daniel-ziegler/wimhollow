@@ -3,17 +3,27 @@ import type { Adventure } from '../adventure';
 import type { ItemId } from '../items';
 import type { Player } from '../world';
 import type { ImpKind } from './kinds';
-import { powerOf } from './kinds/ranks';
+import { powerOf, tierOf } from './kinds/ranks';
+import { hasSewn } from './patchwork';
 
 export const DROPS: { readonly [K in ImpKind]?: ItemId } = { cub: 'soft_fur', hive: 'beeswax', totter: 'wobble_stone', whirl: 'whirl_feather', bellstilt: 'bell_petal', fleecer: 'cloud_wool', oompaw: 'horn_chip', moletain: 'iron_nugget' };
+/** The rarer second drop: a whole or better piece of the creature, from its higher tiers only. */
+export const RARE_DROPS: { readonly [K in ImpKind]: ItemId } = { imp: 'imp_thorn', cub: 'golden_mane', hive: 'royal_honey', totter: 'steady_stone', whirl: 'whirl_eye', bellstilt: 'whole_bell', fleecer: 'golden_fleece', oompaw: 'whole_horn', moletain: 'mountain_heart', netter: 'imp_thorn' };
+/** What a boss gives whoever beats it again, because its ember, thread or pearl comes only once. */
+export const TROPHIES = { wartlock: 'golden_wart', seamantis: 'shear_blade', bellwether: 'golden_clapper' } as const satisfies Record<string, ItemId>;
+/** on: only in the combat lab, until recipes need them. elite, champion: how often one drops its rarer thing, from 0 to 1. */
+export const RARER = { on: false, elite: 0.35, champion: 1 };
 /** The first of a kind always drops its thing, and later ones this often. */
 const AGAIN = 0.5;
-/** Any enemy can drop one of these that someone doesn't have yet. */
+/** Any enemy can drop one of these that someone doesn't have yet. They are patches, so none comes before the first patch is on somebody's board: until then they only have the simple one that came with their Needle. */
 const LUCKY = { chance: 0.04, items: ['acorn_rattle', 'bluebell'] } as const satisfies { chance: number; items: readonly ItemId[] };
+/** Grudge only means something to whoever protects or heals others, so its patch waits until they have a weapon for that. */
+const FOR_ROLES: readonly ItemId[] = ['acorn_shield', 'silver_shield', 'bloom_staff', 'cloud_staff', 'harvest_sickle'];
 
-/** A lucky find that this person doesn't have, or null once they have them all. */
+/** A lucky find that this person doesn't have, or null while there is none for them. */
 export function luckyFind(adventure: Adventure, player: Player): ItemId | null {
-  const left = LUCKY.items.filter(item => !adventure.bag(player)[item]);
+  if (adventure.gear && !hasSewn(adventure, player)) return null;
+  const bag = adventure.bag(player), left = LUCKY.items.filter(item => !bag[item] && (item !== 'acorn_rattle' || FOR_ROLES.some(role => bag[role])));
   return left[Math.floor(adventure.random() * left.length)] ?? null;
 }
 /** What this person gets for an enemy that was just beaten. rank: a higher tier always drops its thing, more of them, and rare finds more often. */
@@ -24,6 +34,8 @@ export function dropsFor(adventure: Adventure, player: Player, kind: ImpKind, ra
     if (first) adventure.remember(met, true);
     if (first || finds || adventure.random() < AGAIN) found.push(...Array<ItemId>(Math.max(1, finds)).fill(usual));
   }
+  const chance = !RARER.on ? 0 : { champion: RARER.champion, elite: RARER.elite, veteran: 0, grunt: 0 }[tierOf(rank)];
+  if (chance && adventure.random() < chance) found.push(RARE_DROPS[kind]);
   const lucky = adventure.random() < LUCKY.chance + better ? luckyFind(adventure, player) : null;
   return lucky ? [...found, lucky] : found;
 }

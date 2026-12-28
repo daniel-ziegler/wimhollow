@@ -1,9 +1,10 @@
-// Wim, the light blue spirit, a small spark that is beside each person from the beginning, on every land with a ruin. All that is saved is whom it has told that they can go on without it, after the Seamantis.
+// Wim, the light blue spirit, a small spark that is beside each person from the beginning, on every land with a ruin. All that is saved for each person is whether it has told them that they can go on without it, after the Seamantis, and which animals of the puzzles it has pointed out.
 // Talk to it, and it says the first step that you haven't done yet. On the longer first trail it says a short thing by itself when you come close (client/companion.ts). That file moves it, and client/ui/features/companion.ts shows what it says.
 import { byHand } from './crafting';
 import type { Adventure, Note } from '../adventure';
 import { holds, itemInfo, listItems, RECIPES, type ItemId, type RecipeId } from '../items';
 import { isPatch } from '../patchwork';
+import { FIRST_PATCH } from '../teaches';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { filled, isWimLine, wimLine, type Fills, type WimLineId } from '../wim-lines';
@@ -13,7 +14,7 @@ import type { Feature } from './feature';
 import { canLevelUp, hasUsed } from './levels';
 import { hasSeen } from './map';
 import { hasSewn } from './patchwork';
-import { guideStep, isGuided, type GuideStep } from './guide-steps';
+import { ownStep, type GuideStep } from './guide-steps';
 import { isMissing } from './puzzle-places';
 import { GARDENS } from './puzzle-board';
 import { ruinOf } from './ruin';
@@ -69,7 +70,7 @@ function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): Wim
 
 /** The same where puzzles teach what the chest does elsewhere, and the cairns give each person what wakes the Wartlock. */
 function nextWithGear(adventure: Adventure, player: Player): WimSays {
-  const step = guideStep(adventure), trail = step && nextOnTrail(adventure, player, step);
+  const step = ownStep(adventure, player), trail = step && nextOnTrail(adventure, player, step);
   if (trail) return trail;
   const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon'), row = GARDENS.filter(g => !isMissing(adventure.land.map, g.id)).map(g => adventure.thingsOf('garden').find(t => t.state.board === g.id));
   if (!row[0]?.state.solved) return says('puzzle1');
@@ -78,7 +79,7 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
   if (bag.golden_thimble && !bag.needle) return says('thimble');
   if (bag.needle && !hasSewn(adventure, player)) {
     if (listItems(bag).some(([item]) => isPatch(item))) return says('needle');
-    if (adventure.knows('bramble_thorn')) return make(adventure, player, 'bramble_thorn');
+    if (adventure.hasLearned(player, FIRST_PATCH)) return make(adventure, player, FIRST_PATCH);
   }
   if (hasWon(adventure, player)) {
     const rest = [...adventure.thingsOf('garden'), ...adventure.thingsOf('cairns')].some(t => t.state.solved !== true);
@@ -96,7 +97,7 @@ export function nextStep(adventure: Adventure, player: Player): WimSays {
   if (adventure.gear) {
     const next = nextWithGear(adventure, player);
     // Shrines can be far away, so what comes next is said along with it.
-    return canLevelUp(adventure, player) && !isGuided(adventure) ? before(['shrine', adventure.thingsOf('shrine').some(s => !hasUsed(adventure, player, s) && hasSeen(player, s)) ? 'shrine.map' : 'shrine.look'], next) : next;
+    return canLevelUp(adventure, player) && (ownStep(adventure, player) ?? 'done') === 'done' ? before(['shrine', adventure.thingsOf('shrine').some(s => !hasUsed(adventure, player, s) && hasSeen(player, s)) ? 'shrine.map' : 'shrine.look'], next) : next;
   }
   const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon');
   if (hasWon(adventure, player)) return says('small.done');
@@ -116,12 +117,24 @@ export function nextStep(adventure: Adventure, player: Player): WimSays {
   return says('small.armed');
 }
 
+/** Which hard places it has warned them of, see hard-places.ts. */
+const warnedNote = (adventure: Adventure, player: Player) => `wim:warned:${adventure.key(player)}`;
+const warnedOf = (adventure: Adventure, player: Player): string[] => { const kept = adventure.recall(warnedNote(adventure, player)); return typeof kept === 'string' && kept ? kept.split(' ') : []; };
 const partedNote = (adventure: Adventure, player: Player) => `wim:parted:${adventure.key(player)}`;
 
+/** What it says the first time that someone comes to a puzzle with one of these animals. */
+export const NEW_ANIMALS = ['new.mole', 'new.hogs'] as const satisfies readonly WimLineId[];
+export type NewAnimal = (typeof NEW_ANIMALS)[number];
+const animalsNote = (adventure: Adventure, player: Player) => `wim:animals:${adventure.key(player)}`;
+const animalsBy = (adventure: Adventure, player: Player) => (adventure.recall(animalsNote(adventure, player)) ?? []) as NewAnimal[];
+
 export const wim: Feature = {
-  joined(adventure, player) { if (adventure.gear && hasWim(adventure.thingsOf('ruin'))) adventure.news('wim', { parted: adventure.recall(partedNote(adventure, player)) === true }, player); },
-  /** { talk: true }: they talk to it. { parted: true }: it has told them that they can go on without it. */
-  ask(adventure, player, { talk, parted }) {
+  joined(adventure, player) { if (adventure.gear && hasWim(adventure.thingsOf('ruin'))) adventure.news('wim', { parted: adventure.recall(partedNote(adventure, player)) === true, animals: animalsBy(adventure, player), warned: warnedOf(adventure, player) }, player); },
+  /** { talk: true }: they talk to it. { parted: true }: it has told them that they can go on without it. { animal }: it has pointed that one out. { warned: line }: it has said this before a hard place. */
+  ask(adventure, player, { talk, parted, animal, warned }) {
+    const seen = NEW_ANIMALS.find(a => a === animal), before = seen && adventure.gear ? animalsBy(adventure, player) : null;
+    if (before && !before.includes(seen!)) adventure.remember(animalsNote(adventure, player), [...before, seen!]);
+    if (typeof warned === 'string' && warned.startsWith('warn.') && isWimLine(warned) && adventure.gear) { const all = warnedOf(adventure, player); if (!all.includes(warned)) adventure.remember(warnedNote(adventure, player), [...all, warned].join(' ')); }
     if (parted === true && adventure.gear) adventure.remember(partedNote(adventure, player), true);
     if (talk !== true || !hasWim(adventure.thingsOf('ruin'))) return;
     const next = nextStep(adventure, player);

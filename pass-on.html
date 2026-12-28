@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Sending your comment</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/src/client/wim-page/page.css">
+</head>
+<body>
+  <main style="padding-block: 1rem">
+    <p id="say" role="status" style="color: #fbf4dc">Sending your comment…</p>
+    <form id="enter" class="card" hidden>
+      <label>Family code <input id="code" type="password" autocomplete="current-password" maxlength="200" required></label>
+      <button type="submit">Send</button>
+    </form>
+  </main>
+  <script type="module" src="/src/client/pass-on/page.ts"></script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 import { USE_REACH } from '../../../rules/config';
 import { removeWord } from '../../../rules/features/placing';
 import { itemInfo, type ItemId } from '../../../rules/items';
-import { farFrom, type Thing } from '../../../rules/things';
+import { farFrom, useWord, type Thing } from '../../../rules/things';
 import { wand } from '../../building';
 import { fightOf } from '../../fight';
 import { ghostAhead, ghostAt, glide, placing as hand, type Ghost } from '../../placing';
@@ -19,6 +19,8 @@ const HOLD_MS = 550, ANGRY = 5, OVER = { gem_seed: 1.55, workbench: 1.25, storag
   elderberry_seed: 1.65, bell_oats_seed: 1.45, crook_barley_seed: 1.4, lantern_gourd_seed: 1.75, acorn_squash_seed: 1.2, unicorn_carrot_seed: 1.2, bilberry_seed: 1.3, buckwheat_seed: 1.4, braided_rye_seed: 1.75, button_squash_seed: 1.2, dusk_gourd_seed: 1.35, heartbeet_seed: 1.2, moon_truffle_seed: 1.2, glowcap_seed: 1.2, rose_truffle_seed: 1.2 } as const;
 /** With something in hand E puts it down, unless a thing to use is even closer than this, in tiles. */
 const FIRST = 0.6;
+/** How long something has no room before it says why, so that it doesn't flicker as you walk past trees. */
+const SAYS_AFTER = 250;
 /** How often to look again while you stand still, because others move and build too. */
 const AGAIN_MS = 250;
 
@@ -28,14 +30,25 @@ const useOfItem = (item: ItemId): Use => ({ word: itemInfo(item).use ?? '', name
 const above = ({ item, x, z }: Ghost) => ({ x, y: OVER[item as keyof typeof OVER] ?? 1, z });
 
 export const placing: StartScreen = app => {
-  const { game } = app, fight = fightOf(game), sign = overButton(() => place()), remove = document.createElement('button');
+  const { game } = app, fight = fightOf(game), sign = overButton(() => place()), remove = document.createElement('button'), refusal = document.createElement('div');
+  refusal.id = 'no-place'; refusal.hidden = true; refusal.setAttribute('role', 'status');
   sign.id = 'place-sign'; remove.id = 'remove-sign'; remove.type = 'button'; remove.hidden = true;
   // Under everything else on the screen.
-  document.getElementById('hud')!.prepend(remove);
+  document.getElementById('hud')!.prepend(remove, refusal);
 
   // ---- putting down ----
   /** What the last ghost was worked out from. */
   let key = '', looked = 0;
+  let refused: number | null = null;
+  /** Why it can't go where you point. */
+  function refuse(now: number) {
+    const { ghost } = hand, why = ghost && !ghost.allowed ? ghost.why : undefined;
+    if (!why) { refused = null; app.pin(refusal, null); return; }
+    refused ??= now;
+    const words = `Can’t go here: ${why}`;
+    if (refusal.textContent !== words) refusal.textContent = words;
+    app.pin(refusal, now - refused > SAYS_AFTER ? above({ ...ghost!, ...hand.shown }) : null);
+  }
   const place = () => { const { ghost } = hand; if (ghost) app.useItem(ghost.item, ghost); };
   function aim(now: number) {
     const item = app.aimed, { facing } = game.position, { x, z } = game.me?.shown ?? game.position, { pointer } = app;
@@ -64,10 +77,11 @@ export const placing: StartScreen = app => {
     const thing = nearest();
     if (thing?.id !== near?.id) {
       near = thing; came = now; stop();
-      if (thing) { remove.innerHTML = `<kbd aria-hidden="true">Q</kbd>Hold: ${removeWord(thing)}`; remove.setAttribute('aria-keyshortcuts', 'Q'); }
+      if (thing) { remove.innerHTML = `<kbd aria-hidden="true">Q</kbd>Hold: ${removeWord(thing)}`; remove.setAttribute('aria-keyshortcuts', 'Q'); remove.classList.toggle('calm', thing.kind === 'workbench'); }
     }
     // With Q it is said for a few seconds and then not for a good while, because a base is full of these. Fingers need the button.
-    const shows = near !== null && (since !== null || (now - came > SHOWS_AFTER && (matchMedia('(pointer: coarse)').matches || hint('take-back', elapsed) !== null)));
+    // Over a lantern E already says so, while holding Q still works. At a workbench it is there every time, small, because people move theirs and looked for how.
+    const shows = near !== null && useWord(near) !== 'Pick up' && (since !== null || (now - came > SHOWS_AFTER && (matchMedia('(pointer: coarse)').matches || near.kind === 'workbench' || hint('take-back', elapsed) !== null)));
     app.pin(remove, near && shows ? { x: near.x, y: 0, z: near.z } : null);
     const full = since === null ? 0 : Math.min(1, (now - since) / HOLD_MS);
     remove.style.setProperty('--full', full.toFixed(2));
@@ -88,6 +102,7 @@ export const placing: StartScreen = app => {
     frame(now, elapsed) {
       aim(now); glide(game, elapsed); takeBack(now, elapsed);
       const { ghost } = hand;
+      refuse(now);
       app.pin(sign, ghost?.allowed ? above({ ...ghost, ...hand.shown }) : null);
     },
     offer() {
