@@ -526,8 +526,6 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
 };
 /** On test links, the combos with everything that their sliders moved. */
 const MOVED = new Map<WeaponName, readonly Cut[]>();
-/** Which of the two smashes the Wooden Sword has: the first one, which the game has, or on ?test=feel that with a longer way back and the flow of the newer swings. */
-export const SMASHES = { best: false };
 /** How far back the blade goes and how far the arm does, and how far both lean over to the side, as in SMASH. The arm is ahead of the blade until they land. */
 const FURTHER = { blade: 3.85, arm: 2.45, tip: 0.3 };
 const reaching = (t: number): Blade => {
@@ -535,9 +533,9 @@ const reaching = (t: number): Blade => {
   // Behind them it passes the place where left turns into right, and it has to come from the right.
   return { ...blade, yaw: blade.yaw > 2 ? blade.yaw - Math.PI * 2 : blade.yaw, hands: { yaw: arm.yaw, elev: arm.elev } };
 };
-/** The first smash with what the newer swings have: the second slash carries the blade on, up and over the shoulder. The legs stay under them, only the chest arches back a little, and the sword goes far behind the back. The hips and the chest go ahead of it, and it lands at the same moment. */
+/** The Wooden Sword's own: CUTS with a smash that has what the newer swings have: the second slash carries the blade on, up and over the shoulder. The legs stay under them, only the chest arches back a little, and the sword goes far behind the back. The hips and the chest go ahead of it, and it lands at the same moment. */
 const BEST: readonly Cut[] = [CUTS[0]!, CUTS[1]!, { ...CUTS[2]!, hangs: true, lofts: true, body: [[-0.6, -0.06, 0.5, -0.7, 0, 0, 1, 0.35, -0.22], [0.35, 0.36, 3.8, 1.2, 0, 0, 0.3, -0.9, 0.35], CUTS[2]!.body[2]], arc: reaching, blade: [reaching(0), reaching(1), CUTS[2]!.blade[2]], leaps: { high: 1.2, from: 250, to: 398 }, oomph: 1.3 }, ...CUTS.slice(3)];
-const waysOf = (weapon: WeaponName): readonly Cut[] | undefined => MOVED.get(weapon) ?? (weapon === 'thorn_sword' && WHIP.on && SMASHES.best ? BEST : undefined) ?? OWN[weapon] ?? WAYS[kinOf(weapon)];
+const waysOf = (weapon: WeaponName): readonly Cut[] | undefined => MOVED.get(weapon) ?? (weapon === 'thorn_sword' && WHIP.on ? BEST : undefined) ?? OWN[weapon] ?? WAYS[kinOf(weapon)];
 /** The same blade, with as few whole turns as it can have on its way to another. The Silver Staff goes around and around. */
 const unwound = (blade: Blade, to: Blade, onward = false): Blade => {
   const all = Math.PI * 2, whole = (of: number, near: number) => of - Math.round((of - near) / all) * all, yaw = whole(blade.yaw, to.yaw);
@@ -639,9 +637,7 @@ function springing(weapon: WeaponName, move: number, from: Stance, fromBlade: Bl
   // Between two quick stabs the body hardly moves: the arm does the stabbing. The lunges of the right click throw all of it.
   return ms => heldOf(springAt(ms, began, target, sped, move < WEAPONS[weapon].moves.length));
 }
-/** The Wooden Sword's first smash is played as it was made, because the whip's timing is for long, heavy blades. BEST is made for it. */
-const KEPT = (weapon: WeaponName, move: number) => weapon === 'thorn_sword' && move === 2 && !SMASHES.best;
-const whips = (weapon: WeaponName, move: number) => WHIP.on && WHIPPED.has(weapon) && !KEPT(weapon, move) && !!waysOf(weapon)?.[move];
+const whips = (weapon: WeaponName, move: number) => WHIP.on && WHIPPED.has(weapon) && !!waysOf(weapon)?.[move];
 /** How far around a moment a swing is evened out, in milliseconds. The longest blades show the most of a corner. */
 const EVEN: { readonly [W in WeaponName]?: number } = { frostfang: 28, bellringer: 18, greatsword: 16, acorn_maul: 14 };
 /** A swing as its cut has it, which goes on as fast as each part went before (for each second). */
