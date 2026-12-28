@@ -130,9 +130,11 @@ export const bridge = ['glow', 'line', 'run'].map(c => `<path class="${c}" d="M-
 export const veil = (cells: readonly Cell[]) => `<path class="veil" d="${around(cells, Q, 2.5, 14)}" fill="#3b3776" fill-opacity=".66"/>`;
 /** A copy that just appeared: light sews once around it. */
 export const appears = (cells: readonly Cell[]) => `${[14, 6].map(wide => `<path class="light" pathLength="100" stroke-width="${wide}" stroke-opacity="${wide > 6 ? 0.35 : 1}" d="${around(cells, Q, 2, 17)}"/>`).join('')}${cells.map(([x, y], i) => `<path class="spark" style="animation-delay:${0.25 + i * 0.12}s" d="${STAR}" transform="translate(${x * Q + (i % 2 ? 52 : 12)} ${y * Q + (i % 2 ? 50 : 14)}) scale(1.8)"/>`).join('')}`;
-/** The cloth of a piece, without its picture. */
-export function back(item: ItemId, cells: readonly Cell[], helps: Helps = null): string {
-  const slot = wornIn(item);
+/** The cloth of a pendant, and of every patch that belongs to its battery (patchwork-battery.ts). */
+export const PENDANT_CLOTH = () => weave(dark(SLOT_COLORS.pendant, 0.12), dark(SLOT_COLORS.pendant, 0.22));
+/** The cloth of a piece, without its picture. cell: it gives the pendant energy, so it is made of the same cloth. */
+export function back(item: ItemId, cells: readonly Cell[], helps: Helps = null, cell = false): string {
+  const slot = cell ? 'pendant' : wornIn(item);
   if (slot) return badge(cells, SLOT_COLORS[slot]);
   return `${lie(around(cells, Q, 4, 13), '#fff3da', LINE)}${flat(around(cells, Q, 5.5, 11.5), clothFor(helps))}${thread(around(cells, Q, 11, 9), threadOf(helps), 3.2, '8 6.5')}`;
 }
