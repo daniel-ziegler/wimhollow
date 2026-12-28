@@ -41,21 +41,21 @@ const buttonText = (name: string, price: Price) => `<p class="right"><span>${nam
 const rightText = (item: ItemId) => { const right = SPIRIT.on && rightKnown() ? rightOf(item) : null; return right ? buttonText(WHENS.right, { energy: right.costs, wait: right.wait, ...(!right.wait && { each: 'block' as const }) }) : ''; };
 const fromOf = (all: Iterable<number | null>) => [...new Set(all)].filter(n => n !== null).join(' ');
 /** Pointing at its start lights up the whole chain, and at a step what does that. */
-const chainText = (c: Chain) => `<div class="chain" data-from="${fromOf([...c.from, ...c.steps.flatMap(s => s.from)])}"><b>${c.starts}:</b>${stepsList(c, s => `data-from="${s.from.join(' ')}"`)}</div>`;
+const chainText = (c: Chain) => `<div class="chain" data-from="${fromOf([...c.from, ...c.steps.flatMap(s => s.from)])}"><b>${c.starts}:</b> ${stepsList(c, s => `data-from="${s.from.join(' ')}"`)}</div>`;
 
 type Tag = Gains['tags'][number];
 /** One element: how many there are, as pictures of what counts, and a row for each step that is reached and the one after it. */
-function elementText(t: Tag, was: Tag | undefined, board: Board, moving: boolean): string {
+function elementText(t: Tag, was: Tag | undefined, board: Board, moving: boolean, brief: boolean): string {
   const steps = t.steps.filter((s, i) => s.on || !i || t.steps[i - 1]!.on), had = (at: number) => !!was?.steps.find(s => s.at === at)?.on;
   // What counts, and an empty place for each that is missing for the next step.
   const who = [...t.from.map(id => `<i data-from="${id}">${picture(board.pieces[id]!.item, false, true)}</i>`), ...Array.from({ length: Math.max(0, (t.next ?? t.count) - t.count) }, () => '<i class="none"></i>')].join('');
   const count = moving && (was?.count ?? 0) !== t.count ? `moves ${t.count > (was?.count ?? 0) ? 'better' : 'worse'}` : '';
-  const hides = (s: Tag['steps'][number]) => LOOK.brief && !s.on && steps[0]!.on;
-  return `<div class="element ${steps[0]!.on ? '' : 'waits'}" style="--tag:${TAG_COLORS[t.tag]}" data-from="${fromOf(t.from)}"><h4><span class="${count}">${t.count} ${t.name}</span><span class="who">${who}</span>${steps.filter(hides).map(s => `<span class="next" data-from="${fromOf(t.from)}" data-says="${`Needs ${s.at - t.count} more. ${s.text}`.replace(/"/g, '&quot;')}"><b>${s.at}</b></span>`).join('')}</h4><ol>${steps.filter(s => !hides(s)).map(s => `<li class="${s.on ? 'on' : ''} ${moving && had(s.at) !== s.on ? `moves ${s.on ? 'better' : 'worse'}` : ''}"><b>${s.at}</b><span>${s.on ? '' : `<span class="lacks">Needs ${s.at - t.count} more.</span> `}${s.lines.map(l => `<span class="line">${underlined(l)}</span>`).join('')}</span></li>`).join('')}</ol></div>`;
+  const hides = (s: Tag['steps'][number]) => brief && !s.on, seen = steps.filter(s => !hides(s));
+  return `<div class="element ${steps[0]!.on ? '' : 'waits'}" style="--tag:${TAG_COLORS[t.tag]}" data-from="${fromOf(t.from)}"><h4><span class="${count}">${t.count} ${t.name}</span><span class="who">${who}</span>${steps.filter(hides).map(s => `<span class="next" data-from="${fromOf(t.from)}" data-says="${`Needs ${s.at - t.count} more. ${s.text}`.replace(/"/g, '&quot;')}"><b>${s.at}</b></span>`).join('')}</h4>${seen.length ? `<ol>${seen.map(s => `<li class="${s.on ? 'on' : ''} ${moving && had(s.at) !== s.on ? `moves ${s.on ? 'better' : 'worse'}` : ''}"><b>${s.at}</b><span>${s.on ? '' : `<span class="lacks">Needs ${s.at - t.count} more.</span> `}${s.lines.map(l => `<span class="line">${underlined(l)}</span>`).join('')}</span></li>`).join('')}</ol>` : ''}</div>`;
 }
 
-/** brief: the next step of an element that has a bonus is only a number, and pointing at it says the rest. Which of the two is better is still being tried (/?test=patch-panel). */
-export const LOOK = { brief: false };
+/** full: every next step is spelled out, also where the panel then has to scroll. Otherwise only where there is room (patchwork.ts). Still being tried (/?test=patch-panel). */
+export const LOOK = { full: false };
 
 /** Without what the elements add, which their own blocks say. */
 const alone = (all: readonly Stat[]) => all.flatMap(s => (s.own ? [{ ...s, ...s.own }] : []));
@@ -74,8 +74,8 @@ function addsText(lines: Gains['everywhere'], to: number | null): string {
   return all && `<ul class="adds">${all}</ul>`;
 }
 
-/** before: as the board is now. after: as it would be, or the same. board and does: the one it would be. moving: they are to be compared. */
-export function sumCards(before: Gains, after: Gains, board: Board, does: Working, moving: boolean): string {
+/** before: as the board is now. after: as it would be, or the same. board and does: the one it would be. moving: they are to be compared. brief: the next step of an element is only its number, and pointing at it says the rest. */
+export function sumCards(before: Gains, after: Gains, board: Board, does: Working, moving: boolean, brief: boolean): string {
   const now = alone(after.stats), then = moving ? alone(before.stats) : [];
   /** What adds up for one piece, or for everything (null). */
   const statsFor = (to: WearSlot | null, at: number | null) => {
@@ -96,7 +96,7 @@ export function sumCards(before: Gains, after: Gains, board: Board, does: Workin
   const stats = statsFor(null, null).map(({ stat, html }) => `<div><dt>${underlined(stat.name)}</dt><dd>${html}</dd></div>`).join('');
   // What is about to be gone altogether stays until it is.
   const lostTags = moving ? before.tags.filter(b => !after.tags.some(t => t.tag === b.tag)).map((t): Tag => ({ ...t, count: 0, next: t.steps[0]!.at, from: [], steps: t.steps.map(s => ({ ...s, on: false })) })) : [];
-  const elements = [...after.tags, ...lostTags].sort((a, b) => b.count - a.count).map(t => ({ on: t.steps[0]!.on, html: elementText(t, before.tags.find(b => b.tag === t.tag), board, moving) })), part = (on: boolean) => elements.filter(e => e.on === on).map(e => e.html).join('');
+  const elements = [...after.tags, ...lostTags].sort((a, b) => b.count - a.count).map(t => ({ on: t.steps[0]!.on, html: elementText(t, before.tags.find(b => b.tag === t.tag), board, moving, brief) })), part = (on: boolean) => elements.filter(e => e.on === on).map(e => e.html).join('');
   const bonuses = `${stats ? `<dl>${stats}</dl>` : ''}${addsText(after.everywhere, null)}${part(true)}${after.chains.filter(c => !c.by).map(chainText).join('')}${part(false)}`;
   return `<section class="wears"><div>${gear}</div></section>${bonuses ? `<section class="bonuses"><div><h3>Bonuses</h3>${bonuses}</div></section>` : ''}`;
 }
