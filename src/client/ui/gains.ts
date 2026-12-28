@@ -18,6 +18,8 @@ export interface Part { from: number | null; name: string; value: string }
 export interface Stat { sort: string; name: string; value: string; much: number; less?: true; to: WearSlot | null; parts: Part[] }
 export interface Gains {
   gear: { slot: WearSlot; item: ItemId; /** Null if it isn't on the board. */ from: number | null; facts: Fact[]; lines: { from: number; patch: ItemId; text: string; tone: Tone }[] }[];
+  /** What draws spirit energy from the pendant, and how much each time. */
+  draws: { from: number; name: string; costs: number }[];
   stats: Stat[];
   /** Each by what starts it. Those with `by` belong on that gear's card, the others are for you. */
   chains: Chain[];
@@ -62,6 +64,7 @@ export function gainsOf(board: Board): Gains {
 
   return {
     gear: sum.slots.map(({ slot, item, facts }) => { const from = cores[slot]?.item === item ? cores[slot].placed : null; return { slot, item, from, facts, lines: attached.filter(a => a.to === from && !a.quiet).map(a => ({ from: a.from, patch: a.patch, text: a.after, tone: a.tone })) }; }),
+    draws: does.flows.flatMap(f => (f.draws ? [{ from: f.to, name: nameOf(f.to), costs: f.draws }] : [])),
     stats,
     chains: chainsOn(board, does),
     tags: TAG_IDS.filter(tag => tags[tag].count).map(tag => { const { count, from, much } = tags[tag]; return { tag, name: TAG_NAMES[tag], count, next: TAG_STEPS.find(s => s > count) ?? null, from: [...from], steps: TAG_STEPS.map(at => ({ at, on: count >= at, text: bonusText(tag, at, much) })) }; }),
