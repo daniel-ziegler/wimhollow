@@ -388,7 +388,7 @@ export class ForestView implements LandView {
   /** Trees whose stump people took away too, so that nothing of them is left (client/chopping/). */
   bare: ReadonlySet<number> = new Set();
   private isBare(cx: number, cz: number, item: Scenery) { return this.bare.has(item.id) && !this.isStanding(cx, cz, item); }
-  /** The stumps of these are gone: grass grows there again. */
+  /** The stumps of these are gone: grass grows there again, and nothing else. */
   unearthed(ids: Iterable<number>) {
     const gone = new Set(ids); if (!gone.size) return;
     this.stale = true; this.areas?.changed();
@@ -457,11 +457,11 @@ export class ForestView implements LandView {
 
   private plant(chunk: Chunk) {
     chunk.planted = true;
-    const placed = this.placedIn(chunk.cx, chunk.cz), solids = [...placed];
+    const placed = this.placedIn(chunk.cx, chunk.cz), solids = [...placed], gone: Solid[] = [];
     chunk.placed = JSON.stringify(placed);
     for (let b = chunk.cz - 1; b <= chunk.cz + 1; b++) for (let a = chunk.cx - 1; a <= chunk.cx + 1; a++)
-      for (const s of this.wild.scenery(a, b)) if (!this.isBare(a, b, s) && (isTree(s) || s.kind === 'grand' || this.isStanding(a, b, s))) solids.push(...(s.kind === 'oak' ? soilCovers(s, stanceOf(s)) : solidsUnder(s)));
-    chunk.bed = growBed(this.wild, chunk.cx, chunk.cz, this.bareness(chunk.cx, chunk.cz, chunk.cleared), solids, Math.round(this.settings.plants));
+      for (const s of this.wild.scenery(a, b)) if (isTree(s) || s.kind === 'grand' || this.isStanding(a, b, s)) (this.isBare(a, b, s) ? gone : solids).push(...(s.kind === 'oak' ? soilCovers(s, stanceOf(s)) : solidsUnder(s)));
+    chunk.bed = growBed(this.wild, chunk.cx, chunk.cz, this.bareness(chunk.cx, chunk.cz, chunk.cleared), solids, Math.round(this.settings.plants), gone);
     this.waterfall?.dress(chunk.bed, chunk.cx, chunk.cz);
     const old = chunk.plants.geometry, shape = new THREE.InstancedBufferGeometry();
     shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position'));
