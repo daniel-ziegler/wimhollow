@@ -8,9 +8,12 @@ import { LAND } from './land-marks';
 export type StripMesh = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 /** Strips: cut, a blade across it. paw, three claws. whirl, a spinning body. slam, a tower of caps that falls over. charge, furrows that tear open. shears, scissors that close.
  * seam, stitches one after another. thread, a needle that pulls its thread along. leap, the prints of paws.
- * Wedges: slash, a blade that goes around from one side to the other. claw, one with teeth. knit, crosses of wool. horns, lightning along the swing. */
-export type StripLook = 'plain' | 'cut' | 'paw' | 'whirl' | 'slam' | 'charge' | 'shears' | 'seam' | 'thread' | 'leap' | 'slash' | 'claw' | 'knit' | 'horns';
-const LOOKS: readonly StripLook[] = ['plain', 'cut', 'paw', 'whirl', 'slam', 'charge', 'shears', 'seam', 'thread', 'leap', 'slash', 'claw', 'knit', 'horns'];
+ * Wedges: slash, a blade that goes around from one side to the other. claw, one with teeth. knit, crosses of wool. horns, lightning along the swing.
+ * horns and bolt, a charge with lightning around it, are the Tollstorm's: blue, and never plain, also where the others are. */
+export type StripLook = 'plain' | 'cut' | 'paw' | 'whirl' | 'slam' | 'charge' | 'shears' | 'seam' | 'thread' | 'leap' | 'slash' | 'claw' | 'knit' | 'horns' | 'bolt';
+const LOOKS: readonly StripLook[] = ['plain', 'cut', 'paw', 'whirl', 'slam', 'charge', 'shears', 'seam', 'thread', 'leap', 'slash', 'claw', 'knit', 'horns', 'bolt'];
+/** The Tollstorm's own. */
+export const isStorm = (look: StripLook | undefined) => look === 'horns' || look === 'bolt';
 
 const FRAGMENT = /* glsl */`varying vec2 vP; uniform float uFill, uShow, uLong, uWide, uArc, uAge, uSide, uBox; uniform int uLook;
 const vec3 RED = vec3(.87, .12, .14), RIM = vec3(1., .87, .5), DARK = vec3(.24, .07, .09), CREAM = vec3(1., .95, .84);
@@ -25,7 +28,7 @@ float stroke(vec2 p, vec2 a, vec2 b, float grow, float wide, float px) {
 }
 void main() {
   float a = vP.x, s = vP.y, L = uLong, W = uWide, px = max(fwidth(vP.x), fwidth(vP.y))*1.2, d, full, ink = 0., glow = 0., wide = .06;
-  vec3 inkOf = DARK, glowOf = CREAM, rim = RIM;
+  vec3 inkOf = DARK, glowOf = CREAM, rim = RIM, base = RED; float weak = .54, strong = .76;
   if (uArc > 0.) {
     float l = length(vP), t = atan(a, s)*uSide, u = (t/uArc + 1.)*.5, R = L;
     if (uLook == 0) { d = -min(R - l, l*sin(clamp(uArc - abs(t), -1.57, 1.57))); full = step(l, uFill*R); }
@@ -44,7 +47,7 @@ void main() {
         float rows = L/3.; for (int i = 1; i < 3; i++) { float r = rows*(float(i) + .55), n = floor(uArc*2.*r/.5), f = (fract(u*n) - .5)*uArc*2.*r/n, k = l - r; glow = max(glow, on*step(abs(k), .15)*step(abs(f), .15)*max(line(f - k, .04, px), line(f + k, .04, px))); }
       } else {
         float beat = mod(floor(uAge*14.), 5.)*13.;
-        for (int i = 0; i < 2; i++) glow = max(glow, on*line(l - L*(.58 + .27*float(i)) - .1*L*jag(u*uArc*L, .34, beat + float(i)*7.), .055*tail + .015, px)); glowOf = vec3(.86, .96, 1.); rim = vec3(.42, .74, 1.);
+        for (int i = 0; i < 2; i++) glow = max(glow, on*line(l - L*(.58 + .27*float(i)) - .1*L*jag(u*uArc*L, .34, beat + float(i)*7.), .055*tail + .015, px)); 
       }
     }
   } else {
@@ -90,11 +93,18 @@ void main() {
       float n = max(2., floor(all/.62)), g = all/n, i = floor((s - from)/g), f = (fract((s - from)/g) - .5)*g, x = a - (mod(i, 2.) - .5)*W*.72, near = step((i + .6)/n, uFill);
       float pad = length(vec2(x, (f + .05)*1.15)) - .125; for (int j = -1; j < 2; j++) pad = min(pad, length(vec2(x - float(j)*.115, f - .13 + .035*abs(float(j)))) - .05);
       ink = near*(1. - smoothstep(0., px, pad));
+    } else if (uLook == 14) {
+      float beat = mod(floor(uAge*12.), 5.)*13., q1 = abs(a) - W*.68 - .16*W*jag(s + sign(a)*50., .42, beat);
+      d += .08*abs(jag(s + sign(a)*50., .26, beat));
+      ink = on*line(q1, .12, px); glow = on*line(q1, .05, px);
+      // Which way it goes, faster and faster.
+      float row = 1.5, k = (s - uAge*3.)/row, f = (fract(k) - .5)*row, arrow = smoothstep(.1, .5, s)*smoothstep(L + .1, L - .5, s)*step(abs(a), W*.36); glow = max(glow, arrow*line((f + abs(a)*.8 - .18)*.78, .07, px));
     }
   }
+  if (uLook > 12) { base = vec3(.1, .2, 1.); inkOf = vec3(.06, .2, .9); glowOf = vec3(.93, .99, 1.); rim = vec3(.5, .84, 1.); weak = .32; strong = .5; wide = .09; }
   float inside = 1. - smoothstep(-px, 0., d), edge = inside*smoothstep(-wide - px, -wide, d);
   if (uLook == 0) { gl_FragColor = vec4(mix(vec3(.87, .12, .07), vec3(.35, .03, .06), edge), inside*uShow*max(edge*.9, mix(.3, .62, full))); }
-  else { vec3 c = mix(mix(mix(RED, inkOf, ink), glowOf, glow), rim, edge); gl_FragColor = vec4(c, uShow*inside*max(max(edge*.95, mix(.54, .76, full)), max(ink*.85, glow*.95))); }
+  else { vec3 c = mix(mix(mix(base, inkOf, ink), glowOf, glow), rim, edge); gl_FragColor = vec4(c, uShow*inside*max(max(edge*.95, mix(weak, strong, full)), max(ink*.85, glow*.95))); }
   #include <colorspace_fragment>
 }`;
 
@@ -114,5 +124,5 @@ export interface StripMore { look?: StripLook; age?: number; arc?: number; side?
 /** fill: how close the attack is, and show: how clearly it can be seen, both from 0 to 1. For a wedge, `long` is its radius. */
 export function stretch({ material: { uniforms: u } }: StripMesh, long: number, wide: number, fill: number, show: number, { look = 'plain', age = 0, arc = 0, side, box = false }: StripMore = {}) {
   u.uLong!.value = long; u.uWide!.value = wide; u.uFill!.value = Math.min(1, fill); u.uShow!.value = show;
-  u.uLook!.value = LAND.on ? LOOKS.indexOf(look) : 0; u.uAge!.value = age; u.uArc!.value = arc; if (side) u.uSide!.value = side; u.uBox!.value = Number(box);
+  u.uLook!.value = LAND.on || isStorm(look) ? LOOKS.indexOf(look) : 0; u.uAge!.value = age; u.uArc!.value = arc; if (side) u.uSide!.value = side; u.uBox!.value = Number(box);
 }
