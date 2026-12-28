@@ -276,7 +276,9 @@ export const SWUNG: ((adventure: Adventure, swing: Omit<Struck, 'who'>) => void)
 export const KILLED: ((adventure: Adventure, player: Player, imp: Imp) => void)[] = [], HURT: ((adventure: Adventure, player: Player) => void)[] = [];
 /** Called when a shield stopped a whole blow of this enemy. dir: which way the blow went. */
 export const BLOCKED: ((adventure: Adventure, player: Player, foe: number, dir: number) => void)[] = [];
-/** Asked before that for every blow that meets a raised shield. Whoever answers true stops it whole. */
+/** Asked first for every blow that meets a raised shield. When one answers false, it goes through. */
+export const PAYS: ((adventure: Adventure, player: Player) => boolean)[] = [];
+/** Asked after that. Whoever answers true stops it whole. */
 export const PARRIES: ((adventure: Adventure, player: Player, foe: number, damage: number) => boolean)[] = [];
 
 /** still: it never pushes, however angry or beaten its enemy is. drag: it moves them just as far as it says, also heavy and angry ones. */
@@ -413,7 +415,8 @@ class Fight {
     if (hero.downUntil || player.dodge || now < hero.safeUntil) return false;
     if (foe !== undefined && adventure.gear) {
       const held = now < hero.free && !hero.cut ? null : stops(adventure, player, this.looks(player), dir, buildOf(adventure, player).slots[shieldSlot(wornBy(adventure, player)) ?? 'offhand']?.quicker ?? 1);
-      const stopped = held && PARRIES.some(parries => parries(adventure, player, foe, damage)) ? 'clean' : held;
+      const paid = held && PAYS.every(pays => pays(adventure, player)) ? held : null;
+      const stopped = paid && PARRIES.some(parries => parries(adventure, player, foe, damage)) ? 'clean' : paid;
       if (stopped) adventure.news('guard', { block: player.id, dir: round(dir), clean: stopped === 'clean' });
       if (stopped === 'clean') { hero.safeUntil = now + HERO.safe; hero.answers = now + GUARD.answers + ANSWERED; for (const heard of BLOCKED) heard(adventure, player, foe, dir); return false; }
       if (stopped) { damage = Math.ceil(damage * GUARD.half); push *= GUARD.half; }

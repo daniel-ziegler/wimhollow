@@ -1,4 +1,4 @@
-// Spirit energy: the pendant holds it, and Shift and strong patches use it up. How much it holds and how fast it comes back is in ENERGIES (rules/spirit.ts).
+// Spirit energy: the pendant holds it, and Shift, right clicks and strong patches use it up. How much it holds and how fast it comes back is in ENERGIES (rules/spirit.ts).
 // Without a pendant there is none, so whatever costs some does nothing. Everything asks spend() here, and it only counts with the newer kind of gear.
 import type { Adventure, Note } from '../adventure';
 import { energyIn } from '../items';
@@ -37,6 +37,8 @@ function tell(adventure: Adventure, player: Player, pool: Pool | null, short = f
 }
 const fighting = (adventure: Adventure, player: Player) => { const pool = poolOf(adventure, player); if (pool) pool.until = adventure.now + FLOW.fight; };
 
+/** Whether they have a right click at all, which only a pendant gives. Always true with the gear from before. */
+export const hasRightClick = (adventure: Adventure, player: Player): boolean => !SPIRIT.on || kindOf(adventure, player) !== null;
 /** Whether they have this much. Always true for what is free, and with the gear from before. */
 export const canSpend = (adventure: Adventure, player: Player, costs: number): boolean => !SPIRIT.on || costs <= 0 || (poolOf(adventure, player)?.left ?? 0) >= costs - 0.01;
 /** Takes it, or returns false and takes nothing. quiet: for patches that try by themselves. Too little of it isn't shown then, and with a Blood Thistle health pays for what is missing. */

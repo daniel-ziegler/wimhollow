@@ -123,7 +123,7 @@ describe('the shield', () => {
 });
 
 describe('a shield as the weapon', () => {
-  const armed = (item: ItemId) => { SPIRIT.on = true; const m = meadow(), ada = m.join('Ada', X, Z, item); m.ask(ada, 'gear', { wear: item }); m.run(300); return { m, ada, hold: (up: boolean) => m.ask(ada, 'abilities', { press: 'offhand', dir: 0, up }) }; };
+  const armed = (item: ItemId) => { SPIRIT.on = true; const m = meadow(), ada = m.join('Ada', X, Z, item, 'yellow_pendant'); for (const wear of [item, 'yellow_pendant'] as const) m.ask(ada, 'gear', { wear }); m.run(300); return { m, ada, hold: (up: boolean) => m.ask(ada, 'abilities', { press: 'offhand', dir: 0, up }) }; };
   afterEach(() => { SPIRIT.on = false; });
   it('flies out and back, hits both ways, never blocks meanwhile, and is always caught, also by whoever walks off', () => {
     const { m, ada, hold } = armed('silver_shield'), far = m.imp(X + 4, Z);
@@ -134,6 +134,11 @@ describe('a shield as the weapon', () => {
     expect(isAway(m.adventure, ada)).toBe(true); ada.x -= 6; m.run(1500);
     expect(isAway(m.adventure, ada)).toBe(false);
     expect(m.news('combat').filter(n => n.hit === far.id && n.far === true).length).toBe(2);
+  });
+  it('blocks for a little energy, and not at all without a pendant', () => {
+    const { m, ada, hold } = armed('acorn_shield'), left = () => Number(m.news('spirit').filter(n => 'left' in n).at(-1)!.left);
+    ada.facing = 0; hold(true); m.run(100); const full = left(); hurtPlayer(m.adventure, ada, 10, Math.PI, 5, m.imp(X, Z + 1).id); expect(left()).toBeLessThan(full);
+    m.adventure.take(ada, { yellow_pendant: 1 }); m.run(100); expect(isRaised(m.adventure, ada)).toBe(false); hold(true); m.run(100); expect(isRaised(m.adventure, ada)).toBe(false);
   });
   it('comes back at once for whoever wants to block, and lets them strike right out of it', () => {
     const { m, ada, hold } = armed('silver_shield'), swings = () => m.news('combat').filter(n => n.swing === ada.id).length;
