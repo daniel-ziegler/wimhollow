@@ -124,7 +124,7 @@ const asFiles = (path: string) => /\/(mountain|market)\/pictures\//.test(path) ?
 // WORLD=wide SHOW=night AT=204,242 FROM=530 begins shortly before the first dangerous night, with what a lantern needs, and FROM=725 when it is dark. SHOW=night-yard is a later night, in a yard that only needs its lantern.
 // SHOW=house begins in front of a house with two rooms, to see its walls slide down, with the wand to change it.
 // WORLD=wide SHOW=walls AT=232,258 has a round house and a yard with slanting and round corners, and plenty to build more.
-// SHOW=hog begins next to a thistlehog, and SHOW=ending with a Wartlock that is almost beaten.
+// SHOW=hog begins next to a thistlehog, SHOW=hogs between several with carrots to give them, and SHOW=ending with a Wartlock that is almost beaten.
 // WORLD=wide SHOW=acorn begins with your first golden acorn, so a crow comes by. With AT=66.6,131 you are at a fence garden instead, and with AT=177,198 at stacked stones.
 // SHOW=hints begins at the last fence garden with plenty to feed the crow, and has buttons to the other puzzles.
 // SHOW=gardens begins at the last fence garden, and has buttons to put any of the spare boards there. Best with TIME=day.
