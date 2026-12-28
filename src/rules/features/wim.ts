@@ -10,6 +10,7 @@ import { filled, isWimLine, wimLine, type Fills, type WimLineId } from '../wim-l
 import { hasWon } from './ending';
 import { goalsNote, hasGoals } from './has-goals';
 import type { Feature } from './feature';
+import { firstEnergy } from './first-energy';
 import { canLevelUp, hasUsed } from './levels';
 import { hasSeen } from './map';
 import { hasSewn } from './patchwork';
@@ -80,6 +81,8 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
     if (listItems(bag).some(([item]) => isPatch(item))) return says('needle');
     if (adventure.knows('bramble_thorn')) return make(adventure, player, 'bramble_thorn');
   }
+  const { dry, beads } = firstEnergy(adventure, player);
+  if (dry) return says(beads ? 'beads' : 'dry');
   // After the longer first trail: the way into the two other roles.
   if (adventure.intro && !bag.acorn_shield && !bag.bloom_staff && adventure.knows('acorn_shield')) {
     return before(['roles'], make(adventure, player, 'acorn_shield'));

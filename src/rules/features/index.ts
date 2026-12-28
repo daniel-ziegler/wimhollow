@@ -2,6 +2,7 @@
 import { abilities } from './abilities';
 import { letGo as release } from './release';
 import { spirit } from './spirit';
+import { firstEnergyFeature as firstEnergy } from './first-energy';
 import { bag } from './bag';
 import { bellstilt } from './bellstilt';
 import { bosses } from './bosses';
@@ -81,6 +82,6 @@ import { wim } from './wim';
 
 export type { Feature } from './feature';
 // The first one, because it changes what people have before anything else looks at it.
-export const FEATURES = { olderGear, canoe, puzzle, cairns, crow, ruin, chest, gear, gathering, mining, chopping, plants, placing, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, mist, revive, bag, toad, bosses, fireball, ending, bellstilt, crags, goals, map, look, outfits, wim, folk, teaching, patchwork, build, abilities, spirit, release, elements, stacks, keen, tags, guard, healing, levels, farming, wildCrops, food, cooking, slicing, guide, regions, testing, buckle, boots, bow, greatsword, rightClicks, moreRightClicks, twirling, tiers, storm, spear, between, chains, echoes, ways, views, givenBack, offhands, shieldThrow, trader, night } as const satisfies Record<string, Feature>;
+export const FEATURES = { olderGear, canoe, puzzle, cairns, crow, ruin, chest, gear, gathering, mining, chopping, plants, placing, combat, dash, crafting, building, storage, waves, honey, hogs, hollow, mist, revive, bag, toad, bosses, fireball, ending, bellstilt, crags, goals, map, look, outfits, wim, folk, teaching, patchwork, build, abilities, spirit, firstEnergy, release, elements, stacks, keen, tags, guard, healing, levels, farming, wildCrops, food, cooking, slicing, guide, regions, testing, buckle, boots, bow, greatsword, rightClicks, moreRightClicks, twirling, tiers, storm, spear, between, chains, echoes, ways, views, givenBack, offhands, shieldThrow, trader, night } as const satisfies Record<string, Feature>;
 export type FeatureName = keyof typeof FEATURES;
 export const isFeatureName = (value: unknown): value is FeatureName => typeof value === 'string' && Object.hasOwn(FEATURES, value);

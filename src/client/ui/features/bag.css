@@ -188,6 +188,7 @@
 #hud .dash-call { --at: 72%; pointer-events: none; }
 /* Over the bar of spirit energy, where there is one. */
 #hud #worn:has(#spirit:not([hidden])) .dash-call { bottom: calc(100% + 3.2rem); }
+#hud .energy-call { --at: 82%; }
 #hud .dash-call kbd { display: inline-grid; margin: 0 .15rem; }
 .by-touch .dash-call .keys, #hud:not(.by-touch) .dash-call .fingers { display: none; }
 @keyframes bag-call { to { transform: translateY(-.45rem); } }

@@ -61,6 +61,8 @@ export const WIM_LINES = {
   puzzles: { part: AFTER, when: 'Some fence puzzles aren’t solved yet', in: GEAR, text: 'There’s another puzzle, deeper in the forest. It’s been waiting so long.' },
   thimble: { part: AFTER, when: 'You have the Golden Thimble', in: GEAR, text: 'That Golden Thimble belongs to someone. She hangs beside the stone path, on the way to the Mushroom Hollow. She’ll wake for it.' },
   needle: { part: AFTER, when: 'You have the Needle and a patch', in: GEAR, text: 'A Needle! And a patch to go with it. Look under Patchwork in your bag. I love a pocket.' },
+  dry: { part: AFTER, when: 'A patch on your patchwork needs energy, and isn’t connected to your pendant. Only until you connect one. He says it once by himself when you stand still', in: GEAR, text: 'One of your patches is thirsty! It wants to sit beside your pendant.' },
+  beads: { part: AFTER, when: 'The same, once you have a connector', in: GEAR, text: 'Ooh, beads! Pendant, bead, thirsty patch. Trickle, trickle.' },
   stones: { part: AFTER, when: 'The puzzle of stacked stones comes next', in: GEAR, text: 'Someone crusty sleeps in the Mushroom Hollow, down the stone path. First, somebody stacked stones there and never finished.' },
   coal: { part: AFTER, when: 'You can wake the Crusty One', in: GEAR, text: 'That coal is still warm. The Crusty One will wake for it, in the Mushroom Hollow. I’d bring something sharp.' },
   mountain: { part: AFTER, when: 'You beat the Crusty One', in: GEAR, text: 'You beat the Crusty One! It looked so surprised. There’s a new path, up to the mountain. Do you think there’s a puzzle? I think there’s a puzzle.' },

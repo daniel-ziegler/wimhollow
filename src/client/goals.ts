@@ -19,6 +19,7 @@ import { TUFTS } from '../rules/features/guide';
 import { AT_TABLET, fromRuin, ruinOf } from '../rules/features/ruin';
 import { INTRO_SPOTS } from '../rules/intro-land';
 import { canSew, hasSewn } from './sewing';
+import { spiritOf } from './spirit';
 
 /** Somewhere that sparkles: its middle, how far the sparkles reach across and down the screen and up, in tiles, and how many show at once. */
 export interface Place { x: number; z: number; wide: number; deep: number; tall: number; count: number; /** How far they stay in front of its middle, so that nothing round hides them. */ front?: number }
@@ -78,6 +79,12 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
   if (told.won || !at) return [];
   return [{ text: bag.waking_coal ? 'Wake the Crusty One with your Waking Coal, and beat it' : 'Solve the stacked stones puzzle in the Mushroom Hollow', done: false, id: 'hollow', places: () => (bag.waking_coal && fightOf(game).boss?.resting === false ? [] : [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }]) }];
 }
+/** While the first patch that needs energy has no connection, and then done. */
+function energyGoal(game: Game): Goal[] {
+  const first = spiritOf(game).first;
+  if (!first || !(first.dry || first.linked)) return [];
+  return [{ text: first.dry ? `Connect your ${itemInfo(first.dry).name} to your pendant: side by side${first.beads ? ', or with beads between them' : ''}` : 'Connect a patch to your pendant', done: first.linked, id: 'energy', places: () => [] }];
+}
 /** What each game was told last, for the map. */
 const TOLD = new WeakMap<Game, GoalsNews>();
 export const hearGoals = (game: Game, told: GoalsNews) => { TOLD.set(game, told); };
@@ -104,6 +111,8 @@ export function nextFor(game: Game, now: Stop | null): Next {
     const { hover, line = null, places } = onIntro(game, told.guide).at(-1)!, at = hover?.(now) ?? null, place = at ? null : places()[0];
     return { stop: at ? { ...at, aside: 0.7 } : place ? { x: place.x, z: place.z, aside: place.wide > 2.5 ? place.wide / 2 + 0.5 : 0.7 } : null, line };
   }
+  const spirit = spiritOf(game);
+  if (spirit.isThirsty()) return { stop: null, line: spirit.first?.beads ? 'beads' : 'dry' };
   const place = goalsOf(game, told).filter(goal => !goal.done).flatMap(goal => goal.places().map(at => ({ ...at, line: goal.line ?? null }))).sort((a, b) => far(a) - far(b))[0];
   return place ? { stop: { x: place.x, z: place.z, aside: place.wide / 2 + 0.5 }, line: place.line } : { stop: null, line: null };
 }
@@ -190,7 +199,7 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
     return [{ text, done, places() { const { boss } = fightOf(game); return boss?.resting && boss.name === name ? [{ x: boss.x, z: boss.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; } }];
   };
   // The longer first trail ends with a patch, so whoever has been through it needs nothing of that again, only the light that comes next.
-  if (game.intro) return [...lightsGoal(game, told), ...rolesGoal(game), ...nextLight(game, told)];
+  if (game.intro) return [...lightsGoal(game, told), ...energyGoal(game).filter(g => !g.done), ...rolesGoal(game), ...nextLight(game, told)];
   return [
     {
       text: 'Solve the puzzles', line: 'go.puzzle', done: puzzles.length > 0 && solved === puzzles.length, count: `${solved}/${puzzles.length}`,
@@ -215,6 +224,7 @@ export function goalsOf(game: Game, told: GoalsNews): Goal[] {
     },
     ...boss('seamantis', 'Defeat the silky one', 'golden_thimble', 'living_thread', 'healing_patch'),
     ...(game.gear && canSew(game) ? [{ text: 'Sew a patch into your patchwork', done: hasSewn(game), places: () => [] }] : []),
+    ...energyGoal(game),
     {
       text: 'Defeat the crusty one', done: told.won,
       // Not in a fight, where people have to see what it does.
