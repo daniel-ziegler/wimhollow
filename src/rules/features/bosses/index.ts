@@ -3,7 +3,7 @@ import type { Adventure } from '../../adventure';
 import type { WorldMap } from '../../map';
 import type { Feature } from '../feature';
 import { Bellwether } from './bellwether';
-import { backAt, BOSS, type Boss, type BossKind } from './boss';
+import { backAt, BOSS, missedNote, type Boss, type BossKind } from './boss';
 import { type Spot } from './marks';
 import { Seamantis } from './seamantis';
 import { far } from '../../numbers';
@@ -44,7 +44,11 @@ export function sendBossesOff(adventure: Adventure) { for (const boss of bossesO
 
 export const bosses: Feature = {
   gear: true,
-  joined(adventure, player) { for (const boss of bossesOf(adventure)) boss.share(player); },
+  joined(adventure, player) {
+    for (const boss of bossesOf(adventure)) { boss.welcome(player); boss.share(player); }
+    // It may be gone by now, so one that nobody sees hands it out.
+    for (const kind of BOSS_KINDS) { const home = homeOf(adventure.land.map, kind); if (home && adventure.recall(missedNote(kind, adventure.key(player)))) new KINDS[kind].make(adventure, home).welcome(player); }
+  },
   left(adventure, player) { for (const boss of bossesOf(adventure)) boss.settle(player); },
   step(adventure) {
     for (const kind of BOSS_KINDS) { const boss = all(adventure).get(kind); if (boss && !boss.gone) boss.tick(); else settle(adventure, kind); }

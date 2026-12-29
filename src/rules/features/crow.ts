@@ -2,6 +2,7 @@
 // The first time that someone finds what it eats, a crow comes by and says what it is for (client/ui/features/crow.ts).
 // At a fence garden it marks one furrow for good: crossed twigs where the fence doesn't go, or small pegs where it does.
 // At the cairns it shows one next move from the stones as they lie. If they can't be won from there it takes nothing, and says so.
+import { isUp } from '../cave';
 import type { Adventure } from '../adventure';
 import { chance } from '../forest';
 import { spotAt } from '../hollow';
@@ -53,8 +54,8 @@ export function perchAt(garden: Garden): Spot {
   const out = (reachOf(garden) + 1) / garden.wide * 1000;
   return toLand(garden, [500 + out * (garden.cave ? 0.72 : -0.72), 500 + out * 0.69]);
 }
-/** And in front of the piles, below on the left. */
-export const perchAtCairns = (cairns: Spot): Spot => beside(cairns, -2.55, 1.95);
+/** And in front of the piles, below on the left, or on the right where the stone with the sign stands on the left. */
+export const perchAtCairns = (cairns: Spot, old = false): Spot => beside(cairns, old ? 2.95 : -2.55, 1.95);
 /** At the first cairns it is only there for the last stones. The ones before show the way by themselves. */
 export const CAIRN_STEP = STEPS.length - 1;
 /** Whether it gives hints for these stones: all but those that show the way by themselves, and those where it is part of the puzzle. */
@@ -90,7 +91,7 @@ function feedAtGarden(adventure: Adventure, player: Player, garden: Garden, clue
   const things = adventure.thingsOf('garden'), thing = things.find(t => t.state.board === garden.id);
   // Two people can feed it at once. The second one's acorn is not for the hint that both saw missing.
   const state = thing && gardenFor(adventure, player, thing);
-  if (!thing || !state || thing.state.up === false || clues !== state.clues || far(player, garden) > reachOf(garden) + REACH) return;
+  if (!thing || !state || !isUp(state) || clues !== state.clues || far(player, garden) > reachOf(garden) + REACH) return;
   const given = Number(state.clues);
   if (!waitsAt(garden, id => hasSolved(adventure, player, id), adventure.intro) || given >= CLUES[garden.id]!.order.length) return;
   const free = isFree(state);
@@ -103,7 +104,7 @@ function feedAtGarden(adventure: Adventure, player: Player, garden: Garden, clue
 /** The browser looks for the way, because that takes too long for the server. `way` is every move until it's won, and playing it through is quick. */
 function feedAtCairns(adventure: Adventure, player: Player, thing: Thing, made: unknown, way: unknown) {
   const place = placeOf(thing), at = crowAt(place), step = stepsAt(place)[Number(thing.state.step)]!;
-  if (thing.state.solved || !hintsAt(place, Number(thing.state.step)) || far(player, thing) > CAIRNS_REACH) return;
+  if (thing.state.solved || !isUp(thing.state) || !hintsAt(place, Number(thing.state.step)) || far(player, thing) > CAIRNS_REACH) return;
   const moves = readMoves(step, thing.state.moves), stones = after(step, moves);
   if (made !== moves.length || hintFor(stones, thing.state.hint)) return;
   if (way === null) { adventure.attempts.hint(player, 'cairns', boardOf(thing), 'stuck'); adventure.news('crow', { at, stuck: true }); return; }

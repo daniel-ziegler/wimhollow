@@ -15,6 +15,7 @@ import { grudgesOf, TOAD_ID, type Mind } from './grudges';
 import { isChatting } from './chatting';
 import { findPage } from './cooking';
 import type { Feature } from './feature';
+import { isOnOwn } from './guide-steps';
 import { fedOf } from './fed';
 import { gainXp, XP } from './levels';
 import { crowdAt as countAt, crowdNow, FIRST, gently, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
@@ -94,6 +95,8 @@ export const TOAD = {
   rest: { from: 0.4, to: 0.85, hurries: 0.6, most: 2 },
   /** Beaten, its shell cracks at once. It lies on the ground after `falls`, and is gone after `beaten`. */
   falls: 2.4, beaten: 6.2,
+  /** In worlds with gear everyone this near when it falls gets their part. */
+  shares: 18,
 } as const;
 export type ToadAct = 'wait' | 'walk' | 'smash' | 'slash' | 'fire' | 'dizzy' | 'beaten' | 'dash' | 'double' | 'rain' | 'shell' | 'grumble' | 'rise';
 const ACTS: readonly ToadAct[] = ['wait', 'walk', 'smash', 'slash', 'fire', 'dizzy', 'beaten', 'dash', 'double', 'rain', 'shell', 'grumble', 'rise'];
@@ -340,7 +343,7 @@ function rest(adventure: Adventure, b: Boss) {
   b.stagger = Math.max(0, b.stagger - fullStagger(b) / steps(heals));
   b.health = Math.min(fullHealth(b), round(b.health + fullHealth(b) / steps(heals)));
   // Rested, it is ready for whoever comes next.
-  if (b.health === fullHealth(b) && (b.crowd > 1 || b.hitBy.size)) { b.crowd = 1; b.fewer = 0; b.health = b.alone; b.stagger = 0; b.hitBy.clear(); lost.delete(b); }
+  if (b.health === fullHealth(b) && (b.crowd > 1 || b.hitBy.size)) { b.crowd = 1; b.fewer = 0; b.health = b.alone; b.stagger = 0; b.hitBy.clear(); leavers.delete(b); }
 }
 
 function act(adventure: Adventure, fight: Fight, b: Boss) {
@@ -523,6 +526,21 @@ function shakeToad(adventure: Adventure, part: number) {
   share(adventure, b);
 }
 
+/** Set for whoever fought it and lost the connection before their friends won, until they are back and have got their part. */
+const missedNote = (key: string) => `toad:missed:${key}`;
+/** Everyone who had a part in it gets their own prize, and once they have them all, gems. */
+function reward(adventure: Adventure, p: Player) {
+  // With gear also their first pendant, which spirit energy begins with.
+  const prize = prizeFor(adventure, p), pendant = adventure.gear && !adventure.bag(p).blue_pendant, again = RARER.on && adventure.gear && !prize && adventure.random() < RARE_ODDS.boss;
+  adventure.give(p, { ...(prize ? { [prize]: 1 } : { glow_gem: TOAD.gems }), ...(pendant && { blue_pendant: 1 }), ...(again && { [TROPHIES.wartlock]: 1 }), ...(adventure.gear && BOSS_SILK) });
+  if (adventure.gear) adventure.news('bag', { got: 'violet_silk' }, p);
+  if (again) adventure.news('bag', { got: TROPHIES.wartlock }, p);
+  if (prize || pendant) adventure.news('gear', { found: pendant ? 'blue_pendant' : prize! }, p);
+  adventure.say(p, pendant ? `You beat the Wartlock! It guarded a ${ITEMS.blue_pendant.name}, which is yours now.${prize ? ' Its Ember makes a Fireball, a patch, at a workbench.' : ''}` : !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? 'You beat the Wartlock! Its Ember makes a Fireball, a patch, at a workbench.' : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
+  finish(adventure, p);
+  gainXp(adventure, p, XP.boss, 'fight');
+}
+
 /** A blow lands on it. With gear, its armor takes nothing off what comes without a stagger, such as a burn. Returns false if it can't be hurt now. */
 export function hitToad(adventure: Adventure, player: Player, damage: number, stagger: number, far = false): boolean {
   const fight = fightOf(adventure), b = fight.boss;
@@ -544,23 +562,15 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
   tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: stunned, blocked: stopped * 2 >= damage, did: round(had - b.health), ...(far && { far }), ...(far && !stagger && { extra: true }) });
   if (b.health === 0) {
     begin(b, 'beaten');
+    // With gear also whoever only healed or guarded the others, as with every other boss. Not someone new who walks past.
+    if (adventure.gear) for (const p of adventure.players.values()) if (Math.hypot(p.x - b.x, p.z - b.z) < TOAD.shares && !isOnOwn(adventure, p)) b.hitBy.add(p.id);
     fight.balls = []; fight.burns = []; fight.drops = []; fight.shocks = [];
     tell(adventure, { t: 'out' });
     if (b.home) adventure.remember(BACK, adventure.now + TOAD.home.returns * 60_000);
     tell(adventure, { t: 'beaten', x: round(b.x), z: round(b.z), by: [...b.hitBy] });
     if (adventure.gear) findPage(adventure, 'wartlock');
-    // Everyone who hit it gets their own prize, and once they have them all, gems.
-    for (const p of adventure.players.values()) if (b.hitBy.has(p.id)) {
-      // With gear also their first pendant, which spirit energy begins with.
-      const prize = prizeFor(adventure, p), pendant = adventure.gear && !adventure.bag(p).blue_pendant, again = RARER.on && adventure.gear && !prize && adventure.random() < RARE_ODDS.boss;
-      adventure.give(p, { ...(prize ? { [prize]: 1 } : { glow_gem: TOAD.gems }), ...(pendant && { blue_pendant: 1 }), ...(again && { [TROPHIES.wartlock]: 1 }), ...(adventure.gear && BOSS_SILK) });
-      if (adventure.gear) adventure.news('bag', { got: 'violet_silk' }, p);
-      if (again) adventure.news('bag', { got: TROPHIES.wartlock }, p);
-      if (prize || pendant) adventure.news('gear', { found: pendant ? 'blue_pendant' : prize! }, p);
-      adventure.say(p, pendant ? `You beat the Wartlock! It guarded a ${ITEMS.blue_pendant.name}, which is yours now.${prize ? ' Its Ember makes a Fireball, a patch, at a workbench.' : ''}` : !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? 'You beat the Wartlock! Its Ember makes a Fireball, a patch, at a workbench.' : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
-      finish(adventure, p);
-      gainXp(adventure, p, XP.boss, 'fight');
-    }
+    for (const key of leavers.get(b) ?? []) adventure.remember(missedNote(key), true);
+    for (const p of adventure.players.values()) if (b.hitBy.has(p.id)) reward(adventure, p);
   } else if (!stunned) reel(b);
   share(adventure, b);
   return true;
@@ -575,18 +585,19 @@ export function nearlyBeaten(adventure: Adventure, player: Player): boolean {
 }
 
 /** Who hit it and then left, by their key. Whoever loses the connection comes back with a new id, and should still get their prize. */
-const lost = new WeakMap<Boss, Set<string>>();
+const leavers = new WeakMap<Boss, Set<string>>();
 
 export const toad: Feature = {
   left(adventure, player) {
     const { boss } = fightOf(adventure);
-    if (!boss?.hitBy.has(player.id)) return;
-    if (!lost.has(boss)) lost.set(boss, new Set());
-    lost.get(boss)!.add(adventure.key(player));
+    if (!boss?.hitBy.has(player.id) || boss.act === 'beaten') return;
+    if (!leavers.has(boss)) leavers.set(boss, new Set());
+    leavers.get(boss)!.add(adventure.key(player));
   },
   joined(adventure, player) {
     const { boss, burns } = fightOf(adventure);
-    if (boss && lost.get(boss)?.has(adventure.key(player))) boss.hitBy.add(player.id);
+    if (boss && leavers.get(boss)?.delete(adventure.key(player)) && boss.act !== 'beaten') boss.hitBy.add(player.id);
+    if (adventure.recall(missedNote(adventure.key(player)))) { adventure.remember(missedNote(adventure.key(player)), null); reward(adventure, player); }
     if (boss) share(adventure, boss, player);
     // The small fires of the rain are out before anyone has arrived.
     for (const b of burns) if (b.id) tell(adventure, { t: 'burn', id: b.id, x: round(b.x), z: round(b.z), left: round(seconds(b.left)) }, player);

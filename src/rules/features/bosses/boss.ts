@@ -21,6 +21,8 @@ export const bodiesOf = (kind: BossKind) => `boss:${kind}`;
 /** The note that says when a beaten boss is back, which outlasts a restart. */
 export const backAt = (kind: BossKind) => `${kind}:back`;
 export { seconds, steps };
+/** Set for whoever fought and lost the connection before their friends won, until they are back and have got their part. */
+export const missedNote = (kind: BossKind, key: string) => `boss:missed:${kind}:${key}`;
 /** In seconds, tiles and health. */
 export const BOSS = {
   /** Each further person near adds 80% of its health. It shrinks again once they have been away for `gone`. Its attacks stay the same for any number. */
@@ -89,6 +91,8 @@ export abstract class Boss {
   private warned: Warned[] = [];
   private nextMark = 1;
   readonly hitBy = new Set<number>();
+  /** Who hit it and then left, by their key. */
+  private readonly leavers = new Set<string>();
   /** Who still gets their part, once it is beaten. */
   private owed = new Set<Player>();
   /** What they are told about it, once nothing is left to watch. */
@@ -212,6 +216,8 @@ export abstract class Boss {
     this.adventure.land.setBodies(bodiesOf(this.kind), []);
     this.tell({ t: 'gone' });
   }
+  /** How near someone has to come to wake it, in tiles. */
+  protected readonly wakesWithin: number = BOSS.home.wakes;
   /** Whether it can be woken at all by now. */
   protected canWake(_p: Player): boolean { return true; }
   /** Whether someone can be part of the fight. Nobody else can hurt it, and they get nothing from it. */
@@ -233,7 +239,19 @@ export abstract class Boss {
     if (this.farewell.gives) this.words.set(p, words); else adventure.say(p, words);
   }
   /** Someone goes before it was handed out. */
-  settle(p: Player) { this.reward(p); this.words.delete(p); }
+  settle(p: Player) { this.reward(p); this.words.delete(p); if (this.fights && this.hitBy.has(p.id)) this.leavers.add(this.adventure.key(p)); }
+  /** Someone is back: in the fight that they left, or, if their friends have won it since, with their part of it. */
+  welcome(p: Player) {
+    const key = this.adventure.key(p);
+    if (this.leavers.delete(key) && this.fights) this.hitBy.add(p.id);
+    if (!this.adventure.recall(missedNote(this.kind, key))) return;
+    this.adventure.remember(missedNote(this.kind, key), null);
+    this.owed.add(p); gainXp(this.adventure, p, BOSS.xp, 'fight');
+    this.reward(p);
+    // Nobody saw it fall, so there is nothing to wait for.
+    const words = this.words.get(p);
+    if (words) { this.words.delete(p); this.adventure.say(p, words); }
+  }
   private near(within: number) { return crowdAt([...this.adventure.players.values()].filter(p => !this.passes(p)), this, within); }
   /** Someone joined the fight or left it: it keeps the share of health and of its bar that it had. */
   private fit() {
@@ -279,6 +297,7 @@ export abstract class Boss {
       this.adventure.remember(backAt(this.kind), this.adventure.now + BOSS.home.returns * 60_000);
       this.tell({ t: 'beaten', x: round(this.x), z: round(this.z) });
       for (const p of this.adventure.players.values()) if (this.counts(p) && (this.hitBy.has(p.id) || far(p, this) < BOSS.shares)) { this.owed.add(p); gainXp(this.adventure, p, BOSS.xp, 'fight'); }
+      for (const key of this.leavers) this.adventure.remember(missedNote(this.kind, key), true);
       if (!this.farewell.gives) for (const p of this.owed) this.reward(p);
     } else if (!stunned && this.stagger >= full) this.stun();
     this.share();
@@ -305,14 +324,14 @@ export abstract class Boss {
   private wake() {
     const share = this.keeps === null ? 1 : Math.max(this.keeps, this.left);
     this.wakes();
-    this.crowd = Math.max(1, this.near(BOSS.sees)); this.health = round(share * this.full); this.stagger = 0; this.fewer = 0; this.bored = 0; this.last = ''; this.hitBy.clear();
+    this.crowd = Math.max(1, this.near(BOSS.sees)); this.health = round(share * this.full); this.stagger = 0; this.fewer = 0; this.bored = 0; this.last = ''; this.hitBy.clear(); this.leavers.clear();
     this.begin('rise');
   }
   /** For trying it: awake without what usually wakes it. */
   rouse() { if (this.act === 'home') this.wake(); }
   private play() {
     const { now, act } = this;
-    if (act === 'home') { if (this.people.some(p => far(p, this) < BOSS.home.wakes && this.opens(p) && !isChatting(this.adventure, p))) this.wake(); return; }
+    if (act === 'home') { if (this.people.some(p => far(p, this) < this.wakesWithin && this.opens(p) && !isChatting(this.adventure, p))) this.wake(); return; }
     if (act === 'beaten') { this.goodbye(now); return; }
     if (act === 'rise') { const [p] = this.people; if (p) this.face(wayTo(this, p), 0.1); if (now >= BOSS.rise) { this.begin('wait'); this.rest = steps(0.7); } return; }
     if (this.stunned) { if (now >= BOSS.stunned) { this.stagger = 0; this.done(0); } return; }

@@ -142,7 +142,7 @@ export function craftPage(app: App) {
       return b;
     })).part,
     loose(`Ingredients and spices, ${SOME} for each click`, SPICE_IDS), loose('Ready to eat', ready, 1),
-    row('Recipe book', button('Show every dish', () => asks({ dishes: 'all' })), button('Empty it', () => asks({ dishes: 'none' }))).part,
+    row('Recipe book', button('Show every dish', () => asks({ dishes: 'all' })), button('All but one', () => asks({ dishes: 'almost' })), button('Empty it', () => asks({ dishes: 'none' }))).part,
     row('Your cooking level', ...COOKS.map((_, i) => pressed(button(`${i + 1}`, () => { asks({ cook: i + 1 }); setTimeout(mark, 200); }), () => cookLevel(cookbook.learned) === i + 1))).part,
     row('What a dish does in a fight', button('Call an enemy', () => asks({ foe: true }))).part);
 

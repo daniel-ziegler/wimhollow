@@ -124,6 +124,14 @@ it('a patch without the light or wind it needs stops, and a Sun Button takes Eff
   expect(cores.weapon!.efficacy).toBeLessThan(1); expect(cores.boots!.efficacy).toBe(1);
 });
 
+it('beads that lay in pockets stay where they are, and those pockets wait for a new place', () => {
+  const old = { spaces: [[3, 4], [3, 5], [4, 3], [5, 3], [6, 3], [2, 2]], pieces: [['moonsliver', 0, 0, 1], ['yellow_pendant', 3, 3, 0], ['leather_boots', 5, 5, 1], ['glass_bead', 3, 4, 0], ['firecracker', 3, 5, 0], ['bead_string', 4, 3, 0]] };
+  const bag = { moonsliver: 1, yellow_pendant: 1, leather_boots: 1, glass_bead: 1, firecracker: 1, bead_string: 1 }, board = unpack(old)!, now = settle(board, bag, wornOn(board), 11);
+  expect(pack(now).pieces.map(String).sort()).toEqual(old.pieces.map(String).sort());
+  expect(now.spaces).toEqual([[3, 5], [2, 2]]);
+  expect(pack(settle(now, bag, wornOn(now), 11))).toEqual(pack(now));
+});
+
 it('a board from before the new rules keeps its gear, and what no longer fits is back in the bag', () => {
   // As it was saved when the Twin Cherry took three squares and the Queen Bee two.
   const old = { patch: [3, 2, 0], spaces: [[3, 3], [4, 3], [4, 4], [2, 4], [1, 5], [2, 5]], pieces: [['thorn_sword', 2, 1, 0], ['acorn_shield', 3, 1, 0], ['leather_boots', 5, 2, 0], ['lightning_pendant', 1, 2, 0], ['twin_cherry', 3, 3, 0], ['queen_bee', 1, 5, 0], ['cloth_heart', 4, 2, 0], ['bramble_thorn', 3, 2, 2]] };
@@ -159,7 +167,8 @@ it('every whole board to try has room for its pieces, and all of its patches wor
       const board = sewnBoard(id), { arrows, areas, chains: links, cools, guards, healths, tags } = work(board);
       expect(liesWell(board), id).toBe(true);
       expect(boardOfFeel(sewnFeel(id)), id).not.toBeNull();
-      board.pieces.forEach((p, n) => { if (!wornIn(p.item)) expect(links.some(l => l.from === n) || arrows.some(a => a.from === n && a.state === 'on' && !a.back) || areas.some(a => a.from === n) || (p.item === 'pocket_watch' && cools > 0) || healths.has(n) || (p.item === 'rainbow_ribbon' && tags.fire.from.includes(n)) || (p.item === 'bluebell' && guards > 0) || !!pieceOf(p.item)!.bends || !!pieceOf(p.item)!.conducts, `${id}: ${p.item}`).toBe(true); });
+      // On this one people connect the patches themselves.
+      if (id !== 'lines') board.pieces.forEach((p, n) => { if (!wornIn(p.item)) expect(links.some(l => l.from === n) || arrows.some(a => a.from === n && a.state === 'on' && !a.back) || areas.some(a => a.from === n) || (p.item === 'pocket_watch' && cools > 0) || healths.has(n) || (p.item === 'rainbow_ribbon' && tags.fire.from.includes(n)) || (p.item === 'bluebell' && guards > 0) || !!pieceOf(p.item)!.bends || !!pieceOf(p.item)!.conducts, `${id}: ${p.item}`).toBe(true); });
     }
   } finally { SPIRIT.on = false; }
 });

@@ -22,7 +22,6 @@ import { TAUNT } from '../../rules/features/grudges';
 import { beamHeals, SICKLE, STAFF, sweepHeals, WAVES_OF_LIGHT } from '../../rules/features/healing';
 import { IMP_KIND_IDS, plainOf as kindNow } from '../../rules/features/kinds';
 import { GIANT_NAMES, type GiantId } from '../../rules/features/one-attack';
-import { TRAITS, type Power, type TraitId } from '../../rules/features/kinds/ranks';
 import { BOLTS, CHARGED, grown, SPARKS, widthOf, type BoltWay } from '../../rules/features/magic-bolt';
 import { KNIVES } from '../../rules/features/offhands';
 import { BURST, HOOK, LEAP, PETALS, RAIN } from '../../rules/features/right-clicks-more';
@@ -324,15 +323,3 @@ export function shiftOf(item: ItemId): { name: string; effects: Effect[]; price:
 
 /** The first line of all that, in plain words, for a small card or a list. */
 export const shortOf = (item: ItemId): string => { const [first] = linesOf(itemEffects(item)); return first ? plainOf(first.html) : ''; };
-
-// ---- enemies ----
-
-const POWERS: { readonly [K in keyof Power]?: Stat } = { health: 'health', damage: 'damage', speed: 'walk', rest: 'rest', chase: 'chase', dazed: 'dazed', pushed: 'knocked', size: 'scale', worth: 'xp' };
-/** What a trait changes about an enemy. */
-export function traitEffects(id: TraitId): Effect[] {
-  const power: Partial<Power> = TRAITS[id].power, { spots, slips, stubborn } = power;
-  return [
-    ...(Object.keys(POWERS) as (keyof Power)[]).filter(key => power[key] !== undefined).map((key): Effect => ({ does: stat(POWERS[key]!, power[key]! - 1) })), ...(spots ? [{ does: { k: 'notices', far: spots } } satisfies Effect] : []),
-    ...(slips ? [{ when: 'was_hit', does: { k: 'slips' } } satisfies Effect] : []), ...(stubborn ? [{ when: 'was_hit', does: { k: 'strikes', sooner: stubborn } } satisfies Effect] : []),
-  ];
-}

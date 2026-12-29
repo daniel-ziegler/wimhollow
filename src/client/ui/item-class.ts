@@ -15,7 +15,7 @@ const CLASSES: { readonly [I in ItemId]?: string } = {
 };
 export function classOf(item: ItemId): string {
   const piece = pieceOf(item), { group, wear } = itemInfo(item);
-  if (piece && (!piece.free || piece.joins)) {
+  if (piece && (!piece.free || piece.joins || piece.conducts)) {
     const { turns, health, chain, charm, sewn, braids, rooms } = piece, kind = KINDS[item], what = turns ? 'Element' : health ? 'Heart' : chain ? chain.starts ? 'Chain starter' : chain.does === 'casts' ? 'Spell' : 'Chain' : !charm || braids || rooms ? 'Connector' : sewn && 'change' in sewn && !kind ? 'Area' : kind ? null : 'Charm', pockets = roomOf(item);
     return [...(kind ? [KIND_NAMES[kind]] : []), ...(what ? [what] : []), pockets ? `${pockets} ${pockets === 1 ? 'pocket' : 'pockets'}` : 'no pocket'].join(' · ');
   }
