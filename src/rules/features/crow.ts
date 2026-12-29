@@ -2,6 +2,7 @@
 // The first time that someone finds what it eats, a crow comes by and says what it is for (client/ui/features/crow.ts).
 // At a fence garden it marks one furrow for good: crossed twigs where the fence doesn't go, or small pegs where it does.
 // At the cairns it shows one next move from the stones as they lie. If they can't be won from there it takes nothing, and says so.
+import { OPENED_BY } from '../cave';
 import type { Adventure } from '../adventure';
 import { chance } from '../forest';
 import { spotAt } from '../hollow';
@@ -48,10 +49,10 @@ export function cluesIn({ id, board }: Garden, count: unknown): Clue[] {
 export const waitsAt = (garden: Garden, solved: (id: string) => boolean, intro: boolean) =>
   CLUES[garden.id] !== undefined && !solved(garden.id) && (intro || garden.alone === true || GARDENS.slice(0, GARDENS.findIndex(g => g.id === garden.id)).every(g => solved(g.id)));
 
-/** Where it sits: outside a garden, below on the left as you see it. */
+/** Where it sits: outside a garden, below on the left as you see it. On the right where the stone with the sign stands on the left. */
 export function perchAt(garden: Garden): Spot {
   const out = (reachOf(garden) + 1) / garden.wide * 1000;
-  return toLand(garden, [500 - out * 0.72, 500 + out * 0.69]);
+  return toLand(garden, [500 + out * (garden.id === OPENED_BY.board ? 0.72 : -0.72), 500 + out * 0.69]);
 }
 /** And in front of the piles, below on the left. */
 export const perchAtCairns = (cairns: Spot): Spot => beside(cairns, -2.55, 1.95);
@@ -90,7 +91,7 @@ function feedAtGarden(adventure: Adventure, player: Player, garden: Garden, clue
   const things = adventure.thingsOf('garden'), thing = things.find(t => t.state.board === garden.id);
   // Two people can feed it at once. The second one's acorn is not for the hint that both saw missing.
   const state = thing && gardenFor(adventure, player, thing);
-  if (!thing || !state || clues !== state.clues || far(player, garden) > reachOf(garden) + REACH) return;
+  if (!thing || !state || thing.state.up === false || clues !== state.clues || far(player, garden) > reachOf(garden) + REACH) return;
   const given = Number(state.clues);
   if (!waitsAt(garden, id => hasSolved(adventure, player, id), adventure.intro) || given >= CLUES[garden.id]!.order.length) return;
   const free = isFree(state);
