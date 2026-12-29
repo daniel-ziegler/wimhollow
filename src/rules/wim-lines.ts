@@ -58,8 +58,8 @@ export const WIM_LINES = {
   'new.imps': fresh('the first imps', 'Something prickly, up ahead. Rude little things.'),
   'new.mantis': fresh('the Seamantis', 'Shh. Somebody is sewing, up there.'),
 
-  'new.soup': fresh('the smell of soup, once you could wake the Crusty One', 'Sniff. Sniff sniff. You smell that too?'),
-  'soup.near': { part: FREE, when: 'You come close to the mushroom cook for the first time', in: INTRO, text: 'Soup! Somebody makes SOUP!' },
+  'new.soup': fresh('the smell of soup, once you could wake the Crusty One', 'Sniff. Sniff sniff. Smells like SOUP!'),
+  'soup.near': { part: FREE, when: 'You come close to the mushroom cook for the first time', in: INTRO, text: 'There! A pot! A big, big pot!' },
   'new.farm': { part: NEW, when: 'Once you know how to cook, just before the first goal about farming and cooking comes up. He says it once', in: INTRO, text: 'Mmm, berries. They grow all along the paths. You could plant some. You could even cook some. I’d only watch, of course.' },
 
   rain: { part: ANY, when: 'A few seconds after it starts to rain, the first time you are there for it. He says it once', in: GEAR, text: 'Mmm pitter-patter.' },
