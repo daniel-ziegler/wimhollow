@@ -1,4 +1,4 @@
-// What moves in the camps that are tried in the lab (/?test=camps): red ground before something hits it, thistle balls, dust and wind, light from the lamps to their leader, and who sleeps or carries the sack. See rules/features/isles/.
+// What moves in the camps that are tried in the lab (/?test=camps): red ground before something hits it, dust, light from the lamps to their leader, and who sleeps. See rules/features/isles/.
 import * as THREE from 'three';
 import type { IsleNews } from '../../../rules/features/isles/stage';
 import { fightOf } from '../../fight';
@@ -8,7 +8,7 @@ import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
 import { bare, join, part } from '../shapes';
 import type { Lamp } from '../sky';
-import { sackShape, zed } from './isle-shapes';
+import { zed } from './isle-shapes';
 import { fillMark, landMark } from './land-marks';
 import type { FeatureView, Scene } from './scene';
 import { stretch, stripMesh } from './strip';
@@ -16,22 +16,21 @@ import { stretch, stripMesh } from './strip';
 type Mark = Extract<IsleNews, { t: 'mark' }>['mark'];
 type Burst = Extract<IsleNews, { t: 'burst' }> & { age: number };
 type Links = Extract<IsleNews, { t: 'links' }>['links'];
-const { golds, stones, corals, teals, pinks } = COLORS;
+const { golds, stones, corals, teals } = COLORS;
 /** How long each of these shows, in seconds. */
-const LASTS = { spores: 1.1, dust: 0.7, wind: 0.75, fade: 0.2, bump: 0.35 }, /** The way that the camera looks, so that letters face it. */ FACING = 0.733;
+const LASTS = { dust: 0.7, fade: 0.2, bump: 0.35 }, /** The way that the camera looks, so that letters face it. */ FACING = 0.733;
 const SOUNDS = { horn: 'bleat', gate: 'crash', break: 'jam', coin: 'thread', out: 'shade' } as const;
 const LIGHTS = { lampred: corals[2], lampgold: golds[1], lampteal: teals[2] } as const;
-const UP = new THREE.Vector3(0, 1, 0);
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), lamps: Lamp[] = [], dot = (color: number) => new Batch(join([bare(part(new THREE.SphereGeometry(1, 12, 9), color))]), true);
-  const sack = new Batch(join(sackShape())), letters = new Batch(join(zed()), true);
-  const dots = { spores: dot(golds[2]), pink: dot(pinks[2]), dust: dot(stones[3]), wind: new Batch(join([bare(part(new THREE.CapsuleGeometry(1, 14, 4, 8).rotateX(Math.PI / 2), stones[4]))]), true) }, beads = { lampred: dot(LIGHTS.lampred), lampgold: dot(LIGHTS.lampgold), lampteal: dot(LIGHTS.lampteal) };
-  const batches = [sack, letters, ...Object.values(dots), ...Object.values(beads)];
+  const letters = new Batch(join(zed()), true);
+  const dust = dot(stones[3]), beads = { lampred: dot(LIGHTS.lampred), lampgold: dot(LIGHTS.lampgold), lampteal: dot(LIGHTS.lampteal) };
+  const batches = [letters, dust, ...Object.values(beads)];
   group.add(...batches.map(b => b.group));
   const safe = new Batch(join([bare(part(new THREE.CircleGeometry(0.95, 28).rotateX(-Math.PI / 2), teals[3]))]), true); batches.push(safe); group.add(safe.group);
   const marks: { mark: Mark; safe: readonly { x: number; z: number }[]; lands: number; age: number; draw: (fill: number, show: number, age: number) => void; drop: () => void }[] = [];
-  let bursts: Burst[] = [], links: Links = [], asleep: readonly number[] = [], carrier: number | null = null, idle = false;
+  let bursts: Burst[] = [], links: Links = [], asleep: readonly number[] = [], idle = false;
   function add(mark: Mark, lands: number, safe: readonly { x: number; z: number }[] = []) {
     if (mark.shape === 'spot') {
       const mesh = landMark('plain', mark.x, mark.z, mark.radius); mesh.position.y += heightAt(mark.x, mark.z); group.add(mesh);
@@ -41,7 +40,7 @@ function live(game: Game): Scene {
       marks.push({ mark, safe, lands, age: 0, draw: (fill, show, age) => stretch(mesh, mark.long, mark.wide, fill, show, { age, box: true }), drop: () => { group.remove(from); mesh.geometry.dispose(); mesh.material.dispose(); } });
     }
   }
-  const clear = () => { for (const m of marks) m.drop(); marks.length = 0; bursts = []; links = []; asleep = []; carrier = null; };
+  const clear = () => { for (const m of marks) m.drop(); marks.length = 0; bursts = []; links = []; asleep = []; };
   const spot = (x: number, y: number, z: number, size: number) => new THREE.Matrix4().makeScale(size, size, size).setPosition(x, heightAt(x, z) + y, z);
   return {
     group, grounded: true, lamps,
@@ -51,17 +50,16 @@ function live(game: Game): Scene {
       switch (m.t) {
         case 'begin': clear(); break;
         case 'mark': add(m.mark, m.ms / 1000, m.safe); break;
-        case 'burst': bursts.push({ ...m, age: 0 }); if (m.look === 'spores') fight.note({ t: 'boss', sound: 'thud', x: m.x, z: m.z }); break;
-        case 'bump': { const thing = [...game.land.ofKind('landmark')].find(t => t.id === m.id); if (thing) { bursts.push({ t: 'burst', x: thing.x, z: thing.z, radius: 0.7, look: 'dust', age: LASTS.dust - LASTS.bump }); fight.note({ t: 'boss', sound: 'soft', x: thing.x, z: thing.z }); } break; }
+        case 'burst': bursts.push({ ...m, age: 0 }); break;
+        case 'bump': { const thing = [...game.land.ofKind('landmark')].find(t => t.id === m.id); if (thing) { bursts.push({ t: 'burst', x: thing.x, z: thing.z, radius: 0.7, age: LASTS.dust - LASTS.bump }); fight.note({ t: 'boss', sound: 'soft', x: thing.x, z: thing.z }); } break; }
         case 'sound': fight.note({ t: 'boss', sound: SOUNDS[m.what], x: game.position.x, z: game.position.z }); break;
         case 'links': links = m.links; break;
         case 'asleep': asleep = m.ids; break;
-        case 'sack': carrier = m.id; break;
       }
     },
     frame(now, elapsed) {
       lamps.length = 0;
-      if (!marks.length && !bursts.length && !links.length && !asleep.length && carrier === null) { if (!idle) for (const b of batches) b.place([]); idle = true; return; }
+      if (!marks.length && !bursts.length && !links.length && !asleep.length) { if (!idle) for (const b of batches) b.place([]); idle = true; return; }
       idle = false;
       const seconds = elapsed / 1000, { imps } = fightOf(game);
       for (const m of [...marks]) {
@@ -71,27 +69,17 @@ function live(game: Game): Scene {
       }
       // Places behind a rock where nothing happens.
       safe.place(marks.flatMap(m => m.safe.map(({ x, z }) => spot(x, 0.05, z, Math.min(1, m.age / 0.2, (m.lands + LASTS.fade - m.age) / 0.2)))));
-      const drawn: Record<keyof typeof dots, THREE.Matrix4[]> = { spores: [], pink: [], dust: [], wind: [] };
+      const specks: THREE.Matrix4[] = [];
       for (const b of bursts) {
         b.age += seconds;
-        const t = Math.min(1, b.age / LASTS[b.look]), ease = 1 - (1 - t) ** 3;
-        if (b.look === 'wind') {
-          const lane = b.way !== undefined;
-          for (let i = 0; i < (lane ? 16 : 14); i++) {
-            const a = lane ? b.way! : i / 14 * Math.PI * 2, start = lane ? (i * 0.37 % 1) * 0.35 : 0.1, went = b.radius * Math.min(1, start + ease * 0.75), side = lane ? ((i * 0.618) % 1 - 0.5) * 3.2 : 0, thin = 0.05 * Math.sin(Math.PI * t), x = b.x + Math.sin(a) * went + Math.cos(a) * side, z = b.z + Math.cos(a) * went - Math.sin(a) * side;
-            if (thin > 0.004) drawn.wind.push(new THREE.Matrix4().makeRotationAxis(UP, a).scale(new THREE.Vector3(thin, thin, thin * 1.5)).setPosition(x, heightAt(x, z) + 0.5 + (i % 4) * 0.28, z));
-          }
-          continue;
-        }
-        const many = b.look === 'spores' ? 26 : b.radius < 1 ? 6 : 12;
+        const t = Math.min(1, b.age / LASTS.dust), ease = 1 - (1 - t) ** 3, many = b.radius < 1 ? 6 : 12;
         for (let i = 0; i < many; i++) {
-          const a = i * 2.4, out = b.radius * Math.sqrt((i + 0.6) / many) * ease * 0.95, size = (b.look === 'spores' ? 0.3 : 0.2) * (1 - t ** 2) * (0.7 + 0.3 * (i % 3) / 2) * Math.min(1, b.radius);
-          if (size > 0.01) drawn[b.look === 'dust' ? 'dust' : i % 3 ? 'pink' : 'spores'].push(spot(b.x + Math.sin(a) * out, 0.25 + 1.1 * ease * (1 - 0.6 * (i / many)), b.z + Math.cos(a) * out, size));
+          const a = i * 2.4, out = b.radius * Math.sqrt((i + 0.6) / many) * ease * 0.95, size = 0.2 * (1 - t ** 2) * (0.7 + 0.3 * (i % 3) / 2) * Math.min(1, b.radius);
+          if (size > 0.01) specks.push(spot(b.x + Math.sin(a) * out, 0.25 + 1.1 * ease * (1 - 0.6 * (i / many)), b.z + Math.cos(a) * out, size));
         }
       }
-      bursts = bursts.filter(b => b.age < LASTS[b.look]);
-      for (const look of Object.keys(dots) as (keyof typeof dots)[]) dots[look].place(drawn[look]);
-
+      bursts = bursts.filter(b => b.age < LASTS.dust);
+      dust.place(specks);
       for (const look of Object.keys(beads) as (keyof typeof beads)[]) {
         const link = links.find(l => l[2] === look), leader = link && imps.get(link[3]);
         if (!link || !leader || leader.hp <= 0) { beads[look].place([]); continue; }
@@ -104,9 +92,6 @@ function live(game: Game): Scene {
         if (!imp || imp.hp <= 0) return [];
         return [0, 0.5].map(from => { const t = (now / 2400 + from + id * 0.31) % 1, size = (0.6 + 0.7 * t) * Math.min(1, t * 6, (1 - t) * 4); return new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.6, FACING, 0.2 * Math.sin(t * 6), 'YXZ')).scale(new THREE.Vector3(size, size, size)).setPosition(imp.x + 0.3 + t * 0.3, heightAt(imp.x, imp.z) + 1.05 + t * 0.95, imp.z - t * 0.3); });
       }));
-      // At its right side on the screen, where the thief never hides it.
-      const thief = carrier === null ? undefined : imps.get(carrier);
-      sack.place(thief ? [new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, FACING, -0.3 + 0.1 * Math.sin(now / 90), 'YXZ')).setPosition(thief.x + 0.42, heightAt(thief.x, thief.z) + 0.42 + 0.05 * Math.abs(Math.sin(now / 90)), thief.z - 0.3)] : []);
     },
   };
 }

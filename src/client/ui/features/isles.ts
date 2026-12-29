@@ -3,7 +3,7 @@
 import { REST, TRY } from '../../address';
 import { CAMPS } from '../../../rules/features/isles';
 import type { IsleNews } from '../../../rules/features/isles/stage';
-import { ISLE_IDS, isIsle, onIsle, type IsleId } from '../../../rules/isles-land';
+import { ISLE_IDS, isIsle, onIsle, type At, type IsleId } from '../../../rules/isles-land';
 import { ITEMS, type ItemId } from '../../../rules/items';
 import { askAbout, without } from '../answered';
 import { describeSetup } from '../setup';
@@ -13,6 +13,9 @@ import './isles.css';
 const FRIENDS = 3, HERE = TRY.includes('show=camps'), ENTRY = 'camp-', TICK_MS = 100;
 const campOf = (entry: string) => { const id = entry.startsWith(ENTRY) ? entry.slice(ENTRY.length) : ''; return isIsle(id) ? id : null; };
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
+
+/** What the overview shows of the wider ones. */
+const SEEN: Partial<Record<IsleId, { at: At; wide: number; deep: number }>> = { lamps: { at: [-3, -2], wide: 66, deep: 62 }, harbour: { at: [-3, -2], wide: 60, deep: 66 }, court: { at: [-3, -0.5], wide: 62, deep: 70 } };
 
 export const isles: StartScreen = app => {
   if (!HERE) return {};
@@ -40,7 +43,7 @@ export const isles: StartScreen = app => {
     if (small) box.open = false;
   }
   /** From above, all at once, to see how it is laid out. */
-  const whole = button('Overview', () => { seen = !seen; overlook(); }), overlook = () => { const { x, z } = onIsle(now, [now === 'lamps' ? -3 : -4, -2]); whole.textContent = seen ? 'Back to you' : 'Overview'; app.look(seen ? { x, z, wide: now === 'lamps' ? 66 : 50, deep: 62 } : null); };
+  const whole = button('Overview', () => { seen = !seen; overlook(); }), overlook = () => { const { x, z } = onIsle(now, SEEN[now]?.at ?? [-4, -1.5]); whole.textContent = seen ? 'Back to you' : 'Overview'; app.look(seen ? { x, z, wide: SEEN[now]?.wide ?? 54, deep: SEEN[now]?.deep ?? 66 } : null); };
   const step = (by: number) => go(ISLE_IDS[(ISLE_IDS.indexOf(now) + by + ISLE_IDS.length) % ISLE_IDS.length]!);
   const back = button('‹', () => step(-1)), next = button('›', () => step(1)); back.title = 'The camp before'; next.title = 'The next camp'; back.setAttribute('aria-label', back.title); next.setAttribute('aria-label', next.title);
   ISLE_IDS.forEach((id, i) => { const b = button(String(i + 1), () => go(id)); b.title = CAMPS[id].name; b.setAttribute('aria-label', b.title); picks.set(id, b); all.append(b); });

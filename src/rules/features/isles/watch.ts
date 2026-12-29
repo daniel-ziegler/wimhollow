@@ -16,7 +16,7 @@ export const watch: Camp = {
     s.put('lookout', 5, -12.2, FRONT); s.put('cookpot', -4.8, -9.4, FRONT); s.put('logseat', -7, -9.8, FRONT + 1); s.put('logseat', -4.6, -7.2, FRONT); s.put('crates', -8, -6.9, FRONT); s.put('crates', 8.6, -9.4, FRONT + 0.3);
     const horn = s.put('horn', 8, -6.4, FRONT);
     // Where they sleep, around a small fire.
-    s.put('fire', 1.4, 3); s.put('tent', -8, 2.2, 1); s.put('tent', 7.4, 4.4, 0.2); s.put('tent', 3.2, 6.6, 0.45); s.put('bunting', -1, 6.8, FRONT); s.put('bunting', -4.6, 0.6, FRONT + 0.12);
+    s.put('fire', 1.4, 3); s.put('hutpatched', -8, 3, FRONT - 0.15); s.put('hut', 7.6, 4.2, FRONT + 0.15); s.put('hutthistle', 3.2, 7.4, FRONT); s.put('laundry', 6.4, 8, FRONT); s.put('bunting', -1.4, 7, FRONT); s.put('bunting', -4.6, 0.6, FRONT + 0.12);
     const places = [['veteran', -6, 0.8], ['scrapper', -6.8, 4.6], ['veteran', 4.6, 3.6], ['scrapper', 1, 5.4]] as const;
     for (const [, r, u] of places) s.put('bedroll', r, u, FRONT);
     // The chief's den, with everything they have carried up there.
@@ -46,7 +46,7 @@ export const watch: Camp = {
         if (!w.runner || broken || blown) { const who = s.nearest(imp); if (who && imp.target === null) imp.target = who.id; continue; }
         if (far(imp, horn) > 1.5 || imp.target !== null) { w.there = 0; continue; }
         w.there ||= now;
-        if (now - w.there > HORN.blows) { blown = true; s.says = 'The horn has woken every sleeper!'; s.news({ t: 'sound', what: 'horn' }); s.news({ t: 'burst', x: horn.x, z: horn.z, radius: 7, look: 'wind' }); s.send(beds); }
+        if (now - w.there > HORN.blows) { blown = true; s.says = 'The horn has woken every sleeper!'; s.news({ t: 'sound', what: 'horn' }); s.news({ t: 'burst', x: horn.x, z: horn.z, radius: 7 }); s.send(beds); }
       }
       if (beds.sleeps) {
         for (const bed of beds.foes) {

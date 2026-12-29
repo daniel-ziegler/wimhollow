@@ -50,12 +50,11 @@ export interface Gate { readonly open: boolean; fall(): void }
 /** What browsers hear about a camp. */
 export type IsleNews =
   | { t: 'mark'; mark: Mark; ms: number; /** Nobody is hit there, though it lies in the mark. */ safe?: readonly Spot[] }
-  | { t: 'burst'; x: number; z: number; radius: number; look: 'spores' | 'dust' | 'wind'; way?: number }
+  | { t: 'burst'; x: number; z: number; radius: number }
   | { t: 'bump'; id: number }
   | { t: 'sound'; what: 'horn' | 'gate' | 'break' | 'coin' | 'out' }
   | { t: 'links'; links: readonly (readonly [x: number, z: number, look: LampLook, to: number])[] }
   | { t: 'asleep'; ids: readonly number[] }
-  | { t: 'sack'; id: number | null; left: number }
   | { t: 'begin' }
   | { t: 'state'; isle: IsleId; says: string; left: number; done: boolean };
 export type LampLook = 'lampred' | 'lampgold' | 'lampteal';
@@ -78,6 +77,8 @@ export class Stage {
   extra: Items = {};
   constructor(readonly adventure: Adventure, readonly id: IsleId, readonly camp: Camp) {
     this.news({ t: 'begin' });
+    for (const [a, b, r, u] of GROUNDS[id].boards ?? []) { const parts = Math.max(1, Math.round(Math.hypot(r - a, u - b))), turn = FRONT + Math.atan2(u - b, r - a) / (Math.PI / 2); for (let n = 0; n < parts; n++) this.put('boards', a + (r - a) * (n + 0.5) / parts, b + (u - b) * (n + 0.5) / parts, turn); }
+    GROUNDS[id].stands.forEach(([r, u, kind, size = 1], n) => { if (kind === 'mushroom') this.put(size < 1 ? 'smallcaps' : n % 2 ? 'bigcap' : 'bigcapred', r, u, FRONT + n * 0.13); });
     camp.build(this);
     this.tell();
   }
