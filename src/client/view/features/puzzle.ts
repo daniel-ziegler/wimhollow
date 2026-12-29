@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { FLAG, flagWay, lengthOf as tilesOf, spotAlong } from '../../../rules/features/grove';
 import { hogWay, nearEnough, toLand, TUNNEL, type Garden, type Stride } from '../../../rules/features/puzzle-board';
 import { along, FENCINGS, furrow, HOG_MS, MICE_MS, type Fencing, type Spot } from '../../fencing';
-import { ball, even, eye, onEgg, piece } from '../face';
 import type { Game } from '../../game';
 import { Batch, inkFill, inkLine, line } from '../ink';
 import { COLORS } from '../palette';
@@ -14,15 +13,14 @@ import { gently } from '../ahead';
 import { Hand } from './hand';
 import { rises } from './rising';
 import type { ForestView } from '../forest/forest';
-import { STYLE } from '../forest/style';
 import { bare, join, leaf, part, put } from '../shapes';
 import { brambleShape, gates } from './brambles';
 import { Hearts, HogFigure } from './hogs';
+import { PORTAL_HIGH, portals } from './portals';
 import type { FeatureView, Near, Scene } from './scene';
 
 const { woods, golds, corals, pinks, leaves } = COLORS, CREAM = 0xfbf3e2;
 const WILLOW = 0xdba468, BARK = 0xb0714a;
-const EARTH = [STYLE.earth[4], STYLE.earth[2]] as const, HOLE = 0x4a3038;
 const TALL = 0.44, BED = 0.02; // how high the fence stands, and whoever sits in a bed
 const FACING_YOU = 0.733; // the way from the garden to the camera
 const round = (r: number, w = 14, h = 10) => new THREE.SphereGeometry(r, w, h);
@@ -69,11 +67,6 @@ function palisade(line: THREE.Vector2[], garden: Garden) {
   });
   return parts;
 }
-/** The mouth of a tunnel: a dark hole with loose earth around it. */
-function hole(x: number, z: number) {
-  const crumb = (i: number) => { const a = i * 0.83 + mixed(i) * 0.4, r = 0.25 + mixed(i + 9) * 0.035, size = 0.05 + mixed(i + 4) * 0.032; return part(put(round(size, 9, 7), [x + Math.sin(a) * r, BED + 0.018, z + Math.cos(a) * r], [0, a, 0], [1.25, 0.8, 1]), i % 3 ? EARTH[0] : EARTH[1]); };
-  return [bare(part(new THREE.CylinderGeometry(0.235, 0.235, 0.012, 26), HOLE, x, BED + 0.006, z)), ...Array.from({ length: 8 }, (_, i) => i).map(crumb)];
-}
 /** What the land needs to know to lay out its ground, see forest/plot.ts. */
 function plotOf(garden: Garden): Plot {
   const { board } = garden, inLand = (p: Spot) => { const { x, z } = toLand(garden, p); return [x, z] as const; }, corners = edge(board);
@@ -88,7 +81,6 @@ function fixtures(garden: Garden) {
   const { board } = garden, here = hereIn(garden);
   const around = (corners: readonly number[]) => corners.flatMap((c, i) => furrow(board, c, corners[(i + 1) % corners.length]!).slice(0, -1)).map(here);
   const parts = palisade(inset(around(edge(board)), -AROUND), garden);
-  for (const bed of board.tunnel ?? []) { const p = here([...board.beds[bed]!.middle]); parts.push(...hole(p.x, p.y)); }
   // A short stump at every corner, so you see where a fence can turn.
   board.at.forEach((c, i) => {
     const p = here([...c]);
@@ -134,15 +126,6 @@ function mouse() {
     part(new THREE.TubeGeometry(tail, 18, 0.02, 7), pinks[2]),
   ]);
 }
-/** The mole whose tunnel it is. It looks out of one hole and then of the other, so that you see that they are one. */
-function mole() {
-  const fur = 0x857393, pale = 0xa894b0, head = { at: [0, 0.2, 0.02], size: [0.165, 0.17, 0.155] } as const;
-  return join([
-    even(piece(ball(22, 16), fur, head.at, [0, 0, 0], head.size)), piece(ball(18, 12), fur, [0, 0.05, 0], [0, 0, 0], [0.18, 0.17, 0.165]),
-    even(piece(ball(16, 12), pale, [0, 0.165, 0.145], [0, 0, 0], [0.08, 0.062, 0.075])), piece(ball(12, 9), pinks[1], [0, 0.188, 0.218], [0, 0, 0], [0.034, 0.027, 0.026]),
-    ...[-1, 1].flatMap(s => [...onEgg(head, s * 0.07, 0.045, 0, eye(0.036, 0.04)), piece(ball(12, 9), pinks[3], [s * 0.15, 0.075, 0.13], [0.3, s * 0.3, 0], [0.055, 0.03, 0.06])]),
-  ]);
-}
 /** One big golden seed with pale stripes. */
 function seed() {
   const drop = (r: number, tall: number) => new THREE.LatheGeometry([[0, 0], [0.55, 0.05], [0.92, 0.2], [1, 0.36], [0.82, 0.58], [0.45, 0.82], [0, 1]].map(([x, y]) => new THREE.Vector2(x! * r, y! * tall)), 16);
@@ -169,10 +152,7 @@ const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1
 
 type Things = Parameters<typeof gates>[0];
 /** Shapes that every garden shares. */
-const shared = () => ({ mole: mole(), mouse: mouse(), seed: seed(), sunflower: sunflower(), flag: flag() });
-
-/** How long the mole takes for both holes, and looks out of each. */
-const MOLE = { round: 6200, looks: 1500 };
+const shared = () => ({ mouse: mouse(), seed: seed(), sunflower: sunflower(), flag: flag() });
 
 /** The thistlehog and its little one, who want to be together. `frame` says whether they are done with what the last fence led to. `met` is how long ago the garden was solved. */
 function family(garden: Garden, fencing: Fencing, middle: (bed: number) => THREE.Vector2) {
@@ -241,9 +221,9 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
   const group = new THREE.Group(), still = new THREE.Group(), old = isAncient(garden), made = old ? { ...oldShapes(), goal: goalFor(garden) } : null, rise = old ? rises(garden, stone ?? disc(garden), SAYS.fence) : null;
   // Not marked as solid, so the shadows of the fence and the mice fall on it.
   if (!rise) for (const paint of [inkFill(), inkLine()]) { const mesh = new THREE.Mesh(fixed ??= fixtures(garden), paint); mesh.position.set(garden.x, 0, garden.z); still.add(mesh); }
-  const mice = new Batch(made?.mouse.solid ?? shapes.mouse, false, line, old), seeds = new Batch(shapes.seed, false, line, old), flowers = new Batch(shapes.sunflower, false, line, old), ends = new Batch(made?.staff.solid ?? shapes.flag, !old, line, old), moles = new Batch(shapes.mole), hogs = board.hogs ? family(garden, fencing, middle) : null;
+  const mice = new Batch(made?.mouse.solid ?? shapes.mouse, false, line, old), seeds = new Batch(shapes.seed, false, line, old), flowers = new Batch(shapes.sunflower, false, line, old), ends = new Batch(made?.staff.solid ?? shapes.flag, !old, line, old), hogs = board.hogs ? family(garden, fencing, middle) : null, pair = board.tunnel ? portals(board.tunnel.map(bed => middle(bed).add(new THREE.Vector2(garden.x, garden.z))), old) : null;
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.37, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: old ? 0x9af2ff : golds[3], transparent: true, depthWrite: false }));
-  group.add(still, mice.group, seeds.group, flowers.group, ends.group, moles.group, ring, ...(hogs ? [hogs.group] : []));
+  group.add(still, mice.group, seeds.group, flowers.group, ends.group, ring, ...(hogs ? [hogs.group] : []), ...(pair ? [pair.group] : []));
   group.position.y = GARDEN_HEIGHT;
   /** Light that runs together at an old one's goal, over and over. */
   const halo = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.7, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xeaffff, transparent: true, depthWrite: false }));
@@ -342,12 +322,12 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
       // Mice sit and sniff. Those with a way to a seed run there, eat, and come home.
       const eaten = new Map<number, number>(), at = homes.map((h, i) => {
         const breath = Math.sin(now / 420 + i * 2), look = Math.sin(now / 1300 + i * 2.4);
-        return { x: h.x, y: BED, z: h.y, turn: facing[i]! + (look > 0.6 ? (look - 0.6) * 1.6 : 0), wide: 1 - breath * 0.012, tall: 1 + breath * 0.022 };
+        return { x: h.x, y: BED, z: h.y, turn: facing[i]! + (look > 0.6 ? (look - 0.6) * 1.6 : 0), wide: 1 - breath * 0.012, tall: 1 + breath * 0.022, /** How far it is in a portal, from 0 to 1. */ within: 0 };
       });
       let over = raid !== null;
       for (const { mouse: who, seed: which, way } of raid?.raids ?? []) {
         const stops = [homes[who]!], me = at[who]!;
-        /** The stretches in which it goes down a hole. It comes up in the next. */
+        /** The stretches in which it goes into a portal. It comes out of the other in the next. */
         const dives = new Set<number>();
         for (const { bed, line } of way) {
           if (line === TUNNEL) { dives.add(stops.length - 1); stops.push(stops.at(-1)!, middle(bed)); continue; }
@@ -362,23 +342,20 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
         const s = back > 0 ? Math.max(0, trip - back) : Math.min(trip, t), k = Math.min(stops.length - 2, Math.floor(s / HOP_MS)), f = s / HOP_MS - k, a = stops[k]!, b = stops[k + 1]!;
         const home = back >= trip, eating = t >= trip && back <= 0;
         me.x = a.x + (b.x - a.x) * f; me.z = a.y + (b.y - a.y) * f;
-        const under = dives.has(k) ? f : dives.has(k - 1) ? 1 - f : 0;
         if (dives.has(k - 1)) { me.x = b.x; me.z = b.y; }
         if (!home && a.distanceTo(b) > 0.01) me.turn = Math.atan2(b.x - a.x, b.y - a.y) + (back > 0 ? Math.PI : 0);
+        if (!home && (dives.has(k) || dives.has(k - 1))) { me.within = dives.has(k) ? f : 1 - f; me.turn = FACING_YOU + (dives.has(k) === back > 0 ? 0 : Math.PI); }
         if (eating) { me.tall = 1 + Math.abs(Math.sin(t / 70)) * 0.07; me.wide = 1 + 0.12 * Math.min(1, (t - trip) / 500); }
-        else if (!home) me.y += Math.sin(f * Math.PI) * 0.16 - under * 0.62;
+        else if (!home) me.y += me.within ? me.within * PORTAL_HIGH : Math.sin(f * Math.PI) * 0.16;
         if (t > trip) eaten.set(which, Math.max(eaten.get(which) ?? 0, back > trip ? pop((back - trip) / 450) : Math.max(0, 1 - (t - trip) / 550)));
       }
       if (hogs && !hogs.frame(now, elapsed, solved ? since : null)) over = false;
-      moles.place(!board.tunnel || raid ? [] : board.tunnel.map((bed, i) => {
-        const t = ((now / MOLE.round + i / 2) % 1) * MOLE.round, up = pop(t / 260) * (1 - pop((t - MOLE.looks) / 200)), p = middle(bed);
-        return place(p.x, BED - 0.42 * (1 - Math.max(0, up)), p.y, FACING_YOU + Math.sin(t / 330) * 0.45 * up, up > 0.02 ? 1 : 0.001);
-      }));
+      pair?.frame(now, elapsed, Math.max(0, ...at.map(m => m.within)), solved);
       // Pictures can be far apart, such as after looking at another page, so the fence may not have gone back yet.
       if (raid?.pulled && over) fencing.raid = null;
       // Those of stone stand still until the magic carries them, and then they float and leave a trail.
       if (lights) {
-        const flies = at.map((m, i) => { const h = homes[i]!, away = Math.hypot(m.x - h.x, m.z - h.y) > 0.02; if (!away) return place(h.x, 0, h.y, facing[i]!); m.y = 0.13 + Math.sin(now / 130 + i) * 0.03; if (now - trailed > 55) trail.push({ x: m.x + (Math.random() - 0.5) * 0.16, y: 0.05 + Math.random() * 0.22, z: m.z + (Math.random() - 0.5) * 0.16, at: now }); return place(m.x, m.y, m.z, m.turn); });
+        const flies = at.map((m, i) => { const h = homes[i]!, away = Math.hypot(m.x - h.x, m.z - h.y) > 0.02; if (!away) return place(h.x, 0, h.y, facing[i]!); m.y = 0.13 + Math.sin(now / 130 + i) * 0.03 + m.within * (PORTAL_HIGH - 0.13); if (now - trailed > 55) trail.push({ x: m.x + (Math.random() - 0.5) * 0.16, y: 0.05 + Math.random() * 0.22, z: m.z + (Math.random() - 0.5) * 0.16, at: now }); return place(m.x, m.y, m.z, m.turn, Math.max(0.001, 1 - m.within)); });
         if (now - trailed > 55) trailed = now;
         trail = trail.filter(p => now - p.at < 700);
         const end = here([...board.at[board.end]!]), blows = [place(end.x, 0, end.y, FACING_YOU + Math.sin(now / 900) * 0.09 + Math.sin(now / 370) * 0.03)], beats = (now % 1700) / 1700;
@@ -386,7 +363,7 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
         pennant!.place(blows); lights.goal.place(blows);
         halo.visible = !solved; halo.position.set(garden.x + end.x, 0.05, garden.z + end.y); halo.scale.setScalar(1.25 - beats * 0.6); halo.material.opacity = Math.sin(beats * Math.PI) * 0.9;
         mice.place(flies); lights.mice.place(flies);
-      } else mice.place(at.map(m => place(m.x, m.y, m.z, m.turn, [m.wide, m.tall, m.wide])));
+      } else mice.place(at.map(m => place(m.x, m.y, m.z, m.turn, [m.wide, m.tall, m.wide].map(size => Math.max(0.001, size * (1 - m.within))) as [number, number, number])));
       seeds.place(solved && since > 900 ? [] : beds.map((b, i) => place(b.x, BED - 0.02, b.y, FACING_YOU + 0.2 * (i - 1), Math.max(0.001, (eaten.get(i) ?? 1) * (solved ? 1 - pop((since - 500) / 400) : 1)))));
       flowers.place(solved ? beds.map((b, i) => place(b.x, BED, b.y, FACING_YOU + Math.sin(now / 900 + i) * 0.06, Math.max(0.001, 1.15 * pop((since - 700 - i * 220) / 700)))) : []);
     },

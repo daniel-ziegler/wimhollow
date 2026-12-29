@@ -24,7 +24,7 @@ const FIRST_THREE: { readonly [id: string]: PuzzlePlace } = { first: 'garden1', 
 const EXTRA: readonly { place: PuzzlePlace; board: string; x?: number; z?: number; size: number }[] = [
   // The plain rules, past the Seamantis's glade on the way to the Mushroom Hollow.
   { place: 'garden4', board: 'more-2', x: 88.5, z: 116.5, size: 7 },
-  // A small one that shows what a tunnel does, before the bigger one on the mountain.
+  // A small one that shows what portals do, before the bigger one on the mountain.
   { place: 'garden5', board: 'mole-first', x: 114.5, z: 57.5, size: 4.4 },
   // On the mountain, in the meadow past the bridge. What stands up there needs level ground with nothing in front of it, see docs/guide/land.md.
   { place: 'garden6', board: 'mole-1', x: -9.5, z: -11.4, size: 7 },
