@@ -4,7 +4,7 @@ import type { Ingredient } from '../dishes';
 import type { ItemId } from '../items';
 import type { Player } from '../world';
 import type { ImpKind } from './kinds';
-import { powerOf, tierOf } from './kinds/ranks';
+import { isFrom, powerOf, tierOf } from './kinds/ranks';
 import { isPatchTime } from './patch-steps';
 import { hasSewn } from './patchwork';
 import { RARE_ODDS, RARER } from './rarer';
@@ -12,7 +12,7 @@ import { RARE_ODDS, RARER } from './rarer';
 export { RARE_ODDS, RARER };
 
 export const DROPS: { readonly [K in ImpKind]?: ItemId } = { cub: 'soft_fur', hive: 'beeswax', totter: 'wobble_stone', whirl: 'whirl_feather', bellstilt: 'bell_petal', fleecer: 'cloud_wool', oompaw: 'horn_chip', moletain: 'iron_nugget', thistlurk: 'soft_fur' };
-/** What goes into a dish, on top of the usual drop. The first of a kind always has it, later ones this often, and Elites and Champions always. */
+/** What goes into a dish, on top of the usual drop. The first of a kind always has it, later ones this often, and Elites and everyone above always. */
 export const INGREDIENTS_OF: { readonly [K in ImpKind]?: Ingredient } = { imp: 'pilfered_sausage', hive: 'grumble_honey' };
 const TASTY = 0.25;
 /** The rarer second drop: from higher tiers only. There is one for the forest, one for whatever lives among mushrooms and one for the mountain, because one for each kind was more than anybody could keep apart. */
@@ -34,14 +34,14 @@ export function luckyFind(adventure: Adventure, player: Player): ItemId | null {
 }
 /** What this person gets for an enemy that was just beaten. rank: a higher tier always drops its thing, more of them, and rare finds more often. */
 export function dropsFor(adventure: Adventure, player: Player, kind: ImpKind, rank = 0): ItemId[] {
-  const usual = DROPS[kind], tasty = INGREDIENTS_OF[kind], found: ItemId[] = [], { finds, lucky: better } = powerOf(rank), tier = tierOf(rank);
+  const usual = DROPS[kind], tasty = INGREDIENTS_OF[kind], found: ItemId[] = [], { finds, lucky: better } = powerOf(kind, rank), tier = tierOf(rank);
   const isFirst = (item: ItemId) => { const met = `drops:${item}:${adventure.key(player)}`, first = adventure.recall(met) !== true; if (first) adventure.remember(met, true); return first; };
   if (usual) {
     const first = isFirst(usual);
     if (first || finds || adventure.random() < AGAIN) found.push(...Array<ItemId>(Math.max(1, finds)).fill(usual));
   }
-  if (tasty && (isFirst(tasty) || tier === 'elite' || tier === 'champion' || adventure.random() < TASTY)) found.push(tasty);
-  const chance = !RARER.on ? 0 : { ...RARE_ODDS, grunt: 0 }[tier];
+  if (tasty && (isFirst(tasty) || isFrom('elite', rank) || adventure.random() < TASTY)) found.push(tasty);
+  const chance = !RARER.on ? 0 : { ...RARE_ODDS, scrapper: 0, grunt: 0 }[tier];
   if (chance && adventure.random() < chance) found.push(RARE_DROPS[kind]);
   const lucky = adventure.random() < LUCKY.chance + better ? luckyFind(adventure, player) : null;
   return lucky ? [...found, lucky] : found;

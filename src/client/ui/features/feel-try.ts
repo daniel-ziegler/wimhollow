@@ -15,7 +15,7 @@ import { attacksOf, GIANT_IDS, GIANT_NAMES, isGiant, type FoeId } from '../../..
 import { AREA_BOARDS, boardOfFeel, comerText, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, patchesNow, jointsNow, sewnBoard, sewnNow, sewnFeel, sewnName, SUNS, ELEMENT_BOARDS, PANEL_BOARDS, TAG_BOARDS, TURNS, unsewn, WAYS_TO, type Way, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
 import { IMP_KIND_IDS, plainOf } from '../../../rules/features/kinds';
 import type { ImpKind } from '../../../rules/features/kinds';
-import { rankOf, TIER_IDS, TIERS, TRAIT_IDS, TRAITS, type TierId, type TraitId } from '../../../rules/features/kinds/ranks';
+import { MOST_RANK, rankName, rankOf, TIER_IDS, tierOf, TIERS } from '../../../rules/features/kinds/ranks';
 import { REMADE_KINDS, readRemade, remadeKnobs, remadeMoved, remadeText, remadeWords } from './remade-knobs';
 import { useRarer } from '../../../rules/features/rarer';
 import { FIRST } from '../../../rules/features/bosses/alike';
@@ -77,14 +77,11 @@ import { CHARGE_LOOKS, chargeLook, type ChargeLook } from '../../view/features/c
 import { boardWords, soundBoard } from './sound-board';
 import { weaving } from './woven';
 import { PARTS_SEEN } from '../../view/people';
-import { linesOf, plainOf as wordsOf } from '../effect';
-import { traitEffects } from '../item-effects';
 import { hands } from '../../hands';
 
 /** How the game is by itself, read before any address or button changes it. Written down twice, a switch once stayed on after the game had turned it off. */
-const GAME = { land: LAND.on, some: LAND.some, pivot: PIVOT.on, gaits: GAITS.on, whip: WHIP.on, first: FIRST.on, bare: HELPING.bare, hit: hitLook.now, tier: rankWays.tier, trait: rankWays.trait };
+const GAME = { land: LAND.on, some: LAND.some, pivot: PIVOT.on, gaits: GAITS.on, whip: WHIP.on, first: FIRST.on, bare: HELPING.bare, hit: hitLook.now, tier: rankWays.tier };
 
-const traitText = (id: TraitId) => linesOf(traitEffects(id)).map(l => wordsOf(l.html)).join(', ');
 
 const BETWEEN: Record<JointId, string> = { finish: 'Combo → off-hand', answer: 'Off-hand → combo', dash: 'Dash → combo', away: 'Combo → dash', cast: 'Shift → combo', feed: 'Combo → energy' };
 /** Worth trying first. */
@@ -213,7 +210,7 @@ export function feelPage(app: App) {
   /** Back to how the game is now, with every choice between now and before. They were made for another entry, and would hide what the next one is about. Sliders stay as they were moved. */
   const asNow = () => {
     LAND.on = GAME.land; LAND.some = GAME.some; PIVOT.on = GAME.pivot; GAITS.on = GAME.gaits; WHIP.on = GAME.whip; FIRST.on = GAME.first; HELPING.bare = GAME.bare; weaving.on = true; chargeLook.now = 'bar';
-    hitLook.now = GAME.hit; wind.trail = wind.ring = WIND; rankWays.tier = GAME.tier; rankWays.trait = GAME.trait;
+    hitLook.now = GAME.hit; wind.trail = wind.ring = WIND; rankWays.tier = GAME.tier;
     for (const e of ELEMENT_IDS) ELEMENTALS[e].most = MOST_STACKS[e];
   };
   onTryFresh(f => {
@@ -243,20 +240,28 @@ export function feelPage(app: App) {
     b.className = 'spawn'; b.append(said, many); marks.push(() => { said.data = name(); const n = count(); many.textContent = n ? `${n}` : ''; many.hidden = !n; });
     return b;
   };
-  // Which tier and traits the next one has.
-  let tier: TierId = 'grunt';
-  const traits = new Set<TraitId>(), rankNow = () => rankOf(tier, [...traits]);
-  const says = document.createElement('p');
-  marks.push(() => { says.textContent = traits.size ? [...traits].map(id => `${TRAITS[id].name}: ${traitText(id)}.`).join(' ') : ''; says.hidden = !traits.size; });
+  // The step on the ladder that the next one has.
+  let rank = 0;
   fights.append(row('',
     pressed(button('Fight back', () => meet({ ...crowd, still: false })), () => !crowd.still), pressed(button('Stand still', () => meet({ ...crowd, still: true })), () => crowd.still),
     button('Clear all', () => { befriend(0); meet({ foes: [], still: crowd.still, apart: false, boss: null }); })).part);
-  fights.append(row('Tier of the next one', ...TIER_IDS.map(id => pressed(button(TIERS[id].name, () => { tier = id; mark(); }), () => tier === id))).part,
-    row('Its traits', ...TRAIT_IDS.map(id => { const b = button(TRAITS[id].name, () => { if (!traits.delete(id)) traits.add(id); mark(); }); b.title = traitText(id); return pressed(b, () => traits.has(id)); })).part, says);
+  // Everyone who is here goes up or down together, and whoever comes next is as high as the highest of them.
+  const climb = (by: number) => {
+    const foes = crowd.foes.map(foe => ({ ...foe, rank: Math.min(MOST_RANK, Math.max(0, foe.rank + by)) }));
+    rank = foes.length ? Math.max(...foes.map(foe => foe.rank)) : Math.min(MOST_RANK, Math.max(0, rank + by));
+    if (foes.length) meet({ ...crowd, foes }); else mark();
+  };
+  const step = document.createElement('p');
+  marks.push(() => { const here = [...new Set(crowd.foes.map(foe => foe.rank))].sort((a, b) => a - b).map(rankName); step.textContent = here.length ? `Here now: ${here.join(', ')}` : `The next one: ${rankName(rank)}`; });
+  fights.append(row('Ladder: everyone here', button('– One step down', () => climb(-1)), button('+ One step up', () => climb(1)), button('+ 5', () => climb(5))).part, step,
+    row('', ...TIER_IDS.map((id, i) => pressed(button(id === 'champion' ? 'Champion 1' : TIERS[id].name, () => { rank = i; if (crowd.foes.length) meet({ ...crowd, foes: crowd.foes.map(foe => ({ ...foe, rank })) }); else mark(); }), () => (crowd.foes.length ? crowd.foes.every(foe => foe.rank === i) : rank === i)))).part);
+  const steps = [...TIER_IDS.map(id => rankOf(id)), rankOf('champion', 5)];
+  const allSteps = more('All steps of one side by side', row('', ...IMP_KIND_IDS.map(kind => { const fight: Crowd = { foes: steps.map(r => ({ kind, rank: r })), still: true, apart: true, boss: null }; return pressed(button(upper(plainOf(kind).one), () => meet(fight)), () => crowdText(crowd) === crowdText(fight)); })).part);
+  fights.append(allSteps);
   fights.prepend(row('Click to add one',
     ...IMP_KIND_IDS.map(kind => spawns(() => upper(plainOf(kind).one), () => crowd.foes.filter(f => f.kind === kind).length, () => {
       if (crowd.foes.length >= MOST_FOES) { app.say(`No more than ${MOST_FOES} enemies fit here.`); return; }
-      const comer = { kind, rank: rankNow() }, more = { ...crowd, foes: [...crowd.foes, comer] };
+      const comer = { kind, rank }, more = { ...crowd, foes: [...crowd.foes, comer] };
       if (waves.on) { meet(more); return; }
       crowd = more; app.ask('testing', { spawn: comerText(comer) }); mark();
     })),
@@ -285,12 +290,12 @@ export function feelPage(app: App) {
   const unfoldNew = (f: Fresh | null) => { for (const [kind, fold] of folds) if (f?.remade) fold.open = f.remade === kind; };
   const lands = row('Where an attack lands', ...([['Red, a few with a shape', false, true], ['All plain red', false, false], ['With drawings, as before', true, true]] as const).map(([says, on, some]) => pressed(button(says, () => { LAND.on = on; LAND.some = some; mark(); remember(); }), () => LAND.on === on && (on || LAND.some === some)))).part;
   fights.prepend(versions, lands, fresh);
-  // One attack by itself, from any of them, with the tier and traits picked above. Once more on the same one ends it.
+  // One attack by itself, from any of them, on the step picked above. Once more on the same one ends it.
   const shown = document.createElement('p');
   marks.push(() => { const { only } = crowd; shown.textContent = only ? `${attacksOf(only.of).find(([id]) => id === only.attack)![1].tip ?? ''} You can’t fall, and neither can it. Slow it down with the speeds at the bottom.`.trim() : ''; shown.hidden = !only; });
   const shows = (of: FoeId, name: string) => row(name, ...attacksOf(of).map(([attack, { name: does }]) => {
     const isOn = () => crowd.only?.of === of && crowd.only.attack === attack;
-    return pressed(button(does, () => meet(isOn() ? { ...crowd, only: null } : { foes: isGiant(of) ? [] : [{ kind: of, rank: rankNow() }], still: false, apart: false, boss: isGiant(of) ? of : null, only: { of, attack } })), isOn);
+    return pressed(button(does, () => meet(isOn() ? { ...crowd, only: null } : { foes: isGiant(of) ? [] : [{ kind: of, rank }], still: false, apart: false, boss: isGiant(of) ? of : null, only: { of, attack } })), isOn);
   })).part;
   fights.append(more('One attack at a time', shown, ...IMP_KIND_IDS.map(kind => shows(kind, upper(plainOf(kind).one))), ...GIANT_IDS.map(id => shows(id, GIANT_NAMES[id]))));
   const picks = <K extends 'weapon' | 'offhand' | 'pendant' | 'boots'>(key: K, title: string, all: readonly Feel[K][]) => {
@@ -381,7 +386,7 @@ export function feelPage(app: App) {
   fights.append(spreadKnobs(remember, tiers => { const kind = kinds[Math.floor(Math.random() * kinds.length)]!; meet({ ...crowd, foes: tiers.map(rank => ({ kind, rank })), boss: null }); }).element);
   fresh.after(remadeKnobs('all', remember));
   fights.append(threadKnobs(remember).element);
-  marks.push(() => ranks.shows([tier, ...traits]));
+  marks.push(() => ranks.shows([tierOf(crowd.foes.length ? Math.max(...crowd.foes.map(foe => foe.rank)) : rank)]));
   /** The elements that patches turn things into now. */
   const sewnElements = () => (feel.board ? sewnBoard(feel.board).pieces.flatMap(p => pieceOf(p.item)?.turns ?? []) : ELEMENT_IDS.filter(e => feel.turns?.includes(`${e}.weapon`)));
   marks.push(() => { const on = [...new Set(sewnElements())]; if (on.length) stacked.show(on); stacked.element.classList.toggle('single', on.length === 1); });

@@ -790,7 +790,7 @@ class Fight {
 
   /** Each person who hit it has their own luck, and the fifth without a tuft always has one. On the wide land every imp drops one. */
   private reward(player: Player, imp: Imp) {
-    const { worth, finds } = powerOf(imp.rank);
+    const { worth, finds } = powerOf(imp.kind, imp.rank);
     // One in parts gives its XP with its last part.
     if (!this.imps.kin(imp).length) gainXp(this.adventure, player, Math.round((imp.kind === 'bellstilt' ? XP.bellstilt : XP.enemy) * worth), 'fight');
     if (!kindOf(imp).tufts) return;
@@ -824,7 +824,7 @@ function fightIn(adventure: Adventure): Fight {
   return fight;
 }
 
-/** Puts an enemy of any kind in the world, or returns null if there is no room there. With orders it goes for a goal, see ImpOrders. rank: its tier and traits, see kinds/ranks.ts. */
+/** Puts an enemy of any kind in the world, or returns null if there is no room there. With orders it goes for a goal, see ImpOrders. rank: its step on the ladder, see kinds/ranks.ts. */
 export const spawnFoe = (adventure: Adventure, kind: ImpKind, x: number, z: number, orders: ImpOrders | null = null, rank = 0) => fightIn(adventure).imps.spawn(x, z, orders, kind, rank);
 export const spawnImp = (adventure: Adventure, x: number, z: number, orders: ImpOrders | null = null) => spawnFoe(adventure, 'imp', x, z, orders);
 /** Where the wild ones of this world live. */
