@@ -40,14 +40,15 @@ export const placing: StartScreen = app => {
   /** What the last ghost was worked out from. */
   let key = '', looked = 0;
   let refused: number | null = null;
-  /** Why it can't go where you point. */
+  /** Why it can't go where you point. Or, below a cooking fire that can, that it can't grow there: it would only have to move later. */
   function refuse(now: number) {
-    const { ghost } = hand, why = ghost && !ghost.allowed ? ghost.why : undefined;
-    if (!why) { refused = null; app.pin(refusal, null); return; }
+    const { ghost } = hand, why = ghost && !ghost.allowed ? ghost.why : undefined, tight = ghost?.allowed === true && ghost.grows === false;
+    if (!why && !tight) { refused = null; app.pin(refusal, null); return; }
     refused ??= now;
-    const words = `Can’t go here: ${why}`;
+    const words = tight ? 'No room for a full kitchen' : `Can’t go here: ${why}`;
     if (refusal.textContent !== words) refusal.textContent = words;
-    app.pin(refusal, now - refused > SAYS_AFTER ? above({ ...ghost!, ...hand.shown }) : null);
+    refusal.classList.toggle('later', tight);
+    app.pin(refusal, now - refused > SAYS_AFTER ? { ...above({ ...ghost!, ...hand.shown }), ...(tight && { y: 0 }) } : null);
   }
   const place = () => { const { ghost } = hand; if (ghost) app.useItem(ghost.item, ghost); };
   function aim(now: number) {
