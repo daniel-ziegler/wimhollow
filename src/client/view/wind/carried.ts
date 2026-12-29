@@ -29,11 +29,12 @@ const halo = () => new THREE.ShaderMaterial({
 
 const between = ([a, b]: readonly [number, number]) => a + Math.random() * (b - a);
 const V = () => new THREE.Vector3();
-const axis = V(), across = V(), deep = V(), to = V(), pull = V(), low = V(), high = V(), spot = new THREE.Object3D(), size = V(), drift = V();
+const axis = V(), across = V(), deep = V(), to = V(), pull = V(), low = V(), high = V(), spot = new THREE.Object3D(), size = V(), drift = V(), creep = V(), along = V();
 
 /** q: where along the blade, from 0 to 1. grown: from 0, just picked up, to 1. free: how long it has been flying by itself, in seconds, or -1. */
 interface One { p: THREE.Vector3; v: THREE.Vector3; q: number; way: number; turns: number; far: number; grown: number; free: number; lasts: number; spin: number; sort: Light; part: number }
-interface Wisp { q: number; way: number; seed: number; gone: number; points: { p: THREE.Vector3; at: number; gone: number }[] }
+/** from: where the weapon was in the last picture, for wisps that creep along it. */
+interface Wisp { from?: THREE.Vector3; q: number; way: number; seed: number; gone: number; points: { p: THREE.Vector3; at: number; gone: number }[] }
 
 export class Carried {
   readonly group = new THREE.Group();
@@ -48,7 +49,7 @@ export class Carried {
     const follower = new THREE.Object3D(); follower.updateMatrixWorld = () => this.follow();
     this.group.add(follower, this.halos, this.mesh);
   }
-  end() { this.all = []; this.mesh.count = this.halos.count = 0; this.fresh = false; for (const w of this.wisps) w.points = []; }
+  end() { this.all = []; this.mesh.count = this.halos.count = 0; this.fresh = false; for (const w of this.wisps) { w.points = []; delete w.from; } }
   dispose() { this.mesh.dispose(); (this.mesh.material as THREE.Material).dispose(); this.halos.dispose(); this.halos.geometry.dispose(); this.halos.material.dispose(); }
   /** ms: since the last picture, and 0 while a blow stands still. roused: from 0, at rest, to 1 in a swing. */
   frame(worn: Wears, who: number, roused: number, ms: number, tint: Tint) {
@@ -108,11 +109,16 @@ export class Carried {
     const tint: Tint = of.air ? tinted(of.air) : this.tint!;
     this.wisps.forEach((w, i) => {
       w.way += (1.5 + 0.5 * i) * seconds; this.place(parts, joint, (i + 0.5) / of.many, w.q, w.way, 0.05);
-      const last = w.points.at(-1), moved = last ? last.p.distanceTo(to) : 0; if (moved > TEARS * Math.max(seconds, 0.001) + 0.02) w.points = [];
-      w.gone += moved; if (seconds) w.points.push({ p: to.clone(), at: clock, gone: w.gone });
+      const goes = of.creeps ? creep.copy(axis).multiplyScalar(of.creeps).lerp(drift, this.roused) : drift, sways = of.creeps ? 0.15 + 0.85 * this.roused : 1;
+      const last = w.points.at(-1);
+      // They come along with a weapon that is only held, instead of staying in the air where it was.
+      if (of.creeps && w.from) { along.subVectors(to, w.from).multiplyScalar(1 - this.roused); if (along.lengthSq() < 0.25) for (const o of w.points) o.p.add(along); }
+      if (of.creeps) (w.from ??= V()).copy(to);
+      const moved = last ? last.p.distanceTo(to) : 0; if (moved > TEARS * Math.max(seconds, 0.001) + 0.02) w.points = [];
+      w.gone += moved + (of.creeps ?? 0) * (1 - this.roused) * seconds; if (seconds) w.points.push({ p: to.clone(), at: clock, gone: w.gone });
       w.points = w.points.filter(({ at }) => clock - at < of.lasts);
       const lively = 0.5 + 0.5 * Math.sin(clock / 900 + i * 2.4);
-      for (const o of w.points) { const old = (clock - o.at) / of.lasts; o.p.addScaledVector(drift, seconds * (0.7 + 0.6 * old)); o.p.y += Math.sin(old * 7 + clock / 260 + i * 2) * 0.35 * old * seconds; o.p.z += Math.cos(old * 6 + clock / 330 + i) * 0.4 * old * seconds; }
+      for (const o of w.points) { const old = (clock - o.at) / of.lasts; o.p.addScaledVector(goes, seconds * (0.7 + 0.6 * old)); o.p.y += Math.sin(old * 7 + clock / 260 + i * 2) * 0.35 * sways * old * seconds; o.p.z += Math.cos(old * 6 + clock / 330 + i) * 0.4 * sways * old * seconds; }
       // They come and go.
       const strong = of.strong * (0.25 + 0.75 * lively);
       if (w.points.length > 2) this.wind.ribbon(w.points.map(({ p, at, gone }) => { const old = (clock - at) / of.lasts; return { p, gone, age: 0.1 + 0.75 * old, wide: of.wide * Math.sin(Math.PI * Math.min(1, 0.12 + 0.88 * old)) ** 0.7 * (0.7 + 0.3 * lively) }; }), strong, w.seed, tint);
