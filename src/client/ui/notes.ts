@@ -3,7 +3,7 @@
 import { phaseAt } from '../../rules/daytime';
 import { MOST, NOTES_PATH, prototypeOf, type Followed, type Note, type OpenTest } from '../../rules/notes';
 import { round } from '../../rules/numbers';
-import { OURS, TEST } from '../address';
+import { OURS, REST, TEST } from '../address';
 import { enter, status } from '../connection';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
@@ -33,7 +33,7 @@ const WRITES = 'input:not([type="range"], [type="checkbox"]), textarea, select, 
 const PROTOTYPE = prototypeOf(location.hostname);
 const NO_NOTES = 'This test copy can’t send notes. Enter copies yours, then paste it into the chat with Claude.';
 /** Whether B dictates here. In the ordinary game it builds. */
-const TALKS = canDictate && TEST !== null;
+const TALKS = canDictate && (TEST ?? REST) !== null;
 export interface Around { game: Game; view: View; world: string; alone: boolean; using(): string | null; pointer(): { x: number; z: number } | null; say(text: string): void; /** Whether the world shows and nothing else needs the keys. */ ready(): boolean }
 
 const kept = { read: () => { try { return localStorage.getItem(DRAFT) ?? ''; } catch { return ''; } }, write: (text: string) => { try { localStorage.setItem(DRAFT, text); } catch { /* private browsing */ } } };
@@ -139,7 +139,7 @@ export class Notes {
       section({ id: 'comments', name: 'Comments', side: 'left', element: feedback });
       new MutationObserver(look).observe(feedback, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); look();
     } else side().append(feedback);
-    if (TEST !== null) {
+    if ((TEST ?? REST) !== null) {
       const { game } = this.around()!;
       this.newer = new Newer({
         at: () => game.position, name: () => this.playing(), answers: made => this.comments?.readyIn(made) ?? [], settled: entry => this.comments?.settled(entry),
@@ -147,9 +147,9 @@ export class Notes {
       });
     }
     watchLogin(() => this.outbox.again());
-    if (TEST !== null) onSendSetup(words => this.settings(words));
+    if ((TEST ?? REST) !== null) onSendSetup(words => this.settings(words));
     // Pages with a list of their own ask there.
-    if (!sidesOn()) this.panel = new ToTestPanel(feedback, () => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)) });
+    if (!sidesOn() && REST === null) this.panel = new ToTestPanel(feedback, () => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)) });
     this.comments = new Comments(feedback, {
       say: words => this.around()?.say(words),
       good: note => this.quick({ follows: note.id, was: note.text }, 'Feels good', () => this.open(null, note)),
@@ -247,8 +247,8 @@ export class Notes {
 
   /** Opens this spot and setup again. Empty in the world that everyone plays in, which remembers where you are. */
   private link(): string {
-    if (TEST === null) return '';
-    const { x, z } = this.around()!.game.position, link = new URL(setupNow()?.link ?? `${location.pathname}${location.search}`, location.origin);
+    if ((TEST ?? REST) === null) return '';
+    const { x, z } = this.around()!.game.position, link = new URL((REST === null && setupNow()?.link) || `${location.pathname}${location.search}`, location.origin);
     link.searchParams.set('at', `${round(x)},${round(z)}`);
     return `${link.pathname}${link.search}`;
   }
