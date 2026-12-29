@@ -63,6 +63,8 @@ export class Front {
     this.get('form').addEventListener('submit', event => { event.preventDefault(); void this.start(); });
     // The game behind it hears no key, wherever the focus is.
     for (const type of ['keydown', 'keyup'] as const) window.addEventListener(type, this.key, true);
+    // Only the title until the saves are read. The page is busy making the land meanwhile, so that can take seconds.
+    this.only(null);
     document.body.append(box);
   }
 
@@ -81,9 +83,10 @@ export class Front {
     this.busy = true; this.say('');
     try { await what(); } catch (error) { this.say(words(error)); } finally { this.busy = false; }
   }
+  private only(page: Page | null) { for (const part of this.box.querySelectorAll<HTMLElement>('[data-page]')) part.hidden = part.dataset.page !== page; }
   private show(page: Page) {
     const { box, saves } = this, last = saves[0];
-    for (const part of box.querySelectorAll<HTMLElement>('[data-page]')) part.hidden = part.dataset.page !== page;
+    this.only(page);
     box.dataset.shows = page;
     this.get('.on').hidden = this.get('.all').hidden = !last;
     if (last) this.get('.on small').textContent = `${last.title} · ${lasted(last.spent)}`;

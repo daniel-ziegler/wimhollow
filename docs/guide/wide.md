@@ -102,3 +102,5 @@ Read this before you change anything in the worlds `divided` and `wide`. The pla
 - What stands in one, and the chests of the two camps, is in `features/regions.ts`, its shapes in `client/view/features/regions.ts`. A camp's chest opens once no imp is near, and fills again after ten minutes.
 - Things are put there when a world first opens, so a change to them only shows in a new world.
 - Imps here notice only who comes close (`BUMPS` in `imps.ts`), and always drop a thistle tuft. Whoever is beaten always wakes beside the waterfall, however far they were.
+
+**At night, pale blue and green spirit forms come and go among the giant flowers** (`client/view/features/night-spirits.ts`), with low mist and rising lights. They hint at the great spirit that sleeps there. They are only drawn: the rules know nothing of them, and they fade when you walk up to them. How many, how large and how long is at the top of the file.

@@ -8,6 +8,7 @@ import { COLORS, INK } from '../palette';
 import { bare, block, boulder, fine, join, leaf, part, put } from '../shapes';
 import type { BorderLook } from '../../../rules/hard-places';
 import type { Lamp } from '../sky';
+import { NightSpirits } from './night-spirits';
 import { BorderGlow, eyeShape } from './border-glow';
 import { chestShape } from './chest';
 import { fightOf } from '../../fight';
@@ -167,7 +168,8 @@ function live(game: Game): Scene {
   const group = new THREE.Group(), burns = [new Batch(join([bare(flame(0.2, 0.85, corals[2]))]), true), new Batch(join([bare(flame(0.13, 0.56, golds[1]))]), true), new Batch(join([bare(flame(0.07, 0.32, golds[3]))]), true)];
   group.add(...burns.map(b => b.group));
   const eyes = new BorderGlow(game, warningEye), lamps: Lamp[] = [];
-  group.add(eyes.group);
+  const spirits = new NightSpirits(game);
+  group.add(eyes.group, spirits.mesh);
   let drawn = false;
   const lock = [new Batch(padlock()), new Batch(keyhole(), true)], /** By chest: whether it was guarded, and when it last changed or was tried. */ kept = new Map<number, { guarded: boolean; freed: number; tried: number }>();
   group.add(...lock.map(b => b.group));
@@ -190,12 +192,12 @@ function live(game: Game): Scene {
   }
   return {
     group, grounded: true, lamps,
-    first: () => [eyes.sample()],
+    first: () => [eyes.sample(), spirits.sample()],
     welcome() { kept.clear(); eyes.forget(); },
     news(news) { const one = kept.get(Number((news as { shut?: number }).shut)); if (one) one.tried = performance.now(); },
     frame(now, _elapsed, near) {
       locks(now);
-      lamps.length = 0; eyes.frame(now, lamps);
+      lamps.length = 0; eyes.frame(now, lamps); spirits.frame(near, lamps);
       const fires = [...game.land.things.values()].filter(t => t.kind === 'landmark' && t.state.look === 'fire' && (!near || near(t.x, t.z, 2)));
       if (!fires.length && !drawn) return;
       drawn = fires.length > 0;

@@ -60,3 +60,7 @@
 /* Going home: the screen closes and opens again. */
 #blink { position: fixed; inset: 0; z-index: 5; background: #14102a; opacity: 0; pointer-events: none; transition: opacity .45s; }
 #blink.shuts { opacity: 1; transition: opacity .18s; }
+/* Where it comes from. */
+#wares .who { padding: .9rem 1.1rem; border: 3px solid var(--ink); border-radius: 1.2rem; background: #f5e9d2; color: var(--ink); font-size: 1.15rem; line-height: 1.45; }
+#wares .who p { margin: 0; }
+#wares .who p + p { margin-top: .7rem; }
