@@ -58,7 +58,7 @@ function furnish(adventure: Adventure, region: Region) {
   }
 }
 
-/** Where the signs of the big camps stand (hunts.ts), so that people see from a distance what they walk into. They aren't things, because homes are somewhere else after each start. Nobody bumps into one. */
+/** Where the signs of the strongholds stand (hunts.ts), so that people see from a distance what they walk into. They aren't things, because homes are somewhere else after each start. Nobody bumps into one. */
 const signs = new WeakMap<Adventure, { at: { x: number; z: number }[]; next: number }>();
 /** How often it looks whether the group has come far enough for them, in milliseconds. */
 const SIGNS = 5000;

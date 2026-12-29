@@ -57,10 +57,11 @@ function pennant(side: 1 | -1 = 1): Shape[] {
 }
 /** One on a pole that leans a little. */
 const banner = (): Shape[] => [pole(V(0, 0, 0), V(0.05, 2.1, 0), 0.05, woods[1]), part(ball(0.09), golds[1], 0.05, 2.14), ...pennant().map(c => put(c, [0.06, 2, 0.02], [0, 0.73, 0]))];
-/** Two of those on one tall pole, one to each side: a big camp, for several people. It stands above the bushes and the enemies around it. */
+/** Three of those on one tall pole and sharp stakes around its foot: a stronghold, for several people. It stands above the bushes and the enemies around it. */
 const bigSign = (): Shape[] => [
   pole(V(0, 0, 0), V(0, 3.3, 0), 0.075, woods[1]), part(ball(0.15), golds[1], 0, 3.36), part(new THREE.TorusGeometry(0.1, 0.035, 7, 14).rotateX(Math.PI / 2), golds[0], 0, 2.1),
-  ...pennant().map(c => put(c, [0.06, 3.2, 0.04], [0, 0.73, 0], 1.45)), ...pennant(-1).map(c => put(c, [-0.06, 2.75, 0.04], [0, 0.73, 0], 1.25)),
+  ...pennant().map(c => put(c, [0.06, 3.2, 0.04], [0, 0.73, 0], 1.45)), ...pennant(-1).map(c => put(c, [-0.06, 2.85, 0.04], [0, 0.73, 0], 1.45)), ...pennant().map(c => put(c, [0.06, 2.15, 0.04], [0, 0.73, 0], 1.1)),
+  ...Array.from({ length: 7 }, (_, i) => { const a = i / 7 * Math.PI * 2 + 0.3, x = Math.sin(a), z = Math.cos(a), high = 0.85 + 0.12 * (i % 3), tip = V(x * 1.05, high, z * 1.05); return [pole(V(x * 0.6, 0, z * 0.6), tip, 0.07, woods[i % 2 ? 1 : 0]!), part(ball(0.05), golds[1], tip.x, tip.y, tip.z)]; }).flat(),
   ...[0, 2.1, 4.2].map((a, i) => part(boulder(0.17, i + 2), stones[1 + i]!, Math.sin(a) * 0.2, 0.05, Math.cos(a) * 0.2)),
 ];
 const fire = (): Shape[] => [
