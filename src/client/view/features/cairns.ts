@@ -1,13 +1,16 @@
 // The cairn puzzle: slabs with piles of carved stones, and behind them a slate for each cairn that shows what to build.
 import * as THREE from 'three';
-import { beside, CAIRNS, cairnsIn, slabAcross } from '../../../rules/features/cairns';
+import { risesOn } from '../../../rules/cave';
+import { beside, CAIRNS, cairnsIn, GO, oldCairns, slabAcross } from '../../../rules/features/cairns';
 import { allowed, locks, markOf, sizeOf } from '../../../rules/features/cairn-stones';
 import { CAIRN_PLACE_IDS, type CairnPlace } from '../../../rules/features/puzzle-places';
-import type { Thing } from '../../../rules/things';
 import { STACKINGS } from '../../stacking';
 import { Batch } from '../ink';
 import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
+import { paved, SAYS, topOf } from './ancient';
+import { rises } from './rising';
+import type { Game } from '../../game';
 import { bare, join, part, put } from '../shapes';
 import type { FeatureView, Scene } from './scene';
 
@@ -174,10 +177,9 @@ function place(p: THREE.Vector3, size: number, tall = 1, wide = 1, lean = 0) {
   return new THREE.Matrix4().compose(p, turn, new THREE.Vector3(size * wide, size * tall, size * wide));
 }
 
-type Things = { land: { things: ReadonlyMap<number, Thing> } };
 /** The cairns of one place. */
-function pilesAt(game: Things, placeId: CairnPlace): Scene {
-  const stacking = STACKINGS[placeId], STEPS = stacking.steps;
+function pilesAt(game: Game, placeId: CairnPlace): Scene {
+  const stacking = STACKINGS[placeId], STEPS = stacking.steps, old = risesOn(game.land.map) ? oldCairns(game.land.map).find(o => o.id === placeId) : undefined, rise = old ? rises(old, stone0 ??= paved(topOf(old)), SAYS.stones) : null;
   const group = new THREE.Group(), add = (b: Batch) => { group.add(b.group); return b; };
   const shapes = new Map<string, Batch>(), batch = (key: string, make: () => Batch) => { let b = shapes.get(key); if (!b) shapes.set(key, b = add(make())); return b; };
   // Where the lifted stones may land: pale, or gold where they would lock or finish a cairn.
@@ -190,7 +192,9 @@ function pilesAt(game: Things, placeId: CairnPlace): Scene {
   calls.count = 0; calls.frustumCulled = false; group.add(calls);
   const going = new Map<number, Going>(), alight = new Set<number>();
   let middle = { x: 0, z: 0 };
-  const at = (across: number, y: number, down: number) => { const { x, z } = beside(middle, across, down); return new THREE.Vector3(x, y + heightAt(x, z), z); };
+  const at = (across: number, y: number, down: number) => { const { x, z } = beside(middle, across, down); return new THREE.Vector3(x, rise ? y : y + heightAt(x, z), z); };
+  // On a round stone everything stands as high above it as it is, and the stone carries it.
+  rise?.body.add(group);
   let step = -1, stepAt = 0, solvedAt = 0, wasSolved: boolean | null = null;
   /** Its first picture is worked out wherever it is, so that its shapes are there before you are. */
   let made = false;
@@ -199,11 +203,18 @@ function pilesAt(game: Things, placeId: CairnPlace): Scene {
   const home = (which: number) => { const n = STEPS[step]!.spots.length, middle = (slabAcross(0) + slabAcross(n - 1)) / 2; return { across: middle + (which - (STEPS[step]!.marks - 1) / 2) * (STEPS[step]!.marks > 3 ? 1.45 : 1.75), down: -CAIRNS.back }; };
 
   return {
-    group,
-    welcome() { step = -1; wasSolved = null; },
+    group: rise?.all ?? group,
+    welcome() { step = -1; wasSolved = null; rise?.welcome(); },
     frame(now, _elapsed, near) {
-      const thing = cairnsIn(game.land.things.values(), placeId);
+      const thing = cairnsIn(game.land.ofKind('cairns'), placeId);
       group.visible = thing !== undefined && (!made || !near || near(thing.x, thing.z, WIDE));
+      if (rise) {
+        const me = game.me?.shown;
+        rise.frame(now, thing?.state ?? null, thing !== undefined && !!me && Math.hypot(me.x - thing.x, me.z - thing.z) < GO);
+        // What is under the ground would still throw a shadow on it.
+        group.visible &&= rise.body.visible && rise.high > -0.42;
+        rise.all.visible = near?.(old!.x, old!.z, WIDE) ?? true;
+      }
       // Nothing that happened far away is played late.
       if (!thing || !group.visible) { step = -1; wasSolved = null; return; }
       made = true;
@@ -212,7 +223,8 @@ function pilesAt(game: Things, placeId: CairnPlace): Scene {
       if (step !== stacking.step) { stepAt = step < 0 ? -1e9 : now; step = stacking.step; going.clear(); alight.clear(); }
       if (solved && wasSolved === false) solvedAt = now;
       wasSolved = solved;
-      const lists = new Map<string, THREE.Matrix4[]>(), show = (key: string, m: THREE.Matrix4) => { const list = lists.get(key); if (list) list.push(m); else lists.set(key, [m]); };
+      const lists = new Map<string, THREE.Matrix4[]>(); if (rise) shown.spots.forEach((_, i) => { const key = shown.small?.includes(i) ? 'low 1 0' : 'low 0 0', m = place(at(slabAcross(i), 0, 0), 1), list = lists.get(key); if (list) list.push(m); else lists.set(key, [m]); });
+      const show = (key: string, m: THREE.Matrix4) => { const list = lists.get(key); if (list) list.push(m); else lists.set(key, [m]); };
 
       for (let which = 0; which < board.marks; which++) {
         const { across, down } = home(which);
@@ -278,7 +290,7 @@ function pilesAt(game: Things, placeId: CairnPlace): Scene {
 
       for (const key of new Set([...shapes.keys(), ...lists.keys()])) {
         const [kind, a, b] = key.split(' '), which = Number(a), size = Number(b);
-        batch(key, () => kind === 'spark' ? new Batch(spark(), true) : kind === 'slate' ? new Batch(slate(which, size)) : kind === 'dull' ? new Batch(join([...stone(which, size), ...carved(which, size, MARKS[which]!.dull)]))
+        batch(key, () => kind === 'spark' ? new Batch(spark(), true) : kind === 'low' ? new Batch(which ? smallSlab() : slab()) : kind === 'slate' ? new Batch(slate(which, size)) : kind === 'dull' ? new Batch(join([...stone(which, size), ...carved(which, size, MARKS[which]!.dull)]))
           : kind === 'lit' ? new Batch(join(stone(which, size))) : new Batch(lit(which, size, kind === 'seam'), true)).place(lists.get(key) ?? []);
       }
 
@@ -299,14 +311,15 @@ function pilesAt(game: Things, placeId: CairnPlace): Scene {
   };
 }
 
-/** Those of the other places are only made in a world that has them. */
-function live(game: Things): Scene {
+/** Those of the other places are only made in a world that has them, and those on round stones once you come near. */
+let stone0: ReturnType<typeof paved> | null = null;
+function live(game: Game): Scene {
   const group = new THREE.Group(), made = new Map<CairnPlace, Scene>();
   return {
     group, grounded: true,
     welcome() { for (const scene of made.values()) scene.welcome?.(); },
     frame(now, elapsed, near) {
-      for (const place of CAIRN_PLACE_IDS) if (!made.has(place) && cairnsIn(game.land.things.values(), place)) { const scene = pilesAt(game, place); made.set(place, scene); group.add(scene.group); }
+      for (const place of CAIRN_PLACE_IDS) { const thing = made.has(place) ? undefined : cairnsIn(game.land.ofKind('cairns'), place); if (!thing || (risesOn(game.land.map) && near && !near(thing.x, thing.z, WIDE))) continue; const scene = pilesAt(game, place); made.set(place, scene); group.add(scene.group); }
       for (const scene of made.values()) scene.frame?.(now, elapsed, near);
     },
   };
@@ -316,7 +329,7 @@ export const cairns = {
   shapes: {
     // Drawn below instead, because the stones move.
     cairns: { look: () => null, draw: () => ({}) },
-    cairn_slab: { look: s => (s.small === true ? 'small' : ''), draw: look => ({ solid: look === 'small' ? smallSlab() : slab() }) },
+    cairn_slab: { look: s => (s.old === true ? null : s.small === true ? 'small' : ''), draw: look => ({ solid: look === 'small' ? smallSlab() : slab() }) },
   },
   live,
 } satisfies FeatureView;

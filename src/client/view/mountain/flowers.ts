@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { fromMountain, GATE } from '../../../rules/mountain';
 import { pictureAt } from '../decoded';
+import { BARE } from '../discs';
 import { BEND_UNIT, type Tread } from '../forest/tread';
 import { custom } from '../ink';
 import { BREEZE_GLSL } from './breeze';
@@ -35,7 +36,7 @@ export class Flowers {
     shape.setAttribute('aRoot', new THREE.InstancedBufferAttribute(new Float32Array(root), 4)); shape.setAttribute('aCut', new THREE.InstancedBufferAttribute(new Float32Array(cut), 4));
     shape.setAttribute('aCard', new THREE.InstancedBufferAttribute(new Float32Array(card4), 4)); shape.setAttribute('aMore', new THREE.InstancedBufferAttribute(new Float32Array(more), 2));
     shape.instanceCount = plants.length;
-    this.mesh = new THREE.Mesh(shape, custom(/* glsl */`in vec4 aRoot, aCut, aCard; in vec2 aMore; uniform vec3 uPlot; uniform sampler2D uTread; uniform float uShown[${cols * rows}]; ${BREEZE_GLSL}
+    this.mesh = new THREE.Mesh(shape, custom(/* glsl */`in vec4 aRoot, aCut, aCard; in vec2 aMore; uniform vec3 uPlot, uBare; uniform sampler2D uTread; uniform float uShown[${cols * rows}]; ${BREEZE_GLSL}
 out vec2 vUv; out vec3 vWorld; out float vShown;
 const vec3 RIGHT = vec3(.7431, 0., -.6691), UPS = vec3(${n(-0.6691 * SIN)}, ${n(COS)}, ${n(-0.7431 * SIN)});
 /** How far a body bends what stands at a place. */
@@ -43,6 +44,7 @@ vec2 bent(vec2 at) { return (texture(uTread, at*${n(tread.across)}).xy*255. - 12
 void main() {
   vUv = aCut.xy + position.xy*aCut.zw; vShown = uShown[int(aMore.y)];
   if (uPlot.z > 0. && distance(vec2(aRoot.w, dot(aRoot.xz - vec2(${n(GATE.x)}, ${n(GATE.z)}), vec2(.6691, .7431)) + ${n(GATE.v)}), uPlot.xy) < uPlot.z + .3) vShown = 0.;
+  if (distance(aRoot.xz, uBare.xy) < uBare.z) vShown = 0.;
   float side = aCard.x + position.x*aCard.z, rise = aCard.y + position.y*aCard.w, tall = aCard.y + aCard.w, up = clamp(rise/tall, 0., 1.), stiff = aMore.x;
   // The same as for the plants of the forest: what is beside a body bends away from it, what is under it goes down, and a stem keeps its length.
   vec4 tread = texture(uTread, aRoot.xz*${n(tread.across)}); vec2 push = bent(aRoot.xz + RIGHT.xz*side*.8);
@@ -55,7 +57,7 @@ void main() {
   // Stacked as if each stood straight up where it grows. Close to a body they count as lying flat, so that none hides a face.
   vec3 stands = aRoot.xyz + (rise > 0. ? vec3(0., (1. - tread.a)*rise/${n(COS)} + .03, 0.) : vec3(UPS.x, 0., UPS.z)*rise/${n(SIN * SIN)} + vec3(0., .03, 0.)); gl_Position.z = (projectionMatrix*viewMatrix*modelMatrix*vec4(stands, 1.)).z;
 }`, /* glsl */`in vec2 vUv; in vec3 vWorld; in float vShown; uniform sampler2D uPicture; ${land}
-void main() { vec4 c = texture(uPicture, vUv); if (c.a*vShown < .08) discard; o = vec4(lit(c.rgb/c.a, vWorld), c.a*vShown); }`, { uTread: { value: tread.map }, uWind: wind, uPlot: plot, uShown: this.shown, uPicture: { value: null } }, { transparent: true }));
+void main() { vec4 c = texture(uPicture, vUv); if (c.a*vShown < .08) discard; o = vec4(lit(c.rgb/c.a, vWorld), c.a*vShown); }`, { ...BARE, uTread: { value: tread.map }, uWind: wind, uPlot: plot, uShown: this.shown, uPicture: { value: null } }, { transparent: true }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = -2.5;
     this.mesh.visible = false;
   }

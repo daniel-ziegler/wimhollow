@@ -1,4 +1,5 @@
 // The hand that moves the cairn puzzle's stones. Come close and the view moves in, unless you are in a fight. Then drag, or tap a stone and tap a slab. There is no text.
+import { isUp, risesOn } from '../../../rules/cave';
 import { beside, CAIRNS, cairnsIn, COME, fromMiddle, GO, slabAcross } from '../../../rules/features/cairns';
 import { liftable } from '../../../rules/features/cairn-stones';
 import { CAIRN_PLACE_IDS, puzzleOfStep } from '../../../rules/features/puzzle-places';
@@ -16,7 +17,9 @@ const UP = 0.8391; // a point this much higher looks like one tile farther up th
 const ICONS = { undo: 'M12 7 5 14l7 7M5 14h13a7 7 0 0 1 0 13h-4', again: 'M26 16a10 10 0 1 1-3.5-7.6M24 3v6h-6' };
 
 export const cairns: StartScreen = app => {
-  const thingAt = (place = stacking.place) => cairnsIn(app.game.land.things.values(), place), thing = () => thingAt();
+  /** Stones that lie in the ground come up only once somebody wakes them. */
+  const shows = (place = stacking.place) => { const thing = thingAt(place); return thing && isUp(thing.state) ? thing : undefined; };
+  const thingAt = (place = stacking.place) => cairnsIn(app.game.land.ofKind('cairns'), place), thing = () => thingAt();
   const sync = () => { for (const place of CAIRN_PLACE_IDS) STACKINGS[place].sync(thingAt(place)?.state); };
   const canvas = document.getElementById('view') as HTMLCanvasElement, bar = document.createElement('div');
   let finger: { id: number; x: number; y: number; got: Lifted | null; was: Lifted | null; moved: boolean; from: { across: number; up: number } } | null = null;
@@ -120,15 +123,15 @@ export const cairns: StartScreen = app => {
       const { x, z } = app.game.position, farTo = (at?: { x: number; z: number }) => (at ? Math.hypot(x - at.x, z - at.z) : Infinity);
       // Another one takes over only once the view has left this one.
       if (!stacking.near && !finger) {
-        const next = CAIRN_PLACE_IDS.find(place => farTo(thingAt(place)) < COME);
+        const next = CAIRN_PLACE_IDS.find(place => farTo(shows(place)) < COME);
         if (next && next !== stacking.place) { goTo(next); wasSolved = stacking.solved; leaveAt = 0; lastStep = Infinity; }
       }
-      const cairns = thing(), far = farTo(cairns);
+      const cairns = thing(), far = farTo(shows());
       if (stacking.solved && !wasSolved) { leaveAt = now + LINGER_MS; if (stacking.near) app.restMouse(); }
       wasSolved = stacking.solved;
       // Where each step teaches something, its recipe's card comes before the next stones, and not only once people leave.
       if (cairns && Number(cairns.state.step) !== lastStep) {
-        if (Number(cairns.state.step) > lastStep && stacking.near && app.game.gear && puzzleOfStep(stacking.place, lastStep)) cardFrom = now + CARD_WAIT_MS;
+        if (Number(cairns.state.step) > lastStep && stacking.near && app.game.gear && !risesOn(app.game.land.map) && puzzleOfStep(stacking.place, lastStep)) cardFrom = now + CARD_WAIT_MS;
         lastStep = Number(cairns.state.step);
       }
       document.body.classList.toggle('between-stones', now > cardFrom && now < cardFrom + CARD_MS);
