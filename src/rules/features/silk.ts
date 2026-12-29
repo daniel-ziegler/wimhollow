@@ -34,5 +34,3 @@ export function silkFor(adventure: Adventure, player: Player, tier: string, leve
   without.set(player, has ? 0 : missed);
   return has ? pieces(worth * (1 + ABOVE * Math.max(0, level - 1))) : [];
 }
-/** How much silk an enemy of this step has on average, for measuring. */
-export const silkOf = (tier: string, level = 1): number => { const { chance, worth } = SILK[tier] ?? SILK.grunt!; return chance * worth * (1 + ABOVE * Math.max(0, level - 1)); };

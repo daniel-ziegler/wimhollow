@@ -106,6 +106,7 @@ export const WIM_LINES = {
   'now.river': now('the canoe from the old cave, until someone rides it down the river', 'A canoe! It’ll like the river. I’ll sit at the front.'),
   'now.mountain': now('the puzzle on the mountain', 'There’s a puzzle up on the mountain. I peeked.'),
   'now.bell': now('to wake the Tollstorm', 'A thundercloud up on the mountain is listening for that bell.'),
+  'now.veil': now('to get through the mist before the mountain, without the light', 'That mist won’t move by itself. Something bright might help.'),
   'now.mist': now('to clear the mist before the mountain, once you have the light', 'You can clear the mountain mist now! It’s up north.'),
   'now.puzzles': now('the puzzles that are left', 'A few puzzles are still unfinished. Doesn’t that itch?'),
   'now.market': now('to find the market', 'The market! It’s behind a door in the cliffs, by the giant trees. Come on, come on.'),

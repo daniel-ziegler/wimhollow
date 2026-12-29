@@ -68,7 +68,6 @@ import { goToMenu } from './ui/go-to';
 import { stagesMenu } from './ui/stages';
 import { BEGINS, WAKES } from './intro';
 import { View } from './view/view';
-import { DarkWatch } from './view/dark';
 import { finish } from './view/wear';
 import { windowed } from './ui/pane';
 
@@ -179,7 +178,6 @@ keepStates();
   menu.ways.zoom = { at: () => first / view.zoomed, by: factor => view.zoom(1 / factor) };
   if (menu.zoomed) view.zoom(1 / menu.zoomed);
 }
-if (OURS) view.dark = new DarkWatch(view.renderer.getContext() as WebGL2RenderingContext);
 const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, level => view.fit(level), text => hud.notice(text));
 menu.ways.quality = quality;
 menu.ways.pauses = alone || solo;

@@ -4,7 +4,6 @@ import { expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { GUIDE_NOTE, guideStep } from '../src/rules/features/guide-steps';
 import { LANDS, WORLDS, type LandName } from '../src/rules/lands';
-import { seeded } from '../src/rules/map';
 import type { ServerMessage } from '../src/rules/protocol';
 import { AdventureSave } from '../src/server/adventure-save';
 import { moveLand } from '../src/server/move-land';
@@ -20,7 +19,7 @@ function saved() {
   return (land: LandName, intro: boolean) => {
     const wild = new WildSave(db, land), save = new Save(db), adventureSave = new AdventureSave(db);
     moveLand(db, land, wild, save, adventureSave);
-    const room = new Room(LANDS[wild.land](), save, () => now, wild, { save: adventureSave, testing: true, gear: true, intro, random: seeded(1) });
+    const room = new Room(LANDS[wild.land](), save, () => now, wild, { save: adventureSave, testing: true, gear: true, intro, random: () => 0.5 });
     const wait = (ms: number) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; room.step(); } };
     const join = (name: string) => {
       const heard: ServerMessage[] = [];

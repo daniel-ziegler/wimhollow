@@ -267,7 +267,7 @@ export const puzzle: Feature = {
     else if (!wrong) show(adventure, garden, thing);
     if (solved && whose(adventure, player)) {
       const place = placeOfGarden(garden.id), chest = garden.chest && chestOf(adventure);
-      solvedAlone(adventure, player, thing);
+      solvedAlone(adventure, player);
       // Where it opens a cave, that gives it.
       if (place && !garden.cave) teachOwn(adventure, player, place);
       if (chest) { adventure.show(player, chest); openOwn(adventure, player, chest); }

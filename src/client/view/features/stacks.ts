@@ -235,13 +235,6 @@ class StackScene implements Scene {
     one.gust = now + (imp ? HOLDS.every : HOLDS.seldom);
     airOf(this.game).burst({ element: 'wind', x: by.x, z: by.z, by, from: HOLDS.from * wide, far: HOLDS.far * wide, at: now, ends: now + HOLDS.lasts, inward: true, high: 0.55 * wide, air: HOLDS.air * (0.4 + 0.6 * strong), things: HOLDS.things * strong });
   }
-  private hold(one: On, now: number, imp?: SeenImp) {
-    const wind = one.has.find(h => ELEMENTALS[h.element].hold.slows), { boss } = this.fight;
-    if (!wind || now < one.gust || now > wind.until || (imp ? !isWinding(imp.state) || imp.held > 0.97 : !boss || boss.resting)) return;
-    const by = imp ?? boss!, wide = imp ? kindOf(imp).target / 0.45 : HOLDS.boss, strong = Math.min(1, wind.many / wind.most);
-    one.gust = now + (imp ? HOLDS.every : HOLDS.seldom);
-    airOf(this.game).burst({ element: 'wind', x: by.x, z: by.z, by, from: HOLDS.from * wide, far: HOLDS.far * wide, at: now, ends: now + HOLDS.lasts, inward: true, high: 0.55 * wide, air: HOLDS.air * (0.4 + 0.6 * strong), things: HOLDS.things * strong });
-  }
   private pool(now: number, elapsedMs: number) {
     const { mesh, own, uniforms } = this.pools, ease = 1 - Math.exp(-Math.min(100, elapsedMs) / POOL.comes); let n = 0;
     for (const [id, one] of this.on) if (one.bonus && !this.under.has(id)) this.under.set(id, { there: 0, full: 0 });

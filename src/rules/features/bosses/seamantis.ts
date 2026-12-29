@@ -46,8 +46,8 @@ export const THREAD = { strands: 5, holds: 11, every: 0.25, /** A swing has to g
 /** How she throws it: a needle with the thread in it flies along a lane that shows before, and ties whoever it meets first. Whoever steps or dashes aside isn't caught.
  * throws: when, in seconds. still: she stops turning this long before. speed: in tiles a second. wide: to each side, in tiles. */
 export const THROW = { throws: 0.76, still: 0.2, speed: 40, wide: 0.45, long: 10, /** From when it has landed to the next thing she does, in seconds. */ ends: 0.25 };
-/** The first time, on the longer first trail, her blows are weaker, because people have only their first sword and boots. Her health is the same for everyone, as with every boss: Tobias wants them to be hard for somebody alone. */
-const GENTLE = { hits: 0.55, /** Whoever is beaten and comes back finds her as hurt as she was, but never closer to the end than this. */ keeps: 0.3 } as const;
+/** The first time, on the longer first trail: for one person with their first sword and boots. */
+const GENTLE = { health: 240, hits: 0.55, /** Whoever is beaten and comes back finds her as hurt as she was, but never closer to the end than this. */ keeps: 0.3 } as const;
 /** What someone hears who gets to her before their friends, this close to her, in tiles. */
 const WAITS = { behind: 'Your friends need to get this far too before you can fight her.', apart: 'She only wakes once you are all here together.' } as const, TELLS = 9;
 /** This close to the middle of a path, in tiles. */
@@ -59,7 +59,7 @@ export class Seamantis extends Boss {
   readonly kind = 'seamantis'; readonly name = 'The Seamantis'; /** Whether this is somebody's first boss. */
   private gentle = isIntro(this.adventure);
   protected override get keeps() { return this.gentle ? GENTLE.keeps : null; }
-  readonly alone = MANTIS.health;
+  get alone() { return this.gentle ? GENTLE.health : MANTIS.health; }
   readonly radius = MANTIS.radius; readonly body = MANTIS.body;
   protected override readonly pace = MANTIS.pace; protected override readonly bar = MANTIS.stagger;
   /** `jammed`: with thread in her scissors. */

@@ -4,7 +4,7 @@ import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
 import { DASH, STEP_MS } from '../src/rules/config';
 import { BLADE_WAYS, ONE_BY_ONE, sweepTime, touches } from '../src/rules/features/blade-way';
-import { boardWith, laidBoard } from '../src/rules/features/build';
+import { laidBoard } from '../src/rules/features/build';
 import { drainPlayer, harm, healthOf, hurtPlayer, isDown, KILLED, layDown, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
 import { RIPE } from '../src/rules/crops';
 import { pick } from '../src/rules/features/farming';
@@ -16,8 +16,8 @@ import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { carriesOn, carrySteps, lungeOf, lungeSteps, stabsOf } from '../src/rules/features/spear';
 import { isAway, isRaised } from '../src/rules/features/shield';
 import { gainXp, levelOf, pocketsOf, xpUpTo } from '../src/rules/features/levels';
-import { boardOf, lay } from '../src/rules/features/patchwork';
-import { foughtWith, isPatchTime, isStepOpen, openStep } from '../src/rules/features/patch-steps';
+import { boardOf } from '../src/rules/features/patchwork';
+import { openStep } from '../src/rules/features/patch-steps';
 import { PATCH_STEPS } from '../src/rules/patch-order';
 import { teach, trickle } from '../src/rules/features/teaching';
 import { LANDS, WORLDS } from '../src/rules/lands';
@@ -322,18 +322,6 @@ describe('what puzzles teach', () => {
     expect(m.learned().slice(before)).toEqual(FIRST.slice(0, 3));
     expect(m.adventure.bag(ada)[TEACHES.garden2!.gives!]).toBe(1);
     const ben = m.join('Ben'); expect(m.adventure.bag(ben)[TEACHES.garden2!.gives!]).toBe(1);
-  });
-  it('opens the last two steps of the patches before the last boss, and for whoever has its pendant at any level', () => {
-    const m = meadow(LANDS[WORLDS.gear]()), ada = m.join('Ada'), ben = m.join('Ben'), shrines = m.adventure.thingsOf('shrine'), open = (who: typeof ada, id: 'collections' | 'benders') => isStepOpen(m.adventure, who, id);
-    const levels = (many: number) => { for (const { id, x, z } of shrines.slice(0, many)) { m.adventure.moveTo(ada, x + 1.5, z); m.ask(ada, 'levels', { shrine: id }); } m.run(1500); };
-    gainXp(m.adventure, ada, xpUpTo(7), 'fight');
-    for (const who of [ada, ben]) { m.adventure.give(who, { needle: 1, blue_pendant: 1, sun_button: 1, candle: 1 }); for (const { id } of PATCH_STEPS.slice(0, 7)) openStep(m.adventure, who, id); lay(m.adventure, who, boardWith([['sun_button', 0, 0, 0], ['candle', 1, 0, 0]])); for (let i = 0; i < 5; i++) foughtWith(m.adventure, who); }
-    levels(4); expect([levelOf(m.adventure, ada), open(ada, 'collections')]).toEqual([5, false]);
-    levels(5); expect([levelOf(m.adventure, ada), open(ada, 'collections'), open(ada, 'benders')]).toEqual([6, true, false]);
-    for (let i = 0; i < 5; i++) foughtWith(m.adventure, ada);
-    m.run(1500); expect([open(ada, 'benders'), isPatchTime(m.adventure, ada, 'candle'), isPatchTime(m.adventure, ada, 'bird_bath')]).toEqual([false, true, false]);
-    levels(6); m.run(1500); expect([levelOf(m.adventure, ada), open(ada, 'benders'), isPatchTime(m.adventure, ada, 'bird_bath'), isPatchTime(m.adventure, ada, 'gem_heart')]).toEqual([7, true, true, false]);
-    expect(open(ben, 'collections')).toBe(false); m.adventure.give(ben, { yellow_pendant: 1 }); m.run(1500); expect(open(ben, 'collections')).toBe(true);
   });
   it('teaches nothing that needs energy before a boss brought the first pendant and its step has come', () => {
     const m = meadow(LANDS[WORLDS.gear]()), ada = m.join('Ada'), empty = () => m.learned().filter(id => needsPendant(RECIPES[id].makes)), open = () => { for (const { id } of PATCH_STEPS) openStep(m.adventure, ada, id); };

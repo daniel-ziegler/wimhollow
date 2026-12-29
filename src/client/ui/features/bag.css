@@ -31,8 +31,7 @@
 /* ---- on top of the world ---- */
 #hotbar { position: absolute; left: 50%; bottom: var(--floor); translate: -50% 0; pointer-events: auto; }
 #hotbar .strap { padding: calc(22 * var(--p)) calc(28 * var(--p)) calc(20 * var(--p)); border-radius: calc(44 * var(--p)); box-shadow: 0 calc(7 * var(--p)) 0 rgb(29 24 48 / .42); }
-/* Its picture is empty for 5 pixels at the bottom, so that the satchel itself stands level with the bar. */
-#hud #satchel { position: absolute; left: calc(50% + calc(661 * var(--p))); bottom: calc(var(--floor) - 5 * var(--p)); width: calc(158 * var(--p)); height: calc(158 * var(--p)); pointer-events: auto; }
+#hud #satchel { position: absolute; left: calc(50% + calc(661 * var(--p))); bottom: calc(var(--floor) + calc(8 * var(--p))); width: calc(158 * var(--p)); height: calc(158 * var(--p)); pointer-events: auto; }
 #satchel img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 calc(7 * var(--p)) 0 rgb(29 24 48 / .42)); transition: transform .12s; }
 #satchel:hover img { transform: rotate(-4deg) scale(1.05); }
 #tracks { position: absolute; top: max(.8rem, env(safe-area-inset-top)); right: max(.8rem, env(safe-area-inset-right)); display: grid; justify-items: end; gap: .5rem; --p: calc(clamp(.82px, min(100vw / 1920, 100dvh / 1080), 1.15px) * var(--ui, 1)); }

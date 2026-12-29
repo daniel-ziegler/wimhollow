@@ -8,7 +8,6 @@ import { enter, status } from '../connection';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
 import { chipName } from '../speed';
-import { lastDark } from '../view/dark';
 import { moment } from '../view/sky';
 import type { View } from '../view/view';
 import { Comments } from './comments';
@@ -33,7 +32,7 @@ const WRITES = 'input:not([type="range"], [type="checkbox"]), textarea, select, 
 /** On a test copy: the prototype, which takes its comments. */
 const PROTOTYPE = prototypeOf(location.hostname);
 const NO_NOTES = 'This test copy can’t send notes. Enter copies yours, then paste it into the chat with Claude.';
-/** Whether B dictates here. In the ordinary game it builds. */
+/** Whether B can dictate here. In the ordinary game it builds. */
 const TALKS = canDictate && (TEST ?? REST) !== null;
 export interface Around { game: Game; view: View; world: string; alone: boolean; using(): string | null; pointer(): { x: number; z: number } | null; say(text: string): void; /** Whether the world shows and nothing else needs the keys. */ ready(): boolean }
 
@@ -118,7 +117,7 @@ export class Notes {
         else if (e.key === 'Enter' && !e.shiftKey && (!inside || e.target === text || e.target === code)) { e.preventDefault(); if (!e.repeat) void this.post(); }
         return;
       }
-      const talks = TALKS && e.code === TALK;
+      const talks = this.byKey && e.code === TALK;
       if ((e.code !== KEY && !talks) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || elsewhere || !this.around()?.ready()) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (talks) { this.turn(); return; }
@@ -185,6 +184,8 @@ export class Notes {
     return false;
   }
 
+  /** Whether B dictates now. In the second list it builds instead, for whoever has the wand: only the button dictates then. */
+  private get byKey() { return TALKS && (REST === null || !this.around()?.game.bag.builders_wand); }
   private playing() { const around = this.around(); return around?.alone ? ownName() : around?.game.me?.name || ownName(); }
   /** A button's answer goes out by itself, and the panel hears whether it arrived. */
   private async quick(what: Record<string, unknown>, words: string, box: () => void): Promise<boolean> {
@@ -276,7 +277,7 @@ export class Notes {
       setup: setupNow(), build: __BUILD__, pull: __PULL__?.number ?? null, world, alone, land: game.landName, address: `${location.pathname}${location.search}`,
       at: [round(x), round(z)], facing: round(facing), zoom: round(view.zoomed), pointer: mouse && [round(mouse.x), round(mouse.z)], time: phaseAt(moment()).phase,
       health: [fight.health, fight.most], worn: game.worn, board: boardNow()?.pieces.map(p => p.item) ?? null, bag: game.bag, using: using(), people: [...game.people.values()].map(p => p.name), corrections: game.corrections,
-      shows: this.shows(), errors: this.errors, dark: lastDark(), window: [innerWidth, innerHeight, devicePixelRatio], touch: hands.touch, draws: info.render.calls, chip: chipName(view.renderer.getContext() as WebGL2RenderingContext), browser: navigator.userAgent,
+      shows: this.shows(), errors: this.errors, window: [innerWidth, innerHeight, devicePixelRatio], touch: hands.touch, draws: info.render.calls, chip: chipName(view.renderer.getContext() as WebGL2RenderingContext), browser: navigator.userAgent,
     };
   }
   /** The words on the screen. */
@@ -301,12 +302,12 @@ export class Notes {
     void this.dictation.stop().then(() => { if (!this.box.hidden) this.dictation.start(); });
   }
   private dictating(state: Dictating, why?: string) {
-    const on = state === 'waiting' || state === 'listening', does = copiesInstead() ? 'copies' : 'sends', types = TALKS ? 'N or a click types' : 'a click here types', again = TALKS ? 'B' : 'Dictate';
+    const on = state === 'waiting' || state === 'listening', does = copiesInstead() ? 'copies' : 'sends', types = TALKS ? 'N or a click types' : 'a click here types', again = this.byKey ? 'B' : 'Dictate';
     this.box.classList.toggle('listening', state === 'listening');
     this.talk.setAttribute('aria-pressed', String(on)); this.talk.textContent = on ? 'Stop' : 'Dictate';
     if (why) this.say(`${why} ${types[0]!.toUpperCase()}${types.slice(1)}.`);
     else if (state === 'waiting') this.say('If the browser asks, allow the microphone.');
-    else if (state === 'listening') this.say(`Listening while you play. ${TALKS ? 'B' : 'Stop'} ends it, Enter ${does}.`);
+    else if (state === 'listening') this.say(`Listening while you play. ${this.byKey ? 'B' : 'Stop'} ends it, Enter ${does}.`);
     else if (state === 'off') this.say(this.text.value.trim() ? `Enter ${does} it. ${again} goes on, ${types}.` : `Nothing heard. ${again} tries again, ${types}.`);
   }
   private async post() {

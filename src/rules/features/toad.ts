@@ -18,7 +18,7 @@ import type { Feature } from './feature';
 import { isOnOwn } from './guide-steps';
 import { fedOf } from './fed';
 import { gainXp, XP } from './levels';
-import { aboutPart, comesBack, crowdAt as countAt, crowdNow, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
+import { aboutPart, comesBack, crowdAt as countAt, crowdNow, FIRST, gently, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
 import { EDGE, turnTo, wayTo } from './bosses/marks';
 import { far, round } from '../numbers';
 import { ONLY_NEAR, onlyOf } from './one-attack';
@@ -187,6 +187,14 @@ function fit(adventure: Adventure, b: Boss) {
   b.crowd = crowd;
 }
 
+/** It has less health for whoever meets it at home for the first time, also when others are there who have beaten it. */
+function meets(adventure: Adventure, b: Boss) {
+  if (!adventure.gear || !b.home) return;
+  const left = b.health / fullHealth(b), isFirst = [...adventure.players.values()].some(p => far(p, b) < TOAD.sees && !hasWon(adventure, p));
+  b.alone = isFirst ? Math.round(TOAD.gear.health * FIRST.health) : gently(TOAD.gear.health);
+  b.health = round(left * fullHealth(b));
+}
+
 /** Brings it to open ground near a point, or `exactly` there. If it is at home and nobody is with it, it comes from there. Returns false if it is busy. */
 export function wakeToad(adventure: Adventure, near: { x: number; z: number }, exactly = false, home: Home | null = null): boolean {
   const fight = fightOf(adventure);
@@ -353,6 +361,7 @@ function prizeFor(adventure: Adventure, player: Player): ItemId | null {
 function grumble(b: Boss) { begin(b, 'grumble'); b.grumbleAt = steps(TOAD.grumble.again); }
 /** The fight begins. */
 function rise(adventure: Adventure, b: Boss) {
+  meets(adventure, b);
   begin(b, 'rise'); b.angry = true; b.bored = 0; b.rainAt = steps(11); b.dashAt = steps(3); b.claws = 0;
   fit(adventure, b);
 }

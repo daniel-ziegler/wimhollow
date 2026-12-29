@@ -318,7 +318,7 @@ export class Dens {
   private size(den: Den): number { const strong = this.strong(den); if (strong) return strong.length; return den === this.first ? (isIntro(this.adventure) ? this.usual(den) : WIDE.later) : manyIn(this.adventure, this.usual(den)); }
   private usual(den: Den): number {
     if (den.crew && !den.group) return campSize(dangerOf(this.adventure, den, this.fromStart(den)), () => this.adventure.random());
-    const { few } = this.habit(den), usualHere = isBig(den.hunt) && !this.isRaised(den) ? HUNTS[den.region!.id]!.group ?? den.region!.group : den.group, group = usualHere ?? this.habit(den).group, sum = group.reduce((a, b) => a + b, 0);
+    const { few } = this.habit(den), group = den.group ?? this.habit(den).group, sum = group.reduce((a, b) => a + b, 0);
     let left = this.adventure.random() * sum;
     const i = group.findIndex(share => (left -= share) < 0), many = i < 0 ? group.length : i + 1;
     if (den.crew && !den.hunt) return Math.max(CAMPS.few, many);

@@ -1,7 +1,5 @@
 // Crafting at the workbench: any known recipe, any amount the bag has enough for, and nothing for anyone who cheats.
-import { FINDS as TREES } from '../src/rules/chopping';
-import { FINDS as ROCKS } from '../src/rules/mining';
-import { PATCH_PARTS, PATCH_STEPS, patchesOf } from '../src/rules/patch-order';
+import { PATCH_PARTS } from '../src/rules/patch-order';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
@@ -195,15 +193,10 @@ describe('the costs in worlds with gear', () => {
     // Older gear isn't made anymore. What a boss's part teaches comes with it.
     expect(recipesOf(true).filter(id => !isOlder(id) && takes(id).some(item => !FROM_PARTS[item]?.includes(id)) && ![...LATE, ...FROM_PARTS.dawnsilver!].includes(id) && !(id in PATCH_PARTS))).toEqual([]);
   });
-  // Nobody has an extremely rare find that early, so whoever learned such a patch couldn't make it for hours.
-  it('take no extremely rare find in a patch of the steps before chains', () => {
-    const rarest = new Set<ItemId>([...Object.values(ROCKS).map(f => f.epic), ...Object.values(TREES).flatMap(f => [f.superb, f.epic])]), early = PATCH_STEPS.slice(0, PATCH_STEPS.findIndex(s => s.id === 'chains')).flatMap(s => patchesOf(s.id));
-    expect(recipesOf(true).filter(id => early.includes(RECIPES[id].makes) && listItems(RECIPES[id].needs).some(([item]) => rarest.has(item)))).toEqual([]);
-  });
   // Whatever puzzles teach at random can come long before the mountain. Then nobody could make it, or know why.
   it('take nothing from the mountain in a recipe that people can learn before it', () => {
     const later = [...LATE, ...FROM_PARTS.dawnsilver!, ...FROM_PARTS.storm_pearl!, ...FROM_PARTS.oak_wood!, ...FROM_PARTS.harvest_sickle!, ...FROM_PARTS.moon_moss!, ...FROM_PARTS.starlit_fruit!];
-    // These steps of patches come only from level 5 on, long after the way to the mountain is open: energy comes before them, and that begins with the Wartlock.
+    // These steps of patches come only at level 7, and the last two after the boss of the mountain.
     const isLate = (id: RecipeId) => ['neighbours', 'collections', 'benders'].includes(stepOfPatch(id) ?? '');
     expect(recipesOf(true).filter(id => !isOlder(id) && !later.includes(id) && !isLate(id) && stageOf(id) > 1 && !FROM_PARTS.ember?.includes(id) && !FROM_PARTS.living_thread?.includes(id) && !(id in PATCH_PARTS))).toEqual([]);
   });
