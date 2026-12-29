@@ -30,7 +30,7 @@ import { FURTHER_LEFT, withPondsMoved, withWaterfall } from './waterfall';
 import { withIntroTrail } from './intro-land';
 import { withMarket } from './market';
 import { inTheWay, WIDE, WIDE_GAPS, withOpenings, withPlaces } from './wide-land';
-import { CALM_DIRT, HOLLOW_BY, NEAR_GLADE, TO_WIDE_HOLLOW, WIDE_DIRT, WIDE_GLADE, WIDE_PONDS } from './wide-map';
+import { CALM_DIRT, FURTHER_IN, HOLLOW_BY, NEAR_GLADE, TO_WIDE_HOLLOW, WIDE_DIRT, WIDE_GLADE, WIDE_PONDS } from './wide-map';
 import { wider, withoutLake } from './wider-land';
 
 const farHollow = () => withHollow(wider(withoutLake(withClearing(forest(20261225)), NEAR), 184), FAR);
@@ -71,8 +71,10 @@ const byTheRiver = (points: Layout['ponds'][number]) => points.some(([x, z]) => 
 
 const beforeCoast = (dirt = WIDE_DIRT, up = withMountain) => wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true, true, true), byTheRiver, dirt, up);
 const riverWest = (dirt = WIDE_DIRT) => withCoast(beforeCoast(dirt), RIVER_WEST);
+/** The same land with the Seamantis at another spot of her glade. The land under a save stays as it was, so saved worlds have her there too. */
+const mantisAt = (spot: { x: number; z: number }, land: WorldMap): WorldMap => ({ ...land, mantis: { ...land.mantis!, ...spot } });
 /** The same land with the start on a plateau of its own, more room behind it, and rivers, rocks and steps between the areas. */
-const divided = (deeper = false, drawn = false, up = withMountain) => withBridgesDry(withCoast(withDivides(withMoreRoom(withGlade(withIntroTrail(beforeCoast(CALM_DIRT, up)), NEAR_GLADE)), deeper, drawn), dividedOutline(RIVER_WEST, drawn, up === withClimb)));
+const divided = (deeper = false, drawn = false, up = withMountain) => mantisAt(FURTHER_IN, withBridgesDry(withCoast(withDivides(withMoreRoom(withGlade(withIntroTrail(beforeCoast(CALM_DIRT, up)), NEAR_GLADE)), deeper, drawn), dividedOutline(RIVER_WEST, drawn, up === withClimb))));
 
 /** A saved world remembers its land by name, so never change what a name makes once people have been there. Add a new name. */
 export const LANDS = {

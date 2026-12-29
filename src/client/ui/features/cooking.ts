@@ -1,8 +1,8 @@
 // Cooking at a fire: a small panel under a close view of the pot, and the recipe book, which fills up as people find mixes that work.
-import { pieHint, secretText, BOOK, CARD_MS, cookbook, cookSign, howToCook, knowsDish, mixOf, roseText, sortBar, sortClick, sortedDishes, whereDish, whereToFind } from '../cooking-page';
+import { pieHint, secretText, BOOK, CARD_MS, cookbook, cookSign, foundText, howToCook, LADLE_PICTURE, knowsDish, mixOf, roseText, sortBar, sortClick, sortedDishes, whereDish, whereToFind, xpText } from '../cooking-page';
 import { linesOfFood } from '../item-effects';
 import { TRY } from '../../address';
-import { boostOf } from '../../../rules/cooks';
+import { boostOf, LADLE } from '../../../rules/cooks';
 import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FILLINGS, FINE_SALAD, FLIP, INGREDIENTS, isDishId, isIngredient, isPart, isPlain, isPlatter, isRareIngredient, isShining, missingFrom, mixKey, pairOf, plainPart, PLATTERS, POT, type Book, type DishId, type Part, type Plain } from '../../../rules/dishes';
 import { BASICS, WITH_STEP } from '../../../rules/recipe-book';
 import { isSpice, SPICE_IDS, SPICES, spiceText, type SpiceId } from '../../../rules/spices';
@@ -152,13 +152,13 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     const fire = fireNow(), tight = (why === 'items' || why === 'dishes') && fire !== undefined && !hasRoom(game.land, fire, n + 1, fire);
     const WHY: Record<NotYet, string> = { grown: '', dishes: `Make ${next.dishes - book.made.length} more different ${next.dishes - book.made.length === 1 ? 'dish' : 'dishes'} first.`, items: 'You still need some materials.', room: 'It gets wider. Pack it up and put it where there is more open ground.', busy: 'Wait until the dish is done.' };
     put(grow, `<div class="card"><img class="next" src="${STEPS[`../station/step-${n + 1}.webp`] as string}" alt="" draggable="false"><div class="words"><h2>${next.name}</h2>
-      <ul class="brings">${[...next.brings, `${Math.round(boostOf(n + 1, cookbook.learned) * 100)} in 100 of your dishes come out boosted and last ${LONGER} times as long`].map(line => `<li>${line}</li>`).join('')}</ul>
+      <ul class="brings">${[...next.brings, `${Math.round(boostOf(n + 1, cookbook.learned, cookbook.ladle) * 100)} in 100 of your dishes come out boosted and last ${LONGER} times as long`].map(line => `<li>${line}</li>`).join('')}</ul>
       <ul class="needs">${listItems(next.needs).map(([item, want]) => row((game.bag[item] ?? 0) >= want, picture(item, false, true), ITEMS[item].name, game.bag[item] ?? 0, want, `data-tip="${item}"`)).join('')}${row(book.made.length >= next.dishes, BOOK, 'Different dishes made', book.made.length, next.dishes)}</ul>
       <button type="button" class="up" ${why ? 'disabled' : ''}>Upgrade</button><p class="soft">${why ? WHY[why] : ''}${tight ? ` ${WHY.room}` : ''}</p></div><button type="button" class="shut" aria-label="Close">${CROSS}</button></div>`);
   }
   function plan(on: boolean) { grow.hidden = !on; if (on) drawGrow(); draw(); inert(); }
   function drawBook() {
-    put(get('.found', open), `${book.made.length} of ${DISH_IDS.length} dishes made`);
+    put(get('.found', open), foundText());
     put(get('.sorts', open), sortBar());
     const button = (id: DishId) => `<button type="button" class="dish ${book.made.includes(id) ? 'made' : known(id) ? 'page' : 'unknown'} ${id === shown ? 'chosen' : ''}" data-dish="${id}" aria-pressed="${id === shown}" aria-label="${known(id) ? ITEMS[id].name : 'Unknown dish'}">${picture(id, false, true)}${known(id) ? '' : '<b>?</b>'}</button>`;
     put(dishes, `<button type="button" class="dish made how ${shown ? '' : 'chosen'}" data-dish="how" aria-pressed="${!shown}" aria-label="How to cook">${BOOK}<span>How to cook</span></button>${sortedDishes(DISH_IDS, button)}`);
@@ -219,7 +219,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     const two = a === b ? `Two ${name(a)}` : `${name(a)} and ${name(b)}`, where = MADE[DISHES[goal.dish].how];
     return tries > 1 ? `Add ${name(goal.third)} to ${a === b ? two.toLowerCase() : two}, and you have something good ${where}.` : `${two} go well together ${where}, but the third has to be ${pair.includes(goal.third) ? `another ${name(goal.third)}` : isDishId(goal.third) ? 'a dish that you cooked before' : 'something else'}.`;
   }
-  function done({ dish, item, many, boosted: extra, season: spice, first, pair }: Extract<CookingNews, { done: unknown }>['done']) {
+  function done({ dish, item, many, boosted: extra, season: spice, first, xp, pair }: Extract<CookingNews, { done: unknown }>['done']) {
     const last = mix;
     busy = 0; mix = []; season = null; said = 0; pan.hidden = true;
     if (!dish || !item) {
@@ -232,8 +232,8 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     const rose = roseText(), boosted = extra > 0, some = boosted && !isShining(item), notes = [...(first ? ['It’s in your recipe book now.'] : []), ...(some ? [`${extra} of them ${extra > 1 ? 'are boosted and last' : 'is boosted and lasts'} ${LONGER} times as long.`] : boosted ? [`Lasts ${LONGER} times as long.`] : []), ...(spice ? [spiceText(spice)] : []), ...(!first && !boosted && !spice && last.length && isPlatter(dish) ? ['Three of a kind makes it stronger.'] : [])];
     won.classList.toggle('fine', boosted);
     won.innerHTML = `${first || boosted ? `<b class="new">${boosted ? 'Boosted!' : 'New dish!'}</b>` : ''}<div class="hero"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#ffdf86"/><polygon points="${star(14, 82, 65)}" fill="#fff8dc"/></svg>${picture(item, false, true)}</div><h2>${many > 1 ? `${many} × ` : ''}${ITEMS[item].name}</h2>
-      <p>${isFood(item) ? linesOfFood(item).join('<br>') : ''}</p>${notes.map(line => `<p class="soft">${line}</p>`).join('')}${rose ? `<p class="rose">${rose}</p>` : ''}${some ? '<p class="soft kept">They’re in your bag.</p>' : whereDish(game.bag, item)}`;
-    won.hidden = false; wonFor = performance.now() + (first || boosted || rose ? CARD_MS.new : CARD_MS.plain);
+      <p>${isFood(item) ? linesOfFood(item).join('<br>') : ''}</p>${notes.map(line => `<p class="soft">${line}</p>`).join('')}${xp ? xpText(xp) : ''}${rose ? `<p class="rose">${rose}</p>` : ''}${some ? '<p class="soft kept">They’re in your bag.</p>' : whereDish(game.bag, item)}`;
+    won.hidden = false; wonFor = performance.now() + (first || xp || boosted || rose ? CARD_MS.new : CARD_MS.plain);
     draw();
   }
 
@@ -293,9 +293,14 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
       const now = news as CookingNews;
       if ('open' in now) show(now.open);
       else if ('book' in now) { book = cookbook.book = now.book; draw(); cookbook.heard(); }
+      else if ('ladle' in now) {
+        cookbook.ladle = now.ladle; draw(); cookbook.heard();
+        // While someone is at the station, nothing else pops up there, so it waits until they leave.
+        if (now.won) moments.tell({ title: 'Your recipe book is full!', rows: [{ picture: LADLE_PICTURE, name: 'Golden ladle', text: `It hangs in every pot now. ${Math.round(LADLE * 100)} more in 100 dishes come out boosted, for everyone.` }] });
+      }
       else if ('has' in now) {
         cookbook.has = true; cookbook.heard();
-        if (now.read === 'first') moments.tell({ title: 'You found a recipe book', rows: BASICS.map(id => ({ picture: picture(id, false, true), name: ITEMS[id].name })), quiet: true });
+        if (now.read === 'first') for (const id of BASICS) moments.page(id);
         if (now.read) cookbook.show();
       }
       else if ('learned' in now) { cookbook.learned = now.learned; if (now.level) cookbook.rose = now.level; draw(); cookbook.heard(); }
@@ -308,9 +313,8 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
         else app.say(`Your cooking station is a ${STATION[step - 1]!.name} now!`);
       }
       else {
-        // Everyone hears of it, whoever found it.
         shown = now.page;
-        moments.tell({ title: `Recipe page found: ${ITEMS[now.page].name}`, rows: [{ picture: picture(now.page, false, true), name: '' }], quiet: true });
+        moments.page(now.page, now.by);
       }
     },
     frame(now) {

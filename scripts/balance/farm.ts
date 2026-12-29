@@ -9,21 +9,21 @@ import { evenOut } from '../../src/rules/features/camps';
 import { densOf, HERO } from '../../src/rules/features/combat';
 import { DENS, type Den } from '../../src/rules/features/dens';
 import { IMP_KIND_IDS, type ImpKind } from '../../src/rules/features/kinds';
-import { TIER_IDS, tierOf } from '../../src/rules/features/kinds/ranks';
+import { tierOf } from '../../src/rules/features/kinds/ranks';
 import { ranksFor } from '../../src/rules/features/tier-spread';
 import { LANDS, WORLDS } from '../../src/rules/lands';
 import { World } from '../../src/rules/world';
 import { fight, GEAR, mean, quiet, random } from './camp-fight';
 
 const [, , only = ''] = process.argv, SEEDS = Number(process.env.SEEDS ?? 1), PEOPLE = [1, 4] as const;
-/** People win a rare drop from one of each tier this often, from 0 to 1: a Grunt, a Veteran, an Elite and a Champion. */
-const RARE = [0, 0.01, 0.02, 0.1];
+/** People win a rare drop from one of each tier this often, from 0 to 1. The tiers that aren't here have none. */
+const RARE: Readonly<Record<string, number>> = { veteran: 0.01, elite: 0.02, champion: 0.1 };
 /** Ways are longer than a straight line, and after a fight people look around for a moment, in seconds. */
 const AROUND = 1.25, PAUSE = 1.5, SPARE = 0.15, MINUTES = 40, FROM = 10, REACH = 160;
 const { pieces } = GEAR['level 7']!, land = LANDS[WORLDS.divided]();
 type Foe = { kind: ImpKind; rank: number };
 const known = new Map<string, { seconds: number; hurt: number }>();
-/** How long a fight takes, by who is there. Traits only change how it goes, so they don't count as another fight. */
+/** How long a fight takes, by who is there. */
 function lasts(foes: readonly Foe[], people: number) {
   const key = `${people} ${foes.map(f => f.kind + tierOf(f.rank)).sort().join(' ')}`, had = known.get(key);
   if (had) return had;
@@ -61,7 +61,7 @@ for (let seed = 1; seed <= SEEDS; seed++) {
     }
     // High tiers are too rare for one hunt to say how often they come, so this asks the homes many times.
     let seen = 0, wins = 0;
-    for (const den of used) for (let i = 0; i < 150; i++) for (const f of fill(den)) if (f.kind === kind) { seen++; wins += RARE[TIER_IDS.indexOf(tierOf(f.rank))]!; }
+    for (const den of used) for (let i = 0; i < 150; i++) for (const f of fill(den)) if (f.kind === kind) { seen++; wins += RARE[tierOf(f.rank)] ?? 0; }
     const minutes = MINUTES - FROM, rare = kills * wins / Math.max(1, seen);
     return { perMinute: kills / minutes, rare: rare / minutes, hurt: hurt / minutes, round: mean(rounds), at: start, homes: used.size };
   };
