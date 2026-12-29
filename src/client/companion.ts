@@ -46,7 +46,7 @@ const PACE = {
   /** So long after your first rain began it says something about it, in milliseconds. */
   rained: 4000,
   /** On the longer first trail: so long it stays beside you before it leads the way to what comes next, in milliseconds, unless you come this close to that yourself, in tiles. Becca asked for about 20 seconds. With words about it, it sets off at once (`leadsIn`). While you gather things and there is no place to go, it says something about that only after `mutters`. */
-  patience: 20_000, mutters: 45_000, joins: 4,
+  patience: 20_000, /** The same up to the light in the market, right after its question about the memory. Becca asked for it to be faster there. */ keen: 7000, mutters: 45_000, joins: 4,
   /** Where nobody gets there at the moment, it looks for a way again once you have gone this far, in tiles. */
   looksAgain: 8,
   /** On the way there it gets at most this far ahead of you, in tiles, so that you still see it. Then it waits right there until you are this close again. The same on an upright screen. */
@@ -444,7 +444,7 @@ export class Companion {
     const { next: { stop }, at, going } = this, far = stop ? Math.max(0, apart(stop, me) - stop.aside) : Infinity;
     this.waiting = far < (narrow ? (this.waiting ? PACE.leavesNarrow : PACE.waitsNarrow) : this.waiting ? PACE.leaves : PACE.waits);
     const { leading } = this;
-    if (stop && leading && !this.settles && (far < PACE.joins || this.idle > PACE.patience || (this.toMarket && (!this.words || this.isLast)))) this.off = true;
+    if (stop && leading && !this.settles && (far < PACE.joins || this.idle > (this.next.id === 'explore' ? PACE.keen : PACE.patience) || (this.toMarket && (!this.words || this.isLast)))) this.off = true;
     if (leading) this.waiting = false;
     const wants = leading && stop !== null && this.off && !this.telling;
     this.unseen = wants && !this.inView ? this.unseen + dt : 0;
