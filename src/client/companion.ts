@@ -22,7 +22,7 @@ import { Route } from './route';
 import { keepClear } from './keep-clear';
 import { RIGHT, UP } from './view/ruin/picture';
 import { inNewWords, wimRows, wimText } from './wim-lines';
-import { CALLS, type Call } from './wim-voice';
+import { CALLS, GREETS_AGAIN, type Call } from './wim-voice';
 
 interface Spot { x: number; z: number }
 
@@ -117,6 +117,8 @@ export class Companion {
   private goal = 0; private followed = false; private readonly pace = { x: 0, z: 0 }; private readonly clearest = new Map<number, boolean>();
   /** Its last call, how long it has waited for you in this spot, in milliseconds, and how often it has called here and in all. */
   call: Call | null = null; private lingers = 0; private called = 0; private calls = 0; private readonly spot = { x: 0, z: 0 };
+  /** It says hello as soon as it is there, when it did so last, and how often it has. */
+  private hails = false; private hailed = -Infinity; private hellos = 0;
   private heading = 0; private last = { x: 0, z: 0 };
 
   constructor(private readonly game: Game) {}
@@ -134,8 +136,10 @@ export class Companion {
   /** The same, one short sentence closely after the other. */
   gasps(words: WimSays) { this.remarks(words); this.beats = breathsOf(words.text); this.brisk = true; }
   private settling = 0;
+  /** A short hello in its own voice, once it is there, if the last one was a while ago. */
+  hello() { this.hails = performance.now() - this.hailed > GREETS_AGAIN; }
   /** You have just woken up: its first words to you, one row after the other. */
-  wakes(rows: readonly string[]) { this.remarks({ text: rows.join(' '), needs: [] }); this.beats = rows.flatMap(beatsOf); this.settling = PACE.settles; }
+  wakes(rows: readonly string[]) { this.remarks({ text: rows.join(' '), needs: [] }); this.beats = rows.flatMap(beatsOf); this.settling = PACE.settles; this.hello(); }
   /** Call while a tree of yours comes down. On the first trail it leaves you some time then to look at what you got, before it leads you to the ruins. */
   fells() { if ((this.step === 'wood' || this.step === 'tablet') && !this.told.has('new.tablet')) this.settling = Math.max(this.settling, PACE.chopped); }
   /** You have only just woken up, or cut down your first tree, so what comes next can wait. */
@@ -272,7 +276,8 @@ export class Companion {
     const fight = fightOf(game), boss = fight.boss !== null && !fight.boss.resting, hides = boss || fight.isDown || revivedFor(fight, game.you, now) < REVIVE.gone;
     if (this.clear === 0 && !hides) this.place(this.beside(me));
     this.clear = Math.max(0, Math.min(1, this.clear + (hides ? -dt * 3 : dt * 1.2)));
-    if (hides) this.words = null;
+    if (hides) { this.words = null; this.hails = false; }
+    if (this.hails && this.here) { this.hails = false; this.hailed = performance.now(); this.call = { kind: 'hello', take: this.hellos++, at: this.hailed }; }
     // While something covers the screen it stays where it is headed, so that you see it fly off afterwards.
     if (!quiet && now - this.looked > PACE.looks) { this.looked = now; this.look(); }
     if (!quiet && !hides && !this.settles) this.idle += ms;
@@ -292,8 +297,6 @@ export class Companion {
     this.at.y += (1.15 + 0.09 * Math.sin(time * 2.3) + 0.03 * Math.sin(time * 5.1 + 1) - this.at.y) * (1 - Math.exp(-dt * 7));
   }
 
-  /** Whether it waits for you somewhere on the way right now. */
-  get isWaiting() { return this.lingers > 0; }
   /** While it waits for you on the way, it calls you now and then, and wiggles. */
   private beckons(me: Spot, ms: number, stays: boolean) {
     const { at, spot } = this;
@@ -303,7 +306,7 @@ export class Companion {
     const next = CALLS[this.called];
     if (!next || this.lingers < next) return;
     this.called++;
-    this.call = { take: this.calls++, at: performance.now() };
+    this.call = { kind: 'sigh', take: this.calls++, at: performance.now() };
   }
 
   /** What comes next now. Something new gives you time again, and so does each thing that you gather while that is what it is about. */
