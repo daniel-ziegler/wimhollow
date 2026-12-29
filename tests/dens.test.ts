@@ -3,12 +3,14 @@ import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { FEATURES } from '../src/rules/features';
-import { densOf, spawnFoe } from '../src/rules/features/combat';
+import { densOf, harm, impsIn, spawnFoe } from '../src/rules/features/combat';
 import { DENS } from '../src/rules/features/dens';
 import { toGrove } from '../src/rules/features/grove';
 import { gardenAt, gardensIn } from '../src/rules/features/imps';
+import { STRONGHOLD } from '../src/rules/features/hunts';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { LANDS, WORLDS } from '../src/rules/lands';
+import type { Player } from '../src/rules/world';
 import { World } from '../src/rules/world';
 
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -62,3 +64,20 @@ it('nobody grows beside what people built', () => {
   expect(home.used).toBe(false);
   expect(spawnFoe(w.adventure, 'imp', home.x + 2, home.z)).not.toBe(null);
 });
+
+it('a stronghold gives its prize once, to everyone who helped with any of it, and its leader comes only once', () => {
+  let now = 1e12, n = 5;
+  const keep = () => {}, made = new World(LANDS[WORLDS.divided]()), adventure = new Adventure(made, NEW_ADVENTURE, { now: () => now, random: () => (n = (n * 16807) % 2147483647) / 2147483647, cleared: keep, tell: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, true, true);
+  adventure.remember('guide:step', 99); adventure.remember('seamantis:back', 1); adventure.remember('bellwether:back', 1);
+  const dens = densOf(adventure).finish(), home = dens.bigOnes()[0]!, many = dens.strong(home)!.length, [ada, ben, cat] = ['Ada', 'Ben', 'Cat'].map(name => { const p = made.join(name, 0); adventure.joined(p); return p; }) as [Player, Player, Player];
+  const go = (away: number) => { for (const p of [ada, ben, cat]) adventure.moveTo(p, home.x + away, home.z); }, run = (ms: number) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; FEATURES.combat.step!(adventure); } }, here = () => [...impsIn(adventure).values()].filter(i => i.troupe.band === home && i.state !== 'dead'), ranks = () => here().map(i => i.rank).sort((a, b) => a - b);
+  const beat = (by: Player, some: number) => { for (const imp of here().slice(0, some)) for (let i = 0; i < 500 && imp.state !== 'dead'; i++) harm(adventure, by, imp, 500); }, prizes = () => [ada, ben, cat].map(p => adventure.bag(p).violet_silk ?? 0);
+  go(20); run(1000); expect(here()).toHaveLength(many);
+  const best = ranks().at(-1)!;
+  // Ben beats the leader and one more, all leave, and what is left has no other leader.
+  beat(ben, 2); expect(prizes()).toEqual([0, 0, 0]);
+  go(200); run(30_000); go(20); run(1000); expect(here()).toHaveLength(many - 2); expect(ranks().at(-1)).toBeLessThan(best);
+  beat(ada, many); expect(prizes()).toEqual([1, 1, 0]);
+  go(200); run(STRONGHOLD.back); go(20); run(1000); expect(here()).toHaveLength(many);
+  beat(cat, many); expect(prizes()).toEqual([1, 1, 1]);
+}, 60_000);

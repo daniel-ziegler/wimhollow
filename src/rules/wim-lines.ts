@@ -32,7 +32,6 @@ export const WIM_LINES = {
   'open.intro': { part: OPENS, when: 'In the dark, before you pick your look', in: INTRO, rows: true, text: 'Oh! You wake?\nIt’s been so so quiet.\nI counted the days… but I can’t count so big.\nI used to know lots of things. They floated off.\nBut now you awake!\nYou a friend?\nLet me have closer look.' },
   'wake.intro': { part: OPENS, when: 'After you pick your look, as you wake up. He speaks of the first puzzle about 17 seconds after the last row', in: ALL, rows: true, text: 'Look like friend to me!' },
 
-  'go.follow': go('On the way, now and then while he waits for you to follow, and when you talk to him there', 'Over here!', 'This way, this way.', 'Come, come.', 'Just up here.', 'Psst. This way.'),
   'go.puzzle': go('A puzzle', 'A game, how fun.', 'Hmm, how is this solved?', 'Puzzle, puzzle.'),
   'go.put': go('The spot for something that you carry: a workbench, a planter or a chest', 'Put it here! Here, here.', 'Plonk.'),
   'go.sticks': go('Beside you, while you need sticks or stones for the next thing', 'Sticks and stones! More, more, more.', 'Pick, pick, pick.', 'Ooh, a stick. More?'),
@@ -125,6 +124,11 @@ export const WIM_LINES = {
   'market.door': { part: FREE, when: 'You come close to the moon door in the cliff, and it is still shut', in: GEAR, text: 'Here! It’s a door. It’s missing its moon.' },
   'light.found': { part: FREE, when: 'You took the light in the temple of the ruined market', in: GEAR, text: 'Ooh, it’s warm! That mist up north is awfully cold. I bet it won’t like this.' },
   'market.ruins': { part: FREE, when: 'You come out of the way through the cliffs and see the market', in: GEAR, text: 'Oh… Oh no. This is not how I remember it.' },
+
+  'memory.street': { part: FREE, when: 'You come up to him in front of the round temple. In Wim’s memory of the market, over the picture of a busy street. The second row comes a little after the first', in: GEAR, rows: true, text: 'Streets was never quiet.\nAlways smelled of bread.' },
+  'memory.fest': { part: FREE, when: 'In Wim’s memory of the market, over the picture of the moon fest. The second row comes a little after the first', in: GEAR, rows: true, text: 'When moon got big, danced.\nNobody want to go home.' },
+  'memory.night': { part: FREE, when: 'In Wim’s memory of the market, over the picture of a family at their door. The second row comes a little after the first', in: GEAR, rows: true, text: 'Then lamps on. Sleepy time.\n“Night night! See you tomorrow!”' },
+  'memory.town': { part: FREE, when: 'In Wim’s memory of the market, over the picture of the whole town, the last one. The second row comes a little after the first', in: GEAR, rows: true, text: 'So big, so bright.\nWhat happened...' },
 
   'mend.lead': { part: FREE, when: 'You beat the Tollstorm, just before the goal about going back to the market comes up. He says it once', in: GEAR, text: 'Ooh. I feel fizzy. Can we go back to the market? Now now?' },
   'mend.way': { part: FREE, when: 'You come back to the ruined market with him after the Tollstorm. One row after the other', in: GEAR, rows: true, text: 'Here, here! Home place!\nCome to the middle. Quick, quick!' },

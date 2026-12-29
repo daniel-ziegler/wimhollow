@@ -7,7 +7,7 @@ import { givesFor, isRecipeId, itemInfo, listItems, RECIPES, type Items, type Re
 import type { Land } from '../land';
 import { tileAt } from '../map';
 import { spotFor, type Spot } from '../spots';
-import { thingInfo } from '../things';
+import { farToUse, thingInfo } from '../things';
 import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
 import { hasPlaced, justMade } from './bag';
@@ -106,7 +106,7 @@ function firstBench(adventure: Adventure, player: Player) {
 export const byHand = (gear: boolean, recipe: RecipeId) => gear && recipe === 'workbench';
 
 const atWorkbench = (adventure: Adventure, player: Player) =>
-  adventure.thingsOf('workbench').some(t => Math.hypot(t.x - player.x, t.z - player.z) <= USE_REACH + USE_SLACK);
+  adventure.thingsOf('workbench').some(t => farToUse(t, player) <= USE_REACH + USE_SLACK);
 
 function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: number): boolean {
   if (!adventure.hasLearned(player, recipe)) return false;

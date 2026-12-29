@@ -26,7 +26,7 @@ import type { Shape } from './line';
 import { hands } from '../hands';
 
 export type Side = 'foe' | 'friend' | 'folk' | 'item';
-export interface Told { name: string; /** One or two words beside the name, or nothing. */ what: string; text: string; /** From 0 to 1. */ health: number | null; /** Its own picture, or null for a portrait. */ item: ItemId | null; /** What it holds or drops. */ has: ItemId | null }
+export interface Told { name: string; /** One or two words beside the name, or nothing. */ what: string; text: string; /** From 0 to 1. */ health: number | null; /** Its own picture, or null for a portrait. */ item: ItemId | null; /** What it holds or drops. */ has: ItemId | null; /** Of an enemy: its step on the ladder, which the card shows as stars. */ rank?: number }
 export interface Target {
   key: string; side: Side; id: number; x: number; z: number;
   /** In tiles: how high it stands, how far it reaches to each side, and how high its lowest point floats. */
@@ -61,6 +61,7 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
   canoe: { tall: 0.5, wide: 0.8, text: 'Made for the river.' },
   rain_chain: { tall: 2.4, wide: 1, text: 'It sings softly when it rains.' },
   planter: { tall: 0.6, wide: 0.45, text: 'For growing things.' },
+  waystone: { tall: 1.7, wide: 0.6, text: 'If you fall nearby, you wake up here.' },
   shrine: { tall: 1.6, wide: 0.6, text: 'You level up here.' }, wild_dewberry: { tall: 1, wide: 0.5, text: 'Sweet and full of dew.', what: 'Plant' }, wild_bellsquash: { tall: 1.45, wide: 0.45, text: 'A fat squash.', what: 'Plant' },
   wild_moonmorel: { tall: 1.25, wide: 0.4, text: 'Mushrooms that shine at night.', what: 'Plant' }, wild_cloudberry: { tall: 1.25, wide: 0.45, text: 'Berries as soft as clouds.', what: 'Plant' },
   wild_starberry: { tall: 0.45, wide: 0.5, text: 'Sweet, with stars for seeds.', what: 'Plant' },
@@ -100,7 +101,7 @@ export class Around {
       const f = FIGURES[imp.kind];
       out.push({ key: `foe ${imp.id}`, side: 'foe', id: imp.id, x: imp.x, z: imp.z, tall: ((f.tallNow?.(imp) ?? f.tall) - 0.2) * (kindOf(imp).power?.size ?? 1), wide: Math.max(0.36, f.wide * (kindOf(imp).power?.size ?? 1)), low: 0, shape: figured(combat?.figureOf(imp.id)), tell: () => {
         const after = imp.state === 'idle' ? undefined : imp.after === game.you ? 'you' : game.people.get(imp.after)?.name;
-        return { name: upper(kindOf(imp).one), what: after ? `After ${after}` : 'Enemy', text: ((REMADE.on && NEW_FOES[imp.kind]) || FOES[imp.kind]), health: imp.hp / fullHealth(kindOf(imp), imp, !!imp.gear), item: null, has: imp.kind === 'imp' ? 'thistle_tuft' : (imp.gear && DROPS[imp.kind]) || null };
+        return { name: upper(kindOf(imp).one), what: after ? `After ${after}` : 'Enemy', text: ((REMADE.on && NEW_FOES[imp.kind]) || FOES[imp.kind]), health: imp.hp / fullHealth(kindOf(imp), imp, !!imp.gear), item: null, has: imp.kind === 'imp' ? 'thistle_tuft' : (imp.gear && DROPS[imp.kind]) || null, rank: imp.rank };
       } });
     }
     const { boss } = fight, toad = boss && links.sceneOf(boss.name === 'wartlock' ? 'toad' : 'bosses');

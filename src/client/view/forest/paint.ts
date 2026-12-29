@@ -217,7 +217,14 @@ ${OPEN_SEA}${MOUTH}
         return c; }
 ${SAND}
       void main() {
-        vec2 p = vAt.xz; float edge = coast(p); if (edge < 0.) discard; vec4 g = ground(p); float shore = g.a*8. - 4., s = sunny(p, g.r); vec3 k = lightOn(vAt); float mist = mistOn(vAt), glow = lively(p);
+        vec2 p = vAt.xz; float edge = coast(p);
+#ifdef RIVER
+        // It lies a hair above the ground, so it is seen a hair further in. It goes on that much, or single points of the calm water below it show in a row where the sea begins.
+        if (edge < -.02) discard;
+#else
+        if (edge < 0.) discard;
+#endif
+        vec4 g = ground(p); float shore = g.a*8. - 4., s = sunny(p, g.r); vec3 k = lightOn(vAt); float mist = mistOn(vAt), glow = lively(p);
 #ifdef RIVER
         if (shore >= 0. || abs(vFlow.y) > 4.4) discard;
 #endif

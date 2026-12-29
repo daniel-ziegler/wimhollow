@@ -19,6 +19,8 @@ import { onPictureBack } from '../lost';
 import { MapPicture } from './map-picture';
 import { drawIcon } from './map-icons';
 import { placesOn, type MapPlace } from './map-places';
+import { isWaystoneId } from '../../../rules/waystones';
+import { TRAVEL } from '../../waystones';
 import { squaresOf, WHOLE } from './map-whole';
 import './map.css';
 import { sizeOf } from '../size';
@@ -134,8 +136,8 @@ export const map: StartScreen = app => {
     opener.setAttribute('aria-label', big ? 'Make the map small' : 'Make the map big');
     opener.setAttribute('aria-expanded', String(big));
   }
-  // A tap on an icon only says what it is.
-  box.addEventListener('click', e => { if (dragged) return; if (!big || !(e.target as Element).closest('#map-names i')) grow(!big); opener.blur(); });
+  // A tap on an icon only says what it is, except on a waystone that you have bought, which takes you there.
+  box.addEventListener('click', e => { if (dragged) return; const to = (e.target as Element).closest<HTMLElement>('#map-names i')?.dataset.go; if (big && isWaystoneId(to)) { grow(false); TRAVEL.to(to); return; } if (!big || !(e.target as Element).closest('#map-names i')) grow(!big); opener.blur(); });
   grow(false);
 
   /** Zooms towards a spot on the map, from its middle. Without one, towards you. */
@@ -212,6 +214,7 @@ export const map: StartScreen = app => {
       const tip = `place: ${place.name} ${place.line ?? ''}`;
       if (!MORE_TIPS.has(tip)) MORE_TIPS.set(tip, () => `<div class="tip-text"><h2>${place.name}</h2>${place.line ? `<p>${place.line}</p>` : ''}</div>`);
       if (spot.dataset.tip !== tip) spot.dataset.tip = tip;
+      if (spot.dataset.go !== place.go) { if (place.go) spot.dataset.go = place.go; else delete spot.dataset.go; }
       if (spot.style.transform !== at) spot.style.transform = at;
       if (spot.style.width !== `${wide}px`) spot.style.width = spot.style.height = `${wide}px`;
     });
@@ -231,6 +234,19 @@ export const map: StartScreen = app => {
     const to = middleAt ?? { x: a * RIGHT.x + b * DOWN.x, z: a * RIGHT.z + b * DOWN.z }, x = wide / 2 / fits - wide / 2 / scale, y = high / 2 / fits - high / 2 / scale;
     const c = Math.max(a - x, Math.min(a + x, to.x * RIGHT.x + to.z * RIGHT.z)), d = Math.max(b - y, Math.min(b + y, to.x * DOWN.x + to.z * DOWN.z));
     return { x: c * RIGHT.x + d * DOWN.x, z: c * RIGHT.z + d * DOWN.z, scale };
+  }
+
+  /** Sparks of Wim that rise and circle around the place it leads you to, over a soft light. now: in seconds. */
+  function sparkle(now: number) {
+    const light = pen.createRadialGradient(0, 0, 2, 0, 0, 17), ring = now * 1000 % NEXT.rings / NEXT.rings;
+    light.addColorStop(0, '#c9efffd0'); light.addColorStop(0.5, `${NEXT.blue}70`); light.addColorStop(1, `${NEXT.blue}00`);
+    pen.fillStyle = light; pen.beginPath(); pen.arc(0, 0, 17, 0, 7); pen.fill();
+    pen.beginPath(); pen.arc(0, 0, 6 + ring * 11, 0, 7); pen.globalAlpha = 1 - ring; pen.strokeStyle = '#e4f6ff'; pen.lineWidth = 2; pen.stroke(); pen.globalAlpha = 1;
+    for (let i = 0; i < 7; i++) {
+      const f = (now * 0.45 + i * 0.37) % 1, turn = i * 2.4 + now * 0.9, far = 11 - 5 * f, x = Math.cos(turn) * far, y = Math.sin(turn) * far * 0.7 + 5 - 13 * f, r = (1.6 + (i % 3) * 0.6) * Math.sin(Math.PI * Math.min(1, 0.15 + f * 0.85));
+      pen.beginPath(); pen.arc(x, y, r + 1, 0, 7); pen.fillStyle = '#2f86d8c0'; pen.fill();
+      pen.beginPath(); pen.arc(x, y, r, 0, 7); pen.fillStyle = i % 2 ? NEXT.blue : '#ffffff'; pen.fill();
+    }
   }
 
   const size = sizeOf(canvas, () => draw());
@@ -274,7 +290,7 @@ export const map: StartScreen = app => {
       const p = inside(spot(place), place.boss ? 14 : 11);
       // The small map shows only what is in its range, bosses too, and where you should go now. The big one shows them all until you zoom in.
       if (p.out && (!big || bigZoom > 1) && !place.wanted) continue;
-      const wide = 24 * (place.boss ? 1.1 : 0.85) * (big ? 1.15 : 0.9) * small * less;
+      const wide = 24 * (place.boss || place.go ? 1.1 : 0.85) * (big ? 1.15 : 0.9) * small * less;
       if (shown.some(o => Math.hypot(o.x - p.x, o.y - p.y) < (o.wide + wide) * (WHOLE && big ? 0.34 : 0.42))) continue;
       shown.push({ place, x: p.x, y: p.y, wide });
     }
@@ -282,8 +298,8 @@ export const map: StartScreen = app => {
     for (const { place, wide, ...p } of [...shown].reverse()) sign(p, wide / 24 / small, 0, () => drawIcon(pen, place.icon, place.faded));
     // Also where nobody has been yet, because it is where you are sent.
     const wim = companionOf(game), next = whereNext(game);
-    // While Wim leads you, it is the sign for where to go.
-    if (next && !(wim.here && wim.leading)) {
+    // While Wim leads you, it is the sign for where to go. After the first trail there may be a closer goal beside the story.
+    if (next && !(wim.here && wim.leading && (!wim.free || wim.toMarket))) {
       const p = inside(spot(next), 9), along = calm.matches ? 0.4 : performance.now() % NEXT.rings / NEXT.rings;
       sign(p, big ? 1.15 : 1, 0, () => {
         pen.beginPath(); pen.arc(0, 0, (next.sign ? 8 : 5) + along * 7, 0, 7); pen.globalAlpha = 1 - along; pen.strokeStyle = NEXT.blue; pen.lineWidth = 2.4; pen.stroke(); pen.globalAlpha = 1;
@@ -292,6 +308,12 @@ export const map: StartScreen = app => {
         pen.beginPath(); pen.arc(0, 0, 2.1, 0, 7); pen.fillStyle = '#ffffff'; pen.fill();
       });
       shown.push({ place: { ...next, icon: 'shrine', name: next.sign?.name ?? 'Your next goal' }, x: p.x, y: p.y, wide: 20 * small });
+    }
+    const goal = wim.here ? wim.leadsTo : null;
+    if (goal) {
+      const p = inside(spot(goal), 13), now = calm.matches ? 0 : performance.now() / 1000;
+      sign(p, big ? 1.5 : 1, 0, () => sparkle(now));
+      shown.push({ place: { ...goal, icon: 'shrine', name: 'Wim is leading you here' }, x: p.x, y: p.y, wide: 30 * small });
     }
     if (wim.here) {
       const p = inside(spot(wim.at), 9), along = calm.matches || !wim.leading ? 0 : performance.now() % NEXT.rings / NEXT.rings;

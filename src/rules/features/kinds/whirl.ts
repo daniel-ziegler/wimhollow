@@ -82,7 +82,7 @@ export const WHIRLIGILL: Kind = {
 const TAU = Math.PI * 2, wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI, clamp = (v: number, most: number) => Math.max(-most, Math.min(most, v));
 
 /** It goes on spinning, but this way for a moment. */
-function hopBack({ memory }: Imp, way: number, { speed, time }: { speed: number; time: number }, wall = false) {
+export function hopBack({ memory }: Imp, way: number, { speed, time }: { speed: number; time: number }, wall = false) {
   memory.back = memory.clock! + time; memory.backFor = time; memory.backWay = way; memory.backSpeed = speed;
   // Off a wall it goes on around it, and otherwise straight at whoever it is after.
   memory.wall = wall ? 1 : 0;
@@ -103,7 +103,9 @@ function bounce(imp: Imp, { adventure: { land } }: KindStep, speed: number): boo
 }
 
 /** What its new version changes: what it does to people, and to an enemy that it is batted into. */
-export interface Top { damage: number; batted: number; /** Batted away, it is dizzy only if it hit an enemy, a tree or a wall. Otherwise it winds up again at once. 0: it is always dizzy. */ rallies?: number }
+export interface Top { damage: number; batted: number; /** Batted away, it is dizzy only if it hit an enemy, a tree or a wall. Otherwise it winds up again at once. 0: it is always dizzy. */ rallies?: number; /** How many tiles it flies when batted, and for how long. Without it, as WHIRL.fly says. */ flies?: number; flight?: number }
+/** While it flies it gets slower, down to this share of its speed. */
+const ENDS = 0.35;
 export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): boolean {
   const { adventure, t, who } = step, { now, gear } = adventure, { memory } = imp, walk = gear ? WHIRL_WITH_GEAR.walk : WHIRLIGILL.speed;
   /** At full speed at once, the way it is going. */
@@ -156,9 +158,9 @@ export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): b
       return true;
     }
     case 'slash': {
-      const left = 1 - t / WHIRL.fly.time, { near, push } = WHIRL.fly;
-      if (bounce(imp, step, WHIRL.fly.speed)) memory.crashed = 1;
-      fly(WHIRL.fly.speed * (0.35 + 0.65 * left));
+      const { near, push } = WHIRL.fly, time = own.flight ?? WHIRL.fly.time, left = 1 - t / time, speed = own.flies ? (memory.flies ?? own.flies) * 2000 / (time * (1 + ENDS)) : WHIRL.fly.speed;
+      if (bounce(imp, step, speed)) memory.crashed = 1;
+      fly(speed * (ENDS + (1 - ENDS) * left));
       for (const other of step.others) if (other.state !== 'dead' && other.state !== 'sprout' && other.id !== memory.met && step.far(other) < near + step.wide(other)) {
         const angle = Math.atan2(other.x - imp.x, other.z - imp.z);
         memory.met = other.id; memory.crashed = 1;

@@ -1,6 +1,7 @@
 // The hand that draws the fence. Come close and the view moves in, unless you are in a fight. Then drag the red flag. In the last garden's clearing you can drag it before that too. There is no text.
 import { TRY } from '../../address';
-import { drawsFrom, nearEnough, toBoard, toLand, type Garden } from '../../../rules/features/puzzle-board';
+import { allFences, drawsFrom, holds, nearEnough, toBoard, toLand, type Garden } from '../../../rules/features/puzzle-board';
+import { CLUES } from '../../../rules/features/crow';
 import { fightOf } from '../../fight';
 import { FENCINGS, meetsAfter, type Fencing, type Spot } from '../../fencing';
 import { isAncient } from '../../view/features/ancient';
@@ -14,6 +15,12 @@ import './puzzle.css';
 import type { StartScreen } from './screen';
 
 const SEND_MS = 120;
+/** The first corner on the way that solves a garden, for the hand that shows how to drag. */
+const steps = new Map<string, number | undefined>();
+function firstStep({ id, board }: Garden) {
+  if (!steps.has(id)) { let way = CLUES[id]?.answer; if (!way && board.beds.length < 8) for (const fence of allFences(board)) if (holds(board, fence)) { way = fence; break; } steps.set(id, way?.[1]); }
+  return steps.get(id);
+}
 /** How long the view stays once it's solved. The small ones let go soon enough to see the flag hop on to the next garden, and the last one once you saw its chest open: then the recipe's card comes. */
 const lingerMs = (garden: Garden) => (garden.chest ? 650 : 1900);
 /** The garden, with the chest that stands on its right. */
@@ -162,7 +169,9 @@ export const puzzle: StartScreen = app => {
       const look = grove?.filming && view ? view : closer?.view ?? view;
       looking = look !== null;
       app.look(look);
-      for (const { fencing } of all) fencing.tick(now);
+      // Whoever has solved one knows how to drag, also after loading the page again.
+      const news = !all.some(one => one.fencing.solved);
+      for (const { fencing, garden } of all) { fencing.tick(now); fencing.show(now, news && closer?.fencing === fencing && fencing === here ? firstStep(garden) : undefined); }
       if (here && finger !== null && here.fence.join() !== sent && now - sentAt > SEND_MS) send(here, false);
     },
   };

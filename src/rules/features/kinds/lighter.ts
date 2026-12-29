@@ -1,11 +1,12 @@
 // New versions that are only touched up, because people like these four as they are: the thistle imp, the Totterstack, the Whirligill and the Bellstilt.
 // Each keeps its look, its name and its attacks, and gets one more thing that people can use against it.
 import { BELLSTILT_KIND, stilted } from './bellstilt';
+import type { Imp } from '../imps';
 import { IMP } from './imp';
 import { inFan, isHeavy, QUICK, type Kind } from './kind';
 import { moreOf } from './more';
 import { TOTTER } from './totter';
-import { spinner, WHIRLIGILL } from './whirl';
+import { hopBack, spinner, WHIRL, WHIRLIGILL } from './whirl';
 
 /** Everything. A kind that has this hears of every blow, also of one by a weapon with an element, which otherwise neither pushes nor stops an enemy. */
 export const feelsAll: Kind['takes'] = (_imp, _angle, { damage }) => damage;
@@ -57,12 +58,25 @@ export const NEW_IMP: Kind = Object.defineProperties({
 /** Where a slash hits, for the drawing too. size: how big this one is and how much further it reaches, see ranks.ts. */
 export const cutOf = (size: number) => ({ far: IMPS.far * size, arc: IMPS.arc });
 
-/** The Whirligill: a heavy blow while it spins bats it away, and it bowls over the enemies it meets. That, a tree or a wall makes it dizzy. Batted into nothing, it comes right back. */
-export const TOPS = { hp: 18, damage: 12, batted: 20, rallies: 1 };
+/** The Whirligill: a heavy blow while it spins bats it away, and it bowls over the enemies it meets. That, a tree or a wall makes it dizzy. Batted into nothing, it comes right back.
+ * flies: how many tiles a heavy blow sends it, in `flight`. Any other hit while it spins makes it hop back, `most` tiles just before it reaches somebody and `least` when it is still further away or was hit a moment ago. */
+export const TOPS = { hp: 18, damage: 12, batted: 20, rallies: 1, flies: 3.4, flight: 500, least: 1, most: 2.2 };
+/** How well timed a hit on it is, from 0 to 1: it is best when it has almost reached somebody. Where people see it, which is a little late. */
+const timed = ({ memory }: Imp) => Math.max(0, Math.min(1, 1 - ((memory.gap ?? Infinity) - WHIRL.touch) / 1.2));
+const HOP = 400;
 export const NEW_WHIRL: Kind = Object.defineProperties({
   ...WHIRLIGILL, takes: feelsAll, think: spinner(TOPS),
   struck: (imp, angle, was, hit, gear, full) => {
+    const { memory } = imp;
+    if (was === 'rush' && gear && !isHeavy(hit)) {
+      // Every hit throws it back, also those of a quick combo. How far depends a little on the moment.
+      const again = memory.clock! < (memory.back ?? 0), far = again ? TOPS.least : TOPS.least + (TOPS.most - TOPS.least) * timed(imp);
+      memory.struck = memory.clock!;
+      hopBack(imp, angle, { speed: 2000 * far / HOP, time: HOP });
+      return true;
+    }
     if (was !== 'rush' || !isHeavy(hit)) return WHIRLIGILL.struck!(imp, angle, was, hit, gear, full);
+    memory.flies = TOPS.flies * (0.75 + 0.25 * timed(imp));
     imp.dir = angle; imp.memory.met = 0; imp.memory.sore = 0; imp.memory.crashed = 0;
     return 'slash';
   },

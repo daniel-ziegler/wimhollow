@@ -9,7 +9,7 @@ import { bare } from '../discs';
 import { groundAt } from '../mountain/ground';
 import { clamp } from '../../../rules/numbers';
 import type { Game } from '../../game';
-import { CRYSTAL, doorSlab, inside, outside, whirl } from './cave-shapes';
+import { CRYSTAL, doorSlab, inside, outside, SLOT, whirl } from './cave-shapes';
 import { clods, flying, spark } from './ancient';
 import { LAMPLIGHT, type Lamp } from '../sky';
 import type { FeatureView, Near, Scene } from './scene';
@@ -164,7 +164,7 @@ function one(game: Game, at: Old) {
       out.position.set(Math.sin(now / 23) * (rises ? 0.03 : 0), -DEEP * (1 - up * up * (3 - 2 * up)), 0); out.rotation.z = rises ? Math.sin(up * Math.PI) * 0.03 * Math.sin(now / 260) : 0;
       out.visible = !isIn && up > 0;
       earth.forEach((batch, k) => batch.place(comes === null && goes === null ? [] : flying(70, k, goes === null ? ms : now - goes, goes === null ? COMES : GOES, 0, -0.6, a => 1 / Math.hypot(Math.sin(a) / 3.3, Math.cos(a) / 2.8))));
-      slab.position.set(Math.sin(now / 21) * shakes, -2.4 * t * t * (2 - t), 1.75);
+      slab.position.set(Math.sin(now / 21) * shakes, -2.4 * t * t * (2 - t), SLOT);
       nudge.x = Math.sin(now / 21) * shakes; nudge.z = Math.sin(now / 17) * shakes;
       const shines = isIn && moving ? moving.frame(now, elapsed, whirls === null ? Infinity : now - whirls) : 0;
       if (isIn) lamps.push({ x: at.x, y: group.position.y + CRYSTAL.y, z: at.z, wide: 6 + 3 * shines, color: LAMPLIGHT.mint });

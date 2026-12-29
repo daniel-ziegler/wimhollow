@@ -7,7 +7,7 @@ import type { Player } from '../../world';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, type Foe } from '../combat';
 import { BOSS_IDS, grudgesOf, type Mind } from '../grudges';
 import { isChatting } from '../chatting';
-import { findPage } from '../cooking';
+import { bossPage } from '../cooking';
 import { gainXp } from '../levels';
 import { ONLY_NEAR, onlyOf } from '../one-attack';
 import { ITEMS, type Items, type ItemId, type RecipeId } from '../../items';
@@ -27,8 +27,8 @@ const ITEMS_ONLY = 'items';
 export const missedNote = (kind: BossKind, key: string) => `boss:missed:${kind}:${key}`;
 /** In seconds, tiles and health. */
 export const BOSS = {
-  /** Each further person near adds 110% of its health, so that four people need about as long as someone alone (npm run balance). With 80% they needed a fifth less. It shrinks again once they have been away for `gone`. Its attacks stay the same for any number. */
-  group: { more: 1.1, gone: 30 },
+  /** Each further person near adds 80% of its health. That is less than one more person does, so friends always make it faster, as Tobias wants. It shrinks again once they have been away for `gone`. Its attacks stay the same for any number. */
+  group: { more: 0.8, gone: 30 },
   armor: 1, stunnedArmor: -1,
   /** Its stagger bar for each person. After `waits` without a blow it goes down, a full one in `lasts`. When it is full, the boss is stunned. */
   stagger: 90, calms: { waits: 5, lasts: 8 }, stunned: 3,
@@ -300,7 +300,7 @@ export abstract class Boss {
     if (!stunned) this.stagger = Math.min(full, this.stagger + stagger);
     this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by, big: stunned, blocked: stopped * 2 >= damage, far: thrown, did: round(damage - stopped), ...(thrown && !stagger && { extra: true }) });
     if (this.health === 0) {
-      this.call(true); this.ends(); this.begin('beaten'); findPage(this.adventure, this.kind);
+      this.call(true); this.ends(); this.begin('beaten'); bossPage(this.adventure, this.kind);
       this.adventure.remember(backAt(this.kind), this.adventure.now + BOSS.home.returns * 60_000);
       this.tell({ t: 'beaten', x: round(this.x), z: round(this.z) });
       for (const p of this.adventure.players.values()) if (this.counts(p) && (this.hitBy.has(p.id) || far(p, this) < BOSS.shares)) { this.owed.add(p); gainXp(this.adventure, p, BOSS.xp, 'fight'); }

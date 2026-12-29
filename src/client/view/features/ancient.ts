@@ -100,20 +100,39 @@ export function* discSlowly(garden: Garden): Generator<void, { solid: Shape; glo
 }
 /** All of it at once. */
 export const disc = (garden: Garden) => finished(discSlowly(garden));
-/** The flag at the goal: a tall staff of bronze and a cloth with the old people's spiral on it. The cloth hangs away from the puzzle, so that it hides nothing. */
-export function goalFlag() {
-  const wide = 0.86, tall = 0.56, top = 1.56, many = 14, wave = (x: number) => Math.sin(x * 7.5) * 0.055 * Math.min(1, x * 3);
+/** How a goal's flag is made: which side its cloth flies to on the screen, and how much taller its staff is than usual. */
+export interface FlagWay { readonly side: -1 | 1; readonly taller: number }
+const CLOTH_WIDE = 0.86, CLOTH_TALL = 0.56, STAFF = 1.56;
+/** The way for a goal's flag that hides no seed, mouse, hog, tunnel or corner behind it. People see the board from 40 degrees above, and the flag always faces them. */
+export function flagWayOf({ board, wide, deep }: Garden): FlagWay {
+  const steep = Math.sin(40 * Math.PI / 180), flat = Math.cos(40 * Math.PI / 180), sways = 0.07;
+  const onScreen = ([x, y]: readonly [number, number]) => [x / 1000 * wide, -y / 1000 * deep * steep] as const, [endX, endY] = onScreen(board.at[board.end]!);
+  /** How far each thing reaches to both sides, down along the ground, and up. A seed counts most. */
+  const thing = (at: readonly [number, number], r: number, tall: number, counts: number) => { const [x, y] = onScreen(at); return { x, y, r, low: y - r * steep, high: y + tall * flat, counts }; }, inBed = (tall: number, counts: number) => (bed: number) => thing(board.beds[bed]!.middle, 0.27, tall, counts);
+  const things = [...board.seeds.map(inBed(0.42, 9)), ...board.mice.map(inBed(0.65, 6)), ...(board.hogs ?? []).map(inBed(0.65, 6)), ...(board.tunnel ?? []).map(inBed(0.3, 6)), ...board.at.map(at => thing(at, 0.08, 0.12, 2))].filter(t => t.y > endY);
+  const hides = ({ side, taller }: FlagWay) => {
+    const top = endY + (STAFF + taller - 0.06) * flat + sways, foot = endY + (STAFF + taller - 0.06 - CLOTH_TALL) * flat - sways, left = Math.min(endX, endX + side * CLOTH_WIDE), right = Math.max(endX, endX + side * CLOTH_WIDE);
+    return things.reduce((sum, t) => sum + t.counts * Math.max(0, Math.min(right, t.x + t.r) - Math.max(left, t.x - t.r)) * Math.max(0, Math.min(top, t.high) - Math.max(foot, t.low)) / (2 * t.r * (t.high - t.low)), 0);
+  };
+  // The usual flag, unless another hides less.
+  let best: FlagWay = { side: -1, taller: 0 }, least = hides(best);
+  for (const taller of [0, 0.2, 0.4, 0.6]) for (const side of [-1, 1] as const) { const way = { side, taller }, now = hides(way); if (now < least - 0.02) { best = way; least = now; } }
+  return best;
+}
+/** The flag at the goal: a tall staff of bronze and a cloth with the old people's spiral on it. The cloth flies to the side where it hides nothing, see flagWayOf(). */
+export function goalFlag({ side, taller }: FlagWay) {
+  const wide = CLOTH_WIDE, tall = CLOTH_TALL, top = STAFF + taller, many = 14, wave = (x: number) => Math.sin(x * 7.5) * 0.055 * Math.min(1, x * 3);
   // Cut into strips, so that it can wave.
   const strips = Array.from({ length: many }, (_, i) => { const a = i / many * wide, b = (i + 1) / many * wide, edge = (x: number) => 0.05 * x / wide, notch = (x: number) => Math.max(0, x - (wide - 0.2)) / 0.2 * (tall / 2 - 0.05); return { a, b, edge, notch }; });
   const at: number[] = [], quad = (p: Three, q: Three, r: Three, s: Three) => at.push(...p, ...q, ...r, ...p, ...r, ...s), y = top - 0.06;
-  for (const { a, b, edge, notch } of strips) for (const side of [1, -1]) {
-    const z = 0.014 * side, on = (x: number, up: number): Three => [-x, up, wave(x) + z], face = (p: Three, q: Three, r: Three, s: Three) => (side > 0 ? quad(p, q, r, s) : quad(s, r, q, p));
+  for (const { a, b, edge, notch } of strips) for (const front of [1, -1]) {
+    const z = 0.014 * front, on = (x: number, up: number): Three => [x * side, up, wave(x) + z], face = (p: Three, q: Three, r: Three, s: Three) => (front * side < 0 ? quad(p, q, r, s) : quad(s, r, q, p));
     if (notch(b) < 0.001) face(on(a, y - edge(a)), on(b, y - edge(b)), on(b, y - tall + edge(b)), on(a, y - tall + edge(a)));
     else { face(on(a, y - edge(a)), on(b, y - edge(b)), on(b, y - tall / 2 + notch(b)), on(a, y - tall / 2 + notch(a))); face(on(a, y - tall / 2 - notch(a)), on(b, y - tall / 2 - notch(b)), on(b, y - tall + edge(b)), on(a, y - tall + edge(a))); }
   }
   const flat = new THREE.BufferGeometry(); flat.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); flat.computeVertexNormals();
   const solid = [soft(turned([[0, 0.02], [0.13, 0.02], [0.12, 0.08], [0.055, 0.12], [0.038, 0.2], [0.034, top - 0.02], [0.07, top], [0.06, top + 0.05], [0, top + 0.05]], 16, 14), BRONZE), soft(flat, CLOTH)];
-  const on = (x: number, up: number) => V(x - 0.33, y - tall / 2 + up, wave(0.33 - x) + 0.03);
+  const on = (x: number, up: number) => V(x + side * 0.33, y - tall / 2 + up, wave(0.33 + x * side) + 0.03);
   const glow = [line(Array.from({ length: 18 }, (_, i) => [Math.sin(i * 0.6) * (0.012 + i * 0.0098), Math.cos(i * 0.6) * (0.012 + i * 0.0098)] as const), 0.042, on), soft(turned([[0, top + 0.05], [0.085, top + 0.17], [0.085, top + 0.19], [0, top + 0.36]], 6, 6), LIGHT)];
   return { solid: join(solid), glow: join(glow) };
 }
