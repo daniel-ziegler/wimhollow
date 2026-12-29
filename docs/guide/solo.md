@@ -11,6 +11,8 @@ Read this before you change `src/client/solo/`, or what a world saves. `/?solo` 
 | `solo.ts` | Opens, runs, saves about 0.3 seconds after a change, and stops a world |
 | `words.ts` | What people see when it can't be saved or opened |
 
+**A new world** begins with what the build worked out for the server (`server/new-world.ts`), because working out where everything lies takes seconds on a slow computer. Without that file, or if it doesn't fit, the rules do it in the page.
+
 **Updates.** Nobody can repair a player's world from here, so:
 
 - A new field in a thing's `state` or in a note reaches old saves, as on the server. Never rename saved ids.
