@@ -162,7 +162,7 @@ function live(game: Game): Scene {
         const thing = stood.get(real.id) ?? real, wild = wildCrop(thing);
         if (wild ? !real.state.gone : isRipe(real)) { ripeNow.add(real.id); grew.set(real.id, wild ?? cropOf(real)!); }
         else if (ripe.has(real.id)) plucked(real, grew.get(real.id)!, now);
-        if (wild) here.push({ id: thing.id, crop: wild, stage: !thing.state.gone ? RIPE : wild === 'moonmorel' || wild === 'moon_truffle' ? RIPE - 2 : RIPE - 1, x: thing.x, y: aboveYou(thing.x, thing.z), z: thing.z });
+        if (wild) here.push({ id: thing.id, crop: wild, stage: !thing.state.gone ? RIPE : wild === 'moonmorel' ? RIPE - 2 : RIPE - 1, x: thing.x, y: aboveYou(thing.x, thing.z), z: thing.z });
         if (thing.kind !== 'planter') continue;
         const { id, x, z, state } = thing, y = aboveYou(x, z), crop = cropOf(thing), wet = Number(state.wet);
         if (!arrived && wet > (wets.get(id) ?? 0) && wet > clock) poured.set(id, now);

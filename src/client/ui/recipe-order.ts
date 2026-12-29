@@ -4,6 +4,7 @@ import { isPatch, pieceOf } from '../../rules/patchwork';
 import { WOOD_IDS, WOODS, FINDS as IN_TREES } from '../../rules/chopping';
 import { FINDS as IN_ROCKS, ORES, type Ore } from '../../rules/mining';
 import { isRecipeId, itemInfo, listItems, RECIPE_IDS, RECIPES, TOOL_SLOTS, TOOLS, toolSlotOf, wearOf, WEAR_SLOTS, type ItemId, type RecipeId } from '../../rules/items';
+import { isSilk } from '../../rules/features/silk';
 import { FIRST, LATE } from '../../rules/teaches';
 import './recipe-order.css';
 
@@ -19,19 +20,20 @@ function shelfOf(id: RecipeId): Shelf {
 
 /** How far into the game people first get a material: 0 is the forest at the start, 1 the first tools and the Hollow, 2 an Amber Axe and the first bosses, 3 the mountain. */
 const LATER: { [I in ItemId]?: number } = {
-  glowcap: 1, moon_moss: 1, rose_truffle: 1, wobble_stone: 1, whirl_feather: 1, bell_petal: 1, dewberry: 1, bellsquash: 1, moonmorel: 1,
-  living_thread: 2, ember: 2, starlit_fruit: 2, grumble_honey: 1, pilfered_sausage: 1, scrambled_egg: 1, cloud_cheese: 3, starberry: 1, acorn_squash: 1, elderberry: 1, lantern_gourd: 1, buckwheat: 1, button_squash: 1, glow_gem: 1,
-  cloudberry: 3, edelweiss: 3, ice_shard: 3, cloud_wool: 3, horn_chip: 3, iron_nugget: 3, storm_pearl: 3,
-  steady_stone: 1, whirl_eye: 1, whole_bell: 1, golden_wart: 2, shear_blade: 2, golden_fleece: 3, whole_horn: 3, mountain_heart: 3, golden_clapper: 3,
+  glowcap: 1, moon_moss: 1, wobble_stone: 1, whirl_feather: 1, bell_petal: 1, dewberry: 1, bellsquash: 1, moonmorel: 1,
+  living_thread: 2, ember: 2, starlit_fruit: 2, grumble_honey: 1, pilfered_sausage: 1, starberry: 1, acorn_squash: 1, elderberry: 1, buckwheat: 1, glow_gem: 1,
+  cloudberry: 3, edelweiss: 3, cloud_wool: 3, horn_chip: 3, iron_nugget: 3, storm_pearl: 3,
+  whirl_eye: 1, mountain_heart: 3,
 };
 for (const wood of WOOD_IDS) for (const item of [WOODS[wood].wood, ...Object.values(IN_TREES[wood])]) LATER[item] = WOODS[wood].level;
 const ROCKS: Record<Ore, number> = { stone: 1, amber: 1, dawnsilver: 3 };
 for (const ore of Object.keys(ORES) as Ore[]) for (const item of Object.values(IN_ROCKS[ore])) LATER[item] = ROCKS[ore];
-Object.assign(LATER, { amber: ROCKS.amber, dawnsilver: ROCKS.dawnsilver });
+// Golden acorns lie around from the start, although some purple trees hold one too.
+Object.assign(LATER, { amber: ROCKS.amber, dawnsilver: ROCKS.dawnsilver, golden_acorn: 0, clover: WOODS.oak.level });
 
-/** What it is made from that people craft too, such as the Wooden Sword for the Silver Sword. Branches don't count, because they mostly lie around. */
-const madeFrom = (id: RecipeId) => listItems(RECIPES[id].needs).map(([item]) => item).filter(isRecipeId).filter(from => from !== 'branch');
-export const stageOf = (id: RecipeId): number => Math.max(LATE.includes(id) ? 3 : 0, ...listItems(RECIPES[id].needs).map(([item]) => LATER[item] ?? (isRecipeId(item) && item !== 'branch' ? stageOf(item) : 0)));
+/** What it is made from that people craft too, such as the Wooden Sword for the Silver Sword. Branches and silk don't count, because people mostly find those. */
+const madeFrom = (id: RecipeId) => listItems(RECIPES[id].needs).map(([item]) => item).filter(isRecipeId).filter(from => from !== 'branch' && !isSilk(from));
+export const stageOf = (id: RecipeId): number => Math.max(LATE.includes(id) ? 3 : 0, ...listItems(RECIPES[id].needs).map(([item]) => LATER[item] ?? (isRecipeId(item) && item !== 'branch' && !isSilk(item) ? stageOf(item) : 0)));
 const rootOf = (id: RecipeId): RecipeId => { const [from] = madeFrom(id); return from ? rootOf(from) : id; };
 const depthOf = (id: RecipeId): number => Math.max(0, ...madeFrom(id).map(from => depthOf(from) + 1));
 const at = (list: readonly unknown[], what: unknown) => { const i = list.indexOf(what); return i < 0 ? list.length : i; };
@@ -52,8 +54,8 @@ const ORDER = [...RECIPE_IDS].sort((a, b) => { const x = keys.get(a)!, y = keys.
 
 /** These recipes in their order. */
 export const inOrder = (recipes: Iterable<RecipeId>): RecipeId[] => { const some = new Set(recipes); return ORDER.filter(id => some.has(id)); };
-/** The same with a small heading over each kind of thing. first: a few that go above the rest, under a heading of their own. */
-export function onShelves(recipes: Iterable<RecipeId>, draw: (id: RecipeId) => string, first: { name: string; recipes: Iterable<RecipeId> } | null = null): string {
-  const part = (name: string, some: readonly RecipeId[]) => (some.length ? `<h3>${name}</h3>${some.map(draw).join('')}` : ''), all = inOrder(recipes);
+/** The same with a small heading over each kind of thing. first: a few that go above the rest, under a heading of their own. last: some that go to the end of their kind, such as those still to learn. */
+export function onShelves(recipes: Iterable<RecipeId>, draw: (id: RecipeId) => string, first: { name: string; recipes: Iterable<RecipeId> } | null = null, last: Iterable<RecipeId> = []): string {
+  const part = (name: string, some: readonly RecipeId[]) => (some.length ? `<h3>${name}</h3>${some.map(draw).join('')}` : ''), all = [...inOrder(recipes), ...inOrder(last)];
   return (first ? part(first.name, inOrder(first.recipes)) : '') + (Object.keys(SHELVES) as Shelf[]).map(shelf => part(SHELVES[shelf], all.filter(id => shelfOf(id) === shelf))).join('');
 }
