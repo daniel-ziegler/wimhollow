@@ -59,12 +59,12 @@
 .patchwork .arrow.goes path { animation: goes .7s ease-in-out infinite alternate; }
 @keyframes goes { to { transform: translateX(6px); } }
 @media (prefers-reduced-motion: reduce) { .patchwork .arrow.goes path { animation: none; } }
-/* What its tooltip is about has a ring in the color of the tooltip, a thread leads there, and the rest steps back a little. After a click, all of that is yellow. */
+/* What its tooltip is about has a ring in the color of the tooltip, a thread leads there, and the rest steps back a little. After a click it is picked: black and white dashes, and a white thread. Yellow would look like the pendant. */
 #hud #bag .patchwork .tray button.asked { outline: 4px solid #b99cff; outline-offset: -1px; background: var(--scrap-lit); }
-#hud #bag .patchwork .tray button.asked.on { outline-color: #ffc93d; }
+#hud #bag .patchwork .tray button.asked.on { outline: 3px dashed #fff; outline-offset: 1px; box-shadow: 0 0 0 5px #1d1836; }
 #hud .patchwork .field > :is(.thread, .ring) { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; --asks: #b99cff; }
-#hud .patchwork .field > .stays { --asks: #ffc93d; }
-.patchwork :is(.thread, .ring) path { fill: none; stroke: var(--ink); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+#hud .patchwork .field > .stays { --asks: #fff; }
+.patchwork :is(.thread, .ring) > path { fill: none; stroke: var(--ink); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
 .patchwork :is(.thread, .ring) .front { stroke: var(--asks); stroke-width: 5; }
 .patchwork .thread .tab { fill: var(--asks); stroke-width: 3; }
 .patchwork .ring .under { stroke-width: 11.5; }
