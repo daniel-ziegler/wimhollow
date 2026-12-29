@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { ON_GROUND } from '../ink';
 
 /** How long the ground stays dark once nothing burns there any more, in seconds, and less after a short fire. It hurts nobody then, and nothing glows. */
-export const COOLS = 1.8;
+export const COOLS = 1.4;
 /** How much further out than where it hurts the ground is singed, in tiles. */
 const SINGED = 0.4;
 /** Its colors are those of the screen, because light is added to them. */
@@ -29,24 +29,24 @@ void main() {
   vec2 g = (vAt + .5*vec2(ns(vAt*1.9), ns(vAt*1.9 + 40.)) + .13*vec2(fine, tiny))*1.25, cell = floor(g), f = fract(g), to = vec2(0.); float near = 9., border = 9.;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(x, y), r = o + h2(cell + o) - f; float e = dot(r, r); if (e < near) { near = e; to = r; } }
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(x, y), r = o + h2(cell + o) - f; if (dot(r - to, r - to) > .001) border = min(border, dot(.5*(r + to), normalize(r - to))); }
-  float inner = 1. - l/uR, open = ns(vAt*1.6 + 20.) + .45*inner - .3, wide = .11*clamp(open, 0., .8), px2 = px*1.25;
+  float inner = 1. - l/uR, open = ns(vAt*1.6 + 20.) + .4*inner - .42, wide = .085*clamp(open, 0., .8), px2 = px*1.25;
   float crack = smoothstep(.0, .12, open)*(1. - smoothstep(wide*.6, wide + px2, border));
   // The heat wanders through it, is strongest in the middle, and goes out bit by bit.
   float pulse = ns(vAt*1.4 + vec2(uAge*.6, -uAge*.45)), heat = uHot*(.5 + .55*smoothstep(0., .5, inner) + .5*(pulse - .5)), lit = smoothstep(.2, .4, heat);
   // Small embers lie in heaps between them.
-  float heap = smoothstep(.55, .75, mid + .25*(pulse - .5))*uHot, ember = smoothstep(.68, .74, tiny + .1*fine)*heap;
+  float heap = smoothstep(.64, .84, mid + .25*(pulse - .5))*uHot, ember = smoothstep(.68, .74, tiny + .1*fine)*heap;
   float halo = max(exp(-max(0., border - wide*.5)*7.)*smoothstep(.0, .3, open)*lit*heat, heap*.45);
   // The line that eats along the edge: thin, uneven, and going out in places.
   float glows = uHot*smoothstep(.25, .6, ns(vAt*2.6 + vec2(uAge*.35, uAge*.5)) + .25*uHot), rim = (1. - smoothstep(.02, .035 + px, abs(d + .035)))*glows;
   // Two clean tones of black earth, and ash in a few places.
-  vec3 ink = mix(vec3(.17, .105, .09), vec3(.10, .06, .065), smoothstep(.48, .52, broad*.6 + fine*.4)); float ash = smoothstep(.60, .64, mid*.6 + tiny*.4)*(1. - heap);
+  vec3 ink = mix(vec3(.24, .155, .12), vec3(.17, .11, .10), smoothstep(.48, .52, broad*.6 + fine*.4)); float ash = smoothstep(.60, .64, mid*.6 + tiny*.4)*(1. - heap);
   ink = mix(ink, vec3(.36, .31, .30), ash*.55);
-  float a = burnt*(.9 - .14*ash - .22*smoothstep(-.35, 0., d)*fine); ink = mix(ink, vec3(.05, .025, .03), crack); a = max(a, burnt*crack*.95);
-  vec3 c = mix(vec3(.23, .15, .06)*singed*.5, ink*a, burnt); a = mix(singed*.5, a, burnt);
+  float a = burnt*(.76 - .12*ash - .22*smoothstep(-.35, 0., d)*fine); ink = mix(ink, vec3(.05, .025, .03), crack); a = max(a, burnt*crack*.8);
+  vec3 c = mix(vec3(.23, .15, .06)*singed*.38, ink*a, burnt); a = mix(singed*.38, a, burnt);
   // Light is added on top of the ground, which is only darkened, so its own colors stay in it.
-  c += burnt*halo*vec3(.62, .13, .02)*.8;
+  c += burnt*halo*vec3(.62, .13, .02)*.5;
   float core = max(crack*lit, ember)*burnt, hottest = heat - border*2.2;
-  vec3 fire = mix(vec3(.86, .2, .06), vec3(1., .45, .1), smoothstep(.34, .38, heat)); fire = mix(fire, vec3(1., .78, .32), smoothstep(.62, .67, max(hottest, ember*heap)));
+  vec3 fire = mix(vec3(.86, .2, .06), vec3(1., .45, .1), smoothstep(.34, .38, heat)); fire = mix(fire, vec3(1., .72, .28), smoothstep(.74, .79, max(hottest, ember*heap)));
   c = mix(c, fire, core); a = max(a, core);
   c = mix(c, mix(vec3(.93, .3, .08), vec3(1., .66, .24), smoothstep(.6, .75, glows)), rim); a = max(a, rim);
   gl_FragColor = vec4(c, a)*uShow;
