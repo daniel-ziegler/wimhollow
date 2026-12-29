@@ -89,7 +89,7 @@ it('starts the server on the same land from the file that the build makes', () =
 }, 60_000);
 
 it('lets nobody shake at the cliffs of the mountain, and people slide along them onto the bridge', () => {
-  const land = new Playing(LANDS[WORLDS[HOME]]());
+  const land = new Playing(LANDS[WORLDS.wide]());
   // Up the screen, against the cliff beside the bridge, from places a little apart: the shaking depended on where a step ended.
   for (let i = 0; i < 40; i++) {
     const at = fromMountain(GATE.u - 5 + i * 0.05, GATE.v + 1 + i * 0.013), body = { ...at, facing: 0 };
