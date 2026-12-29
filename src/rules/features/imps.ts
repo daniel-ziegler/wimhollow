@@ -7,6 +7,7 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { CAIRNS_REACH } from './cairns';
 import { SPICE } from '../spices';
+import { isAtWaystone } from '../waystones';
 import { fedOf } from './fed';
 import { lureOf } from './lure';
 import { grudgesOf } from './grudges';
@@ -182,6 +183,8 @@ export class Imps {
   private mayGoFor(imp: Imp, p: Player) { return this.mayFight(p, imp) && !this.atGarden(p) && (imp.orders !== null || !isHome(this.homes, p)); }
   /** Whether what they ate hides them from it: until they attack it, bump into it, or a friend of its own calls it. */
   unseen(imp: Imp, p: Player): boolean {
+    // Whoever wakes up at a waystone, or rests there, is left alone until they hit something, also by whoever they fought before.
+    if (!imp.orders && imp.target !== p.id && far(imp, p) < 20 && isAtWaystone(this.adventure.land, p)) return true;
     return !!fedOf(p).hides && SMALL.has(imp.kind) && !isFrom('elite', imp.rank) && imp.target !== p.id && !imp.hitBy.has(this.adventure.key(p)) && far(imp, p) > TOUCH;
   }
   /** How far from its home it follows people, how soon it notices them, and how far away it loses them. All of it is more at night. */
