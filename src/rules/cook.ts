@@ -19,7 +19,7 @@ const areBeside = (mix: readonly FromLarder[], a: (item: FromLarder) => boolean,
 /** Its riddle. Only one mix fits all of these, and none of them can be left out: tests/cook.test.ts tries every mix. It goes like this: something that glows would touch an orange end, so berry and heart are in the middle, and so on. */
 export const RIDDLE: readonly { says: string; fits(mix: readonly FromLarder[]): boolean }[] = [
   { says: 'First and last wear the same color.', fits: mix => COLOR[mix[0]!] === COLOR[mix[mix.length - 1]!] },
-  { says: 'What shines at night won’t touch orange.', fits: mix => !areBeside(mix, item => item === 'glowcap', item => COLOR[item] === 'orange') },
+  { says: 'If it shines at night, keep it off orange.', fits: mix => !areBeside(mix, item => item === 'glowcap', item => COLOR[item] === 'orange') },
   { says: 'One thing dug out of the ground. Not two!', fits: mix => mix.filter(item => item === 'heartbeet' || item === 'unicorn_carrot').length === 1 },
   { says: 'The bell rings before the heart beats.', fits: mix => mix.includes('bellsquash') && mix.indexOf('bellsquash') < mix.indexOf('heartbeet') },
   { says: 'Berries won’t sit next to acorns.', fits: mix => !areBeside(mix, item => item === 'dewberry', item => item === 'acorn_squash') },
