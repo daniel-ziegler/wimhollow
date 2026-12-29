@@ -69,5 +69,7 @@ SPIRIT.on = shows !== 'offhands' && shows !== 'between' && ADVENTURES[WORLD]?.ge
 export const APART = TEST !== null && isLone(query.get('world'));
 /** A page for trying something opens as soon as it can. What the game makes ready behind the loading screen, but nobody needs at once there, is made afterwards. */
 export const QUICK = TEST !== null || STAGE !== null;
+/** Wim moves with its words (`loops` in companion.ts): ?stage=forest-path&loops. Only with this until Becca has tried it. */
+export const LOOPS = OURS && query.has('loops');
 /** The same as text, for pages that show one thing: `show=mining` and so on, also as `?alone&show=mining`. Empty in the ordinary game. */
 export const TRY = __TRY__ || (TEST === null && !(query.has('alone') && shows) ? '' : `?${decodeURIComponent(query.toString())}`);
