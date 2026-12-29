@@ -113,11 +113,11 @@ export const reachOf = ({ wide }: Tree) => Math.max(1.75, wide + 1.35);
 /** From the least rare to the rarest. */
 export const RARITIES = ['uncommon', 'rare', 'superb', 'epic'] as const;
 export type Rarity = (typeof RARITIES)[number];
-/** Always on top of the wood. Recipes take the uncommon and rare ones. Strong patches take the rarest, as they do the finds of mining. Weapons of a third tier will too. */
+/** Always on top of the wood. The uncommon one of the better trees is one more piece of it. Recipes take the uncommon and rare ones. Strong patches take the rarest, as they do the finds of mining. Weapons of a third tier will too. */
 export const FINDS = {
   birch: { uncommon: 'bark_curl', rare: 'owl_feather', superb: 'blue_egg', epic: 'golden_leaf' },
-  oak: { uncommon: 'big_acorn', rare: 'curly_wood', superb: 'glow_mushroom', epic: 'silver_acorn' },
-  redwood: { uncommon: 'red_cone', rare: 'red_resin', superb: 'ember_feather', epic: 'glowing_heartwood' },
+  oak: { uncommon: 'oak_wood', rare: 'golden_acorn', superb: 'glow_mushroom', epic: 'silver_acorn' },
+  redwood: { uncommon: 'redwood', rare: 'red_resin', superb: 'ember_feather', epic: 'glowing_heartwood' },
 } as const satisfies Record<Wood, Record<Rarity, ItemId>>;
 /** A second rare find, as likely as the first. */
 const SECOND: { readonly [W in Wood]?: ItemId } = { oak: 'clover' };

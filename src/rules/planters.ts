@@ -7,8 +7,8 @@ import type { Thing } from './things';
 export type HomeId = 'forest' | 'hollow' | 'mountain';
 export interface Home { name: string; frame: ItemId; arch: ItemId; /** These grow faster in it. */ loves: readonly CropId[] }
 export const HOMES: Readonly<Record<HomeId, Home>> = {
-  forest: { name: 'Forest', frame: 'forest_frame', arch: 'forest_arch', loves: ['dewberry', 'starberry', 'unicorn_carrot', 'acorn_squash', 'elderberry', 'bellsquash', 'lantern_gourd', 'gem'] },
-  hollow: { name: 'Hollow', frame: 'hollow_frame', arch: 'hollow_arch', loves: ['glowcap', 'moonmorel', 'bilberry', 'button_squash', 'buckwheat', 'heartbeet', 'moon_truffle', 'rose_truffle'] },
+  forest: { name: 'Forest', frame: 'forest_frame', arch: 'forest_arch', loves: ['dewberry', 'starberry', 'unicorn_carrot', 'acorn_squash', 'elderberry', 'bellsquash', 'gem'] },
+  hollow: { name: 'Hollow', frame: 'hollow_frame', arch: 'hollow_arch', loves: ['glowcap', 'moonmorel', 'bilberry', 'buckwheat', 'heartbeet'] },
   mountain: { name: 'Mountain', frame: 'mountain_frame', arch: 'mountain_arch', loves: ['cloudberry', 'edelweiss'] },
 };
 export const HOME_IDS = Object.keys(HOMES) as HomeId[];

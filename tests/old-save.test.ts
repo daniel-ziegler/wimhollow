@@ -77,7 +77,7 @@ it('exchanges gear from before the pendants held energy, once, and loses nothing
     expect(buildOf(adventure, ada).slots.weapon?.elements).toEqual(['fire']);
     expect(boardOf(adventure, ada).pieces.map(p => p.item)).toEqual(expect.arrayContaining(['ladybird', 'fire_patch', 'yellow_pendant']));
     expect(wornBy(adventure, ben).weapon).toBe('acorn_shield');
-    expect(adventure.bag(ben)).toMatchObject({ buckwheat: 4, button_squash_seed: 2 });
+    expect(adventure.bag(ben)).toMatchObject({ buckwheat: 4, bellsquash_seed: 2 });
     expect(adventure.things.get(planter)!.state.crop).toBe('buckwheat');
     expect(contents(adventure.things.get(id)!)).toEqual({ fire_patch: 3, fireball_patch: 2, branch: 3 });
     expect(adventure.thingsOf('loot').map(t => t.state.item).sort()).toEqual(['beeswax', 'stone', 'wobble_stone']);
@@ -88,6 +88,30 @@ it('exchanges gear from before the pendants held energy, once, and loses nothing
     const was = adventure.recall('olderGear:before:ada') as unknown as { bag: Items; gear: unknown; board: unknown };
     expect(was.bag).toMatchObject({ fire_pendant: 1, buckle: 1 });
     expect(unpack(was.board)?.pieces.length).toBe(6);
+  }
+}, 60_000);
+
+it.each(['gear', 'prototype'] as const)('gives something else for materials that left the game, once, in the world %s', world => {
+  const sqlite = new DatabaseSync(':memory:'), db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() }, gear = world === 'gear';
+  const map = LANDS[WORLDS[world]](), save = new AdventureSave(db);
+  let now = 1e12;
+  const open = () => {
+    const room = new Room(map, new Save(db), () => now, undefined, { save: new AdventureSave(db), testing: true, gear, random: () => 0.5 });
+    room.connect({ send: () => {}, close: () => {} }).message(JSON.stringify({ t: 'hello', name: 'Ada' }));
+    const adventure = room['adventure']!;
+    for (let i = 0; i < 20; i++) { now += 50; room.step(); }
+    return { adventure, ada: [...adventure.players.values()][0]! };
+  };
+  const { adventure: first } = open(), old = { rose_truffle: 3, ...(gear && { big_acorn: 2, whole_horn: 1, moon_truffle_seed: 2, shining_gourd_puree: 1 }) };
+  for (const [item, count] of Object.entries(old)) save.bag('ada', item as keyof Items, count);
+  const chest = first.add('storage_chest', 60.5, 60.5, { rose_truffle: 2, branch: 3 } as never).id, lying = first.add('pickup', 62.5, 60.5, { item: 'rose_truffle' }).id;
+  const planter = gear ? first.add('planter', 64.5, 60.5, { crop: 'moon_truffle' }).id : 0;
+  for (let times = 0; times < 2; times++) {
+    const { adventure, ada } = open();
+    expect(adventure.bag(ada)).toMatchObject(gear ? { golden_acorn: 5, mountain_heart: 1, moonmorel_seed: 2, shining_baked_acorn_squash: 1 } : { golden_acorn: 3 });
+    expect(contents(adventure.things.get(chest)!)).toEqual({ golden_acorn: 2, branch: 3 });
+    expect(adventure.things.get(lying)!.state.item).toBe('golden_acorn');
+    if (gear) expect(adventure.things.get(planter)!.state.crop).toBe('moonmorel');
   }
 }, 60_000);
 

@@ -360,7 +360,7 @@ export const farming: Feature = {
       if (isRipe(planter)) { pick(adventure, player, planter); return; }
       if (cropOf(planter)) return;
       const held = inHand(player), seeds = seedsIn(adventure.bag(player), planter), seed = held && seeds.includes(held) ? held : seeds[0];
-      if (!seed) adventure.say(player, isCovered(planter) ? 'You have no spores. Only mushrooms and truffles grow under a cover.' : 'You have no seeds to plant.');
+      if (!seed) adventure.say(player, isCovered(planter) ? 'You have no spores. Only mushrooms grow under a cover.' : 'You have no seeds to plant.');
       else if (seed === held || seeds.length === 1) sow(adventure, player, planter, seed);
       else adventure.news('farming', { choose: planter.id } satisfies ChooseNews, player);
     },

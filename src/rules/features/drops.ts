@@ -13,12 +13,12 @@ export { RARE_ODDS, RARER };
 
 export const DROPS: { readonly [K in ImpKind]?: ItemId } = { cub: 'soft_fur', hive: 'beeswax', totter: 'wobble_stone', whirl: 'whirl_feather', bellstilt: 'bell_petal', fleecer: 'cloud_wool', oompaw: 'horn_chip', moletain: 'iron_nugget', thistlurk: 'soft_fur' };
 /** What goes into a dish, on top of the usual drop. The first of a kind always has it, later ones this often, and Elites and Champions always. */
-export const INGREDIENTS_OF: { readonly [K in ImpKind]?: Ingredient } = { imp: 'pilfered_sausage', hive: 'grumble_honey', whirl: 'scrambled_egg', fleecer: 'cloud_cheese' };
+export const INGREDIENTS_OF: { readonly [K in ImpKind]?: Ingredient } = { imp: 'pilfered_sausage', hive: 'grumble_honey' };
 const TASTY = 0.25;
-/** The rarer second drop: a whole or better piece of the creature, from its higher tiers only. */
-export const RARE_DROPS: { readonly [K in ImpKind]: ItemId } = { imp: 'imp_thorn', cub: 'golden_mane', hive: 'royal_honey', totter: 'steady_stone', whirl: 'whirl_eye', bellstilt: 'whole_bell', fleecer: 'golden_fleece', oompaw: 'whole_horn', moletain: 'mountain_heart', netter: 'imp_thorn', thistlurk: 'golden_mane' };
-/** What a boss sometimes gives whoever beats it again, because its ember, thread or pearl comes only once. */
-export const TROPHIES = { wartlock: 'golden_wart', seamantis: 'shear_blade', bellwether: 'golden_clapper' } as const satisfies Record<string, ItemId>;
+/** The rarer second drop: from higher tiers only. There is one for the forest, one for whatever lives among mushrooms and one for the mountain, because one for each kind was more than anybody could keep apart. */
+export const RARE_DROPS: { readonly [K in ImpKind]: ItemId } = { imp: 'golden_mane', cub: 'golden_mane', hive: 'golden_mane', totter: 'whirl_eye', whirl: 'whirl_eye', bellstilt: 'whirl_eye', fleecer: 'mountain_heart', oompaw: 'mountain_heart', moletain: 'mountain_heart', netter: 'golden_mane', thistlurk: 'golden_mane' };
+/** What a boss sometimes gives again to whoever beats it another time. */
+export const TROPHIES = { wartlock: 'ember', seamantis: 'living_thread', bellwether: 'storm_pearl' } as const satisfies Record<string, ItemId>;
 /** The first of a kind always drops its thing, and later ones this often. */
 const AGAIN = 0.5;
 /** Any enemy can drop one of these that someone doesn't have yet. They are patches, so none comes before the first patch is on somebody's board: until then they only have the simple one that came with their Needle. */

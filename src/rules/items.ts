@@ -73,7 +73,6 @@ export const ITEMS = {
   glowcap: { name: 'Glowcap', group: 'plants' },
   /** What the crow at the puzzles wants for a hint, one kind for each part of the world. See features/crow.ts. */
   golden_acorn: { name: 'Golden acorn', group: 'plants' },
-  rose_truffle: { name: 'Rose truffle', group: 'plants' },
   chest_key: { name: 'Chest key', group: 'tools', own: true },
   spark: { name: 'Spark', group: 'materials' },
   /** Whoever has it can throw a fireball, see features/fireball.ts. */

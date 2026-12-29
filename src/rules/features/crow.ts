@@ -22,7 +22,7 @@ import { gardensOf, isCairnPlace, stepsAt, type CairnPlace } from './puzzle-plac
 import { far } from '../numbers';
 
 /** What it eats in each place. */
-export const FOOD = { garden: 'golden_acorn', cairns: 'rose_truffle' } as const satisfies Record<string, ItemId>;
+export const FOOD = { garden: 'golden_acorn', cairns: 'golden_acorn' } as const satisfies Record<string, ItemId>;
 
 /**
  * The furrows that it marks, one for each acorn, by their number in the board's `lines`. `answer` is the only fence that works, corner by corner, and says which marks are pegs.
