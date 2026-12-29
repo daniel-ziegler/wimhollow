@@ -13,6 +13,8 @@
 #waking button:hover { color: #fff; }
 #waking.fades button { opacity: 0; }
 #waking.called button { display: none; }
+/* These words lie over the whole interface, so they would cover the menu. They are only unseen, and go on where they were. */
+body.in-menu :is(#waking, .wim-says) { visibility: hidden; }
 /* On an upright phone the map and the goals are up there. */
 @media (max-aspect-ratio: 1) { #waking.called p { top: 56%; font-size: 1.1rem; } }
 @media (max-height: 480px) { #waking p { top: 62%; } #waking.called p { top: 12%; } }
