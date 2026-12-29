@@ -6,6 +6,7 @@ import { ITEMS } from '../../../rules/items';
 import { farFrom } from '../../../rules/things';
 import { fightOf } from '../../fight';
 import { pettingIn, type SeenHog } from '../../petting';
+import { soundFiles } from '../../sound-files';
 import type { StartScreen } from './screen';
 
 /** With an angry enemy this close, a click fights. A peaceful one counts only when you could hit it from here. */
@@ -31,7 +32,7 @@ export const hogs: StartScreen = app => {
   const pet = (hog: SeenHog) => {
     const treat = treatFor(hog);
     if (treat) { going = null; hog.full = true; app.ask('hogs', { feed: hog.id, treat }); return; }
-    going = null; petting.begin(hog, performance.now()); app.ask('hogs', { pet: hog.id });
+    going = null; petting.begin(hog, performance.now()); soundFiles.play('hog'); app.ask('hogs', { pet: hog.id });
   };
   /** The hog that a click here would pet. */
   const meant = (x: number, z: number): SeenHog | null => {

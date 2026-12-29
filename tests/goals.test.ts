@@ -1,6 +1,7 @@
 // The goals on the screen: who gets them, and what stays after someone comes back.
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
+import { hasOrUsed } from '../src/client/goals';
 import { fromRuin, ruinOf } from '../src/rules/features/ruin';
 import { LANDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
@@ -25,5 +26,19 @@ describe('the goals', () => {
     expect(first.last(ben)).toMatchObject({ read: false, won: false });
     const next = start([...first.kept].filter(([key]) => key.startsWith('goals:')));
     expect(next.last(next.join('Ada'))).toMatchObject({ read: true, won: false });
+  });
+  it('never send someone to a boss that they have beaten, also once its pearl is used up', () => {
+    const first = start(), ada = first.join('Ada'), ben = first.join('Ben');
+    first.adventure.give(ada, { storm_pearl: 1 }); first.adventure.step();
+    first.adventure.take(ada, { storm_pearl: 1 }); first.adventure.step();
+    expect(first.last(ada)).toMatchObject({ storm: true });
+    expect(first.last(ben)).not.toHaveProperty('storm');
+    const next = start([...first.kept].filter(([key]) => key.startsWith('storm:')));
+    expect(next.last(next.join('Ada'))).toMatchObject({ storm: true });
+  });
+  it('count a shield or staff that went into a better one', () => {
+    expect(hasOrUsed({ silver_shield: 1 }, 'acorn_shield')).toBe(true);
+    expect(hasOrUsed({ storm_staff: 1 }, 'bloom_staff')).toBe(true);
+    expect(hasOrUsed({ thorn_sword: 1 }, 'acorn_shield')).toBe(false);
   });
 });

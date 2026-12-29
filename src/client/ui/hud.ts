@@ -1,11 +1,11 @@
 import { kept } from './pane';
 import { OBJECT_KINDS, OBJECTS, type ObjectKind } from '../../rules/objects';
+import { hands } from '../hands';
 
 export type Tool = ObjectKind | 'remove' | 'chop' | null;
 const get = (id: string) => document.getElementById(id)!;
 /** How long a message stays for each letter, in milliseconds, so that long ones can be read. */
 const READS = 60;
-const touch = matchMedia('(pointer: coarse)').matches;
 
 /** The buttons and messages on top of the world. */
 export class Hud {
@@ -27,6 +27,7 @@ export class Hud {
       get('tools').append(button);
     }
     this.choose(null);
+    hands.follow(() => this.says());
   }
 
   show(visible: boolean) { get('hud').hidden = !visible; if (visible) this.choose(this.chopping ? 'chop' : null); }
@@ -41,6 +42,10 @@ export class Hud {
     get('hint').hidden = this.early || (!tool && this.fights && kept.read('walks') === true);
     if (!tool) this.hintTimer = window.setTimeout(() => { if (!get('hint').hidden && !document.getElementById('loading')) kept.write('walks', true); get('hint').hidden = true; }, 12_000);
     for (const [t, button] of this.buttons) button.setAttribute('aria-pressed', String(t === tool));
+    this.says();
+  }
+  private says() {
+    const { tool } = this, { touch } = hands;
     get('hint').textContent =
       tool === 'chop' ? `${touch ? 'Tap' : 'Click'} a nearby tree to fell it, or the ground to clear brush.${this.fights && !touch ? '' : ' Hold to walk.'}`
       : tool === 'remove' ? `${touch ? 'Tap' : 'Click'} something nearby to remove it`

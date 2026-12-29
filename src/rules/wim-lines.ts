@@ -92,6 +92,8 @@ export const WIM_LINES = {
   'now.sew': now('to sew on a patch', 'That patch wants a pocket. Look under Patchwork, in your bag.'),
   'now.dry': now('to connect a patch to your pendant', 'One of your patches is thirsty! It wants to sit beside your pendant.'),
   'now.beads': now('to connect a patch, once you have a connector', 'Ooh, beads! Pendant, bead, thirsty patch. Trickle, trickle.'),
+  'now.patch': now('to make another patch', 'One patch looks lonely. Thistle imps carry the stuffing. They won’t mind. Well. They will.'),
+  'now.xp': now('to earn XP for the first level', 'You’re starting to glow a little. Do a few more things.'),
   'now.shrine': now('to level up at a shrine', 'You’re brighter than before. A shrine would like that.'),
   'now.roles': now('to make a shield or a staff', 'A shield or a staff? I’d pick one. You have the hands.'),
   'now.stones': now('the stacked stones', 'Somebody stacked stones in the Mushroom Hollow. They never finished. Rude.'),

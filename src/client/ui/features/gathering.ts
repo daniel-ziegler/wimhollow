@@ -4,7 +4,9 @@ import { arriving } from '../../arriving';
 import { canSew } from '../../sewing';
 import { isPatch, kindWord } from '../kinds';
 import { moments } from '../moments';
+import { soundFiles } from '../../sound-files';
 import { picture } from '../pictures';
+import { chestWindow } from './chest-window';
 import './gathering.css';
 import type { StartScreen } from './screen';
 
@@ -12,6 +14,8 @@ import type { StartScreen } from './screen';
 const STAYS = 2800, GOES = 250;
 /** With more than this many, the ones that have waited longest go first. */
 const MOST = 4;
+/** What is heard as it comes, but not out of a chest. */
+const HEARD: { readonly [I in ItemId]?: 'gem-fruit' | 'branch' } = { glow_gem: 'gem-fruit', branch: 'branch' };
 
 export const gathering: StartScreen = ({ game }) => {
   const list = document.createElement('div');
@@ -25,6 +29,8 @@ export const gathering: StartScreen = ({ game }) => {
   const later = new Map<ItemId, number>();
 
   function got(item: ItemId, count: number) {
+    const sound = HEARD[item];
+    if (sound && chestWindow.on === null) soundFiles.play(sound);
     let line = lines.get(item);
     if (!line) {
       const element = document.createElement('p'), old = game.gear ? replacedBy(tools, item) : null, tag = isPatch(item) && canSew(game) ? 'Patchwork' : old ? `replaces ${ITEMS[old].name}` : game.gear ? kindWord(item) : '';
