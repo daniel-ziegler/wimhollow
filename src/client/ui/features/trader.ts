@@ -50,7 +50,7 @@ export const trader: StartScreen = app => {
   /** When it began to speak, and when its wares were last open. */
   let since: number | null = null, open = false, met = -Infinity, drawn = '', gone = 0;
   /** Which of its pages is open, and what it says to what you just brought. */
-  let page: 'trade' | 'stones' | 'asks' | 'who' = 'trade', thanks = '', brought = 0, shows = 0;
+  let page: 'trade' | 'asks' | 'who' = 'trade', thanks = '', brought = 0, shows = 0;
   /** Since when it gives you its gift, and whether you have that in your hands. The first time that you are done with its wares. */
   let gives: number | null = null, given = false;
   /** Where the button last brought you. There it has nothing to offer. */
@@ -73,7 +73,7 @@ export const trader: StartScreen = app => {
   function close() { gives = null; if (open) met = performance.now(); since = null; open = false; wares.hidden = true; drawn = ''; app.pin(bubble, null); }
   function show() {
     open = true; wares.hidden = false; thanks = '';
-    page = canBring(game.bag) || (Object.keys(WARES) as Ware[]).every(ware => game.bag[ware]) ? 'asks' : 'trade';
+    page = canBring(game.bag) || (Object.keys(WARES) as Ware[]).every(ware => game.bag[ware]) && (!hasWaystones(game.land.map) || waystonesOf(game).bought.size === WAYSTONE_IDS.length) ? 'asks' : 'trade';
     if (!asks.now) app.ask('requests', { hear: true });
     draw();
   }
@@ -82,16 +82,20 @@ export const trader: StartScreen = app => {
   const pay = (needs: Items, button: string) => `<div class="pay">${listItems(needs).map(([item, of]) => `<span class="${(game.bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}" aria-label="${itemInfo(item).name}: ${game.bag[item] ?? 0} of ${of}">${picture(item, false, true)}${game.bag[item] ?? 0}/${of}</span>`).join('')}<button type="button" ${button} ${holds(game.bag, needs) ? '' : 'disabled'}>Trade</button></div>`;
   /** The waystones, the cheapest first. Those on the mountain come once the mist before it is gone. */
   function stoneCards() {
-    const { bought, mountain } = waystonesOf(game), cost = (id: (typeof WAYSTONE_IDS)[number]) => priceOf(id).glow_gem! * 100 + priceOf(id).glowcap!;
-    return `<p class="about">Buy a waystone, then ${hands.touch ? 'tap' : 'click'} it on the map to go there.</p><div class="all stones">${WAYSTONE_IDS.filter(id => mountain || !waystoneOf(id).mountain).sort((a, b) => cost(a) - cost(b)).map(id => `<article class="${bought.has(id) ? 'yours' : ''}"><div class="art">${STONE}</div><div><h3>${waystoneOf(id).name}</h3>${bought.has(id) ? `<p>Yours. ${hands.touch ? 'Tap' : 'Click'} it on the map.</p>` : ''}</div>${bought.has(id) ? '' : pay(priceOf(id), `data-stone="${id}"`)}</article>`).join('')}</div>`;
+    if (!hasWaystones(game.land.map)) return '';
+    const { bought, mountain } = waystonesOf(game), cost = (id: (typeof WAYSTONE_IDS)[number]) => priceOf(id).glow_gem! * 100 + priceOf(id).glowcap!, press = hands.touch ? 'tap' : 'click';
+    return WAYSTONE_IDS.filter(id => mountain || !waystoneOf(id).mountain).sort((a, b) => cost(a) - cost(b)).map(id => {
+      const { name } = waystoneOf(id), has = bought.has(id);
+      return `<article class="${has ? 'yours' : ''}"><div class="art">${STONE}</div><div><h3>Waystone: ${name}</h3><p>${has ? `Yours. Open the map and ${press} it to teleport there.` : `Unlocks teleporting to ${name}. Open the map and ${press} its waystone.`}</p></div>${has ? '' : pay(priceOf(id), `data-stone="${id}"`)}</article>`;
+    }).join('');
   }
   function draw() {
     if (!open) return;
-    const { bag } = game, ready = canBring(bag), tab = (id: typeof page, name: string) => `<button type="button" data-page="${id}" aria-pressed="${page === id}">${name}</button>`, head = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><h2>Ondalo</h2><div class="tabs">${tab('trade', 'Wares')}${hasWaystones(game.land.map) ? tab('stones', 'Waystones') : ''}${tab('asks', `Requests${ready ? `<b aria-label="${ready} you can fill">${ready}</b>` : ''}`)}${tab('who', 'Story')}</div>`;
-    const html = page === 'who' ? `${head}<div class="who">${WHO.map(line => `<p>${line}</p>`).join('')}</div></div>` : page === 'stones' ? `${head}${stoneCards()}</div>` : page === 'asks' ? `${head}${askCards(bag, thanks)}</div>` : `${head}<div class="all">${(Object.keys(WARES) as Ware[]).map(ware => {
+    const { bag } = game, ready = canBring(bag), tab = (id: typeof page, name: string) => `<button type="button" data-page="${id}" aria-pressed="${page === id}">${name}</button>`, head = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><h2>Ondalo</h2><div class="tabs">${tab('trade', 'Wares')}${tab('asks', `Requests${ready ? `<b aria-label="${ready} you can fill">${ready}</b>` : ''}`)}${tab('who', 'Story')}</div>`;
+    const html = page === 'who' ? `${head}<div class="who">${WHO.map(line => `<p>${line}</p>`).join('')}</div></div>` : page === 'asks' ? `${head}${askCards(bag, thanks)}</div>` : `${head}<div class="all">${(Object.keys(WARES) as Ware[]).map(ware => {
       const needs = WARES[ware], has = !!bag[ware];
       return `<article class="${has ? 'yours' : ''}"><div class="art">${picture(ware, false, true)}${ware === 'deeper_backpack' ? `<b>+${DEEPER}</b>` : ''}</div><div><h3>${itemInfo(ware).name}</h3><p>${has ? YOURS[ware] : ABOUT[ware]}</p></div>${has ? '' : pay(needs, `data-ware="${ware}"`)}</article>`;
-    }).join('')}</div></div>`;
+    }).join('')}${stoneCards()}</div></div>`;
     if (html === drawn) return;
     const top = wares.querySelector('.in')?.scrollTop ?? 0;
     wares.innerHTML = drawn = html;
@@ -99,7 +103,7 @@ export const trader: StartScreen = app => {
   }
   wares.addEventListener('click', e => {
     const on = e.target as Element, ware = on.closest<HTMLElement>('[data-ware]')?.dataset.ware, stone = on.closest<HTMLElement>('[data-stone]')?.dataset.stone, bring = on.closest<HTMLElement>('[data-bring]')?.dataset.bring, to = on.closest<HTMLElement>('[data-page]')?.dataset.page;
-    if (on.closest('.shut')) leave(); else if (ware) app.ask('trader', { trade: ware }); else if (stone) app.ask('waystones', { buy: stone }); else if (bring) app.ask('requests', { bring }); else if (to) { page = to === 'asks' || to === 'who' || to === 'stones' ? to : 'trade'; thanks = ''; drawn = ''; draw(); wares.querySelector('.in')!.scrollTop = 0; }
+    if (on.closest('.shut')) leave(); else if (ware) app.ask('trader', { trade: ware }); else if (stone) app.ask('waystones', { buy: stone }); else if (bring) app.ask('requests', { bring }); else if (to) { page = to === 'asks' || to === 'who' ? to : 'trade'; thanks = ''; drawn = ''; draw(); wares.querySelector('.in')!.scrollTop = 0; }
     // So that the keys reach the game again.
     (document.activeElement as HTMLElement | null)?.blur();
   });

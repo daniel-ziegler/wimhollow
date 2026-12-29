@@ -18,7 +18,7 @@ export interface Waystone extends Spot {
 }
 /** Their names are saved, so never rename one. Those of a boss are 30 to 45 steps from it, on the way that people come. The first is the cheapest. */
 export const WAYSTONES = {
-  falls: { name: 'Waterfall', x: 54.5, z: 71.5, of: ['start'] },
+  falls: { name: 'Waterfall', x: 39.5, z: 59.2, of: ['start'] },
   silk: { name: 'Silk Glade', x: 137.5, z: 110.5, of: ['start'] },
   beach: { name: 'Ondalo’s Beach', x: 15.5, z: 206.5, of: [] },
   woods: { name: 'Near Woods', x: 226.5, z: 180.5, of: [] },

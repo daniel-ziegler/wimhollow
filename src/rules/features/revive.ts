@@ -38,8 +38,8 @@ function onTheWay(adventure: Adventure, player: Player): { x: number; z: number 
 /** Where someone wakes up: at the waystone of the area where they fell, on land that has any, and otherwise beside the waterfall. */
 export function wakesAt(adventure: Adventure, player: Player): { x: number; z: number } {
   const { land } = adventure, onTrail = isOnOwn(adventure, player), stone = !onTrail || hasOwnReached(adventure, player, 'mantis') ? stoneFor(land, player) : null;
-  if (stone && stone.state.stone !== 'falls') return besideStone(adventure, player, stone);
-  const near = stone ? null : onTheWay(adventure, player);
+  if (stone) return besideStone(adventure, player, stone);
+  const near = onTheWay(adventure, player);
   return near ? land.nearestFree(near.x, near.z) : homeAt(adventure, player);
 }
 /** Down and to the right on the screen, along the ground. */
