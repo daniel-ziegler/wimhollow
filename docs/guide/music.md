@@ -2,7 +2,7 @@
 
 `client/music.ts` plays quiet songs without an end, from `public/music/`. They begin with the first press after the world shows, and rest while the page is hidden or the music is off.
 
-- **Every region has its own** (`SONGS`), and both of its songs share one instrument, one beat and a short call. All of them share the tune of `calm-theme`, and bells:
+- **Every region has its own two songs** (`SONGS`), which share one instrument, one beat and a short call. All of them share the tune of `calm-theme`, and bells:
 
 | Region | Instrument and beat | Bells | Files |
 | --- | --- | --- | --- |
@@ -11,8 +11,22 @@
 | Mountain | Two low horns that hold steady notes far back, slow and wide. Never a horn with the tune | Icy | `mountain-…` |
 | Shore | Marimba, rocking in threes | Wood | `shore-…` |
 
-- **Where which plays** is `regionAt`. The areas inside a region share its songs. The ruined market counts as Meadow, and the shore is the sand, the sea and a strip along the Meadow's cliffs.
-- **From one region to the next** (`BLEND`): once you are about a second in, the old song goes away over 3 seconds from its next bar on, growing duller, while the new one comes up from its quiet beginning. Of the region's songs it takes the one with the closest key (`key`). Whoever goes back within a minute and a half hears the song go on where it was. Within a region the songs take turns, in the same way.
+- **Where which plays** is `songAt`, and each song has places of its own (Becca, 28 December 2026: borders only between distinct areas):
+
+| Song | Where |
+| --- | --- |
+| `calm-theme` | The start, up to the river, and the ruined market |
+| `meadow-walk` | The near woods, the Boulder Brook, the Giant Flowers |
+| `meadow-trees` | The Giant Trees, the Birch Grove |
+| `hollow-tiptoe` | The Mushroom Hollow from its beginning to the end of its neck |
+| `hollow-glowing` | All that opens up behind it: Mushroom Forest, Shelf Stumps, Puffball Field, Glowing Deeps |
+| `mountain-sun` | The lower mountain: its foot, larches, old bridges, hot springs |
+| `mountain-heights` | The higher one: firs, frozen lake, Crystal Ravine, High Peaks |
+| `shore-low-tide` | The trader's beach |
+| `shore-waves` | The long beach below the birches |
+
+  It takes the song of most of what is around you, and the one that plays has a head start, so clearings, gaps and walks along a border change nothing. The numbers fit the land `divided-6`: a new land needs a look at them.
+- **From one song to the next** (`BLEND`): once you are about a second in, the old song goes away over 3 seconds from its next bar on, growing duller, while the new one comes up from its quiet beginning. Whoever goes back within a minute and a half hears the song go on where it was.
 - **How loud:** `LOUD`. Becca wants it fairly quiet. Everyone sets it for themselves in the menu, and the other sounds with a slider of their own. Both are in `client/volume.ts`: anything new that plays a sound connects to `soundVolume.speakers(audio)`, not to `audio.destination`.
 - **Off and on:** the note below the small map, for everyone, and "Music" in the menu behind Escape. Each browser remembers it. The other sounds have their own switch, but whoever had those off before there was music begins without music.
 - **The loop:** a file has the song's last second before it and its first second after it, and the game repeats exactly the song's length. So no browser leaves a gap. A song of another length needs its number of samples and bars in `SONGS`.

@@ -1,5 +1,6 @@
 // The front screen of the alpha: continue, a new game, and the list of saves. It lies over the loading screen, so the land is made while people choose.
 // It keeps nothing itself. Where the saves come from is the Shelf that main.ts gives it.
+import type { Difficulty } from '../../rules/features/difficulty';
 import type { Picks } from '../../rules/features/look';
 import { HOOD_IDS } from '../view/hoods';
 import { colorsOf, HOOD_LINES } from '../wardrobe';
@@ -8,10 +9,15 @@ import './front.css';
 
 /** One save, as the list shows it. Times are in milliseconds; made and played since 1970. */
 export interface Saved { readonly id: string; readonly title: string; readonly played: number; readonly spent: number; readonly about: Readonly<Record<string, unknown>> }
-/** Any of these may fail with words for the player. list: the one played last comes first. */
-export interface Shelf { list(): Promise<readonly Saved[]>; make(title: string, about: Record<string, unknown>): Promise<Saved>; remove(id: string): Promise<void> }
+/** Any of these may fail with words for the player. list: the one played last comes first. make: null when nothing can be saved here, and they play without. */
+export interface Shelf { list(): Promise<readonly Saved[]>; make(title: string, difficulty: Difficulty): Promise<Saved | null>; remove(id: string): Promise<void> }
 type Page = 'home' | 'new' | 'list';
 export const LONGEST_TITLE = 24;
+
+/** What each choice means, in words for the player. The numbers are in rules/features/difficulty.ts. */
+const HARD: readonly (readonly [id: Difficulty, name: string, tells: string])[] = [
+  ['easy', 'Easy', 'Fewer enemies, and they hit softer.'], ['normal', 'Normal', 'As the game is meant to be.'], ['hard', 'Hard', 'More enemies, and they hit harder.'],
+];
 
 const css = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 /** Their hood in their own colors, or a plain one for a save without a look. */
@@ -36,18 +42,16 @@ export class Front {
   private readonly box = document.createElement('main');
   private saves: readonly Saved[] = [];
   private busy = false;
-  /** Fields that other parts put into the new game's form, such as the difficulty. What they are called there goes into the save's `about`. */
-  readonly extras: HTMLElement;
 
-  constructor(private readonly shelf: Shelf, private readonly go: (save: Saved) => void) {
+  constructor(private readonly shelf: Shelf, private readonly go: (save: Saved | null) => void) {
     const { box } = this;
     box.id = 'front'; box.hidden = true;
     box.innerHTML = `<h1>Wimhollow</h1>
       <nav data-page="home"><button type="button" class="on"><b>Continue</b><small></small></button><button type="button" class="fresh">New game</button><button type="button" class="all">Load game</button></nav>
-      <form data-page="new" class="paper"><h2>New game</h2><label>Name of this game<input name="title" maxlength="${LONGEST_TITLE}" required spellcheck="false" ${NO_FILL}></label><div class="extras"></div><footer><button type="button" class="back">Back</button><button type="submit">Start</button></footer></form>
+      <form data-page="new" class="paper"><h2>New game</h2><label>Name of this game<input name="title" maxlength="${LONGEST_TITLE}" required spellcheck="false" ${NO_FILL}></label><fieldset><legend>Combat</legend>${HARD.map(([id, name]) => `<label><input type="radio" name="difficulty" value="${id}"${id === 'normal' ? ' checked' : ''}><span>${name}</span></label>`).join('')}</fieldset><small class="tells"></small><footer><button type="button" class="back">Back</button><button type="submit">Start</button></footer></form>
       <section data-page="list" class="paper"><h2>Load game</h2><ul></ul><footer><button type="button" class="back">Back</button></footer></section>
       <p role="status"></p>`;
-    this.extras = this.get('.extras');
+    this.get('fieldset').addEventListener('change', () => this.tell());
     this.get('.on').addEventListener('click', () => { if (this.saves[0]) this.pick(this.saves[0]); });
     this.get('.fresh').addEventListener('click', () => this.show('new'));
     this.get('.all').addEventListener('click', () => this.show('list'));
@@ -80,7 +84,7 @@ export class Front {
     this.get('.on').hidden = this.get('.all').hidden = !last;
     if (last) this.get('.on small').textContent = `${last.title} · ${lasted(last.spent)}`;
     if (page === 'list') this.list();
-    if (page === 'new') { const title = this.get<HTMLInputElement>('input[name=title]'); title.value = this.unused(); title.focus(); title.select(); }
+    if (page === 'new') { const title = this.get<HTMLInputElement>('input[name=title]'); title.value = this.unused(); title.focus(); title.select(); this.tell(); }
     else this.get(page === 'home' ? (last ? '.on' : '.fresh') : '[data-page=list] button').focus();
   }
   /** "My hollow", or "My hollow 2" once there is one. */
@@ -110,11 +114,13 @@ export class Front {
     row.querySelector<HTMLElement>('.keep')!.focus();
   }
 
+  private get hard() { const picked = this.get<HTMLInputElement>('[name=difficulty]:checked').value; return HARD.find(([id]) => id === picked)!; }
+  private tell() { this.get('.tells').textContent = `${this.hard[2]} You can change it later.`; }
   private start() {
-    const { title, ...about } = Object.fromEntries([...new FormData(this.get<HTMLFormElement>('form'))].map(([key, value]) => [key, String(value)])), name = title?.trim();
+    const name = this.get<HTMLInputElement>('input[name=title]').value.trim();
     if (!name) { this.say('Give your game a name.'); return; }
-    return this.trying(async () => { this.leave(await this.shelf.make(name, about)); });
+    return this.trying(async () => { this.leave(await this.shelf.make(name, this.hard[0])); });
   }
   private pick(save: Saved) { if (!this.busy) this.leave(save); }
-  private leave(save: Saved) { for (const type of ['keydown', 'keyup'] as const) window.removeEventListener(type, this.key, true); document.body.classList.remove('at-front'); this.box.remove(); this.go(save); }
+  private leave(save: Saved | null) { for (const type of ['keydown', 'keyup'] as const) window.removeEventListener(type, this.key, true); document.body.classList.remove('at-front'); this.box.remove(); this.go(save); }
 }

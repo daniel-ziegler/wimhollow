@@ -10,6 +10,8 @@
 #speed kbd { padding: .05em .45em; border-radius: .4rem; background: #fff3c0; color: #1d1830; font: inherit; font-weight: 700; }
 :is(#speed, #speed-test) .careful { color: #ffdf86; }
 #speed-test pre { overflow: auto; white-space: pre; font: .78rem/1.45 ui-monospace, monospace; user-select: text; -webkit-user-select: text; }
+#speed-test h2 { margin: 0; font-size: 1.3rem; }
+#speed-test .code { font-size: 1.05rem; font-weight: 700; user-select: text; -webkit-user-select: text; }
 #speed-test .answers { display: flex; flex-wrap: wrap; gap: .5rem; }
 :where(.by-touch) { #speed kbd { display: none; } }
 .bare-page :is(#hud, #labels) { display: none; }

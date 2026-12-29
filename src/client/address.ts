@@ -12,15 +12,26 @@ export const AS_ALPHA = ALPHA || (!__TRY__ && said.has('alpha'));
 /** All that an address may say in the alpha. `solo` opens a save of this browser again after a reload. Whatever else someone types there, such as ?dev or ?test, does nothing. */
 const IN_ALPHA = ['alpha', 'solo'];
 const given = AS_ALPHA ? new URLSearchParams([...said].filter(([key]) => IN_ALPHA.includes(key))) : said;
+/** The speed check for anyone, which plays by itself: ?speedtest (ui/speed-check.ts). It shows the game as players have it. */
+export const CHECKS_SPEED = !__TRY__ && !AS_ALPHA && given.has('speedtest');
 /** Whether this page has what only the team uses: notes, the menus that jump around, the whole map. On the prototype, test copies and pages made for trying, but not on the live game or in the alpha. */
-export const OURS = !AS_ALPHA && takesNotes(__TRY__ ? '' : location.hostname);
+export const OURS = !AS_ALPHA && !CHECKS_SPEED && takesNotes(__TRY__ ? '' : location.hostname);
 /** The situation that this page opens in, or null in the ordinary game. '' is one that the address describes by itself. */
 export const TEST: string | null = __TRY__ ? null : given.get('test');
 /** The stage of the game that this page begins at (rules/features/stages.ts), with a menu of all of them: ?stages, or ?stage=canoe. null everywhere else. '' is the first. */
 export const STAGE: string | null = !__TRY__ && TEST === null && (given.has('stages') || given.has('stage')) ? given.get('stage') ?? '' : null;
+/** The world of one's own that this page opens, which this browser keeps (solo/): ?solo=its-id. '' is the last one played. null everywhere else, and wherever nothing may be saved. */
+export const SOLO: string | null = !__TRY__ && TEST === null && STAGE === null && !given.has('alone') ? given.get('solo') : null;
+/** This page opens at the front screen of the alpha (ui/front.ts), where people choose which world of theirs that is. */
+export const FRONT = AS_ALPHA && TEST === null && STAGE === null && !given.has('alone') && SOLO === null;
+/** Either way it plays a world of one's own. */
+export const KEEPS = SOLO !== null || FRONT;
+/** Where the front screen is. */
+export const START = AS_ALPHA && !ALPHA ? '/?alpha' : '/';
 function whole(): URLSearchParams {
   // The real game in every other way, but always in this page only.
   if (STAGE !== null) { const all = new URLSearchParams(given); all.set('world', HOME); all.set('alone', ''); return all; }
+  if (CHECKS_SPEED) return new URLSearchParams({ world: given.get('world') ?? HOME, time: 'day', alone: '', speedtest: '' });
   if (TEST === null) return given;
   // Whatever the address says itself goes before what the link stands for.
   const all = new URLSearchParams({ world: 'meadow', time: 'day' });
@@ -32,7 +43,7 @@ function whole(): URLSearchParams {
 export const query = whole();
 const asked = query.get('world');
 /** The world that this page opens. */
-export const WORLD: WorldName = isWorldName(asked) && (isSharedWorld(asked) || query.has('alone')) ? asked : __TRY__ ? 'prototype' : HOME;
+export const WORLD: WorldName = KEEPS ? HOME : isWorldName(asked) && (isSharedWorld(asked) || query.has('alone')) ? asked : __TRY__ ? 'prototype' : HOME;
 const shows = query.get('show');
 // Before anything asks what goes in which slot. Every world with gear has the newer kind, as on the server (room.ts). These pages for trying things are still about the one before.
 SPIRIT.on = shows !== 'offhands' && shows !== 'between' && ADVENTURES[WORLD]?.gear === true;
