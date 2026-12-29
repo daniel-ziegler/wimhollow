@@ -6,7 +6,7 @@ import { far } from '../numbers';
 import { LANDMARK_RADIUS, type LandmarkLook } from '../things';
 import type { Player } from '../world';
 import type { Region } from '../wide-map';
-import { impsIn, rouse } from './combat';
+import { areDensPlanned, densOf, impsIn, rouse } from './combat';
 import { luckyFind } from './drops';
 import type { Feature } from './feature';
 import { hides } from './gathering';
@@ -58,6 +58,18 @@ function furnish(adventure: Adventure, region: Region) {
   }
 }
 
+/** Where the signs of the big camps stand (hunts.ts), so that people see from a distance what they walk into. They aren't things, because homes are somewhere else after each start. Nobody bumps into one. */
+const signs = new WeakMap<Adventure, { at: { x: number; z: number }[]; next: number }>();
+/** How often it looks whether the group has come far enough for them, in milliseconds. */
+const SIGNS = 5000;
+function sign(adventure: Adventure) {
+  const had = signs.get(adventure);
+  if ((had && adventure.now < had.next) || !areasOf(adventure).length || !areDensPlanned(adventure)) return;
+  const at = densOf(adventure).bigOnes().map(d => ({ x: Math.round(d.x * 100) / 100, z: Math.round(d.z * 100) / 100 }));
+  signs.set(adventure, { at, next: adventure.now + SIGNS });
+  if (at.length !== (had?.at.length ?? 0)) adventure.news('regions', { big: at });
+}
+
 export const regions: Feature = {
   gear: true,
   open(adventure) {
@@ -68,7 +80,12 @@ export const regions: Feature = {
       adventure.remember(note, true);
     }
   },
+  joined(adventure, player) {
+    const at = signs.get(adventure)?.at;
+    if (at?.length) adventure.news('regions', { big: at }, player);
+  },
   step(adventure) {
+    sign(adventure);
     for (const thing of adventure.things.values()) if (thing.kind === 'camp_chest' && thing.state.open && adventure.now >= Number(thing.state.until)) adventure.change(thing, { open: false, until: 0 });
   },
   use: {
