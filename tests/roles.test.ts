@@ -470,13 +470,13 @@ describe('cutting wood', () => {
     m.adventure.add('workbench', X + 1.2, Z, {}); m.run(21 * MINUTES);
     expect([...land.felled].sort()).toEqual([1, 2]);
   });
-  it('clears a stump for good, but not with the presses that felled the tree', () => {
+  it('clears a stump for good, from when its tree begins to fall', () => {
     const m = meadow(GROVE), { land } = m.adventure, ada = m.join('Ada', X, Z, 'axe_stone'), hit = () => m.ask(ada, 'chopping', { stump: 1 });
     hit(); m.ask(ada, 'chopping', { stump: 'x' });
     for (let i = 0; i < 20 && !land.felled.has(1); i++) { m.run(900); m.ask(ada, 'chopping', { tree: 1, off: 0, long: 500 }); }
-    for (let i = 0; i < 4; i++) { m.run(500); hit(); }
+    m.run(350); hit(); m.run(400); hit(); m.run(400); hit();
     expect(m.adventure.recall('chopping:bare')).toBeUndefined();
-    m.run(3000); for (let i = 0; i < 6; i++) { m.run(500); hit(); }
+    m.run(400); hit();
     expect(m.adventure.recall('chopping:bare')).toEqual([1]);
     ada.x = X - 3; m.run(30 * MINUTES); expect(land.felled.has(1)).toBe(true);
   });
