@@ -1,17 +1,20 @@
 // What the address asks for. A page made with "npm run try" has it built in, and ?test=knives stands for a whole situation from test-links.ts.
+import { ALPHA } from '../rules/alpha';
 import { isLone } from '../rules/lone-worlds';
 import { ADVENTURES, HOME, isSharedWorld, isWorldName, type WorldName } from '../rules/lands';
 import { SPIRIT } from '../rules/spirit';
 import { TEST_LINKS } from './test-links';
 
 const given = new URLSearchParams(__TRY__ || location.search);
+/** Whether this page is the alpha, or shows what it is like: ?alpha at any address of the game. */
+export const AS_ALPHA = ALPHA || (!__TRY__ && given.has('alpha'));
 /** The situation that this page opens in, or null in the ordinary game. '' is one that the address describes by itself. */
 export const TEST: string | null = __TRY__ ? null : given.get('test');
 /** The stage of the game that this page begins at (rules/features/stages.ts), with a menu of all of them: ?stages, or ?stage=canoe. null everywhere else. '' is the first. */
 export const STAGE: string | null = !__TRY__ && TEST === null && (given.has('stages') || given.has('stage')) ? given.get('stage') ?? '' : null;
 function whole(): URLSearchParams {
   // The real game in every other way, but always in this page only.
-  if (STAGE !== null) { const all = new URLSearchParams(given); all.set('world', 'wide'); all.set('alone', ''); return all; }
+  if (STAGE !== null) { const all = new URLSearchParams(given); all.set('world', HOME); all.set('alone', ''); return all; }
   if (TEST === null) return given;
   // Whatever the address says itself goes before what the link stands for.
   const all = new URLSearchParams({ world: 'meadow', time: 'day' });

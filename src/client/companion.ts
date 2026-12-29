@@ -11,7 +11,7 @@ import type { GuideStep } from '../rules/features/guide-steps';
 import { REVIVE } from '../rules/features/revive';
 import { beatsOf, breathsOf, reading } from './beats';
 import { fightOf } from './fight';
-import { AT_STONES, HARD, hardAt, hardGround, type HardId, type HardPlace } from '../rules/hard-places';
+import { AT_STONES, HARD, hardAt, hardGround, pastStones, type HardId, type HardPlace } from '../rules/hard-places';
 import { mountainOf } from '../rules/mountain';
 import { mistOf } from './mist';
 import type { Game } from './game';
@@ -60,7 +60,7 @@ const PACE = {
   looks: 400,
   /** So far ahead of you it looks for places that are too hard for you, in tiles, and how fast you have to walk there, in tiles a second. */
   warns: [4, 7], strolls: 1,
-  /** At the old stones it warns you every time you pass them, but not while you step back and forth over the edge: you have to be out of there for so long first. Where something else comes first, the warning waits for at most so long. In milliseconds. */
+  /** At the old stones it warns you every time you pass them, but not while you step back and forth over the edge: you have to be away from there for so long first. Where something else comes first, the warning waits for at most so long. In milliseconds. */
   outside: 20_000, late: 10_000,
   /** It stays this far from the light that you time your blows by, in tiles. */
   apart: 0.6,
@@ -188,15 +188,16 @@ export class Companion {
 
   /** What it has said before a hard place already, as the rules keep it. null: they haven't said. */
   warned: Set<string> | null = null; private warnedAt = -Infinity;
-  /** When you were last in each area with stones, and the one that you have just walked into. */
+  /** When you were last in each area with stones, and the one that you have just come to. */
   private readonly wasIn = new Map<HardId, number>(); private entered: { place: HardId; at: number } | null = null; private stood = false; private stones = 0; private readonly met = new Set<HardId>();
-  /** Warns you once you pass the old stones into a hard area, every time until the Seamantis is beaten. */
+  /** Warns you as you come close to the old stones before a hard area, or walk in between them, every time until the Seamantis is beaten. */
   private warnsAtStones(now: number, me: Spot, quiet: boolean) {
-    const place = hardGround(this.game.land, me.x, me.z);
-    if (!place) this.entered = null;
-    else {
+    const here = hardGround(this.game.land, me.x, me.z), next = pastStones(this.game.land, me.x, me.z);
+    if (!here && !next) this.entered = null;
+    for (const place of [here, next]) {
+      if (!place) continue;
       // Whoever begins in there has passed none.
-      if (this.stood && now - (this.wasIn.get(place) ?? -Infinity) > PACE.outside) this.entered = { place, at: now };
+      if ((this.stood || place === next) && now - (this.wasIn.get(place) ?? -Infinity) > PACE.outside) this.entered = { place, at: now };
       this.wasIn.set(place, now);
     }
     this.stood = true;

@@ -741,9 +741,10 @@ class Fight {
     const { adventure } = this, had = imp.hp, key = adventure.key(player), unseen = (fedOf(player).hides ?? 0) > 1 && !imp.grazed?.has(key) && this.imps.unseen(imp, player);
     if (!far && !calm && !move.still && hasSpice(player, 'bellsquash')) move = { ...move, push: move.push * SPICE.springy };
     if (unseen) (imp.grazed ??= new Set()).add(key); else imp.hitBy.add(key);
-    if (calm && !kindOf(imp).takes && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move, far);
+    let did: number;
+    if (calm && !kindOf(imp).takes && imp.hp > move.damage) { this.imps.sting(imp, move.damage); did = had - imp.hp; } else did = this.imps.strike(imp, dir, move, far);
     if (unseen && imp.hp > 0) imp.target = null; else { imp.hitBy.add(key); this.imps.turnTo(imp, this.mind(player, imp, had, far)); }
-    adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: round(dir), did: round(had - imp.hp), ...(far && { far }) });
+    adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: round(dir), did: round(did), ...(far && { far }) });
     if (imp.hp === 0) this.ended(imp);
   }
   private beaten(player: Player, imp: Imp, did: number) {
@@ -774,7 +775,7 @@ class Fight {
     const hero = this.hero(player), had = imp.hp; this.fights(hero);
     const over = this.imps.sting(imp, damage), minds = this.mind(player, imp, had, true);
     if (this.adventure.gear) this.imps.turnTo(imp, minds); else imp.target ??= player.id;
-    const did = round(had - imp.hp);
+    const did = round(over ? damage : had - imp.hp);
     if (over) this.beaten(player, imp, did); else if (did) this.adventure.news('combat', { stung: imp.id, by: player.id, did }, player);
   }
   /** Gives health back, and returns how much of it was missing. */

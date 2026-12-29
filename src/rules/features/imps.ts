@@ -265,31 +265,32 @@ export class Imps {
   }
 
   /** Someone hit it. `angle` is the way it is pushed. */
-  strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean }, far = false) {
-    const own = kindOf(imp), blow = { ...hit, far };
-    imp.hp = Math.max(0, imp.hp - (own.takes?.(imp, angle, blow) ?? hit.damage));
+  strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean }, far = false): number {
+    const own = kindOf(imp), blow = { ...hit, far }, took = own.takes?.(imp, angle, blow) ?? hit.damage;
+    imp.hp = Math.max(0, imp.hp - took);
     imp.row++;
     imp.returning = false; imp.provoked = this.adventure.now;
     const dead = imp.hp === 0, maddened = imp.row >= own.temper;
     // Whoever is stunned stays stunned, where it is.
     const drag = !dead && hit.drag;
     if (drag && imp.state === 'stunned') { imp.vx = Math.sin(angle) * hit.push * 1.5; imp.vz = Math.cos(angle) * hit.push * 1.5; }
-    if (!dead && imp.state === 'stunned') return;
+    if (!dead && imp.state === 'stunned') return took;
     const tough = !dead && (own.steady?.(imp) || !drag && imp.mad && imp.state !== 'tired');
     const push = hit.still ? 0 : dead ? own.killPush : drag ? hit.push : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
     const reacts = reactsOf(imp.kind), { pushed = 1, slips = 0 } = own.power ?? {}, goes = push * (dead ? reacts.flies : drag ? 1 : reacts.push * pushed);
     // A nimble one goes off to one side.
     const off = dead || drag ? angle : angle + (slips && imp.row % 2 ? slips : -slips);
     imp.vx = Math.sin(off) * goes; imp.vz = Math.cos(off) * goes;
-    if (tough) return;
+    if (tough) return took;
     const special = dead ? null : own.struck?.(imp, angle, imp.state, blow, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? null;
-    if (special) { if (special !== true) this.set(imp, special); return; }
+    if (special) { if (special !== true) this.set(imp, special); return took; }
     imp.facing = angle + Math.PI;
     imp.mad = maddened;
     imp.barrier = null;
     this.set(imp, dead ? 'dead' : 'hurt');
     // As far as ever, in less or more time. At 0 it is there in one step.
     if (!dead) { const k = slides(reacts.slide), much = slides(1) / (1 - slides(1)) * (1 - k) / k; imp.vx *= much; imp.vz *= much; }
+    return took;
   }
 
   /** Harm that comes on top of a blow, such as a burn. It pushes nobody and stops nothing. Returns whether that was the end of it. */

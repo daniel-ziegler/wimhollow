@@ -26,6 +26,7 @@ import { offAtOnce, QUICK, wearsAtOnce } from '../quick-gear';
 import { backIn, gearSlots, slotFor, toolSlots } from './gear';
 import { dashOf } from '../../dash';
 import { spiritOf } from '../../spirit';
+import { isSeed, SEED_POCKETS } from '../../../rules/items';
 import type { Energy } from '../../../rules/spirit';
 import { fightOf } from '../../fight';
 import { goesOver, hasPlaceFor, needsPlanter } from '../../placing';
@@ -48,7 +49,11 @@ import { studio, type Clothes, type Model } from '../../view/studio';
 import { hands } from '../../hands';
 
 const line = (paths: string, width = 3.6) => `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
-const ICONS: Record<Group, string> = {
+/** A kind of its own in the bag: all seeds lie in the seed bag (docs/guide/items.md). */
+type Kind = Group | 'seeds';
+const KINDS_OF: Readonly<Record<Kind, string>> = { ...GROUPS, seeds: 'Seeds' };
+const ICONS: Record<Kind, string> = {
+  seeds: line('<path d="M17 15C9 21 5 28 5 34c0 7 6 10 19 10s19-3 19-10c0-6-4-13-12-19"/><path d="M15 15h18M17 15 12 6c4 2 6 0 8-2 2 3 6 3 8 0 2 2 4 4 8 2l-5 9"/><path d="M24 38v-7c-5 0-7-2-7-6 5 0 7 2 7 6 0-4 2-6 7-6 0 4-2 6-7 6"/>'),
   plants: line('<path d="M24 44V22"/><path d="M24 26C10 27 5 18 5 8c12 0 19 6 19 18Z"/><path d="M24 32c0-11 7-16 19-16 0 11-7 17-19 16Z"/>'),
   gems: line('<path d="M14 7h20l9 12-19 23L5 19Z"/><path d="M5 19h38M17 19l7 23 7-23-7-12Z"/>'),
   weapons: line('<path d="M43 5 30 7 14 27l7 7L41 18Z"/><path d="m10 24 14 14M16 32 6 42"/>'),
@@ -57,11 +62,11 @@ const ICONS: Record<Group, string> = {
 };
 const CROSS = line('<path d="m9 9 30 30M39 9 9 39"/>', 7), TICK = line('<path d="m8 26 11 11L40 11"/>', 8);
 const PATCH_ORDER = ['charm', 'connector', 'heart'];
-const isTab = (value: unknown): value is Group => typeof value === 'string' && Object.hasOwn(GROUPS, value);
+const isTab = (value: unknown): value is Kind => typeof value === 'string' && Object.hasOwn(KINDS_OF, value);
 /** Everything is in one list, sorted by one of these. A tab beside it puts its kind on top, and the rest below in gray. */
 const SORTS = { kind: 'Kind', newest: 'Newest', name: 'Name', most: 'Amount' } as const;
 type Sort = keyof typeof SORTS;
-const KIND_ORDER: readonly Group[] = ['weapons', 'tools', 'plants', 'gems', 'materials'];
+const KIND_ORDER: readonly Kind[] = ['weapons', 'tools', 'plants', 'seeds', 'gems', 'materials'];
 const ALL = line('<path d="M7 7h14v14H7ZM27 7h14v14H27ZM7 27h14v14H7ZM27 27h14v14H27Z"/>');
 const LENS = line('<circle cx="21" cy="21" r="13"/><path d="m31 31 11 11"/>', 5), OUT = line('<path d="M20 10H8v30h30V28"/><path d="M27 6h15v15M42 6 22 26"/>', 5), BACK = line('<path d="M20 10H8v30h30V28"/><path d="M22 11v15h15M22 26 42 6"/>', 5);
 const SPARKS = line('<path d="M24 6c1 11 6 16 17 18-11 2-16 7-17 18-1-11-6-16-17-18C18 22 23 17 24 6Z"/>', 3);
@@ -150,7 +155,7 @@ export const bag: StartScreen = app => {
   let swung: unknown, out = 0;
   /** Tells everyone what you hold. */
   const tell = () => { const item = inSlot(hand), now = item ? `${item} ${hand}` : ''; if (now !== told) { told = now; app.ask('bag', { hand: item, at: hand }); } app.hold(item); };
-  let wide = false, open = false, page: 'items' | 'board' | 'recipes' | 'cooking' | 'outfits' = 'items', dish: DishId | 'how' | null = null, group: Group | null = null, shown: RecipeId | null = null, note = '';
+  let wide = false, open = false, page: 'items' | 'board' | 'recipes' | 'cooking' | 'outfits' = 'items', dish: DishId | 'how' | null = null, group: Kind | null = null, shown: RecipeId | null = null, note = '';
   /** Whether the patchwork has a window of its own. */
   let apart = kept.read<boolean>('board-apart') === true;
   /** The bag's own window was closed, while the patchwork or the chest beside it stays open. */
@@ -320,7 +325,6 @@ export const bag: StartScreen = app => {
   const calling = () => { if (open || hand !== null || waits || !placed || inFight()) return -1; const i = [...bar, made].findIndex(item => item && !called.has(callOf(item)) && itemInfo(item).use && count(item) && !comes(item) && !placed!.includes(item) && !(isSeed(item) && placed!.some(isSeed)) && hasPlaceFor(game, item)); return i < 0 && inSlot(WAND) && count('branch') && !placed.includes('builders_wand') && !called.has('builders_wand') ? WAND : i; };
   /** The signs that this person has seen, all seeds as one, and how long the others have shown so far. */
   const called = new Set(kept.read<string[]>('called') ?? []), callSeen = new Map<string, number>();
-  const isSeed = (item: ItemId) => itemInfo(item).use === 'Plant';
   const inFight = () => { const { x, z } = game.position; return fightOf(game).nearest(x, z, ANGRY, true) !== null; };
   /** How many there are. One that shows something else about itself, such as its water, only says so from two up. */
   const many = (item: ItemId, n: number) => `${overlay(item)}${overlay(item) && n < 2 ? '' : `<b class="count">${n}</b>`}`;
@@ -360,8 +364,8 @@ export const bag: StartScreen = app => {
   }).join('');
   const empty = (have: number, all: number) => '<div class="pocket none"></div>'.repeat(Math.max(0, all - have));
 
-  const tabOf = (item: ItemId): Group => itemInfo(item).group;
-  const tabs = () => KIND_ORDER.map(id => ({ id, name: GROUPS[id] as string, icon: ICONS[id] }));
+  const tabOf = (item: ItemId): Kind => (game.gear && isSeed(item) ? 'seeds' : itemInfo(item).group);
+  const tabs = () => KIND_ORDER.filter(id => id !== 'seeds' || game.gear).map(id => ({ id, name: KINDS_OF[id], icon: ICONS[id] }));
   /** Patches are only on the Patchwork page, because Tobias asked for that. Until people have their Needle there is none, so they are in the bag. */
   const onBoard = (item: ItemId) => canSew(game) && isPatch(item);
   /** The order of the kinds, and of what is worn or sewn within them, and then the name. */
@@ -372,9 +376,9 @@ export const bag: StartScreen = app => {
     newest: (a, b) => (arrived.get(b) ?? 0) - (arrived.get(a) ?? 0) || byName(a, b), name: byName, most: (a, b) => count(b) - count(a) || byName(a, b),
   };
   /** The parts of the list. Only the first is counted, so that nothing looks as if it took a space that doesn't. The free spaces come last, so that nobody has to scroll past them. */
-  type Part = 'spaces' | 'bar' | 'free' | 'yours';
-  const PARTS: Record<Part, string> = { spaces: '', bar: 'In your bar', free: 'Takes no space', yours: 'Always with you' };
-  const partOf = (item: ItemId, slot: number | null): Part => (!canPutDown(item) ? 'yours' : slot !== null ? 'bar' : isLoose(item) ? 'spaces' : 'free');
+  type Part = 'spaces' | 'bar' | 'seeds' | 'free' | 'yours';
+  const PARTS: Record<Part, string> = { spaces: '', bar: 'In your bar', seeds: 'Seed bag', free: 'Takes no space', yours: 'Always with you' };
+  const partOf = (item: ItemId, slot: number | null): Part => (!canPutDown(item) ? 'yours' : tabOf(item) === 'seeds' ? 'seeds' : slot !== null ? 'bar' : isLoose(item) && !isSeed(item) ? 'spaces' : 'free');
   /** Whether the tab beside the list is about this item, or none is chosen. The others are gray and come after it. */
   const wanted = (item: ItemId) => group === null || tabOf(item) === group;
   /** Whether the search leaves this item in the list. */
@@ -385,13 +389,16 @@ export const bag: StartScreen = app => {
     const stacks = mine.flatMap(([item]) => stacksOf(item).map(({ count, slot }, i, all) => [item, count, i, slot, i === all.length - 1] as const));
     const name = tabs().find(tab => tab.id === group)?.name, none = '<p class="nothing">' + (search.trim() ? `Nothing here is called “${plain(search.trim())}”.` : `You have no ${name?.toLowerCase()} right now.`) + '</p>';
     // The parts with something of the chosen kind come first.
-    const parts = (Object.keys(PARTS) as Part[]).map(part => ({ part, has: stacks.filter(([item, , , slot]) => partOf(item, slot) === part) })).filter(({ has }) => has.length);
-    if (group !== null) parts.sort((a, b) => Number(b.has.some(([item]) => wanted(item))) - Number(a.has.some(([item]) => wanted(item))));
-    const full = `${used} of ${room} spaces full`, lacks = !stacks.length ? !whole : group !== null && !stacks.some(([item]) => wanted(item));
+    const parts = (Object.keys(PARTS) as Part[]).map(part => ({ part, has: stacks.filter(([item, , , slot]) => partOf(item, slot) === part) })).filter(({ part, has }) => has.length || (part === 'seeds' && group === 'seeds' && whole));
+    const first = ({ part, has }: (typeof parts)[number]) => Number(part === group || has.some(([item]) => wanted(item)));
+    if (group !== null) parts.sort((a, b) => first(b) - first(a));
+    const full = `${used} of ${room} spaces full`, lacks = !stacks.length ? !whole : group !== null && group !== 'seeds' && !stacks.some(([item]) => wanted(item));
     const pocket = ([item, n, nth, at, last]: (typeof stacks)[number]) => {
       const news = item === made ? 'Just made' : unseen.has(item) ? 'New' : '', stays = chest() && !canStore(item);
-      return `<button type="button" class="pocket ${wanted(item) ? '' : 'other'} ${stays ? 'stays' : ''} ${picked?.item === item && !picked.chest && (picked.nth ?? picked.stack?.slot) === (picked.nth === undefined ? at : nth) ? 'picked' : ''} ${home?.item === item && last ? 'home' : ''}" data-at="item-${item}${nth || ''}" data-item="${item}" data-nth="${nth}" data-tip="${item}">${picture(item)}${many(item, n)}<span>${ITEMS[item].name}</span>${at !== null ? `<kbd>${at + 1}</kbd>` : ''}${news && !nth ? `<em>${news}</em>` : ''}${(slotFor(item) && game.worn[slotFor(item)!] === item) || (toolOf(item) && bestTool(game.bag, toolOf(item)!) === item) ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
+      return `<button type="button" class="pocket ${wanted(item) ? '' : 'other'} ${stays ? 'stays' : ''} ${picked?.item === item && !picked.chest && (picked.nth ?? picked.stack?.slot) === (picked.nth === undefined ? at : nth) ? 'picked' : ''} ${home?.item === item && last ? 'home' : ''}" data-at="item-${item}${nth || ''}" data-item="${item}" data-nth="${nth}" data-tip="${item}">${picture(item)}${many(item, n)}<span>${tabOf(item) === 'seeds' ? ITEMS[item].name.replace(/ (seed|spore)$/, '') : ITEMS[item].name}</span>${at !== null ? `<kbd>${at + 1}</kbd>` : ''}${news && !nth ? `<em>${news}</em>` : ''}${(slotFor(item) && game.worn[slotFor(item)!] === item) || (toolOf(item) && bestTool(game.bag, toolOf(item)!) === item) ? `<i class="worn" aria-label="Worn">${TICK}</i>` : ''}</button>`;
     };
+    /** The seed bag, a pouch inside the bag. Its tab shows all of its pockets, and the list only those with something in them. */
+    const pouch = (has: typeof stacks) => `<div class="seed-bag"><h3>${ICONS.seeds}<b>${PARTS.seeds}</b><span>${has.length} of ${SEED_POCKETS} kinds<i>, takes no space</i></span></h3><div class="seeds">${has.map(pocket).join('')}${group === 'seeds' && whole ? empty(has.length, SEED_POCKETS) : ''}</div></div>`;
     return `<nav aria-label="Put one kind first">${[{ id: 'all', name: 'Everything', icon: ALL }, ...tabs()].map(({ id, name, icon }) => {
       const n = id === 'all' ? all.length : all.filter(([item]) => tabOf(item) === id).length, on = id === (group ?? 'all'), lit = home && home.item && !listed(home.item) && tabOf(home.item) === id;
       return `<button type="button" class="${n ? '' : 'nothing'} ${lit ? 'lit' : ''}" data-at="group-${id}" data-group="${id}" aria-label="${name}: ${n}" title="${name}" aria-pressed="${on}">${icon}${n && id !== 'all' ? `<b>${n}</b>` : ''}</button>`;
@@ -399,7 +406,7 @@ export const bag: StartScreen = app => {
       <section class="with-gear whole-names"><header><h2>${name ?? 'Everything'}</h2>
         <label class="search">${LENS}<input type="search" name="item-filter" data-at="search" value="${plain(search)}" placeholder="Search" aria-label="Search your items" ${NO_FILL} spellcheck="false" maxlength="30"></label>
         <div class="sorts" role="group" aria-label="Sort by">${Object.entries(SORTS).map(([id, name]) => `<button type="button" data-at="sort-${id}" data-sort="${id}" aria-pressed="${id === sort}">${name}</button>`).join('')}</div>${game.gear && !chest() ? levelRow(game) : ''}</header>
-        ${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear, false, slot => backIn(game, slot))}<div class="pockets">${lacks ? none : ''}${parts.map(({ part, has }) => `<h3 class="${part} ${part === 'spaces' && used >= room ? 'full' : ''}">${part === 'spaces' ? full : `${PARTS[part]}${part === 'yours' && chest() ? ', not for chests' : ''}`}</h3>${has.map(pocket).join('')}`).join('')}${whole && used < room ? `<h3>${used ? `${room - used} free ${room - used === 1 ? 'space' : 'spaces'}` : `All ${room} spaces free`}</h3>${empty(used, room)}` : ''}</div></section>`;
+        ${gearSlots(game.worn, picked?.item ?? null, undefined, game.gear, false, slot => backIn(game, slot))}<div class="pockets">${lacks ? none : ''}${parts.map(({ part, has }) => part === 'seeds' ? pouch(has) : `<h3 class="${part} ${part === 'spaces' && used >= room ? 'full' : ''}">${part === 'spaces' ? full : `${PARTS[part]}${part === 'yours' && chest() ? ', not for chests' : ''}`}</h3>${has.map(pocket).join('')}`).join('')}${whole && used < room ? `<h3>${used ? `${room - used} free ${room - used === 1 ? 'space' : 'spaces'}` : `All ${room} spaces free`}</h3>${empty(used, room)}` : ''}</div></section>`;
   }
   /** The tabs beside the list. In the bag where everything stays in its place they only light up a kind. */
   const kinds = (all: readonly ItemId[]) => `<nav aria-label="Show one kind">${[{ id: 'all', name: 'Everything', icon: ALL }, ...tabs()].map(({ id, name, icon }) => {
@@ -952,7 +959,7 @@ export const bag: StartScreen = app => {
     welcome() { lay(NO_SLOTS); made = null; before = null; arrived.clear(); unseen.clear(); arrivals = 0; settled = performance.now() + SETTLES_MS; chosen = []; placed = null; hand = null; waits = null; told = ''; handed = false; old = null; known = new Set(game.recipes); news = []; solved = null; gifts = []; cards = []; gift.hide(); card.hide(); moments.clear(); drop(); landed = null; app.hold(null); show(false); },
     changed() {
       for (const id of game.recipes) if (!known.has(id)) { known.add(id); hear({ recipe: id }, SAID_AFTER_MS); }
-      for (const [id, n] of listItems(game.bag)) if (n > (before?.[id] ?? 0)) { arrived.set(id, ++arrivals); if (before && !before[id] && performance.now() > settled) unseen.add(id); if (before && isPatch(id) && performance.now() > settled && !newPatches.has(id)) { newPatches.add(id); kept.write('new-patches', [...newPatches]); } }
+      for (const [id, n] of listItems(game.bag)) if (n > (before?.[id] ?? 0)) { arrived.set(id, ++arrivals); if (before && !before[id] && performance.now() > settled) { unseen.add(id); if (tabOf(id) === 'seeds' && id !== 'gem_seed' && id !== 'heirloom_seed' && !kept.read('seed-bag')) { kept.write('seed-bag', true); moments.tell({ title: 'Your seed bag', rows: [{ picture: picture(id), name: ITEMS[id].name, text: 'Seeds go in there by themselves. Choose one at an empty planter' }] }); } } if (before && isPatch(id) && performance.now() > settled && !newPatches.has(id)) { newPatches.add(id); kept.write('new-patches', [...newPatches]); } }
       for (const id of newPatches) if (!count(id)) newPatches.delete(id);
       const held = inSlot(hand);
       // The rules do the same, so that the numbers are right at once.
@@ -984,6 +991,7 @@ export const bag: StartScreen = app => {
       // A page made for trying that begins at the board.
       const { opens } = said as { opens?: unknown };
       if (opens === 'board' || opens === 'items') { page = opens; show(true); return; }
+      if (opens === 'none') { show(false); return; }
       // What you just crafted is in your hand at once.
       const { crafted } = said as { crafted?: unknown };
       if (isItemId(crafted)) { if (crafted === made && count(crafted)) { hand = null; take(FRESH); handed = true; } return; }
