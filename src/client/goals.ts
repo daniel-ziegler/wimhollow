@@ -160,8 +160,9 @@ function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'pla
       return { text: `Gather for ${itemInfo(dish).name}: ${listed(needs.map(([item, of]) => `${of} ${itemInfo(item).name}`))}`, count: `${have}/${all}`, places: near(t => { const crop = wildCrop(t); return crop !== null && missing.includes(CROPS[crop].fruit) && !t.state.gone; }) };
     }
     case 'grow': {
-      const { dishes } = STATION[1]!, made = cookbook.book.made.length;
-      return made < dishes ? { text: `Cook ${dishes} different dishes, to upgrade your cooking fire`, count: `${made}/${dishes}`, places: fire } : { text: `Upgrade your cooking fire to the ${STATION[1]!.name}`, places: fire };
+      const { name, dishes, needs } = STATION[1]!, made = cookbook.book.made.length, short = listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of);
+      if (made < dishes) return { text: `Cook ${dishes} different dishes, to upgrade your cooking fire`, count: `${made}/${dishes}`, places: fire };
+      return short.length ? { text: `Gather for the ${name}: ${listed(short.map(([item, of]) => `${of} ${itemInfo(item).name}`))}`, places: nowhere } : { text: `Upgrade your cooking fire to the ${name}`, places: fire };
     }
   }
 }

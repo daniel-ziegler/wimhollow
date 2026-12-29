@@ -17,8 +17,8 @@ const REACH = 10, ON_IT = 0.75, ANGRY = 5;
 const OVER = 0.5;
 /** It says that E talks to it once you stood still for this long, in milliseconds. E does so while you walk too, where it does nothing else (`spare`). */
 const STILL = 500;
-/** A thing that E could use is always closer than this. */
-const LAST = 2.5;
+/** A thing that E could use is always closer than this. Also after food in hand (BEHIND in food.ts): it is always beside you, so E would never eat otherwise. */
+const LAST = 6;
 /** Down the screen, along the ground, and how much of a tile up is seen as one. */
 const DOWN = { x: 0.6691, z: 0.7431 }, UP = 0.8391;
 
