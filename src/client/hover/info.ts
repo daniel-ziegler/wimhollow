@@ -79,6 +79,8 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
 };
 /** How to take something back that E does something else with. The button for it only shows now and then (ui/features/placing.ts), so whoever wonders can point at it. Fingers have the button. */
 const packs = (thing: Thing) => { const word = removeWord(thing); return word && useWord(thing) !== 'Pick up' && !matchMedia('(pointer: coarse)').matches ? ` Hold Q to ${word.toLowerCase()}.` : ''; };
+/** Somebody was quicker: it gets no line around it, which would promise that it can be opened. */
+const emptied = ({ kind, state }: Thing) => (kind === 'hideaway' || kind === 'chest') && state.open === true;
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const BOSSES: Readonly<Record<'wartlock' | BossKind, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; } };
@@ -129,7 +131,7 @@ export class Around {
         continue;
       }
       const say = THINGS_SAY[kind];
-      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: { thing: id }, tell: () => ({ name: kind === 'ore_rock' && isOre(state.ore) ? ORES[state.ore].name : say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Some thief must have the key.' : say.text + packs(thing), health: null, item: null, has: null }) });
+      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: emptied(thing) ? null : { thing: id }, tell: () => ({ name: kind === 'ore_rock' && isOre(state.ore) ? ORES[state.ore].name : say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'hideaway' && state.open ? 'Empty for now. Something new turns up in a day.' : kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Some thief must have the key.' : say.text + packs(thing), health: null, item: null, has: null }) });
     }
     return out;
   }
