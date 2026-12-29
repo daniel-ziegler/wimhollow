@@ -100,6 +100,10 @@ Show an early version as soon as it runs, and go back and forth on that. The che
 
 On the prototype, **N** sends a note to Claude with a picture, the spot, the gear and the version. `docs/notes.md` says how to read them.
 
+## Problems that players report
+
+In the alpha, a flag beside the music button sends a few words from any player, and the team reads them at `/reports`. `docs/reports.md` says how, and what may be sent.
+
 ## Where things are
 
 | Folder | What it does | May use |

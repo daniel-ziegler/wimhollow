@@ -47,6 +47,7 @@ import { awaitingPictures, fetchPictures } from './view/pictures';
 import type { ForestSettings } from './view/forest/style';
 import { ringed } from './view/forest/plants';
 import { keepTime, startTime } from './view/sky';
+import { offerReport, takesReports } from './ui/report';
 import { goToMenu } from './ui/go-to';
 import { stagesMenu } from './ui/stages';
 import { takesNotes } from '../rules/notes';
@@ -154,6 +155,7 @@ menu.begin(on => {
   // Alone there is no door to walk back in through.
   if (alone) location.reload(); else reloading = true;
 });
+if (takesReports()) offerReport(() => ({ x: game.position.x, z: game.position.z, world }), text => hud.notice(text));
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
 /** The screen for your own look. Pages made for trying and test links only have it with SHOW=colors, and the speed test never, because it starts by itself. */
 const picksLook = adventuring !== null && (TRY ? ['colors', 'waking'].includes(query.get('show') ?? '') : !query.has('speed-test'));
