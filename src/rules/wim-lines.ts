@@ -60,6 +60,7 @@ export const WIM_LINES = {
 
   'new.farm': { part: NEW, when: 'A little after the Seamantis, just before the first goal about farming and cooking comes up. He says it once', in: INTRO, text: 'Mmm, berries. They grow all along the paths. You could plant some. You could even cook some. I’d only watch, of course.' },
 
+  rain: { part: ANY, when: 'A few seconds after it starts to rain, the first time you are there for it. He says it once', in: GEAR, text: 'Mmm pitter-patter.' },
   revive: { part: ANY, when: 'You lost your last heart, and Wim brings you back', in: ALL, text: 'There you are. You went out like a candle. Please don’t do that again. I only just found you.' },
   lantern: { part: ANY, when: 'Not said for now, because nights are calm. One minute before dusk of your first dangerous night. On the first trail, a little after you learn to make a lantern', in: GEAR, text: 'It gets dark soon. Spooky things can’t stand a lantern. Just saying.' },
   walls: { part: ANY, when: 'Not said for now, because nights are calm. The morning after your first dangerous night, if you have no safe home yet', in: GEAR, text: 'They’re getting braver. Next time a light won’t do. Walls keep them out, too.' },

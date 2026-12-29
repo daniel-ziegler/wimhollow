@@ -1,4 +1,4 @@
-// Wim, the light blue spirit, a small spark that is beside each person from the beginning, on every land with a ruin. All that is saved for each person is whether it has told them that they can go on without it, after the Seamantis, and which animals of the puzzles it has pointed out.
+// Wim, the light blue spirit, a small spark that is beside each person from the beginning, on every land with a ruin. All that is saved for each person is whether it has told them that they can go on without it, after the Seamantis, which animals of the puzzles it has pointed out, and whether they have heard it in their first rain.
 // Talk to it, and it says the first step that you haven't done yet. On the longer first trail it says a short thing by itself when you come close (client/companion.ts). That file moves it, and client/ui/features/companion.ts shows what it says.
 import { byHand } from './crafting';
 import type { Adventure, Note } from '../adventure';
@@ -128,14 +128,16 @@ export const NEW_ANIMALS = ['new.mole', 'new.hogs'] as const satisfies readonly 
 export type NewAnimal = (typeof NEW_ANIMALS)[number];
 const animalsNote = (adventure: Adventure, player: Player) => `wim:animals:${adventure.key(player)}`;
 const animalsBy = (adventure: Adventure, player: Player) => (adventure.recall(animalsNote(adventure, player)) ?? []) as NewAnimal[];
+const rainNote = (adventure: Adventure, player: Player) => `wim:rain:${adventure.key(player)}`;
 
 export const wim: Feature = {
-  joined(adventure, player) { if (adventure.gear && hasWim(adventure.thingsOf('ruin'))) adventure.news('wim', { parted: adventure.recall(partedNote(adventure, player)) === true, animals: animalsBy(adventure, player), warned: warnedOf(adventure, player) }, player); },
-  /** { talk: true }: they talk to it. { parted: true }: it has told them that they can go on without it. { animal }: it has pointed that one out. { warned: line }: it has said this before a hard place. */
-  ask(adventure, player, { talk, parted, animal, warned }) {
+  joined(adventure, player) { if (adventure.gear && hasWim(adventure.thingsOf('ruin'))) adventure.news('wim', { parted: adventure.recall(partedNote(adventure, player)) === true, animals: animalsBy(adventure, player), warned: warnedOf(adventure, player), rained: adventure.recall(rainNote(adventure, player)) === true }, player); },
+  /** { talk: true }: they talk to it. { parted: true }: it has told them that they can go on without it. { animal }: it has pointed that one out. { warned: line }: it has said this before a hard place. { rained: true }: it has said something about their first rain. */
+  ask(adventure, player, { talk, parted, animal, warned, rained }) {
     const seen = NEW_ANIMALS.find(a => a === animal), before = seen && adventure.gear ? animalsBy(adventure, player) : null;
     if (before && !before.includes(seen!)) adventure.remember(animalsNote(adventure, player), [...before, seen!]);
     if (typeof warned === 'string' && warned.startsWith('warn.') && isWimLine(warned) && adventure.gear) { const all = warnedOf(adventure, player); if (!all.includes(warned)) adventure.remember(warnedNote(adventure, player), [...all, warned].join(' ')); }
+    if (rained === true && adventure.gear) adventure.remember(rainNote(adventure, player), true);
     if (parted === true && adventure.gear) adventure.remember(partedNote(adventure, player), true);
     if (talk !== true || !hasWim(adventure.thingsOf('ruin'))) return;
     const next = nextStep(adventure, player);
