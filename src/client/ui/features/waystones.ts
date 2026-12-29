@@ -2,6 +2,7 @@
 import { DISSOLVES, RETURNS, type WaystoneNews } from '../../../rules/features/waystones';
 import { isWaystoneId, waystoneOf } from '../../../rules/waystones';
 import type { Thing } from '../../../rules/things';
+import { OURS, query } from '../../address';
 import { fightOf } from '../../fight';
 import { hearWaystones, TRAVEL, travelsIn, waystonesOf } from '../../waystones';
 import type { StartScreen } from './screen';
@@ -14,11 +15,13 @@ const SHUTS_MS = 260, DRAWS_MS = 250, OPENS_MS = 2500;
 const BESIDE = 2.4, SEEN = 14, ANGRY = 5;
 /** The way to the camera along the ground. A click on a stone lands on the ground behind it, up to so far away, and so far to each side. */
 const DOWN = { x: 0.6691, z: 0.7431 }, BEHIND = 2.2, ASIDE = 0.8;
+/** On the prototype and test copies everyone can go to every waystone from the start, but never on the live game or in the alpha. `?unpowered` in the address leaves them as players have them. */
+const ALL = OURS && !query.has('unpowered');
 const UNPOWERED = 'This isn’t fully powered yet.';
 
 export const waystones: StartScreen = app => {
   const { game } = app, blink = document.createElement('div'), travels = travelsIn(game);
-  let gone = 0, shuts = 0;
+  let gone = 0, shuts = 0, asked = !ALL;
   blink.id = 'waystone-blink'; blink.hidden = true;
   document.getElementById('hud')!.prepend(blink);
   const opens = () => { clearTimeout(gone); clearTimeout(shuts); gone = 0; blink.classList.remove('shuts'); };
@@ -50,10 +53,11 @@ export const waystones: StartScreen = app => {
       const stone = unpowered(), far = stone ? away(stone) : Infinity;
       return !stone || far > BESIDE || isBusy() ? null : { word: 'Touch', name: 'Waystone', far, at: { x: stone.x, y: 2.1, z: stone.z }, thing: stone.id, use: () => app.say(UNPOWERED) };
     },
-    welcome() { opens(); travels.clear(); },
+    welcome() { opens(); travels.clear(); asked = !ALL; },
     news(news) {
       const heard = news as WaystoneNews, now = performance.now();
-      if ('lit' in heard) { hearWaystones(game, heard); return; }
+      // A page that runs its own world hears this before it can send anything, so it asks right after.
+      if ('lit' in heard) { hearWaystones(game, heard); if (!asked) { asked = true; setTimeout(() => app.ask('waystones', { all: true })); } return; }
       if (!('who' in heard)) return;
       const you = heard.who === game.you, arrives = heard.now === 'arrives';
       // Whoever arrives waits until the screen is open again.

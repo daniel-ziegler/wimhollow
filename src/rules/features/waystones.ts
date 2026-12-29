@@ -28,7 +28,9 @@ const ARRIVES = 2500;
 /** People are looked at this often, in milliseconds. */
 const LOOKS = 400;
 
-interface Mine { lit: Set<WaystoneId>; bought: Set<WaystoneId> }
+/** `all`: their page asked for every one of them, for trying things. That is never saved, so what they really bought stays as it is. */
+interface Mine { lit: Set<WaystoneId>; bought: Set<WaystoneId>; all?: true }
+const canGo = ({ all, bought }: Mine, id: WaystoneId) => all === true || bought.has(id);
 const all = new WeakMap<Adventure, { people: Map<string, Mine>; next: number; mountain: boolean; going: Map<Player, { to: WaystoneId; at: number }> }>();
 const worldOf = (adventure: Adventure) => { let of = all.get(adventure); if (!of) all.set(adventure, of = { people: new Map(), next: 0, mountain: isMistCleared(adventure), going: new Map() }); return of; };
 const noteOf = (key: string) => `waystones:${key}`;
@@ -43,8 +45,8 @@ function mineOf(adventure: Adventure, player: Player): Mine {
   return mine;
 }
 function tell(adventure: Adventure, player: Player) {
-  const { lit, bought } = mineOf(adventure, player);
-  adventure.news('waystones', { lit: [...lit], bought: [...bought], mountain: worldOf(adventure).mountain } satisfies WaystoneNews, player);
+  const mine = mineOf(adventure, player);
+  adventure.news('waystones', { lit: [...mine.lit], bought: WAYSTONE_IDS.filter(id => canGo(mine, id)), mountain: worldOf(adventure).mountain } satisfies WaystoneNews, player);
 }
 function save(adventure: Adventure, player: Player, id: WaystoneId) {
   const { lit, bought } = mineOf(adventure, player);
@@ -61,6 +63,14 @@ function light(adventure: Adventure, player: Player, id: WaystoneId): boolean {
   return true;
 }
 
+/** Everyone on the team can go to all of them from the start, which Becca asked for. The page asks (client/ui/features/waystones.ts), and worlds of strangers, without test tools, say no. */
+function openAll(adventure: Adventure, player: Player) {
+  const mine = mineOf(adventure, player);
+  if (!adventure.testing || mine.all || !hasWaystones(adventure.land.map)) return;
+  mine.all = true;
+  for (const stone of adventure.thingsOf('waystone')) adventure.show(player, stone);
+  tell(adventure, player);
+}
 /** The nearest spot with room for one. People may have built something where it should be. */
 function roomFor(adventure: Adventure, { x, z }: { x: number; z: number }) {
   const { land } = adventure, big = [...adventure.things.values()].filter(t => t.kind !== 'pickup' && t.kind !== 'bramble' && far(t, { x, z }) < ROOM + 3);
@@ -71,8 +81,8 @@ function roomFor(adventure: Adventure, { x, z }: { x: number; z: number }) {
   return null;
 }
 function buy(adventure: Adventure, player: Player, id: WaystoneId) {
-  const { bought, lit } = mineOf(adventure, player);
-  if (bought.has(id) || waystoneOf(id).free || !hasWaystones(adventure.land.map) || !besideTrader(adventure, player) || (waystoneOf(id).mountain && !worldOf(adventure).mountain)) return;
+  const mine = mineOf(adventure, player), { bought, lit } = mine;
+  if (canGo(mine, id) || waystoneOf(id).free || !hasWaystones(adventure.land.map) || !besideTrader(adventure, player) || (waystoneOf(id).mountain && !worldOf(adventure).mountain)) return;
   if (!adventure.take(player, priceOf(id))) return;
   bought.add(id); lit.add(id);
   save(adventure, player, id);
@@ -82,7 +92,7 @@ const fights = (adventure: Adventure, player: Player) => healsAt(adventure, play
 const placeOf = (adventure: Adventure, id: WaystoneId) => adventure.thingsOf('waystone').find(t => t.state.stone === id);
 function go(adventure: Adventure, player: Player, id: WaystoneId) {
   const { going } = worldOf(adventure);
-  if (going.has(player) || !placeOf(adventure, id) || !mineOf(adventure, player).bought.has(id) || isDown(adventure, player)) return;
+  if (going.has(player) || !placeOf(adventure, id) || !canGo(mineOf(adventure, player), id) || isDown(adventure, player)) return;
   if (isRiding(adventure, player) || fights(adventure, player)) {
     adventure.news('waystones', { stays: true } satisfies WaystoneNews, player);
     adventure.say(player, isRiding(adventure, player) ? 'Not while you are in the canoe.' : 'Not in the middle of a fight.');
@@ -135,9 +145,9 @@ export const waystones: Feature = {
       if (isWaystoneId(stone) && light(adventure, player, stone) && !isOnOwn(adventure, player)) adventure.say(player, 'There is a waystone nearby. If you fall, you wake up there.');
     }
   },
-  seen: { waystone: (adventure, player, { state }) => (isWaystoneId(state.stone) && (waystoneOf(state.stone).free || mineOf(adventure, player).bought.has(state.stone)) ? { ...state, powered: true } : state) },
-  /** { buy } from Ondalo, or { go } with a click on the map. */
-  ask(adventure, player, { buy: wants, go: to }) {
-    if (isWaystoneId(wants)) buy(adventure, player, wants); else if (isWaystoneId(to)) go(adventure, player, to);
+  seen: { waystone: (adventure, player, { state }) => (isWaystoneId(state.stone) && (waystoneOf(state.stone).free || canGo(mineOf(adventure, player), state.stone)) ? { ...state, powered: true } : state) },
+  /** { buy } from Ondalo, or { go } with a click on the map. { all } is for trying things. */
+  ask(adventure, player, { buy: wants, go: to, all: every }) {
+    if (every === true) openAll(adventure, player); else if (isWaystoneId(wants)) buy(adventure, player, wants); else if (isWaystoneId(to)) go(adventure, player, to);
   },
 };
