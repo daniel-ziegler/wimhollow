@@ -32,7 +32,7 @@ const SONGS: readonly Song[] = [
   song('shore-low-tide', 'shore', 4345011, 52, 1),
 ];
 /** From one song to the next, in seconds: the old one goes away for `out`, duller and duller, and the new one comes up from `after` on for `into`. Whoever only brushes a border for less than `settle` hears no change, and whoever is back within `back` goes on where the region's song was. */
-const BLEND = { settle: 2, out: 5, after: 1.5, into: 3.5, back: 90 };
+const BLEND = { settle: 1.2, out: 3, after: 0.8, into: 2.2, back: 90 };
 
 interface Playing { readonly song: Song; readonly source: AudioBufferSourceNode; readonly dull: BiquadFilterNode; readonly gain: GainNode; /** When its first bar was, or would have been. */ readonly from: number; /** When it began to be heard. */ readonly since: number }
 
