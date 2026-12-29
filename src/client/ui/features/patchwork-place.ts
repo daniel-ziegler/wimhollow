@@ -1,7 +1,7 @@
 // Where something may go on the patchwork while it is in hand, and the help with the very first patch.
 // Squares with room get a quiet warm tint, and all else stays as it is. Only what is right under the hand gets a clear outline, and a cross with a word why where it can't go, so that nothing depends on color alone.
 import type { ItemId } from '../../../rules/items';
-import { cellsOf, coveredBy, FIELD, fits, inField, keyOf, PATCH, pieceOf, pocketsFit, pocketsIn, type Board, type Cell } from '../../../rules/patchwork';
+import { cellsOf, FIELD, fits, inField, keyOf, pieceOf, pocketsFit, pocketsIn, type Board, type Cell } from '../../../rules/patchwork';
 import { tuned } from '../../tune';
 import { around } from '../kinds';
 
@@ -12,10 +12,8 @@ const SQUARES = Array.from({ length: FIELD * FIELD }, (_, i): Cell => [i % FIELD
 export function roomForPiece(board: Board, item: ItemId, turns: readonly number[]): Set<number> {
   return new Set(turns.flatMap(turn => SQUARES.flatMap(([x, y]) => { const placed = { item, x, y, turn }; return fits(board, placed) ? cellsOf(placed).map(c => keyOf(...c)) : []; })));
 }
-/** The same for a pocket, or for the first two with small = true. others: the pockets that stay where they are. */
-export function roomForPockets(board: Board, small: boolean, turns: readonly number[], others: ReadonlySet<number>): Set<number> {
-  return new Set((small ? turns : [0]).flatMap(turn => SQUARES.flatMap(([x, y]) => { const cells = small ? coveredBy(PATCH, { x, y, turn }) : [[x, y] as const]; return pocketsFit(board, cells, others) ? cells.map(c => keyOf(...c)) : []; })));
-}
+/** The same for a pocket. others: the pockets that stay where they are. */
+export const roomForPocket = (board: Board, others: ReadonlySet<number>): Set<number> => new Set(SQUARES.filter(c => pocketsFit(board, [c], others)).map(c => keyOf(...c)));
 /** Why it doesn't fit there, in a few words. board: without the piece itself. item: null for a pocket. */
 export function whyNoRoom(board: Board, item: ItemId | null, cells: readonly Cell[]): string {
   if (!cells.every(inField)) return 'Over the edge';
