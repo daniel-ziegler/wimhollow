@@ -5,16 +5,16 @@ import type { Game } from '../../game';
 import { Batch, ON_GROUND } from '../ink';
 import { COLORS, INK } from '../palette';
 import { bare, join, part, put } from '../shapes';
-import { fillMark, isLand, LAND, landMark } from './land-marks';
+import { fillMark, landMark } from './land-marks';
 import type { FeatureView, Scene } from './scene';
 import { Throw } from './throws';
 
-const { corals, golds } = COLORS, AMBER = 0xe08f24;
+const { golds } = COLORS, AMBER = 0xe08f24;
 /** How high it leaves the dipper and how high it climbs, how long a puddle takes to spread, and to dry, in seconds. */
 const FROM = 1.1, CLIMBS = 1.6, SPREADS = 0.22, DRIES = 0.7;
-interface Fling { throw: Throw; size: number; marks: THREE.Mesh[] }
+interface Fling { throw: Throw; size: number; mark: ReturnType<typeof landMark> }
 /** The mark where a deep puddle will come up. */
-interface Brew { size: number; age: number; takes: number; marks: THREE.Mesh[] }
+interface Brew { size: number; age: number; takes: number; mark: ReturnType<typeof landMark> }
 interface Puddle { group: THREE.Group; age: number; left: number; wide: number }
 interface Drip { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; size: number }
 
@@ -36,15 +36,8 @@ function live(game: Game): Scene {
   const lay = (to: THREE.Group, shape: THREE.BufferGeometry, paint: THREE.Material, order: number) => { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; to.add(m); return m; };
   const r = HONEY.radius, edge = blot(r + 0.032), rim = blot(r), top = blot(r * 0.86, -0.03, -0.05), deepEdge = blot(r + 0.032 * r / HONEY.deep.radius), shine = blot(0.2, -0.45, -0.38).scale(1.5, 1, 0.8), fleck = blot(0.09, 0.2, -0.62);
   const line = flat(new THREE.Color(INK).lerp(new THREE.Color(golds[0]), 0.5).getHex()), dark = flat(AMBER), gold = flat(golds[1]), pale = flat(golds[3]);
-  const disc = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), ring = new THREE.RingGeometry(0.93, 1.02, 48).rotateX(-Math.PI / 2), red = flat(corals[2], 0.3), fill = flat(corals[2], 0.45), bright = flat(golds[3], 0.95);
-
-  const land = (id: number) => { for (const m of [...flings.get(id)?.marks ?? [], ...brews.get(id)?.marks ?? []]) { group.remove(m); if (isLand(m)) m.material.dispose(); } flings.delete(id); brews.delete(id); };
-  const markAt = (x: number, z: number, wide: number): THREE.Mesh[] => {
-    if (LAND.on) { const m = landMark('honey', x, z, wide); group.add(m); return [m]; }
-    const marks = [lay(group, disc, red, -3), lay(group, disc, fill, -2), lay(group, ring, bright, -1)];
-    for (const mark of marks) { mark.position.set(x, 0.05, z); mark.scale.setScalar(0.001); }
-    return marks;
-  };
+  const land = (id: number) => { for (const m of [flings.get(id)?.mark, brews.get(id)?.mark]) if (m) { group.remove(m); m.material.dispose(); } flings.delete(id); brews.delete(id); };
+  const markAt = (x: number, z: number, wide: number) => { const m = landMark('honey', x, z, wide); group.add(m); return m; };
   const lift = (id: number) => { const p = puddles.get(id); if (p) group.remove(p.group); puddles.delete(id); };
   const matrix = (x: number, y: number, z: number, way: number, tip: number, size: number) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tip, way, 0, 'YXZ')), new THREE.Vector3().setScalar(size));
 
@@ -54,8 +47,8 @@ function live(game: Game): Scene {
     news(news) {
       const m = news as HoneyNews;
       if (m.t === 'fling') {
-        flings.set(m.id, { throw: new Throw(game, m.by, { x: m.x, y: FROM, z: m.z }, m.to, HONEY.flies / 1000), size: m.size, marks: markAt(...m.to, HONEY.splash * m.size) });
-      } else if (m.t === 'brew') brews.set(m.id, { size: m.size, age: 0, takes: m.takes / 1000, marks: markAt(m.x, m.z, HONEY.deep.radius * m.size) });
+        flings.set(m.id, { throw: new Throw(game, m.by, { x: m.x, y: FROM, z: m.z }, m.to, HONEY.flies / 1000), size: m.size, mark: markAt(...m.to, HONEY.splash * m.size) });
+      } else if (m.t === 'brew') brews.set(m.id, { size: m.size, age: 0, takes: m.takes / 1000, mark: markAt(m.x, m.z, HONEY.deep.radius * m.size) });
       else if (m.t === 'puddle') {
         land(m.id); lift(m.id);
         const whole = new THREE.Group();
@@ -70,11 +63,10 @@ function live(game: Game): Scene {
     frame(_now, elapsed) {
       const seconds = Math.min(elapsed, 100) / 1000, air: THREE.Matrix4[] = [];
       for (const [id, f] of flings) {
-        const t = f.throw.step(seconds, group), { age, flies } = f.throw, lands = Math.min(1, age / flies), grown = Math.min(1, age / 0.12) * HONEY.splash * f.size;
+        const t = f.throw.step(seconds, group), { age, flies } = f.throw, lands = Math.min(1, age / flies);
         // The news of its landing is late or lost.
         if (age > flies * 2) { land(id); continue; }
-        if (isLand(f.marks[0])) fillMark(f.marks[0], lands, Math.min(1, age / 0.12), age);
-        else f.marks.forEach((m, i) => m.scale.setScalar(i === 1 ? HONEY.splash * f.size * lands : grown));
+        fillMark(f.mark, lands, Math.min(1, age / 0.12), age);
         if (t === null || t >= 1) continue;
         const { x, y, z } = f.throw.at(t, CLIMBS);
         air.push(matrix(x, y, z, f.throw.way, Math.atan2(FROM - 4 * CLIMBS * (1 - 2 * t), 6), 1));
@@ -83,8 +75,7 @@ function live(game: Game): Scene {
       for (const [id, b] of brews) {
         const t = (b.age += seconds) / b.takes;
         if (t > 2) { land(id); continue; }
-        if (isLand(b.marks[0])) fillMark(b.marks[0], t, Math.min(1, b.age / 0.15), b.age);
-        else b.marks.forEach((m, i) => m.scale.setScalar(HONEY.deep.radius * b.size * Math.min(1, i === 1 ? t : b.age / 0.15)));
+        fillMark(b.mark, t, Math.min(1, b.age / 0.15), b.age);
       }
       for (const [id, p] of puddles) {
         p.age += seconds; p.left -= seconds;

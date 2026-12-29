@@ -46,7 +46,7 @@ export interface Figure {
   dispose(): void;
 }
 /** The strip of ground that an attack will hit, from the middle of the enemy. fill: how close the attack is, from 0 to 1. aims: whether it still turns. */
-export interface Strip { long: number; /** How far it reaches to each side. */ wide: number; fill: number; show: number; aims: boolean; /** What it looks like, and from which side a blow comes. */ look?: StripLook; side?: 1 | -1 }
+export interface Strip { long: number; /** How far it reaches to each side. */ wide: number; /** For a swing: a fan, as far out as `long` and so far around to each side. */ arc?: number; fill: number; show: number; aims: boolean; /** What it looks like, and from which side a blow comes. */ look?: StripLook; side?: 1 | -1 }
 /** What a plain jump will hit, as for an imp. */
 function jumpStrip(imp: SeenImp): Strip {
   const { leap, pounce, power } = kindOf(imp), jumps = imp.state === 'pounce';
