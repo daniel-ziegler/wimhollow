@@ -79,7 +79,7 @@ import { weaving } from './woven';
 import { PARTS_SEEN } from '../../view/people';
 
 /** How the game is by itself, read before any address or button changes it. Written down twice, a switch once stayed on after the game had turned it off. */
-const GAME = { land: LAND.on, some: LAND.some, pivot: PIVOT.on, gaits: GAITS.on, whip: WHIP.on, first: FIRST.on, bare: HELPING.bare, hit: hitLook.now, tier: rankWays.tier };
+const GAME = { land: LAND.on, some: LAND.some, pivot: PIVOT.on, gaits: GAITS.on, whip: WHIP.on, bare: HELPING.bare, hit: hitLook.now, tier: rankWays.tier };
 
 
 const BETWEEN: Record<JointId, string> = { finish: 'Combo → off-hand', answer: 'Off-hand → combo', dash: 'Dash → combo', away: 'Combo → dash', cast: 'Shift → combo', feed: 'Combo → energy' };
@@ -207,7 +207,7 @@ export function feelPage(app: App) {
   const tell = (f: Fresh) => app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${hands.touch ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
   /** Back to how the game is now, with every choice between now and before. They were made for another entry, and would hide what the next one is about. Sliders stay as they were moved. */
   const asNow = () => {
-    LAND.on = GAME.land; LAND.some = GAME.some; PIVOT.on = GAME.pivot; GAITS.on = GAME.gaits; WHIP.on = GAME.whip; FIRST.on = GAME.first; HELPING.bare = GAME.bare; weaving.on = true; chargeLook.now = 'bar';
+    LAND.on = GAME.land; LAND.some = GAME.some; PIVOT.on = GAME.pivot; GAITS.on = GAME.gaits; WHIP.on = GAME.whip; HELPING.bare = GAME.bare; weaving.on = true; chargeLook.now = 'bar';
     hitLook.now = GAME.hit; wind.trail = wind.ring = WIND; rankWays.tier = GAME.tier;
     for (const e of ELEMENT_IDS) ELEMENTALS[e].most = MOST_STACKS[e];
   };
