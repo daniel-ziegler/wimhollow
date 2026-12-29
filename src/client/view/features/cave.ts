@@ -96,10 +96,12 @@ function purple(shape: THREE.BufferGeometry) {
   for (const name of ['aDeep', 'color', 'aPale']) {
     const tones = shape.getAttribute(name);
     for (let i = 0; i < tones.count; i++) {
-      c.fromBufferAttribute(tones as THREE.BufferAttribute, i).getHSL(hsl, THREE.SRGBColorSpace);
+      // Some tones carry a mark for the shader on top, a whole 2 or more, which stays.
+      const at = [tones.getX(i), tones.getY(i), tones.getZ(i)], marks = at.map(v => (v > 1.5 ? Math.floor(v / 2) * 2 : 0));
+      c.setRGB(at[0]! - marks[0]!, at[1]! - marks[1]!, at[2]! - marks[2]!).getHSL(hsl, THREE.SRGBColorSpace);
       if (hsl.h < 0.17 || hsl.h > 0.46 || hsl.s < 0.12) continue;
       c.setHSL(0.775 - (hsl.h - 0.3) * 0.35, hsl.s * 0.62, Math.min(0.82, hsl.l * 1.12), THREE.SRGBColorSpace);
-      tones.setXYZ(i, c.r, c.g, c.b);
+      tones.setXYZ(i, c.r + marks[0]!, c.g + marks[1]!, c.b + marks[2]!);
     }
   }
 }
