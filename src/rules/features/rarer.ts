@@ -12,8 +12,8 @@ export const RARE_NEEDS: { readonly [R in RecipeId]?: ItemId } = {
 };
 export const rarePart = (id: RecipeId): Items => { const item = RARER.on ? RARE_NEEDS[id] : undefined; return item ? { [item]: 1 } : {}; };
 
-/** How often one drops its rarer thing for each person who fought it, from 0 to 1. Tobias set these, and that not even the first one is sure. boss: the same for a boss that someone beats again. They replace `elite` and `champion` in RARER, which nothing reads anymore and which go once this and the lab are one. */
-export const RARE_ODDS = { veteran: 0.01, elite: 0.02, champion: 0.1, boss: 0.2 };
+/** How often one drops its rarer thing for each person who fought it, from 0 to 1. Tobias set these except for the Master's, and that not even the first one is sure. boss: the same for a boss that someone beats again. They replace `elite` and `champion` in RARER, which nothing reads anymore and which go once this and the lab are one. */
+export const RARE_ODDS = { veteran: 0.01, elite: 0.02, master: 0.05, champion: 0.1, boss: 0.2 };
 
 export function useRarer(on: boolean) {
   RARER.on = on;
