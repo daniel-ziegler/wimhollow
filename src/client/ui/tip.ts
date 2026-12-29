@@ -1,5 +1,6 @@
 // The one tooltip for items. Anything on the screen with data-tip="<item id>" gets it: point at it, move there with the Tab key, or tap it on a phone.
 // Nobody writes what it says: effects.ts and item-effects.ts have it as data from the rules, and effect.ts turns that into lines. See docs/guide/texts.md.
+import { hands } from '../hands';
 import type { Cell } from '../../rules/patchwork';
 import { picks } from './features/patchwork-cloth';
 import { SPIRIT } from '../../rules/spirit';
@@ -21,7 +22,7 @@ import { explains, learned, onExplain, WORDS, withWords, wordsIn, wordText, type
 import './tip.css';
 
 const BUTTONS: Record<WearSlot, string> = { weapon: 'Left click', offhand: 'Right click', boots: 'Space', pendant: 'Shift' };
-const coarse = () => matchMedia('(pointer: coarse)').matches;
+const coarse = () => hands.touch;
 
 /** "Main hand · Left click", or "Charm · 1 pocket". */
 export function kindLine(item: ItemId): string {
@@ -192,7 +193,7 @@ export class Tip {
   }
   /** Whether it shows a button with this key right now. */
   offers(key: string): boolean { return !this.card.hidden && this.card.querySelector('.tip-do kbd')?.textContent === key; }
-  private pointed() { return matchMedia('(hover: hover)').matches && this.on?.matches(':hover') === true; }
+  private pointed() { return !hands.touch && this.on?.matches(':hover') === true; }
   /** Whether the mouse is on the card, or this close to it. Only its words catch the mouse, so that it hides nothing below it. */
   private isNear(slack: number): boolean {
     const { left, right, top, bottom } = this.card.getBoundingClientRect(), { x, y } = this.mouse;

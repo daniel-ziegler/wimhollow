@@ -112,7 +112,7 @@ export class Adventure {
   /** Where their dash will take them. */
   dashEnds(player: Player): { x: number; z: number } { return this.world.dashEnds(player); }
   get things(): ReadonlyMap<number, Thing> { return this.land.things; }
-  thingsOf(kind: ThingKind): Thing[] { return [...this.things.values()].filter(t => t.kind === kind); }
+  thingsOf(kind: ThingKind): Thing[] { return [...this.land.ofKind(kind)]; }
   /** The keys of everyone who has ever had anything here. */
   get known(): string[] { return [...new Set([...this.bags.keys(), ...[...this.notes.keys()].flatMap(note => (note.startsWith('crafting:bench:') ? note.slice('crafting:bench:'.length) : []))])]; }
   /** The same person next time too, unlike player.id. Use it in the key of a note about one person. */

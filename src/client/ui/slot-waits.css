@@ -39,7 +39,7 @@ svg.lock { display: none; }
 :is(#worn, .ability) .charges i.has { background: var(--gold2); }
 
 /* The round buttons are only for fingers. What waits shows in the slots alone. */
-#hud.with-abilities:not(.by-touch) :is(#punch, #dash, #fireball, .ability) { display: none; }
+html:not(.by-touch) #hud.with-abilities :is(#punch, #dash, #fireball, .ability) { display: none; }
 .with-abilities :is(#dash, #fireball, .ability) kbd { display: none; }
 body.at-garden .ability { visibility: hidden; }
 /* The fist of an empty main hand is as good as an item. */

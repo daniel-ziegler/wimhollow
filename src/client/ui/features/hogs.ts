@@ -6,6 +6,7 @@ import { ITEMS } from '../../../rules/items';
 import { farFrom } from '../../../rules/things';
 import { fightOf } from '../../fight';
 import { pettingIn, type SeenHog } from '../../petting';
+import { soundFiles } from '../../sound-files';
 import type { StartScreen } from './screen';
 
 /** With an angry enemy this close, a click fights. A peaceful one counts only when you could hit it from here. */
@@ -25,13 +26,13 @@ export const hogs: StartScreen = app => {
   let stay = 0;
   const danger = () => { const { x, z } = app.game.position; return fight.isDown || fight.nearest(x, z, ANGRY, true) !== null || fight.nearest(x, z, IN_REACH) !== null; };
   /** Beside a cooking station E cooks, however close a hog comes to look. A click on the hog still pets it. */
-  const cooks = () => { for (const thing of app.game.land.things.values()) if (thing.kind === 'cooking_fire' && farFrom(thing, app.game.position) <= USE_REACH) return true; return false; };
+  const cooks = () => { for (const thing of app.game.land.ofKind('cooking_fire')) if (farFrom(thing, app.game.position) <= USE_REACH) return true; return false; };
   /** The treat in hand that this hog would take, or null. */
   const treatFor = (hog: SeenHog) => { const { held } = app; return isTreat(held) && app.game.bag[held] && !hog.full ? held : null; };
   const pet = (hog: SeenHog) => {
     const treat = treatFor(hog);
     if (treat) { going = null; hog.full = true; app.ask('hogs', { feed: hog.id, treat }); return; }
-    going = null; petting.begin(hog, performance.now()); app.ask('hogs', { pet: hog.id });
+    going = null; petting.begin(hog, performance.now()); soundFiles.play('hog'); app.ask('hogs', { pet: hog.id });
   };
   /** The hog that a click here would pet. */
   const meant = (x: number, z: number): SeenHog | null => {

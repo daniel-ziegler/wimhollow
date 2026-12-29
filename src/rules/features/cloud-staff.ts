@@ -8,7 +8,7 @@ import { buildOf } from './build';
 import { CASTS, enemiesNear, grandOf, healthOf, isDown, moveIn, STRUCK, weaponOf, zap, type Foe } from './combat';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
-import { balmOnHit, CAST, glow, heal, HEALED, livens, mendsWith, neediest, LIGHT_GOES, WAVES_OF_LIGHT } from './healing';
+import { balmOnHit, CAST, glow, heal, HEALED, livens, mendsWith, neediest, LIGHT_GOES, WAVED, WAVES_OF_LIGHT } from './healing';
 import type { Imp } from './imps';
 import { tellTier } from './tier-news';
 
@@ -33,6 +33,7 @@ CASTS.cloud_staff = (adventure, player, at, quick, _dir, move, into) => {
     const { x, z } = player, own = WAVES_OF_LIGHT[move]!, far = own.reach * big, dir = at && gap(at, player) > 0.2 ? Math.atan2(at.x - x, at.z - z) : ahead(adventure, player, far);
     lightsIn(adventure).push({ by: player, x, z, dir, at: 0, far, big, nth: move, heals: own.heals * power, damage: own.damage * power, met: new Set([player]) });
     tellTier(adventure, { t: 'wave', by: player.id, x: round(x), z: round(z), dir: round(dir), far: round(far), big: round(big), element, nth: move });
+    for (const heard of WAVED) heard(adventure, { player, dir, damage: Math.round(own.damage * power * glowOf(adventure, player) * 10) / 10, move });
     if (move === LAST) for (const heard of CAST) heard(adventure, player, dir);
   });
 };

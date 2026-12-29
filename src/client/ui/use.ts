@@ -8,15 +8,14 @@ export interface Use { word: string; name: string; optional?: boolean; loose?: b
 /** Things like that. Everything else shows its button each time. */
 const OPTIONAL: readonly ThingKind[] = ['test_lamp'];
 
-/** A button over something in the world, with a tip that points down at it. Its look is .over in style.css. */
-/** early: whether it already works when it is pressed, not when it is let go, for what goes on while people hold it. */
-export function overButton(use: () => void, early?: () => boolean): HTMLButtonElement {
+/** A button over something in the world, with a tip that points down at it. Its look is .over in style.css. hold: what it does as soon as it is pressed, for something that people hold. It says whether there is anything like that, and then letting go doesn't use it. */
+export function overButton(use: () => void, hold: () => boolean = () => false): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button'; button.className = 'over'; button.hidden = true;
-  let done = false;
-  button.addEventListener('pointerdown', e => { done = e.button === 0 && (early?.() ?? false); if (done) use(); });
-  button.addEventListener('contextmenu', e => { if (done) e.preventDefault(); });
-  button.addEventListener('click', e => { button.blur(); if (!done || e.detail === 0) use(); done = false; });
+  let held = false;
+  button.addEventListener('pointerdown', e => { if (e.button === 0) held = hold(); });
+  button.addEventListener('contextmenu', e => { if (held) e.preventDefault(); });
+  button.addEventListener('click', e => { button.blur(); if (!held || e.detail === 0) use(); held = false; });
   // Under everything else on the screen.
   document.getElementById('hud')!.prepend(button);
   return button;

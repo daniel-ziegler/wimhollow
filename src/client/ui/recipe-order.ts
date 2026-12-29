@@ -8,6 +8,9 @@ import { isSilk } from '../../rules/features/silk';
 import { FIRST, LATE } from '../../rules/teaches';
 import './recipe-order.css';
 
+/** On a recipe that one of your goals asks for: the open circle that the goal has in its list. */
+export const AIM = '<i class="goal" role="img" aria-label="One of your goals" title="One of your goals"></i>';
+
 /** The headings, in their order. */
 export const SHELVES = { weapon: 'Weapons', worn: 'Boots and pendants', tool: 'Tools', place: 'Things to place', charm: 'Patches: charms', connector: 'Patches: connectors', heart: 'Patches: hearts', rest: 'Other things' } as const;
 export type Shelf = keyof typeof SHELVES;

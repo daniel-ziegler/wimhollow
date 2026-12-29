@@ -219,8 +219,8 @@ it('keeps the missions before the Seamantis for each friend, whatever the others
   wait(25_000);
   expect(rocks.some(rock => !rock.state.gone)).toBe(true);
 
-  // Nobody needs the imps any more, so they take their time.
-  ben.give({ leather_boots: 1 }); ada.give({ leather_boots: 1 }); beat(ada.me); ada.go({ x, z }, 14); wait(30_000);
+  // Nobody needs the imps any more, so they take their time: the next ones come a minute after the last was beaten.
+  ben.give({ leather_boots: 1 }); ada.give({ leather_boots: 1 }); ada.go({ x, z }, 14); wait(65_000); beat(ada.me); ada.go({ x, z }, 14); wait(30_000);
   expect(imps()).toHaveLength(0);
 }, 240_000);
 
