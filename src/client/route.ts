@@ -24,6 +24,25 @@ function walks(land: Land, from: Spot, to: Spot): boolean {
   for (let i = 1; i < parts; i++) if (!land.canWalk(from.x + (to.x - from.x) * i / parts, from.z + (to.z - from.z) * i / parts)) return false;
   return true;
 }
+/** What is at least this wide around its middle, in tiles, is large enough that Wim goes around it too. It flies past trunks and small stones, because dodging each one looked like zigzagging. */
+const LARGE = 0.9;
+/** Whether people could be here, but for trunks and small things: no cliff, no deep water, no wall and nothing large. */
+function isOpen(land: Land, x: number, z: number): boolean {
+  if (land.beyond(x, z) ? !land.hasRoom(x, z, 0.05) : land.steep(x, z) || !(land.dry(x, z) || (land.map.wild !== undefined && tileAt(land.map, x, z) !== undefined && land.wading(x, z) < 1))) return false;
+  return !land.wallAt(x, z, 0.05) && !land.roundAround(Math.floor(x), Math.floor(z))?.some(s => s.radius >= LARGE && Math.hypot(s.x - x, s.z - z) < s.radius);
+}
+/** Whether Wim can fly straight from one to the other and stay where people can walk, but for trunks and small things. */
+export function isOver(land: Land, from: Spot, to: Spot): boolean {
+  const parts = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.35));
+  for (let i = 1; i <= parts; i++) if (!isOpen(land, from.x + (to.x - from.x) * i / parts, from.z + (to.z - from.z) * i / parts)) return false;
+  return true;
+}
+/** Whether someone who walks straight there arrives, with at most a step around one thing in between. A row of stones, or a corner of a cliff, stops them. */
+export function strolls(land: Land, from: Spot, to: Spot): boolean {
+  if (walks(land, from, to)) return true;
+  const x = to.x - from.x, z = to.z - from.z, long = Math.hypot(x, z) || 1;
+  return [1.1, -1.1].some(side => { const by = { x: from.x + x / 2 - z / long * side, z: from.z + z / 2 + x / long * side }; return land.canWalk(by.x, by.z) && walks(land, from, by) && walks(land, by, to); });
+}
 /** How wide someone is for that: a little less than in truth, because people slide past what they only graze. */
 const SLIM = PLAYER_RADIUS - 0.03;
 /** Whether a straight piece of the way passes all of them. */
@@ -69,7 +88,7 @@ export class Route {
   /** known: ways to the same place, or past it. It only looks for the way to one of them, because searching across the whole land takes many seconds. */
   constructor(private readonly land: Land, from: Spot, readonly to: Spot, known: readonly Way[] = [], private readonly most = MOST) {
     // You wake up on a rock, where nothing else would be free to stand.
-    const { x, z } = land.isFree(from.x, from.z) ? from : land.nearestFree(from.x, from.z);
+    const { x, z } = land.canWalk(from.x, from.z) ? from : land.nearestFree(from.x, from.z);
     this.first = this.best = { x, z, from: null, cost: 0, left: this.far({ x, z }) };
     const lefts = new Map<Way, number | null>();
     // How many steps it is from the first step of a way to the place, or null if that way doesn't come past it.

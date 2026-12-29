@@ -1,0 +1,58 @@
+// The waystones: one in each area of the divided land. Whoever falls in an area wakes up at its stone, and whoever has bought one from Ondalo gets there with a click on the map.
+// What people do with them is in features/waystones.ts. The stones are things and not part of the land, so their places here may change: each world moves its own as it opens.
+import { climbAt } from './climb';
+import { hardGround, levelThere } from './hard-places';
+import type { Items } from './items';
+import type { Land } from './land';
+import type { WorldMap } from './map';
+import { far } from './numbers';
+import type { Thing } from './things';
+
+interface Spot { readonly x: number; readonly z: number }
+export interface Waystone extends Spot {
+  readonly name: string;
+  /** Which ground it is for: areas from areas-map.ts and climb.ts, `hollow`, and `start` for the plateau. */
+  readonly of: readonly string[];
+  /** Behind the mist over the bridge, so Ondalo has it only once that is gone. */
+  readonly mountain?: true;
+}
+/** Their names are saved, so never rename one. Those of a boss are 30 to 45 steps from it, on the way that people come. The first is the cheapest. */
+export const WAYSTONES = {
+  falls: { name: 'Waterfall', x: 54.5, z: 71.5, of: ['start'] },
+  silk: { name: 'Silk Glade', x: 137.5, z: 110.5, of: ['start'] },
+  beach: { name: 'Ondalo’s Beach', x: 15.5, z: 206.5, of: [] },
+  woods: { name: 'Near Woods', x: 226.5, z: 180.5, of: [] },
+  hollow: { name: 'Mushroom Hollow', x: 279.5, z: 266.5, of: ['hollow'] },
+  giants: { name: 'Giant Trees', x: 124.5, z: 500.5, of: ['giants'] },
+  birches: { name: 'Birch Grove', x: 548.5, z: 136.5, of: ['birches'] },
+  brook: { name: 'Boulder Brook', x: 288.5, z: 558.5, of: ['brook'] },
+  flowers: { name: 'Giant Flowers', x: 562.5, z: 260.5, of: ['flowers'] },
+  caps: { name: 'Mushroom Forest', x: 448.5, z: 590.5, of: ['caps'] },
+  shelves: { name: 'Shelf Stumps', x: 538.5, z: 542.5, of: ['shelves'] },
+  puffs: { name: 'Puffball Field', x: 594.5, z: 468.5, of: ['puffs'] },
+  glow: { name: 'Glowing Deeps', x: 630.5, z: 646.5, of: ['glow'] },
+  foot: { name: 'Foot of the Mountain', x: -53.5, z: -39.5, of: ['foot', 'larch', 'bridges'], mountain: true },
+  springs: { name: 'Hot Springs', x: 116.5, z: -215.5, of: ['springs', 'crystal'], mountain: true },
+  storm: { name: 'High Peaks', x: -212.5, z: -158.5, of: ['firs', 'lake', 'peaks'], mountain: true },
+} as const satisfies { readonly [id: string]: Waystone };
+export type WaystoneId = keyof typeof WAYSTONES;
+export const WAYSTONE_IDS = Object.keys(WAYSTONES) as WaystoneId[];
+export const isWaystoneId = (id: unknown): id is WaystoneId => typeof id === 'string' && Object.hasOwn(WAYSTONES, id);
+export const waystoneOf = (id: WaystoneId): Waystone => WAYSTONES[id];
+/** Whether a land has them: only the one that they were measured on. */
+export const hasWaystones = (map: Pick<WorldMap, 'divided' | 'mountain'>) => Boolean(map.divided) && map.mountain === 'climb';
+
+/** What Ondalo wants for one: more the further it is from the waterfall. */
+export function priceOf(id: WaystoneId): Items {
+  const away = far(WAYSTONES[id], WAYSTONES.falls);
+  return { glow_gem: 1 + Math.round(away / 140), glowcap: 2 + Math.round(away / 70) };
+}
+
+/** Whoever falls in ground without a stone, such as the woods, doesn't wake in one that is this many levels harder. */
+const HARDER = 1.6;
+/** The stone where someone wakes who falls here: of those in the same area the closest, or else the closest in ground that isn't much harder. null on land without any. */
+export function stoneFor(land: Pick<Land, 'map' | 'things' | 'ofKind'>, at: Spot): Thing | null {
+  const ground = climbAt(land.map, at.x, at.z) ?? hardGround(land, at.x, at.z) ?? 'start', all = [...land.ofKind('waystone')], own = all.filter(s => isWaystoneId(s.state.stone) && waystoneOf(s.state.stone).of.includes(ground));
+  const level = levelThere(land, at.x, at.z) ?? 1, may = own.length ? own : all.filter(s => (levelThere(land, s.x, s.z) ?? 1) <= level + HARDER);
+  return may.reduce<Thing | null>((best, s) => (!best || far(s, at) < far(best, at) ? s : best), null);
+}
