@@ -38,20 +38,16 @@ The free alpha for strangers is a Worker of its own, `wimhollow-play` (`wrangler
 
 **The test copy of the branch `alpha` is not the alpha.** The live game's Worker makes one, at the live address with `alpha-` in front, and it is good for a last look. But Cloudflare deletes the copy that was updated longest ago once there are more than 100 (free plan), and this project makes many each day.
 
-**Setting it up, once, by whoever has the Cloudflare account:**
+**Setting it up, once.** It runs in the Cloudflare account that has the game's domain, which is another one than the live game's.
 
-1. **Workers & Pages**, **Create application**, **GitHub**, and pick the `wimhollow` repository again.
-2. Fill in:
-   - Name: `wimhollow-play`
-   - Production branch: `alpha`, and no builds for other branches
-   - Build command: `ALPHA=1 npm run build`
-   - Deploy command: `npx wrangler deploy -c wrangler.alpha.jsonc`
-3. After the first build: **Settings**, **Variables and Secrets**, **Add**, type **Secret**, name `FAMILY_CODE`. Until then no report arrives. Take another code than the live game's. The team types it at `/reports`.
-4. For a domain of our own: **Settings**, **Domains & Routes**, **Add**, **Custom domain**. Do this before anyone plays, and give out only that address.
+1. Whoever has that account makes an API token there from the template **Edit Cloudflare Workers**, for this account and this domain only, with an end date. A Claude session gets it as the environment variable `CLOUDFLARE_API_TOKEN`, and needs the host `api.cloudflare.com`. A network secret doesn't fit: it goes into the `Authorization` header of every request there, and Wrangler uploads the files with a short-lived pass of its own in that header.
+2. `ALPHA=1 npm run build`, then `CLOUDFLARE_ACCOUNT_ID=… npx wrangler deploy -c wrangler.alpha.jsonc`. It is then at a `workers.dev` address, for the last check.
+3. In the Worker: **Settings**, **Variables and Secrets**, **Add**, type **Secret**, name `FAMILY_CODE`, typed in by a person. Until then no report arrives. Take another code than the live game's. The team types it at `/reports`.
+4. Only when it is released: put the domain into `wrangler.alpha.jsonc` as a route with `custom_domain`, turn `workers_dev` off there, and deploy again. Then there is one address only, and nobody has a world at another.
 
 **Before strangers get the address:** open it on a computer and a phone, start a world, reload and continue it, send a report and see it at `/reports`. Then see that the live game and the prototype still run.
 
-**A new version:** merge `prototype` into `alpha` through a pull request. Players get it at their next visit. Their worlds must still open, so the rules for saves in `CLAUDE.md` count there too.
+**A new version:** merge `prototype` into `alpha` through a pull request. Then build and deploy as in step 2. Players get it at their next visit. Their worlds must still open, so the rules for saves in `CLAUDE.md` count there too.
 
 To try the same on this computer: `ALPHA=1 npm run build`, then `npx wrangler dev -c wrangler.alpha.jsonc`.
 

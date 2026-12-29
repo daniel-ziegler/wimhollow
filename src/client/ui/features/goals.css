@@ -53,8 +53,8 @@
 }
 /* With three recipes below it there is no room for the names of what they need, above the buttons at the right. */
 @media (min-width: 741px) and (min-height: 501px) and (max-height: 960px) {
-  #goals:not([hidden], .folded) + div:has(section:nth-child(3)) ul { display: flex; flex-wrap: wrap; gap: 0 calc(12 * var(--p)); }
-  #goals:not([hidden], .folded) + div:has(section:nth-child(3)) li > :is(span:not(.no-picture), i) { display: none; }
+  #hud:has(#goals:not([hidden], .folded) + div > section:nth-child(3)) #goals + div ul { display: flex; flex-wrap: wrap; gap: 0 calc(12 * var(--p)); }
+  #hud:has(#goals:not([hidden], .folded) + div > section:nth-child(3)) #goals + div li > :is(span:not(.no-picture), i) { display: none; }
 }
 /* A test link shows one thing by itself. */
 .testing-one #goals { display: none; }

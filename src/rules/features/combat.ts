@@ -106,13 +106,13 @@ export const WEAPONS = {
   ], special: { time: 860, contact: 330, damage: 12, stagger: 14, push: 0, pull: 0, ahead: 2.6, charges: true, afar: true } },
   // The second tier. Each is held like an older one, and has a combo and tricks of its own, see tiers.ts.
   /** A stab, three quick cuts, and a deep stab that sends a feather of light ahead. */
-  moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 4, hurry: 220, pause: 760, moves: [
+  moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 4, hurry: 450, pause: 760, moves: [
     { time: 495, contact: 190, damage: 13.5, stagger: 11, push: 2.4, pull: 0.3, reach: 2, line: 0.4 },
     { time: 350, contact: 178, damage: 7.5, stagger: 5, push: 1, pull: 0.1 },
     { time: 350, contact: 184, damage: 7.5, stagger: 5, push: 1, pull: 0.1 },
     { time: 375, contact: 178, damage: 7.5, stagger: 5, push: 1, pull: 0.1 },
     { time: 920, contact: 430, damage: 23, stagger: 30, push: 5.5, pull: 0.45, reach: 2.3, line: 0.55, charges: true },
-  ], special: { time: 460, contact: 225, damage: 10, stagger: 6, push: 1.5, pull: 0.1, reach: 5.5, charges: true, afar: true } },
+  ], special: { time: 520, contact: 285, damage: 10, stagger: 6, push: 1.5, pull: 0.1, reach: 5.5, charges: true, afar: true } },
   /** Up from one side and up from the other, nearly all around, but for right behind, and then down in front with everything they have. The one before the last pushes only a little, so that whoever it hit still stands where the last comes down. The special spins with it, see twirl.ts: its numbers are for one cut of each turn, and its time is for all turns together. */
   frostfang: { reach: 2.2, arc: 2.1, most: 10, hearts: 0, from: 5.2, moves: [
     { time: 730, contact: 370, damage: 18, stagger: 13, push: 2.4, pull: 0.35, charges: true },
@@ -134,9 +134,9 @@ export const WEAPONS = {
   ], special: { time: 700, contact: 260, damage: 8, stagger: 5, push: 0, pull: 0, reach: 9, charges: true } },
   /** See cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
   cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, moves: [
-    { time: 450, contact: 165, damage: 7, stagger: 5, push: 0, pull: 0, charges: true },
-    { time: 970, contact: 485, damage: 13, stagger: 12, push: 0, pull: 0, reach: 8.5, charges: true },
-  ], special: { time: 640, contact: 250, damage: 14, stagger: 14, push: 9, pull: 0, reach: 3.2, charges: true } },
+    { time: 450, contact: 165, damage: 4.5, stagger: 5, push: 0, pull: 0, charges: true },
+    { time: 970, contact: 485, damage: 8.5, stagger: 12, push: 0, pull: 0, reach: 8.5, charges: true },
+  ], special: { time: 640, contact: 250, damage: 9, stagger: 14, push: 9, pull: 0, reach: 3.2, charges: true } },
   /** It takes both hands. Two quick stabs, a longer one, and a bigger one. You walk almost as fast as ever. The special is up to three stabs in a dash, and spear.ts says how many. */
   edelweiss_spear: { reach: 2.95, arc: 1.7, most: 8, hearts: 0, from: 6.8, line: 0.5, tip: { from: 0.6, harder: 1.5 }, walks: 0.88, moves: [
     { time: 340, contact: 130, damage: 8, stagger: 6, push: 0.8, pull: 0.35 },
@@ -154,12 +154,12 @@ export const WEAPONS = {
     { time: 800, contact: 340, damage: 14, stagger: 30, push: 8, pull: 0.5, reach: 1.45, arc: 0.95, charges: true },
   ] },
   /** Two quick slashes, a breath, two more, and then it flies out, comes back, and hits both ways. How it flies is THROW in shield.ts, and the next strike waits until it is caught. */
-  silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, moves: [
-    { time: 200, contact: 125, damage: 7, stagger: 8, push: 1.2, pull: 0.15, leads: true },
-    { time: 650, contact: 110, damage: 7, stagger: 8, push: 1.2, pull: 0.15 },
-    { time: 200, contact: 125, damage: 7, stagger: 8, push: 1.2, pull: 0.15, leads: true },
-    { time: 420, contact: 110, damage: 7, stagger: 8, push: 2, pull: 0.15 },
-    { time: 820, contact: 350, damage: 18, stagger: 20, push: 3, pull: 0.2, charges: true, throws: true },
+  silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, hurry: 450, pause: 670, moves: [
+    { time: 240, contact: 138, damage: 7, stagger: 8, push: 1.2, pull: 0.15, leads: true },
+    { time: 670, contact: 127, damage: 7, stagger: 8, push: 1.2, pull: 0.15 },
+    { time: 240, contact: 138, damage: 7, stagger: 8, push: 1.2, pull: 0.15, leads: true },
+    { time: 440, contact: 127, damage: 7, stagger: 8, push: 2, pull: 0.15 },
+    { time: 820, contact: 350, damage: 19, stagger: 20, push: 3, pull: 0.2, charges: true, throws: true },
   ] },
   /** It takes both hands. Three slashes to and fro, the third the biggest, and two hits from a whole turn of the body. How it moves is one curve over all five, with these times in it (client/view/moves/storm-dance.ts), so change both together. Its special is in storm-staff.ts. */
   storm_staff: { reach: 1.95, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [

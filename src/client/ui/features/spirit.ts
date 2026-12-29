@@ -5,7 +5,7 @@ import { CLICKS, type Clicks } from '../../../rules/clicks';
 import type { FirstEnergy } from '../../../rules/features/first-energy';
 import type { SpiritNews } from '../../../rules/features/spirit';
 import type { ItemId } from '../../../rules/items';
-import { COSTS, ENERGIES, ENERGY_PATCHES, RELEASES, SPIRIT, type Energy } from '../../../rules/spirit';
+import { COSTS, ENERGIES, ENERGY_PATCHES, isPlenty, RELEASES, SPIRIT, type Energy } from '../../../rules/spirit';
 import { spiritOf } from '../../spirit';
 import { knobsFor } from '../../tune';
 import type { StartScreen } from './screen';
@@ -42,7 +42,7 @@ export const spirit: StartScreen = ({ game }) => {
   bar.id = 'spirit'; bar.hidden = true; bar.setAttribute('role', 'meter'); bar.setAttribute('aria-valuemin', '0');
   bar.innerHTML = '<span class="sign"></span><span class="tube"><i class="fill"></i><i class="plenty" hidden></i></span><b class="number"><i></i> <small></small></b>';
   const [sign, , count] = bar.children as unknown as [HTMLElement, HTMLElement, HTMLElement], plenty = bar.querySelector<HTMLElement>('.plenty')!;
-  // With a Full Moon, a line shows how much is enough for it, and the bar shines while there is.
+  // With a Full Moon the bar shines while there is enough for it. A line shows how much that is, unless it has to be full.
   plenty.style.left = `${ENERGY_PATCHES.plenty * 100}%`;
   let drawn = '', number = '', shook = -Infinity;
   return {
@@ -62,7 +62,7 @@ export const spirit: StartScreen = ({ game }) => {
         drawn = text; bar.dataset.kind = kind; sign.innerHTML = energySign(kind);
         bar.setAttribute('aria-label', ENERGIES[kind].name); bar.setAttribute('aria-valuemax', String(most)); count.lastElementChild!.textContent = `/ ${Math.round(most)}`;
       }
-      plenty.hidden = !state.brims; bar.classList.toggle('brims', state.brims && left >= most * ENERGY_PATCHES.plenty);
+      plenty.hidden = !state.brims || ENERGY_PATCHES.plenty >= 1; bar.classList.toggle('brims', state.brims && isPlenty(left, most));
       bar.style.setProperty('--full', (left / most).toFixed(3));
       if (whole !== number) { number = whole; count.firstElementChild!.textContent = whole; bar.setAttribute('aria-valuenow', whole); }
       if (state.shortAt > shook) { shook = state.shortAt; bar.animate([0, -5, 5, -4, 3, 0].map(x => ({ transform: `translateX(${x}px)` })), 260); }
