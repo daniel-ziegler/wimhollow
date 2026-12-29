@@ -31,7 +31,9 @@ zone=zone.reshape(H,2,W,2).mean((1,3))>.5
 # worlds stand on this land, so on the island and close to its shore the zone stays as it was. Over the sea it may grow
 def full(t):
   import re; return np.concatenate([np.full(int(n or 1),ord(c)-97) for c,n in re.findall(r'([a-z])(\d*)',t)]).reshape(H,W)>0
-if not BIGGER: was=full(json.load(open(ROOM))['zone']); land=np.fromfile(D+'land.bin',np.float32).reshape(640,540)
+was=full(json.load(open(ROOM))['zone'])
+if BIGGER: zone=was # its cliffs stay, and worlds stand on this land
+if not BIGGER: land=np.fromfile(D+'land.bin',np.float32).reshape(640,540)
 if not BIGGER: coast=land[((U[::2]+.05+62)/.25).round().astype(int).clip(0,639)][:,((R[::2]+.05+67)/.25).round().astype(int).clip(0,539)]
 if not BIGGER: zone=was|(zone&(coast<-4))
 print('walks outside the zone',((lv>0)&~zone).sum())
@@ -42,5 +44,11 @@ json.dump(dict(left=r0,back=u0,each=G,wide=W,deep=H,step=.06,room=runs(lv),zone=
 high=h+np.where(seen|grown,rise,0); high=np.maximum(ndimage.uniform_filter(high,3),0)*zone.repeat(2,0).repeat(2,1); np.save(D+'high.npy',high)
 im=np.stack([np.clip(high*60,0,255),lv.repeat(2,0).repeat(2,1)*16,zone.repeat(2,0).repeat(2,1)*120],-1).astype(np.uint8); Image.fromarray(im).save(D+'rooms.png')
 e=np.round((np.clip(high,-12,20)+12)*1000).astype(int); g=np.zeros((NZ,NX,3),np.uint8); g[...,0]=e>>8; g[...,1]=e&255
+# where something large hides whoever stands there: 9 points of them, as in the browser. 2: most of them are hidden, 1: some still are
+F=np.fromfile(D+'front.bin',np.float32).reshape(k['FH'],k['FW']); S,C=np.sin(np.radians(40)),np.cos(np.radians(40)); n=np.zeros((NZ,NX),int)
+for up in(.3,.65,1):
+  for side in(-.16,0,.16): j=((( high+up)*C-u*S-k['LOW'])/.1).astype(int).clip(0,k['FH']-1); i=((r+side-r0)/.1).astype(int).clip(0,k['FW']-1); n+=F[j,i]>u*C+(high+up)*S+.35
+hides=np.where(room.repeat(1,0)>0,np.where(n>=5,2,np.where(n>=2,1,0)),0)[::2,::2]
+json.dump(dict(hides=runs(hides)),open('src/client/view/market/hides'+('-divided' if BIGGER else '')+'.json','w')); Image.fromarray((hides*100+lv*3).astype(np.uint8)).save(D+'hides.png')
 import os; os.makedirs(PICTURES,exist_ok=True)
 Image.fromarray(g).save(PICTURES+'/ground.webp',lossless=True,method=4); print(seen.mean())

@@ -20,7 +20,7 @@
 #menu .leave { display: block; margin: .8rem auto 0; background: var(--button); }
 #menu .lists :is(.row, p, .leave) { display: none; }
 #menu .lists dl { display: grid; grid-template-columns: auto 1fr; gap: .4rem .9rem; align-items: center; margin: 0 0 .9rem; font: 500 1rem/1.25 Fredoka, sans-serif; }
-#menu .lists .back { display: block; margin: 0 auto; }
+#menu .lists .back:not(.home) { display: block; margin: 0 auto; }
 #menu dt { display: flex; align-items: center; gap: .2rem; }
 #menu dd { margin: 0; }
 #menu kbd { padding: .2rem .5rem; border: 2px solid #1d1830; border-radius: .5rem; background: #fffaf0; font: 600 .9rem/1.1 Fredoka, sans-serif; white-space: nowrap; }
@@ -35,4 +35,7 @@
 #music-way .off { display: none; }
 #music-way.muted .off { display: inline; }
 #music-way.muted { color: #1d1830a6; }
+#side #report-way { grid-auto-flow: column; align-items: center; gap: .35rem; width: auto; padding: 0 .85rem 0 .6rem; border-radius: 1.2rem; font: 600 .95rem/1 Fredoka, sans-serif; }
+/* On a narrow phone the goals are beside that row, so it goes below. */
+@media (max-width: 480px) { #small-ways { flex-wrap: wrap; max-width: 9rem; } }
 :where(.by-touch) { #side #menu-way { display: grid; } }

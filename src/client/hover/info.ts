@@ -80,6 +80,8 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
 };
 /** How to take something back that E does something else with. The button for it only shows now and then (ui/features/placing.ts), so whoever wonders can point at it. Fingers have the button. */
 const packs = (thing: Thing) => { const word = removeWord(thing); return word && useWord(thing) !== 'Pick up' && !hands.touch ? ` Hold Q to ${word.toLowerCase()}.` : ''; };
+/** Somebody was quicker: it gets no line around it, which would promise that it can be opened. */
+const emptied = ({ kind, state }: Thing) => (kind === 'hideaway' || kind === 'chest') && state.open === true;
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const BOSSES: Readonly<Record<'wartlock' | BossKind, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; } };
@@ -111,7 +113,7 @@ export class Around {
         return { name: person.name, what: 'Friend', text: down ? 'Knocked out. They get up again soon.' : person.well < 0.4 ? 'Badly hurt, and could use some healing.' : hurt ? 'A little hurt.' : 'In good health.', health: person.well, item: null, has: holds || null };
       } });
     }
-    const mine = companionOf(game), wim = mine.here ? mine.at : null;
+    const mine = companionOf(game), wim = mine.here ? mine.seen : null;
     if (wim && near(wim)) out.push({ key: 'folk wim', side: 'folk', id: 0, x: wim.x, z: wim.z, tall: 1.5, wide: 0.35, low: 0.8, shape: this.soft(), tell: () => ({ name: 'Wim', what: 'Spirit', text: 'Goes where you go, mostly. Click to talk.', health: null, item: null, has: null }) });
     for (const hog of pettingIn(game).hogs.values()) if (near(hog)) out.push({ key: `folk hog ${hog.id}`, side: 'folk', id: hog.id, x: hog.x, z: hog.z, tall: 0.62, wide: 0.42, low: 0, shape: figured(hog.figure), tell: () => ({ name: 'Thistlehog', what: 'Animal', text: game.gear ? 'Friendly. Likes to be petted, and loves unicorn carrots.' : 'Friendly, and likes to be petted.', health: null, item: null, has: null }) });
     const talk = talkIn(game);
@@ -130,7 +132,7 @@ export class Around {
         continue;
       }
       const say = THINGS_SAY[kind];
-      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: { thing: id }, tell: () => ({ name: kind === 'ore_rock' && isOre(state.ore) ? ORES[state.ore].name : say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Some thief must have the key.' : say.text + packs(thing), health: null, item: null, has: null }) });
+      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: emptied(thing) ? null : { thing: id }, tell: () => ({ name: kind === 'ore_rock' && isOre(state.ore) ? ORES[state.ore].name : say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'hideaway' && state.open ? 'Empty for now. Something new turns up in a day.' : kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Some thief must have the key.' : say.text + packs(thing), health: null, item: null, has: null }) });
     }
     return out;
   }

@@ -18,7 +18,7 @@ export interface Step {
 /** The first is the fire as people build it. Every number here is a first guess. */
 export const STATION: readonly Step[] = [
   { name: 'Campfire Pot', needs: {}, dishes: 0, boost: 0, batch: 1, brings: ['Soups, stews and puddings'] },
-  { name: 'Pan and Board', needs: { birch_wood: 4, stone: 10, beeswax: 2 }, dishes: 3, boost: 0.05, batch: 2, brings: ['A pan for roasts and skewers', 'A board and a flint knife for salads', 'Cook 2 of a dish at once'] },
+  { name: 'Pan and Board', needs: { birch_wood: 4, stone: 10, beeswax: 1 }, dishes: 3, boost: 0.05, batch: 2, brings: ['A pan for roasts and skewers', 'A board and a flint knife for salads', 'Cook 2 of a dish at once'] },
   { name: 'Stone Kitchen', needs: { oak_wood: 6, amber: 4, stone: 15 }, dishes: 6, boost: 0.1, batch: 3, brings: ['Seasoning: a fourth ingredient', 'An amber knife that needs fewer taps', 'Cook 3 of a dish at once'] },
   // Many more can be made by then, so nobody has to find every last page first.
   { name: 'Toadstool Kitchen', needs: { dawnsilver: 8, redwood: 4, iron_nugget: 2, stone: 20 }, dishes: 8, boost: 0.15, batch: 5, brings: ['An oven: every buff in a pie is stronger, and lasts the longest', 'A ghost that chops for you', 'Cook 5 of a dish at once'] },

@@ -125,9 +125,9 @@ export const holds = (bag: Items, wanted: Items) => listItems(wanted).every(([id
 
 /** A bag has this many spaces, each for one stack of a small find (takesSpace). Equipment, tools, keys and seeds take none, and neither does a stack in a slot of the bar: that lies there. */
 export const SPACES = 12, STACK = 30;
-/** How many more there are with the Deeper Backpack, and how many a bag has in all. */
-export const DEEPER = 9;
-export const spacesIn = (bag: Readonly<Items>) => SPACES + (bag.deeper_backpack ? DEEPER : 0);
+/** How many more there are with each Deeper Backpack, how many of those count, and how many spaces a bag has in all. */
+export const DEEPER = 9, BACKPACKS = 3;
+export const spacesIn = (bag: Readonly<Items>) => SPACES + DEEPER * Math.min(BACKPACKS, bag.deeper_backpack ?? 0);
 /** Tobias wanted more of these in a stack. Louise asked for bigger stacks of everything: they were 10 and 20. What fills a bag, so that people want a chest, is how many kinds there are. */
 const LARGER: Items = { branch: 60, stone: 60 };
 /** How many of an item make a full stack. What takes no space is always one stack. */

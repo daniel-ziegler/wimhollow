@@ -17,6 +17,12 @@
 #wares h3 { margin: 0; font: 600 1.3rem/1.15 Fredoka, sans-serif; }
 #wares article p { margin: .15rem 0 0; color: #6b4a34; }
 #wares .yours p { color: #2f6b3c; }
+#wares .nth { color: #2f6b3c; }
+#wares .nth span { display: inline-flex; gap: .2rem; margin-right: .45rem; vertical-align: -.05rem; }
+#wares .nth u { width: .8rem; height: .8rem; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 50%; background: #e5cea8; }
+#wares .nth u.on { background: #59b3a4; }
+#wares .pay q { flex-basis: 100%; color: #6b4a34; font-style: italic; quotes: '“' '”'; }
+#wares .pay div { flex: 1; display: flex; flex-wrap: wrap; gap: .3rem .6rem; }
 #wares .pay { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; padding-top: .55rem; border-top: 2px dashed #dcc9a0; }
 #wares .pay span { display: flex; align-items: center; gap: .2rem; font: 600 1.05rem/1 Fredoka, sans-serif; color: #2f6b3c; }
 #wares .pay span.short { color: #a5492c; }

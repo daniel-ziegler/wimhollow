@@ -60,12 +60,12 @@
 .patchwork .arrow.goes path { animation: goes .7s ease-in-out infinite alternate; }
 @keyframes goes { to { transform: translateX(6px); } }
 @media (prefers-reduced-motion: reduce) { .patchwork .arrow.goes path { animation: none; } }
-/* What its tooltip is about has a ring in the color of the tooltip, a thread leads there, and the rest steps back a little. After a click, all of that is yellow. */
+/* What its tooltip is about has a ring in the color of the tooltip, a thread leads there, and the rest steps back a little. After a click it is picked: black and white dashes, and a white thread. Yellow would look like the pendant. */
 #hud #bag .patchwork .tray button.asked { outline: 4px solid #b99cff; outline-offset: -1px; background: var(--scrap-lit); }
-#hud #bag .patchwork .tray button.asked.on { outline-color: #ffc93d; }
+#hud #bag .patchwork .tray button.asked.on { outline: 3px dashed #fff; outline-offset: 1px; box-shadow: 0 0 0 5px #1d1836; }
 #hud .patchwork .field > :is(.thread, .ring) { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; --asks: #b99cff; }
-#hud .patchwork .field > .stays { --asks: #ffc93d; }
-.patchwork :is(.thread, .ring) path { fill: none; stroke: var(--ink); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+#hud .patchwork .field > .stays { --asks: #fff; }
+.patchwork :is(.thread, .ring) > path { fill: none; stroke: var(--ink); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
 .patchwork :is(.thread, .ring) .front { stroke: var(--asks); stroke-width: 5; }
 .patchwork .thread .tab { fill: var(--asks); stroke-width: 3; }
 .patchwork .ring .under { stroke-width: 11.5; }
@@ -238,8 +238,12 @@
 .patchwork .shows-how .hand { position: absolute; left: 54%; top: 56%; width: 34%; height: auto; }
 @media (prefers-reduced-motion: reduce) { #hud #bag .patchwork .tray .first { animation: none; } }
 /* Moving several things at once (patchwork-group.ts). */
-.patchwork .frame { position: absolute; z-index: 2; box-sizing: border-box; border: 3px dashed #ffe08a; border-radius: .6rem; background: rgb(255 224 138 / .14); pointer-events: none; }
+.patchwork .frame { position: absolute; z-index: 2; box-sizing: border-box; border: 2px solid #fff; border-radius: .3rem; box-shadow: 0 0 0 2px #1d1836, inset 0 0 0 2px #1d1836; background: rgb(255 255 255 / .12); pointer-events: none; }
 .patchwork .frame[hidden] { display: none; }
+.patchwork .ants { stroke-dasharray: 13 9; animation: ants 1.1s steps(11) infinite; }
+@keyframes ants { to { stroke-dashoffset: -22; } }
+@media (prefers-reduced-motion: reduce) { .patchwork .ants { animation: none; } }
+.patchwork .handle:not(:hover) .ants { animation: none; }
 .patchwork .handle { cursor: grab; pointer-events: auto; }
 .patchwork .handle .edge { opacity: 0; pointer-events: none; }
 .patchwork .handle:hover .edge { opacity: 1; }

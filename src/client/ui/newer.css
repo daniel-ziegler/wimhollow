@@ -19,6 +19,14 @@
 #newer button:disabled { opacity: .4; }
 #newer button[aria-pressed='true'] { opacity: 1; background: #8ff5df; color: #181c34; }
 #newer .given { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #8ff5df; opacity: 1; }
+/* It hangs below the right end of the bar, where what it is about never reaches. In a narrow window only the list says it. */
+#newer .bar .when { position: absolute; top: 100%; right: 1.4rem; padding: .05rem .6rem .15rem; border-radius: 0 0 .6rem .6rem; background: rgb(24 28 52 / .8); opacity: 1; font-size: .7rem; }
+@media (max-width: 1250px) { #newer .bar .when { display: none; } }
+#newer .bar .when.behind { color: #ffdf86; opacity: 1; }
+/* What is new, on a line of its own, so that the buttons stay where they are. */
+#newer .bar p.newly { flex: 1 0 100%; margin: 0; padding-bottom: .15rem; font-size: .82rem; line-height: 1.35; color: #8ff5df; }
+#newer a { color: inherit; text-decoration: underline; }
+#newer a.across { justify-self: start; margin: .3rem .5rem .2rem; font-size: .82rem; color: #8ff5df; }
 #newer button.latest { background: #8ff5df; color: #181c34; }
 #newer button.plain { padding: .1rem .5rem; background: none; box-shadow: none; color: inherit; opacity: .8; }
 #newer button.plain:hover { opacity: 1; text-decoration: underline; }

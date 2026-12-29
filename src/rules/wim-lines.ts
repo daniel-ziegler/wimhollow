@@ -60,6 +60,7 @@ export const WIM_LINES = {
 
   'new.farm': { part: NEW, when: 'A little after the Seamantis, just before the first goal about farming and cooking comes up. He says it once', in: INTRO, text: 'Mmm, berries. They grow all along the paths. You could plant some. You could even cook some. I’d only watch, of course.' },
 
+  rain: { part: ANY, when: 'A few seconds after it starts to rain, the first time you are there for it. He says it once', in: GEAR, text: 'Mmm pitter-patter.' },
   revive: { part: ANY, when: 'You lost your last heart, and Wim brings you back', in: ALL, text: 'There you are. You went out like a candle. Please don’t do that again. I only just found you.' },
   lantern: { part: ANY, when: 'Not said for now, because nights are calm. One minute before dusk of your first dangerous night. On the first trail, a little after you learn to make a lantern', in: GEAR, text: 'It gets dark soon. Spooky things can’t stand a lantern. Just saying.' },
   walls: { part: ANY, when: 'Not said for now, because nights are calm. The morning after your first dangerous night, if you have no safe home yet', in: GEAR, text: 'They’re getting braver. Next time a light won’t do. Walls keep them out, too.' },
@@ -91,6 +92,8 @@ export const WIM_LINES = {
   'now.sew': now('to sew on a patch', 'That patch wants a pocket. Look under Patchwork, in your bag.'),
   'now.dry': now('to connect a patch to your pendant', 'One of your patches is thirsty! It wants to sit beside your pendant.'),
   'now.beads': now('to connect a patch, once you have a connector', 'Ooh, beads! Pendant, bead, thirsty patch. Trickle, trickle.'),
+  'now.patch': now('to make another patch', 'One patch looks lonely. Thistle imps carry the stuffing. They won’t mind. Well. They will.'),
+  'now.xp': now('to earn XP for the first level', 'You’re starting to glow a little. Do a few more things.'),
   'now.shrine': now('to level up at a shrine', 'You’re brighter than before. A shrine would like that.'),
   'now.roles': now('to make a shield or a staff', 'A shield or a staff? I’d pick one. You have the hands.'),
   'now.stones': now('the stacked stones', 'Somebody stacked stones in the Mushroom Hollow. They never finished. Rude.'),
@@ -103,10 +106,12 @@ export const WIM_LINES = {
   'now.mist': now('to clear the mist before the mountain, once you have the light', 'You can clear the mountain mist now! It’s up north.'),
   'now.puzzles': now('the puzzles that are left', 'A few puzzles are still unfinished. Doesn’t that itch?'),
   'now.market': now('to find the market', 'The market! It’s behind a door in the cliffs, by the giant trees. Come on, come on.'),
+  'now.gate': now('to get off Ondalo’s beach, while its gate is shut', 'There’s a gate in the cliff. It only opens from in here. Lucky us.'),
   'now.tower': now('to light the lantern tower in the market', 'The old lantern in the market is still dark. Your pearl could wake it.'),
   'now.pick': now('to pick your first wild plant', 'Something tasty grows beside the paths. Take one home! There’s a seed in it.'),
   'now.plant': now('to plant your first seed', 'That seed is dreaming of a planter. I can tell.'),
   'now.water': now('to water your first plant', 'Thirsty little thing. Water makes it grow faster. Drip, drip.'),
+  'now.harvest': now('to harvest the first plant you grew', 'Your plant is all grown up. Now it’s just showing off. Pick it!'),
   'now.book': now('to read the recipe book', 'Somebody left a book beside the ruins. It smells of soup.'),
   'now.cook': now('to cook your first dish', 'Three things, into the pot. Then we wait. Then we sniff.'),
   'now.grow': now('to upgrade the cooking fire', 'Your little fire wants to be a kitchen. Feed it something new.'),
@@ -114,6 +119,7 @@ export const WIM_LINES = {
   'now.none': now('nothing any more', 'Nothing left to do. We could just look at things.'),
 
   'market.piece': { part: FREE, when: 'Ondalo gave you the moon piece', in: GEAR, text: 'Oh! I… that reminds me. I think I know where that’s from. That’s from the market. Let’s go!' },
+  'beach.gate': { part: FREE, when: 'You come close to the gate at Ondalo’s beach from inside, and it is still barred', in: GEAR, text: 'It’s only barred on our side. Give it a push!' },
   'market.door': { part: FREE, when: 'You come close to the moon door in the cliff, and it is still shut', in: GEAR, text: 'Here! It’s a door. It’s missing its moon.' },
   'light.found': { part: FREE, when: 'You took the light in the temple of the ruined market', in: GEAR, text: 'Ooh, it’s warm! That mist up north is awfully cold. I bet it won’t like this.' },
   'market.ruins': { part: FREE, when: 'You come out of the way through the cliffs and see the market', in: GEAR, text: 'Oh… Oh no. This is not how I remember it.' },

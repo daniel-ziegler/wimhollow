@@ -103,7 +103,7 @@
 #hud #tip.tight .stats { margin: .3em 0; font-size: .8rem; }
 #hud #tip.tight :is(p.words, dl.words) { margin-top: .35rem; font-size: .76rem; }
 /* A click keeps it, and then the mouse can go into it. */
-#hud #tip.pinned { pointer-events: auto; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38), 0 0 0 4px #ffc93d; }
+#hud #tip.pinned { pointer-events: auto; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38), 0 0 0 3px #fff, 0 0 0 6px #1d1836; }
 #hud #tip.long { overflow-y: auto; scrollbar-width: thin; }
 
 /* In the bag and on the patchwork it has a color of its own, so that it is never taken for the cream panel beside the board or for a pocket. */

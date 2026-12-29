@@ -4,7 +4,7 @@ import { isHalted } from './pace';
 import './ui/unchanged';
 import './ui/sideways';
 import { keepStates } from './ui/states';
-import { REST, APART, AS_ALPHA, FRONT, KEEPS, OURS, query, SOLO, STAGE, START, TRY, WORLD } from './address';
+import { REST, APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, OURS, query, SOLO, STAGE, START, TRY, WORLD } from './address';
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
@@ -13,9 +13,13 @@ import { middleOf, PHASES } from '../rules/daytime';
 import { Alone, keepOwnLook, PLAIN } from './alone';
 import { Solo } from './solo/solo';
 import { deleteWorld, listWorlds, makeWorld, NoSaving } from './solo/worlds';
-import { difficultyNote } from '../rules/features/difficulty';
+import { MOST_FRIENDS } from '../rules/friends';
+import { difficultyNote, type Difficulty } from '../rules/features/difficulty';
 import { Front } from './ui/front';
 import { Connection, status, type Ending } from './connection';
+import { friends, remembers, type Friend } from './friends';
+import { cover } from './solo/words';
+import { FriendsMenu } from './ui/friends-menu';
 import { Game } from './game';
 import { understood } from './newer';
 import { Input } from './input';
@@ -69,7 +73,7 @@ const REFUSALS: Record<Refusal, string> = {
   far: 'That’s too far away. Walk closer.', taken: 'Something is already there.', water: 'You can’t put that there.',
   someone: 'Someone is standing there.', full: 'The world is full of things. Remove some first.', gone: 'Nothing to remove there.',
 };
-const ENDINGS: Record<Exclude<Ending, 'fresh'>, string> = {
+const ENDINGS: Record<Exclude<Ending, 'fresh' | 'gone' | 'removed'>, string> = {
   elsewhere: 'You joined with this name somewhere else, so this one stopped.',
   idle: 'You were away for a while, so the world let you rest.',
   full: 'The world is full right now. Try again soon.',
@@ -79,7 +83,7 @@ const ENDINGS: Record<Exclude<Ending, 'fresh'>, string> = {
 // The world everyone plays in, unless the address asks for another: ?world=forest. Pages made for trying begin in the smaller one, which most of them were made for. With ?alone it needs no server or code.
 const world = WORLD, alone = world !== 'main' && query.has('alone');
 /** A world of one's own that this browser keeps (solo/). It runs in this page too, but it is a real one: it begins as the game does, and everything in it is saved. */
-const solo = KEEPS;
+let solo = KEEPS && FRIENDS === null;
 /** Where to begin in a world that runs alone: &at=140,116. */
 const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX && atZ ? { x: atX, z: atZ } : undefined;
 
@@ -121,16 +125,18 @@ let prepared = false, loaded = false, waiting: string | null = null;
 /** If a step fails, the page says so. When it could go on after all, the next step's words take the place of these. */
 const failed = () => { if (!prepared) loading.say('Something went wrong while loading. Try loading the page again.'); };
 window.addEventListener('error', failed); window.addEventListener('unhandledrejection', failed);
-const door = alone || solo ? null : new Door(name => { loading.say('Walking in…'); if (prepared) connect(name); else waiting = name; });
+const door = alone || KEEPS ? null : new Door(name => { loading.say('Walking in…'); if (prepared) connect(name); else waiting = name; });
 void door?.open();
 /** Which of their worlds somebody plays. At the front screen they choose while the rest is made. */
-const chosen = FRONT ? new Promise<string>(go => {
+const chosen = FRONT ? new Promise<string | Friend>(go => {
   void new Front({
     list: listWorlds, remove: deleteWorld,
     // A browser that lets nothing be saved says so once the world opens, and they can play anyway.
     make: (title, difficulty) => makeWorld({ title, notes: Object.fromEntries([difficultyNote(difficulty)]) }).catch((error: unknown) => { if (error instanceof NoSaving && error.why === 'blocked') return null; throw error; }),
-  }, save => { loading.say('Walking in…'); go(save?.id ?? ''); }).open();
-}) : SOLO;
+  }, save => { loading.say('Walking in…'); go(save?.id ?? ''); }, friend => { loading.say('Walking in…'); go(friend); }).open();
+}) : FRIENDS !== null ? friends.find(FRIENDS) : SOLO;
+// Its place in the list may be gone with the rest of what this browser kept.
+if (FRIENDS !== null && chosen === null) location.replace(START);
 
 /** On a tried-out page that a new version replaced: what the old one kept. Asked for at once, because whoever answers may not wait. */
 const hot = window.claude?.hot, keptBefore = new Promise<unknown>(done => { if (alone && hot?.ready) hot.ready(done); else done(null); });
@@ -237,11 +243,11 @@ if (alone) {
     hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {}, ...(colors && { colors: colors.picks }) }));
   };
   void keptBefore.then(start);
-} else if (solo) {
+} else if (KEEPS) {
   const zoom = zoomBefore();
   if (zoom) view.zoom(zoom / view.zoomed);
   if (FRONT) loading.rest();
-  void Promise.resolve(chosen).then(id => openSolo(id ?? ''));
+  void Promise.resolve(chosen).then(world => { if (typeof world === 'object' && world) visit(world); else if (FRIENDS === null) openSolo(world ?? ''); });
 } else {
   const zoom = zoomBefore();
   if (zoom) view.zoom(zoom / view.zoomed);
@@ -261,7 +267,32 @@ function openSolo(id: string) {
   if (adventuring) menu.addCombat(own);
 }
 
-function connect(name: string) {
+/** Goes into a world for friends, which is on the server. */
+function visit(friend: Friend) {
+  solo = false;
+  // Loading the page again comes back to it.
+  const address = new URL(location.href);
+  address.searchParams.set('friends', friend.id); history.replaceState(null, '', address);
+  friends.played(friend.id);
+  menu.shares(new FriendsMenu(friend, () => location.assign(START)));
+  if (friend.host) void friends.look(friend.id, 'state').then(({ difficulty }) => {
+    let now = difficulty as Difficulty;
+    menu.addCombat({ get difficulty() { return now; }, set difficulty(to) { const was = now; now = to; void friends.look(friend.id, 'difficulty', { difficulty: to }).catch(() => { now = was; hud.notice('That didn’t work. Try again.'); }); } });
+  }).catch(() => { /* the menu goes without */ });
+  if (!remembers()) hud.notice('Your browser doesn’t keep anything for this page, so you can’t come back to this character later.');
+  connect(friend.name, friend);
+}
+/** Why someone isn't in a world for friends any more, and what they can do. */
+function sentOut(friend: Friend, why: Exclude<Ending, 'fresh'>) {
+  const again = { label: 'Come back in', go: () => location.reload() }, start = { label: 'Back to the start', go: () => location.assign(START) };
+  if (why === 'gone') { friends.forget(friend.id); cover('This world is gone', [`“${friend.title}” was deleted by its host, or nobody had played in it for a long time.`], [start]); }
+  else if (why === 'removed') cover('You can’t come in here', [`This browser has no character in “${friend.title}” any more. If that’s a mistake, ask its host for a new code.`], [start]);
+  else if (why === 'full') cover('This world is full right now', [`Up to ${MOST_FRIENDS} people can play in it at the same time. Your character is safe.`], [{ ...again, label: 'Try again' }, start]);
+  else if (why === 'elsewhere') cover('You’re playing in another tab', ['This world was opened in another tab or window, and it goes on there.'], [{ ...again, label: 'Play it here instead' }, start]);
+  else cover('You were away for a while', ['So the world let you rest. Everything is saved.'], [again, start]);
+}
+
+function connect(name: string, friend?: Friend) {
   hud.show(true);
   if (loaded) hud.notice('Walking in…', true); else loading.say('Walking in…');
   // Also the first time: a world that is just starting takes as long.
@@ -274,9 +305,11 @@ function connect(name: string) {
       online = false; connection = null; colors?.shut(); recorder.link('ended'); calm(); liftPicture();
       // A new page, so that nothing of the old world is left on it.
       if (why === 'fresh') { sessionStorage.setItem('was-reset', said); sessionStorage.setItem('walk-back-in', 'yes'); location.reload(); return; }
+      if (friend) { sentOut(friend, why); return; }
+      if (why === 'gone' || why === 'removed') return; // only friends' worlds say that
       hud.show(false); if (!loaded) loading.rest(); void door?.open(ENDINGS[why]);
     },
-  }, () => (game.me ? game.position : null)));
+  }, () => (game.me ? game.position : null), friend && { id: friend.id, secret: friends.secret() }));
 }
 
 function receive(sent: ServerMessage) { startLap(); take(sent); lap(`message ${sent.t === 'news' ? sent.feature : sent.t}`); }
@@ -313,7 +346,7 @@ function meetLook({ looks, choose }: LookNews) {
   const own = looks.find(([id]) => id === game.me?.id)?.[1];
   if (own && !alone && !solo) keepOwnLook(own);
   if (!BEGINS) { if (choose) connection?.send({ t: 'ask', feature: 'look', ask: { picks: PLAIN } }); else if (DEV) pickLook(); return; }
-  if (choose || ((WAKES || (!solo && callsAgain())) && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook();
+  if (choose || ((WAKES || (!KEEPS && callsAgain())) && !loaded)) { picksFirst = true; if (loaded) begin(); } else if (DEV) pickLook();
 }
 /** The longer first trail begins with Wim's call, also for people who have a look from another world, until someone has solved a puzzle. */
 const callsAgain = () => { const things = [...game.land.things.values()]; return game.intro && hasWim(things) && !things.some(t => t.kind === 'garden' && t.state.solved === true); };
@@ -469,7 +502,7 @@ const speed = new SpeedPanel(view, game, meter, query.has('stats'));
 const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, speed, alone || solo) : null;
 const speedCheck = CHECKS_SPEED && adventuring ? new SpeedCheck(view, adventuring, meter, quality) : null;
 /** Tells the server how smoothly the shared worlds run here. */
-const watch = alone || solo || __TRY__ ? null : new SpeedWatch(view, game, meter, world);
+const watch = alone || KEEPS || __TRY__ ? null : new SpeedWatch(view, game, meter, world);
 let last = performance.now();
 /** What lies over the world while it is open. On a phone it fills the screen, so the world isn't drawn. Behind windows it is, but only this often, and not while something is dragged, because both at once are slow. */
 const BEHIND_MS = 100;

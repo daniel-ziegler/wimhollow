@@ -18,7 +18,7 @@ export type GuideStep = (typeof GUIDE_STEPS)[number] | (typeof INTRO_STEPS)[numb
 /** The steps of this world, in their order. */
 export const stepsOf = (intro: boolean): readonly GuideStep[] => (intro ? INTRO_STEPS : GUIDE_STEPS);
 /** On the longer trail, what the group learns as a step begins. Its puzzles have taught some of it by then, see INTRO_TEACHES in rules/teaches.ts, but whoever does things in another order gets it here at the latest. */
-export const LEARNS: { readonly [S in GuideStep]?: readonly RecipeId[] } = { axe: ['axe_stone'], pick: ['pick_stone'], planter: ['planter'], wand: ['builders_wand'], chest: ['storage_chest'], sword: ['thorn_sword'], boots: ['leather_boots'], done: ['pail', 'garden_plot'] };
+export const LEARNS: { readonly [S in GuideStep]?: readonly RecipeId[] } = { axe: ['axe_stone'], pick: ['pick_stone'], planter: ['planter'], wand: ['builders_wand'], chest: ['storage_chest'], sword: ['thorn_sword'], boots: ['leather_boots'], done: ['pail', 'garden_plot', 'planter_row', 'long_planter'] };
 export const GUIDE_NOTE = 'guide:step';
 /** What the group is learning now, on the longer trail whoever is furthest. null on land without a first trail. */
 export function guideStep(adventure: Adventure): GuideStep | null {
@@ -50,6 +50,11 @@ export function isKeyOnOwn(adventure: Adventure, key: string): boolean {
   const now = stepOfKey(adventure, key);
   return now !== null && INTRO_STEPS.indexOf(now as (typeof INTRO_STEPS)[number]) < INTRO_STEPS.indexOf('sew');
 }
+
+/** Tufts for the boots, which the first imps drop. */
+export const TUFTS = 2;
+/** Whether someone on the longer trail still has to beat imps for their boots. The first imps come back for as long as anyone does (dens.ts), so that nobody can use them up for a friend. */
+export const needsImps = (adventure: Adventure, player: Player) => { const bag = adventure.bag(player); return isOnOwn(adventure, player) && hasOwnReached(adventure, player, 'imps') && !bag.leather_boots && (bag.thistle_tuft ?? 0) < TUFTS; };
 
 /** Within so many tiles of the Seamantis people count as there. */
 const TOGETHER = 14;

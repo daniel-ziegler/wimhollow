@@ -1,5 +1,7 @@
 // The one tooltip for items. Anything on the screen with data-tip="<item id>" gets it: point at it, move there with the Tab key, or tap it on a phone.
 // Nobody writes what it says: effects.ts and item-effects.ts have it as data from the rules, and effect.ts turns that into lines. See docs/guide/texts.md.
+import type { Cell } from '../../rules/patchwork';
+import { picks } from './features/patchwork-cloth';
 import { SPIRIT } from '../../rules/spirit';
 import { RATE } from './rate';
 import { effectLines, priceLine, type Effect, type Price } from './effect';
@@ -308,6 +310,8 @@ export class Tip {
   private lit: Element | null = null;
   private readonly thread = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   private readonly ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  /** What the ring shows, so that its dashes run on and don't begin anew each time. */
+  private ringed = '';
   /** Marks what it is about, and leads a thread from there to the card. Both lie on top of all that is sewn on and never catch the mouse (patchwork.css), the ring above the thread. */
   private ties(on: HTMLElement, page: Element) {
     if (this.lit !== on) { this.lit?.classList.remove('asked'); on.classList.add('asked'); this.lit = on; }
@@ -328,8 +332,10 @@ export class Tip {
     const edge = on.querySelector('.halo path')?.getAttribute('d'), svg = (on as Partial<SVGElement>).ownerSVGElement;
     if (!edge || !svg) { this.ring.remove(); return; }
     this.ring.setAttribute('class', `ring${this.pin ? ' stays' : ''}`); this.ring.setAttribute('aria-hidden', 'true'); this.ring.setAttribute('viewBox', svg.getAttribute('viewBox')!);
-    const html = ['glow', 'under', 'front'].map(what => `<path class="${what}" d="${edge}"/>`).join('');
-    if (this.ring.innerHTML !== html) this.ring.innerHTML = html;
+    // After a click it is picked, and looks like everything that is.
+    const cells = this.pin ? on.dataset.cells?.split(' ').map(c => c.split(',').map(Number) as unknown as Cell) : undefined;
+    const html = cells ? picks(cells) : ['glow', 'under', 'front'].map(what => `<path class="${what}" d="${edge}"/>`).join('');
+    if (this.ringed !== html) this.ring.innerHTML = this.ringed = html;
     if (this.ring.parentElement !== field) field.append(this.ring);
   }
   /** The words that it can explain. */

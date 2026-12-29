@@ -11,9 +11,9 @@ import { BIOMES, shrineSpots } from './shrine-spots';
 
 export const MOST_LEVEL = 10;
 /** The XP that it takes to get from this level to the next. */
-export const xpFor = (level: number) => 50 * level;
+export const xpFor = (level: number) => 60 * level;
 /** All the XP that it takes to get to a level from the start. */
-export const xpUpTo = (level: number) => 25 * level * (level - 1);
+export const xpUpTo = (level: number) => 30 * level * (level - 1);
 /** What people do for it. */
 export type XpFor = 'gather' | 'harvest' | 'fight' | 'puzzle' | 'make';
 export const XP = {
@@ -43,19 +43,20 @@ export interface LevelNews { xp: number; /** The names of the shrines they have 
 export interface LevelUpNews { up: number; level: number; shrine: number }
 
 interface Mine { xp: number; used: string[]; /** The XP that is written down, and when that was. */ saved: number; savedAt: number }
-interface All { people: Map<string, Mine>; harvested: Map<number, number>; /** Puzzles that aren't solved yet, and who made a move in each. */ puzzles: Map<number, Set<string>>; lookedAt: number; later: boolean; /** Whether some shrines are still to be placed. */ places: boolean }
+interface All { people: Map<string, Mine>; harvested: Map<number, number>; /** Puzzles that aren't solved yet, and who made a move in each. */ puzzles: Map<number, Set<string>>; lookedAt: number; later: boolean; /** The places of shrines are still being looked for. */ places: Generator<void, void> | null }
 const worlds = new WeakMap<Adventure, All>();
 const allOf = (adventure: Adventure): All => {
   let all = worlds.get(adventure);
-  if (!all) worlds.set(adventure, all = { people: new Map(), harvested: new Map(), puzzles: new Map(), lookedAt: 0, later: false, places: false });
+  if (!all) worlds.set(adventure, all = { people: new Map(), harvested: new Map(), puzzles: new Map(), lookedAt: 0, later: false, places: null });
   return all;
 };
 function mineOf(adventure: Adventure, key: string): Mine {
   const { people } = allOf(adventure);
   let mine = people.get(key);
   if (!mine) {
-    const xp = Number(adventure.recall(`levels:xp:${key}`) ?? 0), used = adventure.recall(`levels:shrines:${key}`);
-    people.set(key, mine = { xp, used: Array.isArray(used) ? used.map(String) : [], saved: xp, savedAt: -Infinity });
+    const saved = Number(adventure.recall(`levels:xp:${key}`) ?? 0), shrines = adventure.recall(`levels:shrines:${key}`), used = Array.isArray(shrines) ? shrines.map(String) : [];
+    // Whoever leveled up while that took less keeps the level and begins at its start.
+    people.set(key, mine = { xp: Math.max(saved, xpUpTo(levelWith(used))), used, saved, savedAt: -Infinity });
   }
   return mine;
 }
@@ -89,9 +90,9 @@ export function canLevelUp(adventure: Adventure, player: Player): boolean {
 }
 /** Whether someone has leveled up at this shrine. */
 export const hasUsed = (adventure: Adventure, player: Player, shrine: Thing): boolean => mineOf(adventure, adventure.key(player)).used.includes(nameOf(shrine));
-/** Call this wherever someone earns XP. Without gear it does nothing. */
+/** Call this wherever someone earns XP. Without gear it does nothing, and on the longer first trail neither: that brought enough for three levels at once, so the first one meant nothing. */
 export function gainXp(adventure: Adventure, player: Player, amount: number, _why: XpFor): void {
-  if (!adventure.gear || !(amount > 0)) return;
+  if (!adventure.gear || !(amount > 0) || isLater(adventure, player)) return;
   const mine = mineOf(adventure, adventure.key(player));
   mine.xp += amount;
   tell(adventure, player, mine, amount);
@@ -144,40 +145,38 @@ function watchPuzzles(adventure: Adventure) {
   }
 }
 
-/** Once for each world and biome. On the longer first trail only at its end, because nobody could use one before. most: for how many biomes at once. Says whether there may be more, because finding their places takes up to half a second for each. */
-function placeShrines(adventure: Adventure, most = Infinity): boolean {
+/** Once for each world and biome. On the longer first trail only at its end, because nobody could use one before. It rests again and again, because finding their places takes up to half a second for each biome. */
+function* placeShrines(adventure: Adventure): Generator<void, void> {
   if (isIntro(adventure)) {
     for (const old of adventure.thingsOf('shrine')) adventure.remove(old);
     for (const { id } of BIOMES) if (adventure.recall(`levels:placed:${id}`)) adventure.remember(`levels:placed:${id}`, false);
-    return false;
+    return;
   }
-  let done = 0;
   for (const biome of BIOMES) {
-    if (done === most) return true;
     const note = `levels:placed:${biome.id}`;
     if (adventure.recall(note) || !biome.has(adventure.land)) continue;
-    shrineSpots(adventure, biome, adventure.thingsOf('shrine')).forEach(({ x, z }, i) => {
+    (yield* shrineSpots(adventure, biome, adventure.thingsOf('shrine'))).forEach(({ x, z }, i) => {
       for (const [dx, dz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]] as const) adventure.clearGround(x + dx, z + dz);
       adventure.add('shrine', x, z, { name: `${biome.id}${i + 1}` });
     });
-    adventure.remember(note, true); done++;
+    adventure.remember(note, true);
+    yield;
   }
-  return false;
 }
 
 export const levels: Feature = {
   gear: true,
-  open(adventure) { placeShrines(adventure); watchPuzzles(adventure); },
+  open(adventure) { for (const work = placeShrines(adventure); !work.next().done;); watchPuzzles(adventure); },
   joined(adventure, player) { tell(adventure, player, mineOf(adventure, adventure.key(player))); },
   left(adventure, player) { const key = adventure.key(player); save(adventure, key, mineOf(adventure, key)); },
   step(adventure) {
     const all = allOf(adventure), { now } = adventure;
+    // A little in each step, so that the world doesn't stop when the trail is done.
+    if (all.places?.next().done) all.places = null;
     if (now - all.lookedAt < 250) return;
     all.lookedAt = now;
     const later = isIntro(adventure);
-    // One biome after another, so that the world doesn't stop when the trail is done.
-    if (all.places) all.places = placeShrines(adventure, 1);
-    if (all.later && !later) all.places = true; // from the next look on, because much else happens in this step
+    if (all.later && !later) all.places = placeShrines(adventure); // from the next step on, because much else happens in this step
     for (const player of adventure.players.values()) if (isLater(adventure, player)) waited.add(player); else if (waited.delete(player)) tell(adventure, player, mineOf(adventure, adventure.key(player)));
     all.later = later;
     watchPuzzles(adventure);

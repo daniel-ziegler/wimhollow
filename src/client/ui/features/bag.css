@@ -76,7 +76,6 @@
 :is(#bag, #bench) .strap { flex: none; margin-top: calc(116 * var(--p)); height: calc(170 * var(--p)); padding-top: calc(8 * var(--p)); border-width: max(4 * var(--p), 2px) 0; box-shadow: 0 calc(8 * var(--p)) 0 rgb(29 24 48 / .32); }
 :is(#bag, #bench) .strap::before { inset: calc(9 * var(--p)) 0; border-width: max(2 * var(--p), 1px) 0; border-radius: 0; }
 :is(#bag, #bench) .slot { cursor: pointer; }
-:is(#bag, #bench) .slot.open-to { box-shadow: inset 0 calc(13 * var(--p)) 0 var(--t2), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 max(4 * var(--p), 2px) var(--button-top); }
 .dragging #hud .slot.over { background: #3b9294; box-shadow: inset 0 calc(13 * var(--p)) 0 var(--button-top), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 max(7 * var(--p), 3px) var(--button-top); }
 :is(#bag, #bench) :is(.slot, .pocket).picked { background: #3b9294; outline: max(7 * var(--p), 3px) solid var(--button-top); }
 :is(#bag, #bench) .page { position: relative; flex: 1; min-height: 0; display: flex; gap: calc(70 * var(--p)); padding-top: calc(28 * var(--p)); }

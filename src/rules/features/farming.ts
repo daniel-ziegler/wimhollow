@@ -108,7 +108,8 @@ const around = (adventure: Adventure, planter: Thing) => bedOf(adventure.things.
 /** On the longer first trail gem plants grow this many times faster, and one pick is enough for the wand and the sword, so that nobody has to wait for them. */
 const ON_TRAIL = { faster: 5, fruit: 6 } as const;
 const isTrail = (adventure: Adventure, player: Player) => isIntro(adventure) || isOnOwn(adventure, player);
-const paceOf = (adventure: Adventure, player: Player, crop: string) => (crop === 'gem' && isTrail(adventure, player) ? ON_TRAIL.faster : 1);
+/** Also for a friend who is past it, so that their pick doesn't slow down the plant of someone who isn't. */
+const paceOf = (adventure: Adventure, player: Player, crop: string) => (crop === 'gem' && (isTrail(adventure, player) || [...adventure.players.values()].some(p => isOnOwn(adventure, p))) ? ON_TRAIL.faster : 1);
 /** Puts a seed from someone's bag into an empty planter. */
 export function sow(adventure: Adventure, player: Player, planter: Thing, seed: ItemId): boolean {
   const crop = cropFrom(seed), { now } = adventure;
@@ -117,7 +118,15 @@ export function sow(adventure: Adventure, player: Player, planter: Thing, seed: 
   const faster = paceOf(adventure, player, crop);
   adventure.change(planter, { crop, stage: 0, days: soil.days, faster, until: grownAt(now, CROPS[crop].grows / RIPE / faster, soil) });
   hasPlaced(adventure, player, seed);
+  if (crop !== 'gem' && adventure.recall(grownNote(adventure, player)) !== true) adventure.remember(grownNote(adventure, player), planter.id);
   return true;
+}
+/** What they planted last, until they have harvested something they can cook, and then true. Gem fruit doesn't count, because everyone harvests it on the first trail. */
+const grownNote = (adventure: Adventure, player: Player) => `farming:grown:${adventure.key(player)}`;
+/** Whether what they planted is ripe and would be their first harvest. */
+export function waitsRipe(adventure: Adventure, player: Player): boolean {
+  const note = adventure.recall(grownNote(adventure, player)), planter = typeof note === 'number' ? adventure.things.get(note) : undefined;
+  return planter?.kind === 'planter' && isRipe(planter) && cropOf(planter) !== 'gem';
 }
 /** What a ripe plant gives, and whether it stays, which `again` always does. One that stays keeps its own seed. */
 function harvestOf(adventure: Adventure, player: Player, planter: Thing, sickle: SickleId | null): { got: Items; stays: boolean } {
@@ -154,6 +163,7 @@ export function pick(adventure: Adventure, player: Player, planter: Thing, dir =
   const got: Items = {}, { now } = adventure, sickle = bestSickle(adventure.bag(player)), all = new Set(around(adventure, planter));
   if (sickle) for (const other of adventure.thingsOf('planter')) if (!all.has(other) && isRipe(other) && inSwath(player, dir, other)) for (const one of around(adventure, other)) all.add(one);
   const ripe = [...all].filter(isRipe);
+  if (ripe.some(one => cropOf(one) !== 'gem') && adventure.recall(grownNote(adventure, player)) !== true) adventure.remember(grownNote(adventure, player), true);
   if (sickle) tellReap(adventure, player, sickle, planter, ripe, swung);
   for (const one of ripe) {
     const { again, grows } = cropInfo(cropOf(one)!), faster = paceOf(adventure, player, cropOf(one)!), { got: from, stays } = harvestOf(adventure, player, one, sickle);

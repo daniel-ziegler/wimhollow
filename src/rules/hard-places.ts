@@ -38,20 +38,38 @@ export const isBorderLook = (look: unknown): look is BorderLook => BORDER_LOOKS.
 export const NEAR_STONES = 6;
 /** So far before the line through such a stone Wim warns you, in tiles. Becca asked for one step. */
 const STEP_BEFORE = 1.2;
-/** The hard ground that you are one step away from beside an old stone. null: no stone is near, you are further off, or you are already in it or come out of it. */
-export function pastStones(land: Pick<Land, 'map' | 'things'>, x: number, z: number): HardId | null {
-  let here: number | null = null;
+/** Which way someone goes, in tiles a second. */
+export interface Going { readonly x: number; readonly z: number }
+/** From this speed on they are going somewhere, in tiles a second, and so far ahead of them it looks what they are walking into, in tiles. `beside`: no farther from a stone than this they have to walk in there. */
+const HEADS = { fast: 1, ahead: [1.5, 3, 4.5, 6], beside: 5 } as const;
+/** The harder ground that someone is walking into, and where. null: they stand still, come out of it, walk along its edge, or are in it already. */
+export function goesInto(land: Pick<Land, 'map'>, x: number, z: number, going: Going): { readonly id: HardId; readonly x: number; readonly z: number } | null {
+  const speed = Math.hypot(going.x, going.z);
+  if (speed < HEADS.fast) return null;
+  const here = hardness(hardGround(land, x, z));
+  for (const ahead of HEADS.ahead) {
+    const at = { x: x + going.x / speed * ahead, z: z + going.z / speed * ahead }, id = hardGround(land, at.x, at.z);
+    if (id && hardness(id) > here) return { id, ...at };
+  }
+  return null;
+}
+/** Whether they walk in beside this old stone. */
+export const passes = (stone: { readonly x: number; readonly z: number }, into: { readonly x: number; readonly z: number }) => far(stone, into) <= HEADS.beside;
+/** The hard ground that you are one step away from beside an old stone, and going into. null: no stone is near, you are further off, or you go another way (`goesInto`). */
+export function pastStones(land: Pick<Land, 'map' | 'things'>, x: number, z: number, going: Going): HardId | null {
+  const into = goesInto(land, x, z, going);
+  if (!into) return null;
+  const here = hardness(hardGround(land, x, z));
   for (const thing of land.things.values()) {
-    if (thing.kind !== 'landmark' || !isBorderLook(thing.state.look) || far(thing, { x, z }) > NEAR_STONES) continue;
-    here ??= hardness(hardGround(land, x, z));
+    if (thing.kind !== 'landmark' || !isBorderLook(thing.state.look) || far(thing, { x, z }) > NEAR_STONES || !passes(thing, into)) continue;
     // The way in is where most of the harder ground around the stone lies.
-    let id: HardId | null = null, inX = 0, inZ = 0;
+    let inX = 0, inZ = 0;
     for (const out of [3, 5]) for (let i = 0; i < 12; i++) {
-      const dx = Math.sin(i / 6 * Math.PI), dz = Math.cos(i / 6 * Math.PI), there = hardGround(land, thing.x + dx * out, thing.z + dz * out);
-      if (hardness(there) > here) { id ??= there; inX += dx; inZ += dz; }
+      const dx = Math.sin(i / 6 * Math.PI), dz = Math.cos(i / 6 * Math.PI);
+      if (hardness(hardGround(land, thing.x + dx * out, thing.z + dz * out)) > here) { inX += dx; inZ += dz; }
     }
     const long = Math.hypot(inX, inZ);
-    if (id && long > 0 && ((thing.x - x) * inX + (thing.z - z) * inZ) / long <= STEP_BEFORE) return id;
+    if (long > 0 && ((thing.x - x) * inX + (thing.z - z) * inZ) / long <= STEP_BEFORE) return into.id;
   }
   return null;
 }
@@ -67,6 +85,8 @@ export function levelThere(land: Pick<Land, 'map'>, x: number, z: number): numbe
 }
 /** Whether a place counts as beside a harder one: from open land into an area, or out of the start. */
 export const hardness = (id: HardId | null) => (id === null ? 0 : id === 'woods' ? 1 : 2);
+/** Whether the second ground is more dangerous than the first, by their levels. */
+export const isHarder = (from: HardId | null, to: HardId | null) => ((to && LEVELS[to]) ?? 1) > ((from && LEVELS[from]) ?? 1);
 /** Which one a spot is in, the small ones first. */
 export function hardAt(land: Pick<Land, 'map'>, x: number, z: number): HardId | null {
   const region = land.map.places?.regions.find(r => far(r, { x, z }) < r.radius), id = region && `region-${region.id}`;
