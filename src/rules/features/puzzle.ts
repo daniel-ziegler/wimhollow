@@ -82,6 +82,8 @@ function lay(adventure: Adventure, garden: Garden, old?: Thing, solved = false, 
     if (before) adventure.remove(before);
     adventure.add('chest', x, z, ((old ?? solved) && before?.state) || { lock: 'garden', recipe: 'builders_wand' });
   }
+  // Nothing hides the sign of an old one.
+  if (garden.cave) { const sign = signOf(garden); for (const [x, z] of [[0, 0], [1.6, 1.6]] as const) adventure.clearGround(sign.x + x, sign.z + z); }
   // Each call clears three tiles by three.
   for (let across = -0.3; across <= wide + 0.3; across += 0.9) for (let down = -0.3; down <= deep + 0.3; down += 0.9) {
     const spot = [across / wide * 1000, down / deep * 1000] as const;

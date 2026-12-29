@@ -110,7 +110,7 @@ export const STAGES: readonly Stage[] = [
   },
   { id: 'after-wartlock', name: 'After the Wartlock', about: 'See it fall, then choose an outfit', at: a => below(boss(a), 4.5), beats: 'wartlock', falls: true, xp: 160, gets: { ember: 1, blue_pendant: 1 }, wears: { pendant: 'blue_pendant' } },
 
-  { id: 'old-puzzle', name: 'The old puzzle', about: 'Wake it at its sign, and see what comes up', at: a => { const old = CAVES.find(c => c.after === 'wartlock')!, sign = signOf(gardensOf(a.land.map, true).find(g => g.id === old.board)!); return { x: sign.x + 3, z: sign.z + 1.5 }; }, nearly: 'more-2', asleep: true, level: 5, xp: 60, sewn: { pockets: [[3, 3], [4, 3], [1, 2]], patches: [['ladybird', 3, 2, 0], ['fire_patch', 3, 3, 2], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]] } },
+  { id: 'old-puzzle', name: 'The old puzzle', about: 'Wake it at its sign, and see what comes up', at: a => { const old = CAVES.find(c => c.after === 'wartlock')!, sign = signOf(gardensOf(a.land.map, true).find(g => g.id === old.board)!); return { x: sign.x + 1.39, z: sign.z - 0.78 }; }, nearly: 'more-2', asleep: true, level: 5, xp: 60, sewn: { pockets: [[3, 3], [4, 3], [1, 2]], patches: [['ladybird', 3, 2, 0], ['fire_patch', 3, 3, 2], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]] } },
 
   {
     id: 'canoe', part: 'Down the river', name: 'The canoe', about: 'Put it on the river and ride to the beach', at: a => besideRiver(a.land.map), level: 5, xp: 90,

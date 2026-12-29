@@ -11,7 +11,7 @@ export interface Cave { readonly board: string; readonly place: string; readonly
 export const CAVES: readonly Cave[] = [
   { board: 'even-2', place: 'garden18' },
   // In the open ground west of the Wartlock, on the way from there to the river.
-  { board: 'more-2', place: 'garden4', x: 289.5, z: 280.5, after: 'wartlock', gives: { canoe: 1 }, learns: ['canoe'] },
+  { board: 'more-2', place: 'garden4', x: 288, z: 278.5, after: 'wartlock', gives: { canoe: 1 }, learns: ['canoe'] },
 ];
 /** Those of a land. The page that shows one in a meadow has the first. */
 export const cavesOn = ({ divided, cave }: Pick<WorldMap, 'divided' | 'cave'>): readonly Cave[] => (divided ? CAVES : cave ? CAVES.slice(0, 1) : []);
