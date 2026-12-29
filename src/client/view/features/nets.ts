@@ -3,18 +3,16 @@ import * as THREE from 'three';
 import type { NetNews } from '../../../rules/features/nets';
 import { out3 } from '../../../rules/numbers';
 import type { Game } from '../../game';
-import { Batch, ON_GROUND } from '../ink';
-import { COLORS } from '../palette';
+import { Batch } from '../ink';
 import { part, put } from '../shapes';
-import { fillMark, isLand, LAND, landMark } from './land-marks';
+import { fillMark, landMark } from './land-marks';
 import { drapeShape, netShape, rockShape } from './net-shapes';
 import type { FeatureView, Scene } from './scene';
 import { Throw } from './throws';
 
-const { corals, golds } = COLORS;
 /** How high each leaves an imp that nobody sees and how high it climbs, in tiles, and how long one on the ground takes to come apart, in seconds. */
 const ROCK_FROM = 1, ROCK_CLIMBS = 0.35, FROM = 1.6, CLIMBS = 1.1, GOES = 0.35, SCRAPS = 14;
-interface Flight { throw: Throw; wide: number; marks: THREE.Mesh[]; rock: boolean }
+interface Flight { throw: Throw; wide: number; mark: ReturnType<typeof landMark>; rock: boolean }
 /** gone: seconds since it began to come apart, below 0 until then. */
 interface Lying { id: number; x: number; z: number; wide: number; gone: number }
 interface Caught { /** Milliseconds. */ left: number; of: number; age: number; /** Seconds since the last tug. */ tugged: number }
@@ -28,14 +26,8 @@ function live(game: Game): Scene {
   const open = new Batch(netShape()), drape = new Batch(drapeShape()), bits = new Batch(part(put(new THREE.CapsuleGeometry(0.024, 0.2, 3, 6)), 0xf7e3b5));
   const rock = new Batch(rockShape());
   group.add(open.group, drape.group, bits.group, rock.group);
-  const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, opacity, transparent: true, ...ON_GROUND });
-  const disc = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), ring = new THREE.RingGeometry(0.93, 1.02, 48).rotateX(-Math.PI / 2);
-  const paints = [[disc, flat(corals[2], 0.3)], [disc, flat(corals[2], 0.45)], [ring, flat(golds[3], 0.95)]] as const;
-  const mark = (x: number, z: number, wide: number, rock: boolean): THREE.Mesh[] => {
-    if (LAND.on) { const m = landMark(rock ? 'rock' : 'net', x, z, wide); group.add(m); return [m]; }
-    return paints.map(([shape, paint], i) => { const m = new THREE.Mesh(shape, paint); m.renderOrder = i - 3; m.position.set(x, 0.05, z); m.scale.setScalar(0.001); group.add(m); return m; });
-  };
-  const lift = (id: number) => { for (const m of flights.get(id)?.marks ?? []) { group.remove(m); if (isLand(m)) m.material.dispose(); } flights.delete(id); };
+  const mark = (x: number, z: number, wide: number, rock: boolean) => { const m = landMark(rock ? 'rock' : 'net', x, z, wide); group.add(m); return m; };
+  const lift = (id: number) => { const m = flights.get(id)?.mark; if (m) { group.remove(m); m.material.dispose(); } flights.delete(id); };
   const matrix = (x: number, y: number, z: number, [rx, ry, rz]: [number, number, number], wide: number, tall = wide) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(wide, tall, wide));
   const placeOf = (id: number) => game.people.get(id)?.shown ?? null;
   /** Pieces of cord fly off around someone. */
@@ -48,7 +40,7 @@ function live(game: Game): Scene {
     welcome() { for (const id of [...flights.keys()]) lift(id); caught.clear(); lying = []; scraps = []; chips = []; },
     news(news) {
       const m = news as NetNews;
-      if (m.t === 'cast') flights.set(m.id, { throw: new Throw(game, m.by, { x: m.x, y: m.rock ? ROCK_FROM : FROM, z: m.z }, m.to, m.flies / 1000), wide: m.wide, marks: mark(...m.to, m.wide, !!m.rock), rock: !!m.rock });
+      if (m.t === 'cast') flights.set(m.id, { throw: new Throw(game, m.by, { x: m.x, y: m.rock ? ROCK_FROM : FROM, z: m.z }, m.to, m.flies / 1000), wide: m.wide, mark: mark(...m.to, m.wide, !!m.rock), rock: !!m.rock });
       else if (m.t === 'down') { lift(m.id); if (m.rock) for (let i = 0; i < 7; i++) { const a = i * 0.9 + Math.random(), v = 1.5 + Math.random() * 1.8; chips.push({ x: m.x, y: 0.15, z: m.z, dx: Math.sin(a) * v, dy: 2 + Math.random() * 1.6, dz: Math.cos(a) * v, age: 0, turn: a, size: 0.2 + 0.25 * Math.random() }); } }
       else if (m.t === 'lies') lying.push({ id: m.id, x: m.x, z: m.z, wide: m.wide, gone: -1 });
       else if (m.t === 'gone') { for (const l of lying) if (l.id === m.id) l.gone = 0; }
@@ -63,8 +55,7 @@ function live(game: Game): Scene {
         const t = f.throw.step(seconds, group), { age, flies } = f.throw, lands = Math.min(1, age / flies);
         // The news of its landing is late or lost.
         if (age > flies * 2) { lift(id); continue; }
-        if (isLand(f.marks[0])) fillMark(f.marks[0], lands, Math.min(1, age / 0.12), age);
-        else f.marks.forEach((m, i) => m.scale.setScalar(f.wide * (i === 1 ? lands : Math.min(1, age / 0.12))));
+        fillMark(f.mark, lands, Math.min(1, age / 0.12), age);
         if (t === null) continue;
         const at = Math.min(1, t), { x, y, z } = f.throw.at(at, f.rock ? ROCK_CLIMBS : CLIMBS), { way } = f.throw;
         if (f.rock) rocks.push(matrix(x, y, z, [age * 17, way, 0], 1));

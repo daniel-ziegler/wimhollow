@@ -26,6 +26,7 @@ import { biteOf, coatShape } from './fleecer-figure';
 import { ROCK } from './moletain-figure';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import type { FeatureView, Scene } from './scene';
+import { LAND } from './land-marks';
 import { stretch, stripMesh, type StripMesh } from './strip';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
@@ -171,8 +172,8 @@ function live(game: Game): Scene {
     stretch(m, far, 0, winds ? clamp(imp.t / warns) : 1, winds ? clamp(imp.t / 90) : 1 - clamp((imp.t - 60) / 140), { look: REMADE.on ? 'knit' : 'claw', arc: bite.arc, side: n % 2 ? -1 : 1, age: imp.t / 1000 });
   }
 
-  // The way of a blast: five fine lines, as music is written on, which fill up. They turn with the Oompaw, and off a wall. The part behind the wall is paler.
-  interface Stave { group: THREE.Group; legs: { group: THREE.Group; fill: THREE.Mesh }[]; way: Way | null }
+  // The way of a blast: plain red like every warning, or with LAND.on five fine lines, as music is written on. It fills up. They turn with the Oompaw, and off a wall. The part behind the wall is paler.
+  interface Stave { group: THREE.Group; legs: { group: THREE.Group; fill: THREE.Mesh; plain: StripMesh }[]; way: Way | null }
   const staves = new Map<number, Stave>();
   function stave(id: number) {
     const holder = new THREE.Group(), { wide } = BLAST, plane = (w: number) => new THREE.PlaneGeometry(w, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
@@ -181,7 +182,8 @@ function live(game: Game): Scene {
       lay(leg, plane(wide * 2 + 0.2), corals[2], 0.26 * strong, -6);
       const fill = lay(leg, plane(wide * 2 + 0.2), corals[2], 0.38 * strong, -5);
       for (let i = 0; i < 5; i++) lay(leg, plane(0.045).translate((i / 2 - 1) * wide, 0, 0), CREAM, 0.95 * strong, -3);
-      return { group: leg, fill };
+      const plain = stripMesh(); plain.renderOrder = -5; holder.add(plain);
+      return { group: leg, fill, plain };
     });
     group.add(holder);
     const made: Stave = { group: holder, legs, way: null }; staves.set(id, made);
@@ -193,14 +195,15 @@ function live(game: Game): Scene {
     // Until the server says which way it is, it goes where the horn points now.
     const way = s.way ?? blastWay(game.land, [...stones.values()].filter(o => now >= o.rises), hornOf(imp), imp.facing, hornNow().further), long = longOf(way);
     let done = 0;
-    s.legs.forEach(({ group: leg, fill }, i) => {
+    s.legs.forEach(({ group: leg, fill, plain }, i) => {
       const a = way[i], b = way[i + 1], far = a && b ? Math.hypot(b.x - a.x, b.z - a.z) : 0;
-      leg.visible = far > 0.05;
-      if (!a || !b || !leg.visible) return;
+      leg.visible = LAND.on && far > 0.05; plain.visible = !LAND.on && far > 0.05;
+      if (!a || !b || far <= 0.05) return;
       const y = aboveYou(a.x, a.z), up = aboveYou(b.x, b.z) - y;
       leg.position.set(a.x, 0.05 + y, a.z); leg.rotation.set(-Math.atan2(up, far), Math.atan2(b.x - a.x, b.z - a.z), 0, 'YXZ'); leg.scale.set(kindOf(imp).power?.reach ?? 1, 1, Math.hypot(far, up));
       const q = clamp(((wind ? clamp(imp.t / warns) : 1) * long - done) / far); fill.visible = q > 0; fill.scale.z = Math.max(0.01, q); done += far;
-      fade(leg, wind ? clamp(imp.t / 200) : 1 - clamp(imp.t / 200));
+      const shows = wind ? clamp(imp.t / 200) : 1 - clamp(imp.t / 200); fade(leg, shows);
+      plain.position.copy(leg.position); plain.rotation.copy(leg.rotation); stretch(plain, Math.hypot(far, up), BLAST.wide * leg.scale.x, q, shows * (i ? 0.6 : 1), { look: 'slash', box: true });
     });
   }
 
@@ -328,7 +331,7 @@ function live(game: Game): Scene {
         if (dizzy) for (let i = 0; i < 4; i++) { const a = now * 0.004 + i / 4 * TAU; around.push(matrix(imp.x + Math.sin(a) * 0.55, high + Math.sin(a * 2) * 0.07, imp.z + Math.cos(a) * 0.55, [0, 0.733, now * 0.003 + i], 1.15)); }
       }
       for (const [id, m] of jaws) if (!loud.has(id)) { m.geometry.dispose(); m.material.dispose(); group.remove(m); jaws.delete(id); }
-      for (const [id, s] of staves) if (!loud.has(id)) { for (const leg of s.legs) clear(leg.group); group.remove(s.group); staves.delete(id); charging.delete(id); }
+      for (const [id, s] of staves) if (!loud.has(id)) { for (const leg of s.legs) { clear(leg.group); leg.plain.geometry.dispose(); leg.plain.material.dispose(); } group.remove(s.group); staves.delete(id); charging.delete(id); }
       if (effects) {
         for (const o of later.filter(o => o.at <= now)) { later.splice(later.indexOf(o), 1); o.run(); }
         effects.group.visible = now < busy || effects.busy > 0;
