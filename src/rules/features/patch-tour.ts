@@ -47,7 +47,7 @@ export function prepareTour(adventure: Adventure, player: Player, { plan, at }: 
   if (!at) return;
   const board = withPockets(boardOf(adventure, player), pocketsAt(level));
   // By now they have a Ladybird on.
-  lay(adventure, player, { ...board, pieces: [...board.pieces, ...(likely.includes('ladybird') ? [{ item: 'ladybird' as const, x: board.patch.x, y: board.patch.y, turn: 0 }] : [])] });
+  lay(adventure, player, { ...board, pieces: [...board.pieces, ...(likely.includes('ladybird') ? [{ item: 'ladybird' as const, x: board.spaces[0]![0], y: board.spaces[0]![1], turn: 0 }] : [])] });
 }
 /** They learn it as in the game, and get one right away, because nobody wants to gather for it here. */
 function bring(adventure: Adventure, player: Player, patches: readonly ItemId[]) {

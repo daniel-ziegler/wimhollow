@@ -4,7 +4,7 @@
 // takeOut() first, or what is inside is lost.
 import type { Adventure, Note } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import { isItemId, ITEM_IDS, itemInfo, ITEMS, listItems, type ItemId, type Items } from '../items';
+import { isItemId, ITEM_IDS, isSeed, itemInfo, ITEMS, listItems, type ItemId, type Items } from '../items';
 import { isPatch } from '../patchwork';
 import type { Thing } from '../things';
 import type { Player } from '../world';
@@ -112,7 +112,7 @@ export const canStore = (item: ItemId) => canPutDown(item) && !isPatch(item);
  * have in the bar to use from there, such as seeds, stays. The browser asks too, to show whether there is anything.
  */
 export const matching = (chest: Pick<Thing, 'state'>, bag: Readonly<Items>, bar: readonly (ItemId | null)[]): Items =>
-  Object.fromEntries(listItems(bag).filter(([item]) => Number(chest.state[item]) > 0 && canStore(item) && !(itemInfo(item).use && bar.includes(item))));
+  Object.fromEntries(listItems(bag).filter(([item]) => Number(chest.state[item]) > 0 && canStore(item) && !isSeed(item) && !(itemInfo(item).use && bar.includes(item))));
 
 /** Wim warns each person once, as they put their first things into a chest, for as long as raiders can still come. One vague line that doesn't name them: the rest is theirs to find out. */
 function warn(adventure: Adventure, player: Player, before: number) {
