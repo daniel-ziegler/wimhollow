@@ -211,6 +211,8 @@ export abstract class Boss {
     this.adventure.land.setBodies(bodiesOf(this.kind), []);
     this.tell({ t: 'gone' });
   }
+  /** How near someone has to come to wake it, in tiles. */
+  protected readonly wakesWithin: number = BOSS.home.wakes;
   /** Whether it can be woken at all by now. */
   protected canWake(_p: Player): boolean { return true; }
   /** Whether someone can be part of the fight. Nobody else can hurt it, and they get nothing from it. */
@@ -311,7 +313,7 @@ export abstract class Boss {
   rouse() { if (this.act === 'home') this.wake(); }
   private play() {
     const { now, act } = this;
-    if (act === 'home') { if (this.people.some(p => far(p, this) < BOSS.home.wakes && this.opens(p) && !isChatting(this.adventure, p))) this.wake(); return; }
+    if (act === 'home') { if (this.people.some(p => far(p, this) < this.wakesWithin && this.opens(p) && !isChatting(this.adventure, p))) this.wake(); return; }
     if (act === 'beaten') { this.goodbye(now); return; }
     if (act === 'rise') { const [p] = this.people; if (p) this.face(wayTo(this, p), 0.1); if (now >= BOSS.rise) { this.begin('wait'); this.rest = steps(0.7); } return; }
     if (this.stunned) { if (now >= BOSS.stunned) { this.stagger = 0; this.done(0); } return; }
