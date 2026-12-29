@@ -115,6 +115,7 @@ The ready-made boards of the test tools give a Needle too, and "+1 Needle" gives
 
 The page "Patchwork" in the bag. Players only ever read "patchwork" for it, while the code calls it the board. `rules/patchwork.ts` has all its rules and changes nothing, so the browser can show what a move does before the server knows of it. `settle()` turns any board into one that can be: only what someone has, everything they wear, and no more pockets than `pocketsOf` says. What doesn't fit goes back in the bag. `work()` says what every arrow does.
 
+- All pockets are single ones in `spaces`. The first two (`NEW_BOARD`) only lie there from the start. In older saves they were one strip, `patch`, which `unpack` still reads. Tobias wanted them no different from later ones.
 - What people wear lies on the board itself and never in a pocket. Charms, hearts and connectors lie in pockets, except for the Buckle.
 - Putting a weapon on the board wears it, and wearing one puts it on the board. `gear.ts` still says what is worn.
 - R or the scroll wheel turns a piece, and F turns over one that has `over`: in hand, or what the mouse points at.
