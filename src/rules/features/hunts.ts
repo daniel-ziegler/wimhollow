@@ -10,7 +10,7 @@ type Spot = { readonly x: number; readonly z: number };
 export interface Hunt {
   /** How many live in a home there: how often one, two, three and so on. Without it, as REGIONS in wide-map.ts says. */
   readonly group?: readonly number[];
-  /** Who lives together there, in the order they come, in place of the crews in camps.ts. Every home has more of the kind that people come for than other camps have. */
+  /** Who lives together there, in the order they come, in place of the crews in camps.ts. Every home has more of the kind that people come for than other camps have, and every second one is a pack of only that kind. */
   readonly crews?: readonly (readonly ImpKind[])[];
   /** So many of the homes are strongholds, far apart from each other and the first one in the middle. */
   readonly big?: Big;
@@ -24,16 +24,16 @@ export interface Big {
 /** Below this danger (tier-spread.ts) a stronghold is like the other homes there, so that nobody new is surprised by one. */
 export const RAISES = 0.2;
 export const STRONGHOLD = {
-  /** A beaten one is full again after this long, in milliseconds. */
-  back: 360_000,
-  /** What everyone who helped gets once the last of them falls, besides what each enemy drops. */
-  prize: ['violet_silk'] as readonly ItemId[],
-  /** This part of the usual chance that an enemy there has silk (silk.ts), because the prize is silk. Rarer things come as often as from any other enemy of that step. */
+  /** What everyone who helped gets once the last of them falls, besides what each enemy drops. It is there once a night, so it is as much as three visits brought when one came back after six minutes. */
+  prize: ['violet_silk', 'violet_silk', 'violet_silk'] as readonly ItemId[],
+  /** This part of the usual chance that an enemy there has silk (silk.ts), because the prize is silk. */
   silk: 0.25,
+  /** And so many times the usual chance for rarer things (rarer.ts), for the same reason as the prize. */
+  rare: 3,
 };
 /** Who is in a stronghold of this danger, or null if it is a usual home. */
 export const strongholdAt = (big: Big, danger: number) => (danger >= RAISES ? big.camps.findLast(c => danger >= c.from)?.who ?? null : null);
-/** A beaten home there is full again after this long, in milliseconds, and any other after DENS.back. About as long as somebody alone takes for a round. Several people are faster, so they never wait long, and with DENS.back they beat hardly more than one person did. */
+/** A beaten pack of one kind is full again there after this long, in milliseconds, and any other after DENS.back. Camps and strongholds come back each night (`isCamp` in dens.ts). About as long as somebody alone takes for a round. Several people are faster, so they never wait long, and with DENS.back they beat hardly more than one person did. */
 export const HUNT_BACK = 60_000;
 
 /** From this danger on they are led by a Champion: about when the second of the three bosses is beaten. */
