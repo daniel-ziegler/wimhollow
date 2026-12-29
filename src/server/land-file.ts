@@ -22,6 +22,8 @@ export function writeLand(name: LandName): Uint8Array {
   return file;
 }
 
+/** Made out here, because a function made in readLand would keep the whole file in memory, which is larger than the land. */
+const noChunks = () => { throw new Error('Only a land that was made whole knows its chunks'); };
 /** The same land as LANDS makes, except that nobody can ask it what stands in one chunk, which only drawing does. */
 export function readLand(name: LandName, file: Uint8Array): WorldMap {
   const long = new DataView(file.buffer, file.byteOffset).getUint32(0), lists = JSON.parse(new TextDecoder().decode(file.subarray(4, 4 + long))) as Lists;
@@ -31,5 +33,5 @@ export function readLand(name: LandName, file: Uint8Array): WorldMap {
   if (run.next !== run.all.length) throw new Error('This file is of another land');
   const tiles: Tile[] = [];
   for (let i = 0; i < lists.tiles.length; i += 2) for (let n = lists.tiles[i]!, tile = TILES[lists.tiles[i + 1]!]!; n > 0; n--) tiles.push(tile);
-  return { ...map, tiles, scenery: lists.scenery, solids: lists.solids, wild: { ...map.wild!, scenery: () => { throw new Error('Only a land that was made whole knows its chunks'); } } };
+  return { ...map, tiles, scenery: lists.scenery, solids: lists.solids, wild: { ...map.wild!, scenery: noChunks } };
 }
