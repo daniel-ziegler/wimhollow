@@ -62,7 +62,8 @@ On `/wim`, whoever has the family code writes other words beside a line and pres
 
 ## Old puzzles that come out of the ground
 
-One fence garden, `even-2` (`OPENED_BY` in `rules/cave.ts`), looks like something the old spirits built, see `isAncient` in `client/view/features/ancient.ts`. The others stay as they are until people like this one.
+Two fence gardens on the land `divided` look like something the old spirits built (`CAVES` in `rules/cave.ts`, `cave` of a `Garden`). One entry there makes another. The others stay as they are until people like these.
+- `even-2` is there from the start. `more-2` lies near the Wartlock, not where the land has it, and its sign comes out of the grass once somebody has beaten it (`after`, and `waits` in its state). Its cave gives everyone who has beaten the Wartlock a canoe, and teaches how to make one (`gives`, `learns`), so on this land the ember doesn't. A goal leads there (`oldPuzzle` in `client/goals.ts`), and the next one to the river (`riverGoal`), until they have ridden down it.
 - It sleeps in the ground (`up: false` in its state) until somebody presses E at the stone with the sign beside it. The view is close there, and the stone says what to do by itself. Once everyone has left (`isAt`), it goes back to sleep with its fence as it was.
 - Its rise is only drawn. In the rules the ground stays flat, so nobody gets stuck: `discs.ts` lifts whoever stands on it, and they walk off at any side.
 - Solved, it stays for a moment, sinks for good (`gone`), and the cave comes up in its place. Whoever stands there is put beside it. `TIMES` says how long each takes, and the drawing's times in `puzzle.ts` and `cave.ts` go with it.

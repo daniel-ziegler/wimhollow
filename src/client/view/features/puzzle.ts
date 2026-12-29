@@ -259,7 +259,7 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
   const way = before ? flagWay(map, before.garden, garden) : garden.lesson ? [FROM_WIM, toLand(garden, board.at[board.start]!)] : [], hops = Math.ceil(tilesOf(way) / FLAG.far);
   let floor: ReturnType<ForestView['plot']> | null = null;
   /** Whether it was out of the ground when you last looked, and since when it moves, if you saw that. */
-  let stood: boolean | null = null, movesAt: number | null = null;
+  let stood: boolean | null = null, movesAt: number | null = null, hid = false, showsAt = -1e9;
   let told = 0, toldAt = 0, solvedAt = 0, wasSolved: boolean | null = null, comesAt = -1e9, wasOpen: boolean | null = null, tip = here([...board.at[board.start]!]), rested = false;
 
   /** Shows a stretch of fence, made once and kept. */
@@ -278,7 +278,7 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
   return {
     group: all, dispose,
     /** Keeps track of when things happened, also while nobody is near, so that nothing is played late. Says whether it may rest: it is far away and no flag is on its way to it. */
-    watch(now: number, there: boolean, near: Near | undefined, up: boolean, gone: boolean, close: boolean): boolean {
+    watch(now: number, there: boolean, near: Near | undefined, up: boolean, gone: boolean, close: boolean, waits: boolean): boolean {
       const { solved, open } = fencing;
       // The gardens in the forest stay a surprise until the way there opens.
       group.visible = open && there;
@@ -287,16 +287,18 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
         stood = up;
         const ms = movesAt === null ? Infinity : now - movesAt, share = up ? rising(ms) : sinking(ms), moves = up ? RISES : SINKS, t = clamp((ms - moves.waits) / moves.takes), shakes = there && t > 0 && t < 1 ? 1 : 0, leans = shakes * 0.045 * (up ? 1 - t : t);
         top.high = -TOP.deep + (TOP.high + TOP.deep) * share; top.tilt.x = leans * Math.cos(1.1 + t * 2.4); top.tilt.z = leans * Math.sin(1.1 + t * 2.4);
-        group.visible = there && share > 0.001; sign.visible = there && (!gone || share > 0.001);
+        group.visible = there && share > 0.001; sign.visible = there && !waits && (!gone || share > 0.001);
+        // The stone pushes up through the grass once it may be there.
+        if (waits) hid = true; else if (hid) { hid = false; showsAt = now; }
         if (group.visible) DISCS.add(top); else DISCS.delete(top);
-        DISC_VALUES.uDisc.value.set(top.x, top.z, group.visible ? top.wide : 0, top.high);
+        if (group.visible || DISC_VALUES.uDisc.value.x === top.x) DISC_VALUES.uDisc.value.set(top.x, top.z, group.visible ? top.wide : 0, top.high);
         // It leans around its own middle.
         group.rotation.set(top.tilt.z, 0, -top.tilt.x);
         const middle = new THREE.Vector3(garden.x, 0, garden.z).applyEuler(group.rotation);
         group.position.set(garden.x - middle.x + Math.sin(now / 21) * 0.018 * shakes, top.high - middle.y, garden.z - middle.z + Math.sin(now / 17) * 0.018 * shakes);
         // The stone beside it is always there, and goes down with a solved one.
         const sleeps = !up && !gone;
-        sign.position.y = gone ? -1.25 * (1 - share) : 0;
+        sign.position.y = gone ? -1.25 * (1 - share) : -1.25 * (1 - pop(clamp((now - showsAt - 600) / 1600)));
         if (lights && sign.visible) {
           const at = signOf(garden), leaves = up && ms < 900 ? ms / 900 : 0, comes = up ? 1 : clamp((ms - 1800) / 700);
           if (!up) led = false;
@@ -323,7 +325,7 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
     onLand(land: ForestView) { if (old) return; dispose(); floor = land.plot(plotOf(garden)); group.add(floor.group); },
     /** Its ground, without taking it away from here. */
     floor: () => floor?.group.clone(),
-    welcome() { wasSolved = wasOpen = null; stood = movesAt = null; },
+    welcome() { wasSolved = wasOpen = null; stood = movesAt = null; hid = false; showsAt = -1e9; },
     frame(now: number, elapsed: number) {
       const { fence, part: piece, solved, raid } = fencing;
       if (!group.visible) return;
@@ -424,13 +426,13 @@ function live(game: Game): Scene {
     frame(now, elapsed, near) {
       // Only a page for trying other boards changes one.
       plots.forEach((p, n) => { if (p.board !== FENCINGS[p.i]!.garden.board) { group.remove(p.scene.group); p.scene.dispose(); plots[n] = make(p.i); if (land) plots[n]!.scene.onLand(land); group.add(plots[n]!.scene.group); } });
-      const there = new Set<unknown>(), down = new Set<unknown>(), gone = new Set<unknown>();
-      for (const { kind, state } of game.land.things.values()) if (kind === 'garden') { there.add(state.board); if (state.gone || state.up === false) down.add(state.board); if (state.gone) gone.add(state.board); }
+      const there = new Set<unknown>(), down = new Set<unknown>(), gone = new Set<unknown>(), waits = new Set<unknown>();
+      for (const { kind, state } of game.land.things.values()) if (kind === 'garden') { there.add(state.board); if (state.gone || state.up === false) down.add(state.board); if (state.gone) gone.add(state.board); if (state.waits) waits.add(state.board); }
       // Those that stand alone are only made in a world that has them.
       FENCINGS.forEach((f, i) => { if (f.garden.alone && (f.open || f.garden.lesson || isAncient(f.garden)) && there.has(f.garden.id) && !plots.some(p => p.i === i)) { const plot = make(i); if (land) plot.scene.onLand(land); plots.push(plot); group.add(plot.scene.group); } });
       for (const { scene, i } of plots) {
         // One that rests isn't even in the picture's list, because Three.js walks through everything there for every picture.
-        if (scene.watch(now, there.has(FENCINGS[i]!.garden.id), near, !down.has(FENCINGS[i]!.garden.id), gone.has(FENCINGS[i]!.garden.id), isBy(FENCINGS[i]!.garden))) { if (scene.group.parent) group.remove(scene.group); continue; }
+        if (scene.watch(now, there.has(FENCINGS[i]!.garden.id), near, !down.has(FENCINGS[i]!.garden.id), gone.has(FENCINGS[i]!.garden.id), isBy(FENCINGS[i]!.garden), waits.has(FENCINGS[i]!.garden.id))) { if (scene.group.parent) group.remove(scene.group); continue; }
         if (!scene.group.parent) group.add(scene.group);
         scene.frame(now, elapsed);
       }
