@@ -40,8 +40,8 @@ export const BOSS = {
   /** It makes its entrance, and nothing hurts it until then. */
   rise: 2.2,
   falls: 1.1, beaten: 5, toss: 0.55,
-  /** At home nothing hurts it until someone who carries its item comes this near. Beaten, it is back after so many minutes, and not while someone stands `clear` from there. */
-  home: { wakes: 6, returns: 5, clear: 3 },
+  /** At home nothing hurts it until someone who carries its item comes this near. Beaten, it is back after so many minutes. */
+  home: { wakes: 6, returns: 5 },
   /** Everyone who hit it or is this near when it is beaten gets what it drops. So does whoever only healed the others. */
   shares: 18, xp: 100, gems: 3,
 } as const;
