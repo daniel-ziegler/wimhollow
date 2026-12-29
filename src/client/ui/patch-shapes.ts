@@ -22,36 +22,36 @@ function rim(t: number, half: number): Point {
   const a = t * Math.PI * 2, s = Math.sin(a), c = -Math.cos(a), far = half / (Math.abs(s) ** 5 + Math.abs(c) ** 5) ** 0.2;
   return [s * far, c * far];
 }
-/** One tooth of an edge: from its foot at `from` to the next foot at `to`, as a path that goes on from the first. low, high: half the width of the square between and at the tips. i: which one it is. */
-type Tooth = (from: number, to: number, low: number, high: number, i: number) => string;
+/** One tooth of an edge: from its foot at `from` to the next foot at `to`, as a path that goes on from the first. low, high: half the width of the square between and at the tips. */
+type Tooth = (from: number, to: number, low: number, high: number) => string;
 const between = (from: number, to: number, part: number) => from + (to - from) * part;
 const TEETH = {
-  // Tongues that all lean the same way, one long and one short.
-  fire: (a, b, low, high, i) => { const top = i % 2 ? between(low, high, 0.62) : high; return `Q${at(rim(between(a, b, 0.62), low), rim(between(a, b, 0.86), top))}Q${at(rim(between(a, b, 1.08), between(low, top, 0.55)), rim(b, low))}`; },
-  // Few, large and sharp, one long and one short, as a bolt runs.
-  lightning: (a, b, low, high, i) => `L${at(rim(between(a, b, 0.72), i % 2 ? between(low, high, 0.55) : high))}L${at(rim(b, low))}`,
+  // Tongues that all lean the same way.
+  fire: (a, b, low, high) => `Q${at(rim(between(a, b, 0.6), low), rim(between(a, b, 0.84), high))}Q${at(rim(between(a, b, 1.04), between(low, high, 0.5)), rim(b, low))}`,
+  // Sharp and leaning, as a bolt runs.
+  lightning: (a, b, low, high) => `L${at(rim(between(a, b, 0.7), high))}L${at(rim(b, low))}`,
   // Leaves with a point.
-  life: (a, b, low, high) => { const wide = between(low, high, 0.62); return `Q${at(rim(between(a, b, -0.02), wide), rim(between(a, b, 0.5), high))}Q${at(rim(between(a, b, 1.02), wide), rim(b, low))}`; },
-  // Waves that roll over.
-  wind: (a, b, low, high) => `C${at(rim(between(a, b, 0.3), low), rim(between(a, b, 0.35), high), rim(between(a, b, 0.78), high))}C${at(rim(between(a, b, 1.12), high), rim(between(a, b, 1.02), low), rim(b, low))}`,
+  life: (a, b, low, high) => { const wide = between(low, high, 0.7); return `Q${at(rim(between(a, b, 0.04), wide), rim(between(a, b, 0.5), high))}Q${at(rim(between(a, b, 0.96), wide), rim(b, low))}`; },
+  // Waves that roll on.
+  wind: (a, b, low, high) => `C${at(rim(between(a, b, 0.35), low), rim(between(a, b, 0.4), high), rim(between(a, b, 0.72), high))}C${at(rim(between(a, b, 1), high), rim(between(a, b, 0.96), low), rim(b, low))}`,
   // Hollow between its points, as a crescent is.
   shadow: (a, b, low, high) => `Q${at(rim(between(a, b, 0.5), 2 * low - high), rim(b, high))}`,
   // Straight rays with room between them.
   radiance: (a, b, low, high) => `L${at(rim(between(a, b, 0.2), low))}L${at(rim(between(a, b, 0.5), high))}L${at(rim(between(a, b, 0.8), low))}L${at(rim(b, low))}`,
-  heart: (a, b, low, high) => `C${at(rim(between(a, b, -0.12), high), rim(between(a, b, 1.12), high), rim(b, low))}`,
+  heart: (a, b, low, high) => `C${at(rim(between(a, b, 0), high), rim(between(a, b, 1), high), rim(b, low))}`,
 } satisfies Record<Element | 'heart', Tooth>;
 
 /** edge, cloth: its two colors. teeth: how many it has. high, low: how far its tips and what is between them are from the edge of the square, for a square of 64. */
 export interface ElementLook { edge: string; cloth: string; teeth: number; high: number; low: number }
 export const ELEMENTS: Readonly<Record<Element, ElementLook>> = {
-  fire: { edge: '#f0634a', cloth: '#7a2440', teeth: 12, high: 0, low: 8.5 },
-  lightning: { edge: '#ffd84a', cloth: '#4b3f94', teeth: 12, high: 0, low: 8.5 },
-  life: { edge: '#67a457', cloth: '#174a43', teeth: 12, high: 0, low: 8.5 },
-  wind: { edge: '#a9ecdd', cloth: '#1f5768', teeth: 9, high: 1.5, low: 8 },
-  shadow: { edge: '#a65fe0', cloth: '#2b1d4d', teeth: 8, high: 0.5, low: 5 },
-  radiance: { edge: '#ffdf86', cloth: '#b0642c', teeth: 14, high: 0, low: 8 },
+  fire: { edge: '#f0634a', cloth: '#7a2440', teeth: 12, high: 1.5, low: 7.5 },
+  lightning: { edge: '#ffd84a', cloth: '#4b3f94', teeth: 9, high: 1, low: 7.5 },
+  life: { edge: '#67a457', cloth: '#174a43', teeth: 12, high: 1.5, low: 7 },
+  wind: { edge: '#a9ecdd', cloth: '#1f5768', teeth: 12, high: 2, low: 7 },
+  shadow: { edge: '#a65fe0', cloth: '#2b1d4d', teeth: 8, high: 1, low: 4.5 },
+  radiance: { edge: '#ffdf86', cloth: '#8a4326', teeth: 16, high: 1.5, low: 6.5 },
 };
-const HEART = { teeth: 16, high: 1.5, low: 7 } as const;
+const HEART = { teeth: 16, high: 2, low: 6 } as const;
 const CORNERS: { readonly [T in PatchType]?: Corner } = { chain: 'cut', spell: 'cut', connector: 'bite' };
 
 /** The outline of a patch on these squares, as an SVG path. size: how wide a square is. gap: how far inside its squares a plain one is. */
@@ -59,7 +59,7 @@ export function outlineOf(item: ItemId, cells: readonly Cell[], size: number, ga
   const type = typeOf(item), k = size / 64, toothed = type === 'element' ? pieceOf(item)!.turns! : type === 'heart' ? type : null;
   if (toothed && cells.length === 1) {
     const { teeth, high, low } = toothed === 'heart' ? HEART : ELEMENTS[toothed], [x, y] = cells[0]!, half = size / 2, tooth: Tooth = TEETH[toothed], tips = half - high * k, feet = half - low * k;
-    const d = Array.from({ length: teeth }, (_, i) => tooth(i / teeth, (i + 1) / teeth, feet, tips, i)).join('');
+    const d = Array.from({ length: teeth }, (_, i) => tooth(i / teeth, (i + 1) / teeth, feet, tips)).join('');
     return shifted(`M${at(rim(0, toothed === 'shadow' ? tips : feet))}${d}Z`, (x + 0.5) * size, (y + 0.5) * size);
   }
   const corner = CORNERS[type];
@@ -79,12 +79,12 @@ export const NIGHT = { cloth: '#34377f', edge: '#c9b2ea', star: '#ffdf86' } as c
 export function trimOf(item: ItemId, cells: readonly Cell[], size: number, line: string): string {
   const type = typeOf(item), k = size / 64;
   if (type === 'connector') {
-    const r = 3.6 * k, rings = cornersOf(cells, size, 14 * k).map(([x, y]) => `M${at([x - r, y])}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`).join('');
-    return `<path d="${rings}" fill="#6b4a34" stroke="${line}" stroke-width="${n1(5 * k)}"/><path d="${rings}" fill="none" stroke="#f2b63d" stroke-width="${n1(2.2 * k)}"/>`;
+    const r = 2.7 * k, rings = cornersOf(cells, size, 14 * k).map(([x, y]) => `M${at([x - r, y])}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`).join('');
+    return `<path d="${rings}" fill="#6b4a34" stroke="${line}" stroke-width="${n1(3.8 * k)}"/><path d="${rings}" fill="none" stroke="#f2b63d" stroke-width="${n1(1.7 * k)}"/>`;
   }
   if (type === 'spell') {
-    const far = 5 * k, near = 0.7 * k;
-    return `<path d="${cornersOf(cells, size, 13.5 * k).map(([x, y]) => `M${at([x, y - far])}Q${at([x + near, y - near], [x + far, y])}Q${at([x + near, y + near], [x, y + far])}Q${at([x - near, y + near], [x - far, y])}Q${at([x - near, y - near], [x, y - far])}Z`).join('')}" fill="${NIGHT.star}"/>`;
+    const far = 4.2 * k, near = 0.7 * k;
+    return `<path d="${cornersOf(cells, size, 13.5 * k).filter((_, i) => i % 2).map(([x, y]) => `M${at([x, y - far])}Q${at([x + near, y - near], [x + far, y])}Q${at([x + near, y + near], [x, y + far])}Q${at([x - near, y + near], [x - far, y])}Q${at([x - near, y - near], [x, y - far])}Z`).join('')}" fill="${NIGHT.star}"/>`;
   }
   return '';
 }

@@ -63,7 +63,7 @@ export function boardFor({ offhand, weapon, pendant, patch }: Choice): Board {
   if (offhand && !takesBoth(weapon)) pieces.push({ item: offhand, x: 3, y: 1, turn: 0 });
   if (pendant) pieces.push({ item: pendant, x: 2, y: 1, turn: 0 });
   if (patch) pieces.push({ item: patch, ...(HOW[patch] ?? { x: 3, y: 2, turn: 3 }) });
-  return { patch: { x: 3, y: 2, turn: 0 }, spaces: [[3, 3], [4, 3]], pieces };
+  return { spaces: [[3, 2], [4, 2], [3, 3], [4, 3]], pieces };
 }
 
 /** Everything to choose from is in the bag before anybody looks, so that nothing is announced. */

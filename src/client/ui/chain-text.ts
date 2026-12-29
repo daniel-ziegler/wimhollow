@@ -11,7 +11,7 @@ import { row } from './rows';
 /** One line of a chain. from: every patch that works in it, by their places in board.pieces. */
 export interface Step { from: number[]; text: string }
 /** by: the gear that starts it, or null if the fight does, such as an enemy that is defeated. from: every patch that it starts at. */
-export interface Chain { starts: string; by: WearSlot | null; from: number[]; steps: Step[] }
+export interface Chain { starts: string; by: WearSlot | null; from: number[]; steps: Step[]; /** How the fight starts it, if a patch waits for that. */ how?: NonNullable<Link['starts']> }
 
 const STARTS: Record<NonNullable<Link['starts']>, string> = { hits: labelOf({ when: { nth: CHAIN.hits }, does: { k: 'uses' } }), kills: WHENS.kill, hurt: WHENS.hurt };
 const startOf = (item: ItemId) => WHENS[usedBy(item)];
@@ -60,7 +60,7 @@ export function chainsOn(board: Board, does: Working = work(board)): Chain[] {
     return { starts, by, from: [...first], steps };
   };
 
-  const begins = (Object.keys(STARTS) as (keyof typeof STARTS)[]).map(how => run(STARTS[how], how === 'hits' ? 'weapon' : null, chains.filter(l => l.starts === how).map(l => l.from)));
+  const begins = (Object.keys(STARTS) as (keyof typeof STARTS)[]).map((how): Chain => ({ ...run(STARTS[how], how === 'hits' ? 'weapon' : null, chains.filter(l => l.starts === how).map(l => l.from)), how }));
   const geared = (Object.keys(slots) as WearSlot[]).filter(slot => slots[slot]).map(slot => run(startOf(slots[slot]!.item), slot, chains.filter(l => l.back === slot).map(l => l.from)));
   return [...geared, ...begins].filter(c => c.steps.length);
 }

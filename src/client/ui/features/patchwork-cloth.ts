@@ -142,9 +142,9 @@ export function back(item: ItemId, cells: readonly Cell[], helps: Helps = null):
   if (slot) return badge(cells, SLOT_COLORS[slot]);
   const type = typeOf(item), edge = outlineOf(item, cells, Q, 4), trim = trimOf(item, cells, Q, LINE);
   // An element has cloth of its own, so there only the thread says whose gear it helps, lighter than on cream.
-  if (type === 'element') { const { edge: color, cloth } = ELEMENTS[pieceOf(item)!.turns!]; return `${lie(edge, color, dark(color, 0.62))}${flat(around(cells, Q, 10.5, 11), cloth)}${thread(around(cells, Q, 10.5, 11), helps ? light(colorOf(helps), 0.45) : '#fff3da', 2.8, '6.5 5')}`; }
-  if (type === 'spell') return `${lie(edge, NIGHT.cloth, dark(NIGHT.cloth, 0.6))}${thread(around(cells, Q, 10, 11, 'cut'), helps ? light(colorOf(helps), 0.45) : NIGHT.edge, 3, '8 6.5')}${trim}`;
-  return `${lie(edge, clothFor(helps), LINE)}${thread(around(cells, Q, 11, 9, type === 'chain' ? 'cut' : 'round'), threadOf(helps), 3.2, '8 6.5')}${trim}`;
+  if (type === 'element') { const { edge: color, cloth } = ELEMENTS[pieceOf(item)!.turns!]; return `${lie(edge, color, dark(color, 0.62))}${flat(around(cells, Q, 10.5, 11), cloth)}${thread(around(cells, Q, 10.5, 11), helps ? light(colorOf(helps), 0.45) : '#fff3da', 1.8, '5 5')}`; }
+  if (type === 'spell') return `${lie(edge, NIGHT.cloth, dark(NIGHT.cloth, 0.6))}${thread(around(cells, Q, 10, 11, 'cut'), helps ? light(colorOf(helps), 0.45) : NIGHT.edge, 2, '6 5.5')}${trim}`;
+  return `${lie(edge, clothFor(helps), LINE)}${thread(around(cells, Q, 11, 9, type === 'chain' ? 'cut' : 'round'), threadOf(helps), 2.2, '6 5.5')}${trim}`;
 }
 /** Where a patch is attached, its cloth and that of the piece beside it become one. Drawn around the middle of the seam, from left to right. from, to: the slot of each, if it is gear. */
 export function seam(helps: Helps, from: WearSlot | null, to: WearSlot | null): string {
