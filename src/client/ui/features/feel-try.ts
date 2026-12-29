@@ -82,7 +82,7 @@ import { traitEffects } from '../item-effects';
 import { hands } from '../../hands';
 
 /** How the game is by itself, read before any address or button changes it. Written down twice, a switch once stayed on after the game had turned it off. */
-const GAME = { land: LAND.on, pivot: PIVOT.on, gaits: GAITS.on, whip: WHIP.on, first: FIRST.on, bare: HELPING.bare, hit: hitLook.now, tier: rankWays.tier, trait: rankWays.trait };
+const GAME = { land: LAND.on, some: LAND.some, pivot: PIVOT.on, gaits: GAITS.on, whip: WHIP.on, first: FIRST.on, bare: HELPING.bare, hit: hitLook.now, tier: rankWays.tier, trait: rankWays.trait };
 
 const traitText = (id: TraitId) => linesOf(traitEffects(id)).map(l => wordsOf(l.html)).join(', ');
 
@@ -212,7 +212,7 @@ export function feelPage(app: App) {
   useRarer(true);
   /** Back to how the game is now, with every choice between now and before. They were made for another entry, and would hide what the next one is about. Sliders stay as they were moved. */
   const asNow = () => {
-    LAND.on = GAME.land; PIVOT.on = GAME.pivot; GAITS.on = GAME.gaits; WHIP.on = GAME.whip; FIRST.on = GAME.first; HELPING.bare = GAME.bare; weaving.on = true; chargeLook.now = 'bar';
+    LAND.on = GAME.land; LAND.some = GAME.some; PIVOT.on = GAME.pivot; GAITS.on = GAME.gaits; WHIP.on = GAME.whip; FIRST.on = GAME.first; HELPING.bare = GAME.bare; weaving.on = true; chargeLook.now = 'bar';
     hitLook.now = GAME.hit; wind.trail = wind.ring = WIND; rankWays.tier = GAME.tier; rankWays.trait = GAME.trait;
     for (const e of ELEMENT_IDS) ELEMENTALS[e].most = MOST_STACKS[e];
   };
@@ -283,7 +283,7 @@ export function feelPage(app: App) {
   fresh.append(...REMADE_KINDS.map(kind => newOne(kind, () => upper(plainOf(kind).one), [['One', kind], ['Three', `${kind}*3`], ['With others', kind === 'cub' ? 'cub*2,hive,imp*2' : `${kind},imp*3`]])),
     newOne('bellwether', () => (REMADE.on ? 'Tollstorm, a giant' : 'Bellwether, a giant'), [['Fight it', 'bellwether']]));
   const unfoldNew = (f: Fresh | null) => { for (const [kind, fold] of folds) if (f?.remade) fold.open = f.remade === kind; };
-  const lands = row('Where an attack lands', ...([false, true] as const).map(on => pressed(button(on ? 'With drawings, as before' : 'Plain red', () => { LAND.on = on; mark(); remember(); }), () => LAND.on === on))).part;
+  const lands = row('Where an attack lands', ...([['Red, a few with a shape', false, true], ['All plain red', false, false], ['With drawings, as before', true, true]] as const).map(([says, on, some]) => pressed(button(says, () => { LAND.on = on; LAND.some = some; mark(); remember(); }), () => LAND.on === on && (on || LAND.some === some)))).part;
   fights.prepend(versions, lands, fresh);
   // One attack by itself, from any of them, with the tier and traits picked above. Once more on the same one ends it.
   const shown = document.createElement('p');
