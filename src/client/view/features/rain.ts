@@ -104,8 +104,8 @@ void main() { float beat = uSeconds/.62 + aOwn.z*7., turn = floor(beat), wide = 
         const dx = x - own.x, dz = z - own.z, went = Math.hypot(dx, dz), speed = went / Math.max(s, 0.001), way = went > 0.001 ? Math.atan2(dx, dz) : null, dry = game.land.map.wild ? game.land.map.wild.shore(x, z) > 0.1 : true, free = !fight.busy(person.id, now) && !person.pose?.afloat && !person.pose?.lie && !fight.isDown;
         own.walked += went; own.x = x; own.z = z;
         const begin = () => { own.hop = now; own.landed = false; };
-        // Someone who comes to a puddle jumps right in, once.
-        if (pool && free && speed < FAST && own.out >= DRY_FOR) begin();
+        // Someone who comes to a puddle jumps right in, once. The push off is heard too, because whoever walks straight through a small one lands behind it.
+        if (pool && free && speed < FAST && own.out >= DRY_FOR) { begin(); splash(x, z, null, 0.3); fight.note({ t: 'splash', who: person.id, big: 0.3 }); }
         // Counted in pictures drawn, so that a picture that takes long doesn't make them hop again.
         own.out = pool ? 0 : own.out + s * 1000;
         const t = (now - own.hop) / HOP.takes;

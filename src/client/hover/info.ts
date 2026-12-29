@@ -51,7 +51,7 @@ const NEW_FOES: Partial<Record<ImpKind, string>> = {
 };
 const ITEMS_SAY: Partial<Record<ItemId, string>> = {
   branch: 'Good dry wood, for a workbench and for walls.', stone: 'Smooth and heavy. You need some for a workbench.',
-  glowcap: 'A small mushroom that shines at night.', gem_seed: 'Plant it in a planter, and a gem plant grows.', heirloom_seed: 'A very old seed, all gold.', starlit_fruit: 'Something fell into it one night.', grumble_honey: 'Sweet, and a little cross. It belongs in a dish.', pilfered_sausage: 'It was in somebody’s picnic basket.', scrambled_egg: 'It never got to sit still.', cloud_cheese: 'Round, and as soft as wool.',
+  glowcap: 'A small mushroom that shines at night.', gem_seed: 'Plant it in a planter, and a gem plant grows.', heirloom_seed: 'A very old seed, all gold.', starlit_fruit: 'Something fell into it one night.', grumble_honey: 'Sweet, and a little cross. It belongs in a dish.', pilfered_sausage: 'It was in somebody’s picnic basket.',
 };
 const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: string; what?: string; name?: string }>> = {
   ore_rock: { tall: 1, wide: 0.7, text: 'Very hard. Who knows what’s inside?' },
@@ -68,17 +68,19 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
   recipe_book: { tall: 0.5, wide: 0.5, text: 'Somebody wrote down what tastes good.' },
   cooking_fire: { tall: 1.35, wide: 0.8, text: 'Mix three things and see what comes out. It can be upgraded.' },
   wild_elderberry: { tall: 1.5, wide: 0.4, text: 'Some of the berries shine like little moons at night.', what: 'Plant' },
-  wild_lantern_gourd: { tall: 1.15, wide: 0.45, text: 'They shine like paper lanterns after dark.', what: 'Plant' },
+  wild_lantern_gourd: { tall: 0.8, wide: 0.45, text: 'Far too big for a squirrel.', what: 'Plant' },
   wild_acorn_squash: { tall: 0.8, wide: 0.45, text: 'Far too big for a squirrel.', what: 'Plant' },
   wild_unicorn_carrot: { tall: 1.15, wide: 0.45, text: 'Wound up like a unicorn’s horn.', what: 'Plant' },
   wild_bilberry: { tall: 0.95, wide: 0.5, text: 'Each has a pale star where its flower was.', what: 'Plant' },
   wild_buckwheat: { tall: 1.3, wide: 0.4, text: 'Golden seeds between pale flowers.', what: 'Plant' },
-  wild_button_squash: { tall: 1.05, wide: 0.45, text: 'It looks like a mushroom, but it’s a squash.', what: 'Plant' },
+  wild_button_squash: { tall: 1.45, wide: 0.45, text: 'A fat squash.', what: 'Plant' },
   wild_heartbeet: { tall: 0.95, wide: 0.45, text: 'Striped hearts, half out of the ground.', what: 'Plant' },
-  wild_moon_truffle: { tall: 0.4, wide: 0.45, text: 'Little full moons that shine at night.', what: 'Plant' },
+  wild_moon_truffle: { tall: 1.25, wide: 0.4, text: 'Mushrooms that shine at night.', what: 'Plant' },
 };
 /** How to take something back that E does something else with. The button for it only shows now and then (ui/features/placing.ts), so whoever wonders can point at it. Fingers have the button. */
 const packs = (thing: Thing) => { const word = removeWord(thing); return word && useWord(thing) !== 'Pick up' && !matchMedia('(pointer: coarse)').matches ? ` Hold Q to ${word.toLowerCase()}.` : ''; };
+/** Somebody was quicker: it gets no line around it, which would promise that it can be opened. */
+const emptied = ({ kind, state }: Thing) => (kind === 'hideaway' || kind === 'chest') && state.open === true;
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const BOSSES: Readonly<Record<'wartlock' | BossKind, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; } };
@@ -129,7 +131,7 @@ export class Around {
         continue;
       }
       const say = THINGS_SAY[kind];
-      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: { thing: id }, tell: () => ({ name: kind === 'ore_rock' && isOre(state.ore) ? ORES[state.ore].name : say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Some thief must have the key.' : say.text + packs(thing), health: null, item: null, has: null }) });
+      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: emptied(thing) ? null : { thing: id }, tell: () => ({ name: kind === 'ore_rock' && isOre(state.ore) ? ORES[state.ore].name : say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'hideaway' && state.open ? 'Empty for now. Something new turns up in a day.' : kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Some thief must have the key.' : say.text + packs(thing), health: null, item: null, has: null }) });
     }
     return out;
   }

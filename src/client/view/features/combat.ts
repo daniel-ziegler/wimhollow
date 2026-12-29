@@ -55,7 +55,7 @@ import { reactsOf } from '../../../rules/features/reacts';
 import { slower } from './reacts';
 import { HealthBar } from './health-bar';
 import { coatFor } from './coats';
-import { starsOf } from './rank-stars';
+import { overHorns, overStars, starsOf } from './rank-stars';
 import { rankWays, waysText } from './rank-ways';
 import { HIT_LOOKS, hitLook, hitsOf } from './hit-looks';
 import { hex, LOOK, type Element } from '../../pack/look';
@@ -87,7 +87,7 @@ class Lane {
       this.mesh.visible = strip !== null;
       if (!strip) return;
       if (strip.aims) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
-      stretch(this.mesh, strip.long, strip.wide, strip.fill, strip.show, { look: strip.look, age: imp.t / 1000, side: strip.side });
+      stretch(this.mesh, strip.long, strip.wide, strip.fill, strip.show, { look: strip.look, age: imp.t / 1000, side: strip.side, arc: strip.arc });
       return;
     }
     this.mesh.visible = lane && (wind || jump);
@@ -121,7 +121,7 @@ class Marks {
   private readied = false; private came = false; private since = 0;
   constructor(private readonly kind: SeenImp['kind'], rank: number) {
     this.group.add(this.bar);
-    const stars = rankWays.tier === 'body' ? null : starsOf(rank, rankWays.trait !== 'details');
+    const stars = rankWays.tier === 'body' ? null : starsOf(rank);
     this.stars = stars && new THREE.Mesh(stars, BANG);
     if (this.stars) { this.stars.renderOrder = 6; this.group.add(this.stars); }
     this.bang.renderOrder = 6;
@@ -144,8 +144,8 @@ class Marks {
     this.bang.visible = imp.warns = ready || coming;
     this.bang.geometry = ready ? BANGS.ready : BANGS.now;
     const over = this.bar.visible ? 0.22 : 0.1;
-    if (this.stars) this.stars.position.y = over + 0.04;
-    this.bang.position.y = this.stars ? over + 0.24 : this.bar.visible ? 0.22 : 0.16; this.bang.scale.setScalar(pop); this.bang.rotation.z = coming ? Math.sin(now * 0.045) * 0.12 : 0;
+    if (this.stars) this.stars.position.y = over + 0.04 + overHorns(this.kind, imp.rank, kindOf(imp).power?.size ?? 1);
+    this.bang.position.y = this.stars ? over + 0.24 + overStars(this.kind, imp.rank, kindOf(imp).power?.size ?? 1) : this.bar.visible ? 0.22 : 0.16; this.bang.scale.setScalar(pop); this.bang.rotation.z = coming ? Math.sin(now * 0.045) * 0.12 : 0;
   }
   dispose() { this.health.dispose(); }
 }
@@ -166,7 +166,7 @@ class Foe {
   /** How a look of hits presses it together: which way, how far, and since when. */
   private readonly squeeze = { way: 0, much: 0, at: -1e9 };
   readonly shows = waysText();
-  /** How far it leans forward by its traits. */
+  /** How far it leans forward by its extras. */
   private leant = 0;
   private readonly figure: Figure; private readonly lane; private readonly marks;
   constructor({ kind, rank }: SeenImp, private readonly game: Game) {
@@ -1024,7 +1024,7 @@ class CombatScene implements Scene {
     for (const imp of waits) { if (made++ && far(imp) > CLOSE && performance.now() > until) break; const foe = new Foe(imp, game); this.foes.set(imp.id, foe); this.group.add(foe.group); }
     for (const imp of fight.imps.values()) {
       let foe = this.foes.get(imp.id);
-      // The combat page changes how tiers and traits show while they stand there.
+      // The combat page changes how the steps show while they stand there.
       if (foe && imp.rank && foe.shows !== waysText()) { this.group.remove(foe.group); foe.dispose(); foe = undefined; }
       if (!foe && !this.foes.has(imp.id)) continue;
       if (!foe) { this.foes.set(imp.id, foe = new Foe(imp, this.game)); this.group.add(foe.group); }
@@ -1081,7 +1081,8 @@ class CombatScene implements Scene {
       const guards = !busy && !down && isShield(person.holds) && fight.isUp(person.id);
       if (busy || guards || person.empty || !slung && (fight.hunted(person.id, shown.x, shown.z) || fight.nearest(shown.x, shown.z, 5, true))) held.fought = now;
       if (!sword || down) person.drawn = 0;
-      else if (person.drawn > 0 && now - held.fought > (slung?.stays ?? AWAY)) person.drawn = Math.max(0, person.drawn - seconds * 1000 / (slung?.away ?? (isSheathed(weapon) ? SHEATHING.takes : 420)));
+      // Whoever takes something from their bar in hand puts it away at once. A swing takes that out of their hand, which may reach us a moment later.
+      else if (person.drawn > 0 && (now - held.fought > (slung?.stays ?? AWAY) || person.hand !== null && !busy && !guards && !person.empty && !fight.charging.has(person.id) && !(swing && now - swing.at < 900))) person.drawn = Math.max(0, person.drawn - seconds * 1000 / (slung?.away ?? (isSheathed(weapon) ? SHEATHING.takes : 420)));
       const fighting = busy || (slung ? !down && person.drawn === 1 : !down && ((swing && now - swing.at < 700) || fight.nearest(shown.x, shown.z, 5, true) !== null && (!sword || person.drawn === 1)));
       held.lie += ((down ? 1 : 0) - held.lie) * ease(14); held.ready += ((fighting ? 1 : 0) - held.ready) * ease(9);
       if (swing && swing !== held.swing) { gaits.get(person.id)?.strikes(); held.coasts = null; const last = held.swing, before = held.flows && held.moves && last?.weapon === 'storm_staff' && swing.weapon === 'storm_staff' ? { moves: held.moves, ms: msOf(last, swing.at), move: last.move } : null, spun = held.spin, sped = held.moves && swing.weapon === 'edelweiss_spear' ? speedOf(held.moves, held.was) : null, whippedOn = held.moves && last && whips(swing.weapon, swing.move) ? speedOf(held.moves, held.was) : null; held.swing = swing; held.was = swing.into ?? 0; held.from = held.stance; held.fromMore = held.more; held.came = held.goes; held.last = null; held.fromBlade = swing.weapon === 'storm_staff' || swing.weapon === 'bellringer' ? unwound(held.blade, waysOf(swing.weapon)![swing.move]!.blade[0]) : held.blade; held.thrown = false; const way = ways.get(person.id); held.moves = swing.turns ? twirling(swing.turns, held.from, held.fromBlade, held.came) : way && way !== 'today' && swing.weapon === 'thorn_sword' ? onTrial(way, swing.move, held.from, held.fromBlade, held.more) : whips(swing.weapon, swing.move) ? whipping(swing.weapon, swing.move, held.from, held.fromBlade, held.more, whippedOn) : swing.weapon === 'edelweiss_spear' ? springing(swing.weapon, swing.move, held.from, held.fromBlade, held.more, sped) : swing.weapon === 'storm_staff' && swing.move <= 4 ? stormMoves(swing.move, { stance: held.stance, blade: held.blade, spin: spun, hop: 0 }, before, held.came) : swing.weapon === 'storm_staff' ? shooting({ stance: held.stance, blade: held.blade, hop: 0 }, held.charged, moveIn(swing.weapon, swing.move).contact, pours(elements.edges.get(person.id))) : null; held.charged = 0; held.flows = false; if (element && sword) elements.cuts.push({ who: person.id, weapon: swing.weapon, move: swing.move, from: held.from, fromBlade: held.fromBlade, moves: held.moves }); }

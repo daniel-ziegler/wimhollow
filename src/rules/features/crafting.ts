@@ -1,8 +1,9 @@
 // Workbenches: everyone gets one from the first chest and puts it where they like.
 // At one you craft any known recipe, as many at once as the bag has enough for.
 import type { Adventure } from '../adventure';
+import { bestAxe } from '../chopping';
 import { PLAYER_RADIUS, USE_REACH, USE_SLACK } from '../config';
-import { givesFor, isRecipeId, itemInfo, listItems, RECIPES, type Items, type RecipeId } from '../items';
+import { givesFor, isRecipeId, itemInfo, listItems, RECIPES, type Items, type Recipe, type RecipeId } from '../items';
 import type { Land } from '../land';
 import { tileAt } from '../map';
 import { spotFor, type Spot } from '../spots';
@@ -19,8 +20,10 @@ import { gardensOn, hidden, keepOut } from './gathering';
 /** What the workbench tells the browser: to open its screen, or how a craft went. made is null when it didn't work. */
 export type CraftingNews = { open: number } | { made: RecipeId | null; count: number };
 
-/** How many of a recipe these items are enough for. */
-export const enoughFor = (items: Readonly<Items>, recipe: RecipeId) =>
+/** Whether someone has the tool that a recipe takes. It is never used up. */
+export const hasTool = (items: Readonly<Items>, recipe: RecipeId) => !(RECIPES[recipe] as Recipe).tool || bestAxe(items) !== null;
+/** How many of a recipe these items are enough for, with its tool. */
+export const enoughFor = (items: Readonly<Items>, recipe: RecipeId) => !hasTool(items, recipe) ? 0 :
   Math.min(...listItems(RECIPES[recipe].needs).map(([item, wanted]) => Math.floor((items[item] ?? 0) / wanted)));
 /** What it takes to make a recipe this many times. */
 export const needsFor = (recipe: RecipeId, count: number): Items =>
@@ -111,8 +114,7 @@ function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: nu
   if (!hand && !atWorkbench(adventure, player)) { adventure.say(player, 'Walk back to a workbench to craft.'); return false; }
   if (count > enoughFor(adventure.bag(player), recipe) || !adventure.take(player, needsFor(recipe, count))) return false;
   adventure.give(player, { [RECIPES[recipe].makes]: count * givesFor(recipe) });
-  // A handful of branches isn't something new to hold.
-  if (givesFor(recipe) === 1 && adventure.bag(player)[RECIPES[recipe].makes]) justMade(adventure, player, RECIPES[recipe].makes);
+  if (adventure.bag(player)[RECIPES[recipe].makes]) justMade(adventure, player, RECIPES[recipe].makes);
   madeFirst(adventure, player, recipe);
   if (hand) {
     // Theirs is made, so the first puzzle doesn't bring another.

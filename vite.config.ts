@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { defineConfig, runnerImport, type Plugin } from 'vite';
 import { mergedLately } from './scripts/merged';
+import { statesPlugin } from './scripts/states';
 
 // Builds the page into dist/. Wrangler, Cloudflare's tool, builds src/server/ by itself.
 const build = process.env.WORKERS_CI_COMMIT_SHA ?? 'local';
@@ -94,11 +95,14 @@ const landAhead: Plugin = {
     const { module: { landFile, writeLand } } = await runnerImport<typeof import('./src/server/land-file')>('./src/server/land-file.ts'), { module: { HOME, MOVING_FROM, WORLDS } } = await runnerImport<typeof import('./src/rules/lands')>('./src/rules/lands.ts');
     // The worlds with the longer first trail and with the divided land too, because people try things there.
     for (const land of new Set([WORLDS[HOME], WORLDS.intro, WORLDS.divided, ...MOVING_FROM])) this.emitFile({ type: 'asset', fileName: landFile(land).slice(1), source: gzipSync(writeLand(land)) });
+    // And what a new one of the world everyone plays in begins with, for whoever starts one for friends.
+    const { module: { makeNewWorld, newWorldFile } } = await runnerImport<typeof import('./src/server/new-world')>('./src/server/new-world.ts', { define: { __ALPHA__: String(alpha) } });
+    this.emitFile({ type: 'asset', fileName: newWorldFile(HOME).slice(1), source: gzipSync(JSON.stringify(makeNewWorld(HOME))) });
   },
 };
 
 /** Small pictures go into the script, except the sounds and those of the mountain and the market: the game fetches them, and the page's rules (public/_headers) don't allow that for what is in the script. */
-const asFiles = (path: string) => /\/((mountain|market)\/pictures(-divided)?|fight-clips)\//.test(path) ? false : undefined;
+const asFiles = (path: string) => /\/((mountain|market)\/pictures(-divided)?|fight-clips|client\/sounds)\//.test(path) ? false : undefined;
 
 // "npm run try" makes one page that needs no server, for showing a change before it has a pull request.
 // It opens the smaller world `prototype`, or the one that WORLD names, such as WORLD=wide for the one everyone plays in. SHOW=raid begins with the raid instead of the Wartlock,
@@ -145,8 +149,10 @@ export default defineConfig(({ mode }) => {
   const trying = mode === 'try';
   return {
     // The free alpha (src/rules/alpha.ts): ALPHA=1 npm run build, or the branch `alpha`.
-    define: { __ALPHA__: String(alpha), __BUILD__: JSON.stringify(build), __PULL__: JSON.stringify(pull), __MADE__: String(made), __MERGED__: JSON.stringify(merged), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
+    // LINK='test=rising' npm run build makes a page that always opens as if that were in its address, for an artifact with files beside it.
+    base: process.env.LINK ? './' : '/',
+    define: { __LINK__: JSON.stringify(process.env.LINK ?? ''), __ALPHA__: String(alpha), __BUILD__: JSON.stringify(build), __PULL__: JSON.stringify(pull), __MADE__: String(made), __MERGED__: JSON.stringify(merged), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
     build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : asFiles, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
-    plugins: trying ? [onePage] : [stylesInside, versionFile, landAhead, copyMayTell],
+    plugins: trying ? [statesPlugin(), onePage] : [statesPlugin(), stylesInside, versionFile, landAhead, copyMayTell],
   };
 });

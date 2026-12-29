@@ -1,6 +1,6 @@
 // Where things lie on land that has places of its own (rules/wide-map.ts): just enough beside the start for the first workbench, and out in the world a few here and there instead of everything at once.
 import { chance } from '../forest';
-import type { ItemId } from '../items';
+import type { Lying } from './gathering';
 import type { Land } from '../land';
 import { glowcapSpots } from '../hollow';
 import { partsOf } from '../hollow-wide';
@@ -11,7 +11,7 @@ import { AMOUNTS, ON_WIDE_MOUNTAIN, placeOf, share, type Place } from './area-mi
 import { truffleSpots } from './crow';
 import { branchesUnder, inHollow, open, spread, vineCovers, type Hides, type Spot } from './gathering-spots';
 import { tileAt } from '../map';
-import { arrivalOn } from '../waterfall';
+import { arrivalOn, fallsAt } from '../waterfall';
 import { hedgeOf, OUTSIDE, stageAt, toGrove } from './grove';
 
 /** How many lie beside the start, and how far apart, in tiles. Enough for a few people at once, because things take eight minutes to come back. What lies elsewhere is in area-mix.ts. */
@@ -39,7 +39,7 @@ function shore(land: Land, from: number, to: number, salt: number): Spot[] {
 /** How many reeds grow around a pond, by how many tiles of water it has and a throw of the dice from 0 to 1, which stays the same for each pond. Never more than two, as Tobias wants it. Smaller than SMALLEST is a puddle. */
 const reedsAround = (tiles: number, dice: number) => (tiles < 15 ? (dice < 0.5 ? 0 : 1) : tiles < 60 ? (dice < 0.2 ? 0 : dice < 0.8 ? 1 : 2) : dice < 0.5 ? 1 : 2), SMALLEST = 6;
 /** Every pond, as the tiles of its water by their place in the map's list. The sea isn't one, nor is the brook, which runs into it. */
-function pondsOn({ map: { tiles, size } }: Land): number[][] {
+export function pondsOn({ map: { tiles, size } }: Land): number[][] {
   const seen = new Set<number>(), ponds: number[][] = [];
   tiles.forEach((tile, first) => {
     if (tile !== 'water' || seen.has(first)) return;
@@ -54,6 +54,13 @@ function pondsOn({ map: { tiles, size } }: Land): number[][] {
     if (!sea && pond.length >= SMALLEST) ponds.push(pond);
   });
   return ponds;
+}
+/** The pond under the waterfall, where people arrive. It isn't among the others where its water runs on into a river, so this is only what is close to the fall. */
+export function startPond({ map: { tiles, size, wild } }: Land): number[][] {
+  if (!wild?.falls) return [];
+  const at = fallsAt(0.6, 2), mid = { x: at.x + wild.falls.x, z: at.z + wild.falls.z }, pond: number[] = [];
+  tiles.forEach((tile, n) => { if (tile === 'water' && far({ x: n % size + 0.5, z: Math.floor(n / size) + 0.5 }, mid) < 6) pond.push(n); });
+  return pond.length ? [pond] : [];
 }
 /** Nothing grows where canoes slide onto the sand. */
 const offTheLanding = ({ map }: Land) => { const landing = map.wild?.river?.ride?.landing ?? []; return (s: Spot) => landing.every(([x, z]) => far(s, { x, z }) > 4); };
@@ -134,7 +141,7 @@ const outsideAndNear = (land: Land, closed: Closed, hides: Hides, thing: keyof t
 const grassIn = (land: Land, salt: number, ...places: Place[]) => grass(land, salt).filter(s => places.includes(placeOf(land, s)));
 
 /** Instead of what gathering.ts does elsewhere. */
-export const WIDE_LYING: { readonly [I in ItemId]?: (land: Land, closed: Closed, hides: Hides) => Spot[] } = {
+export const WIDE_LYING: { readonly [I in Lying]?: (land: Land, closed: Closed, hides: Hides) => Spot[] } = {
   branch: (land, closed, hides) => {
     const oaks = underOaks(land);
     return [...first(land, closed, hides, [...oaks, ...atStart(land, 205)], FIRST.branch, 201), ...outsideAndNear(land, closed, hides, 'branch', [...oaks, ...grassIn(land, 207, 'giants', 'birches', 'flowers')], 202)];

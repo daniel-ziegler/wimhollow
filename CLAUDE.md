@@ -35,6 +35,7 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `pictures.md` | Nothing: read it before you take a picture of the game or play through something |
 | `test-links.md` | Nothing: read it before you give someone a thing to try. The link must open in the game itself, never at the intro or "Choose your look", unless those are what is tried. All combat work goes on the one page `/?test=feel`, by a line in `client/fresh.ts`, and all gathering and crafting on `/?test=craft`, by one in `client/fresh-craft.ts` |
 | `solo.md` | Worlds that one browser keeps (`/?solo`), or the shape of anything that is saved |
+| `friends.md` | Worlds that people open for their friends with an invite code (`/?alpha`, "Play with friends"): who gets in, as whom, and what the host may do |
 | `stages.md` | Nothing: read it when you add a mission, a boss or an area, which then gets its stage in the menu of `/?stages`. Also to begin at any part of the game |
 | `music.md` | The music, or how loud it is |
 | `live-game.md` | Anything on `main` |
@@ -104,9 +105,9 @@ Show an early version as soon as it runs, and go back and forth on that. The che
 
 On the prototype, **N** sends a note to Claude with a picture, the spot, the gear and the version. `docs/notes.md` says how to read them.
 
-## Problems that players report
+## Feedback from players
 
-In the alpha, a flag beside the music button sends a few words from any player, and the team reads them at `/reports`. `docs/reports.md` says how, and what may be sent.
+In the alpha, the button "Feedback" beside the music button, and again on the screen at the end, sends what any player thinks or what broke, and the team reads it at `/reports`. `docs/reports.md` says how, and what may be sent.
 
 Whoever agrees to it in the alpha also sends how they play, and the team reads it at `/plays`. `docs/plays.md` says what, and what may never be sent.
 
@@ -146,6 +147,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | --- | --- | --- | --- |
 | The first puzzle | `puzzle.ts` | `puzzle.ts` | `puzzle.ts` |
 | The cairns, a second puzzle | `cairns.ts`, `cairn-stones.ts` | `cairns.ts` | `cairns.ts` |
+| How every puzzle comes out of the ground at its sign, and the small cave that comes up in the place of each and teaches, all of it each person's own (`own-puzzles.ts`), only on land with `divided` (`/?test=rising`, `/?stage=cave&puzzle=cairns1` for any of them). The one near the Wartlock is there once it is beaten, and gives the canoe (`/?stage=old-puzzle`) | `cave.ts`, `cave-doors.ts`, its places and times in `../cave.ts`, `puzzle.ts` | `cave.ts`, `cave-shapes.ts`, `ancient.ts`, `rising.ts`, the ground under people's feet in `client/view/discs.ts` | `cave.ts`, `tablet.ts`, `client/old-puzzles.ts` |
 | Trees that would hide a puzzle go when a world starts | `views.ts` | | |
 | The crow that gives hints for rare finds | `crow.ts` | `crow.ts`, `crow-figure.ts` | `crow.ts` |
 | Chests, the key | `chest.ts` | `chest.ts` | |
@@ -185,7 +187,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Puzzle attempts, written down for tuning | `../attempts.ts` | | `attempts.ts` |
 | How hard fights are in one save: easy, normal, hard. Factors on harm and on how many live in a home, nothing else | `difficulty.ts` | | the row in `client/ui/menu.ts`, only in a world of one's own |
 | The menu behind Escape: how loud sound and music are (`client/volume.ts`), zoom, the size of the interface, picture, the difficulty in a world of one's own, full screen and the list of keys (`KEYS`, for every new key). Alone, the world stands still behind it (`halt` in `client/pace.ts`). Nothing else goes in it. Seven clicks on its title turn dev mode on | | | `client/ui/menu.ts` |
-| Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
+| Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts`, recipes still to learn in `client/ui/unlearned.ts` |
 | How the game begins for someone new: Wim calls them, before they pick their look. `?wake` in the address shows it again | | `companion.ts` (`CALLING`) | `client/ui/waking.ts` |
 | Each person's look, picked on their first visit | `look.ts` | `client/view/dress.ts`, `hoods.ts` | `client/ui/colors.ts` |
 | Equipment: weapon, boots, pendant | `gear.ts` | | `gear.ts`, shown by `bag.ts` |
@@ -209,9 +211,11 @@ Each feature has its own files, already connected. Change only your own feature'
 | The first trail, only in the world `wide`. Until the Seamantis everyone has their own recipes, puzzles and goals | `guide.ts`, `guide-steps.ts`, `own-puzzles.ts` | | `goals.ts` |
 | The canoe that takes you down the river to the beach, only in the world `wide` | `canoe.ts`, `../ride.ts` | `canoe.ts`, its shape in `client/view/canoe.ts` | `canoe.ts` |
 | Ondalo, the trader on the beach where the river ends: the Homeward Button and nine more spaces in the bag, only in the world `wide` | `trader.ts` | `trader.ts`, shape and movement in `client/view/ondalo.ts` and `luggage.ts` | `trader.ts`, `client/trader.ts` |
+| The cliff around Ondalo's beach and its driftwood gate, which opens only from the beach, only on land with `beachGate` | `beach-gate.ts`, its land in `../trader-beach.ts` | `beach-gate.ts` | `beach-gate.ts`, `client/beach-gate.ts` |
 | What Ondalo asks people to grow and cook, only in worlds with gear (`/?test=requests`) | `requests.ts`, `../requests.ts` | | `requests.ts`, `trader.ts`, `ui/asks.ts` |
 | The ruined market: Ondalo's gift, the moon door that it opens, and the way there with Wim, only on land with `market` | `market.ts`, its land in `../market.ts` | `market.ts`, its pictures in `client/view/market/` | `market.ts`, `client/market.ts` |
-| The end of the alpha: the old lantern tower in the ruined market, the old people's spirits and the last screen (`/?stage=ending`) | `tower.ts` | `tower.ts`, shapes in `client/view/tower-shapes.ts` | `tower.ts`, `client/tower.ts` |
+| The end of the alpha on land with the larger market: with the power of the Tollstorm Wim rebuilds half of the ruined city, and then comes the last screen (`/?stage=ending`, and `&finished` for that screen at once) | `mending.ts` | `mending.ts`, the change itself in `client/view/market/market.ts` and `mend.ts` | `mending.ts` (`ended` is what runs last), `mending-sounds.ts`, `client/mending.ts` |
+| The ending of older land, such as `wide`: the old lantern tower in the ruined market and the old people's spirits | `tower.ts` | `tower.ts`, shapes in `client/view/tower-shapes.ts` | `tower.ts`, `client/tower.ts`, the screen itself in `client/ui/finished.ts` |
 | The eight large areas (Giant Trees, Glowing Deeps and so on), only in the world `wide` | `../areas-map.ts`, `../areas.ts` | `client/view/areas/` | |
 | Areas with one kind of enemy, and the imp camps, only in the world `wide` | `regions.ts` | `regions.ts` | |
 | What lies and lives in each area, only in the world `wide` | `area-mix.ts` | | |
@@ -279,4 +283,5 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - The repository is public. No secrets, real names or addresses in it.
 - Test on a phone-sized screen too. Lights and shadows cost the most on phones.
 - **Speed on a real device:** ask the person to press "Speed test" (`/?alone&dev`, or `/?alone&dev&speed-test` starts it by itself) and paste the result. It visits the same places on every device, and tries the slowest again with one thing left out at a time (`client/ui/speed-test.ts`). Add a place there when you make a heavy one. A cloud session has no graphics chip, so its own numbers say nothing.
+- **Smooth windows:** draw only what changed, with `drawnIn` from `client/ui/drawn.ts`, when something is drawn again while people drag or point. Read sizes (`getBoundingClientRect`, `offsetHeight`) before you change the page and not after. `npm run smooth` counts what dragging a patch costs, and GitHub runs it after each merge.
 - **Speed for everyone who plays:** their browsers measure it and tell the server, with the slowest pictures and where they happened. `docs/speeds.md` says how to read it.

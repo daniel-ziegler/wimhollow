@@ -147,6 +147,69 @@ it('keeps strangers out, lets the family share a world, and remembers it after a
   returned.socket.close();
 }, 90_000); // The server starts three more times in here and makes the world's large land each time.
 
+it('opens a world for friends only to those with its code, as nobody but themselves', async () => {
+  const cookie = (await enter(CODE)).headers.get('Set-Cookie')!.split(';')[0]!, [ada, ben, eve] = ['a', 'b', 'e'].map(letter => letter.repeat(64)) as [string, string, string];
+  const ask = async (what: string, asks: object, headers: Record<string, string> = {}) => { const r = await fetch(`${SITE}/api/friends/${what}`, { method: 'POST', headers: { Origin: SITE, ...headers }, body: JSON.stringify(asks) }); return { status: r.status, ...await r.json() as { state: string; id: string; code: string; name: string; people: object[] } }; };
+  /** What the server says to whoever comes with this secret: the welcome, or the number it closes with. */
+  const visit = (id: string, secret?: string, name = 'Ada') => new Promise<{ socket: WebSocket; said: Extract<ServerMessage, { t: 'welcome' }> | number }>(done => {
+    const socket = connect('', SITE, `?friends=${id}`);
+    socket.on('open', () => socket.send(JSON.stringify({ t: 'hello', name, secret })));
+    socket.on('message', data => { const m = JSON.parse(String(data)) as ServerMessage; if (m.t === 'welcome') done({ socket, said: m }); });
+    socket.on('close', said => done({ socket, said })); socket.on('error', () => {});
+  });
+  const closed = (socket: WebSocket) => new Promise(done => socket.on('close', done)), names = (said: unknown) => (said as { players: { name: string }[] }).players.map(p => p.name);
+  const plan = { title: 'Ours', name: 'Ada', difficulty: 'hard', secret: ada, key: '9'.repeat(64) };
+  // On this Worker only the family opens one, and never from another website.
+  expect((await ask('make', plan)).status).toBe(401);
+  expect((await ask('make', plan, { Cookie: cookie, Origin: 'https://elsewhere.example' })).status).toBe(403);
+  const { id, code } = await ask('make', plan, { Cookie: cookie });
+
+  expect((await ask('join', { code: 'AAAA-AAAA', name: 'Eve', secret: eve })).state).toBe('no-world');
+  expect((await ask('join', { code, name: 'ada', secret: eve })).state).toBe('name-taken');
+  for (const what of ['state', 'renew', 'delete', 'remove']) expect((await ask(what, { id, name: 'Ada', secret: eve })).status).toBe(403);
+  // The world's own number isn't enough, and nor is a name.
+  expect([(await visit(id, eve)).said, (await visit(id)).said, (await visit('0'.repeat(32), ada)).said]).toEqual([CLOSE.removed, CLOSE.badMessage, CLOSE.gone]);
+  expect(await ask('join', { code: code.toLowerCase(), name: 'Ben', secret: ben })).toMatchObject({ state: 'done', id, name: 'Ben' });
+  for (const what of ['renew', 'delete', 'remove', 'difficulty']) expect((await ask(what, { id, name: 'Ada', difficulty: 'easy', secret: ben })).status).toBe(403);
+  expect(await ask('state', { id, secret: ben })).toMatchObject({ code: null });
+
+  // Whoever comes is who the secret says, not who they say.
+  const hers = await visit(id, ada), his = await visit(id, ben, 'Ada');
+  expect(names(his.said)).toEqual(['Ada', 'Ben']);
+  // Nobody hands out items here.
+  his.socket.send(JSON.stringify({ t: 'ask', feature: 'testing', ask: { give: 'branch' } }));
+  // A fifth person waits outside.
+  const more = await Promise.all(['c', 'd', 'f'].map(async letter => { await ask('join', { code, name: letter, secret: letter.repeat(64) }); return letter.repeat(64); }));
+  const [third, fourth] = [await visit(id, more[0]!), await visit(id, more[1]!)];
+  expect((await visit(id, more[2]!)).said).toBe(CLOSE.full);
+  third.socket.close(); fourth.socket.close();
+
+  const out = closed(his.socket), after = await ask('remove', { id, name: 'Ben', secret: ada });
+  expect(await out).toBe(CLOSE.removed);
+  expect(after.code).not.toBe(code);
+  expect([(await visit(id, ben)).said, (await ask('join', { code, name: 'Ben', secret: ben })).state]).toEqual([CLOSE.removed, 'no-world']);
+  await ask('join', { code: after.code, name: 'Ben', secret: ben });
+
+  // It is still there after a crash, without its host.
+  hers.socket.terminate();
+  await crash(); await start();
+  const back = await visit(id, ben);
+  expect(back.said).toMatchObject({ wild: { land: WORLDS[HOME] }, adventure: { bag: {} } });
+  expect(names(back.said)).toEqual(['Ben']);
+
+  // The host lost what their browser kept, and comes back with their link. Nobody else becomes the host.
+  const moved = '7'.repeat(64);
+  expect((await ask('back', { id, key: '8'.repeat(64), secret: ben })).status).toBe(403);
+  expect((await ask('key', { id, key: '8'.repeat(64), secret: ben })).status).toBe(403);
+  expect(await ask('back', { id, key: plan.key, secret: moved })).toMatchObject({ state: 'done', name: 'Ada' });
+  expect((await ask('delete', { id, secret: ada })).status).toBe(403);
+
+  const end = closed(back.socket);
+  expect((await ask('delete', { id, secret: moved })).status).toBe(200);
+  expect(await end).toBe(CLOSE.gone);
+  expect([(await visit(id, ada)).said, (await ask('join', { code: after.code, name: 'Ben', secret: ben })).state]).toEqual([CLOSE.gone, 'no-world']);
+}, 90_000);
+
 it('stops someone guessing codes', async () => {
   let status = 0;
   // 20 are allowed in each minute of the clock, so when a minute ends in between, 40 can all get through.

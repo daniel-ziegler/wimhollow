@@ -2,7 +2,7 @@
 import { givesMore, underMoon } from './fed';
 import type { Adventure } from '../adventure';
 import { chance } from '../forest';
-import { bestSickle, CROPS, SICKLES, WILD, WILD_CROPS, WILD_KINDS, wildCrop, type CropId, type WildKind } from '../crops';
+import { bestSickle, CROPS, SICKLES, WILD, WILD_KINDS, wildBack, wildCrop, type CropId, type WildKind } from '../crops';
 import type { ItemId } from '../items';
 import type { Land } from '../land';
 import { fromMountain } from '../mountain';
@@ -85,7 +85,6 @@ const SPOTS: Record<WildKind, (adventure: Adventure) => Slowly<Spot[]>> = {
   wild_buckwheat: a => hollow(a, 'wild_buckwheat', 142, FEWER),
   wild_button_squash: a => hollow(a, 'wild_button_squash', 148, FEWER),
   wild_heartbeet: a => hollow(a, 'wild_heartbeet', 154, FEWER),
-  // The rarest one.
   wild_moon_truffle: a => hollow(a, 'wild_moon_truffle', 157, FEWER / 2),
 };
 /** Not where something else stands already, and a few steps from every other crop, so that no part of the land turns into a field. */
@@ -113,11 +112,11 @@ export function pick(adventure: Adventure, player: Player, plant: Thing, swung =
   const crop = wildCrop(plant)!, { fruit, seed } = CROPS[crop], note = foundNote(adventure, player, crop), first = !adventure.recall(note);
   const sickle = bestSickle(adventure.bag(player)), { seed: extra, more } = sickle ? SICKLES[sickle] : { seed: 0, more: 0 };
   if (sickle) tellReap(adventure, player, sickle, plant, [plant], swung);
-  adventure.change(plant, { gone: true, until: adventure.now + WILD.back });
+  adventure.change(plant, { gone: true, until: adventure.now + wildBack(crop) });
   adventure.give(player, { ...underMoon(adventure, player, { [fruit]: WILD.fruit + more + Number(givesMore(adventure, player)) }), ...((first || adventure.random() < WILD.seed + extra) && { [seed]: 1 }) });
   justFound(adventure, player, fruit);
   gainXp(adventure, player, XP.gather, 'gather');
-  if (adventure.random() < PAGE && (!HOMES.mountain.loves.includes(crop) || !findPage(adventure, 'mountain'))) findPage(adventure, inHollow(adventure.land, plant) === 1 ? 'hollow' : 'forest');
+  if (adventure.random() < PAGE && (!HOMES.mountain.loves.includes(crop) || !findPage(adventure, 'mountain', player))) findPage(adventure, inHollow(adventure.land, plant) === 1 ? 'hollow' : 'forest', player);
   if (!first) return;
   adventure.remember(note, true);
   adventure.news('bag', { got: seed }, player);
@@ -125,7 +124,7 @@ export function pick(adventure: Adventure, player: Player, plant: Thing, swung =
 
 /** Worlds where some are still missing, and the kind whose places are being looked for. That goes over the whole land, which would stop the world for up to a second, so it goes on by a few rows in each step. */
 const missing = new WeakMap<Adventure, { kinds: WildKind[]; now: { kind: WildKind; work: Slowly<Spot[]> } | null }>(), ROWS = 6;
-const noteOf = (kind: WildKind) => `farming:wild:${WILD_CROPS[kind]}`;
+export const noteOf = (kind: WildKind) => `farming:wild:${kind.slice('wild_'.length)}`;
 function put(adventure: Adventure, kind: WildKind, spots: readonly Spot[]) {
   if (!spots.length) return;
   for (const { x, z } of spots) { adventure.clearGround(x, z); adventure.add(kind, x, z); }
@@ -148,8 +147,8 @@ function plantOn(adventure: Adventure, left: { kinds: WildKind[]; now: { kind: W
   }
   return true;
 }
-/** Glowcaps and rose truffles lie in the Hollow as they always did, and edelweiss on the mountain. Taking one gives a spore for the farm the first time, and then this often. */
-const SPORES: { readonly [I in ItemId]?: CropId } = { glowcap: 'glowcap', rose_truffle: 'rose_truffle', edelweiss: 'edelweiss' }, SPORE = 0.1;
+/** Glowcaps lie in the Hollow as they always did, and edelweiss on the mountain. Taking one gives a spore for the farm the first time, and then this often. */
+const SPORES: { readonly [I in ItemId]?: CropId } = { glowcap: 'glowcap', edelweiss: 'edelweiss' }, SPORE = 0.1;
 export function sporeFrom(adventure: Adventure, player: Player, item: ItemId) {
   const crop = SPORES[item];
   if (!crop || !adventure.gear) return;

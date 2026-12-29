@@ -22,7 +22,6 @@ import { TAUNT } from '../../rules/features/grudges';
 import { beamHeals, SICKLE, STAFF, sweepHeals, WAVES_OF_LIGHT } from '../../rules/features/healing';
 import { IMP_KIND_IDS, plainOf as kindNow } from '../../rules/features/kinds';
 import { GIANT_NAMES, type GiantId } from '../../rules/features/one-attack';
-import { TRAITS, type Power, type TraitId } from '../../rules/features/kinds/ranks';
 import { BOLTS, CHARGED, grown, SPARKS, widthOf, type BoltWay } from '../../rules/features/magic-bolt';
 import { KNIVES } from '../../rules/features/offhands';
 import { BURST, HOOK, LEAP, PETALS, RAIN } from '../../rules/features/right-clicks-more';
@@ -35,7 +34,7 @@ import { FEATHER, TOLL } from '../../rules/features/tiers';
 import { spinning, turnsOf } from '../../rules/features/twirl';
 import { GUARDED, HELPING, targetOf } from '../../rules/helping';
 import { energyIn, isShield, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
-import { BETTER as ROCK_FINDS, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
+import { BETTER as ROCK_FINDS, CLOVER, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
 import { isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
 import { RELEASES, SPIRIT } from '../../rules/spirit';
 import { linesOf, plainOf, type Does, type Effect, type Price, type RARITIES as HOW_RARE, type Shape, type Stat } from './effect';
@@ -181,7 +180,7 @@ const WILD_IN: Record<WildKind, 'forest' | 'hollow' | 'mountain'> = {
 };
 /** What lies on the ground, as in LYING in rules/features/gathering.ts, and what only comes once. */
 const LIES: { readonly [I in ItemId]?: Source } = {
-  gem_seed: { from: 'forest' }, branch: { from: 'forest' }, stone: { from: 'water' }, glowcap: { from: 'hollow' }, golden_acorn: { from: 'forest', rarity: 'rare' }, rose_truffle: { from: 'hollow', rarity: 'rare' }, reed: { from: 'water' }, moon_moss: { from: 'hollow' }, edelweiss: { from: 'mountain' }, ice_shard: { from: 'mountain' },
+  gem_seed: { from: 'forest' }, branch: { from: 'forest' }, stone: { from: 'water' }, glowcap: { from: 'hollow' }, golden_acorn: { from: 'forest', rarity: 'rare' }, reed: { from: 'water' }, moon_moss: { from: 'hollow' }, edelweiss: { from: 'mountain' }, cloud_wool: { from: 'mountain' },
   starlit_fruit: { from: 'planters', rarity: 'rare' }, heirloom_seed: { from: 'planters', rarity: 'epic' }, homeward_button: { from: 'trader' }, deeper_backpack: { from: 'trader' }, moon_piece: { from: 'trader' },
 };
 type Boss = GiantId;
@@ -204,6 +203,10 @@ export function sourcesOf(item: ItemId): Source[] {
     if (ORES[ore].gives[item]) all.push({ from: rock(ore) });
     for (const rarity of ['rare', 'epic'] as const) if ((OUT_OF_ROCKS[ore][rarity] as ItemId) === item) all.push({ from: rock(ore), rarity });
   }
+  if (item === 'pale_silk') all.push({ from: 'foes' }, { from: 'veterans' });
+  if (item === 'blue_silk') all.push({ from: 'bench' }, { from: 'elites' });
+  if (item === 'violet_silk') all.push({ from: 'bench' }, { from: 'bosses' });
+  if (item === 'golden_silk') all.push({ from: 'bench' });
   for (const id of CROP_IDS) if (cropInfo(id).fruit === item) all.push(...WILD_KINDS.filter(kind => WILD_CROPS[kind] === id).map((kind): Source => ({ from: WILD_IN[kind] })), { from: 'planters' });
   for (const kind of IMP_KIND_IDS) { const from = { name: kindNow(kind).many }; if (DROPS[kind] === item || INGREDIENTS_OF[kind] === item || (item === 'thistle_tuft' && kind === 'imp')) all.push({ from }); if (RARE_DROPS[kind] === item) all.push({ from, rarity: 'rare' }); }
   for (const boss of Object.keys(TROPHIES) as Boss[]) if (TROPHIES[boss] === item || FIRST[item] === boss) all.push({ from: { name: bossName(boss) } });
@@ -227,7 +230,7 @@ const axe = (id: AxeId): Effect[] => [
 const reaps = (id: SickleId): Effect[] => [{ when: 'harvest', does: stat('stays', SICKLES[id].stays) }, { when: 'harvest', does: stat('seed', SICKLES[id].seed) }, { when: 'harvest', does: stat('crops', SICKLES[id].more, true) }];
 const use = (id: Extract<Does, { k: 'use' }>['use'], more: Partial<Extract<Does, { k: 'use' }>> = {}): Effect => ({ does: { k: 'use', use: id, ...more } });
 /** What a crow gives hints for, see rules/features/crow.ts. */
-const HINTED: readonly ItemId[] = ['golden_acorn', 'rose_truffle'];
+const HINTED: readonly ItemId[] = ['golden_acorn'];
 const night = TRINKETS.moonlight.night - 1, { slower, more } = TRINKETS.tortoise;
 const HANGS: Readonly<Record<TrinketId, readonly Effect[]>> = {
   sun_catcher: [{ does: stat('growth', TRINKETS.sun_catcher.faster) }], moonlight: [{ when: 'night', does: stat('growth', night) }],
@@ -305,7 +308,7 @@ export function itemEffects(item: ItemId, piece: SlotBuild = plain(item)): Effec
   if (boss) return [use('wakes', { names: [bossName(boss)] }), use('marks'), use('kept')];
   switch (item) {
     case 'silver_knives': return [{ does: { k: 'knife', much: KNIVES.damage * power }, to: 'first' }, { does: { k: 'sticks', by: KNIVES.each } }, { does: { k: 'returns', ms: KNIVES.lies } }];
-    case 'clover_boots': return [{ does: stat('rare', ROCK_FINDS.rare.lucky - 1) }];
+    case 'clover_boots': return [{ does: stat('rare', CLOVER - 1) }];
     case 'fire_pendant': return [{ when: 'shift', does: damage(CAST.damage * power), to: 'first' }, { when: 'shift', does: damage(CAST.near * power), to: 'others', within: CAST.blast }];
     case 'lightning_pendant': return [{ when: 'shift', does: damage(CAST.damage * power), to: 'nearest' }, { when: 'shift', does: damage(CAST.near * power), to: { more: LIGHTNING.jumps }, within: LIGHTNING.reach }];
     case 'life_pendant': return [{ when: 'shift', does: { k: 'heal', much: (LIFE.heals + LIFE.health) * power }, to: 'needy' }];
@@ -320,15 +323,3 @@ export function shiftOf(item: ItemId): { name: string; effects: Effect[]; price:
 
 /** The first line of all that, in plain words, for a small card or a list. */
 export const shortOf = (item: ItemId): string => { const [first] = linesOf(itemEffects(item)); return first ? plainOf(first.html) : ''; };
-
-// ---- enemies ----
-
-const POWERS: { readonly [K in keyof Power]?: Stat } = { health: 'health', damage: 'damage', speed: 'walk', rest: 'rest', chase: 'chase', dazed: 'dazed', pushed: 'knocked', size: 'scale', worth: 'xp' };
-/** What a trait changes about an enemy. */
-export function traitEffects(id: TraitId): Effect[] {
-  const power: Partial<Power> = TRAITS[id].power, { spots, slips, stubborn } = power;
-  return [
-    ...(Object.keys(POWERS) as (keyof Power)[]).filter(key => power[key] !== undefined).map((key): Effect => ({ does: stat(POWERS[key]!, power[key]! - 1) })), ...(spots ? [{ does: { k: 'notices', far: spots } } satisfies Effect] : []),
-    ...(slips ? [{ when: 'was_hit', does: { k: 'slips' } } satisfies Effect] : []), ...(stubborn ? [{ when: 'was_hit', does: { k: 'strikes', sooner: stubborn } } satisfies Effect] : []),
-  ];
-}

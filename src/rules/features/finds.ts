@@ -31,24 +31,24 @@ const HOLDS: { readonly [W in Where]?: Holds } = {
   flowers: { many: 16, looks: ['bud', 'bell', 'seedpod'], crops: ['bellsquash', 'starberry'], things: [{ beeswax: 2 }, { gem_seed: 2 }, { glow_gem: 3 }, { golden_acorn: 1 }] },
   giants: { many: 9, looks: ['root', 'giantacorn', 'log'], crops: ['acorn_squash', 'unicorn_carrot'], things: [{ golden_acorn: 2 }, { soft_fur: 2 }] },
   birches: { many: 9, looks: ['birchstump', 'leafpile', 'log'], crops: ['elderberry', 'starberry'], things: [{ whirl_feather: 1 }, { golden_acorn: 1 }] },
-  brook: { many: 7, looks: ['nook', 'log'], crops: ['lantern_gourd', 'dewberry'], things: [{ reed: 3 }, { wobble_stone: 1 }] },
+  brook: { many: 7, looks: ['nook', 'log'], crops: ['acorn_squash', 'dewberry'], things: [{ reed: 3 }, { wobble_stone: 1 }] },
   'region-honey': { many: 3, looks: ['comb', 'honeyjar'], crops: ['starberry', 'bellsquash'], things: [{ beeswax: 3 }, { glow_gem: 2 }] },
   'region-down': down, 'region-down2': down,
   beach: { many: 8, looks: ['barrel', 'spiralshell'], crops: ['starberry', 'dewberry'], things: [{ reed: 3 }, { glow_gem: 2 }, { amber: 1 }] },
   hollow: { many: 8, looks: ['cap'], crops: ['bilberry', 'moonmorel'], things: [{ glowcap: 3 }, { moon_moss: 1 }] },
-  caps: { many: 8, looks: ['trumpet', 'cap'], crops: ['button_squash', 'bilberry'], things: [{ wobble_stone: 1 }, { rose_truffle: 1 }] },
-  glow: { many: 7, looks: ['lampod', 'glowstone'], crops: ['moon_truffle', 'moonmorel'], things: [{ glowcap: 4 }, { bell_petal: 1 }] },
+  caps: { many: 8, looks: ['trumpet', 'cap'], crops: ['bellsquash', 'bilberry'], things: [{ wobble_stone: 1 }, { golden_acorn: 1 }] },
+  glow: { many: 7, looks: ['lampod', 'glowstone'], crops: ['glowcap', 'moonmorel'], things: [{ glowcap: 4 }, { bell_petal: 1 }] },
   shelves: { many: 7, looks: ['shelfstump', 'fallenshelf'], crops: ['heartbeet', 'moonmorel'], things: [{ moon_moss: 2 }, { thistle_tuft: 2 }] },
   puffs: { many: 8, looks: ['crackedpuff', 'puffnest'], crops: ['buckwheat', 'bilberry'], things: [{ whirl_feather: 1 }, { glowcap: 3 }] },
   'peak-pillars': { many: 3, looks: ['cairnniche', 'cloudnest'], crops: ['cloudberry', 'edelweiss'], things: [{ cloud_wool: 1 }, { whirl_feather: 1 }] },
   'peak-larch': { many: 3, looks: ['needleheap', 'nest'], crops: ['cloudberry'], things: [{ golden_acorn: 2 }, { horn_chip: 1 }] },
   'peak-springs': { many: 3, looks: ['steamcone', 'warmbowl'], crops: ['cloudberry'], things: [{ glow_gem: 3 }, { reed: 3 }] },
-  'peak-firs': { many: 3, looks: ['snowhole', 'bigcone'], crops: ['cloudberry', 'edelweiss'], things: [{ ice_shard: 2 }, { cloud_wool: 1 }] },
-  'peak-crystal': { many: 3, looks: ['geode', 'crystalnook'], crops: ['edelweiss'], things: [{ ice_shard: 2 }, { iron_nugget: 1 }] },
-  'peak-lake': { many: 3, looks: ['iceblock', 'icehole'], crops: ['edelweiss', 'cloudberry'], things: [{ ice_shard: 2 }, { reed: 3 }] },
+  'peak-firs': { many: 3, looks: ['snowhole', 'bigcone'], crops: ['cloudberry', 'edelweiss'], things: [{ cloud_wool: 2 }, { horn_chip: 1 }] },
+  'peak-crystal': { many: 3, looks: ['geode', 'crystalnook'], crops: ['edelweiss'], things: [{ cloud_wool: 1 }, { iron_nugget: 1 }] },
+  'peak-lake': { many: 3, looks: ['iceblock', 'icehole'], crops: ['edelweiss', 'cloudberry'], things: [{ cloud_wool: 1 }, { reed: 3 }] },
   // Only on the larger mountain.
   'peak-foot': { many: 3, looks: ['nest', 'needleheap'], crops: ['cloudberry', 'edelweiss'], things: [{ cloud_wool: 1 }, { horn_chip: 1 }] },
-  'peak-peaks': { many: 4, looks: ['snowhole', 'crystalnook'], crops: ['edelweiss'], things: [{ ice_shard: 3 }, { horn_chip: 1 }] },
+  'peak-peaks': { many: 4, looks: ['snowhole', 'crystalnook'], crops: ['edelweiss'], things: [{ cloud_wool: 2 }, { horn_chip: 1 }] },
 };
 const whereIs = (land: Land, at: Spot): Where => { if (land.map.mountain && mountainOf(land.map).isBeyond(at.x, at.z)) return `peak-${peakAt(at)?.id ?? 'first'}`; return (land.map.wild?.coast?.sand(at.x, at.z) ?? 0) > 0 ? 'beach' : placeOf(land, at); };
 /** In tiles: how finely spots are tried, how far off the paths and from the start they are, and how near people share what one holds. */
@@ -136,12 +136,12 @@ export const finds: Feature = {
     if (work.next().done) laying.delete(adventure);
   },
   use: {
-    hideaway(adventure, _player, thing) {
+    hideaway(adventure, player, thing) {
       if (thing.state.open) return;
       const purple = inHollow(adventure.land, thing) > 0.5, holds = HOLDS[whereIs(adventure.land, thing)] ?? HOLDS[purple ? 'hollow' : 'meadow']!, { fruit, seed } = CROPS[oneOf(adventure, holds.crops)], gives = { [seed]: 1, [fruit]: 2, ...oneOf(adventure, holds.things) };
       adventure.change(thing, { open: true, until: adventure.now + HIDEAWAY.back });
       for (const one of adventure.players.values()) if (far(one, thing) < WHERE.shares) find(adventure, one, String(thing.state.look), gives);
-      if (adventure.random() < PAGE) findPage(adventure, purple ? 'hollow' : 'forest');
+      if (adventure.random() < PAGE) findPage(adventure, purple ? 'hollow' : 'forest', player);
     },
   },
 };

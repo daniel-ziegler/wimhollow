@@ -4,11 +4,13 @@ import { spinning } from '../../../rules/features/twirl';
 import { kinOf, moveIn } from '../../../rules/features/combat';
 import { fightOf, whenOf, type Happening } from '../../fight';
 import type { Game } from '../../game';
+import { music } from '../../music';
 import { soundVolume } from '../../volume';
 import { BOSS_SOUNDS } from './boss-sounds';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 import { slow } from '../../pace';
 import { hitOf, strengthOf, swingOf, type Asked } from '../../makings/sounds';
+import { PuddleSounds } from './puddle-sounds';
 import { codedSources, inSeconds, recordings, strikesFrom, weaving, Woven } from './woven';
 
 const FAR = 14;
@@ -20,6 +22,7 @@ export class FightSounds {
   private audio: AudioContext | null = null;
   private out!: GainNode;
   private noise!: AudioBuffer;
+  private readonly puddles = new PuddleSounds();
 
   constructor() { try { this.on = localStorage.getItem('sound') !== 'off'; } catch { /* private browsing */ } }
   toggle() { this.on = !this.on; try { localStorage.setItem('sound', this.on ? 'on' : 'off'); } catch { /* private browsing */ } soundVolume.tell(); }
@@ -61,8 +64,8 @@ export class FightSounds {
     return h.t !== 'beaten';
   }
 
-  /** The rain that Becca chose. Like the songs, its file has the last second before the loop and the first one after it. `long` is the loop, in seconds, and `loud` keeps it under the music. docs/guide/music.md says where it is from. */
-  private readonly drizzle = { file: '/sounds/rain.mp3', long: 48, loud: 0.9 };
+  /** The rain that Becca chose. Like the songs, its file has the last second before the loop and the first one after it. `long` is the loop, in seconds, and `loud` keeps it under the music, and `hushed` is what is left of that while a boss's song plays. docs/guide/music.md says where it is from. */
+  private readonly drizzle = { file: '/sounds/rain.mp3', long: 48, loud: 0.9, hushed: 0.2 };
   private shower: GainNode | 'coming' | null = null;
   /** No connection: when to try again. */
   private again = 0;
@@ -70,7 +73,7 @@ export class FightSounds {
   rain(much: number) {
     const a = this.audio;
     if (!a || a.state !== 'running' || this.shower === 'coming') return;
-    if (this.shower) this.shower.gain.setTargetAtTime(this.on ? much * this.drizzle.loud : 0, a.currentTime, 0.25);
+    if (this.shower) this.shower.gain.setTargetAtTime(this.on ? much * this.drizzle.loud * (music.dramatic ? this.drizzle.hushed : 1) : 0, a.currentTime, this.on ? 0.7 : 0.25);
     else if (this.on && much > 0 && a.currentTime >= this.again) void this.startRain(a);
   }
   private async startRain(a: AudioContext) {
@@ -177,7 +180,7 @@ export class FightSounds {
         else if (h.move === 2) { tone(t + 0.05, 0.4, 330 * p, 990 * p, 0.07, 'triangle'); hiss(t + 0.31, 0.14, 400 * p, 1900 * p, 0.65, 0.08); tone(t + 0.4, 0.24, 130, 38, 0.8); hiss(t + 0.4, 0.16, 900, 200, 0.4, 0.004); }
         else hiss(t + (kinOf(h.weapon) === 'thorn_sword' ? h.move ? 0.055 : 0.04 : 0.08), 0.15, (h.move ? 850 : 700) * p, (h.move ? 3100 : 2600) * p, 0.5, 0.03);
         break;
-      case 'splash': hiss(t, 0.1 + 0.16 * h.big, (1500 + 700 * (1 - h.big)) * p, 480, 0.16 + 0.4 * h.big, 0.004); tone(t, 0.07 + 0.07 * h.big, 300 * p, 720 * p, 0.05 + 0.1 * h.big); if (h.big > 0.6) hiss(t + 0.09, 0.2, 3600 * p, 1800, 0.14, 0.03); break;
+      case 'splash': this.puddles.play(a, this.out, this.noise, h.who, h.big, loud); break;
       case 'cast': hiss(t, 0.26, 300 * p, 1500 * p, 0.28, 0.05); tone(t, 0.18, 240 * p, 560 * p, 0.09, 'triangle'); break;
       case 'boom': tone(t, 0.26, 130 * p, 44, 0.5); hiss(t, 0.26, 1000, 200, 0.36, 0.01); break;
       case 'bow': {

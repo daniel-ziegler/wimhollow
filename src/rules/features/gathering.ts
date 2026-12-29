@@ -1,4 +1,5 @@
 // Items lying in the world that come back after a while: gem seeds, branches, stones, glowcaps.
+import { CAVE_ROOM } from '../cave';
 import type { Adventure } from '../adventure';
 import { GROWS_BACK_MS } from '../config';
 import { glowcapSpots } from '../hollow';
@@ -6,7 +7,7 @@ import { partsOf } from '../hollow-wide';
 import { isItemId, type ItemId } from '../items';
 import type { Land } from '../land';
 import { tileAt, type Scenery } from '../map';
-import { CROP_IDS, CROPS, WILD_CROPS, wildCrop } from '../crops';
+import { CROP_IDS, CROPS, WILD_KINDS, wildCrop } from '../crops';
 import type { Thing } from '../things';
 import { hasTaken, justFound } from './bag';
 import { hasRoom } from './storage';
@@ -18,24 +19,31 @@ import { isIntro } from './guide-steps';
 import type { Feature } from './feature';
 import { branchSpots, inHollow, mossSpots, mountainSpots, reedSpots, stoneSpots, type Spot } from './gathering-spots';
 import { SPREAD } from './area-mix';
+import { layAtPonds, layForGroup, mayReturn, POND_BACK_MS } from './gathering-more';
 import { isOut, WIDE_LYING } from './gathering-wide';
 import { bramblesOn, toGrove, trailFrom } from './grove';
 import { GARDENS, reachOf, type Garden } from './puzzle-board';
 import { gardensLaid } from './puzzle-places';
 import { underMoon } from './fed';
-import { sporeFrom } from './wild-crops';
+import { noteOf, sporeFrom } from './wild-crops';
 
 /** How long after it was taken an item lies there again. Items that aren't listed are gone for good, like something an enemy dropped. */
-export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: GROWS_BACK_MS, branch: GROWS_BACK_MS, stone: GROWS_BACK_MS, glowcap: GROWS_BACK_MS, golden_acorn: GROWS_BACK_MS, rose_truffle: GROWS_BACK_MS, reed: GROWS_BACK_MS, moon_moss: GROWS_BACK_MS, edelweiss: GROWS_BACK_MS, ice_shard: GROWS_BACK_MS };
+export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: GROWS_BACK_MS, branch: GROWS_BACK_MS, stone: GROWS_BACK_MS, glowcap: GROWS_BACK_MS, golden_acorn: GROWS_BACK_MS, reed: GROWS_BACK_MS, moon_moss: GROWS_BACK_MS, edelweiss: GROWS_BACK_MS, cloud_wool: GROWS_BACK_MS };
 
 /** What grew where it lies: the fruit of crops, acorns and reeds. */
 const PLANTS: ReadonlySet<ItemId> = new Set<ItemId>([...CROP_IDS.map(id => CROPS[id].fruit), 'golden_acorn', 'reed']);
 
 /** Low items that tall grass would hide. Seeds and reeds are taller, and look better standing in it. */
-const LOW: readonly string[] = ['moon_moss', 'branch', 'stone', 'glowcap', 'golden_acorn', 'rose_truffle'] satisfies ItemId[];
+const LOW: readonly string[] = ['moon_moss', 'branch', 'stone', 'glowcap', 'golden_acorn'] satisfies ItemId[];
 
+/** What lies where others lay that left the game: golden acorns among the mushrooms of the Hollow, for the crow there, and tufts of cloud wool in the snow. Worlds are saved with these names, as notes and in area-mix.ts. */
+const INSTEAD = { rose_truffle: 'golden_acorn', ice_shard: 'cloud_wool' } as const satisfies Record<string, ItemId>;
+export type Lying = ItemId | keyof typeof INSTEAD;
+const itemOf = (lying: string) => (Object.hasOwn(INSTEAD, lying) ? INSTEAD[lying as keyof typeof INSTEAD] : lying) as ItemId;
+/** Golden acorns lie in the forest and in the Hollow, and each has its own round. */
+const isLying = (thing: Thing, lying: string, land: Land) => thing.state.item === itemOf(lying) && (thing.state.item !== 'golden_acorn' || (lying === 'rose_truffle') === inHollow(land, thing) > 0);
 /** Where each item lies in a new world. An older world gets the items that it never had. */
-const LYING: { [I in ItemId]?: (adventure: Adventure) => Spot[] } = {
+const LYING: { [I in Lying]?: (adventure: Adventure) => Spot[] } = {
   gem_seed: seedSpots, branch: a => branchSpots(a.land, keepOut(a)), stone: a => stoneSpots(a.land, keepOut(a)),
   golden_acorn: a => acornSpots(a.land, [...keepOut(a), ...a.thingsOf('ruin').map(({ x, z }) => ({ x, z, radius: 6 })), ...a.thingsOf('pickup').map(({ x, z }) => ({ x, z, radius: 0.4 }))], hides), rose_truffle: a => truffleSpots(a.land, hides),
   glowcap: ({ land }) => {
@@ -83,7 +91,7 @@ export function hidden({ map, felled }: Pick<Land, 'map' | 'felled'>, x: number,
 
 const SEEDS = 10, SEED_GAP = 1.6;
 /** A garden, with some room around it. */
-const aroundGarden = (g: Garden) => ({ x: g.x, z: g.z, radius: reachOf(g) + 0.7 });
+const aroundGarden = (g: Garden) => ({ x: g.x, z: g.z, radius: Math.max(reachOf(g) + 0.7, g.cave ? CAVE_ROOM : 0) });
 export const gardensOn = (land: Land) => gardensLaid(land).map(aroundGarden);
 /** Also out of the brambles, and off the path between them. */
 export const keepOut = ({ land }: Pick<Adventure, 'land'>) => [...gardensOn(land), ...bramblesOn(land).map(b => ({ x: b.x, z: b.z, radius: 0.6 })), ...['first', 'pen'].flatMap(gate => trailFrom(land.map, gate)).map(({ x, z }) => ({ x, z, radius: 1.5 }))];
@@ -126,49 +134,63 @@ function nearFirstGarden(adventure: Adventure, most: number): Spot[] {
 /** The amounts in area-mix.ts are new to this world: what lies out in the open goes, and everything is laid once more. What is behind the hedge at the start stays, and so do the reeds that the first trail put beside its first imps (guide.ts), because it does that only once. */
 function layAgain(adventure: Adventure, items: readonly string[]) {
   const [x, z] = adventure.land.map.places!.firstImps, ofTrail = (t: Thing) => t.state.item === 'reed' && Boolean(adventure.recall('guide:stop')) && Math.hypot(t.x - x, t.z - z) < 8;
-  for (const thing of adventure.thingsOf('pickup')) if (items.includes(String(thing.state.item)) && isOut(adventure.land, thing) && !ofTrail(thing)) adventure.remove(thing);
+  for (const thing of adventure.thingsOf('pickup')) if (items.some(item => isLying(thing, item, adventure.land)) && isOut(adventure.land, thing) && !ofTrail(thing)) adventure.remove(thing);
   for (const thing of [...adventure.things.values()]) if (wildCrop(thing)) adventure.remove(thing);
   for (const item of items) adventure.remember(`gathering:${item}`, false);
-  for (const crop of Object.values(WILD_CROPS)) adventure.remember(`farming:wild:${crop}`, false);
+  for (const kind of WILD_KINDS) adventure.remember(noteOf(kind), false);
+  adventure.remember('gathering:ponds', false);
   adventure.remember('gathering:spread', SPREAD);
 }
 
 /** Worlds where something waits for the end of the longer first trail. */
 const waiting = new WeakSet<Adventure>();
+/** What is still being laid while people play, one item in each step. All of it at once would stop the world for everyone. */
+const laying = new WeakMap<Adventure, Generator<void, void>>();
+/** Lays everything that a world still lacks. It rests after each item. */
+function* lay(adventure: Adventure): Generator<void, void> {
+  // Glowcaps grow only in the Hollow. Some used to grow around the first puzzles, and saved worlds still have those.
+  for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'glowcap' && inHollow(adventure.land, thing) === 0) adventure.remove(thing);
+  // Amber only comes out of rocks, see mining.ts. It lay under oaks once, and saved worlds still have that.
+  for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'amber') adventure.remove(thing);
+  for (const thing of adventure.thingsOf('pickup')) if (Object.hasOwn(INSTEAD, String(thing.state.item))) adventure.change(thing, { item: itemOf(String(thing.state.item)) });
+  const left = adventure.land.map.places ? [] : seedsLeftBehind(adventure);
+  if (left.length) { left.forEach(seed => adventure.remove(seed)); adventure.remember('gathering:gem_seed', false); }
+  const { places } = adventure.land.map, lying: typeof LYING = { ...LYING, ...(adventure.gear && GEAR_LYING) };
+  if (places && adventure.recall('gathering:spread') !== SPREAD) layAgain(adventure, Object.keys(lying));
+  if (places) for (const [item, spots] of Object.entries(WIDE_LYING)) lying[item as Lying] = a => spots(a.land, closedWithGear(a), hides);
+  // Gem seeds come later on the longer first trail.
+  if (isIntro(adventure)) { waiting.add(adventure); delete lying.gem_seed; for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'gem_seed') adventure.remove(thing); adventure.remember('gathering:gem_seed', false); }
+  const kept = places ? adventure.thingsOf('pickup') : [];
+  for (const [item, spots] of Object.entries(lying)) {
+    const key = `gathering:${item}`;
+    const had = adventure.recall(key);
+    if (had && item !== 'rose_truffle') continue;
+    // Some of those in the Hollow came later, and one used to lie out of sight. So a world that has its first ones gets those that are missing.
+    const there = had ? adventure.thingsOf('pickup').filter(t => isLying(t, item, adventure.land)) : [];
+    // Finding their places takes longer than all else when a world wakes. So the note says how many belong here, and a world that has them all doesn't look.
+    if (typeof had === 'number' && there.length >= had && !there.some(t => behindVine(adventure.land, t, hides))) continue;
+    for (const t of [...there]) if (behindVine(adventure.land, t, hides)) { adventure.remove(t); there.splice(there.indexOf(t), 1); }
+    // Behind the hedge at the start, a saved world only gets as many as it lacks.
+    const beside = (at: { x: number; z: number }) => !isOut(adventure.land, at), lies = kept.filter(t => isLying(t, item, adventure.land) && beside(t));
+    const all = adventure.gear ? spots(adventure).filter(s => !adventure.thingsOf('cairns').some(c => Math.hypot(c.x - s.x, c.z - s.z) < CAIRNS_REACH)) : spots(adventure);
+    let inside = all.filter(beside).length - lies.length;
+    const found = all.filter(s => there.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 4) && (!lies.length || !beside(s) || (lies.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 2) && inside-- > 0))).slice(0, Math.max(0, all.length - there.length));
+    if (item === 'rose_truffle' && found.length + there.length > 0) adventure.remember(key, all.length);
+    if (!found.length) { yield; continue; }
+    for (const { x, z } of found) { if (LOW.includes(itemOf(item))) adventure.clearGround(x, z); adventure.add('pickup', x, z, { item: itemOf(item) }); }
+    if (item !== 'rose_truffle') adventure.remember(key, true);
+    yield;
+  }
+  if (!adventure.recall('gathering:ponds')) { layAtPonds(adventure, closedWithGear(adventure), (x, z) => hidden(adventure.land, x, z)); adventure.remember('gathering:ponds', true); }
+}
 export const gathering: Feature = {
-  open(adventure) {
-    // Glowcaps grow only in the Hollow. Some used to grow around the first puzzles, and saved worlds still have those.
-    for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'glowcap' && inHollow(adventure.land, thing) === 0) adventure.remove(thing);
-    // Amber only comes out of rocks, see mining.ts. It lay under oaks once, and saved worlds still have that.
-    for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'amber') adventure.remove(thing);
-    const left = adventure.land.map.places ? [] : seedsLeftBehind(adventure);
-    if (left.length) { left.forEach(seed => adventure.remove(seed)); adventure.remember('gathering:gem_seed', false); }
-    const { places } = adventure.land.map, lying: typeof LYING = { ...LYING, ...(adventure.gear && GEAR_LYING) };
-    if (places && adventure.recall('gathering:spread') !== SPREAD) layAgain(adventure, Object.keys(lying));
-    if (places) for (const [item, spots] of Object.entries(WIDE_LYING)) lying[item as ItemId] = a => spots(a.land, closedWithGear(a), hides);
-    // Gem seeds come later on the longer first trail.
-    if (isIntro(adventure)) { waiting.add(adventure); delete lying.gem_seed; for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'gem_seed') adventure.remove(thing); adventure.remember('gathering:gem_seed', false); }
-    const kept = places ? adventure.thingsOf('pickup') : [];
-    for (const [item, spots] of Object.entries(lying)) {
-      const key = `gathering:${item}`;
-      if (adventure.recall(key) && item !== 'rose_truffle') continue;
-      // Some truffles came later, and one used to lie out of sight. So a world that has its first ones gets those that are missing.
-      const there = adventure.recall(key) ? adventure.thingsOf('pickup').filter(t => t.state.item === item) : [];
-      for (const t of [...there]) if (behindVine(adventure.land, t, hides)) { adventure.remove(t); there.splice(there.indexOf(t), 1); }
-      // Behind the hedge at the start, a saved world only gets as many as it lacks.
-      const beside = (at: { x: number; z: number }) => !isOut(adventure.land, at), lies = kept.filter(t => t.state.item === item && beside(t));
-      const all = adventure.gear ? spots(adventure).filter(s => !adventure.thingsOf('cairns').some(c => Math.hypot(c.x - s.x, c.z - s.z) < CAIRNS_REACH)) : spots(adventure);
-      let inside = all.filter(beside).length - lies.length;
-      const found = all.filter(s => there.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 4) && (!lies.length || !beside(s) || (lies.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 2) && inside-- > 0))).slice(0, Math.max(0, all.length - there.length));
-      if (!found.length) continue;
-      for (const { x, z } of found) { if (LOW.includes(item)) adventure.clearGround(x, z); adventure.add('pickup', x, z, { item }); }
-      adventure.remember(key, true);
-    }
-  },
+  open(adventure) { laying.delete(adventure); for (const work = lay(adventure); !work.next().done;); },
   step(adventure) {
-    if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); gathering.open!(adventure); }
+    if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); laying.set(adventure, lay(adventure)); }
+    if (laying.get(adventure)?.next().done) laying.delete(adventure);
     for (const thing of adventure.things.values())
-      if (thing.kind === 'pickup' && thing.state.gone && adventure.now >= Number(thing.state.until)) adventure.change(thing, { gone: false, until: 0 });
+      if (thing.kind === 'pickup' && thing.state.gone && adventure.now >= Number(thing.state.until) && mayReturn(adventure, thing)) adventure.change(thing, { gone: false, until: 0 });
+    layForGroup(adventure, () => closedWithGear(adventure), (x, z) => hidden(adventure.land, x, z));
   },
   use: {
     pickup(adventure, player, thing) {
@@ -180,7 +202,7 @@ export const gathering: Feature = {
       justFound(adventure, player, item);
       sporeFrom(adventure, player, item);
       if (item === 'chest_key') keyTaken(adventure, player);
-      const wait = BACK_AFTER_MS[item];
+      const wait = thing.state.pond ? POND_BACK_MS : BACK_AFTER_MS[item];
       if (wait) adventure.change(thing, { gone: true, until: adventure.now + wait }); else adventure.remove(thing);
     },
   },

@@ -16,7 +16,7 @@ import { REMADE } from './kinds/remade';
 import { easeOut, roam, roomAt, wayRound } from './kinds/roomy';
 import { reachOf } from './puzzle-board';
 import { reactsOf } from './reacts';
-import { tierOf } from './kinds/ranks';
+import { isFrom } from './kinds/ranks';
 import { ALL_GARDENS } from './puzzle-places';
 import { wayAround } from './way';
 import { far } from '../numbers';
@@ -29,7 +29,7 @@ export { IMP } from './kinds/imp';
 export const IMP_STATES = ['sprout', 'idle', 'chase', 'wind', 'pounce', 'tired', 'hurt', 'dead', 'lurk', 'peek', 'rush', 'slash', 'gather', 'bounce', 'tumble', 'swell', 'scoot', 'stunned', 'crouch', 'spring', 'snarl', 'snap', 'peel', 'brace', 'toot', 'blow', 'plug', 'topple', 'emerge', 'slap', 'dive', 'dizzy'] as const;
 export type ImpState = (typeof IMP_STATES)[number];
 
-/** Whom button squash hides people from, and how near they notice them anyway, in tiles. */
+/** Whom Tiptoe Fritters hide people from, and how near they notice them anyway, in tiles. */
 export const SMALL: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'totter', 'whirl', 'bellstilt', 'netter']), BUMPS = 0.9;
 
 /** What a feature can tell an imp to do. */
@@ -52,7 +52,7 @@ export interface ImpOrders {
 export interface Imp {
   readonly id: number;
   readonly kind: ImpKind;
-  /** Its tier and traits as one number, see kinds/ranks.ts. 0: a plain one. */
+  /** Its step on the ladder, see kinds/ranks.ts. 0: a plain one. */
   readonly rank: number;
   x: number; z: number; facing: number;
   vx: number; vz: number;
@@ -88,9 +88,8 @@ export interface Imp {
   provoked: number;
   /** Wind on it slows it down to this part of its speed, see stacks.ts. */
   slowed?: number;
-  /** Until when it moves slowly because it hit someone with a minty dish, and whom it can't see in their smoke, see spices.ts. */
+  /** Until when it moves slowly because it hit someone with a minty dish, see spices.ts. */
   numb?: number;
-  lost?: { id: number; until: number };
   /** It does nothing of its own, for looking at blows (situation.ts). */
   rests?: boolean;
   /** How long it is stunned, and when it can be stunned again. */
@@ -180,10 +179,10 @@ export class Imps {
 
   /** Nobody goes after people in a safe home, except for those who were sent there, as in a raid. */
   private canFight(imp: Imp, p: Player) { return this.mayGoFor(imp, p) && !this.unseen(imp, p); }
-  private mayGoFor(imp: Imp, p: Player) { return !(imp.lost?.id === p.id && this.adventure.now < imp.lost.until) && this.mayFight(p, imp) && !this.atGarden(p) && (imp.orders !== null || !isHome(this.homes, p)); }
+  private mayGoFor(imp: Imp, p: Player) { return this.mayFight(p, imp) && !this.atGarden(p) && (imp.orders !== null || !isHome(this.homes, p)); }
   /** Whether what they ate hides them from it: until they attack it, bump into it, or a friend of its own calls it. */
   unseen(imp: Imp, p: Player): boolean {
-    return !!fedOf(p).hides && SMALL.has(imp.kind) && tierOf(imp.rank) !== 'elite' && imp.target !== p.id && !imp.hitBy.has(this.adventure.key(p)) && far(imp, p) > TOUCH;
+    return !!fedOf(p).hides && SMALL.has(imp.kind) && !isFrom('elite', imp.rank) && imp.target !== p.id && !imp.hitBy.has(this.adventure.key(p)) && far(imp, p) > TOUCH;
   }
   /** How far from its home it follows people, how soon it notices them, and how far away it loses them. All of it is more at night. */
   private ranges(imp: Imp): { roam: number; sight: number; lose: number } {
@@ -337,7 +336,7 @@ export class Imps {
   private resent(imp: Imp) {
     const grudges = grudgesOf(this.adventure), taunted = grudges.tauntOn(imp.id) !== undefined;
     // The smell of a sausage counts for more than a grudge, but not for more than a taunt.
-    const smells = !taunted && imp.target !== null && SMALL.has(imp.kind) && tierOf(imp.rank) !== 'elite' && tierOf(imp.rank) !== 'champion' ? lureOf(imp, this.adventure.players.values(), p => this.mayGoFor(imp, p) && this.keeps(imp, p)) : undefined;
+    const smells = !taunted && imp.target !== null && SMALL.has(imp.kind) && !isFrom('elite', imp.rank) ? lureOf(imp, this.adventure.players.values(), p => this.mayGoFor(imp, p) && this.keeps(imp, p)) : undefined;
     const who = smells ?? grudges.against(imp.id);
     if (!who || imp.going || !this.mayGoFor(imp, who) || imp.state === 'dead' || !(taunted || (!imp.returning && this.keeps(imp, who)))) return;
     this.turnTo(imp, who.id);
@@ -489,7 +488,7 @@ export class Imps {
     const goal = imp.orders?.goal ?? null;
     // Where the world is wide, an imp also goes for whoever walks right into it.
     const { sight: sees, lose } = this.ranges(imp), sight = sees || ((imp.kind === 'imp' || imp.kind === 'netter') && this.adventure.land.map.places ? BUMPS : 0);
-    if (sight && imp.target === null && (imp.state === 'idle' || imp.state === 'chase')) {
+    if (sight && !imp.rests && imp.target === null && (imp.state === 'idle' || imp.state === 'chase')) {
       imp.target = this.prey(imp, sight)?.id ?? null;
       if (imp.target !== null && imp.state === 'idle') this.set(imp, 'chase');
     }

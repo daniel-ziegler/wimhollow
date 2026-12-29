@@ -47,6 +47,9 @@
 #cookbook .right { display: flex; flex-direction: column; align-items: center; gap: .55rem; text-align: center; box-shadow: inset 1.4rem 0 1.2rem -1.2rem rgb(143 106 69 / .5); }
 #cookbook h2 { font: 600 1.8rem/1 Fredoka, sans-serif; }
 #cookbook .found { margin: .3rem 0 .9rem; color: #7a5130; }
+#cookbook .ladle { display: flex; align-items: center; gap: .4rem; margin-top: .25rem; font-size: .9rem; }
+#cookbook .ladle svg { flex: none; width: 1.7rem; height: 1.7rem; }
+#cookbook .ladle:not(.won) svg { filter: grayscale(1); opacity: .5; }
 #cookbook .dishes { display: grid; grid-template-columns: repeat(4, 1fr); gap: .55rem; }
 #cookbook .dish { position: relative; aspect-ratio: 1; padding: .35rem; border: 3px solid #cbb286; border-radius: 1rem; background: #f3e4bd; }
 #cookbook .dish.made { background: #fffaf0; border-color: var(--tan1); }
@@ -136,8 +139,9 @@
 @media (prefers-reduced-motion: no-preference) { .dish-shine { animation: dish-shines 2.4s ease-in-out infinite; } @keyframes dish-shines { 50% { opacity: .55; } } }
 
 /* ---- the Cooking page in the bag ---- */
-#bag .dishes .unknown > img { filter: brightness(0); opacity: .3; }
-#bag .dishes .makes.unknown header img { filter: brightness(0); opacity: .2; }
+/* Also for recipes that nobody has learned yet (ui/unlearned.ts). */
+#bag .recipes .unknown > img { filter: brightness(0); opacity: .3; }
+#bag .recipes .makes.unknown header img { filter: brightness(0); opacity: .2; }
 #bag .dishes .tip-text p { margin: .15rem 0 0; }
 
 /* What Ondalo asks for, while no dish is chosen, and beside a dish that it wants. */
@@ -176,6 +180,7 @@
 @media (max-width: 600px) { #hud #bag .your-levels { gap: .3rem .7rem; } #hud #bag .your-levels .skill { gap: .35rem; } #hud #bag .your-levels .skill i { width: 1.8rem; } }
 #hud #bag .your-levels [data-page] { cursor: pointer; }
 :is(#cooked, #chopped) .kept { font-weight: 900; }
+:is(#cooked, #chopped) .xp { font-weight: 800; }
 :is(#cooked, #chopped) .rose { padding: .3rem .8rem; border: 2px solid var(--ink); border-radius: .8rem; background: #a5a4f2; text-align: center; font-size: .95rem; }
 @media (max-height: 520px) { #cook .cook-level { display: none; } }
 

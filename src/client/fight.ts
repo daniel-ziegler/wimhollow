@@ -21,11 +21,14 @@ import { bladeWay, DRAWN, passes, SPIN, turnsOf } from '../rules/features/twirl'
 import { roam } from '../rules/features/kinds/roomy';
 import { snapsTo } from '../rules/features/healing';
 import { elementsOf } from './elements';
+import { Behind } from './behind';
 import { dashOf } from './dash';
 import type { Game } from './game';
 
 /** How far behind the news imps are shown, in milliseconds. Hides uneven arrival. */
 const BEHIND = 130;
+/** At most this much longer on an uneven connection. Less than for people, because an attack that shows later leaves less time to get away. */
+const MOST_BEHIND = 120;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
 const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
@@ -74,7 +77,7 @@ const TRUST = 700;
 
 interface Sample { at: number; x: number; z: number; facing: number; state: ImpState; since: number; hp: number; mad: boolean; form: number; /** Whom it is after, or 0. */ after: number }
 export interface SeenImp extends Omit<Sample, 'at'> {
-  id: number; kind: ImpKind; /** Its tier and traits, see rules/features/kinds/ranks.ts. */ rank: number; samples: Sample[];
+  id: number; kind: ImpKind; /** Its step on the ladder, see rules/features/kinds/ranks.ts. */ rank: number; samples: Sample[];
   /** Milliseconds since it entered its state, as shown. */
   t: number;
   speed: number;
@@ -216,6 +219,7 @@ export class Fight {
   private now = 0;
   /** How much longer the end of a fight goes slowly, and how far the enemies are behind because of it, in milliseconds. */
   private slowed = 0; private lag = 0;
+  private readonly behind = new Behind(MOST_BEHIND);
 
   constructor(private readonly game: Game) {}
 
@@ -386,6 +390,7 @@ export class Fight {
     this.offset ??= guess;
     // Follow late news slowly and early news quickly.
     this.offset += (guess - this.offset) * (guess > this.offset ? 0.3 : 0.02);
+    this.behind.late(this.offset - guess);
     const here = new Set<number>();
     for (const [id = 0, x = 0, z = 0, facing = 0, state = 0, age = 0, hp = 0, mad = 0, kind = 0, form = 0, after = 0, rank = 0] of list) {
       here.add(id);
@@ -407,7 +412,7 @@ export class Fight {
 
   /** Call once per drawn frame, before drawing. */
   frame(now: number, elapsedMs: number) {
-    this.now = now;
+    this.now = now; this.behind.frame(elapsedMs);
     if (this.stop) {
       const held = Math.min(elapsedMs, this.stop.left), mine = this.swings.get(this.game.you);
       const lost = held * (mine ? GOES_ON[mine.weapon]?.[mine.move] ?? 1 : 1);
@@ -421,7 +426,7 @@ export class Fight {
       this.lag += lost;
       this.slowed = this.hunted(this.game.you, this.game.position.x, this.game.position.z) ? 0 : this.slowed - elapsedMs;
     } else this.lag = Math.max(0, this.lag - elapsedMs * 0.6);
-    const at = this.serverNow - BEHIND - this.lag;
+    const at = this.serverNow - BEHIND - this.behind.extra - this.lag;
     for (const imp of this.imps.values()) this.show(imp, at, elapsedMs);
     const { you, position: { x, z } } = this.game;
     if (this.chased(you) || (!this.boss?.resting && this.bossWithin(x, z))) this.foughtAt = now;
@@ -909,7 +914,7 @@ export class Fight {
     // A spear stays as far away as its tip hits. Whoever is only just out of reach is still hit.
     const far = Math.max(0, Math.min(Math.max(much, Math.min(much && much + STRETCH, foe ? edge - (own.moves[move]!.reach ?? own.reach) * 0.85 : 0)), edge - (own.tip ? own.reach * 0.8 : APART), this.slack(now) - 0.4));
     const by = this.sweep(now, this.swings.get(you)!, far, contact);
-    return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND - this.lag), ...(kept ? { on: true as const } : !goesOn && { first: true as const }), ...(leaps && { leaps: true as const }), ...(into && { flows: true as const }), ...(answers && { answers: true as const }), ...(by && { pull: by }), ...(staff && at && { at: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] as const }) };
+    return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND - this.behind.extra - this.lag), ...(kept ? { on: true as const } : !goesOn && { first: true as const }), ...(leaps && { leaps: true as const }), ...(into && { flows: true as const }), ...(answers && { answers: true as const }), ...(by && { pull: by }), ...(staff && at && { at: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] as const }) };
   }
 }
 

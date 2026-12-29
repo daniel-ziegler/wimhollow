@@ -36,6 +36,9 @@
 /* Its name stands below anyway. */
 #unlocked .many .no-picture { box-sizing: border-box; border: calc(4 * var(--c)) dashed #d3b77d; border-radius: 50%; font-size: 0; }
 #unlocked .many strong { margin: calc(5 * var(--c)) 0 0; font-size: calc(23 * var(--c)); line-height: 1.05; text-align: center; white-space: normal; }
+#unlocked .lots .in { grid-template-columns: repeat(3, 1fr); gap: calc(8 * var(--c)) calc(6 * var(--c)); }
+#unlocked .lots .in :is(img, .no-picture) { width: calc(68 * var(--c)); height: calc(68 * var(--c)); }
+#unlocked .lots strong { font-size: calc(18 * var(--c)); }
 
 /* ---- the sign on the bag ---- */
 .sign { position: absolute; z-index: 3; pointer-events: none; }

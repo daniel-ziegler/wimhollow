@@ -13,6 +13,7 @@ import { LANDS, type LandName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
 import type { Outfit } from './view/explorer';
 import type { ClientMessage, PlayerInfo, ServerMessage } from '../rules/protocol';
+import { Behind } from './behind';
 import { outfitFrom } from './wardrobe';
 import { round as tidy } from '../rules/numbers';
 
@@ -42,10 +43,16 @@ export interface Blade { yaw: number; elev: number; wrist: number; roll: number;
   /** For an axe or a pickaxe: how far up its handle the other hand holds it, in tiles from the first one, and how firmly, from 0 to 1. */
   second?: { at: number; firm: number };
   /** For a bow. straight: how far it points the way the person faces, wherever the arm goes, from 0 to 1. pull: how far the string is back, up to 1, and below 0 it swings through. fingers: how firmly the other hand holds the string, from 0 to 1. */
-  straight?: number; pull?: number; fingers?: number; /** Its elbow: how far it runs ahead of the hand on the way back, in tiles, how high it is, from 0 to 1, and how far it goes around behind the back. */ elbow?: readonly [ahead: number, high: number, behind?: number]; /** Where that hand is when it isn't on the string: tiles behind, above and beside the grip. */ hand?: readonly [number, number, number] }
+  straight?: number; pull?: number; /** How far the top of a bow is tipped forward by a shot, in radians. Otherwise it stands upright. */ kicks?: number; fingers?: number; /** Its elbow: how far it runs ahead of the hand on the way back, in tiles, how high it is, from 0 to 1, and how far it goes around behind the back. */ elbow?: readonly [ahead: number, high: number, behind?: number]; /** Where that hand is when it isn't on the string: tiles behind, above and beside the grip. */ hand?: readonly [number, number, number] }
 
 /** How far behind the newest news others are shown, in steps. Hides uneven arrival. */
 const BEHIND = 2.5;
+/** At most this much longer on an uneven connection, in milliseconds. */
+const MOST_BEHIND = 250;
+/** How softly people move then, at most, in milliseconds. */
+const SOFTEST = 110;
+/** Someone's own steps can come late too. After a break of up to this many steps they are shown walking on through it, and not standing and then rushing. */
+const WALKS_ON = 9;
 /** Someone who stands still tells the others that they turned at most this often, in milliseconds, and only if they turned this far. */
 const TELL_TURN = { every: 250, from: 0.12 };
 
@@ -92,6 +99,7 @@ export class Game {
   private told: { face: number | null; at: number } = { face: null, at: 0 };
   private clock: number | null = null; // server tick minus local time in steps
   corrections = 0;
+  private readonly behind = new Behind(MOST_BEHIND);
 
   private map: WorldMap;
 
@@ -119,7 +127,7 @@ export class Game {
         for (const recipe of m.adventure?.recipes ?? []) this.recipes.add(recipe);
         this.people.clear();
         this.you = m.you;
-        this.clock = m.tick - now / STEP_MS;
+        this.clock = m.tick - now / STEP_MS; this.behind.clear();
         this.pending = []; this.outbox = []; this.seq = 0; this.spare = 0; this.slip = { x: 0, z: 0 }; this.told = { face: null, at: 0 }; this.pulls = [];
         for (const p of m.players) this.meet(p, m.tick);
         this.body = { ...this.me!.shown };
@@ -132,13 +140,18 @@ export class Game {
         this.clock ??= guess;
         // Follow late news slowly and early news quickly.
         this.clock += (guess - this.clock) * (guess > this.clock ? 0.3 : 0.02);
+        this.behind.late((this.clock - guess) * STEP_MS);
         for (const [id, x, z, facing] of m.moved) {
           if (id === this.you) { this.correct(x, z, m.ack ?? 0); continue; }
           const person = this.people.get(id);
           if (!person) continue;
           const last = person.samples.at(-1)!;
           // Nothing is sent about people who stand still, so mark when they set off.
-          if (m.tick - last.tick > 2) person.samples.push({ ...last, tick: m.tick - 1 });
+          const gap = m.tick - last.tick, before = person.samples.at(-2);
+          if (gap > 2) {
+            const walked = before !== undefined && last.tick - before.tick <= 2 && Math.hypot(last.x - before.x, last.z - before.z) > 0.05;
+            if (walked && gap <= WALKS_ON) this.behind.late((gap - 1) * STEP_MS); else person.samples.push({ ...last, tick: m.tick - 1 });
+          }
           person.aims ||= x === last.x && z === last.z && facing !== last.facing;
           person.samples.push({ x, z, facing, tick: m.tick });
           if (person.samples.length > 40) person.samples.shift();
@@ -227,8 +240,17 @@ export class Game {
       facing: turning(me, this.body.facing, TURNS.usual + TURNS.settling * this.settling, elapsedMs),
     };
     this.settling = Math.max(0, this.settling - elapsedMs / TURNS.lasts);
-    const at = this.tickNow(now) - BEHIND;
-    for (const person of this.people.values()) if (person !== me) show(person, at, elapsedMs);
+    this.behind.frame(elapsedMs);
+    const at = this.tickNow(now) - BEHIND - this.behind.extra / STEP_MS;
+    for (const person of this.people.values()) if (person !== me) { const { x, z } = person.shown; show(person, at, elapsedMs); this.soften(person, x, z, elapsedMs); }
+  }
+
+  /** On an uneven connection, steps that came late arrive together. Then people hurry a little for longer, in place of a jump. */
+  private soften({ shown }: Person, x: number, z: number, elapsedMs: number) {
+    const slow = Math.min(SOFTEST, this.behind.extra * 0.6), far = Math.hypot(shown.x - x, shown.z - z);
+    if (slow < 1 || far > 3) return; // or they were put somewhere else
+    const share = Math.exp(-elapsedMs / slow);
+    shown.x += (x - shown.x) * share; shown.z += (z - shown.z) * share;
   }
 
   /** You are in something that moves, such as a canoe: you are there, whatever steps you took. */

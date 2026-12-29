@@ -1,9 +1,10 @@
-// The one place for whatever pops up by itself: recipes from a friend's puzzle, things you were given, a new level, a page of the recipe book.
+// The one place for whatever pops up small by itself: recipes from a friend's puzzle, things you were given, a new level.
 // It is small, at the lower left above what just came into the bag, takes no click or key, and goes by itself.
-// Only what your own puzzle gave comes up big (gift.ts, recipe-card.ts), because Tobias asked to keep that for whoever solved it.
+// Whatever you unlock for the first time comes up big instead (gift.ts, recipe-card.ts), wherever it came from, because Becca asked for that. Only what a friend unlocked for you is small, because Tobias asked for that.
 // In a fight nothing comes up, and what shows then goes away. All of it waits until the fight has been over for a while.
 import { PLANTER_SEEDS } from '../../rules/crops';
 import { FITS, isTrinket } from '../../rules/planters';
+import type { DishId } from '../../rules/dishes';
 import type { ItemId } from '../../rules/items';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
@@ -21,7 +22,7 @@ export interface Moment {
   begins?(): void;
 }
 /** What to do with it, for things that go on the ground or open a boss. */
-export const WHAT_NOW: { readonly [I in ItemId]?: string } = { gem_seed: 'Plant it in a planter and watch it grow', workbench: 'Place it on the ground', storage_chest: 'Place it on the ground', canoe: 'Put it on the river', ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, 'Plant it in a planter'])), planter: 'Place it on the ground', garden_plot: 'Place it on the ground', planter_row: 'It runs away from you', long_planter: 'It runs away from you', shade_cover: 'Put it over a planter', rain_chain: 'Put it over a garden plot', heirloom_seed: 'Put it beside a plant to turn it golden', starlit_fruit: 'Very rare. Grand planters take some', grumble_honey: 'Cook it in a pan with two unicorn carrots', pilfered_sausage: 'Cook it in a pan with two acorn squash', scrambled_egg: 'Cook it in a pan with two button squash', cloud_cheese: 'Cook it in a pot with two heartbeets', ...Object.fromEntries(FITS.map(item => [item, isTrinket(item) ? 'Hang it on a planter with a frame' : 'Put it on a planter'])), cooking_fire: 'Place it on the ground', lantern: 'Place it on the ground', stone_wall: 'Take it in hand and build', golden_thimble: 'Wakes the Seamantis. You keep it', waking_coal: 'Wakes the Wartlock. You keep it', sky_bell: 'Wakes the Tollstorm. You keep it', needle: 'Open your bag to start your patchwork' };
+export const WHAT_NOW: { readonly [I in ItemId]?: string } = { gem_seed: 'Plant it in a planter and watch it grow', workbench: 'Place it on the ground', storage_chest: 'Place it on the ground', canoe: 'Put it on the river', ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, 'Plant it in a planter'])), planter: 'Place it on the ground', garden_plot: 'Place it on the ground', planter_row: 'It runs away from you', long_planter: 'It runs away from you', shade_cover: 'Put it over a planter', rain_chain: 'Put it over a garden plot', heirloom_seed: 'Put it beside a plant to turn it golden', starlit_fruit: 'Very rare. Grand planters take some', grumble_honey: 'Cook it, such as with two unicorn carrots', pilfered_sausage: 'Cook it, such as with two acorn squash', ...Object.fromEntries(FITS.map(item => [item, isTrinket(item) ? 'Hang it on a planter with a frame' : 'Put it on a planter'])), cooking_fire: 'Place it on the ground', lantern: 'Place it on the ground', stone_wall: 'Take it in hand and build', golden_thimble: 'Wakes the Seamantis. You keep it', waking_coal: 'Wakes the Wartlock. You keep it', sky_bell: 'Wakes the Tollstorm. You keep it', needle: 'Open your bag to start your patchwork' };
 /** Milliseconds: how long one stays, and more for each letter to read, how long it takes to go, and how long after the last angry enemy was near the next may come. */
 const STAYS = 2800, READS = 28, MOST = 7000, GOES = 300, CALMS = 3000;
 /** In tiles: an angry enemy this near means a fight, even if nobody has hit anybody yet. */
@@ -59,6 +60,8 @@ export const moments = {
   tell(moment: Moment) { waiting.push(moment); },
   /** Someone was given this to wear, and what it is good for. ui/features/bag.ts says it together with whatever came with it. */
   got: (_item: ItemId, _now: string): void => {},
+  /** A page of the recipe book was found, by whom if it was one person. ui/features/bag.ts shows it like a new recipe. */
+  page: (_dish: DishId, _by?: number): void => {},
   /** Whether one of your own still has to come or shows, so that Wim waits with talking. */
   get own() { return waiting.some(m => !m.quiet) || (now_ !== null && !now_.moment.quiet); },
   get empty() { return !waiting.length && !now_; },

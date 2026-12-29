@@ -6,6 +6,8 @@ import { tuned } from '../../tune';
 export const SNAP = tuned('ladybird', 'Patchwork: snapping', { pull: 0.8, clear: 1, over: 0.3 }, {
   pull: ['How far it is pulled, in squares', 0, 2], clear: ['How much better a spot must be, in things it helps', 0.5, 4], over: ['How close to the middle of a patch it swaps', 0, 0.5],
 });
+/** Whether what is in hand hangs freely at the pointer where it can't go. Otherwise it lies on the squares there too, as before. The test page has a switch for it. */
+export const FREE = { on: true };
 /** How much closer one of two equally good spots has to be. */
 const LEAD = 0.1;
 /** Another turn, or hanging on another of its squares, counts as this much further away. */

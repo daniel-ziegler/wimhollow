@@ -48,7 +48,7 @@ function bring(adventure: Adventure, player: Player, place: WishPlace) {
   // Written down before anything is given, so that nothing is paid twice.
   keep(adventure, player, { now: { ...asked.now, [place]: { id: next(adventure, place, done, id), from: (Math.floor(adventure.now / ROUND_MS) + 1) * ROUND_MS } }, done, many });
   if (isFood(hands.item)) lessSeasoned(adventure, player, hands.item);
-  const gift = many % GIFT_EVERY === 0, page = gift ? anyPage(adventure) : null, seed = gift && !page;
+  const gift = many % GIFT_EVERY === 0, page = gift ? anyPage(adventure, player) : null, seed = gift && !page;
   adventure.give(player, seed ? { ...got, heirloom_seed: 1 } : got);
   adventure.news('requests', { brought: { id, got, ...(page && { page }), ...(seed && { seed: true }) } } satisfies RequestsNews as unknown as Note, player);
 }

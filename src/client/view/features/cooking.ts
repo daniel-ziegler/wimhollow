@@ -11,6 +11,7 @@ import { ITEM_SHAPES } from '../items';
 import { some } from '../flames';
 import { Field } from '../../pack/field';
 import { kitchen, OVEN, PAN } from '../kitchen';
+import type { CookingNews } from '../../../rules/features/cooking';
 import { flips } from '../../flip';
 import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
@@ -68,12 +69,15 @@ const pot = () => join([
   ...[-1, 1].map(s => soft(put(new THREE.SphereGeometry(0.034, 10, 8), [s * 0.287, -0.53, 0]), TONES.iron)),
   soft(tube([[0, -0.05, -0.062], [0, -0.01, -0.068], [0, 0.042, -0.04], [0, 0.056, 0], [0, 0.042, 0.04], [0, -0.01, 0.066], [0, -0.07, 0.05], [0, -0.125, 0], [0, -0.185, -0.04], [0, -0.226, -0.012], [0, -0.222, 0.03], [0, -0.18, 0.052], [0, -0.15, 0.066]], () => 0.017, 40, 9), [0x4b4676, 0x8f89b6, 0xcbc6e6]),
 ]);
+const GOLD: Tones = [0xa8641f, 0xf0b23a, 0xffe79a];
 const spoon = () => join([stick([[0, -0.08, 0], [0, 0.2, 0], [0.01, 0.46, 0]], 0.021, TONES.wood), soft(put(new THREE.SphereGeometry(1, 10, 8), [0, -0.1, 0], [0, 0, 0], [0.055, 0.075, 0.03]), TONES.wood)]);
-const SOUPS: Record<Ingredient | 'water', Tones> = {
+/** In place of the spoon once the recipe book is full: a deep golden bowl, and a hook at the end of its handle. */
+const ladle = () => join([soft(tube([[0, -0.1, 0.05], [0, 0.05, 0.05], [0, 0.3, 0.02], [0.005, 0.5, 0], [0.01, 0.57, 0.03], [0.01, 0.56, 0.08], [0.01, 0.52, 0.09]], () => 0.02, 26, 8), GOLD), soft(put(new THREE.SphereGeometry(1, 16, 10), [0, -0.1, 0], [0, 0, 0], [0.105, 0.075, 0.105]), GOLD), soft(put(new THREE.SphereGeometry(0.028, 10, 8), [0.005, 0.44, 0.01]), GOLD)]);
+export const SOUPS: Record<Ingredient | 'water', Tones> = {
   water: [0x2f7f9c, 0x66bccb, 0xb6ecee], starberry: [0xa02a44, 0xec5560, 0xffa38e], dewberry: [0x44348a, 0x7b69cc, 0xb8abf2], cloudberry: [0xcf7430, 0xfbb04c, 0xffe19a],
   bellsquash: [0xb85a34, 0xf28d42, 0xffc27c], moonmorel: [0x6d74b8, 0xaebaf0, 0xe9efff], glowcap: [0x2f86a8, 0x62cfe0, 0xbdf7f0],
-  unicorn_carrot: [0xb8562c, 0xf58f45, 0xffcb8c], acorn_squash: [0x8a5a2c, 0xd99a45, 0xf6d08a], elderberry: [0x2c2458, 0x54479c, 0x9a90de], lantern_gourd: [0xb86a22, 0xf7ad3a, 0xffe08c], bilberry: [0x26407e, 0x4a78c8, 0x9cc4f4],
-  button_squash: [0xa98a3a, 0xeed773, 0xfff4b8], moon_truffle: [0x8a86ad, 0xd3d0ea, 0xf8f6ff], heartbeet: [0x7a1c4e, 0xc93a7c, 0xf490b4], buckwheat: [0x9a7440, 0xe2bd78, 0xfaeab8], edelweiss: [0x7f9a6a, 0xcfe0a8, 0xf6fbe0], starlit_fruit: [0xe08a2c, 0xffd45a, 0xfff6c4], grumble_honey: [0xc9702a, 0xf7a92e, 0xffdc7a], pilfered_sausage: [0x8f2f2c, 0xd9623f, 0xffa878], scrambled_egg: [0xd98a1e, 0xffd34a, 0xfff8d8], cloud_cheese: [0xb9a8d8, 0xfff1c4, 0xffffff],
+  unicorn_carrot: [0xb8562c, 0xf58f45, 0xffcb8c], acorn_squash: [0x8a5a2c, 0xd99a45, 0xf6d08a], elderberry: [0x2c2458, 0x54479c, 0x9a90de], bilberry: [0x26407e, 0x4a78c8, 0x9cc4f4],
+  heartbeet: [0x7a1c4e, 0xc93a7c, 0xf490b4], buckwheat: [0x9a7440, 0xe2bd78, 0xfaeab8], edelweiss: [0x7f9a6a, 0xcfe0a8, 0xf6fbe0], starlit_fruit: [0xe08a2c, 0xffd45a, 0xfff6c4], grumble_honey: [0xc9702a, 0xf7a92e, 0xffdc7a], pilfered_sausage: [0x8f2f2c, 0xd9623f, 0xffa878],
 };
 const disc = (tones: Tones) => bare(soft(new THREE.CylinderGeometry(1, 1, 0.02, 28), tones)), puff = (tones: Tones) => soft(new THREE.IcosahedronGeometry(1, 2), tones);
 const starShape = () => { const s = new THREE.Shape(Array.from({ length: 28 }, (_, i) => { const a = i / 28 * TAU, r = i % 2 ? 0.72 : 1; return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r); })); return bare(part(new THREE.ShapeGeometry(s), 0xffe9a0)); };
@@ -102,7 +106,7 @@ function live(game: Game): Scene {
   let kit: ReturnType<typeof build> | null = null;
   // Only once somebody sees a fire.
   const build = () => ({
-    pot: make(pot()), spoon: make(spoon()),
+    pot: make(pot()), spoon: make(spoon()), ladle: make(ladle()),
     soup: Object.fromEntries(Object.entries(SOUPS).map(([id, tones]) => [id, make(disc(tones))])) as Record<Ingredient | 'water', Batch>,
     bubble: Object.fromEntries(Object.entries(SOUPS).map(([id, tones]) => [id, make(puff(tones))])) as Record<Ingredient | 'water', Batch>,
     steam: make(bare(puff([0xd9d3e4, 0xfffaf2, 0xffffff]))), soot: make(puff([0x4b4268, 0x8a7fa8, 0xb9aed0])), halo: make(starShape(), true), spark: make(bare(part(new THREE.OctahedronGeometry(1), golds[2])), true),
@@ -112,6 +116,7 @@ function live(game: Game): Scene {
     if (!mine) { const { solid, glow } = ITEM_SHAPES[id](); items.set(id, mine = [...(solid ? [make(solid)] : []), ...(glow ? [make(glow, true)] : [])]); }
     return mine;
   };
+  let hasLadle = false;
   const cooking = new Map<number, Cooks>();
   /** Notices when something starts to cook, and keeps it until the end of the show. */
   function cooks(fire: Thing, now: number): Cooks | null {
@@ -166,7 +171,9 @@ function live(game: Game): Scene {
     const colors: (Ingredient | 'water')[] = landed.length && !(isOut && out > 0.25) ? landed : ['water'], [first] = colors;
     add(k.soup[first!], inPot(at(0, SOUP, 0, [0.243, 1, 0.243])));
     if (landed.length && colors[0] !== 'water') colors.forEach((c, i) => { const a = s * (1.2 + hot * 3) + i / colors.length * TAU; add(k.soup[c], inPot(at(Math.sin(a) * 0.105, SOUP + 0.006 + i * 0.004, Math.cos(a) * 0.105, [0.115, 1, 0.115]))); });
-    add(k.spoon, inPot(spoonAt(s, hot)));
+    add(hasLadle ? k.ladle : k.spoon, inPot(spoonAt(s, hot)));
+    // Gold glints now and then.
+    if (hasLadle) { const t = (s / 2.6 + fire.id * 0.37) % 1 / 0.3; if (t < 1) add(k.spark, at(x + 0.24 + AWAY.x * 0.2, y + BAR + SOUP + 0.4 + AWAY.y * 0.2, z + 0.2 + AWAY.z * 0.2, 0.06 * Math.sin(Math.PI * t), [0, 0.73 + t, 0])); }
     // Bubbles come up, grow and pop. A few all the time, and many while it cooks.
     for (let i = 0; i < 4 + Math.round(hot * 9); i++) {
       const beat = s * (hot ? 1.7 : 0.55) + i * 0.377, t = beat % 1, a = i * 2.4 + Math.floor(beat) * 1.3, r = 0.19 * Math.sqrt((i * 0.37 + Math.floor(beat) * 0.21) % 1), big = (hot ? 0.055 : 0.028) * Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.62) * (t > 0.9 ? (1 - t) * 10 : 1) * (0.7 + 0.5 * ((i * 3) % 4) / 3);
@@ -234,6 +241,7 @@ function live(game: Game): Scene {
   return {
     group, grounded: true,
     welcome() { cooking.clear(); grew.clear(); },
+    news(news) { const now = news as CookingNews; if ('ladle' in now) hasLadle = now.ladle; },
     frame(now, elapsed, near) {
       const fires = [...game.land.things.values()].filter(t => t.kind === 'cooking_fire' && (!near || near(t.x, t.z, 2.5)));
       if (!fires.length && !drawn) return;
