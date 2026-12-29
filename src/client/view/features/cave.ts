@@ -2,13 +2,15 @@
 import * as THREE from 'three';
 import { Batch, custom, inkFill, inkLine, inkGlow, line, marks, SOLID } from '../ink';
 import { join } from '../shapes';
-import { AT, caveOf, FRONT, INSIDE, isInside } from '../../../rules/cave';
+import { caveOf, FRONT, INSIDE, isInside } from '../../../rules/cave';
+import type { Garden } from '../../../rules/features/puzzle-board';
+import { gardensOf } from '../../../rules/features/puzzle-places';
 import { clamp } from '../../../rules/numbers';
 import type { Game } from '../../game';
 import { CRYSTAL, doorSlab, inside, outside } from './cave-shapes';
 import { clods, flying } from './ancient';
 import { LAMPLIGHT, type Lamp } from '../sky';
-import type { FeatureView, Scene } from './scene';
+import type { FeatureView, Near, Scene } from './scene';
 
 /** Screen height of a tile of depth and of a tile of height. */
 const SIN = 0.6428, COS = 0.766;
@@ -40,7 +42,7 @@ void main() { vec2 p = vec2(vAt.x, vAt.y - (${INSIDE.z.toFixed(2)})); float w = 
   return mesh;
 }
 
-function live(game: Game): Scene {
+function one(game: Game, at: Garden) {
   const group = new THREE.Group(), out = new THREE.Group(), within = new THREE.Group(), show = { value: 0 };
   const lamps: Lamp[] = [];
   const slab = new THREE.Group(), nudge = { x: 0, z: 0 };
@@ -56,19 +58,19 @@ function live(game: Game): Scene {
     const door = doorSlab(); slab.add(one(door.solid), ...plain(door.glow, [inkGlow()])); out.add(slab);
     const i = inside(); within.add(...plain(i.ground, [inkFill(), inkLine()]), one(i.solid), ...plain(i.glow, [inkGlow()]), darkness(show));
     group.add(out, within, ...earth.map(e => e.group));
-    group.position.set(AT.x, 0, AT.z); group.rotation.y = FRONT;
+    group.position.set(at.x, 0, at.z); group.rotation.y = FRONT;
   };
   return {
-    group, grounded: true, lamps, nudge,
+    group, lamps, nudge,
     welcome() { shut = none = false; opened = comes = null; },
-    frame(now, elapsed, near) {
-      const there = caveOf(game.land.ofKind('spirit_cave')), open = there?.state.open === true, shows = there !== null && (near?.(AT.x, AT.z, 6) ?? true);
+    frame(now: number, elapsed: number, near?: Near) {
+      const there = caveOf(game.land.ofKind('spirit_cave'), at.id), open = there?.state.open === true, shows = there !== null && (near?.(at.x, at.z, 6) ?? true);
       lamps.length = 0; nudge.x = nudge.z = 0; group.visible = shows;
       if (there && !open) { shut = true; opened = null; } else if (shut) { shut = false; opened = now; }
       if (!there) { none = true; comes = null; } else if (none) { none = false; comes = now; }
       if (!shows) { show.value = 0; return; }
       if (!made) make();
-      const isIn = game.me ? isInside(game.me.shown) : false, t = !open ? 0 : opened === null ? 1 : clamp((now - opened - WAITS) / TAKES);
+      const isIn = game.me ? isInside(at, game.me.shown) : false, t = !open ? 0 : opened === null ? 1 : clamp((now - opened - WAITS) / TAKES);
       out.visible = !isIn; within.visible = isIn;
       show.value = isIn ? Math.min(1, show.value + elapsed / DARKENS) : 0;
       slab.visible = t < 1;
@@ -80,8 +82,20 @@ function live(game: Game): Scene {
       earth.forEach((batch, k) => batch.place(comes === null ? [] : flying(70, k, ms, COMES, 0, -0.6, a => 1 / Math.hypot(Math.sin(a) / 3.3, Math.cos(a) / 2.8))));
       slab.position.set(Math.sin(now / 21) * shakes, -2.4 * t * t * (2 - t), 1.75);
       nudge.x = Math.sin(now / 21) * shakes; nudge.z = Math.sin(now / 17) * shakes;
-      if (isIn) lamps.push({ x: AT.x, y: CRYSTAL.y, z: AT.z, wide: 6, color: LAMPLIGHT.mint });
-      else if (t > 0) lamps.push({ x: AT.x + 2.2 * Math.sin(FRONT), y: 1, z: AT.z + 2.2 * Math.cos(FRONT), wide: 3 * t, color: LAMPLIGHT.mint });
+      if (isIn) lamps.push({ x: at.x, y: CRYSTAL.y, z: at.z, wide: 6, color: LAMPLIGHT.mint });
+      else if (t > 0) lamps.push({ x: at.x + 2.2 * Math.sin(FRONT), y: 1, z: at.z + 2.2 * Math.cos(FRONT), wide: 3 * t, color: LAMPLIGHT.mint });
+    },
+  };
+}
+function live(game: Game): Scene {
+  const caves = gardensOf(game.land.map, true).filter(g => g.cave).map(g => one(game, g)), group = new THREE.Group(), lamps: Lamp[] = [], nudge = { x: 0, z: 0 };
+  group.add(...caves.map(c => c.group));
+  return {
+    group, grounded: true, lamps, nudge,
+    welcome() { for (const c of caves) c.welcome(); },
+    frame(now, elapsed, near) {
+      lamps.length = 0; nudge.x = nudge.z = 0;
+      for (const c of caves) { c.frame(now, elapsed, near); lamps.push(...c.lamps); nudge.x += c.nudge.x; nudge.z += c.nudge.z; }
     },
   };
 }

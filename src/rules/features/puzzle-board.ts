@@ -2,7 +2,7 @@
 // You draw one fence from the start post to the chest, or to the striped post in the two small gardens that come first. It never touches itself, and it must keep every mouse from every seed.
 // A drawn fence is a list of corners, beginning at the start post.
 
-import { OPENED_BY } from '../cave';
+import type { Cave } from '../cave';
 import { CLEARING } from '../grove-land';
 
 type Point = readonly [x: number, y: number];
@@ -149,6 +149,8 @@ export interface Garden {
   chest: boolean;
   /** Open from the start, whatever else is solved. */
   alone?: true;
+  /** An old puzzle, which a sign brings out of the ground and which opens a cave. Only where the land has it, see gardensOf. */
+  cave?: Cave;
   /** The one garden of the first trail: its flag is there once Wim's lantern is lit. */
   lesson?: true;
 }
@@ -164,7 +166,7 @@ export const REPLACED: { readonly [id: string]: string } = { second: 'pen', thic
 export const reachOf = ({ wide, deep }: Garden) => Math.max(wide, deep) / 2;
 /** How near someone has to come before the view moves in, and to stay to keep it there. You see the last garden from far out until you are beside it. */
 /** Beside the old puzzle with a sign, the view is there from the sign on, so that you can read it. */
-export const nearEnough = (garden: Garden, here: boolean) => reachOf(garden) + (garden.id === OPENED_BY.board ? (here ? 3.6 : 3.2) : garden.chest ? (here ? 1.7 : 1.3) : here ? 2.2 : 1.6);
+export const nearEnough = (garden: Garden, here: boolean) => reachOf(garden) + (garden.cave ? (here ? 3.6 : 3.2) : garden.chest ? (here ? 1.7 : 1.3) : here ? 2.2 : 1.6);
 /** How near someone has to be to draw. The last garden shows as a whole from anywhere in its clearing, so its fence can be drawn from there too, before the view moves in. */
 export const drawsFrom = (garden: Garden) => (garden.chest ? CLEARING.reach - 0.3 : nearEnough(garden, true));
 // Right and down on the screen, along the ground, because the camera looks at the land turned by 42 degrees.

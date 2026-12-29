@@ -95,6 +95,7 @@ export const WIM_LINES = {
   'now.roles': now('to make a shield or a staff', 'A shield or a staff? I’d pick one. You have the hands.'),
   'now.stones': now('the stacked stones', 'Somebody stacked stones in the Mushroom Hollow. They never finished. Rude.'),
   'now.coal': now('to wake the Crusty One', 'That coal is still warm. The Crusty One will wake for it.'),
+  'now.old': now('the old puzzle that wakes once the Crusty One is beaten', 'Something old poked out of the grass down in the Hollow. It wasn’t me.'),
   'now.mountain': now('the puzzle on the mountain', 'There’s a puzzle up on the mountain. I peeked.'),
   'now.bell': now('to wake the Tollstorm', 'A thundercloud up on the mountain is listening for that bell.'),
   'now.veil': now('to get through the mist before the mountain, without the light', 'That mist won’t move by itself. Something bright might help.'),

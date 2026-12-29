@@ -1,7 +1,8 @@
 // The stages of the game, in the order people come to them, each with what someone would have by then. /?stages shows them in a menu at the side and starts any of them, for one person alone.
 // To add one, add an entry to STAGES. docs/guide/stages.md says how. Only a world that runs in one page (client/alone.ts) uses this, never a server.
 import type { Adventure } from '../adventure';
-import { OPENED_BY } from '../cave';
+import { CAVES, signOf } from '../cave';
+import { oldPuzzles, raiseCave } from './cave-doors';
 import { listItems, type ItemId, type Items, type RecipeId, type WearSlot } from '../items';
 import { INTRO_SPOTS } from '../intro-land';
 import type { Land } from '../land';
@@ -61,7 +62,7 @@ export interface Stage {
   readonly learns?: readonly RecipeId[];
   /** Fence gardens by their board, and cairns by their place (puzzle-places.ts). */
   /** A garden whose fence only lacks its last piece, only here. */
-  readonly nearly?: string;
+  readonly nearly?: string; /** It is still in the ground, with its sign there. */ readonly asleep?: true;
   readonly solves?: readonly string[]; readonly stacks?: readonly CairnPlace[];
   /** `just`: right after it, so it isn't back yet. */
   readonly beats?: Win; readonly just?: true;
@@ -94,7 +95,7 @@ export const STAGES: readonly Stage[] = [
 
   { id: 'shrine', part: 'The wide forest', name: 'First shrine', about: 'Level up, and make a shield or staff', step: 'done', at: a => below(a.thingsOf('shrine').sort((a, b) => far(a, CAMP) - far(b, CAMP))[0] ?? CAMP, 4), level: 1, xp: 330, sewn: { pockets: [], patches: [['ladybird', 3, 2, 0]] }, bag: { birch_wood: 6, branch: 14, stone: 10, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3 } },
   { id: 'farming', name: 'Farming and cooking', about: 'The goals from your first berry to a better kitchen', at: atCamp, bag: { birch_wood: 6, branch: 20, stone: 20, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3 } },
-  { id: 'cave', name: 'The cave of the old spirits', about: 'Finish the fence, then look behind the door', at: () => ({ x: 241.4, z: 194.6 }), nearly: OPENED_BY.board },
+  { id: 'cave', name: 'The cave of the old spirits', about: 'Finish the fence, then look behind the door', at: () => ({ x: 241.4, z: 194.6 }), nearly: 'even-2' },
   {
     id: 'hollow', name: 'The Mushroom Hollow', about: 'The stacked stones puzzle', at: a => below(cairnsIn(a.things.values())!, 7), level: 3, xp: 70,
     solves: ['even-1', 'mole-first'], learns: ['lightning_patch', 'wind_patch', 'willow_bow', 'sun_button', 'honey_drop'],
@@ -109,9 +110,11 @@ export const STAGES: readonly Stage[] = [
   },
   { id: 'after-wartlock', name: 'After the Wartlock', about: 'See it fall, then choose an outfit', at: a => below(boss(a), 4.5), beats: 'wartlock', falls: true, xp: 160, gets: { ember: 1, blue_pendant: 1 }, wears: { pendant: 'blue_pendant' } },
 
+  { id: 'old-puzzle', name: 'The old puzzle', about: 'Wake it at its sign, and see what comes up', at: a => { const old = CAVES.find(c => c.after === 'wartlock')!, sign = signOf(gardensOf(a.land.map, true).find(g => g.id === old.board)!); return { x: sign.x + 3, z: sign.z + 1.5 }; }, nearly: 'more-2', asleep: true, level: 5, xp: 60, sewn: { pockets: [[3, 3], [4, 3], [1, 2]], patches: [['ladybird', 3, 2, 0], ['fire_patch', 3, 3, 2], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]] } },
+
   {
     id: 'canoe', part: 'Down the river', name: 'The canoe', about: 'Put it on the river and ride to the beach', at: a => besideRiver(a.land.map), level: 5, xp: 90,
-    solves: ['hogs-small', 'hogs-mid'], learns: ['dragonfly', 'bramble_thorn', 'stag_beetle', 'quick_feather', 'lucky_penny'],
+    solves: ['hogs-small', 'hogs-mid', 'more-2'], learns: ['dragonfly', 'bramble_thorn', 'stag_beetle', 'quick_feather', 'lucky_penny'],
     gets: { canoe: 1, fireball_patch: 1, dragonfly: 1 }, gone: ['ember'],
     sewn: { pockets: [[3, 3], [4, 3], [1, 2], [1, 3]], patches: [['fireball_patch', 3, 2, 0], ['ladybird', 3, 3, 0], ['fire_patch', 1, 2, 0], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]] },
     bag: { birch_wood: 10, branch: 18, stone: 14, reed: 10, thistle_tuft: 8, glow_gem: 9, amber: 5, glowcap: 8, beeswax: 3, bark_curl: 2, starberry: 5 },
@@ -125,7 +128,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'market', name: 'The ruined market', about: 'What is left of it, behind the door', at: () => fromMarket(ARRIVES.r, ARRIVES.u + 5), market: 'seen', gone: ['moon_piece'] },
 
   {
-    id: 'mountain', part: 'The mountain', name: 'Up the mountain', about: 'Over the bridge to the puzzle up there', at: a => (a.land.map.mountain === 'climb' ? mountainOf(a.land.map).beforeVeil : { x: 25.4, z: 32 }), light: true, level: 6, xp: 120, solves: ['more-2'], learns: ['quilted_heart', 'crow_feather', 'domino'],
+    id: 'mountain', part: 'The mountain', name: 'Up the mountain', about: 'Over the bridge to the puzzle up there', at: a => (a.land.map.mountain === 'climb' ? mountainOf(a.land.map).beforeVeil : { x: 25.4, z: 32 }), light: true, level: 6, xp: 120, learns: ['quilted_heart', 'crow_feather', 'domino'],
     gets: { axe_amber: 1 }, gone: ['axe_stone'],
     bag: { birch_wood: 10, branch: 14, stone: 14, reed: 6, thistle_tuft: 8, glow_gem: 8, amber: 6, glowcap: 6, beeswax: 3, bark_curl: 2, starberry: 6 },
   },
@@ -197,6 +200,8 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     // What it taught is in `learns`, so that it isn't left to chance.
     if (place && !TRAIL.includes(board)) { solvedBefore(adventure, garden); adventure.remember(`teaches:${place}`, true); }
     for (const fence of allFences(beds)) if (holds(beds, fence)) { changeGarden(adventure, player, garden, { fence: fenceText(fence), solved: true }); break; }
+    const old = oldPuzzles(adventure).find(g => g.id === board);
+    if (old) { adventure.change(garden, { gone: true, up: false }); raiseCave(adventure, old, true); }
   };
   for (const board of all.solves) if (TRAIL.includes(board)) solve(board);
   openTrail(adventure, all.step);
@@ -204,7 +209,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   if (stage.nearly) {
     const garden = adventure.thingsOf('garden').find(t => t.state.board === stage.nearly), { board: beds } = gardensOf(land.map, true).find(g => g.id === stage.nearly)!, fence = [...allFences(beds)].find(f => holds(beds, f));
     if (garden && fence) changeGarden(adventure, player, garden, { fence: fenceText(fence.slice(0, -1)), solved: false });
-    if (garden) adventure.change(garden, { up: true });
+    if (garden) adventure.change(garden, { up: !stage.asleep });
   }
   for (const place of all.stacks) {
     const cairns = cairnsIn(adventure.things.values(), place);
