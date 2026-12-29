@@ -8,6 +8,8 @@ import { sidesOn } from './sides';
 import { ALSO, attempt, chosen, CRAFT, heard, keepSaid, LIST, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
 import { keptHere } from './pane';
 import './newer.css';
+import { makeReady } from './next-ready';
+import { whenOpened } from '../waiting';
 
 const ASKS_MS = 15_000, TESTS_MS = 60_000, TICK_MS = 1000, TRYING = 'trying-now', BEFORE = `tried-before${CRAFT}`, HIDES = 'KeyH', ABOUT = 'about-open', NEWS = 4, STEPS = 30, UNDO_MS = 6000, SETTLES_MS = 600;
 const GOOD = 'Feels good', NOT_YET = 'Not yet', ALREADY = 'Already answered', HOST = 'Tobias';
@@ -72,6 +74,8 @@ export class Newer {
     } else bar.hidden = true;
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.asked = this.askedTests = -TESTS_MS; });
     window.setInterval(() => this.tick(), TICK_MS);
+    // While this page was made ready, somebody still used the one before it.
+    whenOpened(() => { this.before = keptHere.read<string[]>(BEFORE) ?? []; this.told = keptHere.read<boolean>(ABOUT) ?? false; if (this.trying && this.now) this.take(this.now); this.show(); });
   }
   /** For playing without any of it. */
   private hide(all: boolean) { this.back.blur(); document.body.classList.toggle('only-play', all); }
@@ -157,6 +161,8 @@ export class Newer {
     const { list, after, button } = this, left = waiting(), now = this.now ??= left[0] ?? LIST[0] ?? null, open = this.open && !!now, trying = this.trying && !!now, done = !!now && stateOf(now) === 'done';
     list.hidden = !open; document.body.classList.toggle('to-try-open', open);
     if (!now) return;
+    // The page that “Next” or an answer opens. A newer version is there instead, once it is known.
+    const then = this.following(now); makeReady(then && !this.version ? `/?test=rest&item=${then.id}` : null);
     const name = make('p', '', trying ? now.name : left.length ? `Next: ${now.name}` : 'You gave feedback on everything'), buttons = make('div', 'buttons');
     name.title = [now.name, now.line].filter(Boolean).join(': ');
     if (trying || left.length) this.title(name, now);
@@ -225,6 +231,7 @@ export class Newer {
       const version = await (await fetch(VERSION, { cache: 'no-store' })).json() as Version;
       if (!(version.made > __MADE__) || version.build === __BUILD__ || version.build === this.version?.build || this.loading) return;
       this.version = version;
+      makeReady(null);
       const known = new Set(__MERGED__.map(m => m.n)), merged = (version.merged ?? []).filter(m => !known.has(m.n) && (known.size > 0 || m.at > __MADE__) && (!sidesOn() || showsHere(m)));
       const fresh = sidesOn() ? ((CRAFT ? version.craft : version.fresh) ?? []).filter(f => !LIST.some(l => l.id === f.id && l.round >= (f.round ?? 0))) : [];
       const what = [...this.around.answers(version.made).filter(a => !fresh.some(f => f.id === a.entry)).map(a => a.title), ...fresh.map(f => f.name), ...merged.filter(m => !m.brings.some(id => fresh.some(f => f.id === id))).map(m => m.title)];
