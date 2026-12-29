@@ -87,6 +87,8 @@ export function gainXp(adventure: Adventure, player: Player, amount: number, _wh
   if (!adventure.gear || !(amount > 0)) return;
   const mine = mineOf(adventure, adventure.key(player));
   mine.xp += amount;
+  // What comes only now and then is written down at once, or a restart of the world within the next seconds would take it back.
+  if (amount >= XP.solved) save(adventure, adventure.key(player), mine);
   tell(adventure, player, mine, amount);
 }
 /** Someone made something. The first of each kind gives XP. */

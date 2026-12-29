@@ -141,10 +141,11 @@ it('lets whoever played before go on where the group was', () => {
 it('gives everyone their part of a boss, and its XP once, also when the world starts again while it says goodbye', () => {
   const w = world(), ada = w.join('Ada');
   ada.prepare(); ada.goToHer(); w.wait(4000);
-  const xp = () => w.adventure.recall('levels:xp:ada');
+  const xp = () => Number(w.adventure.recall('levels:xp:ada')), before = xp();
   for (let i = 0; i < 400 && w.mantis.act !== 'beaten'; i++) { w.mantis['suffer'](ada.me.id, 50, 0, false); w.wait(50); }
   w.wait(500);
   const had = xp();
+  expect(had).toBeGreaterThanOrEqual(before + 100);
   expect([w.mantis.act, w.adventure.bag(ada.me).living_thread]).toEqual(['beaten', undefined]);
   w.start();
   const again = w.join('Ada'); w.wait(500);
