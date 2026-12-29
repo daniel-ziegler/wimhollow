@@ -128,8 +128,8 @@ export const linen = (cells: readonly Cell[]) => `${lie(around(cells, Q, -6, 16)
 export const auras = (pieces: readonly Placed[]) => pieces.map(p => { const slot = wornIn(p.item), color = slot && light(SLOT_COLORS[slot], 0.3); return color ? `<path d="${around(cellsOf(p), Q, 3, 17)}" fill="${color}" stroke="${color}" stroke-width="14"/>` : ''; }).join('');
 /** A line of light around a piece, for what is pointed at or in hand. */
 export const halo = (cells: readonly Cell[]) => `<g class="halo" fill="none" stroke="#ffe08a" stroke-linejoin="round">${[[16, 0.22], [10, 0.4], [5, 1]].map(([wide, bright]) => `<path d="${around(cells, Q, 3, 14)}" stroke-width="${wide}" stroke-opacity="${bright}"/>`).join('')}</g>`;
-/** What is picked: a faint yellow light over all of it, and a clear edge that also shows on the light cloth. */
-export const picks = (cells: readonly Cell[]) => { const d = around(cells, Q, 3, 14); return `<path d="${d}" fill="#ffd84a" fill-opacity=".24"/><g fill="none" stroke-linejoin="round">${([['#ffe08a', 26, 0.2], ['#ffe08a', 17, 0.34], ['#a8640f', 9, 0.85], ['#ffe04a', 5, 1]] as const).map(([color, wide, bright]) => `<path d="${d}" stroke="${color}" stroke-width="${wide}" stroke-opacity="${bright}"/>`).join('')}</g>`; };
+/** What is picked: black and white dashes that run around it, a little off the cloth. Nothing sewn looks like that, so nobody takes it for a part of the patchwork. alone: the rest steps back. */
+export const picks = (cells: readonly Cell[], alone = false) => { const d = around(cells, Q, -6, 18), whole = FIELD * Q + 6; return `${alone ? `<path class="rest" d="M-6 -6H${whole}V${whole}H-6Z${d}" fill="#120d2c" fill-opacity=".4" fill-rule="evenodd"/>` : ''}<g class="picks" fill="none" stroke-linejoin="round"><path d="${d}" stroke="#1d1836" stroke-width="8"/><path class="ants" d="${d}" stroke="#fff" stroke-width="4.5"/></g>`; };
 /** The edge of a piece that has spirit energy. patchwork.css gives it its color and lets it run. */
 /** From the back to the front: its dark edge, its color, and what runs in it. */
 export const LAYERS = ['glow', 'line', 'run'] as const;
