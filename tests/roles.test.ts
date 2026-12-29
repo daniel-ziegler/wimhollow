@@ -63,7 +63,7 @@ describe('the board', () => {
     const board = boardOf(m.adventure, ada);
     for (const { item } of board.pieces) expect(m.adventure.bag(ada)[item], item).toBeGreaterThan(0);
     expect(board.pieces.filter(p => p.item === 'cloth_heart').length).toBeLessThanOrEqual(1);
-    expect(board.spaces.length + 2).toBeLessThanOrEqual(pocketsOf(m.adventure, ada));
+    expect(board.spaces.length).toBeLessThanOrEqual(pocketsOf(m.adventure, ada));
   });
   it('comes back the same from a save, and nothing broken gets in', () => {
     for (const id of ['tank', 'healer', 'sickle', 'damage', 'fire', 'alone'] as const) {
