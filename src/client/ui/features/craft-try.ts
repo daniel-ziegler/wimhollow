@@ -83,8 +83,7 @@ export function craftPage(app: App) {
   const stages = row('You know the recipes of', ...([0, 1, 2, 3] as const).map(s => pressed(button(STAGES[s], () => know(s)), () => stage === s)));
   const pockets = row('Click one to get what it takes', ...every.map(id => {
     const { makes } = RECIPES[id], b = pictured(makes, () => { chosen = id; asks({ give: missing(id) }); mark(); }, `What ${ITEMS[makes].name} takes`);
-    takes(b, RECIPES[id].needs);
-    marks.push(() => { b.hidden = stageOf(id) > stage; });
+    marks.push(() => { takes(b, RECIPES[id].needs); b.hidden = stageOf(id) > stage; });
     return pressed(b, () => chosen === id);
   }));
   const needs = document.createElement('div'), lots = button('Five times as much', () => { if (chosen) asks({ give: Object.fromEntries(listItems(RECIPES[chosen].needs).map(([item, n]) => [item, n * 5])) }); });
