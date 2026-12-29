@@ -24,6 +24,8 @@ export const BEACH_GATE = { x: 29.9, z: 219.6, half: 1.95 } as const;
 export const INSIDE_GATE = { x: 28.3, z: 219.6 } as const, OUTSIDE_GATE = { x: 32.4, z: 219.9 } as const;
 /** The dirt path through it, from the sand a little way into the forest. */
 const WAY: readonly Point[] = [[22.6, 218.4], [26, 219.3], [30, 219.6], [34, 220.4], [38.5, 221.6], [43, 224.6]];
+/** Three heaps of rocks that lie right behind the two old stones there, in the middle of the way between the sand and the gate. Becca wants them gone. They shut nothing off. They are taken away when a world starts (features/beach-gate.ts), so the land keeps its name. */
+export const IN_THE_WAY = [785_018, 785_020, 785_021] as const;
 /** What the cliff, the river and the sea shut in. */
 const SHUT_IN: readonly Point[] = [[0, 205.8], [17, 205.8], [24, 209.5], [31, 211.5], [30.4, 214], [BEACH_GATE.x, 217], [BEACH_GATE.x, 222], [28.6, 224], [25, 228], [0, 228]];
 
