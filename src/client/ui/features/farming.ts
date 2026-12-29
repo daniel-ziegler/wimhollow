@@ -79,7 +79,7 @@ export const farming: StartScreen = app => {
   return {
     news(news) { if (isChoose(news)) { wheel.open(news.choose); return; } if (isReap(news) || isSharp(news)) return; const { who, water: now, fills: scoops } = news as FarmingNews; if (who !== game.you) return; water = now; if (scoops) fills = performance.now() + SCOOP; },
     offer,
-    welcome() { wheel.shut(); menu.shut(); fill.stop(); },
+    welcome() { wheel.forget(); menu.shut(); fill.stop(); },
     changed() { fill.changed(); wheel.changed(); menu.changed(); },
     key(code) { if (code !== 'Escape' || !menu.isOpen) return false; menu.shut(); return true; },
     still: () => wheel.isOpen,
