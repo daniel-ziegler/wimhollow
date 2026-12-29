@@ -25,7 +25,7 @@ export const RAIN = { wide: 1.9, falls: 450, hits: 5, every: 400 };
 /** near: friends this close get them too. throws: how far its blast throws whoever is closest, in tiles. */
 export const PETALS = { lasts: 8000, near: 4, throws: 4 };
 /** heals: with Life on the wand, for each friend in the light, and `self` for whoever holds it. */
-export const BURST = { heals: 12, self: 6 };
+export const BURST = { heals: 7.8, self: 3.9 };
 
 type Enemy = Imp | Foe;
 export type MoreRightNews =
