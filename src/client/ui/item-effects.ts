@@ -323,4 +323,6 @@ export function shiftOf(item: ItemId): { name: string; effects: Effect[]; price:
 }
 
 /** The first line of all that, in plain words, for a small card or a list. */
+/** One short line on where to find a material, with the first two places of the many that some have, or how else people get it. Empty for what is neither. */
+export const hintOf = (item: ItemId): string => { const from = sourcesOf(item).filter((source, i, all) => all.findIndex(o => JSON.stringify(o) === JSON.stringify(source)) === i).slice(0, 2); return from.length ? linesOf(from.map(source => ({ does: { k: 'source', ...source } }))).map(line => plainOf(line.html)).join('. ') : RECIPE_IDS.some(id => RECIPES[id].makes === item) ? 'Craft it at a workbench' : ''; };
 export const shortOf = (item: ItemId): string => { const [first] = linesOf(itemEffects(item)); return first ? plainOf(first.html) : ''; };

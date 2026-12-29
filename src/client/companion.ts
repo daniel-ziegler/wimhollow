@@ -85,8 +85,10 @@ const PACE = {
   busy: 6000,
   /** Walk this far another way, in tiles, and you mean it: it stays beside you for so long, in milliseconds, or until you talk to it. Going its way counts back. */
   astray: 9, letsBe: 40_000,
-  /** So long after it began to wait for you in a spot it says "over here" or the like, for so long, and again only after each of these, the last of them over and over. In milliseconds. */
-  hints: 2500, hinted: 3200, hintsAgain: [16_000, 28_000, 45_000],
+  /** So long after it began to wait for you in a spot it says "over here" or the like, for so long, and again whenever so much time has passed, for as long as you don't follow. In milliseconds. Tobias asked for about every 20 seconds. */
+  hints: 2500, hinted: 3200, hintsAgain: 20_000,
+  /** With those words it glides on along the way once and comes back: how far, in tiles, on an upright screen too, how close a treetop may cut that short, and for how many seconds. Slowly, because Tobias found anything quicker hectic. */
+  glides: 2.2, glidesNarrow: 1.3, glidesLeast: 0.6, glide: 5,
   /** How much room beside it has to be free of treetops where it waits, if there is such a spot at least this far along, as a share of the leash. */
   room: 0.6, enough: 0.55,
 } as const;
@@ -333,16 +335,18 @@ export class Companion {
 
   /** How often it has said that it goes this way, to the place that comes next now, and how long ago. */
   private hints = 0; private sinceHint = Infinity;
-  private hint() { this.chirp('go.follow'); this.hinting = true; this.hints++; this.sinceHint = 0; }
-  /** While it waits for you on the way, it says so now and then, and sighs. */
+  /** For how many seconds it has been gliding on ahead and back. */
+  private glided = Infinity;
+  private hint() { this.chirp('go.follow'); this.hinting = true; this.hints++; this.sinceHint = this.glided = 0; }
+  /** While it waits for you on the way, it says so now and then, and wiggles. */
   private beckons(me: Spot, ms: number, stays: boolean) {
     const { at, spot } = this;
-    if (!this.leads || apart(at, spot) > PACE.moved) { spot.x = at.x; spot.z = at.z; this.lingers = this.called = 0; }
+    if (!this.leads || (this.glided >= PACE.glide && apart(at, spot) > PACE.moved)) { spot.x = at.x; spot.z = at.z; this.lingers = this.called = 0; }
     this.sinceHint += ms;
     if (!this.leads || stays || this.busy || this.words || !this.here || apart(at, me) < PACE.calls) return;
     this.lingers += ms;
     const { stop } = this.next, isNear = stop !== null && apart(stop, me) - stop.aside < PACE.joins;
-    if (!isNear && this.lingers > PACE.hints && this.sinceHint > (this.hints ? PACE.hintsAgain[Math.min(this.hints, PACE.hintsAgain.length) - 1]! : 0)) { this.hint(); return; }
+    if (!isNear && this.lingers > PACE.hints && this.sinceHint > (this.hints ? PACE.hintsAgain : 0)) { this.hint(); return; }
     const next = CALLS[this.called];
     if (!next || this.lingers < next) return;
     this.called++;
@@ -393,7 +397,7 @@ export class Companion {
     const wants = leading && stop !== null && this.off && !this.fights && !this.letsBe;
     this.unseen = wants && !this.inView ? this.unseen + dt : 0;
     this.fetches = wants && (this.unseen > PACE.unseen || (this.fetches && apart(at, me) > PACE.fetched));
-    const leads = this.leads = wants && !this.fetches, to = leads ? this.lead(me, stop, narrow, dt) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me), goes = this.clearOf(leads && this.passes ? to : this.besideTrunks(to), me);
+    const leads = this.leads = wants && !this.fetches, to = leads ? this.lead(me, stop, narrow, dt) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me), goes = this.clearOf(leads && this.passes ? to : this.besideTrunks(to), me), ahead = this.glide(leads, narrow, dt);
     if (!leads) {
       this.route = null; this.followed = false;
       // It comes back to you, and you see it come.
@@ -403,10 +407,22 @@ export class Companion {
     // A spring that never swings past.
     const w = PACE.pull;
     for (const axis of ['x', 'z'] as const) {
-      going[axis] += ((goes[axis] - at[axis]) * w * w - 2 * w * going[axis]) * dt;
+      going[axis] += ((goes[axis] + ahead[axis] - at[axis]) * w * w - 2 * w * going[axis]) * dt;
       going[axis] = Math.max(-PACE.fastest, Math.min(PACE.fastest, going[axis]));
       at[axis] += going[axis] * dt;
     }
+  }
+  /** How far on it is from where it waits, while it shows you the way: slowly there, slowly back, and then it rests. Once you walk it leads on instead. */
+  private glide(leads: boolean, narrow: boolean, dt: number): Spot {
+    const none = { x: 0, z: 0 }, steps = this.route?.steps;
+    this.glided += dt;
+    if (!leads || !steps || Math.hypot(this.pace.x, this.pace.z) > PACE.moves) this.glided = Infinity;
+    if (this.glided >= PACE.glide || !steps) return none;
+    const from = steps[this.goal]!, most: number = narrow ? PACE.glidesNarrow : PACE.glides;
+    let to = from, far = 0;
+    for (let i = this.goal + 1; i < steps.length && far < most && (far < PACE.glidesLeast || this.isClear(i)); i++) { const next = steps[i]!, on = apart(next, to), share = Math.min(1, (most - far) / (on || 1)); to = { x: to.x + (next.x - to.x) * share, z: to.z + (next.z - to.z) * share }; far += on * share; }
+    const share = Math.sin(this.glided / PACE.glide * Math.PI) ** 2;
+    return { x: (to.x - from.x) * share, z: (to.z - from.z) * share };
   }
   /** Whether you go somewhere else on purpose. A bend of the way, or a few steps to a branch, doesn't count. */
   private minds(me: Spot, stop: Stop, dt: number) {
