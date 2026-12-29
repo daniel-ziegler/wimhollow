@@ -20,6 +20,7 @@
     "holds": "node scripts/holds.mjs",
     "load-speed": "node scripts/load-speed.mjs",
     "smooth": "node scripts/smooth.mjs",
+    "places": "node scripts/places.mjs",
     "balance": "node scripts/balance/run.mjs",
     "balance:camps": "node scripts/balance/run.mjs --camps",
     "balance:farm": "node scripts/balance/run.mjs --farm",
