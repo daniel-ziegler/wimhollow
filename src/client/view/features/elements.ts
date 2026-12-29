@@ -6,6 +6,8 @@ import { LIFE, LIGHTNING, type ElementNews, type Mark } from '../../../rules/fea
 import { elementsOf } from '../../elements';
 import { fightOf, sends } from '../../fight';
 import { fireballsOf } from '../../fireball';
+import { ELEMENTALS } from '../../../rules/elementals';
+import { SPIRIT } from '../../../rules/spirit';
 import type { Game, Person } from '../../game';
 import { POWERS, type Foe } from '../../makings/matter';
 import { looseOnly, mixOf } from '../../makings/mix';
@@ -141,6 +143,8 @@ class ElementScene implements Scene {
     const { after } = POWERS[e]; if (!after) return;
     const { how, size } = after, ms = after.ms * mixOf('fists', e, kind).stays, [id, x, z] = mark;
     if (how === 'zap') { this.zap(mark, size); return; }
+    // With stacks of its own, only whoever takes more is wrapped in it (WRAP in stacks.ts), so nothing of it stays on the others.
+    if (how === 'clings' && SPIRIT.on && e !== 'frost' && ELEMENTALS[e].hold.marks) return;
     // Quick blows only keep it going.
     if ((this.held.get(id) ?? 0) > this.now) return; this.held.set(id, this.now + ms * 0.6);
     const fx = this.use(e, ms);

@@ -177,7 +177,7 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'least': return `at least ${n(`+${does.much}`)} health`;
     case 'mixes': return 'strengthens the other elements on the enemy';
     case 'marked': return `your ${ELEMENTALS[does.state].name} damage to it is ${pct(does.part)} higher${per}`;
-    case 'highest': return 'only for your enemy with the most stacks. While that one is at the maximum, also for the next highest';
+    case 'highest': return 'only for your enemy with the most stacks, and for each one at the maximum';
     case 'fades': return `after that time, loses ${n(does.by)} stacks ${PERS.second}`;
     case 'puts': return `hits apply ${signed(does.by)} ${ELEMENTALS[does.state].stack} stacks`;
     case 'clone': return `a shadow clone copies your hits on your enemy with the most stacks, for ${pct(does.part)} of the damage, as Shadow damage`;
