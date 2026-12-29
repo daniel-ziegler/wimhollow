@@ -30,7 +30,8 @@ export type CookingNews =
   /** To each person: the spices on the dishes in their bag. */
   | { seasoned: Seasoned }
   /** To everyone: a page of a recipe turned up. */
-  | { page: DishId }
+  /** To everyone, as the book is shared. by: who found it, if it was one person. */
+  | { page: DishId; by?: number }
   /** To everyone: a station has grown. */
   | { grown: { fire: number; step: number } };
 
@@ -54,21 +55,21 @@ const itemsOf = (parts: readonly (Part | SpiceId)[]): Items => { const items: It
 const near = (fire: Thing, player: Player) => farFrom(fire, player) <= USE_REACH + USE_SLACK;
 
 /** A page of a recipe from this place that nobody knows yet, at random. For bosses, chests and other finds. Returns what it was, or null if there is none left. */
-export function findPage(adventure: Adventure, from: PageFrom): DishId | null {
+export function findPage(adventure: Adventure, from: PageFrom, by?: Player): DishId | null {
   const left = unknown(adventure).filter(id => DISHES[id].page === from);
-  return foundPage(adventure, left[Math.floor(adventure.random() * left.length)]);
+  return foundPage(adventure, left[Math.floor(adventure.random() * left.length)], by);
 }
 const unknown = (adventure: Adventure) => { const book = bookOf(adventure); return DISH_IDS.filter(id => !book.made.includes(id) && !book.pages.includes(id)); };
 /** A page that somebody gives away: first of a mix that no page in the world tells of, and then of one that people find while they explore. What bosses have stays theirs. */
-export function anyPage(adventure: Adventure): DishId | null {
+export function anyPage(adventure: Adventure, by?: Player): DishId | null {
   const left = unknown(adventure).filter(id => !isPlatter(id));
-  return foundPage(adventure, left.find(id => !DISHES[id].page) ?? left.find(id => DISHES[id].page === 'forest' || DISHES[id].page === 'hollow' || DISHES[id].page === 'mountain'));
+  return foundPage(adventure, left.find(id => !DISHES[id].page) ?? left.find(id => DISHES[id].page === 'forest' || DISHES[id].page === 'hollow' || DISHES[id].page === 'mountain'), by);
 }
-function foundPage(adventure: Adventure, dish: DishId | undefined): DishId | null {
+function foundPage(adventure: Adventure, dish: DishId | undefined, by?: Player): DishId | null {
   if (!dish) return null;
   const book = bookOf(adventure);
   writeBook(adventure, { ...book, pages: [...book.pages, dish] });
-  adventure.news('cooking', { page: dish });
+  adventure.news('cooking', { page: dish, ...(by && { by: by.id }) } satisfies CookingNews);
   return dish;
 }
 

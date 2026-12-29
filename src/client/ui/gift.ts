@@ -1,4 +1,4 @@
-// Something that a puzzle gave you when you solved it yourself, like the workbench from the first chest. Everything else goes through moments.ts. It pops up in the middle, stays long enough to see, and flies to its place in the bar.
+// Something that a puzzle gave you when you solved it yourself, like the workbench from the first chest, or that you unlocked for the first time, like the needle. Everything else goes through moments.ts. It pops up in the middle, stays long enough to see, and flies to its place in the bar.
 import { ITEMS, type ItemId } from '../../rules/items';
 import { star, type Leaves } from './leaves';
 import { WHAT_NOW } from './moments';
