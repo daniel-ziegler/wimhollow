@@ -13,7 +13,7 @@ import { ate } from './healing';
 import { HEART_KINDS } from './health';
 
 /** What works for someone. lasts and left in milliseconds. healing: the food whose health is coming back to them. now: they eat this right now. saved: something in their food just kept them on their feet. */
-export interface FoodNews { who: number; eaten: { food: FoodId; left: number; lasts: number; does: Buffs; season?: SpiceId }[]; healing: { food: FoodId; left: number; lasts: number } | null; now?: FoodId; saved?: true; /** The spice in what they eat right now. */ season?: SpiceId; /** It didn't use the dish up. */ left?: true }
+export interface FoodNews { who: number; eaten: { food: FoodId; left: number; lasts: number; does: Buffs; season?: SpiceId }[]; healing: { food: FoodId; left: number; lasts: number } | null; now?: FoodId; saved?: true; /** The spice in what they eat right now. */ season?: SpiceId }
 interface Fed { eaten: Eaten[]; healing: { food: FoodId; next: number; left: number } | null }
 const all = new WeakMap<Adventure, Map<string, Fed>>();
 const noteOf = (key: string) => `food:${key}`;
@@ -33,7 +33,7 @@ function change(adventure: Adventure, player: Player, eaten: Eaten[]) {
   fedIn(adventure, player).eaten = eaten;
   adventure.remember(noteOf(adventure.key(player)), eaten.length ? eaten as unknown as Note : null);
 }
-function tell(adventure: Adventure, player: Player, more: Pick<FoodNews, 'now' | 'saved' | 'season' | 'left'> = {}, to?: Player) {
+function tell(adventure: Adventure, player: Player, more: Pick<FoodNews, 'now' | 'saved' | 'season'> = {}, to?: Player) {
   const { eaten, healing } = fedIn(adventure, player), { now } = adventure, heals = healing && FOODS[healing.food].heals!;
   adventure.news('food', { who: player.id, eaten: eaten.map(({ until, ...e }) => ({ ...e, left: until - now })), healing: healing && { food: healing.food, left: healing.next - now + (healing.left - 1) * heals!.each, lasts: heals!.each * heals!.times }, ...more } satisfies FoodNews as unknown as Note, to);
 }
@@ -41,14 +41,15 @@ function tell(adventure: Adventure, player: Player, more: Pick<FoodNews, 'now' |
 function eat(adventure: Adventure, player: Player, food: FoodId) {
   const fed = fedIn(adventure, player), { now } = adventure, { heals } = FOODS[food], season = spiceOn(adventure, player, food) ?? undefined;
   if (isDown(adventure, player) || !canEat(fed.eaten, fed.healing?.food ?? null, food, now, season) || !adventure.bag(player)[food]) return;
-  const left = season === 'moon_truffle' && adventure.random() < SPICE.rich, eaten = afterEating(fed.eaten, food, now, season);
-  if (!left) { if (!adventure.take(player, { [food]: 1 })) return; useSpice(adventure, player, food); }
+  const eaten = afterEating(fed.eaten, food, now, season);
+  if (!adventure.take(player, { [food]: 1 })) return;
+  useSpice(adventure, player, food);
   if (heals) fed.healing = { food, next: now + heals.each, left: heals.times };
   // The same dish can be eaten again every few seconds. Only one that isn't working yet heals at once, so that it is no endless potion in a fight.
   if (season === 'dewberry' && !fed.eaten.some(e => e.food === food && e.until > now)) ate(adventure, player, heal(adventure, player, SPICE.juicy));
   if (eaten) change(adventure, player, eaten);
   work(adventure, player);
-  tell(adventure, player, { now: food, ...(season && { season }), ...(left && { left }) });
+  tell(adventure, player, { now: food, ...(season && { season }) });
 }
 
 /** Works out what counts at this moment. */
