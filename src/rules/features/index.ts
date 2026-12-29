@@ -54,6 +54,7 @@ import { netting } from './nets';
 import { levels } from './levels';
 import { look } from './look';
 import { map } from './map';
+import { mending } from './mending';
 import { tower } from './tower';
 import { mining } from './mining';
 import { mist } from './mist';
@@ -103,6 +104,6 @@ import { wim } from './wim';
 
 export type { Feature } from './feature';
 // The first two, because they change how far the group is and what people have before anything else looks at it.
-export const FEATURES = { olderTrail, olderGear, canoe, puzzle, cairns, crow, ruin, cave, chest, gear, gathering, mining, chopping, plants, placing, combat, dash, crafting, building, storage, waves, honey, nets: netting, hogs, hollow, mist, revive, bag, toad, bosses, fireball, ending, bellstilt, crags, goals, map, look, outfits, wim, folk, teaching, patchLessons, patchwork, build, abilities, spirit, firstEnergy, release, energy, elements, stacks, keen, tags, guard, healing, helping, levels, farming, rain, wildCrops, reaping, food, spices, cooking, slicing, guide, regions, borders, finds, testing, buckle, boots, bow, greatsword, rightClicks, moreRightClicks, twirling, tiers, storm, spear, between, chains, echoes, stars, bee, larder, shell, magpie, ways, views, givenBack, offhands, shieldThrow, trader, requests, beachGate, market, tower, night, chatting } as const satisfies Record<string, Feature>;
+export const FEATURES = { olderTrail, olderGear, canoe, puzzle, cairns, crow, ruin, cave, chest, gear, gathering, mining, chopping, plants, placing, combat, dash, crafting, building, storage, waves, honey, nets: netting, hogs, hollow, mist, revive, bag, toad, bosses, fireball, ending, bellstilt, crags, goals, map, look, outfits, wim, folk, teaching, patchLessons, patchwork, build, abilities, spirit, firstEnergy, release, energy, elements, stacks, keen, tags, guard, healing, helping, levels, farming, rain, wildCrops, reaping, food, spices, cooking, slicing, guide, regions, borders, finds, testing, buckle, boots, bow, greatsword, rightClicks, moreRightClicks, twirling, tiers, storm, spear, between, chains, echoes, stars, bee, larder, shell, magpie, ways, views, givenBack, offhands, shieldThrow, trader, requests, beachGate, market, tower, mending, night, chatting } as const satisfies Record<string, Feature>;
 export type FeatureName = keyof typeof FEATURES;
 export const isFeatureName = (value: unknown): value is FeatureName => typeof value === 'string' && Object.hasOwn(FEATURES, value);
