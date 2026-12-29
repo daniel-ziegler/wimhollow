@@ -78,10 +78,10 @@ export const REMADE_KINDS: readonly ImpKind[] = ['cub', 'thistlurk', 'fleecer', 
 export const remadeMoved = () => KNOBS.filter(isMoved);
 export const remadeWords = () => (REMADE.on ? inWords('', KNOBS) : ['The old versions of the enemies are on']);
 /** "on,drawn,cub.creep.5", for the address. drawn: warnings are drawn as what lands there, and not plain red. */
-export const remadeText = () => [REMADE.on ? 'on' : 'off', ...(LAND.on ? ['drawn'] : []), ...remadeMoved().map(k => `${k.key}.${Number(k.get().toFixed(3))}`)].join(',');
+export const remadeText = () => [REMADE.on ? 'on' : 'off', ...(LAND.on ? ['drawn'] : LAND.some ? [] : ['plainest']), ...remadeMoved().map(k => `${k.key}.${Number(k.get().toFixed(3))}`)].join(',');
 export function readRemade(text: string | null, on: boolean) {
   const [first, ...moves] = (text ?? '').split(',');
-  LAND.on = moves.includes('drawn');
+  LAND.on = moves.includes('drawn'); LAND.some = !moves.includes('plainest');
   for (const one of moves) {
     const [kind, key, ...rest] = one.split('.'), value = Number(rest.join('.')), k = KNOBS.find(s => s.key === `${kind}.${key}`);
     if (k && rest.length && Number.isFinite(value)) k.set(Math.min(k.max, Math.max(k.min, value)));
