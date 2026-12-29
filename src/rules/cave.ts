@@ -8,8 +8,8 @@ type Spot = { x: number; z: number };
 export const AT: Spot = { x: 243, z: 191 };
 /** Only for the page that shows it on other land, see features/rising-try.ts. */
 export const moveCave = ({ x, z }: Spot) => { AT.x = x; AT.z = z; };
-/** Milliseconds: how long a puzzle stays up once everyone has left it, how long a solved one stays, until it has sunk and the cave begins to come up, and until its door opens. */
-export const TIMES = { leaves: 900, stays: 4200, sinks: 3300, rises: 3900 } as const;
+/** Milliseconds: how long a puzzle stays up once everyone has left it, how long a solved one stays, until it has sunk and the cave begins to come up, until its door opens, and how long the crystal inside whirls before it gives what it has. */
+export const TIMES = { leaves: 900, stays: 4200, sinks: 3300, rises: 3900, whirls: 3200 } as const;
 /** The way from the cave to the camera, in radians. */
 export const FRONT = 0.733;
 /** The garden that opens it, as a board and as the place that teaches something (features/puzzle-places.ts). */
@@ -41,7 +41,7 @@ export const caveOf = (things: Iterable<Thing>): Thing | null => { for (const th
 /** Whether this land has the cave, or will. */
 export const hasCave = ({ map }: Adventure['land']) => (map.divided ?? map.cave) === true;
 /** Whether what this puzzle teaches waits in the cave, which comes up once the puzzle is solved. */
-export const waitsInside = (adventure: Adventure, puzzle: string) => puzzle === OPENED_BY.place && hasCave(adventure.land) && caveOf(adventure.thingsOf('spirit_cave'))?.state.read !== true;
+export const waitsInside = (adventure: Adventure, puzzle: string) => puzzle === OPENED_BY.place && hasCave(adventure.land) && caveOf(adventure.thingsOf('spirit_cave'))?.state.given !== true;
 /** As it was before the puzzle was solved: nothing there but the sign. */
 export function shutCave(adventure: Adventure) {
   for (const player of adventure.players.values()) if (caveOf(adventure.thingsOf('spirit_cave')) && isInside(player)) { const { x, z } = fromCave(0, MOUTH.z + 1.8); adventure.moveTo(player, x, z); }

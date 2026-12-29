@@ -10,6 +10,9 @@ import { gardensOf } from './puzzle-places';
 export const RISING = ['wake', 'under', 'solve', 'again'] as const;
 export type Rising = (typeof RISING)[number];
 export const isRising = (value: unknown): value is Rising => RISING.includes(value as Rising);
+/** What the crystal gives here, one each time that someone starts over. A world with so few puzzles knows them all from the beginning, so it forgets them before anyone comes. */
+const GIVES = ['storage_chest', 'sun_catcher', 'rain_chain', 'moonlight', 'reed_cloth'] as const, gave = new WeakSet<Adventure>();
+export const forgetForRising = (adventure: Adventure) => { for (const recipe of GIVES) adventure.forget(recipe); };
 const solves = new WeakMap<Adventure, { player: Player; at: number }>();
 
 /** null: for someone who just came. */
@@ -20,8 +23,8 @@ export function tryRising(adventure: Adventure, player: Player, what: Rising | n
     moveCave(garden); shutCave(adventure);
     const none = { fence: fenceText([board.start]), solved: false, gone: false, up: false, clues: 0 };
     if (thing) adventure.change(thing, none); else thing = adventure.add('garden', garden.x, garden.z, { board: garden.id, ...none });
-    // The cave would teach everything that is left in a world with so few puzzles. Here it is one recipe, see keepRising.
-    adventure.remember(`teaches:${OPENED_BY.place}`, true); adventure.forget('storage_chest');
+    // The cave would teach everything that is left in a world with so few puzzles. Here it is one recipe, see GIVES.
+    adventure.remember(`teaches:${OPENED_BY.place}`, true);
     for (let x = -4.5; x <= 4.5; x += 0.9) for (let z = -4.5; z <= 4.5; z += 0.9) adventure.clearGround(garden.x + x, garden.z + z);
     adventure.moveTo(player, sign.x + 1.39, sign.z - 0.78);
   };
@@ -42,5 +45,8 @@ export function tryRising(adventure: Adventure, player: Player, what: Rising | n
 export function keepRising(adventure: Adventure) {
   const soon = solves.get(adventure);
   if (soon && adventure.now > soon.at) { solves.delete(adventure); tryRising(adventure, soon.player, 'solve'); }
-  if (!adventure.knows('storage_chest') && caveOf(adventure.thingsOf('spirit_cave'))?.state.read) adventure.learn('storage_chest');
+  const there = caveOf(adventure.thingsOf('spirit_cave'));
+  if (!there?.state.given) { gave.delete(adventure); return; }
+  const next = GIVES.find(r => !adventure.knows(r));
+  if (next && !gave.has(adventure)) { gave.add(adventure); adventure.learnAll(next); }
 }

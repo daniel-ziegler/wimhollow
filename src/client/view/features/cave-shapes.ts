@@ -96,6 +96,8 @@ function arch(): Shape[] {
   out.push(hewn([0.1, 2.24, z - 0.42], [1.5, 0.5, 0.5], 90, GRASS, [0, 0, 0], 0));
   for (const [x, y, zz, w, h, d, s] of [[-1.7, 0.3, 0.05, 0.55, 0.5, 0.5, 1], [1.72, 0.34, 0.08, 0.6, 0.55, 0.5, 4], [-2.35, 0.2, -0.25, 0.42, 0.34, 0.42, 7], [2.45, 0.2, -0.3, 0.44, 0.36, 0.42, 9], [-1.5, 0.95, -0.2, 0.42, 0.34, 0.36, 12], [1.55, 1.05, -0.22, 0.4, 0.36, 0.34, 15], [-1.15, 0.12, 0.62, 0.24, 0.17, 0.22, 18], [1.5, 0.1, 0.72, 0.2, 0.14, 0.18, 21], [3.2, 0.2, -1.0, 0.4, 0.34, 0.4, 24], [-3.0, 0.25, -0.95, 0.5, 0.42, 0.46, 27], [-2.35, 1.25, -1.15, 0.62, 0.42, 0.5, 61], [2.5, 1.0, -1.1, 0.6, 0.46, 0.5, 64], [-2.95, 0.55, -2.1, 0.6, 0.5, 0.6, 67], [3.15, 0.45, -2.2, 0.55, 0.5, 0.55, 70], [1.75, highOf(1.75, -1.0) - 0.05, -2.95, 0.55, 0.34, 0.45, 73]] as const) out.push(stone([x, y, DOOR.z + zz], [w, h, d], s, STONE, 0.55));
   for (const [x, zz, w, s] of [[0, 0.42, 1.45, 3], [0.1, 0.92, 1.2, 5]] as const) out.push(hewn([x, 0.03, z + zz], [w, 0.12, 0.42], s + 60, STONE, [0, 0.04 * s - 0.15, 0], 0.2));
+  // The sill in front of the door, behind which it sinks. It hides where the dark within ends.
+  out.push(hewn([0, 0.02, z + 0.12], [DOOR.wide * 2 + 0.12, 0.15, 0.4], 95, STONE, [0, 0, 0], 0.15, MOSS, 0));
   return out;
 }
 function growing(): Shape[] {
@@ -121,8 +123,8 @@ export const doorSlab = (): { solid: Shape[]; glow: Shape[] } => {
 };
 /** The way in, dark at the top and full of the light from within further down. */
 function wayIn(): Shape[] {
-  const w = DOOR.wide * 2, back = DOOR.z - 0.95, wall = new THREE.PlaneGeometry(w, 2, 14, 18).translate(0, 1, back), floor = new THREE.PlaneGeometry(w, 1.5, 14, 10).rotateX(-Math.PI / 2).translate(0, 0.03, back + 0.75);
-  const sides = [-1, 1].map(s => new THREE.PlaneGeometry(1.4, 2, 10, 14).rotateY(-s * Math.PI / 2).translate(s * (DOOR.wide - 0.01), 1, back + 0.7));
+  const w = DOOR.wide * 2, back = DOOR.z - 0.95, wall = new THREE.PlaneGeometry(w, 2, 14, 18).translate(0, 1, back), floor = new THREE.PlaneGeometry(w, 1.0, 14, 10).rotateX(-Math.PI / 2).translate(0, 0.03, back + 0.5);
+  const sides = [-1, 1].map(s => new THREE.PlaneGeometry(1.0, 2, 10, 14).rotateY(-s * Math.PI / 2).translate(s * (DOOR.wide - 0.01), 1, back + 0.5));
   // The light follows the picture and not the shapes, so nobody sees where the floor ends.
   const glows = (c: Corner) => { const up = c.p.y * 0.766 - (c.p.z - back) * 0.643, d = clamp(1.05 - Math.hypot(c.p.x * 0.72, (up - 0.2) * 0.95)), color = C(0x171330).lerp(C(0x2f6f9c), d).lerp(C(0xa6f6ff), d ** 3.2); for (const k of [c.deep, c.main, c.pale]) k.copy(color); };
   return [wall, floor, ...sides].map(s => bare(soft(s, ROCK, glows)));
@@ -199,22 +201,29 @@ function mural(): { solid: Shape[]; glow: Shape[] } {
   slab(1.55, -1.98, 1.02, 1.62, -0.42, 161, add => { tower(add, -0.02, 0.24, 1.0); add(circle(-0.02, 0.24, 0.42, 9, -1.4, 1.4).map(([x, y]) => [x, y + 0.3] as const), 0.032); for (const [y, s] of [[1.36, 1], [1.2, 0.85]] as const) add(Array.from({ length: 9 }, (_, i) => [-0.4 * s + i * 0.1 * s, y + 0.05 * Math.sin(i * 1.9)] as const), 0.034); for (const [x, y] of [[-0.36, 0.98], [0.34, 1.02], [0.38, 0.6], [-0.4, 0.62]] as const) for (const a of [0, 1.05, 2.1]) add([[x - Math.sin(a) * 0.06, y - Math.cos(a) * 0.06], [x + Math.sin(a) * 0.06, y + Math.cos(a) * 0.06]], 0.024); add([[-0.4, 0.18], [0.4, 0.18]], 0.028); });
   return { solid, glow };
 }
+/** What moves of the machine, each around its own middle: the bronze rings, the big cog under them and the small one beside it, the crystal, and the splinters around that. */
+interface Moving { rings: Shape[]; cogs: { shape: Shape; at: Three }[]; gem: Shape; shards: { shape: Shape; far: number; up: number }[] }
 /** What the old people and the spirits built: a foot of stone and bronze that still turns, with a crystal afloat in its rings. */
-function machine(): { solid: Shape[]; glow: Shape[] } {
+function machine(): { solid: Shape[]; moving: Moving } {
   const { x, y, z } = CRYSTAL, on = (s: Shape, h = 0) => put(s, [x, h, z]);
   const cog = (r: number, teeth: number, thick: number) => soft(rings(5, teeth * 8, (t, a) => { const far = t < 0.25 ? t / 0.25 : t > 0.75 ? (1 - t) / 0.25 : 1, q = Math.cos(a * teeth), k = r * (1 + 0.13 * Math.max(-1, Math.min(1, q * 3))) * far; return V(-Math.cos(a) * k, (t - 0.5 < 0 ? -1 : 1) * thick * (t > 0.3 && t < 0.7 ? 0.8 : 1), Math.sin(a) * k); }), BRONZE, c => { if (noise(c.p.x * 5 + 3, c.p.z * 5, 971) > 0.6) toward(c, C(0x6aa892), 0.55); });
   const patina = (c: Corner) => { if (noise(c.p.x * 6 + 3, c.p.z * 6 + c.p.y * 5, 972) > 0.58) toward(c, C(0x5fa394), 0.6); };
   const solid = [
-    on(soft(turned([[0, 0], [0.66, 0], [0.68, 0.1], [0.6, 0.18], [0.56, 0.2], [0, 0.2]], 14, 40), SLAB, c => { if (noise(c.p.x * 3, c.p.z * 3 + c.p.y * 3, 973) > 0.6) tint(c, INNER_MOSS); })), on(cog(0.5, 14, 0.05), 0.26),
+    on(soft(turned([[0, 0], [0.66, 0], [0.68, 0.1], [0.6, 0.18], [0.56, 0.2], [0, 0.2]], 14, 40), SLAB, c => { if (noise(c.p.x * 3, c.p.z * 3 + c.p.y * 3, 973) > 0.6) tint(c, INNER_MOSS); })),
     on(soft(turned([[0.3, 0.28], [0.32, 0.34], [0.23, 0.46], [0.2, 0.66], [0.26, 0.82], [0.4, 0.92], [0.42, 1.0], [0.34, 1.02], [0.2, 0.96], [0, 0.94]], 24, 32), SLAB)), on(soft(new THREE.TorusGeometry(0.235, 0.04, 8, 28).rotateX(Math.PI / 2), BRONZE, patina), 0.56), on(soft(new THREE.TorusGeometry(0.415, 0.04, 8, 32).rotateX(Math.PI / 2), BRONZE, patina), 0.97),
-    ...([[0.56, 0.42, 0.25], [0.46, -0.75, -0.3]] as const).map(([r, tilt, turn]) => put(soft(new THREE.TorusGeometry(r, 0.032, 8, 48), BRONZE, patina), [x, y, z], [tilt, turn, 0])),
-    put(cog(0.23, 9, 0.045), [x + 0.68, 0.32, z + 0.28], [0.12, 0, -0.1]), put(soft(turned([[0, 0], [0.07, 0], [0.06, 0.32], [0, 0.34]], 6, 12), BRONZE), [x + 0.68, 0, z + 0.28]),
+    put(soft(turned([[0, 0], [0.07, 0], [0.06, 0.32], [0, 0.34]], 6, 12), BRONZE), [x + 0.68, 0, z + 0.28]),
     // Pipes that run to the slabs.
     ...([[[-0.5, 0.1, -0.35], [-0.9, 0.1, -0.9], [-1.25, 0.12, -1.35], [-1.38, 0.3, -1.6]], [[0.5, 0.1, -0.4], [0.9, 0.1, -0.95], [1.25, 0.12, -1.35], [1.38, 0.3, -1.6]], [[0, 0.1, -0.85], [0, 0.1, -1.4], [0, 0.14, -1.95]]] as readonly Three[][]).map(p => soft(tube(p, () => 0.07, 18, 10), BRONZE, patina)),
     ...([[-0.9, 0.1, -0.9, 0.68], [0.9, 0.1, -0.95, -0.68], [0, 0.1, -1.35, 0]] as const).map(([px, py, pz, turn]) => put(soft(new THREE.TorusGeometry(0.075, 0.03, 7, 16), BRONZE), [px, py, pz], [0, turn, 0])),
   ];
   const gem = soft(turned([[0, -0.34], [0.2, -0.02], [0.2, 0.06], [0, 0.34]], 6, 6), [0x3fb4d8, 0x9af2ff, 0xf4ffff]);
-  return { solid, glow: [on(gem, y), ...([[0.3, 0.32, 0.1, 0.05], [-0.28, 0.42, 0.05, 0.04], [0.1, 0.52, -0.12, 0.035], [-0.14, -0.36, 0.2, 0.03]] as const).map(([a, b, c, r]) => put(soft(turned([[0, -r * 1.6], [r, 0], [0, r * 1.6]], 4, 6), [0x3fb4d8, 0x9af2ff, 0xf4ffff]), [x + a, y + b, z + c]))] };
+  // The crystal's light is painted onto them where they stand, and then they come to their own middle.
+  const free = (shape: Shape, [a, b, c]: Three, tilt: Three = [0, 0, 0]) => lit(put(shape, [a, b, c], tilt)).translate(-a, -b, -c), big: Three = [x, 0.26, z], small: Three = [x + 0.68, 0.32, z + 0.28];
+  return { solid, moving: {
+    rings: ([[0.56, 0.42, 0.25], [0.46, -0.75, -0.3]] as const).map(([r, tilt, turn]) => free(soft(new THREE.TorusGeometry(r, 0.032, 8, 48), BRONZE, patina), [x, y, z], [tilt, turn, 0])),
+    cogs: [{ shape: free(cog(0.5, 14, 0.05), big), at: big }, { shape: free(cog(0.23, 9, 0.045), small), at: small }], gem,
+    shards: ([[0.32, 0.32, 0.05], [0.29, 0.42, 0.04], [0.17, 0.52, 0.035], [0.26, -0.36, 0.03], [0.4, 0.08, 0.035]] as const).map(([far, up, r]) => ({ far, up, shape: soft(turned([[0, -r * 1.6], [r, 0], [0, r * 1.6]], 4, 6), [0x3fb4d8, 0x9af2ff, 0xf4ffff]) })),
+  } };
 }
 /** What people left there, and what has grown since. */
 function left(): { solid: Shape[]; glow: Shape[] } {
@@ -237,7 +246,18 @@ function left(): { solid: Shape[]; glow: Shape[] } {
   }
   return { solid, glow };
 }
-export function inside(): { solid: Shape[]; glow: Shape[]; ground: Shape[] } {
-  const parts = [mural(), machine(), left()];
-  return { ground: [...wall(), ...floor()].map(lit), solid: parts.flatMap(p => p.solid).map(lit), glow: parts.flatMap(p => p.glow) };
+/** The bands of light that whirl up around the crystal, from the floor to over it: wide below, and close together at the top. Around its middle, from the ground. */
+export function whirl(): Shape {
+  const at: number[] = [], index: number[] = [], many = 60;
+  for (const [k, reach, wide] of [[0, 1, 0.2], [1, 0.86, 0.13], [2, 1.08, 0.17], [3, 0.72, 0.09]] as const) for (let i = 0; i <= many; i++) {
+    const t = i / many, a = k * TAU / 4 + t * TAU * 1.25, r = reach * (0.2 + 0.95 * (1 - t) ** 1.3), y = 0.12 + 2.35 * t, half = wide * Math.sin(Math.PI * t) ** 0.8 / 2, n = at.length / 3;
+    at.push(Math.sin(a) * r, y - half, Math.cos(a) * r, Math.sin(a) * r, y + half, Math.cos(a) * r);
+    if (i < many) index.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(index);
+  return g;
+}
+export function inside(): { solid: Shape[]; glow: Shape[]; ground: Shape[]; moving: Moving } {
+  const old = mural(), stands = machine(), rest = left();
+  return { ground: [...wall(), ...floor()].map(lit), solid: [old, stands, rest].flatMap(p => p.solid).map(lit), glow: [...old.glow, ...rest.glow], moving: stands.moving };
 }

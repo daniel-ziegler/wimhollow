@@ -66,6 +66,9 @@ it('comes up where its solved puzzle sank, and teaches once, inside', () => {
   const inside = fromCave(0, 0.9);
   adventure.moveTo(you, inside.x, inside.z);
   cave.ask!(adventure, you, { read: true });
+  // The crystal whirls first.
+  expect([thing()?.state.read, taught()]).toEqual([true, false]);
+  wait(TIMES.whirls + 200);
   expect(taught()).toBe(true);
   // A world that starts again lays no new garden there, and no second cave.
   puzzle.open!(adventure); wait(12_000);

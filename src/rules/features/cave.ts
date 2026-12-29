@@ -1,5 +1,6 @@
 // The small cave that comes up where a solved puzzle was, see rules/cave.ts. Its door opens for everyone and for good, and whoever reads the old machine inside learns for the whole group.
 import type { Adventure } from '../adventure';
+import type { Thing } from '../things';
 import { AT, caveOf, fromCave, FRONT, hasCave, INSIDE, isInside, MACHINE, MOUTH, isAt, OPENED_BY, TIMES } from '../cave';
 import { isDown } from './combat';
 import type { Feature } from './feature';
@@ -19,7 +20,7 @@ function solids(): { x: number; z: number; wide: number }[] {
 }
 const gardenOf = (adventure: Adventure) => adventure.thingsOf('garden').find(t => t.state.board === OPENED_BY.board);
 
-type Waits = 'sink' | 'rise' | 'open' | 'sleep';
+type Waits = 'sink' | 'rise' | 'open' | 'sleep' | 'give';
 /** Since when the world waits for what comes next: the puzzle to go back to sleep because everyone left, the puzzle to sink for good, the cave to come up, or its door to open. Starts over with the world, which only makes it take a little longer. */
 const waiting = new WeakMap<Adventure, { for: Waits; since: number }>();
 function waited(adventure: Adventure, what: Waits, ms: number): boolean {
@@ -42,6 +43,14 @@ function rise(adventure: Adventure) {
   adventure.add('spirit_cave', door.x, door.z);
   for (const { x, z, wide } of solids()) { const at = fromCave(x, z); adventure.add('cave_stone', at.x, at.z, { wide }); }
 }
+/** The crystal has whirled, and gives what it kept. */
+function give(adventure: Adventure, there: Thing) {
+  const player = adventure.players.get(Number(there.state.by)) ?? [...adventure.players.values()][0]!;
+  adventure.change(there, { given: true });
+  // The screens show what comes now as what this person found.
+  adventure.news('bag', { solved: player.id });
+  teach(adventure, OPENED_BY.place, player);
+}
 /** This far from its middle nobody is in its way. */
 const OUT = 4.3;
 export const cave: Feature = {
@@ -50,7 +59,7 @@ export const cave: Feature = {
     const garden = hasCave(adventure.land) && gardenOf(adventure);
     if (!garden) return;
     const there = caveOf(adventure.thingsOf('spirit_cave'));
-    if (there) { if (!there.state.open && waited(adventure, 'open', TIMES.rises)) adventure.change(there, { open: true }); return; }
+    if (there) { if (!there.state.open && waited(adventure, 'open', TIMES.rises)) adventure.change(there, { open: true }); else if (there.state.read && !there.state.given && adventure.players.size && waited(adventure, 'give', TIMES.whirls)) give(adventure, there); return; }
     if (garden.state.gone) { if (waited(adventure, 'rise', TIMES.sinks)) rise(adventure); return; }
     const solved = garden.state.solved || [...adventure.players.values()].some(p => gardenFor(adventure, p, garden).solved);
     if (solved) { if (waited(adventure, 'sink', TIMES.stays)) adventure.change(garden, { gone: true }); return; }
@@ -62,9 +71,6 @@ export const cave: Feature = {
   ask(adventure, player, { read }) {
     const there = caveOf(adventure.thingsOf('spirit_cave'));
     if (read !== true || !there || there.state.open !== true || there.state.read || isDown(adventure, player) || Math.hypot(player.x - AT.x, player.z - AT.z) > MACHINE.reach + 1 || !isInside(player)) return;
-    adventure.change(there, { read: true });
-    // The screens show what comes now as what this person found.
-    adventure.news('bag', { solved: player.id });
-    teach(adventure, OPENED_BY.place, player);
+    adventure.change(there, { read: true, by: player.id });
   },
 };
