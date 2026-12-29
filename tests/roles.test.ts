@@ -5,7 +5,7 @@ import { oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
 import { DASH, STEP_MS } from '../src/rules/config';
 import { BLADE_WAYS, ONE_BY_ONE, sweepTime, touches } from '../src/rules/features/blade-way';
 import { laidBoard } from '../src/rules/features/build';
-import { drainPlayer, harm, healthOf, hurtPlayer, isDown, layDown, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
+import { drainPlayer, harm, healthOf, hurtPlayer, isDown, KILLED, layDown, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
 import { fedOf } from '../src/rules/features/fed';
 import { snapsTo } from '../src/rules/features/healing';
 import { strike as ghost } from '../src/rules/features/echoes';
@@ -98,6 +98,16 @@ describe('a wide swing that hits one after the other', () => {
     const { done, lost } = tried(() => around(450));
     expect(lost[0]).toBeGreaterThan(0); expect(lost[3]).toBe(0);
     expect(done.filter(d => d === 'swung')).toHaveLength(1); expect(done).toHaveLength(lost.filter(much => much > 0).length + 1);
+  });
+  it('beats an enemy once, also one that the same swing has beaten already by what it set off', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'greatsword'), beaten: number[] = [];
+    m.run(4000); m.punch(ada, 0); m.run(620); m.punch(ada, 0); m.run(620);
+    const imps = [-0.6, 0.6].map(way => m.imp(X + Math.sin(way) * 1.4, Z + Math.cos(way) * 1.4));
+    // As the spice Peppery does: the first hit burns everyone around.
+    const burst: (typeof STRUCK)[number] = (adventure, { player }) => { for (const imp of imps) harm(adventure, player, imp, 1000); }, count: (typeof KILLED)[number] = (_, _player, imp) => { beaten.push(imp.id); };
+    const was = ONE_BY_ONE.on; ONE_BY_ONE.on = false; STRUCK.push(burst); KILLED.push(count);
+    try { m.punch(ada, 0); m.run(700); } finally { ONE_BY_ONE.on = was; STRUCK.splice(STRUCK.indexOf(burst), 1); KILLED.splice(KILLED.indexOf(count), 1); }
+    expect(beaten.sort()).toEqual(imps.map(imp => imp.id).sort());
   });
   it('goes for a ghost too, and each is hit once', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'greatsword');
