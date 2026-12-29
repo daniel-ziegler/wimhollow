@@ -7,6 +7,7 @@ import type { Wild } from './forest';
 import type { Scenery, Solid, Tile, WorldMap } from './map';
 import usual from './market-room.json';
 import large from './market-room-divided.json';
+import mended from './market-room-mended.json';
 
 const RIGHT = { x: 0.7431, z: -0.6691 }, DOWN = { x: 0.6691, z: 0.7431 };
 /** Where its middle lies on the map. */
@@ -74,9 +75,12 @@ function groundOf({ left, back, each, wide, deep, step, room: rooms, zone: zones
     },
   };
 }
-let older: MarketGround | undefined, larger: MarketGround | undefined;
+let older: MarketGround | undefined, larger: MarketGround | undefined, rebuilt: MarketGround | undefined;
 /** Where people can walk in it. */
 export const marketOf = (shape: MarketShape): MarketGround => (shape === 'large' ? larger ??= groundOf(large) : older ??= groundOf(usual));
+
+/** The larger one once half of the city stands again (features/mending.ts): the same cliffs, and other walls. */
+export const mendedMarket = (): MarketGround => (rebuilt ??= groundOf({ ...large, room: mended.room }));
 
 /** How far around it nothing grows, in tiles, and how far a treetop reaches up the screen. */
 const AROUND = 1.2, TREETOP = 6;

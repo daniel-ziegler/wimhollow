@@ -21,14 +21,15 @@ import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
-import { moonDoor, toMarket } from './market';
+import { isBeachShut } from './beach-gate';
+import { goesBack, moonDoor, toMarket } from './market';
+import { mendStageOf } from './mending';
 import { towerOf, towerStageOf } from './tower';
 import { mistOf } from './mist';
 import { oldOn, oldStates } from './old-puzzles';
 import { mountainOf } from '../rules/mountain';
 import { LESSON, placeOfGarden } from '../rules/features/puzzle-places';
-import { GUIDE_STEPS, INTRO_STEPS, type GuideStep } from '../rules/features/guide-steps';
-import { TUFTS } from '../rules/features/guide';
+import { GUIDE_STEPS, INTRO_STEPS, TUFTS, type GuideStep } from '../rules/features/guide-steps';
 import { AT_TABLET, fromRuin, ruinOf } from '../rules/features/ruin';
 import { INTRO_SPOTS } from '../rules/intro-land';
 import { canSew, hasSewn } from './sewing';
@@ -254,7 +255,7 @@ export function nextFor(game: Game, now: Stop | null): Next {
   const told = TOLD.get(game), far = (p: { x: number; z: number }) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
   if (!told) return { stop: null, line: null };
   const market = toMarket(game);
-  if (market) return { stop: { x: market.x, z: market.z, aside: 0.7 }, line: market.open ? null : 'market.door' };
+  if (market) return { stop: { x: market.x, z: market.z, aside: 0.7 }, line: market.gate ? 'beach.gate' : market.open ? null : 'market.door' };
   if (isFree(game)) return { stop: null, line: null };
   if (game.intro) {
     const { hover, line = null, places } = onIntro(game, ownStep(game, told.guide ?? 'done')).at(-1)!, at = hover?.(now) ?? null, place = at ? null : places()[0];
@@ -364,6 +365,9 @@ function benchGoal(game: Game, done: boolean): Goal {
 /** With the moon piece in the bag. The first goal, whatever else there is to do. */
 function marketGoal(game: Game): Goal[] {
   const to = toMarket(game);
+  // From the beach there is only one way out.
+  if (to?.gate) return [{ text: 'Open the driftwood gate', done: false, id: 'beach-gate', reached: () => !isBeachShut(game), about: 'now.gate', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }];
+  if (to && goesBack(game)) return [{ text: 'Go back to the market with Wim', done: false, id: 'mending', reached: () => mendStageOf(game) === 'done', about: 'now.mend', leads: 'mend.lead', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }];
   return to ? [{ text: 'Follow Wim to the market', done: false, id: 'market', about: 'now.market', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }] : [];
 }
 /** Once the Tollstorm is beaten: the end of the alpha, in the ruined market. */
@@ -373,7 +377,7 @@ function towerGoal(game: Game): Goal[] {
 }
 /** With the light from the temple. */
 const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: 'Clear the mountain mist in the north', done: false, id: 'mist', about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
-/** Everyone solves the puzzles together. The weapon and the Wartlock are your own. */
+/** The weapon and the Wartlock are your own, and on land where they lie in the ground the puzzles too. */
 export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...marketGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
 function usualGoals(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {

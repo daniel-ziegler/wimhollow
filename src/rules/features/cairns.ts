@@ -1,13 +1,15 @@
-// The cairn puzzle, in the Mushroom Hollow. Everyone sees the same stones, and anyone can move them.
+// The cairn puzzle, in the Mushroom Hollow. Everyone sees the same stones, and anyone can move them, except where puzzles lie in the ground: there each person has their own (own-puzzles.ts).
 // See cairn-stones.ts for its rules. Finishing it teaches everyone the sword. Worlds with gear have more of them, each with its own stones and
 // recipes: puzzle-places.ts lists them, and everything here about one of them goes by the `place` in its state.
 import { placesIn, type Spot } from '../hollow';
 import type { WorldMap } from '../map';
 import type { Adventure } from '../adventure';
-import { isUp, PAST, risesOn, type Old } from '../cave';
-import type { Thing } from '../things';
+import { isEachOwn, isUp, PAST, risesOn, type CaveWalls, type Old } from '../cave';
+import type { Thing, ThingState } from '../things';
 import { after, allowed, DEAL, isWon, movesText, readMoves, withMove, type Move } from './cairn-stones';
 import type { Feature } from './feature';
+import { solvedAlone } from './levels';
+import { changeStones, forgetOwn, sharing, stonesFor } from './own-puzzles';
 import { CAIRN_PLACE_IDS, cairnsPlace, clearFinds, endWaiting, isBuiltOn, isCairnPlace, keepWaiting, puzzleOfStep, shrinesAside, stepsAt, type CairnPlace } from './puzzle-places';
 import { teach } from './teaching';
 
@@ -40,25 +42,31 @@ const known = new WeakMap<WorldMap, readonly Old[]>(), ROUND = (3.75 - PAST) * 2
 /** How far behind the piles that middle is. */
 export const BEHIND = 0.9;
 /** What attempts call a step: 1 is the first. Those of the other places have its name in front. */
-export const boardOf = (thing: Thing) => `${placeOf(thing) === 'cairns1' ? '' : `${placeOf(thing)} `}${Number(thing.state.step) + 1}`;
+export const boardOf = (thing: Pick<Thing, 'state'>) => `${placeOf(thing) === 'cairns1' ? '' : `${placeOf(thing)} `}${Number(thing.state.step) + 1}`;
 export const cairnsIn = (things: Iterable<Thing>, place: CairnPlace = 'cairns1'): Thing | undefined => { for (const t of things) if (t.kind === 'cairns' && placeOf(t) === place) return t; return undefined; };
 /** Changes with the stones of a place, so that a swapped board starts over by itself. The first place counts by hand, see DEAL. */
 const dealOf = (place: CairnPlace) => (place === 'cairns1' ? DEAL : [...JSON.stringify(stepsAt(place))].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 1_000_003, 7));
-/** Lays the slabs that this step needs, and takes away what it doesn't. */
-function laySlabs(adventure: Adventure, middle: Spot, step: number, place: CairnPlace, shows = true) {
-  const old = risesOn(adventure.land.map), { small = [] } = stepsAt(place)[step]!, spots = shows ? stepsAt(place)[step]!.spots : [], laid = adventure.thingsOf('cairn_slab').filter(s => placeOf(s) === place);
+/** Lays the slabs that this step needs, and takes away what it doesn't. Where the stones come out of the ground each person has their own, which `slabsUp` makes solid and the drawing of the stones shows, so none are things there. */
+function laySlabs(adventure: Adventure, middle: Spot, step: number, place: CairnPlace) {
+  const { small = [] } = stepsAt(place)[step]!, spots = risesOn(adventure.land.map) ? [] : stepsAt(place)[step]!.spots, laid = adventure.thingsOf('cairn_slab').filter(s => placeOf(s) === place);
   for (const slab of laid.slice(spots.length)) adventure.remove(slab);
   spots.forEach((_, i) => {
     const slab = laid[i], isSmall = small.includes(i);
-    if (!slab) { const { x, z } = beside(middle, slabAcross(i), 0); adventure.add('cairn_slab', x, z, { small: isSmall, place, old }); }
-    else if ((slab.state.small === true) !== isSmall || slab.state.old !== old) adventure.change(slab, { small: isSmall, old });
+    if (!slab) { const { x, z } = beside(middle, slabAcross(i), 0); adventure.add('cairn_slab', x, z, { small: isSmall, place }); }
+    else if ((slab.state.small === true) !== isSmall) adventure.change(slab, { small: isSmall });
   });
 }
-/** The slabs lie there only while the piles are out of the ground. */
-export const showSlabs = (adventure: Adventure, piles: Thing) => laySlabs(adventure, piles, Number(piles.state.step), placeOf(piles), isUp(piles.state));
+export const showSlabs = (adventure: Adventure, piles: Thing) => laySlabs(adventure, piles, Number(piles.state.step), placeOf(piles));
+/** The slabs of the stones that are out of the ground for one person, which nobody walks through. */
+export const slabsUp = (all: readonly { readonly at: Old; readonly state: ThingState }[]): CaveWalls[] => all.flatMap(({ at, state }) => {
+  if (!at.stones || !isUp(state)) return [];
+  const middle = beside(at, 0, BEHIND), spots = stepsAt(at.id as CairnPlace)[Number(state.step)]?.spots ?? [];
+  return [{ ...middle, reach: 4.6, solids: spots.map((_, i) => ({ ...beside(middle, slabAcross(i), 0), radius: 0.5 })) }];
+});
 /** Starts every cairn puzzle over for everyone. */
 export function topple(adventure: Adventure) {
   for (const place of CAIRN_PLACE_IDS) endWaiting(adventure, place);
+  if (isEachOwn(adventure)) forgetOwn(adventure, 'cairns');
   for (const thing of [...adventure.thingsOf('cairns')]) {
     adventure.attempts.over('cairns', boardOf(thing), 'reset');
     adventure.change(thing, { step: 0, moves: '', solved: false, hint: '', gone: false, up: !risesOn(adventure.land.map), cave: 0 });
@@ -99,59 +107,64 @@ function openMore(adventure: Adventure) {
     }
     if (built.x !== at.x || built.z !== at.z) { move(adventure, built, place, at); continue; }
     if (built.state.deal !== deal) adventure.change(built, { deal, step: 0, moves: '', solved: false, hint: '', gone: false, cave: 0 });
-    if (!built.state.solved) showSlabs(adventure, built);
+    if (!built.state.solved || risesOn(adventure.land.map)) showSlabs(adventure, built);
   }
 }
 const isMove = (value: unknown): value is Move => Array.isArray(value) && value.length === 3 && value.every(n => Number.isInteger(n) && n >= 0 && n <= 9);
 
 export const cairns: Feature = {
+  seen: { cairns: stonesFor },
   open(adventure) {
     const middle = cairnsSpot(adventure.land.map), built = cairnsIn(adventure.thingsOf('cairns')), steps = stepsAt('cairns1');
     // Finished before it taught anything.
     if (built?.state.solved && !adventure.gear) adventure.learn('thorn_sword');
     // The last step has other stones than when these moves were made. Solved stays solved.
     if (built && built.state.deal !== DEAL) adventure.change(built, built.state.step === steps.length - 1 && !built.state.solved ? { moves: '', deal: DEAL } : { deal: DEAL });
-    if (built && !built.state.solved) showSlabs(adventure, built);
+    if (built && (!built.state.solved || risesOn(adventure.land.map))) showSlabs(adventure, built);
     if (!built && middle) build(adventure, 'cairns1', middle);
     if (adventure.gear) openMore(adventure);
   },
   boards(adventure) {
     return adventure.thingsOf('cairns').flatMap(thing => {
-      const step = stepsAt(placeOf(thing))[Number(thing.state.step)];
-      if (!step || thing.state.solved || !isUp(thing.state)) return [];
-      return [{ puzzle: 'cairns', board: boardOf(thing), x: thing.x, z: thing.z, come: COME, go: GO, layout: step, moves: readMoves(step, thing.state.moves).map(m => [...m]) }];
+      const one = (state: ThingState, of?: string) => {
+        const step = stepsAt(placeOf(thing))[Number(state.step)];
+        return !step || state.solved || !isUp(state) ? [] : [{ puzzle: 'cairns', board: boardOf({ state }), ...(of !== undefined && { of }), x: thing.x, z: thing.z, come: COME, go: GO, layout: step, moves: readMoves(step, state.moves).map(m => [...m]) }];
+      };
+      return isEachOwn(adventure) ? [...adventure.players.values()].flatMap(p => one(stonesFor(adventure, p, thing), adventure.key(p))) : one(thing.state);
     });
   },
   /** { place, step, at } say which stones the browser saw: where, the step, and how many moves were made. Then { move }, { undo } or { again }. With { no } the move wasn't allowed there. */
   ask(adventure, player, { place = 'cairns1', step, at, move, undo, again, no }) {
     if (!isCairnPlace(place)) return;
-    const thing = cairnsIn(adventure.thingsOf('cairns'), place), steps = stepsAt(place);
-    if (!thing || thing.state.solved || !isUp(thing.state) || step !== thing.state.step || Math.hypot(player.x - thing.x, player.z - thing.z) > REACH) return;
+    const thing = cairnsIn(adventure.thingsOf('cairns'), place), steps = stepsAt(place), state = thing && stonesFor(adventure, player, thing);
+    if (!thing || !state || state.solved || !isUp(state) || step !== state.step || Math.hypot(player.x - thing.x, player.z - thing.z) > REACH) return;
     const now = steps[Number(step)]!;
-    let moves = readMoves(now, thing.state.moves);
+    let moves = readMoves(now, state.moves);
     // Someone else was quicker. Their move is on its way to this browser.
     if (at !== moves.length) return;
-    const { attempts } = adventure, board = boardOf(thing);
+    const { attempts } = adventure, board = boardOf({ state }), change = (to: ThingState) => changeStones(adventure, player, thing, to);
     if (undo === true || again === true) {
       const left = again === true ? [] : moves.slice(0, -1);
-      if (moves.length) { attempts.now(player, 'cairns', board, left.map(m => [...m])); adventure.change(thing, { moves: movesText(left) }); }
+      if (moves.length) { attempts.now(player, 'cairns', board, left.map(m => [...m])); change({ moves: movesText(left) }); }
       return;
     }
     if (no === true) { if (isMove(move) && !allowed(after(now, moves), move)) attempts.no(player, 'cairns', board, [...move]); return; }
     if (!isMove(move) || !allowed(after(now, moves), move)) return;
     moves = withMove(now, moves, move);
     attempts.now(player, 'cairns', board, moves.map(m => [...m]));
-    if (isWon(after(now, moves))) { attempts.over('cairns', board, 'solved'); adventure.news('bag', { solved: player.id }); }
-    if (!isWon(after(now, moves))) adventure.change(thing, { moves: movesText(moves) });
-    else if (thing.state.step === steps.length - 1) {
-      adventure.change(thing, { moves: movesText(moves), solved: true });
+    if (isWon(after(now, moves))) { attempts.over('cairns', board, 'solved', isEachOwn(adventure) ? player : undefined); for (const one of isEachOwn(adventure) ? sharing(adventure, player) : adventure.players.values()) adventure.news('bag', { solved: player.id }, one); }
+    if (!isWon(after(now, moves))) change({ moves: movesText(moves) });
+    else if (state.step === steps.length - 1) {
+      change({ moves: movesText(moves), solved: true });
+      if (isEachOwn(adventure)) solvedAlone(adventure, player);
       if (!adventure.gear) adventure.learn('thorn_sword');
     } else {
       const next = Number(step) + 1;
-      adventure.change(thing, { step: next, moves: '' });
+      change({ step: next, moves: '' });
       laySlabs(adventure, thing, next, place);
     }
-    const puzzle = adventure.gear && isWon(after(now, moves)) && puzzleOfStep(place, Number(step));
+    // Where the stones leave a cave, that gives it.
+    const puzzle = adventure.gear && !isEachOwn(adventure) && isWon(after(now, moves)) && puzzleOfStep(place, Number(step));
     if (puzzle) teach(adventure, puzzle, player);
   },
 };

@@ -108,7 +108,8 @@ const around = (adventure: Adventure, planter: Thing) => bedOf(adventure.things.
 /** On the longer first trail gem plants grow this many times faster, and one pick is enough for the wand and the sword, so that nobody has to wait for them. */
 const ON_TRAIL = { faster: 5, fruit: 6 } as const;
 const isTrail = (adventure: Adventure, player: Player) => isIntro(adventure) || isOnOwn(adventure, player);
-const paceOf = (adventure: Adventure, player: Player, crop: string) => (crop === 'gem' && isTrail(adventure, player) ? ON_TRAIL.faster : 1);
+/** Also for a friend who is past it, so that their pick doesn't slow down the plant of someone who isn't. */
+const paceOf = (adventure: Adventure, player: Player, crop: string) => (crop === 'gem' && (isTrail(adventure, player) || [...adventure.players.values()].some(p => isOnOwn(adventure, p))) ? ON_TRAIL.faster : 1);
 /** Puts a seed from someone's bag into an empty planter. */
 export function sow(adventure: Adventure, player: Player, planter: Thing, seed: ItemId): boolean {
   const crop = cropFrom(seed), { now } = adventure;

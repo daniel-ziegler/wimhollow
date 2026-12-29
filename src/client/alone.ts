@@ -1,7 +1,7 @@
 // A world that runs in this page only: no server, no family code, nothing saved but your look. For trying things quickly.
-import { PUZZLE, query, STAGE, TEST, TRY } from './address';
+import { CHECKS_SPEED, PUZZLE, query, STAGE, TEST, TRY } from './address';
 import { BEGINS } from './intro';
-import { drainPlayer } from '../rules/features/combat';
+import { drainPlayer, growHealth } from '../rules/features/combat';
 import { finish as finishWartlock } from '../rules/features/ending';
 import { Adventure, NEW_ADVENTURE, type SavedAdventure } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
@@ -9,7 +9,7 @@ import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
 import { BOSS_KINDS, bossesOf, homeOf, hurryBoss } from '../rules/features/bosses';
 import { BEGIN, isFight, keepTrying, tryFight } from '../rules/features/crags-try';
 import { clearingOf, keepTryingOffhand, prepareOffhands, trialOf, tryOffhand } from '../rules/features/offhands-try';
-import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, wearFeel } from '../rules/features/feel-try';
+import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, sewnFeel, sewnNow, wearFeel } from '../rules/features/feel-try';
 import { Endless } from '../rules/features/endless';
 import { askFood, type FoodAsk } from '../rules/features/food-try';
 import { giveGoals } from '../rules/features/goals';
@@ -25,7 +25,7 @@ import { tryChopping } from '../rules/features/chopping-try';
 import { tryMining } from '../rules/features/mining-try';
 import { bringHog } from '../rules/features/hogs';
 import { offAtOnce, wearAtOnce } from '../rules/features/quick-gear';
-import { isItemId, isWearSlot } from '../rules/items';
+import { isItemId, isWearSlot, type ItemId } from '../rules/items';
 import { difficultyOf, setDifficulty, type Difficulty } from '../rules/features/difficulty';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
@@ -265,6 +265,21 @@ export class Alone {
     if (BOSS) hurryBoss(this.adventure, BOSS);
   }
 
+  /** For the speed test: everyone wears a full patchwork, each another one, and so many friends fight every enemy nearby. */
+  private fighters(count: number) {
+    const { adventure, helpers, you } = this, boards = sewnNow();
+    if (!adventure || !helpers) return;
+    const dress = (player: Player, id: (typeof boards)[number]) => {
+      const has: Partial<Record<ItemId, number>> = { needle: 1 };
+      for (const { item } of sewnBoard(id).pieces) has[item] = (has[item] ?? 0) + 1;
+      adventure.give(player, has); wearFeel(adventure, player, sewnFeel(id));
+    };
+    let friend = 0;
+    if (!helpers.count) dress(you, boards[0]!);
+    helpers.hunts = player => { adventure.joined(player); dress(player, boards[++friend % boards.length]!); growHealth(adventure, player, 10); };
+    helpers.set(Math.min(5, Math.max(0, Math.floor(count))));
+  }
+
   send(m: ClientMessage): boolean {
     const { world, you } = this;
     switch (m.t) {
@@ -288,6 +303,7 @@ export class Alone {
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.level === 'number') { if (this.adventure) beLevel(this.adventure, you, m.ask.level); }
         else if ((BETWEEN || FEEL) && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.sees === 'boolean') this.adventure?.news('bag', { opens: m.ask.sees ? 'board' : 'none' }, you);
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && 'between' in m.ask) { const asked = askedOf(m.ask.between); if (this.adventure && this.helpers && asked) { this.helpers.set(asked.tank && asked.fight ? 1 : 0); fightBetween(this.adventure, you, asked); } }
+        else if (CHECKS_SPEED && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.fighters === 'number') this.fighters(m.ask.fighters);
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') { if (this.helpers) { this.helpers.practice = true; this.helpers.runs = m.ask.runs === true; this.helpers.set(Math.min(MOST_FRIENDS, Math.max(0, Math.floor(m.ask.friends)))); } }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'feel' in m.ask) { const feel = feelOf(m.ask.feel); if (this.adventure && feel) wearFeel(this.adventure, you, feel, Array.isArray(m.ask.bare) ? m.ask.bare.filter(isWearSlot) : []); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only); }
