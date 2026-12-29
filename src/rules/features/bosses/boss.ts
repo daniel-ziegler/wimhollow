@@ -21,6 +21,8 @@ export const bodiesOf = (kind: BossKind) => `boss:${kind}`;
 export const backAt = (kind: BossKind) => `${kind}:back`;
 export { seconds, steps };
 /** Set for whoever fought and lost the connection before their friends won, until they are back and have got their part. */
+/** What it holds for whoever was there and has their XP already, until the farewell hands out the rest. */
+const ITEMS_ONLY = 'items';
 export const missedNote = (kind: BossKind, key: string) => `boss:missed:${kind}:${key}`;
 /** In seconds, tiles and health. */
 export const BOSS = {
@@ -231,7 +233,8 @@ export abstract class Boss {
   }
   private reward(p: Player) {
     if (!this.owed.delete(p)) return;
-    const { adventure } = this, { items, says } = this.gifts(p);
+    const { adventure } = this, note = missedNote(this.kind, adventure.key(p)), { items, says } = this.gifts(p);
+    if (adventure.recall(note)) adventure.remember(note, null);
     adventure.give(p, items);
     for (const item of Object.keys(items) as ItemId[]) if (item !== 'glow_gem') adventure.news('bag', { got: item }, p);
     const words = `You beat ${this.name.replace('The', 'the')}! ${says}`;
@@ -243,9 +246,9 @@ export abstract class Boss {
   welcome(p: Player) {
     const key = this.adventure.key(p);
     if (this.leavers.delete(key) && this.fights) this.hitBy.add(p.id);
-    if (!this.adventure.recall(missedNote(this.kind, key))) return;
-    this.adventure.remember(missedNote(this.kind, key), null);
-    this.owed.add(p); gainXp(this.adventure, p, BOSS.xp, 'fight');
+    const missed = this.adventure.recall(missedNote(this.kind, key));
+    if (!missed) return;
+    this.owed.add(p); if (missed !== ITEMS_ONLY) gainXp(this.adventure, p, BOSS.xp, 'fight');
     this.reward(p);
     // Nobody saw it fall, so there is nothing to wait for.
     const words = this.words.get(p);
@@ -298,6 +301,8 @@ export abstract class Boss {
       for (const p of this.adventure.players.values()) if (this.counts(p) && (this.hitBy.has(p.id) || far(p, this) < BOSS.shares)) { this.owed.add(p); gainXp(this.adventure, p, BOSS.xp, 'fight'); }
       for (const key of this.leavers) this.adventure.remember(missedNote(this.kind, key), true);
       if (!this.farewell.gives) for (const p of this.owed) this.reward(p);
+      // Saved, because the world may restart before the farewell is over.
+      else for (const p of this.owed) this.adventure.remember(missedNote(this.kind, this.adventure.key(p)), ITEMS_ONLY);
     } else if (!stunned && this.stagger >= full) this.stun();
     this.share();
   }
