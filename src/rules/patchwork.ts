@@ -230,7 +230,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   // What to do with spirit energy, see features/energy.ts. The barrel has two sides, and each gives something up.
   rain_barrel: charm(two, [[1, R]], ({ over }) => (over ? { holds: -0.35, quicker: 0.6 } : { holds: 1, quicker: -0.1 }), { over: true }),
   swallow: charm(one, [[0, R]], () => ({ drinks: 25 })),
-  full_moon: charm(one, [[0, R]], () => ({ brims: 0.35 })),
+  full_moon: charm(one, [[0, R]], () => ({ brims: 0.7 })),
   blood_thistle: charm(one, [[0, R]], () => ({ bleeds: true })),
   kettle_drum: charm(two, [[1, R]], () => ({ drums: 1 }), { most: 1 }),
   bluebell: charm(one, [], undefined, { guards: 0.1 }),
