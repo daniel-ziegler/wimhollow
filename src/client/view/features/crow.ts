@@ -1,4 +1,5 @@
 // The crows beside the puzzles, what people feed them, and the marks they leave in a fence garden. The move they show at the cairns is drawn with the stones, in cairns.ts.
+import { discAt } from '../discs';
 import * as THREE from 'three';
 import { beside, cairnsIn, slabAcross } from '../../../rules/features/cairns';
 import { CLUES, cluesIn, crowAt, FOOD, hintsAt, perchAt, perchAtCairns, waitsAt, type Clue, type CrowNews } from '../../../rules/features/crow';
@@ -10,7 +11,8 @@ import type { Game } from '../../game';
 import { STACKINGS } from '../../stacking';
 import { Batch } from '../ink';
 import { shapeOfItem } from '../items';
-import { heightAt } from '../mountain/ground';
+import { groundAt, heightAt } from '../mountain/ground';
+import { isUp, risesOn } from '../../../rules/cave';
 import { COLORS } from '../palette';
 import { bare, join, part } from '../shapes';
 import { heights } from './cairns';
@@ -100,10 +102,13 @@ function gardenPlace(game: Things, fencing: Fencing): Place {
   group.add(crossed.group);
   return {
     id, food: FOOD.garden, group, bird,
-    now: () => (mine() && waitsAt(garden, other => boardOf(game, other)?.state.solved === true, game.intro) ? { perch, rest: perch } : null),
+    now: () => (mine() && isUp(mine()!.state) && waitsAt(garden, other => boardOf(game, other)?.state.solved === true, game.intro) ? (perch.y = PERCH + groundAt(spot.x, spot.z), { perch, rest: perch }) : null),
     forget() { marks = []; told = null; },
     frame(now, here) {
-      const clues = cluesIn(garden, mine()?.state.clues);
+      // One that came out of the ground is higher than the others.
+      const high = discAt(garden.x, garden.z);
+      for (const batch of [crossed, ...strings.values()]) batch.group.position.y = high;
+      const it = mine(), clues = it && !isUp(it.state) ? [] : cluesIn(garden, it?.state.clues);
       if (told === null || clues.length < told) { marks = clues.map(clue => ({ clue, since: -1e9 })); if (told !== null) bird.sit(perch); told = clues.length; }
       for (const clue of clues.slice(told)) {
         const to = middle(clue.line);
@@ -138,8 +143,8 @@ function cairnsPlace(game: Things, at: CairnPlace): Place {
     now() {
       const thing = mine();
       const { tip, held, shown } = stacking, { crow } = shown;
-      if (!thing || thing.state.solved || crow === undefined && !(hintsAt(at, Number(thing.state.step)) && stacking.hasHints)) return null;
-      const spot = perchAtCairns(thing), perch = new THREE.Vector3(spot.x, PERCH + heightAt(spot.x, spot.z), spot.z);
+      if (!thing || !isUp(thing.state) || thing.state.solved || crow === undefined && !(hintsAt(at, Number(thing.state.step)) && stacking.hasHints)) return null;
+      const spot = perchAtCairns(thing, risesOn(game.land.map)), perch = new THREE.Vector3(spot.x, PERCH + heightAt(spot.x, spot.z), spot.z);
       const on = (slab: number) => { const { x, z } = beside(thing, slabAcross(slab), 0), pile = shown.spots[slab]!; return new THREE.Vector3(x, heightAt(x, z) + 0.17 + (pile.length ? heights(pile).at(-1)! + 0.49 : 0), z); };
       // Where it is part of the puzzle, it stays on its slab whatever it has shown.
       if (crow !== undefined) return { perch, rest: on(crow) };

@@ -7,6 +7,7 @@ import { LARGE } from './areas-map';
 import { LOOSE, withClusters } from './hollow-clusters';
 import { forest } from './forest';
 import { craftYard } from './craft-yard';
+import { risingGround } from './rising-ground';
 import { dividedOutline, withBridgesDry, withDivides, withMoreRoom } from './divided-land';
 import { withClearing } from './grove-land';
 import { FAR, NEAR, withHollow } from './hollow';
@@ -29,7 +30,7 @@ import { FURTHER_LEFT, withPondsMoved, withWaterfall } from './waterfall';
 import { withIntroTrail } from './intro-land';
 import { withMarket } from './market';
 import { inTheWay, WIDE, WIDE_GAPS, withOpenings, withPlaces } from './wide-land';
-import { CALM_DIRT, HOLLOW_BY, NEAR_GLADE, TO_WIDE_HOLLOW, WIDE_DIRT, WIDE_GLADE, WIDE_PONDS } from './wide-map';
+import { CALM_DIRT, FURTHER_IN, HOLLOW_BY, NEAR_GLADE, TO_WIDE_HOLLOW, WIDE_DIRT, WIDE_GLADE, WIDE_PONDS } from './wide-map';
 import { wider, withoutLake } from './wider-land';
 
 const farHollow = () => withHollow(wider(withoutLake(withClearing(forest(20261225)), NEAR), 184), FAR);
@@ -70,8 +71,10 @@ const byTheRiver = (points: Layout['ponds'][number]) => points.some(([x, z]) => 
 
 const beforeCoast = (dirt = WIDE_DIRT, up = withMountain) => wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true, true, true), byTheRiver, dirt, up);
 const riverWest = (dirt = WIDE_DIRT) => withCoast(beforeCoast(dirt), RIVER_WEST);
+/** The same land with the Seamantis at another spot of her glade. The land under a save stays as it was, so saved worlds have her there too. */
+const mantisAt = (spot: { x: number; z: number }, land: WorldMap): WorldMap => ({ ...land, mantis: { ...land.mantis!, ...spot } });
 /** The same land with the start on a plateau of its own, more room behind it, and rivers, rocks and steps between the areas. */
-const divided = (deeper = false, drawn = false, up = withMountain) => withBridgesDry(withCoast(withDivides(withMoreRoom(withGlade(withIntroTrail(beforeCoast(CALM_DIRT, up)), NEAR_GLADE)), deeper, drawn), dividedOutline(RIVER_WEST, drawn, up === withClimb)));
+const divided = (deeper = false, drawn = false, up = withMountain) => mantisAt(FURTHER_IN, withBridgesDry(withCoast(withDivides(withMoreRoom(withGlade(withIntroTrail(beforeCoast(CALM_DIRT, up)), NEAR_GLADE)), deeper, drawn), dividedOutline(RIVER_WEST, drawn, up === withClimb))));
 
 /** A saved world remembers its land by name, so never change what a name makes once people have been there. Add a new name. */
 export const LANDS = {
@@ -153,12 +156,13 @@ export const LANDS = {
   'meadow-1': meadow,
   /** The same with a few trees and a pond, for ?test=craft. */
   'yard-1': craftYard,
+  'rising-1': risingGround,
 } as const satisfies Record<string, () => WorldMap>;
 export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-12', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'divided-6', meadow: 'meadow-1', yard: 'yard-1' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-12', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'divided-6', meadow: 'meadow-1', yard: 'yard-1', rising: 'rising-1' } as const satisfies Record<string, LandName>;
 /** The lands before those that saves may still stand on. The build makes them ahead too, because a move needs the old land and the new one, and making one of them during the move once took longer than the hosting allows. */
 export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3', 'divided-1', 'divided-2', 'divided-3', 'divided-5'];
 export type WorldName = keyof typeof WORLDS;
@@ -167,7 +171,7 @@ export const HOME = 'divided' satisfies WorldName;
 /** Worlds with the game's features: bags, Use, crafting and so on. `testing` adds the tools that hand out any item. `gear` is the switch for Alpha 1.0: roles through gear, the patchwork board, levels. Everything new asks for it, as `adventure.gear` or `game.gear`, so the other worlds stay as they are. `intro` is the longer first trail, see INTRO_STEPS in features/guide-steps.ts. */
 /** Never in the alpha, whatever its page asks for. */
 const testing = !ALPHA;
-export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true; intro?: true } } = { prototype: { testing }, hollow: { testing }, gear: { testing, gear: true }, wide: { testing, gear: true, intro: true }, intro: { testing, gear: true, intro: true }, divided: { testing, gear: true, intro: true }, meadow: { testing, gear: true }, yard: { testing, gear: true } };
+export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true; intro?: true } } = { prototype: { testing }, hollow: { testing }, gear: { testing, gear: true }, wide: { testing, gear: true, intro: true }, intro: { testing, gear: true, intro: true }, divided: { testing, gear: true, intro: true }, meadow: { testing, gear: true }, yard: { testing, gear: true }, rising: { testing, gear: true } };
 export const isWorldName = (value: unknown): value is WorldName => typeof value === 'string' && Object.hasOwn(WORLDS, value);
 /** The same for a world that people can join. The meadow and the yard run in one page only. */
 export const isSharedWorld = (value: unknown): value is WorldName => isWorldName(value) && !isLone(value);

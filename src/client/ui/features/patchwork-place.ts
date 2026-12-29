@@ -1,11 +1,12 @@
 // Where something may go on the patchwork while it is in hand, and the help with the very first patch.
 // Squares with room get a quiet warm tint, and all else stays as it is. Only what is right under the hand gets a clear outline, and a cross with a word why where it can't go, so that nothing depends on color alone.
 import type { ItemId } from '../../../rules/items';
-import { cellsOf, FIELD, fits, inField, keyOf, pieceOf, pocketsFit, pocketsIn, type Board, type Cell } from '../../../rules/patchwork';
+import { cellsOf, FIELD, fits, inField, keyOf, pieceOf, pocketsFit, pocketsIn, wornIn, type Board, type Cell, type Placed } from '../../../rules/patchwork';
 import { tuned } from '../../tune';
 import { around } from '../kinds';
+import { BAD, THREAD } from '../swap-motion';
 
-const Q = 64, S = FIELD * Q, THREAD = '#d9951f', BAD = '#c9493c', INK = '#1d1830';
+const Q = 64, S = FIELD * Q, INK = '#1d1830';
 const SQUARES = Array.from({ length: FIELD * FIELD }, (_, i): Cell => [i % FIELD, Math.floor(i / FIELD)]);
 
 /** Every square that a piece could cover in one of these turns. board: without the piece itself. */
@@ -14,13 +15,23 @@ export function roomForPiece(board: Board, item: ItemId, turns: readonly number[
 }
 /** The same for a pocket. others: the pockets that stay where they are. */
 export const roomForPocket = (board: Board, others: ReadonlySet<number>): Set<number> => new Set(SQUARES.filter(c => pocketsFit(board, [c], others)).map(c => keyOf(...c)));
-/** Why it doesn't fit there, in a few words. board: without the piece itself. item: null for a pocket. */
-export function whyNoRoom(board: Board, item: ItemId | null, cells: readonly Cell[]): string {
+/** Why it doesn't fit there, in a few words. board: without the piece itself. item: null for a pocket. brings: it has pockets of its own. */
+export function whyNoRoom(board: Board, item: ItemId | null, cells: readonly Cell[], brings = false): string {
   if (!cells.every(inField)) return 'Over the edge';
   if (!item) return 'A pocket needs a free square';
   const pockets = pocketsIn(board), on = cells.filter(c => pockets.has(keyOf(...c))).length;
-  if (pieceOf(item)!.free) return on ? 'Gear goes beside the white pockets' : 'Something is in the way';
-  return on === cells.length ? 'Something is in the way' : on ? 'All of it needs white pockets' : 'Only in the white pockets';
+  if (pieceOf(item)!.free) return on ? wornIn(item) ? 'Gear goes beside the white pockets' : 'Only on the purple field' : 'Something is in the way';
+  return brings || on === cells.length ? 'Something is in the way' : on ? 'All of it needs white pockets' : 'Only in the white pockets';
+}
+
+/** A patch that goes where a pocket is missing takes its own along: only as many as it needs, so whatever lies there already is used first. board: without the patch itself. was: where it lay. Null where something is in the way, or where it needs none. */
+export function withPockets(board: Board, was: Placed, placed: Placed): Cell[] | null {
+  const from = cellsOf(was), to = cellsOf(placed), has = pocketsIn(board), taken = new Set(board.pieces.flatMap(cellsOf).map(c => keyOf(...c))), covers = new Set(to.map(c => keyOf(...c)));
+  if (!to.every(c => inField(c) && !taken.has(keyOf(...c)))) return null;
+  const needs = to.filter(c => !has.has(keyOf(...c))), leaves = from.filter(c => has.has(keyOf(...c)) && !covers.has(keyOf(...c)));
+  if (!needs.length || leaves.length < needs.length) return null;
+  const goes = new Map(needs.map((c, i) => [keyOf(...leaves[i]!), c]));
+  return board.spaces.map(c => goes.get(keyOf(...c)) ?? c);
 }
 
 /** How a square with room looks. It is quiet on purpose: a player found crosses and strong colors all over the page ugly and in their face. */
@@ -68,7 +79,7 @@ export class ShowsHow {
     const far = Math.hypot(b.x - a.x, b.y - a.y) || 1, bend = Math.min(far * 0.22, 90) * (b.x < a.x ? 1 : -1), mid = { x: (a.x + b.x) / 2 + (b.y - a.y) / far * -bend, y: (a.y + b.y) / 2 + (b.x - a.x) / far * bend };
     const on = (t: number) => ({ x: (1 - t) ** 2 * a.x + 2 * t * (1 - t) * mid.x + t * t * b.x, y: (1 - t) ** 2 * a.y + 2 * t * (1 - t) * mid.y + t * t * b.y });
     const back = Math.atan2(mid.y - b.y, mid.x - b.x), wing = (turn: number) => `${b.x + Math.cos(back + turn) * 20} ${b.y + Math.sin(back + turn) * 20}`, line = `M${a.x} ${a.y}Q${mid.x} ${mid.y} ${b.x} ${b.y}`, head = `M${wing(0.6)}L${b.x} ${b.y}L${wing(-0.6)}`;
-    this.over.innerHTML = `<svg class="arrow">${['under', 'over'].map(what => `<path class="${what} way" pathLength="1" d="${line}"/><path class="${what} head" d="${head}"/>`).join('')}</svg><div>${picture}${HAND}</div>`;
+    this.over.innerHTML = `<svg class="arrow">${['under', 'front'].map(what => `<path class="${what} way" pathLength="1" d="${line}"/><path class="${what} head" d="${head}"/>`).join('')}</svg><div>${picture}${HAND}</div>`;
     const moves = this.over.lastElementChild as HTMLElement, still = matchMedia('(prefers-reduced-motion: reduce)').matches, times = { duration: SHOWS, delay: waits, fill: 'both' } as const;
     moves.style.width = `${wide / size}px`;
     const at = (t: number) => { const { x, y } = on(t); return { left: `${x}px`, top: `${y}px` }; };

@@ -4,7 +4,11 @@ import type { Difficulty } from '../../rules/features/difficulty';
 import type { Picks } from '../../rules/features/look';
 import { HOOD_IDS } from '../view/hoods';
 import { colorsOf, HOOD_LINES } from '../wardrobe';
+import { MAX_NAME_LENGTH } from '../../rules/config';
+import { MOST_FRIENDS, readCode, showCode } from '../../rules/friends';
+import { cleanName } from '../../rules/protocol';
 import { consent } from '../consent';
+import { copy, friends, invited, inviteLink, type Friend } from '../friends';
 import { NO_FILL } from './no-fill';
 import { CREDITS, PRIVACY } from './small-print';
 import './front.css';
@@ -13,7 +17,7 @@ import './front.css';
 export interface Saved { readonly id: string; readonly title: string; readonly played: number; readonly spent: number; readonly about: Readonly<Record<string, unknown>> }
 /** Any of these may fail with words for the player. list: the one played last comes first. make: null when nothing can be saved here, and they play without. */
 export interface Shelf { list(): Promise<readonly Saved[]>; make(title: string, difficulty: Difficulty): Promise<Saved | null>; remove(id: string): Promise<void> }
-type Page = 'home' | 'new' | 'list' | 'privacy' | 'credits';
+type Page = 'home' | 'new' | 'list' | 'friends' | 'join' | 'made' | 'privacy' | 'credits';
 export const LONGEST_TITLE = 24;
 
 /** What each choice means, in words for the player. The numbers are in rules/features/difficulty.ts. */
@@ -21,6 +25,7 @@ const HARD: readonly (readonly [id: Difficulty, name: string, tells: string])[] 
   ['easy', 'Easy', 'Fewer enemies, and they hit softer.'], ['normal', 'Normal', 'As the game is meant to be.'], ['hard', 'Hard', 'More enemies, and they hit harder.'],
 ];
 
+const BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7M10.5 10.5v5.5M13.5 10.5v5.5"/></svg>';
 const css = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 /** Their hood in their own colors, or a plain one for a save without a look. */
 function hood(look: unknown): string {
@@ -40,30 +45,46 @@ function day(at: number): string {
 }
 const words = (error: unknown) => (error instanceof Error && error.message ? error.message : 'Something went wrong. Try again.');
 
+/** A tick of its own on each page where a game begins. */
+const agree = (page: string) => `<div class="agree"><input type="checkbox" name="agree" id="agree-${page}"><span><label for="agree-${page}">I consent to my play session being recorded</label> <button type="button" data-to="privacy">Privacy policy</button></span></div>`;
+
 export class Front {
   private readonly box = document.createElement('main');
   private saves: readonly Saved[] = [];
   private busy = false;
-  /** The privacy text was opened from the new game. */
-  private asked = false;
+  /** The page that the privacy text was opened from, if somebody was filling it in. */
+  private asked: 'new' | 'join' | null = null;
+  /** The new game is for friends too. */
+  private shared = false;
+  /** The world for friends that was just opened. */
+  private made: { friend: Friend; code: string } | null = null;
 
-  constructor(private readonly shelf: Shelf, private readonly go: (save: Saved | null) => void) {
+  constructor(private readonly shelf: Shelf, private readonly go: (save: Saved | null) => void, private readonly visit: (friend: Friend) => void) {
     const { box } = this;
     box.id = 'front'; box.hidden = true;
     box.innerHTML = `<h1>Wimhollow</h1>
-      <nav data-page="home"><button type="button" class="on"><b>Continue</b><small></small></button><button type="button" class="fresh">New game</button><button type="button" class="all">Load game</button></nav>
-      <form data-page="new" class="paper"><h2>New game</h2><label>Name of this game<input name="title" maxlength="${LONGEST_TITLE}" required spellcheck="false" ${NO_FILL}></label><fieldset><legend>Combat</legend>${HARD.map(([id, name]) => `<label><input type="radio" name="difficulty" value="${id}"${id === 'normal' ? ' checked' : ''}><span>${name}</span></label>`).join('')}</fieldset><small class="tells"></small><div class="agree"><input type="checkbox" name="agree" id="agree"><span><label for="agree">I consent to my play session being recorded</label> <button type="button" data-to="privacy">Privacy policy</button></span></div><footer><button type="button" class="back">Back</button><button type="submit">Start</button></footer></form>
+      <nav data-page="home"><button type="button" class="on"><b>Continue</b><small></small></button><button type="button" class="fresh">New game</button><button type="button" class="all">Load game</button><button type="button" class="with">Play with friends</button></nav>
+      <form data-page="new" class="paper"><h2>New game</h2><label>Name of this game<input name="title" maxlength="${LONGEST_TITLE}" required spellcheck="false" ${NO_FILL}></label><label class="who">Your name in it<input name="who" maxlength="${MAX_NAME_LENGTH}" spellcheck="false" ${NO_FILL}></label><fieldset><legend>Combat</legend>${HARD.map(([id, name]) => `<label><input type="radio" name="difficulty" value="${id}"${id === 'normal' ? ' checked' : ''}><span>${name}</span></label>`).join('')}</fieldset><small class="tells"></small>${agree('new')}<footer><button type="button" class="back">Back</button><button type="submit">Start</button></footer></form>
       <section data-page="list" class="paper"><h2>Load game</h2><ul></ul><footer><button type="button" class="back">Back</button></footer></section>
+      <section data-page="friends" class="paper"><h2>Play with friends</h2><ul></ul><p class="none">Open a world and send your friends its code. Up to ${MOST_FRIENDS} of you can play in it at the same time.</p><nav><button type="button" class="open">Open a new world</button><button type="button" class="join">Join with a code</button></nav><footer><button type="button" class="back">Back</button></footer></section>
+      <form data-page="join" class="paper"><h2>Join with a code</h2><label>Invite code<input name="code" maxlength="20" required spellcheck="false" autocapitalize="characters" placeholder="ABCD-2345" ${NO_FILL}></label><label>Your name in it<input name="who" maxlength="${MAX_NAME_LENGTH}" required spellcheck="false" ${NO_FILL}></label>${agree('join')}<footer><button type="button" class="back">Back</button><button type="submit">Join</button></footer></form>
+      <section data-page="made" class="paper"><h2>Your world is open</h2><p>Send this code to your friends. You find it again in the menu (Escape), under “Friends”.</p><output class="code"></output><nav><button type="button" class="copy">Copy invite link</button><button type="button" class="in">Walk in</button></nav></section>
       ${([['privacy', 'Privacy', PRIVACY], ['credits', 'Credits', CREDITS]] as const).map(([page, name, text]) => `<section data-page="${page}" class="paper print"><h2>${name}</h2><div tabindex="0" role="region" aria-label="${name}">${text}</div><footer><button type="button" class="back">Back</button></footer></section>`).join('')}
       <p role="status"></p>
       <div data-page="home" class="small"><button type="button" data-to="privacy">Privacy</button><button type="button" data-to="credits">Credits</button></div>`;
     this.get('fieldset').addEventListener('change', () => this.tell());
-    this.get('.on').addEventListener('click', () => { if (this.saves[0]) this.pick(this.saves[0]); });
-    this.get('.fresh').addEventListener('click', () => this.show('new'));
+    this.get('.on').addEventListener('click', () => { const last = this.last; if (last) this.pick(last); });
+    this.get('.fresh').addEventListener('click', () => { this.shared = false; this.show('new'); });
+    this.get('.with').addEventListener('click', () => this.show('friends'));
+    this.get('.open').addEventListener('click', () => { this.shared = true; this.show('new'); });
+    this.get('.join').addEventListener('click', () => this.show('join'));
+    this.get('.in').addEventListener('click', () => { if (this.made) this.leave(this.made.friend); });
+    this.get('.copy').addEventListener('click', () => void copy(inviteLink(this.made?.code ?? '')).then(ok => this.say(ok ? 'Copied. Paste it to your friends.' : 'Your browser didn’t let the game copy it. Type the code instead.')));
     this.get('.all').addEventListener('click', () => this.show('list'));
     for (const back of box.querySelectorAll('.back')) back.addEventListener('click', () => this.back());
     for (const to of box.querySelectorAll<HTMLElement>('[data-to]')) to.addEventListener('click', () => this.show(to.dataset.to as Page));
-    this.get('form').addEventListener('submit', event => { event.preventDefault(); void this.start(); });
+    this.get('form[data-page=new]').addEventListener('submit', event => { event.preventDefault(); void this.start(); });
+    this.get('form[data-page=join]').addEventListener('submit', event => { event.preventDefault(); void this.join(); });
     // The game behind it hears no key, wherever the focus is.
     for (const type of ['keydown', 'keyup'] as const) window.addEventListener(type, this.key, true);
     // Only the title until the saves are read. The page is busy making the land meanwhile, so that can take seconds.
@@ -74,7 +95,11 @@ export class Front {
   async open() {
     this.box.hidden = false; document.body.classList.add('at-front');
     await this.trying(async () => { this.saves = await this.shelf.list(); });
-    this.show('home');
+    // Someone opened an invite link.
+    const code = invited();
+    if (!code) { this.show('home'); return; }
+    this.show('join');
+    this.get<HTMLInputElement>('input[name=code]').value = code; this.get<HTMLInputElement>('form[data-page=join] input[name=who]').focus();
   }
 
   private readonly key = (event: KeyboardEvent) => { event.stopPropagation(); if (event.type === 'keydown' && event.key === 'Escape') this.back(); };
@@ -87,18 +112,31 @@ export class Front {
     try { await what(); } catch (error) { this.say(words(error)); } finally { this.busy = false; }
   }
   /** Whoever read the privacy text beside the tick comes back to what they had filled in. */
-  private back() { if (this.box.dataset.shows === 'privacy' && this.asked) this.show('new', true); else this.show('home'); }
+  private back() {
+    const { shows } = this.box.dataset;
+    if (this.busy) return;
+    if (shows === 'made') { if (this.made) this.leave(this.made.friend); }
+    else if (shows === 'privacy' && this.asked) this.show(this.asked, true);
+    else this.show(shows === 'join' || (shows === 'new' && this.shared) ? 'friends' : 'home');
+  }
+  /** Whatever was played last, alone or with friends. */
+  private get last(): Saved | Friend | undefined { const own = this.saves[0], other = friends.list()[0]; return !own || (other && other.played > own.played) ? other : own; }
   private only(page: Page | null) { for (const part of this.box.querySelectorAll<HTMLElement>('[data-page]')) part.hidden = part.dataset.page !== page; }
   private show(page: Page, again = false) {
-    this.asked = page === 'privacy' && this.box.dataset.shows === 'new';
-    const { box, saves } = this, last = saves[0];
+    const { box, saves, last } = this, from = box.dataset.shows;
+    this.asked = page === 'privacy' && (from === 'new' || from === 'join') ? from : null;
     this.only(page);
     box.dataset.shows = page;
-    this.get('.on').hidden = this.get('.all').hidden = !last;
-    if (last) this.get('.on small').textContent = `${last.title} · ${lasted(last.spent)}`;
+    this.get('.on').hidden = !last; this.get('.all').hidden = !saves.length;
+    if (last) this.get('.on small').textContent = `${last.title} · ${'spent' in last ? lasted(last.spent) : 'with friends'}`;
     if (page === 'list') this.list();
-    if (page === 'new' && again) this.get('.agree button').focus();
-    else if (page === 'new') { this.agree.checked = consent.on; const title = this.get<HTMLInputElement>('input[name=title]'); title.value = this.unused(); title.focus(); title.select(); this.tell(); }
+    if (page === 'friends') this.visits();
+    if (page === 'new') { this.get('[data-page=new] h2').textContent = this.shared ? 'A world for friends' : 'New game'; this.get('.who').hidden = !this.shared; this.get<HTMLInputElement>('.who input').required = this.shared; }
+    if (page === 'made' && this.made) { this.get('.code').textContent = showCode(this.made.code); this.get('.copy').focus(); return; }
+    if (page === 'friends') { this.get(friends.list().length ? '[data-page=friends] .play' : '.open').focus(); return; }
+    if (page === 'join') { this.agree.checked = again ? this.agree.checked : consent.on; if (!again) { this.get<HTMLInputElement>('[data-page=join] input[name=who]').value = friends.name; this.get<HTMLInputElement>('input[name=code]').value = ''; } this.get('input[name=code]').focus(); return; }
+    if (page === 'new' && again) this.get('[data-page=new] .agree button').focus();
+    else if (page === 'new') { this.agree.checked = consent.on; const title = this.get<HTMLInputElement>('input[name=title]'); title.value = this.shared ? 'Our hollow' : this.unused(); this.get<HTMLInputElement>('.who input').value = friends.name; title.focus(); title.select(); this.tell(); }
     else this.get(page === 'home' ? (last ? '.on' : '.fresh') : page === 'list' ? '[data-page=list] button' : `[data-page=${page}] [tabindex]`).focus();
   }
   /** "My hollow", or "My hollow 2" once there is one. */
@@ -107,7 +145,7 @@ export class Front {
   private list() {
     this.get('ul').replaceChildren(...this.saves.map(save => {
       const row = document.createElement('li');
-      row.innerHTML = `<button type="button" class="play">${hood(save.about.look)}<span><b></b><small></small></span></button><button type="button" class="drop" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7M10.5 10.5v5.5M13.5 10.5v5.5"/></svg></button>`;
+      row.innerHTML = `<button type="button" class="play">${hood(save.about.look)}<span><b></b><small></small></span></button><button type="button" class="drop" title="Delete">${BIN}</button>`;
       row.querySelector('b')!.textContent = save.title; row.querySelector('small')!.textContent = `${lasted(save.spent)} · ${day(save.played)}`;
       row.querySelector('.drop')!.setAttribute('aria-label', `Delete ${save.title}`);
       row.querySelector('.play')!.addEventListener('click', () => this.pick(save));
@@ -117,25 +155,59 @@ export class Front {
   }
   /** A save is gone for good, so the row asks first. */
   private ask(row: HTMLElement, save: Saved) {
-    row.innerHTML = '<p></p><button type="button" class="keep">Keep</button><button type="button" class="gone">Delete</button>';
-    row.querySelector('p')!.textContent = `Delete “${save.title}” for good?`;
-    row.querySelector('.keep')!.addEventListener('click', () => this.list());
-    row.querySelector('.gone')!.addEventListener('click', () => void this.trying(async () => {
+    this.sure(row, `Delete “${save.title}” for good?`, () => this.list(), async () => {
       await this.shelf.remove(save.id);
       this.saves = this.saves.filter(s => s !== save);
       this.show(this.saves.length ? 'list' : 'home');
-    }));
+    });
+  }
+  private sure(row: HTMLElement, text: string, keep: () => void, drop: () => Promise<void>) {
+    row.innerHTML = '<p></p><button type="button" class="keep">Keep</button><button type="button" class="gone">Delete</button>';
+    row.querySelector('p')!.textContent = text;
+    row.querySelector('.keep')!.addEventListener('click', keep);
+    row.querySelector('.gone')!.addEventListener('click', () => void this.trying(drop));
     row.querySelector<HTMLElement>('.keep')!.focus();
   }
 
-  private get agree() { return this.get<HTMLInputElement>('[name=agree]'); }
+  /** The worlds for friends that this browser has been in. */
+  private visits() {
+    const all = friends.list();
+    this.get('.none').hidden = all.length > 0;
+    const list = this.get('[data-page=friends] ul');
+    list.hidden = !all.length;
+    list.replaceChildren(...all.map(friend => {
+      const row = document.createElement('li');
+      row.innerHTML = `<button type="button" class="play"><span><b></b><small></small></span></button><button type="button" class="drop" title="Delete">${BIN}</button>`;
+      row.querySelector('b')!.textContent = friend.title; row.querySelector('small')!.textContent = `as ${friend.name} · ${day(friend.played)}`;
+      row.querySelector('.drop')!.setAttribute('aria-label', `Delete ${friend.title}`);
+      row.querySelector('.play')!.addEventListener('click', () => this.pick(friend));
+      row.querySelector('.drop')!.addEventListener('click', () => this.sure(row, friend.host ? `Delete “${friend.title}” for good, for everyone in it?` : `Take “${friend.title}” off this list? You need its code to come back.`, () => this.visits(), async () => {
+        if (friend.host) await friends.delete(friend.id); else friends.forget(friend.id);
+        this.show('friends');
+      }));
+      return row;
+    }));
+  }
+  private join() {
+    const code = readCode(this.get<HTMLInputElement>('input[name=code]').value), who = cleanName(this.get<HTMLInputElement>('[data-page=join] input[name=who]').value);
+    if (!code) { this.say('A code has eight letters and numbers, like ABCD-2345.'); return; }
+    if (!who) { this.say('Give yourself a name with letters or numbers.'); return; }
+    return this.trying(async () => { const friend = await friends.join(code, who); consent.on = this.agree.checked; this.leave(friend); });
+  }
+
+  private get agree() { return this.get<HTMLInputElement>(this.box.dataset.shows === 'join' ? '#agree-join' : '#agree-new'); }
   private get hard() { const picked = this.get<HTMLInputElement>('[name=difficulty]:checked').value; return HARD.find(([id]) => id === picked)!; }
   private tell() { this.get('.tells').textContent = `${this.hard[2]} You can change it later.`; }
   private start() {
     const name = this.get<HTMLInputElement>('input[name=title]').value.trim();
     if (!name) { this.say('Give your game a name.'); return; }
+    if (this.shared) {
+      const who = cleanName(this.get<HTMLInputElement>('.who input').value);
+      if (!who) { this.say('Give yourself a name with letters or numbers.'); return; }
+      return this.trying(async () => { this.made = await friends.make(name, who, this.hard[0]); consent.on = this.agree.checked; this.show('made'); });
+    }
     return this.trying(async () => { const made = await this.shelf.make(name, this.hard[0]); consent.on = this.agree.checked; this.leave(made); });
   }
-  private pick(save: Saved) { if (!this.busy) this.leave(save); }
-  private leave(save: Saved | null) { for (const type of ['keydown', 'keyup'] as const) window.removeEventListener(type, this.key, true); document.body.classList.remove('at-front'); this.box.remove(); this.go(save); }
+  private pick(save: Saved | Friend) { if (!this.busy) this.leave(save); }
+  private leave(save: Saved | Friend | null) { for (const type of ['keydown', 'keyup'] as const) window.removeEventListener(type, this.key, true); document.body.classList.remove('at-front'); this.box.remove(); if (save && 'host' in save) this.visit(save); else this.go(save); }
 }

@@ -17,5 +17,7 @@ export const TEACHES = { first: 5, again: 1 } as const;
 export interface Skill { learned: number; made: DishId[] }
 /** From 1. */
 export const cookLevel = (learned: number) => COOKS.filter(({ from }) => learned >= from).length;
+/** How much more often a dish comes out boosted with the golden ladle, which a full recipe book brings to every station. A guess too. */
+export const LADLE = 0.1;
 /** How likely a dish comes out boosted at this step of a station. */
-export const boostOf = (step: number, learned: number) => Math.min(1, STATION[step - 1]!.boost + COOKS[cookLevel(learned) - 1]!.boost);
+export const boostOf = (step: number, learned: number, ladle: boolean) => Math.min(1, STATION[step - 1]!.boost + COOKS[cookLevel(learned) - 1]!.boost + (ladle ? LADLE : 0));

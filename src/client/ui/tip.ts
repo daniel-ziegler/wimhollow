@@ -1,5 +1,7 @@
 // The one tooltip for items. Anything on the screen with data-tip="<item id>" gets it: point at it, move there with the Tab key, or tap it on a phone.
 // Nobody writes what it says: effects.ts and item-effects.ts have it as data from the rules, and effect.ts turns that into lines. See docs/guide/texts.md.
+import type { Cell } from '../../rules/patchwork';
+import { picks } from './features/patchwork-cloth';
 import { SPIRIT } from '../../rules/spirit';
 import { effectLines, priceLine, type Effect, type Price } from './effect';
 import { patchEffects } from './effects';
@@ -244,7 +246,7 @@ export class Tip {
     const { card } = this, page = coarse() ? null : on.closest('.patchwork'), gains = page?.querySelector('.sum'), board = page?.querySelector('.field')?.getBoundingClientRect();
     card.classList.remove('tight', 'docked', 'long'); card.style.width = card.style.maxWidth = card.style.maxHeight = '';
     this.tells(null);
-    if (!page || !gains || !board) return false;
+    if (!page || !gains || !board) return this.docksInBag(on);
     card.classList.add('docked');
     const place = gains.getBoundingClientRect(), inGains = gains.contains(on), beside = place.left >= board.right - 1;
     if (!inGains) this.tells(page);
@@ -259,6 +261,17 @@ export class Tip {
     const under = beside || inGains ? place.left : Math.max(place.left, Math.min(around.left + around.width / 2 - wide / 2, place.right - wide));
     card.style.left = `${under}px`; card.style.top = `${Math.max(first, Math.min(top, innerHeight - 8 - tall))}px`;
     if (!inGains) this.ties(on, page);
+    return true;
+  }
+  /** The bag has such a place too, beside its pockets, for all that can be moved while it is open: no pocket is ever covered. */
+  private docksInBag(on: HTMLElement): boolean {
+    const { card } = this, place = coarse() || !on.closest('#bag .pane, #hotbar, #worn') ? undefined : document.querySelector('#bag [data-tips]')?.getBoundingClientRect();
+    if (!place?.width) return false;
+    card.style.width = card.style.maxWidth = `${place.width}px`; card.style.left = `${place.left}px`;
+    const room = innerHeight - 8 - place.top, fits = () => card.offsetHeight <= room, text = card.querySelector<HTMLElement>('.tip-text');
+    if (!fits()) card.classList.add('tight');
+    if (text && !fits()) shrink(text, fits);
+    card.style.top = `${Math.max(8, Math.min(place.top, innerHeight - 8 - card.offsetHeight))}px`;
     return true;
   }
   /** The page whose gains make way for it. */
@@ -296,6 +309,8 @@ export class Tip {
   private lit: Element | null = null;
   private readonly thread = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   private readonly ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  /** What the ring shows, so that its dashes run on and don't begin anew each time. */
+  private ringed = '';
   /** Marks what it is about, and leads a thread from there to the card. Both lie on top of all that is sewn on and never catch the mouse (patchwork.css), the ring above the thread. */
   private ties(on: HTMLElement, page: Element) {
     if (this.lit !== on) { this.lit?.classList.remove('asked'); on.classList.add('asked'); this.lit = on; }
@@ -311,13 +326,15 @@ export class Tip {
     // The tab where it goes into the card.
     const tab = beside ? `M${x(to.x + 3)} ${y(to.y - 11)}l-13 11l13 11z` : `M${x(to.x - 11)} ${y(to.y + 3)}l11 -13l11 13z`;
     this.thread.setAttribute('class', `thread${this.pin ? ' stays' : ''}`); this.thread.setAttribute('aria-hidden', 'true');
-    this.thread.innerHTML = `<path class="under" d="${way}"/><path class="over" d="${way}"/><path class="tab" d="${tab}"/>`;
+    this.thread.innerHTML = `<path class="under" d="${way}"/><path class="front" d="${way}"/><path class="tab" d="${tab}"/>`;
     if (this.thread.parentElement !== field) field.querySelector('.cloths')!.after(this.thread);
     const edge = on.querySelector('.halo path')?.getAttribute('d'), svg = (on as Partial<SVGElement>).ownerSVGElement;
     if (!edge || !svg) { this.ring.remove(); return; }
     this.ring.setAttribute('class', `ring${this.pin ? ' stays' : ''}`); this.ring.setAttribute('aria-hidden', 'true'); this.ring.setAttribute('viewBox', svg.getAttribute('viewBox')!);
-    const html = ['glow', 'under', 'over'].map(what => `<path class="${what}" d="${edge}"/>`).join('');
-    if (this.ring.innerHTML !== html) this.ring.innerHTML = html;
+    // After a click it is picked, and looks like everything that is.
+    const cells = this.pin ? on.dataset.cells?.split(' ').map(c => c.split(',').map(Number) as unknown as Cell) : undefined;
+    const html = cells ? picks(cells) : ['glow', 'under', 'front'].map(what => `<path class="${what}" d="${edge}"/>`).join('');
+    if (this.ringed !== html) this.ring.innerHTML = this.ringed = html;
     if (this.ring.parentElement !== field) field.append(this.ring);
   }
   /** The words that it can explain. */

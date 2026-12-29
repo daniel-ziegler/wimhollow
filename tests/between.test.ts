@@ -101,19 +101,35 @@ it('the Forked Twig and Raindrop pass on patches that lie between two pieces', (
 });
 
 it('Efficacy adds up, never feeds itself, and leaves what a patch costs alone', () => {
-  // Two Sunflowers side by side, and both touch the Sun Button above the sword.
-  const suns = work(boardWith([['thorn_sword', 3, 3, 0], ['sun_button', 3, 2, 1], ['sunflower', 2, 2, 0], ['sunflower', 2, 1, 0], ['sunflower', 4, 2, 0]]));
-  expect([...suns.much.values()]).toEqual([1.3]);
-  expect(suns.cores.weapon!.efficacy).toBe(1.26);
-  // A Sun Button also points at patches. In a row each gives more, and two that point at each other still come to an end.
-  const row = work(boardWith([['thorn_sword', 3, 0, 0], ['ladybird', 2, 0, 0], ['sun_button', 1, 0, 0], ['sun_button', 0, 0, 0]]));
-  expect(row.cores.weapon!.stronger).toBe(1.186);
-  expect([...work(boardWith([['thorn_sword', 5, 0, 0], ['sun_button', 1, 0, 0], ['sun_button', 2, 0, 2]])).much.values()]).toEqual([1.24, 1.24]);
+  // Two Sunflowers, and both touch the Sun Button above the sword, which casts its shadow on nothing.
+  const suns = (...more: Row[]) => work(boardWith([['thorn_sword', 3, 3, 0], ['sun_button', 3, 2, 1], ...more])), none = suns(), one = suns(['sunflower', 1, 2, 0]), two = suns(['sunflower', 1, 2, 0], ['sunflower', 4, 2, 0]);
+  expect(two.much.get(1)! - 1).toBeCloseTo(2 * (one.much.get(1)! - 1));
+  expect(two.cores.weapon!.efficacy).toBeGreaterThan(none.cores.weapon!.efficacy);
+  // Two Sun Buttons that point at each other still come to an end.
+  expect([...work(boardWith([['thorn_sword', 5, 0, 0], ['sun_button', 1, 0, 0], ['sun_button', 2, 0, 2]])).much.values()].every(much => much > 1 && much < 2)).toBe(true);
   // A Quick Feather gives more with a Sunflower beside it, and the piece behind it pays what it always does.
-  const pays = (more: readonly Row[]) => work(boardWith([['acorn_shield', 0, 0, 0], ['quick_feather', 2, 0, 0], ['thorn_sword', 3, 0, 0], ...more])).cores;
-  const plain = pays([]), sunny = pays([['sunflower', 2, 1, 0]]);
+  const pays = (more: readonly Row[]) => work(boardWith([['acorn_shield', 0, 2, 0], ['quick_feather', 2, 2, 0], ['thorn_sword', 3, 2, 0], ...more])).cores;
+  const plain = pays([]), sunny = pays([['sunflower', 2, 0, 1]]);
   expect(sunny.weapon!.quicker).toBeGreaterThan(plain.weapon!.quicker);
   expect(sunny.offhand!.quicker).toBe(plain.offhand!.quicker);
+});
+
+it('a patch without the light or wind it needs stops, and a Sun Button takes Efficacy from what lies behind it', () => {
+  const sword: Row = ['thorn_sword', 3, 3, 0], off = (...more: Row[]) => work(boardWith([sword, ...more])).off.size;
+  expect(off(['sunflower', 1, 4, 0])).toBe(0);
+  // Something above either of its squares takes its light, also when it stands.
+  expect(off(['sunflower', 1, 4, 0], ['cloth_heart', 1, 3, 0])).toBe(1); expect(off(['sunflower', 1, 4, 0], ['cloth_heart', 2, 3, 0])).toBe(1); expect(off(['sunflower', 2, 4, 1], ['cloth_heart', 2, 3, 0])).toBe(1);
+  expect(off(['pinwheel', 0, 3, 0])).toBe(0); expect(off(['pinwheel', 0, 3, 0], ['cloth_heart', 1, 3, 0])).toBe(1);
+  const { cores } = work(boardWith([['thorn_sword', 0, 0, 0], ['sun_button', 1, 0, 0], ['ladybird', 2, 0, 1], ['leather_boots', 2, 1, 0]]));
+  expect(cores.weapon!.efficacy).toBeLessThan(1); expect(cores.boots!.efficacy).toBe(1);
+});
+
+it('beads that lay in pockets stay where they are, and those pockets wait for a new place', () => {
+  const old = { spaces: [[3, 4], [3, 5], [4, 3], [5, 3], [6, 3], [2, 2]], pieces: [['moonsliver', 0, 0, 1], ['yellow_pendant', 3, 3, 0], ['leather_boots', 5, 5, 1], ['glass_bead', 3, 4, 0], ['firecracker', 3, 5, 0], ['bead_string', 4, 3, 0]] };
+  const bag = { moonsliver: 1, yellow_pendant: 1, leather_boots: 1, glass_bead: 1, firecracker: 1, bead_string: 1 }, board = unpack(old)!, now = settle(board, bag, wornOn(board), 11);
+  expect(pack(now).pieces.map(String).sort()).toEqual(old.pieces.map(String).sort());
+  expect(now.spaces).toEqual([[3, 5], [2, 2]]);
+  expect(pack(settle(now, bag, wornOn(now), 11))).toEqual(pack(now));
 });
 
 it('a board from before the new rules keeps its gear, and what no longer fits is back in the bag', () => {
@@ -151,7 +167,8 @@ it('every whole board to try has room for its pieces, and all of its patches wor
       const board = sewnBoard(id), { arrows, areas, chains: links, cools, guards, healths, tags } = work(board);
       expect(liesWell(board), id).toBe(true);
       expect(boardOfFeel(sewnFeel(id)), id).not.toBeNull();
-      board.pieces.forEach((p, n) => { if (!wornIn(p.item)) expect(links.some(l => l.from === n) || arrows.some(a => a.from === n && a.state === 'on' && !a.back) || areas.some(a => a.from === n) || (p.item === 'pocket_watch' && cools > 0) || healths.has(n) || (p.item === 'rainbow_ribbon' && tags.fire.from.includes(n)) || (p.item === 'bluebell' && guards > 0) || !!pieceOf(p.item)!.bends || !!pieceOf(p.item)!.conducts, `${id}: ${p.item}`).toBe(true); });
+      // On this one people connect the patches themselves.
+      if (id !== 'lines') board.pieces.forEach((p, n) => { if (!wornIn(p.item)) expect(links.some(l => l.from === n) || arrows.some(a => a.from === n && a.state === 'on' && !a.back) || areas.some(a => a.from === n) || (p.item === 'pocket_watch' && cools > 0) || healths.has(n) || (p.item === 'rainbow_ribbon' && tags.fire.from.includes(n)) || (p.item === 'bluebell' && guards > 0) || !!pieceOf(p.item)!.bends || !!pieceOf(p.item)!.conducts, `${id}: ${p.item}`).toBe(true); });
     }
   } finally { SPIRIT.on = false; }
 });

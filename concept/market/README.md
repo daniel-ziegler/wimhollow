@@ -19,5 +19,10 @@ The world `divided` has the same ruins, way and door on a larger, uneven plateau
 - Set `BIGGER=1` for every call of `bake.cjs`, and add `divided` to `rooms.py` and `pack.py`. Its squares are in `squares-divided.json`.
 - `land.bin` is `coastOf(760, dividedOutline(RIVER_WEST)).land`, 800 by 760 of them, from `fromMarket(-112, -96)` on.
 - The shadows are drawn around each square (`shadesAt`), because the plateau is too large for one picture of them.
+- **Its ruins are those of the city that lived with spirit machines**, `village/spirit-ruins.ts` instead of `ruins.ts`. The machines are gone, only their empty sockets, channels and stands are left. `village/loaf.ts` carves the sign of Alodine's followers, a loaf in two halves, and `marks.js` has its outline.
+- **What opens around people** is drawn inside `S.large(...)` there: houses, towers and the temple. `bake.cjs` paints each square that has some of it three times when the last number of the list is `true`: as it is, without what is up to 1.9 tiles behind the first wall (`inside`), and without anything large (`behind`). `rooms.py` writes where someone is hidden (`hides-divided.json`). Small columns only show people as a shape, which Becca asked for.
+- **Doorways** stay open for people even where a stone of the arch would stop them (`DOORS`).
+- Only the squares over the ruins have to be painted again if the cliffs stay as they are. `pack.py` leaves the others alone.
+- The zone in `market-room-divided.json` stays as it was, because worlds stand on this land.
 - The door's slab is the one of the smaller plateau.
 - The map in the game shows its trees from `src/client/view/market/trees-divided.json`: what `dress` in `village/market.ts` hands to `tree` (along the screen, down it, size). Write them down again when the plateau is painted again.
