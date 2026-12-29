@@ -1,6 +1,6 @@
 // "npm run balance:strongholds": how the strongholds of the hunting grounds (rules/features/hunts.ts) go for one, three and four people, with the gear of the time when people meet each. Over 100% of their health lost means that somebody falls.
 // Somebody alone should mostly lose there and three or four people win with some wounds. ONLY=bells looks at one, and FIGHTS says how many fights each.
-import './tries';
+import { lasting } from './tries';
 import { HUNTS, PEAKS, strongholdAt } from '../../src/rules/features/hunts';
 import { lastsAt } from '../../src/rules/features/kinds/lasting';
 import { rankOf } from '../../src/rules/features/kinds/ranks';
@@ -17,7 +17,7 @@ for (const { id, x, z, big } of places) {
   for (const [name, { pieces, late }] of Object.entries(GEAR)) {
     const danger = dangerAt(SPREAD.near + (SPREAD.far - SPREAD.near) * (level - 1) / 6, late), who = strongholdAt(big, danger);
     if (!who || (level > 4 && late < 0.5)) continue;
-    const foes = who.map(([kind, tier]) => ({ kind, rank: rankOf(tier), lasts: lastsAt(kind, danger, rankOf(tier)) }));
+    const foes = who.map(([kind, tier]) => ({ kind, rank: rankOf(tier), lasts: lasting ? lastsAt(kind, danger, rankOf(tier), true) : 1 }));
     const says = [1, 3, 4].map(people => { const all = Array.from({ length: Number(FIGHTS) }, (_, n) => fight(foes, people, pieces, n + 1)); return `${people}p ${mean(all.map(r => r.seconds)).toFixed(0).padStart(3)} s ${(mean(all.map(r => r.hurt)) * 100).toFixed(0).padStart(4)}%`; });
     console.log(`${id.padEnd(8)} ${name.padEnd(8)} danger ${danger.toFixed(2)}  ${says.join('   ')}   ${who.map(([kind, tier]) => `${tier} ${kind}`).join(', ')}`);
   }
