@@ -17,7 +17,7 @@ jobs:
     # Only branches of this repository: a stranger's code never gets in here.
     if: github.event_name == 'push' || (contains(github.event.pull_request.labels.*.name, 'lab') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -26,6 +26,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version-file: .node-version, cache: npm }
       - run: npm ci
+      - run: npm install -g playwright@1 && playwright install --with-deps --only-shell chromium
       - name: Join
         run: |
           git config user.name 'github-actions[bot]'
@@ -40,3 +41,5 @@ jobs:
             last=$(gh pr view "$number" --json comments --jq '[.comments[] | select(.body | startswith("**Not in the lab yet.**"))] | last | .body // ""')
             [ "$last" = "$text" ] || gh pr comment "$number" --body "$text"
           done < /tmp/wanted
+          # Without the newest prototype the lab falls behind, and nobody would notice if this stayed green.
+          if grep -F "LEFT OUT prototype:" /tmp/said || grep -F "LEFT OUT everything:" /tmp/said; then echo "::error::The lab didn't get the newest prototype. Join it by hand with npm run lab."; exit 1; fi
