@@ -6,6 +6,7 @@ import { fightOf, whenOf, type Happening } from '../../fight';
 import type { Game } from '../../game';
 import { TEST } from '../../address';
 import { looseAt } from '../../view/features/bow-pose';
+import { soundVolume } from '../../volume';
 import { BOSS_SOUNDS } from './boss-sounds';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 import { slow } from '../../pace';
@@ -31,7 +32,7 @@ export class FightSounds {
   private readonly struck = new Map<number, number>();
 
   constructor() { try { this.on = localStorage.getItem('sound') !== 'off'; } catch { /* private browsing */ } }
-  toggle() { this.on = !this.on; try { localStorage.setItem('sound', this.on ? 'on' : 'off'); } catch { /* private browsing */ } }
+  toggle() { this.on = !this.on; try { localStorage.setItem('sound', this.on ? 'on' : 'off'); } catch { /* private browsing */ } soundVolume.tell(); }
 
   /** Call for any press. */
   wake() { this.prepare(); if (this.audio?.state === 'suspended') void this.audio.resume(); }
@@ -40,7 +41,7 @@ export class FightSounds {
     if (this.audio || typeof AudioContext === 'undefined') return;
     const a = this.audio = new AudioContext();
     this.out = a.createGain(); this.out.gain.value = 0.4;
-    this.out.connect(a.createDynamicsCompressor()).connect(a.destination);
+    this.out.connect(a.createDynamicsCompressor()).connect(soundVolume.speakers(a));
     this.noise = a.createBuffer(1, a.sampleRate, a.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;

@@ -1,17 +1,24 @@
 // The Cloudflare side of notes from inside the game: one Durable Object holds them, and no world. What it does is in note-save.ts.
 import { DurableObject } from 'cloudflare:workers';
 import { ANSWERS_PATH, MINE, TESTS_PATH } from '../rules/notes';
+import { REPORT_DONE_PATH, REPORTS_PATH } from '../rules/reports';
 import type { Env } from './index';
 import { NoteSave } from './note-save';
+import { ReportSave } from './report-save';
 import type { Database, Row } from './save';
 import { WimSave } from './wim-save';
 import { WIM_PATH } from '../rules/wim-lines';
+
+/** The network that a report comes from, as index.ts saw it. */
+export const FROM = 'X-Report-From';
 
 export class NoteHost extends DurableObject<Env> {
   private readonly save: NoteSave;
   private readonly db: Database;
   /** Only in the one that is named `wim`, which has no notes. */
   private wim: WimSave | undefined;
+  /** Only in the one that is named `reports`, which has no notes either. */
+  private reports: ReportSave | undefined;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -29,6 +36,13 @@ export class NoteHost extends DurableObject<Env> {
     if (pathname === WIM_PATH) {
       const wim = this.wim ??= new WimSave(this.db, () => Date.now()), kept = request.method === 'GET' || wim.write(await request.text());
       return Response.json(kept ? wim.all() : { state: 'not-kept' }, { status: kept ? 200 : 400, headers });
+    }
+    if (pathname === REPORTS_PATH || pathname === REPORT_DONE_PATH) {
+      const reports = this.reports ??= new ReportSave(this.db, () => Date.now()), before = Number(query.get('before'));
+      if (request.method === 'GET') return Response.json(reports.list(before > 0 ? before : null), { headers });
+      if (pathname === REPORT_DONE_PATH) { const done = reports.done(await request.text()); return Response.json({ done }, { status: done ? 200 : 400, headers }); }
+      const state = reports.add(await request.text(), request.headers.get(FROM) ?? '');
+      return Response.json({ state }, { status: { kept: 200, wrong: 400, wait: 429 }[state], headers });
     }
     if (pathname === TESTS_PATH) {
       if (request.method === 'GET') return Response.json(this.save.tests(), { headers });

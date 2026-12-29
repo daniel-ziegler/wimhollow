@@ -1,4 +1,4 @@
-// The eyes on the old stones light up in red for a moment when you come close to them, just as Wim warns you. The stones themselves are in regions.ts, and where they stand in rules/features/borders.ts.
+// The eyes on the old stones light up in red for a moment when you come close to them, shortly before Wim warns you. The stones themselves are in regions.ts, and where they stand in rules/features/borders.ts.
 import * as THREE from 'three';
 import { NEAR_STONES, isBorderLook, type BorderLook } from '../../../rules/hard-places';
 import { clamp, far } from '../../../rules/numbers';

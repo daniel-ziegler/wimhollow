@@ -21,16 +21,18 @@ function newestPull(): { number: number; title: string } | null {
   }
   return null;
 }
-const pull = newestPull();
 /** The branch that Cloudflare builds, or empty on this computer. */
 const branch = process.env.WORKERS_CI_BRANCH ?? '';
+/** The free alpha (src/rules/alpha.ts). It has none of the team's pages, and says nothing about what was merged. */
+const alpha = !!process.env.ALPHA || branch === 'alpha';
+const pull = alpha ? null : newestPull();
 /** When this version was made. A page with a later one has everything that an earlier one had. */
 const made = Date.now();
 /** What was merged lately, for the lists on the pages for trying things. */
-const merged = mergedLately();
+const merged = alpha ? [] : mergedLately();
 
-/** The game, the page that records playtests, the one that changes what Wim says, and the one that sends comments on from test copies. */
-const PAGES = ['index.html', 'playtest.html', 'wim.html', 'pass-on.html'];
+/** The game, the page where the team reads what players reported, the one that records playtests, the one that changes what Wim says, and the one that sends comments on from test copies. The alpha has reports of its own, so it has the page for them too. */
+const PAGES = ['index.html', 'reports.html', ...(alpha ? [] : ['playtest.html', 'wim.html', 'pass-on.html'])];
 
 /** Puts the script and styles inside the page, so that it is one file that works anywhere. */
 const onePage: Plugin = {
@@ -69,7 +71,7 @@ const versionFile: Plugin = {
     // What is new on ?test=feel, so that a page from before can say it.
     const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts'), { module: { FRESH_CRAFT } } = await runnerImport<typeof import('./src/client/fresh-craft')>('./src/client/fresh-craft.ts');
     const names = (list: readonly { id: string; name: string; old?: true; round?: number }[]) => list.filter(f => !f.old).map(({ id, name, round }) => ({ id, name, round }));
-    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: names(FRESH), craft: names(FRESH_CRAFT), merged }) });
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: alpha ? [] : names(FRESH), craft: alpha ? [] : names(FRESH_CRAFT), merged }) });
   },
 };
 
@@ -77,7 +79,7 @@ const versionFile: Plugin = {
 const copyMayTell: Plugin = {
   name: 'copy-may-tell',
   writeBundle({ dir }) {
-    if (!dir || ['', 'main', 'prototype'].includes(branch)) return;
+    if (!dir || alpha || ['', 'main', 'prototype'].includes(branch)) return;
     const file = join(dir, '_headers'), had = readFileSync(file, 'utf8'), now = had.replace("connect-src 'self'", "connect-src 'self' https://*.workers.dev");
     if (now === had) throw new Error('public/_headers has no connect-src to widen');
     writeFileSync(file, now);
@@ -143,7 +145,7 @@ export default defineConfig(({ mode }) => {
   const trying = mode === 'try';
   return {
     // The free alpha (src/rules/alpha.ts): ALPHA=1 npm run build, or the branch `alpha`.
-    define: { __ALPHA__: String(!!process.env.ALPHA || branch === 'alpha'), __BUILD__: JSON.stringify(build), __PULL__: JSON.stringify(pull), __MADE__: String(made), __MERGED__: JSON.stringify(merged), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
+    define: { __ALPHA__: String(alpha), __BUILD__: JSON.stringify(build), __PULL__: JSON.stringify(pull), __MADE__: String(made), __MERGED__: JSON.stringify(merged), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
     build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : asFiles, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
     plugins: trying ? [onePage] : [stylesInside, versionFile, landAhead, copyMayTell],
   };

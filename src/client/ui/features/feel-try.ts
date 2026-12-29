@@ -42,6 +42,8 @@ import { hitNumbers } from './hit-numbers';
 import { feelKnobs, inWords, isMoved, movedKnobs, movedText, movedWords, readMoved, sliderLine, type Slider } from './feel-knobs';
 import { handOver } from './hand-over';
 import { slowButtons } from './slow';
+import { slow as pace } from '../../pace';
+import { menu } from '../menu';
 import { patchTry } from './patchwork-sum-try';
 import { chosen as byItself, waiting } from '../to-try';
 import { afterFreeze, button, inside, marking, none, pick, row } from './try-parts';
@@ -218,6 +220,8 @@ export function feelPage(app: App) {
   };
   onTryFresh(f => {
     const to = readFeel(f.feel); if (!to) return;
+    // "Next" can be pressed over the open menu and in a pause. In a world that stands still, nobody new would come.
+    if (menu.open) menu.show(false); pace.goOn();
     asNow(); SHOWN.on = true;
     const mixed = about?.mix; about = null; bare.clear(); wear(to); about = f; soundsFor(f); swordSound.load();
     if (f.mix || mixed) { readMix(f.mix ?? null); mixes.again(); }
