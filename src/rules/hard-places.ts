@@ -31,20 +31,27 @@ export function hardGround({ map }: Pick<Land, 'map'>, x: number, z: number): Ha
   const id = AREAS[wild.area(x, z)]?.id ?? ((wild.hollow?.(x, z) ?? 0) > 0.5 ? 'hollow' : wild.start && !wild.start(x, z) ? 'woods' : null);
   return isHardId(id) ? id : null;
 }
-/** The looks of the old stones, and how close to one you are when its eye glows and Wim warns you, in tiles. */
+/** The looks of the old stones, and how close to one you are when its eye glows, in tiles. */
 export const BORDER_LOOKS = ['watcher', 'leaner', 'stump'] as const satisfies readonly LandmarkLook[];
 export type BorderLook = (typeof BORDER_LOOKS)[number];
 export const isBorderLook = (look: unknown): look is BorderLook => BORDER_LOOKS.some(l => l === look);
 export const NEAR_STONES = 6;
-/** The hard ground that starts at the old stones near a spot, on their other side. null: none near, or you are already in it or come out of it. */
+/** So far before the line through such a stone Wim warns you, in tiles. Becca asked for one step. */
+const STEP_BEFORE = 1.2;
+/** The hard ground that you are one step away from beside an old stone. null: no stone is near, you are further off, or you are already in it or come out of it. */
 export function pastStones(land: Pick<Land, 'map' | 'things'>, x: number, z: number): HardId | null {
-  let stone: { x: number; z: number } | null = null, least: number = NEAR_STONES;
-  for (const thing of land.things.values()) if (thing.kind === 'landmark' && isBorderLook(thing.state.look) && far(thing, { x, z }) <= least) { least = far(thing, { x, z }); stone = thing; }
-  if (!stone) return null;
-  const here = hardness(hardGround(land, x, z));
-  for (const out of [3, 5]) for (let i = 0; i < 8; i++) {
-    const id = hardGround(land, stone.x + Math.sin(i / 4 * Math.PI) * out, stone.z + Math.cos(i / 4 * Math.PI) * out);
-    if (hardness(id) > here) return id;
+  let here: number | null = null;
+  for (const thing of land.things.values()) {
+    if (thing.kind !== 'landmark' || !isBorderLook(thing.state.look) || far(thing, { x, z }) > NEAR_STONES) continue;
+    here ??= hardness(hardGround(land, x, z));
+    // The way in is where most of the harder ground around the stone lies.
+    let id: HardId | null = null, inX = 0, inZ = 0;
+    for (const out of [3, 5]) for (let i = 0; i < 12; i++) {
+      const dx = Math.sin(i / 6 * Math.PI), dz = Math.cos(i / 6 * Math.PI), there = hardGround(land, thing.x + dx * out, thing.z + dz * out);
+      if (hardness(there) > here) { id ??= there; inX += dx; inZ += dz; }
+    }
+    const long = Math.hypot(inX, inZ);
+    if (id && long > 0 && ((thing.x - x) * inX + (thing.z - z) * inZ) / long <= STEP_BEFORE) return id;
   }
   return null;
 }
