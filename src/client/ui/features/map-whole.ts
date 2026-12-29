@@ -6,11 +6,10 @@ import { marketOf } from '../../../rules/market';
 import { middleOfSquare, pastOf, SQUARE, squareAt } from '../../../rules/features/map';
 import type { WorldMap } from '../../../rules/map';
 import { mountainOf } from '../../../rules/mountain';
-import { takesNotes } from '../../../rules/notes';
-import { query } from '../../address';
+import { OURS, query } from '../../address';
 
 /** `?explore` in the address hides it there too, to try the map as players have it. */
-export const WHOLE = takesNotes(location.hostname) && !query.has('explore');
+export const WHOLE = OURS && !query.has('explore');
 
 /** How much cloud there is on the map. Its edge over the sea goes up and down, as in the world. */
 export function cloudOf(coast: Coast, x: number, z: number): number {

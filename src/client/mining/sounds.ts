@@ -1,4 +1,6 @@
 // Every sound of mining, made in code like those of a fight. A blow on stone is a thump, a click and a ring that dies at once. Good blows add a note, one higher each time.
+import { soundVolume } from '../volume';
+
 export const NOTES = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
 
 export class MiningSounds {
@@ -13,7 +15,7 @@ export class MiningSounds {
     if (!this.audio) {
       if (typeof AudioContext === 'undefined') return;
       const a = this.audio = new AudioContext();
-      this.out = a.createGain(); this.out.gain.value = 0.42; this.out.connect(a.createDynamicsCompressor()).connect(a.destination);
+      this.out = a.createGain(); this.out.gain.value = 0.42; this.out.connect(a.createDynamicsCompressor()).connect(soundVolume.speakers(a));
       this.noise = a.createBuffer(1, a.sampleRate, a.sampleRate);
       const data = this.noise.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     }

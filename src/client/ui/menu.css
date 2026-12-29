@@ -1,6 +1,6 @@
 /* The menu behind Escape: a piece of paper stitched onto leather, like the bag. */
 #menu { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 1rem; background: rgb(18 40 48 / .2); pointer-events: auto; }
-#menu section { position: relative; width: min(21rem, 100%); padding: 1.1rem 1.4rem 1.3rem; border: 3px solid #1d1830; border-radius: 1.5rem; outline: 2px dashed #dcb27a; outline-offset: -.55rem; background: #fbf3dc; color: #1d1830; box-shadow: 0 0 0 .45rem #8f6a45, 0 0 0 calc(.45rem + 3px) #1d1830, 0 .9rem 0 rgb(29 24 48 / .35); }
+#menu section { position: relative; width: min(21rem, 100%); max-height: 100%; overflow: auto; padding: 1.1rem 1.4rem 1.3rem; border: 3px solid #1d1830; border-radius: 1.5rem; outline: 2px dashed #dcb27a; outline-offset: -.55rem; background: #fbf3dc; color: #1d1830; box-shadow: 0 0 0 .45rem #8f6a45, 0 0 0 calc(.45rem + 3px) #1d1830, 0 .9rem 0 rgb(29 24 48 / .35); }
 #menu h2 { margin: 0 0 .5rem; font: 600 1.5rem/1.2 Fredoka, sans-serif; text-align: center; user-select: none; -webkit-user-select: none; }
 #menu button { min-width: 2.75rem; min-height: 2.5rem; padding: 0 .8rem; border: 2.5px solid #1d1830; border-radius: .9rem; background: #fffaf0; color: #1d1830; font: 600 1rem/1 Fredoka, sans-serif; }
 #menu button:hover { background: var(--button-top); }
@@ -12,13 +12,25 @@
 /* Three words beside each other fit. */
 #menu .row button { padding: 0 .55rem; }
 #menu output { min-width: 3.4rem; text-align: center; font-size: 1rem; }
+#menu input[type="range"] { width: 9.5rem; height: 2.5rem; margin: 0; accent-color: #8f6a45; color-scheme: light; cursor: pointer; }
+#menu input.off { opacity: .45; }
+#menu .row input + button { width: 3.6rem; padding: 0; }
+#menu p { margin: .6rem 0 0; font-size: .9rem; text-align: center; color: #1d1830b8; }
+#menu dl, #menu .back { display: none; }
+#menu .lists :is(.row, p) { display: none; }
+#menu .lists dl { display: grid; grid-template-columns: auto 1fr; gap: .4rem .9rem; align-items: center; margin: 0 0 .9rem; font: 500 1rem/1.25 Fredoka, sans-serif; }
+#menu .lists .back { display: block; margin: 0 auto; }
+#menu dt { display: flex; align-items: center; gap: .2rem; }
+#menu dd { margin: 0; }
+#menu kbd { padding: .2rem .5rem; border: 2px solid #1d1830; border-radius: .5rem; background: #fffaf0; font: 600 .9rem/1.1 Fredoka, sans-serif; white-space: nowrap; }
+@media (max-height: 40rem) { #menu .row { min-height: 2.9rem; } #menu .row button { min-height: 2.2rem; } }
 /* The way in for fingers, where a keyboard has Escape, and the music for everyone. */
 #small-ways { display: flex; gap: .45rem; }
 #side #menu-way { display: none; }
-#side :is(#menu-way, #music-way) { place-items: center; width: 2.4rem; height: 2.4rem; min-height: 0; padding: 0; border: 2px solid #1d1830; border-radius: 50%; background: #ead3ab; color: #1d1830; box-shadow: 0 2px 0 rgb(29 24 48 / .42); }
-:is(#menu-way, #music-way) svg { width: 1.35rem; height: 1.35rem; }
-#music-way { display: grid; }
-#side #music-way:hover { background: var(--button-top); }
+#side :is(#menu-way, #music-way, #report-way) { place-items: center; width: 2.4rem; height: 2.4rem; min-height: 0; padding: 0; border: 2px solid #1d1830; border-radius: 50%; background: #ead3ab; color: #1d1830; box-shadow: 0 2px 0 rgb(29 24 48 / .42); }
+:is(#menu-way, #music-way, #report-way) svg { width: 1.35rem; height: 1.35rem; }
+#music-way, #report-way { display: grid; }
+#side :is(#music-way, #report-way):hover { background: var(--button-top); }
 #music-way .off { display: none; }
 #music-way.muted .off { display: inline; }
 #music-way.muted { color: #1d1830a6; }

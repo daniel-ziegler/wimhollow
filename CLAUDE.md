@@ -33,6 +33,7 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `tuning.md` | The numbers of a weapon's swing or an effect. Also to give a new animation or effect sliders in `/?test=feel` |
 | `pictures.md` | Nothing: read it before you take a picture of the game or play through something |
 | `test-links.md` | Nothing: read it before you give someone a thing to try. The link must open in the game itself, never at the intro or "Choose your look", unless those are what is tried. All combat work goes on the one page `/?test=feel`, by a line in `client/fresh.ts`, and all gathering and crafting on `/?test=craft`, by one in `client/fresh-craft.ts` |
+| `solo.md` | Worlds that one browser keeps (`/?solo`), or the shape of anything that is saved |
 | `stages.md` | Nothing: read it when you add a mission, a boss or an area, which then gets its stage in the menu of `/?stages`. Also to begin at any part of the game |
 | `music.md` | The music, or how loud it is |
 | `live-game.md` | Anything on `main` |
@@ -50,6 +51,8 @@ New lines about one part go into its page, not here. If your branch is older tha
 `npm run dev` runs the game at http://localhost:8787 (family code `local-test-code`). **F2** shows the frame rate and copies a report with position and corrections. On a phone, add `?stats` to the address.
 
 **Dev mode:** add `?dev` to the address to see **Test tools** and **Chop and decorate** (`/?alone&dev` to try things without saving, `DEV=1 npm run try` for a page made for trying). Without it nobody sees them. Put any new button that is only for making or testing the game behind `DEV` from `client/ui/features/screen.ts`. It only hides buttons: the server's rules don't check it.
+
+**The alpha for strangers** (`ALPHA=1 npm run build`, `rules/alpha.ts`) has none of the team's tools: no dev mode, nothing asked for by the address, `testing` off in the rules, no notes, stage menu or whole map. `/?alpha` on the prototype shows how that looks. Whatever new only the team should see goes behind `DEV`, or behind `OURS` from `client/address.ts` if it shows without dev mode.
 
 **Everyone plays in one world** at each branch's plain address (`HOME` in `rules/lands.ts`). On `prototype` that is `divided` since 28 December 2026: the new map with the start on a plateau, the guided start and everything of Alpha 1.0 (`docs/guide/wide.md`, and `land.md` for its land). The one before it, `wide`, keeps its save at `/?world=wide`, and is still what `main` opens. The smaller one from before both, `prototype`, keeps its save at `/?world=prototype`. `npm run try` and `npm run look` open that one too, unless you say `WORLD=divided`. The two branches never share a save. Everyone's play is saved there, so try things with `/?alone`, `npm run try` or a test copy.
 
@@ -100,6 +103,10 @@ Show an early version as soon as it runs, and go back and forth on that. The che
 
 On the prototype, **N** sends a note to Claude with a picture, the spot, the gear and the version. `docs/notes.md` says how to read them.
 
+## Problems that players report
+
+In the alpha, a flag beside the music button sends a few words from any player, and the team reads them at `/reports`. `docs/reports.md` says how, and what may be sent.
+
 ## Where things are
 
 | Folder | What it does | May use |
@@ -111,6 +118,7 @@ On the prototype, **N** sends a note to Claude with a picture, the spot, the gea
 | `src/client/` | Connection, input, and `game.ts`, which holds what this browser believes | `rules` |
 | `src/client/view/` | Drawing with Three.js. Reads the game and never changes it | `rules`, `game.ts` |
 | `src/client/ui/` | The first screen, buttons and messages | |
+| `src/client/solo/` | A world of one's own, which runs in the page and is kept in the browser | `rules`, and `room.ts` and `move-land.ts` of `server`, which run there too |
 
 ## How a change to the world travels
 
@@ -173,7 +181,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Mist at the edge of the world, and waking up outside it | `mist.ts` | `mist.ts` | `mist.ts` |
 | Puzzle attempts, written down for tuning | `../attempts.ts` | | `attempts.ts` |
 | How hard fights are in one save: easy, normal, hard. Factors on harm and on how many live in a home, nothing else | `difficulty.ts` | | the row in `client/ui/menu.ts`, only in a world of one's own |
-| The menu behind Escape: sound, music, zoom, the size of the interface, and the difficulty in a world of one's own. Nothing else goes in it. Seven clicks on its title turn dev mode on | | | `client/ui/menu.ts` |
+| The menu behind Escape: how loud sound and music are (`client/volume.ts`), zoom, the size of the interface, picture, the difficulty in a world of one's own, full screen and the list of keys (`KEYS`, for every new key). Alone, the world stands still behind it (`halt` in `client/pace.ts`). Nothing else goes in it. Seven clicks on its title turn dev mode on | | | `client/ui/menu.ts` |
 | Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
 | How the game begins for someone new: Wim calls them, before they pick their look. `?wake` in the address shows it again | | `companion.ts` (`CALLING`) | `client/ui/waking.ts` |
 | Each person's look, picked on their first visit | `look.ts` | `client/view/dress.ts`, `hoods.ts` | `client/ui/colors.ts` |
@@ -258,7 +266,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 ## Common changes
 
 - **A closer view of one place:** a screen can call `app.look({ x, z, wide, deep })`, and `null` to go back.
-- **New kind of saved data:** add an entry to the end of `UPGRADES` in `server/save.ts`. Never edit a merged one, because the live world has already run it. Add rows of the new kind to `tests/old-save.test.ts` too, so that the next entry is tried on a lived-in save.
+- **New kind of saved data:** worlds that a browser keeps have a list of their own (`docs/guide/solo.md`). For the server's, add an entry to the end of `UPGRADES` in `server/save.ts`. Never edit a merged one, because the live world has already run it. Add rows of the new kind to `tests/old-save.test.ts` too, so that the next entry is tried on a lived-in save.
 - **New message:** add it to `protocol.ts` and the type checker shows where it needs handling.
 
 ## Limits to keep in mind

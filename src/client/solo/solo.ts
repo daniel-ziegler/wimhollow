@@ -8,6 +8,7 @@ import type { WorldMap } from '../../rules/map';
 import { nameKey, type ClientMessage, type ServerMessage } from '../../rules/protocol';
 import { moveLand } from '../../server/move-land';
 import { Room } from '../../server/room';
+import { realTime, usual } from '../pace';
 import { aheadBy, clock, goAhead } from '../view/sky';
 import { FORMAT, keepIn, Rows, TooNew, upgrade } from './keep';
 import { bringBackCopy, copyWorld, database, firstRows, listWorlds, makeWorld, NoSaving, stayHere, takeWorld, whenWanted, writeAtLast, writeWorld, type Entry } from './worlds';
@@ -108,6 +109,8 @@ export class Solo {
 
   private step() {
     const now = performance.now();
+    // Behind the menu the page's clock stands still, and so does the world.
+    if (!usual() && now - this.last < STEP_MS - 1) return;
     if (this.entry && !document.hidden) this.entry.spent += Math.min(1000, now - this.last);
     this.last = now;
     this.room!.step();
@@ -124,13 +127,13 @@ export class Solo {
     const changed = this.rows.take(), look = changed.get(LOOK);
     this.sent = [...changed.keys()];
     try {
-      await writeWorld(entry.id, this.holder, changed, { played: Date.now(), spent: Math.round(entry.spent), ahead: aheadBy(), format: FORMAT }, look ? JSON.parse(look) as Picks : undefined);
+      await writeWorld(entry.id, this.holder, changed, { played: realTime(), spent: Math.round(entry.spent), ahead: aheadBy(), format: FORMAT }, look ? JSON.parse(look) as Picks : undefined);
       if (this.failing) { this.failing = null; warn(null); if (!this.over) this.events.say('Your world is saved again.'); }
     } catch (error) {
       this.rows.again(changed.keys());
       if (error instanceof NoSaving && (error.why === 'elsewhere' || error.why === 'gone')) { this.refused(error); return; }
       console.error('The world could not be saved', error);
-      this.failing ??= { since: Date.now(), tries: 0 };
+      this.failing ??= { since: realTime(), tries: 0 };
       // Once can be a hiccup, but a full browser stays full.
       if (++this.failing.tries < 2 && !(error instanceof NoSaving && error.why === 'full')) return;
       const at = new Date(this.failing.since).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });

@@ -5,6 +5,7 @@ import { HOME, type WorldName } from '../../rules/lands';
 import type { Picks } from '../../rules/features/look';
 import { ALPHA } from '../../rules/alpha';
 import { AS_ALPHA } from '../address';
+import { realTime } from '../pace';
 import { FORMAT } from './keep';
 
 export interface SoloWorld {
@@ -93,7 +94,7 @@ export async function listWorlds(): Promise<SoloWorld[]> {
 export const firstRows = (notes: Record<string, Note>) => new Map(Object.entries(notes).map(([key, note]) => [`note ${key}`, JSON.stringify(note)]));
 /** notes: what the rules shall find in it from the beginning, such as the difficulty. */
 export async function makeWorld({ title, about = {}, notes = {} }: { title: string; about?: Record<string, unknown>; notes?: Record<string, Note> }): Promise<SoloWorld> {
-  const now = Date.now(), entry: Entry = { id: newId(), title, world: HOME, made: now, played: now, spent: 0, about, format: FORMAT, ahead: 0, holder: '', notes };
+  const now = realTime(), entry: Entry = { id: newId(), title, world: HOME, made: now, played: now, spent: 0, about, format: FORMAT, ahead: 0, holder: '', notes };
   await together('readwrite', tx => { tx.objectStore('worlds').add(entry); for (const [key, text] of firstRows(notes)) tx.objectStore('rows').put(text, [entry.id, key]); return { result: null }; });
   return forOutside(entry);
 }
@@ -173,7 +174,7 @@ export function writeAtLast(db: IDBDatabase, id: string, rows: ReadonlyMap<strin
 }
 /** Keeps a copy of the whole world as it is saved now, in place of the one before. */
 export async function copyWorld({ entry, rows }: Opened, why: string): Promise<void> {
-  await together('readwrite', tx => { tx.objectStore('copies').put({ id: entry.id, at: Date.now(), why, build: __BUILD__, entry, rows } satisfies Copy); return { result: null }; });
+  await together('readwrite', tx => { tx.objectStore('copies').put({ id: entry.id, at: realTime(), why, build: __BUILD__, entry, rows } satisfies Copy); return { result: null }; });
 }
 /** Swaps the world with its copy, so doing it twice changes nothing. Whoever has it open has to load it again. Says whether there was one. */
 export async function bringBackCopy(id: string): Promise<boolean> {
@@ -187,10 +188,10 @@ export async function bringBackCopy(id: string): Promise<boolean> {
       const store = tx.objectStore('rows'), keys = store.getAllKeys(rowsOf(id)), texts = store.getAll(rowsOf(id));
       texts.onsuccess = () => {
         const rows = keys.result.map((key, i): [string, string] => [(key as [string, string])[1], texts.result[i] as string]);
-        tx.objectStore('copies').put({ id, at: Date.now(), why: 'Swapped', build: __BUILD__, entry, rows } satisfies Copy);
+        tx.objectStore('copies').put({ id, at: realTime(), why: 'Swapped', build: __BUILD__, entry, rows } satisfies Copy);
         store.delete(rowsOf(id));
         for (const [key, text] of old.rows) store.put(text, [id, key]);
-        tx.objectStore('worlds').put({ ...old.entry, title: entry.title, about: entry.about, played: Date.now(), holder: '' });
+        tx.objectStore('worlds').put({ ...old.entry, title: entry.title, about: entry.about, played: realTime(), holder: '' });
       };
     });
     return answer;

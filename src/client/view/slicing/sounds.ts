@@ -1,4 +1,6 @@
 // The sounds of chopping, made on the spot: the knife on the board, a small tune for an even beat, and slices that land in the bowl. The menu's sound switch turns them off too.
+import { soundVolume } from '../../volume';
+
 let audio: AudioContext | null = null, wood: AudioBuffer | null = null;
 const loud = () => { try { return localStorage.getItem('sound') !== 'off'; } catch { return true; } };
 /** Call it at a press, because browsers allow no sound before. */
@@ -7,13 +9,13 @@ export function note(pitch: number, long: number, volume: number, later = 0, kin
   if (!audio || !loud()) return;
   const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + later;
   o.type = kind; o.frequency.value = pitch; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(volume, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + long);
-  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + long + 0.02);
+  o.connect(g).connect(soundVolume.speakers(audio)); o.start(t); o.stop(t + long + 0.02);
 }
 export function tok(soft: boolean) {
   if (!audio || !loud() || !wood) return;
   const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
   s.buffer = wood; s.playbackRate.value = 0.9 + Math.random() * 0.2; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.1; g.gain.value = soft ? 0.22 : 0.5;
-  s.connect(f).connect(g).connect(audio.destination); s.start(); note(185, 0.07, soft ? 0.06 : 0.14, 0, 'triangle');
+  s.connect(f).connect(g).connect(soundVolume.speakers(audio)); s.start(); note(185, 0.07, soft ? 0.06 : 0.14, 0, 'triangle');
 }
 const TUNE = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568];
 /** Each tap on the beat plays the next note of a small tune. */
