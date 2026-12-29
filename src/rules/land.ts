@@ -1,8 +1,9 @@
+import { solidsOf } from './big-trunks';
 import { along, stepOf } from './station';
 import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
 import { CHUNK, oakFoot } from './forest';
-import { hasMarketRoom, inMarket, keepInMarket } from './market';
-import { hasRoom, isBeyond, keepClear, nearRim } from './mountain';
+import { marketOf, type MarketGround } from './market';
+import { mountainOf, type Mountains } from './mountain';
 import { deckAt } from './decks';
 import { alongPerch, isPerched, STEEP } from './waterfall';
 import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
@@ -30,7 +31,7 @@ export const chunkNumber = (cx: number, cz: number) => (cx < ACROSS && cz < ACRO
 export const chunkOf = (number: number): readonly [cx: number, cz: number] =>
   number < OUTSIDE ? [number % ACROSS, Math.floor(number / ACROSS)] : [number % OUTSIDE, Math.floor(number / OUTSIDE) - 1];
 const chunkAt = (tx: number, tz: number) => chunkNumber(Math.floor(tx / CHUNK), Math.floor(tz / CHUNK));
-const PAST = 160; // tiles past the edge of the map where things can lie too, as on the mountain
+const PAST = 400; // tiles past the edge of the map where things can lie too, as on the mountain
 const bitAt = (tx: number, tz: number) => (tz % CHUNK) * CHUNK + (tx % CHUNK);
 
 /**
@@ -41,6 +42,7 @@ const bitAt = (tx: number, tz: number) => (tz % CHUNK) * CHUNK + (tx % CHUNK);
 export class Land {
   readonly objects = new Map<number, PlacedObject>();
   private readonly byTile = new Map<number, PlacedObject>();
+  private readonly mountain: Mountains | null;
   /** Only in worlds with the prototype's features. */
   readonly things = new Map<number, Thing>();
   private readonly thingsByTile = new Map<number, Thing[]>();
@@ -51,17 +53,20 @@ export class Land {
   /** Honey on the ground, by number. It isn't saved. Both sides know it, because it slows people down: see features/honey.ts. */
   readonly puddles = new Map<number, { x: number; z: number; radius: number; deep?: boolean }>();
 
+  private readonly market: MarketGround | null;
   readonly felled = new Set<number>();
   /** By chunk. */
   readonly cleared = new Map<number, Cleared>();
 
   constructor(readonly map: WorldMap, objects: Iterable<PlacedObject> = [], changes?: Changes) {
+    this.mountain = map.mountain ? mountainOf(map) : null;
+    this.market = map.market ? marketOf(map.market) : null;
     for (const grown of map.scenery) {
       const item = map.wild && grown.kind === 'oak' ? { ...grown, radius: oakFoot(grown) } : grown;
       const key = this.key(Math.floor(item.x), Math.floor(item.z));
       this.sceneryByTile.set(key, [...(this.sceneryByTile.get(key) ?? []), item]);
     }
-    for (const solid of map.solids ?? []) {
+    for (const solid of solidsOf(map)) {
       const key = this.key(Math.floor(solid.x), Math.floor(solid.z)), there = this.solidsByTile.get(key);
       if (there) there.push(solid); else this.solidsByTile.set(key, [solid]);
     }
@@ -73,11 +78,11 @@ export class Land {
   private key(tx: number, tz: number) { return (tz + PAST) * (this.map.size + PAST * 2) + tx + PAST; }
   private known(tx: number, tz: number) { const end = this.map.size + PAST; return tx >= -PAST && tz >= -PAST && tx < end && tz < end; }
   /** Whether a place is in the ruined market, or on the cliffs around it. */
-  inMarket(x: number, z: number) { return this.map.market !== undefined && inMarket(x, z); }
+  inMarket(x: number, z: number) { return this.market !== null && this.market.has(x, z); }
   /** Whether a place is on land that is painted ahead: on the mountain, in the clouds around it, or in the ruined market. */
-  beyond(x: number, z: number) { return (this.map.mountain !== undefined && isBeyond(x, z)) || this.inMarket(x, z); }
+  beyond(x: number, z: number) { return (this.mountain?.isBeyond(x, z) === true) || this.inMarket(x, z); }
   /** For places of which `beyond` is true: whether no cliff, wall or tree there is closer than this. */
-  hasRoom(x: number, z: number, radius: number) { return this.inMarket(x, z) ? hasMarketRoom(x, z, radius) : hasRoom(x, z, radius); }
+  hasRoom(x: number, z: number, radius: number) { return this.inMarket(x, z) ? this.market!.hasRoom(x, z, radius) : this.mountain!.hasRoom(x, z, radius); }
   objectAt(tx: number, tz: number) { return this.byTile.get(this.key(tx, tz)); }
 
   add(object: PlacedObject) {
@@ -280,10 +285,14 @@ export class Land {
   }
 
   isSticky(at: { x: number; z: number }) { return this.pace(at) < 1; }
-  /** How much of their speed people keep here because of honey: 1 without any. */
+  /** Nets that missed and lie on the ground, by number, and how much of their speed people keep in one. Both sides know them: see features/nets.ts. */
+  readonly snags = new Map<number, { x: number; z: number; radius: number; pace: number }>();
+
+  /** How much of their speed people keep here because of honey or a net on the ground: 1 without any. */
   private pace(at: { x: number; z: number }) {
     let pace = 1;
     for (const p of this.puddles.values()) if (Math.hypot(p.x - at.x, p.z - at.z) < p.radius) pace = Math.min(pace, p.deep ? VERY_STICKY : STICKY);
+    for (const s of this.snags.values()) if (Math.hypot(s.x - at.x, s.z - at.z) < s.radius) pace = Math.min(pace, s.pace);
     return pace;
   }
 
@@ -302,11 +311,14 @@ export class Land {
   /** Whom honey doesn't slow down, by the body that walks. features/food.ts keeps this up to date, on both sides. */
   readonly sure = new Set<object>();
 
+  /** Whose dash goes how many times as far, by the body that walks. features/food.ts keeps this up to date, on both sides. */
+  readonly leaps = new Map<object, number>();
+
   /** One step of a person, who honey and nets slow down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
   stride(body: Body, move: Move, quick = 1) {
     const keeps = Math.min(move.dash || this.sure.has(body) ? 1 : this.pace(body), this.nets.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;
-    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, quick);
+    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, move.dash ? this.leaps.get(body) ?? 1 : quick);
     this.keepOut(body);
     const tie = this.tethers.get(body);
     if (tie) this.holdBack(body, tie, Math.max(tie.long, Math.hypot(x - tie.x, z - tie.z)), { x, z });
@@ -335,7 +347,7 @@ export class Land {
     return moved;
   }
 
-  /** One step of walking. Changes the body. person: enemies and animals stay on their side of the bridge to the mountain. */
+  /** One step of walking. Changes the body. person: enemies and animals stay on their side of the bridge to the mountain. quick: so many times as fast, or in a dash as far. */
   walk(body: Body, move: Move, person = false, quick = 1) {
     if (move.pull) {
       // Also in pieces. It never turns anyone.
@@ -347,7 +359,7 @@ export class Land {
     if (length < 0.01) return;
     if (move.dash) {
       // In pieces no longer than a walking step, so that it can't jump over anything thin.
-      const far = (DASH.steps[move.dash - 1] ?? 0) / (WALK_SPEED * STEP_MS / 1000), pieces = Math.ceil(far), share = far / pieces / length;
+      const far = (DASH.steps[move.dash - 1] ?? 0) * quick / (WALK_SPEED * STEP_MS / 1000), pieces = Math.ceil(far), share = far / pieces / length;
       for (let i = 0; i < pieces; i++) this.walk(body, { dx: move.dx * share, dz: move.dz * share }, person);
       return;
     }
@@ -367,21 +379,24 @@ export class Land {
     }
     // Slide around round things, more than once so that corners between two of them settle.
     // The ends of walls come later, or you would catch on every joint of a long wall.
+    let touched: Circle | undefined, wedged = false;
     for (let pass = 0; pass < 3; pass++) for (const s of this.solidsNear(x, z)) {
       if (pass === 0 && s.tip) continue;
       const dx = x - s.x, dz = z - s.z, gap = Math.hypot(dx, dz), need = s.radius + PLAYER_RADIUS;
-      if (gap < need && gap > 1e-6) { x = s.x + (dx / gap) * need; z = s.z + (dz / gap) * need; }
+      if (gap < need && gap > 1e-6) { x = s.x + (dx / gap) * need; z = s.z + (dz / gap) * need; wedged ||= touched !== undefined && touched !== s; touched = s; }
     }
+    // Between two round things, such as two roots, the one would push you back out of the corner and you would walk in again, over and over. Whoever stands in one already is still pushed out.
+    wedged &&= !move.pull && this.canWalk(body.x, body.z);
     const beyond = this.beyond(x, z);
     if (!person && beyond !== this.beyond(body.x, body.z)) return;
     // The mountain's cliffs already keep people off just before the line where the painted land begins. Asked only past that line, they would be moved back over it
     // and walk up to it again, over and over.
-    const atCliff = beyond || (person && this.map.mountain !== undefined && nearRim(x, z));
+    const atCliff = beyond || (person && this.mountain?.nearRim(x, z) === true);
     if (atCliff) {
       const at = { x, z };
-      if (!this.inMarket(x, z)) keepClear(at);
+      if (!this.inMarket(x, z)) this.mountain!.keepClear(at);
       else {
-        keepInMarket(at);
+        this.market!.keepIn(at);
         // Outside the market nothing is known of its cliffs, so whoever is moved back out stops where they were and slides along.
         if (!this.beyond(body.x, body.z) && !this.beyond(at.x, at.z)) {
           const px = at.x - x, pz = at.z - z, far = Math.sqrt(px * px + pz * pz), back = far > 1e-6 ? ((at.x - body.x) * px + (at.z - body.z) * pz) / far : 0;
@@ -392,7 +407,7 @@ export class Land {
     }
     // Slide along water and the world's edge. A cliff never moves anyone against the way they walk, or they would shake in its corners.
     const goes = (toX: number, toZ: number) => {
-      if ((atCliff && (toX - body.x) * move.dx + (toZ - body.z) * move.dz < 1e-6) || !this.canWalk(toX, toZ)) return false;
+      if (((atCliff || wedged) && (toX - body.x) * move.dx + (toZ - body.z) * move.dz < 1e-6) || !this.canWalk(toX, toZ)) return false;
       body.x = toX; body.z = toZ;
       return true;
     };

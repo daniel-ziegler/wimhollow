@@ -18,12 +18,19 @@
 /* Out of the way of the small picture of the food. */
 #fed b.of-3 span:last-child { margin-right: 18%; }
 #fed b svg { width: 100%; height: auto; overflow: visible; }
+#fed b img { width: 100%; height: auto; }
 /* A stronger one from another food works in its place. */
 #fed .rests, #tip .rests { opacity: .4; }
 #fed .ring circle { fill: #2c4a5c; stroke: rgb(251 243 220 / .2); stroke-width: 5; }
 #fed .ring .left { fill: none; stroke: #b6e86a; stroke-dasharray: var(--left, 100) 100; transform: rotate(-90deg) scaleY(-1); transform-origin: center; }
 #fed i { position: absolute; right: -.35rem; bottom: -.3rem; width: 1.35rem; height: 1.35rem; border: 2px solid #1d1830; border-radius: 50%; background: #fbf3dc; }
 #fed i img { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* The spice in it, across from the food. */
+#fed em { position: absolute; left: -.3rem; top: -.25rem; width: 1.2rem; height: 1.2rem; border: 2px solid #1d1830; border-radius: 50%; background: #ffdf86; }
+#fed em[hidden], #fed u[hidden] { display: none; }
+#fed em img { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* How often it still works. */
+#fed u { position: absolute; right: -.35rem; top: -.35rem; min-width: 1.35rem; padding: 0 .22rem; border: 2px solid #1d1830; border-radius: 1rem; background: #ffdf86; color: #1d1830; font: 600 .9rem/1.2rem Fredoka, sans-serif; text-align: center; text-decoration: none; }
 #fed .ends .ring .left { stroke: #ff9a5a; }
 #fed .ends { animation: fed-ends .8s ease-in-out infinite alternate; }
 @keyframes fed-comes { from { transform: scale(.3); opacity: 0; } }

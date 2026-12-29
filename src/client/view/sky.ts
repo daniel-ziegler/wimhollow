@@ -1,5 +1,6 @@
 // The light at each time of day, and everything that shines at night. The phases themselves are in rules/daytime.ts.
 import * as THREE from 'three';
+import { rainAt, wetAt } from '../../rules/rain';
 import { lightAt, ROUND_MS, type Phase } from '../../rules/daytime';
 import type { Spot } from '../../rules/hollow';
 import { LIGHT } from './palette';
@@ -49,8 +50,14 @@ const vec = (a: Three = [1, 1, 1]) => ({ value: new THREE.Vector3(...a) });
 const fresh = new THREE.DataTexture(new Uint8Array([255]), 1, 1, THREE.RedFormat);
 fresh.needsUpdate = true;
 
+/** The most puddles that one picture shows. */
+export const MOST_PUDDLES = 26;
+/** What this picture shows, for what fills all of it, such as rain: its middle, which way right and up are, and how many tiles it is wide and high. View keeps it. */
+export const PICTURE = { uAt: { value: new THREE.Vector3() }, uAcross: { value: new THREE.Vector3(1, 0, 0) }, uUpward: { value: new THREE.Vector3(0, 1, 0) }, uWide: { value: new THREE.Vector2(30, 16) } };
 /** Shared by everything that is drawn. */
 export const SKY = {
+  /** How hard it rains and how wet the ground is, as this browser shows it, from 0 to 1. Puddles: where, how wide, and a number of its own for its shape. */
+  uRain: { value: 0 }, uWet: { value: 0 }, uPuddles: { value: Array.from({ length: MOST_PUDDLES }, () => new THREE.Vector4()) },
   uToSun: { value: EARLY.clone() }, uSun: vec(LIGHT.sun), uShade: vec(LIGHT.shade), uTint: vec(), uTop: vec(),
   uDark: { value: 0 }, uMist: { value: 0 }, uMoon: { value: 0 }, uLate: { value: 0 },
   /** Like uMap's sunlight, for when the light comes from LATE. */
@@ -68,6 +75,11 @@ export const keepTime = (moment: number | null) => { kept = moment; };
 let ahead = 0;
 /** Begins at this many milliseconds after dawn, and goes on from there. */
 export const startTime = (from: number) => { kept = null; ahead = from - Date.now() % ROUND_MS; };
+/** A world of one's own has its own time of day, which has to be the same again next time (client/solo). */
+export const aheadBy = () => ahead;
+export const goAhead = (by: number) => { ahead = by; };
+/** Goes to a moment at once, such as the next rainy day, and on from there. For pages made for trying. */
+export const jumpTo = (moment: number) => { kept = null; ahead = moment - Date.now(); };
 /** The light of a story, which waits for people instead of following the clock, see client/story-light.ts. null follows the clock. */
 let told: number | null = null;
 export const tellTime = (moment: number | null) => { told = moment; };
@@ -75,6 +87,24 @@ export const tellTime = (moment: number | null) => { told = moment; };
 export const clock = () => Date.now() + ahead;
 /** The moment that this browser shows. */
 export const moment = () => kept ?? told ?? clock();
+
+/** On a rainy day: less difference between sun and shade, all of it a little darker and cooler, and lamps that show a little. */
+const RAINY = { sun: [0.98, 1.03, 1.03], shade: [0.52, 0.68, 0.8], tint: [0.6, 0.71, 0.82], dark: 0.36 } as const;
+function clouded(light: Light, much: number): Light {
+  if (much <= 0) return light;
+  const three = (from: Three, to: Three): Three => [lerp(from[0], to[0], much), lerp(from[1], to[1], much), lerp(from[2], to[2], much)], { tint: t } = light;
+  return { ...light, sun: three(light.sun, RAINY.sun), shade: three(light.shade, RAINY.shade), tint: three(t, [t[0] * RAINY.tint[0], t[1] * RAINY.tint[1], t[2] * RAINY.tint[2]]), top: three(light.top, [1, 1, 1]), dark: Math.max(light.dark, RAINY.dark * much), moon: light.moon * (1 - much) };
+}
+/** The fastest that the weather changes on the screen, for each second: the rain, the ground as it gets wet, and as it dries. */
+const TURNS = { rain: 0.3, wets: 0.17, dries: 0.08 };
+let weathered = false;
+/** Follows the rain. Call it for each picture, before `shine`. A story and a kept time of day have no rain. */
+export function weather(elapsedMs: number, falls: boolean) {
+  const now = kept === null && told === null && falls ? clock() : null, rain = now === null ? 0 : rainAt(now), wet = now === null ? 0 : wetAt(now), s = elapsedMs / 1000, { uRain, uWet } = SKY;
+  if (!weathered) { weathered = true; uRain.value = rain; uWet.value = wet; return; }
+  const toward = (is: number, to: number, up: number, down: number) => (to > is ? Math.min(to, is + up * s) : Math.max(to, is - down * s));
+  uRain.value = toward(uRain.value, rain, TURNS.rain, TURNS.rain); uWet.value = toward(uWet.value, wet, TURNS.wets, TURNS.dries);
+}
 
 function blend(a: Light, b: Light, t: number): Light {
   if (t <= 0 || a === b) return a;
@@ -92,6 +122,7 @@ export function shine(now: number | null, hollow: number, deeps = 0) {
   let light = now === null ? DAY : lightOf(kept ?? now, hollow);
   if (opening && now !== null) light = blend(light, lightOf(opening.at, hollow), opening.share);
   if (deeps > 0 && now !== null) light = blend(light, { ...DEEPS, sun: light.sun, shade: light.shade, late: light.late, moon: light.moon, dark: Math.max(light.dark, DEEPS.dark), tint: light.dark > DEEPS.dark ? light.tint : DEEPS.tint }, deeps);
+  if (now !== null) light = clouded(light, SKY.uRain.value * (1 - deeps));
   SKY.uSun.value.set(...light.sun); SKY.uShade.value.set(...light.shade); SKY.uTint.value.set(...light.tint); SKY.uTop.value.set(...light.top);
   SKY.uDark.value = light.dark; SKY.uMist.value = light.mist; SKY.uMoon.value = light.moon; SKY.uLate.value = light.late;
   // Passes high overhead, so shadows shrink and grow again on the other side.
@@ -153,9 +184,10 @@ vec3 inLight(vec3 c, vec3 k) { if (uDark <= 0.) return c; float gray = dot(c, ve
   c = mix(c, vec3(gray*1.25), smoothstep(.36, .9, most)*(1. - min(k.r, min(k.g, k.b))/most)*uDark*uDark*.7); return mix(c, gray*vec3(.85, 1., 1.2), uDark*.28*clamp(1.2 - k.r, 0., 1.))*k; }
 float mistHash(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
 float mistNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(mistHash(i), mistHash(i + vec2(1, 0)), f.x), mix(mistHash(i + vec2(0, 1)), mistHash(i + 1.), f.x), f.y); }
-/** The low mist of dawn, in flat layers. It rises out of nothing and sinks away again. It keeps off the water, where it looked like clouds in it: Becca asked for clear ponds. */
-float mistOn(vec3 p) { if (uMist <= 0. || p.y > 2.) return 0.;
-  float dry = smoothstep(-.1, 1.8, textureLod(uMap, (p.xz - uMapBox.xy)*uMapBox.zw, 0.).a*8. - 4.); vec2 q = vec2(dot(p.xz, ACROSS), dot(p.xz, UPWARD));
+/** The low mist of dawn, in flat layers. It rises out of nothing and sinks away again. It keeps off the water, where it looked like clouds in it: Becca asked for clear ponds. near: how much of it there is, from 0 to 1, so that its patches get smaller toward 0. */
+float mistOn(vec3 p, float near) { if (uMist <= 0. || p.y > 2. || near <= 0.) return 0.;
+  float dry = near*smoothstep(-.1, 1.8, textureLod(uMap, (p.xz - uMapBox.xy)*uMapBox.zw, 0.).a*8. - 4.); vec2 q = vec2(dot(p.xz, ACROSS), dot(p.xz, UPWARD));
   float f = mistNoise(vec2(q.x*.16, q.y*.42) + 4.)*.62 + mistNoise(vec2(q.x*.5, q.y*1.3) + 8.)*.28 + mistNoise(vec2(q.x*1.6, q.y*3.4))*.1 - (1. - dry)*.6 - max(p.y, 0.)*.26 - (1. - uMist)*.4 + .05;
   return (smoothstep(.6, .612, f)*.17 + smoothstep(.68, .692, f)*.16 + smoothstep(.76, .772, f)*.14)*min(1., uMist*2.); }
+float mistOn(vec3 p) { return mistOn(p, 1.); }
 vec3 inMist(vec3 c, float a) { return a <= 0. ? c : mix(c, vec3(.88, .7, .92), a); }`;

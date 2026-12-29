@@ -1,15 +1,19 @@
 // The ruined market behind the moon door. Like the mountain it is painted ahead as the camera sees it: squares of color, each with how near every spot is, so that people walk in front of walls and behind them.
 // Only the squares near you are kept. How they were painted is in docs/guide/land.md.
 import * as THREE from 'three';
-import { DOOR, fromMarket, onMarket } from '../../../rules/market';
+import { DOOR, fromMarket, onMarket, type MarketShape } from '../../../rules/market';
 import { custom } from '../ink';
 import type { Look } from '../land';
 import { LOOK_FROM } from '../ruin/picture';
 import { hasMarketGround, marketGround } from './heights';
 
-const FILES: Record<string, string> = import.meta.glob('./pictures/*.webp', { eager: true, query: '?url', import: 'default' });
-/** A square's number has its row in tens and its column in ones. SIZE is how many tiles of the screen it is wide and high, and LEFT and TOP are where the first one begins. */
-const SIZE = 12, LEFT = -60, TOP = 40, SIN = LOOK_FROM.y;
+type Files = Record<string, string>;
+/** The pictures of a shape. A square's number has its row in front and its column behind: `row` is how much one row counts. `left` and `top` are where the first one begins. */
+interface Painted { readonly files: Files; readonly row: number; readonly left: number; readonly top: number }
+const USUAL: Painted = { files: import.meta.glob('./pictures/*.webp', { eager: true, query: '?url', import: 'default' }), row: 10, left: -60, top: 40 };
+const LARGE: Painted = { files: import.meta.glob('./pictures-divided/*.webp', { eager: true, query: '?url', import: 'default' }), row: 20, left: -102, top: 52 };
+/** How many tiles of the screen a square is wide and high. */
+const SIZE = 12, SIN = LOOK_FROM.y;
 /** In tiles from the edge of the screen: when a picture is loaded, and when it is given back. */
 const LOAD = 12, DROP = 18;
 /** So close to the door the browser fetches all of it. */
@@ -25,13 +29,18 @@ export class Market {
   private gone = false;
   private asked = false;
 
-  constructor() {
-    this.squares = Object.keys(FILES).flatMap(name => { const number = /color-(\d+)\.webp$/.exec(name)?.[1]; return number === undefined ? [] : [this.square(Number(number))]; });
-    void marketGround();
+  private readonly painted: Painted;
+  private readonly urls = new Map<string, string>();
+
+  constructor(shape: MarketShape) {
+    this.painted = shape === 'large' ? LARGE : USUAL;
+    for (const [path, url] of Object.entries(this.painted.files)) this.urls.set(path.slice(path.lastIndexOf('/') + 1), url);
+    this.squares = [...this.urls.keys()].flatMap(name => { const number = /^color-(\d+)\.webp$/.exec(name)?.[1]; return number === undefined ? [] : [this.square(Number(number))]; });
+    void marketGround(shape);
   }
 
   private square(number: number): Square {
-    const x = LEFT + number % 10 * SIZE, y = TOP - Math.floor(number / 10) * SIZE, shape = new THREE.BufferGeometry();
+    const { row, left, top } = this.painted, x = left + number % row * SIZE, y = top - Math.floor(number / row) * SIZE, shape = new THREE.BufferGeometry();
     shape.setAttribute('position', new THREE.Float32BufferAttribute([[x, y], [x, y - SIZE], [x + SIZE, y - SIZE], [x + SIZE, y]].flatMap(([r, s]) => { const at = fromMarket(r!, -s! / SIN); return [at.x, 0, at.z]; }), 3));
     shape.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 0, 1, 1, 1, 1, 0], 2));
     shape.setIndex([0, 1, 2, 0, 2, 3]);
@@ -50,7 +59,7 @@ void main() {
   }
 
   private async load(square: Square) {
-    const kinds = ['color', 'depth'] as const, images = await Promise.all(kinds.map(async kind => createImageBitmap(await (await fetch(FILES[`./pictures/${kind}-${square.number}.webp`]!)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })));
+    const kinds = ['color', 'depth'] as const, images = await Promise.all(kinds.map(async kind => createImageBitmap(await (await fetch(this.urls.get(`${kind}-${square.number}.webp`)!)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })));
     if (this.gone) { for (const image of images) image.close(); return; }
     kinds.forEach((kind, k) => {
       const texture = new THREE.Texture(images[k]!), painted = kind === 'color';
@@ -70,7 +79,7 @@ void main() {
 
   frame(look: Look, _hurried: boolean) {
     const { r, u } = onMarket(look.focus.x, look.focus.z), s = -u * SIN, { wide, tall } = look;
-    if (!this.asked && !__TRY__ && Math.hypot(r - DOOR.r, u - DOOR.u) < SOON) { this.asked = true; for (const url of Object.values(FILES)) { const image = new Image(); image.fetchPriority = 'low'; image.src = url; } }
+    if (!this.asked && !__TRY__ && Math.hypot(r - DOOR.r, u - DOOR.u) < SOON) { this.asked = true; for (const url of this.urls.values()) { const image = new Image(); image.fetchPriority = 'low'; image.src = url; } }
     this.missing = 0;
     for (const square of this.squares) {
       const far = Math.max(square.x - r - wide / 2, r - wide / 2 - square.x - SIZE, s - tall / 2 - square.y, square.y - SIZE - s - tall / 2);

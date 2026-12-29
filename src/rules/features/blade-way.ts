@@ -9,7 +9,7 @@ export const ONE_BY_ONE = { on: true, then: 0.15, last: 0.35, most: 40, near: 60
 type Spot = readonly [ms: number, way: number];
 /** Where the blade is at a few moments: milliseconds from `contact`, and which way it points, in radians from the way of the blow and counted on over whole turns. ends: 2 for a staff, whose other end hits too. stretch: times this long, which the sliders of ?test=feel change. */
 export interface BladeWay { readonly spots: readonly Spot[]; readonly ends: 1 | 2; stretch: number }
-const sweeps = (...spots: Spot[]): BladeWay => ({ spots, ends: 1, stretch: 1 }), both = (...spots: Spot[]): BladeWay => ({ spots, ends: 2, stretch: 1 });
+const sweeps = (...spots: Spot[]): BladeWay => ({ spots, ends: 1, stretch: 1 });
 
 /** For each blow of the combo. They were measured on the drawn tip (`comboOf` in client/view/features/combat.ts), so measure again when a swing goes another way. */
 export const BLADE_WAYS: { readonly [W in WeaponName]?: readonly (BladeWay | null)[] } = {
@@ -44,11 +44,11 @@ export const BLADE_WAYS: { readonly [W in WeaponName]?: readonly (BladeWay | nul
     null,
   ],
   storm_staff: [
-    sweeps([-82, -1.84], [-65, -1.56], [-48, -1.13], [-31, -0.70], [-14, -0.31], [3, 0.04], [20, 0.33], [37, 0.53], [54, 0.65]),
-    sweeps([-63, -4.06], [-52, -3.69], [-42, -2.96], [-31, -1.86], [-21, -1.11], [-10, -0.46], [0, 0.08], [11, 0.61], [21, 0.93]),
-    both([-87, -2.81], [-74, -2.68], [-60, -2.44], [-47, -2.06], [-33, -1.51], [-20, -0.94], [-7, -0.35], [7, 0.26], [20, 0.57]),
-    both([-110, -1.62], [-85, -1.43], [-61, -1.23], [-36, -0.87], [-12, -0.19], [13, 0.62], [37, 0.90], [62, 1.13], [86, 1.34]),
-    sweeps([-136, -3.87], [-112, -3.65], [-88, -3.28], [-65, -2.73], [-41, -1.95], [-17, -1.03], [7, -0.05], [30, 0.76], [54, 1.16]),
+    sweeps([-55, 1.51], [-41, 1.28], [-27, 0.92], [-11, 0.34], [3, -0.29], [17, -0.94], [31, -1.46], [45, -1.79], [59, -1.94]),
+    sweeps([-60, -2.05], [-46, -1.74], [-30, -1.21], [-16, -0.65], [0, 0.01], [14, 0.56], [30, 1.06], [44, 1.33], [60, 1.48]),
+    sweeps([-61, 1.50], [-43, 1.19], [-27, 0.75], [-11, 0.21], [5, -0.35], [21, -0.84], [37, -1.22], [53, -1.45], [69, -1.56]),
+    sweeps([-90, -1.88], [-70, -1.71], [-50, -1.39], [-30, -0.84], [-10, -0.08], [10, 0.71], [20, 1.02], [40, 1.37], [60, 1.47]),
+    sweeps([-120, -4.18], [-100, -3.97], [-80, -3.56], [-60, -2.94], [-40, -2.15], [-20, -1.27], [0, -0.34], [30, 1.03], [60, 1.95]),
   ],
   bellringer: [
     sweeps([-116, -2.64], [-94, -2.40], [-72, -2.03], [-52, -1.56], [-30, -0.91], [-8, -0.10], [14, 0.82], [34, 1.61], [56, 1.90]),
@@ -61,8 +61,10 @@ export const BLADE_WAYS: { readonly [W in WeaponName]?: readonly (BladeWay | nul
     null,
   ],
   silver_shield: [
-    sweeps([-74, -1.93], [-64, -1.76], [-52, -1.29], [-42, -0.78], [-30, -0.13], [-20, 0.38], [-10, 0.81], [2, 1.19], [12, 1.36]),
-    sweeps([-80, 1.51], [-68, 1.29], [-56, 0.82], [-44, 0.20], [-32, -0.42], [-20, -0.99], [-8, -1.46], [4, -1.76], [16, -1.89]),
+    sweeps([-81, -1.93], [-70, -1.76], [-57, -1.29], [-46, -0.78], [-33, -0.13], [-22, 0.38], [-11, 0.81], [2, 1.19], [13, 1.36]),
+    sweeps([-88, 1.51], [-75, 1.29], [-62, 0.82], [-48, 0.20], [-35, -0.42], [-22, -0.99], [-9, -1.46], [4, -1.76], [18, -1.89]),
+    sweeps([-81, -1.93], [-70, -1.76], [-57, -1.29], [-46, -0.78], [-33, -0.13], [-22, 0.38], [-11, 0.81], [2, 1.19], [13, 1.36]),
+    sweeps([-88, 1.51], [-75, 1.29], [-62, 0.82], [-48, 0.20], [-35, -0.42], [-22, -0.99], [-9, -1.46], [4, -1.76], [18, -1.89]),
     null,
   ],
 };

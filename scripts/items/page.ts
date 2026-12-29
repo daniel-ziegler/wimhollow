@@ -4,7 +4,8 @@ import type { ItemId } from '../../src/rules/items';
 import { INK_VALUES, inkFill, inkGlow, inkLine } from '../../src/client/view/ink';
 import { ITEM_SHAPES } from '../../src/client/view/items';
 import { handLantern } from '../../src/client/view/furniture';
-import { pail } from '../../src/client/view/planter';
+import { lilyPail, pail } from '../../src/client/view/planter';
+import { harvestSickle } from '../../src/client/view/gear/worn';
 import { POSES } from './poses';
 
 /** What has a picture in the bag's style although it is no item. */
@@ -18,12 +19,12 @@ const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50), fill = inkFi
 chalk.fragmentShader = chalk.fragmentShader.replace(/void main\(\) \{[^]*$/, 'void main() { o = vec4(1.); }');
 
 /** Pictures of an item that looks different at times, by the name of their file. */
-const MORE: Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }> = { 'pail-full': () => ({ solid: pail(1) }) };
+const MORE: Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }> = { 'harvest_sickle-amber': () => harvestSickle('whet_amber'), 'harvest_sickle-silver': () => harvestSickle('whet_silver'), 'pail-full': () => ({ solid: pail(1) }), 'pail_lily-full': () => ({ solid: lilyPail(1) }) };
 const shapeOf = (item: ItemId) => (OTHERS[item] ?? MORE[item] ?? ITEM_SHAPES[item])();
 
 /** `outlined`: only white lines, for a recipe that nobody has made yet. */
 function draw(item: ItemId, outlined: boolean): string {
-  const { solid, glow: bright } = shapeOf(item), { turn = [0, 0, 0], from = 0.3 } = POSES[item] ?? {}, group = new THREE.Group(), scene = new THREE.Scene();
+  const { solid, glow: bright } = shapeOf(item), { turn = [0, 0, 0], from = 0.3 } = POSES[item] ?? POSES[item.split('-')[0] as ItemId] ?? {}, group = new THREE.Group(), scene = new THREE.Scene();
   for (const [shape, paint] of [[solid, fill], [bright, glow]] as const) if (shape) group.add(new THREE.Mesh(shape, outlined ? clear : paint), new THREE.Mesh(shape, outlined ? chalk : line));
   group.rotation.set(turn[0], turn[1], turn[2], 'ZXY'); scene.add(group); group.updateMatrixWorld(true);
   camera.position.set(0, Math.sin(from), Math.cos(from)).multiplyScalar(10); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();

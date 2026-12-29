@@ -1,5 +1,6 @@
 // The Wartlock's health. Hearts and blows are in combat.ts.
 import { TRY } from '../../address';
+import { bossGone, bossIs } from '../../boss-music';
 import './toad.css';
 import { actName, bodiesOf, isTucked, TOAD, type ToadNews } from '../../../rules/features/toad';
 import { REWARD } from '../../../rules/features/outfits';
@@ -56,6 +57,7 @@ export const toad: StartScreen = app => {
         // The browser walks you by the same rules as the server, so it has to know what is in the way.
         app.game.land.setBodies('toad', bodiesOf({ x: m.x, z: m.z, act: actName(m.act) }));
         const act = actName(m.act), near = Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < NEAR;
+        bossIs('boss-wartlock', act !== 'beaten' && !isTucked(act), m, app.game.position);
         if (act === 'rise' && !rising && near && m.age < TOAD.rise.bursts) {
           rising = true;
           app.look({ x: m.x, z: m.z, wide: 9, deep: 7 });
@@ -83,7 +85,7 @@ export const toad: StartScreen = app => {
         if (m.by.includes(app.game.you) || Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < NEAR) showVictory('The Wartlock');
         if (TRYING) app.say(`You beat the Wartlock in ${Math.round((performance.now() - since) / 1000)} seconds!`);
       }
-      else if (m.t === 'gone') { app.game.land.setBodies('toad', []); calm(); show(false); since = 0; if (again) again.hidden = false; }
+      else if (m.t === 'gone') { bossGone('boss-wartlock'); app.game.land.setBodies('toad', []); calm(); show(false); since = 0; if (again) again.hidden = false; }
     },
   };
 };

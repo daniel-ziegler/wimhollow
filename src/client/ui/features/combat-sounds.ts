@@ -1,15 +1,19 @@
 // Every sound of a fight is made in code. Nothing plays before the first press, because browsers don't allow it.
 import { elementsOf } from '../../elements';
 import { spinning } from '../../../rules/features/twirl';
-import { kinOf } from '../../../rules/features/combat';
-import type { Happening } from '../../fight';
+import { kinOf, moveIn } from '../../../rules/features/combat';
+import { fightOf, whenOf, type Happening } from '../../fight';
 import type { Game } from '../../game';
+import { soundVolume } from '../../volume';
 import { BOSS_SOUNDS } from './boss-sounds';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
+import { slow } from '../../pace';
+import { hitOf, strengthOf, swingOf, type Asked } from '../../makings/sounds';
+import { codedSources, inSeconds, recordings, strikesFrom, weaving, Woven } from './woven';
 
 const FAR = 14;
 /** How high each kind's voice is, next to an imp's. */
-const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, totter: 1.25, whirl: 1.7, bellstilt: 0.6, fleecer: 0.8, oompaw: 0.45, moletain: 0.4, netter: 1.15 };
+const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, totter: 1.25, whirl: 1.7, bellstilt: 0.6, fleecer: 0.8, oompaw: 0.45, moletain: 0.4, netter: 1.15, thistlurk: 1.35 };
 
 export class FightSounds {
   on = true;
@@ -18,7 +22,7 @@ export class FightSounds {
   private noise!: AudioBuffer;
 
   constructor() { try { this.on = localStorage.getItem('sound') !== 'off'; } catch { /* private browsing */ } }
-  toggle() { this.on = !this.on; try { localStorage.setItem('sound', this.on ? 'on' : 'off'); } catch { /* private browsing */ } }
+  toggle() { this.on = !this.on; try { localStorage.setItem('sound', this.on ? 'on' : 'off'); } catch { /* private browsing */ } soundVolume.tell(); }
 
   /** Call for any press. */
   wake() { this.prepare(); if (this.audio?.state === 'suspended') void this.audio.resume(); }
@@ -27,10 +31,59 @@ export class FightSounds {
     if (this.audio || typeof AudioContext === 'undefined') return;
     const a = this.audio = new AudioContext();
     this.out = a.createGain(); this.out.gain.value = 0.4;
-    this.out.connect(a.createDynamicsCompressor()).connect(a.destination);
+    this.out.connect(a.createDynamicsCompressor()).connect(soundVolume.speakers(a));
     this.noise = a.createBuffer(1, a.sampleRate, a.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    weaving.hear = (parts, after = 0, first = true) => { this.wake(); void this.weaves().then(woven => { if (first) woven.hush(); if (this.on) woven.play(parts, a.currentTime + 0.03 + after); }); };
+    if (weaving.on) void this.weaves();
+  }
+  /** When each person last hit something, on the clock of the audio: the further enemies of one blow sound softer. */
+  private readonly struck = new Map<number, number>();
+  private woven: Woven | null = null;
+  private weaver: Promise<Woven> | null = null;
+  /** The sounds that are put together from parts (woven.ts). Their recordings come when somebody first wants them. */
+  private weaves(): Promise<Woven> {
+    const a = this.audio!;
+    return this.weaver ??= Promise.all([codedSources(a.sampleRate), recordings(a).catch(() => [])]).then(([coded, all]) => this.woven = new Woven(a, this.out, { ...coded, ...strikesFrom(all) }));
+  }
+  /** Whether all of this is heard from parts. A blow on a boss, and falling down, still have today's sound too. */
+  private weave(h: Happening, game: Game, t: number, near: number): boolean {
+    if (h.t !== 'swing' && h.t !== 'hit' && h.t !== 'beaten') return false;
+    if (!this.woven) { void this.weaves(); return false; }
+    const who = h.t === 'swing' ? h.who : h.by, swing = fightOf(game).swings.get(who), same = swing?.weapon === h.weapon ? swing : null, move = moveIn(h.weapon, h.t === 'swing' ? h.move : same?.move ?? 0, same?.finale ?? 0);
+    const made = (elementsOf(game).made.get(who) ?? []).slice(0, 3), of: Asked = { weapon: h.weapon, element: made[0] ?? null, foe: h.t === 'swing' ? null : h.kind, long: move.time / (same?.quick ?? 1), strong: strengthOf(move.stagger) }, pace = Math.max(0.05, slow.paused ? 1 : slow.speed);
+    const again = h.t !== 'swing' && t - (this.struck.get(who) ?? -1) < 0.06, at = h.t === 'swing' ? t + (same ? inSeconds(whenOf(same, move.contact) - performance.now()) : move.contact / 1000) : t;
+    if (h.t !== 'swing') this.struck.set(who, t);
+    const parts = (asked: Asked) => (h.t === 'swing' ? swingOf(asked) : hitOf(asked, again)), share = 1 / Math.sqrt(Math.max(1, made.length));
+    // Each further element adds only its own layer.
+    this.woven.play([...parts(of), ...made.slice(1).flatMap(element => parts({ ...of, element }).filter(p => p.layer === 'element'))].map(p => (p.layer === 'element' ? { ...p, loud: p.loud * share } : p)), at, near, pace);
+    return h.t !== 'beaten';
+  }
+
+  /** The rain that Becca chose. Like the songs, its file has the last second before the loop and the first one after it. `long` is the loop, in seconds, and `loud` keeps it under the music. docs/guide/music.md says where it is from. */
+  private readonly drizzle = { file: '/sounds/rain.mp3', long: 48, loud: 0.9 };
+  private shower: GainNode | 'coming' | null = null;
+  /** No connection: when to try again. */
+  private again = 0;
+  /** The rain: a recording that repeats without a seam, fetched with the first rain. much: from 0 to 1. */
+  rain(much: number) {
+    const a = this.audio;
+    if (!a || a.state !== 'running' || this.shower === 'coming') return;
+    if (this.shower) this.shower.gain.setTargetAtTime(this.on ? much * this.drizzle.loud : 0, a.currentTime, 0.25);
+    else if (this.on && much > 0 && a.currentTime >= this.again) void this.startRain(a);
+  }
+  private async startRain(a: AudioContext) {
+    this.shower = 'coming';
+    try {
+      const answer = await fetch(this.drizzle.file);
+      if (!answer.ok) throw new Error(String(answer.status));
+      const s = a.createBufferSource(), all = a.createGain();
+      s.buffer = await new OfflineAudioContext(2, 1, 32000).decodeAudioData(await answer.arrayBuffer());
+      s.loop = true; s.loopStart = 0.5; s.loopEnd = 0.5 + this.drizzle.long;
+      all.gain.value = 0; s.connect(all).connect(this.out); s.start(0, 1);
+      this.shower = all;
+    } catch { this.shower = null; this.again = a.currentTime + 10; }
   }
 
   /** Two soft, deep thumps. The higher tone in each is what small speakers can play. */
@@ -51,6 +104,7 @@ export class FightSounds {
     const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, loud = at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0;
     if (loud <= 0) return;
     const t = a.currentTime + 0.001, p = 0.94 + Math.random() * 0.12;
+    if (weaving.on && this.weave(h, game, t, loud)) return;
     const hiss = (when: number, length: number, from: number, to: number, volume: number, attack = 0.01) => {
       const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
       s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = 1;
@@ -93,7 +147,7 @@ export class FightSounds {
         else if (h.weapon === 'bloom_staff') { if (!h.move) break; hiss(t, 0.26, 2600 * p, 300 * p, 1.1, 0.012); tone(t, 0.22, 170, 48, 0.8); [659, 784, 988, 1319].forEach((f, i) => tone(t + 0.06 + i * 0.05, 0.32, f, f, 0.08, 'triangle')); }
         // Two broad swishes. The bash creaks back and pushes a wall of air ahead, and the throw winds up with a whistle.
         else if (kinOf(h.weapon) === 'acorn_shield') {
-          if (h.move < 2) { hiss(t + 0.05, 0.16, 420 * p, (h.weapon === 'silver_shield' ? 2900 : 2000) * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }
+          if (h.move < (h.weapon === 'silver_shield' ? 4 : 2)) { hiss(t + 0.05, 0.16, 420 * p, (h.weapon === 'silver_shield' ? 2900 : 2000) * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }
           else if (h.weapon === 'acorn_shield') { tone(t + 0.04, 0.2, 130, 190, 0.12, 'triangle'); hiss(t + 0.24, 0.17, 220 * p, 1100 * p, 0.9, 0.09); tone(t + 0.26, 0.2, 95, 45, 0.6); }
           else { hiss(t + 0.05, 0.2, 500, 1500, 0.2, 0.15); hiss(t + 0.23, 0.18, 700 * p, 3600 * p, 0.85, 0.11); }
         }
@@ -123,6 +177,7 @@ export class FightSounds {
         else if (h.move === 2) { tone(t + 0.05, 0.4, 330 * p, 990 * p, 0.07, 'triangle'); hiss(t + 0.31, 0.14, 400 * p, 1900 * p, 0.65, 0.08); tone(t + 0.4, 0.24, 130, 38, 0.8); hiss(t + 0.4, 0.16, 900, 200, 0.4, 0.004); }
         else hiss(t + (kinOf(h.weapon) === 'thorn_sword' ? h.move ? 0.055 : 0.04 : 0.08), 0.15, (h.move ? 850 : 700) * p, (h.move ? 3100 : 2600) * p, 0.5, 0.03);
         break;
+      case 'splash': hiss(t, 0.1 + 0.16 * h.big, (1500 + 700 * (1 - h.big)) * p, 480, 0.16 + 0.4 * h.big, 0.004); tone(t, 0.07 + 0.07 * h.big, 300 * p, 720 * p, 0.05 + 0.1 * h.big); if (h.big > 0.6) hiss(t + 0.09, 0.2, 3600 * p, 1800, 0.14, 0.03); break;
       case 'cast': hiss(t, 0.26, 300 * p, 1500 * p, 0.28, 0.05); tone(t, 0.18, 240 * p, 560 * p, 0.09, 'triangle'); break;
       case 'boom': tone(t, 0.26, 130 * p, 44, 0.5); hiss(t, 0.26, 1000, 200, 0.36, 0.01); break;
       case 'bow': {
@@ -149,6 +204,8 @@ export class FightSounds {
       case 'lands': { if (!h.n) { hiss(t, 0.16, 3600, 1200, 0.16, 0.01); break; } const much = (h.n - 1) / 10; [1175, 1760, 2349].forEach((f, i) => tone(t + i * 0.02, 0.3 + 0.35 * much, f * p, f * p * 0.995, 0.13, 'triangle')); tone(t, 0.2 + 0.25 * much, 190, 40, 0.6 + 0.6 * much); hiss(t, 0.12 + 0.16 * much, 4800, 900, 0.45 + 0.25 * much, 0.002); break; }
       // One tick higher for each enemy more that it will jump on to.
       case 'caught': tone(t, 0.09, 260 * p, 130, 0.4, 'triangle'); hiss(t, 0.05, 1900, 700, 0.3, 0.002); break;
+      // n: for how many milliseconds.
+      case 'pours': { const long = h.n / 1000; hiss(t, long + 0.2, 700, 420, 0.75, 0.08); hiss(t, long, 2600, 1500, 0.28, 0.05); tone(t, long, 95, 60, 0.35); for (let i = 0; i < long * 9; i++) hiss(t + i / 9 + Math.random() * 0.08, 0.04, 3800 * p, 1800, 0.16, 0.002); break; }
       case 'charged': { const f = 330 * 1.1892 ** (h.n - 1); tone(t, 0.16, f, f * 1.02, 0.2, 'triangle'); hiss(t, 0.05, 5200, 2600, 0.2, 0.002); if (h.n === 6) { tone(t + 0.05, 0.4, f * 1.5, f * 1.5, 0.2, 'triangle'); tone(t + 0.05, 0.4, f * 2, f * 2, 0.14, 'triangle'); } break; }
       case 'blast': { const much = h.n / 10; hiss(t, 0.07, 9000, 1500, 1 + 0.4 * much, 0.001); tone(t, 0.25 + 0.4 * much, 150, 28, 0.7 + 0.8 * much); hiss(t + 0.03, 0.3 + 0.5 * much, 1800, 110, 0.4 + 0.5 * much, 0.01); tone(t, 0.14, 1700, 120, 0.35, 'sawtooth'); break; }
       case 'wave': if (h.n) { hiss(t, 0.7, 2400, 400, 0.34, 0.03); tone(t, 0.35, 150, 55, 0.6); } else hiss(t, 0.34, 2600 * p, 900 * p, 0.2, 0.03); (h.n ? [392, 587, 784, 1175, 1568] : [659, 988, 1319]).forEach((f, i) => tone(t + i * 0.035, h.n ? 0.85 : 0.42, f, f * 1.004, 0.1, 'triangle')); break;
@@ -165,6 +222,8 @@ export class FightSounds {
       case 'shield-caught': if (h.hard) tone(t, 0.16, 130 * p, 48, 0.7); tone(t, 0.13, 210 * p, 80, 0.6); hiss(t, 0.05, 3600, 1300, 0.45, 0.002); tone(t, 0.3, 1046 * p, 1040 * p, 0.13, 'triangle'); tone(t + 0.01, 0.2, 1568 * p, 1560 * p, 0.07, 'triangle'); break;
       case 'tip': tone(t, 0.22, 1568 * p, 1580 * p, 0.17, 'triangle'); tone(t, 0.12, 180 * p, 60, 0.6); hiss(t, 0.05, 6500, 3000, 0.4, 0.001); break;
       // A big bell, whose parts don't quite fit together, as in any bell.
+      // A big drum: the stick, the skin whose tone falls, and what is below. Then the skin once more, softer.
+      case 'drum': hiss(t, 0.05, 3200, 500, 1, 0.001); tone(t, 0.62, 168 * p, 58, 1.1); tone(t, 0.34, 252 * p, 96, 0.42, 'triangle'); tone(t, 0.42, 92, 30, 1); hiss(t + 0.02, 0.45, 620, 110, 0.5, 0.01); tone(t + 0.17, 0.4, 132 * p, 56, 0.4); break;
       case 'toll': [[262, 0.5, 1.3], [524, 0.3, 1], [629, 0.2, 0.8], [786, 0.16, 0.7], [1056, 0.12, 0.5]].forEach(([f, v, long]) => tone(t, long!, f!, f! * 0.995, v!)); tone(t, 0.36, 100, 34, 0.9); hiss(t, 0.3, 500, 2200, 0.3, 0.05); break;
       case 'dash': hiss(t, 0.24, 420 * p, 1900 * p, 0.45, 0.05); break;
       // A fist thumps where a blade would ring.
@@ -224,7 +283,7 @@ export class FightSounds {
       // The Oompaw: it breathes in, one big toot, and a long sad one when it is plugged.
       case 'brace': hiss(t, 0.84, 400, 1900, 0.34, 0.7); break;
       case 'toot': for (const f of [110, 165, 220]) tone(t, 0.5, f, f * 0.94, 0.2, 'triangle'); hiss(t, 0.5, 2600, 380, 0.85, 0.02); hiss(t + 0.06, 0.8, 900, 3000, 0.26, 0.12); break;
-      case 'plug': if (h.kind === 'imp') { tone(t, 0.12, 180 * p, 70, 0.4); tone(t + 0.12, 0.25, 420 * p, 300 * p, 0.12, 'triangle'); break; } tone(t, 0.9, 130, 420, 0.24, 'sawtooth'); hiss(t, 0.9, 400, 2200, 0.2, 0.6); break;
+      case 'plug': tone(t, 0.9, 130, 420, 0.24, 'sawtooth'); hiss(t, 0.9, 400, 2200, 0.2, 0.6); break;
       case 'topple': if (h.kind === 'bellstilt') { tone(t, 0.14, 160, 60, 0.6); [0, 0.13, 0.3].forEach((d, i) => tone(t + 0.05 + d, 0.5, 880 - i * 90, 860 - i * 90, 0.14, 'sine')); break; } tone(t, 0.09, 900, 300, 0.5, 'square'); [196, 185, 175, 147].forEach((f, i) => tone(t + 0.16 + i * 0.17, i === 3 ? 0.5 : 0.16, f, f * 0.97, 0.22, 'sawtooth')); tone(t + 0.4, 0.2, 110, 45, 0.7); break;
       case 'blow': break;
       // The Moletain: soil that rumbles, a slap with both hands, and a groan when it is dizzy.

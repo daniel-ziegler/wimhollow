@@ -2,7 +2,7 @@
 // Without a pendant there is none, so whatever costs some does nothing. Everything asks spend() here, and it only counts with the newer kind of gear.
 import type { Adventure, Note } from '../adventure';
 import { energyIn } from '../items';
-import { ENERGIES, ENERGY_PATCHES, FLOW, holdsOf, SPIRIT, type Energy } from '../spirit';
+import { ENERGIES, ENERGY_PATCHES, isPlenty, FLOW, holdsOf, SPIRIT, type Energy } from '../spirit';
 import { round } from '../numbers';
 import type { Player } from '../world';
 import { buildOf } from './build';
@@ -61,7 +61,7 @@ function bleed(adventure: Adventure, player: Player, costs: number): boolean {
   return true;
 }
 /** Whether there is as much left as a Full Moon needs. It only looks, because buildOf() asks this while energy itself asks buildOf(). */
-export const hasPlenty = (player: Player): boolean => { const pool = pools.get(player); return !!pool && pool.left >= pool.most * ENERGY_PATCHES.plenty; };
+export const hasPlenty = (player: Player): boolean => { const pool = pools.get(player); return !!pool && isPlenty(pool.left, pool.most); };
 /** Gives some back. */
 export function refill(adventure: Adventure, player: Player, much: number) {
   const pool = poolOf(adventure, player);

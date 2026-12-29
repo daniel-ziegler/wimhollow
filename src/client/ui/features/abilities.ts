@@ -4,7 +4,7 @@
 import { KNIVES } from '../../../rules/features/offhands';
 import { knivesLeft } from '../../view/features/offhands';
 import type { AbilityNews, PressSlot } from '../../../rules/features/abilities';
-import { energyIn, heldIn, isQuiver, isShield, ITEMS, takesBoth, type ItemId } from '../../../rules/items';
+import { energyIn, heldIn, isQuiver, isShield, ITEMS, takesBoth, WEAR, type ItemId } from '../../../rules/items';
 import { FIREBALL } from '../../../rules/features/fireball';
 import { WEAPONS } from '../../../rules/features/combat';
 import { RUSH, stabsAfter, stabsOf } from '../../../rules/features/spear';
@@ -39,7 +39,7 @@ export const abilities: StartScreen = app => {
   if (!game.gear) return {};
   const fight = fightOf(game), hud = document.getElementById('hud')!;
   hud.classList.add('with-abilities');
-  MORE_TIPS.set('fists', () => `<div class="tip-text"><h2>Fists</h2><p class="kind"><span>Main hand${matchMedia('(pointer: coarse)').matches ? '' : ' · Left click'}</span></p>${effectLines([{ when: 'hit', does: { k: 'damage', much: WEAPONS.fists.moves[0].damage } }])}</div>`);
+  MORE_TIPS.set('fists', () => `<div class="tip-text"><h2>Fists</h2><p class="kind"><span>${WEAR.weapon}${matchMedia('(pointer: coarse)').matches ? '' : ' · Left click'}</span></p>${effectLines([{ when: 'hit', does: { k: 'damage', much: WEAPONS.fists.moves[0].damage } }])}</div>`);
   /** Every right click costs spirit energy, so there is none before the first pendant. */
   const locked = () => SPIRIT.on && energyIn(game.worn.pendant) === null;
   tellRightKnown(() => !locked());

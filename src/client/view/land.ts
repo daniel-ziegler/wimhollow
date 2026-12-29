@@ -10,7 +10,7 @@ export interface Bed { x: number; z: number; lie: number }
 /** Anyone who walks through the plants, and how wide their body is there: the middle, and how far it reaches from it. */
 export interface Walker { x: number; z: number; r: number; /** Plants never hide a person's face. */ person?: boolean }
 /** What a land may use to draw one frame. Sizes are in tiles across the screen. */
-export interface Look { focus: Spot; wide: number; tall: number; me: Spot | null; /** The middle of Wim, for whom a smaller opening shows. */ wim: { x: number; y: number; z: number } | null; people: readonly Spot[]; beds: readonly Bed[]; /** People and all other creatures. */ walkers: readonly Walker[]; seconds: number; elapsed: number }
+export interface Look { focus: Spot; wide: number; tall: number; me: Spot | null; /** How high you stand, when that is on the root of a giant tree. */ high?: number; /** The middle of Wim, for whom a smaller opening shows. */ wim: { x: number; y: number; z: number } | null; people: readonly Spot[]; beds: readonly Bed[]; /** People and all other creatures. */ walkers: readonly Walker[]; seconds: number; elapsed: number }
 /** A way to draw one kind of land. */
 export interface LandView {
   readonly group: THREE.Group;

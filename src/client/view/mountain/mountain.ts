@@ -1,14 +1,14 @@
 // The mountain past the first corner of the forest. Its land is painted ahead as the camera sees it (`concept/`, see docs/guide/land.md): 16 pictures, and 12 for each of the areas around it (areas.ts), each with how near
 // every spot is, so that people walk in front of cliffs and behind them. Its trees (trees.ts) and flowers (flowers.ts) stand on it one by one. Only the pictures near you are kept.
 import * as THREE from 'three';
-import { fromMountain, GATE, isBeyond, onMountain } from '../../../rules/mountain';
+import { fromMountain, GATE, mountainOf, onMountain, type Mountains } from '../../../rules/mountain';
 import { PLAYER_RADIUS } from '../../../rules/config';
 import { custom } from '../ink';
-import type { Scenery } from '../../../rules/map';
+import type { Scenery, WorldMap } from '../../../rules/map';
 import type { Look } from '../land';
 import { LOOK_FROM } from '../ruin/picture';
 import { fetchMountain } from '../pictures';
-import { AREAS, fileOf, type MountainArea } from './areas';
+import { areasOf, fileOf, type MountainArea } from './areas';
 import { Breeze } from './breeze';
 import { groundReady, hasGround, heightAt } from './ground';
 import type { Tread } from '../forest/tread';
@@ -16,7 +16,7 @@ import { Flowers } from './flowers';
 import flowerList from './flowers.json';
 import { Kitelets } from './kitelets';
 import flowerPicture from './pictures/flowers.webp';
-import { FIRST, SIN, SNOWLIGHT_GLSL, type Seen, type Sheet } from './picture';
+import { COS, FIRST, SIN, SNOWLIGHT_GLSL, type Seen, type Sheet } from './picture';
 import { Footprints } from './prints';
 import { Snow } from './snow';
 import { Trees } from './trees';
@@ -33,6 +33,8 @@ const LOAD = 12, DROP = 18;
 const SOON = 45;
 /** The clouds are drawn this far around it, and further to the right, where the areas lie. Under them the picture's edge disappears. */
 const AROUND = 110, EAST = 260, LOW = 110;
+/** The same for the larger mountain, from its middle. `deep`: so far down they lie, below the land and the cliffs of the start. */
+const CLIMB_CLOUDS = { left: -400, right: 420, low: 230, high: 420, deep: 30 } as const;
 /** Along the side of the forest that faces the areas, clouds begin this far past its edge, inside the mist there. */
 export const FOREST_ENDS = -16;
 /** A little of the clouds covers the end of the forest's ground, which is cut straight. */
@@ -42,6 +44,8 @@ export const CUT = GATE.v - 0.5;
 const BESIDE = 1.5;
 
 const n = (value: number) => value.toFixed(3);
+/** How much further from the camera something is for each tile that it lies lower. */
+const DEEPER = 1 / SIN;
 /** The end of the forest, and the clouds. Both are the same as in the pictures. */
 export const LAND = /* glsl */`${SNOWLIGHT_GLSL}
 float hash(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
@@ -82,24 +86,27 @@ export class Mountain {
   private readonly flowers: Flowers;
   private readonly trees = new Trees(this.wind, LAND, { px: treeList.px, pages: treeList.pages.map((page, i) => ({ ...page, file: FILES[`./pictures/trees-${i}.webp`]! })) });
   /** What grows in each area around it, and the mist over its water. */
+  private readonly shape: Mountains;
+  private readonly climb: boolean;
   private readonly areas: { readonly area: MountainArea; readonly flowers: Flowers; readonly trees: Trees; readonly vapor: Vapor | null }[];
 
-  constructor(tread: Tread) {
+  constructor(tread: Tread, map: WorldMap) {
+    const all = areasOf(map); this.shape = mountainOf(map); this.climb = map.mountain === 'climb';
     this.flowers = new Flowers(tread, this.wind, this.plot, LAND, { ...flowerList, file: flowerPicture }, FIRST);
-    this.areas = AREAS.map(area => ({ area, flowers: new Flowers(tread, this.wind, this.plot, LAND, area.flowers, area), trees: new Trees(this.wind, LAND, area.trees, area), vapor: area.water && new Vapor(area, this.wind, LAND) }));
+    this.areas = all.map(area => ({ area, flowers: new Flowers(tread, this.wind, this.plot, LAND, area.flowers, area), trees: new Trees(this.wind, LAND, area.trees, area), vapor: area.water && new Vapor(area, this.wind, LAND) }));
     for (const { flowers, trees, vapor } of this.areas) { this.group.add(flowers.mesh, trees.group); if (vapor) this.group.add(vapor.mesh); }
-    this.back = new THREE.Mesh(this.quad(-AROUND, EAST, -(GATE.v + LOW) * SIN, AROUND), custom(/* glsl */`in vec2 aAt; out vec2 vAt; out vec3 vWorld; void main() { vAt = aAt; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
-      /* glsl */`in vec2 vAt; in vec3 vWorld; ${LAND} void main() { if (inForest(vAt.x, vAt.y, vWorld)) discard; o = vec4(lit(clouds(vAt), vWorld), 1.); }`, {}, { depthWrite: false }));
-    this.back.renderOrder = -4; this.group.add(this.back, this.prints.mesh, this.flowers.mesh, this.trees.group, this.snow.group);
-    this.tiles = [FIRST, ...AREAS].flatMap(sheet => Array.from({ length: sheet.cols * sheet.rows }, (_, i) => this.tile(sheet, i))); painted.tiles = this.tiles.filter(t => t.sheet === FIRST);
-    void groundReady().then(() => { if (!this.gone && hasGround()) { this.kitelets = new Kitelets(this.breeze); this.group.add(this.kitelets.group); } });
+    this.back = new THREE.Mesh(this.climb ? this.quad(CLIMB_CLOUDS.left, CLIMB_CLOUDS.right, -CLIMB_CLOUDS.low * SIN, CLIMB_CLOUDS.high * SIN, 0, -CLIMB_CLOUDS.deep) : this.quad(-AROUND, EAST, -(GATE.v + LOW) * SIN, AROUND), custom(/* glsl */`in vec2 aAt; out vec2 vAt; out vec3 vWorld; void main() { vAt = aAt; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
+      /* glsl */`in vec2 vAt; in vec3 vWorld; ${LAND} void main() { ${this.climb ? '' : 'if (inForest(vAt.x, vAt.y, vWorld)) discard; '}o = vec4(lit(clouds(vAt), vWorld), 1.); }`, {}, { depthWrite: false }));
+    this.back.renderOrder = -4; this.group.add(this.back, this.prints.mesh, this.snow.group); if (!this.climb) this.group.add(this.flowers.mesh, this.trees.group);
+    this.tiles = [...(this.climb ? [] : [FIRST]), ...all].flatMap(sheet => Array.from({ length: sheet.cols * sheet.rows }, (_, i) => i).filter(i => fileFor(sheet, `color-${i}`)).map(i => this.tile(sheet, i))); painted.tiles = this.tiles.filter(t => t.sheet === FIRST);
+    void groundReady(map).then(() => { if (!this.gone && hasGround() && !this.climb) { this.kitelets = new Kitelets(this.breeze); this.group.add(this.kitelets.group); } });
     this.group.visible = false;
   }
 
   /** A piece of the flat ground that fills this much of the screen: from left to right, and from low to high. side: how much of a picture at its sides belongs to its neighbors, for what the wind moves across. */
-  private quad(from: number, to: number, low: number, high: number, side = 0) {
+  private quad(from: number, to: number, low: number, high: number, side = 0, y = 0) {
     const shape = new THREE.BufferGeometry(), corners = [[from, high], [from, low], [to, low], [to, high]] as const;
-    shape.setAttribute('position', new THREE.Float32BufferAttribute(corners.flatMap(([u, s]) => { const { x, z } = fromMountain(u, -s / SIN); return [x, 0, z]; }), 3));
+    shape.setAttribute('position', new THREE.Float32BufferAttribute(corners.flatMap(([u, s]) => { const { x, z } = fromMountain(u, (y * COS - s) / SIN); return [x, y, z]; }), 3));
     shape.setAttribute('aAt', new THREE.Float32BufferAttribute(corners.flatMap(([u, s]) => [u, -s / SIN]), 2));
     shape.setAttribute('uv', new THREE.Float32BufferAttribute([side, 0, side, 1, 1 - side, 1, 1 - side, 0], 2));
     shape.setIndex([0, 1, 2, 0, 2, 3]);
@@ -107,7 +114,7 @@ export class Mountain {
   }
 
   private tile(sheet: Sheet, i: number): Tile {
-    const area = AREAS.find(a => a === sheet), WIDE = wideOf(sheet), TALL = tallOf(sheet), { px, pad, cols } = sheet, x = sheet.u + sheet.left + (i % cols) * WIDE, y = sheet.top - sheet.v * SIN - Math.floor(i / cols) * TALL, uniforms: Record<string, THREE.IUniform> = { uPlot: this.plot, uFrom: { value: LOOK_FROM }, uShown: { value: 0 }, uColor: { value: null }, uDepth: { value: null }, uWater: { value: null }, uWind: this.wind };
+    const area = this.areas.find(a => a.area === sheet)?.area, base = sheet.y ?? 0, WIDE = wideOf(sheet), TALL = tallOf(sheet), { px, pad, cols } = sheet, x = sheet.u + sheet.left + (i % cols) * WIDE, y = sheet.top - sheet.v * SIN + base * COS - Math.floor(i / cols) * TALL, uniforms: Record<string, THREE.IUniform> = { uPlot: this.plot, uFrom: { value: LOOK_FROM }, uShown: { value: 0 }, uColor: { value: null }, uDepth: { value: null }, uWater: { value: null }, uWind: this.wind };
     const paint = custom(/* glsl */`in vec2 aAt; out vec2 vUv, vAt; out vec3 vWorld; out vec2 vDepth;
 void main() { vUv = uv; vAt = aAt; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`,
     /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in vec2 vDepth; uniform sampler2D uColor, uDepth; uniform vec3 uFrom, uPlot; uniform float uShown; ${LAND} ${COOL} ${area?.water ? waterGlsl(area) : ''}
@@ -118,12 +125,12 @@ void main() {
     float past = distance(vAt, uPlot.xy) - uPlot.z + (ns(vAt*vec2(9., 5.)) - .5)*.22;
     if (past < 0. && near < 1.4) near = -.5; else if (past < 3.6) near = max(near, .05);
   }
-  if (near < .06 && inForest(vAt.x, vAt.y, vWorld)) discard;
+  ${this.climb ? '' : 'if (near < .06 && inForest(vAt.x, vAt.y, vWorld)) discard;'}
 ${area ? /* glsl */`
   // An area ends in the mist, and past that others show, or only clouds. Where nothing was painted it says 20.9.
-  if (near < -13.4 || near > 20.) discard;
+  if (near < ${n(Math.max(-13.4 - base * DEEPER, -19.9))} || near > 20.) discard;
   vec3 c = cool(texture(uColor, vUv).rgb);${area.water ? ' vec4 wet = texture(uWater, vUv); if (wet.g > .02) c = flowing(c, wet, vAt);' : ''}
-  float thick = max(1. - uShown, smoothstep(-4.5, -10., near)); if (thick > 0.) c = mix(c, clouds(vAt), thick);` : /* glsl */`
+  float thick = max(1. - uShown, smoothstep(${n(-4.5 - base * DEEPER)}, ${n(Math.max(-10 - base * DEEPER, -19.9))}, near)); if (thick > 0.) c = mix(c, clouds(vAt), thick);` : /* glsl */`
   // Around the end of the forest the clouds lie over what is left of its ground.
   if (vAt.y > ${n(CUT - 0.4)}) near = max(near, .03);
   // Past its own sides an area may begin, so nothing of it is left there, not even clouds.
@@ -131,7 +138,7 @@ ${area ? /* glsl */`
   vec3 c = cool(texture(uColor, vUv).rgb); float thick = max(1. - uShown, gone); if (thick > 0.) c = mix(c, clouds(vAt), thick);`}
   // Clouds have the light of the flat ground, as those behind everything do. Otherwise their edge shows in the evening.
   o = vec4(lit(c, vWorld + uFrom*near*(1. - thick)), 1.); gl_FragDepth = clamp((vDepth.x + near*vDepth.y)*.5 + .5, 0., 1.); }`, uniforms, { stencilWrite: false });
-    const mesh = new THREE.Mesh(this.quad(x, x + WIDE, y - TALL, y, pad / (WIDE * px + pad * 2)), paint);
+    const mesh = new THREE.Mesh(this.quad(x, x + WIDE, y - TALL, y, pad / (WIDE * px + pad * 2), base), paint);
     mesh.renderOrder = -3; mesh.visible = false; this.group.add(mesh);
     return { sheet, number: i, wide: WIDE, tall: TALL, x, y, mesh, shown: 0, loading: null, ready: false };
   }
@@ -159,15 +166,16 @@ ${area ? /* glsl */`
   /** Makes room for the ground of a garden, which lies flat. One at a time. Returns how to take it back. */
   makeRoom(x: number, z: number, radius: number) { const { u, v } = onMountain(x, z), { value } = this.plot; value.set(u, v, radius); return () => { value.z = 0; }; }
 
-  firsNear(x: number, z: number, far: number) { return [this.trees, ...this.areas.map(a => a.trees)].flatMap(trees => trees.near(x, z, far)); }
+  private get forests() { return this.climb ? this.areas.map(a => a.trees) : [this.trees, ...this.areas.map(a => a.trees)]; }
+  firsNear(x: number, z: number, far: number) { return this.forests.flatMap(trees => trees.near(x, z, far)); }
   /** Someone strikes one of its firs. way: which way it is pushed. */
-  strike(fir: Scenery, way: number, hard: number) { for (const trees of [this.trees, ...this.areas.map(a => a.trees)]) if (trees.has(fir)) trees.strike(fir, way, hard); }
+  strike(fir: Scenery, way: number, hard: number) { for (const trees of this.forests) if (trees.has(fir)) trees.strike(fir, way, hard); }
 
   /** look.focus is the place on the flat ground in the middle of the screen. at: where you really are. hurried: nobody sees the picture yet. */
   frame(look: Look, hurried: boolean) {
     const { u, v } = onMountain(look.focus.x, look.focus.z), s = -v * SIN, { wide, tall, elapsed } = look, seen: Seen = { u, s, wide, tall };
     const off = (t: Tile) => Math.max(t.x - u - wide / 2, u - wide / 2 - t.x - t.wide, s - tall / 2 - t.y, t.y - t.tall - s - tall / 2);
-    if (v < GATE.v + SOON) { fetchMountain(); this.flowers.load(); }
+    if (v < GATE.v + SOON && !this.climb) { fetchMountain(); this.flowers.load(); }
     this.missing = hasGround() || v > GATE.v + 40 ? 0 : 1;
     for (const tile of this.tiles) {
       const far = off(tile);
@@ -178,23 +186,23 @@ ${area ? /* glsl */`
       tile.mesh.material.uniforms.uShown!.value = (this.areas.find(a => a.area === tile.sheet)?.flowers ?? this.flowers).shown.value[tile.number] = tile.shown;
       tile.mesh.visible = tile.ready && far < 0;
     }
-    this.trees.frame(seen, elapsed, hurried, LOAD, DROP); this.missing += this.trees.missing;
+    if (!this.climb) { this.trees.frame(seen, elapsed, hurried, LOAD, DROP); this.missing += this.trees.missing; }
     for (const { area, flowers, trees, vapor } of this.areas) {
-      const far = Math.max(area.u + area.left - u - wide / 2, u - wide / 2 - area.u - area.right, area.bottom - area.v * SIN - s - tall / 2, s - tall / 2 - area.top + area.v * SIN);
+      const far = Math.max(area.u + area.left - u - wide / 2, u - wide / 2 - area.u - area.right, area.bottom - area.v * SIN + (area.y ?? 0) * COS - s - tall / 2, s - tall / 2 - area.top + area.v * SIN - (area.y ?? 0) * COS);
       trees.frame(seen, elapsed, hurried, LOAD, DROP); this.missing += trees.missing;
-      if (far < LOAD) flowers.load();
+      if (far < LOAD && area.flowers.plants.length) flowers.load();
       flowers.near = far < 0; if (vapor) vapor.mesh.visible = far < 0;
     }
-    const spot = look.me && isBeyond(look.me.x, look.me.z) ? look.me : null, you = spot && { ...onMountain(spot.x, spot.z), y: heightAt(spot.x, spot.z) };
-    const wim = look.wim && isBeyond(look.wim.x, look.wim.z) ? { ...onMountain(look.wim.x, look.wim.z), y: look.wim.y - 0.5 } : null;
-    const there = look.walkers.filter(w => isBeyond(w.x, w.z)); if (spot) there.push({ ...spot, r: PLAYER_RADIUS });
-    for (const trees of [this.trees, ...this.areas.map(a => a.trees)]) { trees.bump(there); trees.open(you, wim, elapsed); }
-    this.group.visible = s + tall / 2 > -(GATE.v + 2) * SIN;
+    const spot = look.me && this.shape.isBeyond(look.me.x, look.me.z) ? look.me : null, you = spot && { ...onMountain(spot.x, spot.z), y: heightAt(spot.x, spot.z) };
+    const wim = look.wim && this.shape.isBeyond(look.wim.x, look.wim.z) ? { ...onMountain(look.wim.x, look.wim.z), y: look.wim.y - 0.5 } : null;
+    const there = look.walkers.filter(w => this.shape.isBeyond(w.x, w.z)); if (spot) there.push({ ...spot, r: PLAYER_RADIUS });
+    for (const trees of this.forests) { trees.bump(there); trees.open(you, wim, elapsed); }
+    this.group.visible = s + tall / 2 > -(this.climb ? CLIMB_CLOUDS.low : GATE.v + 2) * SIN;
     if (!this.group.visible) return;
     this.breeze.frame(elapsed, u - wide / 2);
     const { x, y, z, w } = this.breeze.wind;
     this.wind.value.set(x, y, z, w); this.seen.value.set(u, s, wide / 2, tall / 2);
-    const me = look.me && isBeyond(look.me.x, look.me.z) ? onMountain(look.me.x, look.me.z) : null;
+    const me = look.me && this.shape.isBeyond(look.me.x, look.me.z) ? onMountain(look.me.x, look.me.z) : null;
     this.kitelets?.frame(Math.min(elapsed, 0.1), me, seen);
     this.snow.frame(Math.min(elapsed, 0.1), seen, me?.v ?? 99);
   }

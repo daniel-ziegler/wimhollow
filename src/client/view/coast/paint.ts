@@ -1,5 +1,8 @@
 // How the shore is painted: rock and columns, the sand, and the sea. It continues forest/paint.ts, whose `turf`, `lit` and light it uses, so that the grass on a rim has no seam.
 import * as THREE from 'three';
+import { CLOUDS } from '../../../rules/coast';
+import { GATE } from '../../../rules/mountain';
+import { COS, SIN, SNOWLIGHT_GLSL } from '../mountain/picture';
 import { KIND } from './rock';
 
 const color = (hex: string) => { const c = new THREE.Color(hex); return `vec3(${[c.r, c.g, c.b].map(v => v.toFixed(4)).join(', ')})`; };
@@ -15,7 +18,8 @@ float h3(vec3 p) { p = fract(p*vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 3
 float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 float fbm(vec3 p) { return n3(p)*.55 + n3(p*2.1 + 7.)*.29 + n3(p*4.3 + 3.)*.16; }`;
 
-export const ROCK_VERTEX = /* glsl */`in vec3 aLook; out vec3 vAt, vN, vLook; void main() { vec4 w = modelMatrix*vec4(position, 1.); vAt = w.xyz; vN = normal; vLook = aLook; gl_Position = projectionMatrix*viewMatrix*w; }`;
+/** Painted by where it was made. A step inside the land is then moved toward the camera, see drops.ts. */
+export const ROCK_VERTEX = /* glsl */`in vec3 aLook; out vec3 vAt, vN, vLook; void main() { vec4 w = modelMatrix*vec4(position, 1.); vAt = position; vN = normal; vLook = aLook; gl_Position = projectionMatrix*viewMatrix*w; }`;
 export const ROCK_FRAGMENT = /* glsl */`in vec3 vAt, vN, vLook; uniform sampler2D uBlades; uniform float uBladeStrength; ${NOISE}
 void main() {
   vec3 n = normalize(vN), at = vec3(vAt.x, 0., vAt.z); vec2 p = vAt.xz; vec3 k = lightOn(at); float mist = mistOn(at); int kind = int(vLook.y + .5);
@@ -110,4 +114,38 @@ void main() {
   c = mix(c, mix(c, foam, .38), 1. - smoothstep(wide + .13, wide + .17, rock)); c = mix(c, foam, 1. - smoothstep(wide - .015, wide + .015, rock));
   float ring = abs(rock - .52 - .2*(n1 - .5) - .1*n2 - breath*2.), here = smoothstep(.46, .56, ns(q*1.15 + 31. + uTime*.06)); c = mix(c, foam, (1. - smoothstep(.018, .038, ring))*here*.72);
   beach *= waves(river); if (beach > 0.) c = surf(c, p, q, length(vec2(w, bed)), beach, foam);
-  vec3 on = vec3(p.x, 0., p.y); o = shown(inMist(inLight(c*vec3(1.04), lightOn(on)), mistOn(on))); }`;
+  // The low mist of dawn drifts out over the beach and is lost soon after: the ground's map, which it goes by, ends a few tiles from land, and the mist ended there in a straight line.
+  float off = 1. - smoothstep(.5, 5.5, w); vec3 on = vec3(p.x, 0., p.y); o = shown(inMist(inLight(c*vec3(1.04), lightOn(on)), mistOn(on, off)*smoothstep(0., .5, off))); }`;
+
+/** What clouds look like in the mountain's own tiles, as in its pictures. */
+const CLOUDY = /* glsl */`
+${SNOWLIGHT_GLSL}
+float cloudHash(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
+float cloudNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(cloudHash(i), cloudHash(i + vec2(1, 0)), f.x), mix(cloudHash(i + vec2(0, 1)), cloudHash(i + 1.), f.x), f.y); }
+vec3 cloudy(vec2 p) { p.y -= 10.73; float w = cloudNoise(p*vec2(.16, .42) + 3.)*.62 + cloudNoise(p*vec2(.5, 1.1) + 8.)*.28 + cloudNoise(p*2.1)*.1; return mix(mix(vec3(.898, .922, .941), vec3(.949, .957, .953), smoothstep(.408, .432, w)), vec3(.980, .984, .965), smoothstep(.538, .562, w)); }
+/** The light of the hour on a cloud. */
+vec3 inNight(vec3 c) { return uDark > 0. ? shown(mountainLight(mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.0405, c)), lightOn(vec3(vAt.x, 0., vAt.z)))).rgb : c; }`;
+/** The same paint on land where clouds lie on the sea below the mountain (`below` in rules/coast.ts). They are those of the mountain's pictures (`clouds` in mountain/mountain.ts). */
+const f = (n: number) => n.toFixed(2);
+export const intoClouds = (fragment: string, rock: boolean) => fragment.replace(/void main\(\) ?\{/, 'void painted() {') + /* glsl */`
+${CLOUDY}
+void main() {
+  painted();
+  vec2 g = vAt.xz - vec2(${GATE.x.toFixed(2)}, ${GATE.z.toFixed(2)}), at = vec2(${GATE.u.toFixed(2)} + dot(g, vec2(.7431, -.6691)), ${GATE.v.toFixed(2)} + dot(g, vec2(.6691, .7431)));
+  float below = (${f(CLOUDS.half)} + ${f(CLOUDS.bay)}*clamp((at.x - ${f(CLOUDS.from)})/${f(CLOUDS.in)}, 0., 1.)*clamp((${f(CLOUDS.to)} - at.x)/${f(CLOUDS.out)}, 0., 1.) - at.y)/${f(CLOUDS.soft)} + .5;
+  if (below > .1) {
+    at.y -= vAt.y*${(COS / SIN).toFixed(4)};
+    float wave = cloudNoise(at*vec2(.09, .2) + 4.)*.7 + cloudNoise(at*vec2(.35, .8) + 9.)*.3, thick = smoothstep(.54, .58, below + (wave - .5)*.6)${rock ? '*smoothstep(-.9, -4.2, vAt.y + (cloudNoise(at*vec2(.8, .5)) - .5)*1.4)' : ''};
+    if (thick > 0.) o.rgb = mix(o.rgb, inNight(cloudy(at)), thick);
+  } }`;
+
+/** Puffs of cloud right behind the start's upper cliff, so that the land ends in them. Each is a round shape that faces the camera, of the same clouds as those behind it with a bright upper edge. `aLook`: the place in it, from -1 to 1, and which one it is. */
+export const PUFF_FRAGMENT = /* glsl */`in vec3 vAt, vN, vLook;${CLOUDY}
+void main() {
+  vec2 p = vLook.xy; float far = 9.;
+  // Several balls, the largest in the middle.
+  for (int i = 0; i < 5; i++) { float k = float(i), h = cloudHash(vec2(vLook.z, k)), r = i == 0 ? .56 : mix(.24, .42, h); vec2 c = i == 0 ? vec2(0., -.2) : vec2((k - 2.5)*.36, -.42 + .3*cloudHash(vec2(vLook.z + 5., k)) + .1*(1. - abs(k - 2.5))); far = min(far, length(p - c) - r); }
+  if (far > 0. || p.y < -.62) discard;
+  vec2 g = vAt.xz - vec2(${GATE.x.toFixed(2)}, ${GATE.z.toFixed(2)}), at = vec2(${GATE.u.toFixed(2)} + dot(g, vec2(.7431, -.6691)), ${GATE.v.toFixed(2)} + dot(g, vec2(.6691, .7431)) - vAt.y*${(COS / SIN).toFixed(4)});
+  float rim = far + smoothstep(.1, -.35, p.y)*.4 + (cloudNoise(at*3.) - .5)*.05; vec3 c = mix(cloudy(at), vec3(.995, .996, .985), smoothstep(-.105, -.085, rim)); c = mix(c, vec3(.878, .908, .936), smoothstep(-.32, -.29, rim)*smoothstep(-.12, -.14, rim)*.55);
+  o = shown(vec3(1.)); o.rgb = inNight(c); }`;

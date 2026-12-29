@@ -12,6 +12,12 @@ export interface Hit { readonly damage: number; readonly push: number; readonly 
 /** The last blow of a combo, fire, or another enemy that flies into it. */
 export const isHeavy = ({ push, far }: Hit) => far || push >= 2;
 
+/** Whether someone stands on a strip that begins at `from` and goes `long` far in a direction, `wide` to each side and with round ends. */
+export function onStrip(from: Spot, dir: number, { long, wide }: { long: number; wide: number }, p: Spot): boolean {
+  const dx = p.x - from.x, dz = p.z - from.z, sin = Math.sin(dir), cos = Math.cos(dir), along = Math.max(0, Math.min(long, dx * sin + dz * cos));
+  return Math.hypot(dx - sin * along, dz - cos * along) < wide;
+}
+
 /** Where a kind makes its homes, and how many live together in one. */
 export interface Habit {
   /** How common its homes are, next to those of the other kinds there. */
@@ -150,3 +156,5 @@ export interface KindStep {
   /** Hits another enemy, as a blow from whoever it goes for. Nothing happens when nobody is there to have done it. */
   bowl(other: Imp, damage: number, push: number, angle: number): void;
 }
+/** A mad one winds up in this part of its usual time. */
+export const QUICK = 0.7;

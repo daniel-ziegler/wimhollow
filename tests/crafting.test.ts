@@ -97,16 +97,16 @@ describe('crafting', () => {
     world = 'gear'; sqlite = new DatabaseSync(':memory:'); start(); putBench(); start();
     const ada = join('Ada'), packed = () => ada.packed(), wait = (ms: number) => { now += ms; room.step(); };
     const takeUp = (item: ItemId) => { const pile = new AdventureSave(db).load().things.find(t => t.kind === 'loot' && t.state.item === item)!; ada.say({ t: 'use', id: pile.id }); room.step(); };
-    ada.give({ stone: 30 }); room.step();
+    ada.give({ stone: 90 }); room.step();
     ada.say({ t: 'ask', feature: 'bag', ask: { drop: 'stone' } }); wait(STEP_MS);
     expect([ada.bag().stone, packed().bar.includes('stone')]).toEqual([undefined, false]);
     takeUp('stone');
-    expect([packed().fresh, packed().bar.includes('stone'), ada.bag().stone]).toEqual(['stone', false, 30]);
+    expect([packed().fresh, packed().bar.includes('stone'), ada.bag().stone]).toEqual(['stone', false, 90]);
     // Not while they hold it.
     ada.say({ t: 'ask', feature: 'bag', ask: { hand: 'stone', at: FRESH } }); wait(FOUND_MS + 1);
     expect(packed().fresh).toBe('stone');
     ada.say({ t: 'ask', feature: 'bag', ask: { hand: null, at: null } }); room.step();
-    expect([packed().fresh, packed().bar.filter(item => item === 'stone').length, ada.bag().stone]).toEqual([null, 2, 30]);
+    expect([packed().fresh, packed().bar.filter(item => item === 'stone').length, ada.bag().stone]).toEqual([null, 2, 90]);
     // What they crafted stays there for longer, and neither gear nor a tool takes its place.
     for (const learn of ['planter', 'axe_stone', 'builders_wand', 'thorn_sword'] as const) { ada.tool({ learn }); ada.give(needsFor(learn, 1)); }
     ada.walkToBench(); ada.craft('planter', 1); ada.craft('axe_stone', 1); ada.craft('builders_wand', 1); ada.craft('thorn_sword', 1); wait(FOUND_MS + 1);

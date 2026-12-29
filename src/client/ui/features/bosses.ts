@@ -1,5 +1,6 @@
 // The health of the bosses after the Wartlock, their names as they wake up, and what the browser needs to know to walk near them.
 import { TRY } from '../../address';
+import { bossGone, bossIs } from '../../boss-music';
 import { kept } from '../pane';
 import './toad.css';
 import './bosses.css';
@@ -65,10 +66,11 @@ export const bosses: StartScreen = app => {
     side().append(crowd);
   }
   return {
-    welcome() { calm(); yields = null; app.pin(says, null); app.game.land.tethers.clear(); if (shown) hide(shown); },
+    welcome() { bossGone(); calm(); yields = null; app.pin(says, null); app.game.land.tethers.clear(); if (shown) hide(shown); },
     news(news) {
       const m = news as BossNews, { kind } = m;
       if (m.t === 'boss') {
+        bossIs(`boss-${kind}`, m.act !== 'home' && m.act !== 'beaten', m, app.game.position);
         // The browser walks you by the same rules as the server, so it has to know what is in the way.
         const rocks = ((m.more.boulders ?? []) as [number, number, number][]).map(([, x, z]) => ({ x, z, radius: RAM.boulders.radius }));
         app.game.land.setBodies(bodiesOf(kind), [...rocks, ...((m.act === 'beaten' && !(kind === 'seamantis' && m.age < MANTIS.farewell.stands)) || m.more.runs === true || m.more.air ? [] : [{ x: m.x, z: m.z, radius: (kind === 'bellwether' ? RAM : MANTIS).body }])]);
@@ -102,7 +104,7 @@ export const bosses: StartScreen = app => {
         // Everyone this near gets a share.
         if (Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < BOSS.shares) showVictory(NAMES[kind], kind === 'seamantis' ? AFTER : undefined);
         if (TRYING && kind !== 'seamantis') app.say(`You beat ${NAMES[kind].replace('The', 'the')} in ${Math.round((performance.now() - since) / 1000)} seconds!`);
-      } else if (m.t === 'gone') { app.game.land.setBodies(bodiesOf(kind), []); if (kind === 'seamantis') { app.game.land.tethers.clear(); yields = null; app.pin(says, null); } hide(kind); }
+      } else if (m.t === 'gone') { bossGone(`boss-${kind}`); app.game.land.setBodies(bodiesOf(kind), []); if (kind === 'seamantis') { app.game.land.tethers.clear(); yields = null; app.pin(says, null); } hide(kind); }
     },
     frame(now) {
       if (!yields) return;

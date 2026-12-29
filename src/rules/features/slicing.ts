@@ -55,11 +55,11 @@ export const slicing: Feature = {
     else if (table) begin(adventure, player, table);
     else if (stop === true) giveBack(adventure, player);
     else if ((done === 'fine' || done === 'plain') && round && adventure.now - round.since >= LEAST) {
-      const board = at(round.table), plain = done === 'fine' ? FINE_SALAD : 'star_salad', item = board ? luckOf(adventure, board, plain) : plain;
+      const board = at(round.table), plain = done === 'fine' ? FINE_SALAD : 'star_salad', item = board ? luckOf(adventure, player, board, plain) : plain;
       roundsIn(adventure).delete(player);
       adventure.remember(boardOf(adventure, player), null);
       adventure.give(player, { [item]: 1 });
-      adventure.news('slicing', { done: { table: round.table, item, dish: 'star_salad', first: madeDish(adventure, 'star_salad') } } satisfies SlicingNews, player);
+      adventure.news('slicing', { done: { table: round.table, item, dish: 'star_salad', first: madeDish(adventure, player, 'star_salad') } } satisfies SlicingNews, player);
     }
   },
 };

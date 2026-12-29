@@ -11,8 +11,8 @@ import type { Feature } from './feature';
 import { wearAll, wornBy } from './gear';
 import { pocketsOf } from './levels';
 
-/** What a browser hears about its own board. layouts: how it was with other gear, see regeared(). fights: it can't be changed right now. */
-export type PatchworkNews = { board: Packed; pockets: number; layouts: Packed[] } | { fights: boolean };
+/** What a browser hears about its own board. layouts: how it was with other gear, see regeared(). placed: they have put on a patch at some time. fights: it can't be changed right now. */
+export type PatchworkNews = { board: Packed; pockets: number; layouts: Packed[]; placed: boolean } | { fights: boolean };
 
 /** Whether someone has a board. */
 export const canSew = (adventure: Adventure, player: Player): boolean => (adventure.bag(player).needle ?? 0) > 0;
@@ -60,7 +60,15 @@ export function inFight(adventure: Adventure, player: Player): boolean {
 export const NOT_NOW = 'You can change your gear 6 seconds after a fight.';
 
 const room = (adventure: Adventure, player: Player) => Math.max(Math.min(MOST_POCKETS, pocketsOf(adventure, player)), lifted.get(adventure)?.get(adventure.key(player)) ?? 0);
-const tell = (adventure: Adventure, player: Player, { board, pockets }: { board: Board; pockets: number }) => adventure.news('patchwork', { board: pack(board), pockets, layouts: layoutsOf(adventure, player).map(pack) }, player);
+/** Whether someone has ever had a patch on their board. Saved, so that the arrow that shows how never comes back. */
+function hasPlaced(adventure: Adventure, player: Player, board: Board): boolean {
+  const note = `patchwork:placed:${adventure.key(player)}`;
+  if (adventure.recall(note)) return true;
+  if (!board.pieces.some(p => isPatch(p.item))) return false;
+  adventure.remember(note, true);
+  return true;
+}
+const tell = (adventure: Adventure, player: Player, { board, pockets }: { board: Board; pockets: number }) => adventure.news('patchwork', { board: pack(board), pockets, layouts: layoutsOf(adventure, player).map(pack), placed: hasPlaced(adventure, player, board) }, player);
 
 /** Someone's board as it is right now. It stays the same object until something on it changes. */
 export function boardOf(adventure: Adventure, player: Player): Board {
@@ -111,7 +119,7 @@ function makeUp(adventure: Adventure, player: Player) {
   if (adventure.recall(note)) return;
   adventure.remember(note, true);
   const bag = adventure.bag(player), board = unpack(adventure.recall(noteOf(adventure, player)));
-  if (bag.living_thread || bag.life_pendant || board?.spaces.length || board?.pieces.some(p => isPatch(p.item))) giveNeedle(adventure, player);
+  if (bag.living_thread || bag.life_pendant || (board && board.spaces.length > NEW_BOARD.spaces.length) || board?.pieces.some(p => isPatch(p.item))) giveNeedle(adventure, player);
 }
 /** Who has a board and has heard of it. */
 const sewing = new WeakSet<Player>();
