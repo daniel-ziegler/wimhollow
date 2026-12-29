@@ -12,7 +12,8 @@ import { Batch } from './ink';
 import { hides, roomAt } from './inside';
 import { heightAt } from './mountain/ground';
 import type { Rattle } from './rattle';
-import { LAMPLIGHT, type Lamp } from './sky';
+import { FADE, LAMPLIGHT, type Lamp } from './sky';
+import { LAMPLIGHT_REACH } from '../../rules/spirit-lamp';
 import { beside, CAIRNS } from '../../rules/features/cairns';
 import { SHINES } from '../../rules/homes';
 import { shrineLight } from './features/levels';
@@ -23,6 +24,8 @@ function lampOf(thing: Thing): Lamp[] {
   const lamp = (y: number, wide: number, color: keyof typeof LAMPLIGHT) => [{ x, y, z, wide, color: LAMPLIGHT[color] }];
   if (kind === 'workbench') return lamp(1.1, 2.8, 'gold');
   if (kind === 'lantern') return lamp(1, SHINES.lantern!, 'gold');
+  // As far as no enemy appears, so its light stays clear almost to its edge.
+  if (kind === 'spirit_lamp') return [{ x, y: 1.9 + heightAt(x, z), z, wide: LAMPLIGHT_REACH / FADE, color: LAMPLIGHT.spirit, even: true }];
   if (kind === 'cooking_fire') return lamp(0.7, SHINES.cooking_fire!, 'gold');
   // The tablet's gem.
   if (kind === 'ruin') return lamp(1.6, 2.6, 'mint');
