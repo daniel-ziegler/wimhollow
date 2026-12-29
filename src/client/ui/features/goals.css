@@ -61,3 +61,6 @@
 /* A low phone has the round buttons for fingers right there, so the goals stand beside them. */
 @media (max-width: 660px) and (max-height: 700px) and (pointer: coarse) { #hud:has(#hearts) #tracks { right: 5.8rem; } }
 @media (max-height: 500px) and (pointer: coarse) { #hud:has(#hearts) #tracks { right: 7rem; } }
+/* What a goal asks people to craft opens the recipe book there. */
+#hud #tracks #goals li button { display: inline; text-decoration: underline; text-decoration-thickness: max(1.5px, 2 * var(--p)); text-underline-offset: .18em; text-decoration-color: rgb(251 243 220 / .6); }
+#hud #tracks #goals li button:is(:hover, :focus-visible) { color: var(--button-top); text-decoration-color: currentColor; }
