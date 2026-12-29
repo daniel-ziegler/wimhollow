@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
+import { TOPS } from '../../../rules/features/kinds/lighter';
+import { REMADE } from '../../../rules/features/kinds/remade';
 import { WHIRL, WHIRLIGILL } from '../../../rules/features/kinds/whirl';
 import { softBrow, even, eye, MARK, onEgg, piece, spot, type Egg } from '../face';
 import { reactsOf } from '../../../rules/features/reacts';
@@ -112,7 +114,7 @@ export class WhirlFigure {
     switch (state) {
       // It winds itself up the wrong way, low on its point, and then it goes.
       case 'wind': { const q = clamp(t / WHIRLIGILL.wind), e = out3(Math.min(1, q * 1.4)); y = 0; tall = 1 - 0.16 * e; extra = -2.3 * e; blades = 0.7 * q; roll = Math.sin(now * 0.07) * 0.05 * q; pitch = UP; arms = 1.1 * e; break; }
-      case 'rush': case 'slash': whir = blades = 1; y = state === 'slash' ? 0.35 * Math.sin(clamp(t / WHIRL.fly.time) * Math.PI) : 0.03; tall = 1.05; arms = 1.35; break;
+      case 'rush': case 'slash': whir = blades = 1; y = state === 'slash' ? 0.35 * Math.sin(clamp(t / (REMADE.on ? TOPS.flight : WHIRL.fly.time)) * Math.PI) : 0.03; tall = 1.05; arms = 1.35; break;
       case 'tired': {
         // Slower and slower in wide circles, and then it finds its balance again.
         const q = clamp(t / WHIRLIGILL.tired), wide = 0.42 * (1 - smooth(clamp((q - 0.6) / 0.4))); y = 0; whir = 0;
