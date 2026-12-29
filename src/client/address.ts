@@ -14,6 +14,12 @@ export const TEST: string | null = __TRY__ ? null : given.get('test');
 export const STAGE: string | null = !__TRY__ && TEST === null && (given.has('stages') || given.has('stage')) ? given.get('stage') ?? '' : null;
 /** The world of one's own that this page opens, which this browser keeps (solo/): ?solo=its-id. '' is the last one played. null everywhere else, and wherever nothing may be saved. */
 export const SOLO: string | null = !__TRY__ && TEST === null && STAGE === null && !given.has('alone') ? given.get('solo') : null;
+/** This page opens at the front screen of the alpha (ui/front.ts), where people choose which world of theirs that is. */
+export const FRONT = AS_ALPHA && TEST === null && STAGE === null && !given.has('alone') && SOLO === null;
+/** Either way it plays a world of one's own. */
+export const KEEPS = SOLO !== null || FRONT;
+/** Where the front screen is. */
+export const START = AS_ALPHA && !ALPHA ? '/?alpha' : '/';
 function whole(): URLSearchParams {
   // The real game in every other way, but always in this page only.
   if (STAGE !== null) { const all = new URLSearchParams(given); all.set('world', HOME); all.set('alone', ''); return all; }
@@ -28,7 +34,7 @@ function whole(): URLSearchParams {
 export const query = whole();
 const asked = query.get('world');
 /** The world that this page opens. */
-export const WORLD: WorldName = SOLO !== null ? HOME : isWorldName(asked) && (isSharedWorld(asked) || query.has('alone')) ? asked : __TRY__ ? 'prototype' : HOME;
+export const WORLD: WorldName = KEEPS ? HOME : isWorldName(asked) && (isSharedWorld(asked) || query.has('alone')) ? asked : __TRY__ ? 'prototype' : HOME;
 const shows = query.get('show');
 // Before anything asks what goes in which slot. Every world with gear has the newer kind, as on the server (room.ts). These pages for trying things are still about the one before.
 SPIRIT.on = shows !== 'offhands' && shows !== 'between' && ADVENTURES[WORLD]?.gear === true;

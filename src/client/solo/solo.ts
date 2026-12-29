@@ -1,5 +1,6 @@
 // A world of one's own: the same Room that the server runs, in this page, with one person in it. What changes in it is kept in this browser
 // within a second (keep.ts, worlds.ts), so closing the page needs no goodbye. On the outside it is like Connection.
+import { START } from '../address';
 import { STEP_MS } from '../../rules/config';
 import { WAS_RESET, WAS_RETURNED } from '../../rules/features/testing';
 import type { Picks } from '../../rules/features/look';
@@ -25,7 +26,7 @@ const YOU = 'You', LOOK = `note look:${nameKey(YOU)}`;
 /** How soon a change is saved, and how soon it is tried again when that didn't work, in milliseconds. */
 const SOON_MS = 300, AGAIN_MS = 5000;
 const FIRST_TITLE = 'My world';
-const again = () => location.reload(), toStart = () => location.assign('/');
+const again = () => location.reload(), toStart = () => location.assign(START);
 const newHolder = () => [...crypto.getRandomValues(new Uint8Array(8))].map(n => n.toString(16).padStart(2, '0')).join('');
 
 export class Solo {

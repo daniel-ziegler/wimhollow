@@ -3,7 +3,7 @@ import './no-lab';
 import './pace';
 import './ui/unchanged';
 import './ui/sideways';
-import { APART, query, SOLO, STAGE, TRY, WORLD } from './address';
+import { APART, FRONT, KEEPS, query, SOLO, STAGE, TRY, WORLD } from './address';
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
@@ -11,6 +11,9 @@ import { REACH } from '../rules/config';
 import { middleOf, PHASES } from '../rules/daytime';
 import { Alone, keepOwnLook, PLAIN } from './alone';
 import { Solo } from './solo/solo';
+import { deleteWorld, listWorlds, makeWorld, NoSaving } from './solo/worlds';
+import { difficultyNote } from '../rules/features/difficulty';
+import { Front } from './ui/front';
 import { Connection, status, type Ending } from './connection';
 import { Game } from './game';
 import { understood } from './newer';
@@ -70,7 +73,7 @@ const ENDINGS: Record<Exclude<Ending, 'fresh'>, string> = {
 // The world everyone plays in, unless the address asks for another: ?world=forest. Pages made for trying begin in the smaller one, which most of them were made for. With ?alone it needs no server or code.
 const world = WORLD, alone = world !== 'main' && query.has('alone');
 /** A world of one's own that this browser keeps (solo/). It runs in this page too, but it is a real one: it begins as the game does, and everything in it is saved. */
-const solo = SOLO !== null;
+const solo = KEEPS;
 /** Where to begin in a world that runs alone: &at=140,116. */
 const [atX, atZ] = (query.get('at') ?? '').split(',').map(Number), startAt = atX && atZ ? { x: atX, z: atZ } : undefined;
 
@@ -114,6 +117,14 @@ const failed = () => { if (!prepared) loading.say('Something went wrong while lo
 window.addEventListener('error', failed); window.addEventListener('unhandledrejection', failed);
 const door = alone || solo ? null : new Door(name => { loading.say('Walking in…'); if (prepared) connect(name); else waiting = name; });
 void door?.open();
+/** Which of their worlds somebody plays. At the front screen they choose while the rest is made. */
+const chosen = FRONT ? new Promise<string>(go => {
+  void new Front({
+    list: listWorlds, remove: deleteWorld,
+    // A browser that lets nothing be saved says so once the world opens, and they can play anyway.
+    make: (title, difficulty) => makeWorld({ title, notes: Object.fromEntries([difficultyNote(difficulty)]) }).catch((error: unknown) => { if (error instanceof NoSaving && error.why === 'blocked') return null; throw error; }),
+  }, save => { loading.say('Walking in…'); go(save?.id ?? ''); }).open();
+}) : SOLO;
 
 /** On a tried-out page that a new version replaced: what the old one kept. Asked for at once, because whoever answers may not wait. */
 const hot = window.claude?.hot, keptBefore = new Promise<unknown>(done => { if (alone && hot?.ready) hot.ready(done); else done(null); });
@@ -213,10 +224,11 @@ if (alone) {
     hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {}, ...(colors && { colors: colors.picks }) }));
   };
   void keptBefore.then(start);
-} else if (SOLO !== null) {
+} else if (solo) {
   const zoom = zoomBefore();
   if (zoom) view.zoom(zoom / view.zoomed);
-  openSolo(SOLO);
+  if (FRONT) loading.rest();
+  void Promise.resolve(chosen).then(id => openSolo(id ?? ''));
 } else {
   const zoom = zoomBefore();
   if (zoom) view.zoom(zoom / view.zoomed);

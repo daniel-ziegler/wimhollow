@@ -9,8 +9,8 @@ import './front.css';
 
 /** One save, as the list shows it. Times are in milliseconds; made and played since 1970. */
 export interface Saved { readonly id: string; readonly title: string; readonly played: number; readonly spent: number; readonly about: Readonly<Record<string, unknown>> }
-/** Any of these may fail with words for the player. list: the one played last comes first. */
-export interface Shelf { list(): Promise<readonly Saved[]>; make(title: string, difficulty: Difficulty): Promise<Saved>; remove(id: string): Promise<void> }
+/** Any of these may fail with words for the player. list: the one played last comes first. make: null when nothing can be saved here, and they play without. */
+export interface Shelf { list(): Promise<readonly Saved[]>; make(title: string, difficulty: Difficulty): Promise<Saved | null>; remove(id: string): Promise<void> }
 type Page = 'home' | 'new' | 'list';
 export const LONGEST_TITLE = 24;
 
@@ -43,7 +43,7 @@ export class Front {
   private saves: readonly Saved[] = [];
   private busy = false;
 
-  constructor(private readonly shelf: Shelf, private readonly go: (save: Saved) => void) {
+  constructor(private readonly shelf: Shelf, private readonly go: (save: Saved | null) => void) {
     const { box } = this;
     box.id = 'front'; box.hidden = true;
     box.innerHTML = `<h1>Wimhollow</h1>
@@ -122,5 +122,5 @@ export class Front {
     return this.trying(async () => { this.leave(await this.shelf.make(name, this.hard[0])); });
   }
   private pick(save: Saved) { if (!this.busy) this.leave(save); }
-  private leave(save: Saved) { for (const type of ['keydown', 'keyup'] as const) window.removeEventListener(type, this.key, true); document.body.classList.remove('at-front'); this.box.remove(); this.go(save); }
+  private leave(save: Saved | null) { for (const type of ['keydown', 'keyup'] as const) window.removeEventListener(type, this.key, true); document.body.classList.remove('at-front'); this.box.remove(); this.go(save); }
 }
