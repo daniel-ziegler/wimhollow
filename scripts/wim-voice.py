@@ -1,4 +1,4 @@
-"""Wim's voice: "ahem" and a big sigh, three takes of each, for when it waits for you (src/client/wim-voice.ts).
+"""Wim's voice: a big sigh, in three takes, for when it waits for you (src/client/wim-voice.ts).
 A free synthetic voice (flite's "slt", free also in sold products, see public/licenses.txt) says made-up syllables. WORLD then gives them a little boy's smaller mouth, a drawn melody and some breath.
 Needs: apt install flite ffmpeg; pip install numpy scipy pyworld
 Run: python3 scripts/wim-voice.py   -> public/sounds/wim.mp3, with one call every SLOT seconds. It prints when each syllable begins, for BEATS in wim-voice.ts."""
@@ -9,9 +9,6 @@ ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT=tempfile.m
 SR=44100; VR=32000; SLOT=2.5; LEAD=.1; 
 # id: three takes, each: syllables as [phones, begins, lasts, melody in Hz (evenly spaced), loudness (evenly spaced), breath 0..1]
 CALLS={
-'ahem':[[['ah',0,.13,[420,400],[.7,.6],.45],['hh eh m',.2,.4,[470,640,600,560],[.7,1,.8,.4],.25]],
-        [['eh',0,.12,[430,410],[.7,.6],.45],['hh eh m',.19,.2,[480,540],[.8,.7],.3],['hh eh m',.47,.42,[540,720,660,600],[.7,1,.8,.4],.25]],
-        [['ah',0,.13,[450,420],[.7,.6],.45],['hh ae m',.21,.46,[450,560,720,680],[.7,1,.8,.4],.25]]],
 'sigh':[[['hh aa',0,.55,[620,560,450,360],[.6,1,.7,.25],.65],['m',.6,.2,[340,320],[.5,.2],.35]],
         [['hh ah uw',0,.65,[680,620,480,380,330],[.6,1,.7,.5,.2],.65]],
         [['hh uh',0,.16,[420,560],[.4,.7],.7],['hh aa ow',.22,.58,[660,600,460,350],[.8,1,.6,.2],.6]]],
@@ -57,4 +54,4 @@ for s,(k,i,take) in enumerate(slots):
     y*=10**((-20-M)/20); out[s*n:(s+1)*n]=y
     f0,_=pw.harvest(resample_poly(y[:,0].astype(np.float64),320,441),VR,f0_floor=150,f0_ceil=1000); q=f0[f0>0]; print(k,i,'peak',round(float(np.abs(y).max()),2),'pitch',int(np.percentile(q,5)),int(np.percentile(q,95)),'dry length',round(max(c[1]+c[2] for c in take),2))
 wavfile.write(f'{OUT}/voice.wav',SR,out); subprocess.run(['ffmpeg','-v','error','-y','-i',f'{OUT}/voice.wav','-b:a','96k',f'{ROOT}/public/sounds/wim.mp3'],check=True)
-print(json.dumps({k:[[c[1] for c in t] for t in S[k]] for k in S}))
+print(json.dumps([[c[1] for c in t] for t in S['sigh']]))

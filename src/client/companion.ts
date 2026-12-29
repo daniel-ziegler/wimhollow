@@ -301,9 +301,9 @@ export class Companion {
     if (!this.leads || stays || this.words || !this.here || apart(at, me) < PACE.calls) return;
     this.lingers += ms;
     const next = CALLS[this.called];
-    if (!next || this.lingers < next[0]) return;
+    if (!next || this.lingers < next) return;
     this.called++;
-    this.call = { kind: next[1], take: this.calls++, at: performance.now() };
+    this.call = { take: this.calls++, at: performance.now() };
   }
 
   /** What comes next now. Something new gives you time again, and so does each thing that you gather while that is what it is about. */
