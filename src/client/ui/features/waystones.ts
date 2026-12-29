@@ -1,12 +1,20 @@
-// A click on a waystone on the map: you dissolve into blue light, the screen goes light for a moment, and you come together again beside the stone. The rules are in rules/features/waystones.ts, and view/features/waystones.ts draws the light.
+// A click on a waystone without power, or E beside it, says so. A click on one on the map: you dissolve into blue light, the screen goes light for a moment, and you come together again beside the stone. The rules are in rules/features/waystones.ts, and view/features/waystones.ts draws the light.
 import { DISSOLVES, RETURNS, type WaystoneNews } from '../../../rules/features/waystones';
+import { isWaystoneId, waystoneOf } from '../../../rules/waystones';
+import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
-import { hearWaystones, TRAVEL, travelsIn } from '../../waystones';
+import { hearWaystones, TRAVEL, travelsIn, waystonesOf } from '../../waystones';
 import type { StartScreen } from './screen';
 import './waystones.css';
 
 /** How long the screen takes to close before you go, how long the land there gets to be drawn, and when it opens in any case, in milliseconds. */
 const SHUTS_MS = 260, DRAWS_MS = 250, OPENS_MS = 2500;
+
+/** In tiles: how close E works, from how far away a click on one does, and with an angry enemy how close a click fights. */
+const BESIDE = 2.4, SEEN = 14, ANGRY = 5;
+/** The way to the camera along the ground. A click on a stone lands on the ground behind it, up to so far away, and so far to each side. */
+const DOWN = { x: 0.6691, z: 0.7431 }, BEHIND = 2.2, ASIDE = 0.8;
+const UNPOWERED = 'This isn’t fully powered yet.';
 
 export const waystones: StartScreen = app => {
   const { game } = app, blink = document.createElement('div'), travels = travelsIn(game);
@@ -17,7 +25,31 @@ export const waystones: StartScreen = app => {
   const shut = () => { blink.hidden = false; void blink.offsetWidth; blink.classList.add('shuts'); };
   blink.addEventListener('transitionend', () => { if (!gone) blink.hidden = true; });
   TRAVEL.to = id => { if (!gone && !fightOf(game).isDown && !travels.has(game.you)) app.ask('waystones', { go: id }); };
+  const away = (at: { x: number; z: number }) => Math.hypot(at.x - game.position.x, at.z - game.position.z);
+  /** The closest one that you can't travel to, if you could click on it from here. */
+  const unpowered = () => {
+    let best: Thing | null = null;
+    for (const stone of game.land.ofKind('waystone')) {
+      const id = stone.state.stone;
+      if (away(stone) < (best ? away(best) : SEEN) && isWaystoneId(id) && !waystoneOf(id).free && !waystonesOf(game).bought.has(id)) best = stone;
+    }
+    return best;
+  };
+  const isBusy = () => fightOf(game).isDown || fightOf(game).nearest(game.position.x, game.position.z, ANGRY, true) !== null;
+  const click = (x: number, z: number) => {
+    const stone = unpowered();
+    if (!stone || isBusy()) return false;
+    const dx = x - stone.x, dz = z - stone.z, behind = -(dx * DOWN.x + dz * DOWN.z);
+    if (behind < -0.6 || behind > BEHIND || Math.abs(dx * DOWN.z - dz * DOWN.x) > ASIDE) return false;
+    app.say(UNPOWERED);
+    return true;
+  };
   return {
+    press: click, tap: click,
+    offer() {
+      const stone = unpowered(), far = stone ? away(stone) : Infinity;
+      return !stone || far > BESIDE || isBusy() ? null : { word: 'Touch', name: 'Waystone', far, at: { x: stone.x, y: 2.1, z: stone.z }, thing: stone.id, use: () => app.say(UNPOWERED) };
+    },
     welcome() { opens(); travels.clear(); },
     news(news) {
       const heard = news as WaystoneNews, now = performance.now();
