@@ -18,6 +18,35 @@ export const HOMEWARD = Math.PI / 4;
 export const aboutPart = (adventure: Adventure, player: Player, whose: 'Its' | 'Her', part: ItemId, patch: ItemId & RecipeId) =>
   adventure.hasLearned(player, patch) ? `${whose} ${ITEMS[part].name} makes ${ITEMS[patch].name}, a patch, at a workbench.` : `Keep ${whose.toLowerCase()} ${ITEMS[part].name}. It goes into ${ITEMS[patch].name}, a patch that you learn later.`;
 
+/** So close to where a boss lives, in tiles, it waits for people to step aside before it comes back, and for so many seconds. Then its body moves them aside, or it would never come while a friend waits for it right there. */
+const ASIDE = { near: 3, waits: 8 } as const;
+/** From how near its place, in tiles, someone hears when it is back, and how far they have to go to hear it again. */
+const HEARS = { near: 11, again: 30 } as const;
+/** Since when it waits for someone to step aside, by its name, and who heard already when it is back. */
+const waits = new WeakMap<Adventure, Map<string, number>>(), told = new WeakMap<Player, Set<string>>();
+/** Whether a boss that was beaten can come back to its place now. Whoever comes there meanwhile and still needs it is told how long that takes. */
+export function comesBack(adventure: Adventure, name: string, home: Spot, back: number, needs: (player: Player) => boolean): boolean {
+  const { now } = adventure, players = [...adventure.players.values()], since = waits.get(adventure) ?? waits.set(adventure, new Map()).get(adventure)!;
+  if (now < back) {
+    since.delete(name);
+    for (const p of players) {
+      const heard = told.get(p) ?? told.set(p, new Set()).get(p)!, away = far(p, home);
+      if (away > HEARS.again) heard.delete(name);
+      if (away > HEARS.near || heard.has(name) || !needs(p)) continue;
+      heard.add(name);
+      const minutes = Math.ceil((back - now) / 60_000);
+      adventure.say(p, `It was beaten a short while ago. It comes back in ${minutes > 1 ? `${minutes} minutes` : 'a minute'}.`);
+    }
+    return false;
+  }
+  if (players.some(p => far(p, home) < ASIDE.near)) {
+    if (!since.has(name)) since.set(name, now);
+    if (now - since.get(name)! < ASIDE.waits * 1000) return false;
+  }
+  since.delete(name);
+  return true;
+}
+
 /** How many players are near a point, also those who are knocked out. */
 export const crowdAt = (players: Iterable<Player>, at: Spot, within: number) => [...players].filter(p => far(p, at) < within).length;
 /** Whoever meets the Wartlock at home for the first time finds it with only this part of its `health` (`meets` in toad.ts), as the Seamantis is gentle with GENTLE.

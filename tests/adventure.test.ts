@@ -35,6 +35,20 @@ function toLamp(guest: ReturnType<typeof join>) {
   return guest.last('thing')!.thing;
 }
 
+it('lets only the decorating tools take away trees and ground, not a changed browser', () => {
+  const tree = (say: (m: ClientMessage) => void, last: ReturnType<typeof join>['last']) => {
+    const { x, z } = last('welcome')!.players[0]!, near = LANDS[WORLDS.prototype]().scenery.filter(s => s.kind !== 'rock').sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]!;
+    room['world'].moveTo([...room['world'].players.values()][0]!, near.x + 1.2, near.z);
+    say({ t: 'fell', id: near.id }); say({ t: 'clear', x: Math.floor(near.x) + 1, z: Math.floor(near.z) }); say({ t: 'place', kind: 'crate', x: Math.floor(near.x) + 2, z: Math.floor(near.z) });
+  };
+  start(false);
+  const ada = join('Ada'); tree(ada.say, ada.last);
+  expect([ada.last('felled'), ada.last('cleared'), ada.last('placed'), ada.closed]).toEqual([undefined, undefined, undefined, 0]);
+  sqlite = new DatabaseSync(':memory:'); start(true);
+  const ben = join('Ben'); tree(ben.say, ben.last);
+  expect(ben.last('felled')).toBeDefined();
+});
+
 describe('bags and recipes', () => {
   it('gives each person their own bag, and keeps it and the shared recipes after a restart', () => {
     const ada = join('Ada'), ben = join('Ben');
