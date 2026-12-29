@@ -16,7 +16,7 @@ import { CROPS, cropOf, isRipe, pailOf, PLANTER_SEEDS, seedsIn, wildCrop } from 
 import type { Thing } from '../rules/things';
 import type { WimLineId } from '../rules/wim-lines';
 import type { BossKind } from '../rules/features/bosses/boss';
-import { itemInfo, listItems, RECIPES, type ItemId, type RecipeId } from '../rules/items';
+import { itemInfo, listItems, RECIPE_IDS, RECIPES, type ItemId, type RecipeId } from '../rules/items';
 import { FROM_MANTIS } from '../rules/teaches';
 import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
@@ -88,9 +88,11 @@ const LIGHTS = false;
 /** What the longer first trail is about, and what stays afterwards: the light that each of the three bosses holds. */
 function lightsGoal(game: Game, told: GoalsNews): Goal[] {
   if (!LIGHTS) return [];
-  const { bag } = game, lit = [bag.living_thread || bag.healing_patch, told.won, bag.storm_pearl || bag.bolt_patch].filter(Boolean).length;
+  const { bag } = game, lit = [bag.living_thread || bag.healing_patch, told.won, told.storm].filter(Boolean).length;
   return [{ text: 'Wake the three old lights', done: lit === 3, count: `${lit}/3`, id: 'lights', places: () => [] }];
 }
+/** Whether they have this or something that was made out of it, such as the Silver Shield out of an Acorn Shield. */
+export const hasOrUsed = (bag: Game['bag'], item: ItemId): boolean => Boolean(bag[item]) || RECIPE_IDS.some(id => item in RECIPES[id].needs && hasOrUsed(bag, RECIPES[id].makes));
 /** So many patches somebody has, sewn on or not. */
 const patchesIn = (game: Game) => listItems(game.bag).reduce((sum, [item, count]) => sum + (isPatch(item) ? count : 0), 0);
 /** The recipes that everyone has with their Needle. */
@@ -123,7 +125,7 @@ function onward(game: Game, told: GoalsNews): Goal[] {
 /** After it: a first piece for one of the two other roles. */
 function rolesGoal(game: Game): Goal[] {
   const { recipes, bag } = FROM_MANTIS.recipes.every(r => game.recipes.has(r)) ? { recipes: FROM_MANTIS.recipes, bag: game.bag } : { recipes: [], bag: game.bag };
-  return recipes.length ? [{ text: `Explore what else you can craft, like an ${itemInfo(recipes[0]!).name} or a ${itemInfo(recipes[1]!).name}`, done: Boolean(bag.acorn_shield || bag.bloom_staff), id: 'roles', crafts: recipes, about: 'now.roles', places: () => [] }] : [];
+  return recipes.length ? [{ text: `Explore what else you can craft, like an ${itemInfo(recipes[0]!).name} or a ${itemInfo(recipes[1]!).name}`, done: hasOrUsed(bag, 'acorn_shield') || hasOrUsed(bag, 'bloom_staff'), id: 'roles', crafts: recipes, about: 'now.roles', places: () => [] }] : [];
 }
 /** The level that the goal was about, and when it was last seen so. How long it shows its tick after that, in milliseconds. */
 const LEVELED = new WeakMap<Game, { level: number; at: number }>(), TICKED = 6000;
@@ -162,14 +164,14 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
   const { land: { map: { wild, boss, ram } }, bag } = game, things = [...game.land.things.values()];
   const big = (at: { x: number; z: number } | undefined, isBoss = false) => () => (!at || (isBoss && fightOf(game).boss?.resting === false) ? [] : [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }]);
   // A step of its own for each, so that the one before gets its tick.
-  const won = () => TOLD.get(game)?.won === true, rang = () => Boolean(game.bag.storm_pearl || game.bag.bolt_patch);
+  const won = () => TOLD.get(game)?.won === true, rang = () => TOLD.get(game)?.storm === true;
   if (!told.won) {
     if (bag.waking_coal) return [{ text: 'Wake the Crusty One with your Waking Coal, and beat it', done: false, id: 'wartlock', reached: won, about: 'now.coal', places: big(boss, true) }];
     const old = atOld(game, 'cairns1');
     return wild?.hollowAt ? [{ text: old?.cave ? INSIDE : 'Solve the stacked stones puzzle in the Mushroom Hollow', done: false, id: 'hollow', reached: () => won() || Boolean(game.bag.waking_coal), about: 'now.stones', places: old?.places ?? big(cairnsIn(things) ?? wild.hollowAt) }] : [];
   }
   const old = [...oldPuzzle(game), ...riverGoal(game, told)], puzzles = things.filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
-  if (ram && !bag.storm_pearl && !bag.bolt_patch) {
+  if (ram && !told.storm) {
     // Up there is nothing to do until the mist is gone. With the light that is a goal of its own.
     if (mistOf(game).waits) return [...old, { text: 'Find a way through the mountain mist', done: false, id: 'mist-way', about: 'now.veil', places: () => [] }];
     if (mistOf(game).carries) return old;
@@ -425,9 +427,8 @@ function usualGoals(game: Game, told: GoalsNews): Goal[] {
   }
   if (told.guide) return onTrail(game, told.guide);
   const things = [...game.land.things.values()], puzzles = things.filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
-  /** A boss of the world with gear, from when you have what wakes it, until you have what it drops or the pendant made of it. */
-  const boss = (name: BossKind, text: string, key: ItemId, part: ItemId, pendant: ItemId): Goal[] => {
-    const done = Boolean(game.bag[part] || game.bag[pendant]);
+  /** A boss of the world with gear, from when you have what wakes it, until you have beaten it. */
+  const boss = (name: BossKind, text: string, key: ItemId, done: boolean): Goal[] => {
     if (!game.gear || !(game.bag[key] || done)) return [];
     return [{ text, done, places() { const { boss } = fightOf(game); return boss?.resting && boss.name === name ? [{ x: boss.x, z: boss.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; } }];
   };
@@ -453,7 +454,7 @@ function usualGoals(game: Game, told: GoalsNews): Goal[] {
         return bench ? [{ x: bench.x, z: bench.z, wide: 1.8, deep: 1, tall: 1.1, count: 4, front: 0.8 }] : [];
       },
     },
-    ...boss('seamantis', 'Defeat the silky one', 'golden_thimble', 'living_thread', 'healing_patch'),
+    ...boss('seamantis', 'Defeat the silky one', 'golden_thimble', canSew(game)),
     ...(game.gear && canSew(game) ? [{ text: 'Sew a patch into your patchwork', about: 'now.sew' as const, done: hasSewn(game), places: () => [] }] : []),
     ...energyGoal(game),
     {
@@ -461,7 +462,7 @@ function usualGoals(game: Game, told: GoalsNews): Goal[] {
       // Not in a fight, where people have to see what it does.
       places() { const { boss } = fightOf(game); return boss?.resting && boss.name === 'wartlock' ? [{ x: boss.x, z: boss.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; },
     },
-    ...boss('bellwether', 'Defeat the woolly one', 'sky_bell', 'storm_pearl', 'bolt_patch'),
+    ...boss('bellwether', 'Defeat the woolly one', 'sky_bell', told.storm === true),
     ...shrineGoal(game),
   ];
 }

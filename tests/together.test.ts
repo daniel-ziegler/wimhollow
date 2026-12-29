@@ -138,14 +138,15 @@ it('lets whoever played before go on where the group was', () => {
   expect([ben.step(), ben.sees('dawn'), ben.knows().has('pick_stone')]).toEqual(['puzzle', false, false]);
 }, 120_000);
 
-it('gives everyone their part of a boss, and its XP once, also when the world starts again while it says goodbye', () => {
+it('gives everyone their part of a boss once, also when the world starts again while it says goodbye', () => {
   const w = world(), ada = w.join('Ada');
   ada.prepare(); ada.goToHer(); w.wait(4000);
-  const xp = () => Number(w.adventure.recall('levels:xp:ada')), before = xp();
+  const xp = () => Number(w.adventure.recall('levels:xp:ada') ?? 0);
   for (let i = 0; i < 400 && w.mantis.act !== 'beaten'; i++) { w.mantis['suffer'](ada.me.id, 50, 0, false); w.wait(50); }
   w.wait(500);
   const had = xp();
-  expect(had).toBeGreaterThanOrEqual(before + 100);
+  // The first trail gives no XP, so there is none to pay twice either.
+  expect(had).toBe(0);
   expect([w.mantis.act, w.adventure.bag(ada.me).living_thread]).toEqual(['beaten', undefined]);
   w.start();
   const again = w.join('Ada'); w.wait(500);
