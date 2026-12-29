@@ -6,6 +6,7 @@ import { STEP_MS, WALK_SPEED } from '../config';
 import { isShield, lacksQuiver, shieldSlot, wearOf, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
 import { Dens } from './dens';
+import { isBig } from './hunts';
 import { buildOf, type SlotBuild } from './build';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-way';
 import { isSpared } from './chatting';

@@ -81,6 +81,7 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
   const builds = bots.map(b => buildOf(adventure, b.p));
   for (const b of bots) b.health = healthOf(adventure, b.p).health;
   const other = which === 'wartlock' ? null : new (which === 'seamantis' ? Seamantis : Bellwether)(adventure, { x: spawn.x, z: spawn.z });
+  if (other && which === 'seamantis' && FIRST) Object.defineProperty(other, 'gentle', { get: () => true, set: () => {} });
   if (health) { if (other) Object.defineProperty(other, 'alone', { value: health }); else Object.assign(TOAD.gear, { health }); }
   if (other) { for (const { p } of bots) adventure.give(p, { golden_thimble: 1, sky_bell: 1 }); other.arrive(); } else wakeToad(adventure, spawn, true);
   let act = '', attack = 0;
