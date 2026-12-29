@@ -13,7 +13,7 @@
 
 - **Where which plays** is `regionAt`. The areas inside a region share its songs. The ruined market counts as Meadow, and the shore is the sand, the sea and a strip along the Meadow's cliffs.
 - **From one region to the next** (`BLEND`): once you are about a second in, the old song goes away over 3 seconds from its next bar on, growing duller, while the new one comes up from its quiet beginning. Of the region's songs it takes the one with the closest key (`key`). Whoever goes back within a minute and a half hears the song go on where it was. Within a region the songs take turns, in the same way.
-- **How loud:** `LOUD`. Becca wants it fairly quiet.
+- **How loud:** `LOUD`. Becca wants it fairly quiet. Everyone sets it for themselves in the menu, and the other sounds with a slider of their own. Both are in `client/volume.ts`: anything new that plays a sound connects to `soundVolume.speakers(audio)`, not to `audio.destination`.
 - **Off and on:** the note below the small map, for everyone, and "Music" in the menu behind Escape. Each browser remembers it. The other sounds have their own switch, but whoever had those off before there was music begins without music.
 - **The loop:** a file has the song's last second before it and its first second after it, and the game repeats exactly the song's length. So no browser leaves a gap. A song of another length needs its number of samples and bars in `SONGS`.
 - **Changing a song:** every note is in `scripts/music.py` (`calm-theme`) and `scripts/region-songs.py` (the others), whose first lines say what they need. Then bring `game.wav` to about -17.5 LUFS, as loud as the others, with `-af volume=…dB`: `ffmpeg -i OUTDIR/game.wav -c:a libmp3lame -b:a 112k public/music/….mp3`.
