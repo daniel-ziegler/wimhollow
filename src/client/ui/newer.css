@@ -13,6 +13,8 @@
 #newer .title { cursor: pointer; }
 #newer button.more.tells { display: inline-flex; justify-content: center; vertical-align: middle; width: 1.7rem; min-height: 1.5rem; margin-left: .15rem; padding: 0; }
 #newer .about { position: absolute; top: calc(100% + 6px); left: 0; width: min(44rem, calc(100vw - 21rem)); box-sizing: border-box; max-height: min(19rem, 40dvh); overflow-y: auto; overscroll-behavior: contain; display: grid; gap: .55rem; padding: .7rem 1.1rem .8rem; border-radius: 1.1rem; background: rgb(24 28 52 / .95); box-shadow: 0 .2rem .8rem rgb(0 0 0 / .3); font-size: .88rem; font-weight: 600; line-height: 1.4; scrollbar-width: thin; }
+/* The game's menu opens in the middle, partly behind it. */
+.in-menu #newer .about { display: none; }
 #newer .about h3 { margin: 0; font: 800 .74rem/1.5 Nunito, sans-serif; color: #8ff5df; }
 #newer .saved { display: flex; align-items: center; color: #8ff5df; }
 #newer .saved button.plain { opacity: 1; text-decoration: underline; }

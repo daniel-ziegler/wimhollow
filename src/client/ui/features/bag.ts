@@ -706,6 +706,8 @@ export const bag: StartScreen = app => {
   });
   const turnsOf = wheelTurns();
   hotbar.addEventListener('wheel', e => { e.preventDefault(); const way = turnsOf(e); if (way) turn(way); }, { passive: false });
+  // What Wim says hangs over the land, where the mouse often is.
+  hud.addEventListener('wheel', e => { if (e.defaultPrevented || e.ctrlKey || !(e.target as Element).closest('.wim-says')) return; e.preventDefault(); const way = turnsOf(e); if (way) turn(way); }, { passive: false });
   satchel.addEventListener('click', () => { leaveBench(); toggle(); });
   handOver.showRecipe = id => {
     leaveBench();
