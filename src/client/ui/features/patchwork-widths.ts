@@ -22,7 +22,7 @@ export const BORDERS = '<i class="border" data-border="list" title="Drag to chan
 /** changed: draw it again. rests: whether nothing is in hand, so that things may move. */
 export function widthsOf(page: HTMLElement, changed: () => void, rests: () => boolean) {
   const sum = page.querySelector<HTMLElement>('.sum')!, field = page.querySelector<HTMLElement>('.field')!, list = page.querySelector<HTMLElement>('.pieces')!, border = page.querySelector<HTMLElement>('.border')!;
-  let mine: Widths = kept.read<Widths>(KEPT) ?? { list: null, board: null }, tries = 0, wasWide = 0, had = 0;
+  let mine: Widths = kept.read<Widths>(KEPT) ?? { list: null, board: null }, tries = 0, wasWide = 0, wasHigh = 0, had = 0, /** It has to be looked at anew, whatever is in it. */ anew = true, /** How long the texts were when there was no room for all of them. */ needed = 0;
   const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize), set = (name: string, px: number | null) => { if (px === null) page.style.removeProperty(name); else page.style.setProperty(name, `${Math.round(px)}px`); };
   /** Only a wide window has borders. */
   const wide = () => getComputedStyle(border).display !== 'none';
@@ -51,24 +51,28 @@ export function widthsOf(page: HTMLElement, changed: () => void, rests: () => bo
       const full = to >= page.clientHeight - 4;
       boardAt(full ? null : Math.max(BOARD * rem(), to)); mine = { ...mine, board: full ? null : field.offsetHeight };
     });
-    const ends = (e: PointerEvent) => { if (drag?.id !== e.pointerId) return; drag = null; line.classList.remove('held'); document.body.classList.remove('sizing'); kept.write(KEPT, mine); changed(); };
+    const ends = (e: PointerEvent) => { if (drag?.id !== e.pointerId) return; drag = null; anew = true; line.classList.remove('held'); document.body.classList.remove('sizing'); kept.write(KEPT, mine); changed(); };
     line.addEventListener('pointerup', ends); line.addEventListener('pointercancel', ends);
-    line.addEventListener('dblclick', () => { mine = { ...mine, [what]: null }; tries = 0; kept.write(KEPT, mine); changed(); });
+    line.addEventListener('dblclick', () => { mine = { ...mine, [what]: null }; tries = 0; anew = true; kept.write(KEPT, mine); changed(); });
   }
   new ResizeObserver(() => { if (page.clientWidth && page.clientWidth !== wasWide && rests()) changed(); }).observe(page);
 
   return {
     /** The page was just opened. */
-    begin() { tries = 0; },
+    begin() { tries = 0; anew = true; },
     /** What the widths go by, to see whether anything changed. */
     key: () => `${page.clientWidth} ${page.clientHeight} ${mine.list} ${mine.board}`,
-    /** Goes by what the panel has in it right now, and draws that with write: brief when the next steps of the elements have to be only numbers. many: how many pieces there are. While they change one by one the list only gets narrower, so that the board doesn't move back and forth. */
-    settle(write: (brief: boolean) => void, many: number) {
+    /** Goes by what the panel has in it right now, and draws that with write: brief when the next steps of the elements have to be only numbers. many: how many pieces there are. long: how much text, and isBrief: how it is written now. While they change one by one the list only gets narrower, so that the board doesn't move back and forth. */
+    settle(write: (brief: boolean) => void, many: number, long: number, isBrief: boolean) {
       if (drag) return;
+      const isWide = wide(), tight = isWide ? Boolean(TRIES[tries]!.brief) : isBrief, all = () => (isWide ? fits() : sum.scrollHeight <= sum.clientHeight + 2);
+      // Mostly it fits as it is. Trying out other ways makes the browser place everything several times.
+      if (!anew && page.clientWidth === wasWide && page.clientHeight === wasHigh && Math.abs(many - had) <= 2 && (!tight || long >= needed) && all()) { had = many; return; }
+      anew = false; wasHigh = page.clientHeight; needed = long;
       if (page.clientWidth !== wasWide || Math.abs(many - had) > 2) tries = 0;
       wasWide = page.clientWidth; had = many;
       write(false);
-      if (!wide()) { set('--list', null); set('--board', null); page.classList.remove('dense'); if (sum.scrollHeight > sum.clientHeight + 2) write(true); return; }
+      if (!isWide) { set('--list', null); set('--board', null); page.classList.remove('dense'); if (sum.scrollHeight > sum.clientHeight + 2) write(true); return; }
       const before = field.getBoundingClientRect().left;
       // Room that came free is for the words again, but not for the list.
       tries = TRIES.findIndex(t => t.list === TRIES[tries]!.list);

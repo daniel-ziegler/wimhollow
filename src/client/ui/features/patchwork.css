@@ -215,6 +215,7 @@
 #piece[hidden] { display: none; }
 /* While something is in hand (patchwork-place.ts), squares with room have a quiet tint. */
 .patchwork .rooms { pointer-events: none; }
+.grabbing { position: fixed; z-index: 2000; inset: 0; cursor: grabbing; }
 /* Where it would do something, a square breathes very softly. */
 .patchwork .room.best { animation: room var(--beat, 1200ms) ease-in-out var(--since, 0ms) infinite alternate; }
 @keyframes room { to { opacity: var(--faint, .6); } }
@@ -243,7 +244,8 @@
 .patchwork .handle:hover .grip { transform: scale(1.15); opacity: 1; }
 :where(.by-touch) { .patchwork .handle .grip { transform: none; opacity: 1; } }
 /* It may reach up beside the line of text, and stays in front of that. */
-.patchwork .steps-back { position: relative; z-index: 2; flex: none; display: flex; gap: .4rem; padding-left: .3rem; }
+/* Only its buttons catch the mouse: in a wide window it lies beside the search, and its empty part over it. */
+.patchwork .steps-back { pointer-events: none; position: relative; z-index: 2; flex: none; display: flex; gap: .4rem; padding-left: .3rem; }
 #hud #bag .patchwork .steps-back button { width: 2rem; height: 2rem; pointer-events: auto; padding: .35rem; border: 2px solid var(--ink); border-radius: 50%; background: var(--button); color: var(--ink); }
 #hud #bag .patchwork .steps-back button:hover { background: var(--button-top); }
 #hud #bag .patchwork .steps-back button:disabled { opacity: .35; pointer-events: none; }

@@ -3,7 +3,7 @@
 import { TESTS_PATH, type OpenTest } from '../../rules/notes';
 import { VERSION, fetchPage, reloadBehindPicture } from '../still';
 import { onAnswered, onOpened, openEntry } from './answered';
-import { setupNow } from './setup';
+import { hasSetup, setupNow } from './setup';
 import { sidesOn } from './sides';
 import { attempt, CRAFT, heard, keepSaid, LIST, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
 import { keptHere } from './pane';
@@ -217,7 +217,7 @@ export class Newer {
     try { const answer = await fetch(TESTS_PATH, { cache: 'no-store' }); if (answer.ok) { saidElsewhere(await answer.json() as OpenTest[], this.around.name()); if (this.now && !this.trying && stateOf(this.now) === 'done') this.now = null; this.show(); } } catch { /* the next time */ }
   }
   private async ask() {
-    if (!setupNow() && sidesOn()) return;
+    if (!hasSetup() && sidesOn()) return;
     try {
       const version = await (await fetch(VERSION, { cache: 'no-store' })).json() as Version;
       if (!(version.made > __MADE__) || version.build === __BUILD__ || version.build === this.version?.build || this.loading) return;
