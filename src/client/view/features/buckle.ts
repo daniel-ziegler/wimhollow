@@ -1,5 +1,5 @@
 // What bursts around someone without a weapon: the Firecracker, the Clover Boots, a borrowed move of the Buckle and the bursts of tags. Only in worlds with gear.
-// Each is made of the same living fire, lightning and air as everything else (pack/fx.ts, view/wind/burst.ts), and never of a flat ring. One burst with several elements is still one burst.
+// Each is made of the same living fire, lightning and air as everything else (pack/fx.ts, view/wind/burst.ts), and never of a flat ring. The ring of a dash is the slash of its element instead (`ring` in pack/flying-slash.ts). One burst with several elements is still one burst.
 import * as THREE from 'three';
 import type { BuckleNews } from '../../../rules/features/buckle';
 import { elementsOf } from '../../elements';
@@ -31,6 +31,7 @@ function live(game: Game): Scene {
   };
   const begin = (all: readonly BuckleNews[], now: number) => {
     const { x, z, reach, heals, pops } = all[0]!, own = all.flatMap(m => m.element ?? []), made: readonly Made[] = own.length ? own : [pops ? 'fire' : heals ? 'life' : 'wind'];
+    if (all[0]!.rings) { air.slashes?.ring(made, x, z, reach, now); return; }
     made.forEach((element, i) => {
       const lives = alive(element, x, z, pops ? BURST.size * 0.7 : BURST.size, reach);
       // The first brings the air, and the others only what they carry in it.
