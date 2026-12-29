@@ -9,7 +9,8 @@ import { changeStones } from '../src/rules/features/own-puzzles';
 import { besideRiver, isForRiver } from '../src/rules/features/canoe';
 import { bossesOf, type BossKind } from '../src/rules/features/bosses';
 import { hasWon } from '../src/rules/features/ending';
-import { isOnOwn, ownStep } from '../src/rules/features/guide-steps';
+import { isOnOwn, ownStep, ownStepNote } from '../src/rules/features/guide-steps';
+import { densOf, impsIn, zap } from '../src/rules/features/combat';
 import { marketStage } from '../src/rules/features/market';
 import { isMistCleared } from '../src/rules/features/mist';
 import { hitToad, toadOf } from '../src/rules/features/toad';
@@ -89,6 +90,9 @@ it('brings every friend from the Seamantis to the ending', () => {
   wait(1000);
   ada.solve('cairns1');
   expect(has(all(), 'waking_coal')).toEqual([1, 0, 0]);
+  // Each browser hears of the stones as they are for its own player.
+  const stones = (f: Friend) => f.heard.flatMap(m => (m.t === 'thing' && m.thing.kind === 'cairns' && m.thing.state.place === 'cairns1' ? [m.thing.state.solved] : [])).at(-1) === true;
+  expect([stones(ada), stones(ben)]).toEqual([true, false]);
   ben.solve('cairns1'); cat.solve('cairns1');
   expect(has(all(), 'waking_coal')).toEqual([1, 1, 1]);
 
@@ -154,4 +158,56 @@ it('brings every friend from the Seamantis to the ending', () => {
   expect([ada, ben, dan, cat].map(f => towerStage(adventure, f.me))).toEqual(['lit', 'lit', 'lit', 'ready']);
   cat.go(at, 3, 1); wait(500);
   expect(towerStage(adventure, cat.me)).toBe('lit');
+}, 240_000);
+
+it('keeps the missions before the Seamantis for each friend, whatever the others used up', () => {
+  const w = world(), { adventure, wait } = w, [x, z] = map.places!.firstImps, ada = w.join('Ada'), ben = w.join('Ben'), cat = w.join('Cat');
+  const imps = () => [...impsIn(adventure).values()].filter(i => i.kind === 'imp' && i.state !== 'dead' && Math.hypot(i.x - x, i.z - z) < 26);
+  const beat = (...by: Player[]) => { for (const imp of imps()) for (const p of by) zap(adventure, p, imp, 0, { damage: p === by.at(-1) ? 500 : 1, stagger: 0, push: 0 }); wait(500); };
+  const step = (f: Friend, to: string) => adventure.remember(ownStepNote(f.me.name.toLowerCase()), to), tufts = (f: Friend) => f.bag().thistle_tuft ?? 0;
+  densOf(adventure);
+  for (const f of [ada, ben]) { for (const id of ['dawn', 'pen', 'glen']) f.solve(id); f.give({ thorn_sword: 1 }); adventure.take(f.me, { thistle_tuft: tufts(f) }); step(f, 'imps'); wait(500); }
+  expect([ada, ben, cat].map(f => ownStep(adventure, f.me))).toEqual(['imps', 'imps', 'puzzle']);
+
+  // Ada beats all of them alone, and Ben stands right there with nothing.
+  ada.go({ x, z }, 14); ben.go({ x, z }, 15); wait(3000);
+  expect(imps()).toHaveLength(2);
+  beat(ada.me);
+  expect([tufts(ada), tufts(ben), imps().length]).toEqual([2, 0, 0]);
+  expect([ownStep(adventure, ada.me), ownStep(adventure, ben.me)]).toEqual(['boots', 'imps']);
+  // Others come for him soon, from some way off, and walk to where they live. Every time, wherever he waits.
+  for (let i = 0; i < 6; i++) {
+    adventure.take(ben.me, { thistle_tuft: tufts(ben) }); step(ben, 'imps');
+    ada.go({ x, z }, -1); ben.go({ x, z }, (i % 3) * 2, 1);
+    let came: ReturnType<typeof imps> = [];
+    for (let t = 0; t < 40_000 && !came.length; t += STEP_MS) { wait(STEP_MS); came = imps(); }
+    expect(came).toHaveLength(2);
+    for (const imp of came) expect(Math.hypot(imp.x - ben.me.x, imp.z - ben.me.z)).toBeGreaterThan(8);
+    // Out of their sight, so that they only walk home.
+    ada.go({ x, z }, 30); ben.go({ x, z }, 30); wait(12_000);
+    for (const imp of imps()) expect(Math.hypot(imp.x - x, imp.z - z)).toBeLessThan(6);
+    // Both fight now, and both have what they beat.
+    const had = tufts(ada); beat(ada.me, ben.me);
+    expect([tufts(ada) - had, tufts(ben)]).toEqual([2, 2]);
+  }
+  expect(ownStep(adventure, ben.me)).toBe('boots');
+
+  // Ada took every reed beside them. Some are back soon for Ben.
+  const reeds = () => adventure.thingsOf('pickup').filter(t => t.state.item === 'reed' && Math.hypot(t.x - x, t.z - z) < 8), left = () => reeds().filter(t => !t.state.gone).length;
+  expect(left()).toBeGreaterThan(1);
+  adventure.take(ben.me, { reed: ben.bag().reed ?? 0 });
+  for (const reed of reeds()) { ada.go(reed, 0.6); ada.use(reed.id); wait(100); }
+  expect(left()).toBe(0);
+  wait(25_000);
+  expect(left()).toBeGreaterThan(1);
+
+  // The rock on the way up, too.
+  const rocks = adventure.thingsOf('ore_rock').filter(t => t.state.ore === 'stone' && Math.hypot(t.x - 95.4, t.z - 77.4) < 6);
+  step(cat, 'rock'); for (const rock of rocks) adventure.change(rock, { gone: true, until: adventure.now + 8 * 60_000 });
+  wait(25_000);
+  expect(rocks.some(rock => !rock.state.gone)).toBe(true);
+
+  // Nobody needs the imps any more, so they take their time.
+  ben.give({ leather_boots: 1 }); ada.give({ leather_boots: 1 }); beat(ada.me); ada.go({ x, z }, 14); wait(30_000);
+  expect(imps()).toHaveLength(0);
 }, 240_000);

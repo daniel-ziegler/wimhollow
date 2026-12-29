@@ -19,6 +19,7 @@ import { backAt, type BossKind } from './bosses/boss';
 import { cairnsIn } from './cairns';
 import { after, movesText, solve as wayOut } from './cairn-stones';
 import { besideRiver } from './canoe';
+import { openBeachGate } from './beach-gate';
 import { benchSpot, noFirstBench } from './crafting';
 import { finish } from './ending';
 import { wearAll } from './gear';
@@ -240,6 +241,8 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     outfits.ask!(adventure, player, { choose: 'forest_warden' });
   }
   if (won('bellwether')) clearMist(adventure);
+  if (STAGES.indexOf(stage) > STAGES.findIndex(s => s.id === 'canoe')) adventure.remember(`canoe:rode:${key}`, true);
+  if (all.market) openBeachGate(adventure);
   if (all.market && land.map.market) {
     adventure.remember(`market:${key}`, all.market);
     if (all.light) giveLight(adventure, player);

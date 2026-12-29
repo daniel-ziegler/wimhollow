@@ -113,6 +113,7 @@ function openMore(adventure: Adventure) {
 const isMove = (value: unknown): value is Move => Array.isArray(value) && value.length === 3 && value.every(n => Number.isInteger(n) && n >= 0 && n <= 9);
 
 export const cairns: Feature = {
+  seen: { cairns: stonesFor },
   open(adventure) {
     const middle = cairnsSpot(adventure.land.map), built = cairnsIn(adventure.thingsOf('cairns')), steps = stepsAt('cairns1');
     // Finished before it taught anything.
