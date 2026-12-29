@@ -24,8 +24,8 @@ type Stance = Parameters<typeof cutting>[3];
 type Moves = Elements['cuts'][number]['moves'];
 interface Spot { x: number; z: number }
 /** The flames on a weapon. rest and swing: how far they stand out from it, in tiles, while it is still and while it strikes. */
-export const FLAME = tuned('fire_pendant', 'Flames on the weapon', { rest: 0.1, swing: 0.15, long: 0.46, torn: 1, over: 0.9, lean: 0.035, clear: 1.12, from: 0.2, thins: 0.72 }, {
-  rest: ['Thickness at rest', 0, 0.3], swing: ['Thickness in a swing', 0, 0.3], long: ['Length of the tongues', 0, 0.8], torn: ['How torn they are', 0, 2.5], over: ['Flames across the blade', 0, 1], lean: ['Lag behind when it moves', 0, 0.15], clear: ['How solid at rest', 0.2, 1.2], from: ['Hottest point, from hand to tip', 0, 1], thins: ['How much it thins out from there', 0, 1],
+export const FLAME = tuned('fire_pendant', 'Flames on the weapon', { rest: 0.045, swing: 0.15, still: 0.2, long: 0.46, torn: 1, over: 0.9, lean: 0.035, clear: 1.12, from: 0.2, thins: 0.72 }, {
+  rest: ['Thickness at rest', 0, 0.3], swing: ['Thickness in a swing', 0, 0.3], still: ['Length of the tongues at rest', 0, 0.8], long: ['Length of the tongues in a swing', 0, 0.8], torn: ['How torn they are', 0, 2.5], over: ['Flames across the blade', 0, 1], lean: ['Lag behind when it moves', 0, 0.15], clear: ['How solid at rest', 0.2, 1.2], from: ['Hottest point, from hand to tip', 0, 1], thins: ['How much it thins out from there', 0, 1],
 });
 /** Elements whose trail is what the weapon on its way leaves behind (blaze.ts). The others still draw an arc of their own. */
 const WAKES: { readonly [E in Element]?: { readonly vertex: string; readonly fragment: string } } = { fire: BLAZE_SHADER };
@@ -122,9 +122,9 @@ void main() {
 /** How much room the picture has around the weapon. Flames say themselves how much they need (`room` in the shader, `reaches` here), so that they are never cut off at its edge. */
 const AIR = 0.5;
 /** How far flames get from the weapon at most, in tiles. goes: how fast it moves. It must not be less than what the shader works out. */
-const reaches = (thin: number, rough: number, goes: number) => FLAME.long * Math.min(1.9, 0.8 * (1 + goes) + 0.45) * 1.55 + thin + 0.12 + 0.25 * rough;
+const reaches = (thin: number, rough: number, goes: number) => Math.max(FLAME.still, FLAME.long) * Math.min(1.9, 0.8 * (1 + goes) + 0.45) * 1.55 + thin + 0.12 + 0.25 * rough;
 /** It stands exactly where the weapon does, because it is placed by the same matrix, and turns around it to face the eye. */
-const COAT_VERTEX = /* glsl */`${UNDER} uniform vec4 uBox; uniform float uThick, uNear, uTongue, uThin, uRough; uniform vec3 uGoes; out vec2 vAt; flat out vec4 vRoom; flat out float vReach; flat out vec2 vStands; flat out vec4 vDeep; flat out float vDepth; flat out float vAcross, vShort, vSlant, vBlur; flat out vec2 vDrift;
+const COAT_VERTEX = /* glsl */`${UNDER} uniform vec4 uBox; uniform float uThick, uNear, uTongue, uThin, uRough, uLeft; uniform vec3 uGoes; out vec2 vAt; flat out vec4 vRoom; flat out float vReach; flat out vec2 vStands; flat out vec4 vDeep; flat out float vDepth; flat out float vAcross, vShort, vSlant, vBlur; flat out vec2 vDrift;
 void main() {
   mat3 own = mat3(modelMatrix)/${SIZE}; vec3 X = own[0], Y = own[1], Z = own[2], eye = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]), side = cross(Y, eye); vStands = vec2(modelMatrix[3].y, Y.y); float seen = length(side); side = seen > .01 ? side/seen : normalize(X);
   // A flat blade is narrower from its edge, and mirrored from behind.
@@ -134,7 +134,9 @@ void main() {
   // A weapon that points at the eye is short in the picture. Everything is measured as it is seen, so that its flames aren't squeezed together with it.
   vShort = max(seen, .06); { float own1 = dot(X, along), part1 = abs(a)/abs(vAcross); vSlant = own1*part1; vBlur = abs(own1)*(1. - part1);
     // How deep each point of the weapon is in the picture: along x, along y, more for the nearer side of a weapon that is seen from its edge, and where its hand is.
-    vec4 hand = projectionMatrix*viewMatrix*vec4(modelMatrix[3].xyz, 1.); vDepth = projectionMatrix[2][2]; vDeep = vec4(dot(X, eye), dot(Y, eye), (1. - part1)*min(3., abs(dot(X, eye)) + abs(own1*dot(Y, eye))/vShort), hand.z*.5 + .5); } vDrift = vec2(dot(side, up)*.8, dot(along, up)*.8 + .45*vShort);
+    vec4 hand = projectionMatrix*viewMatrix*vec4(modelMatrix[3].xyz, 1.); vDepth = projectionMatrix[2][2]; vDeep = vec4(dot(X, eye), dot(Y, eye), (1. - part1)*min(3., abs(dot(X, eye)) + abs(own1*dot(Y, eye))/vShort), hand.z*.5 + .5); } 
+  // Until it strikes, they run along it toward its tip instead of standing up from its side, so that its shape stays what one sees.
+  float calm = 1. - uLeft; vDrift = vec2(dot(side, up)*.8*(1. - .6*calm), dot(along, up)*.8*(1. - .5*calm) + (.45 + .35*calm)*vShort);
   float half1 = max(abs(uBox.x), abs(uBox.y)), full = smoothstep(.15, .75, vShort), near = uNear; vec2 less = vec2(${AIR.toFixed(2)}), more = less; vReach = 0.;
 #if ELEMENT == 0 || ELEMENT == 4
   // As far as the longest tongue gets, and only to the side that they go to.
@@ -353,7 +355,7 @@ export class Coat {
     for (const { paint, mesh, front } of this.parts) {
       mesh.material = paint.of(e); tune(mesh.material, e, now, roused); const u = mesh.material.uniforms, burns = e === 'fire';
       u.uSolid!.value = burns ? Math.min(1, u.uSolid!.value * (FLAME.clear + (1 - FLAME.clear) * roused)) : u.uSolid!.value * (0.35 + 0.65 * roused); u.uNear!.value = front ? 0.16 : -0.06; u.uLit!.value = lit; if (burns) u.uRough!.value *= FLAME.torn;
-      u.uMap!.value = map; u.uBox!.value = box; u.uThick!.value = thick; u.uThin!.value = FLAME.rest + (FLAME.swing - FLAME.rest) * roused; u.uTongue!.value = FLAME.long; u.uOver!.value = FLAME.over; u.uGoes!.value = this.goes;
+      u.uMap!.value = map; u.uBox!.value = box; u.uThick!.value = thick; u.uThin!.value = FLAME.rest + (FLAME.swing - FLAME.rest) * roused; u.uTongue!.value = FLAME.still + (FLAME.long - FLAME.still) * roused; u.uOver!.value = FLAME.over; u.uGoes!.value = this.goes;
       (u.uEnds!.value as THREE.Vector2).set(parts[0]![0], parts.at(-1)![1]);
       // Where it burns above the hand and below it, and how hot that gets: the shorter end of a staff stays colder.
       const high = parts.at(-1)!, low = parts[0]!, share = low[1] <= 0 ? Math.min(1, (low[1] - low[0]) / (high[1] - high[0])) : 1; (u.uHigh!.value as THREE.Vector3).set(high[0], high[1], 1);
