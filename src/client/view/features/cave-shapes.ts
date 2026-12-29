@@ -112,7 +112,7 @@ function growing(): Shape[] {
   for (const [i, [x, zz]] of ([[-1.9, -1.2], [-1.6, -0.95], [-2.15, -0.85], [1.2, -1.6], [1.5, -1.4], [0.2, -1.5], [2.3, -0.9], [2.55, -1.15], [-0.6, -2.0], [-0.3, -1.8]] as const).entries()) out.push(...flower(x, highOf(x, zz) + 0.1, zz, i % 4 < 2 ? W : P, 0.12));
   return out;
 }
-/** The door, on which a small spirit sleeps, in a rim of old bronze. It sinks into the ground, and comes up again behind whoever leaves for good. */
+/** The door, with the old spirits' sign carved into it, in a rim of old bronze. It sinks into the ground, and comes up again behind whoever leaves for good. */
 export const doorSlab = (): { solid: Shape[]; glow: Shape[] } => {
   const on = (x: number, y: number) => V(x, y, 0.17), slab = soft(rings(6, 48, (t, a) => {
     const far = t < 0.17 ? t / 0.17 : t > 0.83 ? (1 - t) / 0.17 : 1, front = t < 0.5 ? 1 : -1, d = V(Math.cos(a), Math.sin(a), 0), w = DOOR.wide + 0.02, h = DOOR.tall;
@@ -122,11 +122,12 @@ export const doorSlab = (): { solid: Shape[]; glow: Shape[] } => {
   const w = DOOR.wide - 0.1, over = Array.from({ length: 13 }, (_, i): Three => { const a = Math.PI * i / 12; return [-Math.cos(a) * w, DOOR.tall + Math.sin(a) * w, 0.14]; });
   const rim = soft(tube([[-w, 0.02, 0.14], [-w, 0.6, 0.14], ...over, [w, 0.6, 0.14], [w, 0.02, 0.14]], () => 0.055, 60, 10), BRONZE);
   const studs = [-1, 1].flatMap(s => [0.32, 0.95].map(y => put(soft(new THREE.SphereGeometry(0.075, 12, 8), BRONZE), [s * w, y, 0.17], [0, 0, 0])));
-  const cheeks = [-1, 1].map(s => bare(put(soft(new THREE.SphereGeometry(0.1, 14, 10), [0xc98a80, 0xe3a698, 0xf0beac]), [s * 0.47, 0.86, 0.15], [0, 0, 0], [1.15, 0.75, 0.25])));
-  const bow = (x: number, y: number, wide: number, deep: number) => Array.from({ length: 7 }, (_, i) => { const t = i / 3 - 1; return [x + t * wide, y - deep * (1 - t * t)] as const; });
-  return { solid: [slab, rim, ...studs, ...cheeks], glow: [
-    line(bow(-0.3, 1.08, 0.13, 0.1), 0.055, on), line(bow(0.3, 1.08, 0.13, 0.1), 0.055, on), line(bow(0, 0.86, 0.075, 0.06), 0.045, on),
-    line(Array.from({ length: 15 }, (_, i) => { const a = i * 0.62, r = 0.03 + i * 0.0105; return [Math.sin(a) * r, 1.56 + Math.cos(a) * r] as const; }), 0.05, on),
+  // A spiral that grows out of the ground like a young fern, in a ring that is open below, with a drop of light at each side and above.
+  const y = 1.14, spiral = Array.from({ length: 22 }, (_, i) => { const a = i * 0.5 - 1.08, r = 0.025 + i * 0.0108; return [Math.sin(a) * r, y + Math.cos(a) * r] as const; });
+  const drop = (a: number) => line([[Math.sin(a) * 0.51, y + Math.cos(a) * 0.51], [Math.sin(a) * 0.62, y + Math.cos(a) * 0.62]], 0.06, on);
+  return { solid: [slab, rim, ...studs], glow: [
+    line(spiral, 0.06, on), line(circle(0, y, 0.41, 20, -2.55, 2.55), 0.04, on), line([[0.02, 0.78], [-0.01, 0.55], [0, 0.32]], 0.055, on),
+    ...[-1, 1].map(s => line([[s * 0.03, 0.42], [s * 0.15, 0.5], [s * 0.25, 0.46], [s * 0.24, 0.38], [s * 0.18, 0.39]], 0.04, on)), ...[-1.5, -0.75, 0, 0.75, 1.5].map(drop),
   ] };
 };
 /** A flat arch like the door's, `w` to each side, with its round top beginning at `tall`. */
