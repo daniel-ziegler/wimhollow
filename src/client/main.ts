@@ -1,6 +1,6 @@
 import './old-link';
 import './no-lab';
-import './pace';
+import { isHalted } from './pace';
 import './ui/unchanged';
 import './ui/sideways';
 import { APART, OURS, query, STAGE, TRY, WORLD } from './address';
@@ -148,6 +148,7 @@ const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, 
 }
 const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, level => view.fit(level), text => hud.notice(text));
 menu.ways.quality = quality;
+menu.ways.pauses = alone;
 menu.begin(on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
   // Alone there is no door to walk back in through.
@@ -476,7 +477,7 @@ function picture() {
   meter.end();
   speed.frame(now);
   recorder.frame(now, elapsed, online);
-  const counts = online && loaded && !lost.shown && !over && !colors?.isOpen;
+  const counts = online && loaded && !lost.shown && !over && !colors?.isOpen && !isHalted();
   watch?.frame(elapsed, performance.now() - now, counts);
   quality.frame(elapsed, counts && !tour);
 }
