@@ -279,7 +279,7 @@ export function feelPage(app: App) {
   const versions = row('Which enemies', ...([true, false] as const).map(on => pressed(button(on ? 'As in the game' : 'Old versions', () => { useRemade(on); meet(crowd); }), () => REMADE.on === on))).part;
   // More health for later in the game, to try (rules/features/kinds/lasting.ts). Whoever is there comes back with it.
   const HEALTHS: readonly [part: Part, name: string][] = [['early', 'As today'], ['middle', 'Middle of the game'], ['late', 'Late game'], ['most', 'Even more']];
-  const healths = row('Enemy health', ...HEALTHS.map(([part, name]) => pressed(button(part === 'early' ? name : `${name}, up to +${Math.round((lastsIn(part, 'imp') - 1) * 100)}%`, () => { FROM.part = part; meet(crowd); remember(); }), () => FROM.part === part))).part;
+  const healths = row('Enemy health', ...HEALTHS.map(([part, name]) => pressed(button(part === 'early' ? name : `${name}, +${Math.round((lastsIn(part, 'imp') - 1) * 100)} to ${Math.round((lastsIn(part, 'imp', rankOf('champion')) - 1) * 100)}%`, () => { FROM.part = part; meet(crowd); remember(); }), () => FROM.part === part))).part;
   // Each folds open by itself, and the one that is being tried is open: whom to fight it with, and its sliders.
   const fresh = document.createElement('div'), folds = new Map<ImpKind | 'bellwether' | 'wartlock', HTMLDetailsElement>();
   const newOne = (kind: ImpKind | 'bellwether' | 'wartlock', name: () => string, fightsWith: readonly (readonly [string, string])[]) => {
