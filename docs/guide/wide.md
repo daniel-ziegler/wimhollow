@@ -64,6 +64,7 @@ Read this before you change anything in the worlds `divided` and `wide`. The pla
 - **No hedges**, and every puzzle can be solved from the start.
 - **Whoever goes to the Seamantis too early** without a sword of their own can't wake or hurt her (`canWake`), and the text at her silk hints at it.
 - The first imps come only once the group has a sword (`WIDE.calm` in `dens.ts`), and bite half as hard (`FIRST_BITES` in `combat.ts`). Whoever loses to them or to the Seamantis wakes up on the path close by (`onTheWay` in `revive.ts`).
+- **No friend can use up a mission for another.** The first imps come back 12 seconds after the last was beaten for as long as somebody near still needs tufts for their boots (`needsImps` in `guide-steps.ts`, `walkIn` in `dens.ts`): they appear at least 10 tiles from everyone and walk home. Everyone who hit one gets its tuft. The rock on the way up and the reeds beside the imps are back after 20 seconds in the same way (`bringSoon` in `guide.ts`). No wild enemies come near whoever is still learning, also when friends are far ahead. A new mission that uses something up needs the same.
 - Recipe cards and all else that pops up wait until a fight is over (`client/ui/moments.ts`).
 - To try one step: `WORLD=wide SHOW=trail-mantis npm run try`, with any name from `INTRO_STEPS`.
 
