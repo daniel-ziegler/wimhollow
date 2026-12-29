@@ -98,7 +98,7 @@ class ElementScene implements Scene {
   }
   /** The picture of heat that every flame starts as, and what is on blades. */
   first() { const field = new Field(); field.wink({ x: 0, y: 0.5, z: 0 }); field.update(0.016); field.settle(); return [field.mesh, ...edges(), ...this.slashes.ready()]; }
-  onLand(land: ForestView) { this.ripples.view = land; }
+  onLand(land: ForestView) { this.ripples.view = land; this.slashes.kindles = (es, x, z, reach) => land.kindle(es, x, z, reach, (_dx, _dz, away) => 0.62 * (1 - away / reach)); }
   welcome() {
     this.ripples.clear(); this.slashes.clear();
     this.elements.clear(); this.growing.clear(); this.later.length = 0;

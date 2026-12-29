@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CHUNK } from '../../../rules/forest';
 import type { Walker } from '../land';
+import { Kindle } from './kindle';
 import { ease as smooth } from '../../../rules/numbers';
 
 const DOTS = 5; // points along each tile
@@ -39,6 +40,8 @@ export class Tread {
   /** What changed since they were last sent, in points: from the first to after the last, across and down. */
   private readonly changed = new THREE.Box2();
   readonly across = 1 / TILES;
+  /** What elements do to the same plants. */
+  readonly kindle = new Kindle();
   private readonly data = new Uint8Array(SIDE * SIDE * 4);
   /** Only the points that aren't at rest. */
   private readonly dots = new Map<number, Dot>();
@@ -60,10 +63,11 @@ export class Tread {
   }
 
   /** The graphics chip lost the map, so it needs the whole of it once more. */
-  renew() { this.sent = false; this.map.needsUpdate = true; }
+  renew() { this.sent = false; this.map.needsUpdate = true; this.kindle.renew(); }
 
   /** Sends what changed, in one piece. Call before each picture. Three.js by itself would send every row alone, about forty of them. */
   send(renderer: THREE.WebGLRenderer) {
+    this.kindle.send(renderer);
     if (this.changed.isEmpty()) return;
     // Until the chip has the whole map, that goes first, with everything in it.
     if (this.sent) renderer.copyTextureToTexture(this.source, this.map, this.changed, this.changed.min);
@@ -71,7 +75,7 @@ export class Tread {
   }
 
   frame(focus: { x: number; z: number }, walkers: readonly Walker[], elapsed: number) {
-    this.focus = focus;
+    this.focus = focus; this.kindle.frame(elapsed);
     for (const dot of this.dots.values()) dot.toX = dot.toZ = dot.toFlat = dot.clear = 0;
     for (const w of walkers) if (Math.abs(w.x - focus.x) < FAR && Math.abs(w.z - focus.z) < FAR) this.step(w, elapsed);
     this.before = walkers.map(w => ({ ...w }));
@@ -153,5 +157,5 @@ export class Tread {
     }
   }
 
-  dispose() { this.map.dispose(); this.source.dispose(); }
+  dispose() { this.kindle.dispose(); this.map.dispose(); this.source.dispose(); }
 }
