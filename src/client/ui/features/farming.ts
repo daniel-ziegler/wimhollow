@@ -13,6 +13,7 @@ import { daysLeft } from '../days';
 import { NOW_LOOKS } from '../pictures';
 import { NOW } from '../tip';
 import type { Offer, StartScreen } from './screen';
+import { filling } from './fill';
 import { MOON, seedWheel } from './seed-wheel';
 import { trinketMenu } from './trinkets';
 import './farming.css';
@@ -26,7 +27,8 @@ const streak = (days: number, wet: boolean) => (days ? `<b class="streak ${wet ?
 const left = (water: number, pours: number) => (water ? `${water} of ${pours} waterings left` : 'Empty. Fill it at any water.');
 
 export const farming: StartScreen = app => {
-  const { game } = app, fight = fightOf(game), wheel = seedWheel(app), sign = document.createElement('div');
+  // First what notices a press, because the wheel keeps every key to itself.
+  const { game } = app, fight = fightOf(game), fill = filling(app, () => busy()), wheel = seedWheel(app, fill.about), sign = document.createElement('div');
   sign.id = 'crop-sign'; sign.hidden = true;
   document.getElementById('hud')!.prepend(sign);
   const chainSign = document.createElement('div');
@@ -46,7 +48,7 @@ export const farming: StartScreen = app => {
       NOW.push(item => (item === id ? `<p class="water">${left(inIt(id), PAILS[id])}</p>` : null));
     }
   }
-  const busy = () => { const { x, z } = game.position; return fight.isDown || fight.nearest(x, z, ANGRY, true) !== null; };
+  function busy() { const { x, z } = game.position; return fight.isDown || fight.nearest(x, z, ANGRY, true) !== null; }
   const far = (t: { x: number; z: number }) => Math.hypot(t.x - game.position.x, t.z - game.position.z);
   function nearest(reach: number, fits: (planter: Thing) => boolean): Thing | null {
     let best: Thing | null = null;
@@ -64,6 +66,8 @@ export const farming: StartScreen = app => {
     if (chainSign.dataset.text !== text) { chainSign.dataset.text = text; chainSign.innerHTML = text; }
   }
   function offer(): Offer | null {
+    const holds = fill.offer();
+    if (holds) return holds;
     const pail = pailOf(game.bag);
     if (!game.gear || !pail || busy() || app.aimed || performance.now() < fills) return null;
     const now = Date.now(), { x, z } = game.position;
@@ -75,19 +79,20 @@ export const farming: StartScreen = app => {
   return {
     news(news) { if (isChoose(news)) { wheel.open(news.choose); return; } if (isReap(news) || isSharp(news)) return; const { who, water: now, fills: scoops } = news as FarmingNews; if (who !== game.you) return; water = now; if (scoops) fills = performance.now() + SCOOP; },
     offer,
-    welcome() { wheel.shut(); menu.shut(); },
-    changed() { wheel.changed(); menu.changed(); },
+    welcome() { wheel.shut(); menu.shut(); fill.stop(); },
+    changed() { fill.changed(); wheel.changed(); menu.changed(); },
     key(code) { if (code !== 'Escape' || !menu.isOpen) return false; menu.shut(); return true; },
     still: () => wheel.isOpen,
     frame() {
       if (!game.gear) return;
+      fill.frame(performance.now());
       wheel.frame();
       menu.frame();
       showChain();
-      const plant = wheel.isOpen || menu.isOpen || busy() ? null : nearest(SIGN, p => cropOf(p) !== null && !isRipe(p));
+      const plant = fill.fills || wheel.isOpen || menu.isOpen || busy() ? null : nearest(SIGN, p => cropOf(p) !== null && !isRipe(p));
       app.pin(sign, plant && { x: plant.x, y: SIGN_OVER, z: plant.z });
       if (!plant) return;
-      const now = Date.now(), text = `${streak(Math.min(WATER.most, Number(plant.state.days)), isWet(plant, now))}<span>${ITEMS[cropInfo(cropOf(plant)!).fruit].name}: ${daysLeft(ripeAt(plant) - now)}</span>${isNightly(soilOf(plant)) ? `<span class="dark">${MOON}At night or shaded</span>` : ''}`;
+      const now = Date.now(), text = `${streak(Math.min(WATER.most, Number(plant.state.days)), isWet(plant, now))}<span>${ITEMS[cropInfo(cropOf(plant)!).fruit].name}: ${daysLeft(ripeAt(plant) - now)}</span>${isNightly(soilOf(plant)) ? `<span class="dark">${MOON}At night or shaded</span>` : ''}${fill.hint(plant)}`;
       if (sign.dataset.text !== text) { sign.dataset.text = text; sign.innerHTML = text; }
     },
   };
