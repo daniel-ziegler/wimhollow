@@ -8,7 +8,7 @@ import { givesOf } from '../../rules/features/shield';
 import { KEEN } from '../../rules/features/keen';
 import { energyIn, isShield, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { ENERGIES, ENERGY_PATCHES, holdsOf, RELEASES } from '../../rules/spirit';
-import { isDry, cellsOf, pieceOf, type Sewn, WAYS, work, wornIn, wornOn, type Board, type Placed, type Working } from '../../rules/patchwork';
+import { isDry, cellsOf, pieceOf, type Sewn, within, WAYS, work, wornIn, wornOn, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { numbersOf, plain } from './numbers';
 import { linesOf, lower, plainOf, STATS, textOf, upper, WHENS, whyText, type Effect, type Lack, type Stat, type Why } from './effect';
 import { attachedEffects, bendEffects, kindledEffect, pricksEffect, bothOf, isKind, patchEffects, placeIn, wants } from './effects';
@@ -150,13 +150,15 @@ export function stoppedBy(board: Board, id: number, does: Working = work(board))
 }
 /** The patches that give an element to something. */
 const elementsAt = (board: Board, to: number, does: Working) => [...new Set([...Object.values(does.cores).flatMap(c => (c.placed === to ? c.added.filter(a => a.element).map(a => a.from) : [])), ...does.arrows.filter(a => a.to === to && a.state === 'on' && pieceOf(board.pieces[a.from]!.item)!.turns).map(a => a.from)])];
+/** Whether one patch stops the other by touching it: a Hot Coal or a Bramble Thorn, or a Loner of the same kind. */
+const stops = (board: Board, by: number, id: number) => { const a = board.pieces[by]!, b = board.pieces[id]!, sewn = pieceOf(a.item)!.sewn, near = within(b, 1).some(c => cellsOf(a).some(o => o[0] === c[0] && o[1] === c[1])); return near && (a.item === b.item ? !!pieceOf(a.item)!.loner : !!sewn && ('push' in sewn || 'area' in sewn && !!sewn.smothers)); };
 function whyOf(board: Board, id: number, does: Working): Why | null {
   const placed = board.pieces[id], info = placed && pieceOf(placed.item), mine = does.arrows.filter(a => a.from === id), itemAt = (to: number) => board.pieces[to]!.item, dry = needs({ what: 'connected', place: 'touching' });
   if (!placed || !info) return null;
   if (isDry(does, id)) return dry;
   if (info.conducts) return !SPIRIT.on ? needs({ what: 'energy' }) : !does.flows.some(f => f.to === id) ? dry : does.flows.some(f => f.from === id) ? null : needs({ what: 'draws', place: 'touching' });
   const by = does.off.get(id);
-  if (by !== undefined) { const item = itemAt(by), { sewn } = pieceOf(item)!; return { k: item === placed.item ? 'another' : sewn && 'area' in sewn ? 'touches' : 'pointed', item }; }
+  if (by !== undefined) { const item = itemAt(by), { sewn } = pieceOf(item)!, lacks = !stops(board, by, id) && info.needs; return { k: lacks ? lacks === 'light' ? 'dark' : 'calm' : item === placed.item ? 'another' : sewn && 'area' in sewn ? 'touches' : 'pointed', item }; }
   if (info.chain) {
     if (does.chains.some(l => l.from === id)) return null;
     const front = mine.find(a => !a.back);
