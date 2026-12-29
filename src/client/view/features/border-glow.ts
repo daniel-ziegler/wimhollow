@@ -1,6 +1,6 @@
-// The eyes on the old stones light up in red for a moment when you come close to them, shortly before Wim warns you. The stones themselves are in regions.ts, and where they stand in rules/features/borders.ts.
+// The eyes on the old stones light up in red for a moment when you come close to them on your way into the harder side, shortly before Wim warns you. The stones themselves are in regions.ts, and where they stand in rules/features/borders.ts.
 import * as THREE from 'three';
-import { NEAR_STONES, isBorderLook, type BorderLook } from '../../../rules/hard-places';
+import { NEAR_STONES, goesInto, isBorderLook, passes, type BorderLook } from '../../../rules/hard-places';
 import { clamp, far } from '../../../rules/numbers';
 import type { Thing } from '../../../rules/things';
 import type { Game } from '../../game';
@@ -8,6 +8,8 @@ import { custom } from '../ink';
 import { heightAt } from '../mountain/ground';
 import type { Lamp } from '../sky';
 
+/** Whoever is this much faster than anybody walks or dashes was moved there, in tiles a second. */
+const MOVED = 40;
 /** In milliseconds: how long the eye takes to light up, stays lit and fades. `again`: how far you have to go, in tiles, before it can light up once more. `pair`: how close to each other two stones stand that light up together. `every`: how often it looks for stones near you. */
 const GLOW = { up: 350, stays: 1300, down: 1100, again: NEAR_STONES + 10, pair: 9, every: 150, red: [0.85, 0.16, 0.1] } as const;
 const paint = () => custom(/* glsl */`in vec3 aEye; out vec3 vEye; void main() { vEye = aEye; gl_Position = projectionMatrix*viewMatrix*PLACE*vec4(position, 1.); gl_Position.z -= .0006*gl_Position.w; }`,
@@ -42,6 +44,8 @@ export class BorderGlow {
   private readonly shapes = new Map<BorderLook, THREE.BufferGeometry>(); private readonly spare: Lit['mesh'][] = [];
   /** By stone. One that has gone dark stays in `seen` until you have left it. */
   private readonly lit = new Map<number, Lit>(); private readonly seen = new Map<number, Thing>(); private looked = -Infinity;
+  /** Where you were when it last looked. */
+  private was: { x: number; z: number } | null = null;
   constructor(private readonly game: Game, private readonly shapeOf: (look: BorderLook) => THREE.BufferGeometry) {}
   forget() { this.seen.clear(); }
   sample() { return new THREE.Mesh(this.shape('watcher'), paint()); }
@@ -49,9 +53,13 @@ export class BorderGlow {
   private look(now: number) {
     const me = this.game.me?.shown;
     if (!me || now - this.looked < GLOW.every) return;
-    this.looked = now;
+    const { was } = this, s = (now - this.looked) / 1000, going = was ? { x: (me.x - was.x) / s, z: (me.z - was.z) / s } : { x: 0, z: 0 };
+    this.looked = now; this.was = { x: me.x, z: me.z };
     for (const [id, stone] of this.seen) if (far(stone, me) > GLOW.again) this.seen.delete(id);
-    const stones = [...this.game.land.things.values()].filter(t => t.kind === 'landmark' && isBorderLook(t.state.look) && far(t, me) < NEAR_STONES + GLOW.pair), close = stones.filter(t => !this.seen.has(t.id) && far(t, me) <= NEAR_STONES);
+    // Only on your way into the harder side.
+    const into = Math.hypot(going.x, going.z) > MOVED ? null : goesInto(this.game.land, me.x, me.z, going);
+    if (!into) return;
+    const stones = [...this.game.land.things.values()].filter(t => t.kind === 'landmark' && isBorderLook(t.state.look) && far(t, me) < NEAR_STONES + GLOW.pair), close = stones.filter(t => !this.seen.has(t.id) && far(t, me) <= NEAR_STONES && passes(t, into));
     // Both beside a path light up together.
     for (const stone of stones) if (!this.seen.has(stone.id) && !this.lit.has(stone.id) && close.some(c => far(c, stone) < GLOW.pair)) this.light(stone, now);
   }
