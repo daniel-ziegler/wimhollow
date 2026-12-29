@@ -12,3 +12,5 @@ for (const line of (process.env.TRY ?? '').split(',').filter(Boolean)) {
 export const lasting = !!process.env.LASTS;
 const steps = (process.env.LASTS ?? '').split(',').map(Number);
 if (steps.length === 4) LASTING.by = LASTING.by.map(([from, times], i) => [from, i ? steps[i - 1]! : times] as const);
+// SHARES=cub:0.5,imp:1 gives those kinds another part of it.
+for (const one of (process.env.SHARES ?? '').split(',').filter(Boolean)) { const [kind, part] = one.split(':') as [keyof typeof LASTING.share, string]; LASTING.share[kind] = Number(part); }
