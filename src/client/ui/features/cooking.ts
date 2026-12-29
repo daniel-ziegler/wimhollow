@@ -295,7 +295,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
       else if ('book' in now) { book = cookbook.book = now.book; draw(); cookbook.heard(); }
       else if ('has' in now) {
         cookbook.has = true; cookbook.heard();
-        if (now.read === 'first') moments.tell({ title: 'You found a recipe book', rows: BASICS.map(id => ({ picture: picture(id, false, true), name: ITEMS[id].name })), quiet: true });
+        if (now.read === 'first') for (const id of BASICS) moments.page(id);
         if (now.read) cookbook.show();
       }
       else if ('learned' in now) { cookbook.learned = now.learned; if (now.level) cookbook.rose = now.level; draw(); cookbook.heard(); }
@@ -308,9 +308,8 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
         else app.say(`Your cooking station is a ${STATION[step - 1]!.name} now!`);
       }
       else {
-        // Everyone hears of it, whoever found it.
         shown = now.page;
-        moments.tell({ title: `Recipe page found: ${ITEMS[now.page].name}`, rows: [{ picture: picture(now.page, false, true), name: '' }], quiet: true });
+        moments.page(now.page, now.by);
       }
     },
     frame(now) {
