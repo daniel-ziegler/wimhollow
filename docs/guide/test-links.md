@@ -28,7 +28,7 @@ Put it behind the address of the prototype, or of your branch's test copy:
 - `/?test=knives` is a link with a name. All of them are in `src/client/test-links.ts`.
 - `/?test&wear=moonsliver,silver_knives&foes=imp*5` describes everything itself. **It needs no code at all**, so begin with this.
 
-**`/?speedtest` is for anyone's computer, also a stranger's.** It needs no code, walks through the land everyone plays on by itself for about two minutes, ends with a fight, and then says whether the game runs well there, with a line to read out and a button to copy all numbers. `&world=wide` tests another land. It is `client/ui/speed-check.ts`; how to read a result is in `docs/speeds.md`.
+**`/?speedtest` is for anyone's computer, also a stranger's.** It needs no code, walks through the land everyone plays on by itself for about two minutes, ends with a fight alone and one with three friends, and then says whether the game runs well there, with a line to read out and a button to copy all numbers. `&world=wide` tests another land. `/?speedtest=friends` has only the two fights. It is `client/ui/speed-check.ts`; how to read a result is in `docs/speeds.md`.
 
 What can be asked for, also together. Names are the ids in the code, `*5` is how many:
 
