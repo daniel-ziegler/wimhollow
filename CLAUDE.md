@@ -172,7 +172,8 @@ Each feature has its own files, already connected. Change only your own feature'
 | Thistlehogs, which are friendly, can be petted, and dig something up for a treat (`TREATS`, `/?test=hog-treats`) | `hogs.ts` | `hogs.ts` | `hogs.ts` |
 | Mist at the edge of the world, and waking up outside it | `mist.ts` | `mist.ts` | `mist.ts` |
 | Puzzle attempts, written down for tuning | `../attempts.ts` | | `attempts.ts` |
-| The menu behind Escape: sound, music, zoom, and the size of the interface. Nothing else goes in it. Seven clicks on its title turn dev mode on | | | `client/ui/menu.ts` |
+| How hard fights are in one save: easy, normal, hard. Factors on harm and on how many live in a home, nothing else | `difficulty.ts` | | the row in `client/ui/menu.ts`, only in a world of one's own |
+| The menu behind Escape: sound, music, zoom, the size of the interface, and the difficulty in a world of one's own. Nothing else goes in it. Seven clicks on its title turn dev mode on | | | `client/ui/menu.ts` |
 | Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
 | How the game begins for someone new: Wim calls them, before they pick their look. `?wake` in the address shows it again | | `companion.ts` (`CALLING`) | `client/ui/waking.ts` |
 | Each person's look, picked on their first visit | `look.ts` | `client/view/dress.ts`, `hoods.ts` | `client/ui/colors.ts` |

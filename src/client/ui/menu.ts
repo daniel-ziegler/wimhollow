@@ -1,8 +1,9 @@
 // The small menu that Escape opens once nothing else is left to close: sound and music, how close the world is, how large the interface is, and how finely the picture is drawn. Phones have a small round button for it below the map.
-// It holds nothing else on purpose. The world goes on behind it, and you can still walk.
+// In a world of one's own also how hard fights are. It holds nothing else on purpose. The world goes on behind it, and you can still walk.
 import { DEV, side } from './features/screen';
 import { hiddenSwitch } from './dev-mode';
 import { kept } from './pane';
+import type { Difficulty } from '../../rules/features/difficulty';
 import type { Pick } from '../quality';
 import { music } from '../music';
 import './menu.css';
@@ -33,13 +34,14 @@ const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6l10-
 export class Menu {
   readonly ways: Ways = { sound: null, zoom: null, quality: null };
   private readonly box = document.createElement('div');
+  private readonly card = document.createElement('section');
   private readonly way = document.createElement('button');
   private readonly note = document.createElement('button');
   private readonly draws: (() => void)[] = [];
 
   /** Puts it on the screen. turned: dev mode was switched by pressing the title seven times. */
   begin(turned: (on: boolean) => void) {
-    const { box, way } = this, card = document.createElement('section'), title = document.createElement('h2'), shut = document.createElement('button');
+    const { box, way, card } = this, title = document.createElement('h2'), shut = document.createElement('button');
     addEventListener('resize', () => { setSize(); this.draw(); }, true); setSize();
     box.id = 'menu'; box.hidden = true;
     card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Menu');
@@ -70,6 +72,12 @@ export class Menu {
     document.getElementById('hud')!.append(box);
     const map = document.getElementById('map');
     if (map) map.after(ways); else side().prepend(ways);
+  }
+
+  /** The row for how hard fights are, once there is a world of one's own. */
+  addCombat(world: { difficulty: Difficulty }) {
+    this.row(this.card, 'Combat', ([['Easy', 'easy'], ['Normal', 'normal'], ['Hard', 'hard']] as const).map(([text, id]) => [text, () => { world.difficulty = id; }, () => world.difficulty === id]));
+    this.draw();
   }
 
   get open() { return !this.box.hidden; }
