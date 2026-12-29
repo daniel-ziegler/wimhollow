@@ -28,6 +28,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   'first-patch': 'first&wear=thorn_sword,leather_boots&bag=ladybird&say=Open the Patchwork (P) and put your first patch on.',
   // The order in which patches come, to change, play and approve. With &step=4 it plays from that step.
   patches: '',
+  // Rounds through places full of one kind of enemy, with a count of how many fall in a minute.
+  hunting: 'world=divided&show=hunt&quiet',
   canoe: 'world=wide&show=canoe&quiet',
   trader: 'world=wide&show=trader&quiet',
   market: 'world=wide&show=market&quiet',

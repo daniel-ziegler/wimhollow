@@ -57,7 +57,8 @@ const KNOBS: readonly Slider[] = [
   imp(IMPS, 'far', 'far', 'How far it slashes, in tiles', 0.8, 4, 0.05), imp(IMPS, 'arc', 'arc', 'How far around it slashes, to each side', 0.3, 3.1, 0.05), imp(IMPS, 'rest', 'rest', 'Out of breath after both, in seconds', 0.2, 3, 0.05, S),
   stack(STACK, 'wind', 'wind', 'First slam: warning, in seconds', 0.2, 1.5, 0.02, S), stack(STACK, 'bounce', 'bounce', 'Second slam: warning, in seconds', 0.2, 1.5, 0.02, S), stack(STACK, 'turns', 'turns', 'Still turns at the start of a slam for, in seconds', 0, 0.6, 0.05, S), stack(STACK, 'size', 'size', 'How long and wide a slam is (1: as today)', 0.6, 1.8, 0.05), stack(STACK, 'damage', 'damage', 'Damage of a slam (1: as today)', 0, 2, 0.05), stack(STACK, 'late', 'late', 'How often the second slam comes late (1: always)', 0, 1, 0.1), stack(STACK, 'waits', 'waits', 'How late, in seconds', 0.5, 2, 0.05, S),
   ...(['veteran', 'elite', 'champion'] as const).flatMap(tier => { const name = `${tier[0]!.toUpperCase()}${tier.slice(1)}`; return [stack(STACK.second.quicker, tier, `quicker-${tier}`, `${name}: how much quicker the second slam is`, 1, 3, 0.1), stack(STACK.second.larger, tier, `larger-${tier}`, `${name}: how much larger the second slam is`, 1, 1.6, 0.05), stack(STACK.second.late, tier, `late-${tier}`, `${name}: how often it comes late, next to the lowest tier`, 0, 1, 0.1)]; }),
-  stack(STACK, 'tired', 'tired', 'Lies there after two slams, in seconds', 0.3, 4, 0.1, S),
+  ...(['elite', 'champion'] as const).map(tier => stack(STACK.third.quicker as Record<typeof tier, number>, tier, `third-${tier}`, `${tier === 'elite' ? 'Elite' : 'Champion'}: how much quicker the third slam is`, 1, 4, 0.1)), stack(STACK.third, 'rests', 'rests', 'Lies there before the third slam, in seconds', 0.2, 0.6, 0.01, S),
+  stack(STACK, 'tired', 'tired', 'Lies there after the last slam, in seconds', 0.3, 4, 0.1, S),
   top(TOPS, 'hp', 'hp', 'Health (the Hollow makes it more)', 5, 80, 1), top(TOPS, 'damage', 'damage', 'Damage (the Hollow makes it more)', 0, 50, 1), top(TOPS, 'batted', 'batted', 'What it does to enemies when batted', 0, 80, 1),
   stilts(STILTS, 'hp', 'hp', 'Health (the Hollow makes it more)', 10, 120, 1), stilts(STILTS, 'again', 'again', 'From one cloud to the next, in seconds', 2, 15, 0.5, S), stilts(STILTS, 'petal', 'petal', 'Damage of a petal in all', 0, 60, 1), stilts(STILTS, 'hits', 'hits', 'Hits in a row that fell it', 1, 10, 1), stilts(STILTS, 'lies', 'lies', 'Lies there, in seconds', 0.5, 6, 0.1, S), stilts(STILTS, 'safe', 'safe', 'No hit stops it after that for, in seconds', 0, 10, 0.5, S),
   snare(SNARE, 'hp', 'hp', 'Health', 5, 100, 1), snare(SNARE, 'speed', 'speed', 'How fast it runs away', 1, 5, 0.1), snare(SNARE, 'near', 'near', 'Runs when you are this close, in tiles', 1, 6, 0.1), snare(SNARE, 'far', 'far', 'How far it throws, in tiles', 4, 11, 0.5),
@@ -78,10 +79,10 @@ export const REMADE_KINDS: readonly ImpKind[] = ['cub', 'thistlurk', 'fleecer', 
 export const remadeMoved = () => KNOBS.filter(isMoved);
 export const remadeWords = () => (REMADE.on ? inWords('', KNOBS) : ['The old versions of the enemies are on']);
 /** "on,drawn,cub.creep.5", for the address. drawn: warnings are drawn as what lands there, and not plain red. */
-export const remadeText = () => [REMADE.on ? 'on' : 'off', ...(LAND.on ? ['drawn'] : []), ...remadeMoved().map(k => `${k.key}.${Number(k.get().toFixed(3))}`)].join(',');
+export const remadeText = () => [REMADE.on ? 'on' : 'off', ...(LAND.on ? ['drawn'] : LAND.some ? [] : ['plainest']), ...remadeMoved().map(k => `${k.key}.${Number(k.get().toFixed(3))}`)].join(',');
 export function readRemade(text: string | null, on: boolean) {
   const [first, ...moves] = (text ?? '').split(',');
-  LAND.on = moves.includes('drawn');
+  LAND.on = moves.includes('drawn'); LAND.some = !moves.includes('plainest');
   for (const one of moves) {
     const [kind, key, ...rest] = one.split('.'), value = Number(rest.join('.')), k = KNOBS.find(s => s.key === `${kind}.${key}`);
     if (k && rest.length && Number.isFinite(value)) k.set(Math.min(k.max, Math.max(k.min, value)));
