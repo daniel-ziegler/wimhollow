@@ -6,6 +6,8 @@ import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import type { FeatureView, Scene } from './scene';
+import { tuned } from '../../tune';
+import { gale, galeLasts, type GaleOf } from '../wind/gale';
 import { airOf } from '../wind/wind';
 
 type Made = NonNullable<BuckleNews['element']>;
@@ -17,12 +19,20 @@ const BANGS = { many: 4.2, over: 230, size: 0.45, wide: 0.55 };
 const OPEN = Math.PI * 0.99;
 /** Around and outward in turn, so that no two bangs in a row are close together. */
 const TURN = 2.39996;
+/** Wind on boots is no thin ring but a whirl of air (view/wind/gale.ts). carries: how many leaves go along, and dust: how much of the ground. */
+const GALE = tuned('leather_boots', 'Wind where a dash ends', { runs: 280, fades: 300, strokes: 5, turns: 3, wide: 0.23, strong: 0.95, carries: 1.1, dust: 9 }, {
+  runs: ['How long it runs outward, ms', 100, 900], fades: ['How long it takes to go, ms', 50, 900], strokes: ['How many broad strokes', 1, 12], turns: ['How far they bend around', 0, 6], wide: ['How broad they are', 0.05, 0.8], strong: ['Strength', 0, 1], carries: ['Leaves', 0, 3], dust: ['Dust', 0, 30],
+});
+/** The dust that it lifts. */
+const DUST = [0xe9dcc0, 0xd8c49c];
+/** Its light and its shade. */
+const AIR = [new THREE.Color(0xf6fffc), new THREE.Color(0x9fdcd2)] as const;
 interface Bang { at: number; x: number; z: number; element: Made }
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), elements = elementsOf(game), air = airOf(game);
   /** What came since the last picture. The server sends one for each element of a burst. */
-  let fresh: BuckleNews[] = [], bangs: Bang[] = [];
+  let fresh: BuckleNews[] = [], bangs: Bang[] = [], gales: GaleOf[] = [];
   /** The living part of an element, or false if it is all air. */
   const alive = (element: Made, x: number, z: number, size: number, r: number) => {
     if (element !== 'fire' && element !== 'lightning') return false;
@@ -31,7 +41,12 @@ function live(game: Game): Scene {
   };
   const begin = (all: readonly BuckleNews[], now: number) => {
     const { x, z, reach, heals, pops } = all[0]!, own = all.flatMap(m => m.element ?? []), made: readonly Made[] = own.length ? own : [pops ? 'fire' : heals ? 'life' : 'wind'];
-    if (all[0]!.rings) { air.slashes?.ring(made, x, z, reach, now); return; }
+    if (all[0]!.rings) {
+      const others = made.filter(e => e !== 'wind'); if (others.length) air.slashes?.ring(others, x, z, reach, now); if (others.length === made.length) return;
+      gales.push({ x, z, far: reach, at: now, seed: Math.random(), tint: AIR });
+      air.burst({ element: 'wind', x, z, from: 0.4, far: reach, at: now, ends: now + GALE.runs, air: 0, things: GALE.carries, high: 0.45, half: OPEN });
+      air.bits?.throw('dust', Math.round(GALE.dust), x, z, 0, Math.PI, 1.6 * reach, DUST); return;
+    }
     made.forEach((element, i) => {
       const lives = alive(element, x, z, pops ? BURST.size * 0.7 : BURST.size, reach);
       // The first brings the air, and the others only what they carry in it.
@@ -43,7 +58,7 @@ function live(game: Game): Scene {
   };
   return {
     group,
-    welcome() { fresh = []; bangs = []; },
+    welcome() { fresh = []; bangs = []; gales = []; },
     news(news) {
       const m = news as unknown as BuckleNews;
       fresh.push(m);
@@ -51,6 +66,7 @@ function live(game: Game): Scene {
     },
     frame(now) {
       while (fresh.length) { const [first] = fresh as [BuckleNews], same = (m: BuckleNews) => m.by === first.by && m.x === first.x && m.z === first.z && m.pops === first.pops; begin(fresh.filter(same), now); fresh = fresh.filter(m => !same(m)); }
+      gales = gales.filter(g => now - g.at < galeLasts(GALE)); for (const g of gales) gale(air, g, GALE, now);
       if (!bangs.length) return;
       for (const { x, z, element } of bangs.filter(b => b.at <= now)) if (!alive(element, x, z, BANGS.size, BANGS.wide)) air.burst({ element, x, z, from: 0.1, far: BANGS.wide, at: now, ends: now + 150, air: 0.8, things: 0.8, half: OPEN });
       bangs = bangs.filter(b => b.at > now);
