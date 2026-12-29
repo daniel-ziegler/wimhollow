@@ -1,6 +1,7 @@
 // XP, levels and shrines, in worlds with gear. Everything people do gives a little XP. With enough of it, a shrine that they haven't used yet takes them up a level.
 // XP is only ever added up: a level is a shrine that someone has used, so what they have on top of it is never lost.
 import type { Adventure } from '../adventure';
+import { puzzleXp, WATCHED } from '../puzzle-xp';
 import { isItemId, type RecipeId } from '../items';
 import type { Thing } from '../things';
 import type { Player } from '../world';
@@ -20,8 +21,8 @@ export const XP = {
   /** For whatever grows back, and for the rare ones. */
   gather: 1, rare: 10, harvest: 3,
   enemy: 5, bellstilt: 10, boss: 100,
-  /** For everyone who had a hand in a puzzle, and for everyone else who plays. */
-  solved: 50, watched: 25,
+  /** For everyone who had a hand in one of the easiest puzzles. Harder ones give more (puzzle-xp.ts), and everyone else who plays gets half. */
+  solved: 50,
   /** The first of each piece that someone makes. */
   first: 10,
   /** The first of each dish that someone cooks. There are many more of those, and they come easier. */
@@ -127,7 +128,7 @@ export function madeMove(adventure: Adventure, player: Player, puzzle: Thing): v
 /** Solved by someone who went by themselves, who got their XP then. So nobody gets any for it now. */
 export function solvedBefore(adventure: Adventure, puzzle: Thing): void { allOf(adventure).puzzles.delete(puzzle.id); }
 /** What solving a puzzle gives someone who goes by themselves. */
-export const solvedAlone = (adventure: Adventure, player: Player) => gainXp(adventure, player, XP.solved, 'puzzle');
+export const solvedAlone = (adventure: Adventure, player: Player, puzzle: Thing) => gainXp(adventure, player, puzzleXp(puzzle, XP.solved), 'puzzle');
 
 const nameOf = (shrine: Thing) => String(shrine.state.name);
 /** Works for every thing that has `solved` in its state, so new puzzles need nothing. */
@@ -142,7 +143,7 @@ function watchPuzzles(adventure: Adventure) {
     puzzles.delete(thing.id);
     for (const player of adventure.players.values()) {
       const helped = movers.size ? movers.has(adventure.key(player)) : Math.hypot(player.x - thing.x, player.z - thing.z) < AT_PUZZLE;
-      gainXp(adventure, player, helped ? XP.solved : XP.watched, 'puzzle');
+      gainXp(adventure, player, puzzleXp(thing, XP.solved) * (helped ? 1 : WATCHED), 'puzzle');
     }
   }
 }

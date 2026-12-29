@@ -7,7 +7,6 @@ import { buildOf, type Build } from '../../src/rules/features/build';
 import { healthOf, isDown } from '../../src/rules/features/combat';
 import { liftPockets, lay } from '../../src/rules/features/patchwork';
 import { isRaised } from '../../src/rules/features/shield';
-import { FIRST } from '../../src/rules/features/bosses/alike';
 import { Bellwether } from '../../src/rules/features/bosses/bellwether';
 import { isIn } from '../../src/rules/features/bosses/marks';
 import { Seamantis } from '../../src/rules/features/bosses/seamantis';
@@ -21,8 +20,8 @@ import { World, type Player } from '../../src/rules/world';
 
 // "NEW=off npm run balance" fights the older version of a boss, where there are two.
 useRemade(process.env.NEW !== 'off');
-// "FIRST=on" gives the Wartlock and the Bellwether the health of a gentle first meeting.
-FIRST.on = process.env.FIRST === 'on';
+// "FIRST=on" gives the Seamantis the weaker blows of a first meeting.
+const FIRST = process.env.FIRST === 'on';
 
 export type BossName = 'seamantis' | 'wartlock' | 'bellwether';
 export type Pieces = readonly (readonly (string | number)[])[];
@@ -74,6 +73,7 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
   const builds = bots.map(b => buildOf(adventure, b.p));
   for (const b of bots) b.health = healthOf(adventure, b.p).health;
   const other = which === 'wartlock' ? null : new (which === 'seamantis' ? Seamantis : Bellwether)(adventure, { x: spawn.x, z: spawn.z });
+  if (other && which === 'seamantis' && FIRST) Object.defineProperty(other, 'gentle', { get: () => true, set: () => {} });
   if (health) { if (other) Object.defineProperty(other, 'alone', { value: health }); else Object.assign(TOAD.gear, { health }); }
   if (other) { for (const { p } of bots) adventure.give(p, { golden_thimble: 1, sky_bell: 1 }); other.arrive(); } else wakeToad(adventure, spawn, true);
   let act = '', attack = 0;
