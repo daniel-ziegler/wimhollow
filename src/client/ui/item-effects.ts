@@ -180,7 +180,7 @@ const WILD_IN: Record<WildKind, 'forest' | 'hollow' | 'mountain'> = {
 };
 /** What lies on the ground, as in LYING in rules/features/gathering.ts, and what only comes once. */
 const LIES: { readonly [I in ItemId]?: Source } = {
-  gem_seed: { from: 'forest' }, branch: { from: 'forest' }, stone: { from: 'water' }, glowcap: { from: 'hollow' }, golden_acorn: { from: 'forest', rarity: 'rare' }, rose_truffle: { from: 'hollow', rarity: 'rare' }, reed: { from: 'water' }, moon_moss: { from: 'hollow' }, edelweiss: { from: 'mountain' }, ice_shard: { from: 'mountain' },
+  gem_seed: { from: 'forest' }, branch: { from: 'forest' }, stone: { from: 'water' }, glowcap: { from: 'hollow' }, golden_acorn: { from: 'forest', rarity: 'rare' }, reed: { from: 'water' }, moon_moss: { from: 'hollow' }, edelweiss: { from: 'mountain' }, cloud_wool: { from: 'mountain' },
   starlit_fruit: { from: 'planters', rarity: 'rare' }, heirloom_seed: { from: 'planters', rarity: 'epic' }, homeward_button: { from: 'trader' }, deeper_backpack: { from: 'trader' }, moon_piece: { from: 'trader' },
 };
 type Boss = GiantId;
@@ -203,6 +203,10 @@ export function sourcesOf(item: ItemId): Source[] {
     if (ORES[ore].gives[item]) all.push({ from: rock(ore) });
     for (const rarity of ['rare', 'epic'] as const) if ((OUT_OF_ROCKS[ore][rarity] as ItemId) === item) all.push({ from: rock(ore), rarity });
   }
+  if (item === 'pale_silk') all.push({ from: 'foes' }, { from: 'veterans' });
+  if (item === 'blue_silk') all.push({ from: 'bench' }, { from: 'elites' });
+  if (item === 'violet_silk') all.push({ from: 'bench' }, { from: 'bosses' });
+  if (item === 'golden_silk') all.push({ from: 'bench' });
   for (const id of CROP_IDS) if (cropInfo(id).fruit === item) all.push(...WILD_KINDS.filter(kind => WILD_CROPS[kind] === id).map((kind): Source => ({ from: WILD_IN[kind] })), { from: 'planters' });
   for (const kind of IMP_KIND_IDS) { const from = { name: kindNow(kind).many }; if (DROPS[kind] === item || INGREDIENTS_OF[kind] === item || (item === 'thistle_tuft' && kind === 'imp')) all.push({ from }); if (RARE_DROPS[kind] === item) all.push({ from, rarity: 'rare' }); }
   for (const boss of Object.keys(TROPHIES) as Boss[]) if (TROPHIES[boss] === item || FIRST[item] === boss) all.push({ from: { name: bossName(boss) } });
@@ -226,7 +230,7 @@ const axe = (id: AxeId): Effect[] => [
 const reaps = (id: SickleId): Effect[] => [{ when: 'harvest', does: stat('stays', SICKLES[id].stays) }, { when: 'harvest', does: stat('seed', SICKLES[id].seed) }, { when: 'harvest', does: stat('crops', SICKLES[id].more, true) }];
 const use = (id: Extract<Does, { k: 'use' }>['use'], more: Partial<Extract<Does, { k: 'use' }>> = {}): Effect => ({ does: { k: 'use', use: id, ...more } });
 /** What a crow gives hints for, see rules/features/crow.ts. */
-const HINTED: readonly ItemId[] = ['golden_acorn', 'rose_truffle'];
+const HINTED: readonly ItemId[] = ['golden_acorn'];
 const night = TRINKETS.moonlight.night - 1, { slower, more } = TRINKETS.tortoise;
 const HANGS: Readonly<Record<TrinketId, readonly Effect[]>> = {
   sun_catcher: [{ does: stat('growth', TRINKETS.sun_catcher.faster) }], moonlight: [{ when: 'night', does: stat('growth', night) }],

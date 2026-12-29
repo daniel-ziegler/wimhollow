@@ -92,7 +92,7 @@ export const food: StartScreen = app => {
       draw();
       if (saved) tell(saved.food, 'Still standing', [`Your ${ITEMS[saved.food].name.toLowerCase()} kept you on your feet.`]);
       const { season } = heard;
-      if (heard.now) tell(heard.now, ITEMS[heard.now].name, [...linesOfFood(heard.now), ...(isSpice(season) ? [heard.left ? 'Rich: you still have it. It wasn’t used up!' : spiceText(season)] : []), ...(gone.length ? [`Takes the place of: ${gone.map(id => ITEMS[id].name).join(', ')}`] : [])]);
+      if (heard.now) tell(heard.now, ITEMS[heard.now].name, [...linesOfFood(heard.now), ...(isSpice(season) ? [spiceText(season)] : []), ...(gone.length ? [`Takes the place of: ${gone.map(id => ITEMS[id].name).join(', ')}`] : [])]);
     },
     /** What E would do with food in hand, until eating it again would bring nothing. */
     offer(): Offer | null {

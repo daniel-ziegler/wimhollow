@@ -9,13 +9,15 @@ import { densOf, HERO } from '../../src/rules/features/combat';
 import { DENS, type Den } from '../../src/rules/features/dens';
 import { IMP_KIND_IDS, type ImpKind } from '../../src/rules/features/kinds';
 import { tierOf } from '../../src/rules/features/kinds/ranks';
+import { isBig } from '../../src/rules/features/hunts';
+import { RARE_ODDS } from '../../src/rules/features/rarer';
 import { LANDS, WORLDS } from '../../src/rules/lands';
 import { World } from '../../src/rules/world';
 import { fight, GEAR, mean, quiet, random } from './camp-fight';
 
 const [, , only = ''] = process.argv, SEEDS = Number(process.env.SEEDS ?? 1), PEOPLE = [1, 4] as const;
 /** People win a rare drop from one of each tier this often, from 0 to 1. The tiers that aren't here have none. */
-const RARE: Readonly<Record<string, number>> = { veteran: 0.01, elite: 0.02, master: 0.05, champion: 0.1 };
+const RARE: Readonly<Record<string, number | undefined>> = RARE_ODDS;
 /** Ways are longer than a straight line, and after a fight people look around for a moment, in seconds. */
 const AROUND = 1.25, PAUSE = 1.5, SPARE = 0.15, MINUTES = 40, FROM = 10, REACH = 160;
 const { pieces } = GEAR['level 7']!, land = LANDS[WORLDS.divided]();
@@ -59,7 +61,7 @@ for (let seed = 1; seed <= SEEDS; seed++) {
     }
     // High tiers are too rare for one hunt to say how often they come, so this asks the homes many times.
     let seen = 0, wins = 0;
-    for (const den of used) for (let i = 0; i < 150; i++) for (const f of fill(den)) if (f.kind === kind) { seen++; wins += RARE[tierOf(f.rank)] ?? 0; }
+    for (const den of used) for (let i = 0; i < 150; i++) for (const f of fill(den)) if (f.kind === kind) { seen++; wins += (RARE[tierOf(f.rank)] ?? 0) * (isBig(den.hunt) ? den.hunt.rare : 1); }
     const minutes = MINUTES - FROM, rare = kills * wins / Math.max(1, seen);
     return { perMinute: kills / minutes, rare: rare / minutes, hurt: hurt / minutes, round: mean(rounds), at: start, homes: used.size };
   };

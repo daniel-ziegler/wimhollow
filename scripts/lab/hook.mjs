@@ -14,6 +14,9 @@ if (process.argv[2] === 'pre-push') {
   if (!goes) process.exit(0);
   const git = (...args) => spawnSync('git', args, { encoding: 'utf8' }).stdout.trim();
   if (goes[1] !== git('rev-parse', 'HEAD') || git('status', '--porcelain', '--untracked-files=no')) { console.log('To push to the lab, check out exactly what you push, with nothing uncommitted. It is tried in a browser first.'); process.exit(1); }
+  // The prototype's address answers for these names itself (src/server/lab.ts), so the test pages would get its older file.
+  const older = git('diff', '--name-only', '--diff-filter=AM', 'origin/prototype...HEAD', '--', 'public', ':!public/_headers', ':!public/*.txt');
+  if (older) console.log(`WRONG IN THE LAB: the test pages don't get these files from the lab. Move them to src/client and import them there: ${older.replaceAll('\n', ', ')}`);
   console.log('This goes online in the lab, so it is tried in a browser first. That takes about a minute.');
   if (!run('build') || !run('lab:opens', '--', '--quick')) { console.log('Not pushed: the lab would not put people in what it asks them to try. See docs/guide/test-links.md.'); process.exit(1); }
 } else if (!process.env.CI && !process.env.WORKERS_CI) try {
