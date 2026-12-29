@@ -57,6 +57,11 @@
 #tracks li i { width: calc(17 * var(--p)); height: calc(17 * var(--p)); }
 #tracks li i svg { display: block; }
 #tracks li.enough :is(b, i) { color: #dcec8c; }
+/* Where to find it: a tiny card at the side, while someone points at it or after a tap. */
+#tracks li:has(.hint) { position: relative; pointer-events: auto; }
+#tracks .hint { position: absolute; z-index: 2; right: calc(100% + 22 * var(--p)); top: 50%; translate: 0 -50%; width: max-content; max-width: 15rem; padding: .28em .7em; border-radius: .6em; background: var(--paper); color: var(--ink); font: 700 max(15 * var(--p), .78rem)/1.25 Nunito, sans-serif; text-shadow: none; box-shadow: 0 2px 8px rgb(20 28 44 / .35); pointer-events: none; visibility: hidden; opacity: 0; transition: opacity .12s; }
+#tracks .hint em { display: none; font-style: normal; }
+:where(:root:not(.by-touch)) #tracks li:hover > .hint, #tracks li.told > .hint { visibility: visible; opacity: 1; }
 
 /* ---- the open bag ---- */
 /* Wide windows. The strap of nine needs 1400, and the five kinds of items need 1080 in height. */
@@ -231,6 +236,9 @@ body.at-garden :is(#hotbar, #worn, #satchel, #tracks) { opacity: 0; pointer-even
   #tracks li { height: 1.4rem; gap: .25rem; }
   #tracks li > span:not(.no-picture), #tracks li i { display: none; }
   #tracks li b { font-size: .82rem; }
+  /* No name stands beside it here, so the card says it. */
+  #tracks .hint { right: 0; top: calc(100% + .2rem); translate: none; font-size: .74rem; }
+  #tracks .hint em { display: block; }
   #tracks li :is(img, .no-picture) { width: 1.2rem; height: 1.2rem; }
 }
 

@@ -1,7 +1,7 @@
 // The goals as they stand for you, and the big places in the world that each one is about.
 // The list at the top right shows them (ui/features/goals.ts), and the places sparkle (view/features/goals.ts).
 import { caveIn, isGiven, isUp, risesOn, signOf } from '../rules/cave';
-import { towardsRiver } from '../rules/features/canoe';
+import { canoeSpot, towardsRiver, type Berth } from '../rules/features/canoe';
 import { DROPS } from '../rules/features/drops';
 import { byWater, isThirsty } from '../rules/features/farming';
 import type { FarmStep } from '../rules/features/farm-steps';
@@ -37,7 +37,7 @@ import { canSew, hasSewn } from './sewing';
 import { spiritOf } from './spirit';
 
 /** Somewhere that sparkles: its middle, how far the sparkles reach across and down the screen and up, in tiles, and how many show at once. */
-export interface Place { x: number; z: number; wide: number; deep: number; tall: number; count: number; /** How far they stay in front of its middle, so that nothing round hides them. */ front?: number }
+export interface Place { x: number; z: number; wide: number; deep: number; tall: number; count: number; /** How far they stay in front of its middle, so that nothing round hides them. */ front?: number; /** What the small map shows there in place of the blue dot, and what it says. */ sign?: { readonly icon: 'canoe'; readonly name: string } }
 export interface Goal {
   text: string; done: boolean; count?: string; /** What it asks people to craft. Those names in its text open the recipe book there, and the book marks them (`toCraft`). */ crafts?: readonly RecipeId[]; /** On the first trail, where a goal moves up the list once it is done. */ step?: GuideStep; /** Tells it apart from the others where its words change or it comes and goes. */ id?: string;
   /** The big things to go to for it now. Never small ones, such as a single item to pick up. */
@@ -154,8 +154,20 @@ function oldPuzzle(game: Game): Goal[] {
 }
 /** The canoe that this cave gave you, until you have ridden down the river in one. */
 function riverGoal(game: Game, told: GoalsNews): Goal[] {
-  const cave = FENCINGS.find(f => f.garden.cave?.gives?.canoe)?.garden, at = cave && towardsRiver(game.land, cave);
-  return told.river && at ? [{ text: 'Take the canoe to the river', done: false, id: 'river', reached: () => !TOLD.get(game)?.river, about: 'now.river', places: () => [{ ...at, wide: 2.2, ...STARS }] }] : [];
+  const at = told.river && landing(game);
+  return at ? [{ text: 'Take the canoe to the river', done: false, id: 'river', reached: () => !TOLD.get(game)?.river, about: 'now.river', places: () => {
+    // Once it lies on the water somewhere, that is where to go.
+    const mine = game.bag.canoe ? null : canoeNear(game), { x, z } = mine ?? at.boat;
+    return [{ x, z, wide: 3.6, ...STARS, deep: 1.8, count: 7, sign: { icon: 'canoe', name: mine ? 'Your canoe' : 'Put your canoe on the river here' } }];
+  } }] : [];
+}
+/** Where people are sent with the canoe from the old cave. */
+function landing(game: Game) { const cave = FENCINGS.find(f => f.garden.cave?.gives?.canoe)?.garden; return cave ? towardsRiver(game.land, cave) : null; }
+const canoeNear = (game: Game) => { const far = (t: Thing) => Math.hypot(t.x - game.position.x, t.z - game.position.z); return [...game.land.things.values()].filter(t => t.kind === 'canoe' && t.state.afloat && !t.state.ridden).sort((a, b) => far(a) - far(b))[0]; };
+/** Where to draw a canoe of light on the river, while a goal sends you there with yours and nothing lies there yet. */
+export function canoeMark(game: Game): Berth | null {
+  const boat = TOLD.get(game)?.river && game.bag.canoe ? landing(game)?.boat : null;
+  return boat ? canoeSpot(game.land, boat.x, boat.z) && boat : null;
 }
 /** And then the bosses in their order, with the puzzle that gives what wakes each: the Wartlock in the Mushroom Hollow, and the Bellwether on the mountain. Last, whatever puzzles are left. */
 function nextLight(game: Game, told: GoalsNews): Goal[] {
@@ -277,7 +289,7 @@ export function toCraft(game: Game): ReadonlySet<RecipeId> {
   return new Set(told ? goalsOf(game, told).filter(goal => !goal.done).flatMap(goal => goal.crafts ?? []) : []);
 }
 /** On the longer first trail and after it: where to go now, for the map, or null while that is wherever you like. */
-export function whereNext(game: Game): { x: number; z: number } | null {
+export function whereNext(game: Game): Place | null {
   const told = TOLD.get(game);
   if (!game.intro || !told) return null;
   const far = (p: Place) => Math.hypot(p.x - game.position.x, p.z - game.position.z);

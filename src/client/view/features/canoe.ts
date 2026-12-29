@@ -3,9 +3,12 @@ import * as THREE from 'three';
 import type { RideNews } from '../../../rules/features/canoe';
 import { laneOf, lasts, ridingAt, type Ride } from '../../../rules/ride';
 import type { Game } from '../../game';
+import { canoeMark } from '../../goals';
+import { placing } from '../../placing';
 import { canoe as hull, SEAT } from '../canoe';
 import { Batch } from '../ink';
 import type { FeatureView, Scene } from './scene';
+import { BLUE, PALE } from './wim';
 
 const { sin, max, min, PI } = Math;
 
@@ -29,9 +32,23 @@ function wake() {
   return { mesh, uFast, uTime };
 }
 
+/** The canoe of light where a goal sends you with yours: how far away it still shows, in tiles, how clear it is and how much that comes and goes, and how close your own preview of it may be before it makes room. */
+const MARK = { seen: 40, clear: 0.78, breathes: 0.14, room: 2.6 } as const;
+/** In Wim's blue, like everything that shows where to go. */
+function mark() {
+  const shape = hull(), group = new THREE.Group(), colors = shape.getAttribute('color'), deep = new THREE.Color(BLUE), pale = new THREE.Color(PALE), at = new THREE.Color();
+  // Its wood becomes light: deeper blue where it is dark, and pale where it is bright.
+  for (let i = 0; i < colors.count; i++) { at.fromBufferAttribute(colors, i); at.lerpColors(deep, pale, min(1, (at.r + at.g + at.b) / 1.6)); colors.setXYZ(i, at.r, at.g, at.b); }
+  const paint = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthFunc: THREE.LessEqualDepth });
+  // First only how near it is, so that you don't see its own back through its front.
+  const near = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ colorWrite: false })), light = new THREE.Mesh(shape, paint);
+  near.renderOrder = 3; light.renderOrder = 3.1; group.add(near, light); group.visible = false;
+  return { group, paint };
+}
+
 function live(game: Game): Scene {
-  const group = new THREE.Group(), boats = new Batch(hull()), wakes = [wake()];
-  group.add(boats.group, wakes[0]!.mesh); wakes[0]!.mesh.visible = false;
+  const group = new THREE.Group(), boats = new Batch(hull()), wakes = [wake()], sign = mark();
+  group.add(sign.group, boats.group, wakes[0]!.mesh); wakes[0]!.mesh.visible = false;
   let rides: { who: number; ride: Ride; began: number }[] = [];
   return {
     group, grounded: true, early: true,
@@ -43,6 +60,9 @@ function live(game: Game): Scene {
       for (const { who } of before) if (!rides.some(r => r.who === who)) { const person = game.people.get(who); if (person) person.pose = null; }
     },
     frame(now) {
+      const to = canoeMark(game), { ghost } = placing, { x, z } = game.position;
+      sign.group.visible = to !== null && Math.hypot(to.x - x, to.z - z) < MARK.seen && !(ghost?.item === 'canoe' && ghost.allowed && Math.hypot(ghost.x - to.x, ghost.z - to.z) < MARK.room);
+      if (to && sign.group.visible) { sign.group.position.set(to.x, 0.02 + 0.02 * sin(now / 900), to.z); sign.group.rotation.y = to.way; sign.paint.opacity = MARK.clear + MARK.breathes * sin(now / 700); }
       const river = game.land.map.wild?.river, lane = river && laneOf(river), places: THREE.Matrix4[] = [];
       let used = 0;
       if (lane) for (const { who, ride, began } of rides) {
