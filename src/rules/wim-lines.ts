@@ -44,7 +44,7 @@ export const WIM_LINES = {
   'go.seed': go('An empty planter', 'Seed goes in. Plop!', 'Plant, plant.'),
   'go.grow': go('A planter where something grows that you need', 'Grow, grow, grow.', 'Is it done? How about now?'),
   'go.ripe': go('A planter where something is ripe that you need', 'Yum. Pick it, pick it.'),
-  'go.wall': go('Where your first walls could stand', 'Wall, wall, wall!', 'Build a bit. Just a bit.'),
+  'go.build': go('Beside you, once, right after you make your wand', 'Build! Make!'),
   'go.imps': go('The first imps', 'Jumpy, jumpy! Bop, bop.', 'Swish, swish. Poke!'),
   'go.mantis': go('The Seamantis', 'Shh. Big, big, big.', 'Tickle the silk.'),
   'go.wait': go('The Seamantis, while your friends aren’t as far as you yet', 'Not yet, not yet. Your friends have to catch up first!', 'We wait for the others. Tap, tap, tap.'),
