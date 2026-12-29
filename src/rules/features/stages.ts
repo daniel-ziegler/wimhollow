@@ -121,7 +121,9 @@ export const STAGES: readonly Stage[] = [
     sewn: { pockets: [[3, 3], [4, 3], [1, 2], [1, 3]], patches: [['fireball_patch', 3, 2, 0], ['ladybird', 3, 3, 0], ['fire_patch', 1, 2, 0], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]] },
     bag: { birch_wood: 10, branch: 18, stone: 14, reed: 10, thistle_tuft: 8, glow_gem: 9, amber: 5, glowcap: 8, beeswax: 3, bark_curl: 2, starberry: 5 },
   },
-  { id: 'trader', name: 'The trader', about: 'Ondalo on the beach, with enough to trade', at: a => { const spot = traderSpot(a.land.map)!; return { x: spot.x + 1.7, z: spot.z - 1.1 }; } },
+  { id: 'trader', name: 'The trader', about: 'Ondalo on the beach, with enough to trade', at: a => { const spot = traderSpot(a.land.map)!; return { x: spot.x + 1.7, z: spot.z - 1.1 }; },
+    // Enough for everything that it has, all three backpacks too.
+    bag: { birch_wood: 10, branch: 50, stone: 14, reed: 30, thistle_tuft: 8, glow_gem: 18, amber: 5, glowcap: 8, beeswax: 12, bell_petal: 6 } },
 
   {
     id: 'moon-door', name: 'The moon door', about: 'Place the moon piece that the trader gave you', at: () => fromMarket(DOOR.r, DOOR.u + 6), market: 'go', gets: { homeward_button: 1, deeper_backpack: 1, moon_piece: 1 },

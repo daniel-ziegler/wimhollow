@@ -6,9 +6,9 @@ import { ROUND_MS } from '../src/rules/daytime';
 import { DISHES } from '../src/rules/dishes';
 import { roomOf } from '../src/rules/features/bag';
 import { bookOf } from '../src/rules/features/cooking';
-import { traderSpot } from '../src/rules/features/trader';
+import { traderSpot, WARES } from '../src/rules/features/trader';
 import { WISHES } from '../src/rules/requests';
-import { SPACES, spacesUsed, stackOf, type Items } from '../src/rules/items';
+import { listItems, SPACES, spacesIn, spacesUsed, stackOf, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { World } from '../src/rules/world';
 
@@ -31,11 +31,22 @@ it('trades each thing once, for its price, and only up close', () => {
   ask({ home: true }); expect(Math.hypot(ada.x - map.spawn.x, ada.z - map.spawn.z)).toBeLessThan(40);
 });
 it('has room for more with the Deeper Backpack', () => {
-  const { adventure, ada, ask } = beside({ reed: 8, branch: 12, glow_gem: 4 }), before = roomOf(adventure, ada, 'stone');
+  const { adventure, ada, ask } = beside(WARES.deeper_backpack[0]), before = roomOf(adventure, ada, 'stone');
   ask({ trade: 'deeper_backpack' });
-  expect(roomOf(adventure, ada, 'stone')).toBeGreaterThanOrEqual(before + 9 * stackOf('stone'));
+  // One from before there were three of them still counts as nine.
+  expect(spacesIn({ deeper_backpack: 1 })).toBe(21); expect(roomOf(adventure, ada, 'stone')).toBeGreaterThanOrEqual(before + 9 * stackOf('stone'));
   adventure.give(ada, { stone: 3000 }); FEATURES.bag.step!(adventure);
   expect(spacesUsed(adventure.bag(ada), [])).toBeGreaterThan(SPACES); expect(roomOf(adventure, ada, 'stone')).toBe(0);
+});
+it('trades three backpacks and no more, and one message never pays for two', () => {
+  const plenty = { reed: 90, branch: 90, glow_gem: 60, beeswax: 60, bell_petal: 60 }, { adventure, ada, ask } = beside(plenty), left: Items = { ...plenty };
+  WARES.deeper_backpack.forEach((price, has) => {
+    ask({ trade: 'deeper_backpack', has }); ask({ trade: 'deeper_backpack', has });
+    for (const [item, count] of listItems(price)) left[item]! -= count;
+    expect(adventure.bag(ada)).toEqual({ ...left, deeper_backpack: has + 1 });
+  });
+  for (const has of [3, 2, 0, -1, 'x']) ask({ trade: 'deeper_backpack', has });
+  expect(adventure.bag(ada)).toEqual({ ...left, deeper_backpack: 3 }); expect(spacesIn(adventure.bag(ada))).toBe(39); expect(spacesIn({ deeper_backpack: 9 })).toBe(39);
 });
 it('gives for what it asks for once, and asks for the next thing in the morning', () => {
   let now = 1e12;

@@ -80,12 +80,37 @@ export const scroll = (long: number, r: number, at: Three, turn: Three) => [
 ];
 export const pot = (at: Three, r: number) => place(turned([[0, 0], [r * 0.7, 0], [r, r * 0.45], [r * 0.98, r * 1.1], [r * 1.08, r * 1.2], [r * 0.9, r * 1.2], [0, r * 0.95]], 16, 18), CLOTHS.blue, at);
 
-/** A wooden coat button, sewn with a glowing thread in the shape of a little house. It stands up and faces +z. */
+/** How far a point is from the edge of a shape with straight sides, given by its corners in turn, below zero inside. */
+const within = (corners: readonly (readonly [number, number])[], x: number, y: number) => {
+  let far = Infinity, inside = false;
+  corners.forEach(([ax, ay], i) => {
+    const [bx, by] = corners[(i + 1) % corners.length]!, ex = bx - ax, ey = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey)));
+    far = Math.min(far, Math.hypot(x - ax - ex * t, y - ay - ey * t));
+    if (ay > y !== by > y && x < ax + ex * (y - ay) / ey) inside = !inside;
+  });
+  return inside ? -far : far;
+};
+const STONE: Tones = [0x5a547a, 0xa59aa8, 0xddd2cf], SPIRIT: Tones = [0x6fc4dc, 0xb5f0f2, 0xf2fffb], NIGHT: Tones = [0x1d1830, 0x2c2745, 0x413a5e];
+/** A round river stone, worn into a button. A small spirit in the shape of a house lives in it and looks out. It stands up and faces +z. */
 export function homewardButton() {
-  const plate = place(turned([[0, -0.05], [0.2, -0.05], [0.27, -0.03], [0.29, 0.01], [0.27, 0.055], [0.23, 0.06], [0.2, 0.03], [0.1, 0.025], [0, 0.025]], 22, 32), CLOTHS.wood, [0, 0.3, 0], [Math.PI / 2, 0, 0]);
-  const corners: Three[] = [[-0.085, -0.09, 0], [0.085, -0.09, 0], [0.085, 0.035, 0], [0, 0.125, 0], [-0.085, 0.035, 0]], on = ([x, y]: Three): Three => [x, 0.29 + y, 0.045];
-  const thread = [...corners.map((c, i) => [c, corners[(i + 1) % corners.length]!] as const), [corners[4]!, corners[2]!] as const].map(([a, b]) => soften(tube([on(a), on([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0]), on(b)], () => 0.013, 4, 7), [0x7fd6bd, 0xb4f0d6, 0xeafff2]));
-  return { solid: join([plate, ...corners.map(c => { const [x, y] = on(c); return bare(place(ball(12, 8), [0x33232a, 0x43302f, 0x54403c], [x, y, 0.03], FLAT, [0.027, 0.027, 0.012])); })]), glow: join(thread) };
+  const Y = 0.3, house = [[-0.09, -0.1], [0.09, -0.1], [0.09, 0.03], [0.12, 0.03], [0, 0.135], [-0.12, 0.03], [-0.09, 0.03]] as const;
+  /** Its corners are round, because it is counted from a little farther out. */
+  const at = (p: Point) => within(house, p.x, p.y - Y) - 0.03;
+  const pebble: Field = p => {
+    const x = p.x, y = p.y - Y, turn = Math.atan2(y, x), r = Math.hypot(x, y), wide = 0.268 + Math.sin(turn * 2 + 0.6) * 0.008 + Math.sin(turn * 3 - 0.8) * 0.006, a = r - wide + 0.075, b = Math.abs(p.z) - 0.085 + 0.075;
+    const body = Math.hypot(Math.max(0, a), Math.max(0, b)) + Math.min(0, Math.max(a, b)) - 0.075;
+    // A soft dish inside the rim, and the hollow that the spirit sits in.
+    return cut(cut(body, -(Math.hypot(Math.max(0, r - 0.175), p.z - 0.11) - 0.05), 0.03), -Math.max(at(p) - 0.016, 0.035 - p.z), 0.012);
+  };
+  const spirit: Field = p => { const a = at(p), b = Math.abs(p.z - 0.045) - 0.012, r = 0.02; return Math.hypot(Math.max(0, a + r), Math.max(0, b + r * 0.5)) + Math.min(0, Math.max(a + r, b + r * 0.5)) - r; };
+  const dark = (x: number, y: number, size: Three) => bare(place(ball(12, 8), NIGHT, [x, Y + y, 0.071], FLAT, size));
+  return {
+    solid: join([skin(pebble, [-0.32, Y - 0.32, -0.12], [0.32, Y + 0.32, 0.12], 0.015, STONE, c => { const far = at(c.p); if (far < 0.014 && c.p.z > 0.02) tint(c, NIGHT, 0.85); else if (far < 0.06 && c.p.z > 0) tint(c, SPIRIT, 0.45 * (1 - step(0.012, 0.06, far))); }),
+      ...SIDES.map(s => dark(s * 0.05, -0.02, [0.02, 0.03, 0.008])), dark(0, -0.058, [0.013, 0.008, 0.006]),
+      // Specks, as in a stone from a river.
+      ...([[-0.2, 0.09, 0.013], [-0.178, 0.125, 0.008], [0.2, -0.085, 0.012], [0.12, -0.195, 0.009], [-0.1, -0.205, 0.012], [0.165, 0.155, 0.01]] as const).map(([x, y, r]) => bare(place(ball(10, 6), [STONE[0], 0x7d748f, 0x8d839c], [x, Y + y, 0.08], FLAT, [r, r * 0.8, 0.008])))]),
+    glow: join([skin(spirit, [-0.18, Y - 0.16, 0], [0.18, Y + 0.2, 0.09], 0.013, SPIRIT)]),
+  };
 }
 /** A rucksack with a second one sewn on below its flap. */
 export const deeperBackpack = () => ({ solid: join([
