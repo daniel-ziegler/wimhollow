@@ -1,4 +1,4 @@
-// What the board makes of a dash, in worlds with gear: how soon it is ready again, the trail of the Woven Boots, and the burst of the Clover Boots. Without a pendant, both only dash.
+// What the board makes of a dash, in worlds with gear: how soon it is ready again, the trail of the Leather Boots, and the burst of the Clover Boots. Without a pendant, both only dash.
 import { DASH } from '../config';
 import type { Adventure } from '../adventure';
 import { itemInfo, type Dashing } from '../items';

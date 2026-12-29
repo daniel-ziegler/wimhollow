@@ -6,9 +6,9 @@
 // - Everything else is plain. pictures.ts puts these into every picture of an item.
 import { itemInfo, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 import { isPatch, pieceOf, type Cell } from '../../rules/patchwork';
-import { rarityOf } from '../../rules/rare';
 import { sews } from './stats';
 import { classOf } from './item-class';
+import { rarityOf } from '../../rules/rare';
 export { isPatch };
 
 export type Kind = 'gear' | 'charm' | 'connector' | 'heart' | 'boss' | 'tool' | 'material';
