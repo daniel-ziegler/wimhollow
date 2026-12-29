@@ -14,6 +14,7 @@ import { hitLook, hitsOf } from './hit-looks';
 import { drivenBy } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
 import { coresOf } from './cores';
+import { burntGround, coolDown, type BurntGround } from './burnt-ground';
 import { fillMark, landMark, type LandLook } from './land-marks';
 import { stretch, stripMesh } from './strip';
 import type { FeatureView, Scene } from './scene';
@@ -22,8 +23,8 @@ import { ToadFigure } from './toad-figure';
 
 interface Bit { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; life: number; size: number; }
 interface Ball { x: number; y: number; z: number; way: number; age: number; /** How far away it comes down. */ far: number; /** From its path to the staff that it left, and how long it takes to get onto its path. */ off: THREE.Vector3; marks: ReturnType<typeof landMark>[]; flat: FlatBall }
-/** Burning ground, with the black patch under it. */
-interface Burn { x: number; z: number; age: number; lasts: number; radius: number; marks: ReturnType<typeof landMark>[] }
+/** Burning ground, and what it leaves behind for a moment. */
+interface Burn { x: number; z: number; age: number; lasts: number; radius: number; ground: BurntGround }
 /** How much bigger its fireballs are than the ones that people throw, and those of the rain. */
 const BIG = 2, SMALL = 1.5, STAFF = 0.72;
 /** The ring that a smash sends out along the ground. */
@@ -60,8 +61,8 @@ function live(game: Game): Scene {
 
 
   const claw = stripMesh(); claw.renderOrder = -3; group.add(claw);
-  /** Where fire comes down, and what burns there afterwards. `drawn`: not as a warning, but as what it is. */
-  const mark = (look: LandLook, x: number, z: number, radius: number, drawn?: true) => { const m = landMark(look, x, z, radius, drawn && { drawn }); group.add(m); return [m]; };
+  /** Where fire comes down. */
+  const mark = (look: LandLook, x: number, z: number, radius: number) => { const m = landMark(look, x, z, radius); group.add(m); return [m]; };
   /** Where the smash that is coming will land, and how far its wave will go. */
   let smash: { x: number; z: number; marks: ReturnType<typeof landMark>[] } | null = null;
   const endSmash = () => { if (smash) lift(smash.marks); smash = null; };
@@ -108,10 +109,13 @@ function live(game: Game): Scene {
   };
   const dropBall = (id: number) => { lift(balls.get(id)?.marks ?? []); douse(balls.get(id)?.flat); balls.delete(id); };
   const dropRain = () => { for (const d of drops) { lift(d.marks); douse(d.flat); } drops.length = 0; };
+  const quench = ({ ground }: Burn) => { group.remove(ground); ground.material.dispose(); };
   /** The small fires of the rain, which count down so that they never share a number with a big one. */
   let small = 0;
   const light = (id: number, x: number, z: number, age: number, r: number = TOAD.burn.radius, lasts: number = TOAD.burn.lasts) => {
-    burns.set(id, { x, z, age, lasts, radius: r, marks: mark('scorch', x, z, r, true) });
+    const old = burns.get(id), ground = burntGround(x, z, r);
+    if (old) quench(old);
+    group.add(ground); burns.set(id, { x, z, age, lasts, radius: r, ground });
   };
 
   /** Pieces of the shell are solid. All else is the same small stuff that flies off when anything is hit (bits.ts). */
@@ -162,7 +166,7 @@ function live(game: Game): Scene {
   return {
     group, nudge,
     get walkers() { return toad?.group.visible ? [{ x: at.x, z: at.z, r: WIDE }] : []; },
-    welcome() { leave(); for (const id of [...balls.keys()]) dropBall(id); dropRain(); for (const s of shocks) lift(s.marks); shocks.length = 0; for (const b of burns.values()) lift(b.marks); burns.clear(); },
+    welcome() { leave(); for (const id of [...balls.keys()]) dropBall(id); dropRain(); for (const s of shocks) lift(s.marks); shocks.length = 0; for (const b of burns.values()) quench(b); burns.clear(); },
     news(message) {
       const m = message as ToadNews;
       switch (m.t) {
@@ -295,9 +299,8 @@ function live(game: Game): Scene {
       }
       for (const [id, b] of burns) {
         const left = 1 - (b.age += seconds) / b.lasts;
-        if (left <= 0) { lift(b.marks); burns.delete(id); continue; }
-        fire.ground(b.x, b.z, b.radius, seconds, Math.min(1, left * 4));
-        fillMark(b.marks[0]!, 1, Math.min(1, left * 6), b.age);
+        if (!coolDown(b.ground, b.age, b.lasts)) { quench(b); burns.delete(id); continue; }
+        if (left > 0) fire.ground(b.x, b.z, b.radius, seconds, Math.min(1, left * 4));
       }
       fire.update(seconds);
       const flown = splinters.step(seconds), some = flown.some(p => p.length > 0);
