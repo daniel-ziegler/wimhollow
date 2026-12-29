@@ -19,7 +19,7 @@ import { equip } from './fight';
 SPIRIT.on = true;
 type Goal = { go: At } | { hit: string; at: At } | { open: At } | { chase: true } | { clear: true };
 const PLANS: { readonly [I in IsleId]: readonly Goal[] } = {
-  watch: [{ go: [0, -8] }, { go: [0, 6] }, { clear: true }, { open: [0, 16.6] }],
+  watch: [{ go: [0, -12] }, { go: [4.8, -6] }, { go: [4.8, 0.4] }, { go: [0, 5] }, { go: [-4.8, 12.4] }, { go: [0, 14] }, { clear: true }, { open: [0, 17.4] }],
   puffcaps: [{ hit: 'puffcap', at: [0, -18.6] }, { go: [0, -8] }, { hit: 'puffcap', at: [0.4, -3.6] }, { go: [2, 3] }, { hit: 'puffcap', at: [-0.6, 8.4] }, { go: [-2, 15] }, { open: [-2, 22.6] }],
   lamps: [{ go: [-15, -3] }, { hit: 'lampred', at: [-19, -3] }, { go: [15, -3] }, { hit: 'lampgold', at: [19, -3] }, { go: [0, 14] }, { hit: 'lampteal', at: [0, 20] }, { go: [0, 2] }, { clear: true }, { open: [0, 6.4] }],
   causeway: [{ go: [7, -9] }, { hit: 'greathorn', at: [8.6, -8.6] }, { go: [-8, 6] }, { hit: 'greathorn', at: [-9.4, 6.8] }, { go: [5, 19] }, { hit: 'greathorn', at: [5.6, 19.4] }, { clear: true }, { open: [8, 24.4] }],

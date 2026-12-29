@@ -22,7 +22,7 @@ export interface FreshRest {
 }
 /** What matters most for a playtest first. */
 const LINES: readonly FreshRest[] = [
-  { id: 'camp-watch', by: 'Tobias', where: 'lab', task: 'GDXMG', opens: 'test=camps&isle=watch', name: 'Camp: The Sleeping Watch', line: 'Slip past the two sentries, break the horn, and thin out the sleepers before you wake the leader. Then press “Start over” and let a sentry blow the horn.' },
+  { id: 'camp-watch', round: 2, by: 'Tobias', where: 'lab', task: 'GDXMG', opens: 'test=camps&isle=watch', name: 'Camp: The Sleeping Watch', line: 'An imp village on a hill, with a small group on each level. Catch the guard at the gate before it blows the horn, then go up through the kitchen and the sleepers to the chief.' },
   { id: 'camp-puffcaps', by: 'Tobias', where: 'lab', task: 'GDXMG', opens: 'test=camps&isle=puffcaps', name: 'Camp: Puffcap Garden', line: 'Hit the first puffcap and step back: it opens the way. Further in, lure enemies between them before you hit one.' },
   { id: 'camp-lamps', by: 'Tobias', where: 'lab', task: 'GDXMG', opens: 'test=camps&isle=lamps', name: 'Camp: Three Lamps', line: 'Bring 3 friends. Put out the lamps you want gone, then fight the leader. Each lamp you leave burning makes it harder and the chest better.' },
   { id: 'camp-causeway', by: 'Tobias', where: 'lab', task: 'GDXMG', opens: 'test=camps&isle=causeway', name: 'Camp: Hornblowers’ Causeway', line: 'Run from rock to rock between two blasts, and silence each great horn with a few blows.' },

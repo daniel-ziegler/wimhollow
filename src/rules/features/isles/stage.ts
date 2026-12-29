@@ -60,6 +60,9 @@ export type IsleNews =
   | { t: 'state'; isle: IsleId; says: string; left: number; done: boolean };
 export type LampLook = 'lampred' | 'lampgold' | 'lampteal';
 
+/** The turn of a thing whose front looks at the camera, in quarter turns. */
+export const FRONT = 0.467;
+
 export class Stage {
   private readonly things: Thing[] = [];
   private readonly targets = new Map<number, Foe>();
@@ -98,6 +101,13 @@ export class Stage {
   }
   /** Stakes from spot to spot, close enough together that nobody gets through. */
   fence(...spots: At[]) { this.row('stakes', spots, 0.86); }
+  /** A palisade from spot to spot, whose posts stand in line. Every fourth piece has a painted shield. */
+  palisade(...spots: At[]) {
+    spots.slice(1).forEach(([r, u], i) => {
+      const [a, b] = spots[i]!, parts = Math.max(1, Math.round(Math.hypot(r - a, u - b))), turn = FRONT + Math.atan2(u - b, r - a) / (Math.PI / 2);
+      for (let n = 0; n < parts; n++) this.put(n % 4 === 2 ? 'wallface' : 'wall', a + (r - a) * (n + 0.5) / parts, b + (u - b) * (n + 0.5) / parts, turn);
+    });
+  }
   /** The same until something makes it fall. */
   gate(from: At, to: At, shut: LandmarkLook = 'stakes', fallen: LandmarkLook = 'stakesdown'): Gate {
     const posts = this.row(shut, [from, to], shut === 'stakes' ? 0.86 : 1.1), own = this;
@@ -120,7 +130,7 @@ export class Stage {
       if (!imp) continue;
       imp.facing = Math.atan2(onIsle(this.id, [right, up - 1]).x - want.x, onIsle(this.id, [right, up - 1]).z - want.z);
       if (squad.sleeps) { imp.rests = true; imp.stroll = { x, z, until: Infinity }; }
-      squad.foes.push(imp);
+      imp.climbs = true; squad.foes.push(imp);
       return imp;
     }
     return null;

@@ -230,7 +230,7 @@ export const atRockFace = (drops: readonly Drop[] | undefined, x: number, z: num
 /** The lower ground lies on the left of a rim. */
 const sideOf = (dx: number, dz: number) => ({ dx: dz, dz: -dx });
 /** A step down along a rim, with stairs wherever a way crosses it and close to these shares of its length, and what stops people at its rock face. */
-function stepDown(rim: readonly Point[], high: number, shares: readonly number[], path: (x: number, z: number) => number): { drop: Drop; faces: Solid[] } {
+export function stepDown(rim: readonly Point[], high: number, shares: readonly number[], path: (x: number, z: number) => number): { drop: Drop; faces: Solid[] } {
   const line = evenly(rim, 0.5), stairs: Stairs[] = [], crossing = line.map(([x, z]) => path(x, z));
   const downAt = (i: number) => { const a = line[Math.max(0, i - 6)]!, b = line[Math.min(line.length - 1, i + 6)]!, long = length(b[0] - a[0], b[1] - a[1]); return sideOf((b[0] - a[0]) / long, (b[1] - a[1]) / long); };
   const add = (i: number, apart: number) => { const [x, z] = line[i]!; if (stairs.every(s => length(s.x - x, s.z - z) > apart)) stairs.push({ x, z, ...downAt(i) }); };
