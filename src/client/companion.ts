@@ -10,7 +10,6 @@ import type { WimLineId } from '../rules/wim-lines';
 import type { GuideStep } from '../rules/features/guide-steps';
 import { REVIVE } from '../rules/features/revive';
 import { beatsOf, breathsOf, reading } from './beats';
-import { LOOPS } from './address';
 import { fightOf } from './fight';
 import { AT_STONES, HARD, hardAt, hardGround, isHarder, pastStones, type HardId, type HardPlace } from '../rules/hard-places';
 import { mountainOf } from '../rules/mountain';
@@ -183,11 +182,9 @@ export class Companion {
   /** Whether what it says is an answer, and not something short by itself. */
   get isAnswer() { return this.words !== null && !this.brief; }
   hush() { this.words = null; }
-  /** It is in the middle of that movement. */
-  get isLooping() { return this.swings !== null; }
   /** A loop with its words, and a short flight the way to go, if there is one. Tobias found that only gliding didn't show the way. Not with sad words or warnings. */
   loops() {
-    if (!LOOPS || this.swings) return;
+    if (this.swings) return;
     const to = this.wayOn(1), across = to ? (to.x - this.at.x) * RIGHT.x + (to.z - this.at.z) * RIGHT.z : 0;
     this.swings = { s: 0, side: across < 0 ? -1 : 1, to: undefined };
   }
@@ -234,11 +231,6 @@ export class Companion {
     if (!leading || !line) return false;
     // On the way there it stays silent. Becca was told of a game far away from any puzzle.
     if (!stop || (me && this.isAt(stop, me))) this.chirp(line);
-    else if (LOOPS) {
-      // For trying the movement as often as you like: what it says as it sets off.
-      const leads = goalsLeft(this.game).find(goal => goal.leads)?.leads;
-      if (leads) { this.murmur(wimText(leads)); this.off = true; this.loops(); }
-    }
     return true;
   }
   /** Says this short thing about what comes next, once. false: it can't right now, so ask again. True also if it has said it before. */
