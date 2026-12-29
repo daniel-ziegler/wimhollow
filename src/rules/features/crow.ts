@@ -2,7 +2,6 @@
 // The first time that someone finds what it eats, a crow comes by and says what it is for (client/ui/features/crow.ts).
 // At a fence garden it marks one furrow for good: crossed twigs where the fence doesn't go, or small pegs where it does.
 // At the cairns it shows one next move from the stones as they lie. If they can't be won from there it takes nothing, and says so.
-import { OPENED_BY } from '../cave';
 import type { Adventure } from '../adventure';
 import { chance } from '../forest';
 import { spotAt } from '../hollow';
@@ -52,7 +51,7 @@ export const waitsAt = (garden: Garden, solved: (id: string) => boolean, intro: 
 /** Where it sits: outside a garden, below on the left as you see it. On the right where the stone with the sign stands on the left. */
 export function perchAt(garden: Garden): Spot {
   const out = (reachOf(garden) + 1) / garden.wide * 1000;
-  return toLand(garden, [500 + out * (garden.id === OPENED_BY.board ? 0.72 : -0.72), 500 + out * 0.69]);
+  return toLand(garden, [500 + out * (garden.cave ? 0.72 : -0.72), 500 + out * 0.69]);
 }
 /** And in front of the piles, below on the left. */
 export const perchAtCairns = (cairns: Spot): Spot => beside(cairns, -2.55, 1.95);

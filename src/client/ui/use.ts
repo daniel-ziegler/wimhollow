@@ -14,6 +14,7 @@ export function overButton(use: () => void, hold: () => boolean = () => false): 
   button.type = 'button'; button.className = 'over'; button.hidden = true;
   let held = false;
   button.addEventListener('pointerdown', e => { if (e.button === 0) held = hold(); });
+  button.addEventListener('contextmenu', e => { if (held) e.preventDefault(); });
   button.addEventListener('click', e => { button.blur(); if (!held || e.detail === 0) use(); held = false; });
   // Under everything else on the screen.
   document.getElementById('hud')!.prepend(button);

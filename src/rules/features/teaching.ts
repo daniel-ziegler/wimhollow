@@ -1,7 +1,7 @@
 // What a solved puzzle brings in a world with gear: one recipe for the whole group or a patch for each person, and sometimes an item that wakes a boss for each person.
 // Which recipes come first and what else there is stands in rules/teaches.ts.
 import type { Adventure } from '../adventure';
-import { waitsInside } from '../cave';
+import { cavesOn, waitsInside } from '../cave';
 import { isRecipeId, itemInfo, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../items';
 import { isPatch, needsPendant } from '../patchwork';
 import { COMES_WITH, FIRST, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, PENDANTS, TEACHES, WITH_NEEDLE } from '../teaches';
@@ -210,7 +210,8 @@ export const teaching: Feature = {
     for (const player of adventure.players.values()) if (adventure.bag(player).needle && !isOnOwn(adventure, player) && !isStepOpen(adventure, player, 'first')) startSewing(adventure, player);
     // On the longer trail that waits until its end.
     if (!isIntro(adventure)) for (const [part, recipe] of PARTS) {
-      if (adventure.knows(recipe)) continue;
+      // On land with a cave that brings it, it comes from there.
+      if (adventure.knows(recipe) || cavesOn(adventure.land.map).some(c => c.learns?.includes(recipe))) continue;
       // Whoever knows the other thing it teaches had an ember, even if it is used up by now.
       const had = (recipe === 'canoe' || PENDANTS.includes(recipe)) && FROM_PARTS[part]!.some(id => adventure.knows(id));
       if (had || [...adventure.players.values()].some(p => adventure.bag(p)[part])) adventure.learn(recipe);

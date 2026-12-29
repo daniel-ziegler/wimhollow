@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { toLand, type Garden } from '../../../rules/features/puzzle-board';
 import { noise } from '../../../rules/forest';
-import { OPENED_BY, PAST } from '../../../rules/cave';
+import { PAST } from '../../../rules/cave';
 import { furrow, along } from '../../fencing';
 import { letters, longOf } from '../ruin/letters';
 import { bare, creased, join, put } from '../shapes';
@@ -16,7 +16,7 @@ const SLAB: Tones = [0x6b6484, 0xa29bb0, 0xcdc6cc], GROOVE: Tones = [0x3b3556, 0
 const CLOTH: Tones = [0xb8433c, 0xee6a4e, 0xff9c74];
 const LIGHT: Tones = [0x46c4e4, 0x9af2ff, 0xeaffff], FAINT: Tones = [0x2c5878, 0x4b88a4, 0x73b4c6];
 /** Which gardens look so. The others stay as they are until people like this one. */
-export const isAncient = (garden: Garden) => garden.id === OPENED_BY.board;
+export const isAncient = (garden: Garden) => garden.cave !== undefined;
 /** How far its top reaches, how high it stands once it is up, and how far down it goes, so that nothing on it shows any more. */
 export const TOP = { past: PAST, high: 0.4, deep: 1.15 };
 export const topOf = (garden: Garden) => Math.max(garden.wide, garden.deep) / 2 + TOP.past;

@@ -50,6 +50,8 @@ export const ROW_IDS = Object.keys(ROWS) as RowId[];
 export const DOWN_ROW = 3;
 /** The item that puts it on the ground, all of its bed. */
 export const itemOf = ({ state }: Thing): ItemId => (state.long ? ROW_IDS.find(id => ROWS[id] === state.long)! : state.bed ? 'garden_plot' : 'planter');
+/** Which half of its bed a square is in, for planting one half and then the other: a garden plot has two squares in each and a long planter three. Anything smaller is one piece. */
+export const halfOf = ({ state }: Thing): 0 | 1 => (state.long ? (Number(state.long) > 3 && Number(state.nth) >= Number(state.long) / 2 ? 1 : 0) : state.bed && Number(state.turn) > 1 ? 1 : 0);
 /** How many frames or arches it takes: one for each two squares. */
 export const fitsMany = ({ state }: Thing): number => Math.ceil((state.long ? Number(state.long) : state.bed ? 4 : 1) / 2);
 /** Which side of the whole planter a trinket hangs at, as people see it. */
