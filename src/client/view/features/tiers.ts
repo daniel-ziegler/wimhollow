@@ -1,7 +1,7 @@
 // What the second tier of weapons does on top of its blows: the Silver Sword's lance of light, the ring of the Silver Hammer, the waves of light from the Silver Wand, the lightning of the Silver Staff, the light on the Silver Spear while it is charged, and the streak of a stab. See rules/features/tiers.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
-import { clamp } from '../../../rules/numbers';
+import { clamp, mix } from '../../../rules/numbers';
 import { rushCharge, stabsAfter } from '../../../rules/features/spear';
 import { chargeOf, jumpsOf, STORM } from '../../../rules/features/storm-staff';
 import { moveIn, WEAPONS, type Weapon } from '../../../rules/features/combat';
@@ -37,6 +37,10 @@ const colorsOf = (element: Element | null) => (element ? COLOR[element] : DAWNLI
 /** How long each takes to go at the end, in milliseconds. */
 const RING_FADES = 220;
 const PLUMES = tuned('moonsliver', 'Lance of light', { size: 1, long: 2.1, early: 45, strong: 0.95, high: 0.5, twist: 0.2, strands: 6, opens: 1.3, fades: 460, glints: 6 }, { size: ['Width', 0.3, 3], long: ['Length', 0.5, 5], early: ['Leaves before the hit, ms', 0, 200], strong: ['Strength', 0, 1], high: ['Height', 0.05, 1.5], twist: ['Twist of the strands', 0, 0.8], strands: ['Strands at the end', 0, 14], opens: ['How far they open', 0.1, 2.5], fades: ['Time the end takes, ms', 60, 1200], glints: ['Glints at the end', 0, 30] });
+/** Radiance on it, more golden than elsewhere, because its heart is white already. */
+const GOLD: Tint = [new THREE.Color(0xffd964), new THREE.Color(0xf0a92c)];
+/** What Radiance makes of it. each: every so many tiles a star stays behind. ring: how large the ring of stars is where it ends, in tiles. */
+const SUN = tuned('radiance_patch', 'On the Silver Sword’s lance', { wide: 1.35, each: 0.75, size: 0.24, ring: 1.2 }, { wide: ['How broad the lance is', 0.5, 3], each: ['A star every so many tiles', 0.15, 2], size: ['How big the stars are', 0.05, 0.6], ring: ['Size of the ring where it ends', 0, 3] });
 knobsFor('moonsliver', 'Lance of light: how fast', FEATHER, { speed: ['Speed, tiles a second', 8, 60] });
 const BELL = tuned('bellringer', 'Ring of the bell', { strong: 0.85, fades: RING_FADES, early: 1.6 }, { strong: ['Strength', 0, 1], fades: ['Time to fade, ms', 40, 1000], early: ['Fast at first', 1, 4] });
 const WAND = tuned('cloud_staff', 'Waves of light', { wide: 1, deep: 1, tall: 1, big: 1.5, strong: 1, echo: 0.38, fades: 240 }, { wide: ['Width', 0.3, 3], deep: ['Thickness', 0.2, 3], tall: ['Height', 0, 4], big: ['Second wave: how much thicker', 0.5, 4], strong: ['Strength', 0, 1], echo: ['Softer wave behind', 0, 1], fades: ['Time to fade, ms', 40, 1000] });
@@ -58,7 +62,7 @@ const GLINT = tuned('edelweiss_spear', 'Light on the tip, charging', { size: 1, 
 
 const LAST = WEAPONS.moonsliver.moves.length - 1;
 /** What the last stab of the Silver Sword sends. guessed: whose it is, until the server has told how far it flies. */
-interface Feather extends Omit<LanceOf, 'from'> { colors: readonly number[]; guessed?: number | undefined; over?: boolean }
+interface Feather extends Omit<LanceOf, 'from'> { colors: readonly number[]; guessed?: number | undefined; over?: boolean; /** How far it had come when it left its last star behind. */ starred?: number }
 interface Wave { x: number; z: number; far: number; soft: number; /** The Silver Hammer's own. */ bell?: true; at: number; ends: number; group: THREE.Group; paints: THREE.MeshBasicMaterial[] }
 
 const shapes = new Map<string, THREE.BufferGeometry>();
@@ -115,7 +119,7 @@ function live(game: Game): Scene {
   };
   /** The light of the Silver Sword leaves the blade. */
   const leaves = (by: number, element: Element | null, more: Pick<Feather, 'x' | 'z' | 'dir' | 'far' | 'wide' | 'at' | 'ends' | 'guessed'>) => {
-    feathers.push({ ...more, seed: Math.random(), tint: element ? HOT[element] : tintOf('moonsliver', null), colors: element ? COLOR[element] : GLINTS });
+    feathers.push({ ...more, seed: Math.random(), star: element === 'radiance', tint: element === 'radiance' ? GOLD : element ? HOT[element] : tintOf('moonsliver', null), colors: element ? COLOR[element] : GLINTS });
     fight.note({ t: 'feather', by, x: more.x + Math.sin(more.dir) * FEATHER.from, z: more.z + Math.cos(more.dir) * FEATHER.from, dir: more.dir, n: 0 });
   };
   // The sparks of the Silver Staff while lightning is in it.
@@ -235,7 +239,7 @@ function live(game: Game): Scene {
         struck.add(s);
         const { x, z } = who === game.you ? game.position : person.shown;
         const element = elementsOf(game).edges.get(who);
-        leaves(who, element === 'fire' || element === 'lightning' || element === 'life' ? element : null, { x, z, dir: s.dir, far: FEATHER.far, wide: FEATHER.wide, at: now, ends: now + (FEATHER.far - FEATHER.from) / FEATHER.speed * 1000, guessed: who });
+        leaves(who, element && element !== 'frost' ? element : null, { x, z, dir: s.dir, far: FEATHER.far, wide: FEATHER.wide, at: now, ends: now + (FEATHER.far - FEATHER.from) / FEATHER.speed * 1000, guessed: who });
       }
       // Light flashes off the Silver Staff where it strikes. With lightning in it, sparks fly off both its ends while it whirls.
       for (const [who, s] of fight.swings) {
@@ -296,7 +300,13 @@ function live(game: Game): Scene {
       feathers = feathers.filter(f => now < f.ends + PLUMES.fades);
       for (const f of feathers) {
         const air = airOf(game);
-        lance(air, { ...f, from: FEATHER.from, wide: f.wide * 0.42 * PLUMES.size }, { ...PLUMES, strands: Math.round(PLUMES.strands) }, now);
+        lance(air, { ...f, from: FEATHER.from, wide: f.wide * 0.42 * PLUMES.size * (f.star ? SUN.wide : 1) }, { ...PLUMES, strands: Math.round(PLUMES.strands) }, now);
+        if (f.star) {
+          // Stars stay behind on its way, to both sides in turn.
+          const came = mix(FEATHER.from, f.far, clamp((now - f.at) / Math.max(1, f.ends - f.at)));
+          for (f.starred ??= FEATHER.from; f.starred + SUN.each < came; f.starred += SUN.each) { const aside = (Math.round(f.starred / SUN.each) % 2 ? 1 : -1) * (0.12 + 0.22 * Math.random()), on = f.starred, x = f.x + Math.sin(f.dir) * on + Math.cos(f.dir) * aside, z = f.z + Math.cos(f.dir) * on - Math.sin(f.dir) * aside; air.slashes?.star(x, PLUMES.high - 0.12 + 0.35 * Math.random(), z, SUN.size * (0.7 + 0.6 * Math.random()), 0.4 + 0.3 * Math.random()); }
+          if (now >= f.ends && !f.over && SUN.ring > 0.2) elementsOf(game).shines?.(f.x + Math.sin(f.dir) * f.far, f.z + Math.cos(f.dir) * f.far, SUN.ring, 5);
+        }
         if (now >= f.ends && !f.over) { f.over = true; air.bits?.throw('petal', Math.round(PLUMES.glints), f.x + Math.sin(f.dir) * f.far, f.z + Math.cos(f.dir) * f.far, f.dir, 1.3, 4.5, f.colors, PLUMES.high, 0.5); }
       }
       lightsOut = lightsOut.filter(l => { const done = now > l.at + (l.news.far / LIGHT_GOES.speed) * 1000 + WAND.fades; if (done) { group.remove(l.mesh); l.mesh.material.dispose(); } return !done; });

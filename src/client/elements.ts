@@ -22,6 +22,8 @@ export class Elements {
   readonly ails = new Map<number, Ail>();
   /** What the stacks on each enemy look like on its body, by its id, or 0 for a boss. view/features/stacks.ts keeps it up to date. */
   readonly wears = new Map<number, Wears>();
+  /** Lets a ring of Radiance run out from a spot, as from whoever bursts, but only to look at. many: how many stars it has. view/features/stacks.ts sets it. */
+  shines: ((x: number, z: number, reach: number, many: number) => void) | null = null;
   /** How many stacks of what each enemy has, by its id, or 0 for a boss. until: when they are gone, by this browser's clock. */
   stacks: ReadonlyMap<number, { readonly has: readonly { readonly element: PatchElement; readonly many: number; readonly most: number; readonly until: number }[] }> = new Map();
   /** The cuts that began since the last picture, and the stance that each began in. */
