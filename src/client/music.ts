@@ -27,10 +27,18 @@ const SONGS = {
   'mountain-sun': song('mountain-sun', 4704000, 32),
   'shore-waves': song('shore-waves', 4233600, 64),
   'shore-low-tide': song('shore-low-tide', 4345011, 52),
+  // One for each boss.
+  'boss-seamantis': song('boss-seamantis', 2646000, 60),
+  'boss-wartlock': song('boss-wartlock', 2688000, 32),
+  'boss-bellwether': song('boss-bellwether', 2646000, 40),
 } as const;
 export type SongId = keyof typeof SONGS;
+export type BossSong = Extract<SongId, `boss-${string}`>;
+const isBoss = (id: SongId): id is BossSong => id.startsWith('boss-');
 /** From one song to the next, in seconds: the old one goes away for `out`, duller and duller, and the new one comes up from `after` on for `into`. Whoever only brushes a border for less than `settle` hears no change, and whoever is back within `back` goes on where the song was. */
 const BLEND = { settle: 1.2, out: 3, after: 0.8, into: 2.2, back: 90 };
+/** A boss's song comes at once and from its beginning, while the land's goes away for `out`. */
+const FIGHT = { out: 1.2, into: 0.05 };
 
 interface Playing { readonly id: SongId; readonly song: Song; readonly source: AudioBufferSourceNode; readonly dull: BiquadFilterNode; readonly gain: GainNode; /** When its first bar was, or would have been. */ readonly from: number; }
 
@@ -50,6 +58,8 @@ class Music {
   private entered: { id: SongId; at: number } | null = null;
   /** Where each song was when it went away. */
   private readonly left = new Map<Song, { at: number; into: number }>();
+  /** The boss's song that was opened last, so that it is there when the fight begins. */
+  private kept: { id: BossSong; buffer: Promise<AudioBuffer> } | null = null;
   /** No connection: when to try again. */
   private again = 0;
 
@@ -79,25 +89,36 @@ class Music {
   private look() {
     const { audio, playing } = this;
     if (!audio || audio.state !== 'running' || this.busy || audio.currentTime < this.again) return;
-    const now = audio.currentTime, id = this.where(playing?.id ?? null);
+    const now = audio.currentTime, id = this.where(playing && !isBoss(playing.id) ? playing.id : null);
     if (!playing) { void this.change(id, () => audio.currentTime); return; }
     if (id === playing.id) { this.entered = null; return; }
     if (this.entered?.id !== id) this.entered = { id, at: now };
-    if (now - this.entered.at < BLEND.settle) return;
+    if (!isBoss(id) && now - this.entered.at < BLEND.settle) return;
     this.entered = null;
+    if (isBoss(id)) { void this.change(id, () => audio.currentTime + 0.05); return; }
     // At the next bar, so that nothing is cut off in the middle.
     void this.change(id, () => { const soon = audio.currentTime + 0.1; return playing.from + Math.ceil((soon - playing.from) / playing.song.bar) * playing.song.bar; });
+  }
+  /** A boss is near, so its song may be needed soon. */
+  expect(id: BossSong) { if (this.on && this.audio?.state === 'running' && this.kept?.id !== id) void this.open(id).catch(() => {}); }
+  private open(id: SongId): Promise<AudioBuffer> {
+    if (this.kept?.id === id) return this.kept.buffer;
+    const buffer = (async () => {
+      const answer = await fetch(SONGS[id].file);
+      if (!answer.ok) throw new Error(String(answer.status));
+      return new OfflineAudioContext(2, 1, RATE).decodeAudioData(await answer.arrayBuffer());
+    })();
+    if (isBoss(id)) { this.kept = { id, buffer }; buffer.catch(() => { if (this.kept?.buffer === buffer) this.kept = null; }); }
+    return buffer;
   }
   /** Opens a song while the one before goes on, and then blends the two. `when` says from which moment on. */
   private async change(id: SongId, when: () => number) {
     const audio = this.audio!, song = SONGS[id];
     this.busy = true;
     try {
-      const answer = await fetch(song.file);
-      if (!answer.ok) throw new Error(String(answer.status));
-      const buffer = await new OfflineAudioContext(2, 1, RATE).decodeAudioData(await answer.arrayBuffer());
-      const old = this.playing, at = when(), start = old ? at + BLEND.after : at, up = old ? BLEND.into : 1.5;
-      const left = this.left.get(song), into = left && at - left.at < BLEND.back ? Math.floor(left.into / song.bar) * song.bar : 0;
+      const buffer = await this.open(id), fight = isBoss(id);
+      const old = this.playing, at = when(), start = old && !fight ? at + BLEND.after : at, up = fight ? FIGHT.into : old ? BLEND.into : 1.5, out = fight ? FIGHT.out : BLEND.out;
+      const left = this.left.get(song), into = left && !fight && at - left.at < BLEND.back ? Math.floor(left.into / song.bar) * song.bar : 0;
       const source = audio.createBufferSource(), dull = audio.createBiquadFilter(), gain = audio.createGain();
       source.buffer = buffer; source.loop = true; source.loopStart = 0.5; source.loopEnd = 0.5 + song.long;
       dull.type = 'lowpass'; dull.frequency.value = RATE / 2;
@@ -107,9 +128,9 @@ class Music {
       this.playing = { id, song, source, dull, gain, from: start - into };
       if (old) {
         this.left.set(old.song, { at, into: (((at - old.from) % old.song.long) + old.song.long) % old.song.long });
-        old.gain.gain.cancelScheduledValues(at); old.gain.gain.setValueAtTime(1, at); old.gain.gain.linearRampToValueAtTime(0, at + BLEND.out);
-        old.dull.frequency.setValueAtTime(RATE / 2, at); old.dull.frequency.exponentialRampToValueAtTime(700, at + BLEND.out);
-        old.source.stop(at + BLEND.out + 0.1);
+        old.gain.gain.cancelScheduledValues(at); old.gain.gain.setValueAtTime(1, at); old.gain.gain.linearRampToValueAtTime(0, at + out);
+        old.dull.frequency.setValueAtTime(RATE / 2, at); old.dull.frequency.exponentialRampToValueAtTime(700, at + out);
+        old.source.stop(at + out + 0.1);
         old.source.onended = () => old.gain.disconnect();
       }
       // One blend at a time.
