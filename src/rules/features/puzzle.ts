@@ -2,7 +2,7 @@
 // Two small gardens teach it, one after the other. Finishing the third opens the chest, which teaches the builder's wand.
 // Everyone sees the same fences, except on the longer first trail, where each person has their own (own-puzzles.ts). See puzzle-board.ts for the rules of a fence.
 import type { Adventure } from '../adventure';
-import { shutCave } from '../cave';
+import { OPENED_BY, shutCave } from '../cave';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { openChest, openOwn } from './chest';
@@ -40,6 +40,7 @@ function track(adventure: Adventure, player: Player, { id, board }: Garden, from
 }
 
 const REACH = 5; // tiles from the edge of a garden
+const COMES = 8.5; // tiles from which an old puzzle comes out of the ground
 const HOLD_MS = 2500; // how long one person's hand keeps others from drawing, after its last move
 type Hand = { by: number; until: number };
 const allHands = new WeakMap<Adventure, Map<string, Hand>>();
@@ -72,7 +73,7 @@ function lay(adventure: Adventure, garden: Garden, old?: Thing, solved = false, 
   clearFinds(adventure, garden, reachOf(garden) + 0.5);
   if (garden.alone) shrinesAside(adventure, garden, reachOf(garden) + 2);
   if (old) adventure.remove(old);
-  adventure.add('garden', garden.x, garden.z, old?.state ?? waited ?? { board: id, fence: fenceText((solved && [...allFences(board)].find(f => holds(board, f))) || [board.start]), solved });
+  adventure.add('garden', garden.x, garden.z, old?.state ?? waited ?? { board: id, fence: fenceText((solved && [...allFences(board)].find(f => holds(board, f))) || [board.start]), solved, up: id !== OPENED_BY.board });
   if (garden.chest) {
     const before = adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand'), { x, z } = toLand(garden, [endX + 62, endY]);
     if (before) adventure.remove(before);
@@ -175,6 +176,8 @@ export const puzzle: Feature = {
     for (const garden of gardensIn(adventure)) if (leadsOn(garden) && thingOf(adventure, garden)?.state.solved) { openPath(adventure, garden, 0, Infinity); opening.set(garden.id, { began: 0, tiles: Infinity }); }
   },
   step(adventure) {
+    // An old one comes out of the ground for the first who comes near. Whoever stands there is carried up with it (client/view/discs.ts).
+    if (!adventure.land.map.empty) for (const thing of adventure.thingsOf('garden')) if (thing.state.up === false && [...adventure.players.values()].some(p => Math.hypot(p.x - thing.x, p.z - thing.z) < COMES)) adventure.change(thing, { up: true });
     const opening = allOpening.get(adventure);
     if (!opening || opening.size === 0) return;
     for (const [id, one] of opening) {
@@ -202,7 +205,7 @@ export const puzzle: Feature = {
   boards(adventure) {
     return gardensIn(adventure).flatMap(garden => {
       const thing = thingOf(adventure, garden), { id, board, x, z } = garden;
-      if (!thing || !isOpen(adventure, garden)) return [];
+      if (!thing || !isOpen(adventure, garden) || thing.state.up === false || thing.state.gone) return [];
       const one = (of: string, { fence, solved }: Thing['state']) => (solved ? [] : [{ puzzle: 'fence', board: id, of, x, z, come: nearEnough(garden, false), go: drawsFrom(garden), layout: board, moves: movesOf(readFence(board, fence)) }]);
       return [...one('', thing.state), ...[...adventure.players.values()].flatMap(p => { const of = whose(adventure, p); return of ? one(of, gardenFor(adventure, p, thing)) : []; })];
     });
@@ -212,7 +215,7 @@ export const puzzle: Feature = {
     const garden = gardensIn(adventure).find(g => g.id === id), thing = garden && thingOf(adventure, garden);
     if (!garden || !thing) return;
     const state = gardenFor(adventure, player, thing), at = handAt(adventure, player, garden.id);
-    if (state.solved || !isFence(garden.board, fence) || !isOpen(adventure, garden)) return;
+    if (state.solved || thing.state.up === false || thing.state.gone || !isFence(garden.board, fence) || !isOpen(adventure, garden)) return;
     if (Math.hypot(player.x - garden.x, player.z - garden.z) > reachOf(garden) + REACH) return;
     const hands = handsOf(adventure), hand = hands.get(at);
     if (hand && hand.by !== player.id && adventure.now < hand.until) { if (done === true) show(adventure, garden, thing, player); return; }

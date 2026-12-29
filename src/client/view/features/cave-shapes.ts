@@ -10,12 +10,12 @@ import { cut, petal, rings, soft, surface, toward, tube, turned, type Corner, ty
 type Shape = THREE.BufferGeometry;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), C = (c: number) => new THREE.Color(c), TAU = Math.PI * 2;
 const rnd = (i: number, s: number) => noise(i * 7.31 + s * 3.7, s * 11.13 + i * 1.7, 911);
-const GRASS: Tones = [0x2f7a4a, 0x55a552, 0x86c25c], EARTH: Tones = [0x5b3c34, 0x8a5f48, 0xb08660], STONE: Tones = [0x6d6379, 0xa89a92, 0xd2c4ac], ROOT: Tones = [0x4a322c, 0x7a5442, 0xa67c5a], LEAF: Tones = [0x2f7446, 0x4a9a54, 0x7cba62];
+export const GRASS: Tones = [0x2f7a4a, 0x55a552, 0x86c25c], EARTH: Tones = [0x5b3c34, 0x8a5f48, 0xb08660], STONE: Tones = [0x6d6379, 0xa89a92, 0xd2c4ac], ROOT: Tones = [0x4a322c, 0x7a5442, 0xa67c5a], LEAF: Tones = [0x2f7446, 0x4a9a54, 0x7cba62];
 /** In the cave: rock and paving in the shade, old bronze, and what the spirits' light is made of. */
-const ROCK: Tones = [0x2b2546, 0x473d68, 0x6b5f8e], SLAB: Tones = [0x3f3860, 0x635a86, 0x9087ac], PAVING: Tones = [0x3a3358, 0x5a5078, 0x7d739a], BRONZE: Tones = [0x7a4a3a, 0xc08a4c, 0xf2cf88], CLAY: Tones = [0x7a4048, 0xb46a58, 0xe0a07c];
+export const ROCK: Tones = [0x2b2546, 0x473d68, 0x6b5f8e], SLAB: Tones = [0x3f3860, 0x635a86, 0x9087ac], PAVING: Tones = [0x3a3358, 0x5a5078, 0x7d739a], BRONZE: Tones = [0x7a4a3a, 0xc08a4c, 0xf2cf88], CLAY: Tones = [0x7a4048, 0xb46a58, 0xe0a07c];
 export const SPIRIT = 0x9af2ff;
-const MOSS = [0x4c7a44, 0x7da548, 0xa6c25c] as const, INNER_MOSS = [0x23585a, 0x3a8474, 0x62ae88] as const;
-const tint = (c: Corner, [deep, main, pale]: readonly [number, number, number], share = 1) => { c.deep.lerp(C(deep), share); c.main.lerp(C(main), share); c.pale.lerp(C(pale), share); };
+export const MOSS = [0x4c7a44, 0x7da548, 0xa6c25c] as const, INNER_MOSS = [0x23585a, 0x3a8474, 0x62ae88] as const;
+export const tint = (c: Corner, [deep, main, pale]: readonly [number, number, number], share = 1) => { c.deep.lerp(C(deep), share); c.main.lerp(C(main), share); c.pale.lerp(C(pale), share); };
 
 /** Where the machine's crystal floats. Its light is painted onto everything around it. */
 export const CRYSTAL = { x: 0, y: 1.62, z: -0.35 } as const;
@@ -30,7 +30,7 @@ const lit = (shape: Shape): Shape => {
 };
 
 /** A rock with flat sides and worn edges, as the boulders of the land. */
-const stone = ([x, y, z]: Three, size: Three, seed: number, tones: Tones = STONE, moss = 0.5, turn: Three = [0, 0, 0], sharp = 26, colors: readonly [number, number, number] = MOSS) => {
+export const stone = ([x, y, z]: Three, size: Three, seed: number, tones: Tones = STONE, moss = 0.5, turn: Three = [0, 0, 0], sharp = 26, colors: readonly [number, number, number] = MOSS) => {
   const planes = Array.from({ length: 15 }, (_, i) => { const up = 1 - 2 * (i + 0.5) / 15, a = i * 2.4 + rnd(i, seed + 2) * 1.1, f = Math.sqrt(1 - up * up); return { n: V(Math.cos(a) * f, up, Math.sin(a) * f), h: 0.78 + 0.24 * rnd(i, seed + 4) }; });
   return put(soft(rings(26, 40, (t, a) => {
     const f = Math.sin(t * Math.PI), d = V(-Math.cos(a) * f, -Math.cos(t * Math.PI), Math.sin(a) * f), sum = planes.reduce((s, { n, h }) => s + Math.max(0, d.dot(n) / h) ** sharp, 0);
@@ -38,7 +38,7 @@ const stone = ([x, y, z]: Three, size: Three, seed: number, tones: Tones = STONE
   }), tones, c => { if (moss > 0 && c.n.y + 1.5 * (noise(c.p.x * 4.2 + seed, c.p.z * 4.2 + seed, 915) - 0.5) > 1.12 - moss * 0.45) tint(c, colors); }), [x, y, z], turn);
 };
 /** A cut stone with worn edges, a little crooked. */
-const hewn = ([x, y, z]: Three, [w, h, d]: Three, seed: number, tones: Tones = STONE, turn: Three = [0, 0, 0], moss = 0.35, colors: readonly [number, number, number] = MOSS, crooked = 0.05) => {
+export const hewn = ([x, y, z]: Three, [w, h, d]: Three, seed: number, tones: Tones = STONE, turn: Three = [0, 0, 0], moss = 0.35, colors: readonly [number, number, number] = MOSS, crooked = 0.05) => {
   const p = 9, own = crooked * (rnd(seed, 71) - 0.5);
   return put(soft(rings(30, 44, (t, a) => {
     const f = Math.sin(t * Math.PI), q = V(-Math.cos(a) * f, -Math.cos(t * Math.PI), Math.sin(a) * f), k = (Math.abs(q.x) ** p + Math.abs(q.y) ** p + Math.abs(q.z) ** p) ** (-1 / p);
@@ -52,7 +52,7 @@ const fern = (x: number, y: number, z: number, size: number, turn = 0) => Array.
 const flower = (x: number, y: number, z: number, tones: Tones, size = 0.1) => [...Array.from({ length: 5 }, (_, i) => put(put(soft(petal({ long: size, wide: size * 0.8, bend: 0.3, tip: 0.9, rows: 4 }), tones), [0, 0, size * 0.15], [1.2, 0, 0]), [x, y, z], [0, i * TAU / 5, 0])), put(soft(new THREE.SphereGeometry(size * 0.3, 8, 6), [0xb87a28, 0xe8ae48, 0xfadb8c]), [x, y + 0.02, z])];
 const shroom = (x: number, y: number, z: number, size: number) => ({ stem: put(soft(turned([[0, 0], [0.09, 0.02], [0.06, 0.25], [0.05, 0.4]], 8, 12), [0x8a7fae, 0xcfc4e0, 0xf4eefa]), [x, y, z], [0, 0, 0.1], size), cap: put(soft(turned([[0, 0.56], [0.14, 0.52], [0.26, 0.4], [0.27, 0.35], [0, 0.37]], 10, 18), [0x2a9aa8, 0x6ee4de, 0xd8fff4]), [x, y, z], [0, 0, 0.1], size) });
 /** A flat ribbon along points on a plane, for a carved line that shines. `on` puts the plane's points into the room. */
-const line = (points: readonly (readonly [number, number])[], wide: number, on: (x: number, y: number) => THREE.Vector3, closed = false) => {
+export const line = (points: readonly (readonly [number, number])[], wide: number, on: (x: number, y: number) => THREE.Vector3, closed = false) => {
   const curve = new THREE.CatmullRomCurve3(points.map(([x, y]) => V(x, y, 0)), closed, 'centripetal'), n = Math.max(6, points.length * 6), at: number[] = [], index: number[] = [];
   for (let i = 0; i <= n; i++) {
     const p = curve.getPoint(i / n), d = curve.getTangent(i / n), end = closed ? 1 : Math.min(1, 0.35 + 5 * Math.min(i, n - i) / n);
@@ -62,7 +62,7 @@ const line = (points: readonly (readonly [number, number])[], wide: number, on: 
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(index); g.computeVertexNormals();
   return bare(soft(g, [0x58c8e6, SPIRIT, 0xe8ffff]));
 };
-const circle = (x: number, y: number, r: number, many = 10, from = 0, to = TAU) => Array.from({ length: many }, (_, i) => { const a = from + (to - from) * i / (to - from >= TAU ? many : many - 1); return [x + Math.sin(a) * r, y + Math.cos(a) * r] as const; });
+export const circle = (x: number, y: number, r: number, many = 10, from = 0, to = TAU) => Array.from({ length: many }, (_, i) => { const a = from + (to - from) * i / (to - from >= TAU ? many : many - 1); return [x + Math.sin(a) * r, y + Math.cos(a) * r] as const; });
 
 // ---- outside ----
 const DOOR = { wide: 0.86, tall: 1.2, z: MOUTH.z } as const; // half its width, and where its round top begins

@@ -3,9 +3,11 @@ import { TRY } from '../../address';
 import { drawsFrom, nearEnough, toBoard, toLand, type Garden } from '../../../rules/features/puzzle-board';
 import { fightOf } from '../../fight';
 import { FENCINGS, meetsAfter, type Fencing, type Spot } from '../../fencing';
-import { GARDEN_HEIGHT } from '../../view/forest/plot';
+import { discAt } from '../../view/discs';
 import { clearing } from './clearing';
 import { gardenButtons } from './gardens-try';
+import { risingButtons } from './rising-try';
+import { tabletReader } from './tablet';
 import './puzzle.css';
 import type { StartScreen } from './screen';
 
@@ -34,15 +36,17 @@ export const puzzle: StartScreen = app => {
   /** The clearing with the last garden of the row. Where the land has them elsewhere, they aren't a row, and there is no such clearing. */
   const last = row.at(-1)!, before = row.at(-2), grove = before ? clearing(app, last.garden, before.garden) : null;
   if (TRY.includes('show=gardens')) gardenButtons(app);
+  if (TRY.includes('show=rising')) risingButtons(app);
+  const tablet = tabletReader(app);
   let looking = false; // whether the view is at one of the gardens now
   /** The garden you can draw in, and the one that the view has moved in on. In the clearing the first comes before the second. */
   let here: Fencing | null = null, closer: (typeof all)[number] | null = null, finger: number | null = null, sent = '', sentAt = 0;
-  const boardAt = ({ garden }: Fencing, { x, y }: Point): Spot => { const at = app.ground(x, y, GARDEN_HEIGHT); return toBoard(garden, at.x, at.z); };
+  const boardAt = ({ garden }: Fencing, { x, y }: Point): Spot => { const at = app.ground(x, y, discAt(garden.x, garden.z)); return toBoard(garden, at.x, at.z); };
   /** The point of the drawn flag that is nearest to a point of the screen. The flag stands up, so most of it shows over ground far behind its foot. */
   const onFlag = ({ garden, flag }: Fencing, p: Point): Point | null => {
     if (!flag) return null;
-    const { x, z } = toLand(garden, flag.at), side = toLand(garden, [flag.at[0] + CLOTH.out / garden.wide * 1000, flag.at[1]]), up = flag.lift + CLOTH.up;
-    const pole = nearestOn(app.onScreen({ x, y: 0, z }), app.onScreen({ x, y: flag.lift + POLE, z }), p);
+    const { x, z } = toLand(garden, flag.at), side = toLand(garden, [flag.at[0] + CLOTH.out / garden.wide * 1000, flag.at[1]]), top = discAt(garden.x, garden.z), up = top + flag.lift + CLOTH.up;
+    const pole = nearestOn(app.onScreen({ x, y: top, z }), app.onScreen({ x, y: top + flag.lift + POLE, z }), p);
     const cloth = nearestOn(app.onScreen({ x, y: up, z }), app.onScreen({ x: side.x, y: up, z: side.z }), p);
     return apart(cloth, p) < apart(pole, p) ? cloth : pole;
   };
@@ -85,7 +89,7 @@ export const puzzle: StartScreen = app => {
     for (const { fencing, garden } of all) {
       const thing = thingOf(garden);
       fencing.sync(thing?.state);
-      if (garden.alone) { fencing.open = thing !== undefined; continue; }
+      if (garden.alone) { fencing.open = thing !== undefined && thing.state.up !== false && !thing.state.gone; continue; }
       fencing.open = (open || app.game.intro) && thing !== undefined; open &&= fencing.solved;
     }
   };
@@ -120,6 +124,7 @@ export const puzzle: StartScreen = app => {
   window.addEventListener('blur', () => { if (finger !== null) release(); });
 
   return {
+    offer: tablet.offer,
     welcome() {
       finger = null; sent = ''; here = null; closer = null;
       grove?.welcome();
@@ -148,12 +153,13 @@ export const puzzle: StartScreen = app => {
       const near = within(one => nearEnough(one.garden, one === closer));
       const clear = grove && thingOf(last.garden) ? grove.frame(now, last.fencing.open, last.fencing.solved && now >= last.leaveAt) : null, view = fighting ? null : clear;
       const found = near ?? (!grove || grove.filming ? null : within(one => (one === last ? drawsFrom(one.garden) : 0)));
-      if (!found && !here && !view && !looking) { for (const { fencing } of all) fencing.tick(now); return; } // the view may be at another puzzle
+      const reads = tablet.look();
+      if (!found && !here && !view && !looking && !reads) { for (const { fencing } of all) fencing.tick(now); return; } // the view may be at another puzzle
       if (found?.fencing !== here) { if (finger !== null) release(); here = found?.fencing ?? null; }
       // The view waits while your hand is on the fence, so that the ground doesn't move under it.
       if (finger === null || !here) closer = near;
       document.body.classList.toggle('at-garden', closer !== null || (grove?.filming === true && view !== null));
-      const look = grove?.filming && view ? view : closer?.view ?? view;
+      const look = reads ?? (grove?.filming && view ? view : closer?.view ?? view);
       looking = look !== null;
       app.look(look);
       for (const { fencing } of all) fencing.tick(now);
