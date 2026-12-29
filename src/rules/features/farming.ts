@@ -168,11 +168,11 @@ export function pick(adventure: Adventure, player: Player, planter: Thing, dir =
   for (const one of ripe) {
     const { again, grows } = cropInfo(cropOf(one)!), faster = paceOf(adventure, player, cropOf(one)!), { got: from, stays } = harvestOf(adventure, player, one, sickle);
     for (const [item, count] of listItems(from)) got[item] = (got[item] ?? 0) + count;
+    const [first] = listItems(from);
+    if (first && givesMore(adventure, player)) got[first[0]]!++;
     adventure.change(one, again ? { stage: RIPE - 1, lit: 0, faster, until: grownAt(now, again / faster, soilOf(one)) } : stays ? { stage: CUT_TO, lit: 0, faster, until: grownAt(now, grows / RIPE / faster, soilOf(one)) } : EMPTY);
     gainHarvestXp(adventure, player, one.id);
   }
-  const [first] = listItems(got);
-  if (first && givesMore(adventure, player)) got[first[0]] = first[1] + 1;
   adventure.give(player, got);
   for (const item of ['heirloom_seed', 'starlit_fruit'] as const) if (got[item]) { adventure.news('bag', { got: item }, player); break; }
 }

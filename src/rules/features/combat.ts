@@ -284,10 +284,10 @@ export interface Foe { /** Not an enemy but something in the way, such as a thre
 export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number; /** By the tip of a spear. */ tip?: boolean; /** It sent out a ring of its own already. */ rang?: true }
 /** Called for each of them, after it did its damage, in worlds with gear. Elements and anything else that comes on top of a blow add themselves here. */
 export const STRUCK: ((adventure: Adventure, struck: Struck) => void)[] = [];
-/** What changes how much a hit of an enemy hurts, after armor. Each gets what is left of the damage and returns what is left then. */
+/** What changes how much a hit hurts, after armor, also one that no shield can stop. Each gets what is left of the damage and returns what is left then. */
 export const HURTS: ((adventure: Adventure, player: Player, damage: number) => number)[] = [];
-/** What can stop a whole blow of an enemy without a shield. Whoever says true has used it up. */
-export const WARDS: ((adventure: Adventure, player: Player) => boolean)[] = [];
+/** What can stop a whole hit without a shield. Whoever says true has used it up. foe: whose blow it is, or undefined if a shield couldn't stop it, such as a falling rock or honey. */
+export const WARDS: ((adventure: Adventure, player: Player, foe?: number) => boolean)[] = [];
 /** Whoever has thrown their weapon, and can't swing until it is back. */
 export const EMPTY_HANDED = new WeakSet<Player>();
 /** What a weapon does that isn't a blow, called when its attack begins. at: where the mouse points, or null without one. quick: 1.2 is 20% quicker. move: which one of its combo. into: so much of the movement is over already, see OPENER. */
@@ -426,7 +426,7 @@ class Fight {
     hero.bites = hero.bites.filter(b => b.steps > 0);
     if (hero.health >= hero.most || (adventure.gear && (now < hero.healAt || this.hunted(player)))) hero.mendAt = now + HERO.mend;
     else if (now >= hero.healAt) {
-      hero.health = Math.min(hero.most, hero.health + Math.ceil(hero.most * HERO.heals * restOf(player) * (1 + (fedOf(player).mends ?? 0)))); hero.healAt = now + HERO.heal; hero.mendAt = now + HERO.mend;
+      hero.health = Math.min(hero.most, hero.health + round(Math.ceil(hero.most * HERO.heals) * restOf(player) * (1 + (fedOf(player).mends ?? 0)))); hero.healAt = now + HERO.heal; hero.mendAt = now + HERO.mend;
       this.tell(player);
     } else if (now >= hero.mendAt) {
       hero.health = Math.min(hero.most, hero.health + HERO.mends); hero.mendAt = now + HERO.mend;
@@ -458,7 +458,7 @@ class Fight {
       if (stopped === 'clean') { hero.safeUntil = now + HERO.safe; hero.answers = now + GUARD.answers + ANSWERED; for (const heard of BLOCKED) heard(adventure, player, foe, dir); return false; }
       if (stopped) { damage = Math.ceil(damage * GUARD.half); push *= GUARD.half; }
     }
-    if (foe !== undefined && adventure.gear && WARDS.some(ward => ward(adventure, player))) { hero.safeUntil = now + HERO.safe; return false; }
+    if (adventure.gear && WARDS.some(ward => ward(adventure, player, foe))) { hero.safeUntil = now + HERO.safe; return false; }
     // Only for whoever could still dash.
     if (hero.late && !waited && player.boots && player.charge >= 1) hero.waits = { steps: hero.late, dashes: player.dashes, damage, dir, push, foe };
     else this.wound(player, hero, damage, dir, push, foe);
@@ -469,7 +469,7 @@ class Fight {
     damage = this.sheltered(player, harmIn(adventure, damage));
     // Armor and thorns are only for hits. What drains health, such as poison, goes past them.
     if (adventure.gear) damage = round(damage * (1 + buildOf(adventure, player).pricks) * (1 - lessBy(givenBy(wornBy(adventure, player)).armor + (fedOf(player).armor ?? 0))));
-    if (adventure.gear && foe !== undefined) for (const less of HURTS) damage = less(adventure, player, damage);
+    if (adventure.gear) for (const less of HURTS) damage = less(adventure, player, damage);
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
     if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
     else if (!fedOf(player).steady) {
