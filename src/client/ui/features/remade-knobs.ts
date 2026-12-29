@@ -3,6 +3,7 @@
 import { MORE, type MoreId } from '../../../rules/features/kinds/more';
 import { TIER_IDS } from '../../../rules/features/kinds/ranks';
 import type { ImpKind } from '../../../rules/features/kinds';
+import { SPLIT } from '../../../rules/features/toad';
 import { STORM } from '../../../rules/features/bosses/bellwether';
 import { BLARE, BLARES } from '../../../rules/features/kinds/blarebell';
 import { GLUE, GLUES } from '../../../rules/features/kinds/gluehive';
@@ -84,6 +85,7 @@ const KNOBS: readonly Slider[] = [
   snare(NET, 'tangles', 'tangles', 'A net that misses holds its friends for, in seconds', 0, 5, 0.1, S),
   storm('hp', 'Health for one person', 100, 3000, 50), storm('heavy', 'Damage of its branches and its landing', 0, 90, 1), storm('light', 'Damage of lightning and rings', 0, 60, 1), storm('charge', 'Damage of its charge', 0, 120, 1),
   storm('hits', 'Hits until its bell falls silent', 1, 15, 1), storm('more', 'More hits for each further person', 0, 10, 1), storm('shakes', 'How much of its stagger bar that fills (1: all)', 0, 1, 0.05),
+  slider('wartlock', 'Wartlock', SPLIT, 'on', 'Each fireball at a different person (1: yes, 0: all at one)', 0, 1, 1), slider('wartlock', 'Wartlock', SPLIT, 'anew', 'The next one after a throw begins this far into its charge, in seconds', 0, 0.8, 0.05), slider('wartlock', 'Wartlock', SPLIT, 'warns', 'The circles of the others stop this long before the ball lands, in seconds', 0.2, 1, 0.05),
   ...climbs,
 ];
 
@@ -103,7 +105,7 @@ export function readRemade(text: string | null, on: boolean) {
   useRemade(first ? first === 'on' : on);
 }
 /** The sliders of one of them, or of `all`. changed: after each move. It counts from their next attack, and for health from the next one that comes. */
-export function remadeKnobs(kind: ImpKind | 'bellwether' | 'all', changed: () => void) {
+export function remadeKnobs(kind: ImpKind | 'bellwether' | 'wartlock' | 'all', changed: () => void) {
   const element = document.createElement('div'), mine = KNOBS.filter(k => k.key.startsWith(`${kind}.`));
   element.className = 'feel-knobs';
   const draw = () => element.replaceChildren(...(mine.length > 1 ? [button('Its sliders as they were', () => { for (const k of mine) k.set(k.was); draw(); changed(); })] : []), ...mine.map(k => sliderLine(k, changed)));

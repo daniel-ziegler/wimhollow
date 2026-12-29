@@ -11,6 +11,7 @@ import { toolRow } from '../tool-row';
 import { picture } from '../pictures';
 import { Pane, windowed } from '../pane';
 import { canSew } from '../../sewing';
+import { soundFiles } from '../../sound-files';
 import { isPatch } from '../kinds';
 import { handOver } from './bag';
 import './bag.css';
@@ -246,6 +247,7 @@ export const crafting: StartScreen = app => {
       if ('open' in said) { show(said.open); return; }
       waiting = 0;
       if (!said.made) { draw(); return; }
+      soundFiles.play('craft');
       const { makes } = RECIPES[said.made];
       const tool = game.gear ? toolSlotOf(makes) : undefined, old = tool ? replacedBy(RECIPES[said.made].needs, makes) : null, sews = isPatch(makes) && canSew(game), now = sews ? 'Open it' : tool === 'wand' ? 'Build now' : itemInfo(makes).use ? `${itemInfo(makes).use} it now` : '';
       tell(`${picture(makes)}${said.count * givesFor(said.made) > 1 ? `${said.count * givesFor(said.made)} × ` : ''}${ITEMS[makes].name} ${sews ? 'is in your Patchwork' : old ? `replaces your ${ITEMS[old].name}` : tool ? 'is with your tools' : wearOf(makes) || isKeepsake(makes) || isPatch(makes) ? 'added to your bag' : 'is in your hand'}${now ? `<button type="button">${now}${hands.touch ? '' : ' <kbd>P</kbd>'}</button>` : ''}`, !!now);

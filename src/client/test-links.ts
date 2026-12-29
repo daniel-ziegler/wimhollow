@@ -30,6 +30,10 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   patches: '',
   // Rounds through places full of one kind of enemy, with a count of how many fall in a minute.
   hunting: 'world=divided&show=hunt&quiet',
+  // Places with a new look, with buttons for before and new, day and night (ui/features/look-try.ts).
+  'crystal-night': 'world=divided&show=look-crystals&at=14.6,-272.7&time=night&quiet',
+  'springs-meadow': 'world=divided&show=look-springs&at=117,-214.6&time=day&quiet',
+  'brook-flowers': 'world=divided&show=look-brook&at=281.5,482.8&time=day&quiet',
   canoe: 'world=wide&show=canoe&quiet',
   trader: 'world=wide&show=trader&quiet',
   market: 'world=wide&show=market&quiet',

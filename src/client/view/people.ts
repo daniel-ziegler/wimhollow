@@ -640,7 +640,8 @@ export class PeopleView {
     this.time += seconds;
     let made = 0;
     // Someone who picked their look, or puts on another hood or outfit, gets a new figure.
-    for (const [id, figure] of this.figures) if (!people.has(id) || figure.wears !== wearsOf(people.get(id)!) || (!figure.wears && figure.dress?.hood !== people.get(id)!.outfit?.hood)) {
+    // So does a number that is someone else's now: they start over whenever the world does, and people come back in any order.
+    for (const [id, figure] of this.figures) if (!people.has(id) || figure.label.textContent !== people.get(id)!.name || figure.wears !== wearsOf(people.get(id)!) || (!figure.wears && figure.dress?.hood !== people.get(id)!.outfit?.hood)) {
       figure.label.remove(); this.group.remove(figure.group); figure.flash.dispose(); figure.held?.limbs?.shape.dispose(); figure.cloth.dispose(); figure.joined?.dispose(); figure.dress?.dispose(); this.figures.delete(id); blossoms.delete(id); wielded.delete(id); carriedOn.delete(id);
     }
     for (const person of people.values()) {
@@ -710,7 +711,7 @@ export class PeopleView {
       if (PARTS_SEEN.on && person.id === you) PARTS_SEEN.seen.push({ seconds, at: this.limbs(figure) });
       figure.joined?.follow();
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
-      figure.label.hidden = !seen;
+      figure.label.hidden = !seen || person.shows === 'homeward_button' || (person.pose?.lift ?? 0) > 0.6; // on the way home, the stone or they are where their name was
       figure.label.classList.toggle('you', person.id === you);
       // A friend who is hurt shows how much health they have left, so that whoever heals sees who needs it.
       const well = person.id === you ? 1 : Math.round(person.well * 50) / 50;

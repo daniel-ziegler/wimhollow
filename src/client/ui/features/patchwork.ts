@@ -1,5 +1,6 @@
 // The page "Patchwork" in the bag, in worlds with gear: pockets, and the pieces that people lay in them and beside them.
 // Drag a piece with the mouse or a finger, or tap it and then a spot. It shows what would change before you let go. bag.ts gives the page its place.
+import { hands } from '../../hands';
 import type { PatchworkNews } from '../../../rules/features/patchwork';
 import { buildFrom, type SlotBuild } from '../../../rules/features/build';
 import { isFor, regeared, type Layouts } from '../../../rules/refit';
@@ -40,7 +41,6 @@ import { backAgain, between, fliers, SWAPS, play, showWay, swapMark, swapped, sw
 import { dusk, roomForPiece, roomForPocket, ShowsHow, TINT, tints, verdict, whyNoRoom, withPockets } from './patchwork-place';
 import { stepsTip, sumCards } from './patchwork-sum';
 import type { StartScreen } from './screen';
-import { hands } from '../../hands';
 import { drawnIn } from '../drawn';
 import { isLooped, loop, paleRails } from './patchwork-loop';
 import { isWire, wireAlone, wireGrip, wireLit, wireOn } from '../wire';

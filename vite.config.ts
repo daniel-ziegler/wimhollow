@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
 import { defineConfig, runnerImport, type Plugin } from 'vite';
+import { landsAhead } from './scripts/lands-ahead';
 import { mergedLately } from './scripts/merged';
 import { statesPlugin } from './scripts/states';
 
@@ -32,8 +33,8 @@ const made = Date.now();
 /** What was merged lately, for the lists on the pages for trying things. */
 const merged = alpha ? [] : mergedLately();
 
-/** The game, the page where the team reads what players reported, the one that records playtests, the one that changes what Wim says, and the one that sends comments on from test copies. The alpha has reports of its own, so it has the page for them too, and the one that shows how people play. */
-const PAGES = ['index.html', 'reports.html', 'plays.html', ...(alpha ? [] : ['playtest.html', 'wim.html', 'pass-on.html'])];
+/** The game, the page where the team reads what players reported, the one that records playtests, the one that changes what Wim says, and the one that sends comments on from test copies. The alpha has reports and sounds of its own, so it has the pages for them too, and the one that shows how people play. */
+const PAGES = ['index.html', 'reports.html', 'plays.html', 'sounds.html', ...(alpha ? [] : ['playtest.html', 'wim.html', 'pass-on.html'])];
 
 /** Puts the script and styles inside the page, so that it is one file that works anywhere. */
 const onePage: Plugin = {
@@ -89,15 +90,21 @@ const copyMayTell: Plugin = {
 
 /** The land everyone plays on, made ahead for the server. Not while `npm run dev` builds again and again, because it takes seconds. */
 const landAhead: Plugin = {
-  name: 'land-ahead',
-  async generateBundle() {
+  name: 'land-ahead', enforce: 'post',
+  async generateBundle(_, bundle) {
     if (this.meta.watchMode) return;
-    const { module: { landFile, writeLand } } = await runnerImport<typeof import('./src/server/land-file')>('./src/server/land-file.ts'), { module: { HOME, MOVING_FROM, WORLDS } } = await runnerImport<typeof import('./src/rules/lands')>('./src/rules/lands.ts');
+    const { module: { landFile } } = await runnerImport<typeof import('./src/server/land-file')>('./src/server/land-file.ts'), { module: { newWorldFile } } = await runnerImport<typeof import('./src/server/new-world')>('./src/server/new-world.ts'), { module: { HOME, MOVING_FROM, WORLDS } } = await runnerImport<typeof import('./src/rules/lands')>('./src/rules/lands.ts');
     // The worlds with the longer first trail and with the divided land too, because people try things there.
-    for (const land of new Set([WORLDS[HOME], WORLDS.intro, WORLDS.divided, ...MOVING_FROM])) this.emitFile({ type: 'asset', fileName: landFile(land).slice(1), source: gzipSync(writeLand(land)) });
+    const lands = [...new Set([WORLDS[HOME], WORLDS.intro, WORLDS.divided, ...MOVING_FROM])].map(name => ({ kind: 'land', name, path: landFile(name) }) as const);
     // And what a new one of the world everyone plays in begins with, for whoever starts one for friends.
-    const { module: { makeNewWorld, newWorldFile } } = await runnerImport<typeof import('./src/server/new-world')>('./src/server/new-world.ts', { define: { __ALPHA__: String(alpha) } });
-    this.emitFile({ type: 'asset', fileName: newWorldFile(HOME).slice(1), source: gzipSync(JSON.stringify(makeNewWorld(HOME))) });
+    for (const [{ kind, name, path }, source] of await landsAhead(import.meta.dirname, { __ALPHA__: String(alpha) }, [...lands, { kind: 'new', name: HOME, path: newWorldFile(HOME) } as const])) {
+      this.emitFile({ type: 'asset', fileName: path.slice(1), source });
+      if (name !== HOME && name !== WORLDS[HOME]) continue;
+      // The page takes these two as well (client/land-ahead.ts). Named after what is in them, so that a browser keeps them, and beside the scripts, because the lab's files come from there.
+      const file = `assets/${kind}-${name}-${createHash('sha256').update(source).digest('hex').slice(0, 10)}.gz`, page = bundle['index.html'];
+      this.emitFile({ type: 'asset', fileName: file, source });
+      if (page?.type === 'asset') page.source = String(page.source).replace('</head>', `<meta name="${kind}-${name}" content="${process.env.LINK ? './' : '/'}${file}"></head>`);
+    }
   },
 };
 
@@ -108,6 +115,7 @@ const asFiles = (path: string) => /\/((mountain|market)\/pictures(-divided)?|fig
 // It opens the smaller world `prototype`, or the one that WORLD names, such as WORLD=wide for the one everyone plays in. SHOW=raid begins with the raid instead of the Wartlock,
 // and SHOW=wartlock leaves it at home in the Hollow. SHOW=pendant does too, and you begin with the Fire Pendant.
 // SHOW=planting begins beside a seed, two plants and a workbench.
+// SHOW=sounds,imp AT=66,51 begins between one of everything that has a sound file (docs/guide/music.md). The page itself has none of the files, so listen with `npm run dev` or online.
 // SHOW=mountain begins in a clearing with the mountain's enemies to choose from.
 // WORLD=gear SHOW=seamantis begins beside the Seamantis in her silk, with a sword, boots and the Golden Thimble. SHOW=bellwether does the same on the mountain. With -ends behind either, one blow beats it.
 // WORLD=gear SHOW=rain AT=88.5,133 begins there on a dry day that turns rainy, with buttons for a rainy day, a rainy evening, a dry day and the next morning, when the rain chain waters. Leave out TIME, because a fixed time has no rain.
@@ -152,7 +160,7 @@ export default defineConfig(({ mode }) => {
     // LINK='test=rising' npm run build makes a page that always opens as if that were in its address, for an artifact with files beside it.
     base: process.env.LINK ? './' : '/',
     define: { __LINK__: JSON.stringify(process.env.LINK ?? ''), __ALPHA__: String(alpha), __BUILD__: JSON.stringify(build), __PULL__: JSON.stringify(pull), __MADE__: String(made), __MERGED__: JSON.stringify(merged), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
-    build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : asFiles, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
+    build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : asFiles, chunkSizeWarningLimit: 900, reportCompressedSize: false, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
     plugins: trying ? [statesPlugin(), onePage] : [statesPlugin(), stylesInside, versionFile, landAhead, copyMayTell],
   };
 });

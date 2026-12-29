@@ -7,8 +7,8 @@ import type { StartScreen } from './screen';
 import './homeward.css';
 
 const WHY: Readonly<Record<Stopped, string>> = { fight: 'You can’t go home in the middle of a fight.', walk: 'Stand still to go home.', ride: 'You can’t go home from a canoe.', end: '' };
-/** How long the screen takes to close like an eye before you go, and how long until it opens in any case, in milliseconds. */
-const SHUTS_MS = 200, OPENS_MS = 900;
+/** How long before you go the screen turns white, how long it stays so once you are there, so that the land is drawn, and after how long it opens in any case. In milliseconds. */
+const SHUTS_MS = 650, STAYS_MS = 200, OPENS_MS = 1900;
 
 export const homeward: StartScreen = app => {
   const { game } = app, fight = fightOf(game), hud = document.getElementById('hud')!, button = document.createElement('button'), bar = document.createElement('div'), blink = document.createElement('div');
@@ -34,12 +34,13 @@ export const homeward: StartScreen = app => {
     welcome() { end(); opens(); show(); },
     changed: show,
     news(news) {
-      const { goes, stopped, home, fight: now } = news as HomewardNews;
+      const { who, goes, stopped, home, fight: now } = news as HomewardNews;
+      if (who !== undefined && who !== game.you) return;
       if (now !== undefined) fighting = now;
       if (goes) begin();
       if (stopped) { end(); opens(); if (WHY[stopped] && !fight.isDown) app.say(WHY[stopped]); }
       // You are home. A moment more, so that the land there is drawn.
-      if (home) { end(); setTimeout(opens, SHUTS_MS); }
+      if (home) { end(); setTimeout(opens, STAYS_MS); }
       show();
     },
     key(code) { if (code !== 'KeyH' || !has()) return false; press(); return true; },
@@ -50,7 +51,7 @@ export const homeward: StartScreen = app => {
       const gone = Math.min(1, (now - since) / HOMEWARD.goes);
       button.classList.add('goes');
       for (const one of [button, bar]) one.style.setProperty('--gone', gone.toFixed(3));
-      app.pin(bar, { x: game.position.x, y: 2.05, z: game.position.z });
+      app.pin(bar, { x: game.position.x, y: 0, z: game.position.z });
       if (shut === null && now - since > HOMEWARD.goes - SHUTS_MS) { shut = now; blink.hidden = false; void blink.offsetWidth; blink.classList.add('shuts'); }
     },
   };

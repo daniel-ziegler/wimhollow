@@ -55,7 +55,8 @@ export class FriendsSave {
     if (row && row.print !== null) return 'name-taken';
     // Also someone who was removed: whoever has the new code is wanted back.
     if (row) this.db.run('UPDATE friends_people SET print = ?, gone = 0 WHERE key = ?', print, key);
-    else if (Number(this.db.run('SELECT count(*) AS n FROM friends_people')[0]!.n) >= MOST_MEMBERS) return 'too-many';
+    // Whoever was removed leaves their place to others, or a stranger with a leaked code could fill the world for good.
+    else if (Number(this.db.run('SELECT count(*) AS n FROM friends_people WHERE gone = 0')[0]!.n) >= MOST_MEMBERS) return 'too-many';
     else this.db.run('INSERT INTO friends_people (key, name, print, host, gone, came) VALUES (?, ?, ?, 0, 0, ?)', key, name, print, now);
     return this.person(print)!;
   }

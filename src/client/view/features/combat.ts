@@ -5,7 +5,7 @@ import { BOW_READY, bowReady, drawing, each, looseAt, slungOf, straining } from 
 import { tuned } from '../../tune';
 import { isSheathed, SHEATHING } from '../moves/sheath';
 import { windOf, wrap } from '../../../rules/features/imps';
-import { fullHealth, kindOf } from '../../../rules/features/kinds';
+import { isWinding, fullHealth, kindOf } from '../../../rules/features/kinds';
 import { HERO, kinOf, moveIn, WEAPONS, type Kin, type Weapon, type WeaponName } from '../../../rules/features/combat';
 import { STAFF } from '../../../rules/features/healing';
 import { heldFor, isHeld } from '../../../rules/features/right-clicks';
@@ -210,7 +210,7 @@ class Foe {
     this.lean(imp, now, seconds);
     const seen = slower(imp, now);
     if (this.sting) this.sting.pose(seen, now, seconds, elementsOf(this.game).ails.get(imp.id), elementsOf(this.game).shocks(imp), elementsOf(this.game).wears.has(imp.id)); else this.figure.pose(seen, now, seconds);
-    this.worn?.frame(imp.state === 'dead' ? undefined : elementsOf(this.game).wears.get(imp.id), imp.facing, imp.id, now);
+    this.worn?.frame(imp.state === 'dead' ? undefined : elementsOf(this.game).wears.get(imp.id), imp.facing, imp.id, now, isWinding(imp.state) ? Math.min(1, (1 - imp.held) / 0.35) : 0);
     // On the mountain all of it goes up or down with the ground there. In the forest only its feet do.
     if (this.game.land.beyond(imp.x, imp.z)) this.group.position.y = aboveYou(imp.x, imp.z);
     else if (!this.figure.steps) this.figure.group.position.y += footingAt(this.game.land.map, imp.x, imp.z); // long legs find the ground by themselves

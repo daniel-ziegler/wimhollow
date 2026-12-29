@@ -23,7 +23,6 @@ import { WHAT_NOW, moments } from '../moments';
 import { RecipeCard, sign, spray, type Unlocked } from '../recipe-card';
 import { isArriving } from '../../arriving';
 import { carrying } from './carry';
-import { wheelTurns } from '../wheel';
 import { chestPage, chestWindow, shelvesOf } from './chest-window';
 import { offAtOnce, wearsAtOnce } from '../quick-gear';
 import { backIn, gearSlots, slotFor, toolSlots } from './gear';
@@ -256,10 +255,10 @@ export const bag: StartScreen = app => {
     }
     if (pages.length) tell(pages, `${nameOf(pages[0]!.by!)} found a recipe page!`);
   }
-  /** The big ones wait for the end of a fight too, and go when one begins. A card that nobody had time to read comes again after it. */
+  /** The big ones wait for the end of a fight too, or until a tree or rock is done, and go when one begins. A card that nobody had time to read comes again after it. */
   function frameBig(now: number, covered: boolean) {
     if (!isBig()) return;
-    if (covered || moments.inFight(game, now)) {
+    if (covered || moments.inTheWay(game, now)) {
       bigAt = Math.max(bigAt, now + SAID_NEXT_MS);
       if (gift.item !== null) { gifts.unshift(gift.item); gift.hide(); draw(); }
       if (card.open) { if (now - cardSince < READ_MS) cards.unshift(...onCard); card.hide(); }
@@ -316,6 +315,9 @@ export const bag: StartScreen = app => {
     drawn.set(where, html);
     const at = where.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.at : undefined;
     const scroll = where.querySelector('.pockets')?.scrollTop ?? 0, of = where.querySelector<HTMLElement>('[data-of]')?.dataset.of, read = where.querySelector('.tells')?.scrollTop ?? 0;
+    // The patchwork has more than a thousand pieces. Taken out first, they aren't styled once more only to go.
+    const board = boardPage()?.element;
+    if (board && where.contains(board)) board.remove();
     where.innerHTML = html;
     const again = at ? where.querySelector<HTMLElement>(`[data-at="${at}"]`) : null;
     again?.focus({ preventScroll: true });
@@ -712,15 +714,11 @@ export const bag: StartScreen = app => {
     const slot = (e.target as Element).closest<HTMLElement>('[data-slot]');
     if (slot) { leaveBench(); take(Number(slot.dataset.slot)); (document.activeElement as HTMLElement | null)?.blur(); }
   });
-  const turnsOf = wheelTurns();
-  hotbar.addEventListener('wheel', e => { e.preventDefault(); const way = turnsOf(e); if (way) turn(way); }, { passive: false });
-  // What Wim says hangs over the land, where the mouse often is.
-  hud.addEventListener('wheel', e => { if (e.defaultPrevented || e.ctrlKey || !(e.target as Element).closest('.wim-says')) return; e.preventDefault(); const way = turnsOf(e); if (way) turn(way); }, { passive: false });
   satchel.addEventListener('click', () => { leaveBench(); toggle(); });
   handOver.showRecipe = id => {
     leaveBench();
     if (chest()) show(false);
-    show(true); bagShut = false; page = 'recipes'; shown = id; dish = null; seek = ''; trail = []; draw();
+    show(true); bagShut = false; page = 'recipes'; seek = ''; trail = []; shown = id; dish = null; draw();
     main.querySelector(`[data-recipe="${id}"]`)?.scrollIntoView({ block: 'center' });
   };
   /** Opens the bag or closes everything. While only something beside it is open, the bag comes back. */

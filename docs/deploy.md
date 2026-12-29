@@ -47,6 +47,8 @@ The free alpha for strangers is a Worker of its own, `wimhollow-play` (`wrangler
 3. In the Worker: **Settings**, **Variables and Secrets**, **Add**, type **Secret**, name `FAMILY_CODE`, typed in by a person. Until then no report arrives, but friends' worlds work. Take another code than the live game's. The team types it at `/reports`.
 4. Only when it is released: put the domain into `wrangler.alpha.jsonc` as a route with `custom_domain`, turn `workers_dev` off there, and deploy again. Then there is one address only, and nobody has a world at another.
 
+**Its recorded sounds:** open `/sounds` there with the alpha's family code and choose the sounds file (`docs/guide/music.md`). Without it the alpha has only the sounds made in code.
+
 **Before strangers get the address:** open it on a computer and a phone, start a world, reload and continue it, open a world for friends on one and join it on the other, send a report and see it at `/reports`. Then see that the live game and the prototype still run.
 
 **A new version:** merge `prototype` into `alpha` through a pull request. Then build and deploy as in step 2. Players get it at their next visit. Their worlds must still open, so the rules for saves in `CLAUDE.md` count there too.

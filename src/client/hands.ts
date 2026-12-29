@@ -10,7 +10,9 @@ class Hands {
   constructor() {
     if (typeof document === 'undefined') return; // in a test
     this.set(guess());
-    for (const type of ['pointerdown', 'pointermove'] as const) window.addEventListener(type, e => this.set(e.pointerType !== 'mouse'), { capture: true, passive: true });
+    // Browsers send a mouse that hasn't moved by themselves, for example once a page is drawn, on tablets too. That one says nothing.
+    const still = (e: PointerEvent) => e.type === 'pointermove' && e.pointerType === 'mouse' && e.movementX === 0 && e.movementY === 0;
+    for (const type of ['pointerdown', 'pointermove'] as const) window.addEventListener(type, e => { if (!still(e)) this.set(e.pointerType !== 'mouse'); }, { capture: true, passive: true });
   }
   /** Ask each time that you need it, because people may change over. */
   get touch() { return this.now; }

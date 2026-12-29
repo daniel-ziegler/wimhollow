@@ -33,8 +33,8 @@ const DOWN = { x: 0.6691, z: 0.7431 }, UP = 0.8391;
 
 /** Something covers the screen that has to be read first. */
 export const isCovered = () => showing.waits || isHiding();
-/** Something big lies over the world. A small card at the side doesn't. */
-export const isHiding = () => document.body.classList.contains('reading') || ['unlocked', 'gift'].some(id => { const e = document.getElementById(id); return e && !e.hidden; }) || document.getElementById('waking') !== null || isVictory();
+/** Something big lies over the world, the loading screen too: on a slow start Wim spoke of the first puzzle behind it, and nobody saw its first words. A small card at the side doesn't. */
+export const isHiding = () => document.querySelector('#loading:not(.gone)') !== null || document.body.classList.contains('reading') || ['unlocked', 'gift'].some(id => { const e = document.getElementById(id); return e && !e.hidden; }) || document.getElementById('waking') !== null || isVictory();
 
 export const wim: StartScreen = (app: App) => {
   const { game } = app, mine = companionOf(game), fight = fightOf(game), bubble = document.createElement('div');
@@ -74,7 +74,7 @@ export const wim: StartScreen = (app: App) => {
   const isHidden = () => document.body.classList.contains('at-cairns') || isHiding(), isQuiet = () => isHidden() || (showing.waits && !mine.isWarning);
   const away = () => Math.hypot(mine.at.x - game.position.x, mine.at.z - game.position.z);
   /** Beside something that still grows, E is for the plant. While that needs nothing, E does nothing: people who wanted to water it got Wim talking instead. A click on Wim still works. */
-  const atPlant = () => { const { x, z } = game.position; for (const t of game.land.things.values()) if (t.kind === 'planter' && cropOf(t) && !isRipe(t) && Math.hypot(t.x - x, t.z - z) < USE_REACH) return true; return false; };
+  const atPlant = () => { const { x, z } = game.position; for (const t of game.land.ofKind('planter')) if (cropOf(t) && !isRipe(t) && Math.hypot(t.x - x, t.z - z) < USE_REACH) return true; return false; };
   /** Whether it says that E talks to it. Where it leads you it speaks by itself, so there E only makes it say its short thing again. */
   const canTalk = () => mine.here && !mine.leading && still > STILL && !isBusy() && !atPlant() && !isQuiet() && away() < REACH;
   return {
@@ -96,7 +96,7 @@ export const wim: StartScreen = (app: App) => {
       if (rained === false && mine.hums(elapsedMs, SKY.uRain.value > RAINS, quiet)) { rained = true; app.ask('wim', { rained: true }); }
       const warns = mine.warns(now, quiet, isHidden());
       if (warns) app.ask('wim', { warned: warns });
-      const words = isQuiet() || !mine.here ? null : mine.line, key = words ? JSON.stringify(words) : null;
+      const words = isQuiet() || !mine.here || document.querySelector('#going-home:not([hidden])') ? null : mine.line, key = words ? JSON.stringify(words) : null;
       if (key !== shown) { shown = key; if (words) fillBubble(bubble, words); else app.pin(bubble, null); }
       if (words) overWim(app, bubble, { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, keepClear(game));
     },

@@ -18,12 +18,14 @@ export class Panel {
     struck.replaceChildren(word, ...(under ? [el('small', '', under)] : [])); struck.className = `struck ${look}`; void struck.offsetWidth; struck.classList.add('shows');
     struck.style.left = `${within(at.x, 80)}px`; struck.style.top = `${at.y}px`; this.struckAt = performance.now();
   }
-  /** What fell out of the tree, for this long. */
+  /** What fell out of a friend's tree, for this long. */
   tell(name: string, over: string, look: Rarity, at: Spot, stays: number, under: string) {
     const { found } = this;
-    found.replaceChildren(el('small', '', over), name, ...(under ? [el('small', 'also', under)] : [])); found.className = `found ${look}`; void found.offsetWidth; found.classList.add('shows');
+    found.replaceChildren(el('small', '', over), name, el('small', 'also', under)); found.className = `found ${look}`; void found.offsetWidth; found.classList.add('shows');
     found.style.left = `${within(at.x, found.offsetWidth / 2 + 8)}px`; found.style.top = `${Math.max(150, at.y)}px`; this.told = performance.now() + stays;
   }
+  /** It goes at once, for whoever begins to work. */
+  untell() { if (this.told) { this.found.classList.remove('shows'); this.told = 0; } }
   /** The world steps back for something very rare. */
   dims(at: Spot | null) { this.dim.classList.toggle('shows', !!at); if (at) { this.dim.style.setProperty('--x', `${at.x}px`); this.dim.style.setProperty('--y', `${at.y}px`); } }
   /** How to do it, for whoever hasn't yet. */

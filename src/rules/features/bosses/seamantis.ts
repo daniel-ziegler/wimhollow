@@ -101,12 +101,12 @@ export class Seamantis extends Boss {
       else if (far(p, this) > TELLS * 2) this.told.delete(p.id);
     }
   }
-  protected readonly gift = { item: 'living_thread', makes: 'healing_patch', says: 'Keep her Living Thread. Once you have a pendant, it makes Healing Light, a patch, at a workbench.' } as const;
+  protected readonly gift = { item: 'living_thread', makes: 'healing_patch', whose: 'Her' } as const;
   protected override readonly farewell = MANTIS.farewell;
   /** Each person's first time brings the Needle that begins their patchwork. */
   protected override gifts(p: Player) { const all = super.gifts(p); if (canSew(this.adventure, p)) return all;
     const items = { ...all.items, needle: 1 };
-    return isOnOwn(this.adventure, p) ? { items: { ...items, ...FROM_MANTIS.gives }, says: `Her amber is enough for two new things: ${FROM_MANTIS.recipes.map(r => itemInfo(r).name).join(' and ')}.` } : { ...all, items };
+    return isOnOwn(this.adventure, p) ? { items: { ...items, ...FROM_MANTIS.gives }, says: `You can craft two new things now: ${FROM_MANTIS.recipes.map(r => itemInfo(r).name).join(' and ')}.` } : { ...all, items };
   }
   protected override more() {
     const { thread, shade } = this;

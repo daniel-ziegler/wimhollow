@@ -6,11 +6,13 @@ import { labOf } from '../../rules/lab';
 import { onAnswered, onOpened, openEntry } from './answered';
 import { REST } from '../address';
 import { hasSetup, setupNow } from './setup';
-import { sidesOn as sides } from './sides';
+import { hideSection, section, sidesOn as sides } from './sides';
 import { ALSO, attempt, chosen, heard, isArrival, keepSaid, LIST, newThere, OTHER, PAGE, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
 import { keptHere } from './pane';
 import { hands } from '../hands';
 import './newer.css';
+import { makeReady } from './next-ready';
+import { whenOpened } from '../waiting';
 
 /** So long after a merge into the normal game, the lab should have it too. */
 const BEHIND_MS = 20 * 60_000;
@@ -35,6 +37,8 @@ interface Around {
 const doing = (f: ToTry) => f.line.replaceAll('PRESS', hands.touch ? 'Press the round button with your weapon' : 'Right click');
 const asTest = (f: ToTry): OpenTest => ({ id: f.id, title: f.name, line: '', checked: f.tests === 'done', who: '', changed: f.round });
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
+/** What to do, at the top of the left side of the page for combat. */
+const todo = make('div', 'todo');
 
 export class Newer {
   private readonly box = make('section');
@@ -90,6 +94,8 @@ export class Newer {
     } else bar.hidden = true;
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.asked = this.askedTests = -TESTS_MS; });
     window.setInterval(() => this.tick(), TICK_MS);
+    // While this page was made ready, somebody still used the one before it.
+    whenOpened(() => { this.before = keptHere.read<string[]>(BEFORE) ?? []; this.told = keptHere.read<boolean>(ABOUT) ?? false; if (this.trying && this.now) this.take(this.now); this.show(); });
   }
   /** For playing without any of it. */
   private hide(all: boolean) { this.back.blur(); document.body.classList.toggle('only-play', all); }
@@ -189,6 +195,8 @@ export class Newer {
     const { list, after, button } = this, left = waiting(), now = this.now ??= left[0] ?? LIST[0] ?? null, open = this.open && !!now, trying = this.trying && !!now, done = !!now && stateOf(now) === 'done';
     list.hidden = !open; document.body.classList.toggle('to-try-open', open);
     if (!now) return;
+    // The page that “Next” or an answer opens. A newer version is there instead, once it is known.
+    const then = this.following(now); makeReady(then && !this.version ? `/?test=rest&item=${then.id}` : null);
     const name = make('p', '', trying ? now.name : left.length ? `Next: ${now.name}` : 'You gave feedback on everything'), buttons = make('div', 'buttons');
     name.title = [now.name, now.line].filter(Boolean).join(': ');
     if (trying || left.length) this.title(name, now);
@@ -213,8 +221,10 @@ export class Newer {
     if (told) this.tell(now);
     this.lay([name, ...(after ? [saved] : []), buttons], [more, hide, this.when, ...this.newly(), ...(told ? [this.about] : [])]); if (told) this.about.scrollTop = far;
     if (open) this.fill(left, trying ? now : null);
-    // The list or the description says what to do already.
-    const notice = document.getElementById('notice'); if ((open || told) && trying && notice && notice.textContent?.startsWith(doing(now))) notice.hidden = true;
+    // Beside the fight, where it stays: a notice goes as soon as something else is said.
+    if (REST === null && sides()) { if (todo.textContent !== doing(now)) todo.textContent = doing(now); if (!todo.isConnected) section({ id: 'todo', name: 'Try this', side: 'left', element: todo }); hideSection('todo', !trying); }
+    // The list, the description or the left side says what to do already.
+    const notice = document.getElementById('notice'); if ((open || told || todo.checkVisibility()) && trying && notice && notice.textContent?.startsWith(doing(now))) notice.hidden = true;
   }
   private fill(left: readonly ToTry[], first: ToTry | null) {
     const { list, brings } = this, far = list.scrollTop, done = LIST.filter(f => f !== first && !left.includes(f));
@@ -272,6 +282,7 @@ export class Newer {
       const version = await (await fetch(VERSION, { cache: 'no-store' })).json() as Version;
       if (!(version.made > __MADE__) || version.build === __BUILD__ || version.build === this.version?.build || this.loading) return;
       this.version = version;
+      makeReady(null);
       const known = new Set(__MERGED__.map(m => m.n)), merged = (version.merged ?? []).filter(m => !known.has(m.n) && (known.size > 0 || m.at > __MADE__) && (!sidesOn() || showsHere(m)));
       const fresh = sidesOn() ? (version[PAGE === 'feel' ? 'fresh' : PAGE] ?? []).filter(f => !LIST.some(l => l.id === f.id && l.round >= (f.round ?? 0))) : [];
       const what = [...this.around.answers(version.made).filter(a => !fresh.some(f => f.id === a.entry)).map(a => a.title), ...fresh.map(f => f.name), ...merged.filter(m => !m.brings.some(id => fresh.some(f => f.id === id))).map(m => m.title)];

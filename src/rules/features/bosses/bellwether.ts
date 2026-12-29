@@ -79,7 +79,7 @@ export class Bellwether extends Boss {
 
   protected readonly key = 'sky_bell';
   protected lockedFor() { return 'It sleeps too deeply to notice. A Sky Bell would wake it.'; }
-  protected readonly gift = { item: 'storm_pearl', makes: 'bolt_patch', says: 'Its Storm Pearl makes a Lightning Bolt, a patch, at a workbench.', pendant: 'yellow_pendant' } as const;
+  protected readonly gift = { item: 'storm_pearl', makes: 'bolt_patch', whose: 'Its', pendant: 'yellow_pendant' } as const;
 
   constructor(adventure: Adventure, home: Spot) {
     super(adventure, home);
