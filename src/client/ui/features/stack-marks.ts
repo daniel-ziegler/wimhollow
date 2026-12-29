@@ -1,9 +1,10 @@
-// How many stacks each enemy has, over its head: a small symbol for each element that fills up (../stack-symbols.ts), side by side above its health bar. They make room for its stars and for the "!".
+// How many stacks each enemy has, over its head: a small symbol for each element that fills up (../stack-symbols.ts), side by side above its health bar. They make room for the "!", and for stars where those are shown.
 // /?test=feel can switch them off, under Elements.
 import './stack-marks.css';
 import { kindOf } from '../../../rules/features/kinds';
 import { tierOf } from '../../../rules/features/kinds/ranks';
 import { overStars } from '../../view/features/rank-stars';
+import { rankWays } from '../../view/features/rank-ways';
 import { clamp } from '../../../rules/numbers';
 import { ELEMENT_IDS, type Element } from '../../../rules/patchwork';
 import { elementsOf } from '../../elements';
@@ -72,7 +73,7 @@ export class StackMarks {
     if (!id) { const { boss } = this.fight; return boss && { x: boss.x, y: BOSS[boss.name], z: boss.z, room: 0 }; }
     const imp = this.fight.imps.get(id); if (!imp || imp.hp <= 0 || imp.state === 'dead') return null;
     const { tall, tallNow } = FIGURES[imp.kind], kind = kindOf(imp);
-    return { x: imp.x, y: (tallNow?.(imp) ?? tall) * (kind.power?.size ?? 1), z: imp.z, room: (tierOf(imp.rank) === 'grunt' ? 0 : ROOM.stars + overStars(imp.kind, imp.rank, kind.power?.size ?? 1)) + (imp.warns ? ROOM.warns : 0) };
+    return { x: imp.x, y: (tallNow?.(imp) ?? tall) * (kind.power?.size ?? 1), z: imp.z, room: (rankWays.tier === 'body' || tierOf(imp.rank) === 'grunt' ? 0 : ROOM.stars + overStars(imp.kind, imp.rank, kind.power?.size ?? 1)) + (imp.warns ? ROOM.warns : 0) };
   }
   private row(id: number, { x, y, z, room }: { x: number; y: number; z: number; room: number }): Row {
     const pin = document.createElement('div'), row: Row = { pin, at: { x, y, z, free: true }, room, marks: new Map() };

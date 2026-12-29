@@ -53,7 +53,8 @@ import { FIGURES, type Figure } from './figures';
 import { dressFor, postureOf } from './rank-looks';
 import { reactsOf } from '../../../rules/features/reacts';
 import { slower } from './reacts';
-import { HealthBar } from './health-bar';
+import { HealthBar, wideFor } from './health-bar';
+import { badgeOf, besideBar } from './rank-badges';
 import { coatFor } from './coats';
 import { overHorns, overStars, starsOf } from './rank-stars';
 import { rankWays, waysText } from './rank-ways';
@@ -116,12 +117,14 @@ class Marks {
   readonly group = new THREE.Group();
   private readonly bang = new THREE.Mesh(BANGS.now, BANG);
   private readonly health = new HealthBar(); private readonly bar = this.health.mesh;
-  /** For one with a tier. */
-  private readonly stars: THREE.Mesh | null;
+  /** For one with a tier: the sign at the left end of its bar, or stars. */
+  private readonly badge: THREE.Mesh | null; private readonly stars: THREE.Mesh | null;
   private readied = false; private came = false; private since = 0;
   constructor(private readonly kind: SeenImp['kind'], rank: number) {
     this.group.add(this.bar);
-    const stars = rankWays.tier === 'body' ? null : starsOf(rank);
+    const badge = rankWays.tier === 'body' ? badgeOf(rank) : null, stars = rankWays.tier === 'body' ? null : starsOf(rank);
+    this.badge = badge && new THREE.Mesh(badge, BANG);
+    if (this.badge) { this.badge.renderOrder = 6; this.group.add(this.badge); }
     this.stars = stars && new THREE.Mesh(stars, BANG);
     if (this.stars) { this.stars.renderOrder = 6; this.group.add(this.stars); }
     this.bang.renderOrder = 6;
@@ -132,6 +135,7 @@ class Marks {
     const { tall: usual, tallNow } = FIGURES[this.kind], tall = (tallNow?.(imp) ?? usual) * (kindOf(imp).power?.size ?? 1), hp = fullHealth(kindOf(imp), imp, !!imp.gear);
     this.health.show(imp.hp, hp, imp.hitAt, now);
     this.bar.visible = imp.barred = imp.hp < hp || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad));
+    if (this.badge) { this.badge.visible = this.bar.visible; this.badge.position.x = besideBar(wideFor(hp)); }
     this.group.visible = alive;
     this.group.position.set(imp.x, tall, imp.z); this.group.quaternion.copy(FACING);
     // Every blow makes it jump.
