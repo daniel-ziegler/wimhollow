@@ -203,6 +203,10 @@ export function sourcesOf(item: ItemId): Source[] {
     if (ORES[ore].gives[item]) all.push({ from: rock(ore) });
     for (const rarity of ['rare', 'epic'] as const) if ((OUT_OF_ROCKS[ore][rarity] as ItemId) === item) all.push({ from: rock(ore), rarity });
   }
+  if (item === 'pale_silk') all.push({ from: 'foes' }, { from: 'veterans' });
+  if (item === 'blue_silk') all.push({ from: 'bench' }, { from: 'elites' });
+  if (item === 'violet_silk') all.push({ from: 'bench' }, { from: 'bosses' });
+  if (item === 'golden_silk') all.push({ from: 'bench' });
   for (const id of CROP_IDS) if (cropInfo(id).fruit === item) all.push(...WILD_KINDS.filter(kind => WILD_CROPS[kind] === id).map((kind): Source => ({ from: WILD_IN[kind] })), { from: 'planters' });
   for (const kind of IMP_KIND_IDS) { const from = { name: kindNow(kind).many }; if (DROPS[kind] === item || INGREDIENTS_OF[kind] === item || (item === 'thistle_tuft' && kind === 'imp')) all.push({ from }); if (RARE_DROPS[kind] === item) all.push({ from, rarity: 'rare' }); }
   for (const boss of Object.keys(TROPHIES) as Boss[]) if (TROPHIES[boss] === item || FIRST[item] === boss) all.push({ from: { name: bossName(boss) } });
