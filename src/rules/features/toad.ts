@@ -29,9 +29,9 @@ export const TOAD = {
   health: 256,
   /** The same in worlds with gear, where people deal more damage, what every blow is multiplied by there while it is stunned, instead of `stunnedArmor`, and its `pace` there, which is full because people come with a healer and better gear. Fights are longer there, so its fire comes less often up close: `most` and `early` as in `casts`. */
   gear: { health: 850, stunned: 1.25, pace: 1, most: 3, early: 0.35 },
-  /** Each further person near adds `more` of that, 1.4 for 140%, so that four people need about as long as someone alone (npm run balance). With 110% they needed a fifth less. It grows as soon as someone comes near, and shrinks once they have been away for `gone` seconds.
+  /** Each further person near adds `more` of that, 1.1 for 110%, so that four people who meet it for the first time at level 2 or 3 need about as long as someone alone. With 140% new groups mostly lost. It grows as soon as someone comes near, and shrinks once they have been away for `gone` seconds.
    * That is long enough to walk back after being knocked out. `stagger` goes by how many there are too. */
-  group: { more: 1.4, gone: 30 },
+  group: { more: 1.1, gone: 30 },
   /** Taken off every blow. While it is stunned, less than 0 makes every blow hurt more. */
   armor: 1, stunnedArmor: -1,
   /** Blows fill a bar with their stagger. When it is full, the staff slips and the toad lies there stunned. */
