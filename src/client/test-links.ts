@@ -36,6 +36,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   // An old fence puzzle that comes out of the ground, with buttons for all that it does.
   rising: 'world=rising&show=rising&quiet',
   house: 'show=house&quiet',
+  // A small wooden house to furnish, with all five packs and plenty to make them of.
+  furnish: 'show=furnish&quiet&time=day',
   walls: 'world=wide&show=walls&quiet&time=day&at=232,258',
   // Both 70 seconds before dusk, so that Wim's warning comes first: the first dangerous night, and a later one in a yard.
   night: 'world=wide&show=night&quiet&at=291,168&from=530',
