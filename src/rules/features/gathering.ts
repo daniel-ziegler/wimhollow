@@ -168,7 +168,7 @@ export const gathering: Feature = {
       const all = adventure.gear ? spots(adventure).filter(s => !adventure.thingsOf('cairns').some(c => Math.hypot(c.x - s.x, c.z - s.z) < CAIRNS_REACH)) : spots(adventure);
       let inside = all.filter(beside).length - lies.length;
       const found = all.filter(s => there.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 4) && (!lies.length || !beside(s) || (lies.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 2) && inside-- > 0))).slice(0, Math.max(0, all.length - there.length));
-      if (item === 'rose_truffle') adventure.remember(TRUFFLES, all.length);
+      if (item === 'rose_truffle' && all.length) adventure.remember(TRUFFLES, all.length);
       if (!found.length) continue;
       for (const { x, z } of found) { if (LOW.includes(item)) adventure.clearGround(x, z); adventure.add('pickup', x, z, { item }); }
       adventure.remember(key, true);
