@@ -14,6 +14,7 @@ import { AdventureSave } from '../src/server/adventure-save';
 import { mayFollow, moveLand } from '../src/server/move-land';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
+import { bringBack, keepCopy } from '../src/server/start-over';
 import { WildSave } from '../src/server/wild-save';
 
 let sqlite: DatabaseSync, now: number;
@@ -48,6 +49,20 @@ describe('moving a saved world to the land with the Hollow', () => {
     put(5005, 'workbench', outside.x + outside.radius + 0.1, outside.z);
     adventure.bag('ada', 'branch', 7); adventure.recipe('builders_wand'); adventure.note('gathering:stone', true);
   }
+
+  it('can go back to the world from before the move, with a copy that is made only when it moves', () => {
+    lived();
+    const before = everything(), move = (land: LandName) => { const wild = new WildSave(db, land); moveLand(db, land, wild, new Save(db), new AdventureSave(db), undefined, () => keepCopy(db, now)); return wild.land; };
+    expect(move('forest-1')).toBe('forest-1');
+    expect(db.run("SELECT name FROM sqlite_master WHERE name = 'old_worlds'")).toEqual([]);
+    expect(move('forest-2')).toBe('forest-2');
+    expect(everything()).not.toEqual(before);
+    expect(move('forest-2')).toBe('forest-2');
+    expect(db.run('SELECT DISTINCT world FROM old_worlds')).toHaveLength(1);
+    expect(bringBack(db, now)).toBeNull();
+    expect(everything()).toEqual(before);
+    expect(move('forest-1')).toBe('forest-1');
+  });
 
   it('keeps bags, recipes, places, what was felled and everything people built', () => {
     lived();
