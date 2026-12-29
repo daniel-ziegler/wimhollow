@@ -14,6 +14,7 @@ import { along, batchOf, beside, can, SEASONS_FROM, STATION, stepOf, type How } 
 import { farFrom, nearestOn, solidRadius, thingInfo, type Thing } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
+import type { BossKind } from './bosses/boss';
 import { benchSpot, putStand } from './crafting';
 import type { Feature } from './feature';
 import { madeNewDish } from './levels';
@@ -68,6 +69,10 @@ export function findPage(adventure: Adventure, from: PageFrom, by?: Player): Dis
   const left = unknown(adventure).filter(id => DISHES[id].page === from);
   return foundPage(adventure, left[Math.floor(adventure.random() * left.length)], by);
 }
+const OWES = 'cooking:owes';
+/** The page of a boss. Whoever has no station yet couldn't do anything with it, so then it comes with the first one. */
+export function bossPage(adventure: Adventure, boss: BossKind) { if (adventure.thingsOf('cooking_fire').length) findPage(adventure, boss); else adventure.remember(OWES, [...owed(adventure), boss]); }
+const owed = (adventure: Adventure): BossKind[] => { const note = adventure.recall(OWES); return Array.isArray(note) ? (note as BossKind[]) : []; };
 const unknown = (adventure: Adventure) => { const book = bookOf(adventure); return DISH_IDS.filter(id => !book.made.includes(id) && !book.pages.includes(id)); };
 /** A page that somebody gives away: first of a mix that no page in the world tells of, and then of one that people find while they explore. What bosses have stays theirs. */
 export function anyPage(adventure: Adventure, by?: Player): DishId | null {
@@ -242,6 +247,7 @@ function put(adventure: Adventure, player: Player, at: Spot) {
   if (step > 1 && spot && !hasRoom(adventure.land, spot, step)) { adventure.say(player, `Your ${STATION[step - 1]!.name} needs more open ground than this.`); return; }
   const before = new Set(adventure.thingsOf('cooking_fire').map(t => t.id));
   putStand(adventure, player, 'cooking_fire', at);
+  if (owed(adventure).length && adventure.thingsOf('cooking_fire').length) { for (const boss of owed(adventure)) findPage(adventure, boss, player); adventure.remember(OWES, null); }
   const fire = step > 1 ? adventure.thingsOf('cooking_fire').find(t => !before.has(t.id)) : undefined;
   if (!fire) return;
   adventure.remember(PACKED, rest);

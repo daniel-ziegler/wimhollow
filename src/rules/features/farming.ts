@@ -123,6 +123,8 @@ export function sow(adventure: Adventure, player: Player, planter: Thing, seed: 
 }
 /** What they planted last, until they have harvested something they can cook, and then true. Gem fruit doesn't count, because everyone harvests it on the first trail. */
 const grownNote = (adventure: Adventure, player: Player) => `farming:grown:${adventure.key(player)}`;
+/** Whether they have ever harvested something they can cook. */
+export const hasHarvested = (adventure: Adventure, player: Player): boolean => adventure.recall(grownNote(adventure, player)) === true;
 /** Whether what they planted is ripe and would be their first harvest. */
 export function waitsRipe(adventure: Adventure, player: Player): boolean {
   const note = adventure.recall(grownNote(adventure, player)), planter = typeof note === 'number' ? adventure.things.get(note) : undefined;
