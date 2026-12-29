@@ -173,7 +173,7 @@ menu.begin(on => {
   // Alone there is no door to walk back in through.
   if (alone || solo) location.reload(); else reloading = true;
 });
-if (takesReports()) offerReport(() => ({ x: game.position.x, z: game.position.z, world }), text => hud.notice(text));
+if (takesReports()) offerReport(alone || solo, () => ({ x: game.position.x, z: game.position.z, world }), text => hud.notice(text));
 const lab = view.forest && !adventuring ? new Lab(view, game.land.map.spawn) : null;
 /** The screen for your own look. Pages made for trying and test links only have it with SHOW=colors, and the speed test never, because it starts by itself. */
 const picksLook = adventuring !== null && (TRY ? ['colors', 'waking'].includes(query.get('show') ?? '') : !query.has('speed-test'));
