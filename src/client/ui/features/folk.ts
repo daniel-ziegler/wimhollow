@@ -1,6 +1,6 @@
 // Talking to the moth or the heron: E next to one, or a click or tap on them. What they say is in a bubble over them, and below you write
 // whatever you like. In the free alpha you pick what you say instead, from written lines (rules/folk/choices.ts). Walking away ends it. What they tell, and who thinks of it, is up to rules/folk/.
-import { PRIZE, type FolkName } from '../../../rules/features/folk';
+import { FOLK, PRIZE, type FolkName } from '../../../rules/features/folk';
 import { choiceOf } from '../../../rules/folk/choices';
 import type { ItemId } from '../../../rules/items';
 import { SIT } from '../../../rules/folk/story';
@@ -45,7 +45,7 @@ function write(to: HTMLElement, text: string) {
 
 export const folk: StartScreen = app => {
   const { game } = app;
-  if (!game.gear) return {};
+  if (!game.gear || !FOLK.on) return {};
   const talk = talkIn(game), fight = fightOf(game), hud = document.getElementById('hud')!;
   const bubble = document.createElement('div'), words = document.createElement('div'), bar = document.createElement('form');
   bubble.id = 'folk-says'; bubble.hidden = true; bubble.setAttribute('role', 'status'); bubble.append(words);
