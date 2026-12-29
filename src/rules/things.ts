@@ -77,7 +77,7 @@ export const THINGS = {
   lantern_tower: { name: 'Old lantern tower', radius: 0.95, state: { lit: false } },
   moon_door: { name: 'Moon door', radius: s => (s.open ? 0 : 1.35), state: { open: false } },
   /** The door of the small cave that a puzzle opens. of: the puzzle's board. read: somebody has learned what is inside. See features/cave.ts. */
-  spirit_cave: { name: 'Old cave', radius: s => (s.open ? 0 : 0.8), state: { of: 'even-2', open: false, read: false } },
+  spirit_cave: { name: 'Old cave', radius: s => (s.open ? 0 : 0.8), state: { of: 'even-2', open: false, read: false, given: false, by: 0 } },
   /** The round spots of that cave that nobody walks through. */
   cave_stone: { name: 'Old stone', radius: s => Number(s.wide), state: { wide: 0.4 } },
   wild_elderberry: { name: 'Moonlit elderberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },

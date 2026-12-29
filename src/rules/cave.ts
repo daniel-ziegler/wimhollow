@@ -7,16 +7,16 @@ import type { Thing } from './things';
 
 type Spot = { x: number; z: number };
 /** An old puzzle with a cave under it, which comes up where the puzzle was. board and place are the garden's (features/puzzle-places.ts). x and z are for a puzzle that lies elsewhere than the land says. */
-export interface Cave { readonly board: string; readonly place: string; readonly x?: number; readonly z?: number; /** Its sign isn't there before somebody has beaten the Wartlock. */ readonly after?: 'wartlock'; /** What everyone gets who has come that far, once somebody has opened what stands inside, besides what the puzzle teaches. */ readonly gives?: Items; readonly learns?: readonly RecipeId[] }
+export interface Cave { readonly board: string; readonly place: string; readonly x?: number; readonly z?: number; /** Its sign isn't there before somebody has beaten the Wartlock. */ readonly after?: 'wartlock'; /** What everyone gets who has come that far, once somebody has opened what stands inside, besides what the puzzle teaches. */ readonly gives?: Items; readonly learns?: readonly RecipeId[]; /** It lies in the Mushroom Hollow, whose grass is purple. */ readonly purple?: true }
 export const CAVES: readonly Cave[] = [
   { board: 'even-2', place: 'garden18' },
   // In the open ground west of the Wartlock, on the way from there to the river.
-  { board: 'more-2', place: 'garden4', x: 288, z: 278.5, after: 'wartlock', gives: { canoe: 1 }, learns: ['canoe'] },
+  { board: 'more-2', place: 'garden4', x: 288, z: 278.5, after: 'wartlock', gives: { canoe: 1 }, learns: ['canoe'], purple: true },
 ];
 /** Those of a land. The page that shows one in a meadow has the first. */
 export const cavesOn = ({ divided, cave }: Pick<WorldMap, 'divided' | 'cave'>): readonly Cave[] => (divided ? CAVES : cave ? CAVES.slice(0, 1) : []);
-/** Milliseconds: how long a puzzle stays up once everyone has left it, how long a solved one stays, until it has sunk and the cave begins to come up, and until its door opens. */
-export const TIMES = { leaves: 900, stays: 4200, sinks: 3300, rises: 3900 } as const;
+/** Milliseconds: how long a puzzle stays up once everyone has left it, how long a solved one stays, until it has sunk and the cave begins to come up, until its door opens, and how long the crystal inside whirls before it gives what it has. */
+export const TIMES = { leaves: 900, stays: 4200, sinks: 3300, rises: 3900, whirls: 3200 } as const;
 /** The way from the cave to the camera, in radians. */
 export const FRONT = 0.733;
 /** The room's floor is an ellipse: half its width and depth, and how far its middle lies toward the camera. */
@@ -45,4 +45,4 @@ export const isAt = (garden: Spot & { wide: number; deep: number }, { x, z }: Sp
 /** The cave that this puzzle opened, if it is there. */
 export const caveOf = (things: Iterable<Thing>, board: string): Thing | null => { for (const thing of things) if (thing.kind === 'spirit_cave' && thing.state.of === board) return thing; return null; };
 /** Whether what this puzzle teaches waits in the cave, which comes up once the puzzle is solved. */
-export function waitsInside(adventure: Adventure, puzzle: string): boolean { const cave = cavesOn(adventure.land.map).find(c => c.place === puzzle); return cave !== undefined && caveOf(adventure.thingsOf('spirit_cave'), cave.board)?.state.read !== true; }
+export function waitsInside(adventure: Adventure, puzzle: string): boolean { const cave = cavesOn(adventure.land.map).find(c => c.place === puzzle); return cave !== undefined && caveOf(adventure.thingsOf('spirit_cave'), cave.board)?.state.given !== true; }

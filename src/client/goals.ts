@@ -105,7 +105,7 @@ function shrineGoal(game: Game): Goal[] {
 function oldPuzzle(game: Game): Goal[] {
   const at = FENCINGS.find(f => f.garden.cave?.after)?.garden, garden = at && [...game.land.ofKind('garden')].find(t => t.state.board === at.id);
   if (!at || !garden || garden.state.waits) return [];
-  const given = () => caveOf(game.land.ofKind('spirit_cave'), at.id)?.state.read === true;
+  const given = () => caveOf(game.land.ofKind('spirit_cave'), at.id)?.state.given === true;
   if (given()) return [];
   // Until it is up, only its sign is there to find.
   const sign = signOf(at), asleep = garden.state.up === false && !garden.state.gone;

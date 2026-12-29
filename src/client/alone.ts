@@ -19,7 +19,7 @@ import { tryItems } from '../rules/features/items-try';
 import { stationLuck, stationStep, stationSupplies, tryStation } from '../rules/features/cooking-try';
 import { tryCrops, tryFarm } from '../rules/features/farm-try';
 import { askYard, keepYard, prepareYard, type YardAsk } from '../rules/features/yard-try';
-import { isRising, keepRising, tryRising } from '../rules/features/rising-try';
+import { forgetForRising, isRising, keepRising, tryRising } from '../rules/features/rising-try';
 import { tryRain } from '../rules/features/rain-try';
 import { tryChopping } from '../rules/features/chopping-try';
 import { tryMining } from '../rules/features/mining-try';
@@ -149,6 +149,7 @@ export class Alone {
     }
     if (__TRY__) Object.assign(globalThis, { goTo: (x: number, z: number) => this.adventure?.moveTo(this.you, x, z) }); // for trying it from a script
     const { id, look, x, z, facing } = this.you;
+    if (this.adventure && TRY.includes('show=rising')) forgetForRising(this.adventure);
     tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [...this.world.land.felled], cleared: structuredClone([...this.world.land.cleared.values()]) },
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });
     arrived = true;

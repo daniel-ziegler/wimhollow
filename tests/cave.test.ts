@@ -70,6 +70,9 @@ it('comes up where its solved puzzle sank, and teaches once, inside', () => {
   const inside = fromCave(plan, 0, 0.9);
   adventure.moveTo(you, inside.x, inside.z);
   cave.ask!(adventure, you, { read: true });
+  // The crystal whirls first.
+  expect([thing()?.state.read, taught()]).toEqual([true, false]);
+  wait(TIMES.whirls + 200);
   expect(taught()).toBe(true);
   // A world that starts again lays no new garden there, and no second cave.
   puzzle.open!(adventure); wait(12_000);
@@ -95,7 +98,7 @@ it('the one near the Wartlock has no sign before it is beaten, and its cave give
   expect([thing()?.state.open, adventure.bag(you).canoe]).toEqual([true, undefined]);
   const inside = fromCave(plan, 0, 0.9);
   adventure.moveTo(you, inside.x, inside.z);
-  cave.ask!(adventure, you, { read: true }); wait(500);
-  cave.ask!(adventure, you, { read: true }); wait(500);
+  cave.ask!(adventure, you, { read: true }); wait(TIMES.whirls + 500);
+  cave.ask!(adventure, you, { read: true }); wait(TIMES.whirls + 500);
   expect([adventure.bag(you).canoe, adventure.knows('canoe')]).toEqual([1, true]);
 }, 60_000);

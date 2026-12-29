@@ -29,7 +29,7 @@ export function raiseCave(adventure: Adventure, at: Garden, used = false) {
   }
   for (let x = -4.2; x <= 4.2; x += 0.9) for (let z = -4.2; z <= 3.6; z += 0.9) { const spot = fromCave(at, x, z); adventure.clearGround(spot.x, spot.z); }
   const door = fromCave(at, 0, MOUTH.z);
-  adventure.add('spirit_cave', door.x, door.z, { of: at.id, open: used, read: used });
+  adventure.add('spirit_cave', door.x, door.z, { of: at.id, open: used, read: used, given: used });
   for (const { x, z, wide } of solids()) { const spot = fromCave(at, x, z); adventure.add('cave_stone', spot.x, spot.z, { wide }); }
 }
 /** As it was before the puzzles were solved: nothing there but the signs. */
