@@ -14,9 +14,11 @@ import { far, round as tidy } from '../numbers';
 
 const { stone: STONE } = CRAGS;
 
+/** How wide a Moletain is out of the ground, for people and for blasts. */
+export const PEAK_WIDE = 0.75;
 /** What nobody can walk into: the stones that are up, and a Moletain out of the ground. */
 export const bodiesOf = (stones: Iterable<{ x: number; z: number }>, foes: Iterable<{ readonly kind: string; readonly state: Parameters<typeof isUnder>[0]; x: number; z: number }>) =>
-  [...[...stones].map(({ x, z }) => ({ x, z, radius: STONE.radius })), ...[...foes].filter(o => o.kind === 'moletain' && !isUnder(o.state) && o.state !== 'dead').map(({ x, z }) => ({ x, z, radius: 0.75 }))];
+  [...[...stones].map(({ x, z }) => ({ x, z, radius: STONE.radius })), ...[...foes].filter(o => o.kind === 'moletain' && !isUnder(o.state) && o.state !== 'dead').map(({ x, z }) => ({ x, z, radius: PEAK_WIDE }))];
 
 function rise(adventure: Adventure, stone: Stone) {
   stone.up = true;
@@ -56,6 +58,7 @@ export const crags: Feature = {
   step(adventure) {
     const here = cragsIn(adventure), { now } = adventure, { land } = adventure;
     if (here.coats.size) { const all = new Set(impsIn(adventure).values()); for (const [id, coat] of here.coats) if (!all.has(coat.by)) { here.coats.delete(id); tell(adventure, { t: 'coat', by: id, at: null }); } }
+    here.peaks = [...impsIn(adventure).values()].filter(o => o.kind === 'moletain' && !isUnder(o.state) && o.state !== 'dead').map(({ x, z, state }) => ({ x, z, radius: PEAK_WIDE, raises: state === 'emerge' || state === 'wind' || state === 'slap' }));
     here.blasts = here.blasts.filter(blast => fly(adventure, blast));
     here.stones = here.stones.filter(s => {
       if (!s.up && now >= s.rises) rise(adventure, s);
