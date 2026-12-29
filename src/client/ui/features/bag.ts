@@ -17,7 +17,7 @@ import { inOrder, onShelves } from '../recipe-order';
 import { isPatch, kindOf } from '../kinds';
 import { looksNow, overlay, picture, SATCHEL, showKinds } from '../pictures';
 import { WHAT_NOW, moments } from '../moments';
-import { RecipeCard, sign, spray } from '../recipe-card';
+import { RecipeCard, sign, spray, type Unlocked } from '../recipe-card';
 import { isArriving } from '../../arriving';
 import { chestPage, chestWindow, shelvesOf } from './chest-window';
 import { offAtOnce, QUICK, wearsAtOnce } from '../quick-gear';
@@ -91,6 +91,8 @@ const DRAG = 7;
 const SAID_AFTER_MS = 1100, SAID_NEXT_MS = 350, FROM_PUZZLE_MS = 1000;
 /** Milliseconds until someone has surely read the big card of recipes. */
 const READ_MS = 1500;
+/** So many recipes share one big card. */
+const CARD_HOLDS = 12;
 /** With more rows than this, the rest is only counted. */
 const MOST_ROWS = 4;
 /** How long Wim's warning stays in an open chest, in milliseconds. */
@@ -186,66 +188,67 @@ export const bag: StartScreen = app => {
   let old: ReadonlySet<RecipeId> | null = null;
   /** Every recipe that was known when this was last drawn. */
   let known = new Set<RecipeId>();
-  /** What still has to be said (moments.ts). mine: it is yours to celebrate, or null while nobody knows whose it is. by: who solved the puzzle that it came from. */
-  let news: { recipe?: RecipeId; item?: ItemId; now?: string; mine: boolean | null; by?: number }[] = [], sayAt = 0;
+  /** What still has to be said. page: for the recipe book. mine: you unlocked it, so everything but what a friend's puzzle brought or a friend found. by: who solved the puzzle that it came from, or found the page. */
+  interface News { recipe?: RecipeId; item?: ItemId; page?: DishId; now?: string; mine: boolean; by?: number }
+  let news: News[] = [], sayAt = 0;
   /** The last puzzle that was solved: by whom, whether you were at it too, and until when what comes is from it. */
   let solved: { by: number; mine: boolean; until: number } | null = null;
   let landed: ItemId | null = null;
   const slotOf = (item: ItemId) => (item === made ? hotbar.querySelector('.fresh') : bar.includes(item) ? hotbar.querySelector(`[data-slot="${bar.indexOf(item)}"]`) : toolOf(item) ? worn.querySelector(`[data-tool="${toolOf(item)}"]`) : null);
   const leaves = new Leaves();
-  /** Only for whoever solved the puzzle: what it gave, shown big one after the other, and then one big card with its recipes. bigAt: not before then. */
-  let gifts: ItemId[] = [], cards: RecipeId[] = [], onCard: RecipeId[] = [], cardSince = 0, bigAt = 0;
+  /** What you unlocked: things, shown big one after the other, and then one big card with all the recipes. bigAt: not before then. */
+  let gifts: ItemId[] = [], cards: Unlocked[] = [], onCard: Unlocked[] = [], cardSince = 0, bigAt = 0;
   const next = () => { bigAt = performance.now() + SAID_NEXT_MS; draw(); };
   const gift = new Gift(leaves, item => slotOf(item) ?? satchel, item => { landed = item; next(); if (item === made && hand === FRESH) peek(); });
   const card = new RecipeCard(leaves, satchel, () => { satchel.classList.add('landed'); next(); });
   hud.append(gift.element, card.element, leaves.front);
   /** Whether an item's slot still looks empty, because the item is on its way there. In a fight it is there at once. */
-  const comes = (item: ItemId) => !open && count(item) === 1 && !inFight() && (gift.item === item || gifts.includes(item) || news.some(n => n.item === item && n.mine && n.by !== undefined));
+  const comes = (item: ItemId) => !open && count(item) === 1 && !inFight() && (gift.item === item || gifts.includes(item) || news.some(n => n.item === item && n.mine && (n.by !== undefined || isUnlock(n))));
   /** What is still to come or to be seen of the big ones. */
   const isBig = () => gifts.length > 0 || cards.length > 0 || gift.item !== null || card.open;
   const comesFrom = () => (solved && performance.now() < solved.until ? { by: solved.by, mine: solved.mine } : null);
-  const hear = (what: { recipe: RecipeId } | { item: ItemId; now?: string }, after: number) => { news.push({ mine: 'item' in what ? true : null, ...what, ...comesFrom() }); sayAt = performance.now() + after; };
+  const hear = (what: { recipe: RecipeId } | { item: ItemId; now?: string }, after: number) => { news.push({ mine: true, ...what, ...comesFrom() }); sayAt = performance.now() + after; };
   moments.got = (item, now) => {
     const same = news.find(n => n.item === item);
     if (same) same.now = now; else hear({ item, now }, SAID_AFTER_MS);
   };
-  /** What your own puzzle gave comes up big. All else that waits becomes one small moment for what is yours, and one for what others did. */
+  moments.page = (page, by) => { news.push({ page, mine: by === undefined || by === game.you, by }); sayAt = performance.now() + SAID_AFTER_MS; };
+  /** The first of something to wear, the needle, and what wakes a boss are unlocked like a recipe. Anything else you are given stays small. */
+  const isUnlock = (n: News) => n.item !== undefined && (n.now !== undefined || n.item === 'needle' || itemInfo(n.item).wear !== undefined || WHAT_NOW[n.item]?.startsWith('Wakes') === true);
+  /** Whatever you unlock comes up big, wherever it came from. What friends' puzzles brought becomes one small moment, and so does any other thing you were given. */
   function sayAll() {
-    const all = news.splice(0), given = all.some(n => n.item && n.mine), alone = game.people.size < 2;
-    const isMine = (n: (typeof all)[number]) => n.mine ?? (given || alone), isOwnPuzzle = (n: (typeof all)[number]) => n.by !== undefined && isMine(n), mine = all.filter(n => isMine(n) && !isOwnPuzzle(n)), others = all.filter(n => !isMine(n));
-    const itemOf = (n: (typeof all)[number]) => n.item ?? RECIPES[n.recipe!].makes, nameOf = (n: (typeof all)[number]) => ITEMS[itemOf(n)].name;
-    for (const n of all.filter(isOwnPuzzle)) if (n.item) gifts.push(n.item); else cards.push(n.recipe!);
-    const tell = (some: typeof all, title: string, text?: string, begins?: () => void) => {
-      const rows = [...some.filter(n => n.item), ...some.filter(n => n.recipe)], more = rows.length - MOST_ROWS;
+    const all = news.splice(0), others = all.filter(n => !n.mine), small: News[] = [];
+    const itemOf = (n: News): ItemId => n.item ?? n.page ?? RECIPES[n.recipe!].makes;
+    for (const n of all) if (n.mine) { if (n.recipe) cards.push({ recipe: n.recipe }); else if (n.page) cards.push({ page: n.page }); else if (n.by !== undefined || isUnlock(n)) gifts.push(n.item!); else small.push(n); }
+    const tell = (some: News[], title: string, text?: string, begins?: () => void) => {
+      const rows = [...some.filter(n => n.item), ...some.filter(n => !n.item)], more = rows.length - MOST_ROWS;
       moments.tell({
         title, begins,
-        rows: rows.slice(0, more > 0 ? MOST_ROWS - 1 : MOST_ROWS).map(n => ({ picture: picture(itemOf(n)), name: nameOf(n), text: n.item ? n.now ?? WHAT_NOW[n.item] : text })),
+        rows: rows.slice(0, more > 0 ? MOST_ROWS - 1 : MOST_ROWS).map(n => ({ picture: n.page ? picture(n.page, false, true) : picture(itemOf(n)), name: ITEMS[itemOf(n)].name, text: n.item ? n.now ?? WHAT_NOW[n.item] : text })),
         after: more > 0 ? `and ${more + 1} more` : undefined,
       });
     };
-    if (mine.length) {
-      const items = mine.filter(n => n.item), recipes = mine.filter(n => n.recipe);
-      tell(mine, !recipes.length ? 'You got' : recipes.length > 1 ? 'New recipes!' : 'New recipe!', items.length ? 'New recipe' : undefined, () => {
-        if (recipes.length) satchel.classList.add('landed');
-        landed = items[0]?.item ?? null; draw();
-        if (landed !== null && landed === made && hand === FRESH) peek();
-      });
+    if (small.length) tell(small, 'You got', undefined, () => {
+      landed = small[0]!.item ?? null; draw();
+      if (landed !== null && landed === made && hand === FRESH) peek();
+    });
+    const nameOf = (by: number) => game.people.get(by)?.name ?? 'Someone', pages = others.filter(n => n.page), solvedFor = others.filter(n => !n.page);
+    if (solvedFor.length) {
+      const who = [...new Set(solvedFor.flatMap(n => n.by ?? []))];
+      tell(solvedFor, who.length > 1 ? 'Friends solved puzzles for everyone!' : `${nameOf(who[0]!)} solved a puzzle for everyone!`, 'New recipe');
     }
-    if (others.length) {
-      const who = [...new Set(others.flatMap(n => n.by ?? []))];
-      tell(others, who.length > 1 ? 'Friends solved puzzles for everyone!' : who.length ? `${game.people.get(who[0]!)?.name ?? 'Someone'} solved a puzzle for everyone!` : others.length > 1 ? 'New recipes!' : 'New recipe!', who.length ? 'New recipe' : undefined);
-    }
+    if (pages.length) tell(pages, `${nameOf(pages[0]!.by!)} found a recipe page!`);
   }
   /** The big ones wait for the end of a fight too, and go when one begins. A card that nobody had time to read comes again after it. */
   function frameBig(now: number, covered: boolean) {
     if (!isBig()) return;
     if (covered || moments.inFight(game, now)) {
       bigAt = Math.max(bigAt, now + SAID_NEXT_MS);
-      if (gift.item !== null) { gift.hide(); draw(); }
+      if (gift.item !== null) { gifts.unshift(gift.item); gift.hide(); draw(); }
       if (card.open) { if (now - cardSince < READ_MS) cards.unshift(...onCard); card.hide(); }
     } else if (!card.open && gift.item === null && now >= bigAt) {
       if (gifts.length) gift.show(gifts.shift()!);
-      else { onCard = cards.splice(0, game.gear ? 6 : 1); cardSince = now; card.show(onCard); }
+      else { onCard = cards.splice(0, game.gear ? CARD_HOLDS : 1); cardSince = now; card.show(onCard); }
     }
   }
   // It watches everything with a `data-tip` on the whole screen, not only the bag.
@@ -267,7 +270,9 @@ export const bag: StartScreen = app => {
   const isShown = (id: string) => document.getElementById(id)?.hidden === false;
   /** Whether something else fills the screen. */
   const busy = () => open || document.body.matches('.at-garden:not(.between-stones), .reading') || isShown('bench') || isShown('reward');
-  const markOld = (recipes: RecipeId[]) => { old = new Set([...(old ?? []), ...recipes]); app.ask('bag', { old: recipes }); };
+  /** What you looked at in the bag or at the workbench since you came. Its card still comes once that is closed. */
+  const lookedAtNow = new Set<RecipeId>();
+  const markOld = (recipes: RecipeId[]) => { for (const id of recipes) lookedAtNow.add(id); old = new Set([...(old ?? []), ...recipes]); app.ask('bag', { old: recipes }); };
   handOver.fresh = () => fresh().filter(id => !byHand(game.gear, id));
   handOver.looked = recipes => { if (recipes.length) { markOld(recipes); draw(); } };
   if (DEV) {
@@ -932,7 +937,7 @@ export const bag: StartScreen = app => {
       if (hand === FRESH && !made && last && bar.includes(last)) hand = bar.indexOf(last);
       if (hand !== null && !inSlot(hand)) take(null);
       old = new Set(packed.old);
-      news = news.filter(n => !n.recipe || !old!.has(n.recipe));
+      news = news.filter(n => !n.recipe || !old!.has(n.recipe) || lookedAtNow.has(n.recipe));
       draw();
       // Something else took its slot, or its time was up, so show where it went.
       if (last && last !== made && count(last) && from) fly(last, from, slotOf(last) ?? satchel);
@@ -952,7 +957,7 @@ export const bag: StartScreen = app => {
       if (news.length) { if (covered || moments.inFight(game, now)) sayAt = Math.max(sayAt, now + SAID_NEXT_MS); else if (now >= sayAt && !isArriving(now)) sayAll(); }
       frameBig(now, covered);
       moments.frame(now, game, covered || isBig());
-      showing.waits = news.some(n => n.mine !== false) || gifts.length > 0 || cards.length > 0 || moments.own;
+      showing.waits = news.some(n => n.mine) || gifts.length > 0 || cards.length > 0 || moments.own;
       const stage = open && page === 'outfits' ? pack.querySelector<HTMLCanvasElement>('.wearing canvas') : null;
       if (stage) { // It turns around once when it comes up, and then only looks about.
         seenFor += seconds;

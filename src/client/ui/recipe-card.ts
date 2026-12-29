@@ -1,5 +1,6 @@
-// The big card for recipes from a puzzle, only for whoever solved it, after Becca's concept art. Everybody else hears of them from moments.ts. It pops up in a burst of leaves, and flies into the bag when you go on.
-import { ITEMS, listItems, RECIPES, type RecipeId } from '../../rules/items';
+// The big card for every recipe that someone unlocks, after Becca's concept art. Only those from a friend's puzzle are said by moments.ts instead. It pops up in a burst of leaves, and flies into the bag when you go on.
+import type { DishId } from '../../rules/dishes';
+import { ITEMS, listItems, RECIPES, type ItemId, type RecipeId } from '../../rules/items';
 import { LEAF, leaf, star, type Leaves } from './leaves';
 import { picture } from './pictures';
 import './recipe-card.css';
@@ -30,6 +31,10 @@ export const pop = (t: number) => 1 + 2.9 * (t - 1) ** 3 + 1.9 * (t - 1) ** 2;
 const STAYS = 0.7, FLIES = 0.6;
 const WALKING = /^(Key[WASD]|Arrow\w+|Space)$/;
 
+/** A recipe, or a page for the recipe book. */
+export type Unlocked = { recipe: RecipeId } | { page: DishId };
+const makesOf = (one: Unlocked): ItemId => ('page' in one ? one.page : RECIPES[one.recipe].makes), pictureOf = (one: Unlocked) => ('page' in one ? picture(one.page, false, true) : picture(makesOf(one)));
+
 export class RecipeCard {
   private readonly all = document.createElement('div');
   private readonly card: HTMLElement;
@@ -57,26 +62,26 @@ export class RecipeCard {
   get element() { return this.all; }
   get open() { return !this.all.hidden; }
 
-  /** Several at once, as a puzzle in a world with gear teaches them, share one card with only their names. */
-  show(recipes: readonly RecipeId[]) {
+  /** Several at once, as a puzzle or a new material teaches them, share one card with only their names. */
+  show(recipes: readonly Unlocked[]) {
     const [recipe] = recipes;
     if (!recipe) return;
     const many = recipes.length > 1;
-    this.card.classList.toggle('many', many);
+    this.card.classList.toggle('many', many); this.card.classList.toggle('lots', recipes.length > 6);
     if (many) {
-      this.card.setAttribute('aria-label', `New recipes: ${recipes.map(r => ITEMS[RECIPES[r].makes].name).join(', ')}. Put them in your bag.`);
-      this.card.innerHTML = `${SHEET('New recipes!')}<span class="in">${recipes.map(r => RECIPES[r].makes).map(item => `<span>${picture(item)}<strong>${ITEMS[item].name}</strong></span>`).join('')}</span>`;
+      this.card.setAttribute('aria-label', `New recipes: ${recipes.map(r => ITEMS[makesOf(r)].name).join(', ')}. Put them in your bag.`);
+      this.card.innerHTML = `${SHEET('New recipes!')}<span class="in">${recipes.map(r => `<span>${pictureOf(r)}<strong>${ITEMS[makesOf(r)].name}</strong></span>`).join('')}</span>`;
     } else this.one(recipe);
     this.age = 0; this.bursts = 0; this.left = null;
     this.all.hidden = false;
     this.frame(0);
   }
-  private one(recipe: RecipeId) {
-    const { makes, needs } = RECIPES[recipe], { name } = ITEMS[makes];
+  private one(recipe: Unlocked) {
+    const { name } = ITEMS[makesOf(recipe)];
     this.card.setAttribute('aria-label', `New recipe: ${name}. Put it in your bag.`);
     this.card.innerHTML = `${SHEET('New recipe!')}
-      <span class="in"><span class="hero"><svg class="star" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 74)}" fill="#ffdf86"/><polygon points="${star(14, 80, 62)}" fill="#fff8dc"/></svg>${picture(makes)}</span><strong>${name}</strong>
-      <span class="needs">${listItems(needs).map(([item, count]) => `<span>${picture(item)}<b>${count}</b>${ITEMS[item].name}</span>`).join('')}</span></span>`;
+      <span class="in"><span class="hero"><svg class="star" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 74)}" fill="#ffdf86"/><polygon points="${star(14, 80, 62)}" fill="#fff8dc"/></svg>${pictureOf(recipe)}</span><strong>${name}</strong>
+      <span class="needs">${'page' in recipe ? 'For your recipe book' : listItems(RECIPES[recipe.recipe].needs).map(([item, count]) => `<span>${picture(item)}<b>${count}</b>${ITEMS[item].name}</span>`).join('')}</span></span>`;
   }
   close() { if (this.open && this.left === null && this.age > STAYS) this.left = this.age; }
   /** Takes it away at once. */
