@@ -329,7 +329,7 @@ export const cairns = {
   shapes: {
     // Drawn below instead, because the stones move.
     cairns: { look: () => null, draw: () => ({}) },
-    cairn_slab: { look: s => (s.old === true ? null : s.small === true ? 'small' : ''), draw: look => ({ solid: look === 'small' ? smallSlab() : slab() }) },
+    cairn_slab: { look: s => (s.small === true ? 'small' : ''), draw: look => ({ solid: look === 'small' ? smallSlab() : slab() }) },
   },
   live,
 } satisfies FeatureView;

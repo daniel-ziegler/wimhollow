@@ -11,6 +11,8 @@ import { CodeSave } from './code-save';
 import type { Database, Row } from './save';
 import { WimSave } from './wim-save';
 import { WIM_PATH } from '../rules/wim-lines';
+import { answerSounds, SoundSave } from './sound-save';
+import { SOUNDS_PATH } from '../rules/sound-files';
 
 /** The network that a report comes from, as index.ts saw it. */
 export const FROM = 'X-Report-From';
@@ -24,6 +26,9 @@ export class NoteHost extends DurableObject<Env> {
   private wim: WimSave | undefined;
   /** Only in the one that is named `reports`, which has no notes either. */
   private reports: ReportSave | undefined;
+
+  /** Only in the one that is named `sounds`. */
+  private sounds: SoundSave | undefined;
 
   /** Only in the one that is named `plays`. */
   private plays: PlaySave | undefined;
@@ -61,6 +66,7 @@ export class NoteHost extends DurableObject<Env> {
       const wim = this.wim ??= new WimSave(this.db, () => Date.now()), kept = request.method === 'GET' || wim.write(await request.text());
       return Response.json(kept ? wim.all() : { state: 'not-kept' }, { status: kept ? 200 : 400, headers });
     }
+    if (pathname === SOUNDS_PATH) return answerSounds(this.sounds ??= new SoundSave(this.db, () => Date.now()), request);
     if (pathname === REPORTS_PATH || pathname === REPORT_DONE_PATH) {
       const reports = this.reports ??= new ReportSave(this.db, () => Date.now()), before = Number(query.get('before'));
       if (request.method === 'GET') return Response.json(reports.list(before > 0 ? before : null), { headers });

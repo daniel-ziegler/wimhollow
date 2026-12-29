@@ -10,7 +10,7 @@ import { IMPS, STACK, STILTS, TOPS } from '../../../rules/features/kinds/lighter
 import { SNARE } from '../../../rules/features/kinds/netter';
 import { NET, ROCK } from '../../../rules/features/nets';
 import { PEAK, PEAKS } from '../../../rules/features/kinds/grumpeak';
-import { RARER } from '../../../rules/features/drops';
+import { RARE_ODDS } from '../../../rules/features/drops';
 import { LAND } from '../../view/features/land-marks';
 import { REMADE, remadeAnew, useRemade } from '../../../rules/features/kinds/remade';
 import { CHASE } from '../../../rules/features/kinds/thistle-cub';
@@ -40,7 +40,7 @@ const CLIMB: readonly (readonly [MoreId, ImpKind, part: string, name: string, mo
 ];
 const climbs = CLIMB.flatMap(([id, kind, part, name, most]) => TIER_IDS.slice(1).map(tier => slider(kind, part, MORE[id], tier, `${tier[0]!.toUpperCase()}${tier.slice(1)}: ${name}`, 0, most, 1, 1, `more-${id}-${tier}`)));
 const KNOBS: readonly Slider[] = [
-  slider('all', 'All new versions', REMADE, 'most', 'How many attack one person at once', 1, 8, 1), slider('all', 'All new versions', REMADE, 'mean', 'How hard they hit (1: as built)', 0.5, 2, 0.05), slider('all', 'All new versions', RARER as { elite: number }, 'elite', 'How often an Elite drops its rare thing (1: always)', 0, 1, 0.05),
+  slider('all', 'All new versions', REMADE, 'most', 'How many attack one person at once', 1, 8, 1), slider('all', 'All new versions', REMADE, 'mean', 'How hard they hit (1: as built)', 0.5, 2, 0.05), slider('all', 'All new versions', RARE_ODDS, 'elite', 'How often an Elite drops its rare thing (1: always)', 0, 1, 0.01),
   cub('hp', 'Health', 5, 100, 1), cub('damage', 'Damage', 0, 60, 1), cub('runs', 'Speed (a walk is 4.4)', 2, 9, 0.1), cub('chases', 'Speed with its paw raised', 0, 9, 0.1), cub('near', 'Sees you from, in tiles', 3, 14, 0.5),
   cub('start', 'Raises its paw this near, in tiles', 1, 5, 0.1), cub('wind', 'Warning, in seconds', 0.1, 1.5, 0.01, S), cub('lock', 'Stops turning this long before, in seconds', 0, 0.6, 0.01, S), cub('far', 'How far it slashes, in tiles', 0.8, 4, 0.05), cub('arc', 'How far around it slashes, to each side', 0.3, 3.1, 0.05),
   cub('rest', 'Rests after a hit, in seconds', 0, 3, 0.05, S), cub('again', 'Rests after a miss, in seconds', 0, 3, 0.05, S),

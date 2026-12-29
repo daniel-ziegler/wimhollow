@@ -66,19 +66,28 @@ export function join(parts: THREE.BufferGeometry[], share = true): THREE.BufferG
 }
 /** Triangles that meet at a corner and agree on everything about it share it, so the graphics chip works it out once. The shape looks exactly the same. */
 export function shareCorners(shape: THREE.BufferGeometry): THREE.BufferGeometry {
-  const lists = Object.values(shape.attributes).map(a => ({ size: a.itemSize, bits: new Int32Array((a.array as Float32Array).buffer, (a.array as Float32Array).byteOffset, a.array.length) }));
-  const count = shape.getAttribute('position').count, now = new Uint32Array(count), firsts = new Int32Array(count);
-  let room = 1, found = 0;
+  // All that is known about one corner lies side by side, as bits, so that comparing two of them is quick: the loading screen does this for some hundred thousand corners.
+  const count = shape.getAttribute('position').count, all = Object.values(shape.attributes), wide = all.reduce((sum, a) => sum + a.itemSize, 0), bits = new Int32Array(count * wide), now = new Uint32Array(count), firsts = new Int32Array(count);
+  let room = 1, found = 0, across = 0;
+  for (const { array, itemSize } of all) {
+    const from = new Int32Array((array as Float32Array).buffer, (array as Float32Array).byteOffset, array.length);
+    for (let k = 0; k < itemSize; k++, across++) for (let at = k, to = across; at < from.length; at += itemSize, to += wide) bits[to] = from[at]!;
+  }
   while (room < count * 2) room *= 2;
   const table = new Int32Array(room);
-  const same = (i: number, j: number) => lists.every(({ size, bits }) => { for (let k = 0; k < size; k++) if (bits[i * size + k] !== bits[j * size + k]) return false; return true; });
   for (let i = 0; i < count; i++) {
+    const at = i * wide;
     let hash = 0;
-    for (const { size, bits } of lists) for (let k = 0; k < size; k++) { hash = Math.imul(hash ^ bits[i * size + k]!, 0x9e3779b1); hash ^= hash >>> 15; }
-    let slot = hash & (room - 1);
-    while (table[slot] && !same(i, firsts[table[slot]! - 1]!)) slot = (slot + 1) & (room - 1);
-    if (!table[slot]) { firsts[found++] = i; table[slot] = found; }
-    now[i] = table[slot]! - 1;
+    for (let k = at; k < at + wide; k++) { hash = Math.imul(hash ^ bits[k]!, 0x9e3779b1); hash ^= hash >>> 15; }
+    let slot = hash & (room - 1), known = table[slot]!;
+    for (; known; slot = (slot + 1) & (room - 1), known = table[slot]!) {
+      const other = firsts[known - 1]! * wide;
+      let k = 0;
+      while (k < wide && bits[at + k] === bits[other + k]) k++;
+      if (k === wide) break;
+    }
+    if (!known) { firsts[found++] = i; table[slot] = known = found; }
+    now[i] = known - 1;
   }
   const out = new THREE.BufferGeometry();
   for (const [name, a] of Object.entries(shape.attributes)) {

@@ -1,0 +1,73 @@
+// The end of the alpha on land with the larger market: the power of the Tollstorm draws Wim back to the ruined market, and beside the moon gate in its middle half of the city rebuilds itself.
+// It happens once in a world, for everyone who is there. Whoever comes later finds the city that way, and Wim says the same about it. Older land keeps the lantern tower instead (features/tower.ts).
+import type { Adventure } from '../adventure';
+import { PLAYER_RADIUS } from '../config';
+import { fromMarket } from '../market';
+import { far } from '../numbers';
+import type { Player } from '../world';
+import { isDown } from './combat';
+import type { Feature } from './feature';
+import { FROM_STORM, towerStage } from './tower';
+
+/** ready: Wim wants to go back there with them. done: they have seen the city half rebuilt, which is the end of the alpha. */
+export type MendStage = 'ready' | 'done';
+/** now: it has just come to that. since: the city is rebuilding, for so many milliseconds already, and they see it. */
+export interface MendNews { stage: MendStage | null; now?: true; since?: number }
+
+/** Beside the moon gate, where it begins by itself, and how near someone has to come. */
+export const GATE = fromMarket(0, 0.1), BEFORE_GATE = fromMarket(0, 4.4);
+const NEAR = 3.4;
+/** From so far everyone sees it, and so near whoever comes later does, in tiles. */
+const SEES = 48, LATER = 14;
+/** Milliseconds: until Wim lets go of the power, until the last stone lies, and until all of it is over. The walls are solid from then on. */
+export const MENDS = { wakes: 7400, builds: 19_200, fades: 3600 } as const;
+export const MENDED = MENDS.wakes + MENDS.builds + MENDS.fades;
+
+const noteOf = (adventure: Adventure, player: Player) => `mending:${adventure.key(player)}`;
+export const mendStage = (adventure: Adventure, player: Player): MendStage | null => { const at = adventure.recall(noteOf(adventure, player)); return at === 'ready' || at === 'done' ? at : null; };
+const moves = (adventure: Adventure, player: Player, stage: MendStage) => adventure.remember(noteOf(adventure, player), stage);
+const isHere = (adventure: Adventure) => adventure.land.map.market === 'large';
+
+/** The new walls stand, so nobody and nothing may be inside one. */
+function makeRoom(adventure: Adventure) {
+  const { land } = adventure, inside = (at: { x: number; z: number }) => land.inMarket(at.x, at.z) && !land.hasRoom(at.x, at.z, PLAYER_RADIUS);
+  for (const player of adventure.players.values()) if (inside(player)) { const { x, z } = land.nearestFree(player.x, player.z); adventure.moveTo(player, x, z); }
+  for (const thing of [...adventure.things.values()]) {
+    if (!/^(wild_|ore_rock|pickup|loot)/.test(thing.kind) || !inside(thing)) continue;
+    adventure.remove(thing);
+    if (thing.kind === 'loot') { const { x, z } = land.nearestFree(thing.x, thing.z); adventure.add('loot', x, z, thing.state); }
+  }
+}
+
+export const mending: Feature = {
+  gear: true,
+  joined(adventure, player) {
+    const [city] = adventure.thingsOf('old_city'), runs = city && city.state.done !== true && far(player, GATE) < SEES;
+    adventure.news('mending', { stage: isHere(adventure) ? mendStage(adventure, player) : null, ...(runs && { since: Math.max(0, adventure.now - Number(city.state.began)) }) } satisfies MendNews, player);
+  },
+  step(adventure) {
+    if (!isHere(adventure)) return;
+    const [city] = adventure.thingsOf('old_city'), players = [...adventure.players.values()];
+    if (city && city.state.done !== true && adventure.now - Number(city.state.began) >= MENDED) {
+      adventure.change(city, { done: true });
+      makeRoom(adventure);
+      // Friends who came along have seen it too, also those who weren't at the Tollstorm.
+      for (const p of players) if (far(p, GATE) < SEES && mendStage(adventure, p) !== 'done') { moves(adventure, p, 'done'); adventure.news('mending', { stage: 'done' } satisfies MendNews, p); }
+      return;
+    }
+    for (const player of players) {
+      const stage = mendStage(adventure, player);
+      if (stage === null) {
+        // Whoever was at the lantern tower before this came sees it as well.
+        const bag = adventure.bag(player);
+        if (FROM_STORM.some(item => bag[item]) || towerStage(adventure, player) !== null) { moves(adventure, player, 'ready'); adventure.news('mending', { stage: 'ready', now: true } satisfies MendNews, player); }
+      } else if (stage === 'ready' && !isDown(adventure, player)) {
+        if (city?.state.done === true) { if (far(player, GATE) < LATER) { moves(adventure, player, 'done'); adventure.news('mending', { stage: 'done', now: true } satisfies MendNews, player); } } else if (!city && far(player, BEFORE_GATE) < NEAR) {
+          adventure.add('old_city', GATE.x, GATE.z, { began: adventure.now });
+          for (const p of players) if (far(p, GATE) < SEES) adventure.news('mending', { stage: mendStage(adventure, p), since: 0 } satisfies MendNews, p);
+          return;
+        }
+      }
+    }
+  },
+};

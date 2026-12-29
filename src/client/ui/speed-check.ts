@@ -4,6 +4,8 @@ import { IMP_KIND_IDS } from '../../rules/features/kinds';
 import type { Move } from '../../rules/land';
 import type { Quality } from '../quality';
 import { CHIP_WARNING, chipKind, chipName, paceOf, type Meter, type Pace, type Picture } from '../speed';
+import { fightOf } from '../fight';
+import { query } from '../address';
 import { subbiomesOn, type Subbiome } from '../subbiomes';
 import type { View } from '../view/view';
 import type { App } from './features/screen';
@@ -11,8 +13,12 @@ import { copyButton, device, ms, speedButton } from './speed';
 
 /** Where it walks, by the names in subbiomes.ts. Those that a land doesn't have are left out. */
 const PLACES = ['The Near Woods', 'The Meadow', 'The Giant Trees', 'The Boulder Brook', 'The Mushroom Hollow', 'The Glowing Deeps', 'The Ruined Market', 'Foot of the Mountain', 'The Snowy Firs'];
+/** `/?speedtest=friends` tries only the two fights, which takes less than a minute. */
+const ONLY_FIGHTS = query.get('speedtest') === 'friends';
 /** First the picture quality settles, as in the first seconds of play, and that isn't counted. */
 const BEGINS_MS = 12_000, WALKS_MS = 7000, FIGHTS_MS = 10_000, ARRIVES_MS = 1500, LONGEST_ARRIVAL_MS = 12_000;
+/** As many friends as fit in one world of the alpha beside you, and how many enemies there are for them, which come again as they fall. */
+const FRIENDS = 3, FOES = 10, COMES_MS = 1500;
 /** A picture that took this long is a stop that people notice. */
 const STOP_MS = 100;
 /** The slowest place decides, in pictures a second, and stops in a minute. */
@@ -26,7 +32,7 @@ export function verdictOf(slowest: number, stops: number): Verdict {
 }
 const SAYS: Record<Verdict, string> = { WELL: 'Wimhollow runs well on this computer.', PLAYABLE: 'Wimhollow is playable on this computer, but not smooth everywhere.', 'TOO SLOW': 'Wimhollow is too slow on this computer.' };
 
-interface Step { name: string; at: Subbiome['at'] | null; lasts: number; fight?: true; counts: boolean; pictures: Picture[]; /** How plain the picture was at the end, from 1, the finest. */ level: number }
+interface Step { name: string; at: Subbiome['at'] | null; lasts: number; /** A fight, with so many friends in it. */ friends?: number; counts: boolean; pictures: Picture[]; /** How plain the picture was at the end, from 1, the finest. */ level: number }
 
 export class SpeedCheck {
   private readonly card = document.createElement('section');
@@ -38,6 +44,8 @@ export class SpeedCheck {
   private loadedAfter = 0;
   private heading = 0;
   private stood = { x: 0, z: 0, at: 0 };
+  /** In a fight: how many enemies came, when the next ones do, and whether the key to hit is down. */
+  private came = 0; private comes = 0; private punches = false;
 
   constructor(private readonly view: View, private readonly app: App, private readonly meter: Meter, private readonly quality: Quality) {
     this.card.id = 'speed-test'; this.card.hidden = true; this.card.setAttribute('role', 'status');
@@ -51,8 +59,8 @@ export class SpeedCheck {
     const { game } = this.app, spots = subbiomesOn(game.land, game.gear), step = (name: string, at: Step['at'], lasts: number, more: Partial<Step> = {}): Step => ({ name, at, lasts, counts: true, pictures: [], level: 1, ...more });
     const start = { x: game.land.map.spawn.x, z: game.land.map.spawn.z };
     this.steps = [step('Getting ready', null, BEGINS_MS, { counts: false }),
-      ...PLACES.flatMap(name => { const spot = spots.find(s => s.name === name); return spot ? [step(name.replace(/^The /, ''), spot.at, WALKS_MS)] : []; }),
-      step('A fight', start, FIGHTS_MS, { fight: true })];
+      ...(ONLY_FIGHTS ? [] : PLACES).flatMap(name => { const spot = spots.find(s => s.name === name); return spot ? [step(name.replace(/^The /, ''), spot.at, WALKS_MS)] : []; }),
+      step('A fight alone', start, FIGHTS_MS, { friends: 0 }), step(`A fight, ${FRIENDS} friends`, start, FIGHTS_MS, { friends: FRIENDS })];
     this.at = -1;
     this.meter.listeners.add(this.keep);
     // More hearts, so that nobody falls on the way and wakes up elsewhere.
@@ -67,7 +75,7 @@ export class SpeedCheck {
     if (!step) { this.finish(); return; }
     this.since = performance.now(); this.measuring = 0;
     if (step.at) this.app.ask('testing', { go: { ...step.at } });
-    this.say(`Speed test, part ${this.at + 1} of ${this.steps.length}: ${step.name}. It plays by itself for about two minutes. Leave this window in front, and don’t press anything.`);
+    this.say(`Speed test, part ${this.at + 1} of ${this.steps.length}: ${step.name}. It plays by itself for ${ONLY_FIGHTS ? 'less than a minute' : 'about two minutes'}. Leave this window in front, and don’t press anything.`);
   }
 
   /** Call once a picture, before it is drawn. */
@@ -81,14 +89,31 @@ export class SpeedCheck {
       const waited = performance.now() - this.since;
       if (waited < ARRIVES_MS || (this.view.forest?.missing && waited < LONGEST_ARRIVAL_MS)) return;
       this.measuring = now; this.stood = { ...this.app.game.position, at: now };
-      if (step.fight) for (const foe of [...IMP_KIND_IDS, ...IMP_KIND_IDS].slice(0, 10)) this.app.ask('testing', { foe });
-    } else if (now - this.measuring > step.lasts) { step.level = this.quality.level + 1; this.next(); }
+      if (step.friends !== undefined) { this.app.ask('testing', { fighters: step.friends }); this.came = 0; this.comes = now; }
+    } else if (now - this.measuring > step.lasts) { step.level = this.quality.level + 1; this.punch(false); this.next(); }
+    else if (step.friends !== undefined) this.fight(now);
+  }
+
+  /** Keeps enough enemies there, and hits them as a player with the key for it would. */
+  private fight(now: number) {
+    if (now >= this.comes) {
+      this.comes = now + COMES_MS;
+      for (let missing = FOES - fightOf(this.app.game).imps.size; missing > 0; missing--) this.app.ask('testing', { foe: IMP_KIND_IDS[this.came++ % IMP_KIND_IDS.length]! });
+    }
+    this.punch(Math.floor(now / 400) % 2 === 0);
+  }
+  private punch(down: boolean) {
+    if (down === this.punches) return;
+    this.punches = down;
+    window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code: 'Period', key: '.' }));
   }
 
   /** Where it walks right now. Ahead, and another way where something stands in it. */
   get walks(): Move | null {
     if (!this.running || !this.measuring) return null;
     const now = performance.now(), { x, z } = this.app.game.position;
+    // In a fight it stays in one place, in circles.
+    if (this.steps[this.at]?.friends !== undefined) { const way = (now - this.measuring) / 700; return { dx: Math.cos(way), dz: Math.sin(way) }; }
     if (now - this.stood.at > 500) {
       if (Math.hypot(x - this.stood.x, z - this.stood.z) < 0.8) this.heading += 1.9;
       this.stood = { x, z, at: now };

@@ -1,4 +1,4 @@
-// The page at /reports: the problems that players reported (rules/reports.ts), for whoever has the family code. Strangers wrote them, so their words only ever go in as plain text.
+// The page at /reports: the feedback and problems that players sent (rules/reports.ts), for whoever has the family code. Strangers wrote them, so their words only ever go in as plain text.
 import { AT_ONCE, REPORT_DONE_PATH, REPORTS_PATH, prototypeOfAlpha, type KeptReport } from '../../rules/reports';
 import { ALPHA } from '../../rules/alpha';
 import { enter } from '../connection';
@@ -24,7 +24,7 @@ function draw() {
     item.append(make('p', 'words', r.text), about, mark);
     return item;
   }));
-  say(all.length ? `${open} open${get('older').hidden ? '' : ' among the newest'}` : 'Nobody has reported anything yet.');
+  say(all.length ? `${open} open${get('older').hidden ? '' : ' among the newest'}` : 'Nobody has sent anything yet.');
 }
 async function look() {
   try {

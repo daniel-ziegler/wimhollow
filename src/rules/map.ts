@@ -29,6 +29,8 @@ export interface WorldMap {
   market?: MarketShape;
   /** With the start on a plateau of its own and rivers, rocks and steps between the areas, see divided-land.ts. */
   divided?: true;
+  /** With the trader's beach shut off by a cliff with a gate, see trader-beach.ts. */
+  beachGate?: true;
   /** The open ground where the Seamantis hangs in her silk, on land that has a place for her. No enemy lives there and nothing can be built. See features/bosses/. */
   mantis?: { x: number; z: number; radius: number };
   /** The same for the Bellwether, up on the mountain. */

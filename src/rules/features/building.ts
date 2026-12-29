@@ -14,6 +14,8 @@ export interface BuildingNews { x: number; z: number; gone: boolean }
 
 /** Room for a small village. Everything here is sent to each person who arrives. */
 const MOST_PIECES = 1500;
+/** Only what people built. A new world begins with more than a thousand other things, such as flowers to pick. */
+const countPieces = ({ things }: Adventure) => { let n = 0; for (const { kind } of things.values()) if (isPiece(kind)) n++; return n; };
 /** Doors that someone wants shut while a person is still in them, and when to stop waiting. */
 const closing = new WeakMap<Adventure, Map<number, number>>();
 const PATIENCE_MS = 6000;
@@ -40,7 +42,7 @@ export const building: Feature = {
       const plan = Math.hypot(at.x, at.z) < 1e5 ? planFor(adventure.land, adventure.players.values(), build, at.x, at.z, how, way) : null;
       if (!plan || !inReach(player, plan, USE_SLACK)) return;
       if (plan.instead) adventure.remove(plan.instead);
-      else if (adventure.things.size >= MOST_PIECES || !adventure.take(player, costOf(build, plan.form))) return;
+      else if (countPieces(adventure) >= MOST_PIECES || !adventure.take(player, costOf(build, plan.form))) return;
       adventure.add(build, plan.x, plan.z, plan.turn === undefined ? {} : { turn: plan.turn, ...(plan.form && { form: plan.form }), ...(build === 'stone_wall' && { shape: Math.floor(adventure.random() * STONE_SHAPES) }) });
       hasPlaced(adventure, player, isStone(build) ? 'stone_wall' : 'builders_wand');
       if (!isStone(build)) hasBuilt(adventure, player);

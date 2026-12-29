@@ -1,7 +1,7 @@
 // Strangers can send reports, so what they send is cut down to what the form says, and nobody can flood the list.
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
-import { MOST_WORDS, OFTEN, readReport } from '../src/rules/reports';
+import { MOST_LINE, MOST_WORDS, OFTEN, readReport, sentences, STARTERS } from '../src/rules/reports';
 import { ReportSave } from '../src/server/report-save';
 import type { Database, Row } from '../src/server/save';
 
@@ -26,4 +26,9 @@ it('stops one network that sends too many, and everyone at once', () => {
   expect(save.add(send(), 'new')).toBe('wait');
   now += 86_400_000;
   expect(save.add(send(), 'new')).toBe('kept');
+});
+
+it('sends a form that is full to the brim', () => {
+  const text = sentences(STARTERS.map(() => 'a'.repeat(MOST_LINE)), true);
+  expect(readReport(send({ text }))?.text).toBe(text);
 });

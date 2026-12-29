@@ -3,10 +3,12 @@ import type { Adventure } from '../../adventure';
 import type { WorldMap } from '../../map';
 import type { Feature } from '../feature';
 import { Bellwether } from './bellwether';
-import { backAt, BOSS, missedNote, type Boss, type BossKind } from './boss';
+import { backAt, missedNote, type Boss, type BossKind } from './boss';
 import { type Spot } from './marks';
 import { Seamantis } from './seamantis';
-import { far } from '../../numbers';
+import type { Player } from '../../world';
+import { hasStorm } from '../tower';
+import { comesBack } from './alike';
 
 export { bodiesOf, BOSS, type BossKind, type BossNews } from './boss';
 
@@ -20,10 +22,12 @@ const here = new WeakMap<Adventure, Map<BossKind, Boss>>();
 const all = (adventure: Adventure) => { let of = here.get(adventure); if (!of) here.set(adventure, of = new Map()); return of; };
 export const bossesOf = (adventure: Adventure): Boss[] => [...all(adventure).values()].filter(boss => !boss.gone);
 
-/** Lets it live where the land has a place for it, and never appear on top of someone. */
+/** Whether someone still needs what it drops, and has what wakes it. */
+const needs = (adventure: Adventure, kind: BossKind) => (player: Player) => { const bag = adventure.bag(player); return kind === 'seamantis' ? Boolean(bag.golden_thimble) && !bag.needle : Boolean(bag.sky_bell) && !hasStorm(adventure, player); };
+/** Lets it live where the land has a place for it. */
 function settle(adventure: Adventure, kind: BossKind) {
   const home = homeOf(adventure.land.map, kind);
-  if (!home || adventure.now < Number(adventure.recall(backAt(kind)) ?? 0) || [...adventure.players.values()].some(p => far(p, home) < BOSS.home.clear)) return;
+  if (!home || !comesBack(adventure, kind, home, Number(adventure.recall(backAt(kind)) ?? 0), needs(adventure, kind))) return;
   const boss = new KINDS[kind].make(adventure, { x: home.x, z: home.z });
   all(adventure).set(kind, boss);
   boss.arrive();

@@ -2,7 +2,8 @@
 // Both zoom with + and −, the scroll wheel and two fingers. Zoomed in, the big one can be dragged.
 import { floorParts, outlineOf } from '../../../rules/floor-parts';
 import { CURVE, formOf, pathOf } from '../../../rules/wall-forms';
-import { ahead } from '../../view/ahead';
+import { QUICK } from '../../address';
+import { ahead, gently } from '../../view/ahead';
 import type { PathNews } from '../../../rules/features/ending';
 import { middleOfSquare, type MapNews, SQUARE } from '../../../rules/features/map';
 import type { WorldMap } from '../../../rules/map';
@@ -30,6 +31,8 @@ export const CLOSE = { far: 40, more: 3 } as const;
 const ACROSS = 58, BIG_ACROSS = 60;
 /** How far the small map zooms, against how it starts, and how many points a tile gets at most on the big one. */
 const LEAST = 0.6, MOST = 3.5, BIG_MOST = 14;
+/** Whoever has seen no more squares of the land than this has only just begun. */
+const FEW = 12;
 /** One press of + or −. */
 const STEP = 1.5;
 /** The map is drawn this often, in milliseconds. Walking moves it by about a point each time. */
@@ -117,7 +120,9 @@ export const map: StartScreen = app => {
     const done = () => picture?.map === land && picture.pathed === pathed;
     if (done()) return;
     if (picture?.map !== land) picture = null;
-    const paint = () => ahead(() => { if (game.land.map !== land || done()) return; picture = new MapPicture(land, pathed); picture.reveal(shownOf()); drawnAt = 0; });
+    const over = () => game.land.map !== land || done(), show = (made: MapPicture) => { picture = made; made.reveal(shownOf()); drawnAt = 0; };
+    // A test link or a stage opens without waiting for it: the map fills in a few seconds later. So does whoever is new, because the map is hidden while they pick their look.
+    const paint = () => { if (QUICK || exploredOf(game).size <= FEW) gently(MapPicture.slowly(land, pathed), show, () => over() || pathed !== asked); else ahead(() => { if (!over()) show(new MapPicture(land, pathed)); }); }, asked = pathed;
     if (land.mountain) void groundReady(land).then(paint); else paint();
   }
   function grow(to: boolean) {
