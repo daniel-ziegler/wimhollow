@@ -1,9 +1,10 @@
 // Pictures of pieces that aren't a square, drawn so that they stay inside their own squares however the piece is turned. The others are one picture in the middle (patchwork.ts).
-import { cellsOf, type Cell, type Placed } from '../../rules/patchwork';
+import { cellsOf, pieceOf, type Cell, type Placed } from '../../rules/patchwork';
 import cherry from './items/parts/cherry.webp';
 import leatherBoot from './items/parts/leather_boot.webp';
 import cloverBoot from './items/parts/clover_boot.webp';
 import type { ItemId } from '../../rules/items';
+import { typeOf } from './patch-shapes';
 import { clothUrl } from './pictures';
 
 const PARTS = import.meta.glob('./items/parts/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
@@ -21,6 +22,9 @@ export function shapedArt(placed: Placed, cells: readonly Cell[] = cellsOf(place
     const [ax, ay] = mid(0), [bx, by] = mid(long - 1), wide = q * (long - 0.45) * (0.4 + 0.6 * scale);
     return `<image href="${PARTS[`./items/parts/${placed.item}.webp`]}" x="${-wide / 2}" y="${-wide / 2}" width="${wide}" height="${wide}" transform="translate(${(ax + bx) / 2} ${(ay + by) / 2}) ${placed.turn === 3 ? 'scale(-1 1)' : `rotate(${placed.turn * 90 - 90})`}"/>`;
   }
+  // An element is its own sign, as large as its cloth has room for.
+  if (pieceOf(placed.item)?.turns && cells.length === 1) return part(clothUrl(placed.item)!, 0, q * 0.84);
+  if (typeOf(placed.item) === 'spell') return part(clothUrl(placed.item)!, 0, q * 0.76);
   switch (placed.item) {
     // A cherry on each square. They stay upright.
     case 'twin_cherry': return `${part(cherry, 0, q * 0.7, 1)}${part(cherry, 1, q * 0.7, 1)}`;

@@ -9,6 +9,7 @@ import type { Board, Core, Working } from '../../../rules/patchwork';
 import { abilityOf, type Fact } from '../board-text';
 import { lower, plainOf, pricesOf, STATS, WHENS, type Price } from '../effect';
 import { stepsList, type Chain } from '../chain-text';
+import { colorOfChain } from './patchwork-order';
 import type { Added, Gains, Part, Stat } from '../gains';
 import { rightPriceOf, shiftOf, withPiece } from '../item-effects';
 import { SLOT_COLORS } from '../kinds';
@@ -46,7 +47,7 @@ function buttonText(name: string, price: Price, was: Price | null, about: string
 const rightPrice = (item: ItemId, core: Core | undefined): Price | null => (SPIRIT.on && rightKnown() && rightOf(item) ? withPiece(rightPriceOf(item, core?.elements[0]), core, rightPriceOf(item).wait) : null);
 const fromOf = (all: Iterable<number | null>) => [...new Set(all)].filter(n => n !== null).join(' ');
 /** Pointing at its start lights up the whole chain, and at a step what does that. */
-const chainText = (c: Chain) => `<div class="chain" data-from="${fromOf([...c.from, ...c.steps.flatMap(s => s.from)])}"><b>${c.starts}:</b> ${stepsList(c, s => `data-from="${s.from.join(' ')}"`)}</div>`;
+const chainText = (c: Chain) => `<div class="chain" style="--chain:${colorOfChain(c)}" data-from="${fromOf([...c.from, ...c.steps.flatMap(s => s.from)])}"><b>${c.starts}:</b> ${stepsList(c, s => `data-from="${s.from.join(' ')}"`)}</div>`;
 
 type Tag = Gains['tags'][number];
 /** A row for each of these steps, with how many more it takes. */
