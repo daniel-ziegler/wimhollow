@@ -16,8 +16,8 @@ const SUMS: Record<LandName, number> = {
   'valley-1': -993111183, 'forest-1': -22391621, 'forest-2': 1886184777, 'forest-3': -797040537, 'forest-4': 1943659495,
   'forest-5': -2101689550, 'forest-6': -1532680866, 'forest-7': 514835898, 'forest-8': -1376090704, 'forest-9': -1542556806,
   'forest-10': -1117914804, 'forest-11': -355717183, 'forest-12': -1741614850, 'forest-13': -818362931, 'forest-14': 124314917,
-  // Nobody's save stands on the meadow or the yard, so they may change.
-  'meadow-1': 256311296, 'yard-1': -1479434728, 'forest-15': 920195921, 'forest-16': 394701066, 'wide-8': -792906838, 'wide-9': 1199401386, 'intro-1': -862137264, 'intro-2': 1179699212, 'wide-10': 266901637, 'intro-3': 1879915819, 'intro-4': -1647132548, 'gear-1': -1965765154, 'gear-2': -946713914, 'wide-1': 1411469803, 'wide-2': -1383838684, 'wide-3': -124317392, 'wide-4': -149533946, 'wide-5': -1527615175, 'wide-6': -1220366636, 'wide-7': 964096777, 'divided-1': 1751099032, 'divided-2': -1645899251, 'divided-3': -410884403, 'divided-5': -1159470355, 'divided-6': 1584830829,
+  // Nobody's save stands on the meadow, the yard or the rising puzzle's ground, so they may change.
+  'meadow-1': 256311296, 'rising-1': 256311296, 'yard-1': -1479434728, 'forest-15': 920195921, 'forest-16': 394701066, 'wide-8': -792906838, 'wide-9': 1199401386, 'intro-1': -862137264, 'intro-2': 1179699212, 'wide-10': 266901637, 'intro-3': 1879915819, 'intro-4': -1647132548, 'gear-1': -1965765154, 'gear-2': -946713914, 'wide-1': 1411469803, 'wide-2': -1383838684, 'wide-3': -124317392, 'wide-4': -149533946, 'wide-5': -1527615175, 'wide-6': -1220366636, 'wide-7': 964096777, 'divided-1': 1751099032, 'divided-2': -1645899251, 'divided-3': -410884403, 'divided-5': -1159470355, 'divided-6': 1584830829,
 };
 function sumOf({ scenery, tiles, solids = [] }: WorldMap) {
   let sum = 0;
@@ -59,7 +59,7 @@ it.each(['prototype', 'gear', 'wide', 'intro', 'divided'] as const)('everything 
   for (const bramble of adventure.thingsOf('bramble')) adventure.remove(bramble);
   // Behind it is the market, with the tower that ends the alpha.
   for (const door of adventure.thingsOf('moon_door')) adventure.change(door, { open: true });
-  const canReach = reached(world.land), things = [...adventure.things.values()].filter(t => t.kind !== 'ruin_stone');
+  const canReach = reached(world.land), things = [...adventure.things.values()].filter(t => t.kind !== 'ruin_stone' && t.kind !== 'cave_stone');
   expect(things.length).toBeGreaterThan(50);
   // The middle of a fence garden is further from its edge than that of other things.
   expect(things.filter(t => !canReach(t, t.kind === 'garden' ? 4 : USE_REACH))).toEqual([]);

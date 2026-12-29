@@ -1,6 +1,7 @@
 // The stages of the game, in the order people come to them, each with what someone would have by then. /?stages shows them in a menu at the side and starts any of them, for one person alone.
 // To add one, add an entry to STAGES. docs/guide/stages.md says how. Only a world that runs in one page (client/alone.ts) uses this, never a server.
 import type { Adventure } from '../adventure';
+import { OPENED_BY } from '../cave';
 import { listItems, type ItemId, type Items, type RecipeId, type WearSlot } from '../items';
 import { INTRO_SPOTS } from '../intro-land';
 import type { Land } from '../land';
@@ -59,6 +60,8 @@ export interface Stage {
   /** Recipes that puzzles taught. What comes with a step, a boss or a material needs no line. */
   readonly learns?: readonly RecipeId[];
   /** Fence gardens by their board, and cairns by their place (puzzle-places.ts). */
+  /** A garden whose fence only lacks its last piece, only here. */
+  readonly nearly?: string;
   readonly solves?: readonly string[]; readonly stacks?: readonly CairnPlace[];
   /** `just`: right after it, so it isn't back yet. */
   readonly beats?: Win; readonly just?: true;
@@ -91,6 +94,7 @@ export const STAGES: readonly Stage[] = [
 
   { id: 'shrine', part: 'The wide forest', name: 'First shrine', about: 'Level up, and make a shield or staff', step: 'done', at: a => below(a.thingsOf('shrine').sort((a, b) => far(a, CAMP) - far(b, CAMP))[0] ?? CAMP, 4), level: 1, xp: 330, sewn: { pockets: [], patches: [['ladybird', 3, 2, 0]] }, bag: { birch_wood: 6, branch: 14, stone: 10, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3 } },
   { id: 'farming', name: 'Farming and cooking', about: 'The goals from your first berry to a better kitchen', at: atCamp, bag: { birch_wood: 6, branch: 20, stone: 20, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3 } },
+  { id: 'cave', name: 'The cave of the old spirits', about: 'Finish the fence, then look behind the door', at: () => ({ x: 241.4, z: 194.6 }), nearly: OPENED_BY.board },
   {
     id: 'hollow', name: 'The Mushroom Hollow', about: 'The stacked stones puzzle', at: a => below(cairnsIn(a.things.values())!, 7), level: 3, xp: 70,
     solves: ['even-1', 'mole-first'], learns: ['lightning_patch', 'wind_patch', 'willow_bow', 'sun_button', 'honey_drop'],
@@ -135,7 +139,7 @@ export const STAGES: readonly Stage[] = [
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
 /** The stages that a land has a place for. */
-export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => !s.market || map.market);
+export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.nearly || map.divided));
 export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === id);
 
 const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);
@@ -197,6 +201,11 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   for (const board of all.solves) if (TRAIL.includes(board)) solve(board);
   openTrail(adventure, all.step);
   for (const board of all.solves) if (!TRAIL.includes(board)) solve(board);
+  if (stage.nearly) {
+    const garden = adventure.thingsOf('garden').find(t => t.state.board === stage.nearly), { board: beds } = gardensOf(land.map, true).find(g => g.id === stage.nearly)!, fence = [...allFences(beds)].find(f => holds(beds, f));
+    if (garden && fence) changeGarden(adventure, player, garden, { fence: fenceText(fence.slice(0, -1)), solved: false });
+    if (garden) adventure.change(garden, { up: true });
+  }
   for (const place of all.stacks) {
     const cairns = cairnsIn(adventure.things.values(), place);
     if (!cairns) continue;

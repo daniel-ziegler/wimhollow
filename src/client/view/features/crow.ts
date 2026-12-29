@@ -1,4 +1,5 @@
 // The crows beside the puzzles, what people feed them, and the marks they leave in a fence garden. The move they show at the cairns is drawn with the stones, in cairns.ts.
+import { discAt } from '../discs';
 import * as THREE from 'three';
 import { beside, cairnsIn, slabAcross } from '../../../rules/features/cairns';
 import { CLUES, cluesIn, crowAt, FOOD, hintsAt, perchAt, perchAtCairns, waitsAt, type Clue, type CrowNews } from '../../../rules/features/crow';
@@ -100,10 +101,13 @@ function gardenPlace(game: Things, fencing: Fencing): Place {
   group.add(crossed.group);
   return {
     id, food: FOOD.garden, group, bird,
-    now: () => (mine() && waitsAt(garden, other => boardOf(game, other)?.state.solved === true, game.intro) ? { perch, rest: perch } : null),
+    now: () => (mine() && mine()!.state.up !== false && !mine()!.state.gone && waitsAt(garden, other => boardOf(game, other)?.state.solved === true, game.intro) ? { perch, rest: perch } : null),
     forget() { marks = []; told = null; },
     frame(now, here) {
-      const clues = cluesIn(garden, mine()?.state.clues);
+      // One that came out of the ground is higher than the others.
+      const high = discAt(garden.x, garden.z);
+      for (const batch of [crossed, ...strings.values()]) batch.group.position.y = high;
+      const it = mine(), clues = it?.state.gone || it?.state.up === false ? [] : cluesIn(garden, it?.state.clues);
       if (told === null || clues.length < told) { marks = clues.map(clue => ({ clue, since: -1e9 })); if (told !== null) bird.sit(perch); told = clues.length; }
       for (const clue of clues.slice(told)) {
         const to = middle(clue.line);
