@@ -52,9 +52,9 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   whet_amber: amberWhetstone, whet_silver: silverWhetstone,
   pick_stone: stonePick, pick_amber: amberPick, pick_silver: silverPick, dawnsilver, ...GEM_CHIPS, ...WOOD_ITEMS,
   ...CROP_ITEMS, ...DISH_SHAPES, fine_star_salad: fineSalad, ...SHINING_SHAPES,
-  imp_thorn: trophies.impThorn, golden_mane: trophies.goldenMane, royal_honey: trophies.royalHoney, steady_stone: trophies.steadyStone, whirl_eye: trophies.whirlEye, whole_bell: trophies.wholeBell, golden_fleece: trophies.goldenFleece, whole_horn: trophies.wholeHorn, mountain_heart: trophies.mountainHeart, golden_wart: trophies.goldenWart, shear_blade: trophies.shearBlade, golden_clapper: trophies.goldenClapper,
-  reed: materials.reed, moon_moss: materials.moonMoss, edelweiss: materials.edelweiss, bell_petal: materials.bellPetal, amber: materials.amber, ice_shard: materials.iceShard,
-  soft_fur: materials.softFur, beeswax: materials.beeswax, grumble_honey: materials.grumbleHoney, pilfered_sausage: materials.pilferedSausage, scrambled_egg: materials.scrambledEgg, cloud_cheese: materials.cloudCheese, wobble_stone: materials.wobbleStone, whirl_feather: materials.whirlFeather, cloud_wool: materials.cloudWool, horn_chip: materials.hornChip, iron_nugget: materials.ironNugget,
+   golden_mane: trophies.goldenMane, whirl_eye: trophies.whirlEye, mountain_heart: trophies.mountainHeart,   
+  reed: materials.reed, moon_moss: materials.moonMoss, edelweiss: materials.edelweiss, bell_petal: materials.bellPetal, amber: materials.amber, 
+  soft_fur: materials.softFur, beeswax: materials.beeswax, grumble_honey: materials.grumbleHoney, pilfered_sausage: materials.pilferedSausage, wobble_stone: materials.wobbleStone, whirl_feather: materials.whirlFeather, cloud_wool: materials.cloudWool, horn_chip: materials.hornChip, iron_nugget: materials.ironNugget,
 };
 
 /** Where the fist holds what isn't held by its foot. */
