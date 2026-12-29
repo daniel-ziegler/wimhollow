@@ -87,7 +87,7 @@ if (parts.includes('rest')) {
     return { it, wrong };
   };
   /** Test links that aren't on the page for crafting. */
-  const TEST_ONLY = { 'test=rain': true, 'test=first-patch': true };
+  const TEST_ONLY = { 'test=rain': true, 'test=first-patch': true, 'test=hunting': true };
   for (const f of only || !QUICK ? rest : rest.filter((f, i) => i % 6 === 0)) jobs.push(() => run(`/?test=rest&item=${f.id}`, async () => { const { it, wrong } = await open(`/?test=rest&item=${f.id}`, f.id); says(`/?test=rest&item=${f.id}`, wrong); await it.close(); }));
   if (all.length > 2) jobs.push(() => run('the plain link to the second list', async () => {
     const { it, wrong } = await open('/?test=rest', all[1].id, `if (!localStorage.getItem('wimhollow-tests-answered')) localStorage.setItem('wimhollow-tests-answered', ${JSON.stringify(JSON.stringify([`${all[0].id} ${all[0].round ?? 0}`]))});`);
