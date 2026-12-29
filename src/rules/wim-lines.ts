@@ -30,7 +30,7 @@ const how = (thing: string, text: string, where: readonly WimWorld[] = GEAR) => 
 /** The ids are saved, so never rename one. One whose words are gone from the game can go. */
 export const WIM_LINES = {
   'open.intro': { part: OPENS, when: 'In the dark, before you pick your look', in: INTRO, rows: true, text: 'Oh? Another sentient being? How curious.\nIt’s been quiet here for so long.\nAt least, I think it’s been a while.\nMy memories seem to slip like a dream just after waking.\nBut that’s no matter for you…\nCould you be a friend?\nLet’s get a closer look at you.' },
-  'wake.intro': { part: OPENS, when: 'After you pick your look, as you wake up', in: ALL, rows: true, text: 'Huh. I like it.\nI didn’t break anything. It was like that before. Mostly.' },
+  'wake.intro': { part: OPENS, when: 'After you pick your look, as you wake up. He speaks of the first puzzle about 17 seconds after the last row', in: ALL, rows: true, text: 'Huh. I like it.\nI didn’t break anything. It was like that before. Mostly.\nLooks like friends!' },
 
   'go.puzzle': go('A puzzle', 'A game, how fun.', 'Hmm, how is this solved?', 'Puzzle, puzzle.'),
   'go.put': go('The spot for something that you carry: a workbench, a planter or a chest', 'Put it here! Here, here.', 'Plonk.'),

@@ -82,7 +82,7 @@ export const goals: StartScreen = app => {
   /** Goes on from the last picture: what comes, what is reached and what goes. */
   function follow(all: readonly Goal[], now: number) {
     const passed = Math.min(100, now - last), order = all.map(nameOf), by = new Map(all.map(goal => [nameOf(goal), goal])); last = now;
-    const { classList } = document.body, hidden = isHiding() || classList.contains('at-garden') || classList.contains('at-cairns') || classList.contains('picking'), busy = hidden || isCovered() || moments.inFight(game, now), free = busy ? 0 : passed;
+    const { classList } = document.body, hidden = isHiding() || classList.contains('at-garden') || classList.contains('at-cairns') || classList.contains('picking'), busy = hidden || isCovered() || companionOf(game).settles || moments.inFight(game, now), free = busy ? 0 : passed;
     if (here < SETTLES) {
       here += passed;
       rows = all.filter(goal => !goal.done && !isAnnounced(goal)).map(goal => ({ ...(rows.find(row => row.name === nameOf(goal)) ?? rowOf(goal)), goal }));
