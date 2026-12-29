@@ -22,7 +22,6 @@ import { Route } from './route';
 import { keepClear } from './keep-clear';
 import { RIGHT, UP } from './view/ruin/picture';
 import { inNewWords, wimRows, wimText } from './wim-lines';
-import { beckonAt } from './wim-beckons';
 import { CALLS, GREETS_AGAIN, type Call } from './wim-voice';
 
 interface Spot { x: number; z: number }
@@ -86,8 +85,8 @@ const PACE = {
   busy: 6000,
   /** Walk this far another way, in tiles, and you mean it: it stays beside you for so long, in milliseconds, or until you talk to it. Going its way counts back. */
   astray: 9, letsBe: 40_000,
-  /** When it comes to fetch you, it stops this far from you, and loops this wide there, in tiles. */
-  fetchesTo: 1.7, loops: 0.7,
+  /** So long after it began to wait for you in a spot it says "over here" or the like, for so long, and again only after each of these, the last of them over and over. In milliseconds. */
+  hints: 2500, hinted: 3200, hintsAgain: [16_000, 28_000, 45_000],
   /** How much room beside it has to be free of treetops where it waits, if there is such a spot at least this far along, as a share of the leash. */
   room: 0.6, enough: 0.55,
 } as const;
@@ -101,8 +100,6 @@ const ONCE: ReadonlySet<WimLineId> = new Set(['shrine', 'shrine.map', 'shrine.lo
 export class Companion {
   /** Where it is, and how high. */
   readonly at = { x: 0, y: 1.2, z: 0 };
-  /** Where it is drawn, which is somewhere else while it asks you along. */
-  readonly seen = { x: 0, y: 1.2, z: 0 }; private readonly leans = { x: 0, y: 0, z: 0 };
   /** Begins to lead right away, for pages made to try that. */
   eager = false;
   private fights = 0; private busy = 0; private strayed = 0; private letsBe = 0;
@@ -146,7 +143,7 @@ export class Companion {
     if (this.brief) this.words = null;
   }
   /** Says this now, over anything else. */
-  say(words: WimSays) { this.words = words; this.said = this.beat = this.shown = 0; this.beats = beatsOf(words.text); this.brief = this.brisk = this.urgent = false; }
+  say(words: WimSays) { this.words = words; this.said = this.beat = this.shown = 0; this.beats = beatsOf(words.text); this.brief = this.brisk = this.urgent = this.hinting = false; }
   /** Says this now too, and it goes away again by itself, also when Wim flies on with it. */
   remarks(words: WimSays) { this.say(words); this.brief = true; }
   /** The same, one short sentence closely after the other. */
@@ -191,8 +188,8 @@ export class Companion {
     }
     const { leading, next: { stop, line } } = this, me = this.game.me?.shown;
     if (!leading || !line) return false;
-    // On the way there it stays silent. Becca was told of a game far away from any puzzle.
-    if (!stop || (me && this.isAt(stop, me))) this.chirp(line);
+    // On the way there it says only that. Becca was told of a game far away from any puzzle.
+    if (!stop || (me && this.isAt(stop, me))) this.chirp(line); else this.hint();
     return true;
   }
   /** Says this short thing about what comes next, once. false: it can't right now, so ask again. True also if it has said it before. */
@@ -219,6 +216,8 @@ export class Companion {
   }
   /** Something short, which goes away again by itself. */
   private murmur(text: string) { this.say({ text, needs: [] }); this.brief = true; }
+  /** What it says now is only that it goes this way. */
+  private hinting = false;
   /** Call for each picture while it hasn't said yet that you can go on without it. True once it has. */
   parts(elapsedMs: number, quiet: boolean): boolean {
     const me = this.game.me?.shown;
@@ -316,8 +315,8 @@ export class Companion {
       if (quiet) this.said = this.shown = 0; else { this.said += ms; this.shown += ms; }
       const read = reading(this.beats[this.beat] ?? '', this.brisk);
       if (this.shown > read && !this.isLast) this.skip();
-      else if (this.brief && this.shown > (this.brisk ? read : PACE.stays)) this.hush();
-      if (apart(this.at, me) > (this.brief ? PACE.hushesBrief : PACE.hushes)) this.hush();
+      else if (this.brief && this.shown > (this.hinting ? PACE.hinted : this.brisk ? read : PACE.stays)) this.hush();
+      if (apart(this.at, me) > (this.brief && !this.hinting ? PACE.hushesBrief : PACE.hushes)) this.hush();
     } else if (!quiet && !hides && this.here) this.greets(me);
     const danger = this.isDanger(me), stays = quiet || danger;
     this.fights = danger ? PACE.fought : Math.max(0, this.fights - ms); this.busy = busy ? PACE.busy : Math.max(0, this.busy - ms); this.letsBe = Math.max(0, this.letsBe - ms);
@@ -325,35 +324,24 @@ export class Companion {
     this.beckons(me, ms, stays || hides);
     const time = now / 1000;
     this.at.y += (1.15 + 0.09 * Math.sin(time * 2.3) + 0.03 * Math.sin(time * 5.1 + 1) - this.at.y) * (1 - Math.exp(-dt * 7));
-    this.asks(me, dt);
   }
 
-  /** While it waits for you on the way, it calls you now and then, and wiggles. */
+  /** How often it has said that it goes this way, to the place that comes next now, and how long ago. */
+  private hints = 0; private sinceHint = Infinity;
+  private hint() { this.chirp('go.follow'); this.hinting = true; this.hints++; this.sinceHint = 0; }
+  /** While it waits for you on the way, it says so now and then, and sighs. */
   private beckons(me: Spot, ms: number, stays: boolean) {
     const { at, spot } = this;
     if (!this.leads || apart(at, spot) > PACE.moved) { spot.x = at.x; spot.z = at.z; this.lingers = this.called = 0; }
-    this.asking = this.leads && !stays && !this.busy && !this.words && this.here && apart(at, me) >= PACE.calls;
-    if (!this.asking) return;
+    this.sinceHint += ms;
+    if (!this.leads || stays || this.busy || this.words || !this.here || apart(at, me) < PACE.calls) return;
     this.lingers += ms;
+    const { stop } = this.next, isNear = stop !== null && apart(stop, me) - stop.aside < PACE.joins;
+    if (!isNear && this.lingers > PACE.hints && this.sinceHint > (this.hints ? PACE.hintsAgain[Math.min(this.hints, PACE.hintsAgain.length) - 1]! : 0)) { this.hint(); return; }
     const next = CALLS[this.called];
     if (!next || this.lingers < next) return;
     this.called++;
     this.call = { kind: 'sigh', take: this.calls++, at: performance.now() };
-  }
-
-  private asking = false;
-  /** Moves it out of its spot while it asks you along, and gently back when it stops. */
-  private asks(me: Spot, dt: number) {
-    const { at, leans, seen, next: { stop } } = this, far = apart(at, me), to = { x: 0, y: 0, z: 0 };
-    const isNear = stop !== null && apart(stop, me) - stop.aside < PACE.joins, does = this.asking && !isNear && Math.hypot(this.pace.x, this.pace.z) < PACE.moves ? beckonAt(this.lingers) : null;
-    if (does && far > 0.1) {
-      const x = (me.x - at.x) / far, z = (me.z - at.z) / far, comes = Math.max(0, far - PACE.fetchesTo) * does.comes, on = comes + Math.min(does.toward, Math.max(0, far - 1));
-      const a = does.round * Math.PI * 2, wide = PACE.loops * does.comes;
-      const spot = { x: at.x + x * on - z * Math.sin(a) * wide + x * (Math.cos(a) - 1) * wide * 0.5, z: at.z + z * on + x * Math.sin(a) * wide + z * (Math.cos(a) - 1) * wide * 0.5 };
-      to.x = spot.x - at.x; to.z = spot.z - at.z; to.y = does.up;
-    }
-    const fresh = 1 - Math.exp(-dt * (does ? 14 : 5));
-    for (const axis of ['x', 'y', 'z'] as const) { leans[axis] += (to[axis] - leans[axis]) * fresh; seen[axis] = at[axis] + leans[axis]; }
   }
 
   /** What comes next now. Something new gives you time again, and so does each thing that you gather while that is what it is about. */
@@ -361,7 +349,7 @@ export class Companion {
     const { game, next: before } = this, next = this.next = nextFor(game, before.stop), had = JSON.stringify(game.bag);
     const isNew = next.line !== before.line && !(next.stop && before.stop && apart(next.stop, before.stop) < 1);
     if (isNew || (!next.stop && had !== this.had)) { this.idle = 0; this.off = false; }
-    if (isNew) this.letsBe = this.strayed = 0;
+    if (isNew) this.letsBe = this.strayed = this.hints = 0;
     if (this.had && had !== this.had) this.busy = PACE.busy;
     this.had = had;
     const { level } = standingOf(game);

@@ -9,6 +9,8 @@ import { TRY } from '../../address';
 import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
 import { companionOf } from '../../companion';
 import { goalsOf, hearGoals, type Goal } from '../../goals';
+import { isRecipeId, itemInfo, RECIPES } from '../../../rules/items';
+import { handOver } from './bag';
 import { isCovered, isHiding } from './companion';
 import { moments } from '../moments';
 import { team } from '../team';
@@ -39,7 +41,9 @@ export const goals: StartScreen = app => {
   /** Folded, only its heading is left, on this browser until someone opens it again. `seen` are the goals that were in it when it last was open: another one gets a mark on the heading. */
   let folded = kept.read<boolean>('goals-folded') === true, seen = kept.read<string[]>('goals-seen') ?? [];
   box.addEventListener('click', e => {
-    if (!(e.target as Element).closest('button')) return;
+    const pressed = (e.target as Element).closest<HTMLElement>('button'), recipe = pressed?.dataset.recipe;
+    if (!pressed) return;
+    if (isRecipeId(recipe)) { pressed.blur(); handOver.openRecipe(recipe); return; }
     // A mouse or finger leaves the keys to the game. With the keyboard, you stay on the button.
     if (e.detail !== 0) button.blur();
     folded = !folded; kept.write('goals-folded', folded);
@@ -120,8 +124,9 @@ export const goals: StartScreen = app => {
     if (isTime && !busy) { held.delete(name); put({ ...rowOf(next), lit: 0 }, order); coming = null; sinceNew = 0; }
   }
   /** The words and classes of a line, changed only where they differ, so that nothing begins its movement again. */
-  function write({ li, goal: { text, count }, lit, done, going }: Row) {
-    const is = done !== null, html = `<i>${is ? TICK : ''}</i><span><u>${text}</u>${is ? '<em>, done</em>' : ''}</span>${lit !== null ? '<small>New</small>' : ''}${count && !is ? `<b>${count}</b>` : ''}`;
+  function write({ li, goal: { text, count, crafts }, lit, done, going }: Row) {
+    const is = done !== null, words = is ? text : (crafts ?? []).reduce((all, id) => { const { name } = itemInfo(RECIPES[id].makes); return all.replace(name, `<button type="button" data-recipe="${id}" title="Open its recipe">${name}</button>`); }, text);
+    const html = `<i>${is ? TICK : ''}</i><span><u>${words}</u>${is ? '<em>, done</em>' : ''}</span>${lit !== null ? '<small>New</small>' : ''}${count && !is ? `<b>${count}</b>` : ''}`;
     if (li.dataset.html !== html) { li.dataset.html = html; li.innerHTML = html; }
     li.classList.toggle('done', is); li.classList.toggle('new', lit !== null); li.classList.toggle('going', going !== null);
   }

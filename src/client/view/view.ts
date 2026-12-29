@@ -243,7 +243,7 @@ export class View {
 
   /** The middle of Wim, if it is there, and tells it whether it is on the screen. */
   private wimIn(game: Game) {
-    const wim = companionOf(game), at = { x: wim.seen.x, y: wim.seen.y + this.lift, z: wim.seen.z }, on = new THREE.Vector3(at.x, at.y, at.z).project(this.camera);
+    const wim = companionOf(game), at = { x: wim.at.x, y: wim.at.y + this.lift, z: wim.at.z }, on = new THREE.Vector3(at.x, at.y, at.z).project(this.camera);
     wim.inView = this.look !== null || this.portrait !== null || (Math.abs(on.x) < 0.95 && Math.abs(on.y) < 0.93);
     return wim.here ? at : null;
   }
