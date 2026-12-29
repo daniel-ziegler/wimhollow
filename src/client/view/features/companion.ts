@@ -32,7 +32,7 @@ function live(game: Game): Scene {
       const mine = companionOf(game), calls = CALLING.at, shows = calls !== null || mine.clear > 0.02, seconds = Math.min(elapsedMs, 100) / 1000;
       body.group.visible = shows; lamps.length = 0;
       if (shows) {
-        if (calls) at.set(calls.x, CALLS.high + 0.06 * Math.sin(now / 480), calls.z); else at.set(mine.at.x, mine.at.y, mine.at.z);
+        if (calls) at.set(calls.x, CALLS.high + 0.06 * Math.sin(now / 480), calls.z); else at.set(mine.at.x + mine.drift.x + RIGHT.x * mine.drift.across, mine.at.y + mine.drift.up, mine.at.z + mine.drift.z + RIGHT.z * mine.drift.across);
         const moves = !calls && mine.call ? wiggle(mine.call, (performance.now() - mine.call.at) / 1000) : null;
         const jump = calls ? -2 : mine.jumps;
         if (jump !== jumps) { jumps = jump; body.begin(); last.copy(at); }
