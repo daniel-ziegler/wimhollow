@@ -23,7 +23,7 @@ import { FLAG, hedgeOf, OUTSIDE, stageAt, type Spot } from './grove';
 import { hasGoals } from './has-goals';
 import { GUIDE_NOTE as NOTE, guideStep, INTRO_STEPS, hasOwnReached, hasReached, isLessonDone, isOnOwn, LEARNS, ownStep, ownStepNote, stepsOf, type GuideStep } from './guide-steps';
 import { hasLookedAt, hasPut } from './bag';
-import { bringIn, hasSolved, takeAlong } from './own-puzzles';
+import { bringIn, hasOpened, takeAlong } from './own-puzzles';
 import { teachGroup } from './teaching';
 import { hasSewn } from './patchwork';
 import { GARDENS, reachOf } from './puzzle-board';
@@ -66,7 +66,7 @@ const minedNote = (adventure: Adventure, player: Player) => `guide:mined:${adven
 export function hasMined(adventure: Adventure, player: Player) { if (isOnOwn(adventure, player) && !adventure.recall(minedNote(adventure, player))) adventure.remember(minedNote(adventure, player), true); }
 /** Whether this person has done this themselves, on the longer trail. What others put down, plant or solve doesn't count, but things can be handed over. */
 const HAS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure, player: Player) => unknown } = {
-  puzzle: (a, p) => hasSolved(a, p, LESSON) || !a.thingsOf('garden').some(t => t.state.board === LESSON),
+  puzzle: (a, p) => hasOpened(a, p, LESSON) || !a.thingsOf('garden').some(t => t.state.board === LESSON),
   // Whoever made an axe at somebody else's needs no other.
   bench: (a, p) => hasPut(a, p, 'workbench') || bestAxe(a.bag(p)),
   axe: (a, p) => bestAxe(a.bag(p)),
@@ -74,14 +74,14 @@ const HAS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure, player: Pla
   tablet: hasGoals,
   pick: (a, p) => bestPick(a.bag(p)),
   rock: (a, p) => a.recall(minedNote(a, p)),
-  garden2: (a, p) => hasSolved(a, p, 'pen'),
+  garden2: (a, p) => hasOpened(a, p, 'pen'),
   planter: (a, p) => hasPut(a, p, 'planter'),
   seed: (a, p) => hasPut(a, p, 'gem_seed'),
   wand: (a, p) => a.bag(p).builders_wand,
   // Whoever has put a chest down by then knows how to build.
   build: (a, p) => Number(a.recall(builtNote(a, p)) ?? 0) >= BUILDS || hasPut(a, p, 'storage_chest'),
   chest: (a, p) => hasPut(a, p, 'storage_chest'),
-  garden3: (a, p) => hasSolved(a, p, 'glen'),
+  garden3: (a, p) => hasOpened(a, p, 'glen'),
   // One that a friend gave them doesn't count before they have learned to make it.
   sword: (a, p) => hasWeapon(a, p) && a.hasLearned(p, 'thorn_sword'),
   imps: (a, p) => ((a.bag(p).thistle_tuft ?? 0) >= TUFTS && hasWeapon(a, p)) || a.bag(p).leather_boots,

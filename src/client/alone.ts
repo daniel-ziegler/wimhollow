@@ -1,5 +1,5 @@
 // A world that runs in this page only: no server, no family code, nothing saved but your look. For trying things quickly.
-import { query, STAGE, TEST, TRY } from './address';
+import { PUZZLE, query, STAGE, TEST, TRY } from './address';
 import { BEGINS } from './intro';
 import { drainPlayer } from '../rules/features/combat';
 import { finish as finishWartlock } from '../rules/features/ending';
@@ -145,7 +145,7 @@ export class Alone {
     if (FROM && this.adventure) {
       const { adventure } = this;
       this.behind = 3000;
-      beginStage(adventure, this.you, FROM, ms => { for (let t = 0; t < ms; t += STEP_MS) { this.behind = Math.max(0, this.behind - STEP_MS); this.world.step(STEP_MS); adventure.step(); } });
+      beginStage(adventure, this.you, FROM, ms => { for (let t = 0; t < ms; t += STEP_MS) { this.behind = Math.max(0, this.behind - STEP_MS); this.world.step(STEP_MS); adventure.step(); } }, PUZZLE);
       if (at) adventure.moveTo(this.you, at.x, at.z);
       this.behind = 0;
     }
