@@ -103,13 +103,13 @@ export const disc = (garden: Garden) => finished(discSlowly(garden));
 /** How a goal's flag is made: which side its cloth flies to on the screen, and how much taller its staff is than usual. */
 export interface FlagWay { readonly side: -1 | 1; readonly taller: number }
 const CLOTH_WIDE = 0.86, CLOTH_TALL = 0.56, STAFF = 1.56;
-/** The way for a goal's flag that hides no seed, mouse, hog, tunnel or corner behind it. People see the board from 40 degrees above, and the flag always faces them. */
+/** The way for a goal's flag that hides no seed, mouse, hog, portal or corner behind it. People see the board from 40 degrees above, and the flag always faces them. */
 export function flagWayOf({ board, wide, deep }: Garden): FlagWay {
   const steep = Math.sin(40 * Math.PI / 180), flat = Math.cos(40 * Math.PI / 180), sways = 0.07;
   const onScreen = ([x, y]: readonly [number, number]) => [x / 1000 * wide, -y / 1000 * deep * steep] as const, [endX, endY] = onScreen(board.at[board.end]!);
   /** How far each thing reaches to both sides, down along the ground, and up. A seed counts most. */
   const thing = (at: readonly [number, number], r: number, tall: number, counts: number) => { const [x, y] = onScreen(at); return { x, y, r, low: y - r * steep, high: y + tall * flat, counts }; }, inBed = (tall: number, counts: number) => (bed: number) => thing(board.beds[bed]!.middle, 0.27, tall, counts);
-  const things = [...board.seeds.map(inBed(0.42, 9)), ...board.mice.map(inBed(0.65, 6)), ...(board.hogs ?? []).map(inBed(0.65, 6)), ...(board.tunnel ?? []).map(inBed(0.3, 6)), ...board.at.map(at => thing(at, 0.08, 0.12, 2))].filter(t => t.y > endY);
+  const things = [...board.seeds.map(inBed(0.42, 9)), ...board.mice.map(inBed(0.65, 6)), ...(board.hogs ?? []).map(inBed(0.65, 6)), ...(board.tunnel ?? []).map(inBed(0.7, 6)), ...board.at.map(at => thing(at, 0.08, 0.12, 2))].filter(t => t.y > endY);
   const hides = ({ side, taller }: FlagWay) => {
     const top = endY + (STAFF + taller - 0.06) * flat + sways, foot = endY + (STAFF + taller - 0.06 - CLOTH_TALL) * flat - sways, left = Math.min(endX, endX + side * CLOTH_WIDE), right = Math.max(endX, endX + side * CLOTH_WIDE);
     return things.reduce((sum, t) => sum + t.counts * Math.max(0, Math.min(right, t.x + t.r) - Math.max(left, t.x - t.r)) * Math.max(0, Math.min(top, t.high) - Math.max(foot, t.low)) / (2 * t.r * (t.high - t.low)), 0);

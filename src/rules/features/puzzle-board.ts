@@ -15,9 +15,9 @@ export interface Board {
   start: number; end: number;
   /** The beds they are in. */
   seeds: readonly number[]; mice: readonly number[];
-  /** Two beds with a hole in each, and a tunnel between them that mice run through under any fence. */
+  /** Two beds with a little portal in each. Mice go in at one and come out at the other, whatever fence is between them. */
   tunnel?: readonly [number, number];
-  /** The beds of a thistlehog and of its little one. The fence must leave them a way to each other. They are too big for the tunnel. */
+  /** The beds of a thistlehog and of its little one. The fence must leave them a way to each other. They are too big for the portals. */
   hogs?: readonly [parent: number, child: number];
 }
 

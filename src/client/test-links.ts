@@ -39,6 +39,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   market: 'world=wide&show=market&quiet',
   // An old fence puzzle that comes out of the ground, with buttons for all that it does.
   rising: 'world=rising&show=rising&quiet',
+  // The fence puzzle where the two little portals come first, with the sign that wakes it beside you.
+  portals: 'world=divided&at=205.9,78.1&quiet&time=day',
   house: 'show=house&quiet',
   walls: 'world=wide&show=walls&quiet&time=day&at=232,258',
   // Both 70 seconds before dusk, so that Wim's warning comes first: the first dangerous night, and a later one in a yard.
