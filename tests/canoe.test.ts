@@ -40,10 +40,28 @@ it('brings someone to free ground on the beach, with the canoe to take along', (
   expect(adventure.thingsOf('canoe')).toHaveLength(1);
   use(); expect(canoe()).toBeUndefined(); expect(adventure.bag(ada).canoe).toBe(1);
 });
-it('leaves the canoe on the river when someone goes in the middle of a ride', () => {
-  const { adventure, ada, canoe, use, run } = beside();
+it('goes along with someone who leaves in the middle of a ride, where nobody could reach it, and they are still sent to the river', () => {
+  const { adventure, ada, canoe, use, run } = beside(), rode = () => adventure.recall('canoe:rode:ada');
   use(); run(6000); adventure.left(ada);
-  expect(adventure.thingsOf('canoe')).toHaveLength(1); expect(canoe()!.state).toMatchObject({ ridden: false, afloat: true });
+  expect(canoe()).toBeUndefined(); expect(adventure.bag(ada).canoe).toBe(1); expect(rode()).toBeUndefined();
+  adventure.joined(ada); adventure.moveTo(ada, besideRiver(map).x, besideRiver(map).z);
+  adventure.receive(ada, { t: 'useItem', item: 'canoe', x: ada.x, z: ada.z }); use(); run(40_000);
+  expect(rode()).toBe(true);
+});
+it('is there once, however often someone leaves and comes back, also with a full bag or when the world stops in the middle of a ride', () => {
+  const { adventure, ada, use, run } = beside(), all = () => (adventure.bag(ada).canoe ?? 0) + adventure.thingsOf('canoe').length + adventure.thingsOf('loot').filter(t => t.state.item === 'canoe').length;
+  use(); run(3000); adventure.left(ada); adventure.left(ada); adventure.joined(ada); adventure.left(ada);
+  expect(all()).toBe(1);
+  // Every space is taken by the time they ride.
+  adventure.joined(ada); adventure.moveTo(ada, besideRiver(map).x, besideRiver(map).z);
+  adventure.receive(ada, { t: 'useItem', item: 'canoe', x: ada.x, z: ada.z });
+  for (let i = 0; i < 30; i++) { adventure.give(ada, { stone: 500 }); FEATURES.bag.step!(adventure); }
+  for (const pile of adventure.thingsOf('loot')) adventure.remove(pile);
+  use(); run(6000); FEATURES.canoe.open!(adventure);
+  expect(all()).toBe(1);
+  adventure.left(ada);
+  // It takes no space in the bag, so it never falls into the river.
+  expect([all(), adventure.bag(ada).canoe]).toEqual([1, 1]);
 });
 it('nothing wild lives by a beach', () => {
   const { adventure } = beside(), homes = densOf(adventure).all;

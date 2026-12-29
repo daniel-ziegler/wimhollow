@@ -16,6 +16,15 @@ export interface TowerNews { stage: TowerStage | null; now?: true }
 
 /** What only the Tollstorm brings, and what is made of it. */
 export const FROM_STORM: readonly ItemId[] = ['storm_pearl', 'bolt_patch', 'lightning_pendant'];
+/** Whether they have ever had the power of the Tollstorm. It is saved, because its pearl also goes into things that say nothing about it, such as the Silver Hammer. */
+export function hasStorm(adventure: Adventure, player: Player): boolean {
+  const note = `storm:${adventure.key(player)}`, bag = adventure.bag(player);
+  if (adventure.recall(note) === true) return true;
+  // Being called back to the market counts too, for whoever used up the pearl before this was saved.
+  const has = FROM_STORM.some(item => bag[item]) || towerStage(adventure, player) === 'ready' || adventure.recall(`mending:${adventure.key(player)}`) === 'ready';
+  if (has) adventure.remember(note, true);
+  return has;
+}
 /** In tiles: how near someone has to be to light it, with some room for a message that comes late, and to see it shine. */
 const REACH = 4.5, SEES = 11;
 const noteOf = (adventure: Adventure, player: Player) => `tower:${adventure.key(player)}`;

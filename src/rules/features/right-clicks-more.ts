@@ -52,15 +52,15 @@ const wideOf = (who: Enemy) => ('radius' in who ? who.radius : 0.3);
 const tenth = (n: number) => Math.round(n * 10) / 10;
 const lastOf = (weapon: WeaponName) => WEAPONS[weapon].moves.length - 1;
 
-/** Hits everyone within so many tiles of a spot, each its own way. counts: whether this is what counts as the end of a combo, which happens once for each press. */
-function around(adventure: Adventure, player: Player, piece: SlotBuild, at: { x: number; z: number }, wide: number, counts: boolean, how: (who: Enemy) => { dir: number; push: number; drag?: boolean }): Enemy[] {
+/** Hits everyone within so many tiles of a spot, each its own way. counts: whether this is what counts as the end of a combo, which happens once for each press. swings: whether it is also what counts as the swing, which happens once too, even if it meets nobody. */
+function around(adventure: Adventure, player: Player, piece: SlotBuild, at: { x: number; z: number }, wide: number, counts: boolean, swings: boolean, how: (who: Enemy) => { dir: number; push: number; drag?: boolean }): Enemy[] {
   const weapon = piece.item as WeaponName, own = WEAPONS[weapon] as { special?: Blow }, damage = tenth(own.special!.damage * might(adventure, player, piece)), hit = enemiesNear(adventure, at, wide + 2).filter(who => gap(who, at) - wideOf(who) <= wide);
   hit.forEach((who, i) => {
     const { dir, push, drag } = how(who), move = counts && !i ? lastOf(weapon) : 0;
     zap(adventure, player, who, dir, { damage, stagger: own.special!.stagger, push, ...(!push && { still: true }), ...(drag && { drag }) });
     for (const heard of STRUCK) heard(adventure, { player, who, damage, dir, move });
   });
-  if (counts) for (const heard of SWUNG) heard(adventure, { player, damage, dir: player.facing, move: lastOf(weapon) });
+  if (swings) for (const heard of SWUNG) heard(adventure, { player, damage, dir: player.facing, move: lastOf(weapon) });
   return hit;
 }
 const wayTo = (from: { x: number; z: number }, to: { x: number; z: number }) => Math.atan2(to.x - from.x, to.z - from.z);
@@ -84,8 +84,8 @@ export function arcFar(land: Adventure['land'], x: number, z: number, dir: numbe
 }
 const arc: Ability = {
   wait: 300,
-  use: (adventure, player, { dir, power }, piece) => special(adventure, player, dir, () => {
-    const { damage, reach } = WEAPONS.moonsliver.special, { x, z } = player, far = arcFar(adventure.land, x, z, dir, reach * piece.bigger), wide = ARC.wide * piece.bigger, does = tenth(damage * power * might(adventure, player, piece));
+  use: (adventure, player, { dir }, piece) => special(adventure, player, dir, () => {
+    const { damage, reach } = WEAPONS.moonsliver.special, { x, z } = player, far = arcFar(adventure.land, x, z, dir, reach * piece.bigger), wide = ARC.wide * piece.bigger, does = tenth(damage * might(adventure, player, piece));
     stateOf(adventure).arcs.push({ by: player, piece, x, z, dir, at: 0, far, wide, damage: does, met: new Set() });
     for (const heard of SWUNG) heard(adventure, { player, damage: does, dir, move: lastOf('moonsliver'), rang: true });
   }),
@@ -109,7 +109,7 @@ const hook: Ability = {
   wait: 700,
   use: (adventure, player, { dir }, piece) => special(adventure, player, dir, () => {
     const { ahead } = WEAPONS.acorn_maul.special, spot = (far: number) => ({ x: player.x + Math.sin(dir) * far, z: player.z + Math.cos(dir) * far }), at = spot(ahead), to = spot(HOOK.to), wide = HOOK.wide * piece.bigger;
-    const hit = around(adventure, player, piece, at, wide, true, who => ({ dir: wayTo(who, to), push: gap(who, to) * HOOK.tile, drag: true }));
+    const hit = around(adventure, player, piece, at, wide, true, true, who => ({ dir: wayTo(who, to), push: gap(who, to) * HOOK.tile, drag: true }));
     tell(adventure, { t: 'hook', by: player.id, x: round(at.x), z: round(at.z), to: [round(to.x), round(to.z)], wide: round(wide), who: hit.flatMap(who => ('kind' in who ? [who.id] : [])), element: piece.element });
   }),
 };
@@ -131,7 +131,7 @@ const petals: Ability = {
   use: (adventure, player, { dir }, piece) => special(adventure, player, dir, () => {
     const ms = PETALS.lasts * piece.efficacy, wide = WEAPONS.bloom_staff.special.reach * piece.bigger;
     tell(adventure, { t: 'blast', by: player.id, x: round(player.x), z: round(player.z), far: round(wide), element: piece.element });
-    around(adventure, player, piece, player, wide, true, who => blownFrom(player, who, wide));
+    around(adventure, player, piece, player, wide, true, true, who => blownFrom(player, who, wide));
     for (const who of adventure.players.values()) {
       if (who !== player && (isDown(adventure, who) || gap(who, player) > PETALS.near * piece.bigger)) continue;
       stateOf(adventure).petals.set(who, { by: player, piece, until: adventure.now + ms });
@@ -146,7 +146,7 @@ WARDS.push((adventure, player) => {
   const wide = WEAPONS.bloom_staff.special.reach * mine.piece.bigger;
   tell(adventure, { t: 'spent', who: player.id, x: round(player.x), z: round(player.z), far: round(wide), element: mine.piece.element });
   // Whoever gave them may have left since.
-  around(adventure, adventure.players.has(mine.by.id) ? mine.by : player, mine.piece, player, wide, false, who => blownFrom(player, who, wide));
+  around(adventure, adventure.players.has(mine.by.id) ? mine.by : player, mine.piece, player, wide, false, false, who => blownFrom(player, who, wide));
   return true;
 });
 const light: Ability = {
@@ -155,7 +155,7 @@ const light: Ability = {
     const { reach, push } = WEAPONS.cloud_staff.special, wide = reach * piece.bigger;
     tell(adventure, { t: 'light', by: player.id, x: round(player.x), z: round(player.z), far: round(wide), element: piece.element });
     // Whoever is closest flies furthest, so that all of them end up at the edge.
-    around(adventure, player, piece, player, wide, true, who => ({ dir: wayTo(player, who), push: push * (1.25 - 0.5 * Math.min(1, gap(who, player) / wide)) }));
+    around(adventure, player, piece, player, wide, true, true, who => ({ dir: wayTo(player, who), push: push * (1.25 - 0.5 * Math.min(1, gap(who, player) / wide)) }));
     if (!mendsWith(piece)) return;
     for (const friend of adventure.players.values()) {
       if (isDown(adventure, friend) || gap(friend, player) > wide || (friend === player && !livens(piece))) continue;
@@ -179,7 +179,7 @@ export const moreRightClicks: Feature = {
     for (const cloud of s.rains) {
       if (now < cloud.next) continue;
       cloud.next += RAIN.every; cloud.left--;
-      const hit = around(adventure, cloud.by, cloud.piece, cloud, cloud.wide, !cloud.struck, () => ({ dir: cloud.by.facing, push: 0 }));
+      const hit = around(adventure, cloud.by, cloud.piece, cloud, cloud.wide, !cloud.struck, cloud.left === RAIN.hits - 1, () => ({ dir: cloud.by.facing, push: 0 }));
       if (hit.length || !cloud.left) cloud.struck = true;
     }
     s.rains = s.rains.filter(r => r.left > 0);

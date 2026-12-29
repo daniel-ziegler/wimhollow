@@ -6,6 +6,7 @@ import { waitWith } from '../patchwork';
 import type { Player } from '../world';
 import { buildOf, used, type Build, type SlotBuild } from './build';
 import { isDown } from './combat';
+import { brims, keepsBrimming } from './energy';
 import type { Feature } from './feature';
 import { raiseShield } from './guard';
 import { balm } from './healing';
@@ -62,6 +63,14 @@ export function sooner(adventure: Adventure, player: Player, slot: PressSlot, ms
 
 export const abilities: Feature = {
   gear: true,
+  /** The waits go on while someone loads the page again, so their browser has to hear of them. */
+  joined(adventure, player) {
+    const build = buildOf(adventure, player);
+    for (const slot of ['offhand', 'pendant'] as const) {
+      const piece = pressed(build, slot), ability = piece && ABILITIES[piece.item], ready = piece ? (waitsIn(adventure).get(`${adventure.key(player)}:${piece.item}`) ?? 0) - adventure.now : 0;
+      if (piece && ability?.wait && ready > 0) adventure.news('abilities', { slot, ready, every: everyOf(piece, ability) } satisfies AbilityNews as Note, player);
+    }
+  },
   ask(adventure, player, { press, dir, x, z, who, up }) {
     if ((press !== 'offhand' && press !== 'pendant') || !number(dir) || isDown(adventure, player)) return;
     const build = buildOf(adventure, player), piece = pressed(build, press);
@@ -78,9 +87,10 @@ export const abilities: Feature = {
     if (!canSpend(adventure, player, costs)) { spend(adventure, player, costs); return; }
     const at = number(x) && number(z) && Math.hypot(x - player.x, z - player.z) < FAR ? { x, z } : null;
     // A right click takes the Surge that is waiting, unless nothing comes of it. A shield keeps it for the blow that it stops.
-    const power = right && !isShield(piece.item) ? surgeOf(adventure, player) : 1;
+    const power = right && !isShield(piece.item) ? surgeOf(adventure, player) : 1, full = costs > 0 && brims(adventure, player);
     if (!ability.use(adventure, player, { dir: wrap(dir), up: up !== false, power, at, who: (number(who) && adventure.players.get(who)) || null }, power > 1 ? { ...piece, stronger: piece.stronger * power } : piece, build)) return;
     spend(adventure, player, costs);
+    if (full) keepsBrimming(adventure, player);
     if (power > 1) surged(adventure, player);
     if (!ability.wait) return;
     // The shield has no wait: it does this when it blocks, see guard.ts.

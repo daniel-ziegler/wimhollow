@@ -12,18 +12,18 @@
 /* On the small map they only show while the mouse is on it, where the wheel does the same. Fingers have them on the big one. */
 #map:not(.big) .zooms { opacity: 0; transition: opacity .15s; }
 #map:is(:hover, :focus-within):not(.big) .zooms { opacity: 1; }
-@media (pointer: coarse) { #map:not(.big) .zooms { display: none; } }
+:where(.by-touch) { #map:not(.big) .zooms { display: none; } }
 /* A larger spot for a finger than what shows. */
 #side #map .zooms button::after { content: ""; position: absolute; width: 2.7rem; height: 2.2rem; }
-@media (pointer: coarse) { #map .zooms { left: calc(100% + .25rem); gap: .45rem; } #side #map .zooms button { width: 2.2rem; height: 2.2rem; } #side #map .zooms button::after { height: 2.65rem; } }
+:where(.by-touch) { #map .zooms { left: calc(100% + .25rem); gap: .45rem; } #side #map .zooms button { width: 2.2rem; height: 2.2rem; } #side #map .zooms button::after { height: 2.65rem; } }
 #map::after { content: ""; position: absolute; inset: -4.5px; border: 1.5px dashed #dcb27a; border-radius: inherit; opacity: .8; pointer-events: none; }
 #map canvas { position: absolute; inset: 2.5px; width: calc(100% - 5px); height: calc(100% - 5px); border-radius: inherit; }
 /* Over each icon, a little larger than it, for a finger. A small map on a phone only opens the big one. */
 #map-names { position: absolute; left: 50%; top: 50%; }
 #map-names i { position: absolute; padding: 5px; border-radius: 50%; }
-@media (pointer: coarse) { #map:not(.big) #map-names { display: none; } #map-names i { padding: 9px; } }
+:where(.by-touch) { #map:not(.big) #map-names { display: none; } #map-names i { padding: 9px; } }
 #map kbd { position: absolute; z-index: 1; right: 0; bottom: 0; min-width: 1.5rem; height: 1.5rem; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 1rem; background: #fbf3dc; color: var(--ink); font: 600 .85rem/1 Fredoka, sans-serif; }
-@media (pointer: coarse) { #map kbd { display: none; } }
+:where(.by-touch) { #map kbd { display: none; } }
 @media (max-width: 740px), (max-height: 500px) { #side #map { --wide: 5.6rem; border-width: 5px; outline-width: 2px; } #map::after { inset: -3.5px; border-width: 1px; } }
 
 /* The big one: in the middle, above the bar, over everything else. */

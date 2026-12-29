@@ -1,5 +1,6 @@
 // The page "Patchwork" in the bag, in worlds with gear: pockets, and the pieces that people lay in them and beside them.
 // Drag a piece with the mouse or a finger, or tap it and then a spot. It shows what would change before you let go. bag.ts gives the page its place.
+import { hands } from '../../hands';
 import type { PatchworkNews } from '../../../rules/features/patchwork';
 import { buildFrom, type SlotBuild } from '../../../rules/features/build';
 import { isFor, regeared, type Layouts } from '../../../rules/refit';
@@ -253,7 +254,7 @@ export const patchwork: StartScreen = app => {
   ghost.id = 'piece'; ghost.hidden = true;
   document.getElementById('hud')!.append(ghost);
 
-  let board: Board = NEW_BOARD, pockets = NEW_BOARD.spaces.length, fights = false, open = false, touch = matchMedia('(pointer: coarse)').matches;
+  let board: Board = NEW_BOARD, pockets = NEW_BOARD.spaces.length, fights = false, open = false, touch = hands.touch;
   /** What is in hand, by a tap or while it is dragged. grab: which of its squares the pointer has. turned: the person chose its turn themselves. */
   let held: Held | null = null, turn = 0, grab = 0, turned = false, hover: Cell | null = null;
   /** Where exactly the pointer is, in squares, and what was found out for this spot already. */

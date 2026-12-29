@@ -32,8 +32,8 @@ const made = Date.now();
 /** What was merged lately, for the lists on the pages for trying things. */
 const merged = alpha ? [] : mergedLately();
 
-/** The game, the page where the team reads what players reported, the one that records playtests, the one that changes what Wim says, and the one that sends comments on from test copies. The alpha has reports of its own, so it has the page for them too, and the one that shows how people play. */
-const PAGES = ['index.html', 'reports.html', 'plays.html', ...(alpha ? [] : ['playtest.html', 'wim.html', 'pass-on.html'])];
+/** The game, the page where the team reads what players reported, the one that records playtests, the one that changes what Wim says, and the one that sends comments on from test copies. The alpha has reports and sounds of its own, so it has the pages for them too, and the one that shows how people play. */
+const PAGES = ['index.html', 'reports.html', 'plays.html', 'sounds.html', ...(alpha ? [] : ['playtest.html', 'wim.html', 'pass-on.html'])];
 
 /** Puts the script and styles inside the page, so that it is one file that works anywhere. */
 const onePage: Plugin = {
@@ -108,6 +108,7 @@ const asFiles = (path: string) => /\/((mountain|market)\/pictures(-divided)?|fig
 // It opens the smaller world `prototype`, or the one that WORLD names, such as WORLD=wide for the one everyone plays in. SHOW=raid begins with the raid instead of the Wartlock,
 // and SHOW=wartlock leaves it at home in the Hollow. SHOW=pendant does too, and you begin with the Fire Pendant.
 // SHOW=planting begins beside a seed, two plants and a workbench.
+// SHOW=sounds,imp AT=66,51 begins between one of everything that has a sound file (docs/guide/music.md). The page itself has none of the files, so listen with `npm run dev` or online.
 // SHOW=mountain begins in a clearing with the mountain's enemies to choose from.
 // WORLD=gear SHOW=seamantis begins beside the Seamantis in her silk, with a sword, boots and the Golden Thimble. SHOW=bellwether does the same on the mountain. With -ends behind either, one blow beats it.
 // WORLD=gear SHOW=rain AT=88.5,133 begins there on a dry day that turns rainy, with buttons for a rainy day, a rainy evening, a dry day and the next morning, when the rain chain waters. Leave out TIME, because a fixed time has no rain.

@@ -1,4 +1,4 @@
-// A browser can send anything. Here three of them send a lot of it, half sense and half nonsense, to both worlds that people play in.
+// A browser can send anything. Here three of them send a lot of it, half sense and half nonsense, to the worlds that people play in.
 // Nothing may throw, everything has to stay a number that makes sense, and the save has to open again as the world was.
 // What each feature listens to is read from its own file, so a new one is tried here by itself.
 import { readdirSync, readFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { STEP_MS } from '../src/rules/config';
 import { FEATURES, type FeatureName } from '../src/rules/features';
 import { healthOf } from '../src/rules/features/combat';
 import { ITEMS, RECIPES } from '../src/rules/items';
-import { ADVENTURES, LANDS, WORLDS } from '../src/rules/lands';
+import { ADVENTURES, HOME, LANDS, WORLDS } from '../src/rules/lands';
 import { THINGS } from '../src/rules/things';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
@@ -23,7 +23,7 @@ const IDS = [...new Set([...Object.keys(ITEMS), ...Object.keys(RECIPES), ...Obje
 const ODD = [null, true, false, 0, 1, -1, 2, 0.5, 7, 1e9, -1e9, 1e300, 2 ** 53, '', 'x', '__proto__', 'constructor', [], {}, [[]], [null], [0, 0], [1, 2, 3], ['a'], { x: 1 }, 'a'.repeat(300)];
 const MESSAGES = 4000;
 
-it.each([[WORLDS.prototype, 'prototype', 1], [WORLDS.prototype, 'prototype', 2], [WORLDS.gear, 'gear', 3], [WORLDS.gear, 'gear', 4], [WORLDS.wide, 'wide', 5], [WORLDS.intro, 'intro', 6]] as const)('on %s nothing that is sent breaks the world (%s, chance %i)', (land, name, seed) => {
+it.each([[WORLDS.prototype, 'prototype', 1], [WORLDS[HOME], HOME, 2], [WORLDS.gear, 'gear', 3], [WORLDS.gear, 'gear', 4], [WORLDS.wide, 'wide', 5], [WORLDS.intro, 'intro', 6]] as const)('on %s nothing that is sent breaks the world (%s, chance %i)', (land, name, seed) => {
   let roll = seed * 7919, now = 1e12;
   const random = () => (roll = (roll * 16807) % 2147483647) / 2147483647, pick = <T>(all: readonly T[]): T => all[Math.floor(random() * all.length)]!, map = LANDS[land]();
   const sqlite = new DatabaseSync(':memory:'), db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
