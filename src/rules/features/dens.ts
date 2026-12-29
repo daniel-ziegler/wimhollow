@@ -73,7 +73,7 @@ const TRIES = 9000, THICK = 235, MEADOW = 0.35, AT_ONCE = 3000;
 const WIDE = {
   apart: 31, inHollow: 35, /** From the edge of an area to the next home outside it. */ off: 12,
   /** Darts for each area, and for the rest of the land. */ tries: 700, rest: 22_000,
-  /** The first imps, close to where the first trail ends. */ first: [0, 1] as readonly number[], /** On the longer first trail nobody but the first imps lives this close to the start until it ends, so that its way stays peaceful, and those only come once the group has a sword. */ calm: 122, /** Nobody else lives this close to them, or people would meet a bear cub there with their first sword. */ around: 24,
+  /** The first imps, close to where the first trail ends. */ first: [0, 1] as readonly number[], /** Once it is over, the first goals send people back to them for more tufts (`patchGoals` in client/goals.ts). So then there are this many, and they are always back after so long, in milliseconds. */ later: 3, soon: 60_000, /** On the longer first trail nobody but the first imps lives this close to the start until it ends, so that its way stays peaceful, and those only come once the group has a sword. */ calm: 122, /** Nobody else lives this close to them, or people would meet a bear cub there with their first sword. */ around: 24,
 } as const;
 
 export interface Den extends Spot {
@@ -287,7 +287,7 @@ export class Dens {
   }
 
   /** How many live together there this time, however many people play. Only the difficulty changes it, and never for the first imps. */
-  private size(den: Den): number { return den === this.first ? this.usual(den) : manyIn(this.adventure, this.usual(den)); }
+  private size(den: Den): number { return den === this.first ? (isIntro(this.adventure) ? this.usual(den) : WIDE.later) : manyIn(this.adventure, this.usual(den)); }
   private usual(den: Den): number {
     if (den.crew && !den.group) return campSize(dangerOf(this.adventure, den, this.fromStart(den)), () => this.adventure.random());
     const { few } = this.habit(den), group = den.group ?? this.habit(den).group, sum = group.reduce((a, b) => a + b, 0);
@@ -298,7 +298,7 @@ export class Dens {
   }
 
   /** How long after the last one was beaten it is full again. */
-  backOf(den: Den): number { return den.hunt ? HUNT_BACK : DENS.back; }
+  backOf(den: Den): number { return den.hunt ? HUNT_BACK : den === this.first ? WIDE.soon : DENS.back; }
   /** One of its enemies was beaten. */
   beaten(den: Den, extra = false) { if (extra) { den.more = Math.max(0, (den.more ?? 0) - 1); return; } den.left = Math.max(0, den.left - 1); den.due = this.adventure.now + this.backOf(den); }
 
