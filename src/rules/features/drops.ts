@@ -42,7 +42,7 @@ export function dropsFor(adventure: Adventure, player: Player, kind: ImpKind, ra
     if (first || finds || adventure.random() < AGAIN) found.push(...Array<ItemId>(Math.max(1, finds)).fill(usual));
   }
   if (tasty && (isFirst(tasty) || isFrom('elite', rank) || adventure.random() < TASTY)) found.push(tasty);
-  const chance = !RARER.on ? 0 : { ...RARE_ODDS, scrapper: 0, grunt: 0 }[tier];
+  const chance = !RARER.on ? 0 : (RARE_ODDS as { readonly [tier: string]: number })[tier] ?? 0;
   if (chance && adventure.random() < chance) found.push(RARE_DROPS[kind]);
   found.push(...silkFor(adventure, player, tier, levelOfChampion(rank)));
   const lucky = adventure.random() < LUCKY.chance + better ? luckyFind(adventure, player) : null;

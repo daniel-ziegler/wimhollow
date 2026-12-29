@@ -161,7 +161,7 @@ export const gathering: Feature = {
       const key = `gathering:${item}`;
       const had = adventure.recall(key);
       if (had && item !== 'rose_truffle') continue;
-      // Some truffles came later, and one used to lie out of sight. So a world that has its first ones gets those that are missing.
+      // Some of those in the Hollow came later, and one used to lie out of sight. So a world that has its first ones gets those that are missing.
       const there = had ? adventure.thingsOf('pickup').filter(t => isLying(t, item, adventure.land)) : [];
       // Finding their places takes longer than all else when a world wakes. So the note says how many belong here, and a world that has them all doesn't look.
       if (typeof had === 'number' && there.length >= had && !there.some(t => behindVine(adventure.land, t, hides))) continue;
