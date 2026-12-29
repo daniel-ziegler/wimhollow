@@ -178,35 +178,29 @@ function bellstilt(g: Growth, step: number) {
   });
 }
 
-/** A ball of yarn, wound three ways. */
-function yarn(m: Model, at: P, s: number, color: number, thread: number, turn = 0) {
-  m.in(at, [turn, turn * 1.7, 0], () => {
-    m.add(ball(14, 10), color, O, O, s);
-    for (const [x, z] of [[0, 0], [1.05, 0.4], [1.05, -0.9]] as const) for (const k of [-0.32, 0, 0.32]) m.mark(new THREE.TorusGeometry(Math.sqrt(1 - k * k) * 1.005, 0.055, 4, 20).translate(0, 0, k), thread, O, [x, 0, z], s);
-  });
+/** A tuft of fur that stands up from here and bends back over -z, with a dyed tip. */
+function tuft(m: Model, long: number, wide: number, back: number, fur: number, tip: number) {
+  const from = 0.68, at = (t: number): P => [0, long * (t - 0.12 * t * t), -long * back * t * t], way = (a: number, b: number): P[] => [0, 1, 2, 3].map(k => at(a + (b - a) * k / 3)), thick = (t: number) => wide * (1 - t) ** 0.8 + 0.008 * wide;
+  m.add(tube(way(0, from), t => thick(t * from), 4, 6), fur).add(tube(way(from, 1), t => thick(from + (1 - from) * t), 3, 6), tip);
 }
-/** The Woolgather: knitted, and never finished. A mane of wool grows around its neck, needles stick out of its back like quills, and it gets more and more tails. */
+/** The Woolgather: the stronger, the wilder its wool. A mane grows around its neck, spiky fur stands up along its back, and it gets more and more tails. */
 function fleecer(g: Growth, step: number) {
-  const dyed = by(step, 0xd0604a, 0xc8384a, 0xb02c5c, 0x8a3a90, 0xe0484a), light = by(step, 0xffd0a0, 0xffb888, 0xffc0b0, 0xf4c4e4, 0xffb45a), wool = by(step, 0xfff4e0, 0xfff4e0, 0xfff4e0, 0xfff4f4, 0x5a5070), puff = by(step, 0xf2e2c4, 0xf2dcc4, 0xf2dcd0, 0xeedcee, 0x403654), steel = by(step, 0xdba468, 0xdba468, 0xdba468, 0xc8d0de, 0xffd070);
+  const dyed = by(step, 0xd0604a, 0xc8384a, 0xb02c5c, 0x8a3a90, 0xe0484a), light = by(step, 0xffd0a0, 0xffb888, 0xffc0b0, 0xf4c4e4, 0xffb45a), wool = by(step, 0xfff4e0, 0xfff4e0, 0xfff4e0, 0xfff4f4, 0x5a5070), puff = by(step, 0xf2e2c4, 0xf2dcc4, 0xf2dcd0, 0xeedcee, 0x403654);
   const { head, collar } = g.own;
-  // Its mane: more rows of wool, and longer.
-  g.onto(collar!, m => { for (let row = 0; row < Math.min(3, 1 + (step >> 1)); row++) {
-    const r = 0.22 + 0.075 * row, s = 0.085 + 0.012 * step, count = 9 + 2 * row;
-    round(count, (a, i) => { if (Math.sin(a) > -0.93) m.add(ball(9, 7), (i + row) % 2 ? wool : puff, [Math.cos(a) * r, Math.sin(a) * r, -0.04 - 0.055 * row], O, [s, s, s * 1.1]); }, row * 0.3);
+  // Its mane: more rows of fur, and longer, all around but under its chin.
+  g.onto(collar!, m => { for (let row = 0; row < by(step, 1, 2, 2, 3, 3); row++) {
+    const count = 11 + row, long = (0.19 + 0.028 * step) * (1 + 0.16 * row);
+    round(count, (a, i) => { if (Math.sin(a) > -0.95) m.in([Math.cos(a) * 0.15, Math.sin(a) * 0.15, -0.02 - 0.075 * row], [0, 0, a - Math.PI / 2], () => tuft(m, long * (i % 2 ? 1 : 0.84), 0.062 + 0.007 * step, 0.55, (i + row) % 2 ? wool : puff, row === 0 ? (i % 2 ? wool : puff) : dyed)); }, row * 0.3);
   } });
   // Knitted cuffs over its paws.
   if (step >= 2) g.each('paws', m => round(7, (a, i) => m.add(ball(7, 5), i % 2 ? wool : puff, [Math.sin(a) * 0.088, 0.175 + 0.005 * step, Math.cos(a) * 0.088], O, 0.045 + 0.006 * step)));
   // Its pieces are scaled where they go, so that things on them are in shares of its thickness.
   g.each('pieces', (m, i) => {
-    if (i === 3 || (step >= 3 && i === 1)) yarn(m, [0, 1.15, 0], 0.4 + 0.05 * step, dyed, light, i);
-    // Knitting needles in a crest, each with its knob, the longest over the shoulders.
-    if (step >= 2 && i >= 1 && i <= 5) for (const s of step >= 4 ? [-1, 0, 1] : [-1, 1]) {
-      if (step === 2 && i % 2) continue;
-      const long = (1.5 + 0.34 * step) * (0.72 + 0.1 * i) * (s ? 1 : 1.2);
-      m.in([s * 0.4, 0.75, 0], [-0.5, 0, -s * 0.55], () => { m.add(new THREE.CylinderGeometry(0.075, 0.075, long, 6).translate(0, long / 2, 0), steel); m.add(ball(8, 6), i % 2 ? dyed : light, [0, long, 0], O, 0.19); });
+    // Spiky fur that stands up along its back and lies toward the tail, longest over the shoulders. Its tips are dyed.
+    if (i <= 5) for (const s of by<readonly number[]>(step, [0], [-0.6, 0, 0.6], [-0.6, 0, 0.6], [-1, -0.5, 0, 0.5, 1], [-1, -0.5, 0, 0.5, 1])) {
+      const long = (1.95 + 0.26 * step) * (0.7 + 0.1 * i) * (1 - 0.36 * Math.abs(s)) * (s && i % 2 ? 0.82 : 1);
+      m.in([s * 0.6, 0.72 - 0.42 * s * s, 0], [-0.3, 0, -s * 0.8], () => tuft(m, long, 0.4 + 0.025 * step, 0.38, (i + (s ? 1 : 0)) % 2 ? wool : puff, step === 5 && !s ? light : dyed));
     }
-    // At last a shaggy coat over its back.
-    if (step === 5 && i >= 1) for (const s of [-1, 1]) for (const k of [0, 1]) m.add(ball(9, 7), (i + k) % 2 ? wool : puff, [s * (0.55 + 0.4 * k), 0.62 - 0.62 * k, 0], O, [0.5, 0.5, 0.62]);
   });
   // More tails beside the first, striped like it, in a fan.
   if (step >= 3) g.onto((g.spots.own!.tail as readonly THREE.Object3D[])[0]!, m => { for (const k of by<readonly number[]>(step, [], [], [-1, 1], [-1, 1], [-1.7, -0.75, 0.75, 1.7])) {
