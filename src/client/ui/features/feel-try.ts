@@ -199,10 +199,10 @@ export function feelPage(app: App) {
     mark(); lay();
   };
   if (query.get('woven') === 'off') weaving.on = false;
-  const crowdFor = (f: Fresh | null) => crowdOf(f?.fight ?? 'still')!, friendsFor = (f: Fresh | null) => (f?.ally ? 2 : 0);
+  const crowdFor = (f: Fresh | null) => crowdOf(f?.fight ?? 'still')!, friendsFor = (f: Fresh | null) => (f?.ally === 'fights' ? 3 : f?.ally ? 2 : 0);
   let crowd: Crowd = crowdOf(query.get('fight')) ?? crowdFor(about);
   let friends = query.has('ally') ? query.get('ally') === 'none' ? 0 : Math.min(MOST_FRIENDS, Math.max(0, Math.floor(Number(query.get('ally'))) || 2)) : friendsFor(about);
-  const befriend = (count: number) => { friends = count; app.ask('testing', { friends, runs: about?.ally === 'runs' }); };
+  const befriend = (count: number) => { friends = count; app.ask('testing', { friends, runs: about?.ally === 'runs', fights: about?.ally === 'fights' }); };
   const meet = (whom: Crowd) => { if (waves.on) waves.quit(); crowd = whom; numbers.clear(); app.ask('testing', { meet: crowdText(crowd) }); mark(); };
   // The patchwork doesn't open by itself, because it would cover the bar at the top and stop whoever goes from one entry to the next.
   const tell = (f: Fresh) => app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${hands.touch ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
@@ -279,8 +279,8 @@ export function feelPage(app: App) {
   const HEALTHS: readonly [part: Part, name: string][] = [['early', 'As today'], ['middle', 'Middle of the game'], ['late', 'Late game']];
   const healths = row('Enemy health', ...HEALTHS.map(([part, name]) => pressed(button(part === 'early' ? name : `${name}, up to +${Math.round((lastsAt('imp', PARTS[part]) - 1) * 100)}%`, () => { FROM.part = part; meet(crowd); remember(); }), () => FROM.part === part))).part;
   // Each folds open by itself, and the one that is being tried is open: whom to fight it with, and its sliders.
-  const fresh = document.createElement('div'), folds = new Map<ImpKind | 'bellwether', HTMLDetailsElement>();
-  const newOne = (kind: ImpKind | 'bellwether', name: () => string, fightsWith: readonly (readonly [string, string])[]) => {
+  const fresh = document.createElement('div'), folds = new Map<ImpKind | 'bellwether' | 'wartlock', HTMLDetailsElement>();
+  const newOne = (kind: ImpKind | 'bellwether' | 'wartlock', name: () => string, fightsWith: readonly (readonly [string, string])[]) => {
     const fold = document.createElement('details'), title = document.createElement('summary');
     marks.push(() => { title.textContent = name(); });
     fold.append(title, row('', ...fightsWith.map(([says, fight]) => pressed(button(says, () => meet(crowdOf(fight)!)), () => crowdText(crowd) === crowdText(crowdOf(fight)!)))).part, remadeKnobs(kind, () => remember()));
@@ -288,7 +288,8 @@ export function feelPage(app: App) {
     return fold;
   };
   fresh.append(...REMADE_KINDS.map(kind => newOne(kind, () => upper(plainOf(kind).one), [['One', kind], ['Three', `${kind}*3`], ['With others', kind === 'cub' ? 'cub*2,hive,imp*2' : `${kind},imp*3`]])),
-    newOne('bellwether', () => (REMADE.on ? 'Tollstorm, a giant' : 'Bellwether, a giant'), [['Fight it', 'bellwether']]));
+    newOne('bellwether', () => (REMADE.on ? 'Tollstorm, a giant' : 'Bellwether, a giant'), [['Fight it', 'bellwether']]),
+    newOne('wartlock', () => 'Wartlock, a giant', [['Fight it', 'wartlock'], ['From half its health', 'wartlock,half'], ['Only its fireballs', 'wartlock,only.wartlock.fire,half']]));
   const unfoldNew = (f: Fresh | null) => { for (const [kind, fold] of folds) if (f?.remade) fold.open = f.remade === kind; };
   const lands = row('Where an attack lands', ...([['Red, a few with a shape', false, true], ['All plain red', false, false], ['With drawings, as before', true, true]] as const).map(([says, on, some]) => pressed(button(says, () => { LAND.on = on; LAND.some = some; mark(); remember(); }), () => LAND.on === on && (on || LAND.some === some)))).part;
   fights.prepend(healths, versions, lands, fresh);

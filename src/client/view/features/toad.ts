@@ -84,16 +84,16 @@ function live(game: Game): Scene {
     growing.show(staffAt.x, staffAt.y, staffAt.z, 0.4 + age, spotOf.copy(tipWay).normalize());
     growing.tail(Math.min(1, 0.3 + tipWay.length() * 0.12));
     fire.glow({ x: staffAt.x, y: staffAt.y, z: staffAt.z }, 1.2 + 1.6 * q);
-    const dx = news.aim[0] - at.x, dz = news.aim[1] - at.z, far = Math.hypot(dx, dz), sides = three ? [-1, 0, 1] : [0];
+    const dx = news.aim[0] - at.x, dz = news.aim[1] - at.z, far = Math.hypot(dx, dz), sides = three ? [-1, 0, 1] : [0], { aims: apart } = news;
     // Its first news come before it has looked at anybody.
     if (far < 2) return;
     const fresh = !aimed.length;
     if (fresh) aimed = sides.flatMap(() => mark('scorch', at.x, at.z, blast));
     const each = aimed.length / sides.length;
     aimed.forEach((m, i) => {
-      const a = Math.atan2(dx, dz) + sides[Math.floor(i / each)]! * spread, share = fresh ? 1 : 1 - Math.exp(-seconds * 20);
-      m.position.x += (at.x + Math.sin(a) * far - m.position.x) * share; m.position.z += (at.z + Math.cos(a) * far - m.position.z) * share;
-      fillMark(m, dueAt(age, far), Math.min(1, (age - toad!.charges) / 0.2), age);
+      const a = Math.atan2(dx, dz) + sides[Math.floor(i / each)]! * spread, own = apart?.[Math.floor(i / each)], to = own ? { x: own[0], z: own[1] } : { x: at.x + Math.sin(a) * far, z: at.z + Math.cos(a) * far }, share = fresh ? 1 : 1 - Math.exp(-seconds * 20);
+      m.position.x += (to.x - m.position.x) * share; m.position.z += (to.z - m.position.z) * share;
+      fillMark(m, dueAt(age, own ? Math.hypot(to.x - at.x, to.z - at.z) : far), Math.min(1, (age - toad!.charges) / 0.2), age);
     });
   };
   /** One that flies takes over the ball on the staff and one of the marks on the ground, so that it all stays one thing. */

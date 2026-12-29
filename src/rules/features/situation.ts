@@ -19,7 +19,7 @@ import { attackOf, holdBack, isGiant, showOnly, type GiantId, type OneAttack } f
 import { bossesOf, callBoss, sendBossesOff } from './bosses';
 import { fullHealth, kindOf } from './kinds';
 import { lastsHere } from './kinds/lasting';
-import { endToad, toadOf, wakeToad } from './toad';
+import { endToad, halveToad, toadOf, wakeToad } from './toad';
 
 /** The next ones come this long after the last one fell, in milliseconds. */
 const AGAIN_MS = 2500;
@@ -130,8 +130,9 @@ export class Situation {
   }
 
   /** Others from now on. still: they stand there, never hit back and never fall. */
-  meet(comers: readonly Comer[], still: boolean, boss: GiantId | null = null, space = 1, only: OneAttack | null = null) {
-    this.comers.splice(0, Infinity, ...comers); this.still = still; this.boss = boss; this.space = space; this.only = only;
+  private half = false;
+  meet(comers: readonly Comer[], still: boolean, boss: GiantId | null = null, space = 1, only: OneAttack | null = null, half = false) {
+    this.half = half; this.comers.splice(0, Infinity, ...comers); this.still = still; this.boss = boss; this.space = space; this.only = only;
     this.fight();
   }
 
@@ -159,7 +160,7 @@ export class Situation {
       const way = -2.356 + (i - (comers.length - 1) / 2) * Math.min(0.42, 5 / comers.length) * this.space, far = this.still ? 2.2 + (i % 2) * 1.2 : 4.8 + (i % 2);
       return this.come(comer, x + Math.sin(way) * far, z + Math.cos(way) * far);
     });
-    if (this.boss === 'wartlock') wakeToad(adventure, { x: x - 4, z: z - 4 }, true); else if (this.boss) callBoss(adventure, this.boss, { x: x - 4, z: z - 4 });
+    if (this.boss === 'wartlock') { wakeToad(adventure, { x: x - 4, z: z - 4 }, true); if (this.half) halveToad(adventure); } else if (this.boss) callBoss(adventure, this.boss, { x: x - 4, z: z - 4 });
   }
 
   private come({ kind, rank }: Comer, x: number, z: number) {

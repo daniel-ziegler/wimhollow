@@ -26,7 +26,7 @@ export function readiness(app: App, { read, entry, waves }: { read(text: string)
     if (!f.waves) {
       same('enemies', listed(crowd.foes.map(comerText)), listed([...fight.imps.values()].filter(i => i.state !== 'dead').map(({ kind, rank }) => comerText({ kind, rank }))));
       same('giant', crowd.boss ?? 'none', fight.boss?.name ?? 'none');
-      same('friends', String(f.ally ? 2 : 0), String(app.game.people.size - 1));
+      same('friends', String(f.ally === 'fights' ? 3 : f.ally ? 2 : 0), String(app.game.people.size - 1));
     }
     if (f.food && !app.game.bar.some(item => item && item in FOODS)) wrong.push('no food in the bar');
     return wrong;
