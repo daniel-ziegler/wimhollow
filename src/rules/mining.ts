@@ -67,12 +67,12 @@ export const DONE = 0.995;
 
 // ---- what is in there now and then ----
 export type Rarity = 'rare' | 'epic';
-/** Small pieces of rare gems and minerals. Strong gear takes the rare ones, and the extremely rare ones are for recipes that don't exist yet. They always come on top of what the rock gives. */
+/** Small pieces of rare gems and minerals. Strong gear takes the rare ones, and strong patches the extremely rare ones. They always come on top of what the rock gives. */
 export const FINDS = {
   stone: { rare: 'star_iron', epic: 'black_opal' }, amber: { rare: 'blue_amber', epic: 'sunstone' }, dawnsilver: { rare: 'moonstone', epic: 'star_sapphire' },
 } as const satisfies Record<Ore, Record<Rarity, ItemId>>;
 /** The share of plain rocks that hold one, with a plain pickaxe, no luck and no perfect blow. */
-const ODDS: Record<Rarity, number> = { rare: 1 / 15, epic: 1 / 15_000 };
+const ODDS: Record<Rarity, number> = { rare: 1 / 15, epic: 1 / 1000 };
 /** How many times as likely each gets with a pickaxe, and if every blow was perfect. CLOVER comes on top. They multiply, so it takes all of them together. */
 export const BETTER: Record<Rarity, { pick: Record<PickId, number>; perfect: number }> = {
   rare: { pick: { pick_stone: 1, pick_amber: 1.4, pick_silver: 2 }, perfect: 2.4 },

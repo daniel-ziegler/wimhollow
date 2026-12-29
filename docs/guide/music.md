@@ -46,4 +46,15 @@ They are made in code in `client/ui/features/puddle-sounds.ts`, so there is no f
 
 ## Wim's voice
 
-`public/sounds/wim.mp3` has the big sigh that calls you while Wim waits, in three takes. `client/wim-voice.ts` plays it and says how loud, and it goes with the slider for sounds. Becca chose it on 28 December 2026, out of plain tones, soft instruments and six small voices: childlike, a little sassy, with no real words, and slightly boyish. `scripts/wim-voice.py` makes the file: syllables, melody, loudness and breath are in `CALLS`, and how small and how high the voice is in `WHO`. It is made with the free voice "slt" of flite, whose license is in `public/licenses.txt`. Pages of `npm run try` have no voice, only the wiggle, because they are one file.
+`src/client/sounds/wim.mp3` has the big sigh that calls you while Wim waits, in three takes, and after them a short friendly hello in the same voice, also in three, which Wim says when you talk to it and as you wake up (`hello` in `client/companion.ts`, at most every `GREETS_AGAIN`). `client/wim-voice.ts` plays them and says how loud, and they go with the slider for sounds. Becca chose the voice and the sigh on 28 December 2026, out of plain tones, soft instruments and six small voices: childlike, a little sassy, with no real words, and slightly boyish. `scripts/wim-voice.py` makes the file: syllables, melody, loudness and breath are in `CALLS`, and how small and how high the voice is in `WHO`. It is made with the free voice "slt" of flite, whose license is in `public/licenses.txt`. Pages of `npm run try` have no voice, only the wiggle, because they are one file.
+
+## Sound files that aren't in the repository
+
+The repository is public, and the terms of bought sounds and of ElevenLabs forbid handing out the files by themselves. So those files are **never committed**, also not into the lab. The server keeps them (`server/sound-save.ts`), `client/sound-files.ts` plays them, and whatever isn't there is left out: the game then sounds as it did before.
+
+- **To put them there:** someone with the family code opens `/sounds` at that address and chooses the file `wimhollow-sounds.json`, or single MP3s with the names listed there. Claude can do it with the key for notes: `POST /api/sounds?id=door` with the MP3 as the body. The last four of each stay on the server.
+- **Each address has its own:** the prototype and its test pages share one set, and the live game, the alpha and every test copy need theirs.
+- **A new one:** add a line to `SOUND_FILES` in `rules/sound-files.ts`, its loudness in `LOUD`, and call `soundFiles.play` where it happens.
+- **The backgrounds** (`forest` by day, `hollow`) go by the same places as the music. Each is a loop of `LONG` seconds with a quarter of a second more at both ends.
+- **To hear them all:** `/?alone&show=sounds,imp&at=66,51&world=prototype`.
+- Tobias chose these in December 2026. All of them were made with ElevenLabs, which a shop such as Steam wants to be told.

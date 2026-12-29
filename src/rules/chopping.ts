@@ -102,8 +102,8 @@ export function workOf(grade: Grade, long: number, before: number, wood: Wood, a
 }
 /** From here on a tree falls. */
 export const DONE = 0.995;
-/** What a felled tree leaves. Any few blows take it away for good, without the light, and then the tree never comes back. apart and rests: the milliseconds between two blows, and after a tree fell until its stump can be struck, so that nobody who goes on pressing clears it by accident. */
-export const STUMP = { blows: 3, apart: 400, rests: 2500, gives: 1 } as const;
+/** What a felled tree leaves. A few blows take it away for good, without the light, and then the tree never comes back. apart and rests: the milliseconds that lie at least between two blows, and after the last blow until its stump can be struck, which is while the tree falls, because Tobias wants it so. */
+export const STUMP = { blows: 3, apart: 300, rests: 450, gives: 1 } as const;
 /** Whoever has at least this share of perfect blows on a tree gets more of its wood. */
 export const WELL = 0.6;
 export const givesOf = (wood: Wood, well: boolean): Items => { const { gives, wood: item, well: more } = WOODS[wood]; return well ? { ...gives, [item]: (gives[item] ?? 0) + more } : { ...gives }; };
@@ -114,18 +114,18 @@ export const reachOf = ({ wide }: Tree) => Math.max(1.75, wide + 1.35);
 /** From the least rare to the rarest. */
 export const RARITIES = ['uncommon', 'rare', 'superb', 'epic'] as const;
 export type Rarity = (typeof RARITIES)[number];
-/** Always on top of the wood. Recipes take the uncommon and rare ones. The rarest are for very strong recipes, as the finds of mining are. */
+/** Always on top of the wood. The uncommon one of the better trees is one more piece of it. Recipes take the uncommon and rare ones. Strong patches take the rarest, as they do the finds of mining. Weapons of a third tier will too. */
 export const FINDS = {
   birch: { uncommon: 'bark_curl', rare: 'owl_feather', superb: 'blue_egg', epic: 'golden_leaf' },
-  oak: { uncommon: 'big_acorn', rare: 'curly_wood', superb: 'glow_mushroom', epic: 'silver_acorn' },
-  redwood: { uncommon: 'red_cone', rare: 'red_resin', superb: 'ember_feather', epic: 'glowing_heartwood' },
+  oak: { uncommon: 'oak_wood', rare: 'golden_acorn', superb: 'glow_mushroom', epic: 'silver_acorn' },
+  redwood: { uncommon: 'redwood', rare: 'red_resin', superb: 'ember_feather', epic: 'glowing_heartwood' },
 } as const satisfies Record<Wood, Record<Rarity, ItemId>>;
 /** A second rare find, as likely as the first. */
 const SECOND: { readonly [W in Wood]?: ItemId } = { oak: 'clover' };
 /** What fell out. chance: from 0 to 1, and only matters where there are two rare finds. */
 export const findOf = (wood: Wood, rarity: Rarity, chance: number): ItemId => (rarity === 'rare' && chance < 0.5 && SECOND[wood]) || FINDS[wood][rarity];
 /** How many of each fall out of one whole tree, with the first axe, no luck, and only good blows. */
-const ODDS: Record<Rarity, number> = { uncommon: 1 / 8, rare: 1 / 40, superb: 1 / 2500, epic: 1 / 15_000 };
+const ODDS: Record<Rarity, number> = { uncommon: 1 / 8, rare: 1 / 40, superb: 1 / 500, epic: 1 / 1000 };
 /** How many times as likely each gets with an axe and with a perfect blow. CLOVER comes on top. */
 export const BETTER: Record<Rarity, { axe: Record<AxeId, number>; perfect: number }> = {
   uncommon: { axe: { axe_stone: 1, axe_amber: 1.25, axe_silver: 1.6 }, perfect: 2 }, rare: { axe: { axe_stone: 1, axe_amber: 1.4, axe_silver: 2 }, perfect: 2.4 },

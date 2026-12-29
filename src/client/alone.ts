@@ -55,6 +55,7 @@ import { Helpers } from './helpers';
 import { usual } from './pace';
 import { thinkHere } from './think';
 import { clock, moment } from './view/sky';
+import { hands } from './hands';
 
 /** Your look stays in this browser until the world is reset, so that its screen comes once and not at every visit. Pages made for trying don't keep it. */
 const LOOK = 'look-alone';
@@ -157,7 +158,7 @@ export class Alone {
     arrived = true;
     const from = stepsOf(extra?.intro === true).find(step => TRY.includes(`show=trail-${step}`));
     if (this.adventure && from) { openTrail(this.adventure, from); this.adventure.give(this.you, from === 'sword' ? { glow_gem: 3, branch: 2, thistle_tuft: 1 } : {}); }
-    if (this.adventure && TRY.includes('show=acorn')) { this.adventure.give(this.you, { golden_acorn: 2, rose_truffle: 2 }); }
+    if (this.adventure && TRY.includes('show=acorn')) { this.adventure.give(this.you, { golden_acorn: 4 }); }
     if (this.adventure && TRY.includes('show=opened')) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); if (TRY.includes('show=opened-lit')) { finishWartlock(this.adventure, this.you); giveLight(this.adventure, this.you); } }
     if (this.adventure && CANOE) { openTrail(this.adventure); this.adventure.learn('canoe'); this.adventure.give(this.you, { canoe: 1, thorn_sword: 1, leather_boots: 1 }); }
     if (this.adventure && TRY.includes('show=trader')) { openTrail(this.adventure); this.adventure.give(this.you, { leather_boots: 1, glow_gem: 9, glowcap: 6, reed: 9, branch: 24 }); const { x, z } = traderSpot(this.map) ?? this.you; this.adventure.moveTo(this.you, x + 1.7, z - 1.1); }
@@ -180,6 +181,15 @@ export class Alone {
       this.adventure.add('pickup', x - 1.6, z + 0.6, { item: 'gem_seed' });
       this.adventure.add('gem_plant', x + 2.2, z - 1.8, { stage: 3 }); this.adventure.add('gem_plant', x + 3.6, z - 0.6, { stage: 1 });
       this.adventure.add('workbench', x - 1.5, z - 3);
+    }
+    if (this.adventure && TRY.includes('show=sounds')) {
+      // One of everything that has a recorded sound (sound-files.ts). The first puzzle is close.
+      const { x, z } = this.you;
+      this.adventure.learnAll('storage_chest'); this.adventure.give(this.you, { thorn_sword: 1, stone: 12, branch: 36 });
+      this.adventure.add('workbench', x - 1.5, z - 3); this.adventure.add('door', Math.round(x) + 3, Math.floor(z) + 0.5, { turn: 1 });
+      for (const [a, b] of [[-2.2, 0.6], [-2.8, 1.6], [-1.6, 1.9]] as const) this.adventure.add('pickup', x + a, z + b, { item: 'branch' });
+      for (const a of [0.4, 2]) this.adventure.add('gem_plant', x + a, z + 2.4, { stage: 3 });
+      bringHog(this.adventure, this.you);
     }
     if (this.adventure && TRY.includes('show=board')) tryBoard(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=items')) tryItems(this.adventure, this.you);
@@ -229,7 +239,7 @@ export class Alone {
       situation.begin();
       const friends = Number(query.get('friends'));
       if (friends && this.helpers) { this.helpers.practice = query.get('hurt') !== null; this.helpers.set(Math.min(5, friends)); }
-      const say = query.get('say')?.replace('PRESS', matchMedia('(pointer: coarse)').matches ? 'The round weapon button' : 'Right click');
+      const say = query.get('say')?.replace('PRESS', hands.touch ? 'The round weapon button' : 'Right click');
       const text = situation.unknown.length ? `This link asks for what the game doesn’t know: ${situation.unknown.join(', ')}` : say;
       if (text) this.tell({ t: 'say', text });
     }, 50);

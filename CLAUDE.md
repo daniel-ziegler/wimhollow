@@ -187,7 +187,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Puzzle attempts, written down for tuning | `../attempts.ts` | | `attempts.ts` |
 | How hard fights are in one save: easy, normal, hard. Factors on harm and on how many live in a home, nothing else | `difficulty.ts` | | the row in `client/ui/menu.ts`, only in a world of one's own |
 | The menu behind Escape: how loud sound and music are (`client/volume.ts`), zoom, the size of the interface, picture, the difficulty in a world of one's own, full screen and the list of keys (`KEYS`, for every new key). Alone, the world stands still behind it (`halt` in `client/pace.ts`). Nothing else goes in it. Seven clicks on its title turn dev mode on | | | `client/ui/menu.ts` |
-| Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
+| Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts`, recipes still to learn in `client/ui/unlearned.ts` |
 | How the game begins for someone new: Wim calls them, before they pick their look. `?wake` in the address shows it again | | `companion.ts` (`CALLING`) | `client/ui/waking.ts` |
 | Each person's look, picked on their first visit | `look.ts` | `client/view/dress.ts`, `hoods.ts` | `client/ui/colors.ts` |
 | Equipment: weapon, boots, pendant | `gear.ts` | | `gear.ts`, shown by `bag.ts` |
@@ -282,6 +282,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - Incoming messages are the scarce thing on the free plan. Send only when something happens, and pack steps together. Outgoing messages are free.
 - The repository is public. No secrets, real names or addresses in it.
 - Test on a phone-sized screen too. Lights and shadows cost the most on phones.
+- **Fingers, or mouse and keys?** Ask `hands.touch` (`client/hands.ts`) each time you need it, or in CSS `:where(.by-touch) { … }` and `:where(:root:not(.by-touch)) { … }`. Never use `pointer: coarse` or `hover: hover`: a computer with a touchscreen says yes to the first like a phone does.
 - **Speed on a real device:** ask the person to press "Speed test" (`/?alone&dev`, or `/?alone&dev&speed-test` starts it by itself) and paste the result. It visits the same places on every device, and tries the slowest again with one thing left out at a time (`client/ui/speed-test.ts`). Add a place there when you make a heavy one. A cloud session has no graphics chip, so its own numbers say nothing.
 - **Smooth windows:** draw only what changed, with `drawnIn` from `client/ui/drawn.ts`, when something is drawn again while people drag or point. Read sizes (`getBoundingClientRect`, `offsetHeight`) before you change the page and not after. `npm run smooth` counts what dragging a patch costs, and GitHub runs it after each merge.
 - **Speed for everyone who plays:** their browsers measure it and tell the server, with the slowest pictures and where they happened. `docs/speeds.md` says how to read it.

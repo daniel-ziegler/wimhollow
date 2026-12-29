@@ -56,7 +56,7 @@ const USES = {
   cooks: (n: string) => `place it, then cook ${n} crops into a dish`, breaks: (_: string, what: string) => `breaks ${what}`, cuts: (_: string, what: string) => `cuts ${what}`, grows: (_: string, what: string) => `grows into ${what} in a planter or garden plot`, nothing: () => 'no effect', arrows: () => 'needed to shoot a bow', all_tags: () => 'counts as every Tag',
 } satisfies Record<string, (n: string, what: string) => string>;
 export const RARITIES = { uncommon: 'uncommon', rare: 'rare', superb: 'very rare', epic: 'extremely rare' } as const;
-const SOURCES = { forest: 'forest', hollow: 'Mushroom Hollow', mountain: 'mountain', water: 'water’s edge in the forest', planters: 'planters', trader: 'Ondalo', bench: 'workbench' } as const;
+const SOURCES = { forest: 'forest', hollow: 'Mushroom Hollow', mountain: 'mountain', water: 'water’s edge in the forest', planters: 'planters', trader: 'Ondalo', foes: 'Grunts, now and then', veterans: 'Veterans', elites: 'Elites and stronger', bosses: 'any boss', bench: 'workbench' } as const;
 
 /** One thing that happens. */
 export type Does =

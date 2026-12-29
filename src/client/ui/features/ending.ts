@@ -7,6 +7,7 @@ import { moments } from '../moments';
 import { VICTORY } from '../victory';
 import { Reward } from './reward';
 import { side, type StartScreen } from './screen';
+import { hands } from '../../hands';
 
 /** Milliseconds: how much longer the outfits may take before they come up anyway, with a pause. */
 const MOST_WAIT = 1500;
@@ -30,7 +31,7 @@ export const ending: StartScreen = app => {
   return {
     welcome() {
       due = null; reward.hide();
-      if (trying) setTimeout(() => { app.ask('testing', { give: 'thorn_sword' }); fight(); app.say(`The Wartlock is almost beaten. ${matchMedia('(pointer: coarse)').matches ? 'Tap to walk, and hold Punch to hit it.' : 'Walk with WASD, and hold the mouse to hit it.'}`); }, 600);
+      if (trying) setTimeout(() => { app.ask('testing', { give: 'thorn_sword' }); fight(); app.say(`The Wartlock is almost beaten. ${hands.touch ? 'Tap to walk, and hold Punch to hit it.' : 'Walk with WASD, and hold the mouse to hit it.'}`); }, 600);
     },
     news(news) {
       if ((news as EndingNews | PathNews).t !== 'won') return;

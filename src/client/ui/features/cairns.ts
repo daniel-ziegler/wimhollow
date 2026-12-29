@@ -7,6 +7,7 @@ import { fightOf } from '../../fight';
 import { goTo, stacking, STACKINGS, type Lifted } from '../../stacking';
 import { heights, touched } from '../../view/features/cairns';
 import { heightAt } from '../../view/mountain/ground';
+import { soundFiles } from '../../sound-files';
 import './cairns.css';
 import type { StartScreen } from './screen';
 
@@ -127,7 +128,7 @@ export const cairns: StartScreen = app => {
         if (next && next !== stacking.place) { goTo(next); wasSolved = stacking.solved; leaveAt = 0; lastStep = Infinity; }
       }
       const cairns = thing(), far = farTo(shows());
-      if (stacking.solved && !wasSolved) { leaveAt = now + LINGER_MS; if (stacking.near) app.restMouse(); }
+      if (stacking.solved && !wasSolved) { leaveAt = now + LINGER_MS; if (stacking.near) { app.restMouse(); soundFiles.play('puzzle'); } }
       wasSolved = stacking.solved;
       // Where each step teaches something, its recipe's card comes before the next stones, and not only once people leave.
       if (cairns && Number(cairns.state.step) !== lastStep) {

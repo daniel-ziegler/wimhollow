@@ -1,7 +1,8 @@
 // The Wartlock, the strong enemy of the Mushroom Hollow: a hermit crab wizard toad that leans on its staff.
 // It smashes and sweeps with its claw, and throws fireballs. The server decides every hit.
 // Hearts, being knocked out and the players' own blows are in combat.ts.
-import { RARER, TROPHIES } from './drops';
+import { RARE_ODDS, TROPHIES } from './drops';
+import { BOSS_SILK } from './silk';
 import type { Adventure, Note } from '../adventure';
 import { STEP_MS, WALK_SPEED } from '../config';
 import type { Body } from '../land';
@@ -530,8 +531,9 @@ const missedNote = (key: string) => `toad:missed:${key}`;
 /** Everyone who had a part in it gets their own prize, and once they have them all, gems. */
 function reward(adventure: Adventure, p: Player) {
   // With gear also their first pendant, which spirit energy begins with.
-  const prize = prizeFor(adventure, p), pendant = adventure.gear && !adventure.bag(p).blue_pendant, again = RARER.on && adventure.gear && !prize;
-  adventure.give(p, { ...(prize ? { [prize]: 1 } : { glow_gem: TOAD.gems }), ...(pendant && { blue_pendant: 1 }), ...(again && { [TROPHIES.wartlock]: 1 }) });
+  const prize = prizeFor(adventure, p), pendant = adventure.gear && !adventure.bag(p).blue_pendant, again = adventure.gear && !prize && adventure.random() < RARE_ODDS.boss;
+  adventure.give(p, { ...(prize ? { [prize]: 1 } : { glow_gem: TOAD.gems }), ...(pendant && { blue_pendant: 1 }), ...(again && { [TROPHIES.wartlock]: 1 }), ...(adventure.gear && BOSS_SILK) });
+  if (adventure.gear) adventure.news('bag', { got: 'violet_silk' }, p);
   if (again) adventure.news('bag', { got: TROPHIES.wartlock }, p);
   if (prize || pendant) adventure.news('gear', { found: pendant ? 'blue_pendant' : prize! }, p);
   adventure.say(p, pendant ? `You beat the Wartlock! It guarded a ${ITEMS.blue_pendant.name}, which is yours now.${prize ? ' Its Ember makes a Fireball, a patch, at a workbench.' : ''}` : !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? 'You beat the Wartlock! Its Ember makes a Fireball, a patch, at a workbench.' : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');

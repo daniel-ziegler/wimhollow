@@ -1,6 +1,7 @@
 // What the bosses after the Wartlock have in common: health that grows with the players near, a stagger bar, walking, and pauses between attacks.
 // The numbers here are the Wartlock's, as they ended up after many rounds of playing: see TOAD in ../toad.ts.
-import { RARER, TROPHIES } from '../drops';
+import { RARE_ODDS, TROPHIES } from '../drops';
+import { BOSS_SILK } from '../silk';
 import type { Adventure, Note } from '../../adventure';
 import type { Player } from '../../world';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, type Foe } from '../combat';
@@ -21,6 +22,8 @@ export const bodiesOf = (kind: BossKind) => `boss:${kind}`;
 export const backAt = (kind: BossKind) => `${kind}:back`;
 export { seconds, steps };
 /** Set for whoever fought and lost the connection before their friends won, until they are back and have got their part. */
+/** What it holds for whoever was there and has their XP already, until the farewell hands out the rest. */
+const ITEMS_ONLY = 'items';
 export const missedNote = (kind: BossKind, key: string) => `boss:missed:${kind}:${key}`;
 /** In seconds, tiles and health. */
 export const BOSS = {
@@ -226,12 +229,13 @@ export abstract class Boss {
   private opens(p: Player) { return this.canWake(p) && (this.adventure.bag(p)[this.key] ?? 0) > 0; }
   /** What someone gets, and what they are told: a part of their own, or gem fruit once they have one or made it into something. Add to `items` for more. */
   protected gifts(p: Player): { items: Items; says: string } {
-    const { item, makes, says, pendant } = this.gift, bag = this.adventure.bag(p), lacks = pendant && !bag[pendant] ? pendant : null, more = lacks ? { [lacks]: 1 } : {}, hangs = lacks ? `It wore a ${ITEMS[lacks].name}, which is yours now. ` : '';
-    return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { ...more, glow_gem: BOSS.gems, ...(RARER.on && { [TROPHIES[this.kind]]: 1 }) }, says: `${hangs}You got ${BOSS.gems} × ${ITEMS.glow_gem.name}${RARER.on ? ` and a ${ITEMS[TROPHIES[this.kind]].name}` : ''}.` } : { items: { ...more, [item]: 1 }, says: hangs + says };
+    const { item, makes, says, pendant } = this.gift, bag = this.adventure.bag(p), lacks = pendant && !bag[pendant] ? pendant : null, more = { ...(lacks && { [lacks]: 1 }), ...BOSS_SILK }, trophy = this.adventure.random() < RARE_ODDS.boss, hangs = lacks ? `It wore a ${ITEMS[lacks].name}, which is yours now. ` : '';
+    return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { ...more, glow_gem: BOSS.gems, ...(trophy && { [TROPHIES[this.kind]]: 1 }) }, says: `${hangs}You got ${BOSS.gems} × ${ITEMS.glow_gem.name}${trophy ? ` and a ${ITEMS[TROPHIES[this.kind]].name}` : ''}.` } : { items: { ...more, [item]: 1 }, says: hangs + says };
   }
   private reward(p: Player) {
     if (!this.owed.delete(p)) return;
-    const { adventure } = this, { items, says } = this.gifts(p);
+    const { adventure } = this, note = missedNote(this.kind, adventure.key(p)), { items, says } = this.gifts(p);
+    if (adventure.recall(note)) adventure.remember(note, null);
     adventure.give(p, items);
     for (const item of Object.keys(items) as ItemId[]) if (item !== 'glow_gem') adventure.news('bag', { got: item }, p);
     const words = `You beat ${this.name.replace('The', 'the')}! ${says}`;
@@ -243,9 +247,9 @@ export abstract class Boss {
   welcome(p: Player) {
     const key = this.adventure.key(p);
     if (this.leavers.delete(key) && this.fights) this.hitBy.add(p.id);
-    if (!this.adventure.recall(missedNote(this.kind, key))) return;
-    this.adventure.remember(missedNote(this.kind, key), null);
-    this.owed.add(p); gainXp(this.adventure, p, BOSS.xp, 'fight');
+    const missed = this.adventure.recall(missedNote(this.kind, key));
+    if (!missed) return;
+    this.owed.add(p); if (missed !== ITEMS_ONLY) gainXp(this.adventure, p, BOSS.xp, 'fight');
     this.reward(p);
     // Nobody saw it fall, so there is nothing to wait for.
     const words = this.words.get(p);
@@ -298,6 +302,8 @@ export abstract class Boss {
       for (const p of this.adventure.players.values()) if (this.counts(p) && (this.hitBy.has(p.id) || far(p, this) < BOSS.shares)) { this.owed.add(p); gainXp(this.adventure, p, BOSS.xp, 'fight'); }
       for (const key of this.leavers) this.adventure.remember(missedNote(this.kind, key), true);
       if (!this.farewell.gives) for (const p of this.owed) this.reward(p);
+      // Saved, because the world may restart before the farewell is over.
+      else for (const p of this.owed) this.adventure.remember(missedNote(this.kind, this.adventure.key(p)), ITEMS_ONLY);
     } else if (!stunned && this.stagger >= full) this.stun();
     this.share();
   }

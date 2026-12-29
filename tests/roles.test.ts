@@ -5,7 +5,7 @@ import { oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
 import { DASH, STEP_MS } from '../src/rules/config';
 import { BLADE_WAYS, ONE_BY_ONE, sweepTime, touches } from '../src/rules/features/blade-way';
 import { laidBoard } from '../src/rules/features/build';
-import { drainPlayer, harm, healthOf, hurtPlayer, isDown, layDown, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
+import { drainPlayer, harm, healthOf, hurtPlayer, isDown, KILLED, layDown, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
 import { fedOf } from '../src/rules/features/fed';
 import { snapsTo } from '../src/rules/features/healing';
 import { strike as ghost } from '../src/rules/features/echoes';
@@ -98,6 +98,16 @@ describe('a wide swing that hits one after the other', () => {
     const { done, lost } = tried(() => around(450));
     expect(lost[0]).toBeGreaterThan(0); expect(lost[3]).toBe(0);
     expect(done.filter(d => d === 'swung')).toHaveLength(1); expect(done).toHaveLength(lost.filter(much => much > 0).length + 1);
+  });
+  it('beats an enemy once, also one that the same swing has beaten already by what it set off', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'greatsword'), beaten: number[] = [];
+    m.run(4000); m.punch(ada, 0); m.run(620); m.punch(ada, 0); m.run(620);
+    const imps = [-0.6, 0.6].map(way => m.imp(X + Math.sin(way) * 1.4, Z + Math.cos(way) * 1.4));
+    // As the spice Peppery does: the first hit burns everyone around.
+    const burst: (typeof STRUCK)[number] = (adventure, { player }) => { for (const imp of imps) harm(adventure, player, imp, 1000); }, count: (typeof KILLED)[number] = (_, _player, imp) => { beaten.push(imp.id); };
+    const was = ONE_BY_ONE.on; ONE_BY_ONE.on = false; STRUCK.push(burst); KILLED.push(count);
+    try { m.punch(ada, 0); m.run(700); } finally { ONE_BY_ONE.on = was; STRUCK.splice(STRUCK.indexOf(burst), 1); KILLED.splice(KILLED.indexOf(count), 1); }
+    expect(beaten.sort()).toEqual(imps.map(imp => imp.id).sort());
   });
   it('goes for a ghost too, and each is hit once', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'greatsword');
@@ -378,9 +388,9 @@ describe('food', () => {
     expect(hearts()).toBeLessThan(strong!); expect(hearts()).toBeGreaterThan(0);
   });
 
-  it('lets a moon truffle keep someone on their feet once', () => {
-    const m = meadow(), ada = m.join('Ada', X, Z, 'moon_truffle');
-    m.ask(ada, 'food', { eat: 'moon_truffle' }); m.run(100);
+  it('lets a Stubborn Stew keep someone on their feet once', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'stubborn_stew');
+    m.ask(ada, 'food', { eat: 'stubborn_stew' }); m.run(100);
     drainPlayer(m.adventure, ada, 9999);
     expect(isDown(m.adventure, ada)).toBe(false);
     drainPlayer(m.adventure, ada, 9999);
@@ -470,13 +480,13 @@ describe('cutting wood', () => {
     m.adventure.add('workbench', X + 1.2, Z, {}); m.run(21 * MINUTES);
     expect([...land.felled].sort()).toEqual([1, 2]);
   });
-  it('clears a stump for good, but not with the presses that felled the tree', () => {
+  it('clears a stump for good, from when its tree begins to fall', () => {
     const m = meadow(GROVE), { land } = m.adventure, ada = m.join('Ada', X, Z, 'axe_stone'), hit = () => m.ask(ada, 'chopping', { stump: 1 });
     hit(); m.ask(ada, 'chopping', { stump: 'x' });
     for (let i = 0; i < 20 && !land.felled.has(1); i++) { m.run(900); m.ask(ada, 'chopping', { tree: 1, off: 0, long: 500 }); }
-    for (let i = 0; i < 4; i++) { m.run(500); hit(); }
+    m.run(350); hit(); m.run(400); hit(); m.run(400); hit();
     expect(m.adventure.recall('chopping:bare')).toBeUndefined();
-    m.run(3000); for (let i = 0; i < 6; i++) { m.run(500); hit(); }
+    m.run(400); hit();
     expect(m.adventure.recall('chopping:bare')).toEqual([1]);
     ada.x = X - 3; m.run(30 * MINUTES); expect(land.felled.has(1)).toBe(true);
   });

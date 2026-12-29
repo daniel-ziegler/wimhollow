@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), find = createRequire(import.meta.url);
 const playwright = () => { try { return find('playwright'); } catch { return find(`${execSync('npm root -g', { encoding: 'utf8' }).trim()}/playwright`); } };
-export const SIZES = { desk: { width: 1280, height: 800 }, phone: { width: 390, height: 844 }, wide: { width: 844, height: 390 } };
+export const SIZES = { desk: { width: 1280, height: 800 }, phone: { width: 390, height: 844 }, wide: { width: 844, height: 390 }, touchscreen: { width: 1440, height: 689 } };
 
 /** Runs in the page before the game does. */
 function quick() {
@@ -33,9 +33,11 @@ export async function open(url, { out = '/tmp/look' } = {}) {
   const proxy = !/localhost|127\.0\.0\.1/.test(url) && process.env.HTTPS_PROXY;
   const browser = await playwright().chromium.launch(proxy ? { proxy: { server: proxy } } : {}), errors = [];
   const player = async (name, size = 'desk') => {
-    const context = await browser.newContext({ viewport: SIZES[size] ?? SIZES.desk, hasTouch: size !== 'desk', isMobile: size !== 'desk' }), page = await context.newPage();
+    const context = await browser.newContext({ viewport: SIZES[size] ?? SIZES.desk, hasTouch: size !== 'desk', isMobile: !['desk', 'touchscreen'].includes(size) }), page = await context.newPage();
     page.on('pageerror', error => { errors.push(`${name}: ${error.message}`); console.log(`ERROR in ${name}: ${error.message}`); });
     await page.addInitScript(quick);
+    // Windows calls a finger the main pointer of such a computer, and this browser can't pretend that by itself.
+    if (size === 'touchscreen') await page.addInitScript(() => { const ask = window.matchMedia.bind(window), says = { '(pointer: coarse)': true, '(pointer: fine)': false, '(hover: hover)': false, '(any-pointer: fine)': true }; window.matchMedia = query => { const list = ask(query); if (query in says) Object.defineProperty(list, 'matches', { value: says[query] }); return list; }; });
     await page.goto(url);
     /** Lets the game go on for this many pictures' worth of time, without drawing them. */
     const frames = (count = 10) => page.evaluate(n => new Promise(done => { const to = window.__look.frames + n, see = () => (window.__look.frames >= to ? done() : setTimeout(see, 20)); see(); }), count);
@@ -80,7 +82,7 @@ async function main() {
   const began = Date.now(), given = process.argv.slice(2), take = name => { const at = given.indexOf(`--${name}`); return at < 0 ? undefined : given.splice(at, 2)[1]; };
   let url = take('url');
   const steps = take('do'), commit = take('commit'), out = take('out'), sizes = (take('on') ?? 'desk,phone').split(',');
-  if (given.length || sizes.some(size => !SIZES[size])) { console.log('npm run look -- [--on desk,phone,wide] [--do steps.mjs] [--out folder] [--url address [--commit sha]]'); process.exit(2); }
+  if (given.length || sizes.some(size => !SIZES[size])) { console.log('npm run look -- [--on desk,phone,wide,touchscreen] [--do steps.mjs] [--out folder] [--url address [--commit sha]]'); process.exit(2); }
   if (commit) {
     // The test pages at the prototype's address show the lab (src/rules/lab.ts). Whoever checks a merge means the prototype's own version.
     const own = new URL(url); if (own.searchParams.has('test') && !own.searchParams.has('own')) { own.searchParams.set('own', ''); url = own.href; }

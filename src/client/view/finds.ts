@@ -1,7 +1,7 @@
 // The rare finds that the crow at the puzzles eats.
 import * as THREE from 'three';
 import { join, put } from './shapes';
-import { blend, cut, mark, petal, slice, soft, surface, times, TONES, toward, tube, turned, veined, type Tones } from './soft';
+import { mark, petal, soft, times, TONES, toward, tube, turned, veined } from './soft';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -23,25 +23,3 @@ export function goldenAcorn(): THREE.BufferGeometry {
   return put(whole, [-0.03, 0.24, 0], [0.16, 0, 0.62], 0.46);
 }
 
-const LUMPS = [[0, 0, 0, 0.3], [-0.24, -0.04, 0.05, 0.19], [0.25, -0.05, -0.02, 0.19], [0.05, 0.22, -0.05, 0.19], [-0.17, 0.17, -0.02, 0.17], [0.21, 0.15, 0.02, 0.15], [-0.05, -0.15, 0.12, 0.2], [0.14, -0.16, 0.12, 0.17], [-0.3, 0.09, -0.06, 0.11], [-0.02, 0.19, 0.13, 0.13], [0.34, 0.06, -0.04, 0.1], [-0.2, -0.17, 0.1, 0.13], [0.1, 0.32, 0, 0.1]] as const;
-const FLESH: Tones = [0xf0d0bd, 0xfff2de, 0xfffaee];
-/** A knobbly pink truffle with one side cut, so that its pale inside shows, marbled like a rose. */
-export function roseTruffle(): THREE.BufferGeometry {
-  const far = (p: THREE.Vector3, i: number) => { const [x, y, z, r] = LUMPS[i]!; return Math.hypot(p.x - x, p.y - y, p.z - z) - r; };
-  const whole = (p: THREE.Vector3) => { let d = 9; for (let i = 0; i < LUMPS.length; i++) d = blend(d, far(p, i), 0.06); return blend(d, Math.hypot(p.x - 0.07, p.y + 0.05, p.z - 0.17) - 0.2, 0.08); };
-  const facing = V(0.3, -0.02, 1).normalize(), middle = V(0.075, -0.05, 0.215), level = facing.dot(middle);
-  const body = soft(surface(p => cut(whole(p), facing.dot(p) - level, 0.012), [-0.52, -0.42, -0.42], [0.52, 0.48, 0.42], 0.042), [0x9c3f74, 0xe07fa8, 0xf2aec6], c => {
-    // Darker in the seams between its lumps.
-    const near = LUMPS.map((_, i) => far(c.p, i)).sort((a, b) => a - b), seam = Math.max(0, 1 - (near[1]! - near[0]!) / 0.07);
-    times(c, 1 - 0.2 * seam, 1 - 0.3 * seam, 1 - 0.2 * seam);
-  });
-  const rose = new THREE.Color(0xe08ba6), rind = new THREE.Color(0xe79ab4);
-  const face = soft(slice(whole, middle, facing, 20, 72), FLESH, c => {
-    const { x: around, y: out, z } = c.l, r = z / 0.235;
-    if (out > 0.93) return toward(c, rind, 0.75);
-    let line = 9;
-    for (let i = 0; i < 3; i++) { const b = ((around / 6.2832 * (3 + i) + i * 0.37 + 0.1) % 1) - 0.5; line = Math.min(line, Math.abs(r - (0.24 + i * 0.26) * (1 - 0.13 * Math.cos(b * 6.2832)) - 0.13 * b)); }
-    toward(c, rose, 0.75 * Math.max(0, Math.min(1, (0.06 - Math.min(line, r - 0.06)) / 0.04)));
-  });
-  return put(join([body, face]), [0, 0.2, 0], [0, 0, -0.06], 0.5);
-}

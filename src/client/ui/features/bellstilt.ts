@@ -4,6 +4,7 @@ import { TRY } from '../../address';
 import type { BellstiltNews } from '../../../rules/features/bellstilt-cloud';
 import './bellstilt.css';
 import { DEV, side, type StartScreen } from './screen';
+import { hands } from '../../hands';
 
 const TRYING = DEV && TRY.includes('show=bellstilt');
 
@@ -27,7 +28,7 @@ export const bellstilt: StartScreen = app => {
       poison.welcome();
       if (started) return;
       started = true;
-      setTimeout(() => { call(); app.say(matchMedia('(pointer: coarse)').matches ? 'Tap to walk. Hold Punch to hit. Step aside when it swells up. A hit right as it starts stops the cloud!' : 'Walk with WASD. Hold the mouse to hit. Step aside when it swells up. A hit right as it starts stops the cloud!'); }, 600);
+      setTimeout(() => { call(); app.say(hands.touch ? 'Tap to walk. Hold Punch to hit. Step aside when it swells up. A hit right as it starts stops the cloud!' : 'Walk with WASD. Hold the mouse to hit. Step aside when it swells up. A hit right as it starts stops the cloud!'); }, 600);
     },
     changed() { arm.textContent = sword() ? 'Weapon: Wooden Sword' : 'Weapon: fists'; },
   };
