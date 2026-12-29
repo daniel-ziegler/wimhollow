@@ -1,3 +1,4 @@
+import './tries';
 import { searcher, gearIn, type Made } from './builds';
 import type { ItemId } from '../../src/rules/items';
 
@@ -6,6 +7,7 @@ const r1 = (n: number) => Math.round(n * 100) / 100, say = (what: object) => con
 const told = (made: Made) => { const t = find.truly(made); return { power: r1(t.power), seconds: r1(t.seconds), lost: r1(t.lost), healed: r1(t.healed), falls: r1(t.falls), habit: made.habit, patches: made.rows.slice(gearIn(made.rows)).map(r => r[0]).sort().join(' '), rows: made.rows }; };
 const tops: { weapon: ItemId; made: Made; power: number }[] = [];
 for (const weapon of stage.weapons) {
+  if (process.env.WEAPONS && !process.env.WEAPONS.split(',').includes(weapon)) continue;
   const bare = find.climb(find.start(weapon), 0).made, none = Math.max(...(['away', 'into'] as const).map(dash => find.truly({ ...bare, habit: { ...bare.habit, dash } }).power));
   // Twice from the beginning, because one way up can end on a small hill.
   const [best] = [0, 1].map(() => find.climb(find.start(weapon), tries)).map(({ made }) => ({ weapon, made, power: find.truly(made).power })).sort((a, b) => b.power - a.power);
@@ -14,7 +16,7 @@ for (const weapon of stage.weapons) {
 }
 tops.sort((a, b) => b.power - a.power);
 // For each patch, the best builds that already have it, or that get it put on, and then some climbing with it kept.
-for (const patch of stage.patches) {
+if (process.env.ONLY !== 'weapons') for (const patch of stage.patches) {
   const all: { weapon: ItemId; made: Made; power: number }[] = [];
   for (const { weapon, made } of tops.slice(0, 3)) {
     let from: Made | null = made.rows.some(r => r[0] === patch) ? made : null;

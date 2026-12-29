@@ -12,6 +12,7 @@ import { lureOf } from './lure';
 import { grudgesOf } from './grudges';
 import { QUICK } from './kinds/kind';
 import { blowOf, fullHealth, kindOf, paceOf, type ImpKind } from './kinds';
+import { crowdLasts, LASTING } from './kinds/lasting';
 import { REMADE } from './kinds/remade';
 import { easeOut, roam, roomAt, wayRound } from './kinds/roomy';
 import { reachOf } from './puzzle-board';
@@ -29,6 +30,8 @@ export { IMP } from './kinds/imp';
 export const IMP_STATES = ['sprout', 'idle', 'chase', 'wind', 'pounce', 'tired', 'hurt', 'dead', 'lurk', 'peek', 'rush', 'slash', 'gather', 'bounce', 'tumble', 'swell', 'scoot', 'stunned', 'crouch', 'spring', 'snarl', 'snap', 'peel', 'brace', 'toot', 'blow', 'plug', 'topple', 'emerge', 'slap', 'dive', 'dizzy'] as const;
 export type ImpState = (typeof IMP_STATES)[number];
 
+/** Whoever is within so many tiles counts as fighting it too. */
+const CROWD = 11;
 /** Whom Tiptoe Fritters hide people from, and how near they notice them anyway, in tiles. */
 export const SMALL: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'totter', 'whirl', 'bellstilt', 'netter']), BUMPS = 0.9;
 
@@ -100,6 +103,10 @@ export interface Imp {
   readonly orders: ImpOrders | null;
   /** Which parts it is made of, for a kind that has some. */
   form: number;
+  /** So many times the usual health of its kind and step, see kinds/lasting.ts. */
+  lasts?: number;
+  /** The danger of the home it is from and how long it lasts for one person, for whatever has more health against a group (`each` in lasting.ts). for: how many that was made for. */
+  crowd?: { danger: number; alone: number; for: number };
   /** The same object for all parts of one enemy. `band`: which of the wild ones it is. */
   readonly troupe: { band: unknown };
   /** For its kind's own think() to keep numbers in. */
@@ -192,14 +199,14 @@ export class Imps {
   /** Whether a place is so close to a fence puzzle that imps stay away from it. */
   atGarden(at: { x: number; z: number }) { return gardenAt(this.gardens, at) !== null; }
 
-  spawn(x: number, z: number, orders: ImpOrders | null, kind: ImpKind = 'imp', rank = 0): Imp | null {
+  spawn(x: number, z: number, orders: ImpOrders | null, kind: ImpKind = 'imp', rank = 0, lasts = 1): Imp | null {
     const { land, now } = this.adventure;
     const own = kindOf({ kind, rank }), { room, form = 0 } = own;
     // Becca wants no enemies in the ruined market, so nothing appears in there, comes in or goes after anyone inside.
     if (!land.isFree(x, z) || land.inMarket(x, z) || (!orders && isHome(this.homes, { x, z })) || (room && roomAt(land, x, z) < room)) return null;
     const imp: Imp = {
-      id: this.next++, kind, rank, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: fullHealth(own, { form }, this.adventure.gear), state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
-      home: { x, z }, returning: false, provoked: -Infinity, stun: { ms: 0, again: 0, over: 0 }, via: null, stroll: { x, z, until: 0 }, orders, form, troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
+      id: this.next++, kind, rank, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: fullHealth(own, { form, lasts }, this.adventure.gear), state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
+      home: { x, z }, returning: false, provoked: -Infinity, stun: { ms: 0, again: 0, over: 0 }, via: null, stroll: { x, z, until: 0 }, orders, form, ...(lasts !== 1 && { lasts }), troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
     };
     this.all.set(imp.id, imp);
     return imp;
@@ -208,9 +215,9 @@ export class Imps {
   /** The other living parts of the same enemy. */
   kin(imp: Imp): Imp[] { return [...this.all.values()].filter(o => o !== imp && o.troupe === imp.troupe && o.state !== 'dead'); }
   private split(imp: Imp, form: number): Imp | null {
-    const { x, z, orders, kind, rank, home } = imp, made = this.spawn(x, z, orders, kind, rank);
+    const { x, z, orders, kind, rank, home } = imp, made = this.spawn(x, z, orders, kind, rank, imp.lasts);
     if (!made) return null;
-    const part: Imp = { ...made, form, home, stun: { ...imp.stun }, troupe: imp.troupe, ...(imp.night && { night: true as const }), target: imp.target, hitBy: new Set(imp.hitBy) };
+    const part: Imp = { ...made, form, home, stun: { ...imp.stun }, troupe: imp.troupe, ...(imp.night && { night: true as const }), ...(imp.crowd && { crowd: { ...imp.crowd } }), target: imp.target, hitBy: new Set(imp.hitBy) };
     this.all.set(part.id, part);
     this.set(part, 'tumble');
     return part;
@@ -320,6 +327,7 @@ export class Imps {
 
   step() {
     for (const imp of this.all.values()) {
+      if (LASTING.each && imp.crowd) this.fit(imp);
       if (this.adventure.gear) this.resent(imp);
       if (!this.leash(imp)) this.think(imp);
       // What throws it back does so as far as ever.
@@ -331,6 +339,18 @@ export class Imps {
       while (imp.trail[0]!.at < now - KEEP_TRAIL) imp.trail.shift();
       if (imp.state === 'dead' && now - imp.since > kindOf(imp).dead * Math.max(1, reactsOf(imp.kind).fall)) this.all.delete(imp.id);
     }
+  }
+
+  /** More health for each further person who is near while it fights. It keeps the share that it had, and has its usual health again once it is back home with nobody after it. */
+  private fit(imp: Imp) {
+    const { crowd } = imp;
+    if (!crowd || imp.state === 'dead') return;
+    const calm = imp.target === null && !imp.returning && imp.state === 'idle', near = calm ? 1 : [...this.adventure.players.values()].filter(p => far(p, imp) < CROWD && this.mayFight(p, imp)).length;
+    const many = calm ? 1 : Math.max(crowd.for, near);
+    if (many === crowd.for) return;
+    const own = kindOf(imp), { gear } = this.adventure, left = imp.hp / fullHealth(own, imp, gear);
+    crowd.for = many; imp.lasts = Math.round(crowd.alone * crowdLasts(imp.kind, crowd.danger, many) * 100) / 100;
+    imp.hp = Math.max(0.1, Math.round(left * fullHealth(own, imp, gear) * 10) / 10);
   }
 
   /** It goes for whoever it has the biggest grudge against. That ends where its leash does, but a taunt pulls it along, also from its way home. */
