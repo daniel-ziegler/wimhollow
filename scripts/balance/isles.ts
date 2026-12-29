@@ -17,15 +17,15 @@ import { GEAR, mean, quiet, random } from './camp-fight';
 import { equip } from './fight';
 
 SPIRIT.on = true;
-type Goal = { go: At } | { hit: string; at: At } | { open: At } | { chase: true } | { clear: true };
+type Goal = { go: At } | { hit: string; at: At } | { open: At } | { clear: true };
 const PLANS: { readonly [I in IsleId]: readonly Goal[] } = {
-  watch: [{ go: [0, -8] }, { go: [0, 6] }, { clear: true }, { open: [0, 16.6] }],
-  puffcaps: [{ hit: 'puffcap', at: [0, -18.6] }, { go: [0, -8] }, { hit: 'puffcap', at: [0.4, -3.6] }, { go: [2, 3] }, { hit: 'puffcap', at: [-0.6, 8.4] }, { go: [-2, 15] }, { open: [-2, 22.6] }],
-  lamps: [{ go: [-15, -3] }, { hit: 'lampred', at: [-19, -3] }, { go: [15, -3] }, { hit: 'lampgold', at: [19, -3] }, { go: [0, 14] }, { hit: 'lampteal', at: [0, 20] }, { go: [0, 2] }, { clear: true }, { open: [0, 6.4] }],
-  causeway: [{ go: [7, -9] }, { hit: 'greathorn', at: [8.6, -8.6] }, { go: [-8, 6] }, { hit: 'greathorn', at: [-9.4, 6.8] }, { go: [5, 19] }, { hit: 'greathorn', at: [5.6, 19.4] }, { clear: true }, { open: [8, 24.4] }],
-  sack: [{ go: [-8, -15] }, { chase: true }],
-  quiet: [{ hit: 'tent', at: [-8.4, -3] }, { hit: 'tent', at: [8.4, -3] }, { open: [0, 3] }, { clear: true }],
-  burrow: [{ go: [0, -12] }, { open: [0, -8] }, { go: [0, 2] }, { open: [0, 8] }, { go: [0, 16] }, { open: [0, 24] }, { hit: 'bell', at: [3, 23.4] }],
+  watch: [{ go: [0, -12] }, { go: [-3, -9] }, { go: [4.8, -6] }, { go: [4.8, 2] }, { go: [1, 4.6] }, { go: [-5.8, 2.6] }, { go: [-4.8, 12.4] }, { go: [0, 14] }, { clear: true }, { open: [0, 17.4] }],
+  lamps: [{ go: [0, -10] }, { go: [-15, -13] }, { go: [-16.4, -5] }, { hit: 'lampred', at: [-18.8, 1.4] }, { go: [-16, -1] }, { go: [-15, 4] }, { go: [-13.6, 13] }, { hit: 'lampteal', at: [-14.4, 17.6] }, { go: [-11, 12] }, { go: [-6, 9.6] }, { go: [8, 5] }, { go: [17, -3] }, { go: [20, -8] }, { hit: 'lampgold', at: [21.6, -4.4] }, { go: [17, -3] }, { go: [8, 5] }, { go: [0, 7] }, { clear: true }, { open: [0, 10] }],
+  quiet: [{ go: [0, -12] }, { hit: 'hut', at: [-13, -2.4] }, { hit: 'hutpatched', at: [13, -2.4] }, { go: [0, -6] }, { open: [0, -4] }, { clear: true }],
+  harbour: [{ go: [0.6, -18.4] }, { go: [5, -10.4] }, { go: [8, -5.6] }, { go: [-4, -3.8] }, { go: [-9, -0.7] }, { go: [-7.6, 4] }, { go: [-5, 12] }, { go: [2, 13.6] }, { go: [8, 14.9] }, { go: [13.6, 14.6] }, { clear: true }, { open: [14, 17.4] }],
+  terraces: [{ go: [0, -16] }, { go: [-1, -13] }, { go: [6.4, -10.6] }, { go: [6.4, -6] }, { go: [-3, -4] }, { go: [-6.6, 3] }, { go: [1, 4.4] }, { go: [5.4, 12] }, { go: [0, 17] }, { clear: true }, { open: [2.8, 21.6] }],
+  den: [{ go: [0, -14] }, { go: [4.4, -10] }, { go: [-4.4, -10] }, { go: [-7, -2] }, { go: [-8.6, 2] }, { go: [-5, 8.4] }, { go: [5, 8.4] }, { go: [8.8, 3] }, { go: [5, 8.4] }, { go: [0, 9.4] }, { go: [0, 15] }, { clear: true }, { open: [2.8, 19.6] }],
+  court: [{ go: [0, -13.4] }, { go: [0, -6] }, { go: [0, -1] }, { go: [-14, 3.4] }, { go: [0, 0] }, { go: [14, 3.4] }, { go: [0, 6] }, { go: [0, 15] }, { clear: true }, { open: [2.6, 20] }],
 };
 /** The next step of the shortest way on a grid of half tiles, or null when there is none. */
 const STEP = 0.5;
@@ -52,6 +52,8 @@ function run(id: IsleId, people: number, gear: keyof typeof GEAR, seed: number, 
   const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: luck, ...quiet(), tell: heard, failed: (what: string, e: unknown) => { throw new Error(`${what}: ${(e as Error).stack}`); } } as never, true, true);
   const weapon = WEAPONS[pieces.some(([item]) => item === 'moonsliver') ? 'moonsliver' : 'thorn_sword'], hurt = Array<number>(people).fill(0);
   const bots = Array.from({ length: people }, (_, i) => { const p = world.join(`P${i}`, 0); adventure.joined(p); const missing = equip(adventure, p, pieces); if (missing.length) throw new Error(`Doesn't fit: ${missing}`); return { p, seq: 0, had: 0, sees: new Map<number, boolean>(), states: new Map<number, string>(), dash: 0, dashAt: 0, way: null as { x: number; z: number } | null, wayAt: 0, down: false, was: { x: 0, z: 0 }, wasAt: 0, off: 0, offUntil: 0 }; });
+  // The puzzles that a new world puts on any land aren't on the page.
+  for (const kind of ['garden', 'bramble', 'cairns', 'chest', 'pickup'] as const) for (const thing of [...adventure.thingsOf(kind)]) adventure.remove(thing);
   enter(adventure, id);
   for (const b of bots) b.had = healthOf(adventure, b.p).health;
   const stage = stageOf(adventure)!, plan = PLANS[id], began = stage.foesHere.length;
@@ -67,7 +69,6 @@ function run(id: IsleId, people: number, gear: keyof typeof GEAR, seed: number, 
     else if ('go' in at) { if (gapTo(leader.p, spot!) < 1.6) next(); }
     else if ('hit' in at) { const thing = [...adventure.thingsOf('landmark')].find(l => l.state.look === at.hit && gapTo(l, spot!) < 0.3); if (!thing) next(); else hits = thing; }
     else if ('open' in at) { const chest = adventure.thingsOf('camp_chest').find(c => gapTo(c, spot!) < 0.3); if (!chest || chest.state.open) next(); else if (gapTo(leader.p, chest) < 1.5 && t % 500 === 0) adventure.receive(leader.p, { t: 'use', id: chest.id } as never); }
-    else if ('chase' in at) aim = left.find(f => f.orders) ?? null;
     else { if (left.length) since = now; if (now - since > 3000) next(); aim = left.sort((a, b) => gapTo(a, leader.p) - gapTo(b, leader.p))[0] ?? null; }
     for (let i = 0; i < bots.length; i++) {
       const bot = bots[i]!, { p } = bot;
@@ -77,7 +78,7 @@ function run(id: IsleId, people: number, gear: keyof typeof GEAR, seed: number, 
       if (down && !bot.down) falls++;
       bot.down = down;
       if (down) continue;
-      const near = awake.filter(f => (f.target !== null || gapTo(f, p) < 6) && gapTo(f, p) < 9 && !(f.orders && 'chase' in (at ?? {}) && awake.some(o => o !== f && o.target !== null && gapTo(o, p) < 5)) && adventure.land.canShoot(p, f, 0.1)).sort((a, b) => gapTo(a, p) - gapTo(b, p))[0] ?? (!hits ? left.find(f => gapTo(f, p) < 2) : undefined);
+      const near = awake.filter(f => (f.target !== null || gapTo(f, p) < 6) && gapTo(f, p) < 9 && adventure.land.canShoot(p, f, 0.1)).sort((a, b) => gapTo(a, p) - gapTo(b, p))[0] ?? (!hits ? left.find(f => gapTo(f, p) < 2) : undefined);
       let danger: typeof near | null = null;
       for (const f of awake) { if (bot.states.get(f.id) !== f.state) { bot.states.set(f.id, f.state); if (COMES.has(f.state)) bot.sees.set(f.id, will() < 0.6); } if (!danger && COMES.has(f.state) && !(f.kind === 'whirl' && f.state === 'rush') && bot.sees.get(f.id) && gapTo(f, p) < 3.4) danger = f; }
       const mark = marks.find(m => now >= m.sees && now < m.until && isIn(m.mark, p, 0.5)), body = near ? kindOf(near).target : 0.6, target = near ?? (hits && gapTo(hits, p) < 3 ? hits : null), face = target ? Math.atan2(target.x - p.x, target.z - p.z) : 0;

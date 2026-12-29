@@ -8,16 +8,16 @@ import { guardsIt, OPENERS } from '../regions';
 import type { Thing } from '../../things';
 import { prepareFeel, sewnFeel, wearFeel, type SewnId } from '../feel-try';
 import type { Player } from '../../world';
-import { burrow } from './burrow';
-import { causeway } from './causeway';
+import { court } from './court';
+import { den } from './den';
+import { harbour } from './harbour';
 import { lamps } from './lamps';
-import { puffcaps } from './puffcaps';
 import { quiet } from './quiet';
-import { sack } from './sack';
 import { Stage, type Camp } from './stage';
+import { terraces } from './terraces';
 import { watch } from './watch';
 
-export const CAMPS: { readonly [I in IsleId]: Camp } = { watch, puffcaps, lamps, causeway, sack, quiet, burrow };
+export const CAMPS: { readonly [I in IsleId]: Camp } = { watch, lamps, quiet, harbour, terraces, den, court };
 const stages = new WeakMap<Adventure, Stage>();
 export const stageOf = (adventure: Adventure) => stages.get(adventure) ?? null;
 
