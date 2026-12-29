@@ -2,7 +2,7 @@
 // To add one, add an entry to STAGES. docs/guide/stages.md says how. Only a world that runs in one page (client/alone.ts) uses this, never a server.
 import type { Adventure } from '../adventure';
 import { CAVE, FRONT, signOf, type Old } from '../cave';
-import { clearCave, oldPuzzles } from './cave-doors';
+import { oldPuzzles } from './cave-doors';
 import { listItems, type ItemId, type Items, type RecipeId, type WearSlot } from '../items';
 import { INTRO_SPOTS } from '../intro-land';
 import type { Land } from '../land';
@@ -16,7 +16,7 @@ import type { WorldMap } from '../map';
 import { mountainOf } from '../mountain';
 import { fillBar, hasLookedAt, hasPlaced } from './bag';
 import { backAt, type BossKind } from './bosses/boss';
-import { cairnsIn, showSlabs } from './cairns';
+import { cairnsIn } from './cairns';
 import { after, movesText, solve as wayOut } from './cairn-stones';
 import { besideRiver } from './canoe';
 import { openBeachGate } from './beach-gate';
@@ -30,7 +30,8 @@ import { INTRO_STEPS, type GuideStep } from './guide-steps';
 import { solvedBefore, xpUpTo } from './levels';
 import { clearMist, giveLight } from './mist';
 import { outfits } from './outfits';
-import { changeGarden } from './own-puzzles';
+import { changeGarden, changeStones } from './own-puzzles';
+import { markTaught } from './teaching';
 import { lay } from './patchwork';
 import { allFences, fenceText, holds } from './puzzle-board';
 import { gardensOf, placeOfGarden, puzzlesAt, stepsAt, type CairnPlace } from './puzzle-places';
@@ -165,10 +166,9 @@ export function upTo(id: string) {
 }
 
 /** Stacked stones with only the last move left, still asleep. */
-function nearlyDone(adventure: Adventure, stones: Thing, place: CairnPlace) {
+function nearlyDone(adventure: Adventure, player: Player, stones: Thing, place: CairnPlace) {
   const step = stepsAt(place).length - 1, now = stepsAt(place)[step]!, way = wayOut(now, after(now, []));
-  adventure.change(stones, { step, moves: movesText(way?.slice(0, -1) ?? []), solved: false, up: false });
-  showSlabs(adventure, stones);
+  changeStones(adventure, player, stones, { step, moves: movesText(way?.slice(0, -1) ?? []), solved: false, up: false });
 }
 /** A small base at the camp beside the ruin, as far as people have got with it. */
 function buildCamp(adventure: Adventure, step: GuideStep) {
@@ -206,12 +206,12 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   wait(300);
 
   // The first trail's puzzles are theirs alone until the Seamantis, so they come before the step.
-  const sunk = (id: string): ThingState => { const old = oldPuzzles(adventure).find(g => g.id === id); if (!old) return {}; clearCave(adventure, old); return { gone: true, up: false, cave: CAVE.given }; };
+  const sunk = (id: string): ThingState => { const old = oldPuzzles(adventure).find(g => g.id === id); if (!old) return {}; return { gone: true, up: false, cave: CAVE.left }; };
   const solve = (board: string) => {
     const garden = adventure.thingsOf('garden').find(t => t.state.board === board), place = placeOfGarden(board), { board: beds } = gardensOf(land.map, true).find(g => g.id === board)!;
     if (!garden) return;
     // What it taught is in `learns`, so that it isn't left to chance.
-    if (place && !TRAIL.includes(board)) { solvedBefore(adventure, garden); adventure.remember(`teaches:${place}`, true); }
+    if (place && !TRAIL.includes(board)) { solvedBefore(adventure, garden); markTaught(adventure, player, place); }
     for (const fence of allFences(beds)) if (holds(beds, fence)) { changeGarden(adventure, player, garden, { fence: fenceText(fence), solved: true, ...sunk(board) }); break; }
   };
   for (const board of all.solves) if (TRAIL.includes(board)) solve(board);
@@ -222,15 +222,14 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     const garden = adventure.thingsOf('garden').find(t => t.state.board === nearly), beds = gardensOf(land.map, true).find(g => g.id === nearly)?.board, fence = beds && [...allFences(beds)].find(f => holds(beds, f));
     if (garden && fence) changeGarden(adventure, player, garden, { fence: fenceText(fence.slice(0, -1)), solved: false, up: false });
     const stones = cairnsIn(adventure.things.values(), nearly as CairnPlace);
-    if (stones) nearlyDone(adventure, stones, nearly as CairnPlace);
+    if (stones) nearlyDone(adventure, player, stones, nearly as CairnPlace);
   }
   for (const place of all.stacks) {
     const cairns = cairnsIn(adventure.things.values(), place);
     if (!cairns) continue;
     solvedBefore(adventure, cairns);
-    for (const name of puzzlesAt(place)) adventure.remember(`teaches:${name}`, true);
-    adventure.change(cairns, { step: stepsAt(place).length - 1, solved: true, ...sunk(place) });
-    showSlabs(adventure, cairns);
+    for (const name of puzzlesAt(place)) markTaught(adventure, player, name);
+    changeStones(adventure, player, cairns, { step: stepsAt(place).length - 1, solved: true, ...sunk(place) });
   }
 
   for (const [item, before] of [['workbench', 'bench'], ['planter', 'planter'], ['gem_seed', 'seed'], ['storage_chest', 'chest']] as const) if (at(all.step) > at(before)) hasPlaced(adventure, player, item);

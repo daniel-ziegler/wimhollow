@@ -5,6 +5,7 @@ import { STEP_MS } from '../src/rules/config';
 import { fromCave, signOf } from '../src/rules/cave';
 import { FEATURES } from '../src/rules/features';
 import { oldPuzzles, thingOfOld } from '../src/rules/features/cave-doors';
+import { changeStones } from '../src/rules/features/own-puzzles';
 import { besideRiver, isForRiver } from '../src/rules/features/canoe';
 import { bossesOf, type BossKind } from '../src/rules/features/bosses';
 import { hasWon } from '../src/rules/features/ending';
@@ -51,13 +52,13 @@ function world() {
       put: (item: string, x: number, z: number) => send({ t: 'useItem', item, x, z }),
       go: ({ x, z }: { x: number; z: number }, dx = 0, dz = 0) => adventure.moveTo(me, x + dx, z + dz),
       give(items: Items) { adventure.give(me, items); wait(600); },
-      /** From its sign to the crystal in its cave, which somebody else may open. */
-      solve(id: string, opens?: Player) {
+      /** From its sign to the crystal in its cave. */
+      solve(id: string) {
         const old = oldPuzzles(adventure).find(o => o.id === id)!, sign = signOf(old), room = fromCave(old, 0, 0.9);
         adventure.moveTo(me, sign.x + 1, sign.z); this.ask('puzzle', { wake: id }); wait(3000);
-        if (old.stones) adventure.change(thingOfOld(adventure, old)!, { solved: true }); else this.ask('puzzle', { garden: id, fence: answer(id), done: true });
+        if (old.stones) changeStones(adventure, me, thingOfOld(adventure, old)!, { solved: true }); else this.ask('puzzle', { garden: id, fence: answer(id), done: true });
         wait(13_000);
-        const who = opens ?? me; adventure.moveTo(who, room.x, room.z); FEATURES.cave.ask!(adventure, who, { read: true }); wait(5000);
+        adventure.moveTo(me, room.x, room.z); FEATURES.cave.ask!(adventure, me, { read: true }); wait(5000);
       },
       learnTrail() { for (const id of ['dawn', 'pen', 'glen']) this.solve(id); this.give({ thorn_sword: 1 }); this.give({ leather_boots: 1 }); },
     };
@@ -84,11 +85,16 @@ it('brings every friend from the Seamantis to the ending', () => {
   expect(has(all(), 'needle')).toEqual([1, 1, 1]);
   expect(all().map(f => isOnOwn(adventure, f.me))).toEqual([false, false, false]);
 
-  // The stacked stones, which one of them solves: each gets a Waking Coal.
+  // The stacked stones: each of them gets a Waking Coal for solving their own, and not before.
   for (const f of all()) f.go(far);
   adventure.remember('guide:step', 'done'); for (const f of all()) adventure.remember(`guide:step:${f.me.name.toLowerCase()}`, 'done');
   wait(1000);
   ada.solve('cairns1');
+  expect(has(all(), 'waking_coal')).toEqual([1, 0, 0]);
+  // Each browser hears of the stones as they are for its own player.
+  const stones = (f: Friend) => f.heard.flatMap(m => (m.t === 'thing' && m.thing.kind === 'cairns' && m.thing.state.place === 'cairns1' ? [m.thing.state.solved] : [])).at(-1) === true;
+  expect([stones(ada), stones(ben)]).toEqual([true, false]);
+  ben.solve('cairns1'); cat.solve('cairns1');
   expect(has(all(), 'waking_coal')).toEqual([1, 1, 1]);
 
   // The Wartlock: Ben loses the connection again, and Cat only stands by to help the others.
@@ -100,8 +106,8 @@ it('brings every friend from the Seamantis to the ending', () => {
   expect([has(all(), 'ember'), has(all(), 'blue_pendant')]).toEqual([[1, 1, 1], [1, 1, 1]]);
   for (const f of all()) f.ask('outfits', { choose: 'moonmoth' });
 
-  // The old cave: one solves it, another opens it, and all get a canoe.
-  ben.solve('more-2', cat.me);
+  // The old cave has a canoe for each who solves its puzzle.
+  for (const f of all()) f.solve('more-2');
   expect(has(all(), 'canoe')).toEqual([1, 1, 1]);
   // All ride at once, each in their own.
   const river = besideRiver(map), ride = (friends: Friend[]) => {
@@ -126,7 +132,9 @@ it('brings every friend from the Seamantis to the ending', () => {
   expect([ownStep(adventure, dan.me), isOnOwn(adventure, dan.me)]).toEqual(['puzzle', true]);
   dan.learnTrail(); wait(5 * 60_000); dan.go(map.mantis!, 3, 2); wait(4000);
   w.beat('seamantis', dan.me); dan.go(far); wait(1000);
-  expect([isOnOwn(adventure, dan.me), ...has([dan], 'needle'), ...has([dan], 'waking_coal')]).toEqual([false, 1, 1]);
+  expect([isOnOwn(adventure, dan.me), ...has([dan], 'needle'), ...has([dan], 'waking_coal')]).toEqual([false, 1, 0]);
+  dan.solve('cairns1');
+  expect(has([dan], 'waking_coal')).toEqual([1]);
 
   // One light clears the mist for everyone.
   ada.go(LIGHT_AT); ada.ask('mist', { take: true });
@@ -136,7 +144,7 @@ it('brings every friend from the Seamantis to the ending', () => {
   ada.go(deep); wait(500);
   expect(isMistCleared(adventure)).toBe(true);
   ben.solve('mole-1'); wait(1000);
-  expect(has([...all(), dan], 'sky_bell')).toEqual([1, 1, 1, 1]);
+  expect(has([...all(), dan], 'sky_bell')).toEqual([0, 1, 0, 0]);
 
   // The Tollstorm falls to the first three.
   dan.go(far); all().forEach((f, i) => f.go(map.ram!, i - 1, 4)); wait(4000);
