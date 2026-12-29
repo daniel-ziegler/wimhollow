@@ -3,7 +3,7 @@
 import { USE_REACH } from '../../../rules/config';
 import { removeWord } from '../../../rules/features/placing';
 import { isSeed, itemInfo, type ItemId } from '../../../rules/items';
-import { farFrom, useWord, type Thing } from '../../../rules/things';
+import { useWord, type Thing } from '../../../rules/things';
 import { wand } from '../../building';
 import { fightOf } from '../../fight';
 import { ghostAhead, ghostAt, glide, placing as hand, type Ghost } from '../../placing';
@@ -68,12 +68,7 @@ export const placing: StartScreen = app => {
   function nearest(): Thing | null {
     const { x, z } = game.position;
     if (app.aimed || wand.out || document.body.matches('.at-pot, .at-table') || fight.isDown || fight.nearest(x, z, ANGRY, true)) return null;
-    let best: Thing | null = null, reach = USE_REACH;
-    for (const thing of game.land.things.values()) {
-      const far = farFrom(thing, { x, z });
-      if (far < reach && removeWord(thing)) { best = thing; reach = far; }
-    }
-    return best;
+    return game.land.nearestThing({ x, z }, USE_REACH, thing => removeWord(thing) !== null);
   }
   function takeBack(now: number, elapsed: number) {
     const thing = nearest();

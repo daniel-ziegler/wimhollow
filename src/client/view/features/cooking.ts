@@ -243,7 +243,7 @@ function live(game: Game): Scene {
     welcome() { cooking.clear(); grew.clear(); },
     news(news) { const now = news as CookingNews; if ('ladle' in now) hasLadle = now.ladle; },
     frame(now, elapsed, near) {
-      const fires = [...game.land.things.values()].filter(t => t.kind === 'cooking_fire' && (!near || near(t.x, t.z, 2.5)));
+      const fires = [...game.land.ofKind('cooking_fire')].filter(t => (!near || near(t.x, t.z, 2.5)));
       if (!fires.length && !drawn) return;
       drawn = fires.length > 0;
       kit ??= build();
