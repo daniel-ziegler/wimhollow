@@ -32,6 +32,7 @@ export const WIM_LINES = {
   'open.intro': { part: OPENS, when: 'In the dark, before you pick your look', in: INTRO, rows: true, text: 'Oh! You wake?\nIt’s been so so quiet.\nI counted the days… but I can’t count so big.\nI used to know lots of things. They floated off.\nBut now you awake!\nYou a friend?\nLet me have closer look.' },
   'wake.intro': { part: OPENS, when: 'After you pick your look, as you wake up. He speaks of the first puzzle about 17 seconds after the last row', in: ALL, rows: true, text: 'Look like friend to me!' },
 
+  'go.follow': go('On the way, now and then while he waits for you to follow, and when you talk to him there', 'Over here!', 'This way, this way.', 'Come, come.', 'Just up here.', 'Psst. This way.'),
   'go.puzzle': go('A puzzle', 'A game, how fun.', 'Hmm, how is this solved?', 'Puzzle, puzzle.'),
   'go.put': go('The spot for something that you carry: a workbench, a planter or a chest', 'Put it here! Here, here.', 'Plonk.'),
   'go.sticks': go('Beside you, while you need sticks or stones for the next thing', 'Sticks and stones! More, more, more.', 'Pick, pick, pick.', 'Ooh, a stick. More?'),

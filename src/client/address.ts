@@ -34,6 +34,8 @@ export const TEST: string | null = __TRY__ ? null : given.get('test');
 export const PUZZLE: string | null = given.get('puzzle');
 /** The stage of the game that this page begins at (rules/features/stages.ts), with a menu of all of them: ?stages, or ?stage=canoe. null everywhere else. '' is the first. */
 export const STAGE: string | null = !__TRY__ && TEST === null && (given.has('stages') || given.has('stage')) ? given.get('stage') ?? '' : null;
+/** Wim sets off right away there instead of after a while: ?stage=imps&leads. */
+export const LEADS = STAGE !== null && given.has('leads');
 /** The world for friends that this page opens (friends.ts): ?friends=its-id. null everywhere else. */
 export const FRIENDS: string | null = AS_ALPHA && TEST === null && STAGE === null ? given.get('friends') : null;
 /** Whoever tries something in a saved world goes straight into it: ?alpha&skip. */
