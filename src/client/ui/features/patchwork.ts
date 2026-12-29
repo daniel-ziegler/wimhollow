@@ -226,7 +226,7 @@ const gearLines = (all: readonly Attached[], piece: SlotBuild) => {
 };
 const CURL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L4 10L9 15M4.5 10H14.5A5 5 0 0 1 14.5 20H10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 /** Takes hold of a whole cloth with all that lies on it: arrows in all four directions on a button at its corner. */
-const handle = (cloth: readonly Cell[], [x, y]: readonly [number, number], i: number) => `<g class="handle" data-handle="${i}"><g class="edge">${halo(cloth).replace('class="halo"', '')}</g><g transform="translate(${x * Q} ${y * Q})"><circle r="26" fill="transparent"/><g class="grip"><circle class="knob" r="16" fill="#ffc93d" stroke="${LINE}" stroke-width="3"/><path d="M0 -9V9M-9 0H9M-3 -6.5L0 -9.5L3 -6.5M-3 6.5L0 9.5L3 6.5M-6.5 -3L-9.5 0L-6.5 3M6.5 -3L9.5 0L6.5 3" fill="none" stroke="#5a3410" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g></g></g>`;
+const handle = (cloth: readonly Cell[], [x, y]: readonly [number, number], i: number) => `<g class="handle" data-handle="${i}"><g class="edge">${picks(cloth)}</g><g transform="translate(${x * Q} ${y * Q})"><circle r="26" fill="transparent"/><g class="grip"><circle class="knob" r="16" fill="#ffc93d" stroke="${LINE}" stroke-width="3"/><path d="M0 -9V9M-9 0H9M-3 -6.5L0 -9.5L3 -6.5M-3 6.5L0 9.5L3 6.5M-6.5 -3L-9.5 0L-6.5 3M6.5 -3L9.5 0L6.5 3" fill="none" stroke="#5a3410" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g></g></g>`;
 /** What the line below the field says while the mouse is on a handle. */
 const GRABS = 'Drag this to move the cloth with everything on it. To move only some pieces, draw a frame around them.';
 /** How long a finger rests on something to pick it, in milliseconds. */
@@ -625,7 +625,7 @@ export const patchwork: StartScreen = app => {
     const makesRoom = preview?.ok ? preview.swap ?? preview.pushes : undefined, lands = (p: Placed) => !!makesRoom?.moves.some(m => m.to.item === p.item && m.to.x === p.x && m.to.y === p.y);
     const battery = batteryOf(shown.pieces, does_), charged = new Set([...battery?.pieces ?? [], ...battery?.apart ?? []]), hollow = new Set(battery?.empty);
     if (battery) energy = battery.kind;
-    const drawn = shown.pieces.map((p, id) => `<g class="piece ${whyNot(shown, id, does_) ? 'loose' : ''} ${mine(p) ? (moving && (!preview?.ok || home) ? 'lifted' : 'held') : ''} ${lands(p) ? 'lands' : ''} ${makesRoom && mine(p) ? 'raised' : ''}" ${makesRoom && (mine(p) || lands(p)) ? `style="--lift:${SWAPS.lift};--wait:${SWAPS.wait}ms"` : ''} data-piece="${id}" data-cells="${cellsOf(p).map(c => c.join()).join(' ')}" ${touch ? '' : `data-tip="${p.item}"`} tabindex="0" role="button" aria-label="${ITEMS[p.item].name}">${halo(cellsOf(p))}${battery && id !== battery.pieces[0] && (charged.has(id) || hollow.has(id)) ? cellBack(cellsOf(p), battery.kind, hollow.has(id)) : isWire(p.item) ? wireOn(shown.pieces, does_.flows, id, Q) : back(p.item, cellsOf(p), helps(p, id))}${mine(p) && !isWire(p.item) ? cellsOf(p).map(([x, y]) => `<rect x="${x * Q + 7}" y="${y * Q + 7}" width="${Q - 14}" height="${Q - 14}" rx="11" fill="#fff" opacity=".45"/>`).join('') : ''}${art(p)}${side(p)}${isWire(p.item) ? '' : veil(cellsOf(p))}</g>`);
+    const drawn = shown.pieces.map((p, id) => `<g class="piece ${whyNot(shown, id, does_) ? 'loose' : ''} ${mine(p) ? (moving && (!preview?.ok || home) ? 'lifted' : 'held') : ''} ${lands(p) ? 'lands' : ''} ${makesRoom && mine(p) ? 'raised' : ''}" ${makesRoom && (mine(p) || lands(p)) ? `style="--lift:${SWAPS.lift};--wait:${SWAPS.wait}ms"` : ''} data-piece="${id}" data-cells="${cellsOf(p).map(c => c.join()).join(' ')}" ${touch ? '' : `data-tip="${p.item}"`} tabindex="0" role="button" aria-label="${ITEMS[p.item].name}">${h?.what === 'group' && mine(p) ? '' : halo(cellsOf(p))}${battery && id !== battery.pieces[0] && (charged.has(id) || hollow.has(id)) ? cellBack(cellsOf(p), battery.kind, hollow.has(id)) : isWire(p.item) ? wireOn(shown.pieces, does_.flows, id, Q) : back(p.item, cellsOf(p), helps(p, id))}${mine(p) && h?.what !== 'group' && !isWire(p.item) ? cellsOf(p).map(([x, y]) => `<rect x="${x * Q + 7}" y="${y * Q + 7}" width="${Q - 14}" height="${Q - 14}" rx="11" fill="#fff" opacity=".45"/>`).join('') : ''}${art(p)}${side(p)}${isWire(p.item) ? '' : veil(cellsOf(p))}</g>`);
     // What is held lies on top, and below it whatever makes room for it slides out.
     const pieces = makesRoom ? [...drawn.filter((_, id) => !mine(shown.pieces[id]!)), `<g>${fliers(makesRoom, asItLies)}</g>`, ...drawn.filter((_, id) => mine(shown.pieces[id]!))] : drawn;
     /** How many patches do nothing. */
@@ -633,8 +633,10 @@ export const patchwork: StartScreen = app => {
     // Where it doesn't fit, it still shows under the pointer, with a cross: in between the squares (follow), or on them as it was before.
     const lies = preview && !preview.ok && !FREE.on ? h!.what === 'group' ? h!.cells.map(([x, y]) => { let dx = x - h!.at[0], dy = y - h!.at[1]; for (let i = 0; i < turn; i++) [dx, dy] = [-dy, dx]; return [hover![0] + dx, hover![1] + dy] as const; }) : preview.cells : null;
     const no = lies ? `${h!.what === 'piece' && preview!.placed ? `<g opacity=".8">${plainBack(h!.item, lies)}${art(preview!.placed)}${side(preview!.placed)}</g>` : ''}${verdict(lies, 'no')}` : '';
-    const yes = preview?.ok ? verdict(preview.cells, preview.placed && whyNot(shown, shown.pieces.findIndex(p => p.item === preview.placed!.item && p.x === preview.placed!.x && p.y === preview.placed!.y), does_) || h!.what === 'group' && idle(shown, does_) > idle(board) ? 'idle' : 'fits') + (makesRoom ? `<g class="ways" style="--wait:${SWAPS.wait}ms">${swapWays(makesRoom)}${preview.swap ? swapMark(preview.cells) : ''}</g>` : '') : '';
-    const chosen = h?.what === 'space' && h.from >= 0 ? [board.spaces[h.from]!] : h?.what === 'group' ? h.cells : [], ring = h && h.what !== 'piece' && preview?.ok ? preview.cells : chosen, around = !ring.length ? '' : `<g class="chosen">${picks(ring)}</g>`;
+    const rests = !!preview?.ok && (!!preview.placed && whyNot(shown, shown.pieces.findIndex(p => p.item === preview.placed!.item && p.x === preview.placed!.x && p.y === preview.placed!.y), does_) || h!.what === 'group' && idle(shown, does_) > idle(board));
+    // A group and a pocket have their line already.
+    const yes = preview?.ok ? (rests || h!.what === 'piece' ? verdict(preview.cells, rests ? 'idle' : 'fits') : '') + (makesRoom ? `<g class="ways" style="--wait:${SWAPS.wait}ms">${swapWays(makesRoom)}${preview.swap ? swapMark(preview.cells) : ''}</g>` : '') : '';
+    const chosen = h?.what === 'space' && h.from >= 0 ? [board.spaces[h.from]!] : h?.what === 'group' ? h.cells : [], ring = h && h.what !== 'piece' && preview?.ok ? preview.cells : chosen, around = !ring.length ? '' : `<g class="chosen">${picks(ring, ring === chosen && !drag?.moving)}</g>`;
     grips = drag?.moving || drag?.frame && !frame.hidden || fights ? [] : clothsOf(shown).filter(c => c.length > 2 || shown.pieces.some(p => inGroup(c, p)));
     const wrapped = (html: string) => html && `<g>${html}</g>`;
     if (moved) { moved = false; cloth.forget(); }
@@ -651,9 +653,9 @@ export const patchwork: StartScreen = app => {
       currents(shown.pieces, does_),
       [...new Set([...does_.off.keys(), ...does_.crowded.keys()])].map(id => (isDry(does_, id) ? dry : stopped)(cellsOf(shown.pieces[id]!))).join(''),
       no,
-      grips.map((c, i) => handle(c, handleOf(shown, c), i)).join(''),
-      // What is picked shows above everything else.
+      // What is picked shows above everything that is sewn, and only the handles above that.
       around,
+      grips.map((c, i) => handle(c, handleOf(shown, c), i)).join(''),
     ] as (string | string[])[]).flat().map(wrapped)), lights_ = auras(shown.pieces);
     for (const [name, to] of [['--beat', `${TINT.beat / 2}ms`], ['--faint', String(1 - TINT.pulse)]] as const) if (svg.style.getPropertyValue(name) !== to) svg.style.setProperty(name, to);
     const find = (p: Placed) => { const id = shown.pieces.findIndex(o => o.item === p.item && o.x === p.x && o.y === p.y); return id < 0 ? null : svg.querySelector<SVGGElement>(`[data-piece="${id}"]`); };
