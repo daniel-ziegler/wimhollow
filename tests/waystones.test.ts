@@ -41,10 +41,10 @@ it('takes people only to waystones they have bought, and wakes them at the one o
   // Behind the mist until that is gone.
   ask({ buy: 'storm' }); ask({ buy: 'constructor' }); expect(adventure.bag(you).glow_gem).toBe(before);
   ask({ buy: 'hollow' }); ask({ buy: 'hollow' }); expect(adventure.bag(you).glow_gem).toBe(before - 3);
-  ask({ go: 'hollow' }); expect(near('hollow')).toBe(true);
+  ask({ go: 'hollow' }); expect(near('hollow')).toBe(false); run(1500); expect(near('hollow')).toBe(true);
   run(4000);
   hurtPlayer(adventure, you, 1, 0); adventure.moveTo(you, 262, 238);
-  ask({ go: 'hollow' }); expect(near('hollow')).toBe(false);
+  ask({ go: 'hollow' }); run(1500); expect(near('hollow')).toBe(false);
 
   const falls = (x: number, z: number) => { run(9000); adventure.moveTo(you, x, z); drainPlayer(adventure, you, 1000); expect(isDown(adventure, you)).toBe(true); run(3000); };
   const wakes: [WaystoneId, number, number][] = [['hollow', 310, 279], ['storm', -190, -168], ['foot', -168, 7], ['giants', 128, 480], ['silk', 160, 118]];
