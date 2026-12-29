@@ -6,7 +6,7 @@ import { ADVENTURES, LANDS, WORLDS, type LandName, type WorldName } from '../rul
 import type { WorldMap } from '../rules/map';
 import { isThingKind, type Thing } from '../rules/things';
 import type { AdventureSave } from './adventure-save';
-import { Room } from './room';
+import { Room, type Kept } from './room';
 import type { Database } from './save';
 import type { WildSave } from './wild-save';
 
@@ -35,7 +35,7 @@ export function makeNewWorld(name: WorldName, map: WorldMap = LANDS[WORLDS[name]
 export const isNew = (db: Database) => db.run("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('wild_land', 'adventure_things', 'players')").length === 0;
 
 /** Writes it into a save that has nothing yet. The world then starts from there like one that slept. */
-export function beginWith(made: NewWorld, name: WorldName, db: Database, wild: WildSave, adventure: AdventureSave) {
+export function beginWith(made: NewWorld, name: WorldName, db: Pick<Database, 'together'>, wild: Kept<WildSave>, adventure: Kept<AdventureSave>) {
   if (made.land !== WORLDS[name] || made.testing !== ADVENTURES[name]?.testing || made.things.some(t => !isThingKind(t.kind))) throw new Error('This file is of another world');
   db.together(() => {
     for (const id of made.felled) wild.fell(id);

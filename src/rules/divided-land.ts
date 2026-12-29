@@ -114,12 +114,17 @@ export function withMoreRoom(land: WorldMap): WorldMap {
   return { ...land, size, tiles, scenery: all, wild, ...(solids && { solids }), ...(places && { places }), ...(land.boss && { boss: movedSpot(land.boss) }), ...(land.arena && { arena: movedSpot(land.arena) }), ...(land.keyChest && { keyChest: movedSpot(land.keyChest) }) };
 }
 
+/** Squares of `side` tiles over all of the land and some way around it, for what is worked out once for each. */
+const GRID = { side: 8, start: -240, across: 136 } as const;
 /** Tiles to the nearest of some lines, or 99 far from all of them. */
 function toLines(lines: readonly (readonly Point[])[], pieces = 6) {
-  const all = stretches(lines.map(points => along(points, pieces)));
+  const all = stretches(lines.map(points => along(points, pieces))), { side, start, across } = GRID, near12: (typeof all | undefined)[] = [];
+  /** Those that a place in a square of the grid could be close to, looked up once, because making and drawing the land asks for some million places. */
+  const around = (i: number, j: number) => { const x = start + i * side, z = start + j * side; return all.filter(s => x + side > s.west - 12 && x < s.east + 12 && z + side > s.north - 12 && z < s.south + 12); };
   return (x: number, z: number) => {
+    const i = Math.floor((x - start) / side), j = Math.floor((z - start) / side), some = i >= 0 && j >= 0 && i < across && j < across ? near12[j * across + i] ??= around(i, j) : all;
     let near = 99 * 99;
-    for (const { west, east, north, south, pieces: some } of all) if (x > west - 12 && x < east + 12 && z > north - 12 && z < south + 12) for (const one of some) { const far = apart(one, x, z); if (far < near) near = far; }
+    for (const { west, east, north, south, pieces: parts } of some) if (x > west - 12 && x < east + 12 && z > north - 12 && z < south + 12) for (const one of parts) { const far = apart(one, x, z); if (far < near) near = far; }
     return near > 144 ? 99 : Math.sqrt(near);
   };
 }
@@ -141,6 +146,14 @@ const toDeep = (x: number, z: number) => {
   }
   return Math.sqrt(near);
 };
+/** Further from its course than this, nothing asks how far it is. For each square of the grid it is worked out once whether all of one lies so far away, because drawing the land asks for a million places. */
+const FAR = 40, farAway = new Uint8Array(GRID.across ** 2); // 0: not known yet, 1: no, 2: yes
+function isFar(x: number, z: number): boolean {
+  const { side, start, across } = GRID, i = Math.floor((x - start) / side), j = Math.floor((z - start) / side);
+  if (!(i >= 0 && j >= 0 && i < across && j < across)) return toDeep(x, z) > FAR;
+  const at = j * across + i, known = farAway[at] ||= toDeep(start + (i + 0.5) * side, start + (j + 0.5) * side) > FAR + side * 0.7072 ? 2 : 1;
+  return known === 2 || toDeep(x, z) > FAR;
+}
 /** Where a place counts as, so that the river's edges are rough like the island's own shore, but not evenly. Straight beside its bridges, of which the nearest is `near` tiles away. As drawn, it keeps close to its course. */
 const roughOf = (x: number, z: number, near: number, drawn: boolean): Point => {
   const free = Math.min(1, Math.max(0, (near - 11) / 9)) * (drawn ? 0.3 : 1);
@@ -158,8 +171,7 @@ export function inTheStart(ax: number, az: number, drawn = false) {
 /** Tiles to the edge of that river, below 0 in it. It narrows where a bridge goes over it. */
 export function toGorge(x: number, z: number, drawn = false): number {
   if (x > 260 || z > 225) return 99;
-  const rough = toDeep(x, z);
-  if (rough > 40) return 99;
+  if (isFar(x, z)) return 99;
   const near = toBridge(x, z), [u, v] = roughOf(x, z, near, drawn);
   return toDeep(u, v) - Math.min(HALF + 3 * (noise(x / 15 + 60, z / 15 + 60, 956) - 0.5), UNDER_BRIDGE + Math.max(0, near - 5) * 0.4);
 }
