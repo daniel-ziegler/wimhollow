@@ -1,6 +1,7 @@
 // The workbench screen. It looks like the bag's recipes and uses the same styles, from bag.css.
 import { enoughFor, needsFor, type CraftingNews } from '../../../rules/features/crafting';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
+import { farToUse } from '../../../rules/things';
 import { givesFor, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, replacedBy, toolSlotOf, wearOf, type ItemId, type Recipe, type RecipeId } from '../../../rules/items';
 import { toCraft } from '../../goals';
 import { AIM, inOrder, onShelves } from '../recipe-order';
@@ -261,7 +262,7 @@ export const crafting: StartScreen = app => {
       if (at === null) return;
       // Someone took the table away, or something carried you off.
       const table = game.land.things.get(at), { x, z } = game.position;
-      if (!table || Math.hypot(table.x - x, table.z - z) > USE_REACH + USE_SLACK) show(null);
+      if (!table || farToUse(table, { x, z }) > USE_REACH + USE_SLACK) show(null);
     },
     still: () => at !== null,
   };

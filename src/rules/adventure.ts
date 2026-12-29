@@ -14,7 +14,7 @@ import { isPatch } from './patchwork';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
 import { spotFor, type Place } from './spots';
 import type { Think } from './talks';
-import { farFrom, thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
+import { farToUse, thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
 import { INTRO_KEEPS, KNOWN } from './teaches';
 import type { Player, World } from './world';
 
@@ -310,7 +310,7 @@ export class Adventure {
       case 'use': {
         const thing = this.things.get(message.id);
         // Someone else may have been quicker, or it is just out of reach here. Neither needs a message.
-        if (!thing || useWord(thing) === null || farFrom(thing, player) > USE_REACH + USE_SLACK) return;
+        if (!thing || useWord(thing) === null || farToUse(thing, player) > USE_REACH + USE_SLACK) return;
         const users = this.features.filter(f => f.use?.[thing.kind]);
         for (const feature of users) this.guarded(feature, `use ${thing.kind}`, () => feature.use![thing.kind]!(this, player, thing));
         if (!users.length) this.say(player, 'This does nothing yet.');
