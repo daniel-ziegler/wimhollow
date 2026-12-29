@@ -48,8 +48,8 @@ const SIGNS: Readonly<Record<Exclude<TierId, 'grunt'>, readonly Piece[]>> = {
 
 /** Champions go on without end, so their crown says it in tens: red fills it from the middle with every level, and every ten levels it is empty again, a little wider and has one more spike. More than MOST_SPIKES would run together. */
 const SPIKES = 3, MOST_SPIKES = 9, TEN = 10, RED = 0xf02a35, MIDDLE = 0.125;
-/** The part of the way from the middle of the crown to its edge that red takes at most, so that gold stays around it. */
-const RIM = 0.8;
+/** The part of the way from the middle of the crown to its edge that red takes at most: at first, and so much more with each level, so that the last ones differ too and gold always stays around it. */
+const RIM = 0.4, RIM_MORE = 0.052;
 function crownOf(level: number): Piece[] {
   const tens = Math.min(MOST_SPIKES - SPIKES, Math.floor((level - 1) / TEN)), ones = (level - 1) % TEN, count = SPIKES + tens, wide = 0.175 * (1 + 0.05 * tens), high = 1 + 0.03 * tens;
   const tips = Array.from({ length: count }, (_, i): Dot => { const u = i / (count - 1) * 2 - 1; return [u * wide, 0.05 + (0.18 + 0.09 * (1 - Math.abs(u))) * high]; });
@@ -63,10 +63,10 @@ function crownOf(level: number): Piece[] {
     const far = (x * ey - (y - MIDDLE) * ex) / under, along = (x * v - (y - MIDDLE) * u) / under;
     return far > 0 && along >= -1e-6 && along <= 1 + 1e-6 ? far : Infinity;
   }));
-  const r = 0.034 + (ones - 1) * 0.024;
+  const r = 0.034 + (ones - 1) * 0.029;
   return [
     { points: edge, color: 0xc4702c }, { points: [...left, peak, [0, 0.02]], color: BURNT.gold, bare: true },
-    ...(ones ? [{ points: Array.from({ length: 72 }, (_, i): Dot => { const a = i / 72 * Math.PI * 2, u = Math.sin(a), v = Math.cos(a), far = Math.min(r, reach(u, v) * RIM); return [u * far, MIDDLE + v * far]; }), color: RED, bare: true as const }] : []),
+    ...(ones ? [{ points: Array.from({ length: 72 }, (_, i): Dot => { const a = i / 72 * Math.PI * 2, u = Math.sin(a), v = Math.cos(a), far = Math.min(r, reach(u, v) * (RIM + RIM_MORE * ones)); return [u * far, MIDDLE + v * far]; }), color: RED, bare: true as const }] : []),
   ];
 }
 
