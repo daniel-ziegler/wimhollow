@@ -154,3 +154,16 @@ it('gives everyone their part of a boss, and its XP once, also when the world st
   const third = w.join('Ada'); w.wait(500);
   expect(w.adventure.bag(third.me).living_thread).toBe(1);
 });
+
+it('shows everyone just what they get from a boss, also what comes by luck', () => {
+  const w = world(), ada = w.join('Ada');
+  ada.prepare(); ada.goToHer(); w.wait(4000);
+  ada.give({ living_thread: 1, needle: 1 });
+  for (let i = 0; i < 400 && w.mantis.act !== 'beaten'; i++) { w.mantis['suffer'](ada.me.id, 50, 0, false); w.wait(50); }
+  let lucky = false;
+  w.adventure.random = () => ((lucky = !lucky) ? 0.001 : 0.999);
+  w.wait(8000);
+  const shown = ada.heard.flatMap(m => { const { t, to } = (m.t === 'news' ? m.news : {}) as { t?: string; to?: { items: string[] }[] }; return t === 'gives' ? to!.flatMap(one => one.items) : []; });
+  expect(shown).toContain('violet_silk');
+  expect(shown.includes('living_thread')).toBe(w.adventure.bag(ada.me).living_thread === 2);
+});
