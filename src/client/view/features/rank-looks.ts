@@ -2,7 +2,7 @@
 // A figure only says where its head, neck, back and hands are (`Spots`), and everything here is made to fit there.
 import * as THREE from 'three';
 import { EXTRA_IDS, extrasOf, powerOf, TIER_IDS, tierOf, type ExtraId, type TierId } from '../../../rules/features/kinds/ranks';
-import type { ImpKind } from '../../../rules/features/kinds';
+import { largerOf, type ImpKind } from '../../../rules/features/kinds';
 import type { SeenImp } from '../../fight';
 import { petal } from '../face';
 import { ball, Model, tube, type P } from '../model';
@@ -163,7 +163,7 @@ export function growAhead(kind: ImpKind, all: readonly Spots[]) { all.forEach((s
 export interface Posture { wide: number; tall: number; lean: number; hop: number }
 /** How it holds itself now: its shape by its size and extras, and how it leans and twitches while it is on its feet. */
 export function postureOf(imp: SeenImp, now: number): Posture {
-  const { size } = powerOf(imp.kind, imp.rank), out: Posture = { wide: size, tall: size, lean: 0, hop: 0 }, stands = imp.state === 'idle' || imp.state === 'chase', time = now / 1000 + imp.id * 1.7;
+  const size = powerOf(imp.kind, imp.rank).size * largerOf(imp), out: Posture = { wide: size, tall: size, lean: 0, hop: 0 }, stands = imp.state === 'idle' || imp.state === 'chase', time = now / 1000 + imp.id * 1.7;
   if (rankWays.trait !== 'color') for (const id of extrasOf(imp.kind, imp.rank)) {
     const { wide = 1, tall = 1, lean = 0, twitch = 0, hop = 0 } = LOOKS[id];
     out.wide *= wide; out.tall *= tall; out.lean += stands ? lean : lean * 0.3;

@@ -11,10 +11,10 @@ const OVER: { readonly [K in ImpKind]?: readonly number[] } = {
   netter: [1.42, 1.42, 1.6, 1.7, 1.88, 1.96],
   cub: [1.3, 1.32, 1.45, 1.68, 1.8, 1.88],
   thistlurk: [1.38, 1.38, 1.4, 1.75, 1.94, 2],
-  hive: [1.95, 1.95, 2, 2, 2.2, 2.28],
+  hive: [1.95, 1.95, 2, 2, 2.2, 2.32],
   whirl: [1.25, 1.25, 1.6, 1.68, 1.78, 1.84],
-  fleecer: [1.7, 1.7, 1.7, 1.8, 2, 2.08],
-  oompaw: [2.08, 2.08, 2.08, 2.45, 2.85, 3],
+  fleecer: [1.7, 1.7, 1.7, 1.8, 2, 2.19],
+  oompaw: [2.08, 2.08, 2.08, 2.45, 2.85, 3.15],
 };
 /** The same for a kind that changes its height: so much more than its `tallNow`. */
 const MORE: typeof OVER = { totter: [0, 0, 0, 0.15, 0.4, 0.6] };

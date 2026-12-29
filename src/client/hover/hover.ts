@@ -12,7 +12,7 @@ import type { View } from '../view/view';
 import { picture } from '../ui/pictures';
 import { Around, type Target, type Told } from './info';
 import { Lines, type Lined } from './line';
-import { rankStars } from './rank-stars';
+import { dressCard } from './rank-sign';
 import { tierOf } from '../../rules/features/kinds/ranks';
 import './hover.css';
 
@@ -47,9 +47,9 @@ class Card {
   private key = ''; private said = ''; private readonly part;
   constructor(home: HTMLElement) {
     this.root.id = 'hovered'; this.root.hidden = true;
-    this.root.innerHTML = '<div class="face"></div><div class="body"><p class="name"><b></b><span class="rank"></span><small></small><span class="has"></span></p><div class="well"><i></i></div><p class="text"></p></div>';
+    this.root.innerHTML = '<div class="face"></div><div class="body"><p class="name"><b></b><span class="level"></span><small></small><span class="has"></span></p><div class="life"><span class="sign"></span><div class="well"><span><i></i></span></div></div><p class="text"></p></div>';
     const find = (q: string) => this.root.querySelector<HTMLElement>(q)!;
-    this.part = { face: find('.face'), name: find('b'), rank: find('.rank'), what: find('small'), has: find('.has'), well: find('.well'), bar: find('.well i'), text: find('.text') };
+    this.part = { face: find('.face'), name: find('b'), level: find('.level'), sign: find('.sign'), what: find('small'), has: find('.has'), well: find('.well'), bar: find('.well i'), text: find('.text') };
     home.append(this.root);
   }
   /** brief: only the name and the health, for a fight. */
@@ -67,7 +67,7 @@ class Card {
     root.classList.toggle('brief', brief); root.classList.toggle('low', share < 0.35);
     if (words === this.said) return;
     this.said = words;
-    part.face.innerHTML = face; part.name.textContent = told.name; part.rank.innerHTML = rankStars(told.rank ?? 0); part.what.textContent = told.what; part.text.textContent = told.text;
+    part.face.innerHTML = face; part.name.textContent = told.name; dressCard(root, part.sign, part.level, target.side === 'foe' && !target.boss ? told.rank ?? 0 : null); part.what.textContent = told.what; part.text.textContent = told.text;
     // Lines of even length leave the box as wide as one long line, so it is drawn in to what they really take.
     part.text.style.width = ''; const lines = document.createRange(); lines.selectNodeContents(part.text); const wide = lines.getBoundingClientRect().width;
     if (wide) part.text.style.width = `${Math.ceil(wide) + 1}px`;

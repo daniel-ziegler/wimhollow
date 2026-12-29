@@ -27,6 +27,8 @@ const FRAMES: Readonly<Record<TierId, Frame>> = {
   master: { high: 0.138, rim: 0.038, light: golds[2], shade: golds[1], ends: 0.12, full: 0xf0523a, empty: 0x553426 },
   champion: { high: 0.15, rim: 0.046, light: BURNT.gold, shade: 0x7a2428, ends: 0.16, full: 0xe23a48, empty: 0x4a1c36, glint: true },
 };
+/** The colors of a bar on this step, for the card in `client/hover/`. */
+export const colorsOf = (rank: number): Pick<Frame, 'light' | 'shade' | 'full' | 'empty'> => FRAMES[tierOf(rank)];
 /** How far the frame of a bar on this step stands out over and under its middle, in tiles. */
 export const frameOver = (rank: number) => { const { high, rim } = FRAMES[tierOf(rank)]; return high / 2 + rim + (rim ? INNER : 0) + EDGE; };
 /** In milliseconds: what a blow took stays lit, then runs out. */

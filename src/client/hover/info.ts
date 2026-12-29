@@ -26,7 +26,7 @@ import type { Shape } from './line';
 import { hands } from '../hands';
 
 export type Side = 'foe' | 'friend' | 'folk' | 'item';
-export interface Told { name: string; /** One or two words beside the name, or nothing. */ what: string; text: string; /** From 0 to 1. */ health: number | null; /** Its own picture, or null for a portrait. */ item: ItemId | null; /** What it holds or drops. */ has: ItemId | null; /** Of an enemy: its step on the ladder, which the card shows as stars. */ rank?: number }
+export interface Told { name: string; /** One or two words beside the name, or nothing. */ what: string; text: string; /** From 0 to 1. */ health: number | null; /** Its own picture, or null for a portrait. */ item: ItemId | null; /** What it holds or drops. */ has: ItemId | null; /** Of an enemy: its step on the ladder, which the card shows as its bar does. */ rank?: number }
 export interface Target {
   key: string; side: Side; id: number; x: number; z: number;
   /** In tiles: how high it stands, how far it reaches to each side, and how high its lowest point floats. */
