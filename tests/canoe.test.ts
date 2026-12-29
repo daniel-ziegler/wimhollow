@@ -40,10 +40,13 @@ it('brings someone to free ground on the beach, with the canoe to take along', (
   expect(adventure.thingsOf('canoe')).toHaveLength(1);
   use(); expect(canoe()).toBeUndefined(); expect(adventure.bag(ada).canoe).toBe(1);
 });
-it('leaves the canoe on the river when someone goes in the middle of a ride', () => {
-  const { adventure, ada, canoe, use, run } = beside();
+it('goes along with someone who leaves in the middle of a ride, where nobody could reach it, and they are still sent to the river', () => {
+  const { adventure, ada, canoe, use, run } = beside(), rode = () => adventure.recall('canoe:rode:ada');
   use(); run(6000); adventure.left(ada);
-  expect(adventure.thingsOf('canoe')).toHaveLength(1); expect(canoe()!.state).toMatchObject({ ridden: false, afloat: true });
+  expect(canoe()).toBeUndefined(); expect(adventure.bag(ada).canoe).toBe(1); expect(rode()).toBeUndefined();
+  adventure.joined(ada); adventure.moveTo(ada, besideRiver(map).x, besideRiver(map).z);
+  adventure.receive(ada, { t: 'useItem', item: 'canoe', x: ada.x, z: ada.z }); use(); run(40_000);
+  expect(rode()).toBe(true);
 });
 it('nothing wild lives by a beach', () => {
   const { adventure } = beside(), homes = densOf(adventure).all;

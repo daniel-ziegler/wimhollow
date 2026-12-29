@@ -30,10 +30,10 @@ export function canoeSpot({ map, things }: Land, x: number, z: number): (Spot & 
 }
 const QUARTER = Math.PI / 2;
 
-/** Set once somebody rode down the river. */
+/** Set once somebody rode down the river to the beach. */
 const rodeNote = (adventure: Adventure, player: Player) => `canoe:rode:${adventure.key(player)}`;
 /** Whether they got the canoe that an old cave keeps, and have never ridden one. */
-export const isForRiver = (adventure: Adventure, player: Player) => CAVES.some(c => c.gives?.canoe && adventure.recall(gotNote(adventure, player, c.board)) === true) && !adventure.recall(rodeNote(adventure, player));
+export const isForRiver = (adventure: Adventure, player: Player) => CAVES.some(c => c.gives?.canoe && adventure.recall(gotNote(adventure, player, c.board)) === true) && !adventure.recall(rodeNote(adventure, player)) && !isRiding(adventure, player);
 /** How far above the end of the river people are sent with their canoe, in tiles: a ride of about fifteen seconds. */
 const SENT = 200;
 const sent = new WeakMap<WorldMap, Spot | null>();
@@ -63,14 +63,15 @@ const ridesIn = (adventure: Adventure) => { let all = rides.get(adventure); if (
 export const isRiding = (adventure: Adventure, player: Player) => ridesIn(adventure).has(player);
 const tell = (adventure: Adventure, to?: Player) => adventure.news('canoe', { rides: [...ridesIn(adventure)].map(([{ id }, { canoe, from, off, x, z, began }]): RideNews => [id, canoe.id, from, off, x, z, adventure.now - began]) }, to);
 
-/** The canoe lies where the ride is now, on the water or on the sand. */
-function leave(adventure: Adventure, player: Player, ride: Under, landed: boolean) {
-  const lane = laneOf(adventure.land.map.wild!.river!)!, { canoe: { x, z, way } } = ridingAt(lane, ride, landed ? lasts(lane, ride) : (adventure.now - ride.began) / 1000);
+/** The canoe lies on the sand at the end of the ride. */
+function land(adventure: Adventure, player: Player, ride: Under) {
+  const lane = laneOf(adventure.land.map.wild!.river!)!, { canoe: { x, z, way } } = ridingAt(lane, ride, lasts(lane, ride));
   // On the sand they lie side by side, away from the open part of the beach.
-  const there = landed ? adventure.thingsOf('canoe').filter(t => !t.state.afloat && Math.hypot(t.x - x, t.z - z) < 8).length : 0;
+  const there = adventure.thingsOf('canoe').filter(t => !t.state.afloat && Math.hypot(t.x - x, t.z - z) < 8).length;
   ridesIn(adventure).delete(player);
   adventure.remove(ride.canoe);
-  adventure.add('canoe', round(x - Math.min(there, 2) * 1.2), round(z + (there % 3) * 0.3), { turn: round(way / QUARTER), afloat: !landed });
+  adventure.add('canoe', round(x - Math.min(there, 2) * 1.2), round(z + (there % 3) * 0.3), { turn: round(way / QUARTER), afloat: false });
+  if (!adventure.recall(rodeNote(adventure, player))) adventure.remember(rodeNote(adventure, player), true);
 }
 
 export const canoe: Feature = {
@@ -79,7 +80,11 @@ export const canoe: Feature = {
   joined(adventure, player) { tell(adventure, player); },
   left(adventure, player) {
     const ride = ridesIn(adventure).get(player);
-    if (ride) { leave(adventure, player, ride, false); tell(adventure); }
+    if (!ride) return;
+    // In the middle of the river nobody could reach it from the shore, so they have it with them when they are back.
+    ridesIn(adventure).delete(player);
+    adventure.remove(ride.canoe); adventure.give(player, { canoe: 1 });
+    tell(adventure);
   },
   step(adventure) {
     const all = ridesIn(adventure);
@@ -91,7 +96,7 @@ export const canoe: Feature = {
       player.dodge = Math.max(player.dodge, 3);
       adventure.carry(player, round(at.x), round(at.z), at.facing);
       if (!at.done) continue;
-      leave(adventure, player, ride, true);
+      land(adventure, player, ride);
       adventure.moveTo(player, at.x, at.z);
       tell(adventure);
     }
@@ -112,7 +117,6 @@ export const canoe: Feature = {
       const { at, off } = onLane(lane, thing.x, thing.z);
       ridesIn(adventure).set(player, { canoe: thing, from: round(at), off: round(off), x: round(player.x), z: round(player.z), began: adventure.now });
       adventure.change(thing, { ridden: true });
-      if (!adventure.recall(rodeNote(adventure, player))) adventure.remember(rodeNote(adventure, player), true);
       tell(adventure);
     },
   },
