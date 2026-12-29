@@ -22,12 +22,13 @@ import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
-import { isBeachShut } from './beach-gate';
+import { isBeachShut, wayOffBeach } from './beach-gate';
 import { goesBack, moonDoor, toMarket } from './market';
 import { mendStageOf } from './mending';
 import { towerOf, towerStageOf } from './tower';
 import { mistOf } from './mist';
 import { oldOn, oldStates } from './old-puzzles';
+import { LIGHT_AT } from '../rules/market';
 import { mountainOf } from '../rules/mountain';
 import { LESSON, placeOfGarden } from '../rules/features/puzzle-places';
 import { GUIDE_STEPS, INTRO_STEPS, TUFTS, type GuideStep } from '../rules/features/guide-steps';
@@ -50,6 +51,8 @@ export interface Goal {
   about?: WimLineId;
   /** Whether it was reached, for one that is gone from the list without having been done there. Without this it was. */
   reached?(): boolean;
+  /** The story sends you to a place for it, so Wim leads you there, also once you have beaten the Seamantis. */
+  story?: true;
   /** Something beside the way through the game, so the map doesn't send you there. */
   aside?: true;
   /** Where Wim hovers, if that is somewhere else than the first of `places`. now: where it does so already. */
@@ -152,12 +155,12 @@ const INSIDE = 'Look inside the old cave';
 function oldPuzzle(game: Game): Goal[] {
   const id = FENCINGS.find(f => f.garden.cave?.after)?.garden.id, old = id && atOld(game, id), state = () => oldStates(game).get(id!);
   if (!old || old.given || state()!.waits) return [];
-  return [{ text: old.cave ? INSIDE : 'Solve the old puzzle near the Crusty One', done: false, id: old.cave ? 'old-cave' : 'old-puzzle', reached: old.cave ? () => isGiven(state()) : () => state()?.solved === true, about: 'now.old', places: old.places }];
+  return [{ text: old.cave ? INSIDE : 'Solve the old puzzle near the Crusty One', done: false, id: old.cave ? 'old-cave' : 'old-puzzle', story: true, reached: old.cave ? () => isGiven(state()) : () => state()?.solved === true, about: 'now.old', places: old.places }];
 }
 /** The canoe that this cave gave you, until you have ridden down the river in one. */
 function riverGoal(game: Game, told: GoalsNews): Goal[] {
   const cave = FENCINGS.find(f => f.garden.cave?.gives?.canoe)?.garden, at = cave && towardsRiver(game.land, cave);
-  return told.river && at ? [{ text: 'Take the canoe to the river', done: false, id: 'river', reached: () => !TOLD.get(game)?.river, about: 'now.river', places: () => [{ ...at, wide: 2.2, ...STARS }] }] : [];
+  return told.river && at ? [{ text: 'Take the canoe to the river', done: false, id: 'river', story: true, reached: () => !TOLD.get(game)?.river, about: 'now.river', places: () => [{ ...at, wide: 2.2, ...STARS }] }] : [];
 }
 /** And then the bosses in their order, with the puzzle that gives what wakes each: the Wartlock in the Mushroom Hollow, and the Bellwether on the mountain. Last, whatever puzzles are left. */
 function nextLight(game: Game, told: GoalsNews): Goal[] {
@@ -166,18 +169,18 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
   // A step of its own for each, so that the one before gets its tick.
   const won = () => TOLD.get(game)?.won === true, rang = () => TOLD.get(game)?.storm === true;
   if (!told.won) {
-    if (bag.waking_coal) return [{ text: 'Wake the Crusty One with your Waking Coal, and beat it', done: false, id: 'wartlock', reached: won, about: 'now.coal', places: big(boss, true) }];
+    if (bag.waking_coal) return [{ text: 'Wake the Crusty One with your Waking Coal, and beat it', done: false, id: 'wartlock', story: true, reached: won, about: 'now.coal', places: big(boss, true) }];
     const old = atOld(game, 'cairns1');
-    return wild?.hollowAt ? [{ text: old?.cave ? INSIDE : 'Solve the stacked stones puzzle in the Mushroom Hollow', done: false, id: 'hollow', reached: () => won() || Boolean(game.bag.waking_coal), about: 'now.stones', places: old?.places ?? big(cairnsIn(things) ?? wild.hollowAt) }] : [];
+    return wild?.hollowAt ? [{ text: old?.cave ? INSIDE : 'Solve the stacked stones puzzle in the Mushroom Hollow', done: false, id: 'hollow', story: true, reached: () => won() || Boolean(game.bag.waking_coal), about: 'now.stones', places: old?.places ?? big(cairnsIn(things) ?? wild.hollowAt) }] : [];
   }
   const old = [...oldPuzzle(game), ...riverGoal(game, told)], puzzles = things.filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
   if (ram && !told.storm) {
     // Up there is nothing to do until the mist is gone. With the light that is a goal of its own.
-    if (mistOf(game).waits) return [...old, { text: 'Find a way through the mountain mist', done: false, id: 'mist-way', about: 'now.veil', places: () => [] }];
+    if (mistOf(game).waits) return [...old, { text: 'Find a way through the mountain mist', done: false, id: 'mist-way', story: true, about: 'now.veil', places: () => [], hover: () => (moonDoor(game)?.state.open === true ? LIGHT_AT : null) }];
     if (mistOf(game).carries) return old;
-    if (bag.sky_bell) return [...old, { text: 'Wake the Tollstorm with your Sky Bell, and beat it', done: false, id: 'bellwether', reached: rang, about: 'now.bell', places: big(ram, true) }];
+    if (bag.sky_bell) return [...old, { text: 'Wake the Tollstorm with your Sky Bell, and beat it', done: false, id: 'bellwether', story: true, reached: rang, about: 'now.bell', places: big(ram, true) }];
     const garden = things.find(t => t.kind === 'garden' && placeOfGarden(String(t.state.board)) === 'garden6'), up = garden && atOld(game, String(garden.state.board));
-    return [...old, { text: up?.cave ? INSIDE : 'Solve the puzzle up on the mountain', done: false, id: 'mountain', reached: () => rang() || Boolean(game.bag.sky_bell), about: 'now.mountain', places: up?.places ?? big(garden) }];
+    return [...old, { text: up?.cave ? INSIDE : 'Solve the puzzle up on the mountain', done: false, id: 'mountain', story: true, reached: () => rang() || Boolean(game.bag.sky_bell), about: 'now.mountain', places: up?.places ?? big(garden) }];
   }
   return solved < puzzles.length ? [...old, { text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', about: 'now.puzzles', places: () => [] }] : old;
 }
@@ -289,17 +292,22 @@ export function whereNext(game: Game): { x: number; z: number } | null {
 /** Where Wim hovers, and how far from its middle. */
 export interface Stop { x: number; z: number; aside: number }
 /** Where Wim should be, or null for beside you, and what it says to whoever comes close. */
-export interface Next { stop: Stop | null; line: WimLineId | null }
-/** On the longer first trail this is what comes next, and elsewhere the closest place of a goal. Nothing any more once you are free. now: where it is already, so that it doesn't change between two that are as good. */
+export interface Next { stop: Stop | null; line: WimLineId | null; /** The goal of the story that it is about, after the first trail. */ id?: string }
+/** On the longer first trail this is what comes next, and elsewhere the closest place of a goal. Once you are free it is only where the story sends you, because Becca wants Wim to guide people there and nowhere else. now: where it is already, so that it doesn't change between two that are as good. */
 export function nextFor(game: Game, now: Stop | null): Next {
   const told = TOLD.get(game), far = (p: { x: number; z: number }) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
   if (!told) return { stop: null, line: null };
   const market = toMarket(game);
   if (market) return { stop: { x: market.x, z: market.z, aside: 0.7 }, line: market.gate ? 'beach.gate' : market.open ? null : 'market.door' };
-  if (isFree(game)) return { stop: null, line: null };
+  const stopAt = (at: { x: number; z: number } | null, place?: Place): Stop | null => (at ? { x: at.x, z: at.z, aside: 0.7 } : place ? { x: place.x, z: place.z, aside: place.wide > 2.5 ? place.wide / 2 + 0.5 : 0.7 } : null);
+  if (isFree(game)) {
+    const goal = goalsOf(game, told).find(goal => goal.story && !goal.done), stop = goal ? stopAt(goal.hover?.(now) ?? null, goal.places()[0]) : null, off = stop && wayOffBeach(game);
+    // From the beach there is only one way out.
+    return off ? { stop: stopAt(off), line: 'beach.gate', id: 'gate' } : { stop, line: null, ...(goal?.id && { id: goal.id }) };
+  }
   if (game.intro) {
-    const { hover, line = null, places } = onIntro(game, ownStep(game, told.guide ?? 'done')).at(-1)!, at = hover?.(now) ?? null, place = at ? null : places()[0];
-    return { stop: at ? { ...at, aside: 0.7 } : place ? { x: place.x, z: place.z, aside: place.wide > 2.5 ? place.wide / 2 + 0.5 : 0.7 } : null, line };
+    const { hover, line = null, places } = onIntro(game, ownStep(game, told.guide ?? 'done')).at(-1)!;
+    return { stop: stopAt(hover?.(now) ?? null, places()[0]), line };
   }
   const place = goalsOf(game, told).filter(goal => !goal.done).flatMap(goal => goal.places().map(at => ({ ...at, line: goal.line ?? null }))).sort((a, b) => far(a) - far(b))[0];
   return place ? { stop: { x: place.x, z: place.z, aside: place.wide / 2 + 0.5 }, line: place.line } : { stop: null, line: null };
@@ -318,7 +326,7 @@ function ownStep(game: Game, group: GuideStep): GuideStep {
 }
 /** Whether you are past the first trail without having beaten the Seamantis: you have beaten the Wartlock, or leveled up. Worlds from before the longer trail have people like that. */
 const isFarther = (game: Game, told: GoalsNews) => !told.guide && (told.won || standingOf(game).level > 1);
-/** Whether you have beaten the Seamantis or got further without her, in worlds with gear. From then on Wim is only company, and the goals show the way. */
+/** Whether you have beaten the Seamantis or got further without her, in worlds with gear. From then on Wim leads only where the story goes on, and the goals show the rest. */
 export function isFree(game: Game): boolean {
   const told = TOLD.get(game);
   if (!told || !game.gear) return false;
@@ -419,10 +427,10 @@ function marketGoal(game: Game): Goal[] {
 /** Once the Tollstorm is beaten: the end of the alpha, in the ruined market. */
 function towerGoal(game: Game): Goal[] {
   const tower = towerStageOf(game) === 'ready' ? towerOf(game) : null, door = moonDoor(game), to = door && door.state.open !== true ? door : tower;
-  return tower && to ? [{ text: `Light the old lantern tower in the market${game.bag.storm_pearl ? ' with your Storm Pearl' : ''}`, done: false, id: 'tower', reached: () => towerStageOf(game) === 'lit', about: 'now.tower', leads: 'tower.lead', places: () => [{ x: to.x, z: to.z, wide: 2.8, deep: 2, tall: 2.6, count: 8, front: 1.4 }] }] : [];
+  return tower && to ? [{ text: `Light the old lantern tower in the market${game.bag.storm_pearl ? ' with your Storm Pearl' : ''}`, done: false, id: 'tower', story: true, reached: () => towerStageOf(game) === 'lit', about: 'now.tower', leads: 'tower.lead', places: () => [{ x: to.x, z: to.z, wide: 2.8, deep: 2, tall: 2.6, count: 8, front: 1.4 }] }] : [];
 }
 /** With the light from the temple. */
-const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: 'Clear the mountain mist in the north', done: false, id: 'mist', about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
+const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: 'Clear the mountain mist in the north', done: false, id: 'mist', story: true, about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
 /** The weapon and the Wartlock are your own, and on land where they lie in the ground the puzzles too. */
 export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...marketGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
 function usualGoals(game: Game, told: GoalsNews): Goal[] {

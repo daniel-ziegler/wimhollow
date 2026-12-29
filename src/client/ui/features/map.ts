@@ -282,8 +282,8 @@ export const map: StartScreen = app => {
     for (const { place, wide, ...p } of [...shown].reverse()) sign(p, wide / 24 / small, 0, () => drawIcon(pen, place.icon, place.faded));
     // Also where nobody has been yet, because it is where you are sent.
     const wim = companionOf(game), next = whereNext(game);
-    // While Wim leads you, it is the sign for where to go.
-    if (next && !(wim.here && wim.leading)) {
+    // While Wim leads you, it is the sign for where to go. After the first trail there may be a closer goal beside the story.
+    if (next && !(wim.here && wim.leading && (!wim.free || wim.toMarket))) {
       const p = inside(spot(next), 9), along = calm.matches ? 0.4 : performance.now() % NEXT.rings / NEXT.rings;
       sign(p, big ? 1.15 : 1, 0, () => {
         pen.beginPath(); pen.arc(0, 0, 5 + along * 7, 0, 7); pen.globalAlpha = 1 - along; pen.strokeStyle = NEXT.blue; pen.lineWidth = 2.4; pen.stroke(); pen.globalAlpha = 1;
