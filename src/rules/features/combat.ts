@@ -134,9 +134,9 @@ export const WEAPONS = {
   ], special: { time: 700, contact: 260, damage: 8, stagger: 5, push: 0, pull: 0, reach: 9, charges: true } },
   /** See cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
   cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, moves: [
-    { time: 450, contact: 165, damage: 7, stagger: 5, push: 0, pull: 0, charges: true },
-    { time: 970, contact: 485, damage: 13, stagger: 12, push: 0, pull: 0, reach: 8.5, charges: true },
-  ], special: { time: 640, contact: 250, damage: 14, stagger: 14, push: 9, pull: 0, reach: 3.2, charges: true } },
+    { time: 450, contact: 165, damage: 4.5, stagger: 5, push: 0, pull: 0, charges: true },
+    { time: 970, contact: 485, damage: 8.5, stagger: 12, push: 0, pull: 0, reach: 8.5, charges: true },
+  ], special: { time: 640, contact: 250, damage: 9, stagger: 14, push: 9, pull: 0, reach: 3.2, charges: true } },
   /** It takes both hands. Two quick stabs, a longer one, and a bigger one. You walk almost as fast as ever. The special is up to three stabs in a dash, and spear.ts says how many. */
   edelweiss_spear: { reach: 2.95, arc: 1.7, most: 8, hearts: 0, from: 6.8, line: 0.5, tip: { from: 0.6, harder: 1.5 }, walks: 0.88, moves: [
     { time: 340, contact: 130, damage: 8, stagger: 6, push: 0.8, pull: 0.35 },
