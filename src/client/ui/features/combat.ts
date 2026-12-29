@@ -11,6 +11,7 @@ import { REVIVE } from '../../../rules/features/revive';
 import './combat.css';
 import { TRY } from '../../address';
 import { ahead } from '../../view/ahead';
+import { soundFiles } from '../../sound-files';
 import { FightSounds } from './combat-sounds';
 import { menu } from '../menu';
 import { DamageNumbers } from './damage';
@@ -84,6 +85,7 @@ export const combat: StartScreen = app => {
   hud.prepend(low.element, hurt); hud.append(hearts.element, punch); if (DEV) side().append(...pullSliders(fight));
 
   ahead(() => sounds.prepare());
+  soundFiles.begin();
   // The browser prepares the round shade over a slot that waits, and a wide soft glow, only when it first paints one, which can stop the picture for up to 0.3 seconds.
   // So it paints them now, in colors far too faint to see. A faint `opacity` would not do, because then it paints nothing.
   ahead(() => {
@@ -150,7 +152,7 @@ export const combat: StartScreen = app => {
         if (h.t === 'bit' && h.who === app.game.you) hurt.animate([{ opacity: 1 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }], 600);
       }
       if (chimes && revivedFor(fight, app.game.you, now) > REVIVE.rise) { chimes = false; sounds.play({ t: 'woke', who: app.game.you }, app.game); }
-      sounds.rain(SKY.uRain.value);
+      sounds.rain(SKY.uRain.value); soundFiles.around(app.game, now);
       damage.frame(now); stacks.frame(now);
       trying?.frame();
       const health = healthShown(fight, app.game.you, now);

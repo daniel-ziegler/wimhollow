@@ -9,6 +9,7 @@ import { PLAYTEST_PATH } from '../rules/playtest';
 import { MOST_REPORT, REPORT_DONE_PATH, REPORTS_PATH } from '../rules/reports';
 import { MOST_PLAY, PLAYS_FORGET_PATH, PLAYS_PATH } from '../rules/plays';
 import { WIM_PATH } from '../rules/wim-lines';
+import { MOST_SOUND, SOUNDS_PATH } from '../rules/sound-files';
 import { SPEEDS_PATH } from '../rules/speeds';
 import { randomBytes } from './friends-save';
 import { HEALTH_PATH } from './health';
@@ -46,8 +47,8 @@ const answer = (status: number, body: object, headers: Record<string, string> = 
 /** Limits guesses by network, because one home can use billions of IPv6 addresses. */
 const network = (ip: string) => ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;
 
-/** All that the alpha's server does beside friends' worlds: take reports and how people play, and show both to whoever has the family code. */
-const IN_ALPHA = ['/api/status', '/api/enter', REPORTS_PATH, REPORT_DONE_PATH, PLAYS_PATH, PLAYS_FORGET_PATH];
+/** All that the alpha's server does beside friends' worlds: take reports and how people play, show both to whoever has the family code, and give out the sounds that the team put there. */
+const IN_ALPHA = ['/api/status', '/api/enter', REPORTS_PATH, REPORT_DONE_PATH, PLAYS_PATH, PLAYS_FORGET_PATH, SOUNDS_PATH];
 
 export default {
   async fetch(request, env): Promise<Response> {
@@ -94,6 +95,17 @@ export default {
     }
 
     if (!ALPHA && url.pathname.startsWith(`${PLAYTEST_PATH}/`)) return playtest(request, env, url, await inside());
+
+    // Sound files that can't be in the repository. Everyone who plays hears them, also alone and without the code. The family code and Claude's key put them there.
+    if (url.pathname === SOUNDS_PATH) {
+      // The terms of these files allow them in the game and not by themselves, so only the game's own pages get them. A browser says where it asks from, and only very old ones don't.
+      if (request.method === 'GET') return (request.headers.get('Sec-Fetch-Site') ?? 'same-origin') === 'same-origin' ? env.NOTES.getByName('sounds').fetch(request) : answer(404, { state: 'not-found' });
+      const claude = await readsNotes(request.headers.get('Authorization'));
+      if (request.method !== 'POST' || (!claude && request.headers.get('Origin') !== url.origin)) return answer(403, { state: 'wrong-site' });
+      if (!claude && !(await inside())) return answer(401, { state: 'outside' });
+      if (Number(request.headers.get('Content-Length') ?? Infinity) > MOST_SOUND) return answer(413, { state: 'too-long' });
+      return env.NOTES.getByName('sounds').fetch(request);
+    }
 
     // Everyone's frame rates. Reading them works by opening the address too, and for Claude with a key.
     if (url.pathname === SPEEDS_PATH && request.method === 'GET') return (await inside()) || (await readsSpeeds(request.headers.get('Authorization'))) ? env.SPEEDS.getByName('all').fetch(request) : answer(401, { state: 'outside' });

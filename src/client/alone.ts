@@ -181,6 +181,15 @@ export class Alone {
       this.adventure.add('gem_plant', x + 2.2, z - 1.8, { stage: 3 }); this.adventure.add('gem_plant', x + 3.6, z - 0.6, { stage: 1 });
       this.adventure.add('workbench', x - 1.5, z - 3);
     }
+    if (this.adventure && TRY.includes('show=sounds')) {
+      // One of everything that has a recorded sound (sound-files.ts). The first puzzle is close.
+      const { x, z } = this.you;
+      this.adventure.learnAll('storage_chest'); this.adventure.give(this.you, { thorn_sword: 1, stone: 12, branch: 36 });
+      this.adventure.add('workbench', x - 1.5, z - 3); this.adventure.add('door', Math.round(x) + 3, Math.floor(z) + 0.5, { turn: 1 });
+      for (const [a, b] of [[-2.2, 0.6], [-2.8, 1.6], [-1.6, 1.9]] as const) this.adventure.add('pickup', x + a, z + b, { item: 'branch' });
+      for (const a of [0.4, 2]) this.adventure.add('gem_plant', x + a, z + 2.4, { stage: 3 });
+      bringHog(this.adventure, this.you);
+    }
     if (this.adventure && TRY.includes('show=board')) tryBoard(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=items')) tryItems(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=farm')) tryFarm(this.adventure, this.you);
