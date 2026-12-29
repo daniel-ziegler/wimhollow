@@ -166,7 +166,7 @@ export function chainEffects({ does, spell }: NonNullable<PieceInfo['chain']>, p
 export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[] {
   const info = pieceOf(item);
   if (!info) return [];
-  const { arrows, change, turns, braids, rooms, passes, joins, copies, conducts, sewn, chain, health, grows, counts, guards, cools, bends, binds, over } = info, all: Effect[] = [], at: At = arrows.length > 1 ? 'either' : 'front';
+  const { arrows, change, turns, braids, rooms, passes, joins, copies, conducts, sewn, chain, health, grows, counts, guards, cools, bends, binds, over, needs, shades } = info, all: Effect[] = [], at: At = arrows.length > 1 ? 'either' : 'front';
   const probe = (more: Partial<Around> = {}) => probed(change!, more);
   if (turns) all.push({ at, what: 'any', does: { k: 'turns', into: turns } }, ...stateEffects(turns, mine));
   if (braids) all.push({ at, what: 'any', does: { k: 'elements', many: 2 } });
@@ -187,6 +187,7 @@ export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[]
     if (SPIRIT.on && [always, probe({ charms: 1 }), probe({ empty: 1 }), probe({ seen: 1 }), probe({ tags: { ...ALL_TAGS, fire: 1 } })].some(kindles)) all.push(...all.filter(e => e.does.k === 'stat' && e.does.stat === 'both').map((e): Effect => ({ ...e, items: ELEMENT_IDS.filter(id => STRENGTHENED[id]).map(id => `${id}_patch` as const), does: stat('burn', (e.does as { by: number }).by) })));
     if (over) all.push(...changeEffects(probe({ over: true }), { when: 'over' }, only));
   }
+  if (shades) all.push({ at: 'back', what: 'any', does: stat('efficacy', -shades), bad: true });
   if (item === 'acorn_rattle') all.splice(1, all.length, ...changeEffects({ grudge: -(probe().grudge ?? 0) }, { when: 'over' }));
   if (sewn) {
     if ('pull' in sewn) all.push(...changeEffects(sewn.pull, { at: 'front' }), PAYS, ...(sewn.free ? changeEffects(sewn.free, { when: 'no_red' }) : [{ when: 'no_red', does: { k: 'nothing' }, bad: true } satisfies Effect]));
@@ -199,6 +200,7 @@ export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[]
     if ('area' in sewn) {
       const to = sewn.to === 'all' ? 'any' : sewn.to;
       all.push(...changeEffects(sewn.change, { place: placeIn(sewn.area), of: to }, null), ...(sewn.smothers ? [{ place: 'touching', of: 'patch', does: { k: 'stops' } } satisfies Effect] : []));
+      if (needs) all.push({ does: { k: 'only', with: needs }, bad: true });
     }
     if ('spread' in sewn) all.push({ does: stat('health', sewn.spread, true) }, { does: stat('health', -sewn.near, true), per: 'heart', where: { squares: 2 }, bad: true }, { does: { k: 'least', much: sewn.least } });
   } else if (health) all.push({ does: stat('health', health, true) });
