@@ -1,5 +1,6 @@
 // The canoe: it goes on the river, and whoever gets in is taken down to the beach in the west. How a ride goes is in rules/ride.ts.
 import type { Adventure } from '../adventure';
+import { CAVES, gotNote } from '../cave';
 import type { Land } from '../land';
 import type { WorldMap } from '../map';
 import { round } from '../numbers';
@@ -28,6 +29,31 @@ export function canoeSpot({ map, things }: Land, x: number, z: number): (Spot & 
   return null;
 }
 const QUARTER = Math.PI / 2;
+
+/** Set once somebody rode down the river. */
+const rodeNote = (adventure: Adventure, player: Player) => `canoe:rode:${adventure.key(player)}`;
+/** Whether they got the canoe that an old cave keeps, and have never ridden one. */
+export const isForRiver = (adventure: Adventure, player: Player) => CAVES.some(c => c.gives?.canoe && adventure.recall(gotNote(adventure, player, c.board)) === true) && !adventure.recall(rodeNote(adventure, player));
+/** How far above the end of the river people are sent with their canoe, in tiles: a ride of about fifteen seconds. */
+const SENT = 200;
+const sent = new WeakMap<WorldMap, Spot | null>();
+/** Where people are sent with it: dry ground beside the river where a canoe goes, on the side towards this spot. */
+export function towardsRiver(land: Land, from: Spot): Spot | null {
+  const { map } = land, known = sent.get(map), river = map.wild?.river, lane = river && laneOf(river);
+  if (known !== undefined || !lane) return known ?? null;
+  let best: Spot | null = null;
+  for (let at = lane.end - SENT; at < lane.end - END && !best; at += 0.5) {
+    const { x, z, way } = laneAt(lane, at);
+    if (map.wild!.decks?.some(d => Math.hypot(d.x - x, d.z - z) < 10)) continue;
+    const side = Math.cos(way) * (from.x - x) - Math.sin(way) * (from.z - z) > 0 ? 1 : -1;
+    for (let off = 2.4; off < 4.8 && !best; off += 0.2) {
+      const spot = { x: round(x + Math.cos(way) * off * side), z: round(z - Math.sin(way) * off * side) };
+      if (map.wild!.shore(spot.x, spot.z) > 0.25 && land.isFree(spot.x, spot.z)) best = spot;
+    }
+  }
+  sent.set(map, best);
+  return best;
+}
 
 /** One ride: who, in which canoe, how it goes, and how many milliseconds ago it began. */
 export type RideNews = [who: number, canoe: number, from: number, off: number, x: number, z: number, ago: number];
@@ -86,6 +112,7 @@ export const canoe: Feature = {
       const { at, off } = onLane(lane, thing.x, thing.z);
       ridesIn(adventure).set(player, { canoe: thing, from: round(at), off: round(off), x: round(player.x), z: round(player.z), began: adventure.now });
       adventure.change(thing, { ridden: true });
+      if (!adventure.recall(rodeNote(adventure, player))) adventure.remember(rodeNote(adventure, player), true);
       tell(adventure);
     },
   },

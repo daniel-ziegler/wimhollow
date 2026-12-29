@@ -1,5 +1,6 @@
 // Pictures of the items for bags and menus. A file in items/ is found by its name: `<item id>.webp`, and `<item id>-line.webp`
 // for the white outline that an unmade recipe shows.
+import { isWire } from './wire';
 import { ITEMS, type ItemId } from '../../rules/items';
 import { isShining } from '../../rules/dishes';
 import { isPatch, layers } from './kinds';
@@ -26,7 +27,7 @@ export function picture(item: ItemId, outline = false, plain = false): string {
   // Until someone draws its outline, a pale picture says that nobody can make it yet.
   const pale = outline && src && !file(`${item}-line`) ? ' pale' : '';
   // Still one <img>, so that every list can size it as before: the picture and what is behind it are its background.
-  const back = src && kinds && !plain ? layers(item, src, outline) : null;
+  const back = src && (isWire(item) || kinds && !plain) ? layers(item, src, outline) : null;
   if (back) return `<img class="${isPatch(item) ? 'patch' : 'marked'}${pale}" src="${NOTHING}" style="background:${back}" alt="" draggable="false">`;
   return src ? `<img ${pale && 'class="pale" '}src="${src}" alt="" draggable="false">` : `<span class="no-picture">${ITEMS[item].name}</span>`;
 }

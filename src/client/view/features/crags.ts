@@ -3,10 +3,12 @@
 import { TRY } from '../../address';
 import * as THREE from 'three';
 import type { CragNews } from '../../../rules/features/crag-stones';
+import { PEAK_WIDE } from '../../../rules/features/crags';
 import { BLAST, blastWay, longOf, type Way } from '../../../rules/features/horn-blast';
 import { huntNow } from '../../../rules/features/kinds/woolgather';
 import { kindOf, paceOf } from '../../../rules/features/kinds';
 import { isUnder } from '../../../rules/features/kinds/moletain';
+import { moreOf } from '../../../rules/features/kinds/more';
 import { hornNow } from '../../../rules/features/kinds/blarebell';
 import { hornOf } from '../../../rules/features/kinds/oompaw';
 import { fightOf, type Happening, type SeenImp } from '../../fight';
@@ -26,6 +28,7 @@ import { biteOf, coatShape } from './fleecer-figure';
 import { ROCK } from './moletain-figure';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import type { FeatureView, Scene } from './scene';
+import { LAND } from './land-marks';
 import { stretch, stripMesh, type StripMesh } from './strip';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
@@ -68,7 +71,7 @@ const starShape = () => { const s = new THREE.Shape(Array.from({ length: 10 }, (
 interface Stone { /** Whether it comes out of a crack. Others break the ground by themselves. */ cracked: boolean; seats: Seats; x: number; z: number; rises: number; ends: number; hit: number; told: boolean; seed: number }
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; at: number; life: number; size: number }
 /** The most rings of a blast at once. */
-const RINGS = 72;
+const RINGS = 120;
 /** Something flat on the ground that comes, fills up and goes. */
 
 function live(game: Game): Scene {
@@ -171,36 +174,42 @@ function live(game: Game): Scene {
     stretch(m, far, 0, winds ? clamp(imp.t / warns) : 1, winds ? clamp(imp.t / 90) : 1 - clamp((imp.t - 60) / 140), { look: REMADE.on ? 'knit' : 'claw', arc: bite.arc, side: n % 2 ? -1 : 1, age: imp.t / 1000 });
   }
 
-  // The way of a blast: five fine lines, as music is written on, which fill up. They turn with the Oompaw, and off a wall. The part behind the wall is paler.
-  interface Stave { group: THREE.Group; legs: { group: THREE.Group; fill: THREE.Mesh }[]; way: Way | null }
+  // The way of a blast: plain red like every warning, or with LAND.on five fine lines, as music is written on. It fills up. They turn with the Oompaw, and off each wall, and get wider there.
+  interface Stave { group: THREE.Group; legs: { group: THREE.Group; fill: THREE.Mesh; plain: StripMesh }[]; way: Way | null; /** Where it goes while the horn still turns, as the server says, because it is to come off a stone. */ still: Way | null; shown: Way | null }
   const staves = new Map<number, Stave>();
   function stave(id: number) {
     const holder = new THREE.Group(), { wide } = BLAST, plane = (w: number) => new THREE.PlaneGeometry(w, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
-    const legs = [1, 0.5].map(strong => {
+    const legs = [1, 0.8, 0.8, 0.8, 0.8].map(strong => {
       const leg = new THREE.Group(); holder.add(leg);
       lay(leg, plane(wide * 2 + 0.2), corals[2], 0.26 * strong, -6);
       const fill = lay(leg, plane(wide * 2 + 0.2), corals[2], 0.38 * strong, -5);
       for (let i = 0; i < 5; i++) lay(leg, plane(0.045).translate((i / 2 - 1) * wide, 0, 0), CREAM, 0.95 * strong, -3);
-      return { group: leg, fill };
+      const plain = stripMesh(); plain.renderOrder = -5; holder.add(plain);
+      return { group: leg, fill, plain };
     });
     group.add(holder);
-    const made: Stave = { group: holder, legs, way: null }; staves.set(id, made);
+    const made: Stave = { group: holder, legs, way: null, still: null, shown: null }; staves.set(id, made);
     return made;
   }
+  /** What a blast comes off: the stones that are up, and a Moletain out of the ground. */
+  const mirrors = (now: number) => [...[...stones.values()].filter(o => now >= o.rises), ...[...fight.imps.values()].filter(o => o.kind === 'moletain' && !isUnder(o.state) && o.state !== 'dead').map(({ x, z }) => ({ x, z, radius: PEAK_WIDE }))];
   function showStave(imp: SeenImp, now: number) {
     const s = staves.get(imp.id) ?? stave(imp.id), { warns, lock } = hornNow().blast, wind = imp.state === 'wind';
     if (wind && imp.t < warns - lock - 150) s.way = null;
     // Until the server says which way it is, it goes where the horn points now.
-    const way = s.way ?? blastWay(game.land, [...stones.values()].filter(o => now >= o.rises), hornOf(imp), imp.facing, hornNow().further), long = longOf(way);
+    // It arrives twenty times a second, so it glides there.
+    if (s.still && s.shown?.length === s.still.length) s.shown = s.shown.map((p, i) => ({ x: mix(p.x, s.still![i]!.x, 0.35), z: mix(p.z, s.still![i]!.z, 0.35) })); else s.shown = s.still;
+    const way = s.way ?? s.shown ?? blastWay(game.land, mirrors(now), hornOf(imp), imp.facing, hornNow().further, (hornNow().bounces ?? 1) + moreOf('bounces', imp.rank), hornNow().longer), long = longOf(way), grows = 1 + (hornNow().grows ?? 0);
     let done = 0;
-    s.legs.forEach(({ group: leg, fill }, i) => {
+    s.legs.forEach(({ group: leg, fill, plain }, i) => {
       const a = way[i], b = way[i + 1], far = a && b ? Math.hypot(b.x - a.x, b.z - a.z) : 0;
-      leg.visible = far > 0.05;
-      if (!a || !b || !leg.visible) return;
+      leg.visible = LAND.on && far > 0.05; plain.visible = !LAND.on && far > 0.05;
+      if (!a || !b || far <= 0.05) return;
       const y = aboveYou(a.x, a.z), up = aboveYou(b.x, b.z) - y;
-      leg.position.set(a.x, 0.05 + y, a.z); leg.rotation.set(-Math.atan2(up, far), Math.atan2(b.x - a.x, b.z - a.z), 0, 'YXZ'); leg.scale.set(kindOf(imp).power?.reach ?? 1, 1, Math.hypot(far, up));
+      leg.position.set(a.x, 0.05 + y, a.z); leg.rotation.set(-Math.atan2(up, far), Math.atan2(b.x - a.x, b.z - a.z), 0, 'YXZ'); leg.scale.set((kindOf(imp).power?.reach ?? 1) * grows ** i, 1, Math.hypot(far, up));
       const q = clamp(((wind ? clamp(imp.t / warns) : 1) * long - done) / far); fill.visible = q > 0; fill.scale.z = Math.max(0.01, q); done += far;
-      fade(leg, wind ? clamp(imp.t / 200) : 1 - clamp(imp.t / 200));
+      const shows = wind ? clamp(imp.t / 200) : 1 - clamp(imp.t / 200); fade(leg, shows);
+      plain.position.copy(leg.position); plain.rotation.copy(leg.rotation); stretch(plain, Math.hypot(far, up), BLAST.wide * leg.scale.x, q, shows, { look: 'slash', box: true });
     });
   }
 
@@ -228,24 +237,24 @@ function live(game: Game): Scene {
   const lift = (at: { x: number; z: number }) => { if (effects) effects.group.position.y = aboveYou(at.x, at.z); };
   function blastOff(way: Way, now: number) {
     if (!effects) return;
-    const start = way[0]!, { speed } = BLAST, base = aboveYou(start.x, start.z), high = (x: number, z: number) => aboveYou(x, z) - base;
+    const start = way[0]!, { speed } = BLAST, grows = hornNow().grows ?? 0, base = aboveYou(start.x, start.z), high = (x: number, z: number) => aboveYou(x, z) - base;
     lift(start); let wait = 0;
     way.slice(1).forEach((b, i) => {
-      const a = way[i]!, far = Math.hypot(b.x - a.x, b.z - a.z), dir = Math.atan2(b.x - a.x, b.z - a.z), run = far / speed * 1000, big = i ? 0.55 : 1, begins = now + wait, last = i === way.length - 2;
+      const a = way[i]!, far = Math.hypot(b.x - a.x, b.z - a.z), dir = Math.atan2(b.x - a.x, b.z - a.z), run = far / speed * 1000, big = grows ? 0.8 * (1 + 3.5 * grows) ** i : i ? 0.55 : 1, begins = now + wait, last = i === way.length - 2;
       const end = (y: number) => () => { const q = clamp((performance.now() - begins) / run), x = mix(a.x, b.x, q), z = mix(a.z, b.z, q); return { x, y: y + high(x, z), z }; }, from = (y: number) => () => ({ x: a.x, y: y + high(a.x, a.z), z: a.z });
       later.push({ at: begins, run() {
         busy = Math.max(busy, now + wait + 1600);
         effects.arcTo('lightning', from(0.55), end(0.5), run + 270, 4.2 * big, 0.01, { punch: 1.6, wild: 0.75 }); effects.arcTo('lightning', from(0.45), end(0.45), run + 210, 2 * big, 0.02, { wild: 1.9 }); effects.arcTo('lightning', from(0.65), end(0.6), run + 150, 1.2 * big, 0.04, { wild: 2.6 });
-        effects.flash(a.x, 0.6, a.z, i ? 1.4 : 3, 0.35);
+        effects.flash(a.x, 0.6, a.z, i ? (grows ? 2.6 * big : 1.4) : 3, 0.35);
         // What it blows along with it.
-        air.burst({ element: 'wind', x: a.x, z: a.z, far: far * 0.8, at: begins, ends: begins + run * 1.6, dir, half: 0.14, air: 0, things: i ? 3 : 5 });
-        if (i) { effects.open('lightning', from(0.5), dir, 0.9, 1, []); sound('bounce', a); }
+        air.burst({ element: 'wind', x: a.x, z: a.z, far: far * 0.8, at: begins, ends: begins + run * 1.6, dir, half: 0.14, air: 0, things: i && !grows ? 3 : 5 });
+        if (i) { effects.open('lightning', from(0.5), dir, grows ? 1.3 * big : 0.9, 1, []); sound('bounce', a); }
       } });
       // Waves of sound fly out one behind the other, and more of them stay where it broke through the air, and open.
-      // After the bounce it has lost much of its strength: fewer, smaller and thinner ones.
-      const thick = i ? 0.6 : 1, apart = i ? 1.6 : 1.15;
-      for (let k = 0; k < (i ? 2 : 4); k++) rings.push({ x: a.x, y: 0.55, z: a.z, dir, at: begins + k * 26, size: (0.92 - 0.13 * k) * big, life: run, speed, thick });
-      for (let d = i ? 0.45 : 0.05, k = 0; d < far; d += apart, k++) rings.push({ x: a.x + Math.sin(dir) * d, y: 0.55, z: a.z + Math.cos(dir) * d, dir, at: begins + d / speed * 1000, size: big * (i || k ? 0.88 + 0.14 * (k % 2) : 1.45), life: i ? 280 : 380, thick });
+      // Today's has lost much of its strength after the bounce: fewer, smaller and thinner ones. The new one has more of it each time, and shows that more than it is.
+      const weak = i > 0 && !grows, thick = weak ? 0.6 : grows ? big : 1, apart = weak ? 1.6 : 1.15;
+      for (let k = 0; k < (weak ? 2 : 4); k++) rings.push({ x: a.x, y: 0.55, z: a.z, dir, at: begins + k * 26, size: (0.92 - 0.13 * k) * big, life: run, speed, thick });
+      for (let d = i ? 0.45 : 0.05, k = 0; d < far; d += apart, k++) rings.push({ x: a.x + Math.sin(dir) * d, y: 0.55, z: a.z + Math.cos(dir) * d, dir, at: begins + d / speed * 1000, size: big * (weak || k ? 0.88 + 0.14 * (k % 2) : 1.45), life: weak ? 280 : 380, thick });
       wait += run;
       if (last) later.push({ at: now + wait, run() { const at = { x: b.x, y: 0.4 + high(b.x, b.z), z: b.z }; effects.open('lightning', () => at, dir, 0.8 * big, 0.9 * big, []); } });
     });
@@ -282,7 +291,7 @@ function live(game: Game): Scene {
         case 'crack': crack(m, now); break;
         case 'aim': case 'blast': {
           const way: Way = Array.from({ length: m.way.length / 2 }, (_, i) => ({ x: m.way[i * 2]!, z: m.way[i * 2 + 1]! }));
-          if (m.t === 'aim') { const imp = fight.imps.get(m.by); if (imp?.kind === 'oompaw') (staves.get(m.by) ?? stave(m.by)).way = way; } else { blastOff(way, now); sound('blast', way[0]!); }
+          if (m.t === 'aim') { const imp = fight.imps.get(m.by); if (imp?.kind === 'oompaw') { const s = staves.get(m.by) ?? stave(m.by); if (m.still) s.still = way.length ? way : null; else s.way = way; } } else { blastOff(way, now); sound('blast', way[0]!); }
           break;
         }
         case 'coat': if (m.at) { const owner = fight.imps.get(m.by); coats.set(m.by, { x: m.at[0], z: m.at[1], from: owner ? { x: owner.x, z: owner.z } : { x: m.at[0], z: m.at[1] }, at: now }); } else coats.delete(m.by); break;
@@ -328,7 +337,7 @@ function live(game: Game): Scene {
         if (dizzy) for (let i = 0; i < 4; i++) { const a = now * 0.004 + i / 4 * TAU; around.push(matrix(imp.x + Math.sin(a) * 0.55, high + Math.sin(a * 2) * 0.07, imp.z + Math.cos(a) * 0.55, [0, 0.733, now * 0.003 + i], 1.15)); }
       }
       for (const [id, m] of jaws) if (!loud.has(id)) { m.geometry.dispose(); m.material.dispose(); group.remove(m); jaws.delete(id); }
-      for (const [id, s] of staves) if (!loud.has(id)) { for (const leg of s.legs) clear(leg.group); group.remove(s.group); staves.delete(id); charging.delete(id); }
+      for (const [id, s] of staves) if (!loud.has(id)) { for (const leg of s.legs) { clear(leg.group); leg.plain.geometry.dispose(); leg.plain.material.dispose(); } group.remove(s.group); staves.delete(id); charging.delete(id); }
       if (effects) {
         for (const o of later.filter(o => o.at <= now)) { later.splice(later.indexOf(o), 1); o.run(); }
         effects.group.visible = now < busy || effects.busy > 0;

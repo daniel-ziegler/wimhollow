@@ -1,4 +1,5 @@
 // Items lying in the world that come back after a while: gem seeds, branches, stones, glowcaps.
+import { CAVE_ROOM } from '../cave';
 import type { Adventure } from '../adventure';
 import { GROWS_BACK_MS } from '../config';
 import { glowcapSpots } from '../hollow';
@@ -83,7 +84,7 @@ export function hidden({ map, felled }: Pick<Land, 'map' | 'felled'>, x: number,
 
 const SEEDS = 10, SEED_GAP = 1.6;
 /** A garden, with some room around it. */
-const aroundGarden = (g: Garden) => ({ x: g.x, z: g.z, radius: reachOf(g) + 0.7 });
+const aroundGarden = (g: Garden) => ({ x: g.x, z: g.z, radius: Math.max(reachOf(g) + 0.7, g.cave ? CAVE_ROOM : 0) });
 export const gardensOn = (land: Land) => gardensLaid(land).map(aroundGarden);
 /** Also out of the brambles, and off the path between them. */
 export const keepOut = ({ land }: Pick<Adventure, 'land'>) => [...gardensOn(land), ...bramblesOn(land).map(b => ({ x: b.x, z: b.z, radius: 0.6 })), ...['first', 'pen'].flatMap(gate => trailFrom(land.map, gate)).map(({ x, z }) => ({ x, z, radius: 1.5 }))];
@@ -151,18 +152,22 @@ export const gathering: Feature = {
     const kept = places ? adventure.thingsOf('pickup') : [];
     for (const [item, spots] of Object.entries(lying)) {
       const key = `gathering:${item}`;
-      if (adventure.recall(key) && item !== 'rose_truffle') continue;
+      const had = adventure.recall(key);
+      if (had && item !== 'rose_truffle') continue;
       // Some truffles came later, and one used to lie out of sight. So a world that has its first ones gets those that are missing.
-      const there = adventure.recall(key) ? adventure.thingsOf('pickup').filter(t => t.state.item === item) : [];
+      const there = had ? adventure.thingsOf('pickup').filter(t => t.state.item === item) : [];
+      // Finding their places takes longer than all else when a world wakes. So the note says how many belong here, and a world that has them all doesn't look.
+      if (typeof had === 'number' && there.length >= had && !there.some(t => behindVine(adventure.land, t, hides))) continue;
       for (const t of [...there]) if (behindVine(adventure.land, t, hides)) { adventure.remove(t); there.splice(there.indexOf(t), 1); }
       // Behind the hedge at the start, a saved world only gets as many as it lacks.
       const beside = (at: { x: number; z: number }) => !isOut(adventure.land, at), lies = kept.filter(t => t.state.item === item && beside(t));
       const all = adventure.gear ? spots(adventure).filter(s => !adventure.thingsOf('cairns').some(c => Math.hypot(c.x - s.x, c.z - s.z) < CAIRNS_REACH)) : spots(adventure);
       let inside = all.filter(beside).length - lies.length;
       const found = all.filter(s => there.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 4) && (!lies.length || !beside(s) || (lies.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 2) && inside-- > 0))).slice(0, Math.max(0, all.length - there.length));
+      if (item === 'rose_truffle' && found.length + there.length > 0) adventure.remember(key, all.length);
       if (!found.length) continue;
       for (const { x, z } of found) { if (LOW.includes(item)) adventure.clearGround(x, z); adventure.add('pickup', x, z, { item }); }
-      adventure.remember(key, true);
+      if (item !== 'rose_truffle') adventure.remember(key, true);
     }
   },
   step(adventure) {

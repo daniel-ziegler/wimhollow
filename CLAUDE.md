@@ -35,6 +35,7 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `pictures.md` | Nothing: read it before you take a picture of the game or play through something |
 | `test-links.md` | Nothing: read it before you give someone a thing to try. The link must open in the game itself, never at the intro or "Choose your look", unless those are what is tried. All combat work goes on the one page `/?test=feel`, by a line in `client/fresh.ts`, and all gathering and crafting on `/?test=craft`, by one in `client/fresh-craft.ts` |
 | `solo.md` | Worlds that one browser keeps (`/?solo`), or the shape of anything that is saved |
+| `friends.md` | Worlds that people open for their friends with an invite code (`/?alpha`, "Play with friends"): who gets in, as whom, and what the host may do |
 | `stages.md` | Nothing: read it when you add a mission, a boss or an area, which then gets its stage in the menu of `/?stages`. Also to begin at any part of the game |
 | `music.md` | The music, or how loud it is |
 | `live-game.md` | Anything on `main` |
@@ -146,6 +147,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | --- | --- | --- | --- |
 | The first puzzle | `puzzle.ts` | `puzzle.ts` | `puzzle.ts` |
 | The cairns, a second puzzle | `cairns.ts`, `cairn-stones.ts` | `cairns.ts` | `cairns.ts` |
+| How every puzzle comes out of the ground at its sign, and the small cave that comes up in the place of each and teaches, only on land with `divided` (`/?test=rising`, `/?stage=cave&puzzle=cairns1` for any of them). The one near the Wartlock is there once it is beaten, and gives the canoe (`/?stage=old-puzzle`) | `cave.ts`, `cave-doors.ts`, its places and times in `../cave.ts`, `puzzle.ts` | `cave.ts`, `cave-shapes.ts`, `ancient.ts`, `rising.ts`, the ground under people's feet in `client/view/discs.ts` | `cave.ts`, `tablet.ts`, `client/old-puzzles.ts` |
 | Trees that would hide a puzzle go when a world starts | `views.ts` | | |
 | The crow that gives hints for rare finds | `crow.ts` | `crow.ts`, `crow-figure.ts` | `crow.ts` |
 | Chests, the key | `chest.ts` | `chest.ts` | |
@@ -279,4 +281,5 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - The repository is public. No secrets, real names or addresses in it.
 - Test on a phone-sized screen too. Lights and shadows cost the most on phones.
 - **Speed on a real device:** ask the person to press "Speed test" (`/?alone&dev`, or `/?alone&dev&speed-test` starts it by itself) and paste the result. It visits the same places on every device, and tries the slowest again with one thing left out at a time (`client/ui/speed-test.ts`). Add a place there when you make a heavy one. A cloud session has no graphics chip, so its own numbers say nothing.
+- **Smooth windows:** draw only what changed, with `drawnIn` from `client/ui/drawn.ts`, when something is drawn again while people drag or point. Read sizes (`getBoundingClientRect`, `offsetHeight`) before you change the page and not after. `npm run smooth` counts what dragging a patch costs, and GitHub runs it after each merge.
 - **Speed for everyone who plays:** their browsers measure it and tell the server, with the slowest pictures and where they happened. `docs/speeds.md` says how to read it.

@@ -168,7 +168,7 @@ export class CubFigure {
     this.claws.material.opacity = 0.95 * (1 - q ** 3); this.claws.rotation.set(0, mix(-0.8, 0.4, out3(q)), 0.22); this.claws.scale.setScalar(1.25 + 0.4 * out3(q));
   }
 
-  /** Where its tier and traits show. */
+  /** Where its step on the ladder shows. */
   get spots(): Spots[] {
     const { flash, body, head } = this;
     return [{ flash, head: { on: head, at: [0, 0.2, 0.05], wide: 0.17, tip: 0.15 }, brow: { on: head, at: [EYE.x, 0.055, 0.235], turn: 0.4 }, neck: { on: body, at: [0, 0.02, 0.1], wide: 0.27, tip: 1.2 }, back: { on: body, at: [0, 0.14, -0.2], wide: 0.16 },
@@ -246,7 +246,7 @@ export class CubFigure {
 }
 /** Where its slash hits. */
 export function pawStrip(imp: SeenImp): Strip | null {
-  const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, strip = { ...pawOf(size * reach), look: 'paw' as const }, { state, t } = imp;
+  const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, { far, arc } = pawOf(size * reach), strip = { long: far, wide: 0, arc, look: 'paw' as const }, { state, t } = imp;
   if (state === 'peek') return { ...strip, fill: clamp(t / CHASE.wind), show: clamp(t / 80), aims: true };
   return state === 'slash' ? { ...strip, fill: 1, show: 1 - clamp(t / 200), aims: false } : null;
 }

@@ -67,7 +67,7 @@ export class Room {
 
   constructor(map: WorldMap, private readonly save: Kept<Save>, private readonly now: () => number, private readonly wild?: Kept<WildSave>,
     /** startOver: makes the whole world new, and calls end() here. bringBack: the same with the world from before the last reset. failed: hears of errors in one feature, which then stop nothing else. */
-    private readonly extra?: { save: Kept<AdventureSave>; testing: boolean; gear?: boolean; intro?: boolean; random: () => number; attempts?: AttemptSave; think?: Think; failed?: (what: string, error: unknown) => void; startOver?: () => void; /** Says why, if it can't. */ bringBack?: () => string | null; /** Only one person ever comes in, from the same page. They may rest as long as they like. */ solo?: boolean; /** The time of day, where it isn't everyone's. */ moment?: () => number }) {
+    private readonly extra?: { save: Kept<AdventureSave>; testing: boolean; gear?: boolean; intro?: boolean; random: () => number; attempts?: AttemptSave; think?: Think; failed?: (what: string, error: unknown) => void; startOver?: () => void; /** Says why, if it can't. */ bringBack?: () => string | null; /** Only one person ever comes in, from the same page. They may rest as long as they like. */ solo?: boolean; /** The time of day, where it isn't everyone's. */ moment?: () => number; /** How many can be in it at once, where it isn't MAX_PLAYERS. */ most?: number }) {
     this.enter();
     this.world = new World(map, save.objects(), save.nextObjectId(), wild?.changes());
     this.adventure = extra ? new Adventure(this.world, extra.save.load(), {
@@ -212,7 +212,7 @@ export class Room {
     // The same name joining again is the same person on a new connection, so the newer one wins.
     for (const other of this.guests)
       if (other.player && nameKey(other.player.name) === key) this.drop(other, CLOSE.elsewhere, 'Joined from somewhere else');
-    if (this.world.players.size >= MAX_PLAYERS) { this.drop(guest, CLOSE.full, 'The world is full'); return; }
+    if (this.world.players.size >= (this.extra?.most ?? MAX_PLAYERS)) { this.drop(guest, CLOSE.full, 'The world is full'); return; }
 
     const saved = this.save.player(key);
     const stale = saved && at && !this.seen.has(key) && this.now() - this.startedAt < BELIEVED_FOR && Math.hypot(at.x - saved.x, at.z - saved.z) <= BELIEVED_WITHIN;
@@ -233,15 +233,20 @@ export class Room {
   }
 
   /** For a world that was reset, or gave way to an earlier one. said: tells people which. Everyone comes back in, to the new one. Saves nothing but the attempts at puzzles, because that would land in the new world. */
-  end(said: string) {
+  end(said: string, code: number = CLOSE.fresh) {
     this.adventure?.attempts.end();
     const guests = [...this.guests];
     this.guests.clear();
-    for (const { connection } of guests) try { connection.close(CLOSE.fresh, said); } catch { /* already closed */ }
+    for (const { connection } of guests) try { connection.close(code, said); } catch { /* already closed */ }
   }
 
   /** Everyone's attempts at the puzzles, with what happened up to now. */
   attempts(world: string) { this.adventure?.attempts.flush(); return this.extra?.attempts?.all(world, this.now()) ?? null; }
+
+  /** Whoever is in now, by the key of their name. */
+  get here(): Set<string> { return new Set([...this.guests].flatMap(g => (g.player ? [nameKey(g.player.name)] : []))); }
+  /** Sends one person out, if they are in. */
+  sendOut(name: string, code: number, said: string) { for (const guest of [...this.guests]) if (guest.player && nameKey(guest.player.name) === nameKey(name)) this.drop(guest, code, said); }
 
   /** Before the page of a world of one's own may go away. */
   savePlaces() { for (const guest of this.guests) this.savePlace(guest); }

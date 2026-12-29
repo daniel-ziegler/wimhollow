@@ -1,9 +1,12 @@
 // What Wim says, in a bubble over it: by itself when you come close (client/companion.ts), and when you talk to it with a click or tap on it, or with E while nothing else is there to use.
 import type { NewAnimal, WimSays } from '../../../rules/features/wim';
 import { nearEnough } from '../../../rules/features/puzzle-board';
+import { USE_REACH } from '../../../rules/config';
+import { cropOf, isRipe } from '../../../rules/crops';
 import { FENCINGS } from '../../fencing';
 import { companionOf } from '../../companion';
 import { keepClear } from '../../keep-clear';
+import { readyVoice, speak, type Call } from '../../wim-voice';
 import { fightOf } from '../../fight';
 import { CALLING } from '../../view/features/companion';
 import { showing } from '../showing';
@@ -38,7 +41,7 @@ export const wim: StartScreen = (app: App) => {
     const { x, z } = game.position, board = document.body.classList.contains('at-garden') ? FENCINGS.find(f => f.open && !f.solved && Math.hypot(x - f.garden.x, z - f.garden.z) < nearEnough(f.garden, true))?.garden.board : undefined;
     return ([['new.mole', board?.tunnel], ['new.hogs', board?.hogs]] as const).find(([id, is]) => is && !animals?.includes(id))?.[0];
   };
-  let shown: string | null = null, had = '', asked = false, again = false, still = 0, was = { x: 0, z: 0 };
+  let heard: Call | null = null, shown: string | null = null, had = '', asked = false, again = false, still = 0, was = { x: 0, z: 0 };
   bubble.id = 'companion-says'; bubble.className = 'wim-says'; bubble.hidden = true;
   bubble.setAttribute('role', 'status');
   bubble.addEventListener('click', () => mine.skip());
@@ -61,8 +64,10 @@ export const wim: StartScreen = (app: App) => {
   };
   const isHidden = () => document.body.classList.contains('at-cairns') || isHiding(), isQuiet = () => isHidden() || (showing.waits && !mine.isWarning);
   const away = () => Math.hypot(mine.at.x - game.position.x, mine.at.z - game.position.z);
+  /** Beside something that still grows, E is for the plant. While that needs nothing, E does nothing: people who wanted to water it got Wim talking instead. A click on Wim still works. */
+  const atPlant = () => { const { x, z } = game.position; for (const t of game.land.things.values()) if (t.kind === 'planter' && cropOf(t) && !isRipe(t) && Math.hypot(t.x - x, t.z - z) < USE_REACH) return true; return false; };
   /** Whether it says that E talks to it. Where it leads you it speaks by itself, so there E only makes it say its short thing again. */
-  const canTalk = () => mine.here && !mine.leading && still > STILL && !isBusy() && !isQuiet() && away() < REACH;
+  const canTalk = () => mine.here && !mine.leading && still > STILL && !isBusy() && !atPlant() && !isQuiet() && away() < REACH;
   return {
     welcome() { mine.forget(); },
     /** What you just did may have been what it told you. */
@@ -74,6 +79,8 @@ export const wim: StartScreen = (app: App) => {
       still = Math.hypot(x - was.x, z - was.z) > 0.01 ? 0 : still + elapsedMs; was = { x, z };
       const quiet = isQuiet();
       mine.frame(now, elapsedMs, CALLING.at !== null || document.body.classList.contains('picking') || document.querySelector('#waking:not(.called)') !== null, quiet);
+      if (mine.isWaiting) void readyVoice();
+      if (mine.call && mine.call !== heard) speak(heard = mine.call);
       if (parted === false && mine.parts(elapsedMs, quiet)) { parted = true; app.ask('wim', { parted: true }); }
       const found = animals && !quiet ? newAnimal() : undefined;
       if (found && mine.points(found)) { animals = [...animals!, found]; app.ask('wim', { animal: found }); }
@@ -85,7 +92,7 @@ export const wim: StartScreen = (app: App) => {
     },
     offer: () => (canTalk() ? { word: 'Talk', name: 'Wim', far: LAST, at: { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, use: talk, ...(mine.words && { sign: bubble }) } : null),
     // Once it is only company, it takes more than a stray E to make it talk.
-    spare() { if (mine.here && !mine.free && !isBusy() && !isQuiet() && away() < REACH) talk(); },
+    spare() { if (mine.here && !mine.free && !isBusy() && !atPlant() && !isQuiet() && away() < REACH) talk(); },
     press: click,
     tap: click,
   };

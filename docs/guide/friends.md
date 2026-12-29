@@ -1,0 +1,30 @@
+# Worlds for friends
+
+Read this before you change how people open or join a world with an invite code, or who may do what there. On the prototype, `/?alpha` has it under "Play with friends". `/?alpha&skip` does too, and leaves out Wim's call and the choice of a look.
+
+**What it is.** A real world on the server, like the one everyone shares on the prototype, but any number of them, each with its own save. Up to `MOST_FRIENDS` play in one at once (`rules/friends.ts`, which has every such number). It has no test tools, no reset, nothing written down about puzzles, and nobody in it who answers through Claude.
+
+| File | What it does |
+| --- | --- |
+| `rules/friends.ts` | Codes, secrets, the limits, and what the page may ask |
+| `server/friends-save.ts` | The two tables that only such a world has: its title and code, and its people |
+| `server/code-save.ts` | Which code opens which world, in the `NoteHost` named `friends`, and how many each network opened today |
+| `server/host-cloudflare.ts` | `knock`: who comes in. `askFriends`: everything else. `alarm`: deletes a world that nobody visited for `UNUSED_DAYS` |
+| `server/index.ts` | `friends`: limits guesses and finds the world for a code |
+| `client/friends.ts` | This browser's list of worlds, and its secret |
+| `client/ui/front.ts`, `client/ui/friends-menu.ts` | The screens before and inside the world |
+
+**Who is who.** A browser makes one secret and keeps it. The server keeps a fingerprint of it beside the name, another one in each world. Whoever comes in is who their secret says, never who they say they are, so typing someone's name gives nothing. `knock` checks that before the world even starts.
+
+- The **code** is only for whoever has no character there yet. People who have one come back without it, also after the host made a new one.
+- **Remove** sends someone out and makes a new code. Their character stays, and the new code lets them back to it.
+- **New device** is for someone whose browser lost the secret: the next one who joins with the code and that name gets the character.
+- The **host** is whoever opened the world. If the host's own browser loses its secret, the world goes on without a host. There is no way back to that yet.
+
+**Never** put a secret or a code into an address that reaches a server: addresses end up in logs. That is why invite links have the code behind a `#`, and the secret goes into the first message.
+
+**On the prototype and test copies** only a browser with the family code opens such worlds, and anyone with an invite code joins. The alpha lets everyone open them.
+
+**Saves.** The world itself is saved as every other, with `UPGRADES` and new land. The two tables have no versions: add a column with `ALTER TABLE` where `FriendsSave` opens, and never rename one. The world is `HOME` at the time it was made (`world` in its table).
+
+`tests/friends.test.ts` and "opens a world for friends" in `tests/server.test.ts` have what must not break: who gets in, and as whom.

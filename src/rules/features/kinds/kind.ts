@@ -12,10 +12,10 @@ export interface Hit { readonly damage: number; readonly push: number; readonly 
 /** The last blow of a combo, fire, or another enemy that flies into it. */
 export const isHeavy = ({ push, far }: Hit) => far || push >= 2;
 
-/** Whether someone stands on a strip that begins at `from` and goes `long` far in a direction, `wide` to each side and with round ends. */
-export function onStrip(from: Spot, dir: number, { long, wide }: { long: number; wide: number }, p: Spot): boolean {
-  const dx = p.x - from.x, dz = p.z - from.z, sin = Math.sin(dir), cos = Math.cos(dir), along = Math.max(0, Math.min(long, dx * sin + dz * cos));
-  return Math.hypot(dx - sin * along, dz - cos * along) < wide;
+/** Whether someone stands in the fan of ground that a swing goes over: `far` out from `from`, and `arc` to each side of a direction. */
+export function inFan(from: Spot, dir: number, { far, arc }: { far: number; arc: number }, p: Spot): boolean {
+  const dx = p.x - from.x, dz = p.z - from.z, off = Math.atan2(dx, dz) - dir;
+  return Math.hypot(dx, dz) < far && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < arc;
 }
 
 /** Where a kind makes its homes, and how many live together in one. */
@@ -52,7 +52,7 @@ export interface Kind {
   /** How far from its home people can be before it gives up, see LEASH in imps.ts. */
   roam: number;
   sprout: number;
-  /** What its tier and traits make of it, see ranks.ts. Only in what `kindOf` gives for one that has some, and never in a kind's own file. */
+  /** What its step on the ladder makes of it, see ranks.ts. Only in what `kindOf` gives for one above a Grunt, and never in a kind's own file. */
   power?: Power;
   /** Within `range` it winds up for `wind` and stops turning for the last `lock` of that. Then it jumps `leap` tiles in `pounce`, and rests for `tired`. */
   range: number; wind: number; lock: number; pounce: number; leap: number; tired: number;

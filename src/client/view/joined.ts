@@ -3,7 +3,10 @@ import * as THREE from 'three';
 import { partsOf } from './fused';
 import { MOST_PARTS, paintForParts } from './ink';
 
-export interface Piece { /** Where it is. It shows while this does. */ joint: THREE.Object3D; shape: THREE.BufferGeometry }
+export interface Piece { /** Where it is. It shows while this and whatever it hangs on do. */ joint: THREE.Object3D; shape: THREE.BufferGeometry }
+
+/** An arm hangs one step deeper than the other parts, and hiding a parent has to hide it too: all of it is one shape, so nothing else would. */
+const shows = (joint: THREE.Object3D) => joint.visible && joint.parent?.visible !== false;
 
 export class Joined {
   private readonly shape = new THREE.BufferGeometry();
@@ -34,13 +37,13 @@ export class Joined {
     for (const f of this.follows) f.version = f.from.version;
   }
   /** Call once all joints are in their places. A hidden part has no size. */
-  private place() { this.pieces.forEach(({ joint }, i) => { if (joint.visible) this.places.set(joint.matrixWorld.elements, i * 16); else this.places.fill(0, i * 16, i * 16 + 16); }); }
+  private place() { this.pieces.forEach(({ joint }, i) => { if (shows(joint)) this.places.set(joint.matrixWorld.elements, i * 16); else this.places.fill(0, i * 16, i * 16 + 16); }); }
   /** One paint over all of it. Add these to the figure after all its joints. */
   mesh(paint: THREE.ShaderMaterial, order: number, own = false): THREE.Mesh {
     const all = paintForParts(paint)!, mesh = new THREE.Mesh(this.shape, all), usual = mesh.updateMatrixWorld;
     if (own) this.paints.push(all);
     mesh.renderOrder = order;
-    partsOf.set(mesh, add => { for (const { joint, shape } of this.pieces) if (joint.visible) add(shape, joint.matrixWorld); });
+    partsOf.set(mesh, add => { for (const { joint, shape } of this.pieces) if (shows(joint)) add(shape, joint.matrixWorld); });
     if (order === 1) mesh.updateMatrixWorld = force => { usual.call(mesh, force); this.place(); };
     // Its paint can change later, as the shadow's does on the rock at the waterfall.
     mesh.onBeforeRender = () => { const now = mesh.material as THREE.ShaderMaterial; now.uniforms.uParts!.value = this.places; now.uniformsNeedUpdate = true; };
