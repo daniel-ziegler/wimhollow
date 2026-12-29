@@ -87,6 +87,8 @@ Whatever the game doesn't know, it says on the screen. Open your link once befor
 
 **`/?test&show=numbers&foes=imp*4&still&space=1.5` is for the look of the damage numbers** (`client/ui/features/damage.ts`): the game's own look, whose size, motion, colors and strong hits can be changed, or all looks side by side, one over each enemy. "Copy this look" makes the link, with `&numbers=` in it.
 
+**To compare a place with how it looked before,** give its look a switch in `client/view/prettier.ts` and a line in `client/ui/features/look-try.ts`, which has buttons for before and new, day and night, and a few spots there: `/?test=crystal-night`, `springs-meadow` and `brook-flowers`. Once it is decided, take the switch out.
+
 **To give a link a name,** add a line to `src/client/test-links.ts`. What stands in the address goes before what the name stands for, so `/?test=slot&foes=cub*3` works too. `?test=feel` and its lines take `fight=` instead.
 
 **A new kind of situation,** such as a half-solved puzzle, goes into `rules/features/situation.ts`: read your own word from the address in `prepare` (before anyone sees anything) or `begin` (once the loading screen is gone).
