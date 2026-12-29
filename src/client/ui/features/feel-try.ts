@@ -444,9 +444,9 @@ export function feelPage(app: App) {
   // One element goes on whatever weapon you hold. The others are whole boards with gear of their own.
   const only = (e: GearElement) => { const { board: _, ...rest } = wish; wear({ ...rest, turns: [`${e}.weapon`] }); };
   const singles = row('One element, on your weapon', ...ELEMENT_IDS.map(e => pressed(button(sewnName(`only_${e}`), () => only(e)), () => feel.board === `only_${e}` || !feel.board && feel.turns?.length === 1 && feel.turns[0] === `${e}.weapon`))).part;
-  const [several, changed] = ELEMENT_BOARDS.slice(1).map((ids, i) => boards(['Wind and others', 'Patches that change them'][i]!, ids));
+  const [several, changed, booted] = ELEMENT_BOARDS.slice(1).map((ids, i) => boards(['Wind and others', 'Patches that change them', 'One element, on your boots'][i]!, ids));
   // Elements put stacks on enemies only with the newer kind of gear.
-  if (SPIRIT.on) section({ id: 'elements', name: 'Elements', side: 'right', element: inside(singles, countRow, stages, more('Several at once', ...toggles, several!, changed!), stacked.element) });
+  if (SPIRIT.on) section({ id: 'elements', name: 'Elements', side: 'right', element: inside(singles, booted!, countRow, stages, more('Several at once', ...toggles, several!, changed!), stacked.element) });
   section({ id: 'sounds', name: 'Sounds', side: 'right', element: heard });
   section({ id: 'mix', name: 'Mix anything', side: 'right', element: mixes.element });
   fights.append(more('Endless waves', waves.element));
