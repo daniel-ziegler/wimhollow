@@ -234,7 +234,7 @@ export const map: StartScreen = app => {
     if (!me || !wide) return;
     if (stale) look();
     if (canvas.width !== Math.round(wide * sharp) || canvas.height !== Math.round(high * sharp)) { canvas.width = Math.round(wide * sharp); canvas.height = Math.round(high * sharp); }
-    const places = placesOn(game).filter(isSeen), middle = big ? whole(me.shown, wide, high) : { ...me.shown, scale: (wide / ACROSS) * smallZoom }, k = middle.scale;
+    const places = placesOn(game).filter(place => place.unseen || isSeen(place)), middle = big ? whole(me.shown, wide, high) : { ...me.shown, scale: (wide / ACROSS) * smallZoom }, k = middle.scale;
     view = { x: middle.x, z: middle.z, k };
     closer.disabled = wanted >= (big ? bigMost : MOST); further.disabled = wanted <= (big ? 1 : LEAST);
     const spot = ({ x, z }: Spot) => { const dx = x - middle.x, dz = z - middle.z; return { x: (dx * RIGHT.x + dz * RIGHT.z) * k, y: (dx * DOWN.x + dz * DOWN.z) * k }; };

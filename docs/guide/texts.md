@@ -7,7 +7,7 @@
 | `client/ui/effect.ts` | The generator. One fixed sentence for each kind of effect (`Does`), and the only lists of words: triggers (`WHENS`), targets (`WHOS`), numbers (`STATS`), places, sources, uses |
 | `client/ui/effect.ts`, `Why` and `LACKS` | Why a patch does nothing where it lies. `whyOf` in `board-text.ts` finds the reason as data, `whyText` has the only sentences for it. What a number is called before its value is in `NAMES` in `board-text.ts`, made from `STATS` |
 | `client/ui/effects.ts` | What states, patches, chains, Shift and Tags do, read from the rules |
-| `client/ui/item-effects.ts` | The same for weapons, right clicks, boots, food, tools, where materials come from, and traits of enemies |
+| `client/ui/item-effects.ts` | The same for weapons, right clicks, boots, food, tools and where materials come from |
 | `client/ui/item-class.ts` | The line below the name: "Bug · 1 pocket" |
 | `client/ui/words.ts` | The defined words. Every tooltip underlines them, and pointing at one explains it. Holding C explains those that say what this item does, and no others |
 | `client/ui/stats.ts`, `numbers.ts` | The table of numbers and the strip with the hits of a combo, with everything attached |
