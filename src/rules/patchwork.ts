@@ -226,7 +226,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   sunflower: area(two, { shape: 'diamond', size: 1 }, 'all', { efficacy: 0.15 }, { needs: 'light' }),
   // Each of these has an area of another shape. The Frog looks past the gear it helps, so a bug on the other side can help that too.
   frog: charm(one, [[0, R]], ({ seen = 0 }) => ({ stronger: 0.15 * seen }), { counts: { zone: { shape: 'line', size: FIELD, way: R }, of: 'bug' } }),
-  pinwheel: area(one, { shape: 'line', size: FIELD, way: R }, 'gear', { quicker: 0.2 }, { needs: 'wind', loner: true }),
+  pinwheel: area(one, { shape: 'line', size: FIELD, way: R }, 'gear', { quicker: 0.15 }, { needs: 'wind', loner: true }),
   fairy_ring: area(one, { shape: 'outline', size: REACH }, 'all', { efficacy: 0.1 }, { most: 1 }),
   garden_gnome: charm(one, [], undefined, { grows: { health: 10 }, counts: { zone: { shape: 'circle', size: 1.5 }, of: 'plant' } }),
   bird_bath: charm(one, [[0, R]], ({ seen = 0 }) => ({ quicker: 0.1 * seen }), { counts: { zone: near, of: 'bird' } }),

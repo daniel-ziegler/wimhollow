@@ -7,7 +7,7 @@ import { ROUND_MS } from '../daytime';
 import { bedOf, bestSickle, CROPS, CUT_TO, type Crop, cropFrom, type CropId, cropInfo, cropOf, fasterOf, grownAt, growsHere, grownIn, isCovered, isRipe, isWet, lovesShade, PAIL, pailOf, PAILS, PLANTER_SEEDS, RIPE, seedsIn, SICKLES, type SickleId, starlitChance, WATER, whyNotGrows, soilOf } from '../crops';
 import { isItemId, itemInfo, listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
-import { LUCKY } from '../mining';
+import { CLOVER, LUCKY } from '../mining';
 import { canHang, DOWN_ROW, FITS, fittedOn, fitting, hangsOn, HEIRLOOM, isSide, isTrinket, itemOf, type PlanterChange, ROW_IDS, ROWS, type RowId, type Side, TRINKETS } from '../planters';
 import { spotFor, type Spot } from '../spots';
 import { thingInfo, type Thing } from '../things';
@@ -139,7 +139,7 @@ function besides(adventure: Adventure, planter: Thing): Crop | null {
 /** Gem plants are ready so soon that each has only a small part of the chance. */
 function heirloomChance(adventure: Adventure, player: Player, planter: Thing, sickle: SickleId | null): number {
   const { grows, again = grows } = cropInfo(cropOf(planter)!);
-  return HEIRLOOM[sickle ?? 'hand'] * (wornBy(adventure, player).boots === LUCKY ? HEIRLOOM.lucky : 1) * (1 + (fedOf(player).luck ?? 0)) * Math.min(1, again / ROUND_MS);
+  return HEIRLOOM[sickle ?? 'hand'] * (wornBy(adventure, player).boots === LUCKY ? CLOVER : 1) * (1 + (fedOf(player).luck ?? 0)) * Math.min(1, again / ROUND_MS);
 }
 const EMPTY = { crop: '', stage: 0, until: 0, days: 0, faster: 1, lit: 0, golden: 0 } as const;
 /** How far a sickle cuts from whoever holds it, in tiles, how far to each side of where they look, in radians, and how near a plant is cut wherever they look. */

@@ -98,5 +98,5 @@ export const STARLIT = {
   /** For one that was watered every day. */ watered: 1 / 12,
   /** For a golden plant. */ golden: 1 / 3,
 } as const;
-/** The chance of an heirloom seed by hand and with each sickle, and so many times that with boots of clover. Luck from food adds to it. */
-export const HEIRLOOM = { hand: 1 / 400, harvest_sickle: 1 / 330, whet_amber: 1 / 260, whet_silver: 1 / 200, lucky: 2 } as const;
+/** The chance of an heirloom seed by hand and with each sickle. Boots of clover make it likelier (CLOVER in mining.ts), and so does luck from food. */
+export const HEIRLOOM = { hand: 1 / 400, harvest_sickle: 1 / 330, whet_amber: 1 / 260, whet_silver: 1 / 200 } as const;
