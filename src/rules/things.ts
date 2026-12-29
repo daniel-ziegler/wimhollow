@@ -48,7 +48,7 @@ export const THINGS = {
   bramble: { name: 'Bramble', radius: s => (s.open ? 0 : 0.5), state: { gate: '', open: false, shape: 0, turn: 0 } },
   /** The cairn puzzle, see features/cairns.ts. moves lists the moves made in this step, and deal says which stones the last step had then. hint is the last move that the crow showed. place says which of them it is, see features/puzzle-places.ts. */
   cairns: { name: 'Cairns', radius: 0, state: { step: 0, moves: '', solved: false, deal: 0, hint: '', place: 'cairns1', /** As for gardens. */ gone: false, up: true, waits: false, cave: 0, by: 0 } },
-  cairn_slab: { name: 'Slab', radius: 0.5, state: { small: false, place: 'cairns1', /** It lies on the round stone that moves, which draws it. */ old: false } },
+  cairn_slab: { name: 'Slab', radius: 0.5, state: { small: false, place: 'cairns1' } },
   /** Any item lying in the world. While it is gone, until says when it comes back. See features/gathering.ts. */
   pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false, until: 0 }, use: s => (s.gone ? null : 'Take') },
   /** 0 is a planted seed, 1 a sprout, 2 has buds and 3 is ready to pick. until says when the next stage comes. See features/plants.ts. */

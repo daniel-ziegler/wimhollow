@@ -373,7 +373,7 @@ function towerGoal(game: Game): Goal[] {
 }
 /** With the light from the temple. */
 const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: 'Clear the mountain mist in the north', done: false, id: 'mist', about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
-/** Everyone solves the puzzles together. The weapon and the Wartlock are your own. */
+/** The weapon and the Wartlock are your own, and on land where they lie in the ground the puzzles too. */
 export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...marketGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
 function usualGoals(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {

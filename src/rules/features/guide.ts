@@ -9,6 +9,7 @@ import { bestAxe } from '../chopping';
 import { cropOf } from '../crops';
 import { itemInfo, listItems, RECIPE_IDS, type Items, type RecipeId } from '../items';
 import { bestPick } from '../mining';
+import { isEachOwn } from '../cave';
 import { FROM_MANTIS, WITH_NEEDLE } from '../teaches';
 import { INTRO_SPOTS } from '../intro-land';
 import { FIRST_IMPS } from '../wide-map';
@@ -181,10 +182,11 @@ function goTo(adventure: Adventure, player: Player, step: GuideStep) {
   if (placeOf(step) > placeOf(guideStep(adventure)!)) adventure.remember(NOTE, step);
   tell(adventure, player);
 }
-/** Their first moment past the Seamantis: what they know and have solved is the group's too, and the other way round. */
+/** Their first moment past the Seamantis. Where puzzles are shared from then on, what they know and have solved is the group's too, and the other way round. */
 function joinGroup(adventure: Adventure, player: Player, step: GuideStep) {
-  const own = adventure.recipesOf(player), solved = bringIn(adventure, player);
-  for (const recipe of own) adventure.learn(recipe);
+  // Where puzzles stay everyone's own, so does what they gave (own-puzzles.ts).
+  const shares = !isEachOwn(adventure), own = adventure.recipesOf(player), solved = shares ? bringIn(adventure, player) : [];
+  if (shares) for (const recipe of own) adventure.learn(recipe);
   adventure.remember(ownStepNote(adventure.key(player)), step);
   // Only what comes from the Seamantis gets a card. Whoever comes late would have to look at everything else that the group knows.
   const more = adventure.recipesOf(player).filter(id => !own.includes(id)), hers: readonly RecipeId[] = [...FROM_MANTIS.recipes, ...WITH_NEEDLE];

@@ -15,6 +15,7 @@ import { canLevelUp, hasUsed } from './levels';
 import { hasSeen } from './map';
 import { hasSewn } from './patchwork';
 import { ownStep, type GuideStep } from './guide-steps';
+import { hasSolved, puzzleFor } from './own-puzzles';
 import { isMissing } from './puzzle-places';
 import { GARDENS } from './puzzle-board';
 import { ruinOf } from './ruin';
@@ -72,8 +73,8 @@ function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): Wim
 function nextWithGear(adventure: Adventure, player: Player): WimSays {
   const step = ownStep(adventure, player), trail = step && nextOnTrail(adventure, player, step);
   if (trail) return trail;
-  const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon'), row = GARDENS.filter(g => !isMissing(adventure.land.map, g.id)).map(g => adventure.thingsOf('garden').find(t => t.state.board === g.id));
-  if (!row[0]?.state.solved) return says('puzzle1');
+  const bag = adventure.bag(player), armed = listItems(bag).some(([item]) => itemInfo(item).wear === 'weapon'), row = GARDENS.filter(g => !isMissing(adventure.land.map, g.id)).map(g => hasSolved(adventure, player, g.id));
+  if (!row[0]) return says('puzzle1');
   if (!armed && !adventure.thingsOf('workbench').length) return bag.workbench ? says('putBench') : make(adventure, player, 'workbench');
   if (!armed) return make(adventure, player, 'thorn_sword');
   if (bag.golden_thimble && !bag.needle) return says('thimble');
@@ -82,12 +83,12 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
     if (adventure.hasLearned(player, FIRST_PATCH)) return make(adventure, player, FIRST_PATCH);
   }
   if (hasWon(adventure, player)) {
-    const rest = [...adventure.thingsOf('garden'), ...adventure.thingsOf('cairns')].some(t => t.state.solved !== true);
+    const rest = [...adventure.thingsOf('garden'), ...adventure.thingsOf('cairns')].some(t => puzzleFor(adventure, player, t).solved !== true);
     if (bag.storm_pearl || bag.bolt_patch) return rest ? says('beatAll') : says('allDone');
     if (bag.sky_bell) return says('bell');
     return says('mountain');
   }
-  if (!row.every(g => g?.state.solved)) return says('puzzles');
+  if (!row.every(Boolean)) return says('puzzles');
   if (!bag.waking_coal) return says('stones');
   return says('coal');
 }

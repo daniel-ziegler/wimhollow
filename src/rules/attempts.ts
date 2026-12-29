@@ -2,7 +2,7 @@
 // The game never reads it back. Whatever goes wrong here only stops the writing for a while, never a puzzle or the world.
 // A puzzle takes part with `boards` in its feature, and `now`, `wrong`, `no`, `hint` and `over` where things happen. The rest is worked out here.
 import type { Adventure, Note } from './adventure';
-import { isOnOwn } from './features/guide-steps';
+import { whose } from './features/own-puzzles';
 import type { Player } from './world';
 
 /** A puzzle that is open and not solved yet. */
@@ -126,7 +126,7 @@ export class Attempts {
       this.keep.failed(error);
     }
   }
-  private whose(player: Player) { return isOnOwn(this.adventure, player) ? this.adventure.key(player) : ''; }
+  private whose(player: Player) { return whose(this.adventure, player); }
   private find(puzzle: string, board: string, of?: string) { return this.open.find(o => o.puzzle === puzzle && o.board === board && (o.of ?? '') === (o.of === undefined ? '' : of ?? '')); }
   private dropOld() { this.open = this.open.filter(o => o.awaySince === null || this.adventure.now - o.awaySince < AWAY_MS); }
   private begin({ puzzle, board, of, layout, moves }: PuzzleBoard): Open {

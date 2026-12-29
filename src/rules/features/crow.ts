@@ -2,7 +2,7 @@
 // The first time that someone finds what it eats, a crow comes by and says what it is for (client/ui/features/crow.ts).
 // At a fence garden it marks one furrow for good: crossed twigs where the fence doesn't go, or small pegs where it does.
 // At the cairns it shows one next move from the stones as they lie. If they can't be won from there it takes nothing, and says so.
-import { isUp } from '../cave';
+import { isEachOwn, isUp } from '../cave';
 import type { Adventure } from '../adventure';
 import { chance } from '../forest';
 import { spotAt } from '../hollow';
@@ -14,7 +14,7 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { after, allowed, isWon, move as moved, readMoves, STEPS, type Move, type Stones } from './cairn-stones';
 import { beside, boardOf, cairnsIn, cairnsSpot, placeOf } from './cairns';
-import { changeGarden, gardenFor, hasSolved, sharing } from './own-puzzles';
+import { changeGarden, changeStones, gardenFor, hasSolved, sharing, stonesFor } from './own-puzzles';
 import clues from './garden-clues.json';
 import type { Feature } from './feature';
 import type { Spot } from './gathering-spots';
@@ -103,19 +103,20 @@ function feedAtGarden(adventure: Adventure, player: Player, garden: Garden, clue
 }
 /** The browser looks for the way, because that takes too long for the server. `way` is every move until it's won, and playing it through is quick. */
 function feedAtCairns(adventure: Adventure, player: Player, thing: Thing, made: unknown, way: unknown) {
-  const place = placeOf(thing), at = crowAt(place), step = stepsAt(place)[Number(thing.state.step)]!;
-  if (thing.state.solved || !isUp(thing.state) || !hintsAt(place, Number(thing.state.step)) || far(player, thing) > CAIRNS_REACH) return;
-  const moves = readMoves(step, thing.state.moves), stones = after(step, moves);
-  if (made !== moves.length || hintFor(stones, thing.state.hint)) return;
-  if (way === null) { adventure.attempts.hint(player, 'cairns', boardOf(thing), 'stuck'); adventure.news('crow', { at, stuck: true }); return; }
+  const state = stonesFor(adventure, player, thing), place = placeOf(thing), at = crowAt(place), step = stepsAt(place)[Number(state.step)]!, who = isEachOwn(adventure) ? sharing(adventure, player) : [...adventure.players.values()];
+  const tell = (news: CrowNews) => { for (const p of who) adventure.news('crow', news, p); };
+  if (state.solved || !isUp(state) || !hintsAt(place, Number(state.step)) || far(player, thing) > CAIRNS_REACH) return;
+  const moves = readMoves(step, state.moves), stones = after(step, moves);
+  if (made !== moves.length || hintFor(stones, state.hint)) return;
+  if (way === null) { adventure.attempts.hint(player, 'cairns', boardOf({ state }), 'stuck'); tell({ at, stuck: true }); return; }
   if (!Array.isArray(way) || !way.length || way.length > LONGEST) return;
   let then = stones;
   for (const by of way) { if (!isMove(by) || !allowed(then, by)) return; then = moved(step, then, by); }
-  const free = isFree(thing.state);
+  const free = isFree(state);
   if (!isWon(then) || (!free && !adventure.take(player, { [FOOD.cairns]: 1 }))) return;
-  adventure.attempts.hint(player, 'cairns', boardOf(thing), [...way[0] as Move]);
-  adventure.news('crow', { at, fed: player.id, free });
-  adventure.change(thing, { hint: hintText(stones, way[0] as Move) });
+  adventure.attempts.hint(player, 'cairns', boardOf({ state }), [...way[0] as Move]);
+  tell({ at, fed: player.id, free });
+  changeStones(adventure, player, thing, { hint: hintText(stones, way[0] as Move) });
 }
 
 export const crow: Feature = {
