@@ -15,10 +15,8 @@ export const LASTING: {
   enough: number;
   /** Below this step a kind gets nothing for whoever is alone. One combo kills a cub up to Veteran before it bites. With only 10% more health it bites, and hunting cubs costs someone alone twice the health. */
   spared: { [K in ImpKind]?: number };
-  /** So much more for each further person who fights it, 0.4 for 40%, times the same share. It gets there with `by`, so nothing changes in the first areas. 0 is off: how many people play made no difference to camps so far, because Tobias wanted that. 0.6 is what the simulations recommend: four people then need 10 seconds for a late camp, not 5. */
-  each: number;
 } = {
-  on: false, enough: TIER_IDS.indexOf('elite'), spared: { cub: TIER_IDS.indexOf('elite') }, each: 0,
+  on: false, enough: TIER_IDS.indexOf('elite'), spared: { cub: TIER_IDS.indexOf('elite') },
   by: [[0.15, 1], [0.25, 1.2], [0.5, 1.35], [0.75, 1.4], [1, 1.5]],
   // In simulated fights with the gear of that part of the game, a Veteran imp, cub, Thistlurk or Snare imp is gone after 2 to 3 seconds, and these after 5 to 13. A Grumpeak takes 17 to 29 already.
   share: { hive: 0.5, totter: 0.5, whirl: 0.5, bellstilt: 0.5, fleecer: 0.5, oompaw: 0.5, moletain: 0 },
@@ -28,10 +26,6 @@ export const PARTS = { early: 0, middle: 0.4, late: 0.9 } as const;
 export type Part = keyof typeof PARTS;
 export const isPart = (value: unknown): value is Part => typeof value === 'string' && Object.hasOwn(PARTS, value);
 
-/** How far the extra health for more people has come at this danger, from 0 to 1. */
-const arrived = (danger: number) => { const from = LASTING.by[0]![0], full = LASTING.by[1]![0]; return clamp((danger - from) / (full - from)); };
-/** What an enemy's health is multiplied by when so many people fight it, on top of `lastsAt`. */
-export const crowdLasts = (kind: ImpKind, danger: number, people: number): number => 1 + LASTING.each * Math.max(0, people - 1) * (LASTING.share[kind] ?? 1) * arrived(danger);
 /** So many times its usual health an enemy of this kind and rank has where it is this dangerous, whether or not it is on. */
 export function lastsAt(kind: ImpKind, danger: number, rank = 0): number {
   if (rank < (LASTING.spared[kind] ?? 0)) return 1;
