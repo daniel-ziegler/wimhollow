@@ -9,7 +9,6 @@ import type { Game } from '../../game';
 import { buffsOf, LED } from '../../fed';
 import { Batch } from '../ink';
 import { harvestMoon } from '../planter-kinds';
-import { garden } from '../garden-sounds';
 import { Bits } from './bits';
 import { BUFFS, GLOWS } from '../../../rules/food';
 import { Guide, Shimmer } from '../food-lights';
@@ -44,8 +43,6 @@ function live(game: Game): Scene {
       if (saved) life.push(fx => fx.lift('life', () => { const p = game.people.get(who)?.shown ?? { x: 0, z: 0 }; return { x: p.x, z: p.z }; }, 14, 1400));
       if (!food) return;
       eating.set(who, { food, at: performance.now() });
-      const eater = game.people.get(who)?.shown;
-      if (eater) garden.from(game, eater)?.eats(BITE / 1000);
       let last = { x: 0, z: 0 };
       const at = () => { const p = game.people.get(who)?.shown; if (p) last = { x: p.x, z: p.z }; return last; };
       elementsOf(game).life.push(fx => fx.lift('life', at, 6, 1100));

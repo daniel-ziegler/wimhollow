@@ -13,7 +13,6 @@ import { Field } from '../../pack/field';
 import { kitchen, OVEN, PAN } from '../kitchen';
 import type { CookingNews } from '../../../rules/features/cooking';
 import { flips } from '../../flip';
-import { garden } from '../garden-sounds';
 import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
 import { bare, boulder, join, part, put } from '../shapes';
@@ -127,7 +126,6 @@ function live(game: Game): Scene {
       const who = game.people.get(by)?.shown ?? { x: fire.x + 0.8, z: fire.z + 0.8 };
       cooking.set(fire.id, mine = { mix: mix.split(',').filter(isPart), dish: isDishId(dish) ? dish : null, how, at: now, until, from: { x: who.x - fire.x, z: who.z - fire.z } });
       if (how === 'pan') flips.set(fire.id, { at: now });
-      garden.from(game, fire)?.cooks(how, mine.mix.length, COOKING.hop / 1000, COOKING.simmer / 1000, mine.dish !== null);
     }
     if (mine && now - mine.at > COOK_MS + 100 && !mix) { cooking.delete(fire.id); mine = null; }
     return mine;
