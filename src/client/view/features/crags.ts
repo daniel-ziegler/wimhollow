@@ -3,6 +3,7 @@
 import { TRY } from '../../address';
 import * as THREE from 'three';
 import type { CragNews } from '../../../rules/features/crag-stones';
+import { PEAK_WIDE } from '../../../rules/features/crags';
 import { BLAST, blastWay, longOf, type Way } from '../../../rules/features/horn-blast';
 import { huntNow } from '../../../rules/features/kinds/woolgather';
 import { kindOf, paceOf } from '../../../rules/features/kinds';
@@ -173,7 +174,7 @@ function live(game: Game): Scene {
   }
 
   // The way of a blast: plain red like every warning, or with LAND.on five fine lines, as music is written on. It fills up. They turn with the Oompaw, and off a wall. The part behind the wall is paler.
-  interface Stave { group: THREE.Group; legs: { group: THREE.Group; fill: THREE.Mesh; plain: StripMesh }[]; way: Way | null }
+  interface Stave { group: THREE.Group; legs: { group: THREE.Group; fill: THREE.Mesh; plain: StripMesh }[]; way: Way | null; /** Where it goes while the horn still turns, as the server says, because it is to come off a stone. */ still: Way | null; shown: Way | null }
   const staves = new Map<number, Stave>();
   function stave(id: number) {
     const holder = new THREE.Group(), { wide } = BLAST, plane = (w: number) => new THREE.PlaneGeometry(w, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
@@ -186,14 +187,18 @@ function live(game: Game): Scene {
       return { group: leg, fill, plain };
     });
     group.add(holder);
-    const made: Stave = { group: holder, legs, way: null }; staves.set(id, made);
+    const made: Stave = { group: holder, legs, way: null, still: null, shown: null }; staves.set(id, made);
     return made;
   }
+  /** What a blast comes off: the stones that are up, and a Moletain out of the ground. */
+  const mirrors = (now: number) => [...[...stones.values()].filter(o => now >= o.rises), ...[...fight.imps.values()].filter(o => o.kind === 'moletain' && !isUnder(o.state) && o.state !== 'dead').map(({ x, z }) => ({ x, z, radius: PEAK_WIDE }))];
   function showStave(imp: SeenImp, now: number) {
     const s = staves.get(imp.id) ?? stave(imp.id), { warns, lock } = hornNow().blast, wind = imp.state === 'wind';
     if (wind && imp.t < warns - lock - 150) s.way = null;
     // Until the server says which way it is, it goes where the horn points now.
-    const way = s.way ?? blastWay(game.land, [...stones.values()].filter(o => now >= o.rises), hornOf(imp), imp.facing, hornNow().further), long = longOf(way);
+    // It arrives twenty times a second, so it glides there.
+    if (s.still && s.shown?.length === s.still.length) s.shown = s.shown.map((p, i) => ({ x: mix(p.x, s.still![i]!.x, 0.35), z: mix(p.z, s.still![i]!.z, 0.35) })); else s.shown = s.still;
+    const way = s.way ?? s.shown ?? blastWay(game.land, mirrors(now), hornOf(imp), imp.facing, hornNow().further), long = longOf(way);
     let done = 0;
     s.legs.forEach(({ group: leg, fill, plain }, i) => {
       const a = way[i], b = way[i + 1], far = a && b ? Math.hypot(b.x - a.x, b.z - a.z) : 0;
@@ -203,7 +208,7 @@ function live(game: Game): Scene {
       leg.position.set(a.x, 0.05 + y, a.z); leg.rotation.set(-Math.atan2(up, far), Math.atan2(b.x - a.x, b.z - a.z), 0, 'YXZ'); leg.scale.set(kindOf(imp).power?.reach ?? 1, 1, Math.hypot(far, up));
       const q = clamp(((wind ? clamp(imp.t / warns) : 1) * long - done) / far); fill.visible = q > 0; fill.scale.z = Math.max(0.01, q); done += far;
       const shows = wind ? clamp(imp.t / 200) : 1 - clamp(imp.t / 200); fade(leg, shows);
-      plain.position.copy(leg.position); plain.rotation.copy(leg.rotation); stretch(plain, Math.hypot(far, up), BLAST.wide * leg.scale.x, q, shows * (i ? 0.6 : 1), { look: 'slash', box: true });
+      plain.position.copy(leg.position); plain.rotation.copy(leg.rotation); stretch(plain, Math.hypot(far, up), BLAST.wide * leg.scale.x, q, shows, { look: 'slash', box: true });
     });
   }
 
@@ -285,7 +290,7 @@ function live(game: Game): Scene {
         case 'crack': crack(m, now); break;
         case 'aim': case 'blast': {
           const way: Way = Array.from({ length: m.way.length / 2 }, (_, i) => ({ x: m.way[i * 2]!, z: m.way[i * 2 + 1]! }));
-          if (m.t === 'aim') { const imp = fight.imps.get(m.by); if (imp?.kind === 'oompaw') (staves.get(m.by) ?? stave(m.by)).way = way; } else { blastOff(way, now); sound('blast', way[0]!); }
+          if (m.t === 'aim') { const imp = fight.imps.get(m.by); if (imp?.kind === 'oompaw') { const s = staves.get(m.by) ?? stave(m.by); if (m.still) s.still = way.length ? way : null; else s.way = way; } } else { blastOff(way, now); sound('blast', way[0]!); }
           break;
         }
         case 'coat': if (m.at) { const owner = fight.imps.get(m.by); coats.set(m.by, { x: m.at[0], z: m.at[1], from: owner ? { x: owner.x, z: owner.z } : { x: m.at[0], z: m.at[1] }, at: now }); } else coats.delete(m.by); break;

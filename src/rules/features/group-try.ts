@@ -9,7 +9,7 @@ export const GROUPS: readonly { readonly name: string; /** What makes it hard. *
   { name: 'Cubs and a Thistlurk', says: 'The cubs keep you moving, and the Thistlurk whirls along where you go.', fight: 'thistlurk,cub*2' },
   { name: 'Mushroom Hollow', says: 'The tops spin through while the stack slams.', fight: 'totter,whirl*2' },
   { name: 'Poison and tops', says: 'The cloud takes your room, and the tops use what is left.', fight: 'bellstilt,whirl*3' },
-  { name: 'Mountain pair', says: 'The stones close your ways out, and the horn blows along them.', fight: 'moletain,oompaw' },
+  { name: 'Mountain pair', says: 'The stones close your ways out, and the horn blows its blast off them, or off the Grumpeak, to hit you from the side.', fight: 'moletain,oompaw' },
   { name: 'Strong camp', says: 'As far out in the Mushroom Hollow: a Champion in front, and one helper that is stronger too.', fight: 'totter.champion,imp.veteran,imp*2' },
   { name: 'Hard: a bit of everything', says: 'Slowed, shot at and slammed at once. Take out the honey first.', fight: 'hive*2,oompaw,totter,imp*3' },
   { name: 'Very hard: with a Champion', says: 'A Champion in front, and helpers all around.', fight: 'imp.champion,hive.veteran*2,whirl*2,oompaw' },

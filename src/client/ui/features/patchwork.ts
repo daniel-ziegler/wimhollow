@@ -4,7 +4,7 @@ import type { PatchworkNews } from '../../../rules/features/patchwork';
 import { buildFrom, type SlotBuild } from '../../../rules/features/build';
 import { isFor, regeared, type Layouts } from '../../../rules/refit';
 import { energyIn, ITEMS, listItems, wearOf, type ItemId } from '../../../rules/items';
-import { cellsOf, coveredBy, drawOf, FIELD, fits, isDry, isPatch, keyOf, mostOf, NEW_BOARD, pack, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, squaresOf, TAG_IDS, unpack, WAYS, within, work, wornIn, wornOn, zoneOf, type Area, type Board, type Cell, type Element as Kind, type Placed, type Shown, type Spot, type Working } from '../../../rules/patchwork';
+import { cellsOf, coveredBy, drawOf, FIELD, fits, isDry, isPatch, keyOf, mostOf, NEW_BOARD, pack, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, squaresOf, TAG_IDS, unpack, WAYS, within, work, wornIn, wornOn, lightOf, zoneOf, type Area, type Board, type Cell, type Element as Kind, type Placed, type Shown, type Spot, type Working } from '../../../rules/patchwork';
 import { percent } from '../stats';
 import { attachedOn, chainOn, changes, rowsOf, shinesOn, shoneOn, stoppedBy, sumOf, whyNot, numbersTable, type Attached, drawsOn } from '../board-text';
 import { clothUrl, pictureUrl } from '../pictures';
@@ -30,6 +30,7 @@ import { hearSewn } from '../../sewing';
 import './patchwork.css';
 import type { Energy } from '../../../rules/spirit';
 import { batteryOf, batteryOver, cellBack, isCell } from './patchwork-battery';
+import { ordersOf } from './patchwork-order';
 import { FIND, found } from './patchwork-find';
 import { BORDERS, widthsOf } from './patchwork-widths';
 import { appears, auras, back, bridge, edgeLit, GROUND, halo, LINE, linen, MOTES, seam, veil, type Helps } from './patchwork-cloth';
@@ -108,14 +109,15 @@ function behind(item: ItemId, cells: readonly Cell[], turn: number): string {
 }
 /** Which way that mark looks before it is turned, and what it is for. Null without one. */
 function behindOf(item: ItemId): { way: number; tone: 'pays' | 'sets' } | null {
-  const { sewn, chain } = pieceOf(item)!;
+  const { sewn, chain, shades } = pieceOf(item)!;
   if (chain?.does) return { way: 2, tone: 'sets' };
+  if (shades) return { way: 2, tone: 'pays' };
   return !sewn || 'spread' in sewn || 'area' in sewn ? null : { way: 'push' in sewn ? 3 : 2, tone: 'moment' in sewn ? 'sets' : 'pays' };
 }
 /** The area of a patch: a glow over every square it reaches, brighter while the patch is pointed at and brightest where it finds something, and red where it stops patches. A line has a small arrow on each of its squares. */
 function areaOf(placed: Placed, { from, cells, feels }: Area, pieces: readonly Placed[]): string {
   const { sewn, counts } = pieceOf(placed.item)!, hearts = !!sewn && 'spread' in sewn, gives = sewn && 'area' in sewn ? sewn : null, of = counts?.of ?? (gives && gives.to !== 'gear' && gives.to !== 'patch' && gives.to !== 'all' ? gives.to : null);
-  const near = new Set(gives?.smothers ? within(placed, 1).map(c => keyOf(...c)) : []), color = hearts ? '#ff9db0' : of ? colorOfKind(of) : gives?.change.efficacy ? '#ffc93d' : gives?.change.quicker ? '#6fd3c4' : '#ff9a4a';
+  const near = new Set((gives?.smothers ? within(placed, 1) : lightOf(placed)).map(c => keyOf(...c))), color = hearts ? '#ff9db0' : of ? colorOfKind(of) : gives?.change.efficacy ? '#ffc93d' : gives?.change.quicker ? '#6fd3c4' : '#ff9a4a';
   const has = new Set(feels.flatMap(id => cellsOf(pieces[id]!)).map(c => keyOf(...c))), zone = zoneOf(placed.item), way = zone?.shape === 'line' ? ((zone.way ?? 0) + placed.turn) % 4 : null;
   const square = ([x, y]: Cell) => { const k = keyOf(x, y), tone = near.has(k) ? BACK.pays : color; return `<rect ${has.has(k) ? 'class="has"' : ''} x="${x * Q + 3}" y="${y * Q + 3}" width="${Q - 6}" height="${Q - 6}" rx="10" fill="${tone}" stroke="${tone}"/>${way === null || has.has(k) ? '' : `<path transform="translate(${(x + 0.5) * Q} ${(y + 0.5) * Q}) rotate(${way * 90})" d="M-6 -11L6 0L-6 11" fill="none" stroke="${tone}"/>`}`; };
   return `<g class="area ${hearts ? 'quiet' : ''}" data-area="${from}">${cells.map(square).join('')}</g>`;
@@ -127,11 +129,11 @@ function sunny(cells: readonly Cell[], much: number): string {
   return `<g class="sunny" transform="translate(${(x + 1) * Q - wide / 2 + 3} ${y * Q + 5})"><path d="${Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2; return `M${(Math.cos(a) * (wide / 2 + 1)).toFixed(1)} ${(Math.sin(a) * 11).toFixed(1)}L${(Math.cos(a) * (wide / 2 + 5)).toFixed(1)} ${(Math.sin(a) * 15).toFixed(1)}`; }).join('')}" stroke="#ffc93d" stroke-width="4" stroke-linecap="round"/><rect x="${-wide / 2}" y="-10" width="${wide}" height="20" rx="10" fill="#ffc93d" stroke="${LINE}" stroke-width="2.2"/><text y="5" font-size="14" font-weight="800" text-anchor="middle" fill="#5a3410" stroke="none">${text}</text></g>`;
 }
 /** Over a patch that something else stops. */
-/** Spirit energy on its way: light in its color that runs along the edge of all that is connected to the pendant, and over from one to the next. */
-function currents(pieces: readonly Placed[], { flows, cores }: Working): string {
-  const kind = cores.pendant && energyIn(cores.pendant.item);
-  if (!kind || !flows.length) return '';
-  return `<g class="flows ${kind}">${flows.map(f => f.to).map(id => edgeLit(pieces[id]!.item, cellsOf(pieces[id]!))).join('')}${flows.map(f => `<g transform="${over(f)}">${bridge}</g>`).join('')}</g>`;
+/** Spirit energy on its way: light in its color that runs along the edge of all that is connected to the pendant, and over from one to the next. Above it the order in which chains go off, so that the light never covers a number. */
+function currents(pieces: readonly Placed[], does: Working): string {
+  const { flows, cores } = does, kind = cores.pendant && energyIn(cores.pendant.item), orders = does.chains.length ? ordersOf(pieces, does, chainsOn({ spaces: [], pieces: [...pieces] }, does)) : '';
+  const light = kind && flows.length ? `<g class="flows ${kind}">${flows.map(f => f.to).map(id => edgeLit(pieces[id]!.item, cellsOf(pieces[id]!))).join('')}${flows.map(f => `<g transform="${over(f)}">${bridge}</g>`).join('')}</g>` : '';
+  return light || orders ? `<g class="runs-over">${light}${orders}</g>` : '';
 }
 /** A patch that uses energy and isn't connected: a drop with nothing in it. */
 const dry = (cells: readonly Cell[]) => { const x = cells.reduce((n, c) => n + c[0] + 0.5, 0) / cells.length * Q, y = cells.reduce((n, c) => n + c[1] + 0.5, 0) / cells.length * Q; return `<g class="dry" transform="translate(${x} ${y})"><circle r="19" fill="#fff3da" stroke="${LINE}" stroke-width="3"/><path d="M0 -12C5 -5 9 -1 9 4A9 9 0 0 1 -9 4C-9 -1 -5 -5 0 -12Z" fill="none" stroke="#8d8398" stroke-width="3.4" stroke-linejoin="round"/><path d="M-11 11L11 -11" stroke="${BACK.pays}" stroke-width="4.6" stroke-linecap="round"/></g>`; };
@@ -170,7 +172,9 @@ function shapeOf(item: ItemId): string | null {
   const all = [...cells, ...reach, ...arrows.map(at)], left = Math.min(...all.map(c => c[0])), top = Math.min(...all.map(c => c[1])), wide = Math.max(...all.map(c => c[0])) - left + 1, tall = Math.max(...all.map(c => c[1])) - top + 1;
   const square = ([x, y]: Cell, fill: string, line: string, inside: string) => `<rect x="${x * Q + 4}" y="${y * Q + 4}" width="${Q - 8}" height="${Q - 8}" rx="11" fill="${fill}" stroke="${line}" stroke-width="3" stroke-dasharray="7 5"/><g transform="translate(${(x + 0.5) * Q} ${(y + 0.5) * Q})">${inside}</g>`;
   const LOOKS: Record<Tone, readonly [string, string, string]> = { gains: ['#fff1bf', '#d99a1f', 'M0 -13L12 1H5V13H-5V1H-12Z'], pays: ['#ffd9d2', BACK.pays, 'M0 13L12 -1H5V-13H-5V-1H-12Z'], sets: ['#d8f5ef', '#2f9c8c', 'M3 -15L-10 3H-1L-3 15L10 -3H1Z'] };
-  const counts = !!info.counts, body = reach.map(c => square(c, '#ece4ff', '#9a86d8', counts ? '<circle r="6" fill="#9a86d8"/>' : `<path d="${LOOKS.gains[2]}" fill="#9a86d8"/>`)).join('') + arrows.map(a => { const [fill, line, d] = LOOKS[a.tone]; return square(at(a), fill, line, `<path d="${d}" fill="${line}"/>`); }).join('');
+  // Where a patch needs light, a red square says that nothing may lie there.
+  const free = lightOf(placed), dark = new Set(free.map(c => keyOf(...c)));
+  const counts = !!info.counts, body = free.map(c => square(c, LOOKS.pays[0], LOOKS.pays[1], `<path d="M-9 -9L9 9M9 -9L-9 9" stroke="${LOOKS.pays[1]}" stroke-width="5" stroke-linecap="round"/>`)).join('') + reach.filter(c => !dark.has(keyOf(...c))).map(c => square(c, '#ece4ff', '#9a86d8', counts ? '<circle r="6" fill="#9a86d8"/>' : `<path d="${LOOKS.gains[2]}" fill="#9a86d8"/>`)).join('') + arrows.map(a => { const [fill, line, d] = LOOKS[a.tone]; return square(at(a), fill, line, `<path d="${d}" fill="${line}"/>`); }).join('');
   const marks = arrows.map(a => arrow({ ...a, state: 'on', element: a.tone === 'gains' ? info.turns ?? null : null, ...(a.tone !== 'gains' && { back: a.tone }) })).join('');
   return `<svg class="shape" style="--wide:${wide};--tall:${tall}" viewBox="${left * Q - 3} ${top * Q - 3} ${wide * Q + 6} ${tall * Q + 6}" aria-hidden="true">${body}${plainBack(item, cells)}${art(placed)}${marks}</svg>`;
 }
@@ -353,7 +357,7 @@ export const patchwork: StartScreen = app => {
   }
   /** How much works there. What a patch hurts counts against it, except where it can't do without. */
   const working = (b: Board) => {
-    const { arrows, areas, off } = work(b), sharp = (a: Shown) => a.back === 'pays' && 'push' in pieceOf(b.pieces[a.from]!.item)!.sewn!;
+    const { arrows, areas, off } = work(b), sharp = (a: Shown) => { const { sewn, shades } = pieceOf(b.pieces[a.from]!.item)!; return a.back === 'pays' && (!!shades || !!sewn && 'push' in sewn); };
     return arrows.reduce((n, a) => n + (a.state !== 'on' ? 0 : sharp(a) ? -0.5 : 1), 0) + areas.reduce((n, a) => n + (zoneOf(b.pieces[a.from]!.item) ? a.feels.length : -a.feels.length), 0) - off.size;
   };
   /** Lets what is in hand change places with what lies there: with as little as possible back in the bag, and best by the square that was grabbed. */

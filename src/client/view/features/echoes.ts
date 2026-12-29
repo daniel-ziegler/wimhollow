@@ -120,8 +120,8 @@ function live(game: Game): Scene {
       if (g.way === undefined) {
         const you = game.people.get(g.news.by)?.shown ?? { x, z }, yours = Math.atan2(you.x - to.x, you.z - to.z), before = g.follows, same = before?.news.to && Math.hypot(before.news.to.x - to.x, before.news.to.z - to.z) < 0.8;
         // Wherever there is the most room around it, and where you don't stand in front of it.
-        const room = (way: number) => { const at = { x: to.x + Math.sin(way) * DARK.out, z: to.z + Math.cos(way) * DARK.out }, far = (o: { x: number; z: number }) => Math.hypot(o.x - at.x, o.z - at.z); return Math.min(1.3, far(you), ...[...fight.imps.values()].filter(i => i.state !== 'dead' && Math.hypot(i.x - to.x, i.z - to.z) > 0.3).map(i => far(i) - 0.6 * ((kindOf(i).power?.size ?? 1) - 1))) + (same && way === before.way ? 0.5 : 0) + (Math.cos(way) < -0.6 ? -0.25 : 0); };
-        g.way = [...(same && before.way !== undefined ? [before.way] : []), yours + DARK.aside, yours - DARK.aside, yours + DARK.aside * 1.5, yours - DARK.aside * 1.5].reduce((a, b) => (room(b) > room(a) ? b : a));
+        const room = (way: number) => { const at = { x: to.x + Math.sin(way) * DARK.out, z: to.z + Math.cos(way) * DARK.out }, far = (o: { x: number; z: number }) => Math.hypot(o.x - at.x, o.z - at.z); return Math.min(1.5, far(you), ...[...fight.imps.values()].filter(i => i.state !== 'dead' && Math.hypot(i.x - to.x, i.z - to.z) > 0.3).map(i => far(i) - 0.6 * ((kindOf(i).power?.size ?? 1) - 1))) + (same && way === before.way ? 0.5 : 0) + (Math.cos(way) < -0.6 ? -0.1 : 0); };
+        g.way = [...(same && before.way !== undefined ? [before.way] : []), ...[1, -1, 1.35, -1.35, 1.7, -1.7, 2.09].map(n => yours + DARK.aside * n)].reduce((a, b) => (room(b) > room(a) ? b : a));
       }
       const at = { x: to.x + Math.sin(g.way) * DARK.out, z: to.z + Math.cos(g.way) * DARK.out };
       return { ...at, dir: g.way + Math.PI };

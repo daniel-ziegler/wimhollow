@@ -426,7 +426,7 @@ export const GEAR_RECIPES = {
   sunflower: { makes: 'sunflower', needs: { dewberry: 3, amber: 1, beeswax: 2, bell_petal: 1 } },
   frog: { makes: 'frog', needs: { reed: 4, moon_moss: 3, wobble_stone: 1 } },
   pinwheel: { makes: 'pinwheel', needs: { whirl_feather: 3, branch: 3, bark_curl: 1 } },
-  fairy_ring: { makes: 'fairy_ring', needs: { glowcap: 6, moon_moss: 2, rose_truffle: 1 } },
+  fairy_ring: { makes: 'fairy_ring', needs: { glowcap: 6, rose_truffle: 5, moonstone: 1 } },
   garden_gnome: { makes: 'garden_gnome', needs: { stone: 5, bellsquash: 3, wobble_stone: 1 } },
   bird_bath: { makes: 'bird_bath', needs: { stone: 6, whirl_feather: 2, bell_petal: 1 } },
   candle: { makes: 'candle', needs: { beeswax: 4, glowcap: 2, soft_fur: 1 } },
