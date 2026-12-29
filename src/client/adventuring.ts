@@ -230,6 +230,8 @@ export class Adventuring implements App {
     if ((code === 'Escape' || code === 'KeyQ') && this.aimed) { this.aim(null); return true; }
     return this.screens.some(([, screen]) => screen.key?.(code) ?? false);
   }
+  /** The scroll wheel turned over the world. */
+  turn(way: 1 | -1) { if (!this.still) this.screens.some(([, screen]) => screen.turn?.(way) ?? false); }
   /** The mouse went down with no tool in hand. Here a click never walks, so that it can always mean a punch. */
   press(x: number, z: number): 'done' | 'tap' {
     if (this.aimed) return 'tap';
