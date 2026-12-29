@@ -16,7 +16,6 @@ import type { Feature } from './feature';
 import { hasOwnReached } from './guide-steps';
 import { madeFirst } from './levels';
 import { gardensOn, hidden, keepOut } from './gathering';
-import './rarer';
 
 /** What the workbench tells the browser: to open its screen, or how a craft went. made is null when it didn't work. */
 export type CraftingNews = { open: number } | { made: RecipeId | null; count: number };
