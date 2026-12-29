@@ -117,7 +117,7 @@ const UNPAINTED = new THREE.MeshBasicMaterial({ visible: false }), SPOT = new TH
 
 // ---- where they stand ----
 type Bush = Spot & { id: number; kind: string; state: ThingState };
-type Things = { land: { map: Pick<WorldMap, 'scenery' | 'places'>; things: ReadonlyMap<number, Bush> }; /** Where you are. */ position?: Readonly<Spot> };
+type Things = { land: { map: Pick<WorldMap, 'scenery' | 'places'>; things: ReadonlyMap<number, Bush>; ofKind(kind: 'bramble'): Iterable<Bush> }; /** Where you are. */ position?: Readonly<Spot> };
 /** Bushes farther from you than this aren't drawn, in tiles, and how far you walk before that is looked at again. A long hedge would cost as much as a forest. */
 const SEEN = 34, STRIDE = 4;
 
@@ -146,7 +146,7 @@ function lines(bushes: readonly Bush[], trunks: readonly (Spot & { r: number })[
 interface Stand { bush: Bush; x: number; z: number; look: number; size: number }
 /** Bushes of uneven size and spacing along those lines, the same for everyone. Each belongs to the bramble nearest to it, and opens with it. */
 function stands(game: Things): Stand[] {
-  const bushes = [...game.land.things.values()].filter(t => t.kind === 'bramble').sort((a, b) => a.id - b.id), found: Stand[] = [];
+  const bushes = [...game.land.ofKind('bramble')].sort((a, b) => a.id - b.id), found: Stand[] = [];
   const trunks = game.land.map.scenery.filter(s => s.kind === 'oak' && bushes.some(b => far(b, s) < 3)).flatMap(s => trunkCovers(s, stanceOf(s)));
   const solid = [...trunks, ...FENCINGS.map(({ garden: g }) => ({ x: g.x, z: g.z, r: reachOf(g) + 0.25 }))];
   let before = -1;
@@ -194,7 +194,7 @@ export function gates(game: Things): Scene {
   /** From 0 to 1, how far the hedge beside an arch is gone, and the arch with it. Only the hedge of a first trail ever goes. */
   const fallen = (at: Spot, now: number) => {
     if (!rustle) return 0;
-    const beside = [...game.land.things.values()].filter(t => t.kind === 'bramble' && !t.state.gate).reduce<Bush | null>((a, b) => (a && far(a, at) <= far(b, at) ? a : b), null);
+    const beside = [...game.land.ofKind('bramble')].filter(t => !t.state.gate).reduce<Bush | null>((a, b) => (a && far(a, at) <= far(b, at) ? a : b), null);
     return beside?.state.open ? Math.max(0, Math.min(1, (now - (openedAt.get(beside.id) ?? -1e9) - rustle) / DUCK_MS)) : 0;
   };
   return {
@@ -205,8 +205,7 @@ export function gates(game: Things): Scene {
       before = now;
       let order = 0, moving = false, open = '', count = 0;
       const gone = new Map<string, number>();
-      for (const { id, kind, state } of game.land.things.values()) {
-        if (kind !== 'bramble') continue;
+      for (const { id, state } of game.land.ofKind('bramble')) {
         count++;
         if (!state.open) { closed.add(id); openedAt.delete(id); continue; }
         if (closed.delete(id)) openedAt.set(id, now + Math.min(order++, QUEUE) * EACH_MS);

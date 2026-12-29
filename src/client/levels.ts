@@ -52,7 +52,7 @@ export function standingOf(game: Game): Standing {
   }
   const { xp, used } = told(game), level = Math.min(MOST_LEVEL, 1 + used.size);
   let ready = 0, left = 0;
-  for (const thing of game.land.things.values()) if (thing.kind === 'shrine' && !hasUsed(game, thing)) left++;
+  for (const thing of game.land.ofKind('shrine')) if (!hasUsed(game, thing)) left++;
   const most = Math.min(MOST_LEVEL, level + left);
   while (level + ready < most && xp >= xpUpTo(level + ready + 1)) ready++;
   return { level, have: xp - xpUpTo(level), needs: xpFor(level), ready, top: level === most };

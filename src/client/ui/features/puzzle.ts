@@ -30,7 +30,7 @@ function nearestOn(a: Point, b: Point, p: Point): Point {
 }
 
 export const puzzle: StartScreen = app => {
-  const thingOf = ({ id }: Garden) => [...app.game.land.things.values()].find(t => t.kind === 'garden' && t.state.board === id);
+  const thingOf = ({ id }: Garden) => { for (const t of app.game.land.ofKind('garden')) if (t.state.board === id) return t; return undefined; };
   const canvas = document.getElementById('view') as HTMLCanvasElement;
   const all = FENCINGS.map(fencing => ({ fencing, garden: fencing.garden, view: viewOf(fencing.garden), wasSolved: true, leaveAt: 0 }));
   const row = all.filter(one => !one.garden.alone);

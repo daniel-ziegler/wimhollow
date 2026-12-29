@@ -38,7 +38,7 @@ function live(game: Game): Scene {
     frame(_, elapsed, near) {
       lamps = [];
       for (const [id, table] of mine) if (!hasBoard(game.land.things.get(id))) { table.group.removeFromParent(); mine.delete(id); }
-      for (const thing of game.land.things.values()) if (hasBoard(thing)) {
+      for (const thing of game.land.ofKind('cooking_fire')) if (hasBoard(thing)) {
         const shows = !near || near(thing.x, thing.z, 2.5), table = shows ? tableOf(game, thing.id)! : mine.get(thing.id);
         if (!table) continue;
         if (!table.group.parent) group.add(table.group);

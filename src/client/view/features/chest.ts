@@ -97,8 +97,8 @@ function live(game: Game): Scene {
     frame(now) {
       const boxes: THREE.Matrix4[] = [], ids: number[] = [], floating: THREE.Matrix4[] = [];
       missing.fade(0); hides = null;
-      for (const { id, kind, x, z, state } of game.land.things.values()) {
-        if (kind !== 'chest' || state.lock !== 'key') continue;
+      for (const { id, x, z, state } of game.land.ofKind('chest')) {
+        if (state.lock !== 'key') continue;
         const t = now - (tried.get(id) ?? -1e9), shake = t < RATTLE_MS ? Math.sin(t / 22) * (1 - t / RATTLE_MS) : 0;
         ids.push(id);
         boxes.push(place(x + shake * 0.035, Math.abs(shake) * 0.03, z, Number(state.turn ?? 0) * Math.PI / 2, 1, shake * 0.05));

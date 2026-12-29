@@ -18,7 +18,7 @@ interface Moment {
   /** What shows: around the middle between you and the place, or around the place itself. */
   wide: number; deep: number; between?: true; lasts: number; pace: number;
 }
-const ruin = ({ game }: App) => ruinOf(game.land.things.values());
+const ruin = ({ game }: App) => ruinOf(game.land.ofKind('ruin'));
 const mantis = ({ game }: App) => game.land.map.mantis;
 /** The places worth stopping for, in the order that people come to them. */
 const MOMENTS: readonly Moment[] = [

@@ -9,7 +9,7 @@ import { deckAt } from './decks';
 import { alongPerch, isPerched, STEEP } from './waterfall';
 import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
-import { nearestOn, solidRadius, thingInfo, type Thing } from './things';
+import { farFrom, nearestOn, solidRadius, thingInfo, type Thing } from './things';
 import { formOf, isEnd, LARGE_CURVE, tilesThrough } from './wall-forms';
 
 export interface Body { x: number; z: number; facing: number }
@@ -129,6 +129,18 @@ export class Land {
 
   /** All things of one kind, without going through the thousands of others. For whatever asks in every picture. */
   ofKind(kind: Thing['kind']): Iterable<Thing> { return this.thingsByKind.get(kind) ?? []; }
+
+  /** The closest thing that fits, less than `reach` away as `farFrom` measures it. It looks only at the tiles around, so it can be asked in every picture. */
+  nearestThing(from: { x: number; z: number }, reach: number, fits: (thing: Thing) => boolean): Thing | null {
+    let best: Thing | null = null;
+    // A thing can reach out of the tile that it is found by, as a canoe does.
+    const wide = Math.ceil(reach) + 2, cx = Math.floor(from.x), cz = Math.floor(from.z);
+    for (let tz = cz - wide; tz <= cz + wide; tz++) for (let tx = cx - wide; tx <= cx + wide; tx++) for (const thing of this.thingsOn(tx, tz)) {
+      const far = farFrom(thing, from);
+      if (far < reach && fits(thing)) { best = thing; reach = far; }
+    }
+    return best;
+  }
 
   thingsOn(tx: number, tz: number): readonly Thing[] {
     return !this.known(tx, tz) ? [] : this.thingsByTile.get(this.key(tx, tz)) ?? [];

@@ -30,7 +30,7 @@ export function trinketMenu(app: App, hides: () => boolean) {
 
   function shut() { open = null; box.hidden = true; drawn = ''; }
   const on = (side: Side, planter: Thing): TrinketId | null => { const t = planter.state[side]; return isTrinket(t) ? t : null; };
-  const cornerOf = (planter: Thing, side: Side) => { const thing = bedOf(game.land.things.values(), planter).find(t => hasCorner(t, side)) ?? planter, [x, y, z] = hangsAt(side === 'right', stepOfPlanter(planter) === 2); return { x: thing.x + x, y, z: thing.z + z }; };
+  const cornerOf = (planter: Thing, side: Side) => { const thing = bedOf(game.land.ofKind('planter'), planter).find(t => hasCorner(t, side)) ?? planter, [x, y, z] = hangsAt(side === 'right', stepOfPlanter(planter) === 2); return { x: thing.x + x, y, z: thing.z + z }; };
   function draw() {
     const planter = open && game.land.things.get(open.planter);
     if (!open || !planter || !canHang(planter, open.side)) { shut(); return; }
@@ -65,7 +65,7 @@ export function trinketMenu(app: App, hides: () => boolean) {
       const chosen = open && game.land.things.get(open.planter);
       if (open && (!chosen || hides() || far(chosen) > USE_REACH)) shut();
       near = open ? chosen ?? null : null;
-      if (!near && !hides()) for (const t of game.land.things.values()) if (t.kind === 'planter' && stepOfPlanter(t) && far(t) < (near ? far(near) : USE_REACH)) near = t;
+      if (!near && !hides()) for (const t of game.land.ofKind('planter')) if (stepOfPlanter(t) && far(t) < (near ? far(near) : USE_REACH)) near = t;
       SIDES.forEach((side, i) => {
         const button = buttons[i]!, shows = near !== null && canHang(near, side), has = shows ? on(side, near!) : null, name = has ? `Change the ${ITEMS[has].name}` : 'Hang a trinket here';
         app.pin(button, shows ? cornerOf(near!, side) : null);

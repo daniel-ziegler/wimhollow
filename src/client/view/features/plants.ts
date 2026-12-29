@@ -84,7 +84,7 @@ function live(game: Game): Scene {
     welcome: plants.welcome,
     frame(now) {
       const here: Growing<'gem'>[] = [];
-      for (const { id, kind, x, z, state } of game.land.things.values()) if (kind === 'gem_plant') here.push({ id, crop: 'gem', stage: Number(state.stage), x, y: 0, z });
+      for (const { id, x, z, state } of game.land.ofKind('gem_plant')) here.push({ id, crop: 'gem', stage: Number(state.stage), x, y: 0, z });
       plants.frame(now, here);
     },
   };

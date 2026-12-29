@@ -26,6 +26,8 @@ import { ahead } from './view/ahead';
 import { FEATURE_VIEWS } from './view/features';
 import { CREATURES } from './view/features/figures';
 import type { Near, Scene } from './view/features/scene';
+import type { Walker } from './view/land';
+import type { Lamp } from './view/sky';
 import type { Look, Pin, View } from './view/view';
 
 /** In tiles: how far the button floats over the top of a thing, and how close an angry or a peaceful enemy makes a click a blow. */
@@ -156,11 +158,16 @@ export class Adventuring implements App {
     lap('steps');
     for (const [name, scene] of this.scenes) { scene.frame?.(now, elapsed, near); lap(name); }
     for (const [name, screen] of this.screens) { screen.frame?.(now, elapsed); lap(`${name} screen`); }
-    this.view.walkers = this.scenes.flatMap(([, { walkers }]) => (walkers ? [...walkers] : []));
-    this.view.lamps = this.scenes.flatMap(([, { lamps }]) => lamps ?? []);
-    for (const [, { group, grounded }] of this.scenes) group.position.y = grounded ? 0 : this.view.lift;
+    const walkers: Walker[] = [], lamps: Lamp[] = [];
     this.view.nudge.x = this.view.nudge.z = 0;
-    for (const [, { nudge }] of this.scenes) if (nudge) { this.view.nudge.x += nudge.x; this.view.nudge.z += nudge.z; }
+    for (const [, scene] of this.scenes) {
+      if (scene.walkers) walkers.push(...scene.walkers);
+      if (scene.lamps) lamps.push(...scene.lamps);
+      scene.group.position.y = scene.grounded ? 0 : this.view.lift;
+      const { nudge } = scene;
+      if (nudge) { this.view.nudge.x += nudge.x; this.view.nudge.z += nudge.z; }
+    }
+    this.view.walkers = walkers; this.view.lamps = lamps;
   }
   /** Puts the button over what E would use, and the faint white line around it. */
   private mark(elapsed: number) {
@@ -178,12 +185,7 @@ export class Adventuring implements App {
   }
   /** The closest thing that can be used right now. */
   private nearest(from: { x: number; z: number }, reach: number, leave?: (thing: Thing) => boolean): Thing | null {
-    let best: Thing | null = null;
-    for (const thing of this.game.land.things.values()) {
-      const far = farFrom(thing, from);
-      if (far < reach && useWord(thing) && !leave?.(thing)) { best = thing; reach = far; }
-    }
-    return best;
+    return this.game.land.nearestThing(from, reach, thing => useWord(thing) !== null && !leave?.(thing));
   }
   /** Something to gather that the mouse is on. meant: only if the mouse was moved there. */
   private pointed(meant: boolean): Thing | null {

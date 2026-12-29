@@ -59,7 +59,7 @@ export class BorderGlow {
     // Only on your way into the harder side.
     const into = Math.hypot(going.x, going.z) > MOVED ? null : goesInto(this.game.land, me.x, me.z, going);
     if (!into) return;
-    const stones = [...this.game.land.things.values()].filter(t => t.kind === 'landmark' && isBorderLook(t.state.look) && far(t, me) < NEAR_STONES + GLOW.pair), close = stones.filter(t => !this.seen.has(t.id) && far(t, me) <= NEAR_STONES && passes(t, into));
+    const stones = [...this.game.land.ofKind('landmark')].filter(t => isBorderLook(t.state.look) && far(t, me) < NEAR_STONES + GLOW.pair), close = stones.filter(t => !this.seen.has(t.id) && far(t, me) <= NEAR_STONES && passes(t, into));
     // Both beside a path light up together.
     for (const stone of stones) if (!this.seen.has(stone.id) && !this.lit.has(stone.id) && close.some(c => far(c, stone) < GLOW.pair)) this.light(stone, now);
   }

@@ -70,7 +70,7 @@ export const wim: StartScreen = (app: App) => {
   const isHidden = () => document.body.classList.contains('at-cairns') || isHiding(), isQuiet = () => isHidden() || (showing.waits && !mine.isWarning);
   const away = () => Math.hypot(mine.at.x - game.position.x, mine.at.z - game.position.z);
   /** Beside something that still grows, E is for the plant. While that needs nothing, E does nothing: people who wanted to water it got Wim talking instead. A click on Wim still works. */
-  const atPlant = () => { const { x, z } = game.position; for (const t of game.land.things.values()) if (t.kind === 'planter' && cropOf(t) && !isRipe(t) && Math.hypot(t.x - x, t.z - z) < USE_REACH) return true; return false; };
+  const atPlant = () => { const { x, z } = game.position; for (const t of game.land.ofKind('planter')) if (cropOf(t) && !isRipe(t) && Math.hypot(t.x - x, t.z - z) < USE_REACH) return true; return false; };
   /** Whether it says that E talks to it. Where it leads you it speaks by itself, so there E only makes it say its short thing again. */
   const canTalk = () => mine.here && !mine.leading && still > STILL && !isBusy() && !atPlant() && !isQuiet() && away() < REACH;
   return {
