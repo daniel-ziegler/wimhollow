@@ -1,8 +1,9 @@
 // The loading screen. It is in index.html, so it covers everything from the first moment, and main.ts takes it away once the world is ready and draws smoothly.
 import './loading.css';
+import { isWaiting, turn } from '../waiting';
 
 /** Lets the browser show what changed before the page goes on. Pictures don't come while the page is out of sight, so it never waits long for one. */
-export const breath = () => new Promise<void>(done => {
+export const breath = () => isWaiting() ? turn() : new Promise<void>(done => {
   const late = setTimeout(done, 60);
   requestAnimationFrame(() => { clearTimeout(late); setTimeout(done); });
 });

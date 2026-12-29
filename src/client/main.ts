@@ -39,6 +39,7 @@ import { hasWim } from '../rules/features/wim';
 import type { OutfitNews } from '../rules/features/outfits';
 import { Colors, type Kept as KeptLook } from './ui/colors';
 import { madeAhead } from './land-ahead';
+import { isWaiting, standStill, whileWaiting } from './waiting';
 import { Lab } from './ui/lab';
 import { Notes, type Around } from './ui/notes';
 import { device, SpeedPanel } from './ui/speed';
@@ -419,7 +420,7 @@ const LONGEST = { pictures: 12_000, smooth: APART ? 0 : 1500 };
 /** Call after each picture that is drawn behind the loading screen. It goes when the ground around you is there and the game runs smoothly. */
 function settle(elapsed: number) {
   // The screen for your look needs two pictures, which show it up close, before anyone may see it.
-  if (after >= 0) { if (++after === 2) reveal(); return; }
+  if (after >= 0) { if (++after === 2) { if (isWaiting()) standStill(reveal); else reveal(); } return; }
   const done = hurry(30);
   const growing = done < 1 || !!view.forest?.missing;
   view.blind = growing;
@@ -524,6 +525,7 @@ view.renderer.setAnimationLoop(() => {
     throw error;
   }
 });
+void whileWaiting(picture);
 function picture() {
   const now = performance.now(), elapsed = now - last;
   last = now; nextPicture();
