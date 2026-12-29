@@ -100,7 +100,7 @@ const HALO = `<svg class="halo" viewBox="0 0 200 200" aria-hidden="true"><polygo
 const GLOW = `<svg class="glow" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#59b3a4"/></svg>`;
 
 /** For the workbench: what was just made flies from there to its place, and can be taken in hand at once. */
-export const handOver: { made(item: ItemId, from: DOMRect): void; takeUp(item: ItemId): void; /** The recipes that this person hasn't looked at yet. */ fresh(): RecipeId[]; looked(recipes: RecipeId[]): void; /** Opens the patchwork, for whoever has one. */ openBoard(): void; /** Opens the bag at this recipe. */ showRecipe(id: RecipeId): void } = { made() {}, takeUp() {}, fresh: () => [], looked() {}, openBoard() {}, showRecipe() {} };
+export const handOver: { made(item: ItemId, from: DOMRect): void; takeUp(item: ItemId): void; /** The recipes that this person hasn't looked at yet. */ fresh(): RecipeId[]; looked(recipes: RecipeId[]): void; /** Opens the patchwork, for whoever has one. */ openBoard(): void; } = { made() {}, takeUp() {}, fresh: () => [], looked() {}, openBoard() {} };
 
 export const bag: StartScreen = app => {
   const { game } = app, hud = document.getElementById('hud')!;
@@ -831,7 +831,6 @@ export const bag: StartScreen = app => {
     });
   };
   handOver.openBoard = () => { if (!canSew(game)) return; if (!open) show(true); if (!showsBoard) { page = 'board'; shown = null; draw(); } };
-  handOver.showRecipe = id => { if (!game.recipes.has(id)) return; if (!open) show(true); bagShut = false; page = 'recipes'; seek = ''; trail = []; pick(id); };
   handOver.takeUp = item => { if (inSlot(hand) === item) return; const slot = item === 'builders_wand' && game.gear ? WAND : item === made ? FRESH : bar.indexOf(item); if (slot >= 0) { hand = null; take(slot); } };
 
   return {
