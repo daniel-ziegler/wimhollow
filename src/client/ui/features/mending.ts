@@ -30,11 +30,12 @@ export const mending: StartScreen = app => {
   let says: { rows: readonly string[]; at: readonly number[]; from: number; said: number; then: (() => void) | null } | null = null;
   let runs = false, wide = false, wayTold = false, last: Finished | null = null;
   const say = (line: WimLineId, at: readonly number[], from: number, then: (() => void) | null = null) => { says = { rows: wimRows(line), at, from, said: 0, then }; };
-  const free = () => { runs = false; wim.holds = null; document.body.classList.remove('mending'); if (wide) app.look(null); wide = false; };
-  const screen = () => last ??= finishedScreen(['Half of the old city stands again.', 'Far off, among the flowers, something turns over in its sleep.'], () => {});
+  const free = () => { runs = false; wim.holds = null; wim.telling = false; document.body.classList.remove('mending'); if (wide) app.look(null); wide = false; };
+  const screen = () => last ??= finishedScreen(['Half of the old city stands again.', 'Far off, among the flowers, something turns over in its sleep.'], () => { wim.telling = false; });
   /** The ending is over, once for each person, right after Wim's last line. Whatever comes after the story begins here. */
   const ended = () => screen().open();
-  const closes = (from: number) => say('mend.done', SAYS.done, from, ended);
+  /** From the rebuilding until the last screen closes he speaks by himself, near you, and nobody has to press anything. */
+  const closes = (from: number) => { wim.telling = true; say('mend.done', SAYS.done, from, ended); };
   const still = () => runs || last?.shown === true;
   return {
     welcome() { shard.stop(); hearMending(game, null); seeMending(game, null); says = null; free(); last?.hide(); sounds.stop(); /* /?stage=ending&finished */ if (query.has('finished') && game.land.map.market === 'large') ended(); },
@@ -45,7 +46,7 @@ export const mending: StartScreen = app => {
       shard.stop();
       hearMending(game, stage);
       if (since !== undefined && since < MENDED) {
-        seeMending(game, since); runs = true; wayTold = true; document.body.classList.add('mending');
+        seeMending(game, since); runs = wim.telling = true; wayTold = true; document.body.classList.add('mending');
         window.dispatchEvent(new Event('blur')); // lets go of every key and press
         say('mend.wakes', SAYS.wakes, performance.now() - since);
         if (since < 1000) sounds.wakes();

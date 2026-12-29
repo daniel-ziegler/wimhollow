@@ -26,7 +26,7 @@ export function shardMoment(app: App, sounds: ReturnType<typeof mendSounds>, don
   const { game } = app, wim = companionOf(game);
   let clear = 0, waited = 0, said: number | null = null, formed = false, taking = false, looks = false, from = { x: 0, y: 0, z: 0 };
   const lookBack = () => { if (looks) app.look(null); looks = false; };
-  const stop = () => { if (!shardOf(game)) return; dropShard(game); wim.holds = null; lookBack(); };
+  const stop = () => { if (!shardOf(game)) return; dropShard(game); wim.holds = null; wim.telling = false; lookBack(); };
   const end = () => { stop(); done(); };
   return {
     /** Whether there is a shard to see, so that everything else about it waits. */
@@ -48,7 +48,7 @@ export function shardMoment(app: App, sounds: ReturnType<typeof mendSounds>, don
         if (waited > WAITS) { end(); return; }
         if (clear < CLEAR || !wim.here) return;
         shard.takes = waited = 0; from = { ...wim.at };
-        wim.hush();
+        wim.hush(); wim.telling = true;
         if (away < LOOKS) { app.look({ x: shard.x - DOWN.x * 0.4, z: shard.z - DOWN.z * 0.4, wide: 13, deep: 10, pace: 1100 }); looks = true; }
       }
       const t = shard.takes += ms;
