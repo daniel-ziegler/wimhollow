@@ -20,29 +20,29 @@ export interface Crop {
   only?: HomeId;
 }
 const DAY = ROUND_MS;
-/** Never rename one, because planters are saved with it. The wheel for choosing a seed shows them in this order. The times are in days of the game, of 18 minutes each: from a little over half of one to two, because more felt far too slow in two playtests. */
+/** Never rename one, because planters are saved with it. The wheel for choosing a seed shows them in this order. The times are in days of the game, of 18 minutes each: from half of one to one and a half, because more felt far too slow in two playtests. None takes longer in a plain planter than its wild patch needs to come back (`wildBack`), and a better planter makes it faster still. */
 export const CROPS = {
-  dewberry: { seed: 'dewberry_seed', fruit: 'dewberry', grows: 1 * DAY, again: 0.6 * DAY, gives: [2, 4], back: 0.1 },
-  bellsquash: { seed: 'bellsquash_seed', fruit: 'bellsquash', grows: 0.6 * DAY, gives: [3, 5], back: 1 },
-  moonmorel: { seed: 'moonmorel_seed', fruit: 'moonmorel', shade: true, grows: 1.5 * DAY, gives: [3, 5], back: 1 },
-  cloudberry: { seed: 'cloudberry_seed', fruit: 'cloudberry', grows: 1.25 * DAY, again: 1 * DAY, gives: [2, 4], back: 0.1 },
-  starberry: { seed: 'starberry_seed', fruit: 'starberry', grows: 0.6 * DAY, gives: [3, 5], back: 1 },
+  dewberry: { seed: 'dewberry_seed', fruit: 'dewberry', grows: 0.75 * DAY, again: 0.5 * DAY, gives: [2, 4], back: 0.1 },
+  bellsquash: { seed: 'bellsquash_seed', fruit: 'bellsquash', grows: 0.5 * DAY, gives: [3, 5], back: 1 },
+  moonmorel: { seed: 'moonmorel_seed', fruit: 'moonmorel', shade: true, grows: 1.25 * DAY, gives: [3, 5], back: 1 },
+  cloudberry: { seed: 'cloudberry_seed', fruit: 'cloudberry', grows: 1 * DAY, again: 0.75 * DAY, gives: [2, 4], back: 0.1 },
+  starberry: { seed: 'starberry_seed', fruit: 'starberry', grows: 0.5 * DAY, gives: [3, 5], back: 1 },
   /** As fast and as good as in the grass, see features/plants.ts. */
   gem: { seed: 'gem_seed', fruit: 'glow_gem', grows: 120_000, again: 80_000, gives: [2, 2], back: 0.25 },
-  elderberry: { seed: 'elderberry_seed', fruit: 'elderberry', grows: 1.75 * DAY, again: 1 * DAY, gives: [2, 4], back: 0.1 },
-  lantern_gourd: { seed: 'lantern_gourd_seed', fruit: 'lantern_gourd', grows: 2 * DAY, gives: [2, 4], back: 1 },
-  acorn_squash: { seed: 'acorn_squash_seed', fruit: 'acorn_squash', grows: 1.5 * DAY, gives: [2, 4], back: 1 },
-  unicorn_carrot: { seed: 'unicorn_carrot_seed', fruit: 'unicorn_carrot', grows: 1 * DAY, gives: [3, 5], back: 1 },
-  bilberry: { seed: 'bilberry_seed', fruit: 'bilberry', grows: 1.5 * DAY, again: 0.6 * DAY, gives: [2, 4], back: 0.1 },
-  buckwheat: { seed: 'buckwheat_seed', fruit: 'buckwheat', grows: 1 * DAY, gives: [3, 5], back: 1 },
-  button_squash: { seed: 'button_squash_seed', fruit: 'button_squash', grows: 1.25 * DAY, gives: [2, 4], back: 1 },
-  heartbeet: { seed: 'heartbeet_seed', fruit: 'heartbeet', grows: 1.25 * DAY, gives: [3, 5], back: 1 },
-  moon_truffle: { seed: 'moon_truffle_seed', fruit: 'moon_truffle', shade: true, grows: 2 * DAY, gives: [2, 3], back: 1 },
+  elderberry: { seed: 'elderberry_seed', fruit: 'elderberry', grows: 1.5 * DAY, again: 0.75 * DAY, gives: [2, 4], back: 0.1 },
+  lantern_gourd: { seed: 'lantern_gourd_seed', fruit: 'lantern_gourd', grows: 1.5 * DAY, gives: [2, 4], back: 1 },
+  acorn_squash: { seed: 'acorn_squash_seed', fruit: 'acorn_squash', grows: 1.25 * DAY, gives: [2, 4], back: 1 },
+  unicorn_carrot: { seed: 'unicorn_carrot_seed', fruit: 'unicorn_carrot', grows: 0.75 * DAY, gives: [3, 5], back: 1 },
+  bilberry: { seed: 'bilberry_seed', fruit: 'bilberry', grows: 1.25 * DAY, again: 0.5 * DAY, gives: [2, 4], back: 0.1 },
+  buckwheat: { seed: 'buckwheat_seed', fruit: 'buckwheat', grows: 0.75 * DAY, gives: [3, 5], back: 1 },
+  button_squash: { seed: 'button_squash_seed', fruit: 'button_squash', grows: 1 * DAY, gives: [2, 4], back: 1 },
+  heartbeet: { seed: 'heartbeet_seed', fruit: 'heartbeet', grows: 1 * DAY, gives: [3, 5], back: 1 },
+  moon_truffle: { seed: 'moon_truffle_seed', fruit: 'moon_truffle', shade: true, grows: 1.5 * DAY, gives: [2, 3], back: 1 },
   // These two lie in the Hollow anyway. Taking one there gives a spore the first time, and then now and again, see features/gathering.ts.
-  glowcap: { seed: 'glowcap_seed', fruit: 'glowcap', shade: true, grows: 0.6 * DAY, gives: [3, 5], back: 1 },
-  rose_truffle: { seed: 'rose_truffle_seed', fruit: 'rose_truffle', shade: true, grows: 2 * DAY, gives: [2, 3], back: 1 },
+  glowcap: { seed: 'glowcap_seed', fruit: 'glowcap', shade: true, grows: 0.5 * DAY, gives: [3, 5], back: 1 },
+  rose_truffle: { seed: 'rose_truffle_seed', fruit: 'rose_truffle', shade: true, grows: 1.5 * DAY, gives: [2, 3], back: 1 },
   /** From the mountain, and at home only in a Mountain Planter. Its seeds come as those spores do. */
-  edelweiss: { seed: 'edelweiss_seed', fruit: 'edelweiss', only: 'mountain', grows: 1.75 * DAY, gives: [2, 3], back: 1 },
+  edelweiss: { seed: 'edelweiss_seed', fruit: 'edelweiss', only: 'mountain', grows: 1.5 * DAY, gives: [2, 3], back: 1 },
 } as const satisfies Record<string, Crop>;
 export type CropId = keyof typeof CROPS;
 export const CROP_IDS = Object.keys(CROPS) as CropId[];
@@ -77,8 +77,10 @@ export const bestSickle = (bag: Readonly<Items>): SickleId | null => (bag.harves
 /** A plant that stays has only its leaves left: it goes back to this stage. */
 export const CUT_TO = 1;
 
-/** The crops that also grow wild, by the kind of thing. Picking one gives `fruit`, and a seed the first time and then this often. It is back after a day. */
-export const WILD = { fruit: 2, seed: 0.25, back: ROUND_MS } as const;
+/** The crops that also grow wild, by the kind of thing. Picking one gives `fruit`, and a seed the first time and then this often. back: how soon it is there again at the earliest, see `wildBack`. */
+export const WILD = { fruit: 2, seed: 0.25, back: 1.25 * ROUND_MS } as const;
+/** How long a wild patch is gone after somebody picked it: a day and a quarter, or as long as the plant takes in a plain planter if that is more, so that growing it at home is always worth it. */
+export const wildBack = (crop: CropId) => Math.max(WILD.back, CROPS[crop].grows);
 export const WILD_CROPS = {
   wild_dewberry: 'dewberry', wild_bellsquash: 'bellsquash', wild_moonmorel: 'moonmorel', wild_cloudberry: 'cloudberry', wild_starberry: 'starberry',
   wild_elderberry: 'elderberry', wild_lantern_gourd: 'lantern_gourd', wild_acorn_squash: 'acorn_squash', wild_unicorn_carrot: 'unicorn_carrot',
