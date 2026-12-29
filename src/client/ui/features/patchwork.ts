@@ -41,6 +41,7 @@ import { dusk, roomForPiece, roomForPocket, ShowsHow, TINT, tints, verdict, whyN
 import { stepsTip, sumCards } from './patchwork-sum';
 import type { StartScreen } from './screen';
 import { drawnIn } from '../drawn';
+import { isWire, wireAlone, wireGrip, wireLit, wireOn } from '../wire';
 
 /** One square of the board in its drawing. */
 const Q = 64;
@@ -68,6 +69,7 @@ let current: () => Board | null = () => null;
 export const boardNow = () => current();
 
 function art(placed: Placed): string {
+  if (isWire(placed.item)) return '';
   const cells = cellsOf(placed), xs = cells.map(c => c[0]), ys = cells.map(c => c[1]), left = Math.min(...xs), top = Math.min(...ys), wide = Math.max(...xs) - left + 1, tall = Math.max(...ys) - top + 1;
   const x = (left + wide / 2) * Q, y = (top + tall / 2) * Q, url = clothUrl(placed.item), long = Math.max(wide, tall) === 3 && Math.min(wide, tall) === 1;
   const shaped = shapedArt(placed, cells, Q);
@@ -131,7 +133,7 @@ function sunny(cells: readonly Cell[], much: number): string {
 /** Spirit energy on its way: light in its color that runs along the edge of all that is connected to the pendant, and over from one to the next. Above it the order in which chains go off, so that the light never covers a number. */
 function currents(pieces: readonly Placed[], does: Working): string {
   const { flows, cores } = does, kind = cores.pendant && energyIn(cores.pendant.item), orders = does.chains.length ? ordersOf(pieces, does, chainsOn({ spaces: [], pieces: [...pieces] }, does)) : '';
-  const light = kind && flows.length ? `<g class="flows ${kind}">${flows.map(f => f.to).map(id => edgeLit(pieces[id]!.item, cellsOf(pieces[id]!))).join('')}${flows.map(f => `<g transform="${over(f)}">${bridge}</g>`).join('')}</g>` : '';
+  const light = kind && flows.length ? `<g class="flows ${kind}">${flows.map(f => f.to).map(id => isWire(pieces[id]!.item) ? wireLit(pieces, flows, id, Q) : edgeLit(pieces[id]!.item, cellsOf(pieces[id]!))).join('')}${flows.filter(f => !isWire(pieces[f.from]!.item) && !isWire(pieces[f.to]!.item)).map(f => `<g transform="${over(f)}">${bridge}</g>`).join('')}</g>` : '';
   return light || orders ? `<g class="runs-over">${light}${orders}</g>` : '';
 }
 /** A patch that uses energy and isn't connected: a drop with nothing in it. */
@@ -140,12 +142,12 @@ const stopped = (cells: readonly Cell[]) => { const x = cells.reduce((n, c) => n
 /** The energy of the pendant on the board, or of the last one there. */
 let energy: Energy = 'yellow';
 /** A piece as it lies, before anything says what it helps. A patch that gives energy looks like a cell of the pendant's battery everywhere. */
-const plainBack = (item: ItemId, cells: readonly Cell[]) => (isCell(item) ? cellBack(cells, energy, true) : back(item, cells));
+const plainBack = (item: ItemId, cells: readonly Cell[], thick = 1) => (isWire(item) ? wireGrip(cells, Q) + wireAlone(cells, Q, energy, thick) : isCell(item) ? cellBack(cells, energy, true) : back(item, cells));
 /** A piece by itself, for the pieces beside the board. */
 function alone(item: ItemId, turn = 0, over = false, least = 2): string {
   const placed: Placed = { item, x: 0, y: 0, turn, ...(over && { over: true as const }) }, cells = cellsOf(placed), wide = Math.max(...cells.map(c => c[0])) + 1, tall = Math.max(...cells.map(c => c[1])) + 1, size = Math.max(wide, tall, least);
   const free = pieceOf(item)!.arrows.map(([cell, way]) => { const [x, y] = cells[cell]!; return arrow({ x, y, way: (way + turn) % 4, state: 'on', element: pieceOf(item)!.turns ?? null }); }).join('') + behind(item, cells, turn);
-  return `<svg viewBox="${(wide - size) / 2 * Q - 4} ${(tall - size) / 2 * Q - 4} ${size * Q + 8} ${size * Q + 8}" aria-hidden="true">${plainBack(item, cells)}${art(placed)}${side(placed)}${free}</svg>`;
+  return `<svg viewBox="${(wide - size) / 2 * Q - 4} ${(tall - size) / 2 * Q - 4} ${size * Q + 8} ${size * Q + 8}" aria-hidden="true">${plainBack(item, cells, Math.min(size / 1.25, 2))}${art(placed)}${side(placed)}${free}</svg>`;
 }
 /** A piece as it hangs at the pointer, as large as on the board. hangs: the square of it that the pointer has. */
 function hanging(item: ItemId, turn: number, over: boolean, hangs: number): string {
@@ -590,7 +592,7 @@ export const patchwork: StartScreen = app => {
   /** What lies above the pieces. It is a drawing of its own, so that only what changed in it is drawn again. */
   let above: { on: Element; is: ReturnType<typeof drawnIn> } | null = null;
   /** The pictures in the list, which only change when somebody turns one, or when the battery on the board has another element. */
-  const pictures = new Map<string, string>(), pictureOf = (item: ItemId) => { const key = `${item} ${turns.get(item)} ${overs.has(item)} ${isCell(item) ? energy : ''}`; let is = pictures.get(key); if (is === undefined) pictures.set(key, is = alone(item, turns.get(item), overs.has(item), 1.25)); return is; };
+  const pictures = new Map<string, string>(), pictureOf = (item: ItemId) => { const key = `${item} ${turns.get(item)} ${overs.has(item)} ${isCell(item) || isWire(item) ? energy : ''}`; let is = pictures.get(key); if (is === undefined) pictures.set(key, is = alone(item, turns.get(item), overs.has(item), 1.25)); return is; };
   /** A swap moved pieces about in the drawing, so it has to be drawn anew. That happens once they have landed, so that the next drag doesn't wait for it. */
   let moved = false, tidies = 0;
   /** Writes the numbers beside the board, if that hasn't happened yet for the last drawing. Returns whether anything changed. */
@@ -622,7 +624,7 @@ export const patchwork: StartScreen = app => {
     const makesRoom = preview?.ok ? preview.swap ?? preview.pushes : undefined, lands = (p: Placed) => !!makesRoom?.moves.some(m => m.to.item === p.item && m.to.x === p.x && m.to.y === p.y);
     const battery = batteryOf(shown.pieces, does_), charged = new Set([...battery?.pieces ?? [], ...battery?.apart ?? []]), hollow = new Set(battery?.empty);
     if (battery) energy = battery.kind;
-    const drawn = shown.pieces.map((p, id) => `<g class="piece ${whyNot(shown, id, does_) ? 'loose' : ''} ${mine(p) ? (moving && (!preview?.ok || home) ? 'lifted' : 'held') : ''} ${lands(p) ? 'lands' : ''} ${makesRoom && mine(p) ? 'raised' : ''}" ${makesRoom && (mine(p) || lands(p)) ? `style="--lift:${SWAPS.lift};--wait:${SWAPS.wait}ms"` : ''} data-piece="${id}" data-cells="${cellsOf(p).map(c => c.join()).join(' ')}" ${touch ? '' : `data-tip="${p.item}"`} tabindex="0" role="button" aria-label="${ITEMS[p.item].name}">${halo(cellsOf(p))}${battery && id !== battery.pieces[0] && (charged.has(id) || hollow.has(id)) ? cellBack(cellsOf(p), battery.kind, hollow.has(id)) : back(p.item, cellsOf(p), helps(p, id))}${mine(p) ? cellsOf(p).map(([x, y]) => `<rect x="${x * Q + 7}" y="${y * Q + 7}" width="${Q - 14}" height="${Q - 14}" rx="11" fill="#fff" opacity=".45"/>`).join('') : ''}${art(p)}${side(p)}${veil(cellsOf(p))}</g>`);
+    const drawn = shown.pieces.map((p, id) => `<g class="piece ${whyNot(shown, id, does_) ? 'loose' : ''} ${mine(p) ? (moving && (!preview?.ok || home) ? 'lifted' : 'held') : ''} ${lands(p) ? 'lands' : ''} ${makesRoom && mine(p) ? 'raised' : ''}" ${makesRoom && (mine(p) || lands(p)) ? `style="--lift:${SWAPS.lift};--wait:${SWAPS.wait}ms"` : ''} data-piece="${id}" data-cells="${cellsOf(p).map(c => c.join()).join(' ')}" ${touch ? '' : `data-tip="${p.item}"`} tabindex="0" role="button" aria-label="${ITEMS[p.item].name}">${halo(cellsOf(p))}${battery && id !== battery.pieces[0] && (charged.has(id) || hollow.has(id)) ? cellBack(cellsOf(p), battery.kind, hollow.has(id)) : isWire(p.item) ? wireOn(shown.pieces, does_.flows, id, Q) : back(p.item, cellsOf(p), helps(p, id))}${mine(p) && !isWire(p.item) ? cellsOf(p).map(([x, y]) => `<rect x="${x * Q + 7}" y="${y * Q + 7}" width="${Q - 14}" height="${Q - 14}" rx="11" fill="#fff" opacity=".45"/>`).join('') : ''}${art(p)}${side(p)}${isWire(p.item) ? '' : veil(cellsOf(p))}</g>`);
     // What is held lies on top, and below it whatever makes room for it slides out.
     const pieces = makesRoom ? [...drawn.filter((_, id) => !mine(shown.pieces[id]!)), `<g>${fliers(makesRoom, asItLies)}</g>`, ...drawn.filter((_, id) => mine(shown.pieces[id]!))] : drawn;
     /** How many patches do nothing. */
@@ -765,7 +767,7 @@ export const patchwork: StartScreen = app => {
   /** The picture of a group at the pointer. */
   function groupArt({ cells, at }: Group, turn: number): string {
     const pockets = pocketsIn(board), cloth = cells.filter(c => pockets.has(keyOf(...c))), all = board.pieces.filter(p => inGroup(cells, p));
-    return `<svg viewBox="${(at[0] - 0.5) * Q} ${(at[1] - 0.5) * Q} ${Q * 2} ${Q * 2}" style="overflow:visible"><g transform="rotate(${turn * 90} ${(at[0] + 0.5) * Q} ${(at[1] + 0.5) * Q})">${cloth.length ? linen(cloth) : ''}${all.map(p => `${back(p.item, cellsOf(p))}${art(p)}${side(p)}`).join('')}${picks(cells)}<g class="cant">${verdict(cells, 'no')}</g></g></svg>`;
+    return `<svg viewBox="${(at[0] - 0.5) * Q} ${(at[1] - 0.5) * Q} ${Q * 2} ${Q * 2}" style="overflow:visible"><g transform="rotate(${turn * 90} ${(at[0] + 0.5) * Q} ${(at[1] + 0.5) * Q})">${cloth.length ? linen(cloth) : ''}${all.map(p => `${isWire(p.item) ? plainBack(p.item, cellsOf(p)) : back(p.item, cellsOf(p))}${art(p)}${side(p)}`).join('')}${picks(cells)}<g class="cant">${verdict(cells, 'no')}</g></g></svg>`;
   }
   /** Keeps hold of the piece where it now lies, so that it can be turned or moved on. */
   function put(tried: Try, keep: boolean) {
