@@ -168,7 +168,7 @@ class ElementScene implements Scene {
     const tick = () => { if ((this.growing.get(id) ?? 0) < this.now) return; this.use('life', 700).lift('life', at, 1, 700); this.in(LIFE.every, tick); };
     this.in(LIFE.every, tick);
   }
-  /** What a slash that flies loses on its way. Drops of fire, stars and sprouts are drawn there by themselves (pack/flying-slash.ts). */
+  /** What a slash that flies loses on its way. Drops of fire and sprouts are drawn there by themselves (pack/flying-slash.ts). */
   private leaves(e: Element, { x, y, z }: End, dir: number) {
     const sin = Math.sin(dir), cos = Math.cos(dir), fx = this.use(e, 1200); this.ripples.pass(e, { x: x - sin * 0.5, z: z - cos * 0.5 }, { x, z }, 1, 0.9);
     if (e === 'lightning') fx.arcTo(e, () => ({ x, y, z }), () => ({ x: x + sin * 0.5, y: 0.03, z: z + cos * 0.5 }), 190, 0.55, 0.05);
