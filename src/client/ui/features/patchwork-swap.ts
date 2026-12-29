@@ -108,7 +108,7 @@ export function showWay(svg: SVGSVGElement, swap: Swap | undefined) {
 export function play(svg: SVGSVGElement, { moves, bags }: Swap, held: Element | null, find: (p: Placed) => SVGGElement | null, draw: (p: Placed) => string) {
   // It goes on from where the picture of its way has just brought it.
   const went = gone(); shown = null;
-  const over = svg.querySelector('.over'), time = SWAPS.time;
+  const over = svg.querySelector(':scope > .upper'), time = SWAPS.time;
   if (!over || calm.matches || typeof svg.animate !== 'function') return;
   const fades = (g: Element) => g.animate([{ opacity: 0 }, { opacity: 0, offset: 0.7 }, { opacity: 1 }], { duration: time });
   fades(over);

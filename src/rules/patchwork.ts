@@ -283,7 +283,14 @@ const HOMES: Record<WearSlot, Spot> = { weapon: { x: 2, y: 1, turn: 0 }, offhand
 
 export const keyOf = (x: number, y: number) => y * FIELD + x;
 export const inField = ([x, y]: Cell) => x >= 0 && y >= 0 && x < FIELD && y < FIELD;
-function turned(cells: readonly Cell[], turn: number): Cell[] {
+function turned(cells: readonly Cell[], turn: number): readonly Cell[] {
+  let ways = shapes.get(cells);
+  if (!ways) shapes.set(cells, ways = []);
+  return ways[turn] ??= turnedOnce(cells, turn);
+}
+/** Every shape in each turn, because dragging a patch asks for them thousands of times. */
+const shapes = new WeakMap<readonly Cell[], (readonly Cell[])[]>();
+function turnedOnce(cells: readonly Cell[], turn: number): Cell[] {
   let now = [...cells];
   for (let i = 0; i < turn; i++) now = now.map(([x, y]) => [-y, x] as const);
   const left = Math.min(...now.map(c => c[0])), top = Math.min(...now.map(c => c[1]));
@@ -313,9 +320,18 @@ export const zoneOf = (item: ItemId): Zone | null => { const { counts, sewn } = 
 /** Every pocket on the field. */
 export const pocketsIn = (board: Board): Set<number> => new Set(board.spaces.map(c => keyOf(...c)));
 
+/** What the pockets and pieces of a board cover. Remembered, because looking for room asks this for every square and turn. Whoever still puts a board together only adds to it, so counting is enough to notice. */
+function lieOf(board: Board): { pockets: ReadonlySet<number>; taken: ReadonlySet<number> } {
+  const known = lies.get(board);
+  if (known && known.pieces === board.pieces.length && known.spaces === board.spaces.length) return known;
+  const now = { pieces: board.pieces.length, spaces: board.spaces.length, pockets: pocketsIn(board), taken: new Set(board.pieces.flatMap(cellsOf).map(c => keyOf(...c))) };
+  lies.set(board, now);
+  return now;
+}
+const lies = new WeakMap<Board, { pieces: number; spaces: number; pockets: ReadonlySet<number>; taken: ReadonlySet<number> }>();
 /** Whether a piece may lie there. The board must not have it anywhere else. */
 export function fits(board: Board, placed: Placed): boolean {
-  const cells = cellsOf(placed), pockets = pocketsIn(board), taken = new Set(board.pieces.flatMap(cellsOf).map(c => keyOf(...c))), { free } = PIECES[placed.item]!;
+  const cells = cellsOf(placed), { pockets, taken } = lieOf(board), { free } = PIECES[placed.item]!;
   return cells.every(c => inField(c) && !taken.has(keyOf(...c)) && pockets.has(keyOf(...c)) !== !!free);
 }
 /** Whether pockets may lie on these squares: not on others, and not under what people wear. */
