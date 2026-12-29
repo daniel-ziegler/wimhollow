@@ -112,24 +112,56 @@ function growing(): Shape[] {
   for (const [i, [x, zz]] of ([[-1.9, -1.2], [-1.6, -0.95], [-2.15, -0.85], [1.2, -1.6], [1.5, -1.4], [0.2, -1.5], [2.3, -0.9], [2.55, -1.15], [-0.6, -2.0], [-0.3, -1.8]] as const).entries()) out.push(...flower(x, highOf(x, zz) + 0.1, zz, i % 4 < 2 ? W : P, 0.12));
   return out;
 }
-/** The slab of the door, with the spirits' sign on it. It sinks into the ground. */
+/** The door, with the old spirits' sign carved into it, in a rim of old bronze. It sinks into the ground, and comes up again behind whoever leaves for good. */
 export const doorSlab = (): { solid: Shape[]; glow: Shape[] } => {
   const on = (x: number, y: number) => V(x, y, 0.17), slab = soft(rings(6, 48, (t, a) => {
     const far = t < 0.17 ? t / 0.17 : t > 0.83 ? (1 - t) / 0.17 : 1, front = t < 0.5 ? 1 : -1, d = V(Math.cos(a), Math.sin(a), 0), w = DOOR.wide + 0.02, h = DOOR.tall;
     const r = d.y >= 0 ? w : Math.min(w / Math.max(1e-4, Math.abs(d.x)), h / Math.max(1e-4, Math.abs(d.y)));
     return V(d.x * r * far, h + d.y * r * far, front * (t > 0.3 && t < 0.7 ? 0.1 : 0.15));
-  }), STONE);
-  return { solid: [slab], glow: [line(circle(0, 1.05, 0.5, 14), 0.045, on, true), line(Array.from({ length: 16 }, (_, i) => { const a = i * 0.62, r = 0.05 + i * 0.021; return [Math.sin(a) * r, 1.05 + Math.cos(a) * r] as const; }), 0.06, on), line([[0, 0.48], [0, 0.14]], 0.05, on), line([[-0.28, 0.42], [-0.22, 0.14]], 0.04, on), line([[0.28, 0.42], [0.22, 0.14]], 0.04, on)] };
+  }), [0x978a94, 0xcabcae, 0xe9dec6]);
+  const w = DOOR.wide - 0.1, over = Array.from({ length: 13 }, (_, i): Three => { const a = Math.PI * i / 12; return [-Math.cos(a) * w, DOOR.tall + Math.sin(a) * w, 0.14]; });
+  const rim = soft(tube([[-w, 0.02, 0.14], [-w, 0.6, 0.14], ...over, [w, 0.6, 0.14], [w, 0.02, 0.14]], () => 0.055, 60, 10), BRONZE);
+  const studs = [-1, 1].flatMap(s => [0.32, 0.95].map(y => put(soft(new THREE.SphereGeometry(0.075, 12, 8), BRONZE), [s * w, y, 0.17], [0, 0, 0])));
+  // A spiral that grows out of the ground like a young fern, in a ring that is open below, with a drop of light at each side and above.
+  const y = 1.14, spiral = Array.from({ length: 22 }, (_, i) => { const a = i * 0.5 - 1.08, r = 0.025 + i * 0.0108; return [Math.sin(a) * r, y + Math.cos(a) * r] as const; });
+  const drop = (a: number) => line([[Math.sin(a) * 0.51, y + Math.cos(a) * 0.51], [Math.sin(a) * 0.62, y + Math.cos(a) * 0.62]], 0.06, on);
+  return { solid: [slab, rim, ...studs], glow: [
+    line(spiral, 0.06, on), line(circle(0, y, 0.41, 20, -2.55, 2.55), 0.04, on), line([[0.02, 0.78], [-0.01, 0.55], [0, 0.32]], 0.055, on),
+    ...[-1, 1].map(s => line([[s * 0.03, 0.42], [s * 0.15, 0.5], [s * 0.25, 0.46], [s * 0.24, 0.38], [s * 0.18, 0.39]], 0.04, on)), ...[-1.5, -0.75, 0, 0.75, 1.5].map(drop),
+  ] };
 };
-/** The way in, dark at the top and full of the light from within further down. */
+/** A flat arch like the door's, `w` to each side, with its round top beginning at `tall`. */
+const archway = (w: number, tall: number, z: number, y = 0.02) => { const s = new THREE.Shape(); s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(w, tall); s.absarc(0, tall, w, 0, Math.PI, false); s.closePath(); return new THREE.ShapeGeometry(s, 20).translate(0, y, z); };
+const flat = (shape: Shape, color: number) => bare(soft(shape, [color, color, color]));
+/** The way in: a dark porch, at its end a smaller arch of stones, and behind that the light of the crystal in clean steps. Each step is an arch of its own, as if one door came after the other. */
 function wayIn(): Shape[] {
-  const w = DOOR.wide * 2, back = DOOR.z - 0.95, wall = new THREE.PlaneGeometry(w, 2, 14, 18).translate(0, 1, back), floor = new THREE.PlaneGeometry(w, 1.0, 14, 10).rotateX(-Math.PI / 2).translate(0, 0.03, back + 0.5);
-  const sides = [-1, 1].map(s => new THREE.PlaneGeometry(1.0, 2, 10, 14).rotateY(-s * Math.PI / 2).translate(s * (DOOR.wide - 0.01), 1, back + 0.5));
-  // The light follows the picture and not the shapes, so nobody sees where the floor ends.
-  const glows = (c: Corner) => { const up = c.p.y * 0.766 - (c.p.z - back) * 0.643, d = clamp(1.05 - Math.hypot(c.p.x * 0.72, (up - 0.2) * 0.95)), color = C(0x171330).lerp(C(0x2f6f9c), d).lerp(C(0xa6f6ff), d ** 3.2); for (const k of [c.deep, c.main, c.pale]) k.copy(color); };
-  return [wall, floor, ...sides].map(s => bare(soft(s, ROCK, glows)));
+  const w = DOOR.wide * 2, back = DOOR.z - 0.95, near = back + 0.3, wall = new THREE.PlaneGeometry(w, 2).translate(0, 1, back + 0.12), floor = new THREE.PlaneGeometry(w, 1.1).rotateX(-Math.PI / 2).translate(0, 0.03, back + 0.55);
+  const sides = [-1, 1].map(s => new THREE.PlaneGeometry(1.0, 2).rotateY(-s * Math.PI / 2).translate(s * (DOOR.wide - 0.01), 1, back + 0.5));
+  const out = [...[wall, ...sides].map(s => flat(s, 0x241c46)), flat(floor, 0x2c2856)];
+  // The light, and what of it falls on the floor.
+  for (const [k, color] of [0x2c5f92, 0x4aa6c8, 0x8ee6ee].entries()) out.push(flat(archway(0.5 - 0.13 * k, 0.42 - 0.05 * k, near - 0.12 + 0.01 * k), color));
+  for (const [k, color] of [0x35407c, 0x3f6fa2].entries()) { const s = new THREE.Shape(); s.moveTo(-0.46 + 0.16 * k, 0); s.lineTo(0.46 - 0.16 * k, 0); s.lineTo(0.8 - 0.26 * k, 0.85); s.lineTo(-0.8 + 0.26 * k, 0.85); s.closePath(); const g = new THREE.ShapeGeometry(s); g.rotateX(Math.PI / 2); g.setIndex([...(g.index!.array)].reverse()); g.computeVertexNormals(); out.push(flat(g.translate(0, 0.04 + 0.01 * k, near), color)); }
+  // The crystal floats there, small and far away.
+  out.push(bare(put(soft(new THREE.OctahedronGeometry(0.13, 0), [0xc8fbff, 0xf0ffff, 0xffffff]), [0, 0.5, near - 0.02], [0, 0.5, 0], [0.75, 1.35, 0.75])));
+  return out;
 }
-export const outside = () => ({ solid: [...mound(), ...arch(), ...growing()], glow: wayIn(), sign: [line(Array.from({ length: 14 }, (_, i) => { const a = i * 0.62, r = 0.03 + i * 0.0095; return [Math.sin(a) * r, DOOR.tall + DOOR.wide + 0.29 + Math.cos(a) * r] as const; }), 0.045, (x, y) => V(x, y, DOOR.z + 0.42))] });
+/** What makes the door a friendly one: the smaller arch in the porch, ivy that hangs into it with glowing buds, and mushrooms that shine on both sides. */
+function welcome(): { solid: Shape[]; glow: Shape[] } {
+  const solid: Shape[] = [], glow: Shape[] = [], near = DOOR.z - 0.65, front = DOOR.z + 0.34, SHADE: Tones = [0x3a3a70, 0x5c6498, 0x8fa6cc];
+  for (const side of [-1, 1]) for (const [i, y] of [0.13, 0.36].entries()) solid.push(hewn([side * 0.6, y, near], [0.22, 0.24, 0.2], 110 + i * 2 + side, SHADE, [0, 0, 0], 0));
+  for (let i = 0; i < 7; i++) { const a = (i + 0.5) / 7 * Math.PI - Math.PI / 2; solid.push(hewn([Math.sin(a) * 0.6, 0.46 + Math.cos(a) * 0.6, near], [0.24, 0.24, 0.2], 120 + i, SHADE, [0, 0, -a], 0)); }
+  for (const [i, [x, long]] of ([[-0.72, 0.62], [-0.5, 0.36], [-0.14, 0.24], [0.2, 0.34], [0.52, 0.46], [0.74, 0.74]] as const).entries()) {
+    const top = DOOR.tall + Math.sqrt(Math.max(0, (DOOR.wide + 0.1) ** 2 - x * x)), z = front - 0.02, sway = 0.05 * (i % 2 ? 1 : -1);
+    solid.push(soft(tube([[x, top, z - 0.06], [x + sway, top - long * 0.5, z + 0.03], [x, top - long, z]], () => 0.016, 12, 6), LEAF));
+    for (let k = 0; k * 0.12 < long; k++) { const s = k % 2 ? 1 : -1; solid.push(put(soft(petal({ long: 0.17, wide: 0.13, bend: 0.4, tip: 1.2 }), i % 2 ? LEAF : [0x3f8c50, 0x66b35c, 0x9dd26e]), [x + sway * Math.sin(k * 0.12 / long * Math.PI), top - k * 0.12 - 0.02, z + 0.03], [0.5, 0, s * 2.1])); }
+    glow.push(put(soft(turned([[0, 0.09], [0.035, 0.075], [0.05, 0.03], [0.062, -0.02], [0, 0]], 8, 12), [0x5cc6e2, SPIRIT, 0xecffff]), [x, top - long - 0.05, z + 0.02], [0, 0, 0]));
+  }
+  for (const [x, z, size] of [[-1.42, 0.86, 1.05], [-1.68, 1.02, 0.7], [-1.2, 1.04, 0.55], [1.12, 0.98, 0.95], [1.34, 1.12, 0.6]] as const) { const { stem, cap } = shroom(x, 0, DOOR.z + z, size); solid.push(stem); glow.push(cap); }
+  const PINK: Tones = [0xc8648c, 0xf094b4, 0xffd0dc], WHITE: Tones = [0xb7b2d2, 0xf4f0f6, 0xffffff];
+  for (const [i, a] of [-1.15, -0.95, -0.5, 0.62, 1.0, 1.2].entries()) { const r = DOOR.wide + 0.36; solid.push(...flower(Math.sin(a) * r, DOOR.tall + Math.cos(a) * r, front - 0.02, i % 2 ? WHITE : PINK, 0.1 + 0.02 * (i % 3))); }
+  return { solid, glow };
+}
+export const outside = () => { const { solid, glow } = welcome(); return { solid: [...mound(), ...arch(), ...growing(), ...solid], glow: wayIn(), sign: [...glow, line(Array.from({ length: 14 }, (_, i) => { const a = i * 0.62, r = 0.03 + i * 0.0095; return [Math.sin(a) * r, DOOR.tall + DOOR.wide + 0.29 + Math.cos(a) * r] as const; }), 0.045, (x, y) => V(x, y, DOOR.z + 0.42))] }; };
 
 // ---- inside ----
 const { wide: WIDE, deep: DEEP, z: MIDDLE } = INSIDE;

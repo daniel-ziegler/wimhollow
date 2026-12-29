@@ -15,7 +15,7 @@ const server = url0 ? null : await serveBuilt(), url = url0 ?? server.url;
 const page0 = `${readFileSync(fileURLToPath(new URL('cut-off-page.mjs', import.meta.url)), 'utf8').replace('export function', 'function')}\ncutOffPage();`;
 
 const found = new Map(), seen = new Set();
-const open = async link => { const it = await film(`${url}${link}`, { warm: 60, before: page0 }); await it.tick(1200); return it; };
+const open = async link => { const it = await film(`${url}${link}`, { warm: 60, before: page0, same: true }); await it.tick(1200); return it; };
 const look = async (it, at) => { await it.page.evaluate(a => { window.cutOff.now = true; window.cutOff.at = a; }, at); await it.tick(16, true); };
 const gather = async it => {
   const [news, all] = await it.page.evaluate(() => [window.cutOff.found(), window.cutOff.seen()]); for (const s of all) seen.add(s);

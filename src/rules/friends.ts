@@ -50,3 +50,6 @@ export type FriendsAsk = (typeof FRIENDS_ASKS)[number];
 export type FriendsNo = 'no-world' | 'name-taken' | 'too-many' | 'wait' | 'not-yours' | 'wrong-link' | 'wrong' | 'outside';
 /** What people see of the world they are in. The code is only for its host. */
 export interface FriendsState { title: string; host: boolean; code: string | null; difficulty: string; people: { name: string; here: boolean; host: boolean }[] }
+
+/** A name for a new character among friends, without letters that nobody can see. Otherwise a second "Ada" could come in, or someone without any name. Not for names that are saved already: they are kept as they were typed. */
+export const seenName = (value: unknown) => typeof value === 'string' ? cleanName(value.replace(/\p{Default_Ignorable_Code_Point}/gu, '')) : null;

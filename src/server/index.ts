@@ -234,6 +234,8 @@ async function friends(request: Request, env: Env, url: URL): Promise<Response> 
   }
   if (what === 'back' && !(await env.GUESSES.limit({ key: `join ${from}` })).success) return answer(429, { state: 'wait' });
   if (!isWorldId(id)) return answer(400, { state: 'wrong' });
+  // Each of these wakes the world, and a new code is written down.
+  if (what !== 'make' && what !== 'join' && what !== 'back' && !(await env.GUESSES.limit({ key: `${what === 'state' ? 'look' : 'host'} ${from}` })).success) return answer(429, { state: 'wait' });
   const { status, body } = await env.WORLD.getByName(FRIENDS + id).askFriends(what, { ...asks, id });
   return answer(status, body);
 }

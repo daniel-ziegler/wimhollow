@@ -231,7 +231,7 @@ export class Land {
     return this.dry(x, z) && !this.steep(x, z) && this.clearOf(x, z, radius, walls);
   }
   /** Whether someone can walk here: also in the shallow edge of the water, where nothing can be put. */
-  private canWalk(x: number, z: number) {
+  canWalk(x: number, z: number) {
     if (this.beyond(x, z)) return this.hasRoom(x, z, PLAYER_RADIUS / 2) && this.clearOf(x, z, PLAYER_RADIUS, true);
     return !this.steep(x, z) && (this.dry(x, z) || (this.map.wild !== undefined && tileAt(this.map, x, z) !== undefined && this.wading(x, z) < 1)) && this.clearOf(x, z, PLAYER_RADIUS, true);
   }
@@ -250,6 +250,20 @@ export class Land {
       }
     }
     return true;
+  }
+
+  /** All trees, rocks and so on that stop people on the 25 tiles around this one, or null if anything that was built or put there stops them too. For whoever asks about many steps from one tile, because `canWalk` looks for them anew at every point. */
+  roundAround(tx: number, tz: number): Circle[] | null {
+    const all: Circle[] = [];
+    for (let z = tz - 2; z <= tz + 2; z++) for (let x = tx - 2; x <= tx + 2; x++) {
+      if (!this.known(x, z)) continue;
+      const key = this.key(x, z), object = this.byTile.get(key), scenery = this.sceneryByTile.get(key), solids = this.solidsByTile.get(key), things = this.thingsByTile.get(key);
+      if (things?.some(t => solidRadius(t) > 0)) return null;
+      if (scenery) for (const s of scenery) if (!this.felled.has(s.id)) all.push(s);
+      if (solids) for (const s of solids) if (s.of === undefined || !this.felled.has(s.of)) all.push(s);
+      if (object) all.push({ x: x + 0.5, z: z + 0.5, radius: OBJECTS[object.kind].radius });
+    }
+    return all;
   }
 
   /** Whether something that flies, this wide, is stopped here. Only tree trunks, large rocks, walls and shut doors do. It passes over water and anything lower. */
