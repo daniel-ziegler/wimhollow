@@ -889,14 +889,14 @@ export const bag: StartScreen = app => {
       const some = drag.chest ?? (open && !windowed() ? 0 : drag.stack?.count ?? 0);
       ghost.innerHTML = `${picture(drag.item)}${some > 1 ? `<b class="count">${some}</b>` : ''}${some && drag.chest === undefined ? '<em>Drop</em>' : ''}`; ghost.hidden = false;
       ghost.style.setProperty('--wide', `${drag.wide}px`);
-      document.body.classList.add('dragging');
+      document.body.classList.add('dragging', 'grabs');
     }
     ghost.style.translate = `${e.clientX}px ${e.clientY}px`;
     ghost.classList.toggle('falls', outside(e));
     light(slotAt(e));
     if (chest()) for (const pane of [crate, main]) pane.classList.toggle('takes', (pane === main) === (drag.chest !== undefined) && (pane === main || canStore(drag.item)) && pane.contains(document.elementFromPoint(e.clientX, e.clientY)));
   });
-  function drop() { drag = null; ghost.hidden = true; document.body.classList.remove('dragging'); light(null); for (const pane of [crate, main]) pane.classList.remove('takes'); }
+  function drop() { drag = null; ghost.hidden = true; document.body.classList.remove('dragging', 'grabs'); light(null); for (const pane of [crate, main]) pane.classList.remove('takes'); }
   /** Puts a whole stack on the ground, for whoever takes it. One that ran out meanwhile only leaves the bar. */
   function putDown(item: ItemId, from: number, e: PointerEvent, stack?: Stack) {
     if (!count(item)) { move(null, from); return; }

@@ -425,6 +425,17 @@ function idles(board: Board, id: number, { arrows, areas, chains, off }: Working
 }
 /** Everything that the pieces on a board do for each other. wired: as if every patch were connected to the pendant. Only patches that do something count for their tags, and which do is known once everything is worked out. So it is done twice if some don't. */
 export function work(board: Board, wired = false): Working {
+  if (wired) return workOut(board, true);
+  const known = worked.get(board);
+  // While a board is being put together, pieces are still added to it.
+  if (known && known.pieces === board.pieces.length && known.spaces === board.spaces.length) return known.is;
+  const is = workOut(board, false);
+  worked.set(board, { pieces: board.pieces.length, spaces: board.spaces.length, is });
+  return is;
+}
+/** What was worked out already. One step of a dragged patch asks this about the same few boards a dozen times. */
+const worked = new WeakMap<Board, { pieces: number; spaces: number; is: Working }>();
+function workOut(board: Board, wired: boolean): Working {
   const first = workWith(board, new Set(), wired), idle = new Set(board.pieces.flatMap((_, id) => (idles(board, id, first) ? [id] : [])));
   return idle.size ? workWith(board, idle, wired) : first;
 }

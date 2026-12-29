@@ -117,7 +117,7 @@ export function carrying(host: Host) {
     landing = landing.filter(l => l.until > now);
     for (const e of hud.querySelectorAll('.lands')) e.classList.remove('lands');
     for (const l of landing) elementOf(l.place, l.item)?.classList.add('lands');
-    document.body.classList.toggle('carrying', !!held); const seed = !!held && isSeed(held.item); document.body.classList.toggle('carrying-seed', seed); document.body.classList.toggle('carrying-gear', !!held && !seed && !takesSpace(held.item)); document.body.classList.toggle('dragging', !!press?.moving);
+    document.body.classList.toggle('carrying', !!held); const seed = !!held && isSeed(held.item); document.body.classList.toggle('carrying-seed', seed); document.body.classList.toggle('carrying-gear', !!held && !seed && !takesSpace(held.item)); document.body.classList.toggle('grabs', !!press?.moving); document.body.classList.toggle('dragging', !!press?.moving);
     if (!held || !host.isOpen()) { ghost.hidden = true; says(''); flier?.e.remove(); flier = null; return; }
     const all = around(), source = elementOf(held.from, held.item);
     source?.classList.add('leaves');

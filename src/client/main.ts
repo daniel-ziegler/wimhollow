@@ -5,6 +5,7 @@ import './ui/unchanged';
 import './ui/sideways';
 import { ALPHA } from '../rules/alpha';
 import { APART, AS_ALPHA, OURS, query, STAGE, TRY, WORLD } from './address';
+import { keepStates } from './ui/states';
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
@@ -143,6 +144,7 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
 }) : null;
 hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
+keepStates();
 {
   const first = view.zoomed;
   menu.ways.zoom = { at: () => first / view.zoomed, by: factor => view.zoom(1 / factor) };

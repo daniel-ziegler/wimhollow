@@ -19,6 +19,7 @@
     "shakes": "node scripts/shakes.mjs",
     "holds": "node scripts/holds.mjs",
     "load-speed": "node scripts/load-speed.mjs",
+    "smooth": "node scripts/smooth.mjs",
     "balance": "node scripts/balance/run.mjs",
     "balance:builds": "node scripts/balance/run.mjs --builds",
     "balance:camps": "node scripts/balance/run.mjs --camps",
