@@ -19,7 +19,7 @@ import { isIntro } from './guide-steps';
 import type { Feature } from './feature';
 import { branchSpots, inHollow, mossSpots, mountainSpots, reedSpots, stoneSpots, type Spot } from './gathering-spots';
 import { SPREAD } from './area-mix';
-import { isOut, WIDE_LYING } from './gathering-wide';
+import { isOut, stonesForPonds, WIDE_LYING } from './gathering-wide';
 import { bramblesOn, toGrove, trailFrom } from './grove';
 import { GARDENS, reachOf, type Garden } from './puzzle-board';
 import { gardensLaid } from './puzzle-places';
@@ -131,7 +131,15 @@ function layAgain(adventure: Adventure, items: readonly string[]) {
   for (const thing of [...adventure.things.values()]) if (wildCrop(thing)) adventure.remove(thing);
   for (const item of items) adventure.remember(`gathering:${item}`, false);
   for (const crop of Object.values(WILD_CROPS)) adventure.remember(`farming:wild:${crop}`, false);
-  adventure.remember('gathering:spread', SPREAD);
+  adventure.remember('gathering:ponds', false); adventure.remember('gathering:spread', SPREAD);
+}
+
+/** A couple of stones at every pond, once for each world. Only what is missing is added, so nothing moves in a world that people live in. */
+function stonesByPonds(adventure: Adventure) {
+  if (adventure.recall('gathering:ponds')) return;
+  const there = adventure.thingsOf('pickup').filter(t => t.state.item === 'stone');
+  for (const { x, z } of stonesForPonds(adventure.land, closedWithGear(adventure), hides, there)) { adventure.clearGround(x, z); adventure.add('pickup', x, z, { item: 'stone' }); }
+  adventure.remember('gathering:ponds', true);
 }
 
 /** Worlds where something waits for the end of the longer first trail. */
@@ -169,6 +177,7 @@ export const gathering: Feature = {
       for (const { x, z } of found) { if (LOW.includes(item)) adventure.clearGround(x, z); adventure.add('pickup', x, z, { item }); }
       if (item !== 'rose_truffle') adventure.remember(key, true);
     }
+    if (places) stonesByPonds(adventure);
   },
   step(adventure) {
     if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); gathering.open!(adventure); }

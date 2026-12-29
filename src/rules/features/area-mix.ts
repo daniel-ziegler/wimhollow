@@ -23,7 +23,7 @@ export const AMOUNTS = {
   // Most of them close to the start, where people need them first.
   gem_seed: { meadow: 14, flowers: 4, birches: 2, 'region-down2': 1 },
   golden_acorn: { meadow: 2, giants: 9, 'region-camp2': 1 },
-  // Those beside ponds don't count: each pond has none, one or two by its size, see `reedsAtPonds` in gathering-wide.ts.
+  // Those beside ponds don't count: each pond has none, one or two by its size, see `atPonds` in gathering-wide.ts.
   reed: { meadow: 14, brook: 22 },
   glowcap: { hollow: 24, caps: 4, glow: 14, shelves: 4, puffs: 4, 'region-caps': 3, 'region-bells': 5 },
   // Beside those of the first part of the Hollow, which `truffleSpots` in crow.ts picks.
