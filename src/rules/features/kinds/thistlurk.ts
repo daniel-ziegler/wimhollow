@@ -4,6 +4,7 @@
 import { prowlers } from './cub';
 import { isHeavy, type Kind } from './kind';
 import { moreOf } from './more';
+import { TURNING } from './turning';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const LURK = {
@@ -55,6 +56,7 @@ export const THISTLURK: Kind = {
       // Closed up, away from blows.
       case 'lurk':
         slow(14);
+        if (who && TURNING.on) turn(to(who), 12);
         if (!who) calm(); else if (t >= LURK.hides) { memory.goes = 0; open(who); }
         return true;
       case 'dizzy': slow(12); if (t >= LURK.dazed) set('chase'); return true;

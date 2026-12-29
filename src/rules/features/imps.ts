@@ -20,6 +20,7 @@ import { reactsOf } from './reacts';
 import { isFrom } from './kinds/ranks';
 import { ALL_GARDENS } from './puzzle-places';
 import { wayAround } from './way';
+import { holdTurn, looksAway, turnsSlowly } from './kinds/turning';
 import { far } from '../numbers';
 import { isHome } from '../homes';
 import { inLamplight } from '../spirit-lamp';
@@ -227,11 +228,15 @@ export class Imps {
     if (state === 'tired') { imp.row = 0; imp.mad = false; }
   }
 
+  /** Those that would attack, if they looked at whom they are after. So they turn to them, whatever else they were doing. */
+  private readonly comesRound = new Set<Imp>();
   /** Since when each has waited for its turn to attack, and when it last tried to. */
   private readonly asks = new WeakMap<Imp, { since: number; last: number }>();
   /** Whether it has to wait before it begins to attack, because enough others attack the same person, or have waited longer. Only while new versions are tried, see remade.ts. */
   private waits(imp: Imp, state: ImpState): boolean {
     if (!REMADE.on || imp.target === null || !BEGINS.has(state) || !(FREE.has(imp.state) || imp.state === 'toot' || imp.state === 'hurt')) return false;
+    const at = this.target(imp);
+    if (imp.state === 'chase' && at && looksAway(imp, at)) { this.comesRound.add(imp); return true; }
     if (this.attacks(imp)) return this.isTheirTurn(imp);
     const { now } = this.adventure, asked = this.asks.get(imp), ask = { since: asked && now - asked.last < ASKS.keeps ? asked.since : now, last: now };
     const others = [...this.all.values()].filter(o => o !== imp && o.target === imp.target && o.state !== 'dead');
@@ -288,7 +293,8 @@ export class Imps {
     if (tough) return;
     const special = dead ? null : own.struck?.(imp, angle, imp.state, blow, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? null;
     if (special) { if (special !== true) this.set(imp, special); return; }
-    imp.facing = angle + Math.PI;
+    // Whoever hits it from behind stays behind it.
+    if (!turnsSlowly(imp)) imp.facing = angle + Math.PI;
     imp.mad = maddened;
     imp.barrier = null;
     this.set(imp, dead ? 'dead' : 'hurt');
@@ -325,7 +331,9 @@ export class Imps {
   step() {
     for (const imp of this.all.values()) {
       if (this.adventure.gear) this.resent(imp);
+      const was = { facing: imp.facing, dir: imp.dir };
       if (!this.leash(imp)) this.think(imp);
+      holdTurn(imp, was, STEP, this.target(imp), this.comesRound.delete(imp));
       // What throws it back does so as far as ever.
       const pace = imp.state === 'hurt' || imp.state === 'dead' || imp.state === 'stunned' ? 1 : Math.min(imp.slowed ?? 1, this.adventure.now < (imp.numb ?? 0) ? SPICE.minty.keeps : 1);
       this.move(imp, imp.vx * STEP * pace, imp.vz * STEP * pace);
@@ -652,7 +660,8 @@ export class Imps {
       const dx = imp.x - at.x, dz = imp.z - at.z, gap = Math.hypot(dx, dz);
       if (gap < need && gap > 1e-6) this.move(imp, dx / gap * (need - gap) * share, dz / gap * (need - gap) * share);
     };
-    for (const p of this.adventure.players.values()) clear(p, PLAYER_RADIUS + radius, 1);
+    // Large ones were pushed along in front of whoever dashed at them, so nobody got behind them.
+    for (const p of this.adventure.players.values()) if (!p.dash || !turnsSlowly(imp)) clear(p, PLAYER_RADIUS + radius, 1);
     for (const other of this.all.values()) if (other !== imp && other.state !== 'dead') clear(other, radius + kindOf(other).radius, 0.5);
   }
 }
