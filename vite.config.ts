@@ -79,7 +79,7 @@ const versionFile: Plugin = {
 const copyMayTell: Plugin = {
   name: 'copy-may-tell',
   writeBundle({ dir }) {
-    if (!dir || ['', 'main', 'prototype'].includes(branch)) return;
+    if (!dir || alpha || ['', 'main', 'prototype'].includes(branch)) return;
     const file = join(dir, '_headers'), had = readFileSync(file, 'utf8'), now = had.replace("connect-src 'self'", "connect-src 'self' https://*.workers.dev");
     if (now === had) throw new Error('public/_headers has no connect-src to widen');
     writeFileSync(file, now);
