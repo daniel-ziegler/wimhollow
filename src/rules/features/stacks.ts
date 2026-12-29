@@ -29,7 +29,7 @@ export type StacksNews =
   /** A Finisher used up these stacks, and all that was left in them came at once. */
   | { t: 'flare'; by: number; at: { at: Mark; many: number; of: Element }[] }
   /** Hits lit these up, so far around, with so many stacks. */
-  | { t: 'shine'; by: number; at: { at: Mark; reach: number; many: number }[] }
+  | { t: 'shine'; by: number; at: { at: Mark; reach: number; many: number }[]; /** It was the last blow of a combo. */ big?: true }
   /** Only for whoever they belong to: their own stacks on each enemy, and which of these take more from them now. */
   | { t: 'marks'; of: Element; on: { at: Mark; many: number; ms: number; most: number; bonus: boolean }[] }
   /** Someone's clone struck this one, with this part of all the stacks there can be. */
@@ -176,7 +176,7 @@ export function soak(adventure: Adventure, player: Player, elements: readonly El
   });
   for (const element of marked) darken(adventure, player, element, hits);
   if (flared.length) tell(adventure, { t: 'flare', by: player.id, at: flared });
-  if (lit.length) tell(adventure, { t: 'shine', by: player.id, at: lit });
+  if (lit.length) tell(adventure, { t: 'shine', by: player.id, at: lit, ...(finisher && { big: true as const }) });
 }
 
 /** The hits of one swing are heard one by one, and count together at the end of the step. */
