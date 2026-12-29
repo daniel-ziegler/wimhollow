@@ -18,6 +18,7 @@ import { CAMPS, campSize, crewFor, evenOut } from './camps';
 import { BIG_ROOM, bigOf, homesUp, HUNT_BACK, HUNTS, isBig, RAISES, raised, type Hunt } from './hunts';
 import { mistAt } from './mist';
 import { LIVES, peakAt, PEAKS, placeOf } from './area-mix';
+import { LASTING, lastsAt } from './kinds/lasting';
 import { dangerOf, ranksFor } from './tier-spread';
 import { far } from '../numbers';
 import { inLamplight } from '../spirit-lamp';
@@ -295,6 +296,11 @@ export class Dens {
     return choices.find(c => (roll -= c.share) < 0)?.kind ?? choices.at(-1)?.kind ?? null;
   }
 
+  /** Someone of this home comes, who lasts as long as they do there. The very first imps never last longer. */
+  private lives(den: Den, at: Spot, kind: ImpKind, rank = 0): Imp | null {
+    if (!LASTING.on || !this.adventure.gear || den === this.first || isIntro(this.adventure)) return this.imps.spawn(at.x, at.z, null, kind, rank);
+    return this.imps.spawn(at.x, at.z, null, kind, rank, lastsAt(kind, dangerOf(this.adventure, den, this.fromStart(den)), rank));
+  }
   /** How many live together there this time, however many people play. Only the difficulty changes it, and never for the first imps. */
   private size(den: Den): number { return den === this.first ? (isIntro(this.adventure) ? this.usual(den) : WIDE.later) : manyIn(this.adventure, this.usual(den)); }
   private usual(den: Den): number {
@@ -362,7 +368,7 @@ export class Dens {
     for (let i = 0; i < 8 * den.more && grown < den.more; i++) {
       const way = adventure.random() * Math.PI * 2, r = NIGHT.from + adventure.random() * (NIGHT.to - NIGHT.from), at = { x: den.x + Math.sin(way) * r, z: den.z + Math.cos(way) * r };
       if (!(den.onMountain ? this.isGoodUp(at) : this.isGood(at, den.inHollow)) || !this.isLonely(at, false, made) || out.some(p => far(p, at) < DENS.people)) continue;
-      const imp = this.imps.spawn(at.x, at.z, null, den.crew?.[grown % den.crew.length] ?? den.kind, ranks[grown]);
+      const imp = this.lives(den, at, den.crew?.[grown % den.crew.length] ?? den.kind, ranks[grown]);
       if (imp) { imp.troupe.band = den; imp.night = true; grown++; }
     }
     den.more = grown;
@@ -390,7 +396,7 @@ export class Dens {
     let grown = 0;
     for (let i = 0; i < den.left; i++) {
       const angle = turn + (i / den.left) * Math.PI * 2, x = at.x + Math.sin(angle) * r, z = at.z + Math.cos(angle) * r;
-      const kind = den.crew?.[i % den.crew.length] ?? den.kind, imp = this.imps.spawn(x, z, null, kind, ranks[i]) ?? this.imps.spawn(at.x, at.z, null, kind, ranks[i]);
+      const kind = den.crew?.[i % den.crew.length] ?? den.kind, imp = this.lives(den, { x, z }, kind, ranks[i]) ?? this.lives(den, at, kind, ranks[i]);
       if (imp) { imp.troupe.band = den; grown++; }
     }
     den.left = grown; den.used = true;

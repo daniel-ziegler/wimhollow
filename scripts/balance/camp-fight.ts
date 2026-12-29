@@ -23,7 +23,7 @@ export const GEAR: Record<string, { pieces: Pieces; late: number }> = { starter:
 
 const COMES = new Set(['wind', 'pounce', 'slash', 'bounce', 'crouch', 'spring', 'snarl', 'snap', 'slap', 'rush', 'blow']);
 export interface Result { seconds: number; /** Of all their health, for each person. */ hurt: number; most: number }
-export function fight(foes: readonly { kind: ImpKind; rank: number }[], people: number, pieces: Pieces, seed: number, skill = 0.6): Result {
+export function fight(foes: readonly { kind: ImpKind; rank: number; lasts?: number }[], people: number, pieces: Pieces, seed: number, skill = 0.6): Result {
   let now = 1e12, most = 0, seconds = 150;
   const luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), world = new World(OPEN as never), { spawn } = OPEN;
   const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: luck, ...quiet() } as never, true, true);
@@ -37,8 +37,8 @@ export function fight(foes: readonly { kind: ImpKind; rank: number }[], people: 
     return { p, seq: 0, had: healthOf(adventure, p).health, states: new Map<number, string>(), sees: new Map<number, boolean>(), dash: 0, dashAt: 0 };
   });
   // The one in front notices them first, and the others come along.
-  foes.forEach(({ kind, rank }, i) => {
-    const a = i * 2.4, foe = spawnFoe(adventure, kind, spawn.x + 5 + Math.sin(a) * (i ? 2 : 0), spawn.z + Math.cos(a) * (i ? 2 : 0), null, rank), who = bots[i % people]!.p;
+  foes.forEach(({ kind, rank, lasts }, i) => {
+    const a = i * 2.4, foe = spawnFoe(adventure, kind, spawn.x + 5 + Math.sin(a) * (i ? 2 : 0), spawn.z + Math.cos(a) * (i ? 2 : 0), null, rank, lasts), who = bots[i % people]!.p;
     if (foe) { foe.hitBy.add(adventure.key(who)); grudgesOf(adventure).add(who, foe.id, 1); }
   });
   for (let t = 0; t < 150_000; t += STEP_MS) {

@@ -25,6 +25,7 @@
     "balance": "node scripts/balance/run.mjs",
     "balance:camps": "node scripts/balance/run.mjs --camps",
     "balance:farm": "node scripts/balance/run.mjs --farm",
+    "balance:groups": "node scripts/balance/run.mjs --groups",
     "balance:patchwork": "node scripts/balance/run.mjs --patchwork",
     "balance:tiers": "node scripts/balance/run.mjs --tiers",
     "notes": "node scripts/notes.mjs",

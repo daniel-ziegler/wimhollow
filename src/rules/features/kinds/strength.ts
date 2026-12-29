@@ -15,8 +15,8 @@ const place = (kind: Kind, gear: boolean) => (gear && kind.hollow ? HOLLOW_WITH_
 /** How much of what a tier adds counts for a kind with this much health, from 0 to 1. */
 export const shareOf = (health: number) => Math.min(1, Math.sqrt(BIG / health));
 const tougher = (kind: Kind, gear: boolean) => { const { health } = place(kind, gear); return health * (kind.power ? kind.power.health ** (shareOf(kind.hp * health) ** EASES) * (1 + ABOVE.health * kind.power.above) : 1); };
-/** Its health when nothing has hurt it. */
-export const fullHealth = (kind: Kind, imp: { readonly form: number }, gear: boolean): number => Math.round((kind.full?.(imp) ?? kind.hp) * tougher(kind, gear) * 10) / 10;
+/** Its health when nothing has hurt it. lasts: so many times as much, see lasting.ts. */
+export const fullHealth = (kind: Kind, imp: { readonly form: number; readonly lasts?: number }, gear: boolean): number => Math.round((kind.full?.(imp) ?? kind.hp) * tougher(kind, gear) * (imp.lasts ?? 1) * 10) / 10;
 /** What a blow takes that does this much by the numbers of its kind. gear: whether the world has gear. */
 export function blowOf(kind: Kind, damage: number, gear: boolean): number {
   const plain = Math.round(damage * place(kind, gear).damage * (REMADE.on ? REMADE.mean : 1) * 10) / 10;

@@ -57,6 +57,8 @@ export interface Imp {
   readonly kind: ImpKind;
   /** Its step on the ladder, see kinds/ranks.ts. 0: a plain one. */
   readonly rank: number;
+  /** So many times the usual health of its kind and step, see kinds/lasting.ts. */
+  readonly lasts?: number;
   x: number; z: number; facing: number;
   vx: number; vz: number;
   hp: number;
@@ -202,14 +204,14 @@ export class Imps {
   atGarden(at: { x: number; z: number }) { return gardenAt(this.gardens, at) !== null; }
 
   /** Every enemy comes into the world here, except for the giants (bosses/, toad.ts), which a lamp can't shine on. breaks: it is a part of one that is there already, which may break apart in the light too. */
-  spawn(x: number, z: number, orders: ImpOrders | null, kind: ImpKind = 'imp', rank = 0, breaks = false): Imp | null {
+  spawn(x: number, z: number, orders: ImpOrders | null, kind: ImpKind = 'imp', rank = 0, lasts = 1, breaks = false): Imp | null {
     const { land, now } = this.adventure;
     const own = kindOf({ kind, rank }), { room, form = 0 } = own;
     // Becca wants no enemies in the ruined market, so nothing appears in there, comes in or goes after anyone inside.
     if (!land.isFree(x, z) || land.inMarket(x, z) || (!breaks && inLamplight(land, { x, z })) || (!orders && isHome(this.homes, { x, z })) || (room && roomAt(land, x, z) < room)) return null;
     const imp: Imp = {
-      id: this.next++, kind, rank, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: fullHealth(own, { form }, this.adventure.gear), state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
-      home: { x, z }, returning: false, provoked: -Infinity, stun: { ms: 0, again: 0, over: 0 }, via: null, stroll: { x, z, until: 0 }, orders, form, troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
+      id: this.next++, kind, rank, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: fullHealth(own, { form, lasts }, this.adventure.gear), state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
+      home: { x, z }, returning: false, provoked: -Infinity, stun: { ms: 0, again: 0, over: 0 }, via: null, stroll: { x, z, until: 0 }, orders, form, ...(lasts !== 1 && { lasts }), troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
     };
     this.all.set(imp.id, imp);
     return imp;
@@ -218,7 +220,7 @@ export class Imps {
   /** The other living parts of the same enemy. */
   kin(imp: Imp): Imp[] { return [...this.all.values()].filter(o => o !== imp && o.troupe === imp.troupe && o.state !== 'dead'); }
   private split(imp: Imp, form: number): Imp | null {
-    const { x, z, orders, kind, rank, home } = imp, made = this.spawn(x, z, orders, kind, rank, true);
+    const { x, z, orders, kind, rank, home } = imp, made = this.spawn(x, z, orders, kind, rank, imp.lasts, true);
     if (!made) return null;
     const part: Imp = { ...made, form, home, stun: { ...imp.stun }, troupe: imp.troupe, ...(imp.night && { night: true as const }), target: imp.target, hitBy: new Set(imp.hitBy) };
     this.all.set(part.id, part);
