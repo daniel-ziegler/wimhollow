@@ -21,7 +21,6 @@ import { clearView, foot, section, unfold, unfoldNamed } from '../sides';
 import { craftKnobs } from './craft-knobs';
 import { feelKnobs, movedKnobs, movedText, movedWords, readMoved } from './feel-knobs';
 import { handOver } from './hand-over';
-import { costOf, isChanged, PRICE, setCosts } from './recipe-costs';
 import { slowButtons } from './slow';
 import { afterFreeze, button, inside, marking, pick as pictured, row } from './try-parts';
 import type { App } from './screen';
@@ -43,9 +42,6 @@ export function craftPage(app: App) {
   const askedStage = query.has('stage') ? Number(query.get('stage')) : about?.stage ?? 3, askedRecipe = query.get('recipe') ?? about?.recipe, askedSpeed = Number(query.get('speed')), askedFind = query.get('find') ?? '';
   let stage: Stage = isStage(askedStage) ? askedStage : 3, chosen: RecipeId | null = isRecipeId(askedRecipe) ? askedRecipe : null;
   let speed: number = SPEEDS.find(s => s === askedSpeed) ?? 1, find = Object.hasOwn(FINDS, askedFind) ? askedFind : '', started = false;
-  const askedPrice = Number(query.get('price'));
-  let price = askedPrice >= PRICE.least && askedPrice <= PRICE.most ? askedPrice : 1, before = query.get('costs') === 'before', rarer = query.get('rarer') !== 'off';
-  setCosts(price, before, rarer);
   craftKnobs(); const { froze, back, says: frozeSays } = afterFreeze(['tune']); if (!froze) readMoved(query.get('tune'));
   document.body.classList.add('trying-feel');
 
@@ -64,8 +60,6 @@ export function craftPage(app: App) {
 
   // ---- what is new, which the line at the top offers (ui/newer.ts) ----
   onTryCraft(f => {
-    // The old costs and other prices were picked for another entry.
-    price = 1; before = false; rarer = true; pay();
     about = f; chosen = isRecipeId(f.recipe) ? f.recipe : null;
     asks({ empty: true }); asks({ give: readBag(f.bag) }); know(f.stage ?? 3); if (REST === null) app.say(f.line); clearView(); mark(); opens(f);
   });
@@ -93,33 +87,8 @@ export function craftPage(app: App) {
   marks.push(() => {
     needs.parentElement!.hidden = !chosen;
     if (!chosen) return;
-    needs.innerHTML = `<strong>${ITEMS[RECIPES[chosen].makes].name}</strong><ul>${listItems(RECIPES[chosen].needs).map(([item, n]) => `<li>${picture(item, false, true)}<span>${ITEMS[item].name}</span><b>${game.bag[item] ?? 0} / ${n}</b></li>`).join('')}${toolRow(chosen, game.bag, '')}</ul>${isChanged(chosen) ? `<strong>Before and now</strong><div class="compared">${compared(chosen)}</div>` : ''}`;
+    needs.innerHTML = `<strong>${ITEMS[RECIPES[chosen].makes].name}</strong><ul>${listItems(RECIPES[chosen].needs).map(([item, n]) => `<li>${picture(item, false, true)}<span>${ITEMS[item].name}</span><b>${game.bag[item] ?? 0} / ${n}</b></li>`).join('')}${toolRow(chosen, game.bag, '')}</ul>`;
   });
-
-  // ---- what recipes cost, before and now ----
-  const pay = () => { setCosts(price, before, rarer); if (changes.open) list(); mark(); };
-  const whose = row('Recipes cost', pressed(button('The new costs', () => { before = false; pay(); }), () => !before), pressed(button('As before', () => { before = true; pay(); }), () => before));
-  const special = row('The strongest also take rare drops', pressed(button('With them', () => { rarer = true; before = false; pay(); }), () => rarer && !before), pressed(button('Without', () => { rarer = false; pay(); }), () => !rarer || before));
-  const dear = document.createElement('label'), slider = document.createElement('input'), dearIs = document.createElement('b');
-  slider.type = 'range'; slider.min = `${PRICE.least}`; slider.max = `${PRICE.most}`; slider.step = `${PRICE.step}`; slider.setAttribute('aria-label', 'How much all recipes cost');
-  slider.addEventListener('input', () => { price = Number(slider.value); pay(); });
-  dear.className = 'price'; dear.append('How much all of them cost', dearIs, slider);
-  marks.push(() => { slider.value = `${price}`; dearIs.textContent = price === 1 ? 'as set' : `× ${price}`; });
-  /** Each thing with its count, and what is new or more than before in color. */
-  const compared = (id: RecipeId) => {
-    const was = costOf(id, true), is = costOf(id), gone = listItems(was).filter(([item]) => !is[item]);
-    const one = (item: ItemId, text: string, look: string) => `<span class="${look}" title="${ITEMS[item].name}">${picture(item, false, true)}${text}</span>`;
-    return [...listItems(is).map(([item, n]) => { const had = was[item] ?? 0; return one(item, had && had !== n ? `${had} → ${n}` : `${n}`, had ? had === n ? '' : 'raised' : 'new'); }), ...gone.map(([item]) => one(item, '0', 'gone'))].join('');
-  };
-  const changes = document.createElement('details');
-  changes.className = 'more changes';
-  // Its pictures are only made once somebody opens it.
-  const list = () => {
-    changes.querySelector('div')!.innerHTML = `<p>Green is new in a recipe, yellow takes more than before.</p><ul>${every.filter(isChanged).map(id => `<li><strong>${ITEMS[RECIPES[id].makes].name}</strong><div>${compared(id)}</div></li>`).join('')}</ul>`;
-  };
-  changes.addEventListener('toggle', () => { if (changes.open) list(); });
-  changes.innerHTML = '<summary></summary><div></div>';
-  marks.push(() => { changes.querySelector('summary')!.textContent = `All ${every.filter(isChanged).length} changed recipes`; });
 
   // ---- tools, materials and equipment ----
   const tool = (item: ItemId) => pressed(pick(item, () => asks({ tool: item })), () => (game.bag[item] ?? 0) > 0);
@@ -156,8 +125,8 @@ export function craftPage(app: App) {
     row('Slow motion', slowButtons()).part);
 
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=craft&bag=${textOf(game.bag)}${stage === (about?.stage ?? 3) ? '' : `&stage=${stage}`}${speed === 1 ? '' : `&speed=${speed}`}${find && `&find=${find}`}${chosen === (about?.recipe ?? null) ? '' : `&recipe=${chosen ?? '-'}`}${price === 1 ? '' : `&price=${price}`}${before ? '&costs=before' : ''}${rarer ? '' : '&rarer=off'}${about ? `&about=${about.id}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
-  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, recipes: STAGES[stage], recipe: chosen, bag: textOf(game.bag), speed, finds: FINDS[find], costs: `${before ? 'as before' : rarer ? 'new, with rare drops' : 'new, without rare drops'}, times ${price}`, sliders: movedText() || 'as in the game' }));
+  const linkOf = () => { const moved = movedText(); return `/?test=craft&bag=${textOf(game.bag)}${stage === (about?.stage ?? 3) ? '' : `&stage=${stage}`}${speed === 1 ? '' : `&speed=${speed}`}${find && `&find=${find}`}${chosen === (about?.recipe ?? null) ? '' : `&recipe=${chosen ?? '-'}`}${about ? `&about=${about.id}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, recipes: STAGES[stage], recipe: chosen, bag: textOf(game.bag), speed, finds: FINDS[find], sliders: movedText() || 'as in the game' }));
   let later = 0, told: (() => void) | null = null;
   const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => { if (started && REST === null) history.replaceState(null, '', linkOf()); }, 300); };
   const knobs = feelKnobs(remember), best = (kind: 'axe' | 'pick') => [...TOOLS[kind]].reverse().find(item => game.bag[item]) ?? TOOLS[kind][0];
@@ -167,7 +136,7 @@ export function craftPage(app: App) {
   section({ id: 'place', name: 'Time and finds', side: 'left', element: place });
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, knobs.element) });
   foot(sends.element); told = sends.again;
-  section({ id: 'recipes', name: 'Recipes', side: 'right', element: inside(stages.part, inside(whose.part, special.part, dear), changes, pockets.part, inside(needs, lots)) });
+  section({ id: 'recipes', name: 'Recipes', side: 'right', element: inside(stages.part, pockets.part, inside(needs, lots)) });
   section({ id: 'cooking', name: 'Cooking', side: 'right', element: cooking });
   section({ id: 'tools', name: 'Tools', side: 'right', element: tools });
   section({ id: 'materials', name: 'Materials', side: 'right', element: materials });

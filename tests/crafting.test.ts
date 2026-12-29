@@ -9,8 +9,7 @@ import { givesFor, SPACES, spacesUsed, listItems, RECIPES, recipesOf, type ItemI
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { isOlder } from '../src/rules/older-gear';
-import { RARE_DROPS, RARER, TROPHIES } from '../src/rules/features/drops';
-import { RARE_NEEDS, useRarer } from '../src/rules/features/rarer';
+import { RARE_DROPS, TROPHIES } from '../src/rules/features/drops';
 import { FROM_PARTS, LATE } from '../src/rules/teaches';
 import { stepOfPatch } from '../src/rules/patch-order';
 import { arrivalOn } from '../src/rules/waterfall';
@@ -188,14 +187,11 @@ describe('crafting', () => {
 });
 
 describe('the costs in worlds with gear', () => {
-  it('ask for a rarer drop only while it drops, use every one, and never before the mountain', () => {
-    const takes = () => (Object.keys(RARE_NEEDS) as RecipeId[]).map(id => (needsFor(id, 1) as Record<string, number>)[RARE_NEEDS[id]!] ?? 0), rare = Object.values(RARE_NEEDS), all = [...new Set([...Object.values(RARE_DROPS), ...Object.values(TROPHIES)])]; // Two kinds of enemies can drop the same.
-    expect([...new Set(rare)].sort()).toEqual([...all].sort());
-    expect((Object.keys(RARE_NEEDS) as RecipeId[]).filter(id => ![...LATE, ...FROM_PARTS.dawnsilver!].includes(id) && !(id in PATCH_PARTS))).toEqual([]);
-    const was = RARER.on;
-    useRarer(true); expect(new Set(takes())).toEqual(new Set([1]));
-    useRarer(false); expect(new Set(takes())).toEqual(new Set([0]));
-    useRarer(was);
+  it('use every rarer drop, and never before the mountain', () => {
+    const rare = new Set<ItemId>([...Object.values(RARE_DROPS), ...Object.values(TROPHIES)]), takes = (id: RecipeId) => listItems(RECIPES[id].needs).map(([item]) => item).filter(item => rare.has(item));
+    expect([...rare].filter(item => !recipesOf(true).some(id => takes(id).includes(item)))).toEqual([]);
+    // Older gear isn't made anymore. What a boss's part teaches comes with it.
+    expect(recipesOf(true).filter(id => !isOlder(id) && takes(id).some(item => !FROM_PARTS[item]?.includes(id)) && ![...LATE, ...FROM_PARTS.dawnsilver!].includes(id) && !(id in PATCH_PARTS))).toEqual([]);
   });
   // Whatever puzzles teach at random can come long before the mountain. Then nobody could make it, or know why.
   it('take nothing from the mountain in a recipe that people can learn before it', () => {

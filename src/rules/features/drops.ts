@@ -8,9 +8,9 @@ import { isFrom, levelOfChampion, powerOf, tierOf } from './kinds/ranks';
 import { isPatchTime } from './patch-steps';
 import { hasSewn } from './patchwork';
 import { silkFor } from './silk';
-import { RARE_ODDS, RARER } from './rarer';
+import { RARE_ODDS } from './rarer';
 
-export { RARE_ODDS, RARER };
+export { RARE_ODDS };
 
 export const DROPS: { readonly [K in ImpKind]?: ItemId } = { cub: 'soft_fur', hive: 'beeswax', totter: 'wobble_stone', whirl: 'whirl_feather', bellstilt: 'bell_petal', fleecer: 'cloud_wool', oompaw: 'horn_chip', moletain: 'iron_nugget', thistlurk: 'soft_fur' };
 /** What goes into a dish, on top of the usual drop. The first of a kind always has it, later ones this often, and Elites and everyone above always. */
@@ -42,7 +42,7 @@ export function dropsFor(adventure: Adventure, player: Player, kind: ImpKind, ra
     if (first || finds || adventure.random() < AGAIN) found.push(...Array<ItemId>(Math.max(1, finds)).fill(usual));
   }
   if (tasty && (isFirst(tasty) || isFrom('elite', rank) || adventure.random() < TASTY)) found.push(tasty);
-  const chance = !RARER.on ? 0 : (RARE_ODDS as { readonly [tier: string]: number })[tier] ?? 0;
+  const chance = (RARE_ODDS as { readonly [tier: string]: number })[tier] ?? 0;
   if (chance && adventure.random() < chance) found.push(RARE_DROPS[kind]);
   found.push(...silkFor(adventure, player, tier, levelOfChampion(rank)));
   const lucky = adventure.random() < LUCKY.chance + better ? luckyFind(adventure, player) : null;
