@@ -4,13 +4,17 @@ import { DurableObject } from 'cloudflare:workers';
 import { STEP_MS } from '../rules/config';
 import { ATTEMPTS_PATH } from '../rules/attempts';
 import { WAS_RESET, WAS_RETURNED } from '../rules/features/testing';
-import { ADVENTURES, isLandName, isWorldName, LANDS, WORLDS, type LandName, type WorldName } from '../rules/lands';
+import { isDifficulty } from '../rules/features/difficulty';
+import { cleanName, cleanTitle, isSecret, MOST_FRIENDS, newCode, readCode, UNUSED_DAYS, type FriendsAsk, type FriendsNo, type FriendsState } from '../rules/friends';
+import { ADVENTURES, HOME, isLandName, isWorldName, LANDS, WORLDS, type LandName, type WorldName } from '../rules/lands';
 import { openAttempts } from './attempt-save';
 import { SaveError } from '../rules/adventure';
 import type { WorldMap } from '../rules/map';
+import { CLOSE, MAX_MESSAGE_LENGTH } from '../rules/protocol';
 import type { Think } from '../rules/talks';
 import { AdventureSave } from './adventure-save';
 import { thinkWith } from './claude';
+import { FriendsSave, fingerprint, randomBytes } from './friends-save';
 import { Health, HEALTH_PATH } from './health';
 import type { Env } from './index';
 import { landFile, readLand } from './land-file';
@@ -20,6 +24,12 @@ import { Save, type Database, type Row } from './save';
 import { bringBack, startOver } from './start-over';
 import { WildSave } from './wild-save';
 
+/** Friends' worlds are named with this and their id. */
+export const FRIENDS = 'friends-';
+const UNUSED_MS = UNUSED_DAYS * 86_400_000;
+/** How many may be at the door of one friends' world at once, before they have shown who they are, and for how long. */
+const KNOCKING = 20, KNOCK_MS = 10_000;
+
 export class WorldHost extends DurableObject<Env> {
   /** Undefined until someone comes, so that a start that takes long counts as part of a visit. Cloudflare gives a world only 30 seconds before that. */
   private opened: Room | undefined;
@@ -27,6 +37,9 @@ export class WorldHost extends DurableObject<Env> {
   /** Something went wrong, and it is about to restart from the save. */
   private over = false;
   private readonly world: WorldName;
+  /** Only in a world for friends. */
+  private readonly friends: FriendsSave | null;
+  private knocking = 0;
   private readonly db: Database;
   /** Making a land takes seconds, so the one that the world stands on is kept for a reset, and while it moves the one before too. Nothing changes them. */
   private readonly lands = new Map<LandName, WorldMap>();
@@ -41,13 +54,18 @@ export class WorldHost extends DurableObject<Env> {
     };
     // Cloudflare can start a world without telling it its name. Find it by its id then, so that no world opens another one's save.
     const name = ctx.id.name ?? Object.keys(WORLDS).find(known => env.WORLD.idFromName(known).equals(ctx.id));
-    if (!isWorldName(name)) throw new Error('No such world');
-    this.world = name;
+    // An alarm may come without a name too. Then only a friends' world has these tables.
+    const friends = name === undefined || name.startsWith(FRIENDS) ? new FriendsSave(db) : null;
+    if (!isWorldName(name) && !(friends && (name || friends.world))) throw new Error('No such world');
+    this.friends = friends;
+    this.world = isWorldName(name) ? name : friends!.world?.world ?? HOME;
     this.health = new Health(storage.kv, () => Date.now());
-    this.health.started();
     this.db = db;
+    // Whoever asks for a friends' world that isn't there leaves nothing behind.
+    if (friends && !friends.world) return;
+    this.health.started();
     // Everything else waits until this is over.
-    void ctx.blockConcurrencyWhile(() => this.fetchLands(name));
+    void ctx.blockConcurrencyWhile(() => this.fetchLands(this.world));
   }
 
   private get room(): Room {
@@ -78,13 +96,17 @@ export class WorldHost extends DurableObject<Env> {
 
   private open(name: WorldName, db: Database): Room {
     const wild = name === 'main' ? undefined : new WildSave(db, WORLDS[name]);
-    const adventure = ADVENTURES[name] && { save: new AdventureSave(db), ...ADVENTURES[name], random: Math.random, attempts: openAttempts(db), think: ADVENTURES[name].gear ? this.think() : undefined, failed: (what: string, error: unknown) => { console.error(`Error in ${what}. The rest of the world goes on`, error); this.health.failed(what, error); }, startOver: () => this.startOver(name, db), bringBack: () => this.bringBack(name, db) };
+    const { friends } = this, adventure = ADVENTURES[name] && { save: new AdventureSave(db), ...ADVENTURES[name], random: Math.random, attempts: openAttempts(db), think: ADVENTURES[name].gear ? this.think() : undefined, failed: (what: string, error: unknown) => { console.error(`Error in ${what}. The rest of the world goes on`, error); this.health.failed(what, error); }, startOver: () => this.startOver(name, db), bringBack: () => this.bringBack(name, db),
+      // Strangers play in these: no test tools, nothing written down for the team, and nobody who answers live.
+      ...(friends && { testing: false, attempts: undefined, think: undefined, startOver: undefined, bringBack: undefined, most: MOST_FRIENDS }) };
     const save = new Save(db);
     const moved = wild && moveLand(db, WORLDS[name], wild, save, adventure?.save, land => this.landOf(land));
     const stands = wild?.land ?? WORLDS[name], land = moved ?? this.landOf(stands);
     this.health.standsOn(stands, WORLDS[name]);
     for (const other of this.lands.keys()) if (other !== stands) this.lands.delete(other);
-    return new Room(land, save, () => Date.now(), wild, adventure);
+    const room = new Room(land, save, () => Date.now(), wild, adventure);
+    if (friends?.world) room.difficulty = friends.world.difficulty;
+    return room;
   }
 
   /** An answer comes back later. If the world was reset meanwhile, nobody waits for it, and it must not reach the new save. */
@@ -112,8 +134,9 @@ export class WorldHost extends DurableObject<Env> {
     old.end(said);
   }
 
-  /** index.ts has already checked the pass. Nothing else can reach this. */
+  /** index.ts has already checked the pass, except for a friends' world, which checks who comes by itself. Nothing else can reach this. */
   override async fetch(request: Request): Promise<Response> {
+    if (this.friends) return this.knock(this.friends);
     if (new URL(request.url).pathname === ATTEMPTS_PATH) return Response.json(this.room.attempts(this.world), { headers: { 'Cache-Control': 'no-store' } });
     if (new URL(request.url).pathname === HEALTH_PATH) return Response.json({ world: this.world, resting: this.room.empty, ...this.health.report() });
     const { 0: browser, 1: server } = new WebSocketPair();
@@ -130,8 +153,134 @@ export class WorldHost extends DurableObject<Env> {
   }
 
   private runTimer() {
+    // Nobody comes into a world again that was just deleted.
+    if (!this.opened) { clearInterval(this.timer); this.timer = undefined; return; }
     if (this.room.empty) { if (this.timer !== undefined) clearInterval(this.timer); this.timer = undefined; this.health.rests(); }
     else this.timer ??= setInterval(() => this.safely(() => { this.health.stepped(); this.room.step(); this.runTimer(); }), STEP_MS);
+  }
+
+  // ---- a world for friends (docs/guide/friends.md) ----
+  /** Someone at the door of a friends' world. Nothing starts and nobody hears of them until they have shown the secret of someone who has a character here. */
+  private knock(friends: FriendsSave): Response {
+    const { 0: browser, 1: server } = new WebSocketPair(), door = () => new Response(null, { status: 101, webSocket: browser });
+    server.accept();
+    const away = (code: number, said: string) => { try { server.close(code, said); } catch { /* already closed */ } };
+    // A refused socket couldn't say why.
+    if (!friends.world) { away(CLOSE.gone, 'No such world'); return door(); }
+    if (this.knocking >= KNOCKING) { away(CLOSE.full, 'Too many at the door'); return door(); }
+    let guest: ReturnType<Room['connect']> | undefined, asked = false, left = false, waits = true;
+    const inside = () => { if (waits) { waits = false; this.knocking--; clearTimeout(late); } };
+    const late = setTimeout(() => { inside(); away(CLOSE.badMessage, 'No hello'); }, KNOCK_MS);
+    this.knocking++;
+    const hello = async (data: unknown) => {
+      let said: { t?: unknown; secret?: unknown } | null = null;
+      try { if (typeof data === 'string' && data.length <= MAX_MESSAGE_LENGTH) said = JSON.parse(data); } catch { /* not ours */ }
+      const { world } = friends;
+      if (said?.t !== 'hello' || !isSecret(said.secret) || !world) { inside(); away(CLOSE.badMessage, 'Unexpected message'); return; }
+      const print = await fingerprint(world.id, said.secret);
+      inside();
+      if (left || this.over) return;
+      if (!friends.world) { away(CLOSE.gone, 'No such world'); return; }
+      const person = friends.person(print);
+      if (!person) { away(CLOSE.removed, 'No character here'); return; }
+      this.safely(() => {
+        guest = this.room.connect(server);
+        // The name is the one that belongs to the secret, whatever the browser says.
+        guest.message(JSON.stringify({ ...said, name: person.name, secret: undefined }));
+        friends.visited(Date.now());
+        this.runTimer();
+      });
+      await this.ctx.storage.setAlarm(Date.now() + UNUSED_MS);
+    };
+    server.addEventListener('message', event => {
+      if (guest) this.safely(() => guest!.message(event.data));
+      else if (!asked) { asked = true; void hello(event.data).catch(error => { this.health.failed('Someone could not come in', error); inside(); away(1011, 'Something went wrong'); }); }
+    });
+    const closed = () => { left = true; inside(); if (guest) this.safely(() => { guest!.closed(); this.runTimer(); }); };
+    server.addEventListener('close', closed);
+    server.addEventListener('error', closed);
+    return door();
+  }
+
+  /** Everything about a friends' world but playing in it. index.ts hands on what a browser sent, of which nothing is checked. */
+  async askFriends(what: FriendsAsk, asks: Record<string, unknown>): Promise<{ status: number; body: object }> {
+    const { friends } = this, no = (state: FriendsNo, status: number) => ({ status, body: { state } }), yes = (body: object = {}) => ({ status: 200, body: { state: 'done', ...body } });
+    if (!friends || !isSecret(asks.secret) || typeof asks.id !== 'string') return no('wrong', 400);
+    const print = await fingerprint(asks.id, asks.secret);
+    if (what === 'make') {
+      const title = cleanTitle(asks.title), name = cleanName(asks.name), { id, difficulty } = asks;
+      if (!title || !name || !isDifficulty(difficulty) || this.ctx.id.name !== FRIENDS + id) return no('wrong', 400);
+      const code = await this.newCode(id);
+      if (friends.world) return no('wrong', 400);
+      friends.make({ id, title, code, difficulty, world: HOME, used: Date.now() }, { name, print });
+      this.health.started();
+      await this.ctx.storage.setAlarm(Date.now() + UNUSED_MS);
+      // Whoever made it comes in right after this.
+      await this.ctx.blockConcurrencyWhile(() => this.fetchLands(this.world));
+      return yes({ id, title, name, code });
+    }
+    const { world } = friends;
+    if (!world || world.id !== asks.id) return no('no-world', 404);
+    if (what === 'join') {
+      const code = readCode(asks.code), name = cleanName(asks.name);
+      if (!code || !name) return no('wrong', 400);
+      const person = friends.join(code, name, print, Date.now());
+      return typeof person === 'string' ? no(person, person === 'no-world' ? 404 : 409) : yes({ id: world.id, title: world.title, name: person.name, host: person.host });
+    }
+    const person = friends.person(print);
+    if (!person) return no('not-yours', 403);
+    if (what === 'state') return yes(this.stateFor(friends, person.host));
+    if (!person.host) return no('not-yours', 403);
+    switch (what) {
+      case 'renew': await this.renew(friends); break;
+      case 'difficulty': if (!isDifficulty(asks.difficulty)) return no('wrong', 400); friends.difficulty = asks.difficulty; if (this.opened) this.opened.difficulty = asks.difficulty; break;
+      case 'remove': case 'again': {
+        const name = cleanName(asks.name);
+        if (!name) return no('wrong', 400);
+        // First a new code, or they would come right back with the one that they know.
+        if (what === 'remove') await this.renew(friends);
+        if (!(what === 'remove' ? friends.remove(name) : friends.again(name))) return no('wrong', 400);
+        this.safely(() => { this.opened?.sendOut(name, CLOSE.removed, 'The host sent this browser away'); this.runTimer(); });
+        break;
+      }
+      case 'delete': await this.deleteWorld(friends); return yes();
+    }
+    return friends.world ? yes(this.stateFor(friends, true)) : no('no-world', 404);
+  }
+  private stateFor(friends: FriendsSave, host: boolean): FriendsState {
+    const { title, code, difficulty } = friends.world!, here = this.opened?.here;
+    return { title, host, code: host ? code : null, difficulty, people: friends.people().map(p => ({ name: p.name, host: p.host, here: here?.has(p.key) ?? false })) };
+  }
+  private async newCode(id: string): Promise<string> {
+    for (;;) { const code = newCode(randomBytes); if (await this.env.NOTES.getByName('friends').addCode(code, id)) return code; }
+  }
+  private async renew(friends: FriendsSave) {
+    const { world } = friends;
+    if (!world) return;
+    const code = await this.newCode(world.id), old = friends.world?.code;
+    // Someone else may have asked for the same meanwhile, or the world is gone.
+    if (old === undefined) { await this.env.NOTES.getByName('friends').dropCode(code); return; }
+    friends.renew(code);
+    await this.env.NOTES.getByName('friends').dropCode(old);
+  }
+  /** For good. */
+  private async deleteWorld(friends: FriendsSave) {
+    const { world } = friends;
+    if (!world) return;
+    friends.forget();
+    this.opened?.end('This world was deleted', CLOSE.gone);
+    this.opened = undefined;
+    this.runTimer();
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    await this.env.NOTES.getByName('friends').dropCode(world.code);
+  }
+  /** Comes when nobody has been in a friends' world for a long time. Each visit moves it. */
+  override async alarm() {
+    const { friends } = this, used = friends?.world?.used;
+    if (!friends || used === undefined) return;
+    if (Date.now() - used < UNUSED_MS || (this.opened && !this.opened.empty)) { await this.ctx.storage.setAlarm(Math.max(used + UNUSED_MS, Date.now() + 86_400_000)); return; }
+    await this.deleteWorld(friends);
   }
 
   /** An error inside one feature never gets here, unless the save failed (`guarded` in rules/adventure.ts). After any other, memory and save may differ. Restart from the save, and browsers reconnect. */
