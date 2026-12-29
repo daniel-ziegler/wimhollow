@@ -23,7 +23,7 @@ export const CRAGS = {
 
 export interface Stone { readonly id: number; readonly x: number; readonly z: number; /** When it comes up, and when it crumbles. */ readonly rises: number; readonly ends: number; hp: number; /** Who hit it last. */ hitBy: number; up: boolean; foe: Foe | null; /** What it takes from whoever stands there as it comes up. */ readonly damage: number; /** Whoever's middle is this near then is hurt. */ readonly hits: number }
 /** A blast from the horn of `by` that is on its way. `gone`: how far it has come. */
-export interface Blast { readonly by: Imp; readonly way: Way; gone: number; readonly hit: Set<Player>; /** What it takes, from what it usually does. */ readonly blow: (damage: number) => number }
+export interface Blast { readonly by: Imp; readonly way: Way; gone: number; readonly hit: Set<Player>; /** What it takes, from what it usually does and how often it has bounced. */ readonly blow: (damage: number, bounces: number) => number; /** How much wider it gets with each bounce. 0: not at all. */ readonly grows: number }
 
 /** What the browser hears. `in` and `left` are milliseconds from now. */
 export type CragNews =
@@ -79,8 +79,8 @@ export function raise(adventure: Adventure, by: Imp, places: readonly { x: numbe
 export const stoneAt = (adventure: Adventure, at: { x: number; z: number }, reach: number): Stone | undefined => cragsIn(adventure).stones.find(s => s.up && far(s, at) < CRAGS.stone.radius + reach);
 
 /** An Oompaw has made up its mind, or blows. */
-export function blow(adventure: Adventure, by: Imp, way: Way, now: boolean, hits: (damage: number) => number = damage => damage, still = false) {
-  if (now) cragsIn(adventure).blasts.push({ by, way, gone: 0, hit: new Set(), blow: hits });
+export function blow(adventure: Adventure, by: Imp, way: Way, now: boolean, hits: Blast['blow'] = damage => damage, still = false, grows = 0) {
+  if (now) cragsIn(adventure).blasts.push({ by, way, gone: 0, hit: new Set(), blow: hits, grows });
   tell(adventure, { t: now ? 'blast' : 'aim', by: by.id, way: way.flatMap(({ x, z }) => [round(x), round(z)]), ...(still && { still: 1 as const }) });
 }
 /** What a blast comes off now, and whatever of it is still there after `ms`. */
