@@ -1,18 +1,21 @@
 // The page at /reports: the problems that players reported (rules/reports.ts), for whoever has the family code. Strangers wrote them, so their words only ever go in as plain text.
 import { AT_ONCE, REPORT_DONE_PATH, REPORTS_PATH, type KeptReport } from '../../rules/reports';
+import { ALPHA } from '../../rules/alpha';
 import { enter } from '../connection';
 
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = '') => { const e = document.createElement(tag); e.className = className; e.textContent = text; return e; };
 const say = (text: string) => { get('say').textContent = text; };
 const LOST = 'The server doesn’t answer right now. Try again in a moment.';
+/** Where a spot opens: here, but the alpha's own address opens none, so its reports open them on the prototype. Empty if this address doesn't tell where that is. */
+const GAME = !ALPHA ? location.origin : /^(?:[a-z0-9-]+-)?wimhollow\..+\.workers\.dev$/.test(location.hostname) ? `https://prototype-${location.hostname.slice(location.hostname.indexOf('wimhollow.'))}` : '';
 const all: KeptReport[] = [];
 
 function draw() {
   const shown = all.filter(r => !r.done || get<HTMLInputElement>('all').checked), open = all.filter(r => !r.done).length;
   get('list').replaceChildren(...shown.map(r => {
     const item = make('li', r.done ? 'done' : ''), about = make('p', 'about', `Number ${r.id}, ${new Date(r.came).toLocaleString()}, version ${r.build.slice(0, 7)}, `), spot = make('a', '', `${r.world} at ${r.x}, ${r.z}`), mark = make('button', '', r.done ? 'Open again' : 'Done');
-    spot.href = `/?${new URLSearchParams({ alone: '', world: r.world, at: `${r.x},${r.z}` })}`; spot.target = '_blank'; spot.rel = 'noopener';
+    if (GAME) spot.href = `${GAME}/?${new URLSearchParams({ alone: '', world: r.world, at: `${r.x},${r.z}` })}`; spot.target = '_blank'; spot.rel = 'noopener';
     about.append(spot); mark.type = 'button';
     mark.addEventListener('click', () => {
       mark.disabled = true;

@@ -1,4 +1,4 @@
-// Slow motion on the pages for trying things, where you are alone: the whole page goes by this clock, the rules too, so what you see is exactly what happens at full speed.
+// Slow motion on the pages for trying things, and the pause behind the menu wherever you play alone: the whole page goes by this clock, the rules too, so what you see is exactly what happens at full speed.
 // It has to come before everything that reads the time, so main.ts takes it in first. Buttons and keys are in ui/features/slow.ts.
 import { TEST, TRY } from './address';
 
@@ -9,10 +9,20 @@ const clock = performance.now.bind(performance), day = Date.now.bind(Date);
 export const realTime = day;
 /** Never quite nothing: many things are divided by how long a picture took. */
 const PAUSED = 1e-4, PICTURE_MS = 1000 / 60;
-let speed = 1, paused = false, real = clock(), shown = real;
-const pace = () => (paused ? PAUSED : speed);
+let speed = 1, paused = false, halted = false, real = clock(), shown = real;
+const pace = () => (paused || halted ? PAUSED : speed);
 function now() { const at = clock(); shown += (at - real) * pace(); real = at; return shown; }
-if (PACED) { const ahead = day() - clock(); performance.now = now; Date.now = () => Math.round(now() + ahead); }
+let ours = false;
+/** From here on the page goes by this clock. It goes on from the moment that it is, so nothing notices. */
+function takeOver() {
+  if (ours) return;
+  ours = true; real = shown = clock();
+  const ahead = day() - real, frame = requestAnimationFrame.bind(window);
+  performance.now = now; Date.now = () => Math.round(now() + ahead);
+  // What moves by itself is told the time by the browser, which would be ahead after a pause.
+  window.requestAnimationFrame = then => frame(() => then(performance.now()));
+}
+if (PACED) takeOver();
 
 export const slow = {
   /** 1 is as in the game. */
@@ -22,6 +32,20 @@ export const slow = {
   /** One picture further, and then it stands still. */
   one() { now(); paused = true; shown += PICTURE_MS; },
 };
+/** What the page itself was moving when the world stopped. */
+let held: Animation[] = [];
+/** The world stands still while the menu is open, and goes on where it was. Only for whoever plays alone: a server's clock doesn't stop. except: what still moves. */
+export function halt(on: boolean, except: HTMLElement) {
+  if (on === halted) return;
+  takeOver(); now(); halted = on;
+  if (on) {
+    held = document.getAnimations().filter(a => a.playState === 'running' && !(a.effect instanceof KeyframeEffect && a.effect.target && except.contains(a.effect.target)));
+    for (const a of held) a.pause();
+  } else { for (const a of held) if (a.playState === 'paused') a.play(); held = []; }
+}
+export const isHalted = () => halted;
+// Nothing in a world that stands still hears a key. This is the first listener of all, and what the browser does with a key, such as pressing a button of the menu, still happens.
+window.addEventListener('keydown', e => { if (halted && e.code !== 'Escape' && e.code !== 'F2' && !e.ctrlKey && !e.metaKey && !e.altKey) e.stopImmediatePropagation(); }, true);
 // A slow picture holds up what listens to a press, but the browser knows when it was.
 let press: Event | null = null;
 for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'keydown', 'keyup']) window.addEventListener(type, e => { press = e; }, true);
