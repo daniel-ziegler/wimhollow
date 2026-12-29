@@ -9,7 +9,8 @@
 #menu .row { display: flex; align-items: center; justify-content: space-between; gap: .8rem; min-height: 3.4rem; font: 600 1.1rem/1.2 Fredoka, sans-serif; }
 #menu .row + .row { border-top: 2px dashed #dcc9a0; }
 #menu .row > div { display: flex; align-items: center; gap: .35rem; }
-@media (max-width: 26rem) { #menu .row { gap: .4rem; } #menu .row button { padding: 0 .6rem; } }
+/* Three words beside each other fit. */
+#menu .row button { padding: 0 .55rem; }
 #menu output { min-width: 3.4rem; text-align: center; font-size: 1rem; }
 /* The way in for fingers, where a keyboard has Escape, and the music for everyone. */
 #small-ways { display: flex; gap: .45rem; }
