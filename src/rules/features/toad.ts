@@ -263,7 +263,7 @@ const reel = (b: Boss) => { if (b.stagger >= fullStagger(b) && !isCasting(b.act)
 const stops = (b: Boss, away: number) => seconds(b.age) >= TOAD.fire.lands + Math.max(0, away - START) / TOAD.fire.speed - SPLIT.warns;
 /** Where the balls of one throw fly and come down. It jumps back only from whoever it fights, so the others can stand close, and theirs comes down right at their feet. */
 function ballsOf(adventure: Adventure, b: Boss): Flight[] {
-  const three = b.health * 2 <= fullHealth(b), middle = b.at === null ? b.facing : wayTo(b, b.aim), away = far(b, b.aim);
+  const three = b.health * 2 <= fullHealth(b), middle = b.at === null && !b.each.length ? b.facing : wayTo(b, b.aim), away = far(b, b.aim);
   return (three ? [-1, 0, 1] : [0]).map((side, i) => {
     const was = b.balls[i];
     if (was?.stopped) return { ...was, way: wayTo(b, was.to), away: far(b, was.to) };
@@ -479,7 +479,10 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
     face(b, wayTo(b, target), 0.2);
     if (b.act === 'fire' && far(b, target) < TOAD.casts.clear) go(adventure, b, wayTo(target, b), TOAD.casts.speed);
     if (b.act === 'fire' && b.at !== null) { if (!b.stopped) { const way = wayTo(b, target), d = fireAt(b, target); b.aim = { x: b.x + Math.sin(way) * d, z: b.z + Math.cos(way) * d }; b.stopped = stops(b, d); } }
-    else if (b.act === 'fire') { const d = fireAt(b, target); b.aim = { x: b.x + Math.sin(b.facing) * d, z: b.z + Math.cos(b.facing) * d }; }
+    else if (b.act === 'fire') {
+      // Alone, the circle comes around as it turns. With several circles it is at their feet from the start, so that nobody takes it for theirs on its way there.
+      const way = b.each.length ? wayTo(b, target) : b.facing, d = fireAt(b, target); b.aim = { x: b.x + Math.sin(way) * d, z: b.z + Math.cos(way) * d };
+    }
     if (b.act === 'fire' && b.each.length) b.balls = ballsOf(adventure, b);
     if (b.act === 'smash') { const d = Math.min(Math.max(far(b, target), 1.25), TOAD.smash.ahead + 0.5); b.aim = { x: b.x + Math.sin(b.facing) * d, z: b.z + Math.cos(b.facing) * d }; }
   }
