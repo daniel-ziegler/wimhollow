@@ -39,7 +39,7 @@ Read this before you change anything in the worlds `divided` and `wide`. The pla
 - The hedge is `HEDGE`, and `from` there says from which stage on bushes stand. The clearings of stage 0 stay in it, because what lies on the ground at the start goes by them. `FIRST_TRAIL` is what the trees made room for, and part of the land, so it never changes.
 - The puzzles come before gathering, because nobody knows what to gather for until they have a recipe.
 - Those three lie where they do in every other world, so they aren't in `WIDE_GARDENS`. All gates in `rules/wide-map.ts` go with the rest of the hedge. Some gem fruit and seeds lie around the first of the three (`lay` in `guide.ts`). Nothing grows there by itself: in worlds with gear, gem seeds only grow in planters, because Tobias asked for that. Plants in the grass from before stay, and give their seed back when dug up.
-- The moth, the heron and his lanterns are by the big pond far south of the ruin (`FAR_SOUTH` in `features/folk.ts`), because Becca wants their story well away from the start. Pick posts and homes there that no treetop hides.
+- Off for now (`FOLK` in `features/folk.ts`): the moth, the heron and his lanterns are by the big pond far south of the ruin (`FAR_SOUTH` in `features/folk.ts`), because Becca wants their story well away from the start. Pick posts and homes there that no treetop hides.
 - The group goes through it once, together. The step is saved as the note `guide:step`, so never rename one.
 - What a step needs lies there from the start (`lay` in `guide.ts`, `WIDE_LYING` in `gathering-wide.ts`), close to the start, so nobody is stuck for want of luck. Keep it so.
 - What Wim says is `wide.…` in `rules/wim-lines.ts`, and the goals are in `client/goals.ts`.
@@ -101,3 +101,5 @@ Read this before you change anything in the worlds `divided` and `wide`. The pla
 - What stands in one, and the chests of the two camps, is in `features/regions.ts`, its shapes in `client/view/features/regions.ts`. A camp's chest opens once no imp is near, and fills again after ten minutes.
 - Things are put there when a world first opens, so a change to them only shows in a new world.
 - Imps here notice only who comes close (`BUMPS` in `imps.ts`), and always drop a thistle tuft. Whoever is beaten always wakes beside the waterfall, however far they were.
+
+**At night, pale blue and green spirit forms come and go among the giant flowers** (`client/view/features/night-spirits.ts`), with low mist and rising lights. They hint at the great spirit that sleeps there. They are only drawn: the rules know nothing of them, and they fade when you walk up to them. How many, how large and how long is at the top of the file.
