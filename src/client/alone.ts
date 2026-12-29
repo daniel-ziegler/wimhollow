@@ -6,7 +6,7 @@ import { finish as finishWartlock } from '../rules/features/ending';
 import { Adventure, NEW_ADVENTURE, type SavedAdventure } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
 import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
-import { BOSS_KINDS, bossesOf, homeOf, hurryBoss } from '../rules/features/bosses';
+import { BOSS_KINDS, bossesOf, homeOf, hurryBoss, type BossKind } from '../rules/features/bosses';
 import { BEGIN, isFight, keepTrying, tryFight } from '../rules/features/crags-try';
 import { clearingOf, keepTryingOffhand, prepareOffhands, trialOf, tryOffhand } from '../rules/features/offhands-try';
 import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, sewnFeel, sewnNow, wearFeel } from '../rules/features/feel-try';
@@ -35,7 +35,7 @@ import { dressForCamps, enter } from '../rules/features/isles';
 import { GROUNDS, isIsle, onIsle } from '../rules/isles-land';
 import { tryNight } from '../rules/features/night-try';
 import { tryRaid } from '../rules/features/raid-try';
-import { beginsWithFall, beginStage, FIRST_STAGE, isStage } from '../rules/features/stages';
+import { beginStage, fallsAt, FIRST_STAGE, isStage } from '../rules/features/stages';
 import { Situation } from '../rules/features/situation';
 import { giveLight } from '../rules/features/mist';
 import { giveMoonPiece } from '../rules/features/market';
@@ -176,7 +176,8 @@ export class Alone {
     this.adventure?.joined(this.you);
     if (CAMPS && this.adventure) { dressForCamps(this.adventure, this.you, 0); enter(this.adventure, FIRST_CAMP); }
     if (this.situation) this.beginSituation(this.situation);
-    if (FROM && beginsWithFall(FROM) && this.adventure) this.beginFall(this.adventure);
+    const falls = FROM && fallsAt(FROM);
+    if (falls && this.adventure) { if (falls === 'wartlock') this.beginFall(this.adventure); else this.dazes(this.adventure, falls); }
     if (this.adventure && TRY.includes('show=hog')) bringHog(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=hogs')) { this.adventure.give(this.you, { unicorn_carrot: 5 }); for (const x of [-1.6, 1.6]) bringHog(this.adventure, { x: this.you.x + x, z: this.you.z }); }
     if (this.adventure && TRY.includes('show=revive')) { const { adventure } = this; const wait = window.setInterval(() => { if (document.getElementById('loading')) return; clearInterval(wait); window.setTimeout(() => drainPlayer(adventure, this.you, 1000), 3000); }, 100); }
@@ -238,6 +239,12 @@ export class Alone {
       clearInterval(wait);
       hitToad(adventure, this.you, 1000, 0);
     }, 50);
+  }
+
+  /** One of the other bosses is dazed there until you hit it, and that is the last blow. */
+  private dazes(adventure: Adventure, kind: BossKind) {
+    const daze = () => { const boss = this.adventure === adventure && bossesOf(adventure).find(b => b.kind === kind); return boss && boss.dazes(); };
+    if (daze()) { const wait = window.setInterval(() => { if (!daze()) clearInterval(wait); }, 50); }
   }
 
   /** Once the loading screen is gone, so that nobody is hit before they see anything. */

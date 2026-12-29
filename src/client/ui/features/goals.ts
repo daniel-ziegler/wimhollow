@@ -1,6 +1,6 @@
 // The goals, at the top right above the recipes you gather for. They come once you have talked to Wim or read the ruin's tablet, and stay.
 // In worlds with gear they are there from the start, because the first of them is how to get a workbench.
-// A new goal never just pops up, because a player found that unnatural. It waits until whatever brought it is over: the card of a new recipe, a puzzle's view, a fight.
+// A new goal never just pops up, because a player found that unnatural. It waits until whatever brought it is over: the card of a new recipe, a puzzle's view, a fight, or Wim with the power shard.
 // Where the story goes on, Wim says a few words first (`leads` in client/goals.ts), and then it is written into the list.
 // The first time, the box pops up in its place once the view is back out.
 // Becca asked for both ends of a goal to be seen: a new one lights up with "New" beside it, and one that is reached gets its tick, is struck through, and stays for a while before it goes.
@@ -11,6 +11,7 @@ import { companionOf } from '../../companion';
 import { goalsOf, hearGoals, type Goal } from '../../goals';
 import { isRecipeId, itemInfo, RECIPES } from '../../../rules/items';
 import { handOver } from './bag';
+import { shardOf } from '../../shard';
 import { isCovered, isHiding } from './companion';
 import { moments } from '../moments';
 import { team } from '../team';
@@ -86,7 +87,7 @@ export const goals: StartScreen = app => {
   /** Goes on from the last picture: what comes, what is reached and what goes. */
   function follow(all: readonly Goal[], now: number) {
     const passed = Math.min(100, now - last), order = all.map(nameOf), by = new Map(all.map(goal => [nameOf(goal), goal])); last = now;
-    const { classList } = document.body, hidden = isHiding() || classList.contains('at-garden') || classList.contains('at-cairns') || classList.contains('picking'), busy = hidden || isCovered() || companionOf(game).settles || moments.inFight(game, now), free = busy ? 0 : passed;
+    const { classList } = document.body, hidden = isHiding() || classList.contains('at-garden') || classList.contains('at-cairns') || classList.contains('picking'), busy = hidden || isCovered() || companionOf(game).settles || shardOf(game) !== null || moments.inFight(game, now), free = busy ? 0 : passed;
     if (here < SETTLES) {
       here += passed;
       rows = all.filter(goal => !goal.done && !isAnnounced(goal)).map(goal => ({ ...(rows.find(row => row.name === nameOf(goal)) ?? rowOf(goal)), goal }));
