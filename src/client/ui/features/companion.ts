@@ -49,6 +49,7 @@ export const wim: StartScreen = (app: App) => {
   const ask = () => { again = asked && mine.isAnswer; had = having(); asked = true; app.ask('wim', { talk: true }); };
   const talk = () => {
     if (mine.isNew) return;
+    mine.hello();
     if (mine.words) { mine.skip(); return; }
     asked = again = false;
     if (!mine.answers()) ask();
@@ -75,7 +76,7 @@ export const wim: StartScreen = (app: App) => {
       still = Math.hypot(x - was.x, z - was.z) > 0.01 ? 0 : still + elapsedMs; was = { x, z };
       const quiet = isQuiet();
       mine.frame(now, elapsedMs, CALLING.at !== null || document.body.classList.contains('picking') || document.querySelector('#waking:not(.called)') !== null, quiet);
-      if (mine.isWaiting) void readyVoice();
+      if (mine.here || document.getElementById('waking')) void readyVoice();
       if (mine.call && mine.call !== heard) speak(heard = mine.call);
       if (parted === false && mine.parts(elapsedMs, quiet)) { parted = true; app.ask('wim', { parted: true }); }
       const found = animals && !quiet ? newAnimal() : undefined;
