@@ -22,7 +22,6 @@ import { TAUNT } from '../../rules/features/grudges';
 import { beamHeals, SICKLE, STAFF, sweepHeals, WAVES_OF_LIGHT } from '../../rules/features/healing';
 import { IMP_KIND_IDS, plainOf as kindNow } from '../../rules/features/kinds';
 import { GIANT_NAMES, type GiantId } from '../../rules/features/one-attack';
-import { TRAITS, type Power, type TraitId } from '../../rules/features/kinds/ranks';
 import { BOLTS, CHARGED, grown, SPARKS, widthOf, type BoltWay } from '../../rules/features/magic-bolt';
 import { KNIVES } from '../../rules/features/offhands';
 import { BURST, HOOK, LEAP, PETALS, RAIN } from '../../rules/features/right-clicks-more';
@@ -35,7 +34,7 @@ import { FEATHER, TOLL } from '../../rules/features/tiers';
 import { spinning, turnsOf } from '../../rules/features/twirl';
 import { GUARDED, HELPING, targetOf } from '../../rules/helping';
 import { energyIn, isShield, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
-import { BETTER as ROCK_FINDS, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
+import { BETTER as ROCK_FINDS, CLOVER, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
 import { isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
 import { RELEASES, SPIRIT } from '../../rules/spirit';
 import { linesOf, plainOf, type Does, type Effect, type Price, type RARITIES as HOW_RARE, type Shape, type Stat } from './effect';
@@ -305,7 +304,7 @@ export function itemEffects(item: ItemId, piece: SlotBuild = plain(item)): Effec
   if (boss) return [use('wakes', { names: [bossName(boss)] }), use('marks'), use('kept')];
   switch (item) {
     case 'silver_knives': return [{ does: { k: 'knife', much: KNIVES.damage * power }, to: 'first' }, { does: { k: 'sticks', by: KNIVES.each } }, { does: { k: 'returns', ms: KNIVES.lies } }];
-    case 'clover_boots': return [{ does: stat('rare', ROCK_FINDS.rare.lucky - 1) }];
+    case 'clover_boots': return [{ does: stat('rare', CLOVER - 1) }];
     case 'fire_pendant': return [{ when: 'shift', does: damage(CAST.damage * power), to: 'first' }, { when: 'shift', does: damage(CAST.near * power), to: 'others', within: CAST.blast }];
     case 'lightning_pendant': return [{ when: 'shift', does: damage(CAST.damage * power), to: 'nearest' }, { when: 'shift', does: damage(CAST.near * power), to: { more: LIGHTNING.jumps }, within: LIGHTNING.reach }];
     case 'life_pendant': return [{ when: 'shift', does: { k: 'heal', much: (LIFE.heals + LIFE.health) * power }, to: 'needy' }];
@@ -320,15 +319,3 @@ export function shiftOf(item: ItemId): { name: string; effects: Effect[]; price:
 
 /** The first line of all that, in plain words, for a small card or a list. */
 export const shortOf = (item: ItemId): string => { const [first] = linesOf(itemEffects(item)); return first ? plainOf(first.html) : ''; };
-
-// ---- enemies ----
-
-const POWERS: { readonly [K in keyof Power]?: Stat } = { health: 'health', damage: 'damage', speed: 'walk', rest: 'rest', chase: 'chase', dazed: 'dazed', pushed: 'knocked', size: 'scale', worth: 'xp' };
-/** What a trait changes about an enemy. */
-export function traitEffects(id: TraitId): Effect[] {
-  const power: Partial<Power> = TRAITS[id].power, { spots, slips, stubborn } = power;
-  return [
-    ...(Object.keys(POWERS) as (keyof Power)[]).filter(key => power[key] !== undefined).map((key): Effect => ({ does: stat(POWERS[key]!, power[key]! - 1) })), ...(spots ? [{ does: { k: 'notices', far: spots } } satisfies Effect] : []),
-    ...(slips ? [{ when: 'was_hit', does: { k: 'slips' } } satisfies Effect] : []), ...(stubborn ? [{ when: 'was_hit', does: { k: 'strikes', sooner: stubborn } } satisfies Effect] : []),
-  ];
-}

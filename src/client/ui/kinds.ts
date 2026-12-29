@@ -5,6 +5,7 @@
 // - Everything else is plain. pictures.ts puts these into every picture of an item.
 import { itemInfo, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 import { isPatch, pieceOf, type Cell } from '../../rules/patchwork';
+import { isWire, wireAlone } from './wire';
 import { ELEMENTS, NIGHT, outlineOf, trimOf, typeOf } from './patch-shapes';
 import { sews } from './stats';
 import { classOf } from './item-class';
@@ -72,6 +73,7 @@ export function around(cells: readonly Cell[], size: number, gap: number, round:
 /** A patch of cloth in the middle of 100 by 100. Outlined, it is only its thread, for a recipe that nobody made yet. */
 function patch(item: ItemId, outline: boolean): string {
   const { cells } = pieceOf(item)!, wide = Math.max(...cells.map(c => c[0])) + 1, tall = Math.max(...cells.map(c => c[1])) + 1, size = 96 / Math.max(wide, tall), [color, thread] = clothOf(item);
+  if (isWire(item)) { const big = Math.max(wide, tall); return `<g transform="translate(${50 - wide * size / 2} ${50 - tall * size / 2})" ${outline ? 'opacity=".6"' : ''}>${wireAlone(cells, size, null, big > 1 ? 1.5 : 1)}</g>`; }
   // Elements and spells have a deep color, on which the weave would only be noise.
   const woven = !['element', 'spell'].includes(typeOf(item)), big = Math.max(wide, tall), edge = outlineOf(item, cells, size, 1.5), inner = typeOf(item) === 'element' ? around(cells, size, size * 0.17, size * 0.17) : '', sewn = around(cells, size, inner ? size * 0.17 : big > 2 ? 6 : size * 0.13, size * 0.15);
   // A seam between two squares, so that people can count the pockets.
@@ -101,7 +103,7 @@ export function layers(item: ItemId, url: string, outline: boolean): string | nu
   if (!made.has(key)) {
     const art = (size: number) => `url('${url}') center/${size}% no-repeat`, { wear } = itemInfo(item);
     const cells = pieceOf(item)?.cells ?? [], flat = cells.length === 2, corner = cells.length === 3 && cells.some(c => c[0]) && cells.some(c => c[1]) || cells.length === 4 && cells.some(c => c[0] === 2);
-    made.set(key, wear ? `${address(badge(wear))} 0 100%/34% no-repeat,${art(100)}` : kind === 'boss' ? `${art(66)},${address(MEDAL)} center/100% no-repeat` : `${art(corner ? 96 : flat ? 68 : 76)},${address(patch(item, outline))} center/100% no-repeat`);
+    made.set(key, isWire(item) ? `${address(patch(item, outline))} center/100% no-repeat` : wear ? `${address(badge(wear))} 0 100%/34% no-repeat,${art(100)}` : kind === 'boss' ? `${art(66)},${address(MEDAL)} center/100% no-repeat` : `${art(corner ? 96 : flat ? 68 : 76)},${address(patch(item, outline))} center/100% no-repeat`);
   }
   return made.get(key)!;
 }

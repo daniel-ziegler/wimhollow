@@ -4,8 +4,8 @@ import { fromRuin } from './features/ruin';
 import type { Land } from './land';
 import type { Spot } from './spots';
 
-/** The dishes that are in it from the beginning: easy ones for the first pot. */
-export const BASICS: readonly DishId[] = ['dewberry_compote', 'berry_jam', 'carrot_soup', 'glowcap_broth'];
+/** The dishes that are in it from the beginning: easy ones for the first pot, all of plants that grow near the camp. */
+export const BASICS: readonly DishId[] = ['dewberry_compote', 'berry_jam', 'carrot_soup', 'star_stew'];
 /** What the book tells whoever opens a station that has grown this far, so that there is something to make in the pan and the oven at once. */
 export const WITH_STEP: readonly (readonly DishId[])[] = [BASICS, ['glazed_carrots', 'squash_roast'], [], ['baked_acorn_squash']];
 /** Seen from the ruin's middle, the first of these with room. All are in front of the heaped ground around it, which would cover the book. */

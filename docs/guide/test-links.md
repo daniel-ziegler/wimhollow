@@ -28,7 +28,7 @@ Put it behind the address of the prototype, or of your branch's test copy:
 - `/?test=knives` is a link with a name. All of them are in `src/client/test-links.ts`.
 - `/?test&wear=moonsliver,silver_knives&foes=imp*5` describes everything itself. **It needs no code at all**, so begin with this.
 
-**`/?speedtest` is for anyone's computer, also a stranger's.** It needs no code, walks through the land everyone plays on by itself for about two minutes, ends with a fight, and then says whether the game runs well there, with a line to read out and a button to copy all numbers. `&world=wide` tests another land. It is `client/ui/speed-check.ts`; how to read a result is in `docs/speeds.md`.
+**`/?speedtest` is for anyone's computer, also a stranger's.** It needs no code, walks through the land everyone plays on by itself for about two minutes, ends with a fight alone and one with three friends, and then says whether the game runs well there, with a line to read out and a button to copy all numbers. `&world=wide` tests another land. `/?speedtest=friends` has only the two fights. It is `client/ui/speed-check.ts`; how to read a result is in `docs/speeds.md`.
 
 What can be asked for, also together. Names are the ids in the code, `*5` is how many:
 
@@ -75,7 +75,7 @@ Whatever the game doesn't know, it says on the screen. Open your link once befor
 
 **One attack at a time** (`rules/features/one-attack.ts`) lets any enemy or giant do the same attack again and again on that page, and nobody falls: `fight=fleecer.elite,only.fleecer.bites`, or `fight=seamantis,only.seamantis.sew`. A new attack needs a line in `ATTACKS`.
 
-**Endless waves** (`rules/features/endless.ts`, `client/ui/features/endless.ts`) are a real fight on that page: random enemies from all sides until you fall, with the health, healing and gear of the game. `/?test=endless` begins at once. Each wave has a budget and buys from all kinds, tiers and traits at the price of `threatOf`, so a new kind comes by itself. `LEADS` says from which wave each tier comes. The same number gives the same waves. The best run with each gear stays in the browser.
+**Endless waves** (`rules/features/endless.ts`, `client/ui/features/endless.ts`) are a real fight on that page: random enemies from all sides until you fall, with the health, healing and gear of the game. `/?test=endless` begins at once. Each wave has a budget and buys from all kinds and steps of the ladder at the price of `threatOf`, so a new kind comes by itself. `LEADS` says from which wave each step comes, and after the first Champions their level goes on rising. The same number gives the same waves. The best run with each gear stays in the browser.
 
 **Food in a real fight** is the group Food on that page, `/?test=food-fight` (`rules/features/food-try.ts`, `client/ui/features/food-try.ts`): every plant and dish is eaten with one click, and the endless waves start and stop there. A new food is in it by itself. `food: true` in a line of `fresh.ts` fills the bar with food.
 
@@ -131,3 +131,5 @@ If a merge isn't there after ten minutes, look at the last run of `lab.yml` on G
 **What the two pages have in common is made once,** so that a change reaches both: rows, buttons, pictures of items with the game's tooltip, folded lines and the guard against a slider that froze the page are in `ui/features/try-parts.ts`, the sides and their groups in `ui/sides.ts`. Don't write a copy of any of these into one page.
 
 **The menus of both pages stay small.** The right side has groups, one open at a time (`HOME` in `ui/sides.ts`). For combat these are Gear, Elements, Patches, Enemies, Enemy settings and Mix anything. Put new buttons into one of these and not into a section of their own. What is rarely needed goes into a folded line (`more()` in `try-parts.ts`). A switch between new and before goes away once it is decided. A line in `fresh.ts` or `fresh-craft.ts` that says “under Elements” or “under Cooking” opens the group of that name by itself.
+
+**A puzzle:** `/?stage=cave&puzzle=hogs-small` begins beside the sign of any puzzle, asleep and with only its last move left. The word is a garden's board or the place of stacked stones (`cairns1`), see `rules/features/puzzle-places.ts`. For the first trail use `/?stage=forest-path&puzzle=pen`, and for the mountain `/?stage=mountain&puzzle=mole-1`.

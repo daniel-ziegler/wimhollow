@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { again } from '../decoded';
 import type { WorldMap } from '../../../rules/map';
 import { CLIMB_BRIDGE, fromMountain, GATE, mountainOf, onMountain } from '../../../rules/mountain';
+import { DISC_GLSL, DISC_VALUES, discAt } from '../discs';
 import { HIGHS } from '../market/heights';
 import climbPicture from './pictures/climb-ground.webp';
 import picture from './pictures/ground.webp';
@@ -20,12 +21,12 @@ export const isClimb = () => grid === CLIMB;
 export const isUpThere = (x: number, z: number) => mine.isBeyond(x, z);
 
 /** For the shadows of people, which lie on the ground: see ink.ts. */
-export const HEIGHTS = { ...HIGHS.values, uHeights: { value: null as THREE.Texture | null }, uHasHeights: { value: 0 }, uGrid: { value: new THREE.Vector4() }, uGridSize: { value: new THREE.Vector4() } };
+export const HEIGHTS = { ...HIGHS.values, ...DISC_VALUES, uHeights: { value: null as THREE.Texture | null }, uHasHeights: { value: 0 }, uGrid: { value: new THREE.Vector4() }, uGridSize: { value: new THREE.Vector4() } };
 const say = () => { const { left, back, each, wide, deep } = grid; HEIGHTS.uGrid.value.set(left, back, each, isClimb() ? 1 : 0); HEIGHTS.uGridSize.value.set(wide, deep, 0, 0); };
 say();
-export const HEIGHTS_GLSL = /* glsl */`uniform sampler2D uHeights; uniform float uHasHeights; uniform vec4 uGrid, uGridSize; ${HIGHS.glsl}
+export const HEIGHTS_GLSL = /* glsl */`uniform sampler2D uHeights; uniform float uHasHeights; uniform vec4 uGrid, uGridSize; ${HIGHS.glsl} ${DISC_GLSL}
 /** How high the ground is that something stands on. It is flat everywhere but on the mountain and in the ruined market. */
-float standsOn(vec2 p) { float low = inRuins(p); if (low != 0. || uHasHeights < .5) return low; vec2 d = p - vec2(${GATE.x.toFixed(2)}, ${GATE.z.toFixed(2)}); float u = ${GATE.u.toFixed(2)} + dot(d, vec2(.7431, -.6691)), v = ${GATE.v.toFixed(2)} + dot(d, vec2(.6691, .7431));
+float standsOn(vec2 p) { float disc = onDisc(p); if (disc > 0.) return disc; float low = inRuins(p); if (low != 0. || uHasHeights < .5) return low; vec2 d = p - vec2(${GATE.x.toFixed(2)}, ${GATE.z.toFixed(2)}); float u = ${GATE.u.toFixed(2)} + dot(d, vec2(.7431, -.6691)), v = ${GATE.v.toFixed(2)} + dot(d, vec2(.6691, .7431));
   bool up = uGrid.w < .5 ? v < ${(GATE.v + 2).toFixed(1)} : v < ${CLIMB_BRIDGE.line.toFixed(1)} || (v < ${(CLIMB_BRIDGE.foot.v + 0.4).toFixed(2)} && abs(u - ${CLIMB_BRIDGE.foot.u.toFixed(2)} - (v - ${CLIMB_BRIDGE.foot.v.toFixed(2)})*${((CLIMB_BRIDGE.ends.u - CLIMB_BRIDGE.foot.u) / (CLIMB_BRIDGE.ends.v - CLIMB_BRIDGE.foot.v)).toFixed(4)}) < 2.2);
   if (!up || u < uGrid.x || u > uGrid.x + uGridSize.x*uGrid.z) return 0.; return texelFetch(uHeights, clamp(ivec2((vec2(u, v) - uGrid.xy)/uGrid.z), ivec2(0), ivec2(uGridSize.xy) - 1), 0).r; }`;
 
@@ -63,7 +64,9 @@ export const sunIn = (u: number, v: number) => (sunny ? read(sunny, u, v) / 255 
 
 const FOOT = 0.16; // evens out the steps of the stairs
 /** How high someone stands on the mountain or its bridges or in the ruined market, and 0 in the forest. */
-export function heightAt(x: number, z: number) {
+export const heightAt = (x: number, z: number) => discAt(x, z) || groundAt(x, z);
+/** The same without the round stones of the puzzles. */
+export function groundAt(x: number, z: number) {
   const low = HIGHS.at(x, z);
   if (low !== 0) return low;
   if (!high) return 0;

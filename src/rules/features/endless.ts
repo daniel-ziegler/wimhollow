@@ -1,5 +1,5 @@
 // Endless waves on the combat page (/?test=feel): random enemies from every side, each wave a little harder than the last, with real health, until you fall. Only for a world that runs in one page.
-// A wave is bought with a budget from whatever enemies, tiers and traits there are, so a new kind joins by itself.
+// A wave is bought with a budget from whatever enemies and steps of the ladder there are, so a new kind joins by itself.
 import type { Adventure } from '../adventure';
 import { far } from '../numbers';
 import { seeded } from '../map';
@@ -8,7 +8,7 @@ import { canFight, impsIn, isDown, removeImp, spawnFoe, standUp } from './combat
 import { grudgesOf } from './grudges';
 import type { Imp } from './imps';
 import { IMP_KIND_IDS, kindOf, threatOf, type ImpKind } from './kinds';
-import { anyRank, rankOf, type TierId } from './kinds/ranks';
+import { rankOf, type TierId } from './kinds/ranks';
 import { mistAt } from './mist';
 import { provoke } from './offhands-try';
 
@@ -26,12 +26,12 @@ export const ENDLESS = {
 } as const;
 /** From which wave on a tier leads, and how likely everyone else is to be of it: so much more with each wave after that, up to most. */
 const LEADS: readonly { tier: TierId; from: number; more: number; most: number }[] = [
-  { tier: 'veteran', from: 3, more: 0.08, most: 0.45 }, { tier: 'elite', from: 5, more: 0.05, most: 0.35 }, { tier: 'champion', from: 8, more: 0.03, most: 0.25 },
+  { tier: 'scrapper', from: 2, more: 0.08, most: 0.4 }, { tier: 'veteran', from: 3, more: 0.07, most: 0.4 }, { tier: 'elite', from: 5, more: 0.05, most: 0.35 }, { tier: 'master', from: 7, more: 0.04, most: 0.3 }, { tier: 'champion', from: 9, more: 0.03, most: 0.25 },
 ];
-/** Someone in a wave: a kind with its tier and traits, and what that costs. */
+/** Someone in a wave: a kind on its step of the ladder, and what that costs. */
 export interface Comer { readonly kind: ImpKind; readonly rank: number; readonly cost: number; /** From which side, in radians. */ readonly way: number }
 const costOf = (kind: ImpKind, rank = 0) => threatOf({ kind, rank }, true);
-/** Who comes in a wave. The same number always gives the same waves. From wave 3 on, one of them leads: a Veteran, soon an Elite, and then a Champion. */
+/** Who comes in a wave. The same number always gives the same waves. From wave 2 on, one of them leads: a Scrapper, then a Veteran, and later Champions that get higher and higher. */
 export function waveOf(number: number, wave: number): Comer[] {
   const random = seeded(number * 1009 + wave * 7919), any = <T>(all: readonly T[]) => all[Math.floor(random() * all.length)]!, all: Comer[] = [];
   let left = ENDLESS.budget(wave);
@@ -40,9 +40,11 @@ export function waveOf(number: number, wave: number): Comer[] {
   const mix = [...open], picked = Array.from({ length: Math.min(open.length, 1 + Math.floor(wave / 4) + Math.floor(random() * 3)) }, () => mix.splice(Math.floor(random() * mix.length), 1)[0]!);
   const sides = Array.from({ length: 1 + Math.floor(random() * Math.min(4, wave)) }, () => random() * Math.PI * 2);
   const add = (kind: ImpKind, rank: number) => { const cost = costOf(kind, rank); all.push({ kind, rank, cost, way: any(sides) + (random() - 0.5) * 0.9 }); left -= cost; };
-  /** This tier with traits, or without them if that is too much, for one of these kinds. */
+  /** The highest Champion that comes in this wave: one level more every second wave. */
+  const top = 1 + Math.floor(Math.max(0, wave - 9) / 2);
+  /** This step for one of these kinds, if it isn't too much. A Champion is as high as there is room for. */
   const ranked = (tier: TierId, kinds: readonly ImpKind[], most: number): { kind: ImpKind; rank: number } | null => {
-    const may = kinds.flatMap(kind => [anyRank(tier, random), rankOf(tier)].map(rank => ({ kind, rank })).filter(o => costOf(o.kind, o.rank) <= most).slice(0, 1));
+    const may = kinds.flatMap(kind => { for (let level = tier === 'champion' ? top : 1; level > 0; level--) { const rank = rankOf(tier, level); if (costOf(kind, rank) <= most) return [{ kind, rank }]; } return []; });
     return may.length ? any(may) : null;
   };
   const kinds = picked.map(p => p.kind), most = left * ENDLESS.leads;

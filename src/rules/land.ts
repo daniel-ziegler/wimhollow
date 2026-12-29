@@ -1,8 +1,9 @@
 import { solidsOf } from './big-trunks';
+import type { CaveWalls } from './cave';
 import { along, stepOf } from './station';
 import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
 import { CHUNK, oakFoot } from './forest';
-import { marketOf, type MarketGround } from './market';
+import { marketOf, mendedMarket, type MarketGround } from './market';
 import { mountainOf, type Mountains } from './mountain';
 import { deckAt } from './decks';
 import { alongPerch, isPerched, STEEP } from './waterfall';
@@ -53,7 +54,7 @@ export class Land {
   /** Honey on the ground, by number. It isn't saved. Both sides know it, because it slows people down: see features/honey.ts. */
   readonly puddles = new Map<number, { x: number; z: number; radius: number; deep?: boolean }>();
 
-  private readonly market: MarketGround | null;
+  private market: MarketGround | null;
   readonly felled = new Set<number>();
   /** By chunk. */
   readonly cleared = new Map<number, Cleared>();
@@ -108,6 +109,7 @@ export class Land {
   putThing(thing: Thing) {
     this.deleteThing(thing.id);
     this.things.set(thing.id, thing);
+    if (thing.kind === 'old_city' && thing.state.done === true && this.map.market === 'large') this.market = mendedMarket();
     const alike = this.thingsByKind.get(thing.kind);
     if (alike) alike.add(thing); else this.thingsByKind.set(thing.kind, new Set([thing]));
     for (const key of this.keysOf(thing)) this.thingsByTile.set(key, [...(this.thingsByTile.get(key) ?? []), thing]);
@@ -117,6 +119,7 @@ export class Land {
     const thing = this.things.get(id);
     if (!thing) return;
     this.things.delete(id);
+    if (thing.kind === 'old_city' && this.map.market) this.market = marketOf(this.map.market);
     this.thingsByKind.get(thing.kind)?.delete(thing);
     for (const key of this.keysOf(thing)) {
       const rest = this.thingsByTile.get(key)!.filter(t => t !== thing);
@@ -314,6 +317,11 @@ export class Land {
   /** Whose dash goes how many times as far, by the body that walks. features/food.ts keeps this up to date, on both sides. */
   readonly leaps = new Map<object, number>();
 
+  /** The walls of the small caves where puzzles were (rules/cave.ts), for whoever has none of their own in `cavesOf`: the group, and enemies. */
+  caves: readonly CaveWalls[] = [];
+  /** The same for one person, by the body that walks, because on the first trail everyone solves the puzzles by themselves. features/cave.ts keeps both up to date, and client/ui/features/cave.ts in the browser. */
+  readonly cavesOf = new Map<object, readonly CaveWalls[]>();
+
   /** One step of a person, who honey and nets slow down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
   stride(body: Body, move: Move, quick = 1) {
     const keeps = Math.min(move.dash || this.sure.has(body) ? 1 : this.pace(body), this.nets.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
@@ -380,7 +388,8 @@ export class Land {
     // Slide around round things, more than once so that corners between two of them settle.
     // The ends of walls come later, or you would catch on every joint of a long wall.
     let touched: Circle | undefined, wedged = false;
-    for (let pass = 0; pass < 3; pass++) for (const s of this.solidsNear(x, z)) {
+    const walls = (this.cavesOf.get(body) ?? this.caves).find(c => Math.abs(c.x - x) < c.reach && Math.abs(c.z - z) < c.reach)?.solids;
+    for (let pass = 0; pass < 3; pass++) for (const s of walls ? [...this.solidsNear(x, z), ...walls] : this.solidsNear(x, z)) {
       if (pass === 0 && s.tip) continue;
       const dx = x - s.x, dz = z - s.z, gap = Math.hypot(dx, dz), need = s.radius + PLAYER_RADIUS;
       if (gap < need && gap > 1e-6) { x = s.x + (dx / gap) * need; z = s.z + (dz / gap) * need; wedged ||= touched !== undefined && touched !== s; touched = s; }

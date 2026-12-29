@@ -2,7 +2,7 @@
 // Taking one back: hold Q beside it, or the button below it. It takes a moment, because Q is right next to the keys for walking and E.
 import { USE_REACH } from '../../../rules/config';
 import { removeWord } from '../../../rules/features/placing';
-import { itemInfo, type ItemId } from '../../../rules/items';
+import { isSeed, itemInfo, type ItemId } from '../../../rules/items';
 import { farFrom, useWord, type Thing } from '../../../rules/things';
 import { wand } from '../../building';
 import { fightOf } from '../../fight';
@@ -30,7 +30,7 @@ const useOfItem = (item: ItemId): Use => ({ word: itemInfo(item).use ?? '', name
 const above = ({ item, x, z }: Ghost) => ({ x, y: OVER[item as keyof typeof OVER] ?? 1, z });
 
 export const placing: StartScreen = app => {
-  const { game } = app, fight = fightOf(game), sign = overButton(() => place()), remove = document.createElement('button'), refusal = document.createElement('div');
+  const { game } = app, fight = fightOf(game), sign = overButton(() => place(), () => hand.ghost !== null && isSeed(hand.ghost.item)), remove = document.createElement('button'), refusal = document.createElement('div');
   refusal.id = 'no-place'; refusal.hidden = true; refusal.setAttribute('role', 'status');
   sign.id = 'place-sign'; remove.id = 'remove-sign'; remove.type = 'button'; remove.hidden = true;
   // Under everything else on the screen.
@@ -40,14 +40,15 @@ export const placing: StartScreen = app => {
   /** What the last ghost was worked out from. */
   let key = '', looked = 0;
   let refused: number | null = null;
-  /** Why it can't go where you point. */
+  /** Why it can't go where you point. Or, below a cooking fire that can, that it can't grow there: it would only have to move later. */
   function refuse(now: number) {
-    const { ghost } = hand, why = ghost && !ghost.allowed ? ghost.why : undefined;
-    if (!why) { refused = null; app.pin(refusal, null); return; }
+    const { ghost } = hand, why = ghost && !ghost.allowed ? ghost.why : undefined, tight = ghost?.allowed === true && ghost.grows === false;
+    if (!why && !tight) { refused = null; app.pin(refusal, null); return; }
     refused ??= now;
-    const words = `Can’t go here: ${why}`;
+    const words = tight ? 'No room for a full kitchen' : `Can’t go here: ${why}`;
     if (refusal.textContent !== words) refusal.textContent = words;
-    app.pin(refusal, now - refused > SAYS_AFTER ? above({ ...ghost!, ...hand.shown }) : null);
+    refusal.classList.toggle('later', tight);
+    app.pin(refusal, now - refused > SAYS_AFTER ? { ...above({ ...ghost!, ...hand.shown }), ...(tight && { y: 0 }) } : null);
   }
   const place = () => { const { ghost } = hand; if (ghost) app.useItem(ghost.item, ghost); };
   function aim(now: number) {

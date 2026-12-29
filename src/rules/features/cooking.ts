@@ -16,25 +16,29 @@ import type { Player } from '../world';
 import { isDown } from './combat';
 import { benchSpot, putStand } from './crafting';
 import type { Feature } from './feature';
+import { madeNewDish } from './levels';
 import { ruinOf } from './ruin';
 
 export type CookingNews =
   | { open: number }
   | { book: Book }
+  /** Everyone's recipe book is full, so a golden ladle hangs in every pot. won: just now. */
+  | { ladle: boolean; won?: true }
   /** To someone who has the recipe book. read: they opened it just now, for the first time or again. */
   | { has: true; read?: 'first' | 'again' }
   /** To each person: what they have learned about cooking. level: the one that they have just reached. */
   | { learned: number; level?: number }
   /** To whoever cooked. dish: null when the mix gave nothing. item: what went into the bag, and how many in all. boosted: how many of those came out boosted, in place of `item` where that is the plain one. pair: two of them that do go together. */
-  | { done: { fire: number; dish: DishId | null; item: ItemId | null; many: number; boosted: number; season: SpiceId | null; first: boolean; pair: Plain[] | null } }
+  | { done: { fire: number; dish: DishId | null; item: ItemId | null; many: number; boosted: number; season: SpiceId | null; first: boolean; /** What this person got for making it for the first time themselves, or 0. */ xp: number; pair: Plain[] | null } }
   /** To each person: the spices on the dishes in their bag. */
   | { seasoned: Seasoned }
   /** To everyone: a page of a recipe turned up. */
-  | { page: DishId }
+  /** To everyone, as the book is shared. by: who found it, if it was one person. */
+  | { page: DishId; by?: number }
   /** To everyone: a station has grown. */
   | { grown: { fire: number; step: number } };
 
-const BOOK = 'cooking:book', hasOf = (adventure: Adventure, player: Player) => `cooking:has:${adventure.key(player)}`, skillAt = (adventure: Adventure, player: Player) => `cooking:skill:${adventure.key(player)}`, PACKED = 'cooking:packed', potOf = (adventure: Adventure, player: Player) => `cooking:pot:${adventure.key(player)}`, seasonedOf = (adventure: Adventure, player: Player) => `cooking:seasoned:${adventure.key(player)}`;
+const BOOK = 'cooking:book', LADLE_WON = 'cooking:ladle', hasOf = (adventure: Adventure, player: Player) => `cooking:has:${adventure.key(player)}`, skillAt = (adventure: Adventure, player: Player) => `cooking:skill:${adventure.key(player)}`, PACKED = 'cooking:packed', potOf = (adventure: Adventure, player: Player) => `cooking:pot:${adventure.key(player)}`, seasonedOf = (adventure: Adventure, player: Player) => `cooking:seasoned:${adventure.key(player)}`;
 interface Job { player: Player; mix: Part[]; season: SpiceId | null; /** How large the batch is. */ times: number; /** It was flipped in the pan at the right moment, once for all that is in it. */ well?: boolean }
 /** Who cooks at which fire, in each world. Only the pot's contents are saved. */
 const jobs = new WeakMap<Adventure, Map<number, Job>>();
@@ -49,26 +53,32 @@ export function bookOf(adventure: Adventure): Book {
 export function writeBook(adventure: Adventure, book: Book) {
   adventure.remember(BOOK, book as unknown as Note);
   adventure.news('cooking', { book } as unknown as Note);
+  if (!hasLadle(adventure) && isFull(book)) { adventure.remember(LADLE_WON, true); adventure.news('cooking', { ladle: true, won: true }); }
 }
+const isFull = ({ made }: Book) => DISH_IDS.every(id => made.includes(id));
+/** Once won it stays, also when the game gets new dishes later. */
+export const hasLadle = (adventure: Adventure) => adventure.recall(LADLE_WON) === true;
+/** For pages made to try it. */
+export function loseLadle(adventure: Adventure) { adventure.remember(LADLE_WON, null); adventure.news('cooking', { ladle: false }); }
 const itemsOf = (parts: readonly (Part | SpiceId)[]): Items => { const items: Items = {}; for (const one of parts) items[one] = (items[one] ?? 0) + 1; return items; };
 const near = (fire: Thing, player: Player) => farFrom(fire, player) <= USE_REACH + USE_SLACK;
 
 /** A page of a recipe from this place that nobody knows yet, at random. For bosses, chests and other finds. Returns what it was, or null if there is none left. */
-export function findPage(adventure: Adventure, from: PageFrom): DishId | null {
+export function findPage(adventure: Adventure, from: PageFrom, by?: Player): DishId | null {
   const left = unknown(adventure).filter(id => DISHES[id].page === from);
-  return foundPage(adventure, left[Math.floor(adventure.random() * left.length)]);
+  return foundPage(adventure, left[Math.floor(adventure.random() * left.length)], by);
 }
 const unknown = (adventure: Adventure) => { const book = bookOf(adventure); return DISH_IDS.filter(id => !book.made.includes(id) && !book.pages.includes(id)); };
 /** A page that somebody gives away: first of a mix that no page in the world tells of, and then of one that people find while they explore. What bosses have stays theirs. */
-export function anyPage(adventure: Adventure): DishId | null {
+export function anyPage(adventure: Adventure, by?: Player): DishId | null {
   const left = unknown(adventure).filter(id => !isPlatter(id));
-  return foundPage(adventure, left.find(id => !DISHES[id].page) ?? left.find(id => DISHES[id].page === 'forest' || DISHES[id].page === 'hollow' || DISHES[id].page === 'mountain'));
+  return foundPage(adventure, left.find(id => !DISHES[id].page) ?? left.find(id => DISHES[id].page === 'forest' || DISHES[id].page === 'hollow' || DISHES[id].page === 'mountain'), by);
 }
-function foundPage(adventure: Adventure, dish: DishId | undefined): DishId | null {
+function foundPage(adventure: Adventure, dish: DishId | undefined, by?: Player): DishId | null {
   if (!dish) return null;
   const book = bookOf(adventure);
   writeBook(adventure, { ...book, pages: [...book.pages, dish] });
-  adventure.news('cooking', { page: dish });
+  adventure.news('cooking', { page: dish, ...(by && { by: by.id }) } satisfies CookingNews);
   return dish;
 }
 
@@ -105,20 +115,20 @@ export function setSkill(adventure: Adventure, player: Player, to: Skill) {
   adventure.news('cooking', { learned: to.learned, ...(level > before && { level }) }, player);
 }
 
-/** This person made this dish, or so many of it at once, and learns from each. Returns whether it is new to everyone, and then the book has it from now on. */
-export function madeDish(adventure: Adventure, player: Player, dish: DishId, times = 1): boolean {
+/** This person made this dish, or so many of it at once, and learns from each. first: whether it is new to everyone, and then the book has it from now on. xp: what they got if it is new to them. */
+export function madeDish(adventure: Adventure, player: Player, dish: DishId, times = 1): { first: boolean; xp: number } {
   const { learned, made } = skillOf(adventure, player), own = made.includes(dish);
   setSkill(adventure, player, { learned: learned + (own ? TEACHES.again : TEACHES.first) + (times - 1) * TEACHES.again, made: own ? made : [...made, dish] });
   const book = bookOf(adventure), first = !book.made.includes(dish);
   if (first) writeBook(adventure, { ...book, made: [...book.made, dish] });
-  return first;
+  return { first, xp: own ? 0 : madeNewDish(adventure, player) };
 }
 
 /** On pages made to try it, every dish comes out boosted. */
 const lucky = new WeakSet<Adventure>();
 export const alwaysBoost = (adventure: Adventure, on: boolean) => { if (on) lucky.add(adventure); else lucky.delete(adventure); };
 /** What comes out: the dish, or now and then a boosted one, more often the further the station has grown and the better its cook. */
-export const luckOf = (adventure: Adventure, player: Player, fire: Thing, dish: DishId | typeof FINE_SALAD, more = 0): ItemId => (lucky.has(adventure) || (dish !== FINE_SALAD && isRareDish(dish)) || adventure.random() < boostOf(stepOf(fire), skillOf(adventure, player).learned) + more ? shining(dish) : dish);
+export const luckOf = (adventure: Adventure, player: Player, fire: Thing, dish: DishId | typeof FINE_SALAD, more = 0): ItemId => (lucky.has(adventure) || (dish !== FINE_SALAD && isRareDish(dish)) || adventure.random() < boostOf(stepOf(fire), skillOf(adventure, player).learned, hasLadle(adventure)) + more ? shining(dish) : dish);
 
 /** Seasoned dishes of a person, by item: what went on each, the oldest first. A bag only counts, so this lies beside it. */
 const seasonedBy = (adventure: Adventure, player: Player) => (adventure.recall(seasonedOf(adventure, player)) ?? {}) as Seasoned;
@@ -163,7 +173,7 @@ function finish(adventure: Adventure, fire: Thing) {
   jobsIn(adventure).delete(fire.id);
   adventure.change(fire, { mix: '', dish: '', until: 0 });
   if (!job) return;
-  const { player, mix, season: with_, times } = job, plain = mix.map(plainPart), dish = dishOf(plain), book = bookOf(adventure), first = dish !== null && madeDish(adventure, player, dish, times), key = mixKey(plain);
+  const { player, mix, season: with_, times } = job, plain = mix.map(plainPart), dish = dishOf(plain), book = bookOf(adventure), { first, xp } = dish ? madeDish(adventure, player, dish, times) : { first: false, xp: 0 }, key = mixKey(plain);
   // Each dish of a batch has its own chance to come out boosted.
   const each = mix.every(isIngredient) ? 1 : 2, came = dish ? Array.from({ length: times }, () => luckOf(adventure, player, fire, dish, job.well ? FLIP.luck : 0)) : [], many = each * times, boosted = each * came.filter(isShining).length;
   const item = came.find(one => !isShining(one)) ?? came[0] ?? null, out: Items = {};
@@ -172,7 +182,7 @@ function finish(adventure: Adventure, fire: Thing) {
   adventure.give(player, item ? out : itemsOf(with_ ? [...mix, with_] : mix));
   if (with_) for (const [one, n] of listItems(out)) if (isFood(one)) season(adventure, player, one, n, with_);
   if (!dish && !book.tried.includes(key)) writeBook(adventure, { ...book, tried: [...book.tried, key] });
-  adventure.news('cooking', { done: { fire: fire.id, dish, item, many, boosted, season: with_, first, pair: dish ? null : pairOf(plain, book.made) } }, player);
+  adventure.news('cooking', { done: { fire: fire.id, dish, item, many, boosted, season: with_, first, xp, pair: dish ? null : pairOf(plain, book.made) } }, player);
 }
 
 // ---- how it grows ----
@@ -233,9 +243,11 @@ export const cooking: Feature = {
   // A pot that was on the fire when the world stopped goes out. Its cook gets everything back below.
   open(adventure) {
     layBook(adventure);
+    if (isFull(bookOf(adventure))) adventure.remember(LADLE_WON, true);
     for (const fire of adventure.thingsOf('cooking_fire')) if (fire.state.mix) adventure.change(fire, { mix: '', dish: '', until: 0 });
   },
   joined(adventure, player) {
+    adventure.news('cooking', { ladle: hasLadle(adventure) }, player);
     adventure.news('cooking', { book: bookOf(adventure) } as unknown as Note, player);
     if (adventure.recall(hasOf(adventure, player))) adventure.news('cooking', { has: true }, player);
     adventure.news('cooking', { learned: skillOf(adventure, player).learned }, player);

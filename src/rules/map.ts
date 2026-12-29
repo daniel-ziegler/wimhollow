@@ -29,12 +29,16 @@ export interface WorldMap {
   market?: MarketShape;
   /** With the start on a plateau of its own and rivers, rocks and steps between the areas, see divided-land.ts. */
   divided?: true;
+  /** With the trader's beach shut off by a cliff with a gate, see trader-beach.ts. */
+  beachGate?: true;
   /** The open ground where the Seamantis hangs in her silk, on land that has a place for her. No enemy lives there and nothing can be built. See features/bosses/. */
   mantis?: { x: number; z: number; radius: number };
   /** The same for the Bellwether, up on the mountain. */
   ram?: { x: number; z: number; radius: number };
   /** Where the first trail, the puzzles and the areas are, on land that has places of its own for them. See wide-map.ts. */
   places?: Places;
+  /** With the cave of the old spirits on land that isn't divided, see cave.ts. */
+  cave?: true;
   /** Nobody lives here by themselves, on land for testing one thing at a time. */
   empty?: true;
   /** Raiders never come, however much lies in a chest. */

@@ -51,20 +51,20 @@ export type Sun = (typeof SUNS)[number];
 /** Those who stand still are imps, because the others think for themselves too much for that. */
 export const FOES = { still: ['imp', 'imp', 'imp', 'imp'], imps: ['imp', 'imp', 'imp', 'imp', 'imp'], mixed: ['cub', 'imp', 'hive', 'imp'], many: Array<'imp'>(30).fill('imp'), apart: ['imp', 'cub', 'hive', 'totter'], wartlock: [] } as const satisfies Record<string, readonly ImpKind[]>;
 export type FeelFoes = keyof typeof FOES;
-/** One enemy that comes: its kind, and its tier and traits (kinds/ranks.ts). */
+/** One enemy that comes: its kind, and its step on the ladder (kinds/ranks.ts). */
 export interface Comer { readonly kind: ImpKind; readonly rank: number }
 /** Whom you meet. still: they stand there and never fall. apart: further from each other. */
 export interface Crowd { foes: readonly Comer[]; still: boolean; apart: boolean; boss: GiantId | null; /** They do only this attack, again and again. */ only?: OneAttack | null }
 export const MOST_FOES = 30, MOST_FRIENDS = 5;
 export const isImpKind = (value: unknown): value is ImpKind => among(IMP_KIND_IDS, value);
-/** "imp.veteran.beefy" and back. */
+/** "imp.veteran" or "imp.champion.3" and back. */
 export const comerText = ({ kind, rank }: Comer) => (rank ? `${kind}.${rankText(rank)}` : kind);
 export function comerOf(text: unknown): Comer | null {
   if (typeof text !== 'string') return null;
   const [kind, ...words] = text.split('.'), rank = readRank(words);
   return isImpKind(kind) && rank !== null ? { kind, rank } : null;
 }
-/** Reads a name from FOES, or "imp*4,cub.elite.deadly,wartlock,still", or "fleecer,only.fleecer.bites" for one attack. "none" is nobody. */
+/** Reads a name from FOES, or "imp*4,cub.elite,wartlock,still", or "fleecer,only.fleecer.bites" for one attack. "none" is nobody. */
 export function crowdOf(text: unknown): Crowd | null {
   if (typeof text !== 'string') return null;
   if (Object.hasOwn(FOES, text)) return { foes: FOES[text as FeelFoes].map(kind => ({ kind, rank: 0 })), still: text === 'still' || text === 'apart', apart: text === 'apart', boss: text === 'wartlock' ? text : null };
@@ -88,7 +88,7 @@ export function crowdText({ foes, still, apart, boss, only }: Crowd): string {
 
 /** Whole boards to try with one click, for patches that work in ways the four places between gear can't show. The gear is part of them. */
 const SEWN = {
-  suns: { name: 'Suns on patches', pieces: [['moonsliver', 4, 4, 2], ['yellow_pendant', 4, 3, 0], ['leather_boots', 2, 0, 2], ['fire_patch', 5, 6, 2], ['ladybird', 5, 5, 2], ['sun_button', 5, 4, 0], ['mosquito', 3, 4, 0], ['sun_button', 5, 3, 1], ['sunflower', 6, 4, 0]] },
+  suns: { name: 'Suns on patches', pieces: [['moonsliver', 4, 4, 2], ['yellow_pendant', 4, 3, 0], ['leather_boots', 2, 0, 2], ['fire_patch', 5, 6, 2], ['ladybird', 5, 5, 2], ['sun_button', 5, 4, 0], ['mosquito', 3, 4, 0], ['sun_button', 5, 3, 1], ['sunflower', 6, 3, 1]] },
   roomy: { name: 'Room for more patches', pieces: [['moonsliver', 3, 2, 0], ['yellow_pendant', 2, 0, 0], ['leather_boots', 5, 3, 0], ['mosquito', 2, 2, 0]], room: [[2, 3], [2, 4], [3, 1], [4, 1], [4, 2], [4, 3], [4, 4], [3, 5], [5, 2], [6, 2], [5, 4], [6, 4]] },
   keen: { name: 'Simple ones', pieces: [['moonsliver', 3, 2, 0], ['yellow_pendant', 2, 0, 0], ['leather_boots', 5, 3, 0], ['fire_patch', 3, 5, 3], ['mosquito', 2, 2, 0], ['lucky_penny', 2, 3, 0], ['dragonfly', 5, 1, 3], ['pocket_watch', 0, 0, 0]] },
   dash: { name: 'Dash chain', pieces: [['moonsliver', 3, 0, 3], ['blue_pendant', 1, 3, 0], ['leather_boots', 0, 1, 3], ['fireball_patch', 1, 1, 0], ['firecracker', 2, 1, 0], ['slingshot', 3, 1, 3], ['fire_patch', 6, 0, 2], ['bead_string', 1, 2, 0]] },
@@ -115,9 +115,11 @@ const SEWN = {
   // For the panel beside the patchwork, from nearly nothing to more than anybody has.
   panel1: { name: '1 patch', pieces: [['thorn_sword', 2, 1, 0], ['leather_boots', 5, 2, 0], ['ladybird', 3, 2, 0]] },
   panel5: { name: '5 patches', pieces: [['moonsliver', 4, 4, 2], ['yellow_pendant', 3, 0, 0], ['leather_boots', 1, 1, 1], ['dragonfly', 2, 6, 2], ['firecracker', 2, 0, 2], ['fire_patch', 4, 3, 1], ['ladybird', 3, 5, 0], ['woodpecker', 1, 0, 0]] },
-  panel20: { name: '20 patches', pieces: [['acorn_maul', 4, 3, 3], ['yellow_pendant', 4, 6, 1], ['leather_boots', 3, 0, 2], ['fire_patch', 3, 1, 3], ['candle', 4, 1, 3], ['fireball_patch', 4, 5, 1], ['firecracker', 5, 6, 0], ['rainbow_ribbon', 0, 2, 0], ['stag_beetle', 6, 3, 2], ['woodpecker', 5, 5, 1], ['bluebell', 6, 4, 0], ['cloth_heart', 5, 1, 0], ['pinwheel', 1, 6, 0], ['sunflower', 5, 0, 3], ['ladybird', 3, 3, 2], ['dragonfly', 2, 4, 0], ['seedling', 3, 2, 0], ['echo_shell', 3, 6, 2], ['quilted_heart', 0, 4, 1], ['lucky_penny', 4, 2, 1], ['sun_button', 6, 5, 2], ['fairy_ring', 6, 2, 3], ['crow_feather', 3, 5, 0]] },
+  panel20: { name: '20 patches', pieces: [['acorn_maul', 4, 3, 3], ['yellow_pendant', 4, 6, 1], ['leather_boots', 3, 0, 2], ['fire_patch', 3, 1, 3], ['candle', 4, 1, 3], ['fireball_patch', 4, 5, 1], ['firecracker', 5, 6, 0], ['rainbow_ribbon', 0, 6, 0], ['stag_beetle', 6, 3, 2], ['woodpecker', 5, 5, 1], ['bluebell', 2, 6, 3], ['cloth_heart', 1, 4, 0], ['pinwheel', 1, 0, 0], ['sunflower', 2, 1, 1], ['ladybird', 3, 3, 2], ['dragonfly', 2, 4, 0], ['seedling', 1, 2, 0], ['echo_shell', 3, 6, 2], ['quilted_heart', 2, 3, 2], ['lucky_penny', 5, 2, 1], ['sun_button', 0, 4, 0], ['fairy_ring', 2, 5, 2], ['crow_feather', 3, 5, 0]] },
   // One or more of every type of patch, and all six elements, to see how each looks (client/ui/patch-shapes.ts).
   types: { name: 'Every type of patch', pieces: [['moonsliver', 2, 1, 1], ['yellow_pendant', 3, 3, 1], ['leather_boots', 1, 5, 1], ['fire_patch', 1, 4, 1], ['life_patch', 4, 2, 3], ['lightning_patch', 3, 0, 1], ['friendship_braid', 2, 0, 1], ['wind_patch', 4, 4, 3], ['shadow_patch', 0, 3, 0], ['radiance_patch', 0, 2, 0], ['woodpecker', 1, 1, 1], ['firecracker', 4, 3, 0], ['fireball_patch', 3, 2, 3], ['knife_patch', 1, 2, 1], ['firecracker', 1, 3, 3], ['glass_bead', 2, 2, 2], ['glass_bead', 2, 3, 3], ['cloth_heart', 2, 4, 0], ['ladybird', 0, 5, 0]] },
+  // One chain has energy through its middle patch. The other waits for a Glass Bead on the purple field below the pendant.
+  lines: { name: 'Lines of energy', open: true, pieces: [['moonsliver', 2, 1, 1], ['yellow_pendant', 4, 3, 1], ['leather_boots', 5, 5, 1], ['woodpecker', 1, 1, 1], ['knife_patch', 1, 2, 1], ['firecracker', 1, 3, 1], ['firecracker', 4, 5, 2], ['fireball_patch', 3, 5, 2], ['fire_patch', 3, 0, 1], ['bead_corner', 2, 2, 0]] },
   // For the tags: 2, 4 and 8 of each, and 4 of two at once.
   fire2: { name: '2 Fire', pieces: [['moonsliver', 3, 1, 3], ['yellow_pendant', 6, 6, 2], ['leather_boots', 0, 2, 1], ['fire_patch', 2, 1, 0]] },
   fire4: { name: '4 Fire', pieces: [['moonsliver', 3, 0, 3], ['yellow_pendant', 6, 2, 3], ['leather_boots', 6, 3, 1], ['fire_patch', 4, 1, 3], ['candle', 3, 1, 3], ['firecracker', 5, 2, 2]] },
@@ -127,7 +129,7 @@ const SEWN = {
   lightning8: { name: '8 Lightning', pieces: [['moonsliver', 6, 1, 2], ['yellow_pendant', 4, 3, 0], ['leather_boots', 4, 5, 3], ['lightning_patch', 6, 4, 3], ['storm_kite', 5, 5, 2], ['quick_feather', 3, 3, 0], ['dragonfly', 5, 6, 2], ['woodpecker', 4, 2, 0], ['slingshot', 5, 3, 0], ['firefly', 5, 2, 0]] },
   life2: { name: '2 Life', pieces: [['harvest_sickle', 5, 5, 0], ['yellow_pendant', 4, 4, 3], ['leather_boots', 0, 1, 0], ['life_patch', 6, 6, 2]] },
   life4: { name: '4 Life', pieces: [['harvest_sickle', 4, 1, 3], ['yellow_pendant', 1, 4, 3], ['leather_boots', 6, 3, 3], ['life_patch', 5, 3, 3], ['mosquito', 4, 3, 3], ['seedling', 3, 3, 0]] },
-  life8: { name: '8 Life', pieces: [['harvest_sickle', 5, 0, 3], ['yellow_pendant', 3, 1, 0], ['leather_boots', 3, 3, 0], ['life_patch', 5, 2, 3], ['mosquito', 4, 1, 0], ['balm_leaf', 3, 2, 3], ['seedling', 2, 2, 0], ['cloth_heart', 4, 5, 3], ['sunflower', 6, 2, 0], ['bluebell', 4, 2, 1]] },
+  life8: { name: '8 Life', pieces: [['harvest_sickle', 5, 0, 3], ['yellow_pendant', 3, 1, 0], ['leather_boots', 3, 3, 0], ['life_patch', 5, 2, 3], ['mosquito', 4, 1, 0], ['balm_leaf', 3, 2, 3], ['seedling', 2, 2, 0], ['cloth_heart', 4, 5, 3], ['sunflower', 5, 5, 0], ['bluebell', 4, 2, 1]] },
   mixed: { name: '4 Fire and 4 Lightning', pieces: [['frostfang', 2, 3, 1], ['yellow_pendant', 2, 0, 1], ['clover_boots', 1, 1, 0], ['lightning_patch', 1, 3, 0], ['fire_patch', 1, 0, 1], ['rainbow_ribbon', 0, 2, 0], ['firefly', 2, 2, 3], ['candle', 3, 2, 1]] },
   // The six elements by themselves, Wind with each of the others, and patches that change what they do.
   only_fire: { name: 'Fire', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0]] },
@@ -150,7 +152,7 @@ const SEWN = {
   dash_shadow: { name: 'Shadow', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['shadow_patch', 2, 6, 2]] },
   dash_radiance: { name: 'Radiance', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['radiance_patch', 2, 6, 2]] },
   bend_cup: { name: 'Wind and Fire, with the Acorn Cup', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0], ['wind_patch', 4, 3, 2], ['friendship_braid', 4, 2, 2], ['acorn_cup', 1, 2, 0]] },
-  bend_owl: { name: 'Shadow that hunts one enemy', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['shadow_patch', 2, 2, 0], ['night_owl', 0, 0, 0]] },
+  bend_owl: { name: 'Shadow with the Night Owl', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['shadow_patch', 2, 2, 0], ['night_owl', 0, 0, 0]] },
   bend_tinder: { name: 'Fire that a Finisher sets off', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0], ['tinderbox', 0, 0, 0]] },
   clocks: { name: 'Shorter cooldowns', pieces: [['frostfang', 3, 2, 0], ['leather_boots', 0, 1, 0], ['yellow_pendant', 5, 5, 0], ['hourglass', 0, 0, 1], ['hourglass', 3, 1, 1], ['cuckoo_clock', 1, 2, 0]] },
   washing: { name: 'Room for more patches on gear', pieces: [['moonsliver', 2, 0, 0], ['yellow_pendant', 6, 0, 0], ['leather_boots', 3, 5, 0], ['clothespin', 1, 0, 0], ['fire_patch', 1, 1, 0], ['ladybird', 1, 2, 0], ['lucky_penny', 3, 0, 2], ['mosquito', 3, 1, 2], ['clothesline', 1, 5, 0], ['hourglass', 3, 4, 1], ['hourglass', 4, 4, 1], ['swallow', 5, 5, 2], ['fire_patch', 4, 6, 3]] },
@@ -158,14 +160,16 @@ const SEWN = {
   thorns: { name: 'Three Bramble Thorns', pieces: [['moonsliver', 3, 2, 0], ['yellow_pendant', 5, 5, 0], ['leather_boots', 1, 5, 0], ['bramble_thorn', 2, 2, 0], ['bramble_thorn', 2, 3, 0], ['bramble_thorn', 4, 3, 2]] },
   bend_honey: { name: 'Life for friends too', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['life_patch', 2, 2, 0], ['honey_drop', 0, 0, 0]] },
   // Patches whose area has another shape, one by one and all together.
-  area_all: { name: 'All five shapes', pieces: [['moonsliver', 3, 3, 0], ['yellow_pendant', 6, 4, 1], ['leather_boots', 4, 6, 2], ['frog', 2, 3, 0], ['mosquito', 4, 3, 2], ['dragonfly', 6, 2, 1], ['pinwheel', 0, 4, 0], ['fairy_ring', 5, 4, 3], ['garden_gnome', 3, 1, 0], ['bramble_thorn', 3, 2, 1], ['sunflower', 2, 2, 3], ['bird_bath', 4, 5, 1], ['quick_feather', 3, 6, 0]] },
+  area_all: { name: 'All five shapes', pieces: [['moonsliver', 3, 3, 0], ['yellow_pendant', 6, 4, 1], ['leather_boots', 4, 6, 2], ['frog', 2, 3, 0], ['mosquito', 4, 3, 2], ['dragonfly', 6, 2, 1], ['pinwheel', 5, 1, 1], ['fairy_ring', 1, 4, 1], ['garden_gnome', 3, 1, 0], ['bramble_thorn', 3, 2, 1], ['sunflower', 1, 6, 0], ['bird_bath', 4, 5, 1], ['quick_feather', 3, 6, 0]] },
   area_frog: { name: 'Line: Frog', pieces: [['moonsliver', 2, 1, 0], ['yellow_pendant', 6, 4, 1], ['leather_boots', 4, 3, 1], ['frog', 1, 2, 0], ['mosquito', 3, 2, 2], ['dragonfly', 6, 2, 3], ['stag_beetle', 2, 0, 1]] },
   area_pinwheel: { name: 'Line: Pinwheel', pieces: [['moonsliver', 3, 2, 3], ['yellow_pendant', 4, 1, 1], ['leather_boots', 3, 3, 2], ['pinwheel', 4, 4, 3], ['fire_patch', 3, 1, 1], ['mosquito', 2, 2, 0]] },
   area_ring: { name: 'Outline: Fairy Ring', pieces: [['moonsliver', 3, 2, 2], ['yellow_pendant', 4, 0, 0], ['leather_boots', 1, 3, 0], ['fairy_ring', 2, 2, 2], ['lucky_penny', 2, 4, 0], ['mosquito', 3, 1, 1], ['bramble_thorn', 4, 2, 2]] },
-  area_gnome: { name: 'Circle: Garden Gnome', pieces: [['moonsliver', 3, 3, 0], ['yellow_pendant', 5, 3, 1], ['leather_boots', 1, 4, 3], ['garden_gnome', 3, 2, 1], ['puffcap', 1, 3, 0], ['bramble_thorn', 4, 3, 2], ['sunflower', 2, 2, 3], ['seedling', 4, 2, 2], ['bluebell', 4, 1, 0]] },
+  area_gnome: { name: 'Circle: Garden Gnome', pieces: [['moonsliver', 3, 3, 0], ['yellow_pendant', 5, 3, 1], ['leather_boots', 1, 4, 3], ['garden_gnome', 3, 2, 1], ['puffcap', 1, 3, 0], ['bramble_thorn', 4, 3, 2], ['sunflower', 4, 0, 2], ['seedling', 4, 2, 2], ['bluebell', 4, 1, 0]] },
   ghost_healer: { name: 'Level 6: two healers', pieces: [['cloud_staff', 3, 1, 1], ['leather_boots', 2, 6, 0], ['blue_pendant', 3, 4, 1], ['life_patch', 6, 1, 2], ['hand_mirror', 5, 2, 3], ['spinning_top', 4, 2, 3], ['cloth_heart', 2, 2, 1]] },
+  // As many pockets as anybody can have, 11, and 6 of them are empty.
+  neighbors: { name: 'Gaps for patches that help their neighbors', pieces: [['moonsliver', 2, 3, 1], ['blue_pendant', 3, 1, 0], ['leather_boots', 3, 5, 0], ['fire_patch', 1, 3, 0], ['mosquito', 5, 3, 2], ['ladybird', 3, 4, 1], ['swallow', 5, 5, 2], ['hourglass', 2, 1, 0]], room: [[1, 2], [2, 2], [3, 2], [4, 2], [4, 1], [2, 4]] },
   area_birds: { name: 'Diamond: Bird Bath', pieces: [['moonsliver', 3, 2, 1], ['yellow_pendant', 2, 1, 2], ['leather_boots', 5, 3, 1], ['bird_bath', 3, 1, 1], ['woodpecker', 2, 2, 2], ['crow_feather', 1, 1, 1], ['quick_feather', 3, 3, 3], ['firecracker', 1, 2, 1]] },
-} as const satisfies Record<string, { name: string; pieces: readonly Row[]; /** Empty pockets beside them. */ room?: readonly Cell[] }>;
+} as const satisfies Record<string, { name: string; pieces: readonly Row[]; /** Empty pockets beside them. */ room?: readonly Cell[]; open?: true }>;
 /** Those for the elements, in lines. */
 export const ELEMENT_BOARDS = [['only_fire', 'only_lightning', 'only_life', 'only_wind', 'only_shadow', 'only_radiance'], ['wind_fire', 'wind_lightning', 'wind_life', 'wind_shadow', 'wind_radiance', 'three_mixed'], ['bend_cup', 'bend_tinder', 'bend_honey', 'bend_owl'], ['dash_fire', 'dash_lightning', 'dash_life', 'dash_wind', 'dash_shadow', 'dash_radiance']] as const satisfies readonly (readonly (keyof typeof SEWN)[])[];
 /** Those for areas. */
@@ -179,9 +183,9 @@ export const SEWN_IDS = Object.keys(SEWN) as SewnId[];
 /** The ones made for a pendant full of energy come first. */
 const FIRST = ['linked', 'quick', 'deep', 'mender'] as const satisfies readonly SewnId[];
 export const sewnNow = () => [...FIRST, ...SEWN_IDS.filter(id => !(FIRST as readonly SewnId[]).includes(id))];
-/** A whole board as it lies. */
+/** A whole board as it lies. An open one is for people to connect by themselves. */
 export function sewnBoard(id: SewnId): Board {
-  const old = laid.get(id), sewn: { pieces: readonly Row[]; room?: readonly Cell[] } = SEWN[id], made = old ?? withRoom(connected(boardWith(rowsNow(sewn.pieces))), sewn.room ?? []);
+  const old = laid.get(id), sewn: { pieces: readonly Row[]; room?: readonly Cell[]; open?: true } = SEWN[id], bare = boardWith(rowsNow(sewn.pieces)), made = old ?? withRoom(sewn.open ? bare : connected(bare), sewn.room ?? []);
   if (!old) laid.set(id, made);
   return made;
 }
@@ -279,7 +283,7 @@ function connected(board: Board): Board {
 /** The fewest Glass Beads from what has energy to one of these, or null if there is no way. */
 function way(pieces: readonly Placed[], to: readonly number[]): Placed[] | null {
   const taken = new Map(pieces.flatMap((p, id) => cellsOf(p).map(c => [String(c), id] as const))), { flows } = work(boardWith(pieces.map(rowOf))), source = pieces.findIndex(p => energyIn(p.item) !== null), from = new Map<string, readonly [number, number] | null>();
-  const next = [...new Set([source, ...flows.filter(f => !f.draws).map(f => f.to)])].flatMap(id => cellsOf(pieces[id]!)).map(c => { from.set(String(c), null); return c as readonly [number, number]; });
+  const next = [...new Set([source, ...flows.map(f => f.to)])].flatMap(id => cellsOf(pieces[id]!)).map(c => { from.set(String(c), null); return c as readonly [number, number]; });
   for (const c of next) for (const [dx, dy] of WAYS) {
     const n = [c[0] + dx, c[1] + dy] as const, key = String(n), there = taken.get(key);
     if (n[0] < 0 || n[1] < 0 || n[0] >= FIELD || n[1] >= FIELD || from.has(key)) continue;
@@ -351,7 +355,7 @@ function braided(board: Board, turn: Turn, at: Placed): Board | null {
 function shine(board: Board, sun: Sun | Way | 'spinning_top'): Board | null {
   const last = board.pieces.length, was = doing(board, last);
   let best: Board | null = null, most = 0;
-  for (let y = 0; y < FIELD; y++) for (let x = 0; x < FIELD; x++) for (let turn = 0; turn < (sun === 'sunflower' ? 1 : 4); turn++) {
+  for (let y = 0; y < FIELD; y++) for (let x = 0; x < FIELD; x++) for (let turn = 0; turn < 4; turn++) {
     const laid = { item: sun, x, y, turn }, under = cellsOf(laid);
     if (under.some(([a, b]) => a < 0 || b < 0 || a >= FIELD || b >= FIELD || board.pieces.some(p => cellsOf(p).some(c => c[0] === a && c[1] === b)))) continue;
     const next = boardWith([...board.pieces, laid].map(rowOf)), { cores, areas } = work(next, true);

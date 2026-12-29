@@ -1,3 +1,4 @@
+// Only on older land, which has the smaller market: on the larger one the city half rebuilds itself instead (features/mending.ts). To have the tower there again, change `hasTower`.
 // The end of the alpha: whoever has beaten the Tollstorm carries its Storm Pearl to the old lantern tower in the ruined market and lights it. The light stays for everyone, and spirits of the old people come back to it.
 // Nobody can get stuck here: the pearl isn't used up, and whoever has already made something of it can light the tower just as well.
 import type { Adventure } from '../adventure';
@@ -14,7 +15,7 @@ export type TowerStage = 'ready' | 'lit';
 export interface TowerNews { stage: TowerStage | null; now?: true }
 
 /** What only the Tollstorm brings, and what is made of it. */
-const FROM_STORM: readonly ItemId[] = ['storm_pearl', 'bolt_patch', 'lightning_pendant'];
+export const FROM_STORM: readonly ItemId[] = ['storm_pearl', 'bolt_patch', 'lightning_pendant'];
 /** In tiles: how near someone has to be to light it, with some room for a message that comes late, and to see it shine. */
 const REACH = 4.5, SEES = 11;
 const noteOf = (adventure: Adventure, player: Player) => `tower:${adventure.key(player)}`;
@@ -24,16 +25,19 @@ function moves(adventure: Adventure, player: Player, stage: TowerStage) {
   adventure.news('tower', { stage, now: true } satisfies TowerNews, player);
 }
 
+const hasTower = (adventure: Adventure) => adventure.land.map.market === true;
+
 export const tower: Feature = {
   gear: true,
   open(adventure) {
-    if (!adventure.land.map.market || adventure.thingsOf('lantern_tower').length) return;
+    if (!hasTower(adventure)) { for (const old of [...adventure.thingsOf('lantern_tower')]) adventure.remove(old); return; }
+    if (adventure.thingsOf('lantern_tower').length) return;
     const { x, z } = towerSpot();
     adventure.add('lantern_tower', x, z);
   },
-  joined(adventure, player) { adventure.news('tower', { stage: towerStage(adventure, player) } satisfies TowerNews, player); },
+  joined(adventure, player) { adventure.news('tower', { stage: hasTower(adventure) ? towerStage(adventure, player) : null } satisfies TowerNews, player); },
   step(adventure) {
-    if (!adventure.land.map.market) return;
+    if (!hasTower(adventure)) return;
     for (const player of adventure.players.values()) {
       const stage = towerStage(adventure, player);
       if (stage === 'lit') continue;
@@ -45,6 +49,10 @@ export const tower: Feature = {
   },
   ask(adventure, player, { light }) {
     const [lamp] = adventure.thingsOf('lantern_tower');
-    if (light === true && lamp && lamp.state.lit !== true && far(lamp, player) < REACH && towerStage(adventure, player) === 'ready' && !isDown(adventure, player)) adventure.change(lamp, { lit: true });
+    if (light === true && lamp && lamp.state.lit !== true && far(lamp, player) < REACH && towerStage(adventure, player) === 'ready' && !isDown(adventure, player)) {
+      adventure.change(lamp, { lit: true });
+      // Friends who came along see it too, also those who weren't at the Tollstorm.
+      for (const p of adventure.players.values()) if (far(lamp, p) < SEES && towerStage(adventure, p) !== 'lit') moves(adventure, p, 'lit');
+    }
   },
 };
