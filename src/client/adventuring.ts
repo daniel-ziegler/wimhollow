@@ -247,7 +247,7 @@ export class Adventuring implements App {
   /** What a tap here would use. Never a lantern, which has E and its button: a blow beside one would take it along. */
   private usable(x: number, z: number): Thing | null {
     // The top of something points at the ground behind it, so look a little nearer to the camera too.
-    const { down } = this.view.axes, lantern = (t: Thing) => t.kind === 'lantern', thing = this.nearest({ x, z }, 0.7, lantern) ?? this.nearest({ x: x + down.x * 0.8, z: z + down.z * 0.8 }, 0.7, lantern), from = this.game.position;
+    const { down } = this.view.axes, lantern = (t: Thing) => t.kind === 'lantern' || t.kind === 'spirit_lamp', thing = this.nearest({ x, z }, 0.7, lantern) ?? this.nearest({ x: x + down.x * 0.8, z: z + down.z * 0.8 }, 0.7, lantern), from = this.game.position;
     return thing && farToUse(thing, from) <= USE_REACH ? thing : null;
   }
   /** A tap on the ground with no tool in hand. Returns true if it did something here, and false to walk there. */

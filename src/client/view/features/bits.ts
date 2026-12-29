@@ -12,7 +12,7 @@ const within = ([least, most]: Range) => least + Math.random() * (most - least);
 /** Earth from a landing, sparks of a fire, light, thread and petals. Solid stones aren't here, because they have edges and a shadow. */
 const SCATTERS = {
   dust: { sort: 'dust', colors: [0xe6d9ba, 0xf0e6cc, 0xc9bda6], large: 1.35 }, ember: { sort: 'spore', colors: [0xffc94f, 0xffe28a], large: 1 }, fire: { sort: 'spore', colors: [0xf0634a, 0xff9a4d, 0xffd06a], large: 1.1 },
-  silk: { sort: 'wool', colors: [0xfff8ee, 0xf8e6d6], large: 1.1 }, petal: { sort: 'petal', colors: [0xf2adc4, 0xf8d3da, 0xe898b6], large: 1.2 },
+  wool: { sort: 'wool', colors: [0xf0e6f5, 0xcbb0d8, 0xb593c6], large: 1.5 }, silk: { sort: 'wool', colors: [0xfff8ee, 0xf8e6d6], large: 1.1 }, petal: { sort: 'petal', colors: [0xf2adc4, 0xf8d3da, 0xe898b6], large: 1.2 },
 } satisfies Record<string, { sort: PieceSort; colors: readonly number[]; large: number }>;
 
 export class Bits {

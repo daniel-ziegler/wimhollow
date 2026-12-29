@@ -13,6 +13,7 @@ import { wimRows } from '../../wim-lines';
 import { finishedScreen, type Finished } from '../finished';
 import { mendSounds } from './mending-sounds';
 import type { StartScreen } from './screen';
+import { shardMoment } from './shard';
 import './mending.css';
 
 /** When each line begins, in milliseconds: on the way, as he feels the power, and once half of the city stands. More lines follow each other after `more`. */
@@ -24,30 +25,35 @@ const ON_THE_WAY = 42;
 const RIGHT = { x: 0.7431, z: -0.6691 }, DOWN = { x: 0.6691, z: 0.7431 };
 
 export const mending: StartScreen = app => {
-  const { game } = app, wim = companionOf(game), sounds = mendSounds();
+  const { game } = app, wim = companionOf(game), sounds = mendSounds(), shard = shardMoment(app, sounds, () => hearMending(game, 'ready'));
   /** What he is saying: which lines, since when, and how many of them already. */
   let says: { rows: readonly string[]; at: readonly number[]; from: number; said: number; then: (() => void) | null } | null = null;
   let runs = false, wide = false, wayTold = false, last: Finished | null = null;
   const say = (line: WimLineId, at: readonly number[], from: number, then: (() => void) | null = null) => { says = { rows: wimRows(line), at, from, said: 0, then }; };
-  const free = () => { runs = false; wim.holds = null; document.body.classList.remove('mending'); if (wide) app.look(null); wide = false; };
-  const screen = () => last ??= finishedScreen(['Half of the old city stands again.', 'Far off, among the flowers, something turns over in its sleep.'], () => {});
+  const free = () => { runs = false; wim.holds = null; wim.telling = false; document.body.classList.remove('mending'); if (wide) app.look(null); wide = false; };
+  const screen = () => last ??= finishedScreen(['Half of the old city stands again.', 'Far off, among the flowers, something turns over in its sleep.'], () => { wim.telling = false; });
   /** The ending is over, once for each person, right after Wim's last line. Whatever comes after the story begins here. */
   const ended = () => screen().open();
-  const closes = (from: number) => say('mend.done', SAYS.done, from, ended);
+  /** From the rebuilding until the last screen closes he speaks by himself, near you, and nobody has to press anything. */
+  const closes = (from: number) => { wim.telling = true; say('mend.done', SAYS.done, from, ended); };
   const still = () => runs || last?.shown === true;
   return {
-    welcome() { hearMending(game, null); seeMending(game, null); says = null; free(); last?.hide(); sounds.stop(); /* /?stage=ending&finished */ if (query.has('finished') && game.land.map.market === 'large') ended(); },
+    welcome() { shard.stop(); hearMending(game, null); seeMending(game, null); says = null; free(); last?.hide(); sounds.stop(); /* /?stage=ending&finished */ if (query.has('finished') && game.land.map.market === 'large') ended(); },
     news(news) {
       const { stage, now, since } = news as MendNews;
+      // Whoever saw the Tollstorm fall first sees Wim take its power, and only then feels called back there.
+      if (stage === 'ready' && now && shard.begins()) return;
+      shard.stop();
       hearMending(game, stage);
       if (since !== undefined && since < MENDED) {
-        seeMending(game, since); runs = true; wayTold = true; document.body.classList.add('mending');
+        seeMending(game, since); runs = wim.telling = true; wayTold = true; document.body.classList.add('mending');
         window.dispatchEvent(new Event('blur')); // lets go of every key and press
         say('mend.wakes', SAYS.wakes, performance.now() - since);
         if (since < 1000) sounds.wakes();
       } else if (stage === 'done' && now) closes(performance.now() + LOOKS);
     },
-    frame(now) {
+    frame(now, elapsedMs) {
+      shard.frame(now, elapsedMs);
       const { x, z } = game.position;
       if (runs) {
         const ms = mendsFor(game, now) ?? Infinity, wave = ms - MENDS.wakes, floor = heightAt(GATE.x, GATE.z), up = smooth(3400, 6000, ms), shakes = ms > 1000 && wave < 0 ? 0.05 * smooth(1000, 5000, ms) : 0, over = fromMarket(1.3 * (1 - up), 3.6 - 2.3 * up);

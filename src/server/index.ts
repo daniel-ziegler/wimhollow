@@ -6,7 +6,7 @@ import { FRIENDS_ASKS, FRIENDS_PATH, isWorldId, newWorldId, readCode as inviteCo
 import { HOME, isSharedWorld } from '../rules/lands';
 import { ANSWERS_PATH, copyFrom, isMine, MINE, MOST, NOTE_PASS_PATH, NOTES_PATH, takesNotes, TESTS_PATH } from '../rules/notes';
 import { PLAYTEST_PATH } from '../rules/playtest';
-import { MOST_REPORT, REPORT_DONE_PATH, REPORTS_PATH } from '../rules/reports';
+import { MOST_PICTURE, MOST_REPORT, REPORT_DONE_PATH, REPORT_PICTURE_PATH, REPORTS_PATH } from '../rules/reports';
 import { MOST_PLAY, PLAYS_FORGET_PATH, PLAYS_PATH } from '../rules/plays';
 import { WIM_PATH } from '../rules/wim-lines';
 import { MOST_SOUND, SOUNDS_PATH } from '../rules/sound-files';
@@ -51,7 +51,7 @@ const soundStore = (env: Env) => ((env.NOTES as Env['NOTES'] | undefined) ?? env
 const network = (ip: string) => ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;
 
 /** All that the alpha's server does beside friends' worlds: take reports and how people play, show both to whoever has the family code, and give out the sounds that the team put there. */
-const IN_ALPHA = ['/api/status', '/api/enter', REPORTS_PATH, REPORT_DONE_PATH, PLAYS_PATH, PLAYS_FORGET_PATH, SOUNDS_PATH];
+const IN_ALPHA = ['/api/status', '/api/enter', REPORTS_PATH, REPORT_DONE_PATH, REPORT_PICTURE_PATH, PLAYS_PATH, PLAYS_FORGET_PATH, SOUNDS_PATH];
 
 export default {
   async fetch(request, env): Promise<Response> {
@@ -120,7 +120,7 @@ export default {
     }
 
     // Problems that players reported. Only the team reads them: whoever has the family code, and Claude with the key for notes.
-    if (url.pathname === REPORTS_PATH && request.method === 'GET') return (await inside()) || (await readsNotes(request.headers.get('Authorization'))) ? env.NOTES.getByName('reports').fetch(request) : answer(401, { state: 'outside' });
+    if ((url.pathname === REPORTS_PATH || url.pathname === REPORT_PICTURE_PATH) && request.method === 'GET') return (await inside()) || (await readsNotes(request.headers.get('Authorization'))) ? env.NOTES.getByName('reports').fetch(request) : answer(401, { state: 'outside' });
 
     // How people play the alpha, read by the same (rules/plays.ts).
     if (url.pathname === PLAYS_PATH && request.method === 'GET') return (await inside()) || (await readsNotes(request.headers.get('Authorization'))) ? env.NOTES.getByName('plays').fetch(request) : answer(401, { state: 'outside' });
@@ -162,6 +162,12 @@ export default {
       if (Number(request.headers.get('Content-Length') ?? Infinity) > MOST_REPORT) return answer(413, { state: 'too-long' });
       if (!(await env.GUESSES.limit({ key: `report ${from}` })).success) return answer(429, { state: 'wait' });
       return env.NOTES.getByName('reports').fetch(new Request(url, { method: 'POST', body: await request.text(), headers: { [FROM]: from } }));
+    }
+    // The pictures of a report, one by one after its words, so that the words arrive whatever happens to these. Only the key that the report got adds any.
+    if (url.pathname === REPORT_PICTURE_PATH && request.method === 'POST') {
+      if (Number(request.headers.get('Content-Length') ?? Infinity) > MOST_PICTURE) return answer(413, { state: 'too-long' });
+      if (!(await env.GUESSES.limit({ key: `report picture ${network(request.headers.get('CF-Connecting-IP') ?? 'local')}` })).success) return answer(429, { state: 'wait' });
+      return env.NOTES.getByName('reports').fetch(new Request(url, { method: 'POST', body: await request.arrayBuffer() }));
     }
     if (url.pathname === REPORT_DONE_PATH && request.method === 'POST') {
       if (!(await inside())) return answer(401, { state: 'outside' });

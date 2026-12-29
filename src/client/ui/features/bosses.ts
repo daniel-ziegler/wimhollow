@@ -8,6 +8,7 @@ import { bodiesOf, BOSS, BOSS_KINDS, type BossKind, type BossNews } from '../../
 import { RAM } from '../../../rules/features/bosses/bellwether';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import { MANTIS } from '../../../rules/features/bosses/seamantis';
+import { stormFell } from '../../shard';
 import { showVictory } from '../victory';
 import { side, type StartScreen } from './screen';
 
@@ -101,6 +102,7 @@ export const bosses: StartScreen = app => {
       } else if (m.t === 'did') {
         if (m.what === 'jam' && bound) kept.write(JAMMED, true);
       } else if (m.t === 'beaten') {
+        if (kind === 'bellwether') stormFell(app.game, m);
         // Everyone this near gets a share.
         if (Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < BOSS.shares) showVictory(NAMES[kind], kind === 'seamantis' ? AFTER : undefined);
         if (TRYING && kind !== 'seamantis') app.say(`You beat ${NAMES[kind].replace('The', 'the')} in ${Math.round((performance.now() - since) / 1000)} seconds!`);

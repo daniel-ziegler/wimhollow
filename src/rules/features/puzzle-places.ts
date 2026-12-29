@@ -16,7 +16,7 @@ import { GARDENS, type Garden } from './puzzle-board';
 /** A puzzle's name, which is saved once it has taught something. Never rename one. */
 export type PuzzlePlace = string;
 
-const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern'];
+const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern', 'spirit_lamp'];
 /** The gardens that every world has. */
 const FIRST_THREE: { readonly [id: string]: PuzzlePlace } = { first: 'garden1', pen: 'garden2', glen: 'garden3' };
 
@@ -57,14 +57,29 @@ export const GEAR_GARDENS: readonly Garden[] = EXTRA.map(({ board: id, x = 0, z 
 export const ALL_GARDENS: readonly Garden[] = [...GARDENS, ...GEAR_GARDENS];
 const IN_GEAR_WORLD = ALL_GARDENS.slice(0, IN_GEAR);
 const moved = new WeakMap<Places, readonly Garden[]>();
+/** Where puzzles of the divided land lie since they were spread over all of its areas, one or more in each. Not part of the land, which has them where they were when it was made, so that nothing else in it moves.
+ *  Every other puzzle stays where the land has it: those of the first trail, six in the Near Woods for the way to the Hollow, and the ones that lead the story on (cairns1, more-2, mole-1). */
+const SPREAD: { readonly [puzzle: string]: Spot } = {
+  'more-1': { x: 434.5, z: 634.5 }, // the Mushroom Forest
+  cairns5: { x: 532.5, z: 456.5 }, // the Puffball Field
+  'hogs-2': { x: 557.1, z: 553.8 }, // the Shelf Stumps
+  cairns3: { x: 610.5, z: 700.5 }, // the Glowing Deeps
+  // Up on the mountain, on level ground where no painted tree hides the puzzle, its sign or its crow.
+  'mole-mid': { x: -69.2, z: -55.8 }, // the foot, on the way to the bigger tunnels at the Hot Springs
+  'mole-2': { x: -155.6, z: 4.2 }, // the Golden Larches
+  'both-1': { x: -107.5, z: -171.4 }, // the Frozen Lake
+  'more-3': { x: -317.5, z: 3.1 }, // the Snowy Firs
+  'mole-3': { x: -271.7, z: -152.8 }, // the High Peaks
+};
+const spreadOn = ({ divided, mountain }: Pick<WorldMap, 'divided' | 'mountain'>, puzzle: string): Spot | undefined => (divided && mountain === 'climb' ? SPREAD[puzzle] : undefined);
 /** Every garden of a land, in the order they are solved. On land with places of its own, all but the first three lie elsewhere and are open from the start. Where puzzles come out of the ground, all of them are. */
-export function gardensOf(map: Pick<WorldMap, 'places' | 'divided' | 'cave'>, gear: boolean): readonly Garden[] {
+export function gardensOf(map: Pick<WorldMap, 'places' | 'divided' | 'cave' | 'mountain'>, gear: boolean): readonly Garden[] {
   const { places } = map;
   if (!gear) return GARDENS;
   if (!places) return IN_GEAR_WORLD;
   let gardens = moved.get(places);
   if (!gardens) moved.set(places, gardens = ALL_GARDENS.map(garden => {
-    const at = places.gardens[garden.id], cave = risesOn(map) && !isMissing(map, garden.id) ? CAVES.find(c => c.board === garden.id) ?? { board: garden.id, place: placeOfGarden(garden.id)! } : undefined;
+    const to = spreadOn(map, garden.id), at = to ? [to.x, to.z] as const : places.gardens[garden.id], cave = risesOn(map) && !isMissing(map, garden.id) ? CAVES.find(c => c.board === garden.id) ?? { board: garden.id, place: placeOfGarden(garden.id)! } : undefined;
     // A cave gives what the last of the first three kept in its chest.
     return at || cave ? { ...garden, x: cave?.x ?? at?.[0] ?? garden.x, z: cave?.z ?? at?.[1] ?? garden.z, alone: true, ...(cave && { chest: false, cave }) } : garden;
   }));
@@ -96,7 +111,7 @@ export type CairnPlace = keyof typeof CAIRN_PLACES;
 export const CAIRN_PLACE_IDS = Object.keys(CAIRN_PLACES) as CairnPlace[];
 export const isCairnPlace = (value: unknown): value is CairnPlace => typeof value === 'string' && Object.hasOwn(CAIRN_PLACES, value);
 /** Where the piles of a place are on this land. null: see cairnsSpot. */
-export function cairnsPlace({ places }: Pick<WorldMap, 'places'>, place: CairnPlace): Spot | null { const at = places?.cairns[place]; return at ? { x: at[0], z: at[1] } : CAIRN_PLACES[place].at; }
+export function cairnsPlace(map: Pick<WorldMap, 'places' | 'divided' | 'mountain'>, place: CairnPlace): Spot | null { const at = map.places?.cairns[place]; return spreadOn(map, place) ?? (at ? { x: at[0], z: at[1] } : CAIRN_PLACES[place].at); }
 export const stepsAt = (place: CairnPlace): readonly Step[] => CAIRN_PLACES[place].steps;
 /** Which puzzle ends with this step of a place, if one does. The first place is one puzzle, and its steps teach how it goes. */
 export function puzzleOfStep(place: CairnPlace, step: number): PuzzlePlace | null {

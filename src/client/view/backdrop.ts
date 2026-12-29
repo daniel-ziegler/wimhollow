@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { marks, TREE } from './ink';
 import type { Shaders } from './shaders';
 import { COLORS } from './palette';
-import { keepLights, MOST_LAMPS, MOST_MOVED, movedLights, noLights, SKY, useLights, type Lit } from './sky';
+import { FADES_GLSL, keepLights, MOST_LAMPS, MOST_MOVED, movedLights, noLights, SKY, useLights, type Lit } from './sky';
 
 /** How long one backdrop takes to draw, in milliseconds, spread over the pictures shown meanwhile.
  * There are always a few of those. With fewer shares a slow game would do more for each picture, and stay slow. */
@@ -63,17 +63,19 @@ export class Backdrop {
       fragmentShader: `precision highp float; precision highp sampler2D; uniform sampler2D uColor, uDepth; uniform vec2 uFrom; uniform float uCloser, uFine; out vec4 o;
 uniform vec4 uLamps[${MOST_LAMPS}], uLampColors[${MOST_LAMPS}], uGone[${MOST_MOVED}], uGoneColors[${MOST_MOVED}], uCame[${MOST_MOVED}], uCameColors[${MOST_MOVED}];
 uniform vec3 uTint, uTop, uCorner, uRight, uUp, uAway; uniform vec2 uMoved; uniform float uDark, uPoint, uDeep; uniform int uLampCount;
-vec3 from(vec4 lamp, vec3 color, vec3 p) { vec3 d = (p - lamp.xyz)*vec3(1., .75, 1.); float f = 1. - dot(d, d)/(lamp.w*lamp.w); return f > 0. ? color*(f*f*f*.7) : vec3(0.); }
+${FADES_GLSL}vec3 from(vec4 lamp, vec4 color, vec3 p) { vec3 d = (p - lamp.xyz)*vec3(1., .75, 1.); float f = 1. - dot(d, d)/(lamp.w*lamp.w); return f > 0. ? color.rgb*fades(f, color.w) : vec3(0.); }
 /** The land was drawn a few pictures ago. This moves the light of whoever walks along with them, or it would jump behind them, most of all where the game is slow. The same light as in SKY_GLSL. */
 vec3 moved(vec3 c, vec3 p) {
   vec3 gone = vec3(0.), came = vec3(0.); int n = int(uMoved.x), m = int(uMoved.y);
-  for (int i = 0; i < ${MOST_MOVED}; i++) { if (i < n) gone += from(uGone[i], uGoneColors[i].rgb, p); if (i < m) came += from(uCame[i], uCameColors[i].rgb, p); }
+  for (int i = 0; i < ${MOST_MOVED}; i++) { if (i < n) gone += from(uGone[i], uGoneColors[i], p); if (i < m) came += from(uCame[i], uCameColors[i], p); }
   if (gone == came) return c;
-  vec3 glow = vec3(0.); for (int i = 0; i < ${MOST_LAMPS}; i++) { if (i >= uLampCount) break; glow += from(uLamps[i], uLampColors[i].rgb, p); }
+  vec3 glow = vec3(0.); for (int i = 0; i < ${MOST_LAMPS}; i++) { if (i >= uLampCount) break; glow += from(uLamps[i], uLampColors[i], p); }
   float dark = uDark*uDark; vec3 was = uTint*mix(vec3(1.), uTop, smoothstep(1.8, 1.83, p.y)*.4 + smoothstep(3.4, 3.43, p.y)*.6) + glow*dark;
   c = mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.0405, c))*max(vec3(0.), was + (came - gone)*dark)/max(was, vec3(.001));
   c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)); }
-void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; float d = texelFetch(uDepth, ivec2(at), 0).r; vec3 c = texture(uColor, at/vec2(textureSize(uColor, 0))).rgb;
+void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; ivec2 n = ivec2(at), by = ivec2(step(.5, fract(at)))*2 - 1; float d = texelFetch(uDepth, n, 0).r; vec3 c = texture(uColor, at/vec2(textureSize(uColor, 0))).rgb;
+  // Past the edge of the land nothing is drawn. A point right at it must not mix with that, or a dark line shows where a river meets the sea.
+  if (d < 1. && max(texelFetch(uDepth, n + ivec2(by.x, 0), 0).r, max(texelFetch(uDepth, n + ivec2(0, by.y), 0).r, texelFetch(uDepth, n + by, 0).r)) >= 1.) c = texelFetch(uColor, n, 0).rgb;
   if (uMoved.x + uMoved.y > 0. && d < 1.) c = moved(c, uCorner + uRight*(gl_FragCoord.x*uPoint) + uUp*(gl_FragCoord.y*uPoint) + uAway*((d + uCloser)*uDeep));
   o = vec4(c, 1.); gl_FragDepth = d >= 1. ? 1. : d + uCloser; }`,
     }));

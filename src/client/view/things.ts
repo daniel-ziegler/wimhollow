@@ -12,7 +12,8 @@ import { Batch } from './ink';
 import { hides, roomAt } from './inside';
 import { heightAt } from './mountain/ground';
 import type { Rattle } from './rattle';
-import { LAMPLIGHT, type Lamp } from './sky';
+import { FADE, LAMPLIGHT, type Lamp } from './sky';
+import { LAMPLIGHT_REACH } from '../../rules/spirit-lamp';
 import { beside, CAIRNS } from '../../rules/features/cairns';
 import { SHINES } from '../../rules/homes';
 import { shrineLight } from './features/levels';
@@ -23,6 +24,8 @@ function lampOf(thing: Thing): Lamp[] {
   const lamp = (y: number, wide: number, color: keyof typeof LAMPLIGHT) => [{ x, y, z, wide, color: LAMPLIGHT[color] }];
   if (kind === 'workbench') return lamp(1.1, 2.8, 'gold');
   if (kind === 'lantern') return lamp(1, SHINES.lantern!, 'gold');
+  // As far as no enemy appears, so its light stays clear almost to its edge.
+  if (kind === 'spirit_lamp') return [{ x, y: 1.9 + heightAt(x, z), z, wide: LAMPLIGHT_REACH / FADE, color: LAMPLIGHT.spirit, even: true }];
   if (kind === 'cooking_fire') return lamp(0.7, SHINES.cooking_fire!, 'gold');
   // The tablet's gem.
   if (kind === 'ruin') return lamp(1.6, 2.6, 'mint');
@@ -30,7 +33,7 @@ function lampOf(thing: Thing): Lamp[] {
   if (kind === 'cairns') return !isUp(state) ? [] : [0.3, -CAIRNS.back].flatMap(down => [-1.5, 1.5].map(across => ({ ...beside({ x, z }, across, down), y: 1, wide: 2.7, color: LAMPLIGHT.pale })));
   // Dark for whoever has used it.
   if (kind === 'shrine') return [{ x, y: 0.9 + heightAt(x, z), z, wide: 3, color: shrineLight(thing.id) }];
-  if (kind === 'waystone') return state.lit ? [{ x, y: 1.1 + heightAt(x, z), z, wide: 3, color: LAMPLIGHT.gold }] : [];
+  if (kind === 'waystone') return [{ x, y: 1.1 + heightAt(x, z), z, wide: 3, color: state.powered ? LAMPLIGHT.blue : LAMPLIGHT.gold }];
   if (kind === 'landmark') return state.look === 'fire' ? lamp(0.7, 4.6, 'gold') : state.look === 'bellflower' ? lamp(1.1, 1.8, 'pale') : [];
   if (kind === 'test_lamp') return state.lit ? lamp(0.6, 3.4, 'gold') : [];
   // What shines by itself lights the ground around it once it is ripe.

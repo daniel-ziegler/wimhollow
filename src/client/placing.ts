@@ -75,6 +75,7 @@ const PLACES: { readonly [I in ItemId]?: (game: Game, x: number, z: number, last
   workbench: (game, x, z, last) => benchSpot(game.land, peopleIn(game), x, z, 'workbench', last),
   cooking_fire: (game, x, z, last) => benchSpot(game.land, peopleIn(game), x, z, 'cooking_fire', last),
   lantern: (game, x, z, last) => benchSpot(game.land, peopleIn(game), x, z, 'lantern', last),
+  spirit_lamp: (game, x, z, last) => benchSpot(game.land, peopleIn(game), x, z, 'spirit_lamp', last),
   storage_chest: (game, x, z) => chestSpot(game.land, peopleIn(game), x, z),
   planter: (game, x, z) => planterSpot(game.land, peopleIn(game), x, z),
   garden_plot: (game, x, z) => plotSpot(game.land, peopleIn(game), x, z),
@@ -82,9 +83,9 @@ const PLACES: { readonly [I in ItemId]?: (game: Game, x: number, z: number, last
   ...Object.fromEntries(ROW_IDS.map(item => [item, (game: Game, x: number, z: number) => rowSpot(game.land, peopleIn(game), at(game), x, z, item)])),
 };
 /** What says why it can't go somewhere. Seeds and shade covers only need a planter, and say what is wrong with one. */
-const STANDS: readonly ItemId[] = ['workbench', 'cooking_fire', 'lantern', 'storage_chest', 'planter', 'garden_plot', ...ROW_IDS];
+const STANDS: readonly ItemId[] = ['workbench', 'cooking_fire', 'lantern', 'spirit_lamp', 'storage_chest', 'planter', 'garden_plot', ...ROW_IDS];
 /** How far in front of you it goes when no mouse points anywhere, in tiles. */
-const AHEAD: { readonly [I in ItemId]?: number } = { gem_seed: 1.15, workbench: 1.5, storage_chest: 1.4, planter: 1.3, planter_row: 1.3, long_planter: 1.3, garden_plot: 1.9, rain_chain: 1.7, cooking_fire: 1.5, lantern: 1.1, canoe: 1.9, shade_cover: 1.15, heirloom_seed: 1.15, ...Object.fromEntries(FITS.map(item => [item, 1.15])) };
+const AHEAD: { readonly [I in ItemId]?: number } = { gem_seed: 1.15, workbench: 1.5, storage_chest: 1.4, planter: 1.3, planter_row: 1.3, long_planter: 1.3, garden_plot: 1.9, rain_chain: 1.7, cooking_fire: 1.5, lantern: 1.1, spirit_lamp: 1.2, canoe: 1.9, shade_cover: 1.15, heirloom_seed: 1.15, ...Object.fromEntries(FITS.map(item => [item, 1.15])) };
 /** Which ways to try then, from where you look, in radians. */
 const ASIDE = [0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI];
 /** A little less than the reach, so that you can still take a step before the server hears of it. */
@@ -95,7 +96,7 @@ export function ghostAt(game: Game, item: ItemId, { x, z }: Spot): Ghost {
   const me = at(game), far = Math.hypot(x - me.x, z - me.z), k = far > REACH ? REACH / far : 1, to = { x: me.x + (x - me.x) * k, z: me.z + (z - me.z) * k };
   const { ghost } = placing, last = ghost?.item === item && ghost.allowed && Math.hypot(ghost.x - me.x, ghost.z - me.z) < USE_REACH + 0.3 ? ghost : null, spot = PLACES[item]?.(game, to.x, to.z, last);
   const planter = !spot && needsPlanter(item, game.gear) ? whyNotHere(game.land, to.x, to.z, item) : null;
-  return { item, ...(spot ?? to), allowed: Boolean(spot), wish: to, ...(spot && item === 'cooking_fire' && { grows: hasRoom(game.land, spot, STATION.length) }), ...(planter && { why: planter }), ...(!spot && STANDS.includes(item) && { why: whyNotStand(game.land, peopleIn(game), to.x, to.z, item === 'cooking_fire' || item === 'lantern' ? item : 'workbench') }) };
+  return { item, ...(spot ?? to), allowed: Boolean(spot), wish: to, ...(spot && item === 'cooking_fire' && { grows: hasRoom(game.land, spot, STATION.length) }), ...(planter && { why: planter }), ...(!spot && STANDS.includes(item) && { why: whyNotStand(game.land, peopleIn(game), to.x, to.z, item === 'cooking_fire' || item === 'lantern' || item === 'spirit_lamp' ? item : 'workbench') }) };
 }
 /** In front of you, or beside you when there is no room. */
 export function ghostAhead(game: Game, item: ItemId): Ghost {

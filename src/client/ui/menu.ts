@@ -66,13 +66,13 @@ async function fullScreen(on: boolean) {
 const COG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>';
 
 const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6l10-2v11.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.6" rx="2.9" ry="2.3" fill="currentColor"/><ellipse cx="16.6" cy="15.6" rx="2.9" ry="2.3" fill="currentColor"/><path class="off" d="M3.5 3.5l17 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
+const SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5v5h3.6l5 4V5.5l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path class="waves" d="M15.6 9.2a4 4 0 0 1 0 5.6M18.4 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path class="off" d="M3.5 3.5l17 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
 
 export class Menu {
   readonly ways: Ways = { sound: null, zoom: null, quality: null, pauses: false, leaves: null, records: null };
   private readonly box = document.createElement('div');
   private readonly card = document.createElement('section');
   private readonly way = document.createElement('button');
-  private readonly note = document.createElement('button');
   private readonly draws: (() => void)[] = [];
 
   /** Puts it on the screen. turned: dev mode was switched by pressing the title seven times. */
@@ -87,7 +87,8 @@ export class Menu {
     card.append(title, shut);
     const { sound, zoom, quality } = this.ways;
     // Letting go of it plays a note, because in a world that stands still there is nothing else to hear.
-    if (sound) this.loudness(card, 'Sound', sound, soundVolume, () => { wake(); sing(660, 0.35, 0.12); });
+    const heard = () => { wake(); sing(660, 0.35, 0.12); };
+    if (sound) this.loudness(card, 'Sounds', sound, soundVolume, heard);
     this.loudness(card, 'Music', music, musicVolume);
     if (zoom) {
       const by = (factor: number) => { zoom.by(factor); kept.write(KEPT, zoom.at()); };
@@ -116,15 +117,22 @@ export class Menu {
     box.addEventListener('click', e => { if (e.target === box) this.show(false); });
     way.id = 'menu-way'; way.innerHTML = COG; way.setAttribute('aria-label', 'Menu');
     way.addEventListener('click', () => { this.show(true); way.blur(); });
-    // Music has a button of its own on every screen, because people look for it at once.
-    const { note } = this, ways = document.createElement('div'), drawNote = () => { const says = music.on ? 'Mute the music' : 'Play the music'; note.setAttribute('aria-label', says); note.title = says; note.classList.toggle('muted', !music.on); this.draw(); };
-    note.type = 'button'; note.id = 'music-way'; note.innerHTML = NOTE;
-    note.addEventListener('click', () => { music.toggle(); note.blur(); });
-    music.changed.push(drawNote); drawNote();
-    ways.id = 'small-ways'; ways.append(way, note);
+    // Music and all other sounds have a button each on every screen, because people look for them at once.
+    const ways = document.createElement('div');
+    ways.id = 'small-ways'; ways.append(way, this.mute('music-way', NOTE, 'music', music));
+    if (sound) ways.append(this.mute('sound-way', SPEAKER, 'sounds', sound, heard));
+    music.changed.push(() => this.draw()); this.draw();
     document.getElementById('hud')!.append(box);
     const map = document.getElementById('map');
     if (map) map.after(ways); else side().prepend(ways);
+  }
+
+  /** A small round button that turns something you hear off and on. It says what a press does. */
+  private mute(id: string, icon: string, name: string, what: { readonly on: boolean; toggle(): void }, heard?: () => void) {
+    const button = Object.assign(document.createElement('button'), { type: 'button', id, innerHTML: icon });
+    button.addEventListener('click', () => { what.toggle(); if (what.on) heard?.(); button.blur(); this.draw(); });
+    this.draws.push(() => { const says = `${what.on ? 'Mute' : 'Play'} the ${name}`; button.setAttribute('aria-label', says); button.title = says; button.classList.toggle('muted', !what.on); });
+    return button;
   }
 
   private goesOn() { return Object.assign(document.createElement('p'), { className: 'goes-on', textContent: 'You share this world, so it goes on meanwhile.' }); }
