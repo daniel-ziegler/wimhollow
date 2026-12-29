@@ -11,16 +11,17 @@ import { wakesAt } from './revive';
 export const HOMEWARD = { goes: 6000, fight: FLOW.fight, stands: 400, still: 0.25 } as const;
 /** Why it didn't go, or no longer goes. */
 export type Stopped = 'fight' | 'walk' | 'ride' | 'end';
-/** goes: it began. stopped: it ended early. home: you are there. fight: whether you are in one. */
-export interface HomewardNews { goes?: true; stopped?: Stopped; home?: true; fight?: boolean }
+/** The first three are about someone, and everyone hears them, to see it. goes: it began. stopped: it ended early, or, only to them, it didn't begin. home: they are there. fight: whether you are in one. */
+export interface HomewardNews { who?: number; goes?: true; stopped?: Stopped; home?: true; fight?: boolean }
 
 const going = new WeakMap<Player, { until: number; x: number; z: number }>();
 /** Until when each person's fight lasts. */
 const fights = new WeakMap<Player, number>();
 const tell = (adventure: Adventure, player: Player, news: HomewardNews) => adventure.news('homeward', { ...news }, player);
+const all = (adventure: Adventure, { id: who }: Player, news: HomewardNews) => adventure.news('homeward', { who, ...news });
 const has = (adventure: Adventure, player: Player) => !!adventure.bag(player).homeward_button;
 
-function stop(adventure: Adventure, player: Player, stopped: Stopped) { if (going.delete(player)) tell(adventure, player, { stopped }); }
+function stop(adventure: Adventure, player: Player, stopped: Stopped) { if (going.delete(player)) all(adventure, player, { stopped }); }
 function fighting(adventure: Adventure, player: Player) {
   const was = fights.has(player);
   fights.set(player, adventure.now + HOMEWARD.fight);
@@ -47,7 +48,7 @@ export const homeward: Feature = {
         going.delete(player);
         const { x, z } = wakesAt(adventure, player);
         adventure.moveTo(player, x, z);
-        tell(adventure, player, { home: true });
+        all(adventure, player, { home: true });
       }
     }
   },
@@ -55,9 +56,9 @@ export const homeward: Feature = {
   ask(adventure, player, { go }) {
     if (go === false) { stop(adventure, player, 'end'); return; }
     if (go !== true || going.has(player) || !has(adventure, player) || isDown(adventure, player)) return;
-    if (fights.has(player)) { tell(adventure, player, { stopped: 'fight', fight: true }); return; }
-    if (isRiding(adventure, player)) { tell(adventure, player, { stopped: 'ride' }); return; }
+    if (fights.has(player)) { tell(adventure, player, { who: player.id, stopped: 'fight', fight: true }); return; }
+    if (isRiding(adventure, player)) { tell(adventure, player, { who: player.id, stopped: 'ride' }); return; }
     going.set(player, { until: adventure.now + HOMEWARD.goes, x: player.x, z: player.z });
-    tell(adventure, player, { goes: true });
+    all(adventure, player, { goes: true });
   },
 };

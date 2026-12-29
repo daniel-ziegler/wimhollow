@@ -710,7 +710,7 @@ export class PeopleView {
       if (PARTS_SEEN.on && person.id === you) PARTS_SEEN.seen.push({ seconds, at: this.limbs(figure) });
       figure.joined?.follow();
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
-      figure.label.hidden = !seen;
+      figure.label.hidden = !seen || person.shows === 'homeward_button' || (person.pose?.lift ?? 0) > 0.6; // on the way home, the stone or they are where their name was
       figure.label.classList.toggle('you', person.id === you);
       // A friend who is hurt shows how much health they have left, so that whoever heals sees who needs it.
       const well = person.id === you ? 1 : Math.round(person.well * 50) / 50;
