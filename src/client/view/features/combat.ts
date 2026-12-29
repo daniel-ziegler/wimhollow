@@ -5,7 +5,7 @@ import { BOW_READY, bowReady, drawing, each, looseAt, slungOf, straining } from 
 import { tuned } from '../../tune';
 import { isSheathed, SHEATHING } from '../moves/sheath';
 import { windOf, wrap } from '../../../rules/features/imps';
-import { isWinding, fullHealth, kindOf } from '../../../rules/features/kinds';
+import { isWinding, fullHealth, kindOf, largerOf } from '../../../rules/features/kinds';
 import { HERO, kinOf, moveIn, WEAPONS, type Kin, type Weapon, type WeaponName } from '../../../rules/features/combat';
 import { STAFF } from '../../../rules/features/healing';
 import { heldFor, isHeld } from '../../../rules/features/right-clicks';
@@ -141,9 +141,9 @@ class Marks {
     if (this.badge) { this.badge.visible = this.bar.visible; this.badge.position.x = besideBar(wideFor(hp, this.health.rank), imp.rank); }
     this.group.visible = alive;
     this.group.position.set(imp.x, tall, imp.z); this.group.quaternion.copy(FACING);
-    // Every blow makes it jump.
+    // Every blow makes it jump. The bar of a Champion grows with the body, and its sign too.
     const since = now - imp.hitAt;
-    this.group.scale.setScalar(1 + 0.4 * Math.exp(-since / 70));
+    this.group.scale.setScalar((rankWays.tier === 'body' ? largerOf(imp) : 1) * (1 + 0.4 * Math.exp(-since / 70)));
     // The "!" pops up each time it changes color, and trembles when it is red.
     if (this.readied !== ready || this.came !== coming) this.since = now;
     this.readied = ready; this.came = coming;

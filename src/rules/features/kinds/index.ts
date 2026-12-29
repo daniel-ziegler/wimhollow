@@ -14,7 +14,7 @@ import { MOLETAIN } from './moletain';
 import { NETTER } from './netter';
 import { OOMPAW } from './oompaw';
 import { REMADE } from './remade';
-import { FORGET, powerOf, THREAT } from './ranks';
+import { FORGET, grownBy, levelOfChampion, powerOf, THREAT } from './ranks';
 import { shareOf, threatOf as threat } from './strength';
 import { THISTLE_CUB } from './thistle-cub';
 import { THISTLURK } from './thistlurk';
@@ -43,12 +43,14 @@ export function paceOf(imp: { readonly kind: ImpKind; readonly rank?: number; re
   const { power, opens } = kindOf(imp), winds = WINDS.has(imp.state), held = winds || imp.state === 'tired' ? imp.held ?? 1 : 1;
   return (!power ? 1 : winds ? power.haste : imp.state === 'tired' && !opens ? 1 / power.rest : 1) * held;
 }
+/** So many times as large as a Champion 1 of its kind, for its levels above that (`GROWS` in ranks.ts). Kinds that are big already grow less. */
+export const largerOf = ({ kind, rank = 0 }: { readonly kind: ImpKind; readonly rank?: number }): number => grownBy(levelOfChampion(rank) - 1, shareOf(plainOf(kind).hp));
 const known = new Map<string, Kind>();
 FORGET.push(() => known.clear());
 function ranked(id: ImpKind, rank: number): Kind {
   const key = `${id} ${rank}`, old = known.get(key);
   if (old) return old;
-  const own = plainOf(id), power = powerOf(id, rank), size = 1 + (power.size - 1) * shareOf(own.hp), made: Kind = {
+  const own = plainOf(id), power = powerOf(id, rank), size = (1 + (power.size - 1) * shareOf(own.hp)) * largerOf({ kind: id, rank }), made: Kind = {
     ...own, power: { ...power, size }, radius: own.radius * size, target: own.target * size, bite: own.bite * size * power.reach, range: own.range * power.reach, leap: own.leap * power.reach,
     speed: own.speed * power.speed, stroll: own.stroll * power.speed, sight: Math.max(own.sight, power.spots), lose: own.lose * power.chase, roam: own.roam * power.chase,
     hurt: own.hurt * power.dazed, together: own.together + power.together,

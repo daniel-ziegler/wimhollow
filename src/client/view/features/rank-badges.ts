@@ -10,7 +10,7 @@ import { BURNT, SILVER } from './health-bar';
 const LINE = 0.03, BESIDE: Readonly<Record<TierId, number>> = { grunt: 0, scrapper: 0.11, veteran: 0.15, elite: 0.2, master: 0.27, champion: 0.34 };
 type Dot = readonly [x: number, y: number];
 /** bare: without a line around it, for what is painted on another piece. */
-interface Piece { points: readonly Dot[]; color: number; bare?: true }
+export interface Piece { points: readonly Dot[]; color: number; bare?: true }
 
 const around = (count: number, r: (i: number) => number): Dot[] => Array.from({ length: count }, (_, i) => { const a = i / count * Math.PI * 2; return [Math.sin(a) * r(i), Math.cos(a) * r(i)]; });
 /** The same on both sides. */
@@ -78,15 +78,21 @@ const lined = ({ points }: Piece) => points.flatMap(([x, y], i) => {
   return [inColor(new THREE.CircleGeometry(LINE, 8).translate(x, y, 0), INK), inColor(new THREE.PlaneGeometry(LINE * 2, Math.hypot(u - x, v - y)).rotateZ(-Math.atan2(u - x, v - y)).translate((x + u) / 2, (y + v) / 2, 0), INK)];
 });
 
+/** From so many levels on only the red changes. */
+const looksOf = (level: number) => { const most = (MOST_SPIKES - SPIKES) * TEN; return level > most ? most + 1 + (level - 1) % TEN : level; };
+/** The flat pieces of a sign, from back to front, also for the card in `client/hover/`. None for a Grunt. */
+export function signOf(rank: number): readonly Piece[] {
+  const tier = tierOf(rank);
+  return tier === 'grunt' ? [] : tier === 'champion' ? [...SIGNS.champion, ...crownOf(looksOf(levelOfChampion(rank)))] : SIGNS[tier];
+}
 const known = new Map<string, THREE.BufferGeometry>();
 /** Null for a Grunt. */
 export function badgeOf(rank: number): THREE.BufferGeometry | null {
   const tier = tierOf(rank);
   if (tier === 'grunt') return null;
-  // From so many levels on only the red changes.
-  const level = levelOfChampion(rank), most = (MOST_SPIKES - SPIKES) * TEN, looks = level > most ? most + 1 + (level - 1) % TEN : level, key = `${tier} ${looks}`;
+  const key = `${tier} ${looksOf(levelOfChampion(rank))}`;
   let shape = known.get(key);
-  if (!shape) known.set(key, shape = mergeGeometries([...SIGNS[tier], ...(tier === 'champion' ? crownOf(looks) : [])].flatMap(piece => [...(piece.bare ? [] : lined(piece)), filled(piece)]))!);
+  if (!shape) known.set(key, shape = mergeGeometries(signOf(rank).flatMap(piece => [...(piece.bare ? [] : lined(piece)), filled(piece)]))!);
   return shape;
 }
 /** Where its middle is beside a bar this wide, in tiles. */
