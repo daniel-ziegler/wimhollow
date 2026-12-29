@@ -1,7 +1,7 @@
-// The mushroom that cooks in the Mushroom Hollow. Once someone is ready for the Wartlock, Wim smells its soup. It asks each of them a riddle: which three things go into the pot?
+// The mushroom that cooks in the Mushroom Hollow. Once someone is ready for the Wartlock, Wim smells its soup. It asks each of them a riddle: which four things go into the pot, and in which order?
 // Whoever finds out gets the Cooking Book, a cooking fire and its recipe, and only then do the goals about farming and cooking begin. Becca asked for that, because all of it came at once after the Seamantis.
 import type { Adventure } from '../adventure';
-import { COOK_AT, hasCook, isFromLarder, POT_AT, solvesRiddle, type FromLarder } from '../cook';
+import { breaks, COOK_AT, hasCook, isMix, POT_AT } from '../cook';
 import { far } from '../numbers';
 import type { ThingKind } from '../things';
 import type { Player } from '../world';
@@ -47,15 +47,15 @@ export const cook: Feature = {
     if (hasBook(adventure, player) && adventure.hasLearned(player, 'cooking_fire') && cookStage(adventure, player) !== 'done') setCookStage(adventure, player, 'done');
     adventure.news('cook', { stage: cookStage(adventure, player) } satisfies CookNews, player);
   },
-  /** { hear: true }: its riddle. { mix }: three things out of its larder. */
+  /** { hear: true }: its riddle. { mix }: four things out of its larder, in order. */
   ask(adventure, player, { hear, mix }) {
     const [stands] = adventure.thingsOf('mushroom_cook'), stage = cookStage(adventure, player);
     if (!stands || far(stands, player) > NEAR || isDown(adventure, player)) return;
     if (hear === true && stage === null) {
       setCookStage(adventure, player, 'met');
       adventure.news('cook', { stage: 'met', now: true } satisfies CookNews, player);
-    } else if (stage === 'met' && Array.isArray(mix) && mix.length === 3 && mix.every(isFromLarder)) {
-      if (!solvesRiddle(mix as FromLarder[])) { adventure.news('cook', { wrong: true } satisfies CookNews, player); return; }
+    } else if (stage === 'met' && isMix(mix)) {
+      if (breaks(mix) >= 0) { adventure.news('cook', { wrong: true } satisfies CookNews, player); return; }
       adventure.news('cook', { stage: 'done', now: true } satisfies CookNews, player);
       thank(adventure, player);
     }
