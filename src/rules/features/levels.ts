@@ -60,6 +60,13 @@ function mineOf(adventure: Adventure, key: string): Mine {
   }
   return mine;
 }
+const LONGER = 'levels:longer';
+/** Once for each world: a level took 50 XP more than the one before, and now it takes 60. So everyone's XP grows as much, and whoever was ready for the next level, or halfway there, still is. */
+function keepShare(adventure: Adventure) {
+  if (adventure.recall(LONGER)) return;
+  adventure.remember(LONGER, true);
+  for (const key of adventure.noted('levels:xp:')) { const xp = Number(adventure.recall(`levels:xp:${key}`) ?? 0); if (xp > 0) adventure.remember(`levels:xp:${key}`, Math.ceil(xp * 6 / 5)); }
+}
 function save(adventure: Adventure, key: string, mine: Mine) {
   mine.savedAt = adventure.now;
   if (mine.xp === mine.saved) return;
@@ -168,7 +175,7 @@ function* placeShrines(adventure: Adventure): Generator<void, void> {
 
 export const levels: Feature = {
   gear: true,
-  open(adventure) { for (const work = placeShrines(adventure); !work.next().done;); watchPuzzles(adventure); },
+  open(adventure) { keepShare(adventure); for (const work = placeShrines(adventure); !work.next().done;); watchPuzzles(adventure); },
   joined(adventure, player) { tell(adventure, player, mineOf(adventure, adventure.key(player))); },
   left(adventure, player) { const key = adventure.key(player); save(adventure, key, mineOf(adventure, key)); },
   step(adventure) {

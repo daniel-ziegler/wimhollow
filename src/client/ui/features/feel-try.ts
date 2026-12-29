@@ -199,7 +199,7 @@ export function feelPage(app: App) {
     mark(); lay();
   };
   if (query.get('woven') === 'off') weaving.on = false;
-  const crowdFor = (f: Fresh | null) => crowdOf(f?.fight ?? 'still')!, friendsFor = (f: Fresh | null) => (f?.ally === 'fights' ? 3 : f?.ally ? 2 : 0);
+  const crowdFor = (f: Fresh | null) => crowdOf(f?.fight ?? 'still')!, friendsFor = (f: Fresh | null) => (f?.ally ? 2 : 0);
   let crowd: Crowd = crowdOf(query.get('fight')) ?? crowdFor(about);
   let friends = query.has('ally') ? query.get('ally') === 'none' ? 0 : Math.min(MOST_FRIENDS, Math.max(0, Math.floor(Number(query.get('ally'))) || 2)) : friendsFor(about);
   const befriend = (count: number) => { friends = count; app.ask('testing', { friends, runs: about?.ally === 'runs', fights: about?.ally === 'fights' }); };

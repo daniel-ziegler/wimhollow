@@ -18,7 +18,7 @@ import type { Feature } from './feature';
 import { isOnOwn } from './guide-steps';
 import { fedOf } from './fed';
 import { gainXp, XP } from './levels';
-import { crowdAt as countAt, crowdNow, FIRST, gently, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
+import { aboutPart, comesBack, crowdAt as countAt, crowdNow, FIRST, gently, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
 import { EDGE, turnTo, wayTo } from './bosses/marks';
 import { far, round } from '../numbers';
 import { ONLY_NEAR, onlyOf } from './one-attack';
@@ -29,9 +29,9 @@ export const TOAD = {
   health: 256,
   /** The same in worlds with gear, where people deal more damage, what every blow is multiplied by there while it is stunned, instead of `stunnedArmor`, and its `pace` there, which is full because people come with a healer and better gear. Fights are longer there, so its fire comes less often up close: `most` and `early` as in `casts`. */
   gear: { health: 850, stunned: 1.25, pace: 1, most: 3, early: 0.35 },
-  /** Each further person near adds `more` of that, 1.4 for 140%, so that four people need about as long as someone alone (npm run balance). With 110% they needed a fifth less. It grows as soon as someone comes near, and shrinks once they have been away for `gone` seconds.
+  /** Each further person near adds `more` of that, 1.1 for 110%, so that four people who meet it for the first time at level 2 or 3 need about as long as someone alone. With 140% new groups mostly lost. It grows as soon as someone comes near, and shrinks once they have been away for `gone` seconds.
    * That is long enough to walk back after being knocked out. `stagger` goes by how many there are too. */
-  group: { more: 1.4, gone: 30 },
+  group: { more: 1.1, gone: 30 },
   /** Taken off every blow. While it is stunned, less than 0 makes every blow hurt more. */
   armor: 1, stunnedArmor: -1,
   /** Blows fill a bar with their stagger. When it is full, the staff slips and the toad lies there stunned. */
@@ -212,10 +212,10 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
 }
 /** When it was beaten at home, and so when it is back, outlasts a restart. */
 const BACK = 'toad:back';
-/** Lets it live where the land has a place for it. It doesn't grow out of the ground under someone's feet. */
+/** Lets it live where the land has a place for it. */
 function settle(adventure: Adventure) {
   const { boss: home } = adventure.land.map;
-  if (!home || adventure.now < Number(adventure.recall(BACK) ?? 0) || [...adventure.players.values()].some(p => far(p, home) < 3)) return;
+  if (!home || !comesBack(adventure, 'wartlock', home, Number(adventure.recall(BACK) ?? 0), p => wakesFor(adventure, p) && !hasWon(adventure, p))) return;
   wakeToad(adventure, home, true, home);
 }
 /** For trying it: it is back home at once. */
@@ -583,7 +583,7 @@ function reward(adventure: Adventure, p: Player) {
   if (adventure.gear) adventure.news('bag', { got: 'violet_silk' }, p);
   if (again) adventure.news('bag', { got: TROPHIES.wartlock }, p);
   if (prize || pendant) adventure.news('gear', { found: pendant ? 'blue_pendant' : prize! }, p);
-  adventure.say(p, pendant ? `You beat the Wartlock! It guarded a ${ITEMS.blue_pendant.name}, which is yours now.${prize ? ' Its Ember makes a Fireball, a patch, at a workbench.' : ''}` : !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? 'You beat the Wartlock! Its Ember makes a Fireball, a patch, at a workbench.' : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
+  adventure.say(p, pendant ? `You beat the Wartlock! It guarded a ${ITEMS.blue_pendant.name}, which is yours now.${prize ? ` ${aboutPart(adventure, p, 'Its', 'ember', 'fireball_patch')}` : ''}` : !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? `You beat the Wartlock! ${aboutPart(adventure, p, 'Its', 'ember', 'fireball_patch')}` : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
   finish(adventure, p);
   gainXp(adventure, p, XP.boss, 'fight');
 }

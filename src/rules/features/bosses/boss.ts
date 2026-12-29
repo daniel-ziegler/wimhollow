@@ -10,8 +10,8 @@ import { isChatting } from '../chatting';
 import { findPage } from '../cooking';
 import { gainXp } from '../levels';
 import { ONLY_NEAR, onlyOf } from '../one-attack';
-import { ITEMS, type Items, type ItemId } from '../../items';
-import { crowdAt, crowdNow, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './alike';
+import { ITEMS, type Items, type ItemId, type RecipeId } from '../../items';
+import { aboutPart, crowdAt, crowdNow, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './alike';
 import { ahead, isIn, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
 import { far, round } from '../../numbers';
 
@@ -40,8 +40,8 @@ export const BOSS = {
   /** It makes its entrance, and nothing hurts it until then. */
   rise: 2.2,
   falls: 1.1, beaten: 5, toss: 0.55,
-  /** At home nothing hurts it until someone who carries its item comes this near. Beaten, it is back after so many minutes, and not while someone stands `clear` from there. */
-  home: { wakes: 6, returns: 5, clear: 3 },
+  /** At home nothing hurts it until someone who carries its item comes this near. Beaten, it is back after so many minutes. */
+  home: { wakes: 6, returns: 5 },
   /** Everyone who hit it or is this near when it is beaten gets what it drops. So does whoever only healed the others. */
   shares: 18, xp: 100, gems: 3,
 } as const;
@@ -118,7 +118,7 @@ export abstract class Boss {
   protected abstract readonly key: ItemId;
   protected abstract lockedFor(p: Player): string;
   /** What it drops for everyone who took part, and what that is made into. */
-  protected abstract readonly gift: { readonly item: ItemId; readonly makes: ItemId; readonly says: string; /** Also this, for everyone who has none yet. */ readonly pendant?: ItemId };
+  protected abstract readonly gift: { readonly item: ItemId; readonly makes: ItemId & RecipeId; readonly whose: 'Its' | 'Her'; /** Also this, for everyone who has none yet. */ readonly pendant?: ItemId };
   /** Picks what to do next with someone this far away: each as likely as its number. */
   protected abstract choices(away: number): Record<string, number>;
   /** One step of an attack. */
@@ -231,8 +231,8 @@ export abstract class Boss {
   private opens(p: Player) { return this.canWake(p) && (this.adventure.bag(p)[this.key] ?? 0) > 0; }
   /** What someone gets, and what they are told: a part of their own, or gem fruit once they have one or made it into something. Add to `items` for more. */
   protected gifts(p: Player): { items: Items; says: string } {
-    const { item, makes, says, pendant } = this.gift, bag = this.adventure.bag(p), lacks = pendant && !bag[pendant] ? pendant : null, more = { ...(lacks && { [lacks]: 1 }), ...BOSS_SILK }, trophy = this.adventure.random() < RARE_ODDS.boss, hangs = lacks ? `It wore a ${ITEMS[lacks].name}, which is yours now. ` : '';
-    return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { ...more, glow_gem: BOSS.gems, ...(trophy && { [TROPHIES[this.kind]]: 1 }) }, says: `${hangs}You got ${BOSS.gems} × ${ITEMS.glow_gem.name}${trophy ? ` and a ${ITEMS[TROPHIES[this.kind]].name}` : ''}.` } : { items: { ...more, [item]: 1 }, says: hangs + says };
+    const { item, makes, whose, pendant } = this.gift, bag = this.adventure.bag(p), lacks = pendant && !bag[pendant] ? pendant : null, more = { ...(lacks && { [lacks]: 1 }), ...BOSS_SILK }, trophy = this.adventure.random() < RARE_ODDS.boss, hangs = lacks ? `It wore a ${ITEMS[lacks].name}, which is yours now. ` : '';
+    return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { ...more, glow_gem: BOSS.gems, ...(trophy && { [TROPHIES[this.kind]]: 1 }) }, says: `${hangs}You got ${BOSS.gems} × ${ITEMS.glow_gem.name}${trophy ? ` and a ${ITEMS[TROPHIES[this.kind]].name}` : ''}.` } : { items: { ...more, [item]: 1 }, says: hangs + aboutPart(this.adventure, p, whose, item, makes) };
   }
   private partOf(p: Player) { let part = this.parts.get(p); if (!part) this.parts.set(p, part = this.gifts(p)); return part; }
   private reward(p: Player) {

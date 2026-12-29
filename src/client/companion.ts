@@ -19,6 +19,7 @@ import { goalsLeft, isFree, nextFor, type Next, type Stop } from './goals';
 import { goesBack, toMarket } from './market';
 import { revivedFor } from './revive';
 import { Route } from './route';
+import { waysAhead } from './ways-ahead';
 import { keepClear } from './keep-clear';
 import { RIGHT, UP } from './view/ruin/picture';
 import { inNewWords, wimRows, wimText } from './wim-lines';
@@ -41,6 +42,8 @@ const PACE = {
   rained: 4000,
   /** On the longer first trail: so long it stays beside you before it leads the way to what comes next, in milliseconds, unless you come this close to that yourself, in tiles. Becca asked for about 20 seconds. With words about it, it sets off at once (`leadsIn`). While you gather things and there is no place to go, it says something about that only after `mutters`. */
   patience: 20_000, mutters: 45_000, joins: 4,
+  /** Where nobody gets there at the moment, it looks for a way again once you have gone this far, in tiles. */
+  looksAgain: 8,
   /** On the way there it gets at most this far ahead of you, in tiles, so that you still see it. Then it waits right there until you are this close again. The same on an upright screen. */
   leash: 7.5, follows: 3.6, leashNarrow: 5, followsNarrow: 2.6,
   /** So much farther it may go to a spot where no treetop hides it, in tiles. */
@@ -127,7 +130,7 @@ export class Companion {
   private idle = 0; private off = false; private peace = 0; private spokeOf = 0; private had = '';
   /** It is on its way and doesn't stop here, so a trunk may hide it for a moment. */
   private passes = false;
-  private route: Route | null = null; private along = 0; private reached = 0; private rested = 0;
+  private route: Route | null = null; /** The last way that was found, to find back to when you go another way. */ private found: Route | null = null; private from: Spot = { x: 0, z: 0 }; private along = 0; private reached = 0; private rested = 0;
   /** The step of the way where it waits for you to follow, and which steps it would be seen at. */
   private goal = 0; private followed = false; private readonly pace = { x: 0, z: 0 }; private readonly clearest = new Map<number, boolean>();
   /** Its last call, how long it has waited for you in this spot, in milliseconds, and how often it has called here and in all. */
@@ -291,7 +294,7 @@ export class Companion {
 
   /** It has only just begun, so a click was meant for something else. */
   get isNew() { return this.words !== null && this.said < 700; }
-  forget() { this.step = this.words = this.route = null; this.next = { stop: null, line: null }; this.waiting = false; this.clear = 0; this.looked = -Infinity; this.told.clear(); this.idle = 0; this.off = false; this.settling = 0; }
+  forget() { this.step = this.words = this.route = this.found = null; this.next = { stop: null, line: null }; this.waiting = false; this.clear = 0; this.looked = -Infinity; this.told.clear(); this.idle = 0; this.off = false; this.settling = 0; }
   /** Whether you have beaten the Seamantis. Then it only keeps you company, and leads nowhere. */
   get free() { return isFree(this.game); }
   /** Whether it leads you along the longer first trail. */
@@ -396,10 +399,12 @@ export class Companion {
     if (leading && this.off && stop && !this.toMarket) this.minds(me, stop, dt);
     const wants = leading && stop !== null && this.off && !this.fights && !this.letsBe;
     this.unseen = wants && !this.inView ? this.unseen + dt : 0;
-    this.fetches = wants && (this.unseen > PACE.unseen || (this.fetches && apart(at, me) > PACE.fetched));
+    // A trunk beside you can keep it further off than that. Once it rests in sight, it has come back all the same.
+    this.fetches = wants && (this.unseen > PACE.unseen || (this.fetches && apart(at, me) > PACE.fetched && !(this.inView && Math.hypot(going.x, going.z) < 0.3)));
     const leads = this.leads = wants && !this.fetches, to = leads ? this.lead(me, stop, narrow, dt) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me), goes = this.clearOf(leads && this.passes ? to : this.besideTrunks(to), me), ahead = this.glide(leads, narrow, dt);
     if (!leads) {
-      this.route = null; this.followed = false;
+      // A search that isn't done goes on when it leads again. A long one would never end otherwise.
+      if (this.route?.found) this.route = null; this.followed = false;
       // It comes back to you, and you see it come.
       const off = apart(at, me);
       if (off > PACE.returns + 2) this.place({ x: me.x + (at.x - me.x) / off * PACE.returns, z: me.z + (at.z - me.z) / off * PACE.returns });
@@ -487,9 +492,11 @@ export class Companion {
     if (apart(at, to) < PACE.lands && (isThere || seenFar(to) < leash)) { this.route = null; return to; }
     // You went ahead another way, so it catches up and leads on from there.
     if (apart(at, me) > leash + PACE.gap + 2 && apart(me, stop) < apart(at, stop) - 2) { this.route = null; return this.beside(me); }
-    if (!this.route || apart(this.route.to, to) > 0.5) { this.route = new Route(this.game.land, at, to); this.along = this.goal = this.reached = this.rested = 0; this.clearest.clear(); }
+    if (!this.route || apart(this.route.to, to) > 0.5) { this.route = new Route(this.game.land, at, to, this.found && apart(this.found.to, to) <= 0.5 ? [this.found] : this.toMarket ? waysAhead(this.game.landName) : []); this.from = { x: me.x, z: me.z }; this.along = this.goal = this.reached = this.rested = 0; this.clearest.clear(); }
     const { route } = this;
-    if (!route.found) { route.search(Math.max(1.5, Math.min(6, dt * 80))); if (!route.found) return this.beside(me); }
+    if (!route.found) { route.search(Math.max(1.5, Math.min(6, dt * 80))); if (!route.found) return this.beside(me); if (route.arrives) this.found = route; }
+    // Nobody gets there now, as while a door is shut. It stays with you, rather than lead you to a cliff, and looks again once you are somewhere else.
+    if (!route.arrives) { if (apart(this.from, me) > PACE.looksAgain) this.route = null; return this.beside(me); }
     const { steps } = route;
     let best = Infinity;
     steps.forEach((s, i) => { const far = apart(s, at); if (far < best - 0.01) { best = far; this.along = i; } });

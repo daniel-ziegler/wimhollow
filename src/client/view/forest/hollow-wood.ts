@@ -27,10 +27,14 @@ export function growHollowWood(limbs: readonly Limb[], plates: readonly (readonl
   for (const l of limbs) {
     const touched: number[] = [];
     for (let n = 1; n < l.path.length; n++) {
-      const a = l.path[n - 1]!, b = l.path[n]!, far = Math.max(l.wide[n - 1]!, l.wide[n]!) + REACH;
+      const a = l.path[n - 1]!, b = l.path[n]!, w0 = l.wide[n - 1]!, w1 = l.wide[n]!, far = Math.max(w0, w1) + REACH;
       const [i0, j0, k0] = (['x', 'y', 'z'] as const).map((e, i) => Math.max(0, Math.floor((Math.min(a[e], b[e]) - far - min[i]!) / STEP))) as [number, number, number], [i1, j1, k1] = (['x', 'y', 'z'] as const).map((e, i) => Math.min([X, Y, Z][i]! - 1, Math.ceil((Math.max(a[e], b[e]) + far - min[i]!) / STEP))) as [number, number, number];
+      const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, long = dx * dx + dy * dy + dz * dz, most = far * far;
       for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        const d = toPart(min[0] + i * STEP, min[1] + j * STEP, min[2] + k * STEP, l, n), id = i + X * (j + Y * k);
+        // As toPart does it, but written out here, because it runs some million times while the page opens.
+        const px = min[0] + i * STEP - a.x, py = min[1] + j * STEP - a.y, pz = min[2] + k * STEP - a.z, on = (px * dx + py * dy + pz * dz) / long, t = on < 0 ? 0 : on > 1 ? 1 : on, ox = px - dx * t, oy = py - dy * t, oz = pz - dz * t, away = ox * ox + oy * oy + oz * oz;
+        if (away > most) continue;
+        const d = Math.sqrt(away) - (w0 + (w1 - w0) * t), id = i + X * (j + Y * k);
         if (d < one[id]!) { if (one[id] === REACH) touched.push(id); one[id] = d; }
       }
     }

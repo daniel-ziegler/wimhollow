@@ -6,7 +6,7 @@ import { labOf } from '../../rules/lab';
 import { onAnswered, onOpened, openEntry } from './answered';
 import { REST } from '../address';
 import { hasSetup, setupNow } from './setup';
-import { sidesOn as sides } from './sides';
+import { hideSection, section, sidesOn as sides } from './sides';
 import { ALSO, attempt, chosen, heard, isArrival, keepSaid, LIST, newThere, OTHER, PAGE, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
 import { keptHere } from './pane';
 import { hands } from '../hands';
@@ -37,6 +37,8 @@ interface Around {
 const doing = (f: ToTry) => f.line.replaceAll('PRESS', hands.touch ? 'Press the round button with your weapon' : 'Right click');
 const asTest = (f: ToTry): OpenTest => ({ id: f.id, title: f.name, line: '', checked: f.tests === 'done', who: '', changed: f.round });
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
+/** What to do, at the top of the left side of the page for combat. */
+const todo = make('div', 'todo');
 
 export class Newer {
   private readonly box = make('section');
@@ -219,8 +221,10 @@ export class Newer {
     if (told) this.tell(now);
     this.lay([name, ...(after ? [saved] : []), buttons], [more, hide, this.when, ...this.newly(), ...(told ? [this.about] : [])]); if (told) this.about.scrollTop = far;
     if (open) this.fill(left, trying ? now : null);
-    // The list or the description says what to do already.
-    const notice = document.getElementById('notice'); if ((open || told) && trying && notice && notice.textContent?.startsWith(doing(now))) notice.hidden = true;
+    // Beside the fight, where it stays: a notice goes as soon as something else is said.
+    if (REST === null && sides()) { if (todo.textContent !== doing(now)) todo.textContent = doing(now); if (!todo.isConnected) section({ id: 'todo', name: 'Try this', side: 'left', element: todo }); hideSection('todo', !trying); }
+    // The list, the description or the left side says what to do already.
+    const notice = document.getElementById('notice'); if ((open || told || todo.checkVisibility()) && trying && notice && notice.textContent?.startsWith(doing(now))) notice.hidden = true;
   }
   private fill(left: readonly ToTry[], first: ToTry | null) {
     const { list, brings } = this, far = list.scrollTop, done = LIST.filter(f => f !== first && !left.includes(f));

@@ -1,5 +1,6 @@
 // The files of the page. Cloudflare serves nearly all of them by itself. Only the page, its version and files that this build doesn't have come here, because at the prototype's address the test pages come from the lab (rules/lab.ts).
 // These pages run in the browser alone, so the lab reaches no world that anyone shares. The server behind /api is always the prototype's own.
+import { ALPHA } from '../rules/alpha';
 import { labOf, showsLab } from '../rules/lab';
 
 /** It is asked twice, because once in a while it doesn't answer, such as while a new build goes online. */
@@ -15,7 +16,17 @@ async function orMissing(assets: { fetch(request: Request): Promise<Response> },
   return new Response(request.method === 'HEAD' ? null : says.body, { status: 404, headers: says.headers });
 }
 
+/** The second list of things to try (client/ui/next-ready.ts) has Chrome open its next line in the background, and only this word in the page's rules allows that. It would also let a page fetch from anywhere, so no other page gets it. */
+const MAKES_READY = " 'inline-speculation-rules'", POLICY = 'Content-Security-Policy';
 export async function page(request: Request, assets: { fetch(request: Request): Promise<Response> }): Promise<Response> {
+  const said = await found(request, assets), url = new URL(request.url), rules = said.headers.get(POLICY);
+  if (ALPHA || url.pathname !== '/' || url.searchParams.get('test') !== 'rest' || !rules) return said;
+  const headers = new Headers(said.headers);
+  headers.set(POLICY, rules.replace(/script-src [^;]*/, sources => sources + MAKES_READY));
+  return new Response(said.body, { status: said.status, headers });
+}
+
+async function found(request: Request, assets: { fetch(request: Request): Promise<Response> }): Promise<Response> {
   const url = new URL(request.url), lab = labOf(url.hostname), file = url.pathname.startsWith('/assets/'), own = () => orMissing(assets, request);
   if (!lab || request.method !== 'GET' || !(file || (['/', '/version.json'].includes(url.pathname) && showsLab(url.searchParams)))) return own();
   const ours = await assets.fetch(new Request(new URL('/', url)));

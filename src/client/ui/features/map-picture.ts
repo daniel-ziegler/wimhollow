@@ -37,50 +37,63 @@ function canvas(size: number) {
   made.width = made.height = size;
   return made;
 }
-/** Many round spots of one color, in one go. */
-function spots(pen: CanvasRenderingContext2D, color: string, all: readonly (readonly [x: number, z: number, radius: number])[]) {
-  pen.fillStyle = color;
-  pen.beginPath();
-  for (const [x, z, radius] of all) { pen.moveTo(x + radius, z); pen.arc(x, z, radius, 0, 7); }
-  pen.fill();
+/** Many round spots of one color. Some hundred in one go, because filling thousands stops the picture. */
+function* spots(pen: CanvasRenderingContext2D, color: string, all: readonly (readonly [x: number, z: number, radius: number])[]) {
+  for (let from = 0; from < all.length; from += 300) {
+    if (from) yield;
+    pen.fillStyle = color;
+    pen.beginPath();
+    for (let i = from; i < Math.min(all.length, from + 300); i++) { const [x, z, radius] = all[i]!; pen.moveTo(x + radius, z); pen.arc(x, z, radius, 0, 7); }
+    pen.fill();
+  }
 }
 
 /** Snow, meadows, cliffs and the clouds below, from what the mountain's ground is like. */
 function* paintMountain(pen: CanvasRenderingContext2D, map: WorldMap) {
   const fine = 0.5, { size } = map, shape = mountainOf(map), PAST = pastOf(map.mountain);
-  for (let z = -PAST; z < 120; z += fine) {
+  // Points beside each other in the same color are drawn as one.
+  let color: string | null = null, from = 0;
+  const draw = (to: number, z: number) => { if (color) { pen.fillStyle = color; pen.fillRect(from, z, to - from + fine * 0.5, fine * 1.5); } };
+  for (let z = -PAST, done = 0; z < 120; z += fine) {
     for (let x = -PAST; x < size; x += fine) {
-      if (!shape.isBeyond(x, z)) continue;
-      const { u, v } = onMountain(x, z), high = highIn(u, v);
-      pen.fillStyle = COLORS[high < -1.5 ? 'cloud' : shape.roomIn(u, v) <= 0 ? (waterIn(map, u, v) ? 'water' : 'cliff') : snowIn(u, v) ? 'snow' : 'meadow'];
-      pen.fillRect(x, z, fine * 1.5, fine * 1.5);
+      if (++done % 200 === 0) yield;
+      let here: string | null = null;
+      if (shape.isBeyond(x, z)) {
+        const { u, v } = onMountain(x, z), high = highIn(u, v);
+        here = COLORS[high < -1.5 ? 'cloud' : shape.roomIn(u, v) <= 0 ? (waterIn(map, u, v) ? 'water' : 'cliff') : snowIn(u, v) ? 'snow' : 'meadow'];
+      }
+      if (here === color) continue;
+      draw(x, z);
+      color = here; from = x;
     }
+    draw(size, z); color = null;
     yield;
   }
 }
 
 /** The trees on its areas. Dark below and light above, as those of the forest. */
-function paintWoods(pen: CanvasRenderingContext2D, map: WorldMap) {
+function* paintWoods(pen: CanvasRenderingContext2D, map: WorldMap) {
   for (const { area, trees } of woodsOn(map)) for (const layer of [0, 1] as const)
-    spots(pen, (WOODS[area] ?? COLORS.fir)[layer]!, trees.map(({ u, v, wide }) => { const { x, z } = fromMountain(u, v); return [x - layer * 0.35, z + layer * 0.1, wide * 0.36 * (layer ? 0.62 : 1)]; }));
+    yield* spots(pen, (WOODS[area] ?? COLORS.fir)[layer]!, trees.map(({ u, v, wide }) => { const { x, z } = fromMountain(u, v); return [x - layer * 0.35, z + layer * 0.1, wide * 0.36 * (layer ? 0.62 : 1)]; }));
 }
 
 /** The ruined market: the green tops of its cliffs, and the open ground between them. */
-function paintMarket(pen: CanvasRenderingContext2D, shape: MarketShape) {
+function* paintMarket(pen: CanvasRenderingContext2D, shape: MarketShape) {
   const { x, z } = fromMarket(0, 0), fine = 0.5, { has, room } = marketOf(shape), far = shape === 'large' ? 130 : 80;
-  for (let b = z - far; b < z + far; b += fine) for (let a = x - far; a < x + far; a += fine) if (has(a, b)) { pen.fillStyle = room(a, b) > 0 ? COLORS.meadow : COLORS.cliffs; pen.fillRect(a, b, fine * 1.4, fine * 1.4); }
+  for (let b = z - far; b < z + far; b += fine) { yield; for (let a = x - far; a < x + far; a += fine) if (has(a, b)) { pen.fillStyle = room(a, b) > 0 ? COLORS.meadow : COLORS.cliffs; pen.fillRect(a, b, fine * 1.4, fine * 1.4); } }
   // Its trees are painted into its pictures, so where they stand was written down from the drawing (concept/market/README.md).
-  if (shape === 'large') for (const layer of [0, 1] as const) spots(pen, COLORS.oak[layer], marketTrees.map(([r, u, size]) => { const at = fromMarket(r!, u!); return [at.x - layer * 0.35, at.z + layer * 0.1, 2.1 * size! * (layer ? 0.62 : 1)]; }));
+  if (shape === 'large') for (const layer of [0, 1] as const) yield* spots(pen, COLORS.oak[layer], marketTrees.map(([r, u, size]) => { const at = fromMarket(r!, u!); return [at.x - layer * 0.35, at.z + layer * 0.1, 2.1 * size! * (layer ? 0.62 : 1)]; }));
 }
 
 /** The sea around an island, deeper further out, with its beaches, and the mist where the mountain begins. */
 function* paintSea(pen: CanvasRenderingContext2D, map: WorldMap, coast: Coast) {
   const { size } = map, FINE = fineOf(map), fine = 1 / FINE, depths = [0.8, 3, 7], more = fine * 0.4, first = map.wild!.apron ? APRON : 0;
+  let done = 0;
   for (let tz = first; tz < size; tz++) {
-    yield;
     for (let tx = first; tx < size; tx++) {
     // Most tiles are all land or all deep sea, and only those near the edge are looked at point by point.
     const middle = coast.land(tx + 0.5, tz + 0.5);
+    if (++done % 40 === 0) yield;
     if (middle > INLAND) { tx += 6; continue; }
     if (middle > 13 || (middle > 5 && coast.sand(tx + 0.5, tz + 0.5) < -4)) continue;
     if (middle < -12) { pen.fillStyle = COLORS.sea[3]; pen.fillRect(tx, tz, 1 + more, 1 + more); continue; }
@@ -134,7 +147,12 @@ function* paintClouds(pen: CanvasRenderingContext2D, map: WorldMap) {
   const coast = map.wild!.coast!, fine = 0.5;
   pen.fillStyle = COLORS.cloud;
   for (let z = -before(map); z < 140; z += fine) {
-    for (let x = -before(map); x < 190; x += fine) if (coast.land(x, z) <= 0 && cloudOf(coast, x, z) >= 0.55) pen.fillRect(x, z, fine * 1.4, fine * 1.4);
+    let from: number | null = null;
+    for (let x = -before(map); x <= 190; x += fine) {
+      const cloud = x < 190 && coast.land(x, z) <= 0 && cloudOf(coast, x, z) >= 0.55;
+      if (cloud) from ??= x; else if (from !== null) { pen.fillRect(from, z, x - from + fine * 0.4, fine * 1.4); from = null; }
+      if (x % 40 === 0) yield;
+    }
     yield;
   }
 }
@@ -152,40 +170,51 @@ function* paint(map: WorldMap, pathed: boolean): Generator<void, HTMLCanvasEleme
   if (wild?.hollow) {
     const violet: [number, number, number][] = [];
     for (let z = 1; z < size; z += 2) { for (let x = 1; x < size; x += 2) if (wild.hollow(x, z) > 0.5) violet.push([x, z, 1.7]); yield; }
-    spots(pen, COLORS.hollow, violet);
+    yield* spots(pen, COLORS.hollow, violet);
   }
   // The areas with a look of their own.
   if (wild?.area) {
     const here = AREAS.map((): [number, number, number][] => []);
     for (let z = 1; z < size; z += 2) { for (let x = 1; x < size; x += 2) here[wild.area(x, z)]?.push([x, z, 1.7]); yield; }
-    for (const [n, { id }] of AREAS.entries()) { spots(pen, GROUNDS[id], here[n]!); yield; }
+    for (const [n, { id }] of AREAS.entries()) { yield* spots(pen, GROUNDS[id], here[n]!); yield; }
   }
-  const tiles = (wanted: readonly Tile[], radius: number) => map.tiles.flatMap((tile, i) => (wanted.includes(tile) && !(tile === 'water' && wild?.coast && wild.coast.land(i % size + 0.5, Math.floor(i / size) + 0.5) < 1.6) ? [[i % size + 0.5, Math.floor(i / size) + 0.5, radius] as const] : []));
-  spots(pen, COLORS.path, tiles(['path', 'bridge'], 0.95));
+  function* tiles(wanted: readonly Tile[]) {
+    const found: { x: number; z: number }[] = [];
+    for (let z = 0, looked = 0; z < size; z++) for (let x = 0; x < size; x++) {
+      const tile = map.tiles[z * size + x]!;
+      if (!wanted.includes(tile)) continue;
+      if (++looked % 60 === 0) yield;
+      if (!(tile === 'water' && wild?.coast && wild.coast.land(x + 0.5, z + 0.5) < 1.6)) found.push({ x: x + 0.5, z: z + 0.5 });
+    }
+    return found;
+  }
+  const wide = (all: readonly { x: number; z: number }[], radius: number) => all.map(({ x, z }) => [x, z, radius] as const);
+  yield* spots(pen, COLORS.path, wide(yield* tiles(['path', 'bridge']), 0.95));
   yield;
-  if (pathed) spots(pen, COLORS.path, mountainPath(map).map(([x, z]) => [x, z, 1.15]));
-  spots(pen, COLORS.shore, tiles(['water'], 1.3));
+  if (pathed) yield* spots(pen, COLORS.path, mountainPath(map).map(([x, z]) => [x, z, 1.15]));
+  const water = yield* tiles(['water']);
+  yield* spots(pen, COLORS.shore, wide(water, 1.3));
   yield;
-  spots(pen, COLORS.water, tiles(['water'], 0.8));
+  yield* spots(pen, COLORS.water, wide(water, 0.8));
   yield;
   // An area that reaches past the land's own tiles, beside the sea.
   if (wild?.coast && map.mountain) { const PAST = pastOf(map.mountain); pen.clearRect(-PAST, -PAST, PAST + size, PAST); pen.clearRect(-PAST, 0, PAST, size); }
   if (wild?.apron) yield* paintApron(pen, map);
   if (wild?.coast) yield* paintSea(pen, map, wild.coast);
   if (wild?.apron) yield* paintClouds(pen, map);
-  if (map.market) paintMarket(pen, map.market);
+  if (map.market) yield* paintMarket(pen, map.market);
   yield;
   // The light comes from the left of the screen, which is this way on the land.
   for (const layer of [0, 1] as const) for (const [kind, top] of Object.entries(TOPS)) {
-    spots(pen, top.colors[layer], map.scenery.filter(s => s.kind === kind).map(s => [s.x - layer * 0.35, s.z + layer * 0.1, top.wide * s.size * (layer ? 0.62 : 1)]));
+    yield* spots(pen, top.colors[layer], map.scenery.filter(s => s.kind === kind).map(s => [s.x - layer * 0.35, s.z + layer * 0.1, top.wide * s.size * (layer ? 0.62 : 1)]));
     yield;
   }
   for (const s of map.scenery) if (s.kind === 'grand') {
     const { area, foot, room } = GRANDS[s.look!]!, of = TOPS_OF[area];
-    if (foot > 0 && of) spots(pen, of[s.look! % of.length]!, [[s.x, s.z, Math.max(0.9, foot > 1 ? foot : room * 0.7)]]);
+    if (foot > 0 && of) yield* spots(pen, of[s.look! % of.length]!, [[s.x, s.z, Math.max(0.9, foot > 1 ? foot : room * 0.7)]]);
   }
   if (wild?.coast) { if (!wild.apron) paintMist(pen, map); } else if (wild) { pen.strokeStyle = COLORS.mist; pen.lineWidth = MIST.begins; pen.strokeRect(0, 0, size, size); }
-  if (map.mountain) { yield* paintMountain(pen, map); paintWoods(pen, map); }
+  if (map.mountain) { yield* paintMountain(pen, map); yield* paintWoods(pen, map); }
   return picture;
 }
 
