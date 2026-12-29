@@ -42,7 +42,7 @@
 
 ## Steps in puddles
 
-They are made in code in `client/ui/features/puddle-sounds.ts`, so there is no file and no source to name: a deep "ploop" for the hop into a puddle, then a "plip" and a "plop" in turn, each at a slightly different pitch. Becca asked for cuter ones on 29 December 2026, in place of a hiss of noise. The others on Becca's listening page were small bubbles that climb, a soft squish, and little bells in the notes of the music.
+They are made in code in `client/ui/features/puddle-sounds.ts`, so there is no file and no source to name: a "plip" and a "plop" in turn, each at a slightly different pitch. The hop into a puddle is one of them too: Becca chose this version and had a deeper "ploop" with quick drops after it taken out. Becca asked for cuter ones on 29 December 2026, in place of a hiss of noise. The others on Becca's listening page were small bubbles that climb, a soft squish, and little bells in the notes of the music.
 
 ## Wim's voice
 
