@@ -1,7 +1,7 @@
 // Where something may go on the patchwork while it is in hand, and the help with the very first patch.
 // Squares with room get a quiet warm tint, and all else stays as it is. Only what is right under the hand gets a clear outline, and a cross with a word why where it can't go, so that nothing depends on color alone.
 import type { ItemId } from '../../../rules/items';
-import { cellsOf, FIELD, fits, inField, keyOf, pieceOf, pocketsFit, pocketsIn, type Board, type Cell, type Placed } from '../../../rules/patchwork';
+import { cellsOf, FIELD, fits, inField, keyOf, pieceOf, pocketsFit, pocketsIn, wornIn, type Board, type Cell, type Placed } from '../../../rules/patchwork';
 import { tuned } from '../../tune';
 import { around } from '../kinds';
 
@@ -19,7 +19,7 @@ export function whyNoRoom(board: Board, item: ItemId | null, cells: readonly Cel
   if (!cells.every(inField)) return 'Over the edge';
   if (!item) return 'A pocket needs a free square';
   const pockets = pocketsIn(board), on = cells.filter(c => pockets.has(keyOf(...c))).length;
-  if (pieceOf(item)!.free) return on ? pieceOf(item)!.conducts ? 'Only on the purple field' : 'Gear goes beside the white pockets' : 'Something is in the way';
+  if (pieceOf(item)!.free) return on ? wornIn(item) ? 'Gear goes beside the white pockets' : 'Only on the purple field' : 'Something is in the way';
   return brings || on === cells.length ? 'Something is in the way' : on ? 'All of it needs white pockets' : 'Only in the white pockets';
 }
 
