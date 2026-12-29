@@ -1,7 +1,7 @@
 // The gate of driftwood in the cliff that shuts off Ondalo's beach (rules/trader-beach.ts). It is barred on the side of the beach, so the ride in the canoe is the first way in, and whoever is there opens it, for everyone and for good.
 // Nobody can be shut out of a place where they have been: when someone gets off the beach in another way (the Homeward Button, a defeat), the gate opens too, as if Ondalo had done it.
 import type { Adventure } from '../adventure';
-import { BEACH_GATE, onTraderBeach } from '../trader-beach';
+import { BEACH_GATE, IN_THE_WAY, onTraderBeach } from '../trader-beach';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { isRiding } from './canoe';
@@ -21,7 +21,9 @@ export function openBeachGate(adventure: Adventure) { for (const post of adventu
 export const beachGate: Feature = {
   gear: true,
   open(adventure) {
-    if (!adventure.land.map.beachGate || adventure.thingsOf('beach_gate').length) return;
+    if (!adventure.land.map.beachGate) return;
+    for (const rock of IN_THE_WAY) adventure.fell(rock);
+    if (adventure.thingsOf('beach_gate').length) return;
     // In a world that was here before the gate, it is open if anybody has been to the beach.
     const open = adventure.known.some(key => adventure.recall(`canoe:rode:${key}`) === true || ['go', 'seen'].includes(String(adventure.recall(`market:${key}`))));
     for (let i = 0; i < POSTS; i++) adventure.add('beach_gate', BEACH_GATE.x, BEACH_GATE.z + (i - (POSTS - 1) / 2) * APART, { open });
