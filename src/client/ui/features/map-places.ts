@@ -11,6 +11,7 @@ import { fromMarket } from '../../../rules/market';
 import { fromMountain } from '../../../rules/mountain';
 import { fallsAt } from '../../../rules/waterfall';
 import { FENCINGS } from '../../fencing';
+import { farmMarks } from '../../goals';
 import type { Game } from '../../game';
 import { hasUsed, shrineFor } from '../../levels';
 import type { IconName } from './map-icons';
@@ -27,6 +28,8 @@ export interface MapPlace {
   boss?: true;
   /** You are told to go there now. So it shows at the edge of the small map while it is further away. */
   wanted?: boolean;
+  /** Also where nobody has been yet. */
+  unseen?: true;
   /** Paler, for what is finished or used up. */
   faded?: boolean;
 }
@@ -55,6 +58,8 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   ({ gear, land: { map: { mantis } } }) => (gear && mantis ? [{ x: mantis.x, z: mantis.z, icon: 'seamantis', name: 'The Seamantis', line: 'Someone sleeps in all that silk.', boss: true }] : []),
   ({ gear, land: { map: { ram } } }) => (gear && ram ? [{ x: ram.x, z: ram.z, icon: 'bellwether', name: 'The Tollstorm', line: 'It sleeps very deeply.', boss: true }] : []),
   ({ land: { map: { boss } } }) => (boss ? [{ x: boss.x, z: boss.z, icon: 'wartlock', name: 'The Wartlock', line: 'Something snores in that shell.', boss: true }] : []),
+  // For the farming goal: where to fill the pail.
+  game => { const { pond } = farmMarks(game); return pond ? [{ ...pond, icon: 'waterfall', name: 'Water', line: 'Fill your pail here.', wanted: true, unseen: true }] : []; },
   game => (WHOLE ? reviewed(game) : []),
   // The gardens in the forest stay a surprise until the way there opens.
   ({ land: { things } }) => {
@@ -70,7 +75,12 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   // Bright while you can still use them, and pale after that.
   game => { const next = shrineFor(game); return [...game.land.things.values()].filter(t => t.kind === 'shrine').map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: 'shrine', name: 'Shrine', line: used ? 'You have used it.' : 'Level up here once.', wanted: shrine === next, faded: used }; }); },
   // The areas of the wide land.
-  ({ gear, land: { map: { places } } }) => (gear && places ? places.regions.map(({ kind, x, z, name, line }) => ({ x, z, icon: REGION_ICONS[kind] ?? 'camp', name, line })) : []),
+  game => {
+    const { gear, land: { map: { places } } } = game;
+    if (!gear || !places) return [];
+    const { homes } = farmMarks(game);
+    return places.regions.map(region => { const { kind, x, z, name, line } = region; return { x, z, icon: REGION_ICONS[kind] ?? 'camp', name, line, ...(homes.includes(region) && { wanted: true, unseen: true as const }) }; });
+  },
   ({ land: { map: { wild } } }) => (wild?.hollowAt ? [{ x: wild.hollowAt.x, z: wild.hollowAt.z, icon: 'mushroom', name: 'Mushroom Hollow' }] : []),
   ({ gear, land: { map } }) => (FOLK.on && gear && map.wild?.falls ? [{ ...folkPlaces(map).homes.moth, icon: 'moth', name: 'Moth', line: 'You can talk to her.' }, { ...folkPlaces(map).homes.heron, icon: 'heron', name: 'Heron', line: 'You can talk to him.' }] : []),
   ({ land: { things } }) => { const ruin = ruinOf(things.values()); return ruin ? [{ x: ruin.x, z: ruin.z, icon: 'ruin', name: 'Old ruin' }] : []; },

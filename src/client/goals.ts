@@ -2,7 +2,8 @@
 // The list at the top right shows them (ui/features/goals.ts), and the places sparkle (view/features/goals.ts).
 import { caveOf, signOf } from '../rules/cave';
 import { towardsRiver } from '../rules/features/canoe';
-import { isThirsty } from '../rules/features/farming';
+import { DROPS } from '../rules/features/drops';
+import { byWater, isThirsty } from '../rules/features/farming';
 import type { FarmStep } from '../rules/features/farm-steps';
 import type { GoalsNews } from '../rules/features/goals';
 import { BASICS } from '../rules/recipe-book';
@@ -141,7 +142,7 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
   return solved < puzzles.length ? [...old, { text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', about: 'now.puzzles', places: () => [] }] : old;
 }
 /** What you do for each step of farming and cooking (rules/features/farm-steps.ts), in short, for when it is done. */
-const FARMED: Readonly<Record<FarmStep, string>> = { pick: 'Pick a plant that grows wild', plant: 'Plant your new seed', water: 'Water your plant', book: 'Read the recipe book', cook: 'Cook your first dish', grow: 'Upgrade your cooking fire', kitchen: `Build a ${STATION[2]!.name}`, oven: `Build a ${STATION[3]!.name}` };
+const FARMED: Readonly<Record<FarmStep, string>> = { pick: 'Pick a plant that grows wild', plant: 'Plant your new seed', water: 'Water your plant', harvest: 'Harvest your plant', book: 'Read the recipe book', cook: 'Cook your first dish', grow: 'Upgrade your cooking fire', kitchen: `Build a ${STATION[2]!.name}`, oven: `Build a ${STATION[3]!.name}` };
 /** Which step of the station each of these is about, and the line of Wim's that all of them share. */
 const GROWS: Partial<Record<FarmStep, number>> = { grow: 2, kitchen: 3, oven: 4 };
 /** The step that each game was at, the one that was done just before, and when. */
@@ -150,12 +151,38 @@ const FARMS = new WeakMap<Game, { step: FarmStep | 'done'; last: FarmStep | null
 function farmGoal(game: Game, { farm }: GoalsNews): Goal[] {
   if (!farm) return [];
   const now = performance.now(), before = FARMS.get(game);
-  if (before?.step !== farm) FARMS.set(game, { step: farm, last: before && before.step !== 'done' ? before.step : null, at: now });
+  if (before?.step !== farm) FARMS.set(game, { step: farm, last: before && before.step !== 'done' && farm !== 'harvest' ? before.step : null, at: now });
   const { last, at } = FARMS.get(game)!;
   const did: Goal[] = last && now - at < TICKED ? [{ text: FARMED[last], done: true, id: `farm.${last}`, places: () => [] }] : [];
   // The metal for the last kitchen lies on the mountain, so that goal waits until you have found some.
   if (farm === 'done' || (farm === 'oven' && !game.bag.dawnsilver)) return did;
   return [...did, { ...farmNow(game, farm), done: false, id: `farm.${farm}`, about: farm === 'kitchen' || farm === 'oven' ? 'now.grow' : `now.${farm}`, aside: true, ...(farm === 'pick' && { leads: 'new.farm' }) }];
+}
+/** The area where the enemies live that drop this, on land that has one. */
+const homeOf = ({ land: { map } }: Game, item: ItemId) => map.places?.regions.find(r => DROPS[r.kind] === item);
+/** Where each game last looked for water, and what it found. Moving this far, in tiles, makes it look again, and it looks this far. */
+const PONDS = new WeakMap<Game, { from: { x: number; z: number }; at: { x: number; z: number } | null }>(), LOOKS_AGAIN = 4, LOOKS_FAR = 90;
+/** Down the screen, along the ground. */
+const DOWN = { x: 0.6691, z: 0.7431 };
+/** The nearest place where you can stand and fill a pail, with no tree in front that would hide you. */
+function pondNear(game: Game): { x: number; z: number } | null {
+  const { x, z } = game.position, known = PONDS.get(game);
+  if (known && Math.hypot(known.from.x - x, known.from.z - z) < LOOKS_AGAIN) return known.at;
+  let at: { x: number; z: number } | null = null;
+  for (let far = 0; far < LOOKS_FAR && !at; far++) for (let i = 0, all = Math.max(1, Math.ceil(far * 3)); i < all && !at; i++) {
+    const p = { x: x + Math.sin(i / all * Math.PI * 2) * far, z: z + Math.cos(i / all * Math.PI * 2) * far };
+    if (byWater(game.land, p) && [0, 1.2, 2.4, 3.6].every(down => game.land.isFree(p.x + DOWN.x * down, p.z + DOWN.z * down, 0.3))) at = p;
+  }
+  PONDS.set(game, { from: { x, z }, at });
+  return at;
+}
+/** What the map marks for the farming goal, beside the way through the game: water for the pail, or the home of the enemies that drop what the station still needs. */
+export function farmMarks(game: Game): { pond: { x: number; z: number } | null; homes: readonly { x: number; z: number }[] } {
+  const farm = TOLD.get(game)?.farm;
+  if (farm === 'water') return { pond: pailOf(game.bag) && !game.people.get(game.you)?.water ? pondNear(game) : null, homes: [] };
+  if (farm !== 'grow' && farm !== 'kitchen' && farm !== 'oven') return { pond: null, homes: [] };
+  const { needs, dishes } = STATION[GROWS[farm]! - 1]!;
+  return { pond: null, homes: cookbook.book.made.length < dishes ? [] : listItems(needs).flatMap(([item, of]) => ((game.bag[item] ?? 0) < of ? homeOf(game, item) ?? [] : [])) };
 }
 /** The words say the very next thing to do, so they change with what you have. */
 function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'places'> {
@@ -173,8 +200,9 @@ function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'pla
     case 'water': {
       if (!pailOf(bag)) return make('pail', 'pail', 'to water your plant');
       const dry = (t: Thing) => t.kind === 'planter' && isThirsty([t], Date.now());
-      return game.people.get(game.you)?.water ? { text: 'Water a plant in a planter', places: near(dry, 1.2) } : { text: 'Fill your pail at a pond', places: nowhere };
+      return game.people.get(game.you)?.water ? { text: 'Water a plant in a planter', places: near(dry, 1.2) } : { text: 'Fill your pail at a pond', places: () => { const pond = pondNear(game); return pond ? [{ ...pond, wide: 1.6, ...STARS }] : []; } };
     }
+    case 'harvest': return { text: 'Your plant is ripe: harvest it', places: near(t => t.kind === 'planter' && isRipe(t) && cropOf(t) !== 'gem', 1.2) };
     case 'book': return { text: 'Read the recipe book beside the ruins', places: near(t => t.kind === 'recipe_book', 1.2) };
     case 'cook': {
       if (!things.some(t => t.kind === 'cooking_fire')) return make('cooking_fire', 'cooking fire', 'to cook on');
@@ -187,7 +215,10 @@ function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'pla
     case 'grow': case 'kitchen': case 'oven': {
       const { name, dishes, needs } = STATION[GROWS[step]! - 1]!, station = step === 'grow' ? 'cooking fire' : 'cooking station', made = cookbook.book.made.length, short = listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of);
       if (made < dishes) return { text: `Cook ${dishes} different dishes, to upgrade your ${station}`, count: `${made}/${dishes}`, places: fire };
-      return short.length ? { text: `Gather for the ${name}: ${listed(short.map(([item, of]) => `${of} ${itemInfo(item).name}`))}`, places: nowhere } : { text: `Upgrade your ${station} to the ${name}`, places: fire };
+      // What only one kind of enemy drops comes last, with where they live.
+      const homes = short.flatMap(([item, of]) => { const home = homeOf(game, item); return home ? [{ item, of, home }] : []; }), rest = short.filter(([item]) => !homes.some(h => h.item === item));
+      const from = homes.map(({ item, of, home }) => `${of} ${itemInfo(item).name} from ${home.name}`);
+      return short.length ? { text: `Gather for the ${name}: ${listed([...rest.map(([item, of]) => `${of} ${itemInfo(item).name}`), ...from])}`, places: () => homes.map(({ home: { x, z } }) => ({ x, z, wide: 8, deep: 5, tall: 1.1, count: 12 })) } : { text: `Upgrade your ${station} to the ${name}`, places: fire };
     }
   }
 }
