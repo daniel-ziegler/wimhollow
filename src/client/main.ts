@@ -3,7 +3,7 @@ import './no-lab';
 import { isHalted } from './pace';
 import './ui/unchanged';
 import './ui/sideways';
-import { APART, FRONT, KEEPS, OURS, query, SOLO, STAGE, TRY, WORLD } from './address';
+import { APART, AS_ALPHA, FRONT, KEEPS, OURS, query, SOLO, STAGE, START, TRY, WORLD } from './address';
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
@@ -164,6 +164,8 @@ const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, 
 const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, level => view.fit(level), text => hud.notice(text));
 menu.ways.quality = quality;
 menu.ways.pauses = alone || solo;
+// The front screen opens at the plain address, and a world of one's own is saved as its page closes.
+if (AS_ALPHA) menu.ways.leaves = () => location.assign(START);
 menu.begin(on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
   // Alone there is no door to walk back in through.

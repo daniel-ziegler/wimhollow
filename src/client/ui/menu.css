@@ -17,7 +17,8 @@
 #menu .row input + button { width: 3.6rem; padding: 0; }
 #menu p { margin: .6rem 0 0; font-size: .9rem; text-align: center; color: #1d1830b8; }
 #menu dl, #menu .back { display: none; }
-#menu .lists :is(.row, p) { display: none; }
+#menu .leave { display: block; margin: .8rem auto 0; background: var(--button); }
+#menu .lists :is(.row, p, .leave) { display: none; }
 #menu .lists dl { display: grid; grid-template-columns: auto 1fr; gap: .4rem .9rem; align-items: center; margin: 0 0 .9rem; font: 500 1rem/1.25 Fredoka, sans-serif; }
 #menu .lists .back { display: block; margin: 0 auto; }
 #menu dt { display: flex; align-items: center; gap: .2rem; }
