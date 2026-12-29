@@ -24,6 +24,7 @@ import { FLAG, hedgeOf, OUTSIDE, stageAt, type Spot } from './grove';
 import { hasGoals } from './has-goals';
 import { GUIDE_NOTE as NOTE, guideStep, INTRO_STEPS, hasOwnReached, hasReached, isLessonDone, isOnOwn, LEARNS, ownStep, ownStepNote, stepsOf, TUFTS, type GuideStep } from './guide-steps';
 import { hasLookedAt, hasPut } from './bag';
+import { levelOf } from './levels';
 import { bringIn, hasOpened, takeAlong } from './own-puzzles';
 import { teachGroup } from './teaching';
 import { hasSewn } from './patchwork';
@@ -166,7 +167,7 @@ function keepUp(adventure: Adventure, player: Player) {
   const reached = (step: GuideStep) => hasOwnReached(adventure, player, step), isPast = (step: GuideStep) => reached(step) && ownStep(adventure, player) !== step, knows = (recipe: RecipeId) => adventure.hasLearned(player, recipe);
   INTRO_STEPS.forEach((step, i) => { const before = INTRO_STEPS[i - 1]; if (LEARNS[step] && (reached(step) || (before && HAS_DONE[before]?.(adventure, player)))) for (const recipe of LEARNS[step]) adventure.learnFor(player, recipe); });
   if (reached('imps')) layStop(adventure);
-  if (reached('sew')) for (const recipe of FROM_MANTIS.recipes) adventure.learnFor(player, recipe);
+  if (reached('sew') && levelOf(adventure, player) > 1) for (const recipe of FROM_MANTIS.recipes) adventure.learnFor(player, recipe);
   // One for the wand and one for the sword, so that nobody needs a fight without a weapon.
   const isArmed = isPast('sword');
   if ((reached('wand') || knows('builders_wand') || knows('thorn_sword')) && !isArmed) handOver(adventure, player, 'tufts', { thistle_tuft: 2 });
