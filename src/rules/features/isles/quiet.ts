@@ -20,7 +20,7 @@ export const quiet: Camp = {
     s.palisade([-8.6, -16.4], [-1.6, -15]); s.palisade([1.6, -15], [8.6, -16.4]); s.put('gatearch', 0, -15, FRONT);
     // Everything looks as if they had left a moment ago.
     s.put('cookpot', -4.6, -6.4, FRONT); s.put('logseat', -6.8, -6.8, FRONT + 1); s.put('logseat', -4.6, -4, FRONT); s.put('laundry', 5.4, 0.4, FRONT); s.put('crates', 7.4, -9.6, FRONT); s.put('bunting', -4.8, 0.8, FRONT); s.put('bedroll', -15, -5.4, FRONT + 0.2); s.put('loot', 15.4, -5, FRONT); s.put('fire', 5, -6.4); s.put('logseat', 7, -6, FRONT + 0.9);
-    s.put('chieftent', 0, 16.8, FRONT); s.put('banner', -2.8, 14); s.put('banner', 2.8, 14); s.put('laundry', -8.4, 6.8, FRONT); s.put('crates', 8.4, 7.6, FRONT);
+    s.put('chieftent', 0, 16.8, FRONT); s.put('banner', -2.8, 14); s.put('banner', 2.8, 14); s.put('laundry', -7.6, 6.8, FRONT); s.put('warrug', 0, 13, FRONT); s.put('drum', -4.8, 14.8, FRONT + 0.2); s.put('rack', 5, 15, FRONT - 0.2); s.put('crates', 8.4, 7.6, FRONT);
     let sprung = 0, shutAt: ReturnType<Stage['gate']> | null = null, next = 0, last = false, boss: ReturnType<Stage['squad']> | null = null;
     const all = HUTS.map(({ at, look, who }) => {
       const thing = s.put(look, ...at, FRONT), one = { full: true, squad: null as ReturnType<Stage['squad']> | null, empty(stuns: boolean) { if (!one.full) return; one.full = false; const squad = one.squad = s.squad(who, { near: 40 }); if (stuns) s.later(700, () => { for (const imp of squad.foes) s.hurt(imp, 0.7, 2200); }); } };
