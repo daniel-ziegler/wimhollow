@@ -180,7 +180,7 @@ export class FleecerFigure extends Beast {
     this.wool = [this.add(s.woolly, this.chest), this.add(s.rear, this.loin), this.add(s.cap, this.neck), this.add(s.ribbon, this.chest)];
   }
 
-  /** Where its tier and traits show. */
+  /** Where its step on the ladder shows. */
   get spots(): Spots[] {
     const { flash, neck } = this;
     return [{ flash, head: { on: neck, at: [0, 0.17, -0.02], wide: 0.15 }, brow: { on: neck, at: [0.1, 0.06, 0.18], turn: 0.4 }, neck: { on: this.chest, at: [0, 0.05, 0.5], wide: 0.17, tip: 1 }, back: { on: this.spine, at: [0, 0.14, -0.05], wide: 0.13 },

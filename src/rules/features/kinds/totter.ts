@@ -22,9 +22,9 @@ const BY_HEIGHT = {
 /** What its new version changes, see remade.ts. wind, bounce: how long it draws back for the first slam and the second. turns: for how long at the start of each slam it still turns to where people are, never ahead of them, and not at all after that. size: how long and wide a slam is, next to today's. damage: how much it does, next to today's. late: how often the second slam comes late, from 0 to 1, and `waits` is how long the tower holds back then. It shows that by throwing up the cap on top. */
 export const STACK = { wind: 440, bounce: 333, size: 1.1, turns: 100, damage: 0.67, late: 0.5, waits: 950, tired: 1500,
   /** The second slam by tier: how much quicker it comes up again and lands, how much longer and wider it is than the first, and how often it still comes late, next to `late`. */
-  second: { quicker: { grunt: 1, veteran: 1.25, elite: 1.6, champion: 2 }, larger: { grunt: 1, veteran: 1.05, elite: 1.1, champion: 1.15 }, late: { grunt: 1, veteran: 0.5, elite: 0, champion: 0 } } satisfies Record<string, Record<TierId, number>>,
+  second: { quicker: { grunt: 1, scrapper: 1.1, veteran: 1.25, elite: 1.6, master: 1.8, champion: 2 }, larger: { grunt: 1, scrapper: 1.02, veteran: 1.05, elite: 1.1, master: 1.12, champion: 1.15 }, late: { grunt: 1, scrapper: 0.75, veteran: 0.5, elite: 0, master: 0, champion: 0 } } satisfies Record<string, Record<TierId, number>>,
   /** How often it slams in a row, by tier. A third slam is as large as the second and quicker still, and the tower lies down only for `rests` before it, in milliseconds, so that the three speed up. */
-  slams: { grunt: 2, veteran: 2, elite: 3, champion: 3 } satisfies Record<TierId, number>, third: { quicker: { elite: 2, champion: 2.6 } as { [T in TierId]?: number }, rests: 230 },
+  slams: { grunt: 2, scrapper: 2, veteran: 2, elite: 3, master: 3, champion: 3 } satisfies Record<TierId, number>, third: { quicker: { elite: 2, master: 2.3, champion: 2.6 } as { [T in TierId]?: number }, rests: 230 },
 };
 const heightOf = (form: number) => mushroomsIn(form).length as 0 | 1 | 2 | 3;
 export const TOTTER_EACH = 15;

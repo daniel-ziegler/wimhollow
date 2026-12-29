@@ -131,7 +131,7 @@ export function soak(adventure: Adventure, player: Player, elements: readonly El
   if (strikes.length) tell(adventure, { t: 'burst', by: player.id, at: strikes.map(({ path, many }) => ({ path: path.map(markOf), many })) });
   for (const { path, damage, burst } of strikes) path.forEach((who, i) => {
     if (isGone(adventure, who)) return;
-    if (!('kind' in who)) who.mind?.shake(burst.staggers); else if (burst.stuns) stun(adventure, who, burst.stuns * powerOf(who.rank).dazed, burst.rests);
+    if (!('kind' in who)) who.mind?.shake(burst.staggers); else if (burst.stuns) stun(adventure, who, burst.stuns * powerOf(who.kind, who.rank).dazed, burst.rests);
     hurt(adventure, player, who, damage * (i ? burst.jumped : 1));
   });
   if (flared.length) tell(adventure, { t: 'flare', by: player.id, at: flared });

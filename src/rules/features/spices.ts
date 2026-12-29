@@ -15,7 +15,7 @@ import { hasSpice, setRest } from './fed';
 import { BACK_AFTER_MS, gathering } from './gathering';
 import { ate } from './healing';
 import { SMALL, type Imp } from './imps';
-import { tierOf } from './kinds/ranks';
+import { isFrom } from './kinds/ranks';
 import { refill } from './spirit';
 import { storage } from './storage';
 
@@ -27,7 +27,7 @@ const tell = (adventure: Adventure, news: SpiceNews) => { adventure.news('spices
 interface Mine { hits: number; beaten: number; met: WeakSet<Imp | Foe>; dashes: number; still: { x: number; z: number; since: number } }
 const all = new WeakMap<Player, Mine>();
 const mineOf = (player: Player, now: number): Mine => all.get(player) ?? all.set(player, { hits: 0, beaten: 0, met: new WeakSet(), dashes: player.dashes, still: { x: player.x, z: player.z, since: now } }).get(player)!;
-const isSmall = (who: Imp | Foe): who is Imp => 'kind' in who && SMALL.has(who.kind) && tierOf(who.rank) !== 'elite';
+const isSmall = (who: Imp | Foe): who is Imp => 'kind' in who && SMALL.has(who.kind) && !isFrom('elite', who.rank);
 
 STRUCK.push((adventure, { player, who, damage }) => {
   const mine = mineOf(player, adventure.now), first = !mine.met.has(who);

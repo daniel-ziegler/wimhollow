@@ -134,7 +134,7 @@ export class TotterFigure {
   get bare() { return this.all.flatMap(m => Object.values(m.faces)); }
   dispose() { this.flash.dispose(); }
   /** The mushroom in the middle of the tower. */
-  /** Where its tier and traits show. */
+  /** Where its step on the ladder shows. */
   get spots(): Spots[] {
     const { flash } = this;
     return this.all.map(m => ({ flash, size: m.r / 0.36, head: { on: m.group, at: [0, m.r * 1.55, -m.r * 0.16], wide: m.r * 0.94, tip: -0.3 }, brow: { on: m.group, at: [m.r * 0.4, m.r * 0.98, m.r * 0.74], turn: 0.45 }, neck: { on: m.group, at: [0, m.r * 0.4, 0], wide: m.r * 0.72 },
