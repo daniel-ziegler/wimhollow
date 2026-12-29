@@ -73,6 +73,8 @@ export class Notes {
   /** The button that opened the box, because the family code was missing, and the draft that was in it before. */
   private pressed = ''; private before = '';
   private sending = false;
+  /** The keys or the mouse went back to the game while the note was open, so they may be somewhere else by now. */
+  private played = false;
   /** N opened the note and is still down. */
   private held = false;
   private readonly talk: HTMLButtonElement;
@@ -127,7 +129,7 @@ export class Notes {
     window.addEventListener('keyup', e => { if (e.code === KEY) this.held = false; }, true);
     window.addEventListener('blur', () => { this.held = false; });
     // The world keeps the focus where it is when it is clicked, so the next keys would still go into the note.
-    window.addEventListener('pointerdown', e => { if (e.target instanceof Node && !box.contains(e.target) && box.contains(document.activeElement)) (document.activeElement as HTMLElement).blur(); }, true);
+    window.addEventListener('pointerdown', e => { if (e.target instanceof Node && !box.contains(e.target) && box.contains(document.activeElement)) { this.played = true; (document.activeElement as HTMLElement).blur(); } }, true);
     window.addEventListener('error', e => this.failed(`${e.message} (${e.filename.split('/').pop()}:${e.lineno}:${e.colno})`));
     window.addEventListener('unhandledrejection', e => this.failed(String(e.reason)));
   }
@@ -207,7 +209,7 @@ export class Notes {
     if (!this.box.hidden) { this.text.focus(); return; }
     this.test = test; this.follows = follows;
     // As it is right now, before the box covers anything or somebody walks on.
-    this.about = this.now(); this.wasAt = this.link(); this.jpeg = ''; this.pictures = []; this.box.classList.remove('aside'); this.picture.removeAttribute('src'); this.wants = true;
+    this.about = this.now(); this.wasAt = this.link(); this.jpeg = ''; this.pictures = []; this.played = false; this.box.classList.remove('aside'); this.picture.removeAttribute('src'); this.wants = true;
     this.text.value = kept.read(); this.code.hidden = true;
     this.say(follows ? `Still not right: “${follows.text.slice(0, 60)}”. What’s missing?` : test ? `About “${test.title}”. Enter sends it.` : canDictate ? 'Enter sends it. The world goes on meanwhile.' : 'Enter sends it. Your own dictation works here too.');
     this.copy.hidden = !copiesInstead(); if (copiesInstead()) this.say(NO_NOTES);
@@ -232,7 +234,7 @@ export class Notes {
   }
   /** Whoever talked while playing is somewhere else by now, so the end goes along too: the same picture has both, one above the other. */
   private async alsoNow() {
-    if (!this.box.matches('.aside') || !this.pictures.length || this.about.pasted) return;
+    if (!this.played || !this.pictures.length || this.about.pasted) return;
     const { x, z } = this.around()!.game.position, setup = setupNow();
     this.about.whenSent = { at: [round(x), round(z)], ...(JSON.stringify(setup) !== JSON.stringify(this.about.setup) && { setup }), shows: this.shows() };
     // On a phone nothing is drawn behind an open window, so the first picture has to do then.
@@ -292,7 +294,7 @@ export class Notes {
   }
 
   /** Small, at the edge, and with the keys and the mouse left to the game. */
-  private toEdge() { this.box.classList.add('aside'); this.text.blur(); if (!copiesInstead()) this.say('B dictates, N or a click types, Enter sends.'); }
+  private toEdge() { this.played = true; this.box.classList.add('aside'); this.text.blur(); if (!copiesInstead()) this.say('B dictates, N or a click types, Enter sends.'); }
   /** Starts to listen, or stops. What it hears goes behind what is there. */
   private turn() {
     const { state } = this.dictation;
