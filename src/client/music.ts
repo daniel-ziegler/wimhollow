@@ -1,4 +1,5 @@
 // The music behind the game: every region has quiet songs of its own, which blend into each other as you walk from one to the next. Everyone turns it off and on for themselves, with the note below the map or in the menu.
+import { DEEP_RIVER } from '../rules/divided-map';
 import type { Land } from '../rules/land';
 import { kept } from './ui/pane';
 import { musicVolume } from './volume';
@@ -143,8 +144,18 @@ export function regionAt(land: Land, x: number, z: number, now: Region | null): 
   if (!wild) return 'meadow';
   const { coast } = wild, deep = wild.hollow?.(x, z) ?? 0, there = now === 'shore';
   // The sand and the water everywhere, and a strip along the cliffs of the Meadow. The Hollow keeps its own songs up to its edge.
-  if (coast && coast.misty(x, z) < 0.5 && (coast.land(x, z) < 0 || coast.sand(x, z) > (there ? -7 : -2) || (deep < 0.15 && coast.land(x, z) < (there ? 14 : 8)))) return 'shore';
-  return deep > (now === 'hollow' ? 0.15 : 0.6) ? 'hollow' : 'meadow';
+  const edge = coast ? coast.land(x, z) : 99, cliffs = edge < 0 || (deep < 0.15 && edge < (there ? 14 : 8));
+  // The deep river around the start is a piece of sea, but whoever crosses it goes from one part of the Meadow to the other.
+  if (coast && coast.misty(x, z) < 0.5 && (coast.sand(x, z) > (there ? -7 : -2) || (cliffs && !(wild.start && byDeepRiver(x, z))))) return 'shore';
+  if (deep > (now === 'hollow' ? 0.15 : 0.6)) return 'hollow';
+  // A clearing with the Hollow on nearly every side belongs to it.
+  return wild.hollow && AROUND.filter(([a, b]) => wild.hollow!(x + a, z + b) > 0.6).length >= 6 ? 'hollow' : 'meadow';
 }
+const AROUND = [[24, 0], [17, 17], [0, 24], [-17, 17], [-24, 0], [-17, -17], [0, -24], [17, -17]] as const;
+/** Whether the middle of the deep river is closer than its water and the strips along both sides are wide. */
+const byDeepRiver = (x: number, z: number) => DEEP_RIVER.some(([a, b], i) => {
+  const [c, d] = DEEP_RIVER[i + 1] ?? [a, b], long = (c - a) ** 2 + (d - b) ** 2 || 1, t = Math.min(1, Math.max(0, ((x - a) * (c - a) + (z - b) * (d - b)) / long));
+  return Math.hypot(a + t * (c - a) - x, b + t * (d - b) - z) < 26;
+});
 function soundIsOff() { try { return localStorage.getItem('sound') === 'off'; } catch { return false; } }
 export const music = new Music();
