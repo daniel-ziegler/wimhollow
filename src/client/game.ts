@@ -41,7 +41,7 @@ export interface Blade { yaw: number; elev: number; wrist: number; roll: number;
   /** For an axe or a pickaxe: how far up its handle the other hand holds it, in tiles from the first one, and how firmly, from 0 to 1. */
   second?: { at: number; firm: number };
   /** For a bow. straight: how far it points the way the person faces, wherever the arm goes, from 0 to 1. pull: how far the string is back, up to 1, and below 0 it swings through. fingers: how firmly the other hand holds the string, from 0 to 1. */
-  straight?: number; pull?: number; fingers?: number; /** Its elbow: how far it runs ahead of the hand on the way back, in tiles, how high it is, from 0 to 1, and how far it goes around behind the back. */ elbow?: readonly [ahead: number, high: number, behind?: number]; /** Where that hand is when it isn't on the string: tiles behind, above and beside the grip. */ hand?: readonly [number, number, number] }
+  straight?: number; pull?: number; /** How far the top of a bow is tipped forward by a shot, in radians. Otherwise it stands upright. */ kicks?: number; fingers?: number; /** Its elbow: how far it runs ahead of the hand on the way back, in tiles, how high it is, from 0 to 1, and how far it goes around behind the back. */ elbow?: readonly [ahead: number, high: number, behind?: number]; /** Where that hand is when it isn't on the string: tiles behind, above and beside the grip. */ hand?: readonly [number, number, number] }
 
 /** How far behind the newest news others are shown, in steps. Hides uneven arrival. */
 const BEHIND = 2.5;
