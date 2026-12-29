@@ -73,6 +73,8 @@ import { HEAD } from '../../view/moves/head';
 import { WHIP } from '../../view/moves/whip';
 import { retime, RHYTHM } from '../../view/features/swing-knobs';
 import { GAITS } from '../../view/moves/gait';
+import { boardWords, soundBoard } from './sound-board';
+import { weaving } from './woven';
 import { PARTS_SEEN } from '../../view/people';
 import { linesOf, plainOf as wordsOf } from '../effect';
 import { traitEffects } from '../item-effects';
@@ -186,6 +188,7 @@ export function feelPage(app: App) {
     else if (dark) app.say(`No room for the ${ITEMS[dark].name} with this.`);
     mark(); lay();
   };
+  if (query.get('woven') === 'off') weaving.on = false;
   const crowdFor = (f: Fresh | null) => crowdOf(f?.fight ?? 'still')!, friendsFor = (f: Fresh | null) => (f?.ally ? 2 : 0);
   let crowd: Crowd = crowdOf(query.get('fight')) ?? crowdFor(about);
   let friends = query.has('ally') ? query.get('ally') === 'none' ? 0 : Math.min(MOST_FRIENDS, Math.max(0, Math.floor(Number(query.get('ally'))) || 2)) : friendsFor(about);
@@ -331,6 +334,9 @@ export function feelPage(app: App) {
 
   picks('weapon', 'Weapon', choicesNow('weapon'));
   const how = document.createElement('p'); marks.push(() => { const text = bare.has('weapon') ? null : HOW[feel.weapon]; how.textContent = text ? plain(text) : ''; how.hidden = !text; }); gear.append(how);
+  const board = soundBoard({ hear: (parts, after, first) => weaving.hear(parts, after, first), weaponName: w => (w === 'fists' ? 'Bare hands' : ITEMS[w].name), foeName: f => (f in GIANT_NAMES ? GIANT_NAMES[f as keyof typeof GIANT_NAMES] : upper(plainOf(f as ImpKind).one)), changed: () => remember() });
+  const heard = inside(row('The fight sounds', ...[true, false].map(on => pressed(button(on ? 'Put together from parts' : 'As before', () => { weaving.on = on; mark(); remember(); }), () => weaving.on === on))).part, board.element);
+  marks.push(() => board.wears(bare.has('weapon') ? 'fists' : feel.weapon, bare.has('weapon') ? null : elementOf(feel), crowd.foes[0]?.kind ?? null));
   picks('pendant', 'Pendant, your spirit energy', choicesNow('pendant')); picks('boots', 'Boots', ['leather_boots', 'clover_boots']);
   // As many elements as there is room for.
   const toggles = (['weapon', 'boots'] as const).map(to => row(`Elements on your ${to}`, ...ELEMENT_IDS.map(e => {
@@ -339,7 +345,7 @@ export function feelPage(app: App) {
   })).part);
   if (!SPIRIT.on) gear.append(...toggles);
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${PIVOT.on ? '' : '&pivot=today'}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${rhythm.map(k => (isMoved(k) ? `&${k.key}=${k.get()}` : '')).join('')}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${PIVOT.on ? '' : '&pivot=today'}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${rhythm.map(k => (isMoved(k) ? `&${k.key}=${k.get()}` : '')).join('')}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}${weaving.on ? '' : '&woven=off'}`; };
   let later = 0, told: (() => void) | null = null;
   describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.much, reacts: reactText() || 'as in the game', elements: stackText() || 'as in the game', counts: SHOWN.on ? 'symbols' : 'none', tiers: rankMoves() || 'as in the game', newEnemies: remadeText(), shows: waysText(), mix: mixText() || 'as in the game' }));
   const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
@@ -388,7 +394,7 @@ export function feelPage(app: App) {
   const sends = handOver({
     linkOf, changed: () => remember(),
     moved: () => [...[slow, ...rhythm, whip, lag, hangs, leap, head, ...hitKnobs(), ...windKnobs()].filter(isMoved), ...movedKnobs(), ...reactMoved(), ...stackMoved(), ...rankKnobsMoved(), ...spreadMoved(), ...threadMoved(), ...remadeMoved(), ...mixMoved()],
-    words: () => [...inWords('', [slow, ...rhythm, whip, lag, hangs, leap, head]), ...movedWords(), ...reactWords(), ...stackWords(), ...rankMoved(), ...spreadWords(), ...threadWords(), ...remadeWords(), ...inWords('', hitKnobs()), ...inWords('', windKnobs()), ...mixWords()],
+    words: () => [...(weaving.on ? [] : ['Fight sounds: as before']), ...boardWords(), ...inWords('', [slow, ...rhythm, whip, lag, hangs, leap, head]), ...movedWords(), ...reactWords(), ...stackWords(), ...rankMoved(), ...spreadWords(), ...threadWords(), ...remadeWords(), ...inWords('', hitKnobs()), ...inWords('', windKnobs()), ...mixWords()],
   });
   patched.append(more('Ready-made patchworks', boards('Chains and more', sewnNow().filter(id => !elsewhere.includes(id))), boards('Areas of different shapes', AREA_BOARDS), boards('Tags: 2, 4 and 8 of one', TAG_BOARDS), boards('Few and many patches', PANEL_BOARDS)));
   patched.prepend(open, bonuses);
@@ -409,6 +415,7 @@ export function feelPage(app: App) {
   const [several, changed] = ELEMENT_BOARDS.slice(1).map((ids, i) => boards(['Wind and others', 'Patches that change them'][i]!, ids));
   // Elements put stacks on enemies only with the newer kind of gear.
   if (SPIRIT.on) section({ id: 'elements', name: 'Elements', side: 'right', element: inside(singles, countRow, stages, more('Several at once', ...toggles, several!, changed!), stacked.element) });
+  section({ id: 'sounds', name: 'Sounds', side: 'right', element: heard });
   section({ id: 'mix', name: 'Mix anything', side: 'right', element: mixes.element });
   fights.append(more('Endless waves', waves.element));
   section({ id: 'fight', name: 'Enemies', side: 'right', element: fights });
