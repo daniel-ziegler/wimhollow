@@ -68,10 +68,6 @@ void main() {
   h = min(h - .3*up - .25*old, min(1. - abs(vCard.x), min(vCard.y + .8, 2.1 - vCard.y))/.15 - .1); heat(h, uSolid, vUnder);
 }`;
 
-/** A star of light that hangs where the slash was, opens and closes again. */
-export const STAR_LIGHT = /* glsl */`in vec2 vCard; in float vUnder; flat in vec3 vHow;
-void main() { float old = vHow.y, big = .95*sin(3.1416*pow(old, .55)); if (big < .02) discard; vec2 p = abs(vec2(vCard.x, (vCard.y - .65)/1.45))/big; float d = 1. - sqrt(p.x*1.25) - sqrt(p.y); if (d <= 0.) discard; paint(.2 + 1.6*d); }`;
-
 /** Two young leaves with a bud of light, which shoot up where the slash was and fold again. */
 export const SPROUT = /* glsl */`in vec2 vCard; in float vUnder; flat in vec3 vHow;
 void main() {
@@ -128,8 +124,8 @@ export class FlyingSlashes {
     for (const d of this.drops) if (d.e === 'fire') box.add(d.x, d.y, d.z, d.size * 3);
   };
   /** paint: the material of an element, a new one each time. */
-  constructor(private readonly fire: OneFlame, private readonly paint: (e: Element) => THREE.ShaderMaterial, private readonly burnt: THREE.ShaderMaterial, drops: Record<'fire' | 'radiance' | 'life', THREE.ShaderMaterial>, private readonly tune: (m: THREE.ShaderMaterial, e: Element, now: number, left: number) => void) {
-    this.rains = (['fire', 'radiance', 'life'] as const).map(e => { const mesh = new THREE.Mesh(cards(), drops[e]); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 8; (e === 'fire' ? fire.scene : this.group).add(mesh); return [e, mesh] as const; });
+  constructor(private readonly fire: OneFlame, private readonly paint: (e: Element) => THREE.ShaderMaterial, private readonly burnt: THREE.ShaderMaterial, drops: Record<'fire' | 'life', THREE.ShaderMaterial>, private readonly tune: (m: THREE.ShaderMaterial, e: Element, now: number, left: number) => void) {
+    this.rains = (['fire', 'life'] as const).map(e => { const mesh = new THREE.Mesh(cards(), drops[e]); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 8; (e === 'fire' ? fire.scene : this.group).add(mesh); return [e, mesh] as const; });
   }
   /** How much of its air is seen under an element, which draws the rest. */
   airOf(e: Element) { return AIR[e] ?? 1; }
@@ -222,9 +218,8 @@ export class FlyingSlashes {
     const on = 3 + 9 * Math.random(), off = (Math.random() - 0.5) * 7;
     this.drops.push({ e: 'fire', x, y, z, vx: Math.sin(dir) * on + Math.cos(dir) * off, vy: 1 + 3.5 * Math.random(), vz: Math.cos(dir) * on - Math.sin(dir) * off, size: 0.07 + 0.06 * Math.random(), seed: Math.random() * 90, lies: -1, lasts: 0.22 + 0.3 * Math.random(), spark: true });
   }
-  private loses(e: Element, at: THREE.Vector3, dir: number) { if (e === 'fire') this.drips(at, dir); else if (e === 'radiance') this.hangs(at); else if (e === 'life') this.grows(at); this.leaves?.(e, at, dir); }
+  private loses(e: Element, at: THREE.Vector3, dir: number) { if (e === 'fire') this.drips(at, dir); else if (e === 'life') this.grows(at); this.leaves?.(e, at, dir); }
   private grows({ x, z }: THREE.Vector3) { this.drops.push({ e: 'life', x, y: aboveYou(x, z) + 0.05, z, vx: 0, vy: 0, vz: 0, size: 0.17 + 0.09 * Math.random(), seed: Math.random() * 90, lies: 0, lasts: 0.8 + 0.5 * Math.random() }); }
-  private hangs({ x, y, z }: THREE.Vector3) { this.drops.push({ e: 'radiance', x, y: Math.max(0.35, y * 0.7), z, vx: 0, vy: 0, vz: 0, size: 0.16 + 0.14 * Math.random(), seed: 0, lies: 0, lasts: 0.5 + 0.4 * Math.random() }); }
   private drips({ x, y, z }: THREE.Vector3, dir: number) {
     if (this.drops.length >= DROPS) this.drops.shift();
     const long = ++this.left % STAYS === 0, on = 1 + 2.5 * Math.random(), off = (Math.random() - 0.5) * 1.2, size = long ? 0.23 + 0.05 * Math.random() : 0.11 + 0.12 * Math.random();

@@ -1,4 +1,4 @@
-// The petals of light that the Wooden Staff puts around people. They are flung out with its blast, are drawn back in, and weave around the body on two bands that cross, each with a trail of light and stardust.
+// The petals of light that the Wooden Staff puts around people. They are flung out with its blast, are drawn back in, and weave around the body on two bands that cross, each with a trail of light.
 import * as THREE from 'three';
 import type { Element } from '../../rules/features/build';
 import { clamp } from '../../rules/numbers';
@@ -6,8 +6,8 @@ import { fourOf } from '../makings/mix';
 import type { Tint } from './wind/looks';
 import type { RibbonPoint, Wind } from './wind/wind';
 
-export interface PetalLook { size: number; out: number; turns: number; weaves: number; glow: number; dust: number }
-/** shade and light: of a petal from its foot to its tip. dust: the stars that fall off. */
+export interface PetalLook { size: number; out: number; turns: number; weaves: number; glow: number }
+/** shade and light: of a petal from its foot to its tip. dust: the stars that fly up where they burst. */
 interface Colors { petal: readonly THREE.Color[]; glow: THREE.Color; dust: readonly THREE.Color[]; tint: Tint }
 const c = (hex: number) => new THREE.Color(hex), WHITE = c(0xffffff);
 /** Moonlit pearl, from lilac to mint, with the gold of the staff's own light between them. */
@@ -99,8 +99,8 @@ export class MagicPetals {
     const { one } = this; one.updateMatrix(); this.petals.setMatrixAt(this.n, one.matrix); this.petals.setColorAt(this.n, color);
     one.position.copy(at); one.quaternion.copy(facing); one.scale.setScalar(size * 0.95 * this.look.glow); one.updateMatrix(); this.glows.setMatrixAt(this.n, one.matrix); this.glows.setColorAt(this.n++, this.color.copy(glow).multiplyScalar(0.4));
   }
-  frame(now: number, passed: number, worn: Iterable<readonly [Circle, { x: number; z: number }]>, air: Wind, facing: THREE.Quaternion) {
-    const { size, dust } = this.look, { one } = this, at = new THREE.Vector3(), mix = new THREE.Color(); this.n = 0;
+  frame(now: number, worn: Iterable<readonly [Circle, { x: number; z: number }]>, air: Wind, facing: THREE.Quaternion) {
+    const { size } = this.look, { one } = this, at = new THREE.Vector3(), mix = new THREE.Color(); this.n = 0;
     for (const [circle, who] of worn) {
       const colors = colorsOf(circle.element), left = (circle.until - now) / 1000, ends = clamp(left / 0.3), fades = left < 1.5 ? 0.82 + 0.18 * Math.sin(now / 60) : 1;
       for (let i = 0; i < MANY; i++) {
@@ -114,7 +114,6 @@ export class MagicPetals {
         this.put(at, grown, mix, colors.glow, facing);
         const points = Array.from({ length: POINTS }, (_, p): RibbonPoint => { const back = p / (POINTS - 1), then = Math.max(Math.min(now, circle.at + SETS_OFF), now - back * TAIL), spot = this.place(i, then, circle.at); return { p: spot.add(new THREE.Vector3(who.x, 0, who.z)), gone: back * 1.3, age: back * 0.5, wide: 0.11 * size * 2 * (1 - back) ** 0.8 + 0.004 }; });
         if (now - circle.at > SETS_OFF + 20) air.ribbon(points.reverse(), 0.85 * ends, 0.2 + i * 0.13, colors.tint);
-        if (Math.random() < dust * Math.min(passed, 100) / 1000 / MANY) this.star(at.x, at.y, at.z, 0.25, now, colors);
       }
     }
     this.loose = this.loose.filter(l => now - l.at < FLIES);
@@ -123,7 +122,6 @@ export class MagicPetals {
       const where = (g: number, to: THREE.Vector3) => { const w = l.way + g * 0.7; return to.set(l.from.x + Math.sin(w) * l.far * g, l.from.y + 0.35 * Math.sin(Math.PI * g), l.from.z + Math.cos(w) * l.far * g); };
       where(go, at); one.position.copy(at); one.rotation.set(1.1, way, now / 90 + l.seed, 'YXZ'); one.scale.setScalar(grown); this.put(at, grown, l.colors.petal[l.seed % l.colors.petal.length]!, l.colors.glow, facing);
       air.ribbon(Array.from({ length: POINTS }, (_, p): RibbonPoint => { const back = 1 - p / (POINTS - 1); return { p: where(Math.max(0, go - back * 0.45), new THREE.Vector3()), gone: back * 1.4, age: t, wide: 0.13 * size * 2 * (1 - back) + 0.004 }; }), 0.7 * (1 - t), l.seed * 0.17, l.colors.tint);
-      if (Math.random() < 0.3) this.star(at.x, at.y, at.z, 0.4, now, l.colors);
     }
     this.stars = this.stars.filter(s => now - s.at < s.lasts);
     this.stars.forEach((s, i) => {

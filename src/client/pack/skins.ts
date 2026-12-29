@@ -334,7 +334,7 @@ vec2 ballOf(vec2 p) {
     float c = .34 - r; if (c > 0.) { D = max(D, c); H = 1.; }
     for (int k = 0; k < 5; k++) { float K = float(k) - 2., x = p.y - K*.42 - sin(p.x*1.3 + uTime*12. + K)*.14*uRough, len = (4.6 - abs(K))*uLong, s = -p.x/len, w = .12*smoothstep(0., .2, s)*(1. - s), d = s > 0. && s < 1. ? w - abs(x) : -1.; if (d > D) { D = d; H = .1 + .7*d/max(w, .01); } } return vec2(D, H); }
   float s = star(p, 2.*(1. + breath*1.4)), body = .78 + breath - r, D = max(s*.6, body), H = max(.15 + s*1.6, .3 + body*1.25); float t = clamp(-p.x/(6.4*uLong), 0., 1.), w = .56*(1. - t), tail = p.x < 0. && t < 1. ? w - abs(p.y) : -1.; if (tail > D) { D = tail; H = .1 + .8*tail/max(w, .01)*(1. - t*.6); }
-  for (int k = 0; k < 4; k++) { float K = float(k), go = fract(uTime*1.3 + K*.25); vec2 c = vec2((-2. - 4.*go)*uLong, (h1(vec2(K, uSeed)) - .5)*2.4); float e = star(p - c, .75*(1. - go)+.01); if (e > 0. && e*.3 > D) { D = e*.3; H = 1.; } } return vec2(D, H);
+  return vec2(D, H);
 }
 #endif
 #if SHAPE == 2
