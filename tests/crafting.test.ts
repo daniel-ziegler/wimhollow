@@ -1,15 +1,21 @@
 // Crafting at the workbench: any known recipe, any amount the bag has enough for, and nothing for anyone who cheats.
+import { PATCH_PARTS } from '../src/rules/patch-order';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { FOUND_MS, FRESH, MADE_MS, type Packed } from '../src/rules/features/bag';
 import { needsFor } from '../src/rules/features/crafting';
-import { givesFor, SPACES, spacesUsed, listItems, RECIPES, recipesOf, type ItemId } from '../src/rules/items';
+import { givesFor, SPACES, spacesUsed, listItems, RECIPES, recipesOf, type ItemId, type Items, type Recipe, type RecipeId } from '../src/rules/items';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
+import { isOlder } from '../src/rules/older-gear';
+import { RARE_DROPS, TROPHIES } from '../src/rules/features/drops';
+import { FROM_PARTS, LATE } from '../src/rules/teaches';
+import { stepOfPatch } from '../src/rules/patch-order';
 import { arrivalOn } from '../src/rules/waterfall';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
 import { AdventureSave } from '../src/server/adventure-save';
+import { stageOf } from '../src/client/ui/recipe-order';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
 import { WildSave } from '../src/server/wild-save';
@@ -141,11 +147,21 @@ describe('crafting', () => {
       ada.tool({ learn: recipe }); // What a bag can hold with the spark. One of anything has to fit.
       const count = [3, 2, 1].find(n => spacesUsed(needsFor(recipe, n), []) < SPACES)!;
       expect(count, recipe).toBeDefined();
-      ada.give(needsFor(recipe, count)); ada.give({ spark: 1 });
+      const tool: Items = (RECIPES[recipe] as Recipe).tool ? { axe_stone: 1 } : {}; // Kept.
+      ada.give(needsFor(recipe, count)); ada.give({ spark: 1, ...tool });
       ada.craft(recipe, count);
-      expect(ada.bag()).toEqual({ spark: 1, [RECIPES[recipe].makes]: count * givesFor(recipe) });
+      expect(ada.bag()).toEqual({ spark: 1, ...tool, [RECIPES[recipe].makes]: count * givesFor(recipe) });
       expect(ada.news().at(-1)).toEqual({ made: recipe, count });
     }
+  });
+  it('splits wood only for someone with an axe', () => {
+    sqlite = new DatabaseSync(':memory:'); world = 'gear'; start(); putBench(); start();
+    const ada = join('Ada');
+    ada.walkToBench(); ada.tool({ empty: true }); ada.tool({ learn: 'branch' }); ada.give({ birch_wood: 2 });
+    ada.craft('branch', 1);
+    expect(ada.bag()).toEqual({ birch_wood: 2 });
+    ada.give({ axe_amber: 1 }); ada.craft('branch', 2);
+    expect(ada.bag()).toEqual({ axe_amber: 1, branch: 6 });
   });
   it('makes nothing and takes nothing when short, too far, or not known', () => {
     const ada = join('Ada'), all = needsFor('thorn_sword', 1);
@@ -167,5 +183,21 @@ describe('crafting', () => {
     for (const count of [0, -1, 1.5, '1', null, undefined, 1e300]) ada.craft('thorn_sword', count);
     for (const make of ['toString', 'glow_gem', 7, null]) ada.craft(make, 1);
     expect([ada.bag(), ada.news()]).toEqual([all, []]);
+  });
+});
+
+describe('the costs in worlds with gear', () => {
+  it('use every rarer drop, and never before the mountain', () => {
+    const rare = new Set<ItemId>([...Object.values(RARE_DROPS), ...Object.values(TROPHIES)]), takes = (id: RecipeId) => listItems(RECIPES[id].needs).map(([item]) => item).filter(item => rare.has(item));
+    expect([...rare].filter(item => !recipesOf(true).some(id => takes(id).includes(item)))).toEqual([]);
+    // Older gear isn't made anymore. What a boss's part teaches comes with it.
+    expect(recipesOf(true).filter(id => !isOlder(id) && takes(id).some(item => !FROM_PARTS[item]?.includes(id)) && ![...LATE, ...FROM_PARTS.dawnsilver!].includes(id) && !(id in PATCH_PARTS))).toEqual([]);
+  });
+  // Whatever puzzles teach at random can come long before the mountain. Then nobody could make it, or know why.
+  it('take nothing from the mountain in a recipe that people can learn before it', () => {
+    const later = [...LATE, ...FROM_PARTS.dawnsilver!, ...FROM_PARTS.storm_pearl!, ...FROM_PARTS.oak_wood!, ...FROM_PARTS.harvest_sickle!, ...FROM_PARTS.moon_moss!, ...FROM_PARTS.starlit_fruit!];
+    // These steps of patches come only at level 7, and the last two after the boss of the mountain.
+    const isLate = (id: RecipeId) => ['neighbours', 'collections', 'benders'].includes(stepOfPatch(id) ?? '');
+    expect(recipesOf(true).filter(id => !isOlder(id) && !later.includes(id) && !isLate(id) && stageOf(id) > 1 && !FROM_PARTS.ember?.includes(id) && !FROM_PARTS.living_thread?.includes(id) && !(id in PATCH_PARTS))).toEqual([]);
   });
 });
