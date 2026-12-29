@@ -25,9 +25,9 @@ export const called = new WeakMap<Adventure, string>();
 
 /** All pockets on the cloth, close together and beside the gear, and nothing on them yet. */
 function withPockets(board: Board, pockets: number): Board {
-  const spaces: Cell[] = [], taken = new Set(board.pieces.filter(p => wornIn(p.item)).flatMap(p => cellsOf(p).map(String)));
+  const spaces: Cell[] = [...board.spaces], taken = new Set(board.pieces.filter(p => wornIn(p.item)).flatMap(p => cellsOf(p).map(String)));
   const isFree = ([x, y]: Cell) => x >= 0 && y >= 0 && x < FIELD && y < FIELD && !taken.has(String([x, y]));
-  while (spaces.length < pockets - 2) {
+  while (spaces.length < pockets) {
     const now = [...pocketsIn({ ...board, spaces })], next = now.map(key => [key % FIELD, Math.floor(key / FIELD)] as const).flatMap(([x, y]): Cell[] => [[x, y + 1], [x + 1, y], [x - 1, y], [x, y - 1]]).find(c => isFree(c) && !now.includes(c[1] * FIELD + c[0]));
     if (!next) break;
     spaces.push(next);
