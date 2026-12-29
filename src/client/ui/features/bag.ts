@@ -201,7 +201,7 @@ export const bag: StartScreen = app => {
   /** What you unlocked: things, shown big one after the other, and then one big card with all the recipes. bigAt: not before then. */
   let gifts: ItemId[] = [], cards: Unlocked[] = [], onCard: Unlocked[] = [], cardSince = 0, bigAt = 0;
   const next = () => { bigAt = performance.now() + SAID_NEXT_MS; draw(); };
-  const gift = new Gift(leaves, item => slotOf(item) ?? satchel, item => { landed = item; next(); if (item === made && hand === FRESH) peek(); });
+  const gift = new Gift(leaves, item => slotOf(item) ?? (item === 'homeward_button' ? document.getElementById('homeward') : null) ?? satchel, item => { landed = item; next(); if (item === made && hand === FRESH) peek(); });
   const card = new RecipeCard(leaves, satchel, () => { satchel.classList.add('landed'); next(); });
   hud.append(gift.element, card.element, leaves.front);
   /** Whether an item's slot still looks empty, because the item is on its way there. In a fight it is there at once. */

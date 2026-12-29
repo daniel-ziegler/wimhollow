@@ -63,9 +63,6 @@
 .clue b { display: grid; place-items: center; border: 2px dashed #a87748; border-radius: .6rem; color: #7a5130; font: 600 1.05rem/1 Fredoka, sans-serif; }
 .clue small { margin-left: .2rem; font: 700 .82rem/1.2 Nunito, sans-serif; color: #7a5130; }
 
-/* Going home: the screen closes and opens again. */
-#blink { position: fixed; inset: 0; z-index: 5; background: #14102a; opacity: 0; pointer-events: none; transition: opacity .45s; }
-#blink.shuts { opacity: 1; transition: opacity .18s; }
 /* Where it comes from. */
 #wares .who { padding: .9rem 1.1rem; border: 3px solid var(--ink); border-radius: 1.2rem; background: #f5e9d2; color: var(--ink); font-size: 1.15rem; line-height: 1.45; }
 #wares .who p { margin: 0; }

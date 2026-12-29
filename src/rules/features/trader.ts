@@ -1,14 +1,12 @@
 // Ondalo, the trader on the beach where the river ends. It gives useful things for what people find: the Homeward Button once to each person, and the Deeper Backpack three times.
-// The Deeper Backpack does its work by being in the bag (spacesIn in items.ts). The Homeward Button takes whoever presses it home.
+// The Deeper Backpack does its work by being in the bag (spacesIn in items.ts). What the Homeward Button does is in homeward.ts.
 import type { Adventure } from '../adventure';
 import type { ItemId, Items } from '../items';
 import type { WorldMap } from '../map';
 import type { Spot } from '../spots';
 import type { Player } from '../world';
-import { isRiding } from './canoe';
 import { isDown } from './combat';
 import type { Feature } from './feature';
-import { wakesAt } from './revive';
 
 /** What it has, and what it wants for the first of each, the second and so on. Nobody gets more of one than it has prices.
  * It rubs beeswax into its pack against the rain, and bell petals look like the flower that it woke up in. Those come from Bellstilts, so they are only in the later prices. */
@@ -46,12 +44,6 @@ function trade(adventure: Adventure, player: Player, ware: Ware, has: unknown) {
   if (!price || !besideTrader(adventure, player) || (has ?? 0) !== (bag[ware] ?? 0)) return;
   if (adventure.take(player, price)) adventure.give(player, { [ware]: 1 });
 }
-function goHome(adventure: Adventure, player: Player) {
-  if (!adventure.bag(player).homeward_button || isRiding(adventure, player)) return;
-  const { x, z } = wakesAt(adventure, player);
-  adventure.moveTo(player, x, z);
-  adventure.news('trader', { home: true }, player);
-}
 
 export const trader: Feature = {
   gear: true,
@@ -63,9 +55,7 @@ export const trader: Feature = {
     adventure.clearGround(at.x, at.z);
     adventure.add('trader', at.x, at.z);
   },
-  ask(adventure, player, { trade: ware, has, home }) {
-    if (isDown(adventure, player)) return;
-    if (isWare(ware)) trade(adventure, player, ware, has);
-    else if (home === true) goHome(adventure, player);
+  ask(adventure, player, { trade: ware, has }) {
+    if (isWare(ware) && !isDown(adventure, player)) trade(adventure, player, ware, has);
   },
 };
