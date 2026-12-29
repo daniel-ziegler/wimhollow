@@ -28,6 +28,7 @@ import { Drops } from '../coast/drops';
 import { CLUMPS } from './rocks';
 import { riverBand, riverStones, shoreAt } from './river';
 import { Pieces } from '../pieces';
+import { ANSWERS, type Ground } from './answers';
 import { Tread } from './tread';
 import { ahead } from '../ahead';
 import { openAt, Opening } from '../opening';
@@ -44,6 +45,7 @@ import { fromMarket } from '../../../rules/market';
 import { Market } from '../market/market';
 import { cutGround, FOREST_ENDS, Mountain } from '../mountain/mountain';
 import { besideStream } from '../../../rules/waterfall';
+import { onMountain, snowIn } from '../mountain/ground';
 import { mountainPath, withMountainPath } from '../../../rules/mountain-path';
 import { feet } from './feet';
 import { copyHoles, noHoles, type Behind, type Holes, type Stirred } from '../backdrop';
@@ -787,6 +789,20 @@ export class ForestView implements LandView {
   }
   /** Elements go through the plants, see `Kindle.touch`. */
   kindle(...touch: Parameters<Tread['kindle']['touch']>) { this.tread.kindle.touch(...touch); }
+  /** What a blow meets on the ground here. */
+  groundAt(x: number, z: number): Ground {
+    const { shore, coast } = this.wild;
+    if (this.above(x, z)) return 'land';
+    if (this.land.beyond(x, z)) { const { u, v } = onMountain(x, z); return snowIn(u, v) ? 'snow' : 'land'; }
+    if (shore(x, z) < -0.05 || (coast && coast.land(x, z) < 0)) return 'water';
+    return coast && coast.sand(x, z) > 0.2 ? 'sand' : SKY.uWet.value > 0.5 ? 'wet' : 'land';
+  }
+  /** A ring on the water, if there is some here. */
+  splash(x: number, z: number) { const wet = ANSWERS.splashes > 0 && this.inWater(x, z); if (wet) this.ripples.strike(x, z); return wet; }
+  /** Something heavy came down: the grass there lies flat for a while. */
+  flatten(x: number, z: number, reach: number) { if (ANSWERS.pressed > 0) this.tread.flatten(x, z, reach, ANSWERS.pressed); }
+  /** Flapkins fly off from a blow. */
+  startle(x: number, z: number, reach: number) { if (ANSWERS.flees > 0) this.flapkins.startle(x, z, reach); }
   /** A gust over the plants, see `Tread.gust`. */
   gust(...gust: Parameters<Tread['gust']>) {
     this.tread.gust(...gust);
