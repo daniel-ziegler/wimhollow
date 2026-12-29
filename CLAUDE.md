@@ -51,7 +51,9 @@ New lines about one part go into its page, not here. If your branch is older tha
 
 **Dev mode:** add `?dev` to the address to see **Test tools** and **Chop and decorate** (`/?alone&dev` to try things without saving, `DEV=1 npm run try` for a page made for trying). Without it nobody sees them. Put any new button that is only for making or testing the game behind `DEV` from `client/ui/features/screen.ts`. It only hides buttons: the server's rules don't check it.
 
-**Everyone plays in one world** at each branch's plain address (`HOME` in `rules/lands.ts`). On `prototype` that is `wide`, the bigger one with the guided start and everything of Alpha 1.0 (`docs/guide/wide.md`). On `main` too, since 27 December 2026. The smaller one from before, `prototype`, keeps its save at `/?world=prototype`. `npm run try` and `npm run look` open that one too, unless you say `WORLD=wide`. The two branches never share a save. Everyone's play is saved there, so try things with `/?alone`, `npm run try` or a test copy.
+**The alpha for strangers** (`ALPHA=1 npm run build`, `rules/alpha.ts`) has none of the team's tools: no dev mode, nothing asked for by the address, `testing` off in the rules, no notes, stage menu or whole map. `/?alpha` on the prototype shows how that looks. Whatever new only the team should see goes behind `DEV`, or behind `OURS` from `client/address.ts` if it shows without dev mode.
+
+**Everyone plays in one world** at each branch's plain address (`HOME` in `rules/lands.ts`). On `prototype` that is `divided` since 28 December 2026: the new map with the start on a plateau, the guided start and everything of Alpha 1.0 (`docs/guide/wide.md`, and `land.md` for its land). The one before it, `wide`, keeps its save at `/?world=wide`, and is still what `main` opens. The smaller one from before both, `prototype`, keeps its save at `/?world=prototype`. `npm run try` and `npm run look` open that one too, unless you say `WORLD=divided`. The two branches never share a save. Everyone's play is saved there, so try things with `/?alone`, `npm run try` or a test copy.
 
 **Reset the whole world** (test tools, `?dev`) erases the save for everyone and starts it over on the newest land. Everyone also has it as **Reset world** at the left, on the live game too (`FOR_EVERYONE` in `client/ui/features/testing.ts`). It asks for a typed word, except in a world of your own, and is never to be tried in the one world: use `/?alone` or a test copy. `server/start-over.ts` empties every table it finds, so new kinds of saved data need nothing extra, and first copies them all to the table `old_worlds`, which holds the last 10. **Bring back the last world** beside it puts the newest copy back for everyone, and copies the world that was there, so doing it again swaps them.
 
@@ -99,6 +101,10 @@ Show an early version as soon as it runs, and go back and forth on that. The che
 ## Notes from inside the game
 
 On the prototype, **N** sends a note to Claude with a picture, the spot, the gear and the version. `docs/notes.md` says how to read them.
+
+## Problems that players report
+
+In the alpha, a flag beside the music button sends a few words from any player, and the team reads them at `/reports`. `docs/reports.md` says how, and what may be sent.
 
 ## Where things are
 
@@ -172,7 +178,8 @@ Each feature has its own files, already connected. Change only your own feature'
 | Thistlehogs, which are friendly, can be petted, and dig something up for a treat (`TREATS`, `/?test=hog-treats`) | `hogs.ts` | `hogs.ts` | `hogs.ts` |
 | Mist at the edge of the world, and waking up outside it | `mist.ts` | `mist.ts` | `mist.ts` |
 | Puzzle attempts, written down for tuning | `../attempts.ts` | | `attempts.ts` |
-| The menu behind Escape: sound, music, zoom, and the size of the interface. Nothing else goes in it. Seven clicks on its title turn dev mode on | | | `client/ui/menu.ts` |
+| How hard fights are in one save: easy, normal, hard. Factors on harm and on how many live in a home, nothing else | `difficulty.ts` | | the row in `client/ui/menu.ts`, only in a world of one's own |
+| The menu behind Escape: how loud sound and music are (`client/volume.ts`), zoom, the size of the interface, picture, the difficulty in a world of one's own, full screen and the list of keys (`KEYS`, for every new key). Alone, the world stands still behind it (`halt` in `client/pace.ts`). Nothing else goes in it. Seven clicks on its title turn dev mode on | | | `client/ui/menu.ts` |
 | Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
 | How the game begins for someone new: Wim calls them, before they pick their look. `?wake` in the address shows it again | | `companion.ts` (`CALLING`) | `client/ui/waking.ts` |
 | Each person's look, picked on their first visit | `look.ts` | `client/view/dress.ts`, `hoods.ts` | `client/ui/colors.ts` |
@@ -202,7 +209,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | The eight large areas (Giant Trees, Glowing Deeps and so on), only in the world `wide` | `../areas-map.ts`, `../areas.ts` | `client/view/areas/` | |
 | Areas with one kind of enemy, and the imp camps, only in the world `wide` | `regions.ts` | `regions.ts` | |
 | What lies and lives in each area, only in the world `wide` | `area-mix.ts` | | |
-| The divided land, only in the world `divided`, which nobody is asked to play in yet (`/?alone&world=divided`): a start on a plateau with a deep river around it, two bridges out, areas parted by rivers, rocks and steps, and a level for each. See `docs/guide/land.md` | `../divided-map.ts`, `../divided-land.ts`, levels in `../hard-places.ts` | `client/view/coast/drops.ts` for steps down in the land | |
+| The divided land, only in the world `divided`, which everyone on the prototype plays in: a start on a plateau with a deep river around it, two bridges out, areas parted by rivers, rocks and steps, and a level for each. See `docs/guide/land.md` | `../divided-map.ts`, `../divided-land.ts`, levels in `../hard-places.ts` | `client/view/coast/drops.ts` for steps down in the land | |
 | Old stones at the edge of hard areas, Wim's warnings, and hiding places to look into, only in the world `wide` | `borders.ts`, `../hard-places.ts`, `finds.ts` | shapes in `regions.ts`, `finds.ts` and `hideaway-shapes.ts` | `companion.ts` |
 | What the six elements put on enemies, and how Wind strengthens the others, only with the newer gear (`/?test=stoked`) | `stacks.ts`, described in `../elementals.ts` | `stacks.ts` | sliders in `stack-knobs.ts` |
 | Mining, only in the world `gear`: rocks, pickaxes, rare finds | `mining.ts`, `mining-spots.ts`, `../mining.ts` | `mining.ts`, all of it in `client/mining/` | `mining.ts` |

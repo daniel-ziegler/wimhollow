@@ -4,6 +4,7 @@ import { AREAS } from './areas-map';
 import { CLIMB_AREAS, climbAt } from './climb';
 import type { Land } from './land';
 import { far } from './numbers';
+import type { LandmarkLook } from './things';
 import type { WimLineId } from './wim-lines';
 
 export interface HardPlace { /** From this level on Wim says nothing. */ readonly level?: number; readonly line: WimLineId }
@@ -29,6 +30,23 @@ export function hardGround({ map }: Pick<Land, 'map'>, x: number, z: number): Ha
   if (!wild?.area) return null;
   const id = AREAS[wild.area(x, z)]?.id ?? ((wild.hollow?.(x, z) ?? 0) > 0.5 ? 'hollow' : wild.start && !wild.start(x, z) ? 'woods' : null);
   return isHardId(id) ? id : null;
+}
+/** The looks of the old stones, and how close to one you are when its eye glows and Wim warns you, in tiles. */
+export const BORDER_LOOKS = ['watcher', 'leaner', 'stump'] as const satisfies readonly LandmarkLook[];
+export type BorderLook = (typeof BORDER_LOOKS)[number];
+export const isBorderLook = (look: unknown): look is BorderLook => BORDER_LOOKS.some(l => l === look);
+export const NEAR_STONES = 6;
+/** The hard ground that starts at the old stones near a spot, on their other side. null: none near, or you are already in it or come out of it. */
+export function pastStones(land: Pick<Land, 'map' | 'things'>, x: number, z: number): HardId | null {
+  let stone: { x: number; z: number } | null = null, least: number = NEAR_STONES;
+  for (const thing of land.things.values()) if (thing.kind === 'landmark' && isBorderLook(thing.state.look) && far(thing, { x, z }) <= least) { least = far(thing, { x, z }); stone = thing; }
+  if (!stone) return null;
+  const here = hardness(hardGround(land, x, z));
+  for (const out of [3, 5]) for (let i = 0; i < 8; i++) {
+    const id = hardGround(land, stone.x + Math.sin(i / 4 * Math.PI) * out, stone.z + Math.cos(i / 4 * Math.PI) * out);
+    if (hardness(id) > here) return id;
+  }
+  return null;
 }
 /** How hard it is there on such land: the levels that Becca gave the areas. */
 const LEVELS: { readonly [place in HardId]?: number } = { woods: 2.5, hollow: 3, giants: 4, birches: 4, brook: 4, flowers: 5, caps: 5, shelves: 5, puffs: 5, glow: 6 };

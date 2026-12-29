@@ -1,4 +1,5 @@
 // Which worlds exist, and the land each one is made of.
+import { ALPHA } from './alpha';
 import { withAreas } from './areas';
 import { WESTWARD } from './brook';
 import { RAGGED, RIVER_WEST, withCoast } from './coast';
@@ -161,10 +162,12 @@ export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest
 /** The lands before those that saves may still stand on. The build makes them ahead too, because a move needs the old land and the new one, and making one of them during the move once took longer than the hosting allows. */
 export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3', 'divided-1', 'divided-2', 'divided-3', 'divided-5'];
 export type WorldName = keyof typeof WORLDS;
-/** The world everyone plays in, at the plain address: the bigger one with the guided start. The smaller one that was here before keeps its save at ?world=prototype. The live game on `main` opens the bigger one too since 27 December 2026, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. `intro` is the same with a save of its own: the first 15 minutes were tried there before they came to `wide`. `meadow` is only for test links (?test) and never on a server. */
-export const HOME = 'wide' satisfies WorldName;
+/** The world everyone plays in, at the plain address: the new map, with the start on a plateau. The one before it, `wide`, keeps its save at ?world=wide. The smaller one that was here before keeps its save at ?world=prototype. The live game on `main` opens the bigger one too since 27 December 2026, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. `intro` is the same with a save of its own: the first 15 minutes were tried there before they came to `wide`. `meadow` is only for test links (?test) and never on a server. */
+export const HOME = 'divided' satisfies WorldName;
 /** Worlds with the game's features: bags, Use, crafting and so on. `testing` adds the tools that hand out any item. `gear` is the switch for Alpha 1.0: roles through gear, the patchwork board, levels. Everything new asks for it, as `adventure.gear` or `game.gear`, so the other worlds stay as they are. `intro` is the longer first trail, see INTRO_STEPS in features/guide-steps.ts. */
-export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true; intro?: true } } = { prototype: { testing: true }, hollow: { testing: true }, gear: { testing: true, gear: true }, wide: { testing: true, gear: true, intro: true }, intro: { testing: true, gear: true, intro: true }, divided: { testing: true, gear: true, intro: true }, meadow: { testing: true, gear: true }, yard: { testing: true, gear: true } };
+/** Never in the alpha, whatever its page asks for. */
+const testing = !ALPHA;
+export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true; intro?: true } } = { prototype: { testing }, hollow: { testing }, gear: { testing, gear: true }, wide: { testing, gear: true, intro: true }, intro: { testing, gear: true, intro: true }, divided: { testing, gear: true, intro: true }, meadow: { testing, gear: true }, yard: { testing, gear: true } };
 export const isWorldName = (value: unknown): value is WorldName => typeof value === 'string' && Object.hasOwn(WORLDS, value);
 /** The same for a world that people can join. The meadow and the yard run in one page only. */
 export const isSharedWorld = (value: unknown): value is WorldName => isWorldName(value) && !isLone(value);

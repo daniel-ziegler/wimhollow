@@ -1,6 +1,7 @@
 // The music behind the game: every region has quiet songs of its own, which blend into each other as you walk from one to the next. Everyone turns it off and on for themselves, with the note below the map or in the menu.
 import type { Land } from '../rules/land';
 import { kept } from './ui/pane';
+import { musicVolume } from './volume';
 
 /** How loud, next to the files. The sounds of a fight stay well above it. */
 const LOUD = 0.22, KEPT = 'music';
@@ -74,7 +75,7 @@ class Music {
   private go() {
     if (!this.begun || typeof AudioContext === 'undefined') return;
     if (!this.on || document.hidden) { void this.audio?.suspend(); return; }
-    if (!this.audio) { this.audio = new AudioContext(); this.out = this.audio.createGain(); this.out.gain.value = LOUD; this.out.connect(this.audio.destination); }
+    if (!this.audio) { this.audio = new AudioContext(); this.out = this.audio.createGain(); this.out.gain.value = LOUD; this.out.connect(musicVolume.speakers(this.audio)); }
     void this.audio.resume().then(() => this.look());
   }
   /** Whether another song should come now. All its times are the sound's own, which stand still while it rests. */

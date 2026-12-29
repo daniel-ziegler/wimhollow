@@ -11,6 +11,7 @@ import { mountainPath } from '../../../rules/mountain-path';
 import marketTrees from '../../view/market/trees-divided.json';
 import { waterIn, woodsOn } from '../../view/mountain/areas';
 import { highIn, snowIn } from '../../view/mountain/ground';
+import { cloudOf } from './map-whole';
 
 /** Points for each tile. Fewer look blurred once the map is zoomed in, and with more the largest land would not fit into the memory of a phone. */
 const fineOf = (map: WorldMap) => (map.mountain === 'climb' ? 4 : 5);
@@ -123,7 +124,7 @@ function paintApron(pen: CanvasRenderingContext2D, map: WorldMap) {
 function paintClouds(pen: CanvasRenderingContext2D, map: WorldMap) {
   const coast = map.wild!.coast!, fine = 0.5;
   pen.fillStyle = COLORS.cloud;
-  for (let z = APRON; z < 140; z += fine) for (let x = APRON; x < 190; x += fine) if (coast.land(x, z) <= 0 && coast.misty(x, z) >= 0.55) pen.fillRect(x, z, fine * 1.4, fine * 1.4);
+  for (let z = -before(map); z < 140; z += fine) for (let x = -before(map); x < 190; x += fine) if (coast.land(x, z) <= 0 && cloudOf(coast, x, z) >= 0.55) pen.fillRect(x, z, fine * 1.4, fine * 1.4);
 }
 
 /** On land with the mountain the picture begins this many tiles before the land. */

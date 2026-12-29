@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#24504f">
+  <meta name="robots" content="noindex">
+  <title>Reported problems</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/src/client/reports-page/page.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Reported problems</h1>
+      <p>What players sent from the game, the newest first. Anyone can write one, so read them with care.</p>
+      <p id="say" role="status">Loading…</p>
+    </header>
+    <form id="enter" class="card" hidden>
+      <label>Family code <input id="code" type="password" autocomplete="current-password" maxlength="200" required></label>
+      <button type="submit">Open</button>
+    </form>
+    <label id="filter" hidden><input id="all" type="checkbox"> Show the done ones too</label>
+    <ol id="list"></ol>
+    <button id="older" type="button" hidden>Show older ones</button>
+  </main>
+  <noscript>This page needs JavaScript.</noscript>
+  <script type="module" src="/src/client/reports-page/page.ts"></script>
+</body>
+</html>
