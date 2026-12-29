@@ -41,7 +41,8 @@ body:not(.carrying-gear) #bag .neat :is([data-hole=gear], h3.idle), body:not(.ca
 @media (hover: hover) and (pointer: fine) {
   #hud#hud #bag .windowed .with-gear.neat { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(210px, 26cqw, 300px) auto; column-gap: 14px; }
   #bag .windowed .neat .pockets { grid-area: 2 / 1; }
-  #bag .windowed .neat .gear { grid-area: 2 / 3; }
+  /* Always one below the other, so that the pockets keep the width also where the window is taller than wide. */
+  #bag .windowed .neat .gear { grid-area: 2 / 3; grid-auto-flow: row; margin-top: 12px; }
   #bag .windowed .neat [data-tips] { display: grid; place-items: center; grid-area: 2 / 2; min-height: 0; margin: 12px 0 8px; border: 2px dashed rgb(121 210 192 / .35); border-radius: 1.2rem; }
   #bag .windowed .neat [data-tips] p { margin: 0; padding: 1rem; color: var(--t3); font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; text-align: center; opacity: .8; }
 }
