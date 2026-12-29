@@ -1,8 +1,9 @@
 // The small menu that Escape opens once nothing else is left to close: how loud the sound and the music are, how close the world is, how large the interface is, how finely the picture is drawn, full screen, and a list of the keys. Phones have a small round button for it below the map.
-// It holds nothing else on purpose. Whoever plays alone has the world stand still behind it. A world with others goes on, and you can still walk.
+// In a world of one's own also how hard fights are. It holds nothing else on purpose. Whoever plays alone has the world stand still behind it. A world with others goes on, and you can still walk.
 import { DEV, side } from './features/screen';
 import { hiddenSwitch } from './dev-mode';
 import { kept } from './pane';
+import type { Difficulty } from '../../rules/features/difficulty';
 import type { Pick } from '../quality';
 import { music } from '../music';
 import { halt } from '../pace';
@@ -112,6 +113,12 @@ export class Menu {
     document.getElementById('hud')!.append(box);
     const map = document.getElementById('map');
     if (map) map.after(ways); else side().prepend(ways);
+  }
+
+  /** The row for how hard fights are, once there is a world of one's own. */
+  addCombat(world: { difficulty: Difficulty }) {
+    this.row(this.card, 'Combat', ([['Easy', 'easy'], ['Normal', 'normal'], ['Hard', 'hard']] as const).map(([text, id]) => [text, () => { world.difficulty = id; }, () => world.difficulty === id]));
+    this.draw();
   }
 
   get open() { return !this.box.hidden; }
