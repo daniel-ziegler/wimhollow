@@ -2,11 +2,11 @@
 // The rules are in rules/features/stacks.ts. The effects are those of client/pack/, drawn by elements.ts beside this.
 import * as THREE from 'three';
 import { ELEMENTALS, mixed } from '../../../rules/elementals';
-import { kindOf } from '../../../rules/features/kinds';
+import { isWinding, kindOf } from '../../../rules/features/kinds';
 import { ELEMENT_IDS, type Element } from '../../../rules/patchwork';
 import type { Mark, StacksNews } from '../../../rules/features/stacks';
 import { elementsOf } from '../../elements';
-import { fightOf } from '../../fight';
+import { fightOf, type SeenImp } from '../../fight';
 import type { Game } from '../../game';
 import type { Effects } from '../../pack/fx';
 import { tuned } from '../../tune';
@@ -78,6 +78,8 @@ const FULL = 5;
 const fullOf = (element: Element) => ELEMENTALS[element].most;
 /** The dark pool under whoever takes more Shadow damage from you. It reaches further and gets darker with more stacks. */
 const POOL = tuned('shadow_patch', 'Dark pool under whoever takes more', { least: 0.55, most: 1.15, dark: 0.85, rim: 0.8, comes: 160 }, { least: ['How wide with few stacks, in tiles', 0.2, 2], most: ['How wide when full, in tiles', 0.3, 3], dark: ['How dark it is', 0, 1], rim: ['How bright its edge is', 0, 1], comes: ['How fast it comes and goes, ms', 40, 600] });
+/** Air that closes around an enemy whose attack the wind holds back, so that people see why it takes longer: how often, how long each goes on, and how far out it begins, for each tile of a small enemy's width. A boss is only held back between its attacks, so around it the air goes by more slowly, all the time. In milliseconds and tiles. */
+const HOLDS = { every: 380, lasts: 420, from: 0.45, far: 1.15, boss: 2.1, seldom: 1000, air: 0.9, things: 0.35 };
 /** How far shadow takes the body of whoever takes more. Nobody else wears any: their stacks only show in the symbol over their head. */
 const WRAP = tuned('shadow_patch', 'Shadow on whoever takes more', { least: 0.4, most: 1.2 }, { least: ['How far it takes the body with few stacks', 0, 1.35], most: ['How far when full', 0, 1.35] });
 const MOST_POOLS = 24;
@@ -209,7 +211,7 @@ class StackScene implements Scene {
       // The picture of an enemy may come a moment after the news about it.
       one.body ??= middleOf(this.game, this.group, ...one.mark);
       if (!one.body) continue;
-      this.burn(one, now);
+      this.burn(one, now); this.hold(one, now, imp);
       if (!wears.has(id)) wears.set(id, { has: ELEMENT_IDS.map(() => 0), stoked: 0, x: 0, y: 0, z: 0, tall: id ? Math.min(1.7, Math.max(0.75, one.body.at().y * 2.1)) : BODY.tall });
     }
     for (const [id, own] of wears) {
@@ -224,6 +226,13 @@ class StackScene implements Scene {
       if (!one && own.has.every(n => n < 0.01)) wears.delete(id);
     }
     this.shine(now); this.pool(now, elapsedMs);
+  }
+  private hold(one: On, now: number, imp?: SeenImp) {
+    const wind = one.has.find(h => ELEMENTALS[h.element].hold.slows), { boss } = this.fight;
+    if (!wind || now < one.gust || now > wind.until || (imp ? !isWinding(imp.state) || imp.held > 0.97 : !boss || boss.resting)) return;
+    const by = imp ?? boss!, wide = imp ? kindOf(imp).target / 0.45 : HOLDS.boss, strong = Math.min(1, wind.many / wind.most);
+    one.gust = now + (imp ? HOLDS.every : HOLDS.seldom);
+    airOf(this.game).burst({ element: 'wind', x: by.x, z: by.z, by, from: HOLDS.from * wide, far: HOLDS.far * wide, at: now, ends: now + HOLDS.lasts, inward: true, high: 0.55 * wide, air: HOLDS.air * (0.4 + 0.6 * strong), things: HOLDS.things * strong });
   }
   private pool(now: number, elapsedMs: number) {
     const { mesh, own, uniforms } = this.pools, ease = 1 - Math.exp(-Math.min(100, elapsedMs) / POOL.comes); let n = 0;

@@ -142,7 +142,7 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'target': return `<span class="target ${does.at}">${TARGETS[does.at]}</span>`;
     case 'stun': return `Stuns ${who}`;
     case 'taunt': return `Taunts ${who}`;
-    case 'slow': return `slows ${who} by ${pct(does.part)}${per}`;
+    case 'slow': return `slows ${who} and their attacks by ${pct(does.part)}${per}`;
     case 'push': return `pushes ${who} away`;
     case 'pull': return `pulls ${who} together in front of you`;
     case 'move': return `moves you up to ${n(round(does.far))} tiles ahead`;

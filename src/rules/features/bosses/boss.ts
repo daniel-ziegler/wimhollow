@@ -346,7 +346,7 @@ export abstract class Boss {
     if (!who) { this.idle(); return; }
     this.bored = 0;
     const away = far(this, who);
-    if (this.rest > 0) this.rest--;
+    if (this.rest > 0) this.rest -= this.foe?.mind?.slowed ?? 1;
     else if (this.choose(who, away)) return;
     if (away > this.body + 0.75) {
       if (act !== 'walk') this.begin('walk');

@@ -9,7 +9,7 @@ import { inWords, isMoved, sliderGroups, type Slider } from './feel-knobs';
 /** What each number is called, and the end of its slider if two and a half times as much isn't it. */
 const WORDS: Readonly<Record<string, string | readonly [name: string, max: number, whole?: true]>> = {
   most: ['Most stacks', 12, true], lasts: 'How long stacks stay',
-  'burns.rate': 'Burns for, each stack a second', 'slows.part': ['Slows, each stack', 0.15],
+  'burns.rate': 'Burns for, each stack a second', 'slows.part': ['Slows walking and attacks, each stack', 0.15],
   'bursts.part': 'Damage of the burst, each stack', 'bursts.stuns': 'How long it stuns', 'bursts.rests': 'Time before it can stun again', 'bursts.staggers': ['Fills a boss’s stagger bar by', 0.5], 'bursts.jumps': ['Jumps to others', 6], 'bursts.jumped': ['Damage of a jump', 1], 'bursts.reach': 'How far it jumps',
   'heals.part': 'Health from a hit, each stack', 'heals.friends': ['Part of it for friends', 1], 'heals.reach': 'How far friends can be',
   'shines.part': 'Damage around, each stack', 'shines.reach': 'How far it shines',
