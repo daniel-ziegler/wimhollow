@@ -1,4 +1,4 @@
-// The small menu that Escape opens once nothing else is left to close: how loud the sound and the music are, how close the world is, how large the interface is, how finely the picture is drawn, full screen, and a list of the keys, and the way out to the main menu. There is a small round button for it below the map too.
+// The small menu that Escape opens once nothing else is left to close: how loud the sound and the music are, how large the interface is, how finely the picture is drawn, full screen, and a list of the keys, and the way out to the main menu. There is a small round button for it below the map too.
 // In a world of one's own also how hard fights are, and in the alpha whether play is recorded. It holds nothing else on purpose. Whoever plays alone has the world stand still behind it. A world with others goes on, and you can still walk.
 import { DEV, side } from './features/screen';
 import { hiddenSwitch } from './dev-mode';
@@ -15,8 +15,6 @@ import './menu.css';
 /** What it turns on and off, and what it moves. Whoever has the sounds and the view gives them. */
 interface Ways {
   sound: { readonly on: boolean; toggle(): void } | null;
-  /** at: how close now, where 1 is as the game begins. by: above 1 for closer. */
-  zoom: { at(): number; by(factor: number): void } | null;
   quality: { pick: Pick } | null;
   /** Whether the world is only yours, so that it can stand still. */
   pauses: boolean;
@@ -25,7 +23,6 @@ interface Ways {
   /** Whether they let us record how they play, in the alpha (client/consent.ts). */
   records: { on: boolean } | null;
 }
-const STEP = 1.15, KEPT = 'zoom';
 /** The size of everything that lies over the world, in percent. public/still.js sets it before the page shows. */
 const SIZE = { kept: 'size', least: 70, most: 130, step: 10 };
 /** Small screens have room for less: a phone for hardly more than 100. still.js counts the same way. */
@@ -47,6 +44,7 @@ const KEYS: readonly (readonly [keys: readonly string[], does: string])[] = [
   [['E'], 'Use what is near'],
   [['1', '–', '9'], 'Take from the bar'],
   [['Scroll'], 'Go through the bar'],
+  [['Ctrl', 'Scroll'], 'Zoom (or pinch on a trackpad)'],
   [['Q'], 'Put away'],
   [['I'], 'Bag'],
   [['P'], 'Patchwork'],
@@ -72,7 +70,7 @@ const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6l10-
 const SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5v5h3.6l5 4V5.5l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path class="waves" d="M15.6 9.2a4 4 0 0 1 0 5.6M18.4 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path class="off" d="M3.5 3.5l17 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
 
 export class Menu {
-  readonly ways: Ways = { sound: null, zoom: null, quality: null, pauses: false, leaves: null, records: null };
+  readonly ways: Ways = { sound: null, quality: null, pauses: false, leaves: null, records: null };
   private readonly box = document.createElement('div');
   private readonly card = document.createElement('section');
   private readonly way = document.createElement('button');
@@ -88,16 +86,11 @@ export class Menu {
     shut.type = way.type = 'button'; shut.className = 'shut'; shut.textContent = '×'; shut.setAttribute('aria-label', 'Close the menu');
     shut.addEventListener('click', () => this.show(false));
     card.append(title, shut);
-    const { sound, zoom, quality } = this.ways;
+    const { sound, quality } = this.ways;
     // Letting go of it plays a note, because in a world that stands still there is nothing else to hear.
     const heard = () => { wake(); sing(660, 0.35, 0.12); };
     if (sound) this.loudness(card, 'Sounds', sound, soundVolume, heard);
     this.loudness(card, 'Music', music, musicVolume);
-    if (zoom) {
-      const by = (factor: number) => { zoom.by(factor); kept.write(KEPT, zoom.at()); };
-      this.steps(card, 'Zoom', () => `${Math.round(zoom.at() * 100)}%`, ['Further away', 'Closer'], way => by(STEP ** way));
-      box.addEventListener('wheel', e => { if (card.scrollHeight > card.clientHeight && card.contains(e.target as Node)) return; by(Math.exp(-e.deltaY * 0.0012)); this.draw(); }, { passive: true });
-    }
     this.steps(card, 'Interface size', () => `${sizeNow()}%`, ['Smaller', 'Larger'], way => resize(sizeNow() + way * SIZE.step));
     if (quality) this.row(card, 'Picture', ([['Low', 'low'], ['Normal', 'normal'], ['Auto', 'auto']] as const).map(([text, pick]) => [text, () => { quality.pick = pick; }, () => quality.pick === pick]));
     if (document.fullscreenEnabled) {
@@ -181,8 +174,6 @@ export class Menu {
   }
   /** A window such as the bag opened or closed. Only an interface above 100% has to know. */
   covered(by: boolean) { document.documentElement.classList.toggle('paned', by && sizeNow() > 100); }
-  /** How close this browser wants the world, if somebody chose that here. */
-  get zoomed(): number | null { return kept.read<number>(KEPT); }
 
   private draw() { for (const draw of this.draws) draw(); }
   /** How loud something is, and whether it is on at all. Moving the slider turns it on, and all the way down is the same as off, here and on the round button. Turned on again it is as loud as before. */

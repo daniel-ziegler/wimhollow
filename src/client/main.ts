@@ -173,11 +173,6 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
 hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 keepStates();
-{
-  const first = view.zoomed;
-  menu.ways.zoom = { at: () => first / view.zoomed, by: factor => view.zoom(1 / factor) };
-  if (menu.zoomed) view.zoom(1 / menu.zoomed);
-}
 if (OURS) view.dark = new DarkWatch(view.renderer.getContext() as WebGL2RenderingContext);
 const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, level => view.fit(level), text => hud.notice(text));
 menu.ways.quality = quality;
