@@ -1,12 +1,17 @@
 // The free alpha: people pick what they say to the moth and the heron. Whoever picks can always finish the story, and nobody can pick what isn't offered.
-import { expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
-import { folkPlaces, type FolkName } from '../src/rules/features/folk';
+import { FOLK, folkPlaces, type FolkName } from '../src/rules/features/folk';
 import { choiceOf } from '../src/rules/folk/choices';
 import { keptOf } from '../src/rules/folk/talks';
 import { LANDS } from '../src/rules/lands';
 import type { ClientMessage } from '../src/rules/protocol';
 import { World } from '../src/rules/world';
+
+// Off in the game for now, but it has to work once it is switched on again.
+const was = FOLK.on;
+beforeAll(() => { FOLK.on = true; });
+afterAll(() => { FOLK.on = was; });
 
 it('lets whoever picks at random get the lantern, and asks nobody', () => {
   const map = LANDS['gear-2'](), world = new World(map), skip = () => {};
