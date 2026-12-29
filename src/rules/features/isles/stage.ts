@@ -27,6 +27,8 @@ export interface Camp {
   readonly gives: Items;
   /** With a find that each person doesn't have yet, if there is one. */
   readonly rare?: true;
+  /** What else there is to get, in words. */
+  readonly bonus?: string;
   build(stage: Stage): void;
 }
 /** How dangerous the part of the game is that these camps are for, see kinds/lasting.ts. */
@@ -48,7 +50,7 @@ export class Squad {
 export interface Gate { readonly open: boolean; fall(): void }
 /** What browsers hear about a camp. */
 export type IsleNews =
-  | { t: 'mark'; mark: Mark; ms: number }
+  | { t: 'mark'; mark: Mark; ms: number; /** Nobody is hit there, though it lies in the mark. */ safe?: readonly Spot[] }
   | { t: 'roll'; id: number; x: number; z: number; way: number; long: number; speed: number; wide: number }
   | { t: 'burst'; x: number; z: number; radius: number; look: 'spores' | 'dust' | 'wind'; way?: number }
   | { t: 'bump'; id: number }
@@ -143,7 +145,7 @@ export class Stage {
   }
 
   /** The ground shows that something comes down there, and then it does. */
-  warn(mark: Mark, ms: number, then: () => void) { this.news({ t: 'mark', mark, ms }); this.later(ms, then); }
+  warn(mark: Mark, ms: number, then: () => void, safe?: readonly Spot[]) { this.news({ t: 'mark', mark, ms, ...(safe && { safe }) }); this.later(ms, then); }
   /** Hurts whoever stands there, enemies too. way: where it throws them, or away from its middle. */
   strike(mark: Mark, { damage = 16, push = 1, way, foes = 1, stuns = 0, spares }: { damage?: number; push?: number; way?: number; foes?: number; stuns?: number; spares?: (p: Spot) => boolean } = {}) {
     for (const p of this.able) if (isIn(mark, p) && !spares?.(p)) hurtPlayer(this.adventure, p, damage, way ?? Math.atan2(p.x - mark.x, p.z - mark.z), push);

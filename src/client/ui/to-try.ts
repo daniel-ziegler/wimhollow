@@ -4,7 +4,7 @@ import { REST, TRY } from '../address';
 import { FRESH, tryFresh } from '../fresh';
 import { FRESH_CRAFT, tryCraft } from '../fresh-craft';
 import { FRESH_REST } from '../fresh-rest';
-import { doneTests, keepAnswered, takeBack } from './answered';
+import { doneTests, keepAnswered, takeBack, without } from './answered';
 import { kept } from './pane';
 
 const CRAFT = TRY.includes('show=craft');
@@ -95,7 +95,7 @@ export const chosen = { id: '' };
 export function attempt(f: ToTry) {
   kept.write(TRIED, [...new Set([...kept.read<string[]>(TRIED) ?? [], mark(f)])].slice(-REMEMBERS));
   // Each of these is a page of its own.
-  if (PAGE === 'rest') location.assign(`/?test=rest&item=${f.id}`); else if (CRAFT) tryCraft(f.id); else tryFresh(f.id);
+  if (without.loads?.has(f.id)) without.loads.go(f.id); else if (PAGE === 'rest') location.assign(`/?test=rest&item=${f.id}`); else if (CRAFT) tryCraft(f.id); else tryFresh(f.id);
 }
 export function keepSaid(f: ToTry, said: string) {
   kept.write(SAID, Object.fromEntries([...Object.entries(words()).filter(([id]) => id !== f.id), [f.id, { round: f.round, words: said.slice(0, 200) }]].slice(-REMEMBERS)));

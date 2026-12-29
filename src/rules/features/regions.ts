@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import type { ItemId } from '../items';
 import { far } from '../numbers';
-import { LANDMARK_RADIUS, type LandmarkLook } from '../things';
+import { LANDMARK_RADIUS, type LandmarkLook, type Thing } from '../things';
 import type { Player } from '../world';
 import type { Region } from '../wide-map';
 import { areDensPlanned, densOf, impsIn, rouse } from './combat';
@@ -70,6 +70,9 @@ function sign(adventure: Adventure) {
   if (at.length !== (had?.at.length ?? 0)) adventure.news('regions', { big: at });
 }
 
+/** Who opens the chests in a world that is only for trying camps (isles/). */
+export const OPENERS = new WeakMap<Adventure, (player: Player, chest: Thing) => void>();
+
 export const regions: Feature = {
   gear: true,
   open(adventure) {
@@ -90,6 +93,8 @@ export const regions: Feature = {
   },
   use: {
     camp_chest(adventure, player, chest) {
+      const own = OPENERS.get(adventure);
+      if (own) { own(player, chest); return; }
       const what = CHESTS[String(chest.state.region)];
       if (!what || chest.state.open) return;
       const guards = [...impsIn(adventure).values()].filter(imp => guardsIt(imp, chest));

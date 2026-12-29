@@ -2,21 +2,25 @@
 import type { Adventure } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
 import { bossesOf } from '../rules/features/bosses';
-import { isIn, outOf } from '../rules/features/bosses/marks';
+import { isIn, outOf, type Mark } from '../rules/features/bosses/marks';
 import { wornBy } from '../rules/features/gear';
 import { drainPlayer, healthOf, HERO, impsIn, isDown, WEAPONS, weaponOf } from '../rules/features/combat';
 import { kindOf } from '../rules/features/kinds';
 import { isTucked, TOAD, toadOf, type ToadNews } from '../rules/features/toad';
+import type { IsleNews } from '../rules/features/isles/stage';
 import type { ServerMessage } from '../rules/protocol';
 import type { Player, World } from '../rules/world';
 
-interface Helper { player: Player; seq: number; freeAt: number; blows: number }
+interface Helper { player: Player; seq: number; freeAt: number; blows: number; /** In a camp: where they were a moment ago, to notice that a fence holds them up. */ was?: { x: number; z: number; at: number } }
 /** Somewhere that hurts. `seen` is when a person would have noticed it. */
 interface Danger { x: number; z: number; radius: number; seen: number; until: number }
 
 /** How long they need to notice an attack, in milliseconds. */
 const NOTICES = 350;
-const FAR = 14, HUNTS_WITHIN = 9;
+const FAR = 14, HUNTS_WITHIN = 9, CLOSE = 10;
+
+/** Where each of them walks in a camp: behind their leader as seen on the screen, so that they fit through a gate. */
+const BESIDE = [[1.5, 0.3], [0.3, 1.5], [1.7, 1.7]] as const;
 
 export class Helpers {
   private readonly all: Helper[] = [];
@@ -27,6 +31,10 @@ export class Helpers {
   runs = false;
   /** Set to let them fight every enemy nearby, and not only bosses. It lets whoever joins into the adventure, with their gear. */
   hunts: ((player: Player) => void) | null = null;
+
+  /** In the camps on islands (isles/): they keep closer, leave sleepers alone and step out of red ground. */
+  camps = false;
+  private marks: { mark: Mark; seen: number; until: number }[] = [];
 
   /** leader: whom they follow, and whose weapon they copy. */
   constructor(private readonly world: World, private readonly adventure: Adventure, private readonly leader: Player, private readonly tell: (message: ServerMessage) => void) {}
@@ -50,6 +58,7 @@ export class Helpers {
 
   /** Everything the world tells people, so that they see fire coming. */
   hear(message: ServerMessage) {
+    if (this.camps && message.t === 'news' && message.feature === 'isles') { const m = message.news as unknown as IsleNews, { now } = this.adventure; if (m.t === 'mark') this.marks.push({ mark: m.mark, seen: now + NOTICES, until: now + m.ms + 150 }); else if (m.t === 'begin') this.marks = []; return; }
     if (message.t !== 'news' || message.feature !== 'toad' || !this.all.length) return;
     const m = message.news as unknown as ToadNews, { now } = this.adventure;
     const add = (x: number, z: number, radius: number, lasts: number, notices = NOTICES) => this.dangers.push({ x, z, radius, seen: now + notices, until: now + lasts });
@@ -62,7 +71,7 @@ export class Helpers {
   step() {
     const { now } = this.adventure;
     if (this.practice) { this.all.forEach((h, i) => { this.stand(h, now); if (this.runs && i % 2) this.circle(h, now); }); return; }
-    this.dangers = this.dangers.filter(d => d.until > now);
+    this.dangers = this.dangers.filter(d => d.until > now); this.marks = this.marks.filter(m => m.until > now);
     this.all.forEach((helper, i) => this.play(helper, i, now));
   }
 
@@ -84,7 +93,7 @@ export class Helpers {
   /** The closest enemy that is near the leader too. */
   private nearest(me: Player) {
     const gap = (i: { x: number; z: number }, to: Player) => Math.hypot(i.x - to.x, i.z - to.z);
-    const imp = [...impsIn(this.adventure).values()].filter(i => i.state !== 'dead' && gap(i, this.leader) < HUNTS_WITHIN).sort((a, b) => gap(a, me) - gap(b, me))[0];
+    const imp = [...impsIn(this.adventure).values()].filter(i => i.state !== 'dead' && !(this.camps && i.rests) && gap(i, this.leader) < HUNTS_WITHIN).sort((a, b) => gap(a, me) - gap(b, me))[0];
     return imp ? { x: imp.x, z: imp.z, radius: kindOf(imp).target, near: kindOf(imp).target + 0.5 } : null;
   }
 
@@ -93,12 +102,14 @@ export class Helpers {
     if (isDown(adventure, me)) return;
     const mine = weaponOf(wornBy(adventure, me)), wanted = weaponOf(wornBy(adventure, leader)) === 'fists' ? 'fists' : 'thorn_sword';
     if (!this.hunts && mine !== wanted) { if (wanted === 'thorn_sword') adventure.give(me, { thorn_sword: 1 }); else adventure.take(me, { thorn_sword: 1 }); }
-    if (Math.hypot(me.x - leader.x, me.z - leader.z) > FAR) { adventure.moveTo(me, leader.x + 1.5, leader.z + 0.5); return; }
+    if (Math.hypot(me.x - leader.x, me.z - leader.z) > (this.camps ? CLOSE : FAR)) { const beside = this.camps && !adventure.land.canWalk(leader.x + 1.5, leader.z + 0.5) ? 0 : 1; adventure.moveTo(me, leader.x + 1.5 * beside, leader.z + 0.5 * beside); return; }
 
     let dx = 0, dz = 0, flees = false;
     const flee = (from: { x: number; z: number }, much = 1) => { const d = Math.hypot(me.x - from.x, me.z - from.z) || 0.01; dx += (me.x - from.x) / d * much; dz += (me.z - from.z) / d * much; flees = true; };
     const near = (at: { x: number; z: number }, radius: number) => Math.hypot(me.x - at.x, me.z - at.z) < radius + 0.2;
     for (const d of this.dangers) if (now >= d.seen && near(d, d.radius)) flee(d, 2);
+
+    for (const m of this.marks) if (now >= m.seen && isIn(m.mark, me, 0.45)) { const way = outOf(m.mark, me); dx += Math.sin(way); dz += Math.cos(way); flees = true; }
 
     const alive = boss && boss.act !== 'beaten' && boss.act !== 'rise' && !isTucked(boss.act) ? boss : null, weapon = WEAPONS[this.hunts ? mine : wanted];
     if (alive) {
@@ -123,7 +134,7 @@ export class Helpers {
     if (!flees) {
       // Each one comes from its own side.
       const way = foe ? Math.atan2(leader.x - foe.x, leader.z - foe.z) + (i % 2 ? -1 : 1) * 1.9 : 0;
-      const goal = small ? { x: small.x, z: small.z } : foe ? { x: foe.x + Math.sin(way) * foe.near, z: foe.z + Math.cos(way) * foe.near } : { x: leader.x + (i % 2 ? -1.8 : 1.8), z: leader.z + 0.8 };
+      const goal = small ? { x: small.x, z: small.z } : foe ? { x: foe.x + Math.sin(way) * foe.near, z: foe.z + Math.cos(way) * foe.near } : this.camps ? { x: leader.x + BESIDE[i % 3]![0], z: leader.z + BESIDE[i % 3]![1] } : { x: leader.x + (i % 2 ? -1.8 : 1.8), z: leader.z + 0.8 };
       const away = Math.hypot(goal.x - me.x, goal.z - me.z);
       if (away > 0.5) { dx = (goal.x - me.x) / away; dz = (goal.z - me.z) / away; }
       if (aim && !busy && Math.hypot(aim.x - me.x, aim.z - me.z) < weapon.reach + aim.radius + 0.2) {
@@ -132,6 +143,11 @@ export class Helpers {
         if (now > h.freeAt + HERO.chain) h.blows = 0;
         h.freeAt = now + weapon.moves[h.blows++ % weapon.moves.length]!.time + 40;
       }
+    }
+    if (this.camps && now >= (h.was?.at ?? 0)) {
+      const stuck = h.was && !busy && !flees && (dx || dz) && Math.hypot(me.x - h.was.x, me.z - h.was.z) < 0.3;
+      h.was = { x: me.x, z: me.z, at: now + 1000 };
+      if (stuck) { adventure.moveTo(me, leader.x, leader.z); return; }
     }
     const long = Math.max(1, Math.hypot(dx, dz)) / (busy ? 0.6 : 1);
     if (dx || dz) this.world.receive(me, ++h.seq, [{ dx: dx / long, dz: dz / long }]);

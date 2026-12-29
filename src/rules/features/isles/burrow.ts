@@ -13,6 +13,7 @@ export const burrow: Camp = {
   name: 'The Greedy Burrow', people: 'One for the first room, four for the last',
   line: 'Three rooms, each much harder than the last and worth much more. What you find is only yours once you ring the bell of a room and go home. If everyone falls first, half of it is gone.',
   gives: {}, rare: true,
+  bonus: 'First room 1 Blue silk and 1 Golden acorn, second 2 Blue silk, 2 Golden acorns and 3 Gem seeds, last 3 Violet silk, 4 Golden acorns and a rare find',
   build(s: Stage) {
     const pot: Partial<Record<ItemId, number>> = {}, gates: Gate[] = [];
     let ends = false, lost = false, room = 0;

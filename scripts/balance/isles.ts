@@ -12,6 +12,7 @@ import { SPIRIT } from '../../src/rules/spirit';
 import { islesLand, onIsle, ISLE_IDS, type At, type IsleId } from '../../src/rules/isles-land';
 import type { Land } from '../../src/rules/land';
 import { World } from '../../src/rules/world';
+import { sewnBoard } from '../../src/rules/features/feel-try';
 import { GEAR, mean, quiet, random } from './camp-fight';
 import { equip } from './fight';
 
@@ -100,7 +101,9 @@ function run(id: IsleId, people: number, gear: keyof typeof GEAR, seed: number, 
   if (say && !stage.done) { const l = bots[0]!, m = onIsle(id, [0, 0]), dx = l.p.x - m.x, dz = l.p.z - m.z; console.log('   ends at', (0.743 * dx - 0.669 * dz).toFixed(1), (-0.669 * dx - 0.743 * dz).toFixed(1), 'way', l.way, 'at', l.p.x, l.p.z, stage.foesHere.map(f => `${f.kind} ${f.state} ${Math.hypot(f.x - l.p.x, f.z - l.p.z).toFixed(1)} target ${f.target}`).join('; ')); }
   return { seconds, falls: falls / people, hurt: mean(hurt), done: stage.done, goal, stuck, began, left: stage.foesHere.length };
 }
-const { ONLY, RUNS = '3', SAY, GEARS = 'level 7' } = process.env;
+// What people wear on the page itself.
+GEAR.page = { pieces: sewnBoard('keen').pieces.map(({ item, x, y, turn }) => [item, x, y, turn]) as never, late: 0.5 };
+const { ONLY, RUNS = '3', SAY, GEARS = 'page' } = process.env;
 for (const id of ISLE_IDS) {
   if (ONLY && !ONLY.split(',').includes(id)) continue;
   for (const gear of GEARS.split(',')) {

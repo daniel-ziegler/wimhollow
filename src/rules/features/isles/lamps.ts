@@ -15,7 +15,7 @@ const LAMPS: readonly { look: LampLook; at: readonly [number, number]; crew: rea
 export const lamps: Camp = {
   name: 'Three Lamps', people: 'Three or four',
   line: 'Three lamps make the leader in the middle stronger. Red brings fire from the sky, gold calls helpers, green heals it. Put them out in any order, or be bold: each one that still burns when it falls adds a Violet silk.',
-  gives: { violet_silk: 2, golden_acorn: 4, thistle_tuft: 8 }, rare: true,
+  gives: { violet_silk: 2, golden_acorn: 4, thistle_tuft: 8 }, rare: true, bonus: 'One more Violet silk for each lamp that still burns when the leader falls',
   build(s: Stage) {
     for (const r of [-1, 1]) { s.fence([r * 11, 3.6], [r * 8.4, 8.6]); s.fence([r * 4.6, -11], [r * 9.6, -7]); s.put('banner', r * 9.8, -0.4); }
     s.put('banner', -3.4, 11); s.put('banner', 3.4, 11);
