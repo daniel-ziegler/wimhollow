@@ -16,10 +16,10 @@ import type { FeatureView, Near, Scene } from './scene';
 
 /** Screen height of a tile of depth and of a tile of height. */
 const SIN = 0.6428, COS = 0.766;
-/** The door, in milliseconds: when it begins to sink once the cave has come up, and how long that takes. */
-const WAITS = 250, TAKES = 2200;
-/** How it comes out of the ground where its puzzle sank, as in puzzle.ts, how it goes again once you have walked out, and how far down it begins. */
-const COMES = { waits: 300, takes: 3300 }, GOES = { waits: 250, takes: 2400 }, DEEP = 3.7;
+/** The door, in milliseconds: when it begins to sink once the cave has come up, how long that takes, and how fast it shuts again behind you. */
+const WAITS = 250, TAKES = 2200, SHUTS = 600;
+/** How it comes out of the ground where its puzzle sank, as in puzzle.ts, how it goes again once you have stepped out and its door has shut, and how far down it begins. */
+const COMES = { waits: 300, takes: 3300 }, GOES = { waits: 800, takes: 2400 }, DEEP = 3.7;
 /** How long it takes to get dark around you when you come in. */
 const DARKENS = 320;
 
@@ -141,10 +141,10 @@ function one(game: Game, at: Old) {
     group, lamps, nudge,
     welcome() { shut = none = stood = false; whole = false; opened = comes = whirls = goes = null; },
     frame(now: number, elapsed: number, state: ThingState | undefined, near?: Near) {
-      const is = hasCave(state);
+      const is = hasCave(state) && caveIn(state) !== CAVE.goes;
       if (is) { stood = true; goes = null; } else if (stood) { stood = false; goes = now; }
       if (goes !== null && now - goes > GOES.waits + GOES.takes + 700) goes = null;
-      // Until it is all the way down it still looks as it did, with its door open.
+      // Until it is all the way down it still looks as it did, but its door comes up again at once.
       const there = is || goes !== null, cave = is ? caveIn(state) : CAVE.given, open = there && cave >= CAVE.open, shows = there && (near?.(at.x, at.z, 6) ?? true);
       lamps.length = 0; nudge.x = nudge.z = 0; group.visible = shows;
       if (there && !open) { shut = true; opened = null; } else if (shut) { shut = false; opened = now; }
@@ -154,7 +154,7 @@ function one(game: Game, at: Old) {
       if (!made) make();
       // The ground of the mountain is a little uneven, so there it stands a little higher.
       if (group.position.y) bare(at.x, at.z, 3.9);
-      const isIn = game.me ? isInside(at, game.me.shown) : false, t = !open ? 0 : opened === null ? 1 : clamp((now - opened - WAITS) / TAKES);
+      const isIn = game.me ? isInside(at, game.me.shown) : false, t = !open ? 0 : goes !== null ? 1 - ease((now - goes) / SHUTS) : opened === null ? 1 : clamp((now - opened - WAITS) / TAKES);
       out.visible = !isIn; within.visible = isIn;
       show.value = isIn ? Math.min(1, show.value + elapsed / DARKENS) : 0;
       slab.visible = t < 1;
@@ -168,7 +168,7 @@ function one(game: Game, at: Old) {
       nudge.x = Math.sin(now / 21) * shakes; nudge.z = Math.sin(now / 17) * shakes;
       const shines = isIn && moving ? moving.frame(now, elapsed, whirls === null ? Infinity : now - whirls) : 0;
       if (isIn) lamps.push({ x: at.x, y: group.position.y + CRYSTAL.y, z: at.z, wide: 6 + 3 * shines, color: LAMPLIGHT.mint });
-      else if (t > 0) lamps.push({ x: at.x + 2.2 * Math.sin(FRONT), y: group.position.y + 1, z: at.z + 2.2 * Math.cos(FRONT), wide: 3 * t, color: LAMPLIGHT.mint });
+      else if (t > 0 && up > 0) lamps.push({ x: at.x + 2.2 * Math.sin(FRONT), y: group.position.y + 1, z: at.z + 2.2 * Math.cos(FRONT), wide: 3 * t, color: LAMPLIGHT.mint });
     },
   };
 }
