@@ -52,6 +52,7 @@ const ACTS = {
   'right click': async ({ page, tick }) => { for (const hold of [60, 900]) { await page.mouse.down({ button: 'right' }); await tick(hold); await page.mouse.up({ button: 'right' }); await tick(1300); } },
   walking: async ({ page, tick }) => { for (const key of ['d', 'a', 'd']) { await page.keyboard.down(key); await tick(900); await page.keyboard.up(key); } await tick(700); },
   turning: async ({ page, tick }, me) => { for (let i = 0; i <= 90; i++) { const a = i / 90 * Math.PI * 4; await page.mouse.move(me.x + Math.cos(a) * 180, me.y + Math.sin(a) * 180); await tick(1000 / 60); } await tick(500); },
+  'swings while turning': async ({ page, tick }, me) => { await page.mouse.down(); for (let i = 0; i <= 90; i++) { const a = i / 90 * Math.PI * 4; await page.mouse.move(me.x + Math.cos(a) * 180, me.y + Math.sin(a) * 180); await tick(50); } await page.mouse.up(); await tick(700); },
   dashing: async ({ page, tick }) => { for (const key of ['d', 'a']) { await page.keyboard.down(key); await tick(250); await page.keyboard.press('Space'); await tick(700); await page.keyboard.up(key); await tick(400); } },
   'swings while walking': async ({ page, tick }) => { await page.mouse.down(); for (const key of ['d', 'a']) { await page.keyboard.down(key); await tick(1300); await page.keyboard.up(key); } await page.mouse.up(); await tick(700); },
   'middle click': async ({ page, tick }) => { for (const hold of [60, 900]) { await page.mouse.down({ button: 'middle' }); await tick(hold); await page.mouse.up({ button: 'middle' }); await tick(1300); } },
@@ -61,14 +62,19 @@ const ACTS = {
   // Each blow goes another eighth of the way round.
   'all around': async ({ page, tick }, me) => { await page.mouse.down(); for (let i = 0; i < 16; i++) { const a = i / 8 * Math.PI * 2; await page.mouse.move(me.x + Math.cos(a) * 180, me.y + Math.sin(a) * 180); await tick(420); } await page.mouse.up(); await tick(900); },
 };
-const all = [], sunk = [];
+const all = [], sunk = [], hits = [], coats = [];
 /** What goes further into the ground than this is seen, in the figure's own units. */
 const DEEP = 0.3;
 function note(weapon, act, seen) {
   const time = []; seen.reduce((sum, s, i) => (time[i] = sum + s.seconds * 1000), 0);
   const deep = seen.map(s => -(s.at.lowest?.[1] ?? 0)), worst = deep.reduce((most, v, i) => (v > deep[most] ? i : most), 0);
   if (deep[worst] > DEEP) sunk.push({ weapon, act, much: deep[worst], ms: Math.round(time[worst]), long: Math.round(seen.reduce((sum, s, i) => sum + (deep[i] > DEEP ? s.seconds * 1000 : 0), 0)) });
-  for (const part of Object.keys(seen[0]?.at ?? {}).filter(part => part !== 'lowest')) for (const s of sudden(part, seen.map(s => s.at[part] ?? seen[0].at[part]))) all.push({ weapon, act, part, kind: s.kind, much: s.much, ms: Math.round(time[s.at]) });
+  // How far a bow is from the face and the clothes, which is there only while someone draws it.
+  const near = seen.map(s => s.at.face?.[1] ?? Infinity), nearest = near.reduce((least, v, i) => (v < near[least] ? i : least), 0);
+  if (near[nearest] < 0) hits.push({ weapon, act, much: -near[nearest], ms: Math.round(time[nearest]), long: Math.round(seen.reduce((sum, s, i) => sum + (near[i] < 0 ? s.seconds * 1000 : 0), 0)) });
+  const off = seen.map(s => s.at.robe?.[0] ?? Infinity), closest = off.reduce((least, v, i) => (v < off[least] ? i : least), 0);
+  if (off[closest] < -DEEP) coats.push({ weapon, act, much: -off[closest], ms: Math.round(time[closest]), long: Math.round(seen.reduce((sum, s, i) => sum + (off[i] < -DEEP ? s.seconds * 1000 : 0), 0)) });
+  for (const part of Object.keys(seen[0]?.at ?? {}).filter(part => part !== 'lowest' && part !== 'face' && part !== 'robe')) for (const s of sudden(part, seen.map(s => s.at[part] ?? seen[0].at[part]))) all.push({ weapon, act, part, kind: s.kind, much: s.much, ms: Math.round(time[s.at]) });
 }
 async function play(weapon) {
   const it = await film(`${base}/?test=feel&feel=${weapon},-,yellow_pendant,leather_boots&fight=still`), { page, tick } = it;
@@ -95,6 +101,8 @@ for (const weapon of weapons) {
   console.log(`${weapon === '-' ? 'empty hands' : weapon}: ${worst.length ? '' : 'smooth'}`);
   for (const [key, { times, much, ms }] of worst.slice(0, most)) console.log(`  ${key} ${times} times, at most ${much.toFixed(1)} at ${ms} ms`);
   for (const { act, much, ms, long } of sunk.filter(s => s.weapon === weapon)) console.log(`  ${act}, IN THE GROUND for ${long} ms, at most ${much.toFixed(1)} deep at ${ms} ms`);
+  for (const { act, much, ms, long } of hits.filter(s => s.weapon === weapon)) console.log(`  ${act}, IN THE FACE for ${long} ms, at most ${much.toFixed(1)} deep at ${ms} ms`);
+  for (const { act, much, ms, long } of coats.filter(s => s.weapon === weapon)) console.log(`  ${act}, IN THE COAT for ${long} ms, at most ${much.toFixed(1)} deep at ${ms} ms`);
 }
-if (strict && (all.length || sunk.length)) process.exitCode = 1;
+if (strict && (all.length || sunk.length || hits.length || coats.length)) process.exitCode = 1;
 process.exit();

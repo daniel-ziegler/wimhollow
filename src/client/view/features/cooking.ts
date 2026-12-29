@@ -69,7 +69,7 @@ const pot = () => join([
   soft(tube([[0, -0.05, -0.062], [0, -0.01, -0.068], [0, 0.042, -0.04], [0, 0.056, 0], [0, 0.042, 0.04], [0, -0.01, 0.066], [0, -0.07, 0.05], [0, -0.125, 0], [0, -0.185, -0.04], [0, -0.226, -0.012], [0, -0.222, 0.03], [0, -0.18, 0.052], [0, -0.15, 0.066]], () => 0.017, 40, 9), [0x4b4676, 0x8f89b6, 0xcbc6e6]),
 ]);
 const spoon = () => join([stick([[0, -0.08, 0], [0, 0.2, 0], [0.01, 0.46, 0]], 0.021, TONES.wood), soft(put(new THREE.SphereGeometry(1, 10, 8), [0, -0.1, 0], [0, 0, 0], [0.055, 0.075, 0.03]), TONES.wood)]);
-const SOUPS: Record<Ingredient | 'water', Tones> = {
+export const SOUPS: Record<Ingredient | 'water', Tones> = {
   water: [0x2f7f9c, 0x66bccb, 0xb6ecee], starberry: [0xa02a44, 0xec5560, 0xffa38e], dewberry: [0x44348a, 0x7b69cc, 0xb8abf2], cloudberry: [0xcf7430, 0xfbb04c, 0xffe19a],
   bellsquash: [0xb85a34, 0xf28d42, 0xffc27c], moonmorel: [0x6d74b8, 0xaebaf0, 0xe9efff], glowcap: [0x2f86a8, 0x62cfe0, 0xbdf7f0],
   unicorn_carrot: [0xb8562c, 0xf58f45, 0xffcb8c], acorn_squash: [0x8a5a2c, 0xd99a45, 0xf6d08a], elderberry: [0x2c2458, 0x54479c, 0x9a90de], lantern_gourd: [0xb86a22, 0xf7ad3a, 0xffe08c], bilberry: [0x26407e, 0x4a78c8, 0x9cc4f4],

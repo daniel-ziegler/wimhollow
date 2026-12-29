@@ -52,7 +52,7 @@ export function planFor(land: Land, people: Iterable<Spot>, piece: Stands, x: nu
   // Under a treetop nobody would find it again.
   if (piece === 'storage_chest' && hidden(land, spot.x, spot.z)) return null;
   for (const t of land.things.values()) {
-    const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board);
+    const garden = t.kind === 'garden' && !t.state.gone && ALL_GARDENS.find(g => g.id === t.state.board);
     if (garden && near(t) < reachOf(garden) + GARDEN_ROOM) return null;
     if (t.kind === 'cairns' && near(t) < CAIRNS_REACH) return null;
     // A rock that was mined comes back.

@@ -3,6 +3,7 @@ import './no-lab';
 import { isHalted } from './pace';
 import './ui/unchanged';
 import './ui/sideways';
+import { keepStates } from './ui/states';
 import { APART, AS_ALPHA, FRONT, KEEPS, OURS, query, SOLO, STAGE, START, TRY, WORLD } from './address';
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
@@ -161,6 +162,7 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
 }) : null;
 hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
+keepStates();
 {
   const first = view.zoomed;
   menu.ways.zoom = { at: () => first / view.zoomed, by: factor => view.zoom(1 / factor) };

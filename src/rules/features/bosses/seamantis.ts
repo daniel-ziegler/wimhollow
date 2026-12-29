@@ -84,6 +84,8 @@ export class Seamantis extends Boss {
   protected override passes(p: Player) { return !this.counts(p) || (!this.hitBy.has(p.id) && (this.adventure.land.map.wild?.path(p.x, p.z) ?? 99) < ON_PATH); }
   /** On the longer first trail she is the end of it: whoever isn't that far can't fight her. */
   protected override counts(p: Player) { return !isOnOwn(this.adventure, p) || hasOwnReached(this.adventure, p, 'mantis'); }
+  /** Closer than for others, so that nobody wakes her from the path. */
+  protected override readonly wakesWithin = 4.5;
   /** And she sleeps until everyone who still goes along it has come that far, and is with her. Whoever has beaten her before can wake her any time. */
   protected override canWake(p: Player) { return this.counts(p) && waitsFor(this.adventure, p) === null; }
   /** She is gentle to whoever meets her for the first time, also when the others have beaten her long ago. */
