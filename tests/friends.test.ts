@@ -1,7 +1,7 @@
 // Who gets into a world for friends, and as whom. A mistake here lets strangers in or gives someone's character away.
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
-import { newCode, readCode, showCode, WORLDS_A_DAY } from '../src/rules/friends';
+import { MOST_MEMBERS, newCode, readCode, seenName, showCode, WORLDS_A_DAY } from '../src/rules/friends';
 import { CodeSave } from '../src/server/code-save';
 import { fingerprint, FriendsSave, randomBytes } from '../src/server/friends-save';
 import type { Database, Row } from '../src/server/save';
@@ -84,4 +84,18 @@ it('reads codes as people type them, and limits how many worlds one network open
   expect([codes.tidy(), codes.mayOpen('home')]).toEqual([false, true]);
   expect([codes.add(OLD, 'a'), codes.add(OLD, 'b'), codes.find(OLD)]).toEqual([true, false, 'a']);
   expect(await fingerprint('a', 's')).not.toBe(await fingerprint('b', 's'));
+});
+
+it('gives the places of removed people to others', () => {
+  const { save } = world(), come = (i: number) => save.join(save.world!.code, `P${i}`, `p${i}`, 2);
+  for (let i = 1; i < MOST_MEMBERS; i++) come(i);
+  expect(come(99)).toBe('too-many');
+  save.remove('P1'); save.renew(NEW);
+  expect(come(99)).toMatchObject({ name: 'P99' });
+  expect(come(100)).toBe('too-many');
+});
+
+it('lets nobody in under a name that looks like another or like none', () => {
+  expect(['Ada\uFE0F', 'A\u034Fda', '\u3164Ada', 'Ada'].map(seenName)).toEqual(['Ada', 'Ada', 'Ada', 'Ada']);
+  expect(['\u3164', '\uFE0F', 5].map(seenName)).toEqual([null, null, null]);
 });
