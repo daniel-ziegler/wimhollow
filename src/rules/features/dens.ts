@@ -311,7 +311,7 @@ export class Dens {
   /** Someone of this home comes, who lasts as long as they do there. The very first imps never last longer. */
   private lives(den: Den, at: Spot, kind: ImpKind, rank = 0): Imp | null {
     if (!LASTING.on || !this.adventure.gear || den === this.first || isIntro(this.adventure)) return this.imps.spawn(at.x, at.z, null, kind, rank);
-    return this.imps.spawn(at.x, at.z, null, kind, rank, lastsAt(kind, dangerOf(this.adventure, den, this.fromStart(den)), rank));
+    return this.imps.spawn(at.x, at.z, null, kind, rank, lastsAt(kind, dangerOf(this.adventure, den, this.fromStart(den)), rank, this.strong(den) !== null));
   }
   /** How many live together there this time, however many people play. Only the difficulty changes it, and never for the first imps. */
   private size(den: Den): number { const strong = this.strong(den); if (strong) return strong.length; return den === this.first ? (isIntro(this.adventure) ? this.usual(den) : WIDE.later) : manyIn(this.adventure, this.usual(den)); }

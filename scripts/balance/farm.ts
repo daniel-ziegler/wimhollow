@@ -48,7 +48,7 @@ for (let seed = 1; seed <= SEEDS; seed++) {
   adventure.remember('guide:step', 99); adventure.remember('seamantis:back', 1); adventure.remember('bellwether:back', 1); adventure.remember('tiers:days', [16, 0]);
   const dens = densOf(adventure).finish(), inner = dens as unknown as { size(den: Den): number; fromStart(den: Den): number }
   /** Who is in a home when it fills up. */
-  const fill = (den: Den): Foe[] => { const strong = dens.strong(den), ranks = dens.ranksOf(den, inner.size(den), true); return ranks.map((rank, i) => ({ kind: strong?.[i]?.[0] ?? den.crew?.[i % den.crew.length] ?? den.kind, rank })).map(f => (lasting ? { ...f, lasts: lastsAt(f.kind, dangerOf(adventure, den, inner.fromStart(den)), f.rank) } : f)); };
+  const fill = (den: Den): Foe[] => { const strong = dens.strong(den), ranks = dens.ranksOf(den, inner.size(den), true); return ranks.map((rank, i) => ({ kind: strong?.[i]?.[0] ?? den.crew?.[i % den.crew.length] ?? den.kind, rank })).map(f => (lasting ? { ...f, lasts: lastsAt(f.kind, dangerOf(adventure, den, inner.fromStart(den)), f.rank, !!strong) } : f)); };
   /** How many rare drops each person gets on average for a home, asked many times because high tiers are rare. */
   const odds = new Map<string, number>(), rareIn = (den: Den, kind: ImpKind) => {
     const key = `${den.x},${den.z},${kind}`, had = odds.get(key), times = 60 * (dens.strong(den) && !process.env.OLD ? 1 / STRONGHOLD.rare : 1);

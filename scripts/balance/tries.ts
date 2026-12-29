@@ -14,5 +14,5 @@ const steps = (process.env.LASTS ?? '').split(',').map(Number);
 if (steps.length === 4) LASTING.by = LASTING.by.map(([from, times], i) => [from, i ? steps[i - 1]! : times] as const);
 // SHARES=cub:0.5,imp:1 gives those kinds another part of it.
 for (const one of (process.env.SHARES ?? '').split(',').filter(Boolean)) { const [kind, part] = one.split(':') as [keyof typeof LASTING.share, string]; LASTING.share[kind] = Number(part); }
-// STILL=0.5: how much of their share the slow kinds keep from Elite on.
-if (process.env.STILL) LASTING.still = Number(process.env.STILL);
+// RANKS=1,1,1,1,1,1: how much of it each step of the ladder gets, from Grunt to Champion.
+if (process.env.RANKS) LASTING.ranks = process.env.RANKS.split(',').map(Number);
