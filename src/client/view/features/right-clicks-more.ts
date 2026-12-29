@@ -34,8 +34,8 @@ sliders('acorn_maul', 'Hook', { wide: HOOK.wide, ahead: specialOf('acorn_maul').
 const RAINS = sliders('ramhorn_bow', 'Rain of arrows', { wide: RAIN.wide, damage: specialOf('ramhorn_bow').damage, hits: RAIN.hits, every: RAIN.every, falls: RAIN.falls, many: 9, size: 0.85, clear: 0.7 }, {
   wide: ['How wide, in tiles', 0.5, 5], damage: ['Damage of each hit', 0, 30], hits: ['How many hits', 1, 15], every: ['Time between two hits, ms', 100, 1000], falls: ['Until the first come down, ms', 100, 1500], many: ['Arrows for each hit', 2, 30], size: ['Size of an arrow, 1 is as when you shoot', 0.3, 2], clear: ['How solid an arrow is', 0.1, 1],
 }, ({ wide, damage, hits, every, falls }) => { Object.assign(RAIN, { wide, hits: Math.round(hits), every, falls }); specialOf('ramhorn_bow').damage = damage; });
-const PETAL = sliders('bloom_staff', 'Blast and petals', { wide: specialOf('bloom_staff').reach, throws: PETALS.throws, burst: specialOf('bloom_staff').damage, lasts: PETALS.lasts / 1000, near: PETALS.near, size: 0.58, out: 0.85, turns: 0.55, weaves: 0.34, glow: 1, dust: 26 }, {
-  wide: ['How wide the blast is, in tiles', 1, 7], throws: ['How far it throws, in tiles', 0, 10], burst: ['Damage of a blast', 0, 40], lasts: ['How long the petals stay, s', 1, 30], near: ['Friends this close get them, in tiles', 0, 10], size: ['Size of a petal', 0.1, 1], out: ['Distance from the body', 0.3, 1.6], turns: ['Turns in a second', 0, 2], weaves: ['How far they weave up and down', 0, 0.6], glow: ['Glow', 0, 2.5], dust: ['Stardust', 0, 120],
+const PETAL = sliders('bloom_staff', 'Blast and petals', { wide: specialOf('bloom_staff').reach, throws: PETALS.throws, burst: specialOf('bloom_staff').damage, lasts: PETALS.lasts / 1000, near: PETALS.near, size: 0.58, out: 0.85, turns: 0.55, weaves: 0.34, glow: 1 }, {
+  wide: ['How wide the blast is, in tiles', 1, 7], throws: ['How far it throws, in tiles', 0, 10], burst: ['Damage of a blast', 0, 40], lasts: ['How long the petals stay, s', 1, 30], near: ['Friends this close get them, in tiles', 0, 10], size: ['Size of a petal', 0.1, 1], out: ['Distance from the body', 0.3, 1.6], turns: ['Turns in a second', 0, 2], weaves: ['How far they weave up and down', 0, 0.6], glow: ['Glow', 0, 2.5],
 }, ({ wide, throws, lasts, near, burst }) => { Object.assign(PETALS, { lasts: lasts * 1000, near, throws }); Object.assign(specialOf('bloom_staff'), { damage: burst, reach: wide }); });
 sliders('cloud_staff', 'Burst of light', { wide: specialOf('cloud_staff').reach, damage: specialOf('cloud_staff').damage, away: specialOf('cloud_staff').push, heals: BURST.heals }, { wide: ['How far, in tiles', 1, 8], damage: ['Damage', 0, 40], away: ['Pushes them away', 0, 25], heals: ['With Life: heals friends by', 0, 40] },
   ({ wide, damage, away, heals }) => { Object.assign(specialOf('cloud_staff'), { reach: wide, damage, push: away }); BURST.heals = heals; });
@@ -119,7 +119,7 @@ function live(game: Game): Scene {
         fight.note({ t: 'wave', by: m.by, x: m.x, z: m.z, dir: 0, n: 1 });
       }
     },
-    frame(now, passed) {
+    frame(now) {
       for (const r of [...roots]) {
         const ms = now - r.at;
         if (ms > GRABS + PULLS + GOES) { roots.splice(roots.indexOf(r), 1); drop(r); continue; }
@@ -148,7 +148,7 @@ function live(game: Game): Scene {
       const mine = fight.swings.get(game.you), me = game.people.get(game.you);
       if (mine?.weapon === 'bloom_staff' && mine.move && me && mine.at > blew) { blew = mine.at; blast(me.shown.x, me.shown.z, specialOf('bloom_staff').reach, edgeOf(game), now); }
       for (const [who, w] of worn) if (now > w.until + 200 || !game.people.has(who)) worn.delete(who);
-      petals.frame(now, passed, [...worn].map(([who, w]) => [w, game.people.get(who)!.shown] as const), airOf(game), FACING);
+      petals.frame(now, [...worn].map(([who, w]) => [w, game.people.get(who)!.shown] as const), airOf(game), FACING);
     },
   };
 }

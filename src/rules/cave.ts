@@ -37,6 +37,8 @@ export const FRONT = 0.733;
 export const INSIDE = { wide: 2.95, deep: 2.15, z: -0.35 } as const;
 /** The door, half as wide as it is, and how far it lies toward the camera. */
 export const MOUTH = { wide: 0.72, z: 1.95 } as const;
+/** Where its two doors stand while they are open, on both sides of the way in. The front of the stones beside the door covers the rest of them. */
+const DOORS = [{ x: 1.1, z: 2.63 }, { x: 1.17, z: 2.84 }], DOOR_THICK = 0.13;
 /** The old machine in the middle, which people read. */
 export const MACHINE = { radius: 0.66, reach: 2 } as const;
 
@@ -74,7 +76,7 @@ export const CAVE_ROOM = 4.4;
 export interface CaveWalls extends Spot { readonly reach: number; readonly solids: readonly (Spot & { readonly radius: number; readonly tip?: boolean })[] }
 /** shut: 'behind' for a door that shuts right behind someone, which leaves them the sill to stand on. */
 export function wallsOf(at: Spot, shut: boolean | 'behind'): CaveWalls {
-  const spots = [{ x: 0, z: -0.35, wide: MACHINE.radius }, ...[-1, 1].map(s => ({ x: s * (MOUTH.wide + 0.5), z: MOUTH.z + 0.05, wide: 0.5 })), ...(shut ? [shut === 'behind' ? { x: 0, z: MOUTH.z - 0.25, wide: 0.5 } : { x: 0, z: MOUTH.z, wide: 0.8 }] : [])], many = 30;
+  const spots = [{ x: 0, z: -0.35, wide: MACHINE.radius }, ...[-1, 1].map(s => ({ x: s * (MOUTH.wide + 0.5), z: MOUTH.z + 0.05, wide: 0.5 })), ...(shut ? [shut === 'behind' ? { x: 0, z: MOUTH.z - 0.25, wide: 0.5 } : { x: 0, z: MOUTH.z, wide: 0.8 }] : [-1, 1].flatMap(s => DOORS.map(({ x, z }) => ({ x: s * x, z, wide: DOOR_THICK }))))], many = 30;
   for (let i = 0; i < many; i++) {
     const turn = (i + 0.5) / many * Math.PI * 2, back = (1 - Math.cos(turn)) / 2, off = 0.32 - 0.4 * back * back, x = Math.sin(turn) * (INSIDE.wide + off), z = INSIDE.z + Math.cos(turn) * (INSIDE.deep + off);
     if (z < 0 || Math.abs(x) > MOUTH.wide + 0.4) spots.push({ x, z, wide: 0.38 });

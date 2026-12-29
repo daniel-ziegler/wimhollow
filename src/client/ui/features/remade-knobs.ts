@@ -15,6 +15,7 @@ import { RARE_ODDS } from '../../../rules/features/drops';
 import { LAND } from '../../view/features/land-marks';
 import { REMADE, remadeAnew, useRemade } from '../../../rules/features/kinds/remade';
 import { CHASE } from '../../../rules/features/kinds/thistle-cub';
+import { TURNING } from '../../../rules/features/kinds/turning';
 import { LURK } from '../../../rules/features/kinds/thistlurk';
 import { WOOL, WOOLS } from '../../../rules/features/kinds/woolgather';
 import { button, inWords, isMoved, sliderLine, type Slider } from './feel-knobs';
@@ -40,7 +41,9 @@ const CLIMB: readonly (readonly [MoreId, ImpKind, part: string, name: string, mo
   ['blasts', 'oompaw', 'Blarebell', 'more blasts in a row', 3], ['moletain', 'moletain', 'Grumpeak', 'more charges in a row, if it misses', 4], ['rocks', 'netter', 'Snare imp', 'more rocks in a row', 4],
 ];
 const climbs = CLIMB.flatMap(([id, kind, part, name, most]) => TIER_IDS.slice(1).map(tier => slider(kind, part, MORE[id], tier, `${tier[0]!.toUpperCase()}${tier.slice(1)}: ${name}`, 0, most, 1, 1, `more-${id}-${tier}`)));
+const turning = (at: keyof typeof TURNING, name: string, min: number, max: number, step: number) => slider('all', 'All new versions', TURNING, at, name, min, max, step, 1, `turning-${at}`);
 const KNOBS: readonly Slider[] = [
+  turning('on', 'They turn slowly (1: yes, 0: as before)', 0, 1, 1), turning('attack', 'How fast they turn during an attack (3: half a turn in a second)', 0, 20, 0.5), turning('tower', 'The same for the Totterstack', 0, 30, 1), turning('free', 'How fast they turn otherwise', 1, 20, 0.5),
   slider('all', 'All new versions', REMADE, 'most', 'How many attack one person at once', 1, 8, 1), slider('all', 'All new versions', REMADE, 'mean', 'How hard they hit (1: as built)', 0.5, 2, 0.05), slider('all', 'All new versions', RARE_ODDS, 'elite', 'How often an Elite drops its rare thing (1: always)', 0, 1, 0.01),
   cub('hp', 'Health', 5, 100, 1), cub('damage', 'Damage', 0, 60, 1), cub('runs', 'Speed (a walk is 4.4)', 2, 9, 0.1), cub('chases', 'Speed with its paw raised', 0, 9, 0.1), cub('near', 'Sees you from, in tiles', 3, 14, 0.5),
   cub('start', 'Raises its paw this near, in tiles', 1, 5, 0.1), cub('wind', 'Warning, in seconds', 0.1, 1.5, 0.01, S), cub('lock', 'Stops turning this long before, in seconds', 0, 0.6, 0.01, S), cub('far', 'How far it slashes, in tiles', 0.8, 4, 0.05), cub('arc', 'How far around it slashes, to each side', 0.3, 3.1, 0.05),
@@ -71,6 +74,8 @@ const KNOBS: readonly Slider[] = [
   ...(['elite', 'master', 'champion'] as const).map(tier => stack(STACK.third.quicker as Record<typeof tier, number>, tier, `third-${tier}`, `${tier[0]!.toUpperCase()}${tier.slice(1)}: how much quicker the third slam is`, 1, 4, 0.1)), stack(STACK.third, 'rests', 'rests', 'Lies there before the third slam, in seconds', 0.2, 0.6, 0.01, S),
   stack(STACK, 'tired', 'tired', 'Lies there after the last slam, in seconds', 0.3, 4, 0.1, S),
   top(TOPS, 'hp', 'hp', 'Health (the Hollow makes it more)', 5, 80, 1), top(TOPS, 'damage', 'damage', 'Damage (the Hollow makes it more)', 0, 50, 1), top(TOPS, 'batted', 'batted', 'What it does to enemies when batted', 0, 80, 1),
+  top(TOPS, 'rallies', 'rallies', 'Comes right back if it is batted into nothing (1: yes, 0: always dizzy)', 0, 1, 1), top(TOPS, 'flies', 'flies', 'How far the last blow of a combo sends it, in tiles', 1, 8, 0.1),
+  top(TOPS, 'least', 'least', 'How far any other hit throws it back at least, in tiles', 0, 4, 0.1), top(TOPS, 'most', 'most', 'And at most, just before it reaches you, in tiles', 0, 5, 0.1),
   stilts(STILTS, 'hp', 'hp', 'Health (the Hollow makes it more)', 10, 120, 1), stilts(STILTS, 'again', 'again', 'From one cloud to the next, in seconds', 2, 15, 0.5, S), stilts(STILTS, 'petal', 'petal', 'Damage of a petal in all', 0, 60, 1), stilts(STILTS, 'hits', 'hits', 'Hits in a row that fell it', 1, 10, 1), stilts(STILTS, 'lies', 'lies', 'Lies there, in seconds', 0.5, 6, 0.1, S), stilts(STILTS, 'safe', 'safe', 'No hit stops it after that for, in seconds', 0, 10, 0.5, S),
   snare(SNARE, 'hp', 'hp', 'Health', 5, 100, 1), snare(SNARE, 'speed', 'speed', 'How fast it runs away', 1, 5, 0.1), snare(SNARE, 'near', 'near', 'Runs when you are this close, in tiles', 1, 6, 0.1), snare(SNARE, 'far', 'far', 'How far it throws, in tiles', 4, 11, 0.5),
   snare(SNARE, 'runs', 'runs', 'Runs for, in seconds', 0.3, 4, 0.1, S), snare(SNARE, 'breath', 'breath', 'Out of breath after that, in seconds', 0.3, 4, 0.1, S),
