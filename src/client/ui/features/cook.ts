@@ -16,7 +16,7 @@ import { overWim } from './wim-bubble';
 import './wim.css';
 import './cook.css';
 
-const HELLO = ['Ooh, a nose! And someone behind it.', 'My soup isn’t done. It wants four things, and it is very fussy.'];
+const HELLO = ['Ooh, a nose! And someone behind it.', 'My soup isn’t done. I have six things here, and it only wants four.'];
 /** What it says to a mix that isn't it, one after the other. From the third on, a line of the riddle that the mix breaks is marked too. */
 const WRONG = ['Hmm. No. That tastes of wet socks.', 'Pfff! Now it tastes of old boots.', 'Bleh! Look, that line up there. You forgot it.', 'My spoon is crying. Read that line again.'], HELPS_FROM = 3;
 /** So long Wim has to be there in peace before it speaks of the soup, in milliseconds. */
@@ -59,7 +59,7 @@ export const cook: StartScreen = app => {
   function draw() {
     if (!open) return;
     const isFull = !mix.includes(null);
-    panel.innerHTML = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><h2>What goes in the pot?</h2><p>Four things, in order. Nothing twice.</p>
+    panel.innerHTML = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><h2>What goes in the pot?</h2><p>Four go in, in order. Two stay out.</p>
       <ol class="words">${RIDDLE.map((line, i) => `<li${i === broken ? ' class="broken"' : ''}>${line.says}</li>`).join('')}</ol>
       <div class="pot">${mix.map((item, i) => `<div>${item ? `<button type="button" data-out="${i}" aria-label="Take out the ${itemInfo(item).name}">${picture(item, false, true)}</button>` : '<i></i>'}<b>${i === 0 ? 'First' : i === PLACES - 1 ? 'Last' : i + 1}</b></div>`).join('')}</div>
       <p class="says" role="status">${says}</p>
