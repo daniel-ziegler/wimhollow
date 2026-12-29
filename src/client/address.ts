@@ -7,7 +7,7 @@ import { SPIRIT } from '../rules/spirit';
 import { FRESH_REST } from './fresh-rest';
 import { TEST_LINKS } from './test-links';
 
-const typed = new URLSearchParams(__TRY__ || location.search);
+const typed = new URLSearchParams(__TRY__ || __LINK__ || location.search);
 /** What this browser has answered of the list at ?test=rest, as ui/answered.ts keeps it. */
 const answers = (): string[] => { try { return JSON.parse(localStorage.getItem('wimhollow-tests-answered') ?? '[]') as string[]; } catch { return []; } };
 function restOf(): (typeof FRESH_REST)[number] | null {

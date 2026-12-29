@@ -15,6 +15,7 @@ import { cookbook, cookingPage, sortClick } from '../cooking-page';
 import { levelRow } from '../level-row';
 import { Leaves, star } from '../leaves';
 import { inOrder, onShelves } from '../recipe-order';
+import { shapeDetails, shapePocket, unlearned } from '../unlearned';
 import { isPatch, kindOf } from '../kinds';
 import { looksNow, overlay, picture, SATCHEL, showKinds } from '../pictures';
 import { WHAT_NOW, moments } from '../moments';
@@ -159,10 +160,8 @@ export const bag: StartScreen = app => {
   let wide = false, open = false, page: 'items' | 'board' | 'recipes' | 'cooking' | 'outfits' = 'items', dish: DishId | 'how' | null = null, group: Kind | null = null, shown: RecipeId | null = null, note = '';
   /** Whether the patchwork has a window of its own. */
   let apart = kept.read<boolean>('board-apart') === true;
-  /** The bag's own window was closed, while the patchwork or the chest beside it stays open. */
+  /** The bag's own window was closed, while the patchwork beside it stays open. */
   let bagShut = false;
-  /** The chest beside the bag was closed, which must not bring up the patchwork's window in its place. */
-  let afterChest = false;
   const storedSort = kept.read<Sort>('sort');
   let sort: Sort = storedSort && Object.hasOwn(SORTS, storedSort) ? storedSort : 'kind', search = '';
   /** When each item last came into the bag, counted up, and those that came since you last had it open. */
@@ -477,7 +476,7 @@ export const bag: StartScreen = app => {
       const { makes } = RECIPES[id], on = chosen.includes(id), mark = isNew.includes(id), ready = canMake(id);
       return `<button type="button" class="pocket ${ready ? 'ready' : ''} ${on ? 'chosen' : ''} ${shown === id ? 'picked' : ''} ${mark ? 'new' : ''} ${mark && arriving ? 'arrives' : ''}" data-at="recipe-${id}" data-recipe="${id}" ${game.gear && shown !== id ? `data-tip="${makes}"` : ''} aria-pressed="${shown === id}">${mark ? GLOW : ''}${picture(makes, !ready)}<span>${ITEMS[makes].name}</span>${mark ? `${spray('up')}${spray('down')}<em class="fresh">New!</em>` : ''}${on ? '<em>Gathering</em>' : ''}</button>`;
     };
-    return `<section class="recipes whole-names ${shown ? 'opened' : ''}"><h2>Recipes</h2><div class="pockets">${game.gear && game.recipes.size ? `${hasBench() || !hands.length ? '' : `<h3>To begin with</h3>${hands.map(pocket).join('')}`}${onShelves(rest, pocket, { name: 'New', recipes: isNew })}` : `${known.map(pocket).join('')}${empty(known.length, RECIPE_POCKETS)}`}</div>${shown ? details(shown) : game.recipes.size ? '<p class="makes none">Click a recipe to see what it makes.</p>' : ''}</section>`;
+    return `<section class="recipes whole-names ${shown ? 'opened' : ''}"><h2>Recipes</h2><div class="pockets">${game.gear && game.recipes.size ? `${hasBench() || !hands.length ? '' : `<h3>To begin with</h3>${hands.map(pocket).join('')}`}${onShelves(rest, id => (game.recipes.has(id) ? pocket(id) : shapePocket(id, shown === id)), { name: 'New', recipes: isNew }, unlearned(game))}` : `${known.map(pocket).join('')}${empty(known.length, RECIPE_POCKETS)}`}</div>${shown ? game.recipes.has(shown) ? details(shown) : shapeDetails(shown, game.intro, CROSS) : game.recipes.size ? '<p class="makes none">Click a recipe to see what it makes.</p>' : ''}</section>`;
   }
   /** The outfit that the big picture shows, how long it has shown it, and the small pictures, made again when your look changes. */
   let seen: Clothes = null, seenFor = 0;
@@ -534,7 +533,7 @@ export const bag: StartScreen = app => {
     if (page === 'board' && !canSew(game)) page = 'items';
     if (page === 'recipes') looked = true;
     // The board is a page of its own, only where there is gear, or a window beside this one.
-    const board = boardPage(), at = chest(), two = windows && roomForTwo(), own = !!board && apart && two && !at && !afterChest;
+    const board = boardPage(), at = chest(), two = windows && roomForTwo(), own = !!board && apart && two && !at;
     if (own && page === 'board') page = 'items';
     // The patchwork takes all the width there is, for what it does.
     if (open && wide !== (page === 'board')) { wide = page === 'board'; itemsPane.place(); }
@@ -543,12 +542,12 @@ export const bag: StartScreen = app => {
     const pages = at ? ['items'] as const : (['items', 'board', 'recipes', 'cooking', 'outfits'] as const).filter(id => (id !== 'board' || (board && !own)) && (id !== 'cooking' || cookbook.has)), names = { items: at ? 'Your bag' : 'Items', board: `Patchwork<kbd aria-hidden="true">P</kbd>${waits ? sign(waits) : ''}`, recipes: `Recipes${isNew ? sign(isNew) : ''}`, cooking: 'Cooking', outfits: 'Outfits' };
     const button = (what: string, label: string, icon: string) => `<button type="button" class="${what}" data-at="${what}" data-${what} aria-label="${label}" title="${label}">${icon}</button>`;
     put(itemsPane.body, `<div class="tabs ${pages.length > 3 ? 'four' : ''} ${pages.length > 4 ? 'five' : ''}" role="tablist">${pages.map(id => `<button type="button" role="tab" data-at="page-${id}" data-page="${id}" aria-selected="${page === id}">${names[id]}</button>`).join('')}</div>
-      ${board && two && !own && !at ? button('pull', 'Open the patchwork in a window of its own', `${OUT}<span>Patchwork beside this</span>`) : ''}${button('shut', 'Close the bag', CROSS)}
+      ${board && two && !own && !at ? button('pull', 'Open the patchwork in a window of its own', `${OUT}<span>Patchwork beside this</span>`) : ''}${button('shut', at ? 'Close the chest and the bag' : 'Close the bag', CROSS)}
       <div class="lining ${page === 'board' ? 'has-board' : ''}">${page === 'board' || windows ? '' : slots()}<div class="page">${page === 'items' ? carry ? neatItems(carry) : items() : page === 'board' ? '' : page === 'recipes' ? recipes() : page === 'cooking' ? cookingPage(game.bag, dish, CROSS, TICK) : outfits()}<p class="hint" role="status">${carry && page === 'items' ? neatHint(carry) : hint()}</p></div></div>`);
     crate.hidden = !at; pack.classList.toggle('with-chest', !!at);
-    if (at) put(chestPane.body, `<div class="tabs"><button type="button" data-at="chest-title" aria-selected="true">Storage chest</button></div>${button('shut', 'Close the chest', CROSS)}<div class="lining"><div class="page">${carry ? neatChest(at, game.bag, bar, carry.inChest(), warning) : chestPage(at, game.bag, bar, ORDERS.kind, picked?.chest ? picked : null, warning)}</div></div>`);
+    if (at) put(chestPane.body, `<div class="tabs"><button type="button" data-at="chest-title" aria-selected="true">Storage chest</button></div>${button('shut', 'Close the chest and the bag', CROSS)}<div class="lining"><div class="page">${carry ? neatChest(at, game.bag, bar, carry.inChest(), warning) : chestPage(at, game.bag, bar, ORDERS.kind, picked?.chest ? picked : null, warning)}</div></div>`);
     beside.hidden = !own;
-    bagShut &&= own || !!at;
+    bagShut &&= own;
     main.hidden = bagShut;
     if (own) put(boardPane.body, `<div class="tabs"><button type="button" data-at="title" aria-selected="true">Patchwork${waits ? sign(waits) : ''}</button></div>${button('dock', 'Put the patchwork back into the bag', BACK)}${button('away', 'Close the patchwork', CROSS)}<div class="lining has-board"><div class="page"></div></div>`);
     if (board) { const on = own || page === 'board', place = (own ? beside : main).querySelector('.page')!; if (on && board.element.parentElement !== place) place.prepend(board.element); if (on !== showsBoard) board.show(showsBoard = on); }
@@ -582,7 +581,7 @@ export const bag: StartScreen = app => {
     satchel.classList.remove('landed');
     if (value) gift.hide(); else { unseen.clear(); search = ''; }
     if (page === 'outfits') { seen = clad(); seenFor = 0; }
-    open = value; bagShut = afterChest = false; landed = null; picked = null; shown = null; note = ''; home = null; parting = falling = null; drawSplit(); drop(); carry?.let();
+    open = value; bagShut = false; landed = null; picked = null; shown = null; note = ''; home = null; parting = falling = null; drawSplit(); drop(); carry?.let();
     pack.hidden = !open;
     if (!open && chestWindow.on !== null) { chestWindow.on = null; warning = null; itemsPane.lend(null); chestPane.lend(null); }
     if (open) { itemsPane.place(); boardPane.place(); chestPane.place(); }
@@ -759,7 +758,7 @@ export const bag: StartScreen = app => {
   behind.addEventListener('click', () => { if (swallow) swallow = false; else if (carry?.held) { carry.let(); draw(); } else if (picked) { picked = null; draw(); } else show(false); });
   main.addEventListener('input', e => { if ((e.target as Element).closest('.patchwork')) return; search = (e.target as HTMLInputElement).value; draw(); });
   /** Gives the patchwork its own window, or puts it back. */
-  function setApart(value: boolean) { apart = value; afterChest = false; kept.write('board-apart', value); if (value) boardPane.raise(); else { page = 'board'; if (little()) itemsPane.forget(); } draw(); }
+  function setApart(value: boolean) { apart = value; kept.write('board-apart', value); if (value) boardPane.raise(); else { page = 'board'; if (little()) itemsPane.forget(); } draw(); }
   /** Both windows next to each other, as large as the screen allows. */
   function sideBySide() {
     const { x, y, w, h } = room(), wide = Math.max(430, Math.min(860, w * 0.56)), tall = Math.min(h, 780), left = Math.min(780, w - wide - 10), start = x + (w - wide - left - 10) / 2, top = y + (h - tall) / 2;
@@ -786,12 +785,10 @@ export const bag: StartScreen = app => {
     note = '';
     if (carry && (data.across !== undefined || (data.drop && carry.held))) { if (data.drop) carry.drop(); else carry.across(); draw(); return; }
     if (carry && data.tidy) { carry.tidy(data.tidy === 'chest'); return; }
-    // Each close button closes its own window. What is beside it stays, and the last one closes them all.
+    // A chest and the bag beside it close as one. Beside the patchwork, the bag closes only its own window.
     if (data.shut !== undefined) {
-      const chests = crate.contains(button), other = windowed() && (chests ? !bagShut : !crate.hidden || !beside.hidden);
-      if (!other) { show(false); return; }
-      picked = null; drop();
-      if (chests) { afterChest = true; chestWindow.on = null; warning = null; itemsPane.lend(null); chestPane.lend(null); draw(); itemsPane.place(); } else { bagShut = true; draw(); }
+      if (chest() || !windowed() || beside.hidden) { show(false); return; }
+      picked = null; drop(); bagShut = true; draw();
       return;
     }
     // Back to the world, to see what it does.

@@ -1,0 +1,5 @@
+/* The buttons of ?test=rising. Whatever else the game shows would only be in the way there. */
+#rising { position: absolute; z-index: 30; top: max(.75rem, env(safe-area-inset-top)); left: 50%; display: flex; justify-content: center; gap: .5rem; width: max-content; transform: translateX(-50%); pointer-events: auto; }
+#rising button { min-height: 2.75rem; padding: 0 1rem; white-space: nowrap; }
+@media (max-width: 560px) { #rising { top: auto; bottom: max(1rem, env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 1fr; width: calc(100vw - 1.5rem); } }
+.rising-try :is(#worn, #hotbar, #satchel, #tracks, #hearts, #level, #punch, #dash, #side, #newer, #show-tools, #write-note, #notes-wait, #speed, #gathered) { display: none !important; }

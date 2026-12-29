@@ -1,6 +1,7 @@
 // What a solved puzzle brings in a world with gear: one recipe for the whole group or a patch for each person, and sometimes an item that wakes a boss for each person.
 // Which recipes come first and what else there is stands in rules/teaches.ts.
 import type { Adventure } from '../adventure';
+import { cavesOn, waitsInside } from '../cave';
 import { isRecipeId, itemInfo, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../items';
 import { isPatch, needsPendant } from '../patchwork';
 import { COMES_WITH, FIRST, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, PENDANTS, TEACHES, WITH_NEEDLE } from '../teaches';
@@ -8,6 +9,7 @@ import { PATCH_PARTS, PATCH_STEPS, type PatchStep } from '../patch-order';
 import type { Player } from '../world';
 import { isPathOpen } from './ending';
 import type { Feature } from './feature';
+import { isSilk } from './silk';
 import { hasOwnReached, isIntro, isKeyOnOwn, isOnOwn } from './guide-steps';
 import { hadShorterTrail } from './older-trail';
 import { gardenFor } from './own-puzzles';
@@ -92,9 +94,9 @@ function bring(adventure: Adventure, player: Player, recipe: RecipeId) {
 }
 /** What explains a step comes before the others of it. */
 const explains = (left: readonly RecipeId[]) => PATCH_STEPS.flatMap((s: PatchStep): readonly ItemId[] => [...s.first, ...(s.next ?? [])]).map(item => left.find(id => RECIPES[id].makes === item)).find(id => id);
-/** One of these at random that people can gather for by now. One that takes something you craft waits until `knows` says that you can. Those of LATE wait too, unless `all`, for when no puzzle is left to teach them later. */
+/** One of these at random that people can gather for by now. One that takes something you craft waits until `knows` says that you can, except for silk, whose recipes come with the first of it. Those of LATE wait too, unless `all`, for when no puzzle is left to teach them later. */
 function pick(adventure: Adventure, left: readonly RecipeId[], all: boolean, knows: (id: RecipeId) => boolean): RecipeId | undefined {
-  const ready = left.filter(id => listItems(RECIPES[id].needs).every(([item]) => !isRecipeId(item) || knows(item)));
+  const ready = left.filter(id => listItems(RECIPES[id].needs).every(([item]) => !isRecipeId(item) || isSilk(item) || knows(item)));
   const now = ready.filter(id => !LATE.includes(id)), from = isPathOpen(adventure) || (all && !now.length) ? (ready.length ? ready : left) : now;
   return from[Math.floor(adventure.random() * from.length)];
 }
@@ -144,7 +146,7 @@ function givePatches(adventure: Adventure, sewing: readonly Player[], all: boole
 }
 /** Call this when a puzzle is solved, in a world with gear. */
 export function teach(adventure: Adventure, puzzle: string, by?: Player) {
-  if (isTaught(adventure, puzzle)) return;
+  if (isTaught(adventure, puzzle) || waitsInside(adventure, puzzle)) return;
   const own = ownOf(adventure)[puzzle]?.recipe, others = puzzlesLeft(adventure, puzzle);
   // On the longer first trail only its own puzzles teach something. What the others would have taught comes at its end (`step`).
   if (!own && isIntro(adventure)) { waiting.add(adventure); if (by) for (const player of adventure.players.values()) if (player === by || isOnOwn(adventure, player)) treat(adventure, player, puzzle); return; }
@@ -181,7 +183,7 @@ function shareOut(adventure: Adventure) {
 const waiting = new WeakSet<Adventure>();
 /** Teaches what solved puzzles haven't taught yet. */
 function teachSolved(adventure: Adventure) {
-  for (const { state } of adventure.thingsOf('garden')) { const place = placeOfGarden(String(state.board)); if (place && state.solved) teach(adventure, place); }
+  for (const { state } of adventure.thingsOf('garden')) { const place = placeOfGarden(String(state.board)); if (place && (state.solved || state.gone)) teach(adventure, place); }
   for (const { state } of adventure.thingsOf('cairns')) if (state.solved && isCairnPlace(state.place)) for (const puzzle of puzzlesAt(state.place)) teach(adventure, puzzle);
 }
 
@@ -208,7 +210,8 @@ export const teaching: Feature = {
     for (const player of adventure.players.values()) if (adventure.bag(player).needle && !isOnOwn(adventure, player) && !isStepOpen(adventure, player, 'first')) startSewing(adventure, player);
     // On the longer trail that waits until its end.
     if (!isIntro(adventure)) for (const [part, recipe] of PARTS) {
-      if (adventure.knows(recipe)) continue;
+      // On land with a cave that brings it, it comes from there.
+      if (adventure.knows(recipe) || cavesOn(adventure.land.map).some(c => c.learns?.includes(recipe))) continue;
       // Whoever knows the other thing it teaches had an ember, even if it is used up by now.
       const had = (recipe === 'canoe' || PENDANTS.includes(recipe)) && FROM_PARTS[part]!.some(id => adventure.knows(id));
       if (had || [...adventure.players.values()].some(p => adventure.bag(p)[part])) adventure.learn(recipe);

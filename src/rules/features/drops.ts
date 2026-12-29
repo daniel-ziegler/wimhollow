@@ -4,9 +4,10 @@ import type { Ingredient } from '../dishes';
 import type { ItemId } from '../items';
 import type { Player } from '../world';
 import type { ImpKind } from './kinds';
-import { isFrom, powerOf, tierOf } from './kinds/ranks';
+import { isFrom, levelOfChampion, powerOf, tierOf } from './kinds/ranks';
 import { isPatchTime } from './patch-steps';
 import { hasSewn } from './patchwork';
+import { silkFor } from './silk';
 import { RARE_ODDS, RARER } from './rarer';
 
 export { RARE_ODDS, RARER };
@@ -43,6 +44,7 @@ export function dropsFor(adventure: Adventure, player: Player, kind: ImpKind, ra
   if (tasty && (isFirst(tasty) || isFrom('elite', rank) || adventure.random() < TASTY)) found.push(tasty);
   const chance = !RARER.on ? 0 : { ...RARE_ODDS, scrapper: 0, grunt: 0 }[tier];
   if (chance && adventure.random() < chance) found.push(RARE_DROPS[kind]);
+  found.push(...silkFor(adventure, player, tier, levelOfChampion(rank)));
   const lucky = adventure.random() < LUCKY.chance + better ? luckyFind(adventure, player) : null;
   return lucky ? [...found, lucky] : found;
 }

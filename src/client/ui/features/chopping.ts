@@ -4,6 +4,7 @@ import { itemInfo } from '../../../rules/items';
 import { wand } from '../../building';
 import { choppingOf } from '../../chopping/chopping';
 import { Panel } from '../../chopping/panel';
+import { companionOf } from '../../companion';
 import { fightOf } from '../../fight';
 import { clickless, type Offer, type StartScreen } from './screen';
 
@@ -65,6 +66,7 @@ export const chopping: StartScreen = app => {
     steer: move => trees.steer(move),
     frame(now) {
       panel.frame(now);
+      if (trees.isFelling) companionOf(game).fells();
       const near = good < LEARNED && !danger() && trees.swings;
       panel.explain(near ? 'Press when the light is on the gold.' : null);
     },
