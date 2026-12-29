@@ -7,6 +7,7 @@ import type { ImpKind } from './kinds';
 import { powerOf, tierOf } from './kinds/ranks';
 import { isPatchTime } from './patch-steps';
 import { hasSewn } from './patchwork';
+import { silkFor } from './silk';
 import { RARE_ODDS, RARER } from './rarer';
 
 export { RARE_ODDS, RARER };
@@ -41,8 +42,9 @@ export function dropsFor(adventure: Adventure, player: Player, kind: ImpKind, ra
     if (first || finds || adventure.random() < AGAIN) found.push(...Array<ItemId>(Math.max(1, finds)).fill(usual));
   }
   if (tasty && (isFirst(tasty) || tier === 'elite' || tier === 'champion' || adventure.random() < TASTY)) found.push(tasty);
-  const chance = !RARER.on ? 0 : { ...RARE_ODDS, grunt: 0 }[tier];
+  const chance = !RARER.on ? 0 : (RARE_ODDS as { readonly [tier: string]: number })[tier] ?? 0;
   if (chance && adventure.random() < chance) found.push(RARE_DROPS[kind]);
+  found.push(...silkFor(adventure, player, tier));
   const lucky = adventure.random() < LUCKY.chance + better ? luckyFind(adventure, player) : null;
   return lucky ? [...found, lucky] : found;
 }
