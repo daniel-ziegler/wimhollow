@@ -115,8 +115,7 @@ function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: nu
   if (!hand && !atWorkbench(adventure, player)) { adventure.say(player, 'Walk back to a workbench to craft.'); return false; }
   if (count > enoughFor(adventure.bag(player), recipe) || !adventure.take(player, needsFor(recipe, count))) return false;
   adventure.give(player, { [RECIPES[recipe].makes]: count * givesFor(recipe) });
-  // A handful of branches isn't something new to hold.
-  if (givesFor(recipe) === 1 && adventure.bag(player)[RECIPES[recipe].makes]) justMade(adventure, player, RECIPES[recipe].makes);
+  if (adventure.bag(player)[RECIPES[recipe].makes]) justMade(adventure, player, RECIPES[recipe].makes);
   madeFirst(adventure, player, recipe);
   if (hand) {
     // Theirs is made, so the first puzzle doesn't bring another.

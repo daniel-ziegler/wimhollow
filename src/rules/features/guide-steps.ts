@@ -51,6 +51,11 @@ export function isKeyOnOwn(adventure: Adventure, key: string): boolean {
   return now !== null && INTRO_STEPS.indexOf(now as (typeof INTRO_STEPS)[number]) < INTRO_STEPS.indexOf('sew');
 }
 
+/** Tufts for the boots, which the first imps drop. */
+export const TUFTS = 2;
+/** Whether someone on the longer trail still has to beat imps for their boots. The first imps come back for as long as anyone does (dens.ts), so that nobody can use them up for a friend. */
+export const needsImps = (adventure: Adventure, player: Player) => { const bag = adventure.bag(player); return isOnOwn(adventure, player) && hasOwnReached(adventure, player, 'imps') && !bag.leather_boots && (bag.thistle_tuft ?? 0) < TUFTS; };
+
 /** Within so many tiles of the Seamantis people count as there. */
 const TOGETHER = 14;
 /** Whom someone who is ready for the Seamantis waits for. behind: others aren't as far yet. apart: all are, and not all are with her. `ready` of `all` are. */

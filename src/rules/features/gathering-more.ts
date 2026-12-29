@@ -1,0 +1,100 @@
+// More to pick up where it is needed: extra sticks, stones and gem seeds while several people play, and stones that every pond always has.
+import type { Adventure } from '../adventure';
+import { chance } from '../forest';
+import type { Land } from '../land';
+import { tileAt } from '../map';
+import { far } from '../numbers';
+import type { Thing } from '../things';
+import { placeOf } from './area-mix';
+import { spread, type Spot } from './gathering-spots';
+import { pondsOn, startPond } from './gathering-wide';
+
+/** What there is more of in a group, because everyone needs it for their first tools. Not reeds: Tobias wants at most two around a pond. */
+const SHARED: readonly unknown[] = ['branch', 'stone', 'gem_seed'];
+/** For each further person who plays, this share of what lies there gets one more beside it. Up to MOST people count. */
+const SHARE = 0.6, MOST = 4;
+/** The extra ones come where nobody is this close, in tiles. */
+const UNSEEN = 14;
+/** How often to look, and how many come at once, so that a group arriving isn't hundreds of messages in one moment. */
+const EVERY_MS = 2000, AT_ONCE = 8;
+
+type Closed = readonly (Spot & { radius: number })[];
+type Hidden = (x: number, z: number) => boolean;
+const isClear = (land: Land, closed: Closed, hidden: Hidden, s: Spot) =>
+  land.isFree(s.x, s.z, 0.35) && !land.inMarket(s.x, s.z) && far(s, land.map.spawn) > 3 && tileAt(land.map, s.x, s.z) !== 'path' && !closed.some(g => far(g, s) < g.radius + 0.5) && !hidden(s.x, s.z);
+
+/** A few steps from one that lies there, with free ground all the way between them, so that nobody has to look for a way to it. */
+function beside(land: Land, closed: Closed, hidden: Hidden, thing: Thing, group: number): Spot | null {
+  const place = placeOf(land, thing), from = chance(thing.id, group, 331) * 6.28;
+  for (let i = 0; i < 24; i++) {
+    const r = 1.6 + i * 0.09, s = { x: thing.x + Math.cos(from + i * 2.4) * r, z: thing.z + Math.sin(from + i * 2.4) * r };
+    if (isClear(land, closed, hidden, s) && placeOf(land, s) === place && [0.25, 0.5, 0.75].every(t => land.isFree(thing.x + (s.x - thing.x) * t, thing.z + (s.z - thing.z) * t, 0.25))) return s;
+  }
+  return null;
+}
+
+/** Whether something taken may lie there again now. Extra ones only while enough people play, and out of sight. */
+export function mayReturn(adventure: Adventure, { x, z, state }: Thing): boolean {
+  if (Number(state.group) <= 1) return true;
+  if (Number(state.group) > adventure.players.size) return false;
+  for (const p of adventure.players.values()) if (far(p, { x, z }) < UNSEEN) return false;
+  return true;
+}
+
+const looked = new WeakMap<Adventure, number>();
+/** Where there was no room beside one, so that nobody looks there every two seconds. Tried again when the world starts. */
+const full = new WeakMap<Adventure, Set<string>>();
+/** Lays the extra ones for as many people as play now, those closest to somebody first. They stay when people leave, but once taken they only come back for a group. */
+export function layForGroup(adventure: Adventure, closed: () => Closed, hidden: Hidden) {
+  const people = [...adventure.players.values()], many = Math.min(people.length, MOST);
+  if (many < 2 || adventure.now - (looked.get(adventure) ?? -EVERY_MS) < EVERY_MS) return;
+  looked.set(adventure, adventure.now);
+  let none = full.get(adventure);
+  if (!none) full.set(adventure, none = new Set());
+  const lying = adventure.thingsOf('pickup').filter(t => SHARED.includes(t.state.item)), have = new Set(lying.filter(t => Number(t.state.group) > 1).map(t => `${t.state.of}:${t.state.group}`));
+  const wanted: { thing: Thing; group: number; key: string; near: number }[] = [];
+  for (const thing of lying) {
+    if (Number(thing.state.group) > 1) continue;
+    const near = Math.min(...people.map(p => far(p, thing)));
+    // Whatever is a few steps from it has to be out of sight too.
+    if (near < UNSEEN + 4) continue;
+    for (let group = 2; group <= many; group++) {
+      const key = `${thing.id}:${group}`;
+      if (chance(thing.id, group, 337) < SHARE && !have.has(key) && !none.has(key)) wanted.push({ thing, group, key, near });
+    }
+  }
+  if (!wanted.length) return;
+  const shut = [...closed()];
+  for (const { thing, group, key } of wanted.sort((a, b) => a.near - b.near).slice(0, AT_ONCE)) {
+    const at = beside(adventure.land, shut, hidden, thing, group);
+    if (!at) { none.add(key); continue; }
+    if (thing.state.item !== 'gem_seed') adventure.clearGround(at.x, at.z);
+    adventure.add('pickup', at.x, at.z, { item: thing.state.item!, group, of: thing.id, pond: thing.state.pond ?? false });
+    shut.push({ ...at, radius: 0.6 });
+  }
+}
+
+/** A stone beside a pond lies there again after this long, much sooner than anything else, because Becca wants a couple there always. */
+export const POND_BACK_MS = 2 * 60_000;
+/** Two stones at each pond, and three at one with this many tiles of water. Those that lie there already count. */
+const LARGE = 40;
+export function layAtPonds(adventure: Adventure, closed: Closed, hidden: Hidden) {
+  const { land } = adventure, { wild, size } = land.map, shut = [...closed];
+  if (!wild) return;
+  const stones = adventure.thingsOf('pickup').filter(t => t.state.item === 'stone');
+  const ponds = pondsOn(land), start = startPond(land).filter(pond => !ponds.some(p => p.includes(pond[0]!)));
+  for (const pond of [...start, ...ponds]) {
+    const around = [-2, -1, 0, 1, 2], tiles = new Set(pond.flatMap(at => around.flatMap(dz => around.map(dx => at + dz * size + dx)))), most = pond.length < LARGE ? 2 : 3;
+    const there = stones.filter(s => tiles.has(Math.floor(s.z) * size + Math.floor(s.x)) && wild.shore(s.x, s.z) < 2).slice(0, most);
+    for (const stone of there) if (!stone.state.pond) adventure.change(stone, { pond: true });
+    const spots = [...tiles].flatMap(at => [0, 1, 2, 3].map(i => { const x = at % size, z = Math.floor(at / size); return { x: x + (i % 2 + chance(x, z, 341 + i)) / 2, z: z + (Math.floor(i / 2) + chance(x, z, 351 + i)) / 2 }; }))
+      .filter(s => { const off = wild.shore(s.x, s.z); return off > 0.5 && off < 1.5; });
+    // Where trees stand close around a pond, at last under a treetop, which opens for whoever walks there.
+    for (const covers of [hidden, () => false]) for (let apart = 8; apart > 1.4 && there.length < most; apart *= 0.7)
+      for (const { x, z } of spread(spots, most - there.length, apart, 361, s => there.every(t => far(t, s) >= apart) && isClear(land, shut, covers, s))) {
+        adventure.clearGround(x, z);
+        const stone = adventure.add('pickup', x, z, { item: 'stone', pond: true });
+        there.push(stone); stones.push(stone); shut.push({ x, z, radius: 0.6 });
+      }
+  }
+}

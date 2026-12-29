@@ -1,17 +1,15 @@
 // What the puzzles that come out of the ground (rules/cave.ts) have in common, fence gardens and stacked stones: their things, and the people who may stand in the way.
 import type { Adventure } from '../adventure';
 import { CAVE, caveIn, CAVE_ROOM, fromCave, FRONT, hasCave, isInside, MOUTH, risesOn, type Old } from '../cave';
-import type { Thing, ThingState } from '../things';
+import type { Thing } from '../things';
 import type { Player } from '../world';
 import { oldCairns, placeOf } from './cairns';
-import { gardenFor } from './own-puzzles';
+import { puzzleFor } from './own-puzzles';
 import { gardensOf } from './puzzle-places';
 
 /** The old puzzles of this land, each with its cave. */
 export const oldPuzzles = (adventure: Adventure): readonly Old[] => (adventure.gear && risesOn(adventure.land.map) ? [...gardensOf(adventure.land.map, true).filter((g): g is typeof g & Old => g.cave !== undefined), ...oldCairns(adventure.land.map)] : []);
 export const thingOfOld = (adventure: Adventure, { id, stones }: Pick<Old, 'id' | 'stones'>): Thing | undefined => adventure.thingsOf(stones ? 'cairns' : 'garden').find(t => (stones ? placeOf(t) : t.state.board) === id);
-/** How it is for this person. */
-export const oldFor = (adventure: Adventure, player: Player, thing: Thing): ThingState => (thing.kind === 'garden' ? gardenFor(adventure, player, thing) : thing.state);
 
 /** This far from its middle nobody is in its way. */
 const OUT = 4.3;
@@ -30,7 +28,7 @@ export function clearCave(adventure: Adventure, at: Old) { for (let x = -4.2; x 
 export function leaveCaves(adventure: Adventure) {
   for (const at of oldPuzzles(adventure)) for (const player of adventure.players.values()) {
     const thing = thingOfOld(adventure, at);
-    if (!thing || !hasCave(oldFor(adventure, player, thing)) || Math.hypot(player.x - at.x, player.z - at.z) > CAVE_ROOM || !isInside(at, player)) continue;
+    if (!thing || !hasCave(puzzleFor(adventure, player, thing)) || Math.hypot(player.x - at.x, player.z - at.z) > CAVE_ROOM || !isInside(at, player)) continue;
     const { x, z } = fromCave(at, 0, MOUTH.z + 1.8); adventure.moveTo(player, x, z);
   }
 }

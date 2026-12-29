@@ -11,12 +11,12 @@ import type { GuideStep } from '../rules/features/guide-steps';
 import { REVIVE } from '../rules/features/revive';
 import { beatsOf, breathsOf, reading } from './beats';
 import { fightOf } from './fight';
-import { AT_STONES, HARD, hardAt, hardGround, pastStones, type HardId, type HardPlace } from '../rules/hard-places';
+import { AT_STONES, HARD, hardAt, hardGround, isHarder, pastStones, type HardId, type HardPlace } from '../rules/hard-places';
 import { mountainOf } from '../rules/mountain';
 import { mistOf } from './mist';
 import type { Game } from './game';
 import { goalsLeft, isFree, nextFor, type Next, type Stop } from './goals';
-import { toMarket } from './market';
+import { goesBack, toMarket } from './market';
 import { revivedFor } from './revive';
 import { Route } from './route';
 import { keepClear } from './keep-clear';
@@ -37,6 +37,8 @@ const PACE = {
   stays: 5000, again: 180_000,
   /** After the Seamantis it waits for this much peace before it says that you can go on without it, in milliseconds. */
   peace: 2500,
+  /** So long after your first rain began it says something about it, in milliseconds. */
+  rained: 4000,
   /** On the longer first trail: so long it stays beside you before it leads the way to what comes next, in milliseconds, unless you come this close to that yourself, in tiles. Becca asked for about 20 seconds. With words about it, it sets off at once (`leadsIn`). While you gather things and there is no place to go, it says something about that only after `mutters`. */
   patience: 20_000, mutters: 45_000, joins: 4,
   /** On the way there it gets at most this far ahead of you, in tiles, so that you still see it. Then it waits right there until you are this close again. The same on an upright screen. */
@@ -133,6 +135,8 @@ export class Companion {
   remarks(words: WimSays) { this.say(words); this.brief = true; }
   /** The same, one short sentence closely after the other. */
   gasps(words: WimSays) { this.remarks(words); this.beats = breathsOf(words.text); this.brisk = true; }
+  /** All of it at once and only for as long as it takes to read, for a scene that times its lines itself. */
+  cries(text: string) { this.remarks({ text, needs: [] }); this.beats = [text]; this.brisk = true; }
   private settling = 0;
   /** You have just woken up: its first words to you, one row after the other. */
   wakes(rows: readonly string[]) { this.remarks({ text: rows.join(' '), needs: [] }); this.beats = rows.flatMap(beatsOf); this.settling = PACE.settles; }
@@ -160,7 +164,7 @@ export class Companion {
 
   /** You talked to it, and it says something if there is something to say here. false: only the rules know what, see `ask` in rules/features/wim.ts. */
   answers(): boolean {
-    if (this.toMarket) { this.murmur(wimText('now.market')); return true; }
+    if (this.toMarket) { this.murmur(wimText(goesBack(this.game) ? 'now.mend' : 'now.market')); return true; }
     if (mistOf(this.game).carries && this.free) { this.murmur(wimText('now.mist')); return true; }
     if (this.free) {
       // Another goal each time, if there are several.
@@ -207,21 +211,33 @@ export class Companion {
     return true;
   }
 
+  private wet = 0;
+  /** Call for each picture until it has said something about your first rain. rains: it rains where you are. True once it has, a few seconds into a rain and in a quiet moment. */
+  hums(elapsedMs: number, rains: boolean, quiet: boolean): boolean {
+    const me = this.game.me?.shown;
+    this.wet = rains ? this.wet + Math.min(elapsedMs, 100) : 0;
+    if (this.wet < PACE.rained || !me || quiet || !this.here || this.words || this.settles || this.isDanger(me) || apart(this.at, me) > PACE.hushesBrief) return false;
+    this.chirp('rain');
+    return true;
+  }
+
   /** What it has said before a hard place already, as the rules keep it. null: they haven't said. */
   warned: Set<string> | null = null; private warnedAt = -Infinity;
   /** When you were last in each area with stones, and the one that you have just come to. */
-  private readonly wasIn = new Map<HardId, number>(); private entered: { place: HardId; at: number } | null = null; private stood = false; private stones = 0; private readonly met = new Set<HardId>();
+  private readonly wasIn = new Map<HardId, number>(); private entered: { place: HardId; at: number } | null = null; /** The ground you were on when it last looked. undefined: it hasn't looked. */
+  private ground: HardId | null | undefined; private stones = 0; private readonly met = new Set<HardId>();
   /** Warns you one step before the old stones of a hard area, or walk in between them, every time until the Seamantis is beaten. */
   private warnsAtStones(now: number, me: Spot, quiet: boolean) {
-    const here = hardGround(this.game.land, me.x, me.z), next = pastStones(this.game.land, me.x, me.z);
-    if (!here && !next) this.entered = null;
+    const here = hardGround(this.game.land, me.x, me.z), next = pastStones(this.game.land, me.x, me.z, this.pace), { ground } = this;
+    // Whoever turned back before it could say so passes them anew the next time.
+    if (this.entered && this.entered.place !== here && this.entered.place !== next) { this.wasIn.delete(this.entered.place); this.entered = null; }
     for (const place of [here, next]) {
       if (!place) continue;
-      // Whoever begins in there has passed none.
-      if ((this.stood || place === next) && now - (this.wasIn.get(place) ?? -Infinity) > PACE.outside) this.entered = { place, at: now };
+      // Whoever begins in there has passed none, and whoever comes out of a harder place needs no warning.
+      if ((place === next || (ground !== undefined && isHarder(ground, here))) && now - (this.wasIn.get(place) ?? -Infinity) > PACE.outside) this.entered = { place, at: now };
       this.wasIn.set(place, now);
     }
-    this.stood = true;
+    this.ground = here;
     const { entered } = this;
     if (!entered || this.free) return;
     if (now - entered.at > PACE.late) { this.entered = null; return; }
@@ -262,6 +278,8 @@ export class Companion {
   get leading() { return this.toMarket || (this.step !== null && !this.free); }
   /** Whether it leads you to the ruined market. Then it sets off at once, with the last of its words about it. */
   get toMarket() { return toMarket(this.game) !== null; }
+  /** It floats here for a while, wherever you are, and so much larger than usual. See ui/features/mending.ts. */
+  holds: { x: number; y: number; z: number; size: number } | null = null;
   /** Whether you can see it and talk to it. */
   get here() { return this.clear > 0.5; }
 
@@ -288,7 +306,8 @@ export class Companion {
     const stays = quiet || this.isDanger(me);
     this.follow(me, dt, stays);
     this.beckons(me, ms, stays || hides);
-    const time = now / 1000;
+    const time = now / 1000, { holds } = this;
+    if (holds) { const share = 1 - Math.exp(-dt * 5); this.at.x += (holds.x - this.at.x) * share; this.at.z += (holds.z - this.at.z) * share; this.at.y += (holds.y - this.at.y) * share; this.going.x = this.going.z = 0; return; }
     this.at.y += (1.15 + 0.09 * Math.sin(time * 2.3) + 0.03 * Math.sin(time * 5.1 + 1) - this.at.y) * (1 - Math.exp(-dt * 7));
   }
 
