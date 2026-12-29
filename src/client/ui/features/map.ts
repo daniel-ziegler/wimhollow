@@ -2,7 +2,7 @@
 // Both zoom with + and −, the scroll wheel and two fingers. Zoomed in, the big one can be dragged.
 import { floorParts, outlineOf } from '../../../rules/floor-parts';
 import { CURVE, formOf, pathOf } from '../../../rules/wall-forms';
-import { STAGE, TEST } from '../../address';
+import { QUICK } from '../../address';
 import { ahead, gently } from '../../view/ahead';
 import type { PathNews } from '../../../rules/features/ending';
 import { middleOfSquare, type MapNews, SQUARE } from '../../../rules/features/map';
@@ -120,7 +120,7 @@ export const map: StartScreen = app => {
     if (picture?.map !== land) picture = null;
     const over = () => game.land.map !== land || done(), show = (made: MapPicture) => { picture = made; made.reveal(shownOf()); drawnAt = 0; };
     // A test link or a stage opens without waiting for it: the map fills in a few seconds later.
-    const paint = () => { if (TEST !== null || STAGE !== null) gently(MapPicture.slowly(land, pathed), show, () => over() || pathed !== asked); else ahead(() => { if (!over()) show(new MapPicture(land, pathed)); }); }, asked = pathed;
+    const paint = () => { if (QUICK) gently(MapPicture.slowly(land, pathed), show, () => over() || pathed !== asked); else ahead(() => { if (!over()) show(new MapPicture(land, pathed)); }); }, asked = pathed;
     if (land.mountain) void groundReady(land).then(paint); else paint();
   }
   function grow(to: boolean) {
