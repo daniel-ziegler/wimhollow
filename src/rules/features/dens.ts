@@ -15,7 +15,7 @@ import type { Habit } from './kinds/kind';
 import { roomAt } from './kinds/roomy';
 import { manyIn } from './difficulty';
 import { CAMPS, campSize, crewFor, evenOut } from './camps';
-import { homesUp, HUNT_BACK, HUNTS, type Hunt } from './hunts';
+import { BIG_ROOM, bigOf, homesUp, HUNT_BACK, HUNTS, isBig, RAISES, raised, type Hunt } from './hunts';
 import { mistAt } from './mist';
 import { LIVES, peakAt, PEAKS, placeOf } from './area-mix';
 import { dangerOf, ranksFor } from './tier-spread';
@@ -231,8 +231,9 @@ export class Dens {
         const way = adventure.random() * Math.PI * 2, r = adventure.random() ** 0.6 * region.radius, at = { x: region.x + Math.sin(way) * r, z: region.z + Math.cos(way) * r };
         if (here.some(o => far(o, at) < region.apart) || !this.isGood(at, inHollow) || !this.isLonely(at, false, made) || (room && roomAt(land, at.x, at.z) < room)) continue;
         here.push(at);
-        this.all.push({ ...at, kind: region.kind, inHollow, region, group: hunt?.group ?? region.group, ...(hunt && { hunt }), ...rest });
       }
+      const big = bigOf(here, region, hunt?.big?.homes ?? 0);
+      for (const at of here) if (big.has(at) || ![...big].some(o => far(o, at) < BIG_ROOM)) { const own = big.has(at) ? hunt!.big : hunt; this.all.push({ ...at, kind: region.kind, inHollow, region, group: own?.group ?? region.group, ...(own && { hunt: own }), ...rest }); }
     }
   }
   /** The large areas have a mix of their own (LIVES in area-mix.ts): each home goes to the kind that is furthest behind its share. Returns the homes that are settled, or that have no room for anyone who lives there. */
@@ -295,7 +296,7 @@ export class Dens {
   private size(den: Den): number { return den === this.first ? (isIntro(this.adventure) ? this.usual(den) : WIDE.later) : manyIn(this.adventure, this.usual(den)); }
   private usual(den: Den): number {
     if (den.crew && !den.group) return campSize(dangerOf(this.adventure, den, this.fromStart(den)), () => this.adventure.random());
-    const { few } = this.habit(den), group = den.group ?? this.habit(den).group, sum = group.reduce((a, b) => a + b, 0);
+    const { few } = this.habit(den), usualHere = isBig(den.hunt) && dangerOf(this.adventure, den, this.fromStart(den)) < RAISES ? HUNTS[den.region!.id]!.group ?? den.region!.group : den.group, group = usualHere ?? this.habit(den).group, sum = group.reduce((a, b) => a + b, 0);
     let left = this.adventure.random() * sum;
     const i = group.findIndex(share => (left -= share) < 0), many = i < 0 ? group.length : i + 1;
     if (den.crew && !den.hunt) return Math.max(CAMPS.few, many);
@@ -303,7 +304,7 @@ export class Dens {
   }
 
   /** How long after the last one was beaten it is full again. */
-  backOf(den: Den): number { return den.hunt ? HUNT_BACK : den === this.first ? WIDE.soon : DENS.back; }
+  backOf(den: Den): number { return isBig(den.hunt) ? den.hunt.back : den.hunt ? HUNT_BACK : den === this.first ? WIDE.soon : DENS.back; }
   /** One of its enemies was beaten. */
   beaten(den: Den, extra = false) { if (extra) { den.more = Math.max(0, (den.more ?? 0) - 1); return; } den.left = Math.max(0, den.left - 1); den.due = this.adventure.now + this.backOf(den); den.soon = this.adventure.now + DENS.soon; }
 
@@ -361,6 +362,12 @@ export class Dens {
     den.more = grown;
   }
 
+  /** The ranks of so many who live there, the leader first. fresh: whether all of them come. */
+  ranksOf(den: Den, many: number, fresh: boolean): number[] {
+    const { adventure } = this, way = this.fromStart(den), rolled = raised(den.hunt, ranksFor(adventure, den, way, many), dangerOf(adventure, den, way));
+    return den.crew && fresh ? evenOut(den.crew[0]!, rolled, !!den.group) : rolled;
+  }
+
   /** fresh: whether all of them come, and not only those who were left. */
   private settle(den: Den, fresh: boolean): boolean {
     const { adventure } = this, { random } = { random: () => adventure.random() };
@@ -372,8 +379,7 @@ export class Dens {
     }
     if (!at) return false;
     // The first imps that people ever meet are always plain ones.
-    const turn = random() * Math.PI * 2, r = den.left > 1 ? den.crew ? CAMPS.beside : DENS.beside : 0, rolled = den === this.first ? [] : ranksFor(adventure, den, this.fromStart(den), den.left);
-    const ranks = den.crew && fresh ? evenOut(den.crew[0]!, rolled, !!den.group) : rolled;
+    const turn = random() * Math.PI * 2, r = den.left > 1 ? den.crew ? CAMPS.beside : DENS.beside : 0, ranks = den === this.first ? [] : this.ranksOf(den, den.left, fresh);
     if (den.crew && fresh) den.left = ranks.length;
     let grown = 0;
     for (let i = 0; i < den.left; i++) {
