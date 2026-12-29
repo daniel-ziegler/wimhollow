@@ -27,7 +27,7 @@ export const XP = {
   /** The first of each dish that someone cooks. There are many more of those, and they come easier. */
   dish: 5,
 } as const;
-const RARE: readonly string[] = ['golden_acorn', 'rose_truffle'];
+const RARE: readonly string[] = ['golden_acorn'];
 /** One plant gives XP this often, in milliseconds. */
 const HARVEST_MS = 5 * 60_000;
 /** XP is written down at most this often, because the free plan counts every write. It also is when someone leaves or levels up. */

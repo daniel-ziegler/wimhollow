@@ -39,7 +39,7 @@ function moveHollow({ wild: was }: WorldMap, map: WorldMap, shared: ReadonlySet<
   for (const thing of adventure.load().things) {
     if (ofHollow(thing)) { const x = thing.x - from.x + to.x, z = thing.z - from.z + to.z; adventure.thing({ ...thing, x, z }); clear(x, z); }
     // These grow at their new spots when the world starts. One that somebody dropped elsewhere stays.
-    else if (thing.kind === 'pickup' && (thing.state.item === 'glowcap' || thing.state.item === 'rose_truffle') && was.hollow!(thing.x, thing.z) > 0) adventure.thingGone(thing.id);
+    else if (thing.kind === 'pickup' && ['glowcap', 'golden_acorn', 'rose_truffle'].includes(String(thing.state.item)) && was.hollow!(thing.x, thing.z) > 0) adventure.thingGone(thing.id);
   }
   adventure.note('gathering:glowcap', false); adventure.note('gathering:rose_truffle', false);
   const cairns = cairnsSpot(map)!;
