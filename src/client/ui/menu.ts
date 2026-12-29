@@ -52,6 +52,7 @@ const KEYS: readonly (readonly [keys: readonly string[], does: string])[] = [
   [['B'], 'Build'],
   [['R', 'T'], 'Change or turn what you build'],
   [['M'], 'Map'],
+  [['H'], 'Go home, with the Homeward Button'],
   [['Ctrl'], 'Hold it to explain words'],
   [['Esc'], 'Close, or this menu'],
 ];
