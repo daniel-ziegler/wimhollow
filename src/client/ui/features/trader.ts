@@ -1,11 +1,13 @@
 // Trading with Ondalo: a click or tap on it, or E next to it. It says hello in a bubble, and then its wares open. They close when you walk away.
 // The rules are in rules/features/trader.ts, and the button that takes you home is in homeward.ts.
-import { DEEPER, holds, spacesIn, itemInfo, listItems, type ItemId } from '../../../rules/items';
+import { DEEPER, holds, spacesIn, itemInfo, listItems, type ItemId, type Items } from '../../../rules/items';
 import { priceOf, WARES, type Ware } from '../../../rules/features/trader';
 import { fightOf } from '../../fight';
 import { hasMoonPiece, moonDoor } from '../../market';
 import { hands } from '../../hands';
 import { traderIn } from '../../trader';
+import { hasWaystones, priceOf as stonePrice, WAYSTONE_IDS, waystoneOf } from '../../../rules/waystones';
+import { WAYSTONES_HEARD, waystonesOf } from '../../waystones';
 import { ONDALO } from '../../view/ondalo';
 import { askCards, asks, canBring, wishesNow } from '../asks';
 import { windowed } from '../pane';
@@ -39,6 +41,7 @@ const SPEAKS_MS = 2600, KNOWS_YOU_MS = 5 * 60_000;
 /** Something this much higher looks like one tile farther up the ground. Down the screen, along the ground. */
 const UP = 0.8391, DOWN = { x: 0.6691, z: 0.7431 };
 
+const STONE = '<svg viewBox="-13 -13 26 26" aria-hidden="true" stroke="#1d1830" stroke-width="1.4" stroke-linejoin="round"><path d="M-3 9.5Q-11 7 -10.5 -1Q-10 -8 -4.5 -11Q-6.5 -5 -5.5 0Q-4.5 4 0 5.5Q4.5 4 5.5 0Q6.5 -5 4.5 -11Q10 -8 10.5 -1Q11 7 3 9.5Z" fill="#c9bda6"/><path d="M0 -8.5 3.8 -2.6 0 3.4-3.8 -2.6Z" fill="#f2b63d"/><path d="M0 -8.5 3.8 -2.6 0 -1.4Z" fill="#fff3c0" stroke="none"/></svg>';
 const CROSS = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" aria-hidden="true"><path d="m9 9 30 30M39 9 9 39"/></svg>';
 
 export const trader: StartScreen = app => {
@@ -66,32 +69,44 @@ export const trader: StartScreen = app => {
   function close() { gives = null; if (open) met = performance.now(); since = null; open = false; wares.hidden = true; drawn = ''; app.pin(bubble, null); }
   function show() {
     open = true; wares.hidden = false; thanks = '';
-    page = canBring(game.bag) || (Object.keys(WARES) as Ware[]).every(ware => !priceOf(ware, game.bag)) ? 'asks' : 'trade';
+    page = canBring(game.bag) || (Object.keys(WARES) as Ware[]).every(ware => !priceOf(ware, game.bag)) && (!hasWaystones(game.land.map) || waystonesOf(game).bought.size === WAYSTONE_IDS.length) ? 'asks' : 'trade';
     if (!asks.now) app.ask('requests', { hear: true });
     draw();
   }
   function talk() { if (open) leave(); else if (since !== null || performance.now() - met < KNOWS_YOU_MS) show(); else { gives = null; hello(); since = performance.now(); } }
+  /** What something costs, how much of that you have, and the button for it. */
+  const pay = (needs: Items, button: string) => `<div class="pay"><div>${listItems(needs).map(([item, of]) => `<span class="${(game.bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}" aria-label="${itemInfo(item).name}: ${game.bag[item] ?? 0} of ${of}">${picture(item, false, true)}${game.bag[item] ?? 0}/${of}</span>`).join('')}</div><button type="button" ${button} ${holds(game.bag, needs) ? '' : 'disabled'}>Trade</button></div>`;
+  /** The waystones, the cheapest first. Those on the mountain come once the mist before it is gone. */
+  function stoneCards() {
+    if (!hasWaystones(game.land.map)) return '';
+    const { bought, mountain } = waystonesOf(game), cost = (id: (typeof WAYSTONE_IDS)[number]) => stonePrice(id).glow_gem! * 100 + stonePrice(id).glowcap!, press = hands.touch ? 'tap' : 'click';
+    return WAYSTONE_IDS.filter(id => mountain || !waystoneOf(id).mountain).sort((a, b) => cost(a) - cost(b)).map(id => {
+      const { name } = waystoneOf(id), has = bought.has(id);
+      return `<article class="${has ? 'yours' : ''}"><div class="art">${STONE}</div><div><h3>Waystone: ${name}</h3><p>${has ? `Yours. Open the map and ${press} it to teleport there.` : `Unlocks teleporting to ${name}. Open the map and ${press} its waystone.`}</p></div>${has ? '' : pay(stonePrice(id), `data-stone="${id}"`)}</article>`;
+    }).join('');
+  }
   function draw() {
     if (!open) return;
     const { bag } = game, ready = canBring(bag), tab = (id: typeof page, name: string) => `<button type="button" data-page="${id}" aria-pressed="${page === id}">${name}</button>`, head = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><h2>Ondalo</h2><div class="tabs">${tab('trade', 'Wares')}${tab('asks', `Requests${ready ? `<b aria-label="${ready} you can fill">${ready}</b>` : ''}`)}${tab('who', 'Story')}</div>`;
     const html = page === 'who' ? `${head}<div class="who">${WHO.map(line => `<p>${line}</p>`).join('')}</div></div>` : page === 'asks' ? `${head}${askCards(bag, thanks)}</div>` : `${head}<div class="all">${(Object.keys(WARES) as Ware[]).map(ware => {
       const needs = priceOf(ware, bag), had = bag[ware] ?? 0, of = WARES[ware].length, why = needs && listItems(needs).map(([item]) => WHY[item]).findLast(line => line);
       return `<article class="${needs ? '' : 'yours'}"><div class="art">${picture(ware, false, true)}${ware === 'deeper_backpack' ? `<b>+${DEEPER}</b>` : ''}</div><div><h3>${itemInfo(ware).name}</h3><p>${needs ? ABOUT[ware] : YOURS[ware]}</p>${needs && of > 1 ? `<p class="nth"><span aria-hidden="true">${WARES[ware].map((_, i) => `<u class="${i < had ? 'on' : ''}"></u>`).join('')}</span>The ${NTH[had]} of three: ${spacesIn(bag)} spaces become ${spacesIn(bag) + DEEPER}.</p>` : ''}</div>${needs ? `<div class="pay">${why ? `<q>${why}</q>` : ''}<div>${listItems(needs).map(([item, of]) => `<span class="${(bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}" aria-label="${itemInfo(item).name}: ${bag[item] ?? 0} of ${of}">${picture(item, false, true)}${bag[item] ?? 0}/${of}</span>`).join('')}</div><button type="button" data-ware="${ware}" ${holds(bag, needs) ? '' : 'disabled'}>Trade</button></div>` : ''}</article>`;
-    }).join('')}</div></div>`;
+    }).join('')}${stoneCards()}</div></div>`;
     if (html === drawn) return;
     const top = wares.querySelector('.in')?.scrollTop ?? 0;
     wares.innerHTML = drawn = html;
     wares.querySelector('.in')!.scrollTop = top;
   }
   wares.addEventListener('click', e => {
-    const on = e.target as Element, ware = on.closest<HTMLElement>('[data-ware]')?.dataset.ware, bring = on.closest<HTMLElement>('[data-bring]')?.dataset.bring, to = on.closest<HTMLElement>('[data-page]')?.dataset.page;
-    if (on.closest('.shut')) leave(); else if (ware) { if (e.detail < 2) app.ask('trader', { trade: ware, has: game.bag[ware as Ware] ?? 0 }); } else if (bring) app.ask('requests', { bring }); else if (to) { page = to === 'asks' || to === 'who' ? to : 'trade'; thanks = ''; drawn = ''; draw(); wares.querySelector('.in')!.scrollTop = 0; }
+    const on = e.target as Element, ware = on.closest<HTMLElement>('[data-ware]')?.dataset.ware, stone = on.closest<HTMLElement>('[data-stone]')?.dataset.stone, bring = on.closest<HTMLElement>('[data-bring]')?.dataset.bring, to = on.closest<HTMLElement>('[data-page]')?.dataset.page;
+    if (on.closest('.shut')) leave(); else if (ware) { if (e.detail < 2) app.ask('trader', { trade: ware, has: game.bag[ware as Ware] ?? 0 }); } else if (stone) app.ask('waystones', { buy: stone }); else if (bring) app.ask('requests', { bring }); else if (to) { page = to === 'asks' || to === 'who' ? to : 'trade'; thanks = ''; drawn = ''; draw(); wares.querySelector('.in')!.scrollTop = 0; }
     // So that the keys reach the game again.
     (document.activeElement as HTMLElement | null)?.blur();
   });
   bubble.addEventListener('click', () => { if (gives === null) show(); else { take(); close(); } });
 
-  asks.heard = draw;
+  asks.heard = draw; // The waystones come with their own news, right after the bag has changed.
+  WAYSTONES_HEARD.now = draw;
   asks.thank = ({ page: recipe, seed }) => { thanks = `${THANKS[brought++ % THANKS.length]}${recipe ? ` ${PAGE}` : seed ? ` ${SEED}` : ''}`; };
 
   /** A click on it, or on the ground right under it. */
