@@ -11,7 +11,7 @@ import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-
 import { isSpared } from './chatting';
 import { harmIn } from './difficulty';
 import { dropsFor } from './drops';
-import { isBig } from './hunts';
+import { STRONGHOLD } from './hunts';
 import { fedOf, hasSpice, restOf } from './fed';
 import { SPICE } from '../spices';
 import type { Feature } from './feature';
@@ -761,13 +761,20 @@ class Fight {
     // One in parts is beaten with its last part.
     const den = this.dens.all.find(d => d === imp.troupe.band);
     if (den && !this.imps.kin(imp).length) this.dens.beaten(den, imp.night);
+    const strong = den && !imp.night ? this.dens.strong(den) : null;
+    if (den && strong) { den.helped ??= new Set(); for (const key of imp.hitBy) den.helped.add(key); }
     // Its other parts keep in mind who helped, because the drops come with the last one.
     const parts = adventure.gear ? this.imps.kin(imp) : [];
     for (const part of parts) for (const key of imp.hitBy) part.hitBy.add(key);
     for (const p of adventure.players.values()) if (imp.hitBy.has(adventure.key(p))) {
       this.reward(p, imp);
-      if (adventure.gear && !parts.length) for (const item of dropsFor(adventure, p, imp.kind, imp.rank, isBig(den?.hunt) ? den.hunt : undefined)) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); }
+      if (adventure.gear && !parts.length) for (const item of dropsFor(adventure, p, imp.kind, imp.rank, strong ? STRONGHOLD.silk : 1)) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); }
       if (adventure.gear && !parts.length) for (const heard of KILLED) heard(adventure, p, imp);
+    }
+    // The last of a stronghold: the prize is for everyone who helped with any of them.
+    if (den && strong && !den.left && !parts.length) {
+      for (const p of adventure.players.values()) if (den.helped!.has(adventure.key(p))) for (const item of STRONGHOLD.prize) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); adventure.news('bag', { got: item }, p); }
+      den.helped!.clear();
     }
     imp.orders?.died?.(imp);
   }

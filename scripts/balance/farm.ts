@@ -11,7 +11,7 @@ import { densOf, HERO } from '../../src/rules/features/combat';
 import { DENS, type Den } from '../../src/rules/features/dens';
 import { IMP_KIND_IDS, type ImpKind } from '../../src/rules/features/kinds';
 import { tierOf } from '../../src/rules/features/kinds/ranks';
-import { isBig } from '../../src/rules/features/hunts';
+import { STRONGHOLD } from '../../src/rules/features/hunts';
 import { RARE_ODDS } from '../../src/rules/features/rarer';
 import { silkOf } from '../../src/rules/features/silk';
 import { dangerOf, ranksFor } from '../../src/rules/features/tier-spread';
@@ -47,25 +47,25 @@ for (let seed = 1; seed <= SEEDS; seed++) {
   adventure.remember('guide:step', 99); adventure.remember('seamantis:back', 1); adventure.remember('bellwether:back', 1); adventure.remember('tiers:days', [16, 0]);
   const dens = densOf(adventure).finish(), inner = dens as unknown as { size(den: Den): number; fromStart(den: Den): number }, backOf = (den: Den) => (dens as { backOf?(den: Den): number }).backOf?.(den) ?? DENS.back;
   /** Who is in a home when it fills up. */
-  const fill = (den: Den): Foe[] => { const ranks = dens.ranksOf(den, inner.size(den), true); return ranks.map((rank, i) => ({ kind: den.crew?.[i % den.crew.length] ?? den.kind, rank })).map(f => (lasting ? { ...f, lasts: lastsAt(f.kind, dangerOf(adventure, den, inner.fromStart(den)), f.rank) } : f)); };
+  const fill = (den: Den): Foe[] => { const strong = dens.strong(den), ranks = dens.ranksOf(den, inner.size(den), true); return ranks.map((rank, i) => ({ kind: strong?.[i]?.[0] ?? den.crew?.[i % den.crew.length] ?? den.kind, rank })).map(f => (lasting ? { ...f, lasts: lastsAt(f.kind, dangerOf(adventure, den, inner.fromStart(den)), f.rank) } : f)); };
   const hunt = (kind: ImpKind, start: Den, all: readonly Den[], people: number): Row => {
     const near = all.filter(d => Math.hypot(d.x - start.x, d.z - start.z) < REACH).map(den => ({ den, due: 0, foes: fill(den), last: -1 })), rounds: number[] = [], used = new Set<Den>();
-    let t = 0, health = 1, at: { x: number; z: number } = start, kills = 0, hurt = 0, silk = 0;
+    let t = 0, health = 1, at: { x: number; z: number } = start, kills = 0, hurt = 0, silk = 0, strongs = 0;
     while (t < MINUTES * 60) {
       let best: (typeof near)[number] | null = null, most = -1, when = 0;
       for (const home of near) {
-        const many = home.foes.filter(f => f.kind === kind).length, next = lasts(home.foes, people), there = Math.max(t + Math.hypot(home.den.x - at.x, home.den.z - at.z) * AROUND / WALK_SPEED, home.due, t + restFor(Math.min(1, next.hurt + SPARE) - health)), worth = many / (there - t + next.seconds + PAUSE);
+        const many = home.foes.filter(f => f.kind === kind).length, next = lasts(home.foes, people), there = Math.max(t + Math.hypot(home.den.x - at.x, home.den.z - at.z) * AROUND / WALK_SPEED, home.due, t + restFor(Math.min(1, next.hurt + SPARE) - health)), worth = next.hurt > 0.9 ? 0 : many / (there - t + next.seconds + PAUSE);
         if (worth > most) { most = worth; best = home; when = there; }
       }
       if (!best || most <= 0) break;
       const { seconds, hurt: lost } = lasts(best.foes, people), counts = when > FROM * 60;
       health = Math.max(0, Math.min(1, health + Math.max(0, when - t - HERO.rest / 1000) * HERO.heals / (HERO.heal / 1000)) - lost); t = when + seconds + PAUSE; at = best.den;
-      if (counts) { used.add(best.den); hurt += lost; for (const f of best.foes) { if (f.kind === kind) kills++; silk += silkOf(tierOf(f.rank)) * (isBig(best.den.hunt) ? best.den.hunt.silk : 1); } if (best.last >= 0) rounds.push(t - best.last); }
+      if (counts) { used.add(best.den); hurt += lost; for (const f of best.foes) { if (f.kind === kind) kills++; silk += silkOf(tierOf(f.rank)) * (dens.strong(best.den) ? STRONGHOLD.silk : 1); } if (dens.strong(best.den)) { silk += 16; strongs++; } if (best.last >= 0) rounds.push(t - best.last); }
       best.last = t; best.due = t + backOf(best.den) / 1000; best.foes = fill(best.den);
     }
     // High tiers are too rare for one hunt to say how often they come, so this asks the homes many times.
     let seen = 0, wins = 0;
-    for (const den of used) for (let i = 0; i < 150; i++) for (const f of fill(den)) if (f.kind === kind) { seen++; wins += (RARE[tierOf(f.rank)] ?? 0) * (isBig(den.hunt) ? den.hunt.rare : 1); }
+    for (const den of used) for (let i = 0; i < 150; i++) for (const f of fill(den)) if (f.kind === kind) { seen++; wins += (RARE[tierOf(f.rank)] ?? 0); }
     const minutes = MINUTES - FROM, rare = kills * wins / Math.max(1, seen);
     return { perMinute: kills / minutes, silk: silk / minutes, rare: rare / minutes, hurt: hurt / minutes, round: mean(rounds), at: start, homes: used.size };
   };
