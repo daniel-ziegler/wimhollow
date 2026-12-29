@@ -146,6 +146,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | --- | --- | --- | --- |
 | The first puzzle | `puzzle.ts` | `puzzle.ts` | `puzzle.ts` |
 | The cairns, a second puzzle | `cairns.ts`, `cairn-stones.ts` | `cairns.ts` | `cairns.ts` |
+| The old puzzle that a sign brings out of the ground, and the small cave that comes up in its place and teaches, only on land with `divided` (`/?test=rising`, `/?stage=cave`) | `cave.ts`, places and times in `../cave.ts`, `puzzle.ts` | `cave.ts`, `cave-shapes.ts`, `ancient.ts`, the ground under people's feet in `client/view/discs.ts` | `cave.ts`, `tablet.ts` |
 | Trees that would hide a puzzle go when a world starts | `views.ts` | | |
 | The crow that gives hints for rare finds | `crow.ts` | `crow.ts`, `crow-figure.ts` | `crow.ts` |
 | Chests, the key | `chest.ts` | `chest.ts` | |
