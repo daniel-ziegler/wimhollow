@@ -125,7 +125,8 @@ export const WIM_LINES = {
   'light.found': { part: FREE, when: 'You took the light in the temple of the ruined market', in: GEAR, text: 'Ooh, it’s warm! That mist up north is awfully cold. I bet it won’t like this.' },
   'market.ruins': { part: FREE, when: 'You come out of the way through the cliffs and see the market', in: GEAR, text: 'Oh… Oh no. This is not how I remember it.' },
 
-  'memory.street': { part: FREE, when: 'You come up to him in front of the round temple. In Wim’s memory of the market, over the picture of a busy street. The second row comes a little after the first', in: GEAR, rows: true, text: 'Streets was never quiet.\nAlways smelled of bread.' },
+  'memory.begins': { part: FREE, when: 'You come up to him in front of the round temple. Two seconds later his memory of the market opens', in: GEAR, text: 'I remember…' },
+  'memory.street': { part: FREE, when: 'In Wim’s memory of the market, over the picture of a busy street. The second row comes a little after the first', in: GEAR, rows: true, text: 'Streets was never quiet.\nAlways smelled of bread.' },
   'memory.fest': { part: FREE, when: 'In Wim’s memory of the market, over the picture of the moon fest. The second row comes a little after the first', in: GEAR, rows: true, text: 'When moon got big, danced.\nNobody want to go home.' },
   'memory.night': { part: FREE, when: 'In Wim’s memory of the market, over the picture of a family at their door. The second row comes a little after the first', in: GEAR, rows: true, text: 'Then lamps on. Sleepy time.\n“Night night! See you tomorrow!”' },
   'memory.town': { part: FREE, when: 'In Wim’s memory of the market, over the picture of the whole town, the last one. The second row comes a little after the first', in: GEAR, rows: true, text: 'So big, so bright.\nWhat happened...' },
