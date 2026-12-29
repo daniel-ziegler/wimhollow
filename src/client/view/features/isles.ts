@@ -8,13 +8,12 @@ import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
 import { bare, join, part } from '../shapes';
 import type { Lamp } from '../sky';
-import { sackShape, thistleBall, zed } from './isle-shapes';
+import { sackShape, zed } from './isle-shapes';
 import { fillMark, landMark } from './land-marks';
 import type { FeatureView, Scene } from './scene';
 import { stretch, stripMesh } from './strip';
 
 type Mark = Extract<IsleNews, { t: 'mark' }>['mark'];
-type Roll = Extract<IsleNews, { t: 'roll' }> & { age: number };
 type Burst = Extract<IsleNews, { t: 'burst' }> & { age: number };
 type Links = Extract<IsleNews, { t: 'links' }>['links'];
 const { golds, stones, corals, teals, pinks } = COLORS;
@@ -26,13 +25,13 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), lamps: Lamp[] = [], dot = (color: number) => new Batch(join([bare(part(new THREE.SphereGeometry(1, 12, 9), color))]), true);
-  const balls = new Batch(join(thistleBall())), sack = new Batch(join(sackShape())), letters = new Batch(join(zed()), true);
+  const sack = new Batch(join(sackShape())), letters = new Batch(join(zed()), true);
   const dots = { spores: dot(golds[2]), pink: dot(pinks[2]), dust: dot(stones[3]), wind: new Batch(join([bare(part(new THREE.CapsuleGeometry(1, 14, 4, 8).rotateX(Math.PI / 2), stones[4]))]), true) }, beads = { lampred: dot(LIGHTS.lampred), lampgold: dot(LIGHTS.lampgold), lampteal: dot(LIGHTS.lampteal) };
-  const batches = [balls, sack, letters, ...Object.values(dots), ...Object.values(beads)];
+  const batches = [sack, letters, ...Object.values(dots), ...Object.values(beads)];
   group.add(...batches.map(b => b.group));
   const safe = new Batch(join([bare(part(new THREE.CircleGeometry(0.95, 28).rotateX(-Math.PI / 2), teals[3]))]), true); batches.push(safe); group.add(safe.group);
   const marks: { mark: Mark; safe: readonly { x: number; z: number }[]; lands: number; age: number; draw: (fill: number, show: number, age: number) => void; drop: () => void }[] = [];
-  let rolls: Roll[] = [], bursts: Burst[] = [], links: Links = [], asleep: readonly number[] = [], carrier: number | null = null, idle = false;
+  let bursts: Burst[] = [], links: Links = [], asleep: readonly number[] = [], carrier: number | null = null, idle = false;
   function add(mark: Mark, lands: number, safe: readonly { x: number; z: number }[] = []) {
     if (mark.shape === 'spot') {
       const mesh = landMark('plain', mark.x, mark.z, mark.radius); mesh.position.y += heightAt(mark.x, mark.z); group.add(mesh);
@@ -42,7 +41,7 @@ function live(game: Game): Scene {
       marks.push({ mark, safe, lands, age: 0, draw: (fill, show, age) => stretch(mesh, mark.long, mark.wide, fill, show, { age, box: true }), drop: () => { group.remove(from); mesh.geometry.dispose(); mesh.material.dispose(); } });
     }
   }
-  const clear = () => { for (const m of marks) m.drop(); marks.length = 0; rolls = []; bursts = []; links = []; asleep = []; carrier = null; };
+  const clear = () => { for (const m of marks) m.drop(); marks.length = 0; bursts = []; links = []; asleep = []; carrier = null; };
   const spot = (x: number, y: number, z: number, size: number) => new THREE.Matrix4().makeScale(size, size, size).setPosition(x, heightAt(x, z) + y, z);
   return {
     group, grounded: true, lamps,
@@ -52,7 +51,6 @@ function live(game: Game): Scene {
       switch (m.t) {
         case 'begin': clear(); break;
         case 'mark': add(m.mark, m.ms / 1000, m.safe); break;
-        case 'roll': rolls.push({ ...m, age: 0 }); fight.note({ t: 'boss', sound: 'rumble', x: game.position.x, z: game.position.z }); break;
         case 'burst': bursts.push({ ...m, age: 0 }); if (m.look === 'spores') fight.note({ t: 'boss', sound: 'thud', x: m.x, z: m.z }); break;
         case 'bump': { const thing = [...game.land.ofKind('landmark')].find(t => t.id === m.id); if (thing) { bursts.push({ t: 'burst', x: thing.x, z: thing.z, radius: 0.7, look: 'dust', age: LASTS.dust - LASTS.bump }); fight.note({ t: 'boss', sound: 'soft', x: thing.x, z: thing.z }); } break; }
         case 'sound': fight.note({ t: 'boss', sound: SOUNDS[m.what], x: game.position.x, z: game.position.z }); break;
@@ -63,7 +61,7 @@ function live(game: Game): Scene {
     },
     frame(now, elapsed) {
       lamps.length = 0;
-      if (!marks.length && !rolls.length && !bursts.length && !links.length && !asleep.length && carrier === null) { if (!idle) for (const b of batches) b.place([]); idle = true; return; }
+      if (!marks.length && !bursts.length && !links.length && !asleep.length && carrier === null) { if (!idle) for (const b of batches) b.place([]); idle = true; return; }
       idle = false;
       const seconds = elapsed / 1000, { imps } = fightOf(game);
       for (const m of [...marks]) {
@@ -73,15 +71,7 @@ function live(game: Game): Scene {
       }
       // Places behind a rock where nothing happens.
       safe.place(marks.flatMap(m => m.safe.map(({ x, z }) => spot(x, 0.05, z, Math.min(1, m.age / 0.2, (m.lands + LASTS.fade - m.age) / 0.2)))));
-      for (const r of rolls) r.age += seconds;
-      rolls = rolls.filter(r => r.age * r.speed < r.long);
-      balls.place(rolls.map(r => {
-        const went = r.age * r.speed, x = r.x + Math.sin(r.way) * went, z = r.z + Math.cos(r.way) * went, left = r.long - went, size = r.wide * Math.min(1, 0.7 + went * 0.15, left / 1.5);
-        // It hops a little, and rolls over the axis across its way.
-        return new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(Math.cos(r.way), 0, -Math.sin(r.way)), went / r.wide).multiply(new THREE.Matrix4().makeRotationY(r.id * 1.7)).scale(new THREE.Vector3(size, size, size)).setPosition(x, heightAt(x, z) + size * 0.92 + Math.abs(Math.sin(went * 0.9)) * 0.14, z);
-      }));
       const drawn: Record<keyof typeof dots, THREE.Matrix4[]> = { spores: [], pink: [], dust: [], wind: [] };
-      for (const r of rolls) if (r.age * r.speed > 1) for (let i = 0; i < 4; i++) { const t = (r.age * 2.6 + i / 4) % 1, back = r.age * r.speed - 0.7 - t * 1.5, side = (i % 2 ? 1 : -1) * (0.35 + 0.4 * t); drawn.dust.push(spot(r.x + Math.sin(r.way) * back + Math.cos(r.way) * side, 0.1 + 0.35 * t, r.z + Math.cos(r.way) * back - Math.sin(r.way) * side, 0.17 * Math.sin(Math.PI * Math.min(1, t + 0.15)))); }
       for (const b of bursts) {
         b.age += seconds;
         const t = Math.min(1, b.age / LASTS[b.look]), ease = 1 - (1 - t) ** 3;

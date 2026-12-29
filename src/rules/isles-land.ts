@@ -24,13 +24,12 @@ interface Ground {
   readonly rocky?: true;
   readonly stands: readonly (readonly [right: number, up: number, kind: SceneryKind, size?: number])[];
 }
-export const ISLE_IDS = ['watch', 'hill', 'puffcaps', 'lamps', 'causeway', 'sack', 'quiet', 'burrow'] as const;
+export const ISLE_IDS = ['watch', 'puffcaps', 'lamps', 'causeway', 'sack', 'quiet', 'burrow'] as const;
 export type IsleId = (typeof ISLE_IDS)[number];
 export const isIsle = (value: unknown): value is IsleId => ISLE_IDS.some(id => id === value);
 
 export const GROUNDS: { readonly [I in IsleId]: Ground } = {
   watch: { begins: [0, -23], ground: [[0, -22, 0, -12, 6], [0, -8, 0, 12, 11], [-9, -8, -12, 2, 4.5], [0, 14, 0, 16, 9]], paths: [[[0, -25], [0, -12], [1, -4], [0, 4], [0, 12]], [[-1, -14], [-9, -9], [-12, -2], [-9, 3], [-4, 5]]], stands: [[-7.6, -6, 'bush'], [-8.2, -3.5, 'bush'], [-7.8, -1, 'rock'], [5, -17, 'rock'], [-5, -19, 'bush'], [8, 2, 'rock']] },
-  hill: { begins: [0, -25], ground: [[0, -24, 0, 12, 5.4], [-6.4, -12, -7.4, -12, 2.4], [6.4, -4, 7.4, -4, 2.4], [-6.4, 4, -7.4, 4, 2.4], [0, 18, 0, 19, 9]], paths: [[[0, -27], [0, 14]], [[-3.4, -26], [-3.4, 13]], [[3.4, -26], [3.4, 13]]], stands: [[-7.4, 21, 'rock', 1.2], [7.6, 20, 'rock']] },
   puffcaps: { begins: [0, -23], hollow: true, ground: [[0, -22, 0, -18, 5], [-1, -10, 1, -9, 8.4], [2, 3, 4, 4, 8.6], [-3, 16, -1, 17, 8.4]], paths: [[[0, -25], [0, -12], [2, -2], [3, 6], [-1, 12], [-2, 18]]], stands: [[-8, -6, 'mushroom'], [8, -9, 'mushroom'], [11, 5, 'mushroom'], [-5, 5, 'mushroom'], [-10, 17, 'mushroom'], [6, 18, 'mushroom']] },
   lamps: { begins: [0, -23], ground: [[0, -22, 0, -14, 4.6], [0, 0, 0, 1, 10.6], [-13, -3, -17, -3, 6.4], [13, -3, 17, -3, 6.4], [0, 14, 0, 18, 6.8]], paths: [[[0, -25], [0, 0]], [[0, -2], [-16, -3]], [[0, -2], [16, -3]], [[0, 0], [0, 18]]], stands: [[-7, 7.4, 'rock'], [7.4, 7, 'rock']] },
   causeway: { begins: [-8, -24], rocky: true, ground: [[-8, -22, -8, -21, 5.6], [-8, -18, 6, -10, 2.5], [8, -9, 9, -8, 6.6], [6, -4, -7, 5, 2.5], [-9, 7, -10, 7, 7], [-6, 11, 3, 17, 2.7], [5, 20, 6, 20, 8]], paths: [[[-8, -26], [-8, -19], [7, -10], [7, -4], [-8, 6], [-5, 11], [5, 19]]], stands: [[-2.9, -13.7, 'rock', 1.25], [2.3, -13.6, 'rock', 1.25], [2.6, -3.1, 'rock', 1.25], [-2.8, 3.6, 'rock', 1.25], [-2.2, 12.1, 'rock', 1.2], [0.4, 16.7, 'rock', 1.2]] },
