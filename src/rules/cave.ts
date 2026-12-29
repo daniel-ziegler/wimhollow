@@ -4,10 +4,13 @@ import type { Adventure } from './adventure';
 import type { Items, RecipeId } from './items';
 import type { WorldMap } from './map';
 import type { Thing } from './things';
+import type { Player } from './world';
 
 type Spot = { x: number; z: number };
 /** An old puzzle with a cave under it, which comes up where the puzzle was. board and place are the garden's (features/puzzle-places.ts). x and z are for a puzzle that lies elsewhere than the land says. */
 export interface Cave { readonly board: string; readonly place: string; readonly x?: number; readonly z?: number; /** Its sign isn't there before somebody has beaten the Wartlock. */ readonly after?: 'wartlock'; /** What everyone gets who has come that far, once somebody has opened what stands inside, besides what the puzzle teaches. */ readonly gives?: Items; readonly learns?: readonly RecipeId[]; /** It lies in the Mushroom Hollow, whose grass is purple. */ readonly purple?: true }
+/** Set once they got what the cave of this board keeps. */
+export const gotNote = (adventure: Adventure, player: Player, board: string) => `cave:got:${board}:${adventure.key(player)}`;
 export const CAVES: readonly Cave[] = [
   { board: 'even-2', place: 'garden18' },
   // In the open ground west of the Wartlock, on the way from there to the river.

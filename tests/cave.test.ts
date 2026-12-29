@@ -2,6 +2,7 @@
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { caveOf, CAVES, fromCave, isInside, signOf, TIMES } from '../src/rules/cave';
+import { canoe, canoeSpot, isForRiver, towardsRiver } from '../src/rules/features/canoe';
 import { cave } from '../src/rules/features/cave';
 import { puzzle } from '../src/rules/features/puzzle';
 import { allFences, fenceText, holds } from '../src/rules/features/puzzle-board';
@@ -101,4 +102,12 @@ it('the one near the Wartlock has no sign before it is beaten, and its cave give
   cave.ask!(adventure, you, { read: true }); wait(TIMES.whirls + 500);
   cave.ask!(adventure, you, { read: true }); wait(TIMES.whirls + 500);
   expect([adventure.bag(you).canoe, adventure.knows('canoe')]).toEqual([1, true]);
+  // Then people are sent to the river with it, where it goes and where they can stand, until they have ridden it.
+  const river = towardsRiver(land, plan)!, near = Array.from({ length: 81 }, (_, i) => canoeSpot(land, river.x + (i % 9) - 4, river.z + Math.floor(i / 9) - 4)).find(Boolean)!;
+  expect([isForRiver(adventure, you), land.isFree(river.x, river.z)]).toEqual([true, true]);
+  adventure.moveTo(you, river.x, river.z);
+  canoe.useItem!.canoe!(adventure, you, near);
+  const boat = adventure.thingsOf('canoe')[0]!;
+  canoe.use!.canoe!(adventure, you, boat);
+  expect(isForRiver(adventure, you)).toBe(false);
 }, 60_000);

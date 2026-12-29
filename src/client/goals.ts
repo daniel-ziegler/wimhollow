@@ -1,6 +1,7 @@
 // The goals as they stand for you, and the big places in the world that each one is about.
 // The list at the top right shows them (ui/features/goals.ts), and the places sparkle (view/features/goals.ts).
 import { caveOf, signOf } from '../rules/cave';
+import { towardsRiver } from '../rules/features/canoe';
 import { isThirsty } from '../rules/features/farming';
 import type { FarmStep } from '../rules/features/farm-steps';
 import type { GoalsNews } from '../rules/features/goals';
@@ -114,6 +115,11 @@ function oldPuzzle(game: Game): Goal[] {
     places: () => [asleep ? { x: sign.x, z: sign.z, wide: 1.6, ...STARS } : { x: at.x, z: at.z, wide: at.wide, deep: at.deep, tall: 1.2, count: 14 }],
   }];
 }
+/** The canoe that this cave gave you, until you have ridden down the river in one. */
+function riverGoal(game: Game, told: GoalsNews): Goal[] {
+  const cave = FENCINGS.find(f => f.garden.cave?.gives?.canoe)?.garden, at = cave && towardsRiver(game.land, cave);
+  return told.river && at ? [{ text: 'Take the canoe to the river', done: false, id: 'river', reached: () => !TOLD.get(game)?.river, about: 'now.river', places: () => [{ ...at, wide: 2.2, ...STARS }] }] : [];
+}
 /** And then the bosses in their order, with the puzzle that gives what wakes each: the Wartlock in the Mushroom Hollow, and the Bellwether on the mountain. Last, whatever puzzles are left. */
 function nextLight(game: Game, told: GoalsNews): Goal[] {
   const { land: { map: { wild, boss, ram } }, bag } = game, things = [...game.land.things.values()];
@@ -124,7 +130,7 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
     if (bag.waking_coal) return [{ text: 'Wake the Crusty One with your Waking Coal, and beat it', done: false, id: 'wartlock', reached: won, about: 'now.coal', places: big(boss, true) }];
     return wild?.hollowAt ? [{ text: 'Solve the stacked stones puzzle in the Mushroom Hollow', done: false, id: 'hollow', reached: () => won() || Boolean(game.bag.waking_coal), about: 'now.stones', places: big(cairnsIn(things) ?? wild.hollowAt) }] : [];
   }
-  const old = oldPuzzle(game), puzzles = things.filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
+  const old = [...oldPuzzle(game), ...riverGoal(game, told)], puzzles = things.filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
   if (ram && !bag.storm_pearl && !bag.bolt_patch) {
     // Up there is nothing to do until the mist is gone. With the light that is a goal of its own.
     if (mistOf(game).waits) return [...old, { text: 'Find a way through the mountain mist', done: false, id: 'mist-way', about: 'now.veil', places: () => [] }];

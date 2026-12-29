@@ -1,6 +1,6 @@
 // The small caves that come up where a solved old puzzle was, see rules/cave.ts. A door opens for everyone and for good, and whoever opens the crystal inside learns for the whole group.
 import type { Adventure } from '../adventure';
-import { caveOf, isAt, isInside, MACHINE, TIMES } from '../cave';
+import { caveOf, gotNote, isAt, isInside, MACHINE, TIMES } from '../cave';
 import { listItems, type ItemId } from '../items';
 import type { Thing } from '../things';
 import type { Player } from '../world';
@@ -26,7 +26,7 @@ function waited(adventure: Adventure, id: string, what: Waits, ms: number): bool
 }
 /** What the machine gives everyone who has come that far, once each, also whoever comes later. */
 function handOut(adventure: Adventure, player: Player, { id, cave }: Garden) {
-  const note = `cave:got:${id}:${adventure.key(player)}`;
+  const note = gotNote(adventure, player, id);
   if (!cave?.gives || adventure.recall(note) || isOnOwn(adventure, player) || (cave.after && !hasWon(adventure, player))) return;
   adventure.remember(note, true);
   adventure.give(player, cave.gives);
