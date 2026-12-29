@@ -210,6 +210,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Fire, lightning and life on weapons and pendants, only in the world `gear` | `elements.ts` | `elements.ts`, the effects in `client/pack/` | |
 | The first trail, only in the world `wide`. Until the Seamantis everyone has their own recipes, puzzles and goals | `guide.ts`, `guide-steps.ts`, `own-puzzles.ts` | | `goals.ts` |
 | The canoe that takes you down the river to the beach, only in the world `wide` | `canoe.ts`, `../ride.ts` | `canoe.ts`, its shape in `client/view/canoe.ts` | `canoe.ts` |
+| Going home with the Homeward Button (H), a small button beside the bar | `homeward.ts` | | `homeward.ts` |
 | Ondalo, the trader on the beach where the river ends: the Homeward Button and nine more spaces in the bag, only in the world `wide` | `trader.ts` | `trader.ts`, shape and movement in `client/view/ondalo.ts` and `luggage.ts` | `trader.ts`, `client/trader.ts` |
 | The cliff around Ondalo's beach and its driftwood gate, which opens only from the beach, only on land with `beachGate` | `beach-gate.ts`, its land in `../trader-beach.ts` | `beach-gate.ts` | `beach-gate.ts`, `client/beach-gate.ts` |
 | What Ondalo asks people to grow and cook, only in worlds with gear (`/?test=requests`) | `requests.ts`, `../requests.ts` | | `requests.ts`, `trader.ts`, `ui/asks.ts` |

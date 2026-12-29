@@ -48,8 +48,8 @@ const EDGES: Record<AxeId, number> = { axe_stone: 0xffe2a0, axe_amber: 0xff9a3c,
 const MISSED = 0xf0705c, INK = 0x2b2440, GOLD = 0xffd45f, CREAM = 0xfff3c0, DUST = [0xe6d9ba], LIES = 1.34;
 /** The light comes by itself once people stand this close to the bark of a tree, in tiles. A press works from a little further off. */
 const BESIDE = 0.8;
-/** In milliseconds: after a tree has come apart, until its stump can be struck. The server's own wait (STUMP.rests) is over before that. */
-const SETTLES = 1200;
+/** In milliseconds. A stump can be cleared while its tree still falls. From the last blow until settles after the tree has come apart, only a press that people hold for this long counts, so that nobody clears it by going on chopping. */
+const FRESH = { settles: 1200, holds: 180 } as const;
 const FACING = new THREE.Quaternion().setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(-40), THREE.MathUtils.degToRad(42), 0, 'YXZ')), OUT = new THREE.Vector3(0, 0, 1);
 const RIGHT = new THREE.Vector3(1, 0, 0).applyQuaternion(FACING), HIGHER = new THREE.Vector3(0, 1, 0).applyQuaternion(FACING);
 /** Which way down on the screen points along the ground, and that as an angle. */
@@ -102,7 +102,7 @@ export class Chopping implements Scene {
   /** Stumps that someone strikes. at: the last blow. left: how many it still takes, as the server last said. sent: your blows that it hasn't answered yet. over: it was the last one that it took, and by whom. */
   private readonly stumps = new Map<number, { t: Tree; at: number; left: number; sent: number; over: number | null }>();
   /** The stump that you hold on to. struck: a blow at it has begun. let: people let go, but the first blow always comes. */
-  private hewing: { it: Grown; struck: boolean; let: boolean } | null = null;
+  private hewing: { it: Grown; /** When they pressed. */ since: number; struck: boolean; let: boolean } | null = null;
   /** Those that are gone, which the forest looks at too, and since when a tree lies that you saw fall. */ private readonly bare = new Set<number>(); private readonly fallen = new Map<number, number>();
   private readonly cutters = new Map<number, Cutter>(); private readonly bits = new Bits(); readonly sounds = new WoodSounds();
   private readonly items = new Map<ItemId, Batch[]>(); private drops: Drop[] = []; private loose: Loose[] = [];
@@ -159,7 +159,7 @@ export class Chopping implements Scene {
     s.left = left; if (by === this.game.you) s.sent = Math.max(0, s.sent - 1);
     if (by !== this.game.you && person && this.shows(s.t)) { const c = this.cutterOf(by); if (c.blow) this.land(by, c, c.blow); c.axe = axe; this.swingAt(person, c, s.t, left); }
     if (left > 0) return;
-    s.over = by; if (by === this.game.you) arriving.set(WOODS[it.wood].wood, performance.now() + 4000);
+    s.over = by; if (by === this.game.you) { const { wood } = WOODS[it.wood]; arriving.set(wood, Math.max(arriving.get(wood) ?? 0, performance.now() + 4000)); }
   }
   private hears({ blow: id, by, axe, grade, long, streak, work, find, item }: BlowNews) {
     const tree = this.treeOf(id), person = this.game.people.get(by), own = by === this.game.you;
@@ -213,11 +213,11 @@ export class Chopping implements Scene {
 
   // ---- stumps ----
   private stumpOf(it: Grown) { let s = this.stumps.get(it.id); if (!s) this.stumps.set(it.id, s = { t: { ...this.made(it), state: 'stump' }, at: this.now, left: STUMP.blows, sent: 0, over: null }); s.at = this.now; return s; }
-  /** The stumps in reach that you could strike, the closest first. Not one whose tree has only just come down, so that nobody clears it by going on. */
+  /** The stumps in reach that you could strike, the closest first. Also one whose tree still falls. */
   private get stumpsHere(): Grown[] {
     const { land, position: { x, z } } = this.game, trees = treesOf(land), all: { t: Grown; far: number }[] = [];
     for (const id of land.felled) {
-      const t = trees.get(id); if (!t || Math.abs(t.x - x) > 4 || Math.abs(t.z - z) > 4 || this.bare.has(id) || this.trees.has(id) || this.stumps.get(id)?.over != null || this.now - (this.fallen.get(id) ?? -1e9) < SETTLES) continue;
+      const t = trees.get(id); if (!t || Math.abs(t.x - x) > 4 || Math.abs(t.z - z) > 4 || this.bare.has(id) || this.trees.get(id)?.state === 'stands' || this.stumps.get(id)?.over != null) continue;
       if (this.near(t)) all.push({ t, far: Math.hypot(t.x - x, t.z - z) - t.wide });
     }
     return all.sort((p, q) => p.far - q.far).map(o => o.t);
@@ -227,17 +227,23 @@ export class Chopping implements Scene {
     const { x, z } = this.game.position, tree = this.stumpsHere.find(t => cuts(this.axe, t.wood)); if (!tree) return null;
     const far = Math.hypot(tree.x - x, tree.z - z) - tree.wide; return far < BESIDE ? { tree, far } : null;
   }
-  stumpAt(ground: { x: number; z: number }) { return this.under(this.stumpsHere, ground, 0.75); }
+  /** The stump under a press. Beside the tree that you just felled, a press anywhere close is for its stump. */
+  stumpAt(ground: { x: number; z: number }) { const all = this.stumpsHere, going = this.engaged(ground); return this.under(all, ground, 0.75) ?? all.find(t => t === going) ?? null; }
   /** Whether you are at work on a stump. */
   get hewn() { return this.hewing?.it ?? null; }
   /** People hold on to a stump: one swing after the other, until it bursts or they let go. Without the light. */
-  hew(it: Grown) { if (this.hewing?.it.id === it.id) this.hewing.let = false; else if (cuts(this.axe, it.wood)) this.hewing = { it, struck: false, let: false }; }
+  hew(it: Grown) { if (this.hewing?.it.id === it.id) this.hewing.let = false; else if (cuts(this.axe, it.wood)) this.hewing = { it, since: this.now, struck: false, let: false }; }
   /** They let go. A swing that has begun still lands, and a short press is one blow. */
   letGo() { if (this.hewing) this.hewing.let = true; }
   private goOn() {
     const { hewing, mine, me, axe } = this; if (!hewing) return;
     const { it } = hewing, s = this.stumps.get(it.id);
     if (!me || !axe || this.bare.has(it.id) || !this.near(it, 0.3) || this.links?.danger() || hewing.let && hewing.struck) { this.hewing = null; return; }
+    const tree = this.trees.get(it.id);
+    if (!hewing.struck && (tree || this.now - (this.fallen.get(it.id) ?? -1e9) < FRESH.settles)) {
+      if (hewing.let) { this.hewing = null; return; }
+      if (this.now < Math.max(hewing.since + FRESH.holds, (tree?.since ?? 0) + FEEL.hangs)) return;
+    }
     mine.touched = this.now; if (mine.blow || s?.over != null) return;
     const since = this.now - this.stroke; if (s && since > HEW.trusts) s.sent = 0; // what isn't answered by now was never counted
     const left = s ? s.left - s.sent : STUMP.blows;

@@ -6,6 +6,7 @@ import { ROUND_MS } from '../src/rules/daytime';
 import { DISHES } from '../src/rules/dishes';
 import { roomOf } from '../src/rules/features/bag';
 import { bookOf } from '../src/rules/features/cooking';
+import { HURT } from '../src/rules/features/combat';
 import { traderSpot, WARES } from '../src/rules/features/trader';
 import { WISHES } from '../src/rules/requests';
 import { listItems, SPACES, spacesIn, spacesUsed, stackOf, type Items } from '../src/rules/items';
@@ -24,11 +25,21 @@ it('trades each thing once, for its price, and only up close', () => {
   const { adventure, ada, ask } = beside({ glow_gem: 9, glowcap: 9 });
   for (const trade of ['deeper_backpack', 'thorn_sword', 'toString', 5, null]) ask({ trade });
   expect(adventure.bag(ada)).toEqual({ glow_gem: 9, glowcap: 9 });
-  ask({ home: true }); expect(ada.x).toBeLessThan(20);
   const { x, z } = ada; adventure.moveTo(ada, map.spawn.x, map.spawn.z); ask({ trade: 'homeward_button' }); expect(adventure.bag(ada).homeward_button).toBeUndefined();
   adventure.moveTo(ada, x, z); ask({ trade: 'homeward_button' }); ask({ trade: 'homeward_button' });
   expect(adventure.bag(ada)).toEqual({ glow_gem: 6, glowcap: 4, homeward_button: 1 });
-  ask({ home: true }); expect(Math.hypot(ada.x - map.spawn.x, ada.z - map.spawn.z)).toBeLessThan(40);
+});
+it('takes home whoever has the button and stands still for six seconds, and nobody in a fight', () => {
+  let now = 1e12;
+  const { adventure, ada } = beside({}, () => now), { x, z } = ada, go = (on = true) => adventure.receive(ada, { t: 'ask', feature: 'homeward', ask: { go: on } as never });
+  const wait = (ms: number) => { for (const end = now + ms; now < end;) { now += 100; FEATURES.homeward.step!(adventure); } }, isHome = () => Math.hypot(ada.x - map.spawn.x, ada.z - map.spawn.z) < 40;
+  const hit = () => { for (const heard of HURT) heard(adventure, ada); };
+  go(); wait(7000); expect(isHome()).toBe(false);
+  adventure.give(ada, { homeward_button: 1 });
+  go(); wait(3000); go(false); wait(4000); expect(isHome()).toBe(false);
+  go(); wait(3000); adventure.moveTo(ada, x + 1, z); wait(4000); expect(isHome()).toBe(false);
+  go(); wait(3000); hit(); wait(3500); go(); wait(1000); expect(isHome()).toBe(false); wait(6000); expect(isHome()).toBe(false);
+  go(); wait(5900); expect(isHome()).toBe(false); wait(200); expect(isHome()).toBe(true);
 });
 it('has room for more with the Deeper Backpack', () => {
   const { adventure, ada, ask } = beside(WARES.deeper_backpack[0]), before = roomOf(adventure, ada, 'stone');
