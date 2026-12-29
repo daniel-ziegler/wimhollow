@@ -33,3 +33,7 @@
 - **Changing a song:** every note is in `scripts/music.py` (`calm-theme`) and `scripts/region-songs.py` (the others), whose first lines say what they need. Then bring `game.wav` to about -17.5 LUFS, as loud as the others, with `-af volume=…dB`: `ffmpeg -i OUTDIR/game.wav -c:a libmp3lame -b:a 112k public/music/….mp3`.
 - **The instruments** are from MuseScore_General, which is free for any use, also commercial (MIT, parts CC0 or public domain).
 - Pages of `npm run try` have no music, because they are one file. Listen with `npm run dev`.
+
+## The rain
+
+`public/sounds/rain.mp3` is played by `rain` in `client/ui/features/combat-sounds.ts`, whose `drizzle.loud` says how loud, and goes with the slider for sounds. Becca chose it on 28 December 2026: steady, with no single drops that stand out, because hits on leaves or gutters were too loud. It is made from "Stereo rain ambience" by brianbaltar, freesound.org/people/brianbaltar/sounds/528811, which is CC0: free in a sold game too, without a credit. Its end fades into its beginning, and the file has a second more on both sides, like the songs. Pages of `npm run try` have no rain sound, because they are one file.
