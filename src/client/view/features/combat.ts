@@ -121,7 +121,7 @@ class Marks {
   private readied = false; private came = false; private since = 0;
   constructor(private readonly kind: SeenImp['kind'], rank: number) {
     this.group.add(this.bar);
-    const stars = rankWays.tier === 'body' ? null : starsOf(rank, rankWays.trait !== 'details');
+    const stars = rankWays.tier === 'body' ? null : starsOf(rank);
     this.stars = stars && new THREE.Mesh(stars, BANG);
     if (this.stars) { this.stars.renderOrder = 6; this.group.add(this.stars); }
     this.bang.renderOrder = 6;
@@ -166,7 +166,7 @@ class Foe {
   /** How a look of hits presses it together: which way, how far, and since when. */
   private readonly squeeze = { way: 0, much: 0, at: -1e9 };
   readonly shows = waysText();
-  /** How far it leans forward by its traits. */
+  /** How far it leans forward by its extras. */
   private leant = 0;
   private readonly figure: Figure; private readonly lane; private readonly marks;
   constructor({ kind, rank }: SeenImp, private readonly game: Game) {
@@ -1024,7 +1024,7 @@ class CombatScene implements Scene {
     for (const imp of waits) { if (made++ && far(imp) > CLOSE && performance.now() > until) break; const foe = new Foe(imp, game); this.foes.set(imp.id, foe); this.group.add(foe.group); }
     for (const imp of fight.imps.values()) {
       let foe = this.foes.get(imp.id);
-      // The combat page changes how tiers and traits show while they stand there.
+      // The combat page changes how the steps show while they stand there.
       if (foe && imp.rank && foe.shows !== waysText()) { this.group.remove(foe.group); foe.dispose(); foe = undefined; }
       if (!foe && !this.foes.has(imp.id)) continue;
       if (!foe) { this.foes.set(imp.id, foe = new Foe(imp, this.game)); this.group.add(foe.group); }

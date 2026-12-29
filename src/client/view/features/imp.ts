@@ -168,7 +168,7 @@ export class ImpFigure {
   get bare() { return [this.calm, this.angry, this.ouch]; }
   dispose() { this.flash.dispose(); this.still.dispose(); this.streak?.geometry.dispose(); this.streak?.material.dispose(); }
 
-  /** Where its tier and traits show. */
+  /** Where its step on the ladder shows. */
   get spots(): Spots[] {
     const { flash, body } = this;
     return [{ flash, unit: 1 / UNIT, head: { on: this.hair, at: [0, 6.5, 1.5], wide: 0.27, tip: 0.12 }, brow: { on: body, at: [5, 15.4, 9.4], turn: 0.5 }, neck: { on: body, at: [0, 8.5, 0], wide: 0.3 }, back: { on: body, at: [0, 17, -7], wide: 0.3 },

@@ -75,7 +75,7 @@ Whatever the game doesn't know, it says on the screen. Open your link once befor
 
 **One attack at a time** (`rules/features/one-attack.ts`) lets any enemy or giant do the same attack again and again on that page, and nobody falls: `fight=fleecer.elite,only.fleecer.bites`, or `fight=seamantis,only.seamantis.sew`. A new attack needs a line in `ATTACKS`.
 
-**Endless waves** (`rules/features/endless.ts`, `client/ui/features/endless.ts`) are a real fight on that page: random enemies from all sides until you fall, with the health, healing and gear of the game. `/?test=endless` begins at once. Each wave has a budget and buys from all kinds, tiers and traits at the price of `threatOf`, so a new kind comes by itself. `LEADS` says from which wave each tier comes. The same number gives the same waves. The best run with each gear stays in the browser.
+**Endless waves** (`rules/features/endless.ts`, `client/ui/features/endless.ts`) are a real fight on that page: random enemies from all sides until you fall, with the health, healing and gear of the game. `/?test=endless` begins at once. Each wave has a budget and buys from all kinds and steps of the ladder at the price of `threatOf`, so a new kind comes by itself. `LEADS` says from which wave each step comes, and after the first Champions their level goes on rising. The same number gives the same waves. The best run with each gear stays in the browser.
 
 **Food in a real fight** is the group Food on that page, `/?test=food-fight` (`rules/features/food-try.ts`, `client/ui/features/food-try.ts`): every plant and dish is eaten with one click, and the endless waves start and stop there. A new food is in it by itself. `food: true` in a line of `fresh.ts` fills the bar with food.
 
