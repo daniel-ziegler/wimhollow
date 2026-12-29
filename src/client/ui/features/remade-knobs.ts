@@ -47,6 +47,7 @@ const KNOBS: readonly Slider[] = [
   lurk('hp', 'Health', 5, 100, 1), lurk('damage', 'Damage', 0, 60, 1), lurk('speed', 'Speed', 1, 7, 0.1),
   lurk('wind', 'Warning, in seconds', 0.2, 1.5, 0.05, S), lurk('lock', 'Stops turning this long before, in seconds', 0, 0.6, 0.05, S), lurk('leap', 'How far it whirls, in tiles', 1, 5, 0.1), lurk('wide', 'How wide it cuts, to each side', 0.4, 1.4, 0.05), lurk('times', 'Whirls in a row, if it misses', 1, 5, 1),
   lurk('rest', 'Out of breath, in seconds', 0.2, 3, 0.05, S), lurk('dazed', 'Dazed after it was cracked open, in seconds', 0.2, 4, 0.1, S), lurk('hits', 'Hits until it closes up', 1, 10, 1), lurk('hides', 'Stays closed, in seconds', 0.3, 4, 0.1, S), lurk('shell', 'What small hits do while it is closed', 0, 1, 0.05),
+  lurk('first', 'Whirls before it closes up (1: yes, 0: as before)', 0, 1, 1),
   wool(WOOLS, 'hp', 'Health', 30, 400, 5), wool(bite, 'damage', 'Damage of a quick stitch', 0, 60, 1, 1, 'quick'), wool(bite, 'hard', 'Damage of the last stitch', 0, 80, 1), wool(WOOL, 'runs', 'Speed', 1, 8, 0.1),
   wool(bite.warns, 0, '1st stitch: warning, in seconds', 0.2, 1.5, 0.05, S, 'first'), wool(bite.warns, 1, '2nd stitch: warning, in seconds', 0.2, 1.5, 0.05, S, 'second'), wool(bite.warns, 2, 'Last stitch: warning, in seconds', 0.3, 2, 0.05, S, 'third'),
   // What the ground shows goes along with it.
