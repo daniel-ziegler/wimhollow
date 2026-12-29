@@ -5,7 +5,7 @@ import type { Spots } from './rank-looks';
 import { IMP, windOf } from '../../../rules/features/imps';
 import { tube } from '../model';
 import { REMADE } from '../../../rules/features/kinds/remade';
-import { cutOf, IMPS, SECOND } from '../../../rules/features/kinds/lighter';
+import { cutOf, IMPS, SECOND, THIRD } from '../../../rules/features/kinds/lighter';
 import { kindOf } from '../../../rules/features/kinds';
 import type { Strip } from './figures';
 import { ROCK } from '../../../rules/features/nets';
@@ -168,7 +168,7 @@ export class ImpFigure {
   get bare() { return [this.calm, this.angry, this.ouch]; }
   dispose() { this.flash.dispose(); this.still.dispose(); this.streak?.geometry.dispose(); this.streak?.material.dispose(); }
 
-  /** Where its tier and traits show. */
+  /** Where its step on the ladder shows. */
   get spots(): Spots[] {
     const { flash, body } = this;
     return [{ flash, unit: 1 / UNIT, head: { on: this.hair, at: [0, 6.5, 1.5], wide: 0.27, tip: 0.12 }, brow: { on: body, at: [5, 15.4, 9.4], turn: 0.5 }, neck: { on: body, at: [0, 8.5, 0], wide: 0.3 }, back: { on: body, at: [0, 17, -7], wide: 0.3 },
@@ -221,7 +221,7 @@ export class ImpFigure {
       }
       if (this.snare) { const q = out3(clamp(imp.t / 180)); pitch = 0.55 * q; arms = 1.1; armX = -1.3 * q; flare = -0.2; break; } { const q = clamp(imp.t / IMP.pounce); y = Math.sin(q * Math.PI) * 13; tall = 1.1; pitch = 0.75 - 0.4 * q; arms = 1.3; armX = -1.1; flare = -0.35; hot = 0.2; break; }
       // The second slash comes out of the first: it draws back a little further on the other side.
-      case 'peek': { const e = out3(clamp(imp.t / 220)), last = imp.t > IMPS.again - IMPS.lock; held = between(LEFT, { ...LEFT, swing: LEFT.swing + 0.35, raise: -0.8, turn: LEFT.turn + 0.2 }, e); walk = sp; y = Math.abs(Math.sin(this.stride)) * 3 * sp; tall = 1 - 0.1 * e; flare = e * 0.7 + (last ? 0.4 : 0); arms = 0.5; hot = last ? 0.5 : 0.2 * e; break; }
+      case 'peek': { const e = out3(clamp(imp.t / 220)), last = imp.t > IMPS.again - IMPS.lock; held = imp.form === THIRD ? between(OUT, RIGHT, e) : between(LEFT, { ...LEFT, swing: LEFT.swing + 0.35, raise: -0.8, turn: LEFT.turn + 0.2 }, e); walk = sp; y = Math.abs(Math.sin(this.stride)) * 3 * sp; tall = 1 - 0.1 * e; flare = e * 0.7 + (last ? 0.4 : 0); arms = 0.5; hot = last ? 0.5 : 0.2 * e; break; }
       case 'slash': { const second = imp.form === SECOND, q = out3(clamp(imp.t / 140)), hop = clamp(imp.t / IMPS.cut); held = second ? between(LEFT, OUT, q) : between(RIGHT, LEFT, q); y = Math.sin(hop * Math.PI) * 4; tall = 1 + 0.08 * (1 - hop); pitch = 0.3 * q; flare = -0.25; arms = 0.9; hot = 0.15 * (1 - hop); break; }
       case 'tired': { const q = clamp(imp.t / kindOf(imp).tired); held = between(OUT, HELD, smooth(clamp((q - 0.6) / 0.4))); tall = 1 - 0.26 * Math.exp(-t * 7) + Math.sin(time * 11) * 0.03; roll = Math.sin(t * 9) * 0.12 * (1 - q); turn = Math.sin(t * 7) * 0.25 * (1 - q); flare = -0.3 * (1 - q); arms = -0.3; break; }
       case 'hurt': { const q = clamp(Math.min(imp.state === 'hurt' ? imp.t / IMP.hurt : 0, sinceHit / 0.5) || sinceHit / 0.5), e = reacts.bend * (1 - smooth(q)); y = Math.sin(Math.min(1, q * 1.5) * Math.PI) * 5 * reacts.bend; pitch = -0.5 * e; arms = 1.2 * e; flare = 0.5 * e; break; }
@@ -274,6 +274,6 @@ export class ImpFigure {
 /** Where its next slash hits. In a raid it jumps, which lands about there too. */
 export function slashStrip(imp: SeenImp): Strip | null {
   const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, { far, arc } = cutOf(size * reach), strip = { long: far, wide: 0, arc, look: 'cut' as const }, { state, t } = imp;
-  if (state === 'wind' || state === 'peek') return { ...strip, fill: t / (state === 'wind' ? windOf(imp) : IMPS.again), show: clamp(t / 110), aims: true, side: state === 'wind' ? 1 : -1 };
+  if (state === 'wind' || state === 'peek') return { ...strip, fill: t / (state === 'wind' ? windOf(imp) : IMPS.again), show: clamp(t / 110), aims: true, side: state === 'wind' || imp.form === THIRD ? 1 : -1 };
   return state === 'slash' ? { ...strip, fill: 1, show: 1 - clamp(t / IMPS.cut), aims: false } : null;
 }

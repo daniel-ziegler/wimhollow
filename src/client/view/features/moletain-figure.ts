@@ -85,7 +85,7 @@ export class MoletainFigure extends Beast {
     this.clods = Array.from({ length: CLODS }, () => this.add(s.clod, this.group));
   }
 
-  /** Where its tier and traits show. */
+  /** Where its step on the ladder shows. */
   get spots(): Spots[] {
     const { flash, head } = this;
     return [{ flash, size: 1.5, head: { on: head, at: [0, 0.27, -0.03], wide: 0.23 }, brow: { on: head, at: [0.185, 0.12, 0.32], turn: 0.5 }, neck: { on: head, at: [0, -0.02, -0.14], wide: 0.38, tip: 1.3 }, back: { on: head, at: [0, 0.16, -0.24], wide: 0.34 },

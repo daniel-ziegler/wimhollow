@@ -142,7 +142,13 @@ export class Situation {
     if (health < most) heal(adventure, player, most - health);
     const { x, z } = player, { comers } = this;
     this.mow();
+    // To compare many: in two rows from left to right, the first below you and the longer one above, where no text covers them.
+    const rows = this.still && this.space > 1 && comers.length > 4, front = Math.floor(comers.length / 2);
     this.foes = comers.map((comer, i) => {
+      if (rows) {
+        const back = i >= front, many = back ? comers.length - front : front, side = ((back ? i - front : i) - (many - 1) / 2) * (back ? 2.7 : 2.9), up = back ? 3.4 : -2;
+        return this.come(comer, x + (side - up) * Math.SQRT1_2, z + (-side - up) * Math.SQRT1_2);
+      }
       const way = -2.356 + (i - (comers.length - 1) / 2) * Math.min(0.42, 5 / comers.length) * this.space, far = this.still ? 2.2 + (i % 2) * 1.2 : 4.8 + (i % 2);
       return this.come(comer, x + Math.sin(way) * far, z + Math.cos(way) * far);
     });
