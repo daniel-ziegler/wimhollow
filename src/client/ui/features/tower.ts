@@ -1,43 +1,32 @@
-// The end of the alpha: E at the lantern tower in the ruined market, what Wim remembers once the old people are back, and the screen that thanks for playing. After it the game goes on. The rules are in rules/features/tower.ts.
+// The end of the alpha: E at the lantern tower in the ruined market, what Wim remembers once the old people are back, and the screen that thanks for playing (ui/finished.ts). After it the game goes on. The rules are in rules/features/tower.ts.
 import type { TowerNews } from '../../../rules/features/tower';
 import type { WimLineId } from '../../../rules/wim-lines';
 import { companionOf } from '../../companion';
 import { hearTower, SHINES, towerOf, towerStageOf } from '../../tower';
 import { wimText } from '../../wim-lines';
+import { query } from '../../address';
+import { finishedScreen } from '../finished';
 import type { StartScreen } from './screen';
-import './tower.css';
 
 /** From how far away you can light it, in tiles from its middle. */
 const REACH = 3.2;
 /** What Wim says, one after the other. */
 const LINES: readonly WimLineId[] = ['tower.know', 'tower.big'];
-/** Milliseconds: when Wim begins, after all of them are there, how long it waits between the two and before the last screen, how long that takes no press, so that a click in the world doesn't close it, and when it comes even if Wim is held up. */
-const SAYS = SHINES.spirits + SHINES.apart * 4 + SHINES.fades + 300, PAUSE = 700, STAYS = 1200, LATEST = 45_000;
+/** Milliseconds: when Wim begins, after all of them are there, how long it waits between the two and before the last screen, and when it comes even if Wim is held up. */
+const SAYS = SHINES.spirits + SHINES.apart * 4 + SHINES.fades + 300, PAUSE = 700, LATEST = 45_000;
 /** How much of the square shows meanwhile, in tiles. */
 const VIEW = { wide: 15, deep: 16, pace: 900 } as const;
 
 export const tower: StartScreen = app => {
-  const { game } = app, wim = companionOf(game), all = document.createElement('div');
-  all.id = 'thanks'; all.hidden = true;
-  all.setAttribute('role', 'dialog'); all.setAttribute('aria-modal', 'true'); all.setAttribute('aria-labelledby', 'thanks-title');
-  all.innerHTML = '<div><p>The market is warm again.</p><p>Far off, among the flowers, something turns over in its sleep.</p><h2 id="thanks-title">Thank you for playing!</h2><button type="button">Keep playing</button></div>';
-  document.getElementById('hud')!.append(all);
-  const button = all.querySelector('button')!;
-  /** When it was lit for you, how many lines Wim has begun, since when it has been quiet, and when the screen came. */
-  let began: number | null = null, line = 0, quiet: number | null = null, opened = 0, looks = false;
+  const { game } = app, wim = companionOf(game);
+  /** When it was lit for you, how many lines Wim has begun, and since when it has been quiet. */
+  let began: number | null = null, line = 0, quiet: number | null = null, looks = false;
   const back = () => { if (looks) app.look(null); looks = false; };
-  const open = () => { began = null; opened = performance.now(); all.hidden = false; window.dispatchEvent(new Event('blur')); /* lets go of every key and press */ button.focus({ preventScroll: true }); };
-  const close = () => { if (all.hidden || performance.now() - opened < STAYS) return; all.hidden = true; button.blur(); back(); };
-  button.addEventListener('click', close);
-  // No key reaches the world behind it.
-  addEventListener('keydown', e => {
-    if (all.hidden || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab') return;
-    e.stopImmediatePropagation(); e.preventDefault();
-    if (!e.repeat && /^(Enter|NumpadEnter|Space|Escape|KeyE)$/.test(e.code)) close();
-  }, true);
-  const still = () => !all.hidden;
+  const last = finishedScreen(['The market is warm again.', 'Far off, among the flowers, something turns over in its sleep.'], back);
+  const open = () => { began = null; last.open(); };
+  const still = () => last.shown;
   return {
-    welcome() { hearTower(game, null); began = null; all.hidden = true; back(); },
+    welcome() { hearTower(game, null); began = null; last.hide(); back(); /* /?stage=ending&finished */ if (query.has('finished')) open(); },
     news(news) {
       const { stage, now } = news as TowerNews;
       hearTower(game, stage);
