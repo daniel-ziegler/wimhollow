@@ -1,6 +1,7 @@
 // The places that the map marks once you have seen them, each with an icon and a short name: bosses, puzzles and big landmarks. map.ts leaves out the others.
 // To put your own there, add a function to PLACES. The map draws the icon, and shows the name when someone points at it or taps it.
 import { placeOf } from '../../../rules/features/cairns';
+import { isMiddle } from '../../../rules/features/beach-gate';
 import { besideRiver } from '../../../rules/features/canoe';
 import { FOLK, folkPlaces } from '../../../rules/features/folk';
 import { puzzlesAt } from '../../../rules/features/puzzle-places';
@@ -49,7 +50,8 @@ const reviewed = ({ gear, land: { map, things } }: Game): MapPlace[] => {
   return [
     { ...map.spawn, icon: 'start', name: 'Start', line: 'Everyone begins here.' },
     ...[...things.values()].flatMap((t): MapPlace[] => (t.kind === 'trader' ? [{ x: t.x, z: t.z, icon: 'trader', name: 'Ondalo', line: 'The trader at the end of the river.' }]
-      : t.kind === 'moon_door' ? [{ x: t.x, z: t.z, icon: 'moon', name: 'Moon door', line: t.state.open ? 'It is open.' : 'It opens with a moon piece.' }] : [])),
+      : t.kind === 'moon_door' ? [{ x: t.x, z: t.z, icon: 'moon', name: 'Moon door', line: t.state.open ? 'It is open.' : 'It opens with a moon piece.' }]
+      : t.kind === 'beach_gate' && isMiddle(t) ? [{ x: t.x, z: t.z, icon: 'gate', name: 'Driftwood gate', line: t.state.open ? 'It is open.' : 'It is barred on the side of the beach.' }] : [])),
     ...(map.market ? [{ ...fromMarket(0, 0), icon: 'market' as const, name: 'Ruined market' }] : []),
     ...(ride ? [{ ...ride, icon: 'canoe' as const, name: 'Canoe ride', line: 'From here down the river to the beach.' }] : []),
   ];

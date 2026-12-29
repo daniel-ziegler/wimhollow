@@ -75,6 +75,8 @@ export const THINGS = {
   /** The door to the ruined market. Once somebody has put a moon piece into it, it stays open. See features/market.ts. */
   /** The lantern tower in the ruined market. Once lit it stays so, and the old people's spirits stand around it. See features/tower.ts. */
   lantern_tower: { name: 'Old lantern tower', radius: 0.95, state: { lit: false } },
+  /** One post of the gate at Ondalo's beach. All of them open together, for good. See features/beach-gate.ts. */
+  beach_gate: { name: 'Driftwood gate', radius: s => (s.open ? 0 : 0.36), state: { open: false } },
   moon_door: { name: 'Moon door', radius: s => (s.open ? 0 : 1.35), state: { open: false } },
   /** No longer in the game: caves stood there as things of their own once, and are part of their puzzle's state now. A saved world may still have some until it opens, see features/cave-doors.ts. The door of the small cave that a puzzle opens. of: the puzzle's board. read: somebody has learned what is inside. See features/cave.ts. */
   spirit_cave: { name: 'Old cave', radius: s => (s.open ? 0 : 0.8), state: { of: 'even-2', open: false, read: false, given: false, by: 0 } },

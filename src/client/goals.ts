@@ -20,6 +20,7 @@ import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
+import { isBeachShut } from './beach-gate';
 import { moonDoor, toMarket } from './market';
 import { towerOf, towerStageOf } from './tower';
 import { mistOf } from './mist';
@@ -223,7 +224,7 @@ export function nextFor(game: Game, now: Stop | null): Next {
   const told = TOLD.get(game), far = (p: { x: number; z: number }) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
   if (!told) return { stop: null, line: null };
   const market = toMarket(game);
-  if (market) return { stop: { x: market.x, z: market.z, aside: 0.7 }, line: market.open ? null : 'market.door' };
+  if (market) return { stop: { x: market.x, z: market.z, aside: 0.7 }, line: market.gate ? 'beach.gate' : market.open ? null : 'market.door' };
   if (isFree(game)) return { stop: null, line: null };
   if (game.intro) {
     const { hover, line = null, places } = onIntro(game, ownStep(game, told.guide ?? 'done')).at(-1)!, at = hover?.(now) ?? null, place = at ? null : places()[0];
@@ -333,6 +334,8 @@ function benchGoal(game: Game, done: boolean): Goal {
 /** With the moon piece in the bag. The first goal, whatever else there is to do. */
 function marketGoal(game: Game): Goal[] {
   const to = toMarket(game);
+  // From the beach there is only one way out.
+  if (to?.gate) return [{ text: 'Open the driftwood gate', done: false, id: 'beach-gate', reached: () => !isBeachShut(game), about: 'now.gate', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }];
   return to ? [{ text: 'Follow Wim to the market', done: false, id: 'market', about: 'now.market', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }] : [];
 }
 /** Once the Tollstorm is beaten: the end of the alpha, in the ruined market. */
