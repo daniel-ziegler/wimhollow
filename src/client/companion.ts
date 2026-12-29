@@ -72,6 +72,8 @@ const PACE = {
   trees: 6,
   /** After its last words as you wake up began, it leaves you alone for so long before it speaks of the first goal, in milliseconds. Becca asked for 15 to 20 seconds. */
   settles: 17_000,
+  /** The same after a tree of yours is down, before it speaks of the old ruins and sets off. Becca asked for at least 10 seconds. */
+  chopped: 10_000,
   /** With an angry enemy this near it keeps behind you. */
   angry: 6,
 } as const;
@@ -129,7 +131,9 @@ export class Companion {
   private settling = 0;
   /** You have just woken up: its first words to you, one row after the other. */
   wakes(rows: readonly string[]) { this.remarks({ text: rows.join(' '), needs: [] }); this.beats = rows.flatMap(beatsOf); this.settling = PACE.settles; }
-  /** You have only just woken up, so what comes next can wait. */
+  /** Call while a tree of yours comes down. On the first trail it leaves you some time then to look at what you got, before it leads you to the ruins. */
+  fells() { if ((this.step === 'wood' || this.step === 'tablet') && !this.told.has('new.tablet')) this.settling = Math.max(this.settling, PACE.chopped); }
+  /** You have only just woken up, or cut down your first tree, so what comes next can wait. */
   get settles() { return this.settling > 0; }
   /** What the rules answered. again: you didn't ask again, but what you have changed while it talked. Then it goes on with the same words instead of starting over. */
   hears(says: WimSays, again: boolean) {
@@ -317,7 +321,7 @@ export class Companion {
     const { next: { stop }, at, going } = this, far = stop ? Math.max(0, apart(stop, me) - stop.aside) : Infinity;
     this.waiting = far < (narrow ? (this.waiting ? PACE.leavesNarrow : PACE.waitsNarrow) : this.waiting ? PACE.leaves : PACE.waits);
     const { leading } = this;
-    if (stop && leading && (far < PACE.joins || this.idle > PACE.patience || (this.toMarket && (!this.words || this.isLast)))) this.off = true;
+    if (stop && leading && !this.settles && (far < PACE.joins || this.idle > PACE.patience || (this.toMarket && (!this.words || this.isLast)))) this.off = true;
     if (leading) this.waiting = false;
     const wants = leading && stop !== null && this.off;
     this.unseen = wants && !this.inView ? this.unseen + dt : 0;
