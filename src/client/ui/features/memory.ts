@@ -59,12 +59,12 @@ export function memoryScene(app: App) {
   /** Wim says that he remembers, and a moment later it opens. */
   const remembers = () => {
     if (runs || opens < Infinity) return;
-    prepares(); opens = performance.now() + SAYS;
+    prepares(); opens = performance.now() + SAYS; wim.telling = true;
     wim.remarks({ text: wimText('memory.begins'), needs: [] });
   };
   const begins = () => {
     if (runs) return;
-    opens = Infinity;
+    opens = Infinity; wim.telling = false;
     prepares();
     runs = true; view = 'you'; seenAt = ''; from = performance.now(); ends = SCENE.ends; left = 0;
     slides.forEach(({ words }, i) => words.replaceChildren(...wimRows(PICTURES[i]!.line).map(text => { const row = document.createElement('p'); row.textContent = text; return row; })));
@@ -135,7 +135,7 @@ export function memoryScene(app: App) {
         return;
       }
       if (performance.now() > asks && wim.here && !wim.words && !isCovered()) { asks = Infinity; wim.remarks({ text: wimText('memory.asks'), needs: [] }); }
-      if (!remembersSoon(game)) { if (wim.awaits) { wim.awaits = null; waitWithMemory(game, null); } wandered = 0; opens = Infinity; return; }
+      if (!remembersSoon(game)) { if (wim.awaits) { wim.awaits = null; waitWithMemory(game, null); } wandered = 0; if (opens < Infinity) { opens = Infinity; wim.telling = false; } return; }
       const { x, z } = game.position;
       if (!waitsToRemember(game)) {
         if (speaks || wim.words || !wim.here || isCovered()) return;
