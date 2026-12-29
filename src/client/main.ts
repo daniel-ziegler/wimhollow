@@ -117,7 +117,7 @@ let pointed: { x: number; z: number } | null = null, pointedAt: { x: number; z: 
 // full), then the screen for your look if you have none yet, then the world. Whatever takes long is made behind the loading screen, in steps, so that nothing stutters once it is gone.
 const loading = new Loading();
 fetchPictures();
-const ahead = madeAhead(world, alone);
+const ahead = madeAhead(world, alone || KEEPS);
 if (OURS && !TRY) void askWimLines();
 // Whoever comes back from the page /wim hears the new words right away.
 if (OURS && !TRY) { window.addEventListener('focus', () => void askWimLines()); document.addEventListener('visibilitychange', () => { if (!document.hidden) void askWimLines(); }); }
@@ -265,7 +265,7 @@ function openSolo(id: string) {
   const own = new Solo(id, game.land.map, WORLDS[world], {
     message: receive, say: text => hud.notice(text),
     ended: () => { online = false; connection = null; colors?.shut(); recorder.link('ended'); liftPicture(); },
-  });
+  }, begins);
   connection = heard(own);
   if (adventuring) menu.addCombat(own);
 }
