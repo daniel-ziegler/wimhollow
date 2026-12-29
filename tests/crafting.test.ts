@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
 import { FOUND_MS, FRESH, MADE_MS, type Packed } from '../src/rules/features/bag';
 import { needsFor } from '../src/rules/features/crafting';
-import { givesFor, SPACES, spacesUsed, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../src/rules/items';
+import { givesFor, SPACES, spacesUsed, listItems, RECIPES, recipesOf, type ItemId, type Items, type Recipe, type RecipeId } from '../src/rules/items';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { isOlder } from '../src/rules/older-gear';
@@ -131,11 +131,21 @@ describe('crafting', () => {
       ada.tool({ learn: recipe }); // What a bag can hold with the spark. One of anything has to fit.
       const count = [3, 2, 1].find(n => spacesUsed(needsFor(recipe, n), []) < SPACES)!;
       expect(count, recipe).toBeDefined();
-      ada.give(needsFor(recipe, count)); ada.give({ spark: 1 });
+      const tool: Items = (RECIPES[recipe] as Recipe).tool ? { axe_stone: 1 } : {}; // Kept.
+      ada.give(needsFor(recipe, count)); ada.give({ spark: 1, ...tool });
       ada.craft(recipe, count);
-      expect(ada.bag()).toEqual({ spark: 1, [RECIPES[recipe].makes]: count * givesFor(recipe) });
+      expect(ada.bag()).toEqual({ spark: 1, ...tool, [RECIPES[recipe].makes]: count * givesFor(recipe) });
       expect(ada.news().at(-1)).toEqual({ made: recipe, count });
     }
+  });
+  it('splits wood only for someone with an axe', () => {
+    sqlite = new DatabaseSync(':memory:'); world = 'gear'; start(); putBench(); start();
+    const ada = join('Ada');
+    ada.walkToBench(); ada.tool({ empty: true }); ada.tool({ learn: 'branch' }); ada.give({ birch_wood: 2 });
+    ada.craft('branch', 1);
+    expect(ada.bag()).toEqual({ birch_wood: 2 });
+    ada.give({ axe_amber: 1 }); ada.craft('branch', 2);
+    expect(ada.bag()).toEqual({ axe_amber: 1, branch: 6 });
   });
   it('makes nothing and takes nothing when short, too far, or not known', () => {
     const ada = join('Ada'), all = needsFor('thorn_sword', 1);

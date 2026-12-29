@@ -6,12 +6,14 @@ import { DISH_IDS, DISHES, FINE_SALAD, isShining } from '../../../rules/dishes';
 import { SPICE_IDS } from '../../../rules/spices';
 import { MADE } from '../../../rules/station';
 import { SPEEDS, type YardAsk } from '../../../rules/features/yard-try';
+import { hasTool } from '../../../rules/features/crafting';
 import { isLoose, isRecipeId, itemInfo, wearOf, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
 import { isPatch } from '../../../rules/patchwork';
 import { query, TEST } from '../../address';
 import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
 import { askAbout, onAnswered } from '../answered';
 import { cookbook } from '../cooking-page';
+import { toolRow } from '../tool-row';
 import { picture } from '../pictures';
 import { inOrder, stageOf } from '../recipe-order';
 import { describeSetup } from '../setup';
@@ -77,7 +79,7 @@ export function craftPage(app: App) {
     if (chosen && !ids.includes(chosen)) chosen = null;
     mark();
   };
-  const missing = (id: RecipeId): Items => Object.fromEntries(listItems(RECIPES[id].needs).map(([item, n]) => [item, n - (game.bag[item] ?? 0)] as const).filter(([, n]) => n > 0));
+  const missing = (id: RecipeId): Items => ({ ...(!hasTool(game.bag, id) && { axe_stone: 1 }), ...Object.fromEntries(listItems(RECIPES[id].needs).map(([item, n]) => [item, n - (game.bag[item] ?? 0)] as const).filter(([, n]) => n > 0)) });
   const stages = row('You know the recipes of', ...([0, 1, 2, 3] as const).map(s => pressed(button(STAGES[s], () => know(s)), () => stage === s)));
   const pockets = row('Click one to get what it takes', ...every.map(id => {
     const { makes } = RECIPES[id], b = pictured(makes, () => { chosen = id; asks({ give: missing(id) }); mark(); }, `What ${ITEMS[makes].name} takes`);
@@ -89,7 +91,7 @@ export function craftPage(app: App) {
   marks.push(() => {
     needs.parentElement!.hidden = !chosen;
     if (!chosen) return;
-    needs.innerHTML = `<strong>${ITEMS[RECIPES[chosen].makes].name}</strong><ul>${listItems(RECIPES[chosen].needs).map(([item, n]) => `<li>${picture(item, false, true)}<span>${ITEMS[item].name}</span><b>${game.bag[item] ?? 0} / ${n}</b></li>`).join('')}</ul>${isChanged(chosen) ? `<strong>Before and now</strong><div class="compared">${compared(chosen)}</div>` : ''}`;
+    needs.innerHTML = `<strong>${ITEMS[RECIPES[chosen].makes].name}</strong><ul>${listItems(RECIPES[chosen].needs).map(([item, n]) => `<li>${picture(item, false, true)}<span>${ITEMS[item].name}</span><b>${game.bag[item] ?? 0} / ${n}</b></li>`).join('')}${toolRow(chosen, game.bag, '')}</ul>${isChanged(chosen) ? `<strong>Before and now</strong><div class="compared">${compared(chosen)}</div>` : ''}`;
   });
 
   // ---- what recipes cost, before and now ----

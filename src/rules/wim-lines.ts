@@ -151,7 +151,7 @@ export const WIM_LINES = {
   'small.armed': { part: OLD, when: 'You have a weapon', in: SMALL, text: 'Ooh, pointy. Someone crusty lives in the Mushroom Hollow, down the stone path. I’d keep that sharp.' },
   'small.done': { part: OLD, when: 'Everything is done', in: SMALL, text: 'You did it all! It’s quiet again. The nice kind. You’ll stay anyway, won’t you?' },
 
-  'how.trail.branch': how('branches', 'Pick them up under trees, or split light wood at a workbench'), 'how.trail.stone': how('stones', 'Pick them up beside water'),
+  'how.trail.branch': how('branches', 'Pick them up under trees, or split light wood at a workbench, with an axe'), 'how.trail.stone': how('stones', 'Pick them up beside water'),
   'how.trail.thistle_tuft': how('thistle tufts', 'Beat an imp. Each one drops it'), 'how.trail.glow_gem': how('gem fruit', 'Some lies at the end of the old dirt path. More grows from gem seeds in a planter'),
   'how.reed': how('reeds', 'Pick it along the water in the forest', ALL), 'how.amber': how('amber', 'Break amber rocks with a pickaxe, a bit further out in the forest', ALL),
   'how.glowcap': how('glowcaps', 'Pick one in the Mushroom Hollow', ALL), 'how.moon_moss': how('moon moss', 'Pick it in the Mushroom Hollow', ALL),

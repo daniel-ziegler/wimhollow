@@ -16,7 +16,7 @@ export const BEAM = tuned('bloom_staff', 'Beam', { thick: 0.6, wisps: 14 }, { th
 - The values are the game's own. Without ends, a slider goes from 0 to about two and a half times as much.
 - The names are read by people who don't know the code: "Thickness", not `thick`.
 - Read `BEAM.thick` where it is drawn, in every frame. What is worked out once, such as a shape, is made anew in a function given as the fifth argument.
-- Two items that look the same share one set: add a line to `SAME` in `client/tune.ts`, as the Clover Boots do with the Leather Boots.
+- Two items that look the same share one set: add a line to `SAME` in `client/tune.ts`, as the Clover Boots do with the Woven Boots.
 - An item with numbers of its own should not share them with another one, or its sliders change both.
 
 **Slow motion** on both pages (`client/pace.ts`, T, Y and U) slows the page's own clock, so everything that goes by `performance.now()` or `Date.now()` slows down with it, the rules too. An effect that moves by CSS or `element.animate` needs a line there. Use `realTime()` for what is kept longer than the page.

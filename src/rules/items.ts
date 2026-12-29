@@ -81,7 +81,7 @@ export const ITEMS = {
   /** What you build with. It has no `use` word, because building.ts decides how you choose a wall, floor or door. */
   builders_wand: { name: 'Builder’s Wand', group: 'tools' },
   thorn_sword: { name: 'Wooden Sword', group: 'weapons', wear: 'weapon' },
-  leather_boots: { name: 'Leather Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 4000 } },
+  leather_boots: { name: 'Woven Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 4000 } },
   /** Placed on the ground, where it becomes the thing `workbench`. */
   workbench: { name: 'Workbench', group: 'tools', use: 'Place' },
   /** The same: it becomes the thing `storage_chest`, see features/storage.ts. */
@@ -149,7 +149,7 @@ export function roomFor(bag: Items, item: ItemId, bar: InBar): number {
   return (has ? stacksOf(item, has) * stackOf(item) - has : 0) + Math.max(!has && freeSlot(bag, bar) >= 0 ? 1 : 0, spacesIn(bag) + slots - stacks) * stackOf(item);
 }
 
-export interface Recipe { makes: ItemId; needs: Items; /** How many it makes, if that isn't one. */ gives?: number }
+export interface Recipe { makes: ItemId; needs: Items; /** How many it makes, if that isn't one. */ gives?: number; /** What someone also has to have with them, and keeps: any axe. */ tool?: 'axe' }
 /** The whole group learns recipes together. Never rename an id, because saves hold it. */
 export const RECIPES = {
   builders_wand: { makes: 'builders_wand', needs: { glow_gem: 3, thistle_tuft: 1, branch: 4, stone: 2 } },

@@ -280,7 +280,7 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
     garden3: () => ({ text: 'Solve the puzzle farther along the path', places: () => garden('glen'), line: 'go.puzzle', leads: 'new.garden3' }),
     sword: () => craft('Craft a Wooden Sword', 'thorn_sword'),
     imps: () => ({ text: 'Beat thistle imps and collect their tufts', count: `${Math.min(TUFTS, bag.thistle_tuft ?? 0)}/${TUFTS}`, places: imps, line: 'go.imps' }),
-    boots: () => craft('Craft Leather Boots', 'leather_boots'),
+    boots: () => craft('Craft Woven Boots', 'leather_boots'),
     mantis: () => {
       const at = map.mantis, waits = now === 'mantis' && fightOf(game).boss?.resting !== false ? TOLD.get(game)?.waits : undefined;
       return { text: waits ? WAITING[waits.why] : now !== 'mantis' || fightOf(game).boss?.resting !== false ? 'Find the Seamantis' : 'Beat the Seamantis', ...(waits && { count: `${waits.ready}/${waits.all}` }), places: () => (at && fightOf(game).boss?.resting !== false ? [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []), line: waits ? (waits.why === 'behind' ? 'go.wait' : 'go.meet') : 'go.mantis', leads: 'new.mantis' };

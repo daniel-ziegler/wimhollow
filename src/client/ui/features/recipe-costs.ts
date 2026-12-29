@@ -17,6 +17,8 @@ export const BEFORE: { readonly [R in RecipeId]?: Items } = {
   edelweiss_spear: { redwood: 3, dawnsilver: 8, moonstone: 1, red_resin: 2 },
   storm_staff: { bloom_staff: 1, redwood: 3, dawnsilver: 8, moonstone: 2, red_resin: 1 },
   silver_shield: { acorn_shield: 1, oak_wood: 2, dawnsilver: 8, star_iron: 1 },
+  leather_boots: { thistle_tuft: 2, reed: 2 },
+  lantern: { branch: 3, stone: 2 },
   clover_boots: { leather_boots: 1, soft_fur: 3, moon_moss: 2, reed: 3, owl_feather: 1, clover: 1 },
   yellow_pendant: { glow_gem: 2, reed: 2, stone: 2 },
   blue_pendant: { glow_gem: 2, reed: 2, amber: 2 },

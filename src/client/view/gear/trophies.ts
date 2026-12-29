@@ -1,4 +1,4 @@
-// The rarer second drop of each kind of enemy, from Elites and Champions, and what a boss gives whoever beats it again (rules/features/drops.ts).
+// The rarer second drop of each kind of enemy, from Veterans and stronger, and what a boss gives whoever beats it again (rules/features/drops.ts).
 // Each is a whole or better piece of what that enemy is, where its usual drop is only a scrap of it. Standing on the ground and facing +z, as in materials.ts.
 import * as THREE from 'three';
 import type { Shape } from '../items';

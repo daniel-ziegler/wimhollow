@@ -185,7 +185,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 - Every cost shows on the board without a tooltip: a red arrow at whatever pays, and a red X on a patch that is stopped.
 - When a patch changes its shape or its rules, boards that people have stay as they are where that still fits. The rest goes back in the bag by itself (`settle`), so nothing is ever lost.
 - `WORLD=wide SHOW=between npm run try` begins with boards and fights to try (`features/between-try.ts`).
-- A charm that would do nothing for a piece isn't attached to it: its arrow stays gray and takes none of the piece's arrows. `helps` in `rules/patchwork.ts` decides that, for example for the Leather Boots, which have no damage without a pendant.
+- A charm that would do nothing for a piece isn't attached to it: its arrow stays gray and takes none of the piece's arrows. `helps` in `rules/patchwork.ts` decides that, for example for the Woven Boots, which have no damage without a pendant.
 
 **What it is:** magic cloth that copies what you wear. The real thing is in its slot, its sewn copy appears on the cloth by itself (`settle`, and `greet` shows it), and patches around the copy give the real one power. So everywhere else items look real, and only patches, which are for nothing but this, are cloth in the bag too. All words about it tell this story.
 

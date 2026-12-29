@@ -58,7 +58,7 @@ const SHINING_ITEMS = Object.fromEntries(Object.entries({ ...DISH_ITEMS, ...FINE
 
 /** Never rename an id, because saved bags hold it. */
 export const GEAR_ITEMS = {
-  // Main hand, off-hand, boots and pendants. The Wooden Sword, Leather Boots and Fire Pendant are in items.ts.
+  // Main hand, off-hand, boots and pendants. The Wooden Sword, Woven Boots and Fire Pendant are in items.ts.
   greatsword: { name: 'Wooden Greatsword', group: 'weapons', wear: 'weapon', both: true },
   // The second tier, all of METAL but the bow, which is of birch, see features/tiers.ts.
   moonsliver: { name: 'Silver Sword', group: 'weapons', wear: 'weapon' },
@@ -294,7 +294,7 @@ export type GearItemId = keyof typeof GEAR_ITEMS;
  */
 export const GEAR_RECIPES = {
   // For whoever has cut trees and is short of branches: in the playtest somebody had logs and couldn't make their first sword.
-  branch: { makes: 'branch', needs: { birch_wood: 1 }, gives: 3 },
+  branch: { makes: 'branch', needs: { birch_wood: 1 }, gives: 3, tool: 'axe' },
   planter: { makes: 'planter', needs: { branch: 4, stone: 2 } },
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
   pail_lily: { makes: 'pail_lily', needs: { pail: 1, birch_wood: 3, amber: 3, beeswax: 1 } },
@@ -321,7 +321,7 @@ export const GEAR_RECIPES = {
   giant_melon: { makes: 'giant_melon', needs: { reed_cloth: 1, acorn_squash: 3, beeswax: 2 } },
   cooking_fire: { makes: 'cooking_fire', needs: { branch: 6, stone: 5 } },
   stone_wall: { makes: 'stone_wall', needs: { stone: 1 } },
-  lantern: { makes: 'lantern', needs: { branch: 3, stone: 2 } },
+  lantern: { makes: 'lantern', needs: { branch: 3, stone: 2, beeswax: 2 } },
   canoe: { makes: 'canoe', needs: { birch_wood: 10, reed: 6, beeswax: 3 } },
   pick_stone: { makes: 'pick_stone', needs: { branch: 3, stone: 4 } },
   pick_amber: { makes: 'pick_amber', needs: { pick_stone: 1, birch_wood: 2, amber: 6, bark_curl: 1 } },
@@ -329,7 +329,7 @@ export const GEAR_RECIPES = {
   axe_stone: { makes: 'axe_stone', needs: { branch: 3, stone: 3 } },
   axe_amber: { makes: 'axe_amber', needs: { axe_stone: 1, birch_wood: 4, amber: 5, bark_curl: 1 } },
   axe_silver: { makes: 'axe_silver', needs: { axe_amber: 1, oak_wood: 6, dawnsilver: 6, curly_wood: 1, horn_chip: 1 } },
-  leather_boots: { makes: 'leather_boots', needs: { thistle_tuft: 2, reed: 2 } },
+  leather_boots: { makes: 'leather_boots', needs: { thistle_tuft: 2, reed: 2, soft_fur: 1 } },
   fire_pendant: { makes: 'fire_pendant', needs: { ember: 1, amber: 3, glowcap: 3, star_iron: 1 } },
   bloom_staff: { makes: 'bloom_staff', needs: { branch: 6, glow_gem: 3, reed: 1 } },
   harvest_sickle: { makes: 'harvest_sickle', needs: { branch: 6, reed: 2, glow_gem: 2 } },
