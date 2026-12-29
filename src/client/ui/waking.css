@@ -6,7 +6,6 @@
 #waking .black { opacity: var(--black); background: #060a18; }
 #waking .dark { opacity: var(--dark); background: radial-gradient(circle at var(--wx) var(--wy), rgb(8 14 34 / .12), rgb(8 13 32 / .45) calc(var(--light) * .45), rgb(7 11 27 / .9) var(--light), #060a18 calc(var(--light) * 1.6)); }
 #waking p { position: absolute; left: 50%; top: 68%; translate: -50% 0; width: min(38rem, calc(100vw - 3rem)); margin: 0; text-align: center; text-wrap: balance; font: 600 clamp(1.35rem, 3.4vh, 1.9rem)/1.4 Fredoka, ui-rounded, system-ui, sans-serif; color: #e2f3ff; text-shadow: 0 0 1.1rem rgb(134 196 251 / .75), 0 1px 3px rgb(6 10 24 / .9); }
-#waking.called p { top: 16%; width: min(24rem, calc(100vw - 3rem)); font-size: 1.2rem; text-shadow: 0 0 .5rem rgb(8 14 34 / .95), 0 0 1.4rem rgb(8 14 34 / .8), 0 1px 3px rgb(6 10 24); }
 #waking span { display: inline-block; animation: whisper 1.1s both; }
 @keyframes whisper { from { opacity: 0; filter: blur(7px); transform: translateY(.35em); } }
 #waking button { position: absolute; right: max(1.2rem, env(safe-area-inset-right)); bottom: max(1.2rem, calc(env(safe-area-inset-bottom) + .6rem)); min-height: 44px; padding: .4rem 1.1rem; border: 0; background: none; box-shadow: none; color: #a9c9e6; font: 600 1.05rem/1 Fredoka, ui-rounded, system-ui, sans-serif; cursor: pointer; transition: opacity .5s; }
@@ -15,9 +14,7 @@
 #waking.called button { display: none; }
 /* These words lie over the whole interface, so they would cover the menu. They are only unseen, and go on where they were. */
 body.in-menu :is(#waking, .wim-says) { visibility: hidden; }
-/* On an upright phone the map and the goals are up there. */
-@media (max-aspect-ratio: 1) { #waking.called p { top: 56%; font-size: 1.1rem; } }
-@media (max-height: 480px) { #waking p { top: 62%; } #waking.called p { top: 12%; } }
+@media (max-height: 480px) { #waking p { top: 62%; } }
 @media (prefers-reduced-motion: reduce) { #waking span { animation: none; } }
 /* The screen for your look waits until Wim has called. */
 #colors.dreaming .panel-box, #colors.dreaming .turn { opacity: 0; visibility: hidden; }
