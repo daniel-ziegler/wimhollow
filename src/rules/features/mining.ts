@@ -66,8 +66,12 @@ function strike(adventure: Adventure, player: Player, thing: Thing, late: number
   // The news comes first, so that screens know of a find before it is in the bag.
   tell(adventure, { broke: thing.id, by: player.id, helped: got.map(g => [g.who.id, g.whole] as [number, boolean]), finds: got.flatMap(g => (g.find ? [[g.who.id, g.find] as [number, Rarity]] : [])) });
   adventure.change(thing, { gone: true, until: now + ORES[ore].back });
-  for (const { who, items } of got) { hasMined(adventure, who); adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); }
+  for (const { who, items } of got) { hasMined(adventure, who); if (items.amber) adventure.remember(amberNote(adventure, who), true); adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); }
 }
+
+const amberNote = (adventure: Adventure, player: Player) => `mined:amber:${adventure.key(player)}`;
+/** Whether someone has helped to break a rock with amber in it. */
+export const hasMinedAmber = (adventure: Adventure, player: Player): boolean => adventure.recall(amberNote(adventure, player)) === true;
 
 /** Whether a rock has room to come back. */
 function isClear(adventure: Adventure, rock: Thing) {

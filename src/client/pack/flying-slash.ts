@@ -215,6 +215,8 @@ export class FlyingSlashes {
     place.needsUpdate = to.needsUpdate = true; const u = mesh.material.uniforms; this.tune(mesh.material, 'fire', now, 1); u.uFrom!.value = newest.from; u.uTo!.value = newest.to; u.uSolid!.value = 1; u.uCame!.value = newest.came; u.uAcross!.value = FLOWN.across; u.uInner!.value = FLOWN.inner;
     return true;
   }
+  /** A star of light that hangs here for a moment. */
+  star(x: number, y: number, z: number, size: number, lasts: number) { this.drops.push({ e: 'radiance', x, y, z, vx: 0, vy: 0, vz: 0, size, seed: 0, lies: 0, lasts }); }
   private sparks({ x, y, z }: THREE.Vector3, dir: number) {
     const on = 3 + 9 * Math.random(), off = (Math.random() - 0.5) * 7;
     this.drops.push({ e: 'fire', x, y, z, vx: Math.sin(dir) * on + Math.cos(dir) * off, vy: 1 + 3.5 * Math.random(), vz: Math.cos(dir) * on - Math.sin(dir) * off, size: 0.07 + 0.06 * Math.random(), seed: Math.random() * 90, lies: -1, lasts: 0.22 + 0.3 * Math.random(), spark: true });

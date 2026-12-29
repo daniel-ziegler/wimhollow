@@ -5,7 +5,7 @@ import type { Player } from '../world';
 import { isRiding } from './canoe';
 import { HURT, isDown, STRUCK } from './combat';
 import type { Feature } from './feature';
-import { wakesAt } from './revive';
+import { homeAt } from './revive';
 
 /** goes: how long it takes. fight: how long after the last hit, given or taken, a fight is over. stands: how long people have to come to a stop, because their last steps arrive late. All in milliseconds. still: whoever moves farther than this many tiles after that has walked away. */
 export const HOMEWARD = { goes: 6000, fight: FLOW.fight, stands: 400, still: 0.25 } as const;
@@ -46,7 +46,7 @@ export const homeward: Feature = {
       else if (Math.hypot(player.x - go.x, player.z - go.z) > HOMEWARD.still) stop(adventure, player, 'walk');
       else if (adventure.now >= go.until) {
         going.delete(player);
-        const { x, z } = wakesAt(adventure, player);
+        const { x, z } = homeAt(adventure, player);
         adventure.moveTo(player, x, z);
         all(adventure, player, { home: true });
       }

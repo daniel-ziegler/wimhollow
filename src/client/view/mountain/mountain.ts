@@ -32,6 +32,10 @@ const KINDS = ['color', 'depth', 'water'] as const;
 const { left, top, right } = FIRST, wideOf = (s: Sheet) => (s.right - s.left) / s.cols, tallOf = (s: Sheet) => (s.top - s.bottom) / s.rows;
 /** In tiles from the edge of the screen: when a picture is loaded, and when it is given back. */
 const LOAD = 12, DROP = 18;
+/** The same for the small picture of a whole area (concept/small-climb.py), which shows until the others are there. Without it a slow connection left white squares of clouds in the land. */
+const SMALL_LOAD = 60, SMALL_DROP = 90;
+/** So long after the start the browser fetches all of them, less than 2 MB, for whoever travels up there in one step. */
+const SMALL_AHEAD_MS = 15_000;
 /** How far from the end of the forest the browser fetches all that is still missing: about 10 seconds of walking. */
 const SOON = 45;
 /** The clouds are drawn this far around it, and further to the right, where the areas lie. Under them the picture's edge disappears. */
@@ -69,6 +73,8 @@ export const COOL = /* glsl */`vec3 cool(vec3 c) { float green = smoothstep(.02,
 export const painted: { tiles: readonly Tile[] } = { tiles: [] };
 
 interface Tile { readonly sheet: Sheet; readonly number: number; readonly wide: number; readonly tall: number; x: number; y: number; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; shown: number; loading: Promise<void> | null; ready: boolean }
+/** The small picture of a whole area: its colors, and how near each spot is. */
+interface Small { readonly color: { value: THREE.Texture | null }; readonly depth: { value: THREE.Texture | null }; readonly has: { value: number }; loading: Promise<void> | null }
 
 export class Mountain {
   readonly group = new THREE.Group();
@@ -91,6 +97,7 @@ export class Mountain {
   /** What grows in each area around it, and the mist over its water. */
   private readonly shape: Mountains;
   private readonly climb: boolean;
+  private readonly smalls = new Map<Sheet, Small>();
   private readonly areas: { readonly area: MountainArea; readonly flowers: Flowers; readonly trees: Trees; readonly vapor: Vapor | null }[];
 
   constructor(tread: Tread, map: WorldMap) {
@@ -103,6 +110,8 @@ export class Mountain {
     this.back = new THREE.Mesh(this.climb ? this.quad(CLIMB_CLOUDS.left, CLIMB_CLOUDS.right, -CLIMB_CLOUDS.low * SIN, CLIMB_CLOUDS.high * SIN, 0, -CLIMB_CLOUDS.deep) : this.quad(-AROUND, EAST, -(GATE.v + LOW) * SIN, AROUND), custom(/* glsl */`in vec2 aAt; out vec2 vAt; out vec3 vWorld; void main() { vAt = aAt; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.);${this.climb ? ' gl_Position.z = gl_Position.w*.9999;' : ''} }`,
       /* glsl */`in vec2 vAt; in vec3 vWorld; ${LAND} void main() { ${this.climb ? '' : 'if (inForest(vAt.x, vAt.y, vWorld)) discard; '}o = vec4(lit(clouds(vAt), vWorld), 1.); }`, {}, { depthWrite: false }));
     this.back.renderOrder = -4; this.group.add(this.back, this.prints.mesh, this.snow.group); if (!this.climb) this.group.add(this.flowers.mesh, this.trees.group);
+    for (const sheet of all) if (fileFor(sheet, 'small-color')) this.smalls.set(sheet, { color: { value: null }, depth: { value: null }, has: { value: 0 }, loading: null });
+    if (!__TRY__ && this.smalls.size) setTimeout(() => { if (!this.gone) for (const sheet of this.smalls.keys()) for (const kind of ['small-color', 'small-depth']) { const image = new Image(); image.fetchPriority = 'low'; image.src = fileFor(sheet, kind)!; } }, SMALL_AHEAD_MS);
     this.tiles = [...(this.climb ? [] : [FIRST]), ...all].flatMap(sheet => Array.from({ length: sheet.cols * sheet.rows }, (_, i) => i).filter(i => fileFor(sheet, `color-${i}`)).map(i => this.tile(sheet, i))); painted.tiles = this.tiles.filter(t => t.sheet === FIRST);
     void groundReady(map).then(() => { if (!this.gone && hasGround() && !this.climb) { this.kitelets = new Kitelets(this.breeze); this.group.add(this.kitelets.group); } });
     this.group.visible = false;
@@ -119,12 +128,13 @@ export class Mountain {
   }
 
   private tile(sheet: Sheet, i: number): Tile {
-    const area = this.areas.find(a => a.area === sheet)?.area, base = sheet.y ?? 0, WIDE = wideOf(sheet), TALL = tallOf(sheet), { px, pad, cols } = sheet, x = sheet.u + sheet.left + (i % cols) * WIDE, y = sheet.top - sheet.v * SIN + base * COS - Math.floor(i / cols) * TALL, uniforms: Record<string, THREE.IUniform> = { uPlot: this.plot, uFrom: { value: LOOK_FROM }, uShown: { value: 0 }, uColor: { value: null }, uDepth: { value: null }, uWater: { value: null }, uWind: this.wind };
-    const paint = custom(/* glsl */`in vec2 aAt; out vec2 vUv, vAt; out vec3 vWorld; out vec2 vDepth;
-void main() { vUv = uv; vAt = aAt; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`,
-    /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in vec2 vDepth; uniform sampler2D uColor, uDepth; uniform vec3 uFrom, uPlot; uniform float uShown; ${LAND} ${COOL} ${area?.water ? waterGlsl(area) : ''}
+    const area = this.areas.find(a => a.area === sheet)?.area, base = sheet.y ?? 0, WIDE = wideOf(sheet), TALL = tallOf(sheet), { px, pad, cols } = sheet, x = sheet.u + sheet.left + (i % cols) * WIDE, y = sheet.top - sheet.v * SIN + base * COS - Math.floor(i / cols) * TALL, uniforms: Record<string, THREE.IUniform> = { uPlot: this.plot, uFrom: { value: LOOK_FROM }, uShown: { value: 0 }, uColor: { value: null }, uDepth: { value: null }, uWater: { value: null }, uWind: this.wind }, small = this.smalls.get(sheet), side = pad / (WIDE * px + pad * 2);
+    if (small) Object.assign(uniforms, { uSmall: small.color, uSmallDepth: small.depth, uHasSmall: small.has });
+    const paint = custom(/* glsl */`in vec2 aAt; out vec2 vUv, vAt; out vec3 vWorld; out vec2 vDepth;${small ? ' out vec2 vSmall;' : ''}
+void main() { vUv = uv; vAt = aAt;${small ? ` vSmall = (vec2((uv.x - ${n(side)})/${n(1 - side * 2)}, uv.y) + vec2(${n(i % cols)}, ${n(Math.floor(i / cols))}))/vec2(${n(cols)}, ${n(sheet.rows)});` : ''} vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`,
+    /* glsl */`in vec2 vUv, vAt; in vec3 vWorld; in vec2 vDepth; uniform sampler2D uColor, uDepth; uniform vec3 uFrom, uPlot; uniform float uShown; ${small ? 'uniform sampler2D uSmall, uSmallDepth; uniform float uHasSmall; in vec2 vSmall;' : ''} ${LAND} ${COOL} ${area?.water ? waterGlsl(area) : ''}
 void main() {
-  vec2 d = texture(uDepth, vUv).rg;
+  vec2 d = ${small ? 'uShown <= 0. ? texture(uSmallDepth, vSmall).rg : ' : ''}texture(uDepth, vUv).rg;
   d = floor(d*255. + .5); float near = (d.x*256. + d.y - 2000.)/100.;
   if (uPlot.z > 0.) { // a garden's ground shows instead of the grass and flowers here, up to a ragged edge, and nothing of it past that, as far as the corners of its square
     float past = distance(vAt, uPlot.xy) - uPlot.z + (ns(vAt*vec2(9., 5.)) - .5)*.22;
@@ -134,8 +144,8 @@ void main() {
 ${area ? /* glsl */`
   // An area ends in the mist, and past that others show, or only clouds. Where nothing was painted it says 20.9.
   if (near < ${n(Math.max(-13.4 - base * DEEPER, -19.9))} || near > 20.) discard;
-  vec3 c = cool(texture(uColor, vUv).rgb);${area.water ? ' vec4 wet = texture(uWater, vUv); if (wet.g > .02) c = flowing(c, wet, vAt);' : ''}
-  float thick = max(1. - uShown, smoothstep(${n(-4.5 - base * DEEPER)}, ${n(Math.max(-10 - base * DEEPER, -19.9))}, near)); if (thick > 0.) c = mix(c, clouds(vAt), thick);` : /* glsl */`
+  vec3 c = ${small ? 'uShown >= 1. ? texture(uColor, vUv).rgb : uHasSmall > 0. ? mix(texture(uSmall, vSmall).rgb, texture(uColor, vUv).rgb, uShown) : ' : ''}texture(uColor, vUv).rgb; c = cool(c);${area.water ? ' vec4 wet = texture(uWater, vUv); if (wet.g > .02) c = flowing(c, wet, vAt);' : ''}
+  float thick = max(${small ? 'uHasSmall > 0. ? 0. : ' : ''}1. - uShown, smoothstep(${n(-4.5 - base * DEEPER)}, ${n(Math.max(-10 - base * DEEPER, -19.9))}, near)); if (thick > 0.) c = mix(c, clouds(vAt), thick);` : /* glsl */`
   // Around the end of the forest the clouds lie over what is left of its ground.
   if (vAt.y > ${n(CUT - 0.4)}) near = max(near, .03);
   // Past its own sides an area may begin, so nothing of it is left there, not even clouds.
@@ -148,25 +158,40 @@ ${area ? /* glsl */`
     return { sheet, number: i, wide: WIDE, tall: TALL, x, y, mesh, shown: 0, loading: null, ready: false };
   }
 
-  private async load(tile: Tile) {
-    const kinds = KINDS.filter(kind => fileFor(tile.sheet, `${kind}-${tile.number}`)), images = await Promise.all(kinds.map(async kind => createImageBitmap(await (await fetch(fileFor(tile.sheet, `${kind}-${tile.number}`)!)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })));
-    if (this.gone) { for (const image of images) image.close(); return; }
-    kinds.forEach((kind, k) => {
+  /** Puts these pictures of a sheet into the uniforms. seen: whether a gap shows until they are there. Returns false if nobody needs them any more. */
+  private async fetch(sheet: Sheet, files: readonly { readonly picture: string; readonly to: { value: unknown }; readonly kind: 'color' | 'depth' | 'water' }[], seen: boolean) {
+    const images = await Promise.all(files.map(async ({ picture }) => {
+      const answer = await fetch(fileFor(sheet, picture)!, { priority: seen ? 'high' : 'auto' });
+      if (!answer.ok) throw new Error(`${picture} of ${sheet.name}: ${answer.status}`);
+      return createImageBitmap(await answer.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    }));
+    if (this.gone) { for (const image of images) image.close(); return false; }
+    files.forEach(({ to, kind }, k) => {
       const texture = new THREE.Texture(images[k]!), painted = kind === 'color', soft = kind !== 'depth';
       Object.assign(texture, { flipY: false, colorSpace: THREE.NoColorSpace, unpackAlignment: 1, generateMipmaps: painted, minFilter: painted ? THREE.LinearMipmapLinearFilter : soft ? THREE.LinearFilter : THREE.NearestFilter, magFilter: soft ? THREE.LinearFilter : THREE.NearestFilter });
       texture.needsUpdate = true;
       texture.onUpdate = () => { images[k]!.close(); texture.onUpdate = null; };
-      tile.mesh.material.uniforms[`u${kind[0]!.toUpperCase()}${kind.slice(1)}`]!.value = texture;
+      // One that was never drawn still has its picture, which takes megabytes.
+      texture.addEventListener('dispose', () => images[k]!.close());
+      to.value = texture;
     });
-    tile.ready = true;
+    return true;
   }
+  private async load(tile: Tile, seen: boolean) {
+    const { uniforms } = tile.mesh.material, kinds = KINDS.filter(kind => fileFor(tile.sheet, `${kind}-${tile.number}`));
+    tile.ready = await this.fetch(tile.sheet, kinds.map(kind => ({ picture: `${kind}-${tile.number}`, kind, to: uniforms[`u${kind[0]!.toUpperCase()}${kind.slice(1)}`]! })), seen);
+  }
+  private async loadSmall(sheet: Sheet, small: Small) {
+    if (await this.fetch(sheet, [{ picture: 'small-color', kind: 'color', to: small.color }, { picture: 'small-depth', kind: 'depth', to: small.depth }], true)) small.has.value = 1;
+  }
+  private dropSmall(small: Small) { for (const u of [small.color, small.depth]) { u.value?.dispose(); u.value = null; } small.has.value = 0; small.loading = null; }
   private drop(tile: Tile) {
     for (const name of ['uColor', 'uDepth', 'uWater']) { const u = tile.mesh.material.uniforms[name]!; (u.value as THREE.Texture | null)?.dispose(); u.value = null; }
     tile.ready = false; tile.loading = null; tile.shown = 0;
   }
 
   /** The graphics chip lost its pictures, and once it had them they weren't kept here. They load again. */
-  renew() { for (const tile of this.tiles) if (tile.ready) this.drop(tile); this.trees.renew(); for (const { trees } of this.areas) trees.renew(); }
+  renew() { for (const tile of this.tiles) if (tile.ready) this.drop(tile); for (const small of this.smalls.values()) if (small.has.value) this.dropSmall(small); this.trees.renew(); for (const { trees } of this.areas) trees.renew(); }
 
   /** Makes room for the ground of a garden, which lies flat. One at a time. Returns how to take it back. */
   makeRoom(x: number, z: number, radius: number) { const { u, v } = onMountain(x, z), { value } = this.plot; value.set(u, v, radius); return () => { value.z = 0; }; }
@@ -187,17 +212,20 @@ ${area ? /* glsl */`
     this.missing = hasGround() || v > GATE.v + 40 ? 0 : 1;
     for (const tile of this.tiles) {
       const far = off(tile);
-      if (far < LOAD) tile.loading ??= this.load(tile).catch(error => { console.error('A picture of the mountain did not load', error); setTimeout(() => { tile.loading = null; }, 4000); });
+      if (far < LOAD) tile.loading ??= this.load(tile, far < 0).catch(error => { console.error('A picture of the mountain did not load', error); setTimeout(() => { tile.loading = null; }, 1500); });
       else if (far > DROP && tile.ready) this.drop(tile);
       if (far < 0 && !tile.ready) this.missing++;
       tile.shown = tile.ready ? (hurried || far > 0 ? 1 : Math.min(1, tile.shown + elapsed * 2)) : 0;
       tile.mesh.material.uniforms.uShown!.value = (this.areas.find(a => a.area === tile.sheet)?.flowers ?? this.flowers).shown.value[tile.number] = tile.shown;
-      tile.mesh.visible = tile.ready && far < 0;
+      tile.mesh.visible = (tile.ready || (this.smalls.get(tile.sheet)?.has.value ?? 0) > 0) && far < 0;
     }
     if (!this.climb) { this.trees.frame(seen, elapsed, hurried, LOAD, DROP); this.missing += this.trees.missing; }
     for (const { area, flowers, trees, vapor } of this.areas) {
       const far = Math.max(area.u + area.left - u - wide / 2, u - wide / 2 - area.u - area.right, area.bottom - area.v * SIN + (area.y ?? 0) * COS - s - tall / 2, s - tall / 2 - area.top + area.v * SIN - (area.y ?? 0) * COS);
       trees.frame(seen, elapsed, hurried, LOAD, DROP); this.missing += trees.missing;
+      const small = this.smalls.get(area);
+      if (small && far < SMALL_LOAD) small.loading ??= this.loadSmall(area, small).catch(error => { console.error('The small picture of an area did not load', error); setTimeout(() => { small.loading = null; }, 1500); });
+      else if (small?.has.value && far > SMALL_DROP) this.dropSmall(small);
       if (far < LOAD && area.flowers.plants.length) flowers.load();
       flowers.near = far < 0; if (far < 0) flowers.pick(seen); if (vapor) vapor.mesh.visible = far < 0;
     }
@@ -219,6 +247,7 @@ ${area ? /* glsl */`
     this.gone = true;
     if (painted.tiles[0] === this.tiles[0]) painted.tiles = [];
     for (const { flowers, trees, vapor } of this.areas) { flowers.dispose(); trees.dispose(); vapor?.dispose(); }
+    for (const small of this.smalls.values()) this.dropSmall(small);
     for (const tile of this.tiles) { this.drop(tile); tile.mesh.geometry.dispose(); tile.mesh.material.dispose(); }
     this.back.geometry.dispose(); this.back.material.dispose(); this.snow.dispose(); this.flowers.dispose(); this.trees.dispose(); this.prints.dispose(); this.kitelets?.dispose();
   }
