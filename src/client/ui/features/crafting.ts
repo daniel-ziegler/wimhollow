@@ -220,7 +220,7 @@ export const crafting: StartScreen = app => {
       if (!said.made) { draw(); return; }
       const { makes } = RECIPES[said.made];
       const tool = game.gear ? toolSlotOf(makes) : undefined, old = tool ? replacedBy(RECIPES[said.made].needs, makes) : null, sews = isPatch(makes) && canSew(game), now = sews ? 'Open it' : tool === 'wand' ? 'Build now' : itemInfo(makes).use ? `${itemInfo(makes).use} it now` : '';
-      tell(`${picture(makes)}${said.count * givesFor(said.made) > 1 ? `${said.count * givesFor(said.made)} × ` : ''}${ITEMS[makes].name} ${sews ? 'is in your Patchwork' : old ? `replaces your ${ITEMS[old].name}` : tool ? 'is with your tools' : wearOf(makes) || isKeepsake(makes) || isPatch(makes) ? 'added to your bag' : 'is in your hand'}${now ? `<button type="button">${now}${matchMedia('(pointer: coarse)').matches ? '' : ' <kbd>P</kbd>'}</button>` : ''}`, !!now);
+      tell(`${picture(makes)}${said.count * givesFor(said.made) > 1 ? `${said.count * givesFor(said.made)} × ` : ''}${ITEMS[makes].name} ${sews ? 'is in your Patchwork' : old ? `replaces your ${ITEMS[old].name}` : tool ? 'is with your tools' : wearOf(makes) || isKeepsake(makes) || isPatch(makes) ? 'added to your bag' : 'is in your hand'}${now ? `<button type="button">${now}${hands.touch ? '' : ' <kbd>P</kbd>'}</button>` : ''}`, !!now);
       ready = now ? makes : null;
       const from = card.querySelector('header > :is(img, .no-picture)')?.getBoundingClientRect();
       if (from && windowed()) handOver.made(makes, from);

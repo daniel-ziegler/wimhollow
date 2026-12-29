@@ -247,7 +247,7 @@
 .patchwork .handle:hover .edge { opacity: 1; }
 .patchwork .handle .grip { transform: scale(.8); opacity: .85; transition: transform .12s, opacity .12s; }
 .patchwork .handle:hover .grip { transform: scale(1.15); opacity: 1; }
-@media (pointer: coarse) { .patchwork .handle .grip { transform: none; opacity: 1; } }
+:where(.by-touch) { .patchwork .handle .grip { transform: none; opacity: 1; } }
 /* It may reach up beside the line of text, and stays in front of that. */
 /* Only its buttons catch the mouse: in a wide window it lies beside the search, and its empty part over it. */
 .patchwork .steps-back { pointer-events: none; position: relative; z-index: 2; flex: none; display: flex; gap: .4rem; padding-left: .3rem; }
@@ -392,7 +392,7 @@
   }
 }
 /* A phone on its side has no room for it below the board: while a patch is picked, what it does stands where the panel is. */
-@media (pointer: coarse) { @container pane (max-height: 500px) and (min-aspect-ratio: 6/5) {
+:where(.by-touch) { @container pane (max-height: 500px) and (min-aspect-ratio: 6/5) {
   .patchwork:has(.now .tip-text) { grid-template-areas: "field tray told" "field tray told"; }
   .patchwork:has(.now .tip-text) .sum { display: none; }
   .patchwork .now:has(.tip-text) { display: flex; flex: 0 1 auto; box-sizing: border-box; width: 100%; padding: 0; }

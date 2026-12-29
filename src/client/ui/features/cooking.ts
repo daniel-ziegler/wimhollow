@@ -40,8 +40,6 @@ const HOWS = Object.keys(PARTS) as How[];
 const name = (id: Part | SpiceId) => ITEMS[id].name;
 /** What a dish does. */
 const dishText = (id: DishId) => (isFood(id) ? linesOfFood(id).join('<br>') : '');
-/** On a phone a tip would cover the pot's three places right after a tap. */
-const TOUCH = matchMedia('(pointer: coarse)').matches;
 /** Where the view goes: how far down the screen the pot stands above the middle, so that the panel fits below. */
 const DOWN = Math.SQRT1_2, TOAST_MS = 6000;
 
@@ -122,10 +120,10 @@ export const cooking: StartScreen = app => {
     signs.hidden = cooks || step() < 2;
     for (const sign of signs.querySelectorAll<HTMLElement>('[data-how]')) { const of = sign.dataset.how as How; sign.hidden = !can(step(), of); sign.setAttribute('aria-pressed', String(of === place)); }
 const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter(known).sort((a, b) => Number(enough(b)) - Number(enough(a))), more = here.length - Math.min(mine.length, dishesShown());
-    put(get('.makes-here'), `<b>${PARTS[place].name}</b>${mine.slice(0, dishesShown()).map(id => `<button type="button" class="${enough(id) ? 'ready' : ''}" data-make="${id}" aria-label="${ITEMS[id].name}" ${TOUCH ? '' : `data-tip="${id}"`}>${picture(id, false, true)}</button>`).join('')}${more ? `<button type="button" class="rest" data-rest>+${more}<span> more</span></button>` : ''}`);
+    put(get('.makes-here'), `<b>${PARTS[place].name}</b>${mine.slice(0, dishesShown()).map(id => `<button type="button" class="${enough(id) ? 'ready' : ''}" data-make="${id}" aria-label="${ITEMS[id].name}" ${hands.touch ? '' : `data-tip="${id}"`}>${picture(id, false, true)}</button>`).join('')}${more ? `<button type="button" class="rest" data-rest>+${more}<span> more</span></button>` : ''}`);
     const shown = shelfNow(), spicy = seasons(), many = times(), top = most();
     shelf.classList.toggle('many', shown.length > ROW); shelf.classList.toggle('spices', spicy);
-    put(shelf, shown.map(id => { const n = left(id, many); return `<button type="button" class="slot ${left(id) > 0 ? '' : 'out'}" data-add="${id}" ${TOUCH || spicy ? '' : `data-tip="${id}"`} aria-label="Add ${name(id)}${spicy && isSpice(id) ? `, ${SPICES[id].name}` : ''}" ${left(id) > 0 && !full() && !cooks ? '' : 'aria-disabled="true"'}>${picture(id, false, true)}<span class="count">${Math.max(0, n)}</span>${spicy && isSpice(id) ? `<em>${SPICES[id].name}</em>` : ''}</button>`; }).join(''));
+    put(shelf, shown.map(id => { const n = left(id, many); return `<button type="button" class="slot ${left(id) > 0 ? '' : 'out'}" data-add="${id}" ${hands.touch || spicy ? '' : `data-tip="${id}"`} aria-label="Add ${name(id)}${spicy && isSpice(id) ? `, ${SPICES[id].name}` : ''}" ${left(id) > 0 && !full() && !cooks ? '' : 'aria-disabled="true"'}>${picture(id, false, true)}<span class="count">${Math.max(0, n)}</span>${spicy && isSpice(id) ? `<em>${SPICES[id].name}</em>` : ''}</button>`; }).join(''));
     put(go, dish && known(dish) ? `${picture(dish, false, true)}<span>${DO[how]}${many > 1 ? ` ${many}` : ''}</span>` : `<span>${DO[how]}</span>`);
     // It stays in its place while there is nothing to choose, so that nothing moves under the mouse.
     const batch = get('.times'), room = batchOf(step()), why = !dish ? '' : !known(dish) ? 'Something new is made one at a time' : how === 'board' ? 'Salads are made one at a time' : many < top ? '' : top < room ? 'You need more ingredients for another one' : 'The most in one go. A better station makes more';

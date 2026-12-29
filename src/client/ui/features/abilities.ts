@@ -40,7 +40,7 @@ export const abilities: StartScreen = app => {
   if (!game.gear) return {};
   const fight = fightOf(game), hud = document.getElementById('hud')!;
   hud.classList.add('with-abilities');
-  MORE_TIPS.set('fists', () => `<div class="tip-text"><h2>Fists</h2><p class="kind"><span>${WEAR.weapon}${matchMedia('(pointer: coarse)').matches ? '' : ' · Left click'}</span></p>${effectLines([{ when: 'hit', does: { k: 'damage', much: WEAPONS.fists.moves[0].damage } }])}</div>`);
+  MORE_TIPS.set('fists', () => `<div class="tip-text"><h2>Fists</h2><p class="kind"><span>${WEAR.weapon}${hands.touch ? '' : ' · Left click'}</span></p>${effectLines([{ when: 'hit', does: { k: 'damage', much: WEAPONS.fists.moves[0].damage } }])}</div>`);
   /** Every right click costs spirit energy, so there is none before the first pendant. */
   const locked = () => SPIRIT.on && energyIn(game.worn.pendant) === null;
   tellRightKnown(() => !locked());

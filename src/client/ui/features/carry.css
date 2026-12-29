@@ -38,7 +38,7 @@ body:not(.carrying-gear) #bag .neat :is([data-hole=gear], h3.idle), body:not(.ca
 #bag.with-chest .items:not(.windowed) .neat .pockets { padding-left: 10px; }
 /* The one place for every tooltip while the bag is open, beside the pockets (docksInBag in ui/tip.ts). Fingers have none: a tap picks something up there. */
 #bag .neat [data-tips] { display: none; }
-@media (hover: hover) and (pointer: fine) {
+:where(:root:not(.by-touch)) {
   #hud#hud #bag .windowed .with-gear.neat { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(210px, 26cqw, 300px) auto; column-gap: 14px; }
   #bag .windowed .neat .pockets { grid-area: 2 / 1; }
   /* Always one below the other, so that the pockets keep the width also where the window is taller than wide. */

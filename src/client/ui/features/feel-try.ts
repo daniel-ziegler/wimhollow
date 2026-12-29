@@ -1,5 +1,6 @@
 // The playground for how fighting feels (?test=feel): swap weapon, off-hand, pendant and the patches between them while you fight, and see which patch fires on which hit.
 // The boards come from rules/features/feel-try.ts. "Copy this setup" makes a link that opens the same again.
+import { hands } from '../../hands';
 import { PRETEND } from '../../levels';
 import { query } from '../../address';
 import { fightOf, PIVOT, SLOWDOWN, slowdown } from '../../fight';
