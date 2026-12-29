@@ -323,12 +323,12 @@ export class Tip {
     // The tab where it goes into the card.
     const tab = beside ? `M${x(to.x + 3)} ${y(to.y - 11)}l-13 11l13 11z` : `M${x(to.x - 11)} ${y(to.y + 3)}l11 -13l11 13z`;
     this.thread.setAttribute('class', `thread${this.pin ? ' stays' : ''}`); this.thread.setAttribute('aria-hidden', 'true');
-    this.thread.innerHTML = `<path class="under" d="${way}"/><path class="over" d="${way}"/><path class="tab" d="${tab}"/>`;
+    this.thread.innerHTML = `<path class="under" d="${way}"/><path class="front" d="${way}"/><path class="tab" d="${tab}"/>`;
     if (this.thread.parentElement !== field) field.querySelector('.cloths')!.after(this.thread);
     const edge = on.querySelector('.halo path')?.getAttribute('d'), svg = (on as Partial<SVGElement>).ownerSVGElement;
     if (!edge || !svg) { this.ring.remove(); return; }
     this.ring.setAttribute('class', `ring${this.pin ? ' stays' : ''}`); this.ring.setAttribute('aria-hidden', 'true'); this.ring.setAttribute('viewBox', svg.getAttribute('viewBox')!);
-    const html = ['glow', 'under', 'over'].map(what => `<path class="${what}" d="${edge}"/>`).join('');
+    const html = ['glow', 'under', 'front'].map(what => `<path class="${what}" d="${edge}"/>`).join('');
     if (this.ring.innerHTML !== html) this.ring.innerHTML = html;
     if (this.ring.parentElement !== field) field.append(this.ring);
   }

@@ -69,7 +69,7 @@ export class ShowsHow {
     const far = Math.hypot(b.x - a.x, b.y - a.y) || 1, bend = Math.min(far * 0.22, 90) * (b.x < a.x ? 1 : -1), mid = { x: (a.x + b.x) / 2 + (b.y - a.y) / far * -bend, y: (a.y + b.y) / 2 + (b.x - a.x) / far * bend };
     const on = (t: number) => ({ x: (1 - t) ** 2 * a.x + 2 * t * (1 - t) * mid.x + t * t * b.x, y: (1 - t) ** 2 * a.y + 2 * t * (1 - t) * mid.y + t * t * b.y });
     const back = Math.atan2(mid.y - b.y, mid.x - b.x), wing = (turn: number) => `${b.x + Math.cos(back + turn) * 20} ${b.y + Math.sin(back + turn) * 20}`, line = `M${a.x} ${a.y}Q${mid.x} ${mid.y} ${b.x} ${b.y}`, head = `M${wing(0.6)}L${b.x} ${b.y}L${wing(-0.6)}`;
-    this.over.innerHTML = `<svg class="arrow">${['under', 'over'].map(what => `<path class="${what} way" pathLength="1" d="${line}"/><path class="${what} head" d="${head}"/>`).join('')}</svg><div>${picture}${HAND}</div>`;
+    this.over.innerHTML = `<svg class="arrow">${['under', 'front'].map(what => `<path class="${what} way" pathLength="1" d="${line}"/><path class="${what} head" d="${head}"/>`).join('')}</svg><div>${picture}${HAND}</div>`;
     const moves = this.over.lastElementChild as HTMLElement, still = matchMedia('(prefers-reduced-motion: reduce)').matches, times = { duration: SHOWS, delay: waits, fill: 'both' } as const;
     moves.style.width = `${wide / size}px`;
     const at = (t: number) => { const { x, y } = on(t); return { left: `${x}px`, top: `${y}px` }; };
