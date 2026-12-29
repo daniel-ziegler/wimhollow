@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { hasPlaced } from '../src/rules/features/bag';
-import { guide, openTrail } from '../src/rules/features/guide';
+import { hasMined, guide, openTrail } from '../src/rules/features/guide';
 import { GUIDE_NOTE, ownStep, ownStepNote } from '../src/rules/features/guide-steps';
 import { allFences, holds } from '../src/rules/features/puzzle-board';
 import { CAIRN_PLACE_IDS, gardensOf, puzzlesAt } from '../src/rules/features/puzzle-places';
@@ -43,6 +43,9 @@ it('gives whoever begins with the last puzzle all that a sword takes', () => {
   const w = world();
   expect(w.step()).toBe('puzzle');
   w.solve('glen');
+  // The pickaxe comes first, and then all that the puzzle brings.
+  expect(w.step()).toBe('pick');
+  w.adventure.give(w.ada, { pick_stone: 1 }); hasMined(w.adventure, w.ada); w.wait(1000);
   expect(w.step()).toBe('planter');
   expect(knows(w, 'thorn_sword', 'planter', 'axe_stone', 'pick_stone')).toEqual([]);
   expect(w.adventure.bag(w.ada)).toMatchObject({ workbench: 1, thistle_tuft: 2 });
@@ -71,7 +74,12 @@ it('goes on after the first puzzle, and in worlds that stood at the lantern', ()
   const w = world();
   w.solve('dawn');
   expect([w.step(), w.adventure.bag(w.ada).workbench]).toEqual(['bench', 1]);
+  // Nobody gets past the pickaxe without one of their own.
   w.solve('pen');
+  expect(w.step()).toBe('pick');
+  w.adventure.give(w.ada, { pick_stone: 1 }); w.wait(600);
+  expect(w.step()).toBe('rock');
+  hasMined(w.adventure, w.ada); w.wait(1000);
   expect(w.step()).toBe('planter');
   // One off the trail brings something too, once.
   w.solve('even-1');

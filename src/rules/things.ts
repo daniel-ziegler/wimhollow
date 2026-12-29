@@ -146,5 +146,9 @@ export function nearestOn(thing: Thing, to: { x: number; z: number }): { x: numb
 }
 /** How far someone is from a thing, as far as reaching it goes. */
 export const farFrom = (thing: Thing, from: { x: number; z: number }) => { const at = nearestOn(thing, from); return Math.hypot(at.x - from.x, at.z - from.z); };
+/** A workbench is used from this much further away, on every side, because people stood beside theirs without seeing the button. It also comes before small things that lie around it. */
+const EXTRA: { readonly [K in ThingKind]?: number } = { workbench: 1 };
+/** How far someone is from using a thing, to compare with USE_REACH. */
+export const farToUse = (thing: Thing, from: { x: number; z: number }) => Math.max(0, farFrom(thing, from) - (EXTRA[thing.kind] ?? 0));
 /** The word for using it now, or null. */
 export const useWord = ({ kind, state }: Thing) => thingInfo(kind).use?.(state) ?? null;

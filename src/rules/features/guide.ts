@@ -92,7 +92,12 @@ const HAS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure, player: Pla
 /** On the longer trail: whoever has done the first of these goes on from the second, whatever they left out on the way. The furthest one counts. */
 const JUMPS: readonly (readonly [done: GuideStep, to: GuideStep])[] = [['garden2', 'planter'], ['garden3', 'planter'], ['sword', 'imps'], ['mantis', 'sew'], ['sew', 'done']];
 const placeOf = (step: GuideStep) => INTRO_STEPS.indexOf(step as typeof INTRO_STEPS[number]);
-const jumpFrom = (adventure: Adventure, player: Player, step: GuideStep): GuideStep | null => JUMPS.findLast(([done, to]) => placeOf(to) > placeOf(step) && HAS_DONE[done]?.(adventure, player))?.[1] ?? null;
+function jumpFrom(adventure: Adventure, player: Player, step: GuideStep): GuideStep | null {
+  const to = JUMPS.findLast(([done, to]) => placeOf(to) > placeOf(step) && HAS_DONE[done]?.(adventure, player))?.[1] ?? null;
+  // Whoever solves those puzzles first still makes a pickaxe of their own and breaks a rock with it, and goes on from there.
+  if (to !== 'planter' || placeOf(step) > placeOf('rock')) return to;
+  return placeOf(step) < placeOf('pick') ? 'pick' : null;
+}
 
 function openRoses(adventure: Adventure, which: (thing: Thing) => boolean) {
   for (const thing of adventure.thingsOf('bramble')) if (!thing.state.open && which(thing)) adventure.change(thing, { open: true });
