@@ -76,10 +76,6 @@ export function findPage(adventure: Adventure, from: PageFrom, by?: Player): Dis
   const left = unknown(adventure).filter(id => DISHES[id].page === from);
   return foundPage(adventure, left[Math.floor(adventure.random() * left.length)], by);
 }
-const OWES = 'cooking:owes';
-/** The page of a boss. Whoever has no station yet couldn't do anything with it, so then it comes with the first one. */
-export function bossPage(adventure: Adventure, boss: BossKind) { if (adventure.thingsOf('cooking_fire').length) findPage(adventure, boss); else adventure.remember(OWES, [...owed(adventure), boss]); }
-const owed = (adventure: Adventure): BossKind[] => { const note = adventure.recall(OWES); return Array.isArray(note) ? (note as BossKind[]) : []; };
 const KEPT = 'cooking:kept-pages', keptPages = (adventure: Adventure) => { const kept = adventure.recall(KEPT); return Array.isArray(kept) ? kept as PageFrom[] : []; };
 /** Those that bosses had before anyone could cook. */
 export function findKeptPages(adventure: Adventure) {
@@ -88,6 +84,10 @@ export function findKeptPages(adventure: Adventure) {
   adventure.remember(KEPT, null);
   for (const from of kept) findPage(adventure, from);
 }
+const OWES = 'cooking:owes';
+/** The page of a boss. Whoever has no station yet couldn't do anything with it, so then it comes with the first one. Where there is a cook, `findPage` keeps it for the riddle instead. */
+export function bossPage(adventure: Adventure, boss: BossKind) { if (hasCook(adventure.land.map) || adventure.thingsOf('cooking_fire').length) findPage(adventure, boss); else adventure.remember(OWES, [...owed(adventure), boss]); }
+const owed = (adventure: Adventure): BossKind[] => { const note = adventure.recall(OWES); return Array.isArray(note) ? (note as BossKind[]) : []; };
 const unknown = (adventure: Adventure) => { const book = bookOf(adventure); return DISH_IDS.filter(id => !book.made.includes(id) && !book.pages.includes(id)); };
 /** A page that somebody gives away: first of a mix that no page in the world tells of, and then of one that people find while they explore. What bosses have stays theirs. */
 export function anyPage(adventure: Adventure, by?: Player): DishId | null {

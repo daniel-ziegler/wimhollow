@@ -10,6 +10,7 @@ import { AFTER, COMES_WITH, FIRST, FROM_PARTS, FROM_TRADER, INTRO_KEEPS, INTRO_T
 import { PATCH_PARTS, PATCH_STEPS, type PatchStep } from '../patch-order';
 import type { Player } from '../world';
 import { hasPut } from './bag';
+import { knowsCooking } from './cook-stage';
 import { skillOf } from './cooking';
 import { isPathOpen } from './ending';
 import { hasHarvested } from './farming';
@@ -213,9 +214,11 @@ export function teach(adventure: Adventure, puzzle: string, by?: Player) {
   for (const player of adventure.players.values()) handOut(adventure, player);
 }
 
+/** The garden beds also wait for the cook in the Mushroom Hollow, where there is one. */
+const growsFood = (adventure: Adventure, player: Player) => knowsCooking(adventure, player) && hasHarvested(adventure, player);
 /** Whether someone has done what teaches these, see `MOMENTS`. */
 const HAS_DONE: Readonly<Record<keyof typeof MOMENTS, (adventure: Adventure, player: Player) => boolean>> = {
-  garden_plot: (a, p) => hasHarvested(a, p), planter_row: (a, p) => hasHarvested(a, p), long_planter: (a, p) => hasHarvested(a, p),
+  garden_plot: growsFood, planter_row: growsFood, long_planter: growsFood,
   pail: (a, p) => skillOf(a, p).made.length > 0,
   pick_amber: (a, p) => hasMinedAmber(a, p),
   rain_chain: (a, p) => hasPut(a, p, 'garden_plot'),
