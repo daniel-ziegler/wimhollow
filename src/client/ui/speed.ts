@@ -1,6 +1,7 @@
 // The frame rate panel. F2 shows and hides it, and so does ?stats in the address, for phones. Its button copies a report for someone who isn't there.
 import { phaseAt } from '../../rules/daytime';
 import { lastDrops } from '../drops';
+import { lastDark } from '../view/dark';
 import { AS_ALPHA } from '../address';
 import type { Game } from '../game';
 import { CHIP_WARNING, chipKind, chipName, holdsBack, paceOf, type Meter, type Pace, type Picture } from '../speed';
@@ -95,13 +96,13 @@ export class SpeedPanel {
   }
 
   private report(): string {
-    const pace: Pace = paceOf(this.pictures), { render } = this.view.renderer.info, { x, z } = this.game.position, long = this.pictures.reduce((sum, p) => sum + p.gap, 0) / 1000;
+    const pace: Pace = paceOf(this.pictures), { render } = this.view.renderer.info, { x, z } = this.game.position, long = this.pictures.reduce((sum, p) => sum + p.gap, 0) / 1000, dark = lastDark();
     const hollow = (this.game.land.map.wild?.hollow?.(x, z) ?? 0) > 0.5;
     return ['Wimhollow frame rate', `${pace.rate.toFixed(1)} frames a second over the last ${long.toFixed(1)} seconds`,
       `Between frames: usually ${ms(pace.usual)}, slow ones ${ms(pace.slow)}, slowest ${ms(pace.worst)}, ${pace.stutters} of ${this.pictures.length} over 50 ms`,
       `Each frame: game code ${ms(pace.code)}, graphics chip ${ms(pace.chip)}`, `Held back by: ${holdsBack(pace)}`,
       `Drawn: ${big(render.calls)} draws, ${big(render.triangles)} triangles`,
       `Place: ${x.toFixed(1)}, ${z.toFixed(1)}${hollow ? ' in the Mushroom Hollow' : ''}, ${phaseAt(moment()).phase}, ${this.game.people.size} here, ${this.game.corrections} corrections`,
-      ...device(this.view), ...lastLoss(), ...lastDrops()].join('\n');
+      ...device(this.view), ...lastLoss(), ...lastDrops(), ...(dark.length ? ['Dark moments, and changes of the picture’s size:', ...dark] : [])].join('\n');
   }
 }

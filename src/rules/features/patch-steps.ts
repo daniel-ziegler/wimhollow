@@ -3,7 +3,7 @@
 import type { Adventure, Note } from '../adventure';
 import type { ItemId } from '../items';
 import { isPatch } from '../patchwork';
-import { PATCH_STEPS, patchesOf, stepOfPatch, type StepId } from '../patch-order';
+import { FROM_LEVEL, PATCH_STEPS, patchesOf, stepOfPatch, type StepId } from '../patch-order';
 import { PENDANTS } from '../teaches';
 import type { Player } from '../world';
 import { levelOf } from './levels';
@@ -11,8 +11,8 @@ import { boardOf } from './patchwork';
 
 /** fights: so many enemies beaten with a patch of the step before. orAny: or so many with any patch at all, so that nobody is stuck behind a step they don't like. shifts: how often they used Shift before chains come. */
 export const STEPPING = { fights: 5, orAny: 40, shifts: 5 };
-/** The levels that give a board enough pockets: 3 for elements, 5 for a price, 7 for neighbours. */
-const LEVEL = { elements: 2, price: 4, neighbours: 6 } as const;
+/** The levels that give a board enough pockets: 3 for elements, 5 for a price, 6 for neighbours, 7 for collections, 8 for the rule benders. Single patches can wait for a later one (FROM_LEVEL in patch-order.ts). */
+const LEVEL = { elements: 2, price: 4, neighbours: 5, collections: 6, benders: 7 } as const;
 
 /** What the client hears: whether Tags are shown yet. */
 export interface StepsNews { tags: boolean }
@@ -37,7 +37,7 @@ export const isStepOpen = (adventure: Adventure, player: Player, id: StepId): bo
 /** Whether this person has ever had a pendant, so that energy means something to them. */
 export const hadPendant = (adventure: Adventure, player: Player): boolean => mineOf(adventure, adventure.key(player)).pendants.length > 0 || PENDANTS.some(id => adventure.bag(player)[id]);
 /** Whether a patch may come yet for this person, from a puzzle, a beaten enemy or as a lucky find. Friends can still give them any. */
-export const isPatchTime = (adventure: Adventure, player: Player, item: ItemId): boolean => { const step = stepOfPatch(item); return step !== undefined && isStepOpen(adventure, player, step); };
+export const isPatchTime = (adventure: Adventure, player: Player, item: ItemId): boolean => { const step = stepOfPatch(item); return step !== undefined && isStepOpen(adventure, player, step) && levelOf(adventure, player) >= (FROM_LEVEL[item] ?? 1); };
 const isUsed = ({ own, any }: Mine, id: StepId) => (own[id] ?? 0) >= STEPPING.fights || (any[id] ?? 0) >= STEPPING.orAny;
 
 /** Which step comes before each, and what else has to have happened. The first one is opened by someone's Needle (teaching.ts). */
@@ -48,8 +48,9 @@ const OPENS: Record<Exclude<StepId, 'first'>, { after: StepId; when?(adventure: 
   energy: { after: 'price', when: (_a, _p, mine) => mine.pendants.length > 0 },
   chains: { after: 'energy', when: (_a, _p, mine) => mine.shifts >= STEPPING.shifts },
   neighbours: { after: 'chains', when: (a, p) => levelOf(a, p) >= LEVEL.neighbours },
-  collections: { after: 'neighbours', when: (_a, _p, mine) => mine.pendants.includes('yellow_pendant') },
-  benders: { after: 'collections' },
+  // The yellow pendant alone would be too late: it comes from the last boss, and then the story is over.
+  collections: { after: 'neighbours', when: (a, p, mine) => levelOf(a, p) >= LEVEL.collections || mine.pendants.includes('yellow_pendant') },
+  benders: { after: 'collections', when: (a, p) => levelOf(a, p) >= LEVEL.benders },
 };
 
 export const showsTags = (adventure: Adventure, player: Player): boolean => mineOf(adventure, adventure.key(player)).older || isStepOpen(adventure, player, 'collections');

@@ -1,4 +1,5 @@
 // The longer first trail with several people: everyone goes along it by themselves up to the Seamantis, and she waits until all of them are there.
+import { MANTIS } from '../src/rules/features/bosses/seamantis';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
@@ -118,7 +119,7 @@ it('lets nobody have what others solved or learned, until they beat the Seamanti
   cat.prepare(); w.wait(6 * 60_000);
   expect([cat.step(), w.adventure.bag(cat.me).golden_thimble]).toEqual(['mantis', 1]);
   cat.goToHer(); w.wait(4000);
-  expect([w.mantis.act !== 'home', w.mantis.full]).toEqual([true, 240]);
+  expect([w.mantis.act !== 'home', w.mantis.full]).toEqual([true, MANTIS.health]);
   w.beat(cat.me);
   expect([cat.step(), cat.sees('even-1'), cat.knows().has('canoe')]).toEqual(['sew', true, true]);
   w.wait(500);

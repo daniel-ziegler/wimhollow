@@ -8,7 +8,7 @@ import { healthOf, isDown } from '../../src/rules/features/combat';
 import { liftPockets, lay } from '../../src/rules/features/patchwork';
 import { rightOf } from '../../src/rules/clicks';
 import { isRaised } from '../../src/rules/features/shield';
-import { FIRST, healthFor } from '../../src/rules/features/bosses/alike';
+import { healthFor } from '../../src/rules/features/bosses/alike';
 import { Bellwether } from '../../src/rules/features/bosses/bellwether';
 import { ahead, inLane, isIn, outOf, type Mark } from '../../src/rules/features/bosses/marks';
 import { Seamantis } from '../../src/rules/features/bosses/seamantis';
@@ -26,8 +26,8 @@ useRemade(process.env.NEW !== 'off');
 const CLEVER = process.env.DODGE !== 'old';
 // "MORE=0.8,1.1,1.2" gives the Seamantis, the Wartlock and the Tollstorm so much more health for each further person.
 export const MORE = (process.env.MORE ?? '').split(',').filter(Boolean).map(Number);
-// "FIRST=on" gives the Wartlock and the Bellwether the health of a gentle first meeting.
-FIRST.on = process.env.FIRST === 'on';
+// "FIRST=on" gives the Seamantis the weaker blows of a first meeting.
+const FIRST = process.env.FIRST === 'on';
 
 const HOLDS = new Set<string>(['storm_staff', 'silver_shield']);
 
@@ -81,6 +81,7 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
   const builds = bots.map(b => buildOf(adventure, b.p));
   for (const b of bots) b.health = healthOf(adventure, b.p).health;
   const other = which === 'wartlock' ? null : new (which === 'seamantis' ? Seamantis : Bellwether)(adventure, { x: spawn.x, z: spawn.z });
+  if (other && which === 'seamantis' && FIRST) Object.defineProperty(other, 'gentle', { get: () => true, set: () => {} });
   if (health) { if (other) Object.defineProperty(other, 'alone', { value: health }); else Object.assign(TOAD.gear, { health }); }
   if (other) { for (const { p } of bots) adventure.give(p, { golden_thimble: 1, sky_bell: 1 }); other.arrive(); } else wakeToad(adventure, spawn, true);
   let act = '', attack = 0;
