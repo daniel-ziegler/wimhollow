@@ -118,6 +118,8 @@ function cards() {
 export class FlyingSlashes {
   readonly group = new THREE.Group();
   leaves: Leaves | null = null;
+  /** Lets these elements go through the plants around a place, once there is land. */
+  kindles: ((es: readonly Element[], x: number, z: number, reach: number) => void) | null = null;
   private rings: Ring[] = []; private readonly keys = new WeakMap<Ring, object[]>();
   private readonly all = new Map<object, Slash>(); private readonly wakes = new Map<object, Wake>(); private readonly drops: Drop[] = []; private left = 0; private readonly rains: readonly (readonly [Element, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>])[];
   private readonly bound = (box: FlameBox) => {
@@ -176,6 +178,7 @@ export class FlyingSlashes {
     place.needsUpdate = to.needsUpdate = true; mesh.geometry.setDrawRange(0, (n - 1) * (ACROSS - 1) * 6); mesh.visible = s.shown = true;
     this.tune(mesh.material, e, now, 1 - over); u.uFrom!.value = rows[0]!.gone; u.uTo!.value = rows.at(-1)!.gone;
     if (burns) { u.uCame!.value = came; u.uSolid!.value = 1; u.uAcross!.value = FLOWN.across; u.uInner!.value = FLOWN.inner; this.passes(key, rows, came, now); } else { u.uCame!.value = came; u.uWide!.value = broadest; u.uSolid!.value = Math.min(1, u.uSolid!.value * FLOWN.others * Math.min(1, 2 * (1 - over))); }
+    if (this.kindles && over < 0.8) for (let i = 0; i < n; i += 3) { const { edge } = rows[Math.round(i * (rows.length - 1) / (n - 1))]!; this.kindles([e, ...also], edge.x, edge.z, 0.75); }
     // What it loses comes from anywhere along it but its very ends.
     const each = EACH[e] / Math.max(0.01, dir === null ? RINGS.loses : FLOWN.drips);
     for (; s.came + each < came; s.came += each) {
