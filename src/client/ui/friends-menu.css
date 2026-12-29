@@ -2,7 +2,7 @@
 #menu .friends { display: none; font: 600 1rem/1.3 Fredoka, sans-serif; }
 #menu .with-friends .friends { display: block; }
 #menu .with-friends :is(.row, .leave, .goes-on) { display: none; }
-#menu .with-friends .back { display: block; margin: .8rem auto 0; }
+#menu .with-friends .back.home { display: block; margin: .8rem auto 0; }
 #menu .friends > b { display: block; margin-bottom: .5rem; text-align: center; font-size: 1.15rem; overflow-wrap: anywhere; }
 #menu .friends small { font: 700 .85rem/1.3 Nunito, sans-serif; color: #6b5138; }
 #menu .friends .code { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 .6rem; padding: .5rem .8rem; border: 2.5px solid #1d1830; border-radius: .9rem; background: #fffaf0; }

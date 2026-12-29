@@ -130,7 +130,7 @@ export class Menu {
   private goesOn() { return Object.assign(document.createElement('p'), { className: 'goes-on', textContent: 'You share this world, so it goes on meanwhile.' }); }
   /** This turned out to be a world for friends, so nothing stands still behind the menu. */
   shares(page: FriendsMenu) {
-    const { card } = this, title = card.querySelector('h2')!, back = Object.assign(document.createElement('button'), { type: 'button', className: 'back', textContent: 'Back' });
+    const { card } = this, title = card.querySelector('h2')!, back = Object.assign(document.createElement('button'), { type: 'button', className: 'back home', textContent: 'Back' });
     if (this.ways.pauses) { this.ways.pauses = false; title.textContent = 'Menu'; (card.querySelector('.leave') ?? back).before(this.goesOn()); }
     back.addEventListener('click', () => card.classList.remove('with-friends'));
     const row = this.row(card, 'Friends', [['Show', () => { card.classList.add('with-friends'); card.scrollTop = 0; page.open(); }, null, 'Show who plays here']]).parentElement!;
