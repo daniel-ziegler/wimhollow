@@ -1,9 +1,10 @@
-// A small sign at the left end of an enemy's health bar for each step above a Grunt: a seed, a ring of thorns, a horned mask, a golden one with four horns, and a dark one with a crown. Each goes with what has grown on the body (`LOOKS` in rank-looks.ts).
+// A small sign at the left end of an enemy's health bar for each step above a Grunt: a seed, a ring of thorns, a silver mask with horns, a golden one with four horns, and a dark one with a crown. Each goes with what has grown on the body (`LOOKS` in rank-looks.ts).
 // Every sign has an outline and a color of its own, so that it can be told apart in a crowd, where nobody counts. The level of a Champion is only on the card for pointing at one.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tierOf, type TierId } from '../../../rules/features/kinds/ranks';
 import { COLORS, INK } from '../palette';
+import { BURNT, SILVER } from './health-bar';
 
 /** In tiles: the dark line around a sign, and how far its middle is from the marks of the bar. */
 const LINE = 0.03, BESIDE: Readonly<Record<TierId, number>> = { grunt: 0, scrapper: 0.11, veteran: 0.15, elite: 0.2, master: 0.27, champion: 0.34 };
@@ -30,22 +31,22 @@ const face = (wide: number, y: number, shade: number, light: number, eyes: numbe
   ...both(([[0.14, -0.12], [0.76, 0.32], [0.62, -0.14], [0.3, -0.3]] as const).map(([x, up]): Dot => [x * wide, y + up * wide]), eyes, true),
 ];
 
-const { golds, teals, violets, corals, woods } = COLORS, IVORY = 0xfff3dc, BONE = 0xd9c3a0;
+const { golds, teals, corals, woods } = COLORS;
 const SIGNS: Readonly<Record<Exclude<TierId, 'grunt'>, readonly Piece[]>> = {
   scrapper: [{ points: [[0, 0.105], [0.085, 0], [0, -0.105], [-0.085, 0]], color: woods[2] }, { points: [[0, 0.105], [0, -0.105], [-0.085, 0]], color: woods[3], bare: true }],
   veteran: [{ points: around(16, i => (i % 2 ? 0.088 : 0.165)), color: teals[2] }, { points: around(8, i => (i % 2 ? 0.05 : 0.075)), color: teals[0], bare: true }, { points: around(12, () => 0.038), color: teals[3], bare: true }],
-  elite: [...horns([0.06, 0.06], [0.24, 0.04], [0.2, 0.27], 0.05, BONE, IVORY), ...face(0.13, -0.035, violets[1], 0xa594f0, IVORY)],
+  elite: [...horns([0.06, 0.06], [0.24, 0.04], [0.2, 0.27], 0.05, corals[0], corals[1]), ...face(0.13, -0.035, SILVER.shade, SILVER.light, corals[0])],
   master: [
     ...horns([0.08, -0.02], [0.24, -0.08], [0.27, 0.06], 0.036, golds[0], golds[1]), ...horns([0.06, 0.07], [0.28, 0.08], [0.2, 0.34], 0.056, golds[1], golds[2]),
     ...face(0.14, -0.035, golds[1], golds[2], corals[0]),
   ],
   champion: [
-    ...horns([0.1, -0.05], [0.29, -0.12], [0.33, 0.06], 0.04, golds[0], golds[1]), ...horns([0.1, 0.06], [0.33, 0.07], [0.31, 0.33], 0.056, golds[1], golds[2]),
-    ...face(0.155, -0.065, 0x43254f, 0x65386c, 0xffb347),
+    ...horns([0.1, -0.05], [0.29, -0.12], [0.33, 0.06], 0.04, BURNT.black, BURNT.red), ...horns([0.1, 0.06], [0.33, 0.07], [0.31, 0.33], 0.056, BURNT.red, BURNT.gold),
+    ...face(0.155, -0.065, 0x2c1724, 0x4a2433, 0xff7a3c),
     // Its crown, with a gem in the middle.
-    { points: [[-0.13, 0.05], [-0.175, 0.23], [-0.075, 0.15], [0, 0.32], [0.075, 0.15], [0.175, 0.23], [0.13, 0.05], [0, 0.02]], color: golds[1] },
-    { points: [[-0.13, 0.05], [-0.175, 0.23], [-0.075, 0.15], [0, 0.32], [0, 0.02]], color: golds[2], bare: true },
-    { points: [[0, 0.17], [0.045, 0.11], [0, 0.05], [-0.045, 0.11]], color: corals[2], bare: true },
+    { points: [[-0.13, 0.05], [-0.175, 0.23], [-0.075, 0.15], [0, 0.32], [0.075, 0.15], [0.175, 0.23], [0.13, 0.05], [0, 0.02]], color: BURNT.red },
+    { points: [[-0.13, 0.05], [-0.175, 0.23], [-0.075, 0.15], [0, 0.32], [0, 0.02]], color: BURNT.gold, bare: true },
+    { points: [[0, 0.17], [0.045, 0.11], [0, 0.05], [-0.045, 0.11]], color: 0xffe0a0, bare: true },
   ],
 };
 
