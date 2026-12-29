@@ -1,9 +1,10 @@
-// The one place for whatever pops up by itself: recipes from a friend's puzzle, things you were given, a new level, a page of the recipe book.
+// The one place for whatever pops up small by itself: recipes from a friend's puzzle, things you were given, a new level.
 // It is small, at the lower left above what just came into the bag, takes no click or key, and goes by itself.
-// Only what your own puzzle gave comes up big (gift.ts, recipe-card.ts), because Tobias asked to keep that for whoever solved it.
+// Whatever you unlock for the first time comes up big instead (gift.ts, recipe-card.ts), wherever it came from, because Becca asked for that. Only what a friend unlocked for you is small, because Tobias asked for that.
 // In a fight nothing comes up, and what shows then goes away. All of it waits until the fight has been over for a while.
 import { PLANTER_SEEDS } from '../../rules/crops';
 import { FITS, isTrinket } from '../../rules/planters';
+import type { DishId } from '../../rules/dishes';
 import type { ItemId } from '../../rules/items';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
@@ -59,6 +60,8 @@ export const moments = {
   tell(moment: Moment) { waiting.push(moment); },
   /** Someone was given this to wear, and what it is good for. ui/features/bag.ts says it together with whatever came with it. */
   got: (_item: ItemId, _now: string): void => {},
+  /** A page of the recipe book was found, by whom if it was one person. ui/features/bag.ts shows it like a new recipe. */
+  page: (_dish: DishId, _by?: number): void => {},
   /** Whether one of your own still has to come or shows, so that Wim waits with talking. */
   get own() { return waiting.some(m => !m.quiet) || (now_ !== null && !now_.moment.quiet); },
   get empty() { return !waiting.length && !now_; },
