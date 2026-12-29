@@ -1,7 +1,7 @@
 // Where something may go on the patchwork while it is in hand, and the help with the very first patch.
 // Squares with room get a quiet warm tint, and all else stays as it is. Only what is right under the hand gets a clear outline, and a cross with a word why where it can't go, so that nothing depends on color alone.
 import type { ItemId } from '../../../rules/items';
-import { cellsOf, FIELD, fits, inField, keyOf, pieceOf, pocketsFit, pocketsIn, type Board, type Cell } from '../../../rules/patchwork';
+import { cellsOf, FIELD, fits, inField, keyOf, pieceOf, pocketsFit, pocketsIn, type Board, type Cell, type Placed } from '../../../rules/patchwork';
 import { tuned } from '../../tune';
 import { around } from '../kinds';
 import { BAD, THREAD } from '../swap-motion';
@@ -15,13 +15,23 @@ export function roomForPiece(board: Board, item: ItemId, turns: readonly number[
 }
 /** The same for a pocket. others: the pockets that stay where they are. */
 export const roomForPocket = (board: Board, others: ReadonlySet<number>): Set<number> => new Set(SQUARES.filter(c => pocketsFit(board, [c], others)).map(c => keyOf(...c)));
-/** Why it doesn't fit there, in a few words. board: without the piece itself. item: null for a pocket. */
-export function whyNoRoom(board: Board, item: ItemId | null, cells: readonly Cell[]): string {
+/** Why it doesn't fit there, in a few words. board: without the piece itself. item: null for a pocket. brings: it has pockets of its own. */
+export function whyNoRoom(board: Board, item: ItemId | null, cells: readonly Cell[], brings = false): string {
   if (!cells.every(inField)) return 'Over the edge';
   if (!item) return 'A pocket needs a free square';
   const pockets = pocketsIn(board), on = cells.filter(c => pockets.has(keyOf(...c))).length;
-  if (pieceOf(item)!.free) return on ? 'Gear goes beside the white pockets' : 'Something is in the way';
-  return on === cells.length ? 'Something is in the way' : on ? 'All of it needs white pockets' : 'Only in the white pockets';
+  if (pieceOf(item)!.free) return on ? pieceOf(item)!.conducts ? 'Only on the purple field' : 'Gear goes beside the white pockets' : 'Something is in the way';
+  return brings || on === cells.length ? 'Something is in the way' : on ? 'All of it needs white pockets' : 'Only in the white pockets';
+}
+
+/** A patch that goes where a pocket is missing takes its own along: only as many as it needs, so whatever lies there already is used first. board: without the patch itself. was: where it lay. Null where something is in the way, or where it needs none. */
+export function withPockets(board: Board, was: Placed, placed: Placed): Cell[] | null {
+  const from = cellsOf(was), to = cellsOf(placed), has = pocketsIn(board), taken = new Set(board.pieces.flatMap(cellsOf).map(c => keyOf(...c))), covers = new Set(to.map(c => keyOf(...c)));
+  if (!to.every(c => inField(c) && !taken.has(keyOf(...c)))) return null;
+  const needs = to.filter(c => !has.has(keyOf(...c))), leaves = from.filter(c => has.has(keyOf(...c)) && !covers.has(keyOf(...c)));
+  if (!needs.length || leaves.length < needs.length) return null;
+  const goes = new Map(needs.map((c, i) => [keyOf(...leaves[i]!), c]));
+  return board.spaces.map(c => goes.get(keyOf(...c)) ?? c);
 }
 
 /** How a square with room looks. It is quiet on purpose: a player found crosses and strong colors all over the page ugly and in their face. */
