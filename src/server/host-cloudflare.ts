@@ -20,6 +20,9 @@ import { Save, type Database, type Row } from './save';
 import { bringBack, startOver } from './start-over';
 import { WildSave } from './wild-save';
 
+/** Cloudflare's clock stands still while code runs and only goes on when something was waited for. */
+const clockGoesOn = () => scheduler.wait(0);
+
 export class WorldHost extends DurableObject<Env> {
   /** Undefined until someone comes, so that a start that takes long counts as part of a visit. Cloudflare gives a world only 30 seconds before that. */
   private opened: Room | undefined;
@@ -62,12 +65,18 @@ export class WorldHost extends DurableObject<Env> {
   }
   /** The land that the build made ahead (land-file.ts). Without it the world makes its land by itself, which takes several seconds. */
   private async fetchLand(name: LandName) {
+    const from = Date.now();
     try {
       const file = await this.env.ASSETS.fetch(`https://assets${landFile(name)}`, { signal: AbortSignal.timeout(5000) });
       if (file.status === 404) { await file.body?.cancel(); return; }
       if (!file.ok || !file.body) throw new Error(`Status ${file.status}`);
+      this.health.took('landAnswered', Date.now() - from);
       const bytes = await new Response(file.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      const unpacked = Date.now();
+      this.health.took('landUnpacked', unpacked - from);
       this.lands.set(name, readLand(name, new Uint8Array(bytes)));
+      await clockGoesOn();
+      this.health.took('landRead', Date.now() - unpacked);
     } catch (error) { this.health.failed('The land made ahead was no use, so the world makes it again', error); }
   }
   private landOf(name: LandName): WorldMap {
@@ -115,6 +124,7 @@ export class WorldHost extends DurableObject<Env> {
   /** index.ts has already checked the pass. Nothing else can reach this. */
   override async fetch(request: Request): Promise<Response> {
     if (new URL(request.url).pathname === ATTEMPTS_PATH) return Response.json(this.room.attempts(this.world), { headers: { 'Cache-Control': 'no-store' } });
+    if (new URL(request.url).pathname === HEALTH_PATH && !this.opened) { const from = Date.now(); void this.room; await clockGoesOn(); this.health.took('worldOpened', Date.now() - from); }
     if (new URL(request.url).pathname === HEALTH_PATH) return Response.json({ world: this.world, resting: this.room.empty, ...this.health.report() });
     const { 0: browser, 1: server } = new WebSocketPair();
     // Plain accept(), not Cloudflare's hibernating sockets: the timer keeps this object awake while anyone plays,
