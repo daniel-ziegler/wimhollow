@@ -95,6 +95,9 @@ const landAhead: Plugin = {
     const { module: { landFile, writeLand } } = await runnerImport<typeof import('./src/server/land-file')>('./src/server/land-file.ts'), { module: { HOME, MOVING_FROM, WORLDS } } = await runnerImport<typeof import('./src/rules/lands')>('./src/rules/lands.ts');
     // The worlds with the longer first trail and with the divided land too, because people try things there.
     for (const land of new Set([WORLDS[HOME], WORLDS.intro, WORLDS.divided, ...MOVING_FROM])) this.emitFile({ type: 'asset', fileName: landFile(land).slice(1), source: gzipSync(writeLand(land)) });
+    // And what a new one of the world everyone plays in begins with, for whoever starts one for friends.
+    const { module: { makeNewWorld, newWorldFile } } = await runnerImport<typeof import('./src/server/new-world')>('./src/server/new-world.ts', { define: { __ALPHA__: String(alpha) } });
+    this.emitFile({ type: 'asset', fileName: newWorldFile(HOME).slice(1), source: gzipSync(JSON.stringify(makeNewWorld(HOME))) });
   },
 };
 
