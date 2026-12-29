@@ -37,12 +37,15 @@ export const CLUES: { readonly [garden: string]: { readonly answer: readonly num
   glen: { answer: [11, 4, 3, 2, 9, 17, 5, 1, 0, 6], order: [8, 16, 18, 10, 24, 1, 4, 7, 11, 12, 14, 20, 22, 28, 6, 0, 5, 23, 13, 2, 3, 15] },
   ...clues,
 };
+/** The furrows of each garden's answer. The crow is drawn in every picture and asks for them. */
+const fences = new WeakMap<Garden['board'], ReadonlySet<number>>();
 export interface Clue { line: number; /** Whether the fence goes there. */ fence: boolean }
 /** The marks in a garden, in the order they came. */
 export function cluesIn({ id, board }: Garden, count: unknown): Clue[] {
   const known = CLUES[id];
   if (!known) return [];
-  const fence = new Set(known.answer.slice(1).map((c, i) => lineBetween(board, known.answer[i]!, c)));
+  let fence = fences.get(board);
+  if (!fence) fences.set(board, fence = new Set(known.answer.slice(1).map((c, i) => lineBetween(board, known.answer[i]!, c))));
   return known.order.slice(0, Math.max(0, Number(count) || 0)).map(line => ({ line, fence: fence.has(line) }));
 }
 /** Whether the crow waits at a garden: any that can be solved now, if it has hints. `intro`: on the longer first trail no garden waits for another. */
