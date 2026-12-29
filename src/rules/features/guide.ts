@@ -64,6 +64,7 @@ export function hasBuilt(adventure: Adventure, player: Player) {
 const minedNote = (adventure: Adventure, player: Player) => `guide:mined:${adventure.key(player)}`;
 /** Someone helped to break a rock. */
 export function hasMined(adventure: Adventure, player: Player) { if (isOnOwn(adventure, player) && !adventure.recall(minedNote(adventure, player))) adventure.remember(minedNote(adventure, player), true); }
+/** Name no function of another file here by itself, only call it: these files import each other in a circle, so in the built game it can still be missing when this list is made. Then nobody ever gets past that step. */
 /** Whether this person has done this themselves, on the longer trail. What others put down, plant or solve doesn't count, but things can be handed over. */
 const HAS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure, player: Player) => unknown } = {
   puzzle: (a, p) => hasOpened(a, p, LESSON) || !a.thingsOf('garden').some(t => t.state.board === LESSON),
@@ -71,7 +72,7 @@ const HAS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure, player: Pla
   bench: (a, p) => hasPut(a, p, 'workbench') || bestAxe(a.bag(p)),
   axe: (a, p) => bestAxe(a.bag(p)),
   wood: (a, p) => a.bag(p).birch_wood,
-  tablet: hasGoals,
+  tablet: (a, p) => hasGoals(a, p),
   pick: (a, p) => bestPick(a.bag(p)),
   rock: (a, p) => a.recall(minedNote(a, p)),
   garden2: (a, p) => hasOpened(a, p, 'pen'),
@@ -87,7 +88,7 @@ const HAS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure, player: Pla
   imps: (a, p) => ((a.bag(p).thistle_tuft ?? 0) >= TUFTS && hasWeapon(a, p)) || a.bag(p).leather_boots,
   boots: (a, p) => a.bag(p).leather_boots,
   mantis: (a, p) => a.bag(p).needle,
-  sew: hasSewn,
+  sew: (a, p) => hasSewn(a, p),
 };
 
 /** On the longer trail: whoever has done the first of these goes on from the second, whatever they left out on the way. The furthest one counts. */
