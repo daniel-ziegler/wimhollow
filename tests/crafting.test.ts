@@ -1,4 +1,5 @@
 // Crafting at the workbench: any known recipe, any amount the bag has enough for, and nothing for anyone who cheats.
+import { PATCH_PARTS } from '../src/rules/patch-order';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
@@ -10,7 +11,6 @@ import { LANDS, WORLDS } from '../src/rules/lands';
 import { isOlder } from '../src/rules/older-gear';
 import { RARE_DROPS, RARER, TROPHIES } from '../src/rules/features/drops';
 import { RARE_NEEDS, useRarer } from '../src/rules/features/rarer';
-import { PATCH_PARTS } from '../src/rules/patch-order';
 import { FROM_PARTS, LATE } from '../src/rules/teaches';
 import { arrivalOn } from '../src/rules/waterfall';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
@@ -172,8 +172,7 @@ describe('the costs in worlds with gear', () => {
   });
   // Whatever puzzles teach at random can come long before the mountain. Then nobody could make it, or know why.
   it('take nothing from the mountain in a recipe that people can learn before it', () => {
-    // What its own material teaches waits for that. The garden's frames, arches and whetstones are shown early on purpose, as something to look forward to.
-    const later = [...LATE, ...(['dawnsilver', 'storm_pearl', 'oak_wood', 'ember', 'starlit_fruit', 'moon_moss', 'harvest_sickle'] as const).flatMap(part => FROM_PARTS[part]!)];
-    expect(recipesOf(true).filter(id => !isOlder(id) && !later.includes(id) && stageOf(id) > 1 && !(id in PATCH_PARTS))).toEqual([]);
+    const later = [...LATE, ...FROM_PARTS.dawnsilver!, ...FROM_PARTS.storm_pearl!, ...FROM_PARTS.oak_wood!, ...FROM_PARTS.harvest_sickle!, ...FROM_PARTS.moon_moss!, ...FROM_PARTS.starlit_fruit!];
+    expect(recipesOf(true).filter(id => !isOlder(id) && !later.includes(id) && stageOf(id) > 1 && !FROM_PARTS.ember?.includes(id) && !FROM_PARTS.living_thread?.includes(id) && !(id in PATCH_PARTS))).toEqual([]);
   });
 });

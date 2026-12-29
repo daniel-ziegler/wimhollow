@@ -42,7 +42,11 @@ export function dropsFor(adventure: Adventure, player: Player, kind: ImpKind, ra
   }
   if (tasty && (isFirst(tasty) || tier === 'elite' || tier === 'champion' || adventure.random() < TASTY)) found.push(tasty);
   const chance = !RARER.on ? 0 : { champion: RARER.champion, elite: RARER.elite, veteran: 0, grunt: 0 }[tier];
-  if (chance && (isFirst(RARE_DROPS[kind]) || adventure.random() < chance)) found.push(RARE_DROPS[kind]);
+  if (chance) {
+    const rare = RARE_DROPS[kind], had = `drops:${rare}:${adventure.key(player)}`, first = adventure.recall(had) !== true;
+    if (first || adventure.random() < chance) found.push(rare);
+    if (first) adventure.remember(had, true);
+  }
   const lucky = adventure.random() < LUCKY.chance + better ? luckyFind(adventure, player) : null;
   return lucky ? [...found, lucky] : found;
 }
