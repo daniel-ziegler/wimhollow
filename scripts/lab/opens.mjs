@@ -24,11 +24,12 @@ async function open(link, before = null) {
   const has = async id => {
     let wrong = [];
     for (let gone = 0; gone <= COMES_MS; gone += STEP_MS) { await it.tick(STEP_MS); wrong = await it.page.evaluate(i => window.feelWatch.missing(i), id); if (!wrong.length) break; }
-    const bar = await it.page.evaluate(() => ({ title: document.querySelector('#newer .bar .title')?.textContent ?? '', trying: [...document.querySelectorAll('#newer .bar button')].some(b => b.textContent === 'Not yet'), bag: !!document.querySelector('#bag:not([hidden])') }));
+    const bar = await it.page.evaluate(() => ({ title: document.querySelector('#newer .bar .title')?.textContent ?? '', trying: [...document.querySelectorAll('#newer .bar button')].some(b => b.textContent === 'Not yet'), bag: !!document.querySelector('#bag:not([hidden])'), menu: !!document.querySelector('#menu:not([hidden])') }));
     const name = FRESH.find(f => f.id === id)?.name;
     if (bar.title !== name) wrong.push(`the bar says “${bar.title}”, not “${name}”`);
     if (!bar.trying) wrong.push('the bar only offers it, and nothing is set up');
     if (bar.bag && !FRESH.find(f => f.id === id)?.sews) wrong.push('the bag lies over the fight');
+    if (bar.menu) wrong.push('the menu is open, so the world stands still');
     return [...wrong, ...errors.splice(0)];
   };
   const press = text => it.page.evaluate(t => { const b = [...document.querySelectorAll('#newer .bar button, .feel-side button')].find(b => b.textContent.trim() === t); if (!b || b.disabled) return false; b.click(); return true; }, text);
@@ -45,7 +46,11 @@ if (parts.includes('next')) jobs.push(() => run('“Next”', async () => {
     if (n) says(`“Next” to ${id}`, await it.has(id));
     seen.add(id);
     // What people do meanwhile must not carry over.
-    if (n % 3 === 0) await it.press('Clear all'); else if (n % 3 === 1) { await it.press('Old versions'); await it.page.keyboard.press('p'); } else { await it.press('None'); await it.page.keyboard.press('Escape'); await it.tick(200); await it.page.keyboard.press('Escape'); }
+    const key = k => it.page.keyboard.press(k);
+    if (n % 4 === 0) await it.press('Clear all');
+    else if (n % 4 === 1) { await it.press('Old versions'); await key('p'); }
+    else if (n % 4 === 2) { await it.press('None'); await it.page.evaluate(() => document.getElementById('menu-way').click()); if (!await it.page.evaluate(() => !!document.querySelector('#menu:not([hidden])'))) says(`the menu after ${id}`, ['it did not open']); }
+    else await key('y');
     await it.tick(700);
     if (!await it.press('Next')) break;
     await it.tick(100);

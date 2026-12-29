@@ -29,6 +29,10 @@ export const slow = {
   get speed() { return speed; }, get paused() { return paused; },
   set(next: number) { now(); speed = next; paused = false; },
   pause(on: boolean) { now(); paused = on; },
+  /** Ends a pause, if there is one. The speed stays. */
+  goOn() { if (paused) { this.pause(false); this.changed?.(); } },
+  /** The buttons draw themselves again. */
+  changed: null as (() => void) | null,
   /** One picture further, and then it stands still. */
   one() { now(); paused = true; shown += PICTURE_MS; },
 };
