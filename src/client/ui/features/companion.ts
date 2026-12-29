@@ -4,7 +4,6 @@ import { nearEnough } from '../../../rules/features/puzzle-board';
 import { USE_REACH } from '../../../rules/config';
 import { cropOf, isRipe } from '../../../rules/crops';
 import { FENCINGS } from '../../fencing';
-import { LOOPS } from '../../address';
 import { companionOf } from '../../companion';
 import { waitsToRemember } from '../../memory';
 import { keepClear } from '../../keep-clear';
@@ -48,8 +47,6 @@ export const wim: StartScreen = (app: App) => {
     const { x, z } = game.position, board = document.body.classList.contains('at-garden') ? FENCINGS.find(f => f.open && !f.solved && Math.hypot(x - f.garden.x, z - f.garden.z) < nearEnough(f.garden, true))?.garden.board : undefined;
     return ([['new.mole', board?.tunnel], ['new.hogs', board?.hogs]] as const).find(([id, is]) => is && !animals?.includes(id))?.[0];
   };
-  /** Where its movement is tried, it shows it once by itself, so long after it can be seen, in milliseconds. */
-  let first = LOOPS ? 2500 : 0;
   let heard: Call | null = null, shown: string | null = null, had = '', asked = false, again = false, still = 0, was = { x: 0, z: 0 };
   bubble.id = 'companion-says'; bubble.className = 'wim-says'; bubble.hidden = true;
   bubble.setAttribute('role', 'status');
@@ -59,8 +56,7 @@ export const wim: StartScreen = (app: App) => {
   const having = () => JSON.stringify([game.bag, [...game.recipes]]);
   const ask = () => { again = asked && mine.isAnswer; had = having(); asked = true; app.ask('wim', { talk: true }); };
   const talk = () => {
-    if (mine.isNew || (LOOPS && mine.isLooping)) return;
-    if (LOOPS) mine.hush(); // every press shows the movement again
+    if (mine.isNew) return;
     mine.hello();
     if (mine.words) { mine.skip(); return; }
     asked = again = false;
@@ -94,7 +90,6 @@ export const wim: StartScreen = (app: App) => {
       mine.frame(now, elapsedMs, CALLING.at !== null || document.body.classList.contains('picking') || document.querySelector('#waking:not(.called)') !== null, quiet);
       if (mine.here || document.getElementById('waking')) void readyVoice();
       if (mine.call && mine.call !== heard) speak(heard = mine.call);
-      if (first > 0 && !quiet && mine.here && mine.leading && !document.getElementById('loading') && (first -= Math.min(elapsedMs, 100)) <= 0) { talk(); if (!mine.words) first = 500; }
       // While it tells you something by itself, all of this waits.
       const waits = quiet || mine.telling;
       if (parted === false && mine.parts(elapsedMs, waits)) { parted = true; app.ask('wim', { parted: true }); }

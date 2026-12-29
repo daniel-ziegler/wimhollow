@@ -21,6 +21,8 @@ Read this before you change `src/client/solo/`, or what a world saves. `/?solo` 
 - Before an update changes a world, a copy of it is kept, one for each world. `bringBackCopy` swaps them. If anything goes wrong while it opens, nothing was written yet.
 - A page that is older than the save refuses to open it, and says so.
 
+**Out to the main menu:** `leave` in `solo.ts`, behind the button in the menu. It saves, and only then the page goes. If that fails the world goes on, and the menu says why. Whoever goes while they are down is saved where they would have woken up (`left` in `combat.ts`).
+
 **Two tabs:** the newer one gets the world. The older one saves, stops and says so, and its writes are refused from then on (`holder`). The same happens to one whose world was deleted.
 
 `tests/solo-save.test.ts` has what must not break. The storage itself only runs in a browser. It needs no server, so any that hands out the files of `dist` will do after a build.

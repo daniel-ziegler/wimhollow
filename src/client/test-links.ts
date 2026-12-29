@@ -46,6 +46,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   // The fence puzzle where the two little portals come first, with the sign that wakes it beside you.
   portals: 'world=divided&at=205.9,78.1&quiet&time=day',
   house: 'show=house&quiet',
+  // A small wooden house to furnish, with all five packs and plenty to make them of.
+  furnish: 'show=furnish&quiet&time=day',
   walls: 'world=wide&show=walls&quiet&time=day&at=232,258',
   // Both 70 seconds before dusk, so that Wim's warning comes first: the first dangerous night, and a later one in a yard.
   night: 'world=wide&show=night&quiet&at=291,168&from=530',

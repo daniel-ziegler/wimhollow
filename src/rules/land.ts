@@ -1,5 +1,6 @@
 import { solidsOf } from './big-trunks';
 import type { CaveWalls } from './cave';
+import { standsOf, tilesOf } from './furniture';
 import { along, stepOf } from './station';
 import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
 import { CHUNK, oakFoot } from './forest';
@@ -101,6 +102,8 @@ export class Land {
   /** The tiles that a thing is found by: its own, and for a large curve all four around its spot. */
   private keysOf(thing: Thing) {
     const { kind, x, z, state } = thing;
+    const stands = kind === 'furniture' ? standsOf(thing) : null;
+    if (stands) return tilesOf(stands).map(at => this.key(at.x, at.z));
     if (kind === 'cooking_fire') return [...new Set(along(thing, stepOf(thing)).map(p => this.key(Math.floor(p.x), Math.floor(p.z))))];
     const tx = Math.floor(x), tz = Math.floor(z), key = this.key(tx, tz);
     return thingInfo(kind).grid === 'edge' && formOf(state) === LARGE_CURVE ? [key, this.key(tx - 1, tz), this.key(tx, tz - 1), this.key(tx - 1, tz - 1)] : [key];
@@ -161,6 +164,13 @@ export class Land {
   standing(tx: number, tz: number): Scenery[] {
     if (!this.known(tx, tz)) return [];
     return this.sceneryByTile.get(this.key(tx, tz))?.filter(s => !this.felled.has(s.id)) ?? [];
+  }
+
+  /** Everything round that stops people on a tile and that nobody built: trees, rocks, roots and old decorations. */
+  roundOn(tx: number, tz: number): Circle[] {
+    if (!this.known(tx, tz)) return [];
+    const key = this.key(tx, tz), object = this.byTile.get(key);
+    return [...this.standing(tx, tz), ...(this.solidsByTile.get(key) ?? []).filter(s => s.of === undefined || !this.felled.has(s.of)), ...(object ? [{ x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius }] : [])].filter(s => s.radius > 0);
   }
 
   isCleared(tx: number, tz: number) {

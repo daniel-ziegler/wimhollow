@@ -5,6 +5,7 @@ import { nearestAlong, stepOf } from './station';
 import { HIDEAWAY, type HideawayLook } from './hideaways';
 import { ROCK_WIDE } from './mining';
 import { nearestOnWall } from './wall-forms';
+import { nearestOnPiece, roundness } from './furniture';
 
 /** Small and flat, because all of it is sent and saved each time it changes. */
 export type ThingState = Record<string, string | number | boolean>;
@@ -131,6 +132,8 @@ export const THINGS = {
   camp_chest: { name: 'Camp chest', radius: 0.45, state: { region: '', open: false, until: 0 }, use: s => (s.open ? null : 'Open') },
   /** A huge bud, a hollow log or a toppled cap with something in it. It fills up again: until says when. See features/finds.ts. */
   hideaway: { name: 'Hiding place', radius: s => HIDEAWAY.looks[s.look as HideawayLook] ?? 0.6, state: { look: 'log', open: false, until: 0 }, use: s => (s.open ? null : 'Look inside') },
+  /** Any piece of furniture. piece says which, by its name in furniture.ts, way how it is turned, in eighths, and on is the table that it stands on. See features/furnishing.ts. */
+  furniture: { name: 'Furniture', radius: s => roundness(s), state: { piece: 'stone_seat', way: 0, on: 0 } },
   /** The example. See features/testing.ts. */
   test_lamp: { name: 'Test lamp', radius: 0.25, state: { lit: false, until: 0 }, use: s => (s.lit ? 'Put out' : 'Light') },
 } as const satisfies Record<string, ThingInfo>;
@@ -149,6 +152,7 @@ export function nearestOn(thing: Thing, to: { x: number; z: number }): { x: numb
     return { x: x + dx * on, z: z + dz * on };
   }
   if (kind === 'cooking_fire') return nearestAlong(thing, stepOf(thing), to);
+  if (kind === 'furniture') return nearestOnPiece(thing, to);
   // Its two posts, on the corners of the plot that are left and right on the screen.
   if (kind === 'rain_chain') { const s = to.x - x > to.z - z ? 1 : -1; return { x: x + s * CHAIN_POST, z: z - s * CHAIN_POST }; }
   return thingInfo(kind).grid === 'edge' ? nearestOnWall(thing, to) : { x, z };

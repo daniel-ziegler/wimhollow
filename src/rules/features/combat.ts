@@ -928,6 +928,10 @@ export const enemiesNear = (adventure: Adventure, at: { x: number; z: number }, 
 export const combat: Feature = {
   step(adventure) { fightIn(adventure).step(); },
   joined(adventure, player) { fightIn(adventure).joined(player); },
+  left(adventure, player) {
+    // A world of one's own forgets that they were down, and would stand them up again beside whoever beat them.
+    if (isDown(adventure, player)) { const { x, z } = wakesAt(adventure, player); adventure.moveTo(player, x, z); }
+  },
   ask(adventure, player, { punch, seen, pull, at, first, leaps, answers, on, flows, aim: turned, late }) {
     if (typeof late === 'number' && Number.isFinite(late)) { fightIn(adventure).hero(player).late = Math.max(0, Math.min(MOST_LATE, Math.round(late))); return; }
     if (typeof turned === 'number' && Number.isFinite(turned)) { fightIn(adventure).turnTo(player, wrap(turned)); return; }

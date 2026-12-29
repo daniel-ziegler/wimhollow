@@ -45,6 +45,8 @@ export class Solo {
   private sent: Iterable<string> = [];
   private db: IDBDatabase | null = null;
   private over = false;
+  /** They go although it couldn't be saved, so the browser needn't ask once more. */
+  private givenUp = false;
   /** Since when nothing could be saved, and how often it was tried. */
   private failing: { since: number; tries: number } | null = null;
   private last = performance.now();
@@ -108,7 +110,7 @@ export class Solo {
     window.addEventListener('pagehide', this.closed);
     // A page that a browser put away whole and shows again was already left.
     window.addEventListener('pageshow', event => { if (event.persisted) again(); });
-    window.addEventListener('beforeunload', event => { if (this.failing && !this.over) event.preventDefault(); });
+    window.addEventListener('beforeunload', event => { if (this.failing && !this.over && !this.givenUp) event.preventDefault(); });
   }
 
   private enter() {
@@ -162,6 +164,21 @@ export class Solo {
   };
 
   // ---- the end of it in this page ----
+  /** Saves everything and ends it, for the way to the main menu. If that doesn't work the world goes on, and this says why, in words for the player. */
+  async leave(): Promise<string | null> {
+    if (!this.entry || !this.room) return 'This world isn’t being saved, so it is gone when you leave.';
+    const saved = async () => { await this.keep(); if (this.rows.waiting && !this.over) await this.keep(); return !this.failing && !this.rows.waiting; };
+    const why = 'Your browser couldn’t save the game just now. If you leave, what you did last may be lost.';
+    // Once before they go out of the world, so that nothing has changed for whoever stays.
+    this.room.savePlaces();
+    if (!await saved() || this.over) return why;
+    this.guest?.closed(); this.guest = null;
+    if (!await saved() || this.over) { if (!this.over) this.enter(); return why; }
+    this.stop();
+    return null;
+  }
+  /** They want to go all the same. */
+  giveUp() { this.givenUp = true; }
   private stop() {
     this.over = true;
     clearInterval(this.steps); clearTimeout(this.soon);

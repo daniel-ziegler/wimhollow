@@ -29,6 +29,7 @@ import { isItemId, isRecipeId, isWearSlot, type ItemId } from '../rules/items';
 import { difficultyOf, setDifficulty, type Difficulty } from '../rules/features/difficulty';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
+import { tryFurnish } from '../rules/features/furnish-try';
 import { tryHouse, tryWalls } from '../rules/features/house-try';
 import { HUNT_STAGE, isHuntTry, readyFriend, nightFalls, tellHunt, toStronghold, tryHunt } from '../rules/features/hunt-try';
 import { dressForCamps, enter } from '../rules/features/isles';
@@ -219,6 +220,7 @@ export class Alone {
     if (this.adventure && TRY.includes('show=rising')) tryRising(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=house')) tryHouse(this.adventure, this.you);
+    if (this.adventure && TRY.includes('show=furnish')) tryFurnish(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=walls')) tryWalls(this.adventure, this.you);
     if (this.adventure && NIGHT) tryNight(this.adventure, this.you, TRY.includes('show=night-yard'));
     if (BOSS) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, golden_thimble: 1, sky_bell: 1 });
@@ -352,7 +354,7 @@ export class Alone {
         else if (m.t === 'ask' && m.feature === 'testing' && m.ask.raid === true) { if (this.adventure) tryRaid(this.adventure, you); }
         else this.adventure?.receive(you, m);
         break;
-      case 'hello': case 'here': break;
+      case 'hello': case 'here': case 'leave': break;
     }
     return true;
   }

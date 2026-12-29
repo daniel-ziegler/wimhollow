@@ -34,6 +34,7 @@ import type { Energy } from '../../../rules/spirit';
 import { fightOf } from '../../fight';
 import { goesOver, hasPlaceFor, needsPlanter } from '../../placing';
 import { wand } from '../../building';
+import { furnishing } from '../../furnishing';
 import { canSew } from '../../sewing';
 import { kept, little, onRoom, Pane, room, roomForTwo, windowed } from '../pane';
 import '../small.css';
@@ -596,6 +597,7 @@ export const bag: StartScreen = app => {
     take(slot);
     return true;
   }
+  furnishing.empties = () => take(null);
   wand.stop = () => { if (inSlot(hand) === 'builders_wand') take(null); };
   /** Empties a slot of what you wear. A weapon for both hands goes off from the off-hand's slot too, which it fills. */
   function takeOff(slot: string): boolean {

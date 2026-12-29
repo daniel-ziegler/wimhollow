@@ -42,6 +42,16 @@ describe('a room', () => {
     expect(last(ben, 'left')!.id).toBe(last(ada, 'welcome')!.you);
   });
 
+  it('says that everything is saved only once it is, and lets them out', () => {
+    const ada = join('Ada'), ben = join('Ben'), from = last(ada, 'welcome')!.players[0]!.x, saved = () => new Save(database()).player('ada')!.x;
+    ada.say(walk); steps(4);
+    ada.say({ t: 'leave' });
+    expect(last(ada, 'safe')).toEqual({ t: 'safe' });
+    expect(saved()).toBeGreaterThan(from);
+    expect(last(ben, 'left')!.id).toBe(last(ada, 'welcome')!.you);
+    expect(ben.closed).toBe(0);
+  });
+
   it('keeps things and places after a restart', () => {
     const ada = join('Ada');
     ada.say(walk); steps(6);
