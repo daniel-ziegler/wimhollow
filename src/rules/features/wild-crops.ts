@@ -117,7 +117,7 @@ export function pick(adventure: Adventure, player: Player, plant: Thing, swung =
   adventure.give(player, { ...underMoon(adventure, player, { [fruit]: WILD.fruit + more + Number(givesMore(adventure, player)) }), ...((first || adventure.random() < WILD.seed + extra) && { [seed]: 1 }) });
   justFound(adventure, player, fruit);
   gainXp(adventure, player, XP.gather, 'gather');
-  if (adventure.random() < PAGE && (!HOMES.mountain.loves.includes(crop) || !findPage(adventure, 'mountain'))) findPage(adventure, inHollow(adventure.land, plant) === 1 ? 'hollow' : 'forest');
+  if (adventure.random() < PAGE && (!HOMES.mountain.loves.includes(crop) || !findPage(adventure, 'mountain', player))) findPage(adventure, inHollow(adventure.land, plant) === 1 ? 'hollow' : 'forest', player);
   if (!first) return;
   adventure.remember(note, true);
   adventure.news('bag', { got: seed }, player);

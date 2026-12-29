@@ -45,6 +45,10 @@ export const tower: Feature = {
   },
   ask(adventure, player, { light }) {
     const [lamp] = adventure.thingsOf('lantern_tower');
-    if (light === true && lamp && lamp.state.lit !== true && far(lamp, player) < REACH && towerStage(adventure, player) === 'ready' && !isDown(adventure, player)) adventure.change(lamp, { lit: true });
+    if (light === true && lamp && lamp.state.lit !== true && far(lamp, player) < REACH && towerStage(adventure, player) === 'ready' && !isDown(adventure, player)) {
+      adventure.change(lamp, { lit: true });
+      // Friends who came along see it too, also those who weren't at the Tollstorm.
+      for (const p of adventure.players.values()) if (far(lamp, p) < SEES && towerStage(adventure, p) !== 'lit') moves(adventure, p, 'lit');
+    }
   },
 };
