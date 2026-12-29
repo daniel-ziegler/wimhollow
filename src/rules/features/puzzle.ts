@@ -1,19 +1,18 @@
 // The fence puzzles: draw a fence through a garden beside the road, so that no mouse can reach a seed.
 // Two small gardens teach it, one after the other. Finishing the third opens the chest, which teaches the builder's wand.
-// Everyone sees the same fences, except on the longer first trail, where each person has their own (own-puzzles.ts). See puzzle-board.ts for the rules of a fence.
+// Everyone sees the same fences, except on the longer first trail and wherever puzzles lie in the ground, where each person has their own (own-puzzles.ts). See puzzle-board.ts for the rules of a fence.
 import type { Adventure } from '../adventure';
-import { CAVE, gotNoteOf, isUp, SIGN_REACH, signOf } from '../cave';
-import { leaveCaves, oldFor, oldPuzzles, takeInCaves, thingOfOld } from './cave-doors';
+import { CAVE, gotNoteOf, isEachOwn, isUp, SIGN_REACH, signOf } from '../cave';
+import { leaveCaves, oldPuzzles, takeInCaves, thingOfOld } from './cave-doors';
 import { far } from '../numbers';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { openChest, openOwn } from './chest';
-import { showSlabs } from './cairns';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { bramblesOn, FLAG, flagWay, hedgeOf, isShutIn, lengthOf, spotAlong, trailFrom } from './grove';
 import { allFences, drawsFrom, fenceText, GARDENS, holds, isFence, isFinished, nearEnough, pulledBack, reachOf, readFence, REPLACED, toLand, type Garden } from './puzzle-board';
-import { chestFor, gardenFor, changeGarden, sharing, whose } from './own-puzzles';
+import { changeGarden, changePuzzle, chestFor, forgetOwn, gardenFor, puzzleFor, sharing, whose } from './own-puzzles';
 import { ALL_GARDENS, clearFinds, endWaiting, gardensOf, isBuiltOn, isMissing, keepWaiting, placeOfGarden, shrinesAside } from './puzzle-places';
 import { solvedAlone } from './levels';
 import { teach, teachOwn } from './teaching';
@@ -133,6 +132,7 @@ function letOut(adventure: Adventure, player: Player) {
 /** Starts all gardens over for everyone, with the brambles and the chest closed again. What people learned and carry stays. */
 export function startOver(adventure: Adventure) {
   leaveCaves(adventure);
+  if (isEachOwn(adventure)) forgetOwn(adventure, 'garden');
   for (const garden of gardensIn(adventure)) {
     const thing = thingOf(adventure, garden);
     endWaiting(adventure, garden.id);
@@ -151,26 +151,25 @@ export function startOver(adventure: Adventure) {
   for (const player of adventure.players.values()) letOut(adventure, player);
 }
 
-/** The sign beside an old puzzle brings it out of the ground, for everyone who shares it. Whoever stands there is carried up with it (client/view/discs.ts). */
+/** The sign beside an old puzzle brings it out of the ground, for whoever asks. Someone who stands there is carried up with it (client/view/discs.ts). */
 function wakeOld(adventure: Adventure, player: Player, id: unknown) {
-  const old = oldPuzzles(adventure).find(g => g.id === id), thing = old && thingOfOld(adventure, old), state = thing && oldFor(adventure, player, thing);
+  const old = oldPuzzles(adventure).find(g => g.id === id), thing = old && thingOfOld(adventure, old), state = thing && puzzleFor(adventure, player, thing);
   if (!old || !thing || !state || state.up !== false || state.gone || state.waits || isDown(adventure, player) || far(player, signOf(old)) > SIGN_REACH + 0.5) return;
-  if (old.stones) { adventure.change(thing, { up: true }); showSlabs(adventure, thing); } else changeGarden(adventure, player, thing, { up: true });
+  changePuzzle(adventure, player, thing, { up: true });
 }
 
-/** Worlds from before a puzzle had a sign have it out of the ground already. Each goes to sleep once, just as it is. Where one was solved, its cave stands there open, and what it gave stays given. */
+/** Worlds from before a puzzle had a sign have it out of the ground already. Each goes to sleep once, just as it is. Where one was solved, its cave has been there and gone, and what it gave stays given. */
 function layDown(adventure: Adventure) {
   takeInCaves(adventure);
   for (const old of oldPuzzles(adventure)) {
-    const thing = thingOfOld(adventure, old), { id, cave, stones } = old;
+    const thing = thingOfOld(adventure, old), { id, cave } = old;
     if (!thing || adventure.recall(slept(id))) continue;
     adventure.remember(slept(id), true);
     if (thing.state.gone || thing.state.cave) continue;
     // What the one near the Wartlock keeps came only with its cave, so that still comes up.
     if (thing.state.solved && cave.after) { adventure.change(thing, { waits: true }); continue; }
-    adventure.change(thing, thing.state.solved ? { up: false, gone: true, cave: CAVE.given } : { up: false, waits: cave.after !== undefined });
+    adventure.change(thing, thing.state.solved ? { up: false, gone: true, cave: CAVE.left } : { up: false, waits: cave.after !== undefined });
     if (thing.state.solved && cave.gives) for (const key of adventure.known) adventure.remember(gotNoteOf(key, id), true);
-    if (stones) showSlabs(adventure, thing);
   }
 }
 

@@ -44,6 +44,9 @@ body:has(:is(#bag, #bench, #wares, #map.big, #menu):not([hidden])) #note.aside {
 #side #comments header button { min-width: 2.2rem; min-height: 2.2rem; padding: 0; background: none; color: inherit; font-size: 1.3rem; }
 /* Never down to the item bar: above it are the bar for trying things and the small map. */
 #comments .list { display: grid; gap: .6rem; max-height: min(19rem, 38dvh, max(7rem, 100dvh - 37rem)); overflow-y: auto; }
+/* Where there is no room for both, the buttons above go while the list is open. */
+#side:has(> #feedback.low > #comments:not(.small, [hidden])) > .jumps { display: none; }
+#feedback.low #comments .list { max-height: max(5rem, 100dvh - 29rem); }
 #comments article { display: grid; gap: .2rem; }
 #comments p { margin: 0; font-size: .82rem; line-height: 1.35; overflow-wrap: anywhere; }
 #comments .said { opacity: .85; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }

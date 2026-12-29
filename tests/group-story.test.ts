@@ -5,6 +5,7 @@ import { STEP_MS } from '../src/rules/config';
 import { fromCave, signOf } from '../src/rules/cave';
 import { FEATURES } from '../src/rules/features';
 import { oldPuzzles, thingOfOld } from '../src/rules/features/cave-doors';
+import { changeStones } from '../src/rules/features/own-puzzles';
 import { besideRiver, isForRiver } from '../src/rules/features/canoe';
 import { bossesOf, type BossKind } from '../src/rules/features/bosses';
 import { hasWon } from '../src/rules/features/ending';
@@ -26,6 +27,7 @@ import type { Player } from '../src/rules/world';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
+import { BEACH_GATE, INSIDE_GATE, onTraderBeach, OUTSIDE_GATE } from '../src/rules/trader-beach';
 import { WildSave } from '../src/server/wild-save';
 
 const map = LANDS[WORLDS.divided](), gardens = gardensOf(map, true);
@@ -50,13 +52,13 @@ function world() {
       put: (item: string, x: number, z: number) => send({ t: 'useItem', item, x, z }),
       go: ({ x, z }: { x: number; z: number }, dx = 0, dz = 0) => adventure.moveTo(me, x + dx, z + dz),
       give(items: Items) { adventure.give(me, items); wait(600); },
-      /** From its sign to the crystal in its cave, which somebody else may open. */
-      solve(id: string, opens?: Player) {
+      /** From its sign to the crystal in its cave. */
+      solve(id: string) {
         const old = oldPuzzles(adventure).find(o => o.id === id)!, sign = signOf(old), room = fromCave(old, 0, 0.9);
         adventure.moveTo(me, sign.x + 1, sign.z); this.ask('puzzle', { wake: id }); wait(3000);
-        if (old.stones) adventure.change(thingOfOld(adventure, old)!, { solved: true }); else this.ask('puzzle', { garden: id, fence: answer(id), done: true });
+        if (old.stones) changeStones(adventure, me, thingOfOld(adventure, old)!, { solved: true }); else this.ask('puzzle', { garden: id, fence: answer(id), done: true });
         wait(13_000);
-        const who = opens ?? me; adventure.moveTo(who, room.x, room.z); FEATURES.cave.ask!(adventure, who, { read: true }); wait(5000);
+        adventure.moveTo(me, room.x, room.z); FEATURES.cave.ask!(adventure, me, { read: true }); wait(5000);
       },
       learnTrail() { for (const id of ['dawn', 'pen', 'glen']) this.solve(id); this.give({ thorn_sword: 1 }); this.give({ leather_boots: 1 }); },
     };
@@ -83,11 +85,16 @@ it('brings every friend from the Seamantis to the ending', () => {
   expect(has(all(), 'needle')).toEqual([1, 1, 1]);
   expect(all().map(f => isOnOwn(adventure, f.me))).toEqual([false, false, false]);
 
-  // The stacked stones, which one of them solves: each gets a Waking Coal.
+  // The stacked stones: each of them gets a Waking Coal for solving their own, and not before.
   for (const f of all()) f.go(far);
   adventure.remember('guide:step', 'done'); for (const f of all()) adventure.remember(`guide:step:${f.me.name.toLowerCase()}`, 'done');
   wait(1000);
   ada.solve('cairns1');
+  expect(has(all(), 'waking_coal')).toEqual([1, 0, 0]);
+  // Each browser hears of the stones as they are for its own player.
+  const stones = (f: Friend) => f.heard.flatMap(m => (m.t === 'thing' && m.thing.kind === 'cairns' && m.thing.state.place === 'cairns1' ? [m.thing.state.solved] : [])).at(-1) === true;
+  expect([stones(ada), stones(ben)]).toEqual([true, false]);
+  ben.solve('cairns1'); cat.solve('cairns1');
   expect(has(all(), 'waking_coal')).toEqual([1, 1, 1]);
 
   // The Wartlock: Ben loses the connection again, and Cat only stands by to help the others.
@@ -99,8 +106,8 @@ it('brings every friend from the Seamantis to the ending', () => {
   expect([has(all(), 'ember'), has(all(), 'blue_pendant')]).toEqual([[1, 1, 1], [1, 1, 1]]);
   for (const f of all()) f.ask('outfits', { choose: 'moonmoth' });
 
-  // The old cave: one solves it, another opens it, and all get a canoe.
-  ben.solve('more-2', cat.me);
+  // The old cave has a canoe for each who solves its puzzle.
+  for (const f of all()) f.solve('more-2');
   expect(has(all(), 'canoe')).toEqual([1, 1, 1]);
   // All ride at once, each in their own.
   const river = besideRiver(map), ride = (friends: Friend[]) => {
@@ -125,7 +132,9 @@ it('brings every friend from the Seamantis to the ending', () => {
   expect([ownStep(adventure, dan.me), isOnOwn(adventure, dan.me)]).toEqual(['puzzle', true]);
   dan.learnTrail(); wait(5 * 60_000); dan.go(map.mantis!, 3, 2); wait(4000);
   w.beat('seamantis', dan.me); dan.go(far); wait(1000);
-  expect([isOnOwn(adventure, dan.me), ...has([dan], 'needle'), ...has([dan], 'waking_coal')]).toEqual([false, 1, 1]);
+  expect([isOnOwn(adventure, dan.me), ...has([dan], 'needle'), ...has([dan], 'waking_coal')]).toEqual([false, 1, 0]);
+  dan.solve('cairns1');
+  expect(has([dan], 'waking_coal')).toEqual([1]);
 
   // One light clears the mist for everyone.
   ada.go(LIGHT_AT); ada.ask('mist', { take: true });
@@ -135,7 +144,7 @@ it('brings every friend from the Seamantis to the ending', () => {
   ada.go(deep); wait(500);
   expect(isMistCleared(adventure)).toBe(true);
   ben.solve('mole-1'); wait(1000);
-  expect(has([...all(), dan], 'sky_bell')).toEqual([1, 1, 1, 1]);
+  expect(has([...all(), dan], 'sky_bell')).toEqual([0, 1, 0, 0]);
 
   // The Tollstorm falls to the first three.
   dan.go(far); all().forEach((f, i) => f.go(map.ram!, i - 1, 4)); wait(4000);
@@ -203,3 +212,25 @@ it('keeps the missions before the Seamantis for each friend, whatever the others
   ben.give({ leather_boots: 1 }); ada.give({ leather_boots: 1 }); beat(ada.me); ada.go({ x, z }, 14); wait(30_000);
   expect(imps()).toHaveLength(0);
 }, 240_000);
+
+it('lets nobody onto the trader’s beach on foot until somebody opens its gate from there, and nobody is ever shut in or out', () => {
+  const isOpen = ({ adventure }: ReturnType<typeof world>) => adventure.thingsOf('beach_gate').every(t => t.state.open === true), out = traderSpot(map)!;
+  let w = world(), ada = w.join('Ada'), ben = w.join('Ben');
+  // Every quarter tile that can be walked or waded to from beside the trader, while the gate is shut.
+  const land = w.adventure.land, walks = (x: number, z: number): boolean => land['canWalk'](x, z), seen = new Set<string>(), next: [number, number][] = [[Math.round(out.x) + 2, Math.round(out.z)]];
+  const flood = () => { seen.clear(); const todo = [...next]; for (let at = todo.pop(); at && seen.size < 40_000; at = todo.pop()) for (let a = -0.25; a <= 0.25; a += 0.25) for (let b = -0.25; b <= 0.25; b += 0.25) { const x = at[0] + a, z = at[1] + b, key = `${x} ${z}`; if (!seen.has(key) && walks(x, z)) { seen.add(key); todo.push([x, z]); } } return [...seen].map(k => k.split(' ').map(Number) as [number, number]); };
+  expect(flood().filter(([x, z]) => !onTraderBeach(x, z))).toEqual([]); expect(seen.size).toBeGreaterThan(1000);
+
+  // From the forest it only rattles, and a dash doesn't help.
+  ada.go(OUTSIDE_GATE); ada.ask('beachGate', { push: true }); w.wait(500);
+  expect(isOpen(w)).toBe(false);
+  const body = { ...OUTSIDE_GATE, facing: 0 }; for (let i = 0; i < 200; i++) land.stride(body, { dx: -1, dz: 0.3 * Math.sin(i), dash: 1 + i % 5 }); expect(body.x).toBeGreaterThan(BEACH_GATE.x);
+  // From the beach it opens, for the friend outside too.
+  ben.go(INSIDE_GATE); w.wait(300); expect(isOpen(w)).toBe(false);
+  ben.ask('beachGate', { push: true }); w.wait(300); expect(isOpen(w)).toBe(true);
+  expect(flood().some(([x]) => x > BEACH_GATE.x + 10)).toBe(true);
+
+  // Whoever leaves in another way finds it open.
+  w = world(); ada = w.join('Ada'); ada.go(out, 2); w.wait(300); expect(isOpen(w)).toBe(false);
+  ada.go(map.spawn); w.wait(300); expect(isOpen(w)).toBe(true);
+}, 60_000);
