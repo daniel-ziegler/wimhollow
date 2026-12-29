@@ -51,7 +51,7 @@ const isEven = (item: ItemId) => { const { cells, arrows } = pieceOf(item)!; ret
 /** How far a press moves before it is a drag, in pixels. With the mouse, what is pressed is lifted at once and follows from the first pixel on. This is only how far a click may slip and still be a click. */
 const DRAG = 7, SLIPS = 4;
 const INK = '#1d1830';
-const ELEMENT_COLORS: Record<Kind, string> = { fire: '#ff8a3c', lightning: '#ffd84a', life: '#93dc78', wind: '#a5efda', shadow: '#b06ae6', radiance: '#fff0a6' };
+const ELEMENT_COLORS: Record<Kind, string> = { fire: '#ff8a3c', lightning: '#6cc8ff', life: '#93dc78', wind: '#a5efda', shadow: '#b06ae6', radiance: '#fff0a6' };
 
 /** What is in hand: a piece, one of the pockets, or a new pocket. from: its place in the board's list, or -1 if it isn't on the board. */
 type Held = { what: 'piece'; item: ItemId; from: number; over: boolean } | { what: 'space'; from: number } | Group;
