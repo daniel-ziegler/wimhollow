@@ -26,11 +26,13 @@
 | `shore-waves` | The long beach below the birches |
 
   It takes the song of most of what is around you, and the one that plays has a head start, so clearings, gaps and walks along a border change nothing. The numbers fit the land `divided-6`: a new land needs a look at them.
+- **Bosses:** each has a song of about a minute, faster and a little louder than the land's: `boss-seamantis` (strings, a wild waltz), `boss-wartlock` (big and hand drums, hollow wood, always even), `boss-bellwether` (horns, a gallop, its bell). `client/boss-music.ts` says when: from its entrance until it is beaten, goes home or you are far away. It comes at once and from its beginning (`FIGHT`), and the land's song blends back in. A new boss needs its song in `SONGS` and calls of `bossIs` and `bossGone`.
+- **No guitar in any song**, and nothing that sounds like one, such as slap bass or clavinet.
 - **From one song to the next** (`BLEND`): once you are about a second in, the old song goes away over 3 seconds from its next bar on, growing duller, while the new one comes up from its quiet beginning. Whoever goes back within a minute and a half hears the song go on where it was.
 - **How loud:** `LOUD`. Becca wants it fairly quiet. Everyone sets it for themselves in the menu, and the other sounds with a slider of their own. Both are in `client/volume.ts`: anything new that plays a sound connects to `soundVolume.speakers(audio)`, not to `audio.destination`.
 - **Off and on:** the note below the small map, for everyone, and "Music" in the menu behind Escape. Each browser remembers it. The other sounds have their own switch, but whoever had those off before there was music begins without music.
 - **The loop:** a file has the song's last second before it and its first second after it, and the game repeats exactly the song's length. So no browser leaves a gap. A song of another length needs its number of samples and bars in `SONGS`.
-- **Changing a song:** every note is in `scripts/music.py` (`calm-theme`) and `scripts/region-songs.py` (the others), whose first lines say what they need. Then bring `game.wav` to about -17.5 LUFS, as loud as the others, with `-af volume=…dB`: `ffmpeg -i OUTDIR/game.wav -c:a libmp3lame -b:a 112k public/music/….mp3`.
+- **Changing a song:** every note is in `scripts/music.py` (`calm-theme`) and `scripts/region-songs.py` (the others), whose first lines say what they need. Then bring `game.wav` to about -17.5 LUFS, as loud as the others, with `-af volume=…dB`. A boss's song goes to -15.5, with `,alimiter=limit=0.8:attack=4:release=80:level=false:latency=true` behind the volume and 128k: `ffmpeg -i OUTDIR/game.wav -c:a libmp3lame -b:a 112k public/music/….mp3`.
 - **The instruments** are from MuseScore_General, which is free for any use, also commercial (MIT, parts CC0 or public domain).
 - Pages of `npm run try` have no music, because they are one file. Listen with `npm run dev`.
 
