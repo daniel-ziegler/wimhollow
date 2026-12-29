@@ -7,6 +7,9 @@ interface Told { readonly lit: ReadonlySet<WaystoneId>; readonly bought: Readonl
 const all = new WeakMap<Game, Told>(), NOTHING: Told = { lit: new Set(), bought: new Set(), mountain: false };
 export const hearWaystones = (game: Game, news: Extract<WaystoneNews, { lit: unknown }>) => { all.set(game, { lit: new Set(news.lit), bought: new Set(news.bought), mountain: news.mountain }); WAYSTONES_HEARD.now(); };
 export const waystonesOf = (game: Game): Told => all.get(game) ?? NOTHING;
+/** Who is on the way to one and dissolves or comes together again, and since when. features/waystones.ts of the drawing shows it. */
+const ways = new WeakMap<Game, Map<number, { arrives: boolean; at: number }>>();
+export const travelsIn = (game: Game) => { let on = ways.get(game); if (!on) ways.set(game, on = new Map()); return on; };
 /** Ondalo's list draws itself again then. */
 export const WAYSTONES_HEARD: { now: () => void } = { now: () => {} };
 /** What a click on one on the map does, set by ui/features/waystones.ts. */

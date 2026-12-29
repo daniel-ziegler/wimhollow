@@ -114,8 +114,9 @@ Read this before you change anything in the worlds `divided` and `wide`. The pla
 **Waystones, only on the divided land** (`rules/waystones.ts` has where each stands, its name and which areas it serves; `features/waystones.ts` the rest). Becca asked for them because a death at a boss meant walking back across the world:
 - **Whoever falls in an area wakes at its stone** (`stoneFor`), bought or not, once the Seamantis is reached. Before that the first trail has its own places (`onTheWay`). In an area without one it is the closest stone that isn't much harder than where they fell. The stones near bosses stand about 40 steps from them.
 - A stone shines for you once you have been near it or fought a boss there. That only shows that you know it.
-- **Ondalo sells each one** (`priceOf`, dearer the further from the waterfall). Then a click on it on the big map takes you there. Those on the mountain are for sale once its mist is gone.
+- **Ondalo sells each one** (`priceOf`, dearer the further from the waterfall). They lie among his other wares, without a tab of their own, and each says what it unlocks. Then a click on it on the big map takes you there: you dissolve into Wim's blue, and come together again in front of the stone (`gone` in `Pose`, the wisps in `client/view/features/waystones.ts`, the times in the rules). Everyone near sees it. Those on the mountain are for sale once its mist is gone.
 - Bought and lit are each person's own, also among friends, saved as notes of the world (`waystones:…`).
+- The stones have the tones and the uneven light of the world's rocks (the `+ 6` in `rocky`), so they need to be redone if those change.
 - Nobody travels while they fight, ride or lie down.
 - The stones are things, put there whenever a world opens, so older worlds have them too, and moving one in the list moves it there. No enemies live near one (`BUILT` in `dens.ts`). `/?stage=trader` begins with enough to buy a few.
 

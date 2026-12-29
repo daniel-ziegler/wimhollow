@@ -11,6 +11,7 @@ import { STATION } from '../rules/station';
 import { cookbook, mixOf } from './ui/cooking-page';
 import { openShrine, standingOf } from './levels';
 import { isPatch } from '../rules/patchwork';
+import { bestPick } from '../rules/mining';
 import { bestAxe, cuts, treesOf } from '../rules/chopping';
 import { CROPS, cropOf, isRipe, pailOf, PLANTER_SEEDS, seedsIn, wildCrop } from '../rules/crops';
 import type { Thing } from '../rules/things';
@@ -174,6 +175,13 @@ export function canoeMark(game: Game): Berth | null {
   const boat = TOLD.get(game)?.river && game.bag.canoe ? landing(game)?.boat : null;
   return boat ? canoeSpot(game.land, boat.x, boat.z) && boat : null;
 }
+/** Whether you have been in the Mushroom Hollow since the page opened. */
+const IN_HOLLOW = new WeakSet<Game>();
+function beenInHollow(game: Game) {
+  const { x, z } = game.position;
+  if (!IN_HOLLOW.has(game) && (game.land.map.wild?.hollow?.(x, z) ?? 0) > 0.5) IN_HOLLOW.add(game);
+  return IN_HOLLOW.has(game);
+}
 /** And then the bosses in their order, with the puzzle that gives what wakes each: the Wartlock in the Mushroom Hollow, and the Bellwether on the mountain. Last, whatever puzzles are left. */
 function nextLight(game: Game, told: GoalsNews): Goal[] {
   const { land: { map: { wild, boss, ram } }, bag } = game, things = [...game.land.things.values()];
@@ -183,6 +191,8 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
   if (!told.won) {
     if (bag.waking_coal) return [{ text: 'Wake the Crusty One with your Waking Coal, and beat it', done: false, id: 'wartlock', story: true, reached: won, about: 'now.coal', places: big(boss, true) }];
     const old = atOld(game, 'cairns1');
+    // First only the way there. The stone path leads to it, with small mushrooms beside it.
+    if (wild?.hollowAt && !old?.cave && !beenInHollow(game)) return [{ text: 'Follow the stone path to the Mushroom Hollow', done: false, id: 'to-hollow', story: true, reached: () => won() || Boolean(game.bag.waking_coal) || beenInHollow(game), about: 'now.stones', places: old?.places ?? big(cairnsIn(things) ?? wild.hollowAt) }];
     return wild?.hollowAt ? [{ text: old?.cave ? INSIDE : 'Solve the stacked stones puzzle in the Mushroom Hollow', done: false, id: 'hollow', story: true, reached: () => won() || Boolean(game.bag.waking_coal), about: 'now.stones', places: old?.places ?? big(cairnsIn(things) ?? wild.hollowAt) }] : [];
   }
   const old = [...oldPuzzle(game), ...riverGoal(game, told)], puzzles = things.filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
@@ -416,8 +426,8 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
   };
   // Someone who lost their sword is sent back, and has done nothing by that.
   const isPast = (step: GuideStep) => steps.indexOf(ownStep(game, TOLD.get(game)?.guide ?? 'done')) > steps.indexOf(step) && !isLeft(step);
-  // Whoever left a puzzle out on the way hasn't done it.
-  const isLeft = (step?: GuideStep) => step === 'garden2' && [...game.land.things.values()].some(t => t.kind === 'garden' && t.state.board === 'pen' && (t.state.cave !== undefined && risesOn(game.land.map) ? !isGiven(t.state) : t.state.solved !== true));
+  // Whoever left a puzzle or their own pickaxe out on the way hasn't done it.
+  const isLeft = (step?: GuideStep) => (step === 'pick' || step === 'rock') && !bestPick(bag) || step === 'garden2' && [...game.land.things.values()].some(t => t.kind === 'garden' && t.state.board === 'pen' && (t.state.cave !== undefined && risesOn(game.land.map) ? !isGiven(t.state) : t.state.solved !== true));
   return [steps[at - 1], now].flatMap(step => { const goal = step && (step === now || !isLeft(step)) && all[step]?.(); return goal ? [{ ...goal, done: step !== now, step, reached: () => isPast(step!) }] : []; });
 }
 
