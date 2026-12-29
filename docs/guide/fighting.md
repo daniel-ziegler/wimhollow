@@ -16,7 +16,7 @@ Read this before you change an enemy, the Wartlock, weapons, health, the dash or
 
 **Thistlurk:** three hits close it up only once it has whirled since the last time (`LURK.first`). Until then they make it open and whirl. Three or four people used to beat it in its bud before it did anything.
 
-**Whirligill, batted away:** it is dizzy only if it hit an enemy, a tree or a wall. Otherwise it winds up again at once (`TOPS.rallies`), so it matters where people send it.
+**Whirligill, batted away:** it is dizzy only if it hit an enemy, a tree or a wall. Otherwise it winds up again at once (`TOPS.rallies`), so it matters where people send it. It flies `flies` tiles. Any other hit while it spins always makes it hop back, `least` to `most` tiles: the later it is hit, the further.
 
 **Snare imp, cornered:** the third hit in a row makes it throw its net at whoever is there (`SNARE.corners`), a little quicker than usual, and no hit stops that. It stands there for a moment after the throw. If they dodge, the net holds whichever of its friends stand there (`NET.tangles`), but seldom the imp itself, which stands just outside.
 
