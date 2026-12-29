@@ -1,9 +1,10 @@
 // Ondalo, the trader on the beach where the river ends. It gives useful things for what people find: the Homeward Button once to each person, and the Deeper Backpack three times.
 // The Deeper Backpack does its work by being in the bag (spacesIn in items.ts). What the Homeward Button does is in homeward.ts.
 import type { Adventure } from '../adventure';
-import type { ItemId, Items } from '../items';
+import type { ItemId, Items, RecipeId } from '../items';
 import type { WorldMap } from '../map';
 import type { Spot } from '../spots';
+import type { FROM_TRADER } from '../teaches';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
@@ -18,6 +19,11 @@ export const WARES = {
     { reed: 12, branch: 20, glow_gem: 6, beeswax: 5, bell_petal: 4 },
   ],
 } as const satisfies { readonly [I in ItemId]?: readonly Items[] };
+/** Recipes that it teaches, and what it wants for each. */
+export const LESSONS = { spirit_lamp: { glow_gem: 4, glowcap: 6 } } as const satisfies { readonly [R in (typeof FROM_TRADER)[number]]: Items };
+export type Lesson = keyof typeof LESSONS;
+export const LESSON_IDS = Object.keys(LESSONS) as Lesson[];
+const isLesson = (value: unknown): value is Lesson => typeof value === 'string' && Object.hasOwn(LESSONS, value);
 export type Ware = keyof typeof WARES;
 export const isWare = (value: unknown): value is Ware => typeof value === 'string' && Object.hasOwn(WARES, value);
 /** What it wants for the next one, for someone with this bag. Null once they have all. */
@@ -44,6 +50,10 @@ function trade(adventure: Adventure, player: Player, ware: Ware, has: unknown) {
   if (!price || !besideTrader(adventure, player) || (has ?? 0) !== (bag[ware] ?? 0)) return;
   if (adventure.take(player, price)) adventure.give(player, { [ware]: 1 });
 }
+function teach(adventure: Adventure, player: Player, recipe: Lesson & RecipeId) {
+  if (!besideTrader(adventure, player) || adventure.hasLearned(player, recipe)) return;
+  if (adventure.take(player, LESSONS[recipe])) adventure.learnFor(player, recipe);
+}
 
 export const trader: Feature = {
   gear: true,
@@ -55,7 +65,9 @@ export const trader: Feature = {
     adventure.clearGround(at.x, at.z);
     adventure.add('trader', at.x, at.z);
   },
-  ask(adventure, player, { trade: ware, has }) {
-    if (isWare(ware) && !isDown(adventure, player)) trade(adventure, player, ware, has);
+  ask(adventure, player, { trade: ware, has, learn }) {
+    if (isDown(adventure, player)) return;
+    if (isWare(ware)) trade(adventure, player, ware, has);
+    else if (isLesson(learn)) teach(adventure, player, learn);
   },
 };

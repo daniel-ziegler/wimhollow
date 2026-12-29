@@ -1,4 +1,4 @@
-// The waystones: two bent old stones on a round foot, which hold a gem between them. It shines in the blue of spirit magic for whoever has been there or fights the boss beside it, and is gray for everyone else.
+// The waystones: two bent old stones on a round foot, and a gem that floats between them in the blue of spirit magic. They look like that to everyone and from everywhere. For whoever can travel to one, rings cut around both stones glow in the same blue.
 // Also the light of whoever travels to one: they dissolve into Wim's blue and come together again.
 import * as THREE from 'three';
 import { DISSOLVES, RETURNS } from '../../../rules/features/waystones';
@@ -15,7 +15,7 @@ import { own, SIZES, WISPS } from './wim';
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), C = (c: number) => new THREE.Color(c), TAU = Math.PI * 2, { sin, cos, PI, abs, min, max } = Math;
 /** The tones of the world's rocks (scripts/rocks/rock.js), and of what is cut or broken into them. */
 const STONE: Tones = [0x5b5466, 0x9f9490, 0xd8c6a8], CRACK = C(0x423c50), LIP = C(0xf0dfbf), WARM = C(0xb59a86), COOL = C(0x85829a), MOSS = [C(0x3f6d42), C(0x6f9d48), C(0xa3c25a)] as const;
-const BLUE: Tones = [0x3f8fe0, 0x86c4fb, 0xe4f6ff], GRAY: Tones = [0x5a547a, 0x8a8398, 0xb4adb8], LEAF: Tones = [0x2f7446, 0x4a9a54, 0x7cba62];
+const BLUE: Tones = [0x3f8fe0, 0x86c4fb, 0xe4f6ff], RING: Tones = [0x2f86e6, 0x4fa8ff, 0xa6dcff], LEAF: Tones = [0x2f7446, 0x4a9a54, 0x7cba62];
 /** It faces the camera. */
 const FACES = 0.733;
 const rnd = (i: number, s: number) => noise(i * 7.31 + s * 3.7, s * 11.13 + i * 1.7, 961);
@@ -42,8 +42,10 @@ function rock([x, y, z]: readonly [number, number, number], [w, h, d]: readonly 
     return way.multiplyScalar(sum ** (-1 / 30)).multiply(V(w, h, d)).add(V(x, y, z));
   }), seed, moss);
 }
-/** One of the two stones, from its foot up and around the gem: hewn into flat sides, chipped, and split here and there. side: -1 or 1. The right one has lost its tip. */
-function horn(side: number) {
+/** The rings that glow: how far up a stone the middle of each is, how wide its light and the cut around it are to each side, all as parts of the stone's height, and how far the light stands out, in tiles. */
+const RINGS = { at: [0.27, 0.45, 0.63], light: 0.02, cut: 0.04, out: 0.012 } as const;
+/** One of the two stones, from its foot up and around the gem: hewn into flat sides, chipped, and split here and there. side: -1 or 1. The right one has lost its tip. powered: with the cuts for the rings, and their light as shapes of its own. */
+function horn(side: number, powered: boolean) {
   const tall = side > 0 ? 1.46 : 1.8, seed = 40 + side * 9, SIDES = 6, PARTS = 5;
   // How far each flat side of each part stands out. The parts meet in uneven ledges.
   const flat = (row: number, k: number) => 0.84 + 0.3 * rnd(row * 7 + k, seed);
@@ -51,31 +53,42 @@ function horn(side: number) {
   /** How deep a crack is here, from 0 to 1. */
   const split = (t: number, a: number) => cracks.reduce((most, c) => { const along = Math.atan2(sin(a - c.a), cos(a - c.a)), wave = 0.05 * sin(along * 3 + c.a) + 0.05 * (noise(along * 5 + c.a * 3, seed, 966) - 0.5) + along * 0.035; return max(most, (1 - abs(t - c.t - wave) / 0.013) * between(c.long, c.long * 0.6, abs(along))); }, 0);
   const place = new Map<string, number>();
-  const shape = rings(64, 42, (t, a) => {
+  /** Rings that a hand has cut are never quite level. */
+  const sways = (a: number, i: number) => 0.012 * sin(a + i * 1.9 + seed);
+  /** Where the stone's side is. more: that much further out, in tiles. */
+  const point = (t: number, a: number, more = 0) => {
     const bend = sin(PI * min(1, t * 0.92 + 0.04)), out = side * (0.2 + 0.42 * bend), end = side > 0 ? (t > 0.985 ? 0 : 1) : Math.sqrt(max(0, 1 - max(0, (t - 0.84) / 0.16) ** 2.4));
     const at = t * PARTS + 0.35 * (noise(cos(a) * 1.6 + 9, sin(a) * 1.6 + seed, 967) - 0.5), row = Math.floor(at), on = between(0.86, 1, at - row), turn = (r: number) => 0.5 * rnd(r, seed + 8);
     // Straight sides with worn edges, as something hewn has them.
     const hewn = (r: number) => { let sum = 0; for (let k = 0; k < SIDES; k++) sum += max(0, cos(a - (k / SIDES * TAU + turn(r))) / flat(r, k)) ** 26; return sum ** (-1 / 26); };
     const chip = 0.05 * max(0, noise(cos(a) * 3 + t * 9, sin(a) * 3 + t * 7 + seed, 965) - 0.6) / 0.4, crack = max(0, split(t, a));
-    const thick = (0.3 - 0.145 * t) * end * (hewn(row) * (1 - on) + hewn(row + 1) * on) * (1 - chip * 3) - 0.018 * crack * end;
-    const p = V(out - cos(a) * thick, 0.08 + t * (tall - 0.08) + (side > 0 ? t ** 6 * 0.14 * cos(a * 1 + 0.6) + 0.03 * t ** 6 * sin(a * 5) : 0), sin(a) * thick * 1.12);
-    place.set(`${p.x.toFixed(5)} ${p.y.toFixed(5)} ${p.z.toFixed(5)}`, crack);
+    const thick = (0.3 - 0.145 * t) * end * (hewn(row) * (1 - on) + hewn(row + 1) * on) * (1 - chip * 3) - 0.018 * crack * end + more;
+    return { crack, p: V(out - cos(a) * thick, 0.08 + t * (tall - 0.08) + (side > 0 ? t ** 6 * 0.14 * cos(a * 1 + 0.6) + 0.03 * t ** 6 * sin(a * 5) : 0), sin(a) * thick * 1.12) };
+  };
+  const nameOf = (p: THREE.Vector3) => `${p.x.toFixed(5)} ${p.y.toFixed(5)} ${p.z.toFixed(5)}`, cuts = new Set<string>();
+  const shape = rings(64, 42, (t, a) => {
+    const { p, crack } = point(t, a);
+    place.set(nameOf(p), crack);
+    if (powered && RINGS.at.some((at, i) => abs(t - at - sways(a, i)) < RINGS.cut)) cuts.add(nameOf(p));
     return p;
   });
-  return rocky(shape, seed, 0.12, c => {
-    const crack = place.get(`${c.p.x.toFixed(5)} ${c.p.y.toFixed(5)} ${c.p.z.toFixed(5)}`) ?? 0, worn = noise(c.p.x * 6 + seed, c.p.y * 6 + c.p.z * 4, 968);
+  const stone = rocky(shape, seed, 0.12, c => {
+    const crack = place.get(nameOf(c.p)) ?? 0, worn = noise(c.p.x * 6 + seed, c.p.y * 6 + c.p.z * 4, 968);
     // Two rings that somebody once cut into each stone, mostly worn away.
     const ring = min(abs(c.p.y - 0.66 - 0.05 * c.p.x), abs(c.p.y - 0.92 + 0.04 * c.p.x));
-    if (crack > 0.15) toward(c, CRACK, min(0.85, crack * 1.4)); else if (ring < 0.026 && worn > 0.42) toward(c, CRACK, 0.55); else if (worn > 0.68 && c.n.y > 0.1) toward(c, LIP, 0.3);
+    if (cuts.has(nameOf(c.p))) toward(c, CRACK, 0.75); else if (crack > 0.15) toward(c, CRACK, min(0.85, crack * 1.4)); else if (ring < 0.026 && worn > 0.42) toward(c, CRACK, 0.55); else if (worn > 0.68 && c.n.y > 0.1) toward(c, LIP, 0.3);
   });
+  // Each light is a band around the stone. Its first and last row are inside the stone.
+  const lights = powered ? RINGS.at.map((at, i) => bare(soft(rings(4, 42, (k, a) => { const row = Math.round(k * 4), ends = row === 0 || row === 4; return point(at + sways(a, i) + RINGS.light * (row < 2 ? -1 : row > 2 ? 1 : 0), a, ends ? -0.05 : RINGS.out).p; }), RING))) : [];
+  return { stone, lights };
 }
 /** Flat rocks that lean on each other, sunk into the grass. */
 const foot = () => [rock([0, 0.05, 0], [0.62, 0.2, 0.56], 11, 0.34), rock([-0.52, 0.06, 0.26], [0.27, 0.21, 0.24], 23, 0.2), rock([0.54, 0.05, 0.2], [0.29, 0.24, 0.26], 37, 0.42), rock([0.16, 0.03, 0.56], [0.23, 0.15, 0.18], 41, 0.1), rock([-0.36, 0.05, -0.42], [0.3, 0.26, 0.24], 53, 0.4), rock([0.4, 0.04, -0.4], [0.26, 0.2, 0.22], 67, 0.3)];
 const tufts = () => [[-0.8, 0.36, -0.5], [0.82, 0.4, 0.5], [0.4, 0.68, 0.2], [-0.22, 0.68, -0.2]].map(([x, z, lean], i) => soft(petal({ long: 0.26 + 0.05 * (i % 2), wide: 0.08, thick: 0.012 }).rotateZ(-lean!).translate(x!, 0, z!), LEAF));
-/** Eight flat sides. Out of the light it lies in the cup, and in it it floats. */
-function gem(lit: boolean) {
+/** Eight flat sides. It floats. */
+function gem() {
   const shape = new THREE.OctahedronGeometry(0.2).scale(1, 1.6, 1).rotateY(0.5);
-  return put(soft(shape, lit ? BLUE : GRAY, c => { if (lit && c.n.y > 0) toward(c, C(0xe4f6ff), 0.3); }), [0, lit ? 1.12 : 0.5, 0.02], lit ? [0, 0, 0] : [0.25, 0, 0.5]);
+  return put(soft(shape, BLUE, c => { if (c.n.y > 0) toward(c, C(0xe4f6ff), 0.3); }), [0, 1.12, 0.02]);
 }
 const standing = (parts: THREE.BufferGeometry[]) => join(parts.map(s => put(s, [0, 0, 0], [0, FACES, 0])));
 
@@ -126,8 +139,11 @@ export const waystones = {
   live,
   shapes: {
     waystone: {
-      look: ({ lit }) => (lit ? 'lit' : 'dark'),
-      draw: look => (look === 'lit' ? { solid: standing([...foot(), horn(-1), horn(1), ...tufts()]), glow: standing([bare(gem(true))]) } : { solid: standing([...foot(), horn(-1), horn(1), gem(false), ...tufts()]) }),
+      look: ({ powered }) => (powered ? 'powered' : ''),
+      draw: look => {
+        const horns = [-1, 1].map(side => horn(side, look === 'powered'));
+        return { solid: standing([...foot(), ...horns.map(h => h.stone), ...tufts()]), glow: standing([bare(gem()), ...horns.flatMap(h => h.lights)]) };
+      },
     },
   },
 } satisfies FeatureView;

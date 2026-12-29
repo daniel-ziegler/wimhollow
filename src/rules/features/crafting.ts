@@ -6,6 +6,7 @@ import { PLAYER_RADIUS, USE_REACH, USE_SLACK } from '../config';
 import { givesFor, isRecipeId, itemInfo, listItems, RECIPES, type Items, type Recipe, type RecipeId } from '../items';
 import type { Land } from '../land';
 import { tileAt } from '../map';
+import { shinesOnHome } from '../spirit-lamp';
 import { spotFor, type Spot } from '../spots';
 import { farToUse, thingInfo } from '../things';
 import { arrivalOn } from '../waterfall';
@@ -36,20 +37,21 @@ const AROUND = Array.from({ length: 8 }, (_, ring) => Array.from({ length: 16 },
 /** How much a spot near the last one counts against one near where someone points, and how far away the last one still does. Otherwise the see-through one would flicker while someone walks. */
 const STAYS = { near: 0.35, far: 1.3 } as const;
 /** Room round a workbench or what people cook with, beside other things, and where people arrive. */
-const ROOM = { workbench: 0.7, cooking_fire: 0.75, lantern: 0.36 } as const, THING_GAP = 1.1, LANTERN_GAP = 0.8, SPAWN_ROOM = 2;
+const ROOM = { workbench: 0.7, cooking_fire: 0.75, lantern: 0.36, spirit_lamp: 0.42 } as const, THING_GAP = 1.1, LANTERN_GAP = 0.8, SPAWN_ROOM = 2;
 /** The ground around the old ruin is heaped up to this far from its middle, and would cover the stones of a low fire. */
 const HEAPED = 4.8;
 export type Stand = keyof typeof ROOM;
 
-/** A spot for a workbench, a cooking fire or a lantern near this one that is in nobody's way, or null. The browser asks too, to show where it would go, and says where it showed it last. */
+/** A spot for a workbench, a cooking fire or a lamp near this one that is in nobody's way, or null. The browser asks too, to show where it would go, and says where it showed it last. */
 export function benchSpot(land: Land, people: Iterable<Spot>, x: number, z: number, kind: Stand = 'workbench', last?: Spot | null): Spot | null {
   const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z), near = (a: Spot, b: Spot, gap: number) => far(a, b) < gap, around = { x, z };
   const things = [...land.things.values()].filter(t => near(t, around, 8)), closed = keepOut({ land }).filter(c => near(c, around, c.radius + 3)), cairns = things.filter(t => t.kind === 'cairns'), ruins = kind === 'workbench' ? [] : things.filter(t => t.kind === 'ruin'), all = [...people], room = ROOM[kind], arrival = arrivalOn(land.map);
   const fits = (atX: number, atZ: number): Spot | null => {
     const spot = spotFor(land, all, kind, atX, atZ);
     if (!spot || !land.isFree(spot.x, spot.z, room) || near(spot, arrival, SPAWN_ROOM)) return null;
+    if (kind === 'spirit_lamp' && shinesOnHome(land, spot)) return null;
     if (closed.some(c => near(c, spot, c.radius + room)) || cairns.some(c => near(c, spot, CAIRNS_REACH)) || ruins.some(r => near(r, spot, HEAPED))) return null;
-    if (things.some(t => thingInfo(t.kind).grid === undefined && near(t, spot, kind === 'lantern' ? LANTERN_GAP : THING_GAP))) return null;
+    if (things.some(t => thingInfo(t.kind).grid === undefined && near(t, spot, kind === 'lantern' || kind === 'spirit_lamp' ? LANTERN_GAP : THING_GAP))) return null;
     // Under a treetop nobody would find it again.
     return hidden(land, spot.x, spot.z) ? null : spot;
   };
@@ -69,6 +71,7 @@ export function benchSpot(land: Land, people: Iterable<Spot>, x: number, z: numb
 export function whyNotStand(land: Land, people: Iterable<Spot>, x: number, z: number, kind: Stand = 'workbench'): string {
   const near = (a: Spot, gap: number) => Math.hypot(a.x - x, a.z - z) < gap, things = [...land.things.values()], room = ROOM[kind], tile = tileAt(land.map, x, z);
   if (tile === undefined || tile === 'water' || !(land.beyond(x, z) || land.dry(x, z))) return 'too close to the water';
+  if (kind === 'spirit_lamp' && shinesOnHome(land, { x, z })) return 'its light would reach a place where enemies always come back';
   if (near(arrivalOn(land.map), SPAWN_ROOM)) return 'this is where everyone arrives';
   if (gardensOn(land).some(g => near(g, g.radius + room)) || things.some(t => t.kind === 'cairns' && near(t, CAIRNS_REACH))) return 'too close to a puzzle';
   if (things.some(t => t.kind === 'ruin' && near(t, HEAPED))) return 'too close to the ruin';
@@ -144,6 +147,7 @@ export const crafting: Feature = {
   useItem: {
     workbench: (adventure, player, at) => putStand(adventure, player, 'workbench', at),
     lantern: (adventure, player, at) => putStand(adventure, player, 'lantern', at),
+    spirit_lamp: (adventure, player, at) => putStand(adventure, player, 'spirit_lamp', at),
   },
   use: { workbench: (adventure, player, bench) => adventure.news('crafting', { open: bench.id }, player) },
   ask(adventure, player, { make, count }) {
