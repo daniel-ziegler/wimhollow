@@ -1,6 +1,6 @@
 // Plays the sound files that the server has and the repository can't (rules/sound-files.ts): short ones for a moment, and two that lie quietly under the music where they belong. Whatever isn't there is left out, and the game sounds as it did before.
 import { phaseAt } from '../rules/daytime';
-import { SOUNDS_PATH, type SoundFile, type SoundList } from '../rules/sound-files';
+import { readSoundList, SOUNDS_PATH, type SoundFile, type SoundList } from '../rules/sound-files';
 import type { Game } from './game';
 import { music, songAt, type SongId } from './music';
 import { moment } from './view/sky';
@@ -32,7 +32,7 @@ class SoundFiles {
   /** The world shows. Browsers allow no sound before the first press, so everything waits for one. */
   begin() {
     if (this.list || typeof AudioContext === 'undefined') return;
-    this.list = fetch(SOUNDS_PATH).then(a => (a.ok ? a.json() as Promise<SoundList> : {}), () => ({}));
+    this.list = fetch(SOUNDS_PATH).then(async a => a.ok ? readSoundList(await a.text()) : {}).catch(() => ({})); // no list, a broken one or no connection: the older sounds
     const go = () => { this.audio ??= new AudioContext(); if (this.audio.state !== 'running' && !document.hidden) void this.audio.resume(); for (const id of Object.keys(LOUD) as SoundFile[]) if (id !== 'forest' && id !== 'hollow') void this.fetch(id); };
     for (const type of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(type, () => { if (this.audio?.state !== 'running') go(); }, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden) void this.audio?.suspend(); else void this.audio?.resume(); });

@@ -53,7 +53,7 @@ They are made in code in `client/ui/features/puddle-sounds.ts`, so there is no f
 The repository is public, and the terms of bought sounds and of ElevenLabs forbid handing out the files by themselves. So those files are **never committed**, also not into the lab. The server keeps them (`server/sound-save.ts`), `client/sound-files.ts` plays them, and whatever isn't there is left out: the game then sounds as it did before.
 
 - **To put them there:** someone with the family code opens `/sounds` at that address and chooses the file `wimhollow-sounds.json`, or single MP3s with the names listed there. Claude can do it with the key for notes: `POST /api/sounds?id=door` with the MP3 as the body. The last four of each stay on the server.
-- **Each address has its own:** the prototype and its test pages share one set, and the live game, the alpha and every test copy need theirs.
+- **Each address has its own:** the prototype and its test pages share one set, and the live game, the alpha and every test copy need theirs. `main` has no `NoteHost`, so the live game keeps them in a `SpeedHost` of their own (`soundStore` in `server/index.ts`).
 - **A new one:** add a line to `SOUND_FILES` in `rules/sound-files.ts`, its loudness in `LOUD`, and call `soundFiles.play` where it happens.
 - **The backgrounds** (`forest` by day, `hollow`) go by the same places as the music. Each is a loop of `LONG` seconds with a quarter of a second more at both ends.
 - **To hear them all:** `/?alone&show=sounds,imp&at=66,51&world=prototype`.
