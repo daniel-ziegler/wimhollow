@@ -1,14 +1,14 @@
 // Ground where a fireball came down. It is no drawing on top of the ground but the ground itself, burnt: it is only darkened, so grass, snow or stone still shows through, the grass is singed along the edge,
-// and embers glow in cracks that belong to the place, so two of them side by side share theirs. While it burns, a glowing line eats along the edge of where it hurts. Then it cools down, and only the dark ground is left for a moment.
+// and embers glow in cracks that belong to the place, so two of them side by side share theirs. While it burns, a glowing line eats along the edge of where it hurts. Then the land comes back bit by bit: in patches from the edge inward, and the cracks close last.
 import * as THREE from 'three';
 import { ON_GROUND } from '../ink';
 
-/** How long the ground stays dark once nothing burns there any more, in seconds, and less after a short fire. It hurts nobody then, and nothing glows. */
-export const COOLS = 1.4;
+/** How long the land needs to come back once nothing burns there any more, in seconds, and less after a short fire. It hurts nobody then, and nothing glows. */
+export const COOLS = 1.1;
 /** How much further out than where it hurts the ground is singed, in tiles. */
 const SINGED = 0.4;
 /** Its colors are those of the screen, because light is added to them. */
-const FRAGMENT = /* glsl */`precision highp float; varying vec2 vP, vAt; uniform float uR, uAge, uHot, uShow;
+const FRAGMENT = /* glsl */`precision highp float; varying vec2 vP, vAt; uniform float uR, uAge, uHot, uHeal;
 float h1(vec2 p) { p = fract(p*vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.x*7.13); }
 vec2 h2(vec2 p) { return vec2(h1(p), h1(p + 57.3)); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h1(i), h1(i + vec2(1., 0.)), f.x), mix(h1(i + vec2(0., 1.)), h1(i + 1.), f.x), f.y); }
@@ -49,7 +49,9 @@ void main() {
   vec3 fire = mix(vec3(.86, .2, .06), vec3(1., .45, .1), smoothstep(.34, .38, heat)); fire = mix(fire, vec3(1., .72, .28), smoothstep(.74, .79, max(hottest, ember*heap)));
   c = mix(c, fire, core); a = max(a, core);
   c = mix(c, mix(vec3(.93, .3, .08), vec3(1., .66, .24), smoothstep(.6, .75, glows)), rim); a = max(a, rim);
-  gl_FragColor = vec4(c, a)*uShow;
+  // The land comes back in patches with clean edges, each first singed and then as it was. What lies further in and along the cracks stays longest.
+  float stays = .2 + .75*inner + .35*(.4*broad + .6*mid) + .25*fine + .12*(1. - smoothstep(0., .22, border)) - uHeal*1.45, soft = px*1.5;
+  gl_FragColor = vec4(c, a)*(uHeal > 0. ? .4*smoothstep(-soft, soft, stays) + .6*smoothstep(-soft, soft, stays - .13) : 1.);
 }`;
 const SHAPE = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 export type BurntGround = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
@@ -59,7 +61,7 @@ export function burntGround(x: number, z: number, radius: number): BurntGround {
   const paint = new THREE.ShaderMaterial({
     transparent: true, ...ON_GROUND, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, fragmentShader: FRAGMENT,
     vertexShader: `varying vec2 vP, vAt; uniform float uR; void main() { vP = position.xz*(uR + ${(SINGED + 0.05).toFixed(2)}); vec4 at = modelMatrix*vec4(vP.x, 0., vP.y, 1.); vAt = at.xz; gl_Position = projectionMatrix*viewMatrix*at; }`,
-    uniforms: { uR: { value: radius }, uAge: { value: 0 }, uHot: { value: 1 }, uShow: { value: 1 } },
+    uniforms: { uR: { value: radius }, uAge: { value: 0 }, uHot: { value: 1 }, uHeal: { value: 0 } },
   });
   const mesh: BurntGround = new THREE.Mesh(SHAPE, paint);
   mesh.position.set(x, 0.05, z); mesh.renderOrder = -4; mesh.frustumCulled = false;
@@ -67,10 +69,10 @@ export function burntGround(x: number, z: number, radius: number): BurntGround {
 }
 /** age: since it came down, and lasts: how long it burns, in seconds. Returns false once nothing is left of it. */
 export function coolDown({ material: { uniforms: u } }: BurntGround, age: number, lasts: number): boolean {
-  const burns = Math.min(1, lasts * 0.35), cools = Math.min(COOLS, lasts * 0.9);
+  const burns = Math.min(1, lasts * 0.35), heals = Math.min(COOLS, lasts * 0.75);
   u.uAge!.value = age;
   // Until it stops hurting the edge still glows, and right after that nothing does.
   u.uHot!.value = age < lasts ? 0.55 + 0.45 * Math.min(1, (lasts - age) / burns) : Math.max(0, 0.55 * (1 - (age - lasts) / 0.25));
-  u.uShow!.value = Math.min(1, Math.max(0, (lasts + cools - age) / (cools * 0.75)));
-  return age < lasts + cools;
+  u.uHeal!.value = Math.min(1, Math.max(0, (age - lasts) / heals));
+  return age < lasts + heals;
 }
