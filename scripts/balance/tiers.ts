@@ -27,8 +27,7 @@ const COMES = new Set(['wind', 'pounce', 'slash', 'bounce', 'crouch', 'spring', 
 function duel(kind: ImpKind, rank: number, weapon: 'thorn_sword' | 'moonsliver', seed: number): Result {
   let now = 1e12, hurt = 0;
   const luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, world = new World(OPEN as never);
-  const adventure: Adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: luck, cleared: skip, tell: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip } } as never, FEATURES);
-  adventure.gear = true;
+  const adventure: Adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: luck, cleared: skip, tell: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip } } as never, true, true);
   const you = world.join('You', 0), { spawn } = OPEN;
   adventure.joined(you);
   adventure.give(you, { [weapon]: 1, leather_boots: 1, needle: 1 });

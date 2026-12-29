@@ -1,0 +1,45 @@
+name: Lab
+# Keeps the lab (src/rules/lab.ts) up to date by itself: the newest prototype after every merge, and every open pull request with the label "lab" after every push to it.
+# What can't be joined is left out and said on the pull request. See scripts/lab/join.mjs.
+on:
+  push:
+    branches: [prototype]
+  pull_request:
+    types: [labeled, synchronize, reopened]
+permissions:
+  contents: write
+  pull-requests: write
+# One after the other. A newer one takes in whatever the ones before it would have, so only the last of those that wait runs.
+concurrency:
+  group: lab
+jobs:
+  join:
+    # Only branches of this repository: a stranger's code never gets in here.
+    if: github.event_name == 'push' || (contains(github.event.pull_request.labels.*.name, 'lab') && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { ref: prototype, fetch-depth: 0 }
+      - uses: actions/setup-node@v5
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      - run: npm install -g playwright@1 && playwright install --with-deps --only-shell chromium
+      - name: Join
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          gh pr list --label lab --state open --limit 50 --json number,headRefName,isCrossRepository --jq '.[] | select(.isCrossRepository | not) | "\(.number) \(.headRefName)"' | sort -n > /tmp/wanted
+          cut -d' ' -f2 /tmp/wanted | xargs node scripts/lab/join.mjs | tee /tmp/said || true
+          # Each pull request hears once that it is left out, until something about that changes.
+          while read -r number branch; do
+            why=$(grep -F "LEFT OUT $branch:" /tmp/said || true)
+            [ -n "$why" ] || continue
+            text="**Not in the lab yet.** ${why#LEFT OUT }. Please join the lab branch by hand once: \`npm run lab -- $branch\` shows it."
+            last=$(gh pr view "$number" --json comments --jq '[.comments[] | select(.body | startswith("**Not in the lab yet.**"))] | last | .body // ""')
+            [ "$last" = "$text" ] || gh pr comment "$number" --body "$text"
+          done < /tmp/wanted
+          # Without the newest prototype the lab falls behind, and nobody would notice if this stayed green.
+          if grep -F "LEFT OUT prototype:" /tmp/said || grep -F "LEFT OUT everything:" /tmp/said; then echo "::error::The lab didn't get the newest prototype. Join it by hand with npm run lab."; exit 1; fi

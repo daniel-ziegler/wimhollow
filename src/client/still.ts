@@ -1,13 +1,19 @@
 // Loads the page again for an update with as little to see as possible. The new page is fetched first, while people
 // play on. Then the last picture of the world stays on the screen (public/still.js) until the new page draws it.
 
+import { OWN, showsLab } from '../rules/lab';
+
 const KEPT = { picture: 'still', zoom: 'still-zoom', back: 'walk-back-in', from: 'updated-from' } as const;
 const WIDEST = 1600; // points. Bigger pictures may not fit in what a browser keeps
 
+/** Test pages can come from another build than the game (rules/lab.ts), so they ask for that one's page and version. */
+const given = new URLSearchParams(location.search), WHICH = showsLab(given) ? '?test' : given.has('test') ? `?test&${OWN}` : '';
+/** Where the version stands that this page would have after loading again. */
+export const VERSION = `/version.json${WHICH}`;
 /** Fetches the page of this build and its script, so that they load at once afterwards. False if they aren't all there yet, as can happen right after an update. */
 export async function fetchPage(build: string): Promise<boolean> {
   try {
-    const page = await fetch('/', { cache: 'no-cache' }), src = /<script type="module"[^>]* src="([^"]+)"/.exec(await page.text())?.[1];
+    const page = await fetch(`/${WHICH}`, { cache: 'no-cache' }), src = /<script type="module"[^>]* src="([^"]+)"/.exec(await page.text())?.[1];
     if (!page.ok || !src) return false;
     const script = await fetch(src);
     return script.ok && (await script.text()).includes(build);
@@ -35,15 +41,15 @@ export function reloadAndReturn() { sessionStorage.setItem(KEPT.back, 'yes'); lo
 export function leaveForUpdate() { sessionStorage.setItem(KEPT.from, __BUILD__); }
 /** Whether the page just loaded itself again and is a newer version now, once. */
 export function wasUpdated(): boolean {
-  const from = sessionStorage.getItem(KEPT.from);
-  sessionStorage.removeItem(KEPT.from);
+  let from: string | null = null;
+  try { from = sessionStorage.getItem(KEPT.from); sessionStorage.removeItem(KEPT.from); } catch { /* a browser that keeps nothing */ }
   return from !== null && from !== __BUILD__;
 }
 
 /** How far the view was zoomed before the page loaded itself again, once. */
 export function zoomBefore(): number | null {
-  const zoom = Number(sessionStorage.getItem(KEPT.zoom));
-  sessionStorage.removeItem(KEPT.zoom);
+  let zoom = 0;
+  try { zoom = Number(sessionStorage.getItem(KEPT.zoom)); sessionStorage.removeItem(KEPT.zoom); } catch { /* a browser that keeps nothing */ }
   return zoom > 0 ? zoom : null;
 }
 

@@ -7,6 +7,8 @@ Several people change this game at once, each with their own Claude. Keep change
 | Branch | Address | Who it is for |
 | --- | --- | --- |
 | `prototype` | The live game's address with `prototype-` in front: `prototype-wimhollow.….workers.dev` | Where new work comes together and is tried. It has worlds and saves of its own |
+| The lab, named in `src/rules/lab.ts` | The prototype's address with `/?test=feel` and the other test pages | Things to try that aren't in the normal game yet. The one link for trying things, see `docs/guide/test-links.md` |
+| `alpha` | A Worker of its own, `wimhollow-play`, once it is set up (`docs/deploy.md`, "The alpha") | The free alpha for strangers. Only what someone in the project asks to release goes there |
 | `main` | `wimhollow.….workers.dev` | The live game, with the playthrough. It stands still until someone in the project asks to bring `prototype` over, see `docs/guide/live-game.md` |
 
 **The branch isn't the world of the same name.** In the code, `prototype` is also the name of a world, the smaller one without the guided start. The old playthrough on `main` is saved under that name. Never rename it.
@@ -31,7 +33,8 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `moves.md` | How a person moves: swings, and the ways of moving on trial. Also to see any movement picture by picture |
 | `tuning.md` | The numbers of a weapon's swing or an effect. Also to give a new animation or effect sliders in `/?test=feel` |
 | `pictures.md` | Nothing: read it before you take a picture of the game or play through something |
-| `test-links.md` | Nothing: read it before you give someone a thing to try. All combat work goes on the one page `/?test=feel`, by a line in `client/fresh.ts`, and all gathering and crafting on `/?test=craft`, by one in `client/fresh-craft.ts` |
+| `test-links.md` | Nothing: read it before you give someone a thing to try. The link must open in the game itself, never at the intro or "Choose your look", unless those are what is tried. All combat work goes on the one page `/?test=feel`, by a line in `client/fresh.ts`, and all gathering and crafting on `/?test=craft`, by one in `client/fresh-craft.ts` |
+| `solo.md` | Worlds that one browser keeps (`/?solo`), or the shape of anything that is saved |
 | `stages.md` | Nothing: read it when you add a mission, a boss or an area, which then gets its stage in the menu of `/?stages`. Also to begin at any part of the game |
 | `music.md` | The music, or how loud it is |
 | `live-game.md` | Anything on `main` |
@@ -50,7 +53,9 @@ New lines about one part go into its page, not here. If your branch is older tha
 
 **Dev mode:** add `?dev` to the address to see **Test tools** and **Chop and decorate** (`/?alone&dev` to try things without saving, `DEV=1 npm run try` for a page made for trying). Without it nobody sees them. Put any new button that is only for making or testing the game behind `DEV` from `client/ui/features/screen.ts`. It only hides buttons: the server's rules don't check it.
 
-**Everyone plays in one world** at each branch's plain address (`HOME` in `rules/lands.ts`). On `prototype` that is `wide`, the bigger one with the guided start and everything of Alpha 1.0 (`docs/guide/wide.md`). On `main` too, since 27 December 2026. The smaller one from before, `prototype`, keeps its save at `/?world=prototype`. `npm run try` and `npm run look` open that one too, unless you say `WORLD=wide`. The two branches never share a save. Everyone's play is saved there, so try things with `/?alone`, `npm run try` or a test copy.
+**The alpha for strangers** (`ALPHA=1 npm run build`, `rules/alpha.ts`) has none of the team's tools: no dev mode, nothing asked for by the address, `testing` off in the rules, no notes, stage menu or whole map. `/?alpha` on the prototype shows how that looks. Its privacy text is in `client/ui/small-print.ts`: whoever makes the game send or keep something new changes it in the same pull request. Whatever new only the team should see goes behind `DEV`, or behind `OURS` from `client/address.ts` if it shows without dev mode.
+
+**Everyone plays in one world** at each branch's plain address (`HOME` in `rules/lands.ts`). On `prototype` that is `divided` since 28 December 2026: the new map with the start on a plateau, the guided start and everything of Alpha 1.0 (`docs/guide/wide.md`, and `land.md` for its land). The one before it, `wide`, keeps its save at `/?world=wide`, and is still what `main` opens. The smaller one from before both, `prototype`, keeps its save at `/?world=prototype`. `npm run try` and `npm run look` open that one too, unless you say `WORLD=divided`. The two branches never share a save. Everyone's play is saved there, so try things with `/?alone`, `npm run try` or a test copy.
 
 **Reset the whole world** (test tools, `?dev`) erases the save for everyone and starts it over on the newest land. Everyone also has it as **Reset world** at the left, on the live game too (`FOR_EVERYONE` in `client/ui/features/testing.ts`). It asks for a typed word, except in a world of your own, and is never to be tried in the one world: use `/?alone` or a test copy. `server/start-over.ts` empties every table it finds, so new kinds of saved data need nothing extra, and first copies them all to the table `old_worlds`, which holds the last 10. **Bring back the last world** beside it puts the newest copy back for everyone, and copies the world that was there, so doing it again swaps them.
 
@@ -99,6 +104,12 @@ Show an early version as soon as it runs, and go back and forth on that. The che
 
 On the prototype, **N** sends a note to Claude with a picture, the spot, the gear and the version. `docs/notes.md` says how to read them.
 
+## Problems that players report
+
+In the alpha, a flag beside the music button sends a few words from any player, and the team reads them at `/reports`. `docs/reports.md` says how, and what may be sent.
+
+Whoever agrees to it in the alpha also sends how they play, and the team reads it at `/plays`. `docs/plays.md` says what, and what may never be sent.
+
 ## Where things are
 
 | Folder | What it does | May use |
@@ -110,6 +121,7 @@ On the prototype, **N** sends a note to Claude with a picture, the spot, the gea
 | `src/client/` | Connection, input, and `game.ts`, which holds what this browser believes | `rules` |
 | `src/client/view/` | Drawing with Three.js. Reads the game and never changes it | `rules`, `game.ts` |
 | `src/client/ui/` | The first screen, buttons and messages | |
+| `src/client/solo/` | A world of one's own, which runs in the page and is kept in the browser | `rules`, and `room.ts` and `move-land.ts` of `server`, which run there too |
 
 ## How a change to the world travels
 
@@ -162,20 +174,23 @@ Each feature has its own files, already connected. Change only your own feature'
 | Wim, the small light blue spirit beside everyone from the beginning, in every world with a ruin. In the worlds `wide` and `intro` it flies to what comes next after a while and says something very short there (`WORLD=wide SHOW=trail-puzzle AT=71.2,72.6 npm run try` begins beside a puzzle) | `wim.ts`, for whoever talks to it elsewhere | `companion.ts`, `client/view/wim-body.ts` | `companion.ts`, `client/companion.ts`, `client/route.ts`, `nextFor` in `client/goals.ts` |
 | What Wim says, all of it in one list, which people change on the page `/wim` | `../wim-lines.ts`, kept in `server/wim-save.ts` | | `client/wim-lines.ts`, the page in `client/wim-page/` |
 | Wim bringing back whoever lost their last heart, beside the waterfall (`WORLD=wide SHOW=revive npm run try`) | `revive.ts` has the moments and the place, `combat.ts` the rest | `revive.ts`, Wim's small spark in `client/view/spark.ts` | `revive.ts`, `client/revive.ts` |
-| The moth and the heron by the ponds, who answer what people type, only in the world `gear` (`WORLD=gear SHOW=folk AT=59,71 FROM=560 npm run try` begins beside the heron shortly before dusk) | `folk.ts`, what they say and know in `rules/folk/` | `folk.ts` | `folk.ts`, `ui/reunion.ts` |
+| Off for now (`FOLK` in `folk.ts`): the moth and the heron by the ponds, who answer what people type, only in worlds with gear. In the free alpha people pick written lines instead, and nothing goes to Claude (`rules/folk/choices.ts`, `/?alone&choices` anywhere) (`WORLD=gear SHOW=folk AT=59,71 FROM=560 npm run try` begins beside the heron shortly before dusk) | `folk.ts`, what they say and know in `rules/folk/` | `folk.ts` | `folk.ts`, `ui/reunion.ts` |
+| What comes next in farming and cooking, as goals after the first trail (`/?stage=farming`) | `farm-steps.ts` | | `client/goals.ts`, the book's first page in `client/ui/cooking-page.ts` |
 | The goals at the top right, for whoever has read the tablet. The first time, the box pops up once the tablet is closed (`SHOW=goals AT=56.3,62.4 npm run try` to see it after every reading) | `goals.ts` | `goals.ts`, the blue fireflies around what a goal is about | `goals.ts` |
 | Pointing at things with the mouse: a soft line around them and a small card at the top. New enemies, things and characters need a line in `info.ts` | | `client/hover/line.ts` | `client/hover/`, what the card says in `info.ts` |
 | The small map, and arrows to friends who are close | `map.ts` | | `map.ts`, its picture of the land in `map-picture.ts` |
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
-| Thistlehogs, which are friendly and can be petted | `hogs.ts` | `hogs.ts` | `hogs.ts` |
+| Thistlehogs, which are friendly, can be petted, and dig something up for a treat (`TREATS`, `/?test=hog-treats`) | `hogs.ts` | `hogs.ts` | `hogs.ts` |
 | Mist at the edge of the world, and waking up outside it | `mist.ts` | `mist.ts` | `mist.ts` |
 | Puzzle attempts, written down for tuning | `../attempts.ts` | | `attempts.ts` |
-| The menu behind Escape: sound, music, zoom, and the size of the interface. Nothing else goes in it. Seven clicks on its title turn dev mode on | | | `client/ui/menu.ts` |
+| How hard fights are in one save: easy, normal, hard. Factors on harm and on how many live in a home, nothing else | `difficulty.ts` | | the row in `client/ui/menu.ts`, only in a world of one's own |
+| The menu behind Escape: how loud sound and music are (`client/volume.ts`), zoom, the size of the interface, picture, the difficulty in a world of one's own, full screen and the list of keys (`KEYS`, for every new key). Alone, the world stands still behind it (`halt` in `client/pace.ts`). Nothing else goes in it. Seven clicks on its title turn dev mode on | | | `client/ui/menu.ts` |
 | Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
 | How the game begins for someone new: Wim calls them, before they pick their look. `?wake` in the address shows it again | | `companion.ts` (`CALLING`) | `client/ui/waking.ts` |
 | Each person's look, picked on their first visit | `look.ts` | `client/view/dress.ts`, `hoods.ts` | `client/ui/colors.ts` |
 | Equipment: weapon, boots, pendant | `gear.ts` | | `gear.ts`, shown by `bag.ts` |
 | The patchwork board, only in the world `gear` | `patchwork.ts`, `../patchwork.ts` | | `patchwork.ts`, `ui/board-text.ts` |
+| The order in which patches come, step by step, for each person, only in the world `gear` | `../patch-order.ts`, `patch-steps.ts`, `patch-lessons.ts`, `teaching.ts` | | `patch-lessons.ts`, `client/tags-shown.ts` |
 | Patches between two pieces of gear: what sets off what, only in the world `gear` | `between.ts`, `between-try.ts` to try them, `feel-try.ts` for `?test=feel` | `between.ts`, the light from one piece to the other and on the blade | `between.ts`, `between-try.ts` |
 | Spirit energy, what Shift does with it, and the patches that change it, only in worlds with gear | `../spirit.ts`, `spirit.ts`, `release.ts`, `energy.ts` | `client/spirit.ts` | `spirit.ts` |
 | Chains of patches that set each other off, only in the world `gear` | `chains.ts` | `between.ts` | `between.ts`, the row of chips in `feel-try.ts` |
@@ -183,6 +198,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Tags: what 2, 4 and 8 of Fire, Lightning or Life on the patchwork bring, only in the world `gear` | `tags.ts`, counted in `../patchwork.ts` | | `ui/tags.ts`, and `ui/gains.ts` for all that a patchwork gives |
 | The Spinning Top: one more, bigger hit at the end of any weapon's combo, only in the world `gear` | `finale.ts`, `moveIn` in `combat.ts` | `finale.ts` | |
 | The Grasshopper, Hand Mirror and Prize Pumpkin: a finisher out of a dash, a ghost that strikes with you, a giant weapon, only in the world `gear` | `ways.ts`, `way-numbers.ts` | | |
+| Whom each click of a weapon is for (enemies, friends or both), and the protection from shields (`/?test=weapon-targets`) | `../clicks.ts` for the targets, `../helping.ts` for the numbers, `helping.ts`, `aid.ts`, `healing.ts` | `healing.ts` | sliders in `combat.ts` |
 | Life Steal, critical hits and finishing blows from patches, only in the world `gear` | `keen.ts` | | |
 | Tank and healer, only in the world `gear`: grudges, taunt, shield, healing weapons | `grudges.ts`, `shield.ts`, `guard.ts`, `healing.ts`, `glow.ts` | `guard.ts`, `healing.ts` | |
 | The thrown Silver Shield, only in the world `gear` | `shield-throw.ts` | `shield-flight.ts` | |
@@ -193,17 +209,24 @@ Each feature has its own files, already connected. Change only your own feature'
 | The first trail, only in the world `wide`. Until the Seamantis everyone has their own recipes, puzzles and goals | `guide.ts`, `guide-steps.ts`, `own-puzzles.ts` | | `goals.ts` |
 | The canoe that takes you down the river to the beach, only in the world `wide` | `canoe.ts`, `../ride.ts` | `canoe.ts`, its shape in `client/view/canoe.ts` | `canoe.ts` |
 | Ondalo, the trader on the beach where the river ends: the Homeward Button and nine more spaces in the bag, only in the world `wide` | `trader.ts` | `trader.ts`, shape and movement in `client/view/ondalo.ts` and `luggage.ts` | `trader.ts`, `client/trader.ts` |
+| What Ondalo asks people to grow and cook, only in worlds with gear (`/?test=requests`) | `requests.ts`, `../requests.ts` | | `requests.ts`, `trader.ts`, `ui/asks.ts` |
 | The ruined market: Ondalo's gift, the moon door that it opens, and the way there with Wim, only on land with `market` | `market.ts`, its land in `../market.ts` | `market.ts`, its pictures in `client/view/market/` | `market.ts`, `client/market.ts` |
+| The end of the alpha: the old lantern tower in the ruined market, the old people's spirits and the last screen (`/?stage=ending`) | `tower.ts` | `tower.ts`, shapes in `client/view/tower-shapes.ts` | `tower.ts`, `client/tower.ts` |
 | The eight large areas (Giant Trees, Glowing Deeps and so on), only in the world `wide` | `../areas-map.ts`, `../areas.ts` | `client/view/areas/` | |
 | Areas with one kind of enemy, and the imp camps, only in the world `wide` | `regions.ts` | `regions.ts` | |
 | What lies and lives in each area, only in the world `wide` | `area-mix.ts` | | |
-| Old stones at the edge of hard areas, Wim's warnings, and hiding places to look into, only in the world `wide` | `borders.ts`, `../hard-places.ts`, `finds.ts` | shapes in `regions.ts` and `finds.ts` | `companion.ts` |
+| The divided land, only in the world `divided`, which everyone on the prototype plays in: a start on a plateau with a deep river around it, two bridges out, areas parted by rivers, rocks and steps, and a level for each. See `docs/guide/land.md` | `../divided-map.ts`, `../divided-land.ts`, levels in `../hard-places.ts` | `client/view/coast/drops.ts` for steps down in the land | |
+| Old stones at the edge of hard areas, Wim's warnings, and hiding places to look into, only in the world `wide` | `borders.ts`, `../hard-places.ts`, `finds.ts` | shapes in `regions.ts`, `finds.ts` and `hideaway-shapes.ts` | `companion.ts` |
 | What the six elements put on enemies, and how Wind strengthens the others, only with the newer gear (`/?test=stoked`) | `stacks.ts`, described in `../elementals.ts` | `stacks.ts` | sliders in `stack-knobs.ts` |
 | Mining, only in the world `gear`: rocks, pickaxes, rare finds | `mining.ts`, `mining-spots.ts`, `../mining.ts` | `mining.ts`, all of it in `client/mining/` | `mining.ts` |
 | Cutting wood, only in the world `gear`: any tree, axes, what falls out of them | `chopping.ts`, `../chopping.ts` | `chopping.ts`, all of it in `client/chopping/` | `chopping.ts` |
+| Eating, only in worlds with gear: each plant has a buff of its own, up to three foods work at once, and people can eat at any time (`/?test=buffs`) | `food.ts`, `fed.ts`, numbers in `../food.ts` | `food.ts`, `client/view/food-lights.ts` | `food.ts`, `ui/buff-signs.ts` |
+| The bee of Honey-Glazed Carrots, which helps what grows in planters, only in worlds with gear (`/?test=honey`) | `bee.ts` | `bee.ts` | |
+| What the sausage, egg and cheese that enemies drop do in a fight once cooked, only in worlds with gear (`/?test=larder`) | `larder.ts`, `lure.ts` | `larder.ts` | |
 | Farming, only in the world `gear`: planters, garden plots, the pail, crops and where they grow wild | `farming.ts`, `wild-crops.ts`, `../crops.ts` | `farming.ts`, `../planter.ts`, `../crops.ts` | `farming.ts` |
-| Cooking, only in worlds with gear: the fire with its pot, dishes, and the recipe book that everyone shares. Bosses and wild plants bring its pages (`findPage`) (`WORLD=gear SHOW=cooking AT=55.4,65.9 npm run try`) | `cooking.ts`, `../dishes.ts`, healing in `../food.ts` | `cooking.ts`, `../dishes.ts` | `cooking.ts` |
-| Chopping star berries at a table, on a beat. Better knives and the haunted table are only on the try page of cooking, because how people get them isn't decided | `slicing.ts` | `slicing.ts`, all of it in `client/view/slicing/` | `slicing.ts` |
+| Cooking, only in worlds with gear: the station that grows from a pot to a kitchen in four steps, dishes, spices, and the recipe book that everyone shares. Bosses and wild plants bring its pages (`findPage`). Everyone has a cooking level of their own, `../cooks.ts` (`WORLD=gear SHOW=station AT=53.2,67.6 npm run try`) | `cooking.ts`, `../station.ts`, `../dishes.ts` | `cooking.ts`, `../kitchen.ts`, `../dishes.ts` | `cooking.ts` |
+| Spices: the fourth plant in a dish, each with one small trick while the dish works, only in worlds with gear (`/?test=spices`) | `spices.ts`, words and numbers in `../spices.ts` | `spices.ts` | `cooking.ts`, `food.ts` |
+| Chopping star berries at the station's board, on a beat, until its ghost does it | `slicing.ts` | `slicing.ts`, all of it in `client/view/slicing/` | `slicing.ts` |
 | Alpha 1.0, only in the world `gear`: off-hand and pendant buttons, the board, levels and shrines | `abilities.ts`, `build.ts`, `levels.ts`, `shrine-spots.ts` | `levels.ts` | `abilities.ts`, `levels.ts`, `ui/tip.ts` |
 
 The project's prototype plan says what each step does, and the task board says who is on it and what they agreed. Read your step's task and its notes first. What the steps hand to each other:
@@ -247,7 +270,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 ## Common changes
 
 - **A closer view of one place:** a screen can call `app.look({ x, z, wide, deep })`, and `null` to go back.
-- **New kind of saved data:** add an entry to the end of `UPGRADES` in `server/save.ts`. Never edit a merged one, because the live world has already run it. Add rows of the new kind to `tests/old-save.test.ts` too, so that the next entry is tried on a lived-in save.
+- **New kind of saved data:** worlds that a browser keeps have a list of their own (`docs/guide/solo.md`). For the server's, add an entry to the end of `UPGRADES` in `server/save.ts`. Never edit a merged one, because the live world has already run it. Add rows of the new kind to `tests/old-save.test.ts` too, so that the next entry is tried on a lived-in save.
 - **New message:** add it to `protocol.ts` and the type checker shows where it needs handling.
 
 ## Limits to keep in mind

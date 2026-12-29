@@ -48,4 +48,19 @@ describe('thistlehogs', () => {
     });
     for (const far of walked.values()) expect(far).toBeGreaterThan(3);
   });
+
+  it('take one treat and dig up one thing for it, however often someone asks', () => {
+    const w = woods();
+    w.run(5000);
+    const [hog] = allHogs(w.adventure), feed = () => FEATURES.hogs.ask!(w.adventure, w.ada, { feed: hog!.id, treat: 'unicorn_carrot' });
+    w.adventure.give(w.ada, { unicorn_carrot: 3 });
+    Object.assign(w.ada, { x: hog!.x + 0.8, z: hog!.z });
+    feed(); feed();
+    w.run(HOG.munch + HOG.dig + 1000);
+    Object.assign(w.ada, { x: hog!.x + 0.8, z: hog!.z });
+    feed();
+    w.run(HOG.munch + HOG.dig + 1000);
+    expect(w.adventure.bag(w.ada).unicorn_carrot).toBe(2);
+    expect([...w.adventure.thingsOf('loot')]).toHaveLength(1);
+  });
 });

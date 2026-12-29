@@ -1,7 +1,9 @@
 /* Over a plant in a planter that still grows: what it is and how long it takes. */
-#crop-sign { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #1d1830cc; color: #fff8e4; font-size: 14px; font-weight: 600; white-space: nowrap; pointer-events: none; }
-#crop-sign[hidden] { display: none; }
+#crop-sign, #chain-sign { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #1d1830cc; color: #fff8e4; font-size: 14px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+#crop-sign[hidden], #chain-sign[hidden] { display: none; }
 #crop-sign svg { width: 10px; height: 13px; fill: #8fd8f0; }
+#crop-sign .dark { display: flex; align-items: center; gap: 4px; color: #c9d0ff; }
+#crop-sign .dark svg { width: 12px; height: 12px; fill: #c9d0ff; }
 /* On a pail, on the bar and in the bag: one drop for each watering that is left. */
 .pours { position: absolute; z-index: 1; left: 0; right: 0; bottom: calc(5 * var(--p)); display: flex; justify-content: center; gap: max(1px, calc(1.5 * var(--p))); pointer-events: none; }
 .pours i { width: max(5.5px, calc(10 * var(--p))); height: max(5.5px, calc(10 * var(--p))); border: max(1.2px, calc(1.8 * var(--p))) solid #1d1830; border-radius: 0 60% 60% 60%; rotate: 45deg; background: #8d8794; }
@@ -11,3 +13,12 @@
 /* The small slot for the pail has no room for drops, so there it is one bar in as many parts. */
 #worn .kit .pours { left: 9%; right: 9%; bottom: 7%; gap: 1px; padding: 1px; border-radius: 3px; background: #1d1830; }
 #worn .kit .pours i { flex: 1; width: auto; min-width: 0; height: max(3px, calc(8 * var(--p))); border: 0; border-radius: 1px; rotate: none; }
+/* Ten waterings stand in two rows. */
+.pours.many { flex-wrap: wrap; left: 12%; right: 12%; }
+.pours.many i { width: max(4.5px, calc(8 * var(--p))); height: max(4.5px, calc(8 * var(--p))); flex: 0 0 auto; margin: 0 calc(1.5 * var(--p)); }
+#worn .kit .pours.many { flex-wrap: nowrap; left: 5%; right: 5%; }
+#worn .kit .pours.many i { flex: 1; width: auto; height: max(3px, calc(8 * var(--p))); margin: 0; }
+/* Over a rain chain: a drop for each morning that it still waters. */
+#chain-sign b { display: flex; gap: 4px; }
+#chain-sign i { width: 9px; height: 9px; border-radius: 0 60% 60% 60%; rotate: 45deg; background: #6d6680; }
+#chain-sign i.on { background: #6fe3ff; }

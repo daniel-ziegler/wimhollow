@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { DASH, STEP_MS, WALK_SPEED } from '../src/rules/config';
+import { combat, healthOf, hurtPlayer } from '../src/rules/features/combat';
 import { ITEMS } from '../src/rules/items';
 import { Land, type Move } from '../src/rules/land';
 import type { WorldMap } from '../src/rules/map';
@@ -66,5 +67,13 @@ describe('a dash', () => {
       expect(body.x).toBeLessThan(MID + 1.4);
     }
   });
+  it('still counts a moment after a blow where pictures are slow, but no longer than that, whatever a browser says', () => {
+    const blow = (late: number, after: number | null) => {
+      const g = game(); combat.ask!(g.adventure, g.ada, { late }); g.run(200);
+      const had = healthOf(g.adventure, g.ada).health; hurtPlayer(g.adventure, g.ada, 1, 0);
+      if (after !== null) { g.run(after); g.send(g.ada, EAST); }
+      g.run(1000); return had - healthOf(g.adventure, g.ada).health;
+    };
+    expect([blow(0, 50), blow(3, 50), blow(3, null), blow(1e9, 250)]).toEqual([1, 0, 1, 1]);
+  });
 });
-

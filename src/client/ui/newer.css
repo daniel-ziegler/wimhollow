@@ -9,6 +9,11 @@
 .trying-feel #newer .bar { width: min(68rem, calc(100vw - 15.5rem)); }
 .trying-feel #newer p { flex: 1 1 11rem; min-width: 0; }
 #newer .bar .buttons .plain { min-width: 7.6rem; }
+/* What it is about opens under the bar, no wider than up to the right side. --newer has it too, so what stands below moves down. */
+#newer .title { cursor: pointer; }
+#newer button.more.tells { display: inline-flex; justify-content: center; vertical-align: middle; width: 1.7rem; min-height: 1.5rem; margin-left: .15rem; padding: 0; }
+#newer .about { position: absolute; top: calc(100% + 6px); left: 0; width: min(44rem, calc(100vw - 21rem)); box-sizing: border-box; max-height: min(19rem, 40dvh); overflow-y: auto; overscroll-behavior: contain; display: grid; gap: .55rem; padding: .7rem 1.1rem .8rem; border-radius: 1.1rem; background: rgb(24 28 52 / .95); box-shadow: 0 .2rem .8rem rgb(0 0 0 / .3); font-size: .88rem; font-weight: 600; line-height: 1.4; scrollbar-width: thin; }
+#newer .about h3 { margin: 0; font: 800 .74rem/1.5 Nunito, sans-serif; color: #8ff5df; }
 #newer .saved { display: flex; align-items: center; color: #8ff5df; }
 #newer .saved button.plain { opacity: 1; text-decoration: underline; }
 #newer button:disabled { opacity: .4; }
@@ -65,13 +70,14 @@ body { --down: max(0px, var(--newer, 0px) - 2.75rem); }
 @media (max-width: 740px) {
   .trying-feel #newer .bar { width: calc(100vw - 11.2rem); max-width: none; padding: .4rem .5rem .4rem .7rem; border-radius: 1rem; }
   #newer .bar .buttons .plain { min-width: 0; }
+  #newer .about { width: calc(100vw - 1.6rem); padding: .6rem .8rem; }
   #newer button { min-height: 2.4rem; padding: .1rem .65rem; }
 }
 /* The open bag lies under all of this. */
 .in-bag #newer { display: none; }
 /* A comment is written between the sides, under the bar. */
-@media (min-width: 961px) and (min-height: 501px) { .trying-feel #note { top: calc(6.4rem + var(--down)); bottom: auto; width: min(34rem, calc(100vw - 40rem)); } }
-@media (max-width: 960px) { .trying-feel:has(#note:not([hidden])) :is(.feel-side, #newer .list) { visibility: hidden; } }
+@media (min-width: 961px) and (min-height: 501px) { .trying-feel #note:not(.aside) { top: calc(6.4rem + var(--down)); bottom: auto; width: min(34rem, calc(100vw - 40rem)); } }
+@media (max-width: 960px) { .trying-feel:has(#note:not([hidden], .aside)) :is(.feel-side, #newer .list) { visibility: hidden; } }
 /* What a fight shows at the top in the middle begins below the bar, between the sides. */
 @media (min-width: 741px) and (min-height: 501px) { .trying-feel :is(#toad-bar, #boss-bar, #waves) { top: calc(3.8rem + var(--down)); max-width: calc(100vw - 33rem); min-width: 0; } .trying-feel .endless-line { top: calc(3.6rem + var(--down)); } .trying-feel #hud:has(:is(#toad-bar, #boss-bar, #waves):not([hidden])) #notice { margin-top: 1.6rem; } }
 /* What to do with the thing being tried, for a few seconds, between the sides too. */

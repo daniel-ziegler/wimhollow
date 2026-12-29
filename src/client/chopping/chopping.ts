@@ -9,6 +9,8 @@ import { itemInfo, type ItemId } from '../../rules/items';
 import type { Move } from '../../rules/land';
 import { clamp, out3, smooth } from '../../rules/numbers';
 import { arriving } from '../arriving';
+import { pressedAt } from '../pace';
+import { closestIn, Seen } from '../seen';
 import type { Game, Person } from '../game';
 import type { Clear } from '../keep-clear';
 import { TO_CAMERA } from '../mining/rock';
@@ -312,9 +314,17 @@ export class Chopping implements Scene {
   steer(own: Move | null): Move | null { return this.mine.blow ? null : own; }
 
   // ---- blows ----
-  /** A blow right now. The light stops exactly where the last picture showed it, and then goes back out from there. */
+  /** Where the light was for whoever pressed: where the last picture showed it, or on its way from there. */
+  private struck() {
+    const { q, long, ran } = this, [from, to] = this.seen.span(pressedAt()), near = Math.round(q + Math.max(0, to - ran) / long);
+    if (near === this.taken) return q;
+    // Never back to a pass that is over.
+    return Math.max(this.taken + 0.5, q + (closestIn([from, to], ran + (near - q) * long) - ran) / long);
+  }
+  private readonly seen = new Seen();
+  /** A blow right now. The light stops where people struck, and then goes back out from there. */
   private strike() {
-    const t = this.here(), { me, mine, axe, q, long } = this, near = Math.round(q);
+    const t = this.here(), { me, mine, axe, long } = this, q = this.struck(), near = Math.round(q);
     if (!t || !me || !axe || this.held || near === this.taken) return;
     if (mine.blow) this.land(this.game.you, mine, mine.blow);
     if (this.now - this.stroke > HELD.rests) this.streak = 0;
@@ -459,7 +469,7 @@ export class Chopping implements Scene {
 
   // ---- every picture ----
   frame(now: number, elapsed: number, near?: Near) {
-    this.now = now; if (near) this.inView = near;
+    this.now = now; this.seen.frame(now, elapsed); if (near) this.inView = near;
     if (this.held && now >= this.held.until) { this.long = this.held.next; this.held = null; this.heard = -1; }
     if (!this.held) { this.q += Math.min(200, now - (this.ran || now)) / this.long; this.reach += (REACH[isBig(this.long) ? 'big' : 'quick'] - this.reach) * Math.min(1, elapsed / 130); }
     this.ran = now;

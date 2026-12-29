@@ -1,14 +1,18 @@
-// The front door. Pages and scripts are served by Cloudflare before this runs, so only /api/ requests get here.
-import { codeIsSet, codeMatches, hasPass, makePassCookie, readsNotes } from './door';
+// The front door. Cloudflare serves scripts and pictures before this runs, so only /api/ requests get here, and the page itself (lab.ts).
+import { codeIsSet, codeMatches, hasNotePass, hasPass, isAging, makeNotePass, makePassCookie, readsNotes, readsSpeeds } from './door';
+import { ALPHA } from '../rules/alpha';
 import { ATTEMPTS_PATH } from '../rules/attempts';
 import { HOME, isSharedWorld } from '../rules/lands';
-import { ANSWERS_PATH, isMine, MINE, MOST, NOTES_PATH, takesNotes, TESTS_PATH } from '../rules/notes';
+import { ANSWERS_PATH, copyFrom, isMine, MINE, MOST, NOTE_PASS_PATH, NOTES_PATH, takesNotes, TESTS_PATH } from '../rules/notes';
 import { PLAYTEST_PATH } from '../rules/playtest';
+import { MOST_REPORT, REPORT_DONE_PATH, REPORTS_PATH } from '../rules/reports';
+import { MOST_PLAY, PLAYS_FORGET_PATH, PLAYS_PATH } from '../rules/plays';
 import { WIM_PATH } from '../rules/wim-lines';
 import { SPEEDS_PATH } from '../rules/speeds';
 import { HEALTH_PATH } from './health';
 import type { WorldHost } from './host-cloudflare';
-import type { NoteHost } from './note-host';
+import { page } from './lab';
+import { FROM, type NoteHost } from './note-host';
 import { INSIDE, type PlaytestHost } from './playtest-host';
 import type { SpeedHost } from './speed-host';
 
@@ -40,15 +44,24 @@ const answer = (status: number, body: object, headers: Record<string, string> = 
 /** Limits guesses by network, because one home can use billions of IPv6 addresses. */
 const network = (ip: string) => ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;
 
+/** All that the alpha's server does: take reports and how people play, and show both to whoever has the family code. */
+const IN_ALPHA = ['/api/status', '/api/enter', REPORTS_PATH, REPORT_DONE_PATH, PLAYS_PATH, PLAYS_FORGET_PATH];
+
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
+    if (!url.pathname.startsWith('/api/')) return page(request, env.ASSETS);
+    // The alpha's own Worker (wrangler.alpha.jsonc) has no worlds and no notes, so nothing else is even asked there.
+    if (ALPHA && !IN_ALPHA.includes(url.pathname)) return answer(404, { state: 'not-found' });
     const code = env.FAMILY_CODE;
     if (!codeIsSet(code)) return answer(503, { state: 'not-set-up' });
     const inside = () => hasPass(code, request.headers.get('Cookie'), Date.now());
 
-    if (url.pathname === '/api/status' && request.method === 'GET')
-      return answer(200, { state: (await inside()) ? 'inside' : 'outside' });
+    if (url.pathname === '/api/status' && request.method === 'GET') {
+      if (!(await inside())) return answer(200, { state: 'outside' });
+      // Whoever comes back now and then never has to log in again.
+      return answer(200, { state: 'inside' }, isAging(request.headers.get('Cookie'), Date.now()) ? { 'Set-Cookie': await makePassCookie(code, Date.now(), url.protocol === 'https:') } : {});
+    }
 
     // How the world is doing, without a pass, because whoever repairs it may have none. It starts the world if nobody plays, so not too often.
     if (url.pathname === HEALTH_PATH && request.method === 'GET') {
@@ -67,16 +80,22 @@ export default {
       return isSharedWorld(name) ? env.WORLD.getByName(name).fetch(request) : answer(404, { state: 'not-found' });
     }
 
-    if (url.pathname.startsWith(`${PLAYTEST_PATH}/`)) return playtest(request, env, url, await inside());
+    if (!ALPHA && url.pathname.startsWith(`${PLAYTEST_PATH}/`)) return playtest(request, env, url, await inside());
 
-    // Everyone's frame rates. Reading them works by opening the address too.
-    if (url.pathname === SPEEDS_PATH && request.method === 'GET') return (await inside()) ? env.SPEEDS.getByName('all').fetch(request) : answer(401, { state: 'outside' });
+    // Everyone's frame rates. Reading them works by opening the address too, and for Claude with a key.
+    if (url.pathname === SPEEDS_PATH && request.method === 'GET') return (await inside()) || (await readsSpeeds(request.headers.get('Authorization'))) ? env.SPEEDS.getByName('all').fetch(request) : answer(401, { state: 'outside' });
 
     // Notes from inside the game. Only Claude's key reads them, because they can be about what somebody made.
     if (url.pathname === NOTES_PATH && request.method === 'GET') {
       if (!takesNotes(url.hostname) || !(await readsNotes(request.headers.get('Authorization')))) return answer(404, { state: 'not-found' });
       return env.NOTES.getByName('all').fetch(request);
     }
+
+    // Problems that players reported. Only the team reads them: whoever has the family code, and Claude with the key for notes.
+    if (url.pathname === REPORTS_PATH && request.method === 'GET') return (await inside()) || (await readsNotes(request.headers.get('Authorization'))) ? env.NOTES.getByName('reports').fetch(request) : answer(401, { state: 'outside' });
+
+    // How people play the alpha, read by the same (rules/plays.ts).
+    if (url.pathname === PLAYS_PATH && request.method === 'GET') return (await inside()) || (await readsNotes(request.headers.get('Authorization'))) ? env.NOTES.getByName('plays').fetch(request) : answer(401, { state: 'outside' });
 
     // What there is to try. Players read it, and only Claude's key changes it.
     if (url.pathname === TESTS_PATH && takesNotes(url.hostname)) {
@@ -97,8 +116,37 @@ export default {
     // What people wrote for Wim on the page /wim. The live game has only its own words.
     if (url.pathname === WIM_PATH && request.method === 'GET' && takesNotes(url.hostname)) return (await inside()) ? env.NOTES.getByName('wim').fetch(request) : answer(401, { state: 'outside' });
 
+    // Comments from a test copy of this same game. Its browser has no login here, but a note pass that was given to that copy.
+    const copy = url.pathname === NOTES_PATH ? copyFrom(request.headers.get('Origin'), url.hostname) : null;
+    if (copy !== null) {
+      const open = { 'Access-Control-Allow-Origin': `https://${copy}`, Vary: 'Origin' };
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...open, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' } });
+      const said = request.method !== 'POST' ? answer(404, { state: 'not-found' }) : await hasNotePass(code, copy, request.headers.get('Authorization'), Date.now()) ? await addNote(request, env) : answer(401, { state: 'outside' });
+      return new Response(said.body, { status: said.status, headers: { ...Object.fromEntries(said.headers), ...open } });
+    }
+
     // Everything below changes something, so it must come from our own page and not another website.
     if (request.headers.get('Origin') !== url.origin) return answer(403, { state: 'wrong-site' });
+
+    // Anyone who plays can report a problem, without the family code. So it takes little, and not often (rules/reports.ts).
+    if (url.pathname === REPORTS_PATH && request.method === 'POST') {
+      const from = network(request.headers.get('CF-Connecting-IP') ?? 'local');
+      if (Number(request.headers.get('Content-Length') ?? Infinity) > MOST_REPORT) return answer(413, { state: 'too-long' });
+      if (!(await env.GUESSES.limit({ key: `report ${from}` })).success) return answer(429, { state: 'wait' });
+      return env.NOTES.getByName('reports').fetch(new Request(url, { method: 'POST', body: await request.text(), headers: { [FROM]: from } }));
+    }
+    if (url.pathname === REPORT_DONE_PATH && request.method === 'POST') {
+      if (!(await inside())) return answer(401, { state: 'outside' });
+      if (Number(request.headers.get('Content-Length') ?? Infinity) > MOST_REPORT) return answer(413, { state: 'too-long' });
+      return env.NOTES.getByName('reports').fetch(request);
+    }
+
+    // Whoever agreed to it sends how they play, without the family code, and can have it deleted.
+    if ((url.pathname === PLAYS_PATH || url.pathname === PLAYS_FORGET_PATH) && request.method === 'POST') {
+      if (Number(request.headers.get('Content-Length') ?? Infinity) > MOST_PLAY * 2) return answer(413, { state: 'too-long' });
+      if (!(await env.GUESSES.limit({ key: `play ${network(request.headers.get('CF-Connecting-IP') ?? 'local')}` })).success) return answer(429, { state: 'wait' });
+      return env.NOTES.getByName('plays').fetch(new Request(url, { method: 'POST', body: await request.text() }));
+    }
 
     if (url.pathname === SPEEDS_PATH && request.method === 'POST') return (await inside()) ? env.SPEEDS.getByName('all').fetch(request) : answer(401, { state: 'outside' });
 
@@ -109,10 +157,12 @@ export default {
     }
 
     if (url.pathname === NOTES_PATH && request.method === 'POST' && takesNotes(url.hostname)) {
+      return (await inside()) ? addNote(request, env) : answer(401, { state: 'outside' });
+    }
+    if (url.pathname === NOTE_PASS_PATH && request.method === 'POST' && takesNotes(url.hostname)) {
       if (!(await inside())) return answer(401, { state: 'outside' });
-      if (!(await env.GUESSES.limit({ key: `note ${network(request.headers.get('CF-Connecting-IP') ?? 'local')}` })).success) return answer(429, { state: 'wait' });
-      if (Number(request.headers.get('Content-Length') ?? Infinity) > (MOST.text + MOST.about) * 4 + MOST.picture) return answer(413, { state: 'too-long' });
-      return env.NOTES.getByName('all').fetch(request);
+      const wants = copyFrom(url.searchParams.get('for'), url.hostname);
+      return wants === null ? answer(400, { state: 'not-a-copy' }) : answer(200, { pass: await makeNotePass(code, wants, Date.now()) });
     }
 
     if (url.pathname === '/api/enter' && request.method === 'POST') {
@@ -131,6 +181,13 @@ export default {
     return answer(404, { state: 'not-found' });
   },
 } satisfies ExportedHandler<Env>;
+
+/** Whoever calls this has checked who it is. */
+async function addNote(request: Request, env: Env): Promise<Response> {
+  if (!(await env.GUESSES.limit({ key: `note ${network(request.headers.get('CF-Connecting-IP') ?? 'local')}` })).success) return answer(429, { state: 'wait' });
+  if (Number(request.headers.get('Content-Length') ?? Infinity) > (MOST.text + MOST.about) * 4 + MOST.picture) return answer(413, { state: 'too-long' });
+  return env.NOTES.getByName('all').fetch(request);
+}
 
 /** What changes nothing. */
 const PLAYTEST_READS = ['state', 'list', 'file'];

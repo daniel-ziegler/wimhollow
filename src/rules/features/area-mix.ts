@@ -30,24 +30,21 @@ export const AMOUNTS = {
   rose_truffle: { caps: 6 },
   moon_moss: { hollow: 6, caps: 2, shelves: 12, 'region-bells': 1 },
   // Of the crops, each of these is a small patch. Raise PATCHES in wild-crops.ts after a change to them, not SPREAD.
-  wild_dewberry: { meadow: 8, birches: 8 },
-  wild_bellsquash: { meadow: 8, flowers: 8 },
-  wild_starberry: { meadow: 9, birches: 4 },
-  wild_moonmorel: { hollow: 4, glow: 2, puffs: 8 },
-  wild_elderberry: { meadow: 5, giants: 5 },
-  wild_bell_oats: { meadow: 6, flowers: 5 },
-  wild_crook_barley: { meadow: 5, birches: 5 },
-  wild_unicorn_carrot: { meadow: 7, flowers: 6 },
-  wild_lantern_gourd: { meadow: 5, brook: 5 },
-  wild_acorn_squash: { meadow: 6, giants: 4 },
-  wild_bilberry: { hollow: 3, caps: 5 },
-  wild_buckwheat: { hollow: 3, puffs: 5 },
-  wild_braided_rye: { hollow: 3, shelves: 5 },
-  wild_button_squash: { hollow: 4, caps: 4 },
-  wild_dusk_gourd: { hollow: 3, glow: 5 },
-  wild_heartbeet: { hollow: 3, shelves: 5 },
+  // A few kinds grow all over the forest or the Hollow, and each of the eight large areas has one that grows only there.
+  wild_dewberry: { meadow: 24, brook: 7 },
+  wild_starberry: { meadow: 9, flowers: 2, birches: 3 },
+  wild_unicorn_carrot: { meadow: 4, giants: 7 },
+  wild_acorn_squash: { giants: 7 },
+  wild_elderberry: { birches: 8 },
+  wild_bellsquash: { flowers: 9 },
+  wild_lantern_gourd: { brook: 7 },
+  wild_moonmorel: { hollow: 6, shelves: 3, glow: 2 },
+  wild_bilberry: { hollow: 5, puffs: 3, caps: 2 },
+  wild_button_squash: { caps: 7 },
+  wild_buckwheat: { puffs: 7 },
+  wild_heartbeet: { shelves: 7 },
   // The rarest one.
-  wild_moon_truffle: { hollow: 1, glow: 3 },
+  wild_moon_truffle: { glow: 5 },
 } as const satisfies { readonly [thing: string]: Amounts };
 /** Saved with a world, as the note `gathering:spread`: which round of the amounts it has. */
 export const SPREAD = 7;
@@ -103,12 +100,12 @@ export const ON_WIDE_MOUNTAIN: { readonly [thing: string]: readonly (readonly [u
 
 /** Which enemies live in each large area, by how many of ten homes. Elsewhere it is up to the habits in kinds/. */
 export const LIVES: { readonly [P in Place]?: { readonly [K in ImpKind]?: number } } = {
-  giants: { cub: 8, imp: 2 },
+  giants: { cub: 5, thistlurk: 3, imp: 2 },
   // Chanterelles like to grow under birches, and a Whirligill is one.
-  birches: { whirl: 5, imp: 3, cub: 2 },
+  birches: { whirl: 5, imp: 3, cub: 1, thistlurk: 1 },
   flowers: { hive: 6.5, imp: 3.5 },
   // What a Totterstack drops is a stone, so it fits between the boulders.
-  brook: { imp: 5, totter: 3, cub: 2 },
+  brook: { imp: 5, totter: 3, cub: 1, thistlurk: 1 },
   caps: { totter: 9, whirl: 1 },
   glow: { bellstilt: 10 },
   // As if they had felled the trees.

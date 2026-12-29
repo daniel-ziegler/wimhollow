@@ -11,6 +11,7 @@ import { freeFist, onBlade, tipOf } from '../people';
 import { BlowSparks } from './blow-sparks';
 import { FACING } from './combat';
 import { tuned } from '../../tune';
+import { airOf } from '../wind/wind';
 import type { FeatureView, Scene } from './scene';
 
 /** From the bright middle to the edge, as the patches themselves look. */
@@ -18,7 +19,7 @@ const COLORS: { readonly [I in ItemId]?: readonly string[] } = { firefly: ['#fff
 const PLAIN = COLORS.firefly!;
 /** In milliseconds: how many lights one on its way leaves behind itself, and how long a blow still counts after the server says that the strength is used up, because it shows a moment later. */
 const TAIL = 6, GRACE = 380;
-const LIGHTS = tuned('firefly', 'Light between your gear, for any patch', { flies: 300, size: 1, arc: 0.55, sparks: 12, every: 55, glows: 380, ring: 1.5, lasts: 300 }, { flies: ['Time on its way, ms', 60, 1000], size: ['Size', 0.2, 4], arc: ['How high it flies', 0, 2], sparks: ['Sparks when it arrives', 0, 40], every: ['On the blade: time between lights, ms', 15, 300], glows: ['On the blade: how long they glow, ms', 80, 1500], ring: ['Ring of the last hit: size', 0.4, 4], lasts: ['Ring of the last hit: time, ms', 80, 1000] });
+const LIGHTS = tuned('firefly', 'Light between your gear, for any patch', { flies: 300, size: 1, arc: 0.55, sparks: 12, every: 55, glows: 380, ring: 1.5, lasts: 300 }, { flies: ['Time on its way, ms', 60, 1000], size: ['Size', 0.2, 4], arc: ['How high it flies', 0, 2], sparks: ['Sparks when it arrives', 0, 40], every: ['On the blade: time between lights, ms', 15, 300], glows: ['On the blade: how long they glow, ms', 80, 1500], ring: ['Gust of the last hit: size', 0.4, 4], lasts: ['Gust of the last hit: time, ms', 80, 1000] });
 const MOST = 180;
 
 interface Dot { x: number; y: number; z: number; size: number; at: number; lasts: number; rises: number; colors: readonly THREE.Color[] }
@@ -29,10 +30,8 @@ function live(game: Game): Scene {
   const made = new Map<string, readonly THREE.Color[]>(), colorsOf = (item: ItemId | null) => { const key = item && COLORS[item] ? item : 'firefly'; return made.get(key) ?? made.set(key, (COLORS[key as ItemId] ?? PLAIN).map(c => new THREE.Color(c))).get(key)!; };
   const dots = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 14), new THREE.MeshBasicMaterial({ depthTest: false, depthWrite: false, transparent: true }), MOST * 2);
   dots.setColorAt(0, new THREE.Color(PLAIN[0])); dots.count = 0; dots.frustumCulled = false; dots.renderOrder = 5;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
-  ring.visible = false; ring.renderOrder = 3; ring.position.y = 0.1;
-  group.add(dots, sparks.mesh, ring);
-  let all: Dot[] = [], lights: Light[] = [], charged: { item: ItemId; until: number } | null = null, next = 0, ringAt = -1e9;
+  group.add(dots, sparks.mesh);
+  let all: Dot[] = [], lights: Light[] = [], charged: { item: ItemId; until: number } | null = null, next = 0;
   /** Which patch last gave the main hand something. */
   let gave: ItemId = 'firefly';
 
@@ -50,7 +49,7 @@ function live(game: Game): Scene {
 
   return {
     group, early: true,
-    welcome() { all = []; lights = []; charged = null; ring.visible = false; },
+    welcome() { all = []; lights = []; charged = null; },
     news(news) {
       const m = news as BetweenNews | ChainNews, now = performance.now();
       if ('lit' in m) {
@@ -89,18 +88,16 @@ function live(game: Game): Scene {
       fight.lent = !charged ? null : charged.item === 'balm_leaf' ? 'mends' : 'stronger';
       const colors = charged && colorsOf(charged.item);
       if (charged?.until === Infinity && now >= next && place('weapon', spot, 0.35 + Math.random() * 0.65)) { next = now + LIGHTS.every; dot(spot, LIGHTS.size * (0.07 + Math.random() * 0.07), now, LIGHTS.glows, 0.5, colors!); }
-      let near = Infinity;
+      let near = Infinity, gust: { x: number; z: number } | null = null;
       if (colors) for (const h of fight.happened) {
         if (h.t !== 'hit' || h.by !== game.you || h.far) continue;
         sparks.throw(h.x, 0.6, h.z, h.dir, 14, 1.4, colors, 0);
-        // One ring for a whole blow, around whoever is closest.
+        // One gust for a whole blow, around whoever is closest. It is not quite round, because a round one gets a ring (view/wind/burst.ts).
         const gap = Math.hypot(h.x - game.position.x, h.z - game.position.z);
-        if (gap < near && (fight.swings.get(game.you)?.move ?? -1) === WEAPONS[fight.weapon].moves.length - 1) { near = gap; ringAt = now; ring.position.x = h.x; ring.position.z = h.z; ring.material.color.copy(colors[1]!); }
+        if (gap < near && (fight.swings.get(game.you)?.move ?? -1) === WEAPONS[fight.weapon].moves.length - 1) { near = gap; gust = { x: h.x, z: h.z }; }
       }
-      const t = (now - ringAt) / LIGHTS.lasts;
-      ring.visible = t < 1;
-      if (ring.visible) { ring.scale.setScalar(0.3 + (LIGHTS.ring - 0.3) * (1 - (1 - t) ** 3)); ring.material.opacity = 0.95 * (1 - t * t); }
 
+      if (gust) airOf(game).burst({ element: 'wind', ...gust, from: 0.2, far: LIGHTS.ring, at: now, ends: now + LIGHTS.lasts, air: 1.2, things: 0, half: Math.PI * 0.99 });
       // Two flat circles each: the color, and the bright middle on top. All the outer ones come first.
       all = all.filter(d => now - d.at < d.lasts);
       all.forEach((d, i) => {

@@ -1,16 +1,26 @@
-/* The menu of stages (?stages), under the small map. */
-#stages { width: min(15.5rem, calc(100vw - 1.6rem)); display: grid; gap: .35rem; }
-#side #stages .fold { justify-self: start; display: flex; align-items: center; gap: .6rem; min-height: 2.4rem; padding: .3rem .9rem; border: 3px solid #1d1830; background: #ead3ab; color: #1d1830; }
-#stages .fold i { width: .5rem; height: .5rem; border: solid; border-width: 0 2.5px 2.5px 0; transform: translateY(-.12rem) rotate(45deg); }
-#stages .fold[aria-expanded='true'] i { transform: translateY(.12rem) rotate(-135deg); }
-#stages ol { margin: 0; padding: .55rem; list-style: none; display: grid; gap: .3rem; max-height: calc(100dvh - 27rem); min-height: 9rem; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; border: 3px solid #1d1830; border-radius: 1rem; background: #fbf3dcf2; color: #1d1830; scrollbar-width: thin; scrollbar-color: #b08a5c transparent; }
-#stages ol[hidden] { display: none; }
-#stages .part { margin: .35rem .2rem 0; font: 600 .82rem/1.2 Fredoka, sans-serif; color: #7a5a38; }
-#stages .part:first-child { margin-top: 0; }
-#side #stages li button { width: 100%; min-height: 2.5rem; display: grid; gap: .1rem; padding: .35rem .6rem; border: 2px solid #1d183026; border-radius: .7rem; background: #f3e4c4; color: #1d1830; box-shadow: none; text-align: left; line-height: 1.2; }
-#side #stages li button:hover { background: #ead3ab; }
-#side #stages li button[aria-current] { border-color: #1d1830; background: #d9ae78; }
-#side #stages li button.goes { opacity: .6; }
-#stages li strong { font-size: .92rem; }
-#stages li small { font-size: .76rem; font-weight: 500; color: #4f4152; }
-@media (max-width: 740px), (max-height: 500px) { #stages ol { max-height: 46dvh; } }
+/* The menu of stages and the one of subbiomes, under the small map. */
+.jumps { width: min(15.5rem, calc(100vw - 1.6rem)); display: grid; gap: .35rem; }
+.jumps .top { display: flex; flex-wrap: wrap; gap: .4rem; }
+#side .jumps .fold { display: flex; align-items: center; gap: .6rem; }
+#side .jumps .top button { min-height: 2.4rem; padding: .3rem .9rem; border: 3px solid #1d1830; background: #ead3ab; color: #1d1830; }
+.jumps .fold i { width: .5rem; height: .5rem; border: solid; border-width: 0 2.5px 2.5px 0; transform: translateY(-.12rem) rotate(45deg); }
+.jumps .fold[aria-expanded='true'] i { transform: translateY(.12rem) rotate(-135deg); }
+.jumps ol { margin: 0; padding: .55rem; list-style: none; display: grid; gap: .3rem; max-height: calc(100dvh - 30rem); min-height: 9rem; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; border: 3px solid #1d1830; border-radius: 1rem; background: #fbf3dcf2; color: #1d1830; scrollbar-width: thin; scrollbar-color: #b08a5c transparent; }
+.jumps ol[hidden] { display: none; }
+.jumps .part { margin: .35rem .2rem 0; font: 600 .82rem/1.2 Fredoka, sans-serif; color: #7a5a38; }
+.jumps .part:first-child { margin-top: 0; }
+#side .jumps li button { width: 100%; min-height: 2.5rem; display: grid; gap: .1rem; padding: .35rem .6rem; border: 2px solid #1d183026; border-radius: .7rem; background: #f3e4c4; color: #1d1830; box-shadow: none; text-align: left; line-height: 1.2; }
+#side .jumps li button:hover { background: #ead3ab; }
+#side .jumps li button[aria-current] { border-color: #1d1830; background: #d9ae78; }
+#side .jumps li button.goes { opacity: .6; }
+.jumps .note { margin: .1rem .2rem 0; font-size: .78rem; font-weight: 600; line-height: 1.3; color: #4f4152; }
+.jumps li strong { font-size: .92rem; }
+.jumps li small { font-size: .76rem; font-weight: 500; color: #4f4152; }
+/* Short names, two beside each other. */
+#go-to ol { grid-template-columns: 1fr 1fr; }
+#go-to .part { grid-column: 1 / -1; }
+#side #go-to li button { height: 100%; align-content: center; padding: .25rem .5rem; }
+#go-to li strong { font-size: .84rem; }
+/* One under the other, because the goals are beside it. */
+@media (max-width: 740px) { .jumps .top { flex-direction: column; align-items: start; } }
+@media (max-width: 740px), (max-height: 500px) { .jumps ol { max-height: 46dvh; } }

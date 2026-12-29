@@ -40,6 +40,7 @@ class StackScene implements Scene {
   private now = performance.now(); /** When the next ring of light may come. */ private rings = 0;
   constructor(private readonly game: Game) {
     this.elements = elementsOf(game); this.fight = fightOf(game);
+    this.elements.stacks = this.on;
     this.group.add(...this.threads);
   }
   welcome() { this.on.clear(); this.elements.wears.clear(); this.ties = []; this.runs.clear(); this.later.length = 0; }
@@ -85,8 +86,20 @@ class StackScene implements Scene {
         this.rings = this.now + 2800;
         this.draw('radiance', 900, fx => { const { at, reach, many } = m.at[0]!, { x, z } = this.body(at).at(); fx.ring('radiance', x, z, 0.3, reach, 260 + 200 * Math.min(1, many / 5)); });
         break;
+      case 'flare':
+        // The flames on them go up all at once, higher with more stacks.
+        m.at.forEach(({ at, many, of }, n) => this.in(n * 35, () => this.draw(of, 900, fx => {
+          const b = this.body(at), { x, y, z } = b.at(), full = Math.min(1.6, many / FULL);
+          fx.open(of, b.at, null, 0.5 + 0.35 * full, 0.35 + 0.4 * full, []); fx.lift(of, b.at, 3 + Math.round(5 * full), 650);
+          if (!n) fx.flash(x, y, z, 0.3 + 0.3 * full);
+        })));
+        break;
       case 'share': this.runs.set(m.at[0], this.now + 260); break;
-      case 'deep': { const b = this.body(m.at); if (m.part > 0.15) this.draw('shadow', 700, fx => { const { x, z } = b.at(); fx.open('shadow', b.at, null, 0.45 + 0.85 * m.part, 0.4 + 0.7 * m.part, []); if (m.part >= 1) fx.ring('shadow', x, z, 1.3, 0.2, 260); }); break; }
+      case 'deep': {
+        const b = this.body(m.at);
+        if (m.part > 0.15) this.draw('shadow', 700, fx => { const { x, z } = b.at(); fx.open('shadow', b.at, null, 0.45 + 0.85 * m.part, 0.4 + 0.7 * m.part, []); if (m.part >= 1) fx.ring('shadow', x, z, 1.3, 0.2, 260); });
+        break;
+      }
       case 'heal': { const from = this.body(m.at), many = this.on.get(m.at[0])?.has.find(h => h.element === 'life')?.many ?? 1; this.draw('life', 900, fx => { for (const id of m.to) { fx.strand('life', from.at, this.person(id), { run: 140, stay: 130, go: 200, size: 0.45 + 0.12 * many, bow: 0.18, many: many > 3 ? 2 : 1 }); fx.lift('life', this.person(id), 1 + Math.round(many / 3), 700); } }); break; }
     }
   }

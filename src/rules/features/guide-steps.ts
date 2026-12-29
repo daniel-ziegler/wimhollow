@@ -36,13 +36,20 @@ function readStep(adventure: Adventure, saved: unknown): GuideStep {
 /** How far one person is, saved by their key. Never rename it. */
 export const ownStepNote = (key: string) => `guide:step:${key}`;
 /** What this person is learning now. On the shorter trail that is the same for everyone. */
-export function ownStep(adventure: Adventure, player: Player): GuideStep | null {
+export const ownStep = (adventure: Adventure, player: Player): GuideStep | null => stepOfKey(adventure, adventure.key(player));
+function stepOfKey(adventure: Adventure, key: string): GuideStep | null {
   const group = guideStep(adventure);
-  return group === null || !adventure.intro ? group : readStep(adventure, adventure.recall(ownStepNote(adventure.key(player))));
+  return group === null || !adventure.intro ? group : readStep(adventure, adventure.recall(ownStepNote(key)));
 }
 export const hasOwnReached = (adventure: Adventure, player: Player, step: GuideStep) => { const steps = stepsOf(adventure.intro), now = ownStep(adventure, player); return now !== null && steps.indexOf(now) >= steps.indexOf(step); };
 /** Whether someone still goes along the longer trail by themselves, up to the Seamantis. Until she is beaten, their recipes and fence puzzles are their own, and nothing that others solve or learn reaches them. */
-export const isOnOwn = (adventure: Adventure, player: Player) => adventure.intro && ownStep(adventure, player) !== null && !hasOwnReached(adventure, player, 'sew');
+export const isOnOwn = (adventure: Adventure, player: Player) => isKeyOnOwn(adventure, adventure.key(player));
+/** The same for someone who may not be here now. */
+export function isKeyOnOwn(adventure: Adventure, key: string): boolean {
+  if (!adventure.intro) return false;
+  const now = stepOfKey(adventure, key);
+  return now !== null && INTRO_STEPS.indexOf(now as (typeof INTRO_STEPS)[number]) < INTRO_STEPS.indexOf('sew');
+}
 
 /** Within so many tiles of the Seamantis people count as there. */
 const TOGETHER = 14;

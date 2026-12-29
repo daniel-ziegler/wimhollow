@@ -1,4 +1,4 @@
-// How a flying fireball looks, yours and the Wartlock's: a round ball in clean colors, without a line around it. Its flames all come out of the middle of the ball,
+// How the Wartlock's flying fireball looks, and the sparks of both, yours too (pack/ball-fire.ts): a round ball in clean colors, without a line around it. Its flames all come out of the middle of the ball,
 // and bits of them break off and burn out behind it as sparks.
 import * as THREE from 'three';
 import type { Fire } from '../fire';
@@ -7,13 +7,13 @@ import { bare, join, part } from '../shapes';
 /** The radius of the ball in tiles, and how much room the shader has around it, in such radii: behind, before and to the sides. */
 const RADIUS = 0.25, ROOM = { back: 7.6, front: 1.7, side: 2.6 };
 
-const VERTEX = /* glsl */`uniform vec3 uWay; uniform float uSize; out vec2 vAt;
+const VERTEX = /* glsl */`uniform vec3 uWay; uniform float uSize, uNear; out vec2 vAt;
 void main() {
   vec4 mid = viewMatrix*modelMatrix*vec4(0., 0., 0., 1.); vec2 way = normalize((viewMatrix*vec4(uWay, 0.)).xy);
   vAt = vec2(mix(-${ROOM.back.toFixed(1)}, ${ROOM.front.toFixed(1)}, uv.x), (uv.y*2. - 1.)*${ROOM.side.toFixed(1)});
   mid.xy += (way*vAt.x + vec2(-way.y, way.x)*vAt.y)*${RADIUS}*uSize;
-  // Nearer than its middle, so that the ground doesn't cut it.
-  mid.z += .5*max(1., uSize); gl_Position = projectionMatrix*mid;
+  // Nearer than its middle, so that the ground doesn't cut it. Not where it flies into somebody, who hides it then.
+  mid.z += .5*max(1., uSize)*uNear; gl_Position = projectionMatrix*mid;
 }`;
 const FRAGMENT = /* glsl */`precision highp float; in vec2 vAt; out vec4 o; uniform float uTime, uLong;
 float h1(vec2 p) { p = fract(p*vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.x*7.3); }
@@ -68,19 +68,24 @@ export function shed(fire: Fire, at: THREE.Vector3Like, dir: THREE.Vector3Like, 
 export class FlatBall {
   readonly mesh;
   /** way: where it flies. size: 1 for the one that people throw. */
-  constructor(way: number, private readonly size = 1) {
+  constructor(way: number, private size = 1) {
     this.mesh = new THREE.Mesh(sheet, new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: { uWay: { value: new THREE.Vector3(Math.sin(way), 0, Math.cos(way)) }, uTime: { value: 0 }, uLong: { value: 0 }, uSize: { value: size } },
+      uniforms: { uWay: { value: new THREE.Vector3(Math.sin(way), 0, Math.cos(way)) }, uTime: { value: 0 }, uLong: { value: 0 }, uSize: { value: size }, uNear: { value: 1 } },
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 11;
   }
+  /** For one that is still growing. tail: how long its tail is, from 0 to 1. */
+  tail(long: number) { this.mesh.material.uniforms.uLong!.value = long; }
+  grow(size: number) { this.size = size; this.mesh.material.uniforms.uSize!.value = size; }
   /** age: seconds since it was thrown. Its tail grows out of the hand. dir: where it flies now, for one that rises or falls. */
   show(x: number, y: number, z: number, age: number, dir?: THREE.Vector3Like) {
     if (dir) this.mesh.material.uniforms.uWay!.value.copy(dir);
     this.mesh.position.set(x, y, z);
     this.mesh.material.uniforms.uTime!.value = age; this.mesh.material.uniforms.uLong!.value = Math.min(1, 0.25 + (age * 5) / this.size);
   }
+  /** From 1 in the open to 0 inside somebody. */
+  sink(near: number) { this.mesh.material.uniforms.uNear!.value = near; }
   dispose() { this.mesh.material.dispose(); }
 }
 

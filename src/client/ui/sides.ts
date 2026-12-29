@@ -20,12 +20,12 @@ const CRAFT = TRY.includes('show=craft');
 /** Whether this page has them at all. */
 export const sidesOn = () => CRAFT || TRY.includes('show=feel');
 /** Where everything stands at first. What isn't named here comes last on its side. */
-const HOME: Layout = CRAFT ? { left: ['comments', 'place', 'sliders'], right: ['recipes', 'cooking', 'tools', 'materials', 'equipment'], closed: ['sliders', 'equipment'] }
-  : { left: ['comments', 'sliders'], right: ['gear', 'elements', 'patches', 'fight', 'reacts', 'mix'], closed: [] };
+const HOME: Layout = CRAFT ? { left: ['comments', 'place', 'sliders'], right: ['recipes', 'cooking', 'tools', 'materials', 'equipment'], closed: ['sliders'] }
+  : { left: ['comments', 'sliders'], right: ['gear', 'food', 'elements', 'patches', 'fight', 'reacts', 'mix'], closed: [] };
 /** Of these only one is open at a time, wherever they stand, picked at the top of the side. */
-const ONE: readonly string[] = CRAFT ? [] : HOME.right;
+const ONE: readonly string[] = HOME.right;
 /** Each page remembers its own. */
-const PAGE = CRAFT ? 'craft' : 'feel', LAYOUT = CRAFT ? 'craft-layout' : 'feel-layout-2', OPEN: Record<SideName, string> = CRAFT ? { left: 'craft-left', right: 'craft-right' } : { left: 'feel-sliders', right: 'feel-gear' }, BOTH: readonly SideName[] = ['left', 'right'];
+const PAGE = CRAFT ? 'craft' : 'feel', LAYOUT = CRAFT ? 'craft-layout-2' : 'feel-layout-2', OPEN: Record<SideName, string> = CRAFT ? { left: 'craft-left', right: 'craft-right' } : { left: 'feel-sliders', right: 'feel-gear' }, BOTH: readonly SideName[] = ['left', 'right'];
 /** So far a heading has to be moved before it counts as dragging, in pixels. */
 const MOVES = 6;
 
@@ -182,6 +182,12 @@ export function unfold(id: string) {
   layout.closed = [...layout.closed.filter(c => c !== id && !(ONE.includes(id) && ONE.includes(c))), ...(ONE.includes(id) ? ONE.filter(c => c !== id) : [])]; keep();
   const { box } = made, stack = box.parentElement!, top = box.offsetTop - stack.offsetTop, below = top + box.offsetHeight - stack.clientHeight;
   if (top < stack.scrollTop || below > stack.scrollTop) stack.scrollTop = Math.min(top, Math.max(0, below));
+}
+/** Unfolds the section that a line of fresh.ts or fresh-craft.ts sends people to, such as "under Elements". Returns whether there is one. */
+export function unfoldNamed(line: string): boolean {
+  const named = [...sections.values()].filter(s => new RegExp(`\\b[Uu]nder ${s.name}\\b`).test(line)).sort((a, b) => b.name.length - a.name.length)[0];
+  if (named) unfold(named.id);
+  return !!named;
 }
 /** Unfolds it and its side, for something that wants to be seen. */
 export function openSection(id: string) {

@@ -2,6 +2,7 @@
 // This file checks the press, keeps the waits, and tells the browser, whose slots show them (ui/features/abilities.ts).
 import type { Adventure, Note } from '../adventure';
 import { isShield, itemInfo, takesBoth, type ItemId } from '../items';
+import { waitWith } from '../patchwork';
 import type { Player } from '../world';
 import { buildOf, used, type Build, type SlotBuild } from './build';
 import { isDown } from './combat';
@@ -20,6 +21,8 @@ export interface Aim { dir: number; /** False for whoever lets go of the button.
 export interface Ability {
   /** Milliseconds until it is ready again. The board can make it shorter. 0 for something without a wait, such as a toggle. */
   wait: number;
+  /** How many times as long it waits with what is on the piece, such as an element. */
+  slower?(piece: SlotBuild): number;
   /** Returns false if nothing came of it, and then there is no wait. */
   use(adventure: Adventure, player: Player, aim: Aim, piece: SlotBuild, build: Build): boolean;
 }
@@ -47,14 +50,14 @@ export function readyAgain(adventure: Adventure, player: Player, slot: PressSlot
 
 /** What a press uses: a weapon that takes both hands is its own off-hand. */
 const pressed = ({ slots }: Build, press: PressSlot): SlotBuild | null => slots[press] ?? (press === 'offhand' && slots.weapon && takesBoth(slots.weapon.item) ? slots.weapon : null);
-/** How long it waits, with its board. With the newer kind of gear the wait of a right click is in clicks.ts, and a Pocket Watch shortens it here, because a weapon's own speed is about its swings. */
-const everyOf = (build: Build, piece: SlotBuild, ability: Ability): number => { const right = rightWait(piece.item); return right ? (right / piece.quicker) * (1 - build.cools) : ability.wait / piece.quicker; };
+/** How long it waits, with its board. With the newer kind of gear the wait of a right click is in clicks.ts. */
+const everyOf = (piece: SlotBuild, ability: Ability): number => (ability.slower?.(piece) ?? 1) * waitWith(rightWait(piece.item) || ability.wait, piece);
 /** Makes it ready this much sooner, in milliseconds. */
 export function sooner(adventure: Adventure, player: Player, slot: PressSlot, ms: number) {
   const build = buildOf(adventure, player), piece = pressed(build, slot), ability = piece && ABILITIES[piece.item], all = waitsIn(adventure), key = `${adventure.key(player)}:${piece?.item}`, left = Math.max(0, (all.get(key) ?? 0) - adventure.now - ms);
-  if (!piece || !ability?.wait) return;
+  if (!piece || !ability?.wait || (all.get(key) ?? 0) <= adventure.now) return;
   all.set(key, adventure.now + left);
-  adventure.news('abilities', { slot, ready: left, every: everyOf(build, piece, ability) } satisfies AbilityNews as Note, player);
+  adventure.news('abilities', { slot, ready: left, every: everyOf(piece, ability) } satisfies AbilityNews as Note, player);
 }
 
 export const abilities: Feature = {
@@ -82,7 +85,7 @@ export const abilities: Feature = {
     if (!ability.wait) return;
     // The shield has no wait: it does this when it blocks, see guard.ts.
     if (piece.mends) balm(adventure, player);
-    const every = everyOf(build, piece, ability);
+    const every = everyOf(piece, ability);
     all.set(key, Math.max(now, ready) + every);
     adventure.news('abilities', { slot: press, ready: every, every } satisfies AbilityNews as Note, player);
     used(adventure, player, press);

@@ -10,6 +10,7 @@ import { LANDS, WORLDS } from '../src/rules/lands';
 import { isOlder } from '../src/rules/older-gear';
 import { RARE_DROPS, RARER, TROPHIES } from '../src/rules/features/drops';
 import { RARE_NEEDS, useRarer } from '../src/rules/features/rarer';
+import { PATCH_PARTS } from '../src/rules/patch-order';
 import { FROM_PARTS, LATE } from '../src/rules/teaches';
 import { arrivalOn } from '../src/rules/waterfall';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
@@ -102,16 +103,16 @@ describe('crafting', () => {
     world = 'gear'; sqlite = new DatabaseSync(':memory:'); start(); putBench(); start();
     const ada = join('Ada'), packed = () => ada.packed(), wait = (ms: number) => { now += ms; room.step(); };
     const takeUp = (item: ItemId) => { const pile = new AdventureSave(db).load().things.find(t => t.kind === 'loot' && t.state.item === item)!; ada.say({ t: 'use', id: pile.id }); room.step(); };
-    ada.give({ stone: 30 }); room.step();
+    ada.give({ stone: 90 }); room.step();
     ada.say({ t: 'ask', feature: 'bag', ask: { drop: 'stone' } }); wait(STEP_MS);
     expect([ada.bag().stone, packed().bar.includes('stone')]).toEqual([undefined, false]);
     takeUp('stone');
-    expect([packed().fresh, packed().bar.includes('stone'), ada.bag().stone]).toEqual(['stone', false, 30]);
+    expect([packed().fresh, packed().bar.includes('stone'), ada.bag().stone]).toEqual(['stone', false, 90]);
     // Not while they hold it.
     ada.say({ t: 'ask', feature: 'bag', ask: { hand: 'stone', at: FRESH } }); wait(FOUND_MS + 1);
     expect(packed().fresh).toBe('stone');
     ada.say({ t: 'ask', feature: 'bag', ask: { hand: null, at: null } }); room.step();
-    expect([packed().fresh, packed().bar.filter(item => item === 'stone').length, ada.bag().stone]).toEqual([null, 2, 30]);
+    expect([packed().fresh, packed().bar.filter(item => item === 'stone').length, ada.bag().stone]).toEqual([null, 2, 90]);
     // What they crafted stays there for longer, and neither gear nor a tool takes its place.
     for (const learn of ['planter', 'axe_stone', 'builders_wand', 'thorn_sword'] as const) { ada.tool({ learn }); ada.give(needsFor(learn, 1)); }
     ada.walkToBench(); ada.craft('planter', 1); ada.craft('axe_stone', 1); ada.craft('builders_wand', 1); ada.craft('thorn_sword', 1); wait(FOUND_MS + 1);
@@ -163,7 +164,7 @@ describe('the costs in worlds with gear', () => {
   it('ask for a rarer drop only while it drops, each in one recipe, and never before the mountain', () => {
     const takes = () => (Object.keys(RARE_NEEDS) as RecipeId[]).map(id => (needsFor(id, 1) as Record<string, number>)[RARE_NEEDS[id]!] ?? 0), rare = Object.values(RARE_NEEDS), all = [...new Set([...Object.values(RARE_DROPS), ...Object.values(TROPHIES)])]; // Two kinds of enemies can drop the same.
     expect([...rare].sort()).toEqual([...all].sort());
-    expect((Object.keys(RARE_NEEDS) as RecipeId[]).filter(id => ![...LATE, ...FROM_PARTS.dawnsilver!].includes(id))).toEqual([]);
+    expect((Object.keys(RARE_NEEDS) as RecipeId[]).filter(id => ![...LATE, ...FROM_PARTS.dawnsilver!].includes(id) && !(id in PATCH_PARTS))).toEqual([]);
     const was = RARER.on;
     useRarer(true); expect(new Set(takes())).toEqual(new Set([1]));
     useRarer(false); expect(new Set(takes())).toEqual(new Set([0]));
@@ -171,7 +172,8 @@ describe('the costs in worlds with gear', () => {
   });
   // Whatever puzzles teach at random can come long before the mountain. Then nobody could make it, or know why.
   it('take nothing from the mountain in a recipe that people can learn before it', () => {
-    const later = [...LATE, ...FROM_PARTS.dawnsilver!, ...FROM_PARTS.storm_pearl!, ...FROM_PARTS.oak_wood!];
-    expect(recipesOf(true).filter(id => !isOlder(id) && !later.includes(id) && stageOf(id) > 1 && !FROM_PARTS.ember!.includes(id) && !FROM_PARTS.living_thread!.includes(id))).toEqual([]);
+    // What its own material teaches waits for that. The garden's frames, arches and whetstones are shown early on purpose, as something to look forward to.
+    const later = [...LATE, ...(['dawnsilver', 'storm_pearl', 'oak_wood', 'ember', 'starlit_fruit', 'moon_moss', 'harvest_sickle'] as const).flatMap(part => FROM_PARTS[part]!)];
+    expect(recipesOf(true).filter(id => !isOlder(id) && !later.includes(id) && stageOf(id) > 1 && !(id in PATCH_PARTS))).toEqual([]);
   });
 });

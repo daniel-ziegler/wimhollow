@@ -13,7 +13,7 @@ import { wearAll } from '../src/rules/features/gear';
 import { boardOf, lay, liftPockets } from '../src/rules/features/patchwork';
 import type { ItemId, WearSlot } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
-import { cellsOf, pack, pieceOf, settle, unpack, work, wornIn, wornOn } from '../src/rules/patchwork';
+import { cellsOf, pack, pieceOf, settle, unpack, waitWith, work, wornIn, wornOn } from '../src/rules/patchwork';
 import { SPIRIT } from '../src/rules/spirit';
 import { World } from '../src/rules/world';
 
@@ -132,7 +132,13 @@ it('a board from before the new rules keeps its gear, and what no longer fits is
 it('Life Steal, Speed and shorter cooldowns have a limit, however many patches there are', () => {
   const cooled = (watches: number) => work(boardWith(Array.from({ length: watches }, (_, i): Row => ['pocket_watch', (i % 5) * 2, Math.floor(i / 5) * 2, 0]))).cools;
   expect(cooled(1)).toBe(0.25);
-  expect(cooled(10)).toBeLessThanOrEqual(0.5);
+  // Each takes its part off what the others left, so four of them never add up to nothing.
+  expect(cooled(4)).toBeCloseTo(1 - 0.75 ** 4, 2);
+  expect(waitWith(8000, { quicker: 2, cools: cooled(10) })).toBeGreaterThanOrEqual(2000);
+  // Whatever helps a dash, people must stand still between two.
+  const dash = work(boardWith([['leather_boots', 3, 2, 0], ...[0, 1, 2, 3, 4, 5, 6].flatMap((y): Row[] => [['hourglass', 2, y, 0], ['hourglass', 5, y, 2]]), ['pocket_watch', 0, 0, 0], ['pocket_watch', 0, 3, 0]])).cores.boots!;
+  expect(dash.hastens).toBeGreaterThan(0.25);
+  expect(4000 / dash.quicker).toBeGreaterThanOrEqual(1000);
   const fast = work(boardWith([['thorn_sword', 3, 3, 0], ...[2, 3, 4, 5].flatMap((y): Row[] => [['dragonfly', 1, y, 0], ['quick_feather', 4, y, 2]])]));
   expect(fast.cores.weapon!.quicker).toBeLessThanOrEqual(2);
 });
@@ -246,4 +252,28 @@ it('switching gear keeps the patchwork, and going back to the old gear brings it
     wearAll(adventure, you, worn);
     expect(pack(boardOf(adventure, you)), id).toEqual(pack(first));
   }
+});
+
+it('the ghost of a bow hits no more enemies than its arrow could', () => {
+  const lostWith = (weapon: NonNullable<Parameters<typeof boardOfFeel>[0]['weapon']>, mirror: boolean) => {
+    const valley = LANDS['valley-1'](), land = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
+    let now = 1e12;
+    const world = new World(land), adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: () => 0.5, cleared() {}, keep: { thing() {}, thingGone() {}, bag() {}, recipe() {}, note() {} }, tell() {} }, true, true);
+    const you = world.join('Ada', 0, { x: 87.5, z: 93.5, facing: 0 });
+    prepareBetween(adventure, you); adventure.joined(you); liftPockets(adventure, you, 14); adventure.give(you, { [weapon]: 1, hand_mirror: 1 });
+    lay(adventure, you, boardOfFeel({ weapon, offhand: null, pendant: null, boots: 'leather_boots', joints: {}, ways: mirror ? ['hand_mirror'] : [] })!);
+    const spots = [[0, 2.5], [-0.8, 3], [0.8, 3]] as const, foes = spots.map(([x, z]) => spawnFoe(adventure, 'cub', you.x + x, you.z + z)!), lost = [0, 0, 0];
+    for (let t = 0; t < 8000; t += STEP_MS) {
+      now += STEP_MS;
+      foes.forEach((foe, i) => { Object.assign(foe, { hp: 1e6, state: 'hurt', x: you.x + spots[i]![0], z: you.z + spots[i]![1] }); });
+      if (t < 6000) adventure.receive(you, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: now, at: [you.x, you.z + 2.5] } });
+      world.step(STEP_MS); adventure.step();
+      foes.forEach((foe, i) => { lost[i]! += 1e6 - foe.hp; });
+    }
+    return lost;
+  };
+  const sum = (l: number[]) => l.reduce((a, b) => a + b, 0), gain = (weapon: Parameters<typeof lostWith>[0]) => sum(lostWith(weapon, true)) / sum(lostWith(weapon, false)) - 1, { mirrors } = pieceOf('hand_mirror')!.change!({} as never);
+  // With the newer gear bows need no quiver.
+  SPIRIT.on = true;
+  try { for (const weapon of ['willow_bow', 'ramhorn_bow'] as const) { const more = gain(weapon); expect(more, weapon).toBeGreaterThan(mirrors! * 0.4); expect(more, weapon).toBeLessThan(mirrors! * 1.3); } } finally { SPIRIT.on = false; }
 });

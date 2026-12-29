@@ -1,4 +1,5 @@
 // Which worlds exist, and the land each one is made of.
+import { ALPHA } from './alpha';
 import { withAreas } from './areas';
 import { WESTWARD } from './brook';
 import { RAGGED, RIVER_WEST, withCoast } from './coast';
@@ -6,6 +7,7 @@ import { LARGE } from './areas-map';
 import { LOOSE, withClusters } from './hollow-clusters';
 import { forest } from './forest';
 import { craftYard } from './craft-yard';
+import { dividedOutline, withBridgesDry, withDivides, withMoreRoom } from './divided-land';
 import { withClearing } from './grove-land';
 import { FAR, NEAR, withHollow } from './hollow';
 import { withArena } from './hollow-arena';
@@ -16,7 +18,7 @@ import { withGlade } from './mantis-glade';
 import { isLone } from './lone-worlds';
 import { meadow } from './meadow';
 import { valley, type WorldMap } from './map';
-import { withMountain } from './mountain';
+import { withApron, withClimb, withClimbPuzzles, withMountain } from './mountain';
 import { withLayout, type Layout } from './redrawn-land';
 import { FURTHER_OUT, REDRAWN } from './redrawn-map';
 import { withShoreRocks } from './shore-rocks';
@@ -58,15 +60,18 @@ const allGreen = (first: WorldMap, widest: WorldMap, wide = false, dry: (points:
 const furtherHollow = () => { const first = biggerHollow(), widest = widestHollow(first); return withHollowFurther(allGreen(first, widest), widest, trailTo(TO_FURTHER_HOLLOW)); };
 
 /** About twice the ground, with everything further apart, and a trail to begin with. See wide-land.ts. */
-const wide = (more = (land: WorldMap) => land, dry?: (points: Layout['ponds'][number]) => boolean, dirt = WIDE_DIRT) => {
+const wide = (more = (land: WorldMap) => land, dry?: (points: Layout['ponds'][number]) => boolean, dirt = WIDE_DIRT, up = withMountain) => {
   const first = biggerHollow(), widest = widestHollow(first), land = withHollowFurther(allGreen(first, widest, true, dry, dirt), widest, trailTo(TO_WIDE_HOLLOW), HOLLOW_BY);
-  return withPlaces(withMountain(withSolidRocks(more(withGlade(withOpenings(land), WIDE_GLADE)), WIDE_GAPS)));
+  return withPlaces(up(withSolidRocks(more(withGlade(withOpenings(land), WIDE_GLADE)), WIDE_GAPS)));
 };
 
 /** Whether a pond would run into the river that flows west, or nearly. */
 const byTheRiver = (points: Layout['ponds'][number]) => points.some(([x, z]) => WESTWARD.course.some(p => Math.abs(p[0] - x) < 11 && Math.abs(p[1] - z) < 11));
 
-const riverWest = (dirt = WIDE_DIRT) => withCoast(wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true, true, true), byTheRiver, dirt), RIVER_WEST);
+const beforeCoast = (dirt = WIDE_DIRT, up = withMountain) => wide(land => withAreas(wider(land, LARGE, 600_000, 16), true, true, true, true, true), byTheRiver, dirt, up);
+const riverWest = (dirt = WIDE_DIRT) => withCoast(beforeCoast(dirt), RIVER_WEST);
+/** The same land with the start on a plateau of its own, more room behind it, and rivers, rocks and steps between the areas. */
+const divided = (deeper = false, drawn = false, up = withMountain) => withBridgesDry(withCoast(withDivides(withMoreRoom(withGlade(withIntroTrail(beforeCoast(CALM_DIRT, up)), NEAR_GLADE)), deeper, drawn), dividedOutline(RIVER_WEST, drawn, up === withClimb)));
 
 /** A saved world remembers its land by name, so never change what a name makes once people have been there. Add a new name. */
 export const LANDS = {
@@ -134,6 +139,16 @@ export const LANDS = {
   'intro-3': () => withGlade(withIntroTrail(riverWest(CALM_DIRT)), NEAR_GLADE),
   /** The same with the ruined market in the sea beside the Giant Trees, shut in by cliffs with one door. See market.ts. */
   'intro-4': () => withMarket(withGlade(withIntroTrail(riverWest(CALM_DIRT)), NEAR_GLADE)),
+  /** For the world `divided`: as Becca drew it up, with the start on a plateau behind a deep river. See divided-map.ts. */
+  'divided-1': () => withMarket(divided()),
+  /** The same with the Mushroom Hollow lower than the woods around it. */
+  'divided-2': () => withMarket(divided(true)),
+  /** The same with the ruined market on a larger, uneven plateau. */
+  'divided-3': () => withMarket(divided(true), 'large'),
+  /** The same with its coast and the deep river right where Becca drew them. */
+  'divided-5': () => withMarket(divided(true, true), 'large'),
+  /** The same with a much larger mountain, which people climb on foot, and an uneven coast where the start ends below it. */
+  'divided-6': () => withApron(withClimbPuzzles(withMarket(divided(true, true, withClimb), 'large'))),
   /** A small meadow for testing one thing at a time, see docs/guide/test-links.md. */
   'meadow-1': meadow,
   /** The same with a few trees and a pond, for ?test=craft. */
@@ -143,14 +158,16 @@ export type LandName = keyof typeof LANDS;
 export const isLandName = (value: unknown): value is LandName => typeof value === 'string' && Object.hasOwn(LANDS, value);
 
 /** The land a new world starts with. Each world has a save of its own, kept under this name, so never rename one. */
-export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', meadow: 'meadow-1', yard: 'yard-1' } as const satisfies Record<string, LandName>;
+export const WORLDS = { main: 'valley-1', forest: 'forest-1', prototype: 'forest-16', hollow: 'forest-13', gear: 'gear-2', wide: 'intro-4', intro: 'intro-4', divided: 'divided-6', meadow: 'meadow-1', yard: 'yard-1' } as const satisfies Record<string, LandName>;
 /** The lands before those that saves may still stand on. The build makes them ahead too, because a move needs the old land and the new one, and making one of them during the move once took longer than the hosting allows. */
-export const MOVING_FROM: readonly LandName[] = ['wide-10', 'intro-3'];
+export const MOVING_FROM: readonly LandName[] = ['wide-7', 'wide-10', 'intro-3', 'divided-1', 'divided-2', 'divided-3', 'divided-5'];
 export type WorldName = keyof typeof WORLDS;
-/** The world everyone plays in, at the plain address: the bigger one with the guided start. The smaller one that was here before keeps its save at ?world=prototype. The live game on `main` opens the bigger one too since 27 December 2026, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. `intro` is the same with a save of its own: the first 15 minutes were tried there before they came to `wide`. `meadow` is only for test links (?test) and never on a server. */
-export const HOME = 'wide' satisfies WorldName;
+/** The world everyone plays in, at the plain address: the new map, with the start on a plateau. The one before it, `wide`, keeps its save at ?world=wide. The smaller one that was here before keeps its save at ?world=prototype. The live game on `main` opens the bigger one too since 27 December 2026, see docs/guide/live-game.md. `main` is the first valley: its save is kept, but nobody lands there. `forest` is for tuning the look. `intro` is the same with a save of its own: the first 15 minutes were tried there before they came to `wide`. `meadow` is only for test links (?test) and never on a server. */
+export const HOME = 'divided' satisfies WorldName;
 /** Worlds with the game's features: bags, Use, crafting and so on. `testing` adds the tools that hand out any item. `gear` is the switch for Alpha 1.0: roles through gear, the patchwork board, levels. Everything new asks for it, as `adventure.gear` or `game.gear`, so the other worlds stay as they are. `intro` is the longer first trail, see INTRO_STEPS in features/guide-steps.ts. */
-export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true; intro?: true } } = { prototype: { testing: true }, hollow: { testing: true }, gear: { testing: true, gear: true }, wide: { testing: true, gear: true, intro: true }, intro: { testing: true, gear: true, intro: true }, meadow: { testing: true, gear: true }, yard: { testing: true, gear: true } };
+/** Never in the alpha, whatever its page asks for. */
+const testing = !ALPHA;
+export const ADVENTURES: { readonly [W in WorldName]?: { testing: boolean; gear?: true; intro?: true } } = { prototype: { testing }, hollow: { testing }, gear: { testing, gear: true }, wide: { testing, gear: true, intro: true }, intro: { testing, gear: true, intro: true }, divided: { testing, gear: true, intro: true }, meadow: { testing, gear: true }, yard: { testing, gear: true } };
 export const isWorldName = (value: unknown): value is WorldName => typeof value === 'string' && Object.hasOwn(WORLDS, value);
 /** The same for a world that people can join. The meadow and the yard run in one page only. */
 export const isSharedWorld = (value: unknown): value is WorldName => isWorldName(value) && !isLone(value);

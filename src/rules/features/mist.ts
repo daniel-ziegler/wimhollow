@@ -1,9 +1,10 @@
 // Mist along the edge of the world. It thickens the farther out you go, and whoever goes in too deep wakes up on open ground just
 // outside it, near where they went in. Nothing is lost on the way: not health, and nothing from the bag.
-// The same mist lies over the first island of the mountain, until you have the light that the Wartlock leaves you. Becca asked for that.
+// The same mist lies over the first island of the mountain, until someone carries a light into it, which they find in the temple of the ruined market, or get from the Wartlock on land without one. That light goes out there and clears the mist for good. Becca asked for that.
 import type { Adventure } from '../adventure';
 import type { WorldMap } from '../map';
-import { BEFORE_VEIL, clearing, veilAt } from '../mountain';
+import { LIGHT_AT } from '../market';
+import { mountainOf } from '../mountain';
 import type { Feature } from './feature';
 import { OBJECTS } from '../objects';
 import { nearestOn, solidRadius } from '../things';
@@ -35,18 +36,30 @@ const seaAt = (misty: number) => Math.min(1, Math.max(0, (TO_SEA.from - misty) /
 export function mistAt({ size, mountain, wild }: Pick<WorldMap, 'size' | 'mountain' | 'wild'>, x: number, z: number): number {
   const wide = size / 2 - MIST.begins, dx = Math.abs(x - size / 2) - wide, dz = Math.abs(z - size / 2) - wide;
   const out = dx > 0 && dz > 0 ? Math.sqrt(dx * dx + dz * dz) : Math.max(dx, dz);
-  const mist = out / (MIST.begins - MIST.turns), open = Math.max(mountain ? clearing(x, z) : 0, wild?.coast ? seaAt(wild.coast.misty(x, z)) : 0);
+  const mist = out / (MIST.begins - MIST.turns), open = Math.max(mountain ? mountainOf({ mountain }).clearing(x, z) : 0, wild?.coast ? seaAt(wild.coast.misty(x, z)) : 0);
   return mist * (1 - open) + PARTED * open;
 }
 
 /** In tiles: up to here someone's light keeps the mist on the mountain away from their friends too, and past the second it doesn't reach. */
 export const LIGHT = { near: 6, far: 8.5 } as const;
-/** `light`: who has it now, by their number. `got`: you have just been given it. */
-export type MistNews = { asleep: number } | { light: number[] } | { got: 'light' };
-/** The mist that is in your way here: at the edge of the world, or over the way to the mountain as far as no light reaches it. lights: everyone who has one. */
-export function mistFor(map: WorldMap, x: number, z: number, lights: Iterable<{ x: number; z: number }>): number {
-  const edge = mistAt(map, x, z), veil = map.mountain ? veilAt(x, z) : PARTED;
-  if (veil <= edge) return edge;
+/** How deep in the mist on the mountain a light goes out and clears it, as `Mountains.veilAt` counts. */
+const SPENT_AT = 0.3;
+/** Saved for the whole world once a light has cleared the mist on the mountain. */
+const CLEARED = 'mountain-mist';
+export const isMistCleared = (adventure: Adventure) => adventure.recall(CLEARED) === 'cleared';
+export const clearMist = (adventure: Adventure) => adventure.remember(CLEARED, 'cleared');
+const noteOf = (adventure: Adventure, player: Player) => `mountain-light:${adventure.key(player)}`;
+/** Whether someone carries the light. It is no item, so nobody can lose it. */
+const hasLight = (adventure: Adventure, player: Player) => (adventure.land.map.market ? adventure.recall(noteOf(adventure, player)) === true : hasWon(adventure, player));
+export const giveLight = (adventure: Adventure, player: Player) => adventure.remember(noteOf(adventure, player), true);
+/** How near someone has to be to take it, in tiles, with some room for a message that comes late. */
+const REACH = 4;
+/** `light`: who has it now, by their number, and whether the mist on the mountain is gone already. `clears`: whose light clears it right now. `got`: you have just been given it. */
+export type MistNews = { asleep: number } | { light: number[]; cleared: boolean } | { clears: number } | { got: 'light' };
+/** The mist that is in your way here: at the edge of the world, or over the way to the mountain as far as no light reaches it. lights: everyone who has one, or null once one of them has cleared the mist on the mountain. */
+export function mistFor(map: WorldMap, x: number, z: number, lights: Iterable<{ x: number; z: number }> | null): number {
+  const edge = mistAt(map, x, z), veil = map.mountain && lights ? mountainOf(map).veilAt(x, z) : PARTED;
+  if (veil <= edge || !lights) return edge;
   let near = Infinity;
   for (const at of lights) near = Math.min(near, Math.hypot(at.x - x, at.z - z));
   const lit = Math.min(1, Math.max(0, (LIGHT.far - near) / (LIGHT.far - LIGHT.near)));
@@ -131,21 +144,25 @@ export function openGround(adventure: Adventure, from: { x: number; z: number },
   return best;
 }
 
-/** Who has the light, as everyone was told last. */
-const told = new WeakMap<Adventure, string>();
+const withLight = (adventure: Adventure) => (adventure.land.map.mountain && !isMistCleared(adventure) ? [...adventure.players.values()].filter(p => hasLight(adventure, p)) : []);
+/** Who has the light, or that it isn't needed any more, as everyone was told last. */
+const GONE = 'cleared', told = new WeakMap<Adventure, string>();
 function step(adventure: Adventure) {
   const { map } = adventure.land;
   if (!map.wild) return; // small lands without a forest would be nothing but mist
-  const lights = map.mountain ? [...adventure.players.values()].filter(p => hasWon(adventure, p)) : [], light = lights.map(p => p.id);
-  if (map.mountain && told.get(adventure) !== light.join()) { told.set(adventure, light.join()); adventure.news('mist', { light } satisfies MistNews); }
+  const carried = withLight(adventure), light = carried.map(p => p.id), spent = carried.find(p => mountainOf(map).veilAt(p.x, p.z) >= SPENT_AT);
+  if (spent) { clearMist(adventure); adventure.news('mist', { clears: spent.id } satisfies MistNews); told.set(adventure, GONE); }
+  const veiled = map.mountain && !isMistCleared(adventure), lights = veiled ? carried : null;
+  const news = veiled ? light.join() : GONE;
+  if (map.mountain && told.get(adventure) !== news) { told.set(adventure, news); adventure.news('mist', { light, cleared: !veiled } satisfies MistNews); }
   for (const player of adventure.players.values()) {
     const { x, z } = player;
-    if (isOutside(map, x, z) && !(map.mountain && veilAt(x, z) >= 1)) { outside.set(player, { x, z }); continue; }
+    if (isOutside(map, x, z) && !(veiled && mountainOf(map).veilAt(x, z) >= 1)) { outside.set(player, { x, z }); continue; }
     // Someone knocked out wakes up at the start instead.
     const lost = mistFor(map, x, z, lights) >= 1;
     if (!lost || isDown(adventure, player)) continue;
     // On the mountain always in front of the bridge, also for whoever comes from the other side.
-    const from = mistAt(map, x, z) < 1 ? BEFORE_VEIL : outside.get(player) ?? nearestOutside(map, player), at = openGround(adventure, adventure.land.nearestFree(from.x, from.z), player);
+    const from = mistAt(map, x, z) < 1 ? mountainOf(map).beforeVeil : outside.get(player) ?? nearestOutside(map, player), at = openGround(adventure, adventure.land.nearestFree(from.x, from.z), player);
     adventure.moveTo(player, at.x, at.z);
     layDown(adventure, player, MIST.sleep, MIST.calm);
     adventure.news('mist', { asleep: player.id } satisfies MistNews);
@@ -153,6 +170,12 @@ function step(adventure: Adventure) {
 }
 
 export const mist: Feature = {
-  joined(adventure, player) { if (adventure.land.map.mountain) adventure.news('mist', { light: [...adventure.players.values()].filter(p => hasWon(adventure, p)).map(p => p.id) } satisfies MistNews, player); },
+  joined(adventure, player) { if (adventure.land.map.mountain) adventure.news('mist', { light: withLight(adventure).map(p => p.id), cleared: isMistCleared(adventure) } satisfies MistNews, player); },
   step,
+  ask(adventure, player, { take }) {
+    const { market, mountain } = adventure.land.map;
+    if (take !== true || !market || !mountain || isMistCleared(adventure) || hasLight(adventure, player) || isDown(adventure, player) || Math.hypot(player.x - LIGHT_AT.x, player.z - LIGHT_AT.z) > REACH) return;
+    giveLight(adventure, player);
+    adventure.news('mist', { got: 'light' } satisfies MistNews, player);
+  },
 };
