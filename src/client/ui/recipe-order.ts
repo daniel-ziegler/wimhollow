@@ -52,8 +52,8 @@ const ORDER = [...RECIPE_IDS].sort((a, b) => { const x = keys.get(a)!, y = keys.
 
 /** These recipes in their order. */
 export const inOrder = (recipes: Iterable<RecipeId>): RecipeId[] => { const some = new Set(recipes); return ORDER.filter(id => some.has(id)); };
-/** The same with a small heading over each kind of thing. first: a few that go above the rest, under a heading of their own. */
-export function onShelves(recipes: Iterable<RecipeId>, draw: (id: RecipeId) => string, first: { name: string; recipes: Iterable<RecipeId> } | null = null): string {
-  const part = (name: string, some: readonly RecipeId[]) => (some.length ? `<h3>${name}</h3>${some.map(draw).join('')}` : ''), all = inOrder(recipes);
+/** The same with a small heading over each kind of thing. first: a few that go above the rest, under a heading of their own. last: some that go to the end of their kind, such as those still to learn. */
+export function onShelves(recipes: Iterable<RecipeId>, draw: (id: RecipeId) => string, first: { name: string; recipes: Iterable<RecipeId> } | null = null, last: Iterable<RecipeId> = []): string {
+  const part = (name: string, some: readonly RecipeId[]) => (some.length ? `<h3>${name}</h3>${some.map(draw).join('')}` : ''), all = [...inOrder(recipes), ...inOrder(last)];
   return (first ? part(first.name, inOrder(first.recipes)) : '') + (Object.keys(SHELVES) as Shelf[]).map(shelf => part(SHELVES[shelf], all.filter(id => shelfOf(id) === shelf))).join('');
 }
