@@ -5,7 +5,7 @@ import { STEP_MS } from '../rules/config';
 import { ATTEMPTS_PATH } from '../rules/attempts';
 import { WAS_RESET, WAS_RETURNED } from '../rules/features/testing';
 import { isDifficulty } from '../rules/features/difficulty';
-import { cleanName, cleanTitle, isSecret, MOST_FRIENDS, newCode, readCode, UNUSED_DAYS, type FriendsAsk, type FriendsNo, type FriendsState } from '../rules/friends';
+import { cleanName, cleanTitle, isSecret, MOST_FRIENDS, newCode, readCode, seenName, UNUSED_DAYS, type FriendsAsk, type FriendsNo, type FriendsState } from '../rules/friends';
 import { ADVENTURES, HOME, isLandName, isWorldName, LANDS, WORLDS, type LandName, type WorldName } from '../rules/lands';
 import { openAttempts } from './attempt-save';
 import { SaveError } from '../rules/adventure';
@@ -22,7 +22,7 @@ import { moveLand } from './move-land';
 import { beginWith, isNew, newWorldFile, type NewWorld } from './new-world';
 import { Room } from './room';
 import { Save, type Database, type Row } from './save';
-import { bringBack, startOver } from './start-over';
+import { bringBack, keepCopy, startOver } from './start-over';
 import { WildSave } from './wild-save';
 
 /** Friends' worlds are named with this and their id. */
@@ -132,7 +132,7 @@ export class WorldHost extends DurableObject<Env> {
     this.begins = undefined;
     // Only this once: a world that was reset has its tables, and works it out by itself.
     if (begins && wild && adventure) try { beginWith(begins, name, db, wild, adventure.save); } catch (error) { if (error instanceof SaveError) throw error; this.health.failed('What was made ahead for a new world was no use, so it works that out again', error); }
-    const moved = wild && moveLand(db, WORLDS[name], wild, save, adventure?.save, land => this.landOf(land));
+    const moved = wild && moveLand(db, WORLDS[name], wild, save, adventure?.save, land => this.landOf(land), () => keepCopy(db, Date.now()));
     const stands = wild?.land ?? WORLDS[name], land = moved ?? this.landOf(stands);
     this.health.standsOn(stands, WORLDS[name]);
     for (const other of this.lands.keys()) if (other !== stands) this.lands.delete(other);
@@ -241,11 +241,12 @@ export class WorldHost extends DurableObject<Env> {
     if (!friends || !isSecret(asks.secret) || typeof asks.id !== 'string') return no('wrong', 400);
     const print = await fingerprint(asks.id, asks.secret);
     if (what === 'make') {
-      const title = cleanTitle(asks.title), name = cleanName(asks.name), { id, difficulty } = asks;
-      if (!title || !name || !isDifficulty(difficulty) || this.ctx.id.name !== FRIENDS + id) return no('wrong', 400);
-      const code = await this.newCode(id);
+      const title = cleanTitle(asks.title), name = seenName(asks.name), { id, difficulty } = asks;
+      if (!title || !name || !isDifficulty(difficulty) || !isSecret(asks.key) || this.ctx.id.name !== FRIENDS + id) return no('wrong', 400);
+      const key = await fingerprint(id, asks.key), code = await this.newCode(id);
       if (friends.world) return no('wrong', 400);
       friends.make({ id, title, code, difficulty, world: HOME, used: Date.now() }, { name, print });
+      friends.key = key;
       this.health.started();
       await this.ctx.storage.setAlarm(Date.now() + UNUSED_MS);
       // Whoever made it comes in right after this.
@@ -255,16 +256,25 @@ export class WorldHost extends DurableObject<Env> {
     const { world } = friends;
     if (!world || world.id !== asks.id) return no('no-world', 404);
     if (what === 'join') {
-      const code = readCode(asks.code), name = cleanName(asks.name);
+      const code = readCode(asks.code), name = seenName(asks.name);
       if (!code || !name) return no('wrong', 400);
       const person = friends.join(code, name, print, Date.now());
       return typeof person === 'string' ? no(person, person === 'no-world' ? 404 : 409) : yes({ id: world.id, title: world.title, name: person.name, host: person.host });
+    }
+    if (what === 'back') {
+      if (!isSecret(asks.key)) return no('wrong', 400);
+      const key = await fingerprint(world.id, asks.key), before = friends.person(print), host = friends.world && friends.back(key, print);
+      if (!host) return no('wrong-link', 403);
+      // The browser that was the host until now, and whoever this one was, unless it is the host already.
+      if (!before?.host) this.safely(() => { for (const one of [host, before]) if (one) this.opened?.sendOut(one.name, CLOSE.removed, 'The host came back in another browser'); this.runTimer(); });
+      return yes({ id: world.id, title: world.title, name: host.name, host: true });
     }
     const person = friends.person(print);
     if (!person) return no('not-yours', 403);
     if (what === 'state') return yes(this.stateFor(friends, person.host));
     if (!person.host) return no('not-yours', 403);
     switch (what) {
+      case 'key': { if (!isSecret(asks.key)) return no('wrong', 400); const key = await fingerprint(world.id, asks.key); if (friends.world) friends.key = key; break; }
       case 'renew': await this.renew(friends); break;
       case 'difficulty': if (!isDifficulty(asks.difficulty)) return no('wrong', 400); friends.difficulty = asks.difficulty; if (this.opened) this.opened.difficulty = asks.difficulty; break;
       case 'remove': case 'again': {

@@ -176,8 +176,8 @@ function live(game: Game): Scene {
   /** A lock hangs on every camp's chest while an imp guards it, and springs off with the last one. */
   function locks(now: number) {
     const places: THREE.Matrix4[] = [], you = game.position;
-    for (const { id, kind, x, z, state } of game.land.things.values()) {
-      if (kind !== 'camp_chest' || state.open || Math.hypot(x - you.x, z - you.z) > LOCK.near) { if (kind === 'camp_chest') kept.delete(id); continue; }
+    for (const { id, x, z, state } of game.land.ofKind('camp_chest')) {
+      if (state.open || Math.hypot(x - you.x, z - you.z) > LOCK.near) { kept.delete(id); continue; }
       let one = kept.get(id);
       if (!one) kept.set(id, one = { guarded: false, freed: -1e9, tried: -1e9 });
       const guarded = [...fightOf(game).imps.values()].some(imp => imp.hp > 0 && guardsIt(imp, { x, z }));
@@ -198,7 +198,7 @@ function live(game: Game): Scene {
     frame(now, _elapsed, near) {
       locks(now);
       lamps.length = 0; eyes.frame(now, lamps); spirits.frame(near, lamps);
-      const fires = [...game.land.things.values()].filter(t => t.kind === 'landmark' && t.state.look === 'fire' && (!near || near(t.x, t.z, 2)));
+      const fires = [...game.land.ofKind('landmark')].filter(t => t.state.look === 'fire' && (!near || near(t.x, t.z, 2)));
       if (!fires.length && !drawn) return;
       drawn = fires.length > 0;
       burns.forEach((batch, layer) => batch.place(fires.flatMap(({ x, z }) => TONGUES.map(([dx, dz, size], i) => {

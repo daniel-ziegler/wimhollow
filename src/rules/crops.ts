@@ -14,7 +14,7 @@ export interface Crop {
   gives: readonly [number, number];
   /** How often there is a seed too, from 0 to 1. */
   back: number;
-  /** It loves the dark, as mushrooms and truffles do: it grows day and night under a shade cover, and without one only at night. Nothing else grows under a cover. */
+  /** It loves the dark, as mushrooms do: it grows day and night under a shade cover, and without one only at night. Nothing else grows under a cover. */
   shade?: true;
   /** It only grows in a planter with this frame. */
   only?: HomeId;
@@ -30,17 +30,13 @@ export const CROPS = {
   /** As fast and as good as in the grass, see features/plants.ts. */
   gem: { seed: 'gem_seed', fruit: 'glow_gem', grows: 120_000, again: 80_000, gives: [2, 2], back: 0.25 },
   elderberry: { seed: 'elderberry_seed', fruit: 'elderberry', grows: 1.5 * DAY, again: 0.75 * DAY, gives: [2, 4], back: 0.1 },
-  lantern_gourd: { seed: 'lantern_gourd_seed', fruit: 'lantern_gourd', grows: 1.5 * DAY, gives: [2, 4], back: 1 },
   acorn_squash: { seed: 'acorn_squash_seed', fruit: 'acorn_squash', grows: 1.25 * DAY, gives: [2, 4], back: 1 },
   unicorn_carrot: { seed: 'unicorn_carrot_seed', fruit: 'unicorn_carrot', grows: 0.75 * DAY, gives: [3, 5], back: 1 },
   bilberry: { seed: 'bilberry_seed', fruit: 'bilberry', grows: 1.25 * DAY, again: 0.5 * DAY, gives: [2, 4], back: 0.1 },
   buckwheat: { seed: 'buckwheat_seed', fruit: 'buckwheat', grows: 0.75 * DAY, gives: [3, 5], back: 1 },
-  button_squash: { seed: 'button_squash_seed', fruit: 'button_squash', grows: 1 * DAY, gives: [2, 4], back: 1 },
   heartbeet: { seed: 'heartbeet_seed', fruit: 'heartbeet', grows: 1 * DAY, gives: [3, 5], back: 1 },
-  moon_truffle: { seed: 'moon_truffle_seed', fruit: 'moon_truffle', shade: true, grows: 1.5 * DAY, gives: [2, 3], back: 1 },
-  // These two lie in the Hollow anyway. Taking one there gives a spore the first time, and then now and again, see features/gathering.ts.
+  // It lies in the Hollow anyway. Taking one there gives a spore the first time, and then now and again, see features/gathering.ts.
   glowcap: { seed: 'glowcap_seed', fruit: 'glowcap', shade: true, grows: 0.5 * DAY, gives: [3, 5], back: 1 },
-  rose_truffle: { seed: 'rose_truffle_seed', fruit: 'rose_truffle', shade: true, grows: 1.5 * DAY, gives: [2, 3], back: 1 },
   /** From the mountain, and at home only in a Mountain Planter. Its seeds come as those spores do. */
   edelweiss: { seed: 'edelweiss_seed', fruit: 'edelweiss', only: 'mountain', grows: 1.5 * DAY, gives: [2, 3], back: 1 },
 } as const satisfies Record<string, Crop>;
@@ -58,7 +54,7 @@ export const isCovered = ({ state }: Thing): boolean => !!state.cover;
 export const growsHere = (planter: Thing, crop: CropId): boolean => whyNotGrows(planter, crop) === null;
 export function whyNotGrows(planter: Thing, crop: CropId): string | null {
   const { only } = cropInfo(crop);
-  return isCovered(planter) && !lovesShade(crop) ? 'only mushrooms and truffles grow under a cover' : only && homeOf(planter) !== only ? `it only grows in a planter with a ${HOMES[only].name} Frame` : null;
+  return isCovered(planter) && !lovesShade(crop) ? 'only mushrooms grow under a cover' : only && homeOf(planter) !== only ? `it only grows in a planter with a ${HOMES[only].name} Frame` : null;
 }
 export const cropOf = ({ kind, state }: Thing): CropId | null => (kind === 'planter' && isCropId(state.crop) ? state.crop : null);
 export const cropFrom = (seed: ItemId): CropId | null => CROP_IDS.find(id => CROPS[id].seed === seed) ?? null;
@@ -77,14 +73,14 @@ export const bestSickle = (bag: Readonly<Items>): SickleId | null => (bag.harves
 /** A plant that stays has only its leaves left: it goes back to this stage. */
 export const CUT_TO = 1;
 
-/** The crops that also grow wild, by the kind of thing. Picking one gives `fruit`, and a seed the first time and then this often. back: how soon it is there again at the earliest, see `wildBack`. */
+/** The crops that also grow wild, by the kind of thing. Three are named after plants that left the game: saved worlds have them, so something else grows there now. Picking one gives `fruit`, and a seed the first time and then this often. back: how soon it is there again at the earliest, see `wildBack`. */
 export const WILD = { fruit: 2, seed: 0.25, back: 1.25 * ROUND_MS } as const;
 /** How long a wild patch is gone after somebody picked it: a day and a quarter, or as long as the plant takes in a plain planter if that is more, so that growing it at home is always worth it. */
 export const wildBack = (crop: CropId) => Math.max(WILD.back, CROPS[crop].grows);
 export const WILD_CROPS = {
   wild_dewberry: 'dewberry', wild_bellsquash: 'bellsquash', wild_moonmorel: 'moonmorel', wild_cloudberry: 'cloudberry', wild_starberry: 'starberry',
-  wild_elderberry: 'elderberry', wild_lantern_gourd: 'lantern_gourd', wild_acorn_squash: 'acorn_squash', wild_unicorn_carrot: 'unicorn_carrot',
-  wild_bilberry: 'bilberry', wild_buckwheat: 'buckwheat', wild_button_squash: 'button_squash', wild_heartbeet: 'heartbeet', wild_moon_truffle: 'moon_truffle',
+  wild_elderberry: 'elderberry', wild_lantern_gourd: 'acorn_squash', wild_acorn_squash: 'acorn_squash', wild_unicorn_carrot: 'unicorn_carrot',
+  wild_bilberry: 'bilberry', wild_buckwheat: 'buckwheat', wild_button_squash: 'bellsquash', wild_heartbeet: 'heartbeet', wild_moon_truffle: 'moonmorel',
 } as const satisfies Partial<Record<ThingKind, CropId>>;
 export type WildKind = keyof typeof WILD_CROPS;
 export const WILD_KINDS = Object.keys(WILD_CROPS) as WildKind[];

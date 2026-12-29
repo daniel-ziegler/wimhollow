@@ -25,10 +25,12 @@ export const CAVES: readonly Cave[] = [
 ];
 /** Whether the puzzles of this land lie in the ground. */
 export const risesOn = ({ divided, cave }: Pick<WorldMap, 'divided' | 'cave'>) => divided === true || cave === true;
+/** Whether every puzzle, its cave and what it gives are each person's own for the whole game, as they are wherever puzzles lie in the ground. Elsewhere that ends with the first trail. */
+export const isEachOwn = ({ gear, land }: Pick<Adventure, 'gear' | 'land'>) => gear && risesOn(land.map);
 /** Those with something of their own on a land. The page that shows one in a meadow has the first. */
 export const cavesOn = ({ divided, cave }: Pick<WorldMap, 'divided' | 'cave'>): readonly Cave[] => (divided ? CAVES : cave ? CAVES.slice(0, 1) : []);
-/** Milliseconds: how long a puzzle stays up once everyone has left it, how long a solved one stays, until it has sunk and the cave begins to come up, until its door opens, and how long the crystal inside whirls before it gives what it has. */
-export const TIMES = { leaves: 900, stays: 4200, sinks: 3300, rises: 3900, whirls: 3200 } as const;
+/** Milliseconds: how long an opened cave stays once its person has walked out, how long a puzzle stays up once they have left it, how long a solved one stays, until it has sunk and the cave begins to come up, until its door opens, and how long the crystal inside whirls before it gives what it has. */
+export const TIMES = { empty: 500, leaves: 900, stays: 4200, sinks: 3300, rises: 3900, whirls: 3200 } as const;
 /** The way from the cave to the camera, in radians. */
 export const FRONT = 0.733;
 /** The room's floor is an ellipse: half its width and depth, and how far its middle lies toward the camera. */
@@ -54,18 +56,21 @@ export const SIGN_REACH = 1.8;
 /** Whether someone is still at the puzzle or its sign, and not on the way elsewhere. */
 export const isAt = (garden: Spot & { wide: number; deep: number }, { x, z }: Spot) => { const sign = signOf(garden); return Math.hypot(x - garden.x, z - garden.z) < Math.max(garden.wide, garden.deep) / 2 + 3.8 || Math.hypot(x - sign.x, z - sign.z) < SIGN_REACH + 0.7; };
 
-/** How far a puzzle's cave has come, as `cave` in the state of its thing: not there yet, up but shut, its door open, its crystal whirling, and opened. Where people have built on its ground, the puzzle gives what it has without one. */
-export const CAVE = { none: 0, shut: 1, open: 2, whirls: 3, given: 4, unseen: 5 } as const;
+/** How far a puzzle's cave has come, as `cave` in the state of its thing: not there yet, up but shut, its door open, its crystal whirling, opened, and gone again because whoever opened it has walked out. Where people have built on its ground none comes up, and the puzzle gives what it has right away. */
+export const CAVE = { none: 0, shut: 1, open: 2, whirls: 3, given: 4, left: 5 } as const;
 export const caveIn = (state: ThingState | undefined): number => Number(state?.cave) || 0;
 /** Whether it stands there. */
-export const hasCave = (state: ThingState | undefined) => caveIn(state) > CAVE.none && caveIn(state) < CAVE.unseen;
+export const hasCave = (state: ThingState | undefined) => caveIn(state) > CAVE.none && caveIn(state) < CAVE.left;
 export const isGiven = (state: ThingState | undefined) => caveIn(state) >= CAVE.given;
 /** Whether there is anything on the ground, or only the sign. */
 export const isUp = (state: ThingState) => state.up !== false && !state.gone;
+/** Someone this far from the middle has walked out through the door. */
+export const CAVE_OUT = 3.5;
 /** Nothing else is built this close to its middle. */
 export const CAVE_ROOM = 4.4;
 
 /** Its walls, as round spots around the room with a gap at the door, and the machine in the middle. Each person has those of the caves that they see, see Land.cavesOf. */
+/** They hold for whoever sees them, and stones that stand there while they are up do so too (`slabsUp` in features/cairns.ts). */
 export interface CaveWalls extends Spot { readonly reach: number; readonly solids: readonly (Spot & { readonly radius: number; readonly tip?: boolean })[] }
 export function wallsOf(at: Spot, shut: boolean): CaveWalls {
   const spots = [{ x: 0, z: -0.35, wide: MACHINE.radius }, ...[-1, 1].map(s => ({ x: s * (MOUTH.wide + 0.5), z: MOUTH.z + 0.05, wide: 0.5 })), ...(shut ? [{ x: 0, z: MOUTH.z, wide: 0.8 }] : [])], many = 30;
@@ -76,11 +81,11 @@ export function wallsOf(at: Spot, shut: boolean): CaveWalls {
   return { x: at.x, z: at.z, reach: 4.6, solids: spots.map(({ x, z, wide }) => ({ ...fromCave(at, x, z), radius: wide })) };
 }
 /** Keeps the walls of one person's caves, and makes new ones only when a cave came, went or opened. */
-export function keepWalls(land: Land, body: object | null, caves: readonly { readonly at: Spot; readonly state: ThingState }[]) {
-  const there = caves.filter(c => hasCave(c.state)), key = there.map(({ at, state }) => `${at.x},${at.z},${caveIn(state) === CAVE.shut}`).join(' '), of = body ?? land, all = keys.get(land) ?? keys.set(land, new WeakMap()).get(land)!;
+export function keepWalls(land: Land, body: object | null, caves: readonly { readonly at: Spot; readonly state: ThingState }[], more: readonly CaveWalls[] = []) {
+  const there = caves.filter(c => hasCave(c.state)), key = [...there.map(({ at, state }) => `${at.x},${at.z},${caveIn(state) === CAVE.shut}`), ...more.map(m => `${m.x},${m.z}:${m.solids.length}`)].join(' '), of = body ?? land, all = keys.get(land) ?? keys.set(land, new WeakMap()).get(land)!;
   if (all.get(of) === key && (!body || land.cavesOf.has(body))) return;
   all.set(of, key);
-  const walls = there.map(({ at, state }) => wallsOf(at, caveIn(state) === CAVE.shut));
+  const walls = [...there.map(({ at, state }) => wallsOf(at, caveIn(state) === CAVE.shut)), ...more];
   if (body) land.cavesOf.set(body, walls); else land.caves = walls;
 }
 const keys = new WeakMap<Land, WeakMap<object, string>>();

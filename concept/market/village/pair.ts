@@ -15,7 +15,7 @@ const curve = pts => new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p
 
 const PLANTS = [['daisy', 0], ['lupin', 0], ['wild', 0], ['daisy', 1], ['poppy', 0]];
 /** What both villages are made of. */
-function tools(A, S, { lanes, brooks, open = () => false }) {
+export function tools(A, S, { lanes, brooks, open = () => false }) {
   const taken = [], water = brooks.length ? (x, z) => { const [r, u] = un(x, z); return Math.min(...brooks.map(b => near(b, r, u))) - 2 + (noise(x * .5, z * .5, 3) - .5) * .7; } : null;
   const put = (r, u, turn, f, y = 0) => { const [x, z] = xz(r, u); S.in(x, z, turn, y, f); }, face = (r, u, a, b) => F + Math.atan2(a - r, b - u), dry = (x, z) => !water || water(x + MID, z + MID) > .35;
   const lane = (r, u) => lanes.some(p => near(p, r, u) < 1.3) || open(r, u);
@@ -153,7 +153,7 @@ function borders(S, fine, ends, half) {
     for (const q of runs) { const long = [0]; for (let i = 1; i < q.length; i++) long.push(long[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1])); const all = long.at(-1); if (all < .3) continue; const n = Math.max(1, Math.round(all / .76)); let i = 0; const to = d => { while (i < q.length - 1 && long[i] < d) i++; return q[i]; }; let a = q[0]; for (let k = 1; k <= n; k++) { const b = to(all * k / n), [x0, z0] = xz(...a), [x1, z1] = xz(...b); S.box((x0 + x1) / 2, .045, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) + .01, .19, .42, TONES.pale, { ry: -Math.atan2(z1 - z0, x1 - x0), cut: .05, j: .01, line: .7 }); a = b; } } }
 }
 /** Paths that follow their curve: rows of flat stones between two borders of paler ones. bare(r, u): where something else covers the ground. */
-function pathways(S, lanes, bare, ends = bare, half = 1.25) {
+export function pathways(S, lanes, bare, ends = bare, half = 1.25) {
   const fine = lanes.map(p => { const c = new THREE.CatmullRomCurve3(p.map(q => new THREE.Vector3(q[0], 0, q[1]))), l = c.getLength(); return c.getSpacedPoints(Math.round(l / .25)).map(v => [v.x, v.z]); }), seen = (r, u) => Math.abs(r) < 56 && u > -47 && u < 57;
   const at = (p, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [...p[i], (b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
   fine.forEach((p, k) => {

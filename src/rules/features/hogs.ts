@@ -46,7 +46,7 @@ export type HogState = (typeof HOG_STATES)[number];
 export const TREATS = ['unicorn_carrot', 'hog_biscuits', 'shining_hog_biscuits'] as const satisfies readonly ItemId[];
 export const isTreat = (item: unknown): item is (typeof TREATS)[number] => TREATS.includes(item as never);
 /** For a biscuit it always digs up one of these, and two for a boosted one. */
-const TREASURES = ['moon_truffle', 'rose_truffle', 'golden_acorn'] as const satisfies readonly ItemId[];
+const TREASURES = ['moonmorel', 'golden_acorn'] as const satisfies readonly ItemId[];
 /** What it digs up for a carrot: how often each comes. The rest are seeds of any crop that grows in a plain planter. Every number is a first guess. */
 const FINDS = { truffle: 0.15, gems: 0.2 } as const;
 const SEEDS: readonly ItemId[] = CROP_IDS.filter(id => id !== 'gem' && !cropInfo(id).only).map(id => cropInfo(id).seed);
@@ -129,7 +129,7 @@ class Hogs {
   private unearth(hog: Hog) {
     const { adventure } = this, roll = adventure.random(), ahead = { x: hog.x + Math.sin(hog.facing) * HOG.finds, z: hog.z + Math.cos(hog.facing) * HOG.finds }, { x, z } = adventure.land.isFree(ahead.x, ahead.z) ? ahead : hog;
     if (hog.treat && hog.treat !== 'unicorn_carrot') drop(adventure, x, z, TREASURES[Math.floor(roll * TREASURES.length)]!, hog.treat === 'hog_biscuits' ? 1 : 2);
-    else if (roll < FINDS.truffle) drop(adventure, x, z, 'moon_truffle', 1);
+    else if (roll < FINDS.truffle) drop(adventure, x, z, 'moonmorel', 1);
     else if (roll < FINDS.truffle + FINDS.gems) drop(adventure, x, z, 'gem_seed', 2);
     else drop(adventure, x, z, SEEDS[Math.floor(adventure.random() * SEEDS.length)]!, 1);
   }

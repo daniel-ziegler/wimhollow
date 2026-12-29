@@ -4,6 +4,7 @@ import { Attempts, type AttemptKeep } from './attempts';
 import { USE_REACH, USE_SLACK } from './config';
 import { FEATURES, type Feature, type FeatureName } from './features';
 import { settled, slotsOf } from './features/bag';
+import { isEachOwn } from './cave';
 import { isKeyOnOwn, isOnOwn } from './features/guide-steps';
 import { leave } from './features/storage';
 import type { GoneId } from './gone-items';
@@ -111,7 +112,7 @@ export class Adventure {
   /** Where their dash will take them. */
   dashEnds(player: Player): { x: number; z: number } { return this.world.dashEnds(player); }
   get things(): ReadonlyMap<number, Thing> { return this.land.things; }
-  thingsOf(kind: ThingKind): Thing[] { return [...this.things.values()].filter(t => t.kind === kind); }
+  thingsOf(kind: ThingKind): Thing[] { return [...this.land.ofKind(kind)]; }
   /** The keys of everyone who has ever had anything here. */
   get known(): string[] { return [...new Set([...this.bags.keys(), ...[...this.notes.keys()].flatMap(note => (note.startsWith('crafting:bench:') ? note.slice('crafting:bench:'.length) : []))])]; }
   /** The same person next time too, unlike player.id. Use it in the key of a note about one person. */
@@ -163,7 +164,8 @@ export class Adventure {
     }
     if (!this.hasNew(recipe)) return false;
     if (!this.intro) this.host.tell({ t: 'learned', recipe });
-    else for (const player of this.players.values()) if (!isOnOwn(this, player)) this.host.tell({ t: 'learned', recipe }, player);
+    // Whoever knows it from a puzzle of their own isn't told again.
+    else for (const player of this.players.values()) if (!isOnOwn(this, player) && !(isEachOwn(this) && this.ownRecipes(this.key(player)).includes(recipe))) this.host.tell({ t: 'learned', recipe }, player);
     return true;
   }
   private hasNew(recipe: RecipeId): boolean {
@@ -181,16 +183,16 @@ export class Adventure {
     for (const player of this.players.values()) if (this.key(player) === key) this.host.tell({ t: 'learned', recipe }, player);
     return true;
   }
-  /** What this person knows: the group's recipes and their own patches, or only their own while they go along the longer first trail by themselves. */
+  /** What this person knows: the group's recipes, their own patches and what their own puzzles taught them (`isEachOwn`), or only their own while they go along the longer first trail by themselves. */
   recipesOf(player: Player): RecipeId[] {
     const own = this.ownRecipes(this.key(player));
-    return (isOnOwn(this, player) ? own : [...[...this.recipes].filter(id => !this.isOwn(id)), ...own.filter(id => this.isOwn(id))]).filter(id => !isPast(id));
+    return (isOnOwn(this, player) ? own : [...new Set([...[...this.recipes].filter(id => !this.isOwn(id)), ...own.filter(id => isEachOwn(this) || this.isOwn(id))])]).filter(id => !isPast(id));
   }
   private ownRecipes(key: string): RecipeId[] { const own = this.recall(ownRecipes(key)); return [...ALWAYS, ...(Array.isArray(own) ? own.filter(isRecipeId) : [])]; }
-  hasLearned(player: Player, recipe: RecipeId) { return isOnOwn(this, player) || this.isOwn(recipe) ? this.ownRecipes(this.key(player)).includes(recipe) && !isPast(recipe) : this.knows(recipe); }
-  /** Teaches this person alone while they go by themselves, and always with patches. Otherwise the group. */
+  hasLearned(player: Player, recipe: RecipeId) { return isOnOwn(this, player) || this.isOwn(recipe) ? this.ownRecipes(this.key(player)).includes(recipe) && !isPast(recipe) : this.knows(recipe) || (isEachOwn(this) && this.ownRecipes(this.key(player)).includes(recipe) && !isPast(recipe)); }
+  /** Teaches this person alone while they go by themselves, where everyone's puzzles are their own (`isEachOwn`), and always with patches. Otherwise the group. */
   learnFor(player: Player, recipe: RecipeId): boolean {
-    if (!isOnOwn(this, player)) return this.isOwn(recipe) ? this.learnOwn(this.key(player), recipe) : this.learn(recipe);
+    if (!isOnOwn(this, player) && (!isEachOwn(this) || this.isOwn(recipe))) return this.isOwn(recipe) ? this.learnOwn(this.key(player), recipe) : this.learn(recipe);
     if (this.hasLearned(player, recipe)) return false;
     this.keepOwn(this.key(player), [recipe]);
     this.host.tell({ t: 'learned', recipe }, player);
@@ -254,6 +256,8 @@ export class Adventure {
   /** Anything else a feature has to remember. Start the key with the feature's name, like `combat:kills:${key(player)}`. */
   remember(key: string, value: Note) { this.notes.set(key, value); this.host.keep.note(key, value); }
   recall(key: string): Note | undefined { return this.notes.get(key); }
+  /** What comes after this in the key of every note that begins with it, such as everyone who has XP. */
+  noted(start: string): string[] { return [...this.notes.keys()].flatMap(key => (key.startsWith(start) ? key.slice(start.length) : [])); }
 
   /** Shows one person a short message. */
   say(player: Player, text: string) { this.host.tell({ t: 'say', text }, player); }

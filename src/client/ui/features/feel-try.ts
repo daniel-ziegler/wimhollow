@@ -1,5 +1,6 @@
 // The playground for how fighting feels (?test=feel): swap weapon, off-hand, pendant and the patches between them while you fight, and see which patch fires on which hit.
 // The boards come from rules/features/feel-try.ts. "Copy this setup" makes a link that opens the same again.
+import { hands } from '../../hands';
 import { PRETEND } from '../../levels';
 import { query } from '../../address';
 import { fightOf, PIVOT, SLOWDOWN, slowdown } from '../../fight';
@@ -17,7 +18,6 @@ import { IMP_KIND_IDS, plainOf } from '../../../rules/features/kinds';
 import type { ImpKind } from '../../../rules/features/kinds';
 import { MOST_RANK, rankName, rankOf, TIER_IDS, tierOf, TIERS } from '../../../rules/features/kinds/ranks';
 import { REMADE_KINDS, readRemade, remadeKnobs, remadeMoved, remadeText, remadeWords } from './remade-knobs';
-import { RARER } from '../../../rules/features/drops';
 import { FIRST } from '../../../rules/features/bosses/alike';
 import { LAND } from '../../view/features/land-marks';
 import { REMADE, useRemade } from '../../../rules/features/kinds/remade';
@@ -124,9 +124,11 @@ export function feelPage(app: App) {
   // The plain link is one that people keep open for weeks, so it begins right in the first thing that waits for them, as if they had pressed "Try it". A link that says more is left as it is.
   if (!about && !__TRY__ && [...new URLSearchParams(location.search).keys()].every(key => key === 'test' || key === OWN)) { const first = waiting()[0]?.id ?? ''; about = FRESH.find(f => f.id === first) ?? null; byItself.id = first; }
   let feel: Feel = readFeel(query.get('feel')) ?? readFeel(about?.feel ?? null) ?? READY[0]!.feel, joint: JointId = 'dash', started = false;
-  const touch = matchMedia('(pointer: coarse)').matches, press = touch ? 'Press the round button with your weapon' : 'Right click';
   /** Within a sentence it begins with a small letter. */
-  const plain = (text: string) => text.replace(/(, |: |then )?PRESS/g, (_, before = '') => before + (before ? press.replace(/^./, c => c.toLowerCase()) : press)).replace(/old left click/g, touch ? 'old Swing' : 'old left click').replace(/ress Shift/g, touch ? 'ress the round button with your pendant' : 'ress Shift');
+  const plain = (text: string) => {
+    const { touch } = hands, press = touch ? 'Press the round button with your weapon' : 'Right click';
+    return text.replace(/(, |: |then )?PRESS/g, (_, before = '') => before + (before ? press.replace(/^./, c => c.toLowerCase()) : press)).replace(/old left click/g, touch ? 'old Swing' : 'old left click').replace(/ress Shift/g, touch ? 'ress the round button with your pendant' : 'ress Shift');
+  };
   readLooks(query.get('look')); readHit(query.get('hit')); readWind(query.get('wind'), WIND); readMix(query.get('mix') ?? about?.mix ?? null);
   const { froze, back, says: frozeSays } = afterFreeze(['tune', 'foe', 'rank', 'spread', 'thread', 'versions', 'new', 'slow', 'stacks']);
   if (!froze) { readMoved(query.get('tune')); readReacts(query.get('foe')); readStacks(query.get('stacks')); readRankMoves(query.get('rank')); readSpread(query.get('spread')); readThread(query.get('thread')); }
@@ -192,9 +194,7 @@ export function feelPage(app: App) {
   const befriend = (count: number) => { friends = count; app.ask('testing', { friends, runs: about?.ally === 'runs' }); };
   const meet = (whom: Crowd) => { if (waves.on) waves.quit(); crowd = whom; numbers.clear(); app.ask('testing', { meet: crowdText(crowd) }); mark(); };
   // The patchwork doesn't open by itself, because it would cover the bar at the top and stop whoever goes from one entry to the next.
-  const tell = (f: Fresh) => app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${matchMedia('(pointer: coarse)').matches ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
-  // The rarer drops are tried here first.
-  RARER.on = true;
+  const tell = (f: Fresh) => app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${hands.touch ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
   onTryFresh(f => {
     const to = readFeel(f.feel); if (!to) return;
     // "Next" can be pressed over the open menu and in a pause. In a world that stands still, nobody new would come.

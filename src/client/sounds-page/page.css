@@ -1,0 +1,8 @@
+@import "../wim-page/page.css";
+main { max-width: 40rem; }
+#say { color: #f3ead2; font-weight: 700; }
+#list { margin: 0; padding: 0; list-style: none; display: grid; }
+#list li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .1rem 1rem; padding: .6rem 0; border-top: 2px dashed #d8ccb2; }
+#list small { grid-row: 2; color: #5d5242; }
+#list :is(button, i) { grid-column: 2; grid-row: 1 / 3; }
+#list i { color: #5d5242; font-style: normal; }

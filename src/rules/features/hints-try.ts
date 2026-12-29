@@ -13,7 +13,7 @@ export const isHintPlace = (value: unknown): value is HintPlace => typeof value 
 
 export function tryHints(adventure: Adventure, player: Player, place: HintPlace) {
   const bag = adventure.bag(player);
-  adventure.give(player, { [FOOD.garden]: Math.max(0, 40 - (bag.golden_acorn ?? 0)), [FOOD.cairns]: Math.max(0, 40 - (bag.rose_truffle ?? 0)) });
+  adventure.give(player, { [FOOD.garden]: Math.max(0, 40 - (bag.golden_acorn ?? 0)) });
   if (place === 'cairns') {
     const thing = cairnsIn(adventure.thingsOf('cairns'));
     if (!thing) return;

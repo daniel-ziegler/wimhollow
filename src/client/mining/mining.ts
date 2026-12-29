@@ -187,8 +187,8 @@ export class Mining implements Scene {
     if (!at_once && this.now - this.listed < 200) return;
     this.listed = this.now;
     const seen = new Set<number>();
-    for (const thing of this.game.land.things.values()) {
-      if (thing.kind !== 'ore_rock' || !isOre(thing.state.ore)) continue;
+    for (const thing of this.game.land.ofKind('ore_rock')) {
+      if (!isOre(thing.state.ore)) continue;
       seen.add(thing.id);
       const rock = this.rocks.get(thing.id), stands = !thing.state.gone;
       if (!rock) { this.rocks.set(thing.id, this.make(thing, thing.state.ore, stands)); this.moved = true; continue; }

@@ -23,6 +23,7 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   mountain: 'world=gear&show=mountain',
   seamantis: 'world=gear&show=seamantis',
   bellwether: 'world=gear&show=bellwether',
+  'one-hand': 'bag=branch*10,gem_seed*3&wear=ramhorn_bow,,leather_boots&foes=imp&still&say=Take something from the hotbar in hand, then shoot. Walk away from the imp, and a few seconds later it is back in your hand.',
   // The very first patch, as people have it after the Seamantis.
   'first-patch': 'first&wear=thorn_sword,leather_boots&bag=ladybird&say=Open the Patchwork (P) and put your first patch on.',
   // Rounds through places full of one kind of enemy, with a count of how many fall in a minute.

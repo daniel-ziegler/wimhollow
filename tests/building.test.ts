@@ -111,6 +111,13 @@ describe('where pieces fit', () => {
   } });
 });
 
+it('has room for as much as ever, however many flowers and stones lie about', () => {
+  const ada = join('Ada', 1), adventure = room['adventure']!, [spot] = freeTiles(ada);
+  for (let i = 0; i < 1500; i++) adventure.add('pickup', 5, 5);
+  ada.ask({ build: 'wall', ...spot!.near });
+  expect(adventure.thingsOf('wall')).toHaveLength(1);
+});
+
 describe('doors', () => {
   it('let someone through who slides along the wall into them', () => {
     const land = field();

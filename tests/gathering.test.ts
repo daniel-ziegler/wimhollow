@@ -55,17 +55,19 @@ describe('gem seeds', () => {
     }
   });
   it('go into the bag of whoever is first, are gone for everyone, and come back after a while, also after a restart', () => {
+    // Others can appear in the meantime, because two people play.
+    const about = (p: ReturnType<typeof join>) => (p.heard.findLast(m => m.t === 'thing' && m.thing.id === seed!.id) as Extract<ServerMessage, { t: 'thing' }>).thing;
     const [seed] = join('Zoe').lying('gem_seed'), ada = joinBeside('Ada', seed!), ben = join('Ben'), use = { t: 'use', id: seed!.id } as const;
     ada.say(use); ada.say(use);
     expect(ada.last('bag')!.bag).toEqual({ gem_seed: 1 });
-    expect(ben.last('thing')!.thing).toMatchObject({ id: seed!.id, state: { gone: true } });
+    expect(about(ben)).toMatchObject({ id: seed!.id, state: { gone: true } });
     step(BACK_AFTER_MS.gem_seed! - 1000);
-    expect(ben.last('thing')!.thing.state.gone).toBe(true);
+    expect(about(ben).state.gone).toBe(true);
     start();
     const cy = join('Cy');
     expect(cy.lying('gem_seed').find(s => s.id === seed!.id)!.state.gone).toBe(true);
     step(1000);
-    expect(cy.last('thing')!.thing).toMatchObject({ id: seed!.id, state: { gone: false } });
+    expect(about(cy)).toMatchObject({ id: seed!.id, state: { gone: false } });
   });
   it('are added once to a world from before there were any, and never twice', () => {
     const count = join('Ada').lying('gem_seed').length;
@@ -92,5 +94,21 @@ describe('branches and stones', () => {
       // Never two items on one spot, or Use would pick the wrong one.
       for (const other of ada.things) if (other.kind === 'pickup' && other.id !== s.id) expect(Math.hypot(other.x - s.x, other.z - s.z)).toBeGreaterThan(0.8);
     }
+  });
+});
+
+describe('extra sticks and stones for a group', () => {
+  const extra = () => (db.run("SELECT state FROM adventure_things WHERE kind = 'pickup'") as { state: string }[]).map(r => JSON.parse(r.state)).filter(s => s.group > 1);
+  const play = () => { for (let i = 0; i < 10; i++) step(2000); };
+  it('come only while several people play, and never twice in one place', () => {
+    join('Ada'); play();
+    expect(extra()).toEqual([]);
+    join('Ben'); play();
+    const first = extra().length;
+    expect(first).toBeGreaterThan(0);
+    for (let i = 0; i < 4; i++) { start(); join('Ada'); join('Ben'); play(); }
+    const all = extra(), places = new Set(all.map(s => `${s.of}:${s.group}`));
+    expect(places.size).toBe(all.length);
+    expect(all.every(s => s.group === 2)).toBe(true);
   });
 });

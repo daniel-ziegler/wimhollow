@@ -1,0 +1,50 @@
+/* The search over the recipes, and what a recipe needs, for the bag and the workbench. */
+#hud .finder { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .8rem; }
+#hud .recipes .nothing { grid-column: 1 / -1; padding: .6rem 0; font-size: 1rem; color: var(--t3); }
+/* What it needs stands on a piece of cloth of its own, apart from what the thing does. */
+:is(#bag, #bench) .takes { border: 2px solid #c9a86f; background: #ecd6a4; }
+#hud :is(#bag, #bench) .takes h4 { margin: 0; color: #7a5130; font-family: Fredoka, sans-serif; font-weight: 600; line-height: 1.1; }
+:is(#bag, #bench) .jump { flex: 1; min-width: 0; display: flex; align-items: center; gap: inherit; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+:is(#bag, #bench) .jump > span:not(.no-picture) { min-width: 0; }
+:is(#bag, #bench) .jump u { display: flex; align-items: center; gap: .3em; text-decoration: none; }
+:is(#bag, #bench) .jump u svg { flex: none; width: .75em; color: #7a5130; }
+#hud :is(#bag, #bench) .jump small { display: block; overflow: hidden; margin: 0; color: #7a5130; font-weight: 700; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+:is(#bag, #bench) .jump:is(:hover, :focus-visible) u { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .15em; }
+#hud .quick { flex: none; border: 2px solid var(--ink); border-radius: 1.2rem; background: var(--button-top); color: var(--ink); font-family: Fredoka, sans-serif; font-weight: 600; line-height: 1; cursor: pointer; }
+#hud .quick:hover { background: var(--gold2); }
+:is(#bag, #bench) .whence { align-self: flex-start; display: flex; align-items: center; gap: .3em; border: 0; background: none; color: #7a5130; font-family: Fredoka, sans-serif; font-weight: 600; line-height: 1.2; cursor: pointer; }
+:is(#bag, #bench) .whence:hover { color: var(--ink); }
+:is(#bag, #bench) .whence svg { flex: none; width: .9em; }
+
+/* ---- the bag ---- */
+#bag .takes { margin: .7rem 0 .2rem; padding: .5rem .7rem .35rem; border-radius: .9rem; }
+#bag .takes h4 { font-size: .95rem; }
+#hud #bag .takes ul { margin: 0; padding: .1rem 0 0; border: 0; }
+#bag .makes .jump { min-height: 2.1rem; }
+#hud #bag .makes > .whence { width: auto; min-height: 0; margin: -.2rem 2rem .3rem 0; padding: .2rem 0; border: 0; background: none; color: #7a5130; font-size: .95rem; text-align: left; }
+#bag .recipes .search { margin-right: .6rem; }
+
+/* ---- the workbench, in the card's own unit ---- */
+#bench .finder { flex: none; padding: 0 .6rem 0 1rem; }
+#bench .finder .only { margin: 0; }
+#bench .takes { flex: none; margin-top: calc(12 * var(--c)); padding: calc(8 * var(--c)) calc(16 * var(--c)) calc(4 * var(--c)); border-radius: calc(20 * var(--c)); }
+#bench .takes h4 { font-size: calc(23 * var(--c)); }
+#hud #bench .jump small { font-size: calc(18 * var(--c)); }
+#bench .jump { height: 100%; }
+#hud #bench .made-too:has(small) { height: calc(58 * var(--c)); }
+#hud #bench .quick { min-height: calc(38 * var(--c)); padding: 0 calc(16 * var(--c)); font-size: calc(23 * var(--c)); }
+#bench .way { flex: none; }
+#bench .whence { padding: 0 0 calc(6 * var(--c)); font-size: max(22 * var(--c), .8rem); }
+/* Not wide enough for all three: the tab above says where you are. */
+@container pane (max-width: 900px) { #bench .finder { flex-wrap: nowrap; padding: 0 .3rem; } #hud #bench .finder h2 { display: none; } #bench .finder .only { white-space: nowrap; } }
+/* Fingers need more to hit. */
+:is(.by-touch #hud, #hud.by-touch) #bench .quick { min-height: min(2.4rem, 100%); padding: 0 .8rem; }
+:is(.by-touch #hud, #hud.by-touch) #bag .makes .jump { min-height: 2.75rem; }
+@container pane (max-height: 520px) and (min-aspect-ratio: 6/5) {
+  #bench .takes { grid-area: 2 / 1 / 4 / 2; margin: 0; padding-block: calc(4 * var(--c)); }
+  #bench .with-about .takes { grid-area: 3 / 1; }
+  #bench .takes h4 { display: none; }
+  #bench article:has(.whence) .amount { grid-area: 2 / 2 / 3 / 3; }
+  #bench .way { grid-area: 1 / 2; align-self: center; }
+  #bench .way:empty { display: none; }
+}

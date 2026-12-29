@@ -153,13 +153,24 @@ export function useSpice(adventure: Adventure, player: Player, item: FoodId) {
   if (all?.length) writeSeasoned(adventure, player, item, all.slice(1));
 }
 
+/** What someone has on the fire, by station, because they can cook at several at once. Older saves have one list without its station. */
+function potsOf(adventure: Adventure, player: Player): Record<string, string[]> {
+  const pots = adventure.recall(potOf(adventure, player));
+  return Array.isArray(pots) ? { older: pots as string[] } : pots && typeof pots === 'object' ? { ...pots as Record<string, string[]> } : {};
+}
+function keepPot(adventure: Adventure, player: Player, fire: Thing, pot: string[] | null) {
+  const pots = potsOf(adventure, player);
+  if (pot) pots[fire.id] = pot; else delete pots[fire.id];
+  adventure.remember(potOf(adventure, player), Object.keys(pots).length ? pots : null);
+}
+
 function start(adventure: Adventure, player: Player, fire: Thing, mix: Part[], with_: SpiceId | null, where: How, wants: number) {
   const dish = dishOf(mix.map(plainPart)), step = stepOf(fire), how = dish ? DISHES[dish].how : where, times = dish ? Math.max(1, Math.min(wants, batchOf(step))) : 1;
   if (how === 'board' || !can(step, how) || (with_ && step < SEASONS_FROM) || (how !== 'oven' && !mix.every(isIngredient))) return;
   const once = with_ ? [...mix, with_] : mix, all = Array.from({ length: times }, () => once).flat();
   if (fire.state.mix || isDown(adventure, player) || !near(fire, player) || !adventure.take(player, itemsOf(all))) return;
   // Whatever happens until it is done, nothing is lost.
-  adventure.remember(potOf(adventure, player), all);
+  keepPot(adventure, player, fire, all);
   jobsIn(adventure).set(fire.id, { player, mix, season: with_, times });
   adventure.change(fire, { mix: once.join(), dish: dish ?? '', how, until: adventure.now + COOK_MS, by: player.id });
 }
@@ -178,7 +189,7 @@ function finish(adventure: Adventure, fire: Thing) {
   const each = mix.every(isIngredient) ? 1 : 2, came = dish ? Array.from({ length: times }, () => luckOf(adventure, player, fire, dish, job.well ? FLIP.luck : 0)) : [], many = each * times, boosted = each * came.filter(isShining).length;
   const item = came.find(one => !isShining(one)) ?? came[0] ?? null, out: Items = {};
   for (const one of came) out[one] = (out[one] ?? 0) + each;
-  adventure.remember(potOf(adventure, player), null);
+  keepPot(adventure, player, fire, null);
   adventure.give(player, item ? out : itemsOf(with_ ? [...mix, with_] : mix));
   if (with_) for (const [one, n] of listItems(out)) if (isFood(one)) season(adventure, player, one, n, with_);
   if (!dish && !book.tried.includes(key)) writeBook(adventure, { ...book, tried: [...book.tried, key] });
@@ -252,8 +263,8 @@ export const cooking: Feature = {
     if (adventure.recall(hasOf(adventure, player))) adventure.news('cooking', { has: true }, player);
     adventure.news('cooking', { learned: skillOf(adventure, player).learned }, player);
     tellSeasoned(adventure, player);
-    const pot = adventure.recall(potOf(adventure, player));
-    if (!Array.isArray(pot)) return;
+    const pot = Object.values(potsOf(adventure, player)).flat();
+    if (!pot.length) return;
     adventure.remember(potOf(adventure, player), null);
     adventure.give(player, itemsOf(pot.filter((one): one is Part | SpiceId => isPart(one) || isSpice(one))));
   },

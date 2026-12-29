@@ -18,8 +18,8 @@ import type { FeatureView, Near, Scene } from './scene';
 const SIN = 0.6428, COS = 0.766;
 /** The door, in milliseconds: when it begins to sink once the cave has come up, and how long that takes. */
 const WAITS = 250, TAKES = 2200;
-/** How it comes out of the ground where its puzzle sank, as in puzzle.ts, and how far down it begins. */
-const COMES = { waits: 300, takes: 3300 }, DEEP = 3.7;
+/** How it comes out of the ground where its puzzle sank, as in puzzle.ts, how it goes again once you have walked out, and how far down it begins. */
+const COMES = { waits: 300, takes: 3300 }, GOES = { waits: 250, takes: 2400 }, DEEP = 3.7;
 /** How long it takes to get dark around you when you come in. */
 const DARKENS = 320;
 
@@ -121,6 +121,8 @@ function one(game: Game, at: Old) {
   const slab = new THREE.Group(), nudge = { x: 0, z: 0 };
   /** Whether there was none when you last looked, and since when it comes up, if you saw that. */
   let none = false, comes: number | null = null;
+  /** Since when it goes back into the ground, if you saw that. */
+  let stood = false, goes: number | null = null;
   const earth = clods().map(c => new Batch(c));
   let made = false, shut = false, opened: number | null = null;
   /** Whether you saw the crystal before anyone had opened it, and since when it whirls. */
@@ -137,9 +139,13 @@ function one(game: Game, at: Old) {
   };
   return {
     group, lamps, nudge,
-    welcome() { shut = none = false; whole = false; opened = comes = whirls = null; },
+    welcome() { shut = none = stood = false; whole = false; opened = comes = whirls = goes = null; },
     frame(now: number, elapsed: number, state: ThingState | undefined, near?: Near) {
-      const there = hasCave(state), cave = caveIn(state), open = there && cave >= CAVE.open, shows = there && (near?.(at.x, at.z, 6) ?? true);
+      const is = hasCave(state);
+      if (is) { stood = true; goes = null; } else if (stood) { stood = false; goes = now; }
+      if (goes !== null && now - goes > GOES.waits + GOES.takes + 700) goes = null;
+      // Until it is all the way down it still looks as it did, with its door open.
+      const there = is || goes !== null, cave = is ? caveIn(state) : CAVE.given, open = there && cave >= CAVE.open, shows = there && (near?.(at.x, at.z, 6) ?? true);
       lamps.length = 0; nudge.x = nudge.z = 0; group.visible = shows;
       if (there && !open) { shut = true; opened = null; } else if (shut) { shut = false; opened = now; }
       if (!there || cave < CAVE.whirls) { whole = true; whirls = null; } else if (whole) { whole = false; whirls = now; }
@@ -153,11 +159,11 @@ function one(game: Game, at: Old) {
       show.value = isIn ? Math.min(1, show.value + elapsed / DARKENS) : 0;
       slab.visible = t < 1;
       // It starts slowly, and shakes a little all the way.
-      const ms = comes === null ? Infinity : now - comes, up = clamp((ms - COMES.waits) / COMES.takes), rises = up > 0 && up < 1, shakes = rises ? 0.03 : t > 0 && t < 1 ? 0.018 : 0;
+      const ms = comes === null ? Infinity : now - comes, down = goes === null ? 0 : clamp((now - goes - GOES.waits) / GOES.takes), up = clamp((ms - COMES.waits) / COMES.takes) * (1 - down), rises = up > 0 && up < 1, shakes = rises ? 0.03 : t > 0 && t < 1 ? 0.018 : 0;
       // It pushes up slowly at first, and leans a little on the way.
       out.position.set(Math.sin(now / 23) * (rises ? 0.03 : 0), -DEEP * (1 - up * up * (3 - 2 * up)), 0); out.rotation.z = rises ? Math.sin(up * Math.PI) * 0.03 * Math.sin(now / 260) : 0;
       out.visible = !isIn && up > 0;
-      earth.forEach((batch, k) => batch.place(comes === null ? [] : flying(70, k, ms, COMES, 0, -0.6, a => 1 / Math.hypot(Math.sin(a) / 3.3, Math.cos(a) / 2.8))));
+      earth.forEach((batch, k) => batch.place(comes === null && goes === null ? [] : flying(70, k, goes === null ? ms : now - goes, goes === null ? COMES : GOES, 0, -0.6, a => 1 / Math.hypot(Math.sin(a) / 3.3, Math.cos(a) / 2.8))));
       slab.position.set(Math.sin(now / 21) * shakes, -2.4 * t * t * (2 - t), 1.75);
       nudge.x = Math.sin(now / 21) * shakes; nudge.z = Math.sin(now / 17) * shakes;
       const shines = isIn && moving ? moving.frame(now, elapsed, whirls === null ? Infinity : now - whirls) : 0;

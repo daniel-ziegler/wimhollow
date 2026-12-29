@@ -37,7 +37,7 @@ export const START = AS_ALPHA && !ALPHA ? `/?alpha${SKIPS ? '&skip' : ''}` : '/'
 function whole(): URLSearchParams {
   // The real game in every other way, but always in this page only.
   if (STAGE !== null) { const all = new URLSearchParams(given); all.set('world', HOME); all.set('alone', ''); return all; }
-  if (CHECKS_SPEED) return new URLSearchParams({ world: given.get('world') ?? HOME, time: 'day', alone: '', speedtest: '' });
+  if (CHECKS_SPEED) return new URLSearchParams({ world: given.get('world') ?? HOME, time: 'day', alone: '', speedtest: given.get('speedtest') ?? '' });
   if (TEST === null) return given;
   // Whatever the address says itself goes before what the link stands for.
   const all = new URLSearchParams({ world: 'meadow', time: 'day' });
@@ -55,5 +55,7 @@ const shows = query.get('show');
 SPIRIT.on = shows !== 'offhands' && shows !== 'between' && ADVENTURES[WORLD]?.gear === true;
 /** Whether this is a world with nothing in it but what the link names. Then the page also leaves out what takes long and can't come up there. */
 export const APART = TEST !== null && isLone(query.get('world'));
+/** A page for trying something opens as soon as it can. What the game makes ready behind the loading screen, but nobody needs at once there, is made afterwards. */
+export const QUICK = TEST !== null || STAGE !== null;
 /** The same as text, for pages that show one thing: `show=mining` and so on, also as `?alone&show=mining`. Empty in the ordinary game. */
 export const TRY = __TRY__ || (TEST === null && !(query.has('alone') && shows) ? '' : `?${decodeURIComponent(query.toString())}`);

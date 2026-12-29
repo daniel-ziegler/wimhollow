@@ -19,7 +19,6 @@ function owed(adventure: Adventure, whose: string, has: Counts): { needs: Items;
 const leave = (adventure: Adventure, { x, z }: { x: number; z: number }, needs: Items) => listItems(needs).forEach(([item, count], i, { length }) => { const way = i / length * Math.PI * 2; adventure.add('loot', x + Math.sin(way) * 0.3, z + Math.cos(way) * 0.3, { item, count, placed: true }); });
 
 export const givenBack: Feature = {
-  gear: true,
   open(adventure) {
     for (const planter of adventure.thingsOf('planter')) { const crop = GONE_CROPS[String(planter.state.crop)]; if (crop) adventure.change(planter, { crop }); }
     for (const chest of adventure.thingsOf('storage_chest')) {

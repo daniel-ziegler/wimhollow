@@ -28,7 +28,7 @@ Put it behind the address of the prototype, or of your branch's test copy:
 - `/?test=knives` is a link with a name. All of them are in `src/client/test-links.ts`.
 - `/?test&wear=moonsliver,silver_knives&foes=imp*5` describes everything itself. **It needs no code at all**, so begin with this.
 
-**`/?speedtest` is for anyone's computer, also a stranger's.** It needs no code, walks through the land everyone plays on by itself for about two minutes, ends with a fight, and then says whether the game runs well there, with a line to read out and a button to copy all numbers. `&world=wide` tests another land. It is `client/ui/speed-check.ts`; how to read a result is in `docs/speeds.md`.
+**`/?speedtest` is for anyone's computer, also a stranger's.** It needs no code, walks through the land everyone plays on by itself for about two minutes, ends with a fight alone and one with three friends, and then says whether the game runs well there, with a line to read out and a button to copy all numbers. `&world=wide` tests another land. `/?speedtest=friends` has only the two fights. It is `client/ui/speed-check.ts`; how to read a result is in `docs/speeds.md`.
 
 What can be asked for, also together. Names are the ids in the code, `*5` is how many:
 
@@ -59,7 +59,7 @@ Without `world` you are in the **meadow** (`rules/meadow.ts`), open grass with n
 
 **One click puts gear on.** On test links, a click on a weapon, off-hand, boots or pendant in the bag wears it at once, also in a fight (`client/ui/quick-gear.ts`, `rules/features/quick-gear.ts`). The real game's bag still asks for the slot. A page with its own way to put things on, such as `?test=feel`, takes the click with `onQuickGear`.
 
-**It has to stay fast.** Don't put anything into the meadow for everyone: let a link ask for it. `npm run load-speed` compares the link with the whole game after a build. GitHub runs it after each merge and fails if the link got slow.
+**It has to stay fast.** Don't put anything into the meadow for everyone: let a link ask for it. `npm run load-speed` compares the link with the whole game after a build. GitHub runs it after each merge and fails if the link got slow. What takes long and nobody needs at once there is made after the page opened: ask `QUICK` in `client/address.ts`, and do it in small parts with `gently` (`client/view/ahead.ts`), as the small map does.
 
 **It is always the newest game,** because it is the same page with the same code and not a copy. So don't make a page of its own with a copy of the game for people to try. Each merge to `prototype` is in the links there about a minute later. For work that isn't merged yet, push your branch: its test copy has the same links, and `?test` needs no code there. What changes on `main` arrives once it is merged into `prototype`, see `live-game.md`.
 
@@ -133,3 +133,5 @@ If a merge isn't there after ten minutes, look at the last run of `lab.yml` on G
 **The menus of both pages stay small.** The right side has groups, one open at a time (`HOME` in `ui/sides.ts`). For combat these are Gear, Elements, Patches, Enemies, Enemy settings and Mix anything. Put new buttons into one of these and not into a section of their own. What is rarely needed goes into a folded line (`more()` in `try-parts.ts`). A switch between new and before goes away once it is decided. A line in `fresh.ts` or `fresh-craft.ts` that says “under Elements” or “under Cooking” opens the group of that name by itself.
 
 **A puzzle:** `/?stage=cave&puzzle=hogs-small` begins beside the sign of any puzzle, asleep and with only its last move left. The word is a garden's board or the place of stacked stones (`cairns1`), see `rules/features/puzzle-places.ts`. For the first trail use `/?stage=forest-path&puzzle=pen`, and for the mountain `/?stage=mountain&puzzle=mole-1`.
+
+**A new or changed sound or picture for the lab goes in `src/client/` and is imported there, never in `public/`.** The test pages at the prototype's address get only `/assets/…` from the lab (`server/lab.ts`). For a name in `public/` they get the prototype's file, which is older or missing, and nothing says so. Wim's hello was silent because of that.
