@@ -7,14 +7,9 @@
 /* A new one at the workbench. In the bag it has leaves too, see recipe-card.css. */
 #bench .recipes .pocket.new:not(.chosen) { box-shadow: inset 0 calc(17 * var(--p)) 0 #a5a4f2, inset 0 calc(20 * var(--p)) 0 var(--ink), 0 0 0 max(5 * var(--p), 2px) #a5a4f2; }
 #bench em.fresh { right: auto; left: 50%; translate: -50% 0; top: calc(-14 * var(--p)); padding: 0 .4rem; background: #a5a4f2; font-size: max(20 * var(--p), .66rem); }
-#bench .only { align-self: center; flex: none; margin-top: calc(10 * var(--p)); padding: .2rem .8rem .25rem; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--button); color: var(--ink); font: 600 .85rem/1.2 Fredoka, sans-serif; }
+#bench .only { flex: none; padding: .2rem .8rem .25rem; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--button); color: var(--ink); font: 600 .85rem/1.2 Fredoka, sans-serif; }
 #bench .only:hover:not(:disabled) { background: var(--button-lit); }
 #bench .only[aria-pressed=true] { background: var(--t3); }
 #bench .only:disabled { background: none; border-color: transparent; color: var(--t3); opacity: 1; }
 #bench .only[hidden] { display: none; }
-@container pane (max-aspect-ratio: 6/5) {
-  /* Beside the heading, so that the list keeps its room. */
-  #bench .recipes > .only { position: absolute; right: 0; top: 0; margin: 0; }
-  #bench .recipes:has(> .only:not([hidden])) > h2 { text-align: left; padding-left: 8px; }
-}
 img.pale { filter: grayscale(1) brightness(1.5); opacity: .45; }

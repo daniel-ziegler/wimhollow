@@ -38,12 +38,12 @@
 #bag .with-gear > header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .8rem; padding-right: .9rem; }
 /* As wide for every kind, so that nothing moves when you choose another one. */
 #bag .with-gear > header h2 { min-width: 6.8rem; }
-#bag .search { flex: 1 1 6.5rem; display: flex; align-items: center; gap: .35rem; max-width: 13rem; margin-left: auto; padding: 0 .6rem; height: 2rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--deep); color: var(--t3); }
-#bag .search:focus-within { border-color: var(--button-top); }
-#bag .search svg { flex: none; width: 1rem; }
-#bag .search input { flex: 1; min-width: 0; width: 100%; padding: 0; border: 0; outline: 0; background: none; appearance: none; -webkit-appearance: none; color: var(--paper); font: 800 .92rem/1 Nunito, ui-rounded, system-ui, sans-serif; user-select: text; -webkit-user-select: text; }
-#bag .search input::placeholder { color: var(--t3); opacity: .8; }
-#bag .search input::-webkit-search-cancel-button { display: none; }
+:is(#bag, #bench) .search { flex: 1 1 6.5rem; display: flex; align-items: center; gap: .35rem; max-width: 13rem; margin-left: auto; padding: 0 .6rem; height: 2rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--deep); color: var(--t3); }
+:is(#bag, #bench) .search:focus-within { border-color: var(--button-top); }
+:is(#bag, #bench) .search svg { flex: none; width: 1rem; }
+:is(#bag, #bench) .search input { flex: 1; min-width: 0; width: 100%; padding: 0; border: 0; outline: 0; background: none; appearance: none; -webkit-appearance: none; color: var(--paper); font: 800 .92rem/1 Nunito, ui-rounded, system-ui, sans-serif; user-select: text; -webkit-user-select: text; }
+:is(#bag, #bench) .search input::placeholder { color: var(--t3); opacity: .8; }
+:is(#bag, #bench) .search input::-webkit-search-cancel-button { display: none; }
 #bag .sorts { display: flex; align-items: center; }
 #hud #bag .sorts button { height: 2rem; padding: 0 .65rem; border: 2px solid var(--ink); border-left-width: 0; background: var(--t1); font: 600 .88rem/1 Fredoka, sans-serif; }
 #hud #bag .sorts button:first-of-type { border-left-width: 2px; border-radius: 1rem 0 0 1rem; }
@@ -125,7 +125,7 @@
 /* ---- on a phone ---- */
 .pane:not(.windowed) nav { overflow: hidden auto; scrollbar-width: none; }
 @container pane (max-width: 660px) {
-  #bag .search { max-width: none; margin: 0; }
+  :is(#bag, #bench) .search { max-width: none; margin: 0; }
   #bag .items:not(.windowed) .recipes .pockets { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 7px; }
   #bag .items:not(.windowed) nav button { height: min(calc(112 * var(--p)), calc((100cqh - 230px) / 8)); }
 }
