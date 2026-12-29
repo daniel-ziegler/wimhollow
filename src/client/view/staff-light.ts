@@ -4,7 +4,7 @@ import { LOOK, type Element, type Paint } from '../pack/look';
 import { MoonBeam, type Shine } from '../pack/moon';
 import { tuned } from '../tune';
 
-const LIGHT = tuned('bloom_staff', 'Light', { thick: 0.8, light: 0.5, around: 0.42, tip: 0.55, sparkles: 26, size: 0.12 }, {
+const LIGHT = tuned('bloom_staff', 'Light', { thick: 0.8, light: 0.5, around: 0.42, tip: 0.55, sparkles: 10, size: 0.12 }, {
   thick: ['Beam without Life: thickness', 0.2, 2], light: ['Beam without Life: glow', 0, 2], around: ['Light around whoever it hits', 0, 1.2], tip: ['Glow at the tip', 0, 1.5], sparkles: ['Sparkles a second', 0, 100], size: ['Size of a sparkle', 0.03, 0.4],
 });
 /** Light like sap in fresh wood: near the green of life, and far from fire. From the edge in and then the light around it. */
@@ -46,17 +46,17 @@ export class StaffLight {
     return tip;
   }
   first() { return [new THREE.Sprite(this.paint(WOOD.bright)), new THREE.Sprite(new THREE.SpriteMaterial({ map: this.halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))]; }
-  /** One picture of the light at the tip. much: 0 to 1. `to` is where a beam goes, for the sparkles that ride along. */
-  glow(who: number, e: Element | null, at: At, much: number, to: At | null, now: number, passed: number) {
+  /** One picture of the light at the tip. much: 0 to 1. */
+  glow(who: number, e: Element | null, at: At, much: number, now: number, passed: number) {
     const tip = this.tipOf(who), c = colorsOf(e), size = 2 * LIGHT.tip * much * (1 + 0.08 * Math.sin(now / 130) + 0.05 * Math.sin(now / 57)); this.seen.add(who);
     tip.visible = size > 0.01; tip.position.set(at.x, at.y, at.z); tip.scale.set(size, size, 1); tip.material.color.set(c.glow);
     if (this.calm.matches) return;
     for (let n = LIGHT.sparkles * much * Math.min(passed, 100) / 1000 + Math.random(); n >= 1; n--) {
       if (this.sparkles.length >= MOST) break;
-      // Most ride along the beam, the others drift up from the tip.
-      const rides = to !== null && Math.random() < 0.6, t = rides ? Math.random() * 0.85 : 0, a = Math.random() * 6.283, off = rides ? 0.16 : 0.2;
-      const from = { x: at.x + (to ? (to.x - at.x) * t : 0) + Math.sin(a) * off, y: at.y + (to ? (to.y - at.y) * t : 0) + Math.cos(a) * off, z: at.z + (to ? (to.z - at.z) * t : 0) };
-      const way = rides ? { x: (to!.x - at.x) * 0.25, y: 0.2, z: (to!.z - at.z) * 0.25 } : { x: Math.sin(a) * 0.2, y: 0.4, z: Math.cos(a) * 0.2 };
+      // They drift up from the tip, and none along the beam: Tobias wants no trails of stars.
+      const a = Math.random() * 6.283;
+      const from = { x: at.x + Math.sin(a) * 0.2, y: at.y + Math.cos(a) * 0.2, z: at.z };
+      const way = { x: Math.sin(a) * 0.2, y: 0.4, z: Math.cos(a) * 0.2 };
       const sprite = new THREE.Sprite(this.paint(Math.random() < 0.5 ? c.bright : c.middle)); sprite.renderOrder = 14; this.group.add(sprite);
       this.sparkles.push({ sprite, at: now, lasts: 350 + Math.random() * 350, size: LIGHT.size * (0.6 + Math.random() * 0.9), from, way });
     }
