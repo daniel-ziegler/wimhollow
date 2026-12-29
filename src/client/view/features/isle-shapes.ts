@@ -4,7 +4,7 @@ import type { LandmarkLook } from '../../../rules/things';
 import { COLORS } from '../palette';
 import { bare, block, boulder, fine, leaf, part, put } from '../shapes';
 
-const { woods, stones, corals, golds, plums, violets, pinks, leaves, teals } = COLORS;
+const { woods, stones, corals, golds, plums, violets, pinks, teals } = COLORS;
 type Shape = THREE.BufferGeometry;
 type Drawn = () => { solid: Shape[]; glow?: Shape[] };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -75,16 +75,6 @@ const bell = (): Shape[] => [
   part(new THREE.LatheGeometry([[0, 0.62], [0.1, 0.62], [0.2, 0.52], [0.23, 0.26], [0.34, 0.04], [0.34, 0], [0.26, 0], [0, 0.1]].map(([x, y]) => new THREE.Vector2(x, y)), 22), golds[1], 0, 0.8), part(new THREE.TorusGeometry(0.33, 0.035, 7, 24).rotateX(Math.PI / 2), golds[0], 0, 0.83), part(ball(0.08), golds[0], 0, 0.77), pole(V(0, 1.4, 0), V(0, 1.52, 0), 0.04, golds[0]),
 ];
 
-/** A ball of thistles that rolls down the hill, around 0,0,0 and 1 wide to each side. */
-export function thistleBall(): Shape[] {
-  const N = 46, spikes = Array.from({ length: N }, (_, i) => { const y = 1 - (i + 0.5) / N * 2, out = Math.sqrt(1 - y * y), a = i * 2.39996, way = V(Math.sin(a) * out, y, Math.cos(a) * out); return { way, turn: new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), way), i }; });
-  return [part(ball(0.8), leaves[1]), ...spikes.map(({ way, turn, i }) => fine(i % 4 ? part(new THREE.ConeGeometry(0.1, 0.3, 6).applyQuaternion(turn), leaves[2 + i % 2]!, way.x * 0.86, way.y * 0.86, way.z * 0.86) : part(new THREE.SphereGeometry(0.17, 10, 8).scale(1, 0.7, 1).applyQuaternion(turn), pinks[i % 8 ? 1 : 2]!, way.x * 0.84, way.y * 0.84, way.z * 0.84)))];
-}
-/** Where the balls lie ready. */
-const rack = (): Shape[] => [
-  ...[-1, 1].flatMap(s => [pole(V(s * 0.7, 0, -0.5), V(s * 0.62, 0.95, -0.4), 0.075, woods[1]), pole(V(s * 0.7, 0, 0.7), V(s * 0.62, 0.45, 0.7), 0.075, woods[1]), pole(V(s * 0.62, 0.92, -0.5), V(s * 0.62, 0.36, 0.95), 0.07, woods[2])]),
-  pole(V(-0.7, 0.86, -0.38), V(0.7, 0.86, -0.38), 0.06, woods[3]), pole(V(-0.7, 0.44, 0.72), V(0.7, 0.44, 0.72), 0.06, woods[3]), ...thistleBall().map(s => put(s, [0, 1.35, 0], [0.4, 0.3, 0], 0.72)),
-];
 /** What the thief carries, tied with a rope, with something golden looking out of it. */
 export const sackShape = (): Shape[] => [
   part(new THREE.LatheGeometry([[0, 0], [0.3, 0.02], [0.44, 0.2], [0.42, 0.42], [0.22, 0.64], [0.12, 0.7], [0.2, 0.84], [0.1, 0.84]].map(([x, y]) => new THREE.Vector2(x, y)), 18), woods[3]),
@@ -107,5 +97,5 @@ export const ISLE_SHAPES = {
   puffcap: () => ({ solid: puff(false) }), puffswollen: () => ({ solid: puff(true) }), puffgone: () => ({ solid: puffRest() }),
   capwall: () => ({ solid: [...cap(-0.26, 0.12, 0.52, 0.85, violets[2]), ...cap(0.34, -0.16, 0.46, 1.15, plums[2]), ...cap(0.24, 0.42, 0.33, 0.5, corals[2])] }),
   capsdown: () => ({ solid: [part(new THREE.CylinderGeometry(0.16, 0.24, 0.16, 12), stones[4], -0.24, 0.08, 0.1), part(new THREE.CylinderGeometry(0.15, 0.2, 0.2, 12), stones[4], 0.32, 0.1, -0.14), put(part(new THREE.SphereGeometry(0.36, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1), violets[2]), [0.1, 0.05, 0.45], [0.5, 0, 0.3])] }),
-  bell: () => ({ solid: bell() }), rack: () => ({ solid: rack() }),
+  bell: () => ({ solid: bell() }),
 } satisfies { readonly [L in LandmarkLook]?: Drawn };

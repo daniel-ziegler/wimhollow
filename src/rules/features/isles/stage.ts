@@ -1,7 +1,6 @@
-// What a camp is made of (/?test=camps): stakes, gates that fall, enemies that wake together, things that can be hit, ground that is about to hurt, and what rolls.
+// What a camp is made of (/?test=camps): stakes, gates that fall, enemies that wake together, things that can be hit, and ground that is about to hurt.
 // Each camp has a file of its own beside this one and only says what stands where and what happens. index.ts runs them.
 import type { Adventure } from '../../adventure';
-import { STEP_MS } from '../../config';
 import { GROUNDS, isleAt, onIsle, type At, type IsleId } from '../../isles-land';
 import type { ItemId, Items } from '../../items';
 import { far } from '../../numbers';
@@ -51,7 +50,6 @@ export interface Gate { readonly open: boolean; fall(): void }
 /** What browsers hear about a camp. */
 export type IsleNews =
   | { t: 'mark'; mark: Mark; ms: number; /** Nobody is hit there, though it lies in the mark. */ safe?: readonly Spot[] }
-  | { t: 'roll'; id: number; x: number; z: number; way: number; long: number; speed: number; wide: number }
   | { t: 'burst'; x: number; z: number; radius: number; look: 'spores' | 'dust' | 'wind'; way?: number }
   | { t: 'bump'; id: number }
   | { t: 'sound'; what: 'horn' | 'gate' | 'break' | 'coin' | 'out' }
@@ -68,8 +66,6 @@ export class Stage {
   private readonly squads: Squad[] = [];
   private readonly steps: (() => void)[] = [];
   private readonly laters: { at: number; run(): void }[] = [];
-  private readonly rolls: { x: number; z: number; way: number; went: number; long: number; speed: number; wide: number; damage: number; hit: Set<unknown> }[] = [];
-  private numbers = 0;
   private told = '';
   private asleep = '';
   /** What it says in the panel right now. */
@@ -159,11 +155,6 @@ export class Stage {
     if (stuns && imp.hp > 0) stun(this.adventure, imp, stuns);
   }
   get foesHere() { return [...impsIn(this.adventure).values()].filter(i => i.state !== 'dead' && isleAt(i.x, i.z) === this.id); }
-  /** Something round that rolls straight on, over everybody in its way. */
-  roll(from: Spot, way: number, long: number, speed: number, wide: number, damage: number) {
-    this.rolls.push({ ...from, way, went: 0, long, speed, wide, damage, hit: new Set() });
-    this.news({ t: 'roll', id: ++this.numbers, ...from, way, long, speed, wide });
-  }
 
   /** The chest at the end, for everyone who is on the island. It opens once nobody guards it, as in every camp. */
   chest(right: number, up: number, more: { gives?: Items; /** Only enemies this near keep it shut. */ near?: number; /** Another word than the camp's own, if it can't be opened yet. */ shut?: () => string | null; opened?: () => void } = {}) {
@@ -216,13 +207,6 @@ export class Stage {
         const other = fighting.find(f => far(f, imp) < TOGETHER), who = (other && adventure.players.get(other.target!)) ?? this.nearest(imp, squad.near);
         if (who && canFight(adventure, who)) rouse(adventure, [imp], who);
       }
-    }
-    for (const r of [...this.rolls]) {
-      const move = r.speed * STEP_MS / 1000;
-      r.x += Math.sin(r.way) * move; r.z += Math.cos(r.way) * move; r.went += move;
-      for (const p of this.able) if (!r.hit.has(p) && far(p, r) < r.wide + 0.25) { if (hurtPlayer(adventure, p, r.damage, r.way, 2.2)) r.hit.add(p); }
-      for (const imp of this.foesHere) if (!r.hit.has(imp) && far(imp, r) < r.wide + kindOf(imp).radius) { r.hit.add(imp); this.hurt(imp, 1.3, 1200); }
-      if (r.went >= r.long) this.rolls.splice(this.rolls.indexOf(r), 1);
     }
     for (const run of this.steps) run();
     const ids = this.squads.flatMap(s => s.foes).filter(f => f.rests && f.hp > 0).map(f => f.id), asleep = ids.join();

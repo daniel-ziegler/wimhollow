@@ -8,6 +8,10 @@
 .isles-try .all button { padding: 0; min-width: 0; flex: 1; }
 .isles-try button { min-height: 2rem; min-width: 1.6rem; padding: .1rem .6rem; font-size: .8rem; white-space: nowrap; }
 .isles-try button[aria-pressed='true'] { background: #8ff5df; color: #181c34; }
+/* On a computer it stands at the right, where nothing covers it: at the left the bar with the questions pushes it under the hotbar on a low window. */
+@media (min-width: 741px) and (min-height: 501px) {
+  .isles-try { position: fixed; top: 6.6rem; right: max(.8rem, env(safe-area-inset-right)); max-height: calc(100vh - 13rem); overflow: auto; scrollbar-width: thin; }
+}
 @media (max-width: 740px), (max-height: 500px) {
   .isles-try { position: relative; z-index: 30; width: min(18rem, 72vw); padding: .25rem .55rem; font-size: .72rem; line-height: 1.25; }
   .isles-try summary { font-size: .9rem; }

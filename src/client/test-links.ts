@@ -29,7 +29,7 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   // The order in which patches come, to change, play and approve. With &step=4 it plays from that step.
   patches: '',
   // Rounds through places full of one kind of enemy, with a count of how many fall in a minute.
-  // Eight enemy camps, each on a small island of its own, with buttons to go from one to the next. &isle=hill begins at that one.
+  // Enemy camps, each on a small island of its own, with buttons to go from one to the next. &isle=lamps begins at that one.
   camps: 'world=isles&show=camps&quiet',
   hunting: 'world=divided&show=hunt&quiet',
   // Places with a new look, with buttons for before and new, day and night (ui/features/look-try.ts).
