@@ -4,6 +4,7 @@ import { nearEnough } from '../../../rules/features/puzzle-board';
 import { FENCINGS } from '../../fencing';
 import { companionOf } from '../../companion';
 import { keepClear } from '../../keep-clear';
+import { readyVoice, speak, type Call } from '../../wim-voice';
 import { fightOf } from '../../fight';
 import { CALLING } from '../../view/features/companion';
 import { showing } from '../showing';
@@ -38,7 +39,7 @@ export const wim: StartScreen = (app: App) => {
     const { x, z } = game.position, board = document.body.classList.contains('at-garden') ? FENCINGS.find(f => f.open && !f.solved && Math.hypot(x - f.garden.x, z - f.garden.z) < nearEnough(f.garden, true))?.garden.board : undefined;
     return ([['new.mole', board?.tunnel], ['new.hogs', board?.hogs]] as const).find(([id, is]) => is && !animals?.includes(id))?.[0];
   };
-  let shown: string | null = null, had = '', asked = false, again = false, still = 0, was = { x: 0, z: 0 };
+  let heard: Call | null = null, shown: string | null = null, had = '', asked = false, again = false, still = 0, was = { x: 0, z: 0 };
   bubble.id = 'companion-says'; bubble.className = 'wim-says'; bubble.hidden = true;
   bubble.setAttribute('role', 'status');
   bubble.addEventListener('click', () => mine.skip());
@@ -74,6 +75,8 @@ export const wim: StartScreen = (app: App) => {
       still = Math.hypot(x - was.x, z - was.z) > 0.01 ? 0 : still + elapsedMs; was = { x, z };
       const quiet = isQuiet();
       mine.frame(now, elapsedMs, CALLING.at !== null || document.body.classList.contains('picking') || document.querySelector('#waking:not(.called)') !== null, quiet);
+      if (mine.isWaiting) void readyVoice();
+      if (mine.call && mine.call !== heard) speak(heard = mine.call);
       if (parted === false && mine.parts(elapsedMs, quiet)) { parted = true; app.ask('wim', { parted: true }); }
       const found = animals && !quiet ? newAnimal() : undefined;
       if (found && mine.points(found)) { animals = [...animals!, found]; app.ask('wim', { animal: found }); }
