@@ -847,11 +847,12 @@ export class ForestView implements LandView {
     for (const chunk of this.chunks.values()) for (const item of chunk.scenery) {
       if (this.onScreen(item.x, item.z, 3.5, look) > this.beyond) continue;
       const kind = shapeOf(item), fall = this.falling.get(item.id);
-      if (!kind || this.isBare(chunk.cx, chunk.cz, item)) continue;
-      if (kind === 'oak') add('soil', item); // it stays when the tree is felled
+      const bare = this.isBare(chunk.cx, chunk.cz, item);
+      if (!kind || bare && !this.held.get(item.id)?.parted) continue;
+      if (kind === 'oak' && !bare) add('soil', item); // it stays when the tree is felled
       const held = this.held.get(item.id), stands = this.isStanding(chunk.cx, chunk.cz, item) && !held?.parted;
       if (stands || held) { add(kind, item); if (kind === 'oak') add('trunk', item); }
-      if (stands || held && !held.parted) continue;
+      if (stands || held && !held.parted || bare) continue; // bare: people cleared its stump while the tree still falls
       if (fall) for (const part of kind === 'oak' ? [kind, 'trunk'] as const : [kind]) add(part, item, (fall.seconds / FALL_SECONDS) ** 2.2);
       if (isTree(item)) add(kind === 'oak' ? 'stump' : 'hollowstump', item);
       if (kind === 'hollowtree') add(kind, item, 0, true);

@@ -44,7 +44,7 @@ export const chopping: StartScreen = app => {
   window.addEventListener('pointerdown', e => {
     if (e.target !== canvas || e.button !== 0) return;
     if (!e.isPrimary || app.aimed || wand.out || clickless() || danger()) return;
-    const at = app.ground(e.clientX, e.clientY), going = trees.engaged(at), stump = going ? null : trees.stumpAt(at), tree = going ?? stump ?? trees.treeAt(at);
+    const at = app.ground(e.clientX, e.clientY), going = trees.engaged(at), stump = going && trees.swings ? null : trees.stumpAt(at), tree = stump ?? going ?? trees.treeAt(at);
     if (!tree || !trees.axe) return;
     if (stump && cuts(trees.axe, stump.wood)) { e.stopImmediatePropagation(); e.preventDefault(); window.focus(); hold(stump); try { canvas.setPointerCapture(e.pointerId); } catch { /* up again already */ } return; }
     // The press is still a punch then, or a step.

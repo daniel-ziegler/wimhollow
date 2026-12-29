@@ -1,0 +1,24 @@
+/* A small round button at the end of the row, where the Dash button stands for fingers. The ring around it fills while you are on your way. */
+#homeward { --wide: calc(118 * var(--bar)); --gone: 0; position: absolute; left: calc(50% + 849 * var(--bar)); bottom: calc(var(--floor) + 28 * var(--bar)); width: var(--wide); height: var(--wide); min-height: 0; padding: 0; border: max(3 * var(--bar), 2px) solid #1d1830; border-radius: 50%; display: grid; place-items: center; background: #2f7f83; box-shadow: 0 calc(6 * var(--bar)) 0 rgb(29 24 48 / .42); pointer-events: auto; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: opacity .3s, left .2s; }
+#homeward[hidden] { display: none; }
+#homeward img { width: 76%; height: 76%; object-fit: contain; transition: transform .12s; }
+#homeward:hover img { transform: scale(1.08); }
+#homeward:active { transform: scale(.94); }
+#homeward.goes { background: radial-gradient(closest-side, #2f7f83 78%, transparent 80%), conic-gradient(#8fd8c4 calc(var(--gone) * 1turn), #184557 0); }
+#homeward.rests img { filter: grayscale(.8) brightness(.75); }
+#homeward.rests { background: #2a2745; }
+#homeward kbd { position: absolute; left: calc(-9 * var(--bar)); top: calc(-12 * var(--bar)); min-width: max(35 * var(--bar), .95rem); height: max(35 * var(--bar), .95rem); display: grid; place-items: center; border: max(3 * var(--bar), 2px) solid #1d1830; border-radius: 2rem; background: #fbf3dc; color: #1d1830; font: 600 max(21 * var(--bar), .62rem)/1 Fredoka, sans-serif; }
+#hud:has(.slot.fresh) #homeward { left: calc(50% + 990 * var(--bar)); }
+/* For fingers the Dash button has that place, so it stands above the satchel. */
+:where(.by-touch) #hud #homeward { --wide: 2.9rem; left: calc(50% + 740 * var(--bar) - 1.45rem); bottom: calc(var(--floor) + 180 * var(--bar) + .5rem); }
+:where(.by-touch) #homeward kbd { display: none; }
+@media (max-width: 660px) { #hud #homeward { --wide: 2.9rem; left: auto; right: 17px; bottom: calc(var(--above) + 72px); } }
+body:is(.at-garden, .at-pot, .at-table) #homeward { opacity: 0; pointer-events: none; visibility: hidden; }
+
+/* Over your head on the way. */
+#going-home { position: absolute; z-index: 1; left: 0; top: 0; padding: .25rem .6rem .35rem; border: 2px solid #1d1830; border-radius: .8rem; background: #fbf3dc; color: #1d1830; font: 600 .95rem/1.2 Fredoka, sans-serif; white-space: nowrap; pointer-events: none; }
+#going-home i { display: block; height: .4rem; margin-top: .2rem; border: 1.5px solid #1d1830; border-radius: 1rem; background: linear-gradient(90deg, #2f7f83 calc(var(--gone, 0) * 100%), #cdbf9d 0); }
+
+/* The screen closes like an eye and opens again. */
+#blink { position: fixed; inset: 0; z-index: 5; background: #14102a; opacity: 0; pointer-events: none; transition: opacity .45s; }
+#blink.shuts { opacity: 1; transition: opacity .18s; }
