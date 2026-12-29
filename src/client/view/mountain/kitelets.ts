@@ -6,7 +6,9 @@ import { join, part, put } from '../shapes';
 import type { Breeze } from './breeze';
 import { fromMountain, highIn } from './ground';
 import { COS, SIN, type Seen } from './picture';
-import { roomIn } from '../../../rules/mountain';
+import { mountainOf } from '../../../rules/mountain';
+
+const roomIn = (u: number, v: number) => mountainOf({}).roomIn(u, v);
 
 const { sin, cos, PI, abs, hypot, sign, max, min, exp, sqrt, atan2 } = Math, sides = [-1, 1] as const, WIDE = 1.12, SIZE = 0.165;
 type Three = readonly [number, number, number];

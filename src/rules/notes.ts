@@ -1,12 +1,13 @@
 // Notes that people write while they play (docs/notes.md): what a browser sends and what the server accepts. The game itself never reads any of it.
+import { ALPHA } from './alpha';
 import { cleanName } from './protocol';
 
 /** Where the server takes notes, and hands them to Claude. */
 export const NOTES_PATH = '/api/notes';
 /** Letters: in what someone wrote, in what the page adds about the moment, and in the picture. */
 export const MOST = { text: 4000, about: 16_000, picture: 700_000 } as const;
-/** Notes are for the prototype and test copies. The live game's address is the only one that begins like this. */
-export const takesNotes = (host: string) => !host.startsWith('wimhollow.');
+/** Notes are for the prototype and test copies, and never for the alpha. The live game's address is the only one that begins like this. */
+export const takesNotes = (host: string) => !ALPHA && !host.startsWith('wimhollow.');
 /** The prototype's address for a test copy of the same game, or null for any other address. Comments from a copy go there, where Claude reads them. */
 export const prototypeOf = (host: string): string | null => { const main = /^(?!prototype-wimhollow\.)[a-z0-9-]+-(wimhollow\.[a-z0-9-]+\.workers\.dev)$/.exec(host)?.[1]; return main ? `prototype-${main}` : null; };
 /** The small page there that lets a copy send them. */

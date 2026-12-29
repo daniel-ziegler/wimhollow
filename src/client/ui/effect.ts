@@ -6,10 +6,11 @@ import type { Target } from '../../rules/clicks';
 import { takesOf, type Element, type Kind, type Tag } from '../../rules/patchwork';
 import { BORROW } from '../../rules/features/buckle';
 import { TRINKETS } from '../../rules/planters';
+import { BOUNTY } from '../../rules/food';
 import { ITEMS, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 
-/** What sets an effect off. A number: every so many hits. healed: every so much health that you healed. */
-export type When = keyof typeof WHENS | { readonly nth: number } | { readonly healed: number } | { readonly stacks: number } /** Which hits of a combo, from 1. */ | { readonly hits: readonly number[] } /** The button was held for so many milliseconds. */ | { readonly held: number };
+/** What sets an effect off. nth: every so many hits of the weapon (WORDS.weapon_hit), or as often as something triggers the patch. healed: every so much health that you healed. */
+export type When = keyof typeof WHENS | { readonly nth: number; readonly of?: 'trigger' } | { readonly healed: number } | { readonly stacks: number } /** Which hits of a combo, from 1. */ | { readonly hits: readonly number[] } /** The button was held for so many milliseconds. */ | { readonly held: number };
 export const WHENS = {
   hit: 'On Hit', finisher: 'Finisher', trigger: 'On Trigger', dash: 'On Dash', shift: 'On Shift', right: 'Right Click', block: 'On Perfect Block', raise: 'While Blocking', kill: 'On Kill', hurt: 'When Hurt', heal: 'On Heal', fight: 'In Combat', right_next: 'Next Right Click', block_next: 'Next blocked hit (shield)', rush: 'On Kill during Rush', surge: 'On Surge', burning_kill: 'On Kill of a Burning enemy', dash_hit: 'Dash through an enemy', dash_end: 'End of the dash', use: 'On Use', harvest: 'On Harvest',
   no_red: 'Without gear', over: 'Turned over', tap: 'Tapped', was_hit: 'When hit', nobody: 'No friend aimed at', stopped: 'When it stops a hit', perfect: 'Perfect blow', combo: 'During a Combo', shift_hit: 'On Hit during Rush', low: 'Below half health', night: 'At night',
@@ -17,8 +18,8 @@ export const WHENS = {
 /** Which piece a patch does something to: what its yellow arrows point at, or what lies at its red or green arrow. No line says so in words, because the arrow in front of it has that color. */
 export type At = 'front' | 'either' | 'back' | 'starts';
 /** What lies there. */
-export type What = 'gear' | 'special' | 'patch' | 'element' | 'any' | WearSlot | 'yellow_pendant' | 'blue_pendant';
-const WHATS: Record<What, string> = { gear: 'Gear', special: 'Special', patch: 'Patch', element: 'Element patch', any: 'Gear or patch', ...WEAR, yellow_pendant: 'Yellow Pendant', blue_pendant: 'Blue Pendant' };
+export type What = 'gear' | 'special' | 'patch' | 'element' | 'any' | 'worn' | WearSlot | 'yellow_pendant' | 'blue_pendant';
+const WHATS: Record<What, string> = { gear: 'Gear', special: 'Special', patch: 'Patch', element: 'Element patch', any: 'Gear or patch', worn: 'Weapon or boots', ...WEAR, yellow_pendant: 'Yellow Pendant', blue_pendant: 'Blue Pendant' };
 
 /** Who gets it. */
 export type Who = keyof typeof WHOS | { readonly more: number };
@@ -51,7 +52,7 @@ const USES = {
   crafts: () => 'place it, then craft your recipes there', stores: () => 'place it, then store any number of items', shared: () => 'shared by all players', builds: (_: string, what: string) => `builds ${what}`, opens: (_: string, what: string) => `opens ${what}`, wakes: (_: string, what: string) => `starts the fight against ${what}`, kept: () => 'not used up',
   sews: () => 'sews patches onto your patchwork (key P)', sewable: () => 'needs a Needle to sew it on', bolt: () => 'its first element changes the bolt', marks: () => 'your map shows the place once you have found it', hint: () => 'a crow trades a hint for it', ring: () => 'let go when the ring reaches the gold', light: () => 'press when the light is on the gold',
   bench: () => 'crafted at a workbench', both: () => 'needs both hands', empty: () => 'nothing in this slot', pendant: () => 'needs a pendant', levels: () => 'level up at a shrine when the ring is full', pocket: (n: string) => `+${n} pocket per level`, shrines: () => 'every shrine is used', quiver: () => 'your bow needs a quiver in this slot', home: () => 'teleports you to the waterfall', spaces: (n: string) => `+${n} bag slots`, fits: () => 'fits into something bigger', river: () => 'place it on the river, then ride it to the sea', holds: (n: string) => `place it, then grow ${n} ${n.includes('>1<') ? 'plant' : 'plants'} in it`, safe: () => 'enemies ignore it', shades: () => 'place it over a planter, then mushrooms and truffles grow there day and night', framed: () => 'put it on a planter, or two of them on a garden plot', loves: (n: string, what: string) => `${what} grow ${n} faster in it`, corners: (n: string) => `holds ${n} ${n.includes('>1<') ? 'trinket' : 'trinkets'}`, atop: (_: string, what: string) => `goes on top of a ${what}, and a garden plot takes two`,
-  woven: () => 'trinkets hang from it', hangs: () => 'hang it on a planter or garden plot with a frame', butterfly: () => 'each harvest also brings fruit from another kind of plant beside it', scares: () => 'raiders leave the plants there alone', golden: () => 'plant it beside a growing plant, which then stays forever', only: (_: string, what: string) => `grows only in a planter with a ${what}`, sunless: () => 'nothing else grows under it', dark: (_: string, what: string) => `grows only at night without a ${what}`, waters: (n: string) => `waters ${n} times per fill`, fills: () => 'fills at any water', shines: () => 'place it for light at night', sharpens: (_: string, what: string) => `sharpens ${what}`,
+  woven: () => 'trinkets hang from it', hangs: () => 'hang it on a planter or garden plot with a frame', butterfly: () => 'each harvest also brings fruit from another kind of plant beside it', scares: () => 'raiders leave the plants there alone', golden: () => 'plant it beside a growing plant, which then stays forever', only: (_: string, what: string) => `grows only in a planter with a ${what}`, catches: () => 'place it over a garden plot, then rain fills it', mornings: (n: string) => `waters the plot on each of the next ${n} mornings`, sunless: () => 'nothing else grows under it', dark: (_: string, what: string) => `grows only at night without a ${what}`, waters: (n: string) => `waters ${n} times per fill`, fills: () => 'fills at any water', shines: () => 'place it for light at night', sharpens: (_: string, what: string) => `sharpens ${what}`,
   cooks: (n: string) => `place it, then cook ${n} crops into a dish`, breaks: (_: string, what: string) => `breaks ${what}`, cuts: (_: string, what: string) => `cuts ${what}`, grows: (_: string, what: string) => `grows into ${what} in a planter or garden plot`, nothing: () => 'no effect', arrows: () => 'needed to shoot a bow', all_tags: () => 'counts as every Tag',
 } satisfies Record<string, (n: string, what: string) => string>;
 export const RARITIES = { uncommon: 'uncommon', rare: 'rare', superb: 'very rare', epic: 'extremely rare' } as const;
@@ -70,7 +71,7 @@ export type Does =
   | { readonly k: 'triggers'; readonly at: 'front' | 'each' } | { readonly k: 'uses' } | { readonly k: 'again'; readonly part: number } | { readonly k: 'extra'; readonly many: number; readonly by: number }
   | { readonly k: 'first' } | { readonly k: 'ghost'; readonly part: number } | { readonly k: 'repeat'; readonly part: number }
   | { readonly k: 'sooner'; readonly ms: number; readonly of?: 'right' | 'dash' | 'both' } | { readonly k: 'gain'; readonly much: number }
-  | { readonly k: 'turns'; readonly into: Element } | { readonly k: 'elements'; readonly many: number } | { readonly k: 'chain'; readonly by: number; readonly every?: number }
+  | { readonly k: 'turns'; readonly into: Element } | { readonly k: 'elements'; readonly many: number } | /** Room for more patches. */ { readonly k: 'room'; readonly many: number } | { readonly k: 'chain'; readonly by: number }
   | { readonly k: 'stops' } | { readonly k: 'passes'; readonly many: number } | { readonly k: 'copies' } | { readonly k: 'conducts' } | { readonly k: 'uses_up' } | /** All at once, a part of what a burn would still have done. */ { readonly k: 'flares'; readonly state: Element; readonly part: number } | { readonly k: 'refresh'; readonly state: Element } | { readonly k: 'stays'; readonly state: Element; readonly ms: number } /** What the line before comes to with as many stacks as there can be. */ | { readonly k: 'max'; readonly does: Does }
   | { readonly k: 'pays'; readonly health: number; readonly least: number } | { readonly k: 'longer'; readonly ms: number; readonly most: number }
   | { readonly k: 'tags' } | { readonly k: 'charge'; readonly ms: number; readonly to: number } | { readonly k: 'ends' } | { readonly k: 'least'; readonly much: number } | { readonly k: 'negates' }
@@ -84,7 +85,7 @@ export type Does =
   | { readonly k: 'knife'; readonly much: number } | { readonly k: 'sticks'; readonly by: number } | { readonly k: 'returns'; readonly ms: number } | { readonly k: 'spins' } | { readonly k: 'jumps'; readonly many: number } | { readonly k: 'rays'; readonly many: number; readonly part: number } | { readonly k: 'seeks' | 'draws' | 'carries' }
   /** What an item is for, see USES. */ | { readonly k: 'use'; readonly use: keyof typeof USES; readonly many?: number; /** In place of many: a part. */ readonly percent?: number; readonly item?: ItemId; readonly names?: readonly string[] }
   /** Where to get it. */ | { readonly k: 'source'; readonly from: keyof typeof SOURCES | { readonly name: string }; readonly rarity?: keyof typeof RARITIES; readonly needs?: ItemId } | { readonly k: 'leap' }
-  /** What only food does. */ | { readonly k: 'shows'; readonly far: number; readonly rare: boolean } | { readonly k: 'leads'; readonly many: number } | { readonly k: 'lights'; readonly far: number } | { readonly k: 'hides'; readonly longer: boolean } | { readonly k: 'saves'; readonly part: number } | { readonly k: 'stars'; readonly many: number; readonly damage: number; readonly back: number } | { readonly k: 'bee'; readonly part: number } | { readonly k: 'firm' } | { readonly k: 'sure' }
+  /** What only food does. */ | { readonly k: 'shows'; readonly far: number; readonly rare: boolean } | { readonly k: 'leads'; readonly many: number } | { readonly k: 'lights'; readonly far: number } | { readonly k: 'hides'; readonly longer: boolean } | { readonly k: 'saves'; readonly part: number } | { readonly k: 'stars'; readonly many: number; readonly damage: number; readonly back: number } | { readonly k: 'bee'; readonly part: number } | { readonly k: 'bounty'; readonly many: number } | { readonly k: 'dashes'; readonly many: number } | { readonly k: 'shell'; readonly back: number } | { readonly k: 'magpie'; readonly every: number } | { readonly k: 'lures' } | { readonly k: 'whirls'; readonly hits: number; readonly damage: number } | { readonly k: 'softens'; readonly hits: number; readonly part: number } | { readonly k: 'firm' } | { readonly k: 'sure' }
   | { readonly k: 'attacks' } | { readonly k: 'grudge'; readonly much: number; readonly per?: 'damage' | 'health' };
 
 export interface Effect {
@@ -99,7 +100,7 @@ export interface Effect {
   /** Only with this element on the weapon. */ readonly with?: Element;
   readonly every?: number; readonly lasts?: number; /** Bit by bit. */ readonly over?: number;
   /** Each stack does this. How many there can be, and how long they stay. */ readonly stacks?: { readonly most: number; readonly ms: number };
-  /** Only every so many times. */ readonly nth?: number; /** Hits on an enemy with stacks of this. */ readonly state?: Element;
+  /** Hits on an enemy with stacks of this. */ readonly state?: Element;
   /** It happens at most once in this time. */ readonly rests?: number;
   /** Until the piece was used once. */ readonly next?: 'use' | 'combo' | 'hit' | /** Whatever the gear is. */ 'either';
   readonly if?: If;
@@ -119,7 +120,7 @@ const signed = (by: number, flat = false) => n(`${by < 0 ? '−' : '+'}${flat ? 
 const KINDS: Record<Kind, string> = { bug: 'Bug', plant: 'Plant', bird: 'Bird' };
 const placeOf = (place: Place) => (typeof place === 'object' ? (place.squares === 1 ? 'beside it' : `within ${n(place.squares)} squares`) : place === 'touching' ? 'touching it' : place === 'line' ? 'in the line it points along' : place === 'ring' ? `exactly ${n(2)} squares away` : `in the ${n(8)} squares around it`);
 const perOf = (per: Per): string => (Array.isArray(per) ? (per as readonly (keyof typeof PERS)[]).map(p => PERS[p]).join(' ') : typeof per === 'object' ? `per ${'tag' in per ? `active ${ELEMENTALS[per.tag].name} Tag` : KINDS[(per as { kind: Kind }).kind]}` : PERS[per as keyof typeof PERS]);
-const ifOf = (cond: If) => (cond === 'life' ? 'if this weapon has Life' : cond === 'hits' ? 'if it hits' : 'below' in cond ? `below ${pct(cond.below)} health` : `while you have at least ${pct(cond.energy)} of your Energy`);
+const ifOf = (cond: If) => (cond === 'life' ? 'if this weapon has Life' : cond === 'hits' ? 'if it hits' : 'below' in cond ? `below ${pct(cond.below)} health` : `while you have ${cond.energy < 1 ? 'at least ' : ''}${pct(cond.energy)} of your Energy`);
 const nth = (many: number) => `${many}${many === 2 ? 'nd' : many === 3 ? 'rd' : 'th'}`;
 
 /** A share of something, such as of a hit. */
@@ -153,7 +154,8 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'gain': return `gives you ${n(round(does.much))} Energy`;
     case 'turns': return `gains ${ELEMENTALS[does.into].name}`;
     case 'elements': return `can have ${n(does.many)} elements`;
-    case 'chain': return `${signed(does.by)} Efficacy for the rest of the chain${does.every ? `, every ${n(nth(does.every))} time` : ''}`;
+    case 'room': return `can have ${signed(does.many, true)} ${does.many === 1 ? 'patch' : 'patches'}`;
+    case 'chain': return `${signed(does.by)} Efficacy for the rest of the chain`;
     case 'stops': return many ? 'stop working' : 'stops working';
     case 'passes': return `copies the patch that points at it to ${n(does.many)} pieces of gear`;
     case 'copies': return 'copies the patch behind it, with its penalty';
@@ -211,7 +213,14 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'hides': return `small enemies don’t notice you until you attack or touch them${does.longer ? ' twice' : ''}`;
     case 'saves': return `the next hit that would knock you out leaves you with ${pct(does.part)} health`;
     case 'stars': return `${n(does.many)} little stars circle you, and each deals ${n(does.damage)} damage to an enemy nearby every ${time(does.back)}`;
+    case 'bounty': return `the next ${does.many === 1 ? 'wild plant, rock or tree gives' : `${n(does.many)} wild plants, rocks or trees give`} ${n(BOUNTY)} times as much`;
     case 'bee': return `what grows in each planter you pass gets ${pct(does.part)} riper, once a day, from a bee that follows you`;
+    case 'dashes': return `you can dash ${does.many === 1 ? 'once' : `${n(does.many)} times`} more in a row`;
+    case 'shell': return `a shell takes a whole hit for you, then grows back in ${time(does.back)},`;
+    case 'magpie': return `a magpie flies along and drops a small find at your feet every ${time(does.every)}`;
+    case 'lures': return 'small enemies that fight your friends nearby come for you instead';
+    case 'whirls': return `every ${n(does.hits)}th Weapon Hit whirls around you and deals ${n(does.damage)} damage to all enemies close by`;
+    case 'softens': return `every ${n(does.hits)}th hit you take lands in soft wool and deals ${pct(does.part)} less damage`;
     case 'firm': return 'nothing pushes you';
     case 'sure': return 'honey doesn’t slow you';
     case 'negates': return `negates the next hit on ${who}`;
@@ -223,7 +232,7 @@ export function labelOf(e: Effect): string { const own = ownLabel(e), first = e.
 /** Something that happens at a moment, and only to one kind of gear: that stands in front, "Boots, Dash through an enemy". */
 const isOnly = ({ when, at, what = 'gear', items, gear }: Effect) => !!when && !!at && !gear && !items && what !== 'gear';
 function ownLabel({ does, when, at, what = 'gear', items, place, of = 'gear' }: Effect): string {
-  if (when) return typeof when === 'string' ? WHENS[when] : 'nth' in when ? `Every ${nth(when.nth)} Hit` : 'hits' in when ? `Hit ${when.hits.join(', ')}` : 'held' in when ? `Held ${plainOf(time(when.held))}` : 'stacks' in when ? `At ${when.stacks} stacks` : `Every ${when.healed} health healed`;
+  if (when) return typeof when === 'string' ? WHENS[when] : 'nth' in when ? `Every ${nth(when.nth)} ${when.of === 'trigger' ? 'Trigger' : 'Weapon Hit'}` : 'hits' in when ? `Hit ${when.hits.join(', ')}` : 'held' in when ? `Held ${plainOf(time(when.held))}` : 'stacks' in when ? `At ${when.stacks} stacks` : `Every ${when.healed} health healed`;
   if (does.k === 'source') return 'Source';
   if (does.k === 'target') return 'Target';
   if (at) return items ? oneOf(items.map(item => ITEMS[item].name)) : WHATS[what];
@@ -232,12 +241,12 @@ function ownLabel({ does, when, at, what = 'gear', items, place, of = 'gear' }: 
 }
 /** What happens, without the label. */
 export function textOf(e: Effect): string {
-  const { when, at, gear, place, does, to, within, per, where, times, every, lasts, next, if: cond, once, capped, rests, over, nth: nths, state, stacks } = e;
+  const { when, at, gear, place, does, to, within, per, where, times, every, lasts, next, if: cond, once, capped, rests, over, state, stacks } = e;
   const who = to === undefined ? '' : `${typeof to === 'object' ? `${n(to.more)} more enemies` : WHOS[to]}${within === undefined || to === 'you' ? '' : ` within ${n(round(within))} tiles`}`;
   // A piece of the patchwork that something sets off: "the gear gets +60% damage and healing". What says for each kind of gear what it gets needs no more.
   const there = gear ? `the ${ITEMS[gear].name}` : when && at && does.k !== 'by' && !isOnly(e) ? 'the gear' : '', use = next === 'combo' ? 'Combo' : next === 'either' ? `Combo (${WHATS.weapon.toLowerCase()}) or use` : next, later = next && does.k === 'stat', piece = later ? there && `${there} gets ` : next ? `next ${use}${there && ` of ${there}`} ` : there && `${there}: `;
   const each = `${per ? ` ${perOf(per)}` : ''}${state && per === 'stack' ? ` of ${ELEMENTALS[state].stack}` : ''}${where ? ` ${placeOf(where)}` : ''}`, said = deed(does, who, each, !!place), left = said.includes(each) ? '' : each;
-  return [piece, every && `every ${time(every)}, `, said, times && `, ${n(times)} times`, left, later && ` for ${there ? 'its' : 'the'} next ${use}`, lasts && ` for ${time(lasts)}`, stacks && (when ? `, up to ${n(stacks.most)} stacks for ${time(stacks.ms)}` : ` for ${time(stacks.ms)}, up to ${n(stacks.most)} stacks`), over && ` over ${time(over)}`, nths && `, every ${n(nth(nths))} time`,
+  return [piece, every && `every ${time(every)}, `, said, times && `, ${n(times)} times`, left, later && ` for ${there ? 'its' : 'the'} next ${use}`, lasts && ` for ${time(lasts)}`, stacks && (when ? `, up to ${n(stacks.most)} stacks for ${time(stacks.ms)}` : ` for ${time(stacks.ms)}, up to ${n(stacks.most)} stacks`), over && ` over ${time(over)}`,
     cond && ` ${does.k === 'stat' && typeof cond === 'object' && 'below' in cond ? `against enemies ${ifOf(cond)}` : ifOf(cond)}`, once && ', once per swing', capped && ` (capped at ${pct(capped)})`, rests && `, at most every ${time(rests)}`,
   ].filter(Boolean).join('');
 }
@@ -278,7 +287,7 @@ export function priceLine(price: Price): string {
 export const bullet = (html: string) => `<p class="fx"><i class="dot"></i><span>${html}</span></p>`;
 /** What a patch can lack where it lies. */
 const LACKS = {
-  gear: 'gear', patch: 'a patch', any: 'gear or a patch', weapon: 'your weapon', offhand: 'your off-hand', boots: 'your boots', pendant: 'your pendant', pocket: 'an empty pocket', helped: 'gear or a patch that Efficacy helps', helped_patch: 'a patch that Efficacy helps', element: 'your weapon, your boots or a patch that can have an element', element_patch: 'an element patch', worn: 'your weapon, off-hand or boots',
+  gear: 'gear', patch: 'a patch', any: 'gear or a patch', weapon: 'your weapon', offhand: 'your off-hand', boots: 'your boots', pendant: 'your pendant', pocket: 'an empty pocket', helped: 'gear or a patch that Efficacy helps', helped_patch: 'a patch that Efficacy helps', element: 'your weapon, your boots or a patch that can have an element', element_patch: 'an element patch', worn: 'your weapon, off-hand or boots', holder: 'your weapon or your boots',
   energy: 'a pendant with Energy', connected: `your pendant or a connected ${ITEMS.glass_bead.name}`, draws: 'a patch that uses Energy', trigger: 'gear or a patch that triggers it', triggered: 'a patch that can be triggered', other: 'other gear than what triggers it', points: 'a patch that points at it', behind: 'a patch behind it that helps what it points at',
 } as const;
 export interface Lack { readonly what: keyof typeof LACKS | { readonly kind: Kind } | { readonly tag: Tag }; readonly at?: At; readonly place?: Place }

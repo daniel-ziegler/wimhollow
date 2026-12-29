@@ -2,6 +2,7 @@
 import type { Adventure } from '../adventure';
 import type { Land } from '../land';
 import { tileAt, type Scenery } from '../map';
+import { CLIMB_SHRINES } from '../climb';
 import { fromMountain } from '../mountain';
 import { hides, keepOut } from './gathering';
 import { hedgeOf, toGrove } from './grove';
@@ -19,15 +20,15 @@ export interface Biome {
   /** Where one of them has to be, in tiles from a spot. */
   readonly near?: Spot & { from: number; to: number };
   /** Where all of them stand, for a biome that isn't made of tiles. Nothing is left to chance then. */
-  readonly at?: readonly Spot[];
+  readonly at?: (land: Land) => readonly Spot[];
 }
 export const SHRINES_EACH = 3;
 /** To add a biome, add a line. Its shrines come into worlds that are already played in too, and raise the highest level by three. */
 export const BIOMES: readonly Biome[] = [
   { id: 'forest', has: land => land.map.wild !== undefined, holds: (land, { x, z }) => (land.map.wild!.hollow?.(x, z) ?? 0) === 0 && !land.beyond(x, z), near: { x: GARDENS[0]!.x, z: GARDENS[0]!.z, from: 7, to: 16 } },
   { id: 'hollow', has: land => land.map.wild?.hollow !== undefined, holds: ({ map }, { x, z }) => map.wild!.hollow!(x, z) >= 1 },
-  // Two on the plateau, to both sides of the open ground in its middle, and one on the level below, which people come through on their way up.
-  { id: 'mountain', has: land => land.map.mountain === true, holds: (land, { x, z }) => land.beyond(x, z), at: [fromMountain(0, 4), fromMountain(-9, -13), fromMountain(13.5, -12.5)] },
+  // On the larger mountain at its foot, beside the lake and at the springs. On the older one two on the plateau, to both sides of the open ground in its middle, and one on the level below, which people come through on their way up.
+  { id: 'mountain', has: land => land.map.mountain !== undefined, holds: (land, { x, z }) => land.beyond(x, z), at: ({ map }) => (map.mountain === 'climb' ? CLIMB_SHRINES : [fromMountain(0, 4), fromMountain(-9, -13), fromMountain(13.5, -12.5)]) },
 ];
 
 /** Distances in tiles. `apart` is between any two shrines, and shrinks where a biome is too small for it. `open` is the room around one. */
@@ -59,7 +60,7 @@ function beyondHedge(map: Land['map']): Spot | undefined {
 
 /** New spots for a biome's shrines. `others` are the shrines that stand already. */
 export function shrineSpots(adventure: Adventure, biome: Biome, others: readonly Spot[]): Spot[] {
-  if (biome.at) return biome.at.map(tidy);
+  if (biome.at) return biome.at(adventure.land).map(tidy);
   const { land } = adventure, { map } = land, { wild, boss, arena, mantis, keyChest, size } = map, out = map.places && biome.near ? hedgeOf(map).doors.find(d => d.gate === 'briar') : undefined, reachable = walkable(land, beyondHedge(map)), shut = keepOut(adventure);
   const things = [...adventure.things.values()], brambles = things.some(t => t.kind === 'bramble'), lying = things.filter(t => t.kind === 'pickup'), big = things.filter(t => t.kind !== 'pickup' && t.kind !== 'bramble');
   const trees = new Map<string, Scenery[]>(), cell = (n: number) => n >> 3;

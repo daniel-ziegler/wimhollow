@@ -1,0 +1,35 @@
+/* The page where the team reads how people play the alpha. It looks like the one with the reports. */
+@font-face { font-family: "Fredoka"; font-weight: 600; font-display: swap; src: url("@fontsource/fredoka/files/fredoka-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Nunito"; font-weight: 800; font-display: swap; src: url("@fontsource/nunito/files/nunito-latin-800-normal.woff2") format("woff2"); }
+:root { color-scheme: light; font: 1rem/1.45 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; color: #1d1830; background: #24504f; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: max(1.2rem, env(safe-area-inset-top)) 1rem 3rem; }
+main { max-width: 56rem; margin: auto; display: grid; gap: 1rem; }
+header { color: #f3ead2; }
+h1 { margin: 0 0 .3rem; font: 600 2rem/1.15 Fredoka, sans-serif; }
+p { margin: 0; }
+#say { margin-top: .4rem; font-weight: 700; }
+#when { color: #f3ead2; font-weight: 700; }
+#all { display: grid; gap: 1rem; }
+.card { min-width: 0; border: 3px solid #1d1830; border-radius: 1.2rem; background: #fbf3dc; box-shadow: 0 6px 0 rgb(29 24 48 / .42); padding: 1rem 1.1rem; }
+form.card { display: grid; gap: .8rem; max-width: 24rem; }
+form label { display: grid; gap: .3rem; font-weight: 700; }
+#code, select { min-height: 2.6rem; padding: .3rem .8rem; border: 2.5px solid #1d1830; border-radius: .9rem; background: #fff; color: #1d1830; font: inherit; }
+button { justify-self: start; min-height: 2.5rem; padding: .3rem 1rem; border: 2.5px solid #1d1830; border-radius: .9rem; background: #e5cea8; color: #1d1830; font: 800 .95rem/1.2 Nunito, sans-serif; cursor: pointer; }
+button:hover { background: #f5e9d2; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem; }
+.tiles b { display: block; font: 600 1.9rem/1.2 Fredoka, sans-serif; }
+.tiles span, .note, td small { color: #5d5242; font-size: .88rem; }
+h2 { margin: 0 0 .2rem; font: 600 1.35rem/1.2 Fredoka, sans-serif; }
+.wide { overflow-x: auto; margin-top: .6rem; }
+table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+th { text-align: left; font-size: .85rem; color: #5d5242; vertical-align: bottom; }
+th, td { padding: .35rem .8rem .35rem 0; border-bottom: 1px solid #e2d3ae; }
+td small { display: block; }
+.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar { width: 34%; min-width: 7rem; }
+.bar i { display: block; height: 14px; min-width: 2px; border-radius: 0 4px 4px 0; background: #2f7f83; }
+.runs { white-space: nowrap; font-weight: 700; }
+a { color: #2a6669; font-weight: 700; }
+:focus-visible { outline: 3px solid #2f7f83; outline-offset: 2px; }

@@ -147,6 +147,13 @@ export function framedPlanter({ home, arch, turn, row, left, right, corners = { 
 
 const star = (at: Three, k: number) => shining(new THREE.ExtrudeGeometry(new THREE.Shape(starry(5, 0.1, 0.045).map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.03, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 }), at, 0xffe27a, [-0.5, 0.73, 0], k);
 /** One that circles whoever ate a Shooting Star Pie. */
+/** The golden moon of the Harvest Moon Crêpes, a third of a tile wide. */
+export function harvestMoon(): G {
+  const out: [number, number][] = [], back: [number, number][] = [];
+  for (let i = 0; i <= 26; i++) { const a = 0.75 + i / 26 * 4.78; out.push([Math.cos(a) * 0.17, Math.sin(a) * 0.17]); }
+  for (let i = 0; i <= 18; i++) { const a = 5.0 - i / 18 * 3.72; back.push([0.062 + Math.cos(a) * 0.122, Math.sin(a) * 0.122]); }
+  return plate([...out, ...back], 0.05, [0xe89a30, 0xffd667, 0xfff8d8], [0, 0, 0]);
+}
 export const littleStar = () => star([0, 0, 0], 2);
 /** What a ripe plant with a starlit fruit has on top: a few gold stars that shine by themselves. */
 export const starlit = () => join([star([0.1, 1.0, 0.1], 1.5), star([-0.25, 0.75, 0.3], 0.7), star([0.4, 0.8, -0.1], 0.6)]);

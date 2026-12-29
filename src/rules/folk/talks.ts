@@ -2,18 +2,22 @@
 // It is kept for each person by itself. Claude sorts what people say, judges their idea and speaks, and written.ts does each of these where it can't.
 import type { Adventure, Note } from '../adventure';
 import type { FolkName } from '../features/folk';
+import type { ItemId } from '../items';
 import { askingFor, plain, readJson, TALK } from '../talks';
 import type { Player } from '../world';
 import { CAST, isTag, judge, judgePlan, NEED, NUDGE, reply, SIT, TAGS, type Gap, type Line, type Tag, type Told } from './story';
+import { choicesFor } from './choices';
 import { answerTo, judgeWritten, pick, sortWritten, WORDS_OF } from './written';
 
 interface Trust { trust: number; level: number; hurt: number; sat: number; log: Line[]; plans: string[]; tries: Partial<Record<Gap, number>> }
 /** promised: the heron will lend a lantern once it is dark. lent: you carry it. home: the sister is back. */
 export type Stage = 'before' | 'promised' | 'lent' | 'home';
 /** found: you were with the sister, with the lantern and in the dark. */
-export interface Kept { moth: Trust; heron: Trust; stage: Stage; thanked?: true; found?: true }
+export interface Kept { moth: Trust; heron: Trust; stage: Stage; thanked?: true; found?: true; /** Picked what happened to the sister (choices.ts). */ guessed?: true }
+/** can: the ids of what you can pick to say (choices.ts). */
+export interface FolkState { level: number; says: string; can: string[] }
 /** What the browser gets to know. says: the last thing each said. */
-export interface FolkNews { stage: Stage; canPlan: boolean; busy: FolkName[]; moth: { level: number; says: string }; heron: { level: number; says: string }; reunited?: true }
+export interface FolkNews { stage: Stage; canPlan: boolean; busy: FolkName[]; moth: FolkState; heron: FolkState; /** What someone has just won for it. */ reunited?: ItemId }
 
 const TAKE = '*He holds out a lantern.* Take it. This time I’ll stay awake.';
 const LATER = 'Come back when it is dark. I’ll have a lantern ready.';
@@ -36,11 +40,11 @@ const thinking = new WeakMap<Adventure, Set<string>>();
 const thinkingIn = (adventure: Adventure) => { let all = thinking.get(adventure); if (!all) thinking.set(adventure, all = new Set()); return all; };
 
 const canPlan = ({ moth, heron, stage }: Kept) => moth.level >= 2 && heron.level >= 2 && stage === 'before';
-export function tellState(adventure: Adventure, key: string, reunited = false) {
+export function tellState(adventure: Adventure, key: string, reunited?: ItemId) {
   // Whoever left and came back meanwhile is another player, with the same key.
   const player = [...adventure.players.values()].find(p => adventure.key(p) === key);
   if (!player) return;
-  const kept = keptOf(adventure, key), busy = thinkingIn(adventure), of = (who: FolkName) => ({ level: kept[who].level, says: kept[who].log.at(-1)?.they ?? CAST[who].hello });
+  const kept = keptOf(adventure, key), busy = thinkingIn(adventure), of = (who: FolkName) => ({ level: kept[who].level, says: kept[who].log.at(-1)?.they ?? CAST[who].hello, can: choicesFor(kept, who, canPlan(kept)).map(c => c.id) });
   const news: FolkNews = { stage: kept.stage, canPlan: canPlan(kept), busy: (['moth', 'heron'] as const).filter(who => busy.has(`${key}:${who}`)), moth: of('moth'), heron: of('heron'), ...(reunited && { reunited }) };
   adventure.news('folk', news as unknown as Record<string, Note>, player);
 }
@@ -143,4 +147,28 @@ export function say(adventure: Adventure, player: Player, who: FolkName, typed: 
     const j = readJson(text), can = canPlan(kept), { tag, plan } = isTag(j?.tag) ? { tag: j.tag, plan: j.plan === true } : sortWritten(said, s.log, { level: s.level, hurt: s.hurt, canPlan: can });
     if (plan && can && !TAGS[tag].hurt && tag !== 'trick') weigh(); else react(tag);
   });
+}
+
+/** Someone picks what they say (choices.ts). Nobody is asked about it: what it means and what they answer is written. */
+export function choose(adventure: Adventure, player: Player, who: FolkName, id: string, isDark: () => boolean) {
+  const key = adventure.key(player), kept = keptOf(adventure, key), choice = choicesFor(kept, who, canPlan(kept)).find(c => c.id === id), s = kept[who], words = WORDS_OF[who];
+  if (!choice || thinkingIn(adventure).has(`${key}:${who}`)) { tellState(adventure, key); return; }
+  const answer = (): string => {
+    if (!('idea' in choice)) {
+      const landed = land(s, choice.tag), { they } = choice;
+      // What was asked is answered first, also when it makes them tell more.
+      if (landed.fresh) return [they, words.tells[s.level - 1]!].filter(Boolean).join(' ');
+      return they && !landed.closed && !landed.mended ? they : written(who, choice.me, choice.tag, landed, kept);
+    }
+    const { idea } = choice;
+    if ('guess' in idea) { if (idea.right) kept.guessed = true; return idea.guess; }
+    if (idea.way !== 'works') { const n = s.tries[idea.way] = (s.tries[idea.way] ?? 0) + 1; return words.nudge[idea.way][n > 1 ? 1 : 0]; }
+    if (who === 'moth') return `${words.works}\n${PASS}`;
+    const dark = isDark();
+    kept.stage = dark ? 'lent' : 'promised';
+    return `${words.works}\n${dark ? TAKE : LATER}`;
+  };
+  add(s, { me: choice.me, they: answer() });
+  keep(adventure, key, kept);
+  tellState(adventure, key);
 }

@@ -1,7 +1,7 @@
 // The one answer to what somebody's patchwork board does. Everything about fighting and healing asks buildOf() and never looks at the board itself.
 import type { Adventure } from '../adventure';
 import { isQuiver, type ItemId, type WearSlot, type Worn } from '../items';
-import { cellsOf, coveredBy, inField, keyOf, MOST_POCKETS, NEW_BOARD, PATCH, pieceOf, PIECES, work, wornIn, type Board, type Cell, type Element, type Link, type Moment, type Placed, type Tag, type Tagged } from '../patchwork';
+import { cellsOf, inField, keyOf, MOST_POCKETS, NEW_BOARD, pieceOf, PIECES, work, wornIn, type Board, type Cell, type Element, type Link, type Moment, type Placed, type Tag, type Tagged } from '../patchwork';
 import { tagBends, type Bend } from '../elementals';
 import type { Player } from '../world';
 import type { Feature } from './feature';
@@ -88,17 +88,16 @@ const LAID = {
 export type BoardId = keyof typeof LAID;
 export const BOARDS: Readonly<Record<BoardId, { readonly name: string }>> = LAID;
 const isBoardId = (value: unknown): value is BoardId => typeof value === 'string' && Object.hasOwn(LAID, value);
-/** A board of these, with pockets under its patches and no more. */
+/** A board of these, with pockets under its patches and no more, but never fewer than everyone begins with. */
 export function boardWith(rows: readonly Row[]): Board {
   const pieces = rows.map(([item, x, y, turn]): Placed => ({ item, x, y, turn })), under = pieces.filter(p => !pieceOf(p.item)!.free).flatMap(cellsOf), keys = new Set(under.map(c => keyOf(...c)));
-  let { patch } = NEW_BOARD;
-  const worn = new Set(pieces.filter(p => pieceOf(p.item)!.free).flatMap(cellsOf).map(c => keyOf(...c)));
-  // The first pockets go under patches, or where too few lie side by side, under one and an empty square beside it. They can't lie under gear.
-  const spots = [...under, ...under.flatMap(([x, y]): Cell[] => [[x - 1, y], [x, y - 1]])].flatMap(([x, y]) => [0, 1].map(turn => ({ x, y, turn })));
-  const open = (c: Cell) => inField(c) && !worn.has(keyOf(...c));
-  patch = spots.filter(s => coveredBy(PATCH, s).every(c => keys.has(keyOf(...c)))).at(-1) ?? spots.find(s => coveredBy(PATCH, s).every(open)) ?? patch;
-  const first = new Set(coveredBy(PATCH, patch).map(c => keyOf(...c)));
-  return { patch, spaces: under.filter(c => !first.has(keyOf(...c))), pieces };
+  const worn = new Set(pieces.filter(p => pieceOf(p.item)!.free).flatMap(cellsOf).map(c => keyOf(...c))), spaces = [...under];
+  // What is missing lies beside those, or else where it does for everyone. It can't lie under gear.
+  for (const c of [...under.flatMap(([x, y]): Cell[] => [[x + 1, y], [x, y + 1], [x - 1, y], [x, y - 1]]), ...NEW_BOARD.spaces]) {
+    if (spaces.length >= NEW_BOARD.spaces.length) break;
+    if (inField(c) && !worn.has(keyOf(...c)) && !keys.has(keyOf(...c))) { keys.add(keyOf(...c)); spaces.push(c); }
+  }
+  return { spaces, pieces };
 }
 export const laidBoard = (id: BoardId): Board => boardWith(LAID[id].pieces);
 
@@ -150,7 +149,7 @@ export const build: Feature = {
     const laid = laidBoard(board), missing: Partial<Record<ItemId, number>> = bag.needle ? {} : { needle: 1 };
     for (const { item } of laid.pieces) { const wanted = laid.pieces.filter(p => p.item === item).length, have = bag[item] ?? 0; if (wanted > have) missing[item] = wanted - have; }
     if (Object.keys(missing).length) adventure.give(player, missing);
-    liftPockets(adventure, player, PATCH.length + laid.spaces.length);
+    liftPockets(adventure, player, laid.spaces.length);
     lay(adventure, player, laid);
     adventure.say(player, meld === true ? 'Your sword is ethereal. Swing it at your friends to heal them.' : `Your patchwork: ${BOARDS[board].name}.`);
   },

@@ -21,16 +21,18 @@ function newestPull(): { number: number; title: string } | null {
   }
   return null;
 }
-const pull = newestPull();
 /** The branch that Cloudflare builds, or empty on this computer. */
 const branch = process.env.WORKERS_CI_BRANCH ?? '';
+/** The free alpha (src/rules/alpha.ts). It has none of the team's pages, and says nothing about what was merged. */
+const alpha = !!process.env.ALPHA || branch === 'alpha';
+const pull = alpha ? null : newestPull();
 /** When this version was made. A page with a later one has everything that an earlier one had. */
 const made = Date.now();
 /** What was merged lately, for the lists on the pages for trying things. */
-const merged = mergedLately();
+const merged = alpha ? [] : mergedLately();
 
-/** The game, the page that records playtests, the one that changes what Wim says, and the one that sends comments on from test copies. */
-const PAGES = ['index.html', 'playtest.html', 'wim.html', 'pass-on.html'];
+/** The game, the page where the team reads what players reported, the one that records playtests, the one that changes what Wim says, and the one that sends comments on from test copies. The alpha has reports of its own, so it has the page for them too, and the one that shows how people play. */
+const PAGES = ['index.html', 'reports.html', 'plays.html', ...(alpha ? [] : ['playtest.html', 'wim.html', 'pass-on.html'])];
 
 /** Puts the script and styles inside the page, so that it is one file that works anywhere. */
 const onePage: Plugin = {
@@ -69,7 +71,7 @@ const versionFile: Plugin = {
     // What is new on ?test=feel, so that a page from before can say it.
     const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts'), { module: { FRESH_CRAFT } } = await runnerImport<typeof import('./src/client/fresh-craft')>('./src/client/fresh-craft.ts');
     const names = (list: readonly { id: string; name: string; old?: true; round?: number }[]) => list.filter(f => !f.old).map(({ id, name, round }) => ({ id, name, round }));
-    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: names(FRESH), craft: names(FRESH_CRAFT), merged }) });
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: alpha ? [] : names(FRESH), craft: alpha ? [] : names(FRESH_CRAFT), merged }) });
   },
 };
 
@@ -77,7 +79,7 @@ const versionFile: Plugin = {
 const copyMayTell: Plugin = {
   name: 'copy-may-tell',
   writeBundle({ dir }) {
-    if (!dir || ['', 'main', 'prototype'].includes(branch)) return;
+    if (!dir || alpha || ['', 'main', 'prototype'].includes(branch)) return;
     const file = join(dir, '_headers'), had = readFileSync(file, 'utf8'), now = had.replace("connect-src 'self'", "connect-src 'self' https://*.workers.dev");
     if (now === had) throw new Error('public/_headers has no connect-src to widen');
     writeFileSync(file, now);
@@ -95,8 +97,8 @@ const landAhead: Plugin = {
   },
 };
 
-/** Small pictures go into the script, except those of the mountain and the market: the game fetches them, and the page's rules (public/_headers) don't allow that for what is in the script. */
-const asFiles = (path: string) => /\/(mountain|market)\/pictures(-divided)?\//.test(path) ? false : undefined;
+/** Small pictures go into the script, except the sounds and those of the mountain and the market: the game fetches them, and the page's rules (public/_headers) don't allow that for what is in the script. */
+const asFiles = (path: string) => /\/((mountain|market)\/pictures(-divided)?|fight-clips)\//.test(path) ? false : undefined;
 
 // "npm run try" makes one page that needs no server, for showing a change before it has a pull request.
 // It opens the smaller world `prototype`, or the one that WORLD names, such as WORLD=wide for the one everyone plays in. SHOW=raid begins with the raid instead of the Wartlock,
@@ -104,7 +106,7 @@ const asFiles = (path: string) => /\/(mountain|market)\/pictures(-divided)?\//.t
 // SHOW=planting begins beside a seed, two plants and a workbench.
 // SHOW=mountain begins in a clearing with the mountain's enemies to choose from.
 // WORLD=gear SHOW=seamantis begins beside the Seamantis in her silk, with a sword, boots and the Golden Thimble. SHOW=bellwether does the same on the mountain. With -ends behind either, one blow beats it.
-// WORLD=gear SHOW=rain AT=88.5,133 begins there on a dry day that turns rainy, with buttons for a rainy day, a rainy evening and a dry day. Leave out TIME, because a fixed time has no rain.
+// WORLD=gear SHOW=rain AT=88.5,133 begins there on a dry day that turns rainy, with buttons for a rainy day, a rainy evening, a dry day and the next morning, when the rain chain waters. Leave out TIME, because a fixed time has no rain.
 // WORLD=gear SHOW=farm AT=88.5,133 begins at a pond, beside a garden plot and a planter, with a pail and seeds. SHOW=crops begins below one of every crop, ripe.
 // WORLD=gear SHOW=mining begins between a rock of each kind with a Stone Pickaxe. SHOW=mining-rare and SHOW=mining-epic put something rare in every rock.
 // WORLD=wide SHOW=market begins at the moon door with the piece for it, and SHOW=market-in behind it, close to the ruins.
@@ -142,7 +144,8 @@ const asFiles = (path: string) => /\/(mountain|market)\/pictures(-divided)?\//.t
 export default defineConfig(({ mode }) => {
   const trying = mode === 'try';
   return {
-    define: { __BUILD__: JSON.stringify(build), __PULL__: JSON.stringify(pull), __MADE__: String(made), __MERGED__: JSON.stringify(merged), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
+    // The free alpha (src/rules/alpha.ts): ALPHA=1 npm run build, or the branch `alpha`.
+    define: { __ALPHA__: String(alpha), __BUILD__: JSON.stringify(build), __PULL__: JSON.stringify(pull), __MADE__: String(made), __MERGED__: JSON.stringify(merged), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
     build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : asFiles, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
     plugins: trying ? [onePage] : [stylesInside, versionFile, landAhead, copyMayTell],
   };

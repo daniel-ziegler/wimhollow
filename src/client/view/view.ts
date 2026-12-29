@@ -11,6 +11,7 @@ import { companionOf } from '../companion';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
 import { LEVELS, type Level } from '../quality';
+import { bigRootHigh } from './areas/heaps';
 import { footingAt } from './forest/soil';
 import { hasGround, heightAt, yours } from './mountain/ground';
 import { renewComing, sendComing } from './decoded';
@@ -343,7 +344,7 @@ export class View {
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
     if (this.known !== hasGround()) { this.known = hasGround(); this.things.stale = true; }
-    if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land.things.values(), rattle, me ? me.shown : null, this.axes.down, elapsedMs); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
+    if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land.things.values(), rattle, me ? me.shown : null, this.axes.down, elapsedMs, this.forest?.hurried); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
     if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height, (x, z) => this.near(x, z, 2, me?.shown));
     this.people.group.visible = !this.look?.alone;
     lap('people and things');
@@ -356,7 +357,8 @@ export class View {
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
     if (this.forest) { this.forest.halfway = this.backdrop.halfway; this.forest.beyond = this.backdrop.spare; this.forest.ahead = game && this.map && fightOf(game).down.has(game.you) ? revivedOn(this.map) : null; }
-    this.land.frame({ focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : me?.shown ?? null, wim: tour || !game ? null : this.wimIn(game), people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
+    const stands = tour || !game || !me || this.look?.opens ? 0 : bigRootHigh(game.land.map, me.shown.x, me.shown.z) && footingAt(game.land.map, me.shown.x, me.shown.z);
+    this.land.frame({ high: stands, focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : me?.shown ?? null, wim: tour || !game ? null : this.wimIn(game), people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
     lap('land');
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);

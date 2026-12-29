@@ -1,7 +1,7 @@
 // What a piece really does with everything that is attached to it: each hit of a combo as an enemy feels it, each heal, each cooldown.
 // The tooltips (stats.ts) and the board (board-text.ts) both read it, so they always say the same. Every number comes from the rules, and tests/shown-numbers.test.ts compares them with what the game does.
 import { finalePower } from '../../rules/features/finale';
-import { CLOVER, TRAIL } from '../../rules/features/boots';
+import { RING } from '../../rules/features/boots';
 import { LENT } from '../../rules/features/buckle';
 import type { Element, SlotBuild } from '../../rules/features/build';
 import { isWeapon, moveIn, WEAPONS } from '../../rules/features/combat';
@@ -80,8 +80,7 @@ export function numbersOf(piece: SlotBuild): Numbers {
       return { ...all, wait: GUARD.wait / quicker, deals: [tenth(tenth(GUARD.damage * power) + (fire ? burns(extra) : 0))], ...(lightning && { jumps: [jumps(extra)] }), ...(life && { heals: [grown], grows: grown }) };
     }
     case 'silver_knives': return { ...all, wait: KNIVES.wait / quicker, ...withElement(tenth(KNIVES.damage * power), elements) };
-    case 'leather_boots': return { ...all, ...dash, ...(elements.length && { deals: [tenth(TRAIL.damage * stronger)] }) };
-    case 'clover_boots': return { ...all, ...dash, ...(elements.length && withElement(tenth(CLOVER.damage * stronger), elements)), ...(life && !SPIRIT.on && { heals: [grown], grows: grown }) };
+    case 'leather_boots': case 'clover_boots': return { ...all, ...dash, ...(elements.length && withElement(tenth(RING.damage * stronger), elements)), ...(life && !SPIRIT.on && { heals: [grown], grows: grown }) };
     case 'life_pendant': { const [first = 0, ...more] = again(LIFE.heals * stronger, twice); return { ...all, wait: THROW.every / quicker, heals: [tenth(first + grown), ...more], grows: grown }; }
     case 'fire_pendant': case 'lightning_pendant': return { ...all, wait: THROW.every / quicker, deals: again(THROW.damage * stronger, twice), near: again(THROW.near * stronger, twice) };
   }

@@ -1,6 +1,6 @@
 // What Ondalo asks people for, in worlds with gear: always one crop, one simple dish and one special dish. What it says about a dish hints at how that is made.
 // A request waits for as long as it takes. What happens with it is in features/requests.ts.
-import { DISHES, FINE_SALAD, isDishId, isIngredient, shining, type DishId } from './dishes';
+import { DISHES, FINE_SALAD, isDishId, shining, type DishId } from './dishes';
 import type { ItemId, Items } from './items';
 
 /** One request of each of these at a time, in this order. */
@@ -57,8 +57,13 @@ export const WISHES = {
   stubborn: special('stubborn_stew', 'This stew won’t let you give up. Heartbeets, twice over, and one truffle that the moon has shone on.', { starlit_fruit: 1, edelweiss_seed: 1 }),
   tart: special('meadow_tart', 'Something baked that tastes like a meadow. Star berries, and a single dewberry so that it isn’t dry.', { starlit_fruit: 1, cloudberry_seed: 2 }),
   pie: special('three_berry_pie', 'One pie, three berries, and no two of them alike.', { starlit_fruit: 1, edelweiss_seed: 1 }),
+  nutshell: special('nutshell_pie', 'I’d like a pie as tough as a nut! Bake a Two-Squash Roast in golden grain, with a white flower from the Mountain on top.', { starlit_fruit: 1, heartbeet_seed: 2 }),
+  magpie: special('magpie_pie', 'A magpie stole my spoon, and I want to win it back. It loves Forager’s Hash in a golden crust, and anything that shines like a lantern.', { starlit_fruit: 1, elderberry_seed: 2 }),
   stuffed: special('stuffed_squash', 'Hollow out a bellsquash. A mushroom goes in, something juicy goes in, and then all of it goes in the oven.', { starlit_fruit: 1, rose_truffle_seed: 1 }),
   glazed: special('honey_carrots', 'Carrots that shine with honey, two for every spoonful, hot from the pan! The honey is the hard part, because the Grumblehive guards it.', { edelweiss_seed: 1, amber: 2 }),
+  skillet: special('picnic_skillet', 'My picnic basket was robbed on the road. If you catch the thief, fry the sausage with two acorn squashes.', { rose_truffle_seed: 1, amber: 2 }),
+  omelet: special('whirly_omelet', 'Have you seen the Whirligills in the Hollow? Their eggs come scrambled! Two button squashes with that, please.', { edelweiss_seed: 1, amber: 2 }),
+  fondue: special('cloud_fondue', 'Up on the mountain there’s a cheese as soft as wool. Melted in a pot, with two heartbeets to dip.', { rose_truffle_seed: 1, amber: 3 }),
 } as const satisfies Record<string, Wish>;
 export type WishId = keyof typeof WISHES;
 export const WISH_IDS = Object.keys(WISHES) as WishId[];
@@ -82,5 +87,5 @@ export const paidFor = ({ gives }: Wish, boosted: boolean): Items => Object.from
 /** What goes into a dish that is asked for: all of it for whoever knows the recipe, and else only the first part, with null for the rest. */
 export function clueOf(wants: ItemId, knows: boolean): (ItemId | null)[] {
   if (!isDishId(wants)) return [];
-  return DISHES[wants].mix.map((part, i) => (isIngredient(part) && (knows || i === 0) ? part : null));
+  return DISHES[wants].mix.map((part, i) => (knows || i === 0 ? part : null));
 }

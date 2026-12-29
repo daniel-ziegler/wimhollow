@@ -31,7 +31,7 @@ it('patches in a circle stop after one step, and keep to their limit', () => {
   const you = world.join('Ada', 0, { x: 87.5, z: 93.5, facing: 0 });
   prepareBetween(adventure, you); adventure.joined(you); liftPockets(adventure, you, 7);
   const pieces = RING.map(([item, x, y, turn]) => ({ item, x, y, turn }));
-  lay(adventure, you, { patch: { x: 7, y: 6, turn: 0 }, spaces: pieces.slice(4).map(p => [p.x, p.y] as const), pieces });
+  lay(adventure, you, { spaces: pieces.slice(4).map(p => [p.x, p.y] as const), pieces });
   expect(buildOf(adventure, you).moments.map(m => `${m.back}>${m.front}`).sort()).toEqual(['boots>pendant', 'pendant>weapon', 'weapon>boots']);
 
   const uses: Record<WearSlot, number> = { weapon: 0, offhand: 0, boots: 0, pendant: 0 };
@@ -60,7 +60,7 @@ it('patches in a circle stop after one step, and keep to their limit', () => {
   // A press may come a little early, which the next wait makes up for.
   expect(Math.min(...gaps)).toBeGreaterThanOrEqual(alone / 2 - 200);
   expect(gaps.reduce((a, b) => a + b, 0) / gaps.length).toBeGreaterThanOrEqual(alone / 2);
-  lay(adventure, you, { patch: { x: 7, y: 6, turn: 0 }, spaces: pieces.slice(4).map(p => [p.x, p.y] as const), pieces }); run(10_000);
+  lay(adventure, you, { spaces: pieces.slice(4).map(p => [p.x, p.y] as const), pieces }); run(10_000);
 
   // Every button as fast as it goes, for a minute.
   const long = 60_000; triggers = 0; Object.assign(uses, { weapon: 0, offhand: 0, boots: 0, pendant: 0 }); was = 0;
@@ -69,7 +69,7 @@ it('patches in a circle stop after one step, and keep to their limit', () => {
   expect(triggers).toBeLessThanOrEqual(3 * (long / MOMENT.every + 1));
 });
 
-const boardWith = (rows: readonly Row[]) => ({ patch: { x: 0, y: 6, turn: 0 }, spaces: [], pieces: rows.map(([item, x, y, turn]) => ({ item, x, y, turn })) });
+const boardWith = (rows: readonly Row[]) => ({ spaces: [], pieces: rows.map(([item, x, y, turn]) => ({ item, x, y, turn })) });
 
 it('what stops patches goes by where they lie, never round in circles', () => {
   // The Coal stops the Thorn beside it, so that one can't stop the Coal, nor the Firefly.
@@ -122,7 +122,8 @@ it('a board from before the new rules keeps its gear, and what no longer fits is
   const bag = { thorn_sword: 1, acorn_shield: 1, leather_boots: 1, lightning_pendant: 1, twin_cherry: 1, queen_bee: 1, cloth_heart: 1, bramble_thorn: 1 }, had = { ...bag }, board = unpack(old)!, now = settle(board, bag, wornOn(board), 8);
   expect(bag).toEqual(had);
   expect(now.pieces.filter(p => wornIn(p.item)).length).toBe(4);
-  expect(now.spaces.length).toBe(6);
+  // The first two were one strip then, and are two like all others now.
+  expect(now.spaces).toEqual([[3, 2], [4, 2], ...old.spaces]);
   expect(liesWell(now)).toBe(true);
   // Nothing moves any more after that, or it would be saved over and over.
   expect(pack(settle(now, bag, wornOn(now), 8))).toEqual(pack(now));
@@ -252,4 +253,28 @@ it('switching gear keeps the patchwork, and going back to the old gear brings it
     wearAll(adventure, you, worn);
     expect(pack(boardOf(adventure, you)), id).toEqual(pack(first));
   }
+});
+
+it('the ghost of a bow hits no more enemies than its arrow could', () => {
+  const lostWith = (weapon: NonNullable<Parameters<typeof boardOfFeel>[0]['weapon']>, mirror: boolean) => {
+    const valley = LANDS['valley-1'](), land = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
+    let now = 1e12;
+    const world = new World(land), adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: () => 0.5, cleared() {}, keep: { thing() {}, thingGone() {}, bag() {}, recipe() {}, note() {} }, tell() {} }, true, true);
+    const you = world.join('Ada', 0, { x: 87.5, z: 93.5, facing: 0 });
+    prepareBetween(adventure, you); adventure.joined(you); liftPockets(adventure, you, 14); adventure.give(you, { [weapon]: 1, hand_mirror: 1 });
+    lay(adventure, you, boardOfFeel({ weapon, offhand: null, pendant: null, boots: 'leather_boots', joints: {}, ways: mirror ? ['hand_mirror'] : [] })!);
+    const spots = [[0, 2.5], [-0.8, 3], [0.8, 3]] as const, foes = spots.map(([x, z]) => spawnFoe(adventure, 'cub', you.x + x, you.z + z)!), lost = [0, 0, 0];
+    for (let t = 0; t < 8000; t += STEP_MS) {
+      now += STEP_MS;
+      foes.forEach((foe, i) => { Object.assign(foe, { hp: 1e6, state: 'hurt', x: you.x + spots[i]![0], z: you.z + spots[i]![1] }); });
+      if (t < 6000) adventure.receive(you, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: now, at: [you.x, you.z + 2.5] } });
+      world.step(STEP_MS); adventure.step();
+      foes.forEach((foe, i) => { lost[i]! += 1e6 - foe.hp; });
+    }
+    return lost;
+  };
+  const sum = (l: number[]) => l.reduce((a, b) => a + b, 0), gain = (weapon: Parameters<typeof lostWith>[0]) => sum(lostWith(weapon, true)) / sum(lostWith(weapon, false)) - 1, { mirrors } = pieceOf('hand_mirror')!.change!({} as never);
+  // With the newer gear bows need no quiver.
+  SPIRIT.on = true;
+  try { for (const weapon of ['willow_bow', 'ramhorn_bow'] as const) { const more = gain(weapon); expect(more, weapon).toBeGreaterThan(mirrors! * 0.4); expect(more, weapon).toBeLessThan(mirrors! * 1.3); } } finally { SPIRIT.on = false; }
 });

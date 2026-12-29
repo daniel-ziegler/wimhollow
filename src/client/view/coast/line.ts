@@ -1,5 +1,7 @@
 // The line where the land ends, all around the island, in pieces that are worked out as somebody comes near.
-import type { Coast } from '../../../rules/coast';
+import * as THREE from 'three';
+import { SEA, type Coast } from '../../../rules/coast';
+import type { Wild } from '../../../rules/forest';
 
 /** Tiles of coast in one piece. */
 export const PIECE = 16;
@@ -28,7 +30,7 @@ export class CoastLine {
     // Where an arm of the sea cuts through the land, the other part has a line of its own: every edge that no line runs along yet.
     if (coast.parted) for (let z = 4; z < size; z += 8) for (let x = -56; x < size + 60; x += 8) {
       const a = coast.land(x, z), b = coast.land(x + 8, z);
-      if (a > 0 === b > 0 || Math.max(coast.misty(x, z), coast.misty(x + 8, z)) > LOST) continue;
+      if (a > 0 === b > 0 || (!coast.clouds && Math.max(coast.misty(x, z), coast.misty(x + 8, z)) > LOST)) continue;
       let low = x, high = x + 8;
       for (let k = 0; k < 6; k++) { const mid = (low + high) / 2; if (coast.land(mid, z) > 0 === a > 0) low = mid; else high = mid; }
       if (this.off(low, z) > 4) this.follow(low, z);
@@ -100,3 +102,23 @@ export class CoastLine {
     });
   }
 }
+
+/** For shaders, one point for each tile: how far inside the land it is (red, from -10 to 6 tiles), how low the sea lies (green, from 0 for SEA.low to 1 for the ground) and how much mist there is instead of it (blue). The mountain counts as land. */
+export function seaMap(wild: Wild, coast: Coast, tiles: number, start: number): THREE.DataTexture {
+  const data = new Uint8Array(tiles * tiles * 4).fill(255);
+  for (let i = 0; i < tiles * tiles; i++) {
+    const x = (i % tiles) + start + 0.5, z = Math.floor(i / tiles) + start + 0.5, land = coast.land(x, z);
+    data[i * 4 + 2] = 0;
+    if (land > 6 || wild.beyond?.(x, z)) continue;
+    data[i * 4] = Math.max(0, (land + 10) * 255 / 16); data[i * 4 + 1] = (1 - coast.level(x, z) / SEA.low) * 255; data[i * 4 + 2] = Math.min(1, Math.max(0, coast.misty(x, z))) * 255;
+  }
+  const map = new THREE.DataTexture(data, tiles, tiles, THREE.RGBAFormat);
+  map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true;
+  return map;
+}
+/** `seen(p)`: what the camera sees at a place where the ground would be, at height 0. x: 0 for ground, 1 for the rock of the shore, 2 for the sea, 3 for mist. yzw: where the sea is there.
+ * Needs uSeaMap, uMapBox and the two sides of the picture, uAcross and uUpward. */
+export const SEEN_GLSL = /* glsl */`uniform sampler2D uSeaMap;
+vec4 seen(vec2 p) { vec4 g = texture(uSeaMap, (p - uMapBox.xy)*uMapBox.zw); if (g.r*16. - 10. > 0.) return vec4(0.); if (g.b > .5) return vec4(3., 0., 0., 0.);
+  vec3 way = cross(uUpward, uAcross); way /= -way.y; vec3 at = vec3(p.x, 0., p.y); for (int i = 0; i < 2; i++) { at = vec3(p.x, 0., p.y) + way*(1. - g.g)*${(-SEA.low).toFixed(2)}; g = texture(uSeaMap, (at.xz - uMapBox.xy)*uMapBox.zw); }
+  if (g.b > .5) return vec4(3., 0., 0., 0.); return vec4(g.r*16. - 10. > mix(-1.6, -.3, smoothstep(.75, .95, g.g)) ? 1. : 2., at); }`;

@@ -55,6 +55,8 @@ export const THINGS = {
   gem_plant: { name: 'Gem plant', radius: 0, state: { stage: 0, until: 0 }, use: s => (Number(s.stage) >= 3 ? 'Pick' : null) },
   /** crop is what grows in it, by its name in crops.ts, with the same stages. wet says when the soil dries, and days on how many days it was watered. The four planters of a garden plot share a bed. home, arch, left and right are the frame, the arch and the trinkets on it (planters.ts), lit says that a starlit fruit hangs on the ripe plant, golden that it came from an heirloom seed, and bee when a bee helps there again (features/bee.ts). See features/farming.ts. */
   planter: { name: 'Planter', radius: 0.4, state: { crop: '', stage: 0, until: 0, wet: 0, days: 0, bed: 0, turn: 0, faster: 1, cover: 0, home: '', arch: 0, left: '', right: '', lit: 0, golden: 0, bee: 0 }, use: s => (s.crop ? (Number(s.stage) >= 3 ? 'Pick' : null) : 'Plant') },
+  /** Stands over the garden plot whose `bed` it has. water: how many mornings it still waters. day: the last one it has dealt with, see features/rain-chain.ts. */
+  rain_chain: { name: 'Rain Chain', radius: 0.09, state: { bed: 0, water: 0, day: 0 } },
   /** Crops that grow wild, back after a while. See features/wild-crops.ts. */
   wild_dewberry: { name: 'Dewberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_bellsquash: { name: 'Bellsquash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
@@ -71,6 +73,8 @@ export const THINGS = {
   /** The trader at the end of the river. It never leaves its place, see features/trader.ts. */
   trader: { name: 'Ondalo', radius: 0.68, state: {} },
   /** The door to the ruined market. Once somebody has put a moon piece into it, it stays open. See features/market.ts. */
+  /** The lantern tower in the ruined market. Once lit it stays so, and the old people's spirits stand around it. See features/tower.ts. */
+  lantern_tower: { name: 'Old lantern tower', radius: 0.95, state: { lit: false } },
   moon_door: { name: 'Moon door', radius: s => (s.open ? 0 : 1.35), state: { open: false } },
   wild_elderberry: { name: 'Moonlit elderberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_lantern_gourd: { name: 'Lantern gourds', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
@@ -118,6 +122,8 @@ export type ThingKind = keyof typeof THINGS;
 export const isThingKind = (value: unknown): value is ThingKind => typeof value === 'string' && Object.hasOwn(THINGS, value);
 export const thingInfo = (kind: ThingKind): ThingInfo => THINGS[kind];
 export const solidRadius = ({ kind, state }: Thing) => { const { radius } = thingInfo(kind); return typeof radius === 'number' ? radius : radius(state); };
+/** How far the posts of a rain chain stand from its middle, along x and along z. */
+export const CHAIN_POST = 0.94;
 /** The point of a thing that is nearest to a spot: its middle, or anywhere along a wall, a door, a canoe or a cooking station. */
 export function nearestOn(thing: Thing, to: { x: number; z: number }): { x: number; z: number } {
   const { kind, x, z, state } = thing;
@@ -126,6 +132,8 @@ export function nearestOn(thing: Thing, to: { x: number; z: number }): { x: numb
     return { x: x + dx * on, z: z + dz * on };
   }
   if (kind === 'cooking_fire') return nearestAlong(thing, stepOf(thing), to);
+  // Its two posts, on the corners of the plot that are left and right on the screen.
+  if (kind === 'rain_chain') { const s = to.x - x > to.z - z ? 1 : -1; return { x: x + s * CHAIN_POST, z: z - s * CHAIN_POST }; }
   return thingInfo(kind).grid === 'edge' ? nearestOnWall(thing, to) : { x, z };
 }
 /** How far someone is from a thing, as far as reaching it goes. */

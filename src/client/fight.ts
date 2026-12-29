@@ -365,7 +365,7 @@ export class Fight {
     } else if ('bit' in m) {
       const who = num(m.bit), health = num(m.health);
       this.hurts.set(who, { at: now, dir: num(m.dir) });
-      if (who === you) { this.foughtAt = now; this.health = health; this.safeUntil = now + HERO.safe; this.wish = null; this.stop = { left: OUCH, imps: [] }; }
+      if (who === you) { this.foughtAt = now; this.health = health; this.safeUntil = now + HERO.safe; if (!this.pairs) this.wish = null; /* The second slash of a pair still comes. */ this.stop = { left: OUCH, imps: [] }; }
       if (!health) { this.down.add(who); this.fell.set(who, now); }
       this.news_.push({ t: health ? 'bit' : 'fell', who, dir: num(m.dir) });
     } else if ('drained' in m) {
@@ -754,6 +754,8 @@ export class Fight {
   /** Asks for a punch. held: you didn't press again, but hold the button. A press that still waits goes first. */
   want(now: number, held = false) {
     if (held && this.wish !== null) return;
+    // The second slash of a pair comes anyway, and a press before it counts as that one.
+    if (this.pairs && this.wish !== null) { if (!held) this.pressedAt = now; return; }
     this.goesOn = held || now - this.pressedAt <= ((WEAPONS[this.weapon] as Weapon).hurry ?? Infinity);
     this.wish = now; this.wishes = held; this.pairs = false; this.slowed = 0;
     if (!held) { this.pressedAt = now; this.dropCharge?.(); }
@@ -901,7 +903,7 @@ export class Fight {
     this.looks.set(you, dir);
     this.swings.set(you, { weapon: this.weapon, dir, told: dir, move, at: now - into / quick, checked: false, quick, ...(into && { into }), ...(finale && { finale, flows }) });
     this.news_.push({ t: 'swing', who: you, move, weapon: this.weapon });
-    if (!finale && own.moves[move]?.leads) { this.wish = now; this.wishes = false; this.pairs = true; }
+    if (!finale && own.moves[move]?.leads) { this.wish = now; this.wishes = false; this.pairs = this.goesOn = true; }
     // Its weight pulls you along while the blade is on its way, see swing-pull.ts, but never into an enemy.
     const { pull, contact } = own.moves[move]!, much = pull * this.pull[this.weapon === 'fists' ? 'fists' : 'thorn_sword'], edge = foe ? Math.hypot(foe.x - position.x, foe.z - position.z) - foe.radius : Infinity;
     // A spear stays as far away as its tip hits. Whoever is only just out of reach is still hit.

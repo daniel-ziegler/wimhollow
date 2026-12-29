@@ -10,7 +10,7 @@ import { KEEN } from '../../rules/features/keen';
 import { FAN, KNIVES } from '../../rules/features/offhands';
 import { BORROW } from '../../rules/features/buckle';
 import type { Build, SlotBuild } from '../../rules/features/build';
-import { CLOVER, TRAIL } from '../../rules/features/boots';
+import { RING, ringOf } from '../../rules/features/boots';
 import { energyIn, isShield, wearOf, type ItemId, type WearSlot } from '../../rules/items';
 import { BONUS, CHAIN, ELEMENT_IDS, KIND_IDS, kindles, pieceOf, PRICE, takesOf, TAG_IDS, TICK, type Added, type Around, type Change, type Element, type Kind, type PieceInfo, type Tag, type Zone } from '../../rules/patchwork';
 import { ENERGY_PATCHES, GIVES, RELEASES, SPIRIT, type Energy } from '../../rules/spirit';
@@ -151,7 +151,7 @@ export function chainEffects({ does, spell }: NonNullable<PieceInfo['chain']>, p
     case 'bursts': return [damage(CHAIN.burst.damage, { to: 'all', within: CHAIN.burst.reach })];
     case 'echoes': return [{ when, does: { k: 'repeat', part: CHAIN.echo.part * power } }];
     case 'grows': return [{ when, does: { k: 'chain', by: CHAIN.grows * power } }];
-    case 'stores': return [{ when, does: { k: 'chain', by: CHAIN.stored * power, every: CHAIN.jar } }];
+    case 'stores': return [{ when: { nth: CHAIN.jar, of: 'trigger' }, does: { k: 'chain', by: CHAIN.stored * power } }];
     case 'casts': switch (spell) {
       case 'fireball': return [damage(THROW.damage, { to: 'first' }), damage(THROW.near, { to: 'others', within: THROW.blast }), { when, does: { k: 'stack', state: 'fire', many: 1 }, to: 'hit' }];
       case 'bolt': return [damage(THROW.damage, { to: 'nearest' }), damage(THROW.near, { to: { more: LIGHTNING.jumps }, within: LIGHTNING.reach })];
@@ -166,10 +166,11 @@ export function chainEffects({ does, spell }: NonNullable<PieceInfo['chain']>, p
 export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[] {
   const info = pieceOf(item);
   if (!info) return [];
-  const { arrows, change, turns, braids, passes, joins, copies, conducts, sewn, chain, health, grows, counts, guards, cools, bends, binds, over } = info, all: Effect[] = [], at: At = arrows.length > 1 ? 'either' : 'front';
+  const { arrows, change, turns, braids, rooms, passes, joins, copies, conducts, sewn, chain, health, grows, counts, guards, cools, bends, binds, over } = info, all: Effect[] = [], at: At = arrows.length > 1 ? 'either' : 'front';
   const probe = (more: Partial<Around> = {}) => probed(change!, more);
   if (turns) all.push({ at, what: 'any', does: { k: 'turns', into: turns } }, ...stateEffects(turns, mine));
   if (braids) all.push({ at, what: 'any', does: { k: 'elements', many: 2 } });
+  if (rooms) all.push({ at, what: 'worn', does: { k: 'room', many: rooms } });
   if (passes) all.push({ does: { k: 'passes', many: arrows.length } });
   if (copies) all.push({ at, does: { k: 'copies' } });
   if (joins) all.push({ at, does: { k: 'joins' } });
@@ -209,7 +210,7 @@ export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[]
     if (chain.starts) all.push({ when: starts, does: { k: 'triggers', at: 'front' } });
     else {
       all.push(...chainEffects(chain));
-      if (does !== 'uses') all.push({ when: 'trigger', does: { k: 'triggers', at: each }, ...(does === 'stores' && { nth: CHAIN.jar }) });
+      if (does !== 'uses') all.push({ when: does === 'stores' ? { nth: CHAIN.jar, of: 'trigger' } : 'trigger', does: { k: 'triggers', at: each } });
       all.unshift(SETS);
     }
   }
@@ -243,11 +244,10 @@ export function bothOf(piece: SlotBuild): 'both' | 'damage' | 'healing' {
 export const usedBy = (item: ItemId): keyof typeof WHENS => (wearOf(item) === 'boots' ? 'dash' : wearOf(item) === 'weapon' ? 'finisher' : isShield(item) ? 'block' : energyIn(item) ? 'shift' : 'use');
 /** Whether a main hand's right click triggers patches as its Finisher does. The bolts of the Silver Staff don't, because magic-bolt.ts counts them as a move of their own. */
 export const rightTriggers = (item: ItemId) => item !== 'storm_staff';
-/** What an element does to a piece. Boots hit nobody themselves: some leave a trail, and some burst where the dash ends. */
+/** What an element does to a piece. Boots hit nobody themselves: a ring runs out from where the dash ends. */
 export function elementOn({ item, stronger }: Pick<SlotBuild, 'item' | 'stronger'>, element: Element): Effect[] {
   const puts: Does = { k: 'stack', state: element, many: 1 };
-  if (item === 'leather_boots') return [{ when: 'dash', does: { k: 'damage', much: TRAIL.damage * stronger }, to: 'way', lasts: TRAIL.lasts }];
-  if (item === 'clover_boots') return [{ when: 'dash_end', does: { k: 'damage', much: CLOVER.damage * stronger }, to: 'all', within: CLOVER.reach }, { when: 'dash_end', does: puts, to: 'hit' }];
+  if (wearOf(item) === 'boots') return [{ when: 'dash_end', does: { k: 'damage', much: RING.damage * stronger }, to: 'all', within: ringOf(item) }, { when: 'dash_end', does: puts, to: 'hit' }];
   return [{ when: 'hit', does: puts }];
 }
 /** The small move that a Buckle adds to a piece. */
@@ -269,6 +269,7 @@ export function attachedEffects(piece: SlotBuild, added: Added, slots: Build['sl
   const { item, elements } = piece, slot = wearOf(item)!, { change = {} } = added, both = bothOf(piece), own = (does: Does): Does => (does.k === 'stat' && does.stat === 'both' ? { ...does, stat: both } : does);
   if (added.element) return elementOn(piece, pieceOf(added.does)!.turns!);
   if (added.braids) return [{ does: { k: 'elements', many: takesOf(item) + 1 } }];
+  if (added.rooms) return [{ does: { k: 'room', many: added.rooms } }];
   if (added.pays) return [{ does: own(priceEffect(slot)), bad: true }];
   if (added.uses) return [{ when: 'trigger', does: slot === 'boots' ? stat('charge', 1, true) : { k: 'swing' } }];
   if (added.sets || added.starts) return [{ does: { k: 'sets', by: usedBy(item), ...(!rightTriggers(item) && { alone: true as const }) } }];

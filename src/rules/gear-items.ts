@@ -39,8 +39,15 @@ export const DISH_ITEMS = {
   foragers_hash: { name: 'Forager’s Hash', group: 'plants' },
   squash_roast: { name: 'Two-Squash Roast', group: 'plants' },
   tiptoe_fritters: { name: 'Tiptoe Fritters', group: 'plants' },
+  nutshell_pie: { name: 'Nutshell Pie', group: 'plants' },
+  magpie_pie: { name: 'Magpie Pie', group: 'plants' },
   shooting_star_pie: { name: 'Shooting Star Pie', group: 'plants' },
+  harvest_moon_crepes: { name: 'Harvest Moon Crêpes', group: 'plants' },
   honey_carrots: { name: 'Honey-Glazed Carrots', group: 'plants' },
+  hog_biscuits: { name: 'Hog Biscuits', group: 'plants' },
+  picnic_skillet: { name: 'Picnic Skillet', group: 'plants' },
+  whirly_omelet: { name: 'Whirly Omelet', group: 'plants' },
+  cloud_fondue: { name: 'Cloud Fondue', group: 'plants' },
 } as const satisfies Record<string, ItemInfo>;
 
 type Dishes = typeof DISH_ITEMS & { fine_star_salad: ItemInfo };
@@ -85,6 +92,8 @@ export const GEAR_ITEMS = {
   wind_patch: { name: 'Wind Patch', group: 'weapons' }, shadow_patch: { name: 'Shadow Patch', group: 'weapons' }, radiance_patch: { name: 'Radiance Patch', group: 'weapons' },
   // These change what elements do on enemies.
   friendship_braid: { name: 'Friendship Braid', group: 'weapons' },
+  // These make room for more patches.
+  clothespin: { name: 'Clothespin', group: 'weapons' }, clothesline: { name: 'Clothesline', group: 'weapons' },
   acorn_cup: { name: 'Acorn Cup', group: 'weapons' }, honey_drop: { name: 'Honey Drop', group: 'weapons' }, tinderbox: { name: 'Tinderbox', group: 'weapons' }, night_owl: { name: 'Night Owl', group: 'weapons' },
   buckle: { name: 'Buckle', group: 'weapons' },
   forked_twig: { name: 'Forked Twig', group: 'weapons' },
@@ -149,6 +158,8 @@ export const GEAR_ITEMS = {
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' }, planter_row: { name: 'Planter row', group: 'tools', use: 'Place' }, long_planter: { name: 'Long planter', group: 'tools', use: 'Place' },
   /** For what grows in the dark, see `shade` in crops.ts. */
   shade_cover: { name: 'Shade Cover', group: 'tools', use: 'Place' },
+  /** Waters a plot by itself after a rainy day, see features/rain-chain.ts. */
+  rain_chain: { name: 'Rain Chain', group: 'tools', use: 'Place' },
   // What makes a planter better, see planters.ts. Players call what hangs from its corners trinkets, because charms are patches.
   forest_frame: { name: 'Forest Frame', group: 'tools', use: 'Place' },
   hollow_frame: { name: 'Hollow Frame', group: 'tools', use: 'Place' },
@@ -228,7 +239,10 @@ export const GEAR_ITEMS = {
   reed_cloth: { name: 'Reed cloth', group: 'materials' },
   beeswax: { name: 'Beeswax', group: 'materials' },
   /** Only for cooking, see INGREDIENTS_OF in features/drops.ts. */
+  pilfered_sausage: { name: 'Pilfered sausage', group: 'materials' },
   grumble_honey: { name: 'Grumble honey', group: 'materials' },
+  scrambled_egg: { name: 'Scrambled egg', group: 'materials' },
+  cloud_cheese: { name: 'Cloud cheese', group: 'materials' },
   wobble_stone: { name: 'Wobble stone', group: 'materials' },
   whirl_feather: { name: 'Whirl feather', group: 'materials' },
   cloud_wool: { name: 'Cloud wool', group: 'materials' },
@@ -288,6 +302,7 @@ export const GEAR_RECIPES = {
   planter_row: { makes: 'planter_row', needs: { branch: 8, stone: 4 } },
   long_planter: { makes: 'long_planter', needs: { branch: 14, stone: 6 } },
   shade_cover: { makes: 'shade_cover', needs: { branch: 3, reed: 2 } },
+  rain_chain: { makes: 'rain_chain', needs: { birch_wood: 4, stone: 4, amber: 3, reed: 4 } },
   reed_cloth: { makes: 'reed_cloth', needs: { reed: 3 } },
   forest_frame: { makes: 'forest_frame', needs: { birch_wood: 4, bark_curl: 1 } },
   hollow_frame: { makes: 'hollow_frame', needs: { oak_wood: 4, glowcap: 3, moon_moss: 2 } },
@@ -369,6 +384,8 @@ export const GEAR_RECIPES = {
   knife_patch: { makes: 'knife_patch', needs: { dawnsilver: 4, soft_fur: 1 } },
   // Connectors, cheap because they only pass energy on.
   glass_bead: { makes: 'glass_bead', needs: { glow_gem: 1, stone: 1 } },
+  clothespin: { makes: 'clothespin', needs: { birch_wood: 2, amber: 1 } },
+  clothesline: { makes: 'clothesline', needs: { birch_wood: 4, reed: 4, blue_amber: 1 } },
   bead_string: { makes: 'bead_string', needs: { glow_gem: 1, stone: 2, reed: 2 } },
   bead_corner: { makes: 'bead_corner', needs: { glow_gem: 1, stone: 2, reed: 2 } },
   // What changes elements, and what counts them.

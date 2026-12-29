@@ -29,8 +29,6 @@ export const FIRE = {
   part: 0.3, bites: 3, every: 320,
   /** The third blow does this much more to the enemy it hits first. */
   third: 6,
-  /** How the fire looks that a dash leaves on the ground: how long the front needs for a tile, and how long it goes on burning. No blow sends any. */
-  stream: { wide: 0.4, run: 55, burn: 1700 },
 } as const;
 export const LIFE = {
   /** A main hand steals life: this part of what a blow does to everyone it hits comes back as health, and never more than `most` in a second. */
@@ -61,8 +59,6 @@ export type ElementNews =
   | { t: 'bolt'; by: number; at: Mark }
   /** They burn for a while. big: twice as brightly. */
   | { t: 'burn'; by: number; who: Mark[]; big: boolean }
-  /** Fire runs along the ground, for `far` tiles. */
-  | { t: 'stream'; by: number; x: number; z: number; dir: number; far: number }
   /** Someone's blow healed these people. */
   | { t: 'steal'; by: number; to: number[]; big: boolean }
   /** A flower of light opens at `at`, and goes over to these people. */
@@ -191,13 +187,6 @@ export function add(adventure: Adventure, player: Player, element: Element, hit:
 export function addAll(adventure: Adventure, player: Player, elements: readonly Element[], hit: readonly Enemy[], damage: number, efficacy = 1) {
   if (SPIRIT.on) { soak(adventure, player, elements, hit.map(who => ({ who, damage }))); return; }
   if (hit.length) for (const element of elements) add(adventure, player, element, hit, damage, efficacy);
-}
-/** What a dash leaves behind it. Only a picture: boots.ts has what it does. */
-export function showTrail(adventure: Adventure, player: Player, element: Element, from: { x: number; z: number }, dir: number, far: number) {
-  const x = round(from.x), z = round(from.z), end: Mark = [0, round(from.x + Math.sin(dir) * far), round(from.z + Math.cos(dir) * far)];
-  if (element === 'fire') tell(adventure, { t: 'stream', by: player.id, x, z, dir: round(dir), far: round(far) });
-  else if (element === 'lightning') tell(adventure, { t: 'jump', by: player.id, path: [[0, x, z], end], soon: true });
-  else tell(adventure, { t: 'bloom', by: player.id, at: end, to: [] });
 }
 STRUCK.push((adventure, struck) => {
   const elements = elementsIn(adventure, struck.player);

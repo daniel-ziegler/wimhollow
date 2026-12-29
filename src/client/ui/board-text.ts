@@ -37,7 +37,7 @@ export const signed = (n: number) => `${n > 0 ? '+' : '−'}${part(Math.abs(n))}
 const factOf = (sort: string, effect: Effect): Fact => { const [value = '', ...word] = plainOf(textOf(effect)).split(' '); return { sort, value, word: word.join(' '), changed: true }; };
 const more = (stat: Stat, by: number, flat = false): Effect => ({ does: { k: 'stat', stat, by, ...(flat && { flat: true as const }) } });
 /** With how much energy a Full Moon works. */
-export const PLENTY = `with at least ${part(ENERGY_PATCHES.plenty)} ${STATS.energy}`;
+export const PLENTY = `with ${ENERGY_PATCHES.plenty < 1 ? 'at least ' : ''}${part(ENERGY_PATCHES.plenty)} ${STATS.energy}`;
 
 function factsOf(piece: SlotBuild): Fact[] {
   const n = numbersOf(piece), was = numbersOf(plain(piece.item)), { quicker, grudge } = piece, facts: Fact[] = [], of = (all: readonly number[] = []) => all.join(', ');
@@ -188,6 +188,7 @@ function whyOf(board: Board, id: number, does: Working): Why | null {
   }
   const at = mine.find(a => a.to !== null), item = at ? itemAt(at.to!) : null, point = info.arrows.length > 1 ? 'either' : 'front', full = mine.find(a => a.state === 'full');
   if (info.braids) return !item || wornIn(item) === 'pendant' ? needs({ what: 'element', at: point }) : { k: 'elements', item };
+  if (info.rooms) return needs({ what: 'holder', at: point });
   const crowd = does.crowded.get(id);
   if (crowd && item) return { k: 'has', item, elements: crowd, takenBy: [...new Set(does.arrows.filter(a => a.to === at!.to && a.from !== id && a.state === 'on').map(a => itemAt(a.from)).filter(o => !wornIn(o) && (pieceOf(o)!.turns || pieceOf(o)!.copies)))] };
   if (info.turns) {

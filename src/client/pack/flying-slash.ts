@@ -89,6 +89,16 @@ interface Moment { ms: number; came: number; from: number; to: number; at: Float
 interface Wake { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; moments: Moment[] }
 /** What comes off the slash somewhere: at is the place, from which it falls or stays. */
 export type Leaves = (e: Element, at: THREE.Vector3, dir: number) => void;
+/** A ring of an element that runs out over the ground from someone's feet, once. It is the same slash, bent all the way around, so it has the same fire, bolts and leaves. */
+interface Ring { es: readonly Element[]; x: number; z: number; far: number; at: number; turn: number; grown: number }
+export const RINGS = tuned('leather_boots', 'The ring where a dash ends', { runs: 300, goes: 240, wide: 0.62, loses: 2 }, {
+  runs: ['How long the ring is on its way, ms', 100, 900], goes: ['How long it takes to go out, ms', 50, 900], wide: ['How wide it is, in tiles', 0.2, 1.5], loses: ['How much it leaves on its way', 0, 6],
+});
+/** Leaves are thin and green on green, so theirs is broader. */
+const SPROUTS = 7; // for each tile that it reaches
+const BROADER: { readonly [E in Element]?: number } = { life: 1.6 };
+/** How large it is at first, how high its front runs, how far its two ends lie over each other, so that nobody sees where it begins, all in tiles, and how many parts it has. */
+const ROUND = { from: 0.35, high: 0.3, lap: 1.5, parts: 132 };
 
 const COLS = 48, STEPS = 18, DROPS = 110, back = new THREE.Vector3(), way = new THREE.Vector3(), side = new THREE.Vector3(), at = new THREE.Vector3(), GRAVITY = 15;
 const list = (size: number, points: number) => new THREE.BufferAttribute(new Float32Array(points * size), size).setUsage(THREE.DynamicDrawUsage);
@@ -108,6 +118,7 @@ function cards() {
 export class FlyingSlashes {
   readonly group = new THREE.Group();
   leaves: Leaves | null = null;
+  private rings: Ring[] = []; private readonly keys = new WeakMap<Ring, object[]>();
   private readonly all = new Map<object, Slash>(); private readonly wakes = new Map<object, Wake>(); private readonly drops: Drop[] = []; private left = 0; private readonly rains: readonly (readonly [Element, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>])[];
   private readonly bound = (box: FlameBox) => {
     for (const { e, mesh } of this.all.values()) if (e === 'fire') { const p = mesh.geometry.getAttribute('position'), n = mesh.geometry.drawRange.count / 6 / (ACROSS - 1) + 1; for (let i = 0; i < n * ACROSS; i++) box.add(p.getX(i), p.getY(i), p.getZ(i), 0.1); }
@@ -122,20 +133,40 @@ export class FlyingSlashes {
   airOf(e: Element) { return AIR[e] ?? 1; }
   /** One of each, to be made ready before the first one flies. */
   ready(): THREE.Object3D[] { return [...(['fire', 'lightning', 'life', 'wind', 'shadow', 'radiance'] as const).map(e => new THREE.Mesh(strip(), this.paint(e))), new THREE.Mesh(sheet(), this.burnt), ...this.rains.map(([, mesh]) => new THREE.Mesh(mesh.geometry, mesh.material))]; }
-  clear() { for (const key of [...this.all.keys()]) this.drop(key); for (const { mesh } of this.wakes.values()) { mesh.removeFromParent(); mesh.geometry.dispose(); } this.wakes.clear(); this.drops.length = 0; }
+  clear() { this.rings = []; for (const key of [...this.all.keys()]) this.drop(key); for (const { mesh } of this.wakes.values()) { mesh.removeFromParent(); mesh.geometry.dispose(); } this.wakes.clear(); this.drops.length = 0; }
   private drop(key: object) { const s = this.all.get(key)!; s.mesh.removeFromParent(); s.mesh.geometry.dispose(); s.mesh.material.dispose(); this.all.delete(key); }
 
-  /** Shows the slash in this picture. rows: from its first end to its last. came: how far it has flown, in tiles. over: from 0 to 1 as it goes. also: other elements that it carries, which only leave their own things behind. Returns whether it is all there is to see of it, without any air. */
-  show(key: object, e: Element, rows: readonly FlyingRow[], came: number, over: number, dir: number, now: number, also: readonly Element[] = []): boolean {
+  /** Sends out a ring that ends `far` tiles from here. Of several elements each has a ring of its own, one right behind the other. */
+  ring(es: readonly Element[], x: number, z: number, far: number, at: number) { this.rings.push({ es, x, z, far, at, turn: Math.random() * 6.283, grown: 0 }); }
+  private round(r: Ring, now: number): boolean {
+    let goes = false;
+    r.es.forEach((e, nth) => {
+      const t = now - r.at - nth * 70, over = clamp((t - RINGS.runs * 0.8) / RINGS.goes); if (over >= 1) return; goes = true; if (t < 0) return;
+      const all = 6.283 + ROUND.lap / r.far, radius = mix(ROUND.from, r.far, 1 - (1 - clamp(t / RINGS.runs)) ** 2.2), broad = Math.min(RINGS.wide * (BROADER[e] ?? 1), radius * 0.8), rows: FlyingRow[] = [];
+      for (let i = 0; i < ROUND.parts; i++) {
+        const s = i / (ROUND.parts - 1) * all, a = r.turn + s, out = radius * (1 + 0.03 * Math.sin(3 * a + r.at) + 0.02 * Math.sin(5 * a)), sin = Math.sin(a), cos = Math.cos(a), x = r.x + sin * out, z = r.z + cos * out, x2 = x - sin * broad, z2 = z - cos * broad;
+        rows.push({ edge: new THREE.Vector3(x, aboveYou(x, z) + ROUND.high, z), inner: new THREE.Vector3(x2, aboveYou(x2, z2) + ROUND.high, z2), gone: s * r.far });
+      }
+      // Leaves would hardly show as a thin line on grass. So sprouts come up all around, just behind the front.
+      if (e === 'life') for (const many = Math.round(r.far * SPROUTS); r.grown < many && t > RINGS.runs * (0.45 + 0.5 * r.grown / many); r.grown++) {
+        const a = r.turn + r.grown * 2.4, out = r.far * (0.8 + 0.12 * Math.sin(r.grown * 5)); this.grows(new THREE.Vector3(r.x + Math.sin(a) * out, 0, r.z + Math.cos(a) * out));
+      }
+      let key = this.keys.get(r); if (!key) this.keys.set(r, key = r.es.map(() => ({}))); this.show(key[nth]!, e, rows, radius - ROUND.from, over, null, now);
+    });
+    return goes;
+  }
+
+  /** Shows the slash in this picture. dir: which way it flies, or null for a ring, which goes out to all sides. rows: from its first end to its last. came: how far it has flown, in tiles. over: from 0 to 1 as it goes. also: other elements that it carries, which only leave their own things behind. Returns whether it is all there is to see of it, without any air. */
+  show(key: object, e: Element, rows: readonly FlyingRow[], came: number, over: number, dir: number | null, now: number, also: readonly Element[] = []): boolean {
     if (rows.length < 2) return e === 'fire';
     let s = this.all.get(key);
     if (!s) { const mesh = new THREE.Mesh(strip(), this.paint(e)); mesh.frustumCulled = false; mesh.renderOrder = 8; this.all.set(key, s = { e, mesh, shown: true, came: 0, sparked: 0 }); (e === 'fire' ? this.fire.scene : this.group).add(mesh); }
     const { mesh } = s, place = mesh.geometry.getAttribute('position') as THREE.BufferAttribute, to = mesh.geometry.getAttribute('aWay') as THREE.BufferAttribute, n = Math.min(ROWS, rows.length), burns = e === 'fire', u = mesh.material.uniforms;
-    back.set(-Math.sin(dir), 0.22, -Math.cos(dir)); let broadest = 0;
+    if (dir !== null) back.set(-Math.sin(dir), 0.22, -Math.cos(dir)); let broadest = 0;
     for (let i = 0; i < n; i++) {
       const { edge, inner, gone } = rows[Math.round(i * (rows.length - 1) / (n - 1))]!, broad = edge.distanceTo(inner); side.subVectors(inner, edge); if (broad > 1e-4) side.divideScalar(broad); broadest = Math.max(broadest, broad);
       // Once it flies, fire goes back along its way, and no longer toward the hand.
-      if (burns) side.lerp(back, 0.85 * smooth(clamp(came / 0.9))).normalize();
+      if (burns && dir !== null) side.lerp(back, 0.85 * smooth(clamp(came / 0.9))).normalize();
       for (let k = 0; k < ACROSS; k++) {
         const y = burns ? [-AHEAD, 0, broad * 0.6, broad * 1.2][k]! : mix(-0.75, 1.02, k / (ACROSS - 1));
         at.copy(edge).addScaledVector(side, y);
@@ -146,12 +177,12 @@ export class FlyingSlashes {
     this.tune(mesh.material, e, now, 1 - over); u.uFrom!.value = rows[0]!.gone; u.uTo!.value = rows.at(-1)!.gone;
     if (burns) { u.uCame!.value = came; u.uSolid!.value = 1; u.uAcross!.value = FLOWN.across; u.uInner!.value = FLOWN.inner; this.passes(key, rows, came, now); } else { u.uCame!.value = came; u.uWide!.value = broadest; u.uSolid!.value = Math.min(1, u.uSolid!.value * FLOWN.others * Math.min(1, 2 * (1 - over))); }
     // What it loses comes from anywhere along it but its very ends.
-    const each = EACH[e] / Math.max(0.01, FLOWN.drips);
+    const each = EACH[e] / Math.max(0.01, dir === null ? RINGS.loses : FLOWN.drips);
     for (; s.came + each < came; s.came += each) {
-      const { edge, inner } = rows[Math.floor((0.1 + 0.8 * Math.random()) * (rows.length - 1))]!; at.lerpVectors(edge, inner, Math.random()).addScaledVector(back, came - s.came - each);
-      this.loses(e, at, dir); for (const other of also) if (Math.random() < EACH[e] / EACH[other]) this.loses(other, at, dir);
+      const { edge, inner } = rows[Math.floor((0.1 + 0.8 * Math.random()) * (rows.length - 1))]!; at.lerpVectors(edge, inner, Math.random()); const out = dir ?? Math.atan2(edge.x - inner.x, edge.z - inner.z); if (dir !== null) at.addScaledVector(back, came - s.came - each);
+      this.loses(e, at, out); for (const other of also) if (Math.random() < EACH[e] / EACH[other]) this.loses(other, at, out);
     }
-    if (burns && FLOWN.sparks > 0.01) for (const each1 = SPARKS / FLOWN.sparks; s.sparked + each1 < came; s.sparked += each1) this.sparks(rows[Math.floor(Math.random() * rows.length)]!.edge, dir);
+    if (burns && FLOWN.sparks > 0.01) for (const each1 = SPARKS / FLOWN.sparks; s.sparked + each1 < came; s.sparked += each1) { const { edge, inner } = rows[Math.floor(Math.random() * rows.length)]!; this.sparks(edge, dir ?? Math.atan2(edge.x - inner.x, edge.z - inner.z)); }
     return burns;
   }
   /** Remembers where the front is. */
@@ -198,6 +229,7 @@ export class FlyingSlashes {
   }
   /** Once in each picture. */
   frame(now: number, seconds: number) {
+    this.rings = this.rings.filter(r => this.round(r, now));
     for (const [key, s] of [...this.all]) if (s.shown) s.shown = false; else this.drop(key);
     for (const [key, wake] of [...this.wakes]) if (!this.burns(wake, now)) { wake.mesh.removeFromParent(); wake.mesh.geometry.dispose(); wake.mesh.material.dispose(); this.wakes.delete(key); }
     const { fire } = this;

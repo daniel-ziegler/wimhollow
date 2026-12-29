@@ -1,31 +1,32 @@
-// What the board makes of a dash, in worlds with gear: how soon it is ready again, the trail of the Leather Boots, and the burst of the Clover Boots. Without a pendant, both only dash.
+// What the board makes of a dash, in worlds with gear: how soon it is ready again, and with an element the ring where it ends. All boots and all elements have that same ring. Without an element they only dash.
 import { DASH } from '../config';
 import type { Adventure } from '../adventure';
-import { itemInfo, type Dashing } from '../items';
+import { itemInfo, type Dashing, type ItemId } from '../items';
 import { shortestOf } from '../patchwork';
 import type { Player } from '../world';
 import { borrow, showSweeps } from './buckle';
 import { buildOf, used, type SlotBuild } from './build';
 import { enemiesNear, harm, isDown } from './combat';
-import { addAll, showTrail } from './elements';
+import { addAll } from './elements';
+import { fedOf } from './fed';
 import type { Feature } from './feature';
 import { glowOf } from './glow';
 import { balm } from './healing';
 
-/** Tiles and milliseconds. */
-export const TRAIL = { damage: 6, wide: 0.6, lasts: 1500 } as const;
-export const CLOVER = { damage: 6, reach: 3 } as const;
+/** The ring around whoever dashed, if their boots have an element. It hits everyone in it once and puts the element on them. reach: in tiles, wider with the better boots. */
+export const RING = { damage: 6, reach: 2 } as const;
+const WIDER: { readonly [I in ItemId]?: number } = { clover_boots: 3 };
+export const ringOf = (item: ItemId): number => WIDER[item] ?? RING.reach;
 
-interface Trail { by: Player; x: number; z: number; dir: number; far: number; ends: number; damage: number; wide: number; piece: SlotBuild; met: Set<unknown> }
 interface Run { x: number; z: number; seen: number; going: boolean }
-interface Boots { trails: Trail[]; runs: WeakMap<Player, Run>; told: WeakMap<Player, string> }
+interface Boots { runs: WeakMap<Player, Run>; told: WeakMap<Player, string> }
 const all = new WeakMap<Adventure, Boots>();
-const bootsIn = (adventure: Adventure): Boots => all.get(adventure) ?? all.set(adventure, { trails: [], runs: new WeakMap(), told: new WeakMap() }).get(adventure)!;
+const bootsIn = (adventure: Adventure): Boots => all.get(adventure) ?? all.set(adventure, { runs: new WeakMap(), told: new WeakMap() }).get(adventure)!;
 
-/** What boots let someone do, with what the board adds. */
-function dashWith(piece: SlotBuild | null): Dashing | null {
+/** What boots let someone do, with what the board adds. more: dashes in a row from food. */
+function dashWith(piece: SlotBuild | null, more = 0): Dashing | null {
   const plain = piece && itemInfo(piece.item).dash;
-  return plain ? { ...plain, charges: plain.charges + (piece.twice ? 1 : 0), recharge: Math.round(Math.max(shortestOf(plain.recharge, 'boots'), plain.recharge / piece.quicker)) } : null;
+  return plain ? { ...plain, charges: plain.charges + (piece.twice ? 1 : 0) + more, recharge: Math.round(Math.max(shortestOf(plain.recharge, 'boots'), plain.recharge / piece.quicker)) } : null;
 }
 
 /** A dash is over. from: where it began. */
@@ -33,16 +34,13 @@ function landed(adventure: Adventure, player: Player, from: { x: number; z: numb
   const piece = buildOf(adventure, player).slots.boots;
   if (!piece || isDown(adventure, player)) return;
   const { elements, stronger, bigger } = piece, dx = player.x - from.x, dz = player.z - from.z, far = Math.hypot(dx, dz), dir = far > 0.1 ? Math.atan2(dx, dz) : player.facing;
-  if (elements.length && piece.item === 'clover_boots') {
-    const reach = CLOVER.reach * bigger;
+  if (elements.length) {
+    const reach = ringOf(piece.item) * bigger, found = enemiesNear(adventure, player, reach), damage = Math.round(RING.damage * stronger * glowOf(adventure, player) * 10) / 10;
     // `heals` keeps it from sounding like a blow.
-    showSweeps(adventure, { by: player.id, x: player.x, z: player.z, dir, reach, arc: Math.PI, heals: true }, elements);
-    const found = enemiesNear(adventure, player, reach), damage = Math.round(CLOVER.damage * stronger * glowOf(adventure, player) * 10) / 10;
+    showSweeps(adventure, { by: player.id, x: player.x, z: player.z, dir, reach, arc: Math.PI, heals: true, rings: true }, elements);
     for (const who of found) harm(adventure, player, who, damage, piece);
-    addAll(adventure, player, elements, found, damage, piece.efficacy);
-  } else if (elements.length && far > 0.5) {
-    bootsIn(adventure).trails.push({ by: player, ...from, dir, far, ends: adventure.now + TRAIL.lasts, damage: TRAIL.damage * stronger * glowOf(adventure, player), wide: TRAIL.wide * bigger, piece, met: new Set() });
-    for (const element of elements) showTrail(adventure, player, element, from, dir, far);
+    // A ring that meets nobody changes nothing. So a dash away from an enemy doesn't end a hunt with the Night Owl.
+    if (found.length) addAll(adventure, player, elements, found, damage, piece.efficacy);
   }
   if (piece.mends) balm(adventure, player);
   // Stopped by a wall, it began where it ends.
@@ -51,25 +49,13 @@ function landed(adventure: Adventure, player: Player, from: { x: number; z: numb
   used(adventure, player, 'boots', left);
 }
 
-/** Each enemy is hurt once by a trail. */
-function burns(adventure: Adventure, t: Trail): boolean {
-  for (const who of enemiesNear(adventure, t, t.far + 1.5)) {
-    const x = who.x - t.x, z = who.z - t.z, along = x * Math.sin(t.dir) + z * Math.cos(t.dir), off = Math.abs(x * Math.cos(t.dir) - z * Math.sin(t.dir)), wider = 'radius' in who ? who.radius : 0;
-    if (t.met.has(who) || along < -t.wide - wider || along > t.far + t.wide + wider || off > t.wide + wider) continue;
-    t.met.add(who);
-    harm(adventure, t.by, who, Math.round(t.damage * 10) / 10, t.piece);
-  }
-  return adventure.now < t.ends;
-}
-
 export const boots: Feature = {
   gear: true,
   joined(adventure, player) { bootsIn(adventure).told.delete(player); },
-  left(adventure, player) { const mine = bootsIn(adventure); mine.trails = mine.trails.filter(t => t.by !== player); },
   step(adventure) {
     const mine = bootsIn(adventure);
     for (const player of adventure.players.values()) {
-      const dash = dashWith(buildOf(adventure, player).slots.boots), text = JSON.stringify(dash);
+      const dash = dashWith(buildOf(adventure, player).slots.boots, fedOf(player).leaps), text = JSON.stringify(dash);
       if (JSON.stringify(player.boots) !== text) player.boots = dash;
       if (mine.told.get(player) !== text) { mine.told.set(player, text); adventure.news('dash', { boots: dash && { ...dash } }, player); }
       let run = mine.runs.get(player);
@@ -78,6 +64,5 @@ export const boots: Feature = {
       if (run.going && (player.dash === 0 || player.dash >= DASH.steps.length)) { run.going = false; landed(adventure, player, { x: run.x, z: run.z }); }
       if (!run.going) { run.x = player.x; run.z = player.z; }
     }
-    mine.trails = mine.trails.filter(t => burns(adventure, t));
   },
 };

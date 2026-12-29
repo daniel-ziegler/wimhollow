@@ -1,6 +1,6 @@
 // Several things on the patchwork that move and turn as one: a cloth with all that lies on it, everything that hangs together, or whatever somebody picked.
 // A group is only a list of squares: the pockets in it and the squares of its gear. Whatever lies on them belongs to it, so it can never lose anything on the way.
-import { cellsOf, coveredBy, FIELD, inField, keyOf, PATCH, pieceOf, pocketsIn, WAYS, type Board, type Cell, type Placed } from '../../../rules/patchwork';
+import { cellsOf, FIELD, inField, keyOf, pieceOf, pocketsIn, WAYS, type Board, type Cell, type Placed } from '../../../rules/patchwork';
 
 const key = (c: Cell) => keyOf(...c);
 const cellOf = (k: number): Cell => [k % FIELD, Math.floor(k / FIELD)];
@@ -43,15 +43,6 @@ export function toggled(board: Board, group: readonly Cell[], at: Cell): Cell[] 
 }
 export const inGroup = (group: readonly Cell[], placed: Placed) => { const own = new Set(group.map(key)); return cellsOf(placed).every(c => own.has(key(c))); };
 
-/** The two pockets of the Small Patch, wherever two pockets lie side by side: nobody sees which two they are. */
-function sewn(pockets: readonly Cell[], hint: readonly Cell[]): Pick<Board, 'patch' | 'spaces'> | null {
-  const has = new Set(pockets.map(key));
-  for (const [x, y] of [...hint, ...pockets]) for (const turn of [0, 1]) {
-    const pair = coveredBy(PATCH, { x, y, turn });
-    if (pair.every(c => inField(c) && has.has(key(c)))) { const own = new Set(pair.map(key)); return { patch: { x, y, turn }, spaces: pockets.filter(c => !own.has(key(c))) }; }
-  }
-  return null;
-}
 interface Unit { cells: Cell[]; pocket: boolean; piece: Placed | null }
 const shifted = (p: Placed, cells: readonly Cell[], turn: number): Placed => ({ ...p, x: Math.min(...cells.map(c => c[0])), y: Math.min(...cells.map(c => c[1])), turn: (p.turn + turn) & 3 });
 const free = (cells: readonly Cell[], taken: ReadonlySet<number>) => cells.every(c => inField(c) && !taken.has(key(c)));
@@ -77,8 +68,7 @@ function moved(board: Board, group: readonly Cell[], pivot: Cell, to: Cell, turn
     u.cells.forEach(c => taken.add(key(c)));
   }
   for (const u of rest) { if (u.pocket) cloth.push(...u.cells); if (u.piece) pieces.push(shifted(u.piece, u.cells, 0)); }
-  const small = coveredBy(PATCH, board.patch).map(c => (own.has(key(c)) ? go(c) : c)), sewing = sewn(cloth, small);
-  return sewing && { board: { ...sewing, pieces }, cells };
+  return { board: { spaces: cloth, pieces }, cells };
 }
 /** How far a group slips by itself to a place where it fits, in squares. */
 const SLIPS = 1.5;

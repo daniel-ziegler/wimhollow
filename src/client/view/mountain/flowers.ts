@@ -22,14 +22,14 @@ export class Flowers {
   private asked = false; private gone = false;
 
   /** plot: a garden's middle and size, where none grow. land: the shader's functions for the light on the mountain. */
-  constructor(tread: Tread, wind: { value: THREE.Vector4 }, plot: { value: THREE.Vector3 }, land: string, { file, px, wide, high, plants }: Bed, { u: atU, v: atV, left, right, top, bottom, cols, rows }: Sheet) {
+  constructor(tread: Tread, wind: { value: THREE.Vector4 }, plot: { value: THREE.Vector3 }, land: string, { file, px, wide, high, plants }: Bed, { u: atU, v: atV, y: base = 0, left, right, top, bottom, cols, rows }: Sheet) {
     this.file = file; this.shown.value = new Array<number>(cols * rows).fill(0);
     const card = new THREE.PlaneGeometry(1, 1, 4, 4).translate(0.5, 0.5, 0), shape = new THREE.InstancedBufferGeometry();
     shape.index = card.index; shape.setAttribute('position', card.getAttribute('position'));
     const root: number[] = [], cut: number[] = [], card4: number[] = [], more: number[] = [];
     // From the back to the front, as they are in the list.
     for (const [u, v, y, x0, y0, w, h, l, d, stiff] of plants as readonly (readonly [number, number, number, number, number, number, number, number, number, number])[]) {
-      const { x, z } = fromMountain(u, v), s = -(v - atV) * SIN + y * COS, tile = Math.max(0, Math.min(rows - 1, Math.floor((top - s) / (top - bottom) * rows))) * cols + Math.max(0, Math.min(cols - 1, Math.floor((u - atU - left) / (right - left) * cols)));
+      const { x, z } = fromMountain(u, v), s = -(v - atV) * SIN + (y - base) * COS, tile = Math.max(0, Math.min(rows - 1, Math.floor((top - s) / (top - bottom) * rows))) * cols + Math.max(0, Math.min(cols - 1, Math.floor((u - atU - left) / (right - left) * cols)));
       root.push(x, y, z, u); cut.push(x0 / wide, 1 - (y0 + h) / high, w / wide, h / high); card4.push(l, d, w / px, h / px); more.push(stiff, tile);
     }
     shape.setAttribute('aRoot', new THREE.InstancedBufferAttribute(new Float32Array(root), 4)); shape.setAttribute('aCut', new THREE.InstancedBufferAttribute(new Float32Array(cut), 4));

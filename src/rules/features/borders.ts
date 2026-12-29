@@ -3,7 +3,7 @@
 import { atRockFace, onStairs } from '../divided-land';
 import type { Adventure } from '../adventure';
 import { noise } from '../forest';
-import { hardGround, hardness } from '../hard-places';
+import { BORDER_LOOKS, hardGround, hardness, isBorderLook } from '../hard-places';
 import type { LandmarkLook } from '../things';
 import type { Feature } from './feature';
 import { hidden } from './gathering';
@@ -12,8 +12,6 @@ import { hidden } from './gathering';
 const ROUND = 1, NOTE = 'borders:round';
 /** In tiles: how finely the edge is looked for, how far apart stones stand, how close to a path a pair stands, and how much further the next pair is. */
 const EDGE = { fine: 3, apart: 24, path: 1.2, pairs: 16 } as const;
-const LOOKS = ['watcher', 'leaner', 'stump'] as const satisfies readonly LandmarkLook[];
-const isBorder = (look: unknown) => LOOKS.some(l => l === look);
 interface Spot { readonly x: number; readonly z: number }
 
 /** Where stones belong on this land, with how each looks. */
@@ -41,7 +39,7 @@ function plan(adventure: Adventure): (Spot & { look: LandmarkLook })[] {
   // The rest at uneven distances, a little off the line.
   for (const at of edge) {
     const own = noise(at.x / 7, at.z / 7, 911), x = Math.round((at.x + (own - 0.5) * 3) * 100) / 100, z = Math.round((at.z + (noise(at.x / 7, at.z / 7, 912) - 0.5) * 3) * 100) / 100;
-    if (apart({ x, z }, stones, EDGE.apart * (0.75 + 0.5 * own)) && fits({ x, z })) stones.push({ x, z, look: LOOKS[Math.floor(own * 97) % LOOKS.length]! });
+    if (apart({ x, z }, stones, EDGE.apart * (0.75 + 0.5 * own)) && fits({ x, z })) stones.push({ x, z, look: BORDER_LOOKS[Math.floor(own * 97) % BORDER_LOOKS.length]! });
   }
   return stones;
 }
@@ -50,7 +48,7 @@ export const borders: Feature = {
   gear: true,
   open(adventure) {
     if (!adventure.land.map.places || !adventure.land.map.wild?.area || adventure.recall(NOTE) === ROUND) return;
-    for (const thing of [...adventure.thingsOf('landmark')]) if (isBorder(thing.state.look)) adventure.remove(thing);
+    for (const thing of [...adventure.thingsOf('landmark')]) if (isBorderLook(thing.state.look)) adventure.remove(thing);
     for (const { x, z, look } of plan(adventure)) { adventure.clearGround(x, z); adventure.add('landmark', x, z, { look, turn: 0 }); }
     adventure.remember(NOTE, ROUND);
   },

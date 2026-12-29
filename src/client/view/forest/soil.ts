@@ -1,8 +1,8 @@
 // The soil that an oak's roots push up around its foot, and the grass on its slope. Each tree turns, stretches and colors it with its trunk.
 import { GATE, onMountain } from '../../../rules/mountain';
-import { heapHigh } from '../areas/heaps';
+import { bigRootHigh, heapHigh } from '../areas/heaps';
 import { marketOf } from '../../../rules/market';
-import { heightAt } from '../mountain/ground';
+import { heightAt, isUpThere } from '../mountain/ground';
 import * as THREE from 'three';
 import type { Scenery, WorldMap } from '../../../rules/map';
 import { deckAt } from '../../../rules/decks';
@@ -90,16 +90,20 @@ function rootAt(tree: Scenery, x: number, z: number) {
   for (let i = 0; i < 6; i++) { const y = (low + high) / 2; if (wideAt(look, y, a) > far) low = y; else high = y; }
   return low * tree.size;
 }
+const BIG_FOOT = 0.3; // the same on the roots of a giant trunk, which are higher
 const FOOT = 0.14; // how far around their middle someone feels the ground, which evens out small lumps
 /** How high someone stands here, on the soil and roots around an oak. It is only for looks: for the rules all ground is flat. */
 export function footingAt(map: WorldMap, x: number, z: number) {
-  if (map.mountain && onMountain(x, z).v < GATE.v + 2 || map.market && marketOf(map.market).has(x, z)) return heightAt(x, z);
+  if (map.mountain && (map.mountain === 'climb' ? isUpThere(x, z) : onMountain(x, z).v < GATE.v + 2) || map.market && marketOf(map.market).has(x, z)) return heightAt(x, z);
   const perch = perchHigh(map, x, z);
   if (perch > 0) return perch;
   const deck = deckAt(map.wild?.decks, x, z);
   if (deck > 0) return deck;
   const heap = heapHigh(map, x, z);
-  if (heap > 0) return heap;
+  let root = 0;
+  // Felt further around than an oak's, because these are higher: it goes up and down in a curve.
+  for (const [dx, dz] of [[0, 0], [BIG_FOOT, 0], [-BIG_FOOT, 0], [0, BIG_FOOT], [0, -BIG_FOOT]] as const) root += bigRootHigh(map, x + dx, z + dz) / 5;
+  if (heap > 0 || root > 0) return Math.max(heap, root);
   const near = oaksNear(map, x, z).filter(s => touches(s, x, z, FOOT));
   if (!near.length) return 0;
   let sum = 0;

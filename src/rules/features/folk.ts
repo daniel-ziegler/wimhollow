@@ -2,12 +2,16 @@
 // saved for that: where they mean to go follows the time of day, so everyone sees the same. What they say and know is in rules/folk/.
 import type { Adventure } from '../adventure';
 import { phaseAt, ROUND_MS } from '../daytime';
-import { keep, keptOf, meet, say, tellState } from '../folk/talks';
+import { choose, keep, keptOf, meet, say, tellState } from '../folk/talks';
 import type { Land } from '../land';
 import type { WorldMap } from '../map';
 import type { Player } from '../world';
 import type { Feature } from './feature';
 import { gainXp, XP } from './levels';
+import { isPatchTime } from './patch-steps';
+
+/** Off for now: Becca took the moth, the heron and all of their story out of the game. This one switch brings everything back: the two, the sister, the posts with their lanterns, their marks on the map and the talks. How far each person had come stays saved meanwhile. */
+export const FOLK = { on: false };
 
 export interface Place { x: number; z: number }
 export type FolkName = 'moth' | 'heron';
@@ -84,8 +88,8 @@ export function mothGoal(now: number, home: Place): Place {
   return { x: home.x + Math.sin(t * 0.41) * 1.7 + Math.sin(t * 0.93) * 0.35 - out, z: home.z + Math.cos(t * 0.33) * 1.6 + Math.sin(t * 1.1) * 0.3 };
 }
 
-/** What you win for bringing the two together, once. It belongs on the patchwork board. */
-export const PRIZE = 'forked_twig';
+/** What you win for bringing the two together, once: a patch, or something else for whoever isn't at its step yet (rules/patch-order.ts). They learn to make that patch once they are. */
+export const PRIZE = 'forked_twig', EARLY_PRIZE = 'golden_acorn';
 /** From how far away the rules still believe that someone is with the moth, the heron (around his pond) and the sister. In tiles, with room for how far they stroll. */
 const NEAR = { moth: 11, heron: 13, sister: 7 } as const;
 const isNear = ({ land }: Adventure, player: Player, who: keyof typeof NEAR) => { const { homes, pond } = folkPlaces(land.map), at = who === 'heron' ? pond : homes[who]; return Math.hypot(player.x - at.x, player.z - at.z) < NEAR[who]; };
@@ -95,26 +99,30 @@ const isDarkIn = ({ moment }: Adventure) => isDark(moment) || isDark(moment - LA
 
 export const folk: Feature = {
   gear: true,
-  joined(adventure, player) { tellState(adventure, adventure.key(player)); },
+  joined(adventure, player) { if (FOLK.on) tellState(adventure, adventure.key(player)); },
   step(adventure) {
+    if (!FOLK.on) return;
     for (const player of adventure.players.values()) {
       if (!isNear(adventure, player, 'sister') || !isDarkIn(adventure)) continue;
       const key = adventure.key(player), kept = keptOf(adventure, key);
       if (kept.stage === 'lent' && !kept.found) keep(adventure, key, { ...kept, found: true });
     }
   },
-  ask(adventure, player, { meets, to, says, reunited }) {
+  ask(adventure, player, { meets, to, says, picks, reunited }) {
+    if (!FOLK.on) return;
     const isFolk = (who: unknown): who is FolkName => who === 'moth' || who === 'heron';
     if (isFolk(meets) && isNear(adventure, player, meets)) meet(adventure, player, meets, isDarkIn(adventure));
     else if (isFolk(to) && typeof says === 'string' && isNear(adventure, player, to)) say(adventure, player, to, says, () => isDarkIn(adventure));
+    else if (isFolk(to) && typeof picks === 'string' && isNear(adventure, player, to)) choose(adventure, player, to, picks, () => isDarkIn(adventure));
     else if (reunited === true) {
       // The browser draws how the sister follows, so it says when they are there. The way there and back is checked here.
       const key = adventure.key(player), kept = keptOf(adventure, key);
       if (kept.stage !== 'lent' || !kept.found || !isNear(adventure, player, 'moth') || !isDarkIn(adventure)) return;
       keep(adventure, key, { ...kept, stage: 'home' });
-      adventure.give(player, { [PRIZE]: 1 });
+      const prize = isPatchTime(adventure, player, PRIZE) ? PRIZE : EARLY_PRIZE;
+      adventure.give(player, { [prize]: 1 });
       gainXp(adventure, player, XP.solved, 'puzzle');
-      tellState(adventure, key, true);
+      tellState(adventure, key, prize);
     } else tellState(adventure, adventure.key(player));
   },
 };

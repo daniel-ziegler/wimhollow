@@ -3,11 +3,13 @@
 // A new goal never just pops up, because a player found that unnatural. It waits until whatever brought it is over: the card of a new recipe, a puzzle's view, a fight.
 // Where the story goes on, Wim says a few words first (`leads` in client/goals.ts), and then it is written into the list.
 // The first time, the box pops up in its place once the view is back out.
+// Becca asked for both ends of a goal to be seen: a new one lights up with "New" beside it, and one that is reached gets its tick, is struck through, and stays for a while before it goes.
+// Whoever arrives finds their goals simply there.
 import { TRY } from '../../address';
 import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
 import { companionOf } from '../../companion';
 import { goalsOf, hearGoals, type Goal } from '../../goals';
-import { isCovered } from './companion';
+import { isCovered, isHiding } from './companion';
 import { moments } from '../moments';
 import { team } from '../team';
 import { kept } from '../pane';
@@ -21,6 +23,10 @@ const STONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V9q0-6 
 const WAITS = 700;
 /** How long a new goal waits, in milliseconds: after the last one got its tick, after Wim began to speak of it, and at most for Wim, which may be busy or away. */
 const COMES = { after: 1500, spoken: 1100, most: 7000 } as const;
+/** Milliseconds: how long a new one is lit, how long one that is reached stays with its tick, how long it takes to go, and how long it stays at least beside the one that came after it. */
+const LIT = 5000, STAYS = 4200, GOES = 450, BESIDE = 1500;
+/** Until the game has heard everything about someone who just arrived, in milliseconds. What changes in that time is no news. */
+const SETTLES = 1500;
 /** On a page made with "SHOW=goals npm run try" it pops up every time you read the tablet. */
 const AGAIN = TRY.includes('show=goals');
 
@@ -33,70 +39,125 @@ export const goals: StartScreen = app => {
   /** Folded, only its heading is left, on this browser until someone opens it again. `seen` are the goals that were in it when it last was open: another one gets a mark on the heading. */
   let folded = kept.read<boolean>('goals-folded') === true, seen = kept.read<string[]>('goals-seen') ?? [];
   box.addEventListener('click', e => {
-    const button = (e.target as Element).closest('button');
-    if (!button) return;
-    folded = !folded; kept.write('goals-folded', folded);
-    drawn = ''; draw(performance.now());
+    if (!(e.target as Element).closest('button')) return;
     // A mouse or finger leaves the keys to the game. With the keyboard, you stay on the button.
-    if (e.detail === 0) box.querySelector('button')?.focus();
+    if (e.detail !== 0) button.blur();
+    folded = !folded; kept.write('goals-folded', folded);
+    draw(performance.now());
   });
-  let told: GoalsNews = NOTHING_TOLD, drawn = '', before: Readonly<Record<string, boolean>> | null = null;
+  box.innerHTML = `<h2><button type="button">${STONE}<span>Goals</span><em hidden></em><i class="tiny"></i></button></h2><ul></ul>`;
+  const button = box.querySelector('button')!, mark = box.querySelector('em')!, list = box.querySelector('ul')!;
+  let told: GoalsNews = NOTHING_TOLD;
   /** Whether the rules have said anything since you arrived, and whether you read the tablet for the first time since then and haven't seen the goals come yet. */
   let heard = false, fresh = false;
   /** When you last had the tablet open. */
   let readAt = -Infinity;
   const mates = team(app);
-  /** The goals that have come, by name. null: none have shown yet, and then all that there are come at once. */
-  let came: Set<string> | null = null;
+  /** What stands in the list. The times are in milliseconds that nothing was in the way: since it came, since it got its tick, and since it began to go. null: not (yet). */
+  interface Row { name: string; goal: Goal; lit: number | null; done: number | null; going: number | null; li: HTMLLIElement }
+  let rows: Row[] = [];
+  /** Those that are there but don't show yet. */
+  const held = new Set<string>();
   /** The one that is on its way: how long nothing has been in its way, and when Wim spoke of it. */
   let coming: { name: string; free: number; spoke: number | null } | null = null, last = 0;
+  /** How long you have been here, and how long ago the last one came. */
+  let here = 0, sinceNew = Infinity;
   const nameOf = (goal: Goal) => goal.step ?? goal.id ?? goal.text;
-  /** Leaves out what is still on its way. One comes after the other. */
-  function arrived(all: readonly Goal[], now: number): { goals: Goal[]; written: string | null } {
-    const passed = Math.min(100, now - last); last = now;
-    if (!came) {
-      // A new game begins with Wim's first words, and everyone else finds their goals as they left them. Farming begins with a word from Wim too, once in each browser, also for people who were past the first trail before it had goals.
-      came = new Set(all.filter(goal => goal.step !== 'puzzle' && !(goal.aside && goal.leads && !kept.read(`led-${goal.leads}`))).map(nameOf));
+  // A new game begins with Wim's first words, and everyone else finds their goals as they left them. Farming begins with a word from Wim too, once in each browser, also for people who were past the first trail before it had goals.
+  const isAnnounced = (goal: Goal) => goal.step === 'puzzle' || Boolean(goal.aside && goal.leads && !kept.read(`led-${goal.leads}`));
+
+  const isStill = matchMedia('(prefers-reduced-motion: reduce)');
+  /** Opens or closes the room for a line, so that the others move over instead of jumping. */
+  function room(li: HTMLElement, opens: boolean) {
+    if (isStill.matches || !li.offsetHeight) return;
+    const none = { height: '0px', opacity: 0, marginBottom: `-${getComputedStyle(list).rowGap}`, overflow: 'clip' }, all = { height: `${li.offsetHeight}px`, opacity: 1, marginBottom: '0px', overflow: 'clip' };
+    li.animate(opens ? [none, all] : [all, none], { duration: opens ? 300 : GOES, easing: 'ease-in-out', fill: opens ? 'none' : 'forwards' });
+  }
+  const rowOf = (goal: Goal): Row => ({ name: nameOf(goal), goal, lit: null, done: null, going: null, li: document.createElement('li') });
+  /** Puts it where it belongs among those that show. */
+  function put(row: Row, order: readonly string[]) {
+    const at = order.indexOf(row.name), before = rows.findIndex(other => order.indexOf(other.name) > at);
+    rows.splice(before < 0 ? rows.length : before, 0, row);
+  }
+  /** Goes on from the last picture: what comes, what is reached and what goes. */
+  function follow(all: readonly Goal[], now: number) {
+    const passed = Math.min(100, now - last), order = all.map(nameOf), by = new Map(all.map(goal => [nameOf(goal), goal])); last = now;
+    const { classList } = document.body, hidden = isHiding() || classList.contains('at-garden') || classList.contains('at-cairns') || classList.contains('picking'), busy = hidden || isCovered() || companionOf(game).settles || moments.inFight(game, now), free = busy ? 0 : passed;
+    if (here < SETTLES) {
+      here += passed;
+      rows = all.filter(goal => !goal.done && !isAnnounced(goal)).map(goal => ({ ...(rows.find(row => row.name === nameOf(goal)) ?? rowOf(goal)), goal }));
     }
-    const names = all.map(nameOf);
-    // One that is gone can come again later.
-    for (const name of came) if (!names.includes(name)) came.delete(name);
-    for (const goal of all) if (goal.done) came.add(nameOf(goal));
-    const next = all.find(goal => !came!.has(nameOf(goal)));
-    let written: string | null = null;
-    if (!next) coming = null;
-    else {
-      const name = nameOf(next), mine = companionOf(game);
-      if (coming?.name !== name) coming = { name, free: 0, spoke: null };
-      const { classList } = document.body, busy = isCovered() || classList.contains('at-garden') || classList.contains('at-cairns') || classList.contains('picking') || moments.inFight(game, now);
-      if (!busy) coming.free += passed;
-      if (next.leads && coming.spoke === null && coming.free > COMES.after && !busy && mine.leadsIn(next.leads)) { coming.spoke = now; if (next.aside) kept.write(`led-${next.leads}`, true); }
-      const isTime = coming.spoke !== null ? now - coming.spoke > COMES.spoken : coming.free > (next.leads ? COMES.most : COMES.after);
-      if (isTime && !busy) { came.add(name); written = name; coming = null; }
+    sinceNew += free;
+    rows = rows.filter(row => {
+      const goal = by.get(row.name);
+      if (row.lit !== null && (row.lit += free) > LIT) row.lit = null;
+      if (goal && !goal.done) {
+        // Undone again, such as when something was lost.
+        if (row.done !== null) { row.done = row.going = null; row.lit = sinceNew = 0; for (const a of row.li.getAnimations()) a.cancel(); }
+        row.goal = goal;
+      } else if (row.done === null) {
+        if (!goal && row.goal.reached?.() === false) return false;
+        // In a puzzle's view nobody would see it.
+        if (!hidden) { row.done = 0; row.lit = null; if (goal) row.goal = goal; }
+      } else if (row.going !== null) return (row.going += passed) < GOES;
+      // The next one comes first, so that both are seen and the list isn't empty in between.
+      else if ((row.done += free) > STAYS && !coming && sinceNew > BESIDE) { row.going = 0; room(row.li, false); }
+      return true;
+    });
+    // Reached before it had even come.
+    for (const name of held) {
+      const goal = by.get(name);
+      if (!goal) held.delete(name); else if (goal.done && !hidden) { held.delete(name); put({ ...rowOf(goal), done: 0 }, order); }
     }
-    return { goals: all.filter(goal => came!.has(nameOf(goal))), written };
+    const waiting = all.filter(goal => !goal.done && !rows.some(row => row.name === nameOf(goal))), next = waiting[0];
+    for (const goal of waiting) held.add(nameOf(goal));
+    if (!next) { coming = null; return; }
+    const name = nameOf(next), mine = companionOf(game);
+    if (coming?.name !== name) coming = { name, free: 0, spoke: null };
+    coming.free += free;
+    if (next.leads && coming.spoke === null && coming.free > COMES.after && !busy && mine.leadsIn(next.leads)) { coming.spoke = now; if (next.aside) kept.write(`led-${next.leads}`, true); }
+    const isTime = coming.spoke !== null ? now - coming.spoke > COMES.spoken : coming.free > (next.leads ? COMES.most : COMES.after);
+    if (isTime && !busy) { held.delete(name); put({ ...rowOf(next), lit: 0 }, order); coming = null; sinceNew = 0; }
+  }
+  /** The words and classes of a line, changed only where they differ, so that nothing begins its movement again. */
+  function write({ li, goal: { text, count }, lit, done, going }: Row) {
+    const is = done !== null, html = `<i>${is ? TICK : ''}</i><span><u>${text}</u>${is ? '<em>, done</em>' : ''}</span>${lit !== null ? '<small>New</small>' : ''}${count && !is ? `<b>${count}</b>` : ''}`;
+    if (li.dataset.html !== html) { li.dataset.html = html; li.innerHTML = html; }
+    li.classList.toggle('done', is); li.classList.toggle('new', lit !== null); li.classList.toggle('going', going !== null);
   }
 
   function draw(now: number) {
     const reading = document.body.classList.contains('reading');
     if (reading) { readAt = now; if (AGAIN) fresh = true; }
-    const show = heard && (told.read || game.gear) && !reading && !(fresh && now - readAt < WAITS), { goals: all, written } = show ? arrived(goalsOf(game, told), now) : { goals: [], written: null }, text = JSON.stringify(all);
-    if (text === drawn) return;
-    drawn = text;
+    const show = heard && (told.read || game.gear) && !reading && !(fresh && now - readAt < WAITS);
+    if (show) follow(goalsOf(game, told), now); else last = now;
     // Without any goal left there is no box.
-    box.hidden = !all.length;
-    if (!show) box.classList.remove('pop');
-    else if (fresh) { fresh = false; box.classList.add('pop'); }
-    // A goal that you reach while it shows gets a moment of its own.
-    const names = all.map(goal => goal.step ?? goal.id ?? goal.text);
-    if (show && !folded && names.join() !== seen.join()) kept.write('goals-seen', seen = names);
-    const isNew = folded && all.some((goal, i) => !goal.done && !seen.includes(names[i]!));
-    box.classList.toggle('folded', folded); box.classList.toggle('has-new', isNew);
-    box.innerHTML = `<h2><button type="button" aria-expanded="${!folded}" title="${folded ? 'Show your goals' : 'Fold your goals'}">${STONE}<span>Goals</span>${isNew ? '<em>New</em>' : ''}<i class="tiny ${folded ? 'plus' : ''}"></i></button></h2>${folded ? '' : `<ul>${all.map(({ text, done, count, step, id }) => `<li class="${done ? 'done' : ''} ${done && before?.[step ?? id ?? text] === false ? 'fresh' : ''} ${written === (step ?? id ?? text) ? 'written' : ''}"><i>${done ? TICK : ''}</i><span>${text}${done ? '<em>, done</em>' : ''}</span>${count && !done ? `<b>${count}</b>` : ''}</li>`).join('')}</ul>`}`;
-    before = show ? Object.fromEntries(all.map(goal => [goal.step ?? goal.id ?? goal.text, goal.done])) : null;
+    box.hidden = !show || !rows.length;
+    if (!show) { box.classList.remove('pop'); return; }
+    if (fresh) { fresh = false; box.classList.add('pop'); }
+    const open = rows.filter(row => row.done === null).map(row => row.name);
+    if (!folded && open.join() !== seen.join()) kept.write('goals-seen', seen = open);
+    const isNew = folded && open.some(name => !seen.includes(name)), isDone = folded && !isNew && rows.some(row => row.done !== null);
+    list.hidden = folded;
+    box.classList.toggle('folded', folded); box.classList.toggle('has-new', isNew); box.classList.toggle('has-done', isDone);
+    box.classList.toggle('lit', !folded && rows.some(row => row.lit !== null));
+    mark.hidden = !isNew && !isDone;
+    const words = isNew ? 'New' : isDone ? 'Done' : '';
+    if (mark.textContent !== words) mark.textContent = words;
+    button.setAttribute('aria-expanded', String(!folded)); button.title = folded ? 'Show your goals' : 'Fold your goals';
+    button.querySelector('.tiny')!.classList.toggle('plus', folded);
+    for (const row of rows) write(row);
+    const now_ = rows.map(row => row.li);
+    if (now_.length !== list.children.length || now_.some((li, i) => list.children[i] !== li)) {
+      const came = now_.filter(li => li.parentNode !== list);
+      for (const li of [...list.children]) if (!now_.includes(li as HTMLLIElement)) li.remove();
+      // Only what isn't in its place is moved, because moving one begins its movements again.
+      now_.forEach((li, i) => { if (list.children[i] !== li) list.insertBefore(li, list.children[i] ?? null); });
+      if (here >= SETTLES) for (const li of came) room(li, true);
+    }
   }
   return {
-    welcome() { told = NOTHING_TOLD; heard = fresh = false; before = null; readAt = -Infinity; came = coming = null; drawn = ''; mates.welcome(); draw(performance.now()); },
+    welcome() { told = NOTHING_TOLD; heard = fresh = false; readAt = -Infinity; rows = []; held.clear(); coming = null; here = 0; sinceNew = Infinity; mates.welcome(); draw(performance.now()); },
     news(news) {
       const { read } = told;
       told = news as GoalsNews;
