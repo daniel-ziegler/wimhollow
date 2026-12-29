@@ -1,7 +1,6 @@
-// The small caves that come up where solved puzzles were, see rules/cave.ts. Every person has their own, as they have the puzzles (own-puzzles.ts), and nobody else sees it. Once they have opened the crystal inside and walked out, it goes back into the ground for good.
+// The small caves that come up where solved puzzles were, see rules/cave.ts. Every person has their own, as they have the puzzles (own-puzzles.ts), and nobody else sees it. Once they have opened the crystal inside and stepped out, its door shuts behind them and it goes back into the ground for good.
 import type { Adventure } from '../adventure';
-import { CAVE, caveIn, CAVE_OUT, CAVE_ROOM, gotNote, hasCave, isAt, isInside, isUp, keepWalls, MACHINE, TIMES, type Old } from '../cave';
-import { far } from '../numbers';
+import { CAVE, caveIn, CAVE_ROOM, gotNote, hasCave, isAt, isInside, isOut, isUp, keepWalls, MACHINE, TIMES, type Old } from '../cave';
 import { listItems, type ItemId } from '../items';
 import type { Thing, ThingState } from '../things';
 import type { Player } from '../world';
@@ -50,8 +49,9 @@ function step(adventure: Adventure, at: Old, own: Mine) {
   if (cave >= CAVE.given) {
     for (const recipe of at.cave.learns ?? []) if (!adventure.hasLearned(me, recipe)) adventure.learnFor(me, recipe);
     handOut(adventure, me, at);
-    // It stays as long as they look around in it.
-    if (cave === CAVE.given && far(me, at) > CAVE_OUT && waited(adventure, key, 'leave', TIMES.empty)) own.change({ cave: CAVE.left });
+    // It stays as long as they look around in it. Then its door shuts at once, so that nobody walks back into it while it sinks.
+    if (cave === CAVE.given && isOut(at, me)) own.change({ cave: CAVE.goes });
+    if (cave === CAVE.goes && waited(adventure, key, 'leave', TIMES.goes)) own.change({ cave: CAVE.left });
     return;
   }
   if (cave === CAVE.whirls) { if (waited(adventure, key, 'give', TIMES.whirls)) give(adventure, at, own); return; }

@@ -197,9 +197,13 @@ void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vec4 w = place*vec4
 };
 /** One clear color over a whole figure for a moment, when it is hit. Each figure has its own, and sets `opacity` in uFlash. It is drawn just in front of the figure itself. */
 export const inkFlash = (color: number) => {
-  const paint = make(/* glsl */`void main() { gl_Position = projectionMatrix*viewMatrix*PLACE*vec4(position, 1.); gl_Position.z -= .0004*gl_Position.w; }`,
-    /* glsl */`uniform vec3 uColor; uniform float uFlash; void main() { o = vec4(screen(uColor), uFlash); }`, { transparent: true, depthWrite: false });
-  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uFlash: { value: 0 } };
+  // uGone: how much of it has dissolved, in soft flakes that go from the feet up. The rims of what is left shine.
+  const paint = make(/* glsl */`out vec3 vAt; void main() { vec4 w = PLACE*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z -= .0004*gl_Position.w; }`,
+    /* glsl */`in vec3 vAt; uniform vec3 uColor; uniform float uFlash, uGone, uFoot;
+float h(vec3 p) { p = fract(p*vec3(.1031, .103, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y)*p.z); }
+float flakes(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
+void main() { vec3 c = uColor; if (uGone > 0.) { vec3 q = vec3(mod(vAt.x, 64.), vAt.y - uFoot, mod(vAt.z, 64.)); float left = flakes(q*9.)*.45 + clamp(q.y/1.5, 0., 1.)*.55 + .12 - uGone*1.2; if (left < 0.) discard; c = mix(vec3(1.), c, smoothstep(.02, .09, left)); } o = vec4(screen(c), uFlash); }`, { transparent: true, depthWrite: false });
+  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uFlash: { value: 0 }, uGone: { value: 0 }, uFoot: { value: 0 } };
   return paint;
 };
 /** The shape pressed flat onto the ground, away from the sun. It only darkens what the sun reaches, and never twice.
@@ -247,6 +251,8 @@ export class Batch {
   private count = 0;
   /** Which copies were drawn last, by their number. */
   private shown: number[] = [];
+  /** For the next picture, so that not every batch needs a new list each time. */
+  private next: number[] = [];
   private moved = false;
   /** Of every copy: the middle of its shape in the world, and how far it reaches from there. They hold for as long as the group is where `at` says. */
   private spots = new Float64Array(0);
@@ -297,16 +303,19 @@ export class Batch {
     if (!first) return;
     if (!this.measured || !this.at.equals(this.group.matrixWorld)) this.measure();
     // The camera sees everything from the same side, so a place needs no division.
-    const { spots } = this, m = toScreen.elements, spread = 1 + Math.hypot(shadeX, shadeZ), shown: number[] = [];
+    const { spots } = this, m = toScreen.elements, spread = 1 + Math.hypot(shadeX, shadeZ), shown = this.next, before = this.shown;
+    let same = !this.moved, many = 0;
     const seen = (x: number, y: number, z: number, r: number) => Math.abs(m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) < 1 + (r + SPARE) / across && Math.abs(m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) < 1 + (r + SPARE) / up;
     for (let i = 0; i < this.count; i++) {
       const x = spots[i * 4]!, y = spots[i * 4 + 1]!, z = spots[i * 4 + 2]!, wide = spots[i * 4 + 3]!;
-      if (seen(x, y, z, wide) || seen(x - shadeX * y, 0, z - shadeZ * y, wide * spread)) shown.push(i);
+      if (seen(x, y, z, wide) || seen(x - shadeX * y, 0, z - shadeZ * y, wide * spread)) { same &&= before[many] === i; shown[many++] = i; }
     }
-    if (!this.moved && shown.length === this.shown.length && shown.every((n, i) => n === this.shown[i])) return;
-    this.moved = false; this.shown = shown;
+    if (same && many === before.length) return;
+    shown.length = many;
+    this.moved = false; this.shown = shown; this.next = before;
     const { instanceMatrix } = first;
-    shown.forEach((n, i) => (instanceMatrix.array as Float32Array).set(this.all.subarray(n * 16, n * 16 + 16), i * 16));
+    const { all } = this, into = instanceMatrix.array as Float32Array;
+    for (let i = 0; i < many; i++) for (let from = shown[i]! * 16, to = i * 16, k = 0; k < 16; k++) into[to + k] = all[from + k]!;
     instanceMatrix.clearUpdateRanges(); instanceMatrix.addUpdateRange(0, shown.length * 16);
     instanceMatrix.needsUpdate = shown.length > 0;
     for (const mesh of this.meshes) { mesh.count = shown.length; mesh.visible = shown.length > 0; }

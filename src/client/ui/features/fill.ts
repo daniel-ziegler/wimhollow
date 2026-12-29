@@ -1,5 +1,6 @@
 // Holding on after planting: the same seed goes into the rest of that half of the planter, and then into the other half.
 // It doesn't matter how the first seed went in (E, the wheel, the button on a phone or a seed in hand), only that whoever planted it still presses.
+import { hands } from '../../hands';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
 import { bedOf, cropFrom, cropInfo, cropOf, growsHere, seedsIn } from '../../../rules/crops';
 import type { ItemId, Items } from '../../../rules/items';
@@ -55,7 +56,7 @@ export function filling(app: App, busy: () => boolean) {
 
   /** Whether holding does more here than one press. */
   const helps = (planter: Thing) => done < LEARNED && bed(planter).filter(p => cropOf(p) === null).length > 1;
-  const finger = () => matchMedia('(pointer: coarse)').matches;
+  const finger = () => hands.touch;
   return {
     stop,
     get fills() { return fill !== null; },

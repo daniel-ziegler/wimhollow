@@ -23,6 +23,7 @@ import { crows } from '../view/features/crow';
 import { talkIn } from '../folk';
 import type { BossKind } from '../../rules/features/bosses';
 import type { Shape } from './line';
+import { hands } from '../hands';
 
 export type Side = 'foe' | 'friend' | 'folk' | 'item';
 export interface Told { name: string; /** One or two words beside the name, or nothing. */ what: string; text: string; /** From 0 to 1. */ health: number | null; /** Its own picture, or null for a portrait. */ item: ItemId | null; /** What it holds or drops. */ has: ItemId | null }
@@ -60,6 +61,7 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
   canoe: { tall: 0.5, wide: 0.8, text: 'Made for the river.' },
   rain_chain: { tall: 2.4, wide: 1, text: 'It sings softly when it rains.' },
   planter: { tall: 0.6, wide: 0.45, text: 'For growing things.' },
+  waystone: { tall: 1.7, wide: 0.6, text: 'If you fall nearby, you wake up here.' },
   shrine: { tall: 1.6, wide: 0.6, text: 'You level up here.' }, wild_dewberry: { tall: 1, wide: 0.5, text: 'Sweet and full of dew.', what: 'Plant' }, wild_bellsquash: { tall: 1.45, wide: 0.45, text: 'A fat squash.', what: 'Plant' },
   wild_moonmorel: { tall: 1.25, wide: 0.4, text: 'Mushrooms that shine at night.', what: 'Plant' }, wild_cloudberry: { tall: 1.25, wide: 0.45, text: 'Berries as soft as clouds.', what: 'Plant' },
   wild_starberry: { tall: 0.45, wide: 0.5, text: 'Sweet, with stars for seeds.', what: 'Plant' },
@@ -78,7 +80,7 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
   wild_moon_truffle: { tall: 1.25, wide: 0.4, text: 'Mushrooms that shine at night.', what: 'Plant' },
 };
 /** How to take something back that E does something else with. The button for it only shows now and then (ui/features/placing.ts), so whoever wonders can point at it. Fingers have the button. */
-const packs = (thing: Thing) => { const word = removeWord(thing); return word && useWord(thing) !== 'Pick up' && !matchMedia('(pointer: coarse)').matches ? ` Hold Q to ${word.toLowerCase()}.` : ''; };
+const packs = (thing: Thing) => { const word = removeWord(thing); return word && useWord(thing) !== 'Pick up' && !hands.touch ? ` Hold Q to ${word.toLowerCase()}.` : ''; };
 /** Somebody was quicker: it gets no line around it, which would promise that it can be opened. */
 const emptied = ({ kind, state }: Thing) => (kind === 'hideaway' || kind === 'chest') && state.open === true;
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

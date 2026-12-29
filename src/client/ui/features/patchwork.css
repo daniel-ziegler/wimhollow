@@ -7,7 +7,7 @@
 #bag .tabs.five [data-page=board] { width: calc(226 * var(--p)); }
 /* The key that opens it, on the corner of its tab. */
 #hud #bag .tabs kbd { position: absolute; left: calc(-14 * var(--p)); bottom: calc(-10 * var(--p)); min-width: 1.25rem; height: 1.25rem; padding: 0 .2rem; font-size: .78rem; line-height: 1; }
-@media (pointer: coarse) { #hud #bag .tabs kbd { display: none; } }
+:where(.by-touch) { #hud #bag .tabs kbd { display: none; } }
 /* Cloth and thread around the patchwork: what is behind it, the pieces beside it and the seams of the cards. */
 #bag .lining.has-board { --sewn: #c9ad7a; --sewn2: #cfc4f5; --scrap: #4f4a80; --scrap-lit: #666099; --t3: #e9e2ff; background: #37315a; }
 #bag .has-board .page { display: block; padding: calc(124 * var(--p)) calc(40 * var(--p)) calc(28 * var(--p)); }
@@ -247,7 +247,7 @@
 .patchwork .handle:hover .edge { opacity: 1; }
 .patchwork .handle .grip { transform: scale(.8); opacity: .85; transition: transform .12s, opacity .12s; }
 .patchwork .handle:hover .grip { transform: scale(1.15); opacity: 1; }
-@media (pointer: coarse) { .patchwork .handle .grip { transform: none; opacity: 1; } }
+:where(.by-touch) { .patchwork .handle .grip { transform: none; opacity: 1; } }
 /* It may reach up beside the line of text, and stays in front of that. */
 /* Only its buttons catch the mouse: in a wide window it lies beside the search, and its empty part over it. */
 .patchwork .steps-back { pointer-events: none; position: relative; z-index: 2; flex: none; display: flex; gap: .4rem; padding-left: .3rem; }
@@ -376,7 +376,7 @@
 .patchwork .flies { pointer-events: none; }
 .patchwork path.lands { pointer-events: none; }
 /* On phones nothing pops up beside a finger, so what a patch does stands below the patches. There it can be as long as it needs to, and nothing jumps. All of it scrolls. */
-@media (pointer: coarse) {
+:where(.by-touch) {
   @container pane (max-aspect-ratio: 6/5) {
     .pane:not(.windowed) .patchwork { grid-template: max-content 2.75rem repeat(3, max-content) / minmax(0, 1fr); grid-template-areas: "field" "does" "tray" "now" "sum"; gap: .45rem; box-sizing: border-box; height: calc(100% + 12px); margin: -6px; padding: 6px; overflow: hidden auto; scrollbar-width: none; }
     #bag .pane:not(.windowed) .patchwork { grid-template-rows: max-content 2.75rem repeat(3, max-content); }
@@ -392,7 +392,7 @@
   }
 }
 /* A phone on its side has no room for it below the board: while a patch is picked, what it does stands where the panel is. */
-@media (pointer: coarse) { @container pane (max-height: 500px) and (min-aspect-ratio: 6/5) {
+:where(.by-touch) { @container pane (max-height: 500px) and (min-aspect-ratio: 6/5) {
   .patchwork:has(.now .tip-text) { grid-template-areas: "field tray told" "field tray told"; }
   .patchwork:has(.now .tip-text) .sum { display: none; }
   .patchwork .now:has(.tip-text) { display: flex; flex: 0 1 auto; box-sizing: border-box; width: 100%; padding: 0; }

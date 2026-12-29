@@ -25,7 +25,7 @@ import { tryChopping } from '../rules/features/chopping-try';
 import { tryMining } from '../rules/features/mining-try';
 import { bringHog } from '../rules/features/hogs';
 import { offAtOnce, wearAtOnce } from '../rules/features/quick-gear';
-import { isItemId, isWearSlot, type ItemId } from '../rules/items';
+import { isItemId, isRecipeId, isWearSlot, type ItemId } from '../rules/items';
 import { difficultyOf, setDifficulty, type Difficulty } from '../rules/features/difficulty';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
@@ -47,6 +47,7 @@ import { nameKey } from '../rules/protocol';
 import { isLone } from '../rules/lone-worlds';
 import { ADVENTURES, WORLDS, type WorldName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
+import type { NewWorld } from '../server/new-world';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { askedOf, beLevel, fightBetween, isWay, keepTryingBetween, layWay, prepareBetween } from '../rules/features/between-try';
 import { endToad, hitToad, nearlyBeaten, toadOf, wakeToad } from '../rules/features/toad';
@@ -55,6 +56,7 @@ import { Helpers } from './helpers';
 import { usual } from './pace';
 import { thinkHere } from './think';
 import { clock, moment } from './view/sky';
+import { hands } from './hands';
 
 /** Your look stays in this browser until the world is reset, so that its screen comes once and not at every visit. Pages made for trying don't keep it. */
 const LOOK = 'look-alone';
@@ -99,7 +101,7 @@ export class Alone {
   private behind = 0;
 
   /** map: the land, which the page has already made. Making it takes long, and nobody changes it: what people fell and clear is kept elsewhere. */
-  constructor(private readonly name: WorldName, private readonly map: WorldMap, private readonly tell: (message: ServerMessage) => void, at?: { x: number; z: number }) {
+  constructor(private readonly name: WorldName, private readonly map: WorldMap, private readonly tell: (message: ServerMessage) => void, at?: { x: number; z: number }, /** What a new world begins with, if the build worked it out. */ private readonly begins: NewWorld | null = null) {
     // The playground shows what fires, whichever feature says so.
     if (FEEL) this.tell = message => { tell(message); if (message.t === 'news') dispatchEvent(new CustomEvent(HEARD, { detail: { feature: message.feature, news: message.news } })); };
     this.begin(at);
@@ -116,16 +118,18 @@ export class Alone {
     const home = BOSS && homeOf(this.map, BOSS);
     // Down the screen from it, just too far away to wake it.
     if (home) at ??= { x: home.x + 5.5, z: home.z + 5.5 };
-    this.world = new World(this.map);
+    const extra = ADVENTURES[name], skip = () => {};
+    // Copied, because the rules go on changing it, and a reset begins with it again.
+    const made = extra && this.begins?.testing === extra.testing ? structuredClone(this.begins) : null;
+    this.world = new World(this.map, [], 1, made ?? undefined);
     if (MOUNTAIN) at ??= BEGIN;
     if (OFFHANDS || BETWEEN) at ??= clearingOf(this.world.land.map);
     if (CANOE) at ??= besideRiver(this.map);
     if (TRY.includes('show=mining')) at ??= { x: 96.5, z: 89.3 };
     if (TRY.includes('show=chopping')) at ??= { x: 125.6, z: 126.9 };
-    const extra = ADVENTURES[name], skip = () => {};
     let arrived = false;
-    const kept = keptLook();
-    this.adventure = extra ? new Adventure(this.world, { ...NEW_ADVENTURE, notes: !TRY && !BEGINS && !kept.length ? asNote(PLAIN) : kept }, {
+    const kept = keptLook(), begun: SavedAdventure = made ? { ...NEW_ADVENTURE, things: made.things, nextThing: Math.max(0, ...made.things.map(t => t.id)) + 1, recipes: made.recipes.filter(isRecipeId), notes: made.notes } : NEW_ADVENTURE;
+    this.adventure = extra ? new Adventure(this.world, { ...begun, notes: [...begun.notes, ...(!TRY && !BEGINS && !kept.length ? asNote(PLAIN) : kept)] }, {
       now: () => (NIGHT ? clock() : Date.now() - this.behind), moment, random: Math.random, ...(__TRY__ && { think: thinkHere() }), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { if (isLook(key)) keepLook([[key, value]]); } },
       // Copied, as a connection would, so that the page can't share memory with the rules.
       failed: (what, error) => console.error(`Error in ${what}`, error),
@@ -181,6 +185,15 @@ export class Alone {
       this.adventure.add('gem_plant', x + 2.2, z - 1.8, { stage: 3 }); this.adventure.add('gem_plant', x + 3.6, z - 0.6, { stage: 1 });
       this.adventure.add('workbench', x - 1.5, z - 3);
     }
+    if (this.adventure && TRY.includes('show=sounds')) {
+      // One of everything that has a recorded sound (sound-files.ts). The first puzzle is close.
+      const { x, z } = this.you;
+      this.adventure.learnAll('storage_chest'); this.adventure.give(this.you, { thorn_sword: 1, stone: 12, branch: 36 });
+      this.adventure.add('workbench', x - 1.5, z - 3); this.adventure.add('door', Math.round(x) + 3, Math.floor(z) + 0.5, { turn: 1 });
+      for (const [a, b] of [[-2.2, 0.6], [-2.8, 1.6], [-1.6, 1.9]] as const) this.adventure.add('pickup', x + a, z + b, { item: 'branch' });
+      for (const a of [0.4, 2]) this.adventure.add('gem_plant', x + a, z + 2.4, { stage: 3 });
+      bringHog(this.adventure, this.you);
+    }
     if (this.adventure && TRY.includes('show=board')) tryBoard(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=items')) tryItems(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=farm')) tryFarm(this.adventure, this.you);
@@ -229,7 +242,7 @@ export class Alone {
       situation.begin();
       const friends = Number(query.get('friends'));
       if (friends && this.helpers) { this.helpers.practice = query.get('hurt') !== null; this.helpers.set(Math.min(5, friends)); }
-      const say = query.get('say')?.replace('PRESS', matchMedia('(pointer: coarse)').matches ? 'The round weapon button' : 'Right click');
+      const say = query.get('say')?.replace('PRESS', hands.touch ? 'The round weapon button' : 'Right click');
       const text = situation.unknown.length ? `This link asks for what the game doesn’t know: ${situation.unknown.join(', ')}` : say;
       if (text) this.tell({ t: 'say', text });
     }, 50);

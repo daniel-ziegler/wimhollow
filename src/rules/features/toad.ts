@@ -18,7 +18,7 @@ import type { Feature } from './feature';
 import { isOnOwn } from './guide-steps';
 import { fedOf } from './fed';
 import { gainXp, XP } from './levels';
-import { crowdAt as countAt, crowdNow, FIRST, gently, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
+import { aboutPart, comesBack, crowdAt as countAt, crowdNow, FIRST, gently, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
 import { EDGE, turnTo, wayTo } from './bosses/marks';
 import { far, round } from '../numbers';
 import { ONLY_NEAR, onlyOf } from './one-attack';
@@ -205,10 +205,10 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
 }
 /** When it was beaten at home, and so when it is back, outlasts a restart. */
 const BACK = 'toad:back';
-/** Lets it live where the land has a place for it. It doesn't grow out of the ground under someone's feet. */
+/** Lets it live where the land has a place for it. */
 function settle(adventure: Adventure) {
   const { boss: home } = adventure.land.map;
-  if (!home || adventure.now < Number(adventure.recall(BACK) ?? 0) || [...adventure.players.values()].some(p => far(p, home) < 3)) return;
+  if (!home || !comesBack(adventure, 'wartlock', home, Number(adventure.recall(BACK) ?? 0), p => wakesFor(adventure, p) && !hasWon(adventure, p))) return;
   wakeToad(adventure, home, true, home);
 }
 /** For trying it: it is back home at once. */
@@ -536,7 +536,7 @@ function reward(adventure: Adventure, p: Player) {
   if (adventure.gear) adventure.news('bag', { got: 'violet_silk' }, p);
   if (again) adventure.news('bag', { got: TROPHIES.wartlock }, p);
   if (prize || pendant) adventure.news('gear', { found: pendant ? 'blue_pendant' : prize! }, p);
-  adventure.say(p, pendant ? `You beat the Wartlock! It guarded a ${ITEMS.blue_pendant.name}, which is yours now.${prize ? ' Its Ember makes a Fireball, a patch, at a workbench.' : ''}` : !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? 'You beat the Wartlock! Its Ember makes a Fireball, a patch, at a workbench.' : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
+  adventure.say(p, pendant ? `You beat the Wartlock! It guarded a ${ITEMS.blue_pendant.name}, which is yours now.${prize ? ` ${aboutPart(adventure, p, 'Its', 'ember', 'fireball_patch')}` : ''}` : !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? `You beat the Wartlock! ${aboutPart(adventure, p, 'Its', 'ember', 'fireball_patch')}` : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
   finish(adventure, p);
   gainXp(adventure, p, XP.boss, 'fight');
 }

@@ -14,7 +14,7 @@ import { isPatch } from './patchwork';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
 import { spotFor, type Place } from './spots';
 import type { Think } from './talks';
-import { farFrom, thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
+import { farToUse, thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
 import { INTRO_KEEPS, KNOWN } from './teaches';
 import type { Player, World } from './world';
 
@@ -112,7 +112,7 @@ export class Adventure {
   /** Where their dash will take them. */
   dashEnds(player: Player): { x: number; z: number } { return this.world.dashEnds(player); }
   get things(): ReadonlyMap<number, Thing> { return this.land.things; }
-  thingsOf(kind: ThingKind): Thing[] { return [...this.things.values()].filter(t => t.kind === kind); }
+  thingsOf(kind: ThingKind): Thing[] { return [...this.land.ofKind(kind)]; }
   /** The keys of everyone who has ever had anything here. */
   get known(): string[] { return [...new Set([...this.bags.keys(), ...[...this.notes.keys()].flatMap(note => (note.startsWith('crafting:bench:') ? note.slice('crafting:bench:'.length) : []))])]; }
   /** The same person next time too, unlike player.id. Use it in the key of a note about one person. */
@@ -256,6 +256,8 @@ export class Adventure {
   /** Anything else a feature has to remember. Start the key with the feature's name, like `combat:kills:${key(player)}`. */
   remember(key: string, value: Note) { this.notes.set(key, value); this.host.keep.note(key, value); }
   recall(key: string): Note | undefined { return this.notes.get(key); }
+  /** What comes after this in the key of every note that begins with it, such as everyone who has XP. */
+  noted(start: string): string[] { return [...this.notes.keys()].flatMap(key => (key.startsWith(start) ? key.slice(start.length) : [])); }
 
   /** Shows one person a short message. */
   say(player: Player, text: string) { this.host.tell({ t: 'say', text }, player); }
@@ -308,7 +310,7 @@ export class Adventure {
       case 'use': {
         const thing = this.things.get(message.id);
         // Someone else may have been quicker, or it is just out of reach here. Neither needs a message.
-        if (!thing || useWord(thing) === null || farFrom(thing, player) > USE_REACH + USE_SLACK) return;
+        if (!thing || useWord(thing) === null || farToUse(thing, player) > USE_REACH + USE_SLACK) return;
         const users = this.features.filter(f => f.use?.[thing.kind]);
         for (const feature of users) this.guarded(feature, `use ${thing.kind}`, () => feature.use![thing.kind]!(this, player, thing));
         if (!users.length) this.say(player, 'This does nothing yet.');

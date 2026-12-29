@@ -43,8 +43,8 @@ export const crow: StartScreen = app => {
   bubble.addEventListener('click', () => { bubble.blur(); feed(); });
   document.getElementById('hud')!.prepend(bubble);
 
-  const garden = (id: string) => [...game.land.things.values()].find(t => t.kind === 'garden' && t.state.board === id);
-  const cairns = () => cairnsIn(game.land.things.values(), stacking.place);
+  const garden = (id: string) => { for (const t of game.land.ofKind('garden')) if (t.state.board === id) return t; return undefined; };
+  const cairns = () => cairnsIn(game.land.ofKind('cairns'), stacking.place);
   const atStones = () => at === crowAt(stacking.place);
   const food = (): ItemId => (atStones() ? FOOD.cairns : FOOD.garden);
   const free = () => { const puzzle = at === null ? undefined : atStones() ? cairns() : garden(at); return puzzle !== undefined && isFree(puzzle.state); };

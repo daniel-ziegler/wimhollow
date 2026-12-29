@@ -153,6 +153,8 @@ export class Room {
   }
 
   private act(guest: Guest, player: Player, message: Exclude<ClientMessage, { t: 'hello' }>) {
+    // Only the tools for decorating send these four, and players don't have those. With them a changed browser could take away a whole forest.
+    if (this.extra && !this.extra.testing && (message.t === 'place' || message.t === 'remove' || message.t === 'fell' || message.t === 'clear')) return;
     switch (message.t) {
       case 'walk':
         this.world.receive(player, message.seq, message.moves, message.face);

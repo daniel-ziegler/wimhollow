@@ -9,6 +9,7 @@ import { PLAYTEST_PATH } from '../rules/playtest';
 import { MOST_REPORT, REPORT_DONE_PATH, REPORTS_PATH } from '../rules/reports';
 import { MOST_PLAY, PLAYS_FORGET_PATH, PLAYS_PATH } from '../rules/plays';
 import { WIM_PATH } from '../rules/wim-lines';
+import { MOST_SOUND, SOUNDS_PATH } from '../rules/sound-files';
 import { SPEEDS_PATH } from '../rules/speeds';
 import { randomBytes } from './friends-save';
 import { HEALTH_PATH } from './health';
@@ -43,11 +44,14 @@ export interface Env {
 const answer = (status: number, body: object, headers: Record<string, string> = {}) =>
   Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 
+/** Where the sound files are, apart from everything else. The live game has no NoteHost (wrangler.jsonc on `main`), so they are with the frame rates there. Whoever adds NoteHost there uploads them once more. */
+const soundStore = (env: Env) => ((env.NOTES as Env['NOTES'] | undefined) ?? env.SPEEDS).getByName('sounds');
+
 /** Limits guesses by network, because one home can use billions of IPv6 addresses. */
 const network = (ip: string) => ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;
 
-/** All that the alpha's server does beside friends' worlds: take reports and how people play, and show both to whoever has the family code. */
-const IN_ALPHA = ['/api/status', '/api/enter', REPORTS_PATH, REPORT_DONE_PATH, PLAYS_PATH, PLAYS_FORGET_PATH];
+/** All that the alpha's server does beside friends' worlds: take reports and how people play, show both to whoever has the family code, and give out the sounds that the team put there. */
+const IN_ALPHA = ['/api/status', '/api/enter', REPORTS_PATH, REPORT_DONE_PATH, PLAYS_PATH, PLAYS_FORGET_PATH, SOUNDS_PATH];
 
 export default {
   async fetch(request, env): Promise<Response> {
@@ -94,6 +98,17 @@ export default {
     }
 
     if (!ALPHA && url.pathname.startsWith(`${PLAYTEST_PATH}/`)) return playtest(request, env, url, await inside());
+
+    // Sound files that can't be in the repository. Everyone who plays hears them, also alone and without the code. The family code and Claude's key put them there.
+    if (url.pathname === SOUNDS_PATH) {
+      // The terms of these files allow them in the game and not by themselves, so only the game's own pages get them. A browser says where it asks from. Whatever doesn't say so gets nothing, and a very old browser plays without them.
+      if (request.method === 'GET') return request.headers.get('Sec-Fetch-Site') === 'same-origin' ? soundStore(env).fetch(request) : answer(404, { state: 'not-found' });
+      const claude = await readsNotes(request.headers.get('Authorization'));
+      if (request.method !== 'POST' || (!claude && request.headers.get('Origin') !== url.origin)) return answer(403, { state: 'wrong-site' });
+      if (!claude && !(await inside())) return answer(401, { state: 'outside' });
+      if (Number(request.headers.get('Content-Length') ?? Infinity) > MOST_SOUND) return answer(413, { state: 'too-long' });
+      return soundStore(env).fetch(request);
+    }
 
     // Everyone's frame rates. Reading them works by opening the address too, and for Claude with a key.
     if (url.pathname === SPEEDS_PATH && request.method === 'GET') return (await inside()) || (await readsSpeeds(request.headers.get('Authorization'))) ? env.SPEEDS.getByName('all').fetch(request) : answer(401, { state: 'outside' });
@@ -219,6 +234,8 @@ async function friends(request: Request, env: Env, url: URL): Promise<Response> 
   }
   if (what === 'back' && !(await env.GUESSES.limit({ key: `join ${from}` })).success) return answer(429, { state: 'wait' });
   if (!isWorldId(id)) return answer(400, { state: 'wrong' });
+  // Each of these wakes the world, and a new code is written down.
+  if (what !== 'make' && what !== 'join' && what !== 'back' && !(await env.GUESSES.limit({ key: `${what === 'state' ? 'look' : 'host'} ${from}` })).success) return answer(429, { state: 'wait' });
   const { status, body } = await env.WORLD.getByName(FRIENDS + id).askFriends(what, { ...asks, id });
   return answer(status, body);
 }

@@ -41,7 +41,7 @@ function resize(to: number) {
 const KEYS: readonly (readonly [keys: readonly string[], does: string])[] = [
   [['W', 'A', 'S', 'D'], 'Walk (or the arrow keys)'],
   [['Left click'], 'Attack, gather'],
-  [['Right click'], 'Off-hand'],
+  [['Right click'], 'Your weapon’s other move'],
   [['Space'], 'Dash'],
   [['Shift'], 'Pendant'],
   [['E'], 'Use what is near'],

@@ -7,8 +7,12 @@ import { BARE } from '../discs';
 import { BEND_UNIT, type Tread } from '../forest/tread';
 import { custom } from '../ink';
 import { BREEZE_GLSL } from './breeze';
-import { COS, SIN, type Sheet } from './picture';
+import { COS, SIN, type Seen, type Sheet } from './picture';
 
+/** How much further than the picture reaches flowers are drawn, in tiles, so that they are only picked again after that many steps. */
+const AROUND = 5;
+/** How far a flower or shrub reaches around its foot at most. */
+const REACH = 3;
 const n = (value: number) => value.toFixed(4);
 
 /** Small plants side by side in one picture, and where each of them stands. */
@@ -21,6 +25,10 @@ export class Flowers {
   private readonly file: string;
   private picture: THREE.Texture | null = null;
   private asked = false; private gone = false;
+  /** Where each stands in the picture, right and up, and everything about it in the order of the list. */
+  private readonly spots: Float32Array;
+  private readonly whole: readonly { readonly all: Float32Array; readonly part: THREE.InstancedBufferAttribute }[];
+  private picked: Seen | null = null;
 
   /** plot: a garden's middle and size, where none grow. land: the shader's functions for the light on the mountain. */
   constructor(tread: Tread, wind: { value: THREE.Vector4 }, plot: { value: THREE.Vector3 }, land: string, { file, px, wide, high, plants }: Bed, { u: atU, v: atV, y: base = 0, left, right, top, bottom, cols, rows }: Sheet) {
@@ -33,8 +41,12 @@ export class Flowers {
       const { x, z } = fromMountain(u, v), s = -(v - atV) * SIN + (y - base) * COS, tile = Math.max(0, Math.min(rows - 1, Math.floor((top - s) / (top - bottom) * rows))) * cols + Math.max(0, Math.min(cols - 1, Math.floor((u - atU - left) / (right - left) * cols)));
       root.push(x, y, z, u); cut.push(x0 / wide, 1 - (y0 + h) / high, w / wide, h / high); card4.push(l, d, w / px, h / px); more.push(stiff, tile);
     }
-    shape.setAttribute('aRoot', new THREE.InstancedBufferAttribute(new Float32Array(root), 4)); shape.setAttribute('aCut', new THREE.InstancedBufferAttribute(new Float32Array(cut), 4));
-    shape.setAttribute('aCard', new THREE.InstancedBufferAttribute(new Float32Array(card4), 4)); shape.setAttribute('aMore', new THREE.InstancedBufferAttribute(new Float32Array(more), 2));
+    this.whole = ([['aRoot', root, 4], ['aCut', cut, 4], ['aCard', card4, 4], ['aMore', more, 2]] as const).map(([name, values, size]) => {
+      const all = new Float32Array(values), part = new THREE.InstancedBufferAttribute(all.slice(), size);
+      shape.setAttribute(name, part);
+      return { all, part };
+    });
+    this.spots = new Float32Array(plants.flatMap(([u, v, y]) => [u!, y! * COS - v! * SIN]));
     shape.instanceCount = plants.length;
     this.mesh = new THREE.Mesh(shape, custom(/* glsl */`in vec4 aRoot, aCut, aCard; in vec2 aMore; uniform vec3 uPlot, uBare; uniform sampler2D uTread; uniform float uShown[${cols * rows}]; ${BREEZE_GLSL}
 out vec2 vUv; out vec3 vWorld; out float vShown;
@@ -67,6 +79,22 @@ void main() { vec4 c = texture(uPicture, vUv); if (c.a*vShown < .08) discard; o 
   /** Whether they may be in the picture. */
   get near() { return this.inView; }
   set near(near: boolean) { this.inView = near; this.mesh.visible = near && this.ready; }
+
+  /** Keeps only those that are in the picture or close to it. The others cost as much to draw, although nobody sees them. */
+  pick({ u, s, wide, tall }: Seen) {
+    const was = this.picked;
+    if (was && wide <= was.wide && tall <= was.tall && Math.abs(u - was.u) < AROUND && Math.abs(s - was.s) < AROUND) return;
+    this.picked = { u, s, wide, tall };
+    const right = wide / 2 + AROUND + REACH, up = tall / 2 + AROUND + REACH, { spots, whole } = this;
+    let many = 0;
+    for (let i = 0; i < spots.length / 2; i++) {
+      if (Math.abs(spots[i * 2]! - u) > right || Math.abs(spots[i * 2 + 1]! - s) > up) continue;
+      for (const { all, part } of whole) for (let k = 0, size = part.itemSize; k < size; k++) part.array[many * size + k] = all[i * size + k]!;
+      many++;
+    }
+    for (const { part } of whole) { part.clearUpdateRanges(); part.addUpdateRange(0, many * part.itemSize); part.needsUpdate = true; }
+    this.mesh.geometry.instanceCount = many;
+  }
 
   /** Loads their picture, once. Until it is there, none show. */
   load() {

@@ -4,5 +4,5 @@
 #fireball:active { transform: scale(.94); }
 #fireball.waiting { color: #fff3c0; background: conic-gradient(#b4541f calc(var(--full) * 1turn), #2a2745 0); }
 #fireball kbd { font: 800 max(17 * var(--bar), .56rem)/1.1 Nunito, sans-serif; opacity: .8; }
-@media (pointer: coarse) { #fireball kbd { display: none; } }
+:where(.by-touch) { #fireball kbd { display: none; } }
 @media (max-width: 660px) { #fireball { --wide: 4.4rem; left: auto; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 17.8rem); } }

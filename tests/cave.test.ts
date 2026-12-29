@@ -97,7 +97,10 @@ it('comes up where its solved puzzle sank, and teaches once, inside', () => {
   // It stays as long as somebody looks around in it, and goes once they have walked out.
   wait(5000);
   expect(mine().cave).toBe(CAVE.given);
-  const out = at(old, 0, 4.2); adventure.moveTo(you, out.x, out.z); wait(TIMES.empty + 200);
+  // One step past the sill its door shuts behind you, and holds until the cave has sunk.
+  const out = at(old, 0, 2.7); adventure.moveTo(you, out.x, out.z); wait(200);
+  expect([mine().cave, wayIn(land, you, old), stands(land, you)(you)]).toEqual([CAVE.goes, false, true]);
+  wait(TIMES.goes + 200);
   expect([mine().cave, stands(land, you)(at(old, 0, -2.8))]).toEqual([CAVE.left, true]);
   // A world that starts again lays no new garden there, and nothing comes back.
   puzzle.open!(adventure); wait(12_000);
