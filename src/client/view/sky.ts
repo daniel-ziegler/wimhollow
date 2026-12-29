@@ -97,13 +97,20 @@ function clouded(light: Light, much: number): Light {
 }
 /** The fastest that the weather changes on the screen, for each second: the rain, the ground as it gets wet, and as it dries. */
 const TURNS = { rain: 0.3, wets: 0.17, dries: 0.08 };
+/** The same while a scene holds the rain back, and as it comes back afterwards: about 1 second to go, and 9 to be as strong as before. */
+const HELD = { goes: 1, comes: 0.11 };
+let held: 'dry' | 'back' | null = null;
+/** A scene wants no rain, to be seen or heard, until it says that it is over. Then the rain comes back slowly. The ground stays wet. */
+export const holdRain = (holds: boolean) => { held = holds ? 'dry' : held && 'back'; };
 let weathered = false;
 /** Follows the rain. Call it for each picture, before `shine`. A story and a kept time of day have no rain. */
 export function weather(elapsedMs: number, falls: boolean) {
   const now = kept === null && told === null && falls ? clock() : null, rain = now === null ? 0 : rainAt(now), wet = now === null ? 0 : wetAt(now), s = elapsedMs / 1000, { uRain, uWet } = SKY;
   if (!weathered) { weathered = true; uRain.value = rain; uWet.value = wet; return; }
   const toward = (is: number, to: number, up: number, down: number) => (to > is ? Math.min(to, is + up * s) : Math.max(to, is - down * s));
-  uRain.value = toward(uRain.value, rain, TURNS.rain, TURNS.rain); uWet.value = toward(uWet.value, wet, TURNS.wets, TURNS.dries);
+  uRain.value = held === 'dry' ? toward(uRain.value, 0, 0, HELD.goes) : toward(uRain.value, rain, held ? HELD.comes : TURNS.rain, TURNS.rain);
+  if (held === 'back' && uRain.value >= rain) held = null;
+  uWet.value = toward(uWet.value, wet, TURNS.wets, TURNS.dries);
 }
 
 function blend(a: Light, b: Light, t: number): Light {
