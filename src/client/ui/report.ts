@@ -1,10 +1,10 @@
 // The one button with which players report a problem (docs/reports.md): a small window for a few words. It says all that goes with them.
 import { MOST_WORDS, REPORTS_PATH, type Report } from '../../rules/reports';
-import { query, TRY } from '../address';
+import { AS_ALPHA, TRY } from '../address';
 import './report.css';
 
-/** Whether the button is there. For now only with ?report in the address: the alpha will turn it on. */
-export const takesReports = () => !TRY && query.has('report');
+/** Whether the button is there: in the alpha, and with ?alpha on the prototype. */
+export const takesReports = () => !TRY && AS_ALPHA;
 
 const FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><path d="M7 4.5h11l-2.6 4 2.6 4H7z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 const SAYS: Record<number, string> = { 429: 'Too many reports right now. Your words stay here, so try again in a few minutes.', 400: 'That couldn’t be sent. Try it in other words.', 413: 'That is too long. Try fewer words.' };
@@ -29,7 +29,7 @@ export function offerReport(where: () => Pick<Report, 'x' | 'z' | 'world'>, say:
   way.addEventListener('click', () => {
     const { x, z, world } = where();
     about = { x: Math.floor(x), z: Math.floor(z), world, build: __BUILD__ };
-    sent.textContent = `We also get the place where you are (${about.x}, ${about.z} in “${world}”) and the version of the game (${about.build.slice(0, 7)}). Not your name. Please don’t write anything private.`;
+    sent.textContent = `We also get the place where you are on the map (${about.x}, ${about.z}) and the version of the game (${about.build.slice(0, 7)}). Not your name. Please don’t write anything private.`;
     wrong.textContent = ''; way.blur(); show(true);
   });
   no.addEventListener('click', () => show(false));
