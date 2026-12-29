@@ -32,6 +32,8 @@ export const LANDMARK_RADIUS = {
   tent: 0.95, fire: 0.5, stakes: 0.42, banner: 0.15, thistle: 0.3, thistles: 0.5, honeypot: 0.42, skep: 0.5, caps: 0.55, smallcaps: 0.35, whorl: 0, pinwheel: 0.2, bellflower: 0.25,
   /** Old stones at the edge of a hard area, see features/borders.ts. */
   watcher: 0.42, leaner: 0.42, stump: 0.4,
+  /** Only in the camps that are tried in the lab, see features/isles/. */
+  stakesdown: 0, tentdown: 0, horn: 0.4, horndown: 0, greathorn: 0.8, greathorndown: 0, lampred: 0.45, lampgold: 0.45, lampteal: 0.45, lampout: 0.45, puffcap: 0.5, puffswollen: 0.5, puffgone: 0, capwall: 0.6, capsdown: 0, bell: 0.35, rack: 0.5,
 } as const;
 export type LandmarkLook = keyof typeof LANDMARK_RADIUS;
 

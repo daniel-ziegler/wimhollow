@@ -190,7 +190,7 @@ function live(game: Game): Scene {
       if (state.open || Math.hypot(x - you.x, z - you.z) > LOCK.near) { kept.delete(id); continue; }
       let one = kept.get(id);
       if (!one) kept.set(id, one = { guarded: false, freed: -1e9, tried: -1e9 });
-      const guarded = [...fightOf(game).imps.values()].some(imp => imp.hp > 0 && guardsIt(imp, { x, z }));
+      const guarded = [...fightOf(game).imps.values()].some(imp => imp.hp > 0 && guardsIt(imp, { x, z }, Number(state.near) || undefined));
       if (one.guarded && !guarded) one.freed = now;
       one.guarded = guarded;
       const off = guarded ? 0 : clamp((now - one.freed) / LOCK.opens), t = now - one.tried, shake = t < LOCK.shake ? Math.sin(t / 22) * (1 - t / LOCK.shake) : 0;

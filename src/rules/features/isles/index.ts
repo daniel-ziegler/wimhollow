@@ -1,0 +1,49 @@
+// The page where enemy camps are tried, each on a small island of its own (/?test=camps). Only for a world that runs in one page: a server never has that land.
+// To add a camp: its ground in isles-land.ts, a file here that says what stands and lives there, and a line in CAMPS.
+import type { Adventure } from '../../adventure';
+import { GROUNDS, onIsle, type IsleId } from '../../isles-land';
+import { impsIn, rouse, standUp } from '../combat';
+import type { Feature } from '../feature';
+import { guardsIt } from '../regions';
+import { burrow } from './burrow';
+import { causeway } from './causeway';
+import { hill } from './hill';
+import { lamps } from './lamps';
+import { puffcaps } from './puffcaps';
+import { quiet } from './quiet';
+import { sack } from './sack';
+import { Stage, type Camp } from './stage';
+import { watch } from './watch';
+
+export const CAMPS: { readonly [I in IsleId]: Camp } = { watch, hill, puffcaps, lamps, causeway, sack, quiet, burrow };
+const stages = new WeakMap<Adventure, Stage>();
+export const stageOf = (adventure: Adventure) => stages.get(adventure) ?? null;
+
+/** Everyone goes to the way into this camp, with all of their health, and the camp is as it is at night. */
+export function enter(adventure: Adventure, id: IsleId) {
+  stages.get(adventure)?.clear();
+  const { x, z } = onIsle(id, GROUNDS[id].begins);
+  [...adventure.players.values()].forEach((p, i) => { standUp(adventure, p); adventure.moveTo(p, x + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.9, z); });
+  stages.set(adventure, new Stage(adventure, id, CAMPS[id]));
+}
+
+export const isles: Feature = {
+  testing: true, gear: true,
+  step(adventure) { stages.get(adventure)?.step(); },
+  use: {
+    camp_chest(adventure, player, thing) {
+      const stage = stages.get(adventure), chest = stage?.chests.get(thing.id);
+      if (!stage || !chest || thing.state.open) return;
+      const no = chest.shut?.(), guards = [...impsIn(adventure).values()].filter(imp => guardsIt(imp, thing, Number(thing.state.near) || undefined));
+      if (no) { adventure.say(player, no); return; }
+      if (guards.length) {
+        adventure.say(player, guards.length === 1 ? 'One enemy still guards this chest.' : `${guards.length} enemies still guard this chest.`);
+        adventure.news('regions', { shut: thing.id }); rouse(adventure, guards, player);
+        return;
+      }
+      adventure.change(thing, { open: true, until: adventure.now + 1e9 });
+      if (chest.gives) stage.give(chest.gives);
+      chest.opened?.();
+    },
+  },
+};

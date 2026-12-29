@@ -34,7 +34,7 @@ const CHESTS: { readonly [region: string]: { readonly x: number; readonly z: num
 export const CHEST = { guards: 11, shares: 14, back: 10 * 60_000 } as const;
 
 /** Whether this enemy keeps a camp's chest shut. The browser asks too, for the lock over it. */
-export const guardsIt = (imp: { kind: string; state: string; x: number; z: number }, chest: { x: number; z: number }) => imp.state !== 'dead' && far(imp, chest) < CHEST.guards;
+export const guardsIt = (imp: { kind: string; state: string; x: number; z: number }, chest: { x: number; z: number }, /** For a chest with others close by that don't mind it. */ within: number = CHEST.guards) => imp.state !== 'dead' && far(imp, chest) < within;
 
 const areasOf = (adventure: Adventure): readonly Region[] => (adventure.gear ? adventure.land.map.places?.regions ?? [] : []);
 

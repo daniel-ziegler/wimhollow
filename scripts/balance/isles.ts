@@ -1,0 +1,110 @@
+// "npm run balance:isles": computer players go through each camp of /?test=camps, alone and with others, and say whether it can be finished, how long it takes and how much of their health it costs.
+// ONLY=watch,hill looks at some, RUNS says how often, and SAY=1 tells what happens on the way. They are worse than people at anything but walking and hitting, so compare camps with each other.
+import './tries';
+import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
+import { STEP_MS } from '../../src/rules/config';
+import { FEATURES } from '../../src/rules/features';
+import { isIn, outOf, type Mark } from '../../src/rules/features/bosses/marks';
+import { healthOf, impsIn, isDown, WEAPONS } from '../../src/rules/features/combat';
+import { enter, stageOf } from '../../src/rules/features/isles';
+import { kindOf } from '../../src/rules/features/kinds';
+import { SPIRIT } from '../../src/rules/spirit';
+import { islesLand, onIsle, ISLE_IDS, type At, type IsleId } from '../../src/rules/isles-land';
+import type { Land } from '../../src/rules/land';
+import { World } from '../../src/rules/world';
+import { GEAR, mean, quiet, random } from './camp-fight';
+import { equip } from './fight';
+
+SPIRIT.on = true;
+type Goal = { go: At } | { hit: string; at: At } | { open: At } | { chase: true } | { clear: true };
+const PLANS: { readonly [I in IsleId]: readonly Goal[] } = {
+  watch: [{ go: [0, -8] }, { go: [0, 6] }, { clear: true }, { open: [0, 16.6] }],
+  hill: [{ go: [0, -11] }, { go: [0, -2] }, { go: [0, 8] }, { go: [2, 16] }, { clear: true }, { open: [0, 24.4] }],
+  puffcaps: [{ hit: 'puffcap', at: [0, -18.6] }, { go: [0, -8] }, { hit: 'puffcap', at: [0.4, -3.6] }, { go: [2, 3] }, { hit: 'puffcap', at: [-0.6, 8.4] }, { go: [-2, 15] }, { open: [-2, 22.6] }],
+  lamps: [{ go: [-15, -3] }, { hit: 'lampred', at: [-19, -3] }, { go: [15, -3] }, { hit: 'lampgold', at: [19, -3] }, { go: [0, 14] }, { hit: 'lampteal', at: [0, 20] }, { go: [0, 2] }, { clear: true }, { open: [0, 6.4] }],
+  causeway: [{ go: [7, -9] }, { hit: 'greathorn', at: [8.6, -8.6] }, { go: [-8, 6] }, { hit: 'greathorn', at: [-9.4, 6.8] }, { go: [5, 19] }, { hit: 'greathorn', at: [5.6, 19.4] }, { clear: true }, { open: [8, 24.4] }],
+  sack: [{ go: [-8, -15] }, { chase: true }],
+  quiet: [{ hit: 'tent', at: [-8.4, -3] }, { hit: 'tent', at: [8.4, -3] }, { open: [0, 3] }, { clear: true }],
+  burrow: [{ go: [0, -12] }, { open: [0, -8] }, { go: [0, 2] }, { open: [0, 8] }, { go: [0, 16] }, { open: [0, 24] }, { hit: 'bell', at: [3, 23.4] }],
+};
+/** The next step of the shortest way on a grid of half tiles, or null when there is none. */
+const STEP = 0.5;
+function wayTo(land: Land, from: { x: number; z: number }, to: { x: number; z: number }, near: number): { x: number; z: number } | null {
+  const key = (i: number, j: number) => i * 1000 + j, si = Math.round(from.x / STEP), sj = Math.round(from.z / STEP), back = new Map<number, number>([[key(si, sj), -1]]), queue = [[si, sj]];
+  for (let head = 0; head < queue.length && head < 30_000; head++) {
+    const [i, j] = queue[head]!;
+    if (Math.hypot(i! * STEP - to.x, j! * STEP - to.z) < near) { let at = key(i!, j!); const path = [at]; while (back.get(at) !== -1) path.push(at = back.get(at)!); const next = path[Math.max(0, path.length - 2)]!; return { x: Math.floor(next / 1000) * STEP, z: next % 1000 * STEP }; }
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) { const k = key(i! + di, j! + dj); if (back.has(k) || !land.canWalk((i! + di) * STEP, (j! + dj) * STEP) || (di && dj && !(land.canWalk((i! + di) * STEP, j! * STEP) && land.canWalk(i! * STEP, (j! + dj) * STEP)))) continue; back.set(k, key(i!, j!)); queue.push([i! + di, j! + dj]); }
+  }
+  return null;
+}
+const COMES = new Set(['wind', 'pounce', 'slash', 'bounce', 'crouch', 'spring', 'snarl', 'snap', 'slap', 'rush', 'blow']);
+const LAND = islesLand(), MOST_MS = 300_000;
+function run(id: IsleId, people: number, gear: keyof typeof GEAR, seed: number, say = false) {
+  let now = 1e12;
+  const { pieces } = GEAR[gear]!, luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), marks: { mark: Mark; until: number; sees: number }[] = [], world = new World(LAND as never);
+  const heard = (m: { t: string; feature?: string; news?: { t?: string; mark?: Mark; ms?: number; says?: string; text?: string }; text?: string }) => {
+    if (m.t === 'say' && say) console.log('   says', m.text);
+    if (m.feature !== 'isles') return;
+    if (m.news?.t === 'mark') marks.push({ mark: m.news.mark!, until: now + m.news.ms!, sees: now + 350 });
+    if (say && m.news?.t === 'state') console.log(`   ${((now - 1e12) / 1000).toFixed(0)} s`, JSON.stringify(m.news));
+  };
+  const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: luck, ...quiet(), tell: heard, failed: (what: string, e: unknown) => { throw new Error(`${what}: ${(e as Error).stack}`); } } as never, true, true);
+  const weapon = WEAPONS[pieces.some(([item]) => item === 'moonsliver') ? 'moonsliver' : 'thorn_sword'], hurt = Array<number>(people).fill(0);
+  const bots = Array.from({ length: people }, (_, i) => { const p = world.join(`P${i}`, 0); adventure.joined(p); const missing = equip(adventure, p, pieces); if (missing.length) throw new Error(`Doesn't fit: ${missing}`); return { p, seq: 0, had: 0, sees: new Map<number, boolean>(), states: new Map<number, string>(), dash: 0, dashAt: 0, way: null as { x: number; z: number } | null, wayAt: 0, down: false, was: { x: 0, z: 0 }, wasAt: 0, off: 0, offUntil: 0 }; });
+  enter(adventure, id);
+  for (const b of bots) b.had = healthOf(adventure, b.p).health;
+  const stage = stageOf(adventure)!, plan = PLANS[id], began = stage.foesHere.length;
+  let goal = 0, falls = 0, seconds = MOST_MS / 1000, stuck = '', since = now;
+  for (let t = 0; t < MOST_MS; t += STEP_MS) {
+    now += STEP_MS;
+    if (stage.done) { seconds = t / 1000; break; }
+    const left = stage.foesHere, awake = left.filter(f => !f.rests), at = plan[goal], leader = bots.find(b => !isDown(adventure, b.p)) ?? bots[0]!;
+    const spot = at && 'go' in at ? onIsle(id, at.go) : at && 'at' in at ? onIsle(id, at.at) : at && 'open' in at ? onIsle(id, at.open) : null, gapTo = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+    let hits: { x: number; z: number } | null = null, aim: { x: number; z: number } | null = spot;
+    const next = () => { goal++; since = now; if (say) console.log(`   ${(t / 1000).toFixed(0)} s: goal ${goal} of ${plan.length}, ${stage.foesHere.length} left`); };
+    if (!at) stuck = 'no goal left';
+    else if ('go' in at) { if (gapTo(leader.p, spot!) < 1.6) next(); }
+    else if ('hit' in at) { const thing = [...adventure.thingsOf('landmark')].find(l => l.state.look === at.hit && gapTo(l, spot!) < 0.3); if (!thing) next(); else hits = thing; }
+    else if ('open' in at) { const chest = adventure.thingsOf('camp_chest').find(c => gapTo(c, spot!) < 0.3); if (!chest || chest.state.open) next(); else if (gapTo(leader.p, chest) < 1.5 && t % 500 === 0) adventure.receive(leader.p, { t: 'use', id: chest.id } as never); }
+    else if ('chase' in at) aim = left.find(f => f.orders) ?? null;
+    else { if (left.length) since = now; if (now - since > 3000) next(); aim = left.sort((a, b) => gapTo(a, leader.p) - gapTo(b, leader.p))[0] ?? null; }
+    for (let i = 0; i < bots.length; i++) {
+      const bot = bots[i]!, { p } = bot;
+      const hero = healthOf(adventure, p), down = isDown(adventure, p);
+      if (hero.health < bot.had) hurt[i]! += (bot.had - hero.health) / hero.most;
+      bot.had = hero.health;
+      if (down && !bot.down) falls++;
+      bot.down = down;
+      if (down) continue;
+      const near = awake.filter(f => (f.target !== null || gapTo(f, p) < 6) && gapTo(f, p) < 9 && !(f.orders && 'chase' in (at ?? {}) && awake.some(o => o !== f && o.target !== null && gapTo(o, p) < 5)) && adventure.land.canShoot(p, f, 0.1)).sort((a, b) => gapTo(a, p) - gapTo(b, p))[0] ?? (!hits ? left.find(f => gapTo(f, p) < 2) : undefined);
+      let danger: typeof near | null = null;
+      for (const f of awake) { if (bot.states.get(f.id) !== f.state) { bot.states.set(f.id, f.state); if (COMES.has(f.state)) bot.sees.set(f.id, will() < 0.6); } if (!danger && COMES.has(f.state) && !(f.kind === 'whirl' && f.state === 'rush') && bot.sees.get(f.id) && gapTo(f, p) < 3.4) danger = f; }
+      const mark = marks.find(m => now >= m.sees && now < m.until && isIn(m.mark, p, 0.5)), body = near ? kindOf(near).target : 0.6, target = near ?? (hits && gapTo(hits, p) < 3 ? hits : null), face = target ? Math.atan2(target.x - p.x, target.z - p.z) : 0;
+      let go: number | null = null;
+      if (mark) go = outOf(mark.mark, p);
+      else if (danger) go = Math.atan2(danger.x - p.x, danger.z - p.z) + 1.75;
+      else if (target) { if (gapTo(target, p) > weapon.reach + body * 0.6) { go = face; if (gapTo(target, p) > 1.8) { if (!bot.way || now > bot.wayAt || gapTo(bot.way, p) < 0.3) { bot.way = wayTo(adventure.land, p, target, 1.3); bot.wayAt = now + 400; } if (bot.way) go = Math.atan2(bot.way.x - p.x, bot.way.z - p.z); } } }
+      else { const to = i ? leader.p : aim; if (to && gapTo(to, p) > (i ? 1.8 : 0.9)) { if (!bot.way || now > bot.wayAt || gapTo(bot.way, p) < 0.2) { bot.way = wayTo(adventure.land, p, to, i ? 1.6 : hits ? 1.6 : 1.2); bot.wayAt = now + 500; } if (bot.way) go = Math.atan2(bot.way.x - p.x, bot.way.z - p.z); else stuck = `no way to goal ${goal}`; } }
+      if (danger && !bot.dash && p.charge >= 1 && now > bot.dashAt && now - danger.since > 250) { bot.dash = 1; bot.dashAt = now + 1000; }
+      // Caught on a corner: aside for a moment.
+      if (now >= bot.wasAt) { if (go !== null && gapTo(bot.was, p) < 0.15) { bot.off = will() < 0.5 ? 1.3 : -1.3; bot.offUntil = now + 350; } bot.was = { x: p.x, z: p.z }; bot.wasAt = now + 400; }
+      if (go !== null && now < bot.offUntil) go += bot.off;
+      const dash = bot.dash;
+      if (dash) bot.dash = dash < 4 ? dash + 1 : 0;
+      if (go !== null) world.receive(p, ++bot.seq, [{ dx: Math.sin(go), dz: Math.cos(go), ...(dash && { dash }) }], target ? face : go); else if (target) world.look(p, face);
+      if (target && !danger && !mark && !dash && gapTo(target, p) < weapon.reach + body) FEATURES.combat.ask!(adventure, p, { punch: face, seen: now - 100 });
+    }
+    world.step(STEP_MS); adventure.step();
+  }
+  if (say && !stage.done) { const l = bots[0]!, m = onIsle(id, [0, 0]), dx = l.p.x - m.x, dz = l.p.z - m.z; console.log('   ends at', (0.743 * dx - 0.669 * dz).toFixed(1), (-0.669 * dx - 0.743 * dz).toFixed(1), 'way', l.way, 'at', l.p.x, l.p.z, stage.foesHere.map(f => `${f.kind} ${f.state} ${Math.hypot(f.x - l.p.x, f.z - l.p.z).toFixed(1)} target ${f.target}`).join('; ')); }
+  return { seconds, falls: falls / people, hurt: mean(hurt), done: stage.done, goal, stuck, began, left: stage.foesHere.length };
+}
+const { ONLY, RUNS = '3', SAY, GEARS = 'level 7' } = process.env;
+for (const id of ISLE_IDS) {
+  if (ONLY && !ONLY.split(',').includes(id)) continue;
+  for (const gear of GEARS.split(',')) {
+    const says = (SAY ? [Number(SAY)] : [1, 2, 4]).map(people => { const all = Array.from({ length: SAY ? 1 : Number(RUNS) }, (_, n) => run(id, people, gear, n + 1, !!SAY)), ok = all.filter(r => r.done), bad = all.find(r => !r.done); return `${people}p ${ok.length}/${all.length} ${mean(ok.map(r => r.seconds)).toFixed(0).padStart(3)} s ${(mean(all.map(r => r.hurt)) * 100).toFixed(0).padStart(4)}% ${mean(all.map(r => r.falls)).toFixed(1)} falls${bad ? ` [stopped at ${bad.goal}, ${bad.left} left, ${bad.stuck}]` : ''}`; });
+    console.log(`${id.padEnd(9)} ${gear}  ${says.join('   ')}`);
+  }
+}
