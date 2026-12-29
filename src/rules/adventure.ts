@@ -4,11 +4,13 @@ import { Attempts, type AttemptKeep } from './attempts';
 import { USE_REACH, USE_SLACK } from './config';
 import { FEATURES, type Feature, type FeatureName } from './features';
 import { settled, slotsOf } from './features/bag';
-import { isOnOwn } from './features/guide-steps';
+import { isEachOwn } from './cave';
+import { isKeyOnOwn, isOnOwn } from './features/guide-steps';
 import { leave } from './features/storage';
 import type { GoneId } from './gone-items';
-import { holds, isRecipeId, listItems, isPast, roomFor, type ItemId, type Items, type RecipeId } from './items';
+import { holds, isRecipeId, listItems, isPast, RECIPES, roomFor, type ItemId, type Items, type RecipeId } from './items';
 import type { Cleared, Land } from './land';
+import { isPatch } from './patchwork';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
 import { spotFor, type Place } from './spots';
 import type { Think } from './talks';
@@ -156,20 +158,41 @@ export class Adventure {
   knew(recipe: RecipeId) { return this.recipes.has(recipe); }
   /** Teaches the group, which is everyone but those who still go along the longer first trail by themselves. Returns false if they knew it already. */
   learn(recipe: RecipeId): boolean {
+    if (this.isOwn(recipe)) {
+      const keys = new Set([...this.known, ...[...this.players.values()].map(p => this.key(p))]);
+      return [...keys].filter(key => !isKeyOnOwn(this, key) && this.learnOwn(key, recipe)).length > 0;
+    }
+    if (!this.hasNew(recipe)) return false;
+    if (!this.intro) this.host.tell({ t: 'learned', recipe });
+    // Whoever knows it from a puzzle of their own isn't told again.
+    else for (const player of this.players.values()) if (!isOnOwn(this, player) && !(isEachOwn(this) && this.ownRecipes(this.key(player)).includes(recipe))) this.host.tell({ t: 'learned', recipe }, player);
+    return true;
+  }
+  private hasNew(recipe: RecipeId): boolean {
     if (this.recipes.has(recipe)) return false;
     this.recipes.add(recipe);
     this.host.keep.recipe(recipe);
-    if (!this.intro) this.host.tell({ t: 'learned', recipe });
-    else for (const player of this.players.values()) if (!isOnOwn(this, player)) this.host.tell({ t: 'learned', recipe }, player);
     return true;
   }
-  /** What this person knows: the group's recipes, or only their own while they go along the longer first trail by themselves. */
-  recipesOf(player: Player): RecipeId[] { return (isOnOwn(this, player) ? this.ownRecipes(this.key(player)) : [...this.recipes]).filter(id => !isPast(id)); }
+  /** Whether everyone learns this one by themselves, in worlds with gear: patches come at each person's own pace (patch-order.ts), so whoever joins late doesn't get all of them at once. The group's recipes have it too, once anyone knows it. */
+  private isOwn(recipe: RecipeId) { return this.gear && isPatch(RECIPES[recipe].makes); }
+  private learnOwn(key: string, recipe: RecipeId): boolean {
+    this.hasNew(recipe);
+    if (this.ownRecipes(key).includes(recipe)) return false;
+    this.keepOwn(key, [recipe]);
+    for (const player of this.players.values()) if (this.key(player) === key) this.host.tell({ t: 'learned', recipe }, player);
+    return true;
+  }
+  /** What this person knows: the group's recipes, their own patches and what their own puzzles taught them (`isEachOwn`), or only their own while they go along the longer first trail by themselves. */
+  recipesOf(player: Player): RecipeId[] {
+    const own = this.ownRecipes(this.key(player));
+    return (isOnOwn(this, player) ? own : [...new Set([...[...this.recipes].filter(id => !this.isOwn(id)), ...own.filter(id => isEachOwn(this) || this.isOwn(id))])]).filter(id => !isPast(id));
+  }
   private ownRecipes(key: string): RecipeId[] { const own = this.recall(ownRecipes(key)); return [...ALWAYS, ...(Array.isArray(own) ? own.filter(isRecipeId) : [])]; }
-  hasLearned(player: Player, recipe: RecipeId) { return isOnOwn(this, player) ? this.ownRecipes(this.key(player)).includes(recipe) : this.knows(recipe); }
-  /** Teaches this person alone while they go by themselves, and otherwise the group. */
+  hasLearned(player: Player, recipe: RecipeId) { return isOnOwn(this, player) || this.isOwn(recipe) ? this.ownRecipes(this.key(player)).includes(recipe) && !isPast(recipe) : this.knows(recipe) || (isEachOwn(this) && this.ownRecipes(this.key(player)).includes(recipe) && !isPast(recipe)); }
+  /** Teaches this person alone while they go by themselves, where everyone's puzzles are their own (`isEachOwn`), and always with patches. Otherwise the group. */
   learnFor(player: Player, recipe: RecipeId): boolean {
-    if (!isOnOwn(this, player)) return this.learn(recipe);
+    if (!isOnOwn(this, player) && (!isEachOwn(this) || this.isOwn(recipe))) return this.isOwn(recipe) ? this.learnOwn(this.key(player), recipe) : this.learn(recipe);
     if (this.hasLearned(player, recipe)) return false;
     this.keepOwn(this.key(player), [recipe]);
     this.host.tell({ t: 'learned', recipe }, player);

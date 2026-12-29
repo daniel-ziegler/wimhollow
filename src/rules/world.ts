@@ -135,7 +135,10 @@ export class World {
     const at = { x: player.x, z: player.z, facing: 0 }, comes = this.dashComes(player);
     let done = comes ? 0 : player.dash, way = comes ? player.queue.find(move => move.dash === 1)! : player.dashWay;
     if (!comes && !done) return at;
-    while (done < DASH.steps.length) this.land.walk(at, way = { dx: way.dx, dz: way.dz, dash: ++done });
+    const { cavesOf } = this.land, walls = cavesOf.get(player);
+    if (walls) cavesOf.set(at, walls);
+    while (done < DASH.steps.length) this.land.walk(at, way = { dx: way.dx, dz: way.dz, dash: ++done }, false, this.land.leaps.get(player));
+    cavesOf.delete(at);
     return at;
   }
 

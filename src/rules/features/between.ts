@@ -2,18 +2,18 @@
 // Which patches do that, and what the others do, is in work() in patchwork.ts. Only what people do themselves sets anything off, and each patch once every MOMENT.every, so nothing goes round in circles.
 import type { Adventure, Note } from '../adventure';
 import { isShield, itemInfo, shieldSlot, type ItemId, type WearSlot } from '../items';
-import type { Moment } from '../patchwork';
+import { shortestOf, TICK, waitWith, type Moment } from '../patchwork';
 import type { Player } from '../world';
 import { ABILITIES, sooner } from './abilities';
 import { refill } from './spirit';
 import { rightWait } from '../clicks';
 import { GIVES, SPIRIT } from '../spirit';
-import { buildOf, FOR_NOW, USED, used, type Build } from './build';
+import { buildOf, FOR_NOW, USED, used, type Build, type SlotBuild } from './build';
 import { BLOCKED, isDown, STRUCK, SWUNG, WEAPONS, weaponOf } from './combat';
 import type { Feature } from './feature';
 import { FIREBALL, fireballSooner } from './fireball';
 import { wornBy } from './gear';
-import { balm, CAST } from './healing';
+import { balm, CAST, isLast } from './healing';
 import { spareKnife } from './offhands';
 import { cleanIn, cleanSooner, GUARD } from './shield';
 
@@ -21,24 +21,34 @@ import { cleanIn, cleanSooner, GUARD } from './shield';
 export const MOMENT = { every: 4000, sooner: 1000, stronger: 1.6, lasts: 1200 } as const;
 /** moment: what was just set off. lit: which slots have something waiting for their next use. shield: how long until it can stop a whole blow again. */
 export type BetweenNews = { moment: { back: WearSlot; front: WearSlot; item: ItemId } } | { lit: WearSlot[] } | { shield: number; every: number };
-interface Waits { /** Whose next use is stronger. blows: how many are left of a combo. until: when it ends, once used. */ stronger: Map<WearSlot, { blows: number; until: number; much: number }>; /** How much, with the patch's Efficacy. */ mends: Map<WearSlot, number>; again: Map<string, number>; /** How much sooner each piece's next use is already. */ saved: Map<WearSlot, number>; told: string }
+interface Waits { /** Whose next use is stronger. blows: how many are left of a combo. until: when it ends, once used. */ stronger: Map<WearSlot, { blows: number; until: number; much: number }>; /** How much, with the patch's Efficacy. */ mends: Map<WearSlot, number>; again: Map<string, number>; /** How much sooner each piece's next use is already. */ saved: Map<WearSlot, number>; /** When a Finisher counts for the Cuckoo Clock again. */ ticks: number; told: string }
 const all = new WeakMap<Player, Waits>();
-const of = (player: Player): Waits => all.get(player) ?? all.set(player, { stronger: new Map(), mends: new Map(), again: new Map(), saved: new Map(), told: '' }).get(player)!;
+const of = (player: Player): Waits => all.get(player) ?? all.set(player, { stronger: new Map(), mends: new Map(), again: new Map(), saved: new Map(), ticks: 0, told: '' }).get(player)!;
 const tell = (adventure: Adventure, player: Player, news: BetweenNews) => adventure.news('between', news as unknown as Note, player);
 export const shieldNews = (adventure: Adventure, player: Player) => { const slot = shieldSlot(wornBy(adventure, player)), piece = slot && buildOf(adventure, player).slots[slot]; if (piece) tell(adventure, player, { shield: cleanIn(adventure, player), every: GUARD.wait / piece.quicker }); };
 
 /** How long a piece waits between two uses by itself. */
 export const aloneWait = (item: ItemId): number | undefined => rightWait(item) || (itemInfo(item).dash?.recharge ?? (isShield(item) ? GUARD.wait : item === 'fire_pendant' ? FIREBALL.every : ABILITIES[item]?.wait));
 /** The same, and with its board. Null for a main hand without a right click that waits. */
-function waitOf(player: Player, slot: WearSlot, { item, quicker }: { item: ItemId; quicker: number }, cools: number): { alone: number; now: number } | null {
-  const alone = aloneWait(item);
-  return alone && (slot !== 'weapon' || rightWait(item)) ? { alone, now: slot === 'boots' ? player.boots?.recharge ?? alone : (alone / quicker) * (slot === 'weapon' ? 1 - cools : 1) } : null;
+function waitOf(player: Player, slot: WearSlot, piece: SlotBuild): { least: number; now: number } | null {
+  const alone = aloneWait(piece.item);
+  if (!alone || (slot === 'weapon' && !rightWait(piece.item))) return null;
+  // What isn't a dash or a right click never got less than half as long, whatever helps it.
+  const least = slot === 'boots' || slot === 'weapon' ? shortestOf(alone, slot) : alone / 2;
+  return { least, now: slot === 'boots' ? player.boots?.recharge ?? alone : waitWith(alone, piece) };
 }
-/** How much sooner it may still get. Everything together never leaves less than half of what a piece waits by itself, so patches can't run away. */
-function soonerBy(mine: Waits, wait: { alone: number; now: number } | null, slot: WearSlot, ms: number): number {
-  const saved = mine.saved.get(slot) ?? 0, more = wait ? Math.max(0, Math.min(ms, wait.now - wait.alone / 2 - saved)) : 0;
+/** How much sooner it may still get. Everything together never leaves less than the shortest that a cooldown gets, so patches can't run away. */
+function soonerBy(mine: Waits, wait: { least: number; now: number } | null, slot: WearSlot, ms: number): number {
+  const saved = mine.saved.get(slot) ?? 0, more = wait ? Math.max(0, Math.min(ms, wait.now - wait.least - saved)) : 0;
   mine.saved.set(slot, saved + more);
   return more;
+}
+/** The dash of someone comes back this much sooner. */
+function dashSooner(adventure: Adventure, player: Player, ms: number) {
+  const { boots } = player;
+  if (!boots || player.charge >= boots.charges) return;
+  player.charge = Math.min(boots.charges, player.charge + ms / boots.recharge);
+  adventure.news('dash', { sooner: ms }, player);
 }
 function setOff(adventure: Adventure, player: Player, { gives, front, much }: Moment) {
   const mine = of(player), build = buildOf(adventure, player), piece = build.slots[front];
@@ -47,9 +57,9 @@ function setOff(adventure: Adventure, player: Player, { gives, front, much }: Mo
   if (gives === 'stronger') { mine.stronger.set(front, { much: Math.max(much, mine.stronger.get(front)?.much ?? 0), blows: front === 'weapon' ? WEAPONS[weaponOf(wornBy(adventure, player))].moves.length : 0, until: Infinity }); return; }
   if (piece.item === 'silver_knives') { spareKnife(adventure, player); return; }
   if (SPIRIT.on && front === 'pendant') { refill(adventure, player, GIVES.bee * much); return; }
-  const ms = soonerBy(mine, waitOf(player, front, piece, build.cools), front, MOMENT.sooner * much);
+  const ms = soonerBy(mine, waitOf(player, front, piece), front, MOMENT.sooner * much);
   if (!ms) return;
-  if (front === 'boots') { const { boots } = player; if (boots) { player.charge = Math.min(boots.charges, player.charge + ms / boots.recharge); adventure.news('dash', { sooner: ms }, player); } }
+  if (front === 'boots') dashSooner(adventure, player, ms);
   else if (front === 'offhand' && isShield(piece.item)) { cleanSooner(adventure, player, ms); shieldNews(adventure, player); }
   else if (piece.item === 'fire_pendant') fireballSooner(adventure, player, ms);
   else sooner(adventure, player, front === 'weapon' ? 'offhand' : front, ms);
@@ -89,6 +99,15 @@ USED.push((adventure, player, slot) => {
   }
 });
 STRUCK.push((adventure, { player }) => { mendWith(adventure, player, 'weapon'); });
+/** The Cuckoo Clock: a Finisher that hits makes the dash and the right click ready sooner. */
+STRUCK.push((adventure, { player, move }) => {
+  const { weapon, boots } = buildOf(adventure, player).slots, mine = of(player);
+  if (!weapon?.ticks || adventure.now < mine.ticks || !isLast(adventure, player, move)) return;
+  mine.ticks = adventure.now + TICK.every;
+  const ms = TICK.sooner * weapon.ticks, dash = boots && player.boots && player.charge < player.boots.charges ? soonerBy(mine, waitOf(player, 'boots', boots), 'boots', ms) : 0, right = soonerBy(mine, waitOf(player, 'weapon', weapon), 'weapon', ms);
+  if (dash) dashSooner(adventure, player, dash);
+  if (right) sooner(adventure, player, 'offhand', right);
+});
 SWUNG.push((adventure, { player, move }) => {
   const { stronger } = of(player), lit = stronger.get('weapon');
   if (lit && --lit.blows <= 0) stronger.delete('weapon');

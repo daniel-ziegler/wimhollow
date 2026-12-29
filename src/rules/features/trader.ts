@@ -28,9 +28,13 @@ export function traderSpot({ wild }: Pick<WorldMap, 'wild'>): Spot | null {
   return out ? { x: out[0] + ASIDE.x, z: out[1] + ASIDE.z } : null;
 }
 
-function trade(adventure: Adventure, player: Player, ware: Ware) {
+/** Whether this person is close enough to trade. */
+export function besideTrader(adventure: Adventure, player: Player): boolean {
   const [stands] = adventure.thingsOf('trader');
-  if (!stands || Math.hypot(stands.x - player.x, stands.z - player.z) > NEAR || adventure.bag(player)[ware]) return;
+  return stands !== undefined && Math.hypot(stands.x - player.x, stands.z - player.z) <= NEAR;
+}
+function trade(adventure: Adventure, player: Player, ware: Ware) {
+  if (!besideTrader(adventure, player) || adventure.bag(player)[ware]) return;
   if (adventure.take(player, WARES[ware])) adventure.give(player, { [ware]: 1 });
 }
 function goHome(adventure: Adventure, player: Player) {

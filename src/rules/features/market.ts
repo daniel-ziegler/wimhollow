@@ -32,9 +32,12 @@ const ARRIVED = fromMarket(ARRIVES.r, ARRIVES.u);
 export const market: Feature = {
   gear: true,
   open(adventure) {
-    if (!adventure.land.map.market || adventure.thingsOf('moon_door').length) return;
+    const { land } = adventure;
+    if (!land.map.market) return;
     // A world that moved here may have something growing where the cliffs are now.
-    for (const thing of [...adventure.things.values()]) if (/^(wild_|ore_rock|pickup)/.test(thing.kind) && adventure.land.inMarket(thing.x, thing.z)) adventure.remove(thing);
+    const first = !adventure.thingsOf('moon_door').length;
+    for (const thing of [...adventure.things.values()]) if (/^(wild_|ore_rock|pickup)/.test(thing.kind) && land.inMarket(thing.x, thing.z) && (first || !land.hasRoom(thing.x, thing.z, 0.1))) adventure.remove(thing);
+    if (!first) return;
     const { x, z } = doorSpot();
     adventure.add('moon_door', x, z);
   },

@@ -5,13 +5,15 @@
 // - Everything else is plain. pictures.ts puts these into every picture of an item.
 import { itemInfo, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 import { isPatch, pieceOf, type Cell } from '../../rules/patchwork';
+import { isWire, wireAlone } from './wire';
+import { ELEMENTS, NIGHT, outlineOf, trimOf, typeOf } from './patch-shapes';
 import { sews } from './stats';
 import { classOf } from './item-class';
 export { isPatch };
 
 export type Kind = 'gear' | 'charm' | 'connector' | 'heart' | 'boss' | 'tool' | 'material';
-/** What Ondalo trades and gives is everyone's own too, but no boss gave it. */
-const TRADED: readonly ItemId[] = ['homeward_button', 'deeper_backpack', 'moon_piece'];
+/** What Ondalo trades and gives is everyone's own too, and so are whetstones, but no boss gave them. */
+const TRADED: readonly ItemId[] = ['homeward_button', 'deeper_backpack', 'moon_piece', 'whet_amber', 'whet_silver'];
 export function kindOf(item: ItemId): Kind {
   const { wear, own, group } = itemInfo(item), piece = pieceOf(item);
   return wear ? 'gear' : piece ? piece.charm ? 'charm' : piece.health ? 'heart' : 'connector' : own && !TRADED.includes(item) ? 'boss' : group === 'tools' ? 'tool' : 'material';
@@ -28,11 +30,16 @@ const INK = '#1d1830';
 const SOFT = '#5d4349';
 /** The color of each slot, on the board too. */
 export const SLOT_COLORS: Record<WearSlot, string> = { weapon: '#d9604c', offhand: '#9a78cc', boots: '#5a97d6', pendant: '#e283ab' };
-const CLOTH = { charm: ['#fbf3dc', '#d08a4e'], connector: ['#dba869', '#7a4a2b'], heart: ['#f6bcb5', '#b8475a'] } as const;
-const clothOf = (item: ItemId): readonly [color: string, thread: string] => CLOTH[kindOf(item) as keyof typeof CLOTH] ?? CLOTH.charm;
+const CLOTH = { charm: ['#fbf3dc', '#d08a4e'], chain: ['#fbf3dc', '#d08a4e'], connector: ['#dba869', '#7a4a2b'], heart: ['#f6bcb5', '#b8475a'], spell: [NIGHT.cloth, NIGHT.edge] } as const;
+function clothOf(item: ItemId): readonly [color: string, thread: string] {
+  const type = typeOf(item);
+  return type === 'element' ? [ELEMENTS[pieceOf(item)!.turns!].edge, '#fff3da'] : CLOTH[type];
+}
 
-/** One line around squares that touch, as an SVG path, and one more around every hole and every group of its own. gap: how far inside their edge. round: how round its corners are. */
-export function around(cells: readonly Cell[], size: number, gap: number, round: number): string {
+/** How a corner looks: round, cut off, or with a round bite taken out of it. */
+export type Corner = 'round' | 'cut' | 'bite';
+/** One line around squares that touch, as an SVG path, and one more around every hole and every group of its own. gap: how far inside their edge. round: how large its corners are. */
+export function around(cells: readonly Cell[], size: number, gap: number, round: number, corner: Corner = 'round'): string {
   const has = (x: number, y: number) => cells.some(c => c[0] === x && c[1] === y), edges: [Cell, Cell][] = [];
   const edge = (a: Cell, b: Cell) => edges.push([a, b]);
   for (const [x, y] of cells) {
@@ -55,7 +62,8 @@ export function around(cells: readonly Cell[], size: number, gap: number, round:
       const [px, py] = way(line.at(i - 1)!), [nx, ny] = way(e);
       if (px === nx && py === ny) return [];
       const x = e[0][0] * size + (-py - ny) * gap, y = e[0][1] * size + (px + nx) * gap;
-      return [`${x - px * round} ${y - py * round}Q${x} ${y} ${x + nx * round} ${y + ny * round}`];
+      const [ax, ay, bx, by] = [x - px * round, y - py * round, x + nx * round, y + ny * round];
+      return [corner === 'cut' ? `${ax} ${ay}L${bx} ${by}` : `${ax} ${ay}Q${corner === 'bite' ? `${ax + bx - x} ${ay + by - y}` : `${x} ${y}`} ${bx} ${by}`];
     });
     path += `M${corners.join('L')}Z`;
   }
@@ -65,12 +73,14 @@ export function around(cells: readonly Cell[], size: number, gap: number, round:
 /** A patch of cloth in the middle of 100 by 100. Outlined, it is only its thread, for a recipe that nobody made yet. */
 function patch(item: ItemId, outline: boolean): string {
   const { cells } = pieceOf(item)!, wide = Math.max(...cells.map(c => c[0])) + 1, tall = Math.max(...cells.map(c => c[1])) + 1, size = 96 / Math.max(wide, tall), [color, thread] = clothOf(item);
-  const big = Math.max(wide, tall), edge = around(cells, size, 1.5, size * 0.2), sewn = around(cells, size, big > 2 ? 6 : 8, size * 0.13);
+  if (isWire(item)) { const big = Math.max(wide, tall); return `<g transform="translate(${50 - wide * size / 2} ${50 - tall * size / 2})" ${outline ? 'opacity=".6"' : ''}>${wireAlone(cells, size, null, big > 1 ? 1.5 : 1)}</g>`; }
+  // Elements and spells have a deep color, on which the weave would only be noise.
+  const woven = !['element', 'spell'].includes(typeOf(item)), big = Math.max(wide, tall), edge = outlineOf(item, cells, size, 1.5), inner = typeOf(item) === 'element' ? around(cells, size, size * 0.17, size * 0.17) : '', sewn = around(cells, size, inner ? size * 0.17 : big > 2 ? 6 : size * 0.13, size * 0.15);
   // A seam between two squares, so that people can count the pockets.
   const seams = cells.flatMap(([x, y]) => [[1, 0], [0, 1]].flatMap(([dx, dy]) => (cells.some(c => c[0] === x + dx! && c[1] === y + dy!) ? [`M${(x + dx!) * size + dy! * 9} ${(y + dy!) * size + dx! * 9}${dx ? 'v' : 'h'}${size - 18}`] : []))).join('');
   const dashes = `stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round" fill="none"`;
   return `<g transform="translate(${50 - wide * size / 2} ${50 - tall * size / 2})">${outline ? `<path d="${edge}" fill="#fff" fill-opacity=".13"/><path d="${around(cells, size, 3, size * 0.18)}${seams}" stroke="#fbf3dc" opacity=".75" ${dashes}/>`
-    : `<pattern id="small-weave" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 0h4v4h-4zM4 4h4v4h-4z" fill="#fff" fill-opacity=".34"/><path d="M4 0h4v4h-4zM0 4h4v4h-4z" fill="#6b4a34" fill-opacity=".1"/></pattern><path d="${edge}" fill="${color}"/><path d="${edge}" fill="url(#small-weave)" stroke="${SOFT}" stroke-width="3.4" stroke-linejoin="round"/><path d="${sewn}${seams}" stroke="${thread}" ${dashes}/>`}</g>`;
+    : `<pattern id="small-weave" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 0h4v4h-4zM4 4h4v4h-4z" fill="#fff" fill-opacity=".34"/><path d="M4 0h4v4h-4zM0 4h4v4h-4z" fill="#6b4a34" fill-opacity=".1"/></pattern><path d="${edge}" fill="${color}"/><path d="${edge}" fill="${woven ? 'url(#small-weave)' : 'none'}" stroke="${SOFT}" stroke-width="3.4" stroke-linejoin="round"/>${inner && `<path d="${inner}" fill="${ELEMENTS[pieceOf(item)!.turns!].cloth}"/>`}<path d="${sewn}${seams}" stroke="${thread}" ${dashes}/>${trimOf(item, cells, size, SOFT)}`}</g>`;
 }
 const MEDAL = `<path d="M${Array.from({ length: 24 }, (_, i) => { const a = i / 24 * Math.PI * 2, r = i % 2 ? 41 : 48; return `${(50 + Math.sin(a) * r).toFixed(1)} ${(50 - Math.cos(a) * r).toFixed(1)}`; }).join('L')}Z" fill="#f3b93c" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><circle cx="50" cy="50" r="35" fill="#8476cf" stroke="${INK}" stroke-width="2.5"/>`;
 
@@ -93,7 +103,7 @@ export function layers(item: ItemId, url: string, outline: boolean): string | nu
   if (!made.has(key)) {
     const art = (size: number) => `url('${url}') center/${size}% no-repeat`, { wear } = itemInfo(item);
     const cells = pieceOf(item)?.cells ?? [], flat = cells.length === 2, corner = cells.length === 3 && cells.some(c => c[0]) && cells.some(c => c[1]) || cells.length === 4 && cells.some(c => c[0] === 2);
-    made.set(key, wear ? `${address(badge(wear))} 0 100%/34% no-repeat,${art(100)}` : kind === 'boss' ? `${art(66)},${address(MEDAL)} center/100% no-repeat` : `${art(corner ? 96 : flat ? 68 : 76)},${address(patch(item, outline))} center/100% no-repeat`);
+    made.set(key, isWire(item) ? `${address(patch(item, outline))} center/100% no-repeat` : wear ? `${address(badge(wear))} 0 100%/34% no-repeat,${art(100)}` : kind === 'boss' ? `${art(66)},${address(MEDAL)} center/100% no-repeat` : `${art(corner ? 96 : flat ? 68 : 76)},${address(patch(item, outline))} center/100% no-repeat`);
   }
   return made.get(key)!;
 }

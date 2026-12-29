@@ -38,32 +38,44 @@ import { mist } from './mist';
 import { placing } from './placing';
 import { plants } from './plants';
 import { puzzle } from './puzzle';
+import { rain } from './rain';
 import { regions } from './regions';
 import { finds } from './finds';
+import { energy } from './energy';
 import { release } from './release';
 import { revive } from './revive';
 import { rightClicks } from './right-clicks';
 import { moreRightClicks } from './right-clicks-more';
 import { offhands } from './offhands';
+import { bee } from './bee';
+import { magpie } from './magpie';
+import { shell } from './shell';
+import { larder } from './larder';
+import { stars } from './stars';
 import { shieldThrow } from './shield-flight';
+import { cave } from './cave';
 import { ruin } from './ruin';
 import { bow } from './bow';
 import { greatsword } from './greatsword';
 import { spear } from './spear';
 import { tiers } from './tiers';
 import type { FeatureViews, ThingShape } from './scene';
+import { spices } from './spices';
 import { stacks } from './stacks';
 import { storage } from './storage';
 import { testing } from './testing';
 import { toad } from './toad';
+import { beachGate } from './beach-gate';
 import { market } from './market';
+import { mending } from './mending';
+import { tower } from './tower';
 import { trader } from './trader';
 import { waves } from './waves';
 import { wim } from './companion';
 
 /** In this order. Combat sets how people stand, so whatever else holds them comes after it. Mining and the canoe come last, because whoever mines holds a pickaxe and not their weapon. */
-export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, crow, chest, gathering, plants, placing, combat, rightClicks, moreRightClicks, farming, cooking, slicing, between, revive, release, dash, crafting, building, storage, waves, honey, nets, hogs, hollow, regions, finds, ruin, mist, bag, toad, bosses, fireball, stacks, elements, bellstilt, crags, ending, goals, wim, folk, food, guard, healing, levels, testing, buckle, echoes, bow, greatsword, spear, tiers, offhands, shieldThrow, trader, market, mining, chopping, canoe };
+export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, crow, chest, gathering, plants, placing, combat, rightClicks, moreRightClicks, farming, cooking, slicing, between, revive, release, energy, dash, crafting, building, storage, waves, honey, nets, hogs, hollow, regions, finds, ruin, cave, mist, bag, toad, bosses, fireball, stacks, elements, bellstilt, crags, ending, goals, wim, folk, food, spices, guard, rain, healing, levels, testing, buckle, echoes, bow, greatsword, spear, tiers, offhands, stars, bee, larder, shell, magpie, shieldThrow, trader, beachGate, market, tower, mending, mining, chopping, canoe };
 /** TypeScript complains here if a kind in rules/things.ts has no shape. */
 export const THING_SHAPES: Record<ThingKind, ThingShape> = {
-  ...puzzle.shapes, ...cairns.shapes, ...chest.shapes, ...gathering.shapes, ...plants.shapes, ...farming.shapes, ...cooking.shapes, ...slicing.shapes, ...canoe.shapes, ...trader.shapes, ...market.shapes, ...crafting.shapes, ...building.shapes, ...storage.shapes, ...ruin.shapes, ...regions.shapes, ...finds.shapes, ...testing.shapes, ...levels.shapes, ...mining.shapes, ...chopping.shapes,
+  ...puzzle.shapes, ...cairns.shapes, ...chest.shapes, ...gathering.shapes, ...plants.shapes, ...farming.shapes, ...cooking.shapes, ...slicing.shapes, ...canoe.shapes, ...trader.shapes, ...market.shapes, ...mending.shapes, ...beachGate.shapes, ...tower.shapes, ...crafting.shapes, ...building.shapes, ...storage.shapes, ...ruin.shapes, ...cave.shapes, ...regions.shapes, ...finds.shapes, ...testing.shapes, ...levels.shapes, ...mining.shapes, ...chopping.shapes,
 };

@@ -21,15 +21,26 @@
 #tracks #goals li.done i { background: #dcec8c; border-color: #dcec8c; }
 #tracks #goals li.done span { color: #dcec8c; }
 #tracks #goals li em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#tracks #goals li.fresh i { animation: goal-done .7s cubic-bezier(.2, 1.6, .4, 1); }
-/* A goal that has just come is written into the list, in Wim's blue at first. */
-#tracks #goals li.written span { animation: goal-written 1.5s ease-out; }
-#tracks #goals li.written i { animation: goal-spark 1.5s ease-out; }
-@keyframes goal-written { from { clip-path: inset(-4px 100% -4px 0); color: #7fd4ff; text-shadow: 0 0 .5em #7fd4ff; } 60% { clip-path: inset(-4px -8px -4px 0); color: #bfe9ff; text-shadow: 0 0 .5em #7fd4ff; } }
-@keyframes goal-spark { from { opacity: 0; border-color: #7fd4ff; box-shadow: 0 0 .7em .25em #7fd4ff; } 25% { opacity: 1; border-color: #7fd4ff; box-shadow: 0 0 .7em .25em #7fd4ff; } }
+/* A goal that is reached: its tick jumps in with a ring around it, a line goes through the words, and it fades to green until it goes. */
+#tracks #goals li.done i { animation: goal-done .8s cubic-bezier(.2, 1.6, .4, 1), goal-ring .9s ease-out; }
+#tracks #goals li u { text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 56% / 0 max(1.5px, 2 * var(--p)) no-repeat; }
+#tracks #goals li.done u { background-size: 100% max(1.5px, 2 * var(--p)); transition: background-size .7s ease-in-out .35s; }
+#tracks #goals li { position: relative; isolation: isolate; }
+#tracks #goals li::before { content: ""; position: absolute; z-index: -1; inset: calc(-2 * var(--p)) calc(-8 * var(--p)); border-radius: calc(9 * var(--p)); background: transparent; transition: background-color .8s; }
+#tracks #goals li.done::before { background-color: rgb(220 236 140 / .2); transition-duration: .2s; }
+/* One that has just come, in Wim's blue. */
+#tracks #goals li.new::before { background-color: rgb(127 212 255 / .26); transition-duration: .2s; animation: goal-lit 1.2s ease-in-out 2; }
+#tracks #goals li.new i { border-color: #a9e3ff; }
+#tracks #goals li small { flex: none; padding: .12em .55em; border-radius: 2rem; background: #bfe9ff; color: var(--ink); font: 600 .72em/1.3 Fredoka, sans-serif; text-shadow: none; }
+#tracks #goals.lit { animation: goals-lit 1.2s ease-in-out 2; }
+#tracks #goals.has-done h2 em { background: #dcec8c; }
+#tracks #goals h2 em[hidden], #tracks #goals ul[hidden] { display: none; }
+@keyframes goal-lit { 50% { background-color: rgb(127 212 255 / .6); } }
+@keyframes goals-lit { 50% { box-shadow: 0 0 calc(16 * var(--p)) calc(3 * var(--p)) rgb(127 212 255 / .75); } }
+@keyframes goal-ring { from { box-shadow: 0 0 0 0 rgb(220 236 140 / .9); } to { box-shadow: 0 0 0 calc(15 * var(--p)) rgb(220 236 140 / 0); } }
 @keyframes goals-pop { from { opacity: 0; transform: scale(.8); } 65% { opacity: 1; transform: scale(1.04); } }
 @keyframes goal-done { from { transform: scale(0); } 45% { transform: scale(1.7); } }
-@media (prefers-reduced-motion: reduce) { #tracks #goals:is(.pop, .has-new), #tracks #goals li:is(.fresh, .written) :is(i, span) { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #tracks #goals:is(.pop, .has-new, .lit), #tracks #goals li :is(i, u), #tracks #goals li::before { animation: none !important; transition: none !important; } }
 /* On small screens it takes less room, like the recipes. */
 @media (max-width: 740px), (max-height: 500px) {
   #tracks #goals { width: 10.8rem; max-width: none; }
@@ -42,8 +53,8 @@
 }
 /* With three recipes below it there is no room for the names of what they need, above the buttons at the right. */
 @media (min-width: 741px) and (min-height: 501px) and (max-height: 960px) {
-  #goals:not([hidden], .folded) + div:has(section:nth-child(3)) ul { display: flex; flex-wrap: wrap; gap: 0 calc(12 * var(--p)); }
-  #goals:not([hidden], .folded) + div:has(section:nth-child(3)) li > :is(span:not(.no-picture), i) { display: none; }
+  #hud:has(#goals:not([hidden], .folded) + div > section:nth-child(3)) #goals + div ul { display: flex; flex-wrap: wrap; gap: 0 calc(12 * var(--p)); }
+  #hud:has(#goals:not([hidden], .folded) + div > section:nth-child(3)) #goals + div li > :is(span:not(.no-picture), i) { display: none; }
 }
 /* A test link shows one thing by itself. */
 .testing-one #goals { display: none; }

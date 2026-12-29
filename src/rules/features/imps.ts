@@ -6,12 +6,17 @@ import { PLAYER_RADIUS, STEP_MS, WALK_SPEED } from '../config';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { CAIRNS_REACH } from './cairns';
+import { SPICE } from '../spices';
+import { fedOf } from './fed';
+import { lureOf } from './lure';
 import { grudgesOf } from './grudges';
+import { QUICK } from './kinds/kind';
 import { blowOf, fullHealth, kindOf, paceOf, type ImpKind } from './kinds';
 import { REMADE } from './kinds/remade';
 import { easeOut, roam, roomAt, wayRound } from './kinds/roomy';
 import { reachOf } from './puzzle-board';
 import { reactsOf } from './reacts';
+import { isFrom } from './kinds/ranks';
 import { ALL_GARDENS } from './puzzle-places';
 import { wayAround } from './way';
 import { far } from '../numbers';
@@ -23,6 +28,9 @@ export { IMP } from './kinds/imp';
 /** The browser gets the place in this list, so add new ones at the end. */
 export const IMP_STATES = ['sprout', 'idle', 'chase', 'wind', 'pounce', 'tired', 'hurt', 'dead', 'lurk', 'peek', 'rush', 'slash', 'gather', 'bounce', 'tumble', 'swell', 'scoot', 'stunned', 'crouch', 'spring', 'snarl', 'snap', 'peel', 'brace', 'toot', 'blow', 'plug', 'topple', 'emerge', 'slap', 'dive', 'dizzy'] as const;
 export type ImpState = (typeof IMP_STATES)[number];
+
+/** Whom button squash hides people from, and how near they notice them anyway, in tiles. */
+export const SMALL: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'totter', 'whirl', 'bellstilt', 'netter']), BUMPS = 0.9;
 
 /** What a feature can tell an imp to do. */
 export interface ImpOrders {
@@ -44,7 +52,7 @@ export interface ImpOrders {
 export interface Imp {
   readonly id: number;
   readonly kind: ImpKind;
-  /** Its tier and traits as one number, see kinds/ranks.ts. 0: a plain one. */
+  /** Its step on the ladder, see kinds/ranks.ts. 0: a plain one. */
   readonly rank: number;
   x: number; z: number; facing: number;
   vx: number; vz: number;
@@ -80,6 +88,9 @@ export interface Imp {
   provoked: number;
   /** Wind on it slows it down to this part of its speed, see stacks.ts. */
   slowed?: number;
+  /** Until when it moves slowly because it hit someone with a minty dish, and whom it can't see in their smoke, see spices.ts. */
+  numb?: number;
+  lost?: { id: number; until: number };
   /** It does nothing of its own, for looking at blows (situation.ts). */
   rests?: boolean;
   /** How long it is stunned, and when it can be stunned again. */
@@ -96,6 +107,8 @@ export interface Imp {
   readonly memory: Record<string, number>;
   /** Everyone who hit it, by adventure.key(). Each of them can get a tuft. */
   readonly hitBy: Set<string>;
+  /** Whose first hit it felt without seeing where it came from, see `hides` in food.ts. */
+  grazed?: Set<string>;
   /** Where it was lately, to judge a punch by what that player saw. */
   readonly trail: { at: number; x: number; z: number }[];
 }
@@ -111,12 +124,12 @@ export const LEASH = { more: 6, close: 3, minds: 3200, heals: 200, part: 0.05, t
 const HOLLOW_EDGE = { people: 0.5, enemy: 0.8 } as const;
 /** It can give up in these. It ends an attack first. */
 const FREE: ReadonlySet<ImpState> = new Set(['idle', 'chase', 'lurk', 'peek', 'rush', 'gather']);
+/** lately: whoever tried to attack this recently still wants to. keeps: a blow or a few steps in between, up to this long, don't cost anybody their place. */
+const ASKS = { lately: 100, keeps: 4000 };
 /** What an attack begins with, and all that belongs to one. */
 const BEGINS: ReadonlySet<ImpState> = new Set(['wind', 'peek', 'snarl', 'bounce', 'emerge', 'crouch']);
 const ATTACKS: ReadonlySet<ImpState> = new Set([...BEGINS, 'pounce', 'slash', 'spring', 'snap', 'blow', 'slap']);
 
-/** A mad one winds up in this part of its usual time. */
-const QUICK = 0.7;
 /** How long it winds up, in milliseconds. */
 export const windOf = (imp: { readonly kind: ImpKind; readonly mad: boolean }) => kindOf(imp).wind * (imp.mad ? QUICK : 1);
 /** After a stun, nothing stuns the same enemy again for this long, in milliseconds. So nobody can keep one from ever doing anything. */
@@ -139,7 +152,7 @@ export const gardensIn = (things: Iterable<Thing>): GardenSpot[] =>
 
 const KEEP_TRAIL = 700;
 /** How near someone has to come to an imp for that, in tiles. */
-const BUMPS = 3.2;
+const TOUCH = 3.2;
 /** How far to each side of straight ahead someone sees, in radians. */
 const LOOKS = 1.25;
 const TAU = Math.PI * 2, STEP = STEP_MS / 1000, STRIDE = WALK_SPEED * STEP;
@@ -166,7 +179,12 @@ export class Imps {
   ) {}
 
   /** Nobody goes after people in a safe home, except for those who were sent there, as in a raid. */
-  private canFight(imp: Imp, p: Player) { return this.mayFight(p, imp) && !this.atGarden(p) && (imp.orders !== null || !isHome(this.homes, p)); }
+  private canFight(imp: Imp, p: Player) { return this.mayGoFor(imp, p) && !this.unseen(imp, p); }
+  private mayGoFor(imp: Imp, p: Player) { return !(imp.lost?.id === p.id && this.adventure.now < imp.lost.until) && this.mayFight(p, imp) && !this.atGarden(p) && (imp.orders !== null || !isHome(this.homes, p)); }
+  /** Whether what they ate hides them from it: until they attack it, bump into it, or a friend of its own calls it. */
+  unseen(imp: Imp, p: Player): boolean {
+    return !!fedOf(p).hides && SMALL.has(imp.kind) && !isFrom('elite', imp.rank) && imp.target !== p.id && !imp.hitBy.has(this.adventure.key(p)) && far(imp, p) > TOUCH;
+  }
   /** How far from its home it follows people, how soon it notices them, and how far away it loses them. All of it is more at night. */
   private ranges(imp: Imp): { roam: number; sight: number; lose: number } {
     const { roam, sight, lose } = kindOf(imp);
@@ -178,7 +196,8 @@ export class Imps {
   spawn(x: number, z: number, orders: ImpOrders | null, kind: ImpKind = 'imp', rank = 0): Imp | null {
     const { land, now } = this.adventure;
     const own = kindOf({ kind, rank }), { room, form = 0 } = own;
-    if (!land.isFree(x, z) || (!orders && isHome(this.homes, { x, z })) || (room && roomAt(land, x, z) < room)) return null;
+    // Becca wants no enemies in the ruined market, so nothing appears in there, comes in or goes after anyone inside.
+    if (!land.isFree(x, z) || land.inMarket(x, z) || (!orders && isHome(this.homes, { x, z })) || (room && roomAt(land, x, z) < room)) return null;
     const imp: Imp = {
       id: this.next++, kind, rank, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: fullHealth(own, { form }, this.adventure.gear), state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
       home: { x, z }, returning: false, provoked: -Infinity, stun: { ms: 0, again: 0, over: 0 }, via: null, stroll: { x, z, until: 0 }, orders, form, troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
@@ -204,10 +223,30 @@ export class Imps {
     if (state === 'tired') { imp.row = 0; imp.mad = false; }
   }
 
-  /** Whether it has to wait before it begins to attack, because enough others attack the same person. Only while new versions are tried, see remade.ts. */
+  /** Since when each has waited for its turn to attack, and when it last tried to. */
+  private readonly asks = new WeakMap<Imp, { since: number; last: number }>();
+  /** Whether it has to wait before it begins to attack, because enough others attack the same person, or have waited longer. Only while new versions are tried, see remade.ts. */
   private waits(imp: Imp, state: ImpState): boolean {
-    if (!REMADE.on || !BEGINS.has(state) || !FREE.has(imp.state) || imp.target === null) return false;
-    return [...this.all.values()].filter(o => o !== imp && o.target === imp.target && (ATTACKS.has(o.state) || (o.kind === 'whirl' && o.state === 'rush'))).length >= REMADE.most;
+    if (!REMADE.on || imp.target === null || !BEGINS.has(state) || !(FREE.has(imp.state) || imp.state === 'toot' || imp.state === 'hurt')) return false;
+    if (this.attacks(imp)) return this.isTheirTurn(imp);
+    const { now } = this.adventure, asked = this.asks.get(imp), ask = { since: asked && now - asked.last < ASKS.keeps ? asked.since : now, last: now };
+    const others = [...this.all.values()].filter(o => o !== imp && o.target === imp.target && o.state !== 'dead');
+    const first = others.filter(o => { const other = this.asks.get(o); return !this.attacks(o) && other && now - other.last <= ASKS.lately && (other.since < ask.since || (other.since === ask.since && o.id < imp.id)); });
+    const waits = others.filter(o => this.attacks(o)).length + first.length >= REMADE.most;
+    if (waits) this.asks.set(imp, ask); else this.asks.delete(imp);
+    return waits;
+  }
+  /** Whether as many others as may already attack the person it is after. */
+  private isTheirTurn(imp: Imp, who = imp.target): boolean {
+    if (!REMADE.on || who === null) return false;
+    return [...this.all.values()].filter(o => o !== imp && o.target === who && this.attacks(o)).length >= REMADE.most;
+  }
+  private attacks(imp: Imp): boolean { return ATTACKS.has(imp.state) || (imp.kind === 'whirl' && imp.state === 'rush'); }
+  /** It goes for this person from now on. In the middle of an attack it finishes that first if as many as may already attack them, except after a taunt. */
+  turnTo(imp: Imp, who: number) {
+    const was = this.target(imp);
+    if (this.adventure.gear && was && was.id !== who && this.attacks(imp) && this.canFight(imp, was) && this.isTheirTurn(imp, who) && !grudgesOf(this.adventure).tauntOn(imp.id)) return;
+    imp.target = who;
   }
 
   /** Where it was at a moment, for someone who saw it late. */
@@ -219,7 +258,7 @@ export class Imps {
 
   /** It goes for someone who didn't hit it. Returns whether that is news to it. */
   rouse(imp: Imp, player: Player): boolean {
-    if (imp.target !== null || !this.canFight(imp, player) || !FREE.has(imp.state)) return false;
+    if (imp.target !== null || !this.mayGoFor(imp, player) || !FREE.has(imp.state)) return false;
     imp.target = player.id; imp.returning = false; imp.provoked = this.adventure.now;
     if (imp.state === 'idle') this.set(imp, 'chase');
     return true;
@@ -284,7 +323,7 @@ export class Imps {
       if (this.adventure.gear) this.resent(imp);
       if (!this.leash(imp)) this.think(imp);
       // What throws it back does so as far as ever.
-      const pace = imp.state === 'hurt' || imp.state === 'dead' || imp.state === 'stunned' ? 1 : imp.slowed ?? 1;
+      const pace = imp.state === 'hurt' || imp.state === 'dead' || imp.state === 'stunned' ? 1 : Math.min(imp.slowed ?? 1, this.adventure.now < (imp.numb ?? 0) ? SPICE.minty.keeps : 1);
       this.move(imp, imp.vx * STEP * pace, imp.vz * STEP * pace);
       if (imp.state !== 'dead' && imp.state !== 'pounce' && imp.state !== 'scoot' && imp.state !== 'sprout' && imp.state !== 'slash') this.giveWay(imp);
       const { now } = this.adventure;
@@ -296,9 +335,12 @@ export class Imps {
 
   /** It goes for whoever it has the biggest grudge against. That ends where its leash does, but a taunt pulls it along, also from its way home. */
   private resent(imp: Imp) {
-    const grudges = grudgesOf(this.adventure), who = grudges.against(imp.id), taunted = grudges.tauntOn(imp.id) !== undefined;
-    if (!who || imp.going || !this.canFight(imp, who) || imp.state === 'dead' || !(taunted || (!imp.returning && this.keeps(imp, who)))) return;
-    imp.target = who.id;
+    const grudges = grudgesOf(this.adventure), taunted = grudges.tauntOn(imp.id) !== undefined;
+    // The smell of a sausage counts for more than a grudge, but not for more than a taunt.
+    const smells = !taunted && imp.target !== null && SMALL.has(imp.kind) && !isFrom('elite', imp.rank) ? lureOf(imp, this.adventure.players.values(), p => this.mayGoFor(imp, p) && this.keeps(imp, p)) : undefined;
+    const who = smells ?? grudges.against(imp.id);
+    if (!who || imp.going || !this.mayGoFor(imp, who) || imp.state === 'dead' || !(taunted || (!imp.returning && this.keeps(imp, who)))) return;
+    this.turnTo(imp, who.id);
     if (!taunted) return;
     imp.provoked = this.adventure.now; imp.returning = false;
     if (imp.state === 'idle') this.set(imp, 'chase');
@@ -313,6 +355,7 @@ export class Imps {
   private minds(imp: Imp, p: Player) { return p.id === imp.target && this.adventure.now - imp.provoked < LEASH.minds; }
   /** Whether it still goes after someone where they are now. */
   private keeps(imp: Imp, p: Player): boolean {
+    if (this.adventure.land.inMarket(p.x, p.z)) return false;
     if (imp.orders) return true;
     const { roam, lose } = this.ranges(imp), out = far(p, imp.home), gap = far(p, imp);
     if (this.minds(imp, p)) return true;
@@ -339,7 +382,11 @@ export class Imps {
     if (who && this.keeps(imp, who)) return false;
     // A friend who fought it too, or whom it sees, is next.
     const { sight } = this.ranges(imp), next = [...this.adventure.players.values()].filter(p => p.id !== imp.target && this.canFight(imp, p) && this.keeps(imp, p) && (imp.hitBy.has(this.adventure.key(p)) || (far(p, imp) < sight && this.sees(imp, p))));
-    if (next.length) { imp.target = next.sort((a, b) => far(a, imp) - far(b, imp))[0]!.id; return false; }
+    if (next.length) {
+      imp.target = next.sort((a, b) => far(a, imp) - far(b, imp))[0]!.id;
+      if (this.attacks(imp) && this.isTheirTurn(imp)) this.set(imp, imp.state === 'rush' ? 'tired' : 'chase');
+      return false;
+    }
     // Out of breath first.
     if (imp.state === 'rush') { this.set(imp, 'tired'); return false; }
     this.calm(imp); imp.returning = true;
@@ -430,7 +477,7 @@ export class Imps {
     const own = kindOf(imp), full = fullHealth(own, imp, this.adventure.gear);
     if (imp.hp < full && this.adventure.now % LEASH.heals < STEP_MS) imp.hp = Math.min(full, imp.hp + Math.ceil(full * LEASH.part));
     // Nobody has a share in it any more.
-    if (imp.hp >= full) imp.hitBy.clear();
+    if (imp.hp >= full) { imp.hitBy.clear(); imp.grazed = undefined; }
   }
 
   private think(imp: Imp) {
@@ -442,7 +489,7 @@ export class Imps {
     const goal = imp.orders?.goal ?? null;
     // Where the world is wide, an imp also goes for whoever walks right into it.
     const { sight: sees, lose } = this.ranges(imp), sight = sees || ((imp.kind === 'imp' || imp.kind === 'netter') && this.adventure.land.map.places ? BUMPS : 0);
-    if (sight && imp.target === null && (imp.state === 'idle' || imp.state === 'chase')) {
+    if (sight && !imp.rests && imp.target === null && (imp.state === 'idle' || imp.state === 'chase')) {
       imp.target = this.prey(imp, sight)?.id ?? null;
       if (imp.target !== null && imp.state === 'idle') this.set(imp, 'chase');
     }
@@ -511,7 +558,8 @@ export class Imps {
         const k = slides(reacts.slide); imp.vx *= k; imp.vz *= k;
         if (t < (imp.mad ? SHAKES : own.hurt) * reacts.dazed) break;
         const at = this.target(imp);
-        if (imp.mad && at) { imp.dir = to(at); this.set(imp, own.strikesBack ?? 'wind'); } else { imp.mad = false; this.set(imp, 'chase'); }
+        // One that had enough strikes back, but not while two others are at it already.
+        if (imp.mad && at && !this.isTheirTurn(imp)) { imp.dir = to(at); this.set(imp, own.strikesBack ?? 'wind'); } else { imp.mad = false; this.set(imp, 'chase'); }
         break;
       }
       // It starts afresh: whatever it was up to is forgotten.
@@ -578,6 +626,7 @@ export class Imps {
     const out = far(body, imp.home);
     if (!imp.orders && !imp.going && out > this.ranges(imp).roam + LEASH.more && out > far(imp, imp.home)) return;
     if (!imp.going && this.leavesHollow(imp, body, HOLLOW_EDGE.enemy)) return;
+    if (land.inMarket(body.x, body.z)) return;
     // Whoever is in there already may leave.
     if (!imp.orders && ((isHome(this.homes, body) && !isHome(this.homes, imp)) || (this.isNight && isKept(land, body) && !isKept(land, imp)))) return;
     imp.x = body.x; imp.z = body.z;

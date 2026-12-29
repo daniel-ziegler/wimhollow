@@ -1,0 +1,26 @@
+/* The page where the team reads what players reported. The same colors and type as the game's own panels. */
+@font-face { font-family: "Fredoka"; font-weight: 600; font-display: swap; src: url("@fontsource/fredoka/files/fredoka-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Nunito"; font-weight: 800; font-display: swap; src: url("@fontsource/nunito/files/nunito-latin-800-normal.woff2") format("woff2"); }
+:root { color-scheme: light; font: 1rem/1.45 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; color: #1d1830; background: #24504f; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: max(1.2rem, env(safe-area-inset-top)) 1rem 3rem; }
+main { max-width: 46rem; margin: auto; display: grid; gap: 1rem; }
+header, #filter { color: #f3ead2; }
+h1 { margin: 0 0 .3rem; font: 600 2rem/1.15 Fredoka, sans-serif; }
+p { margin: 0; }
+#say { margin-top: .4rem; font-weight: 700; }
+ol { display: grid; gap: .8rem; margin: 0; padding: 0; list-style: none; }
+li, .card { border: 3px solid #1d1830; border-radius: 1.2rem; background: #fbf3dc; box-shadow: 0 6px 0 rgb(29 24 48 / .42); padding: 1rem 1.1rem; }
+li { display: grid; gap: .6rem; }
+li.done { opacity: .65; }
+.words { white-space: pre-wrap; overflow-wrap: anywhere; }
+.about { color: #5d5242; font-size: .85rem; overflow-wrap: anywhere; }
+.about a { color: inherit; font-weight: 700; }
+.card { display: grid; gap: .8rem; max-width: 24rem; }
+.card label { display: grid; gap: .3rem; font-weight: 700; }
+#code { width: 100%; min-height: 2.9rem; padding: .4rem 1rem; border: 2.5px solid #1d1830; border-radius: .9rem; background: #fff; font: inherit; }
+button { justify-self: start; min-height: 2.5rem; padding: .3rem 1rem; border: 2.5px solid #1d1830; border-radius: .9rem; background: #e5cea8; color: #1d1830; font: 800 .95rem/1.2 Nunito, sans-serif; cursor: pointer; }
+button:hover { background: #f5e9d2; }
+button:disabled { opacity: .55; }
+:focus-visible { outline: 3px solid #2f7f83; outline-offset: 2px; }

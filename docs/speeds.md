@@ -39,6 +39,18 @@ The key for notes (`docs/notes.md`) works here too. Whoever doesn't have that on
 
 To end a key, take its fingerprint out again.
 
+## One computer: `/?speedtest`
+
+Send this link to anyone whose computer should be tried. It says WELL, PLAYABLE or TOO SLOW (`verdictOf` in `client/ui/speed-check.ts`), from the slowest place and from how many pictures a minute took over 100 ms. It plays as the game really runs there: the picture quality goes down by itself, and `picture 3 of 4` says how far. The seconds until it was ready include the download. The first picture at each place doesn't count, because it jumps there and all land grows at once. Nothing is sent: people copy the result and pass it on.
+
+It ends with two fights, first alone and then with three friends, which is as many as the alpha has in one world. Everyone wears a full patchwork, each another one. `/?speedtest=friends` has only those two and takes less than a minute after loading. The friends are played by the rules in the same page, so it costs a little more there than with real friends, whose rules run on the server.
+
+To find out *why* a place is slow, use the other test, `/?alone&dev&speed-test`. It leaves out one thing at a time.
+
+## Friends on an uneven connection
+
+`client/behind.ts` shows friends and enemies a little later where news comes unevenly, up to 0.25 and 0.12 seconds more than usual, and goes back by itself. In a simulated busy wifi friends stood still in 13% of all pictures before and in 1% with it, and in a slow one far away in 23% and 3%. To try it with other delays, change those in `tests/lag.test.ts`.
+
 ## How it works
 
 - `client/speed-watch.ts` counts pictures by how long they took, in all and for each square of 16 tiles, and keeps the 6 slowest of each minute. Counting takes far less than a tenth of a millisecond a picture. The graphics chip is timed for one second in fifteen, where the browser allows it. After any error it stops until the page is loaded again.

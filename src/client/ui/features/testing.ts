@@ -1,6 +1,6 @@
 // Test tools: any item, recipe or thing. Shown in dev mode only (?dev). The rules answer them where ADVENTURES says testing.
 // Only "Reset world" is for everyone, on the live game too.
-import { query, STAGE, TRY } from '../../address';
+import { AS_ALPHA, KEEPS, query, STAGE, TRY } from '../../address';
 import { ITEMS, itemsOf, RECIPES, recipesOf } from '../../../rules/items';
 import { plainOf, IMP_KIND_IDS, type ImpKind } from '../../../rules/features/kinds';
 import { isThingKind, THINGS } from '../../../rules/things';
@@ -10,13 +10,14 @@ import { BOARDS, type BoardId } from '../../../rules/features/build';
 import { RESET_WORD, RETURN_WORD } from '../../../rules/features/testing';
 import { attemptsList } from './attempts';
 import { speedsList } from './speeds';
+import { HUNTING, huntTry } from './hunt-try';
 import { NO_FILL } from '../no-fill';
 import { DEV, side, type App, type StartScreen } from './screen';
 import './testing.css';
 
-const ALONE = query.has('alone');
+const ALONE = query.has('alone') || KEEPS;
 /** Whether everyone gets "Reset world", without dev mode. A page for trying one thing starts over when it is loaded again, and a stage of the game when it is pressed again. */
-const FOR_EVERYONE = !__TRY__ && !query.has('test') && STAGE === null;
+const FOR_EVERYONE = !__TRY__ && !AS_ALPHA && !query.has('test') && STAGE === null;
 interface Question { title: string; text: string; word: string; /** A press is enough, because it is nobody else's. */ easy?: boolean; stay: string; go: string }
 const RESET: Question = {
   title: 'Reset the whole world?', word: RESET_WORD, easy: ALONE, stay: 'Keep the world', go: ALONE ? 'Start over' : 'Erase it for everyone',
@@ -56,6 +57,7 @@ export const testing: StartScreen = app => {
     b.addEventListener('click', () => { b.blur(); askReset(); });
     side().append(b);
   }
+  if (HUNTING) return huntTry(app);
   if (!DEV) return {};
   const panel = document.createElement('div');
   const button = (text: string, act: () => void) => {

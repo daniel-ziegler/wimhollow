@@ -21,12 +21,14 @@ export class Talk {
   sister: (Place & { figure: Object3D }) | null = null;
   follows = false;
   trouble = '';
-  private state: FolkNews = { stage: 'before', canPlan: false, busy: [], moth: { level: 0, says: CAST.moth.hello }, heron: { level: 0, says: CAST.heron.hello } };
+  private state: FolkNews = { stage: 'before', canPlan: false, busy: [], moth: { level: 0, says: CAST.moth.hello, can: [] }, heron: { level: 0, says: CAST.heron.hello, can: [] } };
   private sent: number | null = null;
 
   get stage() { return this.state.stage; }
   /** You could work it out from here. */
   get canPlan() { return this.state.canPlan; }
+  /** The ids of what you can pick to say to them. */
+  can(who: FolkName) { return this.state[who].can; }
   level(who: FolkName) { return this.state[who].level; }
   /** They look sad until things are put right. */
   isGlad(who: FolkName) { return this.stage === 'home' || (who === 'heron' && this.stage === 'lent'); }

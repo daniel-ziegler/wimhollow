@@ -1,4 +1,5 @@
 // What this browser believes about the world: you, moved at once, and everyone else, a moment behind.
+import type { SickleId } from '../rules/crops';
 import { layGardens } from './fencing';
 import { STEP_MS, STEPS_PER_MESSAGE } from '../rules/config';
 import { Land, type Body, type Move } from '../rules/land';
@@ -12,13 +13,14 @@ import { LANDS, type LandName } from '../rules/lands';
 import type { WorldMap } from '../rules/map';
 import type { Outfit } from './view/explorer';
 import type { ClientMessage, PlayerInfo, ServerMessage } from '../rules/protocol';
+import { Behind } from './behind';
 import { outfitFrom } from './wardrobe';
 import { round as tidy } from '../rules/numbers';
 
 export interface Spot { x: number; z: number }
 interface Sample extends Body { tick: number }
 /** hand: what they took from the item bar, which stays in their fist. holds: a weapon they wear on their back. drawn: 0 while it is there, 1 when it is in their hand, and between while it moves. flash: how white they are from a hit, up to 1. */
-export interface Person { id: number; name: string; look: number; /** What they picked, and how that is drawn, in place of the cloak that goes with `look`. */ picks?: Picks; outfit?: Outfit; /** An outfit over their own clothes, which hides all of them but the face. */ wears: OutfitId | null; /** Their own screen for choosing a look is open, which shows them without it. */ picking?: boolean; samples: Sample[]; shown: Body; walking: boolean; pose: Pose | null; /** How far their figure leans away from where they stand, in tiles. The camera doesn't go along. */ lunge?: { readonly x: number; readonly z: number } | null; hand: ItemId | null; /** What is in that fist for a moment instead, such as while they eat. */ shows?: ItemId | null; /** How many waterings are in their pail. */ water?: number; /** Whether the weapon they hold is only light. */ ethereal?: boolean; /** How much bigger than usual their weapon is. */ giant?: number; holds: ItemId | null; /** They threw what they hold, and it isn't back yet. */ empty?: boolean; drawn: number; flash: number; /** Whether they were seen turning on the spot, as only a mouse makes people do. */ aims: boolean; /** A shield on their arm: how far it is raised, from 0 to 1, and how hard it was just hit. */ shield: { up: number; hit: number } | null; /** What hangs from their free hand or lies in it: an off-hand other than a shield or a quiver. */ off: ItemId | null; /** The quiver on their back. */ quiver: ItemId | null; /** What part of their health they have, as a friend sees it. */ well: number }
+export interface Person { id: number; name: string; look: number; /** What they picked, and how that is drawn, in place of the cloak that goes with `look`. */ picks?: Picks; outfit?: Outfit; /** An outfit over their own clothes, which hides all of them but the face. */ wears: OutfitId | null; /** Their own screen for choosing a look is open, which shows them without it. */ picking?: boolean; samples: Sample[]; shown: Body; walking: boolean; pose: Pose | null; /** How far their figure leans away from where they stand, in tiles. The camera doesn't go along. */ lunge?: { readonly x: number; readonly z: number } | null; hand: ItemId | null; /** What is in that fist for a moment instead, such as while they eat. */ shows?: ItemId | null; /** How many waterings are in their pail. */ water?: number; /** Their sickle at its best, once a whetstone has given it another blade. */ sharp?: SickleId | null; /** Whether the weapon they hold is only light. */ ethereal?: boolean; /** How much bigger than usual their weapon is. */ giant?: number; holds: ItemId | null; /** They threw what they hold, and it isn't back yet. */ empty?: boolean; drawn: number; flash: number; /** Whether they were seen turning on the spot, as only a mouse makes people do. */ aims: boolean; /** A shield on their arm: how far it is raised, from 0 to 1, and how hard it was just hit. */ shield: { up: number; hit: number } | null; /** What hangs from their free hand or lies in it: an off-hand other than a shield or a quiver. */ off: ItemId | null; /** The quiver on their back. */ quiver: ItemId | null; /** What part of their health they have, as a friend sees it. */ well: number }
 /** How a feature holds someone for a moment, such as while they punch. Only for looks. turn: which way they face. lean: forward, in radians. lie: 1 is flat on their back.
  * twist: the body turned at the hips, with the left shoulder forward. drop: how far they crouch. stride: the left foot set forward, or with less than 0 the right one.
  * blade: where a held thing points, see Blade. It takes over the first arm.
@@ -36,13 +38,21 @@ export interface Blade { yaw: number; elev: number; wrist: number; roll: number;
   hands?: { yaw: number; elev: number };
   /** For the Silver Staff: how far the hands have slid down from its middle to its end, in tiles. */
   slide?: number;
+  /** For the Silver Spear: how far both hands hold it across the body with the elbows in, whatever the rest says, from 0 to 1. */
+  relaxed?: number;
   /** For an axe or a pickaxe: how far up its handle the other hand holds it, in tiles from the first one, and how firmly, from 0 to 1. */
   second?: { at: number; firm: number };
   /** For a bow. straight: how far it points the way the person faces, wherever the arm goes, from 0 to 1. pull: how far the string is back, up to 1, and below 0 it swings through. fingers: how firmly the other hand holds the string, from 0 to 1. */
-  straight?: number; pull?: number; fingers?: number; /** Its elbow: how far it runs ahead of the hand on the way back, in tiles, how high it is, from 0 to 1, and how far it goes around behind the back. */ elbow?: readonly [ahead: number, high: number, behind?: number]; /** Where that hand is when it isn't on the string: tiles behind, above and beside the grip. */ hand?: readonly [number, number, number] }
+  straight?: number; pull?: number; /** How far the top of a bow is tipped forward by a shot, in radians. Otherwise it stands upright. */ kicks?: number; fingers?: number; /** Its elbow: how far it runs ahead of the hand on the way back, in tiles, how high it is, from 0 to 1, and how far it goes around behind the back. */ elbow?: readonly [ahead: number, high: number, behind?: number]; /** Where that hand is when it isn't on the string: tiles behind, above and beside the grip. */ hand?: readonly [number, number, number] }
 
 /** How far behind the newest news others are shown, in steps. Hides uneven arrival. */
 const BEHIND = 2.5;
+/** At most this much longer on an uneven connection, in milliseconds. */
+const MOST_BEHIND = 250;
+/** How softly people move then, at most, in milliseconds. */
+const SOFTEST = 110;
+/** Someone's own steps can come late too. After a break of up to this many steps they are shown walking on through it, and not standing and then rushing. */
+const WALKS_ON = 9;
 /** Someone who stands still tells the others that they turned at most this often, in milliseconds, and only if they turned this far. */
 const TELL_TURN = { every: 250, from: 0.12 };
 
@@ -89,6 +99,7 @@ export class Game {
   private told: { face: number | null; at: number } = { face: null, at: 0 };
   private clock: number | null = null; // server tick minus local time in steps
   corrections = 0;
+  private readonly behind = new Behind(MOST_BEHIND);
 
   private map: WorldMap;
 
@@ -116,7 +127,7 @@ export class Game {
         for (const recipe of m.adventure?.recipes ?? []) this.recipes.add(recipe);
         this.people.clear();
         this.you = m.you;
-        this.clock = m.tick - now / STEP_MS;
+        this.clock = m.tick - now / STEP_MS; this.behind.clear();
         this.pending = []; this.outbox = []; this.seq = 0; this.spare = 0; this.slip = { x: 0, z: 0 }; this.told = { face: null, at: 0 }; this.pulls = [];
         for (const p of m.players) this.meet(p, m.tick);
         this.body = { ...this.me!.shown };
@@ -129,13 +140,18 @@ export class Game {
         this.clock ??= guess;
         // Follow late news slowly and early news quickly.
         this.clock += (guess - this.clock) * (guess > this.clock ? 0.3 : 0.02);
+        this.behind.late((this.clock - guess) * STEP_MS);
         for (const [id, x, z, facing] of m.moved) {
           if (id === this.you) { this.correct(x, z, m.ack ?? 0); continue; }
           const person = this.people.get(id);
           if (!person) continue;
           const last = person.samples.at(-1)!;
           // Nothing is sent about people who stand still, so mark when they set off.
-          if (m.tick - last.tick > 2) person.samples.push({ ...last, tick: m.tick - 1 });
+          const gap = m.tick - last.tick, before = person.samples.at(-2);
+          if (gap > 2) {
+            const walked = before !== undefined && last.tick - before.tick <= 2 && Math.hypot(last.x - before.x, last.z - before.z) > 0.05;
+            if (walked && gap <= WALKS_ON) this.behind.late((gap - 1) * STEP_MS); else person.samples.push({ ...last, tick: m.tick - 1 });
+          }
           person.aims ||= x === last.x && z === last.z && facing !== last.facing;
           person.samples.push({ x, z, facing, tick: m.tick });
           if (person.samples.length > 40) person.samples.shift();
@@ -224,8 +240,17 @@ export class Game {
       facing: turning(me, this.body.facing, TURNS.usual + TURNS.settling * this.settling, elapsedMs),
     };
     this.settling = Math.max(0, this.settling - elapsedMs / TURNS.lasts);
-    const at = this.tickNow(now) - BEHIND;
-    for (const person of this.people.values()) if (person !== me) show(person, at, elapsedMs);
+    this.behind.frame(elapsedMs);
+    const at = this.tickNow(now) - BEHIND - this.behind.extra / STEP_MS;
+    for (const person of this.people.values()) if (person !== me) { const { x, z } = person.shown; show(person, at, elapsedMs); this.soften(person, x, z, elapsedMs); }
+  }
+
+  /** On an uneven connection, steps that came late arrive together. Then people hurry a little for longer, in place of a jump. */
+  private soften({ shown }: Person, x: number, z: number, elapsedMs: number) {
+    const slow = Math.min(SOFTEST, this.behind.extra * 0.6), far = Math.hypot(shown.x - x, shown.z - z);
+    if (slow < 1 || far > 3) return; // or they were put somewhere else
+    const share = Math.exp(-elapsedMs / slow);
+    shown.x += (x - shown.x) * share; shown.z += (z - shown.z) * share;
   }
 
   /** You are in something that moves, such as a canoe: you are there, whatever steps you took. */

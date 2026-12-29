@@ -4,7 +4,8 @@ import { STEP_MS } from '../rules/config';
 import { bossesOf } from '../rules/features/bosses';
 import { isIn, outOf } from '../rules/features/bosses/marks';
 import { wornBy } from '../rules/features/gear';
-import { drainPlayer, healthOf, HERO, isDown, WEAPONS, weaponOf } from '../rules/features/combat';
+import { drainPlayer, healthOf, HERO, impsIn, isDown, WEAPONS, weaponOf } from '../rules/features/combat';
+import { kindOf } from '../rules/features/kinds';
 import { isTucked, TOAD, toadOf, type ToadNews } from '../rules/features/toad';
 import type { ServerMessage } from '../rules/protocol';
 import type { Player, World } from '../rules/world';
@@ -15,13 +16,17 @@ interface Danger { x: number; z: number; radius: number; seen: number; until: nu
 
 /** How long they need to notice an attack, in milliseconds. */
 const NOTICES = 350;
-const FAR = 14;
+const FAR = 14, HUNTS_WITHIN = 9;
 
 export class Helpers {
   private readonly all: Helper[] = [];
   private dangers: Danger[] = [];
   /** They stand still and are hurt again and again, to practice healing on. */
   practice = false;
+  /** While they practice, every second one runs in a circle around their leader, to try healing somebody who moves. */
+  runs = false;
+  /** Set to let them fight every enemy nearby, and not only bosses. It lets whoever joins into the adventure, with their gear. */
+  hunts: ((player: Player) => void) | null = null;
 
   /** leader: whom they follow, and whose weapon they copy. */
   constructor(private readonly world: World, private readonly adventure: Adventure, private readonly leader: Player, private readonly tell: (message: ServerMessage) => void) {}
@@ -39,7 +44,7 @@ export class Helpers {
       const n = this.all.length + 1, { x, z } = this.leader, beside = this.practice ? 3 : 1.5, player = this.world.join(`Helper ${n}`, n * 3, { x: x + (n % 2 ? beside : -beside), z: z + 0.5, facing: 0 });
       this.all.push({ player, seq: 0, freeAt: 0, blows: 0 });
       this.tell({ t: 'joined', player: { id: player.id, name: player.name, look: player.look, x: player.x, z: player.z, facing: 0 } });
-      this.adventure.joined(player);
+      if (this.hunts) this.hunts(player); else this.adventure.joined(player);
     }
   }
 
@@ -56,7 +61,7 @@ export class Helpers {
   /** Call before each step of the world. */
   step() {
     const { now } = this.adventure;
-    if (this.practice) { for (const h of this.all) this.stand(h, now); return; }
+    if (this.practice) { this.all.forEach((h, i) => { this.stand(h, now); if (this.runs && i % 2) this.circle(h, now); }); return; }
     this.dangers = this.dangers.filter(d => d.until > now);
     this.all.forEach((helper, i) => this.play(helper, i, now));
   }
@@ -69,11 +74,25 @@ export class Helpers {
     if (now >= h.freeAt) { drainPlayer(adventure, me, most * 0.75); h.freeAt = now + 2000; }
   }
 
+  private circle(h: Helper, now: number) {
+    const { leader, adventure } = this, me = h.player;
+    if (isDown(adventure, me)) return;
+    const way = now / 1400, dx = leader.x + Math.sin(way) * 3.2 - me.x, dz = leader.z + Math.cos(way) * 3.2 - me.z, long = Math.max(1, Math.hypot(dx, dz));
+    if (long > 0.1) this.world.receive(me, ++h.seq, [{ dx: dx / long, dz: dz / long }]);
+  }
+
+  /** The closest enemy that is near the leader too. */
+  private nearest(me: Player) {
+    const gap = (i: { x: number; z: number }, to: Player) => Math.hypot(i.x - to.x, i.z - to.z);
+    const imp = [...impsIn(this.adventure).values()].filter(i => i.state !== 'dead' && gap(i, this.leader) < HUNTS_WITHIN).sort((a, b) => gap(a, me) - gap(b, me))[0];
+    return imp ? { x: imp.x, z: imp.z, radius: kindOf(imp).target, near: kindOf(imp).target + 0.5 } : null;
+  }
+
   private play(h: Helper, i: number, now: number) {
     const { adventure, leader } = this, me = h.player, boss = toadOf(adventure);
     if (isDown(adventure, me)) return;
     const mine = weaponOf(wornBy(adventure, me)), wanted = weaponOf(wornBy(adventure, leader)) === 'fists' ? 'fists' : 'thorn_sword';
-    if (mine !== wanted) { if (wanted === 'thorn_sword') adventure.give(me, { thorn_sword: 1 }); else adventure.take(me, { thorn_sword: 1 }); }
+    if (!this.hunts && mine !== wanted) { if (wanted === 'thorn_sword') adventure.give(me, { thorn_sword: 1 }); else adventure.take(me, { thorn_sword: 1 }); }
     if (Math.hypot(me.x - leader.x, me.z - leader.z) > FAR) { adventure.moveTo(me, leader.x + 1.5, leader.z + 0.5); return; }
 
     let dx = 0, dz = 0, flees = false;
@@ -81,14 +100,14 @@ export class Helpers {
     const near = (at: { x: number; z: number }, radius: number) => Math.hypot(me.x - at.x, me.z - at.z) < radius + 0.2;
     for (const d of this.dangers) if (now >= d.seen && near(d, d.radius)) flee(d, 2);
 
-    const alive = boss && boss.act !== 'beaten' && boss.act !== 'rise' && !isTucked(boss.act) ? boss : null, weapon = WEAPONS[wanted];
+    const alive = boss && boss.act !== 'beaten' && boss.act !== 'rise' && !isTucked(boss.act) ? boss : null, weapon = WEAPONS[this.hunts ? mine : wanted];
     if (alive) {
       const age = alive.age * STEP_MS, sweeps = alive.act === 'slash' ? TOAD.slash.lands : TOAD.double.lands[1];
       if (alive.act === 'smash' && age > NOTICES && age < TOAD.smash.lands * 1000 + 250 && near(alive.aim, TOAD.shock.reach)) { flee(alive.aim); flee(alive, 0.5); }
       if ((alive.act === 'slash' || alive.act === 'double') && age > NOTICES && age < sweeps * 1000 && near(alive, TOAD.slash.radius)) flee(alive);
     }
     // The later bosses say themselves what is about to hurt.
-    const other = bossesOf(adventure).find(b => b.act !== 'beaten' && b.act !== 'rise' && b.act !== 'home' && Math.hypot(b.x - leader.x, b.z - leader.z) < FAR * 2) ?? null, foe = alive ? { x: alive.x, z: alive.z, radius: TOAD.radius, near: 1.9 } : other && { x: other.x, z: other.z, radius: other.radius, near: other.body + 0.55 };
+    const other = bossesOf(adventure).find(b => b.act !== 'beaten' && b.act !== 'rise' && b.act !== 'home' && Math.hypot(b.x - leader.x, b.z - leader.z) < FAR * 2) ?? null, foe = alive ? { x: alive.x, z: alive.z, radius: TOAD.radius, near: 1.9 } : other && { x: other.x, z: other.z, radius: other.radius, near: other.body + 0.55 } || (this.hunts && this.nearest(me));
     for (const { mark, since } of other?.dangers ?? []) {
       if (since * 1000 < NOTICES || !isIn(mark, me, 0.45)) continue;
       // Behind a boulder if one is close, and else straight out.

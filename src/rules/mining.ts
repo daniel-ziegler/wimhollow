@@ -73,16 +73,18 @@ export const FINDS = {
 } as const satisfies Record<Ore, Record<Rarity, ItemId>>;
 /** The share of plain rocks that hold one, with a plain pickaxe, no luck and no perfect blow. */
 const ODDS: Record<Rarity, number> = { rare: 1 / 15, epic: 1 / 15_000 };
-/** How many times as likely each gets with a pickaxe, with luck, and if every blow was perfect. They multiply, so it takes all of them together. */
-export const BETTER: Record<Rarity, { pick: Record<PickId, number>; lucky: number; perfect: number }> = {
-  rare: { pick: { pick_stone: 1, pick_amber: 1.4, pick_silver: 2 }, lucky: 2.5, perfect: 2.4 },
-  epic: { pick: { pick_stone: 1, pick_amber: 2, pick_silver: 4 }, lucky: 4, perfect: 3.125 },
+/** How many times as likely each gets with a pickaxe, and if every blow was perfect. CLOVER comes on top. They multiply, so it takes all of them together. */
+export const BETTER: Record<Rarity, { pick: Record<PickId, number>; perfect: number }> = {
+  rare: { pick: { pick_stone: 1, pick_amber: 1.4, pick_silver: 2 }, perfect: 2.4 },
+  epic: { pick: { pick_stone: 1, pick_amber: 2, pick_silver: 4 }, perfect: 3.125 },
 };
 /** Boots of four-leaf clover bring luck. */
 export const LUCKY: ItemId = 'clover_boots';
+/** How many times as likely they make every rare find, of any rarity: from rocks and trees, and heirloom seeds. */
+export const CLOVER = 1.2;
 /** perfect: the share of someone's blows on this rock that were perfect. */
-export function oddsOf(ore: Ore, pick: PickId, lucky: boolean, perfect: number): Record<Rarity, number> {
-  const of = (r: Rarity) => ODDS[r] * ORES[ore].hides[r] * BETTER[r].pick[pick] * (lucky ? BETTER[r].lucky : 1) * (1 + (BETTER[r].perfect - 1) * perfect);
+export function oddsOf(ore: Ore, pick: PickId, lucky: boolean, perfect: number, luck = 1): Record<Rarity, number> {
+  const of = (r: Rarity) => ODDS[r] * ORES[ore].hides[r] * BETTER[r].pick[pick] * (lucky ? CLOVER : 1) * (1 + (BETTER[r].perfect - 1) * perfect) * luck;
   return { rare: of('rare'), epic: of('epic') };
 }
 export const roll = (odds: Record<Rarity, number>, chance: number): Rarity | null => (chance < odds.epic ? 'epic' : chance < odds.epic + odds.rare ? 'rare' : null);

@@ -3,6 +3,7 @@
 import { BELLSTILT, cloudsIn, dropCloud, followCaster, shootPetal, tell } from '../bellstilt-cloud';
 import type { Imp } from '../imps';
 import type { Kind, KindStep } from './kind';
+import { moreOf } from './more';
 import { wayRound } from './roomy';
 
 const { hp, radius, target, speed, stroll, room, sight, lose, range, again, tired, away, cloud, petal } = BELLSTILT;
@@ -25,6 +26,8 @@ export const BELLSTILT_KIND: Kind = {
   think: (imp, step) => today(imp, step),
 };
 
+/** Between two petals that fly at once, in radians. How much later a cloud under somebody opens than its own, and how big it is next to that. */
+const FAN = 0.3, LATER = 450, UNDER = 0.7;
 /** What its new version changes: the time between two clouds, what a petal does, and that it can be felled. */
 export interface Stilts { again: number; petal: number; lies?: number; safe?: number }
 export const stilted = (own: Stilts) => function think(imp: Imp, step: KindStep): boolean {
@@ -49,7 +52,7 @@ export const stilted = (own: Stilts) => function think(imp: Imp, step: KindStep)
         if (memory.aims) {
           const spot = { x: memory.aimX!, z: memory.aimZ! };
           slow(12); turn(to(spot), 9);
-          if (now >= memory.shot) { memory.aims = 0; memory.shot = now + petal.every / step.haste; shootPetal(adventure, imp, spot, step.blow(own.petal)); }
+          if (now >= memory.shot) { memory.aims = 0; memory.shot = now + petal.every / step.haste; for (let i = 0; i <= moreOf('petals', imp.rank); i++) { const a = to(spot) + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * FAN; shootPetal(adventure, imp, { x: imp.x + Math.sin(a), z: imp.z + Math.cos(a) }, step.blow(own.petal)); } }
           return true;
         }
       } else { delete memory.shot; memory.aims = 0; }
@@ -65,7 +68,9 @@ export const stilted = (own: Stilts) => function think(imp: Imp, step: KindStep)
         // Too many hits in a row bring it here by itself. Without a cloud ready it only gets away.
         if (now < (memory.next ?? 0)) { imp.row = 0; imp.mad = false; set('chase'); return true; }
         const at = who ?? goal, close = at !== null && far(at) < cloud.near;
-        memory.dropped = imp.since; memory.firm = 0; memory.began = now; memory.opens = dropCloud(adventure, imp.x, imp.z, imp, (close ? cloud.rushed : cloud.warns) / step.haste, step.blow(cloud.damage), step.reach).opens; memory.next = now + own.again;
+        memory.dropped = imp.since; memory.firm = 0; memory.began = now; memory.opens = dropCloud(adventure, imp.x, imp.z, imp, (close && !memory.felled ? cloud.rushed : cloud.warns) / step.haste, step.blow(cloud.damage), step.reach).opens; memory.next = now + own.again;
+        // A higher one makes whoever it goes for move too.
+        if (who && moreOf('clouds', imp.rank)) dropCloud(adventure, who.x, who.z, imp, (cloud.warns + LATER) / step.haste, step.blow(cloud.damage), step.reach * UNDER);
       }
       // Only a blow right at the start stops it.
       if (now >= memory.began! + (memory.opens! - memory.began!) * cloud.stops) { if (own.lies) memory.firm = 1; else imp.mad = true; }
@@ -74,7 +79,13 @@ export const stilted = (own: Stilts) => function think(imp: Imp, step: KindStep)
     }
     case 'pounce': slow(12); if (t >= 300) { imp.mad = false; imp.row = 0; set('tired'); } return true;
     // Its bell lies on the ground.
-    case 'topple': slow(12); if (t >= (own.lies ?? 0)) { imp.row = 0; imp.mad = false; memory.stands = now + (own.safe ?? 0); memory.next = Math.max(memory.next ?? 0, now + BELLSTILT.retry); set('chase'); } return true;
+    case 'topple':
+      slow(12);
+      if (t < (own.lies ?? 0)) return true;
+      imp.row = 0; imp.mad = false; memory.stands = now + (own.safe ?? 0);
+      // It gets up in a cloud, which nothing stops. It takes its time with that one, because people are right beside it.
+      if (who && own.lies) { memory.next = now; set('wind'); } else { memory.next = Math.max(memory.next ?? 0, now + BELLSTILT.retry); set('chase'); }
+      return true;
     default: return false;
   }
 };

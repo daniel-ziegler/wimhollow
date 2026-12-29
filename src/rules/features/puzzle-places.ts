@@ -1,6 +1,7 @@
 // Where every puzzle of a world with gear lies, and which board is there. What they teach is in rules/teaches.ts.
 // To swap a board, change its line here and nothing else: the world lays the new one the next time it starts, and what people learned stays.
 import type { Adventure } from '../adventure';
+import { CAVES, risesOn } from '../cave';
 import { wildCrop } from '../crops';
 import type { Spot } from '../hollow';
 import type { Land } from '../land';
@@ -15,7 +16,7 @@ import { GARDENS, type Garden } from './puzzle-board';
 /** A puzzle's name, which is saved once it has taught something. Never rename one. */
 export type PuzzlePlace = string;
 
-const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'chopping_table', 'stone_wall', 'stone_gate', 'lantern'];
+const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern'];
 /** The gardens that every world has. */
 const FIRST_THREE: { readonly [id: string]: PuzzlePlace } = { first: 'garden1', pen: 'garden2', glen: 'garden3' };
 
@@ -56,12 +57,17 @@ export const GEAR_GARDENS: readonly Garden[] = EXTRA.map(({ board: id, x = 0, z 
 export const ALL_GARDENS: readonly Garden[] = [...GARDENS, ...GEAR_GARDENS];
 const IN_GEAR_WORLD = ALL_GARDENS.slice(0, IN_GEAR);
 const moved = new WeakMap<Places, readonly Garden[]>();
-/** Every garden of a land, in the order they are solved. On land with places of its own, all but the first three lie elsewhere and are open from the start. */
-export function gardensOf({ places }: Pick<WorldMap, 'places'>, gear: boolean): readonly Garden[] {
+/** Every garden of a land, in the order they are solved. On land with places of its own, all but the first three lie elsewhere and are open from the start. Where puzzles come out of the ground, all of them are. */
+export function gardensOf(map: Pick<WorldMap, 'places' | 'divided' | 'cave'>, gear: boolean): readonly Garden[] {
+  const { places } = map;
   if (!gear) return GARDENS;
   if (!places) return IN_GEAR_WORLD;
   let gardens = moved.get(places);
-  if (!gardens) moved.set(places, gardens = ALL_GARDENS.map(garden => { const at = places.gardens[garden.id]; return at ? { ...garden, x: at[0], z: at[1], alone: true } : garden; }));
+  if (!gardens) moved.set(places, gardens = ALL_GARDENS.map(garden => {
+    const at = places.gardens[garden.id], cave = risesOn(map) && !isMissing(map, garden.id) ? CAVES.find(c => c.board === garden.id) ?? { board: garden.id, place: placeOfGarden(garden.id)! } : undefined;
+    // A cave gives what the last of the first three kept in its chest.
+    return at || cave ? { ...garden, x: cave?.x ?? at?.[0] ?? garden.x, z: cave?.z ?? at?.[1] ?? garden.z, alone: true, ...(cave && { chest: false, cave }) } : garden;
+  }));
   return gardens;
 }
 export const placeOfGarden = (id: string): PuzzlePlace | undefined => FIRST_THREE[id] ?? EXTRA.find(e => e.board === id)?.place;

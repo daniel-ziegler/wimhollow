@@ -1,7 +1,7 @@
 // The workbench screen. It looks like the bag's recipes and uses the same styles, from bag.css.
 import { enoughFor, needsFor, type CraftingNews } from '../../../rules/features/crafting';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
-import { givesFor, itemInfo, ITEMS, listItems, RECIPES, replacedBy, toolSlotOf, type ItemId, type RecipeId } from '../../../rules/items';
+import { givesFor, isKeepsake, itemInfo, ITEMS, listItems, RECIPES, replacedBy, toolSlotOf, wearOf, type ItemId, type RecipeId } from '../../../rules/items';
 import { inOrder, onShelves } from '../recipe-order';
 import { kindLine, onlyOne, tipBody } from '../tip';
 import { underlined } from '../words';
@@ -103,7 +103,7 @@ export const crafting: StartScreen = app => {
       return `<li class="${enough ? 'enough' : ''}" ${game.gear ? `data-tip="${item}"` : ''}>${picture(item)}<span>${ITEMS[item].name}</span><b>${mine}/${wanted}</b><i>${enough ? TICK : ''}</i></li>`;
     }).join(''));
     // A second patch of a kind, or a second tool, has no use, so it says so where people choose how many.
-    const again = game.gear && !!toolSlotOf(makes) && have(shown) > 0, spare = game.gear && (onlyOne(makes) || toolSlotOf(makes)) ? have(shown) ? 'You have one already' : count > 1 ? 'You can only use one' : null : null;
+    const again = game.gear && !!toolSlotOf(makes) && have(shown) > 0, spare = game.gear && (onlyOne(makes) || toolSlotOf(makes) || itemInfo(makes).own) ? have(shown) ? 'You have one already' : count > 1 ? 'You can only use one' : null : null;
     get('.amount b').textContent = max ? spare ?? `Enough for ${max}` : short.length === 1 ? `You need ${short[0]![1] - (game.bag[short[0]![0]] ?? 0)} more ${ITEMS[short[0]![0]].name}` : 'You need more resources';
     less.disabled = !max || count <= 1; more.disabled = count >= max;
     const part = (n: number) => (max > 1 ? (n - 1) / (max - 1) * 100 : 0);
@@ -220,7 +220,7 @@ export const crafting: StartScreen = app => {
       if (!said.made) { draw(); return; }
       const { makes } = RECIPES[said.made];
       const tool = game.gear ? toolSlotOf(makes) : undefined, old = tool ? replacedBy(RECIPES[said.made].needs, makes) : null, sews = isPatch(makes) && canSew(game), now = sews ? 'Open it' : tool === 'wand' ? 'Build now' : itemInfo(makes).use ? `${itemInfo(makes).use} it now` : '';
-      tell(`${picture(makes)}${said.count * givesFor(said.made) > 1 ? `${said.count * givesFor(said.made)} × ` : ''}${ITEMS[makes].name} ${sews ? 'is in your Patchwork' : old ? `replaces your ${ITEMS[old].name}` : tool ? 'is with your tools' : 'added to your bag'}${now ? `<button type="button">${now}${hands.touch ? '' : ' <kbd>P</kbd>'}</button>` : ''}`, !!now);
+      tell(`${picture(makes)}${said.count * givesFor(said.made) > 1 ? `${said.count * givesFor(said.made)} × ` : ''}${ITEMS[makes].name} ${sews ? 'is in your Patchwork' : old ? `replaces your ${ITEMS[old].name}` : tool ? 'is with your tools' : wearOf(makes) || isKeepsake(makes) || isPatch(makes) ? 'added to your bag' : 'is in your hand'}${now ? `<button type="button">${now}${matchMedia('(pointer: coarse)').matches ? '' : ' <kbd>P</kbd>'}</button>` : ''}`, !!now);
       ready = now ? makes : null;
       const from = card.querySelector('header > :is(img, .no-picture)')?.getBoundingClientRect();
       if (from && windowed()) handOver.made(makes, from);

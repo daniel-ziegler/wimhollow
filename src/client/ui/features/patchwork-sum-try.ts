@@ -1,0 +1,31 @@
+// Only for trying the patchwork: a box of the test page, below the game's window. /?test=patch-panel has few and many patches.
+import { PANEL_BOARDS, sewnName, type SewnId } from '../../../rules/features/feel-try';
+import { FREE } from './patchwork-snap';
+import { side } from './screen';
+import { button, row } from './try-parts';
+import './patchwork-sum-try.css';
+
+/** put: puts a whole board on. */
+export function patchTry({ put, now }: { put: (id: SewnId) => void; now: () => SewnId | undefined }) {
+  const box = document.createElement('div'), title = document.createElement('p'), on: [HTMLElement, () => boolean][] = [];
+  let shown: string | null = null;
+  const add = (name: string, act: () => void, is: () => boolean) => { const b = button(name, act); on.push([b, is]); return b; };
+  title.textContent = 'Test page, not part of the game';
+  box.className = 'panel-try'; box.hidden = true;
+  const rows: Readonly<Record<string, readonly HTMLElement[]>> = { 'patch-panel': [row('', ...PANEL_BOARDS.map(id => add(sewnName(id), () => put(id), () => now() === id))).part],
+    'smooth-patchwork': [row('Where a patch can’t go', ...([[true, 'Free where it can’t go'], [false, 'Snaps everywhere, as before']] as const).map(([free, name]) => add(name, () => { FREE.on = free; again(); }, () => FREE.on === free))).part] };
+  const again = () => { for (const [b, is] of on) b.setAttribute('aria-pressed', String(is())); };
+  box.append(title, ...Object.values(rows).flat());
+  side().append(box);
+  return {
+    again,
+    /** Which entry is being tried while the bag is open, or null. */
+    show(entry: string | null) {
+      if (entry === shown) return;
+      const mine = entry ? rows[entry] : undefined;
+      shown = entry; box.hidden = !mine; document.body.classList.toggle('tries-panel', !!mine);
+      for (const part of Object.values(rows).flat()) part.hidden = !mine?.includes(part);
+      if (mine) side().inert = false;
+    },
+  };
+}

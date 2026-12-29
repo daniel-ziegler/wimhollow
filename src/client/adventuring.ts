@@ -5,6 +5,7 @@ import { APART } from './address';
 import { USE_REACH } from '../rules/config';
 import type { Scenery } from '../rules/map';
 import type { Move } from '../rules/land';
+import { cropOf } from '../rules/crops';
 import type { FeatureName } from '../rules/features';
 import type { Packed } from '../rules/features/bag';
 import { itemInfo, type ItemId } from '../rules/items';
@@ -42,7 +43,7 @@ export class Adventuring implements App {
   private readonly screens: [FeatureName, Screen][] = [];
   private readonly scenes: [FeatureName, Scene][] = [];
   /** Over whatever E would use. */
-  private readonly button = overButton(() => this.use());
+  private readonly button = overButton(() => this.use(), () => !this.offer && this.target?.kind === 'planter' && cropOf(this.target) === null);
   private target: Thing | null = null;
   /** What E does instead, because it is closer than any thing. */
   private offer: Offer | null = null;

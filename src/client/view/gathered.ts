@@ -62,11 +62,18 @@ function capAt(t: number): [out: number, up: number] {
   const u = (t - 0.4) / 0.6 * Math.PI / 2;
   return [0.9 * Math.max(0, Math.cos(u)) ** 0.72 + 0.05 * Math.sin(Math.min(Math.PI, u * 5)), -0.01 + 0.82 * Math.sin(u)];
 }
-/** Three blue mushrooms with pale spots. The caps shine and the stems don't. */
-export function glowcaps() {
+/** One mushroom of a clump: where its foot is, how tall, how wide its cap, how it leans, the way to each spot from the middle of the cap and how wide that is, and how thick its stem is. */
+type Cap = readonly [x: number, z: number, tall: number, wide: number, lean: number, turn: number, spots: readonly (readonly [number, number, number, number])[], thick?: number];
+const BIG_SPOTS = [[0, 1, 0.25, 0.2], [-0.62, 0.62, 0.5, 0.17], [0.45, 0.62, 0.62, 0.22], [-0.15, 0.3, 0.95, 0.16], [0.92, 0.35, 0.2, 0.16], [-0.95, 0.25, 0.12, 0.12], [0.62, 0.14, 0.82, 0.1], [-0.68, 0.14, 0.8, 0.1], [0.6, 0.8, -0.4, 0.15], [-0.5, 0.8, -0.5, 0.14]] as const;
+const FEW_SPOTS = [[0.1, 1, 0.3, 0.24], [-0.6, 0.5, 0.65, 0.2], [0.55, 0.45, 0.7, 0.23], [0, 0.14, 1, 0.14], [0.95, 0.5, 0, 0.17]] as const, SMALL_SPOTS = [[0, 1, 0.35, 0.25], [-0.6, 0.45, 0.7, 0.2], [0.5, 0.3, 0.85, 0.22], [-0.95, 0.5, 0, 0.17]] as const;
+/** As people pick them up. */
+const CLUMP: readonly Cap[] = [[-0.02, -0.06, 0.42, 0.37, 0.05, 0.1, BIG_SPOTS], [0.36, 0.14, 0.22, 0.2, -0.26, 0.16, FEW_SPOTS], [-0.36, 0.2, 0.15, 0.16, 0.3, 0.2, SMALL_SPOTS]];
+/** As they grow: on long, thin stems, one above the other. */
+export const TALL_CLUMP: readonly Cap[] = [[-0.03, -0.16, 1.32, 0.38, 0.06, 0, BIG_SPOTS, 0.6], [0.24, 0, 0.92, 0.27, -0.16, 0.06, FEW_SPOTS, 0.7], [-0.27, 0.04, 0.66, 0.29, 0.17, 0.08, FEW_SPOTS, 0.7], [0.1, 0.24, 0.36, 0.2, -0.12, 0.2, SMALL_SPOTS, 0.8], [-0.2, 0.36, 0.17, 0.13, 0.15, 0.2, SMALL_SPOTS, 0.9]];
+/** Blue mushrooms with pale spots. The caps shine and the stems don't. */
+export function glowcaps(clump = CLUMP) {
   const mint = new THREE.Color(0x9beff2), gill = new THREE.Color(0xc4f5e6), stems: THREE.BufferGeometry[] = [], caps: THREE.BufferGeometry[] = [];
-  /** spots: the way to each from the middle of the cap, and how wide it is. */
-  const grow = (x: number, z: number, tall: number, wide: number, lean: number, turn: number, spots: readonly (readonly [number, number, number, number])[]) => {
+  for (const [x, z, tall, wide, lean, turn, spots, thick = 1] of clump) {
     const pose = (g: THREE.BufferGeometry) => put(g, [x, 0, z], [turn, 0, lean]), sides = wide > 0.3 ? 28 : 18;
     caps.push(pose(put(soft(rings(18, sides, (t, a) => { const [out, up] = capAt(t); return V(-Math.cos(a) * out, up, Math.sin(a) * out); }, (t, a) => V(a, t, 0)), [0x3565ae, 0x72bdea, 0xa9e2f6], c => {
       if (c.l.y < 0.2) { toward(c, gill, 0.85); times(c, Math.round(c.l.x / 6.2832 * sides) % 2 ? 0.88 : 1); } else toward(c, mint, 0.6 * Math.max(0, Math.min(1, (0.3 - c.p.y) / 0.36)) ** 2);
@@ -82,11 +89,8 @@ export function glowcaps() {
       };
       caps.push(pose(put(mark(onto(way), Array.from({ length: 12 }, (_, i) => { const a = i / 12 * 6.2832; return onto(way.clone().addScaledVector(across, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).normalize()); }), way, [0xcdeef2, 0xfffdf0, 0xffffff]), [0, tall, 0], [0, 0, 0], wide)));
     }
-    stems.push(pose(soft(tube([[lean * 0.25, 0, 0], [lean * 0.08, tall * 0.35, 0], [0, tall * 0.7, 0], [0, tall + wide * 0.04, 0]], t => wide * (0.27 - 0.1 * Math.min(1, t * 1.7) + 0.02 * t), 6, 12), [0xa39bbb, 0xebe0d6, 0xfff8e8], c => toward(c, mint, 0.4 * Math.max(0, c.l.y - 0.45)))));
-  };
-  grow(-0.02, -0.06, 0.42, 0.37, 0.05, 0.1, [[0, 1, 0.25, 0.2], [-0.62, 0.62, 0.5, 0.17], [0.45, 0.62, 0.62, 0.22], [-0.15, 0.3, 0.95, 0.16], [0.92, 0.35, 0.2, 0.16], [-0.95, 0.25, 0.12, 0.12], [0.62, 0.14, 0.82, 0.1], [-0.68, 0.14, 0.8, 0.1], [0.6, 0.8, -0.4, 0.15], [-0.5, 0.8, -0.5, 0.14]]);
-  grow(0.36, 0.14, 0.22, 0.2, -0.26, 0.16, [[0.1, 1, 0.3, 0.24], [-0.6, 0.5, 0.65, 0.2], [0.55, 0.45, 0.7, 0.23], [0, 0.14, 1, 0.14], [0.95, 0.5, 0, 0.17]]);
-  grow(-0.36, 0.2, 0.15, 0.16, 0.3, 0.2, [[0, 1, 0.35, 0.25], [-0.6, 0.45, 0.7, 0.2], [0.5, 0.3, 0.85, 0.22], [-0.95, 0.5, 0, 0.17]]);
+    stems.push(pose(soft(tube([[lean * 0.25, 0, 0], [lean * 0.08, tall * 0.35, 0], [0, tall * 0.7, 0], [0, tall + wide * 0.04, 0]], t => thick * wide * (0.27 - 0.1 * Math.min(1, t * 1.7) + 0.02 * t), 6, 12), [0xa39bbb, 0xebe0d6, 0xfff8e8], c => toward(c, mint, 0.4 * Math.max(0, c.l.y - 0.45)))));
+  }
   return { solid: put(join(stems), [0, 0, 0], [0, 0, 0], 0.66), glow: put(join(caps), [0, 0, 0], [0, 0, 0], 0.66) };
 }
 

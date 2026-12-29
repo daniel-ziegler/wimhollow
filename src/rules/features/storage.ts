@@ -4,11 +4,11 @@
 // takeOut() first, or what is inside is lost.
 import type { Adventure, Note } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import { isItemId, ITEM_IDS, itemInfo, ITEMS, listItems, type ItemId, type Items } from '../items';
+import { isItemId, ITEM_IDS, isSeed, itemInfo, ITEMS, listItems, type ItemId, type Items } from '../items';
 import { isPatch } from '../patchwork';
 import type { Thing } from '../things';
 import type { Player } from '../world';
-import { hasPlaced, hasTaken, justFound, partWith, roomOf, slotsOf } from './bag';
+import { hasPlaced, hasTaken, justFound, partWith, roomOf, slotsOf, staysInBag } from './bag';
 import { chestSpot } from './building-plan';
 import { isDown } from './combat';
 import type { WimLineId } from '../wim-lines';
@@ -112,7 +112,7 @@ export const canStore = (item: ItemId) => canPutDown(item) && !isPatch(item);
  * have in the bar to use from there, such as seeds, stays. The browser asks too, to show whether there is anything.
  */
 export const matching = (chest: Pick<Thing, 'state'>, bag: Readonly<Items>, bar: readonly (ItemId | null)[]): Items =>
-  Object.fromEntries(listItems(bag).filter(([item]) => Number(chest.state[item]) > 0 && canStore(item) && !(itemInfo(item).use && bar.includes(item))));
+  Object.fromEntries(listItems(bag).filter(([item]) => Number(chest.state[item]) > 0 && canStore(item) && !isSeed(item) && !(itemInfo(item).use && bar.includes(item))));
 
 /** Wim warns each person once, as they put their first things into a chest, for as long as raiders can still come. One vague line that doesn't name them: the rest is theirs to find out. */
 function warn(adventure: Adventure, player: Player, before: number) {
@@ -166,8 +166,8 @@ export const storage: Feature = {
     }
   },
 
-  /** { put, count, from } puts some of an item in, { match } everything that the chest has some of, { take, count } takes some out, and { all } whatever fits. */
-  ask(adventure, player, { chest: id, put, take, count, from, match, all }) {
+  /** { put, count, from } puts some of an item in, { match } everything that the chest has some of, { take, count, bag } takes some out, with bag: true into the bag and not into a free slot of the bar, and { all } whatever fits. */
+  ask(adventure, player, { chest: id, put, take, count, bag, from, match, all }) {
     const chest = typeof id === 'number' ? adventure.things.get(id) : undefined;
     if (chest?.kind !== 'storage_chest' || Math.hypot(chest.x - player.x, chest.z - player.z) > USE_REACH + USE_SLACK || isDown(adventure, player)) return;
     if (match === true) { store(adventure, player, chest, matching(chest, adventure.bag(player), slotsOf(adventure, player).bar)); return; }
@@ -185,6 +185,7 @@ export const storage: Feature = {
     } else if (isItemId(take) && hasRoom(adventure, player, take)) {
       const some = takeOut(adventure, chest, take, Math.min(count, roomOf(adventure, player, take)));
       if (some > 0) adventure.give(player, { [take]: some });
+      if (some > 0 && bag === true) staysInBag(adventure, player, take);
     }
   },
 };

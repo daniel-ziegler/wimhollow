@@ -56,6 +56,9 @@ it('exchanges gear from before the pendants held energy, once, and loses nothing
   save.note('gear:ada', { weapon: 'moonsliver', offhand: 'silver_knives', boots: 'leather_boots', pendant: 'fire_pendant' });
   save.note('patchwork:board:ada', { patch: [3, 2, 0], spaces: [], pieces: [['moonsliver', 2, 1, 0], ['silver_knives', 3, 1, 0], ['leather_boots', 5, 2, 0], ['fire_pendant', 1, 2, 0], ['ladybird', 4, 2, 0], ['buckle', 2, 0, 0]] });
   bagOf('ben', { acorn_shield: 1, thorn_sword: 1 });
+  // Plants that are no longer in the game, also one that still grows.
+  bagOf('ben', { bell_oats: 4, dusk_gourd_seed: 2 } as Items);
+  const planter = first.add('planter', 64.5, 60.5, { crop: 'bell_oats' }).id;
   save.note('gear:ben', { weapon: null, offhand: 'acorn_shield', boots: null, pendant: null });
   // Her only pocket beside the sword is taken, so the sword loses its lightning, and she hears why.
   bagOf('cleo', { needle: 1, moonsliver: 1, lightning_pendant: 1, ladybird: 1 });
@@ -74,6 +77,8 @@ it('exchanges gear from before the pendants held energy, once, and loses nothing
     expect(buildOf(adventure, ada).slots.weapon?.elements).toEqual(['fire']);
     expect(boardOf(adventure, ada).pieces.map(p => p.item)).toEqual(expect.arrayContaining(['ladybird', 'fire_patch', 'yellow_pendant']));
     expect(wornBy(adventure, ben).weapon).toBe('acorn_shield');
+    expect(adventure.bag(ben)).toMatchObject({ buckwheat: 4, button_squash_seed: 2 });
+    expect(adventure.things.get(planter)!.state.crop).toBe('buckwheat');
     expect(contents(adventure.things.get(id)!)).toEqual({ fire_patch: 3, fireball_patch: 2, branch: 3 });
     expect(adventure.thingsOf('loot').map(t => t.state.item).sort()).toEqual(['beeswax', 'stone', 'wobble_stone']);
     expect(adventure.knows('lightning_pendant')).toBe(false);
@@ -84,4 +89,28 @@ it('exchanges gear from before the pendants held energy, once, and loses nothing
     expect(was.bag).toMatchObject({ fire_pendant: 1, buckle: 1 });
     expect(unpack(was.board)?.pieces.length).toBe(6);
   }
+}, 60_000);
+
+it('lets everyone keep the patches that their group knew before patches came in steps', () => {
+  const sqlite = new DatabaseSync(':memory:'), db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
+  const map = LANDS[WORLDS.gear](), known = ['ladybird', 'fire_patch', 'cloth_heart', 'sunflower', 'candle', 'full_moon', 'wind_patch', 'woodpecker', 'blue_pendant'] as const;
+  let now = 1e12;
+  const open = (...names: string[]) => {
+    const room = new Room(map, new Save(db), () => now, undefined, { save: new AdventureSave(db), testing: true, gear: true, random: () => 0.5 });
+    for (const name of names) room.connect({ send: () => {}, close: () => {} }).message(JSON.stringify({ t: 'hello', name }));
+    const adventure = room['adventure']!, knows = (name: string) => adventure.recipesOf([...adventure.players.values()].find(p => p.name === name)!);
+    for (let i = 0; i < 20; i++) { now += 50; room.step(); }
+    return { adventure, knows };
+  };
+  const save = new AdventureSave(db);
+  // Ben never had a needle, and isn't there when the world first opens with steps.
+  save.bag('ada', 'needle', 1); save.bag('ada', 'candle', 1); save.bag('ben', 'branch', 1);
+  for (const recipe of known) save.recipe(recipe);
+  save.note('teaches:needle', true);
+  open('Ada');
+  const { adventure, knows } = open('Ada', 'Ben', 'Cleo');
+  expect(knows('Ada')).toEqual(expect.arrayContaining([...known])); expect(knows('Ben')).toEqual(expect.arrayContaining([...known]));
+  expect(adventure.bag([...adventure.players.values()].find(p => p.name === 'Ada')!).candle).toBe(1);
+  // Whoever is new begins with the first step.
+  expect(knows('Cleo')).toContain('blue_pendant'); expect(knows('Cleo').filter(id => id !== 'blue_pendant' && (known as readonly string[]).includes(id))).toEqual([]);
 }, 60_000);

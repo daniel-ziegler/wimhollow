@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The free alpha for strangers, a Worker of its own (docs/deploy.md, "The alpha"). It shares nothing with the live game or the prototype: no world, no save, no code.
+  // Not a test copy of the branch `alpha`: Cloudflare deletes the copy that was updated longest ago once there are more than 100, and the alpha is updated seldom.
+  "name": "wimhollow-play", // must match the Worker's name in the Cloudflare dashboard. Not "alpha", because players' worlds belong to the address, and it stays for what comes after
+  "main": "src/server/index.ts",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Vite builds the page as the alpha with ALPHA=1. This does the same for the server.
+  "define": { "__ALPHA__": "true" },
+  // Only /api reaches the server, which has reports and friends' worlds there. Everything else is files, which cost nothing however many people come.
+  "assets": { "directory": "dist", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/api/*"] },
+  // Worlds that people play alone are in their own browsers. WorldHost holds the ones for friends (docs/guide/friends.md), and NoteHost their invite codes and what players report (docs/reports.md).
+  // Never delete or rename either: everyone's worlds and the reports go with them.
+  "exports": { "WorldHost": { "type": "durable-object", "storage": "sqlite" }, "NoteHost": { "type": "durable-object", "storage": "sqlite" } },
+  "durable_objects": {
+    "bindings": [{ "name": "WORLD", "class_name": "WorldHost" }, { "name": "NOTES", "class_name": "NoteHost" }],
+    "code_update_strategy": { "mode": "immediate" }
+  },
+  "ratelimits": [{ "name": "GUESSES", "namespace_id": "4003", "simple": { "limit": 20, "period": 60 } }],
+  "observability": { "enabled": true }
+}

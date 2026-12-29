@@ -38,7 +38,7 @@ function meadow(luck = 0.99) {
 }
 
 describe('a net', () => {
-  it('always lets go: by itself, after a few swings, or when a friend cuts it', () => {
+  it('always lets go: by itself, and sooner with every swing or blow of a friend', () => {
     for (const how of ['waits', 'swings', 'friend'] as const) {
       const m = meadow(), ada = m.join('Ada'), ben = m.join('Ben', MID + 1.2, MID), { nets } = m.adventure.land;
       let held = 0;
@@ -50,9 +50,18 @@ describe('a net', () => {
         if (how === 'swings') m.punch(ada, { x: MID, z: MID + 1 }); else if (how === 'friend') m.punch(ben, ada);
       });
       expect(held).toBeGreaterThan(0);
-      expect(held).toBeLessThanOrEqual(how === 'waits' ? NET.lasts + STEP_MS : how === 'swings' ? NET.lasts * 0.7 : 200);
+      expect(held).toBeLessThanOrEqual(how === 'waits' ? NET.lasts + STEP_MS : NET.lasts * 0.85);
       expect(nets.size).toBe(0);
     }
+  });
+  it('that misses slows people on it, never holds them, and goes', () => {
+    const m = meadow(), ada = m.join('Ada'), { land } = m.adventure;
+    castNet(m.adventure, { x: MID, z: MID + 6 }, ada, 1); ada.x = MID + 3; m.run(NET.flies + 100);
+    expect([land.nets.size, land.snags.size]).toEqual([0, 1]);
+    const goes = (x: number) => { const body = { x, z: MID, facing: 0 }; land.stride(body, { dx: 0, dz: 1 }); return body.z - MID; };
+    expect(goes(MID)).toBeCloseTo(goes(MID + 3) * NET.drags, 5);
+    m.run(NET.lies + 100);
+    expect(land.snags.size).toBe(0);
   });
   it('goes when whoever is in it leaves', () => {
     const m = meadow(), ada = m.join('Ada');
@@ -189,13 +198,13 @@ describe('the short sword', () => {
     return { mine, harm: mine.reduce((sum, i) => sum + moves[i]!.damage, 0) };
   };
   it('repeats its first slash for quick clicks, and goes on with the combo for a hurry or a held button', () => {
-    for (const every of [200, 250, 400, 500]) expect(new Set(clicks(every).mine)).toEqual(new Set([0]));
-    expect(clicks(100).mine.slice(0, 4)).toEqual([0, 1, 2, 0]);
+    for (const every of [250, 300, 400, 500]) expect(new Set(clicks(every).mine)).toEqual(new Set([0]));
+    for (const every of [100, 200]) expect(clicks(every).mine.slice(0, 4), `every ${every} ms`).toEqual([0, 1, 2, 0]);
     expect(clicks(1, true).mine.slice(0, 4)).toEqual([0, 1, 2, 0]);
   });
   it('does much less harm with first slashes alone than with the combo, however fast someone clicks', () => {
     const combo = clicks(1, true).harm;
-    for (const every of [200, 250, 300, 450]) expect(clicks(every).harm, `every ${every} ms`).toBeLessThan(combo * 0.65);
+    for (const every of [250, 300, 350, 450]) expect(clicks(every).harm, `every ${every} ms`).toBeLessThan(combo * 0.65);
   });
 });
 

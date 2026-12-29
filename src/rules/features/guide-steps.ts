@@ -18,7 +18,7 @@ export type GuideStep = (typeof GUIDE_STEPS)[number] | (typeof INTRO_STEPS)[numb
 /** The steps of this world, in their order. */
 export const stepsOf = (intro: boolean): readonly GuideStep[] => (intro ? INTRO_STEPS : GUIDE_STEPS);
 /** On the longer trail, what the group learns as a step begins. Its puzzles have taught some of it by then, see INTRO_TEACHES in rules/teaches.ts, but whoever does things in another order gets it here at the latest. */
-export const LEARNS: { readonly [S in GuideStep]?: readonly RecipeId[] } = { axe: ['axe_stone'], pick: ['pick_stone'], planter: ['planter'], wand: ['builders_wand'], chest: ['storage_chest'], sword: ['thorn_sword'], boots: ['leather_boots'], done: ['pail', 'garden_plot'] };
+export const LEARNS: { readonly [S in GuideStep]?: readonly RecipeId[] } = { axe: ['axe_stone'], pick: ['pick_stone'], planter: ['planter'], wand: ['builders_wand'], chest: ['storage_chest'], sword: ['thorn_sword'], boots: ['leather_boots'], done: ['pail', 'garden_plot', 'planter_row', 'long_planter'] };
 export const GUIDE_NOTE = 'guide:step';
 /** What the group is learning now, on the longer trail whoever is furthest. null on land without a first trail. */
 export function guideStep(adventure: Adventure): GuideStep | null {
@@ -36,13 +36,25 @@ function readStep(adventure: Adventure, saved: unknown): GuideStep {
 /** How far one person is, saved by their key. Never rename it. */
 export const ownStepNote = (key: string) => `guide:step:${key}`;
 /** What this person is learning now. On the shorter trail that is the same for everyone. */
-export function ownStep(adventure: Adventure, player: Player): GuideStep | null {
+export const ownStep = (adventure: Adventure, player: Player): GuideStep | null => stepOfKey(adventure, adventure.key(player));
+function stepOfKey(adventure: Adventure, key: string): GuideStep | null {
   const group = guideStep(adventure);
-  return group === null || !adventure.intro ? group : readStep(adventure, adventure.recall(ownStepNote(adventure.key(player))));
+  return group === null || !adventure.intro ? group : readStep(adventure, adventure.recall(ownStepNote(key)));
 }
 export const hasOwnReached = (adventure: Adventure, player: Player, step: GuideStep) => { const steps = stepsOf(adventure.intro), now = ownStep(adventure, player); return now !== null && steps.indexOf(now) >= steps.indexOf(step); };
 /** Whether someone still goes along the longer trail by themselves, up to the Seamantis. Until she is beaten, their recipes and fence puzzles are their own, and nothing that others solve or learn reaches them. */
-export const isOnOwn = (adventure: Adventure, player: Player) => adventure.intro && ownStep(adventure, player) !== null && !hasOwnReached(adventure, player, 'sew');
+export const isOnOwn = (adventure: Adventure, player: Player) => isKeyOnOwn(adventure, adventure.key(player));
+/** The same for someone who may not be here now. */
+export function isKeyOnOwn(adventure: Adventure, key: string): boolean {
+  if (!adventure.intro) return false;
+  const now = stepOfKey(adventure, key);
+  return now !== null && INTRO_STEPS.indexOf(now as (typeof INTRO_STEPS)[number]) < INTRO_STEPS.indexOf('sew');
+}
+
+/** Tufts for the boots, which the first imps drop. */
+export const TUFTS = 2;
+/** Whether someone on the longer trail still has to beat imps for their boots. The first imps come back for as long as anyone does (dens.ts), so that nobody can use them up for a friend. */
+export const needsImps = (adventure: Adventure, player: Player) => { const bag = adventure.bag(player); return isOnOwn(adventure, player) && hasOwnReached(adventure, player, 'imps') && !bag.leather_boots && (bag.thistle_tuft ?? 0) < TUFTS; };
 
 /** Within so many tiles of the Seamantis people count as there. */
 const TOGETHER = 14;

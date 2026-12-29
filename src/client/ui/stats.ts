@@ -2,13 +2,13 @@
 // What you wear shows what it really does, with everything that is attached to it (numbers.ts). Every number comes from the rules, so nothing here gets old. What a number can't say is in item-effects.ts.
 import { DASH } from '../../rules/config';
 import { cropFrom, cropInfo } from '../../rules/crops';
-import { CLOVER, TRAIL } from '../../rules/features/boots';
+import { ringOf } from '../../rules/features/boots';
 import type { Build, SlotBuild } from '../../rules/features/build';
 import { WEAPONS, isWeapon, type Weapon } from '../../rules/features/combat';
 import { LIFE, LIGHTNING, THROW } from '../../rules/features/elements';
 import { GLOW } from '../../rules/features/glow';
 import { GRUDGE, TAUNT } from '../../rules/features/grudges';
-import { BALM, mendsWith, staffOf } from '../../rules/features/healing';
+import { BALM, livens, staffOf } from '../../rules/features/healing';
 import { HEART_KINDS } from '../../rules/features/health';
 import { KNIVES } from '../../rules/features/offhands';
 import { givesOf, GUARD, lessBy } from '../../rules/features/shield';
@@ -19,13 +19,13 @@ import { aboutRight, rightKnown } from './right-known';
 import { RATE } from './rate';
 import { rangesOf } from './item-effects';
 import { comboStrip } from './effect';
+import { days } from './days';
 
 /** One line of the table. much: for comparing. less: the smaller one is better. */
 export interface Stat { name: string; value: string; much?: number; less?: true }
 const round = (n: number) => (n < 10 ? Math.round(n * 10) / 10 : Math.round(n));
 export const seconds = (ms: number) => `${round(ms / 1000)} s`;
 export const percent = (part: number) => `${Math.round(part * 100)}%`;
-const minutes = (ms: number) => { if (ms % 60_000) return `${Math.round(ms / 1000)} s`; const all = Math.round(ms / 60_000), hours = Math.floor(all / 60); return hours ? `${hours} h${all % 60 ? ` ${all % 60} min` : ''}` : `${all} min`; };
 const tiles = (n: number) => `${round(n)} tiles`;
 const sum = (all: readonly number[]) => all.reduce((a, b) => a + b, 0);
 
@@ -59,7 +59,7 @@ function gear(piece: SlotBuild): Stat[] {
       { name: DAMAGE, value: `${mark(String(Math.round(a(sum(n.deals!)))), a(sum(n.deals!)), a(sum(was.deals!), was.time))} per second`, much: Math.round(a(sum(n.deals!))) }, ...jumps,
       ...(n.heals ? [combo(HEALING, once ? `${list(heals.slice(-1), was.heals?.slice(-1))} on the Finisher` : list(heals, was.heals), healed, a(sum(was.heals ?? []), was.time))] : []), ...balm(`every ${seconds(BALM.wait)}`),
       { name: REACH, value: `${least === most ? tiles(most) : `${tiles(least)} to ${tiles(most)}`}${others.includes(end) ? '' : `, Finisher ${tiles(end)}`} tiles` }, ...(piece.quicker === 1 ? [] : [{ name: 'Speed', value: mark(`${piece.quicker > 1 ? '+' : '−'}${percent(Math.abs(piece.quicker - 1))}`, piece.quicker, 1) }]),
-      ...(mendsWith(piece) ? [glow] : []), ...(hearts ? [health(hearts * HEART_KINDS[0].adds)] : []),
+      ...(livens(piece) ? [glow] : []), ...(hearts ? [health(hearts * HEART_KINDS[0].adds)] : []),
       ...(isShield(item) ? [...worn(item), { name: 'Perfect Block’s cooldown', value: seconds(GUARD.wait / piece.quicker) }] : []),
     ];
   }
@@ -71,9 +71,8 @@ function gear(piece: SlotBuild): Stat[] {
     case 'acorn_shield': return [...worn(item), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, cooldown('Perfect Block’s cooldown'),
       { name: 'Perfect Block hits', value: `${list(n.deals!, was.deals)}, within ${long(GUARD.reach)}` }, ...jumps, ...healing(' each, on a Perfect Block'), ...balm(`${n.heals ? 'around you' : 'around you, on a Perfect Block'}`),
       { name: 'Taunts', value: `${tiles(TAUNT.reach)} around, for ${seconds(TAUNT.lasts * piece.efficacy)}` }, { name: 'Taunt’s cooldown', value: seconds(TAUNT.wait) }, { name: 'Grudge', value: `+${percent(GRUDGE.shielded - 1)} from your attacks` }];
-    case 'silver_knives': return [...damage(' each'), ...jumps, { name: 'Knives', value: String(KNIVES.most) }, { name: 'Main hand', value: `+${percent(KNIVES.each * piece.efficacy)} damage for each knife in the enemy` }, { name: REACH, value: long(KNIVES.reach) }, cooldown('Between throws')];
-    case 'leather_boots': return [...damage(), ...(n.deals ? [{ name: REACH, value: `${long(TRAIL.wide * 2)} wide` }] : []), ...balm('around you'), ...dash()];
-    case 'clover_boots': return [...damage(), ...jumps, ...healing(' each, if it hits'), ...balm('around you'), ...(n.deals ? [{ name: REACH, value: `${long(CLOVER.reach)} around you` }] : []), ...dash()];
+    case 'silver_knives': return [...damage(' each'), ...jumps, { name: 'Knives', value: String(KNIVES.most) }, { name: 'Weapon', value: `+${percent(KNIVES.each * piece.efficacy)} damage for each knife in the enemy` }, { name: REACH, value: long(KNIVES.reach) }, cooldown('Between throws')];
+    case 'leather_boots': case 'clover_boots': return [...damage(), ...jumps, ...healing(' each, if it hits'), ...balm('around you'), ...(n.deals ? [{ name: REACH, value: `${long(ringOf(item))} around you` }] : []), ...dash()];
     default: return [...damage(), ...healing(n.grows ? ` <small>(${n.grows} of it over ${seconds(n.grows * LIFE.every)})</small>` : ''), ...balm('around you'), { name: REACH, value: long(THROW.range) }, cooldown()];
   }
 }
@@ -81,7 +80,7 @@ function seed(item: ItemId): Stat[] {
   const id = cropFrom(item);
   if (!id) return [];
   const { fruit, grows, again, gives: [few, many] } = cropInfo(id);
-  return [{ name: 'Gives', value: `${few === many ? few : `${few} to ${many}`} ${ITEMS[fruit].name.toLowerCase()}` }, { name: 'Ready after', value: minutes(grows) }, { name: 'Then again', value: again ? `every ${minutes(again)}` : 'no, but you get the seed back' }];
+  return [{ name: 'Gives', value: `${few === many ? few : `${few} to ${many}`} ${ITEMS[fruit].name.toLowerCase()}` }, { name: 'Ready after', value: days(grows) }, { name: 'Then again', value: again ? `every ${days(again)}` : 'no, but you get the seed back' }];
 }
 /** piece: with what is attached to it. Without one, the item by itself. */
 export const statsOf = (item: ItemId, piece: SlotBuild = plain(item)): Stat[] => (isQuiver(item) ? [] : itemInfo(item).wear ? gear(piece) : seed(item));
@@ -99,12 +98,6 @@ let made: () => Build | null = () => null;
 /** What the board makes of what this person wears. */
 export const statsWith = (build: typeof made) => { made = build; };
 RATE.bends = () => made()?.bends ?? [];
-RATE.of = () => {
-  const weapon = who()?.worn.weapon;
-  if (!weapon) return null;
-  const { deals, time } = numbersOf(pieceNow(weapon) ?? plain(weapon));
-  return deals && time ? sum(deals) / time * 1000 : null;
-};
 /** What they wear in this item's place, with everything attached to it. */
 export const pieceNow = (item: ItemId): SlotBuild | null => { const { wear } = itemInfo(item), piece = wear ? made()?.slots[wear] : null; return piece?.item === item ? piece : null; };
 const changed = (piece: SlotBuild | null) => !!piece && JSON.stringify(numbersOf(piece)) !== JSON.stringify(numbersOf(plain(piece.item)));

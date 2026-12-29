@@ -42,7 +42,11 @@ body:has(:is(#bag, #bench, #wares, #map.big, #menu):not([hidden])) #note.aside {
 #comments header { display: flex; align-items: center; gap: .5rem; }
 #comments strong { flex: 1; font-size: .92rem; }
 #side #comments header button { min-width: 2.2rem; min-height: 2.2rem; padding: 0; background: none; color: inherit; font-size: 1.3rem; }
-#comments .list { display: grid; gap: .6rem; max-height: min(19rem, 38dvh); overflow-y: auto; }
+/* Never down to the item bar: above it are the bar for trying things and the small map. */
+#comments .list { display: grid; gap: .6rem; max-height: min(19rem, 38dvh, max(7rem, 100dvh - 37rem)); overflow-y: auto; }
+/* Where there is no room for both, the buttons above go while the list is open. */
+#side:has(> #feedback.low > #comments:not(.small, [hidden])) > .jumps { display: none; }
+#feedback.low #comments .list { max-height: max(5rem, 100dvh - 29rem); }
 #comments article { display: grid; gap: .2rem; }
 #comments p { margin: 0; font-size: .82rem; line-height: 1.35; overflow-wrap: anywhere; }
 #comments .said { opacity: .85; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
@@ -73,6 +77,8 @@ body:has(:is(#bag, #bench, #wares, #map.big, #menu):not([hidden])) #note.aside {
 #write-note svg { width: 1.25rem; fill: currentColor; }
 #write-note kbd { position: absolute; right: -.35rem; top: -.4rem; padding: 0 .28rem; border-radius: .5rem; background: #fff8e4; color: #1d1830; font: 800 .65rem/1.05rem Nunito, sans-serif; }
 @media (max-width: 1250px) { #write-note { bottom: max(8.6rem, calc(env(safe-area-inset-bottom) + 8.3rem)); } }
+/* The open list of comments reaches down to there, so the button stands beside it. */
+@media (max-width: 1250px) { :where(#hud:has(#side > #feedback > #comments:not(.small, [hidden]))) #write-note { left: calc(max(.8rem, env(safe-area-inset-left)) + min(17rem, 100vw - 1.6rem) + .5rem); } }
 /* It stands under the left side of the pages for trying things, not on it. */
 @media (min-width: 741px) and (max-width: 1250px) { #side .feel-side.left { max-height: calc(100dvh - 17.8rem); } }
 :where(.by-touch) { #write-note { width: 2.5rem; height: 2.5rem; } #write-note kbd { display: none; } }

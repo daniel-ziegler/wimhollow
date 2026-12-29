@@ -84,6 +84,8 @@ async function main() {
   const steps = take('do'), commit = take('commit'), out = take('out'), sizes = (take('on') ?? 'desk,phone').split(',');
   if (given.length || sizes.some(size => !SIZES[size])) { console.log('npm run look -- [--on desk,phone,wide,touchscreen] [--do steps.mjs] [--out folder] [--url address [--commit sha]]'); process.exit(2); }
   if (commit) {
+    // The test pages at the prototype's address show the lab (src/rules/lab.ts). Whoever checks a merge means the prototype's own version.
+    const own = new URL(url); if (own.searchParams.has('test') && !own.searchParams.has('own')) { own.searchParams.set('own', ''); url = own.href; }
     const address = new URL('/version.json', url).href, until = Date.now() + 5 * 60_000;
     let there = '';
     while (!there.includes(commit.slice(0, 7))) {

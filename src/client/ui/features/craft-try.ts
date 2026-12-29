@@ -1,13 +1,17 @@
 // The playground for gathering and crafting (?test=craft): any tool, material and recipe with one click, and nothing takes long. What stands there comes from rules/features/yard-try.ts.
 // "Copy this setup" makes a link that opens the same again. For a new kind of thing to try, such as cooking, add a section at the end.
 import { RARITIES } from '../../../rules/chopping';
-import { DISH_IDS, DISHES, FINE_SALAD, INGREDIENTS } from '../../../rules/dishes';
+import { cookLevel, COOKS } from '../../../rules/cooks';
+import { DISH_IDS, DISHES, FINE_SALAD, isShining } from '../../../rules/dishes';
+import { SPICE_IDS } from '../../../rules/spices';
+import { MADE } from '../../../rules/station';
 import { SPEEDS, type YardAsk } from '../../../rules/features/yard-try';
 import { isLoose, isRecipeId, itemInfo, wearOf, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
 import { isPatch } from '../../../rules/patchwork';
 import { query, TEST } from '../../address';
 import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
 import { askAbout, onAnswered } from '../answered';
+import { cookbook } from '../cooking-page';
 import { picture } from '../pictures';
 import { inOrder, stageOf } from '../recipe-order';
 import { describeSetup } from '../setup';
@@ -90,7 +94,7 @@ export function craftPage(app: App) {
   const tools = inside(row('Axe', ...TOOLS.axe.map(tool)).part, row('Pickaxe', ...TOOLS.pick.map(tool)).part, row('Pail and wand', ...[...TOOLS.pail, ...TOOLS.wand].map(tool)).part);
   const all = itemsOf(game.gear), used = new Set(every.flatMap(id => listItems(RECIPES[id].needs).map(([item]) => item)));
   const loose = (title: string, some: readonly ItemId[], n = SOME) => row(title, ...some.map(item => pick(item, () => give(item, n)))).part;
-  const ready: readonly ItemId[] = [...DISH_IDS, FINE_SALAD], things = all.filter(id => isLoose(id) && !isPatch(id) && !ready.includes(id));
+  const ready: readonly ItemId[] = [...DISH_IDS, FINE_SALAD], things = all.filter(id => isLoose(id) && !isShining(id) && !isPatch(id) && !ready.includes(id));
   const empty = button('Empty the bag', () => asks({ empty: true }));
   const materials = inside(
     inside(empty),
@@ -101,14 +105,16 @@ export function craftPage(app: App) {
   // ---- cooking ----
   const cooking = inside(
     row('Click a dish to get what goes in', ...DISH_IDS.map(id => {
-      const needs: Items = {}, where = DISHES[id].chopped ? 'At the chopping table' : 'In the pot';
+      const needs: Items = {}, where = `Made ${MADE[DISHES[id].how]}`;
       for (const one of DISHES[id].mix) needs[one] = (needs[one] ?? 0) + 1;
       const b = pictured(id, () => { asks({ give: needs }); app.say(`${b.dataset.note}.`); }, `What goes into ${ITEMS[id].name}`);
       takes(b, needs, where);
       return b;
     })).part,
-    loose(`Ingredients, ${SOME} for each click`, INGREDIENTS), loose('Ready to eat', ready, 1),
-    row('Recipe book', button('Show every dish', () => asks({ dishes: 'all' })), button('Empty it', () => asks({ dishes: 'none' }))).part);
+    loose(`Ingredients and spices, ${SOME} for each click`, SPICE_IDS), loose('Ready to eat', ready, 1),
+    row('Recipe book', button('Show every dish', () => asks({ dishes: 'all' })), button('All but one', () => asks({ dishes: 'almost' })), button('Empty it', () => asks({ dishes: 'none' }))).part,
+    row('Your cooking level', ...COOKS.map((_, i) => pressed(button(`${i + 1}`, () => { asks({ cook: i + 1 }); setTimeout(mark, 200); }), () => cookLevel(cookbook.learned) === i + 1))).part,
+    row('What a dish does in a fight', button('Call an enemy', () => asks({ foe: true }))).part);
 
   // ---- the place ----
   const place = inside(
@@ -143,6 +149,8 @@ export function craftPage(app: App) {
       setTimeout(() => {
         started = true;
         if (stage !== 3) know(stage);
+        // A test link fills the bag before anyone arrives. A page made with `npm run try` does it here.
+        if (__TRY__ && about) asks({ give: readBag(about.bag) });
         if (speed !== 1) asks({ speed });
         if (find) asks({ find });
         if (froze) app.say(frozeSays); else if (about) app.say(about.line);
@@ -150,6 +158,6 @@ export function craftPage(app: App) {
       }, 300);
     },
     changed: mark,
-    frame() { document.body.classList.toggle('in-bag', !!document.querySelector('#bag:not([hidden]), #bench:not([hidden])')); },
+    frame() { document.body.classList.toggle('in-bag', !!document.querySelector('#bag:not([hidden]), #bench:not([hidden]), #wares:not([hidden])')); },
   };
 }

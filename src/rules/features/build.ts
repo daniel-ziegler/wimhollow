@@ -1,7 +1,7 @@
 // The one answer to what somebody's patchwork board does. Everything about fighting and healing asks buildOf() and never looks at the board itself.
 import type { Adventure } from '../adventure';
 import { isQuiver, type ItemId, type WearSlot, type Worn } from '../items';
-import { cellsOf, coveredBy, inField, keyOf, MOST_POCKETS, NEW_BOARD, PATCH, pieceOf, PIECES, work, wornIn, type Board, type Cell, type Element, type Link, type Moment, type Placed, type Tag, type Tagged } from '../patchwork';
+import { cellsOf, inField, keyOf, MOST_POCKETS, NEW_BOARD, pieceOf, PIECES, work, wornIn, type Board, type Cell, type Element, type Link, type Moment, type Placed, type Tag, type Tagged } from '../patchwork';
 import { tagBends, type Bend } from '../elementals';
 import type { Player } from '../world';
 import type { Feature } from './feature';
@@ -43,6 +43,8 @@ export interface SlotBuild {
   readonly opens?: true; readonly mirrors?: number; readonly giant?: number;
   /** What patches do with spirit energy, see `Change` in patchwork.ts and features/energy.ts. */
   readonly holds?: number; readonly drums?: number; readonly drinks?: number; readonly brims?: number; readonly bleeds?: true;
+  /** See Core.cools, and the Cuckoo Clock: 1 is as usual. */
+  readonly cools?: number; readonly ticks?: number;
   /** Fully melded with a Life Pendant: a blade that does little damage and heals the friends it touches, see ETHEREAL in healing.ts. Only a test tool gives it so far. */
   readonly ethereal?: true;
 }
@@ -50,10 +52,10 @@ export interface Build {
   readonly slots: Readonly<Record<WearSlot, SlotBuild | null>>;
   /** Health that the hearts add. */
   readonly health: number;
-  /** The part that patches take off all cooldowns. For all but a weapon's right click it is in `quicker` already. */
-  readonly cools: number;
   /** What part less damage this person and friends close by take, from their Bluebells. See SHELTER in combat.ts. */
   readonly guards: number;
+  /** What part harder enemies hit this person, from the Bramble Thorns. */
+  readonly pricks: number;
   /** The two slots that a Buckle joins. */
   readonly buckled: readonly [WearSlot, WearSlot] | null;
   /** What one piece does for another when it is used, see between.ts. */
@@ -66,8 +68,9 @@ export interface Build {
   readonly tags: Readonly<Record<Tag, Tagged>>;
 }
 /** Called when someone's piece in this slot has done its thing: a combo has ended, a shield has stopped a whole blow, a dash is over, a spell is thrown. */
-export const USED: ((adventure: Adventure, player: Player, slot: WearSlot) => void)[] = [];
-export const used = (adventure: Adventure, player: Player, slot: WearSlot) => { for (const heard of USED) heard(adventure, player, slot); };
+export const USED: ((adventure: Adventure, player: Player, slot: WearSlot, left?: { x: number; z: number }) => void)[] = [];
+/** left: for a dash, where it began. */
+export const used = (adventure: Adventure, player: Player, slot: WearSlot, left?: { x: number; z: number }) => { for (const heard of USED) heard(adventure, player, slot, left); };
 /** Changes what someone's board does for a moment. */
 export const FOR_NOW: ((adventure: Adventure, player: Player, build: Build) => Build)[] = [];
 
@@ -85,33 +88,32 @@ const LAID = {
 export type BoardId = keyof typeof LAID;
 export const BOARDS: Readonly<Record<BoardId, { readonly name: string }>> = LAID;
 const isBoardId = (value: unknown): value is BoardId => typeof value === 'string' && Object.hasOwn(LAID, value);
-/** A board of these, with pockets under its patches and no more. */
+/** A board of these, with pockets under its patches and no more, but never fewer than everyone begins with. */
 export function boardWith(rows: readonly Row[]): Board {
   const pieces = rows.map(([item, x, y, turn]): Placed => ({ item, x, y, turn })), under = pieces.filter(p => !pieceOf(p.item)!.free).flatMap(cellsOf), keys = new Set(under.map(c => keyOf(...c)));
-  let { patch } = NEW_BOARD;
-  const worn = new Set(pieces.filter(p => pieceOf(p.item)!.free).flatMap(cellsOf).map(c => keyOf(...c)));
-  // The first pockets go under patches, or where too few lie side by side, under one and an empty square beside it. They can't lie under gear.
-  const spots = [...under, ...under.flatMap(([x, y]): Cell[] => [[x - 1, y], [x, y - 1]])].flatMap(([x, y]) => [0, 1].map(turn => ({ x, y, turn })));
-  const open = (c: Cell) => inField(c) && !worn.has(keyOf(...c));
-  patch = spots.filter(s => coveredBy(PATCH, s).every(c => keys.has(keyOf(...c)))).at(-1) ?? spots.find(s => coveredBy(PATCH, s).every(open)) ?? patch;
-  const first = new Set(coveredBy(PATCH, patch).map(c => keyOf(...c)));
-  return { patch, spaces: under.filter(c => !first.has(keyOf(...c))), pieces };
+  const worn = new Set(pieces.filter(p => pieceOf(p.item)!.free).flatMap(cellsOf).map(c => keyOf(...c))), spaces = [...under];
+  // What is missing lies beside those, or else where it does for everyone. It can't lie under gear.
+  for (const c of [...under.flatMap(([x, y]): Cell[] => [[x + 1, y], [x, y + 1], [x - 1, y], [x, y - 1]]), ...NEW_BOARD.spaces]) {
+    if (spaces.length >= NEW_BOARD.spaces.length) break;
+    if (inField(c) && !worn.has(keyOf(...c)) && !keys.has(keyOf(...c))) { keys.add(keyOf(...c)); spaces.push(c); }
+  }
+  return { spaces, pieces };
 }
 export const laidBoard = (id: BoardId): Board => boardWith(LAID[id].pieces);
 
 const PLAIN = {  efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false } as const;
 /** What a board comes to with this on. */
 export function buildFrom(board: Board, worn: Worn): Build {
-  const { cores, health, cools, guards, buckled, moments, chains, tags, bends } = work(board);
+  const { cores, health, pricks, guards, buckled, moments, chains, tags, bends } = work(board);
   const slot = (id: WearSlot): SlotBuild | null => {
     const item = worn[id], core = cores[id];
     // A quiver does nothing by itself, so there is nothing to build up.
     if (!item || isQuiver(item)) return null;
     if (core?.item !== item) { const own = ELEMENTS[item]; return { ...PLAIN, item, elements: own ? [own] : [], element: own ?? null }; }
-    const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes, finales, grander, opens, mirrors, giant, holds, drums, drinks, brims, bleeds } = core;
-    return { item, elements: core.elements, element: core.elements[0] ?? null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: core.grudge, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }), ...(opens && { opens }), ...(mirrors && { mirrors: Math.min(MIRROR.most, mirrors) }), ...(giant && { giant: Math.min(GIANT.most, giant) }), ...(holds && { holds }), ...(drums && { drums }), ...(drinks && { drinks }), ...(brims && { brims }), ...(bleeds && { bleeds }) };
+    const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes, finales, grander, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, cools, ticks } = core;
+    return { item, elements: core.elements, element: core.elements[0] ?? null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: core.grudge, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }), ...(opens && { opens }), ...(mirrors && { mirrors: Math.min(MIRROR.most, mirrors) }), ...(giant && { giant: Math.min(GIANT.most, giant) }), ...(holds && { holds }), ...(drums && { drums }), ...(drinks && { drinks }), ...(brims && { brims }), ...(bleeds && { bleeds }), ...(cools && { cools }), ...(ticks && { ticks }) };
   };
-  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, cools, guards, buckled, moments, chains, tags, bends: [...bends, ...tagBends(tags)] };
+  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, pricks, guards, buckled, moments, chains, tags, bends: [...bends, ...tagBends(tags)] };
 }
 /** Whose Life Pendant is melded into their main hand, to try that. */
 const melded = new WeakSet<Player>();
@@ -147,7 +149,7 @@ export const build: Feature = {
     const laid = laidBoard(board), missing: Partial<Record<ItemId, number>> = bag.needle ? {} : { needle: 1 };
     for (const { item } of laid.pieces) { const wanted = laid.pieces.filter(p => p.item === item).length, have = bag[item] ?? 0; if (wanted > have) missing[item] = wanted - have; }
     if (Object.keys(missing).length) adventure.give(player, missing);
-    liftPockets(adventure, player, PATCH.length + laid.spaces.length);
+    liftPockets(adventure, player, laid.spaces.length);
     lay(adventure, player, laid);
     adventure.say(player, meld === true ? 'Your sword is ethereal. Swing it at your friends to heal them.' : `Your patchwork: ${BOARDS[board].name}.`);
   },

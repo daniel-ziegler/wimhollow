@@ -1,6 +1,6 @@
 // The reward for beating the Wartlock: three outfits on cards, each on your own character. You take one, and put it on right away.
 // It comes after the Wartlock's fall. ending.ts opens it.
-import { healthOf, OUTFITS, REWARD, type OutfitId } from '../../../rules/features/outfits';
+import { OUTFIT_HEALTH, OUTFITS, REWARD, type OutfitId } from '../../../rules/features/outfits';
 import { studio, type Clothes } from '../../view/studio';
 import { Leaves, star } from '../leaves';
 import type { App } from './screen';
@@ -32,7 +32,7 @@ export class Reward {
     all.id = 'reward'; all.hidden = true;
     all.setAttribute('role', 'dialog'); all.setAttribute('aria-modal', 'true'); all.setAttribute('aria-labelledby', 'reward-title');
     all.innerHTML = `<div class="dim"></div><div class="middle"><h2 id="reward-title">${RIBBON}<b>Choose an outfit</b></h2>
-      <div class="cards" role="radiogroup" aria-labelledby="reward-title">${REWARD.map(id => `<button type="button" role="radio" aria-checked="false" data-wear="${id}" style="--glow:${GLOW[id]}"><span class="stage"><svg class="halo" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(16, 98, 82)}"/></svg><i></i><canvas></canvas></span><strong>${OUTFITS[id].name}</strong><em>${HEART}+${healthOf(id)} health</em></button>`).join('')}</div>
+      <div class="cards" role="radiogroup" aria-labelledby="reward-title">${REWARD.map(id => `<button type="button" role="radio" aria-checked="false" data-wear="${id}" style="--glow:${GLOW[id]}"><span class="stage"><svg class="halo" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(16, 98, 82)}"/></svg><i></i><canvas></canvas></span><strong>${OUTFITS[id].name}</strong>${OUTFIT_HEALTH ? `<em>${HEART}+${OUTFIT_HEALTH} health</em>` : ''}</button>`).join('')}</div>
       <button type="button" class="go" disabled>Pick one</button></div>`;
     this.leaves.front.id = 'reward-leaves'; hud.append(all, this.leaves.front);
     this.go = all.querySelector('.go')!;

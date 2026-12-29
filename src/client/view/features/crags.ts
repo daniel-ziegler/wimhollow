@@ -3,10 +3,12 @@
 import { TRY } from '../../address';
 import * as THREE from 'three';
 import type { CragNews } from '../../../rules/features/crag-stones';
+import { PEAK_WIDE } from '../../../rules/features/crags';
 import { BLAST, blastWay, longOf, type Way } from '../../../rules/features/horn-blast';
 import { huntNow } from '../../../rules/features/kinds/woolgather';
 import { kindOf, paceOf } from '../../../rules/features/kinds';
 import { isUnder } from '../../../rules/features/kinds/moletain';
+import { moreOf } from '../../../rules/features/kinds/more';
 import { hornNow } from '../../../rules/features/kinds/blarebell';
 import { hornOf } from '../../../rules/features/kinds/oompaw';
 import { fightOf, type Happening, type SeenImp } from '../../fight';
@@ -21,9 +23,13 @@ import { join, part } from '../shapes';
 import { airOf } from '../wind/wind';
 import { hump, past, TAU } from './beast';
 import { FACING } from './combat';
+import { Fissures } from './fissure';
 import { biteOf, coatShape } from './fleecer-figure';
 import { ROCK } from './moletain-figure';
+import { REMADE } from '../../../rules/features/kinds/remade';
 import type { FeatureView, Scene } from './scene';
+import { LAND } from './land-marks';
+import { stretch, stripMesh, type StripMesh } from './strip';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const { corals, golds } = COLORS, EARTH = 0x7d5646, CREAM = golds[3];
@@ -65,7 +71,7 @@ const starShape = () => { const s = new THREE.Shape(Array.from({ length: 10 }, (
 interface Stone { /** Whether it comes out of a crack. Others break the ground by themselves. */ cracked: boolean; seats: Seats; x: number; z: number; rises: number; ends: number; hit: number; told: boolean; seed: number }
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; at: number; life: number; size: number }
 /** The most rings of a blast at once. */
-const RINGS = 72;
+const RINGS = 120;
 /** Something flat on the ground that comes, fills up and goes. */
 
 function live(game: Game): Scene {
@@ -80,7 +86,7 @@ function live(game: Game): Scene {
   const clear = (g: THREE.Group) => { for (const m of g.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) { m.geometry.dispose(); m.material.dispose(); } };
 
   // How the ground breaks: cracks that run out, the places where stones come up, and what the Moletain does to it.
-  const turf = new Turf(); group.add(turf.group);
+  const turf = new Turf(), /** The same on level ground. */ level = new Fissures(); group.add(turf.group, level.mesh);
   interface Crack { line: Point[]; /** How near each point is to a place where a stone comes up, 0 to 1, and when that is. */ gapes: { much: number; at: number }[]; seats: { left: Seats; right: Seats }; /** How far along the whole crack it begins, 0 to 1, and how wide it gets. */ after: number; wide: number; from: number; lands: number; ends: number }
   let cracks: Crack[] = [], scars: { x: number; z: number; seats: Seats; at: number }[] = [];
   const HEALS = 1400;
@@ -92,13 +98,24 @@ function live(game: Game): Scene {
     for (let i = 3; i < long; i += 6) { const [x, z] = line[i]!, [nx, nz] = line[i + 1]!, a = Math.atan2(nx - x, nz - z) + (i % 12 === 3 ? 1 : -1) * 0.95, far = 0.55 + 0.35 * ((i * 0.618) % 1); add([0, 1, 2, 3, 4].map(k => { const w = a + 0.35 * Math.sin(k * 2.4), d = 0.08 + far * k / 4; return [x + Math.sin(w) * d, z + Math.cos(w) * d] as const; }), i / long, 0.06); }
     sound('crack', { x: path[0]!, z: path[1]! });
   }
-  function drawCracks(now: number) {
+  /** clods: puts a lump of earth on its edge there, this big. */
+  function drawCracks(now: number, clods: (x: number, z: number, size: number, turn: number) => void) {
     cracks = cracks.filter(c => now < c.ends + HEALS);
     for (const c of cracks) {
       // It tears along the ground at once, and gapes when the stones come. In the end the ground closes again.
       const q = clamp((now - c.from) / (c.lands - c.from)), run = out3(clamp(q / 0.45)) * 1.15, gapes = 0.8 + 0.2 * past(clamp((now - c.lands) / 160 + 0.35)), closed = 1 - smooth(clamp((now - c.ends) / HEALS)), many = c.line.length - 1;
       const open = (i: number) => { const t = i / many, along = c.after || t, tip = c.after ? Math.sin(Math.PI * clamp(0.5 + t / 2)) : Math.min(1, (1 - t) * 5 + 0.15) * Math.min(1, t * 8 + 0.4); const g = c.gapes[i]!, swell = g.much * past(clamp((now - g.at) / 170 + 0.55)); return Math.max(0.0001, (c.wide + 0.2 * swell) * tip * (0.75 + 0.25 * Math.sin(i * 2.1)) * clamp((run - along) * 6) * gapes * closed); };
-      turf.split(c.line, open, { lift: (c.after ? 0.05 : 0.15) * closed, raised: i => { const g = c.gapes[i]!; return 1 + g.much * (0.9 * clamp((now - g.at) / 560 + 1) ** 1.6 + (now > g.at ? 0.5 : 0)); }, hot: now < c.lands ? q * (0.6 + 0.4 * Math.sin(now * 0.02)) : 1 - clamp((now - c.lands) / 500) }, c.seats);
+      const hot = now < c.lands ? q * (0.6 + 0.4 * Math.sin(now * 0.02)) : 1 - clamp((now - c.lands) / 500);
+      if (!turf.ready) {
+        level.split(c.line, open, hot);
+        // Lumps of earth lie along it, and more of them where a stone came up.
+        c.line.forEach(([x, z], i) => {
+          const much = c.gapes[i]!.much, next = c.line[Math.min(many, i + 1)]!, last = c.line[Math.max(0, i - 1)]!, a = Math.atan2(next[0] - last[0], next[1] - last[1]), w = open(i);
+          for (const side of [-1, 1]) { const luck = lump(x * 9 + side, z * 9); if (luck < 0.7 - 0.12 * much || w < 0.03) continue; const d = side * (w + 0.06 + 0.1 * luck); clods(x + Math.cos(a) * d, z - Math.sin(a) * d, (0.02 + 0.07 * luck + 0.03 * much) * clamp(w / 0.1), i + side); }
+        });
+        continue;
+      }
+      turf.split(c.line, open, { lift: (c.after ? 0.05 : 0.15) * closed, raised: i => { const g = c.gapes[i]!; return 1 + g.much * (0.9 * clamp((now - g.at) / 560 + 1) ** 1.6 + (now > g.at ? 0.5 : 0)); }, hot }, c.seats);
     }
   }
   /** Where a stone comes up: the turf swells and tears first, and then lies in clods around it. */
@@ -144,65 +161,55 @@ function live(game: Game): Scene {
     });
   }
 
-  // What a bite of the Fleecer can reach: a wedge of ground in front of it, in the colors of the strips that others leap along. It fills up, and the wolf bites when it is full.
-  const jaws = new Map<number, THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>>();
-  const MOST = 5;
-  function wedge() {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(MOST * 2 + 0.2, MOST + 0.2).rotateX(-Math.PI / 2).translate(0, 0, MOST / 2), new THREE.ShaderMaterial({
-      transparent: true, ...ON_GROUND, side: THREE.DoubleSide, uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uFar: { value: 1.9 }, uArc: { value: 0.8 } },
-      vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
-      fragmentShader: `varying vec2 vP; uniform float uFill, uShow, uFar, uArc;
-void main() { float r = length(vP), a = uArc - abs(atan(vP.x, vP.y)), d = min(uFar - r, r*sin(clamp(a, -1.57, 1.57))), w = fwidth(r);
-  float inside = smoothstep(-w, w, d), edge = inside*(1. - smoothstep(.05 - w, .05 + w, d)), full = step(r, uFill*uFar);
-  gl_FragColor = vec4(mix(vec3(.87, .12, .07), vec3(.35, .03, .06), edge), inside*uShow*max(edge*.9, mix(.3, .62, full)));
-  #include <colorspace_fragment>
-}`,
-    }));
-    m.renderOrder = 3; m.frustumCulled = false;
-    return m;
-  }
+  // What a bite of the Fleecer can reach: a wedge of ground in front of it. It fills up, and it stitches when that is full.
+  const jaws = new Map<number, StripMesh>();
   function jaw(imp: SeenImp) {
     const F = huntNow(), { bite } = F; let m = jaws.get(imp.id);
     if (!m) {
-      m = wedge(); group.add(m); jaws.set(imp.id, m);
+      m = stripMesh(); m.visible = true; group.add(m); jaws.set(imp.id, m);
     }
-    const n = biteOf(imp), warns = bite.warns[n]!, winds = imp.state === 'snarl', u = m.material.uniforms;
+    const n = biteOf(imp), warns = bite.warns[n]!, winds = imp.state === 'snarl', far = bite.shows * (n === 2 ? F.last ?? 1 : 1) * (kindOf(imp).power?.reach ?? 1);
     // It stays where it was when the wolf stopped turning.
-    u.uFar!.value = Math.min(MOST, bite.shows * (n === 2 ? F.last ?? 1 : 1) * (kindOf(imp).power?.reach ?? 1)); u.uArc!.value = bite.arc;
     if (winds) { m.position.set(imp.x, 0.05 + aboveYou(imp.x, imp.z), imp.z); m.rotation.y = imp.facing; }
-    u.uFill!.value = winds ? clamp(imp.t / warns) : 1; u.uShow!.value = winds ? clamp(imp.t / 90) : 1 - clamp((imp.t - 60) / 140);
+    stretch(m, far, 0, winds ? clamp(imp.t / warns) : 1, winds ? clamp(imp.t / 90) : 1 - clamp((imp.t - 60) / 140), { look: REMADE.on ? 'knit' : 'claw', arc: bite.arc, side: n % 2 ? -1 : 1, age: imp.t / 1000 });
   }
 
-  // The way of a blast: five fine lines, as music is written on, which fill up. They turn with the Oompaw, and off a wall. The part behind the wall is paler.
-  interface Stave { group: THREE.Group; legs: { group: THREE.Group; fill: THREE.Mesh }[]; way: Way | null }
+  // The way of a blast: plain red like every warning, or with LAND.on five fine lines, as music is written on. It fills up. They turn with the Oompaw, and off each wall, and get wider there.
+  interface Stave { group: THREE.Group; legs: { group: THREE.Group; fill: THREE.Mesh; plain: StripMesh }[]; way: Way | null; /** Where it goes while the horn still turns, as the server says, because it is to come off a stone. */ still: Way | null; shown: Way | null }
   const staves = new Map<number, Stave>();
   function stave(id: number) {
     const holder = new THREE.Group(), { wide } = BLAST, plane = (w: number) => new THREE.PlaneGeometry(w, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
-    const legs = [1, 0.5].map(strong => {
+    const legs = [1, 0.8, 0.8, 0.8, 0.8].map(strong => {
       const leg = new THREE.Group(); holder.add(leg);
       lay(leg, plane(wide * 2 + 0.2), corals[2], 0.26 * strong, -6);
       const fill = lay(leg, plane(wide * 2 + 0.2), corals[2], 0.38 * strong, -5);
       for (let i = 0; i < 5; i++) lay(leg, plane(0.045).translate((i / 2 - 1) * wide, 0, 0), CREAM, 0.95 * strong, -3);
-      return { group: leg, fill };
+      const plain = stripMesh(); plain.renderOrder = -5; holder.add(plain);
+      return { group: leg, fill, plain };
     });
     group.add(holder);
-    const made: Stave = { group: holder, legs, way: null }; staves.set(id, made);
+    const made: Stave = { group: holder, legs, way: null, still: null, shown: null }; staves.set(id, made);
     return made;
   }
+  /** What a blast comes off: the stones that are up, and a Moletain out of the ground. */
+  const mirrors = (now: number) => [...[...stones.values()].filter(o => now >= o.rises), ...[...fight.imps.values()].filter(o => o.kind === 'moletain' && !isUnder(o.state) && o.state !== 'dead').map(({ x, z }) => ({ x, z, radius: PEAK_WIDE }))];
   function showStave(imp: SeenImp, now: number) {
     const s = staves.get(imp.id) ?? stave(imp.id), { warns, lock } = hornNow().blast, wind = imp.state === 'wind';
     if (wind && imp.t < warns - lock - 150) s.way = null;
     // Until the server says which way it is, it goes where the horn points now.
-    const way = s.way ?? blastWay(game.land, [...stones.values()].filter(o => now >= o.rises), hornOf(imp), imp.facing), long = longOf(way);
+    // It arrives twenty times a second, so it glides there.
+    if (s.still && s.shown?.length === s.still.length) s.shown = s.shown.map((p, i) => ({ x: mix(p.x, s.still![i]!.x, 0.35), z: mix(p.z, s.still![i]!.z, 0.35) })); else s.shown = s.still;
+    const way = s.way ?? s.shown ?? blastWay(game.land, mirrors(now), hornOf(imp), imp.facing, hornNow().further, (hornNow().bounces ?? 1) + moreOf('bounces', imp.rank), hornNow().longer), long = longOf(way), grows = 1 + (hornNow().grows ?? 0);
     let done = 0;
-    s.legs.forEach(({ group: leg, fill }, i) => {
+    s.legs.forEach(({ group: leg, fill, plain }, i) => {
       const a = way[i], b = way[i + 1], far = a && b ? Math.hypot(b.x - a.x, b.z - a.z) : 0;
-      leg.visible = far > 0.05;
-      if (!a || !b || !leg.visible) return;
+      leg.visible = LAND.on && far > 0.05; plain.visible = !LAND.on && far > 0.05;
+      if (!a || !b || far <= 0.05) return;
       const y = aboveYou(a.x, a.z), up = aboveYou(b.x, b.z) - y;
-      leg.position.set(a.x, 0.05 + y, a.z); leg.rotation.set(-Math.atan2(up, far), Math.atan2(b.x - a.x, b.z - a.z), 0, 'YXZ'); leg.scale.set(kindOf(imp).power?.reach ?? 1, 1, Math.hypot(far, up));
+      leg.position.set(a.x, 0.05 + y, a.z); leg.rotation.set(-Math.atan2(up, far), Math.atan2(b.x - a.x, b.z - a.z), 0, 'YXZ'); leg.scale.set((kindOf(imp).power?.reach ?? 1) * grows ** i, 1, Math.hypot(far, up));
       const q = clamp(((wind ? clamp(imp.t / warns) : 1) * long - done) / far); fill.visible = q > 0; fill.scale.z = Math.max(0.01, q); done += far;
-      fade(leg, wind ? clamp(imp.t / 200) : 1 - clamp(imp.t / 200));
+      const shows = wind ? clamp(imp.t / 200) : 1 - clamp(imp.t / 200); fade(leg, shows);
+      plain.position.copy(leg.position); plain.rotation.copy(leg.rotation); stretch(plain, Math.hypot(far, up), BLAST.wide * leg.scale.x, q, shows, { look: 'slash', box: true });
     });
   }
 
@@ -230,24 +237,24 @@ void main() { float r = length(vP), a = uArc - abs(atan(vP.x, vP.y)), d = min(uF
   const lift = (at: { x: number; z: number }) => { if (effects) effects.group.position.y = aboveYou(at.x, at.z); };
   function blastOff(way: Way, now: number) {
     if (!effects) return;
-    const start = way[0]!, { speed } = BLAST, base = aboveYou(start.x, start.z), high = (x: number, z: number) => aboveYou(x, z) - base;
+    const start = way[0]!, { speed } = BLAST, grows = hornNow().grows ?? 0, base = aboveYou(start.x, start.z), high = (x: number, z: number) => aboveYou(x, z) - base;
     lift(start); let wait = 0;
     way.slice(1).forEach((b, i) => {
-      const a = way[i]!, far = Math.hypot(b.x - a.x, b.z - a.z), dir = Math.atan2(b.x - a.x, b.z - a.z), run = far / speed * 1000, big = i ? 0.55 : 1, begins = now + wait, last = i === way.length - 2;
+      const a = way[i]!, far = Math.hypot(b.x - a.x, b.z - a.z), dir = Math.atan2(b.x - a.x, b.z - a.z), run = far / speed * 1000, big = grows ? 0.8 * (1 + 3.5 * grows) ** i : i ? 0.55 : 1, begins = now + wait, last = i === way.length - 2;
       const end = (y: number) => () => { const q = clamp((performance.now() - begins) / run), x = mix(a.x, b.x, q), z = mix(a.z, b.z, q); return { x, y: y + high(x, z), z }; }, from = (y: number) => () => ({ x: a.x, y: y + high(a.x, a.z), z: a.z });
       later.push({ at: begins, run() {
         busy = Math.max(busy, now + wait + 1600);
         effects.arcTo('lightning', from(0.55), end(0.5), run + 270, 4.2 * big, 0.01, { punch: 1.6, wild: 0.75 }); effects.arcTo('lightning', from(0.45), end(0.45), run + 210, 2 * big, 0.02, { wild: 1.9 }); effects.arcTo('lightning', from(0.65), end(0.6), run + 150, 1.2 * big, 0.04, { wild: 2.6 });
-        effects.flash(a.x, 0.6, a.z, i ? 1.4 : 3, 0.35);
+        effects.flash(a.x, 0.6, a.z, i ? (grows ? 2.6 * big : 1.4) : 3, 0.35);
         // What it blows along with it.
-        air.burst({ element: 'wind', x: a.x, z: a.z, far: far * 0.8, at: begins, ends: begins + run * 1.6, dir, half: 0.14, air: 0, things: i ? 3 : 5 });
-        if (i) { effects.open('lightning', from(0.5), dir, 0.9, 1, []); sound('bounce', a); }
+        air.burst({ element: 'wind', x: a.x, z: a.z, far: far * 0.8, at: begins, ends: begins + run * 1.6, dir, half: 0.14, air: 0, things: i && !grows ? 3 : 5 });
+        if (i) { effects.open('lightning', from(0.5), dir, grows ? 1.3 * big : 0.9, 1, []); sound('bounce', a); }
       } });
       // Waves of sound fly out one behind the other, and more of them stay where it broke through the air, and open.
-      // After the bounce it has lost much of its strength: fewer, smaller and thinner ones.
-      const thick = i ? 0.6 : 1, apart = i ? 1.6 : 1.15;
-      for (let k = 0; k < (i ? 2 : 4); k++) rings.push({ x: a.x, y: 0.55, z: a.z, dir, at: begins + k * 26, size: (0.92 - 0.13 * k) * big, life: run, speed, thick });
-      for (let d = i ? 0.45 : 0.05, k = 0; d < far; d += apart, k++) rings.push({ x: a.x + Math.sin(dir) * d, y: 0.55, z: a.z + Math.cos(dir) * d, dir, at: begins + d / speed * 1000, size: big * (i || k ? 0.88 + 0.14 * (k % 2) : 1.45), life: i ? 280 : 380, thick });
+      // Today's has lost much of its strength after the bounce: fewer, smaller and thinner ones. The new one has more of it each time, and shows that more than it is.
+      const weak = i > 0 && !grows, thick = weak ? 0.6 : grows ? big : 1, apart = weak ? 1.6 : 1.15;
+      for (let k = 0; k < (weak ? 2 : 4); k++) rings.push({ x: a.x, y: 0.55, z: a.z, dir, at: begins + k * 26, size: (0.92 - 0.13 * k) * big, life: run, speed, thick });
+      for (let d = i ? 0.45 : 0.05, k = 0; d < far; d += apart, k++) rings.push({ x: a.x + Math.sin(dir) * d, y: 0.55, z: a.z + Math.cos(dir) * d, dir, at: begins + d / speed * 1000, size: big * (weak || k ? 0.88 + 0.14 * (k % 2) : 1.45), life: weak ? 280 : 380, thick });
       wait += run;
       if (last) later.push({ at: now + wait, run() { const at = { x: b.x, y: 0.4 + high(b.x, b.z), z: b.z }; effects.open('lightning', () => at, dir, 0.8 * big, 0.9 * big, []); } });
     });
@@ -267,7 +274,7 @@ void main() { float r = length(vP), a = uArc - abs(atan(vP.x, vP.y)), d = min(uF
   const hitBy = (by: number, at: { x: number; z: number }) => { const who = game.people.get(by)?.shown ?? game.position; fight.struck(by, at.x, at.z, Math.atan2(at.x - who.x, at.z - who.z), false, fight.isHeavy(by)); };
 
   return {
-    group, first: () => [wedge()],
+    group, first: () => [stripMesh()],
     welcome() { stones.clear(); later.length = 0; rings = []; effects?.clear(); coats.clear(); bits = []; crumbs = []; heals = []; cracks = []; scars = []; tunnels.clear(); puffing.clear(); },
     news(message) {
       const m = message as CragNews, now = performance.now();
@@ -284,7 +291,7 @@ void main() { float r = length(vP), a = uArc - abs(atan(vP.x, vP.y)), d = min(uF
         case 'crack': crack(m, now); break;
         case 'aim': case 'blast': {
           const way: Way = Array.from({ length: m.way.length / 2 }, (_, i) => ({ x: m.way[i * 2]!, z: m.way[i * 2 + 1]! }));
-          if (m.t === 'aim') { const imp = fight.imps.get(m.by); if (imp?.kind === 'oompaw') (staves.get(m.by) ?? stave(m.by)).way = way; } else { blastOff(way, now); sound('blast', way[0]!); }
+          if (m.t === 'aim') { const imp = fight.imps.get(m.by); if (imp?.kind === 'oompaw') { const s = staves.get(m.by) ?? stave(m.by); if (m.still) s.still = way.length ? way : null; else s.way = way; } } else { blastOff(way, now); sound('blast', way[0]!); }
           break;
         }
         case 'coat': if (m.at) { const owner = fight.imps.get(m.by); coats.set(m.by, { x: m.at[0], z: m.at[1], from: owner ? { x: owner.x, z: owner.z } : { x: m.at[0], z: m.at[1] }, at: now }); } else coats.delete(m.by); break;
@@ -297,17 +304,17 @@ void main() { float r = length(vP), a = uArc - abs(atan(vP.x, vP.y)), d = min(uF
       if (turf.ready) {
         for (const imp of fight.imps.values()) if (imp.kind === 'moletain') dig(imp, now, seconds);
         for (const id of tunnels.keys()) if (!fight.imps.has(id)) tunnels.delete(id);
-        drawCracks(now);
         scars = scars.filter(s => now - s.at < HEALS);
         for (const s of scars) drawPit(s.x, s.z, 0, 1, 1 - smooth((now - s.at) / HEALS), s.seats);
       }
+      level.begin(); drawCracks(now, (x, z, size, a) => loose.push(matrix(x, size * 0.25, z, [0, a * 2, 0], size, size * 0.6))); level.end();
       for (const s of stones.values()) {
         const to = s.rises - now;
         if (to > 0) {
           // The ground swells and crumbs of it hop higher and higher where one is about to come up.
           const near = clamp(1 - to / 560);
           if (turf.ready && !s.cracked) drawPit(s.x, s.z, near, 0, 1, s.seats);
-          for (let i = 0; i < 5; i++) { const a = i * 1.257 + s.seed, hop = Math.abs(Math.sin(now * 0.016 + i * 1.7)) * 0.4 * near ** 2; loose.push(matrix(s.x + Math.sin(a) * 0.27, 0.05 + 0.25 * near ** 2 + hop, s.z + Math.cos(a) * 0.27, [now * 0.004 * near + i, a, 0], (0.05 + 0.07 * ((i * 0.618) % 1)) * smooth(clamp(near * 2)) + 0.001)); }
+          if (turf.ready || !s.cracked) for (let i = 0; i < 5; i++) { const a = i * 1.257 + s.seed, hop = Math.abs(Math.sin(now * 0.016 + i * 1.7)) * 0.4 * near ** 2; loose.push(matrix(s.x + Math.sin(a) * 0.27, 0.05 + 0.25 * near ** 2 + hop, s.z + Math.cos(a) * 0.27, [now * 0.004 * near + i, a, 0], (0.05 + 0.07 * ((i * 0.618) % 1)) * smooth(clamp(near * 2)) + 0.001)); }
           continue;
         }
         if (!s.told) { s.told = true; sound('rise', s); burst(crumbs, s.x, 0.2, s.z, 11, 3, 0.1, 560); }
@@ -330,7 +337,7 @@ void main() { float r = length(vP), a = uArc - abs(atan(vP.x, vP.y)), d = min(uF
         if (dizzy) for (let i = 0; i < 4; i++) { const a = now * 0.004 + i / 4 * TAU; around.push(matrix(imp.x + Math.sin(a) * 0.55, high + Math.sin(a * 2) * 0.07, imp.z + Math.cos(a) * 0.55, [0, 0.733, now * 0.003 + i], 1.15)); }
       }
       for (const [id, m] of jaws) if (!loud.has(id)) { m.geometry.dispose(); m.material.dispose(); group.remove(m); jaws.delete(id); }
-      for (const [id, s] of staves) if (!loud.has(id)) { for (const leg of s.legs) clear(leg.group); group.remove(s.group); staves.delete(id); charging.delete(id); }
+      for (const [id, s] of staves) if (!loud.has(id)) { for (const leg of s.legs) { clear(leg.group); leg.plain.geometry.dispose(); leg.plain.material.dispose(); } group.remove(s.group); staves.delete(id); charging.delete(id); }
       if (effects) {
         for (const o of later.filter(o => o.at <= now)) { later.splice(later.indexOf(o), 1); o.run(); }
         effects.group.visible = now < busy || effects.busy > 0;

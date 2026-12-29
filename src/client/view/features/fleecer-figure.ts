@@ -180,7 +180,7 @@ export class FleecerFigure extends Beast {
     this.wool = [this.add(s.woolly, this.chest), this.add(s.rear, this.loin), this.add(s.cap, this.neck), this.add(s.ribbon, this.chest)];
   }
 
-  /** Where its tier and traits show. */
+  /** Where its step on the ladder shows. */
   get spots(): Spots[] {
     const { flash, neck } = this;
     return [{ flash, head: { on: neck, at: [0, 0.17, -0.02], wide: 0.15 }, brow: { on: neck, at: [0.1, 0.06, 0.18], turn: 0.4 }, neck: { on: this.chest, at: [0, 0.05, 0.5], wide: 0.17, tip: 1 }, back: { on: this.spine, at: [0, 0.14, -0.05], wide: 0.13 },
@@ -297,7 +297,7 @@ export function biteOf({ id, state }: SeenImp) {
 }
 /** The strip of ground that it leaps along. It lights up fully once it doesn't turn any more. */
 export function leapStrip(imp: SeenImp): Strip | null {
-  const F = huntNow(), { leap } = F, strip = { long: 5, wide: 0.6 * (kindOf(imp).power?.reach ?? 1) };
+  const F = huntNow(), { leap } = F, strip = { long: 5, wide: 0.6 * (kindOf(imp).power?.reach ?? 1), look: 'leap' as const };
   if (imp.state === 'wind' || imp.state === 'crouch') { const most = crouchOf(imp.state, F); return { ...strip, fill: clamp(imp.t / (most - leap.lock * 0.4)), show: clamp(imp.t / 110), aims: true }; }
   if (imp.state === 'pounce' || imp.state === 'spring') return { ...strip, fill: 1, show: 1 - clamp(imp.t / 330), aims: false };
   return null;

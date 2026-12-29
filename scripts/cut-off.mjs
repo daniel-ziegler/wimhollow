@@ -23,8 +23,12 @@ const gather = async it => {
 };
 const press = (it, text) => it.page.evaluate(t => { const b = [...document.querySelectorAll('.feel-side button')].find(b => (b.title || b.textContent.trim() || b.getAttribute('aria-label') || '').trim() === t); b?.click(); return !!b; }, text);
 const buttons = (it, section, from = '') => it.page.evaluate(([s, from]) => { const all = [...document.querySelectorAll(`.part[data-section="${s}"] .inside button`)].map(b => (b.title || b.textContent.trim() || b.getAttribute('aria-label') || '').trim()); return [...new Set(all.slice(Math.max(0, all.indexOf(from))))]; }, [section, from]);
-/** All sliders of what is worn to their highest. */
-const most = it => it.page.evaluate(() => { for (const s of document.querySelectorAll('.feel-side input[type=range]')) { s.value = s.max; s.dispatchEvent(new Event('input', { bubbles: true })); } });
+/** The sliders of this piece to their highest, and those for everything. The other pieces have visits of their own. "None" has no sliders. */
+const most = (it, name) => it.page.evaluate(name => {
+  const own = [...document.querySelectorAll('.feel-knobs')].find(k => k.querySelector('[aria-label^="Sliders of "]')), shown = own?.querySelector(':scope > strong')?.textContent;
+  if (name !== 'None' && shown !== name) throw new Error(`The page shows the sliders of ${shown}, not of ${name}`);
+  for (const s of document.querySelectorAll('.feel-side input[type=range]')) if (name !== 'None' || !own?.contains(s)) { s.value = s.max; s.dispatchEvent(new Event('input', { bubbles: true })); }
+}, name);
 /** Attacks, then uses the off-hand, and dashes. */
 const fights = async (it, at, looks = 7, ends = 3) => {
   const { page, tick } = it, foe = await page.evaluate(() => window.feelWatch?.foe() ?? null); await page.mouse.move(foe?.x ?? 700, foe?.y ?? 330); await page.mouse.down();
@@ -40,7 +44,7 @@ const visits = [], visit = (name, work) => visits.push([name, work]);
   gear.forEach((name, i) => visit(name, async () => {
     const it = await open(link); await press(it, name); await tick0(it); await fights(it, name);
     for (const e of [elements[i % elements.length], elements[(i + 3) % elements.length]]) { await press(it, e); await it.tick(900); await fights(it, `${name}, ${e}`, 5, 1); }
-    await most(it); await it.tick(400); await fights(it, `${name}, sliders at their highest`, 5, 2);
+    await most(it, name); await it.tick(400); await fights(it, `${name}, sliders at their highest`, 5, 2);
     await gather(it); await it.close();
   }));
   for (const foe of kinds) visit(foe, async () => { const it = await open(`/?test=feel&time=day&fight=${foe}&feel=moonsliver,acorn_shield,fire_pendant,leather_boots`); for (let i = 0; i < 18; i++) { await it.tick(470); await look(it, `${foe} ${i}`); if (i === 9) { await fights(it, foe, 4); } } await gather(it); await it.close(); });
@@ -56,8 +60,8 @@ for (const [name, work] of mine) { const from = Date.now(); let bell; try { awai
 server?.close();
 
 const cuts = [...found.values()].filter(f => f.times > f.solid * 1.5), wrong = [], meant = [];
-for (const f of cuts) (MEANT.find(([part, , upTo = 1]) => (f.name.includes(part) || f.says.includes(part)) && f.share <= upTo) ? meant : wrong).push(f);
-const gone = [...found.values()].filter(f => f.gone > 12 && !MEANT.some(([part]) => f.name.includes(part) || f.says.includes(part)));
+for (const f of cuts) (MEANT.find(([part, , upTo = 1, when = '']) => (f.name.includes(part) || f.says.includes(part)) && f.share <= upTo && f.at.includes(when)) ? meant : wrong).push(f);
+const gone = [...found.values()].filter(f => f.gone > 12 && !MEANT.some(([part, , , when]) => !when && (f.name.includes(part) || f.says.includes(part))));
 wrong.sort((a, b) => b.points * b.worst - a.points * a.worst);
 const line = f => `${f.name}  (${f.at}, ${f.times} times, ${f.points} points, ${(f.share * 100).toFixed(0)}% of its edge, ${f.worst.toFixed(1)}x too strong)\n    ${f.says.replace(/\s+/g, ' ').slice(0, 150)}`;
 writeFileSync(`${out}/found.json`, JSON.stringify([...found.values()]));

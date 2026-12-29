@@ -4,7 +4,7 @@
 import type { Adventure, Note as News } from '../adventure';
 import type { Player } from '../world';
 import type { Foe } from './combat';
-import type { Way } from './horn-blast';
+import type { Mirror, Way } from './horn-blast';
 import type { Imp } from './imps';
 import { REMADE } from './kinds/remade';
 import { far, round } from '../numbers';
@@ -21,9 +21,9 @@ export const CRAGS = {
   },
 } as const;
 
-export interface Stone { readonly id: number; readonly x: number; readonly z: number; /** When it comes up, and when it crumbles. */ readonly rises: number; readonly ends: number; hp: number; /** Who hit it last. */ hitBy: number; up: boolean; foe: Foe | null; /** What it takes from whoever stands there as it comes up. */ readonly damage: number }
+export interface Stone { readonly id: number; readonly x: number; readonly z: number; /** When it comes up, and when it crumbles. */ readonly rises: number; readonly ends: number; hp: number; /** Who hit it last. */ hitBy: number; up: boolean; foe: Foe | null; /** What it takes from whoever stands there as it comes up. */ readonly damage: number; /** Whoever's middle is this near then is hurt. */ readonly hits: number }
 /** A blast from the horn of `by` that is on its way. `gone`: how far it has come. */
-export interface Blast { readonly by: Imp; readonly way: Way; gone: number; readonly hit: Set<Player>; /** What it takes, from what it usually does. */ readonly blow: (damage: number) => number }
+export interface Blast { readonly by: Imp; readonly way: Way; gone: number; readonly hit: Set<Player>; /** What it takes, from what it usually does and how often it has bounced. */ readonly blow: (damage: number, bounces: number) => number; /** How much wider it gets with each bounce. 0: not at all. */ readonly grows: number }
 
 /** What the browser hears. `in` and `left` are milliseconds from now. */
 export type CragNews =
@@ -34,15 +34,15 @@ export type CragNews =
   /** The ground splits from the enemy `by` along these points. */
   | { t: 'crack'; by: number; path: number[]; in: number }
   /** Where the blast of the Oompaw `by` will go, now that it doesn't turn any more: x and z of each point of its way. Then the blast itself. */
-  | { t: 'aim' | 'blast'; by: number; way: readonly number[] }
+  | { t: 'aim' | 'blast'; by: number; way: readonly number[]; /** It still turns, and this is where the blast would go now: off a stone. */ still?: 1 }
   /** The coat of the Fleecer `by` lies here. null: it has it on again. */
   | { t: 'coat'; by: number; at: readonly [number, number] | null };
 
-interface Crags { stones: Stone[]; blasts: Blast[]; readonly coats: Map<number, { by: Imp; x: number; z: number }>; next: number; readonly turns: WeakMap<Player, { by: Imp; until: number }> }
+interface Crags { stones: Stone[]; /** The Moletains that are out of the ground. raises: stones are about to come up from it. */ peaks: (Mirror & { readonly raises: boolean })[]; blasts: Blast[]; readonly coats: Map<number, { by: Imp; x: number; z: number }>; next: number; readonly turns: WeakMap<Player, { by: Imp; until: number }> }
 const crags = new WeakMap<Adventure, Crags>();
 export function cragsIn(adventure: Adventure): Crags {
   let found = crags.get(adventure);
-  if (!found) crags.set(adventure, found = { stones: [], blasts: [], coats: new Map(), next: 1, turns: new WeakMap() });
+  if (!found) crags.set(adventure, found = { stones: [], peaks: [], blasts: [], coats: new Map(), next: 1, turns: new WeakMap() });
   return found;
 }
 export const tell = (adventure: Adventure, news: CragNews, to?: Player) => adventure.news('crags', news as unknown as News, to);
@@ -60,13 +60,13 @@ export function takeTurn(adventure: Adventure, who: Player, by: Imp, ms: number)
 /** Whether a stone can come up there. */
 const fits = (adventure: Adventure, at: { x: number; z: number }) => adventure.land.isFree(at.x, at.z, 0.3) && !cragsIn(adventure).stones.some(s => far(s, at) < 0.7);
 /** Stones come up one after another along these places, the first after `warns`. Returns how many there will be. */
-export function raise(adventure: Adventure, by: Imp, places: readonly { x: number; z: number }[], warns: number, apart: number, damage: number = CRAGS.stone.damage): number {
+export function raise(adventure: Adventure, by: Imp, places: readonly { x: number; z: number }[], warns: number, apart: number, damage: number = CRAGS.stone.damage, hits: number = CRAGS.stone.hits): number {
   const here = cragsIn(adventure), { now } = adventure, { lasts, hp, most } = CRAGS.stone, path = [by.x, by.z];
   let i = 0;
   for (const { x, z } of places) {
     path.push(x, z);
     if (!fits(adventure, { x, z })) continue;
-    const wait = warns + apart * i++, stone: Stone = { id: here.next++, x: round(x), z: round(z), rises: now + wait, ends: now + wait + lasts, hp, hitBy: 0, up: false, foe: null, damage };
+    const wait = warns + apart * i++, stone: Stone = { id: here.next++, x: round(x), z: round(z), rises: now + wait, ends: now + wait + lasts, hp, hitBy: 0, up: false, foe: null, damage, hits };
     here.stones.push(stone);
     tell(adventure, { t: 'stone', id: stone.id, x: stone.x, z: stone.z, in: wait, left: wait + lasts });
   }
@@ -79,10 +79,14 @@ export function raise(adventure: Adventure, by: Imp, places: readonly { x: numbe
 export const stoneAt = (adventure: Adventure, at: { x: number; z: number }, reach: number): Stone | undefined => cragsIn(adventure).stones.find(s => s.up && far(s, at) < CRAGS.stone.radius + reach);
 
 /** An Oompaw has made up its mind, or blows. */
-export function blow(adventure: Adventure, by: Imp, way: Way, now: boolean, hits: (damage: number) => number = damage => damage) {
-  if (now) cragsIn(adventure).blasts.push({ by, way, gone: 0, hit: new Set(), blow: hits });
-  tell(adventure, { t: now ? 'blast' : 'aim', by: by.id, way: way.flatMap(({ x, z }) => [round(x), round(z)]) });
+export function blow(adventure: Adventure, by: Imp, way: Way, now: boolean, hits: Blast['blow'] = damage => damage, still = false, grows = 0) {
+  if (now) cragsIn(adventure).blasts.push({ by, way, gone: 0, hit: new Set(), blow: hits, grows });
+  tell(adventure, { t: now ? 'blast' : 'aim', by: by.id, way: way.flatMap(({ x, z }) => [round(x), round(z)]), ...(still && { still: 1 as const }) });
 }
+/** What a blast comes off now, and whatever of it is still there after `ms`. */
+export const mirrorsIn = (adventure: Adventure, ms = 0): Mirror[] => { const { stones, peaks } = cragsIn(adventure); return [...stones.filter(s => s.up && s.ends > adventure.now + ms), ...peaks]; };
+/** Whether stones are about to come up. */
+export const stonesComing = (adventure: Adventure) => { const { stones, peaks } = cragsIn(adventure); return peaks.some(p => p.raises) || stones.some(s => !s.up); };
 
 export function dropCoat(adventure: Adventure, by: Imp, at: { x: number; z: number }) { cragsIn(adventure).coats.set(by.id, { by, ...at }); tell(adventure, { t: 'coat', by: by.id, at: [round(at.x), round(at.z)] }); }
 export function takeCoat(adventure: Adventure, by: Imp) { if (cragsIn(adventure).coats.delete(by.id)) tell(adventure, { t: 'coat', by: by.id, at: null }); }

@@ -1,6 +1,7 @@
 // Things in the prototype world that remember something: a chest that is open, a plant that has grown.
 // (objects.ts is older and simpler: decorations that people place, with nothing to remember.)
 
+import { nearestAlong, stepOf } from './station';
 import { HIDEAWAY, type HideawayLook } from './hideaways';
 import { ROCK_WIDE } from './mining';
 import { nearestOnWall } from './wall-forms';
@@ -42,18 +43,20 @@ export const THINGS = {
   /** lock says what keeps it shut, such as 'garden'. With 'key' people can try it, and it opens for whoever has one. recipe is what it teaches, if anything. */
   chest: { name: 'Chest', radius: 0.45, state: { open: false, lock: '', recipe: '' }, use: s => (s.open || (s.lock && s.lock !== 'key') ? null : 'Open') },
   /** A fence puzzle, see features/puzzle.ts. board says which, and fence lists the corners it has reached. clues counts the hints given, see features/crow.ts. */
-  garden: { name: 'Garden', radius: 0, state: { board: 'thicket', fence: '', solved: false, clues: 0 } },
+  garden: { name: 'Garden', radius: 0, state: { board: 'thicket', fence: '', solved: false, clues: 0, /** It has sunk into the ground for good, see features/cave.ts. */ gone: false, /** Whether it has come out of the ground. */ up: true, /** Not even its sign is there yet. */ waits: false, /** How far its cave is, see CAVE in cave.ts, and who opened the crystal in it. */ cave: 0, by: 0 } },
   /** Part of the hedge along the path to the gardens in the forest. gate is the garden that opens it. shape only changes its looks. See features/grove.ts. */
   bramble: { name: 'Bramble', radius: s => (s.open ? 0 : 0.5), state: { gate: '', open: false, shape: 0, turn: 0 } },
   /** The cairn puzzle, see features/cairns.ts. moves lists the moves made in this step, and deal says which stones the last step had then. hint is the last move that the crow showed. place says which of them it is, see features/puzzle-places.ts. */
-  cairns: { name: 'Cairns', radius: 0, state: { step: 0, moves: '', solved: false, deal: 0, hint: '', place: 'cairns1' } },
+  cairns: { name: 'Cairns', radius: 0, state: { step: 0, moves: '', solved: false, deal: 0, hint: '', place: 'cairns1', /** As for gardens. */ gone: false, up: true, waits: false, cave: 0, by: 0 } },
   cairn_slab: { name: 'Slab', radius: 0.5, state: { small: false, place: 'cairns1' } },
   /** Any item lying in the world. While it is gone, until says when it comes back. See features/gathering.ts. */
-  pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false, until: 0 }, use: s => (s.gone ? null : 'Take') },
+  pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false, until: 0, /** An extra one that comes back only while this many play, and the id of the one it lies beside. */ group: 1, of: 0, /** Beside a pond, where it comes back sooner. */ pond: false }, use: s => (s.gone ? null : 'Take') },
   /** 0 is a planted seed, 1 a sprout, 2 has buds and 3 is ready to pick. until says when the next stage comes. See features/plants.ts. */
   gem_plant: { name: 'Gem plant', radius: 0, state: { stage: 0, until: 0 }, use: s => (Number(s.stage) >= 3 ? 'Pick' : null) },
-  /** crop is what grows in it, by its name in crops.ts, with the same stages. wet says when the soil dries, and days on how many days it was watered. The four planters of a garden plot share a bed. See features/farming.ts. */
-  planter: { name: 'Planter', radius: 0.4, state: { crop: '', stage: 0, until: 0, wet: 0, days: 0, bed: 0, turn: 0, faster: 1 }, use: s => (s.crop ? (Number(s.stage) >= 3 ? 'Pick' : null) : 'Plant') },
+  /** crop is what grows in it, by its name in crops.ts, with the same stages. wet says when the soil dries, and days on how many days it was watered. The four planters of a garden plot share a bed. home, arch, left and right are the frame, the arch and the trinkets on it (planters.ts), lit says that a starlit fruit hangs on the ripe plant, golden that it came from an heirloom seed, and bee when a bee helps there again (features/bee.ts). See features/farming.ts. */
+  planter: { name: 'Planter', radius: 0.4, state: { crop: '', stage: 0, until: 0, wet: 0, days: 0, bed: 0, turn: 0, faster: 1, cover: 0, home: '', arch: 0, left: '', right: '', lit: 0, golden: 0, bee: 0 }, use: s => (s.crop ? (Number(s.stage) >= 3 ? 'Pick' : null) : 'Plant') },
+  /** Stands over the garden plot whose `bed` it has. water: how many mornings it still waters. day: the last one it has dealt with, see features/rain-chain.ts. */
+  rain_chain: { name: 'Rain Chain', radius: 0.09, state: { bed: 0, water: 0, day: 0 } },
   /** Crops that grow wild, back after a while. See features/wild-crops.ts. */
   wild_dewberry: { name: 'Dewberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_bellsquash: { name: 'Bellsquash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
@@ -70,25 +73,33 @@ export const THINGS = {
   /** The trader at the end of the river. It never leaves its place, see features/trader.ts. */
   trader: { name: 'Ondalo', radius: 0.68, state: {} },
   /** The door to the ruined market. Once somebody has put a moon piece into it, it stays open. See features/market.ts. */
+  /** The lantern tower in the ruined market. Once lit it stays so, and the old people's spirits stand around it. See features/tower.ts. */
+  lantern_tower: { name: 'Old lantern tower', radius: 0.95, state: { lit: false } },
+  /** The ruined market, once Wim's power reaches it. began says when. With done half of it stands again, and land.ts has other walls there. See features/mending.ts. */
+  old_city: { name: 'Old city', radius: 0, state: { began: 0, done: false } },
+  /** One post of the gate at Ondalo's beach. All of them open together, for good. See features/beach-gate.ts. */
+  beach_gate: { name: 'Driftwood gate', radius: s => (s.open ? 0 : 0.36), state: { open: false } },
   moon_door: { name: 'Moon door', radius: s => (s.open ? 0 : 1.35), state: { open: false } },
+  /** No longer in the game: caves stood there as things of their own once, and are part of their puzzle's state now. A saved world may still have some until it opens, see features/cave-doors.ts. The door of the small cave that a puzzle opens. of: the puzzle's board. read: somebody has learned what is inside. See features/cave.ts. */
+  spirit_cave: { name: 'Old cave', radius: s => (s.open ? 0 : 0.8), state: { of: 'even-2', open: false, read: false, given: false, by: 0 } },
+  /** The round spots of that cave that nobody walks through. */
+  cave_stone: { name: 'Old stone', radius: s => Number(s.wide), state: { wide: 0.4 } },
   wild_elderberry: { name: 'Moonlit elderberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_bell_oats: { name: 'Bell oats', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_crook_barley: { name: 'Crook barley', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_lantern_gourd: { name: 'Lantern gourds', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_acorn_squash: { name: 'Acorn squash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_unicorn_carrot: { name: 'Unicorn carrots', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_bilberry: { name: 'Starry bilberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_buckwheat: { name: 'Gilded buckwheat', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_braided_rye: { name: 'Braided rye', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_button_squash: { name: 'Button squash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_dusk_gourd: { name: 'Dusk gourds', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_heartbeet: { name: 'Heartbeets', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_moon_truffle: { name: 'Moon truffles', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   workbench: { name: 'Workbench', radius: 0.65, state: {}, use: () => 'Craft' },
-  /** A fire with a pot. While something cooks, mix lists what is in it, dish says what comes out, and until says when, and by is who cooks. See features/cooking.ts. */
-  cooking_fire: { name: 'Cooking fire', radius: 0.62, state: { mix: '', dish: '', until: 0, by: 0 }, use: s => (s.mix ? null : 'Cook') },
-  /** Where salads are chopped. See features/chopping.ts. */
-  chopping_table: { name: 'Chopping table', radius: 1, state: {}, use: () => 'Chop' },
+  /** A fire with a pot. While something cooks, mix lists what is in it, dish says what comes out, and until says when, and by is who cooks. step says how far it has grown, see station.ts. See features/cooking.ts. */
+  cooking_fire: { name: 'Cooking fire', radius: 0.62, state: { mix: '', dish: '', until: 0, by: 0, step: 1 }, use: s => (s.mix ? null : 'Cook') },
+  /** Lies beside the ruin for everyone, see recipe-book.ts. */
+  recipe_book: { name: 'Recipe book', radius: 0, state: {}, use: () => 'Read' },
+  /** No longer in the game: the cooking station has a board. A saved world may still have some, which turn into their wood and stone as it opens, see features/given-back.ts. */
+  chopping_table: { name: 'Chopping table', radius: 1, state: {} },
   wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0, form: 0 } },
   floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
   door: { name: 'Door', radius: s => (s.open ? 0 : 0.08), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
@@ -119,13 +130,18 @@ export type ThingKind = keyof typeof THINGS;
 export const isThingKind = (value: unknown): value is ThingKind => typeof value === 'string' && Object.hasOwn(THINGS, value);
 export const thingInfo = (kind: ThingKind): ThingInfo => THINGS[kind];
 export const solidRadius = ({ kind, state }: Thing) => { const { radius } = thingInfo(kind); return typeof radius === 'number' ? radius : radius(state); };
-/** The point of a thing that is nearest to a spot: its middle, or anywhere along a wall, a door or a canoe. */
+/** How far the posts of a rain chain stand from its middle, along x and along z. */
+export const CHAIN_POST = 0.94;
+/** The point of a thing that is nearest to a spot: its middle, or anywhere along a wall, a door, a canoe or a cooking station. */
 export function nearestOn(thing: Thing, to: { x: number; z: number }): { x: number; z: number } {
   const { kind, x, z, state } = thing;
   if (kind === 'canoe') {
     const way = Number(state.turn) * Math.PI / 2, dx = Math.sin(way), dz = Math.cos(way), on = Math.max(-1.3, Math.min(1.3, (to.x - x) * dx + (to.z - z) * dz));
     return { x: x + dx * on, z: z + dz * on };
   }
+  if (kind === 'cooking_fire') return nearestAlong(thing, stepOf(thing), to);
+  // Its two posts, on the corners of the plot that are left and right on the screen.
+  if (kind === 'rain_chain') { const s = to.x - x > to.z - z ? 1 : -1; return { x: x + s * CHAIN_POST, z: z - s * CHAIN_POST }; }
   return thingInfo(kind).grid === 'edge' ? nearestOnWall(thing, to) : { x, z };
 }
 /** How far someone is from a thing, as far as reaching it goes. */

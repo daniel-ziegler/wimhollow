@@ -1,10 +1,13 @@
 // Pictures of the items for bags and menus. A file in items/ is found by its name: `<item id>.webp`, and `<item id>-line.webp`
 // for the white outline that an unmade recipe shows.
+import { isWire } from './wire';
 import { ITEMS, type ItemId } from '../../rules/items';
+import { isShining } from '../../rules/dishes';
 import { isPatch, layers } from './kinds';
 
 const FILES = import.meta.glob('./items/*.webp', { eager: true, import: 'default' });
-const file = (name: string) => FILES[`./items/${name}.webp`] as string | undefined;
+/** A boosted dish has the picture of the plain one, and a shine over it. */
+const file = (name: string) => FILES[`./items/${name.replace(/^shining_/, '')}.webp`] as string | undefined;
 
 /** Whether pictures show what kind of thing an item is. Only in worlds with gear. */
 let kinds = false;
@@ -14,7 +17,7 @@ const NOTHING = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' vi
 /** What an item looks like right now, for one that changes, such as a pail with water: another file, and what lies over its picture on the bar and in the bag. A feature says so here. */
 export const NOW_LOOKS: { [I in ItemId]?: () => { file: string; over: string } } = {};
 /** What lies over an item's picture where people keep it. */
-export const overlay = (item: ItemId): string => NOW_LOOKS[item]?.().over ?? '';
+export const overlay = (item: ItemId): string => (isShining(item) ? '<i class="dish-shine" aria-hidden="true"></i>' : NOW_LOOKS[item]?.().over ?? '');
 /** Changes when any of them looks different. */
 export const looksNow = (): string => Object.values(NOW_LOOKS).map(look => { const { file, over } = look(); return file + over; }).join();
 
@@ -24,7 +27,7 @@ export function picture(item: ItemId, outline = false, plain = false): string {
   // Until someone draws its outline, a pale picture says that nobody can make it yet.
   const pale = outline && src && !file(`${item}-line`) ? ' pale' : '';
   // Still one <img>, so that every list can size it as before: the picture and what is behind it are its background.
-  const back = src && kinds && !plain ? layers(item, src, outline) : null;
+  const back = src && (isWire(item) || kinds && !plain) ? layers(item, src, outline) : null;
   if (back) return `<img class="${isPatch(item) ? 'patch' : 'marked'}${pale}" src="${NOTHING}" style="background:${back}" alt="" draggable="false">`;
   return src ? `<img ${pale && 'class="pale" '}src="${src}" alt="" draggable="false">` : `<span class="no-picture">${ITEMS[item].name}</span>`;
 }

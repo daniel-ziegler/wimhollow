@@ -1,3 +1,4 @@
+import { isUp } from '../../rules/cave';
 import * as THREE from 'three';
 import { cropOf, isRipe, wildCrop, type CropId } from '../../rules/crops';
 import type { Spot } from '../../rules/spots';
@@ -26,13 +27,13 @@ function lampOf(thing: Thing): Lamp[] {
   // The tablet's gem.
   if (kind === 'ruin') return lamp(1.6, 2.6, 'mint');
   // The cairn puzzle is told apart by color, so a pale light that changes none of them lies on its piles and its slates.
-  if (kind === 'cairns') return [0.3, -CAIRNS.back].flatMap(down => [-1.5, 1.5].map(across => ({ ...beside({ x, z }, across, down), y: 1, wide: 2.7, color: LAMPLIGHT.pale })));
+  if (kind === 'cairns') return !isUp(state) ? [] : [0.3, -CAIRNS.back].flatMap(down => [-1.5, 1.5].map(across => ({ ...beside({ x, z }, across, down), y: 1, wide: 2.7, color: LAMPLIGHT.pale })));
   // Dark for whoever has used it.
   if (kind === 'shrine') return [{ x, y: 0.9 + heightAt(x, z), z, wide: 3, color: shrineLight(thing.id) }];
   if (kind === 'landmark') return state.look === 'fire' ? lamp(0.7, 4.6, 'gold') : state.look === 'bellflower' ? lamp(1.1, 1.8, 'pale') : [];
   if (kind === 'test_lamp') return state.lit ? lamp(0.6, 3.4, 'gold') : [];
   // What shines by itself lights the ground around it once it is ripe.
-  const crop = wildCrop(thing) ?? (isRipe(thing) ? cropOf(thing) : null), color = crop && ({ gem: 'pink', moonmorel: 'pale', cloudberry: 'gold', elderberry: 'violet', lantern_gourd: 'gold', dusk_gourd: 'gold', glowcap: 'mint', moon_truffle: 'blue' } as Partial<Record<CropId, keyof typeof LAMPLIGHT>>)[crop];
+  const crop = wildCrop(thing) ?? (isRipe(thing) ? cropOf(thing) : null), color = crop && ({ gem: 'pink', moonmorel: 'pale', cloudberry: 'gold', elderberry: 'violet', lantern_gourd: 'gold', glowcap: 'mint', moon_truffle: 'blue' } as Partial<Record<CropId, keyof typeof LAMPLIGHT>>)[crop];
   if (color && !state.gone) return lamp(0.6 + heightAt(x, z), 1.7, color);
   if (kind === 'gem_plant') return Number(state.stage) >= 3 ? lamp(0.5, 1.7, 'pink') : [];
   return (kind === 'pickup' || kind === 'loot') && state.item === 'glowcap' && !state.gone ? lamp(0.3, 1.2, 'mint') : [];
@@ -43,6 +44,8 @@ interface Places { places: THREE.Matrix4[]; ids: number[]; by: (readonly number[
 type Look = { [layer in 'solid' | 'glow']?: Batch };
 /** How fast walls slide down and up again: all the way takes about 0.15 seconds. */
 const SLIDES = 6.5;
+/** What can't be seen from here yet, in tiles, gets its shape later: one at a time, this many milliseconds apart. The 32 looks of the hiding places come into the world together, and all at once they stopped the picture for more than half a second. */
+const FAR = 32, APART = 120;
 const spot = (x: number, z: number) => `${x},${z}`;
 /** Whether two lists put the same things in the same places. */
 const isSame = (a: Places, b: Places) => a.ids.length === b.ids.length && a.deep === b.deep && a.ids.every((id, i) => id === b.ids[i] && a.places[i]!.equals(b.places[i]!) && a.by[i]!.length === b.by[i]!.length && a.by[i]!.every((n, k) => n === b.by[i]![k]));
@@ -72,18 +75,25 @@ export class ThingsView {
   private hiding = new Set<number>();
   private readonly down = new Map<number, number>();
 
-  /** me: where you stand. toCamera: the way to the camera along the ground, 1 long. */
-  frame(things: Iterable<Thing>, rattle: Rattle, me: Spot | null, toCamera: Spot, elapsedMs: number) {
+  /** Those whose shape is still to be made, and how long ago the last one was. */
+  private readonly waits = new Set<string>();
+  private rested = 0;
+
+  /** me: where you stand. toCamera: the way to the camera along the ground, 1 long. hurried: the loading screen covers the world, so every shape can be made at once. */
+  frame(things: Iterable<Thing>, rattle: Rattle, me: Spot | null, toCamera: Spot, elapsedMs: number, hurried = false) {
+    this.rested += elapsedMs;
     const fresh = this.stale, tile = me ? spot(Math.floor(me.x), Math.floor(me.z)) : '';
     if (fresh) this.arrange(things);
     if (fresh || tile !== this.tile) { this.tile = tile; this.lookInside(me, toCamera); }
     const moved = this.slide(elapsedMs), struck = new Set(rattle.ids), were = this.shaking;
-    if (!fresh && !moved.size && !struck.size && !were.size) return;
+    if (!fresh && !moved.size && !struck.size && !were.size && !this.waits.size) return;
     this.shaking = new Set();
     for (const [key, list] of this.lists) {
       const shakes = list.ids.some(id => struck.has(id));
       if (shakes) this.shaking.add(key);
-      if (!(fresh && this.changed.has(key)) && !shakes && !were.has(key) && !(moved.size && list.deep && list.by.some(ids => ids.some(id => moved.has(id))))) continue;
+      if (!this.looks.has(key) && !this.makes(list, hurried ? null : me)) { this.waits.add(key); continue; }
+      const late = this.waits.delete(key);
+      if (!late && !(fresh && this.changed.has(key)) && !shakes && !were.has(key) && !(moved.size && list.deep && list.by.some(ids => ids.some(id => moved.has(id))))) continue;
       this.place(key, { ...list, places: list.places.map((place, i) => {
         const id = list.ids[i]!, low = list.deep && Math.min(...list.by[i]!.map(n => this.down.get(n) ?? 0)), shaken = struck.has(id);
         if (!low && !shaken) return place;
@@ -92,6 +102,14 @@ export class ThingsView {
         return shaken ? rattle.apply(now, id, 'stiff') : now;
       }) });
     }
+  }
+
+  /** Whether to make a shape for these now. me: null for all of them. */
+  private makes({ places }: Places, me: Spot | null): boolean {
+    if (!me || places.some(({ elements: e }) => Math.hypot(e[12]! - me.x, e[14]! - me.z) < FAR)) return true;
+    if (this.rested < APART) return false;
+    this.rested = 0;
+    return true;
   }
 
   /** Finds the walls between the camera and the room you are in, if you are in one. */
@@ -143,7 +161,7 @@ export class ThingsView {
       add(word, [id]);
       for (const { look: shape, end } of also?.(thing, beside) ?? []) add(shape, end === undefined ? [id] : beside(end).map(other => other.id));
     }
-    for (const key of this.lists.keys()) if (!lists.has(key)) this.place(key);
+    for (const key of this.lists.keys()) if (!lists.has(key) && !this.waits.delete(key)) this.place(key);
     this.changed = new Set([...lists].filter(([key, list]) => { const was = this.lists.get(key); return !was || !isSame(was, list); }).map(([key]) => key));
     this.lists = lists;
   }

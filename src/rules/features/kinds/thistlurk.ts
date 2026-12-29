@@ -1,22 +1,20 @@
-// The Thistlurk, the new version of the thistle cub: a golden thistle that stands there as a closed bud while anyone looks, and creeps closer when nobody does.
-// Look at it while it creeps and it gets a fright: its petals droop, and every hit counts more. Once it has been found out it fights in the open: it opens up,
-// shows its way on the ground, whirls along it like a saw blade, and once more if it missed. Then it is out of breath.
+// The Thistlurk: a golden thistle that stands there as a closed bud until someone comes near. Then it opens up,
+// shows its way on the ground, whirls along it like a saw blade, and once more if it missed, on higher steps up to five times (more.ts). Then it is out of breath.
 // A few hits in a row make it close up. Small hits hardly hurt it then, but a heavy one cracks it open.
 import { prowlers } from './cub';
 import { isHeavy, type Kind } from './kind';
+import { moreOf } from './more';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const LURK = {
   hp: 26, damage: 18,
-  /** How near someone has to be for it to come, how fast it creeps, and how fast it runs once it was found out. A walk is 4.4. */
-  near: 8, creep: 4.8, speed: 4.1,
-  /** Someone who only stands there and stares gets it to come out in the end. */
-  patience: 4500,
+  /** How near someone has to be for it to come, and how fast it runs. A walk is 4.4. */
+  near: 8, speed: 4.1,
   /** It opens up for `wind` and doesn't turn for the last `lock` of that. Then it whirls `leap` tiles in `whirl`, and hits this far to each side. */
   wind: 620, lock: 200, leap: 3.4, whirl: 330, wide: 0.75, times: 2,
   rest: 1150,
-  /** How long it stands there after a fright, how near you have to be for that, and how much more each hit does then. */
-  fright: 1400, frights: 6, open: 1.5,
+  /** How long it is dazed after it was cracked open, and how much more each hit does then. */
+  dazed: 1400, open: 1.5,
   /** After this many hits it closes up for `hides`, and not again for `again`. shell: what a small hit still does. */
   hits: 3, hides: 1300, again: 5000, shell: 0.3,
 };
@@ -30,7 +28,7 @@ export const THISTLURK: Kind = {
   // What it does to walls and plants in a raid. For people it has the whirl.
   range: 2.5, wind: 450, lock: 150, pounce: 250, leap: 2, bite: 0.55,
   hurt: 320, dead: 600, temper: Infinity, madPush: 0, killPush: 8, together: 2, tufts: true, opens: true, form: 0,
-  forest: { share: 3, group: [1], nearest: 18, alone: 24 },
+  forest: { share: 1.5, group: [1], nearest: 18, alone: 24 },
   takes: ({ form, state }, _angle, hit) => (state === 'dizzy' ? hit.damage * LURK.open : form === SHUT && !isHeavy(hit) ? hit.damage * LURK.shell : hit.damage),
   struck: (imp, _angle, was, hit) => {
     const { memory } = imp;
@@ -44,30 +42,22 @@ export const THISTLURK: Kind = {
     return was === 'hurt' ? true : null;
   },
   think(imp, step) {
-    const { adventure, t, goal, who, set, slow, turn, to, far, sees } = step, { now } = adventure, { memory } = imp, { watched, prey } = prowlers(step, LURK.near);
+    const { adventure, t, goal, who, set, slow, turn, to, far, sees } = step, { now } = adventure, { memory } = imp, { prey } = prowlers(step, LURK.near);
     const calm = () => { imp.target = null; imp.form = 0; memory.angry = memory.sore = memory.shutting = 0; set(goal ? 'chase' : 'idle'); };
     const open = (at: { x: number; z: number }) => { imp.form = 0; imp.dir = to(at); set('peek'); };
     switch (imp.state) {
       case 'idle': {
         const seen = prey();
         if (!seen) return false;
-        imp.target = seen.id; set('lurk');
+        imp.target = seen.id; memory.angry = 1; set('chase');
         return true;
       }
+      // Closed up, away from blows.
       case 'lurk':
         slow(14);
-        if (!who) { calm(); return true; }
-        if (memory.angry) { if (t >= LURK.hides) { memory.goes = 0; open(who); } return true; }
-        // A plain flower doesn't turn while somebody looks.
-        if (t >= 300 && !watched()) set('rush'); else if (t >= LURK.patience) { memory.angry = 1; set('chase'); }
+        if (!who) calm(); else if (t >= LURK.hides) { memory.goes = 0; open(who); }
         return true;
-      case 'rush':
-        if (!who) { calm(); return true; }
-        turn(to(who), 14); step.go(LURK.creep, to(who));
-        if (watched()) { slow(30); const near = far(who) < LURK.frights; if (near) memory.angry = 1; set(near ? 'dizzy' : 'lurk'); return true; }
-        if (far(who) < LURK.leap * 0.75 && sees(who)) { memory.goes = 0; open(who); }
-        return true;
-      case 'dizzy': slow(12); if (t >= LURK.fright) set('chase'); return true;
+      case 'dizzy': slow(12); if (t >= LURK.dazed) set('chase'); return true;
       case 'peek':
         slow(13);
         if (who && t < LURK.wind - LURK.lock) imp.dir = to(who);
@@ -77,7 +67,7 @@ export const THISTLURK: Kind = {
       case 'slash': {
         if (t >= LURK.whirl) {
           imp.vx *= 0.2; imp.vz *= 0.2; memory.angry = 1;
-          if (!imp.bitten && memory.goes! < LURK.times && who && far(who) < LURK.leap + 1.5 && sees(who)) open(who); else set('tired');
+          if (!imp.bitten && memory.goes! < LURK.times + moreOf('thistlurk', imp.rank) && who && far(who) < LURK.leap + 1.5 && sees(who)) open(who); else set('tired');
           return true;
         }
         const speed = LURK.leap * step.reach / LURK.whirl * 1000;
@@ -86,8 +76,13 @@ export const THISTLURK: Kind = {
         return true;
       }
       case 'chase':
-        if (!who) { if (memory.angry) { calm(); return true; } return false; }
-        if (!memory.angry) { if (!goal) { set('lurk'); return true; } return false; }
+        if (!who) {
+          if (memory.angry) { calm(); return true; }
+          const seen = t > 150 ? prey() : null;
+          if (seen) imp.target = seen.id;
+          return seen !== null;
+        }
+        memory.angry = 1;
         if (memory.shutting) { memory.shutting = memory.sore = 0; if (now >= (memory.shut ?? 0)) { memory.shut = now + LURK.again; imp.form = SHUT; set('lurk'); return true; } if (far(who) < LURK.leap && sees(who)) { memory.goes = 0; open(who); return true; } }
         if (!sees(who)) return false;
         turn(to(who), 12);

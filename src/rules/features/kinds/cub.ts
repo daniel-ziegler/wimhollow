@@ -43,7 +43,7 @@ export const CUB: Kind = {
   range: 2.5, wind: 450, lock: 150, pounce: 250, leap: 2, tired: 900, bite: 0.55, damage: 15,
   hurt: 420, dead: 600, temper: 2, madPush: 3, strikesBack: 'peek', killPush: 8, together: 2, tufts: true,
   // Hunts alone, each in a wide stretch of its own.
-  forest: { share: 3, group: [1], nearest: 18, alone: 24 },
+  forest: { share: 1.5, group: [1], nearest: 18, alone: 24 },
 
   think(imp, step) {
     const { t, goal, who } = step;

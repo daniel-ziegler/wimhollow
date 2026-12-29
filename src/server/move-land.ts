@@ -11,6 +11,7 @@ import { thingInfo, type Thing } from '../rules/things';
 import { ashore } from './ashore';
 import type { AdventureSave } from './adventure-save';
 import type { Database, Save } from './save';
+import type { Kept } from './room';
 import type { WildSave } from './wild-save';
 
 /**
@@ -28,7 +29,7 @@ const AROUND = 1.2; // tiles kept free of trees, bushes and rocks around what pe
 /** What belongs to the Hollow itself: the cairn puzzle, the chest that needs the key, and glowcaps that grow there. */
 const ofHollow = ({ kind, state }: Thing) => kind === 'cairns' || kind === 'cairn_slab' || (kind === 'chest' && state.recipe === 'thorn_sword');
 /** Takes that along when the Hollow is somewhere else now, just as far as the Hollow went. Returns whether it is. */
-function moveHollow({ wild: was }: WorldMap, map: WorldMap, shared: ReadonlySet<number>, wild: WildSave, adventure?: AdventureSave) {
+function moveHollow({ wild: was }: WorldMap, map: WorldMap, shared: ReadonlySet<number>, wild: Kept<WildSave>, adventure?: Kept<AdventureSave>) {
   const from = was?.hollowAt, to = map.wild?.hollowAt;
   if (!from || !to || (from.x === to.x && from.z === to.z)) return false;
   // Trees and plants there grow again. Their numbers may mean others now.
@@ -51,7 +52,7 @@ function moveHollow({ wild: was }: WorldMap, map: WorldMap, shared: ReadonlySet<
  * Loose things that would end up in water or inside something solid go to the nearest free spot.
  * Returns the new land if it had to be made, because making it a second time takes seconds in which nobody gets an answer.
  */
-export function moveLand(db: Database, to: LandName, wild: WildSave, save: Save, adventure?: AdventureSave, make = (name: LandName): WorldMap => LANDS[name]()): WorldMap | undefined {
+export function moveLand(db: Database, to: LandName, wild: Kept<WildSave>, save: Kept<Save>, adventure?: Kept<AdventureSave>, make = (name: LandName): WorldMap => LANDS[name]()): WorldMap | undefined {
   const from = wild.land;
   if (from === to) return;
   if (!mayFollow(from, to)) { console.error(`This world stays on ${from}: nothing says that ${to} may follow it (mayFollow in move-land.ts)`); return; }

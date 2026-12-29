@@ -4,13 +4,14 @@ import type { ItemId } from '../items';
 import type { Land } from '../land';
 import { glowcapSpots } from '../hollow';
 import { partsOf } from '../hollow-wide';
+import { climbSpots } from '../climb';
 import { fromMountain } from '../mountain';
 import { far } from '../numbers';
 import { AMOUNTS, ON_WIDE_MOUNTAIN, placeOf, share, type Place } from './area-mix';
 import { truffleSpots } from './crow';
 import { branchesUnder, inHollow, open, spread, vineCovers, type Hides, type Spot } from './gathering-spots';
 import { tileAt } from '../map';
-import { arrivalOn } from '../waterfall';
+import { arrivalOn, fallsAt } from '../waterfall';
 import { hedgeOf, OUTSIDE, stageAt, toGrove } from './grove';
 
 /** How many lie beside the start, and how far apart, in tiles. Enough for a few people at once, because things take eight minutes to come back. What lies elsewhere is in area-mix.ts. */
@@ -38,7 +39,7 @@ function shore(land: Land, from: number, to: number, salt: number): Spot[] {
 /** How many reeds grow around a pond, by how many tiles of water it has and a throw of the dice from 0 to 1, which stays the same for each pond. Never more than two, as Tobias wants it. Smaller than SMALLEST is a puddle. */
 const reedsAround = (tiles: number, dice: number) => (tiles < 15 ? (dice < 0.5 ? 0 : 1) : tiles < 60 ? (dice < 0.2 ? 0 : dice < 0.8 ? 1 : 2) : dice < 0.5 ? 1 : 2), SMALLEST = 6;
 /** Every pond, as the tiles of its water by their place in the map's list. The sea isn't one, nor is the brook, which runs into it. */
-function pondsOn({ map: { tiles, size } }: Land): number[][] {
+export function pondsOn({ map: { tiles, size } }: Land): number[][] {
   const seen = new Set<number>(), ponds: number[][] = [];
   tiles.forEach((tile, first) => {
     if (tile !== 'water' || seen.has(first)) return;
@@ -53,6 +54,13 @@ function pondsOn({ map: { tiles, size } }: Land): number[][] {
     if (!sea && pond.length >= SMALLEST) ponds.push(pond);
   });
   return ponds;
+}
+/** The pond under the waterfall, where people arrive. It isn't among the others where its water runs on into a river, so this is only what is close to the fall. */
+export function startPond({ map: { tiles, size, wild } }: Land): number[][] {
+  if (!wild?.falls) return [];
+  const at = fallsAt(0.6, 2), mid = { x: at.x + wild.falls.x, z: at.z + wild.falls.z }, pond: number[] = [];
+  tiles.forEach((tile, n) => { if (tile === 'water' && far({ x: n % size + 0.5, z: Math.floor(n / size) + 0.5 }, mid) < 6) pond.push(n); });
+  return pond.length ? [pond] : [];
 }
 /** Nothing grows where canoes slide onto the sand. */
 const offTheLanding = ({ map }: Land) => { const landing = map.wild?.river?.ride?.landing ?? []; return (s: Spot) => landing.every(([x, z]) => far(s, { x, z }) > 4); };
@@ -115,7 +123,7 @@ function purple(land: Land, salt: number): Spot[] {
   return spots;
 }
 /** Those of one kind that are up on the mountain. */
-export const upThere = (land: Land, closed: Closed, thing: string, room = 0.35): Spot[] => (!land.map.mountain ? [] : (ON_WIDE_MOUNTAIN[thing] ?? []).map(([u, v]) => fromMountain(u, v)).filter(({ x, z }) => land.isFree(x, z, room) && !closed.some(g => far(g, { x, z }) < g.radius + room)));
+export const upThere = (land: Land, closed: Closed, thing: string, room = 0.35): Spot[] => (!land.map.mountain ? [] : land.map.mountain === 'climb' ? climbSpots(thing) : (ON_WIDE_MOUNTAIN[thing] ?? []).map(([u, v]) => fromMountain(u, v))).filter(({ x, z }) => land.isFree(x, z, room) && !closed.some(g => far(g, { x, z }) < g.radius + room));
 /** Beside the start. Nothing lies in the other parts of the first trail. */
 const first = (land: Land, closed: Closed, hides: Hides, spots: Spot[], { most, apart }: { most: number; apart: number }, salt: number) => spread(spots.filter(s => stageAt(land.map, s) === 0 && toGrove(land.map, s) < -1), most, apart, salt, open(land, closed, hides));
 /** Out in the world: in each area as many as belong there, and on the mountain. */

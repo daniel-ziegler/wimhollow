@@ -1,7 +1,9 @@
 // The Moletain: a mole with a small mountain on its back. It digs with only the peak showing, comes up, and slaps the ground:
 // a crack runs out, and stones come up along it and stay. Its hands hurt whoever is right in front. Its back is solid rock, so hit it from the front while it is up. Under the ground nothing hurts it, and it gets a little health back.
 // Breaking a stone right next to it makes it flinch. Hurt badly enough, it also fences people in.
+import { STEP_MS } from '../../config';
 import { CRAGS, raise, stoneAt, takeTurn } from '../crag-stones';
+import { moreOf } from './more';
 import type { Loose } from './remade';
 import type { Imp, ImpState } from '../imps';
 import type { Kind, KindStep } from './kind';
@@ -10,7 +12,7 @@ import type { Kind, KindStep } from './kind';
 export const DIG = {
   /** It comes up between `near` and `far` from you, once it has dug for `least`. After `most` it comes up right beside you too, so that nobody has to chase it. */
   near: 2.2, far: 5.6, keeps: 3.6, least: 650, most: 1400,
-  emerges: 380, raises: 520, lock: 170, slaps: 380, up: 1900, quick: 900, dives: 450,
+  emerges: 380, raises: 520, lock: 170, slaps: 380, up: 1900, /** How fast it turns to you while it is tired, in radians a second. */ turns: 1.5, quick: 900, dives: 450,
   /** What it gets back each time it is under the ground again: a share of its full health, and a share of what it is missing. One of a higher tier gets back no more than any other. */
   heals: { full: 0.05, missing: 0.05 },
   /** Its hands come down on whoever is right in front of it. `after`: how long into the slap. */
@@ -27,13 +29,18 @@ export const DIG = {
 
 /** Its numbers. What only the new version has can be left out. */
 export type Dig = Loose<typeof DIG> & {
+  /** How fast it digs, and for how long it goes around a stone of its own before it charges anyway. */
+  digs?: number; detours?: number;
+  /** So far to each side of the line in front of it its hands and its stones hurt people. Left out: its hands hit a wedge, and the stones as far as CRAGS says. */
+  lane?: number;
   /** What a stone that comes up takes. */
   stone?: number;
   /**
    * After each slap it charges at you under the ground: it shakes for `warns`, stops turning `lock` before the end of that, and goes `long` tiles, so fast that
    * people have to step aside. Whoever is within `wide` is hurt. When it runs into a stone or anything else solid it is stunned for `bumps`, and otherwise it comes up for `up`.
+   * angrier: how much harder it hits with each further charge in a row, and with the slap after them (0.3: by three tenths), see `moletain` in more.ts.
    */
-  charge?: { warns: number; lock: number; speed: number; long: number; wide: number; damage: number; push: number; bumps: number; up: number };
+  charge?: { warns: number; lock: number; speed: number; long: number; wide: number; damage: number; push: number; bumps: number; up: number; angrier?: number };
 };
 
 const TAU = Math.PI * 2, wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
@@ -54,8 +61,12 @@ export const MOLETAIN: Kind = {
   think: digger(DIG),
 };
 
+/** How much harder it hits after so many further charges in a row. */
+const anger = ({ charge }: Dig, { memory }: Imp) => 1 + (charge?.angrier ?? 0) * (memory.charges ?? 0);
+/** How far the stones stray from a straight line. */
+const STRAYS = 0.14;
 function slap(D: Dig, imp: Imp, { adventure, who, sees, full, blow, reach, haste }: KindStep) {
-  const { memory } = imp, { row, fence } = D, { now } = adventure, damage = blow(D.stone ?? CRAGS.stone.damage);
+  const { memory } = imp, { row, fence } = D, { now } = adventure, damage = blow(D.stone ?? CRAGS.stone.damage) * anger(D, imp);
   if (who && imp.hp < full * fence.below && now >= (memory.fence ?? 0)) {
     const toward = Math.atan2(imp.x - who.x, imp.z - who.z);
     memory.fence = now + fence.again; memory.up = D.quick;
@@ -65,16 +76,18 @@ function slap(D: Dig, imp: Imp, { adventure, who, sees, full, blow, reach, haste
   memory.up = D.up;
   const places = Array.from({ length: row.count }, (_, i) => {
     // Not quite in a straight line.
-    const d = row.first + i * row.apart * reach, side = (i % 2 ? 1 : -1) * 0.14;
+    const d = row.first + i * row.apart * reach, side = (i % 2 ? 1 : -1) * STRAYS;
     return { x: imp.x + Math.sin(imp.dir) * d + Math.cos(imp.dir) * side, z: imp.z + Math.cos(imp.dir) * d - Math.sin(imp.dir) * side };
   }), end = places.findIndex(at => !sees(at));
   // It ends at the edge of a cliff or a wall.
-  raise(adventure, imp, end < 0 ? places : places.slice(0, end), row.warns / haste, row.each, damage);
+  raise(adventure, imp, end < 0 ? places : places.slice(0, end), row.warns / haste, row.each, damage, D.lane && D.lane - STRAYS);
 }
+
+const isInFront = ({ lane, slam }: Dig, off: number, gap: number) => (lane ? Math.cos(off) > 0 && Math.abs(Math.sin(off)) * gap < lane : Math.abs(off) < slam.arc);
 
 /** How one with these numbers behaves. */
 export function digger(D: Dig) { return (imp: Imp, step: KindStep): boolean => {
-  const { adventure, t, who, set, go, slow, turn, to, far, sees } = step, { memory } = imp;
+  const { adventure, t, who, set, go, slow, turn, to, far, sees } = step, { memory } = imp, digs = D.digs ?? MOLETAIN.speed;
   // crags.ts says so when a stone broke next to it.
   if (memory.shaken) { memory.shaken = 0; if (imp.state !== 'dizzy') { imp.vx = imp.vz = 0; set('dizzy'); return true; } }
   switch (imp.state) {
@@ -84,15 +97,15 @@ export function digger(D: Dig) { return (imp: Imp, step: KindStep): boolean => {
       turn(a, 6);
       if (D.charge && memory.next) {
         // It goes around you first when one of its own stones is right in front of it. After a while it doesn't care.
-        const blocked = t < 2200 && [0.8, 1.6].some(d => stoneAt(adventure, { x: imp.x + Math.sin(a) * d, z: imp.z + Math.cos(a) * d }, 0.3));
-        if (t > D.least && !blocked && gap < D.charge.long && sees(who) && takeTurn(adventure, who, imp, D.charge.warns + 900)) { imp.dir = a; set('crouch'); }
-        else go(MOLETAIN.speed * (gap > D.keeps + 0.5 ? 1 : 0.4), gap > D.keeps + 0.5 ? a : a + (imp.id % 2 ? 1.5 : -1.5));
+        const blocked = t < (D.detours ?? 2200) && [0.8, 1.6].some(d => stoneAt(adventure, { x: imp.x + Math.sin(a) * d, z: imp.z + Math.cos(a) * d }, 0.3));
+        if (t > D.least && !blocked && gap < D.charge.long && sees(who) && takeTurn(adventure, who, imp, D.charge.warns + 900)) { imp.dir = a; memory.charges = 0; imp.bitten = false; set('crouch'); }
+        else go(digs * (gap > D.keeps + 0.5 ? 1 : 0.4), gap > D.keeps + 0.5 ? a : a + (imp.id % 2 ? 1.5 : -1.5));
         return true;
       }
-      if (t > D.least && (gap > D.near || t > D.most) && gap < D.far && sees(who) && !stoneAt(adventure, imp, 0.8) && takeTurn(adventure, who, imp, D.emerges + D.raises + D.row.warns + 700)) { set('emerge'); return true; }
+      if (t > D.least && (gap > D.near || t > D.most) && gap < D.far && sees(who) && !stoneAt(adventure, imp, 0.8) && takeTurn(adventure, who, imp, D.emerges + D.raises + D.row.warns + 700)) { memory.charges = 0; set('emerge'); return true; }
       // It keeps its distance, and digs around stones that are in its way.
       const way = gap > D.keeps + 0.5 ? a : gap < D.keeps - 0.8 ? a + Math.PI : a + (imp.id % 2 ? 1.5 : -1.5);
-      go(MOLETAIN.speed * (Math.abs(gap - D.keeps) > 0.8 ? 1 : 0.5), way);
+      go(digs * (Math.abs(gap - D.keeps) > 0.8 ? 1 : 0.5), way);
       return true;
     }
     case 'crouch': {
@@ -109,7 +122,14 @@ export function digger(D: Dig) { return (imp: Imp, step: KindStep): boolean => {
       if (stone || (t > 120 && gone - memory.met! < speed * 0.015)) { if (stone) stone.hp = 0; imp.vx = imp.vz = 0; memory.stunned = bumps; set('dizzy'); return true; }
       memory.met = gone;
       imp.facing = imp.dir; imp.vx = Math.sin(imp.dir) * speed * step.quick; imp.vz = Math.cos(imp.dir) * speed * step.quick;
-      for (const p of adventure.players.values()) if (far(p) < wide * step.reach && step.may(p)) step.hurt(p, damage, push);
+      for (const p of adventure.players.values()) if (far(p) < wide * step.reach && step.may(p) && step.hurt(p, damage * anger(D, imp), push)) imp.bitten = true;
+      // A higher one that missed turns around under the ground and comes again. When that missed as well, or a stone is in the way, it comes up right there and slaps.
+      const again = moreOf('moletain', imp.rank);
+      if ((gone >= long * step.reach || t > 1500) && who && !imp.bitten && again) {
+        const a = to(who), clear = !Array.from({ length: Math.floor(far(who) / 0.6) }, (_, i) => (i + 1) * 0.6).some(d => stoneAt(adventure, { x: imp.x + Math.sin(a) * d, z: imp.z + Math.cos(a) * d }, 0.35));
+        if (memory.charges! < again && clear) { memory.charges!++; imp.dir = a; set('crouch'); return true; }
+        if (far(who) < D.far && sees(who)) { set('emerge'); return true; }
+      }
       if (gone >= long * step.reach || t > 1500) { memory.up = up; set('tired'); }
       return true;
     }
@@ -121,11 +141,11 @@ export function digger(D: Dig) { return (imp: Imp, step: KindStep): boolean => {
       return true;
     case 'slap':
       slow(14);
-      if (!memory.slammed && t >= D.slam.after) { memory.slammed = 1; for (const p of adventure.players.values()) if (far(p) < D.slam.reach * step.reach && Math.abs(wrap(to(p) - imp.dir)) < D.slam.arc && step.may(p) && sees(p)) step.hurt(p, D.slam.damage, D.slam.push); }
+      if (!memory.slammed && t >= D.slam.after) { memory.slammed = 1; for (const p of adventure.players.values()) if (far(p) < D.slam.reach * step.reach && isInFront(D, wrap(to(p) - imp.dir), far(p)) && step.may(p) && sees(p)) step.hurt(p, D.slam.damage * anger(D, imp), D.slam.push); }
       if (t >= D.slaps) set('tired');
       return true;
     // It turns to you, but slowly.
-    case 'tired': slow(14); if (who) imp.facing += Math.max(-0.075, Math.min(0.075, wrap(to(who) - imp.facing))); if (t >= (memory.up ?? D.up)) set('dive'); return true;
+    case 'tired': slow(14); if (who) imp.facing += Math.max(-D.turns * STEP_MS / 1000, Math.min(D.turns * STEP_MS / 1000, wrap(to(who) - imp.facing))); if (t >= (memory.up ?? D.up)) set('dive'); return true;
     case 'dizzy': slow(14); if (t >= (memory.stunned || D.dizzy)) { memory.stunned = 0; set('dive'); }; return true;
     case 'dive': slow(14); if (t >= D.dives) { const hp = step.full, plain = Math.min(1, MOLETAIN.hp / hp); imp.hp = Math.min(hp, imp.hp + Math.round((hp * D.heals.full + (hp - imp.hp) * D.heals.missing) * plain)); set('chase'); } return true;
     default: return false;

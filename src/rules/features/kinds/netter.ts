@@ -1,7 +1,9 @@
 // The Snare imp: a cousin of the thistle imp that never comes close. It whirls a net of vines over its head and throws it at people, see nets.ts,
-// so that the others get them. Whoever walks up to it makes it run, and it soon runs out of breath.
-import { castNet, mayNet, NET } from '../nets';
+// so that the others get them.
+// Between two nets it throws rocks. Whoever walks up to it makes it run, and it soon runs out of breath.
+import { castNet, castRock, isNetted, mayNet, mayRock, NET, ROCK } from '../nets';
 import type { Kind } from './kind';
+import { moreOf } from './more';
 
 /** Distances are in tiles, times in milliseconds. */
 export const SNARE = {
@@ -11,18 +13,18 @@ export const SNARE = {
   /** It whirls its net this long before it throws, and stands there for `rests` after that. */
   wind: 900, rests: 900,
   /** From one of its throws to the next. */
-  again: 7000,
+  again: 5500,
   /** It runs from people for this long at most, and then has to catch its breath for `breath`. */
   runs: 1300, breath: 1500,
 };
-/** How long its arm takes, once the net is out of its hands. */
-const THROWS = 300;
+/** How long its arm takes, once the net or the rock is out of its hands, and how long it stands there after a rock. */
+const THROWS = 300, STANDS = 450;
 
 export const NETTER: Kind = Object.defineProperties({
   one: 'Snare imp', many: 'Snare imps', some: 'A Snare imp',
   hp: 22, radius: 0.36, target: 0.6, speed: 3, stroll: 1, sight: 0, lose: 11, roam: 11.5, sprout: 750,
   // `pounce` is the throw. It never jumps or bites.
-  range: 7.5, wind: 900, lock: 200, pounce: THROWS, leap: 0, tired: 900, bite: 0, damage: 0,
+  range: 9.5, wind: 900, lock: 200, pounce: THROWS, leap: 0, tired: 900, bite: 0, damage: 0,
   // Once it is mad, it runs, and no hit stops it.
   hurt: 520, dead: 700, temper: 3, madPush: 4, killPush: 7, strikesBack: 'chase', together: 1, tufts: true,
   // Only where a camp or the combat lab calls it.
@@ -43,9 +45,10 @@ export const NETTER: Kind = Object.defineProperties({
           return true;
         }
         memory.ran = Math.max(0, (memory.ran ?? 0) - 25);
-        if (gap > SNARE.far || !sees(who)) return false;
+        if (gap > (now >= (memory.rock ?? 0) && mayRock(adventure, who) ? ROCK.far : SNARE.far) || !sees(who)) return false;
         turn(to(who), 8); slow(10);
-        if (t > 300 && now >= (memory.ready ?? 0) && may(who) && mayNet(adventure, who)) { imp.dir = to(who); set('wind'); }
+        if (t > 300 && gap <= SNARE.far && now >= (memory.ready ?? 0) && may(who) && mayNet(adventure, who)) { imp.dir = to(who); set('wind'); }
+        else if (t > 300 && now >= (memory.rock ?? 0) && may(who) && mayRock(adventure, who)) { imp.dir = to(who); memory.rocks = 0; set('snarl'); }
         return true;
       }
       case 'wind':
@@ -58,7 +61,22 @@ export const NETTER: Kind = Object.defineProperties({
         castNet(adventure, imp, who, blow(NET.damage), reach);
         set('pounce');
         return true;
-      case 'pounce': slow(12); if (t >= THROWS) set('tired'); return true;
+      // The same with a rock.
+      case 'snarl':
+        slow(12);
+        if (!who || far(who) > ROCK.far + 1.5 || (memory.rocks ? isNetted(adventure, who) : !mayRock(adventure, who))) { set('chase'); return true; }
+        turn(to(who), 12); imp.dir = to(who);
+        if (t < ROCK.wind) return true;
+        memory.rock = now + ROCK.every / haste; memory.rest = STANDS;
+        castRock(adventure, imp, who, blow(ROCK.damage), reach);
+        set('snap');
+        return true;
+      case 'snap': case 'pounce':
+        slow(12);
+        // A higher one has another rock at hand.
+        if (t >= THROWS && imp.state === 'snap' && who && memory.rocks! < moreOf('rocks', imp.rank)) { memory.rocks!++; imp.dir = to(who); set('snarl'); return true; }
+        if (t >= THROWS) set('tired');
+        return true;
       case 'tired': slow(9); if (t >= (memory.rest ?? SNARE.rests)) set('chase'); return true;
       default: return false;
     }

@@ -1,4 +1,5 @@
 // The moment the two moths have each other back: warm light, a few rising notes, and what you got for it, which then flies into your bag.
+import { soundVolume } from '../volume';
 import { ITEMS, type ItemId } from '../../rules/items';
 import { leaf, LEAF, star, type Leaves } from './leaves';
 import { picture } from './pictures';
@@ -23,7 +24,7 @@ export function wakeChime() {
 function chime() {
   try { if (localStorage.getItem('sound') === 'off') return; } catch { /* private browsing */ }
   if (!audio) return;
-  const out = audio.createGain(); out.gain.value = 0.16; out.connect(audio.destination);
+  const out = audio.createGain(); out.gain.value = 0.16; out.connect(soundVolume.speakers(audio));
   // Each note is a small bell: the tone, and a softer one above it that fades sooner.
   for (const [pitch, after] of NOTES) for (const [times, volume, lasts] of [[1, 1, 1.5], [2.76, 0.22, 0.5]] as const) {
     const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + 0.02 + after;

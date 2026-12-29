@@ -2,6 +2,7 @@
 // Placeholder valley. World generation isn't decided yet: anything that returns a WorldMap can replace valley().
 
 import type { Wild } from './forest';
+import type { MarketShape } from './market';
 import type { Places } from './wide-map';
 
 export type Tile = 'grass' | 'path' | 'water' | 'bridge';
@@ -22,16 +23,22 @@ export interface WorldMap {
   boss?: { x: number; z: number; radius: number };
   /** More open ground beside it, for the fight. No enemy has its home there, and nothing can be built there either. */
   arena?: { x: number; z: number; radius: number };
-  /** Whether the mountain lies past its first corner, see mountain.ts. */
-  mountain?: true;
+  /** Whether the mountain lies past its first corner, see mountain.ts. `climb` is the much larger one. */
+  mountain?: true | 'climb';
   /** With the ruined market behind its moon door, see market.ts. */
-  market?: true;
+  market?: MarketShape;
+  /** With the start on a plateau of its own and rivers, rocks and steps between the areas, see divided-land.ts. */
+  divided?: true;
+  /** With the trader's beach shut off by a cliff with a gate, see trader-beach.ts. */
+  beachGate?: true;
   /** The open ground where the Seamantis hangs in her silk, on land that has a place for her. No enemy lives there and nothing can be built. See features/bosses/. */
   mantis?: { x: number; z: number; radius: number };
   /** The same for the Bellwether, up on the mountain. */
   ram?: { x: number; z: number; radius: number };
   /** Where the first trail, the puzzles and the areas are, on land that has places of its own for them. See wide-map.ts. */
   places?: Places;
+  /** With the cave of the old spirits on land that isn't divided, see cave.ts. */
+  cave?: true;
   /** Nobody lives here by themselves, on land for testing one thing at a time. */
   empty?: true;
   /** Raiders never come, however much lies in a chest. */
@@ -42,7 +49,8 @@ export interface WorldMap {
 
 export const tileAt = (map: WorldMap, x: number, z: number): Tile | undefined => {
   const tx = Math.floor(x), tz = Math.floor(z);
-  return tx < 0 || tz < 0 || tx >= map.size || tz >= map.size ? undefined : map.tiles[tz * map.size + tx];
+  // Some land goes on past the first edges of the map.
+  return tx < 0 || tz < 0 || tx >= map.size || tz >= map.size ? map.wild?.apron?.(tx + 0.5, tz + 0.5) : map.tiles[tz * map.size + tx];
 };
 
 /** Repeatable random numbers, so the server and every browser build the same land. */

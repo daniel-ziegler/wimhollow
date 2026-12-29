@@ -19,16 +19,16 @@ type Enemy = ReturnType<typeof enemiesNear>[number];
 /** Hits each of these as the ghost's blade comes to them (rules/features/blade-way.ts), or all at once if it doesn't sweep. from: where the swing goes around. then: what happens once, after the last. */
 export type Through = (from: { x: number; z: number }, found: readonly Enemy[], hit: (who: Enemy) => void, then: () => void) => void;
 
-/** What the browser hears. x, z, dir: where they stood and which way it goes. to: whom it is for. slot: which piece it uses, and move: which of its moves. wait: until it begins. beside: it stays at their side and goes the same way. */
-export interface EchoNews { by: number; x: number; z: number; dir: number; to: { x: number; z: number } | null; item: ItemId; slot: WearSlot; move: number; element: Element | null; wait: number; lead: number; beside?: true }
-export interface Strike { item: ItemId; slot: WearSlot; /** Without one, the moves of a combo take turns. */ move?: number; element: Element | null; dir: number; to: { x: number; z: number } | null; /** It stays at their side and goes the same way, instead of around whom it strikes. */ beside?: true }
+/** What the browser hears. x, z, dir: where they stood and which way it goes. to: whom it is for. slot: which piece it uses, and move: which of its moves. wait: until it begins. beside: it stays at their side and goes the same way. stays: it was left behind at x, z, and strikes from right there. dark: it is no ghost but their shadow, and how deep it is, from 0 to 1. */
+export interface EchoNews { by: number; x: number; z: number; dir: number; to: { x: number; z: number } | null; item: ItemId; slot: WearSlot; move: number; element: Element | null; wait: number; lead: number; beside?: true; stays?: true; dark?: number }
+export interface Strike { item: ItemId; slot: WearSlot; /** Without one, the moves of a combo take turns. */ move?: number; element: Element | null; dir: number; to: { x: number; z: number } | null; /** It stays at their side and goes the same way, instead of around whom it strikes. */ beside?: true; /** It was left behind here, and strikes from right there. */ stays?: { x: number; z: number }; /** It is no ghost but their shadow, and so deep, from 0 to 1. */ dark?: number }
 
 interface World { due: { at: number; player: Player; run: () => void }[]; people: Map<Player, { free: number; turn: number }> }
 const worlds = new WeakMap<Adventure, World>();
 const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { due: [], people: new Map() }).get(adventure)!;
 
 /** A ghost of someone does this. run: what it does, once its weapon is there. For whoever hits several, `through` does it one after the other. */
-export function strike(adventure: Adventure, player: Player, { item, slot, move, element, dir, to, beside }: Strike, run: (through: Through) => void) {
+export function strike(adventure: Adventure, player: Player, { item, slot, move, element, dir, to, beside, stays, dark }: Strike, run: (through: Through) => void) {
   const { due, people } = worldOf(adventure), { now } = adventure, mine = people.get(player) ?? people.set(player, { free: 0, turn: 0 }).get(player)!;
   const own = move ?? (isWeapon(item) ? mine.turn++ % WEAPONS[item].moves.length : 0), weapon: Weapon | null = slot === 'weapon' && isWeapon(item) ? WEAPONS[item] : null, blow = weapon?.moves[own], blade = blow && isWeapon(item) ? bladeOf(item, own) : null;
   /** From when it begins to touch anyone, counted from its blow. */
@@ -36,7 +36,7 @@ export function strike(adventure: Adventure, player: Player, { item, slot, move,
   const show = () => {
     const at = Math.min(Math.max(now, mine.free), now + ECHO.most), wait = at - now;
     mine.free = at + ECHO.gap;
-    adventure.news('echoes', { by: player.id, x: round(player.x), z: round(player.z), dir: round(dir), to: to && { x: round(to.x), z: round(to.z) }, item, slot, move: own, element, wait: Math.round(wait), lead: ECHO.lead, ...(beside && { beside }) } satisfies EchoNews as unknown as Note);
+    adventure.news('echoes', { by: player.id, x: round((stays ?? player).x), z: round((stays ?? player).z), dir: round(dir), to: to && { x: round(to.x), z: round(to.z) }, item, slot, move: own, element, wait: Math.round(wait), lead: ECHO.lead, ...(beside && { beside }), ...(stays && { stays: true }), ...(dark !== undefined && { dark: round(dark) }) } satisfies EchoNews as unknown as Note);
     return wait;
   };
   const lands = now + show() + ECHO.lead, through: Through = (from, found, hit, then) => {
