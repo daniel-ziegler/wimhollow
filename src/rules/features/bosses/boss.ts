@@ -25,8 +25,8 @@ export { seconds, steps };
 export const missedNote = (kind: BossKind, key: string) => `boss:missed:${kind}:${key}`;
 /** In seconds, tiles and health. */
 export const BOSS = {
-  /** Each further person near adds 80% of its health. It shrinks again once they have been away for `gone`. Its attacks stay the same for any number. */
-  group: { more: 0.8, gone: 30 },
+  /** Each further person near adds 110% of its health, so that four people need about as long as someone alone (npm run balance). With 80% they needed a fifth less. It shrinks again once they have been away for `gone`. Its attacks stay the same for any number. */
+  group: { more: 1.1, gone: 30 },
   armor: 1, stunnedArmor: -1,
   /** Its stagger bar for each person. After `waits` without a blow it goes down, a full one in `lasts`. When it is full, the boss is stunned. */
   stagger: 90, calms: { waits: 5, lasts: 8 }, stunned: 3,
