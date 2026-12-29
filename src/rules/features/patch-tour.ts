@@ -25,9 +25,9 @@ export const called = new WeakMap<Adventure, string>();
 
 /** All pockets on the cloth, close together and beside the gear, and nothing on them yet. */
 function withPockets(board: Board, pockets: number): Board {
-  const spaces: Cell[] = [], taken = new Set(board.pieces.filter(p => wornIn(p.item)).flatMap(p => cellsOf(p).map(String)));
+  const spaces: Cell[] = [...board.spaces], taken = new Set(board.pieces.filter(p => wornIn(p.item)).flatMap(p => cellsOf(p).map(String)));
   const isFree = ([x, y]: Cell) => x >= 0 && y >= 0 && x < FIELD && y < FIELD && !taken.has(String([x, y]));
-  while (spaces.length < pockets - 2) {
+  while (spaces.length < pockets) {
     const now = [...pocketsIn({ ...board, spaces })], next = now.map(key => [key % FIELD, Math.floor(key / FIELD)] as const).flatMap(([x, y]): Cell[] => [[x, y + 1], [x + 1, y], [x - 1, y], [x, y - 1]]).find(c => isFree(c) && !now.includes(c[1] * FIELD + c[0]));
     if (!next) break;
     spaces.push(next);
@@ -47,7 +47,7 @@ export function prepareTour(adventure: Adventure, player: Player, { plan, at }: 
   if (!at) return;
   const board = withPockets(boardOf(adventure, player), pocketsAt(level));
   // By now they have a Ladybird on.
-  lay(adventure, player, { ...board, pieces: [...board.pieces, ...(likely.includes('ladybird') ? [{ item: 'ladybird' as const, x: board.patch.x, y: board.patch.y, turn: 0 }] : [])] });
+  lay(adventure, player, { ...board, pieces: [...board.pieces, ...(likely.includes('ladybird') ? [{ item: 'ladybird' as const, x: board.spaces[0]![0], y: board.spaces[0]![1], turn: 0 }] : [])] });
 }
 /** They learn it as in the game, and get one right away, because nobody wants to gather for it here. */
 function bring(adventure: Adventure, player: Player, patches: readonly ItemId[]) {

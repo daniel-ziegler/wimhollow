@@ -56,7 +56,7 @@ export interface Weapon {
   /** The combo, one after another. time: until the next can begin. contact: when it lands. stagger: how far it brings a foe with a stagger bar toward falling. Imps have none. push: about 6.5 for each tile.
    * reach and arc: instead of the weapon's own. charges: the hit is decided when it lands and not when it begins, because so much can happen before.
    * pull: how far the weight of the swing takes you along, in tiles, or less when an enemy is close. When and which way is in swing-pull.ts. steps: it is a blow of a dash, which begins at once. line and ahead: instead of the weapon's own, and 0 for none. behind: for a `flurry`, everyone they ran past during this blow is hit too, and so many tiles further back. */
-  moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; pull: number; reach?: number; arc?: number; line?: number; ahead?: number; behind?: number; steps?: boolean; charges?: boolean; /** It takes the same time however quick the weapon is. */ steady?: boolean; /** The next one follows by itself, so that a click plays both as fast as holding the button does. */ leads?: boolean; /** How close together two taps must be to go on from this move, in place of the weapon's own. */ hurry?: number; /** The weapon leaves the hand as this lands, see HURLS. */ throws?: boolean; /** It hits somewhere else than where the weapon is, so the browser waits for the server's word. */ afar?: boolean; /** Which finale it is, see finale.ts. */ finale?: number }[];
+  moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; pull: number; reach?: number; arc?: number; line?: number; ahead?: number; behind?: number; steps?: boolean; charges?: boolean; /** It takes the same time however quick the weapon is. */ steady?: boolean; /** The next one follows by itself, so that a click plays both as fast as holding the button does. */ leads?: boolean; /** The weapon leaves the hand as this lands, see HURLS. */ throws?: boolean; /** It hits somewhere else than where the weapon is, so the browser waits for the server's word. */ afar?: boolean; /** Which finale it is, see finale.ts. */ finale?: number }[];
   /** What the right mouse button does with a weapon that takes both hands. It isn't part of the combo, and counts as the move after its last. */
   special?: Weapon['moves'][number];
   /** More blows of the special, one right after another, see `flurry`. They count as the moves after it. */
@@ -105,7 +105,7 @@ export const WEAPONS = {
   ], special: { time: 860, contact: 330, damage: 12, stagger: 14, push: 0, pull: 0, ahead: 2.6, charges: true, afar: true } },
   // The second tier. Each is held like an older one, and has a combo and tricks of its own, see tiers.ts.
   /** A stab, three quick cuts, and a deep stab that sends a feather of light ahead. */
-  moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 4, hurry: 380, pause: 760, moves: [
+  moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 4, hurry: 450, pause: 760, moves: [
     { time: 495, contact: 190, damage: 13.5, stagger: 11, push: 2.4, pull: 0.3, reach: 2, line: 0.4 },
     { time: 350, contact: 178, damage: 7.5, stagger: 5, push: 1, pull: 0.1 },
     { time: 350, contact: 184, damage: 7.5, stagger: 5, push: 1, pull: 0.1 },
@@ -153,12 +153,12 @@ export const WEAPONS = {
     { time: 800, contact: 340, damage: 14, stagger: 30, push: 8, pull: 0.5, reach: 1.45, arc: 0.95, charges: true },
   ] },
   /** Two quick slashes, a breath, two more, and then it flies out, comes back, and hits both ways. How it flies is THROW in shield.ts, and the next strike waits until it is caught. */
-  silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, hurry: 250, pause: 650, moves: [
-    { time: 200, contact: 125, damage: 7, stagger: 8, push: 1.2, pull: 0.15, leads: true },
-    { time: 650, contact: 110, damage: 7, stagger: 8, push: 1.2, pull: 0.15, hurry: 450 },
-    { time: 200, contact: 125, damage: 7, stagger: 8, push: 1.2, pull: 0.15, leads: true },
-    { time: 420, contact: 110, damage: 7, stagger: 8, push: 2, pull: 0.15 },
-    { time: 820, contact: 350, damage: 18, stagger: 20, push: 3, pull: 0.2, charges: true, throws: true },
+  silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, hurry: 450, pause: 670, moves: [
+    { time: 240, contact: 138, damage: 7, stagger: 8, push: 1.2, pull: 0.15, leads: true },
+    { time: 670, contact: 127, damage: 7, stagger: 8, push: 1.2, pull: 0.15 },
+    { time: 240, contact: 138, damage: 7, stagger: 8, push: 1.2, pull: 0.15, leads: true },
+    { time: 440, contact: 127, damage: 7, stagger: 8, push: 2, pull: 0.15 },
+    { time: 820, contact: 350, damage: 19, stagger: 20, push: 3, pull: 0.2, charges: true, throws: true },
   ] },
   /** It takes both hands. Three slashes to and fro, the third the biggest, and two hits from a whole turn of the body. How it moves is one curve over all five, with these times in it (client/view/moves/storm-dance.ts), so change both together. Its special is in storm-staff.ts. */
   storm_staff: { reach: 1.95, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
@@ -741,9 +741,10 @@ class Fight {
     const { adventure } = this, had = imp.hp, key = adventure.key(player), unseen = (fedOf(player).hides ?? 0) > 1 && !imp.grazed?.has(key) && this.imps.unseen(imp, player);
     if (!far && !calm && !move.still && hasSpice(player, 'bellsquash')) move = { ...move, push: move.push * SPICE.springy };
     if (unseen) (imp.grazed ??= new Set()).add(key); else imp.hitBy.add(key);
-    if (calm && !kindOf(imp).takes && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move, far);
+    let did: number;
+    if (calm && !kindOf(imp).takes && imp.hp > move.damage) { this.imps.sting(imp, move.damage); did = had - imp.hp; } else did = this.imps.strike(imp, dir, move, far);
     if (unseen && imp.hp > 0) imp.target = null; else { imp.hitBy.add(key); this.imps.turnTo(imp, this.mind(player, imp, had, far)); }
-    adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: round(dir), did: round(had - imp.hp), ...(far && { far }) });
+    adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: round(dir), did: round(did), ...(far && { far }) });
     if (imp.hp === 0) this.ended(imp);
   }
   private beaten(player: Player, imp: Imp, did: number) {
@@ -774,7 +775,7 @@ class Fight {
     const hero = this.hero(player), had = imp.hp; this.fights(hero);
     const over = this.imps.sting(imp, damage), minds = this.mind(player, imp, had, true);
     if (this.adventure.gear) this.imps.turnTo(imp, minds); else imp.target ??= player.id;
-    const did = round(had - imp.hp);
+    const did = round(over ? damage : had - imp.hp);
     if (over) this.beaten(player, imp, did); else if (did) this.adventure.news('combat', { stung: imp.id, by: player.id, did }, player);
   }
   /** Gives health back, and returns how much of it was missing. */

@@ -36,16 +36,13 @@ const random = (seed: number) => { let n = seed; return () => (n = (n * 48271) %
 
 /** Puts these pieces on someone's board, whatever their level. Returns what didn't fit. */
 export function equip(adventure: Adventure, player: Player, pieces: Pieces): string[] {
-  const board = unpack({ patch: [0, 0, 0], spaces: [], pieces })!, count: Partial<Record<ItemId, number>> = {}, bag = adventure.bag(player);
+  const board = unpack({ spaces: [], pieces })!, count: Partial<Record<ItemId, number>> = {}, bag = adventure.bag(player);
   for (const { item } of board.pieces) count[item] = (count[item] ?? 0) + 1;
   for (const [item, n] of Object.entries(count) as [ItemId, number][]) if ((bag[item] ?? 0) < n) adventure.give(player, { [item]: n - (bag[item] ?? 0) });
   // Without a patch they have no needle either, so nothing is attached to anything.
   if (board.pieces.some(p => isPatch(p.item))) adventure.give(player, { needle: 1 });
   liftPockets(adventure, player, MOST_POCKETS);
-  const cells = board.pieces.filter(p => !pieceOf(p.item)!.free).flatMap(cellsOf), next = (a: readonly number[], b: readonly number[]) => Math.abs(a[0]! - b[0]!) + Math.abs(a[1]! - b[1]!) === 1;
-  let patch = { x: 0, y: 0, turn: 0 }, under: (readonly number[])[] = [];
-  for (const a of cells) for (const b of cells) if (!under.length && next(a, b) && (b[0] > a[0] || b[1] > a[1])) { patch = { x: a[0], y: a[1], turn: b[1] > a[1] ? 1 : 0 }; under = [a, b]; }
-  lay(adventure, player, { ...board, patch, spaces: cells.filter(c => !under.some(u => u[0] === c[0] && u[1] === c[1])) });
+  lay(adventure, player, { ...board, spaces: board.pieces.filter(p => !pieceOf(p.item)!.free).flatMap(cellsOf) });
   const worn = buildOf(adventure, player), missing: string[] = [];
   for (const p of board.pieces) if (!adventure.bag(player)[p.item]) missing.push(p.item);
   return worn ? missing : [];

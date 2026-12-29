@@ -119,7 +119,7 @@ function makeUp(adventure: Adventure, player: Player) {
   if (adventure.recall(note)) return;
   adventure.remember(note, true);
   const bag = adventure.bag(player), board = unpack(adventure.recall(noteOf(adventure, player)));
-  if (bag.living_thread || bag.life_pendant || board?.spaces.length || board?.pieces.some(p => isPatch(p.item))) giveNeedle(adventure, player);
+  if (bag.living_thread || bag.life_pendant || (board && board.spaces.length > NEW_BOARD.spaces.length) || board?.pieces.some(p => isPatch(p.item))) giveNeedle(adventure, player);
 }
 /** Who has a board and has heard of it. */
 const sewing = new WeakSet<Player>();
