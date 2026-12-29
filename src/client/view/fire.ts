@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { BOX_VERTEX, type FlameBox } from './flame-box';
 import { ADDS, ANY_HEAT, between, Flames, lightFrom, NOISE, SCREEN, some, type At, type NewPuff } from './flames';
 
-const MOST = 1500, LIGHTS = 8, WARM = 1;
+const MOST = 2000, LIGHTS = 8, WARM = 1;
 /** How the flames behave. rate: puffs a second. tear: how ragged they are. bands: 0 is smooth, 1 is flat color. */
 const LOOK = { rate: 230, life: [0.24, 0.6], size: [0.18, 0.29], heat: 0.33, rise: 7, swirl: 5.4, core: 0.3, tear: 0.525, bands: 0.8 } as const;
 /** The heat picture holds the heat, and the heat times how far away it is, so the last step can hide flames behind trees. */
@@ -64,11 +64,32 @@ export class Fire extends Flames {
   }
   /** A soft glow on whatever something hot just hit, as if it were still warm. It fades within a second. at: where that is now. */
   warm(at: () => At) { this.warms.push({ at, age: 0 }); }
-  /** Burning ground. strength goes from 1 to 0 as it burns out. */
-  ground(x: number, z: number, radius: number, seconds: number, strength: number) {
-    this.cover(x, z, radius, seconds, strength, 300, 1);
+  /** Something big came down here: it bursts into flames that rush outward along the ground as far as `radius`, with a few tongues that leap up. */
+  splash(x: number, z: number, radius: number) {
+    const turn = between(0, 6.283), many = Math.round(34 * radius), stop = 3.2;
+    for (let i = 0; i < many; i++) {
+      // Each runs out just before the edge, and some fall behind, so that nothing is left bare.
+      const a = turn + (i / many) * 6.283 * 5 + between(-0.12, 0.12), far = radius * (i % 3 ? between(0.75, 0.95) : between(0.25, 0.7)), life = between(0.42, 0.72), out = (far * stop) / (1 - Math.exp(-stop * life * 0.6));
+      this.add({ x, y: between(0.1, 0.35), z, vx: Math.sin(a) * out, vy: between(0.2, 1.6), vz: Math.cos(a) * out, life, size: between(0.3, 0.44) * Math.min(1.15, 0.6 + radius * 0.3), heat: 0.44, shrink: 0.45, swirl: 3.5, rise: 4, drag: stop });
+    }
+    for (let i = 0; i < many * 0.4; i++) { const a = between(0, 6.283), out = between(0.8, 2.4) * radius; this.spark(x, 0.3, z, Math.sin(a) * out, between(2, 5), Math.cos(a) * out); }
+  }
+  /**
+   * Burning ground. front: how far the fire has got from the middle. strength goes from 1 to 0 as it burns out.
+   * spots: where it eats into the ground, and most flames stand there. fresh: 1 just after it came down, when flames cover everything, to 0 once they stand apart.
+   */
+  ground(x: number, z: number, radius: number, front: number, seconds: number, strength: number, spots: readonly { x: number; z: number }[], fresh: number) {
+    for (let n = some((130 + 230 * fresh) * radius * radius * (0.25 + 0.75 * strength) * seconds); n > 0; n--) {
+      const how = Math.random(), a = between(0, 6.283), spot = spots[Math.floor(Math.random() * spots.length)]!, near = how < 0.5 - 0.35 * fresh;
+      // Always some along the edge, so you can see where it ends.
+      let dx = near ? spot.x + Math.sin(a) * radius * 0.24 * Math.random() : Math.sin(a) * radius * (how > 0.7 ? 0.92 : Math.sqrt(Math.random()) * 0.9), dz = near ? spot.z + Math.cos(a) * radius * 0.24 * Math.random() : Math.cos(a) * radius * (how > 0.7 ? 0.92 : Math.sqrt(Math.random()) * 0.9);
+      const l = Math.hypot(dx, dz), most = Math.min(front, radius * 0.93);
+      if (l > most) { dx *= most / l; dz *= most / l; }
+      const size = (near ? 1.4 : 1.45 - 0.6 * Math.min(1, l / radius)) * (0.55 + 0.45 * strength);
+      this.flame(x + dx, 0.08, z + dz, 0, between(0.4, 1.4), 0, size, 1.15);
+    }
     if (Math.random() < 9 * strength * seconds) { const a = between(0, 6.283); this.spark(x + Math.sin(a) * radius * 0.6, 0.3, z + Math.cos(a) * radius * 0.6, between(-1, 1), between(2, 4), between(-1, 1)); }
-    this.glow({ x, y: 0.2, z }, 0.75 * strength);
+    this.glow({ x, y: 0.2, z }, (0.75 + 0.6 * fresh) * strength);
   }
 
   protected add(p: NewPuff) {
