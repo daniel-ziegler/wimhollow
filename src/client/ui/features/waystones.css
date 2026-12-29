@@ -1,0 +1,13 @@
+#waystone-blink { position: fixed; inset: 0; z-index: 5; background: #14102a; opacity: 0; pointer-events: none; transition: opacity .45s; }
+#waystone-blink.shuts { opacity: 1; transition: opacity .18s; }
+/* One that you have bought is a button on the big map. */
+#map.big #map-names i[data-go] { z-index: 1; cursor: pointer; }
+#map.big #map-names i[data-go]:hover { box-shadow: 0 0 0 3px #ffdf86; }
+/* Ondalo's list of them. */
+#wares .stones article { grid-template-columns: 3.6rem 1fr auto; padding: .55rem .7rem; }
+#wares .stones .art { width: 3.6rem; height: 3.6rem; border-radius: 1rem 1rem 1.5rem 1.5rem; }
+#wares .stones .art svg { width: 2.7rem; height: 2.7rem; }
+#wares .stones h3 { font-size: 1.15rem; }
+#wares .stones .pay { grid-column: 2 / -1; padding: 0; border: 0; margin-top: -.2rem; }
+#wares .stones .pay button { min-height: 2.5rem; }
+#wares .about { margin: 0 0 .7rem; text-align: center; color: #8fd8c4; }

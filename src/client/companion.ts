@@ -36,6 +36,8 @@ const PACE = {
   speaks: 3.2, edge: 1.5, hushes: 12.5, hushesBrief: 6,
   /** Its short words stay this long, and others about the same come after so long at the earliest, in milliseconds. A line with only one row comes once. Becca doesn't want it to repeat itself. */
   stays: 5000, again: 180_000,
+  /** When it is lost for words (`gasps`): so long from one short sentence to the next, with the fading, and so long the last one fades, in milliseconds. Becca asked for 3 to 4 seconds. */
+  falters: 3500, faded: 600,
   /** After the Seamantis it waits for this much peace before it says that you can go on without it, in milliseconds. */
   peace: 2500,
   /** So long after your first rain began it says something about it, in milliseconds. */
@@ -139,11 +141,14 @@ export class Companion {
     if (this.brief) this.words = null;
   }
   /** Says this now, over anything else. */
-  say(words: WimSays) { this.words = words; this.said = this.beat = this.shown = 0; this.beats = beatsOf(words.text); this.brief = this.brisk = this.urgent = false; }
+  say(words: WimSays) { this.words = words; this.said = this.beat = this.shown = 0; this.beats = beatsOf(words.text); this.brief = this.brisk = this.falters = this.urgent = false; }
   /** Says this now too, and it goes away again by itself, also when Wim flies on with it. */
   remarks(words: WimSays) { this.say(words); this.brief = true; }
-  /** The same, one short sentence closely after the other. */
-  gasps(words: WimSays) { this.remarks(words); this.beats = breathsOf(words.text); this.brisk = true; }
+  /** The same, one short sentence after the other. Each fades, and then Wim is silent for a moment before the next. */
+  gasps(words: WimSays) { this.remarks(words); this.beats = breathsOf(words.text); this.brisk = this.falters = true; }
+  private falters = false;
+  /** What it says fades right now, or has faded and the next is still to come. */
+  get fades() { return this.words !== null && this.falters && this.shown > reading(this.beats[this.beat] ?? '', true); }
   /** All of it at once and only for as long as it takes to read, for a scene that times its lines itself. */
   cries(text: string) { this.remarks({ text, needs: [] }); this.beats = [text]; this.brisk = true; }
   private settling = 0;
@@ -310,7 +315,7 @@ export class Companion {
     if (this.words) {
       // Whatever covers its words has to go first, and then they get all of their time.
       if (quiet) this.said = this.shown = 0; else { this.said += ms; this.shown += ms; }
-      const read = reading(this.beats[this.beat] ?? '', this.brisk);
+      const read = reading(this.beats[this.beat] ?? '', this.brisk) + (!this.falters ? 0 : this.isLast ? PACE.faded : PACE.falters);
       if (this.shown > read && !this.isLast) this.skip();
       else if (this.brief && this.shown > (this.brisk ? read : PACE.stays)) this.hush();
       if (apart(this.at, me) > (this.brief ? PACE.hushesBrief : PACE.hushes)) this.hush();
