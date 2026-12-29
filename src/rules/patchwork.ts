@@ -156,7 +156,8 @@ const charm = (cells: readonly Cell[], arrows: readonly Arrow[], change: PieceIn
 const heart = (health: number): PieceInfo => ({ cells: one, arrows: [], health, sewn: { spread: health, near: health / 4, least: 5 } });
 /** One small patch for each element. */
 /** A connector for spirit energy, in any shape. */
-const beads = (cells: readonly Cell[]): PieceInfo => ({ cells, arrows: [], conducts: true });
+/** Connectors for spirit energy lie on the field like gear, so they take no pocket. */
+const beads = (cells: readonly Cell[]): PieceInfo => ({ cells, arrows: [], conducts: true, free: true });
 /** The element that a spell has by itself. */
 const SPELL_OF: { readonly [S in Spell]?: Element } = { fireball: 'fire', bolt: 'lightning' };
 const elemental = (turns: Element): PieceInfo => ({ cells: one, arrows: [[0, R]], charm: true, turns });
@@ -371,7 +372,9 @@ export function settle(board: Board, bag: Readonly<Items>, worn: Worn, pockets: 
     const old = wears.find(p => wornIn(p.item) === slot), placed = { ...(old ?? (SPIRIT.on && slot === 'pendant' ? HOMES.offhand : HOMES[slot])), item };
     if (old && fits(now, placed)) now.pieces.push(placed); else homeless.push(placed);
   }
-  for (const space of board.spaces) if (now.spaces.length < pockets && pocketsFit(now, [space], pocketsIn(now))) now.spaces.push(space);
+  // Connectors lay in pockets once. They stay where they are, and the pocket below them waits for a new place.
+  const lines = new Set(board.pieces.filter(p => PIECES[p.item]?.conducts && bag[p.item]).flatMap(cellsOf).map(c => keyOf(...c)));
+  for (const space of board.spaces) if (!lines.has(keyOf(...space)) && now.spaces.length < pockets && pocketsFit(now, [space], pocketsIn(now))) now.spaces.push(space);
   const left: Items = { ...bag };
   for (const placed of board.pieces) {
     if (wornIn(placed.item) || !left[placed.item] || !PIECES[placed.item]) continue;
@@ -388,7 +391,7 @@ export function settle(board: Board, bag: Readonly<Items>, worn: Worn, pockets: 
 // ---- what the arrows do ----
 
 /** Whatever people sew on: a charm, a connector or a heart, and not what they wear. */
-export const isPatch = (item: ItemId): boolean => !!pieceOf(item) && !pieceOf(item)!.free;
+export const isPatch = (item: ItemId): boolean => !!pieceOf(item) && (!pieceOf(item)!.free || !!pieceOf(item)!.conducts);
 
 /** on: it works. full: what it points at takes no more, or the Forked Twig carries something else already. off: it touches nothing it could help. */
 export type ArrowState = 'on' | 'full' | 'off';

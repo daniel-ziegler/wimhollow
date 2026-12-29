@@ -38,7 +38,7 @@ export function refit(board: Board, slot: WearSlot, item: ItemId): Board {
   const same = { ...board, pieces: board.pieces.map((p, i) => (i === g ? { ...old, item } : p)) }, before = new Set(keys(old));
   // Most swords have the same shape, and nothing has to move.
   if (keys({ ...old, item }).sort().join() === [...before].sort().join()) return same;
-  const all = board.pieces.map((_, i) => i), was = doing(board, all), wasOff = new Set(was.off), others = new Set(board.pieces.flatMap((p, i) => (i !== g && isFree(p) ? keys(p) : [])));
+  const all = board.pieces.map((_, i) => i), was = doing(board, all), wasOff = new Set(was.off), others = new Set(board.pieces.flatMap((p, i) => (i !== g && wornIn(p.item) ? keys(p) : [])));
   const pocketsWas = pocketsIn(board), under = new Set(board.pieces.flatMap(p => (isFree(p) ? [] : keys(p)))), emptyWas = [...pocketsWas].filter(k => !under.has(k));
   /** Where each arrow of a piece goes to, one square on. */
   const reaches = (p: Placed) => { const cells = cellsOf(p); return pieceOf(p.item)!.arrows.map(([cell, way]): number => { const [x, y] = cells[cell]!, [dx, dy] = WAYS[(way + p.turn) % 4]!, c: Cell = [x + dx, y + dy]; return inField(c) ? keyOf(...c) : -1; }); };
