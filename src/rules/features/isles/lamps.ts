@@ -27,7 +27,7 @@ export const lamps: Camp = {
     s.palisade([14, -14.2], [14.6, -11.8]); s.palisade([14.4, -8.8], [14, -5.6]); s.put('lookout', 22.6, -9.6, FRONT); s.put('hut', 18.8, -3, FRONT); s.put('cookpot', 18.4, -9.8, FRONT); s.put('crates', 23.6, -6.6, FRONT); s.put('bunting', 18.6, -12.6, FRONT);
     for (const [r, u] of [[-18, 14.8], [-10.6, 15.6], [-15.4, 10.6]] as const) s.put('caps', r, u);
     // The leader's seat on the hill.
-    s.put('throne', 0, 12.6, FRONT); s.put('banner', -3, 12.8); s.put('banner', 3, 12.8); s.put('bunting', -5.6, 13, FRONT - 0.15); s.put('bunting', 5.6, 13, FRONT + 0.15); s.put('fire', -5, 6.6); s.put('fire', 5, 6.6);
+    s.put('throne', 0, 12.6, FRONT); s.put('banner', -3, 12.8); s.put('banner', 3, 12.8); s.put('bunting', -5.6, 13, FRONT - 0.15); s.put('bunting', 5.6, 13, FRONT + 0.15); s.put('fire', -4.6, 4.4); s.put('fire', 4.8, 4.4); s.put('warrug', 0, 7.4, FRONT); s.put('drum', -4.6, 9.2, FRONT + 0.25); s.put('rack', 4.8, 9.4, FRONT - 0.25); s.put('logseat', 6.2, 2, FRONT + 0.7);
     const lit = new Set<LampLook>(), boss = s.squad([['imp', 'champion', 0, 7.6]], { near: 7 }), leader = boss.foes[0], extra = s.squad([], { near: 30 });
     const link = () => s.news({ t: 'links', links: leader && leader.hp > 0 ? LAMPS.flatMap(({ look, at }) => (lit.has(look) ? [[...Object.values(s.at(...at)) as [number, number], look, leader.id] as const] : [])) : [] });
     for (const { look, at, crew, says } of LAMPS) {
