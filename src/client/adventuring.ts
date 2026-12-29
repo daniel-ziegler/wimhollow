@@ -10,7 +10,7 @@ import type { FeatureName } from '../rules/features';
 import type { Packed } from '../rules/features/bag';
 import { itemInfo, type ItemId } from '../rules/items';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
-import { farFrom, useWord, type Thing } from '../rules/things';
+import { farToUse, useWord, type Thing } from '../rules/things';
 import { wand } from './building';
 import { Errand, gathers } from './errand';
 import { fightOf } from './fight';
@@ -150,7 +150,7 @@ export class Adventuring implements App {
     this.offer?.sign?.classList.remove('now');
     this.offer = null;
     const { x, z } = this.game.position;
-    let far = this.target ? farFrom(this.target, { x, z }) : Infinity;
+    let far = this.target ? farToUse(this.target, { x, z }) : Infinity;
     if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(); if (offer && offer.far < far) { this.offer = offer; far = offer.far; } }
     if (this.offer) this.target = null;
     if (this.inFight(now)) this.fought = now;
@@ -202,7 +202,7 @@ export class Adventuring implements App {
     const thing = target?.side === 'item' ? this.game.land.things.get(target.id) : undefined;
     return thing && gathers(thing) ? thing : null;
   }
-  private reaches(thing: Thing) { return farFrom(thing, this.game.position) <= USE_REACH; }
+  private reaches(thing: Thing) { return farToUse(thing, this.game.position) <= USE_REACH; }
   private inFight(now: number): boolean {
     const { x, z } = this.game.position, fight = fightOf(this.game), near = fight.nearest(x, z, IN_A_FIGHT, true);
     return near !== null && !(near === fight.boss && fight.boss.resting) || fight.busy(this.game.you, now) && fight.nearest(x, z, IN_REACH) !== null;
@@ -248,7 +248,7 @@ export class Adventuring implements App {
   private usable(x: number, z: number): Thing | null {
     // The top of something points at the ground behind it, so look a little nearer to the camera too.
     const { down } = this.view.axes, lantern = (t: Thing) => t.kind === 'lantern', thing = this.nearest({ x, z }, 0.7, lantern) ?? this.nearest({ x: x + down.x * 0.8, z: z + down.z * 0.8 }, 0.7, lantern), from = this.game.position;
-    return thing && farFrom(thing, from) <= USE_REACH ? thing : null;
+    return thing && farToUse(thing, from) <= USE_REACH ? thing : null;
   }
   /** A tap on the ground with no tool in hand. Returns true if it did something here, and false to walk there. */
   tap(x: number, z: number): boolean {

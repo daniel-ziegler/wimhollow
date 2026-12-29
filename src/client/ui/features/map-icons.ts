@@ -22,6 +22,10 @@ const PEAKS = 'M-11 8.5L-4 -4.5L-1.6 -1L2.6 -9L11 8.5Z', SNOW = 'M2.6 -9L6.2 -1.
 // The ring of a shrine, eight stones, and the whirl of light in it.
 const RING = Array.from({ length: 8 }, (_, i) => dot(8 * Math.sin((i + 0.5) * Math.PI / 4), -8 * Math.cos((i + 0.5) * Math.PI / 4), 2.7)).join(''), WHIRL = 'M4.6 0Q4.2 -4.6 -0.6 -4.6Q2 -3 1 -0.6ZM-4.6 0Q-4.2 4.6 0.6 4.6Q-2 3 -1 0.6Z';
 
+// A shrine that you have used: the light is gone, some of its stones have fallen, and a tick lies over it.
+const LEFT = [0, 1, 2, 3, 4, 5, 6, 7].filter(i => i > 1 && i < 6).map(i => dot(8 * Math.sin((i + 0.5) * Math.PI / 4), -8 * Math.cos((i + 0.5) * Math.PI / 4), 2.7)).join('');
+// A waystone: two bent stones that hold a gem.
+const HORNS_OF = 'M-3 9.5Q-11 7 -10.5 -1Q-10 -8 -4.5 -11Q-6.5 -5 -5.5 0Q-4.5 4 0 5.5Q4.5 4 5.5 0Q6.5 -5 4.5 -11Q10 -8 10.5 -1Q11 7 3 9.5Z', GEM = 'M0 -8.5L3.8 -2.6L0 3.4L-3.8 -2.6Z', FACET = 'M0 -8.5L3.8 -2.6L0 -1.4Z';
 const WOOL = 'M-10 0Q-11 -5 -6.5 -6Q-4 -9.6 0 -8.4Q4 -9.6 6.5 -6Q11 -5 10 0Q10.5 4.5 6 5H-6Q-10.5 4.5 -10 0Z', MUZZLE = 'M-4.4 -1.6Q0 -4 4.4 -1.6L3.6 5.6Q0 10 -3.6 5.6Z', HORNS = 'M-4 -2.4Q-9.6 -4.6 -10 1Q-9.6 5.6 -6 4.4M4 -2.4Q9.6 -4.6 10 1Q9.6 5.6 6 4.4';
 
 const WINGS = 'M-1 -1Q-4 -9.5 -9 -8Q-12 -6 -9.5 -1Q-8 1 -5.5 1.2Q-9 3.5 -7 7Q-4 9.5 -1 3ZM1 -1Q4 -9.5 9 -8Q12 -6 9.5 -1Q8 1 5.5 1.2Q9 3.5 7 7Q4 9.5 1 3Z', FUZZ = 'M-2.2 -3Q-2.2 -6 0 -6Q2.2 -6 2.2 -3L1.6 6Q0 8.5 -1.6 6Z';
@@ -57,6 +61,10 @@ const ICONS = {
   spin: icon(dot(0, 0, 9), [dot(0, 0, 9), '#59b3a4', 1.2], ['M0.5 0Q3 -2.6 4.6 0.6Q5 5 0 5.4Q-6 5 -5.8 -0.6Q-5 -6.4 1.2 -6.4', null, 1.8]),
   bell: icon(BELL, [BELL, '#6d63c6', 1.2], [dot(0, 7.6, 1.9), '#ffdf86', 0.8]),
   shrine: icon(`${dot(0, 0, 8)}${RING}`, [dot(0, 0, 7), '#3fc7b4'], [WHIRL, '#e4fff7'], [RING, '#e6d9ba', 1.2]),
+  spent: icon(`${dot(0, 0, 8)}${LEFT}`, [dot(0, 0, 7), '#6f6a7a', 1], [LEFT, '#a59aa0', 1.2], ['M-3.6 0.2L-1 3L4 -3.2', null, 2.6]),
+  waystone: icon(`${HORNS_OF}${GEM}`, [HORNS_OF, '#a59aa0', 1.2], [GEM, '#f2b63d', 1.1], [FACET, '#fff3c0']),
+  // Not bought yet.
+  waystone_off: icon(`${HORNS_OF}${GEM}`, [HORNS_OF, '#a59aa0', 1.2], [GEM, '#6f6a7a', 1.1]),
   // Only where the whole land shows, see map-whole.ts.
   start: icon(`${POLE}${FLAG}`, [POLE, '#b0714a', 1], [FLAG, '#f0634a', 1.2]),
   trader: icon(`${ROLL}${PACK}`, [ROLL, '#59b3a4', 1.2], [PACK, '#b0714a', 1.2], ['M-7.5 -2Q0 3.6 7.5 -2V-3.5H-7.5Z', '#dba468', 1], ['M-1.8 0.4H1.8V4H-1.8Z', '#ffdf86', 0.9]),

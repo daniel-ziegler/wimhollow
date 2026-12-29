@@ -61,6 +61,11 @@ const ARRIVES = 0.8, LANDS = 0.4;
 const ON_POST = 0.3;
 const PULL_MS = 900, HELD_MS = 2500;
 
+/** The hand that shows how to drag, over and over until someone does: it comes, takes the flag, pulls it one stretch, and lets it go back. In milliseconds. */
+const SHOW = { rests: 700, comes: 500, takes: 250, drags: 1300, holds: 350, back: 800 };
+const ease = (t: number) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
+/** Whether someone here has drawn a fence. From then on nobody needs to be shown. */
+let knows = false;
 /** How long mice wait before they run, take for half a bed, and eat. */
 export const MICE_MS = { wait: 350, hop: 260, eat: 1100 };
 /** From the moment the last seed is gone, the fence is pulled back. */
@@ -85,6 +90,9 @@ export class Fencing {
   /** What a finished fence that doesn't hold leads to. hog: the way that the fence stops the thistlehog on, if it does. pulled: whether the fence went back already. The mice may still be on their way home. */
   raid: { began: number; raids: Raid[]; hog: { way: Stride[]; free: number } | null; pulled: boolean } | null = null;
   private drag: { was: string; at: Spot; moved: boolean } | null = null;
+  /** What the hand that shows how to drag does right now: how much of it shows, whether it holds the flag, and how far along the way to the next corner. */
+  shown: { to: number; share: number; hand: number; holds: boolean } | null = null;
+  private showsFrom = 0;
   private saved = '';
   private savedOn: Board | null = null;
   private heldUntil = 0;
@@ -92,6 +100,15 @@ export class Fencing {
   get drawing() { return this.drag !== null; }
   /** Whether the flag waits for a hand. */
   waits(now: number) { return this.open && !this.solved && !this.drag && now > this.heldUntil && (!this.raid || this.raid.pulled); }
+
+  /** Call for every picture while the view is here. `to`: the corner that it shows the way to. */
+  show(now: number, to: number | undefined) {
+    this.shown = null;
+    if (knows || to === undefined || this.fence.length > 1 || this.part || !this.waits(now)) { this.showsFrom = 0; return; }
+    this.showsFrom ||= now;
+    const { rests, comes, takes, drags, holds, back } = SHOW, t = (now - this.showsFrom) % (rests + comes + takes + drags + holds + back) - rests, pulled = t - comes - takes, home = pulled - drags - holds;
+    this.shown = { to, share: ease(pulled / drags) * (1 - ease(home / back)), hand: t < 0 ? 0 : ease(t / comes) * (1 - ease((home - back * 0.7) / (back * 0.3))), holds: t > comes && home < 0 };
+  }
 
   /** What the world says. */
   sync(state: { fence?: unknown; solved?: unknown } | undefined) {
@@ -119,12 +136,12 @@ export class Fencing {
   /** What someone else is drawing. */
   watch(fence: number[], by: number) { this.heldUntil = by ? performance.now() + HELD_MS : 0; if (!this.drag) this.put(fence); }
   startRaid(fence: number[]) { if (!this.drag) { this.fence = fence; this.part = null; this.heldUntil = 0; const hog = hogWay(this.board, fence); this.raid = { began: performance.now(), raids: raids(this.board, fence), hog: hog && hog.free < hog.way.length ? hog : null, pulled: false }; } }
-  forget() { this.drag = null; this.part = null; this.raid = null; this.saved = ''; this.solved = false; this.heldUntil = 0; this.fence = [this.board.start]; }
+  forget() { this.drag = null; this.shown = null; this.part = null; this.raid = null; this.saved = ''; this.solved = false; this.heldUntil = 0; this.fence = [this.board.start]; }
 
   // ---- your hand ----
   /** Where the flag stands, and how high. null while there is none, as on a finished fence. */
   get flag(): { at: Spot; lift: number } | null {
-    const { fence, part, board } = this, tip = fence.at(-1)!;
+    const { fence, board } = this, tip = fence.at(-1)!, part = this.part ?? (this.shown?.share ? this.shown : null);
     if (!this.open || this.solved || (tip === board.end && !part)) return null;
     return { at: part ? along(furrow(board, tip, part.to), part.share) : corner(board, tip), lift: fence.length === 1 && !part ? ON_POST : 0 };
   }
@@ -148,7 +165,9 @@ export class Fencing {
       return at;
     }
     if (!this.raid?.pulled) this.raid = null;
-    this.part = null;
+    // Whoever takes the flag while the hand shows how goes on from where it is.
+    this.part = found.flag && this.shown?.share ? { to: this.shown.to, share: this.shown.share, back: false, stuck: false } : null;
+    this.shown = null;
     this.drag = { was, at, moved: false };
     if (!found.flag) {
       const i = this.fence.indexOf(found.corner);
@@ -159,7 +178,7 @@ export class Fencing {
   move(p: Spot) {
     const { drag } = this;
     if (!drag || (!drag.moved && far(p, drag.at) < 9)) return;
-    drag.moved = true;
+    drag.moved = knows = true;
     // Small steps, so a quick hand can't jump over a corner.
     const from = drag.at, steps = Math.ceil(far(from, p) / 14);
     for (let i = 1; i <= steps; i++) this.pull([from[0] + (p[0] - from[0]) * i / steps, from[1] + (p[1] - from[1]) * i / steps]);
@@ -169,7 +188,7 @@ export class Fencing {
   drop(): boolean {
     const { drag, part } = this;
     if (!drag) return false;
-    if (part && !part.back && !part.stuck && part.share > LANDS) this.fence = [...this.fence, part.to];
+    if (drag.moved && part && !part.back && !part.stuck && part.share > LANDS) this.fence = [...this.fence, part.to];
     this.part = null; this.drag = null;
     return this.fence.join() !== drag.was || isFinished(this.board, this.fence);
   }

@@ -95,6 +95,7 @@ export const wim: StartScreen = (app: App) => {
       if (warns) app.ask('wim', { warned: warns });
       const words = isQuiet() || !mine.here ? null : mine.line, key = words ? JSON.stringify(words) : null;
       if (key !== shown) { shown = key; if (words) fillBubble(bubble, words); else app.pin(bubble, null); }
+      bubble.classList.toggle('fades', mine.fades);
       if (words) overWim(app, bubble, { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, keepClear(game));
     },
     offer: () => (canTalk() ? { word: 'Talk', name: 'Wim', far: LAST, at: { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, use: talk, ...(mine.words && { sign: bubble }) } : null),

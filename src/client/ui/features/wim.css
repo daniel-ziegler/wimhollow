@@ -1,6 +1,8 @@
 /* What Wim says, in a bubble over it with a tip that points down. Pinned to the world like the buttons over things. */
 .wim-says { position: absolute; z-index: 1; left: 0; top: 0; width: max-content; max-width: min(13rem, calc(100vw - 1.6rem)); min-height: 0; margin: 0; padding: .4rem .75rem; border: 2px solid rgb(95 159 216 / .8); border-radius: 1rem; background: rgb(244 251 255 / .9); color: #1d2a48; font-size: .9rem; font-weight: 600; line-height: 1.25; text-wrap: balance; text-align: left; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .28); pointer-events: auto; animation: over-in .16s; }
 .wim-says::after { content: ''; position: absolute; left: clamp(1.4rem, calc(50% + var(--tip, 0px)), calc(100% - 1.4rem)); bottom: -.42rem; width: .7rem; height: .7rem; border: solid rgb(95 159 216 / .8); border-width: 0 2px 2px 0; background: linear-gradient(135deg, transparent 50%, rgb(244 251 255 / .9) 50%); transform: translateX(-50%) rotate(45deg); }
+#companion-says { transition: opacity .5s; }
+#companion-says.fades { opacity: 0; pointer-events: none; }
 .wim-says p { margin: 0; }
 .wim-says ul { display: flex; flex-wrap: wrap; gap: .1rem .6rem; margin: .2rem 0 0; padding: 0; list-style: none; }
 .wim-says li { display: flex; align-items: center; gap: .2rem; }

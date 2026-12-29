@@ -8,7 +8,7 @@ import type { Player } from '../world';
 import { isRiding } from './canoe';
 import { isDown } from './combat';
 import type { Feature } from './feature';
-import { wakesAt } from './revive';
+import { homeAt } from './revive';
 
 /** What it has, and what it wants for each. */
 export const WARES = {
@@ -39,7 +39,7 @@ function trade(adventure: Adventure, player: Player, ware: Ware) {
 }
 function goHome(adventure: Adventure, player: Player) {
   if (!adventure.bag(player).homeward_button || isRiding(adventure, player)) return;
-  const { x, z } = wakesAt(adventure, player);
+  const { x, z } = homeAt(adventure, player);
   adventure.moveTo(player, x, z);
   adventure.news('trader', { home: true }, player);
 }
