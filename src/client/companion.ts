@@ -10,6 +10,7 @@ import type { WimLineId } from '../rules/wim-lines';
 import type { GuideStep } from '../rules/features/guide-steps';
 import { REVIVE } from '../rules/features/revive';
 import { beatsOf, breathsOf, reading } from './beats';
+import { LOOPS } from './address';
 import { fightOf } from './fight';
 import { AT_STONES, HARD, hardAt, hardGround, isHarder, pastStones, type HardId, type HardPlace } from '../rules/hard-places';
 import { mountainOf } from '../rules/mountain';
@@ -23,6 +24,7 @@ import { isOver, Route, strolls } from './route';
 import { waysAhead } from './ways-ahead';
 import { keepClear } from './keep-clear';
 import { RIGHT, UP } from './view/ruin/picture';
+import { swing, SWING, toward } from './wim-swing';
 import { inNewWords, wimRows, wimText } from './wim-lines';
 import { CALLS, GREETS_AGAIN, type Call } from './wim-voice';
 
@@ -114,6 +116,10 @@ export class Companion {
   /** Where it hovers beside a place, if that isn't right where it wanted to: nobody could stand there. */ private post: Spot | null = null;
   private leads = false;
   words: WimSays | null = null;
+  /** How far its movement takes it from where it is right now, in tiles. Its words go along with `x` and `z`, but not around the loop. */
+  readonly drift = { x: 0, z: 0, across: 0, up: 0 };
+  /** The movement that goes with what it says: since when, in seconds, which way around, and how far it flies ahead, once the loop is done. */
+  private swings: { s: number; side: number; to: Spot | null | undefined } | null = null;
   private readonly going = { x: 0, z: 0 };
   private step: GuideStep | null = null;
   /** How often it has said each line, and when last. */
@@ -171,12 +177,40 @@ export class Companion {
     const { lines = [] } = says, left = lines.filter(([id], i) => i === lines.length - 1 || !ONCE.has(id) || !this.told.has(id)), words = inNewWords({ ...says, ...(says.lines && { lines: left }) });
     if (again && this.words && !this.brief && this.words.text.endsWith(words.text)) { this.words = { ...this.words, needs: words.needs }; return; }
     for (const [id] of left) this.tells(id);
-    this.say(words);
+    this.say(words); this.loops();
   }
   private tells(line: WimLineId) { this.told.set(line, { times: (this.told.get(line)?.times ?? 0) + 1, at: performance.now() }); }
   /** Whether what it says is an answer, and not something short by itself. */
   get isAnswer() { return this.words !== null && !this.brief; }
   hush() { this.words = null; }
+  /** A loop with its words, and a short flight the way to go, if there is one. Tobias found that only gliding didn't show the way. Not with sad words or warnings. */
+  loops() {
+    if (!LOOPS || this.swings) return;
+    const to = this.wayOn(1), across = to ? (to.x - this.at.x) * RIGHT.x + (to.z - this.at.z) * RIGHT.z : 0;
+    this.swings = { s: 0, side: across < 0 ? -1 : 1, to: undefined };
+  }
+  /** So far on from here: along the way that it leads you, or to the place itself where it hovers beside that. Only where people could walk. null: nowhere to go. */
+  private wayOn(far: number): Spot | null {
+    const { at, route, along, next: { stop } } = this, me = this.game.me?.shown, { land } = this.game;
+    if (!me || !stop || !(this.leading || this.waiting)) return null;
+    const step = apart(at, stop) < PACE.lands + stop.aside ? stop : route?.arrives ? route.steps[Math.min(route.steps.length - 1, along + Math.ceil(far) + 1)]! : null;
+    if (!step) return null;
+    for (const part of [1, 0.7, 0.4]) { const to = toward(at, step, far * part); if (apart(at, to) > 0.3 && isOver(land, at, to)) return { x: to.x - at.x, z: to.z - at.z }; }
+    return null;
+  }
+  /** Call for each picture. stays: something covers the screen or a fight is near, so it doesn't fly off now. */
+  private swingsOn(dt: number, stays: boolean) {
+    const { swings, drift } = this;
+    drift.x = drift.z = drift.across = drift.up = 0;
+    if (!swings) return;
+    swings.s += dt;
+    // It looks where to go only after the loop, because the way is often still being searched when it begins to talk.
+    if (swings.to === undefined && swings.s >= SWING.loop) swings.to = stays ? null : this.wayOn(innerWidth < innerHeight ? SWING.farNarrow : SWING.far);
+    const is = swing(swings.s, swings.side, !!swings.to);
+    if (!is) { this.swings = null; return; }
+    drift.across = is.across; drift.up = is.up;
+    if (swings.to) { drift.x = swings.to.x * is.along; drift.z = swings.to.z * is.along; }
+  }
   /** The beat that shows now. What you still need comes with the last one. */
   get line(): WimSays | null { return this.words && { text: this.beats[this.beat] ?? '', needs: this.isLast ? this.words.needs : [] }; }
   private get isLast() { return this.beat >= this.beats.length - 1; }
@@ -186,18 +220,23 @@ export class Companion {
   /** You talked to it, and it says something if there is something to say here. false: only the rules know what, see `ask` in rules/features/wim.ts. */
   answers(): boolean {
     if (beginMemory(this.game)) return true;
-    if (this.toMarket) { this.murmur(wimText(goesBack(this.game) ? 'now.mend' : 'now.market')); return true; }
-    if (mistOf(this.game).carries && this.free) { this.murmur(wimText('now.mist')); return true; }
+    if (this.toMarket) { this.murmur(wimText(goesBack(this.game) ? 'now.mend' : 'now.market')); this.loops(); return true; }
+    if (mistOf(this.game).carries && this.free) { this.murmur(wimText('now.mist')); this.loops(); return true; }
     if (this.free) {
       // Another goal each time, if there are several.
       const left = goalsLeft(this.game), goal = left[this.spokeOf++ % Math.max(1, left.length)];
-      this.murmur(goal ? wimText(goal.about ?? 'now.any', { goal: goal.text }) : wimText('now.none'));
+      this.murmur(goal ? wimText(goal.about ?? 'now.any', { goal: goal.text }) : wimText('now.none')); this.loops();
       return true;
     }
     const { leading, next: { stop, line } } = this, me = this.game.me?.shown;
     if (!leading || !line) return false;
     // On the way there it stays silent. Becca was told of a game far away from any puzzle.
     if (!stop || (me && this.isAt(stop, me))) this.chirp(line);
+    else if (LOOPS) {
+      // For trying the movement as often as you like: what it says as it sets off.
+      const leads = goalsLeft(this.game).find(goal => goal.leads)?.leads;
+      if (leads) { this.murmur(wimText(leads)); this.off = true; this.loops(); }
+    }
     return true;
   }
   /** Says this short thing about what comes next, once. false: it can't right now, so ask again. True also if it has said it before. */
@@ -213,7 +252,7 @@ export class Companion {
   private chirp(line: WimLineId) {
     const rows = wimRows(line), n = this.told.get(line)?.times ?? 0;
     this.tells(line);
-    this.murmur(rows[n % rows.length]!);
+    this.murmur(rows[n % rows.length]!); this.loops();
   }
   /** Points out something new right here, once. Whether it did. */
   points(line: WimLineId): boolean {
@@ -223,7 +262,7 @@ export class Companion {
     return true;
   }
   /** Says this right now, for a scene that knows when. false: it isn't there. */
-  tellsNow(line: WimLineId): boolean { if (!this.here) return false; this.chirp(line); return true; }
+  tellsNow(line: WimLineId): boolean { if (!this.here) return false; this.chirp(line); this.swings = null; return true; }
   /** Something short, which goes away again by itself. */
   private murmur(text: string) { this.say({ text, needs: [] }); this.brief = true; }
   /** Call for each picture while it hasn't said yet that you can go on without it. True once it has. */
@@ -231,7 +270,7 @@ export class Companion {
     const me = this.game.me?.shown;
     this.peace = me && this.free && this.here && !quiet && !this.words && !this.isDanger(me) ? this.peace + Math.min(elapsedMs, 100) : 0;
     if (this.peace < PACE.peace) return false;
-    this.murmur(wimText('bye'));
+    this.murmur(wimText('bye')); this.loops();
     return true;
   }
 
@@ -316,10 +355,11 @@ export class Companion {
   /** Call for each picture. asleep: you haven't woken up yet. quiet: something covers the screen that has to be read or solved first. */
   frame(now: number, elapsedMs: number, asleep: boolean, quiet: boolean) {
     const { game } = this, me = game.me?.shown, ms = Math.min(elapsedMs, 100), dt = ms / 1000;
-    if (!me || asleep || !hasWim(game.land.ofKind('ruin'))) { this.clear = 0; this.words = null; return; }
+    if (!me || asleep || !hasWim(game.land.ofKind('ruin'))) { this.clear = 0; this.words = this.swings = null; this.swingsOn(0, true); return; }
     const fight = fightOf(game), boss = fight.boss !== null && !fight.boss.resting, hides = boss || fight.isDown || revivedFor(fight, game.you, now) < REVIVE.gone;
     if (this.clear === 0 && !hides) this.place(this.beside(me));
     this.clear = Math.max(0, Math.min(1, this.clear + (hides ? -dt * 3 : dt * 1.2)));
+    if (hides || this.telling || this.awaits || this.holds) this.swings = null;
     if (hides) { this.words = null; this.hails = false; }
     if (this.hails && this.here) { this.hails = false; this.hailed = performance.now(); this.call = { kind: 'hello', take: this.hellos++, at: this.hailed }; }
     // While something covers the screen it stays where it is headed, so that you see it fly off afterwards.
@@ -335,6 +375,7 @@ export class Companion {
       if (!this.telling && apart(this.at, me) > (this.brief ? PACE.hushesBrief : PACE.hushes)) this.hush();
     } else if (!quiet && !hides && !this.telling && this.here) this.greets(me);
     const stays = quiet || this.isDanger(me);
+    this.swingsOn(quiet ? 0 : dt, stays);
     const { awaits } = this;
     if (awaits) {
       const dx = awaits.x - this.at.x, dz = awaits.z - this.at.z, off = Math.hypot(dx, dz), step = off && Math.min(off, Math.min(PACE.awaits, 1 + off * 2) * dt) / off;
@@ -417,6 +458,8 @@ export class Companion {
     }
     // A spring that never swings past.
     const w = this.telling ? PACE.calm + (PACE.pull - PACE.calm) * Math.min(1, Math.hypot(this.pace.x, this.pace.z) / PACE.walks) : PACE.pull;
+    // It loops, flies ahead and floats back from one spot, so that you can read its words, and only then sets off. Whoever walks on already isn't kept waiting.
+    if (leads && this.swings && Math.hypot(this.pace.x, this.pace.z) < PACE.moves) { going.x = going.z = 0; return; }
     for (const axis of ['x', 'z'] as const) {
       going[axis] += ((goes[axis] - at[axis]) * w * w - 2 * w * going[axis]) * dt;
       going[axis] = Math.max(-PACE.fastest, Math.min(PACE.fastest, going[axis]));
