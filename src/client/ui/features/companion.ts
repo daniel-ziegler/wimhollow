@@ -96,7 +96,7 @@ export const wim: StartScreen = (app: App) => {
       if (rained === false && mine.hums(elapsedMs, SKY.uRain.value > RAINS, quiet)) { rained = true; app.ask('wim', { rained: true }); }
       const warns = mine.warns(now, quiet, isHidden());
       if (warns) app.ask('wim', { warned: warns });
-      const words = isQuiet() || !mine.here ? null : mine.line, key = words ? JSON.stringify(words) : null;
+      const words = isQuiet() || !mine.here || document.querySelector('#going-home:not([hidden])') ? null : mine.line, key = words ? JSON.stringify(words) : null;
       if (key !== shown) { shown = key; if (words) fillBubble(bubble, words); else app.pin(bubble, null); }
       if (words) overWim(app, bubble, { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, keepClear(game));
     },

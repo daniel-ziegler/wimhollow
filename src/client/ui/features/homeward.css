@@ -15,10 +15,10 @@
 @media (max-width: 660px) { #hud #homeward { --wide: 2.9rem; left: auto; right: 17px; bottom: calc(var(--above) + 72px); } }
 body:is(.at-garden, .at-pot, .at-table) #homeward { opacity: 0; pointer-events: none; visibility: hidden; }
 
-/* Over your head on the way. */
-#going-home { position: absolute; z-index: 1; left: 0; top: 0; padding: .25rem .6rem .35rem; border: 2px solid #1d1830; border-radius: .8rem; background: #fbf3dc; color: #1d1830; font: 600 .95rem/1.2 Fredoka, sans-serif; white-space: nowrap; pointer-events: none; }
+/* Below your feet on the way, because the stone is over your head. */
+#going-home { position: absolute; z-index: 1; left: 0; top: 4.6rem; padding: .25rem .6rem .35rem; border: 2px solid #1d1830; border-radius: .8rem; background: #fbf3dc; color: #1d1830; font: 600 .95rem/1.2 Fredoka, sans-serif; white-space: nowrap; pointer-events: none; }
 #going-home i { display: block; height: .4rem; margin-top: .2rem; border: 1.5px solid #1d1830; border-radius: 1rem; background: linear-gradient(90deg, #2f7f83 calc(var(--gone, 0) * 100%), #cdbf9d 0); }
 
-/* The screen closes like an eye and opens again. */
-#blink { position: fixed; inset: 0; z-index: 5; background: #14102a; opacity: 0; pointer-events: none; transition: opacity .45s; }
-#blink.shuts { opacity: 1; transition: opacity .18s; }
+/* The screen turns the bluish white of spirits and opens again at home. */
+#blink { position: fixed; inset: 0; z-index: 5; background: radial-gradient(circle, #fbfeff, #dcefff 75%); opacity: 0; pointer-events: none; transition: opacity .7s; }
+#blink.shuts { opacity: 1; transition: opacity .6s ease-in; }
