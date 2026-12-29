@@ -129,7 +129,7 @@ function one(game: Game, at: Old) {
     made = true;
     const here = new THREE.Matrix4(), one = (shape: THREE.BufferGeometry, bright = false) => { const b = new Batch(shape, bright, line, true); b.place([here]); return b.group; };
     const plain = (s: THREE.BufferGeometry, paints: THREE.Material[]) => paints.map(p => { const m = new THREE.Mesh(s, p); m.frustumCulled = false; return m; });
-    const { map } = game.land, high = groundAt(at.x, at.z) && groundAt(at.x, at.z) + 0.1, o = moundOn((map.wild?.hollow?.(at.x, at.z) ?? 0) > 0.5 ? 'purple' : map.wild?.beyond?.(at.x, at.z) ? 'snow' : 'green'), i = (rest ??= makeRest()); out.add(one(o.solid), ...plain(o.glow, [inkGlow(marks(SOLID))]), ...plain(o.sign, [inkGlow(marks(SOLID))]));
+    const { map } = game.land, high = groundAt(at.x, at.z) && groundAt(at.x, at.z) + 0.18, o = moundOn((map.wild?.hollow?.(at.x, at.z) ?? 0) > 0.5 ? 'purple' : map.wild?.beyond?.(at.x, at.z) ? 'snow' : 'green'), i = (rest ??= makeRest()); out.add(one(o.solid), ...plain(o.glow, [inkGlow(marks(SOLID))]), ...plain(o.sign, [inkGlow(marks(SOLID))]));
     slab.add(one(i.door), ...plain(i.doorGlow, [inkGlow()])); out.add(slab);
     within.add(...plain(i.ground, [inkFill(), inkLine()]), one(i.solid), ...plain(i.glow, [inkGlow()]), (moving = works(i.moving)).group, darkness(show));
     group.add(out, within, ...earth.map(e => e.group));
@@ -168,7 +168,11 @@ function one(game: Game, at: Old) {
 }
 function live(game: Game): Scene {
   const caves = oldOn(game.land.map).map(at => ({ at, ...one(game, at) })), group = new THREE.Group(), lamps: Lamp[] = [], nudge = { x: 0, z: 0 };
-  if (caves.length) group.add(...caves.map(c => c.group));
+  if (caves.length) {
+    group.add(...caves.map(c => c.group));
+    // Their shapes take a quarter of a second, which would stop the picture just as the first cave comes up. So they are made ahead, one after the other, while people look around.
+    [() => moundOn('green'), () => (rest ??= makeRest())].forEach((make, i) => setTimeout(make, 5000 + i * 1500));
+  }
   return {
     group, grounded: true, lamps, nudge,
     welcome() { for (const c of caves) c.welcome(); },
