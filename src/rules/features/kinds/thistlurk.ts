@@ -15,8 +15,9 @@ export const LURK = {
   rest: 1150,
   /** How long it is dazed after it was cracked open, and how much more each hit does then. */
   dazed: 1400, open: 1.5,
-  /** After this many hits it closes up for `hides`, and not again for `again`. shell: what a small hit still does. */
-  hits: 3, hides: 1300, again: 5000, shell: 0.3,
+  /** After this many hits it closes up for `hides`, and not again for `again`. shell: what a small hit still does.
+   * first: it whirls at least once before each time it closes up, so that three or four people don't beat it in its bud before it ever did anything. 0: it doesn't. */
+  hits: 3, hides: 1300, again: 5000, shell: 0.3, first: 1,
 };
 /** What `form` says. */
 export const SHUT = 1;
@@ -62,7 +63,7 @@ export const THISTLURK: Kind = {
         slow(13);
         if (who && t < LURK.wind - LURK.lock) imp.dir = to(who);
         imp.facing = imp.dir;
-        if (t >= LURK.wind) { imp.bitten = false; memory.goes = (memory.goes ?? 0) + 1; set('slash'); }
+        if (t >= LURK.wind) { imp.bitten = false; memory.whirled = 1; memory.goes = (memory.goes ?? 0) + 1; set('slash'); }
         return true;
       case 'slash': {
         if (t >= LURK.whirl) {
@@ -83,7 +84,7 @@ export const THISTLURK: Kind = {
           return seen !== null;
         }
         memory.angry = 1;
-        if (memory.shutting) { memory.shutting = memory.sore = 0; if (now >= (memory.shut ?? 0)) { memory.shut = now + LURK.again; imp.form = SHUT; set('lurk'); return true; } if (far(who) < LURK.leap && sees(who)) { memory.goes = 0; open(who); return true; } }
+        if (memory.shutting) { memory.shutting = memory.sore = 0; if (now >= (memory.shut ?? 0) && (memory.whirled || !LURK.first)) { memory.whirled = 0; memory.shut = now + LURK.again; imp.form = SHUT; set('lurk'); return true; } if (far(who) < LURK.leap && sees(who)) { memory.goes = 0; open(who); return true; } }
         if (!sees(who)) return false;
         turn(to(who), 12);
         // Waits for its turn a little way off.
