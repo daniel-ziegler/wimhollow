@@ -57,13 +57,13 @@ export const NEW_IMP: Kind = Object.defineProperties({
 /** Where a slash hits, for the drawing too. size: how big this one is and how much further it reaches, see ranks.ts. */
 export const cutOf = (size: number) => ({ far: IMPS.far * size, arc: IMPS.arc });
 
-/** The Whirligill: a heavy blow while it spins bats it away, and it bowls over the enemies it meets. */
-export const TOPS = { hp: 18, damage: 12, batted: 20 };
+/** The Whirligill: a heavy blow while it spins bats it away, and it bowls over the enemies it meets. That, a tree or a wall makes it dizzy. Batted into nothing, it comes right back. */
+export const TOPS = { hp: 18, damage: 12, batted: 20, rallies: 1 };
 export const NEW_WHIRL: Kind = Object.defineProperties({
   ...WHIRLIGILL, takes: feelsAll, think: spinner(TOPS),
   struck: (imp, angle, was, hit, gear, full) => {
     if (was !== 'rush' || !isHeavy(hit)) return WHIRLIGILL.struck!(imp, angle, was, hit, gear, full);
-    imp.dir = angle; imp.memory.met = 0; imp.memory.sore = 0;
+    imp.dir = angle; imp.memory.met = 0; imp.memory.sore = 0; imp.memory.crashed = 0;
     return 'slash';
   },
 } satisfies Kind, { hp: { get: () => TOPS.hp, enumerable: true }, damage: { get: () => TOPS.damage, enumerable: true } });
