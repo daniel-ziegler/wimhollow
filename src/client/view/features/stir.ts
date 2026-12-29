@@ -70,21 +70,21 @@ export class Stir {
 
   /** One picture of someone's swing, from `was` to `ms` milliseconds into it. yaw: which way the blade points, seen from the way of the blow, for a cut from side to side. es: what the weapon is made of, which the plants show too. */
   swing(who: number, at: At, swing: Swing, was: number, ms: number, now: number, yaw: ((ms: number) => number) | null, es: readonly Element[] = []) {
-    const { weapon, move, dir } = swing, own: Weapon = WEAPONS[weapon], { reach = own.reach, contact, ahead: before = own.ahead } = moveIn(weapon, move), far = reach * this.fight.bigOf(who), force = FORCE[kinOf(weapon)];
+    const { weapon, move, dir } = swing, own: Weapon = WEAPONS[weapon], { reach = own.reach, contact, ahead: before = own.ahead } = moveIn(weapon, move), far = reach * this.fight.bigOf(who), force = FORCE[kinOf(weapon)], /** The blade itself: what flies on from it lights its own way (pack/flying-slash.ts). */ blade = Math.min(far, own.reach * this.fight.bigOf(who));
     if (!force.hard) return;
     let done = this.done.get(who);
     if (done?.swing !== swing) this.done.set(who, done = { swing, struck: new Set(), hard: false, torn: 0 });
     const lands = was < contact && ms >= contact;
     // Its fire shows from the start of the blow, also ahead of a stab and at both ends of a cut.
     if (es.length && ms > contact * 0.35 && ms < contact * 2.2) {
-      const way = dir + (yaw?.(ms) ?? 0), tip = { x: at.x + Math.sin(way) * far, z: at.z + Math.cos(way) * far };
-      this.near(es, at, way, far);
+      const way = dir + (yaw?.(ms) ?? 0), tip = { x: at.x + Math.sin(way) * blade, z: at.z + Math.cos(way) * blade };
+      this.near(es, at, way, blade);
       // A few bits of what it goes through fly off, glowing.
       if (ms > contact * 0.7) for (const { x, z } of this.land?.passed({ x: (at.x + tip.x) / 2, z: (at.z + tip.z) / 2 }, tip, 0.4) ?? []) if (done.torn < TORN && Math.random() < 0.05) { done.torn++; this.bits.throw('leaf', 1, x, z, way, 1.2, 2, [LIGHT[es[done.torn % es.length]!].color.getHex(LINEAR)], 0.8); }
     }
     if (yaw) {
       const from = dir + yaw(was), to = dir + yaw(ms), turn = Math.sign(to - from);
-      if (turn) { this.sweep(at, from, to, far, force.wind); this.kindle(es, at, from, to, far); }
+      if (turn) { this.sweep(at, from, to, far, force.wind); this.kindle(es, at, from, to, blade); }
       if (turn) for (const s of this.around(at, far)) {
         const way = Math.atan2(s.x - at.x, s.z - at.z);
         if (done.struck.has(s.id) || !passed(way, from, to)) continue;
@@ -166,7 +166,7 @@ export class Stir {
       if (to <= was) continue;
       r.was = q >= 1 ? r.far : to;
       this.land?.gust(r.x, r.z, to, (dx, dz, away) => { if (away < was) return null; const k = power * (1 - away / r.far) ** 0.7 / Math.max(away, 0.15); return [dx * k, dz * k]; });
-      if (r.es.length) this.land?.kindle(r.es, r.x, r.z, to, (_dx, _dz, away) => (away < was ? 0 : 1.1 * (1 - away / r.far) ** 0.5));
+      if (r.es.length) this.land?.kindle(r.es, r.x, r.z, to, (_dx, _dz, away) => (away < was ? 0 : clamp(1.1 - away / (r.far * 0.8))));
       for (const s of r.bushes) { const away = Math.hypot(s.x - r.x, s.z - r.z); if (away >= was && away < to) this.shake(s, Math.atan2(s.x - r.x, s.z - r.z), 0.35 * r.power); }
     }
   }
