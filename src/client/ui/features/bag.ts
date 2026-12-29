@@ -679,7 +679,7 @@ export const bag: StartScreen = app => {
   /** The scroll wheel goes through what is in the bar, and between the last and the first through empty hands. */
   function turn(way: 1 | -1) {
     if (busy()) return;
-    const stops = [null, ...[...bar.keys(), FRESH].filter(slot => { const item = inSlot(slot); return item && count(item); })], at = Math.max(0, stops.indexOf(hand));
+    const stops = [null, ...[...bar.keys(), FRESH].filter(slot => { const item = inSlot(slot); return item && count(item); })], at = Math.max(0, stops.indexOf(hand ?? waits?.slot ?? null));
     const next = stops[(at + way + stops.length) % stops.length]!;
     if (next === hand) return;
     leaveBench();
