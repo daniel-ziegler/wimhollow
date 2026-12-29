@@ -4,6 +4,10 @@ import { isRecipeId, listItems, RECIPES, type Items, type RecipeId } from '../..
 
 /** What these cost until 28 December 2026. Take the list out once the new costs are decided. */
 export const BEFORE: { readonly [R in RecipeId]?: Items } = {
+  friendship_braid: { reed: 4, soft_fur: 2, amber: 2, blue_amber: 1 },
+  cuckoo_clock: { birch_wood: 3, whirl_feather: 2, amber: 1 },
+  gem_heart: { quilted_heart: 1, glow_gem: 25, cloudberry: 6, cloud_wool: 4, rose_truffle: 1, moonstone: 1, red_cone: 3 },
+  hourglass: { amber: 2, wobble_stone: 1 },
   pick_silver: { pick_amber: 1, oak_wood: 2, dawnsilver: 6, star_iron: 1 },
   axe_silver: { axe_amber: 1, oak_wood: 6, dawnsilver: 6, curly_wood: 1 },
   acorn_maul: { thistle_tuft: 5, birch_wood: 3, stone: 4, bark_curl: 1 },

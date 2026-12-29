@@ -12,6 +12,7 @@ import { isOlder } from '../src/rules/older-gear';
 import { RARE_DROPS, RARER, TROPHIES } from '../src/rules/features/drops';
 import { RARE_NEEDS, useRarer } from '../src/rules/features/rarer';
 import { FROM_PARTS, LATE } from '../src/rules/teaches';
+import { stepOfPatch } from '../src/rules/patch-order';
 import { arrivalOn } from '../src/rules/waterfall';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
 import { AdventureSave } from '../src/server/adventure-save';
@@ -183,6 +184,8 @@ describe('the costs in worlds with gear', () => {
   // Whatever puzzles teach at random can come long before the mountain. Then nobody could make it, or know why.
   it('take nothing from the mountain in a recipe that people can learn before it', () => {
     const later = [...LATE, ...FROM_PARTS.dawnsilver!, ...FROM_PARTS.storm_pearl!, ...FROM_PARTS.oak_wood!, ...FROM_PARTS.harvest_sickle!, ...FROM_PARTS.moon_moss!, ...FROM_PARTS.starlit_fruit!];
-    expect(recipesOf(true).filter(id => !isOlder(id) && !later.includes(id) && stageOf(id) > 1 && !FROM_PARTS.ember?.includes(id) && !FROM_PARTS.living_thread?.includes(id) && !(id in PATCH_PARTS))).toEqual([]);
+    // These steps of patches come only at level 7, and the last two after the boss of the mountain.
+    const isLate = (id: RecipeId) => ['neighbours', 'collections', 'benders'].includes(stepOfPatch(id) ?? '');
+    expect(recipesOf(true).filter(id => !isOlder(id) && !later.includes(id) && !isLate(id) && stageOf(id) > 1 && !FROM_PARTS.ember?.includes(id) && !FROM_PARTS.living_thread?.includes(id) && !(id in PATCH_PARTS))).toEqual([]);
   });
 });
