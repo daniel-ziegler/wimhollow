@@ -1,4 +1,5 @@
 // The one button with which players tell us what they think or what broke (docs/reports.md): a short form with beginnings of sentences. It says all that goes with them.
+import { hands } from '../hands';
 import { MOST_LINE, REPORTS_PATH, sentences, STARTERS, type Report } from '../../rules/reports';
 import { AS_ALPHA, query, STAGE, TRY } from '../address';
 import { halt } from '../pace';
@@ -40,7 +41,7 @@ export function offerReport(pauses: boolean, where: () => Pick<Report, 'x' | 'z'
   const show = (open: boolean) => {
     back.hidden = !open; shown = open;
     if (pauses) halt(open, back);
-    if (open) { window.dispatchEvent(new Event('blur')); /* lets go of every key */ /* A finger would bring up the keyboard over half the form. */ (matchMedia('(pointer: coarse)').matches ? box : lines[0]!.words).focus(); }
+    if (open) { window.dispatchEvent(new Event('blur')); /* lets go of every key */ /* A finger would bring up the keyboard over half the form. */ (hands.touch ? box : lines[0]!.words).focus(); }
     else if (document.activeElement instanceof HTMLElement && back.contains(document.activeElement)) document.activeElement.blur();
   };
   const begin = (then: typeof arrived) => {

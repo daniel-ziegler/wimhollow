@@ -21,9 +21,13 @@
 .slot.fresh .count { bottom: calc(26 * var(--p)); right: calc(14 * var(--p)); }
 /* The satchel and the round buttons make room for it while it is there. */
 #hud #satchel { transition: opacity .3s, left .2s; }
-@media (min-width: 661px) and (pointer: fine) { #hud:has(.slot.fresh) #satchel { left: calc(50% + 812 * var(--p)); } #hud:has(.slot.fresh) #dash { left: calc(50% + 990 * var(--bar)); } }
+@media (min-width: 661px) { :where(:root:not(.by-touch)) { #hud:has(.slot.fresh) #satchel { left: calc(50% + 812 * var(--p)); } #hud:has(.slot.fresh) #dash { left: calc(50% + 990 * var(--bar)); } } }
 /* No room beside the bar: above its right end. */
-@media (max-width: 660px), (pointer: coarse) {
+@media (max-width: 660px) {
+  #hud .slot.fresh { left: auto; right: 0; top: auto; bottom: calc(100% + 14px); translate: none; width: 60px; height: 60px; --p: .42px; }
+  #hud .slot.fresh.has.on { translate: 0 -5px; }
+}
+:where(.by-touch) {
   #hud .slot.fresh { left: auto; right: 0; top: auto; bottom: calc(100% + 14px); translate: none; width: 60px; height: 60px; --p: .42px; }
   #hud .slot.fresh.has.on { translate: 0 -5px; }
 }

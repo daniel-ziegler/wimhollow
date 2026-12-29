@@ -2,7 +2,8 @@
 import { enoughFor, needsFor, type CraftingNews } from '../../../rules/features/crafting';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
 import { givesFor, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, replacedBy, toolSlotOf, wearOf, type ItemId, type Recipe, type RecipeId } from '../../../rules/items';
-import { inOrder, onShelves } from '../recipe-order';
+import { toCraft } from '../../goals';
+import { AIM, inOrder, onShelves } from '../recipe-order';
 import { madeRow, matching, recipeOf, searchField, wayBack } from '../recipe-needs';
 import { kindLine, onlyOne, tipBody } from '../tip';
 import { underlined } from '../words';
@@ -10,11 +11,13 @@ import { toolRow } from '../tool-row';
 import { picture } from '../pictures';
 import { Pane, windowed } from '../pane';
 import { canSew } from '../../sewing';
+import { soundFiles } from '../../sound-files';
 import { isPatch } from '../kinds';
 import { handOver } from './bag';
 import './bag.css';
 import './crafting.css';
 import type { StartScreen } from './screen';
+import { hands } from '../../hands';
 
 const line = (paths: string, width: number) => `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 const CROSS = line('<path d="m9 9 30 30M39 9 9 39"/>', 7), TICK = line('<path d="m8 26 11 11L40 11"/>', 8);
@@ -83,10 +86,10 @@ export const crafting: StartScreen = app => {
     card.hidden = !shown;
     if (shown) drawCard(shown);
     // After the card, because it takes its room first.
-    const focused = pockets.contains(document.activeElement);
+    const focused = pockets.contains(document.activeElement), aims = toCraft(game);
     const pocket = (id: RecipeId) => {
       const { makes } = RECIPES[id], enough = enoughFor(game.bag, id) > 0, mark = fresh.includes(id);
-      return `<button type="button" class="pocket ${enough ? 'ready' : ''} ${id === shown ? 'chosen' : ''} ${mark ? 'new' : ''}" data-recipe="${id}" aria-pressed="${id === shown}">${picture(makes, !enough)}<span>${ITEMS[makes].name}</span>${mark ? '<em class="fresh">New!</em>' : ''}</button>`;
+      return `<button type="button" class="pocket ${enough ? 'ready' : ''} ${id === shown ? 'chosen' : ''} ${mark ? 'new' : ''} ${aims.has(id) ? 'aim' : ''}" data-recipe="${id}" aria-pressed="${id === shown}">${picture(makes, !enough)}<span>${ITEMS[makes].name}</span>${mark ? '<em class="fresh">New!</em>' : ''}${aims.has(id) ? AIM : ''}</button>`;
     };
     put(pockets, search.value.trim() ? matching(all, search.value, pocket) : game.gear ? onShelves(known.filter(id => !fresh.includes(id)), pocket, { name: 'New', recipes: known.filter(id => fresh.includes(id)) }) : known.map(pocket).join('') + '<div class="pocket none"></div>'.repeat(room(known.length) - known.length));
     if (focused) pockets.querySelector<HTMLElement>('.chosen')?.focus({ preventScroll: true });
@@ -244,9 +247,10 @@ export const crafting: StartScreen = app => {
       if ('open' in said) { show(said.open); return; }
       waiting = 0;
       if (!said.made) { draw(); return; }
+      soundFiles.play('craft');
       const { makes } = RECIPES[said.made];
       const tool = game.gear ? toolSlotOf(makes) : undefined, old = tool ? replacedBy(RECIPES[said.made].needs, makes) : null, sews = isPatch(makes) && canSew(game), now = sews ? 'Open it' : tool === 'wand' ? 'Build now' : itemInfo(makes).use ? `${itemInfo(makes).use} it now` : '';
-      tell(`${picture(makes)}${said.count * givesFor(said.made) > 1 ? `${said.count * givesFor(said.made)} × ` : ''}${ITEMS[makes].name} ${sews ? 'is in your Patchwork' : old ? `replaces your ${ITEMS[old].name}` : tool ? 'is with your tools' : wearOf(makes) || isKeepsake(makes) || isPatch(makes) ? 'added to your bag' : 'is in your hand'}${now ? `<button type="button">${now}${matchMedia('(pointer: coarse)').matches ? '' : ' <kbd>P</kbd>'}</button>` : ''}`, !!now);
+      tell(`${picture(makes)}${said.count * givesFor(said.made) > 1 ? `${said.count * givesFor(said.made)} × ` : ''}${ITEMS[makes].name} ${sews ? 'is in your Patchwork' : old ? `replaces your ${ITEMS[old].name}` : tool ? 'is with your tools' : wearOf(makes) || isKeepsake(makes) || isPatch(makes) ? 'added to your bag' : 'is in your hand'}${now ? `<button type="button">${now}${hands.touch ? '' : ' <kbd>P</kbd>'}</button>` : ''}`, !!now);
       ready = now ? makes : null;
       // What the open recipe needs was crafted beside it, so that one stays as it was.
       const other = said.made !== shown, from = card.querySelector(`${other ? `[data-jump="${said.made}"]` : 'header'} > :is(img, .no-picture)`)?.getBoundingClientRect();

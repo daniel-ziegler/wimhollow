@@ -291,7 +291,7 @@ export class AreaThings {
         }
         const pose = this.held.get(s.id), parted = pose?.parted, down = parted || this.isFelled(s.id), scale = s.size * (pose?.size ?? 1);
         if (down && !parted && this.isBare(s.id)) continue;
-        for (const part of parted ? [1, 2] as const : down ? [1] as const : [0] as const) for (const [ax, ay, w, h, l, b, r, top, least, most] of cardsOf(s.look!)) {
+        for (const part of parted ? this.isBare(s.id) ? [2] as const : [1, 2] as const : down ? [1] as const : [0] as const) for (const [ax, ay, w, h, l, b, r, top, least, most] of cardsOf(s.look!)) {
           const t = topOf(top);
           if (!parted && (across + r * s.size < -wide / 2 - size || across + l * s.size > wide / 2 + size || high + t * s.size < -tall / 2 - size || high + b * s.size > tall / 2 + size)) continue;
           const own = GRANDS[s.look!]!, glows = area === 'glow' && own.foot > 0;
