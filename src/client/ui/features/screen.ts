@@ -71,6 +71,8 @@ export interface Screen {
   frame?(now: number, elapsedMs: number): void;
   /** A key was pressed. Return true if you used it. The letters W, A, S, D and E are taken. */
   key?(code: string): boolean;
+  /** The scroll wheel turned over the world by one notch: 1 is down. Return true if you used it. */
+  turn?(way: 1 | -1): boolean;
   /** E was pressed, and nothing here offers anything. */
   spare?(): void;
   /** What E would do here right now. The closest offer or thing wins. */

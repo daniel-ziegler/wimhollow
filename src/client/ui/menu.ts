@@ -46,6 +46,7 @@ const KEYS: readonly (readonly [keys: readonly string[], does: string])[] = [
   [['Shift'], 'Pendant'],
   [['E'], 'Use what is near'],
   [['1', '–', '9'], 'Take from the bar'],
+  [['Scroll'], 'Go through the bar'],
   [['Q'], 'Put away'],
   [['I'], 'Bag'],
   [['P'], 'Patchwork'],
@@ -165,7 +166,7 @@ export class Menu {
     slider.addEventListener('input', () => { volume.at = Number(slider.value); if (!what.on) what.toggle(); this.draw(); });
     if (heard) slider.addEventListener('change', heard);
     row.prepend(slider);
-    this.draws.push(() => { slider.value = String(volume.at); slider.classList.toggle('off', !what.on); button.textContent = what.on ? 'On' : 'Off'; });
+    this.draws.push(() => { slider.value = String(volume.at); slider.style.setProperty('--at', `${volume.at / 100}`); slider.classList.toggle('off', !what.on); button.textContent = what.on ? 'On' : 'Off'; });
   }
   /** The list of the keys, in place of everything else in the menu. */
   private keys(card: HTMLElement, title: HTMLElement) {

@@ -1,3 +1,4 @@
+import { wheelTurns } from './ui/wheel';
 import type { Body, Move } from '../rules/land';
 
 const KEYS: Record<string, [right: number, down: number]> = {
@@ -12,6 +13,8 @@ interface Options {
   /** Which way right and down on the screen point along the ground. */
   axes(): { right: { x: number; z: number }; down: { x: number; z: number } };
   zoom(factor: number): void;
+  /** The scroll wheel turned by one notch: 1 is down. */
+  turn(way: 1 | -1): void;
   /** The left mouse button went down. 'done': that was all of it. 'tap': wait for tap() on release. 'walk': as with a finger, where a tap or hold also walks. */
   press(x: number, z: number): 'done' | 'tap' | 'walk';
   /** The right mouse button went down on the ground. */
@@ -89,7 +92,14 @@ export class Input {
     // The same the other way round: no pointerup comes while another button is still down.
     window.addEventListener('mouseup', e => { if (e.button === 0 && e.buttons) up(e, mouse); });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
-    canvas.addEventListener('wheel', e => { e.preventDefault(); o.zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+    // Two fingers on a trackpad arrive as a wheel with Control. They zoom, as on a phone.
+    const turnsOf = wheelTurns();
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      if (e.ctrlKey) { o.zoom(Math.exp(e.deltaY * 0.0012)); return; }
+      const way = turnsOf(e);
+      if (way) o.turn(way);
+    }, { passive: false });
   }
 
   release() { this.held.clear(); this.pointers.clear(); this.press = null; this.goal = null; }

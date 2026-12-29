@@ -445,6 +445,11 @@ const input = new Input({
   ground: (x, y) => view.ground(x, y),
   axes: () => view.axes,
   zoom: factor => view.zoom(factor),
+  turn(way) {
+    // A world without a bar has nothing else for the wheel.
+    if (!adventuring) view.zoom(1.15 ** way);
+    else if (online && loaded && !lost.shown && !colors?.isOpen && !menu.open) adventuring.turn(way);
+  },
   hover: (x, z) => { pointedAt = { x, z }; pointed = { x: Math.floor(x), z: Math.floor(z) }; },
   key(code) {
     if (code === 'Escape' && menu.open) { menu.show(false); return; }

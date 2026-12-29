@@ -12,7 +12,12 @@
 /* Three words beside each other fit. */
 #menu .row button { padding: 0 .55rem; }
 #menu output { min-width: 3.4rem; text-align: center; font-size: 1rem; }
-#menu input[type="range"] { width: 9.5rem; height: 2.5rem; margin: 0; accent-color: #8f6a45; color-scheme: light; cursor: pointer; }
+/* Without the padding of other fields, and with a line that takes no room, or the knob stops before both ends. The color ends under the middle of the knob. */
+#menu input[type="range"] { --knob: 1.5rem; appearance: none; width: 9.5rem; height: 2.5rem; min-height: 0; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+#menu input::-webkit-slider-runnable-track { height: .9rem; border-radius: 1rem; background: linear-gradient(90deg, #8f6a45 calc(var(--knob) / 2 + var(--at) * (100% - var(--knob))), #e3cfa3 0); box-shadow: inset 0 0 0 2px #1d1830; }
+#menu input::-moz-range-track { height: .9rem; border-radius: 1rem; background: linear-gradient(90deg, #8f6a45 calc(var(--knob) / 2 + var(--at) * (100% - var(--knob))), #e3cfa3 0); box-shadow: inset 0 0 0 2px #1d1830; }
+#menu input::-webkit-slider-thumb { appearance: none; margin-top: -.3rem; box-sizing: border-box; width: var(--knob); height: var(--knob); border: 2.5px solid #1d1830; border-radius: 50%; background: #ead3ab; }
+#menu input::-moz-range-thumb { box-sizing: border-box; width: var(--knob); height: var(--knob); border: 2.5px solid #1d1830; border-radius: 50%; background: #ead3ab; }
 #menu input.off { opacity: .45; }
 #menu .row input + button { width: 3.6rem; padding: 0; }
 #menu p { margin: .6rem 0 0; font-size: .9rem; text-align: center; color: #1d1830b8; }
