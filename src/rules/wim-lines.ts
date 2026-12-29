@@ -125,6 +125,11 @@ export const WIM_LINES = {
   'light.found': { part: FREE, when: 'You took the light in the temple of the ruined market', in: GEAR, text: 'Ooh, it’s warm! That mist up north is awfully cold. I bet it won’t like this.' },
   'market.ruins': { part: FREE, when: 'You come out of the way through the cliffs and see the market', in: GEAR, text: 'Oh… Oh no. This is not how I remember it.' },
 
+  'memory.street': { part: FREE, when: 'You come up to him in front of the round temple. In Wim’s memory of the market, over the picture of a busy street. The second row comes a little after the first', in: GEAR, rows: true, text: 'Streets was never quiet.\nAlways smelled of bread.' },
+  'memory.fest': { part: FREE, when: 'In Wim’s memory of the market, over the picture of the moon fest. The second row comes a little after the first', in: GEAR, rows: true, text: 'When moon got big, danced.\nNobody want to go home.' },
+  'memory.night': { part: FREE, when: 'In Wim’s memory of the market, over the picture of a family at their door. The second row comes a little after the first', in: GEAR, rows: true, text: 'Then lamps on. Sleepy time.\n“Night night! See you tomorrow!”' },
+  'memory.town': { part: FREE, when: 'In Wim’s memory of the market, over the picture of the whole town, the last one. The second row comes a little after the first', in: GEAR, rows: true, text: 'So big, so bright.\nWhat happened...' },
+
   'mend.lead': { part: FREE, when: 'You beat the Tollstorm, just before the goal about going back to the market comes up. He says it once', in: GEAR, text: 'Ooh. I feel fizzy. Can we go back to the market? Now now?' },
   'mend.way': { part: FREE, when: 'You come back to the ruined market with him after the Tollstorm. One row after the other', in: GEAR, rows: true, text: 'Here, here! Home place!\nCome to the middle. Quick, quick!' },
   'mend.wakes': { part: FREE, when: 'You are at the round gate in the middle of the market, and he feels a power, just before half of the city rebuilds itself. One row after the other', in: GEAR, rows: true, text: 'Hmm…\nI feel… something.\nThere is something I must do!' },
