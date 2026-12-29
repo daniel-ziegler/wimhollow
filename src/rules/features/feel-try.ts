@@ -51,20 +51,20 @@ export type Sun = (typeof SUNS)[number];
 /** Those who stand still are imps, because the others think for themselves too much for that. */
 export const FOES = { still: ['imp', 'imp', 'imp', 'imp'], imps: ['imp', 'imp', 'imp', 'imp', 'imp'], mixed: ['cub', 'imp', 'hive', 'imp'], many: Array<'imp'>(30).fill('imp'), apart: ['imp', 'cub', 'hive', 'totter'], wartlock: [] } as const satisfies Record<string, readonly ImpKind[]>;
 export type FeelFoes = keyof typeof FOES;
-/** One enemy that comes: its kind, and its tier and traits (kinds/ranks.ts). */
+/** One enemy that comes: its kind, and its step on the ladder (kinds/ranks.ts). */
 export interface Comer { readonly kind: ImpKind; readonly rank: number }
 /** Whom you meet. still: they stand there and never fall. apart: further from each other. */
 export interface Crowd { foes: readonly Comer[]; still: boolean; apart: boolean; boss: GiantId | null; /** They do only this attack, again and again. */ only?: OneAttack | null }
 export const MOST_FOES = 30, MOST_FRIENDS = 5;
 export const isImpKind = (value: unknown): value is ImpKind => among(IMP_KIND_IDS, value);
-/** "imp.veteran.beefy" and back. */
+/** "imp.veteran" or "imp.champion.3" and back. */
 export const comerText = ({ kind, rank }: Comer) => (rank ? `${kind}.${rankText(rank)}` : kind);
 export function comerOf(text: unknown): Comer | null {
   if (typeof text !== 'string') return null;
   const [kind, ...words] = text.split('.'), rank = readRank(words);
   return isImpKind(kind) && rank !== null ? { kind, rank } : null;
 }
-/** Reads a name from FOES, or "imp*4,cub.elite.deadly,wartlock,still", or "fleecer,only.fleecer.bites" for one attack. "none" is nobody. */
+/** Reads a name from FOES, or "imp*4,cub.elite,wartlock,still", or "fleecer,only.fleecer.bites" for one attack. "none" is nobody. */
 export function crowdOf(text: unknown): Crowd | null {
   if (typeof text !== 'string') return null;
   if (Object.hasOwn(FOES, text)) return { foes: FOES[text as FeelFoes].map(kind => ({ kind, rank: 0 })), still: text === 'still' || text === 'apart', apart: text === 'apart', boss: text === 'wartlock' ? text : null };
