@@ -35,7 +35,7 @@ import { FEATHER, TOLL } from '../../rules/features/tiers';
 import { spinning, turnsOf } from '../../rules/features/twirl';
 import { GUARDED, HELPING, targetOf } from '../../rules/helping';
 import { energyIn, isShield, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
-import { BETTER as ROCK_FINDS, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
+import { BETTER as ROCK_FINDS, CLOVER, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
 import { isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
 import { RELEASES, SPIRIT } from '../../rules/spirit';
 import { linesOf, plainOf, type Does, type Effect, type Price, type RARITIES as HOW_RARE, type Shape, type Stat } from './effect';
@@ -181,7 +181,7 @@ const WILD_IN: Record<WildKind, 'forest' | 'hollow' | 'mountain'> = {
 };
 /** What lies on the ground, as in LYING in rules/features/gathering.ts, and what only comes once. */
 const LIES: { readonly [I in ItemId]?: Source } = {
-  gem_seed: { from: 'forest' }, branch: { from: 'forest' }, stone: { from: 'water' }, glowcap: { from: 'hollow' }, golden_acorn: { from: 'forest', rarity: 'rare' }, rose_truffle: { from: 'hollow', rarity: 'rare' }, reed: { from: 'water' }, moon_moss: { from: 'hollow' }, edelweiss: { from: 'mountain' }, ice_shard: { from: 'mountain' },
+  gem_seed: { from: 'forest' }, branch: { from: 'forest' }, stone: { from: 'water' }, glowcap: { from: 'hollow' }, golden_acorn: { from: 'forest', rarity: 'rare' }, reed: { from: 'water' }, moon_moss: { from: 'hollow' }, edelweiss: { from: 'mountain' }, cloud_wool: { from: 'mountain' },
   starlit_fruit: { from: 'planters', rarity: 'rare' }, heirloom_seed: { from: 'planters', rarity: 'epic' }, homeward_button: { from: 'trader' }, deeper_backpack: { from: 'trader' }, moon_piece: { from: 'trader' },
 };
 type Boss = GiantId;
@@ -227,7 +227,7 @@ const axe = (id: AxeId): Effect[] => [
 const reaps = (id: SickleId): Effect[] => [{ when: 'harvest', does: stat('stays', SICKLES[id].stays) }, { when: 'harvest', does: stat('seed', SICKLES[id].seed) }, { when: 'harvest', does: stat('crops', SICKLES[id].more, true) }];
 const use = (id: Extract<Does, { k: 'use' }>['use'], more: Partial<Extract<Does, { k: 'use' }>> = {}): Effect => ({ does: { k: 'use', use: id, ...more } });
 /** What a crow gives hints for, see rules/features/crow.ts. */
-const HINTED: readonly ItemId[] = ['golden_acorn', 'rose_truffle'];
+const HINTED: readonly ItemId[] = ['golden_acorn'];
 const night = TRINKETS.moonlight.night - 1, { slower, more } = TRINKETS.tortoise;
 const HANGS: Readonly<Record<TrinketId, readonly Effect[]>> = {
   sun_catcher: [{ does: stat('growth', TRINKETS.sun_catcher.faster) }], moonlight: [{ when: 'night', does: stat('growth', night) }],
@@ -305,7 +305,7 @@ export function itemEffects(item: ItemId, piece: SlotBuild = plain(item)): Effec
   if (boss) return [use('wakes', { names: [bossName(boss)] }), use('marks'), use('kept')];
   switch (item) {
     case 'silver_knives': return [{ does: { k: 'knife', much: KNIVES.damage * power }, to: 'first' }, { does: { k: 'sticks', by: KNIVES.each } }, { does: { k: 'returns', ms: KNIVES.lies } }];
-    case 'clover_boots': return [{ does: stat('rare', ROCK_FINDS.rare.lucky - 1) }];
+    case 'clover_boots': return [{ does: stat('rare', CLOVER - 1) }];
     case 'fire_pendant': return [{ when: 'shift', does: damage(CAST.damage * power), to: 'first' }, { when: 'shift', does: damage(CAST.near * power), to: 'others', within: CAST.blast }];
     case 'lightning_pendant': return [{ when: 'shift', does: damage(CAST.damage * power), to: 'nearest' }, { when: 'shift', does: damage(CAST.near * power), to: { more: LIGHTNING.jumps }, within: LIGHTNING.reach }];
     case 'life_pendant': return [{ when: 'shift', does: { k: 'heal', much: (LIFE.heals + LIFE.health) * power }, to: 'needy' }];

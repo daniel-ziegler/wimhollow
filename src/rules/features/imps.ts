@@ -29,7 +29,7 @@ export { IMP } from './kinds/imp';
 export const IMP_STATES = ['sprout', 'idle', 'chase', 'wind', 'pounce', 'tired', 'hurt', 'dead', 'lurk', 'peek', 'rush', 'slash', 'gather', 'bounce', 'tumble', 'swell', 'scoot', 'stunned', 'crouch', 'spring', 'snarl', 'snap', 'peel', 'brace', 'toot', 'blow', 'plug', 'topple', 'emerge', 'slap', 'dive', 'dizzy'] as const;
 export type ImpState = (typeof IMP_STATES)[number];
 
-/** Whom button squash hides people from, and how near they notice them anyway, in tiles. */
+/** Whom Tiptoe Fritters hide people from, and how near they notice them anyway, in tiles. */
 export const SMALL: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'totter', 'whirl', 'bellstilt', 'netter']), BUMPS = 0.9;
 
 /** What a feature can tell an imp to do. */
@@ -88,9 +88,8 @@ export interface Imp {
   provoked: number;
   /** Wind on it slows it down to this part of its speed, see stacks.ts. */
   slowed?: number;
-  /** Until when it moves slowly because it hit someone with a minty dish, and whom it can't see in their smoke, see spices.ts. */
+  /** Until when it moves slowly because it hit someone with a minty dish, see spices.ts. */
   numb?: number;
-  lost?: { id: number; until: number };
   /** It does nothing of its own, for looking at blows (situation.ts). */
   rests?: boolean;
   /** How long it is stunned, and when it can be stunned again. */
@@ -180,7 +179,7 @@ export class Imps {
 
   /** Nobody goes after people in a safe home, except for those who were sent there, as in a raid. */
   private canFight(imp: Imp, p: Player) { return this.mayGoFor(imp, p) && !this.unseen(imp, p); }
-  private mayGoFor(imp: Imp, p: Player) { return !(imp.lost?.id === p.id && this.adventure.now < imp.lost.until) && this.mayFight(p, imp) && !this.atGarden(p) && (imp.orders !== null || !isHome(this.homes, p)); }
+  private mayGoFor(imp: Imp, p: Player) { return this.mayFight(p, imp) && !this.atGarden(p) && (imp.orders !== null || !isHome(this.homes, p)); }
   /** Whether what they ate hides them from it: until they attack it, bump into it, or a friend of its own calls it. */
   unseen(imp: Imp, p: Player): boolean {
     return !!fedOf(p).hides && SMALL.has(imp.kind) && tierOf(imp.rank) !== 'elite' && imp.target !== p.id && !imp.hitBy.has(this.adventure.key(p)) && far(imp, p) > TOUCH;

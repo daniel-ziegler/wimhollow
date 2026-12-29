@@ -79,7 +79,7 @@ export function hitOf({ weapon, element, foe, long, strong, lasts = 1 }: Asked, 
   // Metal rings on, and longer in something hard. A slow blow lets it ring out.
   const rings = stuff.hard * stuff.shines; if (rings > 0.3) add({ layer: 'tail', source: 'ring', at: 0.004, loud: rings * (0.2 + 0.1 * strong + 0.2 * like.hard), rate: 1.12 - 0.28 * strong, fades: (0.22 + 0.5 * strong) * (0.7 + like.hard) * within(long / USUAL, 0.6, 2) ** 0.5 });
   if (element) {
-    const v = VOICES[element], goes = Math.max(SHORTEST, v.lasts * stays * (0.8 + 0.5 * strong) * (long / USUAL) ** 0.6 * lasts);
+    const v = VOICES[element], goes = Math.max(SHORTEST, v.lasts * stays * (0.8 + 0.5 * strong) * (Math.max(0, long) / USUAL) ** 0.6 * lasts);
     add({ layer: 'element', source: element, at: 0, long: goes, peak: v.peak * Math.min(1, 0.6 / goes), loud: v.loud * (0.55 + 0.3 * strong) * (0.55 + 0.45 * body.tint), rate: 1.08 - 0.18 * strong, bright: v.bright, dull: v.dull });
   }
   return parts;

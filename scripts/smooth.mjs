@@ -17,6 +17,9 @@ await page.goto(`${url}?test=patch-tips`); await page.waitForSelector('canvas');
 const browser = page.context().browser(), board = page.locator('#bag .patchwork');
 for (let i = 0; i < 3 && !await board.isVisible(); i++) { await page.keyboard.press('p'); await page.waitForTimeout(900); }
 await page.getByRole('button', { name: 'Full board' }).click(); await page.waitForTimeout(900);
+// The sliders would lie over the list of patches, where they stay open beside it.
+const fold = page.getByRole('button', { name: 'Fold the left side away' });
+if (await fold.isVisible()) { await fold.click(); await page.waitForTimeout(400); }
 await page.evaluate(() => {
   window.drawn = 0;
   new MutationObserver(all => { for (const m of all) for (const n of m.addedNodes) if (n instanceof Element) window.drawn += 1 + n.querySelectorAll('*').length; }).observe(document.querySelector('.patchwork'), { childList: true, subtree: true });
@@ -37,6 +40,7 @@ const steps = [
   ['Further on', () => page.mouse.move(...places[2])],
   ['Letting go', () => page.mouse.up()],
 ];
+let most = 0;
 for (const [name, run] of steps) {
   await page.evaluate(() => { window.drawn = 0; });
   await browser.startTracing(page, { path: '/tmp/smooth.json', categories: ['devtools.timeline', 'blink'] });
@@ -44,10 +48,12 @@ for (const [name, run] of steps) {
   await browser.stopTracing();
   // The rest of the game styles something in every picture too, so only the largest counts.
   const styled = Math.max(0, ...JSON.parse(readFileSync('/tmp/smooth.json', 'utf8')).traceEvents.filter(e => e.name === 'UpdateLayoutTree').map(e => e.args.elementCount ?? 0)), drawn = await page.evaluate(() => window.drawn);
+  most = Math.max(most, drawn);
   const heavy = drawn > MOST.drawn || styled > MOST.styled;
   console.log(`${heavy ? 'TOO HEAVY ' : ''}${name}: ${drawn} elements drawn, ${styled} styled`);
   if (heavy) process.exitCode = 1;
 }
 if (process.exitCode) console.log(`At most ${MOST.drawn} drawn and ${MOST.styled} styled in one step. The first lines of scripts/smooth.mjs say where to look.`);
+if (!most) { console.log('Nothing was dragged, so this says nothing. Does something lie over the list of patches?'); process.exitCode = 1; }
 if (game.errors.length) process.exitCode = 1;
 await game.close(); built?.close();

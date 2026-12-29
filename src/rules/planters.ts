@@ -7,8 +7,8 @@ import type { Thing } from './things';
 export type HomeId = 'forest' | 'hollow' | 'mountain';
 export interface Home { name: string; frame: ItemId; arch: ItemId; /** These grow faster in it. */ loves: readonly CropId[] }
 export const HOMES: Readonly<Record<HomeId, Home>> = {
-  forest: { name: 'Forest', frame: 'forest_frame', arch: 'forest_arch', loves: ['dewberry', 'starberry', 'unicorn_carrot', 'acorn_squash', 'elderberry', 'bellsquash', 'lantern_gourd', 'gem'] },
-  hollow: { name: 'Hollow', frame: 'hollow_frame', arch: 'hollow_arch', loves: ['glowcap', 'moonmorel', 'bilberry', 'button_squash', 'buckwheat', 'heartbeet', 'moon_truffle', 'rose_truffle'] },
+  forest: { name: 'Forest', frame: 'forest_frame', arch: 'forest_arch', loves: ['dewberry', 'starberry', 'unicorn_carrot', 'acorn_squash', 'elderberry', 'bellsquash', 'gem'] },
+  hollow: { name: 'Hollow', frame: 'hollow_frame', arch: 'hollow_arch', loves: ['glowcap', 'moonmorel', 'bilberry', 'buckwheat', 'heartbeet'] },
   mountain: { name: 'Mountain', frame: 'mountain_frame', arch: 'mountain_arch', loves: ['cloudberry', 'edelweiss'] },
 };
 export const HOME_IDS = Object.keys(HOMES) as HomeId[];
@@ -98,5 +98,5 @@ export const STARLIT = {
   /** For one that was watered every day. */ watered: 1 / 12,
   /** For a golden plant. */ golden: 1 / 3,
 } as const;
-/** The chance of an heirloom seed by hand and with each sickle, and so many times that with boots of clover. Luck from food adds to it. */
-export const HEIRLOOM = { hand: 1 / 400, harvest_sickle: 1 / 330, whet_amber: 1 / 260, whet_silver: 1 / 200, lucky: 2 } as const;
+/** The chance of an heirloom seed by hand and with each sickle. Boots of clover make it likelier (CLOVER in mining.ts), and so does luck from food. */
+export const HEIRLOOM = { hand: 1 / 400, harvest_sickle: 1 / 330, whet_amber: 1 / 260, whet_silver: 1 / 200 } as const;
