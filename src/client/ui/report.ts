@@ -1,10 +1,10 @@
 // The one button with which players report a problem (docs/reports.md): a small window for a few words. It says all that goes with them.
 import { MOST_WORDS, REPORTS_PATH, type Report } from '../../rules/reports';
-import { AS_ALPHA, TRY } from '../address';
+import { AS_ALPHA, query, TRY } from '../address';
 import './report.css';
 
-/** Whether the button is there: in the alpha, and with ?alpha on the prototype. */
-export const takesReports = () => !TRY && AS_ALPHA;
+/** Whether the button is there: in the alpha, and with ?report anywhere else, to try it (/?alone&report). */
+export const takesReports = () => !TRY && (AS_ALPHA || query.has('report'));
 
 const FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><path d="M7 4.5h11l-2.6 4 2.6 4H7z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 const SAYS: Record<number, string> = { 429: 'Too many reports right now. Your words stay here, so try again in a few minutes.', 400: 'That couldn’t be sent. Try it in other words.', 413: 'That is too long. Try fewer words.' };
