@@ -19,6 +19,7 @@ import { isIntro } from './guide-steps';
 import type { Feature } from './feature';
 import { branchSpots, inHollow, mossSpots, mountainSpots, reedSpots, stoneSpots, type Spot } from './gathering-spots';
 import { SPREAD } from './area-mix';
+import { layAtPonds, layForGroup, mayReturn, POND_BACK_MS } from './gathering-more';
 import { isOut, WIDE_LYING } from './gathering-wide';
 import { bramblesOn, toGrove, trailFrom } from './grove';
 import { GARDENS, reachOf, type Garden } from './puzzle-board';
@@ -131,6 +132,7 @@ function layAgain(adventure: Adventure, items: readonly string[]) {
   for (const thing of [...adventure.things.values()]) if (wildCrop(thing)) adventure.remove(thing);
   for (const item of items) adventure.remember(`gathering:${item}`, false);
   for (const crop of Object.values(WILD_CROPS)) adventure.remember(`farming:wild:${crop}`, false);
+  adventure.remember('gathering:ponds', false);
   adventure.remember('gathering:spread', SPREAD);
 }
 
@@ -172,6 +174,7 @@ function* lay(adventure: Adventure): Generator<void, void> {
     if (item !== 'rose_truffle') adventure.remember(key, true);
     yield;
   }
+  if (!adventure.recall('gathering:ponds')) { layAtPonds(adventure, closedWithGear(adventure), (x, z) => hidden(adventure.land, x, z)); adventure.remember('gathering:ponds', true); }
 }
 export const gathering: Feature = {
   open(adventure) { laying.delete(adventure); for (const work = lay(adventure); !work.next().done;); },
@@ -179,7 +182,8 @@ export const gathering: Feature = {
     if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); laying.set(adventure, lay(adventure)); }
     if (laying.get(adventure)?.next().done) laying.delete(adventure);
     for (const thing of adventure.things.values())
-      if (thing.kind === 'pickup' && thing.state.gone && adventure.now >= Number(thing.state.until)) adventure.change(thing, { gone: false, until: 0 });
+      if (thing.kind === 'pickup' && thing.state.gone && adventure.now >= Number(thing.state.until) && mayReturn(adventure, thing)) adventure.change(thing, { gone: false, until: 0 });
+    layForGroup(adventure, () => closedWithGear(adventure), (x, z) => hidden(adventure.land, x, z));
   },
   use: {
     pickup(adventure, player, thing) {
@@ -191,7 +195,7 @@ export const gathering: Feature = {
       justFound(adventure, player, item);
       sporeFrom(adventure, player, item);
       if (item === 'chest_key') keyTaken(adventure, player);
-      const wait = BACK_AFTER_MS[item];
+      const wait = thing.state.pond ? POND_BACK_MS : BACK_AFTER_MS[item];
       if (wait) adventure.change(thing, { gone: true, until: adventure.now + wait }); else adventure.remove(thing);
     },
   },

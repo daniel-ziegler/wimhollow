@@ -77,7 +77,7 @@ const TRUST = 700;
 
 interface Sample { at: number; x: number; z: number; facing: number; state: ImpState; since: number; hp: number; mad: boolean; form: number; /** Whom it is after, or 0. */ after: number }
 export interface SeenImp extends Omit<Sample, 'at'> {
-  id: number; kind: ImpKind; /** Its tier and traits, see rules/features/kinds/ranks.ts. */ rank: number; samples: Sample[];
+  id: number; kind: ImpKind; /** Its step on the ladder, see rules/features/kinds/ranks.ts. */ rank: number; samples: Sample[];
   /** Milliseconds since it entered its state, as shown. */
   t: number;
   speed: number;

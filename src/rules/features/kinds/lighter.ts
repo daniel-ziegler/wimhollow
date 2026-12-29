@@ -3,18 +3,21 @@
 import { BELLSTILT_KIND, stilted } from './bellstilt';
 import { IMP } from './imp';
 import { inFan, isHeavy, QUICK, type Kind } from './kind';
+import { moreOf } from './more';
 import { TOTTER } from './totter';
 import { spinner, WHIRLIGILL } from './whirl';
 
 /** Everything. A kind that has this hears of every blow, also of one by a weapon with an element, which otherwise neither pushes nor stops an enemy. */
 export const feelsAll: Kind['takes'] = (_imp, _angle, { damage }) => damage;
 
-/** The imp, the plain enemy with a weapon: it runs up to someone with its thorn blade raised, slashes, draws back and slashes once more.
+/** The imp, the plain enemy with a weapon: it runs up to someone with its thorn blade raised, slashes, draws back and slashes once more, and on higher steps again (more.ts).
  * wind: how long it shows the first slash, running up meanwhile until `near`. again: how long it shows the second, coming after you. It stands still and doesn't turn for the last `lock` of both.
  * cut: how long a slash takes, which lands at `lands` and carries it `steps` forward. far, arc: where it hits, a fan in front of it, as its blade goes: how far out, and how far around to each side, in radians. */
 export const IMPS = { hp: 27, damage: 10, speed: 3.2, wind: 545, again: 370, lock: 160, near: 1.2, runs: 3.8, cut: 185, lands: 55, steps: 0.35, far: 1.7, arc: 0.65, rest: 1000 };
-/** `form` while it goes for its second slash. */
-export const SECOND = 1;
+/** `form` while it goes for its second slash, from the left, and for a third one, from the right again. A fourth is as the second. */
+export const SECOND = 1, THIRD = 2;
+/** How many it does in a row. */
+const SLASHES = 2;
 export const NEW_IMP: Kind = Object.defineProperties({
   ...IMP, form: 0,
   think(imp, step) {
@@ -27,10 +30,10 @@ export const NEW_IMP: Kind = Object.defineProperties({
       if (t >= IMPS.lands && memory.cut !== imp.since) {
         memory.cut = imp.since;
         const fan = cutOf(step.size * step.reach), from = { x: memory.fromX!, z: memory.fromZ! };
-        for (const p of step.adventure.players.values()) if (inFan(from, imp.dir, fan, p) && step.may(p) && step.sees(p)) step.hurt(p, IMPS.damage, imp.form === SECOND ? 1 : 0.3);
+        for (const p of step.adventure.players.values()) if (inFan(from, imp.dir, fan, p) && step.may(p) && step.sees(p)) step.hurt(p, IMPS.damage, memory.cuts === SLASHES + moreOf('imp', imp.rank) ? 1 : 0.3);
       }
       if (t < IMPS.cut) return true;
-      if (imp.form === SECOND || !who) set('tired'); else { imp.form = SECOND; set('peek'); }
+      if (memory.cuts! >= SLASHES + moreOf('imp', imp.rank) || !who) set('tired'); else { imp.form = memory.cuts! % 2 ? SECOND : THIRD; set('peek'); }
       return true;
     }
     if (!who) { set('chase'); return true; }
@@ -41,7 +44,7 @@ export const NEW_IMP: Kind = Object.defineProperties({
     } else slow(16);
     imp.facing = imp.dir;
     if (left > 0) return true;
-    memory.fromX = imp.x; memory.fromZ = imp.z;
+    memory.fromX = imp.x; memory.fromZ = imp.z; memory.cuts = first ? 1 : memory.cuts! + 1;
     const push = IMPS.steps * 7;
     imp.vx = Math.sin(imp.dir) * push; imp.vz = Math.cos(imp.dir) * push;
     set('slash');

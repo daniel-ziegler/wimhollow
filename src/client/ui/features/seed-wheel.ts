@@ -1,8 +1,8 @@
 // The wheel for choosing which seed goes into an empty planter. It opens over the planter when someone has several kinds of seeds and none in hand.
 // A mouse points and clicks. With keys, A and D or the arrows turn it, E plants and Escape or Q leaves. A finger taps one to choose it, and the middle to plant.
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
-import { cropFrom, cropInfo, cropOf, grownAt, isCovered, isNightly, lovesShade, seedsIn, soilOf, type CropId } from '../../../rules/crops';
-import { ITEMS, type ItemId } from '../../../rules/items';
+import { cropFrom, cropInfo, cropOf, grownAt, isCovered, isNightly, lovesShade, PLANTER_SEEDS, seedsIn, soilOf, type CropId } from '../../../rules/crops';
+import { ITEMS, type ItemId, type Items } from '../../../rules/items';
 import { loves } from '../../../rules/planters';
 import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
@@ -43,6 +43,14 @@ export function seedWheel(app: App, about: (planter: Thing) => string | null) {
   let planter: number | null = null, seeds: ItemId[] = [], at = 0, radius = LEAST, middle = { x: 0, y: 0 };
   /** What was planted last, which is chosen when it opens again. */
   let last: ItemId | null = null, danger = false;
+  /** The bag as it was, and the seed that came into it last: people mostly want to plant what they just found. A kind that is new counts before more of one they had. */
+  let had: Readonly<Items> | null = null, found: ItemId | null = null;
+  function notice() {
+    const { bag } = game, before = had, more = before ? PLANTER_SEEDS.filter(seed => (bag[seed] ?? 0) > (before[seed] ?? 0)) : [];
+    found = more.find(seed => !before![seed]) ?? more[0] ?? found; had = { ...bag };
+  }
+  /** Which one it opens on: the one just found, else what was planted last, else anything before gem fruit, which everyone knows from the first trail. */
+  const first = () => { const i = [found, last].map(seed => (seed ? seeds.indexOf(seed) : -1)).find(i => i >= 0) ?? seeds.findIndex(seed => seed !== 'gem_seed'); return Math.max(0, i); };
   const angry = () => { const { x, z } = game.position; return fightOf(game).nearest(x, z, ANGRY, true) !== null; };
 
   function shut() {
@@ -54,7 +62,7 @@ export function seedWheel(app: App, about: (planter: Thing) => string | null) {
   function plant() {
     const seed = seeds[at];
     if (planter === null || !seed) return;
-    last = seed;
+    last = seed; found = null;
     app.ask('farming', { plant: planter, seed });
     shut();
   }
@@ -142,12 +150,14 @@ export function seedWheel(app: App, about: (planter: Thing) => string | null) {
   return {
     get isOpen() { return planter !== null; },
     shut,
+    /** Another world has another bag. */
+    forget() { had = found = last = null; shut(); },
     open(id: number) {
       const thing = game.land.things.get(id);
       seeds = thing ? seedsIn(game.bag, thing) : [];
       if (!seeds.length) return;
       planter = id; danger = angry();
-      at = Math.max(0, last ? seeds.indexOf(last) : 0);
+      at = first();
       box.hidden = false;
       document.body.classList.add('at-seeds');
       draw();
@@ -155,6 +165,7 @@ export function seedWheel(app: App, about: (planter: Thing) => string | null) {
     },
     /** The bag changed, or someone else planted here. */
     changed() {
+      notice();
       if (planter === null) return;
       const chosen = seeds[at], thing = game.land.things.get(planter);
       seeds = thing ? seedsIn(game.bag, thing) : [];

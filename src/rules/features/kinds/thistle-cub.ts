@@ -1,8 +1,9 @@
-// The thistle cub as people know it: it runs after you, faster than you walk, and slashes without stopping. Its newer version no longer cares whether you look at it,
+// The thistle cub as people know it: it runs after you, faster than you walk, and slashes without stopping, on higher steps several times in a row (more.ts). Its newer version no longer cares whether you look at it,
 // and shows each slash a little longer, with the ground that it will hit. A miss only makes it try again sooner.
 import { follow, soonAt } from './aim';
 import { CUB, prowlers } from './cub';
 import { inFan, type Kind } from './kind';
+import { moreOf } from './more';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. A walk is 4.4.
  * near: how near someone has to be for it to come. runs: how fast it comes after you, and `chases` how fast it still does with its paw raised.
@@ -42,6 +43,7 @@ export const THISTLE_CUB: Kind = Object.defineProperties({
           const fan = pawOf(step.size * step.reach);
           for (const p of step.adventure.players.values()) if (inFan(imp, imp.dir, fan, p) && step.may(p) && sees(p) && step.hurt(p, CHASE.damage)) imp.bitten = true;
         }
+        if (t >= CHASE.slash && who && memory.cuts! < moreOf('cub', imp.rank)) { memory.cuts!++; imp.dir = to(who); set('peek'); return true; }
         if (t >= CHASE.slash) { memory.rests = imp.bitten ? CHASE.rest : CHASE.again; set('tired'); }
         return true;
       case 'tired':
@@ -61,7 +63,7 @@ export const THISTLE_CUB: Kind = Object.defineProperties({
         if (!sees(who)) return false;
         turn(to(who), 14);
         if (far(who) < CHASE.start * step.reach) {
-          imp.dir = to(who); set('peek');
+          imp.dir = to(who); memory.cuts = 0; set('peek');
           // Others are at it, so it runs around you until it is its turn.
           if (imp.state === 'chase') go(3, to(who) + (imp.id % 2 ? 1.7 : -1.7));
         } else go(CHASE.runs, to(who));

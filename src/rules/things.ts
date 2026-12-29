@@ -50,7 +50,7 @@ export const THINGS = {
   cairns: { name: 'Cairns', radius: 0, state: { step: 0, moves: '', solved: false, deal: 0, hint: '', place: 'cairns1', /** As for gardens. */ gone: false, up: true, waits: false, cave: 0, by: 0 } },
   cairn_slab: { name: 'Slab', radius: 0.5, state: { small: false, place: 'cairns1', /** It lies on the round stone that moves, which draws it. */ old: false } },
   /** Any item lying in the world. While it is gone, until says when it comes back. See features/gathering.ts. */
-  pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false, until: 0 }, use: s => (s.gone ? null : 'Take') },
+  pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false, until: 0, /** An extra one that comes back only while this many play, and the id of the one it lies beside. */ group: 1, of: 0, /** Beside a pond, where it comes back sooner. */ pond: false }, use: s => (s.gone ? null : 'Take') },
   /** 0 is a planted seed, 1 a sprout, 2 has buds and 3 is ready to pick. until says when the next stage comes. See features/plants.ts. */
   gem_plant: { name: 'Gem plant', radius: 0, state: { stage: 0, until: 0 }, use: s => (Number(s.stage) >= 3 ? 'Pick' : null) },
   /** crop is what grows in it, by its name in crops.ts, with the same stages. wet says when the soil dries, and days on how many days it was watered. The four planters of a garden plot share a bed. home, arch, left and right are the frame, the arch and the trinkets on it (planters.ts), lit says that a starlit fruit hangs on the ripe plant, golden that it came from an heirloom seed, and bee when a bee helps there again (features/bee.ts). See features/farming.ts. */
@@ -75,6 +75,8 @@ export const THINGS = {
   /** The door to the ruined market. Once somebody has put a moon piece into it, it stays open. See features/market.ts. */
   /** The lantern tower in the ruined market. Once lit it stays so, and the old people's spirits stand around it. See features/tower.ts. */
   lantern_tower: { name: 'Old lantern tower', radius: 0.95, state: { lit: false } },
+  /** One post of the gate at Ondalo's beach. All of them open together, for good. See features/beach-gate.ts. */
+  beach_gate: { name: 'Driftwood gate', radius: s => (s.open ? 0 : 0.36), state: { open: false } },
   moon_door: { name: 'Moon door', radius: s => (s.open ? 0 : 1.35), state: { open: false } },
   /** No longer in the game: caves stood there as things of their own once, and are part of their puzzle's state now. A saved world may still have some until it opens, see features/cave-doors.ts. The door of the small cave that a puzzle opens. of: the puzzle's board. read: somebody has learned what is inside. See features/cave.ts. */
   spirit_cave: { name: 'Old cave', radius: s => (s.open ? 0 : 0.8), state: { of: 'even-2', open: false, read: false, given: false, by: 0 } },
