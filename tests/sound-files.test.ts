@@ -1,7 +1,7 @@
 // Whoever plays downloads these files, so only real MP3s of the known names get in, and an older one isn't lost at once.
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
-import { MOST_SOUND } from '../src/rules/sound-files';
+import { MOST_SOUND, readSoundList } from '../src/rules/sound-files';
 import type { Database, Row } from '../src/server/save';
 import { SoundSave } from '../src/server/sound-save';
 
@@ -15,4 +15,9 @@ it('keeps sound files whole, and nothing else', () => {
   save.add('door', mp3(500, 9));
   expect(save.list().door).toBeGreaterThan(first);
   expect(save.file(first)).not.toBeNull();
+});
+
+it('finds no sounds in an answer that is no list, without an error', () => {
+  for (const text of ['<!doctype html><title>Wimhollow</title>', '', 'null', '7', '[1]', '{"door":', '{"state":"not-found"}', '{"door":"<p>"}', '{"toString":3}']) expect(readSoundList(text)).toEqual({});
+  expect(readSoundList('{"door":3,"else":4}')).toEqual({ door: 3 });
 });

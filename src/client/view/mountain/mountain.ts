@@ -191,7 +191,7 @@ ${area ? /* glsl */`
       const far = Math.max(area.u + area.left - u - wide / 2, u - wide / 2 - area.u - area.right, area.bottom - area.v * SIN + (area.y ?? 0) * COS - s - tall / 2, s - tall / 2 - area.top + area.v * SIN - (area.y ?? 0) * COS);
       trees.frame(seen, elapsed, hurried, LOAD, DROP); this.missing += trees.missing;
       if (far < LOAD && area.flowers.plants.length) flowers.load();
-      flowers.near = far < 0; if (vapor) vapor.mesh.visible = far < 0;
+      flowers.near = far < 0; if (far < 0) flowers.pick(seen); if (vapor) vapor.mesh.visible = far < 0;
     }
     const spot = look.me && this.shape.isBeyond(look.me.x, look.me.z) ? look.me : null, you = spot && { ...onMountain(spot.x, spot.z), y: heightAt(spot.x, spot.z) };
     const wim = look.wim && this.shape.isBeyond(look.wim.x, look.wim.z) ? { ...onMountain(look.wim.x, look.wim.z), y: look.wim.y - 0.5 } : null;

@@ -139,7 +139,9 @@ const petals: Ability = {
     }
   }),
 };
-WARDS.push((adventure, player) => {
+WARDS.push((adventure, player, foe) => {
+  // Not against what a shield couldn't stop either, such as a falling rock.
+  if (foe === undefined) return false;
   const all = stateOf(adventure).petals, mine = all.get(player);
   if (!mine || adventure.now > mine.until) return false;
   all.delete(player);

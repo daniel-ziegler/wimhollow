@@ -97,6 +97,8 @@ export abstract class Boss {
   private readonly leavers = new Set<string>();
   /** Who still gets their part, once it is beaten. */
   private owed = new Set<Player>();
+  /** What it is for each of them. Part of it is luck, so it is settled once: what flies to them is what they get. */
+  private parts = new Map<Player, { items: Items; says: string }>();
   /** What they are told about it, once nothing is left to watch. */
   private words = new Map<Player, string>();
   /** How often it attacks, and how long its stagger bar is for each person. */
@@ -232,9 +234,11 @@ export abstract class Boss {
     const { item, makes, says, pendant } = this.gift, bag = this.adventure.bag(p), lacks = pendant && !bag[pendant] ? pendant : null, more = { ...(lacks && { [lacks]: 1 }), ...BOSS_SILK }, trophy = this.adventure.random() < RARE_ODDS.boss, hangs = lacks ? `It wore a ${ITEMS[lacks].name}, which is yours now. ` : '';
     return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { ...more, glow_gem: BOSS.gems, ...(trophy && { [TROPHIES[this.kind]]: 1 }) }, says: `${hangs}You got ${BOSS.gems} × ${ITEMS.glow_gem.name}${trophy ? ` and a ${ITEMS[TROPHIES[this.kind]].name}` : ''}.` } : { items: { ...more, [item]: 1 }, says: hangs + says };
   }
+  private partOf(p: Player) { let part = this.parts.get(p); if (!part) this.parts.set(p, part = this.gifts(p)); return part; }
   private reward(p: Player) {
     if (!this.owed.delete(p)) return;
-    const { adventure } = this, note = missedNote(this.kind, adventure.key(p)), { items, says } = this.gifts(p);
+    const { adventure } = this, note = missedNote(this.kind, adventure.key(p)), { items, says } = this.partOf(p);
+    this.parts.delete(p);
     if (adventure.recall(note)) adventure.remember(note, null);
     adventure.give(p, items);
     for (const item of Object.keys(items) as ItemId[]) if (item !== 'glow_gem') adventure.news('bag', { got: item }, p);
@@ -357,7 +361,7 @@ export abstract class Boss {
   /** Beaten: it hands out what everyone gets, and goes. */
   private goodbye(now: number) {
     const { gives, lasts } = this.farewell;
-    if (gives && this.at(gives - BOSS.toss)) this.tell({ t: 'gives', to: [...this.owed].map(p => ({ who: p.id, items: Object.keys(this.gifts(p).items) as ItemId[] })) });
+    if (gives && this.at(gives - BOSS.toss)) this.tell({ t: 'gives', to: [...this.owed].map(p => ({ who: p.id, items: Object.keys(this.partOf(p).items) as ItemId[] })) });
     if (now >= gives) for (const p of this.owed) this.reward(p);
     if (now >= lasts) this.leave();
   }
