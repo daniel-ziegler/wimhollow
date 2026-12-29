@@ -17,8 +17,9 @@ await page.goto(`${url}?test=patch-tips`); await page.waitForSelector('canvas');
 const browser = page.context().browser(), board = page.locator('#bag .patchwork');
 for (let i = 0; i < 3 && !await board.isVisible(); i++) { await page.keyboard.press('p'); await page.waitForTimeout(900); }
 await page.getByRole('button', { name: 'Full board' }).click(); await page.waitForTimeout(900);
-// The sliders would lie over the list of patches.
-await page.getByRole('button', { name: 'Fold the left side away' }).click(); await page.waitForTimeout(400);
+// The sliders would lie over the list of patches, where they stay open beside it.
+const fold = page.getByRole('button', { name: 'Fold the left side away' });
+if (await fold.isVisible()) { await fold.click(); await page.waitForTimeout(400); }
 await page.evaluate(() => {
   window.drawn = 0;
   new MutationObserver(all => { for (const m of all) for (const n of m.addedNodes) if (n instanceof Element) window.drawn += 1 + n.querySelectorAll('*').length; }).observe(document.querySelector('.patchwork'), { childList: true, subtree: true });
