@@ -1,6 +1,6 @@
 /* What covers everything until the world is ready: a picture of the forest at night, taken in the game, with a bar that fills. The styles are in the page itself, so it shows before any script runs.
    What moves here only changes transform and opacity. Browsers go on with those by themselves while the page is busy, so it never looks stuck. */
-#loading, #lost { background: #17363c url(./loading.webp) 42% 50% / cover; }
+#loading, #lost, #solo-over { background: #17363c url(./loading.webp) 42% 50% / cover; }
 #loading { position: fixed; inset: 0; z-index: 40; overflow: hidden; transition: opacity .5s; touch-action: none; user-select: none; -webkit-user-select: none; }
 #loading.gone { opacity: 0; pointer-events: none; }
 #loading::before { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(12 26 40 / .1) 40%, rgb(12 26 40 / .82)); }

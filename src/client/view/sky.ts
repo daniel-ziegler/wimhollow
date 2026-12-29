@@ -75,6 +75,9 @@ export const keepTime = (moment: number | null) => { kept = moment; };
 let ahead = 0;
 /** Begins at this many milliseconds after dawn, and goes on from there. */
 export const startTime = (from: number) => { kept = null; ahead = from - Date.now() % ROUND_MS; };
+/** A world of one's own has its own time of day, which has to be the same again next time (client/solo). */
+export const aheadBy = () => ahead;
+export const goAhead = (by: number) => { ahead = by; };
 /** Goes to a moment at once, such as the next rainy day, and on from there. For pages made for trying. */
 export const jumpTo = (moment: number) => { kept = null; ahead = moment - Date.now(); };
 /** The light of a story, which waits for people instead of following the clock, see client/story-light.ts. null follows the clock. */
