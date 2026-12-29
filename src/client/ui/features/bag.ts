@@ -23,7 +23,6 @@ import { WHAT_NOW, moments } from '../moments';
 import { RecipeCard, sign, spray, type Unlocked } from '../recipe-card';
 import { isArriving } from '../../arriving';
 import { carrying } from './carry';
-import { wheelTurns } from '../wheel';
 import { chestPage, chestWindow, shelvesOf } from './chest-window';
 import { offAtOnce, wearsAtOnce } from '../quick-gear';
 import { backIn, gearSlots, slotFor, toolSlots } from './gear';
@@ -712,10 +711,6 @@ export const bag: StartScreen = app => {
     const slot = (e.target as Element).closest<HTMLElement>('[data-slot]');
     if (slot) { leaveBench(); take(Number(slot.dataset.slot)); (document.activeElement as HTMLElement | null)?.blur(); }
   });
-  const turnsOf = wheelTurns();
-  hotbar.addEventListener('wheel', e => { e.preventDefault(); const way = turnsOf(e); if (way) turn(way); }, { passive: false });
-  // What Wim says hangs over the land, where the mouse often is.
-  hud.addEventListener('wheel', e => { if (e.defaultPrevented || e.ctrlKey || !(e.target as Element).closest('.wim-says')) return; e.preventDefault(); const way = turnsOf(e); if (way) turn(way); }, { passive: false });
   satchel.addEventListener('click', () => { leaveBench(); toggle(); });
   handOver.showRecipe = id => {
     leaveBench();
