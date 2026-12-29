@@ -18,8 +18,8 @@ export const WHENS = {
 /** Which piece a patch does something to: what its yellow arrows point at, or what lies at its red or green arrow. No line says so in words, because the arrow in front of it has that color. */
 export type At = 'front' | 'either' | 'back' | 'starts';
 /** What lies there. */
-export type What = 'gear' | 'special' | 'patch' | 'element' | 'any' | WearSlot | 'yellow_pendant' | 'blue_pendant';
-const WHATS: Record<What, string> = { gear: 'Gear', special: 'Special', patch: 'Patch', element: 'Element patch', any: 'Gear or patch', ...WEAR, yellow_pendant: 'Yellow Pendant', blue_pendant: 'Blue Pendant' };
+export type What = 'gear' | 'special' | 'patch' | 'element' | 'any' | 'worn' | WearSlot | 'yellow_pendant' | 'blue_pendant';
+const WHATS: Record<What, string> = { gear: 'Gear', special: 'Special', patch: 'Patch', element: 'Element patch', any: 'Gear or patch', worn: 'Weapon or boots', ...WEAR, yellow_pendant: 'Yellow Pendant', blue_pendant: 'Blue Pendant' };
 
 /** Who gets it. */
 export type Who = keyof typeof WHOS | { readonly more: number };
@@ -71,7 +71,7 @@ export type Does =
   | { readonly k: 'triggers'; readonly at: 'front' | 'each' } | { readonly k: 'uses' } | { readonly k: 'again'; readonly part: number } | { readonly k: 'extra'; readonly many: number; readonly by: number }
   | { readonly k: 'first' } | { readonly k: 'ghost'; readonly part: number } | { readonly k: 'repeat'; readonly part: number }
   | { readonly k: 'sooner'; readonly ms: number; readonly of?: 'right' | 'dash' | 'both' } | { readonly k: 'gain'; readonly much: number }
-  | { readonly k: 'turns'; readonly into: Element } | { readonly k: 'elements'; readonly many: number } | { readonly k: 'chain'; readonly by: number; readonly every?: number }
+  | { readonly k: 'turns'; readonly into: Element } | { readonly k: 'elements'; readonly many: number } | /** Room for more patches. */ { readonly k: 'room'; readonly many: number } | { readonly k: 'chain'; readonly by: number; readonly every?: number }
   | { readonly k: 'stops' } | { readonly k: 'passes'; readonly many: number } | { readonly k: 'copies' } | { readonly k: 'conducts' } | { readonly k: 'uses_up' } | /** All at once, a part of what a burn would still have done. */ { readonly k: 'flares'; readonly state: Element; readonly part: number } | { readonly k: 'refresh'; readonly state: Element } | { readonly k: 'stays'; readonly state: Element; readonly ms: number } /** What the line before comes to with as many stacks as there can be. */ | { readonly k: 'max'; readonly does: Does }
   | { readonly k: 'pays'; readonly health: number; readonly least: number } | { readonly k: 'longer'; readonly ms: number; readonly most: number }
   | { readonly k: 'tags' } | { readonly k: 'charge'; readonly ms: number; readonly to: number } | { readonly k: 'ends' } | { readonly k: 'least'; readonly much: number } | { readonly k: 'negates' }
@@ -154,6 +154,7 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'gain': return `gives you ${n(round(does.much))} Energy`;
     case 'turns': return `gains ${ELEMENTALS[does.into].name}`;
     case 'elements': return `can have ${n(does.many)} elements`;
+    case 'room': return `can have ${signed(does.many, true)} ${does.many === 1 ? 'patch' : 'patches'}`;
     case 'chain': return `${signed(does.by)} Efficacy for the rest of the chain${does.every ? `, every ${n(nth(does.every))} time` : ''}`;
     case 'stops': return many ? 'stop working' : 'stops working';
     case 'passes': return `copies the patch that points at it to ${n(does.many)} pieces of gear`;
@@ -286,7 +287,7 @@ export function priceLine(price: Price): string {
 export const bullet = (html: string) => `<p class="fx"><i class="dot"></i><span>${html}</span></p>`;
 /** What a patch can lack where it lies. */
 const LACKS = {
-  gear: 'gear', patch: 'a patch', any: 'gear or a patch', weapon: 'your weapon', offhand: 'your off-hand', boots: 'your boots', pendant: 'your pendant', pocket: 'an empty pocket', helped: 'gear or a patch that Efficacy helps', helped_patch: 'a patch that Efficacy helps', element: 'your weapon, your boots or a patch that can have an element', element_patch: 'an element patch', worn: 'your weapon, off-hand or boots',
+  gear: 'gear', patch: 'a patch', any: 'gear or a patch', weapon: 'your weapon', offhand: 'your off-hand', boots: 'your boots', pendant: 'your pendant', pocket: 'an empty pocket', helped: 'gear or a patch that Efficacy helps', helped_patch: 'a patch that Efficacy helps', element: 'your weapon, your boots or a patch that can have an element', element_patch: 'an element patch', worn: 'your weapon, off-hand or boots', holder: 'your weapon or your boots',
   energy: 'a pendant with Energy', connected: `your pendant or a connected ${ITEMS.glass_bead.name}`, draws: 'a patch that uses Energy', trigger: 'gear or a patch that triggers it', triggered: 'a patch that can be triggered', other: 'other gear than what triggers it', points: 'a patch that points at it', behind: 'a patch behind it that helps what it points at',
 } as const;
 export interface Lack { readonly what: keyof typeof LACKS | { readonly kind: Kind } | { readonly tag: Tag }; readonly at?: At; readonly place?: Place }

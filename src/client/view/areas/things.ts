@@ -258,12 +258,12 @@ export class AreaThings {
     }
   }
 
-  frame({ focus, wide, tall, seconds, elapsed, walkers, me, wim }: Look, opens: number) {
+  frame({ focus, wide, tall, seconds, elapsed, walkers, me, high = 0, wim }: Look, opens: number) {
     const { x, z } = focus, d = this.drawnAt;
     this.shared.uTime.value = seconds % 1000;
-    if (me) this.shared.uMe.value[0]!.set(me.x, 0.5, me.z); if (wim) this.shared.uMe.value[1]!.set(wim.x, wim.y, wim.z);
+    if (me) this.shared.uMe.value[0]!.set(me.x, high + 0.5, me.z); if (wim) this.shared.uMe.value[1]!.set(wim.x, wim.y, wim.z);
     this.shared.uOpen.value.set(opens * WIDE[0], opens * WIDE[1]);
-    this.openUp(0, opens > 0 && me ? { x: me.x, y: 0, z: me.z } : null, elapsed); this.openUp(1, opens > 0 ? wim : null, elapsed);
+    this.openUp(0, opens > 0 && me ? { x: me.x, y: high, z: me.z } : null, elapsed); this.openUp(1, opens > 0 ? wim : null, elapsed);
     for (const sheet of this.sheets) {
       const [west, east, north, south] = sheet.box, off = Math.hypot(Math.max(0, west - x, x - east), Math.max(0, north - z, z - south)) - tall;
       if (!sheet.asked && off < SOON) void this.make(sheet).catch(error => console.error(`Couldn't draw the ${sheet.area}`, error)); else if (sheet.mesh && off > FAR) this.drop(sheet);

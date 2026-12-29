@@ -64,6 +64,11 @@ export const hourglass = () => one(
   ...[0.035, 0.425].map(y => disc2(0.15, 0.05, WOOD, y)), ...[-1, 1].flatMap(s => [stick([[s * 0.125, 0.05, 0], [s * 0.125, 0.41, 0]], 0.016, GOLD)]),
   round(new THREE.LatheGeometry([[0.002, 0.06], [0.1, 0.065], [0.105, 0.12], [0.07, 0.185], [0.018, 0.23], [0.07, 0.275], [0.105, 0.34], [0.1, 0.395], [0.002, 0.4]].map(([x, y]) => new THREE.Vector2(x, y)), 26), WING),
   round(new THREE.ConeGeometry(0.108, 0.075, 24), GOLD, [0, 0.1, 0]), round(new THREE.CylinderGeometry(0.109, 0.075, 0.055, 24), GOLD, [0, 0.312, 0]), ...flat(0, 0.36, 0.102, 0.045, 0.034), charmRing(0.49, 0, 0, 0.045));
+export const clothespin = () => one(
+  ...[-1, 1].map(s => round(new THREE.BoxGeometry(0.085, 0.4, 0.09, 3, 6, 2), WOOD, [s * 0.055, 0.23, 0], [0, 0, s * 0.09])), stick([[-0.13, 0.29, 0.05], [0.13, 0.29, 0.05]], 0.02, GOLD), round(new THREE.TorusGeometry(0.04, 0.014, 8, 24), GOLD, [0, 0.29, 0.06]), ...flat(0, 0.17, 0.05, 0.05, 0.04), charmRing(0.47, 0, 0, 0.045));
+export const clothesline = () => one(
+  ...[-1, 1].map(s => stick([[s * 0.27, 0, 0], [s * 0.27, 0.42, 0]], 0.024, WOOD)), stick([[-0.27, 0.4, 0], [0, 0.35, 0], [0.27, 0.4, 0]], 0.011, CREAM),
+  ...([[-1, RED], [1, TEAL]] as const).flatMap(([s, tones]) => [box(0.17, 0.19, 0.03, tones, [s * 0.115, 0.26, 0]), ...flat(s * 0.115, 0.25, 0.018, 0.034, 0.028), ...[-1, 1].map(e => box(0.022, 0.06, 0.05, GOLD, [s * 0.115 + e * 0.06, 0.365, 0]))]), charmRing(0.46, 0, 0, 0.045));
 export const cuckooClock = () => {
   const head: Egg = { at: [0, 0.335, 0.13], size: [0.06, 0.056, 0.055] };
   return one(box(0.3, 0.3, 0.14, WOOD, [0, 0.24, 0]), ...[-1, 1].map(s => round(new THREE.BoxGeometry(0.28, 0.045, 0.2, 4, 2, 2), RED, [s * 0.1, 0.435, 0], [0, 0, -s * 0.62])),
