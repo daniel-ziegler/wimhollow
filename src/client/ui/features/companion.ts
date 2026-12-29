@@ -65,14 +65,14 @@ export const wim: StartScreen = (app: App) => {
     if (!mine.answers()) ask();
   };
   const click = (x: number, z: number) => {
-    const { seen: at } = mine, up = at.y / UP;
+    const { at } = mine, up = at.y / UP;
     if (!mine.here || isBusy() || away() > REACH) return false;
     if (![0, up].some(high => Math.hypot(x - at.x + DOWN.x * high, z - at.z + DOWN.z * high) < ON_IT)) return false;
     talk();
     return true;
   };
   const isHidden = () => document.body.classList.contains('at-cairns') || isHiding(), isQuiet = () => isHidden() || (showing.waits && !mine.isWarning);
-  const away = () => Math.hypot(mine.seen.x - game.position.x, mine.seen.z - game.position.z);
+  const away = () => Math.hypot(mine.at.x - game.position.x, mine.at.z - game.position.z);
   /** Beside something that still grows, E is for the plant. While that needs nothing, E does nothing: people who wanted to water it got Wim talking instead. A click on Wim still works. */
   const atPlant = () => { const { x, z } = game.position; for (const t of game.land.things.values()) if (t.kind === 'planter' && cropOf(t) && !isRipe(t) && Math.hypot(t.x - x, t.z - z) < USE_REACH) return true; return false; };
   /** Whether it says that E talks to it. Where it leads you it speaks by itself, so there E only makes it say its short thing again. */
@@ -98,9 +98,9 @@ export const wim: StartScreen = (app: App) => {
       if (warns) app.ask('wim', { warned: warns });
       const words = isQuiet() || !mine.here ? null : mine.line, key = words ? JSON.stringify(words) : null;
       if (key !== shown) { shown = key; if (words) fillBubble(bubble, words); else app.pin(bubble, null); }
-      if (words) overWim(app, bubble, { x: mine.seen.x, y: mine.seen.y + OVER, z: mine.seen.z }, keepClear(game));
+      if (words) overWim(app, bubble, { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, keepClear(game));
     },
-    offer: () => (canTalk() ? { word: 'Talk', name: 'Wim', far: LAST, at: { x: mine.seen.x, y: mine.seen.y + OVER, z: mine.seen.z }, use: talk, ...(mine.words && { sign: bubble }) } : null),
+    offer: () => (canTalk() ? { word: 'Talk', name: 'Wim', far: LAST, at: { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, use: talk, ...(mine.words && { sign: bubble }) } : null),
     // Once it is only company, it takes more than a stray E to make it talk.
     spare() { if (mine.here && !mine.free && !isBusy() && !atPlant() && !isQuiet() && away() < REACH) talk(); },
     press: click,

@@ -1,5 +1,6 @@
 // Wim's small voice: a big sigh while it waits for you, a short hello, and the wiggle that goes with each. companion.ts says when. Becca chose the voice, slightly boyish, and the sigh.
 // scripts/wim-voice.py makes the file, with one call every SLOT seconds, and says when each syllable begins.
+import FILE from './sounds/wim.mp3';
 import { soundVolume } from './volume';
 
 export type CallKind = 'sigh' | 'hello';
@@ -8,7 +9,7 @@ export interface Call { kind: CallKind; take: number; at: number }
 const BEATS: Readonly<Record<CallKind, readonly (readonly number[])[]>> = { sigh: [[0, 0.6], [0], [0, 0.22]], hello: [[0, 0.17], [0, 0.23], [0, 0.16, 0.32]] };
 /** The order of the kinds in the file. */
 const KINDS: readonly CallKind[] = ['sigh', 'hello'];
-const FILE = '/sounds/wim.mp3', SLOT = 2.5, LEAD = 0.1, TAKES = 3;
+const SLOT = 2.5, LEAD = 0.1, TAKES = 3;
 /** The file is louder than the game, so that small speakers have enough when it is heard alone. This puts it a little over the music. */
 const LOUD = 0.5;
 /** Someone who comes back to the page hears no call that was due long ago, in milliseconds. */
