@@ -17,8 +17,8 @@ export const HUNT_BACK = 60_000;
 /** The areas with one kind of enemy (REGIONS). Not the Imp Camp, which is where new players meet their first camps. */
 export const HUNTS: { readonly [region: string]: Hunt } = {
   down: {}, down2: {}, caps: {}, spin: {},
-  // The only place with a Snare imp in most homes.
-  camp2: { group: [0, 1, 3], crews: [['imp', 'netter', 'imp'], ['imp', 'imp', 'imp']] },
+  // The only place with many Snare imps. They lead their homes, because only a leader gets to the ranks that drop rare things often.
+  camp2: { group: [0, 1, 3], crews: [['netter', 'imp', 'imp'], ['imp', 'imp', 'imp']] },
   honey: { group: [0, 1, 1], crews: [['hive', 'imp', 'hive'], ['hive', 'cub', 'hive']] },
   // One by itself is for whoever comes alone, and two with a helper for a group. It is another one each time.
   bells: { group: [1, 1, 1], crews: [['bellstilt', 'imp', 'bellstilt'], ['bellstilt', 'whirl', 'bellstilt']] },
