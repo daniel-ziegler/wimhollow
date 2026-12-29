@@ -3,6 +3,7 @@
 // Here is only where people can walk. `concept/` draws it, and "python3 concept/pack.py" writes mountain-room.json from that.
 //
 // Like forest.ts, this may only use + - * / and square roots, because every browser and the server must walk the same.
+import { listsKnown } from './ahead';
 import { PLAYER_RADIUS } from './config';
 import type { Wild } from './forest';
 import type { Scenery, WorldMap } from './map';
@@ -140,6 +141,6 @@ export const withClimbPuzzles = (land: WorldMap): WorldMap => (land.places ? { .
 export function withApron(land: WorldMap): WorldMap {
   const old = land.wild!, grown = new Map<string, Scenery[]>(), all: Scenery[] = [], last = land.size / 8;
   let id = APRON;
-  for (let cz = -CHUNKS; cz < last; cz++) for (let cx = -CHUNKS; cx < (cz < 0 ? last : 0); cx++) { const here = old.scenery(cx, cz).filter(s => s.kind !== 'grand' && s.x + s.z < 200).map(s => ({ ...s, id: id++ })); grown.set(`${cx} ${cz}`, here); all.push(...here); }
+  if (!listsKnown()) for (let cz = -CHUNKS; cz < last; cz++) for (let cx = -CHUNKS; cx < (cz < 0 ? last : 0); cx++) { const here = old.scenery(cx, cz).filter(s => s.kind !== 'grand' && s.x + s.z < 200).map(s => ({ ...s, id: id++ })); grown.set(`${cx} ${cz}`, here); all.push(...here); }
   return { ...land, scenery: [...land.scenery, ...all], wild: { ...old, scenery: (cx, cz) => (cx < 0 || cz < 0 ? grown.get(`${cx} ${cz}`) ?? [] : old.scenery(cx, cz)) } };
 }

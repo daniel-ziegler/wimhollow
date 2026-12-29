@@ -9,6 +9,7 @@ import { music } from '../music';
 import { halt } from '../pace';
 import { note as sing, wake } from '../view/slicing/sounds';
 import { musicVolume, soundVolume } from '../volume';
+import type { FriendsMenu } from './friends-menu';
 import './menu.css';
 
 /** What it turns on and off, and what it moves. Whoever has the sounds and the view gives them. */
@@ -101,7 +102,7 @@ export class Menu {
       document.addEventListener('fullscreenchange', () => this.draw());
     }
     if (matchMedia('(any-pointer: fine)').matches) this.keys(card, title);
-    if (!this.ways.pauses) card.append(Object.assign(document.createElement('p'), { textContent: 'You share this world, so it goes on meanwhile.' }));
+    if (!this.ways.pauses) card.append(this.goesOn());
     const { leaves, records } = this.ways;
     if (records) this.row(card, 'Record my play', [['Off', () => { records.on = false; }, () => !records.on], ['On', () => { records.on = true; }, () => records.on]]);
     if (leaves) {
@@ -126,6 +127,16 @@ export class Menu {
     if (map) map.after(ways); else side().prepend(ways);
   }
 
+  private goesOn() { return Object.assign(document.createElement('p'), { className: 'goes-on', textContent: 'You share this world, so it goes on meanwhile.' }); }
+  /** This turned out to be a world for friends, so nothing stands still behind the menu. */
+  shares(page: FriendsMenu) {
+    const { card } = this, title = card.querySelector('h2')!, back = Object.assign(document.createElement('button'), { type: 'button', className: 'back home', textContent: 'Back' });
+    if (this.ways.pauses) { this.ways.pauses = false; title.textContent = 'Menu'; (card.querySelector('.leave') ?? back).before(this.goesOn()); }
+    back.addEventListener('click', () => card.classList.remove('with-friends'));
+    const row = this.row(card, 'Friends', [['Show', () => { card.classList.add('with-friends'); card.scrollTop = 0; page.open(); }, null, 'Show who plays here']]).parentElement!;
+    title.after(row, page.box, back);
+  }
+
   /** The row for how hard fights are, once there is a world of one's own. */
   addCombat(world: { difficulty: Difficulty }) {
     const row = this.row(this.card, 'Combat', ([['Easy', 'easy'], ['Normal', 'normal'], ['Hard', 'hard']] as const).map(([text, id]) => [text, () => { world.difficulty = id; }, () => world.difficulty === id])).parentElement!;
@@ -138,7 +149,7 @@ export class Menu {
     this.box.hidden = !open;
     document.body.classList.toggle('in-menu', open);
     if (this.ways.pauses) halt(open, this.box);
-    this.card.classList.remove('lists');
+    this.card.classList.remove('lists', 'with-friends');
     if (open) this.draw();
   }
   /** A window such as the bag opened or closed. Only an interface above 100% has to know. */
