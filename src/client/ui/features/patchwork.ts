@@ -39,6 +39,7 @@ import { backAgain, between, fliers, SWAPS, play, showWay, swapMark, swapped, sw
 import { dusk, roomForPiece, roomForPocket, ShowsHow, TINT, tints, verdict, whyNoRoom } from './patchwork-place';
 import { stepsTip, sumCards } from './patchwork-sum';
 import type { StartScreen } from './screen';
+import { drawnIn } from '../drawn';
 
 /** One square of the board in its drawing. */
 const Q = 64;
@@ -375,6 +376,13 @@ export const patchwork: StartScreen = app => {
   };
   /** What comes of letting go there: where there is no room, it changes places with what is in the way. */
   function best(h: Held, at: Cell): Try {
+    const key = `${at.join()} ${aim?.join()} ${turn} ${turned} ${grab}`;
+    if (lately?.on !== board || lately.h !== h || lately.key !== key) lately = { on: board, h, key, is: works(h, at) };
+    return lately.is;
+  }
+  /** The last one, because every step asks twice: whether anything changed, and to draw it. */
+  let lately: { on: Board; h: Held; key: string; is: Try } | null = null;
+  function works(h: Held, at: Cell): Try {
     const other = regear(h, at);
     if (other) return other;
     const plain = fitting(h, at), near = snapped(h, at, plain);
@@ -485,14 +493,23 @@ export const patchwork: StartScreen = app => {
   let tallest: number[] = [];
   /** Whether next steps are only numbers, because all of the panel wouldn't fit without scrolling. */
   let brief = false, fitted = '';
-  /** Looks whether everything fits. Not while something is held, so that nothing jumps then. */
-  function makeFit(cards: (short: boolean) => string, rests: boolean) {
-    const all = cards(false), key = `${widths.key()} ${all}`;
-    if (!rests || !sum.clientHeight || key === fitted) return;
-    fitted = key;
-    widths.settle(short => { brief = short; const html = short ? cards(true) : all; if (html !== drawnSum) sum.innerHTML = drawnSum = html; }, board.pieces.length);
+  /** Looks whether everything fits. Not while something is held, so that nothing jumps then, and otherwise only after the picture with the change is there: the browser has to place the whole panel for it, and nobody should wait for that. */
+  let fitting_ = 0, newestCards: ((short: boolean) => string) | null = null;
+  function makeFit(cards: (short: boolean) => string) {
+    newestCards = cards;
+    if (held || fitting_) return;
+    if (!fitted) { fitNow(); return; }
+    fitting_ = requestAnimationFrame(() => setTimeout(() => { fitting_ = 0; if (open && !held && fitNow()) light(); }));
   }
-  const widths = widthsOf(element, () => { if (open) draw(); }, () => open && !held);
+  /** Returns whether it drew the panel again. */
+  function fitNow(): boolean {
+    const cards = newestCards!, all = cards(false), key = `${widths.key()} ${all}`; let wrote = false;
+    if (key === fitted || !sum.clientHeight) return false;
+    fitted = key;
+    widths.settle(short => { brief = short; const html = short ? cards(true) : all; if (html !== drawnSum) { sum.innerHTML = drawnSum = html; wrote = true; } }, board.pieces.length, all.length, brief);
+    return wrote;
+  }
+  const widths = widthsOf(element, () => { fitted = ''; if (open) draw(); }, () => open && !held);
   /** What is looked for in the list. */
   let search = '';
   const find = part<HTMLInputElement>('.finds input');
@@ -518,7 +535,15 @@ export const patchwork: StartScreen = app => {
   }
   /** The cloths that have a handle, in the order of their handles. */
   let grips: Cell[][] = [];
-  let drawnTray = '', drawnCloths = '', drawnLights = '', drawnSum = '', waited = 0;
+  let drawnLights = '', drawnSum = '', waited = 0;
+  // The pulse goes on where it was, although a new square begins its own.
+  const cloth = drawnIn(svg, node => { if (node.classList.contains('rooms')) (node as SVGElement).style.setProperty('--since', `${-(performance.now() % TINT.beat)}ms`); }), list = drawnIn(tray);
+  /** What lies above the pieces. It is a drawing of its own, so that only what changed in it is drawn again. */
+  let above: { on: Element; is: ReturnType<typeof drawnIn> } | null = null;
+  /** The pictures in the list, which only change when somebody turns one, or when the battery on the board has another element. */
+  const pictures = new Map<string, string>(), pictureOf = (item: ItemId) => { const key = `${item} ${turns.get(item)} ${overs.has(item)} ${isCell(item) ? energy : ''}`; let is = pictures.get(key); if (is === undefined) pictures.set(key, is = alone(item, turns.get(item), overs.has(item), 1.25)); return is; };
+  /** A swap moved pieces about in the drawing, so it has to be drawn anew. That happens once they have landed, so that the next drag doesn't wait for it. */
+  let moved = false, tidies = 0;
   function draw() {
     // What it was about may lie somewhere else now.
     if (held) about = null;
@@ -530,11 +555,12 @@ export const patchwork: StartScreen = app => {
     const h = held, preview = h && hover && !fights ? best(h, hover) : null, shown = preview?.ok ? preview.board : board, does_ = work(shown);
     const moving = !!drag?.moving;
     good ??= h ? lights(h) : new Set();
+    const first = firstPatch();
     const button = (x: number, y: number, used: boolean) => `<g transform="translate(${x} ${y})"><circle r="5.6" fill="${used ? '#ffc93d' : '#fbf3dc'}" stroke="${LINE}" stroke-width="2"/>${used ? `<path d="M-1.7 1.7L1.7 -1.7" stroke="#8a4b1c" stroke-width="2.4" stroke-linecap="round"/>` : `<circle r="1.5" fill="#cdbb95"/>`}</g>`;
     // Dots only where nothing says better what has room: on the open field they looked like places for patches.
     const grid = h?.what !== 'group' ? '' : Array.from({ length: FIELD * FIELD }, (_, i) => `<circle cx="${(i % FIELD + 0.5) * Q}" cy="${(Math.floor(i / FIELD) + 0.5) * Q}" r="2.6" fill="#a7a2e6"/>`).join('');
     const room = h && !reads(h) && roomFor(h);
-    const spaces = `<g class="linen">${linen(shown.spaces)}</g>`, places = room ? `<g class="rooms">${tints(room, good, pocketsIn(shown), h.what === 'piece' && h.from < 0 && !!firstPatch())}</g>` : '';
+    const spaces = `<g class="linen">${linen(shown.spaces)}</g>`, places = room ? `<g class="rooms">${tints(room, good, pocketsIn(shown), h.what === 'piece' && h.from < 0 && !!first)}</g>` : '';
     const pips = (id: number) => { const core = Object.values(does_.cores).find(c => c.placed === id); if (!core) return ''; const cells = cellsOf(shown.pieces[id]!), [x, y] = cells.reduce((a, c) => (c[1] > a[1] || (c[1] === a[1] && c[0] > a[0]) ? c : a)); return Array.from({ length: core.links }, (_, i) => button((x + 1) * Q - 14 - i % 4 * 12, (y + 1) * Q - 13 - Math.floor(i / 4) * 12, i >= core.links - core.used)).join(''); };
     /** What a patch helps, for the color of its thread. */
     const helps = (p: Placed, id: number, steps = 0): Helps => { const to = does_.arrows.find(a => a.from === id && !a.back && a.state === 'on' && a.to !== null)?.to; return to != null ? wornIn(shown.pieces[to]!.item) ?? (steps < 9 ? helps(shown.pieces[to]!, to, steps + 1) : null) : pieceOf(p.item)!.health || (pieceOf(p.item)!.sewn && !pieceOf(p.item)!.arrows.length) || pieceOf(p.item)!.grows || pieceOf(p.item)!.guards || pieceOf(p.item)!.cools || ['bursts', 'echoes'].includes(pieceOf(p.item)!.chain?.does ?? '') ? 'you' : null; };
@@ -544,9 +570,9 @@ export const patchwork: StartScreen = app => {
     const makesRoom = preview?.ok ? preview.swap ?? preview.pushes : undefined, lands = (p: Placed) => !!makesRoom?.moves.some(m => m.to.item === p.item && m.to.x === p.x && m.to.y === p.y);
     const battery = batteryOf(shown.pieces, does_), charged = new Set([...battery?.pieces ?? [], ...battery?.apart ?? []]), hollow = new Set(battery?.empty);
     if (battery) energy = battery.kind;
-    const drawn = shown.pieces.map((p, id) => `<g class="piece ${whyNot(shown, id, does_) ? 'loose' : ''} ${mine(p) ? (moving && !preview?.ok ? 'lifted' : 'held') : ''} ${lands(p) ? 'lands' : ''} ${makesRoom && mine(p) ? 'raised' : ''}" ${makesRoom ? `style="--lift:${SWAPS.lift};--wait:${SWAPS.wait}ms"` : ''} data-piece="${id}" data-cells="${cellsOf(p).map(c => c.join()).join(' ')}" ${touch ? '' : `data-tip="${p.item}"`} tabindex="0" role="button" aria-label="${ITEMS[p.item].name}">${halo(cellsOf(p))}${battery && id !== battery.pieces[0] && (charged.has(id) || hollow.has(id)) ? cellBack(cellsOf(p), battery.kind, hollow.has(id)) : back(p.item, cellsOf(p), helps(p, id))}${mine(p) ? cellsOf(p).map(([x, y]) => `<rect x="${x * Q + 7}" y="${y * Q + 7}" width="${Q - 14}" height="${Q - 14}" rx="11" fill="#fff" opacity=".45"/>`).join('') : ''}${art(p)}${side(p)}${veil(cellsOf(p))}</g>`);
+    const drawn = shown.pieces.map((p, id) => `<g class="piece ${whyNot(shown, id, does_) ? 'loose' : ''} ${mine(p) ? (moving && !preview?.ok ? 'lifted' : 'held') : ''} ${lands(p) ? 'lands' : ''} ${makesRoom && mine(p) ? 'raised' : ''}" ${makesRoom && (mine(p) || lands(p)) ? `style="--lift:${SWAPS.lift};--wait:${SWAPS.wait}ms"` : ''} data-piece="${id}" data-cells="${cellsOf(p).map(c => c.join()).join(' ')}" ${touch ? '' : `data-tip="${p.item}"`} tabindex="0" role="button" aria-label="${ITEMS[p.item].name}">${halo(cellsOf(p))}${battery && id !== battery.pieces[0] && (charged.has(id) || hollow.has(id)) ? cellBack(cellsOf(p), battery.kind, hollow.has(id)) : back(p.item, cellsOf(p), helps(p, id))}${mine(p) ? cellsOf(p).map(([x, y]) => `<rect x="${x * Q + 7}" y="${y * Q + 7}" width="${Q - 14}" height="${Q - 14}" rx="11" fill="#fff" opacity=".45"/>`).join('') : ''}${art(p)}${side(p)}${veil(cellsOf(p))}</g>`);
     // What is held lies on top, and below it whatever makes room for it slides out.
-    const pieces = makesRoom ? `${drawn.filter((_, id) => !mine(shown.pieces[id]!)).join('')}${fliers(makesRoom, asItLies)}${drawn.filter((_, id) => mine(shown.pieces[id]!)).join('')}` : drawn.join('');
+    const pieces = makesRoom ? [...drawn.filter((_, id) => !mine(shown.pieces[id]!)), `<g>${fliers(makesRoom, asItLies)}</g>`, ...drawn.filter((_, id) => mine(shown.pieces[id]!))] : drawn;
     /** How many patches do nothing. */
     const idle = (b: Board, does = work(b)) => b.pieces.filter((_, i) => whyNot(b, i, does)).length;
     // Where it doesn't fit, it still shows under the pointer, with a cross.
@@ -555,20 +581,34 @@ export const patchwork: StartScreen = app => {
     const yes = preview?.ok ? verdict(preview.cells, preview.placed && whyNot(shown, shown.pieces.findIndex(p => p.item === preview.placed!.item && p.x === preview.placed!.x && p.y === preview.placed!.y), does_) || h!.what === 'group' && idle(shown, does_) > idle(board) ? 'idle' : 'fits') + (makesRoom ? `<g class="ways" style="--wait:${SWAPS.wait}ms">${swapWays(makesRoom)}${preview.swap ? swapMark(preview.cells) : ''}</g>` : '') : '';
     const chosen = h?.what === 'space' && h.from >= 0 ? [board.spaces[h.from]!] : h?.what === 'group' ? h.cells : [], ring = h && h.what !== 'piece' && preview?.ok ? preview.cells : chosen, around = !ring.length ? '' : `<g class="chosen">${halo(ring).replace('class="halo"', '')}</g>`;
     grips = drag?.moving || drag?.frame && !frame.hidden || fights ? [] : clothsOf(shown).filter(c => c.length > 2 || shown.pieces.some(p => inGroup(c, p)));
-    const cloths = `${h?.what === 'piece' && !reads(h) ? dusk(!pieceOf(h.item)!.free) : ''}${grid}${spaces}${places}${pieces}<g class="over">${around}${yes}${does_.arrows.map(a => { const from = shown.pieces[a.from]!, beside = a.state === 'on' && next(a); return beside && !(battery?.pieces.includes(a.from) && battery.pieces.includes(shown.pieces.indexOf(beside))) ? `<g class="seam" data-seam="${a.from} ${shown.pieces.indexOf(beside)}" transform="${over(a)}">${seam(helps(from, a.from), wornIn(from.item), wornIn(beside.item))}</g>` : ''; }).join('')}${battery ? batteryOver(shown.pieces, battery) + [...charged].map(id => side(shown.pieces[id]!)).join('') : ''}${does_.areas.map(a => areaOf(shown.pieces[a.from]!, a, shown.pieces)).join('')}${does_.arrows.map(a => arrow(a)).join('')}${shown.pieces.map((_, id) => pips(id)).join('')}${shown.pieces.map((p, id) => sunny(cellsOf(p), Object.values(does_.cores).find(c => c.placed === id)?.efficacy ?? does_.much.get(id) ?? 1)).join('')}${currents(shown.pieces, does_)}${[...new Set([...does_.off.keys(), ...does_.crowded.keys()])].map(id => (isDry(does_, id) ? dry : stopped)(cellsOf(shown.pieces[id]!))).join('')}${no}${grips.map((c, i) => handle(c, handleOf(shown, c), i)).join('')}</g>`, lights_ = auras(shown.pieces);
-    // Only what changed is drawn again: drawing cloth is slow.
-    const news = cloths !== drawnCloths;
-    // The pulse goes on where it was, although every square is drawn anew.
-    if (news) { svg.style.setProperty('--beat', `${TINT.beat / 2}ms`); svg.style.setProperty('--since', `${-(performance.now() % TINT.beat)}ms`); svg.style.setProperty('--faint', String(1 - TINT.pulse)); svg.innerHTML = drawnCloths = cloths; }
+    const wrapped = (html: string) => html && `<g>${html}</g>`;
+    if (moved) { moved = false; cloth.forget(); }
+    const news = cloth.draw([h?.what === 'piece' && !reads(h) ? dusk(!pieceOf(h.item)!.free) : '', wrapped(grid), spaces, places, ...pieces, '<g class="over"></g>']), over_ = svg.querySelector(':scope > .over')!;
+    if (above?.on !== over_) above = { on: over_, is: drawnIn(over_) };
+    const lines = above.is.draw(([
+      around,
+      yes,
+      does_.arrows.map(a => { const from = shown.pieces[a.from]!, beside = a.state === 'on' && next(a); return beside && !(battery?.pieces.includes(a.from) && battery.pieces.includes(shown.pieces.indexOf(beside))) ? `<g class="seam" data-seam="${a.from} ${shown.pieces.indexOf(beside)}" transform="${over(a)}">${seam(helps(from, a.from), wornIn(from.item), wornIn(beside.item))}</g>` : ''; }),
+      battery ? batteryOver(shown.pieces, battery) + [...charged].map(id => side(shown.pieces[id]!)).join('') : '',
+      does_.areas.map(a => areaOf(shown.pieces[a.from]!, a, shown.pieces)),
+      does_.arrows.map(a => arrow(a)),
+      shown.pieces.map((_, id) => pips(id)).join(''),
+      shown.pieces.map((p, id) => sunny(cellsOf(p), Object.values(does_.cores).find(c => c.placed === id)?.efficacy ?? does_.much.get(id) ?? 1)),
+      currents(shown.pieces, does_),
+      [...new Set([...does_.off.keys(), ...does_.crowded.keys()])].map(id => (isDry(does_, id) ? dry : stopped)(cellsOf(shown.pieces[id]!))).join(''),
+      no,
+      grips.map((c, i) => handle(c, handleOf(shown, c), i)).join(''),
+    ] as (string | string[])[]).flat().map(wrapped)), lights_ = auras(shown.pieces);
+    for (const [name, to] of [['--beat', `${TINT.beat / 2}ms`], ['--faint', String(1 - TINT.pulse)]] as const) if (svg.style.getPropertyValue(name) !== to) svg.style.setProperty(name, to);
     const find = (p: Placed) => { const id = shown.pieces.findIndex(o => o.item === p.item && o.x === p.x && o.y === p.y); return id < 0 ? null : svg.querySelector<SVGGElement>(`[data-piece="${id}"]`); };
-    if (dropped) { const { swap, placed } = dropped; dropped = null; play(svg, swap, placed && find(placed), find, asItLies); }
-    else if (made && !makesRoom && news) backAgain(made, find);
+    if (dropped) { const { swap, placed } = dropped; dropped = null; moved = true; clearTimeout(tidies); tidies = window.setTimeout(() => { if (moved && open && !held && !drag) draw(); }, SWAPS.time * 1.7); play(svg, swap, placed && find(placed), find, asItLies); }
+    else if (made && !makesRoom && (news || lines)) backAgain(made, find);
     showWay(svg, makesRoom);
     made = makesRoom;
     if (lights_ !== drawnLights) glows.innerHTML = drawnLights = lights_;
     greet(); element.classList.toggle('fights', fights); element.classList.toggle('moving', moving);
 
-    const before = sumOf(board), after = sumOf(shown), all = attachedOn(shown, does_), fresh = waiting(), first = firstPatch();
+    const before = sumOf(board), after = sumOf(shown), all = attachedOn(shown, does_), fresh = waiting();
     blamed = shown.pieces.flatMap((_, id) => stoppedBy(shown, id, does_).map((by): [number, number] => [id, by]));
     linked = [...blamed, ...all.map((a): [number, number] => [a.from, a.to]), ...does_.shines.map((s): [number, number] => [s.from, s.to]), ...does_.areas.flatMap(a => a.feels.map((f): [number, number] => [a.from, f])), ...does_.flows.map((f): [number, number] => [f.from, f.to]), ...does_.arrows.flatMap((a): [number, number][] => (a.state === 'on' && a.to !== null && (pieceOf(shown.pieces[a.from]!.item)!.passes || pieceOf(shown.pieces[a.from]!.item)!.chain || does_.bound.has(a.from)) ? [[a.from, a.to]] : []))];
     tones = all;
@@ -601,7 +641,7 @@ export const patchwork: StartScreen = app => {
     // Something that is dragged off the patchwork shows what goes with it.
     const gone = !preview && moving && h?.what === 'piece' && h.from >= 0 ? settled(without(h)) : null, would = gone ?? shown;
     const gained = gainsOf(would), was = preview || gone ? gainsOf(board) : gained, compares = !!(preview?.ok || gone), cards = (short: boolean) => sumCards(was, gained, would, gone ? work(gone) : does_, compares, short);
-    makeFit(cards, !held);
+    makeFit(cards);
     const panel = cards(brief);
     if (panel !== drawnSum) { sum.innerHTML = drawnSum = panel; if (moving) sum.querySelectorAll<HTMLElement>('section').forEach((s, i) => { if (tallest[i]) s.style.minHeight = `${tallest[i]}px`; }); }
 
@@ -609,13 +649,15 @@ export const patchwork: StartScreen = app => {
 
     const chosenItem = h?.what === 'piece' && h.from < 0 ? h.item : null, newPocket = h?.what === 'space' && h.from < 0;
     const bagged = new Set(preview?.swap?.bags.map(p => p.item));
-    const some = found(owned(), search), buttons = `${fresh && !search.trim() ? `<button type="button" class="new ${newPocket ? 'on' : ''} ${first ? 'later' : ''}" data-new aria-label="New pocket"><svg viewBox="-36 -36 136 136" aria-hidden="true">${linen([[0, 0]])}</svg><span>New pocket</span>${fresh > 1 ? `<b class="count">${fresh}</b>` : ''}</button>` : ''}${some.map(({ item, n, on, left }) => {
-      const { name } = ITEMS[item], free = `${n - on} of ${n} free`, note = `${free}.${on ? ` ${n === 1 ? 'It is' : on === n ? 'All are' : on === 1 ? '1 is' : `${on} are`} on your patchwork.` : ''}${left > 0 || on === n ? '' : ` Only ${mostOf(item) === 1 ? 'one' : mostOf(item)} of these can be on it.`}`, inside = `${alone(item, turns.get(item), overs.has(item), 1.25)}<span>${name}</span><b class="count">${n - on}/${n}</b>`;
-      return left > 0 ? `<button type="button" class="${chosenItem === item ? 'on' : ''} ${bagged.has(item) ? 'gets' : ''} ${first?.item === item && !h ? 'first' : ''}" data-spare="${item}" aria-label="${name}, ${free}" ${touch ? '' : `data-tip="${item}" data-note="${note}"`}>${inside}</button>`
-        : `<button type="button" class="used ${bagged.has(item) ? 'gets' : ''}" data-used="${item}" aria-disabled="true" aria-label="${name}, ${free}" data-tip="${item}" data-note="${note}">${inside}</button>`;
-    }).join('')}`, more = search.trim() ? [] : extra();
-    const html = `${buttons || (search.trim() ? '<p>Nothing here has these words.</p>' : '<p>Every piece you can use is on the patchwork.</p>')}${more.length ? `<p class="extra"><b>Only one of each fits.</b> You also have: ${more.length > 2 ? `${more.reduce((sum, { n }) => sum + n, 0)} more patches` : more.map(({ item, n }) => `${n} × ${ITEMS[item].name}`).join(', ')}.</p>` : ''}`;
-    if (html !== drawnTray) { const at = [tray.scrollLeft, tray.scrollTop] as const; tray.innerHTML = drawnTray = html; [tray.scrollLeft, tray.scrollTop] = at; }
+    const some = found(owned(), search), buttons = [fresh && !search.trim() ? `<button type="button" class="new ${newPocket ? 'on' : ''} ${first ? 'later' : ''}" data-new aria-label="New pocket"><svg viewBox="-36 -36 136 136" aria-hidden="true">${linen([[0, 0]])}</svg><span>New pocket</span>${fresh > 1 ? `<b class="count">${fresh}</b>` : ''}</button>` : '', ...some.map(({ item, n, on, left }) => {
+      const { name } = ITEMS[item], free = `${n - on} of ${n} free`, note = `${free}.${on ? ` ${n === 1 ? 'It is' : on === n ? 'All are' : on === 1 ? '1 is' : `${on} are`} on your patchwork.` : ''}${left > 0 || on === n ? '' : ` Only ${mostOf(item) === 1 ? 'one' : mostOf(item)} of these can be on it.`}`, inside = `${pictureOf(item)}<span>${name}</span><b class="count">${n - on}/${n}</b>`;
+      return left > 0 ? `<button type="button" data-spare="${item}" aria-label="${name}, ${free}" ${touch ? '' : `data-tip="${item}" data-note="${note}"`}>${inside}</button>`
+        : `<button type="button" class="used" data-used="${item}" aria-disabled="true" aria-label="${name}, ${free}" data-tip="${item}" data-note="${note}">${inside}</button>`;
+    })], more = search.trim() ? [] : extra();
+    list.draw([...buttons.some(Boolean) ? buttons : [search.trim() ? '<p>Nothing here has these words.</p>' : '<p>Every piece you can use is on the patchwork.</p>'],
+      more.length ? `<p class="extra"><b>Only one of each fits.</b> You also have: ${more.length > 2 ? `${more.reduce((sum, { n }) => sum + n, 0)} more patches` : more.map(({ item, n }) => `${n} × ${ITEMS[item].name}`).join(', ')}.</p>` : '']);
+    // Not as a part of the button, because taking away the button that was just pressed makes the browser place the whole page first.
+    for (const b of tray.querySelectorAll<HTMLElement>('[data-spare], [data-used]')) { const item = (b.dataset.spare ?? b.dataset.used) as ItemId, spare = !!b.dataset.spare; b.classList.toggle('on', spare && chosenItem === item); b.classList.toggle('gets', bagged.has(item)); b.classList.toggle('first', spare && first?.item === item && !h); }
     if (first && !h) showHow(first); else how.hide();
   }
   /** The board is still being sewn on, until then. */
@@ -633,7 +675,7 @@ export const patchwork: StartScreen = app => {
 
   // ---- doing ----
   const take = (h: Held | null, square = 0) => {
-    again = null; newest = null;
+    again = null; newest = null; lately = null;
     held = h; grab = square; good = null; hover = null; sorry = '';
     const chosen = h?.what === 'piece' && h.from < 0 ? turns.get(h.item) : undefined;
     turned = chosen !== undefined; turn = chosen ?? (h?.what === 'piece' && h.from >= 0 ? board.pieces[h.from]!.turn : 0);
@@ -765,8 +807,11 @@ export const patchwork: StartScreen = app => {
   function off() { if ((held?.what === 'group' || held?.what === 'piece' && held.from >= 0) && !fights) { const base = without(held); take(null); change(settled(base)); } draw(); }
 
   // ---- pressing ----
+  /** Where the board is, while something is dragged: asking anew after each change makes the browser place everything first. */
+  let box: DOMRect | null = null;
+  addEventListener('resize', () => { box = null; });
   /** margin: how far beside the board still counts as its edge, in squares. */
-  const exactly = (e: Pick<MouseEvent, 'clientX' | 'clientY'>) => { const { left, top, width } = svg.getBoundingClientRect(), one = width / (FIELD * Q + 12); return [((e.clientX - left) / one - 6) / Q, ((e.clientY - top) / one - 6) / Q] as const; };
+  const exactly = (e: Pick<MouseEvent, 'clientX' | 'clientY'>) => { const { left, top, width } = box ?? svg.getBoundingClientRect(), one = width / (FIELD * Q + 12); return [((e.clientX - left) / one - 6) / Q, ((e.clientY - top) / one - 6) / Q] as const; };
   const square = (e: Pick<MouseEvent, 'clientX' | 'clientY'>, margin = 0): Cell | null => {
     const [x, y] = exactly(e).map(Math.floor) as [number, number];
     const near = (n: number) => Math.min(FIELD - 1, Math.max(0, n));
@@ -843,6 +888,10 @@ export const patchwork: StartScreen = app => {
     if (!at || !first && at.join() === f.to.join()) return;
     f.to = at; take(groupOf(joined(f.had, framed(board, f.from, at)))); draw();
   }
+  // Lies over the whole page while something is dragged, for the closed hand. As a style for everything on the page, it made the browser style all of it again when a drag begins and ends.
+  const grabbing = document.createElement('div');
+  grabbing.className = 'grabbing';
+  grabbing.addEventListener('contextmenu', e => e.preventDefault());
   let grabbed = 0, begun = false;
   element.addEventListener('pointerdown', e => { grabbed = under(e)?.square ?? 0; }, true);
   addEventListener('pointermove', e => {
@@ -862,10 +911,13 @@ export const patchwork: StartScreen = app => {
       take((from && groupOf(whole, from)) ?? drag.click, grabbed); drag.moving = true; begun = true;
       // While something is dragged, no card gets smaller, so that those below it stay where they are.
       tallest = [...sum.querySelectorAll<HTMLElement>('section')].map(s => s.offsetHeight);
-      const size = svg.getBoundingClientRect().width / (FIELD * Q + 12) * Q;
+      box = svg.getBoundingClientRect();
+      // Letting go of the pressed piece now is quick. Once the drawing has changed, the browser would place the whole page for it.
+      const pressed = document.activeElement; if (pressed instanceof SVGElement && svg.contains(pressed)) pressed.blur();
+      const size = box.width / (FIELD * Q + 12) * Q;
       ghost.innerHTML = held!.what === 'group' ? groupArt(held!) : held!.what === 'piece' ? alone(held!.item, turn, held!.over) : `<svg viewBox="-36 -36 136 136">${linen([[0, 0]])}</svg>`;
       ghost.style.setProperty('--wide', `${size * 2}px`);
-      document.body.classList.add('dragging');
+      document.body.classList.add('dragging'); document.body.append(grabbing);
     }
     const was = hover, first = begun;
     begun = false;
@@ -876,10 +928,10 @@ export const patchwork: StartScreen = app => {
     const now = outcome();
     if (first || now !== shows || was?.join() !== hover?.join()) { shows = now; draw(); }
   });
-  const stop = () => { drag = null; clearTimeout(rests); ghost.hidden = frame.hidden = true; document.body.classList.remove('dragging'); };
+  const stop = () => { drag = box = null; grabbing.remove(); clearTimeout(rests); ghost.hidden = frame.hidden = true; document.body.classList.remove('dragging'); };
   addEventListener('pointerup', e => {
     if (drag?.id !== e.pointerId) return;
-    const { moving, click, again, adds } = drag, at = square(e);
+    const { moving, click, again, adds } = drag, at = square(e), to = moving ? hovers(e) : null;
     aim = exactly(e);
     const framing = !frame.hidden;
     stop();
@@ -888,9 +940,9 @@ export const patchwork: StartScreen = app => {
     const twice = !moving && !adds && !!at && clicked?.at === at.join() && e.timeStamp - clicked.when < 350, all = twice && !fights && !touch ? groupOf(clusterAt(board, at!), at!) : null;
     clicked = moving || twice || !at ? null : { at: at.join(), when: e.timeStamp };
     if (all) { take(all); draw(); return; }
-    if (moving && held?.what === 'piece' && held.from < 0 && isPatch(held.item) && document.elementFromPoint(e.clientX, e.clientY)?.className === 'behind') dropOne();
+    if (moving && !at && held?.what === 'piece' && held.from < 0 && isPatch(held.item) && document.elementFromPoint(e.clientX, e.clientY)?.className === 'behind') dropOne();
     else if (moving && held) {
-      const to = hovers(e), tried = to && !fights ? best(held, to) : null;
+      const tried = to && !fights ? best(held, to) : null;
       // Let go beside the board, a group goes back to where it was: only its button takes it off, so that nobody clears half a board by accident.
       if (tried?.ok) put(tried, touch); else if (held.what === 'group') turn = 0; else if (!to && ( held.what === 'piece' && held.from >= 0)) off(); else { const why = tried && !fights ? `${reasonOf(held, tried.cells)}.` : ''; take(null); sorry = why; }
     } else if (!moving && at && (adds || touch && held?.what === 'group' && click)) {
@@ -951,7 +1003,7 @@ export const patchwork: StartScreen = app => {
 
   page = {
     element, waiting, heard: () => {},
-    show(value) { open = value; if (open) widths.begin(); else { stop(); search = find.value = ''; take(null); praise = ''; how.hide(); PINS.changed(); } const sews = open && begins; if (sews) { begins = false; sewnAt = performance.now() + SEWS_MS + 700; } if (open) how.opens(); draw(); if (sews) sewOn(field); },
+    show(value) { open = value; fitted = ''; if (open) { widths.begin(); how.opens(); } else { stop(); search = find.value = ''; take(null); praise = ''; how.hide(); PINS.changed(); } const sews = open && begins; if (sews) { begins = false; sewnAt = performance.now() + SEWS_MS + 700; } draw(); if (sews) sewOn(field); },
     begin() { begins = true; },
     clears() { const had = !!search; search = find.value = ''; if (had) draw(); return had; },
     control(code, shift) {
@@ -970,7 +1022,7 @@ export const patchwork: StartScreen = app => {
   };
   return {
     welcome() { board = NEW_BOARD; past = []; future = []; pockets = NEW_BOARD.spaces.length; fights = false; turns.clear(); overs.clear(); sent = []; stop(); take(null); },
-    changed() { good = null; if (held?.what === 'piece' && held.from < 0 && !game.bag[held.item]) take(null); draw(); },
+    changed() { good = lately = null; if (held?.what === 'piece' && held.from < 0 && !game.bag[held.item]) take(null); draw(); },
     news(news) {
       const m = news as PatchworkNews;
       if ('fights' in m) { fights = m.fights; if (fights) { stop(); take(null); } draw(); return; }
