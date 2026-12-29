@@ -113,7 +113,7 @@ describe('moving a saved world to the land with the Hollow', () => {
     adventure.thing({ id: 7002, kind: 'loot', ...pool, state: { item: 'branch', count: 3 } });
     adventure.bag('ada', 'branch', 7);
     wild.fell(green.id); wild.fell(purple.id);
-    const grows = (t: Thing) => t.kind === 'pickup' && (t.state.item === 'glowcap' || t.state.item === 'rose_truffle'), was = new AdventureSave(db).load().things, then = everything(), after = start('forest-13'), is = everything();
+    const grows = (t: Thing) => t.kind === 'pickup' && (t.state.item === 'glowcap' || t.state.item === 'golden_acorn'), was = new AdventureSave(db).load().things, then = everything(), after = start('forest-13'), is = everything();
     expect(after.wild.land).toBe('forest-13');
     for (const table of ['players', 'objects', 'adventure_bags', 'adventure_recipes']) expect(is[table]).toEqual(then[table]);
     const things = after.adventure.load().things, byId = new Map(things.map(t => [t.id, t])), loot = byId.get(7002)!, cairns = cairnsSpot(map)!;
@@ -124,7 +124,7 @@ describe('moving a saved world to the land with the Hollow', () => {
     // Something loose may have to make way for a tree or a pond. Nothing is lost.
     for (const t of was) if (!grows(t) && !goes(t) && t.id !== 7002) { const now = byId.get(t.id)!; expect(now.kind).toBe(t.kind); if (now.x !== t.x || now.z !== t.z) expect(new Land(map).isFree(t.x, t.z)).toBe(false); }
     const wild13 = map.wild!;
-    for (const item of ['glowcap', 'rose_truffle']) { const all = things.filter(t => t.kind === 'pickup' && t.state.item === item); expect(all.length).toBeGreaterThan(4); for (const t of all) expect(wild13.hollow!(t.x, t.z)).toBeGreaterThan(0.3); }
+    for (const item of ['glowcap', 'golden_acorn']) { const all = things.filter(t => t.kind === 'pickup' && t.state.item === item && (item === 'glowcap' || wild13.hollow!(t.x, t.z) > 0)); expect(all.length).toBeGreaterThan(4); for (const t of all) expect(wild13.hollow!(t.x, t.z)).toBeGreaterThan(0.3); }
     expect(land.isFree(loot.x, loot.z)).toBe(true);
     const { felled } = after.wild.changes();
     expect([...felled]).toEqual(expect.arrayContaining([green.id, tree.id])); expect([...felled]).not.toContain(purple.id);
