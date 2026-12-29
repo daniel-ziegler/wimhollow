@@ -13,18 +13,22 @@ export const LINE_GLSL = /* glsl */`vec3 lineOf(vec3 ink, vec3 color) { return m
 
 const sunny = new THREE.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1);
 sunny.needsUpdate = true;
+const dryLand = new THREE.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
+dryLand.needsUpdate = true;
 
 /** Shared by everything that is drawn. uMap says where the sun reaches the ground, see forest.ts. */
 export const INK_VALUES = {
   ...SKY, ...HEIGHTS,
   uMap: { value: sunny as THREE.Texture }, uMapBox: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** Where the land ends in the sea, and how low the sea lies there, see `seaMap` in coast/line.ts. In uMapBox like uMap. */
+  uSeaMap: { value: dryLand as THREE.Texture },
   /** The top of the rock where newcomers stand. The sun reaches it, though the ground below it lies in shade. The last number is 1 on land that has it. */
   uPerch: { value: new THREE.Vector3() },
   uLine: { value: 0.02 }, uInk: { value: new THREE.Color(INK) },
 };
 /** Call when a land appears. Without a ground map the sun shines everywhere, and Three.js draws the shadows. */
-export function lightFrom(map: { texture: THREE.Texture; box: THREE.Vector4 } | null) {
-  INK_VALUES.uMap.value = map?.texture ?? sunny;
+export function lightFrom(map: { texture: THREE.Texture; box: THREE.Vector4; sea: THREE.Texture | null } | null) {
+  INK_VALUES.uMap.value = map?.texture ?? sunny; INK_VALUES.uSeaMap.value = map?.sea ?? dryLand;
   if (map) INK_VALUES.uMapBox.value.copy(map.box); else INK_VALUES.uMapBox.value.set(0, 0, 0, 0);
   shadow.visible = shadows.visible = map !== null;
 }

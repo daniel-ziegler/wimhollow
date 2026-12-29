@@ -68,6 +68,8 @@ const PACE = {
   apart: 0.6,
   /** How far it goes until it looks up the trees around it again, in tiles. */
   trees: 6,
+  /** After its last words as you wake up began, it leaves you alone for so long before it speaks of the first goal, in milliseconds. Becca asked for 15 to 20 seconds. */
+  settles: 17_000,
   /** With an angry enemy this near it keeps behind you. */
   angry: 6,
 } as const;
@@ -122,6 +124,11 @@ export class Companion {
   remarks(words: WimSays) { this.say(words); this.brief = true; }
   /** The same, one short sentence closely after the other. */
   gasps(words: WimSays) { this.remarks(words); this.beats = breathsOf(words.text); this.brisk = true; }
+  private settling = 0;
+  /** You have just woken up: its first words to you, one row after the other. */
+  wakes(rows: readonly string[]) { this.remarks({ text: rows.join(' '), needs: [] }); this.beats = rows.flatMap(beatsOf); this.settling = PACE.settles; }
+  /** You have only just woken up, so what comes next can wait. */
+  get settles() { return this.settling > 0; }
   /** What the rules answered. again: you didn't ask again, but what you have changed while it talked. Then it goes on with the same words instead of starting over. */
   hears(says: WimSays, again: boolean) {
     // What it says before the next step comes only once.
@@ -236,7 +243,7 @@ export class Companion {
 
   /** It has only just begun, so a click was meant for something else. */
   get isNew() { return this.words !== null && this.said < 700; }
-  forget() { this.step = this.words = this.route = null; this.next = { stop: null, line: null }; this.waiting = false; this.clear = 0; this.looked = -Infinity; this.told.clear(); this.idle = 0; this.off = false; }
+  forget() { this.step = this.words = this.route = null; this.next = { stop: null, line: null }; this.waiting = false; this.clear = 0; this.looked = -Infinity; this.told.clear(); this.idle = 0; this.off = false; this.settling = 0; }
   /** Whether you have beaten the Seamantis. Then it only keeps you company, and leads nowhere. */
   get free() { return isFree(this.game); }
   /** Whether it leads you along the longer first trail. */
@@ -257,6 +264,7 @@ export class Companion {
     // While something covers the screen it stays where it is headed, so that you see it fly off afterwards.
     if (!quiet && now - this.looked > PACE.looks) { this.looked = now; this.look(); }
     if (!quiet && !hides) this.idle += ms;
+    if (!quiet && (!this.words || this.isLast)) this.settling -= ms;
     if (this.words) {
       // Whatever covers its words has to go first, and then they get all of their time.
       if (quiet) this.said = this.shown = 0; else { this.said += ms; this.shown += ms; }

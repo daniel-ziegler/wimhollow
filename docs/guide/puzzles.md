@@ -59,3 +59,12 @@ Every line of Wim's is in `rules/wim-lines.ts`, with an id and when it is said. 
 On `/wim`, whoever has the family code writes other words beside a line and presses Update. They are kept by the server, in a `NoteHost` of its own named `wim`, and count over the words in the code, on that address only: neither test copies nor the live game have them. Browsers ask for them when they load and when their window comes to the front. So before you change a line in the code, look at `/api/wim` for what people wrote: the code's words don't show where there are others. To bring them to the live game, copy them into `rules/wim-lines.ts`.
 
 `{goal}` and other names in braces are filled in by the game (`fills`). Of a line with `rows`, each row is said by itself. Ids are saved, so never rename one.
+
+## Old puzzles that come out of the ground
+
+One fence garden, `even-2` (`OPENED_BY` in `rules/cave.ts`), looks like something the old spirits built, see `isAncient` in `client/view/features/ancient.ts`. The others stay as they are until people like this one.
+- It sleeps in the ground (`up: false` in its state) until somebody presses E at the stone with the sign beside it. Then that stone is a tablet that says what to do.
+- Its rise is only drawn. In the rules the ground stays flat, so nobody gets stuck: `discs.ts` lifts whoever stands on it, and they walk off at any side.
+- Solved, it stays for a moment, sinks for good (`gone`), and the cave comes up in its place. Whoever stands there is put beside it. `TIMES` says how long each takes, and the drawing's times in `puzzle.ts` and `cave.ts` go with it.
+- What it teaches waits in the cave until somebody reads the machine there (`waitsInside`).
+- `/?test=rising` shows all of it in a meadow, and `LINK='test=rising' npm run build` makes that a page for an artifact.

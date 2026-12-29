@@ -2,7 +2,7 @@
 // Two small gardens teach it, one after the other. Finishing the third opens the chest, which teaches the builder's wand.
 // Everyone sees the same fences, except on the longer first trail, where each person has their own (own-puzzles.ts). See puzzle-board.ts for the rules of a fence.
 import type { Adventure } from '../adventure';
-import { OPENED_BY, shutCave, SIGN_REACH, signOf } from '../cave';
+import { hasCave, OPENED_BY, shutCave, SIGN_REACH, signOf } from '../cave';
 import { far } from '../numbers';
 import type { Thing } from '../things';
 import type { Player } from '../world';
@@ -42,6 +42,7 @@ function track(adventure: Adventure, player: Player, { id, board }: Garden, from
 }
 
 const REACH = 5; // tiles from the edge of a garden
+const SLEPT = 'puzzle:slept';
 const HOLD_MS = 2500; // how long one person's hand keeps others from drawing, after its last move
 type Hand = { by: number; until: number };
 const allHands = new WeakMap<Adventure, Map<string, Hand>>();
@@ -176,6 +177,9 @@ export const puzzle: Feature = {
       const waited = thing ? undefined : endWaiting(adventure, garden.id);
       lay(adventure, garden, thing, solved.has(garden.id), waited);
     }
+    // Worlds from before it had a sign have the old puzzle out of the ground already. It goes to sleep once, unless somebody solved it.
+    const old = adventure.gear && hasCave(adventure.land) && !adventure.recall(SLEPT) ? adventure.thingsOf('garden').find(t => t.state.board === OPENED_BY.board) : undefined;
+    if (old) { adventure.remember(SLEPT, true); if (!old.state.solved && !old.state.gone) adventure.change(old, { up: false }); }
     // The longer first trail has no hedges at all: Wim leads the way there instead.
     if (adventure.intro) for (const old of adventure.thingsOf('bramble')) adventure.remove(old);
     else if (adventure.recall('puzzle:brambles') !== hedgeOf(adventure.land.map).planted) plant(adventure);

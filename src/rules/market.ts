@@ -28,6 +28,10 @@ export const ARRIVES = { r: 1.2, u: 38.5, radius: 5 } as const;
 /** Where the light floats that clears the mist on the mountain: in the middle of the round temple, in front of the tree. */
 export const LIGHT_AT = fromMarket(-0.5, -15.6);
 
+/** The old lantern tower on the open square between the way in and the temple, which the pearl of the Tollstorm lights (features/tower.ts). */
+export const TOWER = { r: 0.5, u: 13 } as const;
+export const towerSpot = () => fromMarket(TOWER.r, TOWER.u);
+
 /** Which of its two shapes a land has. `true` is the older one, close around the ruins. `large` is the divided land's, with open ground between the ruins and the cliffs. The ruins, the door and the way are the same on both. */
 export type MarketShape = true | 'large';
 export interface MarketGround {

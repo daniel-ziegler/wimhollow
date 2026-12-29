@@ -73,6 +73,8 @@ export const THINGS = {
   /** The trader at the end of the river. It never leaves its place, see features/trader.ts. */
   trader: { name: 'Ondalo', radius: 0.68, state: {} },
   /** The door to the ruined market. Once somebody has put a moon piece into it, it stays open. See features/market.ts. */
+  /** The lantern tower in the ruined market. Once lit it stays so, and the old people's spirits stand around it. See features/tower.ts. */
+  lantern_tower: { name: 'Old lantern tower', radius: 0.95, state: { lit: false } },
   moon_door: { name: 'Moon door', radius: s => (s.open ? 0 : 1.35), state: { open: false } },
   /** The door of the small cave that a puzzle opens. read: somebody has learned what is inside. See features/cave.ts. */
   spirit_cave: { name: 'Old cave', radius: s => (s.open ? 0 : 0.8), state: { open: false, read: false } },

@@ -32,7 +32,7 @@ From then on, merging to `main` updates the live game. Everyone reconnects by th
 
 ## The alpha
 
-The free alpha for strangers is a Worker of its own, `wimhollow-play` (`wrangler.alpha.jsonc`), built from the branch `alpha`. It shares no world, save or code with the live game or the prototype. Its server only takes reports and shows them at `/reports`. Everything else is files, which cost nothing however many people come, and players' worlds stay in their own browsers.
+The free alpha for strangers is a Worker of its own, `wimhollow-play` (`wrangler.alpha.jsonc`), built from the branch `alpha`. It shares no world, save or code with the live game or the prototype. Its server only takes reports (`/reports`) and how those play who agreed to it (`/plays`, docs/plays.md), and shows both to the team. Everything else is files, which cost nothing however many people come, and players' worlds stay in their own browsers.
 
 **Its address must never change.** A browser keeps worlds for one address, so on another one every player would begin again.
 
