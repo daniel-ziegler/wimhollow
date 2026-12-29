@@ -4,6 +4,7 @@ import { USE_REACH, USE_SLACK } from '../../../rules/config';
 import { cropFrom, cropInfo, cropOf, grownAt, isCovered, isNightly, lovesShade, seedsIn, soilOf, type CropId } from '../../../rules/crops';
 import { ITEMS, type ItemId } from '../../../rules/items';
 import { loves } from '../../../rules/planters';
+import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
 import { days } from '../days';
 import { picture } from '../pictures';
@@ -13,8 +14,8 @@ import './seed-wheel.css';
 
 /** How high over the planter its middle is, in tiles, and how near an angry enemy closes it. */
 const OVER = 0.5, ANGRY = 5;
-/** In pixels: the middle, the room that each seed needs along the ring, the smallest and the largest wheel, the room to the edge of the screen, and from what stands in it to its rim. */
-const HUB = 76, EACH = 64, LEAST = 156, MOST = 218, EDGE = 10, RIM = 12;
+/** In pixels: the room for the line beside it and half of that line, the middle, the room that each seed needs along the ring, the smallest and the largest wheel, the room to the edge of the screen, and from what stands in it to its rim. */
+const HINT = 44, HINT_WIDE = 150, HUB = 76, EACH = 64, LEAST = 156, MOST = 218, EDGE = 10, RIM = 12;
 /** What is written in the middle stays this far from its edge, in pixels, and gets smaller step by step until it does. */
 const CLEAR = 9, SMALLER = [1, 0.94, 0.88, 0.82, 0.76, 0.7];
 /** A few seeds still leave a gap in the ring as narrow as many do, in pixels. */
@@ -33,7 +34,8 @@ function piece(from: number, to: number, inner: number, outer: number): string {
   return `M${at(from + a, inner)}L${at(from + b, outer)}A${outer} ${outer} 0 ${big} 1 ${at(to - b, outer)}L${at(to - a, inner)}A${inner} ${inner} 0 ${big} 0 ${at(from + a, inner)}Z`;
 }
 
-export function seedWheel(app: App) {
+/** about: what a longer press does in this planter, written beside the wheel, or nothing. */
+export function seedWheel(app: App, about: (planter: Thing) => string | null) {
   const { game } = app, box = document.createElement('div'), turnsOf = wheelTurns();
   box.id = 'seeds'; box.hidden = true; box.tabIndex = -1; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Choose a seed to plant');
   document.getElementById('hud')!.append(box);
@@ -82,9 +84,10 @@ export function seedWheel(app: App) {
     radius = Math.min(most, Math.max(LEAST, seeds.length * EACH / (Math.PI * 2) + RIM + EACH / 2));
     const size = Math.min(64, radius - HUB - RIM * 1.5, (radius - RIM) * step / (1 + step / 2) - 4), ring = radius - RIM - size / 2;
     box.style.setProperty('--r', `${radius}px`); box.style.setProperty('--hub', `${HUB}px`); box.style.setProperty('--size', `${size}px`);
+    const thing = game.land.things.get(planter!), hint = thing && about(thing);
     box.innerHTML = `<div class="ring"><svg viewBox="${-radius} ${-radius} ${radius * 2} ${radius * 2}" aria-hidden="true"><circle r="${radius - 2}"/>${seeds.map((_, i) => `<path data-seed="${i}" d="${piece((i - 0.5) * step, (i + 0.5) * step, HUB + 3, radius - 7)}"/>`).join('')}</svg>
       ${seeds.map((seed, i) => `<i style="translate:${(Math.sin(i * step) * ring).toFixed(1)}px ${(-Math.cos(i * step) * ring).toFixed(1)}px">${picture(cropInfo(cropOfSeed(seed)).fruit, false, true)}${dark(seed) ? `<u style="translate:${badge(i * step, size, -1)}">${MOON}</u>` : ''}<b style="translate:${badge(i * step, size, 1)}">${game.bag[seed]}</b></i>`).join('')}
-      <button type="button" class="hub" aria-live="polite"></button></div>`;
+      <button type="button" class="hub" aria-live="polite"></button></div>${hint ? `<p>${hint}</p>` : ''}`;
     choose(at);
     place();
   }
@@ -96,6 +99,9 @@ export function seedWheel(app: App) {
     middle = { x: inside(to.x, innerWidth), y: inside(to.y, innerHeight) };
     const ring = box.querySelector<HTMLElement>('.ring');
     if (ring) ring.style.translate = `${middle.x.toFixed(1)}px ${middle.y.toFixed(1)}px`;
+    // Under the wheel, or over it where there is no room.
+    const hint = box.querySelector<HTMLElement>(':scope > p'), below = middle.y + radius + HINT < innerHeight;
+    if (hint) hint.style.translate = `calc(${Math.max(HINT_WIDE, Math.min(innerWidth - HINT_WIDE, middle.x)).toFixed(1)}px - 50%) calc(${(middle.y + (below ? 1 : -1) * (radius + 8)).toFixed(1)}px - ${below ? 0 : 100}%)`;
   }
   /** Which seed is under this point of the screen: one of them, the middle, or nothing. */
   function under({ clientX, clientY }: MouseEvent): number | 'hub' | null {
@@ -104,12 +110,18 @@ export function seedWheel(app: App) {
   }
 
   box.addEventListener('pointermove', e => { const on = under(e); if (typeof on === 'number' && on !== at) choose(on); });
+  // It plants as soon as it is pressed, because holding on fills more of the planter (fill.ts).
+  box.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    const on = under(e);
+    if (on === null) return;
+    box.setPointerCapture(e.pointerId);
+    if (on !== 'hub') choose(on);
+    if (on === 'hub' || e.pointerType !== 'touch') plant();
+  });
   box.addEventListener('click', e => {
     // From the keyboard it has no place, and then it is the button in the middle.
-    const on = e.detail === 0 ? 'hub' : under(e), touch = (e as PointerEvent).pointerType === 'touch';
-    if (on === null) shut();
-    else if (on === 'hub') plant();
-    else { choose(on); if (!touch) plant(); }
+    if (e.detail === 0) plant(); else if (under(e) === null) shut();
   });
   box.addEventListener('contextmenu', e => { e.preventDefault(); shut(); });
   box.addEventListener('wheel', e => { e.preventDefault(); const turn = turnsOf(e); if (turn) choose(at + turn); }, { passive: false });
