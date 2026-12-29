@@ -151,7 +151,7 @@ export function chainEffects({ does, spell }: NonNullable<PieceInfo['chain']>, p
     case 'bursts': return [damage(CHAIN.burst.damage, { to: 'all', within: CHAIN.burst.reach })];
     case 'echoes': return [{ when, does: { k: 'repeat', part: CHAIN.echo.part * power } }];
     case 'grows': return [{ when, does: { k: 'chain', by: CHAIN.grows * power } }];
-    case 'stores': return [{ when, does: { k: 'chain', by: CHAIN.stored * power, every: CHAIN.jar } }];
+    case 'stores': return [{ when: { nth: CHAIN.jar, of: 'trigger' }, does: { k: 'chain', by: CHAIN.stored * power } }];
     case 'casts': switch (spell) {
       case 'fireball': return [damage(THROW.damage, { to: 'first' }), damage(THROW.near, { to: 'others', within: THROW.blast }), { when, does: { k: 'stack', state: 'fire', many: 1 }, to: 'hit' }];
       case 'bolt': return [damage(THROW.damage, { to: 'nearest' }), damage(THROW.near, { to: { more: LIGHTNING.jumps }, within: LIGHTNING.reach })];
@@ -210,7 +210,7 @@ export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[]
     if (chain.starts) all.push({ when: starts, does: { k: 'triggers', at: 'front' } });
     else {
       all.push(...chainEffects(chain));
-      if (does !== 'uses') all.push({ when: 'trigger', does: { k: 'triggers', at: each }, ...(does === 'stores' && { nth: CHAIN.jar }) });
+      if (does !== 'uses') all.push({ when: does === 'stores' ? { nth: CHAIN.jar, of: 'trigger' } : 'trigger', does: { k: 'triggers', at: each } });
       all.unshift(SETS);
     }
   }

@@ -28,6 +28,8 @@ const GRUDGES: Effect[] = [{ when: 'hit', does: { k: 'grudge', much: GRUDGE.dama
 export const WORDS = {
   // What sets something off. Each of these words stands in WHENS in effect.ts too.
   on_hit: { name: 'On Hit', find: 'on hit', means: rule(`Every hit of a Combo, for each enemy it hits. Finishers and Right Clicks count too.`) },
+  // What counts as one is in features/chains.ts, tags.ts and larder.ts, which all count the same way.
+  weapon_hit: { name: 'Weapon Hit', find: 'weapon hits?', capital: true, means: rule('A hit of your weapon on any enemy. Right Clicks count too.', `Counts as ${num(1)}, however many enemies it hits at once.`, 'Ghosts, Burn and other gear don’t count.') },
   finisher: { name: 'Finisher', find: 'finishers?', means: rule('The last hit of a Combo.') },
   // Everything that sets off a patch at its green arrow, and nothing else: whatever is only a part of this, such as the cooldown of the right click, says so itself.
   special: { name: 'Special', find: 'specials?', capital: true, means: rule(`Weapon: ${WHENS.finisher} or ${WHENS.right}`, 'Boots: Dash', 'Pendant: Shift', 'Shield: Perfect Block') },

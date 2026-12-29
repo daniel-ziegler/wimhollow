@@ -2,6 +2,8 @@
 // Short sounds are played as they are. Of a steady one, a piece is cut out that is as long as it has to be, so that no length needs stretching. All are brought to the same loudness first.
 import { TEXTURES, isFlowing, RATES, type Flowing, type Layer, type Source, type Sounding, type Strike, type Struck, type Texture } from '../../makings/sounds';
 
+import { slow } from '../../pace';
+
 export type Sources = Partial<Record<Source, AudioBuffer[]>>;
 interface Known { buffer: AudioBuffer; /** Where its good part begins and ends, in seconds. */ from: number; to: number; /** What brings it to the usual loudness. */ gain: number }
 /** How loud each layer is. */
@@ -127,6 +129,11 @@ export async function codedSources(rate: number): Promise<Sources> {
     draw('drop', 0.3, ({ bit, note }) => { note(0.001, 0.09, 0.5, 620, 'sine', 1250); note(0.045, 0.07, 0.25, 900, 'sine', 1700); bit(0, 0.03, 0.3, 1800, 1); }),
   ])) as Sources;
 }
+/** The recordings in fight-clips, by name. All of one kind are "thump-1", "thump-2" and so on. SOURCES.md there says where they are from. */
+const CLIPS = Object.entries(import.meta.glob('./fight-clips/*.mp3', { eager: true, import: 'default', query: '?url' })).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url as string] as const);
+export const recordings = (audio: BaseAudioContext) => Promise.all(CLIPS.map(async ([name, url]) => { const answer = await fetch(url); if (!answer.ok) throw new Error(String(answer.status)); return [name, await audio.decodeAudioData(await answer.arrayBuffer())] as const; }));
+/** How long that takes on the clock of the audio, which slow motion doesn't slow. */
+export const inSeconds = (ms: number) => Math.max(0, ms) / 1000 / Math.max(0.05, slow.paused ? 1 : slow.speed);
 /** The recordings of a folder by name, such as "thump-1" and "thump-2", as the kinds of short sounds. */
 export function strikesFrom(all: readonly (readonly [name: string, buffer: AudioBuffer])[]): Sources {
   const names: Partial<Record<string, Strike>> = { thump: 'thump', deep: 'deep', chop: 'chop', punch: 'punch', poof: 'poof', tick: 'tick', leaf: 'leaf', cloth: 'cloth', bell: 'ring', drop: 'drop' }, out: Sources = {};
@@ -134,5 +141,5 @@ export function strikesFrom(all: readonly (readonly [name: string, buffer: Audio
   return out;
 }
 
-/** Whether a fight sounds like this, only on test links, and how the board of sounds plays something. */
-export const weaving: { on: boolean; hear: (parts: readonly Sounding[], after?: number, first?: boolean) => void } = { on: false, hear: () => {} };
+/** Whether a fight sounds like this, which only test links turn off, and how the board of sounds plays something. */
+export const weaving: { on: boolean; hear: (parts: readonly Sounding[], after?: number, first?: boolean) => void } = { on: true, hear: () => {} };

@@ -12,7 +12,6 @@ import './combat.css';
 import { TRY } from '../../address';
 import { ahead } from '../../view/ahead';
 import { FightSounds } from './combat-sounds';
-import { swordSound } from './sword-sounds';
 import { menu } from '../menu';
 import { DamageNumbers } from './damage';
 import { StackMarks } from './stack-marks';
@@ -40,13 +39,6 @@ export const combat: StartScreen = app => {
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; return e; };
   const damage = new DamageNumbers(app), stacks = new StackMarks(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
-  // On ?test=feel, a press on one of the Silver Sword's sounds plays it at once.
-  swordSound.hear = moment => {
-    const you = app.game.you, { x, z } = app.game.position, at = { by: you, imp: -1, kind: 'imp', x, z, dir: 0, weapon: 'moonsliver' } as const, as = moment === 'element' ? 'hit' : moment;
-    sounds.wake();
-    // The first time, the recordings are still on their way.
-    setTimeout(() => sounds.play(as === 'dash' ? { t: 'dash', who: you } : as === 'swing' ? { t: 'swing', who: you, move: 0, weapon: 'moonsliver' } : { t: as === 'down' ? 'beaten' : 'hit', ...at }, app.game, as), sounds.readySword ? 0 : 350);
-  };
   punch.type = 'button'; punch.textContent = 'Punch';
   // With gear, slot-waits.css shows it to whoever plays with their fingers.
   hands.follow(() => { punch.hidden = !app.game.gear && !hands.touch; });
