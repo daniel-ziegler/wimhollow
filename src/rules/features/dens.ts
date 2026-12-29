@@ -22,6 +22,7 @@ import { mistAt } from './mist';
 import { LIVES, peakAt, PEAKS, placeOf } from './area-mix';
 import { dangerOf, ranksFor } from './tier-spread';
 import { far } from '../numbers';
+import { inLamplight } from '../spirit-lamp';
 import { wayAround } from './way';
 import { isEnding, NIGHT, nightNow } from './night';
 
@@ -71,7 +72,7 @@ const MOUNTAIN = {
 const CLIMB_RAM = 18, CLIMB_QUIET = 8;
 /** How far the areas around it reach from their middles. */
 const PEAK = { wide: 26, deep: 20 } as const;
-const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'waystone', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern'];
+const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'waystone', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern', 'spirit_lamp'];
 /** Those of them that also stand there by themselves, and could keep the first imps away for good. */
 const WILD: readonly ThingKind[] = ['gem_plant', 'shrine', 'waystone'];
 /** THICK: darts for each home that would fit in the Hollow side by side. */
@@ -140,7 +141,7 @@ export class Dens {
   private isGoodUp(at: Spot): boolean {
     const { land } = this.adventure, climb = land.map.mountain === 'climb', peak = !climb && land.map.places ? peakAt(at) : null;
     const { u, v } = onMountain(at.x, at.z), { from, to, quiet, around, free } = MOUNTAIN;
-    if (!land.isFree(at.x, at.z, 0.85)) return false;
+    if (!land.isFree(at.x, at.z, 0.85) || inLamplight(land, at)) return false;
     if (climb ? !climbAt(land.map, at.x, at.z) || far(at, land.map.ram!) < CLIMB_RAM || CLIMB_SHRINES.some(s => far(s, at) < CLIMB_QUIET) : (!peak && (u < from.u || u > to.u || v < from.v || v > to.v)) || quiet.some(q => Math.hypot(u - q.u, v - q.v) < q.far)) return false;
     const things = [...this.adventure.things.values()];
     if (gardenAt(gardensIn(things), at) !== null || things.some(t => (t.kind === 'cairns' && far(t, at) < MOUNTAIN.cairns) || (t.kind === 'waystone' && far(t, at) < DENS.waystone))) return false;
@@ -152,7 +153,7 @@ export class Dens {
   /** Whether something could live here. */
   private isGood(at: Spot, inHollow: boolean): boolean {
     const { land } = this.adventure, { map } = land, { wild, keyChest } = map;
-    if (!land.isFree(at.x, at.z, 0.6) || land.inMarket(at.x, at.z) || this.fromStart(at) < DENS.start) return false;
+    if (!land.isFree(at.x, at.z, 0.6) || land.inMarket(at.x, at.z) || inLamplight(land, at) || this.fromStart(at) < DENS.start) return false;
     if (wild) {
       const share = wild.hollow?.(at.x, at.z) ?? 0;
       // As if the mist never parted, so that nothing lives by the bridge or on the mountain.

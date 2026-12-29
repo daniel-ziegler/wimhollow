@@ -45,6 +45,8 @@ interface Playing { readonly id: SongId; readonly song: Song; readonly source: A
 class Music {
   /** Whoever had turned the sound off before there was music doesn't get any by surprise. */
   on = kept.read<boolean>(KEPT) ?? !soundIsOff();
+  /** Decided once and kept, or turning off the other sounds would take the music along at the next start. */
+  constructor() { kept.write(KEPT, this.on); }
   /** For the button and the menu, which show the same. */
   readonly changed: (() => void)[] = [];
   /** Which song belongs to where you are, given the one that plays now. */

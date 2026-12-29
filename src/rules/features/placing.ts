@@ -13,11 +13,11 @@ import { HARVEST, READY } from './plants';
 import { stored } from './storage';
 
 /** The word for taking it back, or null for anything that stays. */
-export const removeWord = (thing: Thing): string | null => { const { kind } = thing; return kind === 'planter' ? planterWord(thing) : kind === 'rain_chain' ? 'Take down' : kind === 'gem_plant' ? 'Dig up' : kind === 'workbench' || kind === 'lantern' || (kind === 'cooking_fire' && !thing.state.mix) || (kind === 'storage_chest' && !stored(thing)) || (kind === 'canoe' && thing.state.afloat && !thing.state.ridden) ? 'Pack up' : null; };
+export const removeWord = (thing: Thing): string | null => { const { kind } = thing; return kind === 'planter' ? planterWord(thing) : kind === 'rain_chain' ? 'Take down' : kind === 'gem_plant' ? 'Dig up' : kind === 'workbench' || kind === 'lantern' || kind === 'spirit_lamp' || (kind === 'cooking_fire' && !thing.state.mix) || (kind === 'storage_chest' && !stored(thing)) || (kind === 'canoe' && thing.state.afloat && !thing.state.ridden) ? 'Pack up' : null; };
 
 /** What someone gets for it. Fruit that hangs on a plant isn't lost. */
 const givesBack = ({ kind, state }: Thing): Items =>
-  kind === 'workbench' || kind === 'lantern' || kind === 'storage_chest' || kind === 'cooking_fire' || kind === 'rain_chain' ? { [kind]: 1 } : kind === 'canoe' ? { canoe: 1 } : { gem_seed: 1, ...(Number(state.stage) >= READY && { glow_gem: HARVEST.gems }) };
+  kind === 'workbench' || kind === 'lantern' || kind === 'spirit_lamp' || kind === 'storage_chest' || kind === 'cooking_fire' || kind === 'rain_chain' ? { [kind]: 1 } : kind === 'canoe' ? { canoe: 1 } : { gem_seed: 1, ...(Number(state.stage) >= READY && { glow_gem: HARVEST.gems }) };
 
 function pack(adventure: Adventure, player: Player, thing: Thing) {
   if (thing.kind === 'cooking_fire') packed(adventure, thing);
@@ -26,8 +26,8 @@ function pack(adventure: Adventure, player: Player, thing: Thing) {
 }
 
 export const placing: Feature = {
-  // E has nothing else to do at a lantern, so it takes one along, without holding Q.
-  use: { lantern: (adventure, player, lantern) => pack(adventure, player, lantern) },
+  // E has nothing else to do at a lantern or lamp, so it takes one along, without holding Q.
+  use: { lantern: (adventure, player, lantern) => pack(adventure, player, lantern), spirit_lamp: (adventure, player, lamp) => pack(adventure, player, lamp) },
   /** { remove } takes back the plant or workbench with that number. */
   ask(adventure: Adventure, player, { remove }) {
     const thing = typeof remove === 'number' ? adventure.things.get(remove) : undefined;

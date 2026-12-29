@@ -72,8 +72,8 @@ export const THINGS = {
   canoe: { name: 'Canoe', radius: 0, state: { turn: 0, afloat: true, ridden: false }, use: s => (s.ridden ? null : s.afloat ? 'Get in' : 'Take') },
   /** The trader at the end of the river. It never leaves its place, see features/trader.ts. */
   trader: { name: 'Ondalo', radius: 0.68, state: {} },
-  /** Whoever falls near one wakes up there. stone says which, by its name in waystones.ts, and lit is different for everyone, see features/waystones.ts. */
-  waystone: { name: 'Waystone', radius: 0.5, state: { stone: '', lit: false } },
+  /** Whoever falls near one wakes up there. stone says which, by its name in waystones.ts, and powered, for whoever can travel to it, is different for everyone, see features/waystones.ts. */
+  waystone: { name: 'Waystone', radius: 0.5, state: { stone: '', powered: false } },
   /** The door to the ruined market. Once somebody has put a moon piece into it, it stays open. See features/market.ts. */
   /** The lantern tower in the ruined market. Once lit it stays so, and the old people's spirits stand around it. See features/tower.ts. */
   lantern_tower: { name: 'Old lantern tower', radius: 0.95, state: { lit: false } },
@@ -109,6 +109,8 @@ export const THINGS = {
   stone_wall: { name: 'Stone wall', radius: 0.13, grid: 'edge', state: { turn: 0, shape: 0, form: 0 } },
   stone_gate: { name: 'Gate', radius: s => (s.open ? 0 : 0.1), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
   lantern: { name: 'Lantern', radius: 0.3, state: {}, use: () => 'Pick up' },
+  /** Its light keeps enemies from appearing, see spirit-lamp.ts. */
+  spirit_lamp: { name: 'Spirit Lamp', radius: 0.34, state: {}, use: () => 'Pick up' },
   /** For keeping things in. Its state also holds how many there are of each item, see features/storage.ts. */
   storage_chest: { name: 'Storage chest', radius: 0.45, state: {}, use: () => 'Open' },
   /** What a thief dropped, which walking there picks up. With `placed`, someone dropped it out of their bar, and it waits for Use. See features/storage.ts. */
