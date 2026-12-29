@@ -156,7 +156,7 @@ function one(game: Game, at: Garden) {
 }
 function live(game: Game): Scene {
   const caves = gardensOf(game.land.map, true).filter(g => g.cave).map(g => one(game, g)), group = new THREE.Group(), lamps: Lamp[] = [], nudge = { x: 0, z: 0 };
-  group.add(...caves.map(c => c.group));
+  for (const c of caves) group.add(c.group);
   return {
     group, grounded: true, lamps, nudge,
     welcome() { for (const c of caves) c.welcome(); },
