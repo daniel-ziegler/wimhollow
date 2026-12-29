@@ -54,7 +54,14 @@ class Music {
   private begun = false;
   private playing: Playing | null = null;
   /** Whether a boss's song is heard right now. */
-  get dramatic() { return this.on && !!this.playing && isBoss(this.playing.id) && musicVolume.share > 0; }
+  get dramatic() { return this.rests || this.on && !!this.playing && isBoss(this.playing.id) && musicVolume.share > 0; }
+  /** Something with a song of its own runs, such as Wim's memory. */
+  private rests = false;
+  /** Fades out for that, and in again after it. */
+  rest(rests: boolean) {
+    this.rests = rests;
+    if (this.audio) this.out.gain.setTargetAtTime(rests ? 0 : LOUD, this.audio.currentTime, rests ? 0.35 : 1);
+  }
   private busy = false;
   /** The song of the place that you are in and don't hear yet, and since when. */
   private entered: { id: SongId; at: number } | null = null;
@@ -84,7 +91,7 @@ class Music {
   private go() {
     if (!this.begun || typeof AudioContext === 'undefined') return;
     if (!this.on || document.hidden) { void this.audio?.suspend(); return; }
-    if (!this.audio) { this.audio = new AudioContext(); this.out = this.audio.createGain(); this.out.gain.value = LOUD; this.out.connect(musicVolume.speakers(this.audio)); }
+    if (!this.audio) { this.audio = new AudioContext(); this.out = this.audio.createGain(); this.out.gain.value = this.rests ? 0 : LOUD; this.out.connect(musicVolume.speakers(this.audio)); }
     void this.audio.resume().then(() => this.look());
   }
   /** Whether another song should come now. All its times are the sound's own, which stand still while it rests. */

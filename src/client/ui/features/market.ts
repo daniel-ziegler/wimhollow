@@ -7,6 +7,8 @@ import { itemInfo } from '../../../rules/items';
 import { moments } from '../moments';
 import { picture } from '../pictures';
 import { wimText } from '../../wim-lines';
+import { memoryScene } from './memory';
+import { hearMemory } from '../../memory';
 import type { StartScreen } from './screen';
 
 /** From how far away the piece reaches the door, in tiles from the middle of the slab. */
@@ -15,18 +17,21 @@ const REACH = 3.4;
 const AFTER_GIFT = 4200, AFTER_ARRIVING = 900;
 
 export const market: StartScreen = app => {
-  const { game } = app, wim = companionOf(game);
+  const { game } = app, wim = companionOf(game), memory = memoryScene(app);
   let line: WimLineId | null = null, at = 0;
   return {
-    welcome() { hearMarket(game, null); line = null; },
+    welcome() { hearMarket(game, null); hearMemory(game, false); line = null; },
     news(news) {
-      const { stage, now } = news as MarketNews;
+      const { stage, now, remembers } = news as MarketNews;
+      hearMemory(game, remembers === true);
       if (now && stage === 'go') moments.tell({ title: 'A gift from Ondalo', rows: [{ picture: picture('moon_piece'), name: itemInfo('moon_piece').name }] });
       if (now) { line = stage === 'go' ? 'market.piece' : 'market.ruins'; at = performance.now() + (stage === 'go' ? AFTER_GIFT : AFTER_ARRIVING); }
       // Wim only sets off once it has said where to.
       if (!now || stage !== 'go') hearMarket(game, stage);
     },
-    frame(now) {
+    still: () => memory.runs,
+    frame(now, elapsedMs) {
+      memory.frame(elapsedMs, line !== null);
       if (!line || now < at || !wim.here || document.getElementById('trader-says')?.hidden === false) return;
       const words = { text: wimText(line), needs: [] };
       // About the piece it doesn't wait for a click: with "Let's go!" it is on its way.

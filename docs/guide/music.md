@@ -27,6 +27,7 @@
 
   It takes the song of most of what is around you, and the one that plays has a head start, so clearings, gaps and walks along a border change nothing. The numbers fit the land `divided-6`: a new land needs a look at them.
 - **Bosses:** each has a song of about a minute, faster and a little louder than the land's: `boss-seamantis` (strings, a wild waltz), `boss-wartlock` (big and hand drums, hollow wood, always even), `boss-bellwether` (horns, a gallop, its bell). `client/boss-music.ts` says when: from its entrance until it is beaten, goes home or you are far away. It comes at once and from its beginning (`FIGHT`), and the land's song blends back in. A new boss needs its song in `SONGS` and calls of `bossIs` and `bossGone`.
+- **Wim's memory of the market** has a song of its own, `wims-memory`: one slow, sad tune on a xylophone and nothing else, 42 seconds, no loop. `ui/features/memory-sounds.ts` plays it with a soft wind before and after (`public/sounds/memory-in`, `memory-out`), and `music.rest` keeps the land's song away meanwhile. A new picture comes every four bars, 10.286 seconds. Becca found a piano under it too much, and louder whooshes too aggressive.
 - **No guitar in any song**, and nothing that sounds like one, such as slap bass or clavinet.
 - **From one song to the next** (`BLEND`): once you are about a second in, the old song goes away over 3 seconds from its next bar on, growing duller, while the new one comes up from its quiet beginning. Whoever goes back within a minute and a half hears the song go on where it was.
 - **How loud:** `LOUD`. Becca wants it fairly quiet. Everyone sets it for themselves in the menu, and the other sounds with a slider of their own. Both are in `client/volume.ts`: anything new that plays a sound connects to `soundVolume.speakers(audio)`, not to `audio.destination`.
@@ -43,6 +44,10 @@
 ## Steps in puddles
 
 They are made in code in `client/ui/features/puddle-sounds.ts`, so there is no file and no source to name: a "plip" and a "plop" in turn, each at a slightly different pitch. The hop into a puddle is one of them too: Becca chose this version and had a deeper "ploop" with quick drops after it taken out. Becca asked for cuter ones on 29 December 2026, in place of a hiss of noise. The others on Becca's listening page were small bubbles that climb, a soft squish, and little bells in the notes of the music.
+
+## Puzzles, caves and the cave's door
+
+`client/ui/features/ground-sounds.ts` plays `ground-up.mp3` and `ground-down.mp3` in `public/sounds/` whenever a puzzle or its cave comes up or goes down, and `stone-door.mp3` as the cave's door opens, with a short piece of it as the door shuts. They are as long as those movements, so whoever changes the times in `view/features/rising.ts` or `cave.ts` should listen again. Becca chose them on 29 December 2026 out of four each, and wants only earth and stone in them: small pebbles and a thump made of tones sounded bubbly and were taken out. They are made from "Cracking Earthquake" by uagadugu (freesound.org/s/222521) and "Low Stone Rubbing – Deep Rock Scrape" by NikoletB (freesound.org/s/846434), both CC0.
 
 ## Wim's voice
 
