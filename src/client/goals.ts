@@ -4,6 +4,7 @@ import { caveIn, isGiven, isUp, risesOn, signOf } from '../rules/cave';
 import { canoeSpot, towardsRiver, type Berth } from '../rules/features/canoe';
 import { DROPS } from '../rules/features/drops';
 import { byWater, isThirsty } from '../rules/features/farming';
+import { cookIn, cookStageOf, smellsSoup } from './cook';
 import type { FarmStep } from '../rules/features/farm-steps';
 import type { GoalsNews } from '../rules/features/goals';
 import { BASICS } from '../rules/recipe-book';
@@ -126,7 +127,16 @@ function onward(game: Game, told: GoalsNews): Goal[] {
   if (patches.length) return [...patches, ...farm];
   if (level === 1 && !told.won) return [...shrineGoal(game), ...farm];
   const roles = rolesGoal(game), open = roles.every(goal => goal.done) || isBeyond(game, told);
-  return [...shrineGoal(game), ...roles, ...(open ? nextLight(game, told) : []), ...farm];
+  const soup = soupGoal(game, told);
+  // With the coal in their bag, people meet the cook first and then wake the Wartlock.
+  return [...shrineGoal(game), ...roles, ...(soup.length && !told.won && game.bag.waking_coal ? soup : [...(open ? nextLight(game, told) : []), ...soup]), ...farm];
+}
+/** The cook in the Mushroom Hollow: first the smell of its soup, and then its riddle. */
+function soupGoal(game: Game, told: GoalsNews): Goal[] {
+  const at = cookIn(game), stage = cookStageOf(game), places = (): Place[] => (at ? [{ x: at.x, z: at.z, wide: 3.2, deep: 2.2, tall: 1.8, count: 7, front: 2 }] : []);
+  if (!at || stage === 'done') return [];
+  if (stage === 'met') return [{ text: 'Put the right ingredients in the pot', done: false, id: 'soup-pot', story: true, reached: () => cookStageOf(game) === 'done', about: 'now.pot', places }];
+  return smellsSoup(game, told.won) ? [{ text: 'Follow the smell of soup', done: false, id: 'soup', story: true, reached: () => cookStageOf(game) !== null, about: 'now.soup', leads: 'new.soup', places }] : [];
 }
 /** After it: a first piece for one of the two other roles. */
 function rolesGoal(game: Game): Goal[] {
@@ -299,6 +309,8 @@ function energyGoal(game: Game): Goal[] {
 const WAITING = { behind: 'Wait for your friends to catch up', apart: 'Meet your friends at the Seamantis' } as const;
 /** What each game was told last, for the map. */
 const TOLD = new WeakMap<Game, GoalsNews>();
+/** Whether you have beaten the Wartlock. */
+export const hasWonHere = (game: Game) => TOLD.get(game)?.won === true;
 export const hearGoals = (game: Game, told: GoalsNews) => { TOLD.set(game, told); };
 /** What the goals ask you to craft right now, for the marks in the recipe book. */
 export function toCraft(game: Game): ReadonlySet<RecipeId> {
