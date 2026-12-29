@@ -5,7 +5,7 @@ import { STEP_MS } from '../rules/config';
 import { ATTEMPTS_PATH } from '../rules/attempts';
 import { WAS_RESET, WAS_RETURNED } from '../rules/features/testing';
 import { isDifficulty } from '../rules/features/difficulty';
-import { cleanName, cleanTitle, isSecret, MOST_FRIENDS, newCode, readCode, UNUSED_DAYS, type FriendsAsk, type FriendsNo, type FriendsState } from '../rules/friends';
+import { cleanName, cleanTitle, isSecret, MOST_FRIENDS, newCode, readCode, seenName, UNUSED_DAYS, type FriendsAsk, type FriendsNo, type FriendsState } from '../rules/friends';
 import { ADVENTURES, HOME, isLandName, isWorldName, LANDS, WORLDS, type LandName, type WorldName } from '../rules/lands';
 import { openAttempts } from './attempt-save';
 import { SaveError } from '../rules/adventure';
@@ -241,7 +241,7 @@ export class WorldHost extends DurableObject<Env> {
     if (!friends || !isSecret(asks.secret) || typeof asks.id !== 'string') return no('wrong', 400);
     const print = await fingerprint(asks.id, asks.secret);
     if (what === 'make') {
-      const title = cleanTitle(asks.title), name = cleanName(asks.name), { id, difficulty } = asks;
+      const title = cleanTitle(asks.title), name = seenName(asks.name), { id, difficulty } = asks;
       if (!title || !name || !isDifficulty(difficulty) || !isSecret(asks.key) || this.ctx.id.name !== FRIENDS + id) return no('wrong', 400);
       const key = await fingerprint(id, asks.key), code = await this.newCode(id);
       if (friends.world) return no('wrong', 400);
@@ -256,7 +256,7 @@ export class WorldHost extends DurableObject<Env> {
     const { world } = friends;
     if (!world || world.id !== asks.id) return no('no-world', 404);
     if (what === 'join') {
-      const code = readCode(asks.code), name = cleanName(asks.name);
+      const code = readCode(asks.code), name = seenName(asks.name);
       if (!code || !name) return no('wrong', 400);
       const person = friends.join(code, name, print, Date.now());
       return typeof person === 'string' ? no(person, person === 'no-world' ? 404 : 409) : yes({ id: world.id, title: world.title, name: person.name, host: person.host });
