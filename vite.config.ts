@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
 import { defineConfig, runnerImport, type Plugin } from 'vite';
+import { landsAhead } from './scripts/lands-ahead';
 import { mergedLately } from './scripts/merged';
 import { statesPlugin } from './scripts/states';
 
@@ -89,15 +90,21 @@ const copyMayTell: Plugin = {
 
 /** The land everyone plays on, made ahead for the server. Not while `npm run dev` builds again and again, because it takes seconds. */
 const landAhead: Plugin = {
-  name: 'land-ahead',
-  async generateBundle() {
+  name: 'land-ahead', enforce: 'post',
+  async generateBundle(_, bundle) {
     if (this.meta.watchMode) return;
-    const { module: { landFile, writeLand } } = await runnerImport<typeof import('./src/server/land-file')>('./src/server/land-file.ts'), { module: { HOME, MOVING_FROM, WORLDS } } = await runnerImport<typeof import('./src/rules/lands')>('./src/rules/lands.ts');
+    const { module: { landFile } } = await runnerImport<typeof import('./src/server/land-file')>('./src/server/land-file.ts'), { module: { newWorldFile } } = await runnerImport<typeof import('./src/server/new-world')>('./src/server/new-world.ts'), { module: { HOME, MOVING_FROM, WORLDS } } = await runnerImport<typeof import('./src/rules/lands')>('./src/rules/lands.ts');
     // The worlds with the longer first trail and with the divided land too, because people try things there.
-    for (const land of new Set([WORLDS[HOME], WORLDS.intro, WORLDS.divided, ...MOVING_FROM])) this.emitFile({ type: 'asset', fileName: landFile(land).slice(1), source: gzipSync(writeLand(land)) });
+    const lands = [...new Set([WORLDS[HOME], WORLDS.intro, WORLDS.divided, ...MOVING_FROM])].map(name => ({ kind: 'land', name, path: landFile(name) }) as const);
     // And what a new one of the world everyone plays in begins with, for whoever starts one for friends.
-    const { module: { makeNewWorld, newWorldFile } } = await runnerImport<typeof import('./src/server/new-world')>('./src/server/new-world.ts', { define: { __ALPHA__: String(alpha) } });
-    this.emitFile({ type: 'asset', fileName: newWorldFile(HOME).slice(1), source: gzipSync(JSON.stringify(makeNewWorld(HOME))) });
+    for (const [{ kind, name, path }, source] of await landsAhead(import.meta.dirname, { __ALPHA__: String(alpha) }, [...lands, { kind: 'new', name: HOME, path: newWorldFile(HOME) } as const])) {
+      this.emitFile({ type: 'asset', fileName: path.slice(1), source });
+      if (name !== HOME && name !== WORLDS[HOME]) continue;
+      // The page takes these two as well (client/land-ahead.ts). Named after what is in them, so that a browser keeps them, and beside the scripts, because the lab's files come from there.
+      const file = `assets/${kind}-${name}-${createHash('sha256').update(source).digest('hex').slice(0, 10)}.gz`, page = bundle['index.html'];
+      this.emitFile({ type: 'asset', fileName: file, source });
+      if (page?.type === 'asset') page.source = String(page.source).replace('</head>', `<meta name="${kind}-${name}" content="${process.env.LINK ? './' : '/'}${file}"></head>`);
+    }
   },
 };
 
@@ -152,7 +159,7 @@ export default defineConfig(({ mode }) => {
     // LINK='test=rising' npm run build makes a page that always opens as if that were in its address, for an artifact with files beside it.
     base: process.env.LINK ? './' : '/',
     define: { __LINK__: JSON.stringify(process.env.LINK ?? ''), __ALPHA__: String(alpha), __BUILD__: JSON.stringify(build), __PULL__: JSON.stringify(pull), __MADE__: String(made), __MERGED__: JSON.stringify(merged), __TRY__: JSON.stringify(trying ? `?alone${process.env.WORLD ? `&world=${process.env.WORLD}` : ''}${process.env.AT ? `&at=${process.env.AT}` : ''}${process.env.SHOW ? `&show=${process.env.SHOW}` : ''}${process.env.DEV ? '&dev' : ''}${process.env.FROM ? `&from=${process.env.FROM}` : ''}${process.env.TIME ? `&time=${process.env.TIME}` : ''}` : '') },
-    build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : asFiles, chunkSizeWarningLimit: 900, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
+    build: { target: 'es2022', assetsInlineLimit: trying ? 1e7 : asFiles, chunkSizeWarningLimit: 900, reportCompressedSize: false, outDir: trying ? 'dist-try' : 'dist', copyPublicDir: !trying, rollupOptions: { input: trying ? ['index.html'] : PAGES } },
     plugins: trying ? [statesPlugin(), onePage] : [statesPlugin(), stylesInside, versionFile, landAhead, copyMayTell],
   };
 });

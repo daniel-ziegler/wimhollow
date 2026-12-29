@@ -1,5 +1,5 @@
 // What a new world begins with, made ahead by the build like its land (land-file.ts). Working out where a thousand things lie takes about ten seconds online,
-// in which whoever opens a world for friends would wait. It is the same for every new world: nothing in it hangs on chance or the time, and tests/lands.test.ts sees to that.
+// in which whoever opens a world for friends would wait. It is the same for every new world: nothing in it hangs on chance or the time, and tests/lands-ahead.test.ts sees to that.
 import type { Note } from '../rules/adventure';
 import type { Cleared } from '../rules/land';
 import { ADVENTURES, LANDS, WORLDS, type LandName, type WorldName } from '../rules/lands';
