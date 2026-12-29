@@ -4,6 +4,7 @@ import { isPatch, pieceOf } from '../../rules/patchwork';
 import { WOOD_IDS, WOODS, FINDS as IN_TREES } from '../../rules/chopping';
 import { FINDS as IN_ROCKS, ORES, type Ore } from '../../rules/mining';
 import { isRecipeId, itemInfo, listItems, RECIPE_IDS, RECIPES, TOOL_SLOTS, TOOLS, toolSlotOf, wearOf, WEAR_SLOTS, type ItemId, type RecipeId } from '../../rules/items';
+import { isSilk } from '../../rules/features/silk';
 import { FIRST, LATE } from '../../rules/teaches';
 import './recipe-order.css';
 
@@ -30,9 +31,9 @@ for (const ore of Object.keys(ORES) as Ore[]) for (const item of Object.values(I
 // Golden acorns lie around from the start, although some purple trees hold one too.
 Object.assign(LATER, { amber: ROCKS.amber, dawnsilver: ROCKS.dawnsilver, golden_acorn: 0, clover: WOODS.oak.level });
 
-/** What it is made from that people craft too, such as the Wooden Sword for the Silver Sword. Branches don't count, because they mostly lie around. */
-const madeFrom = (id: RecipeId) => listItems(RECIPES[id].needs).map(([item]) => item).filter(isRecipeId).filter(from => from !== 'branch');
-export const stageOf = (id: RecipeId): number => Math.max(LATE.includes(id) ? 3 : 0, ...listItems(RECIPES[id].needs).map(([item]) => LATER[item] ?? (isRecipeId(item) && item !== 'branch' ? stageOf(item) : 0)));
+/** What it is made from that people craft too, such as the Wooden Sword for the Silver Sword. Branches and silk don't count, because people mostly find those. */
+const madeFrom = (id: RecipeId) => listItems(RECIPES[id].needs).map(([item]) => item).filter(isRecipeId).filter(from => from !== 'branch' && !isSilk(from));
+export const stageOf = (id: RecipeId): number => Math.max(LATE.includes(id) ? 3 : 0, ...listItems(RECIPES[id].needs).map(([item]) => LATER[item] ?? (isRecipeId(item) && item !== 'branch' && !isSilk(item) ? stageOf(item) : 0)));
 const rootOf = (id: RecipeId): RecipeId => { const [from] = madeFrom(id); return from ? rootOf(from) : id; };
 const depthOf = (id: RecipeId): number => Math.max(0, ...madeFrom(id).map(from => depthOf(from) + 1));
 const at = (list: readonly unknown[], what: unknown) => { const i = list.indexOf(what); return i < 0 ? list.length : i; };

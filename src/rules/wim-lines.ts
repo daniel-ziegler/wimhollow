@@ -161,6 +161,7 @@ export const WIM_LINES = {
   'how.gear.clover': how('clover', 'Rarely falls out of the purple trees of the Mushroom Hollow while you cut them'),
   'how.gear.red_resin': how('birch sap', 'Rarely falls out of the white birches of the Birch Grove while you cut them'),
   'how.gear.star_iron': how('star iron', 'Rarely lies in plain rocks that you break'), 'how.gear.blue_amber': how('blue amber', 'Rarely lies in amber rocks that you break'), 'how.gear.moonstone': how('moonstone', 'Rarely lies in silver rocks that you break, on the mountain'),
+  'how.gear.pale_silk': how('pale silk', 'Beat a Veteran. Each one drops some, and weaker enemies now and then'),
   // On land without a first trail, `how.trail` doesn't count.
   'how.gear.glow_gem': how('gem fruit, on land without a first trail', 'Plant gem seeds in a planter and pick what grows', []), 'how.gear.thistle_tuft': how('thistle tufts, on land without a first trail', 'Fight imps and thistle cubs until one drops it', []),
   'how.branch': how('branches', 'Pick them up in the forest', SMALL), 'how.stone': how('stones', 'Pick them up in the forest', SMALL), 'how.glow_gem': how('gem fruit', 'Plant gem seeds and pick what grows', SMALL), 'how.thistle_tuft': how('thistle tufts', 'Fight enemies until one drops it', SMALL),
