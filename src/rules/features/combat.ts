@@ -9,6 +9,7 @@ import { Dens } from './dens';
 import { buildOf, type SlotBuild } from './build';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-way';
 import { isSpared } from './chatting';
+import { harmIn } from './difficulty';
 import { dropsFor } from './drops';
 import { fedOf, hasSpice, restOf } from './fed';
 import { SPICE } from '../spices';
@@ -465,7 +466,7 @@ class Fight {
   }
   private wound(player: Player, hero: Hero, damage: number, dir: number, push: number, foe?: number) {
     const { adventure } = this, { now } = adventure;
-    damage = this.sheltered(player, damage);
+    damage = this.sheltered(player, harmIn(adventure, damage));
     // Armor and thorns are only for hits. What drains health, such as poison, goes past them.
     if (adventure.gear) damage = round(damage * (1 + buildOf(adventure, player).pricks) * (1 - lessBy(givenBy(wornBy(adventure, player)).armor + (fedOf(player).armor ?? 0))));
     if (adventure.gear && foe !== undefined) for (const less of HURTS) damage = less(adventure, player, damage);

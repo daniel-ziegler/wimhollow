@@ -25,6 +25,7 @@ import { tryMining } from '../rules/features/mining-try';
 import { bringHog } from '../rules/features/hogs';
 import { offAtOnce, wearAtOnce } from '../rules/features/quick-gear';
 import { isItemId, isWearSlot } from '../rules/items';
+import { difficultyOf, setDifficulty, type Difficulty } from '../rules/features/difficulty';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
 import { tryHouse, tryWalls } from '../rules/features/house-try';
@@ -102,6 +103,10 @@ export class Alone {
     this.begin(at);
     window.setInterval(() => this.step(), STEP_MS);
   }
+
+  /** How hard fights are. Only a world of one's own can change it. */
+  get difficulty(): Difficulty { return this.adventure ? difficultyOf(this.adventure) : 'normal'; }
+  set difficulty(to: Difficulty) { if (this.adventure) setDifficulty(this.adventure, to); }
 
   /** A new world, also in place of the one before. */
   private begin(at?: { x: number; z: number }) {

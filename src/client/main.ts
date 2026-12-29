@@ -202,7 +202,10 @@ if (alone) {
     const { at, moved, colors: picks } = (kept ?? {}) as Kept;
     if (picksLook) pickLook(picks);
     // A Bellstilt is tall, so trying one begins in a clearing.
-    connection = heard(new Alone(world, game.land.map, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined)));
+    const own = new Alone(world, game.land.map, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined));
+    connection = heard(own);
+    // The pages for trying one thing show it as it is tuned.
+    if (adventuring && !TRY) menu.addCombat(own);
     if (moved) lab?.move(moved);
     hot?.snapshot((): Kept => ({ at: { x: game.position.x, z: game.position.z }, moved: lab?.moved ?? {}, ...(colors && { colors: colors.picks }) }));
   };
