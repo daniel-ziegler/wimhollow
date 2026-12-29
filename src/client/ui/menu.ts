@@ -52,6 +52,7 @@ const KEYS: readonly (readonly [keys: readonly string[], does: string])[] = [
   [['P'], 'Patchwork'],
   [['B'], 'Build'],
   [['R', 'T'], 'Change or turn what you build'],
+  [['G'], 'Furnish, with a pack of furniture from Ondalo'],
   [['M'], 'Map'],
   [['H'], 'Go home, with the Homeward Button'],
   [['Ctrl'], 'Hold it to explain words'],
