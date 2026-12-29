@@ -19,6 +19,7 @@ import { hasSolved, puzzleFor } from './own-puzzles';
 import { isMissing } from './puzzle-places';
 import { GARDENS } from './puzzle-board';
 import { ruinOf } from './ruin';
+import { hasStorm } from './tower';
 
 /** A line, and what fills its names in braces. */
 export type SaidLine = readonly [id: WimLineId, fills?: Fills];
@@ -84,7 +85,7 @@ function nextWithGear(adventure: Adventure, player: Player): WimSays {
   }
   if (hasWon(adventure, player)) {
     const rest = [...adventure.thingsOf('garden'), ...adventure.thingsOf('cairns')].some(t => puzzleFor(adventure, player, t).solved !== true);
-    if (bag.storm_pearl || bag.bolt_patch) return rest ? says('beatAll') : says('allDone');
+    if (hasStorm(adventure, player)) return rest ? says('beatAll') : says('allDone');
     if (bag.sky_bell) return says('bell');
     return says('mountain');
   }
