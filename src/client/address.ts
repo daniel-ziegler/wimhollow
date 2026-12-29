@@ -18,6 +18,8 @@ export const CHECKS_SPEED = !__TRY__ && !AS_ALPHA && given.has('speedtest');
 export const OURS = !AS_ALPHA && !CHECKS_SPEED && takesNotes(__TRY__ ? '' : location.hostname);
 /** The situation that this page opens in, or null in the ordinary game. '' is one that the address describes by itself. */
 export const TEST: string | null = __TRY__ ? null : given.get('test');
+/** Which puzzle that stage begins beside instead, asleep and nearly solved: ?stage=cave&puzzle=cairns1. */
+export const PUZZLE: string | null = given.get('puzzle');
 /** The stage of the game that this page begins at (rules/features/stages.ts), with a menu of all of them: ?stages, or ?stage=canoe. null everywhere else. '' is the first. */
 export const STAGE: string | null = !__TRY__ && TEST === null && (given.has('stages') || given.has('stage')) ? given.get('stage') ?? '' : null;
 /** The world for friends that this page opens (friends.ts): ?friends=its-id. null everywhere else. */
