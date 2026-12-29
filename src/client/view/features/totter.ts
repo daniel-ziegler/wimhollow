@@ -78,10 +78,16 @@ export function tallOfTotter(imp: SeenImp) {
   const inside = mushroomsIn(imp.form), high = inside.reduce((sum, i, k) => sum + LOOKS[i]!.r * (k === inside.length - 1 ? HIGH : STANDS), 0);
   return (imp.state === 'idle' ? 0.9 : high) + 0.5;
 }
+/** Whose next or present slam is their second, which the stronger ones do faster and larger. */
+const seconds = new WeakMap<SeenImp, boolean>();
+function rankOfSecond(imp: SeenImp) {
+  if (imp.state !== 'pounce') seconds.set(imp, imp.state === 'bounce' || imp.state === 'crouch');
+  return seconds.get(imp) ? imp.rank : undefined;
+}
 /** Both slams show where they will land. */
 export function slamStrip(imp: SeenImp): Strip | null {
-  const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, { long, wide, wind, bounce, late } = slamOf(imp.form, imp.gear, size * reach), { state, t } = imp;
-  if (state === 'pounce') return { long, wide, look: 'slam', fill: 1, show: 1 - clamp((t - SLAM.fall) / (SLAM.down - SLAM.fall)), aims: false };
+  const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, { long, wide, wind, bounce, late, fall } = slamOf(imp.form, imp.gear, size * reach, rankOfSecond(imp)), { state, t } = imp;
+  if (state === 'pounce') return { long, wide, look: 'slam', fill: 1, show: 1 - clamp((t - fall) / (SLAM.down - fall)), aims: false };
   if (state !== 'wind' && state !== 'bounce' && state !== 'crouch') return null;
   return { long, wide, look: 'slam', fill: t / (state === 'wind' ? wind : state === 'crouch' ? late : bounce), show: clamp(t / 110), aims: true };
 }
@@ -137,7 +143,7 @@ export class TotterFigure {
     const { state, t, form } = imp, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), sp = clamp(imp.speed / TOTTER.speed), inside = mushroomsIn(form), n = inside.length;
     if (this.form !== form) { for (const i of inside) if (this.form && !(this.form & (1 << i))) this.all[i]!.joined = now; this.form = form; }
     this.stride += imp.speed * seconds * 5;
-    const { wind, bounce, late, tired, long } = slamOf(form, imp.gear);
+    const { wind, bounce, late, tired, long, fall } = slamOf(form, imp.gear, 1, rankOfSecond(imp));
 
     // The tower: lean is -1 when it is drawn back, 1 when it lies on the ground.
     let lean = 0.05 * sp, tall = 1 + Math.sin(time * 2.4) * 0.02 * (1 - sp), y = Math.abs(Math.sin(this.stride)) * 0.05 * sp, shake = 0, up = 0.9, mood: Mood = 'angry', reach = 0, tossed = 0;
@@ -148,7 +154,7 @@ export class TotterFigure {
       // The second slam comes late: the tower holds back and trembles, until the cap it threw up is down again.
       case 'crouch': { const e = out3(clamp(t / 260)); lean = mix(1, -1, e); reach = 1 - e; tall = 1 - 0.08 * e; shake = Math.sin(now * 0.09) * 0.025 * clamp(t / late); up = 1.3; tossed = Math.sin(clamp((t - 120) / (late - 120)) * Math.PI) * 1.5; break; }
       case 'pounce': {
-        const q = clamp(t / SLAM.fall), after = clamp((t - SLAM.fall) / 160);
+        const q = clamp(t / fall), after = clamp((t - fall) / 160);
         lean = q < 1 ? mix(-1, 1, q * q) : 1 - 0.1 * Math.sin(after * Math.PI); reach = q; mood = 'slam'; up = 1.4;
         tall = q < 1 ? mix(0.94, 1.22, q) : 1 + 0.22 * Math.exp(-after * 4) * Math.cos(after * 9);
         break;
