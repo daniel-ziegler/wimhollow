@@ -34,6 +34,8 @@ export const FRONT = AS_ALPHA && TEST === null && STAGE === null && !given.has('
 export const KEEPS = SOLO !== null || FRONT || FRIENDS !== null;
 /** Where the front screen is. */
 export const START = AS_ALPHA && !ALPHA ? `/?alpha${SKIPS ? '&skip' : ''}` : '/';
+/** The main menu as seen from any other page. */
+export const MAIN_MENU = ALPHA ? '/' : '/?alpha';
 function whole(): URLSearchParams {
   // The real game in every other way, but always in this page only.
   if (STAGE !== null) { const all = new URLSearchParams(given); all.set('world', HOME); all.set('alone', ''); return all; }
@@ -57,7 +59,5 @@ SPIRIT.on = shows !== 'offhands' && shows !== 'between' && ADVENTURES[WORLD]?.ge
 export const APART = TEST !== null && isLone(query.get('world'));
 /** A page for trying something opens as soon as it can. What the game makes ready behind the loading screen, but nobody needs at once there, is made afterwards. */
 export const QUICK = TEST !== null || STAGE !== null;
-/** Wim moves with its words (`loops` in companion.ts): ?stage=forest-path&loops. Only with this until Becca has tried it. */
-export const LOOPS = OURS && query.has('loops');
 /** The same as text, for pages that show one thing: `show=mining` and so on, also as `?alone&show=mining`. Empty in the ordinary game. */
 export const TRY = __TRY__ || (TEST === null && !(query.has('alone') && shows) ? '' : `?${decodeURIComponent(query.toString())}`);

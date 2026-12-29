@@ -2,7 +2,7 @@
 import { kept } from './ui/pane';
 
 /** What the sliders begin at, from 0 to 100. There everything is as loud as it was made, and there is room to make it louder. */
-const USUAL = 70;
+export const USUAL = 70;
 const soundIsOff = () => { try { return localStorage.getItem('sound') === 'off'; } catch { return false; } };
 
 class Volume {

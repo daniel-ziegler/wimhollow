@@ -28,7 +28,9 @@ export type ClientMessage =
   | { t: 'useItem'; item: ItemId; x: number; z: number }
   /** One feature's own message. The feature checks what is in it. */
   | { t: 'ask'; feature: FeatureName; ask: Record<string, unknown> }
-  | { t: 'here' };
+  | { t: 'here' }
+  /** They are going to the main menu. The answer is `safe`, once all of theirs is saved. */
+  | { t: 'leave' };
 
 export interface PlayerInfo { id: number; name: string; look: number; x: number; z: number; facing: number }
 
@@ -51,6 +53,8 @@ export type ServerMessage =
   /** All of your own bag. */
   | { t: 'bag'; bag: Items }
   | { t: 'learned'; recipe: RecipeId }
+  /** The answer to `leave`: everything is saved, and they aren't in the world any more. */
+  | { t: 'safe' }
   | { t: 'say'; text: string }
   | { t: 'news'; feature: FeatureName; news: Note };
 
@@ -115,8 +119,8 @@ export function parseClientMessage(text: unknown): ClientMessage | null {
     case 'ask':
       return isFeatureName(m.feature) && typeof m.ask === 'object' && m.ask !== null && !Array.isArray(m.ask)
         ? { t: 'ask', feature: m.feature, ask: m.ask as Record<string, unknown> } : null;
-    case 'here':
-      return { t: 'here' };
+    case 'here': case 'leave':
+      return { t: m.t };
     default:
       return null;
   }
