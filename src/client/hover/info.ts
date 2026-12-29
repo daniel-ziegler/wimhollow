@@ -111,7 +111,7 @@ export class Around {
         return { name: person.name, what: 'Friend', text: down ? 'Knocked out. They get up again soon.' : person.well < 0.4 ? 'Badly hurt, and could use some healing.' : hurt ? 'A little hurt.' : 'In good health.', health: person.well, item: null, has: holds || null };
       } });
     }
-    const mine = companionOf(game), wim = mine.here ? mine.at : null;
+    const mine = companionOf(game), wim = mine.here ? mine.seen : null;
     if (wim && near(wim)) out.push({ key: 'folk wim', side: 'folk', id: 0, x: wim.x, z: wim.z, tall: 1.5, wide: 0.35, low: 0.8, shape: this.soft(), tell: () => ({ name: 'Wim', what: 'Spirit', text: 'Goes where you go, mostly. Click to talk.', health: null, item: null, has: null }) });
     for (const hog of pettingIn(game).hogs.values()) if (near(hog)) out.push({ key: `folk hog ${hog.id}`, side: 'folk', id: hog.id, x: hog.x, z: hog.z, tall: 0.62, wide: 0.42, low: 0, shape: figured(hog.figure), tell: () => ({ name: 'Thistlehog', what: 'Animal', text: game.gear ? 'Friendly. Likes to be petted, and loves unicorn carrots.' : 'Friendly, and likes to be petted.', health: null, item: null, has: null }) });
     const talk = talkIn(game);
