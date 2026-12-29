@@ -10,11 +10,8 @@ export const PRIVACY = `
 <p><b>Recorded play sessions.</b> If you tick “I consent to my play session being recorded”, the game sends us how smoothly it runs, your kind of browser and graphics chip, the game’s version, and what happens in play: where you go, what you fight, build, craft and solve, and where you stop. It doesn’t record your screen, your voice, your name or anything you type. It is kept under a random number that your browser makes. Our server looks at your internet address for a short time, to stop floods, and doesn’t store it with the recording. The game plays just the same without the tick. You can change your mind at any time in the menu (Escape), under “Record my play”: turning it off stops the recording and deletes what we have from you. Everything else is deleted after 90 days. Only the team sees it, to improve the game. We never sell it or use it for ads.</p>
 <p><b>Questions, or want a report deleted?</b> Write to ${MAIL}. Reports carry no name, so tell us roughly when you sent it and what it said.</p>`;
 
+// Becca wants no names of others here that nobody asks for. The fonts and three.js do ask for theirs, and have them in licenses.txt, so keep that link.
 export const CREDITS = `
 <p><b>Made by</b> Becca and Toby Z</p>
 <p><b>Made with help from</b> Claude, an AI by Anthropic</p>
-<p><b>Music.</b> Written for Wimhollow and played with the MuseScore_General instruments by S. Christian Collins, based on Fluid R3 by Frank Wen and Fluid R3 Mono by Michael Cowgill.</p>
-<p><b>Sword swings.</b> Three are based on KayKit Character Animations by Kay Lousberg.</p>
-<p><b>Letters.</b> Fredoka, © 2016 The Fredoka Project Authors. Nunito, © 2014 The Nunito Project Authors. Both are used under the SIL Open Font License 1.1.</p>
-<p><b>3D drawing.</b> three.js, © 2010-2026 three.js authors, used under the MIT License.</p>
-<p><a href="/licenses.txt" target="_blank" rel="noopener">Read the full licenses</a></p>`;
+<p><a href="/licenses.txt" target="_blank" rel="noopener">Font and software licenses</a></p>`;
