@@ -100,7 +100,7 @@ it('every patch says what it does', () => {
 
 describe('every item', () => {
   it('has data for its tooltip', () => {
-    // Leather Boots only dash, which their numbers say.
+    // Woven Boots only dash, which their numbers say.
     expect(ALL.filter(item => item !== 'leather_boots' && !itemEffects(item).length && !shiftOf(item))).toEqual([]);
   });
   it('has no text of its own', () => {

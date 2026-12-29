@@ -113,18 +113,18 @@ export const reachOf = ({ wide }: Tree) => Math.max(1.75, wide + 1.35);
 /** From the least rare to the rarest. */
 export const RARITIES = ['uncommon', 'rare', 'superb', 'epic'] as const;
 export type Rarity = (typeof RARITIES)[number];
-/** Always on top of the wood. Recipes take the uncommon and rare ones. The rarest are for very strong recipes, as the finds of mining are. */
+/** Always on top of the wood. The uncommon one of the better trees is one more piece of it. Recipes take the uncommon and rare ones. Strong patches take the rarest, as they do the finds of mining. Weapons of a third tier will too. */
 export const FINDS = {
   birch: { uncommon: 'bark_curl', rare: 'owl_feather', superb: 'blue_egg', epic: 'golden_leaf' },
-  oak: { uncommon: 'big_acorn', rare: 'curly_wood', superb: 'glow_mushroom', epic: 'silver_acorn' },
-  redwood: { uncommon: 'red_cone', rare: 'red_resin', superb: 'ember_feather', epic: 'glowing_heartwood' },
+  oak: { uncommon: 'oak_wood', rare: 'golden_acorn', superb: 'glow_mushroom', epic: 'silver_acorn' },
+  redwood: { uncommon: 'redwood', rare: 'red_resin', superb: 'ember_feather', epic: 'glowing_heartwood' },
 } as const satisfies Record<Wood, Record<Rarity, ItemId>>;
 /** A second rare find, as likely as the first. */
 const SECOND: { readonly [W in Wood]?: ItemId } = { oak: 'clover' };
 /** What fell out. chance: from 0 to 1, and only matters where there are two rare finds. */
 export const findOf = (wood: Wood, rarity: Rarity, chance: number): ItemId => (rarity === 'rare' && chance < 0.5 && SECOND[wood]) || FINDS[wood][rarity];
 /** How many of each fall out of one whole tree, with the first axe, no luck, and only good blows. */
-const ODDS: Record<Rarity, number> = { uncommon: 1 / 8, rare: 1 / 40, superb: 1 / 2500, epic: 1 / 15_000 };
+const ODDS: Record<Rarity, number> = { uncommon: 1 / 8, rare: 1 / 40, superb: 1 / 200, epic: 1 / 400 };
 /** How many times as likely each gets with an axe, with luck, and with a perfect blow. */
 export const BETTER: Record<Rarity, { axe: Record<AxeId, number>; lucky: number; perfect: number }> = {
   uncommon: { axe: { axe_stone: 1, axe_amber: 1.25, axe_silver: 1.6 }, lucky: 1.5, perfect: 2 }, rare: { axe: { axe_stone: 1, axe_amber: 1.4, axe_silver: 2 }, lucky: 2.5, perfect: 2.4 },

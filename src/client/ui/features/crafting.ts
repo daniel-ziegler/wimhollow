@@ -1,10 +1,11 @@
 // The workbench screen. It looks like the bag's recipes and uses the same styles, from bag.css.
 import { enoughFor, needsFor, type CraftingNews } from '../../../rules/features/crafting';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
-import { givesFor, itemInfo, ITEMS, listItems, RECIPES, replacedBy, toolSlotOf, type ItemId, type RecipeId } from '../../../rules/items';
+import { givesFor, itemInfo, ITEMS, listItems, RECIPES, replacedBy, toolSlotOf, type ItemId, type Recipe, type RecipeId } from '../../../rules/items';
 import { inOrder, onShelves } from '../recipe-order';
 import { kindLine, onlyOne, tipBody } from '../tip';
 import { underlined } from '../words';
+import { toolRow } from '../tool-row';
 import { picture } from '../pictures';
 import { Pane, windowed } from '../pane';
 import { canSew } from '../../sewing';
@@ -94,17 +95,17 @@ export const crafting: StartScreen = app => {
     const needs = listItems(needsFor(shown, count)), short = needs.filter(([item, wanted]) => (game.bag[item] ?? 0) < wanted);
     put(get('header'), `${picture(makes)}<div><h2>${ITEMS[makes].name}${givesFor(shown) > 1 ? ` × ${givesFor(shown) * count}` : ''}</h2><p>${game.gear ? `${kindLine(makes)}<br>` : ''}You have ${have(shown)}${isPatch(makes) ? '' : ' in your bag'}</p></div>`);
     card.classList.toggle('with-about', game.gear);
-    card.parentElement!.style.setProperty('--rows', String(needs.length)); // The card shrinks to fit them all.
+    card.parentElement!.style.setProperty('--rows', String(needs.length + ((RECIPES[shown] as Recipe).tool ? 1 : 0))); // The card shrinks to fit them all.
     // What it is for and its numbers, before anybody makes it. The card's size depends on how tall that is.
     const about = get('.about');
     put(about, game.gear ? `<div class="tip-text">${underlined(tipBody(makes, false))}</div>` : '');
     put(get('ul'), needs.map(([item, wanted]) => {
       const mine = game.bag[item] ?? 0, enough = mine >= wanted;
       return `<li class="${enough ? 'enough' : ''}" ${game.gear ? `data-tip="${item}"` : ''}>${picture(item)}<span>${ITEMS[item].name}</span><b>${mine}/${wanted}</b><i>${enough ? TICK : ''}</i></li>`;
-    }).join(''));
+    }).join('') + toolRow(shown, game.bag, TICK));
     // A second patch of a kind, or a second tool, has no use, so it says so where people choose how many.
     const again = game.gear && !!toolSlotOf(makes) && have(shown) > 0, spare = game.gear && (onlyOne(makes) || toolSlotOf(makes) || itemInfo(makes).own) ? have(shown) ? 'You have one already' : count > 1 ? 'You can only use one' : null : null;
-    get('.amount b').textContent = max ? spare ?? `Enough for ${max}` : short.length === 1 ? `You need ${short[0]![1] - (game.bag[short[0]![0]] ?? 0)} more ${ITEMS[short[0]![0]].name}` : 'You need more resources';
+    get('.amount b').textContent = max ? spare ?? `Enough for ${max}` : !short.length ? 'You need an axe' : short.length === 1 ? `You need ${short[0]![1] - (game.bag[short[0]![0]] ?? 0)} more ${ITEMS[short[0]![0]].name}` : 'You need more resources';
     less.disabled = !max || count <= 1; more.disabled = count >= max;
     const part = (n: number) => (max > 1 ? (n - 1) / (max - 1) * 100 : 0);
     rail.style.setProperty('--at', `${part(count)}%`);

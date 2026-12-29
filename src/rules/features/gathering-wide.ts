@@ -1,6 +1,6 @@
 // Where things lie on land that has places of its own (rules/wide-map.ts): just enough beside the start for the first workbench, and out in the world a few here and there instead of everything at once.
 import { chance } from '../forest';
-import type { ItemId } from '../items';
+import type { Lying } from './gathering';
 import type { Land } from '../land';
 import { glowcapSpots } from '../hollow';
 import { partsOf } from '../hollow-wide';
@@ -134,7 +134,7 @@ const outsideAndNear = (land: Land, closed: Closed, hides: Hides, thing: keyof t
 const grassIn = (land: Land, salt: number, ...places: Place[]) => grass(land, salt).filter(s => places.includes(placeOf(land, s)));
 
 /** Instead of what gathering.ts does elsewhere. */
-export const WIDE_LYING: { readonly [I in ItemId]?: (land: Land, closed: Closed, hides: Hides) => Spot[] } = {
+export const WIDE_LYING: { readonly [I in Lying]?: (land: Land, closed: Closed, hides: Hides) => Spot[] } = {
   branch: (land, closed, hides) => {
     const oaks = underOaks(land);
     return [...first(land, closed, hides, [...oaks, ...atStart(land, 205)], FIRST.branch, 201), ...outsideAndNear(land, closed, hides, 'branch', [...oaks, ...grassIn(land, 207, 'giants', 'birches', 'flowers')], 202)];
