@@ -25,6 +25,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   bellwether: 'world=gear&show=bellwether',
   // The very first patch, as people have it after the Seamantis.
   'first-patch': 'first&wear=thorn_sword,leather_boots&bag=ladybird&say=Open the Patchwork (P) and put your first patch on.',
+  // Rounds through places full of one kind of enemy, with a count of how many fall in a minute.
+  hunting: 'world=divided&show=hunt&quiet',
   canoe: 'world=wide&show=canoe&quiet',
   trader: 'world=wide&show=trader&quiet',
   market: 'world=wide&show=market&quiet',

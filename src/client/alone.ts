@@ -29,6 +29,7 @@ import { difficultyOf, setDifficulty, type Difficulty } from '../rules/features/
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
 import { tryHouse, tryWalls } from '../rules/features/house-try';
+import { HUNT_STAGE, isHuntTry, readyFriend, tellHunt, tryHunt } from '../rules/features/hunt-try';
 import { tryNight } from '../rules/features/night-try';
 import { tryRaid } from '../rules/features/raid-try';
 import { beginsWithFall, beginStage, FIRST_STAGE, isStage } from '../rules/features/stages';
@@ -68,7 +69,7 @@ const CANOE = TRY.includes('show=canoe');
 /** There the rules have the same time of day as the picture, or no monsters would come. */
 const NIGHT = TRY.includes('show=night');
 /** Which stage of the game it begins at, for ?stages. null: the game as it is. */
-const FROM = isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
+const HUNT = TRY.includes('show=hunt'), FROM = HUNT ? HUNT_STAGE : isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
 /** How long the Wartlock is seen standing before the last blow, in milliseconds and at least so many pictures. */
 const SEEN_FOR = 900, SEEN_PICTURES = 15;
 type Notes = SavedAdventure['notes'];
@@ -133,6 +134,7 @@ export class Alone {
     }, extra.testing, extra.gear, extra.intro) : null;
     this.you = this.world.join('You', 0, at && { ...at, facing: 0 });
     this.helpers = this.adventure && new Helpers(this.world, this.adventure, this.you, tell);
+    if (HUNT && this.helpers && this.adventure) { const { adventure } = this; this.helpers.hunts = friend => readyFriend(adventure, this.you, friend); }
     this.situation = TEST !== null && this.adventure ? new Situation(this.adventure, this.you, query, isLone(name)) : null;
     this.situation?.prepare();
     if (YARD && this.adventure) prepareYard(this.adventure, this.you);
@@ -294,6 +296,8 @@ export class Alone {
         else if (TRY.includes('show=station') && m.t === 'ask' && m.feature === 'testing' && 'step' in m.ask) { if (this.adventure) stationStep(this.adventure, m.ask.step); }
         else if (TRY.includes('show=station') && m.t === 'ask' && m.feature === 'testing' && 'supplies' in m.ask) { if (this.adventure) stationSupplies(this.adventure, you); }
         else if (TRY.includes('show=station') && m.t === 'ask' && m.feature === 'testing' && 'lucky' in m.ask) { if (this.adventure) stationLuck(this.adventure, m.ask.lucky); }
+        else if (HUNT && m.t === 'ask' && m.feature === 'testing' && m.ask.hunt === 'next') { if (this.adventure) tellHunt(this.adventure); }
+        else if (HUNT && m.t === 'ask' && m.feature === 'testing' && isHuntTry(m.ask.hunt)) { if (this.adventure) tryHunt(this.adventure, you, m.ask.hunt); }
         else if (m.t === 'ask' && m.feature === 'testing' && m.ask.raid === true) { if (this.adventure) tryRaid(this.adventure, you); }
         else this.adventure?.receive(you, m);
         break;
