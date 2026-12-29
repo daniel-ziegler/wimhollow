@@ -9,7 +9,7 @@ import { Batch, inkFill, inkLine, line } from '../ink';
 import { COLORS } from '../palette';
 import { AROUND, GARDEN_HEIGHT, type Plot } from '../forest/plot';
 import type { ThingState } from '../../../rules/things';
-import { disc, discSlowly, goalFlag, isAncient, lightFence, SAYS, spark, staff, stoneMouse } from './ancient';
+import { disc, discSlowly, flagWayOf, goalFlag, isAncient, lightFence, SAYS, spark, staff, stoneMouse } from './ancient';
 import { gently } from '../ahead';
 import { Hand } from './hand';
 import { rises } from './rising';
@@ -222,15 +222,23 @@ function family(garden: Garden, fencing: Fencing, middle: (bed: number) => THREE
 }
 
 /** What all old ones share. */
-let shares: { mouse: ReturnType<typeof stoneMouse>; staff: ReturnType<typeof staff>; goal: ReturnType<typeof goalFlag> } | null = null;
-const oldShapes = () => (shares ??= { mouse: stoneMouse(), staff: staff(), goal: goalFlag() });
+let shares: { mouse: ReturnType<typeof stoneMouse>; staff: ReturnType<typeof staff> } | null = null;
+const oldShapes = () => (shares ??= { mouse: stoneMouse(), staff: staff() });
+/** The flags at their goals, one for each way they are made. */
+const goals = new Map<string, ReturnType<typeof goalFlag>>();
+function goalFor(garden: Garden) {
+  const way = flagWayOf(garden), id = `${way.side} ${way.taller}`;
+  let goal = goals.get(id);
+  if (!goal) goals.set(id, goal = goalFlag(way));
+  return goal;
+}
 /** Where the flag of the first trail's garden comes into view: on the dirt path, from the ruin. */
 const FROM_WIM = { x: 67.6, z: 72 };
 /** One garden. `before` is the one that the flag comes from. */
 function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<typeof shared>, /** The round stone of an old one, if it is there already. */ stone?: ReturnType<typeof disc>) {
   const { garden } = fencing, { board } = garden, here = hereIn(garden), place = placeIn(garden), middle = (bed: number) => here([...board.beds[bed]!.middle]);
   let fixed: THREE.BufferGeometry | null = null;
-  const group = new THREE.Group(), still = new THREE.Group(), old = isAncient(garden), made = old ? oldShapes() : null, rise = old ? rises(garden, stone ?? disc(garden), SAYS.fence) : null;
+  const group = new THREE.Group(), still = new THREE.Group(), old = isAncient(garden), made = old ? { ...oldShapes(), goal: goalFor(garden) } : null, rise = old ? rises(garden, stone ?? disc(garden), SAYS.fence) : null;
   // Not marked as solid, so the shadows of the fence and the mice fall on it.
   if (!rise) for (const paint of [inkFill(), inkLine()]) { const mesh = new THREE.Mesh(fixed ??= fixtures(garden), paint); mesh.position.set(garden.x, 0, garden.z); still.add(mesh); }
   const mice = new Batch(made?.mouse.solid ?? shapes.mouse, false, line, old), seeds = new Batch(shapes.seed, false, line, old), flowers = new Batch(shapes.sunflower, false, line, old), ends = new Batch(made?.staff.solid ?? shapes.flag, !old, line, old), moles = new Batch(shapes.mole), hogs = board.hogs ? family(garden, fencing, middle) : null;
