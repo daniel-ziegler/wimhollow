@@ -5,6 +5,7 @@ import { INK_VALUES, inkFill, inkGlow, inkLine } from '../../src/client/view/ink
 import { ITEM_SHAPES } from '../../src/client/view/items';
 import { handLantern } from '../../src/client/view/furniture';
 import { lilyPail, pail } from '../../src/client/view/planter';
+import { silkPicture } from '../../src/client/view/gear/silk';
 import { harvestSickle } from '../../src/client/view/gear/worn';
 import { POSES } from './poses';
 
@@ -19,7 +20,9 @@ const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50), fill = inkFi
 chalk.fragmentShader = chalk.fragmentShader.replace(/void main\(\) \{[^]*$/, 'void main() { o = vec4(1.); }');
 
 /** Pictures of an item that looks different at times, by the name of their file. */
-const MORE: Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }> = { 'harvest_sickle-amber': () => harvestSickle('whet_amber'), 'harvest_sickle-silver': () => harvestSickle('whet_silver'), 'pail-full': () => ({ solid: pail(1) }), 'pail_lily-full': () => ({ solid: lilyPail(1) }) };
+const MORE: Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }> = {
+  pale_silk: () => silkPicture('pale'), blue_silk: () => silkPicture('blue'), violet_silk: () => silkPicture('violet'), golden_silk: () => silkPicture('golden'),
+  'harvest_sickle-amber': () => harvestSickle('whet_amber'), 'harvest_sickle-silver': () => harvestSickle('whet_silver'), 'pail-full': () => ({ solid: pail(1) }), 'pail_lily-full': () => ({ solid: lilyPail(1) }) };
 const shapeOf = (item: ItemId) => (OTHERS[item] ?? MORE[item] ?? ITEM_SHAPES[item])();
 
 /** `outlined`: only white lines, for a recipe that nobody has made yet. */
