@@ -289,7 +289,7 @@ export const bullet = (html: string) => `<p class="fx"><i class="dot"></i><span>
 /** What a patch can lack where it lies. */
 const LACKS = {
   gear: 'gear', patch: 'a patch', any: 'gear or a patch', weapon: 'your weapon', offhand: 'your off-hand', boots: 'your boots', pendant: 'your pendant', pocket: 'an empty pocket', helped: 'gear or a patch that Efficacy helps', helped_patch: 'a patch that Efficacy helps', element: 'your weapon, your boots or a patch that can have an element', element_patch: 'an element patch', worn: 'your weapon, off-hand or boots', holder: 'your weapon or your boots',
-  energy: 'a pendant with Energy', connected: `your pendant or a connected ${ITEMS.glass_bead.name}`, draws: 'a patch that uses Energy', trigger: 'gear or a patch that triggers it', triggered: 'a patch that can be triggered', other: 'other gear than what triggers it', points: 'a patch that points at it', behind: 'a patch behind it that helps what it points at',
+  energy: 'a pendant with Energy', connected: `your pendant, a connected ${ITEMS.glass_bead.name} or a connected patch of a chain`, draws: 'a patch that uses Energy', trigger: 'gear or a patch that triggers it', triggered: 'a patch that can be triggered', other: 'other gear than what triggers it', points: 'a patch that points at it', behind: 'a patch behind it that helps what it points at',
 } as const;
 export interface Lack { readonly what: keyof typeof LACKS | { readonly kind: Kind } | { readonly tag: Tag }; readonly at?: At; readonly place?: Place }
 /** Why a patch does nothing where it lies. item: the piece at its arrow, or the patch that stops it. */
