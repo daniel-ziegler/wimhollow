@@ -1,0 +1,16 @@
+.isles-try { padding: .5rem .7rem; border-radius: .8rem; background: rgb(24 28 52 / .82); color: #fff8e4; font: 700 .82rem/1.35 Nunito, sans-serif; pointer-events: auto; width: 19rem; box-sizing: border-box; }
+.isles-try p { margin: .25rem 0; }
+.isles-try summary { font: 800 1.1rem/1.4 Nunito, sans-serif; color: #8ff5df; cursor: pointer; }
+.isles-try .facts { color: #d9d4ec; font-weight: 600; }
+.isles-try .facts b, .isles-try .says { color: #ffdf86; }
+.isles-try .row, .isles-try .all { display: flex; flex-wrap: wrap; gap: .3rem; margin: .35rem 0; }
+.isles-try .all { flex-wrap: nowrap; gap: .2rem; }
+.isles-try .all button { padding: 0; min-width: 0; flex: 1; }
+.isles-try button { min-height: 2rem; min-width: 1.6rem; padding: .1rem .6rem; font-size: .8rem; white-space: nowrap; }
+.isles-try button[aria-pressed='true'] { background: #8ff5df; color: #181c34; }
+@media (max-width: 740px), (max-height: 500px) {
+  .isles-try { position: relative; z-index: 30; width: min(18rem, 72vw); padding: .25rem .55rem; font-size: .72rem; line-height: 1.25; }
+  .isles-try summary { font-size: .9rem; }
+  .isles-try button { min-height: 1.9rem; min-width: 1.9rem; font-size: .7rem; padding: 0 .5rem; }
+  .isles-try p { margin: .1rem 0; } .isles-try .row, .isles-try .all { margin: .2rem 0; }
+}

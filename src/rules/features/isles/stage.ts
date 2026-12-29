@@ -1,0 +1,239 @@
+// What a camp is made of (/?test=camps): stakes, gates that fall, enemies that wake together, things that can be hit, ground that is about to hurt, and what rolls.
+// Each camp has a file of its own beside this one and only says what stands where and what happens. index.ts runs them.
+import type { Adventure } from '../../adventure';
+import { STEP_MS } from '../../config';
+import { GROUNDS, isleAt, onIsle, type At, type IsleId } from '../../isles-land';
+import type { ItemId, Items } from '../../items';
+import { far } from '../../numbers';
+import type { LandmarkLook, Thing } from '../../things';
+import type { Player } from '../../world';
+import { isIn, type Mark } from '../bosses/marks';
+import { addFoe, canFight, harm, hurtPlayer, impsIn, isDown, removeFoe, removeImp, rouse, spawnFoe, stun, type Foe } from '../combat';
+import { luckyFind } from '../drops';
+import type { Imp } from '../imps';
+import { fullHealth, kindOf, type ImpKind } from '../kinds';
+import { lastsAt } from '../kinds/lasting';
+import { rankOf, TIER_IDS, type TierId } from '../kinds/ranks';
+
+type Spot = { readonly x: number; readonly z: number };
+/** Who is there and where: its kind, its step on the ladder, and the spot. */
+export type Who = readonly [kind: ImpKind, tier: TierId, right: number, up: number];
+/** For how many people a camp is, and what everyone there gets for it. It is there once a night, so it is worth more than a camp that is soon full again. */
+export interface Camp {
+  readonly name: string;
+  /** What it is about, for whoever tries it. */
+  readonly line: string;
+  readonly people: string;
+  readonly gives: Items;
+  /** With a find that each person doesn't have yet, if there is one. */
+  readonly rare?: true;
+  /** What else there is to get, in words. */
+  readonly bonus?: string;
+  build(stage: Stage): void;
+}
+/** How dangerous the part of the game is that these camps are for, see kinds/lasting.ts. */
+const DANGER = 0.4;
+const STRONG = TIER_IDS.indexOf('elite');
+/** Bosses of a camp take this part of their health from what the camp itself does, and all others that. */
+const TAKES = { strong: 0.12, small: 0.5 } as const;
+/** From this near to one that fights, the others of its squad come along. */
+const TOGETHER = 10;
+
+export class Squad {
+  readonly foes: Imp[] = [];
+  /** They notice nobody by themselves. */
+  sleeps = false;
+  constructor(readonly near: number) {}
+  get left() { return this.foes.filter(f => f.hp > 0).length; }
+  get fights() { return this.foes.some(f => f.hp > 0 && f.target !== null); }
+}
+export interface Gate { readonly open: boolean; fall(): void }
+/** What browsers hear about a camp. */
+export type IsleNews =
+  | { t: 'mark'; mark: Mark; ms: number; /** Nobody is hit there, though it lies in the mark. */ safe?: readonly Spot[] }
+  | { t: 'roll'; id: number; x: number; z: number; way: number; long: number; speed: number; wide: number }
+  | { t: 'burst'; x: number; z: number; radius: number; look: 'spores' | 'dust' | 'wind'; way?: number }
+  | { t: 'bump'; id: number }
+  | { t: 'sound'; what: 'horn' | 'gate' | 'break' | 'coin' | 'out' }
+  | { t: 'links'; links: readonly (readonly [x: number, z: number, look: LampLook, to: number])[] }
+  | { t: 'asleep'; ids: readonly number[] }
+  | { t: 'sack'; id: number | null; left: number }
+  | { t: 'begin' }
+  | { t: 'state'; isle: IsleId; says: string; left: number; done: boolean };
+export type LampLook = 'lampred' | 'lampgold' | 'lampteal';
+
+export class Stage {
+  private readonly things: Thing[] = [];
+  private readonly targets = new Map<number, Foe>();
+  private readonly squads: Squad[] = [];
+  private readonly steps: (() => void)[] = [];
+  private readonly laters: { at: number; run(): void }[] = [];
+  private readonly rolls: { x: number; z: number; way: number; went: number; long: number; speed: number; wide: number; damage: number; hit: Set<unknown> }[] = [];
+  private numbers = 0;
+  private told = '';
+  private asleep = '';
+  /** What it says in the panel right now. */
+  says = '';
+  done = false;
+  /** What else the chest gives, on top of what the camp always gives. */
+  extra: Items = {};
+  constructor(readonly adventure: Adventure, readonly id: IsleId, readonly camp: Camp) {
+    this.news({ t: 'begin' });
+    camp.build(this);
+    this.tell();
+  }
+
+  get now() { return this.adventure.now; }
+  at(right: number, up: number) { const { x, z } = onIsle(this.id, [right, up]); return { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 }; }
+  news(news: IsleNews) { this.adventure.news('isles', news as never); }
+  /** Everyone on this island, also who is knocked out. */
+  get here(): Player[] { return [...this.adventure.players.values()].filter(p => isleAt(p.x, p.z) === this.id); }
+  /** Those who can fight. */
+  get able(): Player[] { return this.here.filter(p => !isDown(this.adventure, p)); }
+  nearest(to: Spot, within = Infinity): Player | null { return this.able.filter(p => far(p, to) < within).sort((a, b) => far(a, to) - far(b, to))[0] ?? null; }
+  each(run: () => void) { this.steps.push(run); }
+  later(ms: number, run: () => void) { this.laters.push({ at: this.now + ms, run }); }
+
+  put(look: LandmarkLook, right: number, up: number, turn = 0): Thing { return this.stand(look, this.at(right, up), turn); }
+  private stand(look: LandmarkLook, { x, z }: Spot, turn = 0): Thing { this.adventure.clearGround(x, z); const thing = this.adventure.add('landmark', x, z, { look, turn }); this.things.push(thing); return thing; }
+  change(thing: Thing, look: LandmarkLook) { if (this.adventure.things.has(thing.id)) this.adventure.change(thing, { look }); }
+  private row(look: LandmarkLook, spots: readonly At[], apart: number): Thing[] {
+    return spots.slice(1).flatMap(([r, u], i) => { const [a, b] = spots[i]!, parts = Math.max(1, Math.round(Math.hypot(r - a, u - b) / apart)); return Array.from({ length: parts + (i === spots.length - 2 ? 1 : 0) }, (_, n) => this.put(look, a + (r - a) * n / parts, b + (u - b) * n / parts, n % 4)); });
+  }
+  /** Stakes from spot to spot, close enough together that nobody gets through. */
+  fence(...spots: At[]) { this.row('stakes', spots, 0.86); }
+  /** The same until something makes it fall. */
+  gate(from: At, to: At, shut: LandmarkLook = 'stakes', fallen: LandmarkLook = 'stakesdown'): Gate {
+    const posts = this.row(shut, [from, to], shut === 'stakes' ? 0.86 : 1.1), own = this;
+    let open = false;
+    return { get open() { return open; }, fall() { if (open) return; open = true; for (const p of posts) own.change(p, fallen); own.news({ t: 'sound', what: 'gate' }); } };
+  }
+
+  squad(who: readonly Who[], { near = 7, sleeps = false }: { near?: number; sleeps?: boolean } = {}): Squad {
+    const squad = new Squad(near);
+    squad.sleeps = sleeps;
+    for (const one of who) this.foe(squad, one);
+    this.squads.push(squad);
+    return squad;
+  }
+  /** One more for a squad. goal: where it walks as long as nobody hits it. */
+  foe(squad: Squad, [kind, tier, right, up]: Who, { goal, lasts = 1 }: { goal?: { x: number; z: number }; lasts?: number } = {}): Imp | null {
+    const { adventure } = this, want = this.at(right, up), rank = rankOf(tier);
+    for (let i = 0; i < 40; i++) {
+      const out = Math.sqrt(i) * 0.4, x = want.x + Math.sin(i * 2.4) * out, z = want.z + Math.cos(i * 2.4) * out, imp = spawnFoe(adventure, kind, x, z, goal ? { goal, reach: 0 } : null, rank, lastsAt(kind, DANGER, rank) * lasts);
+      if (!imp) continue;
+      imp.facing = Math.atan2(onIsle(this.id, [right, up - 1]).x - want.x, onIsle(this.id, [right, up - 1]).z - want.z);
+      if (squad.sleeps) { imp.rests = true; imp.stroll = { x, z, until: Infinity }; }
+      squad.foes.push(imp);
+      return imp;
+    }
+    return null;
+  }
+  wake(squad: Squad, foes: readonly Imp[] = squad.foes) {
+    if (foes.length === squad.foes.length) squad.sleeps = false;
+    for (const imp of foes) if (imp.rests) { imp.rests = false; imp.stroll = { x: imp.x, z: imp.z, until: 0 }; const who = this.nearest(imp); if (who && imp.hp > 0) rouse(this.adventure, [imp], who); }
+  }
+  /** All of them go for the closest person, wherever that is. */
+  send(squad: Squad) { squad.sleeps = false; this.wake(squad); for (const imp of squad.foes) { const who = this.nearest(imp); if (who && imp.hp > 0 && imp.target === null) { imp.returning = false; rouse(this.adventure, [imp], who); } } }
+
+  /** Something that weapons reach. hit is called for each blow. Returns how to take that away again. */
+  target(thing: Thing, radius: number, hit: (player: Player, dir: number) => void): () => void {
+    let last = -Infinity;
+    const foe: Foe = { aside: true, x: thing.x, z: thing.z, radius, hit: (player, _damage, dir) => { if (this.now - last < 120) return; last = this.now; this.news({ t: 'bump', id: thing.id }); hit(player, dir); }, harm() {} };
+    addFoe(this.adventure, foe); this.targets.set(thing.id, foe);
+    return () => { removeFoe(this.adventure, foe); this.targets.delete(thing.id); };
+  }
+
+  /** The ground shows that something comes down there, and then it does. */
+  warn(mark: Mark, ms: number, then: () => void, safe?: readonly Spot[]) { this.news({ t: 'mark', mark, ms, ...(safe && { safe }) }); this.later(ms, then); }
+  /** Hurts whoever stands there, enemies too. way: where it throws them, or away from its middle. */
+  strike(mark: Mark, { damage = 16, push = 1, way, foes = 1, stuns = 0, spares }: { damage?: number; push?: number; way?: number; foes?: number; stuns?: number; spares?: (p: Spot) => boolean } = {}) {
+    for (const p of this.able) if (isIn(mark, p) && !spares?.(p)) hurtPlayer(this.adventure, p, damage, way ?? Math.atan2(p.x - mark.x, p.z - mark.z), push);
+    if (foes) for (const imp of this.foesHere) if (isIn(mark, imp) && !spares?.(imp)) this.hurt(imp, foes, stuns);
+  }
+  /** Counts as if the closest person had done it, so that they get what it drops. */
+  hurt(imp: Imp, part = 1, stuns = 0) {
+    const who = this.nearest(imp) ?? this.here[0];
+    if (!who || imp.hp <= 0) return;
+    harm(this.adventure, who, imp, Math.ceil(fullHealth(kindOf(imp), imp, true) * part * (imp.rank >= STRONG ? TAKES.strong : TAKES.small)));
+    if (stuns && imp.hp > 0) stun(this.adventure, imp, stuns);
+  }
+  get foesHere() { return [...impsIn(this.adventure).values()].filter(i => i.state !== 'dead' && isleAt(i.x, i.z) === this.id); }
+  /** Something round that rolls straight on, over everybody in its way. */
+  roll(from: Spot, way: number, long: number, speed: number, wide: number, damage: number) {
+    this.rolls.push({ ...from, way, went: 0, long, speed, wide, damage, hit: new Set() });
+    this.news({ t: 'roll', id: ++this.numbers, ...from, way, long, speed, wide });
+  }
+
+  /** The chest at the end, for everyone who is on the island. It opens once nobody guards it, as in every camp. */
+  chest(right: number, up: number, more: { gives?: Items; /** Only enemies this near keep it shut. */ near?: number; /** Another word than the camp's own, if it can't be opened yet. */ shut?: () => string | null; opened?: () => void } = {}) {
+    const { x, z } = this.at(right, up), thing = this.adventure.add('camp_chest', x, z, { region: 'isle', ...(more.near && { near: more.near }) });
+    this.things.push(thing);
+    this.chests.set(thing.id, { gives: more.gives, shut: more.shut, opened: more.opened });
+    return thing;
+  }
+  private ends = false;
+  /** The one that ends the camp, for once everyone in it is beaten. */
+  lastChest(right: number, up: number) { this.ends = true; this.chest(right, up, { opened: () => this.finish() }); }
+  readonly chests = new Map<number, { gives: Items | undefined; shut: (() => string | null) | undefined; opened: (() => void) | undefined }>();
+  give(items: Items, rare = false) {
+    for (const p of this.here) {
+      const find = rare ? luckyFind(this.adventure, p) : null, all = { ...items, ...(find && { [find]: 1 }) };
+      this.adventure.give(p, all);
+      const best = find ?? (Object.keys(items) as ItemId[])[0];
+      if (best) this.adventure.news('bag', { got: best }, p);
+    }
+    this.news({ t: 'sound', what: 'coin' });
+  }
+  /** The camp is beaten for tonight, and everyone there gets what it gives. */
+  finish(says = 'Camp cleared. It is full again tomorrow night.') {
+    if (this.done) return;
+    this.done = true; this.says = says;
+    const all: Partial<Record<ItemId, number>> = { ...this.camp.gives };
+    for (const [item, many] of Object.entries(this.extra) as [ItemId, number][]) all[item] = (all[item] ?? 0) + many;
+    this.give(all, this.camp.rare);
+  }
+
+  private tell() {
+    if (this.ends && !this.done && !this.foesHere.length) this.says = 'All beaten. Open the chest.';
+    const left = this.foesHere.length, what = `${this.says}|${left}|${this.done}`;
+    if (what === this.told) return;
+    this.told = what;
+    this.news({ t: 'state', isle: this.id, says: this.says, left, done: this.done });
+  }
+
+  step() {
+    const { adventure } = this;
+    // Whoever woke up again after falling is brought back to the way in.
+    for (const p of adventure.players.values()) if (!isDown(adventure, p) && isleAt(p.x, p.z) !== this.id) { const { x, z } = onIsle(this.id, GROUNDS[this.id].begins); adventure.moveTo(p, x, z); }
+    for (const s of [...this.laters]) if (this.now >= s.at) { this.laters.splice(this.laters.indexOf(s), 1); s.run(); }
+    for (const squad of this.squads) {
+      const up = squad.foes.filter(f => f.hp > 0);
+      if (squad.sleeps) continue;
+      const fighting = up.filter(f => f.target !== null);
+      for (const imp of up) {
+        if (imp.target !== null || imp.returning || imp.rests || imp.orders) continue;
+        const other = fighting.find(f => far(f, imp) < TOGETHER), who = (other && adventure.players.get(other.target!)) ?? this.nearest(imp, squad.near);
+        if (who && canFight(adventure, who)) rouse(adventure, [imp], who);
+      }
+    }
+    for (const r of [...this.rolls]) {
+      const move = r.speed * STEP_MS / 1000;
+      r.x += Math.sin(r.way) * move; r.z += Math.cos(r.way) * move; r.went += move;
+      for (const p of this.able) if (!r.hit.has(p) && far(p, r) < r.wide + 0.25) { if (hurtPlayer(adventure, p, r.damage, r.way, 2.2)) r.hit.add(p); }
+      for (const imp of this.foesHere) if (!r.hit.has(imp) && far(imp, r) < r.wide + kindOf(imp).radius) { r.hit.add(imp); this.hurt(imp, 1.3, 1200); }
+      if (r.went >= r.long) this.rolls.splice(this.rolls.indexOf(r), 1);
+    }
+    for (const run of this.steps) run();
+    const ids = this.squads.flatMap(s => s.foes).filter(f => f.rests && f.hp > 0).map(f => f.id), asleep = ids.join();
+    if (asleep !== this.asleep) { this.asleep = asleep; this.news({ t: 'asleep', ids }); }
+    this.tell();
+  }
+
+  /** Takes all of it away. */
+  clear() {
+    for (const imp of [...impsIn(this.adventure).values()]) removeImp(this.adventure, imp);
+    for (const foe of this.targets.values()) removeFoe(this.adventure, foe);
+    for (const thing of this.things) if (this.adventure.things.has(thing.id)) this.adventure.remove(thing);
+  }
+}

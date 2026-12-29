@@ -3,7 +3,7 @@
 import { TESTS_PATH, type OpenTest } from '../../rules/notes';
 import { VERSION, fetchPage, reloadBehindPicture } from '../still';
 import { labOf } from '../../rules/lab';
-import { onAnswered, onOpened, openEntry } from './answered';
+import { onAnswered, onOpened, openEntry, without } from './answered';
 import { REST } from '../address';
 import { hasSetup, setupNow } from './setup';
 import { hideSection, section, sidesOn as sides } from './sides';
@@ -87,8 +87,8 @@ export class Newer {
       const again = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload' && sessionStorage.getItem(`${TRYING}-${PAGE}`), id = REST ?? (openEntry()?.id || again || this.page), open = LIST.find(f => f.id === id);
       if (open) this.take(open);
       // So that loading it again, or passing the link on, comes back to this one.
-      if (REST !== null) { const here = new URL(location.href); here.searchParams.set('item', REST); history.replaceState(null, '', here); }
-      else onOpened(() => { const entry = openEntry(), f = entry && LIST.find(l => l.id === entry.id); if (f && f.id !== this.page) { this.page = f.id; this.take(f); } this.show(); });
+      if (REST !== null) this.address(REST);
+      onOpened(() => { const entry = openEntry(), f = entry && LIST.find(l => l.id === entry.id); if (f && f.id !== this.page) { this.page = f.id; this.take(f); if (REST !== null) this.address(f.id); } this.show(); });
       this.show();
       window.addEventListener('keydown', e => { if (e.code === HIDES && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLElement && e.target.matches('input:not([type="range"], [type="checkbox"]), textarea, select, [contenteditable]'))) this.hide(!document.body.classList.contains('only-play')); });
     } else bar.hidden = true;
@@ -105,7 +105,9 @@ export class Newer {
   private shine() { this.box.classList.remove('shines'); void this.box.offsetWidth; this.box.classList.add('shines'); }
 
   private press(label: string, title: string, act: () => void, name = '') { const b = make('button', name, label); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', () => { b.blur(); act(); }); return b; }
-  private begin(f: ToTry) { chosen.id = ''; if (SMALL.matches) this.open = false; this.take(f); this.page = f.id; this.went = performance.now(); attempt(f); this.show(); }
+  /** So that loading the page again comes back to this one. */
+  private address(id: string) { const here = new URL(location.href); here.searchParams.set('item', id); history.replaceState(null, '', here); }
+  private begin(f: ToTry) { chosen.id = ''; if (SMALL.matches) this.open = false; this.take(f); this.page = f.id; this.went = performance.now(); if (without.loads?.has(f.id)) this.address(f.id); attempt(f); this.show(); }
   private leaves(f: ToTry) { this.before = [...this.before.filter(id => id !== f.id), f.id].slice(-STEPS); keptHere.write(BEFORE, this.before); }
   /** The one before, also when it was answered, so that a wrong press can be put right. */
   private earlier() { return this.before.map(id => LIST.find(f => f.id === id)).findLast(f => f && f !== this.now); }
@@ -196,7 +198,7 @@ export class Newer {
     list.hidden = !open; document.body.classList.toggle('to-try-open', open);
     if (!now) return;
     // The page that “Next” or an answer opens. A newer version is there instead, once it is known.
-    const then = this.following(now); makeReady(then && !this.version ? `/?test=rest&item=${then.id}` : null);
+    const then = this.following(now); makeReady(then && !this.version && !without.loads?.has(then.id) ? `/?test=rest&item=${then.id}` : null);
     const name = make('p', '', trying ? now.name : left.length ? `Next: ${now.name}` : 'You gave feedback on everything'), buttons = make('div', 'buttons');
     name.title = [now.name, now.line].filter(Boolean).join(': ');
     if (trying || left.length) this.title(name, now);
