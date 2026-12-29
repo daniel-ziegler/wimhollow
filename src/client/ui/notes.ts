@@ -8,6 +8,7 @@ import { enter, status } from '../connection';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
 import { chipName } from '../speed';
+import { lastDark } from '../view/dark';
 import { moment } from '../view/sky';
 import type { View } from '../view/view';
 import { Comments } from './comments';
@@ -265,7 +266,7 @@ export class Notes {
       setup: setupNow(), build: __BUILD__, pull: __PULL__?.number ?? null, world, alone, land: game.landName, address: `${location.pathname}${location.search}`,
       at: [round(x), round(z)], facing: round(facing), zoom: round(view.zoomed), pointer: mouse && [round(mouse.x), round(mouse.z)], time: phaseAt(moment()).phase,
       health: [fight.health, fight.most], worn: game.worn, board: boardNow()?.pieces.map(p => p.item) ?? null, bag: game.bag, using: using(), people: [...game.people.values()].map(p => p.name), corrections: game.corrections,
-      shows: this.shows(), errors: this.errors, window: [innerWidth, innerHeight, devicePixelRatio], touch: hands.touch, draws: info.render.calls, chip: chipName(view.renderer.getContext() as WebGL2RenderingContext), browser: navigator.userAgent,
+      shows: this.shows(), errors: this.errors, dark: lastDark(), window: [innerWidth, innerHeight, devicePixelRatio], touch: hands.touch, draws: info.render.calls, chip: chipName(view.renderer.getContext() as WebGL2RenderingContext), browser: navigator.userAgent,
     };
   }
   /** The words on the screen. */
