@@ -23,6 +23,7 @@ import { WHAT_NOW, moments } from '../moments';
 import { RecipeCard, sign, spray, type Unlocked } from '../recipe-card';
 import { isArriving } from '../../arriving';
 import { carrying } from './carry';
+import { wheelTurns } from '../wheel';
 import { chestPage, chestWindow, shelvesOf } from './chest-window';
 import { offAtOnce, wearsAtOnce } from '../quick-gear';
 import { backIn, gearSlots, slotFor, toolSlots } from './gear';
@@ -87,6 +88,8 @@ const ANGRY = 12, LOOKS_EVERY = 250;
 const CALL_MS = 4000;
 /** How long the tooltip of what you take in hand stays, and in a fight, in milliseconds. */
 const TIP_MS = 2800, TIP_IN_FIGHT_MS = 1500;
+/** How long the scroll wheel rests before what it stopped at counts for everyone else. */
+const RESTS_MS = 150;
 /** How far a press moves before it is a drag, in pixels. */
 const DRAG = 7;
 /** Milliseconds: how long a chest gets to open before what was in it is said, how long after closing something else, and for how long after a puzzle whatever comes is from it. */
@@ -142,6 +145,8 @@ export const bag: StartScreen = app => {
   let made: ItemId | null = null, found = false;
   const lay = (next: Slots) => { slotted = next; bar = next.bar; };
   const stacksOf = (item: ItemId) => stacksIn(game.bag, slotted, item);
+  /** Everyone hears what you hold, and its card shows, only once the wheel rests, and not for all that it passes. */
+  let turning = false, rests = 0;
   /** The stack in a slot. In the one for what is new, it is the last stack, because the others were there before. */
   const stackIn = (slot: number): Stack | undefined => { const item = inSlot(slot); return !item ? undefined : slot === FRESH ? stacksOf(item).at(-1) : stacksOf(item).find(stack => stack.slot === slot); };
   /** What is in a slot, that one included. */
@@ -155,7 +160,7 @@ export const bag: StartScreen = app => {
   /** Your last swing, and how far the weapon was out in the last picture. */
   let swung: unknown, out = 0;
   /** Tells everyone what you hold. */
-  const tell = () => { const item = inSlot(hand), now = item ? `${item} ${hand}` : ''; if (now !== told) { told = now; app.ask('bag', { hand: item, at: hand }); } app.hold(item); };
+  const tell = () => { const item = inSlot(hand), now = item ? `${item} ${hand}` : ''; if (now !== told && !turning) { told = now; app.ask('bag', { hand: item, at: hand }); } app.hold(item); };
   let wide = false, open = false, page: 'items' | 'board' | 'recipes' | 'cooking' | 'outfits' = 'items', dish: DishId | 'how' | null = null, group: Kind | null = null, shown: RecipeId | null = null, note = '';
   /** Whether the patchwork has a window of its own. */
   let apart = kept.read<boolean>('board-apart') === true;
@@ -268,7 +273,7 @@ export const bag: StartScreen = app => {
   onExplain(() => { if (open && shown) draw(); });
   /** Shows for a moment what you just took in hand, only the very first time you do, also after the page was loaded again. */
   const peeked = new Set<ItemId>(kept.read<ItemId[]>('peeked') ?? []);
-  const peek = () => { const item = inSlot(hand); if (!item || peeked.has(item)) return; if (!open && hand !== null && !busy()) { peeked.add(item); kept.write('peeked', [...peeked]); tip?.peek(hotbar.querySelector(`[data-slot="${hand}"]`), inFight() ? TIP_IN_FIGHT_MS : TIP_MS); } };
+  const peek = () => { const item = inSlot(hand); if (!item || turning || peeked.has(item)) return; if (!open && hand !== null && !busy()) { peeked.add(item); kept.write('peeked', [...peeked]); tip?.peek(hotbar.querySelector(`[data-slot="${hand}"]`), inFight() ? TIP_IN_FIGHT_MS : TIP_MS); } };
   const fresh = () => (old ? [...game.recipes].filter(id => !old!.has(id)) : []);
   /** By its id, because this is asked in every picture and looking through the page for it takes long. */
   const isShown = (id: string) => document.getElementById(id)?.hidden === false;
@@ -671,6 +676,18 @@ export const bag: StartScreen = app => {
   function putAside() { const item = inSlot(hand), slot = hand; if (!item || slot === null) return; take(null); waits = { item, slot, bar, had: count(item) }; }
   /** What you crafted more of and have in the bar anyway gives up the slot for new things once you put it away. */
   function clears() { if (hand !== FRESH && made && bar.includes(made)) { made = null; app.ask('bag', { item: null, slot: FRESH }); } }
+  /** The scroll wheel goes through what is in the bar, and between the last and the first through empty hands. */
+  function turn(way: 1 | -1) {
+    if (busy()) return;
+    const stops = [null, ...[...bar.keys(), FRESH].filter(slot => { const item = inSlot(slot); return item && count(item); })], at = Math.max(0, stops.indexOf(hand ?? waits?.slot ?? null));
+    const next = stops[(at + way + stops.length) % stops.length]!;
+    if (next === hand) return;
+    leaveBench();
+    tip?.hide();
+    turning = true; take(next); turning = false;
+    clearTimeout(rests);
+    rests = window.setTimeout(() => { tell(); peek(); }, RESTS_MS);
+  }
   function choose(id: RecipeId) {
     const on = !chosen.includes(id);
     if (on && chosen.length >= MOST_CHOSEN) { note = `You can gather for ${MOST_CHOSEN} recipes at most. Stop one first.`; draw(); return; }
@@ -687,6 +704,10 @@ export const bag: StartScreen = app => {
     const slot = (e.target as Element).closest<HTMLElement>('[data-slot]');
     if (slot) { leaveBench(); take(Number(slot.dataset.slot)); (document.activeElement as HTMLElement | null)?.blur(); }
   });
+  const turnsOf = wheelTurns();
+  hotbar.addEventListener('wheel', e => { e.preventDefault(); const way = turnsOf(e); if (way) turn(way); }, { passive: false });
+  // What Wim says hangs over the land, where the mouse often is.
+  hud.addEventListener('wheel', e => { if (e.defaultPrevented || e.ctrlKey || !(e.target as Element).closest('.wim-says')) return; e.preventDefault(); const way = turnsOf(e); if (way) turn(way); }, { passive: false });
   satchel.addEventListener('click', () => { leaveBench(); toggle(); });
   handOver.showRecipe = id => {
     leaveBench();
@@ -946,6 +967,7 @@ export const bag: StartScreen = app => {
       }
       gift.frame(seconds); card.frame(seconds); leaves.frame(seconds);
     },
+    turn(way) { turn(way); return true; },
     key(code) {
       if (code === 'KeyI') { toggle(); return true; }
       if (code === 'KeyP' && boardPage() && !chest()) {

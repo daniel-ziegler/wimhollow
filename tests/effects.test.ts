@@ -52,14 +52,16 @@ describe('what a tooltip says about stacks is what happens', () => {
     for (let i = many; i <= most; i += many) { f.hit(element); expect(f.on(element)).toBe(uses && i === most ? 0 : i); }
     if (!uses) { f.hit(element); expect(f.on(element)).toBe(most); }
   });
-  it('Shadow makes only your enemy with the most stacks take more, and once that is full, the next one too', () => {
+  it('Shadow makes only your enemy with the most stacks take more, and another one only once that is full as well', () => {
     const f = fight(), { part } = ELEMENTALS.shadow.hold.marks!, { most } = ELEMENTALS.shadow, other = spawnFoe(f.adventure, 'imp', f.foe.x + 4, f.foe.z)!;
     other.hp = f.foe.hp = 1e6; f.run(3000);
     const more = (who: typeof other) => { const had = who.hp; soak(f.adventure, f.ada, ['shadow'], [{ who, damage: 100 }]); return (had - who.hp) / 100; };
     for (let i = 0; i < 5; i++) more(f.foe);
     expect(more(other)).toBe(0);
     while (stacksOn(f.adventure, f.foe, 'shadow') < most) more(f.foe);
-    expect(more(f.foe)).toBeCloseTo(part * most); expect(more(other)).toBeCloseTo(part * stacksOn(f.adventure, other, 'shadow'));
+    expect(more(f.foe)).toBeCloseTo(part * most); expect(more(other)).toBe(0);
+    while (stacksOn(f.adventure, other, 'shadow') < most) more(other);
+    expect(more(f.foe)).toBeCloseTo(part * most); expect(more(other)).toBeCloseTo(part * most);
   });
   it('Burn deals its damage each second for each stack, however hard the hits are', () => {
     const each = (stateEffects('fire').map(e => e.does).find(d => d.k === 'damage') as { much: number }).much;

@@ -5,7 +5,6 @@
 // "npm run balance:farm -- whirl,hive" does only those. SEEDS=3 looks at three worlds.
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
 import { WALK_SPEED } from '../../src/rules/config';
-import { evenOut } from '../../src/rules/features/camps';
 import { densOf, HERO } from '../../src/rules/features/combat';
 import { DENS, type Den } from '../../src/rules/features/dens';
 import { IMP_KIND_IDS, type ImpKind } from '../../src/rules/features/kinds';
@@ -42,9 +41,9 @@ for (let seed = 1; seed <= SEEDS; seed++) {
   const luck = random(seed * 7001 + 3), adventure = new Adventure(new World(land as never), NEW_ADVENTURE, { now: () => now, random: luck, ...quiet() } as never, true, true);
   // Two of the three big bosses are beaten and some days have gone by: half of what makes homes harder late in a game.
   adventure.remember('guide:step', 99); adventure.remember('seamantis:back', 1); adventure.remember('bellwether:back', 1); adventure.remember('tiers:days', [16, 0]);
-  const dens = densOf(adventure).finish(), inner = dens as unknown as { size(den: Den): number; fromStart(den: Den): number }, backOf = (den: Den) => (dens as { backOf?(den: Den): number }).backOf?.(den) ?? DENS.back;
+  const dens = densOf(adventure).finish(), inner = dens as unknown as { size(den: Den): number }, backOf = (den: Den) => (dens as { backOf?(den: Den): number }).backOf?.(den) ?? DENS.back;
   /** Who is in a home when it fills up. */
-  const fill = (den: Den): Foe[] => { const rolled = ranksFor(adventure, den, inner.fromStart(den), inner.size(den)), ranks = den.crew ? evenOut(den.crew[0]!, rolled, !!den.group) : rolled; return ranks.map((rank, i) => ({ kind: den.crew?.[i % den.crew.length] ?? den.kind, rank })); };
+  const fill = (den: Den): Foe[] => { const ranks = dens.ranksOf(den, inner.size(den), true); return ranks.map((rank, i) => ({ kind: den.crew?.[i % den.crew.length] ?? den.kind, rank })); };
   const hunt = (kind: ImpKind, start: Den, all: readonly Den[], people: number): Row => {
     const near = all.filter(d => Math.hypot(d.x - start.x, d.z - start.z) < REACH).map(den => ({ den, due: 0, foes: fill(den), last: -1 })), rounds: number[] = [], used = new Set<Den>();
     let t = 0, health = 1, at: { x: number; z: number } = start, kills = 0, hurt = 0;
