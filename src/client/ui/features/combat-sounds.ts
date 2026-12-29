@@ -4,6 +4,7 @@ import { spinning } from '../../../rules/features/twirl';
 import { kinOf, moveIn } from '../../../rules/features/combat';
 import { fightOf, whenOf, type Happening } from '../../fight';
 import type { Game } from '../../game';
+import { music } from '../../music';
 import { soundVolume } from '../../volume';
 import { BOSS_SOUNDS } from './boss-sounds';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
@@ -61,8 +62,8 @@ export class FightSounds {
     return h.t !== 'beaten';
   }
 
-  /** The rain that Becca chose. Like the songs, its file has the last second before the loop and the first one after it. `long` is the loop, in seconds, and `loud` keeps it under the music. docs/guide/music.md says where it is from. */
-  private readonly drizzle = { file: '/sounds/rain.mp3', long: 48, loud: 0.9 };
+  /** The rain that Becca chose. Like the songs, its file has the last second before the loop and the first one after it. `long` is the loop, in seconds, and `loud` keeps it under the music, and `hushed` is what is left of that while a boss's song plays. docs/guide/music.md says where it is from. */
+  private readonly drizzle = { file: '/sounds/rain.mp3', long: 48, loud: 0.9, hushed: 0.2 };
   private shower: GainNode | 'coming' | null = null;
   /** No connection: when to try again. */
   private again = 0;
@@ -70,7 +71,7 @@ export class FightSounds {
   rain(much: number) {
     const a = this.audio;
     if (!a || a.state !== 'running' || this.shower === 'coming') return;
-    if (this.shower) this.shower.gain.setTargetAtTime(this.on ? much * this.drizzle.loud : 0, a.currentTime, 0.25);
+    if (this.shower) this.shower.gain.setTargetAtTime(this.on ? much * this.drizzle.loud * (music.dramatic ? this.drizzle.hushed : 1) : 0, a.currentTime, this.on ? 0.7 : 0.25);
     else if (this.on && much > 0 && a.currentTime >= this.again) void this.startRain(a);
   }
   private async startRain(a: AudioContext) {
