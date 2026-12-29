@@ -29,8 +29,8 @@ const how = (thing: string, text: string, where: readonly WimWorld[] = GEAR) => 
 
 /** The ids are saved, so never rename one. One whose words are gone from the game can go. */
 export const WIM_LINES = {
-  'open.intro': { part: OPENS, when: 'In the dark, before you pick your look', in: INTRO, rows: true, text: 'Oh? Another sentient being? How curious.\nIt’s been quiet here for so long.\nAt least, I think it’s been a while.\nMy memories seem to slip like a dream just after waking.\nBut that’s no matter for you…\nCould you be a friend?\nLet’s get a closer look at you.' },
-  'wake.intro': { part: OPENS, when: 'After you pick your look, as you wake up. He speaks of the first puzzle about 17 seconds after the last row', in: ALL, rows: true, text: 'I didn’t break anything. It was like that before. Mostly.\nLooks like friends!' },
+  'open.intro': { part: OPENS, when: 'In the dark, before you pick your look', in: INTRO, rows: true, text: 'Oh! You wake?\nIt’s been so so quiet.\nI counted the days… but I can’t count so big.\nI used to know lots of things. They floated off.\nBut now you awake!\nYou a friend?\nLet me have closer look.' },
+  'wake.intro': { part: OPENS, when: 'After you pick your look, as you wake up. He speaks of the first puzzle about 17 seconds after the last row', in: ALL, rows: true, text: 'Look like friend to me!' },
 
   'go.puzzle': go('A puzzle', 'A game, how fun.', 'Hmm, how is this solved?', 'Puzzle, puzzle.'),
   'go.put': go('The spot for something that you carry: a workbench, a planter or a chest', 'Put it here! Here, here.', 'Plonk.'),
@@ -134,7 +134,7 @@ export const WIM_LINES = {
   'shrine.map': { part: AFTER, when: 'After that, if you found a shrine before', in: GEAR, text: 'There’s one on your map.' },
   'shrine.look': { part: AFTER, when: 'After that, if you haven’t found one', in: GEAR, text: 'Look for old stones, standing in a ring.' },
 
-  'open.wide': { part: MAIN, when: 'The opening, in the dark', in: ['wide', 'small'], rows: true, text: 'Oh? Another sentient being? How curious.\nIt’s been quiet here for so long.\nAt least, I think it’s been a while.\nMy memories seem to slip like a dream just after waking.\nBut that’s no matter for you…\nCould you be a friend?\nLet’s get a closer look at you.' },
+  'open.wide': { part: MAIN, when: 'The opening, in the dark', in: ['wide', 'small'], rows: true, text: 'Oh! You wake?\nIt’s been so so quiet.\nI counted the days… but I can’t count so big.\nI used to know lots of things. They floated off.\nBut now you awake!\nYou a friend?\nLet me have closer look.' },
   'wide.first': { part: MAIN, when: 'The first puzzle comes next', in: WIDE, text: 'See the red flag, by the dirt path? Someone left that puzzle unfinished. Rude.' },
   'wide.bench': { part: MAIN, when: 'You have a workbench in your bag', in: WIDE, text: 'Are you carrying a whole workbench? Put it down somewhere you like.' },
   'wide.sword': { part: MAIN, when: 'You know how to make a sword, but there is no workbench. Pictures of what you need show below', in: WIDE, text: 'A sword? How exciting. And a bit worrying. You’ll need a workbench first:' },
