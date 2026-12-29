@@ -223,6 +223,8 @@ export class Chopping implements Scene {
     return all.sort((p, q) => p.far - q.far).map(o => o.t);
   }
   /** The one that people stand right beside, and how far its bark is. */
+  /** Whether people are at it, so that nothing big should come up in front of them. */
+  get working() { return this.mine.tree !== null || this.hewn !== null; }
   get closestStump(): { tree: Grown; far: number } | null {
     const { x, z } = this.game.position, tree = this.stumpsHere.find(t => cuts(this.axe, t.wood)); if (!tree) return null;
     const far = Math.hypot(tree.x - x, tree.z - z) - tree.wide; return far < BESIDE ? { tree, far } : null;
@@ -505,7 +507,8 @@ export class Chopping implements Scene {
     const look = REVEAL[rarity], { you, people } = this.game;
     this.keep(); this.shown = { item, rarity, to, floor, at: at.clone(), from: this.now, rained: 0 };
     this.low.position.y = floor; this.bits.throw('petal', look.petals, at.x, at.z, 0, Math.PI, 3 + look.rays, [look.light, CREAM], 0.5, 0.2); if (to === you) this.jolt(0, look.jolt);
-    this.links?.panel.tell(itemInfo(item).name, look.says, rarity, this.links.onScreen({ x: at.x, y: 1.95 + look.size * 0.45, z: at.z }), look.rises + look.stays, to === you ? '' : `Found by ${people.get(to)?.name ?? 'a friend'}`);
+    // A card with its name would cover the light, so your own find only shines, and gathering.ts names it at the bar once it is in the bag.
+    if (to !== you && !this.mine.tree) this.links?.panel.tell(itemInfo(item).name, look.says, rarity, this.links.onScreen({ x: at.x, y: 1.95 + look.size * 0.45, z: at.z }), look.rises + look.stays, `Found by ${people.get(to)?.name ?? 'a friend'}`);
     this.sounds.near(to === you ? 1 : 0.6); if (rarity === 'epic') this.sounds.epic(); else if (rarity === 'uncommon') this.sounds.nice(); else { this.sounds.star(); if (rarity === 'superb') this.sounds.nice(); }
   }
   /** What is still up there goes into the bag. */
@@ -518,6 +521,7 @@ export class Chopping implements Scene {
   // ---- every picture ----
   frame(now: number, elapsed: number, near?: Near) {
     this.now = now; this.seen.frame(now, elapsed); if (near) this.inView = near;
+    if (this.mine.tree) this.links?.panel.untell();
     if (this.held && now >= this.held.until) { this.long = this.held.next; this.held = null; this.heard = -1; }
     if (!this.held) { this.q += Math.min(200, now - (this.ran || now)) / this.long; this.reach += (REACH[isBig(this.long) ? 'big' : 'quick'] - this.reach) * Math.min(1, elapsed / 130); }
     this.ran = now;
@@ -687,7 +691,7 @@ export class Chopping implements Scene {
     if (tall) this.pillar.forEach((m, i) => { m.visible = true; paint(m, light, (i ? 0.85 : 0.5) * (1 - leaves)); m.position.set(shown.at.x, 0, shown.at.z).addScaledVector(TO_CAMERA, -0.8); m.position.y = floor; m.scale.set((i ? 0.7 : rarity === 'epic' ? 2.4 : 1.6) * (1 + 0.07 * Math.sin(now / 180 + i)), 7 * up + 0.01, 1); });
     this.stars.forEach((s, i) => { const a = now / 620 + i * 1.57, q = (now / 700 + i * 0.27) % 1; s.visible = true; paint(s, light, 1); s.position.copy(at); s.position.x += Math.sin(a) * 0.5; s.position.z += Math.cos(a) * 0.5; s.position.y += 0.3 * size + 0.2 * Math.sin(a * 1.7); s.position.addScaledVector(TO_CAMERA, 0.6); s.scale.setScalar(0.2 * Math.sin(Math.PI * q) * (1 - leaves) + 0.001); });
     if (rarity === 'epic' && !leaves && !this.calm.matches) for (; shown.rained < age / 28; shown.rained++) this.bits.throw('leaf', 1, at.x, at.z, 0, Math.PI, 0.7, [GOLD, 0xffe9a0, 0xf2b63d], 3.4, 3.4);
-    if (tall && shown.to === this.game.you) this.links?.panel.dims(leaves ? null : this.links.onScreen({ x: at.x, y: 1.6, z: at.z }));
+    if (tall && shown.to === this.game.you) this.links?.panel.dims(leaves || this.mine.tree ? null : this.links.onScreen({ x: at.x, y: 1.6, z: at.z }));
   }
 
   // ---- what shows you when ----

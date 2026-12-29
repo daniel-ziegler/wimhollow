@@ -247,6 +247,8 @@ export class Mining implements Scene {
   /** Beside the rock you are mining, a press anywhere close to it goes on with that. */
   engaged(ground: { x: number; z: number }) { const rock = this.here(); return rock && this.now - Math.max(this.mine.touched, this.stroke) < 3500 && Math.hypot(ground.x - rock.x, ground.z - rock.z) < 3.4 ? rock : null; }
   /** Whether people swing, hold or are on their way, so that nothing else is asked of them. */
+  /** Whether people are at it, also between two blows, so that nothing big should come up in front of them. */
+  get working() { return this.busy || this.now - this.mine.touched < 2500; }
   get busy() { return this.isDown || this.going !== null || this.mine.blow !== null || this.now - this.mine.touched < 900; }
   /** The closest rock to mine, and how far it is. */
   get closest(): { rock: Rock; far: number } | null {
@@ -424,11 +426,11 @@ export class Mining implements Scene {
       this.drops.push({ item, to, floor: rock.y, size: (ore ? 1.15 - 0.3 * i : 0.8) * (whole ? 1 : 0.68), at: new THREE.Vector3(rock.x, rock.y + 0.4 + high * 0.1, rock.z), speed: new THREE.Vector3(Math.sin(a) * far, 3.1 + Math.random() * 0.9 + high, Math.cos(a) * far), age: 0, waits: 0.72 + later + n * (times ? 0.13 : 0.075) + high * 0.12, landed: false, turn: Math.random() * 6 });
     }
     if (mine && !whole) this.links?.panel.chipped(this.links.onScreen({ x: rock.x, y: 1.5, z: rock.z }));
-    if (find) this.reveal(rock, find.who, find.rarity, whole);
+    if (find) this.reveal(rock, find.who, find.rarity);
     this.vanish(rock);
   }
   /** Something rare was in there. */
-  private reveal(rock: Rock, who: number, rarity: Rarity, whole: boolean) {
+  private reveal(rock: Rock, who: number, rarity: Rarity) {
     const item = FINDS[rock.ore][rarity], epic = rarity === 'epic', times = REVEAL[rarity], { you, people } = this.game, light = LIGHTS[item]!;
     this.keep();
     this.shown = { item, rarity, to: who, at: new THREE.Vector3(rock.x, 0, rock.z), floor: rock.y, from: this.now };
@@ -436,8 +438,8 @@ export class Mining implements Scene {
     this.bits.throw('petal', epic ? 30 : 12, rock.x, rock.z, 0, Math.PI, epic ? 4.6 : 3.4, [light, CREAM], 0.7, 0.2);
     if (who === you) this.jolt(0, epic ? 0.2 : 0.12);
     if (!this.near(rock, 12)) return;
-    const gives = (Object.entries(givesOf(rock.ore, whole)) as [ItemId, number][]).map(([i, count]) => `${count} ${itemInfo(i).name}`).join(' + ');
-    this.links?.panel.tell(itemInfo(item).name, epic ? 'Extremely rare!' : 'Rare!', rarity, this.links.onScreen({ x: rock.x, y: epic ? 3.1 : 2.8, z: rock.z }), times.rises + times.stays, who === you ? `+ ${gives}` : `Found by ${people.get(who)?.name ?? 'a friend'}`);
+    // A card with its name would cover the next rock, so your own find only shines, and gathering.ts names it at the bar once it is in the bag.
+    if (who !== you && !this.busy) this.links?.panel.tell(itemInfo(item).name, epic ? 'Extremely rare!' : 'Rare!', rarity, this.links.onScreen({ x: rock.x, y: epic ? 3.1 : 2.8, z: rock.z }), times.rises + times.stays, `Found by ${people.get(who)?.name ?? 'a friend'}`);
     this.sounds.near(who === you ? 1 : 0.6); if (epic) this.sounds.epic(); else this.sounds.star();
   }
   /** What is still up there goes into the bag. */
@@ -452,6 +454,7 @@ export class Mining implements Scene {
   // ---- every picture ----
   frame(now: number, elapsed: number, near?: Near) {
     this.now = now; this.seen.frame(now, elapsed); this.list();
+    if (this.busy) this.links?.panel.untell();
     const seconds = Math.max(0, Math.min(elapsed, 100)) / 1000, me = this.me;
     let any = this.flying.length + this.drops.length > 0 || this.shown !== null || this.miners.size > 1;
     if (this.known !== hasGround()) { this.known = hasGround(); for (const r of this.rocks.values()) { r.y = heightAt(r.x, r.z); r.at.position.y = r.y; r.at.updateMatrixWorld(true); } this.moved = true; }
