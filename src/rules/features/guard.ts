@@ -9,6 +9,7 @@ import { buildOf } from './build';
 import { BLOCKED, cutShort, impsIn, isDown, mindsIn, PAYS, zap } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
+import { glowOf } from './glow';
 import { GRUDGE, grudgesOf, TAUNT, type Line } from './grudges';
 import { balm } from './healing';
 import { pullBack } from './shield-throw';
@@ -70,7 +71,7 @@ BLOCKED.push((adventure, player, foe) => {
   if (!piece) return;
   grudgesOf(adventure).add(player, foe, GRUDGE.block * piece.grudge);
   mindsIn(adventure).find(({ mind }) => mind.id === foe)?.mind.shake(GUARD.stagger);
-  const reach = GUARD.reach * piece.bigger, damage = Math.round(GUARD.damage * piece.stronger * (piece.twice ? 1.5 : 1) * 10) / 10;
+  const reach = GUARD.reach * piece.bigger, damage = Math.round(GUARD.damage * piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player) * 10) / 10;
   for (const imp of [...impsIn(adventure).values()]) {
     if (imp.state === 'dead' || imp.state === 'sprout' || Math.hypot(imp.x - player.x, imp.z - player.z) > reach) continue;
     zap(adventure, player, imp, Math.atan2(imp.x - player.x, imp.z - player.z), { damage, stagger: 0, push: GUARD.push });

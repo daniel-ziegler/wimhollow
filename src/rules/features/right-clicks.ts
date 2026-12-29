@@ -87,8 +87,11 @@ function fly(adventure: Adventure, one: Thrown) {
     for (const heard of STRUCK) heard(adventure, { player: by, who, damage, dir, move: first ? lastOf('harvest_sickle') : 0 });
     if (first) for (const heard of SWUNG) heard(adventure, { player: by, damage, dir, move: lastOf('harvest_sickle') });
   }
-  if (!one.home && one.left <= 0.001) { one.home = adventure.now; one.hit.clear(); one.struck = true; tell(adventure, { t: 'home', by: by.id, x: round(one.x), z: round(one.z) }); }
-  else if (one.home && gap(one, by) <= THROW.caught) back(adventure, one);
+  if (!one.home && one.left <= 0.001) {
+    // It turns without having met anyone, which counts as a swing all the same, as for every other right click.
+    if (!one.struck) for (const heard of SWUNG) heard(adventure, { player: by, damage, dir: one.dir, move: lastOf('harvest_sickle') });
+    one.home = adventure.now; one.hit.clear(); one.struck = true; tell(adventure, { t: 'home', by: by.id, x: round(one.x), z: round(one.z) });
+  } else if (one.home && gap(one, by) <= THROW.caught) back(adventure, one);
 }
 
 // ---- What is held to charge it ----
