@@ -50,3 +50,13 @@ export function ready(up: number, turn: number, now: number, from: Aim | null, l
 }
 export function swinging(t: number, aim: Aim, turn: number): Pose { const fast = t * (0.35 + 0.65 * t); return poseOf(each(UP, DOWN, smooth(t)), arc(RAISED * (1 - fast), mix(1.05, aim.far, t), mix(0, aim.high, t), aim.tip, 1 - t), turn); }
 export const biting = (aim: Aim, t: number): Pose => poseOf(each(DOWN, [0.62, 0.2, 2.1, 0.9, 0, 0, 0.7, 0.6], out3(t)), arc(-0.03 * out3(t), aim.far, aim.high, aim.tip), aim.turn);
+
+// Swings in a row at a stump, one flowing into the next. They all pass through the same place at the top, so nothing jumps between two of them.
+/** height: 0 in the wood, 1 at the top. body: the same for the body, which goes ahead of the axe. */
+const stroke = (aim: Aim, height: number, body: number, turn: number): Pose => poseOf(each(DOWN, UP, body), arc(RAISED * height, mix(aim.far, 1.05, height), mix(aim.high, 0, height), aim.tip, height), turn);
+/** Down into the wood, faster and faster. */
+export const falling = (aim: Aim, t: number, turn: number) => stroke(aim, 1 - t * t, 1 - smooth(t), turn);
+/** Out of the wood and up again, for the next one. */
+export const rising = (aim: Aim, t: number, turn: number) => stroke(aim, smooth(t), smooth(clamp(t * 1.25)), turn);
+/** Out of the wood and back to the side, after the last one. */
+export function lowering(aim: Aim, t: number, turn: number): Pose { const k = smooth(t); return poseOf(each(DOWN, CALM, k), between(arc(0, aim.far, aim.high, aim.tip), SHOULDERED, k), turn); }

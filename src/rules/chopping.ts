@@ -103,7 +103,7 @@ export function workOf(grade: Grade, long: number, before: number, wood: Wood, a
 /** From here on a tree falls. */
 export const DONE = 0.995;
 /** What a felled tree leaves. A few blows take it away for good, without the light, and then the tree never comes back. apart and rests: the milliseconds that lie at least between two blows, and after a tree fell until its stump can be struck, so that nobody who goes on pressing clears it by accident. */
-export const STUMP = { blows: 4, apart: 300, rests: 2500, gives: 1 } as const;
+export const STUMP = { blows: 3, apart: 300, rests: 2500, gives: 1 } as const;
 /** Whoever has at least this share of perfect blows on a tree gets more of its wood. */
 export const WELL = 0.6;
 export const givesOf = (wood: Wood, well: boolean): Items => { const { gives, wood: item, well: more } = WOODS[wood]; return well ? { ...gives, [item]: (gives[item] ?? 0) + more } : { ...gives }; };

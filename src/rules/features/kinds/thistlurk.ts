@@ -1,8 +1,9 @@
 // The Thistlurk: a golden thistle that stands there as a closed bud until someone comes near. Then it opens up,
-// shows its way on the ground, whirls along it like a saw blade, and once more if it missed. Then it is out of breath.
+// shows its way on the ground, whirls along it like a saw blade, and once more if it missed, on higher steps up to five times (more.ts). Then it is out of breath.
 // A few hits in a row make it close up. Small hits hardly hurt it then, but a heavy one cracks it open.
 import { prowlers } from './cub';
 import { isHeavy, type Kind } from './kind';
+import { moreOf } from './more';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const LURK = {
@@ -66,7 +67,7 @@ export const THISTLURK: Kind = {
       case 'slash': {
         if (t >= LURK.whirl) {
           imp.vx *= 0.2; imp.vz *= 0.2; memory.angry = 1;
-          if (!imp.bitten && memory.goes! < LURK.times && who && far(who) < LURK.leap + 1.5 && sees(who)) open(who); else set('tired');
+          if (!imp.bitten && memory.goes! < LURK.times + moreOf('thistlurk', imp.rank) && who && far(who) < LURK.leap + 1.5 && sees(who)) open(who); else set('tired');
           return true;
         }
         const speed = LURK.leap * step.reach / LURK.whirl * 1000;

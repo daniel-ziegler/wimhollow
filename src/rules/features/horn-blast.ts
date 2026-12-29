@@ -23,19 +23,19 @@ const wide = (o: Mirror) => (o.radius ?? CRAGS.stone.radius) + THIN;
 /** Where it begins, each place where it turns, and where it ends. */
 export type Way = readonly Spot[];
 
-/** `stones` are the Moletain's that are up, and whichever of them is out of the ground. further: how far it goes, next to the usual. bounces: how often it comes off something. */
-export function blastWay(land: Land, stones: readonly Mirror[], from: Spot, dir: number, further = 1, bounces = 1): Way {
-  const reach = BLAST.reach * further, after = BLAST.after * further;
+/** `stones` are the Moletain's that are up, and whichever of them is out of the ground. further: how far it goes, next to the usual. bounces: how often it comes off something. longer: how much further it goes in all for each time it does (0.2: by a fifth), and never less far on from a wall than `after`. */
+export function blastWay(land: Land, stones: readonly Mirror[], from: Spot, dir: number, further = 1, bounces = 1, longer = 0): Way {
+  const reach = BLAST.reach * further;
   const stoneAt = (x: number, z: number) => stones.find(s => Math.hypot(s.x - x, s.z - z) < wide(s)), shut = (x: number, z: number) => stoneAt(x, z) !== undefined || land.stopsShot(x, z, THIN);
   /** How far it gets from a place before something is in its way. */
   const run = (at: Spot, dx: number, dz: number, most: number) => { let d = 0; while (d < most && !shut(at.x + dx * (d + STEP), at.z + dz * (d + STEP))) d += STEP;
     // Exactly to the edge, because a round stone sends it far off for a small difference, and a second one even more.
     if (d < most) for (let half = STEP / 2; half > 0.0001; half /= 2) if (!shut(at.x + dx * (d + half), at.z + dz * (d + half))) d += half;
     return Math.min(d, most); };
-  let dx = Math.sin(dir), dz = Math.cos(dir), far = run(from, dx, dz, reach), most = reach;
+  let dx = Math.sin(dir), dz = Math.cos(dir), far = run(from, dx, dz, reach), most = reach, gone = far;
   const way: Spot[] = [{ ...from }, { x: from.x + dx * far, z: from.z + dz * far }];
   for (let left = bounces; left > 0 && far < most; left--) {
-    const wall = way.at(-1)!;
+    const wall = way.at(-1)!, after = onFrom(gone, bounces - left + 1, further, longer);
     // Which way the wall faces: away from the stone or built wall, or else from everything around here that is shut.
     const next = { x: wall.x + dx * STEP, z: wall.z + dz * STEP }, round = stoneAt(next.x, next.z), stone = round ?? land.wallAt(next.x, next.z, THIN);
     let nx = 0, nz = 0;
@@ -55,11 +55,13 @@ export function blastWay(land: Land, stones: readonly Mirror[], from: Spot, dir:
     if (!on.far) on.far = run(wall, on.dx, on.dz, after);
     // Too short to be seen, so it ends here.
     if (on.far < 0.3 && way.length > 2) break;
-    ({ dx, dz, far } = on); most = after;
+    ({ dx, dz, far } = on); most = after; gone += far;
     way.push({ x: wall.x + dx * far, z: wall.z + dz * far });
   }
   return way;
 }
+/** How far it can go on from the wall that it comes off as its `nth`, after it went `gone` in all. */
+const onFrom = (gone: number, nth: number, further: number, longer: number) => Math.max(BLAST.after * further, longer ? BLAST.reach * further * (1 + longer * nth) - gone : 0);
 /** What a shot off something round has to be like: how far it goes before and after, how far off the straight way it comes from, in radians, and how near it has to pass. */
 const TRICK = { before: 1.9, after: 0.5, turn: 0.5, near: 0.4 };
 /** Where something has to touch the edge of `mirror` to get from one place to another: both ways lean equally far from straight out there. Null when it can't. */
@@ -71,15 +73,16 @@ function touch(mirror: Mirror, from: Spot, on: Spot): Spot | null {
   const p = at((lo + hi) / 2);
   return leans(p, from) > 1.45 ? null : p;
 }
-/** A shot off one or two mirrors: how to face, where it goes, and how far around it comes, in radians. */
-export interface Shot { readonly dir: number; readonly way: Way; readonly turn: number }
+/** A shot off one or two mirrors: how to face, where it goes, and how far the last of them is from whoever it is for. */
+export interface Shot { readonly dir: number; readonly way: Way; readonly last: number }
 /** How whoever stands at `from` has to face so that the blast comes off all of `chain`, one after the other, and then hits `who` from another side. Null when it doesn't work. */
-export function offMirrors(land: Land, mirrors: readonly Mirror[], chain: readonly Mirror[], from: Spot, long: number, who: Spot, further = 1, bounces = 1): Shot | null {
+export function offMirrors(land: Land, mirrors: readonly Mirror[], chain: readonly Mirror[], from: Spot, long: number, who: Spot, further = 1, bounces = 1, longer = 0): Shot | null {
   const [one, two] = chain, gap = one ? Math.hypot(one.x - from.x, one.z - from.z) - wide(one) : 0;
   if (!one || gap < TRICK.before || gap > BLAST.reach * further + long) return null;
   if (two) {
-    const after = BLAST.after * further;
-    if (Math.hypot(two.x - one.x, two.z - one.z) > after || Math.hypot(who.x - two.x, who.z - two.z) > after) return null;
+    // Roughly, because it leaves from the edges of both. The way itself says it exactly below.
+    const between = Math.hypot(two.x - one.x, two.z - one.z);
+    if (between > onFrom(gap, 1, further, longer) + 2 || Math.hypot(who.x - two.x, who.z - two.z) > onFrom(gap + between - 2, 2, further, longer) + 2) return null;
   }
   let p = touch(one, from, two ?? who), q: Spot | null = null;
   // With two of them, each place depends on the other. A few rounds are enough.
@@ -88,14 +91,14 @@ export function offMirrors(land: Land, mirrors: readonly Mirror[], chain: readon
   // Most of them have another stone in the way, which is quick to see.
   const line = q ? [from, p, q, who] : [from, p, who];
   if (line.some((b, i) => i > 0 && mirrors.some(m => besideLine(m, line[i - 1]!, b) < wide(m) - 0.02))) return null;
-  const dir = Math.atan2(p.x - from.x, p.z - from.z), way = blastWay(land, mirrors, { x: from.x + Math.sin(dir) * long, z: from.z + Math.cos(dir) * long }, dir, further, bounces), n = chain.length, edge = way[n], end = way[n + 1], horn = way[0]!;
+  const dir = Math.atan2(p.x - from.x, p.z - from.z), way = blastWay(land, mirrors, { x: from.x + Math.sin(dir) * long, z: from.z + Math.cos(dir) * long }, dir, further, bounces, longer), n = chain.length, edge = way[n], end = way[n + 1], horn = way[0]!;
   if (!edge || !end || Math.hypot(way[1]!.x - p.x, way[1]!.z - p.z) > 0.2 || (q && Math.hypot(edge.x - q.x, edge.z - q.z) > 0.25)) return null;
   if (besideLine(who, edge, end) > TRICK.near || Math.hypot(who.x - edge.x, who.z - edge.z) < TRICK.after) return null;
   for (let i = 0; i < n; i++) if (besideLine(who, way[i]!, way[i + 1]!) < BLAST.hits * 1.2) return null;
   // Not one that comes back into its own horn.
   for (let i = 1; i + 1 < way.length; i++) if (besideLine(horn, way[i]!, way[i + 1]!) < 0.8) return null;
   const turn = Math.abs(turned(Math.atan2(end.x - edge.x, end.z - edge.z) - Math.atan2(who.x - from.x, who.z - from.z)));
-  return turn < TRICK.turn ? null : { dir, way, turn };
+  return turn < TRICK.turn ? null : { dir, way, last: Math.hypot(who.x - edge.x, who.z - edge.z) };
 }
 const turned = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
 export const longOf = (way: Way) => way.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - way[i]!.x, p.z - way[i]!.z), 0);
