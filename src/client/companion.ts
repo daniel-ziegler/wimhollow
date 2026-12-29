@@ -222,6 +222,8 @@ export class Companion {
     this.chirp(line);
     return true;
   }
+  /** Says this right now, for a scene that knows when. false: it isn't there. */
+  tellsNow(line: WimLineId): boolean { if (!this.here) return false; this.chirp(line); return true; }
   /** Something short, which goes away again by itself. */
   private murmur(text: string) { this.say({ text, needs: [] }); this.brief = true; }
   /** Call for each picture while it hasn't said yet that you can go on without it. True once it has. */

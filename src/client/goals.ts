@@ -434,7 +434,7 @@ function benchGoal(game: Game, done: boolean): Goal {
 function marketGoal(game: Game): Goal[] {
   const to = toMarket(game);
   // The gate of the beach is only something on the way, so it is no goal of its own. Becca asked for that.
-  if (to && goesBack(game)) return [{ text: 'Go back to the market with Wim', done: false, id: 'mending', reached: () => mendStageOf(game) === 'done', about: to.gate ? 'now.gate' : 'now.mend', leads: 'mend.lead', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }];
+  if (to && goesBack(game)) return [{ text: 'Go back to the market with Wim', done: false, id: 'mending', reached: () => mendStageOf(game) === 'done', about: to.gate ? 'now.gate' : 'now.mend', leads: 'mend.calls', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }];
   return to ? [{ text: 'Follow Wim', done: false, id: 'market', about: to.gate ? 'now.gate' : 'now.market', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }] : [];
 }
 /** Wim waits in front of the temple, to show how it was there. */

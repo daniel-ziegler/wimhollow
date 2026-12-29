@@ -145,7 +145,8 @@ export const STAGES: readonly Stage[] = [
     gets: { sky_bell: 1, moonsliver: 1, pick_silver: 1 }, gone: ['thorn_sword', 'pick_amber'], wears: { weapon: 'moonsliver' },
     bag: { birch_wood: 10, branch: 14, stone: 16, reed: 6, thistle_tuft: 8, glow_gem: 10, amber: 6, glowcap: 6, soft_fur: 4, cloud_wool: 3, dawnsilver: 8, whirl_feather: 3, starberry: 6 },
   },
-  { id: 'after-bellwether', name: 'All bosses beaten', about: 'Explore, craft and solve the puzzles left', at: a => below(ram(a), 10), beats: 'bellwether', just: true, xp: 220, gets: { storm_pearl: 1, yellow_pendant: 1 } },
+  { id: 'tollstorm-falls', name: 'The Tollstorm falls', about: 'One hit beats it. See what it leaves behind', at: a => below(ram(a), 4), beats: 'bellwether', falls: true, xp: 220, gets: { storm_pearl: 1, yellow_pendant: 1 } },
+  { id: 'after-bellwether', name: 'All bosses beaten', about: 'Explore, craft and solve the puzzles left', at: a => below(ram(a), 10), beats: 'bellwether', just: true },
   { id: 'ending', name: 'The end of the alpha', about: 'Go to the round gate in the market with Wim', at: a => (a.land.map.market === 'large' ? fromMarket(7.7, 19) : fromMarket(TOWER.r - 1.6, TOWER.u + 2.6)), market: 'seen' },
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
@@ -275,9 +276,9 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   const spot = asked ? besideSign(asked) : stage.at?.(adventure);
   if (spot) { const free = land.nearestFree(spot.x, spot.z); adventure.clearGround(free.x, free.z); adventure.moveTo(player, free.x, free.z); if (land.map.mountain && mountainOf(land.map).isBeyond(free.x, free.z)) clearMist(adventure); }
   wait(500);
-  if (stage.falls) nearlyBeaten(adventure, player);
+  if (stage.falls && stage.beats === 'wartlock') nearlyBeaten(adventure, player);
 }
-/** Whether a stage begins with the last blow to the Wartlock. */
-export const beginsWithFall = (id: string) => STAGES.find(s => s.id === id)?.falls === true;
+/** The boss whose last blow a stage begins with. */
+export const fallsAt = (id: string): Win | null => { const stage = STAGES.find(s => s.id === id); return stage?.falls ? stage.beats! : null; };
 /** The three puzzles of the first trail. */
 const TRAIL: readonly string[] = ['dawn', 'pen', 'glen'];
