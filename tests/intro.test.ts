@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { hasPlaced } from '../src/rules/features/bag';
-import { guide, openTrail } from '../src/rules/features/guide';
+import { hasMined, guide, openTrail } from '../src/rules/features/guide';
 import { GUIDE_NOTE, ownStep, ownStepNote } from '../src/rules/features/guide-steps';
 import { allFences, holds } from '../src/rules/features/puzzle-board';
 import { CAIRN_PLACE_IDS, gardensOf, puzzlesAt } from '../src/rules/features/puzzle-places';
@@ -13,7 +13,7 @@ import { RECIPES, recipesOf } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { isPatch } from '../src/rules/patchwork';
 import { PATCH_STEPS } from '../src/rules/patch-order';
-import { INTRO_KEEPS } from '../src/rules/teaches';
+import { FROM_MANTIS, INTRO_KEEPS, MOMENTS } from '../src/rules/teaches';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
@@ -43,6 +43,9 @@ it('gives whoever begins with the last puzzle all that a sword takes', () => {
   const w = world();
   expect(w.step()).toBe('puzzle');
   w.solve('glen');
+  // The pickaxe comes first, and then all that the puzzle brings.
+  expect(w.step()).toBe('pick');
+  w.adventure.give(w.ada, { pick_stone: 1 }); hasMined(w.adventure, w.ada); w.wait(1000);
   expect(w.step()).toBe('planter');
   expect(knows(w, 'thorn_sword', 'planter', 'axe_stone', 'pick_stone')).toEqual([]);
   expect(w.adventure.bag(w.ada)).toMatchObject({ workbench: 1, thistle_tuft: 2 });
@@ -71,7 +74,12 @@ it('goes on after the first puzzle, and in worlds that stood at the lantern', ()
   const w = world();
   w.solve('dawn');
   expect([w.step(), w.adventure.bag(w.ada).workbench]).toEqual(['bench', 1]);
+  // Nobody gets past the pickaxe without one of their own.
   w.solve('pen');
+  expect(w.step()).toBe('pick');
+  w.adventure.give(w.ada, { pick_stone: 1 }); w.wait(600);
+  expect(w.step()).toBe('rock');
+  hasMined(w.adventure, w.ada); w.wait(1000);
   expect(w.step()).toBe('planter');
   // One off the trail brings something too, once.
   w.solve('even-1');
@@ -84,10 +92,19 @@ it('has everything that the trail kept in a world saved after its end, and the c
   const w = world();
   // Saved so before, by code that taught less at the end.
   w.adventure.remember(GUIDE_NOTE, 'done'); w.adventure.remember(ownStepNote(w.adventure.key(w.ada)), 'done'); w.wait(1000);
-  expect(knows(w, ...INTRO_KEEPS)).toEqual([]);
-  expect(knows(w, 'cooking_fire')).toEqual(['cooking_fire']);
+  const later = [...FROM_MANTIS.recipes, ...(Object.keys(MOMENTS) as (keyof typeof MOMENTS)[])], key = w.adventure.key(w.ada);
+  expect(knows(w, ...INTRO_KEEPS.filter(id => !(later as readonly string[]).includes(id)))).toEqual([]);
+  expect(knows(w, 'cooking_fire', ...later)).toEqual(['cooking_fire', ...later]);
   w.adventure.give(w.ada, { unicorn_carrot: 1 }); w.wait(1000);
   expect(knows(w, 'cooking_fire')).toEqual([]);
+  // The rest comes one by one, and none of it stays out of reach. The Lily Pail waits for the pail that it is made from.
+  w.adventure.give(w.ada, { beeswax: 1, bark_curl: 1, pale_silk: 3 }); w.wait(1000);
+  expect(knows(w, 'pail_lily', 'axe_amber', 'blue_silk')).toEqual(['pail_lily', 'blue_silk']);
+  w.adventure.give(w.ada, { pale_silk: 1 }); hasPlaced(w.adventure, w.ada, 'garden_plot'); w.wait(1000);
+  expect(knows(w, 'blue_silk', 'rain_chain')).toEqual([]);
+  w.adventure.remember(`farming:grown:${key}`, true); w.adventure.remember(`mined:amber:${key}`, true); w.adventure.remember(`cooking:skill:${key}`, { learned: 1, made: ['dewberry_compote'] }); w.adventure.remember(`levels:shrines:${key}`, ['1']);
+  w.wait(1000);
+  expect(knows(w, 'pail_lily', ...later)).toEqual(FROM_MANTIS.recipes);
 }, 120_000);
 
 it('teaches every patch after the trail, step by step', () => {

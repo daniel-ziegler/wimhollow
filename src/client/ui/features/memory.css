@@ -1,0 +1,22 @@
+/* Wim's memory lies over the ruins. Each picture fades into one color at its edges, which fills the rest of the screen. */
+.remembering #hud > :not(#memory) { opacity: 0 !important; pointer-events: none !important; }
+#memory { position: fixed; inset: 0; z-index: 70; overflow: hidden; pointer-events: auto; container-type: size; user-select: none; -webkit-user-select: none; }
+#hud > #memory { transition: none; }
+#memory[hidden] { display: none; }
+#memory .slide { --wide: min(100cqw, 177.78cqh); position: absolute; inset: 0; background: var(--mist); color: var(--ink); }
+#memory .slide.street { --mist: #fff0d4; --ink: #4a3350; --halo: #fff4de; }
+#memory .slide.fest { --mist: #262452; --ink: #fff3d6; --halo: #1e1c46; }
+#memory .slide.night { --mist: #182242; --ink: #fff3d6; --halo: #121a38; }
+#memory .slide.town { --mist: #141e3e; --ink: #fff3d6; --halo: #0e1632; }
+#memory img { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: var(--wide); max-width: none; height: auto; aspect-ratio: 16 / 9; -webkit-user-drag: none; }
+#memory .words { position: absolute; left: 1rem; right: 1rem; bottom: calc(50cqh - var(--wide) * .5625 / 2 + var(--wide) * .022); text-align: center; }
+#memory p { margin: 0; font: 600 max(1.15rem, calc(var(--wide) * .0235))/1.32 Fredoka, ui-rounded, system-ui, sans-serif; text-wrap: balance; text-shadow: 0 0 .35em var(--halo), 0 0 .35em var(--halo), 0 0 .7em var(--halo), 0 0 1.1em var(--halo); }
+/* An upright screen is too narrow for the whole picture, so it shows more of its middle, and the words get the room below. */
+@container (max-aspect-ratio: 1/1) {
+  #memory .slide { --wide: min(165cqw, 110cqh); }
+  #memory img { top: 44%; }
+  #memory .words { bottom: auto; top: calc(44cqh + var(--wide) * .5625 / 2 + .4rem); }
+  #memory p { font-size: clamp(1.25rem, 6.2cqw, 2.2rem); }
+}
+#memory .skip { position: absolute; top: calc(.9rem + env(safe-area-inset-top)); right: calc(.9rem + env(safe-area-inset-right)); min-height: 2.6rem; padding: .35rem 1.1rem; border: 0; border-radius: 1.3rem; background: rgb(24 28 52 / .38); color: #fff8e6; font: 600 1rem/1.2 Fredoka, ui-rounded, system-ui, sans-serif; box-shadow: none; transition: opacity .3s; }
+#memory .skip:hover, #memory .skip:focus-visible { background: rgb(24 28 52 / .62); }

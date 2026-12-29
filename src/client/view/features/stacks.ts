@@ -124,6 +124,7 @@ class StackScene implements Scene {
   constructor(private readonly game: Game) {
     this.elements = elementsOf(game); this.fight = fightOf(game);
     this.elements.stacks = this.on;
+    this.elements.shines = (x, z, reach, many) => { this.lights.push({ x, z, reach, at: performance.now(), clear: 1, big: false, seed: (x * 7 + z * 13) % 6, web: Math.random() * 50, many }); };
     this.group.add(this.pools.mesh, this.circles.mesh);
   }
   welcome() { this.shared = []; this.mine = []; this.under.clear(); this.on.clear(); this.elements.wears.clear(); this.later.length = 0; this.lights = []; this.rests.clear(); }

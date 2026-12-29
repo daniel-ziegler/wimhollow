@@ -30,7 +30,7 @@ import { difficultyOf, setDifficulty, type Difficulty } from '../rules/features/
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
 import { tryHouse, tryWalls } from '../rules/features/house-try';
-import { HUNT_STAGE, isHuntTry, readyFriend, tellHunt, tryHunt } from '../rules/features/hunt-try';
+import { HUNT_STAGE, isHuntTry, readyFriend, tellHunt, toStronghold, tryHunt } from '../rules/features/hunt-try';
 import { tryNight } from '../rules/features/night-try';
 import { tryRaid } from '../rules/features/raid-try';
 import { beginsWithFall, beginStage, FIRST_STAGE, isStage } from '../rules/features/stages';
@@ -331,6 +331,7 @@ export class Alone {
         else if (TRY.includes('show=station') && m.t === 'ask' && m.feature === 'testing' && 'supplies' in m.ask) { if (this.adventure) stationSupplies(this.adventure, you); }
         else if (TRY.includes('show=station') && m.t === 'ask' && m.feature === 'testing' && 'lucky' in m.ask) { if (this.adventure) stationLuck(this.adventure, m.ask.lucky); }
         else if (HUNT && m.t === 'ask' && m.feature === 'testing' && m.ask.hunt === 'next') { if (this.adventure) tellHunt(this.adventure); }
+        else if (HUNT && m.t === 'ask' && m.feature === 'testing' && m.ask.hunt === 'strong') { if (this.adventure) toStronghold(this.adventure); }
         else if (HUNT && m.t === 'ask' && m.feature === 'testing' && isHuntTry(m.ask.hunt)) { if (this.adventure) tryHunt(this.adventure, you, m.ask.hunt); }
         else if (m.t === 'ask' && m.feature === 'testing' && m.ask.raid === true) { if (this.adventure) tryRaid(this.adventure, you); }
         else this.adventure?.receive(you, m);

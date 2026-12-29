@@ -3,9 +3,9 @@ import type { Adventure } from '../adventure';
 import { far } from '../numbers';
 import type { Player } from '../world';
 import { densOf, impsIn, KILLED } from './combat';
-import { DENS } from './dens';
+import { DENS, type Den } from './dens';
 import { wearAll, wornBy } from './gear';
-import { HUNT_BACK, isBig } from './hunts';
+import { HUNT_BACK } from './hunts';
 import type { ImpKind } from './kinds';
 import { TIER_IDS, tierOf } from './kinds/ranks';
 
@@ -16,16 +16,16 @@ export const isHuntTry = (value: unknown): value is HuntTry => HUNT_TRIES.some(k
 /** The stage of the game (stages.ts) whose gear and progress people have there. */
 export const HUNT_STAGE = 'bellwether';
 /** hunt: the kind that is counted. beaten: how many of it by tier, from Grunt to Champion. others: everything else that fell. next: the way to the closest home with somebody in it, in tiles, or how many seconds until one fills up. */
-export interface HuntNews { readonly hunt: HuntTry; readonly beaten: readonly number[]; readonly others: number; readonly next: { readonly x: number; readonly z: number; /** A big camp, for several people. */ readonly big: boolean } | { readonly in: number } }
+export interface HuntNews { readonly hunt: HuntTry; readonly beaten: readonly number[]; readonly others: number; readonly next: { readonly x: number; readonly z: number; /** A stronghold, for several people. */ readonly big: boolean } | { readonly in: number } }
 
-const counts = new WeakMap<Adventure, { kind: HuntTry; beaten: number[]; others: number; seen: Set<number>; player: Player }>();
+const counts = new WeakMap<Adventure, { kind: HuntTry; beaten: number[]; others: number; seen: Set<number>; player: Player; /** The stronghold they were brought to: the arrow leads there until it falls. */ aim?: Den }>();
 const homesOf = (adventure: Adventure, kind: HuntTry) => densOf(adventure).all.filter(d => d.hunt && d.kind === kind);
 /** Somebody who stands in a home is looking for the one after it. */
 const HERE = 5;
 function nextFor(adventure: Adventure, kind: HuntTry, player: Player): HuntNews['next'] {
   const homes = homesOf(adventure, kind).filter(d => far(d, player) > HERE), lived = new Set([...impsIn(adventure).values()].flatMap(i => (i.state !== 'dead' ? [i.troupe.band as unknown] : [])));
-  const full = homes.filter(d => lived.has(d) || (adventure.now >= d.due && far(d, player) > DENS.people)).sort((a, b) => far(a, player) - far(b, player))[0];
-  return full ? { x: full.x - player.x, z: full.z - player.z, big: isBig(full.hunt) } : { in: Math.max(0, Math.min(...homes.filter(d => d.due > adventure.now).map(d => d.due), adventure.now + HUNT_BACK) - adventure.now) / 1000 };
+  const aim = counts.get(adventure)?.aim, full = aim && (lived.has(aim) || adventure.now >= aim.due) ? aim : homes.filter(d => lived.has(d) || (adventure.now >= d.due && far(d, player) > DENS.people)).sort((a, b) => far(a, player) - far(b, player))[0];
+  return full ? { x: full.x - player.x, z: full.z - player.z, big: densOf(adventure).strong(full) !== null } : { in: Math.max(0, Math.min(...homes.filter(d => d.due > adventure.now).map(d => d.due), adventure.now + HUNT_BACK) - adventure.now) / 1000 };
 }
 export function tellHunt(adventure: Adventure) {
   const c = counts.get(adventure);
@@ -47,6 +47,20 @@ export function readyFriend(adventure: Adventure, leader: Player, friend: Player
   const { weapon, boots } = wornBy(adventure, leader);
   for (const item of [weapon, boots]) if (item) adventure.give(friend, { [item]: 1 });
   wearAll(adventure, friend, { ...(weapon && { weapon }), ...(boots && { boots }) });
+}
+
+/** How far from the sign they arrive, in tiles: they see it, and nobody there sees them yet. */
+const OUTSIDE = 19;
+/** To the edge of the closest stronghold of the kind that is hunted, and it is full again. Whoever follows comes along. */
+export function toStronghold(adventure: Adventure) {
+  const c = counts.get(adventure);
+  if (!c) return;
+  const { player } = c, home = homesOf(adventure, c.kind).filter(d => densOf(adventure).strong(d)).sort((a, b) => far(a, player) - far(b, player))[0];
+  if (!home) return;
+  home.due = 0; c.aim = home;
+  const all = Array.from({ length: 24 }, (_, i) => { const turn = i / 24 * Math.PI * 2; return { x: home.x + Math.sin(turn) * OUTSIDE, z: home.z + Math.cos(turn) * OUTSIDE }; }).filter(at => adventure.land.isFree(at.x, at.z, 0.4)), { x, z } = all.sort((a, b) => far(a, player) - far(b, player))[0] ?? home;
+  for (const p of adventure.players.values()) adventure.moveTo(p, x, z);
+  tellHunt(adventure);
 }
 
 export function tryHunt(adventure: Adventure, player: Player, kind: HuntTry) {

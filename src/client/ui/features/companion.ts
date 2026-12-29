@@ -1,6 +1,5 @@
 // What Wim says, in a bubble over it: by itself when you come close (client/companion.ts), and when you talk to it with a click or tap on it, or with E while nothing else is there to use.
 import type { NewAnimal, WimSays } from '../../../rules/features/wim';
-import { LEADS } from '../../address';
 import { nearEnough } from '../../../rules/features/puzzle-board';
 import { USE_REACH } from '../../../rules/config';
 import { cropOf, isRipe } from '../../../rules/crops';
@@ -26,8 +25,6 @@ const STILL = 500;
 const LAST = 6;
 /** From this much rain on your screen it counts as raining, from 0 to 1. */
 const RAINS = 0.3;
-/** Windows where you do something of your own, so that Wim doesn't ask you along behind them. */
-const BUSY = ':is(#bag, #bench, #wares, #map-beside, #note):not([hidden])';
 /** Down the screen, along the ground, and how much of a tile up is seen as one. */
 const DOWN = { x: 0.6691, z: 0.7431 }, UP = 0.8391;
 
@@ -78,7 +75,7 @@ export const wim: StartScreen = (app: App) => {
   /** Whether it says that E talks to it. Where it leads you it speaks by itself, so there E only makes it say its short thing again. */
   const canTalk = () => mine.here && !mine.leading && still > STILL && !isBusy() && !atPlant() && !isQuiet() && away() < REACH;
   return {
-    welcome() { mine.forget(); mine.eager = LEADS; },
+    welcome() { mine.forget(); },
     /** What you just did may have been what it told you. */
     changed() { if (mine.isAnswer && asked && having() !== had) ask(); },
     news(news) { const told = news as WimSays | { parted: boolean; animals: NewAnimal[]; warned: string[]; rained: boolean }; if ('parted' in told) { parted = told.parted; rained = told.rained; animals = told.animals; mine.warned = new Set(told.warned); } else if (asked) mine.hears(told, again); },
@@ -87,7 +84,7 @@ export const wim: StartScreen = (app: App) => {
       const { x, z } = game.position;
       still = Math.hypot(x - was.x, z - was.z) > 0.01 ? 0 : still + elapsedMs; was = { x, z };
       const quiet = isQuiet();
-      mine.frame(now, elapsedMs, CALLING.at !== null || document.body.classList.contains('picking') || document.querySelector('#waking:not(.called)') !== null, quiet, document.querySelector(BUSY) !== null);
+      mine.frame(now, elapsedMs, CALLING.at !== null || document.body.classList.contains('picking') || document.querySelector('#waking:not(.called)') !== null, quiet);
       if (mine.here || document.getElementById('waking')) void readyVoice();
       if (mine.call && mine.call !== heard) speak(heard = mine.call);
       if (parted === false && mine.parts(elapsedMs, quiet)) { parted = true; app.ask('wim', { parted: true }); }
@@ -98,6 +95,7 @@ export const wim: StartScreen = (app: App) => {
       if (warns) app.ask('wim', { warned: warns });
       const words = isQuiet() || !mine.here || document.querySelector('#going-home:not([hidden])') ? null : mine.line, key = words ? JSON.stringify(words) : null;
       if (key !== shown) { shown = key; if (words) fillBubble(bubble, words); else app.pin(bubble, null); }
+      bubble.classList.toggle('fades', mine.fades);
       if (words) overWim(app, bubble, { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, keepClear(game));
     },
     offer: () => (canTalk() ? { word: 'Talk', name: 'Wim', far: LAST, at: { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, use: talk, ...(mine.words && { sign: bubble }) } : null),

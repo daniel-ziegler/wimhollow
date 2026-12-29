@@ -20,7 +20,7 @@ import { MOST_RANK, rankName, rankOf, TIER_IDS, tierOf, TIERS } from '../../../r
 import { REMADE_KINDS, readRemade, remadeKnobs, remadeMoved, remadeText, remadeWords } from './remade-knobs';
 import { FIRST } from '../../../rules/features/bosses/alike';
 import { LAND } from '../../view/features/land-marks';
-import { FROM, isPart, lastsAt, PARTS, type Part } from '../../../rules/features/kinds/lasting';
+import { FROM, isPart, lastsIn, type Part } from '../../../rules/features/kinds/lasting';
 import { REMADE, useRemade } from '../../../rules/features/kinds/remade';
 import { readThread, threadKnobs, threadMoved, threadMoves, threadWords } from './thread-knobs';
 import { readSpread, spreadKnobs, spreadMoved, spreadMoves, spreadWords } from './spread-knobs';
@@ -59,7 +59,7 @@ import { readStacks, stackKnobs, stackMoved, stackText, stackWords } from './sta
 import { reactKnobs, reactMoved, reactText, reactWords, readReacts } from './react-knobs';
 import type { App } from './screen';
 import { clearView, foot, section, unfoldNamed } from '../sides';
-import { rankWays, USUAL, waysText } from '../../view/features/rank-ways';
+import { rankWays, TIER_WAYS, USUAL, waysText } from '../../view/features/rank-ways';
 import { endlessWaves } from './endless';
 import { foodTry } from './food-try';
 import { readiness } from './feel-ready';
@@ -257,6 +257,8 @@ export function feelPage(app: App) {
   const steps = [...TIER_IDS.map(id => rankOf(id)), rankOf('champion', 5)];
   const allSteps = more('All steps of one side by side', row('', ...IMP_KIND_IDS.map(kind => { const fight: Crowd = { foes: steps.map(r => ({ kind, rank: r })), still: true, apart: true, boss: null }; return pressed(button(upper(plainOf(kind).one), () => meet(fight)), () => crowdText(crowd) === crowdText(fight)); })).part);
   fights.append(allSteps);
+  // How enemies show their step, and the way before it to compare.
+  fights.append(row('Rank shows', ...(['body', 'both'] as const).map(way => pressed(button(TIER_WAYS[way], () => { rankWays.tier = way; mark(); remember(); }), () => rankWays.tier === way))).part);
   fights.prepend(row('Click to add one',
     ...IMP_KIND_IDS.map(kind => spawns(() => upper(plainOf(kind).one), () => crowd.foes.filter(f => f.kind === kind).length, () => {
       if (crowd.foes.length >= MOST_FOES) { app.say(`No more than ${MOST_FOES} enemies fit here.`); return; }
@@ -276,8 +278,8 @@ export function feelPage(app: App) {
   // The enemies of the game, and the versions before them to compare. Whoever is there comes back as the other version.
   const versions = row('Which enemies', ...([true, false] as const).map(on => pressed(button(on ? 'As in the game' : 'Old versions', () => { useRemade(on); meet(crowd); }), () => REMADE.on === on))).part;
   // More health for later in the game, to try (rules/features/kinds/lasting.ts). Whoever is there comes back with it.
-  const HEALTHS: readonly [part: Part, name: string][] = [['early', 'As today'], ['middle', 'Middle of the game'], ['late', 'Late game']];
-  const healths = row('Enemy health', ...HEALTHS.map(([part, name]) => pressed(button(part === 'early' ? name : `${name}, up to +${Math.round((lastsAt('imp', PARTS[part]) - 1) * 100)}%`, () => { FROM.part = part; meet(crowd); remember(); }), () => FROM.part === part))).part;
+  const HEALTHS: readonly [part: Part, name: string][] = [['early', 'As today'], ['middle', 'Middle of the game'], ['late', 'Late game'], ['most', 'Even more']];
+  const healths = row('Enemy health', ...HEALTHS.map(([part, name]) => pressed(button(part === 'early' ? name : `${name}, up to +${Math.round((lastsIn(part, 'imp') - 1) * 100)}%`, () => { FROM.part = part; meet(crowd); remember(); }), () => FROM.part === part))).part;
   // Each folds open by itself, and the one that is being tried is open: whom to fight it with, and its sliders.
   const fresh = document.createElement('div'), folds = new Map<ImpKind | 'bellwether' | 'wartlock', HTMLDetailsElement>();
   const newOne = (kind: ImpKind | 'bellwether' | 'wartlock', name: () => string, fightsWith: readonly (readonly [string, string])[]) => {

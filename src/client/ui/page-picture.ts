@@ -30,9 +30,8 @@ export function pageNow(): (over: HTMLCanvasElement) => Promise<void> {
     const to = is[i]!;
     if (from instanceof HTMLCanvasElement) {
       if (from.id === 'view') return;
-      const drawn = document.createElement('img'); for (const a of from.attributes) if (a.name !== 'width' && a.name !== 'height') drawn.setAttribute(a.name, a.value);
-      // A canvas has the size of its picture unless the page says otherwise.
-      drawn.width = from.width; drawn.height = from.height; try { drawn.src = from.toDataURL(); } catch { /* one that may not be read stays empty */ } to.replaceWith(drawn);
+      // Its copy is empty, so what was on it goes behind that. It stays a canvas, because the page's own rules place it and cut it as one.
+      try { to.style.background = `url("${from.toDataURL()}") 0 0 / 100% 100% no-repeat`; } catch { /* one that may not be read stays empty */ }
     } else if (from instanceof HTMLInputElement) { if (from.type !== 'password') to.setAttribute('value', from.value); to.toggleAttribute('checked', from.checked); }
     else if (from instanceof HTMLTextAreaElement) to.textContent = from.value;
     else if (from instanceof HTMLSelectElement) [...to.querySelectorAll('option')].forEach((o, n) => o.toggleAttribute('selected', n === from.selectedIndex));
@@ -47,7 +46,8 @@ export function pageNow(): (over: HTMLCanvasElement) => Promise<void> {
     const [css] = await Promise.all([styles(), ...[...pictures, ...drawings].map(go => go()), ...[...copy.querySelectorAll<HTMLElement>('[style*="url("]')].map(async e => e.setAttribute('style', await filled(e.getAttribute('style')!, location.href)))]);
     const style = document.createElement('style');
     // Whatever slides or fades in has arrived, and nothing hides the world behind.
-    style.textContent = `${css.join('\n').replace(/\(pointer:\s*coarse\)/g, fingers ? '(min-width: 0)' : '(width < 0px)')}\n*, *::before, *::after { animation-delay: -99s !important; animation-play-state: paused !important; transition: none !important; } svg.page, .page body { background: none !important; }`;
+    // The root of the drawing is an svg, so the page's rules about `html` are about that.
+    style.textContent = `${css.join('\n').replace(/(^|[\s,}(])html(?=[\s.:#[{,>)])/g, '$1:where(:root)').replace(/\(pointer:\s*coarse\)/g, fingers ? '(min-width: 0)' : '(width < 0px)')}\n*, *::before, *::after { animation-delay: -99s !important; animation-play-state: paused !important; transition: none !important; } svg.page, .page body { background: none !important; }`;
     const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), room = document.createElementNS(NS, 'foreignObject');
     svg.setAttribute('class', `${classes} page`); svg.setAttribute('style', own); for (const on of [svg, room]) { on.setAttribute('width', String(wide)); on.setAttribute('height', String(high)); }
     copy.style.width = `${wide}px`; copy.style.height = `${high}px`; room.append(style, copy); svg.append(room);

@@ -12,6 +12,8 @@ import type { View } from '../view/view';
 import { picture } from '../ui/pictures';
 import { Around, type Target, type Told } from './info';
 import { Lines, type Lined } from './line';
+import { rankStars } from './rank-stars';
+import { tierOf } from '../../rules/features/kinds/ranks';
 import './hover.css';
 
 /** In points of the screen: how far beside something still counts as on it, for a mouse and for a finger, and the smallest that anything is. */
@@ -36,15 +38,18 @@ function closer(from: HTMLCanvasElement, { data, width, height }: ImageData): HT
 /** How a portrait is drawn: a little from above, like everything else. */
 const PORTRAIT = { lookFrom: new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(66), THREE.MathUtils.degToRad(42)), fill: inkFill(), line: inkLine() };
 
+/** Who shares a portrait. An enemy has another look on every step of the ladder. */
+const faceOf = ({ side }: Target, { name, rank = 0 }: Told) => `${side} ${name} ${tierOf(rank)}`;
+
 /** The card. It keeps its parts, so that health glides and only a new target pops up. */
 class Card {
   private readonly root = document.createElement('div');
   private key = ''; private said = ''; private readonly part;
   constructor(home: HTMLElement) {
     this.root.id = 'hovered'; this.root.hidden = true;
-    this.root.innerHTML = '<div class="face"></div><div class="body"><p class="name"><b></b><small></small><span class="has"></span></p><div class="well"><i></i></div><p class="text"></p></div>';
+    this.root.innerHTML = '<div class="face"></div><div class="body"><p class="name"><b></b><span class="rank"></span><small></small><span class="has"></span></p><div class="well"><i></i></div><p class="text"></p></div>';
     const find = (q: string) => this.root.querySelector<HTMLElement>(q)!;
-    this.part = { face: find('.face'), name: find('b'), what: find('small'), has: find('.has'), well: find('.well'), bar: find('.well i'), text: find('.text') };
+    this.part = { face: find('.face'), name: find('b'), rank: find('.rank'), what: find('small'), has: find('.has'), well: find('.well'), bar: find('.well i'), text: find('.text') };
     home.append(this.root);
   }
   /** brief: only the name and the health, for a fight. */
@@ -62,7 +67,7 @@ class Card {
     root.classList.toggle('brief', brief); root.classList.toggle('low', share < 0.35);
     if (words === this.said) return;
     this.said = words;
-    part.face.innerHTML = face; part.name.textContent = told.name; part.what.textContent = told.what; part.text.textContent = told.text;
+    part.face.innerHTML = face; part.name.textContent = told.name; part.rank.innerHTML = rankStars(told.rank ?? 0); part.what.textContent = told.what; part.text.textContent = told.text;
     // Lines of even length leave the box as wide as one long line, so it is drawn in to what they really take.
     part.text.style.width = ''; const lines = document.createRange(); lines.selectNodeContents(part.text); const wide = lines.getBoundingClientRect().width;
     if (wide) part.text.style.width = `${Math.ceil(wide) + 1}px`;
@@ -200,7 +205,7 @@ export class Hover {
   private face(t: Target, told: Told): string {
     if (t.boss) return ''; // it is much too big for one
     if (told.item) return picture(told.item, false, true);
-    const had = this.faces.get(`${t.side} ${told.name}`);
+    const had = this.faces.get(faceOf(t, told));
     if (had === undefined && !this.wanted.some(w => w.key === t.key)) this.wanted.push(t);
     return had ? `<img src="${had}" alt="">` : '';
   }
@@ -228,7 +233,7 @@ export class Hover {
       renderer.shadowMap.autoUpdate = false; renderer.autoClear = true; renderer.setClearColor(0, 0); renderer.setRenderTarget(buffer);
       renderer.render(scene, eye);
       if ('figure' in shape) { subject.rotation.y = facing; home?.add(subject); subject.updateMatrixWorld(true); }
-      const data = new Uint8Array(size * size * 4), name = `${t.side} ${t.tell().name}`; this.faces.set(name, '');
+      const data = new Uint8Array(size * size * 4), name = faceOf(t, t.tell()); this.faces.set(name, '');
       // Not at once, or the game would stand still until the chip is done with all it has to draw.
       renderer.readRenderTargetPixelsAsync(buffer, 0, 0, size, size, data).then(() => this.faces.set(name, this.paper(data, size, t.side, 'soft' in shape)), () => this.faces.delete(name)).finally(() => buffer.dispose());
       renderer.setRenderTarget(null); renderer.setClearColor(color, alpha); renderer.shadowMap.autoUpdate = shadows; renderer.autoClear = clear;

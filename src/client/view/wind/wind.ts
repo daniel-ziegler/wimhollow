@@ -171,8 +171,8 @@ export class Wind {
   /** Air that is blown out or breathed in without a weapon, with whatever its element carries (burst.ts). */
   burst(of: BurstOf) { this.bursts.add(of); }
 
-  /** Shows a ribbon in the next picture, in the paint of Torn gust and with its width to the camera. */
-  ribbon(points: readonly RibbonPoint[], strong: number, seed: number, tint: Tint) { this.ribbons.push({ points, strong, seed, tint }); }
+  /** Shows a ribbon in the next picture, in the paint of Torn gust and with its width to the camera. shines: it is made of light, and as bright at night as by day. */
+  ribbon(points: readonly RibbonPoint[], strong: number, seed: number, tint: Tint, shines = false) { this.ribbons.push({ points, strong, seed: shines ? -1 - seed : seed, tint }); }
 
   frame(now: number, seconds: number, facing: THREE.Quaternion) {
     if (this.bursts.busy) this.bursts.frame(now, seconds);
