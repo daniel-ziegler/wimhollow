@@ -48,7 +48,7 @@ describe('the chopping board', () => {
     now += 3000; ada.chop({ done: 'plain' });
     ada.chop({ begin: TABLE }); now += 3000; ada.chop({ done: 'fine' });
     expect([ada.has('starberry'), ada.has('star_salad'), ada.has('fine_star_salad')]).toEqual([1, 1, 1]);
-    expect(ada.news('slicing').flatMap(n => (n.done ? [n.done] : []))).toEqual([{ table: TABLE, item: 'star_salad', dish: 'star_salad', first: true }, { table: TABLE, item: 'fine_star_salad', dish: 'star_salad', first: false }]);
+    expect(ada.news('slicing').flatMap(n => (n.done ? [n.done] : []))).toEqual([{ table: TABLE, item: 'star_salad', dish: 'star_salad', first: true, xp: expect.any(Number) }, { table: TABLE, item: 'fine_star_salad', dish: 'star_salad', first: false, xp: 0 }]);
     expect(ada.news('cooking').findLast(n => n.book)).toMatchObject({ book: { made: ['star_salad'] } });
   });
   it('gives the berries back when someone stops, once, and when they leave and return', () => {
