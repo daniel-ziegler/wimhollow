@@ -3,7 +3,7 @@ import './no-lab';
 import './pace';
 import './ui/unchanged';
 import './ui/sideways';
-import { APART, query, STAGE, TRY, WORLD } from './address';
+import { APART, OURS, query, STAGE, TRY, WORLD } from './address';
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
@@ -49,7 +49,6 @@ import { ringed } from './view/forest/plants';
 import { keepTime, startTime } from './view/sky';
 import { goToMenu } from './ui/go-to';
 import { stagesMenu } from './ui/stages';
-import { takesNotes } from '../rules/notes';
 import { BEGINS, WAKES } from './intro';
 import { View } from './view/view';
 import { finish } from './view/wear';
@@ -100,9 +99,9 @@ let pointed: { x: number; z: number } | null = null, pointedAt: { x: number; z: 
 // full), then the screen for your look if you have none yet, then the world. Whatever takes long is made behind the loading screen, in steps, so that nothing stutters once it is gone.
 const loading = new Loading();
 fetchPictures();
-if (!TRY) void askWimLines();
+if (OURS && !TRY) void askWimLines();
 // Whoever comes back from the page /wim hears the new words right away.
-if (!TRY) { window.addEventListener('focus', () => void askWimLines()); document.addEventListener('visibilitychange', () => { if (!document.hidden) void askWimLines(); }); }
+if (OURS && !TRY) { window.addEventListener('focus', () => void askWimLines()); document.addEventListener('visibilitychange', () => { if (!document.hidden) void askWimLines(); }); }
 try { sessionStorage.removeItem('script-tries'); } catch { /* private browsing */ }
 /** Whether everything that doesn't depend on who comes in is made, whether the loading screen is gone, and who wants in meanwhile. */
 let prepared = false, loaded = false, waiting: string | null = null;
@@ -175,8 +174,8 @@ const recorder = new Recorder({
 });
 const usingNow = () => { const target = adventuring?.using; if (!target) return null; const { word, name } = 'word' in target ? target : useOf(target); return `${word}: ${name}`; };
 // In every world of the prototype, but not on the live game or a page for trying one thing.
-if (STAGE !== null || (!TRY && takesNotes(location.hostname))) stagesMenu(STAGE === null ? null : game.land.map);
-if (adventuring && takesNotes(location.hostname) && (STAGE !== null || !TRY)) goToMenu(game, go => connection?.send({ t: 'ask', feature: 'testing', ask: { go } }));
+if (STAGE !== null || (!TRY && OURS)) stagesMenu(STAGE === null ? null : game.land.map);
+if (adventuring && OURS && (STAGE !== null || !TRY)) goToMenu(game, go => connection?.send({ t: 'ask', feature: 'testing', ask: { go } }));
 if (adventuring) {
   noted = { game, view, world, alone, using: usingNow, say: text => hud.notice(text), pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null), ready: () => loaded && !lost.shown && !colors?.isOpen && game.me !== undefined };
   notes.offer();
