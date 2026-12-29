@@ -106,7 +106,7 @@ export class Seamantis extends Boss {
   /** Each person's first time brings the Needle that begins their patchwork. */
   protected override gifts(p: Player) { const all = super.gifts(p); if (canSew(this.adventure, p)) return all;
     const items = { ...all.items, needle: 1 };
-    return isOnOwn(this.adventure, p) ? { items: { ...items, ...FROM_MANTIS.gives }, says: `Her amber is enough for two new things: ${FROM_MANTIS.recipes.map(r => itemInfo(r).name).join(' and ')}.` } : { ...all, items };
+    return isOnOwn(this.adventure, p) ? { items: { ...items, ...FROM_MANTIS.gives }, says: `You can craft two new things now: ${FROM_MANTIS.recipes.map(r => itemInfo(r).name).join(' and ')}.` } : { ...all, items };
   }
   protected override more() {
     const { thread, shade } = this;
