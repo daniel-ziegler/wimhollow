@@ -59,7 +59,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   // The gardens in the forest stay a surprise until the way there opens.
   ({ land: { things } }) => {
     const boards = new Set<unknown>();
-    for (const thing of things.values()) if (thing.kind === 'garden' && !thing.state.gone) boards.add(thing.state.board);
+    for (const thing of things.values()) if (thing.kind === 'garden' && !thing.state.gone && !thing.state.waits) boards.add(thing.state.board);
     return FENCINGS.filter(f => (f.open || WHOLE) && boards.has(f.garden.id)).map(({ garden: { x, z }, solved }) => ({ x, z, icon: 'garden' as const, name: 'Fence puzzle', faded: solved, ...(solved && { line: 'Solved.' }) }));
   },
   // Worlds with gear have several.

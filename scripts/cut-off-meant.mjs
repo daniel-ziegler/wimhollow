@@ -7,6 +7,7 @@ export const MEANT = [
   ['vec4(uColor, uFlash)', 'a body that flashes when it is hit'],
   ['noise(vec2(x*.8 + seed*9., y*7. + seed*31.)), fine = noise(vec2(x*2.2', 'the wind of a trail folds over where the blade turns, most of all the Silver Wand with its sliders at their highest', .35],
   ['noise(vec2(x*.8 + seed*9., y*7. + seed*31.)), fine = noise(vec2(x*2.2', 'the same with a greatsword, whose swing goes into the ground with its sliders at their highest', .65, 'sliders at their highest'],
+  ['A slash that flies is pointed at both ends, and fullest in its middle', 'the trail of a blade folds over itself where the blade turns, with its sliders at their highest. The shader itself is gone before the strip ends', .1, 'Silver Sword, sliders at their highest'],
   ['vec2 p = vGround; vec4 g = ground(p)', 'the land, which goes on in the next piece'],
   ['The sea lies a little lower than the river', 'the sea, which goes on in the next piece'],
   ['The roots of a giant trunk', 'trunks and stems, which stand in the ground'],

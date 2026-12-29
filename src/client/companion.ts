@@ -22,6 +22,7 @@ import { Route } from './route';
 import { keepClear } from './keep-clear';
 import { RIGHT, UP } from './view/ruin/picture';
 import { inNewWords, wimRows, wimText } from './wim-lines';
+import { CALLS, type Call } from './wim-voice';
 
 interface Spot { x: number; z: number }
 
@@ -72,6 +73,10 @@ const PACE = {
   trees: 6,
   /** After its last words as you wake up began, it leaves you alone for so long before it speaks of the first goal, in milliseconds. Becca asked for 15 to 20 seconds. */
   settles: 17_000,
+  /** The same after a tree of yours is down, before it speaks of the old ruins and sets off. Becca asked for at least 10 seconds. */
+  chopped: 10_000,
+  /** While it leads and is at least this far from you, in tiles, it calls you after a few seconds (`CALLS` in wim-voice.ts). It has gone on to a new spot once it is so far from the last one. */
+  calls: 1.5, moved: 1.5,
   /** With an angry enemy this near it keeps behind you. */
   angry: 6,
 } as const;
@@ -91,7 +96,7 @@ export class Companion {
   jumps = 0;
   /** Whether it is on your screen, which view.ts says for each picture. */
   inView = true;
-  private unseen = 0; private fetches = false;
+  private unseen = 0; private fetches = false; private leads = false;
   words: WimSays | null = null;
   private readonly going = { x: 0, z: 0 };
   private step: GuideStep | null = null;
@@ -110,6 +115,8 @@ export class Companion {
   private route: Route | null = null; private along = 0; private reached = 0; private rested = 0;
   /** The step of the way where it waits for you to follow, and which steps it would be seen at. */
   private goal = 0; private followed = false; private readonly pace = { x: 0, z: 0 }; private readonly clearest = new Map<number, boolean>();
+  /** Its last call, how long it has waited for you in this spot, in milliseconds, and how often it has called here and in all. */
+  call: Call | null = null; private lingers = 0; private called = 0; private calls = 0; private readonly spot = { x: 0, z: 0 };
   private heading = 0; private last = { x: 0, z: 0 };
 
   constructor(private readonly game: Game) {}
@@ -129,7 +136,9 @@ export class Companion {
   private settling = 0;
   /** You have just woken up: its first words to you, one row after the other. */
   wakes(rows: readonly string[]) { this.remarks({ text: rows.join(' '), needs: [] }); this.beats = rows.flatMap(beatsOf); this.settling = PACE.settles; }
-  /** You have only just woken up, so what comes next can wait. */
+  /** Call while a tree of yours comes down. On the first trail it leaves you some time then to look at what you got, before it leads you to the ruins. */
+  fells() { if ((this.step === 'wood' || this.step === 'tablet') && !this.told.has('new.tablet')) this.settling = Math.max(this.settling, PACE.chopped); }
+  /** You have only just woken up, or cut down your first tree, so what comes next can wait. */
   get settles() { return this.settling > 0; }
   /** What the rules answered. again: you didn't ask again, but what you have changed while it talked. Then it goes on with the same words instead of starting over. */
   hears(says: WimSays, again: boolean) {
@@ -276,9 +285,25 @@ export class Companion {
       else if (this.brief && this.shown > (this.brisk ? read : PACE.stays)) this.hush();
       if (apart(this.at, me) > (this.brief ? PACE.hushesBrief : PACE.hushes)) this.hush();
     } else if (!quiet && !hides && this.here) this.greets(me);
-    this.follow(me, dt, quiet || this.isDanger(me));
+    const stays = quiet || this.isDanger(me);
+    this.follow(me, dt, stays);
+    this.beckons(me, ms, stays || hides);
     const time = now / 1000;
     this.at.y += (1.15 + 0.09 * Math.sin(time * 2.3) + 0.03 * Math.sin(time * 5.1 + 1) - this.at.y) * (1 - Math.exp(-dt * 7));
+  }
+
+  /** Whether it waits for you somewhere on the way right now. */
+  get isWaiting() { return this.lingers > 0; }
+  /** While it waits for you on the way, it calls you now and then, and wiggles. */
+  private beckons(me: Spot, ms: number, stays: boolean) {
+    const { at, spot } = this;
+    if (!this.leads || apart(at, spot) > PACE.moved) { spot.x = at.x; spot.z = at.z; this.lingers = this.called = 0; }
+    if (!this.leads || stays || this.words || !this.here || apart(at, me) < PACE.calls) return;
+    this.lingers += ms;
+    const next = CALLS[this.called];
+    if (!next || this.lingers < next[0]) return;
+    this.called++;
+    this.call = { kind: next[1], take: this.calls++, at: performance.now() };
   }
 
   /** What comes next now. Something new gives you time again, and so does each thing that you gather while that is what it is about. */
@@ -317,12 +342,12 @@ export class Companion {
     const { next: { stop }, at, going } = this, far = stop ? Math.max(0, apart(stop, me) - stop.aside) : Infinity;
     this.waiting = far < (narrow ? (this.waiting ? PACE.leavesNarrow : PACE.waitsNarrow) : this.waiting ? PACE.leaves : PACE.waits);
     const { leading } = this;
-    if (stop && leading && (far < PACE.joins || this.idle > PACE.patience || (this.toMarket && (!this.words || this.isLast)))) this.off = true;
+    if (stop && leading && !this.settles && (far < PACE.joins || this.idle > PACE.patience || (this.toMarket && (!this.words || this.isLast)))) this.off = true;
     if (leading) this.waiting = false;
     const wants = leading && stop !== null && this.off;
     this.unseen = wants && !this.inView ? this.unseen + dt : 0;
     this.fetches = wants && (this.unseen > PACE.unseen || (this.fetches && apart(at, me) > PACE.fetched));
-    const leads = wants && !this.fetches, to = leads ? this.lead(me, stop, narrow, dt) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me), goes = this.clearOf(leads && this.passes ? to : this.besideTrunks(to), me);
+    const leads = this.leads = wants && !this.fetches, to = leads ? this.lead(me, stop, narrow, dt) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me), goes = this.clearOf(leads && this.passes ? to : this.besideTrunks(to), me);
     if (!leads) {
       this.route = null;
       // It comes back to you, and you see it come.
