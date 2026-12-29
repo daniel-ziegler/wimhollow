@@ -1,0 +1,125 @@
+// How strangers play the alpha, from those who ticked the box for it (docs/plays.md): what a browser sends, what the server accepts, and the sums for whoever reads them.
+// Nothing here names anyone. Whoever adds something changes the privacy text in client/ui/small-print.ts in the same pull request.
+import { shareOf, STUTTER_MS, type Counts } from './speeds';
+
+export const PLAYS_PATH = '/api/plays';
+/** Deletes all that one random number sent, when its player takes the tick away. */
+export const PLAYS_FORGET_PATH = `${PLAYS_PATH}/forget`;
+/** Letters in one message. */
+export const MOST_PLAY = 8000;
+export const KEPT_DAYS = 90;
+/** How many messages are kept, and how many are taken in a day. One is about two minutes of play. */
+export const PLAYS_KEPT = 40_000, PLAYS_A_DAY = 10_000;
+/** Places are counted in squares of this many tiles. */
+export const SPOT = 16;
+
+/** What can happen, each with what it was about: a kind of enemy, a recipe, a puzzle, or the words of a goal, which are the game's own. */
+export const DEEDS = ['goal', 'beat', 'boss', 'lost', 'puzzle', 'built', 'made'] as const;
+export type Deed = (typeof DEEDS)[number];
+/** About two minutes of play. */
+export interface Play {
+  /** The random number of this browser, and one for each time the game was opened. part: counts up from 0. */
+  who: string; run: string; part: number;
+  build: string; land: string;
+  /** Only the kind, such as "Chrome on Windows". */
+  browser: string; chip: string;
+  /** How long they played, and how much of that the pictures below are from. */
+  seconds: number; timed: number; gaps: Counts;
+  /** Corner of the square, and the seconds in it. */
+  places: [x: number, z: number, seconds: number][];
+  /** Where they were at the end of it, and the goal they had. */
+  at: [x: number, z: number]; goal: string;
+  did: [what: Deed, id: string, times: number][];
+}
+export interface KeptPlay extends Play { came: number }
+
+const NUMBER = /^[0-9a-f]{24}$/;
+
+export function browserKind(agent: string): string {
+  const name = /Edg/.test(agent) ? 'Edge' : /OPR\//.test(agent) ? 'Opera' : /Firefox|FxiOS/.test(agent) ? 'Firefox' : /SamsungBrowser/.test(agent) ? 'Samsung Internet' : /Chrome|CriOS/.test(agent) ? 'Chrome' : /Safari/.test(agent) ? 'Safari' : 'Another browser';
+  const on = /iPhone|iPad/.test(agent) ? 'iOS' : /Android/.test(agent) ? 'Android' : /Windows/.test(agent) ? 'Windows' : /CrOS/.test(agent) ? 'ChromeOS' : /Mac OS X/.test(agent) ? 'Mac' : /Linux/.test(agent) ? 'Linux' : 'another system';
+  return `${name} on ${on}`;
+}
+/** "ANGLE (Intel, Intel(R) UHD Graphics 620 (0x00005917) Direct3D11 vs_5_0 …)" is only "Intel UHD Graphics 620". */
+export function chipKindName(name: string): string {
+  const inside = /^ANGLE \([^,]+, (.+)\)$/.exec(name)?.[1] ?? name;
+  return inside.replace(/^ANGLE Metal Renderer: /, '').replace(/ ?\(0x[0-9a-f]+\)/gi, '').replace(/,? (Direct3D|OpenGL|Unspecified|vs_|D3D).*$/, '').replace(/\((R|TM)\)/gi, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Not told';
+}
+
+// ---- what the server accepts ----
+type Any = Record<string, unknown>;
+const parsed = (body: string): Any | null => { if (body.length > MOST_PLAY) return null; try { const all: unknown = JSON.parse(body); return typeof all === 'object' && all !== null ? all as Any : null; } catch { return null; } };
+const list = (v: unknown, most: number): unknown[] => (Array.isArray(v) ? v.slice(0, most) : []);
+const text = (v: unknown, most: number) => (typeof v === 'string' ? v.replace(/[^\x20-\x7e\u00a0-\u1fff\u2010-\u2027]/g, ' ').slice(0, most) : '');
+const num = (v: unknown, most: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-most, Math.min(most, Math.round(v * 10) / 10)) : 0);
+const plus = (v: unknown, most: number) => Math.max(0, num(v, most));
+
+/** A browser can send anything, so this builds a new one from what it recognizes. */
+export function readPlay(body: string): Play | null {
+  const s = parsed(body);
+  if (!s || typeof s.who !== 'string' || !NUMBER.test(s.who) || typeof s.run !== 'string' || !NUMBER.test(s.run) || typeof s.part !== 'number' || !Number.isInteger(s.part) || s.part < 0 || s.part > 10_000) return null;
+  const seconds = plus(s.seconds, 3600), at = list(s.at, 2);
+  if (seconds <= 0) return null;
+  return {
+    who: s.who, run: s.run, part: s.part, build: text(s.build, 40), land: text(s.land, 20), browser: text(s.browser, 40), chip: text(s.chip, 80), seconds, timed: plus(s.timed, 3600),
+    gaps: list(s.gaps, 80).map(g => list(g, 2)).map(([ms, n]) => [plus(ms, 1e4), plus(n, 1e6)]),
+    places: list(s.places, 60).map(p => list(p, 3)).map(([x, z, t]) => [num(x, 1e4), num(z, 1e4), plus(t, 3600)]),
+    at: [num(at[0], 1e4), num(at[1], 1e4)], goal: text(s.goal, 80),
+    did: list(s.did, 80).map(d => list(d, 3)).flatMap(([what, id, times]): Play['did'] => (DEEDS.includes(what as Deed) ? [[what as Deed, text(id, 80), plus(times, 1e4)]] : [])),
+  };
+}
+export function readForget(body: string): string | null { const who = parsed(body)?.who; return typeof who === 'string' && NUMBER.test(who) ? who : null; }
+
+// ---- reading it ----
+export interface Computer { browser: string; chip: string; players: number; seconds: number; /** Pictures a second, and stutters a minute. */ rate: number; stutters: number; runs: 'well' | 'okay' | 'badly' }
+export interface Step { goal: string; /** Players who came to it, and who had it when they last played. */ came: number; stopped: number }
+export interface Summary {
+  players: number; seconds: number; /** Of the player in the middle. */ usual: number;
+  computers: Computer[]; steps: Step[];
+  /** Squares: how long everyone was there together, how many players, and how many were last seen there. */
+  places: { x: number; z: number; land: string; seconds: number; players: number; stopped: number }[];
+  did: { what: Deed; id: string; times: number; players: number }[];
+}
+const upTo = <K, V>(all: Map<K, V>, key: K, make: () => V) => { let v = all.get(key); if (v === undefined) all.set(key, v = make()); return v; };
+
+export function sumUp(plays: readonly KeptPlay[]): Summary {
+  const inOrder = [...plays].sort((a, b) => a.came - b.came || a.part - b.part), players = new Map<string, { seconds: number; goals: string[]; last: KeptPlay }>();
+  const computers = new Map<string, { browser: string; chip: string; who: Set<string>; seconds: number; timed: number; gaps: Map<number, number> }>();
+  const places = new Map<string, { x: number; z: number; land: string; seconds: number; who: Set<string>; stopped: number }>(), did = new Map<string, { what: Deed; id: string; times: number; who: Set<string> }>();
+  const square = (land: string, x: number, z: number) => upTo(places, `${land}|${x}|${z}`, () => ({ x, z, land, seconds: 0, who: new Set<string>(), stopped: 0 }));
+  for (const p of inOrder) {
+    const one = upTo(players, p.who, () => ({ seconds: 0, goals: [], last: p }));
+    one.seconds += p.seconds; one.last = p;
+    const on = upTo(computers, `${p.browser}|${p.chip}`, () => ({ browser: p.browser, chip: p.chip, who: new Set<string>(), seconds: 0, timed: 0, gaps: new Map<number, number>() }));
+    on.who.add(p.who); on.seconds += p.seconds; on.timed += p.timed;
+    for (const [ms, n] of p.gaps) on.gaps.set(ms, (on.gaps.get(ms) ?? 0) + n);
+    for (const [x, z, seconds] of p.places) { const s = square(p.land, x, z); s.seconds += seconds; s.who.add(p.who); }
+    for (const [what, id, times] of p.did) {
+      if (what === 'goal') { if (!one.goals.includes(id)) one.goals.push(id); continue; }
+      const d = upTo(did, `${what}|${id}`, () => ({ what, id, times: 0, who: new Set<string>() }));
+      d.times += times; d.who.add(p.who);
+    }
+  }
+  const steps = new Map<string, Step & { order: number }>();
+  for (const { goals, last } of players.values()) {
+    if (last.goal && !goals.includes(last.goal)) goals.push(last.goal);
+    goals.forEach((goal, i) => { const s = upTo(steps, goal, () => ({ goal, came: 0, stopped: 0, order: 0 })); s.came++; s.order += i; if (goal === last.goal) s.stopped++; });
+    square(last.land, Math.floor(last.at[0] / SPOT) * SPOT, Math.floor(last.at[1] / SPOT) * SPOT).stopped++;
+  }
+  const times = [...players.values()].map(p => p.seconds).sort((a, b) => a - b);
+  return {
+    players: players.size, seconds: times.reduce((a, b) => a + b, 0), usual: times[times.length >> 1] ?? 0,
+    computers: [...computers.values()].filter(c => c.timed > 0).map(({ browser, chip, who, seconds, timed, gaps }): Computer => {
+      let pictures = 0, slow = 0;
+      for (const [ms, n] of gaps) { pictures += n; if (ms >= STUTTER_MS) slow += n; }
+      const rate = pictures / timed, stutters = slow / timed * 60;
+      // One picture in twenty is slower than `rough`.
+      const rough = shareOf(gaps, 0.95);
+      return { browser, chip, players: who.size, seconds, rate, stutters, runs: rate >= 45 && rough < STUTTER_MS ? 'well' : rate >= 25 ? 'okay' : 'badly' };
+    }).sort((a, b) => a.rate - b.rate),
+    // In the order in which people come to them.
+    steps: [...steps.values()].sort((a, b) => a.order / a.came - b.order / b.came || b.came - a.came).map(({ goal, came, stopped }) => ({ goal, came, stopped })),
+    places: [...places.values()].map(({ who, ...p }) => ({ ...p, players: who.size })).sort((a, b) => b.seconds - a.seconds),
+    did: [...did.values()].map(({ who, ...d }) => ({ ...d, players: who.size })).sort((a, b) => b.times - a.times),
+  };
+}

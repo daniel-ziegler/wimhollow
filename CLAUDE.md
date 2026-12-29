@@ -108,6 +108,8 @@ On the prototype, **N** sends a note to Claude with a picture, the spot, the gea
 
 In the alpha, a flag beside the music button sends a few words from any player, and the team reads them at `/reports`. `docs/reports.md` says how, and what may be sent.
 
+Whoever agrees to it in the alpha also sends how they play, and the team reads it at `/plays`. `docs/plays.md` says what, and what may never be sent.
+
 ## Where things are
 
 | Folder | What it does | May use |
