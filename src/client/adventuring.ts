@@ -27,6 +27,7 @@ import { FEATURE_VIEWS } from './view/features';
 import { CREATURES } from './view/features/figures';
 import type { Near, Scene } from './view/features/scene';
 import type { Look, Pin, View } from './view/view';
+import { hands } from './hands';
 
 /** In tiles: how far the button floats over the top of a thing, and how close an angry or a peaceful enemy makes a click a blow. */
 const OVER = 0.25, FIGHTING = 5, IN_REACH = 1.8;
@@ -116,7 +117,7 @@ export class Adventuring implements App {
   aim(item: ItemId | null) {
     if (item && !itemInfo(item).use) return;
     this.aimed = item;
-    if (item) { this.links.dropTool(); this.say(`${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} where to ${itemInfo(item).use!.toLowerCase()} it`); }
+    if (item) { this.links.dropTool(); this.say(`${hands.touch ? 'Tap' : 'Click'} where to ${itemInfo(item).use!.toLowerCase()} it`); }
     this.changed();
   }
 
