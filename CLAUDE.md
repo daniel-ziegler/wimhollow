@@ -33,6 +33,7 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `tuning.md` | The numbers of a weapon's swing or an effect. Also to give a new animation or effect sliders in `/?test=feel` |
 | `pictures.md` | Nothing: read it before you take a picture of the game or play through something |
 | `test-links.md` | Nothing: read it before you give someone a thing to try. The link must open in the game itself, never at the intro or "Choose your look", unless those are what is tried. All combat work goes on the one page `/?test=feel`, by a line in `client/fresh.ts`, and all gathering and crafting on `/?test=craft`, by one in `client/fresh-craft.ts` |
+| `solo.md` | Worlds that one browser keeps (`/?solo`), or the shape of anything that is saved |
 | `stages.md` | Nothing: read it when you add a mission, a boss or an area, which then gets its stage in the menu of `/?stages`. Also to begin at any part of the game |
 | `music.md` | The music, or how loud it is |
 | `live-game.md` | Anything on `main` |
@@ -117,6 +118,7 @@ In the alpha, a flag beside the music button sends a few words from any player, 
 | `src/client/` | Connection, input, and `game.ts`, which holds what this browser believes | `rules` |
 | `src/client/view/` | Drawing with Three.js. Reads the game and never changes it | `rules`, `game.ts` |
 | `src/client/ui/` | The first screen, buttons and messages | |
+| `src/client/solo/` | A world of one's own, which runs in the page and is kept in the browser | `rules`, and `room.ts` and `move-land.ts` of `server`, which run there too |
 
 ## How a change to the world travels
 
@@ -264,7 +266,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 ## Common changes
 
 - **A closer view of one place:** a screen can call `app.look({ x, z, wide, deep })`, and `null` to go back.
-- **New kind of saved data:** add an entry to the end of `UPGRADES` in `server/save.ts`. Never edit a merged one, because the live world has already run it. Add rows of the new kind to `tests/old-save.test.ts` too, so that the next entry is tried on a lived-in save.
+- **New kind of saved data:** worlds that a browser keeps have a list of their own (`docs/guide/solo.md`). For the server's, add an entry to the end of `UPGRADES` in `server/save.ts`. Never edit a merged one, because the live world has already run it. Add rows of the new kind to `tests/old-save.test.ts` too, so that the next entry is tried on a lived-in save.
 - **New message:** add it to `protocol.ts` and the type checker shows where it needs handling.
 
 ## Limits to keep in mind
