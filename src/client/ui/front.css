@@ -21,6 +21,10 @@
 #front fieldset input:checked + span { background: #8fd8c4; }
 #front fieldset input:focus-visible + span { outline: 3px solid #2f7f83; outline-offset: 2px; }
 #front .tells { display: block; min-height: 1.3em; }
+#front .agree { display: flex; align-items: flex-start; gap: .55rem; margin: .7rem 0 0; font: 700 .95rem/1.4 Nunito, sans-serif; }
+#front .agree label { display: inline; font: inherit; cursor: pointer; }
+#front .agree input { flex: none; color-scheme: light; width: 1.3rem; height: 1.3rem; min-height: 0; margin: 0; padding: 0; accent-color: #2f7f83; }
+#front .agree button { min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: #2a6669; font: inherit; text-decoration: underline; text-underline-offset: .2em; }
 #front footer { display: flex; justify-content: space-between; gap: .8rem; margin-top: 1.2rem; }
 #front .back { background: #fffaf0; box-shadow: 0 .28rem 0 rgb(29 24 48 / .3); }
 #front [type=submit] { flex: 1; }

@@ -43,6 +43,8 @@ import { useOf } from './ui/use';
 import { Meter } from './speed';
 import { Quality } from './quality';
 import { SpeedWatch } from './speed-watch';
+import { PlayWatch } from './play-watch';
+import { consent } from './consent';
 import { lap, nextPicture, startLap } from './laps';
 import { VERSION, fetchPage, leaveForUpdate, liftPicture, reloadAndReturn, reloadBehindPicture, wasUpdated, zoomBefore } from './still';
 import { Loading } from './ui/loading';
@@ -169,7 +171,7 @@ const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext
 menu.ways.quality = quality;
 menu.ways.pauses = alone || solo;
 // The front screen opens at the plain address, and a world of one's own is saved as its page closes.
-if (AS_ALPHA) menu.ways.leaves = () => location.assign(START);
+if (AS_ALPHA) { menu.ways.leaves = () => location.assign(START); menu.ways.records = consent; }
 menu.begin(on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
   // Alone there is no door to walk back in through.
@@ -203,6 +205,8 @@ if (adventuring) {
   noted = { game, view, world, alone: alone || solo, using: usingNow, say: text => hud.notice(text), pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null), ready: () => loaded && !lost.shown && !colors?.isOpen && game.me !== undefined };
   notes.offer();
 }
+/** In the alpha, and only for whoever ticked the box for it. */
+const plays = AS_ALPHA ? new PlayWatch(game, view.renderer.getContext() as WebGL2RenderingContext) : null;
 /** Everything that goes to the rules passes the recorder. */
 const heard = (to: { send(message: ClientMessage): boolean }) => ({ send(message: ClientMessage) { recorder.say(message); return to.send(message); } });
 
@@ -284,6 +288,7 @@ function take(sent: ServerMessage) {
   if (message.t === 'welcome' && message.wild && !isLandName(message.wild.land)) void renew();
   if (renewing) return;
   recorder.hear(message);
+  plays?.hear(message);
   game.receive(message, performance.now());
   adventuring?.receive(message);
   switch (message.t) {
@@ -522,5 +527,6 @@ function picture() {
   recorder.frame(now, elapsed, online);
   const counts = online && loaded && !lost.shown && !over && !colors?.isOpen && !isHalted();
   watch?.frame(elapsed, performance.now() - now, counts);
+  plays?.frame(elapsed, online && loaded && !isHalted(), counts);
   quality.frame(elapsed, counts && !tour);
 }

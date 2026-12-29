@@ -9,7 +9,7 @@ import type { Placed } from '../patchwork';
 import { NEW_BOARD, type Cell } from '../patchwork';
 import type { ThingKind, ThingState } from '../things';
 import type { Player } from '../world';
-import { ARRIVES, DOOR, fromMarket } from '../market';
+import { ARRIVES, DOOR, fromMarket, TOWER } from '../market';
 import type { WorldMap } from '../map';
 import { mountainOf } from '../mountain';
 import { fillBar, hasLookedAt, hasPlaced } from './bag';
@@ -131,6 +131,7 @@ export const STAGES: readonly Stage[] = [
     bag: { birch_wood: 10, branch: 14, stone: 16, reed: 6, thistle_tuft: 8, glow_gem: 10, amber: 6, glowcap: 6, soft_fur: 4, cloud_wool: 3, dawnsilver: 8, ice_shard: 3, whirl_feather: 3, starberry: 6 },
   },
   { id: 'after-bellwether', name: 'All bosses beaten', about: 'Explore, craft and solve the puzzles left', at: a => below(ram(a), 10), beats: 'bellwether', just: true, xp: 220, gets: { storm_pearl: 1, yellow_pendant: 1 } },
+  { id: 'ending', name: 'The end of the alpha', about: 'Light the old lantern tower in the market', at: () => fromMarket(TOWER.r - 1.6, TOWER.u + 2.6), market: 'seen' },
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
 /** The stages that a land has a place for. */
@@ -212,6 +213,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     finish(adventure, player);
     outfits.ask!(adventure, player, { choose: 'forest_warden' });
   }
+  if (won('bellwether')) clearMist(adventure);
   if (all.market && land.map.market) {
     adventure.remember(`market:${key}`, all.market);
     if (all.light) giveLight(adventure, player);

@@ -1,0 +1,50 @@
+// The end of the alpha: whoever has beaten the Tollstorm carries its Storm Pearl to the old lantern tower in the ruined market and lights it. The light stays for everyone, and spirits of the old people come back to it.
+// Nobody can get stuck here: the pearl isn't used up, and whoever has already made something of it can light the tower just as well.
+import type { Adventure } from '../adventure';
+import type { ItemId } from '../items';
+import { towerSpot } from '../market';
+import { far } from '../numbers';
+import type { Player } from '../world';
+import { isDown } from './combat';
+import type { Feature } from './feature';
+
+/** ready: they can light it. lit: they have seen it shine, which is the end of the alpha. */
+export type TowerStage = 'ready' | 'lit';
+/** now: it has just come to that. */
+export interface TowerNews { stage: TowerStage | null; now?: true }
+
+/** What only the Tollstorm brings, and what is made of it. */
+const FROM_STORM: readonly ItemId[] = ['storm_pearl', 'bolt_patch', 'lightning_pendant'];
+/** In tiles: how near someone has to be to light it, with some room for a message that comes late, and to see it shine. */
+const REACH = 4.5, SEES = 11;
+const noteOf = (adventure: Adventure, player: Player) => `tower:${adventure.key(player)}`;
+export const towerStage = (adventure: Adventure, player: Player): TowerStage | null => { const at = adventure.recall(noteOf(adventure, player)); return at === 'ready' || at === 'lit' ? at : null; };
+function moves(adventure: Adventure, player: Player, stage: TowerStage) {
+  adventure.remember(noteOf(adventure, player), stage);
+  adventure.news('tower', { stage, now: true } satisfies TowerNews, player);
+}
+
+export const tower: Feature = {
+  gear: true,
+  open(adventure) {
+    if (!adventure.land.map.market || adventure.thingsOf('lantern_tower').length) return;
+    const { x, z } = towerSpot();
+    adventure.add('lantern_tower', x, z);
+  },
+  joined(adventure, player) { adventure.news('tower', { stage: towerStage(adventure, player) } satisfies TowerNews, player); },
+  step(adventure) {
+    if (!adventure.land.map.market) return;
+    for (const player of adventure.players.values()) {
+      const stage = towerStage(adventure, player);
+      if (stage === 'lit') continue;
+      if (stage === null) { const bag = adventure.bag(player); if (FROM_STORM.some(item => bag[item])) moves(adventure, player, 'ready'); continue; }
+      // Also whoever comes after a friend has lit it.
+      const [lamp] = adventure.thingsOf('lantern_tower');
+      if (lamp?.state.lit === true && far(lamp, player) < SEES && !isDown(adventure, player)) moves(adventure, player, 'lit');
+    }
+  },
+  ask(adventure, player, { light }) {
+    const [lamp] = adventure.thingsOf('lantern_tower');
+    if (light === true && lamp && lamp.state.lit !== true && far(lamp, player) < REACH && towerStage(adventure, player) === 'ready' && !isDown(adventure, player)) adventure.change(lamp, { lit: true });
+  },
+};
