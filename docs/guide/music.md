@@ -44,6 +44,10 @@
 
 They are made in code in `client/ui/features/puddle-sounds.ts`, so there is no file and no source to name: a "plip" and a "plop" in turn, each at a slightly different pitch. The hop into a puddle is one of them too: Becca chose this version and had a deeper "ploop" with quick drops after it taken out. Becca asked for cuter ones on 29 December 2026, in place of a hiss of noise. The others on Becca's listening page were small bubbles that climb, a soft squish, and little bells in the notes of the music.
 
+## Puzzles, caves and the cave's door
+
+`client/ui/features/ground-sounds.ts` plays `ground-up.mp3` and `ground-down.mp3` in `public/sounds/` whenever a puzzle or its cave comes up or goes down, and `stone-door.mp3` as the cave's door opens, with a short piece of it as the door shuts. They are as long as those movements, so whoever changes the times in `view/features/rising.ts` or `cave.ts` should listen again. Becca chose them on 29 December 2026 out of four each, and wants only earth and stone in them: small pebbles and a thump made of tones sounded bubbly and were taken out. They are made from "Cracking Earthquake" by uagadugu (freesound.org/s/222521) and "Low Stone Rubbing – Deep Rock Scrape" by NikoletB (freesound.org/s/846434), both CC0.
+
 ## Wim's voice
 
 `src/client/sounds/wim.mp3` has the big sigh that calls you while Wim waits, in three takes, and after them a short friendly hello in the same voice, also in three, which Wim says when you talk to it and as you wake up (`hello` in `client/companion.ts`, at most every `GREETS_AGAIN`). `client/wim-voice.ts` plays them and says how loud, and they go with the slider for sounds. Becca chose the voice and the sigh on 28 December 2026, out of plain tones, soft instruments and six small voices: childlike, a little sassy, with no real words, and slightly boyish. `scripts/wim-voice.py` makes the file: syllables, melody, loudness and breath are in `CALLS`, and how small and how high the voice is in `WHO`. It is made with the free voice "slt" of flite, whose license is in `public/licenses.txt`. Pages of `npm run try` have no voice, only the wiggle, because they are one file.

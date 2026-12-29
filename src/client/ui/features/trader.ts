@@ -30,6 +30,8 @@ const GIFT = 'This is something I found in the forest. Not sure it has any use.'
 const WHO = ['I woke up in a flower, some years back. Nobody was there to say good morning.', 'So I started walking, and picked up whatever I found.', 'Now my bag is full, and I like company. So I trade.'];
 /** For how long it speaks when it gives you something, and when in that the gift is in your hands, in milliseconds. */
 const GIVES_MS = 6000, HANDS_MS = 1500;
+/** How long nothing shows after its wares close, before it speaks of the gift. Becca asked for half a second, so that people notice it. */
+const PAUSE_MS = 500;
 /** What it says to what you bring, one after the other. */
 const THANKS = ['Oh, that’s just right. Thank you!', 'You found it! I knew you would.', 'That makes the road a little shorter.'];
 const PAGE = 'Here, a page out of my own cookbook.', SEED = 'And a seed that I’ve kept for someone like you.';
@@ -68,7 +70,7 @@ export const trader: StartScreen = app => {
   function leave() {
     const gift = open && moonDoor(game) !== null && !hasMoonPiece(game) && gives === null && !fight.isDown;
     close();
-    if (gift) { gives = performance.now(); given = false; bubble.innerHTML = `<h3>Ondalo</h3><p>${GIFT}</p>`; }
+    if (gift) { gives = performance.now() + PAUSE_MS; given = false; bubble.innerHTML = `<h3>Ondalo</h3><p>${GIFT}</p>`; }
   }
   function take() { if (!given) { given = true; app.ask('market', { gift: true }); } }
   function close() { gives = null; if (open) met = performance.now(); since = null; open = false; wares.hidden = true; drawn = ''; app.pin(bubble, null); }
@@ -78,7 +80,10 @@ export const trader: StartScreen = app => {
     if (!asks.now) app.ask('requests', { hear: true });
     draw();
   }
-  function talk() { if (open) leave(); else if (since !== null) goOn(); else if (performance.now() - met < KNOWS_YOU_MS) show(); else { gives = null; say(isNew() ? 0 : MEETS.length - 1); } }
+  function talk() {
+    if (gives !== null) { if (performance.now() > gives) { take(); close(); } return; }
+    if (open) leave(); else if (since !== null) goOn(); else if (performance.now() - met < KNOWS_YOU_MS) show(); else { gives = null; say(isNew() ? 0 : MEETS.length - 1); }
+  }
   /** What something costs, how much of that you have, and the button for it. */
   const pay = (needs: Items, button: string) => `<div class="pay"><div>${listItems(needs).map(([item, of]) => `<span class="${(game.bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}" aria-label="${itemInfo(item).name}: ${game.bag[item] ?? 0} of ${of}">${picture(item, false, true)}${game.bag[item] ?? 0}/${of}</span>`).join('')}</div><button type="button" ${button} ${holds(game.bag, needs) ? '' : 'disabled'}>Trade</button></div>`;
   /** The waystones, the cheapest first. Those on the mountain come once the mist before it is gone. */
@@ -131,6 +136,7 @@ export const trader: StartScreen = app => {
       const at = traderIn(game);
       if (gives !== null) {
         const ms = now - gives;
+        if (ms < 0) return;
         if (ms > HANDS_MS) take();
         if (!at || ms > GIVES_MS || away() > LEAVES + 2 || fight.isDown) close(); else overWim(app, bubble, { x: at.x, y: ONDALO.tall + 0.35, z: at.z });
         return;
