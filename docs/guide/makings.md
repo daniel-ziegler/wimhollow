@@ -38,7 +38,7 @@ The names are those on the buttons of the page. `--at 60,120,200` takes several 
 
 ## How it sounds
 
-`client/makings/sounds.ts` puts the sound of a blow together from the same descriptions: a swing, a hit, an element and what rings or falls off after it. It asks how long the attack takes and how hard it hits, and gives a list of parts. `client/ui/features/woven.ts` plays them from any set of recordings, and brings those to the same loudness by itself. It is only in `/?test=feel` until Tobias has picked: the section "Sounds" has a board for any weapon, element, enemy and length, and `&woven=on` or `off` switches the fight.
+`client/makings/sounds.ts` puts the sound of a blow together from the same descriptions: a swing, a hit, an element and what rings or falls off after it. It asks how long the attack takes and how hard it hits, and gives a list of parts. `client/ui/features/woven.ts` plays them from any set of recordings, and brings those to the same loudness by itself. Every fight sounds like this. In `/?test=feel`, the section "Sounds" has a board for any weapon, element, enemy and length, and `&woven=off` has the sounds from before.
 
 - **Short sounds are never stretched.** They play between 0.78 and 1.28 times as fast (`RATES`). A harder blow goes over from `thump` to `deep`, which is another recording.
 - **Air and elements are steady recordings** of 2 to 3 seconds without a beginning or an end. A piece as long as needed is cut out at a random place, and it swells, opens and fades by the rules. Longer than the recording, two pieces lie over each other. So their length has no limit.

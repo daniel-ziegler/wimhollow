@@ -1,35 +1,25 @@
 // Every sound of a fight is made in code. Nothing plays before the first press, because browsers don't allow it.
 import { elementsOf } from '../../elements';
 import { spinning } from '../../../rules/features/twirl';
-import { kinOf, moveIn, WEAPONS } from '../../../rules/features/combat';
+import { kinOf, moveIn } from '../../../rules/features/combat';
 import { fightOf, whenOf, type Happening } from '../../fight';
 import type { Game } from '../../game';
-import { TEST } from '../../address';
 import { soundVolume } from '../../volume';
-import { looseAt } from '../../view/features/bow-pose';
 import { BOSS_SOUNDS } from './boss-sounds';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 import { slow } from '../../pace';
 import { hitOf, strengthOf, swingOf, type Asked } from '../../makings/sounds';
-import { codedSources, strikesFrom, weaving, Woven } from './woven';
-import { inSeconds, PITCH, recordings, SwordSounds, swordSound, VOLUME, type Moment } from './sword-sounds';
+import { codedSources, inSeconds, recordings, strikesFrom, weaving, Woven } from './woven';
 
 const FAR = 14;
 /** How high each kind's voice is, next to an imp's. */
 const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, totter: 1.25, whirl: 1.7, bellstilt: 0.6, fleecer: 0.8, oompaw: 0.45, moletain: 0.4, netter: 1.15, thistlurk: 1.35 };
-
-/** Whether a bow creaks and hums as if it were hard to draw. Off in the game, and to try on ?test=feel. */
-export const BOW_SOUND = { heavy: TEST !== null && new URLSearchParams(location.search).get('bow-sound') === 'heavy' };
 
 export class FightSounds {
   on = true;
   private audio: AudioContext | null = null;
   private out!: GainNode;
   private noise!: AudioBuffer;
-  /** The Silver Sword's sounds that are on trial, only on test links. */
-  private sword: SwordSounds | null = null;
-  /** When a blow of theirs was last heard. */
-  private readonly struck = new Map<number, number>();
 
   constructor() { try { this.on = localStorage.getItem('sound') !== 'off'; } catch { /* private browsing */ } }
   toggle() { this.on = !this.on; try { localStorage.setItem('sound', this.on ? 'on' : 'off'); } catch { /* private browsing */ } soundVolume.tell(); }
@@ -45,12 +35,11 @@ export class FightSounds {
     this.noise = a.createBuffer(1, a.sampleRate, a.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    if (TEST === null) return;
-    const sword = this.sword = new SwordSounds(a, this.out), needs = () => { if (Object.values(swordSound.picked).some(take => take !== 'today')) void sword.load(); };
-    swordSound.load = needs; needs();
     weaving.hear = (parts, after = 0, first = true) => { this.wake(); void this.weaves().then(woven => { if (first) woven.hush(); if (this.on) woven.play(parts, a.currentTime + 0.03 + after); }); };
     if (weaving.on) void this.weaves();
   }
+  /** When each person last hit something, on the clock of the audio: the further enemies of one blow sound softer. */
+  private readonly struck = new Map<number, number>();
   private woven: Woven | null = null;
   private weaver: Promise<Woven> | null = null;
   /** The sounds that are put together from parts (woven.ts). Their recordings come when somebody first wants them. */
@@ -70,18 +59,6 @@ export class FightSounds {
     // Each further element adds only its own layer.
     this.woven.play([...parts(of), ...made.slice(1).flatMap(element => parts({ ...of, element }).filter(p => p.layer === 'element'))].map(p => (p.layer === 'element' ? { ...p, loud: p.loud * share } : p)), at, near, pace);
     return h.t !== 'beaten';
-  }
-  /** Whether the recordings for them are here, or not needed. */
-  get readySword() { return !this.sword || this.sword.ready; }
-  /** Which moment of the Silver Sword this is, if it is one with sounds to pick. */
-  private momentOf(h: Happening, game: Game): Exclude<Moment, 'element'> | null {
-    if (!this.sword) return null;
-    if (h.t === 'dash') return fightOf(game).weaponOf(h.who) === 'moonsliver' ? 'dash' : null;
-    if (h.t === 'swing') return h.weapon === 'moonsliver' ? 'swing' : null;
-    if (h.t === 'beaten') return h.weapon === 'moonsliver' && !h.far ? 'down' : null;
-    if ((h.t !== 'hit' && h.t !== 'thud') || h.weapon !== 'moonsliver' || (h.t === 'hit' && h.far)) return null;
-    const swing = fightOf(game).swings.get(h.by);
-    return swing?.weapon === 'moonsliver' && (swing.finale || swing.move === WEAPONS.moonsliver.moves.length - 1) ? 'last' : 'hit';
   }
 
   /** The rain that Becca chose. Like the songs, its file has the last second before the loop and the first one after it. `long` is the loop, in seconds, and `loud` keeps it under the music. docs/guide/music.md says where it is from. */
@@ -121,50 +98,26 @@ export class FightSounds {
     }
   }
 
-  /** as: which moment it is, for hearing one without a fight. */
-  play(h: Happening, game: Game, as?: Exclude<Moment, 'element'>) {
+  play(h: Happening, game: Game) {
     const a = this.audio;
     if (!a || !this.on) return;
-    const at = 'x' in h ? h : as ? game.position : game.people.get(h.who)?.shown, me = game.position, near = at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0;
-    if (near <= 0) return;
-    const moment = as ?? this.momentOf(h, game), t = a.currentTime + 0.001, p = 0.94 + Math.random() * 0.12;
-    if (weaving.on && !as && this.weave(h, game, t, near)) return;
-    if (moment && this.sword) {
-      const who = 'who' in h ? h.who : 'by' in h ? h.by : game.you, swing = fightOf(game).swings.get(who), move = 'move' in h ? h.move : swing?.weapon === 'moonsliver' ? swing.move : 0, elements = elementsOf(game).made.get(who) ?? [];
-      const again = (moment === 'hit' || moment === 'last') && t - (this.struck.get(who) ?? -1) < 0.06;
-      if (moment === 'hit' || moment === 'last') this.struck.set(who, t);
-      // A swing is loudest just before the blade arrives, however quick it is.
-      const lands = moment !== 'swing' ? t : t + (swing && !as ? inSeconds(whenOf(swing, moveIn('moonsliver', move).contact) - performance.now()) : moveIn('moonsliver', move).contact / 1000) - 0.03;
-      const blow = { at: Math.max(t, lands), loud: near, move, elements, again };
-      if (moment === 'swing') this.sword.element('swing', blow); else if (moment === 'hit' || moment === 'last') this.sword.element('hit', { ...blow, loud: near * VOLUME[moment] });
-      if (this.sword.play(moment, blow)) return;
-    }
-    // Today's sounds go by the same sliders on test links.
-    const loud = near * (moment ? VOLUME[moment] : 1), high = moment ? PITCH[moment] : 1;
+    const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, loud = at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0;
     if (loud <= 0) return;
+    const t = a.currentTime + 0.001, p = 0.94 + Math.random() * 0.12;
+    if (weaving.on && this.weave(h, game, t, loud)) return;
     const hiss = (when: number, length: number, from: number, to: number, volume: number, attack = 0.01) => {
       const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
       s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = 1;
-      f.frequency.setValueAtTime(from * high, when); f.frequency.exponentialRampToValueAtTime(to * high, when + length);
+      f.frequency.setValueAtTime(from, when); f.frequency.exponentialRampToValueAtTime(to, when + length);
       g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(volume * loud, when + attack); g.gain.exponentialRampToValueAtTime(0.0001, when + length);
       s.connect(f).connect(g).connect(this.out); s.start(when, Math.random() * 0.5, length + 0.05);
     };
     const tone = (when: number, length: number, from: number, to: number, volume: number, type: OscillatorType = 'sine') => {
       const o = a.createOscillator(), g = a.createGain();
-      o.type = type; o.frequency.setValueAtTime(from * high, when); o.frequency.exponentialRampToValueAtTime(to * high, when + length);
+      o.type = type; o.frequency.setValueAtTime(from, when); o.frequency.exponentialRampToValueAtTime(to, when + length);
       g.gain.setValueAtTime(volume * loud, when); g.gain.exponentialRampToValueAtTime(0.0001, when + length);
       o.connect(g).connect(this.out); o.start(when); o.stop(when + length + 0.02);
     };
-    /** With `BOW_SOUND.heavy`, a draw sounds hard. The wood cracks with every bit that it gives, and groans louder until the arrow leaves. */
-    const draws = (goes: number) => {
-      const crack = (when: number, much: number) => { hiss(when, 0.022, 1500 * p, 420, 0.5 * much, 0.001); tone(when, 0.04, 250 * p, 120, 0.3 * much, 'triangle'); };
-      if (goes < 0.2) { hiss(t, goes, 260, 900 * p, 0.3, goes * 0.8); crack(t + goes * 0.35, 0.5); crack(t + goes * 0.75, 0.7); return; }
-      const gathered = 0.15, first = 0.42, stuck = 0.5, second = 0.78;
-      hiss(t + goes * gathered, goes * (1 - gathered), 170 * p, 520 * p, 0.55, goes * (0.97 - gathered));
-      for (const [from, to, count, much] of [[gathered, first, 5, 0.45], [stuck, second, 6, 0.6], [second, 0.97, 5, 0.4]] as const) for (let i = 0; i < count; i++) crack(t + goes * (from + (to - from) * (i + Math.random() * 0.5) / count), much * (0.7 + 0.3 * Math.random()));
-    };
-    /** And what a shot gets on top then: a deep push that you feel, and the string that hums on. */
-    const looses = (much: number) => { tone(t, 0.14 + 0.16 * much, 105, 34, 0.9 + 0.6 * much); [0.997, 1.006].forEach(f => tone(t + 0.01, 0.2 + 0.25 * much, 147 * p * f, 139 * p * f, 0.14 + 0.1 * much, 'sawtooth')); };
     /** Whether lightning is in what they strike with. */
     const shocks = (who: number) => elementsOf(game).edges.get(who) === 'lightning';
     switch (h.t) {
@@ -201,7 +154,6 @@ export class FightSounds {
         // One straight push through the air.
         else if (h.weapon === 'edelweiss_spear') { const [after, long, loud] = ([[0.06, 0.13, 0.55], [0.06, 0.13, 0.55], [0.14, 0.13, 0.65], [0.24, 0.18, 0.85], [0.03, 0.1, 0.65], [0.03, 0.1, 0.75], [0.05, 0.18, 0.95]] as const)[h.move]!; hiss(t + after, long, 900 * p, (h.move % 2 ? 4300 : 3800) * p, loud, long * 0.4); }
         // Wood that creaks a little while the string goes back. The shot itself is under 'bow'.
-        else if (kinOf(h.weapon) === 'willow_bow' && BOW_SOUND.heavy) draws(looseAt(h.weapon, h.move) / 1000);
         else if (kinOf(h.weapon) === 'willow_bow') { const long = h.weapon === 'ramhorn_bow' ? 0.58 : 0.38; if (h.move === 2) { tone(t + 0.03, long - 0.04, 150 * p, 330 * p, 0.05, 'sawtooth'); hiss(t + 0.02, long, 380, 1500, 0.14, long - 0.06); } else hiss(t, 0.08, 600 * p, 1500 * p, 0.12, 0.06); }
         // It scrapes over the ground, comes around with a deep hum, and falls back to the ground. The last one hangs in the air and comes down with all its weight.
         else if (h.weapon === 'bellringer') {
@@ -229,7 +181,6 @@ export class FightSounds {
       case 'cast': hiss(t, 0.26, 300 * p, 1500 * p, 0.28, 0.05); tone(t, 0.18, 240 * p, 560 * p, 0.09, 'triangle'); break;
       case 'boom': tone(t, 0.26, 130 * p, 44, 0.5); hiss(t, 0.26, 1000, 200, 0.36, 0.01); break;
       case 'bow': {
-        if (BOW_SOUND.heavy && h.does !== 'pierce' && h.does !== 'stick') looses(h.does === 'quick' ? 0 : h.does === 'ray' ? 1.3 : 1);
         const step = (n: number) => 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(9, n - 1)]! / 12);
         switch (h.does) {
           // The wood gives a dry knock as the bow springs forward, the string hums on, and the air rushes after the arrow.

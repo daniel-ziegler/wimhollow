@@ -37,10 +37,3 @@ There are three ways of drawing the item's half beside the star from before. The
 **How enemies respond to a hit** is in `rules/features/reacts.ts`, for all kinds or for one: bending, squash, the white flash, tipping over, a hop, knockback, how long until they act again, and dying. Each number is a multiple of what the figure's own code does, so 1 changes nothing, and only the hop is in tiles. The sliders are in the section "Enemy settings" (`client/ui/features/react-knobs.ts`), and the link has them as `&foe=all.bend.1.5,cub.push.2`. To make one the game's own, write it into `EVERY` or into `OWN` for that kind. A new figure reads `reactsOf(imp.kind)` for its pose, `springOf` for the squash and `whiteAt` for the flash (`client/view/features/reacts.ts`). Bosses have none of this.
 
 **How long a weapon slows in an enemy** is `STOP` and `STOP_OWN` in `client/fight.ts`, in milliseconds for each hit, and each hit has a slider. "Slowdown on hits, all weapons" at the top of the sliders is a multiple for all of them (`slowdown`, `&slow=0.5` in the link). Tobias found it a bit too much, so all of them were made 30% shorter on 27 December 2026, and the multiple is 0.2 since the 28th (`SLOWDOWN`).
-
-**Sounds of a fight** are judged while fighting. The Silver Sword is the first one, in the entry "Silver Sword: new sounds to pick from" (`client/ui/features/sword-sounds.ts`): under Gear each moment switches between today's sound and three takes, and the link has them as `&sounds=swing.air,hit.leafy`. The game itself has today's until Tobias has picked.
-
-- A take is made of layers (thump, cut, leaves, ring), each with its own slider and small random changes. What an element adds is one more layer (`ELEMENT`), made once for every weapon.
-- The recordings in `sword-clips/` are all CC0, see `SOURCES.md` there. Never put generated sounds there, because this repository is public.
-- `EVEN` brings all takes to about the same loudness, or the loudest one would always win. Measure a new take before you add it.
-- A swing's recording is placed so that it is loudest shortly before the blade lands (`lands`).

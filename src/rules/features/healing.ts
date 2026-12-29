@@ -32,8 +32,8 @@ export function snapsTo<T>(foes: readonly (Spot & { readonly who: T; readonly ra
 }
 /** The Silver Wand's two waves of light, see cloud-staff.ts. In tiles. wide: to each side, when it leaves and at the end. back: what its holder gets for a wave that hits an enemy. */
 export const WAVES_OF_LIGHT = [
-  { heals: 5, damage: WEAPONS.cloud_staff.moves[0].damage, back: 2, reach: WEAPONS.cloud_staff.reach, wide: [0.75, 1.6] },
-  { heals: 12, damage: WEAPONS.cloud_staff.moves[1].damage, back: 4, reach: WEAPONS.cloud_staff.moves[1].reach, wide: [1.3, 2.9] },
+  { heals: 3.2, damage: WEAPONS.cloud_staff.moves[0].damage, back: 1.3, reach: WEAPONS.cloud_staff.reach, wide: [0.75, 1.6] },
+  { heals: 7.8, damage: WEAPONS.cloud_staff.moves[1].damage, back: 2.6, reach: WEAPONS.cloud_staff.moves[1].reach, wide: [1.3, 2.9] },
 ] as const;
 /** How fast they go, in tiles each second, and how far ahead of the staff they begin. */
 export const LIGHT_GOES = { speed: 15, from: 0.4 };

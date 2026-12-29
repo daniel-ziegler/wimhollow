@@ -10,7 +10,9 @@ const given = process.argv.slice(2), take = name => { const at = given.indexOf(`
 /** only: these entries, by their links. all: also those that were answered long ago. parts: links, plain, next, return, and rest for the second list (/?test=rest, client/fresh-rest.ts). */
 const url0 = take('url'), only = take('only')?.split(','), parts = take('parts')?.split(',') ?? ['links', 'plain', 'next', 'return', 'rest'], ALL = given.includes('--all'), LOG = given.includes('--log'), QUICK = given.includes('--quick');
 const { FRESH } = await import('../../src/client/fresh.ts'), { module: { FRESH_REST } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-rest.ts', import.meta.url)));
-const offered = FRESH.filter((f, i) => (ALL || !f.old) && FRESH.findIndex(o => o.id === f.id) === i && (!only || only.includes(f.id)));
+/** What another entry asks about too isn't offered by itself. */
+const covered = new Set(FRESH.filter(f => !f.old).flatMap(f => f.covers ?? [])), waits = f => !f.old && !covered.has(f.id);
+const offered = FRESH.filter((f, i) => (ALL || waits(f)) && FRESH.findIndex(o => o.id === f.id) === i && (!only || only.includes(f.id)));
 /** What makes an entry's own link do something more than another's. */
 const sort = f => [f.ally, f.mix && 'mix', f.remade && 'remade', f.food && 'food', f.waves && 'waves', f.sews && 'sews', /board\./.test(f.feel) && 'board', /wartlock|seamantis|bellwether/.test(f.fight) && 'giant', /only\./.test(f.fight) && 'only'].filter(Boolean).join();
 const links = QUICK ? offered.filter((f, i) => offered.findIndex(o => sort(o) === sort(f)) === i) : offered;
@@ -57,7 +59,7 @@ if (parts.includes('next')) jobs.push(() => run('“Next”', async () => {
     if (!await it.press('Next')) break;
     await it.tick(100);
   }
-  const all = FRESH.filter(f => !f.old).map(f => f.id).filter(id => !seen.has(id)); if (all.length) says('“Next” through the whole list', [`it never came to ${all.join(', ')}`]);
+  const all = FRESH.filter(waits).map(f => f.id).filter(id => !seen.has(id)); if (all.length) says('“Next” through the whole list', [`it never came to ${all.join(', ')}`]);
   // "Load the latest" loads the page again with its address as it is then.
   const id = await it.first(); await it.has(id); await new Promise(r => setTimeout(r, 500));
   await it.page.reload(); await it.page.waitForFunction(() => !document.getElementById('loading') && window.__film.frames > 5, null, { timeout: 90_000 }); await it.page.evaluate(() => window.__film.hold());
@@ -65,10 +67,10 @@ if (parts.includes('next')) jobs.push(() => run('“Next”', async () => {
   await it.close();
 }));
 if (parts.includes('return')) jobs.push(() => run('a browser that was here before', async () => {
-  const waits = FRESH.filter(f => !f.old), before = `if (!localStorage.getItem('wimhollow-tests-answered')) { localStorage.setItem('wimhollow-tests-answered', ${JSON.stringify(JSON.stringify(waits.slice(0, 5).map(f => `${f.id} ${f.round ?? 0}`)))}); localStorage.setItem('wimhollow-feel-hidden', ${JSON.stringify(JSON.stringify(waits.map(f => (f.round ? `${f.id} ${f.round}` : f.id))))}); }`;
+  const list = FRESH.filter(waits), before = `if (!localStorage.getItem('wimhollow-tests-answered')) { localStorage.setItem('wimhollow-tests-answered', ${JSON.stringify(JSON.stringify(list.slice(0, 5).map(f => `${f.id} ${f.round ?? 0}`)))}); localStorage.setItem('wimhollow-feel-hidden', ${JSON.stringify(JSON.stringify(list.map(f => (f.round ? `${f.id} ${f.round}` : f.id))))}); }`;
   let it = await open('/?test=feel', before); await it.tick(600); const id = await it.first();
-  says(`a browser that was here before${id ? `, with ${id}` : ''}`, id ? [...waits.slice(0, 5).some(f => f.id === id) ? ['it was answered already'] : [], ...await it.has(id)] : ['nothing is set up: it only offers something to try']); await it.close();
-  it = await open(`/?test=${waits[0].id}`, before); says(`the link to ${waits[0].id}, which was answered here`, await it.has(waits[0].id)); await it.close();
+  says(`a browser that was here before${id ? `, with ${id}` : ''}`, id ? [...list.slice(0, 5).some(f => f.id === id) ? ['it was answered already'] : [], ...await it.has(id)] : ['nothing is set up: it only offers something to try']); await it.close();
+  it = await open(`/?test=${list[0].id}`, before); says(`the link to ${list[0].id}, which was answered here`, await it.has(list[0].id)); await it.close();
 }));
 if (parts.includes('links')) for (const f of links) jobs.push(() => run(`/?test=${f.id}`, async () => { const it = await open(`/?test=${f.id}`); says(`/?test=${f.id}`, await it.has(f.id)); await it.close(); }));
 // The second list opens a page of its own for each line. The bar has to ask about that line there, and the page has to be the one it opens.
