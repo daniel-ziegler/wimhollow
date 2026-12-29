@@ -14,7 +14,7 @@ export const TEST: string | null = __TRY__ ? null : given.get('test');
 export const STAGE: string | null = !__TRY__ && TEST === null && (given.has('stages') || given.has('stage')) ? given.get('stage') ?? '' : null;
 function whole(): URLSearchParams {
   // The real game in every other way, but always in this page only.
-  if (STAGE !== null) { const all = new URLSearchParams(given); all.set('world', 'wide'); all.set('alone', ''); return all; }
+  if (STAGE !== null) { const all = new URLSearchParams(given); all.set('world', HOME); all.set('alone', ''); return all; }
   if (TEST === null) return given;
   // Whatever the address says itself goes before what the link stands for.
   const all = new URLSearchParams({ world: 'meadow', time: 'day' });
