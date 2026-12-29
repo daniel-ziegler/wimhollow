@@ -30,7 +30,7 @@ export const lamps: Camp = {
     link();
     s.says = 'Three lamps burn. The leader waits in the middle.';
     let fire = 0, call = 0, ends = false;
-    s.chest(0, 6.4, { opened: () => s.finish() });
+    s.lastChest(0, 6.4);
     s.each(() => {
       if (!leader) return;
       if (leader.hp <= 0) {

@@ -18,7 +18,7 @@ export const hill: Camp = {
     s.squad([['cub', 'veteran', 6.8, -4], ['imp', 'veteran', -1, -2.6]], { near: 6 });
     s.squad([['cub', 'veteran', -6.8, 4], ['cub', 'scrapper', 1.6, 5]], { near: 6 });
     const pushers = s.squad([['cub', 'veteran', -2, 16.4], ['cub', 'veteran', 2, 16.4]], { near: 5 }), boss = s.squad([['cub', 'elite', 0, 20.6], ['imp', 'scrapper', -4, 19.4], ['imp', 'scrapper', 4, 19.4]], { near: 5 });
-    s.chest(0, 24.4, { opened: () => s.finish() });
+    s.lastChest(0, 24.4);
     let next = s.now + 2500, wave = 0;
     const way = wayOf(0, -1);
     s.each(() => {

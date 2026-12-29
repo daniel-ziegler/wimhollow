@@ -172,6 +172,9 @@ export class Stage {
     this.chests.set(thing.id, { gives: more.gives, shut: more.shut, opened: more.opened });
     return thing;
   }
+  private ends = false;
+  /** The one that ends the camp, for once everyone in it is beaten. */
+  lastChest(right: number, up: number) { this.ends = true; this.chest(right, up, { opened: () => this.finish() }); }
   readonly chests = new Map<number, { gives: Items | undefined; shut: (() => string | null) | undefined; opened: (() => void) | undefined }>();
   give(items: Items, rare = false) {
     for (const p of this.here) {
@@ -192,6 +195,7 @@ export class Stage {
   }
 
   private tell() {
+    if (this.ends && !this.done && !this.foesHere.length) this.says = 'All beaten. Open the chest.';
     const left = this.foesHere.length, what = `${this.says}|${left}|${this.done}`;
     if (what === this.told) return;
     this.told = what;

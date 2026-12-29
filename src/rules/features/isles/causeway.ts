@@ -13,10 +13,11 @@ export const causeway: Camp = {
   gives: { violet_silk: 1, blue_silk: 1, golden_acorn: 3, horn_chip: 5, iron_nugget: 5 },
   build(s: Stage) {
     const stones = STONES.map(at => s.at(...at));
+    // No Moletains: beside a narrow way they dig into a nook of the shore, see nobody from there and never come up again.
     const crews = [
-      s.squad([['imp', 'veteran', 6.4, -8], ['moletain', 'veteran', 10.6, -6.6], ['imp', 'veteran', 9.6, -11.6]], { near: 6 }),
+      s.squad([['imp', 'veteran', 6.4, -8], ['cub', 'veteran', 10.6, -6.6], ['imp', 'veteran', 9.6, -11.6]], { near: 6 }),
       s.squad([['oompaw', 'veteran', -11.4, 9], ['imp', 'elite', -9, 4], ['imp', 'veteran', -12.4, 5]], { near: 6 }),
-      s.squad([['moletain', 'elite', 8.6, 21.6], ['oompaw', 'elite', 3.4, 23], ['imp', 'veteran', 8.4, 17]], { near: 6 }),
+      s.squad([['cub', 'elite', 8.6, 21.6], ['oompaw', 'elite', 3.4, 23], ['imp', 'veteran', 8.4, 17]], { near: 6 }),
     ];
     HORNS.forEach(({ at, to }, i) => {
       const thing = s.put('greathorn', ...at, i === 1 ? 1 : 0), dr = to[0] - at[0], du = to[1] - at[1], far = Math.hypot(dr, du), way = wayOf(dr, du), from = s.at(at[0] + dr / far * 1.4, at[1] + du / far * 1.4), mark: Mark = { shape: 'lane', ...from, way, long: far - 1, wide: 1.9 };
@@ -36,7 +37,7 @@ export const causeway: Camp = {
         }, behind);
       });
     });
-    s.chest(8, 24.4, { opened: () => s.finish() });
+    s.lastChest(8, 24.4);
     s.each(() => { if (!s.done) s.says = crews[2]!.left ? 'Stand behind a rock when a horn blows.' : 'Open the chest.'; });
   },
 };

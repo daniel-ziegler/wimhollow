@@ -35,7 +35,7 @@ export const puffcaps: Camp = {
     s.squad([['totter', 'veteran', -2, -8], ['whirl', 'scrapper', 3, -7], ['imp', 'scrapper', 0, -6]], { near: 6 });
     s.squad([['whirl', 'veteran', 0, 4], ['totter', 'veteran', 5.4, 4.2], ['imp', 'veteran', 6, 7]], { near: 6 });
     const boss = s.squad([['totter', 'elite', -2, 17], ['whirl', 'veteran', 1, 18], ['imp', 'veteran', -5, 15.6], ['imp', 'veteran', 3.6, 16.4]], { near: 6 });
-    s.chest(-2, 22.6, { opened: () => s.finish() });
+    s.lastChest(-2, 22.6);
     s.each(() => { if (!s.done) s.says = walls[0]!.gate.open ? boss.left ? 'Puffcaps grow again after a while.' : 'Open the chest.' : 'Hit the puffcap and step back.'; });
   },
 };

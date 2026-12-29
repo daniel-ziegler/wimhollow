@@ -21,7 +21,7 @@ export const watch: Camp = {
     let blown = false, broken = false, hits = 0;
     const woken = new Set<number>();
     const off = s.target(horn, 0.7, () => { if (++hits < HORN.hits) return; broken = true; off(); s.change(horn, 'horndown'); s.news({ t: 'sound', what: 'break' }); });
-    s.chest(0, 16.6, { opened: () => s.finish() });
+    s.lastChest(0, 16.6);
     s.each(() => {
       const { now } = s;
       for (const w of sentries) {
