@@ -64,6 +64,8 @@ Without `world` you are in the **meadow** (`rules/meadow.ts`), open grass with n
 
 **It has to stay fast.** Don't put anything into the meadow for everyone: let a link ask for it. `npm run load-speed` compares the link with the whole game after a build. GitHub runs it after each merge and fails if the link got slow. What takes long and nobody needs at once there is made after the page opened: ask `QUICK` in `client/address.ts`, and do it in small parts with `gently` (`client/view/ahead.ts`), as the small map does.
 
+**The next line of `/?test=rest` is ready before anyone asks for it.** Each line there is a page of its own, so Chrome and Edge on a computer open the next one in the background (`client/ui/next-ready.ts`), and its world stands still until somebody comes (`client/waiting.ts`). Whatever a page does at its start happens there too, before anyone sees it: ask `isWaiting()` first if that would be heard, sent or kept. In Playwright this is off, so try it in a browser of your own.
+
 **It is always the newest game,** because it is the same page with the same code and not a copy. So don't make a page of its own with a copy of the game for people to try. Each merge to `prototype` is in the links there about a minute later. For work that isn't merged yet, push your branch: its test copy has the same links, and `?test` needs no code there. What changes on `main` arrives once it is merged into `prototype`, see `live-game.md`.
 
 Whatever the game doesn't know, it says on the screen. Open your link once before you hand it over: `npm run look -- --on desk --url "https://<address>/?test=knives" --commit <commit>`.

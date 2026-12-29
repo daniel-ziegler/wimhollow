@@ -1,5 +1,5 @@
 // The next line of the list at ?test=rest is a page of its own, and opening it takes nearly as long as the first. So Chrome and Edge make it ready in the background while somebody tries this one,
-// and it stands still there until they come to it (`whileWaiting` in client/waiting.ts). Any other browser opens it as always. The page's rules allow this with 'inline-speculation-rules' (public/_headers).
+// and it stands still there until they come to it (`whileWaiting` in client/waiting.ts). Any other browser opens it as always. The page's rules allow this only here, with 'inline-speculation-rules' (server/lab.ts).
 /** The world here should run smoothly first. */
 const AFTER_MS = 4000;
 const strong = (navigator.hardwareConcurrency ?? 1) >= 4 && ((navigator as { deviceMemory?: number }).deviceMemory ?? 0) >= 4 && matchMedia('(pointer: fine)').matches;
