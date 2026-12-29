@@ -20,5 +20,11 @@ export const MOST_SOUND = 1_400_000;
 export const isMp3 = (bytes: Uint8Array) => bytes.length > 100 && ((bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) || (bytes[0] === 0xff && (bytes[1]! & 0xe6) === 0xe2));
 /** Which files the server has, each with its number. A changed file has a new one. */
 export type SoundList = { readonly [F in SoundFile]?: number };
+/** Reads the list out of whatever a server answered. One without these files may send its page instead, and then there are none. */
+export const readSoundList = (text: string): SoundList => {
+  let list: unknown;
+  try { list = JSON.parse(text); } catch { return {}; }
+  return typeof list === 'object' && list !== null ? Object.fromEntries(Object.entries(list).filter(([id, n]) => isSoundFile(id) && Number.isSafeInteger(n))) : {};
+};
 /** Many at once, in one file that is handed around: each as base64. */
 export const PACK = 'wimhollow-sounds';
