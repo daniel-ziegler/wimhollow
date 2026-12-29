@@ -85,7 +85,7 @@ const KNOBS: readonly Slider[] = [
   snare(NET, 'tangles', 'tangles', 'A net that misses holds its friends for, in seconds', 0, 5, 0.1, S),
   storm('hp', 'Health for one person', 100, 3000, 50), storm('heavy', 'Damage of its branches and its landing', 0, 90, 1), storm('light', 'Damage of lightning and rings', 0, 60, 1), storm('charge', 'Damage of its charge', 0, 120, 1),
   storm('hits', 'Hits until its bell falls silent', 1, 15, 1), storm('more', 'More hits for each further person', 0, 10, 1), storm('shakes', 'How much of its stagger bar that fills (1: all)', 0, 1, 0.05),
-  slider('wartlock', 'Wartlock', SPLIT, 'on', 'Each fireball at a different person (1: yes, 0: all at one)', 0, 1, 1), slider('wartlock', 'Wartlock', SPLIT, 'anew', 'The next one after a throw begins this far into its charge, in seconds', 0, 0.8, 0.05),
+  slider('wartlock', 'Wartlock', SPLIT, 'on', 'Each fireball at a different person (1: yes, 0: all at one)', 0, 1, 1), slider('wartlock', 'Wartlock', SPLIT, 'anew', 'The next one after a throw begins this far into its charge, in seconds', 0, 0.8, 0.05), slider('wartlock', 'Wartlock', SPLIT, 'warns', 'The circles of the others stop this long before the ball lands, in seconds', 0.2, 1, 0.05),
   ...climbs,
 ];
 

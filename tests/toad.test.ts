@@ -123,4 +123,16 @@ describe('the Wartlock at home', () => {
     // The second throw has the fourth person too.
     expect(new Set(thrown(3, true).for)).toEqual(new Set([0, 1, 2, 3]));
   });
+
+  it('gives whoever stands close to a throw at three as long to get out of the circle as a smash does', () => {
+    const { world, adventure, step, until, news, ada } = start(8, 0.99, true), at = OPEN.spawn, ben = world.join('Ben', 1, { ...at, facing: 0 }), toad = toadOf(adventure)!;
+    step(2); while (toad.rest > 1) step();
+    adventure.moveTo(ada, toad.x, toad.z + 7.5); adventure.moveTo(ben, toad.x - 8, toad.z); halveToad(adventure);
+    // It aims at Ada. Ben runs up to it just as it begins to charge.
+    until('fire'); adventure.moveTo(ben, toad.x - 2.4, toad.z); for (let i = 0; i < 40 && !toad.balls.some(f => f.stopped); i++) step();
+    const spot = { ...toad.balls.find(f => f.stopped)!.to };
+    expect(Math.hypot(spot.x - ben.x, spot.z - ben.z)).toBeLessThan(0.5);
+    let steps = 0; while (steps < 60 && !news('burst').some(m => Math.hypot(m.x - spot.x, m.z - spot.z) < 1.2)) { step(); steps++; }
+    expect(steps * STEP_MS).toBeGreaterThanOrEqual((TOAD.smash.lands - TOAD.smash.aims) * 1000 - 2 * STEP_MS);
+  });
 });
