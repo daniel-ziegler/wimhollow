@@ -56,7 +56,7 @@ An effect is painted on a flat card, a strip or a ball. If its paint still shows
 - A strip along a way, such as a trail, also needs to run out where it begins and stops, not only at its sides.
 - Something soft on the ground needs room below its lowest point too.
 
-`npm run cut-off -- --only "Silver Sword"` looks for it, after `npm run build`. It draws every see-through thing by itself at many moments, also with all sliders at their highest, and marks in pictures (`--out`) what still shows at the border. It takes the weapons and elements from the page, so new ones need nothing. GitHub runs all of it after each merge. What ends at its border on purpose, such as a coat of light around a body, goes into `scripts/cut-off-meant.mjs` with the reason.
+`npm run cut-off -- --only "Silver Sword"` looks for it, after `npm run build`. It draws every see-through thing by itself at many moments, also with all sliders at their highest, and marks in pictures (`--out`) what still shows at the border. It takes the weapons and elements from the page, so new ones need nothing. GitHub runs all of it after each merge. Where a sheet folds over is not a cut, and it knows that by itself, because the front and the back of the sheet both end there. Every run plays out the same way (`same` in `scripts/film.mjs`), so when it finds something, your change did it, or moved something into view that was cut before. What ends at its border on purpose, such as a coat of light around a body, goes into `scripts/cut-off-meant.mjs` with the reason.
 
 ## The wind of blades and slams
 
