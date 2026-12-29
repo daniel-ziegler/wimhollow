@@ -35,7 +35,7 @@ import { FEATHER, TOLL } from '../../rules/features/tiers';
 import { spinning, turnsOf } from '../../rules/features/twirl';
 import { GUARDED, HELPING, targetOf } from '../../rules/helping';
 import { energyIn, isShield, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
-import { BETTER as ROCK_FINDS, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
+import { BETTER as ROCK_FINDS, CLOVER, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
 import { isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
 import { RELEASES, SPIRIT } from '../../rules/spirit';
 import { linesOf, plainOf, type Does, type Effect, type Price, type RARITIES as HOW_RARE, type Shape, type Stat } from './effect';
@@ -309,7 +309,7 @@ export function itemEffects(item: ItemId, piece: SlotBuild = plain(item)): Effec
   if (boss) return [use('wakes', { names: [bossName(boss)] }), use('marks'), use('kept')];
   switch (item) {
     case 'silver_knives': return [{ does: { k: 'knife', much: KNIVES.damage * power }, to: 'first' }, { does: { k: 'sticks', by: KNIVES.each } }, { does: { k: 'returns', ms: KNIVES.lies } }];
-    case 'clover_boots': return [{ does: stat('rare', ROCK_FINDS.rare.lucky - 1) }];
+    case 'clover_boots': return [{ does: stat('rare', CLOVER - 1) }];
     case 'fire_pendant': return [{ when: 'shift', does: damage(CAST.damage * power), to: 'first' }, { when: 'shift', does: damage(CAST.near * power), to: 'others', within: CAST.blast }];
     case 'lightning_pendant': return [{ when: 'shift', does: damage(CAST.damage * power), to: 'nearest' }, { when: 'shift', does: damage(CAST.near * power), to: { more: LIGHTNING.jumps }, within: LIGHTNING.reach }];
     case 'life_pendant': return [{ when: 'shift', does: { k: 'heal', much: (LIFE.heals + LIFE.health) * power }, to: 'needy' }];

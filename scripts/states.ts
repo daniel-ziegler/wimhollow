@@ -1,0 +1,54 @@
+// Styles like `#hud:has(#bag:not([hidden])) #offhand` are easy to write, but with one of them about the whole page, Chrome looks at every element again
+// after each small change anywhere. That made dragging a patch stutter. So the build writes them as a class of the page or of #hud instead,
+// and src/client/ui/states.ts keeps those classes true. Nobody has to think of it: write `body:has(…)` or `#hud:has(…)` as always.
+import type { Plugin } from 'vite';
+
+/** What `body`, `#hud` and the class of the test pages, which is on the body too, may be followed by. */
+const ON: Record<string, 'body' | '#hud'> = { body: 'body', '.trying-feel': 'body', '#hud': '#hud' };
+const START = /(^|[\s,({}>+~])(body|#hud|\.trying-feel)(?=:has\()/g;
+export type State = [on: string, name: string, about: string];
+
+const nameOf = (about: string) => { let h = 7; for (const c of about) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `has-${h.toString(36)}`; };
+/** The end of the bracket that opens at `at`. */
+function closes(css: string, at: number): number {
+  for (let i = at, deep = 0; i < css.length; i++) { if (css[i] === '(') deep++; else if (css[i] === ')' && !--deep) return i; }
+  throw new Error(`A :has( that never closes: ${css.slice(at - 20, at + 60)}`);
+}
+/** The same styles without those `:has()`, and what each class stands for. */
+export function withoutHas(css: string): { css: string; states: State[] } {
+  const states: State[] = [];
+  let out = '', from = 0;
+  START.lastIndex = 0;
+  for (let m; (m = START.exec(css));) {
+    let at = m.index + m[0].length;
+    out += css.slice(from, at);
+    while (css.startsWith(':has(', at)) {
+      const end = closes(css, at + 4), about = css.slice(at + 5, end).trim(), name = nameOf(about);
+      states.push([ON[m[2]!]!, name, about]);
+      // The second half never matches. It is there so that the rule weighs exactly as much as it did.
+      out += `:is(.${name}, :is(${about}):not(*))`;
+      at = end + 1;
+    }
+    from = START.lastIndex = at;
+  }
+  return { css: out + css.slice(from), states };
+}
+
+/** Kept between builds, because `npm run dev` only reads again what changed. */
+export function statesPlugin(): Plugin {
+  const files = new Map<string, State[]>();
+  return {
+    name: 'states', enforce: 'pre',
+    transform(code, id) {
+      if (!/\.css($|\?)/.test(id)) return;
+      const { css, states } = withoutHas(code);
+      files.set(id, states);
+      return states.length ? { code: css, map: null } : undefined;
+    },
+    renderChunk(code) {
+      if (!code.includes('__STATES__')) return;
+      const all = new Map([...files.values()].flat().map(s => [s.join(' '), s]));
+      return { code: code.replace(/(["'`])__STATES__\1/, () => JSON.stringify(JSON.stringify([...all.values()]))), map: null };
+    },
+  };
+}

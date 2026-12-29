@@ -2,7 +2,7 @@
 // Taking one back: hold Q beside it, or the button below it. It takes a moment, because Q is right next to the keys for walking and E.
 import { USE_REACH } from '../../../rules/config';
 import { removeWord } from '../../../rules/features/placing';
-import { itemInfo, type ItemId } from '../../../rules/items';
+import { isSeed, itemInfo, type ItemId } from '../../../rules/items';
 import { farFrom, useWord, type Thing } from '../../../rules/things';
 import { wand } from '../../building';
 import { fightOf } from '../../fight';
@@ -30,7 +30,7 @@ const useOfItem = (item: ItemId): Use => ({ word: itemInfo(item).use ?? '', name
 const above = ({ item, x, z }: Ghost) => ({ x, y: OVER[item as keyof typeof OVER] ?? 1, z });
 
 export const placing: StartScreen = app => {
-  const { game } = app, fight = fightOf(game), sign = overButton(() => place()), remove = document.createElement('button'), refusal = document.createElement('div');
+  const { game } = app, fight = fightOf(game), sign = overButton(() => place(), () => hand.ghost !== null && isSeed(hand.ghost.item)), remove = document.createElement('button'), refusal = document.createElement('div');
   refusal.id = 'no-place'; refusal.hidden = true; refusal.setAttribute('role', 'status');
   sign.id = 'place-sign'; remove.id = 'remove-sign'; remove.type = 'button'; remove.hidden = true;
   // Under everything else on the screen.

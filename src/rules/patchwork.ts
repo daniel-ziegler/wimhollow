@@ -77,6 +77,10 @@ export interface PieceInfo {
   guards?: number;
   /** The Pocket Watch: everything but the main hand waits this part less. */
   cools?: number;
+  /** What it can't do without, and it stops working otherwise. light: nothing lies directly above any of its squares, however it is turned. wind: no patch lies in the line of its area. */
+  needs?: 'light' | 'wind';
+  /** So much less Efficacy for whatever lies at its back, gear or a patch. */
+  shades?: number;
   /** Can be turned over, and then does the opposite: less grudge instead of more, or a smaller pool that fills faster. */
   over?: true;
   /** Connectors for spirit energy: it goes on through them, and only through them. They do nothing else. */
@@ -165,7 +169,7 @@ const answer = (does: ChainPart['does'], cells: readonly Cell[] = one, arrows: r
 const caster = (spell: Spell): PieceInfo => ({ ...answer('casts'), chain: { does: 'casts', spell } });
 const corner: readonly Cell[] = [[0, 0], [1, 0], [0, 1]], near: Zone = { shape: 'diamond', size: REACH };
 /** Does something for whatever is in its area, without an arrow. */
-const area = (cells: readonly Cell[], zone: Zone, to: 'gear' | 'patch' | 'all' | Kind, change: Change, more: { once?: true; smothers?: true; loner?: true } = {}): PieceInfo => { const { loner, ...rest } = more; return { cells, arrows: [], charm: true, sewn: { area: zone, to, change, ...rest }, ...(loner && { loner }) }; };
+const area = (cells: readonly Cell[], zone: Zone, to: 'gear' | 'patch' | 'all' | Kind, change: Change, { once, smothers, ...more }: { once?: true; smothers?: true } & Partial<PieceInfo> = {}): PieceInfo => ({ cells, arrows: [], charm: true, sewn: { area: zone, to, change, ...(once && { once }), ...(smothers && { smothers }) }, ...more });
 
 /** Everything that can lie on the board. When a number changes here, change it in client/ui/tips.ts too. */
 /** pricks: how much harder enemies hit whoever has a Bramble Thorn on, each one. */
@@ -218,19 +222,19 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   // Tall, with an arrow at its top, at its bottom and at both squares of its front.
   domino: answer('passes', [[0, 0], [0, 1]], [[0, U], [0, R], [1, R], [1, D]]),
   hot_coal: area(corner, near, 'gear', { stronger: 0.3 }, { smothers: true }),
-  sun_button: charm(one, [[0, R]], () => ({ efficacy: 0.2 })),
-  sunflower: area(one, { shape: 'diamond', size: 1 }, 'all', { efficacy: 0.15 }),
+  sun_button: charm(one, [[0, R]], () => ({ efficacy: 0.25 }), { shades: 0.25 }),
+  sunflower: area(two, { shape: 'diamond', size: 1 }, 'all', { efficacy: 0.15 }, { needs: 'light' }),
   // Each of these has an area of another shape. The Frog looks past the gear it helps, so a bug on the other side can help that too.
   frog: charm(one, [[0, R]], ({ seen = 0 }) => ({ stronger: 0.15 * seen }), { counts: { zone: { shape: 'line', size: FIELD, way: R }, of: 'bug' } }),
-  pinwheel: area(one, { shape: 'line', size: FIELD, way: R }, 'gear', { quicker: 0.12 }, { loner: true }),
-  fairy_ring: area(one, { shape: 'outline', size: REACH }, 'patch', { efficacy: 0.2 }),
+  pinwheel: area(one, { shape: 'line', size: FIELD, way: R }, 'gear', { quicker: 0.15 }, { needs: 'wind', loner: true }),
+  fairy_ring: area(one, { shape: 'outline', size: REACH }, 'all', { efficacy: 0.1 }, { most: 1 }),
   garden_gnome: charm(one, [], undefined, { grows: { health: 10 }, counts: { zone: { shape: 'circle', size: 1.5 }, of: 'plant' } }),
   bird_bath: charm(one, [[0, R]], ({ seen = 0 }) => ({ quicker: 0.1 * seen }), { counts: { zone: near, of: 'bird' } }),
   acorn_rattle: charm(one, [[0, R]], () => ({ grudge: 0.4 }), { over: true }),
   // What to do with spirit energy, see features/energy.ts. The barrel has two sides, and each gives something up.
   rain_barrel: charm(two, [[1, R]], ({ over }) => (over ? { holds: -0.35, quicker: 0.3 } : { holds: 0.5, quicker: -0.25 }), { over: true }),
   swallow: charm(one, [[0, R]], () => ({ drinks: 10 })),
-  full_moon: charm(one, [[0, R]], () => ({ brims: 0.2 })),
+  full_moon: charm(one, [[0, R]], () => ({ brims: 0.7 })),
   blood_thistle: charm(one, [[0, R]], () => ({ bleeds: true })),
   kettle_drum: charm(two, [[1, R]], () => ({ drums: 1 }), { most: 1 }),
   bluebell: charm(one, [], undefined, { guards: 0.1 }),
@@ -272,19 +276,25 @@ export const wornIn = (item: ItemId): WearSlot | null => wearOf(item) ?? null;
 
 export interface Spot { x: number; y: number; /** Quarter turns, clockwise. */ turn: number }
 export interface Placed extends Spot { item: ItemId; /** Turned over. */ over?: true }
-/** patch: the Small Patch with its two pockets. spaces: the single pockets that levels gave, and that have been put somewhere. */
-export interface Board { patch: Spot; spaces: Cell[]; pieces: Placed[] }
-export const PATCH = two;
+/** spaces: the pockets that have been put somewhere. All are single ones, also the first two, which are only there from the start. */
+export interface Board { spaces: Cell[]; pieces: Placed[] }
 /** Two from the start, and one for each level after the first. */
 export const MOST_POCKETS = 11;
-/** The Small Patch is somebody's from the start. Its pockets touch the main hand, the off-hand and the boots in their HOMES, so the first patch in one works at once. With spirit energy a pendant takes the place of the off-hand, because patches have to touch it. */
-export const NEW_BOARD: Board = { patch: { x: 3, y: 2, turn: 0 }, spaces: [], pieces: [] };
+/** Everyone's first two pockets lie there from the start. They touch the main hand, the off-hand and the boots in their HOMES, so the first patch in one works at once. With spirit energy a pendant takes the place of the off-hand, because patches have to touch it. */
+export const NEW_BOARD: Board = { spaces: [[3, 2], [4, 2]], pieces: [] };
 /** Where something goes when it is put on by itself. */
 const HOMES: Record<WearSlot, Spot> = { weapon: { x: 2, y: 1, turn: 0 }, offhand: { x: 3, y: 1, turn: 0 }, pendant: { x: 1, y: 2, turn: 0 }, boots: { x: 5, y: 2, turn: 0 } };
 
 export const keyOf = (x: number, y: number) => y * FIELD + x;
 export const inField = ([x, y]: Cell) => x >= 0 && y >= 0 && x < FIELD && y < FIELD;
-function turned(cells: readonly Cell[], turn: number): Cell[] {
+function turned(cells: readonly Cell[], turn: number): readonly Cell[] {
+  let ways = shapes.get(cells);
+  if (!ways) shapes.set(cells, ways = []);
+  return ways[turn] ??= turnedOnce(cells, turn);
+}
+/** Every shape in each turn, because dragging a patch asks for them thousands of times. */
+const shapes = new WeakMap<readonly Cell[], (readonly Cell[])[]>();
+function turnedOnce(cells: readonly Cell[], turn: number): Cell[] {
   let now = [...cells];
   for (let i = 0; i < turn; i++) now = now.map(([x, y]) => [-y, x] as const);
   const left = Math.min(...now.map(c => c[0])), top = Math.min(...now.map(c => c[1]));
@@ -311,12 +321,23 @@ export function squaresOf(placed: Placed, { shape, size, way = 0 }: Zone): Cell[
 export const within = (placed: Placed, steps: number = REACH): Cell[] => squaresOf(placed, { shape: 'diamond', size: steps });
 /** The area of a patch, whether it gives something there or counts what is in it. */
 export const zoneOf = (item: ItemId): Zone | null => { const { counts, sewn } = PIECES[item] ?? {}; return counts?.zone ?? (sewn && 'area' in sewn ? sewn.area : null); };
+/** The squares above a piece that have to stay empty, if it needs light. */
+export const lightOf = (placed: Placed): Cell[] => { const own = cellsOf(placed), has = new Set(own.map(c => keyOf(...c))); return PIECES[placed.item]?.needs === 'light' ? own.map(([x, y]): Cell => [x, y - 1]).filter(c => inField(c) && !has.has(keyOf(...c))) : []; };
 /** Every pocket on the field. */
-export const pocketsIn = (board: Board): Set<number> => new Set([...coveredBy(PATCH, board.patch), ...board.spaces].map(c => keyOf(...c)));
+export const pocketsIn = (board: Board): Set<number> => new Set(board.spaces.map(c => keyOf(...c)));
 
+/** What the pockets and pieces of a board cover. Remembered, because looking for room asks this for every square and turn. Whoever still puts a board together only adds to it, so counting is enough to notice. */
+function lieOf(board: Board): { pockets: ReadonlySet<number>; taken: ReadonlySet<number> } {
+  const known = lies.get(board);
+  if (known && known.pieces === board.pieces.length && known.spaces === board.spaces.length) return known;
+  const now = { pieces: board.pieces.length, spaces: board.spaces.length, pockets: pocketsIn(board), taken: new Set(board.pieces.flatMap(cellsOf).map(c => keyOf(...c))) };
+  lies.set(board, now);
+  return now;
+}
+const lies = new WeakMap<Board, { pieces: number; spaces: number; pockets: ReadonlySet<number>; taken: ReadonlySet<number> }>();
 /** Whether a piece may lie there. The board must not have it anywhere else. */
 export function fits(board: Board, placed: Placed): boolean {
-  const cells = cellsOf(placed), pockets = pocketsIn(board), taken = new Set(board.pieces.flatMap(cellsOf).map(c => keyOf(...c))), { free } = PIECES[placed.item]!;
+  const cells = cellsOf(placed), { pockets, taken } = lieOf(board), { free } = PIECES[placed.item]!;
   return cells.every(c => inField(c) && !taken.has(keyOf(...c)) && pockets.has(keyOf(...c)) !== !!free);
 }
 /** Whether pockets may lie on these squares: not on others, and not under what people wear. */
@@ -339,7 +360,7 @@ export function nearest(board: Board, placed: Placed): Placed | null {
  * What doesn't fit goes back in the bag.
  */
 export function settle(board: Board, bag: Readonly<Items>, worn: Worn, pockets: number): Board {
-  const now: Board = { patch: board.patch, spaces: [], pieces: [] };
+  const now: Board = { spaces: [], pieces: [] };
   const wears = board.pieces.filter(p => wornIn(p.item));
   const lay = (placed: Placed) => { if (fits(now, placed)) now.pieces.push(placed); };
   // What people wear comes first. Another piece in the same slot takes the place of the one before.
@@ -350,8 +371,7 @@ export function settle(board: Board, bag: Readonly<Items>, worn: Worn, pockets: 
     const old = wears.find(p => wornIn(p.item) === slot), placed = { ...(old ?? (SPIRIT.on && slot === 'pendant' ? HOMES.offhand : HOMES[slot])), item };
     if (old && fits(now, placed)) now.pieces.push(placed); else homeless.push(placed);
   }
-  if (!pocketsFit(now, coveredBy(PATCH, now.patch), new Set())) now.patch = NEW_BOARD.patch;
-  for (const space of board.spaces) if (now.spaces.length < pockets - PATCH.length && pocketsFit(now, [space], pocketsIn(now))) now.spaces.push(space);
+  for (const space of board.spaces) if (now.spaces.length < pockets && pocketsFit(now, [space], pocketsIn(now))) now.spaces.push(space);
   const left: Items = { ...bag };
   for (const placed of board.pieces) {
     if (wornIn(placed.item) || !left[placed.item] || !PIECES[placed.item]) continue;
@@ -374,7 +394,7 @@ export const isPatch = (item: ItemId): boolean => !!pieceOf(item) && !pieceOf(it
 export type ArrowState = 'on' | 'full' | 'off';
 export interface Shown { /** Its place in board.pieces. */ from: number; x: number; y: number; way: number; state: ArrowState; /** It carries this element. */ element: Element | null; /** The worn piece that it points at in the end, by its place in board.pieces, also where it does nothing for it. For a Sun Button, it may be a patch. */ to: number | null; /** The end behind a patch, or the sharp side of a Bramble Thorn. */ back?: 'pays' | 'sets' }
 /** What one patch, or the pendant, does for the piece it is attached to. does: whose work it does, which for a Raindrop is that of the charm it copies. */
-export interface Added { from: number; does: ItemId; change?: Change; element?: true; /** It lets this piece have one more element. */ braids?: true; /** It lets so many more patches work on this piece. */ rooms?: number; joins?: WearSlot; /** This piece pays for that slot, sets something off in it, or has it set off by it. */ pays?: WearSlot; sets?: WearSlot; setBy?: WearSlot | 'patch'; /** This piece begins a chain with it, or a chain uses it. */ starts?: true; uses?: true; /** How many times as much it does, with its Efficacy. */ much?: number }
+export interface Added { from: number; does: ItemId; change?: Change; element?: true; /** It lets this piece have one more element. */ braids?: true; /** It lets so many more patches work on this piece. */ rooms?: number; joins?: WearSlot; /** This piece pays for that slot, sets something off in it, or has it set off by it. */ pays?: WearSlot; sets?: WearSlot; setBy?: WearSlot | 'patch'; /** This piece begins a chain with it, or a chain uses it. */ starts?: true; uses?: true; /** It lies in the shadow of a Sun Button. */ shaded?: true; /** How many times as much it does, with its Efficacy. */ much?: number }
 /** When the piece in `back` does its thing, the one in `front` gets `gives`. */
 export interface Moment { from: number; item: ItemId; gives: 'stronger' | 'sooner' | 'mends'; /** Null if only other patches set it off. */ back: WearSlot | null; front: WearSlot; /** How many times as much. */ much: number }
 /** A patch with an area, and which pieces in it feel it. */
@@ -425,6 +445,17 @@ function idles(board: Board, id: number, { arrows, areas, chains, off }: Working
 }
 /** Everything that the pieces on a board do for each other. wired: as if every patch were connected to the pendant. Only patches that do something count for their tags, and which do is known once everything is worked out. So it is done twice if some don't. */
 export function work(board: Board, wired = false): Working {
+  if (wired) return workOut(board, true);
+  const known = worked.get(board);
+  // While a board is being put together, pieces are still added to it.
+  if (known && known.pieces === board.pieces.length && known.spaces === board.spaces.length) return known.is;
+  const is = workOut(board, false);
+  worked.set(board, { pieces: board.pieces.length, spaces: board.spaces.length, is });
+  return is;
+}
+/** What was worked out already. One step of a dragged patch asks this about the same few boards a dozen times. */
+const worked = new WeakMap<Board, { pieces: number; spaces: number; is: Working }>();
+function workOut(board: Board, wired: boolean): Working {
   const first = workWith(board, new Set(), wired), idle = new Set(board.pieces.flatMap((_, id) => (idles(board, id, first) ? [id] : [])));
   return idle.size ? workWith(board, idle, wired) : first;
 }
@@ -486,6 +517,13 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
   // What stops patches comes first and goes by where they lie alone, so that nothing goes round in circles: Loners side by side, Hot Coals, then the Bramble Thorns that still work.
   const sewnOf = (id: number) => { const by = does(id); return by === null ? undefined : infos[by]!.sewn; }, sharp = (id: number) => pointsAt(id, [0, U]).to, inside = (id: number, zone: Zone = near) => [...new Set(squaresOf(pieces[id]!, zone).flatMap(c => owner.get(keyOf(...c)) ?? []))].filter(o => o !== id), touch: Zone = { shape: 'diamond', size: 1 };
   infos.forEach(({ loner }, id) => { const other = loner ? inside(id, touch).find(o => pieces[o]!.item === pieces[id]!.item) : undefined; if (other !== undefined) off.set(id, other); });
+  // What lacks light or wind goes by where things lie, whether they work or not.
+  infos.forEach((_, id) => {
+    const by = off.has(id) ? null : does(id), needs = by === null ? undefined : infos[by]!.needs;
+    if (!needs) return;
+    const inWay = needs === 'light' ? lightOf({ ...pieces[id]!, item: pieces[by!]!.item }).flatMap(c => owner.get(keyOf(...c)) ?? [])[0] : inside(id, zoneOf(pieces[by!]!.item)!).find(o => !infos[o]!.free);
+    if (inWay !== undefined) off.set(id, inWay);
+  });
   infos.forEach(({ sewn }, id) => { if (sewn && 'area' in sewn && sewn.smothers) for (const o of inside(id, touch)) if (!infos[o]!.free && pieces[o]!.item !== pieces[id]!.item) off.set(o, id); });
   const stopped = new Set(off.keys());
   infos.forEach((_, id) => { const sewn = sewnOf(id), o = sewn && 'push' in sewn && !stopped.has(id) ? sharp(id) : null; if (o !== null && !infos[o]!.free && pieces[o]!.item !== pieces[id]!.item && !off.has(o)) off.set(o, id); });
@@ -524,11 +562,18 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
       rays.push({ from: id, to: ray.to, plain: raysOf(id) }); show(ray, 'on', null); carry(ray, null);
     }
   });
-  const muchWith = (id: number, seen: readonly number[] = []): number => soft(rays.reduce((n, g) => n + (g.to === id ? g.plain * (seen.includes(g.from) ? 1 : muchWith(g.from, [...seen, id])) : 0), 1));
+  // A Sun Button casts a shadow on whatever lies at its back.
+  infos.forEach(({ shades }, id) => {
+    if (!shades || off.has(id)) return;
+    const { x, y, way, to } = pointsAt(id, [0, L]), core = to === null ? undefined : cores.get(to), feels = to !== null && (!!core || scales(to));
+    if (core) { core.efficacy -= shades; core.added.push({ from: id, does: pieces[id]!.item, change: { efficacy: -shades }, shaded: true }); } else if (feels) rays.push({ from: id, to: to!, plain: -shades });
+    shown.set(`${id}:back`, { from: id, x, y, way, state: feels ? 'on' : 'off', element: null, to: feels ? to : null, back: 'pays' });
+  });
+  const muchWith = (id: number, seen: readonly number[] = []): number => soft(rays.reduce((n, g) => n + (g.to === id ? g.plain * (g.plain < 0 || seen.includes(g.from) ? 1 : muchWith(g.from, [...seen, id])) : 0), 1));
   const efficacy = new Map([...new Set(rays.map(g => g.to))].map(id => [id, tidy(muchWith(id))]));
   const muchOf = (id: number) => efficacy.get(id) ?? 1;
   const all = pieces.map((_, id) => id), pendant = all.find(id => wornIn(pieces[id]!.item) === 'pendant') ?? null;
-  const shines = rays.map(({ from, to, plain }): Shine => ({ from, to, adds: tidy(plain * muchOf(from)) }));
+  const shines = rays.map(({ from, to, plain }): Shine => ({ from, to, adds: tidy(plain < 0 ? plain : plain * muchOf(from)) }));
   /** The element of a patch for one, or of the one that a Raindrop copies. */
   const turnsOf = (id: number): Element | null => { const by = off.has(id) || infos[id]!.links ? null : does(id); return by === null ? null : infos[by]!.turns ?? null; };
   const helpers = all.filter(id => !sewnOf(id) && !infos[id]!.chain && !infos[id]!.braids && !infos[id]!.rooms && !off.has(id) && !turnsOf(id) && (infos[id]!.charm || infos[id]!.copies));
@@ -735,16 +780,16 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
 // ---- as a message and in the save ----
 
 /** Short, because a message holds 1,024 characters at most: [item, x, y, turn], and 1 at the end of what is turned over. */
-export type Packed = { patch: number[]; spaces: number[][]; pieces: (string | number)[][] };
-export const pack = ({ patch, spaces, pieces }: Board): Packed => ({
-  patch: [patch.x, patch.y, patch.turn], spaces: spaces.map(s => [...s]), pieces: pieces.map(p => [p.item, p.x, p.y, p.turn, ...(p.over ? [1] : [])]),
+export type Packed = { spaces: number[][]; pieces: (string | number)[][] };
+export const pack = ({ spaces, pieces }: Board): Packed => ({
+  spaces: spaces.map(s => [...s]), pieces: pieces.map(p => [p.item, p.x, p.y, p.turn, ...(p.over ? [1] : [])]),
 });
-/** Reads what a browser or an older save says. Null if it isn't a board. Items that this version doesn't know are left out. */
+/** Reads what a browser or an older save says. In older saves the first two pockets were one strip, `patch`, and `spaces` were only the others. Null if it isn't a board. Items that this version doesn't know are left out. */
 export function unpack(value: unknown): Board | null {
   const { patch, spaces, pieces } = (value ?? {}) as Record<string, unknown>;
   const near = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < FIELD, turn = (n: unknown): n is number => near(n) && n < 4;
-  if (!Array.isArray(patch) || !near(patch[0]) || !near(patch[1]) || !turn(patch[2]) || !Array.isArray(spaces) || !Array.isArray(pieces) || spaces.length + pieces.length > 2 * FIELD * FIELD) return null;
-  const board: Board = { patch: { x: patch[0], y: patch[1], turn: patch[2] }, spaces: [], pieces: [] };
+  if (patch !== undefined && (!Array.isArray(patch) || !near(patch[0]) || !near(patch[1]) || !turn(patch[2])) || !Array.isArray(spaces) || !Array.isArray(pieces) || spaces.length + pieces.length > 2 * FIELD * FIELD) return null;
+  const board: Board = { spaces: patch ? coveredBy(two, { x: patch[0], y: patch[1], turn: patch[2] }).filter(inField) : [], pieces: [] };
   for (const s of spaces as unknown[]) { if (!Array.isArray(s) || !near(s[0]) || !near(s[1])) return null; board.spaces.push([s[0], s[1]]); }
   for (const p of pieces as unknown[]) {
     if (!Array.isArray(p) || !near(p[1]) || !near(p[2]) || !turn(p[3])) return null;

@@ -146,6 +146,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | --- | --- | --- | --- |
 | The first puzzle | `puzzle.ts` | `puzzle.ts` | `puzzle.ts` |
 | The cairns, a second puzzle | `cairns.ts`, `cairn-stones.ts` | `cairns.ts` | `cairns.ts` |
+| The old puzzles that a sign brings out of the ground, and the small cave that comes up in the place of each and teaches, only on land with `divided` (`/?test=rising`, `/?stage=cave`). The one near the Wartlock is there once it is beaten, and gives the canoe (`/?stage=old-puzzle`) | `cave.ts`, `cave-doors.ts`, the list `CAVES` with their places and times in `../cave.ts`, `puzzle.ts` | `cave.ts`, `cave-shapes.ts`, `ancient.ts`, the ground under people's feet in `client/view/discs.ts` | `cave.ts`, `tablet.ts` |
 | Trees that would hide a puzzle go when a world starts | `views.ts` | | |
 | The crow that gives hints for rare finds | `crow.ts` | `crow.ts`, `crow-figure.ts` | `crow.ts` |
 | Chests, the key | `chest.ts` | `chest.ts` | |
@@ -279,4 +280,5 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - The repository is public. No secrets, real names or addresses in it.
 - Test on a phone-sized screen too. Lights and shadows cost the most on phones.
 - **Speed on a real device:** ask the person to press "Speed test" (`/?alone&dev`, or `/?alone&dev&speed-test` starts it by itself) and paste the result. It visits the same places on every device, and tries the slowest again with one thing left out at a time (`client/ui/speed-test.ts`). Add a place there when you make a heavy one. A cloud session has no graphics chip, so its own numbers say nothing.
+- **Smooth windows:** draw only what changed, with `drawnIn` from `client/ui/drawn.ts`, when something is drawn again while people drag or point. Read sizes (`getBoundingClientRect`, `offsetHeight`) before you change the page and not after. `npm run smooth` counts what dragging a patch costs, and GitHub runs it after each merge.
 - **Speed for everyone who plays:** their browsers measure it and tell the server, with the slowest pictures and where they happened. `docs/speeds.md` says how to read it.

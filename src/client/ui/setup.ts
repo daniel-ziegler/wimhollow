@@ -16,4 +16,6 @@ export const copiesInstead = () => copies;
 export const onCopyInstead = (tell: () => void) => { learned.push(tell); };
 /** For a page with settings of its own: hand over a function that says what they are. */
 export const describeSetup = (tell: () => Setup) => { now = tell; };
+/** Whether this page has any, without working out what they are, which takes a while. */
+export const hasSetup = () => now !== null;
 export const setupNow = (): Setup | null => now?.() ?? null;

@@ -5,6 +5,7 @@ import { oakFoot } from './forest';
 import type { ItemId, Items } from './items';
 import type { Land } from './land';
 import type { Scenery } from './map';
+import { CLOVER } from './mining';
 import { mix } from './numbers';
 
 /** From the first to the last level: the green trees of the forest, the purple trees of the Hollow, and the white birches. The words are older than that, and saved worlds hold them in the names of items: 'birch' is a green tree, and 'redwood' a birch. */
@@ -125,10 +126,10 @@ const SECOND: { readonly [W in Wood]?: ItemId } = { oak: 'clover' };
 export const findOf = (wood: Wood, rarity: Rarity, chance: number): ItemId => (rarity === 'rare' && chance < 0.5 && SECOND[wood]) || FINDS[wood][rarity];
 /** How many of each fall out of one whole tree, with the first axe, no luck, and only good blows. */
 const ODDS: Record<Rarity, number> = { uncommon: 1 / 8, rare: 1 / 40, superb: 1 / 500, epic: 1 / 1000 };
-/** How many times as likely each gets with an axe, with luck, and with a perfect blow. */
-export const BETTER: Record<Rarity, { axe: Record<AxeId, number>; lucky: number; perfect: number }> = {
-  uncommon: { axe: { axe_stone: 1, axe_amber: 1.25, axe_silver: 1.6 }, lucky: 1.5, perfect: 2 }, rare: { axe: { axe_stone: 1, axe_amber: 1.4, axe_silver: 2 }, lucky: 2.5, perfect: 2.4 },
-  superb: { axe: { axe_stone: 1, axe_amber: 1.7, axe_silver: 3 }, lucky: 3.2, perfect: 2.8 }, epic: { axe: { axe_stone: 1, axe_amber: 2, axe_silver: 4 }, lucky: 4, perfect: 3.125 },
+/** How many times as likely each gets with an axe and with a perfect blow. CLOVER comes on top. */
+export const BETTER: Record<Rarity, { axe: Record<AxeId, number>; perfect: number }> = {
+  uncommon: { axe: { axe_stone: 1, axe_amber: 1.25, axe_silver: 1.6 }, perfect: 2 }, rare: { axe: { axe_stone: 1, axe_amber: 1.4, axe_silver: 2 }, perfect: 2.4 },
+  superb: { axe: { axe_stone: 1, axe_amber: 1.7, axe_silver: 3 }, perfect: 2.8 }, epic: { axe: { axe_stone: 1, axe_amber: 2, axe_silver: 4 }, perfect: 3.125 },
 };
 /** A blow at the wrong time shakes little loose. */
 const MISSED = 0.3;
@@ -137,7 +138,7 @@ const MISSED = 0.3;
  * An axe that needs half the blows therefore finds more than twice as much with each. work: what `workOf` says.
  */
 export function oddsOf(work: number, grade: Grade, wood: Wood, axe: AxeId, lucky: boolean, luck = 1): Record<Rarity, number> {
-  const of = (r: Rarity) => Math.min(0.5, luck * work * ODDS[r] * WOODS[wood].hides * BETTER[r].axe[axe] * (lucky ? BETTER[r].lucky : 1) * (grade === 'perfect' ? BETTER[r].perfect : grade === 'good' ? 1 : MISSED));
+  const of = (r: Rarity) => Math.min(0.5, luck * work * ODDS[r] * WOODS[wood].hides * BETTER[r].axe[axe] * (lucky ? CLOVER : 1) * (grade === 'perfect' ? BETTER[r].perfect : grade === 'good' ? 1 : MISSED));
   return { uncommon: of('uncommon'), rare: of('rare') * (SECOND[wood] ? 2 : 1), superb: of('superb'), epic: of('epic') };
 }
 /** chance: from 0 to 1. */

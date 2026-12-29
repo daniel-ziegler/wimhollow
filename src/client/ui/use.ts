@@ -9,10 +9,14 @@ export interface Use { word: string; name: string; optional?: boolean; loose?: b
 const OPTIONAL: readonly ThingKind[] = ['test_lamp'];
 
 /** A button over something in the world, with a tip that points down at it. Its look is .over in style.css. */
-export function overButton(use: () => void): HTMLButtonElement {
+/** early: whether it already works when it is pressed, not when it is let go, for what goes on while people hold it. */
+export function overButton(use: () => void, early?: () => boolean): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button'; button.className = 'over'; button.hidden = true;
-  button.addEventListener('click', () => { button.blur(); use(); });
+  let done = false;
+  button.addEventListener('pointerdown', e => { done = e.button === 0 && (early?.() ?? false); if (done) use(); });
+  button.addEventListener('contextmenu', e => { if (done) e.preventDefault(); });
+  button.addEventListener('click', e => { button.blur(); if (!done || e.detail === 0) use(); done = false; });
   // Under everything else on the screen.
   document.getElementById('hud')!.prepend(button);
   return button;

@@ -70,7 +70,7 @@ export class Pane {
     addEventListener('pointermove', e => { if (this.held?.id === e.pointerId) this.drag(e); });
     for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, e => {
       if (this.held?.id !== e.pointerId) return;
-      this.held = null; document.body.classList.remove('dragging', 'sizing');
+      this.held = null; document.body.classList.remove('dragging', 'grabs', 'sizing');
       this.keep();
     });
     addEventListener('resize', () => this.place());
@@ -86,7 +86,7 @@ export class Pane {
   grab(e: PointerEvent, edge: string) {
     this.place();
     this.held = { id: e.pointerId, edge, x: e.clientX, y: e.clientY, from: { ...this.box! } };
-    document.body.classList.add('dragging'); document.body.classList.toggle('sizing', edge !== '');
+    document.body.classList.add('dragging', 'grabs'); document.body.classList.toggle('sizing', edge !== '');
   }
   private drag(e: PointerEvent) {
     const { edge, x, y, from } = this.held!, dx = e.clientX - x, dy = e.clientY - y, { least } = this.o, box = { ...from }, all = room();

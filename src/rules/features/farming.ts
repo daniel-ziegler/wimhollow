@@ -7,8 +7,8 @@ import { ROUND_MS } from '../daytime';
 import { bedOf, bestSickle, CROPS, CUT_TO, type Crop, cropFrom, type CropId, cropInfo, cropOf, fasterOf, grownAt, growsHere, grownIn, isCovered, isRipe, isWet, lovesShade, PAIL, pailOf, PAILS, PLANTER_SEEDS, RIPE, seedsIn, SICKLES, type SickleId, starlitChance, WATER, whyNotGrows, soilOf } from '../crops';
 import { isItemId, itemInfo, listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
-import { LUCKY } from '../mining';
-import { canHang, DOWN_ROW, FITS, fittedOn, fitting, hangsOn, HEIRLOOM, isSide, isTrinket, itemOf, type PlanterChange, ROW_IDS, ROWS, type RowId, type Side, TRINKETS } from '../planters';
+import { CLOVER, LUCKY } from '../mining';
+import { canHang, DOWN_ROW, FITS, fittedOn, fitting, halfOf, hangsOn, HEIRLOOM, isSide, isTrinket, itemOf, type PlanterChange, ROW_IDS, ROWS, type RowId, type Side, TRINKETS } from '../planters';
 import { spotFor, type Spot } from '../spots';
 import { thingInfo, type Thing } from '../things';
 import { arrivalOn } from '../waterfall';
@@ -139,7 +139,7 @@ function besides(adventure: Adventure, planter: Thing): Crop | null {
 /** Gem plants are ready so soon that each has only a small part of the chance. */
 function heirloomChance(adventure: Adventure, player: Player, planter: Thing, sickle: SickleId | null): number {
   const { grows, again = grows } = cropInfo(cropOf(planter)!);
-  return HEIRLOOM[sickle ?? 'hand'] * (wornBy(adventure, player).boots === LUCKY ? HEIRLOOM.lucky : 1) * (1 + (fedOf(player).luck ?? 0)) * Math.min(1, again / ROUND_MS);
+  return HEIRLOOM[sickle ?? 'hand'] * (wornBy(adventure, player).boots === LUCKY ? CLOVER : 1) * (1 + (fedOf(player).luck ?? 0)) * Math.min(1, again / ROUND_MS);
 }
 const EMPTY = { crop: '', stage: 0, until: 0, days: 0, faster: 1, lit: 0, golden: 0 } as const;
 /** How far a sickle cuts from whoever holds it, in tiles, how far to each side of where they look, in radians, and how near a plant is cut wherever they look. */
@@ -365,13 +365,14 @@ export const farming: Feature = {
       else adventure.news('farming', { choose: planter.id } satisfies ChooseNews, player);
     },
   },
-  /** { plant, seed } with the number of a planter, { hang, side, trinket } with a planter, one of its corners and what goes there or nothing, { fill } at the water, { pour } with the number of a planter, and { grow } from the test tools. */
-  ask(adventure, player, { plant, seed, fill, pour: id, grow, hang: at, side, trinket }) {
+  /** { plant, seed } with the number of a planter, and { half } of its bed to fill all that is empty there, { hang, side, trinket } with a planter, one of its corners and what goes there or nothing, { fill } at the water, { pour } with the number of a planter, and { grow } from the test tools. */
+  ask(adventure, player, { plant, seed, half, fill, pour: id, grow, hang: at, side, trinket }) {
     if (grow === true && adventure.testing) for (const t of adventure.thingsOf('planter')) if (cropOf(t) && !isRipe(t)) adventure.change(t, { stage: RIPE, ...(adventure.random() < starlitChance(t) && { lit: 1 }) });
     if (isDown(adventure, player)) return;
     const near = (id: unknown) => { const t = typeof id === 'number' ? adventure.things.get(id) : undefined; return t?.kind === 'planter' && Math.hypot(t.x - player.x, t.z - player.z) <= USE_REACH + USE_SLACK ? t : null; };
     const empty = near(plant);
-    if (empty && isItemId(seed)) sow(adventure, player, empty, seed);
+    // For a half, any square of the bed will do, because the others can be out of reach.
+    if (empty && isItemId(seed)) for (const one of half === 0 || half === 1 ? around(adventure, empty).filter(p => halfOf(p) === half) : [empty]) sow(adventure, player, one, seed);
     const hangs = near(at);
     if (hangs && isSide(side)) hang(adventure, player, hangs, side, isItemId(trinket) ? trinket : null);
     const pail = pailOf(adventure.bag(player));

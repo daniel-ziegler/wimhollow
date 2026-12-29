@@ -19,6 +19,7 @@ import { tryItems } from '../rules/features/items-try';
 import { stationLuck, stationStep, stationSupplies, tryStation } from '../rules/features/cooking-try';
 import { tryCrops, tryFarm } from '../rules/features/farm-try';
 import { askYard, keepYard, prepareYard, type YardAsk } from '../rules/features/yard-try';
+import { forgetForRising, isRising, keepRising, tryRising } from '../rules/features/rising-try';
 import { tryRain } from '../rules/features/rain-try';
 import { tryChopping } from '../rules/features/chopping-try';
 import { tryMining } from '../rules/features/mining-try';
@@ -148,6 +149,7 @@ export class Alone {
     }
     if (__TRY__) Object.assign(globalThis, { goTo: (x: number, z: number) => this.adventure?.moveTo(this.you, x, z) }); // for trying it from a script
     const { id, look, x, z, facing } = this.you;
+    if (this.adventure && TRY.includes('show=rising')) forgetForRising(this.adventure);
     tell({ t: 'welcome', you: id, tick: 0, players: [{ id, name: 'You', look, x, z, facing }], objects: [], wild: { land: WORLDS[name], felled: [...this.world.land.felled], cleared: structuredClone([...this.world.land.cleared.values()]) },
       ...(this.adventure && { adventure: structuredClone(this.adventure.welcome(this.you)) }) });
     arrived = true;
@@ -191,6 +193,7 @@ export class Alone {
       this.adventure.add('workbench', this.you.x + 1.5, this.you.z - 3);
     }
     if (this.adventure && TRY.includes('show=hints')) tryHints(this.adventure, this.you, 'glen');
+    if (this.adventure && TRY.includes('show=rising')) tryRising(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=house')) tryHouse(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=walls')) tryWalls(this.adventure, this.you);
@@ -238,6 +241,7 @@ export class Alone {
     const moved = this.world.step(now - this.last);
     this.last = now;
     this.adventure?.step();
+    if (this.adventure && TRY.includes('show=rising')) keepRising(this.adventure);
     this.situation?.step();
     this.endless?.step();
     if (ENDS && this.adventure) for (const boss of bossesOf(this.adventure)) if (boss.act !== 'home' && boss.act !== 'rise') boss.health = Math.min(boss.health, 1);
@@ -290,6 +294,7 @@ export class Alone {
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.food === 'object' && m.ask.food) { if (this.adventure) askFood(this.adventure, you, m.ask.food as FoodAsk); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && m.ask.endless === false) this.endless?.stop();
         else if (OFFHANDS && m.t === 'ask' && m.feature === 'testing' && 'offhands' in m.ask) { const trial = trialOf(m.ask.offhands); if (this.adventure && trial) tryOffhand(this.adventure, you, trial); }
+        else if (TRY.includes('show=rising') && m.t === 'ask' && m.feature === 'testing' && isRising(m.ask.rising)) { if (this.adventure) tryRising(this.adventure, you, m.ask.rising); }
         else if (TRY.includes('show=gardens') && m.t === 'ask' && m.feature === 'testing' && isMoreGarden(m.ask.garden)) { if (this.adventure) tryGarden(this.adventure, you, m.ask.garden); }
         else if (TRY.includes('show=station') && m.t === 'ask' && m.feature === 'testing' && 'step' in m.ask) { if (this.adventure) stationStep(this.adventure, m.ask.step); }
         else if (TRY.includes('show=station') && m.t === 'ask' && m.feature === 'testing' && 'supplies' in m.ask) { if (this.adventure) stationSupplies(this.adventure, you); }

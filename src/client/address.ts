@@ -6,7 +6,7 @@ import { takesNotes } from '../rules/notes';
 import { SPIRIT } from '../rules/spirit';
 import { TEST_LINKS } from './test-links';
 
-const said = new URLSearchParams(__TRY__ || location.search);
+const said = new URLSearchParams(__TRY__ || __LINK__ || location.search);
 /** Whether this page is the alpha, or shows what it is like: ?alpha at any address of the game. */
 export const AS_ALPHA = ALPHA || (!__TRY__ && said.has('alpha'));
 /** All that an address may say in the alpha. `solo` opens a save of this browser again after a reload. Whatever else someone types there, such as ?dev or ?test, does nothing. */

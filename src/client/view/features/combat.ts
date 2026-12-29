@@ -87,7 +87,7 @@ class Lane {
       this.mesh.visible = strip !== null;
       if (!strip) return;
       if (strip.aims) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
-      stretch(this.mesh, strip.long, strip.wide, strip.fill, strip.show, { look: strip.look, age: imp.t / 1000, side: strip.side });
+      stretch(this.mesh, strip.long, strip.wide, strip.fill, strip.show, { look: strip.look, age: imp.t / 1000, side: strip.side, arc: strip.arc });
       return;
     }
     this.mesh.visible = lane && (wind || jump);
@@ -433,7 +433,7 @@ const WAITING: Stance = [0.3, 0.12, 1.4, 0.9, 0, 0, 0.6, 0.2], WAITING_BLADE = {
 const flatter = (cut: Cut): Cut => ({ ...cut, blade: cut.blade.map(b => ({ ...b, roll: Math.PI })) as unknown as Cut['blade'] });
 const RIMS: readonly [Cut, Cut] = [{ ...flatter(CLEAR[0]), from: 74, for: 88, rest: 270, holds: 90, oomph: 1.05 }, { ...flatter(CLEAR[1]), from: 76, for: 90, rest: 280, holds: 90, oomph: 1.05 }];
 /** The same as a pair: the second is drawn back only as far as it takes to turn around, so that they are one quick to and fro. */
-const PAIR: readonly [Cut, Cut] = [{ ...RIMS[0], from: 60, for: 76, rest: 170, holds: 40 }, { ...RIMS[1], from: 40, for: 78, rest: 360 }];
+const PAIR: readonly [Cut, Cut] = [{ ...RIMS[0], from: 66, for: 84, rest: 205, holds: 40 }, { ...RIMS[1], from: 52, for: 86, rest: 380 }];
 /** How each weapon is held between two swings: ready for the next, and once nothing is near. */
 const HELD = (weapon: WeaponName): { stance: Stance; calm?: Stance; ready: Blade; carry: Blade } => kinOf(weapon) === 'willow_bow' ? { stance: BOW_READY, ready: bowReady(weapon), carry: bowReady(weapon) } : weapon === 'storm_staff' ? { stance: GREAT_READY, ready: STAFF_READY, carry: STAFF_CARRY } : kinOf(weapon) === 'greatsword' ? { stance: GREAT_READY, ready: GREAT_READY_BLADE, carry: GREAT_CARRY } : weapon === 'edelweiss_spear' ? { stance: SPEAR_READY, calm: SPEAR_CALM, ready: SPEAR_HELD, carry: SPEAR_HELD } : kinOf(weapon) === 'acorn_shield' ? { stance: SHIELD_READY, ready: SHIELD_READY_BLADE, carry: CARRY } : isSword(weapon) ? { stance: READY, ready: swordHeld(), carry: swordHeld() } : { stance: READY, ready: READY_BLADE, carry: CARRY };
 /** The maul's right click: it comes down further ahead, bites, and they throw their weight back to haul everything in. */
@@ -468,7 +468,7 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { ...CLEAR[1], from: 40, for: 74, rest: 195 }, { ...CLEAR[0], from: 44, for: 74, rest: 195 }, { ...CLEAR[1], from: 40, for: 74, rest: 200 },
     { ...STABS[2]!, body: [[-1.5, -0.3, 3.4, -1.3, 0, 0, 1, 0.4], [1.15, 0.56, 4.4, 1.9, 0, 0, 0, -1.2], [1.2, 0.54, 4.4, 1.9, 0, 0, 0, -1.2]], from: 320, for: 52, rest: 640, holds: 90, oomph: 1.7, glows: true },
     // The right click: the body winds up into a crouch, with the blade low behind the right hip, and then whips up to high over the left shoulder. The slash that the blade draws leaves it and flies off (`slashOf`). The whip lifts where a cut begins, so it is drawn back lower here than it ends up.
-    { ...CLEAR[0], body: [[-1.75, 0.34, 6, -1.7, 0, 0, 0.7, 0.4, 0.5], [1.05, -0.12, 0, 1.7, 0, 0, 0.5, -1, -0.3], [1.25, -0.08, 0.6, 1.6, 0, 0, 0.5, -1, -0.2]], blade: [two(-2.35, -0.95, [-1.35, -0.95], 1.1), two(1.2, 1.1, [0.85, 0.8], 1.4), two(1.55, 1, [1, 0.65], 1.2)], sinks: true, from: 190, for: 70, rest: 440, holds: 100, oomph: 1.5, glows: true },
+    { ...CLEAR[0], body: [[-1.75, 0.34, 6, -1.7, 0, 0, 0.7, 0.4, 0.5], [1.05, -0.12, 0, 1.7, 0, 0, 0.5, -1, -0.3], [1.25, -0.08, 0.6, 1.6, 0, 0, 0.5, -1, -0.2]], blade: [two(-2.35, -0.95, [-1.35, -0.95], 1.1), two(1.2, 1.1, [0.85, 0.8], 1.4), two(1.55, 1, [1, 0.65], 1.2)], sinks: true, from: 250, for: 70, rest: 500, holds: 100, oomph: 1.5, glows: true },
   ],
   // Up from one side, up from the other, and then it is drawn far back and goes nearly all around, from behind one shoulder to behind the other. There it is heaved up over the head and comes down, and slowly goes over to the side where the first begins. The last is the spin, see `twirling`: drawn back, held out as they turn, and at rest.
   frostfang: [
@@ -486,7 +486,7 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   ],
   // The same two much faster, a pause, the two once more, and then it is drawn as far back as it goes and let go straight ahead, as a disc is thrown. The empty arm swings on.
   silver_shield: [
-    PAIR[0], { ...PAIR[1], rest: 590 }, ...PAIR,
+    PAIR[0], { ...PAIR[1], rest: 610 }, ...PAIR,
     { body: [[-1.7, -0.1, 3.8, -1.4, 0, 0, 1, 0.3], [0.65, 0.34, 3.4, 1.7, 0, 0, 0.2, -1], [1.15, 0.36, 3.2, 1.7, 0, 0, 0.2, -1]], blade: [{ yaw: -2.85, elev: 0.02, wrist: 0, roll: Math.PI, far: 1.1 }, { yaw: 0.05, elev: 0.04, wrist: 0, roll: Math.PI, far: 1.5 }, { yaw: 0.95, elev: 0.2, wrist: 0, roll: Math.PI, far: 1.3 }], from: 238, for: 114, rest: 640, holds: 40, oomph: 1.35 },
   ],
   storm_staff: [

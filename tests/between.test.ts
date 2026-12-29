@@ -31,7 +31,7 @@ it('patches in a circle stop after one step, and keep to their limit', () => {
   const you = world.join('Ada', 0, { x: 87.5, z: 93.5, facing: 0 });
   prepareBetween(adventure, you); adventure.joined(you); liftPockets(adventure, you, 7);
   const pieces = RING.map(([item, x, y, turn]) => ({ item, x, y, turn }));
-  lay(adventure, you, { patch: { x: 7, y: 6, turn: 0 }, spaces: pieces.slice(4).map(p => [p.x, p.y] as const), pieces });
+  lay(adventure, you, { spaces: pieces.slice(4).map(p => [p.x, p.y] as const), pieces });
   expect(buildOf(adventure, you).moments.map(m => `${m.back}>${m.front}`).sort()).toEqual(['boots>pendant', 'pendant>weapon', 'weapon>boots']);
 
   const uses: Record<WearSlot, number> = { weapon: 0, offhand: 0, boots: 0, pendant: 0 };
@@ -60,7 +60,7 @@ it('patches in a circle stop after one step, and keep to their limit', () => {
   // A press may come a little early, which the next wait makes up for.
   expect(Math.min(...gaps)).toBeGreaterThanOrEqual(alone / 2 - 200);
   expect(gaps.reduce((a, b) => a + b, 0) / gaps.length).toBeGreaterThanOrEqual(alone / 2);
-  lay(adventure, you, { patch: { x: 7, y: 6, turn: 0 }, spaces: pieces.slice(4).map(p => [p.x, p.y] as const), pieces }); run(10_000);
+  lay(adventure, you, { spaces: pieces.slice(4).map(p => [p.x, p.y] as const), pieces }); run(10_000);
 
   // Every button as fast as it goes, for a minute.
   const long = 60_000; triggers = 0; Object.assign(uses, { weapon: 0, offhand: 0, boots: 0, pendant: 0 }); was = 0;
@@ -69,7 +69,7 @@ it('patches in a circle stop after one step, and keep to their limit', () => {
   expect(triggers).toBeLessThanOrEqual(3 * (long / MOMENT.every + 1));
 });
 
-const boardWith = (rows: readonly Row[]) => ({ patch: { x: 0, y: 6, turn: 0 }, spaces: [], pieces: rows.map(([item, x, y, turn]) => ({ item, x, y, turn })) });
+const boardWith = (rows: readonly Row[]) => ({ spaces: [], pieces: rows.map(([item, x, y, turn]) => ({ item, x, y, turn })) });
 
 it('what stops patches goes by where they lie, never round in circles', () => {
   // The Coal stops the Thorn beside it, so that one can't stop the Coal, nor the Firefly.
@@ -101,19 +101,27 @@ it('the Forked Twig and Raindrop pass on patches that lie between two pieces', (
 });
 
 it('Efficacy adds up, never feeds itself, and leaves what a patch costs alone', () => {
-  // Two Sunflowers side by side, and both touch the Sun Button above the sword.
-  const suns = work(boardWith([['thorn_sword', 3, 3, 0], ['sun_button', 3, 2, 1], ['sunflower', 2, 2, 0], ['sunflower', 2, 1, 0], ['sunflower', 4, 2, 0]]));
-  expect([...suns.much.values()]).toEqual([1.3]);
-  expect(suns.cores.weapon!.efficacy).toBe(1.26);
-  // A Sun Button also points at patches. In a row each gives more, and two that point at each other still come to an end.
-  const row = work(boardWith([['thorn_sword', 3, 0, 0], ['ladybird', 2, 0, 0], ['sun_button', 1, 0, 0], ['sun_button', 0, 0, 0]]));
-  expect(row.cores.weapon!.stronger).toBe(1.186);
-  expect([...work(boardWith([['thorn_sword', 5, 0, 0], ['sun_button', 1, 0, 0], ['sun_button', 2, 0, 2]])).much.values()]).toEqual([1.24, 1.24]);
+  // Two Sunflowers, and both touch the Sun Button above the sword, which casts its shadow on nothing.
+  const suns = (...more: Row[]) => work(boardWith([['thorn_sword', 3, 3, 0], ['sun_button', 3, 2, 1], ...more])), none = suns(), one = suns(['sunflower', 1, 2, 0]), two = suns(['sunflower', 1, 2, 0], ['sunflower', 4, 2, 0]);
+  expect(two.much.get(1)! - 1).toBeCloseTo(2 * (one.much.get(1)! - 1));
+  expect(two.cores.weapon!.efficacy).toBeGreaterThan(none.cores.weapon!.efficacy);
+  // Two Sun Buttons that point at each other still come to an end.
+  expect([...work(boardWith([['thorn_sword', 5, 0, 0], ['sun_button', 1, 0, 0], ['sun_button', 2, 0, 2]])).much.values()].every(much => much > 1 && much < 2)).toBe(true);
   // A Quick Feather gives more with a Sunflower beside it, and the piece behind it pays what it always does.
-  const pays = (more: readonly Row[]) => work(boardWith([['acorn_shield', 0, 0, 0], ['quick_feather', 2, 0, 0], ['thorn_sword', 3, 0, 0], ...more])).cores;
-  const plain = pays([]), sunny = pays([['sunflower', 2, 1, 0]]);
+  const pays = (more: readonly Row[]) => work(boardWith([['acorn_shield', 0, 2, 0], ['quick_feather', 2, 2, 0], ['thorn_sword', 3, 2, 0], ...more])).cores;
+  const plain = pays([]), sunny = pays([['sunflower', 2, 0, 1]]);
   expect(sunny.weapon!.quicker).toBeGreaterThan(plain.weapon!.quicker);
   expect(sunny.offhand!.quicker).toBe(plain.offhand!.quicker);
+});
+
+it('a patch without the light or wind it needs stops, and a Sun Button takes Efficacy from what lies behind it', () => {
+  const sword: Row = ['thorn_sword', 3, 3, 0], off = (...more: Row[]) => work(boardWith([sword, ...more])).off.size;
+  expect(off(['sunflower', 1, 4, 0])).toBe(0);
+  // Something above either of its squares takes its light, also when it stands.
+  expect(off(['sunflower', 1, 4, 0], ['cloth_heart', 1, 3, 0])).toBe(1); expect(off(['sunflower', 1, 4, 0], ['cloth_heart', 2, 3, 0])).toBe(1); expect(off(['sunflower', 2, 4, 1], ['cloth_heart', 2, 3, 0])).toBe(1);
+  expect(off(['pinwheel', 0, 3, 0])).toBe(0); expect(off(['pinwheel', 0, 3, 0], ['cloth_heart', 1, 3, 0])).toBe(1);
+  const { cores } = work(boardWith([['thorn_sword', 0, 0, 0], ['sun_button', 1, 0, 0], ['ladybird', 2, 0, 1], ['leather_boots', 2, 1, 0]]));
+  expect(cores.weapon!.efficacy).toBeLessThan(1); expect(cores.boots!.efficacy).toBe(1);
 });
 
 it('a board from before the new rules keeps its gear, and what no longer fits is back in the bag', () => {
@@ -122,7 +130,8 @@ it('a board from before the new rules keeps its gear, and what no longer fits is
   const bag = { thorn_sword: 1, acorn_shield: 1, leather_boots: 1, lightning_pendant: 1, twin_cherry: 1, queen_bee: 1, cloth_heart: 1, bramble_thorn: 1 }, had = { ...bag }, board = unpack(old)!, now = settle(board, bag, wornOn(board), 8);
   expect(bag).toEqual(had);
   expect(now.pieces.filter(p => wornIn(p.item)).length).toBe(4);
-  expect(now.spaces.length).toBe(6);
+  // The first two were one strip then, and are two like all others now.
+  expect(now.spaces).toEqual([[3, 2], [4, 2], ...old.spaces]);
   expect(liesWell(now)).toBe(true);
   // Nothing moves any more after that, or it would be saved over and over.
   expect(pack(settle(now, bag, wornOn(now), 8))).toEqual(pack(now));

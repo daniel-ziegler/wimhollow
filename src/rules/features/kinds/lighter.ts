@@ -2,7 +2,7 @@
 // Each keeps its look, its name and its attacks, and gets one more thing that people can use against it.
 import { BELLSTILT_KIND, stilted } from './bellstilt';
 import { IMP } from './imp';
-import { isHeavy, onStrip, QUICK, type Kind } from './kind';
+import { inFan, isHeavy, QUICK, type Kind } from './kind';
 import { TOTTER } from './totter';
 import { spinner, WHIRLIGILL } from './whirl';
 
@@ -11,8 +11,8 @@ export const feelsAll: Kind['takes'] = (_imp, _angle, { damage }) => damage;
 
 /** The imp, the plain enemy with a weapon: it runs up to someone with its thorn blade raised, slashes, draws back and slashes once more.
  * wind: how long it shows the first slash, running up meanwhile until `near`. again: how long it shows the second, coming after you. It stands still and doesn't turn for the last `lock` of both.
- * cut: how long a slash takes, which lands at `lands` and carries it `steps` forward. long, wide: where it hits, a strip from its middle with round ends. */
-export const IMPS = { hp: 27, damage: 10, speed: 3.2, wind: 545, again: 370, lock: 160, near: 1.2, runs: 3.8, cut: 185, lands: 55, steps: 0.35, long: 1.1, wide: 0.7, rest: 1000 };
+ * cut: how long a slash takes, which lands at `lands` and carries it `steps` forward. far, arc: where it hits, a fan in front of it, as its blade goes: how far out, and how far around to each side, in radians. */
+export const IMPS = { hp: 27, damage: 10, speed: 3.2, wind: 545, again: 370, lock: 160, near: 1.2, runs: 3.8, cut: 185, lands: 55, steps: 0.35, far: 1.7, arc: 0.65, rest: 1000 };
 /** `form` while it goes for its second slash. */
 export const SECOND = 1;
 export const NEW_IMP: Kind = Object.defineProperties({
@@ -26,8 +26,8 @@ export const NEW_IMP: Kind = Object.defineProperties({
       slow(7);
       if (t >= IMPS.lands && memory.cut !== imp.since) {
         memory.cut = imp.since;
-        const strip = cutOf(step.size * step.reach), from = { x: memory.fromX!, z: memory.fromZ! };
-        for (const p of step.adventure.players.values()) if (onStrip(from, imp.dir, strip, p) && step.may(p) && step.sees(p)) step.hurt(p, IMPS.damage, imp.form === SECOND ? 1 : 0.3);
+        const fan = cutOf(step.size * step.reach), from = { x: memory.fromX!, z: memory.fromZ! };
+        for (const p of step.adventure.players.values()) if (inFan(from, imp.dir, fan, p) && step.may(p) && step.sees(p)) step.hurt(p, IMPS.damage, imp.form === SECOND ? 1 : 0.3);
       }
       if (t < IMPS.cut) return true;
       if (imp.form === SECOND || !who) set('tired'); else { imp.form = SECOND; set('peek'); }
@@ -52,7 +52,7 @@ export const NEW_IMP: Kind = Object.defineProperties({
   wind: { get: () => IMPS.wind, enumerable: true }, tired: { get: () => IMPS.rest, enumerable: true },
 });
 /** Where a slash hits, for the drawing too. size: how big this one is and how much further it reaches, see ranks.ts. */
-export const cutOf = (size: number) => ({ long: IMPS.long * size, wide: IMPS.wide * size });
+export const cutOf = (size: number) => ({ far: IMPS.far * size, arc: IMPS.arc });
 
 /** The Whirligill: a heavy blow while it spins bats it away, and it bowls over the enemies it meets. */
 export const TOPS = { hp: 18, damage: 12, batted: 20 };

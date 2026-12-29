@@ -3,9 +3,12 @@ import { TRY } from '../../address';
 import { drawsFrom, nearEnough, toBoard, toLand, type Garden } from '../../../rules/features/puzzle-board';
 import { fightOf } from '../../fight';
 import { FENCINGS, meetsAfter, type Fencing, type Spot } from '../../fencing';
-import { GARDEN_HEIGHT } from '../../view/forest/plot';
+import { isAncient } from '../../view/features/ancient';
+import { discAt } from '../../view/discs';
 import { clearing } from './clearing';
 import { gardenButtons } from './gardens-try';
+import { risingButtons } from './rising-try';
+import { wakeOffer } from './tablet';
 import './puzzle.css';
 import type { StartScreen } from './screen';
 
@@ -13,7 +16,7 @@ const SEND_MS = 120;
 /** How long the view stays once it's solved. The small ones let go soon enough to see the flag hop on to the next garden, and the last one once you saw its chest open: then the recipe's card comes. */
 const lingerMs = (garden: Garden) => (garden.chest ? 650 : 1900);
 /** The garden, with the chest that stands on its right. */
-const viewOf = (g: Garden) => (g.chest ? { ...toLand(g, [555, 500]), wide: g.wide + 1.9, deep: g.deep + 0.9 } : { ...toLand(g, [500, 480]), wide: g.wide + 1.2, deep: g.deep + 1.8 });
+const viewOf = (g: Garden) => (isAncient(g) ? { ...toLand(g, [470, 560]), wide: g.wide + 2.6, deep: g.deep + 3.2 } : g.chest ? { ...toLand(g, [555, 500]), wide: g.wide + 1.9, deep: g.deep + 0.9 } : { ...toLand(g, [500, 480]), wide: g.wide + 1.2, deep: g.deep + 1.8 });
 
 /** How near the flag's pole or cloth a press takes it, in points of the screen. Up close a mouse has nothing else to do. A finger may want to walk away, and from farther off a click may be meant for something else. */
 const REACH = { mouse: 56, finger: 44, far: 26 };
@@ -34,15 +37,16 @@ export const puzzle: StartScreen = app => {
   /** The clearing with the last garden of the row. Where the land has them elsewhere, they aren't a row, and there is no such clearing. */
   const last = row.at(-1)!, before = row.at(-2), grove = before ? clearing(app, last.garden, before.garden) : null;
   if (TRY.includes('show=gardens')) gardenButtons(app);
+  if (TRY.includes('show=rising')) risingButtons(app);
   let looking = false; // whether the view is at one of the gardens now
   /** The garden you can draw in, and the one that the view has moved in on. In the clearing the first comes before the second. */
   let here: Fencing | null = null, closer: (typeof all)[number] | null = null, finger: number | null = null, sent = '', sentAt = 0;
-  const boardAt = ({ garden }: Fencing, { x, y }: Point): Spot => { const at = app.ground(x, y, GARDEN_HEIGHT); return toBoard(garden, at.x, at.z); };
+  const boardAt = ({ garden }: Fencing, { x, y }: Point): Spot => { const at = app.ground(x, y, discAt(garden.x, garden.z)); return toBoard(garden, at.x, at.z); };
   /** The point of the drawn flag that is nearest to a point of the screen. The flag stands up, so most of it shows over ground far behind its foot. */
   const onFlag = ({ garden, flag }: Fencing, p: Point): Point | null => {
     if (!flag) return null;
-    const { x, z } = toLand(garden, flag.at), side = toLand(garden, [flag.at[0] + CLOTH.out / garden.wide * 1000, flag.at[1]]), up = flag.lift + CLOTH.up;
-    const pole = nearestOn(app.onScreen({ x, y: 0, z }), app.onScreen({ x, y: flag.lift + POLE, z }), p);
+    const { x, z } = toLand(garden, flag.at), side = toLand(garden, [flag.at[0] + CLOTH.out / garden.wide * 1000, flag.at[1]]), top = discAt(garden.x, garden.z), up = top + flag.lift + CLOTH.up;
+    const pole = nearestOn(app.onScreen({ x, y: top, z }), app.onScreen({ x, y: top + flag.lift + POLE, z }), p);
     const cloth = nearestOn(app.onScreen({ x, y: up, z }), app.onScreen({ x: side.x, y: up, z: side.z }), p);
     return apart(cloth, p) < apart(pole, p) ? cloth : pole;
   };
@@ -85,7 +89,7 @@ export const puzzle: StartScreen = app => {
     for (const { fencing, garden } of all) {
       const thing = thingOf(garden);
       fencing.sync(thing?.state);
-      if (garden.alone) { fencing.open = thing !== undefined; continue; }
+      if (garden.alone) { fencing.open = thing !== undefined && thing.state.up !== false && !thing.state.gone; continue; }
       fencing.open = (open || app.game.intro) && thing !== undefined; open &&= fencing.solved;
     }
   };
@@ -120,6 +124,7 @@ export const puzzle: StartScreen = app => {
   window.addEventListener('blur', () => { if (finger !== null) release(); });
 
   return {
+    offer: wakeOffer(app),
     welcome() {
       finger = null; sent = ''; here = null; closer = null;
       grove?.welcome();
