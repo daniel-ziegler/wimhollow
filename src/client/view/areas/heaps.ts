@@ -1,6 +1,7 @@
 // The earth that the roots of the giant trunks push up, as soil.ts has it for the oaks. The trunks are painted pictures that know how near every point is, so their roots really dive into it.
 import * as THREE from 'three';
 import { GRANDS } from '../../../rules/areas-map';
+import { bigKey, rootsOf } from '../../../rules/big-trunks';
 import { seeded, type Scenery, type WorldMap } from '../../../rules/map';
 
 const { smoothstep: smooth } = THREE.MathUtils;
@@ -83,6 +84,32 @@ export function heapHigh(map: WorldMap, x: number, z: number): number {
     if (r >= wide) continue;
     const t = Math.max(0, (r - IN) / (wide - IN)) * RINGS, i = Math.min(RINGS - 1, Math.floor(t)), v = t - i, on = (ring: number) => high[ring * SIDES + j]! * (1 - u) + high[ring * SIDES + k]! * u;
     most = Math.max(most, (on(i) * (1 - v) + on(i + 1) * v) * s.size);
+  }
+  return most;
+}
+
+const STEP_UP = 2.2; // nobody stands higher on a root than this, also where one stops nobody
+const roots = new Map<string, ReturnType<typeof rootsOf>>(), bigs = new WeakMap<WorldMap, Map<number, Scenery[]>>();
+/** How high the root of a giant trunk or stump is at a spot, or 0 beside them. Only for looks. */
+export function bigRootHigh(map: WorldMap, x: number, z: number): number {
+  if (!map.wild?.area) return 0;
+  let known = bigs.get(map);
+  if (!known) {
+    bigs.set(map, known = new Map());
+    for (const s of map.scenery) if (bigKey(s)) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const cell = (Math.floor(s.z / CELL) + b) * 4096 + Math.floor(s.x / CELL) + a, here = known.get(cell); if (here) here.push(s); else known.set(cell, [s]); }
+  }
+  let most = 0;
+  for (const s of known.get(Math.floor(z / CELL) * 4096 + Math.floor(x / CELL)) ?? []) {
+    const dx = (x - s.x) / s.size, dz = (z - s.z) / s.size, r = Math.hypot(dx, dz);
+    if (r > 9.5) continue;
+    const key = bigKey(s)!, own = roots.get(key) ?? rootsOf(key), a = Math.atan2(dz, dx);
+    roots.set(key, own);
+    let long = 0;
+    for (const [way, l, w] of own.roots) long = Math.max(long, l * Math.exp(-((Math.abs(Math.atan2(Math.sin(a - way), Math.cos(a - way))) / w) ** 1.7)));
+    if (own.reach(long, 0) <= r) continue;
+    let low = 0, high = STEP_UP;
+    for (let i = 0; i < 7; i++) { const y = (low + high) / 2; if (own.reach(long, y) > r) low = y; else high = y; }
+    most = Math.max(most, low * s.size);
   }
   return most;
 }
