@@ -65,10 +65,10 @@
 #hud .patchwork .field > :is(.thread, .ring) { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; --asks: #b99cff; }
 #hud .patchwork .field > .stays { --asks: #ffc93d; }
 .patchwork :is(.thread, .ring) path { fill: none; stroke: var(--ink); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
-.patchwork :is(.thread, .ring) .over { stroke: var(--asks); stroke-width: 5; }
+.patchwork :is(.thread, .ring) .front { stroke: var(--asks); stroke-width: 5; }
 .patchwork .thread .tab { fill: var(--asks); stroke-width: 3; }
 .patchwork .ring .under { stroke-width: 11.5; }
-.patchwork .ring .over { stroke-width: 7; }
+.patchwork .ring .front { stroke-width: 7; }
 .patchwork .ring .glow { stroke: var(--asks); stroke-width: 30; opacity: .4; }
 .patchwork .veil { display: none; }
 .patchwork.tells .cloths:not(.links):has(.asked) .piece:not(.asked, .held) .veil { display: inline; opacity: .6; }
@@ -83,7 +83,7 @@
 @keyframes accused { to { stroke-width: 11; } }
 @media (prefers-reduced-motion: reduce) { .patchwork .accuses, .patchwork .accuses .ring { animation: none; } }
 .patchwork .linen { cursor: grab; }
-.patchwork .over { pointer-events: none; }
+.patchwork .upper { pointer-events: none; }
 .patchwork.fights .field { opacity: .6; }
 .patchwork.fights :is(.piece, .linen) { cursor: default; }
 
@@ -208,11 +208,14 @@
 .patchwork .bonuses > div { columns: 17rem auto; column-gap: .6rem; }
 .patchwork .bonuses > div > * { break-inside: avoid; }
 
-#piece { position: fixed; z-index: 31; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); pointer-events: none; }
+#piece { position: fixed; z-index: 31; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); pointer-events: none; will-change: translate; filter: drop-shadow(0 6px 4px rgb(10 6 40 / .45)); }
+#piece svg { display: block; overflow: visible; }
+#piece:not(.no) .cant { display: none; }
 #piece text { font: 800 15px Nunito, ui-rounded, system-ui, sans-serif; fill: #1d1830; text-anchor: middle; }
 #piece[hidden] { display: none; }
 /* While something is in hand (patchwork-place.ts), squares with room have a quiet tint. */
 .patchwork .rooms { pointer-events: none; }
+.grabbing { position: fixed; z-index: 2000; inset: 0; cursor: grabbing; }
 /* Where it would do something, a square breathes very softly. */
 .patchwork .room.best { animation: room var(--beat, 1200ms) ease-in-out var(--since, 0ms) infinite alternate; }
 @keyframes room { to { opacity: var(--faint, .6); } }
@@ -227,7 +230,7 @@
 .patchwork .shows-how > div { position: absolute; translate: -50% -50%; aspect-ratio: 1; }
 .patchwork .shows-how svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .patchwork .shows-how path:is(.way, .head) { fill: none; stroke: var(--ink); stroke-width: 15; stroke-linecap: round; stroke-linejoin: round; }
-.patchwork .shows-how path.over { stroke: #ffc93d; stroke-width: 8; }
+.patchwork .shows-how path.front { stroke: #ffc93d; stroke-width: 8; }
 .patchwork .shows-how .way { stroke-dasharray: 1; }
 .patchwork .shows-how .hand { position: absolute; left: 54%; top: 56%; width: 34%; height: auto; }
 @media (prefers-reduced-motion: reduce) { #hud #bag .patchwork .tray .first { animation: none; } }
@@ -241,7 +244,8 @@
 .patchwork .handle:hover .grip { transform: scale(1.15); opacity: 1; }
 @media (pointer: coarse) { .patchwork .handle .grip { transform: none; opacity: 1; } }
 /* It may reach up beside the line of text, and stays in front of that. */
-.patchwork .steps-back { position: relative; z-index: 2; flex: none; display: flex; gap: .4rem; padding-left: .3rem; }
+/* Only its buttons catch the mouse: in a wide window it lies beside the search, and its empty part over it. */
+.patchwork .steps-back { pointer-events: none; position: relative; z-index: 2; flex: none; display: flex; gap: .4rem; padding-left: .3rem; }
 #hud #bag .patchwork .steps-back button { width: 2rem; height: 2rem; pointer-events: auto; padding: .35rem; border: 2px solid var(--ink); border-radius: 50%; background: var(--button); color: var(--ink); }
 #hud #bag .patchwork .steps-back button:hover { background: var(--button-top); }
 #hud #bag .patchwork .steps-back button:disabled { opacity: .35; pointer-events: none; }
