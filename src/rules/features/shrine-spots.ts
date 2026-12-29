@@ -19,6 +19,8 @@ export interface Biome {
   holds(land: Land, at: Spot): boolean;
   /** Where one of them has to be, in tiles from a spot. */
   readonly near?: Spot & { from: number; to: number };
+  /** Whether people come here over bridges from the start. Its places are looked for past them. */
+  readonly across?: true;
   /** Where all of them stand, for a biome that isn't made of tiles. Nothing is left to chance then. */
   readonly at?: (land: Land) => readonly Spot[];
 }
@@ -26,7 +28,7 @@ export const SHRINES_EACH = 3;
 /** To add a biome, add a line. Its shrines come into worlds that are already played in too, and raise the highest level by three. */
 export const BIOMES: readonly Biome[] = [
   { id: 'forest', has: land => land.map.wild !== undefined, holds: (land, { x, z }) => (land.map.wild!.hollow?.(x, z) ?? 0) === 0 && !land.beyond(x, z), near: { x: GARDENS[0]!.x, z: GARDENS[0]!.z, from: 7, to: 16 } },
-  { id: 'hollow', has: land => land.map.wild?.hollow !== undefined, holds: ({ map }, { x, z }) => map.wild!.hollow!(x, z) >= 1 },
+  { id: 'hollow', has: land => land.map.wild?.hollow !== undefined, across: true, holds: ({ map }, { x, z }) => map.wild!.hollow!(x, z) >= 1 },
   // On the larger mountain at its foot, beside the lake and at the springs. On the older one two on the plateau, to both sides of the open ground in its middle, and one on the level below, which people come through on their way up.
   { id: 'mountain', has: land => land.map.mountain !== undefined, holds: (land, { x, z }) => land.beyond(x, z), at: ({ map }) => (map.mountain === 'climb' ? CLIMB_SHRINES : [fromMountain(0, 4), fromMountain(-9, -13), fromMountain(13.5, -12.5)]) },
 ];
@@ -40,17 +42,18 @@ const ENDS = [0, -0.95, 0.95].map(side => ({ x: side * 0.743, z: side * -0.669 }
 const TRIES = 4000, REST = 60;
 const tidy = ({ x, z }: Spot): Spot => ({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
 
-/** Every tile that people can walk to from the start, or from another spot. */
-function walkable(land: Land, from: Spot = land.map.spawn): (at: Spot) => boolean {
-  const { size } = land.map, spawn = land.nearestFree(from.x, from.z), been = new Uint8Array(size * size), next = [Math.floor(spawn.z) * size + Math.floor(spawn.x)];
+/** Every tile that people can walk to from the start, or from another spot. across: over bridges too, where nothing can be put (`isFree`). Many of those run slantwise and are narrow, so then it also goes from corner to corner, where the corner itself is open. */
+function walkable(land: Land, from: Spot = land.map.spawn, across = false): (at: Spot) => boolean {
+  const { size } = land.map, spawn = land.nearestFree(from.x, from.z), been = new Uint8Array(size * size), next = [Math.floor(spawn.z) * size + Math.floor(spawn.x)], ways = across ? [...SIDES, ...CORNERS] : SIDES;
   been[next[0]!] = 1;
-  for (let at = next.pop(); at !== undefined; at = next.pop()) for (const step of [1, -1, size, -size]) {
-    const to = at + step, x = to % size, z = Math.floor(to / size);
-    if (to < 0 || to >= been.length || been[to] || (Math.abs(step) === 1 && z !== Math.floor(at / size)) || !land.isFree(x + 0.5, z + 0.5)) continue;
+  for (let at = next.pop(); at !== undefined; at = next.pop()) for (const [dx, dz] of ways) {
+    const x = at % size + dx, z = Math.floor(at / size) + dz, to = z * size + x;
+    if (x < 0 || z < 0 || x >= size || z >= size || been[to] || !(across ? land.canWalk(x + 0.5, z + 0.5) && (!dx || !dz || land.canWalk(x + 0.5 - dx / 2, z + 0.5 - dz / 2)) : land.isFree(x + 0.5, z + 0.5))) continue;
     been[to] = 1; next.push(to);
   }
   return ({ x, z }) => been[Math.floor(z) * size + Math.floor(x)] === 1;
 }
+const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const, CORNERS = [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
 /** Just past the last gate of the first trail, which is still shut when a world begins. */
 function beyondHedge(map: Land['map']): Spot | undefined {
@@ -61,7 +64,7 @@ function beyondHedge(map: Land['map']): Spot | undefined {
 /** New spots for a biome's shrines. `others` are the shrines that stand already. It rests again and again, because looking for them takes up to half a second. */
 export function* shrineSpots(adventure: Adventure, biome: Biome, others: readonly Spot[]): Generator<void, Spot[]> {
   if (biome.at) return biome.at(adventure.land).map(tidy);
-  const { land } = adventure, { map } = land, { wild, boss, arena, mantis, keyChest, size } = map, out = map.places && biome.near ? hedgeOf(map).doors.find(d => d.gate === 'briar') : undefined, reachable = walkable(land, beyondHedge(map)), shut = keepOut(adventure);
+  const { land } = adventure, { map } = land, { wild, boss, arena, mantis, keyChest, size } = map, out = map.places && biome.near ? hedgeOf(map).doors.find(d => d.gate === 'briar') : undefined, reachable = walkable(land, beyondHedge(map), biome.across), shut = keepOut(adventure);
   const things = [...adventure.things.values()], brambles = things.some(t => t.kind === 'bramble'), lying = things.filter(t => t.kind === 'pickup'), big = things.filter(t => t.kind !== 'pickup' && t.kind !== 'bramble');
   const trees = new Map<string, Scenery[]>(), cell = (n: number) => n >> 3;
   for (const s of map.scenery) { const key = `${cell(s.x)},${cell(s.z)}`, list = trees.get(key); if (list) list.push(s); else trees.set(key, [s]); }

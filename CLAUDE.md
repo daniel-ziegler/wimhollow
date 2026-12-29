@@ -147,7 +147,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | --- | --- | --- | --- |
 | The first puzzle | `puzzle.ts` | `puzzle.ts` | `puzzle.ts` |
 | The cairns, a second puzzle | `cairns.ts`, `cairn-stones.ts` | `cairns.ts` | `cairns.ts` |
-| How every puzzle comes out of the ground at its sign, and the small cave that comes up in the place of each and teaches, all of it each person's own (`own-puzzles.ts`), only on land with `divided` (`/?test=rising`, `/?stage=cave&puzzle=cairns1` for any of them). The one near the Wartlock is there once it is beaten, and gives the canoe (`/?stage=old-puzzle`) | `cave.ts`, `cave-doors.ts`, its places and times in `../cave.ts`, `puzzle.ts` | `cave.ts`, `cave-shapes.ts`, `ancient.ts`, `rising.ts`, the ground under people's feet in `client/view/discs.ts` | `cave.ts`, `tablet.ts`, `client/old-puzzles.ts` |
+| How every puzzle comes out of the ground at its sign, and the small cave that comes up in the place of each and teaches, all of it each person's own (`own-puzzles.ts`), only on land with `divided` (`/?test=rising`, `/?stage=cave&puzzle=cairns1` for any of them). The one near the Wartlock is there once it is beaten, and gives the canoe (`/?stage=old-puzzle`) | `cave.ts`, `cave-doors.ts`, its places and times in `../cave.ts`, `puzzle.ts` | `cave.ts`, `cave-gate.ts` for its door and what shows behind it, `cave-shapes.ts`, `ancient.ts`, `rising.ts`, the ground under people's feet in `client/view/discs.ts` | `cave.ts`, `tablet.ts`, `client/old-puzzles.ts` |
 | Trees that would hide a puzzle go when a world starts | `views.ts` | | |
 | The crow that gives hints for rare finds | `crow.ts` | `crow.ts`, `crow-figure.ts` | `crow.ts` |
 | Chests, the key | `chest.ts` | `chest.ts` | |
@@ -211,6 +211,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Fire, lightning and life on weapons and pendants, only in the world `gear` | `elements.ts` | `elements.ts`, the effects in `client/pack/` | |
 | The first trail, only in the world `wide`. Until the Seamantis everyone has their own recipes, puzzles and goals | `guide.ts`, `guide-steps.ts`, `own-puzzles.ts` | | `goals.ts` |
 | The canoe that takes you down the river to the beach, only in the world `wide` | `canoe.ts`, `../ride.ts` | `canoe.ts`, its shape in `client/view/canoe.ts` | `canoe.ts` |
+| Going home with the Homeward Button (H), a small button beside the bar | `homeward.ts` | `homeward.ts` | `homeward.ts` |
 | Ondalo, the trader on the beach where the river ends: the Homeward Button and nine more spaces in the bag, only in the world `wide` | `trader.ts` | `trader.ts`, shape and movement in `client/view/ondalo.ts` and `luggage.ts` | `trader.ts`, `client/trader.ts` |
 | The cliff around Ondalo's beach and its driftwood gate, which opens only from the beach, only on land with `beachGate` | `beach-gate.ts`, its land in `../trader-beach.ts` | `beach-gate.ts` | `beach-gate.ts`, `client/beach-gate.ts` |
 | The Spirit Lamp, whose recipe Ondalo sells: no enemy appears where its light falls (`/?test=spirit-lamp`) | `../spirit-lamp.ts`, asked in `imps.ts` and `dens.ts`, placed by `crafting.ts` | `spirit-lamp.ts`, its light in `lampOf` in `client/view/things.ts` | `trader.ts` |

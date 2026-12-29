@@ -12,6 +12,7 @@ export function watchLogin(back: () => void) {
   box.id = 'log-in'; box.hidden = true; box.setAttribute('aria-label', 'Log in');
   code.type = 'password'; code.required = true; code.maxLength = 200; code.autocomplete = 'current-password'; code.placeholder = 'Family code'; code.setAttribute('aria-label', 'Family code');
   go.type = 'submit'; go.textContent = 'Log in'; later.type = 'button'; later.className = 'quiet'; later.textContent = 'Not now';
+  for (const part of [words, code, go, later]) part.classList.add('log-in-part');
   box.append(words, code, go, later); document.body.append(box);
   for (const type of ['keydown', 'pointerdown'] as const) box.addEventListener(type, e => e.stopPropagation());
   later.addEventListener('click', () => { box.hidden = true; try { sessionStorage.setItem(LATER, 'yes'); } catch { /* asked again then */ } });

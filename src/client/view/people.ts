@@ -19,6 +19,8 @@ import { CALM_WALK, GAITS, gaits } from './moves/gait';
 import { spotting, steadies } from './moves/head';
 import { isSheathed, LETS_GO, overHead, smooth } from './moves/sheath';
 import type { Blade, More, Person, Pose } from '../game';
+import type { Clear } from '../keep-clear';
+import { heightAt } from './mountain/ground';
 import { shieldOnArm, straps } from './acorn-shield';
 import { bent, Cloth } from './cloth';
 import { ahead } from './ahead';
@@ -79,15 +81,15 @@ export function between(a: Blade, b: Blade, t: number): Blade {
   return { yaw: both(a.yaw, b.yaw), elev: both(a.elev, b.elev), wrist: both(a.wrist, b.wrist), roll: both(a.roll, b.roll), far: both(a.far, b.far), loose: both(a.loose, b.loose),
     hands: { yaw: both(a.hands?.yaw, b.hands?.yaw), elev: both(a.hands?.elev, b.hands?.elev) }, second: { at: both(a.second?.at, b.second?.at), firm: both(a.second?.firm, b.second?.firm) } };
 }
-/** Where a sword is worn: across the back, with its grip over the shoulder of the sword arm. */
-const WORN = { at: new THREE.Vector3(-9.5, 30.5, -7), turn: new THREE.Quaternion() };
+/** Where a sword is worn: across the back, with its grip behind the shoulder of the sword arm. It is so far behind them that it stays out of the hood, also as they walk and dash. */
+const WORN = { at: new THREE.Vector3(-12, 28.5, -12), turn: new THREE.Quaternion() };
 /** A longer one lies flatter, so that its point stays off the ground. */
 /** A spear lies across the back, held at its middle. */
 const WORN_SPEAR = { at: new THREE.Vector3(3, 17, -9.5), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.65)) };
 /** The Silver Staff and Ram's bow are longer than people are high, so on the back they lie flatter and higher up, with their lower end above the ground. */
 const WORN_STAFF = { at: new THREE.Vector3(10, 24, -9.5), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -1.1)) };
-const WORN_LONG = { at: new THREE.Vector3(-13, 32.5, -8.5), turn: new THREE.Quaternion() };
-for (const [worn, x, y, z] of [[WORN, 0.56, -0.79, -0.24], [WORN_LONG, 0.86, -0.5, -0.06]] as const) {
+const WORN_LONG = { at: new THREE.Vector3(-16, 28, -16.5), turn: new THREE.Quaternion() };
+for (const [worn, x, y, z] of [[WORN, 0.7, -0.71, -0.12], [WORN_LONG, 0.9, -0.44, -0.08]] as const) {
   const down = new THREE.Vector3(x, y, z).normalize(), behind = new THREE.Vector3(0, 0, -1), side = new THREE.Vector3().crossVectors(down, behind).normalize();
   worn.turn.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, down, new THREE.Vector3().crossVectors(side, down)));
 }
@@ -445,6 +447,17 @@ export function freeFist(at: { x: number; z: number; facing: number }, pose: Pos
 const shownIn = ({ wears, picking }: Person) => (wears && !picking && isReady(wears) ? wears : null);
 const wearsOf = (person: Person) => { const id = shownIn(person); return id ? `${id} ${person.outfit?.skin ?? ''}` : ''; };
 
+interface Box { left: number; right: number; top: number; bottom: number }
+/** Where that is on the screen, in points. */
+function screenOf({ at, half, low, high }: Clear, camera: THREE.Camera, width: number, height: number): Box {
+  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1), y = at.y + heightAt(at.x, at.z);
+  const corner = (side: number, rise: number) => { const p = new THREE.Vector3(at.x, y, at.z).addScaledVector(right, side * half).addScaledVector(up, rise).project(camera); return { x: (p.x + 1) / 2 * width, y: (1 - p.y) / 2 * height }; };
+  const from = corner(-1, high), to = corner(1, low);
+  return { left: from.x, right: to.x, top: from.y, bottom: to.y };
+}
+/** Whether a name whose lower middle is there would reach into it. Its size is only guessed, because asking the page for it in every picture is slow. */
+const inTheWay = ({ left, right, top, bottom }: Box, x: number, y: number, name: string) => { const half = 12 + name.length * 5.5; return x + half > left && x - half < right && y > top && y - 38 < bottom; };
+
 /** Sees nobody, so their clothes hang still. */
 const ASIDE = new THREE.OrthographicCamera(1e3, 1002, 1, -1); ASIDE.rotation.y = Math.PI / 4; ASIDE.updateMatrixWorld();
 /** Hooded explorers with a name above. */
@@ -636,8 +649,9 @@ export class PeopleView {
     return { faint: false, joined, arms, group, up, parts, label, perched: false, well: 1, stride: 0, sway: 0, was: { x: person.shown.x, z: person.shown.z }, way: { x: 0, z: 0 }, duck: 0, held: null, carried: null, quiver: null, shield: null, flash, flashes, lids, dress, wears: wearsOf(person), cloth, swordArms: [shapes.armL, shapes.armSword], freeArm: shapes.armR, sleeve: null, bowSleeve: null };
   }
 
-  update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number, sees: (x: number, z: number) => boolean = () => true) {
+  update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number, sees: (x: number, z: number) => boolean = () => true, clear: Clear | null = null) {
     this.time += seconds;
+    const free = clear && screenOf(clear, camera, width, height);
     let made = 0;
     // Someone who picked their look, or puts on another hood or outfit, gets a new figure.
     // So does a number that is someone else's now: they start over whenever the world does, and people come back in any order.
@@ -714,12 +728,14 @@ export class PeopleView {
       if (PARTS_SEEN.on && person.id === you) PARTS_SEEN.seen.push({ seconds, at: this.limbs(figure) });
       figure.joined?.follow();
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
-      figure.label.hidden = !seen;
+      const px = (this.at.x + 1) / 2 * width, py = (1 - this.at.y) / 2 * height;
+      // On the way home, the stone or they are where their name was. And nobody's name covers what you time your blows by.
+      figure.label.hidden = !seen || person.shows === 'homeward_button' || (person.pose?.lift ?? 0) > 0.6 || (free !== null && inTheWay(free, px, py, person.name));
       figure.label.classList.toggle('you', person.id === you);
       // A friend who is hurt shows how much health they have left, so that whoever heals sees who needs it.
       const well = person.id === you ? 1 : Math.round(person.well * 50) / 50;
       if (well !== figure.well) { figure.well = well; figure.label.classList.toggle('hurt', well < 1); figure.label.style.setProperty('--well', String(well)); }
-      if (seen) figure.label.style.transform = `translate(-50%, -100%) translate(${((this.at.x + 1) / 2 * width).toFixed(1)}px, ${((1 - this.at.y) / 2 * height).toFixed(1)}px)`;
+      if (seen) figure.label.style.transform = `translate(-50%, -100%) translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
     }
   }
   /** What hangs on the back comes up a little too where tipping isn't enough, as in a dash close to the ground. */

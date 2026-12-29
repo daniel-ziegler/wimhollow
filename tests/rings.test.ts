@@ -9,7 +9,7 @@ import { allFences, fenceText, GARDENS, holds, type Garden } from '../src/rules/
 import { CAIRN_PLACE_IDS, gardensOf, LESSON } from '../src/rules/features/puzzle-places';
 import { inFrontOf, insideOf, puzzleGround } from '../src/rules/features/views';
 import { ADVENTURES, LANDS, WORLDS, type LandName } from '../src/rules/lands';
-import { tileAt } from '../src/rules/map';
+import { seeded, tileAt } from '../src/rules/map';
 import { arrivalOn } from '../src/rules/waterfall';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
@@ -22,7 +22,7 @@ const answer = ({ board }: Garden) => [...allFences(board)].find(f => holds(boar
 function world(land: LandName = LAND, on = map, gear = true) {
   const sqlite = new DatabaseSync(':memory:'), db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
   let now = 1e12;
-  const open = () => new Room(on, new Save(db), () => now, new WildSave(db, land), { save: new AdventureSave(db), testing: true, gear, random: () => 0.5 });
+  const open = () => new Room(on, new Save(db), () => now, new WildSave(db, land), { save: new AdventureSave(db), testing: true, gear, random: seeded(1) });
   let room = open();
   return {
     get adventure() { return room['adventure']!; }, get land() { return room['world'].land; }, again() { room = open(); },

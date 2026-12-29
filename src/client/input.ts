@@ -1,9 +1,17 @@
+import { stripAt } from './ui/sideways';
+import { wheelTurns } from './ui/wheel';
 import type { Body, Move } from '../rules/land';
 
 const KEYS: Record<string, [right: number, down: number]> = {
   KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
 const HOLD_MS = 180;
+/** Whether something on the screen wants the wheel for itself: a window, or anything that scrolls. */
+function keepsWheel(target: EventTarget | null) {
+  if (!(target instanceof Element) || target.closest('[role="dialog"], #unlocked, #map-beside') || stripAt(target)) return true;
+  for (let on: Element | null = target; on; on = on.parentElement) if (on.scrollHeight > on.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(on).overflowY)) return true;
+  return false;
+}
 
 interface Options {
   canvas: HTMLCanvasElement;
@@ -12,6 +20,8 @@ interface Options {
   /** Which way right and down on the screen point along the ground. */
   axes(): { right: { x: number; z: number }; down: { x: number; z: number } };
   zoom(factor: number): void;
+  /** The scroll wheel turned by one notch: 1 is down. */
+  turn(way: 1 | -1): void;
   /** The left mouse button went down. 'done': that was all of it. 'tap': wait for tap() on release. 'walk': as with a finger, where a tap or hold also walks. */
   press(x: number, z: number): 'done' | 'tap' | 'walk';
   /** The right mouse button went down on the ground. */
@@ -89,7 +99,17 @@ export class Input {
     // The same the other way round: no pointerup comes while another button is still down.
     window.addEventListener('mouseup', e => { if (e.button === 0 && e.buttons) up(e, mouse); });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
-    canvas.addEventListener('wheel', e => { e.preventDefault(); o.zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+    // Two fingers on a trackpad arrive as a wheel with Control. They zoom, as on a phone.
+    const turnsOf = wheelTurns();
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (e.ctrlKey) { o.zoom(Math.exp(e.deltaY * 0.0012)); return; }
+      const way = turnsOf(e);
+      if (way) o.turn(way);
+    };
+    canvas.addEventListener('wheel', wheel, { passive: false });
+    // Buttons and signs hang over the world, and over them the wheel does the same. Windows and lists keep it.
+    document.getElementById('hud')!.addEventListener('wheel', e => { if (!e.defaultPrevented && !keepsWheel(e.target)) wheel(e); }, { passive: false });
   }
 
   release() { this.held.clear(); this.pointers.clear(); this.press = null; this.goal = null; }

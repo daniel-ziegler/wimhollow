@@ -1,5 +1,5 @@
 // The pages for trying things (/?test=…). One bar at the top has the one thing that is being tried, with its answers, or else the next one. At its end are how many are left, which opens the list (to-try.ts), and "Load the latest" as soon as something newer is online that shows here. An answer goes straight on to the next one. Nothing loads by itself, and everything that was set comes back.
-// Everything has a place of its own: the bar at the top, the list where the left side stands otherwise, the sides (sides.ts), and the fight at the bottom. H hides all of it. What is being tried stands first in the list until it is answered, and the rest never changes its order.
+// Everything has a place of its own: the bar at the top, the list where the left side stands otherwise, the sides (sides.ts), and the fight at the bottom. L hides all of it. What is being tried stands first in the list until it is answered, and the rest never changes its order.
 import { TESTS_PATH, type OpenTest } from '../../rules/notes';
 import { VERSION, fetchPage, reloadBehindPicture } from '../still';
 import { onAnswered, onOpened, openEntry } from './answered';
@@ -10,7 +10,7 @@ import { keptHere } from './pane';
 import { hands } from '../hands';
 import './newer.css';
 
-const ASKS_MS = 15_000, TESTS_MS = 60_000, TICK_MS = 1000, TRYING = 'trying-now', BEFORE = `tried-before${CRAFT}`, HIDES = 'KeyH', ABOUT = 'about-open', NEWS = 4, STEPS = 30, UNDO_MS = 6000, SETTLES_MS = 600;
+const ASKS_MS = 15_000, TESTS_MS = 60_000, TICK_MS = 1000, TRYING = 'trying-now', BEFORE = `tried-before${CRAFT}`, HIDES = 'KeyL', ABOUT = 'about-open', NEWS = 4, STEPS = 30, UNDO_MS = 6000, SETTLES_MS = 600;
 const GOOD = 'Feels good', NOT_YET = 'Not yet', ALREADY = 'Already answered', HOST = 'Tobias';
 const STATES: Record<State, string> = { new: 'Not tried', changed: 'Changed since your feedback', tried: 'Tried, no feedback yet', done: '' }, TESTS = { running: 'Early, still being tested', done: 'Tested' };
 /** Here the list lies over the game, so it closes once something is chosen. */
@@ -56,7 +56,7 @@ export class Newer {
     const { box, bar, button, list, back } = this;
     box.id = 'newer'; button.hidden = list.hidden = true; bar.setAttribute('role', 'status'); list.setAttribute('aria-label', 'Everything to try'); this.about.id = 'newer-about';
     button.type = back.type = 'button'; button.addEventListener('click', () => { button.blur(); void this.load(); });
-    back.id = 'show-tools'; back.append(make('kbd', '', 'H')); back.addEventListener('click', () => this.hide(false));
+    back.id = 'show-tools'; back.append(make('kbd', '', 'L')); back.addEventListener('click', () => this.hide(false));
     bar.append(button); box.append(bar, list); document.body.append(box, back);
     // What stands below moves down as far as this grows (newer.css).
     const grows = new ResizeObserver(() => document.body.style.setProperty('--newer', `${bar.offsetHeight + (this.about.isConnected ? this.about.offsetHeight + 6 : 0)}px`)); grows.observe(bar); grows.observe(this.about);
@@ -176,7 +176,7 @@ export class Newer {
     else { if (left.length) buttons.append(this.tries(now)); buttons.append(back); }
     const more = this.press(left.length ? `${left.length} left` : 'All done', open ? 'Close the list' : `Show everything to try. ${left.length} still wait for your feedback`, () => { this.open = !this.open; this.show(); }, 'more');
     more.setAttribute('aria-expanded', String(open)); more.append(make('i'));
-    const hide = this.press('', 'Hide all of this and just play (H)', () => this.hide(true), 'plain hide'); hide.append(make('span', '', 'Hide'), make('kbd', '', 'H'));
+    const hide = this.press('', 'Hide all of this and just play (L)', () => this.hide(true), 'plain hide'); hide.append(make('span', '', 'Hide'), make('kbd', '', 'L'));
     button.title = this.brings.join('\n');
     const told = this.told && (trying || left.length > 0), far = this.about.scrollTop;
     if (told) this.tell(now);

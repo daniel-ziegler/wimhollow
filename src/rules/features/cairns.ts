@@ -156,7 +156,7 @@ export const cairns: Feature = {
     if (!isWon(after(now, moves))) change({ moves: movesText(moves) });
     else if (state.step === steps.length - 1) {
       change({ moves: movesText(moves), solved: true });
-      if (isEachOwn(adventure)) solvedAlone(adventure, player);
+      if (isEachOwn(adventure)) solvedAlone(adventure, player, thing);
       if (!adventure.gear) adventure.learn('thorn_sword');
     } else {
       const next = Number(step) + 1;

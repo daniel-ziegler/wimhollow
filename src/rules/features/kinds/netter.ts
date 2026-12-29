@@ -2,7 +2,7 @@
 // so that the others get them.
 // Between two nets it throws rocks. Whoever walks up to it makes it run, and it soon runs out of breath.
 import { castNet, castRock, isNetted, mayNet, mayRock, NET, ROCK } from '../nets';
-import type { Kind } from './kind';
+import { QUICK, type Kind } from './kind';
 import { moreOf } from './more';
 
 /** Distances are in tiles, times in milliseconds. */
@@ -16,6 +16,8 @@ export const SNARE = {
   again: 5500,
   /** It runs from people for this long at most, and then has to catch its breath for `breath`. */
   runs: 1300, breath: 1500,
+  /** Hit three times in a row, it stops running and throws its net at whoever is there, and nothing stops that. If they dodge, it holds any of its friends who stand there (NET.tangles). 0: it only runs. */
+  corners: 1,
 };
 /** How long its arm takes, once the net or the rock is out of its hands, and how long it stands there after a rock. */
 const THROWS = 300, STANDS = 450;
@@ -25,8 +27,8 @@ export const NETTER: Kind = Object.defineProperties({
   hp: 22, radius: 0.36, target: 0.6, speed: 3, stroll: 1, sight: 0, lose: 11, roam: 11.5, sprout: 750,
   // `pounce` is the throw. It never jumps or bites.
   range: 9.5, wind: 900, lock: 200, pounce: THROWS, leap: 0, tired: 900, bite: 0, damage: 0,
-  // Once it is mad, it runs, and no hit stops it.
-  hurt: 520, dead: 700, temper: 3, madPush: 4, killPush: 7, strikesBack: 'chase', together: 1, tufts: true,
+  // Once it is mad, it throws its net or, while nobody may be netted, runs. No hit stops either.
+  hurt: 520, dead: 700, temper: 3, madPush: 4, killPush: 7, together: 1, tufts: true,
   // Only where a camp or the combat lab calls it.
   forest: null,
   think(imp, { adventure, t, who, set, slow, turn, go, to, far, may, sees, blow, reach, haste }) {
@@ -56,7 +58,7 @@ export const NETTER: Kind = Object.defineProperties({
         // They got away, or another one was quicker.
         if (!who || far(who) > SNARE.far + 2 || !mayNet(adventure, who)) { set('chase'); return true; }
         turn(to(who), 12); imp.dir = to(who);
-        if (t < SNARE.wind) return true;
+        if (t < SNARE.wind * (imp.mad ? QUICK : 1)) return true;
         memory.ready = now + SNARE.again / haste; memory.rest = SNARE.rests;
         castNet(adventure, imp, who, blow(NET.damage), reach);
         set('pounce');
@@ -81,4 +83,4 @@ export const NETTER: Kind = Object.defineProperties({
       default: return false;
     }
   },
-} satisfies Kind, { hp: { get: () => SNARE.hp, enumerable: true }, wind: { get: () => SNARE.wind, enumerable: true }, speed: { get: () => SNARE.speed, enumerable: true } });
+} satisfies Kind, { hp: { get: () => SNARE.hp, enumerable: true }, wind: { get: () => SNARE.wind, enumerable: true }, speed: { get: () => SNARE.speed, enumerable: true }, strikesBack: { get: () => (SNARE.corners ? 'wind' : 'chase'), enumerable: true } });

@@ -1,6 +1,6 @@
 // The bar of nine items and the slot for what you just crafted, the bag's window with its recipes, the patchwork's own window or an open storage chest beside it, and the list of what you still gather for the recipes you chose.
 import { hasCook } from '../../../rules/cook';
-import { shortOf } from '../item-effects';
+import { hintOf, shortOf } from '../item-effects';
 import { toolRow } from '../tool-row';
 import { byHand, hasTool } from '../../../rules/features/crafting';
 import { FRESH, MOST_CHOSEN, NO_ROOM, WAND, type Packed } from '../../../rules/features/bag';
@@ -88,6 +88,8 @@ const ANGRY = 12, LOOKS_EVERY = 250;
 const CALL_MS = 4000;
 /** How long the tooltip of what you take in hand stays, and in a fight, in milliseconds. */
 const TIP_MS = 2800, TIP_IN_FIGHT_MS = 1500;
+/** How long the scroll wheel rests before what it stopped at counts for everyone else. */
+const RESTS_MS = 150;
 /** How far a press moves before it is a drag, in pixels. */
 const DRAG = 7;
 /** Milliseconds: how long a chest gets to open before what was in it is said, how long after closing something else, and for how long after a puzzle whatever comes is from it. */
@@ -106,14 +108,22 @@ const GLOW = `<svg class="glow" viewBox="0 0 200 200" aria-hidden="true"><polygo
 /** For the workbench: what was just made flies from there to its place, and can be taken in hand at once. */
 export const handOver: { made(item: ItemId, from: DOMRect): void; takeUp(item: ItemId): void; /** The recipes that this person hasn't looked at yet. */ fresh(): RecipeId[]; looked(recipes: RecipeId[]): void; /** Opens the patchwork, for whoever has one. */ openBoard(): void; /** Opens the recipe book at one of its recipes. */ showRecipe(id: RecipeId): void } = { made() {}, takeUp() {}, fresh: () => [], looked() {}, openBoard() {}, showRecipe() {} };
 
+/** For so long a tap shows where to find what a recipe still needs, in milliseconds. */
+const HINTED = 5000;
+const hintFor = (item: ItemId) => { const hint = hintOf(item); return hint && `<small class="hint"><em>${ITEMS[item].name}</em>${hint}</small>`; };
+
 export const bag: StartScreen = app => {
   const { game } = app, hud = document.getElementById('hud')!;
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; hud.append(e); return e; };
   const worn = make('worn'), hotbar = make('hotbar'), satchel = make('satchel', 'button') as HTMLButtonElement, tracks = make('tracks'), gathering = document.createElement('div'), pack = make('bag'), split = make('split', 'form') as HTMLFormElement, ghost = make('dragged');
   // The goals go above it: see goals.ts.
   tracks.append(gathering);
+  // Without a mouse a tap shows where to find something for a while, and another tap or one elsewhere takes it away.
+  let untold = 0;
+  const point = (li: Element | null) => { clearTimeout(untold); const was = gathering.querySelector('.told'); was?.classList.remove('told'); if (!li || li === was) return; li.classList.add('told'); untold = window.setTimeout(() => li.classList.remove('told'), HINTED); };
+  addEventListener('pointerdown', e => { if (!gathering.contains(e.target as Node)) point(null); });
   // The minus on a recipe you gather for takes it off, without the bag.
-  gathering.addEventListener('click', e => { const id = (e.target as Element).closest<HTMLElement>('[data-untrack]')?.dataset.untrack; if (isRecipeId(id) && chosen.includes(id)) choose(id); });
+  gathering.addEventListener('click', e => { if (hands.touch) point((e.target as Element).closest('li')); const id = (e.target as Element).closest<HTMLElement>('[data-untrack]')?.dataset.untrack; if (isRecipeId(id) && chosen.includes(id)) choose(id); });
   satchel.type = 'button'; satchel.setAttribute('aria-label', 'Open the bag');
   pack.hidden = split.hidden = ghost.hidden = true;
   split.setAttribute('role', 'dialog'); split.setAttribute('aria-label', 'How many to drop');
@@ -143,6 +153,8 @@ export const bag: StartScreen = app => {
   let made: ItemId | null = null, found = false;
   const lay = (next: Slots) => { slotted = next; bar = next.bar; };
   const stacksOf = (item: ItemId) => stacksIn(game.bag, slotted, item);
+  /** Everyone hears what you hold, and its card shows, only once the wheel rests, and not for all that it passes. */
+  let turning = false, rests = 0;
   /** The stack in a slot. In the one for what is new, it is the last stack, because the others were there before. */
   const stackIn = (slot: number): Stack | undefined => { const item = inSlot(slot); return !item ? undefined : slot === FRESH ? stacksOf(item).at(-1) : stacksOf(item).find(stack => stack.slot === slot); };
   /** What is in a slot, that one included. */
@@ -156,7 +168,7 @@ export const bag: StartScreen = app => {
   /** Your last swing, and how far the weapon was out in the last picture. */
   let swung: unknown, out = 0;
   /** Tells everyone what you hold. */
-  const tell = () => { const item = inSlot(hand), now = item ? `${item} ${hand}` : ''; if (now !== told) { told = now; app.ask('bag', { hand: item, at: hand }); } app.hold(item); };
+  const tell = () => { const item = inSlot(hand), now = item ? `${item} ${hand}` : ''; if (now !== told && !turning) { told = now; app.ask('bag', { hand: item, at: hand }); } app.hold(item); };
   let wide = false, open = false, page: 'items' | 'board' | 'recipes' | 'cooking' | 'outfits' = 'items', dish: DishId | 'how' | null = null, group: Kind | null = null, shown: RecipeId | null = null, note = '';
   /** Whether the patchwork has a window of its own. */
   let apart = kept.read<boolean>('board-apart') === true;
@@ -204,7 +216,7 @@ export const bag: StartScreen = app => {
   /** What you unlocked: things, shown big one after the other, and then one big card with all the recipes. bigAt: not before then. */
   let gifts: ItemId[] = [], cards: Unlocked[] = [], onCard: Unlocked[] = [], cardSince = 0, bigAt = 0;
   const next = () => { bigAt = performance.now() + SAID_NEXT_MS; draw(); };
-  const gift = new Gift(leaves, item => slotOf(item) ?? satchel, item => { landed = item; next(); if (item === made && hand === FRESH) peek(); });
+  const gift = new Gift(leaves, item => slotOf(item) ?? (item === 'homeward_button' ? document.getElementById('homeward') : null) ?? satchel, item => { landed = item; next(); if (item === made && hand === FRESH) peek(); });
   const card = new RecipeCard(leaves, satchel, () => { satchel.classList.add('landed'); next(); });
   hud.append(gift.element, card.element, leaves.front);
   /** Whether an item's slot still looks empty, because the item is on its way there. In a fight it is there at once. */
@@ -269,7 +281,7 @@ export const bag: StartScreen = app => {
   onExplain(() => { if (open && shown) draw(); });
   /** Shows for a moment what you just took in hand, only the very first time you do, also after the page was loaded again. */
   const peeked = new Set<ItemId>(kept.read<ItemId[]>('peeked') ?? []);
-  const peek = () => { const item = inSlot(hand); if (!item || peeked.has(item)) return; if (!open && hand !== null && !busy()) { peeked.add(item); kept.write('peeked', [...peeked]); tip?.peek(hotbar.querySelector(`[data-slot="${hand}"]`), inFight() ? TIP_IN_FIGHT_MS : TIP_MS); } };
+  const peek = () => { const item = inSlot(hand); if (!item || turning || peeked.has(item)) return; if (!open && hand !== null && !busy()) { peeked.add(item); kept.write('peeked', [...peeked]); tip?.peek(hotbar.querySelector(`[data-slot="${hand}"]`), inFight() ? TIP_IN_FIGHT_MS : TIP_MS); } };
   const fresh = () => (old ? [...game.recipes].filter(id => !old!.has(id)) : []);
   /** By its id, because this is asked in every picture and looking through the page for it takes long. */
   const isShown = (id: string) => document.getElementById(id)?.hidden === false;
@@ -362,11 +374,11 @@ export const bag: StartScreen = app => {
     return `<button type="button" class="slot fresh ${is}" data-at="slot-${FRESH}" data-slot="${FRESH}" ${item ? `data-tip="${item}"` : ''} aria-label="0, just ${found ? 'found' : 'crafted'}: ${item ? `${ITEMS[item].name}, ${n}` : 'nothing'}"><kbd>0</kbd>${item ? `${picture(item)}<b class="count">${n}</b>` : SPARKS}<em>${item && !found ? 'Just made' : 'New'}</em>${item && calls ? call(item, FRESH) : ''}</button>`;
   };
   const canMake = (id: RecipeId) => hasTool(game.bag, id) && holds(game.bag, RECIPES[id].needs);
-  /** With `where`, what is still missing says where to get it. */
-  const needs = (id: RecipeId, where = false) => listItems(RECIPES[id].needs).map(([item, wanted]) => {
+  /** With `where`, what is still missing says where to get it. With `hints`, that comes up at the side when you point at it or tap it. */
+  const needs = (id: RecipeId, where = false, hints = false) => listItems(RECIPES[id].needs).map(([item, wanted]) => {
     const enough = count(item) >= wanted, own = where ? recipeOf(item, game.recipes) : null;
     if (own) return madeRow(own, wanted, game.bag, TICK, false);
-    return `<li class="${enough ? 'enough' : ''}">${picture(item)}<span>${ITEMS[item].name}${where && !enough ? `<small>${shortOf(item)}</small>` : ''}</span><b>${count(item)}/${wanted}</b><i>${enough ? TICK : ''}</i></li>`;
+    return `<li class="${enough ? 'enough' : ''}">${picture(item)}<span>${ITEMS[item].name}${where && !enough ? `<small>${shortOf(item)}</small>` : ''}</span><b>${count(item)}/${wanted}</b><i>${enough ? TICK : ''}</i>${hints ? hintFor(item) : ''}</li>`;
   }).join('') + toolRow(id, game.bag, TICK);
   const empty = (have: number, all: number) => '<div class="pocket none"></div>'.repeat(Math.max(0, all - have));
 
@@ -480,7 +492,7 @@ export const bag: StartScreen = app => {
     satchel.classList.toggle('has-new', isNew > 0);
     satchel.setAttribute('aria-label', `Open the bag${isNew ? `. New recipes: ${isNew}` : ''}${patches ? `. New patches: ${patches}` : ''}`);
     put(satchel, `${isNew ? HALO : ''}<img src="${SATCHEL}" alt="" draggable="false"><kbd>I</kbd>${isNew + patches ? sign(isNew + patches) : ''}`);
-    put(gathering, chosen.filter(id => game.recipes.has(id)).map(id => `<section class="${canMake(id) ? 'ready' : ''}"><h2>${picture(RECIPES[id].makes, true)}<span>${ITEMS[RECIPES[id].makes].name}</span><button type="button" data-untrack="${id}" aria-label="Stop gathering for ${ITEMS[RECIPES[id].makes].name}" title="Stop gathering for this"><i class="tiny"></i></button></h2><ul>${needs(id)}</ul></section>`).join(''));
+    put(gathering, chosen.filter(id => game.recipes.has(id)).map(id => `<section class="${canMake(id) ? 'ready' : ''}"><h2>${picture(RECIPES[id].makes, true)}<span>${ITEMS[RECIPES[id].makes].name}</span><button type="button" data-untrack="${id}" aria-label="Stop gathering for ${ITEMS[RECIPES[id].makes].name}" title="Stop gathering for this"><i class="tiny"></i></button></h2><ul>${needs(id, false, true)}</ul></section>`).join(''));
     if (!open) return;
     if (page === 'board' && !canSew(game)) page = 'items';
     if (page === 'recipes') looked = true;
@@ -675,6 +687,18 @@ export const bag: StartScreen = app => {
   function putAside() { const item = inSlot(hand), slot = hand; if (!item || slot === null) return; take(null); waits = { item, slot, bar, had: count(item) }; }
   /** What you crafted more of and have in the bar anyway gives up the slot for new things once you put it away. */
   function clears() { if (hand !== FRESH && made && bar.includes(made)) { made = null; app.ask('bag', { item: null, slot: FRESH }); } }
+  /** The scroll wheel goes through what is in the bar, and between the last and the first through empty hands. */
+  function turn(way: 1 | -1) {
+    if (busy()) return;
+    const stops = [null, ...[...bar.keys(), FRESH].filter(slot => { const item = inSlot(slot); return item && count(item); })], at = Math.max(0, stops.indexOf(hand ?? waits?.slot ?? null));
+    const next = stops[(at + way + stops.length) % stops.length]!;
+    if (next === hand) return;
+    leaveBench();
+    tip?.hide();
+    turning = true; take(next); turning = false;
+    clearTimeout(rests);
+    rests = window.setTimeout(() => { tell(); peek(); }, RESTS_MS);
+  }
   function choose(id: RecipeId) {
     const on = !chosen.includes(id);
     if (on && chosen.length >= MOST_CHOSEN) { note = `You can gather for ${MOST_CHOSEN} recipes at most. Stop one first.`; draw(); return; }
@@ -950,6 +974,7 @@ export const bag: StartScreen = app => {
       }
       gift.frame(seconds); card.frame(seconds); leaves.frame(seconds);
     },
+    turn(way) { turn(way); return true; },
     key(code) {
       if (code === 'KeyI') { toggle(); return true; }
       if (code === 'KeyP' && boardPage() && !chest()) {

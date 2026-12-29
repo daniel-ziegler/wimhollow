@@ -3,18 +3,20 @@ import type { Adventure } from '../adventure';
 import { far } from '../numbers';
 import type { Player } from '../world';
 import { densOf, impsIn, KILLED } from './combat';
+import { DENS } from './dens';
 import { wearAll, wornBy } from './gear';
+import { HUNT_BACK, isBig } from './hunts';
 import type { ImpKind } from './kinds';
 import { TIER_IDS, tierOf } from './kinds/ranks';
 
-/** One in the forest, one in the Mushroom Hollow and one on the mountain. */
-export const HUNT_TRIES = ['cub', 'whirl', 'fleecer'] as const satisfies readonly ImpKind[];
+/** Two in the forest, one in the Mushroom Hollow and one on the mountain. */
+export const HUNT_TRIES = ['cub', 'imp', 'whirl', 'fleecer'] as const satisfies readonly ImpKind[];
 export type HuntTry = (typeof HUNT_TRIES)[number];
 export const isHuntTry = (value: unknown): value is HuntTry => HUNT_TRIES.some(kind => kind === value);
 /** The stage of the game (stages.ts) whose gear and progress people have there. */
 export const HUNT_STAGE = 'bellwether';
 /** hunt: the kind that is counted. beaten: how many of it by tier, from Grunt to Champion. others: everything else that fell. next: the way to the closest home with somebody in it, in tiles, or how many seconds until one fills up. */
-export interface HuntNews { readonly hunt: HuntTry; readonly beaten: readonly number[]; readonly others: number; readonly next: { readonly x: number; readonly z: number } | { readonly in: number } }
+export interface HuntNews { readonly hunt: HuntTry; readonly beaten: readonly number[]; readonly others: number; readonly next: { readonly x: number; readonly z: number; /** A big camp, for several people. */ readonly big: boolean } | { readonly in: number } }
 
 const counts = new WeakMap<Adventure, { kind: HuntTry; beaten: number[]; others: number; seen: Set<number>; player: Player }>();
 const homesOf = (adventure: Adventure, kind: HuntTry) => densOf(adventure).all.filter(d => d.hunt && d.kind === kind);
@@ -22,8 +24,8 @@ const homesOf = (adventure: Adventure, kind: HuntTry) => densOf(adventure).all.f
 const HERE = 5;
 function nextFor(adventure: Adventure, kind: HuntTry, player: Player): HuntNews['next'] {
   const homes = homesOf(adventure, kind).filter(d => far(d, player) > HERE), lived = new Set([...impsIn(adventure).values()].flatMap(i => (i.state !== 'dead' ? [i.troupe.band as unknown] : [])));
-  const full = homes.filter(d => lived.has(d) || adventure.now >= d.due).sort((a, b) => far(a, player) - far(b, player))[0];
-  return full ? { x: full.x - player.x, z: full.z - player.z } : { in: Math.max(0, Math.min(...homes.map(d => d.due)) - adventure.now) / 1000 };
+  const full = homes.filter(d => lived.has(d) || (adventure.now >= d.due && far(d, player) > DENS.people)).sort((a, b) => far(a, player) - far(b, player))[0];
+  return full ? { x: full.x - player.x, z: full.z - player.z, big: isBig(full.hunt) } : { in: Math.max(0, Math.min(...homes.filter(d => d.due > adventure.now).map(d => d.due), adventure.now + HUNT_BACK) - adventure.now) / 1000 };
 }
 export function tellHunt(adventure: Adventure) {
   const c = counts.get(adventure);

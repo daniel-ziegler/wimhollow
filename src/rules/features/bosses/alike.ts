@@ -49,10 +49,6 @@ export function comesBack(adventure: Adventure, name: string, home: Spot, back: 
 
 /** How many players are near a point, also those who are knocked out. */
 export const crowdAt = (players: Iterable<Player>, at: Spot, within: number) => [...players].filter(p => far(p, at) < within).length;
-/** Whoever meets the Wartlock at home for the first time finds it with only this part of its `health` (`meets` in toad.ts), as the Seamantis is gentle with GENTLE.
- * on: every fight with it or the Bellwether counts as the first. Only the combat lab has a switch for that. The game doesn't ask yet who has met the Bellwether. */
-export const FIRST = { on: false, health: 0.6 };
-export const gently = (health: number) => (FIRST.on ? Math.round(health * FIRST.health) : health);
 /** Its health for so many people. */
 export const healthFor = (alone: number, crowd: number, more: number) => Math.round(alone * (1 + more * (crowd - 1)));
 /** For how many people it is made now, and for how many steps there have been fewer. It grows as soon as someone comes near, and shrinks once they have been away for `gone` seconds. */
