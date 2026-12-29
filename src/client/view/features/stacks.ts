@@ -78,6 +78,8 @@ const FULL = 5;
 const fullOf = (element: Element) => ELEMENTALS[element].most;
 /** The dark pool under whoever takes more Shadow damage from you. It reaches further and gets darker with more stacks. */
 const POOL = tuned('shadow_patch', 'Dark pool under whoever takes more', { least: 0.55, most: 1.15, dark: 0.85, rim: 0.8, comes: 160 }, { least: ['How wide with few stacks, in tiles', 0.2, 2], most: ['How wide when full, in tiles', 0.3, 3], dark: ['How dark it is', 0, 1], rim: ['How bright its edge is', 0, 1], comes: ['How fast it comes and goes, ms', 40, 600] });
+/** How far shadow takes the body of whoever takes more. Nobody else wears any: their stacks only show in the symbol over their head. */
+const WRAP = tuned('shadow_patch', 'Shadow on whoever takes more', { least: 0.4, most: 1.2 }, { least: ['How far it takes the body with few stacks', 0, 1.35], most: ['How far when full', 0, 1.35] });
 const MOST_POOLS = 24;
 /** One flat square for each. aPool: how full they are, how much of it is there, and a number of its own. */
 function pools() {
@@ -214,7 +216,7 @@ class StackScene implements Scene {
       const one = this.on.get(id), { x, z } = (id ? this.fight.imps.get(id) : this.fight.boss) ?? own, ease = 1 - Math.exp(-Math.min(100, elapsedMs) / BODY.comes);
       own.x = x; own.z = z; own.y = this.game.land.beyond(x, z) ? aboveYou(x, z) : 0;
       ELEMENT_IDS.forEach((e, i) => {
-        const h = one?.has.find(h => h.element === e), to = h ? Math.min(1.35, h.many / fullOf(e)) * Math.min(1, Math.max(0, h.until - now) / BODY.goes) + BODY.pulse * Math.max(0, 1 - (now - h.came) / BODY.beats) : 0;
+        const marks = !!ELEMENTALS[e].hold.marks, h = marks && !one?.bonus ? undefined : one?.has.find(h => h.element === e), to = h ? (marks ? WRAP.least + (WRAP.most - WRAP.least) * Math.min(1, h.many / h.most) : Math.min(1.35, h.many / fullOf(e))) * Math.min(1, Math.max(0, h.until - now) / BODY.goes) + BODY.pulse * Math.max(0, 1 - (now - h.came) / BODY.beats) : 0;
         own.has[i]! += (to - own.has[i]!) * ease;
       });
       const [fire, wind] = (['fire', 'wind'] as const).map(e => one?.has.find(h => h.element === e)?.many ?? 0) as [number, number];

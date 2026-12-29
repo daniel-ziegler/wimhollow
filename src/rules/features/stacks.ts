@@ -84,13 +84,12 @@ function mend(adventure: Adventure, from: Player, to: Player, much: number): boo
   return given > 0;
 }
 
-/** Who takes more from this person: the one with the most stacks, and as long as those are full, the next one as well. With as many on two, it is the one they hit last, and if that was the same swing, the one that has it already. */
-function choose(adventure: Adventure, { on, bonus }: Marks) {
-  const had = [...bonus], all = [...on].filter(([who]) => !isGone(adventure, who)).sort(([a, x], [b, y]) => y.many - x.many || y.at - x.at || Number(had.includes(b)) - Number(had.includes(a)));
-  // Whoever the clone stands beside keeps it there while nobody has more.
-  const first = all.findIndex(([who, o]) => who === had[0] && o.many >= all[0]![1].many); if (first > 0 && all[0]![1].many >= all[0]![1].most) all.unshift(...all.splice(first, 1));
+/** Who takes more from this person: only the one with the most stacks, or everyone who is full. Whoever leads keeps the lead, with the clone, until another one is a whole hit ahead, or it would jump to and fro between two that are hit in turn. */
+function choose(adventure: Adventure, player: Player, { of, on, bonus }: Marks) {
+  const [led] = bonus, ahead = rulesFor(of, bendsOf(adventure, player)).hold.marks?.each ?? 1, all = [...on].filter(([who]) => !isGone(adventure, who)), full = all.filter(([, o]) => o.many >= o.most);
+  const much = ([who, o]: (typeof all)[number]) => o.many + (who === led ? ahead - 0.01 : 0), [first] = [...(full.length ? full : all)].sort((a, b) => much(b) - much(a) || b[1].at - a[1].at);
   bonus.clear();
-  for (const [who, o] of all) { bonus.add(who); if (o.many < o.most) break; }
+  if (first) for (const [who] of [first, ...full]) bonus.add(who);
 }
 /** How much more this enemy takes from someone's hits with the element of their stacks, 0 for no more. */
 function deeper(adventure: Adventure, player: Player, mine: Marks, who: Enemy): number {
@@ -104,14 +103,14 @@ function darken(adventure: Adventure, player: Player, element: Element, hits: re
   const { marks } = worldOf(adventure), { now } = adventure, { most, lasts, hold } = rulesFor(element, bendsOf(adventure, player));
   const mine = marks.get(player) ?? marks.set(player, { of: element, on: new Map(), bonus: new Set(), told: '' }).get(player)!;
   for (const { who } of hits) if (!isGone(adventure, who)) { const was = mine.on.get(who)?.many ?? 0; mine.on.set(who, { many: Math.max(was, Math.min(most, was + hold.marks!.each)), most, until: now + lasts, at: now }); }
-  choose(adventure, mine);
+  choose(adventure, player, mine);
   for (const { who, damage } of hits) hurt(adventure, player, who, damage * deeper(adventure, player, mine, who));
 }
 /** Their clone does the same swing, on whoever has the most of their stacks. For a swing that hit several, it goes by the hardest hit. */
 function clone(adventure: Adventure, player: Player, hits: readonly Struck[]) {
   const mine = worldOf(adventure).marks.get(player), item = buildOf(adventure, player).slots.weapon?.item, rules = mine && rulesFor(mine.of, bendsOf(adventure, player)).hold.marks;
   if (!mine || !item || !rules?.copies) return;
-  choose(adventure, mine);
+  choose(adventure, player, mine);
   const [who] = mine.bonus, own = who && mine.on.get(who); if (!own || own.many < rules.from) return;
   const damage = Math.max(...hits.map(h => h.damage)) * rules.copies, { dir, move } = hits[0]!;
   strike(adventure, player, { item, slot: 'weapon', move, element: 'shadow', dir, to: who, dark: Math.min(1, own.many / own.most) }, () => {
@@ -122,7 +121,7 @@ function clone(adventure: Adventure, player: Player, hits: readonly Struck[]) {
 function fade(adventure: Adventure, player: Player, mine: Marks) {
   const { now } = adventure, away = rulesFor(mine.of, bendsOf(adventure, player)).hold.marks?.fades || 1000;
   for (const [who, o] of mine.on) { if (now >= o.until) o.many -= away * STEP_MS / 1000; if (o.many <= 0 || isGone(adventure, who)) mine.on.delete(who); }
-  choose(adventure, mine);
+  choose(adventure, player, mine);
   const on = [...mine.on].map(([who, o]) => ({ at: markOf(who), many: Math.ceil(o.many), ms: Math.round(Math.max(0, o.until - now) + o.many / away * 1000), most: o.most, bonus: mine.bonus.has(who) })), told = JSON.stringify([...mine.on.values()].map((o, i) => [on[i]!.at[0], now < o.until ? o.many : Math.round(o.many / o.most * 20), o.at, o.most, on[i]!.bonus]));
   if (told !== mine.told) { mine.told = told; tell(adventure, { t: 'marks', of: mine.of, on }, player); }
 }
