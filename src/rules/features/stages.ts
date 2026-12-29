@@ -20,6 +20,8 @@ import { cairnsIn } from './cairns';
 import { after, movesText, solve as wayOut } from './cairn-stones';
 import { besideRiver } from './canoe';
 import { openBeachGate } from './beach-gate';
+import { COOK_AT, hasCook } from '../cook';
+import { thank } from './cook';
 import { benchSpot, noFirstBench } from './crafting';
 import { finish } from './ending';
 import { wearAll } from './gear';
@@ -73,6 +75,8 @@ export interface Stage {
   readonly falls?: true;
   /** How far on the way to the ruined market. Only on land that has it. */
   readonly market?: MarketStage;
+  /** The cook in the Mushroom Hollow has taught them. */
+  readonly cooks?: true;
   /** Has the light from the temple there, which clears the mist on the mountain. */
   readonly light?: true;
   /** xp: on top of what the level takes. */
@@ -101,7 +105,6 @@ export const STAGES: readonly Stage[] = [
 
   { id: 'onward', part: 'The wide forest', name: 'After the first trail', about: 'What to do next: a Cloth Heart, another patch and your first level', step: 'done', at: a => below(mantis(a), 4), beats: 'seamantis', just: true, level: 1, xp: 0, sewn: { pockets: [], patches: [['ladybird', 3, 2, 0]] }, bag: { birch_wood: 4, branch: 10, stone: 8, reed: 2, thistle_tuft: 1, glow_gem: 2, amber: 2, pale_silk: 1 } },
   { id: 'shrine', name: 'First shrine', about: 'Level up, and make a shield or staff', gets: { cloth_heart: 1, ladybird: 2 }, at: a => below(a.thingsOf('shrine').sort((a, b) => far(a, CAMP) - far(b, CAMP))[0] ?? CAMP, 4), level: 1, xp: 70, sewn: { pockets: [], patches: [['ladybird', 3, 2, 0], ['cloth_heart', 4, 2, 0]] }, bag: { birch_wood: 6, branch: 14, stone: 10, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3 } },
-  { id: 'farming', name: 'Farming and cooking', about: 'The goals from your first berry to a better kitchen', at: atCamp, level: 2, xp: 20, bag: { birch_wood: 6, branch: 20, stone: 20, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3 } },
   { id: 'cave', name: 'The cave of the old spirits', about: 'Wake the puzzle at its sign and finish the fence', at: atSign('even-2'), nearly: 'even-2' },
   {
     id: 'hollow', name: 'The Mushroom Hollow', about: 'The stacked stones puzzle', at: a => below(cairnsIn(a.things.values())!, 7), level: 3, xp: 70,
@@ -111,8 +114,13 @@ export const STAGES: readonly Stage[] = [
     bag: { birch_wood: 8, branch: 16, stone: 12, reed: 6, thistle_tuft: 6, glow_gem: 6, amber: 4, glowcap: 4, beeswax: 2, bark_curl: 2, starberry: 4 },
   },
   {
-    id: 'wartlock', name: 'The Wartlock', about: 'The boss of the Hollow', at: a => below(boss(a), 12), level: 4, xp: 60, stacks: ['cairns1'], learns: ['greatsword', 'acorn_maul', 'grasshopper'],
+    id: 'cook', name: 'The mushroom cook', about: 'Wim smells soup: answer the riddle for your first cooking things', at: () => below(COOK_AT, 13, -5), level: 4, xp: 40, stacks: ['cairns1'], learns: ['greatsword', 'acorn_maul', 'grasshopper'],
     gets: { waking_coal: 1, wind_patch: 1 }, sewn: { pockets: [[3, 3], [4, 3], [1, 2]], patches: [['ladybird', 3, 2, 0], ['fire_patch', 3, 3, 2], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]] },
+    bag: { birch_wood: 8, branch: 20, stone: 20, reed: 6, thistle_tuft: 6, glow_gem: 6, amber: 4, glowcap: 8, beeswax: 2, bark_curl: 2, starberry: 4 },
+  },
+  { id: 'farming', name: 'Farming and cooking', about: 'The goals from your first dish to a better kitchen', at: atCamp, cooks: true, gets: { recipe_book: 1 }, bag: { birch_wood: 6, branch: 20, stone: 20, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3, cooking_fire: 1 } },
+  {
+    id: 'wartlock', name: 'The Wartlock', about: 'The boss of the Hollow', at: a => below(boss(a), 12), level: 4, xp: 60,
     bag: { birch_wood: 8, branch: 16, stone: 12, reed: 6, thistle_tuft: 6, glow_gem: 6, amber: 4, glowcap: 8, beeswax: 2, bark_curl: 2, starberry: 4 },
   },
   { id: 'after-wartlock', name: 'After the Wartlock', about: 'See it fall, then choose an outfit', at: a => below(boss(a), 4.5), beats: 'wartlock', falls: true, xp: 160, gets: { ember: 1, blue_pendant: 1 }, wears: { pendant: 'blue_pendant' } },
@@ -150,15 +158,15 @@ export const STAGES: readonly Stage[] = [
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
 /** The stages that a land has a place for. */
-export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.nearly || map.divided) && (s.id !== 'memory' || map.market === 'large'));
+export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.nearly || map.divided) && (s.id !== 'cook' || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
 export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === id);
 
 const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);
 /** Everything someone has at a stage, from it and all before it. */
 export function upTo(id: string) {
-  const all = { step: 'puzzle' as GuideStep, bag: {} as Items, own: {} as Items, wears: {} as NonNullable<Stage['wears']>, sewn: null as Stage['sewn'] | null, learns: [] as RecipeId[], solves: [] as string[], stacks: [] as CairnPlace[], beaten: [] as Win[], market: null as MarketStage | null, light: false, level: 1, xp: 0 };
+  const all = { step: 'puzzle' as GuideStep, bag: {} as Items, own: {} as Items, wears: {} as NonNullable<Stage['wears']>, sewn: null as Stage['sewn'] | null, learns: [] as RecipeId[], solves: [] as string[], stacks: [] as CairnPlace[], beaten: [] as Win[], market: null as MarketStage | null, light: false, cooks: false, level: 1, xp: 0 };
   for (const stage of STAGES.slice(0, STAGES.findIndex(s => s.id === id) + 1)) {
-    all.step = stage.step ?? all.step; all.bag = stage.bag ?? all.bag; all.level = stage.level ?? all.level; all.xp = stage.xp ?? all.xp; all.sewn = stage.sewn ?? all.sewn; all.market = stage.market ?? all.market; all.light ||= stage.light ?? false;
+    all.step = stage.step ?? all.step; all.bag = stage.bag ?? all.bag; all.level = stage.level ?? all.level; all.xp = stage.xp ?? all.xp; all.sewn = stage.sewn ?? all.sewn; all.market = stage.market ?? all.market; all.light ||= stage.light ?? false; all.cooks ||= stage.cooks ?? false;
     Object.assign(all.own, stage.gets); Object.assign(all.wears, stage.wears);
     for (const item of stage.gone ?? []) delete all.own[item];
     all.learns.push(...(stage.learns ?? [])); all.solves.push(...(stage.solves ?? [])); all.stacks.push(...(stage.stacks ?? []));
@@ -243,6 +251,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     outfits.ask!(adventure, player, { choose: 'forest_warden' });
   }
   if (won('bellwether')) clearMist(adventure);
+  if (all.cooks && hasCook(land.map)) thank(adventure, player);
   if (STAGES.indexOf(stage) > STAGES.findIndex(s => s.id === 'canoe')) adventure.remember(`canoe:rode:${key}`, true);
   if (all.market) openBeachGate(adventure);
   if (all.market && land.map.market) {

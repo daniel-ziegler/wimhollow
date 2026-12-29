@@ -17,6 +17,7 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { arrivalOn } from '../waterfall';
 import { far } from '../numbers';
+import { knowsCooking } from './cook-stage';
 import type { Feature } from './feature';
 import { BACK_AFTER_MS, closedWithGear, hides } from './gathering';
 import { open } from './gathering-spots';
@@ -164,7 +165,7 @@ function layAlong(adventure: Adventure) {
 /** What someone knows and gets by now on the longer trail. */
 function keepUp(adventure: Adventure, player: Player) {
   const reached = (step: GuideStep) => hasOwnReached(adventure, player, step), isPast = (step: GuideStep) => reached(step) && ownStep(adventure, player) !== step, knows = (recipe: RecipeId) => adventure.hasLearned(player, recipe);
-  INTRO_STEPS.forEach((step, i) => { const before = INTRO_STEPS[i - 1]; if (LEARNS[step] && (reached(step) || (before && HAS_DONE[before]?.(adventure, player)))) for (const recipe of LEARNS[step]) adventure.learnFor(player, recipe); });
+  INTRO_STEPS.forEach((step, i) => { const before = INTRO_STEPS[i - 1]; if (LEARNS[step] && (step !== 'done' || knowsCooking(adventure, player)) && (reached(step) || (before && HAS_DONE[before]?.(adventure, player)))) for (const recipe of LEARNS[step]) adventure.learnFor(player, recipe); });
   if (reached('imps')) layStop(adventure);
   if (reached('sew')) for (const recipe of FROM_MANTIS.recipes) adventure.learnFor(player, recipe);
   // One for the wand and one for the sword, so that nobody needs a fight without a weapon.
