@@ -44,6 +44,9 @@ export interface Env {
 const answer = (status: number, body: object, headers: Record<string, string> = {}) =>
   Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 
+/** Where the sound files are, apart from everything else. The live game has no NoteHost (wrangler.jsonc on `main`), so they are with the frame rates there. Whoever adds NoteHost there uploads them once more. */
+const soundStore = (env: Env) => ((env.NOTES as Env['NOTES'] | undefined) ?? env.SPEEDS).getByName('sounds');
+
 /** Limits guesses by network, because one home can use billions of IPv6 addresses. */
 const network = (ip: string) => ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;
 
@@ -99,12 +102,12 @@ export default {
     // Sound files that can't be in the repository. Everyone who plays hears them, also alone and without the code. The family code and Claude's key put them there.
     if (url.pathname === SOUNDS_PATH) {
       // The terms of these files allow them in the game and not by themselves, so only the game's own pages get them. A browser says where it asks from. Whatever doesn't say so gets nothing, and a very old browser plays without them.
-      if (request.method === 'GET') return request.headers.get('Sec-Fetch-Site') === 'same-origin' ? env.NOTES.getByName('sounds').fetch(request) : answer(404, { state: 'not-found' });
+      if (request.method === 'GET') return request.headers.get('Sec-Fetch-Site') === 'same-origin' ? soundStore(env).fetch(request) : answer(404, { state: 'not-found' });
       const claude = await readsNotes(request.headers.get('Authorization'));
       if (request.method !== 'POST' || (!claude && request.headers.get('Origin') !== url.origin)) return answer(403, { state: 'wrong-site' });
       if (!claude && !(await inside())) return answer(401, { state: 'outside' });
       if (Number(request.headers.get('Content-Length') ?? Infinity) > MOST_SOUND) return answer(413, { state: 'too-long' });
-      return env.NOTES.getByName('sounds').fetch(request);
+      return soundStore(env).fetch(request);
     }
 
     // Everyone's frame rates. Reading them works by opening the address too, and for Claude with a key.

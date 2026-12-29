@@ -6,6 +6,8 @@ import { DASH, STEP_MS } from '../src/rules/config';
 import { BLADE_WAYS, ONE_BY_ONE, sweepTime, touches } from '../src/rules/features/blade-way';
 import { laidBoard } from '../src/rules/features/build';
 import { drainPlayer, harm, healthOf, hurtPlayer, isDown, KILLED, layDown, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
+import { RIPE } from '../src/rules/crops';
+import { pick } from '../src/rules/features/farming';
 import { fedOf } from '../src/rules/features/fed';
 import { snapsTo } from '../src/rules/features/healing';
 import { strike as ghost } from '../src/rules/features/echoes';
@@ -395,6 +397,42 @@ describe('food', () => {
     expect(isDown(m.adventure, ada)).toBe(false);
     drainPlayer(m.adventure, ada, 9999);
     expect(isDown(m.adventure, ada)).toBe(true);
+  });
+
+  it('lets the shell and the soft wool take what no shield can stop too, such as a falling rock', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'nutshell_pie'), bea = m.join('Bea', X + 3, Z, 'cloud_fondue'), health = (who: Player) => healthOf(m.adventure, who).health, most = health(ada);
+    m.ask(ada, 'food', { eat: 'nutshell_pie' }); m.ask(bea, 'food', { eat: 'cloud_fondue' }); m.run(2000);
+    const full = health(ada);
+    hurtPlayer(m.adventure, ada, 10, 0, 0);
+    expect([full >= most, health(ada)]).toEqual([true, full]);
+    m.run(1000); hurtPlayer(m.adventure, ada, 10, 0, 0);
+    expect(health(ada)).toBeLessThan(full);
+    const lost = [1, 2, 3, 4].map(() => { const was = health(bea); hurtPlayer(m.adventure, bea, 10, 0, 0); const now = health(bea); m.run(400); return was - now; });
+    expect(lost[3]).toBeCloseTo(lost[0]! / 2);
+  });
+
+  it('gives more health back out of a fight too with a dewberry', () => {
+    const back = (...food: ItemId[]) => { const m = meadow(), ada = m.join('Ada', X, Z, ...food); for (const eat of food) m.ask(ada, 'food', { eat }); m.run(100); hurtPlayer(m.adventure, ada, 80, 0, 0); const was = healthOf(m.adventure, ada).health; m.run(12_000); return healthOf(m.adventure, ada).health - was; };
+    expect(back('dewberry') / back()).toBeCloseTo(1.15);
+  });
+
+  it('gives one more of every fifth plant with a Nutty dish, from the ground and for each plant that a sickle reaps', () => {
+    const reap = (nutty: boolean) => {
+      const m = meadow(), ada = m.join('Ada', X, Z, 'edelweiss_tea', 'harvest_sickle'), rounds = 250, crops = { glowcap: 0, heartbeet: 0 };
+      if (nutty) m.adventure.remember(`cooking:seasoned:${m.adventure.key(ada)}`, { edelweiss_tea: ['acorn_squash'] });
+      m.ask(ada, 'food', { eat: 'edelweiss_tea' }); m.run(100);
+      const count = (item: 'glowcap' | 'heartbeet') => { crops[item] += m.adventure.bag(ada)[item] ?? 0; m.adventure.take(ada, { [item]: m.adventure.bag(ada)[item] ?? 0 }); };
+      const row = [-0.6, 0, 0.6].map(x => m.adventure.add('planter', X + x, Z + 1));
+      for (let i = 0; i < rounds; i++) {
+        m.adventure.receive(ada, { t: 'use', id: m.adventure.add('pickup', X + 0.5, Z, { item: 'glowcap' }).id }); count('glowcap');
+        for (const planter of row) m.adventure.change(planter, { crop: 'heartbeet', stage: RIPE });
+        pick(m.adventure, ada, row[1]!, 0); count('heartbeet');
+      }
+      return [crops.glowcap / rounds, crops.heartbeet / rounds / row.length] as const;
+    };
+    const [ground, bed] = reap(false), [moreGround, moreBed] = reap(true);
+    expect(ground).toBe(1);
+    for (const more of [moreGround - ground, moreBed - bed]) { expect(more).toBeGreaterThan(0.12); expect(more).toBeLessThan(0.28); }
   });
 });
 

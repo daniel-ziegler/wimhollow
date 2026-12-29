@@ -83,8 +83,13 @@ export class CoastLine {
     const s = (own - 1 + on * 2) * round.each, all = round.pieces * PIECE;
     return ((s % all) + all) % all + round.first * PIECE;
   }
-  /** The middle of a piece. */
-  middle(piece: number) { const { x, z } = this.at((piece + 0.5) * PIECE); return { x, z }; }
+  private readonly middles: { readonly x: number; readonly z: number }[] = [];
+  /** The middle of a piece. Those of whole pieces are asked for many times in every picture, so they are kept. */
+  middle(piece: number): { readonly x: number; readonly z: number } {
+    if (Number.isInteger(piece) && piece >= 0) return this.middles[piece] ??= this.placeOf(piece);
+    return this.placeOf(piece);
+  }
+  private placeOf(piece: number) { const { x, z } = this.at((piece + 0.5) * PIECE); return { x, z }; }
 
   /** The rim from one place to another, every `each` tiles. It goes round its line once and starts again. */
   between(from: number, count: number, each: number): Rim[] {

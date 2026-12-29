@@ -12,7 +12,7 @@ export const hearMarket = (game: Game, stage: MarketStage | null) => { stages.se
 /** Whether Ondalo has given you its gift, or you have no need of it any more. */
 export const hasMoonPiece = (game: Game) => Boolean(stages.get(game)) || Boolean(game.bag.moon_piece);
 /** The door in the cliff, on land that has one. */
-export function moonDoor(game: Game): Thing | null { for (const thing of game.land.things.values()) if (thing.kind === 'moon_door') return thing; return null; }
+export function moonDoor(game: Game): Thing | null { for (const thing of game.land.ofKind('moon_door')) return thing; return null; }
 /** Whether Wim wants to go back there, with the power of the Tollstorm. */
 export const goesBack = (game: Game) => mendStageOf(game) === 'ready';
 /** Where Wim leads you once you have the moon piece, and again once it wants to go back: off the beach while its gate is shut (`gate`), to the door, and through it once it is open. */
