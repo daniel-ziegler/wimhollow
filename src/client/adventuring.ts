@@ -26,7 +26,10 @@ import { ahead } from './view/ahead';
 import { FEATURE_VIEWS } from './view/features';
 import { CREATURES } from './view/features/figures';
 import type { Near, Scene } from './view/features/scene';
+import type { Walker } from './view/land';
+import type { Lamp } from './view/sky';
 import type { Look, Pin, View } from './view/view';
+import { hands } from './hands';
 
 /** In tiles: how far the button floats over the top of a thing, and how close an angry or a peaceful enemy makes a click a blow. */
 const OVER = 0.25, FIGHTING = 5, IN_REACH = 1.8;
@@ -42,7 +45,12 @@ export class Adventuring implements App {
   private readonly screens: [FeatureName, Screen][] = [];
   private readonly scenes: [FeatureName, Scene][] = [];
   /** Over whatever E would use. */
-  private readonly button = overButton(() => this.use(), () => !this.offer && this.target?.kind === 'planter' && cropOf(this.target) === null);
+  private readonly button = overButton(() => this.use(), () => {
+    if (this.offer?.hold) { this.offer.hold(); return true; }
+    // Planting begins with the press, because it goes on while people hold it.
+    if (this.offer || this.target?.kind !== 'planter' || cropOf(this.target) !== null) return false;
+    this.use(); return true;
+  });
   private target: Thing | null = null;
   /** What E does instead, because it is closer than any thing. */
   private offer: Offer | null = null;
@@ -111,7 +119,7 @@ export class Adventuring implements App {
   aim(item: ItemId | null) {
     if (item && !itemInfo(item).use) return;
     this.aimed = item;
-    if (item) { this.links.dropTool(); this.say(`${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} where to ${itemInfo(item).use!.toLowerCase()} it`); }
+    if (item) { this.links.dropTool(); this.say(`${hands.touch ? 'Tap' : 'Click'} where to ${itemInfo(item).use!.toLowerCase()} it`); }
     this.changed();
   }
 
@@ -156,11 +164,16 @@ export class Adventuring implements App {
     lap('steps');
     for (const [name, scene] of this.scenes) { scene.frame?.(now, elapsed, near); lap(name); }
     for (const [name, screen] of this.screens) { screen.frame?.(now, elapsed); lap(`${name} screen`); }
-    this.view.walkers = this.scenes.flatMap(([, { walkers }]) => (walkers ? [...walkers] : []));
-    this.view.lamps = this.scenes.flatMap(([, { lamps }]) => lamps ?? []);
-    for (const [, { group, grounded }] of this.scenes) group.position.y = grounded ? 0 : this.view.lift;
+    const walkers: Walker[] = [], lamps: Lamp[] = [];
     this.view.nudge.x = this.view.nudge.z = 0;
-    for (const [, { nudge }] of this.scenes) if (nudge) { this.view.nudge.x += nudge.x; this.view.nudge.z += nudge.z; }
+    for (const [, scene] of this.scenes) {
+      if (scene.walkers) walkers.push(...scene.walkers);
+      if (scene.lamps) lamps.push(...scene.lamps);
+      scene.group.position.y = scene.grounded ? 0 : this.view.lift;
+      const { nudge } = scene;
+      if (nudge) { this.view.nudge.x += nudge.x; this.view.nudge.z += nudge.z; }
+    }
+    this.view.walkers = walkers; this.view.lamps = lamps;
   }
   /** Puts the button over what E would use, and the faint white line around it. */
   private mark(elapsed: number) {
@@ -178,12 +191,7 @@ export class Adventuring implements App {
   }
   /** The closest thing that can be used right now. */
   private nearest(from: { x: number; z: number }, reach: number, leave?: (thing: Thing) => boolean): Thing | null {
-    let best: Thing | null = null;
-    for (const thing of this.game.land.things.values()) {
-      const far = farFrom(thing, from);
-      if (far < reach && useWord(thing) && !leave?.(thing)) { best = thing; reach = far; }
-    }
-    return best;
+    return this.game.land.nearestThing(from, reach, thing => useWord(thing) !== null && !leave?.(thing));
   }
   /** Something to gather that the mouse is on. meant: only if the mouse was moved there. */
   private pointed(meant: boolean): Thing | null {
@@ -224,6 +232,8 @@ export class Adventuring implements App {
     if ((code === 'Escape' || code === 'KeyQ') && this.aimed) { this.aim(null); return true; }
     return this.screens.some(([, screen]) => screen.key?.(code) ?? false);
   }
+  /** The scroll wheel turned over the world. */
+  turn(way: 1 | -1) { if (!this.still) this.screens.some(([, screen]) => screen.turn?.(way) ?? false); }
   /** The mouse went down with no tool in hand. Here a click never walks, so that it can always mean a punch. */
   press(x: number, z: number): 'done' | 'tap' {
     if (this.aimed) return 'tap';

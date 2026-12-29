@@ -6,12 +6,14 @@ import { DISH_IDS, DISHES, FINE_SALAD, isShining } from '../../../rules/dishes';
 import { SPICE_IDS } from '../../../rules/spices';
 import { MADE } from '../../../rules/station';
 import { SPEEDS, type YardAsk } from '../../../rules/features/yard-try';
+import { hasTool } from '../../../rules/features/crafting';
 import { isLoose, isRecipeId, itemInfo, wearOf, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
 import { isPatch } from '../../../rules/patchwork';
-import { query, TEST } from '../../address';
+import { REST, query, TEST } from '../../address';
 import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
 import { askAbout, onAnswered } from '../answered';
 import { cookbook } from '../cooking-page';
+import { toolRow } from '../tool-row';
 import { picture } from '../pictures';
 import { inOrder, stageOf } from '../recipe-order';
 import { describeSetup } from '../setup';
@@ -59,7 +61,7 @@ export function craftPage(app: App) {
   // ---- what is new, which the line at the top offers (ui/newer.ts) ----
   onTryCraft(f => {
     about = f; chosen = isRecipeId(f.recipe) ? f.recipe : null;
-    asks({ empty: true }); asks({ give: readBag(f.bag) }); know(f.stage ?? 3); app.say(f.line); clearView(); mark(); opens(f);
+    asks({ empty: true }); asks({ give: readBag(f.bag) }); know(f.stage ?? 3); if (REST === null) app.say(f.line); clearView(); mark(); opens(f);
   });
   marks.push(() => askAbout(about && { id: about.id, says: about.name })); onAnswered(mark);
 
@@ -73,12 +75,11 @@ export function craftPage(app: App) {
     if (chosen && !ids.includes(chosen)) chosen = null;
     mark();
   };
-  const missing = (id: RecipeId): Items => Object.fromEntries(listItems(RECIPES[id].needs).map(([item, n]) => [item, n - (game.bag[item] ?? 0)] as const).filter(([, n]) => n > 0));
+  const missing = (id: RecipeId): Items => ({ ...(!hasTool(game.bag, id) && { axe_stone: 1 }), ...Object.fromEntries(listItems(RECIPES[id].needs).map(([item, n]) => [item, n - (game.bag[item] ?? 0)] as const).filter(([, n]) => n > 0)) });
   const stages = row('You know the recipes of', ...([0, 1, 2, 3] as const).map(s => pressed(button(STAGES[s], () => know(s)), () => stage === s)));
   const pockets = row('Click one to get what it takes', ...every.map(id => {
     const { makes } = RECIPES[id], b = pictured(makes, () => { chosen = id; asks({ give: missing(id) }); mark(); }, `What ${ITEMS[makes].name} takes`);
-    takes(b, RECIPES[id].needs);
-    marks.push(() => { b.hidden = stageOf(id) > stage; });
+    marks.push(() => { takes(b, RECIPES[id].needs); b.hidden = stageOf(id) > stage; });
     return pressed(b, () => chosen === id);
   }));
   const needs = document.createElement('div'), lots = button('Five times as much', () => { if (chosen) asks({ give: Object.fromEntries(listItems(RECIPES[chosen].needs).map(([item, n]) => [item, n * 5])) }); });
@@ -86,7 +87,7 @@ export function craftPage(app: App) {
   marks.push(() => {
     needs.parentElement!.hidden = !chosen;
     if (!chosen) return;
-    needs.innerHTML = `<strong>${ITEMS[RECIPES[chosen].makes].name}</strong><ul>${listItems(RECIPES[chosen].needs).map(([item, n]) => `<li>${picture(item, false, true)}<span>${ITEMS[item].name}</span><b>${game.bag[item] ?? 0} / ${n}</b></li>`).join('')}</ul>`;
+    needs.innerHTML = `<strong>${ITEMS[RECIPES[chosen].makes].name}</strong><ul>${listItems(RECIPES[chosen].needs).map(([item, n]) => `<li>${picture(item, false, true)}<span>${ITEMS[item].name}</span><b>${game.bag[item] ?? 0} / ${n}</b></li>`).join('')}${toolRow(chosen, game.bag, '')}</ul>`;
   });
 
   // ---- tools, materials and equipment ----
@@ -127,7 +128,7 @@ export function craftPage(app: App) {
   const linkOf = () => { const moved = movedText(); return `/?test=craft&bag=${textOf(game.bag)}${stage === (about?.stage ?? 3) ? '' : `&stage=${stage}`}${speed === 1 ? '' : `&speed=${speed}`}${find && `&find=${find}`}${chosen === (about?.recipe ?? null) ? '' : `&recipe=${chosen ?? '-'}`}${about ? `&about=${about.id}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, recipes: STAGES[stage], recipe: chosen, bag: textOf(game.bag), speed, finds: FINDS[find], sliders: movedText() || 'as in the game' }));
   let later = 0, told: (() => void) | null = null;
-  const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => { if (started) history.replaceState(null, '', linkOf()); }, 300); };
+  const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => { if (started && REST === null) history.replaceState(null, '', linkOf()); }, 300); };
   const knobs = feelKnobs(remember), best = (kind: 'axe' | 'pick') => [...TOOLS[kind]].reverse().find(item => game.bag[item]) ?? TOOLS[kind][0];
   marks.push(() => { knobs.wears([best('axe'), best('pick')]); remember(); });
   const sends = handOver({ linkOf, moved: movedKnobs, words: movedWords, changed: () => remember() });
@@ -153,7 +154,7 @@ export function craftPage(app: App) {
         if (__TRY__ && about) asks({ give: readBag(about.bag) });
         if (speed !== 1) asks({ speed });
         if (find) asks({ find });
-        if (froze) app.say(frozeSays); else if (about) app.say(about.line);
+        if (froze) app.say(frozeSays); else if (about && REST === null) app.say(about.line);
         mark();
       }, 300);
     },

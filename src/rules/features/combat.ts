@@ -11,6 +11,7 @@ import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-
 import { isSpared } from './chatting';
 import { harmIn } from './difficulty';
 import { dropsFor } from './drops';
+import { isBig } from './hunts';
 import { fedOf, hasSpice, restOf } from './fed';
 import { SPICE } from '../spices';
 import type { Feature } from './feature';
@@ -99,7 +100,7 @@ export const WEAPONS = {
     { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 820, contact: 380, damage: 9, stagger: 6, push: 0, pull: 0, charges: true },
-  ], special: { time: 560, contact: 110, damage: 26, stagger: 16, push: 0, pull: 0, reach: 17, charges: true } },
+  ], special: { time: 560, contact: 110, damage: 22, stagger: 16, push: 0, pull: 0, reach: 17, charges: true } },
   acorn_maul: { reach: 1.5, arc: Math.PI, most: 12, hearts: 0, from: 4.8, ahead: 0.8, moves: [
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.35, charges: true },
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.35, charges: true },
@@ -112,14 +113,14 @@ export const WEAPONS = {
     { time: 350, contact: 184, damage: 7.5, stagger: 5, push: 1, pull: 0.1 },
     { time: 375, contact: 178, damage: 7.5, stagger: 5, push: 1, pull: 0.1 },
     { time: 920, contact: 430, damage: 23, stagger: 30, push: 5.5, pull: 0.45, reach: 2.3, line: 0.55, charges: true },
-  ], special: { time: 520, contact: 285, damage: 10, stagger: 6, push: 1.5, pull: 0.1, reach: 5.5, charges: true, afar: true } },
+  ], special: { time: 520, contact: 285, damage: 15, stagger: 6, push: 1.5, pull: 0.1, reach: 5.5, charges: true, afar: true } },
   /** Up from one side and up from the other, nearly all around, but for right behind, and then down in front with everything they have. The one before the last pushes only a little, so that whoever it hit still stands where the last comes down. The special spins with it, see twirl.ts: its numbers are for one cut of each turn, and its time is for all turns together. */
   frostfang: { reach: 2.2, arc: 2.1, most: 10, hearts: 0, from: 5.2, moves: [
     { time: 730, contact: 370, damage: 18, stagger: 13, push: 2.4, pull: 0.35, charges: true },
     { time: 700, contact: 335, damage: 18, stagger: 13, push: 2.4, pull: 0.35, charges: true },
     { time: 860, contact: 440, damage: 24, stagger: 20, push: 2.8, pull: 0.4, reach: 2.6, arc: 2.55, charges: true },
     { time: 1060, contact: 480, damage: 33, stagger: 31, push: 6, pull: 0.5, reach: 3, line: 0.95, charges: true },
-  ], special: { time: 2640, contact: 260, damage: 16, stagger: 10, push: 0.5, pull: 0, reach: 2.4, arc: Math.PI, charges: true, steady: true } },
+  ], special: { time: 2640, contact: 260, damage: 10, stagger: 10, push: 0.5, pull: 0, reach: 2.4, arc: Math.PI, charges: true, steady: true } },
   /** They drag it around from one side and then from the other, and bring it down far ahead. */
   bellringer: { reach: 2.1, arc: 2.1, most: 12, hearts: 0, from: 5.2, moves: [
     { time: 1040, contact: 580, damage: 25, stagger: 18, push: 4.5, pull: 0.45, charges: true },
@@ -284,10 +285,10 @@ export interface Foe { /** Not an enemy but something in the way, such as a thre
 export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number; /** By the tip of a spear. */ tip?: boolean; /** It sent out a ring of its own already. */ rang?: true }
 /** Called for each of them, after it did its damage, in worlds with gear. Elements and anything else that comes on top of a blow add themselves here. */
 export const STRUCK: ((adventure: Adventure, struck: Struck) => void)[] = [];
-/** What changes how much a hit of an enemy hurts, after armor. Each gets what is left of the damage and returns what is left then. */
+/** What changes how much a hit hurts, after armor, also one that no shield can stop. Each gets what is left of the damage and returns what is left then. */
 export const HURTS: ((adventure: Adventure, player: Player, damage: number) => number)[] = [];
-/** What can stop a whole blow of an enemy without a shield. Whoever says true has used it up. */
-export const WARDS: ((adventure: Adventure, player: Player) => boolean)[] = [];
+/** What can stop a whole hit without a shield. Whoever says true has used it up. foe: whose blow it is, or undefined if a shield couldn't stop it, such as a falling rock or honey. */
+export const WARDS: ((adventure: Adventure, player: Player, foe?: number) => boolean)[] = [];
 /** Whoever has thrown their weapon, and can't swing until it is back. */
 export const EMPTY_HANDED = new WeakSet<Player>();
 /** What a weapon does that isn't a blow, called when its attack begins. at: where the mouse points, or null without one. quick: 1.2 is 20% quicker. move: which one of its combo. into: so much of the movement is over already, see OPENER. */
@@ -426,7 +427,7 @@ class Fight {
     hero.bites = hero.bites.filter(b => b.steps > 0);
     if (hero.health >= hero.most || (adventure.gear && (now < hero.healAt || this.hunted(player)))) hero.mendAt = now + HERO.mend;
     else if (now >= hero.healAt) {
-      hero.health = Math.min(hero.most, hero.health + Math.ceil(hero.most * HERO.heals * restOf(player) * (1 + (fedOf(player).mends ?? 0)))); hero.healAt = now + HERO.heal; hero.mendAt = now + HERO.mend;
+      hero.health = Math.min(hero.most, hero.health + round(Math.ceil(hero.most * HERO.heals) * restOf(player) * (1 + (fedOf(player).mends ?? 0)))); hero.healAt = now + HERO.heal; hero.mendAt = now + HERO.mend;
       this.tell(player);
     } else if (now >= hero.mendAt) {
       hero.health = Math.min(hero.most, hero.health + HERO.mends); hero.mendAt = now + HERO.mend;
@@ -458,7 +459,7 @@ class Fight {
       if (stopped === 'clean') { hero.safeUntil = now + HERO.safe; hero.answers = now + GUARD.answers + ANSWERED; for (const heard of BLOCKED) heard(adventure, player, foe, dir); return false; }
       if (stopped) { damage = Math.ceil(damage * GUARD.half); push *= GUARD.half; }
     }
-    if (foe !== undefined && adventure.gear && WARDS.some(ward => ward(adventure, player))) { hero.safeUntil = now + HERO.safe; return false; }
+    if (adventure.gear && WARDS.some(ward => ward(adventure, player, foe))) { hero.safeUntil = now + HERO.safe; return false; }
     // Only for whoever could still dash.
     if (hero.late && !waited && player.boots && player.charge >= 1) hero.waits = { steps: hero.late, dashes: player.dashes, damage, dir, push, foe };
     else this.wound(player, hero, damage, dir, push, foe);
@@ -469,7 +470,7 @@ class Fight {
     damage = this.sheltered(player, harmIn(adventure, damage));
     // Armor and thorns are only for hits. What drains health, such as poison, goes past them.
     if (adventure.gear) damage = round(damage * (1 + buildOf(adventure, player).pricks) * (1 - lessBy(givenBy(wornBy(adventure, player)).armor + (fedOf(player).armor ?? 0))));
-    if (adventure.gear && foe !== undefined) for (const less of HURTS) damage = less(adventure, player, damage);
+    if (adventure.gear) for (const less of HURTS) damage = less(adventure, player, damage);
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
     if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
     else if (!fedOf(player).steady) {
@@ -739,12 +740,15 @@ class Fight {
   }
   /** far: with something thrown and not with what they hold. calm: it neither pushes an enemy nor stops it, as with fire and lightning. */
   private hit(player: Player, imp: Imp, dir: number, move: Pick<Blow, 'damage' | 'push' | 'still' | 'drag'>, far = false, calm = false) {
+    // Something that the same swing set off may have beaten it already.
+    if (imp.state === 'dead' || imp.state === 'sprout') return;
     const { adventure } = this, had = imp.hp, key = adventure.key(player), unseen = (fedOf(player).hides ?? 0) > 1 && !imp.grazed?.has(key) && this.imps.unseen(imp, player);
     if (!far && !calm && !move.still && hasSpice(player, 'bellsquash')) move = { ...move, push: move.push * SPICE.springy };
     if (unseen) (imp.grazed ??= new Set()).add(key); else imp.hitBy.add(key);
-    if (calm && !kindOf(imp).takes && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move, far);
+    let did: number;
+    if (calm && !kindOf(imp).takes && imp.hp > move.damage) { this.imps.sting(imp, move.damage); did = had - imp.hp; } else did = this.imps.strike(imp, dir, move, far);
     if (unseen && imp.hp > 0) imp.target = null; else { imp.hitBy.add(key); this.imps.turnTo(imp, this.mind(player, imp, had, far)); }
-    adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: round(dir), did: round(had - imp.hp), ...(far && { far }) });
+    adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: round(dir), did: round(did), ...(far && { far }) });
     if (imp.hp === 0) this.ended(imp);
   }
   private beaten(player: Player, imp: Imp, did: number) {
@@ -762,7 +766,7 @@ class Fight {
     for (const part of parts) for (const key of imp.hitBy) part.hitBy.add(key);
     for (const p of adventure.players.values()) if (imp.hitBy.has(adventure.key(p))) {
       this.reward(p, imp);
-      if (adventure.gear && !parts.length) for (const item of dropsFor(adventure, p, imp.kind, imp.rank)) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); }
+      if (adventure.gear && !parts.length) for (const item of dropsFor(adventure, p, imp.kind, imp.rank, isBig(den?.hunt) ? den.hunt : undefined)) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); }
       if (adventure.gear && !parts.length) for (const heard of KILLED) heard(adventure, p, imp);
     }
     imp.orders?.died?.(imp);
@@ -775,7 +779,7 @@ class Fight {
     const hero = this.hero(player), had = imp.hp; this.fights(hero);
     const over = this.imps.sting(imp, damage), minds = this.mind(player, imp, had, true);
     if (this.adventure.gear) this.imps.turnTo(imp, minds); else imp.target ??= player.id;
-    const did = round(had - imp.hp);
+    const did = round(over ? damage : had - imp.hp);
     if (over) this.beaten(player, imp, did); else if (did) this.adventure.news('combat', { stung: imp.id, by: player.id, did }, player);
   }
   /** Gives health back, and returns how much of it was missing. */
@@ -808,7 +812,7 @@ class Fight {
       const near = [...this.imps.all.values()].filter(i => Math.hypot(i.x - player.x, i.z - player.z) < SEE), hero = this.hero(player);
       if (!near.length && hero.alone) continue;
       hero.alone = !near.length;
-      adventure.news('combat', { at: now, imps: near.map(i => [i.id, round(i.x), round(i.z), round(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad || ((i.kind === 'cub' || i.kind === 'thistlurk') && i.memory.angry) ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind), i.form, i.target ?? 0, i.rank]) }, player);
+      adventure.news('combat', { at: now, imps: near.map(i => [i.id, round(i.x), round(i.z), round(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad || ((i.kind === 'cub' || i.kind === 'thistlurk') && i.memory.angry) ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind), i.form, i.target ?? 0, i.rank, i.lasts ?? 1, round(i.held ?? 1)]) }, player);
     }
   }
 }
@@ -824,7 +828,7 @@ function fightIn(adventure: Adventure): Fight {
 }
 
 /** Puts an enemy of any kind in the world, or returns null if there is no room there. With orders it goes for a goal, see ImpOrders. rank: its step on the ladder, see kinds/ranks.ts. */
-export const spawnFoe = (adventure: Adventure, kind: ImpKind, x: number, z: number, orders: ImpOrders | null = null, rank = 0) => fightIn(adventure).imps.spawn(x, z, orders, kind, rank);
+export const spawnFoe = (adventure: Adventure, kind: ImpKind, x: number, z: number, orders: ImpOrders | null = null, rank = 0, lasts = 1) => fightIn(adventure).imps.spawn(x, z, orders, kind, rank, lasts);
 export const spawnImp = (adventure: Adventure, x: number, z: number, orders: ImpOrders | null = null) => spawnFoe(adventure, 'imp', x, z, orders);
 /** Where the wild ones of this world live. */
 export const densOf = (adventure: Adventure): Dens => fightIn(adventure).dens.finish();

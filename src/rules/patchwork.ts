@@ -128,7 +128,7 @@ export type Spell = 'fireball' | 'bolt' | 'heals' | 'knives';
 export interface Link extends ChainPart { from: number; item: ItemId; much: number; back: WearSlot | null; fronts: readonly WearSlot[]; next: readonly number[]; /** From element patches that point at it. */ elements: readonly Element[] }
 /** Milliseconds and tiles. step: from one patch to the next. What a chain costs is all that limits it, see COSTS in spirit.ts. grows, stored: the Efficacy that the rest of a chain gets from a Snowball and a full Jam Jar, and `most` is all it can pick up on its way. */
 export const CHAIN = {
-  step: 130, sees: 9, hits: 4, jar: 3, grows: 0.5, stored: 2, most: 3,
+  step: 130, sees: 9, hits: 4, jar: 3, grows: 1, stored: 2, most: 3,
   burst: { damage: 10, reach: 2.6 }, echo: { part: 0.5, lasts: 3000 },
 } as const;
 /** How many steps most areas reach. */
@@ -140,7 +140,7 @@ export const shortestOf = (alone: number, slot: WearSlot) => Math.max(alone * SO
 /** The cooldown of a right click or of Shift, with a board. */
 export const waitWith = (alone: number, { quicker, cools = 0 }: { quicker: number; cools?: number }) => Math.max(alone * SOFT.shortest, (alone / quicker) * (1 - cools));
 /** The Cuckoo Clock: so many milliseconds sooner, and how long until a Finisher does it again, because some weapons have nothing but Finishers. */
-export const TICK = { sooner: 1000, every: 1500 } as const;
+export const TICK = { sooner: 2000, every: 1500 } as const;
 const soft = (n: number) => (n > 1 + SOFT.from ? 1 + SOFT.from + (n - 1 - SOFT.from) * SOFT.part : n), tidy = (n: number) => Math.round(n * 1000) / 1000;
 /** What a patch with this much Efficacy changes. Its penalties stay as they are. */
 export function scaled(change: Change, much: number): Change {
@@ -196,7 +196,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
 
   bramble_thorn: charm(one, [[0, R]], () => ({ stronger: 0.35, pricks: THORN.pricks })),
   quick_feather: between(one, { pull: { quicker: 0.35 }, free: { quicker: 0.12 } }),
-  puffcap: charm(two, [[0, D], [1, R]], () => ({ bigger: 0.3 })),
+  puffcap: charm(two, [[0, D], [1, R]], () => ({ bigger: 0.45 })),
   twin_cherry: between(two, { pull: { twice: true }, free: null }),
   grumpy_stone: charm(two, [[0, L]], () => ({ stronger: 0.7, quicker: -0.2 })),
   magpie_nest: charm([[0, 0], [1, 0], [0, 1], [1, 1]], [[3, R]], ({ charms }) => ({ stronger: 0.07 * charms, bigger: 0.07 * charms })),
@@ -211,9 +211,9 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   lucky_penny: charm(one, [[0, R]], () => ({ crits: 0.15 })),
   spinning_top: charm(two, [[1, R]], () => ({ finales: 1, grander: 1 })),
   dragonfly: charm(two, [[1, R], [0, L]], () => ({ quicker: 0.15 })),
-  hourglass: charm(one, [[0, R]], () => ({ hastens: 0.25 })),
+  hourglass: charm(one, [[0, R]], () => ({ hastens: 0.4 })),
   cuckoo_clock: charm(two, [[1, R]], () => ({ ticks: 1 }), { most: 1 }),
-  pocket_watch: charm([[0, 0], [1, 0], [0, 1]], [], undefined, { cools: 0.25 }),
+  pocket_watch: charm([[0, 0], [1, 0], [0, 1]], [], undefined, { cools: 0.4 }),
   grasshopper: charm(one, [[0, R]], () => ({ opens: true })),
   hand_mirror: charm(two, [[1, R]], () => ({ mirrors: 0.35 })),
   prize_pumpkin: charm(four, [[1, R]], () => ({ giant: 0.45, bigger: 0.5, stronger: 0.8, quicker: -0.35 })),
@@ -233,8 +233,8 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   bird_bath: charm(one, [[0, R]], ({ seen = 0 }) => ({ quicker: 0.1 * seen }), { counts: { zone: near, of: 'bird' } }),
   acorn_rattle: charm(one, [[0, R]], () => ({ grudge: 0.4 }), { over: true }),
   // What to do with spirit energy, see features/energy.ts. The barrel has two sides, and each gives something up.
-  rain_barrel: charm(two, [[1, R]], ({ over }) => (over ? { holds: -0.35, quicker: 0.3 } : { holds: 0.5, quicker: -0.25 }), { over: true }),
-  swallow: charm(one, [[0, R]], () => ({ drinks: 10 })),
+  rain_barrel: charm(two, [[1, R]], ({ over }) => (over ? { holds: -0.35, quicker: 0.6 } : { holds: 1, quicker: -0.1 }), { over: true }),
+  swallow: charm(one, [[0, R]], () => ({ drinks: 25 })),
   full_moon: charm(one, [[0, R]], () => ({ brims: 0.7 })),
   blood_thistle: charm(one, [[0, R]], () => ({ bleeds: true })),
   kettle_drum: charm(two, [[1, R]], () => ({ drums: 1 }), { most: 1 }),
@@ -420,6 +420,8 @@ export const kindles = ({ stronger = 0, quicker = 0, giant }: Change): boolean =
 function helps({ item, element }: Core, { efficacy = 0, stronger = 0, quicker = 0, bigger = 0, grudge = 0, twice, mends, steals, crits, finishes, finales, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, hastens, ticks }: Change): boolean {
   // A pendant with energy has nothing but that, which comes back faster with more Speed.
   if (energyIn(item)) return quicker > 0 || !!mends || !!holds || !!drums || !!bleeds || !!hastens;
+  // The Speed of a Rain Barrel is that of the energy in it, so it does nothing for anything else.
+  if (holds || drums || bleeds) return false;
   if (drinks) return SPIRIT.on && wearOf(item) === 'boots';
   if (brims) return SPIRIT.on && wearOf(item) === 'weapon';
   if (hastens) return wearOf(item) !== 'weapon' || rightWait(item) > 0;

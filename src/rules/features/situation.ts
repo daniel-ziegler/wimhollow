@@ -14,9 +14,11 @@ import type { Imp } from './imps';
 import { comerOf, type Comer } from './feel-try';
 import { boardFor, provoke, type Choice } from './offhands-try';
 import { freely, lay, liftPockets } from './patchwork';
+import { called, knownAt, openTour, playingOf, prepareTour, type Playing } from './patch-tour';
 import { attackOf, holdBack, isGiant, showOnly, type GiantId, type OneAttack } from './one-attack';
 import { bossesOf, callBoss, sendBossesOff } from './bosses';
 import { fullHealth, kindOf } from './kinds';
+import { lastsHere } from './kinds/lasting';
 import { endToad, halveToad, toadOf, wakeToad } from './toad';
 
 /** The next ones come this long after the last one fell, in milliseconds. */
@@ -44,11 +46,14 @@ export class Situation {
   private still = false;
   /** How much further apart than usual they begin. */
   private space: number;
+  /** An order of the patches that is played from one of its steps. */
+  private readonly tour: Playing | null;
   /** Names in the address that the game doesn't know. */
   readonly unknown: string[] = [];
 
   /** apart: nothing else is in this world, so whatever lives or lies there goes. */
   constructor(private readonly adventure: Adventure, private readonly player: Player, private readonly asked: { get(key: string): string | null }, private readonly apart: boolean) {
+    this.tour = playingOf(asked);
     const foes = listOf(asked.get('foes'));
     this.still = asked.get('still') !== null;
     this.space = Math.max(0.5, Math.min(3, Number(asked.get('space')) || 1));
@@ -80,7 +85,7 @@ export class Situation {
     // Now, so that no scroll with new recipes comes up later.
     const knows = asked.get('knows');
     if (knows !== null) { for (const [name] of listOf(knows)) if (isRecipeId(name)) adventure.learnAll(name); else this.unknown.push(name); }
-    else for (const recipe of quiet ? recipesOf(adventure.gear) : adventure.gear && worn.length ? [...WITH_NEEDLE, ...FIRST] : []) adventure.learnAll(recipe);
+    else for (const recipe of this.tour ? knownAt(this.tour) : quiet ? recipesOf(adventure.gear) : adventure.gear && worn.length ? [...WITH_NEEDLE, ...FIRST] : []) adventure.learnAll(recipe);
     for (const [name] of listOf(asked.get('learn'))) if (isRecipeId(name)) adventure.learnAll(name); else this.unknown.push(name);
     if (adventure.gear && worn.length) has.needle = 1;
     adventure.give(player, has);
@@ -94,6 +99,7 @@ export class Situation {
       const on = Object.values(wornBy(adventure, player));
       for (const item of worn) if (wornIn(item) && !on.includes(item)) this.unknown.push(`${item} (not worn)`);
     }
+    if (this.tour) prepareTour(adventure, player, this.tour);
     const hearts = Number(asked.get('hearts'));
     if (hearts) growHealth(adventure, player, Math.max(-10, Math.min(50, Math.floor(hearts))));
   }
@@ -103,7 +109,7 @@ export class Situation {
     const { adventure, player } = this, isNew = listOf(this.asked.get('new')).map(([name]) => name);
     this.unknown.push(...isNew.filter(name => !isRecipeId(name)));
     // Nothing says "New!" but what the link names.
-    if (this.quiet) bag.ask!(adventure, player, { old: recipesOf(adventure.gear).filter(id => !isNew.includes(id)) });
+    if (this.quiet) bag.ask!(adventure, player, { old: (this.tour ? knownAt(this.tour) : recipesOf(adventure.gear)).filter(id => !isNew.includes(id)) });
     listOf(this.asked.get('put')).flatMap(([name, count]) => Array<string>(Math.min(count, MOST)).fill(name)).forEach((name, i, all) => {
       if (!isThingKind(name)) { this.unknown.push(name); return; }
       // Around you, from the top of the screen, further out the more there are. A single one is close enough to use.
@@ -120,6 +126,7 @@ export class Situation {
       adventure.add('loot', x, z, { item, count, placed: true });
     });
     this.fight();
+    if (this.tour) openTour(adventure, player, this.tour);
   }
 
   /** Others from now on. still: they stand there, never hit back and never fall. */
@@ -157,7 +164,7 @@ export class Situation {
   }
 
   private come({ kind, rank }: Comer, x: number, z: number) {
-    const { adventure, player } = this, foe = spawnFoe(adventure, kind, x, z, null, rank);
+    const { adventure, player } = this, foe = spawnFoe(adventure, kind, x, z, null, rank, lastsHere(kind, rank));
     if (foe && this.still) { foe.hp = STANDS; foe.rests = true; } else if (foe) { foe.hitBy.add(adventure.key(player)); foe.target = player.id; grudgesOf(adventure).add(player, foe.id, 1); }
     return foe;
   }
@@ -192,7 +199,8 @@ export class Situation {
 
   /** Call it once for each step. */
   step() {
-    const { adventure, player } = this;
+    const { adventure, player } = this, call = called.get(adventure);
+    if (call !== undefined) { called.delete(adventure); this.meet(listOf(call).flatMap(([name, count]) => { const comer = comerOf(name); return comer ? Array<Comer>(Math.min(count, MOST)).fill(comer) : []; }), false, listOf(call).map(([name]) => name).find(isGiant) ?? null); }
     if (!this.fights) return;
     if (this.still) { for (const foe of this.foes) if (foe) this.hold(foe); return; }
     if (this.only) this.show();

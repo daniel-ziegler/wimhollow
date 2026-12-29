@@ -3,7 +3,7 @@
 import { phaseAt } from '../../rules/daytime';
 import { MOST, NOTES_PATH, prototypeOf, type Followed, type Note, type OpenTest } from '../../rules/notes';
 import { round } from '../../rules/numbers';
-import { OURS, TEST } from '../address';
+import { OURS, REST, TEST } from '../address';
 import { enter, status } from '../connection';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
@@ -24,6 +24,7 @@ import { askPass, dropPass, notePass } from './note-pass-on';
 import { copiesInstead, copyInstead, onSendSetup, setupNow } from './setup';
 import { hideSection, section, sidesOn } from './sides';
 import { ToTestPanel } from './to-test';
+import { hands } from '../hands';
 import './notes.css';
 
 const KEY = 'KeyN', TALK = 'KeyB', DRAFT = 'wimhollow-note', WIDEST = 1600, WAITS_MS = 20_000, PATIENCE_MS = 4000, ERRORS = 5, PICTURE_MS = 400, WINDOWS_MS = 1500, SHOWS = 20, WORDS = 400;
@@ -32,7 +33,7 @@ const WRITES = 'input:not([type="range"], [type="checkbox"]), textarea, select, 
 const PROTOTYPE = prototypeOf(location.hostname);
 const NO_NOTES = 'This test copy can’t send notes. Enter copies yours, then paste it into the chat with Claude.';
 /** Whether B dictates here. In the ordinary game it builds. */
-const TALKS = canDictate && TEST !== null;
+const TALKS = canDictate && (TEST ?? REST) !== null;
 export interface Around { game: Game; view: View; world: string; alone: boolean; using(): string | null; pointer(): { x: number; z: number } | null; say(text: string): void; /** Whether the world shows and nothing else needs the keys. */ ready(): boolean }
 
 const kept = { read: () => { try { return localStorage.getItem(DRAFT) ?? ''; } catch { return ''; } }, write: (text: string) => { try { localStorage.setItem(DRAFT, text); } catch { /* private browsing */ } } };
@@ -127,7 +128,7 @@ export class Notes {
     if (!this.on) return;
     const b = document.createElement('button');
     b.type = 'button'; b.id = 'write-note'; b.title = 'Comment (N): tell Claude what’s wrong or good. It gets a picture and your setup by itself.'; b.setAttribute('aria-label', 'Comment');
-    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-5 4v-4H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"/></svg>${matchMedia('(pointer: coarse)').matches ? '' : '<kbd>N</kbd>'}`;
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-5 4v-4H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"/></svg><kbd>N</kbd>`;
     b.addEventListener('click', () => { b.blur(); if (this.around()?.ready()) this.open(); });
     this.waiting.type = 'button'; this.waiting.id = 'notes-wait'; this.waiting.addEventListener('click', () => { this.waiting.blur(); void this.sendWaiting(); });
     document.getElementById('hud')!.append(b, this.waiting); this.waits();
@@ -143,7 +144,7 @@ export class Notes {
       const fit = () => feedback.classList.toggle('low', innerHeight < 44 * parseFloat(getComputedStyle(document.documentElement).fontSize));
       addEventListener('resize', fit); fit();
     }
-    if (TEST !== null) {
+    if ((TEST ?? REST) !== null) {
       const { game } = this.around()!;
       this.newer = new Newer({
         at: () => game.position, name: () => this.playing(), answers: made => this.comments?.readyIn(made) ?? [], settled: entry => this.comments?.settled(entry),
@@ -151,9 +152,9 @@ export class Notes {
       });
     }
     watchLogin(() => this.outbox.again());
-    if (TEST !== null) onSendSetup(words => this.settings(words));
+    if ((TEST ?? REST) !== null) onSendSetup(words => this.settings(words));
     // Pages with a list of their own ask there.
-    if (!sidesOn()) this.panel = new ToTestPanel(feedback, () => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)) });
+    if (!sidesOn() && REST === null) this.panel = new ToTestPanel(feedback, () => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)) });
     this.comments = new Comments(feedback, {
       say: words => this.around()?.say(words),
       good: note => this.quick({ follows: note.id, was: note.text }, 'Feels good', () => this.open(null, note)),
@@ -251,8 +252,8 @@ export class Notes {
 
   /** Opens this spot and setup again. Empty in the world that everyone plays in, which remembers where you are. */
   private link(): string {
-    if (TEST === null) return '';
-    const { x, z } = this.around()!.game.position, link = new URL(setupNow()?.link ?? `${location.pathname}${location.search}`, location.origin);
+    if ((TEST ?? REST) === null) return '';
+    const { x, z } = this.around()!.game.position, link = new URL((REST === null && setupNow()?.link) || `${location.pathname}${location.search}`, location.origin);
     link.searchParams.set('at', `${round(x)},${round(z)}`);
     return `${link.pathname}${link.search}`;
   }
@@ -264,7 +265,7 @@ export class Notes {
       setup: setupNow(), build: __BUILD__, pull: __PULL__?.number ?? null, world, alone, land: game.landName, address: `${location.pathname}${location.search}`,
       at: [round(x), round(z)], facing: round(facing), zoom: round(view.zoomed), pointer: mouse && [round(mouse.x), round(mouse.z)], time: phaseAt(moment()).phase,
       health: [fight.health, fight.most], worn: game.worn, board: boardNow()?.pieces.map(p => p.item) ?? null, bag: game.bag, using: using(), people: [...game.people.values()].map(p => p.name), corrections: game.corrections,
-      shows: this.shows(), errors: this.errors, window: [innerWidth, innerHeight, devicePixelRatio], touch: matchMedia('(pointer: coarse)').matches, draws: info.render.calls, chip: chipName(view.renderer.getContext() as WebGL2RenderingContext), browser: navigator.userAgent,
+      shows: this.shows(), errors: this.errors, window: [innerWidth, innerHeight, devicePixelRatio], touch: hands.touch, draws: info.render.calls, chip: chipName(view.renderer.getContext() as WebGL2RenderingContext), browser: navigator.userAgent,
     };
   }
   /** The words on the screen. */

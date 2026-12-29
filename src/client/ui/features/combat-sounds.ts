@@ -5,6 +5,7 @@ import { kinOf, moveIn } from '../../../rules/features/combat';
 import { fightOf, whenOf, type Happening } from '../../fight';
 import type { Game } from '../../game';
 import { music } from '../../music';
+import { soundFiles } from '../../sound-files';
 import { soundVolume } from '../../volume';
 import { BOSS_SOUNDS } from './boss-sounds';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
@@ -60,7 +61,9 @@ export class FightSounds {
     if (h.t !== 'swing') this.struck.set(who, t);
     const parts = (asked: Asked) => (h.t === 'swing' ? swingOf(asked) : hitOf(asked, again)), share = 1 / Math.sqrt(Math.max(1, made.length));
     // Each further element adds only its own layer.
-    this.woven.play([...parts(of), ...made.slice(1).flatMap(element => parts({ ...of, element }).filter(p => p.layer === 'element'))].map(p => (p.layer === 'element' ? { ...p, loud: p.loud * share } : p)), at, near, pace);
+    // The recorded blow of a sword stands for everything but what the element adds.
+    const recorded = h.t !== 'swing' && kinOf(h.weapon) === 'thorn_sword' && soundFiles.play('sword-hit', near * (0.8 + 0.25 * of.strong));
+    this.woven.play([...parts(of).filter(p => !recorded || p.layer === 'element'), ...made.slice(1).flatMap(element => parts({ ...of, element }).filter(p => p.layer === 'element'))].map(p => (p.layer === 'element' ? { ...p, loud: p.loud * share } : p)), at, near, pace);
     return h.t !== 'beaten';
   }
 

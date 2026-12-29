@@ -73,7 +73,6 @@ export const ITEMS = {
   glowcap: { name: 'Glowcap', group: 'plants' },
   /** What the crow at the puzzles wants for a hint, one kind for each part of the world. See features/crow.ts. */
   golden_acorn: { name: 'Golden acorn', group: 'plants' },
-  rose_truffle: { name: 'Rose truffle', group: 'plants' },
   chest_key: { name: 'Chest key', group: 'tools', own: true },
   spark: { name: 'Spark', group: 'materials' },
   /** Whoever has it can throw a fireball, see features/fireball.ts. */
@@ -81,7 +80,7 @@ export const ITEMS = {
   /** What you build with. It has no `use` word, because building.ts decides how you choose a wall, floor or door. */
   builders_wand: { name: 'Builder’s Wand', group: 'tools' },
   thorn_sword: { name: 'Wooden Sword', group: 'weapons', wear: 'weapon' },
-  leather_boots: { name: 'Leather Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 4000 } },
+  leather_boots: { name: 'Woven Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 4000 } },
   /** Placed on the ground, where it becomes the thing `workbench`. */
   workbench: { name: 'Workbench', group: 'tools', use: 'Place' },
   /** The same: it becomes the thing `storage_chest`, see features/storage.ts. */
@@ -95,8 +94,8 @@ export const isItemId = (value: unknown): value is ItemId => typeof value === 's
 export const itemInfo = (id: ItemId): ItemInfo => ITEMS[id];
 /** The items of a world. The newer kind of gear leaves out some older ones (older-gear.ts). */
 export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
-/** What people only need to have, such as the key of a boss: it works from the bag and stays with them. So it never takes a slot of the bar. The Homeward Button is taken in hand. */
-export const isKeepsake = (id: ItemId) => itemInfo(id).own === true && id !== 'homeward_button';
+/** What people only need to have, such as the key of a boss: it works from the bag and stays with them. So it never takes a slot of the bar. */
+export const isKeepsake = (id: ItemId) => itemInfo(id).own === true;
 /** Small finds such as branches and seeds, and not a tool, weapon or key. */
 export const isLoose = (id: ItemId) => { const { group } = itemInfo(id); return group !== 'tools' && group !== 'weapons'; };
 /** What grows into a plant. All of them lie in the seed bag, which everyone has inside their bag, so they take none of its spaces. Louise asked for that, because people find so many. */
@@ -126,9 +125,9 @@ export const holds = (bag: Items, wanted: Items) => listItems(wanted).every(([id
 
 /** A bag has this many spaces, each for one stack of a small find (takesSpace). Equipment, tools, keys and seeds take none, and neither does a stack in a slot of the bar: that lies there. */
 export const SPACES = 12, STACK = 30;
-/** How many more there are with the Deeper Backpack, and how many a bag has in all. */
-export const DEEPER = 9;
-export const spacesIn = (bag: Readonly<Items>) => SPACES + (bag.deeper_backpack ? DEEPER : 0);
+/** How many more there are with each Deeper Backpack, how many of those count, and how many spaces a bag has in all. */
+export const DEEPER = 9, BACKPACKS = 3;
+export const spacesIn = (bag: Readonly<Items>) => SPACES + DEEPER * Math.min(BACKPACKS, bag.deeper_backpack ?? 0);
 /** Tobias wanted more of these in a stack. Louise asked for bigger stacks of everything: they were 10 and 20. What fills a bag, so that people want a chest, is how many kinds there are. */
 const LARGER: Items = { branch: 60, stone: 60 };
 /** How many of an item make a full stack. What takes no space is always one stack. */
@@ -149,7 +148,7 @@ export function roomFor(bag: Items, item: ItemId, bar: InBar): number {
   return (has ? stacksOf(item, has) * stackOf(item) - has : 0) + Math.max(!has && freeSlot(bag, bar) >= 0 ? 1 : 0, spacesIn(bag) + slots - stacks) * stackOf(item);
 }
 
-export interface Recipe { makes: ItemId; needs: Items; /** How many it makes, if that isn't one. */ gives?: number }
+export interface Recipe { makes: ItemId; needs: Items; /** How many it makes, if that isn't one. */ gives?: number; /** What someone also has to have with them, and keeps: any axe. */ tool?: 'axe' }
 /** The whole group learns recipes together. Never rename an id, because saves hold it. */
 export const RECIPES = {
   builders_wand: { makes: 'builders_wand', needs: { glow_gem: 3, thistle_tuft: 1, branch: 4, stone: 2 } },

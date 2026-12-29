@@ -51,7 +51,7 @@
   }
 }
 /* A window too small for panes, so that each fills it, but with a mouse. */
-@media (max-width: 1279px) and (pointer: fine), (max-height: 779px) and (pointer: fine) {
+@media (max-width: 1279px), (max-height: 779px) { :where(:root:not(.by-touch)) {
   @container pane (min-aspect-ratio: 6/5) {
     #hud#hud .items:not(.windowed) .strap { --p: .37px; margin-top: 52px; }
     #hud#hud .items:not(.windowed) .lining:has(.recipes) .strap { visibility: hidden; height: 0; padding: 0; border: 0; }
@@ -112,7 +112,7 @@
   }
   /* N still writes a comment. The button would cover the open pane. */
   body:has(:is(#bag, #bench):not([hidden])) #write-note { visibility: hidden; }
-}
+} }
 /* The trader: both wares in view without scrolling. Its own file has the layout for phones. */
 @media (min-width: 900px) and (min-height: 560px) and (max-width: 1279px), (min-width: 900px) and (min-height: 560px) and (max-height: 779px) {
   #wares#wares { width: min(33rem, 47vw); padding: .7rem; }
@@ -181,8 +181,6 @@
     .windowed .patchwork .tray { display: flex; gap: .4rem; padding: .2rem; overflow: auto hidden; scrollbar-width: thin; }
     #bag .windowed .patchwork .tray button { flex: none; width: 4.7rem; padding: .2rem .1rem .3rem; touch-action: pan-x; }
   }
-  /* What is said about a patch stands beside Undo and Redo, so the search has a row of its own. */
-  @container pane (max-width: 1179px) { #bag .windowed .patchwork .finds { margin: 0; } }
   /* The search stands beside Undo and Redo too, and makes way there for what is said about a patch, unless someone is typing in it. */
   @container pane ((max-width: 1179px) and (max-aspect-ratio: 41/50)) or ((max-width: 1179px) and (min-width: 640px) and (min-aspect-ratio: 4/3)) {
     #bag .windowed .patchwork .finds { position: relative; z-index: 2; height: 2.1rem; margin: calc(-1 * var(--row) - .15rem) 0 .5rem 4.9rem; }

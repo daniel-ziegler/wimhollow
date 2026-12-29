@@ -166,15 +166,20 @@ function keepUp(adventure: Adventure, player: Player) {
   const isArmed = isPast('sword');
   if ((reached('wand') || knows('builders_wand') || knows('thorn_sword')) && !isArmed) handOver(adventure, player, 'tufts', { thistle_tuft: 2 });
   // Whoever used them up for something else, such as a second wand, gets another. No imps come before the first sword (`WIDE.calm` in dens.ts), so there would be no way on.
-  if (knows('thorn_sword') && !isArmed && adventure.now - (spared.get(player) ?? 0) > SPARE_MS && !adventure.bag(player).thistle_tuft && !hasWeapon(adventure, player)) {
-    spared.set(player, adventure.now);
-    adventure.give(player, { thistle_tuft: 1 });
-  }
+  if (knows('thorn_sword') && !isArmed && !hasWeapon(adventure, player)) spare(adventure, player, 'thistle_tuft');
+  // Soft fur for the boots, right after the first imps. No thistle cubs come before the Seamantis, so whoever used theirs up gets another.
+  if (reached('boots') && !reached('sew') && !adventure.bag(player).leather_boots) spare(adventure, player, 'soft_fur');
   // The first gem seed that they see. None lie around until the trail is over (gathering.ts).
   if ((reached('seed') || hasPut(adventure, player, 'planter')) && !isArmed) handOver(adventure, player, 'seed', { gem_seed: 1 });
 }
-/** When someone last got a spare tuft, and how long until they can get the next. */
-const spared = new WeakMap<Player, number>(), SPARE_MS = 30_000;
+/** When someone last got a spare of each, and how long until they can get the next. */
+const spared = { thistle_tuft: new WeakMap<Player, number>(), soft_fur: new WeakMap<Player, number>() }, SPARE_MS = 30_000;
+/** Gives someone one of these if they have none. */
+function spare(adventure: Adventure, player: Player, item: keyof typeof spared) {
+  if (adventure.bag(player)[item] || adventure.now - (spared[item].get(player) ?? 0) <= SPARE_MS) return;
+  spared[item].set(player, adventure.now);
+  adventure.give(player, { [item]: 1 });
+}
 /** Gives something to someone, once. */
 function handOver(adventure: Adventure, player: Player, what: string, items: Items) {
   const note = `guide:${what}:${adventure.key(player)}`;

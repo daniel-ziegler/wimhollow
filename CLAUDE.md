@@ -187,12 +187,12 @@ Each feature has its own files, already connected. Change only your own feature'
 | Puzzle attempts, written down for tuning | `../attempts.ts` | | `attempts.ts` |
 | How hard fights are in one save: easy, normal, hard. Factors on harm and on how many live in a home, nothing else | `difficulty.ts` | | the row in `client/ui/menu.ts`, only in a world of one's own |
 | The menu behind Escape: how loud sound and music are (`client/volume.ts`), zoom, the size of the interface, picture, the difficulty in a world of one's own, full screen and the list of keys (`KEYS`, for every new key). Alone, the world stands still behind it (`halt` in `client/pace.ts`). Nothing else goes in it. Seven clicks on its title turn dev mode on | | | `client/ui/menu.ts` |
-| Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
+| Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts`, recipes still to learn in `client/ui/unlearned.ts` |
 | How the game begins for someone new: Wim calls them, before they pick their look. `?wake` in the address shows it again | | `companion.ts` (`CALLING`) | `client/ui/waking.ts` |
 | Each person's look, picked on their first visit | `look.ts` | `client/view/dress.ts`, `hoods.ts` | `client/ui/colors.ts` |
 | Equipment: weapon, boots, pendant | `gear.ts` | | `gear.ts`, shown by `bag.ts` |
 | The patchwork board, only in the world `gear` | `patchwork.ts`, `../patchwork.ts` | | `patchwork.ts`, `ui/board-text.ts` |
-| The order in which patches come, step by step, for each person, only in the world `gear` | `../patch-order.ts`, `patch-steps.ts`, `patch-lessons.ts`, `teaching.ts` | | `patch-lessons.ts`, `client/tags-shown.ts` |
+| In which order patches come, one idea at a time, only in worlds with gear (`/?test=patches` has all steps, to change, play and approve) | `../patch-order.ts`, `../patch-plan.ts`, `patch-steps.ts`, `patch-lessons.ts`, `patch-tour.ts` | | `patch-lessons.ts`, `client/tags-shown.ts`, `ui/patch-plan.ts`, `ui/patch-tour.ts` |
 | Patches between two pieces of gear: what sets off what, only in the world `gear` | `between.ts`, `between-try.ts` to try them, `feel-try.ts` for `?test=feel` | `between.ts`, the light from one piece to the other and on the blade | `between.ts`, `between-try.ts` |
 | Spirit energy, what Shift does with it, and the patches that change it, only in worlds with gear | `../spirit.ts`, `spirit.ts`, `release.ts`, `energy.ts` | `client/spirit.ts` | `spirit.ts` |
 | Chains of patches that set each other off, only in the world `gear` | `chains.ts` | `between.ts` | `between.ts`, the row of chips in `feel-try.ts` |
@@ -210,6 +210,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Fire, lightning and life on weapons and pendants, only in the world `gear` | `elements.ts` | `elements.ts`, the effects in `client/pack/` | |
 | The first trail, only in the world `wide`. Until the Seamantis everyone has their own recipes, puzzles and goals | `guide.ts`, `guide-steps.ts`, `own-puzzles.ts` | | `goals.ts` |
 | The canoe that takes you down the river to the beach, only in the world `wide` | `canoe.ts`, `../ride.ts` | `canoe.ts`, its shape in `client/view/canoe.ts` | `canoe.ts` |
+| Going home with the Homeward Button (H), a small button beside the bar | `homeward.ts` | `homeward.ts` | `homeward.ts` |
 | Ondalo, the trader on the beach where the river ends: the Homeward Button and nine more spaces in the bag, only in the world `wide` | `trader.ts` | `trader.ts`, shape and movement in `client/view/ondalo.ts` and `luggage.ts` | `trader.ts`, `client/trader.ts` |
 | The cliff around Ondalo's beach and its driftwood gate, which opens only from the beach, only on land with `beachGate` | `beach-gate.ts`, its land in `../trader-beach.ts` | `beach-gate.ts` | `beach-gate.ts`, `client/beach-gate.ts` |
 | What Ondalo asks people to grow and cook, only in worlds with gear (`/?test=requests`) | `requests.ts`, `../requests.ts` | | `requests.ts`, `trader.ts`, `ui/asks.ts` |
@@ -282,6 +283,7 @@ The **builder's wand** is the first thing people craft. It isn't used up, and it
 - Incoming messages are the scarce thing on the free plan. Send only when something happens, and pack steps together. Outgoing messages are free.
 - The repository is public. No secrets, real names or addresses in it.
 - Test on a phone-sized screen too. Lights and shadows cost the most on phones.
+- **Fingers, or mouse and keys?** Ask `hands.touch` (`client/hands.ts`) each time you need it, or in CSS `:where(.by-touch) { … }` and `:where(:root:not(.by-touch)) { … }`. Never use `pointer: coarse` or `hover: hover`: a computer with a touchscreen says yes to the first like a phone does.
 - **Speed on a real device:** ask the person to press "Speed test" (`/?alone&dev`, or `/?alone&dev&speed-test` starts it by itself) and paste the result. It visits the same places on every device, and tries the slowest again with one thing left out at a time (`client/ui/speed-test.ts`). Add a place there when you make a heavy one. A cloud session has no graphics chip, so its own numbers say nothing.
 - **Smooth windows:** draw only what changed, with `drawnIn` from `client/ui/drawn.ts`, when something is drawn again while people drag or point. Read sizes (`getBoundingClientRect`, `offsetHeight`) before you change the page and not after. `npm run smooth` counts what dragging a patch costs, and GitHub runs it after each merge.
 - **Speed for everyone who plays:** their browsers measure it and tell the server, with the slowest pictures and where they happened. `docs/speeds.md` says how to read it.

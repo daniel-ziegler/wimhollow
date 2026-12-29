@@ -8,8 +8,11 @@ import type { Scenery, WorldMap } from '../../../rules/map';
 import type { Look } from '../land';
 import { LOOK_FROM } from '../ruin/picture';
 import { fetchMountain } from '../pictures';
+import { PRETTIER } from '../prettier';
+import type { Lamp } from '../sky';
 import { areasOf, fileOf, type MountainArea } from './areas';
 import { Breeze } from './breeze';
+import { CRYSTAL_LAMPS } from './crystals';
 import { groundReady, hasGround, heightAt } from './ground';
 import type { Tread } from '../forest/tread';
 import { Flowers } from './flowers';
@@ -95,7 +98,9 @@ export class Mountain {
     this.flowers = new Flowers(tread, this.wind, this.plot, LAND, { ...flowerList, file: flowerPicture }, FIRST);
     this.areas = all.map(area => ({ area, flowers: new Flowers(tread, this.wind, this.plot, LAND, area.flowers, area), trees: new Trees(this.wind, LAND, area.trees, area), vapor: area.water && new Vapor(area, this.wind, LAND) }));
     for (const { flowers, trees, vapor } of this.areas) { this.group.add(flowers.mesh, trees.group); if (vapor) this.group.add(vapor.mesh); }
-    this.back = new THREE.Mesh(this.climb ? this.quad(CLIMB_CLOUDS.left, CLIMB_CLOUDS.right, -CLIMB_CLOUDS.low * SIN, CLIMB_CLOUDS.high * SIN, 0, -CLIMB_CLOUDS.deep) : this.quad(-AROUND, EAST, -(GATE.v + LOW) * SIN, AROUND), custom(/* glsl */`in vec2 aAt; out vec2 vAt; out vec3 vWorld; void main() { vAt = aAt; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); }`,
+    // Seen from the highest areas, the clouds lie further away than the camera reaches, which left black holes under the cliffs. They are behind everything, so all of them count as equally far, at the end of what it sees.
+    // Moving only what is too far would tilt the whole sheet, whose corners are far outside the picture, and lay it over the forest.
+    this.back = new THREE.Mesh(this.climb ? this.quad(CLIMB_CLOUDS.left, CLIMB_CLOUDS.right, -CLIMB_CLOUDS.low * SIN, CLIMB_CLOUDS.high * SIN, 0, -CLIMB_CLOUDS.deep) : this.quad(-AROUND, EAST, -(GATE.v + LOW) * SIN, AROUND), custom(/* glsl */`in vec2 aAt; out vec2 vAt; out vec3 vWorld; void main() { vAt = aAt; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.);${this.climb ? ' gl_Position.z = gl_Position.w*.9999;' : ''} }`,
       /* glsl */`in vec2 vAt; in vec3 vWorld; ${LAND} void main() { ${this.climb ? '' : 'if (inForest(vAt.x, vAt.y, vWorld)) discard; '}o = vec4(lit(clouds(vAt), vWorld), 1.); }`, {}, { depthWrite: false }));
     this.back.renderOrder = -4; this.group.add(this.back, this.prints.mesh, this.snow.group); if (!this.climb) this.group.add(this.flowers.mesh, this.trees.group);
     this.tiles = [...(this.climb ? [] : [FIRST]), ...all].flatMap(sheet => Array.from({ length: sheet.cols * sheet.rows }, (_, i) => i).filter(i => fileFor(sheet, `color-${i}`)).map(i => this.tile(sheet, i))); painted.tiles = this.tiles.filter(t => t.sheet === FIRST);
@@ -166,6 +171,9 @@ ${area ? /* glsl */`
   /** Makes room for the ground of a garden, which lies flat. One at a time. Returns how to take it back. */
   makeRoom(x: number, z: number, radius: number) { const { u, v } = onMountain(x, z), { value } = this.plot; value.set(u, v, radius); return () => { value.z = 0; }; }
 
+  /** What shines up here at night. */
+  get lamps(): readonly Lamp[] { return this.climb && PRETTIER.crystals ? CRYSTAL_LAMPS : []; }
+
   private get forests() { return this.climb ? this.areas.map(a => a.trees) : [this.trees, ...this.areas.map(a => a.trees)]; }
   firsNear(x: number, z: number, far: number) { return this.forests.flatMap(trees => trees.near(x, z, far)); }
   /** Someone strikes one of its firs. way: which way it is pushed. */
@@ -191,7 +199,7 @@ ${area ? /* glsl */`
       const far = Math.max(area.u + area.left - u - wide / 2, u - wide / 2 - area.u - area.right, area.bottom - area.v * SIN + (area.y ?? 0) * COS - s - tall / 2, s - tall / 2 - area.top + area.v * SIN - (area.y ?? 0) * COS);
       trees.frame(seen, elapsed, hurried, LOAD, DROP); this.missing += trees.missing;
       if (far < LOAD && area.flowers.plants.length) flowers.load();
-      flowers.near = far < 0; if (vapor) vapor.mesh.visible = far < 0;
+      flowers.near = far < 0; if (far < 0) flowers.pick(seen); if (vapor) vapor.mesh.visible = far < 0;
     }
     const spot = look.me && this.shape.isBeyond(look.me.x, look.me.z) ? look.me : null, you = spot && { ...onMountain(spot.x, spot.z), y: heightAt(spot.x, spot.z) };
     const wim = look.wim && this.shape.isBeyond(look.wim.x, look.wim.z) ? { ...onMountain(look.wim.x, look.wim.z), y: look.wim.y - 0.5 } : null;

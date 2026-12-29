@@ -11,6 +11,7 @@ import { REVIVE } from '../../../rules/features/revive';
 import './combat.css';
 import { TRY } from '../../address';
 import { ahead } from '../../view/ahead';
+import { soundFiles } from '../../sound-files';
 import { FightSounds } from './combat-sounds';
 import { menu } from '../menu';
 import { DamageNumbers } from './damage';
@@ -22,6 +23,7 @@ import { GUARDED, HELPING } from '../../../rules/helping';
 import { knobsFor } from '../../tune';
 import { pullSliders } from './pull-sliders';
 import { aimed, clickless, DEV, keyAim, side, type StartScreen } from './screen';
+import { hands } from '../../hands';
 
 /** With an angry imp this close, a tap near you is a punch and not a walk. A peaceful one has to be tapped itself. */
 const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
@@ -40,7 +42,7 @@ export const combat: StartScreen = app => {
   const damage = new DamageNumbers(app), stacks = new StackMarks(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
   punch.type = 'button'; punch.textContent = 'Punch';
   // With gear, slot-waits.css shows it to whoever plays with their fingers.
-  punch.hidden = !app.game.gear && !matchMedia('(pointer: coarse)').matches;
+  hands.follow(() => { punch.hidden = !app.game.gear && !hands.touch; });
   // On press and not on release, so that it feels quick. Only a keyboard's click has no pointer.
   punch.addEventListener('pointerdown', e => { e.preventDefault(); finger = e.pointerId; press('button', null); });
   punch.addEventListener('click', e => { if (e.detail === 0) { press('button', null); held.clear(); } punch.blur(); });
@@ -84,6 +86,7 @@ export const combat: StartScreen = app => {
   hud.prepend(low.element, hurt); hud.append(hearts.element, punch); if (DEV) side().append(...pullSliders(fight));
 
   ahead(() => sounds.prepare());
+  soundFiles.begin();
   // The browser prepares the round shade over a slot that waits, and a wide soft glow, only when it first paints one, which can stop the picture for up to 0.3 seconds.
   // So it paints them now, in colors far too faint to see. A faint `opacity` would not do, because then it paints nothing.
   ahead(() => {
@@ -150,7 +153,7 @@ export const combat: StartScreen = app => {
         if (h.t === 'bit' && h.who === app.game.you) hurt.animate([{ opacity: 1 }, { opacity: 0.85, offset: 0.25 }, { opacity: 0 }], 600);
       }
       if (chimes && revivedFor(fight, app.game.you, now) > REVIVE.rise) { chimes = false; sounds.play({ t: 'woke', who: app.game.you }, app.game); }
-      sounds.rain(SKY.uRain.value);
+      sounds.rain(SKY.uRain.value); soundFiles.around(app.game, now);
       damage.frame(now); stacks.frame(now);
       trying?.frame();
       const health = healthShown(fight, app.game.you, now);

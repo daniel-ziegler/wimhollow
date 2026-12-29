@@ -16,6 +16,9 @@ import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
 import { SPIRIT } from '../src/rules/spirit';
 import { World } from '../src/rules/world';
+import { boardOfFeel, sewnFeel } from '../src/rules/features/feel-try';
+import { hearTags } from '../src/client/tags-shown';
+import { gainsOf } from '../src/client/ui/gains';
 
 const valley = LANDS['valley-1'](), OPEN: WorldMap = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] }, { x, z } = OPEN.spawn;
 const ALL = Object.keys(ITEMS) as ItemId[];
@@ -49,14 +52,16 @@ describe('what a tooltip says about stacks is what happens', () => {
     for (let i = many; i <= most; i += many) { f.hit(element); expect(f.on(element)).toBe(uses && i === most ? 0 : i); }
     if (!uses) { f.hit(element); expect(f.on(element)).toBe(most); }
   });
-  it('Shadow makes only your enemy with the most stacks take more, and once that is full, the next one too', () => {
+  it('Shadow makes only your enemy with the most stacks take more, and another one only once that is full as well', () => {
     const f = fight(), { part } = ELEMENTALS.shadow.hold.marks!, { most } = ELEMENTALS.shadow, other = spawnFoe(f.adventure, 'imp', f.foe.x + 4, f.foe.z)!;
     other.hp = f.foe.hp = 1e6; f.run(3000);
     const more = (who: typeof other) => { const had = who.hp; soak(f.adventure, f.ada, ['shadow'], [{ who, damage: 100 }]); return (had - who.hp) / 100; };
     for (let i = 0; i < 5; i++) more(f.foe);
     expect(more(other)).toBe(0);
     while (stacksOn(f.adventure, f.foe, 'shadow') < most) more(f.foe);
-    expect(more(f.foe)).toBeCloseTo(part * most); expect(more(other)).toBeCloseTo(part * stacksOn(f.adventure, other, 'shadow'));
+    expect(more(f.foe)).toBeCloseTo(part * most); expect(more(other)).toBe(0);
+    while (stacksOn(f.adventure, other, 'shadow') < most) more(other);
+    expect(more(f.foe)).toBeCloseTo(part * most); expect(more(other)).toBeCloseTo(part * most);
   });
   it('Burn deals its damage each second for each stack, however hard the hits are', () => {
     const each = (stateEffects('fire').map(e => e.does).find(d => d.k === 'damage') as { much: number }).much;
@@ -107,7 +112,7 @@ it('every patch says what it does', () => {
 
 describe('every item', () => {
   it('has data for its tooltip', () => {
-    // Leather Boots only dash, which their numbers say.
+    // Woven Boots only dash, which their numbers say.
     expect(ALL.filter(item => item !== 'leather_boots' && !itemEffects(item).length && !shiftOf(item))).toEqual([]);
   });
   it('has no text of its own', () => {
@@ -118,4 +123,12 @@ describe('every item', () => {
   it('makes lines without a hole', () => {
     expect(ALL.flatMap(item => linesOf([...itemEffects(item), ...rightEffects(item, undefined, 'all')]).map(l => `${item}: ${plainOf(l.html)}`)).filter(line => /NaN|undefined|null|Infinity| {2}/.test(line))).toEqual([]);
   });
+});
+// The small bonuses of Tags count from the start, but the page tells about Tags only later. Until then they have to be in the numbers.
+it('the side panel leaves out no bonus of a Tag before Tags are shown', () => {
+  const speed = () => gainsOf(boardOfFeel(sewnFeel('lightning2'))!).stats.find(s => s.sort === 'quicker')!;
+  try {
+    hearTags(true); expect(speed().own?.much ?? 0).toBeLessThan(speed().much);
+    hearTags(false); expect(speed().own?.much).toBe(speed().much);
+  } finally { hearTags(true); }
 });

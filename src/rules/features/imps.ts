@@ -11,7 +11,8 @@ import { fedOf } from './fed';
 import { lureOf } from './lure';
 import { grudgesOf } from './grudges';
 import { QUICK } from './kinds/kind';
-import { blowOf, fullHealth, kindOf, paceOf, type ImpKind } from './kinds';
+import { blowOf, fullHealth, isWinding, kindOf, paceOf, type ImpKind } from './kinds';
+import { crowdLasts, LASTING } from './kinds/lasting';
 import { REMADE } from './kinds/remade';
 import { easeOut, roam, roomAt, wayRound } from './kinds/roomy';
 import { reachOf } from './puzzle-board';
@@ -29,7 +30,9 @@ export { IMP } from './kinds/imp';
 export const IMP_STATES = ['sprout', 'idle', 'chase', 'wind', 'pounce', 'tired', 'hurt', 'dead', 'lurk', 'peek', 'rush', 'slash', 'gather', 'bounce', 'tumble', 'swell', 'scoot', 'stunned', 'crouch', 'spring', 'snarl', 'snap', 'peel', 'brace', 'toot', 'blow', 'plug', 'topple', 'emerge', 'slap', 'dive', 'dizzy'] as const;
 export type ImpState = (typeof IMP_STATES)[number];
 
-/** Whom button squash hides people from, and how near they notice them anyway, in tiles. */
+/** Whoever is within so many tiles counts as fighting it too. */
+const CROWD = 11;
+/** Whom Tiptoe Fritters hide people from, and how near they notice them anyway, in tiles. */
 export const SMALL: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'totter', 'whirl', 'bellstilt', 'netter']), BUMPS = 0.9;
 
 /** What a feature can tell an imp to do. */
@@ -88,9 +91,12 @@ export interface Imp {
   provoked: number;
   /** Wind on it slows it down to this part of its speed, see stacks.ts. */
   slowed?: number;
-  /** Until when it moves slowly because it hit someone with a minty dish, and whom it can't see in their smoke, see spices.ts. */
+  /** The same for how fast it winds up and gets over an attack. */
+  heavy?: number;
+  /** What `heavy` was as it began what it does now. It stays so until that is over, so that nothing jumps and the ground shows the right moment. */
+  held?: number | undefined;
+  /** Until when it moves slowly because it hit someone with a minty dish, see spices.ts. */
   numb?: number;
-  lost?: { id: number; until: number };
   /** It does nothing of its own, for looking at blows (situation.ts). */
   rests?: boolean;
   /** How long it is stunned, and when it can be stunned again. */
@@ -101,6 +107,10 @@ export interface Imp {
   readonly orders: ImpOrders | null;
   /** Which parts it is made of, for a kind that has some. */
   form: number;
+  /** So many times the usual health of its kind and step, see kinds/lasting.ts. */
+  lasts?: number;
+  /** The danger of the home it is from and how long it lasts for one person, for whatever has more health against a group (`each` in lasting.ts). for: how many that was made for. */
+  crowd?: { danger: number; alone: number; for: number };
   /** The same object for all parts of one enemy. `band`: which of the wild ones it is. */
   readonly troupe: { band: unknown };
   /** For its kind's own think() to keep numbers in. */
@@ -180,7 +190,7 @@ export class Imps {
 
   /** Nobody goes after people in a safe home, except for those who were sent there, as in a raid. */
   private canFight(imp: Imp, p: Player) { return this.mayGoFor(imp, p) && !this.unseen(imp, p); }
-  private mayGoFor(imp: Imp, p: Player) { return !(imp.lost?.id === p.id && this.adventure.now < imp.lost.until) && this.mayFight(p, imp) && !this.atGarden(p) && (imp.orders !== null || !isHome(this.homes, p)); }
+  private mayGoFor(imp: Imp, p: Player) { return this.mayFight(p, imp) && !this.atGarden(p) && (imp.orders !== null || !isHome(this.homes, p)); }
   /** Whether what they ate hides them from it: until they attack it, bump into it, or a friend of its own calls it. */
   unseen(imp: Imp, p: Player): boolean {
     return !!fedOf(p).hides && SMALL.has(imp.kind) && !isFrom('elite', imp.rank) && imp.target !== p.id && !imp.hitBy.has(this.adventure.key(p)) && far(imp, p) > TOUCH;
@@ -193,14 +203,14 @@ export class Imps {
   /** Whether a place is so close to a fence puzzle that imps stay away from it. */
   atGarden(at: { x: number; z: number }) { return gardenAt(this.gardens, at) !== null; }
 
-  spawn(x: number, z: number, orders: ImpOrders | null, kind: ImpKind = 'imp', rank = 0): Imp | null {
+  spawn(x: number, z: number, orders: ImpOrders | null, kind: ImpKind = 'imp', rank = 0, lasts = 1): Imp | null {
     const { land, now } = this.adventure;
     const own = kindOf({ kind, rank }), { room, form = 0 } = own;
     // Becca wants no enemies in the ruined market, so nothing appears in there, comes in or goes after anyone inside.
     if (!land.isFree(x, z) || land.inMarket(x, z) || (!orders && isHome(this.homes, { x, z })) || (room && roomAt(land, x, z) < room)) return null;
     const imp: Imp = {
-      id: this.next++, kind, rank, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: fullHealth(own, { form }, this.adventure.gear), state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
-      home: { x, z }, returning: false, provoked: -Infinity, stun: { ms: 0, again: 0, over: 0 }, via: null, stroll: { x, z, until: 0 }, orders, form, troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
+      id: this.next++, kind, rank, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: fullHealth(own, { form, lasts }, this.adventure.gear), state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
+      home: { x, z }, returning: false, provoked: -Infinity, stun: { ms: 0, again: 0, over: 0 }, via: null, stroll: { x, z, until: 0 }, orders, form, ...(lasts !== 1 && { lasts }), troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
     };
     this.all.set(imp.id, imp);
     return imp;
@@ -209,16 +219,16 @@ export class Imps {
   /** The other living parts of the same enemy. */
   kin(imp: Imp): Imp[] { return [...this.all.values()].filter(o => o !== imp && o.troupe === imp.troupe && o.state !== 'dead'); }
   private split(imp: Imp, form: number): Imp | null {
-    const { x, z, orders, kind, rank, home } = imp, made = this.spawn(x, z, orders, kind, rank);
+    const { x, z, orders, kind, rank, home } = imp, made = this.spawn(x, z, orders, kind, rank, imp.lasts);
     if (!made) return null;
-    const part: Imp = { ...made, form, home, stun: { ...imp.stun }, troupe: imp.troupe, ...(imp.night && { night: true as const }), target: imp.target, hitBy: new Set(imp.hitBy) };
+    const part: Imp = { ...made, form, home, stun: { ...imp.stun }, troupe: imp.troupe, ...(imp.night && { night: true as const }), ...(imp.crowd && { crowd: { ...imp.crowd } }), target: imp.target, hitBy: new Set(imp.hitBy) };
     this.all.set(part.id, part);
     this.set(part, 'tumble');
     return part;
   }
 
   set(imp: Imp, state: ImpState) {
-    imp.state = state; imp.since = this.adventure.now;
+    imp.state = state; imp.since = this.adventure.now; imp.held = imp.heavy;
     // It has attacked, so hits can stop it again.
     if (state === 'tired') { imp.row = 0; imp.mad = false; }
   }
@@ -265,31 +275,32 @@ export class Imps {
   }
 
   /** Someone hit it. `angle` is the way it is pushed. */
-  strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean }, far = false) {
-    const own = kindOf(imp), blow = { ...hit, far };
-    imp.hp = Math.max(0, imp.hp - (own.takes?.(imp, angle, blow) ?? hit.damage));
+  strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean }, far = false): number {
+    const own = kindOf(imp), blow = { ...hit, far }, took = own.takes?.(imp, angle, blow) ?? hit.damage;
+    imp.hp = Math.max(0, imp.hp - took);
     imp.row++;
     imp.returning = false; imp.provoked = this.adventure.now;
     const dead = imp.hp === 0, maddened = imp.row >= own.temper;
     // Whoever is stunned stays stunned, where it is.
     const drag = !dead && hit.drag;
     if (drag && imp.state === 'stunned') { imp.vx = Math.sin(angle) * hit.push * 1.5; imp.vz = Math.cos(angle) * hit.push * 1.5; }
-    if (!dead && imp.state === 'stunned') return;
+    if (!dead && imp.state === 'stunned') return took;
     const tough = !dead && (own.steady?.(imp) || !drag && imp.mad && imp.state !== 'tired');
     const push = hit.still ? 0 : dead ? own.killPush : drag ? hit.push : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
     const reacts = reactsOf(imp.kind), { pushed = 1, slips = 0 } = own.power ?? {}, goes = push * (dead ? reacts.flies : drag ? 1 : reacts.push * pushed);
     // A nimble one goes off to one side.
     const off = dead || drag ? angle : angle + (slips && imp.row % 2 ? slips : -slips);
     imp.vx = Math.sin(off) * goes; imp.vz = Math.cos(off) * goes;
-    if (tough) return;
+    if (tough) return took;
     const special = dead ? null : own.struck?.(imp, angle, imp.state, blow, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? null;
-    if (special) { if (special !== true) this.set(imp, special); return; }
+    if (special) { if (special !== true) this.set(imp, special); return took; }
     imp.facing = angle + Math.PI;
     imp.mad = maddened;
     imp.barrier = null;
     this.set(imp, dead ? 'dead' : 'hurt');
     // As far as ever, in less or more time. At 0 it is there in one step.
     if (!dead) { const k = slides(reacts.slide), much = slides(1) / (1 - slides(1)) * (1 - k) / k; imp.vx *= much; imp.vz *= much; }
+    return took;
   }
 
   /** Harm that comes on top of a blow, such as a burn. It pushes nobody and stops nothing. Returns whether that was the end of it. */
@@ -320,6 +331,7 @@ export class Imps {
 
   step() {
     for (const imp of this.all.values()) {
+      if (LASTING.each && imp.crowd) this.fit(imp);
       if (this.adventure.gear) this.resent(imp);
       if (!this.leash(imp)) this.think(imp);
       // What throws it back does so as far as ever.
@@ -331,6 +343,18 @@ export class Imps {
       while (imp.trail[0]!.at < now - KEEP_TRAIL) imp.trail.shift();
       if (imp.state === 'dead' && now - imp.since > kindOf(imp).dead * Math.max(1, reactsOf(imp.kind).fall)) this.all.delete(imp.id);
     }
+  }
+
+  /** More health for each further person who is near while it fights. It keeps the share that it had, and has its usual health again once it is back home with nobody after it. */
+  private fit(imp: Imp) {
+    const { crowd } = imp;
+    if (!crowd || imp.state === 'dead') return;
+    const calm = imp.target === null && !imp.returning && imp.state === 'idle', near = calm ? 1 : [...this.adventure.players.values()].filter(p => far(p, imp) < CROWD && this.mayFight(p, imp)).length;
+    const many = calm ? 1 : Math.max(crowd.for, near);
+    if (many === crowd.for) return;
+    const own = kindOf(imp), { gear } = this.adventure, left = imp.hp / fullHealth(own, imp, gear);
+    crowd.for = many; imp.lasts = Math.round(crowd.alone * crowdLasts(imp.kind, crowd.danger, many) * 100) / 100;
+    imp.hp = Math.max(0.1, Math.round(left * fullHealth(own, imp, gear) * 10) / 10);
   }
 
   /** It goes for whoever it has the biggest grudge against. That ends where its leash does, but a taunt pulls it along, also from its way home. */
@@ -496,7 +520,7 @@ export class Imps {
     if (own.think && !imp.rests && imp.state !== 'sprout' && (imp.state !== 'hurt' || own.thinksHurt) && imp.state !== 'dead' && imp.state !== 'stunned') {
       const { adventure } = this, quick = power?.speed ?? 1, seen = this.target(imp), who = seen && (far(imp, seen) <= lose || this.minds(imp, seen)) ? seen : null;
       if (own.think(imp, {
-        adventure, t, who, goal, quick, size: power?.size ?? 1, reach: power?.reach ?? 1, haste: power?.haste ?? 1, full: fullHealth(own, imp, adventure.gear), go: (speed, angle) => go(speed * quick, angle), slow, turn, to, set: state => { if (!this.waits(imp, state)) this.set(imp, state); }, far: at => far(imp, at),
+        adventure, t, who, goal, quick, size: power?.size ?? 1, reach: power?.reach ?? 1, haste: (power?.haste ?? 1) * ((isWinding(imp.state) ? imp.held : imp.heavy) ?? 1), full: fullHealth(own, imp, adventure.gear), go: (speed, angle) => go(speed * quick, angle), slow, turn, to, set: state => { if (!this.waits(imp, state)) this.set(imp, state); }, far: at => far(imp, at),
         may: p => this.canFight(imp, p), keeps: p => this.keeps(imp, p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, blow: damage => blowOf(own, damage, adventure.gear),
         hurt: (p, damage, push) => this.hurt(p, imp, blowOf(own, damage, adventure.gear), to(p), push),
         kin: this.kin(imp), split: form => this.split(imp, form), leave: () => { this.all.delete(imp.id); },

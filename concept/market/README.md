@@ -10,7 +10,7 @@ It needs the game as it was at commit `09a2879e`, with `drawing.patch` on it, be
 4. The slab of the door is the difference between `node village/bake.cjs one door '[["slab",24,-46,8,7,336]]'` and the same with `b` and `noslab`.
 5. From the game's folder: `python3 concept/market/rooms.py` writes where people can walk (`src/rules/market-room.json`) and how high the ground is, `pack.py` the squares, and `slab.py` the door. Changing where people can walk needs a new land in `rules/lands.ts` if worlds already stand on this one.
 
-**The way from the door** (`WAY` in `village/market.ts`) runs through one raised piece of land, `FILLS` tiles to each side or up to the island's edge, because Becca wants everything around the path lifted, without narrow ridges or sea behind them. It keeps as far from the island as it can, so that the low forest isn't in view. The rocks nearer to the viewer are lower (`part_`) and have no trees or tall plants at their rim, so they don't hide whoever walks there. `rooms.py` lets the zone grow only over the sea, so the land of the saved worlds stays the same (`tests/lands.test.ts`).
+**The way from the door** (`WAY` in `village/market.ts`) runs through one raised piece of land, `FILLS` tiles to each side or up to the island's edge, because Becca wants everything around the path lifted, without narrow ridges or sea behind them. It keeps as far from the island as it can, so that the low forest isn't in view. The rocks nearer to the viewer are lower (`part_`) and have no trees or tall plants at their rim, so they don't hide whoever walks there. `rooms.py` lets the zone grow only over the sea, so the land of the saved worlds stays the same (`tests/lands-ahead.test.ts`).
 
 ## The larger plateau of the divided land
 

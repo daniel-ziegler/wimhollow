@@ -46,7 +46,7 @@ export function tryCrops(adventure: Adventure, player: Player) {
   for (let right = -6; right <= 6; right += 1.2) for (let down = -rows * GAP - 1; down <= 1; down += 1.2) { const { x, z } = from(best, right, down); adventure.clearGround(x, z); }
   CROP_IDS.forEach((crop, i) => { const [r, d] = spots[i]!, { x, z } = from(best, r, d); adventure.add('planter', x, z, { crop, stage: RIPE, cover: lovesShade(crop) ? 1 : 0, home: cropInfo(crop).only ?? '' }); });
   const left = from(best, -1.8, 0), empty = from(best, 1.8, 0);
-  adventure.add('planter', left.x, left.z, { crop: 'button_squash', stage: RIPE - 1, until }); adventure.add('planter', empty.x, empty.z);
+  adventure.add('planter', left.x, left.z, { crop: 'bellsquash', stage: RIPE - 1, until }); adventure.add('planter', empty.x, empty.z);
   adventure.moveTo(player, best.x, best.z);
   adventure.give(player, { pail: 1, starberry: 3, shade_cover: 2, elderberry_seed: 4, moonmorel_seed: 4, glowcap_seed: 4, buckwheat_seed: 4 });
   farming.joined!(adventure, player);

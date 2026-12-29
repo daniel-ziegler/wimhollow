@@ -22,7 +22,7 @@ import { moveLand } from './move-land';
 import { beginWith, isNew, newWorldFile, type NewWorld } from './new-world';
 import { Room } from './room';
 import { Save, type Database, type Row } from './save';
-import { bringBack, startOver } from './start-over';
+import { bringBack, keepCopy, startOver } from './start-over';
 import { WildSave } from './wild-save';
 
 /** Friends' worlds are named with this and their id. */
@@ -132,7 +132,7 @@ export class WorldHost extends DurableObject<Env> {
     this.begins = undefined;
     // Only this once: a world that was reset has its tables, and works it out by itself.
     if (begins && wild && adventure) try { beginWith(begins, name, db, wild, adventure.save); } catch (error) { if (error instanceof SaveError) throw error; this.health.failed('What was made ahead for a new world was no use, so it works that out again', error); }
-    const moved = wild && moveLand(db, WORLDS[name], wild, save, adventure?.save, land => this.landOf(land));
+    const moved = wild && moveLand(db, WORLDS[name], wild, save, adventure?.save, land => this.landOf(land), () => keepCopy(db, Date.now()));
     const stands = wild?.land ?? WORLDS[name], land = moved ?? this.landOf(stands);
     this.health.standsOn(stands, WORLDS[name]);
     for (const other of this.lands.keys()) if (other !== stands) this.lands.delete(other);

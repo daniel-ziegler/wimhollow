@@ -7,10 +7,10 @@ export type DishId = keyof typeof DISH_ITEMS;
 export const DISH_IDS = Object.keys(DISH_ITEMS) as DishId[];
 export const isDishId = (value: unknown): value is DishId => typeof value === 'string' && Object.hasOwn(DISH_ITEMS, value);
 
-/** What enemies drop for cooking, see INGREDIENTS_OF in features/drops.ts. Each goes into one special dish. */
-export const FROM_ENEMIES = ['pilfered_sausage', 'grumble_honey', 'scrambled_egg', 'cloud_cheese'] as const;
+/** What enemies drop for cooking, see INGREDIENTS_OF in features/drops.ts. Each goes into three special dishes. */
+export const FROM_ENEMIES = ['pilfered_sausage', 'grumble_honey'] as const;
 /** What the pot takes: every plant that people can eat. Each has at least a dish of three of its kind, except the starlit fruit, which is for special dishes, as is what enemies drop. */
-export const INGREDIENTS = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap', 'unicorn_carrot', 'acorn_squash', 'elderberry', 'lantern_gourd', 'bilberry', 'button_squash', 'moon_truffle', 'heartbeet', 'buckwheat', 'edelweiss', 'starlit_fruit', ...FROM_ENEMIES] as const;
+export const INGREDIENTS = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap', 'unicorn_carrot', 'acorn_squash', 'elderberry', 'bilberry', 'heartbeet', 'buckwheat', 'edelweiss', 'starlit_fruit', ...FROM_ENEMIES] as const;
 export type Ingredient = (typeof INGREDIENTS)[number];
 export const isIngredient = (value: unknown): value is Ingredient => INGREDIENTS.includes(value as Ingredient);
 export const isFromEnemies = (id: Ingredient): id is (typeof FROM_ENEMIES)[number] => FROM_ENEMIES.some(one => one === id);
@@ -42,11 +42,8 @@ export const DISHES: Readonly<Record<DishId, Dish>> = {
   morel_skewers: { mix: ['moonmorel', 'moonmorel', 'moonmorel'], how: 'pan' },
   glowcap_broth: { mix: ['glowcap', 'glowcap', 'glowcap'], how: 'pot' },
   glazed_carrots: { mix: ['unicorn_carrot', 'unicorn_carrot', 'unicorn_carrot'], how: 'pan' },
-  buttered_squash: { mix: ['button_squash', 'button_squash', 'button_squash'], how: 'pan' },
-  truffle_rounds: { mix: ['moon_truffle', 'moon_truffle', 'moon_truffle'], how: 'pan' },
   baked_acorn_squash: { mix: ['acorn_squash', 'acorn_squash', 'acorn_squash'], how: 'oven' },
   elderberry_syrup: { mix: ['elderberry', 'elderberry', 'elderberry'], how: 'pot' },
-  gourd_puree: { mix: ['lantern_gourd', 'lantern_gourd', 'lantern_gourd'], how: 'pot' },
   bilberry_bowl: { mix: ['bilberry', 'bilberry', 'bilberry'], how: 'pot' },
   heartbeet_soup: { mix: ['heartbeet', 'heartbeet', 'heartbeet'], how: 'pot' },
   gilded_porridge: { mix: ['buckwheat', 'buckwheat', 'buckwheat'], how: 'pot' },
@@ -66,24 +63,24 @@ export const DISHES: Readonly<Record<DishId, Dish>> = {
   // One plant twice, so that its buff is the stronger one.
   cloud_jam: { mix: ['dewberry', 'dewberry', 'cloudberry'], how: 'pot' },
   midnight_jam: { mix: ['elderberry', 'elderberry', 'bilberry'], how: 'pot' },
-  stubborn_stew: { mix: ['heartbeet', 'heartbeet', 'moon_truffle'], how: 'pot' },
-  wayfinder_soup: { mix: ['lantern_gourd', 'lantern_gourd', 'unicorn_carrot'], how: 'pot' },
+  stubborn_stew: { mix: ['pilfered_sausage', 'heartbeet', 'heartbeet'], how: 'pot', special: { saves: 0.5 } },
+  wayfinder_soup: { mix: ['acorn_squash', 'acorn_squash', 'bilberry'], how: 'pot', special: { leads: 2 } },
   foragers_hash: { mix: ['unicorn_carrot', 'unicorn_carrot', 'moonmorel'], how: 'pan' },
   squash_roast: { mix: ['acorn_squash', 'acorn_squash', 'bellsquash'], how: 'pan' },
-  tiptoe_fritters: { mix: ['button_squash', 'button_squash', 'cloudberry'], how: 'pan' },
+  tiptoe_fritters: { mix: ['grumble_honey', 'bellsquash', 'bellsquash'], how: 'pan', special: { hides: 2 } },
   // Also a treat for thistlehogs, see TREATS in features/hogs.ts.
   hog_biscuits: { mix: ['buckwheat', 'buckwheat', 'unicorn_carrot'], how: 'pan' },
   // Pies: a mix that people know, a crust of gilded buckwheat, and one last plant that hints at the surprise.
   nutshell_pie: { mix: ['squash_roast', 'buckwheat', 'edelweiss'], how: 'oven', page: 'mountain', special: { shell: 1 } },
-  magpie_pie: { mix: ['foragers_hash', 'buckwheat', 'lantern_gourd'], how: 'oven', page: 'forest', special: { magpie: 1 } },
+  magpie_pie: { mix: ['foragers_hash', 'buckwheat', 'acorn_squash'], how: 'oven', page: 'forest', special: { magpie: 1 } },
   // With a starlit fruit: these always come out boosted.
   shooting_star_pie: { mix: ['dewberry', 'cloudberry', 'starlit_fruit'], how: 'oven', special: { stars: 3 } },
   harvest_moon_crepes: { mix: ['buckwheat', 'buckwheat', 'starlit_fruit'], how: 'pan', special: { bounty: 10 } },
   // With something from an enemy, and two of a plant.
   honey_carrots: { mix: ['grumble_honey', 'unicorn_carrot', 'unicorn_carrot'], how: 'pan', special: { bee: 1 } },
   picnic_skillet: { mix: ['pilfered_sausage', 'acorn_squash', 'acorn_squash'], how: 'pan', special: { lures: 1 } },
-  whirly_omelet: { mix: ['scrambled_egg', 'button_squash', 'button_squash'], how: 'pan', special: { whirls: 1 } },
-  cloud_fondue: { mix: ['cloud_cheese', 'heartbeet', 'heartbeet'], how: 'pot', special: { softens: 1 } },
+  whirly_omelet: { mix: ['pilfered_sausage', 'bellsquash', 'bellsquash'], how: 'pan', special: { whirls: 1 } },
+  cloud_fondue: { mix: ['grumble_honey', 'heartbeet', 'heartbeet'], how: 'pot', special: { softens: 1 } },
 };
 
 /** The same mix always reads the same, whatever went in first. */

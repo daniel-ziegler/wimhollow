@@ -5,17 +5,23 @@ import { ENERGY_PATCHES, RELEASES, SPIRIT } from '../spirit';
 import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import { buildOf, FOR_NOW, type Build, type SlotBuild } from './build';
-import { enemiesNear, isDown, KILLED, zap } from './combat';
+import { enemiesNear, freeAt, isDown, KILLED, zap } from './combat';
 import type { Feature } from './feature';
+import { glowOf } from './glow';
 import { LET_GO, prolong, rushes } from './release';
 import { hasPlenty, refill } from './spirit';
 
+/** Until when a Full Moon goes on for someone whose right click took the energy that it needs. Some right clicks ask for the board only as their blows land, and those would lose it by their own price. */
+const brimming = new WeakMap<Player, number>();
+/** Before a right click is paid: whether the Full Moon works for it. */
+export const brims = (adventure: Adventure, player: Player): boolean => !!buildOf(adventure, player).slots.weapon?.brims && hasPlenty(player);
+export const keepsBrimming = (adventure: Adventure, player: Player) => { brimming.set(player, freeAt(adventure, player)); };
 /** Boards with a Full Moon or a Rush at work, so that each is made only once. */
 const lits = new WeakMap<Build, Map<string, Build>>();
 FOR_NOW.push((adventure, player, build) => {
   const { weapon } = build.slots;
   if (!SPIRIT.on || !weapon) return build;
-  const fuller = weapon.brims && hasPlenty(player) ? 1 + weapon.brims : 1, faster = rushes(adventure, player) ? 1 + RELEASES.yellow.quicker : 1;
+  const fuller = weapon.brims && (hasPlenty(player) || adventure.now < (brimming.get(player) ?? 0)) ? 1 + weapon.brims : 1, faster = rushes(adventure, player) ? 1 + RELEASES.yellow.quicker : 1;
   if (fuller === 1 && faster === 1) return build;
   const key = `${fuller} ${faster}`, made = lits.get(build) ?? lits.set(build, new Map()).get(build)!, old = made.get(key);
   if (old) return old;
@@ -35,7 +41,7 @@ LET_GO.push((adventure, player, kind) => {
 /** They come down wherever they have walked to meanwhile, and hit everyone around them there. */
 function comesDown(adventure: Adventure, player: Player, drums: number) {
   const { damage, reach, stagger, push } = ENERGY_PATCHES.ring;
-  for (const who of enemiesNear(adventure, player, reach)) zap(adventure, player, who, Math.atan2(who.x - player.x, who.z - player.z), { damage: Math.round(damage * drums), stagger, push });
+  for (const who of enemiesNear(adventure, player, reach)) zap(adventure, player, who, Math.atan2(who.x - player.x, who.z - player.z), { damage: Math.round(damage * drums * glowOf(adventure, player)), stagger, push });
 }
 // With yellow, the Kettle Drum keeps a Rush going.
 KILLED.push((adventure, player) => {
@@ -47,7 +53,7 @@ KILLED.push((adventure, player) => {
 const drank = new WeakMap<Player, { dash: number; at: number }>();
 export const energy: Feature = {
   gear: true,
-  left(_, player) { drank.delete(player); falling.delete(player); },
+  left(_, player) { drank.delete(player); falling.delete(player); brimming.delete(player); },
   step(adventure) {
     if (!SPIRIT.on) return;
     for (const player of adventure.players.values()) {

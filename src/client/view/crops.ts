@@ -89,16 +89,12 @@ const SEEDS: Record<Exclude<CropId, 'gem'>, () => THREE.BufferGeometry> = {
   // A star that is a little fat.
   starberry: () => join([round(ball(12, 9), STARS, O, O, [0.085, 0.085, 0.06]), ...Array.from({ length: 5 }, (_, i) => round(petal({ long: 0.17, wide: 0.12, thick: 0.05, tip: 1.6, belly: 0.25, rows: 5 }), STARS, O, [0, 0, i / 5 * TAU]))]),
   elderberry: drop([0x17123c, 0x3a3282, 0x8580cf], 0.24, 0.29, stripes(0x17123c, 4)),
-  lantern_gourd: drop([0xd98a4a, 0xffdc9a, 0xfff6dc], 0.34, 0.38, rimmed),
   acorn_squash: drop([0xa8744a, 0xe9c48a, 0xfff0cc], 0.34, 0.36, rimmed),
   unicorn_carrot: drop([0x8a5a3c, 0xd9a86a, 0xf5d8a4], 0.19, 0.33, stripes(0x8a5a3c, 6)),
   bilberry: drop([0x25358a, 0x4a6ae0, 0xa8c2ff], 0.25, 0.27, stripes(0x25358a, 5)),
   buckwheat: drop([0xb4702f, 0xffcf55, 0xfff0b0], 0.3, 0.32, stripes(0xb4702f, 3)),
-  button_squash: drop([0xc9a2a4, 0xfbe6cf, 0xfffaf0], 0.36, 0.36, rimmed),
   heartbeet: drop([0x6d1a4c, 0xc4387c, 0xf07fae], 0.29, 0.27, stripes(0x6d1a4c, 4)),
-  moon_truffle: spore([0x9a90c4, 0xe8ecf8, 0xffffff], [0x8a94cc, 0xa7b4dc, 0xc4cef0]),
   glowcap: spore([0x3565ae, 0x72bdea, 0xc9f0fa], [0xcdeef2, 0xfffdf0, 0xffffff]),
-  rose_truffle: spore([0xa8406e, 0xf08cae, 0xffc8d6], [0xffd6dc, 0xfff0ec, 0xffffff]),
 };
 const seeds = (crop: keyof typeof SEEDS) => (): Shape => ({ solid: three(SEEDS[crop]) });
 

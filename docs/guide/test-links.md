@@ -4,6 +4,8 @@ Read this before you hand anything to a person to try. A test link opens the gam
 
 **Everything on offer in `/?test=feel` puts people right in it.** The plain link begins with the first thing that waits for them, and “Next”, “Try it”, a link to one entry and a reload all set up its gear, patches, enemies, friends, waves and food. `npm run build && npm run lab:opens` tries every one of these ways in a browser (`--only shield-taps` for one, `--all` with the old ones too, `--log` to see each). `npm run lab` and the workflow run it before they put anything online, and so does `git push` to the lab branch (`scripts/lab/hook.mjs`). If it says WRONG, fix the entry or the page, never the check. A new kind of thing that an entry can set up needs a line in `client/ui/features/feel-ready.ts`.
 
+**There are two lists, and together they ask about everything.** `/?test=feel` has combat and the Patchwork (`client/fresh.ts`), and `/?test=rest` everything else, whoever made it (`client/fresh-rest.ts`): crafting, cooking, farming, puzzles, story, map and screens. Each line there opens a page that is there already, a line of `fresh-craft.ts` or a stage, and says whose it is, its task on the board and whether the prototype has it. In all lists, `covers` names other lines that the same answer settles, so that nobody is asked twice. Add a line when you want an answer to something that isn't combat.
+
 **One address, always logged in, and it shows the lab.** `/?test=…` at the prototype's address shows the newest build of the **lab**, the branch named in `src/rules/lab.ts`, with things that aren't in the normal game yet. Only the page comes from there (`src/server/lab.ts`). Comments, answers and the login stay the prototype's, and since a test page runs in the browser alone, no shared world meets the lab. A push to that branch is there about a minute later, without a merge. If the lab doesn't answer, the prototype's own page opens (the header `X-Lab` says why). So:
 
 - What you merge into `prototype` shows on the test pages once the lab branch has it too.
@@ -36,6 +38,7 @@ What can be asked for, also together. Names are the ids in the code, `*5` is how
 | --- | --- |
 | `wear=moonsliver,silver_knives,leather_boots,fire_pendant,buckle` | Puts these on: a main hand, an off-hand, boots, a pendant and one patch. Without a main hand it is the Wooden Sword |
 | `first` | The very first visit to the Patchwork: only the two white pockets, nothing on them yet. With `wear` and `bag=ladybird` it is what a new player sees (`/?test=first-patch`) |
+| `step=4` | The Patchwork as it is when that step of the patches opens (`rules/patch-order.ts`): the gear, the pockets and every patch people can know by then. `plan=` is an order that somebody made. `/?test=patches` has all steps on one screen, and a bar goes from step to step while you play |
 | `bag=branch*10,gem_seed*3` | Has these in the bag |
 | `foes=imp*5,cub` | These come at once, up the screen from you, and again 2.5 seconds after the last one fell or you did. The ids are in `rules/features/kinds/index.ts`. `foes=wartlock`, `seamantis` or `bellwether` calls that giant |
 | `still` | The enemies only stand there, never hit back and never fall |
@@ -59,7 +62,9 @@ Without `world` you are in the **meadow** (`rules/meadow.ts`), open grass with n
 
 **One click puts gear on.** On test links, a click on a weapon, off-hand, boots or pendant in the bag wears it at once, also in a fight (`client/ui/quick-gear.ts`, `rules/features/quick-gear.ts`). The real game's bag still asks for the slot. A page with its own way to put things on, such as `?test=feel`, takes the click with `onQuickGear`.
 
-**It has to stay fast.** Don't put anything into the meadow for everyone: let a link ask for it. `npm run load-speed` compares the link with the whole game after a build. GitHub runs it after each merge and fails if the link got slow.
+**It has to stay fast.** Don't put anything into the meadow for everyone: let a link ask for it. `npm run load-speed` compares the link with the whole game after a build. GitHub runs it after each merge and fails if the link got slow. What takes long and nobody needs at once there is made after the page opened: ask `QUICK` in `client/address.ts`, and do it in small parts with `gently` (`client/view/ahead.ts`), as the small map does.
+
+**The next line of `/?test=rest` is ready before anyone asks for it.** Each line there is a page of its own, so Chrome and Edge on a computer open the next one in the background (`client/ui/next-ready.ts`), and its world stands still until somebody comes (`client/waiting.ts`). Whatever a page does at its start happens there too, before anyone sees it: ask `isWaiting()` first if that would be heard, sent or kept. In Playwright this is off, so try it in a browser of your own.
 
 **It is always the newest game,** because it is the same page with the same code and not a copy. So don't make a page of its own with a copy of the game for people to try. Each merge to `prototype` is in the links there about a minute later. For work that isn't merged yet, push your branch: its test copy has the same links, and `?test` needs no code there. What changes on `main` arrives once it is merged into `prototype`, see `live-game.md`.
 
@@ -86,6 +91,8 @@ Whatever the game doesn't know, it says on the screen. Open your link once befor
 - **Sliders** for the numbers of the rules are in `client/ui/features/craft-knobs.ts`, one line for each group.
 
 **`/?test&show=numbers&foes=imp*4&still&space=1.5` is for the look of the damage numbers** (`client/ui/features/damage.ts`): the game's own look, whose size, motion, colors and strong hits can be changed, or all looks side by side, one over each enemy. "Copy this look" makes the link, with `&numbers=` in it.
+
+**To compare a place with how it looked before,** give its look a switch in `client/view/prettier.ts` and a line in `client/ui/features/look-try.ts`, which has buttons for before and new, day and night, and a few spots there: `/?test=crystal-night`, `springs-meadow` and `brook-flowers`. Once it is decided, take the switch out.
 
 **To give a link a name,** add a line to `src/client/test-links.ts`. What stands in the address goes before what the name stands for, so `/?test=slot&foes=cub*3` works too. `?test=feel` and its lines take `fight=` instead.
 
@@ -116,7 +123,7 @@ If a merge isn't there after ten minutes, look at the last run of `lab.yml` on G
 
 **Whatever is only for trying stands outside the game's own windows,** in the panels at the sides or the bar at the top, never in the bag, the Patchwork or another window of the game. Otherwise whoever tests can't tell what players will get, and comments on things that aren't in the game.
 
-**Everything on these pages has one place, and nothing lies over anything at any window size** (`client/ui/newer.css`). The bar at the top is the only one: the thing being tried, its answers, "Load the latest" and how many are left. The list takes the place of the left side while it is open. Sections go into the sides (`sides.ts`), and what belongs to the fight goes into the strip at the bottom. Don't add a floating box or a second button for something that is there already. H hides all of it.
+**Everything on these pages has one place, and nothing lies over anything at any window size** (`client/ui/newer.css`). The bar at the top is the only one: the thing being tried, its answers, "Load the latest" and how many are left. The list takes the place of the left side while it is open. Sections go into the sides (`sides.ts`), and what belongs to the fight goes into the strip at the bottom. Don't add a floating box or a second button for something that is there already. L hides all of it, because H goes home in the game.
 
 - **Merge early, then go on testing.** Add your entry to `FRESH` or `FRESH_CRAFT` with `tests: 'running'`, which shows as "Early, still being tested". Take it to `'done'` with a later merge.
 - **`name` is a title that says it all:** the weapon or part first, then what changed, in up to about 45 letters. "Spear: faster dash", not "New dash". People have thirty of these and read only the title. Give the new name when you raise `round`. When it answers a comment, the comment gets the same title through `--entry` (`docs/notes.md`).
@@ -133,3 +140,5 @@ If a merge isn't there after ten minutes, look at the last run of `lab.yml` on G
 **The menus of both pages stay small.** The right side has groups, one open at a time (`HOME` in `ui/sides.ts`). For combat these are Gear, Elements, Patches, Enemies, Enemy settings and Mix anything. Put new buttons into one of these and not into a section of their own. What is rarely needed goes into a folded line (`more()` in `try-parts.ts`). A switch between new and before goes away once it is decided. A line in `fresh.ts` or `fresh-craft.ts` that says “under Elements” or “under Cooking” opens the group of that name by itself.
 
 **A puzzle:** `/?stage=cave&puzzle=hogs-small` begins beside the sign of any puzzle, asleep and with only its last move left. The word is a garden's board or the place of stacked stones (`cairns1`), see `rules/features/puzzle-places.ts`. For the first trail use `/?stage=forest-path&puzzle=pen`, and for the mountain `/?stage=mountain&puzzle=mole-1`.
+
+**A new or changed sound or picture for the lab goes in `src/client/` and is imported there, never in `public/`.** The test pages at the prototype's address get only `/assets/…` from the lab (`server/lab.ts`). For a name in `public/` they get the prototype's file, which is older or missing, and nothing says so. Wim's hello was silent because of that.

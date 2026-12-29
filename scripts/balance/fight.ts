@@ -6,10 +6,11 @@ import { FEATURES } from '../../src/rules/features';
 import { buildOf, type Build } from '../../src/rules/features/build';
 import { healthOf, isDown } from '../../src/rules/features/combat';
 import { liftPockets, lay } from '../../src/rules/features/patchwork';
+import { rightOf } from '../../src/rules/clicks';
 import { isRaised } from '../../src/rules/features/shield';
-import { FIRST } from '../../src/rules/features/bosses/alike';
+import { FIRST, healthFor } from '../../src/rules/features/bosses/alike';
 import { Bellwether } from '../../src/rules/features/bosses/bellwether';
-import { isIn } from '../../src/rules/features/bosses/marks';
+import { ahead, inLane, isIn, outOf, type Mark } from '../../src/rules/features/bosses/marks';
 import { Seamantis } from '../../src/rules/features/bosses/seamantis';
 import { BOSS_IDS, grudgesOf, TOAD_ID } from '../../src/rules/features/grudges';
 import { TOAD, toadOf, wakeToad } from '../../src/rules/features/toad';
@@ -21,12 +22,18 @@ import { World, type Player } from '../../src/rules/world';
 
 // "NEW=off npm run balance" fights the older version of a boss, where there are two.
 useRemade(process.env.NEW !== 'off');
+// They leave a marked place by the shortest way and dash through rings and turning lightning, as people learn to. "DODGE=old" is how they were before: straight away from the boss, and blind to everything without a mark.
+const CLEVER = process.env.DODGE !== 'old';
+// "MORE=0.8,1.1,1.2" gives the Seamantis, the Wartlock and the Tollstorm so much more health for each further person.
+export const MORE = (process.env.MORE ?? '').split(',').filter(Boolean).map(Number);
 // "FIRST=on" gives the Wartlock and the Bellwether the health of a gentle first meeting.
 FIRST.on = process.env.FIRST === 'on';
 
+const HOLDS = new Set<string>(['storm_staff', 'silver_shield']);
+
 export type BossName = 'seamantis' | 'wartlock' | 'bellwether';
 export type Pieces = readonly (readonly (string | number)[])[];
-export interface Result { won: boolean; seconds: number; downs: number; stuns: number; blocks: number; taken: number[]; healed: number[]; aimed: number[]; dealt: number; /** How often the boss did what. */ acts: Record<string, number> }
+export interface Result { won: boolean; seconds: number; downs: number; stuns: number; blocks: number; taken: number[]; healed: number[]; aimed: number[]; dealt: number; /** How often the boss did what. */ acts: Record<string, number>; /** For each attack: the harm of all its hits, how many hits, how many people were hit at the same moment on average, and whom it knocked out. */ blame: Record<string, { harm: number; hits: number; at: number[]; downs: number }> }
 
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
 const random = (seed: number) => { let n = seed; return () => (n = (n * 48271) % 2147483647) / 2147483647; };
@@ -46,12 +53,12 @@ export function equip(adventure: Adventure, player: Player, pieces: Pieces): str
 }
 
 /** skill: how likely someone sees an attack coming in time, and how much of the time that they could hit they do. */
-export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as BossName, health = 0, skill = 0.4, seed = 1, most = 300 } = {}): Result & { builds: Build[] } {
+export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as BossName, health = 0, skill = 0.4, seed = 1, most = 300, rights = false } = {}): Result & { builds: Build[] } {
   let now = 1e12;
   const luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, { spawn } = OPEN;
-  const world = new World(OPEN as never), result: Result = { won: false, seconds: most, downs: 0, stuns: 0, blocks: 0, taken: roles.map(() => 0), healed: roles.map(() => 0), aimed: roles.map(() => 0), dealt: 0, acts: {} };
+  const world = new World(OPEN as never), result: Result = { won: false, seconds: most, downs: 0, stuns: 0, blocks: 0, taken: roles.map(() => 0), healed: roles.map(() => 0), aimed: roles.map(() => 0), dealt: 0, acts: {}, blame: {} };
   interface Danger { x: number; z: number; r: number; seen: number; until: number; id: number }
-  let dangers: Danger[] = [], serial = 0;
+  let dangers: Danger[] = [], serial = 0, doing = () => 'other';
   interface Bot { p: Player; pieces: Pieces; seq: number; health: number; minds: Map<string, boolean>; dash: number; dashAt: number; rests: number; from: Record<string, number> }
   const bots: Bot[] = [], of = (id: number) => bots.findIndex(b => b.p.id === id);
   const adventure = new Adventure(world, NEW_ADVENTURE, {
@@ -66,7 +73,7 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
         else if (n.t === 'drop') add(n.x, n.z, TOAD.rain.radius, 1650, 350);
       } else if (feature === 'guard' && n.block && n.clean) result.blocks++;
       else if (feature === 'healing' && 'heal' in n) { const i = of(n.heal); if (i >= 0) { result.healed[i]! += n.much; bots[i]!.from[n.from] = (bots[i]!.from[n.from] ?? 0) + n.much; } }
-      else if (feature === 'combat' && 'bit' in n && n.health === 0) result.downs++;
+      else if (feature === 'combat' && 'bit' in n) { const by = result.blame[doing()] ??= { harm: 0, hits: 0, at: [], downs: 0 }; by.hits++; by.at.push(now); if (n.health === 0) { result.downs++; by.downs++; } }
     },
   }, true, true);
   roles.forEach((pieces, i) => { const p = world.join(`P${i}`, 0 as never, { x: spawn.x + (i - 1) * 1.5, z: spawn.z + 5, facing: Math.PI }); adventure.joined?.(p); equip(adventure, p, pieces); bots.push({ p, pieces, seq: 0, health: 0, minds: new Map(), dash: 0, dashAt: 0, rests: 0, from: {} }); });
@@ -77,6 +84,11 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
   if (health) { if (other) Object.defineProperty(other, 'alone', { value: health }); else Object.assign(TOAD.gear, { health }); }
   if (other) { for (const { p } of bots) adventure.give(p, { golden_thimble: 1, sky_bell: 1 }); other.arrive(); } else wakeToad(adventure, spawn, true);
   let act = '', attack = 0;
+  if (other && MORE.length) Object.defineProperty(other, 'full', { get: () => healthFor(other.alone, other.crowd, which === 'seamantis' ? MORE[0]! : MORE[2]!) });
+  if (toadOf(adventure) && MORE.length) (TOAD.group as { more: number }).more = MORE[1]!;
+  // What is in the air or on the ground can still hit while the boss does something else.
+  let cause = ''; doing = () => cause || act;
+  if (other) for (const name of ['live', 'hurtIn'] as const) { const was = (other as any)[name]?.bind(other); if (was) (other as any)[name] = (...all: any[]) => { if (name === 'live') cause = 'lambs'; else if (!cause && all[0].shape === 'spot' && all[0].radius < 2) cause = 'bolts'; const mine = cause; was(...all); if (mine) cause = ''; }; }
   for (let i = 0; i < most * 1000 / STEP_MS; i++) {
     now += STEP_MS;
     const toad = other ? null : toadOf(adventure), boss = other ?? toad;
@@ -87,7 +99,7 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
     const minds = grudgesOf(adventure).against(other ? BOSS_IDS[other.kind] : TOAD_ID), age = (toad?.age ?? 0) * STEP_MS / 1000, marks = other?.dangers ?? [];
     for (const [k, b] of bots.entries()) {
       const { p } = b, me = healthOf(adventure, p), { slots } = buildOf(adventure, p);
-      if (me.health < b.health) result.taken[k]! += b.health - me.health;
+      if (me.health < b.health) { result.taken[k]! += b.health - me.health; }
       b.health = me.health;
       if (minds === p) result.aimed[k]! += STEP_MS / 1000;
       if (isDown(adventure, p)) continue;
@@ -95,17 +107,21 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
       let dx = 0, dz = 0, flees = false, hurry = false;
       const away = (at: { x: number; z: number }, much: number) => { const d = Math.hypot(p.x - at.x, p.z - at.z) || 0.01; dx += (p.x - at.x) / d * much; dz += (p.z - at.z) / d * much; flees = true; };
       for (const d of dangers) if (now >= d.seen && Math.hypot(p.x - d.x, p.z - d.z) < d.r + 0.25 && notices(`d${d.id}`)) away(d, 2);
-      const gap = Math.hypot(p.x - boss.x, p.z - boss.z), dir = Math.atan2(boss.x - p.x, boss.z - p.z), shield = slots.offhand?.item === 'acorn_shield', staff = slots.weapon?.item === 'bloom_staff';
+      const gap = Math.hypot(p.x - boss.x, p.z - boss.z), dir = Math.atan2(boss.x - p.x, boss.z - p.z), shield = slots.offhand?.item === 'acorn_shield', staff = slots.weapon?.item === 'bloom_staff' || slots.weapon?.item === 'cloud_staff', bow = slots.weapon?.item === 'willow_bow' || slots.weapon?.item === 'ramhorn_bow';
       const comes = toad ? toad.act === 'smash' && age > 0.3 && age < TOAD.smash.lands && Math.hypot(p.x - toad.aim.x, p.z - toad.aim.z) < TOAD.smash.radius + 0.3
         || (toad.act === 'slash' && age > 0.2 && age < TOAD.slash.lands || toad.act === 'double' && age < 0.95) && gap < TOAD.slash.radius + 0.2
         : marks.some(m => m.since > 0.3 && isIn(m.mark, p));
+      const mark = CLEVER && other ? marks.find(m => m.since > 0.3 && isIn(m.mark, p))?.mark : undefined, storm = CLEVER && other instanceof Bellwether ? other as unknown as { rings: { x: number; z: number; radius: number }[]; wheel: { way: number; on: boolean; side: number } | null } : null;
+      // A ring that is about to arrive, or an arm that is about to sweep over them.
+      const sweeps = !!storm && (storm.rings.some(r => { const d = Math.hypot(p.x - r.x, p.z - r.z) - r.radius; return d > 0 && d < 0.7; }) || !!storm.wheel?.on && [0, 1, 2].some(i => { const way = storm.wheel!.way + i / 3 * Math.PI * 2 + storm.wheel!.side * 0.2, { along, aside } = inLane(boss, way, p); return along > 0 && along < 9 && Math.abs(aside) < 0.7; }));
       if (shield) {
         // Up just before a blow, and down again.
         const wants = comes && notices(`a${attack}`);
         if (wants !== isRaised(adventure, p)) FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir, up: wants });
-      } else if (comes && notices(`a${attack}`)) { away(toad?.act === 'smash' ? toad.aim : boss, 2); hurry = true; }
-      const wanted = staff ? 5 : toad ? 3.2 : 2.8;
-      if (!flees) { if (gap > wanted + 0.1) { dx = boss.x - p.x; dz = boss.z - p.z; } else if (staff && gap < 4.2) away(boss, 1); }
+      } else if (comes && notices(`a${attack}`)) { if (mark) { const to = ahead({ x: 0, z: 0 }, outOf(mark as Mark, p), 2); dx += to.x; dz += to.z; flees = true; } else away(toad?.act === 'smash' ? toad.aim : boss, 2); hurry = true; }
+      else if (sweeps && notices(`s${Math.floor(now / 400)}`)) hurry = true;
+      const wanted = bow ? 5.5 : staff ? 5 : toad ? 3.2 : 2.8;
+      if (!flees) { if (gap > wanted + 0.1) { dx = boss.x - p.x; dz = boss.z - p.z; } else if ((staff || bow) && gap < 4.2) away(boss, 1); }
       const long = Math.hypot(dx, dz);
       if (!b.dash && p.charge >= 1 && now > b.dashAt && hurry) { b.dash = 1; b.dashAt = now + 1000; }
       const face = dir, dash = b.dash;
@@ -118,7 +134,11 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
       const others = bots.map(o => o.p).filter(o => o !== p && !isDown(adventure, o) && Math.hypot(o.x - p.x, o.z - p.z) < 7), share = (o: Player) => { const h = healthOf(adventure, o); return h.health / h.most; };
       const weak = [...others].sort((a, c) => share(a) - share(c))[0];
       if (staff) FEATURES.combat.ask!(adventure, p, { punch: dir, seen: now, at: weak && share(weak) > share(p) + 0.25 ? [p.x + 5 * Math.cos(dir), p.z - 5 * Math.sin(dir)] : weak ? [weak.x, weak.z] : null } as never);
-      else if (gap < 3.7) FEATURES.combat.ask!(adventure, p, { punch: dir, seen: now });
+      else if (gap < (bow ? 8 : 3.7)) {
+        // A right click whenever one is ready, but not the kinds that people hold, which begin another way.
+        if (rights && !shield && slots.pendant && rightOf(slots.weapon!.item) && !HOLDS.has(slots.weapon!.item)) FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir, x: boss.x, z: boss.z });
+        FEATURES.combat.ask!(adventure, p, { punch: dir, seen: now });
+      }
       if (gap < 8 && slots.pendant) { if (slots.pendant.item === 'fire_pendant') FEATURES.fireball.ask!(adventure, p, { cast: dir }); else FEATURES.abilities.ask!(adventure, p, { press: 'pendant', dir }); }
     }
     world.step(STEP_MS); adventure.step(); other?.tick();

@@ -79,15 +79,15 @@ export function between(a: Blade, b: Blade, t: number): Blade {
   return { yaw: both(a.yaw, b.yaw), elev: both(a.elev, b.elev), wrist: both(a.wrist, b.wrist), roll: both(a.roll, b.roll), far: both(a.far, b.far), loose: both(a.loose, b.loose),
     hands: { yaw: both(a.hands?.yaw, b.hands?.yaw), elev: both(a.hands?.elev, b.hands?.elev) }, second: { at: both(a.second?.at, b.second?.at), firm: both(a.second?.firm, b.second?.firm) } };
 }
-/** Where a sword is worn: across the back, with its grip over the shoulder of the sword arm. */
-const WORN = { at: new THREE.Vector3(-9.5, 30.5, -7), turn: new THREE.Quaternion() };
+/** Where a sword is worn: across the back, with its grip behind the shoulder of the sword arm. It is so far behind them that it stays out of the hood, also as they walk and dash. */
+const WORN = { at: new THREE.Vector3(-12, 28.5, -12), turn: new THREE.Quaternion() };
 /** A longer one lies flatter, so that its point stays off the ground. */
 /** A spear lies across the back, held at its middle. */
 const WORN_SPEAR = { at: new THREE.Vector3(3, 17, -9.5), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.65)) };
 /** The Silver Staff and Ram's bow are longer than people are high, so on the back they lie flatter and higher up, with their lower end above the ground. */
 const WORN_STAFF = { at: new THREE.Vector3(10, 24, -9.5), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -1.1)) };
-const WORN_LONG = { at: new THREE.Vector3(-13, 32.5, -8.5), turn: new THREE.Quaternion() };
-for (const [worn, x, y, z] of [[WORN, 0.56, -0.79, -0.24], [WORN_LONG, 0.86, -0.5, -0.06]] as const) {
+const WORN_LONG = { at: new THREE.Vector3(-16, 28, -16.5), turn: new THREE.Quaternion() };
+for (const [worn, x, y, z] of [[WORN, 0.7, -0.71, -0.12], [WORN_LONG, 0.9, -0.44, -0.08]] as const) {
   const down = new THREE.Vector3(x, y, z).normalize(), behind = new THREE.Vector3(0, 0, -1), side = new THREE.Vector3().crossVectors(down, behind).normalize();
   worn.turn.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, down, new THREE.Vector3().crossVectors(side, down)));
 }
@@ -640,7 +640,8 @@ export class PeopleView {
     this.time += seconds;
     let made = 0;
     // Someone who picked their look, or puts on another hood or outfit, gets a new figure.
-    for (const [id, figure] of this.figures) if (!people.has(id) || figure.wears !== wearsOf(people.get(id)!) || (!figure.wears && figure.dress?.hood !== people.get(id)!.outfit?.hood)) {
+    // So does a number that is someone else's now: they start over whenever the world does, and people come back in any order.
+    for (const [id, figure] of this.figures) if (!people.has(id) || figure.label.textContent !== people.get(id)!.name || figure.wears !== wearsOf(people.get(id)!) || (!figure.wears && figure.dress?.hood !== people.get(id)!.outfit?.hood)) {
       figure.label.remove(); this.group.remove(figure.group); figure.flash.dispose(); figure.held?.limbs?.shape.dispose(); figure.cloth.dispose(); figure.joined?.dispose(); figure.dress?.dispose(); this.figures.delete(id); blossoms.delete(id); wielded.delete(id); carriedOn.delete(id);
     }
     for (const person of people.values()) {
@@ -710,7 +711,7 @@ export class PeopleView {
       if (PARTS_SEEN.on && person.id === you) PARTS_SEEN.seen.push({ seconds, at: this.limbs(figure) });
       figure.joined?.follow();
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
-      figure.label.hidden = !seen;
+      figure.label.hidden = !seen || person.shows === 'homeward_button' || (person.pose?.lift ?? 0) > 0.6; // on the way home, the stone or they are where their name was
       figure.label.classList.toggle('you', person.id === you);
       // A friend who is hurt shows how much health they have left, so that whoever heals sees who needs it.
       const well = person.id === you ? 1 : Math.round(person.well * 50) / 50;

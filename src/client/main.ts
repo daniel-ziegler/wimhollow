@@ -4,7 +4,7 @@ import { isHalted } from './pace';
 import './ui/unchanged';
 import './ui/sideways';
 import { keepStates } from './ui/states';
-import { APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, OURS, query, SOLO, STAGE, START, TRY, WORLD } from './address';
+import { REST, APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, OURS, query, SOLO, STAGE, START, TRY, WORLD } from './address';
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
@@ -38,6 +38,8 @@ import type { LookNews } from '../rules/features/look';
 import { hasWim } from '../rules/features/wim';
 import type { OutfitNews } from '../rules/features/outfits';
 import { Colors, type Kept as KeptLook } from './ui/colors';
+import { madeAhead } from './land-ahead';
+import { isWaiting, standStill, whileWaiting } from './waiting';
 import { Lab } from './ui/lab';
 import { Notes, type Around } from './ui/notes';
 import { device, SpeedPanel } from './ui/speed';
@@ -116,10 +118,11 @@ let pointed: { x: number; z: number } | null = null, pointedAt: { x: number; z: 
 // full), then the screen for your look if you have none yet, then the world. Whatever takes long is made behind the loading screen, in steps, so that nothing stutters once it is gone.
 const loading = new Loading();
 fetchPictures();
+const ahead = madeAhead(world, alone || KEEPS);
 if (OURS && !TRY) void askWimLines();
 // Whoever comes back from the page /wim hears the new words right away.
 if (OURS && !TRY) { window.addEventListener('focus', () => void askWimLines()); document.addEventListener('visibilitychange', () => { if (!document.hidden) void askWimLines(); }); }
-try { sessionStorage.removeItem('script-tries'); } catch { /* private browsing */ }
+try { sessionStorage.removeItem('loaded-anew'); } catch { /* private browsing */ }
 /** Whether everything that doesn't depend on who comes in is made, whether the loading screen is gone, and who wants in meanwhile. */
 let prepared = false, loaded = false, waiting: string | null = null;
 /** If a step fails, the page says so. When it could go on after all, the next step's words take the place of these. */
@@ -142,7 +145,8 @@ if (FRIENDS !== null && chosen === null) location.replace(START);
 const hot = window.claude?.hot, keptBefore = new Promise<unknown>(done => { if (alone && hot?.ready) hot.ready(done); else done(null); });
 
 await loading.step('Growing the forest…', 0.3, 1);
-const game = new Game(WORLDS[world], message => connection?.send(message) ?? false, ADVENTURES[world]?.gear, ADVENTURES[world]?.intro);
+const { map: landMade, begins } = await ahead;
+const game = new Game(WORLDS[world], message => connection?.send(message) ?? false, ADVENTURES[world]?.gear, ADVENTURES[world]?.intro, landMade);
 if (game.intro) ringed.around = game.land.map.mantis ?? null;
 await loading.step('Growing the forest…', 0.55, 1.5);
 const lost = new Lost(canvas, alone);
@@ -206,8 +210,8 @@ const recorder = new Recorder({
 });
 const usingNow = () => { const target = adventuring?.using; if (!target) return null; const { word, name } = 'word' in target ? target : useOf(target); return `${word}: ${name}`; };
 // In every world of the prototype, but not on the live game or a page for trying one thing.
-if (STAGE !== null || (!TRY && OURS)) stagesMenu(STAGE === null ? null : game.land.map);
-if (adventuring && OURS && (STAGE !== null || !TRY)) goToMenu(game, go => connection?.send({ t: 'ask', feature: 'testing', ask: { go } }));
+if (REST === null && (STAGE !== null || (!TRY && OURS))) stagesMenu(STAGE === null ? null : game.land.map);
+if (adventuring && OURS && REST === null && (STAGE !== null || !TRY)) goToMenu(game, go => connection?.send({ t: 'ask', feature: 'testing', ask: { go } }));
 if (adventuring) {
   noted = { game, view, world, alone: alone || solo, using: usingNow, say: text => hud.notice(text), pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null), ready: () => loaded && !lost.shown && !colors?.isOpen && game.me !== undefined };
   notes.offer();
@@ -235,7 +239,7 @@ if (alone) {
     const { at, moved, colors: picks } = (kept ?? {}) as Kept;
     if (picksLook) pickLook(picks);
     // A Bellstilt is tall, so trying one begins in a clearing.
-    const own = new Alone(world, game.land.map, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined));
+    const own = new Alone(world, game.land.map, receive, at ?? startAt ?? (query.get('show') === 'bellstilt' ? { x: 45, z: 106 } : undefined), begins);
     connection = heard(own);
     // The pages for trying one thing show it as it is tuned.
     if (adventuring && !TRY) menu.addCombat(own);
@@ -262,7 +266,7 @@ function openSolo(id: string) {
   const own = new Solo(id, game.land.map, WORLDS[world], {
     message: receive, say: text => hud.notice(text),
     ended: () => { online = false; connection = null; colors?.shut(); recorder.link('ended'); liftPicture(); },
-  });
+  }, begins);
   connection = heard(own);
   if (adventuring) menu.addCombat(own);
 }
@@ -416,7 +420,7 @@ const LONGEST = { pictures: 12_000, smooth: APART ? 0 : 1500 };
 /** Call after each picture that is drawn behind the loading screen. It goes when the ground around you is there and the game runs smoothly. */
 function settle(elapsed: number) {
   // The screen for your look needs two pictures, which show it up close, before anyone may see it.
-  if (after >= 0) { if (++after === 2) reveal(); return; }
+  if (after >= 0) { if (++after === 2) { if (isWaiting()) standStill(reveal); else reveal(); } return; }
   const done = hurry(30);
   const growing = done < 1 || !!view.forest?.missing;
   view.blind = growing;
@@ -445,6 +449,11 @@ const input = new Input({
   ground: (x, y) => view.ground(x, y),
   axes: () => view.axes,
   zoom: factor => view.zoom(factor),
+  turn(way) {
+    // A world without a bar has nothing else for the wheel.
+    if (!adventuring) view.zoom(1.15 ** way);
+    else if (online && loaded && !lost.shown && !colors?.isOpen && !menu.open) adventuring.turn(way);
+  },
   hover: (x, z) => { pointedAt = { x, z }; pointed = { x: Math.floor(x), z: Math.floor(z) }; },
   key(code) {
     if (code === 'Escape' && menu.open) { menu.show(false); return; }
@@ -516,6 +525,7 @@ view.renderer.setAnimationLoop(() => {
     throw error;
   }
 });
+void whileWaiting(picture);
 function picture() {
   const now = performance.now(), elapsed = now - last;
   last = now; nextPicture();

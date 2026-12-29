@@ -4,9 +4,21 @@ import { isLone } from '../rules/lone-worlds';
 import { ADVENTURES, HOME, isSharedWorld, isWorldName, type WorldName } from '../rules/lands';
 import { takesNotes } from '../rules/notes';
 import { SPIRIT } from '../rules/spirit';
+import { FRESH_REST } from './fresh-rest';
 import { TEST_LINKS } from './test-links';
 
-const said = new URLSearchParams(__TRY__ || __LINK__ || location.search);
+const typed = new URLSearchParams(__TRY__ || __LINK__ || location.search);
+/** What this browser has answered of the list at ?test=rest, as ui/answered.ts keeps it. */
+const answers = (): string[] => { try { return JSON.parse(localStorage.getItem('wimhollow-tests-answered') ?? '[]') as string[]; } catch { return []; } };
+function restOf(): (typeof FRESH_REST)[number] | null {
+  if (__TRY__ || ALPHA || typed.has('alpha') || typed.get('test') !== 'rest') return null;
+  const done = answers(), open = FRESH_REST.filter(f => !f.old);
+  return FRESH_REST.find(f => f.id === typed.get('item')) ?? open.find(f => !done.some(d => d.startsWith(`${f.id} `) && Number(d.slice(f.id.length + 1)) >= (f.round ?? 0))) ?? open[0] ?? null;
+}
+const rest = restOf();
+/** The line of fresh-rest.ts that this page is about, or null everywhere else. The page is then exactly what that line opens, with the bar of the list at the top. */
+export const REST: string | null = rest?.id ?? null;
+const said = rest ? new URLSearchParams([...new URLSearchParams(rest.opens), ...[...typed].filter(([key]) => key !== 'test' && key !== 'item')]) : typed;
 /** Whether this page is the alpha, or shows what it is like: ?alpha at any address of the game. */
 export const AS_ALPHA = ALPHA || (!__TRY__ && said.has('alpha'));
 /** All that an address may say in the alpha. `solo` opens a save of this browser again after a reload, and `friends` a world on the server. `skip`, only outside the alpha itself, leaves out Wim's call and the choice of a look, for trying what comes after. Whatever else someone types there, such as ?dev or ?test, does nothing. */
@@ -22,6 +34,8 @@ export const TEST: string | null = __TRY__ ? null : given.get('test');
 export const PUZZLE: string | null = given.get('puzzle');
 /** The stage of the game that this page begins at (rules/features/stages.ts), with a menu of all of them: ?stages, or ?stage=canoe. null everywhere else. '' is the first. */
 export const STAGE: string | null = !__TRY__ && TEST === null && (given.has('stages') || given.has('stage')) ? given.get('stage') ?? '' : null;
+/** Wim sets off right away there instead of after a while: ?stage=imps&leads. */
+export const LEADS = STAGE !== null && given.has('leads');
 /** The world for friends that this page opens (friends.ts): ?friends=its-id. null everywhere else. */
 export const FRIENDS: string | null = AS_ALPHA && TEST === null && STAGE === null ? given.get('friends') : null;
 /** Whoever tries something in a saved world goes straight into it: ?alpha&skip. */
@@ -55,5 +69,7 @@ const shows = query.get('show');
 SPIRIT.on = shows !== 'offhands' && shows !== 'between' && ADVENTURES[WORLD]?.gear === true;
 /** Whether this is a world with nothing in it but what the link names. Then the page also leaves out what takes long and can't come up there. */
 export const APART = TEST !== null && isLone(query.get('world'));
+/** A page for trying something opens as soon as it can. What the game makes ready behind the loading screen, but nobody needs at once there, is made afterwards. */
+export const QUICK = TEST !== null || STAGE !== null;
 /** The same as text, for pages that show one thing: `show=mining` and so on, also as `?alone&show=mining`. Empty in the ordinary game. */
 export const TRY = __TRY__ || (TEST === null && !(query.has('alone') && shows) ? '' : `?${decodeURIComponent(query.toString())}`);

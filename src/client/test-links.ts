@@ -23,10 +23,17 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   mountain: 'world=gear&show=mountain',
   seamantis: 'world=gear&show=seamantis',
   bellwether: 'world=gear&show=bellwether',
+  'one-hand': 'bag=branch*10,gem_seed*3&wear=ramhorn_bow,,leather_boots&foes=imp&still&say=Take something from the hotbar in hand, then shoot. Walk away from the imp, and a few seconds later it is back in your hand.',
   // The very first patch, as people have it after the Seamantis.
   'first-patch': 'first&wear=thorn_sword,leather_boots&bag=ladybird&say=Open the Patchwork (P) and put your first patch on.',
+  // The order in which patches come, to change, play and approve. With &step=4 it plays from that step.
+  patches: '',
   // Rounds through places full of one kind of enemy, with a count of how many fall in a minute.
   hunting: 'world=divided&show=hunt&quiet',
+  // Places with a new look, with buttons for before and new, day and night (ui/features/look-try.ts).
+  'crystal-night': 'world=divided&show=look-crystals&at=14.6,-272.7&time=night&quiet',
+  'springs-meadow': 'world=divided&show=look-springs&at=117,-214.6&time=day&quiet',
+  'brook-flowers': 'world=divided&show=look-brook&at=281.5,482.8&time=day&quiet',
   canoe: 'world=wide&show=canoe&quiet',
   trader: 'world=wide&show=trader&quiet',
   market: 'world=wide&show=market&quiet',

@@ -137,3 +137,34 @@ it('lets whoever played before go on where the group was', () => {
   expect([again.step(), again.sees('dawn'), again.knows().has('pick_stone')]).toEqual(['pick', true, true]);
   expect([ben.step(), ben.sees('dawn'), ben.knows().has('pick_stone')]).toEqual(['puzzle', false, false]);
 }, 120_000);
+
+it('gives everyone their part of a boss once, also when the world starts again while it says goodbye', () => {
+  const w = world(), ada = w.join('Ada');
+  ada.prepare(); ada.goToHer(); w.wait(4000);
+  const xp = () => Number(w.adventure.recall('levels:xp:ada') ?? 0);
+  for (let i = 0; i < 400 && w.mantis.act !== 'beaten'; i++) { w.mantis['suffer'](ada.me.id, 50, 0, false); w.wait(50); }
+  w.wait(500);
+  const had = xp();
+  // The first trail gives no XP, so there is none to pay twice either.
+  expect(had).toBe(0);
+  expect([w.mantis.act, w.adventure.bag(ada.me).living_thread]).toEqual(['beaten', undefined]);
+  w.start();
+  const again = w.join('Ada'); w.wait(500);
+  expect(w.adventure.bag(again.me).living_thread).toBe(1); expect(xp()).toEqual(had);
+  again.leave(); w.start();
+  const third = w.join('Ada'); w.wait(500);
+  expect(w.adventure.bag(third.me).living_thread).toBe(1);
+});
+
+it('shows everyone just what they get from a boss, also what comes by luck', () => {
+  const w = world(), ada = w.join('Ada');
+  ada.prepare(); ada.goToHer(); w.wait(4000);
+  ada.give({ living_thread: 1, needle: 1 });
+  for (let i = 0; i < 400 && w.mantis.act !== 'beaten'; i++) { w.mantis['suffer'](ada.me.id, 50, 0, false); w.wait(50); }
+  let lucky = false;
+  w.adventure.random = () => ((lucky = !lucky) ? 0.001 : 0.999);
+  w.wait(8000);
+  const shown = ada.heard.flatMap(m => { const { t, to } = (m.t === 'news' ? m.news : {}) as { t?: string; to?: { items: string[] }[] }; return t === 'gives' ? to!.flatMap(one => one.items) : []; });
+  expect(shown).toContain('violet_silk');
+  expect(shown.includes('living_thread')).toBe(w.adventure.bag(ada.me).living_thread === 2);
+});

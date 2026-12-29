@@ -1,13 +1,13 @@
 // On the test pages at the prototype's address: asks for the family code as soon as the login is missing, and not only when a comment can't go out. The world runs without it.
 import { labOf } from '../../rules/lab';
-import { TEST } from '../address';
+import { REST, TEST } from '../address';
 import { enter, status } from '../connection';
 import './log-in.css';
 
 const LATER = 'log-in-later', LOOKS_MS = 10 * 60_000;
 
 export function watchLogin(back: () => void) {
-  if (TEST === null || !labOf(location.hostname)) return;
+  if ((TEST ?? REST) === null || !labOf(location.hostname)) return;
   const box = document.createElement('form'), words = document.createElement('p'), code = document.createElement('input'), go = document.createElement('button'), later = document.createElement('button');
   box.id = 'log-in'; box.hidden = true; box.setAttribute('aria-label', 'Log in');
   code.type = 'password'; code.required = true; code.maxLength = 200; code.autocomplete = 'current-password'; code.placeholder = 'Family code'; code.setAttribute('aria-label', 'Family code');

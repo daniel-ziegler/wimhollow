@@ -1,7 +1,8 @@
 // The Wartlock, the strong enemy of the Mushroom Hollow: a hermit crab wizard toad that leans on its staff.
 // It smashes and sweeps with its claw, and throws fireballs. The server decides every hit.
 // Hearts, being knocked out and the players' own blows are in combat.ts.
-import { RARER, TROPHIES } from './drops';
+import { RARE_ODDS, TROPHIES } from './drops';
+import { BOSS_SILK } from './silk';
 import type { Adventure, Note } from '../adventure';
 import { STEP_MS, WALK_SPEED } from '../config';
 import type { Body } from '../land';
@@ -17,7 +18,7 @@ import type { Feature } from './feature';
 import { isOnOwn } from './guide-steps';
 import { fedOf } from './fed';
 import { gainXp, XP } from './levels';
-import { crowdAt as countAt, crowdNow, FIRST, gently, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
+import { aboutPart, comesBack, crowdAt as countAt, crowdNow, FIRST, gently, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
 import { EDGE, turnTo, wayTo } from './bosses/marks';
 import { far, round } from '../numbers';
 import { ONLY_NEAR, onlyOf } from './one-attack';
@@ -28,9 +29,9 @@ export const TOAD = {
   health: 256,
   /** The same in worlds with gear, where people deal more damage, what every blow is multiplied by there while it is stunned, instead of `stunnedArmor`, and its `pace` there, which is full because people come with a healer and better gear. Fights are longer there, so its fire comes less often up close: `most` and `early` as in `casts`. */
   gear: { health: 850, stunned: 1.25, pace: 1, most: 3, early: 0.35 },
-  /** Each further person near adds `more` of that, 0.8 for 80%. It grows as soon as someone comes near, and shrinks once they have been away for `gone` seconds.
+  /** Each further person near adds `more` of that, 1.1 for 110%, so that four people who meet it for the first time at level 2 or 3 need about as long as someone alone. With 140% new groups mostly lost. It grows as soon as someone comes near, and shrinks once they have been away for `gone` seconds.
    * That is long enough to walk back after being knocked out. `stagger` goes by how many there are too. */
-  group: { more: 0.8, gone: 30 },
+  group: { more: 1.1, gone: 30 },
   /** Taken off every blow. While it is stunned, less than 0 makes every blow hurt more. */
   armor: 1, stunnedArmor: -1,
   /** Blows fill a bar with their stagger. When it is full, the staff slips and the toad lies there stunned. */
@@ -118,7 +119,7 @@ export type ToadNews =
   | { t: 'out' }
   | { t: 'land'; act: number; x: number; z: number }
   /** `blocked` is when its armor stopped at least half of the blow, and `far` when it was something thrown. */
-  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far?: boolean; /** How much health it took, and whether that came on top of a blow, such as a burn. */ did?: number; extra?: boolean }
+  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far?: boolean; /** How much damage it did, also more than was left, and whether that came on top of a blow, such as a burn. */ did?: number; extra?: boolean }
   /** `by` is everyone who hit it. */
   | { t: 'beaten'; x: number; z: number; by: number[] };
 /** What people can't walk into while it is there. */
@@ -211,10 +212,10 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
 }
 /** When it was beaten at home, and so when it is back, outlasts a restart. */
 const BACK = 'toad:back';
-/** Lets it live where the land has a place for it. It doesn't grow out of the ground under someone's feet. */
+/** Lets it live where the land has a place for it. */
 function settle(adventure: Adventure) {
   const { boss: home } = adventure.land.map;
-  if (!home || adventure.now < Number(adventure.recall(BACK) ?? 0) || [...adventure.players.values()].some(p => far(p, home) < 3)) return;
+  if (!home || !comesBack(adventure, 'wartlock', home, Number(adventure.recall(BACK) ?? 0), p => wakesFor(adventure, p) && !hasWon(adventure, p))) return;
   wakeToad(adventure, home, true, home);
 }
 /** For trying it: it is back home at once. */
@@ -406,7 +407,7 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
     b.angry = true;
     b.bored = 0;
     const closest = holder ?? near[0]!, away = far(b, closest), way = wayTo(b, closest);
-    if (b.rest > 0) b.rest--;
+    if (b.rest > 0) b.rest = Math.max(0, b.rest - (fight.foe?.mind?.slowed ?? 1));
     if (b.rest === 0 && away < TOAD.fire.range - 1) { choose(adventure, b, closest); if (b.rest === 0) return; }
     if (away > 2.2) {
       if (b.act !== 'walk') begin(b, 'walk');
@@ -577,11 +578,12 @@ const missedNote = (key: string) => `toad:missed:${key}`;
 /** Everyone who had a part in it gets their own prize, and once they have them all, gems. */
 function reward(adventure: Adventure, p: Player) {
   // With gear also their first pendant, which spirit energy begins with.
-  const prize = prizeFor(adventure, p), pendant = adventure.gear && !adventure.bag(p).blue_pendant, again = RARER.on && adventure.gear && !prize;
-  adventure.give(p, { ...(prize ? { [prize]: 1 } : { glow_gem: TOAD.gems }), ...(pendant && { blue_pendant: 1 }), ...(again && { [TROPHIES.wartlock]: 1 }) });
+  const prize = prizeFor(adventure, p), pendant = adventure.gear && !adventure.bag(p).blue_pendant, again = adventure.gear && !prize && adventure.random() < RARE_ODDS.boss;
+  adventure.give(p, { ...(prize ? { [prize]: 1 } : { glow_gem: TOAD.gems }), ...(pendant && { blue_pendant: 1 }), ...(again && { [TROPHIES.wartlock]: 1 }), ...(adventure.gear && BOSS_SILK) });
+  if (adventure.gear) adventure.news('bag', { got: 'violet_silk' }, p);
   if (again) adventure.news('bag', { got: TROPHIES.wartlock }, p);
   if (prize || pendant) adventure.news('gear', { found: pendant ? 'blue_pendant' : prize! }, p);
-  adventure.say(p, pendant ? `You beat the Wartlock! It guarded a ${ITEMS.blue_pendant.name}, which is yours now.${prize ? ' Its Ember makes a Fireball, a patch, at a workbench.' : ''}` : !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? 'You beat the Wartlock! Its Ember makes a Fireball, a patch, at a workbench.' : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
+  adventure.say(p, pendant ? `You beat the Wartlock! It guarded a ${ITEMS.blue_pendant.name}, which is yours now.${prize ? ` ${aboutPart(adventure, p, 'Its', 'ember', 'fireball_patch')}` : ''}` : !prize ? `You beat the Wartlock! It dropped ${TOAD.gems} × ${ITEMS.glow_gem.name}.` : prize !== 'fire_pendant' ? `You beat the Wartlock! ${aboutPart(adventure, p, 'Its', 'ember', 'fireball_patch')}` : 'You beat the Wartlock! It dropped a Fire Pendant, and now you can throw fireballs.');
   finish(adventure, p);
   gainXp(adventure, p, XP.boss, 'fight');
 }
@@ -599,12 +601,11 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
   }
   const stunned = b.act === 'dizzy', small = adventure.gear && stagger === 0, stopped = small ? 0 : Math.min(damage, stunned ? TOAD.stunnedArmor : TOAD.armor);
   const lost = adventure.gear && stunned ? damage * TOAD.gear.stunned : damage - stopped;
-  const had = b.health;
   b.health = Math.max(0, round(b.health - lost));
   if (adventure.gear) resent(adventure, player, TOAD_ID, lost, far);
   if (!stunned) b.stagger = Math.min(fullStagger(b), b.stagger + stagger);
   b.hitBy.add(player.id); b.quiet = 0; b.angry = true;
-  tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: stunned, blocked: stopped * 2 >= damage, did: round(had - b.health), ...(far && { far }), ...(far && !stagger && { extra: true }) });
+  tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: stunned, blocked: stopped * 2 >= damage, did: round(lost), ...(far && { far }), ...(far && !stagger && { extra: true }) });
   if (b.health === 0) {
     begin(b, 'beaten');
     // With gear also whoever only healed or guarded the others, as with every other boss. Not someone new who walks past.

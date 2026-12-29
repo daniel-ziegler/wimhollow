@@ -1,5 +1,6 @@
 // The moment when half of the ruined market rebuilds itself: light that gathers in Wim, sparks and stones that fly to where they belong, the rest of the city as a ghost of light, and the lights that stay in the old machines.
 // The city itself changes in market/market.ts, stone by stone, by the time in market/mend.ts. The rules are in rules/features/mending.ts.
+import { hands } from '../../hands';
 import * as THREE from 'three';
 import { GATE, MENDS } from '../../../rules/features/mending';
 import { fromMarket } from '../../../rules/market';
@@ -35,7 +36,7 @@ function many(shape: THREE.BufferGeometry, count: number, attributes: Record<str
 /** Sparks. Of three kinds: 0 rises where the wave passes, 1 flies from Wim to what is being rebuilt, 2 gathers in Wim before. */
 function sparks(uFrom: THREE.IUniform, uFeel: THREE.IUniform) {
   const at: number[] = [], own: number[] = [], add = (r: number, u: number, y: number, when: number, kind: number) => { const { x, z } = fromMarket(r, u); at.push(x, y, z); own.push(when, Math.random(), kind); };
-  const count = matchMedia('(pointer: coarse)').matches ? 700 : 1500;
+  const count = hands.touch ? 700 : 1500;
   for (let i = 0; i < count; i++) { const a = Math.random() * 6.283, far = 2 + 27 * Math.sqrt(Math.random()), r = Math.sin(a) * far, u = -4 + Math.cos(a) * far, { x, z } = fromMarket(r, u); add(r, u, heightAt(x, z) + 0.1, reaches(x, z) + Math.random() * 3.2, 0); }
   for (const [r, u, y, from] of TO) for (let i = 0; i < 70; i++) add(r + spread(-0.7, 0.7), u + spread(-0.7, 0.7), y + spread(-0.5, 0.5), from + i * 0.028, 1);
   for (let i = 0; i < 240; i++) { const a = Math.random() * 6.283, far = 3 + 6 * Math.random(), r = Math.sin(a) * far, u = Math.cos(a) * far, { x, z } = fromMarket(r, u); add(r, u, heightAt(x, z) + 0.1, 0.4 + 5.4 * Math.sqrt(Math.random()), 2); }

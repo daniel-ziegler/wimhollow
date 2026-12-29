@@ -1,8 +1,10 @@
 // The one tooltip for items. Anything on the screen with data-tip="<item id>" gets it: point at it, move there with the Tab key, or tap it on a phone.
 // Nobody writes what it says: effects.ts and item-effects.ts have it as data from the rules, and effect.ts turns that into lines. See docs/guide/texts.md.
+import { hands } from '../hands';
 import type { Cell } from '../../rules/patchwork';
 import { picks } from './features/patchwork-cloth';
 import { SPIRIT } from '../../rules/spirit';
+import { RATE } from './rate';
 import { effectLines, priceLine, type Effect, type Price } from './effect';
 import { patchEffects } from './effects';
 import { isItemId, ITEMS, WEAR, wearOf, type ItemId, type WearSlot } from '../../rules/items';
@@ -13,7 +15,6 @@ import { drawOf, isPatch, mostOf, PIECES, TAG_IDS, TAGS } from '../../rules/patc
 import { classOf } from './item-class';
 import { itemEffects, rightEffects, rightPriceOf, shiftOf, withPiece } from './item-effects';
 import { plain } from './numbers';
-import { RATE } from './rate';
 import { rightKnown } from './right-known';
 import { picture } from './pictures';
 import { pieceNow, sews, statTable, stripOf, usesOf } from './stats';
@@ -21,7 +22,7 @@ import { explains, learned, onExplain, WORDS, withWords, wordsIn, wordText, type
 import './tip.css';
 
 const BUTTONS: Record<WearSlot, string> = { weapon: 'Left click', offhand: 'Right click', boots: 'Space', pendant: 'Shift' };
-const coarse = () => matchMedia('(pointer: coarse)').matches;
+const coarse = () => hands.touch;
 
 /** "Main hand · Left click", or "Charm · 1 pocket". */
 export function kindLine(item: ItemId): string {
@@ -192,7 +193,7 @@ export class Tip {
   }
   /** Whether it shows a button with this key right now. */
   offers(key: string): boolean { return !this.card.hidden && this.card.querySelector('.tip-do kbd')?.textContent === key; }
-  private pointed() { return matchMedia('(hover: hover)').matches && this.on?.matches(':hover') === true; }
+  private pointed() { return !hands.touch && this.on?.matches(':hover') === true; }
   /** Whether the mouse is on the card, or this close to it. Only its words catch the mouse, so that it hides nothing below it. */
   private isNear(slack: number): boolean {
     const { left, right, top, bottom } = this.card.getBoundingClientRect(), { x, y } = this.mouse;
@@ -365,7 +366,7 @@ export class Tip {
     // On the pages for trying things it goes beside the whole side, so that the other pictures there stay free.
     const side = coarse() ? null : on.closest('.feel-side')?.getBoundingClientRect();
     if (side) { this.card.style.left = `${side.left - GAP - wide > 8 ? side.left - GAP - wide : keep(side.right + GAP, innerWidth - wide)}px`; this.card.style.top = `${keep(at.top, innerHeight - tall)}px`; return; }
-    const left = at.left - GAP - wide > 8, right = at.right + GAP + wide < innerWidth - 8, beside = !coarse() && !on.closest('#hotbar, #worn') && at.width < WIDE && (right || left);
+    const left = at.left - GAP - wide > 8, right = at.right + GAP + wide < innerWidth - 8, beside = !coarse() && !on.closest('#hotbar, #worn, #patch-plan') && at.width < WIDE && (right || left);
     this.card.style.left = `${beside ? (right ? at.right + GAP : at.left - GAP - wide) : keep(at.left + at.width / 2 - wide / 2, innerWidth - wide)}px`;
     this.card.style.top = `${beside ? keep(at.top, innerHeight - tall) : at.top - GAP - tall > 8 ? at.top - GAP - tall : keep(at.bottom + GAP, innerHeight - tall)}px`;
   }

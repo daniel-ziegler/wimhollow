@@ -1,7 +1,7 @@
-"""Wim's voice: a big sigh, in three takes, for when it waits for you (src/client/wim-voice.ts).
+"""Wim's voice: a big sigh for when it waits for you, and a short friendly hello, three takes of each (src/client/wim-voice.ts).
 A free synthetic voice (flite's "slt", free also in sold products, see public/licenses.txt) says made-up syllables. WORLD then gives them a little boy's smaller mouth, a drawn melody and some breath.
 Needs: apt install flite ffmpeg; pip install numpy scipy pyworld
-Run: python3 scripts/wim-voice.py   -> public/sounds/wim.mp3, with one call every SLOT seconds. It prints when each syllable begins, for BEATS in wim-voice.ts."""
+Run: python3 scripts/wim-voice.py   -> src/client/sounds/wim.mp3, with one call every SLOT seconds. It prints when each syllable begins, for BEATS in wim-voice.ts."""
 import os, json, subprocess, tempfile, numpy as np, pyworld as pw
 from scipy.io import wavfile
 from scipy.signal import fftconvolve, butter, sosfilt, resample_poly
@@ -12,6 +12,10 @@ CALLS={
 'sigh':[[['hh aa',0,.55,[620,560,450,360],[.6,1,.7,.25],.65],['m',.6,.2,[340,320],[.5,.2],.35]],
         [['hh ah uw',0,.65,[680,620,480,380,330],[.6,1,.7,.5,.2],.65]],
         [['hh uh',0,.16,[420,560],[.4,.7],.7],['hh aa ow',.22,.58,[660,600,460,350],[.8,1,.6,.2],.6]]],
+# New kinds go to the end: each call's place in the file is also what its small irregularities are made from.
+'hello':[[['hh ah',0,.14,[470,520],[.6,.8],.3],['y ow',.17,.36,[640,790,680,600],[.8,1,.8,.4],.2]],
+         [['uw',0,.17,[600,640],[.6,.8],.25],['hh iy',.23,.34,[760,840,740,660],[.8,1,.75,.35],.25]],
+         [['hh ae',0,.12,[500,560],[.6,.8],.3],['y ah',.16,.13,[600,660],[.8,.8],.2],['y uw',.32,.34,[740,840,760,680],[.8,1,.75,.35],.2]]],
 }
 # How much smaller its mouth is than the speaker's, how high it speaks, how lively its melody is, and how rough.
 WHO=('slt',1.17,.76,.8,.02)
@@ -53,5 +57,5 @@ for s,(k,i,take) in enumerate(slots):
     M=max(float(l.split('M:')[1].split()[0]) for l in err.splitlines() if ' M:' in l and 'nan' not in l)
     y*=10**((-20-M)/20); out[s*n:(s+1)*n]=y
     f0,_=pw.harvest(resample_poly(y[:,0].astype(np.float64),320,441),VR,f0_floor=150,f0_ceil=1000); q=f0[f0>0]; print(k,i,'peak',round(float(np.abs(y).max()),2),'pitch',int(np.percentile(q,5)),int(np.percentile(q,95)),'dry length',round(max(c[1]+c[2] for c in take),2))
-wavfile.write(f'{OUT}/voice.wav',SR,out); subprocess.run(['ffmpeg','-v','error','-y','-i',f'{OUT}/voice.wav','-b:a','96k',f'{ROOT}/public/sounds/wim.mp3'],check=True)
-print(json.dumps([[c[1] for c in t] for t in S['sigh']]))
+wavfile.write(f'{OUT}/voice.wav',SR,out); subprocess.run(['ffmpeg','-v','error','-y','-i',f'{OUT}/voice.wav','-b:a','96k',f'{ROOT}/src/client/sounds/wim.mp3'],check=True)
+print(json.dumps({k:[[c[1] for c in t] for t in S[k]] for k in S}))

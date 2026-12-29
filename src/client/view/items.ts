@@ -8,7 +8,7 @@ import { chestShape } from './features/storage';
 import { GEAR_GRIPS, GEAR_SHAPES } from './gear-items';
 import { gemFruit, gemSeed } from './gem';
 import { branch, chestKey, glowcaps, thistleTuft } from './gathered';
-import { goldenAcorn, roseTruffle } from './finds';
+import { goldenAcorn } from './finds';
 import { COLORS } from './palette';
 import { rockShape } from './forest/rocks';
 import { bare, block, fine, join, leaf, part, put } from './shapes';
@@ -60,7 +60,6 @@ export const ITEM_SHAPES: Record<ItemId, () => Shape> = {
   glow_gem: () => gemFruit(0.42, [0, 0.22, 0], [0.12, 0, -0.16]),
   thistle_tuft: () => ({ solid: thistleTuft() }),
   golden_acorn: () => ({ solid: goldenAcorn() }),
-  rose_truffle: () => ({ solid: roseTruffle() }),
   branch: () => ({ solid: branch() }),
   // The moss is on one side of the pile, so that only some of those lying around show it.
   stone: () => ({ solid: join([pebble([0.19, 0.17, 0.165], 427, -0.08, -0.06, true), pebble([0.13, 0.12, 0.115], 440, 0.18, 0.05), pebble([0.095, 0.085, 0.09], 453, 0, 0.2)]) }),

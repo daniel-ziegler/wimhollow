@@ -9,7 +9,7 @@
 #build button.poor svg { opacity: .38; }
 #build button svg { width: 86%; height: 86%; overflow: visible; }
 /* R goes on to the next one and Q leaves, where there is a keyboard. */
-@media (hover: hover) and (pointer: fine) {
+:where(:root:not(.by-touch)) {
   #build :is(button.next, .stop)::after { content: "R"; position: absolute; right: -.5rem; top: -.5rem; box-sizing: border-box; min-width: 1.3rem; padding: 0 .2rem; border: 2px solid #1d1830; border-radius: .45rem; background: #fbf3dc; color: #1d1830; font-size: .74rem; line-height: 1.05rem; }
   #build button.stop::after { content: "Q"; }
   #build button { position: relative; }
@@ -19,7 +19,7 @@
 #build .how button[aria-pressed="true"] { background: #fffaf0; outline: 2.5px solid #1d1830; outline-offset: 1px; transform: none; }
 #build .how .turn { background: #b98f63; box-shadow: inset 0 -.18rem 0 #8f6a45, 0 .2rem .6rem rgb(12 34 58 / .35); }
 #build .how[hidden] { display: none; }
-@media (hover: hover) and (pointer: fine) { #build .turn::after { content: "T"; position: absolute; right: -.5rem; top: -.5rem; box-sizing: border-box; min-width: 1.3rem; padding: 0 .2rem; border: 2px solid #1d1830; border-radius: .45rem; background: #fbf3dc; color: #1d1830; font: 600 .74rem/1.05rem Fredoka, sans-serif; } }
+:where(:root:not(.by-touch)) { #build .turn::after { content: "T"; position: absolute; right: -.5rem; top: -.5rem; box-sizing: border-box; min-width: 1.3rem; padding: 0 .2rem; border: 2px solid #1d1830; border-radius: .45rem; background: #fbf3dc; color: #1d1830; font: 600 .74rem/1.05rem Fredoka, sans-serif; } }
 /* One twig for each branch you carry, up to ten, or one stone for each stone wall. */
 :is(#twigs, #stones) { width: 11rem; height: 1.7rem; overflow: visible; }
 :is(#twigs, #stones) g { transition: opacity .2s; }
