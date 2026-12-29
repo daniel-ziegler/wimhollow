@@ -136,8 +136,9 @@
 @media (prefers-reduced-motion: no-preference) { .dish-shine { animation: dish-shines 2.4s ease-in-out infinite; } @keyframes dish-shines { 50% { opacity: .55; } } }
 
 /* ---- the Cooking page in the bag ---- */
-#bag .dishes .unknown > img { filter: brightness(0); opacity: .3; }
-#bag .dishes .makes.unknown header img { filter: brightness(0); opacity: .2; }
+/* Also for recipes that nobody has learned yet (ui/unlearned.ts). */
+#bag .recipes .unknown > img { filter: brightness(0); opacity: .3; }
+#bag .recipes .makes.unknown header img { filter: brightness(0); opacity: .2; }
 #bag .dishes .tip-text p { margin: .15rem 0 0; }
 
 /* What Ondalo asks for, while no dish is chosen, and beside a dish that it wants. */
