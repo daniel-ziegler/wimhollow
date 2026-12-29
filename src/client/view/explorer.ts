@@ -69,13 +69,19 @@ export function sleeve(points: Three[], radii: number[]): THREE.BufferGeometry {
   shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setIndex(index);
   return shape;
 }
-/** Where a sleeve comes out of the cloak it takes on the cloak's own light and has no line, so that the two look like one piece of cloth. `reach`: how far from the cloak that ends. */
+/** Where a sleeve comes out of the cloak it takes on the cloak's own light and has no line, so that the two look like one piece of cloth. `at` is seen from the body, `light` changes, and it gives how much of a line there is. `reach`: how far from the cloak that ends. */
+export function melts(at: THREE.Vector3, light: THREE.Vector3, cloak = CLOAK, reach = 3.6): number {
+  const { x, y, z } = at, far = Math.hypot(x, z / 0.88) - along(cloak, y);
+  cloth.set(x, 0, z / 0.88).normalize().setY((along(cloak, y - 1) - along(cloak, y + 1)) / 2).normalize();
+  light.lerp(cloth, 1 - smooth(0.2, reach, far)).normalize();
+  return smooth(0.6, 2.1, far);
+}
+const cloth = new THREE.Vector3();
+/** The same for a whole arm that hangs from its shoulder. */
 export function melt(shape: THREE.BufferGeometry, side: number, cloak = CLOAK, reach = 3.6): THREE.BufferGeometry {
   const p = shape.getAttribute('position'), n = shape.getAttribute('normal'), out = shape.getAttribute('aOut'), a = new THREE.Vector3(), b = new THREE.Vector3(), [sx, sy, sz] = JOINTS.armR;
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i) + side * sx, y = p.getY(i) + sy, z = p.getZ(i) + sz, far = Math.hypot(x, z / 0.88) - along(cloak, y), k = smooth(0.6, 2.1, far);
-    b.set(x, 0, z / 0.88).normalize().setY((along(cloak, y - 1) - along(cloak, y + 1)) / 2).normalize();
-    a.fromBufferAttribute(n, i).lerp(b, 1 - smooth(0.2, reach, far)).normalize();
+    const k = melts(b.set(p.getX(i) + side * sx, p.getY(i) + sy, p.getZ(i) + sz), a.fromBufferAttribute(n, i), cloak, reach);
     n.setXYZ(i, a.x, a.y, a.z); out.setXYZ(i, out.getX(i) * k, out.getY(i) * k, out.getZ(i) * k);
   }
   return shape;
