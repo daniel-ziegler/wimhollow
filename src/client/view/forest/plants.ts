@@ -135,7 +135,7 @@ const byPath = (wild: Wild, x: number, z: number, layer: number) => { const path
 
 /** Grows one chunk. Nothing takes root in or right beside what is solid. They come in layers, one plant a tile each time, so drawing fewer thins them evenly.
  * gone: where stumps were that people took away. Only grass comes up there, and what grows around it stays as it was. */
-export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number, z: number) => number, around: readonly Solid[], layers: number, gone: readonly Solid[] = []): Bed {
+export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: number, z: number) => number, around: readonly Solid[], layers: number, gone: readonly Solid[] = []): Generator<void, Bed> {
   // Only what reaches into this chunk matters, and looking through the rest for every plant takes long. No plant keeps further off than a tile.
   const reaches = ({ x, z, r }: Solid) => x + r > cx * CHUNK - 1 && z + r > cz * CHUNK - 1 && x - r < (cx + 1) * CHUNK + 1 && z - r < (cz + 1) * CHUNK + 1;
   const solids = around.filter(reaches), plain = gone.filter(reaches);
@@ -155,6 +155,7 @@ export function growBed(wild: Wild, cx: number, cz: number, bareness: (x: number
   };
   let n = 0;
   for (let layer = 0; layer < layers; layer++) {
+    yield;
     for (const t of tiles) {
       const { dx, dz, roll, size } = spotOf(t.x, t.z, layer);
       const worn = bareness(t.x + dx, t.z + dz) > 0.5, ring = worn && layer < LEADING ? inRing(t.x + dx, t.z + dz) : null;
