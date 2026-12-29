@@ -1,5 +1,6 @@
 // Mixed groups to fight with one click, only on ?test=feel: enemies that make each other harder, just as they are in the game. `fight` is what `fight=` in the address takes.
 export const GROUPS: readonly { readonly name: string; /** What makes it hard. */ readonly says: string; readonly fight: string }[] = [
+  { name: 'One Champion alone', says: 'It stands still and never falls. Good for what builds up on one enemy.', fight: 'cub.champion,still' },
   { name: 'Honey and imps', says: 'The honey slows you, and the imps pounce while you are stuck.', fight: 'hive*2,imp*3' },
   { name: 'Net and imps', says: 'The net holds you where the imps pounce. Get the thrower first, or let its net land on them.', fight: 'netter,imp*3' },
   { name: 'Net, honey and imps', says: 'Two of them slow you from afar while the imps come close.', fight: 'netter,hive,imp*3' },
