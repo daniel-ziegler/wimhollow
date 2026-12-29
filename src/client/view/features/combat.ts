@@ -345,14 +345,14 @@ const FALLS = 2.8;
 const late = (t: number) => clamp((t - 0.36) / 0.64);
 /** A smash whose weapon hangs behind the back and comes last, while the hands are led by SLAMS. */
 const hung = (t: number): Blade => (WHIP.on ? smashing(t ** FALLS, 3.5, 0.1) : smashing(late(t)));
-/** Two wide cuts from side to side. Then the sword gathers light, drawn far back over the shoulder, and comes over beside the head and down in front. From there it goes slowly back to where the first begins. */
+/** Two wide cuts from side to side. Then the sword gathers light, drawn far back over the shoulder, and comes over beside the head and down in front. From there it comes up slowly, right into the guard. */
 const CUTS: readonly Cut[] = [
   { body: [[-1.05, -0.1, 1.6, -0.5, 0, 0, 0.8, 0.1], [0.95, 0.3, 2.4, 1.1, 0, 0, 0.25, -0.9], [1.1, 0.3, 2.4, 1.1, 0, 0, 0.2, -0.9]],
     blade: [{ yaw: -2.45, elev: 0.3, wrist: 0, roll: 0, far: 1.05 }, { yaw: 2.05, elev: -0.14, wrist: 0, roll: 0, far: 1.3 }, { yaw: 2.4, elev: -0.12, wrist: 0, roll: 0, far: 1.15 }], from: 58, for: 84, rest: 230, holds: 75 },
   { body: [[1.15, 0.05, 1.9, 1.1, 0, 0, 0.3, -0.8], [-0.85, 0.28, 1.8, -1, 0, 0, 0.7, 0.2], [-1, 0.24, 1.5, -1, 0, 0, 0.7, 0.1]],
     blade: [{ yaw: 2.45, elev: -0.06, wrist: 0, roll: 0, far: 1.1 }, { yaw: -2.05, elev: 0.2, wrist: 0, roll: 0, far: 1.3 }, { yaw: -2.4, elev: 0.3, wrist: 0, roll: 0, far: 1.1 }], from: 72, for: 84, rest: 240, holds: 75 },
-  { body: [[-0.6, -0.42, -1.6, -0.9, 0, 0, 1, 0.35], [0.3, 0.46, 3.6, 1, 0, 0, 0.3, -0.9], [-0.6, 0.16, 2, 0.4, 0, 0, 0.6, -0.2]],
-    blade: [smashing(0), smashing(1), { yaw: -1.7, elev: -0.1, wrist: 0, roll: 0, far: 1.1 }], arc: t => smashing(t), from: 342, for: 58, stays: 190, rest: 790, holds: 60 },
+  { body: [[-0.6, -0.42, -1.6, -0.9, 0, 0, 1, 0.35], [0.3, 0.46, 3.6, 1, 0, 0, 0.3, -0.9], READY],
+    blade: [smashing(0), smashing(1), swordHeld()], arc: t => smashing(t), from: 342, for: 58, stays: 190, rest: 790, holds: 60 },
   // The right click: they coil up behind the point, and all of them flies ahead with it.
   { thrust: true, body: [[-1.45, -0.24, 4.4, -1.4, 0, 0, 1, 0.4, -0.2], [1.1, 0.58, 4.6, 2.3, 0, 0, 0.1, -1.2, 0.15], [1.1, 0.5, 4.4, 2.1, 0, 0, 0.1, -1.1, 0.1]], blade: [{ yaw: 0, elev: 0.1, wrist: 0, roll: 0, far: 1, hands: { yaw: -2.2, elev: -0.45 } }, { yaw: 0, elev: -0.06, wrist: 0, roll: 0, far: 1.8, hands: { yaw: 0, elev: -0.08 } }, { yaw: 0, elev: -0.06, wrist: 0, roll: 0, far: 1.65, hands: { yaw: 0, elev: -0.1 } }], from: 186, for: 54, stays: 60, rest: 500, holds: 110, oomph: 1.5 },
 ];
@@ -379,7 +379,7 @@ const REAP: readonly Cut[] = [
   { ...CLEAR[0], from: 95, for: 85, rest: 250, holds: 120 }, { ...CLEAR[1], from: 48, for: 118, rest: 210, holds: 90 }, { ...CLEAR[0], from: 48, for: 122, rest: 275, holds: 110, oomph: 1.15 },
   // Two turns in one go: the second begins just where the first ends.
   { ...REAPED, from: 215, for: 150, rest: 385, holds: 40, glows: true, oomph: 1.15 },
-  { ...REAPED, body: [REAPED.body[2], REAPED.body[1], REAPED.body[2]], blade: [REAPED.blade[2], REAPED.blade[2], { ...REAPED.blade[2], yaw: -1.3 }], from: 14, for: 162, rest: 500, holds: 80, oomph: 1.4 },
+  { ...REAPED, body: [REAPED.body[2], REAPED.body[1], READY], blade: [REAPED.blade[2], REAPED.blade[2], READY_BLADE], from: 14, for: 162, rest: 500, holds: 80, oomph: 1.4 },
   // The throw: drawn far back behind the shoulder, and let go in front.
   { body: [[-1.5, -0.16, 3, -1.2, 0, 0, 1, 0.4, -0.2], [0.95, 0.36, 3.4, 1.5, 0, 0, 0.2, -1, 0.25], [0.7, 0.2, 2.2, 1.2, 0, 0, 0.4, -0.6]],
     blade: [{ yaw: -2.75, elev: 0.35, wrist: 0, roll: 0, far: 1.1 }, { yaw: 0.35, elev: 0.02, wrist: 0, roll: 0, far: 1.45 }, { yaw: 0.2, elev: 0.1, wrist: 0, roll: 0, far: 1.3 }], from: 135, for: 75, rest: 430, holds: 120, oomph: 1.2 },
@@ -501,7 +501,7 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   // The staff is swept wide to one side, and a wave of light flies off it. From there it is drawn on, far behind the shoulder, where they crouch and the light gathers, and comes all the way back with the whole body for the large one.
   cloud_staff: [
     { flows: true, body: [[-0.95, -0.04, 1.8, -0.8, 0, 0, 0.6, 0.3], [0.8, 0.2, 2.8, 1.1, 0, 0, 0.3, -0.5], [1.05, 0.12, 2.4, 1, 0, 0, 0.4, -0.2]], blade: [flat(-2.1, 0.3, 1.25), flat(1.35, 0.1, 1.5), beside(flat(1.95, 0.25, 1.4))], from: 100, for: 104, rest: 374, holds: 96, oomph: 1.2 },
-    { glows: true, lofts: true, strains: [226, 417], body: [[1.6, 0.1, 5.2, 1.3, 0, 0, 0.3, -0.7, 0.35], [-1, 0.26, 3, -1.5, 0, 0, 0.8, 0.5, 0.1], [-1, 0.06, 2, -0.9, 0, 0, 0.6, 0.3]], blade: [{ ...flat(2.5, 0.4, 1.2), hands: { yaw: 1.5, elev: -0.1 } }, flat(-1.6, 0.06, 1.65), flat(-2.1, 0.3, 1.3)], pace: [0.25, 0.5], from: 411, for: 117, stays: 148, rest: 913, holds: 148, oomph: 2 },
+    { glows: true, lofts: true, strains: [226, 417], body: [[1.6, 0.1, 5.2, 1.3, 0, 0, 0.3, -0.7, 0.35], [-1, 0.26, 3, -1.5, 0, 0, 0.8, 0.5, 0.1], READY], blade: [{ ...flat(2.5, 0.4, 1.2), hands: { yaw: 1.5, elev: -0.1 } }, flat(-1.6, 0.06, 1.65), READY_BLADE], pace: [0.25, 0.5], from: 411, for: 117, stays: 148, rest: 913, holds: 148, oomph: 2 },
     // The right click: they fold together over the light, and thrust it up over their head with the whole body.
     { thrust: true, glows: true, body: [[-0.5, 0.32, 6, 0.5, 0, 0, 0.6, 0.3, 0.6], [0.15, -0.16, -1.6, 0.9, 0, 0, 1.6, 0.9, -0.3], [0.1, -0.08, 0, 0.8, 0, 0, 1.1, 0.8, -0.15]], blade: [{ ...flat(-0.2, 0.9, 0.85), hands: { yaw: -0.2, elev: -0.5 } }, { ...flat(0, 1.45, 1.35), hands: { yaw: 0.1, elev: 0.95 } }, { ...flat(0, 1.4, 1.2), hands: { yaw: 0.1, elev: 0.7 } }], leaps: { high: 4, from: 185, to: 400 }, from: 175, for: 75, stays: 90, rest: 620, holds: 110, oomph: 1.8 },
   ],
