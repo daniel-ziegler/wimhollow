@@ -16,12 +16,15 @@ export function hurry(ms: number): number {
 
 /** Does something long in small parts once the loading screen is gone, so that nobody waits for it and no picture stops. It ends early when `over` says that nobody wants it any more. */
 export function gently<T>(work: Generator<void, T>, done: (made: T) => void, over: () => boolean) {
+  let last = Infinity;
   const run = (free?: IdleDeadline) => {
     if (over()) return;
     if (document.getElementById('loading')) { setTimeout(run, 100); return; }
-    const until = performance.now() + Math.min(free?.timeRemaining() ?? 5, 5);
+    // A slow device seldom has a moment, so there it does more at once: a fifth of the time that goes by.
+    const now = performance.now(), until = now + Math.min(25, Math.max(4, Math.min(free?.timeRemaining() ?? 0, 6), (now - last) / 5));
+    last = now;
     do { const part = work.next(); if (part.done) { done(part.value); return; } } while (performance.now() < until);
-    if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 100 }); else setTimeout(run, 16);
+    if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 50 }); else setTimeout(run, 16);
   };
   run();
 }
