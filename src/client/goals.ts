@@ -23,7 +23,9 @@ import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
-import { isBeachShut, wayOffBeach } from './beach-gate';
+import { wayOffBeach } from './beach-gate';
+import { remembersSoon, waitsToRemember } from './memory';
+import { REMEMBERS_AT } from '../rules/market';
 import { goesBack, moonDoor, toMarket } from './market';
 import { mendStageOf } from './mending';
 import { towerOf, towerStageOf } from './tower';
@@ -302,18 +304,20 @@ export function whereNext(game: Game): { x: number; z: number } | null {
 /** Where Wim hovers, and how far from its middle. */
 export interface Stop { x: number; z: number; aside: number }
 /** Where Wim should be, or null for beside you, and what it says to whoever comes close. */
-export interface Next { stop: Stop | null; line: WimLineId | null; /** The goal of the story that it is about, after the first trail. */ id?: string }
+export interface Next { stop: Stop | null; line: WimLineId | null; /** The goal of the story that it is about, after the first trail. */ id?: string; /** Where that is, while something on the way comes first. The map shows it. */ to?: { x: number; z: number } }
 /** On the longer first trail this is what comes next, and elsewhere the closest place of a goal. Once you are free it is only where the story sends you, because Becca wants Wim to guide people there and nowhere else. now: where it is already, so that it doesn't change between two that are as good. */
 export function nextFor(game: Game, now: Stop | null): Next {
   const told = TOLD.get(game), far = (p: { x: number; z: number }) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
   if (!told) return { stop: null, line: null };
   const market = toMarket(game);
-  if (market) return { stop: { x: market.x, z: market.z, aside: 0.7 }, line: market.gate ? 'beach.gate' : market.open ? null : 'market.door' };
+  // There it waits in one place, or is about to.
+  if (remembersSoon(game)) return { stop: null, line: null };
+  if (market) return { stop: { x: market.x, z: market.z, aside: 0.7 }, line: market.gate ? 'beach.gate' : market.open ? null : 'market.door', to: market.to };
   const stopAt = (at: { x: number; z: number } | null, place?: Place): Stop | null => (at ? { x: at.x, z: at.z, aside: 0.7 } : place ? { x: place.x, z: place.z, aside: place.wide > 2.5 ? place.wide / 2 + 0.5 : 0.7 } : null);
   if (isFree(game)) {
     const goal = goalsOf(game, told).find(goal => goal.story && !goal.done), stop = goal ? stopAt(goal.hover?.(now) ?? null, goal.places()[0]) : null, off = stop && wayOffBeach(game);
     // From the beach there is only one way out.
-    return off ? { stop: stopAt(off), line: 'beach.gate', id: 'gate' } : { stop, line: null, ...(goal?.id && { id: goal.id }) };
+    return off ? { stop: stopAt(off), line: 'beach.gate', id: 'gate', ...(stop && { to: stop }) } : { stop, line: null, ...(goal?.id && { id: goal.id }) };
   }
   if (game.intro) {
     const { hover, line = null, places } = onIntro(game, ownStep(game, told.guide ?? 'done')).at(-1)!;
@@ -429,11 +433,12 @@ function benchGoal(game: Game, done: boolean): Goal {
 /** With the moon piece in the bag. The first goal, whatever else there is to do. */
 function marketGoal(game: Game): Goal[] {
   const to = toMarket(game);
-  // From the beach there is only one way out.
-  if (to?.gate) return [{ text: 'Open the driftwood gate', done: false, id: 'beach-gate', reached: () => !isBeachShut(game), about: 'now.gate', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }];
-  if (to && goesBack(game)) return [{ text: 'Go back to the market with Wim', done: false, id: 'mending', reached: () => mendStageOf(game) === 'done', about: 'now.mend', leads: 'mend.lead', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }];
-  return to ? [{ text: 'Follow Wim to the market', done: false, id: 'market', about: 'now.market', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }] : [];
+  // The gate of the beach is only something on the way, so it is no goal of its own. Becca asked for that.
+  if (to && goesBack(game)) return [{ text: 'Go back to the market with Wim', done: false, id: 'mending', reached: () => mendStageOf(game) === 'done', about: to.gate ? 'now.gate' : 'now.mend', leads: 'mend.lead', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }];
+  return to ? [{ text: 'Follow Wim', done: false, id: 'market', about: to.gate ? 'now.gate' : 'now.market', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }] : [];
 }
+/** Wim waits in front of the temple, to show how it was there. */
+const memoryGoal = (game: Game): Goal[] => (waitsToRemember(game) ? [{ text: 'Talk to Wim', done: false, id: 'memory', story: true, reached: () => !remembersSoon(game), places: () => [{ ...REMEMBERS_AT, wide: 2.4, ...STARS }] }] : []);
 /** Once the Tollstorm is beaten: the end of the alpha, in the ruined market. */
 function towerGoal(game: Game): Goal[] {
   const tower = towerStageOf(game) === 'ready' ? towerOf(game) : null, door = moonDoor(game), to = door && door.state.open !== true ? door : tower;
@@ -442,7 +447,7 @@ function towerGoal(game: Game): Goal[] {
 /** With the light from the temple. */
 const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: 'Clear the mountain mist in the north', done: false, id: 'mist', story: true, about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
 /** The weapon and the Wartlock are your own, and on land where they lie in the ground the puzzles too. */
-export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...marketGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
+export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...marketGoal(game), ...memoryGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
 function usualGoals(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {
     const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...onward(game, told)];

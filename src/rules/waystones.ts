@@ -15,12 +15,14 @@ export interface Waystone extends Spot {
   readonly of: readonly string[];
   /** Behind the mist over the bridge, so Ondalo has it only once that is gone. */
   readonly mountain?: true;
+  /** Nobody pays for it: whoever has been there or met Ondalo can go back. */
+  readonly free?: true;
 }
 /** Their names are saved, so never rename one. Those of a boss are 30 to 45 steps from it, on the way that people come. The first is the cheapest. */
 export const WAYSTONES = {
   falls: { name: 'Waterfall', x: 39.5, z: 59.2, of: ['start'] },
   silk: { name: 'Silk Glade', x: 137.5, z: 110.5, of: ['start'] },
-  beach: { name: 'Ondalo’s Beach', x: 15.5, z: 206.5, of: [] },
+  beach: { name: 'Ondalo’s Beach', x: 15.5, z: 206.5, of: [], free: true },
   woods: { name: 'Near Woods', x: 226.5, z: 180.5, of: [] },
   hollow: { name: 'Mushroom Hollow', x: 279.5, z: 266.5, of: ['hollow'] },
   giants: { name: 'Giant Trees', x: 124.5, z: 500.5, of: ['giants'] },
@@ -50,6 +52,9 @@ export function priceOf(id: WaystoneId): Items {
 
 /** Whoever falls in ground without a stone, such as the woods, doesn't wake in one that is this many levels harder. */
 const HARDER = 1.6;
+/** This close to one no enemy notices anybody who hasn't fought it, in tiles. People wake up within it. */
+const CALM = 6;
+export const isAtWaystone = (land: Pick<Land, 'ofKind'>, at: Spot): boolean => { for (const stone of land.ofKind('waystone')) if (far(stone, at) < CALM) return true; return false; };
 /** The stone where someone wakes who falls here: of those in the same area the closest, or else the closest in ground that isn't much harder. null on land without any. */
 export function stoneFor(land: Pick<Land, 'map' | 'things' | 'ofKind'>, at: Spot): Thing | null {
   const ground = climbAt(land.map, at.x, at.z) ?? hardGround(land, at.x, at.z) ?? 'start', all = [...land.ofKind('waystone')], own = all.filter(s => isWaystoneId(s.state.stone) && waystoneOf(s.state.stone).of.includes(ground));

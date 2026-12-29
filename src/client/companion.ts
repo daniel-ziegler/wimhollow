@@ -17,6 +17,7 @@ import { mistOf } from './mist';
 import type { Game } from './game';
 import { goalsLeft, isFree, nextFor, type Next, type Stop } from './goals';
 import { goesBack, toMarket } from './market';
+import { beginMemory } from './memory';
 import { revivedFor } from './revive';
 import { isOver, Route, strolls } from './route';
 import { waysAhead } from './ways-ahead';
@@ -56,6 +57,8 @@ const PACE = {
   moves: 1.4, sense: 0.22, toward: 0.34, lead: 7, leadNarrow: 4.8,
   /** How stiffly it follows, and how fast it flies at most, in tiles a second. */
   pull: 4.2, fastest: 13,
+  /** How fast it flies to where it waits for you in one place, in tiles a second. A little faster than you walk. */
+  awaits: 6.5,
   /** On its way to a place it goes for a spot this far along the way, in tiles, which makes it a little faster than you walk. Closer than `lands` it goes straight there. */
   ahead: 2.5, lands: 3,
   /** The way is looked for again once it is this far from it. */
@@ -180,6 +183,7 @@ export class Companion {
 
   /** You talked to it, and it says something if there is something to say here. false: only the rules know what, see `ask` in rules/features/wim.ts. */
   answers(): boolean {
+    if (beginMemory(this.game)) return true;
     if (this.toMarket) { this.murmur(wimText(goesBack(this.game) ? 'now.mend' : 'now.market')); return true; }
     if (mistOf(this.game).carries && this.free) { this.murmur(wimText('now.mist')); return true; }
     if (this.free) {
@@ -293,9 +297,13 @@ export class Companion {
   /** Whether it leads you: along the longer first trail, and after it to wherever the story sends you. */
   get leading() { return this.toMarket || (this.free ? this.next.stop !== null : this.step !== null); }
   /** Whether it leads you to the ruined market. Then it sets off at once, with the last of its words about it. */
+  /** The place it leads you to in the end, for the map. */
+  get leadsTo(): { x: number; z: number } | null { return this.leading ? this.next.to ?? this.next.stop : null; }
   get toMarket() { return toMarket(this.game) !== null; }
   /** It floats here for a while, wherever you are, and so much larger than usual. See ui/features/mending.ts. */
   holds: { x: number; y: number; z: number; size: number } | null = null;
+  /** It flies here and waits for you, however far you go. See ui/features/memory.ts. */
+  awaits: { x: number; y: number; z: number } | null = null;
   /** Whether you can see it and talk to it. */
   get here() { return this.clear > 0.5; }
 
@@ -321,6 +329,14 @@ export class Companion {
       if (apart(this.at, me) > (this.brief ? PACE.hushesBrief : PACE.hushes)) this.hush();
     } else if (!quiet && !hides && this.here) this.greets(me);
     const stays = quiet || this.isDanger(me);
+    const { awaits } = this;
+    if (awaits) {
+      const dx = awaits.x - this.at.x, dz = awaits.z - this.at.z, off = Math.hypot(dx, dz), step = off && Math.min(off, Math.min(PACE.awaits, 1 + off * 2) * dt) / off;
+      this.at.x += dx * step; this.at.z += dz * step; this.at.y += (awaits.y + 0.09 * Math.sin(now * 0.0023) - this.at.y) * (1 - Math.exp(-dt * 7));
+      this.going.x = this.going.z = 0; this.last = { x: me.x, z: me.z }; this.leads = true;
+      this.beckons(me, ms, stays || hides);
+      return;
+    }
     this.follow(me, dt, stays);
     this.beckons(me, ms, stays || hides);
     const time = now / 1000, { holds } = this;
