@@ -45,7 +45,7 @@ const TEETH = {
 export interface ElementLook { edge: string; cloth: string; teeth: number; high: number; low: number }
 export const ELEMENTS: Readonly<Record<Element, ElementLook>> = {
   fire: { edge: '#f0634a', cloth: '#7a2440', teeth: 12, high: 1.5, low: 7.5 },
-  lightning: { edge: '#ffd84a', cloth: '#4b3f94', teeth: 9, high: 1, low: 7.5 },
+  lightning: { edge: '#ffd84a', cloth: '#4b3f94', teeth: 12, high: 1, low: 7.5 },
   life: { edge: '#67a457', cloth: '#174a43', teeth: 12, high: 1.5, low: 7 },
   wind: { edge: '#a9ecdd', cloth: '#1f5768', teeth: 12, high: 2, low: 7 },
   shadow: { edge: '#a65fe0', cloth: '#2b1d4d', teeth: 8, high: 1, low: 4.5 },

@@ -353,7 +353,7 @@
 /* The numbers of a chain look the same in its card and on its patches (patchwork-order.ts). */
 #hud .chain .steps:not(.one) { list-style: none; counter-reset: step; }
 #hud .chain .steps:not(.one) li { position: relative; }
-#hud .chain .steps:not(.one) li::before { counter-increment: step; content: counter(step); position: absolute; left: -1.6rem; top: .05rem; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--chain); color: #fff; font-size: .85rem; font-weight: 800; line-height: 1.2rem; text-align: center; }
+#hud .chain .steps:not(.one) li::before { counter-increment: step; content: counter(step); position: absolute; left: -1.55rem; top: -.02rem; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: var(--chain); color: #fff; font-size: .85rem; font-weight: 800; line-height: 1.15rem; text-align: center; }
 .patchwork .order { pointer-events: none; }
 .patchwork .order text { fill: #fff; stroke: none; font-weight: 800; text-anchor: middle; }
 #hud .tip-text .steps.one { padding-left: 1.15rem; }

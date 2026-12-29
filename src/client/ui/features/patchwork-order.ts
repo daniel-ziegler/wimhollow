@@ -24,10 +24,12 @@ export function ordersOf(pieces: readonly Placed[], { chains: links }: Working, 
     // At the upper left corner, one beside the other. Efficacy has the right one, and arrows the middles.
     const [x, y] = cellsOf(pieces[id]!).reduce((a, c) => (c[1] < a[1] || (c[1] === a[1] && c[0] < a[0]) ? c : a));
     let left = x * Q + 1;
+    // Words lie across the edge, so that they don't cover the picture.
+    const top = y * Q + (all.some(([text]) => text.length > 1) ? -7 : 0);
     return `<g class="order">${all.map(([text, color]) => {
-      const wide = text.length > 1 ? text.length * 6.6 + 12 : 21, at = left;
+      const wide = text.length > 1 ? text.length * 6.2 + 11 : 20, at = left;
       left += wide - 1;
-      return `<rect x="${at.toFixed(1)}" y="${y * Q + 1}" width="${wide.toFixed(1)}" height="21" rx="10.5" fill="${color}" stroke="#fff6e0" stroke-width="2"/><text x="${(at + wide / 2).toFixed(1)}" y="${y * Q + (text.length > 1 ? 15.8 : 16.8)}" font-size="${text.length > 1 ? 12 : 15}">${text}</text>`;
+      return `<rect x="${at.toFixed(1)}" y="${top}" width="${wide.toFixed(1)}" height="20" rx="10" fill="${color}" stroke="#fff6e0" stroke-width="2"/><text x="${(at + wide / 2).toFixed(1)}" y="${top + (text.length > 1 ? 14.2 : 15.2)}" font-size="${text.length > 1 ? 11.5 : 14.5}">${text}</text>`;
     }).join('')}</g>`;
   }).join('');
 }
