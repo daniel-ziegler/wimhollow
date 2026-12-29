@@ -178,28 +178,30 @@ function bellstilt(g: Growth, step: number) {
   });
 }
 
-/** A tuft of fur that stands up from here and bends back over -z, with a dyed tip. */
-function tuft(m: Model, long: number, wide: number, back: number, fur: number, tip: number) {
-  const from = 0.68, at = (t: number): P => [0, long * (t - 0.12 * t * t), -long * back * t * t], way = (a: number, b: number): P[] => [0, 1, 2, 3].map(k => at(a + (b - a) * k / 3)), thick = (t: number) => wide * (1 - t) ** 0.8 + 0.008 * wide;
-  m.add(tube(way(0, from), t => thick(t * from), 4, 6), fur).add(tube(way(from, 1), t => thick(from + (1 - from) * t), 3, 6), tip);
+/** A tuft of shaggy fur: three soft locks that overlap, lie back over -z and curl up a little at the end. The middle one is the longest. */
+function tuft(m: Model, long: number, wide: number, lies: number, fur: number, under: number) {
+  for (const k of [-1, 1, 0]) {
+    const l = long * (k ? 0.76 : 1), w = wide * (k ? 0.8 : 1), out = k * wide * 0.75, up = l * (1 - lies * 0.55);
+    m.add(tube([[out * 0.5, -w * 0.3, 0], [out, up * 0.42, -l * lies * 0.3], [out * 1.35, up * 0.62, -l * lies * 0.72], [out * 1.5, up * 0.78, -l * lies * 1.02]], t => w * (0.72 + 0.42 * Math.sin(Math.PI * Math.min(1, t * 1.25))) * (1 - t ** 2.4) ** 0.8 + 0.004, 7, 7), k ? under : fur);
+  }
 }
-/** The Woolgather: the stronger, the wilder its wool. A mane grows around its neck, spiky fur stands up along its back, and it gets more and more tails. */
+/** The Woolgather: the stronger, the wilder its wool. A mane grows around its neck, shaggy fur along its back, and it gets more and more tails. */
 function fleecer(g: Growth, step: number) {
   const dyed = by(step, 0xd0604a, 0xc8384a, 0xb02c5c, 0x8a3a90, 0xe0484a), light = by(step, 0xffd0a0, 0xffb888, 0xffc0b0, 0xf4c4e4, 0xffb45a), wool = by(step, 0xfff4e0, 0xfff4e0, 0xfff4e0, 0xfff4f4, 0x5a5070), puff = by(step, 0xf2e2c4, 0xf2dcc4, 0xf2dcd0, 0xeedcee, 0x403654);
   const { head, collar } = g.own;
   // Its mane: more rows of fur, and longer, all around but under its chin.
   g.onto(collar!, m => { for (let row = 0; row < by(step, 1, 2, 2, 3, 3); row++) {
-    const count = 11 + row, long = (0.19 + 0.028 * step) * (1 + 0.16 * row);
-    round(count, (a, i) => { if (Math.sin(a) > -0.95) m.in([Math.cos(a) * 0.15, Math.sin(a) * 0.15, -0.02 - 0.075 * row], [0, 0, a - Math.PI / 2], () => tuft(m, long * (i % 2 ? 1 : 0.84), 0.062 + 0.007 * step, 0.55, (i + row) % 2 ? wool : puff, row === 0 ? (i % 2 ? wool : puff) : dyed)); }, row * 0.3);
+    const count = 11 + row, long = (0.2 + 0.034 * step) * (1 + 0.16 * row);
+    round(count, (a, i) => { if (Math.sin(a) > -0.95) m.in([Math.cos(a) * 0.15, Math.sin(a) * 0.15, -0.02 - 0.075 * row], [0, 0, a - Math.PI / 2], () => tuft(m, long * (i % 2 ? 1 : 0.84), 0.05 + 0.006 * step, 0.6, row === 1 ? dyed : wool, puff)); }, row * 0.3);
   } });
   // Knitted cuffs over its paws.
   if (step >= 2) g.each('paws', m => round(7, (a, i) => m.add(ball(7, 5), i % 2 ? wool : puff, [Math.sin(a) * 0.088, 0.175 + 0.005 * step, Math.cos(a) * 0.088], O, 0.045 + 0.006 * step)));
   // Its pieces are scaled where they go, so that things on them are in shares of its thickness.
   g.each('pieces', (m, i) => {
-    // Spiky fur that stands up along its back and lies toward the tail, longest over the shoulders. Its tips are dyed.
+    // Shaggy fur along its back that lies toward the tail, longest over the shoulders, striped like the rest of it.
     if (i <= 5) for (const s of by<readonly number[]>(step, [0], [-0.6, 0, 0.6], [-0.6, 0, 0.6], [-1, -0.5, 0, 0.5, 1], [-1, -0.5, 0, 0.5, 1])) {
-      const long = (1.95 + 0.26 * step) * (0.7 + 0.1 * i) * (1 - 0.36 * Math.abs(s)) * (s && i % 2 ? 0.82 : 1);
-      m.in([s * 0.6, 0.72 - 0.42 * s * s, 0], [-0.3, 0, -s * 0.8], () => tuft(m, long, 0.4 + 0.025 * step, 0.38, (i + (s ? 1 : 0)) % 2 ? wool : puff, step === 5 && !s ? light : dyed));
+      const long = (1.75 + 0.33 * step) * (0.76 + 0.08 * i) * (1 - 0.2 * Math.abs(s)) * ((i + Math.round(s * 2)) % 2 ? 0.86 : 1), stripe = i % 2 === 1;
+      m.in([s * 0.6, 0.74 - 0.42 * s * s, 0], [-0.12, s * 0.25, -s * 0.9], () => tuft(m, long, 0.25 + 0.016 * step, 0.74, stripe ? dyed : wool, stripe && s ? dyed : puff));
     }
   });
   // More tails beside the first, striped like it, in a fan.
