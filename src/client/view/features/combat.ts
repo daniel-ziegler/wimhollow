@@ -433,7 +433,7 @@ const WAITING: Stance = [0.3, 0.12, 1.4, 0.9, 0, 0, 0.6, 0.2], WAITING_BLADE = {
 const flatter = (cut: Cut): Cut => ({ ...cut, blade: cut.blade.map(b => ({ ...b, roll: Math.PI })) as unknown as Cut['blade'] });
 const RIMS: readonly [Cut, Cut] = [{ ...flatter(CLEAR[0]), from: 74, for: 88, rest: 270, holds: 90, oomph: 1.05 }, { ...flatter(CLEAR[1]), from: 76, for: 90, rest: 280, holds: 90, oomph: 1.05 }];
 /** The same as a pair: the second is drawn back only as far as it takes to turn around, so that they are one quick to and fro. */
-const PAIR: readonly [Cut, Cut] = [{ ...RIMS[0], from: 60, for: 76, rest: 170, holds: 40 }, { ...RIMS[1], from: 40, for: 78, rest: 360 }];
+const PAIR: readonly [Cut, Cut] = [{ ...RIMS[0], from: 66, for: 84, rest: 205, holds: 40 }, { ...RIMS[1], from: 52, for: 86, rest: 380 }];
 /** How each weapon is held between two swings: ready for the next, and once nothing is near. */
 const HELD = (weapon: WeaponName): { stance: Stance; calm?: Stance; ready: Blade; carry: Blade } => kinOf(weapon) === 'willow_bow' ? { stance: BOW_READY, ready: bowReady(weapon), carry: bowReady(weapon) } : weapon === 'storm_staff' ? { stance: GREAT_READY, ready: STAFF_READY, carry: STAFF_CARRY } : kinOf(weapon) === 'greatsword' ? { stance: GREAT_READY, ready: GREAT_READY_BLADE, carry: GREAT_CARRY } : weapon === 'edelweiss_spear' ? { stance: SPEAR_READY, calm: SPEAR_CALM, ready: SPEAR_HELD, carry: SPEAR_HELD } : kinOf(weapon) === 'acorn_shield' ? { stance: SHIELD_READY, ready: SHIELD_READY_BLADE, carry: CARRY } : isSword(weapon) ? { stance: READY, ready: swordHeld(), carry: swordHeld() } : { stance: READY, ready: READY_BLADE, carry: CARRY };
 /** The maul's right click: it comes down further ahead, bites, and they throw their weight back to haul everything in. */
@@ -486,7 +486,7 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   ],
   // The same two much faster, a pause, the two once more, and then it is drawn as far back as it goes and let go straight ahead, as a disc is thrown. The empty arm swings on.
   silver_shield: [
-    PAIR[0], { ...PAIR[1], rest: 590 }, ...PAIR,
+    PAIR[0], { ...PAIR[1], rest: 610 }, ...PAIR,
     { body: [[-1.7, -0.1, 3.8, -1.4, 0, 0, 1, 0.3], [0.65, 0.34, 3.4, 1.7, 0, 0, 0.2, -1], [1.15, 0.36, 3.2, 1.7, 0, 0, 0.2, -1]], blade: [{ yaw: -2.85, elev: 0.02, wrist: 0, roll: Math.PI, far: 1.1 }, { yaw: 0.05, elev: 0.04, wrist: 0, roll: Math.PI, far: 1.5 }, { yaw: 0.95, elev: 0.2, wrist: 0, roll: Math.PI, far: 1.3 }], from: 238, for: 114, rest: 640, holds: 40, oomph: 1.35 },
   ],
   storm_staff: [
