@@ -14,10 +14,12 @@ export type StripLook = 'plain' | 'cut' | 'paw' | 'whirl' | 'slam' | 'charge' | 
 const LOOKS: readonly StripLook[] = ['plain', 'cut', 'paw', 'whirl', 'slam', 'charge', 'shears', 'seam', 'thread', 'leap', 'slash', 'claw', 'knit', 'horns', 'bolt', 'crack'];
 /** Those that end in a point while they are plain red: what runs at you, and what stabs. */
 const POINTED: readonly StripLook[] = ['charge', 'shears', 'thread'];
+/** Those that keep a shape of their own while the rest is plain red: the ground that splits before the Grumpeak, and the caps of the Totterstack. */
+const SOME_STRIPS: readonly StripLook[] = ['crack', 'slam'];
 /** The Tollstorm's own. */
 export const isStorm = (look: StripLook | undefined) => look === 'horns' || look === 'bolt';
 
-const FRAGMENT = /* glsl */`varying vec2 vP; uniform float uFill, uShow, uLong, uWide, uArc, uAge, uSide, uBox, uPoint; uniform int uLook;
+const FRAGMENT = /* glsl */`varying vec2 vP; uniform float uFill, uShow, uLong, uWide, uArc, uAge, uSide, uBox, uPoint, uSome; uniform int uLook;
 const vec3 RED = vec3(.87, .12, .14), RIM = vec3(1., .87, .5), DARK = vec3(.24, .07, .09), CREAM = vec3(1., .95, .84);
 float h1(float n) { return fract(sin(n*127.1)*43758.5); }
 float jag(float s, float step, float seed) { float i = floor(s/step), f = fract(s/step); return mix(h1(i + seed), h1(i + 1. + seed), f)*2. - 1.; }
@@ -120,6 +122,7 @@ void main() {
   if (uLook == 13 || uLook == 14) { base = vec3(.1, .2, 1.); inkOf = vec3(.06, .2, .9); glowOf = vec3(.93, .99, 1.); rim = vec3(.5, .84, 1.); weak = .32; strong = .5; wide = .09; }
   float inside = 1. - smoothstep(-px, 0., d), edge = inside*smoothstep(-wide - px, -wide, d);
   if (uLook == 0) gl_FragColor = plain(d, full, px, uShow);
+  else if (uSome > 0.) gl_FragColor = plainWith(d, full, px, uShow, uLook == 4 ? 0. : ink, 0.);
   else { vec3 c = mix(mix(mix(base, inkOf, ink), glowOf, glow), rim, edge); gl_FragColor = vec4(c, uShow*inside*max(max(edge*.95, mix(weak, strong, full)), max(ink*.85, glow*.95))); }
   #include <colorspace_fragment>
 }`;
@@ -128,7 +131,7 @@ void main() {
 export function stripMesh(long = 1): StripMesh {
   const mesh: StripMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 1).rotateX(-Math.PI / 2).translate(0, 0.03, 0.5), new THREE.ShaderMaterial({
     transparent: true, ...ON_GROUND, side: THREE.DoubleSide, fragmentShader: FRAGMENT,
-    uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uLong: { value: long }, uWide: { value: 0.5 }, uArc: { value: 0 }, uAge: { value: 0 }, uSide: { value: 1 }, uBox: { value: 0 }, uPoint: { value: 0 }, uLook: { value: 0 } },
+    uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uLong: { value: long }, uWide: { value: 0.5 }, uArc: { value: 0 }, uAge: { value: 0 }, uSide: { value: 1 }, uBox: { value: 0 }, uPoint: { value: 0 }, uSome: { value: 0 }, uLook: { value: 0 } },
     // A wedge can reach a little behind whoever strikes.
     vertexShader: 'varying vec2 vP; uniform float uLong, uWide, uArc, uPoint; void main() { float r = uWide + .1, far = uLong + .1; vP = uArc > 0. ? vec2(position.x*far, mix(uArc > 1.5 ? -far : -.1, far, position.z)) : vec2(position.x*r, mix(-r, uLong + max(r, uPoint + .1), position.z)); gl_Position = projectionMatrix*modelViewMatrix*vec4(vP.x, position.y, vP.y, 1.); }',
   }));
@@ -140,5 +143,5 @@ export interface StripMore { look?: StripLook; age?: number; arc?: number; side?
 /** fill: how close the attack is, and show: how clearly it can be seen, both from 0 to 1. For a wedge, `long` is its radius. */
 export function stretch({ material: { uniforms: u } }: StripMesh, long: number, wide: number, fill: number, show: number, { look = 'plain', age = 0, arc = 0, side, box = false }: StripMore = {}) {
   u.uLong!.value = long; u.uWide!.value = wide; u.uFill!.value = Math.min(1, fill); u.uShow!.value = show;
-  const drawn = LAND.on || isStorm(look); u.uLook!.value = drawn ? LOOKS.indexOf(look) : 0; u.uPoint!.value = !drawn && !arc && POINTED.includes(look) ? wide * (box ? 1 : 1.6) : 0; u.uAge!.value = age; u.uArc!.value = arc; if (side) u.uSide!.value = side; u.uBox!.value = Number(box);
+  const drawn = LAND.on || isStorm(look); const some = !drawn && LAND.some && SOME_STRIPS.includes(look); u.uLook!.value = drawn || some ? LOOKS.indexOf(look) : 0; u.uSome!.value = Number(some); u.uPoint!.value = !drawn && !arc && POINTED.includes(look) ? wide * (box ? 1 : 1.6) : 0; u.uAge!.value = age; u.uArc!.value = arc; if (side) u.uSide!.value = side; u.uBox!.value = Number(box);
 }
