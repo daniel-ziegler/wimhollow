@@ -24,8 +24,8 @@ type Stance = Parameters<typeof cutting>[3];
 type Moves = Elements['cuts'][number]['moves'];
 interface Spot { x: number; z: number }
 /** The flames on a weapon. rest and swing: how far they stand out from it, in tiles, while it is still and while it strikes. */
-export const FLAME = tuned('fire_pendant', 'Flames on the weapon', { rest: 0.1, swing: 0.15, long: 0.46, torn: 1, over: 0.9, lean: 0.035, clear: 1.12, from: 0.2, thins: 0.72 }, {
-  rest: ['Thickness at rest', 0, 0.3], swing: ['Thickness in a swing', 0, 0.3], long: ['Length of the tongues', 0, 0.8], torn: ['How torn they are', 0, 2.5], over: ['Flames across the blade', 0, 1], lean: ['Lag behind when it moves', 0, 0.15], clear: ['How solid at rest', 0.2, 1.2], from: ['Hottest point, from hand to tip', 0, 1], thins: ['How much it thins out from there', 0, 1],
+export const FLAME = tuned('fire_pendant', 'Flames on the weapon', { small: 0.62, rest: 0.1, swing: 0.15, long: 0.46, torn: 1, over: 0.9, lean: 0.035, clear: 1.12, from: 0.2, thins: 0.72 }, {
+  small: ['Size at rest, beside a swing', 0.3, 1.2], rest: ['Thickness at rest', 0, 0.3], swing: ['Thickness in a swing', 0, 0.3], long: ['Length of the tongues', 0, 0.8], torn: ['How torn they are', 0, 2.5], over: ['Flames across the blade', 0, 1], lean: ['Lag behind when it moves', 0, 0.15], clear: ['How solid at rest', 0.2, 1.2], from: ['Hottest point, from hand to tip', 0, 1], thins: ['How much it thins out from there', 0, 1],
 });
 /** Elements whose trail is what the weapon on its way leaves behind (blaze.ts). The others still draw an arc of their own. */
 const WAKES: { readonly [E in Element]?: { readonly vertex: string; readonly fragment: string } } = { fire: BLAZE_SHADER };
@@ -123,7 +123,7 @@ void main() {
 /** How much room the picture has around the weapon. Flames say themselves how much they need (`room` in the shader, `reaches` here), so that they are never cut off at its edge. */
 const AIR = 0.5;
 /** How far flames get from the weapon at most, in tiles. goes: how fast it moves. It must not be less than what the shader works out. */
-const reaches = (thin: number, rough: number, goes: number) => FLAME.long * Math.min(1.9, 0.8 * (1 + goes) + 0.45) * 1.55 + thin + 0.12 + 0.25 * rough;
+const reaches = (thin: number, rough: number, goes: number) => FLAME.long * Math.max(1, FLAME.small) * Math.min(1.9, 0.8 * (1 + goes) + 0.45) * 1.55 + thin + 0.12 + 0.25 * rough;
 /** It stands exactly where the weapon does, because it is placed by the same matrix, and turns around it to face the eye. */
 const COAT_VERTEX = /* glsl */`${UNDER} uniform vec4 uBox; uniform float uThick, uNear, uTongue, uThin, uRough; uniform vec3 uGoes; out vec2 vAt; flat out vec4 vRoom; flat out float vReach; flat out vec2 vStands; flat out vec4 vDeep; flat out float vDepth; flat out float vAcross, vShort, vSlant, vBlur; flat out vec2 vDrift;
 void main() {
@@ -146,7 +146,7 @@ void main() {
   vec3 at = modelMatrix[3].xyz + Y*end + along*air + side*vAt.x; vec4 v = viewMatrix*vec4(at, 1.); v.z += near; gl_Position = projectionMatrix*v; vUnder = under(at.y, near);
 }`;
 /** x runs across the blade and y along it, in tiles. What strikes goes from .2 to L, whatever the weapon is, and x is 0 in its middle and as wide as on a sword. FRONT is what lies over it, and the rest burns behind it. */
-const COAT = /* glsl */`in vec2 vAt; in float vUnder; flat in vec4 vRoom; flat in float vReach; flat in vec2 vStands; flat in vec4 vDeep; flat in float vDepth; flat in float vAcross, vShort, vSlant, vBlur; flat in vec2 vDrift; uniform sampler2D uMap; uniform vec4 uBox; uniform vec2 uEnds; uniform float uThin, uTongue, uOver, uLift, uThick, uSource, uThins; uniform vec3 uHigh, uLow;
+const COAT = /* glsl */`in vec2 vAt; in float vUnder; flat in vec4 vRoom; flat in float vReach; flat in vec2 vStands; flat in vec4 vDeep; flat in float vDepth; flat in float vAcross, vShort, vSlant, vBlur; flat in vec2 vDrift; uniform sampler2D uMap; uniform vec4 uBox; uniform vec2 uEnds; uniform float uThin, uTongue, uOver, uLift, uThick, uSource, uThins, uSmall; uniform vec3 uHigh, uLow;
 /** From the picture to the weapon's own measures. One side of a blade that points at the eye is higher in the picture than the other (vSlant), and seen from its edge both sides lie over each other (vBlur). */
 float blur;
 vec2 straight(vec2 p) { p.y -= clamp(p.y - .5*(uBox.z + uBox.w)*vShort, -blur, blur); float x = p.x/vAcross; return vec2(x, (p.y - clamp(x, uBox.x, uBox.y)*vSlant)/vShort); }
@@ -165,7 +165,7 @@ void main() {
   float A = uLeft, x = (vAt.x - (uBox.x + row.g*across)*vAcross)/clamp(row.b*across*abs(vAcross)/.12, .8, 2.2), y = up - uEnds.x + .2, T = uTime, L = uEnds.y - uEnds.x + .2, in1 = clamp((y - .16)/.12, 0., 1.), W = .75 + .25*uWide; vec2 r = vec2(-1., 0.);
 #if ELEMENT == 0 || ELEMENT == 4
   // The weapon's own outline burns. Each point looks back against the way the flames go: whatever it finds there reaches up to here, the less the further it is. Noise that streams along tears that into tongues.
-  vec2 p = vAt, way = normalize(vDrift), over1 = vec2(way.y, -way.x); float full = smoothstep(.15, .75, vShort), fine = mix(.5, 1., full), reach = vReach*uLit, thin = uThin + .02*(1. - full), pull = ELEMENT == 4 ? 3. : 5.;
+  vec2 p = vAt, way = normalize(vDrift), over1 = vec2(way.y, -way.x); float full = smoothstep(.15, .75, vShort), fine = mix(.5, 1., full)/uSmall, reach = vReach*uLit, thin = uThin + .02*uSmall*(1. - full), pull = ELEMENT == 4 ? 3. : 5.;
   // Seen from its tip there is little room, so it has fewer and rounder tongues.
   float d = outside(p), warm = heat1, n = 1., n2 = 1.;
   // Whatever tears a tongue nearer to the weapon also tears it further out. So each tongue hangs together with the fire, and no loose bits fly over it.
@@ -176,16 +176,16 @@ void main() {
 #endif
   // Where the noise is high the fire reaches further, which makes tongues with round valleys between them.
   reach *= mix(1., mix(.3, 1.55, smoothstep(.25, .75, n)), min(1., uRough))*(.72 + .28*ns(vec2(T*1.7, 21.))); // The looks back melt into each other, the more the further they are apart, or each would show as a step.
-  float apart = reach/15., melt = 1./(.034 + 1.3*apart), all = 0.; for (int k = 0; k < 16; k++) { float t = float(k)/15.; float o1 = outside(p - way*reach*t);
+  float apart = reach/15., melt = 1./(.034*uSmall + 1.3*apart), all = 0.; for (int k = 0; k < 16; k++) { float t = float(k)/15.; float o1 = outside(p - way*reach*t);
     // What is colder has shorter tongues and lies closer.
     all += exp(melt*(thin*uLit*(1. - .8*t)*(.2 + .8*heat1) - o1 - .5*thin*t - reach*max(0., t - heat1)*.9)); }
   float h = log(max(all, 1e-6))/melt - log(1. + 1./(melt*max(apart, .004)))/melt - .008;
-  h += tear*(.09 + (tear > 0. ? 0. : 1.)*clamp(d, 0., .34))*mix(tear > 0. ? .35 : .8, 1., warm)*smoothstep(-.22, -.1, h);
+  h += tear*(.09*uSmall + (tear > 0. ? 0. : 1.)*clamp(d, 0., .34))*mix(tear > 0. ? .35 : .8, 1., warm)*smoothstep(-.22*uSmall, -.1*uSmall, h);
   // It reaches up the weapon to here and there, never the same for long. What is further out than that is bare.
-  h -= (1. - warm)*.015 + .14*smoothstep(0., .3, .08 + .55*ns(vec2(dot(p, over1)*3. + 40., T*1.5)) - warm);
+  h -= (1. - warm)*.015*uSmall + .14*uSmall*smoothstep(0., .3, .08 + .55*ns(vec2(dot(p, over1)*3. + 40., T*1.5)) - warm);
   vec2 left = min(p - vRoom.xy, vRoom.zw - p); h = min(h, min(left.x, left.y) - .01); // There is room for all of it. If there ever weren't, it would end in a flame's own edge.
   // Its inside isn't one bright area. Hotter streaks go up through it, as they do in the trail.
-  float deep = h/(uThin + .03)*.8, streak = ns(vec2(dot(p, over1)*9.*fine + 4., dot(p, way)*2.6*fine - T*pull*.8)), x1 = .08 + min(deep, .5 + .12*(1. - exp(-max(deep - .5, 0.)*2.)) + (streak - .45)*.9*smoothstep(.3, .9, deep)); x1 *= mix(.6, 1., warm); x1 += .22*smoothstep(.72, 1., warm)*smoothstep(.25, .7, deep); r = vec2(h, x1);
+  float deep = h/(uThin + .03*uSmall)*.8, streak = ns(vec2(dot(p, over1)*9.*fine*uSmall + 4., dot(p, way)*2.6*fine*uSmall - T*pull*.8)), x1 = .08 + min(deep, .5 + .12*(1. - exp(-max(deep - .5, 0.)*2.)) + (streak - .45)*.9*smoothstep(.3, .9, deep)); x1 *= mix(.6, 1., warm); x1 += (.22 + .3*(1. - uSmall))*smoothstep(.72, 1., warm)*smoothstep(.25, .7, deep); r = vec2(h, x1);
 #if FRONT
   // The very same fire goes on in front of the weapon, thinner toward its middle. So the weapon is inside of it, and nowhere is there an edge between the two.
   float room = max(.03, row.b*across*min(abs(vAcross), vShort)), rim = 1. - clamp(-d/room, 0., 1.), over2 = clamp(uOver*(.75 + .4*A), 0., 1.), veil = mix(over2*(.6 + .6*smoothstep(.35, .75, streak)), 1., rim*rim*(3. - 2.*rim)*min(1., over2*1.6))*mix(.4, 1., warm);
@@ -228,7 +228,7 @@ void main() {
   o.a *= uLit;
 #endif
 }`;
-const names = ['uTime', 'uLeft', 'uWide', 'uRough', 'uGrain', 'uCore', 'uSolid', 'uStep', 'uFrom', 'uTo', 'uNear', 'uLit', 'uThick', 'uThin', 'uTongue', 'uCame', 'uOver', 'uLong', 'uTorn', 'uLicks', 'uEmbers', 'uMany', 'uFuller', 'uTaper', 'uLift', 'uSource', 'uThins', 'uAcross', 'uInner'] as const;
+const names = ['uTime', 'uLeft', 'uWide', 'uRough', 'uGrain', 'uCore', 'uSolid', 'uStep', 'uFrom', 'uTo', 'uNear', 'uLit', 'uThick', 'uThin', 'uTongue', 'uCame', 'uOver', 'uLong', 'uTorn', 'uLicks', 'uEmbers', 'uMany', 'uFuller', 'uTaper', 'uLift', 'uSource', 'uThins', 'uSmall', 'uAcross', 'uInner'] as const;
 function paints(e: Element, vertexShader: string, fragment: string, front = 0, flies = false) {
   const hot = !!WAKES[e] && !front && fragment !== TRAIL && fragment !== ONE_FLAME;
   const kind = LOOK[e].kind === 47 ? 43 : LOOK[e].kind; // A moonbeam's sword has the fireflies' edge.
@@ -351,10 +351,12 @@ export class Coat {
     // It catches fire on the way from the back to the hand.
     const lit = clamp((held.drawn - 0.35) / 0.65); // Only a blow leaves fire in the air. Someone who turns around or walks only bends the flames.
     this.much = trails && held.drawn >= 1 ? clamp(roused * 1.6 - 0.15) : 0;
+    // Until it strikes it is the same fire, only smaller: its thickness, its tongues and the pattern that tears them.
+    const small = e === 'fire' ? FLAME.small + (1 - FLAME.small) * roused : 1;
     for (const { paint, mesh, front } of this.parts) {
       mesh.material = paint.of(e); tune(mesh.material, e, now, roused); const u = mesh.material.uniforms, burns = e === 'fire';
       u.uSolid!.value = burns ? Math.min(1, u.uSolid!.value * (FLAME.clear + (1 - FLAME.clear) * roused)) : u.uSolid!.value * (0.35 + 0.65 * roused); u.uNear!.value = front ? 0.16 : -0.06; u.uLit!.value = lit; if (burns) u.uRough!.value *= FLAME.torn;
-      u.uMap!.value = map; u.uBox!.value = box; u.uThick!.value = thick; u.uThin!.value = FLAME.rest + (FLAME.swing - FLAME.rest) * roused; u.uTongue!.value = FLAME.long; u.uOver!.value = FLAME.over; u.uGoes!.value = this.goes;
+      u.uMap!.value = map; u.uBox!.value = box; u.uThick!.value = thick; u.uSmall!.value = small; u.uThin!.value = (FLAME.rest + (FLAME.swing - FLAME.rest) * roused) * small; u.uTongue!.value = FLAME.long * small; u.uOver!.value = FLAME.over; u.uGoes!.value = this.goes;
       (u.uEnds!.value as THREE.Vector2).set(parts[0]![0], parts.at(-1)![1]);
       // Where it burns above the hand and below it, and how hot that gets: the shorter end of a staff stays colder.
       const high = parts.at(-1)!, low = parts[0]!, share = low[1] <= 0 ? Math.min(1, (low[1] - low[0]) / (high[1] - high[0])) : 1; (u.uHigh!.value as THREE.Vector3).set(high[0], high[1], 1);
