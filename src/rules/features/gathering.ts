@@ -159,18 +159,22 @@ export const gathering: Feature = {
     const kept = places ? adventure.thingsOf('pickup') : [];
     for (const [item, spots] of Object.entries(lying)) {
       const key = `gathering:${item}`;
-      if (adventure.recall(key) && item !== 'rose_truffle') continue;
-      // Some of those in the Hollow came later, and one used to lie out of sight. So a world that has its first ones gets those that are missing.
-      const there = adventure.recall(key) ? adventure.thingsOf('pickup').filter(t => isLying(t, item, adventure.land)) : [];
+      const had = adventure.recall(key);
+      if (had && item !== 'rose_truffle') continue;
+      // Some truffles came later, and one used to lie out of sight. So a world that has its first ones gets those that are missing.
+      const there = had ? adventure.thingsOf('pickup').filter(t => isLying(t, item, adventure.land)) : [];
+      // Finding their places takes longer than all else when a world wakes. So the note says how many belong here, and a world that has them all doesn't look.
+      if (typeof had === 'number' && there.length >= had && !there.some(t => behindVine(adventure.land, t, hides))) continue;
       for (const t of [...there]) if (behindVine(adventure.land, t, hides)) { adventure.remove(t); there.splice(there.indexOf(t), 1); }
       // Behind the hedge at the start, a saved world only gets as many as it lacks.
       const beside = (at: { x: number; z: number }) => !isOut(adventure.land, at), lies = kept.filter(t => isLying(t, item, adventure.land) && beside(t));
       const all = adventure.gear ? spots(adventure).filter(s => !adventure.thingsOf('cairns').some(c => Math.hypot(c.x - s.x, c.z - s.z) < CAIRNS_REACH)) : spots(adventure);
       let inside = all.filter(beside).length - lies.length;
       const found = all.filter(s => there.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 4) && (!lies.length || !beside(s) || (lies.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 2) && inside-- > 0))).slice(0, Math.max(0, all.length - there.length));
+      if (item === 'rose_truffle' && found.length + there.length > 0) adventure.remember(key, all.length);
       if (!found.length) continue;
       for (const { x, z } of found) { if (LOW.includes(itemOf(item))) adventure.clearGround(x, z); adventure.add('pickup', x, z, { item: itemOf(item) }); }
-      adventure.remember(key, true);
+      if (item !== 'rose_truffle') adventure.remember(key, true);
     }
   },
   step(adventure) {

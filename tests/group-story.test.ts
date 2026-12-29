@@ -2,9 +2,10 @@
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
-import { CAVES } from '../src/rules/cave';
+import { fromCave, signOf } from '../src/rules/cave';
+import { FEATURES } from '../src/rules/features';
+import { oldPuzzles, thingOfOld } from '../src/rules/features/cave-doors';
 import { besideRiver, isForRiver } from '../src/rules/features/canoe';
-import { cairnsIn } from '../src/rules/features/cairns';
 import { bossesOf, type BossKind } from '../src/rules/features/bosses';
 import { hasWon } from '../src/rules/features/ending';
 import { isOnOwn, ownStep } from '../src/rules/features/guide-steps';
@@ -14,8 +15,7 @@ import { hitToad, toadOf } from '../src/rules/features/toad';
 import { towerStage } from '../src/rules/features/tower';
 import { traderSpot } from '../src/rules/features/trader';
 import { allFences, holds } from '../src/rules/features/puzzle-board';
-import { gardensOf, puzzlesAt } from '../src/rules/features/puzzle-places';
-import { teach } from '../src/rules/features/teaching';
+import { gardensOf } from '../src/rules/features/puzzle-places';
 import type { Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { ARRIVES, DOOR, fromMarket, LIGHT_AT, towerSpot } from '../src/rules/market';
@@ -29,7 +29,6 @@ import { WildSave } from '../src/server/wild-save';
 
 const map = LANDS[WORLDS.divided](), gardens = gardensOf(map, true);
 const answer = (id: string) => { const { board } = gardens.find(g => g.id === id)!; return [...allFences(board)].find(f => holds(board, f))!; };
-const boardAt = (place: string) => gardens.find(g => g.id === place)!;
 
 function world() {
   const sqlite = new DatabaseSync(':memory:'), db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
@@ -50,7 +49,14 @@ function world() {
       put: (item: string, x: number, z: number) => send({ t: 'useItem', item, x, z }),
       go: ({ x, z }: { x: number; z: number }, dx = 0, dz = 0) => adventure.moveTo(me, x + dx, z + dz),
       give(items: Items) { adventure.give(me, items); wait(600); },
-      solve(id: string) { const g = boardAt(id); adventure.moveTo(me, g.x + 3, g.z + 3); if (g.cave) adventure.change(adventure.thingsOf('garden').find(t => t.state.board === id)!, { up: true, waits: false }); this.ask('puzzle', { garden: id, fence: answer(id), done: true }); wait(1000); },
+      /** From its sign to the crystal in its cave, which somebody else may open. */
+      solve(id: string, opens?: Player) {
+        const old = oldPuzzles(adventure).find(o => o.id === id)!, sign = signOf(old), room = fromCave(old, 0, 0.9);
+        adventure.moveTo(me, sign.x + 1, sign.z); this.ask('puzzle', { wake: id }); wait(3000);
+        if (old.stones) adventure.change(thingOfOld(adventure, old)!, { solved: true }); else this.ask('puzzle', { garden: id, fence: answer(id), done: true });
+        wait(13_000);
+        const who = opens ?? me; adventure.moveTo(who, room.x, room.z); FEATURES.cave.ask!(adventure, who, { read: true }); wait(5000);
+      },
       learnTrail() { for (const id of ['dawn', 'pen', 'glen']) this.solve(id); this.give({ thorn_sword: 1 }); this.give({ leather_boots: 1 }); },
     };
   };
@@ -80,8 +86,7 @@ it('brings every friend from the Seamantis to the ending', () => {
   for (const f of all()) f.go(far);
   adventure.remember('guide:step', 'done'); for (const f of all()) adventure.remember(`guide:step:${f.me.name.toLowerCase()}`, 'done');
   wait(1000);
-  const stack = () => { adventure.change(cairnsIn(adventure.things.values())!, { solved: true }); for (const puzzle of puzzlesAt('cairns1')) teach(adventure, puzzle); wait(600); };
-  stack();
+  ada.solve('cairns1');
   expect(has(all(), 'waking_coal')).toEqual([1, 1, 1]);
 
   // The Wartlock: Ben loses the connection again, and Cat only stands by to help the others.
@@ -94,9 +99,7 @@ it('brings every friend from the Seamantis to the ending', () => {
   for (const f of all()) f.ask('outfits', { choose: 'moonmoth' });
 
   // The old cave: one solves it, another opens it, and all get a canoe.
-  const old = CAVES[1]!, room = { x: old.x!, z: old.z! };
-  ben.solve(old.board); for (const f of all()) f.go(far); wait(20_000);
-  cat.go(room); cat.ask('cave', { read: true }); wait(5000);
+  ben.solve('more-2', cat.me);
   expect(has(all(), 'canoe')).toEqual([1, 1, 1]);
   // All ride at once, each in their own.
   const river = besideRiver(map), ride = (friends: Friend[]) => {

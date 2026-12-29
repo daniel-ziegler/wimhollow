@@ -21,8 +21,8 @@ export const REST: string | null = rest?.id ?? null;
 const said = rest ? new URLSearchParams([...new URLSearchParams(rest.opens), ...[...typed].filter(([key]) => key !== 'test' && key !== 'item')]) : typed;
 /** Whether this page is the alpha, or shows what it is like: ?alpha at any address of the game. */
 export const AS_ALPHA = ALPHA || (!__TRY__ && said.has('alpha'));
-/** All that an address may say in the alpha. `solo` opens a save of this browser again after a reload. Whatever else someone types there, such as ?dev or ?test, does nothing. */
-const IN_ALPHA = ['alpha', 'solo'];
+/** All that an address may say in the alpha. `solo` opens a save of this browser again after a reload, and `friends` a world on the server. `skip`, only outside the alpha itself, leaves out Wim's call and the choice of a look, for trying what comes after. Whatever else someone types there, such as ?dev or ?test, does nothing. */
+const IN_ALPHA = ['alpha', 'solo', 'friends', ...(ALPHA ? [] : ['skip'])];
 const given = AS_ALPHA ? new URLSearchParams([...said].filter(([key]) => IN_ALPHA.includes(key))) : said;
 /** The speed check for anyone, which plays by itself: ?speedtest (ui/speed-check.ts). It shows the game as players have it. */
 export const CHECKS_SPEED = !__TRY__ && !AS_ALPHA && given.has('speedtest');
@@ -34,14 +34,18 @@ export const TEST: string | null = __TRY__ ? null : given.get('test');
 export const PUZZLE: string | null = given.get('puzzle');
 /** The stage of the game that this page begins at (rules/features/stages.ts), with a menu of all of them: ?stages, or ?stage=canoe. null everywhere else. '' is the first. */
 export const STAGE: string | null = !__TRY__ && TEST === null && (given.has('stages') || given.has('stage')) ? given.get('stage') ?? '' : null;
+/** The world for friends that this page opens (friends.ts): ?friends=its-id. null everywhere else. */
+export const FRIENDS: string | null = AS_ALPHA && TEST === null && STAGE === null ? given.get('friends') : null;
+/** Whoever tries something in a saved world goes straight into it: ?alpha&skip. */
+export const SKIPS = !ALPHA && AS_ALPHA && given.has('skip');
 /** The world of one's own that this page opens, which this browser keeps (solo/): ?solo=its-id. '' is the last one played. null everywhere else, and wherever nothing may be saved. */
-export const SOLO: string | null = !__TRY__ && TEST === null && STAGE === null && !given.has('alone') ? given.get('solo') : null;
+export const SOLO: string | null = !__TRY__ && TEST === null && STAGE === null && FRIENDS === null && !given.has('alone') ? given.get('solo') : null;
 /** This page opens at the front screen of the alpha (ui/front.ts), where people choose which world of theirs that is. */
-export const FRONT = AS_ALPHA && TEST === null && STAGE === null && !given.has('alone') && SOLO === null;
-/** Either way it plays a world of one's own. */
-export const KEEPS = SOLO !== null || FRONT;
+export const FRONT = AS_ALPHA && TEST === null && STAGE === null && !given.has('alone') && SOLO === null && FRIENDS === null;
+/** Either way it plays a world that people made for themselves, alone or with friends. */
+export const KEEPS = SOLO !== null || FRONT || FRIENDS !== null;
 /** Where the front screen is. */
-export const START = AS_ALPHA && !ALPHA ? '/?alpha' : '/';
+export const START = AS_ALPHA && !ALPHA ? `/?alpha${SKIPS ? '&skip' : ''}` : '/';
 function whole(): URLSearchParams {
   // The real game in every other way, but always in this page only.
   if (STAGE !== null) { const all = new URLSearchParams(given); all.set('world', HOME); all.set('alone', ''); return all; }

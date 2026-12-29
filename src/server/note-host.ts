@@ -7,6 +7,7 @@ import type { Env } from './index';
 import { NoteSave } from './note-save';
 import { PlaySave } from './play-save';
 import { ReportSave } from './report-save';
+import { CodeSave } from './code-save';
 import type { Database, Row } from './save';
 import { WimSave } from './wim-save';
 import { WIM_PATH } from '../rules/wim-lines';
@@ -38,8 +39,20 @@ export class NoteHost extends DurableObject<Env> {
   }
 
   private get playSave() { return this.plays ??= new PlaySave(this.db, () => Date.now()); }
-  /** Once a day in the one with plays, so that what is too old goes even when nobody plays any more. */
-  override async alarm() { if (this.playSave.tidy()) await this.ctx.storage.setAlarm(Date.now() + TIDIES_MS); }
+  /** Only in the one that is named `friends`: the invite codes of friends' worlds. index.ts and the worlds call these. */
+  private codes: CodeSave | undefined;
+  private get codeSave() { return this.codes ??= new CodeSave(this.db, () => Date.now()); }
+  async mayOpenWorld(network: string): Promise<boolean> {
+    const may = this.codeSave.mayOpen(network);
+    if ((await this.ctx.storage.getAlarm()) === null) { await this.ctx.storage.put('codes', true); await this.ctx.storage.setAlarm(Date.now() + TIDIES_MS); }
+    return may;
+  }
+  addCode(code: string, world: string): boolean { return this.codeSave.add(code, world); }
+  findCode(code: string): string | null { return this.codeSave.find(code); }
+  dropCode(code: string) { this.codeSave.drop(code); }
+
+  /** Once a day in the one with plays, so that what is too old goes even when nobody plays any more, and in the one with codes for the networks. */
+  override async alarm() { if ((await this.ctx.storage.get('codes')) ? this.codeSave.tidy() : this.playSave.tidy()) await this.ctx.storage.setAlarm(Date.now() + TIDIES_MS); }
 
   /** index.ts has already checked who may do what, and how long it is. */
   override async fetch(request: Request): Promise<Response> {

@@ -1,15 +1,21 @@
 // The lands that saved worlds stand on: none of them ever changes, and on those people play, everything can be walked to.
+import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { isHeld, treesOf } from '../src/rules/chopping';
 import { USE_REACH } from '../src/rules/config';
 import { Land as Playing, type Land } from '../src/rules/land';
-import { HOME, LANDS, WORLDS, type LandName } from '../src/rules/lands';
+import { ADVENTURES, HOME, LANDS, WORLDS, type LandName } from '../src/rules/lands';
 import { fromMountain, GATE, mountainOf } from '../src/rules/mountain';
 import { seeded, type WorldMap } from '../src/rules/map';
 import { arrivalOn } from '../src/rules/waterfall';
 import { World } from '../src/rules/world';
+import { AdventureSave } from '../src/server/adventure-save';
 import { readLand, writeLand } from '../src/server/land-file';
+import { beginWith, isNew, makeNewWorld, type NewWorld } from '../src/server/new-world';
+import { Room } from '../src/server/room';
+import { Save, type Database, type Row } from '../src/server/save';
+import { WildSave } from '../src/server/wild-save';
 
 // If one of these fails, put that land back as it was and add the new one under a new name in lands.ts. A new name gets a line here.
 const SUMS: Record<LandName, number> = {
@@ -88,6 +94,21 @@ it('starts the server on the same land from the file that the build makes', () =
     }
   };
   same(whole.wild!, quick.wild!, 'wild');
+}, 60_000);
+
+it('starts a new world the same way from the file that the build makes, whatever the time and chance', () => {
+  const name = HOME, land = WORLDS[name], map = LANDS[land](), random = seeded(5);
+  const saved = (made?: NewWorld) => {
+    const sqlite = new DatabaseSync(':memory:'), db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
+    expect(isNew(db)).toBe(true);
+    const save = new Save(db), wild = new WildSave(db, land), adventure = new AdventureSave(db);
+    if (made) beginWith(made, name, db, wild, adventure);
+    // One that worked it out by itself is opened twice, because the other goes on like a world that slept.
+    for (let opened = made ? 1 : 0; opened < 2; opened++) new Room(map, save, () => 1.8e12, wild, { ...ADVENTURES[name]!, save: adventure, random });
+    expect(isNew(db)).toBe(false);
+    return ['wild_land', 'wild_felled', 'wild_cleared', 'adventure_things', 'adventure_recipes', 'adventure_notes'].map(table => sqlite.prepare(`SELECT * FROM ${table} ORDER BY 1`).all());
+  };
+  expect(saved(JSON.parse(JSON.stringify(makeNewWorld(name, map))) as NewWorld)).toEqual(saved());
 }, 60_000);
 
 it('lets nobody shake at the cliffs of the mountain, and people slide along them onto the bridge', () => {
