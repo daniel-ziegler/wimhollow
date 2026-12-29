@@ -1,6 +1,7 @@
 // What a solved puzzle brings in a world with gear: one recipe for the whole group or a patch for each person, and sometimes an item that wakes a boss for each person.
 // Which recipes come first and what else there is stands in rules/teaches.ts.
 import type { Adventure } from '../adventure';
+import { waitsInside } from '../cave';
 import { isRecipeId, itemInfo, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../items';
 import { isPatch, needsPendant } from '../patchwork';
 import { COMES_WITH, FIRST, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, PENDANTS, TEACHES, WITH_NEEDLE } from '../teaches';
@@ -144,7 +145,7 @@ function givePatches(adventure: Adventure, sewing: readonly Player[], all: boole
 }
 /** Call this when a puzzle is solved, in a world with gear. */
 export function teach(adventure: Adventure, puzzle: string, by?: Player) {
-  if (isTaught(adventure, puzzle)) return;
+  if (isTaught(adventure, puzzle) || waitsInside(adventure, puzzle)) return;
   const own = ownOf(adventure)[puzzle]?.recipe, others = puzzlesLeft(adventure, puzzle);
   // On the longer first trail only its own puzzles teach something. What the others would have taught comes at its end (`step`).
   if (!own && isIntro(adventure)) { waiting.add(adventure); if (by) for (const player of adventure.players.values()) if (player === by || isOnOwn(adventure, player)) treat(adventure, player, puzzle); return; }
@@ -181,7 +182,7 @@ function shareOut(adventure: Adventure) {
 const waiting = new WeakSet<Adventure>();
 /** Teaches what solved puzzles haven't taught yet. */
 function teachSolved(adventure: Adventure) {
-  for (const { state } of adventure.thingsOf('garden')) { const place = placeOfGarden(String(state.board)); if (place && state.solved) teach(adventure, place); }
+  for (const { state } of adventure.thingsOf('garden')) { const place = placeOfGarden(String(state.board)); if (place && (state.solved || state.gone)) teach(adventure, place); }
   for (const { state } of adventure.thingsOf('cairns')) if (state.solved && isCairnPlace(state.place)) for (const puzzle of puzzlesAt(state.place)) teach(adventure, puzzle);
 }
 

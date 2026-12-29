@@ -5,6 +5,8 @@ declare const __MADE__: number;
 declare const __PULL__: { number: number; title: string } | null;
 /** What to use as the page's address when it was built with "npm run try", and otherwise empty. */
 declare const __TRY__: string;
+/** What a page takes as its address when it has files beside it but can't have one of its own, built with LINK=. Otherwise empty. */
+declare const __LINK__: string;
 /** Only where the page is published as a Claude artifact: carries things over when a new version replaces the page. */
 interface Window { claude?: { use?(name: string): Promise<unknown>; hot?: { snapshot(keep: () => unknown): void; ready?(start: (kept: unknown) => void): void } } }
 declare module '*.css';
