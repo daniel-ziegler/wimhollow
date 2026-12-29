@@ -7,7 +7,7 @@ import { BONUS, stepOf, type Element, type Tag, type Tagged } from './patchwork'
 export interface Hold {
   /** Burns for this much damage a second, for each stack, whatever the weapon does. */
   burns?: { rate: number };
-  /** Slower by this much. */
+  /** Slower by this much in all that it does: it walks slower, winds up slower for each attack and needs longer after it. A boss only waits longer between its attacks. */
   slows?: { part: number };
   /** Once there are as many as there can be, they are used up in one strike. It does `part` for each stack of all the damage of the hits that put them on, so more stacks make it much stronger. It stuns, unless the last stun was over less than `rests` ago, and fills `staggers` of a boss's stagger bar. It jumps on to so many others with `jumped` of its damage. */
   bursts?: { part: number; stuns: number; rests: number; staggers: number; jumps: number; jumped: number; reach: number };

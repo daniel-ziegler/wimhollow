@@ -32,6 +32,8 @@ export interface Mind {
   readonly target: number | null;
   /** Everyone who gets a share when it is beaten. */
   readonly hitBy: Set<number>;
+  /** Wind on it: its pauses between attacks go by at this part of their speed, see stacks.ts. */
+  slowed?: number;
   /** Fills this part of its stun bar, whatever its size. */
   shake(part: number): void;
 }

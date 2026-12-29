@@ -372,7 +372,7 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
     b.angry = true;
     b.bored = 0;
     const closest = holder ?? near[0]!, away = far(b, closest), way = wayTo(b, closest);
-    if (b.rest > 0) b.rest--;
+    if (b.rest > 0) b.rest = Math.max(0, b.rest - (fight.foe?.mind?.slowed ?? 1));
     if (b.rest === 0 && away < TOAD.fire.range - 1) { choose(adventure, b, closest); if (b.rest === 0) return; }
     if (away > 2.2) {
       if (b.act !== 'walk') begin(b, 'walk');

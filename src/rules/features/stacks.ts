@@ -50,8 +50,10 @@ const tenth = (n: number) => Math.round(n * 10) / 10;
 const markOf = (who: Enemy): Mark => ['kind' in who ? who.id : 0, round(who.x), round(who.z)];
 /** How often a burn bites. */
 const BITE = 400;
-/** Nothing gets slower than this. */
+/** Nothing walks slower than this. */
 const SLOWEST = 0.35;
+/** Nor winds up or rests slower than this, however many patches add to it: an attack that never comes is no fight. */
+const HEAVIEST = 0.5;
 /** Nobody gets back more health than this from their hits, or a crowd would heal without end: so much at once, and then so much a second. */
 export const MENDS = { once: 10, each: 7 };
 
@@ -203,7 +205,9 @@ export const stacks: Feature = {
       }
       // Stacks of whoever fell stay until here, so that what a defeat sets off can still ask for them.
       const gone = isGone(adventure, who);
-      if ('kind' in who) who.slowed = gone || !all.size ? 1 : Math.max(SLOWEST, slow);
+      const free = gone || !all.size, heavy = (feels: number) => (free ? 1 : Math.max(HEAVIEST, 1 - (1 - slow) * feels));
+      // A strong one minds it less, as with a stun.
+      if ('kind' in who) { who.slowed = free ? 1 : Math.max(SLOWEST, slow); who.heavy = heavy(powerOf(who.kind, who.rank).dazed); } else if (who.mind) who.mind.slowed = heavy(1);
       if (gone || !all.size) world.on.delete(who);
     }
     const news = seen(adventure), told = JSON.stringify([news.on.map(o => [o.at[0], o.has.map(([e, n, ms]) => [e, n, Math.round((now + ms) / 500)])])]);
