@@ -37,7 +37,7 @@ export const signed = (n: number) => `${n > 0 ? '+' : '−'}${part(Math.abs(n))}
 const factOf = (sort: string, effect: Effect): Fact => { const [value = '', ...word] = plainOf(textOf(effect)).split(' '); return { sort, value, word: word.join(' '), changed: true }; };
 const more = (stat: Stat, by: number, flat = false): Effect => ({ does: { k: 'stat', stat, by, ...(flat && { flat: true as const }) } });
 /** With how much energy a Full Moon works. */
-export const PLENTY = `with at least ${part(ENERGY_PATCHES.plenty)} ${STATS.energy}`;
+export const PLENTY = `with ${ENERGY_PATCHES.plenty < 1 ? 'at least ' : ''}${part(ENERGY_PATCHES.plenty)} ${STATS.energy}`;
 
 function factsOf(piece: SlotBuild): Fact[] {
   const n = numbersOf(piece), was = numbersOf(plain(piece.item)), { quicker, grudge } = piece, facts: Fact[] = [], of = (all: readonly number[] = []) => all.join(', ');

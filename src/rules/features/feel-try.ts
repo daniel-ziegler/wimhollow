@@ -2,7 +2,7 @@
 // People choose what sets off what, and the board that does it is found here, so nobody has to sew one first.
 import type { Adventure } from '../adventure';
 import { energyIn, recipesOf, takesBoth, type ItemId, type WearSlot } from '../items';
-import { linksOf, keyOf, pocketsIn, cellsOf, coveredBy, FIELD, fits, isPatch, MOST_POCKETS, PATCH, pieceOf, ELEMENT_IDS, PIECES, takesOf, WAYS, work, wornIn, type Board, type Cell, type Element, type Placed, type Spot } from '../patchwork';
+import { linksOf, keyOf, pocketsIn, cellsOf, FIELD, fits, isPatch, MOST_POCKETS, pieceOf, ELEMENT_IDS, PIECES, takesOf, WAYS, work, wornIn, type Board, type Cell, type Element, type Placed } from '../patchwork';
 import { WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
 import { readyAgain } from './abilities';
@@ -243,21 +243,6 @@ function* onto(item: ItemId, spots: readonly (readonly [number, number])[]): Gen
   }
 }
 const rowOf = ({ item, x, y, turn }: Placed) => [item, x, y, turn] as const;
-/** With pockets under its patches. The two of the Small Patch always lie side by side, so where no two patches do, one of its pockets stays empty. */
-function boardOfPieces(pieces: readonly Placed[]): Board {
-  const board = boardWith(pieces.map(rowOf)), worn = new Set(pieces.filter(p => pieceOf(p.item)!.free).flatMap(cellsOf).map(String));
-  const clear = (patch: Spot) => coveredBy(PATCH, patch).every(c => c[0] < FIELD && c[1] < FIELD && !worn.has(String(c)));
-  if (clear(board.patch)) return board;
-  const pockets = [...coveredBy(PATCH, board.patch).filter(c => pieces.some(p => !pieceOf(p.item)!.free && cellsOf(p).some(o => String(o) === String(c)))), ...board.spaces].map(String);
-  let best: Spot | null = null, most = -1;
-  for (let y = 0; y < FIELD; y++) for (let x = 0; x < FIELD; x++) for (const turn of [0, 1]) {
-    const patch = { x, y, turn }, under = coveredBy(PATCH, patch).filter(c => pockets.includes(String(c))).length;
-    if (clear(patch) && under > most) { best = patch; most = under; }
-  }
-  if (!best) return board;
-  const first = coveredBy(PATCH, best).map(String);
-  return { ...board, patch: best, spaces: pockets.filter(c => !first.includes(c)).map(c => c.split(',').map(Number) as [number, number]) };
-}
 /** The same board with every patch that uses energy connected to the pendant: it finds the spot for the pendant that takes the fewest Glass Beads, and lays those. Nothing else moves or changes. */
 function connected(board: Board): Board {
   const dry = (b: Board) => { const { off } = work(b); return [...off].flatMap(([id, by]) => (id === by ? [id] : [])); };
@@ -266,15 +251,15 @@ function connected(board: Board): Board {
   let best = board, least = Infinity;
   for (const pendant of at < 0 ? [] : [board.pieces[at]!, ...onto(board.pieces[at]!.item, Array.from({ length: FIELD * FIELD }, (_, i) => [i % FIELD, Math.floor(i / FIELD)] as const))]) {
     if (!cellsOf(pendant).every(c => c[0] >= 0 && c[1] >= 0 && c[0] < FIELD && c[1] < FIELD && !board.pieces.some((p, i) => i !== at && cellsOf(p).some(o => String(o) === String(c))))) continue;
-    let pieces = board.pieces.map((p, i) => (i === at ? pendant : p)), left = dry(boardOfPieces(pieces));
+    let pieces = board.pieces.map((p, i) => (i === at ? pendant : p)), left = dry(boardWith(pieces.map(rowOf)));
     while (left.length && pieces.length - last < Math.min(least, 6)) {
       const beads = way(pieces, left);
       if (!beads) break;
-      pieces = [...pieces, ...beads]; left = dry(boardOfPieces(pieces));
+      pieces = [...pieces, ...beads]; left = dry(boardWith(pieces.map(rowOf)));
     }
     const beads = pieces.length - last;
     if (left.length || beads >= least) continue;
-    const next = boardOfPieces(pieces);
+    const next = boardWith(pieces.map(rowOf));
     if (doing(next, last, false) !== was) continue;
     best = next; least = beads;
     if (!beads) break;
@@ -283,7 +268,7 @@ function connected(board: Board): Board {
 }
 /** The fewest Glass Beads from what has energy to one of these, or null if there is no way. */
 function way(pieces: readonly Placed[], to: readonly number[]): Placed[] | null {
-  const taken = new Map(pieces.flatMap((p, id) => cellsOf(p).map(c => [String(c), id] as const))), { flows } = work(boardOfPieces(pieces)), source = pieces.findIndex(p => energyIn(p.item) !== null), from = new Map<string, readonly [number, number] | null>();
+  const taken = new Map(pieces.flatMap((p, id) => cellsOf(p).map(c => [String(c), id] as const))), { flows } = work(boardWith(pieces.map(rowOf))), source = pieces.findIndex(p => energyIn(p.item) !== null), from = new Map<string, readonly [number, number] | null>();
   const next = [...new Set([source, ...flows.filter(f => !f.draws).map(f => f.to)])].flatMap(id => cellsOf(pieces[id]!)).map(c => { from.set(String(c), null); return c as readonly [number, number]; });
   for (const c of next) for (const [dx, dy] of WAYS) {
     const n = [c[0] + dx, c[1] + dy] as const, key = String(n), there = taken.get(key);
@@ -300,7 +285,7 @@ function way(pieces: readonly Placed[], to: readonly number[]): Placed[] | null 
 }
 /** Whether everything on it does what was asked, and nothing more. */
 function does(pieces: readonly Placed[], wants: readonly Want[], pendant: boolean): boolean {
-  const { cores } = work(boardOfPieces(pieces), true), patches = pieces.length - wants.length;
+  const { cores } = work(boardWith(pieces.map(rowOf)), true), patches = pieces.length - wants.length;
   if (pendant && !cores.weapon?.element) return false;
   return wants.every(({ from, to }, i) => {
     const id = patches + i, on = Object.entries(cores).filter(([, core]) => core.added.some(a => a.from === id)).map(([slot]) => slot);
@@ -335,7 +320,7 @@ function turned(board: Board, turn: Turn): Board | null {
   const [e, to] = turn.split('.') as [Element, 'weapon' | 'boots'], last = board.pieces.length, was = doing(board, last), at = board.pieces.find(p => wornIn(p.item) === to);
   if (at) for (const patch of onto(`${e}_patch`, beside(at))) {
     if (patch.x < 0 || patch.y < 0 || patch.x >= FIELD || patch.y >= FIELD || board.pieces.some(p => cellsOf(p).some(c => c[0] === patch.x && c[1] === patch.y))) continue;
-    const next = boardOfPieces([...board.pieces, patch]);
+    const next = boardWith([...board.pieces, patch].map(rowOf));
     if (work(next, true).cores[to]?.elements.includes(e) && doing(next, last) === was) return next;
   }
   return SPIRIT.on && at && !board.pieces.some(p => p.item === 'friendship_braid') && work(board).cores[to]?.elements.length === takesOf(at.item) ? braided(board, turn, at) : null;
@@ -345,7 +330,7 @@ function braided(board: Board, turn: Turn, at: Placed): Board | null {
   const last = board.pieces.length;
   for (const braid of onto('friendship_braid', beside(at))) {
     if (braid.x < 0 || braid.y < 0 || braid.x >= FIELD || braid.y >= FIELD || board.pieces.some(p => cellsOf(p).some(c => c[0] === braid.x && c[1] === braid.y))) continue;
-    const next = boardOfPieces([...board.pieces, braid]);
+    const next = boardWith([...board.pieces, braid].map(rowOf));
     if (!work(next, true).arrows.some(a => a.from === last && a.to === board.pieces.indexOf(at)) || doing({ ...next, pieces: next.pieces.slice(0, last) }, last) !== doing(board, last)) continue;
     const both = turned(next, turn);
     if (both) return both;
@@ -359,7 +344,7 @@ function shine(board: Board, sun: Sun | Way | 'spinning_top'): Board | null {
   for (let y = 0; y < FIELD; y++) for (let x = 0; x < FIELD; x++) for (let turn = 0; turn < (sun === 'sunflower' ? 1 : 4); turn++) {
     const laid = { item: sun, x, y, turn }, under = cellsOf(laid);
     if (under.some(([a, b]) => a < 0 || b < 0 || a >= FIELD || b >= FIELD || board.pieces.some(p => cellsOf(p).some(c => c[0] === a && c[1] === b)))) continue;
-    const next = boardOfPieces([...board.pieces, laid]), { cores, areas } = work(next, true);
+    const next = boardWith([...board.pieces, laid].map(rowOf)), { cores, areas } = work(next, true);
     const good = sun === 'sunflower' ? areas.find(a => a.from === last)?.feels.length ?? 0 : cores.weapon?.added.some(a => a.from === last) ? 3 : cores.offhand?.added.some(a => a.from === last) ? 2 : cores.pendant?.added.some(a => a.from === last) ? 1 : 0;
     if (good > most && doing(next, last) === was) { best = next; most = good; }
   }
@@ -410,7 +395,7 @@ function search(feel: Feel): Board | null {
       return null;
     }
     steps++;
-    const all = order(laid), board = boardOfPieces(all);
+    const all = order(laid), board = boardWith(all.map(rowOf));
     return does(all, wants, !!pendant && !SPIRIT.on) && all.every(p => fits({ ...board, pieces: board.pieces.filter(o => o.item !== p.item || o.x !== p.x || o.y !== p.y) }, p)) ? all : null;
   };
   const order = (laid: ReadonlyMap<string, Placed>) => [...gear.flatMap(g => laid.get(g) ?? []), ...wants.flatMap((_, i) => laid.get(`patch${i}`) ?? [])];
@@ -420,7 +405,7 @@ function search(feel: Feel): Board | null {
     const at: Placed = { item: weapon, x, y, turn };
     if (cellsOf(at).some(c => c[0] > 6 || c[1] > 6)) continue;
     const all = place(new Map([[weapon, at]]), 0);
-    if (all) return boardOfPieces(all);
+    if (all) return boardWith(all.map(rowOf));
     if (steps > MOST) return null;
   }
   return null;
@@ -441,7 +426,7 @@ export function wearFeel(adventure: Adventure, player: Player, feel: Feel, bare:
   const board = boardOfFeel(feel);
   if (!board) return;
   // One of them is larger than any that people can have.
-  liftPockets(adventure, player, Math.max(MOST_POCKETS, PATCH.length + board.spaces.length));
+  liftPockets(adventure, player, Math.max(MOST_POCKETS, board.spaces.length));
   lay(adventure, player, { ...board, pieces: board.pieces.filter(p => !bare.some(slot => slot === wornIn(p.item))) });
   // The first setup takes the place of gear that nobody chose.
   if (!begun.has(player)) { begun.add(player); forgetLast(adventure, player); }

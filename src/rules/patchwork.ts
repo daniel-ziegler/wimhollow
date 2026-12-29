@@ -230,7 +230,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   // What to do with spirit energy, see features/energy.ts. The barrel has two sides, and each gives something up.
   rain_barrel: charm(two, [[1, R]], ({ over }) => (over ? { holds: -0.35, quicker: 0.3 } : { holds: 0.5, quicker: -0.25 }), { over: true }),
   swallow: charm(one, [[0, R]], () => ({ drinks: 10 })),
-  full_moon: charm(one, [[0, R]], () => ({ brims: 0.2 })),
+  full_moon: charm(one, [[0, R]], () => ({ brims: 0.7 })),
   blood_thistle: charm(one, [[0, R]], () => ({ bleeds: true })),
   kettle_drum: charm(two, [[1, R]], () => ({ drums: 1 }), { most: 1 }),
   bluebell: charm(one, [], undefined, { guards: 0.1 }),
@@ -272,13 +272,12 @@ export const wornIn = (item: ItemId): WearSlot | null => wearOf(item) ?? null;
 
 export interface Spot { x: number; y: number; /** Quarter turns, clockwise. */ turn: number }
 export interface Placed extends Spot { item: ItemId; /** Turned over. */ over?: true }
-/** patch: the Small Patch with its two pockets. spaces: the single pockets that levels gave, and that have been put somewhere. */
-export interface Board { patch: Spot; spaces: Cell[]; pieces: Placed[] }
-export const PATCH = two;
+/** spaces: the pockets that have been put somewhere. All are single ones, also the first two, which are only there from the start. */
+export interface Board { spaces: Cell[]; pieces: Placed[] }
 /** Two from the start, and one for each level after the first. */
 export const MOST_POCKETS = 11;
-/** The Small Patch is somebody's from the start. Its pockets touch the main hand, the off-hand and the boots in their HOMES, so the first patch in one works at once. With spirit energy a pendant takes the place of the off-hand, because patches have to touch it. */
-export const NEW_BOARD: Board = { patch: { x: 3, y: 2, turn: 0 }, spaces: [], pieces: [] };
+/** Everyone's first two pockets lie there from the start. They touch the main hand, the off-hand and the boots in their HOMES, so the first patch in one works at once. With spirit energy a pendant takes the place of the off-hand, because patches have to touch it. */
+export const NEW_BOARD: Board = { spaces: [[3, 2], [4, 2]], pieces: [] };
 /** Where something goes when it is put on by itself. */
 const HOMES: Record<WearSlot, Spot> = { weapon: { x: 2, y: 1, turn: 0 }, offhand: { x: 3, y: 1, turn: 0 }, pendant: { x: 1, y: 2, turn: 0 }, boots: { x: 5, y: 2, turn: 0 } };
 
@@ -312,7 +311,7 @@ export const within = (placed: Placed, steps: number = REACH): Cell[] => squares
 /** The area of a patch, whether it gives something there or counts what is in it. */
 export const zoneOf = (item: ItemId): Zone | null => { const { counts, sewn } = PIECES[item] ?? {}; return counts?.zone ?? (sewn && 'area' in sewn ? sewn.area : null); };
 /** Every pocket on the field. */
-export const pocketsIn = (board: Board): Set<number> => new Set([...coveredBy(PATCH, board.patch), ...board.spaces].map(c => keyOf(...c)));
+export const pocketsIn = (board: Board): Set<number> => new Set(board.spaces.map(c => keyOf(...c)));
 
 /** Whether a piece may lie there. The board must not have it anywhere else. */
 export function fits(board: Board, placed: Placed): boolean {
@@ -339,7 +338,7 @@ export function nearest(board: Board, placed: Placed): Placed | null {
  * What doesn't fit goes back in the bag.
  */
 export function settle(board: Board, bag: Readonly<Items>, worn: Worn, pockets: number): Board {
-  const now: Board = { patch: board.patch, spaces: [], pieces: [] };
+  const now: Board = { spaces: [], pieces: [] };
   const wears = board.pieces.filter(p => wornIn(p.item));
   const lay = (placed: Placed) => { if (fits(now, placed)) now.pieces.push(placed); };
   // What people wear comes first. Another piece in the same slot takes the place of the one before.
@@ -350,8 +349,7 @@ export function settle(board: Board, bag: Readonly<Items>, worn: Worn, pockets: 
     const old = wears.find(p => wornIn(p.item) === slot), placed = { ...(old ?? (SPIRIT.on && slot === 'pendant' ? HOMES.offhand : HOMES[slot])), item };
     if (old && fits(now, placed)) now.pieces.push(placed); else homeless.push(placed);
   }
-  if (!pocketsFit(now, coveredBy(PATCH, now.patch), new Set())) now.patch = NEW_BOARD.patch;
-  for (const space of board.spaces) if (now.spaces.length < pockets - PATCH.length && pocketsFit(now, [space], pocketsIn(now))) now.spaces.push(space);
+  for (const space of board.spaces) if (now.spaces.length < pockets && pocketsFit(now, [space], pocketsIn(now))) now.spaces.push(space);
   const left: Items = { ...bag };
   for (const placed of board.pieces) {
     if (wornIn(placed.item) || !left[placed.item] || !PIECES[placed.item]) continue;
@@ -735,16 +733,16 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
 // ---- as a message and in the save ----
 
 /** Short, because a message holds 1,024 characters at most: [item, x, y, turn], and 1 at the end of what is turned over. */
-export type Packed = { patch: number[]; spaces: number[][]; pieces: (string | number)[][] };
-export const pack = ({ patch, spaces, pieces }: Board): Packed => ({
-  patch: [patch.x, patch.y, patch.turn], spaces: spaces.map(s => [...s]), pieces: pieces.map(p => [p.item, p.x, p.y, p.turn, ...(p.over ? [1] : [])]),
+export type Packed = { spaces: number[][]; pieces: (string | number)[][] };
+export const pack = ({ spaces, pieces }: Board): Packed => ({
+  spaces: spaces.map(s => [...s]), pieces: pieces.map(p => [p.item, p.x, p.y, p.turn, ...(p.over ? [1] : [])]),
 });
-/** Reads what a browser or an older save says. Null if it isn't a board. Items that this version doesn't know are left out. */
+/** Reads what a browser or an older save says. In older saves the first two pockets were one strip, `patch`, and `spaces` were only the others. Null if it isn't a board. Items that this version doesn't know are left out. */
 export function unpack(value: unknown): Board | null {
   const { patch, spaces, pieces } = (value ?? {}) as Record<string, unknown>;
   const near = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < FIELD, turn = (n: unknown): n is number => near(n) && n < 4;
-  if (!Array.isArray(patch) || !near(patch[0]) || !near(patch[1]) || !turn(patch[2]) || !Array.isArray(spaces) || !Array.isArray(pieces) || spaces.length + pieces.length > 2 * FIELD * FIELD) return null;
-  const board: Board = { patch: { x: patch[0], y: patch[1], turn: patch[2] }, spaces: [], pieces: [] };
+  if (patch !== undefined && (!Array.isArray(patch) || !near(patch[0]) || !near(patch[1]) || !turn(patch[2])) || !Array.isArray(spaces) || !Array.isArray(pieces) || spaces.length + pieces.length > 2 * FIELD * FIELD) return null;
+  const board: Board = { spaces: patch ? coveredBy(two, { x: patch[0], y: patch[1], turn: patch[2] }).filter(inField) : [], pieces: [] };
   for (const s of spaces as unknown[]) { if (!Array.isArray(s) || !near(s[0]) || !near(s[1])) return null; board.spaces.push([s[0], s[1]]); }
   for (const p of pieces as unknown[]) {
     if (!Array.isArray(p) || !near(p[1]) || !near(p[2]) || !turn(p[3])) return null;
