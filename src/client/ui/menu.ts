@@ -133,6 +133,7 @@ export class Menu {
   get open() { return !this.box.hidden; }
   show(open: boolean) {
     this.box.hidden = !open;
+    document.body.classList.toggle('in-menu', open);
     if (this.ways.pauses) halt(open, this.box);
     this.card.classList.remove('lists');
     if (open) this.draw();
