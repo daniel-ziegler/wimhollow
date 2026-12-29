@@ -15,7 +15,7 @@ const campOf = (entry: string) => { const id = entry.startsWith(ENTRY) ? entry.s
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
 
 /** What the overview shows of the wider ones. */
-const SEEN: Partial<Record<IsleId, { at: At; wide: number; deep: number }>> = { lamps: { at: [-3, -2], wide: 66, deep: 62 }, harbour: { at: [-3, -2], wide: 60, deep: 66 }, court: { at: [-3, -0.5], wide: 62, deep: 70 } };
+const SEEN: Partial<Record<IsleId, { at: At; wide: number; deep: number }>> = { lamps: { at: [-3, -2], wide: 66, deep: 62 }, harbour: { at: [-3, -2], wide: 60, deep: 60 }, court: { at: [-3, -0.5], wide: 62, deep: 63 } };
 
 export const isles: StartScreen = app => {
   if (!HERE) return {};
@@ -43,7 +43,7 @@ export const isles: StartScreen = app => {
     if (small) box.open = false;
   }
   /** From above, all at once, to see how it is laid out. */
-  const whole = button('Overview', () => { seen = !seen; overlook(); }), overlook = () => { const { x, z } = onIsle(now, SEEN[now]?.at ?? [-4, -1.5]); whole.textContent = seen ? 'Back to you' : 'Overview'; app.look(seen ? { x, z, wide: SEEN[now]?.wide ?? 54, deep: SEEN[now]?.deep ?? 66 } : null); };
+  const whole = button('Overview', () => { seen = !seen; overlook(); }), overlook = () => { const { x, z } = onIsle(now, SEEN[now]?.at ?? [-4, -1.5]); whole.textContent = seen ? 'Back to you' : 'Overview'; app.look(seen ? { x, z, wide: SEEN[now]?.wide ?? 50, deep: SEEN[now]?.deep ?? 61 } : null); };
   const step = (by: number) => go(ISLE_IDS[(ISLE_IDS.indexOf(now) + by + ISLE_IDS.length) % ISLE_IDS.length]!);
   const back = button('‹', () => step(-1)), next = button('›', () => step(1)); back.title = 'The camp before'; next.title = 'The next camp'; back.setAttribute('aria-label', back.title); next.setAttribute('aria-label', next.title);
   ISLE_IDS.forEach((id, i) => { const b = button(String(i + 1), () => go(id)); b.title = CAMPS[id].name; b.setAttribute('aria-label', b.title); picks.set(id, b); all.append(b); });
