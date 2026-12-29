@@ -456,7 +456,10 @@ export class ForestView implements LandView {
 
   // ---- growing ----
   /** Whether a chunk lies in the sea with all of its ground. */
-  private atSea(cx: number, cz: number) { const { coast } = this.wild; return coast !== undefined && [0, 0.5, 1].every(b => [0, 0.5, 1].every(a => coast.land((cx + a) * CHUNK, (cz + b) * CHUNK) < -4)); }
+  /** The coast never moves, and this is asked about hundreds of places in every picture. */
+  private readonly atSeaKnown = new Map<number, boolean>();
+  private atSea(cx: number, cz: number) { const key = this.key(cx, cz); let sea = this.atSeaKnown.get(key); if (sea === undefined) this.atSeaKnown.set(key, sea = this.isSea(cx, cz)); return sea; }
+  private isSea(cx: number, cz: number) { const { coast } = this.wild; return coast !== undefined && [0, 0.5, 1].every(b => [0, 0.5, 1].every(a => coast.land((cx + a) * CHUNK, (cz + b) * CHUNK) < -4)); }
   private key(cx: number, cz: number) { return (cz + this.margin) * this.along + cx + this.margin; }
   private inside(cx: number, cz: number) { const { margin } = this, n = this.along - margin; return cx >= -margin && cz >= -margin && cx < n && cz < n; }
   private isCleared = (tx: number, tz: number) => { const { size } = this.land.map; return tx >= 0 && tz >= 0 && tx < size && tz < size && this.land.isCleared(tx, tz); };

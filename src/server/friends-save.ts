@@ -21,7 +21,10 @@ export const randomBytes = (many: number) => crypto.getRandomValues(new Uint8Arr
 export class FriendsSave {
   private now: FriendsWorld | null = null;
   constructor(private readonly db: Database) {
-    if (!db.run("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'friends_world'").length) return;
+    const [table] = db.run("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'friends_world'");
+    if (!table) return;
+    // The first worlds had no link for their host.
+    if (!String(table.sql).includes('host_key')) db.run('ALTER TABLE friends_world ADD COLUMN host_key TEXT');
     const row = db.run('SELECT id, title, code, difficulty, world, used FROM friends_world')[0];
     if (!row) return;
     if (!isWorldName(row.world)) throw new Error(`No world ${String(row.world)}`);
@@ -33,7 +36,7 @@ export class FriendsSave {
 
   make(world: FriendsWorld, host: { name: string; print: string }) {
     this.db.together(() => {
-      this.db.run('CREATE TABLE friends_world (id TEXT PRIMARY KEY, title TEXT NOT NULL, code TEXT NOT NULL, difficulty TEXT NOT NULL, world TEXT NOT NULL, made INTEGER NOT NULL, used INTEGER NOT NULL)');
+      this.db.run('CREATE TABLE friends_world (id TEXT PRIMARY KEY, title TEXT NOT NULL, code TEXT NOT NULL, difficulty TEXT NOT NULL, world TEXT NOT NULL, made INTEGER NOT NULL, used INTEGER NOT NULL, host_key TEXT)');
       this.db.run('CREATE TABLE friends_people (key TEXT PRIMARY KEY, name TEXT NOT NULL, print TEXT UNIQUE, host INTEGER NOT NULL, gone INTEGER NOT NULL, came INTEGER NOT NULL)');
       this.db.run('INSERT INTO friends_world (id, title, code, difficulty, world, made, used) VALUES (?, ?, ?, ?, ?, ?, ?)', world.id, world.title, world.code, world.difficulty, world.world, world.used, world.used);
       this.db.run('INSERT INTO friends_people (key, name, print, host, gone, came) VALUES (?, ?, ?, 1, 0, ?)', nameKey(host.name), host.name, host.print, world.used);
@@ -50,7 +53,8 @@ export class FriendsSave {
     if (own) return own;
     const key = nameKey(name), [row] = this.db.run('SELECT print FROM friends_people WHERE key = ?', key);
     if (row && row.print !== null) return 'name-taken';
-    if (row) this.db.run('UPDATE friends_people SET print = ? WHERE key = ?', print, key);
+    // Also someone who was removed: whoever has the new code is wanted back.
+    if (row) this.db.run('UPDATE friends_people SET print = ?, gone = 0 WHERE key = ?', print, key);
     else if (Number(this.db.run('SELECT count(*) AS n FROM friends_people')[0]!.n) >= MOST_MEMBERS) return 'too-many';
     else this.db.run('INSERT INTO friends_people (key, name, print, host, gone, came) VALUES (?, ?, ?, 0, 0, ?)', key, name, print, now);
     return this.person(print)!;
@@ -67,6 +71,19 @@ export class FriendsSave {
   remove(name: string): boolean { return this.db.run('UPDATE friends_people SET gone = 1 WHERE key = ? AND host = 0 AND gone = 0 RETURNING key', nameKey(name)).length > 0; }
   /** For someone with a new device: whoever next brings the code and this name gets the character. */
   again(name: string): boolean { return this.db.run('UPDATE friends_people SET print = NULL WHERE key = ? AND host = 0 AND gone = 0 RETURNING key', nameKey(name)).length > 0; }
+
+  /** The fingerprint of the key in the host's own link. One link at a time. */
+  set key(print: string) { this.db.run('UPDATE friends_world SET host_key = ?', print); }
+  /** Whoever brings that key is the host from now on, and the browser that was it no longer is. */
+  back(key: string, print: string): Person | null {
+    if (this.db.run('SELECT host_key FROM friends_world')[0]?.host_key !== key) return null;
+    this.db.together(() => {
+      // They may have joined as somebody new meanwhile. One browser is one person, so that character is free for whoever joins with its name.
+      this.db.run('UPDATE friends_people SET print = NULL WHERE print = ? AND host = 0', print);
+      this.db.run('UPDATE friends_people SET print = ? WHERE host = 1', print);
+    });
+    return this.person(print);
+  }
 
   renew(code: string) { this.db.run('UPDATE friends_world SET code = ?', code); this.change({ code }); }
   set difficulty(difficulty: Difficulty) { this.db.run('UPDATE friends_world SET difficulty = ?', difficulty); this.change({ difficulty }); }

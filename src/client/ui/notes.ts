@@ -138,7 +138,12 @@ export class Notes {
       const look = () => hideSection('comments', [...feedback.children].every(c => (c as HTMLElement).hidden));
       section({ id: 'comments', name: 'Comments', side: 'left', element: feedback });
       new MutationObserver(look).observe(feedback, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); look();
-    } else side().append(feedback);
+    } else {
+      side().append(feedback);
+      // On a low screen, or with a large interface, there is no room for the list between the buttons above it and the item bar. notes.css makes some.
+      const fit = () => feedback.classList.toggle('low', innerHeight < 44 * parseFloat(getComputedStyle(document.documentElement).fontSize));
+      addEventListener('resize', fit); fit();
+    }
     if ((TEST ?? REST) !== null) {
       const { game } = this.around()!;
       this.newer = new Newer({

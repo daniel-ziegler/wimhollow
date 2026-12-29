@@ -48,11 +48,15 @@ export function saidElsewhere(all: readonly { id: string; title: string; line: s
 /** Comments that an entry answers, so that both stand in one place: the list. */
 export const heard = new Map<string, { text: string; answer: string }>();
 const words = () => kept.read<Record<string, { round: number; words: string }>>(SAID) ?? {};
-const mark = (f: ToTry) => (f.round ? `${f.id} ${f.round}` : f.id);
+const mark = (f: { id: string; round?: number }) => (f.round ? `${f.id} ${f.round}` : f.id);
 
+/** The rounds of it that were answered, here or elsewhere. */
+function answersOf(id: string): number[] {
+  const there = elsewhere.get(id);
+  return [...doneTests().filter(d => d.startsWith(`${id} `)).map(d => Number(d.slice(id.length + 1))), ...(there ? [there.round] : [])];
+}
 export function stateOf(f: ToTry): State {
-  const rounds = doneTests().filter(d => d.startsWith(`${f.id} `)).map(d => Number(d.slice(f.id.length + 1))), there = elsewhere.get(f.id);
-  if (there) rounds.push(there.round);
+  const rounds = answersOf(f.id);
   if (f.old || rounds.some(r => r >= f.round)) return 'done';
   if ((kept.read<string[]>(TRIED) ?? []).includes(mark(f))) return 'tried';
   return rounds.length || f.said ? 'changed' : 'new';
@@ -64,6 +68,26 @@ export function saidOf(f: ToTry): string {
 }
 /** Those that wait for an answer, in the order of the list. */
 export const waiting = (): ToTry[] => LIST.filter(f => stateOf(f) !== 'done');
+
+/** The other list, for whoever goes through both. Answers count in either. */
+const theirs = PAGE === 'rest' ? FRESH : PAGE === 'feel' ? FRESH_REST : null;
+export const OTHER = theirs && { name: PAGE === 'rest' ? 'Combat and Patchwork' : 'Everything else', link: PAGE === 'rest' ? '/?test=feel' : '/?test=rest', page: PAGE === 'rest' ? 'feel' as const : 'rest' as const,
+  has: (id: string, round: number) => theirs.some(f => f.id === id && (f.round ?? 0) >= round),
+  waiting: () => { const asked = new Set(theirs.flatMap(f => f.covers ?? [])); return theirs.filter(f => !f.old && !asked.has(f.id) && !answersOf(f.id).some(r => r >= (f.round ?? 0))); } };
+
+/** What came into a list since this browser last had it open, as marks. Without that, on the first time, it is what nobody tried above the lowest one that was tried. */
+function cameInto(page: string, all: readonly { id: string; round?: number }[], inOrder: boolean): string[] {
+  const seen = kept.read<string[]>(`${page}-seen`), tried = kept.read<string[]>(`${page}-hidden`) ?? [], marks = all.map(mark);
+  if (seen) return marks.filter(m => !seen.includes(m));
+  return inOrder ? marks.slice(0, Math.max(0, marks.findLastIndex(m => tried.includes(m)))).filter(m => !tried.includes(m)) : [];
+}
+const ARRIVED = `${PAGE}-arrived`, arrived = new Set([...kept.read<string[]>(ARRIVED) ?? [], ...cameInto(PAGE, LIST, true)].filter(m => LIST.some(f => mark(f) === m)));
+kept.write(ARRIVED, [...arrived]); kept.write(`${PAGE}-seen`, LIST.map(mark));
+/** Came after this browser first had the list, and wasn't tried yet. It is next, wherever people are in the list. */
+export const isArrival = (f: ToTry) => arrived.has(mark(f)) && ['new', 'changed'].includes(stateOf(f));
+/** The same for the other list, until people open that one. */
+const cameThere = OTHER && theirs ? new Set(cameInto(OTHER.page, theirs, OTHER.page === 'rest')) : new Set<string>();
+export const newThere = () => (OTHER?.waiting() ?? []).filter(f => cameThere.has(mark(f))).map(f => f.name);
 
 /** What the plain link began with by itself, until somebody chooses. */
 export const chosen = { id: '' };

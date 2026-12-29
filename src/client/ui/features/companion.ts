@@ -10,6 +10,7 @@ import { keepClear } from '../../keep-clear';
 import { readyVoice, speak, type Call } from '../../wim-voice';
 import { fightOf } from '../../fight';
 import { CALLING } from '../../view/features/companion';
+import { SKY } from '../../view/sky';
 import { showing } from '../showing';
 import { isVictory } from '../victory';
 import type { App, StartScreen } from './screen';
@@ -25,6 +26,8 @@ const STILL = 500;
 const LAST = 6;
 /** Windows where you do something of your own, so that Wim doesn't ask you along behind them. */
 const BUSY = ':is(#bag, #bench, #wares, #map-beside, #note):not([hidden])';
+/** From this much rain on your screen it counts as raining, from 0 to 1. */
+const RAINS = 0.3;
 /** Down the screen, along the ground, and how much of a tile up is seen as one. */
 const DOWN = { x: 0.6691, z: 0.7431 }, UP = 0.8391;
 
@@ -37,6 +40,8 @@ export const wim: StartScreen = (app: App) => {
   const { game } = app, mine = companionOf(game), fight = fightOf(game), bubble = document.createElement('div');
   /** Whether it has said that you can go on without it, as the rules keep it. null: they haven't said. */
   let parted: boolean | null = null;
+  /** The same for your first rain. */
+  let rained: boolean | null = null;
   /** The animals of the puzzles that it has pointed out, as the rules keep them. */
   let animals: NewAnimal[] | null = null;
   /** One that is new to you, in the fence puzzle that you are at. */
@@ -76,7 +81,7 @@ export const wim: StartScreen = (app: App) => {
     welcome() { mine.forget(); mine.eager = LEADS; },
     /** What you just did may have been what it told you. */
     changed() { if (mine.isAnswer && asked && having() !== had) ask(); },
-    news(news) { const told = news as WimSays | { parted: boolean; animals: NewAnimal[]; warned: string[] }; if ('parted' in told) { parted = told.parted; animals = told.animals; mine.warned = new Set(told.warned); } else if (asked) mine.hears(told, again); },
+    news(news) { const told = news as WimSays | { parted: boolean; animals: NewAnimal[]; warned: string[]; rained: boolean }; if ('parted' in told) { parted = told.parted; rained = told.rained; animals = told.animals; mine.warned = new Set(told.warned); } else if (asked) mine.hears(told, again); },
     key(code) { if (!mine.words || code !== 'Escape') return false; mine.hush(); return true; },
     frame(now, elapsedMs) {
       const { x, z } = game.position;
@@ -88,6 +93,7 @@ export const wim: StartScreen = (app: App) => {
       if (parted === false && mine.parts(elapsedMs, quiet)) { parted = true; app.ask('wim', { parted: true }); }
       const found = animals && !quiet ? newAnimal() : undefined;
       if (found && mine.points(found)) { animals = [...animals!, found]; app.ask('wim', { animal: found }); }
+      if (rained === false && mine.hums(elapsedMs, SKY.uRain.value > RAINS, quiet)) { rained = true; app.ask('wim', { rained: true }); }
       const warns = mine.warns(now, quiet, isHidden());
       if (warns) app.ask('wim', { warned: warns });
       const words = isQuiet() || !mine.here ? null : mine.line, key = words ? JSON.stringify(words) : null;
