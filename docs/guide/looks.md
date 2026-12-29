@@ -4,6 +4,8 @@ Read this before you draw or restyle anything that a player sees: creatures, the
 
 **New look:** everything a player sees follows Becca's official art style: flat color in clean steps, thin ink lines, crisp shadows. The full guide and two pictures are in the project's Library under `official-art-style/` (`style-guide.md`, `world.png`, `close-ups.png`). For creatures, their eyes and all outlines, the code and the lines about creatures on this page are newer than that guide. Read it before you draw anything, and hold your result next to `world.png`. Colors are in `client/view/palette.ts`, and `client/view/ink.ts` lights and outlines anything solid.
 
+**No trails of stars:** nothing that flies, swings or shoots leaves small stars, twinkles or sparkles behind on its way, in any effect. Tobias wants that nowhere. Something that is made of light shows it in its own body, its edge or a ribbon behind it. Stars in one place are fine: at the point of a bolt, where something bursts, on the ring that counts Radiance's stacks, and the sparkles that rise from silk.
+
 **Buttons are light beige, never yellow**, because Becca asked for that: `--button`, `--button-top` for the light edge or whatever is chosen, and `--button-lit` under the mouse, all in `client/ui/style.css`. A plain `button` gets it by itself.
 
 **Every creature, friend or enemy, has one look**, which Becca chose and wants every new one to follow. `view/features/imp.ts`, `cub.ts` and `hogs.ts` show it, and the pieces are in `client/view/face.ts` and `ink.ts`:
