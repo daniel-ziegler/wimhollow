@@ -8,6 +8,7 @@ import { petal } from '../face';
 import { ball, Model, tube, type P } from '../model';
 import { COLORS } from '../palette';
 import { boulder, join, put } from '../shapes';
+import { BURNT } from './health-bar';
 import { litPart } from './lit';
 import { rankWays } from './rank-ways';
 
@@ -32,7 +33,7 @@ export interface Spots {
 }
 
 const { leaves, golds, corals, teals, stones } = COLORS;
-const THORN = [0x2f5a4a, 0x41735a, 0x7d3a55] as const, HORN = [0x8a5f55, 0xead9b8] as const, GOLDEN = [golds[0], golds[1]] as const, SCAR = 0xf2b9b4, CLAW = 0xfff3dc, CLAW_ROOT = 0x9c3b4a;
+const THORN = [0x2f5a4a, 0x41735a, 0x7d3a55] as const, HORN = [0x8a5f55, 0xead9b8] as const, GOLDEN = [golds[0], golds[1]] as const, DARK_GOLD = [BURNT.black, 0xd07c2a] as const, SCAR = 0xf2b9b4, CLAW = 0xfff3dc, CLAW_ROOT = 0x9c3b4a;
 const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0);
 
 /** Collects what grows on each part of the figure, in tiles around the spot. */
@@ -110,7 +111,7 @@ export const LOOKS: Readonly<Record<TierId | ExtraId, Look>> = {
   veteran: { grows: g => { scar(g); collar(g, 11, 0.42, THORN[1], 0.5); horns(g, 0.2); } },
   elite: { grows: g => { scar(g); collar(g, 11, 0.45, THORN[0], 0.55); collar(g, 10, 0.32, THORN[2], 0.2); horns(g, 0.46, HORN, { low: 0.24 }); } },
   master: { grows: g => { scar(g); collar(g, 12, 0.48, THORN[2], 0.6); collar(g, 11, 0.34, THORN[1], 0.22); horns(g, 0.62, GOLDEN, { low: 0.34, points: 1 }); } },
-  champion: { grows: g => { scar(g); collar(g, 13, 0.5, THORN[2], 0.65); collar(g, 12, 0.36, THORN[0], 0.25); horns(g, 0.74, GOLDEN, { low: 0.4, points: 2 }); crown(g); } },
+  champion: { grows: g => { scar(g); collar(g, 13, 0.5, THORN[2], 0.65); collar(g, 12, 0.36, THORN[0], 0.25); horns(g, 0.74, DARK_GOLD, { low: 0.4, points: 2 }); crown(g); } },
   tough: { wide: 1.24, tall: 0.97 },
   fierce: {
     lean: 0.2, twitch: 1,
