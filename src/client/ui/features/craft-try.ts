@@ -65,7 +65,7 @@ export function craftPage(app: App) {
     // The old costs and other prices were picked for another entry.
     price = 1; before = false; rarer = true; pay();
     about = f; chosen = isRecipeId(f.recipe) ? f.recipe : null;
-    asks({ empty: true }); asks({ give: readBag(f.bag) }); know(f.stage ?? 3); app.say(f.line); clearView(); mark(); opens(f);
+    asks({ empty: true }); asks({ give: readBag(f.bag) }); know(f.stage ?? 3); if (REST === null) app.say(f.line); clearView(); mark(); opens(f);
   });
   marks.push(() => askAbout(about && { id: about.id, says: about.name })); onAnswered(mark);
 
@@ -184,7 +184,7 @@ export function craftPage(app: App) {
         if (__TRY__ && about) asks({ give: readBag(about.bag) });
         if (speed !== 1) asks({ speed });
         if (find) asks({ find });
-        if (froze) app.say(frozeSays); else if (about) app.say(about.line);
+        if (froze) app.say(frozeSays); else if (about && REST === null) app.say(about.line);
         mark();
       }, 300);
     },
