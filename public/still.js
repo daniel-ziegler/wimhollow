@@ -17,15 +17,27 @@ try {
     setTimeout(() => still.remove(), 15000);
   }
 } catch { /* no picture: the page just loads */ }
-// The page's own script can be missing for some seconds right after an update. Then the page tries again by itself, instead of standing still.
-addEventListener('error', event => {
-  if (event.target?.tagName !== 'SCRIPT') return;
-  const say = text => { const words = document.querySelector('#loading .say'); if (words) words.textContent = text; };
-  let tries = 0;
-  try { tries = Number(sessionStorage.getItem('script-tries')); sessionStorage.setItem('script-tries', String(tries + 1)); } catch { tries = 9; }
-  if (tries >= 6) { say('The game didn’t load. Check your connection, then load the page again.'); return; }
+// One of the page's own scripts can be missing for some seconds right after an update. Then this asks for them quietly until all are there, and loads the page anew once, still behind the loading screen.
+// Once and never again until the game has opened (main.ts takes the mark away), so that it can't go round in circles.
+let asking = false;
+addEventListener('error', async event => {
+  if (event.target?.tagName !== 'SCRIPT' || asking) return;
+  asking = true;
+  const MARK = 'loaded-anew', say = text => { const words = document.querySelector('#loading .say'); if (words) words.textContent = text; };
   say('The game is just being updated. One moment…');
-  setTimeout(() => location.reload(), 2500);
+  let anew = false, answered = false, there = false;
+  // Where nothing is kept, only the browser itself knows that this page was loaded again already.
+  try { anew = sessionStorage.getItem(MARK) !== null || performance.getEntriesByType('navigation')[0]?.type === 'reload' && !(sessionStorage instanceof Storage); } catch { anew = true; }
+  const files = [...document.querySelectorAll('script[type="module"][src], link[rel="modulepreload"]')].map(e => e.src || e.href);
+  for (const wait of [0.5, 1, 1, 1, 2, 2, 3, 4, 5, 6]) {
+    await new Promise(done => setTimeout(done, wait * 1000));
+    // Asked past what the browser keeps, so that it never holds on to a missing one.
+    const all = await Promise.all(files.map(file => fetch(file, { cache: 'reload' }).then(a => { answered = true; return a.ok; }, () => false)));
+    if ((there = all.every(Boolean))) break;
+  }
+  // Even if one never came: a newer page may name other scripts. Without any answer it is the connection, and loading anew would only lose this page.
+  if (!anew && answered) { try { sessionStorage.setItem(MARK, 'yes'); } catch { /* the browser knows */ } location.reload(); return; }
+  say(there ? 'The game is there now. Please load the page again.' : 'The game didn’t load. Check your connection, then load the page again.');
 }, true);
 // How large this person wants everything that lies over the world (src/client/ui/menu.ts), before any of it shows.
 try {

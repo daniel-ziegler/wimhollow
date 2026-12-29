@@ -256,6 +256,8 @@ export class Adventure {
   /** Anything else a feature has to remember. Start the key with the feature's name, like `combat:kills:${key(player)}`. */
   remember(key: string, value: Note) { this.notes.set(key, value); this.host.keep.note(key, value); }
   recall(key: string): Note | undefined { return this.notes.get(key); }
+  /** What comes after this in the key of every note that begins with it, such as everyone who has XP. */
+  noted(start: string): string[] { return [...this.notes.keys()].flatMap(key => (key.startsWith(start) ? key.slice(start.length) : [])); }
 
   /** Shows one person a short message. */
   say(player: Player, text: string) { this.host.tell({ t: 'say', text }, player); }
