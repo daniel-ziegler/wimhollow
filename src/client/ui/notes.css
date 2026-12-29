@@ -42,7 +42,8 @@ body:has(:is(#bag, #bench, #wares, #map.big, #menu):not([hidden])) #note.aside {
 #comments header { display: flex; align-items: center; gap: .5rem; }
 #comments strong { flex: 1; font-size: .92rem; }
 #side #comments header button { min-width: 2.2rem; min-height: 2.2rem; padding: 0; background: none; color: inherit; font-size: 1.3rem; }
-#comments .list { display: grid; gap: .6rem; max-height: min(19rem, 38dvh); overflow-y: auto; }
+/* Never down to the item bar: above it are the bar for trying things and the small map. */
+#comments .list { display: grid; gap: .6rem; max-height: min(19rem, 38dvh, max(7rem, 100dvh - 37rem)); overflow-y: auto; }
 #comments article { display: grid; gap: .2rem; }
 #comments p { margin: 0; font-size: .82rem; line-height: 1.35; overflow-wrap: anywhere; }
 #comments .said { opacity: .85; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
