@@ -43,10 +43,10 @@ export function cleanTitle(value: unknown): string | null {
 }
 export { cleanName };
 
-/** make and join: for anyone. The rest is for whoever has a character there, and all but `state` only for the host. */
-export const FRIENDS_ASKS = ['make', 'join', 'state', 'remove', 'again', 'renew', 'difficulty', 'delete'] as const;
+/** make, join and back: for anyone. back: with the key of the host's own link. The rest is for whoever has a character there, and all but `state` only for the host. */
+export const FRIENDS_ASKS = ['make', 'join', 'back', 'state', 'key', 'remove', 'again', 'renew', 'difficulty', 'delete'] as const;
 export type FriendsAsk = (typeof FRIENDS_ASKS)[number];
 /** Why something didn't work. */
-export type FriendsNo = 'no-world' | 'name-taken' | 'too-many' | 'wait' | 'not-yours' | 'wrong' | 'outside';
+export type FriendsNo = 'no-world' | 'name-taken' | 'too-many' | 'wait' | 'not-yours' | 'wrong-link' | 'wrong' | 'outside';
 /** What people see of the world they are in. The code is only for its host. */
 export interface FriendsState { title: string; host: boolean; code: string | null; difficulty: string; people: { name: string; here: boolean; host: boolean }[] }
