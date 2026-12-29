@@ -18,3 +18,5 @@
   #bench .recipes:has(> .only:not([hidden])) > h2 { text-align: left; padding-left: 8px; }
 }
 img.pale { filter: grayscale(1) brightness(1.5); opacity: .45; }
+/* What is scrolled away isn't laid out until it comes near, so a list of 130 recipes opens in about half the time. New ones are left out, because their leaves stick out and would be cut off. */
+#hud .recipes .pockets > .pocket:not(.new, .none) { content-visibility: auto; contain-intrinsic-size: auto calc(90 * var(--p)); }
