@@ -1,7 +1,7 @@
 """Wim's voice: a big sigh for when it waits for you, and a short friendly hello, three takes of each (src/client/wim-voice.ts).
 A free synthetic voice (flite's "slt", free also in sold products, see public/licenses.txt) says made-up syllables. WORLD then gives them a little boy's smaller mouth, a drawn melody and some breath.
 Needs: apt install flite ffmpeg; pip install numpy scipy pyworld
-Run: python3 scripts/wim-voice.py   -> public/sounds/wim.mp3, with one call every SLOT seconds. It prints when each syllable begins, for BEATS in wim-voice.ts."""
+Run: python3 scripts/wim-voice.py   -> src/client/sounds/wim.mp3, with one call every SLOT seconds. It prints when each syllable begins, for BEATS in wim-voice.ts."""
 import os, json, subprocess, tempfile, numpy as np, pyworld as pw
 from scipy.io import wavfile
 from scipy.signal import fftconvolve, butter, sosfilt, resample_poly
@@ -57,5 +57,5 @@ for s,(k,i,take) in enumerate(slots):
     M=max(float(l.split('M:')[1].split()[0]) for l in err.splitlines() if ' M:' in l and 'nan' not in l)
     y*=10**((-20-M)/20); out[s*n:(s+1)*n]=y
     f0,_=pw.harvest(resample_poly(y[:,0].astype(np.float64),320,441),VR,f0_floor=150,f0_ceil=1000); q=f0[f0>0]; print(k,i,'peak',round(float(np.abs(y).max()),2),'pitch',int(np.percentile(q,5)),int(np.percentile(q,95)),'dry length',round(max(c[1]+c[2] for c in take),2))
-wavfile.write(f'{OUT}/voice.wav',SR,out); subprocess.run(['ffmpeg','-v','error','-y','-i',f'{OUT}/voice.wav','-b:a','96k',f'{ROOT}/public/sounds/wim.mp3'],check=True)
+wavfile.write(f'{OUT}/voice.wav',SR,out); subprocess.run(['ffmpeg','-v','error','-y','-i',f'{OUT}/voice.wav','-b:a','96k',f'{ROOT}/src/client/sounds/wim.mp3'],check=True)
 print(json.dumps({k:[[c[1] for c in t] for t in S[k]] for k in S}))
