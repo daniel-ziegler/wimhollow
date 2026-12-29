@@ -1,3 +1,4 @@
+import { isUp } from '../../rules/cave';
 import * as THREE from 'three';
 import { cropOf, isRipe, wildCrop, type CropId } from '../../rules/crops';
 import type { Spot } from '../../rules/spots';
@@ -26,7 +27,7 @@ function lampOf(thing: Thing): Lamp[] {
   // The tablet's gem.
   if (kind === 'ruin') return lamp(1.6, 2.6, 'mint');
   // The cairn puzzle is told apart by color, so a pale light that changes none of them lies on its piles and its slates.
-  if (kind === 'cairns') return [0.3, -CAIRNS.back].flatMap(down => [-1.5, 1.5].map(across => ({ ...beside({ x, z }, across, down), y: 1, wide: 2.7, color: LAMPLIGHT.pale })));
+  if (kind === 'cairns') return !isUp(state) ? [] : [0.3, -CAIRNS.back].flatMap(down => [-1.5, 1.5].map(across => ({ ...beside({ x, z }, across, down), y: 1, wide: 2.7, color: LAMPLIGHT.pale })));
   // Dark for whoever has used it.
   if (kind === 'shrine') return [{ x, y: 0.9 + heightAt(x, z), z, wide: 3, color: shrineLight(thing.id) }];
   if (kind === 'landmark') return state.look === 'fire' ? lamp(0.7, 4.6, 'gold') : state.look === 'bellflower' ? lamp(1.1, 1.8, 'pale') : [];

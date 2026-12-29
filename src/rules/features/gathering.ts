@@ -1,4 +1,5 @@
 // Items lying in the world that come back after a while: gem seeds, branches, stones, glowcaps.
+import { CAVE_ROOM } from '../cave';
 import type { Adventure } from '../adventure';
 import { GROWS_BACK_MS } from '../config';
 import { glowcapSpots } from '../hollow';
@@ -89,7 +90,7 @@ export function hidden({ map, felled }: Pick<Land, 'map' | 'felled'>, x: number,
 
 const SEEDS = 10, SEED_GAP = 1.6;
 /** A garden, with some room around it. */
-const aroundGarden = (g: Garden) => ({ x: g.x, z: g.z, radius: reachOf(g) + 0.7 });
+const aroundGarden = (g: Garden) => ({ x: g.x, z: g.z, radius: Math.max(reachOf(g) + 0.7, g.cave ? CAVE_ROOM : 0) });
 export const gardensOn = (land: Land) => gardensLaid(land).map(aroundGarden);
 /** Also out of the brambles, and off the path between them. */
 export const keepOut = ({ land }: Pick<Adventure, 'land'>) => [...gardensOn(land), ...bramblesOn(land).map(b => ({ x: b.x, z: b.z, radius: 0.6 })), ...['first', 'pen'].flatMap(gate => trailFrom(land.map, gate)).map(({ x, z }) => ({ x, z, radius: 1.5 }))];

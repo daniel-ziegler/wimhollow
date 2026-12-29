@@ -43,12 +43,12 @@ export const THINGS = {
   /** lock says what keeps it shut, such as 'garden'. With 'key' people can try it, and it opens for whoever has one. recipe is what it teaches, if anything. */
   chest: { name: 'Chest', radius: 0.45, state: { open: false, lock: '', recipe: '' }, use: s => (s.open || (s.lock && s.lock !== 'key') ? null : 'Open') },
   /** A fence puzzle, see features/puzzle.ts. board says which, and fence lists the corners it has reached. clues counts the hints given, see features/crow.ts. */
-  garden: { name: 'Garden', radius: 0, state: { board: 'thicket', fence: '', solved: false, clues: 0, /** It has sunk into the ground for good, see features/cave.ts. */ gone: false, /** Whether it has come out of the ground. */ up: true, /** Not even its sign is there yet. */ waits: false } },
+  garden: { name: 'Garden', radius: 0, state: { board: 'thicket', fence: '', solved: false, clues: 0, /** It has sunk into the ground for good, see features/cave.ts. */ gone: false, /** Whether it has come out of the ground. */ up: true, /** Not even its sign is there yet. */ waits: false, /** How far its cave is, see CAVE in cave.ts, and who opened the crystal in it. */ cave: 0, by: 0 } },
   /** Part of the hedge along the path to the gardens in the forest. gate is the garden that opens it. shape only changes its looks. See features/grove.ts. */
   bramble: { name: 'Bramble', radius: s => (s.open ? 0 : 0.5), state: { gate: '', open: false, shape: 0, turn: 0 } },
   /** The cairn puzzle, see features/cairns.ts. moves lists the moves made in this step, and deal says which stones the last step had then. hint is the last move that the crow showed. place says which of them it is, see features/puzzle-places.ts. */
-  cairns: { name: 'Cairns', radius: 0, state: { step: 0, moves: '', solved: false, deal: 0, hint: '', place: 'cairns1' } },
-  cairn_slab: { name: 'Slab', radius: 0.5, state: { small: false, place: 'cairns1' } },
+  cairns: { name: 'Cairns', radius: 0, state: { step: 0, moves: '', solved: false, deal: 0, hint: '', place: 'cairns1', /** As for gardens. */ gone: false, up: true, waits: false, cave: 0, by: 0 } },
+  cairn_slab: { name: 'Slab', radius: 0.5, state: { small: false, place: 'cairns1', /** It lies on the round stone that moves, which draws it. */ old: false } },
   /** Any item lying in the world. While it is gone, until says when it comes back. See features/gathering.ts. */
   pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false, until: 0 }, use: s => (s.gone ? null : 'Take') },
   /** 0 is a planted seed, 1 a sprout, 2 has buds and 3 is ready to pick. until says when the next stage comes. See features/plants.ts. */
@@ -76,7 +76,7 @@ export const THINGS = {
   /** The lantern tower in the ruined market. Once lit it stays so, and the old people's spirits stand around it. See features/tower.ts. */
   lantern_tower: { name: 'Old lantern tower', radius: 0.95, state: { lit: false } },
   moon_door: { name: 'Moon door', radius: s => (s.open ? 0 : 1.35), state: { open: false } },
-  /** The door of the small cave that a puzzle opens. of: the puzzle's board. read: somebody has learned what is inside. See features/cave.ts. */
+  /** No longer in the game: caves stood there as things of their own once, and are part of their puzzle's state now. A saved world may still have some until it opens, see features/cave-doors.ts. The door of the small cave that a puzzle opens. of: the puzzle's board. read: somebody has learned what is inside. See features/cave.ts. */
   spirit_cave: { name: 'Old cave', radius: s => (s.open ? 0 : 0.8), state: { of: 'even-2', open: false, read: false, given: false, by: 0 } },
   /** The round spots of that cave that nobody walks through. */
   cave_stone: { name: 'Old stone', radius: s => Number(s.wide), state: { wide: 0.4 } },

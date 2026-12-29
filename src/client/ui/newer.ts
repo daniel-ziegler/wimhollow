@@ -36,7 +36,7 @@ export class Newer {
   private readonly button = make('button', 'latest', 'Load the latest');
   private readonly list = make('div', 'list');
   /** What the one in the bar is about, under it. It stays open from one entry to the next. */
-  private readonly about = make('div', 'about'); private told = keptHere.read<boolean>(ABOUT) ?? REST !== null; private tells = '';
+  private readonly about = make('div', 'about'); private told = keptHere.read<boolean>(ABOUT) ?? (REST !== null && !SMALL.matches); private tells = '';
   private readonly back = make('button', '', 'Show tools');
   /** What "Load the latest" brings. */
   private brings: string[] = [];

@@ -7,9 +7,11 @@ import { puzzlesAt } from '../../../rules/features/puzzle-places';
 import type { ImpKind } from '../../../rules/features/kinds';
 import { ruinOf } from '../../../rules/features/ruin';
 import type { WorldMap } from '../../../rules/map';
+import type { ThingState } from '../../../rules/things';
 import { fromMarket } from '../../../rules/market';
 import { fromMountain } from '../../../rules/mountain';
 import { fallsAt } from '../../../rules/waterfall';
+import { CAVE, caveIn, isGiven, risesOn } from '../../../rules/cave';
 import { FENCINGS } from '../../fencing';
 import type { Game } from '../../game';
 import { hasUsed, shrineFor } from '../../levels';
@@ -31,6 +33,8 @@ export interface MapPlace {
   faded?: boolean;
 }
 
+/** What the cave of a solved puzzle changes about its mark: bright until somebody has opened what it keeps. */
+const ofCave = (state: ThingState | undefined): Partial<MapPlace> => (state && caveIn(state) !== CAVE.none && !isGiven(state) ? { name: 'Old cave', faded: false, line: 'Something waits inside.' } : {});
 const REGION_ICONS: { readonly [K in ImpKind]?: IconName } = { imp: 'camp', cub: 'thistle', thistlurk: 'thistle', hive: 'honey', totter: 'caps', whirl: 'spin', bellstilt: 'bell' };
 const rides = new WeakMap<WorldMap, { x: number; z: number } | null>();
 /** Where the stage of the canoe begins, looked for once because that takes a moment. */
@@ -57,15 +61,15 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   ({ land: { map: { boss } } }) => (boss ? [{ x: boss.x, z: boss.z, icon: 'wartlock', name: 'The Wartlock', line: 'Something snores in that shell.', boss: true }] : []),
   game => (WHOLE ? reviewed(game) : []),
   // The gardens in the forest stay a surprise until the way there opens.
-  ({ land: { things } }) => {
-    const boards = new Set<unknown>();
-    for (const thing of things.values()) if (thing.kind === 'garden' && !thing.state.gone && !thing.state.waits) boards.add(thing.state.board);
-    return FENCINGS.filter(f => (f.open || WHOLE) && boards.has(f.garden.id)).map(({ garden: { x, z }, solved }) => ({ x, z, icon: 'garden' as const, name: 'Fence puzzle', faded: solved, ...(solved && { line: 'Solved.' }) }));
+  ({ land }) => {
+    const boards = new Map<unknown, ThingState>();
+    for (const { state } of land.ofKind('garden')) if (!state.waits) boards.set(state.board, state);
+    return FENCINGS.filter(f => (f.open || f.garden.cave || WHOLE) && boards.has(f.garden.id)).map(({ garden: { x, z, id }, solved }) => ({ x, z, icon: 'garden' as const, name: 'Fence puzzle', faded: solved, ...(solved && { line: 'Solved.' }), ...ofCave(boards.get(id)) }));
   },
   // Worlds with gear have several.
-  ({ land: { things } }) => [...things.values()].filter(t => t.kind === 'cairns').map(thing => {
-    const { x, z, state: { solved, step } } = thing, place = placeOf(thing), all = puzzlesAt(place), done = all.filter(puzzle => Number(puzzle.split(':')[1] ?? Infinity) < Number(step)).length;
-    return { x, z, icon: 'cairns' as const, name: 'Stone puzzle', faded: solved === true, ...(solved === true ? { line: 'Solved.' } : all.length > 1 && { line: `${done} of ${all.length} solved.` }) };
+  ({ land }) => [...land.ofKind('cairns')].map(thing => {
+    const { x, z, state: { solved, step } } = thing, place = placeOf(thing), all = risesOn(land.map) ? [] : puzzlesAt(place), done = all.filter(puzzle => Number(puzzle.split(':')[1] ?? Infinity) < Number(step)).length;
+    return { x, z, icon: 'cairns' as const, name: 'Stone puzzle', faded: solved === true, ...(solved === true ? { line: 'Solved.' } : all.length > 1 && { line: `${done} of ${all.length} solved.` }), ...ofCave(thing.state) };
   }),
   // Bright while you can still use them, and pale after that.
   game => { const next = shrineFor(game); return [...game.land.things.values()].filter(t => t.kind === 'shrine').map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: 'shrine', name: 'Shrine', line: used ? 'You have used it.' : 'Level up here once.', wanted: shrine === next, faded: used }; }); },
