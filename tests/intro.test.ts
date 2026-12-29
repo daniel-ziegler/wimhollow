@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { hasPlaced } from '../src/rules/features/bag';
 import { guide, openTrail } from '../src/rules/features/guide';
-import { ownStep, ownStepNote } from '../src/rules/features/guide-steps';
+import { GUIDE_NOTE, ownStep, ownStepNote } from '../src/rules/features/guide-steps';
 import { allFences, holds } from '../src/rules/features/puzzle-board';
 import { CAIRN_PLACE_IDS, gardensOf, puzzlesAt } from '../src/rules/features/puzzle-places';
 import { isPatchTime, openStep } from '../src/rules/features/patch-steps';
@@ -13,6 +13,7 @@ import { RECIPES, recipesOf } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { isPatch } from '../src/rules/patchwork';
 import { PATCH_STEPS } from '../src/rules/patch-order';
+import { INTRO_KEEPS } from '../src/rules/teaches';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
@@ -78,6 +79,16 @@ it('goes on after the first puzzle, and in worlds that stood at the lantern', ()
   w.adventure.remember(ownStepNote('ada'), 'lantern');
   expect(w.step()).toBe('bench');
 }, 60_000);
+
+it('has everything that the trail kept in a world saved after its end, and the cooking fire from a carrot as the first crop', () => {
+  const w = world();
+  // Saved so before, by code that taught less at the end.
+  w.adventure.remember(GUIDE_NOTE, 'done'); w.adventure.remember(ownStepNote(w.adventure.key(w.ada)), 'done'); w.wait(1000);
+  expect(knows(w, ...INTRO_KEEPS)).toEqual([]);
+  expect(knows(w, 'cooking_fire')).toEqual(['cooking_fire']);
+  w.adventure.give(w.ada, { unicorn_carrot: 1 }); w.wait(1000);
+  expect(knows(w, 'cooking_fire')).toEqual([]);
+}, 120_000);
 
 it('teaches every patch after the trail, step by step', () => {
   const w = world();
