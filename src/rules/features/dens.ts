@@ -13,6 +13,7 @@ import { gardenAt, gardensIn, type Imp, type Imps } from './imps';
 import { IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import type { Habit } from './kinds/kind';
 import { roomAt } from './kinds/roomy';
+import { manyIn } from './difficulty';
 import { CAMPS, campSize, crewFor, evenOut } from './camps';
 import { mistAt } from './mist';
 import { LIVES, peakAt, PEAKS, placeOf } from './area-mix';
@@ -282,8 +283,9 @@ export class Dens {
     return choices.find(c => (roll -= c.share) < 0)?.kind ?? choices.at(-1)?.kind ?? null;
   }
 
-  /** How many live together there this time, however many people play. */
-  private size(den: Den): number {
+  /** How many live together there this time, however many people play. Only the difficulty changes it, and never for the first imps. */
+  private size(den: Den): number { return den === this.first ? this.usual(den) : manyIn(this.adventure, this.usual(den)); }
+  private usual(den: Den): number {
     if (den.crew && !den.group) return campSize(dangerOf(this.adventure, den, this.fromStart(den)), () => this.adventure.random());
     const { few } = this.habit(den), group = den.group ?? this.habit(den).group, sum = group.reduce((a, b) => a + b, 0);
     let left = this.adventure.random() * sum;
