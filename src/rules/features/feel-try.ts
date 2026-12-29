@@ -54,7 +54,7 @@ export type FeelFoes = keyof typeof FOES;
 /** One enemy that comes: its kind, and its step on the ladder (kinds/ranks.ts). */
 export interface Comer { readonly kind: ImpKind; readonly rank: number }
 /** Whom you meet. still: they stand there and never fall. apart: further from each other. */
-export interface Crowd { foes: readonly Comer[]; still: boolean; apart: boolean; boss: GiantId | null; /** They do only this attack, again and again. */ only?: OneAttack | null }
+export interface Crowd { foes: readonly Comer[]; still: boolean; apart: boolean; boss: GiantId | null; /** They do only this attack, again and again. */ only?: OneAttack | null; /** The Wartlock begins with half of its health, for what it only does then. */ half?: boolean }
 export const MOST_FOES = 30, MOST_FRIENDS = 5;
 export const isImpKind = (value: unknown): value is ImpKind => among(IMP_KIND_IDS, value);
 /** "imp.veteran" or "imp.champion.3" and back. */
@@ -75,15 +75,15 @@ export function crowdOf(text: unknown): Crowd | null {
     if (comer) for (let n = Math.min(MOST_FOES - foes.length, Math.floor(Number(count)) || 1); n > 0; n--) foes.push(comer);
     else if (isGiant(name)) boss = name;
     else if (name.startsWith('only.')) only = attackOf(name.slice(5));
-    else if (name === 'none' || name === 'still' || name === 'apart') has.add(name); else return null;
+    else if (name === 'none' || name === 'still' || name === 'apart' || name === 'half') has.add(name); else return null;
   }
-  return { foes, still: has.has('still'), apart: has.has('apart'), boss, only };
+  return { foes, still: has.has('still'), apart: has.has('apart'), boss, only, ...(has.has('half') && { half: true }) };
 }
-export function crowdText({ foes, still, apart, boss, only }: Crowd): string {
+export function crowdText({ foes, still, apart, boss, only, half }: Crowd): string {
   const many = new Map<string, number>();
   for (const foe of [...foes].sort((a, b) => IMP_KIND_IDS.indexOf(a.kind) - IMP_KIND_IDS.indexOf(b.kind))) { const text = comerText(foe); many.set(text, (many.get(text) ?? 0) + 1); }
   const all = [...many].map(([text, n]) => (n > 1 ? `${text}*${n}` : text));
-  return [...(all.length || boss ? all : ['none']), ...(boss ? [boss] : []), ...(only ? [`only.${only.of}.${only.attack}`] : []), ...(still ? ['still'] : []), ...(apart ? ['apart'] : [])].join(',');
+  return [...(all.length || boss ? all : ['none']), ...(boss ? [boss] : []), ...(only ? [`only.${only.of}.${only.attack}`] : []), ...(half && boss === 'wartlock' ? ['half'] : []), ...(still ? ['still'] : []), ...(apart ? ['apart'] : [])].join(',');
 }
 
 /** Whole boards to try with one click, for patches that work in ways the four places between gear can't show. The gear is part of them. */

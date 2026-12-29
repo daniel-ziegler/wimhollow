@@ -3,21 +3,21 @@ import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { growHealth } from '../src/rules/features/combat';
-import { hitToad, TOAD, toadOf, wakeToad, type ToadNews } from '../src/rules/features/toad';
+import { halveToad, hitToad, SPLIT, TOAD, toadOf, wakeToad, type ToadNews } from '../src/rules/features/toad';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
 import { World, type Player } from '../src/rules/world';
 
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
-/** luck picks its attacks: see choose() in toad.ts. */
-function start(away: number, luck = 0.5) {
+/** luck picks its attacks: see choose() in toad.ts. gear: a world with gear. */
+function start(away: number, luck = 0.5, gear = false) {
   const world = new World(OPEN), heard: [ToadNews, Player | undefined][] = [], said: string[] = [], hurts: number[] = [];
   let now = 1e12;
   const skip = () => {};
   const adventure = new Adventure(world, NEW_ADVENTURE, {
     now: () => now, random: () => luck, cleared: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip },
     tell: (m: ServerMessage, to) => { if (m.t === 'news' && m.feature === 'toad') heard.push([m.news as unknown as ToadNews, to]); if (m.t === 'news' && m.feature === 'combat' && 'bit' in (m.news as object)) hurts.push((m.news as { health: number }).health); if (m.t === 'say') said.push(m.text); },
-  }, true);
+  }, true, gear);
   const at = OPEN.spawn, ada = world.join('Ada', 0, { x: at.x, z: at.z + away, facing: 0 });
   adventure.give(ada, { leather_boots: 1 });
   wakeToad(adventure, at, true);
@@ -101,5 +101,26 @@ describe('the Wartlock at home', () => {
     expect(toadOf(adventure)).toBeNull();
     adventure.moveTo(ada, HOME.x, HOME.z - 12); step(5);
     expect(toadOf(adventure)?.home).toBeTruthy();
+  });
+
+  it('throws each fireball at a different person, and alone all as before', () => {
+    // half: three balls at once. Otherwise one after another, at people far away.
+    const thrown = (friends: number, half: boolean, on = 1) => {
+      SPLIT.on = on;
+      try {
+        const { world, adventure, step, until, news, ada } = start(8, 0.99, true), at = OPEN.spawn;
+        const all = [ada, ...Array.from({ length: friends }, (_, i) => world.join(`Friend ${i}`, 1, { ...at, facing: 0 }))], toad = toadOf(adventure)!;
+        step(2); while (toad.rest > 1) step();
+        all.forEach((p, i) => adventure.moveTo(p, toad.x + [0, 7.5, -7.5, 0][i]!, toad.z + [7.5, 0, 0, -7.8][i]!));
+        if (half) halveToad(adventure);
+        until('fire'); while (toadOf(adventure)?.act === 'fire') step();
+        return { balls: news('ball'), for: news('ball').map(m => all.findIndex(p => Math.hypot(p.x - m.to[0], p.z - m.to[1]) < 1.6)) };
+      } finally { SPLIT.on = 1; }
+    };
+    for (const half of [true, false]) expect(thrown(0, half).balls).toEqual(thrown(0, half, 0).balls);
+    expect(new Set(thrown(2, true).for.slice(0, 3))).toEqual(new Set([0, 1, 2]));
+    expect(new Set(thrown(2, false).for)).toEqual(new Set([0, 1, 2]));
+    // The second throw has the fourth person too.
+    expect(new Set(thrown(3, true).for)).toEqual(new Set([0, 1, 2, 3]));
   });
 });
