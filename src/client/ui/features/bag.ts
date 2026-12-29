@@ -22,7 +22,6 @@ import { WHAT_NOW, moments } from '../moments';
 import { RecipeCard, sign, spray, type Unlocked } from '../recipe-card';
 import { isArriving } from '../../arriving';
 import { carrying } from './carry';
-import { wheelTurns } from '../wheel';
 import { chestPage, chestWindow, shelvesOf } from './chest-window';
 import { offAtOnce, wearsAtOnce } from '../quick-gear';
 import { backIn, gearSlots, slotFor, toolSlots } from './gear';
@@ -675,7 +674,7 @@ export const bag: StartScreen = app => {
   /** The scroll wheel goes through what is in the bar, and between the last and the first through empty hands. */
   function turn(way: 1 | -1) {
     if (busy()) return;
-    const stops = [null, ...[...bar.keys(), FRESH].filter(slot => { const item = inSlot(slot); return item && count(item); })], at = Math.max(0, stops.indexOf(hand));
+    const stops = [null, ...[...bar.keys(), FRESH].filter(slot => { const item = inSlot(slot); return item && count(item); })], at = Math.max(0, stops.indexOf(hand ?? waits?.slot ?? null));
     const next = stops[(at + way + stops.length) % stops.length]!;
     if (next === hand) return;
     leaveBench();
@@ -700,8 +699,6 @@ export const bag: StartScreen = app => {
     const slot = (e.target as Element).closest<HTMLElement>('[data-slot]');
     if (slot) { leaveBench(); take(Number(slot.dataset.slot)); (document.activeElement as HTMLElement | null)?.blur(); }
   });
-  const turnsOf = wheelTurns();
-  hotbar.addEventListener('wheel', e => { e.preventDefault(); const way = turnsOf(e); if (way) turn(way); }, { passive: false });
   satchel.addEventListener('click', () => { leaveBench(); toggle(); });
   /** Opens the bag or closes everything. While only something beside it is open, the bag comes back. */
   function toggle() { if (open && bagShut) { bagShut = false; draw(); } else show(!open); }
