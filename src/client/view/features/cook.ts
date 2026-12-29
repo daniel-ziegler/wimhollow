@@ -1,7 +1,7 @@
-// Draws the cook in the Mushroom Hollow with the fire under its pot, the steam, and a warm trail of smell that drifts toward you while Wim smells the soup.
+// Draws the cook in the Mushroom Hollow with the fire under its pot, the steam, and a warm trail of smell that drifts toward you once Wim has smelled the soup.
 import * as THREE from 'three';
 import type { Game } from '../../game';
-import { cookIn, showCook, smellsSoup, tasteOf } from '../../cook';
+import { cookIn, showCook, smellSince, smellsSoup, tasteOf } from '../../cook';
 import { hasWonHere } from '../../goals';
 import { Field } from '../../pack/field';
 import { some } from '../flames';
@@ -18,7 +18,7 @@ const COMES = 45, MAKES_MS = 4;
 /** It looks down the screen. */
 const SIN = 0.6691, COS = 0.7431, FACING = Math.atan2(SIN, COS), REACH = 4;
 /** How far the smell reaches, in tiles, and how many puffs of it there are. */
-const SMELL = { long: 11, from: 3.5, far: 40, puffs: 18 } as const;
+const SMELL = { long: 11, from: 3.5, far: 40, puffs: 18, grows: 0.22 } as const;
 /** As in features/cooking.ts: flames are drawn half a tile closer than they are, and this puts them back. */
 const AWAY = { x: 0.5125, y: 0.643, z: 0.569 }, BEHIND = 0.53;
 const puff = (tones: Tones) => bare(soft(new THREE.IcosahedronGeometry(1, 2), tones));
@@ -48,9 +48,10 @@ class CookScene implements Scene {
         this.burn(pot, y, s, elapsedMs);
         this.lamps = [{ x: pot.x, y: 0.7, z: pot.z, wide: 3.4, color: LAMPLIGHT.gold }];
       }
-      if (away > SMELL.from && smellsSoup(game, hasWonHere(game))) {
-        const way = { x: (me.x - pot.x) / away, z: (me.z - pot.z) / away }, long = Math.min(SMELL.long, away - 1.5);
-        for (let i = 0; i < SMELL.puffs; i++) { const t = (s * 0.09 + i / SMELL.puffs) % 1, off = Math.sin(t * 9 - s * 1.1) * 0.55 * t; smell.push(put(pot.x + way.x * long * t - way.z * off, y + 1.15 + 0.5 * Math.sin(t * 3) + 0.12 * Math.sin(t * 14 + s * 2), pot.z + way.z * long * t + way.x * off, 0.075 * Math.sin(Math.PI * t) ** 0.6)); }
+      const since = smellSince(game);
+      if (since !== null && away > SMELL.from && smellsSoup(game, hasWonHere(game))) {
+        const way = { x: (me.x - pot.x) / away, z: (me.z - pot.z) / away }, long = Math.min(SMELL.long, away - 1.5), there = (performance.now() - since) / 1000 * SMELL.grows;
+        for (let i = 0; i < SMELL.puffs; i++) { const t = (s * 0.09 + i / SMELL.puffs) % 1, off = Math.sin(t * 9 - s * 1.1) * 0.55 * t; if (t < there) smell.push(put(pot.x + way.x * long * t - way.z * off, y + 1.15 + 0.5 * Math.sin(t * 3) + 0.12 * Math.sin(t * 14 + s * 2), pot.z + way.z * long * t + way.x * off, 0.075 * Math.sin(Math.PI * t) ** 0.6)); }
       }
     }
     if (this.field) { this.field.mesh.visible = shows; this.field.update(Math.min(0.05, elapsedMs / 1000)); this.field.settle(); }
