@@ -31,6 +31,8 @@ export const CLOSE = { far: 40, more: 3 } as const;
 const ACROSS = 58, BIG_ACROSS = 60;
 /** How far the small map zooms, against how it starts, and how many points a tile gets at most on the big one. */
 const LEAST = 0.6, MOST = 3.5, BIG_MOST = 14;
+/** Whoever has seen no more squares of the land than this has only just begun. */
+const FEW = 12;
 /** One press of + or −. */
 const STEP = 1.5;
 /** The map is drawn this often, in milliseconds. Walking moves it by about a point each time. */
@@ -119,8 +121,8 @@ export const map: StartScreen = app => {
     if (done()) return;
     if (picture?.map !== land) picture = null;
     const over = () => game.land.map !== land || done(), show = (made: MapPicture) => { picture = made; made.reveal(shownOf()); drawnAt = 0; };
-    // A test link or a stage opens without waiting for it: the map fills in a few seconds later.
-    const paint = () => { if (QUICK) gently(MapPicture.slowly(land, pathed), show, () => over() || pathed !== asked); else ahead(() => { if (!over()) show(new MapPicture(land, pathed)); }); }, asked = pathed;
+    // A test link or a stage opens without waiting for it: the map fills in a few seconds later. So does whoever is new, because the map is hidden while they pick their look.
+    const paint = () => { if (QUICK || exploredOf(game).size <= FEW) gently(MapPicture.slowly(land, pathed), show, () => over() || pathed !== asked); else ahead(() => { if (!over()) show(new MapPicture(land, pathed)); }); }, asked = pathed;
     if (land.mountain) void groundReady(land).then(paint); else paint();
   }
   function grow(to: boolean) {

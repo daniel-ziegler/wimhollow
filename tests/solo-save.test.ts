@@ -1,9 +1,10 @@
 // A world that only one browser keeps. Nobody can repair one from here, so what is saved must open again, also after an update.
 import { expect, it } from 'vitest';
 import { FORMAT, keepIn, Rows, TooNew, upgrade } from '../src/client/solo/keep';
-import { LANDS, WORLDS, type LandName } from '../src/rules/lands';
+import { ADVENTURES, HOME, LANDS, WORLDS, type LandName } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
 import { moveLand } from '../src/server/move-land';
+import { beginWith, makeNewWorld } from '../src/server/new-world';
 import { Room } from '../src/server/room';
 
 let now = 1_800_000_000_000;
@@ -74,3 +75,17 @@ it('saves again what could not be saved, as it is by then', () => {
   rows.again(failed.keys());
   expect(new Map(rows.take())).toEqual(new Map([['note a', '2'], ['note b', null]]));
 });
+
+it('begins with what the build made as it would by itself, and keeps what was chosen for it', () => {
+  const land = WORLDS[HOME], map = LANDS[land]();
+  const begun = (ahead: boolean) => {
+    const rows = new Rows([['note difficulty', '"hard"']]), { save, wild, adventure, db } = keepIn(rows, land);
+    if (ahead) beginWith(makeNewWorld(HOME, map), HOME, db, wild, adventure);
+    // One that worked it out by itself is opened twice, because the other goes on like a world that slept.
+    for (let opened = ahead ? 1 : 0; opened < 2; opened++) new Room(map, save, () => now, wild, { ...ADVENTURES[HOME]!, save: adventure, random: () => 0.4, solo: true });
+    return new Map(rows.everything);
+  };
+  const made = begun(true);
+  expect(made.get('note difficulty')).toBe('"hard"');
+  expect([...made].sort()).toEqual([...begun(false)].sort());
+}, 60_000);
