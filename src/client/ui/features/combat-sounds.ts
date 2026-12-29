@@ -12,9 +12,6 @@ const FAR = 14;
 /** How high each kind's voice is, next to an imp's. */
 const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, totter: 1.25, whirl: 1.7, bellstilt: 0.6, fleecer: 0.8, oompaw: 0.45, moletain: 0.4, netter: 1.15, thistlurk: 1.35 };
 
-/** The rain that Becca chose. Like the songs, its file has the last second before the loop and the first one after it. `long` is the loop, in seconds, and `loud` keeps it under the music. docs/guide/music.md says where it is from. */
-const RAIN = { file: '/sounds/rain.mp3', long: 48, loud: 0.9 };
-
 export class FightSounds {
   on = true;
   private audio: AudioContext | null = null;
@@ -37,6 +34,8 @@ export class FightSounds {
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
 
+  /** The rain that Becca chose. Like the songs, its file has the last second before the loop and the first one after it. `long` is the loop, in seconds, and `loud` keeps it under the music. docs/guide/music.md says where it is from. */
+  private readonly drizzle = { file: '/sounds/rain.mp3', long: 48, loud: 0.9 };
   private shower: GainNode | 'coming' | null = null;
   /** No connection: when to try again. */
   private again = 0;
@@ -44,17 +43,17 @@ export class FightSounds {
   rain(much: number) {
     const a = this.audio;
     if (!a || a.state !== 'running' || this.shower === 'coming') return;
-    if (this.shower) this.shower.gain.setTargetAtTime(this.on ? much * RAIN.loud : 0, a.currentTime, 0.25);
+    if (this.shower) this.shower.gain.setTargetAtTime(this.on ? much * this.drizzle.loud : 0, a.currentTime, 0.25);
     else if (this.on && much > 0 && a.currentTime >= this.again) void this.startRain(a);
   }
   private async startRain(a: AudioContext) {
     this.shower = 'coming';
     try {
-      const answer = await fetch(RAIN.file);
+      const answer = await fetch(this.drizzle.file);
       if (!answer.ok) throw new Error(String(answer.status));
       const s = a.createBufferSource(), all = a.createGain();
       s.buffer = await new OfflineAudioContext(2, 1, 32000).decodeAudioData(await answer.arrayBuffer());
-      s.loop = true; s.loopStart = 0.5; s.loopEnd = 0.5 + RAIN.long;
+      s.loop = true; s.loopStart = 0.5; s.loopEnd = 0.5 + this.drizzle.long;
       all.gain.value = 0; s.connect(all).connect(this.out); s.start(0, 1);
       this.shower = all;
     } catch { this.shower = null; this.again = a.currentTime + 10; }
