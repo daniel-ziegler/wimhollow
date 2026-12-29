@@ -5,7 +5,7 @@ import { companionOf } from '../../companion';
 import { hearTower, SHINES, towerOf, towerStageOf } from '../../tower';
 import { wimText } from '../../wim-lines';
 import { query } from '../../address';
-import { finishedScreen } from '../finished';
+import { finishedScreen, type Finished } from '../finished';
 import type { StartScreen } from './screen';
 
 /** From how far away you can light it, in tiles from its middle. */
@@ -22,11 +22,13 @@ export const tower: StartScreen = app => {
   /** When it was lit for you, how many lines Wim has begun, and since when it has been quiet. */
   let began: number | null = null, line = 0, quiet: number | null = null, looks = false;
   const back = () => { if (looks) app.look(null); looks = false; };
-  const last = finishedScreen(['The market is warm again.', 'Far off, among the flowers, something turns over in its sleep.'], back);
-  const open = () => { began = null; last.open(); };
-  const still = () => last.shown;
+  /** Made only where it is needed: on the larger market another ending opens it, see mending.ts. */
+  let last: Finished | null = null;
+  const screen = () => last ??= finishedScreen(['The market is warm again.', 'Far off, among the flowers, something turns over in its sleep.'], back);
+  const open = () => { began = null; screen().open(); };
+  const still = () => last?.shown === true;
   return {
-    welcome() { hearTower(game, null); began = null; last.hide(); back(); /* /?stage=ending&finished */ if (query.has('finished')) open(); },
+    welcome() { hearTower(game, null); began = null; last?.hide(); back(); /* /?stage=ending&finished */ if (query.has('finished') && game.land.map.market !== 'large') open(); },
     news(news) {
       const { stage, now } = news as TowerNews;
       hearTower(game, stage);

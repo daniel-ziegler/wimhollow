@@ -14,13 +14,13 @@ import { densOf, impsIn, zap } from '../src/rules/features/combat';
 import { marketStage } from '../src/rules/features/market';
 import { isMistCleared } from '../src/rules/features/mist';
 import { hitToad, toadOf } from '../src/rules/features/toad';
-import { towerStage } from '../src/rules/features/tower';
+import { BEFORE_GATE, GATE, MENDED, mendStage } from '../src/rules/features/mending';
 import { traderSpot } from '../src/rules/features/trader';
 import { allFences, holds } from '../src/rules/features/puzzle-board';
 import { gardensOf } from '../src/rules/features/puzzle-places';
 import type { Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
-import { ARRIVES, DOOR, fromMarket, LIGHT_AT, towerSpot } from '../src/rules/market';
+import { ARRIVES, DOOR, fromMarket, LIGHT_AT, mendedMarket } from '../src/rules/market';
 import { mountainOf } from '../src/rules/mountain';
 import type { ServerMessage } from '../src/rules/protocol';
 import type { Player } from '../src/rules/world';
@@ -150,15 +150,26 @@ it('brings every friend from the Seamantis to the ending', () => {
   dan.go(far); all().forEach((f, i) => f.go(map.ram!, i - 1, 4)); wait(4000);
   w.beat('bellwether', ada.me);
   expect(has([...all(), dan], 'storm_pearl')).toEqual([1, 1, 1, 0]);
-  expect(all().map(f => towerStage(adventure, f.me))).toEqual(['ready', 'ready', 'ready']);
+  const stages = (...friends: Friend[]) => friends.map(f => mendStage(adventure, f.me));
+  expect(stages(...all(), dan)).toEqual(['ready', 'ready', 'ready', null]);
 
-  // Dan is with them as Ada lights the tower, and Cat comes later.
-  const at = towerSpot();
-  ada.go(at, 2.5, 0); ben.go(at, 0, 4); dan.go(at, 3, 3); cat.go(far); wait(200);
-  ada.ask('tower', { light: true }); wait(500);
-  expect([ada, ben, dan, cat].map(f => towerStage(adventure, f.me))).toEqual(['lit', 'lit', 'lit', 'ready']);
-  cat.go(at, 3, 1); wait(500);
-  expect(towerStage(adventure, cat.me)).toBe('lit');
+  // Dan is with them as Ada comes to the round gate and half of the city rebuilds itself, and Cat comes later.
+  ben.go(GATE, 0, 9); dan.go(GATE, 6, 9); cat.go(far); wait(300);
+  expect(adventure.thingsOf('old_city')).toHaveLength(0);
+  ada.go(BEFORE_GATE); wait(300);
+  const [city] = adventure.thingsOf('old_city');
+  expect([city?.state.done, ...stages(ada, dan)]).toEqual([false, 'ready', null]);
+  // Somebody stands where a wall comes, and is moved out of it.
+  const { land } = adventure, rebuilt = mendedMarket(), wall = Array.from({ length: 3000 }, (_, i) => fromMarket(Math.sin(i * 2.4) * i * 0.01, Math.cos(i * 2.4) * i * 0.01)).find(p => land.isFree(p.x, p.z) && rebuilt.room(p.x, p.z) < 0.05)!;
+  dan.go(wall); wait(MENDED + 500);
+  expect([city?.state.done, ...stages(ada, ben, dan, cat)]).toEqual([true, 'done', 'done', 'done', 'ready']);
+  for (const f of [ada, ben, dan]) expect(land.isFree(f.me.x, f.me.z)).toBe(true);
+  cat.go(BEFORE_GATE); wait(500);
+  expect(stages(cat)).toEqual(['done']);
+  // From the way in people still get to the gate.
+  const seen = new Set<string>(), todo = [fromMarket(ARRIVES.r, ARRIVES.u)].map(p => [Math.round(p.x * 4), Math.round(p.z * 4)] as const);
+  for (let at = todo.pop(); at; at = todo.pop()) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const x = at[0] + a, z = at[1] + b, key = `${x} ${z}`; if (!seen.has(key) && land.inMarket(x / 4, z / 4) && land.isFree(x / 4, z / 4)) { seen.add(key); todo.push([x, z]); } }
+  expect(seen.has(`${Math.round(BEFORE_GATE.x * 4)} ${Math.round(BEFORE_GATE.z * 4)}`)).toBe(true);
 }, 240_000);
 
 it('keeps the missions before the Seamantis for each friend, whatever the others used up', () => {

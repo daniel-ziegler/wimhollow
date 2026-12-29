@@ -1,0 +1,3 @@
+/* While half of the city rebuilds itself only Wim's words lie over it. */
+#hud > * { transition: opacity .6s; }
+.mending #hud > :not(#companion-says):not(#finished):not([role='dialog']) { opacity: 0 !important; pointer-events: none !important; }
