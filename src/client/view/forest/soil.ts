@@ -68,7 +68,7 @@ function oaksNear(map: WorldMap, x: number, z: number): Scenery[] {
   for (let b = tz - 3; b <= tz + 3; b++) for (let a = tx - 3; a <= tx + 3; a++) { const here = known.get(b * map.size + a); if (here) found.push(...here); }
   return found;
 }
-const heights = new WeakMap<WorldMap, Map<string, number>>();
+const heights = new WeakMap<WorldMap, Map<number, Map<number, number>>>();
 const heapAt = (tree: Scenery, x: number, z: number) => {
   const { look, turn, thick, heap } = stanceOf(tree), dx = (x - tree.x) / tree.size / thick, dz = (z - tree.z) / tree.size / thick, a = Math.atan2(dz, dx) + turn, foot = footAt(look, a), wide = reachAt(look, a) - foot, off = Math.hypot(dx, dz) - foot;
   return off < wide ? Math.max(0, highAt(look, a, Math.max(0, off), wide)) * tree.size * heap : 0;
@@ -77,8 +77,10 @@ const heapAt = (tree: Scenery, x: number, z: number) => {
 export function soilAt(map: WorldMap, x: number, z: number) {
   let known = heights.get(map);
   if (!known) heights.set(map, known = new Map());
-  const key = `${x},${z}`, high = known.get(key) ?? Math.max(0, heapHigh(map, x, z), ...oaksNear(map, x, z).filter(s => touches(s, x, z, 0)).map(s => heapAt(s, x, z)));
-  known.set(key, high);
+  let row = known.get(x);
+  if (!row) known.set(x, row = new Map());
+  const high = row.get(z) ?? Math.max(0, heapHigh(map, x, z), ...oaksNear(map, x, z).filter(s => touches(s, x, z, 0)).map(s => heapAt(s, x, z)));
+  row.set(z, high);
   return high;
 }
 

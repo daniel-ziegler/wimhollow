@@ -138,7 +138,7 @@ function live(game: Game): Scene {
     frame() {
       const now = performance.now(), t = calm.matches ? 0 : now / 1000, { ready } = standingOf(game), me = game.me?.id;
       ups = ups.filter(u => now - u.at < OVER * 1000);
-      const far = (s: Thing) => Math.hypot(s.x - game.position.x, s.z - game.position.z), shrines = [...game.land.things.values()].filter(s => s.kind === 'shrine' && far(s) < SEEN).sort((a, b) => far(a) - far(b));
+      const far = (s: Thing) => Math.hypot(s.x - game.position.x, s.z - game.position.z), shrines = [...game.land.ofKind('shrine')].filter(s => far(s) < SEEN).sort((a, b) => far(a) - far(b));
       const shining: THREE.Matrix4[] = [];
       let turning = 0;
       for (const { group } of rings.values()) group.visible = false;

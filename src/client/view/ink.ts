@@ -247,6 +247,8 @@ export class Batch {
   private count = 0;
   /** Which copies were drawn last, by their number. */
   private shown: number[] = [];
+  /** For the next picture, so that not every batch needs a new list each time. */
+  private next: number[] = [];
   private moved = false;
   /** Of every copy: the middle of its shape in the world, and how far it reaches from there. They hold for as long as the group is where `at` says. */
   private spots = new Float64Array(0);
@@ -297,16 +299,19 @@ export class Batch {
     if (!first) return;
     if (!this.measured || !this.at.equals(this.group.matrixWorld)) this.measure();
     // The camera sees everything from the same side, so a place needs no division.
-    const { spots } = this, m = toScreen.elements, spread = 1 + Math.hypot(shadeX, shadeZ), shown: number[] = [];
+    const { spots } = this, m = toScreen.elements, spread = 1 + Math.hypot(shadeX, shadeZ), shown = this.next, before = this.shown;
+    let same = !this.moved, many = 0;
     const seen = (x: number, y: number, z: number, r: number) => Math.abs(m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) < 1 + (r + SPARE) / across && Math.abs(m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) < 1 + (r + SPARE) / up;
     for (let i = 0; i < this.count; i++) {
       const x = spots[i * 4]!, y = spots[i * 4 + 1]!, z = spots[i * 4 + 2]!, wide = spots[i * 4 + 3]!;
-      if (seen(x, y, z, wide) || seen(x - shadeX * y, 0, z - shadeZ * y, wide * spread)) shown.push(i);
+      if (seen(x, y, z, wide) || seen(x - shadeX * y, 0, z - shadeZ * y, wide * spread)) { same &&= before[many] === i; shown[many++] = i; }
     }
-    if (!this.moved && shown.length === this.shown.length && shown.every((n, i) => n === this.shown[i])) return;
-    this.moved = false; this.shown = shown;
+    if (same && many === before.length) return;
+    shown.length = many;
+    this.moved = false; this.shown = shown; this.next = before;
     const { instanceMatrix } = first;
-    shown.forEach((n, i) => (instanceMatrix.array as Float32Array).set(this.all.subarray(n * 16, n * 16 + 16), i * 16));
+    const { all } = this, into = instanceMatrix.array as Float32Array;
+    for (let i = 0; i < many; i++) for (let from = shown[i]! * 16, to = i * 16, k = 0; k < 16; k++) into[to + k] = all[from + k]!;
     instanceMatrix.clearUpdateRanges(); instanceMatrix.addUpdateRange(0, shown.length * 16);
     instanceMatrix.needsUpdate = shown.length > 0;
     for (const mesh of this.meshes) { mesh.count = shown.length; mesh.visible = shown.length > 0; }

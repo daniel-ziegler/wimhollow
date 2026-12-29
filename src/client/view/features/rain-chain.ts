@@ -20,8 +20,7 @@ export function chainWater(game: Game) {
     pours: (bed: number, now: number) => bed > 0 && now - (ran.get(bed) ?? -Infinity) < RUNS + FLIES,
     frame(now: number, falling: THREE.Matrix4[]) {
       const still = new Map<number, number>(), rain = rainAt(moment());
-      for (const { id, kind, x, z, state } of game.land.things.values()) {
-        if (kind !== 'rain_chain') continue;
+      for (const { id, x, z, state } of game.land.ofKind('rain_chain')) {
         const water = Number(state.water), bed = Number(state.bed), y = aboveYou(x, z);
         if (!arrived && water < (waters.get(id) ?? 0)) ran.set(bed, now);
         still.set(id, water);
@@ -32,7 +31,7 @@ export function chainWater(game: Game) {
         if (rain > 0.2) for (let i = 0; i < 5; i++) { const t = (now / 420 + i * 0.37) % 1, a = i * 2.4 + Math.floor(now / 420 + i * 0.37) * 1.7, r = 0.26 * Math.sqrt((i * 0.618) % 1); falling.push(drop(x + Math.sin(a) * r, y + BOWL.y - 0.05 + 1.3 * (1 - t), z + Math.cos(a) * r, 0.9)); }
         if (since >= RUNS + FLIES) continue;
         const planter = game.land.things.get(bed);
-        if (planter) for (const p of bedOf(game.land.things.values(), planter)) for (let i = 0; i < 16; i++) {
+        if (planter) for (const p of bedOf(game.land.ofKind('planter'), planter)) for (let i = 0; i < 16; i++) {
           // One after the other out of the spout, each to a spot of its own.
           const n = Math.floor((since / FLIES) - i / 16), t = (since / FLIES - i / 16) - n, starts = since - t * FLIES;
           if (starts < DOWN * 0.4 || starts > RUNS || t < 0) continue;

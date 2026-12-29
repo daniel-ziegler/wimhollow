@@ -21,7 +21,7 @@ const MIDDLE = FRONT.y + 0.98;
 export const ruin: StartScreen = app => {
   const fight = fightOf(app.game), back = document.createElement('button'), sign = overButton(open), canvas = document.getElementById('view') as HTMLCanvasElement;
   let reading: { x: number; z: number } | null = null;
-  const thing = () => ruinOf(app.game.land.things.values());
+  const thing = () => ruinOf(app.game.land.ofKind('ruin'));
   const spot = () => { const there = thing(); return there ? fromRuin(there, AT_TABLET.x, AT_TABLET.z) : null; };
   const over = () => { const there = thing(); return there ? { ...fromRuin(there, AT_TABLET.x, AT_TABLET.z - 0.35), y: FRONT.y + FRONT.tall + 0.25 } : null; };
   const away = () => { const at = spot(), me = app.game.position; return at ? Math.hypot(at.x - me.x, at.z - me.z) : Infinity; };

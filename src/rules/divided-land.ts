@@ -126,9 +126,19 @@ function toLines(lines: readonly (readonly Point[])[], pieces = 6) {
 
 // ---- the deep river around the start ----
 const DEEP = along(DEEP_RIVER, 8), HALF = 7.4, UNDER_BRIDGE = 5;
+/** Its course in stretches of a few pieces, each with the box around it. Only the stretches that could be nearer than the best so far are looked at, because every step of every enemy asks. */
+const SOME = 8, REACHES = Array.from({ length: Math.ceil((DEEP.length - 1) / SOME) }, (_, n) => {
+  const points = DEEP.slice(n * SOME, n * SOME + SOME + 1), xs = points.map(p => p[0]), zs = points.map(p => p[1]);
+  return { line: Float64Array.from(points.flat()), west: Math.min(...xs), east: Math.max(...xs), north: Math.min(...zs), south: Math.max(...zs) };
+});
 const toDeep = (x: number, z: number) => {
   let near = 1e9;
-  for (let i = 1; i < DEEP.length; i++) { const [ax, az] = DEEP[i - 1]!, [bx, bz] = DEEP[i]!, dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), ox = ax + dx * t - x, oz = az + dz * t - z; near = Math.min(near, ox * ox + oz * oz); }
+  for (const { line, west, east, north, south } of REACHES) {
+    const wx = x < west ? west - x : x > east ? x - east : 0, wz = z < north ? north - z : z > south ? z - south : 0;
+    // A hair more, so that rounding never leaves out the nearest one.
+    if (wx * wx + wz * wz > near + 1e-6) continue;
+    for (let i = 2; i < line.length; i += 2) { const ax = line[i - 2]!, az = line[i - 1]!, dx = line[i]! - ax, dz = line[i + 1]! - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), ox = ax + dx * t - x, oz = az + dz * t - z; near = Math.min(near, ox * ox + oz * oz); }
+  }
   return Math.sqrt(near);
 };
 /** Where a place counts as, so that the river's edges are rough like the island's own shore, but not evenly. Straight beside its bridges, of which the nearest is `near` tiles away. As drawn, it keeps close to its course. */

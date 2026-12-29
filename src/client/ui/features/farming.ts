@@ -52,14 +52,14 @@ export const farming: StartScreen = app => {
   const far = (t: { x: number; z: number }) => Math.hypot(t.x - game.position.x, t.z - game.position.z);
   function nearest(reach: number, fits: (planter: Thing) => boolean): Thing | null {
     let best: Thing | null = null;
-    for (const thing of game.land.things.values()) if (thing.kind === 'planter') { const f = far(thing); if (f < reach && fits(thing)) { best = thing; reach = f; } }
+    for (const thing of game.land.ofKind('planter')) { const f = far(thing); if (f < reach && fits(thing)) { best = thing; reach = f; } }
     return best;
   }
   const menu = trinketMenu(app, () => wheel.isOpen || busy() || placing.ghost !== null);
   /** Beside a rain chain: a drop for each morning that it still waters. */
   function showChain() {
     let chain: Thing | null = null, reach = CHAIN_SIGN;
-    if (!busy() && !wheel.isOpen && !menu.isOpen) for (const t of game.land.things.values()) if (t.kind === 'rain_chain') { const f = far(t); if (f < reach) { chain = t; reach = f; } }
+    if (!busy() && !wheel.isOpen && !menu.isOpen) for (const t of game.land.ofKind('rain_chain')) { const f = far(t); if (f < reach) { chain = t; reach = f; } }
     app.pin(chainSign, chain && { x: chain.x, y: CHAIN_OVER, z: chain.z });
     if (!chain) return;
     const has = Number(chain.state.water), text = `<b role="img" aria-label="${has} of ${RAIN_CHAIN.mornings}">${Array.from({ length: RAIN_CHAIN.mornings }, (_, i) => `<i class="${i < has ? 'on' : ''}"></i>`).join('')}</b><span>${rainAt(moment()) > 0.5 ? 'Filling with rain' : has ? `Waters ${has === 1 ? 'one more morning' : `${has} more mornings`}` : 'Waiting for rain'}</span>`;
@@ -71,7 +71,7 @@ export const farming: StartScreen = app => {
     const pail = pailOf(game.bag);
     if (!game.gear || !pail || busy() || app.aimed || performance.now() < fills) return null;
     const now = Date.now(), { x, z } = game.position;
-    const dry = water > 0 ? nearest(USE_REACH, p => cropOf(p) !== null && !isRipe(p) && isThirsty(bedOf(game.land.things.values(), p), now)) : null;
+    const dry = water > 0 ? nearest(USE_REACH, p => cropOf(p) !== null && !isRipe(p) && isThirsty(bedOf(game.land.ofKind('planter'), p), now)) : null;
     if (dry) return { word: `Water (${water} left)`, name: 'Planter', far: far(dry), at: { x: dry.x, y: OVER, z: dry.z }, thing: dry.id, use: () => app.ask('farming', { pour: dry.id }) };
     if (water < PAILS[pail] && byWater(game.land, game.position)) return { word: 'Fill pail', name: 'Water', far: USE_REACH, at: { x, y: 1.5, z }, use: () => app.ask('farming', { fill: true }) };
     return null;
