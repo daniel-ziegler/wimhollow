@@ -217,6 +217,7 @@ async function friends(request: Request, env: Env, url: URL): Promise<Response> 
     id = code && await codes.findCode(code);
     if (!id) return answer(404, { state: 'no-world' });
   }
+  if (what === 'back' && !(await env.GUESSES.limit({ key: `join ${from}` })).success) return answer(429, { state: 'wait' });
   if (!isWorldId(id)) return answer(400, { state: 'wrong' });
   const { status, body } = await env.WORLD.getByName(FRIENDS + id).askFriends(what, { ...asks, id });
   return answer(status, body);

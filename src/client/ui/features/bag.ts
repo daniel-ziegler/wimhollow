@@ -647,10 +647,10 @@ export const bag: StartScreen = app => {
   }
   /** Nobody holds a weapon and something of the bar at once. Whoever takes something in hand between two swings puts the weapon away (view/features/combat.ts), until the next one. */
   function makeWay(now: number) {
-    const fight = fightOf(game), drawn = game.me?.holds ? game.me.drawn : 0, swing = fight.swings.get(game.you), item = inSlot(hand);
+    const fight = fightOf(game), drawn = game.me?.holds ? game.me.drawn : 0, swing = fight.swings.get(game.you);
     const comes = drawn > out || (swing !== swung && swing !== undefined && swing.weapon !== 'fists') || fight.isUp(game.you);
     out = drawn; swung = swing;
-    if (comes && item && hand !== null) { const slot = hand; take(null); waits = { item, slot, bar, had: count(item) }; }
+    if (comes) putAside();
     if (waits) follow(waits);
     if (!waits || drawn > 0 || open || busy() || moments.inFight(game, now)) return;
     take(waits.slot);
@@ -665,6 +665,7 @@ export const bag: StartScreen = app => {
     }
     waits = slot < 0 ? null : { item, slot, bar, had: n };
   }
+  function putAside() { const item = inSlot(hand), slot = hand; if (!item || slot === null) return; take(null); waits = { item, slot, bar, had: count(item) }; }
   /** What you crafted more of and have in the bar anyway gives up the slot for new things once you put it away. */
   function clears() { if (hand !== FRESH && made && bar.includes(made)) { made = null; app.ask('bag', { item: null, slot: FRESH }); } }
   function choose(id: RecipeId) {
@@ -854,7 +855,7 @@ export const bag: StartScreen = app => {
     });
   };
   handOver.openBoard = () => { if (!canSew(game)) return; if (!open) show(true); if (!showsBoard) { page = 'board'; shown = null; draw(); } };
-  handOver.takeUp = item => { const slot = item === 'builders_wand' && game.gear ? WAND : item === made ? FRESH : bar.indexOf(item); if (slot >= 0) { hand = null; take(slot); } };
+  handOver.takeUp = item => { if (inSlot(hand) === item) return; const slot = item === 'builders_wand' && game.gear ? WAND : item === made ? FRESH : bar.indexOf(item); if (slot >= 0) { hand = null; take(slot); } };
 
   return {
     still: () => open,
@@ -893,9 +894,9 @@ export const bag: StartScreen = app => {
       const { opens } = said as { opens?: unknown };
       if (opens === 'board' || opens === 'items') { page = opens; show(true); return; }
       if (opens === 'none') { show(false); return; }
-      // What you just crafted is in your hand at once.
-      const { crafted } = said as { crafted?: unknown };
-      if (isItemId(crafted)) { if (crafted === made && count(crafted)) { hand = null; take(FRESH); handed = true; } return; }
+      // What you just crafted is in your hand at once, or after the fight.
+      const { crafted, slot } = said as { crafted?: unknown; slot?: unknown };
+      if (isItemId(crafted)) { if (typeof slot === 'number' && inSlot(slot) === crafted && count(crafted)) { hand = null; take(slot); handed = true; if (moments.inFight(game, performance.now())) putAside(); } return; }
       if (!('bar' in (said as object))) return;
       const packed = said as Packed, last = made, from = slotBox(FRESH);
       ({ chosen, placed } = packed); lay({ bar: packed.bar, part: packed.part }); made = packed.fresh; found = made !== null && !packed.crafted;

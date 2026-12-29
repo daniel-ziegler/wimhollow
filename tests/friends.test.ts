@@ -51,6 +51,27 @@ it('lets the host open one character for a new device, and only that one', () =>
   expect(save.join(OLD, 'Ben', 'late', 3)).toBe('name-taken');
 });
 
+it('makes another browser the host only with the key of the host link', () => {
+  const { db, save } = world();
+  save.join(OLD, 'Ben', 'ben', 2); save.join(OLD, 'Ada2', 'new', 2);
+  expect(save.back('', 'ben')).toBeNull();
+  save.key = 'key';
+  expect([save.back('wrong', 'ben'), save.back('', 'ben')]).toEqual([null, null]);
+  expect(save.back('key', 'new')).toMatchObject({ name: 'Ada', host: true });
+  expect([save.person('ada'), save.person('ben')!.host, save.people().filter(p => p.host).length]).toEqual([null, false, 1]);
+  expect(new FriendsSave(db).back('key', 'new')).toMatchObject({ name: 'Ada', host: true });
+});
+
+it('gives a world from before the host links one, and a removed character to whoever has the new code', () => {
+  const { db, save } = world();
+  save.join(OLD, 'Ben', 'ben', 2); save.again('Ben'); save.remove('Ben'); save.renew(NEW);
+  expect(save.join(NEW, 'Ben', 'other', 3)).toMatchObject({ name: 'Ben' });
+  db.run('ALTER TABLE friends_world DROP COLUMN host_key');
+  const later = new FriendsSave(db);
+  later.key = 'key';
+  expect(later.back('key', 'new')).toMatchObject({ host: true });
+});
+
 it('reads codes as people type them, and limits how many worlds one network opens', async () => {
   const code = newCode(randomBytes);
   expect(readCode(` ${showCode(code).toLowerCase()} `)).toBe(code);
