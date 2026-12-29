@@ -1,5 +1,5 @@
 // Moves a saved world to newer land. This happens once, when a world starts whose land in lands.ts has changed.
-// Going back to older code doesn't undo it. The server keeps a copy from before (`keep`), which "Bring back the last world" returns to once the older code runs.
+// Going back to older code doesn't undo it. The server keeps a copy from before (`keep`), which "Bring back the last world" returns to. docs/guide/live-game.md says in which order.
 import { beside, cairnsSpot } from '../rules/features/cairns';
 import { HOLLOW_FIRST } from '../rules/hollow';
 import { partsOf } from '../rules/hollow-wide';
