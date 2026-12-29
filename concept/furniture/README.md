@@ -1,0 +1,10 @@
+# The furniture for people's homes
+
+Five packs of eleven pieces, drawn in code. The game doesn't draw them itself: `npm run furniture` makes them ahead, in about ten seconds.
+
+- `set-*.ts` has the first drawing of each pack, and `second.ts` the pieces that were drawn again after feedback, which win. `kit.ts` and `fields.ts` have what they share.
+- `bake.ts` leaves out corners that nobody sees and writes `src/client/view/home-furniture/<pack>.bin` (one file for each pack, fetched when someone needs it) and `src/rules/furniture-room.json` (how much room each piece takes, its top, its lamp).
+
+What a piece is made of, what a pack costs and where a piece fits is in `src/rules/furniture.ts`. The small pictures for the list are in `src/client/ui/furniture/`, 240 pixels wide. They are not made by this script: a piece that changes its look needs a new one.
+
+Never rename a pack or a piece: worlds save them by name (`stone_bed`).

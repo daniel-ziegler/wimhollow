@@ -1,0 +1,67 @@
+/* The button for furnishing, above the one that goes home, and the list of pieces: at the right, and along the bottom on a phone. */
+#furnish { --wide: calc(98 * var(--bar)); position: absolute; left: calc(50% + 826 * var(--bar)); bottom: calc(var(--floor) + 122 * var(--bar)); width: var(--wide); height: var(--wide); min-height: 0; padding: 0; display: grid; place-items: center; border: max(3 * var(--bar), 2px) solid #1d1830; border-radius: 50%; background: #2f7f83; box-shadow: 0 .15rem .4rem rgb(12 34 58 / .35); pointer-events: auto; touch-action: manipulation; }
+#furnish[hidden] { display: none; }
+#furnish svg { width: 72%; height: 72%; }
+#furnish[aria-pressed=true] { background: #f5e9d2; }
+#furnish kbd { position: absolute; left: calc(-9 * var(--bar)); top: calc(-12 * var(--bar)); min-width: max(35 * var(--bar), .95rem); height: max(35 * var(--bar), .95rem); display: grid; place-items: center; border: max(3 * var(--bar), 2px) solid #1d1830; border-radius: calc(10 * var(--bar)); background: #fbf3dc; color: #1d1830; font: 600 max(24 * var(--bar), .7rem)/1 Fredoka, sans-serif; }
+:where(.by-touch) #hud #furnish { --wide: 2.75rem; left: calc(50% + 740 * var(--bar) - 1.375rem); bottom: calc(var(--floor) + 158 * var(--bar) + 3.6rem); }
+:where(.by-touch) #furnish kbd { display: none; }
+@media (max-width: 660px) { #hud #furnish { --wide: 2.75rem; left: auto; right: 18px; bottom: calc(var(--above) + 118px); } }
+body:is(.at-garden, .at-pot, .at-table) #furnish { opacity: 0; pointer-events: none; visibility: hidden; }
+
+#furniture { --ink: #1d1830; position: absolute; z-index: 3; right: max(1rem, env(safe-area-inset-right)); top: 50%; translate: 0 -50%; width: 22rem; max-height: calc(100dvh - 2rem); box-sizing: border-box; display: flex; flex-direction: column; gap: .5rem; padding: .7rem .8rem .8rem; border: 3px solid var(--ink); border-radius: 1.5rem; background: #1f5768; color: #fbf3dc; box-shadow: 0 .4rem 1.2rem rgb(12 34 58 / .4); pointer-events: auto; }
+#furniture[hidden] { display: none; }
+#furniture header { display: flex; align-items: center; justify-content: space-between; }
+#furniture h2 { margin: 0; font: 600 1.4rem/1.1 Fredoka, sans-serif; }
+#furniture h3 { margin: 0; font: 600 1.05rem/1.2 Fredoka, sans-serif; }
+#furniture h3 small { margin-left: .5rem; font: 700 .85rem/1.2 Nunito, sans-serif; color: #8fd8c4; }
+#furniture button { box-sizing: border-box; min-height: 0; padding: 0; border: 2.5px solid var(--ink); color: var(--ink); background: #f5e9d2; touch-action: manipulation; }
+#furniture button:focus-visible { outline: 3px solid #8fd8c4; outline-offset: 2px; }
+#furniture .shut { width: 2.4rem; height: 2.4rem; display: grid; place-items: center; border-radius: 50%; background: #e5cea8; }
+#furniture .shut svg { width: 1rem; height: 1rem; }
+#furniture .packs { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; }
+#furniture .packs button { height: 3rem; border-radius: .9rem; background: #2f7f83; }
+#furniture .packs img { width: 2.5rem; height: 2.5rem; object-fit: contain; vertical-align: middle; }
+#furniture .packs [aria-selected=true] { background: #f5e9d2; }
+#furniture .packs .none img { filter: grayscale(.7); opacity: .55; }
+#furniture .pieces { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; overflow: auto; scrollbar-width: none; padding: 2px; }
+#furniture .pieces button { display: flex; flex-direction: column; align-items: center; justify-content: space-between; min-width: 0; padding: .25rem .15rem .35rem; border-radius: 1rem; }
+#furniture .pieces button:hover { background: #fffaf0; }
+#furniture .pieces button[aria-pressed=true] { background: #fffaf0; box-shadow: 0 0 0 3px #59b3a4; }
+#furniture .pieces > button > img { width: 4.1rem; height: 4.1rem; object-fit: contain; border-radius: .6rem; }
+#furniture .pieces b { font: 600 .82rem/1.1 Fredoka, sans-serif; text-align: center; }
+#furniture .pieces i { display: flex; justify-content: center; gap: .12rem; margin-top: .15rem; font: 600 .78rem/1 Fredoka, sans-serif; color: #2f6b3c; }
+#furniture .pieces span { display: flex; align-items: center; }
+#furniture .pieces .short { color: #a5492c; }
+#furniture .pieces i img { width: 1rem; height: 1rem; object-fit: contain; }
+#furniture .pieces em { margin-top: .15rem; font: 700 .8rem/1.25 Nunito, sans-serif; color: #2f6b3c; }
+#furniture .poor { background: #dfd3bd; }
+#furniture .poor > img { opacity: .6; }
+#furniture .no { animation: furniture-no .3s; }
+@keyframes furniture-no { 25% { translate: -.3rem 0; } 75% { translate: .3rem 0; } }
+#furniture footer { min-height: 2.6rem; display: flex; gap: .4rem; align-items: center; }
+#furniture footer p { margin: 0; font: 700 .88rem/1.25 Nunito, sans-serif; color: #cfeee4; }
+#furniture footer button { flex: 1; min-height: 2.6rem; display: flex; align-items: center; justify-content: center; gap: .35rem; padding: 0 .3rem; border-radius: .9rem; background: #e5cea8; font: 600 .95rem/1 Fredoka, sans-serif; white-space: nowrap; }
+#furniture footer .main { background: #fffaf0; }
+#furniture footer button:disabled { opacity: .45; }
+#furniture kbd { padding: .1rem .3rem; border: 2px solid var(--ink); border-radius: .4rem; background: #fbf3dc; font: 600 .78rem/1.1 Fredoka, sans-serif; }
+
+#furniture-says { position: absolute; left: 0; top: 0; z-index: 2; padding: .2rem .65rem .25rem; border: 2px solid #1d1830; border-radius: .8rem; background: #fbf3dc; color: #1d1830; font: 600 .95rem/1.2 Fredoka, sans-serif; text-align: center; white-space: nowrap; pointer-events: none; }
+#furniture-says[hidden] { display: none; }
+#furniture-says b { font-weight: 600; }
+#furniture-says span { display: block; color: #a02f22; font-size: .85rem; }
+#furniture-says.bad { background: #fbe3d6; }
+#furniture-says.no b, #furniture-says.no span { animation: furniture-no .3s; }
+
+body.furnishing :is(#hint, button.over, #notes, #goals, #punch, #dash, #fireball) { visibility: hidden; }
+@media (max-width: 760px), (max-height: 480px) {
+  #furniture { right: 50%; translate: 50% 0; top: auto; bottom: max(.4rem, env(safe-area-inset-bottom)); width: min(34rem, calc(100vw - .8rem)); gap: .35rem; padding: .45rem .55rem .55rem; }
+  #furniture h2, #furniture h3 small { display: none; } #furniture header { position: absolute; right: .3rem; top: -1.3rem; }
+  #furniture:has(.none[aria-selected=true]) h3 small { display: inline; }
+  #furniture .packs button { height: 2.75rem; } #furniture .packs img { width: 2.2rem; height: 2.2rem; }
+  #furniture .pieces { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 6.2rem; overscroll-behavior: contain; }
+  #furniture .pieces > button > img { width: 3.2rem; height: 3.2rem; }
+  body.furnishing :is(#hotbar, #worn, #satchel, #homeward, #furnish, #feedback, #write-note) { visibility: hidden; }
+}
+/* A pack among Ondalo's wares. */
+#wares .art .pack { width: 100%; height: 100%; margin: 0; object-fit: cover; border-radius: 1rem 1rem 1.9rem 1.9rem; }
