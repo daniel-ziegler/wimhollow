@@ -78,6 +78,21 @@ it('cooks a batch in one go: only as many as the step allows and for all of its 
   for (const times of [-2, 1.5, '3', null]) { batch(broth, times); s.done(); }
   expect(s.bag()).toEqual({ glowcap: 2, dewberry: 1, glowcap_broth: 6 });
 });
+it('gives back what was on two fires when the world stops, and what an older save kept in one list', () => {
+  const bag = { glowcap: 3, dewberry: 3, cloudberry: 3 }, POT = 'cooking:pot:ada';
+  /** Another world with what this one had saved about the pot. */
+  const after = (pot: unknown) => { const next = at(1, {}); next.adventure.remember(POT, pot as never); next.adventure.joined(next.ada); next.adventure.joined(next.ada); return next.bag(); };
+  const s = at(1, bag), second = s.adventure.add('cooking_fire', SPOT.x, SPOT.z, { step: 1 });
+  s.cook(['glowcap', 'glowcap', 'glowcap']); s.time.now += COOK_MS / 2; s.send('cooking', { fire: second.id, mix: ['dewberry', 'dewberry', 'dewberry'] });
+  expect(s.bag()).toEqual({ cloudberry: 3 });
+  expect(after(s.adventure.recall(POT))).toEqual({ glowcap: 3, dewberry: 3 });
+  // The first one is done, and the second still cooks.
+  s.time.now += COOK_MS / 2; s.adventure.step();
+  expect(s.bag()).toEqual({ cloudberry: 3, glowcap_broth: 1 });
+  expect(after(s.adventure.recall(POT))).toEqual({ dewberry: 3 });
+  s.done(); expect(s.adventure.recall(POT)).toBe(null);
+  expect(after(['dewberry', 'dewberry', 'cloudberry'])).toEqual({ dewberry: 2, cloudberry: 1 });
+});
 it('turns the chopping tables of before into their wood and stone, once', () => {
   const s = at(1, {}); s.adventure.add('chopping_table', SPOT.x + 3, SPOT.z);
   const lies = () => [...s.adventure.thingsOf('loot')].map(t => [t.state.item, t.state.count]);
