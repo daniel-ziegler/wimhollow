@@ -395,7 +395,7 @@ export class Fight {
     for (const [id = 0, x = 0, z = 0, facing = 0, state = 0, age = 0, hp = 0, mad = 0, kind = 0, form = 0, after = 0, rank = 0, lasts = 1] of list) {
       here.add(id);
       const sample: Sample = { at, x, z, facing, state: IMP_STATES[state] ?? 'idle', since: at - age, hp, mad: mad === 1, form, after }, imp = this.imps.get(id);
-      if (imp) { imp.samples.push(sample); if (imp.samples.length > 20) imp.samples.shift(); if (form !== imp.samples.at(-2)?.form || hp !== imp.hp && !this.answers.some(m => m.hit === id)) imp.hp = hp; }
+      if (imp) { imp.samples.push(sample); if (imp.samples.length > 20) imp.samples.shift(); if (form !== imp.samples.at(-2)?.form || hp !== imp.hp && !this.answers.some(m => m.hit === id)) imp.hp = hp; if (lasts !== (imp.lasts ?? 1)) imp.lasts = lasts; }
       else this.imps.set(id, { ...sample, id, kind: IMP_KIND_IDS[kind] ?? 'imp', rank: isRank(rank) ? rank : 0, samples: [sample], t: age, speed: 0, hitAt: -1e9, hitDir: 0, gear: this.game.gear, ...(lasts !== 1 && { lasts }) });
     }
     for (const id of this.imps.keys()) if (!here.has(id)) this.imps.delete(id);

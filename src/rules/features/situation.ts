@@ -163,7 +163,7 @@ export class Situation {
   }
 
   private come({ kind, rank }: Comer, x: number, z: number) {
-    const { adventure, player } = this, foe = spawnFoe(adventure, kind, x, z, null, rank, lastsHere(kind));
+    const { adventure, player } = this, foe = spawnFoe(adventure, kind, x, z, null, rank, lastsHere(kind, rank));
     if (foe && this.still) { foe.hp = STANDS; foe.rests = true; } else if (foe) { foe.hitBy.add(adventure.key(player)); foe.target = player.id; grudgesOf(adventure).add(player, foe.id, 1); }
     return foe;
   }

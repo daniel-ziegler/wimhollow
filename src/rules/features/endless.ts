@@ -119,7 +119,7 @@ export class Endless {
       const x = player.x + Math.sin(angle) * off, z = player.z + Math.cos(angle) * off;
       // Never out of the mist, where whoever goes after them falls asleep.
       if (mistAt(adventure.land.map, x, z) > 0) continue;
-      const foe = spawnFoe(adventure, kind, x, z, null, rank, lastsHere(kind));
+      const foe = spawnFoe(adventure, kind, x, z, null, rank, lastsHere(kind, rank));
       if (!foe) continue;
       foe.hitBy.add(adventure.key(player)); foe.target = player.id; grudgesOf(adventure).add(player, foe.id, 1);
       this.foes.set(foe.troupe, foe.hp);
