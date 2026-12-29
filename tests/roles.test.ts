@@ -378,9 +378,9 @@ describe('food', () => {
     expect(hearts()).toBeLessThan(strong!); expect(hearts()).toBeGreaterThan(0);
   });
 
-  it('lets a moon truffle keep someone on their feet once', () => {
-    const m = meadow(), ada = m.join('Ada', X, Z, 'moon_truffle');
-    m.ask(ada, 'food', { eat: 'moon_truffle' }); m.run(100);
+  it('lets a Stubborn Stew keep someone on their feet once', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'stubborn_stew');
+    m.ask(ada, 'food', { eat: 'stubborn_stew' }); m.run(100);
     drainPlayer(m.adventure, ada, 9999);
     expect(isDown(m.adventure, ada)).toBe(false);
     drainPlayer(m.adventure, ada, 9999);
