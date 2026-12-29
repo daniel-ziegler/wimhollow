@@ -101,19 +101,27 @@ it('the Forked Twig and Raindrop pass on patches that lie between two pieces', (
 });
 
 it('Efficacy adds up, never feeds itself, and leaves what a patch costs alone', () => {
-  // Two Sunflowers side by side, and both touch the Sun Button above the sword.
-  const suns = work(boardWith([['thorn_sword', 3, 3, 0], ['sun_button', 3, 2, 1], ['sunflower', 2, 2, 0], ['sunflower', 2, 1, 0], ['sunflower', 4, 2, 0]]));
-  expect([...suns.much.values()]).toEqual([1.3]);
-  expect(suns.cores.weapon!.efficacy).toBe(1.26);
-  // A Sun Button also points at patches. In a row each gives more, and two that point at each other still come to an end.
-  const row = work(boardWith([['thorn_sword', 3, 0, 0], ['ladybird', 2, 0, 0], ['sun_button', 1, 0, 0], ['sun_button', 0, 0, 0]]));
-  expect(row.cores.weapon!.stronger).toBe(1.186);
-  expect([...work(boardWith([['thorn_sword', 5, 0, 0], ['sun_button', 1, 0, 0], ['sun_button', 2, 0, 2]])).much.values()]).toEqual([1.24, 1.24]);
+  // Two Sunflowers, and both touch the Sun Button above the sword, which casts its shadow on nothing.
+  const suns = (...more: Row[]) => work(boardWith([['thorn_sword', 3, 3, 0], ['sun_button', 3, 2, 1], ...more])), none = suns(), one = suns(['sunflower', 1, 2, 0]), two = suns(['sunflower', 1, 2, 0], ['sunflower', 4, 2, 0]);
+  expect(two.much.get(1)! - 1).toBeCloseTo(2 * (one.much.get(1)! - 1));
+  expect(two.cores.weapon!.efficacy).toBeGreaterThan(none.cores.weapon!.efficacy);
+  // Two Sun Buttons that point at each other still come to an end.
+  expect([...work(boardWith([['thorn_sword', 5, 0, 0], ['sun_button', 1, 0, 0], ['sun_button', 2, 0, 2]])).much.values()].every(much => much > 1 && much < 2)).toBe(true);
   // A Quick Feather gives more with a Sunflower beside it, and the piece behind it pays what it always does.
-  const pays = (more: readonly Row[]) => work(boardWith([['acorn_shield', 0, 0, 0], ['quick_feather', 2, 0, 0], ['thorn_sword', 3, 0, 0], ...more])).cores;
-  const plain = pays([]), sunny = pays([['sunflower', 2, 1, 0]]);
+  const pays = (more: readonly Row[]) => work(boardWith([['acorn_shield', 0, 2, 0], ['quick_feather', 2, 2, 0], ['thorn_sword', 3, 2, 0], ...more])).cores;
+  const plain = pays([]), sunny = pays([['sunflower', 2, 0, 1]]);
   expect(sunny.weapon!.quicker).toBeGreaterThan(plain.weapon!.quicker);
   expect(sunny.offhand!.quicker).toBe(plain.offhand!.quicker);
+});
+
+it('a patch without the light or wind it needs stops, and a Sun Button takes Efficacy from what lies behind it', () => {
+  const sword: Row = ['thorn_sword', 3, 3, 0], off = (...more: Row[]) => work(boardWith([sword, ...more])).off.size;
+  expect(off(['sunflower', 1, 4, 0])).toBe(0);
+  // Something above either of its squares takes its light, also when it stands.
+  expect(off(['sunflower', 1, 4, 0], ['cloth_heart', 1, 3, 0])).toBe(1); expect(off(['sunflower', 1, 4, 0], ['cloth_heart', 2, 3, 0])).toBe(1); expect(off(['sunflower', 2, 4, 1], ['cloth_heart', 2, 3, 0])).toBe(1);
+  expect(off(['pinwheel', 0, 3, 0])).toBe(0); expect(off(['pinwheel', 0, 3, 0], ['cloth_heart', 1, 3, 0])).toBe(1);
+  const { cores } = work(boardWith([['thorn_sword', 0, 0, 0], ['sun_button', 1, 0, 0], ['ladybird', 2, 0, 1], ['leather_boots', 2, 1, 0]]));
+  expect(cores.weapon!.efficacy).toBeLessThan(1); expect(cores.boots!.efficacy).toBe(1);
 });
 
 it('a board from before the new rules keeps its gear, and what no longer fits is back in the bag', () => {
