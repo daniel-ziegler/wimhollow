@@ -53,6 +53,8 @@ class Music {
   private out!: GainNode;
   private begun = false;
   private playing: Playing | null = null;
+  /** Whether a boss's song is heard right now. */
+  get dramatic() { return this.on && !!this.playing && isBoss(this.playing.id) && musicVolume.share > 0; }
   private busy = false;
   /** The song of the place that you are in and don't hear yet, and since when. */
   private entered: { id: SongId; at: number } | null = null;

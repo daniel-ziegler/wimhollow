@@ -61,7 +61,7 @@ server?.close();
 
 const cuts = [...found.values()].filter(f => f.times > f.solid * 1.5), wrong = [], meant = [];
 for (const f of cuts) (MEANT.find(([part, , upTo = 1, when = '']) => (f.name.includes(part) || f.says.includes(part)) && f.share <= upTo && f.at.includes(when)) ? meant : wrong).push(f);
-const gone = [...found.values()].filter(f => f.gone > 12 && !MEANT.some(([part]) => f.name.includes(part) || f.says.includes(part)));
+const gone = [...found.values()].filter(f => f.gone > 12 && !MEANT.some(([part, , , when]) => !when && (f.name.includes(part) || f.says.includes(part))));
 wrong.sort((a, b) => b.points * b.worst - a.points * a.worst);
 const line = f => `${f.name}  (${f.at}, ${f.times} times, ${f.points} points, ${(f.share * 100).toFixed(0)}% of its edge, ${f.worst.toFixed(1)}x too strong)\n    ${f.says.replace(/\s+/g, ' ').slice(0, 150)}`;
 writeFileSync(`${out}/found.json`, JSON.stringify([...found.values()]));
