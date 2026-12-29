@@ -5,7 +5,9 @@ import type { WorldMap } from './map';
 import { withoutLake } from './wider-land';
 
 const SIZE = 64, MIDDLE = { x: SIZE / 2, z: SIZE / 2 };
+/** One thicket out of sight of the middle, for what tall plants do. */
+export const FERNS = { x: 14, z: 46 };
 export function meadow(): WorldMap {
   const { wild, solids: _, ...land } = withoutLake(forest(20261227, SIZE), MIDDLE);
-  return { ...land, tiles: land.tiles.map(() => 'grass' as const), scenery: [], spawn: MIDDLE, wild: { ...wild!, path: () => 99, shore: () => 99, woods: () => 0, scenery: () => [], plain: true }, empty: true };
+  return { ...land, tiles: land.tiles.map(() => 'grass' as const), scenery: [], spawn: MIDDLE, wild: { ...wild!, path: () => 99, shore: () => 99, woods: () => 0, scenery: () => [], plain: true, ferns: (x: number, z: number) => Math.hypot(x - FERNS.x, z - FERNS.z) < 6.5 }, empty: true };
 }

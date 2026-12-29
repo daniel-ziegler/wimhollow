@@ -1090,7 +1090,7 @@ class CombatScene implements Scene {
       const lingering = !busy && !down && swing !== undefined && msOf(swing, now) < moveIn(swing.weapon, swing.move).time + lingers(swing.weapon, swing.move);
       if (busy) {
         const ms = msOf(swing, now), { contact } = moveIn(swing.weapon, swing.move);
-        this.stir.swing(person.id, shown, swing, held.was, ms, now, held.moves && (swing.turns || swing.weapon === 'storm_staff') ? at => { const { blade, spin = 0 } = held.moves!(at); return blade.yaw + spin; } : yawOf(swing.weapon, swing.move));
+        this.stir.swing(person.id, shown, swing, held.was, ms, now, held.moves && (swing.turns || swing.weapon === 'storm_staff') ? at => { const { blade, spin = 0 } = held.moves!(at); return blade.yaw + spin; } : yawOf(swing.weapon, swing.move), elementsOf(this.game).made.get(person.id));
         const before = held.was;
         held.was = ms;
         if (swing.weapon !== 'fists') {
