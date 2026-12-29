@@ -125,6 +125,8 @@ const isWest = (x: number, z: number) => x < 60 && z < 240, isEast = (x: number,
 const DEEPER = 605, HIGH = -118;
 /** What lies between the giant trees or the birches and the sea goes with them. In tiles to the right and down the screen. */
 const behindTrees = (u: number, v: number) => (u < -235 && v > 260 && v < 720) || (u < -205 && v > 270 && v < 300) || (u < -140 && v > 290 && v < 400) || (u > 360 && v < 640);
+/** The way from the Hollow's neck to the Shelf Stumps, which have the same song. */
+const toStumps = (u: number, v: number) => v < 690 && u > -14 && u < 74;
 /** The deepest part of the Hollow, with its clearings. */
 const isDeepest = (u: number, v: number) => v > 760 && u > -60 && u < 180;
 /** Which song belongs to one spot, or null in the sea. */
@@ -136,10 +138,10 @@ function songOf(land: Land, x: number, z: number): SongId | null {
   const { coast } = wild;
   if (coast && coast.misty(x, z) < 0.5 && coast.sand(x, z) > -2 && (isWest(x, z) || isEast(x, z))) return isWest(x, z) ? 'shore-low-tide' : 'shore-waves';
   if (coast && coast.land(x, z) < 0) return null;
-  const u = x * 0.7431 - z * 0.6691, v = x * 0.6691 + z * 0.7431;
-  if ((wild.hollow?.(x, z) ?? 0) > 0.5 || isDeepest(u, v)) return v > DEEPER ? 'hollow-glowing' : 'hollow-tiptoe';
-  if (wild.start?.(x, z)) return 'calm-theme';
   const area = AREAS[wild.area?.(x, z) ?? -1]?.id;
+  const u = x * 0.7431 - z * 0.6691, v = x * 0.6691 + z * 0.7431;
+  if ((wild.hollow?.(x, z) ?? 0) > 0.5 || isDeepest(u, v)) return v > DEEPER && area !== 'shelves' && !toStumps(u, v) ? 'hollow-glowing' : 'hollow-tiptoe';
+  if (wild.start?.(x, z)) return 'calm-theme';
   // A few birches also stand further north, too few for a song.
   return area === 'giants' || (area === 'birches' && x > 370) || behindTrees(u, v) ? 'meadow-trees' : 'meadow-walk';
 }

@@ -5,13 +5,14 @@ import type { Picks } from '../../rules/features/look';
 import { HOOD_IDS } from '../view/hoods';
 import { colorsOf, HOOD_LINES } from '../wardrobe';
 import { NO_FILL } from './no-fill';
+import { CREDITS, PRIVACY } from './small-print';
 import './front.css';
 
 /** One save, as the list shows it. Times are in milliseconds; made and played since 1970. */
 export interface Saved { readonly id: string; readonly title: string; readonly played: number; readonly spent: number; readonly about: Readonly<Record<string, unknown>> }
 /** Any of these may fail with words for the player. list: the one played last comes first. make: null when nothing can be saved here, and they play without. */
 export interface Shelf { list(): Promise<readonly Saved[]>; make(title: string, difficulty: Difficulty): Promise<Saved | null>; remove(id: string): Promise<void> }
-type Page = 'home' | 'new' | 'list';
+type Page = 'home' | 'new' | 'list' | 'privacy' | 'credits';
 export const LONGEST_TITLE = 24;
 
 /** What each choice means, in words for the player. The numbers are in rules/features/difficulty.ts. */
@@ -50,12 +51,15 @@ export class Front {
       <nav data-page="home"><button type="button" class="on"><b>Continue</b><small></small></button><button type="button" class="fresh">New game</button><button type="button" class="all">Load game</button></nav>
       <form data-page="new" class="paper"><h2>New game</h2><label>Name of this game<input name="title" maxlength="${LONGEST_TITLE}" required spellcheck="false" ${NO_FILL}></label><fieldset><legend>Combat</legend>${HARD.map(([id, name]) => `<label><input type="radio" name="difficulty" value="${id}"${id === 'normal' ? ' checked' : ''}><span>${name}</span></label>`).join('')}</fieldset><small class="tells"></small><footer><button type="button" class="back">Back</button><button type="submit">Start</button></footer></form>
       <section data-page="list" class="paper"><h2>Load game</h2><ul></ul><footer><button type="button" class="back">Back</button></footer></section>
-      <p role="status"></p>`;
+      ${([['privacy', 'Privacy', PRIVACY], ['credits', 'Credits', CREDITS]] as const).map(([page, name, text]) => `<section data-page="${page}" class="paper print"><h2>${name}</h2><div tabindex="0" role="region" aria-label="${name}">${text}</div><footer><button type="button" class="back">Back</button></footer></section>`).join('')}
+      <p role="status"></p>
+      <div data-page="home" class="small"><button type="button" data-to="privacy">Privacy</button><button type="button" data-to="credits">Credits</button></div>`;
     this.get('fieldset').addEventListener('change', () => this.tell());
     this.get('.on').addEventListener('click', () => { if (this.saves[0]) this.pick(this.saves[0]); });
     this.get('.fresh').addEventListener('click', () => this.show('new'));
     this.get('.all').addEventListener('click', () => this.show('list'));
     for (const back of box.querySelectorAll('.back')) back.addEventListener('click', () => this.show('home'));
+    for (const to of box.querySelectorAll<HTMLElement>('[data-to]')) to.addEventListener('click', () => this.show(to.dataset.to as Page));
     this.get('form').addEventListener('submit', event => { event.preventDefault(); void this.start(); });
     // The game behind it hears no key, wherever the focus is.
     for (const type of ['keydown', 'keyup'] as const) window.addEventListener(type, this.key, true);
@@ -70,7 +74,7 @@ export class Front {
 
   private readonly key = (event: KeyboardEvent) => { event.stopPropagation(); if (event.type === 'keydown' && event.key === 'Escape') this.show('home'); };
   private get<T extends HTMLElement>(what: string) { return this.box.querySelector<T>(what)!; }
-  private say(text: string) { this.get('p').textContent = text; }
+  private say(text: string) { this.get('[role=status]').textContent = text; }
   /** Does one thing at a time, and says why if it fails. */
   private async trying(what: () => Promise<void>) {
     if (this.busy) return;
@@ -85,7 +89,7 @@ export class Front {
     if (last) this.get('.on small').textContent = `${last.title} · ${lasted(last.spent)}`;
     if (page === 'list') this.list();
     if (page === 'new') { const title = this.get<HTMLInputElement>('input[name=title]'); title.value = this.unused(); title.focus(); title.select(); this.tell(); }
-    else this.get(page === 'home' ? (last ? '.on' : '.fresh') : '[data-page=list] button').focus();
+    else this.get(page === 'home' ? (last ? '.on' : '.fresh') : page === 'list' ? '[data-page=list] button' : `[data-page=${page}] [tabindex]`).focus();
   }
   /** "My hollow", or "My hollow 2" once there is one. */
   private unused() { const has = new Set(this.saves.map(s => s.title)); for (let n = 1; ; n++) { const title = n > 1 ? `My hollow ${n}` : 'My hollow'; if (!has.has(title)) return title; } }
