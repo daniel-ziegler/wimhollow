@@ -1,5 +1,7 @@
 // What every boss does the same way, the Wartlock too. Each has its own numbers.
+import type { Adventure } from '../../adventure';
 import { STEP_MS, WALK_SPEED } from '../../config';
+import { ITEMS, type ItemId, type RecipeId } from '../../items';
 import type { Land } from '../../land';
 import { far } from '../../numbers';
 import type { Player } from '../../world';
@@ -11,6 +13,10 @@ export const steps = (seconds: number) => Math.round((seconds * 1000) / STEP_MS)
 export const seconds = (count: number) => (count * STEP_MS) / 1000;
 /** At home it looks at whoever watches the screen. */
 export const HOMEWARD = Math.PI / 4;
+
+/** What someone is told about the part that a boss dropped. The recipe of its patch comes with a later step of the patches (patch-order.ts), so for most people it isn't there yet. */
+export const aboutPart = (adventure: Adventure, player: Player, whose: 'Its' | 'Her', part: ItemId, patch: ItemId & RecipeId) =>
+  adventure.hasLearned(player, patch) ? `${whose} ${ITEMS[part].name} makes ${ITEMS[patch].name}, a patch, at a workbench.` : `Keep ${whose.toLowerCase()} ${ITEMS[part].name}. It goes into ${ITEMS[patch].name}, a patch that you learn later.`;
 
 /** How many players are near a point, also those who are knocked out. */
 export const crowdAt = (players: Iterable<Player>, at: Spot, within: number) => [...players].filter(p => far(p, at) < within).length;
