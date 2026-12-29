@@ -21,10 +21,10 @@ import { Save, type Database, type Row } from '../src/server/save';
 import { WildSave } from '../src/server/wild-save';
 
 const map = LANDS[WORLDS.intro](), gardens = gardensOf(map, true);
-function world() {
-  const sqlite = new DatabaseSync(':memory:'), db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
+function world(name: 'intro' | 'divided' = 'intro', random = () => 0.5, sqlite = new DatabaseSync(':memory:')) {
+  const db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
   let now = 1e12;
-  const room = new Room(map, new Save(db), () => now, new WildSave(db, WORLDS.intro), { save: new AdventureSave(db), testing: true, gear: true, intro: true, random: () => 0.5 }), line = room.connect({ send: () => {}, close: () => {} });
+  const room = new Room(name === 'intro' ? map : LANDS[WORLDS[name]](), new Save(db), () => now, new WildSave(db, WORLDS[name]), { save: new AdventureSave(db), testing: true, gear: true, intro: true, random }), line = room.connect({ send: () => {}, close: () => {} });
   line.message(JSON.stringify({ t: 'hello', name: 'Ada' }));
   const adventure = room['adventure']!, ada = [...adventure.players.values()][0]!;
   return {
@@ -123,6 +123,26 @@ it('teaches every patch after the trail, step by step', () => {
   for (let i = 0; i < 1000; i++) trickle(w.adventure, w.ada);
   expect(left()).toEqual([]);
 }, 120_000);
+
+it('puts shrines into the Hollow over the bridges, later too where it has none, and never twice', () => {
+  let seed = 7;
+  const chance = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, saved = new DatabaseSync(':memory:');
+  const shrines = (w: ReturnType<typeof world>) => w.adventure.thingsOf('shrine').map(({ x, z, state }) => `${state.name} ${x} ${z}`).sort(), hollow = (w: ReturnType<typeof world>) => shrines(w).filter(s => s.startsWith('hollow'));
+  const first = world('divided', chance, saved);
+  first.wait(500); expect(shrines(first)).toEqual([]);
+  openTrail(first.adventure); first.wait(30_000);
+  expect([hollow(first).length, shrines(first).length]).toEqual([3, 9]);
+  gainXp(first.adventure, first.ada, xpUpTo(3), 'fight');
+  for (const { id, x, z, state } of first.adventure.thingsOf('shrine')) if (state.name === 'forest1') { first.adventure.moveTo(first.ada, x + 1.5, z); first.ask('levels', { shrine: id }); }
+  const before = shrines(first);
+  // The world starts again: all stay as they were, and so does the level.
+  const again = world('divided', chance, saved); again.wait(5000);
+  expect([shrines(again), levelOf(again.adventure, again.ada)]).toEqual([before, 2]);
+  // Worlds from before have none in the Hollow, although it is noted that they do.
+  for (const old of again.adventure.thingsOf('shrine')) if (String(old.state.name).startsWith('hollow')) again.adventure.remove(old);
+  const later = world('divided', chance, saved); later.wait(5000);
+  expect([hollow(later).length, shrines(later).filter(s => !s.startsWith('hollow')), levelOf(later.adventure, later.ada)]).toEqual([3, before.filter(s => !s.startsWith('hollow')), 2]);
+}, 200_000);
 
 it('takes out the workbenches that used to stand ready, and never one that somebody put down', () => {
   const w = world();
