@@ -2,6 +2,7 @@
 // host-cloudflare.ts supplies the sockets, the timer and the database.
 import { BEAT_MS, MAX_PLAYERS, WALK_SPEED } from '../rules/config';
 import { Adventure } from '../rules/adventure';
+import { difficultyOf, setDifficulty, type Difficulty } from '../rules/features/difficulty';
 import type { Cleared } from '../rules/land';
 import { asksReset, asksReturn } from '../rules/features/testing';
 import type { WorldMap } from '../rules/map';
@@ -59,6 +60,10 @@ export class Room {
   private readonly startedAt: number;
   /** Who has been in since this world started. Their saved places are right. */
   private readonly seen = new Set<string>();
+
+  /** How hard fights are. Only for a world of one's own, where its one player picks: no message leads here. */
+  get difficulty(): Difficulty { return this.adventure ? difficultyOf(this.adventure) : 'normal'; }
+  set difficulty(to: Difficulty) { if (this.adventure) setDifficulty(this.adventure, to); }
 
   constructor(map: WorldMap, private readonly save: Kept<Save>, private readonly now: () => number, private readonly wild?: Kept<WildSave>,
     /** startOver: makes the whole world new, and calls end() here. bringBack: the same with the world from before the last reset. failed: hears of errors in one feature, which then stop nothing else. */
