@@ -19,7 +19,7 @@ Read this before you change how people open or join a world with an invite code,
 - The **code** is only for whoever has no character there yet. People who have one come back without it, also after the host made a new one.
 - **Remove** sends someone out and makes a new code. Their character stays, and the new code lets them back to it.
 - **New device** is for someone whose browser lost the secret: the next one who joins with the code and that name gets the character.
-- The **host** is whoever opened the world. If the host's own browser loses its secret, the world goes on without a host. There is no way back to that yet.
+- The **host** is whoever opened the world. Their **host link** (`#host=…`, in the menu and right after opening the world) makes another browser the host, and the one before no longer is. The server keeps only the fingerprint of its key. Without the link, a host whose browser lost its data can't come back as the host, and the world goes on without one.
 
 **Never** put a secret or a code into an address that reaches a server: addresses end up in logs. That is why invite links have the code behind a `#`, and the secret goes into the first message.
 

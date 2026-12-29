@@ -158,7 +158,7 @@ it('opens a world for friends only to those with its code, as nobody but themsel
     socket.on('close', said => done({ socket, said })); socket.on('error', () => {});
   });
   const closed = (socket: WebSocket) => new Promise(done => socket.on('close', done)), names = (said: unknown) => (said as { players: { name: string }[] }).players.map(p => p.name);
-  const plan = { title: 'Ours', name: 'Ada', difficulty: 'hard', secret: ada };
+  const plan = { title: 'Ours', name: 'Ada', difficulty: 'hard', secret: ada, key: '9'.repeat(64) };
   // On this Worker only the family opens one, and never from another website.
   expect((await ask('make', plan)).status).toBe(401);
   expect((await ask('make', plan, { Cookie: cookie, Origin: 'https://elsewhere.example' })).status).toBe(403);
@@ -197,8 +197,15 @@ it('opens a world for friends only to those with its code, as nobody but themsel
   expect(back.said).toMatchObject({ wild: { land: WORLDS[HOME] }, adventure: { bag: {} } });
   expect(names(back.said)).toEqual(['Ben']);
 
+  // The host lost what their browser kept, and comes back with their link. Nobody else becomes the host.
+  const moved = '7'.repeat(64);
+  expect((await ask('back', { id, key: '8'.repeat(64), secret: ben })).status).toBe(403);
+  expect((await ask('key', { id, key: '8'.repeat(64), secret: ben })).status).toBe(403);
+  expect(await ask('back', { id, key: plan.key, secret: moved })).toMatchObject({ state: 'done', name: 'Ada' });
+  expect((await ask('delete', { id, secret: ada })).status).toBe(403);
+
   const end = closed(back.socket);
-  expect((await ask('delete', { id, secret: ada })).status).toBe(200);
+  expect((await ask('delete', { id, secret: moved })).status).toBe(200);
   expect(await end).toBe(CLOSE.gone);
   expect([(await visit(id, ada)).said, (await ask('join', { code: after.code, name: 'Ben', secret: ben })).state]).toEqual([CLOSE.gone, 'no-world']);
 }, 90_000);
