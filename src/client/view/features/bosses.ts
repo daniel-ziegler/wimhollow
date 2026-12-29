@@ -162,7 +162,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     return a && b ? [new THREE.Vector3(a.x, 0.52, a.z), new THREE.Vector3(b.x, thread.b ? 0.52 : 0.26, b.z)] : null;
   };
   /** Whether her scissors will cut it where it is now. Not while she still turns, because then they may land somewhere else. */
-  const caught = (a: Spot, b: Spot) => [...marks.all.values()].some(m => m.look === 'stitch' && m.off < 0 && m.age > MANTIS.snip.aims + SETTLES && m.mark.shape === 'lane' && cross(a, b, at, ahead(at, at.facing + m.mark.way, m.mark.long)));
+  const caught = (a: Spot, b: Spot) => [...marks.all.values()].some(m => m.look === 'shears' && m.off < 0 && m.age > MANTIS.snip.aims + SETTLES && m.mark.shape === 'lane' && cross(a, b, at, ahead(at, at.facing + m.mark.way, m.mark.long)));
 
   const clear = () => {
     if (figure) group.remove(figure.group);
