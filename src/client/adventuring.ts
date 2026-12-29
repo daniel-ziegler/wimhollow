@@ -42,7 +42,12 @@ export class Adventuring implements App {
   private readonly screens: [FeatureName, Screen][] = [];
   private readonly scenes: [FeatureName, Scene][] = [];
   /** Over whatever E would use. */
-  private readonly button = overButton(() => this.use(), () => !this.offer && this.target?.kind === 'planter' && cropOf(this.target) === null);
+  private readonly button = overButton(() => this.use(), () => {
+    if (this.offer?.hold) { this.offer.hold(); return true; }
+    // Planting begins with the press, because it goes on while people hold it.
+    if (this.offer || this.target?.kind !== 'planter' || cropOf(this.target) !== null) return false;
+    this.use(); return true;
+  });
   private target: Thing | null = null;
   /** What E does instead, because it is closer than any thing. */
   private offer: Offer | null = null;
