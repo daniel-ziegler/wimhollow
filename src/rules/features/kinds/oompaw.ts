@@ -2,8 +2,8 @@
 // lightning, much too fast to run from, which comes off a wall once. When it comes straight back into its horn, the horn is
 // plugged. When you stay close it shoots you back with a burst of air and breathes in for its blast at once, or it slides away.
 import { moveBy } from '../crag-moves';
-import { blow, cragsIn, stoneAt, takeTurn } from '../crag-stones';
-import { BLAST, blastWay, type Way } from '../horn-blast';
+import { blow, mirrorsIn, stoneAt, stonesComing, takeTurn } from '../crag-stones';
+import { BLAST, blastWay, offMirror, type Mirror, type Way } from '../horn-blast';
 import type { Adventure } from '../../adventure';
 import { STEP_MS } from '../../config';
 import type { Imp } from '../imps';
@@ -35,6 +35,13 @@ export type Horn = Loose<typeof HORN> & {
   gust?: number;
   /** It takes turns when you are close: a burst of air with its blast, and the next time it slides away. Without it, it slides only while its burst of air rests. */
   turns?: boolean;
+  /**
+   * It plays along with a Moletain: it blows its blast off a stone or off the Moletain itself, so that it hits you from another side. chance: how often, when it
+   * could. damage: what that takes. sooner: with such a shot it waits this much less for its next blast. waits: it holds its blast this long at most while stones are coming up.
+   */
+  trick?: { chance: number; damage: number; sooner: number; waits: number; /** How fast it walks sideways while no stone stands right for that. */ sidles: number };
+  /** How fast it comes after you, if not as the Oompaw. Each blast throws it back a good way. */
+  trots?: number;
 };
 
 const TAU = Math.PI * 2, wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
@@ -63,10 +70,22 @@ function aim(adventure: Adventure, imp: Imp, further?: number): Way {
   // A horn that sticks in a wall blows from in front of it.
   let out: number = HORN.long;
   while (out > 0.3 && (land.stopsShot(imp.x + dx * out, imp.z + dz * out, 0.12) || stoneAt(adventure, { x: imp.x + dx * out, z: imp.z + dz * out }, 0.12))) out -= 0.1;
-  const way = blastWay(land, cragsIn(adventure).stones.filter(s => s.up), { x: imp.x + dx * out, z: imp.z + dz * out }, imp.dir, further);
+  const way = blastWay(land, mirrorsIn(adventure), { x: imp.x + dx * out, z: imp.z + dz * out }, imp.dir, further);
   ways.set(imp, { way, x: imp.x, z: imp.z, dir: imp.dir });
   blow(adventure, imp, way, false);
   return way;
+}
+
+/** What each one's blast is to come off. */
+const targets = new WeakMap<Imp, Mirror>();
+/** How it has to face for that. With `any` it looks for the stone that sends the blast furthest around. */
+function shotOff(adventure: Adventure, imp: Imp, who: { x: number; z: number }, further: number | undefined, ms: number, any: boolean) {
+  const mirrors = mirrorsIn(adventure, ms), old = targets.get(imp), same = old && mirrors.find(m => Math.hypot(m.x - old.x, m.z - old.z) < 0.05);
+  const shot = (m: Mirror) => offMirror(adventure.land, mirrors, m, imp, HORN.long, who, further), kept = !any && same ? shot(same) : null;
+  if (kept) return kept;
+  let best: ReturnType<typeof shot> = null;
+  for (const m of mirrors) { const found = shot(m); if (found && found.turn > (best?.turn ?? 0)) { best = found; targets.set(imp, m); } }
+  return best;
 }
 
 /** How one with these numbers behaves. */
@@ -91,8 +110,19 @@ export function blower(H: Horn) { return (imp: Imp, step: KindStep): boolean => 
       if (gap < slide.near && memory.slips && slip(true)) return true;
       if (gap < toot.near && now >= (memory.toot ?? 0)) { imp.dir = a; set('brace'); return true; }
       if (gap < slide.near && slip()) return true;
-      if (gap > 2 && gap < blast.from && now >= memory.ready && sees(who) && takeTurn(adventure, who, imp, blast.warns + blast.ends + 300)) { imp.dir = a; set('wind'); return true; }
-      if (gap > blast.from - 1) step.go(OOMPAW.speed, imp.facing);
+      if (gap > 2 && gap < blast.from && now >= memory.ready - (H.trick?.sooner ?? 0) && sees(who)) {
+        // It makes up its mind once for each blast.
+        memory.wants ??= H.trick && adventure.random() < H.trick.chance ? 1 : 0;
+        const shot = memory.wants ? shotOff(adventure, imp, who, H.further, blast.warns, true) : null;
+        // Stones are coming up, so it may soon have something better than a straight blast.
+        const holds = memory.wants && !shot && now < memory.ready + H.trick!.waits && stonesComing(adventure);
+        if ((shot || (now >= memory.ready && !holds)) && takeTurn(adventure, who, imp, blast.warns + blast.ends + 300)) {
+          memory.trick = shot ? 1 : 0; delete memory.wants;
+          imp.dir = shot ? shot.dir : a; set('wind'); return true;
+        }
+      }
+      if (gap > blast.from - 1) step.go(H.trots ?? OOMPAW.speed, imp.facing);
+      else if (H.trick && memory.wants && gap > slide.near + 1 && mirrorsIn(adventure).length) step.go(H.trick.sidles, a + (imp.id % 2 ? 1.5 : -1.5));
       return true;
     }
     case 'wind': case 'brace': {
@@ -100,14 +130,18 @@ export function blower(H: Horn) { return (imp: Imp, step: KindStep): boolean => 
       if (imp.state === 'brace' && t < STEP_MS * 2 && memory.slips && slip(true)) return true;
       const breath = imp.state === 'brace', long = breath ? toot.breath : blast.warns, aims = t < long - (breath ? 150 : blast.lock);
       slow(12);
-      if (who && aims) imp.dir += wrap(to(who) - imp.dir) * 0.35;
+      const shot = !breath && memory.trick && who && aims ? shotOff(adventure, imp, who, H.further, long - t, false) : null;
+      // The ground shows it all the time, because the smallest turn sends it elsewhere. When it doesn't work any more, it aims straight at you.
+      if (shot) { imp.dir = shot.dir; blow(adventure, imp, shot.way, false, undefined, true); }
+      else if (who && aims) { if (!breath && memory.trick) { memory.trick = 0; blow(adventure, imp, [], false, undefined, true); } imp.dir += wrap(to(who) - imp.dir) * 0.35; }
       turn(imp.dir, 14);
       memory.open = !breath && H.parry && t >= long - H.parry ? 1 : 0;
       if (!breath && !aims) aim(adventure, imp, H.further);
       if (t >= long) {
         imp.facing = imp.dir; set(breath ? 'toot' : 'blow');
         if (breath && H.gust) for (const p of adventure.players.values()) if (far(p) < toot.reach * step.reach && step.may(p) && sees(p)) step.hurt(p, H.gust, 0);
-        if (!breath) { blow(adventure, imp, aim(adventure, imp, H.further), true, H.hits ? damage => step.blow(damage === BLAST.damage ? H.hits!.damage : H.hits!.bounced) : step.blow); imp.vx = -Math.sin(imp.dir) * blast.kick; imp.vz = -Math.cos(imp.dir) * blast.kick; }
+        const trick = memory.trick;
+        if (!breath) { blow(adventure, imp, aim(adventure, imp, H.further), true, H.hits ? damage => step.blow(damage === BLAST.damage ? H.hits!.damage : trick ? H.trick!.damage : H.hits!.bounced) : step.blow); imp.vx = -Math.sin(imp.dir) * blast.kick; imp.vz = -Math.cos(imp.dir) * blast.kick; }
       }
       return true;
     }
@@ -119,7 +153,7 @@ export function blower(H: Horn) { return (imp: Imp, step: KindStep): boolean => 
       slow(12);
       if (t < toot.pushes) for (const p of adventure.players.values()) if (far(p) < toot.reach * step.reach + 2 * t / toot.pushes && step.may(p) && sees(p)) moveBy(adventure, p, to(p), toot.speed * (1 - t / toot.pushes) * STEP_MS / 1000);
       if (t >= toot.blows) {
-        memory.toot = now + toot.again; if (H.turns) memory.slips = 1; imp.mad = false; imp.row = 0; if (who) { takeTurn(adventure, who, imp, blast.warns + blast.ends + 300); imp.dir = to(who); set('wind'); }
+        memory.toot = now + toot.again; if (H.turns) memory.slips = 1; imp.mad = false; imp.row = 0; if (who) { memory.trick = 0; takeTurn(adventure, who, imp, blast.warns + blast.ends + 300); imp.dir = to(who); set('wind'); }
         // Without anybody, or while enough others attack them.
         if (imp.state === 'toot') set('chase');
       }
