@@ -1,25 +1,27 @@
-// The cook in the Mushroom Hollow: a click or tap on it, or E next to it. It says its riddle, and people pick three things out of its larder for the pot. The rules are in rules/features/cook.ts.
+// The cook in the Mushroom Hollow: a click or tap on it, or E next to it. It says its riddle, and people put four things out of its larder into the pot, in order. The rules are in rules/features/cook.ts.
 import type { CookNews } from '../../../rules/features/cook';
-import { LARDER, type FromLarder } from '../../../rules/cook';
+import { breaks, LARDER, PLACES, RIDDLE, type FromLarder } from '../../../rules/cook';
 import { itemInfo } from '../../../rules/items';
 import { companionOf } from '../../companion';
-import { cookIn, cookStageOf, hearCook, smellsSoup, tastes } from '../../cook';
+import { cookIn, cookStageOf, hearCook, setSmell, smellSince, smellsSoup, tastes } from '../../cook';
 import { fightOf } from '../../fight';
 import { hasWonHere } from '../../goals';
 import { COOK } from '../../view/mushroom-cook';
 import { wimText } from '../../wim-lines';
 import { moments } from '../moments';
 import { picture } from '../pictures';
+import { isCovered } from './companion';
 import type { StartScreen } from './screen';
 import { overWim } from './wim-bubble';
 import './wim.css';
 import './cook.css';
 
-const HELLO = ['Ooh, a nose! And someone behind it.', 'My soup isn’t done. It still wants three things.'];
-const RIDDLE = 'Two that glow, though nobody lit them.<br>One like a bell, but it never rings.';
-/** What it says to a mix that isn't it, one after the other. From the second on it helps a little. */
-const WRONG = ['Hmm. No. That tastes of wet socks.', 'Closer to soup than to socks. Look around you: what lights up the Hollow at night?', 'Two of the same, and one that is round and orange.'];
-const THANKS = ['Mmm! There it is. You listen well.', 'Take my little fire, and my book. I know it all by heart.'], AGAIN = ['Stir, stir. Are you cooking yet?', 'Never trust a cook without a spot on the apron.', 'Glowcaps. It is nearly always glowcaps.'];
+const HELLO = ['Ooh, a nose! And someone behind it.', 'My soup isn’t done. It wants four things, and it is very fussy.'];
+/** What it says to a mix that isn't it, one after the other. From the third on, a line of the riddle that the mix breaks is marked too. */
+const WRONG = ['Hmm. No. That tastes of wet socks.', 'Pfff! Now it tastes of old boots.', 'Bleh! Look, that line up there. You forgot it.', 'My spoon is crying. Read that line again.'], HELPS_FROM = 3;
+/** So long Wim has to be there in peace before it speaks of the soup, in milliseconds. */
+const SNIFFS_MS = 1500;
+const THANKS = ['Mmm! There it is. You listen well.', 'Take my little fire, and my book. I know it all by heart.'], AGAIN = ['Stir, stir. Are you cooking yet?', 'Never trust a cook without a spot on the apron.', 'Glowcaps. Everybody tries the glowcaps first.'];
 /** In tiles: how close you can talk to it, how far you can go until it stops, and from where Wim sees the pot. */
 const REACH = 3.4, LEAVES = 5.5, SEES = 9;
 /** With an angry enemy this close, a click fights. */
@@ -34,7 +36,7 @@ const CROSS = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke
 export const cook: StartScreen = app => {
   const { game } = app, fight = fightOf(game), wim = companionOf(game), hud = document.getElementById('hud')!, bubble = document.createElement('div'), panel = document.createElement('section');
   /** What it still has to say, and since when it says the first of that. */
-  let lines: string[] = [], since = 0, open = false, mix: FromLarder[] = [], wrongs = 0, sent = false, says = '', chats = 0, gift = Infinity, seen = false;
+  let lines: string[] = [], since = 0, open = false, mix: (FromLarder | null)[] = Array(PLACES).fill(null), broken = -1, wrongs = 0, calm = 0, sent = false, says = '', chats = 0, gift = Infinity, seen = false;
   bubble.id = 'cook-says'; bubble.className = 'wim-says'; bubble.hidden = true; bubble.setAttribute('role', 'status');
   panel.id = 'riddle'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'The cook’s riddle');
   hud.append(bubble, panel);
@@ -46,8 +48,8 @@ export const cook: StartScreen = app => {
     lines.shift();
     if (lines.length) say(lines); else { app.pin(bubble, null); if (cookStageOf(game) === 'met') show(); }
   }
-  function close() { open = false; panel.hidden = true; lines = []; mix = []; sent = false; app.pin(bubble, null); }
-  function show() { open = true; mix = []; sent = false; says = ''; panel.hidden = false; draw(); }
+  function close() { open = false; panel.hidden = true; lines = []; sent = false; app.pin(bubble, null); }
+  function show() { open = true; sent = false; says = ''; panel.hidden = false; draw(); }
   function talk() {
     if (open) { close(); return; }
     if (lines.length) { if (performance.now() > since) goOn(); return; }
@@ -56,18 +58,20 @@ export const cook: StartScreen = app => {
   }
   function draw() {
     if (!open) return;
-    panel.innerHTML = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><h2>What goes in the pot?</h2><p class="words">${RIDDLE}</p>
-      <div class="pot">${[0, 1, 2].map(i => { const item = mix[i]; return item ? `<button type="button" data-out="${i}" aria-label="Take out the ${itemInfo(item).name}">${picture(item, false, true)}</button>` : '<i></i>'; }).join('')}</div>
+    const isFull = !mix.includes(null);
+    panel.innerHTML = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><h2>What goes in the pot?</h2><p>Four things, in order. Nothing twice.</p>
+      <ol class="words">${RIDDLE.map((line, i) => `<li${i === broken ? ' class="broken"' : ''}>${line.says}</li>`).join('')}</ol>
+      <div class="pot">${mix.map((item, i) => `<div>${item ? `<button type="button" data-out="${i}" aria-label="Take out the ${itemInfo(item).name}">${picture(item, false, true)}</button>` : '<i></i>'}<b>${i === 0 ? 'First' : i === PLACES - 1 ? 'Last' : i + 1}</b></div>`).join('')}</div>
       <p class="says" role="status">${says}</p>
-      <div class="larder">${LARDER.map(item => `<button type="button" data-in="${item}" ${mix.length === 3 ? 'disabled' : ''}>${picture(item, false, true)}<span>${itemInfo(item).name}</span></button>`).join('')}</div>
-      <button type="button" class="stir" ${mix.length < 3 || sent ? 'disabled' : ''}>Put them in the pot</button>`;
+      <div class="larder">${LARDER.map(item => `<button type="button" data-in="${item}" ${isFull || mix.includes(item) ? 'disabled' : ''}>${picture(item, false, true)}<span>${itemInfo(item).name}</span></button>`).join('')}</div>
+      <button type="button" class="stir" ${!isFull || sent ? 'disabled' : ''}>Put them in the pot</button>`;
   }
   panel.addEventListener('click', e => {
-    const on = e.target as Element, into = on.closest<HTMLElement>('[data-in]')?.dataset.in, out = on.closest<HTMLElement>('[data-out]')?.dataset.out, item = LARDER.find(id => id === into);
+    const on = e.target as Element, into = on.closest<HTMLElement>('[data-in]')?.dataset.in, out = on.closest<HTMLElement>('[data-out]')?.dataset.out, item = LARDER.find(id => id === into), free = mix.indexOf(null);
     if (on.closest('.shut')) close();
-    else if (item && mix.length < 3 && !sent) { mix.push(item); says = ''; draw(); }
-    else if (out && !sent) { mix.splice(Number(out), 1); draw(); }
-    else if (on.closest('.stir') && mix.length === 3 && !sent) { sent = true; app.ask('cook', { mix }); draw(); }
+    else if (item && free >= 0 && !mix.includes(item) && !sent) { mix[free] = item; says = ''; broken = -1; draw(); }
+    else if (out && !sent) { mix[Number(out)] = null; draw(); }
+    else if (on.closest('.stir') && free < 0 && !sent) { sent = true; app.ask('cook', { mix }); draw(); }
     // So that the keys reach the game again.
     (document.activeElement as HTMLElement | null)?.blur();
   });
@@ -82,10 +86,10 @@ export const cook: StartScreen = app => {
     return true;
   };
   return {
-    welcome() { close(); hearCook(game, null); gift = Infinity; seen = false; wrongs = 0; },
+    welcome() { close(); mix.fill(null); broken = -1; calm = 0; setSmell(game, null); hearCook(game, null); gift = Infinity; seen = false; wrongs = 0; },
     news(news) {
       const now = news as CookNews;
-      if ('wrong' in now) { tastes(game, false); says = WRONG[Math.min(wrongs++, WRONG.length - 1)]!; mix = []; sent = false; draw(); return; }
+      if ('wrong' in now) { tastes(game, false); says = WRONG[Math.min(wrongs++, WRONG.length - 1)]!; broken = wrongs >= HELPS_FROM ? breaks(mix.filter(item => item !== null)) : -1; sent = false; draw(); return; }
       hearCook(game, now.stage);
       if (!now.now || now.stage !== 'done') return;
       close(); tastes(game, true); say(THANKS, TASTES_MS); gift = performance.now() + TASTES_MS + GIFT_MS;
@@ -95,7 +99,13 @@ export const cook: StartScreen = app => {
       const at = cookIn(game);
       if (now > gift) { gift = Infinity; moments.tell({ title: 'A gift from the cook', rows: [{ picture: picture('recipe_book'), name: itemInfo('recipe_book').name, text: 'It is in your bag, under Cooking' }, { picture: picture('cooking_fire'), name: itemInfo('cooking_fire').name, text: 'Place it on the ground' }] }); }
       if (!at) return;
-      if (!seen && away() < SEES && smellsSoup(game, hasWonHere(game)) && wim.here && !wim.words) { seen = true; wim.remarks({ text: wimText('soup.near'), needs: [] }); }
+      // It says so first, and only then the smell shows. Once Wim has said it, `leadsIn` does nothing more.
+      if (smellSince(game) === null && smellsSoup(game, hasWonHere(game))) {
+        if (wim.hasSaid('new.soup')) setSmell(game, now);
+        else if (!wim.here || wim.words || wim.settles || isCovered() || document.body.classList.contains('picking') || isBusy()) calm = now;
+        else if (now - (calm ||= now) > SNIFFS_MS) wim.leadsIn('new.soup');
+      }
+      if (!seen && smellSince(game) !== null && away() < SEES && smellsSoup(game, hasWonHere(game)) && wim.here && !wim.words) { seen = true; wim.remarks({ text: wimText('soup.near'), needs: [] }); }
       if (!open && !lines.length) return;
       if (away() > LEAVES || fight.isDown) { close(); return; }
       if (!lines.length || now < since) return;

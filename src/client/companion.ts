@@ -248,6 +248,8 @@ export class Companion {
     this.look(); this.off = true; // it flies there with the words, which alone don't say which of several roads it means
     return true;
   }
+  /** Whether it has said this and is done with it. */
+  hasSaid(line: WimLineId) { return this.told.has(line) && (!this.words || !wimRows(line).includes(this.words.text)); }
   /** Something short, by itself. */
   private chirp(line: WimLineId) {
     const rows = wimRows(line), n = this.told.get(line)?.times ?? 0;
