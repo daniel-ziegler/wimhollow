@@ -41,15 +41,15 @@ export function reloadAndReturn() { sessionStorage.setItem(KEPT.back, 'yes'); lo
 export function leaveForUpdate() { sessionStorage.setItem(KEPT.from, __BUILD__); }
 /** Whether the page just loaded itself again and is a newer version now, once. */
 export function wasUpdated(): boolean {
-  const from = sessionStorage.getItem(KEPT.from);
-  sessionStorage.removeItem(KEPT.from);
+  let from: string | null = null;
+  try { from = sessionStorage.getItem(KEPT.from); sessionStorage.removeItem(KEPT.from); } catch { /* a browser that keeps nothing */ }
   return from !== null && from !== __BUILD__;
 }
 
 /** How far the view was zoomed before the page loaded itself again, once. */
 export function zoomBefore(): number | null {
-  const zoom = Number(sessionStorage.getItem(KEPT.zoom));
-  sessionStorage.removeItem(KEPT.zoom);
+  let zoom = 0;
+  try { zoom = Number(sessionStorage.getItem(KEPT.zoom)); sessionStorage.removeItem(KEPT.zoom); } catch { /* a browser that keeps nothing */ }
   return zoom > 0 ? zoom : null;
 }
 

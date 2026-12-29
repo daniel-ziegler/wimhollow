@@ -10,7 +10,7 @@ import { batchOf, beside, can, LONGER, MADE, SEASONS_FROM, SINCE, STATION, stepO
 import { farFrom } from '../../../rules/things';
 import { holds, listItems } from '../../../rules/items';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
-import { whyNotGrow, type CookingNews, type NotYet } from '../../../rules/features/cooking';
+import { hasRoom, whyNotGrow, type CookingNews, type NotYet } from '../../../rules/features/cooking';
 import { healsInAll, isFood } from '../../../rules/food';
 import { ITEMS } from '../../../rules/items';
 import { hearSeasoned } from '../../fed';
@@ -147,12 +147,14 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
   function drawGrow() {
     const n = step(), next = STATION[n];
     if (!next) { grow.hidden = true; inert(); return; }
-    const why = notYet(), row = (enough: boolean, sign: string, text: string, have: number, want: number) => `<li class="${enough ? 'enough' : ''}">${sign}<span>${text}</span><b>${Math.min(have, want)}/${want}</b></li>`;
+    const why = notYet(), row = (enough: boolean, sign: string, text: string, have: number, want: number, tip = '') => `<li class="${enough ? 'enough' : ''}" ${tip}>${sign}<span>${text}</span><b>${Math.min(have, want)}/${want}</b></li>`;
+    // Said before people have gathered everything, too, so that it doesn't come as a surprise at the end.
+    const fire = fireNow(), tight = (why === 'items' || why === 'dishes') && fire !== undefined && !hasRoom(game.land, fire, n + 1, fire);
     const WHY: Record<NotYet, string> = { grown: '', dishes: `Make ${next.dishes - book.made.length} more different ${next.dishes - book.made.length === 1 ? 'dish' : 'dishes'} first.`, items: 'You still need some materials.', room: 'It gets wider. Pack it up and put it where there is more open ground.', busy: 'Wait until the dish is done.' };
     put(grow, `<div class="card"><img class="next" src="${STEPS[`../station/step-${n + 1}.webp`] as string}" alt="" draggable="false"><div class="words"><h2>${next.name}</h2>
       <ul class="brings">${[...next.brings, `${Math.round(boostOf(n + 1, cookbook.learned) * 100)} in 100 of your dishes come out boosted and last ${LONGER} times as long`].map(line => `<li>${line}</li>`).join('')}</ul>
-      <ul class="needs">${listItems(next.needs).map(([item, want]) => row((game.bag[item] ?? 0) >= want, picture(item, false, true), ITEMS[item].name, game.bag[item] ?? 0, want)).join('')}${row(book.made.length >= next.dishes, BOOK, 'Different dishes made', book.made.length, next.dishes)}</ul>
-      <button type="button" class="up" ${why ? 'disabled' : ''}>Upgrade</button><p class="soft">${why ? WHY[why] : ''}</p></div><button type="button" class="shut" aria-label="Close">${CROSS}</button></div>`);
+      <ul class="needs">${listItems(next.needs).map(([item, want]) => row((game.bag[item] ?? 0) >= want, picture(item, false, true), ITEMS[item].name, game.bag[item] ?? 0, want, `data-tip="${item}"`)).join('')}${row(book.made.length >= next.dishes, BOOK, 'Different dishes made', book.made.length, next.dishes)}</ul>
+      <button type="button" class="up" ${why ? 'disabled' : ''}>Upgrade</button><p class="soft">${why ? WHY[why] : ''}${tight ? ` ${WHY.room}` : ''}</p></div><button type="button" class="shut" aria-label="Close">${CROSS}</button></div>`);
   }
   function plan(on: boolean) { grow.hidden = !on; if (on) drawGrow(); draw(); inert(); }
   function drawBook() {

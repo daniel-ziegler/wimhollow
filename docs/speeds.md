@@ -39,6 +39,12 @@ The key for notes (`docs/notes.md`) works here too. Whoever doesn't have that on
 
 To end a key, take its fingerprint out again.
 
+## One computer: `/?speedtest`
+
+Send this link to anyone whose computer should be tried. It says WELL, PLAYABLE or TOO SLOW (`verdictOf` in `client/ui/speed-check.ts`), from the slowest place and from how many pictures a minute took over 100 ms. It plays as the game really runs there: the picture quality goes down by itself, and `picture 3 of 4` says how far. The seconds until it was ready include the download. The first picture at each place doesn't count, because it jumps there and all land grows at once. Nothing is sent: people copy the result and pass it on.
+
+To find out *why* a place is slow, use the other test, `/?alone&dev&speed-test`. It leaves out one thing at a time.
+
 ## How it works
 
 - `client/speed-watch.ts` counts pictures by how long they took, in all and for each square of 16 tiles, and keeps the 6 slowest of each minute. Counting takes far less than a tenth of a millisecond a picture. The graphics chip is timed for one second in fifteen, where the browser allows it. After any error it stops until the page is loaded again.

@@ -92,6 +92,8 @@ export const GEAR_ITEMS = {
   wind_patch: { name: 'Wind Patch', group: 'weapons' }, shadow_patch: { name: 'Shadow Patch', group: 'weapons' }, radiance_patch: { name: 'Radiance Patch', group: 'weapons' },
   // These change what elements do on enemies.
   friendship_braid: { name: 'Friendship Braid', group: 'weapons' },
+  // These make room for more patches.
+  clothespin: { name: 'Clothespin', group: 'weapons' }, clothesline: { name: 'Clothesline', group: 'weapons' },
   acorn_cup: { name: 'Acorn Cup', group: 'weapons' }, honey_drop: { name: 'Honey Drop', group: 'weapons' }, tinderbox: { name: 'Tinderbox', group: 'weapons' }, night_owl: { name: 'Night Owl', group: 'weapons' },
   buckle: { name: 'Buckle', group: 'weapons' },
   forked_twig: { name: 'Forked Twig', group: 'weapons' },
@@ -382,6 +384,8 @@ export const GEAR_RECIPES = {
   knife_patch: { makes: 'knife_patch', needs: { dawnsilver: 4, soft_fur: 1 } },
   // Connectors, cheap because they only pass energy on.
   glass_bead: { makes: 'glass_bead', needs: { glow_gem: 1, stone: 1 } },
+  clothespin: { makes: 'clothespin', needs: { birch_wood: 2, amber: 1 } },
+  clothesline: { makes: 'clothesline', needs: { birch_wood: 4, reed: 4, blue_amber: 1 } },
   bead_string: { makes: 'bead_string', needs: { glow_gem: 1, stone: 2, reed: 2 } },
   bead_corner: { makes: 'bead_corner', needs: { glow_gem: 1, stone: 2, reed: 2 } },
   // What changes elements, and what counts them.

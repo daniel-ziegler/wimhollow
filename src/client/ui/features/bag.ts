@@ -924,6 +924,7 @@ export const bag: StartScreen = app => {
       // A page made for trying that begins at the board.
       const { opens } = said as { opens?: unknown };
       if (opens === 'board' || opens === 'items') { page = opens; show(true); return; }
+      if (opens === 'none') { show(false); return; }
       // What you just crafted is in your hand at once.
       const { crafted } = said as { crafted?: unknown };
       if (isItemId(crafted)) { if (crafted === made && count(crafted)) { hand = null; take(FRESH); handed = true; } return; }

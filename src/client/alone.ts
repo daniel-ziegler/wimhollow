@@ -25,6 +25,7 @@ import { tryMining } from '../rules/features/mining-try';
 import { bringHog } from '../rules/features/hogs';
 import { offAtOnce, wearAtOnce } from '../rules/features/quick-gear';
 import { isItemId, isWearSlot } from '../rules/items';
+import { difficultyOf, setDifficulty, type Difficulty } from '../rules/features/difficulty';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
 import { tryHouse, tryWalls } from '../rules/features/house-try';
@@ -102,6 +103,10 @@ export class Alone {
     this.begin(at);
     window.setInterval(() => this.step(), STEP_MS);
   }
+
+  /** How hard fights are. Only a world of one's own can change it. */
+  get difficulty(): Difficulty { return this.adventure ? difficultyOf(this.adventure) : 'normal'; }
+  set difficulty(to: Difficulty) { if (this.adventure) setDifficulty(this.adventure, to); }
 
   /** A new world, also in place of the one before. */
   private begin(at?: { x: number; z: number }) {
@@ -275,7 +280,7 @@ export class Alone {
         else if (MOUNTAIN && m.t === 'ask' && m.feature === 'testing' && isFight(m.ask.fight)) { if (this.adventure) tryFight(this.adventure, you, m.ask.fight); }
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && isWay(m.ask.way)) { if (this.adventure) layWay(this.adventure, you, m.ask.way); }
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.level === 'number') { if (this.adventure) beLevel(this.adventure, you, m.ask.level); }
-        else if ((BETWEEN || FEEL) && m.t === 'ask' && m.feature === 'testing' && m.ask.sees === true) this.adventure?.news('bag', { opens: 'board' }, you);
+        else if ((BETWEEN || FEEL) && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.sees === 'boolean') this.adventure?.news('bag', { opens: m.ask.sees ? 'board' : 'none' }, you);
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && 'between' in m.ask) { const asked = askedOf(m.ask.between); if (this.adventure && this.helpers && asked) { this.helpers.set(asked.tank && asked.fight ? 1 : 0); fightBetween(this.adventure, you, asked); } }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') { if (this.helpers) { this.helpers.practice = true; this.helpers.runs = m.ask.runs === true; this.helpers.set(Math.min(MOST_FRIENDS, Math.max(0, Math.floor(m.ask.friends)))); } }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'feel' in m.ask) { const feel = feelOf(m.ask.feel); if (this.adventure && feel) wearFeel(this.adventure, you, feel, Array.isArray(m.ask.bare) ? m.ask.bare.filter(isWearSlot) : []); }

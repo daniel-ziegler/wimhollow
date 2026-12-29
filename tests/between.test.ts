@@ -254,3 +254,27 @@ it('switching gear keeps the patchwork, and going back to the old gear brings it
     expect(pack(boardOf(adventure, you)), id).toEqual(pack(first));
   }
 });
+
+it('the ghost of a bow hits no more enemies than its arrow could', () => {
+  const lostWith = (weapon: NonNullable<Parameters<typeof boardOfFeel>[0]['weapon']>, mirror: boolean) => {
+    const valley = LANDS['valley-1'](), land = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
+    let now = 1e12;
+    const world = new World(land), adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: () => 0.5, cleared() {}, keep: { thing() {}, thingGone() {}, bag() {}, recipe() {}, note() {} }, tell() {} }, true, true);
+    const you = world.join('Ada', 0, { x: 87.5, z: 93.5, facing: 0 });
+    prepareBetween(adventure, you); adventure.joined(you); liftPockets(adventure, you, 14); adventure.give(you, { [weapon]: 1, hand_mirror: 1 });
+    lay(adventure, you, boardOfFeel({ weapon, offhand: null, pendant: null, boots: 'leather_boots', joints: {}, ways: mirror ? ['hand_mirror'] : [] })!);
+    const spots = [[0, 2.5], [-0.8, 3], [0.8, 3]] as const, foes = spots.map(([x, z]) => spawnFoe(adventure, 'cub', you.x + x, you.z + z)!), lost = [0, 0, 0];
+    for (let t = 0; t < 8000; t += STEP_MS) {
+      now += STEP_MS;
+      foes.forEach((foe, i) => { Object.assign(foe, { hp: 1e6, state: 'hurt', x: you.x + spots[i]![0], z: you.z + spots[i]![1] }); });
+      if (t < 6000) adventure.receive(you, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: now, at: [you.x, you.z + 2.5] } });
+      world.step(STEP_MS); adventure.step();
+      foes.forEach((foe, i) => { lost[i]! += 1e6 - foe.hp; });
+    }
+    return lost;
+  };
+  const sum = (l: number[]) => l.reduce((a, b) => a + b, 0), gain = (weapon: Parameters<typeof lostWith>[0]) => sum(lostWith(weapon, true)) / sum(lostWith(weapon, false)) - 1, { mirrors } = pieceOf('hand_mirror')!.change!({} as never);
+  // With the newer gear bows need no quiver.
+  SPIRIT.on = true;
+  try { for (const weapon of ['willow_bow', 'ramhorn_bow'] as const) { const more = gain(weapon); expect(more, weapon).toBeGreaterThan(mirrors! * 0.4); expect(more, weapon).toBeLessThan(mirrors! * 1.3); } } finally { SPIRIT.on = false; }
+});

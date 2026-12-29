@@ -9,6 +9,7 @@ import { Dens } from './dens';
 import { buildOf, type SlotBuild } from './build';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-way';
 import { isSpared } from './chatting';
+import { harmIn } from './difficulty';
 import { dropsFor } from './drops';
 import { fedOf, hasSpice, restOf } from './fed';
 import { SPICE } from '../spices';
@@ -124,12 +125,12 @@ export const WEAPONS = {
     { time: 1040, contact: 580, damage: 25, stagger: 18, push: 4.5, pull: 0.45, charges: true },
     { time: 1040, contact: 585, damage: 25, stagger: 18, push: 4.5, pull: 0.45, charges: true },
     { time: 1600, contact: 880, damage: 57, stagger: 40, push: 4, pull: 0.6, reach: 1.9, ahead: 1.5, charges: true },
-  ], special: { time: 1000, contact: 480, damage: 45, stagger: 40, push: 5, pull: 0, reach: 1.9, ahead: 1.4, charges: true } },
+  ], special: { time: 1000, contact: 480, damage: 32, stagger: 40, push: 5, pull: 0, reach: 1.9, ahead: 1.4, charges: true } },
   /** See bow.ts. One arrow, two side by side, and then a slow one that goes through everybody. The numbers are for each arrow. */
   ramhorn_bow: { reach: 9.4, arc: 0, most: 1, hearts: 0, from: 0, moves: [
-    { time: 380, contact: 95, damage: 11, stagger: 5, push: 0, pull: 0, charges: true },
-    { time: 430, contact: 120, damage: 8, stagger: 4, push: 0, pull: 0, charges: true },
-    { time: 1040, contact: 600, damage: 23, stagger: 16, push: 0, pull: 0, reach: 12.4, charges: true },
+    { time: 380, contact: 95, damage: 13, stagger: 5, push: 0, pull: 0, charges: true },
+    { time: 430, contact: 120, damage: 10, stagger: 4, push: 0, pull: 0, charges: true },
+    { time: 1040, contact: 600, damage: 28, stagger: 16, push: 0, pull: 0, reach: 12.4, charges: true },
   ], special: { time: 700, contact: 260, damage: 8, stagger: 5, push: 0, pull: 0, reach: 9, charges: true } },
   /** See cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
   cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, moves: [
@@ -465,7 +466,7 @@ class Fight {
   }
   private wound(player: Player, hero: Hero, damage: number, dir: number, push: number, foe?: number) {
     const { adventure } = this, { now } = adventure;
-    damage = this.sheltered(player, damage);
+    damage = this.sheltered(player, harmIn(adventure, damage));
     // Armor and thorns are only for hits. What drains health, such as poison, goes past them.
     if (adventure.gear) damage = round(damage * (1 + buildOf(adventure, player).pricks) * (1 - lessBy(givenBy(wornBy(adventure, player)).armor + (fedOf(player).armor ?? 0))));
     if (adventure.gear && foe !== undefined) for (const less of HURTS) damage = less(adventure, player, damage);

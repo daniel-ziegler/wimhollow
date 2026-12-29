@@ -17,8 +17,8 @@ const REACH = 10, ON_IT = 0.75, ANGRY = 5;
 const OVER = 0.5;
 /** It says that E talks to it once you stood still for this long, in milliseconds. E does so while you walk too, where it does nothing else (`spare`). */
 const STILL = 500;
-/** A thing that E could use is always closer than this. */
-const LAST = 2.5;
+/** A thing that E could use is always closer than this. Also after food in hand (BEHIND in food.ts): it is always beside you, so E would never eat otherwise. */
+const LAST = 6;
 /** Down the screen, along the ground, and how much of a tile up is seen as one. */
 const DOWN = { x: 0.6691, z: 0.7431 }, UP = 0.8391;
 
@@ -59,7 +59,7 @@ export const wim: StartScreen = (app: App) => {
     talk();
     return true;
   };
-  const isQuiet = () => document.body.classList.contains('at-cairns') || isCovered();
+  const isHidden = () => document.body.classList.contains('at-cairns') || isHiding(), isQuiet = () => isHidden() || (showing.waits && !mine.isWarning);
   const away = () => Math.hypot(mine.at.x - game.position.x, mine.at.z - game.position.z);
   /** Whether it says that E talks to it. Where it leads you it speaks by itself, so there E only makes it say its short thing again. */
   const canTalk = () => mine.here && !mine.leading && still > STILL && !isBusy() && !isQuiet() && away() < REACH;
@@ -77,9 +77,9 @@ export const wim: StartScreen = (app: App) => {
       if (parted === false && mine.parts(elapsedMs, quiet)) { parted = true; app.ask('wim', { parted: true }); }
       const found = animals && !quiet ? newAnimal() : undefined;
       if (found && mine.points(found)) { animals = [...animals!, found]; app.ask('wim', { animal: found }); }
-      const warns = mine.warns(now, quiet);
+      const warns = mine.warns(now, quiet, isHidden());
       if (warns) app.ask('wim', { warned: warns });
-      const words = quiet || !mine.here ? null : mine.line, key = words ? JSON.stringify(words) : null;
+      const words = isQuiet() || !mine.here ? null : mine.line, key = words ? JSON.stringify(words) : null;
       if (key !== shown) { shown = key; if (words) fillBubble(bubble, words); else app.pin(bubble, null); }
       if (words) overWim(app, bubble, { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, keepClear(game));
     },

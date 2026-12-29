@@ -1,0 +1,44 @@
+/* The front screen: big beige buttons over the picture of the forest, and paper on leather for the rest, like the menu behind Escape. */
+#front { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 1.1rem; padding: 1.2rem 1.2rem max(17vh, 7rem); overflow: auto; font-family: Fredoka, ui-rounded, system-ui, sans-serif; color: #1d1830; background: radial-gradient(ellipse at 50% 42%, rgb(12 26 40 / .5), transparent 70%); }
+#front h1 { margin: 0 0 .5rem; font: 600 min(clamp(3rem, 11vh, 5.6rem), 17vw)/1 Fredoka, ui-rounded, system-ui, sans-serif; color: #fbf3dc; text-shadow: 0 .28rem 0 rgb(29 24 48 / .6); }
+#front button { min-height: 3.2rem; padding: .5rem 1.2rem; border: 3px solid #1d1830; border-radius: 1.1rem; background: var(--button); color: #1d1830; font: 600 1.25rem/1.15 Fredoka, sans-serif; box-shadow: inset 0 .32rem 0 var(--button-top), 0 .28rem 0 rgb(29 24 48 / .42); }
+#front button:hover { background: var(--button-lit); }
+#front nav { display: grid; gap: .8rem; width: min(19rem, 100%); }
+#front nav button { min-height: 3.6rem; font-size: 1.4rem; }
+#front .on b { display: block; font-weight: 600; }
+#front small { font: 700 .92rem/1.3 Nunito, sans-serif; color: #6b5138; }
+#front .on small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#front .paper { width: min(27rem, 100%); padding: 1.2rem 1.4rem 1.4rem; border: 3px solid #1d1830; border-radius: 1.5rem; outline: 2px dashed #dcb27a; outline-offset: -.55rem; background: #fbf3dc; box-shadow: 0 0 0 .45rem #8f6a45, 0 0 0 calc(.45rem + 3px) #1d1830, 0 .9rem 0 rgb(29 24 48 / .35); }
+#front h2 { margin: 0 0 .8rem; font-size: 1.6rem; font-weight: 600; text-align: center; }
+#front label { font-size: 1.05rem; font-weight: 600; }
+#front input { border: 2.5px solid #1d1830; border-radius: .9rem; background: #fffaf0; font: 700 1.1rem/1.2 Nunito, sans-serif; }
+#front fieldset { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: 1rem 0 .5rem; padding: 0; border: 0; }
+#front legend { margin-bottom: .3rem; padding: 0; font-size: 1.05rem; font-weight: 600; }
+#front fieldset label { position: relative; }
+#front fieldset input { position: absolute; inset: 0; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#front fieldset span { display: grid; place-items: center; min-height: 2.8rem; border: 2.5px solid #1d1830; border-radius: .9rem; background: #fffaf0; }
+#front fieldset label:hover span { background: var(--button-top); }
+#front fieldset input:checked + span { background: #8fd8c4; }
+#front fieldset input:focus-visible + span { outline: 3px solid #2f7f83; outline-offset: 2px; }
+#front .tells { display: block; min-height: 1.3em; }
+#front footer { display: flex; justify-content: space-between; gap: .8rem; margin-top: 1.2rem; }
+#front .back { background: #fffaf0; box-shadow: 0 .28rem 0 rgb(29 24 48 / .3); }
+#front [type=submit] { flex: 1; }
+#front ul { display: grid; gap: .6rem; margin: 0; padding: .2rem; max-height: 44vh; overflow: auto; list-style: none; }
+#front li { display: flex; align-items: center; gap: .5rem; min-height: 4rem; }
+#front li button { box-shadow: none; background: #fffaf0; border-width: 2.5px; }
+#front li button:hover { background: var(--button-top); }
+#front .play { flex: 1; min-width: 0; min-height: 4rem; display: flex; align-items: center; gap: .8rem; padding: .3rem .8rem; text-align: left; }
+#front .play svg { flex: none; width: 2.9rem; height: 2.9rem; stroke: #1d1830; stroke-width: 2; stroke-linejoin: round; }
+#front .play circle { stroke-width: 3.6; }
+#front .play span { min-width: 0; display: grid; }
+#front .play b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+#front .drop { width: 3rem; padding: 0; display: grid; place-items: center; }
+#front .drop svg { width: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#front li p { flex: 1; min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+#front li :is(.keep, .gone) { min-height: 2.8rem; padding: .3rem .8rem; font-size: 1.05rem; }
+#front li .gone { background: #e9a08c; }
+#front > p { margin: 0; max-width: 27rem; text-align: center; font: 800 1rem/1.4 Nunito, sans-serif; color: #fbf3dc; text-shadow: 0 1px 3px rgb(12 26 40 / .9); }
+/* Only the bar is left of the loading screen, below the buttons. */
+.at-front #loading h2 { display: none; }
+@media (max-height: 560px) { #front { padding-bottom: 3.6rem; gap: .6rem; } #front ul { max-height: 28vh; } #front .paper { padding-block: .8rem .9rem; } #front h2 { margin-bottom: .4rem; font-size: 1.3rem; } #front footer { margin-top: .5rem; } #front fieldset { margin: .4rem 0 .2rem; } #front fieldset span, #front input[name=title] { min-height: 2.3rem; } #front [data-page=new] h2 { display: none; } #front h1 { font-size: 2.4rem; } #front nav { grid-auto-flow: column; width: auto; } .at-front #loading .box { bottom: .8rem; } .at-front #loading .say { display: none; } }

@@ -4,6 +4,7 @@ import { AREAS } from './areas-map';
 import { CLIMB_AREAS, climbAt } from './climb';
 import type { Land } from './land';
 import { far } from './numbers';
+import type { LandmarkLook } from './things';
 import type { WimLineId } from './wim-lines';
 
 export interface HardPlace { /** From this level on Wim says nothing. */ readonly level?: number; readonly line: WimLineId }
@@ -29,6 +30,30 @@ export function hardGround({ map }: Pick<Land, 'map'>, x: number, z: number): Ha
   if (!wild?.area) return null;
   const id = AREAS[wild.area(x, z)]?.id ?? ((wild.hollow?.(x, z) ?? 0) > 0.5 ? 'hollow' : wild.start && !wild.start(x, z) ? 'woods' : null);
   return isHardId(id) ? id : null;
+}
+/** The looks of the old stones, and how close to one you are when its eye glows, in tiles. */
+export const BORDER_LOOKS = ['watcher', 'leaner', 'stump'] as const satisfies readonly LandmarkLook[];
+export type BorderLook = (typeof BORDER_LOOKS)[number];
+export const isBorderLook = (look: unknown): look is BorderLook => BORDER_LOOKS.some(l => l === look);
+export const NEAR_STONES = 6;
+/** So far before the line through such a stone Wim warns you, in tiles. Becca asked for one step. */
+const STEP_BEFORE = 1.2;
+/** The hard ground that you are one step away from beside an old stone. null: no stone is near, you are further off, or you are already in it or come out of it. */
+export function pastStones(land: Pick<Land, 'map' | 'things'>, x: number, z: number): HardId | null {
+  let here: number | null = null;
+  for (const thing of land.things.values()) {
+    if (thing.kind !== 'landmark' || !isBorderLook(thing.state.look) || far(thing, { x, z }) > NEAR_STONES) continue;
+    here ??= hardness(hardGround(land, x, z));
+    // The way in is where most of the harder ground around the stone lies.
+    let id: HardId | null = null, inX = 0, inZ = 0;
+    for (const out of [3, 5]) for (let i = 0; i < 12; i++) {
+      const dx = Math.sin(i / 6 * Math.PI), dz = Math.cos(i / 6 * Math.PI), there = hardGround(land, thing.x + dx * out, thing.z + dz * out);
+      if (hardness(there) > here) { id ??= there; inX += dx; inZ += dz; }
+    }
+    const long = Math.hypot(inX, inZ);
+    if (id && long > 0 && ((thing.x - x) * inX + (thing.z - z) * inZ) / long <= STEP_BEFORE) return id;
+  }
+  return null;
 }
 /** How hard it is there on such land: the levels that Becca gave the areas. */
 const LEVELS: { readonly [place in HardId]?: number } = { woods: 2.5, hollow: 3, giants: 4, birches: 4, brook: 4, flowers: 5, caps: 5, shelves: 5, puffs: 5, glow: 6 };

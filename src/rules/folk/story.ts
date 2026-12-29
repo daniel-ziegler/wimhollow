@@ -47,6 +47,7 @@ export const CAST: Record<FolkName, Cast> = {
 export const TAGS = {
   noticing: { trust: 2, hurt: 0 }, comfort: { trust: 2, hurt: 0 }, gentle: { trust: 1, hurt: 0 }, quiet: { trust: 1, hurt: 0 },
   sorry: { trust: 0, hurt: 0 }, neutral: { trust: 0.5, hurt: 0 }, flattery: { trust: 0, hurt: 0 }, tease: { trust: 0, hurt: 0 }, repeat: { trust: 0, hurt: 0 }, trick: { trust: 0, hurt: 0 },
+  /** Means well, but skips over how they feel. Only for what people pick (choices.ts). */ missing: { trust: 0, hurt: 0 },
   demand: { trust: -1, hurt: 1 }, blame: { trust: -2, hurt: 2 },
 } as const;
 export type Tag = keyof typeof TAGS;

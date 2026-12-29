@@ -1,3 +1,4 @@
+import { solidsOf } from './big-trunks';
 import { along, stepOf } from './station';
 import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
 import { CHUNK, oakFoot } from './forest';
@@ -65,7 +66,7 @@ export class Land {
       const key = this.key(Math.floor(item.x), Math.floor(item.z));
       this.sceneryByTile.set(key, [...(this.sceneryByTile.get(key) ?? []), item]);
     }
-    for (const solid of map.solids ?? []) {
+    for (const solid of solidsOf(map)) {
       const key = this.key(Math.floor(solid.x), Math.floor(solid.z)), there = this.solidsByTile.get(key);
       if (there) there.push(solid); else this.solidsByTile.set(key, [solid]);
     }
@@ -378,11 +379,14 @@ export class Land {
     }
     // Slide around round things, more than once so that corners between two of them settle.
     // The ends of walls come later, or you would catch on every joint of a long wall.
+    let touched: Circle | undefined, wedged = false;
     for (let pass = 0; pass < 3; pass++) for (const s of this.solidsNear(x, z)) {
       if (pass === 0 && s.tip) continue;
       const dx = x - s.x, dz = z - s.z, gap = Math.hypot(dx, dz), need = s.radius + PLAYER_RADIUS;
-      if (gap < need && gap > 1e-6) { x = s.x + (dx / gap) * need; z = s.z + (dz / gap) * need; }
+      if (gap < need && gap > 1e-6) { x = s.x + (dx / gap) * need; z = s.z + (dz / gap) * need; wedged ||= touched !== undefined && touched !== s; touched = s; }
     }
+    // Between two round things, such as two roots, the one would push you back out of the corner and you would walk in again, over and over. Whoever stands in one already is still pushed out.
+    wedged &&= !move.pull && this.canWalk(body.x, body.z);
     const beyond = this.beyond(x, z);
     if (!person && beyond !== this.beyond(body.x, body.z)) return;
     // The mountain's cliffs already keep people off just before the line where the painted land begins. Asked only past that line, they would be moved back over it
@@ -403,7 +407,7 @@ export class Land {
     }
     // Slide along water and the world's edge. A cliff never moves anyone against the way they walk, or they would shake in its corners.
     const goes = (toX: number, toZ: number) => {
-      if ((atCliff && (toX - body.x) * move.dx + (toZ - body.z) * move.dz < 1e-6) || !this.canWalk(toX, toZ)) return false;
+      if (((atCliff || wedged) && (toX - body.x) * move.dx + (toZ - body.z) * move.dz < 1e-6) || !this.canWalk(toX, toZ)) return false;
       body.x = toX; body.z = toZ;
       return true;
     };
