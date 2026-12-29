@@ -8,11 +8,12 @@ import { GUIDE_NOTE, ownStep, ownStepNote } from '../src/rules/features/guide-st
 import { allFences, holds } from '../src/rules/features/puzzle-board';
 import { CAIRN_PLACE_IDS, gardensOf, puzzlesAt } from '../src/rules/features/puzzle-places';
 import { isPatchTime, openStep } from '../src/rules/features/patch-steps';
+import { gainXp, levelOf, xpUpTo } from '../src/rules/features/levels';
 import { teach, trickle } from '../src/rules/features/teaching';
 import { RECIPES, recipesOf } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { isPatch } from '../src/rules/patchwork';
-import { PATCH_STEPS } from '../src/rules/patch-order';
+import { FROM_LEVEL, PATCH_STEPS } from '../src/rules/patch-order';
 import { INTRO_KEEPS } from '../src/rules/teaches';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
@@ -29,6 +30,7 @@ function world() {
   return {
     adventure, ada, step: () => ownStep(adventure, ada),
     wait(ms: number) { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; room.step(); } },
+    ask(feature: string, ask: object) { line.message(JSON.stringify({ t: 'ask', feature, ask })); },
     solve(id: string) {
       const garden = gardens.find(g => g.id === id)!;
       adventure.moveTo(ada, garden.x + 3, garden.z + 3);
@@ -113,6 +115,11 @@ it('teaches every patch after the trail, step by step', () => {
   // And once all have come, fights bring whatever no puzzle is left for.
   for (const { id } of PATCH_STEPS) openStep(w.adventure, w.ada, id);
   w.adventure.give(w.ada, { blue_pendant: 1 });
+  // The strongest wait for a high level. Shrines need real chance to find their places, which this world doesn't have, so it gets some.
+  gainXp(w.adventure, w.ada, xpUpTo(10), 'fight');
+  for (let i = 0; i < 9; i++) w.adventure.add('shrine', w.ada.x, w.ada.z, { name: `test-${i}` });
+  for (const { id, x, z } of w.adventure.thingsOf('shrine')) { w.adventure.moveTo(w.ada, x + 1.5, z); w.ask('levels', { shrine: id }); }
+  expect(levelOf(w.adventure, w.ada)).toBeGreaterThanOrEqual(Math.max(...Object.values(FROM_LEVEL)));
   for (let i = 0; i < 1000; i++) trickle(w.adventure, w.ada);
   expect(left()).toEqual([]);
 }, 120_000);
