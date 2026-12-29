@@ -32,7 +32,7 @@ const NEWER: Partial<Record<ImpKind, Kind>> = { cub: THISTLE_CUB, fleecer: WOOLG
 export const hasNewer = (kind: ImpKind) => kind in NEWER;
 /** The numbers of a plain one: today's, or those of its new version while that is tried. */
 export const plainOf = (kind: ImpKind): Kind => (REMADE.on && NEWER[kind]) || IMP_KINDS[kind];
-/** Its numbers, with what its tier and its traits make of them (ranks.ts). Health and damage are still the plain ones there: ask `fullHealth` and `blowOf`. */
+/** Its numbers, with what its step on the ladder makes of them (ranks.ts). Health and damage are still the plain ones there: ask `fullHealth` and `blowOf`. */
 export const kindOf = (imp: { readonly kind: ImpKind; readonly rank?: number }): Kind => (imp.rank ? ranked(imp.kind, imp.rank) : plainOf(imp.kind));
 /** What it does before a blow lands. */
 const WINDS: ReadonlySet<ImpState> = new Set(['wind', 'peek', 'bounce', 'crouch', 'snarl', 'brace', 'emerge']);
@@ -46,7 +46,7 @@ FORGET.push(() => known.clear());
 function ranked(id: ImpKind, rank: number): Kind {
   const key = `${id} ${rank}`, old = known.get(key);
   if (old) return old;
-  const own = plainOf(id), power = powerOf(rank), size = 1 + (power.size - 1) * shareOf(own.hp), made: Kind = {
+  const own = plainOf(id), power = powerOf(id, rank), size = 1 + (power.size - 1) * shareOf(own.hp), made: Kind = {
     ...own, power: { ...power, size }, radius: own.radius * size, target: own.target * size, bite: own.bite * size * power.reach, range: own.range * power.reach, leap: own.leap * power.reach,
     speed: own.speed * power.speed, stroll: own.stroll * power.speed, sight: Math.max(own.sight, power.spots), lose: own.lose * power.chase, roam: own.roam * power.chase,
     hurt: own.hurt * power.dazed, together: own.together + power.together,

@@ -6,9 +6,11 @@ import { GRANDS } from '../areas-map';
 import type { Spot } from '../hollow';
 import type { Land } from '../land';
 import type { Scenery } from '../map';
-import { beside, fromMiddle } from './cairns';
+import { risesOn, signOf } from '../cave';
+import { beside, fromMiddle, oldCairns } from './cairns';
+import { thingOfOld } from './cave-doors';
 import type { Feature } from './feature';
-import { ALL_GARDENS } from './puzzle-places';
+import { ALL_GARDENS, gardensOf } from './puzzle-places';
 
 /** How far up the screen something a tile tall reaches on the ground behind it, because the camera looks 40 degrees down. */
 const BEHIND = 1.19;
@@ -30,6 +32,9 @@ export function puzzleGround(adventure: Adventure): { middle: Spot; spots: Spot[
     for (let a = -wide; a <= wide; a += 0.5) for (let d = -deep; d <= deep; d += 0.5) if ((a / wide) ** 2 + (d / deep) ** 2 <= 1) spots.push(beside(middle, a, d + down));
     return { middle, spots };
   };
+  // Where they come out of the ground: the round stone, the cave that comes after it, and the stone with the sign.
+  const old = adventure.gear && risesOn(adventure.land.map) ? [...gardensOf(adventure.land.map, true), ...oldCairns(adventure.land.map)] : [];
+  if (old.length) return old.flatMap(o => (thingOfOld(adventure, o) ? [{ middle: { x: o.x, z: o.z }, spots: [...disk(o, Math.max(3.1, o.wide / 2 + 0.2), Math.max(2.9, o.deep / 2 + 0.2)).spots, signOf(o)] }] : []));
   return [
     ...adventure.thingsOf('garden').flatMap(t => { const garden = ALL_GARDENS.find(g => g.id === t.state.board); return garden ? [disk(t, garden.wide / 2 + 0.2, garden.deep / 2 + 0.2)] : []; }),
     // The piles, and the finished cairns behind them.

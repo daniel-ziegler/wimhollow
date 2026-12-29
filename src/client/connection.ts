@@ -3,7 +3,7 @@ import type { WorldName } from '../rules/lands';
 import { Drops } from './drops';
 import { CLOSE, type ClientMessage, type ServerMessage } from '../rules/protocol';
 
-export type Ending = 'elsewhere' | 'idle' | 'full' | 'outside' | 'fresh';
+export type Ending = 'elsewhere' | 'idle' | 'full' | 'outside' | 'fresh' | 'gone' | 'removed';
 interface Events {
   message(message: ServerMessage): void;
   /** Dropped, and trying again. */
@@ -25,12 +25,16 @@ export class Connection {
   private lastCheck = 0;
   private stopped = false;
   private openedAt: number | null = null;
+  /** The server took us in. A friends' world that was asleep only starts once it knows who is there. */
+  private inside = false;
   private readonly drops = new Drops();
   private readonly watch: number;
 
   constructor(private readonly world: WorldName, private readonly name: string, private readonly events: Events,
     /** Where you are, once you have been in the world. */
-    private readonly at: () => { x: number; z: number } | null = () => null) {
+    private readonly at: () => { x: number; z: number } | null = () => null,
+    /** A world for friends instead of one that has a name (friends.ts). */
+    private readonly friends: { readonly id: string; readonly secret: string } | null = null) {
     this.watch = window.setInterval(() => this.check(), 1000);
     // Phones freeze pages in the background, so look at once when the page or the network comes back.
     document.addEventListener('visibilitychange', this.wake);
@@ -65,23 +69,25 @@ export class Connection {
     const now = performance.now(), pause = now - this.lastCheck;
     this.lastCheck = now;
     if (!this.socket) return;
-    const starting = this.socket.readyState === WebSocket.CONNECTING;
+    const starting = !this.inside && (this.friends !== null || this.socket.readyState === WebSocket.CONNECTING);
     // While the page was busy making the land it couldn't hear anything either. What came meanwhile is heard right after this. A longer pause is a page that was put away.
     if (pause > BEAT_MS / 2 && pause < 30_000 && !starting) this.lastHeard = Math.max(this.lastHeard, now - BEAT_MS);
     if (now - this.lastHeard > (starting ? START_MS : BEAT_MS * 2.5)) { this.lost(0, starting ? 'The world did not start' : 'Heard nothing'); return; }
-    if (now - this.lastSent > HEARTBEAT_MS) this.send({ t: 'here' });
+    if (this.inside && now - this.lastSent > HEARTBEAT_MS) this.send({ t: 'here' });
   }
 
   private open() {
-    this.lastHeard = performance.now(); this.openedAt = null;
-    const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/world?name=${this.world}`);
+    this.lastHeard = performance.now(); this.openedAt = null; this.inside = false;
+    const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/world?${this.friends ? `friends=${this.friends.id}` : `name=${this.world}`}`);
     this.socket = socket;
-    socket.onopen = () => { this.lastHeard = this.openedAt = performance.now(); const at = this.at(); this.send({ t: 'hello', name: this.name, ...(at && { at: { x: at.x, z: at.z } }) }); };
+    socket.onopen = () => { this.lastHeard = this.openedAt = performance.now(); const at = this.at(); const hello: ClientMessage = { t: 'hello', name: this.name, ...(at && { at: { x: at.x, z: at.z } }) };
+      // In what is said and not in the address, because addresses are written down in many places.
+      this.send(this.friends ? { ...hello, secret: this.friends.secret } as ClientMessage : hello); };
     socket.onmessage = event => {
       if (this.socket !== socket) return;
       this.lastHeard = performance.now();
       const message = JSON.parse(event.data) as ServerMessage;
-      if (message.t === 'welcome') { this.failures = 0; this.drops.back(); }
+      if (message.t === 'welcome') { this.inside = true; this.failures = 0; this.drops.back(); }
       this.events.message(message);
     };
     socket.onclose = event => {
@@ -90,6 +96,8 @@ export class Connection {
       else if (event.code === CLOSE.idle) this.end('idle');
       else if (event.code === CLOSE.full) this.end('full');
       else if (event.code === CLOSE.fresh) this.end('fresh', event.reason);
+      else if (event.code === CLOSE.gone) this.end('gone');
+      else if (event.code === CLOSE.removed) this.end('removed');
       else this.lost(event.code, event.reason);
     };
   }
@@ -108,7 +116,7 @@ export class Connection {
 
   /** A refused WebSocket doesn't say why, so after a few failures ask whether our pass still works. */
   private async reopen() {
-    if (this.failures >= 3) {
+    if (this.failures >= 3 && !this.friends) {
       const state = await status();
       if (this.stopped || this.socket) return;
       if (state === 'outside' || state === 'not-set-up') { this.end('outside'); return; }

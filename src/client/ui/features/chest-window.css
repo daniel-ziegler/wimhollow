@@ -13,8 +13,6 @@
 @keyframes wim-floats { from { transform: translateY(2px); } to { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { #bag .wim-line, #bag .wim-line .wim { animation: none; } }
 
-/* What a drag would land in. */
-.dragging #bag .takes .lining { border-color: var(--button-top); }
 
 /* As a window: the same sizes as the items beside it. */
 #hud .chest.windowed { --p: clamp(.6px, min(100vw / 1600, 100dvh / 950), .9px); --pocket: clamp(.42px, min(100vw / 3050, 100dvh / 1850), .54px); }

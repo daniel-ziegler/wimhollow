@@ -52,7 +52,7 @@ export const levels: StartScreen = app => {
     if (hides) return null;
     const { x, z } = game.position, fight = fightOf(game);
     let best: Thing | null = null, far = REACH;
-    for (const thing of game.land.things.values()) if (thing.kind === 'shrine') { const d = Math.hypot(thing.x - x, thing.z - z); if (d < far) { best = thing; far = d; } }
+    for (const thing of game.land.ofKind('shrine')) { const d = Math.hypot(thing.x - x, thing.z - z); if (d < far) { best = thing; far = d; } }
     return best && !fight.isDown && !fight.nearest(x, z, ANGRY, true) ? best : null;
   }
   const canUse = (shrine: Thing) => !hasUsed(game, shrine) && standingOf(game).ready > 0;

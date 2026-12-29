@@ -12,6 +12,7 @@ import { effectLines, type Does } from '../effect';
 import { itemEffects } from '../item-effects';
 import './gear.css';
 import type { StartScreen } from './screen';
+import { hands } from '../../hands';
 
 const line = (paths: string) => `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 /** What an empty slot is for. */
@@ -31,11 +32,11 @@ export function backIn({ worn, lastWorn, bag }: Game, slot: WearSlot): ItemId | 
  * back: what a right click brings back into an empty slot, which shows faintly there.
  * call: a sign over a slot.
  * abilities: with what each slot's ability is up to, for the slots beside the bar. Without a weapon that is your fist. */
-export function gearSlots(worn: Worn, picked: ItemId | null, press = 'Press to take it off', withGear = false, abilities = false, back: (slot: WearSlot) => ItemId | null = () => null, call: { readonly [S in WearSlot]?: string } = {}): string {
+export function gearSlots(worn: Worn, press = 'Press to take it off', withGear = false, abilities = false, back: (slot: WearSlot) => ItemId | null = () => null, call: { readonly [S in WearSlot]?: string } = {}): string {
   return `<div class="gear" role="group" aria-label="What you wear">${slotsOf(withGear).map(slot => {
     // A weapon for both hands takes the off-hand's slot too, which shows that and nothing of its own.
-    const item = heldIn(worn, slot), taken = item !== null && !worn[slot], lit = picked !== null && slotFor(picked) === slot, fist = abilities && slot === 'weapon' && !item, wants = !item && slot === 'offhand' && lacksQuiver(worn), was = item || fist || wants ? null : back(slot);
-    return `<div><button type="button" class="slot ${lit ? 'open-to' : ''} ${item || fist ? '' : 'bare'} ${taken ? 'taken' : ''} ${wants ? 'wants' : ''} ${was ? 'was' : ''}" data-at="wear-${slot}" data-wear="${slot}" ${item || fist || wants || was ? `data-tip="${taken ? `both-${item}` : item ?? (wants ? 'no-quiver' : was ? `was-${slot}` : 'fists')}"` : ''} aria-label="${WEAR[slot]}: ${taken ? `taken, because your ${ITEMS[item].name} needs both hands` : item ? `${ITEMS[item].name}. ${press}` : fist ? `Fists. ${press}` : wants ? 'empty. Your bow needs a quiver' : was ? `empty. A right click puts the ${ITEMS[was].name} back on` : 'empty'}">${item ? picture(item, false, true) : fist ? FIST : wants ? picture('wooden_quiver', false, true) : was ? picture(was, false, true) : ICONS[slot]}${abilities ? slotSigns(slot, (!item && !fist) || (item !== null && isQuiver(item))) : ''}${call[slot] ?? ''}</button><span>${WEAR[slot]}</span></div>${abilities && slot === 'weapon' ? rightSign(item) : ''}`;
+    const item = heldIn(worn, slot), taken = item !== null && !worn[slot], fist = abilities && slot === 'weapon' && !item, wants = !item && slot === 'offhand' && lacksQuiver(worn), was = item || fist || wants ? null : back(slot);
+    return `<div><button type="button" class="slot ${item || fist ? '' : 'bare'} ${taken ? 'taken' : ''} ${wants ? 'wants' : ''} ${was ? 'was' : ''}" data-at="wear-${slot}" data-wear="${slot}" ${item || fist || wants || was ? `data-tip="${taken ? `both-${item}` : item ?? (wants ? 'no-quiver' : was ? `was-${slot}` : 'fists')}"` : ''} aria-label="${WEAR[slot]}: ${taken ? `taken, because your ${ITEMS[item].name} needs both hands` : item ? `${ITEMS[item].name}. ${press}` : fist ? `Fists. ${press}` : wants ? 'empty. Your bow needs a quiver' : was ? `empty. A right click puts the ${ITEMS[was].name} back on` : 'empty'}">${item ? picture(item, false, true) : fist ? FIST : wants ? picture('wooden_quiver', false, true) : was ? picture(was, false, true) : ICONS[slot]}${abilities ? slotSigns(slot, (!item && !fist) || (item !== null && isQuiver(item))) : ''}${call[slot] ?? ''}</button><span>${WEAR[slot]}</span></div>${abilities && slot === 'weapon' ? rightSign(item) : ''}`;
   }).join('')}</div>`;
 }
 
@@ -59,7 +60,7 @@ export const toolSlots = (bag: Readonly<Items>, building: boolean, call: string)
 }).join('')}</div>`;
 
 /** What someone was given to wear, said by moments.ts together with whatever came with it. */
-const saysOf = (item: ItemId, withGear: boolean): string => itemInfo(item).dash ? 'Now you can dash!' : isQuiver(item) ? 'Bows need a quiver in the off-hand now. Here is yours!' : energyIn(item) ? `Spirit energy! ${matchMedia('(pointer: coarse)').matches ? 'It powers the round buttons of your weapon and your pendant.' : 'It powers right click and Shift.'}` : item === 'fire_pendant' ? `${matchMedia('(pointer: coarse)').matches ? 'The Fireball button' : withGear ? 'Shift' : 'Right click or the comma key'} throws a fireball!` : '';
+const saysOf = (item: ItemId, withGear: boolean): string => itemInfo(item).dash ? 'Now you can dash!' : isQuiver(item) ? 'Bows need a quiver in the off-hand now. Here is yours!' : energyIn(item) ? `Spirit energy! ${hands.touch ? 'It powers the round buttons of your weapon and your pendant.' : 'It powers right click and Shift.'}` : item === 'fire_pendant' ? `${hands.touch ? 'The Fireball button' : withGear ? 'Shift' : 'Right click or the comma key'} throws a fireball!` : '';
 export const gear: StartScreen = ({ game }) => ({
   news(news) { const m = news as GearNews; if ('found' in m) moments.got(m.found, saysOf(m.found, game.gear)); },
 });

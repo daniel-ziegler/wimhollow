@@ -1,16 +1,20 @@
 // The places that the map marks once you have seen them, each with an icon and a short name: bosses, puzzles and big landmarks. map.ts leaves out the others.
 // To put your own there, add a function to PLACES. The map draws the icon, and shows the name when someone points at it or taps it.
 import { placeOf } from '../../../rules/features/cairns';
+import { isMiddle } from '../../../rules/features/beach-gate';
 import { besideRiver } from '../../../rules/features/canoe';
 import { FOLK, folkPlaces } from '../../../rules/features/folk';
 import { puzzlesAt } from '../../../rules/features/puzzle-places';
 import type { ImpKind } from '../../../rules/features/kinds';
 import { ruinOf } from '../../../rules/features/ruin';
 import type { WorldMap } from '../../../rules/map';
+import type { ThingState } from '../../../rules/things';
 import { fromMarket } from '../../../rules/market';
 import { fromMountain } from '../../../rules/mountain';
 import { fallsAt } from '../../../rules/waterfall';
+import { CAVE, caveIn, isGiven, risesOn } from '../../../rules/cave';
 import { FENCINGS } from '../../fencing';
+import { farmMarks } from '../../goals';
 import type { Game } from '../../game';
 import { hasUsed, shrineFor } from '../../levels';
 import type { IconName } from './map-icons';
@@ -27,10 +31,14 @@ export interface MapPlace {
   boss?: true;
   /** You are told to go there now. So it shows at the edge of the small map while it is further away. */
   wanted?: boolean;
+  /** Also where nobody has been yet. */
+  unseen?: true;
   /** Paler, for what is finished or used up. */
   faded?: boolean;
 }
 
+/** What the cave of a solved puzzle changes about its mark: bright until somebody has opened what it keeps. */
+const ofCave = (state: ThingState | undefined): Partial<MapPlace> => (state && caveIn(state) !== CAVE.none && !isGiven(state) ? { name: 'Old cave', faded: false, line: 'Something waits inside.' } : {});
 const REGION_ICONS: { readonly [K in ImpKind]?: IconName } = { imp: 'camp', cub: 'thistle', thistlurk: 'thistle', hive: 'honey', totter: 'caps', whirl: 'spin', bellstilt: 'bell' };
 const rides = new WeakMap<WorldMap, { x: number; z: number } | null>();
 /** Where the stage of the canoe begins, looked for once because that takes a moment. */
@@ -45,7 +53,8 @@ const reviewed = ({ gear, land: { map, things } }: Game): MapPlace[] => {
   return [
     { ...map.spawn, icon: 'start', name: 'Start', line: 'Everyone begins here.' },
     ...[...things.values()].flatMap((t): MapPlace[] => (t.kind === 'trader' ? [{ x: t.x, z: t.z, icon: 'trader', name: 'Ondalo', line: 'The trader at the end of the river.' }]
-      : t.kind === 'moon_door' ? [{ x: t.x, z: t.z, icon: 'moon', name: 'Moon door', line: t.state.open ? 'It is open.' : 'It opens with a moon piece.' }] : [])),
+      : t.kind === 'moon_door' ? [{ x: t.x, z: t.z, icon: 'moon', name: 'Moon door', line: t.state.open ? 'It is open.' : 'It opens with a moon piece.' }]
+      : t.kind === 'beach_gate' && isMiddle(t) ? [{ x: t.x, z: t.z, icon: 'gate', name: 'Driftwood gate', line: t.state.open ? 'It is open.' : 'It is barred on the side of the beach.' }] : [])),
     ...(map.market ? [{ ...fromMarket(0, 0), icon: 'market' as const, name: 'Ruined market' }] : []),
     ...(ride ? [{ ...ride, icon: 'canoe' as const, name: 'Canoe ride', line: 'From here down the river to the beach.' }] : []),
   ];
@@ -55,22 +64,29 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   ({ gear, land: { map: { mantis } } }) => (gear && mantis ? [{ x: mantis.x, z: mantis.z, icon: 'seamantis', name: 'The Seamantis', line: 'Someone sleeps in all that silk.', boss: true }] : []),
   ({ gear, land: { map: { ram } } }) => (gear && ram ? [{ x: ram.x, z: ram.z, icon: 'bellwether', name: 'The Tollstorm', line: 'It sleeps very deeply.', boss: true }] : []),
   ({ land: { map: { boss } } }) => (boss ? [{ x: boss.x, z: boss.z, icon: 'wartlock', name: 'The Wartlock', line: 'Something snores in that shell.', boss: true }] : []),
+  // For the farming goal: where to fill the pail.
+  game => { const { pond } = farmMarks(game); return pond ? [{ ...pond, icon: 'waterfall', name: 'Water', line: 'Fill your pail here.', wanted: true, unseen: true }] : []; },
   game => (WHOLE ? reviewed(game) : []),
   // The gardens in the forest stay a surprise until the way there opens.
-  ({ land: { things } }) => {
-    const boards = new Set<unknown>();
-    for (const thing of things.values()) if (thing.kind === 'garden' && !thing.state.gone && !thing.state.waits) boards.add(thing.state.board);
-    return FENCINGS.filter(f => (f.open || WHOLE) && boards.has(f.garden.id)).map(({ garden: { x, z }, solved }) => ({ x, z, icon: 'garden' as const, name: 'Fence puzzle', faded: solved, ...(solved && { line: 'Solved.' }) }));
+  ({ land }) => {
+    const boards = new Map<unknown, ThingState>();
+    for (const { state } of land.ofKind('garden')) if (!state.waits) boards.set(state.board, state);
+    return FENCINGS.filter(f => (f.open || f.garden.cave || WHOLE) && boards.has(f.garden.id)).map(({ garden: { x, z, id }, solved }) => ({ x, z, icon: 'garden' as const, name: 'Fence puzzle', faded: solved, ...(solved && { line: 'Solved.' }), ...ofCave(boards.get(id)) }));
   },
   // Worlds with gear have several.
-  ({ land: { things } }) => [...things.values()].filter(t => t.kind === 'cairns').map(thing => {
-    const { x, z, state: { solved, step } } = thing, place = placeOf(thing), all = puzzlesAt(place), done = all.filter(puzzle => Number(puzzle.split(':')[1] ?? Infinity) < Number(step)).length;
-    return { x, z, icon: 'cairns' as const, name: 'Stone puzzle', faded: solved === true, ...(solved === true ? { line: 'Solved.' } : all.length > 1 && { line: `${done} of ${all.length} solved.` }) };
+  ({ land }) => [...land.ofKind('cairns')].map(thing => {
+    const { x, z, state: { solved, step } } = thing, place = placeOf(thing), all = risesOn(land.map) ? [] : puzzlesAt(place), done = all.filter(puzzle => Number(puzzle.split(':')[1] ?? Infinity) < Number(step)).length;
+    return { x, z, icon: 'cairns' as const, name: 'Stone puzzle', faded: solved === true, ...(solved === true ? { line: 'Solved.' } : all.length > 1 && { line: `${done} of ${all.length} solved.` }), ...ofCave(thing.state) };
   }),
   // Bright while you can still use them, and pale after that.
   game => { const next = shrineFor(game); return [...game.land.things.values()].filter(t => t.kind === 'shrine').map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: 'shrine', name: 'Shrine', line: used ? 'You have used it.' : 'Level up here once.', wanted: shrine === next, faded: used }; }); },
   // The areas of the wide land.
-  ({ gear, land: { map: { places } } }) => (gear && places ? places.regions.map(({ kind, x, z, name, line }) => ({ x, z, icon: REGION_ICONS[kind] ?? 'camp', name, line })) : []),
+  game => {
+    const { gear, land: { map: { places } } } = game;
+    if (!gear || !places) return [];
+    const { homes } = farmMarks(game);
+    return places.regions.map(region => { const { kind, x, z, name, line } = region; return { x, z, icon: REGION_ICONS[kind] ?? 'camp', name, line, ...(homes.includes(region) && { wanted: true, unseen: true as const }) }; });
+  },
   ({ land: { map: { wild } } }) => (wild?.hollowAt ? [{ x: wild.hollowAt.x, z: wild.hollowAt.z, icon: 'mushroom', name: 'Mushroom Hollow' }] : []),
   ({ gear, land: { map } }) => (FOLK.on && gear && map.wild?.falls ? [{ ...folkPlaces(map).homes.moth, icon: 'moth', name: 'Moth', line: 'You can talk to her.' }, { ...folkPlaces(map).homes.heron, icon: 'heron', name: 'Heron', line: 'You can talk to him.' }] : []),
   ({ land: { things } }) => { const ruin = ruinOf(things.values()); return ruin ? [{ x: ruin.x, z: ruin.z, icon: 'ruin', name: 'Old ruin' }] : []; },

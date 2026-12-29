@@ -26,9 +26,9 @@ const CREWS: { readonly [K in ImpKind]: { readonly forest?: Crews; readonly holl
   totter: { forest: [['totter', 'imp', 'imp', 'imp', 'totter']], hollow: [['totter', 'whirl', 'imp', 'imp', 'whirl'], ['totter', 'imp', 'imp', 'imp', 'totter']] },
   whirl: { forest: [['whirl', 'imp', 'whirl', 'imp', 'imp']], hollow: [['whirl', 'imp', 'totter', 'imp', 'whirl'], ['whirl', 'totter', 'imp', 'imp', 'whirl']] },
   bellstilt: { hollow: [['bellstilt', 'whirl', 'imp', 'imp', 'totter'], ['bellstilt', 'imp', 'imp', 'whirl', 'imp']] },
-  // The imps keep people busy while the horn takes aim, and stones close the ways out along which it blows.
-  oompaw: { mountain: [['oompaw', 'imp', 'imp', 'imp', 'imp'], ['oompaw', 'moletain', 'imp', 'imp', 'imp']] },
-  moletain: { mountain: [['moletain', 'oompaw', 'imp', 'imp', 'imp'], ['moletain', 'imp', 'imp', 'imp', 'imp']] },
+  // The horn blows its blast off the stones and off the Grumpeak, so the two are together in most camps. The imps keep people busy meanwhile.
+  oompaw: { mountain: [['oompaw', 'moletain', 'imp', 'imp', 'imp'], ['oompaw', 'moletain', 'imp', 'moletain', 'imp'], ['oompaw', 'imp', 'imp', 'imp', 'imp']] },
+  moletain: { mountain: [['moletain', 'oompaw', 'imp', 'imp', 'imp'], ['moletain', 'oompaw', 'imp', 'imp', 'oompaw'], ['moletain', 'imp', 'imp', 'imp', 'imp']] },
   fleecer: { mountain: [['fleecer', 'imp', 'imp', 'fleecer', 'imp'], ['fleecer', 'oompaw', 'imp', 'imp', 'imp']] },
   // It leads nobody.
   netter: {},

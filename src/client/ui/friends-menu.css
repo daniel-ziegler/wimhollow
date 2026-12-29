@@ -1,0 +1,21 @@
+/* The page about friends in the menu behind Escape (menu.css has the paper around it). */
+#menu .friends { display: none; font: 600 1rem/1.3 Fredoka, sans-serif; }
+#menu .with-friends .friends { display: block; }
+#menu .with-friends :is(.row, .leave, .goes-on) { display: none; }
+#menu .with-friends .back.home { display: block; margin: .8rem auto 0; }
+#menu .friends > b { display: block; margin-bottom: .5rem; text-align: center; font-size: 1.15rem; overflow-wrap: anywhere; }
+#menu .friends small { font: 700 .85rem/1.3 Nunito, sans-serif; color: #6b5138; }
+#menu .friends .code { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 .6rem; padding: .5rem .8rem; border: 2.5px solid #1d1830; border-radius: .9rem; background: #fffaf0; }
+#menu .friends .code b { grid-row: 2; font-size: 1.35rem; letter-spacing: .06em; user-select: all; -webkit-user-select: all; }
+#menu .friends .code button { grid-area: 1 / 2 / 3 / 3; background: var(--button); }
+#menu .friends ul { display: grid; gap: 0; margin: .5rem 0 0; padding: 0; list-style: none; }
+#menu .friends li { display: flex; align-items: center; gap: .35rem; min-height: 3.1rem; border-top: 2px dashed #dcc9a0; }
+#menu .friends li:first-child { border-top: 0; }
+#menu .friends li > span { flex: 1; min-width: 0; display: grid; }
+#menu .friends li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+#menu .friends li:not(.here) b { opacity: .65; }
+#menu .friends li button { min-height: 2.2rem; padding: 0 .5rem; font-size: .88rem; }
+#menu .friends .more { display: flex; justify-content: space-between; gap: .5rem; margin-top: .7rem; }
+#menu .friends .sure { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; padding: .5rem 0; }
+#menu .friends .sure p { grid-column: 1 / 3; margin: 0; text-align: left; color: #1d1830; }
+#menu .friends .mine { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .6rem; margin-top: .6rem; padding-top: .6rem; border-top: 2px dashed #dcc9a0; }

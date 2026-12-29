@@ -3,7 +3,7 @@
 import { USE_REACH } from '../../../rules/config';
 import { removeWord } from '../../../rules/features/placing';
 import { isSeed, itemInfo, type ItemId } from '../../../rules/items';
-import { farFrom, useWord, type Thing } from '../../../rules/things';
+import { useWord, type Thing } from '../../../rules/things';
 import { wand } from '../../building';
 import { fightOf } from '../../fight';
 import { ghostAhead, ghostAt, glide, placing as hand, type Ghost } from '../../placing';
@@ -11,12 +11,13 @@ import { hint } from '../hints';
 import { label, overButton, type Use } from '../use';
 import './placing.css';
 import type { StartScreen } from './screen';
+import { hands } from '../../hands';
 
 /** How long you stay beside something before the button shows, so that it doesn't come up all over a garden as you walk. Q works at once. */
 const SHOWS_AFTER = 600;
 /** How long to hold it, how near an angry enemy hides it, and how high the sign floats over each see-through thing. */
 const HOLD_MS = 550, ANGRY = 5, OVER = { gem_seed: 1.55, workbench: 1.25, storage_chest: 0.95, planter: 0.8, planter_row: 0.8, long_planter: 0.8, garden_plot: 0.8, rain_chain: 2.7, shade_cover: 2, cooking_fire: 1.6, lantern: 1.55, canoe: 0.9, dewberry_seed: 1.35, bellsquash_seed: 1.2, moonmorel_seed: 1.3, cloudberry_seed: 1.3, starberry_seed: 1.2,
-  elderberry_seed: 1.65, lantern_gourd_seed: 1.75, acorn_squash_seed: 1.2, unicorn_carrot_seed: 1.2, bilberry_seed: 1.3, buckwheat_seed: 1.4, button_squash_seed: 1.2, heartbeet_seed: 1.2, moon_truffle_seed: 1.2, glowcap_seed: 1.2, rose_truffle_seed: 1.2 } as const;
+  elderberry_seed: 1.65, acorn_squash_seed: 1.2, unicorn_carrot_seed: 1.2, bilberry_seed: 1.3, buckwheat_seed: 1.4, heartbeet_seed: 1.2, glowcap_seed: 1.2 } as const;
 /** With something in hand E puts it down, unless a thing to use is even closer than this, in tiles. */
 const FIRST = 0.6;
 /** How long something has no room before it says why, so that it doesn't flicker as you walk past trees. */
@@ -40,14 +41,15 @@ export const placing: StartScreen = app => {
   /** What the last ghost was worked out from. */
   let key = '', looked = 0;
   let refused: number | null = null;
-  /** Why it can't go where you point. */
+  /** Why it can't go where you point. Or, below a cooking fire that can, that it can't grow there: it would only have to move later. */
   function refuse(now: number) {
-    const { ghost } = hand, why = ghost && !ghost.allowed ? ghost.why : undefined;
-    if (!why) { refused = null; app.pin(refusal, null); return; }
+    const { ghost } = hand, why = ghost && !ghost.allowed ? ghost.why : undefined, tight = ghost?.allowed === true && ghost.grows === false;
+    if (!why && !tight) { refused = null; app.pin(refusal, null); return; }
     refused ??= now;
-    const words = `Can’t go here: ${why}`;
+    const words = tight ? 'No room for a full kitchen' : `Can’t go here: ${why}`;
     if (refusal.textContent !== words) refusal.textContent = words;
-    app.pin(refusal, now - refused > SAYS_AFTER ? above({ ...ghost!, ...hand.shown }) : null);
+    refusal.classList.toggle('later', tight);
+    app.pin(refusal, now - refused > SAYS_AFTER ? { ...above({ ...ghost!, ...hand.shown }), ...(tight && { y: 0 }) } : null);
   }
   const place = () => { const { ghost } = hand; if (ghost) app.useItem(ghost.item, ghost); };
   function aim(now: number) {
@@ -66,12 +68,7 @@ export const placing: StartScreen = app => {
   function nearest(): Thing | null {
     const { x, z } = game.position;
     if (app.aimed || wand.out || document.body.matches('.at-pot, .at-table') || fight.isDown || fight.nearest(x, z, ANGRY, true)) return null;
-    let best: Thing | null = null, reach = USE_REACH;
-    for (const thing of game.land.things.values()) {
-      const far = farFrom(thing, { x, z });
-      if (far < reach && removeWord(thing)) { best = thing; reach = far; }
-    }
-    return best;
+    return game.land.nearestThing({ x, z }, USE_REACH, thing => removeWord(thing) !== null);
   }
   function takeBack(now: number, elapsed: number) {
     const thing = nearest();
@@ -81,7 +78,7 @@ export const placing: StartScreen = app => {
     }
     // With Q it is said for a few seconds and then not for a good while, because a base is full of these. Fingers need the button.
     // Over a lantern E already says so, while holding Q still works. At a workbench it is there every time, small, because people move theirs and looked for how.
-    const shows = near !== null && useWord(near) !== 'Pick up' && (since !== null || (now - came > SHOWS_AFTER && (matchMedia('(pointer: coarse)').matches || near.kind === 'workbench' || hint('take-back', elapsed) !== null)));
+    const shows = near !== null && useWord(near) !== 'Pick up' && (since !== null || (now - came > SHOWS_AFTER && (hands.touch || near.kind === 'workbench' || hint('take-back', elapsed) !== null)));
     app.pin(remove, near && shows ? { x: near.x, y: 0, z: near.z } : null);
     const full = since === null ? 0 : Math.min(1, (now - since) / HOLD_MS);
     remove.style.setProperty('--full', full.toFixed(2));

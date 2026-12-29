@@ -116,7 +116,7 @@ export class HiveFigure {
   get bare() { return Object.values(this.faces); }
   dispose() { this.flash.dispose(); }
 
-  /** Where its tier and traits show. */
+  /** Where its step on the ladder shows. */
   get spots(): Spots[] {
     const { flash, body } = this;
     return [{ flash, size: 1.1, head: { on: body, at: [0, 1.02, 0], wide: 0.29 }, brow: { on: body, at: [0.15, 0.68, 0.57], turn: 0.4 }, neck: { on: body, at: [0, 0.32, 0], wide: 0.4 }, back: { on: body, at: [0, 0.78, -0.4], wide: 0.34 },

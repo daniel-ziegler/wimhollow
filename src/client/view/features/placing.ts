@@ -1,6 +1,7 @@
 // The see-through plant or workbench where the one in your hand would go: in its own colors where it can, and red where it can't.
 import * as THREE from 'three';
 import type { ItemId } from '../../../rules/items';
+import { along, STATION, TURN } from '../../../rules/station';
 import type { Game } from '../../game';
 import { placing as hand } from '../../placing';
 import { inkGhost, ON_GROUND } from '../ink';
@@ -31,16 +32,37 @@ const RING: { readonly [I in ItemId]?: number } = { gem_seed: 0.55, workbench: 1
 /** How quickly it turns red and back, in milliseconds. */
 const TURNS_RED = 100;
 
+/** The ground that a cooking station covers once it has grown all the way, as a dashed line around it. In tiles: how far that is from its middle line, how thick the line is, and how long a dash and a gap are together. */
+const LATER = { far: 0.75, thick: 0.08, dash: 0.36 };
+function laterGround(): THREE.BufferGeometry {
+  const { far, thick, dash } = LATER, points = along({ x: 0, z: 0 }, STATION.length), [least, most] = [points[0]!, points.at(-1)!].map(p => p.x * Math.cos(TURN) - p.z * Math.sin(TURN)) as [number, number];
+  const long = most - least, round = Math.PI * far, all = 2 * (long + round), many = Math.round(all / dash), corners: number[] = [];
+  // Along one side, around the end, back and around the other.
+  const at = (s: number, out: number): [number, number] => {
+    const t = s % all, r = far + out;
+    if (t < long) return [least + t, -r];
+    if (t < long + round) { const a = (t - long) / far; return [most + Math.sin(a) * r, -Math.cos(a) * r]; }
+    if (t < 2 * long + round) return [most - (t - long - round), r];
+    const a = (t - 2 * long - round) / far; return [least - Math.sin(a) * r, Math.cos(a) * r];
+  };
+  for (let i = 0; i < many; i++) for (let k = 0; k < 3; k++) {
+    const from = (i + k * 0.2) * all / many, to = (i + (k + 1) * 0.2) * all / many, [a, b, c, d] = [at(from, 0), at(from, thick), at(to, thick), at(to, 0)];
+    for (const [x, z] of [a, c, b, a, d, c]) corners.push(x, 0.02, z);
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(corners, 3)).rotateY(TURN);
+}
+
 function live(_game: Game): Scene {
   const group = new THREE.Group(), made = new Map<ItemId, THREE.BufferGeometry>();
   // First only how near it is, so that you don't see its own back through its front.
   const near = new THREE.MeshBasicMaterial({ colorWrite: false }), paint = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthFunc: THREE.LessEqualDepth });
   const none = new THREE.BufferGeometry(), first = new THREE.Mesh(none, near), ghost = new THREE.Mesh(none, paint), veiled = inkGhost(COLORS.golds[2], {}), behind = new THREE.Mesh(none, veiled);
   const mark = new THREE.MeshBasicMaterial({ transparent: true, ...ON_GROUND }), ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), mark);
+  const plan = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, ...ON_GROUND }), later = new THREE.Mesh(laterGround(), plan); later.renderOrder = 1.9; later.visible = false; group.add(later);
   behind.renderOrder = 2; first.renderOrder = 3; ghost.renderOrder = 3.1; ring.renderOrder = 1.9;
   group.add(ring, behind, first, ghost); group.visible = false;
   const refused = new THREE.Color(COLORS.refused), white = new THREE.Color(0xffffff), gold = new THREE.Color(COLORS.golds[2]), light = new THREE.Color(COLORS.golds[3]);
-  let shown: ItemId | null = null, red = 0;
+  let shown: ItemId | null = null, red = 0, tight = 0;
   hand.moved = ({ x, z }) => { group.position.x = x; group.position.z = z; };
   return {
     group,
@@ -62,6 +84,9 @@ function live(_game: Game): Scene {
       ring.scale.setScalar((RING[at.item] ?? 0.62) * (1 + beat * 0.05));
       paint.color.lerpColors(white, refused, red); paint.opacity = 0.76 - red * 0.21 + beat * 0.08;
       mark.color.lerpColors(light, refused, red); mark.opacity = 0.85;
+      // Where a full kitchen will need room, red while something is in its way. The fire may still go there.
+      later.visible = at.grows !== undefined;
+      if (later.visible) { tight += ((at.grows ? 0 : 1) - tight) * (1 - Math.exp(-elapsed / TURNS_RED)); plan.color.lerpColors(light, refused, tight); plan.opacity = 0.8; }
       (veiled.uniforms.uColor!.value as THREE.Color).lerpColors(gold, refused, red);
     },
   };

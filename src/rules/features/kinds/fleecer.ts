@@ -5,6 +5,7 @@
 import { coatOf, dropCoat, stoneAt, takeCoat, takeTurn } from '../crag-stones';
 import type { Imp } from '../imps';
 import { isHeavy, type Kind, type KindStep } from './kind';
+import { moreOf } from './more';
 import type { Player } from '../../world';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
@@ -152,7 +153,7 @@ function think(F: Hunt, imp: Imp, step: KindStep): boolean {
       }
       if (t >= ends) {
         imp.vx *= 0.35; imp.vz *= 0.35;
-        const more = !imp.bitten && memory.leaps! < (bare ? leap.bareLeaps : leap.leaps) && who && far(who) < leap.most + 1.5 && sees(who);
+        const more = !imp.bitten && memory.leaps! < (bare ? leap.bareLeaps : leap.leaps) + moreOf('fleecer', imp.rank) && who && far(who) < leap.most + 1.5 && sees(who);
         if (more) { imp.dir = to(who); set('crouch'); return true; }
         memory.rests = bare ? leap.barePants : leap.pants; set('tired');
         return true;

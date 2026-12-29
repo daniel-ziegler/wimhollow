@@ -7,6 +7,7 @@ import { PLAYER_RADIUS, STEP_MS } from '../../config';
 import type { Player } from '../../world';
 import type { Imp } from '../imps';
 import type { Kind, KindStep } from './kind';
+import { moreOf } from './more';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const WHIRL = {
@@ -124,7 +125,7 @@ export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): b
       step.slow(12);
       if (who && t < WHIRLIGILL.wind - WHIRLIGILL.lock) imp.dir += clamp(wrap(step.to(who) - imp.dir), 0.35);
       imp.facing = imp.dir;
-      if (t >= WHIRLIGILL.wind) { memory.bounces = 0; memory.hit = 0; memory.sore = 0; memory.way = imp.dir; memory.even = 0; memory.gap = Infinity; memory.clock = now; memory.back = 0; memory.struck = 0; const { least, most } = (gear ? WHIRL_WITH_GEAR : WHIRL).sway; memory.sway = (adventure.random() < 0.5 ? -1 : 1) * (least + adventure.random() * (most - least)); step.set('rush'); }
+      if (t >= WHIRLIGILL.wind) { memory.runs = memory.again ? memory.runs! + 1 : 0; memory.again = 0; memory.bounces = 0; memory.hit = 0; memory.sore = 0; memory.way = imp.dir; memory.even = 0; memory.gap = Infinity; memory.clock = now; memory.back = 0; memory.struck = 0; const { least, most } = (gear ? WHIRL_WITH_GEAR : WHIRL).sway; memory.sway = (adventure.random() < 0.5 ? -1 : 1) * (least + adventure.random() * (most - least)); step.set('rush'); }
       return true;
     case 'rush': {
       /** Goes on this way, and begins to sway anew from there. */
@@ -145,7 +146,10 @@ export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): b
       memory.clock = now; memory.gap = Math.min(...[...adventure.players.values()].filter(p => step.may(p)).map(p => Math.hypot(p.x - seen.x, p.z - seen.z)));
       // While it hops back it hurts nobody, although people still see it come for a moment.
       if (!hops && now >= memory.hit!) for (const p of adventure.players.values()) if (Math.hypot(p.x - seen.x, p.z - seen.z) < WHIRL.touch * step.reach && step.may(p) && step.sees(p) && step.hurt(p, own.damage)) { memory.hit = now + WHIRL.again; if (gear) hopBack(imp, away(p, seen), WHIRL_WITH_GEAR.met); else off(away(p, seen)); }
-      if (memory.bounces! > WHIRL.bounces || t > spin) { memory.ready = now + WHIRLIGILL.tired + WHIRL.every; step.set('tired'); return true; }
+      if (memory.bounces! > WHIRL.bounces || t > spin) {
+        // A higher one takes another run-up at once.
+        if (who && memory.runs! < moreOf('whirl', imp.rank)) { memory.again = 1; imp.dir = step.to(who); step.set('wind'); return true; }
+        memory.ready = now + WHIRLIGILL.tired + WHIRL.every; step.set('tired'); return true; }
       const left = ((memory.back ?? 0) - now) / (memory.backFor || 1);
       if (left > 0) { imp.dir = memory.backWay!; fly(memory.backSpeed! * left); if (who && !memory.wall) memory.way = step.to(who); memory.even = t; return true; }
       fly(speed * Math.min(1, 0.4 + t / 250, gear ? 0.2 + (now - (memory.back ?? 0)) / WHIRL_WITH_GEAR.gains : 1));

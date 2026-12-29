@@ -26,7 +26,7 @@ export const AMOUNTS = {
   // Those beside ponds don't count: each pond has none, one or two by its size, see `reedsAtPonds` in gathering-wide.ts.
   reed: { meadow: 14, brook: 22 },
   glowcap: { hollow: 24, caps: 4, glow: 14, shelves: 4, puffs: 4, 'region-caps': 3, 'region-bells': 5 },
-  // Beside those of the first part of the Hollow, which `truffleSpots` in crow.ts picks.
+  // Golden acorns in the Hollow, see HOLLOW in gathering.ts. Beside those of the first part of it, which `truffleSpots` in crow.ts picks.
   rose_truffle: { caps: 6 },
   moon_moss: { hollow: 6, caps: 2, shelves: 12, 'region-bells': 1 },
   // Of the crops, each of these is a small patch. Raise PATCHES in wild-crops.ts after a change to them, not SPREAD.
@@ -43,7 +43,6 @@ export const AMOUNTS = {
   wild_button_squash: { caps: 7 },
   wild_buckwheat: { puffs: 7 },
   wild_heartbeet: { shelves: 7 },
-  // The rarest one.
   wild_moon_truffle: { glow: 5 },
 } as const satisfies { readonly [thing: string]: Amounts };
 /** Saved with a world, as the note `gathering:spread`: which round of the amounts it has. */

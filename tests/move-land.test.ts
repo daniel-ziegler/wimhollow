@@ -14,6 +14,7 @@ import { AdventureSave } from '../src/server/adventure-save';
 import { mayFollow, moveLand } from '../src/server/move-land';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
+import { bringBack, keepCopy } from '../src/server/start-over';
 import { WildSave } from '../src/server/wild-save';
 
 let sqlite: DatabaseSync, now: number;
@@ -48,6 +49,20 @@ describe('moving a saved world to the land with the Hollow', () => {
     put(5005, 'workbench', outside.x + outside.radius + 0.1, outside.z);
     adventure.bag('ada', 'branch', 7); adventure.recipe('builders_wand'); adventure.note('gathering:stone', true);
   }
+
+  it('can go back to the world from before the move, with a copy that is made only when it moves', () => {
+    lived();
+    const before = everything(), move = (land: LandName) => { const wild = new WildSave(db, land); moveLand(db, land, wild, new Save(db), new AdventureSave(db), undefined, () => keepCopy(db, now)); return wild.land; };
+    expect(move('forest-1')).toBe('forest-1');
+    expect(db.run("SELECT name FROM sqlite_master WHERE name = 'old_worlds'")).toEqual([]);
+    expect(move('forest-2')).toBe('forest-2');
+    expect(everything()).not.toEqual(before);
+    expect(move('forest-2')).toBe('forest-2');
+    expect(db.run('SELECT DISTINCT world FROM old_worlds')).toHaveLength(1);
+    expect(bringBack(db, now)).toBeNull();
+    expect(everything()).toEqual(before);
+    expect(move('forest-1')).toBe('forest-1');
+  });
 
   it('keeps bags, recipes, places, what was felled and everything people built', () => {
     lived();
@@ -113,7 +128,7 @@ describe('moving a saved world to the land with the Hollow', () => {
     adventure.thing({ id: 7002, kind: 'loot', ...pool, state: { item: 'branch', count: 3 } });
     adventure.bag('ada', 'branch', 7);
     wild.fell(green.id); wild.fell(purple.id);
-    const grows = (t: Thing) => t.kind === 'pickup' && (t.state.item === 'glowcap' || t.state.item === 'rose_truffle'), was = new AdventureSave(db).load().things, then = everything(), after = start('forest-13'), is = everything();
+    const grows = (t: Thing) => t.kind === 'pickup' && (t.state.item === 'glowcap' || t.state.item === 'golden_acorn'), was = new AdventureSave(db).load().things, then = everything(), after = start('forest-13'), is = everything();
     expect(after.wild.land).toBe('forest-13');
     for (const table of ['players', 'objects', 'adventure_bags', 'adventure_recipes']) expect(is[table]).toEqual(then[table]);
     const things = after.adventure.load().things, byId = new Map(things.map(t => [t.id, t])), loot = byId.get(7002)!, cairns = cairnsSpot(map)!;
@@ -124,7 +139,7 @@ describe('moving a saved world to the land with the Hollow', () => {
     // Something loose may have to make way for a tree or a pond. Nothing is lost.
     for (const t of was) if (!grows(t) && !goes(t) && t.id !== 7002) { const now = byId.get(t.id)!; expect(now.kind).toBe(t.kind); if (now.x !== t.x || now.z !== t.z) expect(new Land(map).isFree(t.x, t.z)).toBe(false); }
     const wild13 = map.wild!;
-    for (const item of ['glowcap', 'rose_truffle']) { const all = things.filter(t => t.kind === 'pickup' && t.state.item === item); expect(all.length).toBeGreaterThan(4); for (const t of all) expect(wild13.hollow!(t.x, t.z)).toBeGreaterThan(0.3); }
+    for (const item of ['glowcap', 'golden_acorn']) { const all = things.filter(t => t.kind === 'pickup' && t.state.item === item && (item === 'glowcap' || wild13.hollow!(t.x, t.z) > 0)); expect(all.length).toBeGreaterThan(4); for (const t of all) expect(wild13.hollow!(t.x, t.z)).toBeGreaterThan(0.3); }
     expect(land.isFree(loot.x, loot.z)).toBe(true);
     const { felled } = after.wild.changes();
     expect([...felled]).toEqual(expect.arrayContaining([green.id, tree.id])); expect([...felled]).not.toContain(purple.id);

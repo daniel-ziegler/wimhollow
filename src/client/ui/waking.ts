@@ -9,9 +9,9 @@ import { CALLING, CALLS } from '../view/features/companion';
 import type { View } from '../view/view';
 
 /** How long a line stays, in milliseconds: some for each letter and some for itself. */
-const stays = (line: string) => 1900 + line.length * 48;
+const stays = (line: string) => 2375 + line.length * 60;
 /** In milliseconds: dark and silent at first, how long Wim's light takes to come, how long a line takes to go, how long everything takes to fade out, stays black and takes to fade in with you there, and how long the view moves out before Wim speaks to you, in its bubble like everything later. */
-const PACE = { hush: 700, light: 2600, line: 500, out: 1500, black: 500, in: 1900, wake: 1300 } as const;
+const PACE = { hush: 700, light: 2600, line: 600, out: 1500, black: 500, in: 1900, wake: 1300 } as const;
 /** The longest that one picture counts, in milliseconds, so that a slow one doesn't cut a fade short. */
 const SLOW = 100;
 /** Where Wim floats while it calls: this many tiles left of you. */
@@ -69,7 +69,7 @@ export class Waking {
   }
   private say(text: string) {
     this.said = 0;
-    this.words.replaceChildren(...text.split(' ').flatMap((word, i) => { const span = document.createElement('span'); span.textContent = word; span.style.animationDelay = `${i * 95}ms`; return [span, ' ']; }));
+    this.words.replaceChildren(...text.split(' ').flatMap((word, i) => { const span = document.createElement('span'); span.textContent = word; span.style.animationDelay = `${i * 120}ms`; return [span, ' ']; }));
   }
   /** Wim has called: everything fades out. */
   private call() {

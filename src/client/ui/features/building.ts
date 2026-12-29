@@ -8,6 +8,7 @@ import { nearestOn, thingInfo, type Thing } from '../../../rules/things';
 import { floorParts } from '../../../rules/floor-parts';
 import { CURVE, DIAGONAL, formOf, LARGE_CURVE, pathOf, STRAIGHT, TURNS, type Form } from '../../../rules/wall-forms';
 import { wand, type Aim, type WandTool } from '../../building';
+import { soundFiles } from '../../sound-files';
 import './building.css';
 import { formPicture, PICTURES, STONES, TURN, TWIGS } from './building-pictures';
 import type { StartScreen } from './screen';
@@ -186,9 +187,16 @@ export const building: StartScreen = app => {
   for (const name of ['pointerup', 'pointercancel'] as const) window.addEventListener(name, e => { if (drag?.id === e.pointerId) { e.stopImmediatePropagation(); drag = null; } }, true);
   window.addEventListener('blur', () => { drag = null; });
 
+  /** The doors that were shut a moment ago, so that one is heard as it opens. */
+  let shut: Set<number> | null = null;
   return {
-    welcome() { asked.clear(); hold(false); },
-    changed() { show(); },
+    welcome() { asked.clear(); hold(false); shut = null; },
+    changed() {
+      show();
+      const doors = [...app.game.land.things.values()].filter(t => t.kind === 'door' || t.kind === 'stone_gate');
+      for (const door of doors) if (door.state.open && shut?.has(door.id)) soundFiles.at('door', app.game, door);
+      shut = new Set(doors.filter(d => !d.state.open).map(d => d.id));
+    },
     key(code) {
       if (!wand.out) return false;
       if (code === 'KeyR') { choose(next()); return true; }

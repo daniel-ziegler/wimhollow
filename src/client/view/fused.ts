@@ -84,7 +84,7 @@ const wholes = new WeakMap<THREE.BufferGeometry, Map<string, Whole>>();
 /** How many steps a shape can be long, for one number out of three. */
 const SIDE = 1 << 14;
 interface Coarse { at: Float32Array; index: Uint32Array }
-/** Most parts of an enemy are the same whatever its tier and traits, so each shape is worked out only once for a size. */
+/** Most parts of an enemy are the same whatever its step, so each shape is worked out only once for a size. */
 const coarser = new WeakMap<THREE.BufferGeometry, Map<string, Coarse>>();
 /** The triangles of a shape with corners at least `step` apart, for its shadow. */
 function coarse(shape: THREE.BufferGeometry, step: number): Coarse {

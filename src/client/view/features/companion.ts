@@ -37,7 +37,7 @@ function live(game: Game): Scene {
         const jump = calls ? -2 : mine.jumps;
         if (jump !== jumps) { jumps = jump; body.begin(); last.copy(at); }
         if (moves) { at.x += RIGHT.x * moves.across; at.z += RIGHT.z * moves.across; at.y += moves.up; }
-        body.show(at, now / 1000, calls ? CALLING.grown : mine.clear, calls ? CALLS.size : SIZE * (moves?.size ?? 1));
+        body.show(at, now / 1000, calls ? CALLING.grown : mine.clear, calls ? CALLS.size : SIZE * (moves?.size ?? 1) * (mine.holds?.size ?? 1));
         lamps.push(body.lamp);
         since += seconds;
         if (!calls && (at.distanceTo(last) > TRAIL.every || since > TRAIL.waits) && bits.length < TRAIL.most) {

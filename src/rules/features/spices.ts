@@ -1,6 +1,6 @@
-// The small trick that a spice adds to a dish, for as long as the dish works. Which one does what, and all numbers, are in rules/spices.ts. What only needs one line stands where it belongs: Juicy and Rich in food.ts, Airy in land.ts, Springy in combat.ts.
+// The small trick that a spice adds to a dish, for as long as the dish works. Which one does what, and all numbers, are in rules/spices.ts. What only needs one line stands where it belongs: Juicy in food.ts, Airy in land.ts, Springy in combat.ts.
 // None of it counts as a blow, so no trick sets off itself or another one.
-import type { Adventure, Note } from '../adventure';
+import type { Adventure } from '../adventure';
 import { isItemId } from '../items';
 import { far, round } from '../numbers';
 import { SPICE } from '../spices';
@@ -8,26 +8,22 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { roomOf } from './bag';
 import { showSweep } from './buckle';
-import { enemiesNear, harm, heal, HURT, impsIn, isDown, KILLED, STRUCK, stun, WARDS, type Foe } from './combat';
+import { enemiesNear, harm, heal, HURT, impsIn, isDown, KILLED, STRUCK, stun, type Foe } from './combat';
 import { DROPS } from './drops';
 import type { Feature } from './feature';
 import { hasSpice, setRest } from './fed';
 import { BACK_AFTER_MS, gathering } from './gathering';
 import { ate } from './healing';
 import { SMALL, type Imp } from './imps';
-import { tierOf } from './kinds/ranks';
+import { isFrom } from './kinds/ranks';
 import { refill } from './spirit';
 import { storage } from './storage';
 
-/** smoke: a dash began here. slid: a blow slid past them. */
-export type SpiceNews = { smoke: readonly [x: number, z: number] } | { slid: number };
-const tell = (adventure: Adventure, news: SpiceNews) => { adventure.news('spices', news as unknown as Note); };
-
 /** hits and beaten: how many so far, for what comes every so often. met: whom they hit already. still: where they stand, and since when. */
-interface Mine { hits: number; beaten: number; met: WeakSet<Imp | Foe>; dashes: number; still: { x: number; z: number; since: number } }
+interface Mine { hits: number; beaten: number; met: WeakSet<Imp | Foe>; still: { x: number; z: number; since: number } }
 const all = new WeakMap<Player, Mine>();
-const mineOf = (player: Player, now: number): Mine => all.get(player) ?? all.set(player, { hits: 0, beaten: 0, met: new WeakSet(), dashes: player.dashes, still: { x: player.x, z: player.z, since: now } }).get(player)!;
-const isSmall = (who: Imp | Foe): who is Imp => 'kind' in who && SMALL.has(who.kind) && tierOf(who.rank) !== 'elite';
+const mineOf = (player: Player, now: number): Mine => all.get(player) ?? all.set(player, { hits: 0, beaten: 0, met: new WeakSet(), still: { x: player.x, z: player.z, since: now } }).get(player)!;
+const isSmall = (who: Imp | Foe): who is Imp => 'kind' in who && SMALL.has(who.kind) && !isFrom('elite', who.rank);
 
 STRUCK.push((adventure, { player, who, damage }) => {
   const mine = mineOf(player, adventure.now), first = !mine.met.has(who);
@@ -55,24 +51,11 @@ KILLED.push((adventure, player, imp) => {
     adventure.news('combat', { tuft: player.id, x: round(imp.x), z: round(imp.z), item });
   }
 });
-WARDS.push((adventure, player) => {
-  if (!hasSpice(player, 'button_squash') || adventure.random() >= SPICE.buttery) return false;
-  tell(adventure, { slid: player.id });
-  return true;
-});
 HURT.push((adventure, player, foe) => {
   const imp = foe !== undefined && hasSpice(player, 'edelweiss') ? impsIn(adventure).get(foe) : undefined;
   if (imp) imp.numb = adventure.now + SPICE.minty.lasts;
 });
 
-/** Small enemies who go for them lose sight of them where they dash. */
-function smoke(adventure: Adventure, player: Player) {
-  tell(adventure, { smoke: [round(player.x), round(player.z)] });
-  for (const imp of enemiesNear(adventure, player, SPICE.smoky.reach)) if (isSmall(imp)) {
-    imp.lost = { id: player.id, until: adventure.now + SPICE.smoky.lasts };
-    if (imp.target === player.id) imp.target = null;
-  }
-}
 /** Whether nothing stands between someone and a spot, so that nothing comes over a hedge or through a wall. */
 function isOpen({ land }: Adventure, from: { x: number; z: number }, to: { x: number; z: number }): boolean {
   const steps = Math.ceil(far(from, to) / 0.3);
@@ -93,7 +76,6 @@ export const spices: Feature = {
     if (looks) looked.set(adventure, now);
     for (const player of adventure.players.values()) {
       const mine = mineOf(player, now), { still } = mine;
-      if (player.dashes !== mine.dashes) { mine.dashes = player.dashes; if (hasSpice(player, 'lantern_gourd')) smoke(adventure, player); }
       if (far(still, player) > 0.05) mine.still = { x: player.x, z: player.z, since: now };
       setRest(player, hasSpice(player, 'buckwheat') && now - mine.still.since >= SPICE.toasty.after ? SPICE.toasty.faster : 1);
       if (!looks || !hasSpice(player, 'unicorn_carrot') || isDown(adventure, player)) continue;

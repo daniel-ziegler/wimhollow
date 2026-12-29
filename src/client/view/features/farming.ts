@@ -53,6 +53,8 @@ const JUICE = { ...SOUPS, glow_gem: [0x2f86a8, 0x7fe0e8, 0xe0fbff], rose_truffle
 /** And what flies up from a mushroom, which has no leaves. */
 const SPORES = [0xf4ecff, 0xcfd8f8, 0xe9dcc4];
 const STARDUST = [0xffe27a, 0xfff6cf, 0xffb84a];
+/** The things that crops grow in, and those that grow wild. */
+const FIELDS = ['planter', ...WILD_KINDS] as const;
 const DROPS = 9, FALL_MS = 420, POUR_MS = 1100;
 
 /** Which square of which planter this is, or the one so many further along its row. */
@@ -164,11 +166,11 @@ function live(game: Game): Scene {
       chains.frame(now, falling);
       const ripeNow = new Set<number>(), sownNow = new Set<number>(), stood = new Map([...cuts.values()].filter(s => !s.done).flatMap(s => [...s.stood]));
       for (const person of game.people.values()) person.sharp = sharps.get(person.id) ?? null;
-      for (const real of game.land.things.values()) {
+      for (const kind of FIELDS) for (const real of game.land.ofKind(kind)) {
         const thing = stood.get(real.id) ?? real, wild = wildCrop(thing);
         if (wild ? !real.state.gone : isRipe(real)) { ripeNow.add(real.id); grew.set(real.id, wild ?? cropOf(real)!); }
         else if (ripe.has(real.id)) plucked(real, grew.get(real.id)!, now);
-        if (wild) here.push({ id: thing.id, crop: wild, stage: !thing.state.gone ? RIPE : wild === 'moonmorel' || wild === 'moon_truffle' ? RIPE - 2 : RIPE - 1, x: thing.x, y: aboveYou(thing.x, thing.z), z: thing.z });
+        if (wild) here.push({ id: thing.id, crop: wild, stage: !thing.state.gone ? RIPE : wild === 'moonmorel' ? RIPE - 2 : RIPE - 1, x: thing.x, y: aboveYou(thing.x, thing.z), z: thing.z });
         if (thing.kind !== 'planter') continue;
         if (cropOf(real)) { sownNow.add(real.id); if (!arrived && !sown.has(real.id)) planted = real; }
         const { id, x, z, state } = thing, y = aboveYou(x, z), crop = cropOf(thing), wet = Number(state.wet);
@@ -193,7 +195,8 @@ function live(game: Game): Scene {
       }
       if (picked.length) garden.from(game, picked[0]!)?.picks(picked.length); else if (planted) garden.from(game, planted)?.plants();
       picked = []; planted = null;
-      wets = still; ripe = ripeNow; sown = sownNow; arrived = false; lit = new Set([...game.land.things.values()].filter(t => t.kind === 'planter' && (stood.get(t.id) ?? t).state.lit).map(t => t.id));
+      wets = still; ripe = ripeNow; sown = sownNow; arrived = false; lit = new Set();
+      for (const t of game.land.ofKind('planter')) if ((stood.get(t.id) ?? t).state.lit) lit.add(t.id);
       wreaths.place(golden); lights.place(shining);
       for (const [key, batch] of soils) batch.place(lists.get(key)!);
       // Covers side by side in a row are one long cloth.

@@ -1,15 +1,16 @@
-// What the elements of patches put on enemies: a look on the body that takes more of it with each stack (client/pack/worn.ts), flames that grow as wind stokes them, threads of shadow from one to the other, and what a hit sets off there.
+// What the elements of patches put on enemies: a look on the body that takes more of it with each stack (client/pack/worn.ts), flames that grow as wind stokes them, and what a hit sets off there.
 // The rules are in rules/features/stacks.ts. The effects are those of client/pack/, drawn by elements.ts beside this.
 import * as THREE from 'three';
-import { mixed } from '../../../rules/elementals';
+import { ELEMENTALS, mixed } from '../../../rules/elementals';
+import { kindOf } from '../../../rules/features/kinds';
 import { ELEMENT_IDS, type Element } from '../../../rules/patchwork';
 import type { Mark, StacksNews } from '../../../rules/features/stacks';
 import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import type { Effects } from '../../pack/fx';
+import { tuned } from '../../tune';
 import { airOf } from '../wind/wind';
-import { FACING } from './combat';
 import { middleOf } from './cores';
 import { aboveYou } from '../mountain/ground';
 import type { FeatureView, Scene } from './scene';
@@ -18,32 +19,52 @@ import type { FeatureView, Scene } from './scene';
 const BODY = { comes: 130, goes: 900, pulse: 0.22, beats: 260, tall: 2.7 };
 /** Flames on whoever burns: how often new ones come, and how big they are with one stack, with five, and with all the wind there is. */
 const FLAMES = { every: 230, lasts: 430, one: 0.26, five: 0.5, stoked: 0.95, gust: 640 };
-/** A thread of shadow: how wide it is at first and at its strongest, how far it hangs, and how many pieces it has. */
-const THREAD = { thin: 0.035, thick: 0.13, rim: 0.035, hangs: 0.22, pieces: 9 };
-const TIES = 40;
-/** So many stacks take all of a body. */
+/** So many stacks take all of a body: as many as there can be without any patch for that. */
 const FULL = 5;
+const fullOf = (element: Element) => ELEMENTALS[element].most;
+/** The dark pool under whoever takes more Shadow damage from you. It reaches further and gets darker with more stacks. */
+const POOL = tuned('shadow_patch', 'Dark pool under whoever takes more', { least: 0.55, most: 1.15, dark: 0.85, rim: 0.8, comes: 160 }, { least: ['How wide with few stacks, in tiles', 0.2, 2], most: ['How wide when full, in tiles', 0.3, 3], dark: ['How dark it is', 0, 1], rim: ['How bright its edge is', 0, 1], comes: ['How fast it comes and goes, ms', 40, 600] });
+const MOST_POOLS = 24;
+/** One flat square for each. aPool: how full they are, how much of it is there, and a number of its own. */
+function pools() {
+  const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), own = new THREE.InstancedBufferAttribute(new Float32Array(MOST_POOLS * 3), 3), uniforms = { uTime: { value: 0 }, uDark: { value: 0 }, uRim: { value: 0 } };
+  flat.setAttribute('aPool', own);
+  const mesh = new THREE.InstancedMesh(flat, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms,
+    vertexShader: 'attribute vec3 aPool; varying vec2 vAt; varying vec3 vPool; void main() { vPool = aPool; vAt = position.xz * 1.25; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
+    // Nearly black in the middle, then violet, and light pink where it frays into tongues that lick outward.
+    fragmentShader: /* glsl */`uniform float uTime, uDark, uRim; varying vec2 vAt; varying vec3 vPool;
+float dot2(vec2 i) { return fract(sin(dot(i, vec2(127.1, 311.7)))*43758.5453); }
+float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(dot2(i), dot2(i + vec2(1., 0.)), f.x), mix(dot2(i + vec2(0., 1.)), dot2(i + 1.), f.x), f.y); }
+void main() { float r = length(vAt), t = uTime + vPool.z*7.; vec2 way = vAt/max(r, .001);
+  float n = cloud(way*3.4 + r*1.2 + vec2(0., -t*.35) + vPool.z)*.6 + cloud(way*7.5 + vec2(r*2. - t*.8, vPool.z))*.4;
+  float d = r/(.62 + .62*n), there = 1. - smoothstep(.84, 1., d), pale = smoothstep(.58, .86, d), mid = smoothstep(.3, .72, d);
+  vec3 c = mix(mix(vec3(.045, .02, .1), vec3(.4, .13, .62), mid), vec3(.93, .62, .95), pale*uRim);
+  float o = there*mix(uDark, uDark*.75, pale)*(.75 + .25*vPool.x)*vPool.y; if (o < .004) discard; gl_FragColor = vec4(c, o); }` }), MOST_POOLS);
+  mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; mesh.renderOrder = 1;
+  return { mesh, own, uniforms };
+}
 interface Has { element: Element; many: number; most: number; until: number; /** When the last one came. */ came: number }
-interface On { mark: Mark; has: Has[]; body: ReturnType<typeof middleOf>; /** When its next flames come, and the next wind in them. */ flames: number; gust: number }
-const AT = new THREE.Matrix4(), PLACE = new THREE.Vector3(), TURN = new THREE.Quaternion(), SIZE = new THREE.Vector3(), AHEAD = new THREE.Vector3(0, 0, 1), TO = new THREE.Vector3(), RIGHT = new THREE.Vector3(), HIGH = new THREE.Vector3();
+interface On { mark: Mark; has: Has[]; /** Whether it takes more from your hits. */ bonus: boolean; body: ReturnType<typeof middleOf>; /** When its next flames come, and the next wind in them. */ flames: number; gust: number }
+interface Shown { at: Mark; bonus: boolean; has: Omit<Has, 'came'>[] }
+const AT = new THREE.Matrix4();
 
 class StackScene implements Scene {
   readonly group = new THREE.Group();
   private readonly elements; private readonly fight;
-  /** The dark middle of all threads, and their bright rim behind it. */
-  private readonly threads = [0x1d0b30, 0xb55cf0].map(color => { const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }), TIES * THREAD.pieces); m.frustumCulled = false; m.count = 0; m.visible = false; return m; });
   private readonly on = new Map<number, On>();
-  private ties: { a: number; b: number; strong: number; shown: number }[] = [];
-  /** Until when a hit runs along the threads of this one. */
-  private readonly runs = new Map<number, number>();
   private readonly later: { at: number; run: () => void }[] = [];
+  private readonly pools = pools();
+  /** How much of a pool is under each enemy right now, and how full it is. */
+  private readonly under = new Map<number, { there: number; full: number }>();
+  /** The last news about what everyone shares, and about what is only yours. */
+  private shared: Shown[] = []; private mine: Shown[] = [];
   private now = performance.now(); /** When the next ring of light may come. */ private rings = 0;
   constructor(private readonly game: Game) {
     this.elements = elementsOf(game); this.fight = fightOf(game);
     this.elements.stacks = this.on;
-    this.group.add(...this.threads);
+    this.group.add(this.pools.mesh);
   }
-  welcome() { this.on.clear(); this.elements.wears.clear(); this.ties = []; this.runs.clear(); this.later.length = 0; }
+  welcome() { this.shared = []; this.mine = []; this.under.clear(); this.on.clear(); this.elements.wears.clear(); this.later.length = 0; }
   private in(ms: number, run: () => void) { if (ms <= 0) run(); else this.later.push({ at: this.now + ms, run }); }
   private draw(element: Element, ms: number, draw: (fx: Effects) => void) { this.elements.drawn.push({ element, ms, draw }); }
   private body([id, x, z]: Mark) { return middleOf(this.game, this.group, id, x, z) ?? { at: () => ({ x, y: 0.7, z }), front: 0 }; }
@@ -51,23 +72,25 @@ class StackScene implements Scene {
 
   news(message: unknown) {
     const m = message as StacksNews, now = performance.now(); this.now = now;
-    if (m.t === 'on') { this.shows(m, now); return; }
+    if (m.t === 'on') { this.shared = m.on.map(({ at, has }) => ({ at, bonus: false, has: has.map(([element, many, ms, most]) => ({ element, many, most, until: now + ms })) })); this.shows(now); return; }
+    if (m.t === 'marks') { this.mine = m.on.map(({ at, many, ms, most, bonus }) => ({ at, bonus, has: [{ element: m.of, many, most, until: now + ms }] })); this.shows(now); return; }
     // The server decides a blow before it lands on this screen.
-    this.in(this.fight.untilContact(m.by, now, true), () => this.happens(m));
+    this.in(m.t === 'copy' ? 0 : this.fight.untilContact(m.by, now, true), () => this.happens(m));
   }
-  private shows(m: Extract<StacksNews, { t: 'on' }>, now: number) {
+  private shows(now: number) {
+    const all = new Map<number, Shown>();
+    for (const s of [...this.shared, ...this.mine]) { const was = all.get(s.at[0]); all.set(s.at[0], was ? { at: s.at, bonus: was.bonus || s.bonus, has: [...was.has, ...s.has] } : s); }
     const seen = new Set<number>();
-    for (const { at, has } of m.on) {
+    for (const { at, has, bonus } of all.values()) {
       const [id] = at, was = this.on.get(id); seen.add(id);
-      this.on.set(id, { flames: 0, gust: 0, ...was, mark: at, body: was?.body ?? middleOf(this.game, this.group, ...at), has: has.map(([element, many, ms, most]) => { const old = was?.has.find(h => h.element === element); return { element, many, most, until: now + ms, came: old && old.many >= many ? old.came : now }; }) });
-      const fire = has.find(([e]) => e === 'fire');
-      if (fire && id) { const ail = this.elements.ail(id); if (now >= ail.burnt) ail.burn = now; ail.burnt = now + fire[2]; }
+      this.on.set(id, { flames: 0, gust: 0, ...was, mark: at, bonus, body: was?.body ?? middleOf(this.game, this.group, ...at), has: has.map(h => { const { element, many } = h, old = was?.has.find(h => h.element === element); return { ...h, came: old && old.many >= many ? old.came : now }; }) });
+      const fire = has.find(h => h.element === 'fire');
+      if (fire && id) { const ail = this.elements.ail(id); if (now >= ail.burnt) ail.burn = now; ail.burnt = fire.until; }
     }
     for (const id of this.on.keys()) if (!seen.has(id)) { this.on.delete(id); const ail = this.elements.ails.get(id); if (ail) ail.burnt = Math.min(ail.burnt, now); }
-    this.ties = m.ties.map(([a, b, strong]) => ({ a, b, strong, shown: this.ties.find(t => t.a === a && t.b === b)?.shown ?? 0 }));
   }
 
-  private happens(m: Exclude<StacksNews, { t: 'on' }>) {
+  private happens(m: Exclude<StacksNews, { t: 'on' | 'marks' }>) {
     switch (m.t) {
       case 'burst': {
         const struck = new Set(m.at.map(({ path }) => path[0]![0]));
@@ -94,12 +117,8 @@ class StackScene implements Scene {
           if (!n) fx.flash(x, y, z, 0.3 + 0.3 * full);
         })));
         break;
-      case 'share': this.runs.set(m.at[0], this.now + 260); break;
-      case 'deep': {
-        const b = this.body(m.at);
-        if (m.part > 0.15) this.draw('shadow', 700, fx => { const { x, z } = b.at(); fx.open('shadow', b.at, null, 0.45 + 0.85 * m.part, 0.4 + 0.7 * m.part, []); if (m.part >= 1) fx.ring('shadow', x, z, 1.3, 0.2, 260); });
-        break;
-      }
+      // Where a clone strikes: a dark cut, bigger with more stacks.
+      case 'copy': { const b = this.body(m.at); this.draw('shadow', 500, fx => fx.open('shadow', b.at, null, 0.35 + 0.35 * m.part, 0.3 + 0.35 * m.part, [])); break; }
       case 'heal': { const from = this.body(m.at), many = this.on.get(m.at[0])?.has.find(h => h.element === 'life')?.many ?? 1; this.draw('life', 900, fx => { for (const id of m.to) { fx.strand('life', from.at, this.person(id), { run: 140, stay: 130, go: 200, size: 0.45 + 0.12 * many, bow: 0.18, many: many > 3 ? 2 : 1 }); fx.lift('life', this.person(id), 1 + Math.round(many / 3), 700); } }); break; }
     }
   }
@@ -118,7 +137,6 @@ class StackScene implements Scene {
     this.now = now;
     for (const o of this.later.filter(o => o.at <= now)) { this.later.splice(this.later.indexOf(o), 1); o.run(); }
     const { wears } = this.elements;
-    TO.set(0, 0, 1).applyQuaternion(FACING); RIGHT.set(1, 0, 0).applyQuaternion(FACING); HIGH.set(0, 1, 0).applyQuaternion(FACING);
     for (const [id, one] of this.on) {
       const imp = id ? this.fight.imps.get(id) : undefined;
       if (id && (!imp || imp.state === 'dead')) continue;
@@ -132,37 +150,28 @@ class StackScene implements Scene {
       const one = this.on.get(id), { x, z } = (id ? this.fight.imps.get(id) : this.fight.boss) ?? own, ease = 1 - Math.exp(-Math.min(100, elapsedMs) / BODY.comes);
       own.x = x; own.z = z; own.y = this.game.land.beyond(x, z) ? aboveYou(x, z) : 0;
       ELEMENT_IDS.forEach((e, i) => {
-        const h = one?.has.find(h => h.element === e), to = h ? Math.min(1.35, h.many / FULL) * Math.min(1, Math.max(0, h.until - now) / BODY.goes) + BODY.pulse * Math.max(0, 1 - (now - h.came) / BODY.beats) : 0;
+        const h = one?.has.find(h => h.element === e), to = h ? Math.min(1.35, h.many / fullOf(e)) * Math.min(1, Math.max(0, h.until - now) / BODY.goes) + BODY.pulse * Math.max(0, 1 - (now - h.came) / BODY.beats) : 0;
         own.has[i]! += (to - own.has[i]!) * ease;
       });
       const [fire, wind] = (['fire', 'wind'] as const).map(e => one?.has.find(h => h.element === e)?.many ?? 0) as [number, number];
       own.stoked += (mixed(fire, wind) - own.stoked) * ease;
       if (!one && own.has.every(n => n < 0.01)) wears.delete(id);
     }
-    this.tie(now, Math.min(100, elapsedMs) / 1000);
+    this.pool(now, elapsedMs);
   }
-  /** The threads between enemies. They grow thicker with their bond, and a hit runs along them as a thicker place. */
-  private tie(now: number, seconds: number) {
-    const [dark, rim] = this.threads as unknown as [THREE.InstancedMesh, THREE.InstancedMesh]; let n = 0;
-    for (const t of this.ties.slice(0, TIES)) {
-      const from = this.on.get(t.a)?.body, to = this.on.get(t.b)?.body; if (!from || !to) continue;
-      t.shown += (t.strong - t.shown) * Math.min(1, seconds * 4);
-      const a = from.at(), b = to.at(), runs = Math.max(this.runs.get(t.a) ?? 0, this.runs.get(t.b) ?? 0) - now, wide = THREAD.thin + (THREAD.thick - THREAD.thin) * t.shown;
-      const spot = (q: number) => new THREE.Vector3(a.x + (b.x - a.x) * q, a.y + (b.y - a.y) * q - THREAD.hangs * 4 * q * (1 - q) + 0.05 * Math.sin(q * 9 + now / 180 + t.a), a.z + (b.z - a.z) * q);
-      let last = spot(0);
-      for (let i = 1; i <= THREAD.pieces; i++) {
-        const next = spot(i / THREAD.pieces), way = next.clone().sub(last), long = way.length(), q = (i - 0.5) / THREAD.pieces, bulge = runs > 0 ? 1 + 1.6 * Math.exp(-40 * (((this.runs.get(t.a) ?? 0) > now ? q : 1 - q) - (1 - runs / 260)) ** 2) : 1;
-        // It lies across the view, and is thinner in its middle.
-        const angle = Math.atan2(way.dot(HIGH), way.dot(RIGHT)), w = wide * bulge * (0.7 + 0.6 * Math.abs(q - 0.5));
-        PLACE.copy(last).add(next).multiplyScalar(0.5); TURN.setFromAxisAngle(AHEAD, angle).premultiply(FACING);
-        const flat = Math.hypot(way.dot(HIGH), way.dot(RIGHT)) + Math.min(0.03, long * 0.2);
-        dark.setMatrixAt(n, AT.compose(PLACE, TURN, SIZE.set(flat, w, 1)));
-        rim.setMatrixAt(n++, AT.compose(PLACE.addScaledVector(TO, -0.03), TURN, SIZE.set(flat, w + 2 * THREAD.rim, 1)));
-        last = next;
-      }
+  private pool(now: number, elapsedMs: number) {
+    const { mesh, own, uniforms } = this.pools, ease = 1 - Math.exp(-Math.min(100, elapsedMs) / POOL.comes); let n = 0;
+    for (const [id, one] of this.on) if (one.bonus && !this.under.has(id)) this.under.set(id, { there: 0, full: 0 });
+    for (const [id, u] of this.under) {
+      const one = this.on.get(id), h = one?.bonus ? one.has.find(h => ELEMENTALS[h.element].hold.marks) : undefined, imp = id ? this.fight.imps.get(id) : undefined, at = id ? imp : this.fight.boss, there = h && at && imp?.state !== 'dead' ? Math.min(1, Math.max(0, h.until - now) / BODY.goes) : 0;
+      u.there += (there - u.there) * ease; if (h) u.full += (Math.min(1, h.many / h.most) - u.full) * ease;
+      if (!at || !there && u.there < 0.02) { this.under.delete(id); continue; }
+      if (n >= MOST_POOLS) continue;
+      const wide = (POOL.least + (POOL.most - POOL.least) * u.full) * (imp ? kindOf(imp).power?.size ?? 1 : 1.9) * (0.6 + 0.4 * u.there), y = this.game.land.beyond(at.x, at.z) ? aboveYou(at.x, at.z) : 0;
+      mesh.setMatrixAt(n, AT.makeScale(wide * 1.25, 1, wide * 1.25).setPosition(at.x, y + 0.04, at.z)); own.setXYZ(n++, u.full, u.there, id % 13);
     }
-    for (const [id, until] of this.runs) if (until < now) this.runs.delete(id);
-    for (const mesh of this.threads) { mesh.count = n; mesh.visible = n > 0; if (n) mesh.instanceMatrix.needsUpdate = true; }
+    uniforms.uTime.value = now / 1000 % 1000; uniforms.uDark.value = POOL.dark; uniforms.uRim.value = POOL.rim;
+    mesh.count = n; mesh.visible = n > 0; if (n) { mesh.instanceMatrix.needsUpdate = true; own.needsUpdate = true; }
   }
 }
 

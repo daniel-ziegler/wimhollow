@@ -1,7 +1,7 @@
-// "npm run balance:tiers": one computer player against one enemy of each tier, with a sword to begin with and a good one. It says how long each
+// "npm run balance:tiers": one computer player against one enemy on each step of the ladder, with a sword to begin with and a good one. It says how long each
 // takes and how much it hurts. The player swings whenever something is in reach and steps aside from some attacks, so compare the numbers with each other and not with people.
 // With NEW=off in front it takes the older versions of enemies (kinds/remade.ts).
-// "npm run balance:tiers -- imp,cub 12 0.6 deadly" does only those kinds, twelve times each, with someone who sees 60% of attacks coming, and with these traits on top.
+// "npm run balance:tiers -- imp,cub 12 0.6 5" does only those kinds, twelve times each, with someone who sees 60% of attacks coming, and a Champion 5 too.
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
 import { STEP_MS } from '../../src/rules/config';
 import { FEATURES } from '../../src/rules/features';
@@ -10,7 +10,7 @@ import { boardFor, provoke, type Choice } from '../../src/rules/features/offhand
 import { grudgesOf } from '../../src/rules/features/grudges';
 import { IMP_KIND_IDS, IMP_KINDS, kindOf, threatOf, type ImpKind } from '../../src/rules/features/kinds';
 import { useRemade } from '../../src/rules/features/kinds/remade';
-import { rankOf, TIER_IDS, TIERS, type TraitId } from '../../src/rules/features/kinds/ranks';
+import { rankOf, rankName, TIER_IDS } from '../../src/rules/features/kinds/ranks';
 import { lay, liftPockets } from '../../src/rules/features/patchwork';
 import { LANDS } from '../../src/rules/lands';
 import { World } from '../../src/rules/world';
@@ -58,11 +58,11 @@ function duel(kind: ImpKind, rank: number, weapon: 'thorn_sword' | 'moonsliver',
   return { seconds, won: seconds < 180, hurt };
 }
 
-const mean = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0) / numbers.length, traits = more.split('.').filter(Boolean) as TraitId[];
-for (const kind of only ? only.split(',') as ImpKind[] : IMP_KIND_IDS) for (const tier of TIER_IDS) {
-  const rank = rankOf(tier, traits), told = (['thorn_sword', 'moonsliver'] as const).map(weapon => {
+const mean = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0) / numbers.length;
+for (const kind of only ? only.split(',') as ImpKind[] : IMP_KIND_IDS) for (const rank of [...TIER_IDS.map(id => rankOf(id)), ...more.split(',').filter(Boolean).map(level => rankOf('champion', Number(level)))]) {
+  const told = (['thorn_sword', 'moonsliver'] as const).map(weapon => {
     const runs = Array.from({ length: Number(times) }, (_, i) => duel(kind, rank, weapon, i + 1)), won = runs.filter(r => r.won);
     return `${weapon.padEnd(11)} ${won.length ? `${mean(won.map(r => r.seconds)).toFixed(1).padStart(5)} s` : '      –'}  hurt ${String(Math.round(mean(runs.map(r => r.hurt)))).padStart(4)}${won.length < runs.length ? `  (${runs.length - won.length} not over in 3 min)` : ''}`;
   });
-  console.log(`${`${TIERS[tier].name} ${IMP_KINDS[kind].one}`.padEnd(24)} threat ${String(threatOf({ kind, rank }, true)).padStart(4)}  ${told.join('   |  ')}`);
+  console.log(`${`${rankName(rank)} ${IMP_KINDS[kind].one}`.padEnd(26)} threat ${String(threatOf({ kind, rank }, true)).padStart(4)}  ${told.join('   |  ')}`);
 }

@@ -14,9 +14,11 @@ import { far, round as tidy } from '../numbers';
 
 const { stone: STONE } = CRAGS;
 
+/** How wide a Moletain is out of the ground, for people and for blasts. */
+export const PEAK_WIDE = 0.75;
 /** What nobody can walk into: the stones that are up, and a Moletain out of the ground. */
 export const bodiesOf = (stones: Iterable<{ x: number; z: number }>, foes: Iterable<{ readonly kind: string; readonly state: Parameters<typeof isUnder>[0]; x: number; z: number }>) =>
-  [...[...stones].map(({ x, z }) => ({ x, z, radius: STONE.radius })), ...[...foes].filter(o => o.kind === 'moletain' && !isUnder(o.state) && o.state !== 'dead').map(({ x, z }) => ({ x, z, radius: 0.75 }))];
+  [...[...stones].map(({ x, z }) => ({ x, z, radius: STONE.radius })), ...[...foes].filter(o => o.kind === 'moletain' && !isUnder(o.state) && o.state !== 'dead').map(({ x, z }) => ({ x, z, radius: PEAK_WIDE }))];
 
 function rise(adventure: Adventure, stone: Stone) {
   stone.up = true;
@@ -30,16 +32,16 @@ function shake(adventure: Adventure, stone: Stone) { for (const o of impsIn(adve
 /** Moves a blast on, and returns whether it is still under way. */
 function fly(adventure: Adventure, blast: Blast): boolean {
   const from = blast.gone, to = blast.gone += BLAST.speed * STEP_MS / 1000;
-  let start = 0; const wide = BLAST.hits * (kindOf(blast.by).power?.reach ?? 1);
+  let start = 0; const reach = BLAST.hits * (kindOf(blast.by).power?.reach ?? 1);
   for (const [i, a] of blast.way.entries()) {
     const b = blast.way[i + 1];
     if (!b) break;
-    const long = far(a, b), dir = Math.atan2(b.x - a.x, b.z - a.z), at = (along: number) => ({ x: a.x + Math.sin(dir) * along, z: a.z + Math.cos(dir) * along });
+    const wide = reach * (1 + blast.grows) ** i, long = far(a, b), dir = Math.atan2(b.x - a.x, b.z - a.z), at = (along: number) => ({ x: a.x + Math.sin(dir) * along, z: a.z + Math.cos(dir) * along });
     if (to > start && from < start + long) {
       // At first it also hits whoever stands beside the horn.
       const p = at(from ? Math.max(0, from - start) : -1), q = at(Math.min(long, to - start));
       if (i > 0) for (const o of impsIn(adventure).values()) if (o.kind === 'oompaw' && hornOpen(o) && besideLine(hornOf(o), p, q) < HORN.mouth && Math.cos(dir - o.facing) < 0) { o.memory.plugged = 1; return false; }
-      for (const who of adventure.players.values()) if (!blast.hit.has(who) && besideLine(who, p, q) < wide && canBeHurt(adventure, who)) { blast.hit.add(who); hurtPlayer(adventure, who, blast.blow(i ? BLAST.bounced : BLAST.damage), dir, BLAST.push); }
+      for (const who of adventure.players.values()) if (!blast.hit.has(who) && besideLine(who, p, q) < wide && canBeHurt(adventure, who)) { blast.hit.add(who); hurtPlayer(adventure, who, blast.blow(i ? BLAST.bounced : BLAST.damage, i), dir, BLAST.push); }
     }
     start += long;
   }
@@ -56,6 +58,7 @@ export const crags: Feature = {
   step(adventure) {
     const here = cragsIn(adventure), { now } = adventure, { land } = adventure;
     if (here.coats.size) { const all = new Set(impsIn(adventure).values()); for (const [id, coat] of here.coats) if (!all.has(coat.by)) { here.coats.delete(id); tell(adventure, { t: 'coat', by: id, at: null }); } }
+    here.peaks = [...impsIn(adventure).values()].filter(o => o.kind === 'moletain' && !isUnder(o.state) && o.state !== 'dead').map(({ x, z, state }) => ({ x, z, radius: PEAK_WIDE, raises: state === 'emerge' || state === 'wind' || state === 'slap' }));
     here.blasts = here.blasts.filter(blast => fly(adventure, blast));
     here.stones = here.stones.filter(s => {
       if (!s.up && now >= s.rises) rise(adventure, s);

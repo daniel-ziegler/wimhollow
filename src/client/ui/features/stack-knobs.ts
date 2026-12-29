@@ -1,7 +1,7 @@
-// The section "Elements" of ?test=feel: every number of what elements do to enemies, as they stand in rules/elementals.ts, and the switch between the two ways of shadow. A new number there needs only its name here.
+// The section "Elements" of ?test=feel: every number of what elements do to enemies, as they stand in rules/elementals.ts. A new number there needs only its name here.
 import { LOOSE } from '../../pack/look';
 import { SHOWS } from '../../pack/worn';
-import { ELEMENTALS, MIXES, SHADOWS } from '../../../rules/elementals';
+import { ELEMENTALS, MIXES } from '../../../rules/elementals';
 import { ELEMENT_IDS, type Element } from '../../../rules/patchwork';
 import { keptHere } from '../pane';
 import { inWords, isMoved, sliderGroups, type Slider } from './feel-knobs';
@@ -13,8 +13,7 @@ const WORDS: Readonly<Record<string, string | readonly [name: string, max: numbe
   'bursts.part': 'Damage of the burst, each stack', 'bursts.stuns': 'How long it stuns', 'bursts.rests': 'Time before it can stun again', 'bursts.staggers': ['Fills a boss’s stagger bar by', 0.5], 'bursts.jumps': ['Jumps to others', 6], 'bursts.jumped': ['Damage of a jump', 1], 'bursts.reach': 'How far it jumps',
   'heals.part': 'Health from a hit, each stack', 'heals.friends': ['Part of it for friends', 1], 'heals.reach': 'How far friends can be',
   'shines.part': 'Damage around, each stack', 'shines.reach': 'How far it shines',
-  'ties.part': 'Damage it shares, each stack', 'ties.reach': 'How long a thread can be', 'ties.grows': 'How fast the bond grows', 'ties.most': 'How strong it gets',
-  'deepens.part': 'More damage, each stack', 'deepens.hits': ['Hits in a row until the most', 30, true],
+  'marks.part': ['More Shadow damage, each stack', 0.03], 'marks.each': ['Stacks from each hit', 20, true], 'marks.fades': ['How many fade in a second', 100, true], 'marks.from': ['Stacks until the clone comes', 100, true], 'marks.copies': ['Damage of the clone', 1],
 };
 /** flat: only the numbers that stand in it directly. */
 function slidersIn(part: string, start: string, all: object, before = '', flat = false): Slider[] {
@@ -23,16 +22,15 @@ function slidersIn(part: string, start: string, all: object, before = '', flat =
     if (typeof value === 'object' && value) return flat ? [] : slidersIn(part, start, value as object, `${path}.`);
     const words = WORDS[path];
     if (typeof value !== 'number' || !words) return [];
-    const [name, max, whole] = typeof words === 'string' ? [words, value * 2.5] : words;
+    const [name, max, whole] = typeof words === 'string' ? [words, value * 2.5] : [words[0], Math.max(words[1], words[2] ? value * 2 : 0), words[2]];
     return [{ part, key: `${start}.${path}`, name, min: whole ? 1 : 0, max, step: whole ? 1 : Number((max / 200).toPrecision(1)), was: value, get: () => own[key]!, set: now => { own[key] = now; } }];
   });
 }
 /** How an element looks, which only this browser knows about. */
 const looks = (e: Element): Slider[] => ([['shows', 'How much of the body it takes', SHOWS], ['loose', 'Small pieces it throws', LOOSE]] as const).map(([key, name, all]) => ({ part: 'How it looks', key: `${e}.${key}`, name, min: 0, max: 1.5, step: 0.05, was: all[e], get: () => all[e], set: now => { all[e] = now; } }));
-/** Shadow has its two ways, and each has its own sliders. */
 const OF = Object.fromEntries(ELEMENT_IDS.map(e => [e, [
   ...slidersIn(`${ELEMENTALS[e].stack}, its stacks`, e, ELEMENTALS[e], '', true), ...looks(e),
-  ...(e === 'shadow' ? Object.values(SHADOWS).flatMap(way => slidersIn(way.name, e, way.hold)) : slidersIn('What they do', e, ELEMENTALS[e].hold)),
+  ...slidersIn('What they do', e, ELEMENTALS[e].hold),
   ...MIXES.filter(m => m.by === e || m.on === e).flatMap(m => [...slidersIn(`${m.name}: ${ELEMENTALS[m.by].name} on ${ELEMENTALS[m.on].name}`, `${m.name}.more`, m.more), ...slidersIn(`${m.name}: ${ELEMENTALS[m.by].name} on ${ELEMENTALS[m.on].name}`, `${m.name}.plus`, m.plus)]),
 ]])) as Record<Element, Slider[]>;
 /** A mix stands under both of its elements. */

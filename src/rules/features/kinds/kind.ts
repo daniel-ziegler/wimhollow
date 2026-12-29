@@ -52,7 +52,7 @@ export interface Kind {
   /** How far from its home people can be before it gives up, see LEASH in imps.ts. */
   roam: number;
   sprout: number;
-  /** What its tier and traits make of it, see ranks.ts. Only in what `kindOf` gives for one that has some, and never in a kind's own file. */
+  /** What its step on the ladder makes of it, see ranks.ts. Only in what `kindOf` gives for one above a Grunt, and never in a kind's own file. */
   power?: Power;
   /** Within `range` it winds up for `wind` and stops turning for the last `lock` of that. Then it jumps `leap` tiles in `pounce`, and rests for `tired`. */
   range: number; wind: number; lock: number; pounce: number; leap: number; tired: number;

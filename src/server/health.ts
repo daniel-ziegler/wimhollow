@@ -44,7 +44,7 @@ export class Health {
   rests() { this.lastStep = 0; }
   report() {
     const now = this.now(), ago = (at: number) => Math.round((now - at) / 1000);
-    return { land: this.land, lastStart: this.start, startsSecondsAgo: this.kept.starts.map(ago), errors: this.kept.errors.map(({ at, what }) => ({ secondsAgo: ago(at), what })), steps: this.steps, longestPauses: this.pauses, broken: this.broken };
+    return { land: this.land, lastStart: this.start, startedAt: this.kept.starts.at(-1), startsSecondsAgo: this.kept.starts.map(ago), errors: this.kept.errors.map(({ at, what }) => ({ secondsAgo: ago(at), what })), steps: this.steps, longestPauses: this.pauses, broken: this.broken };
   }
   private keep() { try { this.store.put(KEY, this.kept); this.broken = ''; } catch (error) { this.broken = String(error); } }
 }

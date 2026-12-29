@@ -126,11 +126,13 @@ describe('crops', () => {
     expect(WILD_KINDS.filter((_, i) => plants[i]!.length < 3)).toEqual([]);
     expect(all.filter(a => all.some(b => b !== a && Math.hypot(a.x - b.x, a.z - b.z) < 1.1))).toEqual([]);
     const ada = join();
+    const known = new Set<string>(); // Two wild kinds can bring the same fruit, since some of their plants left the game. Its seed comes with the first.
     for (const [i, kind] of WILD_KINDS.entries()) {
       const { x, z, id } = plants[i]![0]!, { seed, fruit } = CROPS[WILD_CROPS[kind]];
       adventure.moveTo(ada, x + 0.6, z); adventure.receive(ada, { t: 'use', id });
-      expect([kind, adventure.bag(ada)[seed], adventure.bag(ada)[fruit]]).toEqual([kind, 1, 2]);
-      adventure.take(ada, { [seed]: 1, [fruit]: 2 });
+      const seeds = adventure.bag(ada)[seed] ?? 0;
+      expect([kind, seeds > 0 || known.has(fruit), adventure.bag(ada)[fruit]]).toEqual([kind, true, 2]);
+      adventure.take(ada, { [seed]: seeds, [fruit]: 2 }); known.add(fruit);
     }
   }, 90_000); // Laying out the wide world takes a while on a busy machine.
 
@@ -147,12 +149,10 @@ describe('crops', () => {
     expect(there()).toEqual(before);
   });
 
-  it('get their spores from the glowcaps and rose truffles that lie in the Hollow', () => {
+  it('get their spores from the glowcaps that lie in the Hollow', () => {
     const { adventure, join } = start(), ada = join();
-    for (const item of ['glowcap', 'rose_truffle'] as const) {
-      const lying = adventure.add('pickup', X + 0.5, Z, { item });
-      adventure.receive(ada, { t: 'use', id: lying.id });
-      expect([adventure.bag(ada)[item], adventure.bag(ada)[`${item}_seed`]]).toEqual([1, 1]);
-    }
+    const lying = adventure.add('pickup', X + 0.5, Z, { item: 'glowcap' });
+    adventure.receive(ada, { t: 'use', id: lying.id });
+    expect([adventure.bag(ada).glowcap, adventure.bag(ada).glowcap_seed]).toEqual([1, 1]);
   });
 });

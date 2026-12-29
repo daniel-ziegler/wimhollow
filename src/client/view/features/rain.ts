@@ -61,10 +61,10 @@ void main() { float beat = uSeconds/.62 + aOwn.z*7., turn = floor(beat), wide = 
   float shore = texture(uMap, (p - uMapBox.xy)*uMapBox.zw).a*8. - 4.; bool pool = u.z > 0. && uWet > .5; vec4 there = pool ? vec4(0.) : seen(p); bool atSea = there.x > 1.5, ground = there.x < .5;
   // A ring needs water all around it, so none lie across a bank.
   vWater = (ground && shore < -.1) || pool || atSea ? 1. : 0.; vShow = step(aOwn.z, uRain)*(there.x > 2.5 || (ground && !pool && shore > -.34 && shore < .15) ? 0. : 1.)*(atSea == ${sea} ? 1. : 0.); vAt = position.xy*2.;
-  vec3 w = atSea ? there.yzw + vec3(0., .03, 0.) : vec3(p.x, standsOn(p) + .02, p.y); float r = pool ? .2 : .26; if (vWater > .5) w.xz += (across*vAt.x + down*vAt.y)*r; else w += (uAcross*vAt.x + uUpward*(vAt.y + .75))*.14; gl_Position = vShow < .5 ? vec4(2., 2., 2., 1.) : projectionMatrix*viewMatrix*vec4(w, 1.); }`,
+  vec3 w = atSea ? there.yzw + vec3(0., .03, 0.) : vec3(p.x, standsOn(p) + .02, p.y); float r = pool ? .2 : .26; if (vWater > .5) w.xz += (across*vAt.x + down*vAt.y)*r; else w += (uAcross*vAt.x + uUpward*(vAt.y + .67))*.14; gl_Position = vShow < .5 ? vec4(2., 2., 2., 1.) : projectionMatrix*viewMatrix*vec4(w, 1.); }`,
   /* glsl */`in vec2 vAt; flat in float vAge, vWater, vShow, vOwn; uniform vec3 uPale; void main() { if (vShow < .5) discard; float a;
   if (vWater > .5) { float l = length(vAt); a = smoothstep(.11, .05, abs(l - (.15 + .75*vAge)))*(1. - vAge)*.8; }
-  else { float t = vAge*1.7; if (t > 1.) discard; a = 0.; for (int i = -1; i < 2; i++) { vec2 at = vec2(float(i)*(.25 + .5*t), -.8 + (i == 0 ? 5.4 : 4.)*t*(1. - t)*(.8 + .4*vOwn)); a = max(a, smoothstep(.17, .11, length((vAt - at)*vec2(1.15, .85)))); } a *= .62*(1. - t*t); }
+  else { float t = vAge*1.7; if (t > 1.) discard; a = 0.; for (int i = -1; i < 2; i++) { vec2 at = vec2(float(i)*(.25 + .5*t), -.72 + (i == 0 ? 4.9 : 4.)*t*(1. - t)*(.8 + .4*vOwn)); a = max(a, smoothstep(.17, .11, length((vAt - at)*vec2(1.15, .85)))); } a *= .62*(1. - t*t); }
   if (a < .02) discard; o = vec4(screen(uPale*mix(vec3(1.), uTint*1.25, .5)), a); }`,
   uniforms, { ...ON_GROUND, depthTest: sea, transparent: true, side: THREE.DoubleSide })), marks = marked(false), onSea = marked(true);
   for (const mesh of [streaks, marks, onSea]) { mesh.frustumCulled = false; mesh.visible = false; }
@@ -104,8 +104,8 @@ void main() { float beat = uSeconds/.62 + aOwn.z*7., turn = floor(beat), wide = 
         const dx = x - own.x, dz = z - own.z, went = Math.hypot(dx, dz), speed = went / Math.max(s, 0.001), way = went > 0.001 ? Math.atan2(dx, dz) : null, dry = game.land.map.wild ? game.land.map.wild.shore(x, z) > 0.1 : true, free = !fight.busy(person.id, now) && !person.pose?.afloat && !person.pose?.lie && !fight.isDown;
         own.walked += went; own.x = x; own.z = z;
         const begin = () => { own.hop = now; own.landed = false; };
-        // Someone who comes to a puddle jumps right in, once.
-        if (pool && free && speed < FAST && own.out >= DRY_FOR) begin();
+        // Someone who comes to a puddle jumps right in, once. The push off is heard too, because whoever walks straight through a small one lands behind it.
+        if (pool && free && speed < FAST && own.out >= DRY_FOR) { begin(); splash(x, z, null, 0.3); fight.note({ t: 'splash', who: person.id, big: 0.3 }); }
         // Counted in pictures drawn, so that a picture that takes long doesn't make them hop again.
         own.out = pool ? 0 : own.out + s * 1000;
         const t = (now - own.hop) / HOP.takes;

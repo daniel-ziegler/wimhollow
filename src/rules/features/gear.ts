@@ -63,7 +63,7 @@ export function wornBy(adventure: Adventure, player: Player): Worn {
   return known.get(player)!.worn;
 }
 
-/** The chest with the wand's recipe holds leather boots for everyone, also for those who come after it was opened. With gear, people make their boots. */
+/** The chest with the wand's recipe holds woven boots for everyone, also for those who come after it was opened. With gear, people make their boots. */
 function firstBoots(adventure: Adventure, player: Player) {
   if (adventure.gear || !adventure.knows('builders_wand') || adventure.recall(bootsOf(adventure, player))) return;
   adventure.remember(bootsOf(adventure, player), true);

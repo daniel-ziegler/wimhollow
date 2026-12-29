@@ -96,7 +96,7 @@ export class WhirlFigure {
   get bare() { return Object.values(this.faces); }
   dispose() { this.flash.dispose(); }
 
-  /** Where its tier and traits show. */
+  /** Where its step on the ladder shows. */
   get spots(): Spots[] {
     const { flash, body } = this;
     return [{ flash, size: 0.8, head: { on: body, at: [0, 0.56, 0], wide: 0.2 }, brow: { on: body, at: [0.1, 0.38, 0.215], turn: 0.4 }, neck: { on: body, at: [0, 0.13, 0], wide: 0.13 }, back: { on: body, at: [0, 0.42, -0.2], wide: 0.17 },

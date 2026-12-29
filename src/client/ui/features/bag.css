@@ -76,7 +76,6 @@
 :is(#bag, #bench) .strap { flex: none; margin-top: calc(116 * var(--p)); height: calc(170 * var(--p)); padding-top: calc(8 * var(--p)); border-width: max(4 * var(--p), 2px) 0; box-shadow: 0 calc(8 * var(--p)) 0 rgb(29 24 48 / .32); }
 :is(#bag, #bench) .strap::before { inset: calc(9 * var(--p)) 0; border-width: max(2 * var(--p), 1px) 0; border-radius: 0; }
 :is(#bag, #bench) .slot { cursor: pointer; }
-:is(#bag, #bench) .slot.open-to { box-shadow: inset 0 calc(13 * var(--p)) 0 var(--t2), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 max(4 * var(--p), 2px) var(--button-top); }
 .dragging #hud .slot.over { background: #3b9294; box-shadow: inset 0 calc(13 * var(--p)) 0 var(--button-top), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 max(7 * var(--p), 3px) var(--button-top); }
 :is(#bag, #bench) :is(.slot, .pocket).picked { background: #3b9294; outline: max(7 * var(--p), 3px) solid var(--button-top); }
 :is(#bag, #bench) .page { position: relative; flex: 1; min-height: 0; display: flex; gap: calc(70 * var(--p)); padding-top: calc(28 * var(--p)); }
@@ -190,9 +189,9 @@
 @media (max-width: 64rem) { #hud .energy-call { --at: 50%; } }
 /* Fingers use the round button of the pendant, so there the sign stands beside that. */
 .by-touch .energy-call { display: none !important; }
-#hud.by-touch #pendant:not([data-call=""])[data-call]::before { content: attr(data-call); position: absolute; right: calc(100% + .7rem); top: 50%; translate: 0 -50%; padding: .45rem .95rem; border: 3px solid var(--ink); border-radius: 1.2rem; background: var(--button-top); color: var(--ink); font: 600 1.05rem/1.2 Fredoka, sans-serif; white-space: nowrap; box-shadow: 0 .3rem 0 rgb(29 24 48 / .42); animation: bag-call 1.1s ease-in-out infinite alternate; }
+.by-touch #hud #pendant:not([data-call=""])[data-call]::before { content: attr(data-call); position: absolute; right: calc(100% + .7rem); top: 50%; translate: 0 -50%; padding: .45rem .95rem; border: 3px solid var(--ink); border-radius: 1.2rem; background: var(--button-top); color: var(--ink); font: 600 1.05rem/1.2 Fredoka, sans-serif; white-space: nowrap; box-shadow: 0 .3rem 0 rgb(29 24 48 / .42); animation: bag-call 1.1s ease-in-out infinite alternate; }
 #hud .dash-call kbd { display: inline-grid; margin: 0 .15rem; }
-.by-touch .dash-call .keys, #hud:not(.by-touch) .dash-call .fingers { display: none; }
+.by-touch .dash-call .keys, html:not(.by-touch) #hud .dash-call .fingers { display: none; }
 @keyframes bag-call { to { transform: translateY(-.45rem); } }
 @keyframes bag-calls { from { box-shadow: inset 0 calc(13 * var(--p)) 0 var(--button-top), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 0 var(--button-top); } to { box-shadow: inset 0 calc(13 * var(--p)) 0 var(--button-top), inset 0 calc(16 * var(--p)) 0 var(--ink), 0 0 0 max(9 * var(--p), 4px) var(--button-top); } }
 @media (prefers-reduced-motion: reduce) { #hud :is(.call, .slot.calls), #hud #pendant::before { animation: none; } }
@@ -203,7 +202,7 @@
 body.at-garden :is(#hotbar, #worn, #satchel, #tracks) { opacity: 0; pointer-events: none; visibility: hidden; }
 #hotbar, #worn, #satchel, #tracks { transition: opacity .3s; }
 
-@media (pointer: coarse) { :is(#hotbar, #satchel) kbd { display: none; } }
+:where(.by-touch) { :is(#hotbar, #satchel) kbd { display: none; } }
 /* No room beside the bar, which is as wide as the screen on the narrowest phones. The others stand in a row above it. */
 @media (max-width: 660px) {
   #hud { --bar: min(.34px * max(var(--ui, 1), .85), (100vw - 14px) / 1300); --above: calc(var(--floor) + 180 * var(--bar) + 6px); }

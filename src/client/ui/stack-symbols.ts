@@ -16,6 +16,8 @@ const SHAPES: Readonly<Record<Element, Shape>> = {
 /** The line around it all, and how thick that is. What is still empty is a dark tint of the color, so that a symbol with one stack has its color too. */
 const INK = '#1d1830', LINE = 1.7, EMPTY = 34;
 
+/** More stages than this can't be told apart. An element with more stacks shows a new one only every few of them. */
+const STAGES = 10;
 const levels = new Map<string, readonly number[]>();
 /** How far down from the top each stage begins, from the first one on. */
 function levelsOf(element: Element, most: number): readonly number[] {
@@ -35,7 +37,7 @@ function levelsOf(element: Element, most: number): readonly number[] {
 let ids = 0;
 /** color: of what is filled. light: of the rim that a full one gets. */
 export function stackSymbol(element: Element, many: number, most: number, color: string, light: string): string {
-  const { d, wide } = SHAPES[element], id = `stack${ids++}`, at = levelsOf(element, Math.max(1, most)), full = many >= most, top = many > 0 ? at[Math.min(many, at.length) - 1]! : 26;
+  const { d, wide } = SHAPES[element], id = `stack${ids++}`, stages = Math.max(1, Math.min(most, most > 20 ? STAGES : most)), at = levelsOf(element, stages), step = many >= most ? stages : Math.max(1, Math.floor(many / most * stages)), full = many >= most, top = many > 0 ? at[Math.min(step, at.length) - 1]! : 26;
   /** The shape in one color, with a line of that color around it. */
   const shape = (paint: string, around = 0) => (wide ? `<path d="${d}" fill="none" style="stroke:${paint}" stroke-width="${wide + 2 * around}"/>` : `<path d="${d}" style="fill:${paint}${around ? `;stroke:${paint}` : ''}" stroke-width="${2 * around}"/>`);
   return `<svg viewBox="-4 -4 32 32" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><mask id="${id}">${shape('#fff')}</mask>${full ? shape(light, LINE + 1.5) : ''}${shape(INK, LINE)}${shape(`color-mix(in srgb, ${color} ${EMPTY}%, #2a2342)`)}<g mask="url(#${id})"><rect x="-2" y="${top}" width="28" height="30" fill="${color}"/></g></svg>`;

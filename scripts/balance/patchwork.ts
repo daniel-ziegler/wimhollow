@@ -25,7 +25,7 @@ const skip = () => {};
 
 /** Every trial begins in a world of its own, so nothing is left over from the one before. seconds: how long they fight. still: they never dash. */
 export interface Measured { damage: number; heals: number; triggers: Map<string, number>; rights: number; beaten: number }
-const RANK = rankOf('champion', ['beefy']);
+const RANK = rankOf('champion');
 const AT: readonly (readonly [number, number])[] = [[0, 1.15], [-1.0, 1.25], [1.0, 1.25], [-0.5, 2.1], [0.5, 2.1]];
 export function measure(rows: readonly Row[], { foes = 1, seconds = 40, seed = 1, dashes = 4000 } = {}): Measured {
   let now = 1e12, ready = 0;

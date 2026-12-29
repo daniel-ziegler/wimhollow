@@ -2,15 +2,18 @@
 import { codeIsSet, codeMatches, hasNotePass, hasPass, isAging, makeNotePass, makePassCookie, readsNotes, readsSpeeds } from './door';
 import { ALPHA } from '../rules/alpha';
 import { ATTEMPTS_PATH } from '../rules/attempts';
+import { FRIENDS_ASKS, FRIENDS_PATH, isWorldId, newWorldId, readCode as inviteCode, type FriendsAsk } from '../rules/friends';
 import { HOME, isSharedWorld } from '../rules/lands';
 import { ANSWERS_PATH, copyFrom, isMine, MINE, MOST, NOTE_PASS_PATH, NOTES_PATH, takesNotes, TESTS_PATH } from '../rules/notes';
 import { PLAYTEST_PATH } from '../rules/playtest';
 import { MOST_REPORT, REPORT_DONE_PATH, REPORTS_PATH } from '../rules/reports';
 import { MOST_PLAY, PLAYS_FORGET_PATH, PLAYS_PATH } from '../rules/plays';
 import { WIM_PATH } from '../rules/wim-lines';
+import { MOST_SOUND, SOUNDS_PATH } from '../rules/sound-files';
 import { SPEEDS_PATH } from '../rules/speeds';
+import { randomBytes } from './friends-save';
 import { HEALTH_PATH } from './health';
-import type { WorldHost } from './host-cloudflare';
+import { FRIENDS, type WorldHost } from './host-cloudflare';
 import { page } from './lab';
 import { FROM, type NoteHost } from './note-host';
 import { INSIDE, type PlaytestHost } from './playtest-host';
@@ -41,17 +44,27 @@ export interface Env {
 const answer = (status: number, body: object, headers: Record<string, string> = {}) =>
   Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 
+/** Where the sound files are, apart from everything else. The live game has no NoteHost (wrangler.jsonc on `main`), so they are with the frame rates there. Whoever adds NoteHost there uploads them once more. */
+const soundStore = (env: Env) => ((env.NOTES as Env['NOTES'] | undefined) ?? env.SPEEDS).getByName('sounds');
+
 /** Limits guesses by network, because one home can use billions of IPv6 addresses. */
 const network = (ip: string) => ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;
 
-/** All that the alpha's server does: take reports and how people play, and show both to whoever has the family code. */
-const IN_ALPHA = ['/api/status', '/api/enter', REPORTS_PATH, REPORT_DONE_PATH, PLAYS_PATH, PLAYS_FORGET_PATH];
+/** All that the alpha's server does beside friends' worlds: take reports and how people play, show both to whoever has the family code, and give out the sounds that the team put there. */
+const IN_ALPHA = ['/api/status', '/api/enter', REPORTS_PATH, REPORT_DONE_PATH, PLAYS_PATH, PLAYS_FORGET_PATH, SOUNDS_PATH];
 
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return page(request, env.ASSETS);
-    // The alpha's own Worker (wrangler.alpha.jsonc) has no worlds and no notes, so nothing else is even asked there.
+    // Friends' worlds need no family code: an invite code opens them, and then a secret of one's own.
+    if (url.pathname.startsWith(`${FRIENDS_PATH}/`)) return friends(request, env, url);
+    if (url.pathname === '/api/world' && url.searchParams.has('friends')) {
+      const id = url.searchParams.get('friends');
+      if (!isWorldId(id) || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return answer(404, { state: 'not-found' });
+      return request.headers.get('Origin') === url.origin ? env.WORLD.getByName(FRIENDS + id).fetch(request) : answer(403, { state: 'wrong-site' });
+    }
+    // The alpha's own Worker (wrangler.alpha.jsonc) has no other worlds and no notes, so nothing else is even asked there.
     if (ALPHA && !IN_ALPHA.includes(url.pathname)) return answer(404, { state: 'not-found' });
     const code = env.FAMILY_CODE;
     if (!codeIsSet(code)) return answer(503, { state: 'not-set-up' });
@@ -69,7 +82,11 @@ export default {
       if (!isSharedWorld(name)) return answer(404, { state: 'not-found' });
       if (!(await env.GUESSES.limit({ key: 'health' })).success) return answer(429, { state: 'wait' });
       const asked = Date.now();
-      try { const world = await (await env.WORLD.getByName(name).fetch(request)).json<object>(); return answer(200, { ok: true, tookMs: Date.now() - asked, ...world }); }
+      try {
+        const world = await (await env.WORLD.getByName(name).fetch(request)).json<{ startedAt?: number }>(), before = (world.startedAt ?? 0) - asked;
+        // beforeMs: how long Cloudflare took until any of the world's own code ran, if this woke it.
+        return answer(200, { ok: true, tookMs: Date.now() - asked, ...(before > 0 && { beforeMs: before }), ...world });
+      }
       catch (error) { return answer(503, { ok: false, tookMs: Date.now() - asked, error: String(error).slice(0, 300) }); }
     }
 
@@ -81,6 +98,17 @@ export default {
     }
 
     if (!ALPHA && url.pathname.startsWith(`${PLAYTEST_PATH}/`)) return playtest(request, env, url, await inside());
+
+    // Sound files that can't be in the repository. Everyone who plays hears them, also alone and without the code. The family code and Claude's key put them there.
+    if (url.pathname === SOUNDS_PATH) {
+      // The terms of these files allow them in the game and not by themselves, so only the game's own pages get them. A browser says where it asks from. Whatever doesn't say so gets nothing, and a very old browser plays without them.
+      if (request.method === 'GET') return request.headers.get('Sec-Fetch-Site') === 'same-origin' ? soundStore(env).fetch(request) : answer(404, { state: 'not-found' });
+      const claude = await readsNotes(request.headers.get('Authorization'));
+      if (request.method !== 'POST' || (!claude && request.headers.get('Origin') !== url.origin)) return answer(403, { state: 'wrong-site' });
+      if (!claude && !(await inside())) return answer(401, { state: 'outside' });
+      if (Number(request.headers.get('Content-Length') ?? Infinity) > MOST_SOUND) return answer(413, { state: 'too-long' });
+      return soundStore(env).fetch(request);
+    }
 
     // Everyone's frame rates. Reading them works by opening the address too, and for Claude with a key.
     if (url.pathname === SPEEDS_PATH && request.method === 'GET') return (await inside()) || (await readsSpeeds(request.headers.get('Authorization'))) ? env.SPEEDS.getByName('all').fetch(request) : answer(401, { state: 'outside' });
@@ -181,6 +209,36 @@ export default {
     return answer(404, { state: 'not-found' });
   },
 } satisfies ExportedHandler<Env>;
+
+/** Opening, joining and looking after friends' worlds. The world itself decides who may do what (host-cloudflare.ts). */
+async function friends(request: Request, env: Env, url: URL): Promise<Response> {
+  const what = url.pathname.slice(FRIENDS_PATH.length + 1) as FriendsAsk;
+  if (!FRIENDS_ASKS.includes(what) || request.method !== 'POST') return answer(404, { state: 'not-found' });
+  if (request.headers.get('Origin') !== url.origin) return answer(403, { state: 'wrong-site' });
+  if (Number(request.headers.get('Content-Length') ?? Infinity) > 2000) return answer(413, { state: 'wrong' });
+  let asks: Record<string, unknown> | null = null;
+  try { asks = await request.json(); } catch { /* not ours */ }
+  if (typeof asks !== 'object' || asks === null) return answer(400, { state: 'wrong' });
+  const from = network(request.headers.get('CF-Connecting-IP') ?? 'local'), codes = env.NOTES.getByName('friends');
+  let id = asks.id;
+  if (what === 'make') {
+    // On the prototype and test copies only the team opens worlds. Whoever has their invite code can still come.
+    if (!ALPHA && !(codeIsSet(env.FAMILY_CODE) && await hasPass(env.FAMILY_CODE, request.headers.get('Cookie'), Date.now()))) return answer(401, { state: 'outside' });
+    if (!(await env.GUESSES.limit({ key: `open ${from}` })).success || !(await codes.mayOpenWorld(from))) return answer(429, { state: 'wait' });
+    id = newWorldId(randomBytes);
+  } else if (what === 'join') {
+    if (!(await env.GUESSES.limit({ key: `join ${from}` })).success) return answer(429, { state: 'wait' });
+    const code = inviteCode(asks.code);
+    id = code && await codes.findCode(code);
+    if (!id) return answer(404, { state: 'no-world' });
+  }
+  if (what === 'back' && !(await env.GUESSES.limit({ key: `join ${from}` })).success) return answer(429, { state: 'wait' });
+  if (!isWorldId(id)) return answer(400, { state: 'wrong' });
+  // Each of these wakes the world, and a new code is written down.
+  if (what !== 'make' && what !== 'join' && what !== 'back' && !(await env.GUESSES.limit({ key: `${what === 'state' ? 'look' : 'host'} ${from}` })).success) return answer(429, { state: 'wait' });
+  const { status, body } = await env.WORLD.getByName(FRIENDS + id).askFriends(what, { ...asks, id });
+  return answer(status, body);
+}
 
 /** Whoever calls this has checked who it is. */
 async function addNote(request: Request, env: Env): Promise<Response> {

@@ -6,15 +6,17 @@ import { canoeSpot } from '../rules/features/canoe';
 import { chestSpot } from '../rules/features/building-plan';
 import { benchSpot, whyNotStand } from '../rules/features/crafting';
 import { emptyPlanterAt, fitSpot, goldenSpot, planterSpot, plotSpot, rowSpot, shadeSpot, whyNotHere } from '../rules/features/farming';
+import { hasRoom } from '../rules/features/cooking';
 import { chainSpot } from '../rules/features/rain-chain';
 import { whyNotPlant } from '../rules/features/plants';
 import type { ItemId } from '../rules/items';
 import { FITS, ROW_IDS } from '../rules/planters';
 import type { Thing } from '../rules/things';
 import type { Spot } from '../rules/spots';
+import { STATION } from '../rules/station';
 import type { Game } from './game';
 
-export interface Ghost extends Spot { item: ItemId; allowed: boolean; /** Why it can't go there, in words, for what stands on the ground. */ why?: string; /** How it is turned, in radians, if the place says so. */ way?: number; /** Where the mouse asked for it. */ wish?: Spot; /** How far to the side of where you look it is, in radians, when no mouse asks. */ aside?: number }
+export interface Ghost extends Spot { item: ItemId; allowed: boolean; /** Why it can't go there, in words, for what stands on the ground. */ why?: string; /** For a cooking fire: whether the last step of the station has room there too. */ grows?: boolean; /** How it is turned, in radians, if the place says so. */ way?: number; /** Where the mouse asked for it. */ wish?: Spot; /** How far to the side of where you look it is, in radians, when no mouse asks. */ aside?: number }
 /** One item is in hand, so there is one of these. */
 export const placing: { ghost: Ghost | null; /** Where it is drawn, see `glide`. */ shown: Spot | null; /** Puts the drawing there. The screens come after the drawings in each picture, so it would be a picture late if it looked by itself. */ moved?: (to: Spot) => void } = { ghost: null, shown: null };
 
@@ -93,7 +95,7 @@ export function ghostAt(game: Game, item: ItemId, { x, z }: Spot): Ghost {
   const me = at(game), far = Math.hypot(x - me.x, z - me.z), k = far > REACH ? REACH / far : 1, to = { x: me.x + (x - me.x) * k, z: me.z + (z - me.z) * k };
   const { ghost } = placing, last = ghost?.item === item && ghost.allowed && Math.hypot(ghost.x - me.x, ghost.z - me.z) < USE_REACH + 0.3 ? ghost : null, spot = PLACES[item]?.(game, to.x, to.z, last);
   const planter = !spot && needsPlanter(item, game.gear) ? whyNotHere(game.land, to.x, to.z, item) : null;
-  return { item, ...(spot ?? to), allowed: Boolean(spot), wish: to, ...(planter && { why: planter }), ...(!spot && STANDS.includes(item) && { why: whyNotStand(game.land, peopleIn(game), to.x, to.z, item === 'cooking_fire' || item === 'lantern' ? item : 'workbench') }) };
+  return { item, ...(spot ?? to), allowed: Boolean(spot), wish: to, ...(spot && item === 'cooking_fire' && { grows: hasRoom(game.land, spot, STATION.length) }), ...(planter && { why: planter }), ...(!spot && STANDS.includes(item) && { why: whyNotStand(game.land, peopleIn(game), to.x, to.z, item === 'cooking_fire' || item === 'lantern' ? item : 'workbench') }) };
 }
 /** In front of you, or beside you when there is no room. */
 export function ghostAhead(game: Game, item: ItemId): Ghost {

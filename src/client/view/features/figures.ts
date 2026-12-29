@@ -37,7 +37,7 @@ export interface Figure {
   readonly steps?: readonly Walker[];
   /** Its faces, which stay clear when something else covers the body. */
   readonly bare?: readonly THREE.Object3D[];
-  /** Where the looks of tiers and traits grow, once for each body. */
+  /** Where the looks of a step grow, once for each body. */
   readonly spots: readonly Spots[];
   /** Where arrows and knives stick. */
   readonly core: Core;
@@ -72,6 +72,6 @@ const comes = (kind: string) => !APART || (query.has('show') && query.get('show'
 /** One of each creature, to make its shapes before anyone meets it. */
 export const CREATURES: readonly (() => { readonly group: THREE.Group })[] = [
   ...Object.entries(FIGURES).filter(([kind]) => comes(kind)).flatMap(([kind, f]) => [() => { const figure = f.make(); fuse(figure.group); return figure; },
-    // What its tiers and traits grow, too.
+    // What its step grows, too.
     () => { const figure = f.make(); growAhead(kind as ImpKind, figure.spots); fuse(figure.group); return figure; }]),
   ...(APART ? [] : [() => new HogFigure(0)]), ...(comes('wartlock') ? [() => new ToadFigure()] : [])];
