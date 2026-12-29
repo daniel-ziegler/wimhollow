@@ -3,6 +3,7 @@
 import type { Bed } from './flowers';
 import list from './areas.json';
 import climb from './climb.json';
+import drifts from './drifts.json';
 import type { WorldMap } from '../../../rules/map';
 import type { Sheet } from './picture';
 import { COS, SIN } from './picture';
@@ -22,11 +23,13 @@ export const AREAS: readonly MountainArea[] = Object.entries(list as unknown as 
 type Kinds = { px: number; wide: number; high: number; kinds: number[][]; plants: number[][] };
 type Raised = { at: Omit<Sheet, 'name'> & { y: number }; flowers?: Kinds; trees?: Kinds; water?: Water };
 const single = (kinds?: Kinds): Omit<Bed, 'file'> => (kinds ? { px: kinds.px, wide: kinds.wide, high: kinds.high, plants: kinds.plants.map(([u, v, y, kind]) => [u!, v!, y!, ...kinds.kinds[kind!]!]) } : { px: 64, wide: 1, high: 1, plants: [] });
+/** More flowers for an area, made of the small pictures that it has already (concept/drifts.py). They stand among the others, from the back to the front. */
+const withDrifts = (name: string, flowers?: Kinds): Kinds | undefined => (flowers && name === 'springs' ? { ...flowers, plants: [...flowers.plants, ...drifts.springs].sort((a, b) => a[1]! - b[1]!) } : flowers);
 let raised: readonly MountainArea[] | null = null;
 /** The areas of the larger mountain, which is one climb: they lie at different heights, and most are joined by steps. */
 const climbAreas = () => raised ??= Object.entries(climb as unknown as Record<string, Raised>).map(([name, { at, flowers, trees, water }]) => {
   const sheet = `climb-${name}`, wood = single(trees);
-  return { name: sheet, ...at, flowers: { ...single(flowers), file: fileOf(sheet, 'flowers') ?? '' }, trees: { px: wood.px, pages: trees ? [{ ...wood, file: fileOf(sheet, 'trees')! }] : [] }, water: water ?? null };
+  return { name: sheet, ...at, flowers: { ...single(withDrifts(name, flowers)), file: fileOf(sheet, 'flowers') ?? '' }, trees: { px: wood.px, pages: trees ? [{ ...wood, file: fileOf(sheet, 'trees')! }] : [] }, water: water ?? null };
 });
 export const areasOf = ({ mountain }: Pick<WorldMap, 'mountain'>): readonly MountainArea[] => (mountain === 'climb' ? climbAreas() : AREAS);
 /** Every tree of the areas on the mountain, for the map: where it stands in the mountain's own tiles, and how wide it is. */

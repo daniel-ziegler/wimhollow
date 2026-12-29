@@ -1,4 +1,4 @@
-// The small menu that Escape opens once nothing else is left to close: how loud the sound and the music are, how close the world is, how large the interface is, how finely the picture is drawn, full screen, and a list of the keys. Phones have a small round button for it below the map.
+// The small menu that Escape opens once nothing else is left to close: how loud the sound and the music are, how large the interface is, how finely the picture is drawn, full screen, and a list of the keys, and the way out to the main menu. There is a small round button for it below the map too.
 // In a world of one's own also how hard fights are, and in the alpha whether play is recorded. It holds nothing else on purpose. Whoever plays alone has the world stand still behind it. A world with others goes on, and you can still walk.
 import { DEV, side } from './features/screen';
 import { hiddenSwitch } from './dev-mode';
@@ -8,24 +8,21 @@ import type { Pick } from '../quality';
 import { music } from '../music';
 import { halt } from '../pace';
 import { note as sing, wake } from '../view/slicing/sounds';
-import { musicVolume, soundVolume } from '../volume';
+import { musicVolume, soundVolume, USUAL } from '../volume';
 import type { FriendsMenu } from './friends-menu';
 import './menu.css';
 
 /** What it turns on and off, and what it moves. Whoever has the sounds and the view gives them. */
 interface Ways {
   sound: { readonly on: boolean; toggle(): void } | null;
-  /** at: how close now, where 1 is as the game begins. by: above 1 for closer. */
-  zoom: { at(): number; by(factor: number): void } | null;
   quality: { pick: Pick } | null;
   /** Whether the world is only yours, so that it can stand still. */
   pauses: boolean;
-  /** Back to the front screen, in the alpha. */
-  leaves: (() => void) | null;
+  /** Out of this world. save: null where nothing is ever saved, and otherwise it says why it didn't work, or null once all is saved. go: saved is false for whoever leaves all the same. */
+  leaves: { label: string; note?: string; save: (() => Promise<string | null>) | null; go(saved: boolean): void } | null;
   /** Whether they let us record how they play, in the alpha (client/consent.ts). */
   records: { on: boolean } | null;
 }
-const STEP = 1.15, KEPT = 'zoom';
 /** The size of everything that lies over the world, in percent. public/still.js sets it before the page shows. */
 const SIZE = { kept: 'size', least: 70, most: 130, step: 10 };
 /** Small screens have room for less: a phone for hardly more than 100. still.js counts the same way. */
@@ -46,12 +43,16 @@ const KEYS: readonly (readonly [keys: readonly string[], does: string])[] = [
   [['Shift'], 'Pendant'],
   [['E'], 'Use what is near'],
   [['1', '–', '9'], 'Take from the bar'],
+  [['Scroll'], 'Go through the bar'],
+  [['Ctrl', 'Scroll'], 'Zoom (or pinch on a trackpad)'],
   [['Q'], 'Put away'],
   [['I'], 'Bag'],
   [['P'], 'Patchwork'],
   [['B'], 'Build'],
   [['R', 'T'], 'Change or turn what you build'],
+  [['G'], 'Furnish, with a pack of furniture from Ondalo'],
   [['M'], 'Map'],
+  [['H'], 'Go home, with the Homeward Button'],
   [['Ctrl'], 'Hold it to explain words'],
   [['Esc'], 'Close, or this menu'],
 ];
@@ -66,13 +67,13 @@ async function fullScreen(on: boolean) {
 const COG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>';
 
 const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6l10-2v11.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.6" rx="2.9" ry="2.3" fill="currentColor"/><ellipse cx="16.6" cy="15.6" rx="2.9" ry="2.3" fill="currentColor"/><path class="off" d="M3.5 3.5l17 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
+const SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5v5h3.6l5 4V5.5l-5 4z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path class="waves" d="M15.6 9.2a4 4 0 0 1 0 5.6M18.4 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path class="off" d="M3.5 3.5l17 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
 
 export class Menu {
-  readonly ways: Ways = { sound: null, zoom: null, quality: null, pauses: false, leaves: null, records: null };
+  readonly ways: Ways = { sound: null, quality: null, pauses: false, leaves: null, records: null };
   private readonly box = document.createElement('div');
   private readonly card = document.createElement('section');
   private readonly way = document.createElement('button');
-  private readonly note = document.createElement('button');
   private readonly draws: (() => void)[] = [];
 
   /** Puts it on the screen. turned: dev mode was switched by pressing the title seven times. */
@@ -85,15 +86,11 @@ export class Menu {
     shut.type = way.type = 'button'; shut.className = 'shut'; shut.textContent = '×'; shut.setAttribute('aria-label', 'Close the menu');
     shut.addEventListener('click', () => this.show(false));
     card.append(title, shut);
-    const { sound, zoom, quality } = this.ways;
+    const { sound, quality } = this.ways;
     // Letting go of it plays a note, because in a world that stands still there is nothing else to hear.
-    if (sound) this.loudness(card, 'Sound', sound, soundVolume, () => { wake(); sing(660, 0.35, 0.12); });
+    const heard = () => { wake(); sing(660, 0.35, 0.12); };
+    if (sound) this.loudness(card, 'Sounds', sound, soundVolume, heard);
     this.loudness(card, 'Music', music, musicVolume);
-    if (zoom) {
-      const by = (factor: number) => { zoom.by(factor); kept.write(KEPT, zoom.at()); };
-      this.steps(card, 'Zoom', () => `${Math.round(zoom.at() * 100)}%`, ['Further away', 'Closer'], way => by(STEP ** way));
-      box.addEventListener('wheel', e => { if (card.scrollHeight > card.clientHeight && card.contains(e.target as Node)) return; by(Math.exp(-e.deltaY * 0.0012)); this.draw(); }, { passive: true });
-    }
     this.steps(card, 'Interface size', () => `${sizeNow()}%`, ['Smaller', 'Larger'], way => resize(sizeNow() + way * SIZE.step));
     if (quality) this.row(card, 'Picture', ([['Low', 'low'], ['Normal', 'normal'], ['Auto', 'auto']] as const).map(([text, pick]) => [text, () => { quality.pick = pick; }, () => quality.pick === pick]));
     if (document.fullscreenEnabled) {
@@ -105,27 +102,50 @@ export class Menu {
     if (!this.ways.pauses) card.append(this.goesOn());
     const { leaves, records } = this.ways;
     if (records) this.row(card, 'Record my play', [['Off', () => { records.on = false; }, () => !records.on], ['On', () => { records.on = true; }, () => records.on]]);
-    if (leaves) {
-      const leave = Object.assign(document.createElement('button'), { type: 'button', className: 'leave', textContent: 'Save and quit' });
-      leave.addEventListener('click', leaves);
-      card.append(leave);
-    }
+    if (leaves) card.append(this.leaving(leaves));
     box.append(card);
     // The game leaves keys to a slider that has the focus, but Escape is for the menu.
     box.addEventListener('keydown', e => { if (e.code === 'Escape' && e.target instanceof HTMLInputElement) this.show(false); });
     box.addEventListener('click', e => { if (e.target === box) this.show(false); });
     way.id = 'menu-way'; way.innerHTML = COG; way.setAttribute('aria-label', 'Menu');
     way.addEventListener('click', () => { this.show(true); way.blur(); });
-    // Music has a button of its own on every screen, because people look for it at once.
-    const { note } = this, ways = document.createElement('div'), drawNote = () => { const says = music.on ? 'Mute the music' : 'Play the music'; note.setAttribute('aria-label', says); note.title = says; note.classList.toggle('muted', !music.on); this.draw(); };
-    note.type = 'button'; note.id = 'music-way'; note.innerHTML = NOTE;
-    note.addEventListener('click', () => { music.toggle(); note.blur(); });
-    music.changed.push(drawNote); drawNote();
-    ways.id = 'small-ways'; ways.append(way, note);
+    // Music and all other sounds have a button each on every screen, because people look for them at once.
+    const ways = document.createElement('div');
+    ways.id = 'small-ways'; ways.append(way, this.mute('music-way', NOTE, 'music', music));
+    if (sound) ways.append(this.mute('sound-way', SPEAKER, 'sounds', sound, heard));
+    music.changed.push(() => this.draw()); this.draw();
     document.getElementById('hud')!.append(box);
     const map = document.getElementById('map');
     if (map) map.after(ways); else side().prepend(ways);
   }
+
+  /** A small round button that turns something you hear off and on. It says what a press does. */
+  private mute(id: string, icon: string, name: string, what: { readonly on: boolean; toggle(): void }, heard?: () => void) {
+    const button = Object.assign(document.createElement('button'), { type: 'button', id, innerHTML: icon });
+    button.addEventListener('click', () => { what.toggle(); if (what.on) heard?.(); button.blur(); this.draw(); });
+    this.draws.push(() => { const says = `${what.on ? 'Mute' : 'Play'} the ${name}`; button.setAttribute('aria-label', says); button.title = says; button.classList.toggle('muted', !what.on); });
+    return button;
+  }
+
+  /** The way out. It only says that everything is saved once it is, and leaves only then, unless they want to go all the same. */
+  private leaving({ label, note = '', save, go }: NonNullable<Ways['leaves']>) {
+    const box = document.createElement('div'), says = document.createElement('p'), leave = document.createElement('button'), anyway = document.createElement('button');
+    box.className = 'leave'; says.setAttribute('role', 'status'); leave.type = anyway.type = 'button'; anyway.textContent = 'Leave without saving';
+    const rest = () => { leave.disabled = false; leave.textContent = label; says.textContent = note; anyway.hidden = true; };
+    leave.addEventListener('click', () => void (async () => {
+      leave.disabled = true; leave.textContent = save ? 'Saving…' : label; anyway.hidden = true;
+      const why = save ? await save().catch((error: unknown) => { console.error(error); return 'Something went wrong while saving.'; }) : null;
+      if (why === null) { if (save) leave.textContent = 'Saved'; go(true); return; }
+      rest(); leave.textContent = 'Try again'; says.textContent = why; anyway.hidden = false;
+      box.scrollIntoView({ block: 'nearest' });
+    })());
+    anyway.addEventListener('click', () => go(false));
+    this.rested = () => { if (!leave.disabled) rest(); };
+    rest(); box.append(says, leave, anyway);
+    return box;
+  }
+  /** The menu opens anew, so what was said about leaving is over. */
+  private rested = () => {};
 
   private goesOn() { return Object.assign(document.createElement('p'), { className: 'goes-on', textContent: 'You share this world, so it goes on meanwhile.' }); }
   /** This turned out to be a world for friends, so nothing stands still behind the menu. */
@@ -150,22 +170,23 @@ export class Menu {
     document.body.classList.toggle('in-menu', open);
     if (this.ways.pauses) halt(open, this.box);
     this.card.classList.remove('lists', 'with-friends');
-    if (open) this.draw();
+    if (open) { this.rested(); this.draw(); }
   }
   /** A window such as the bag opened or closed. Only an interface above 100% has to know. */
   covered(by: boolean) { document.documentElement.classList.toggle('paned', by && sizeNow() > 100); }
-  /** How close this browser wants the world, if somebody chose that here. */
-  get zoomed(): number | null { return kept.read<number>(KEPT); }
 
   private draw() { for (const draw of this.draws) draw(); }
-  /** How loud something is, and whether it is on at all. Moving the slider turns it on. */
+  /** How loud something is, and whether it is on at all. Moving the slider turns it on, and all the way down is the same as off, here and on the round button. Turned on again it is as loud as before. */
   private loudness(card: HTMLElement, name: string, what: { readonly on: boolean; toggle(): void }, volume: { at: number }, heard?: () => void) {
     const slider = document.createElement('input'), row = this.row(card, name, [['On', () => what.toggle(), () => what.on, `${name} on`]]), button = row.firstElementChild!;
     slider.type = 'range'; slider.min = '0'; slider.max = '100'; slider.step = '5'; slider.setAttribute('aria-label', `How loud: ${name}`);
-    slider.addEventListener('input', () => { volume.at = Number(slider.value); if (!what.on) what.toggle(); this.draw(); });
-    if (heard) slider.addEventListener('change', heard);
+    // Whoever had it at 0 before that meant off.
+    if (volume.at === 0) { volume.at = USUAL; if (what.on) what.toggle(); }
+    let before = volume.at;
+    slider.addEventListener('input', () => { const to = Number(slider.value); volume.at = to || before; if (what.on !== to > 0) what.toggle(); this.draw(); });
+    slider.addEventListener('change', () => { before = volume.at; if (what.on) heard?.(); });
     row.prepend(slider);
-    this.draws.push(() => { slider.value = String(volume.at); slider.classList.toggle('off', !what.on); button.textContent = what.on ? 'On' : 'Off'; });
+    this.draws.push(() => { const at = what.on ? volume.at : 0; slider.value = String(at); slider.style.setProperty('--at', `${at / 100}`); button.textContent = what.on ? 'On' : 'Off'; });
   }
   /** The list of the keys, in place of everything else in the menu. */
   private keys(card: HTMLElement, title: HTMLElement) {

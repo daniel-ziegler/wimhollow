@@ -7,7 +7,7 @@ export const FINALE = {
   /** The whirl holds the blow back by this much, and it takes this much longer until they can go on. */
   whirl: 240, rest: 110,
   /** Each does so much more damage and healing than the last blow itself, a second one no more than the first. The whirl costs time, so with half of this it was no more damage at all. */
-  power: 1,
+  power: 1.5,
   /** Reach and width, push, and how much longer the blade slows down in whoever it hits. */
   reach: 1.25, push: 1.5, stop: 1.6,
   /** One that follows another flows out of it: no pause between them, this part of its wind-up and whirl is gone, and the one before it only swings out for this part of its usual time. */

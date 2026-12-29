@@ -16,6 +16,16 @@ function drifts(x: number, z: number, roll: number, from: number): Plant | null 
 }
 const AMONG_BIRCHES: readonly Plant[] = [['poppy', 0], ['daisy', 0], ['foxglove', 1], ['wild', 0], ['daisy', 1]];
 
+/** South of here nobody comes by in the canoe or on the way to it. The main path keeps what it has. */
+const BESIDE = 380;
+/** Between the boulders: clumps of fern with open grass around them, and long drifts of blue and violet irises with some white ones. */
+function amongBoulders(x: number, z: number, roll: number, shore: number): Plant | null {
+  const blue = patch(x, z, 5.2, 61), edge = patch(x, z, 1.7, 62), fern = patch(x, z, 2.6, 40);
+  if (blue + (edge - 0.5) * 0.35 > (shore < 2.5 ? 0.5 : 0.6)) return roll < 0.46 ? ['iris', patch(x, z, 3.4, 63) > 0.5 ? 2 : 1] : roll > 0.975 ? ['iris', 0] : null;
+  if (fern > 0.64) return roll < 0.3 ? ['fern', 0] : null;
+  return fern < 0.27 && roll < 0.42 ? ['wild', 0] : patch(x, z, 2.2, 64) > 0.74 && roll < 0.42 ? ['daisy', 1] : null;
+}
+
 /** What grows at a spot of an area instead of grass. roll: a number by chance from 0 to 1. */
 const GROWS: Record<AreaId, (x: number, z: number, roll: number, shore: number) => Plant | null> = {
   giants: (x, z, roll) => drifts(x, z, roll, sunSpot(x, z) > 0.5 ? 0.7 : 0.8) ?? (patch(x, z, 3.4, 3) > 0.57 && roll < 0.28 ? ['fern', 0] : patch(x, z, 2.6, 9) > 0.68 && roll < 0.22 ? ['broad', 0] : roll > 0.994 ? ['daisy', 0] : null),
@@ -27,6 +37,7 @@ const GROWS: Record<AreaId, (x: number, z: number, roll: number, shore: number) 
   },
   flowers: (x, z, roll) => drifts(x, z, roll, 0.74) ?? (patch(x, z, 2.6, 6) > 0.57 && roll < 0.3 ? ['fern', 0] : patch(x, z, 2.2, 40) < 0.27 && roll < 0.3 ? ['broad', 0] : null),
   brook: (x, z, roll, shore) => {
+    if (z > BESIDE) return amongBoulders(x, z, roll, shore);
     const n = patch(x, z, 2.6, 12), m = patch(x, z, 2.2, 40);
     if (shore < 1.4 && n > 0.6 && roll < 0.3) return ['iris', 0];
     return m > 0.5 && roll < 0.3 ? ['fern', 0] : m < 0.24 && roll < 0.4 ? ['wild', 0] : n < 0.24 && roll < 0.3 ? ['broad', 0] : null;

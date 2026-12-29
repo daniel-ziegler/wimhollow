@@ -15,7 +15,7 @@ export { isPatch };
 
 export type Kind = 'gear' | 'charm' | 'connector' | 'heart' | 'boss' | 'tool' | 'material';
 /** What Ondalo trades and gives is everyone's own too, and so are whetstones, but no boss gave them. */
-const TRADED: readonly ItemId[] = ['homeward_button', 'deeper_backpack', 'moon_piece', 'whet_amber', 'whet_silver'];
+const TRADED: readonly ItemId[] = ['recipe_book', 'homeward_button', 'deeper_backpack', 'moon_piece', 'whet_amber', 'whet_silver'];
 export function kindOf(item: ItemId): Kind {
   const { wear, own, group } = itemInfo(item), piece = pieceOf(item);
   return wear ? 'gear' : piece ? piece.charm ? 'charm' : piece.health ? 'heart' : 'connector' : own && !TRADED.includes(item) ? 'boss' : group === 'tools' ? 'tool' : 'material';

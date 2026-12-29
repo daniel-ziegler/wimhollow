@@ -25,6 +25,8 @@ Read this before you change how people open or join a world with an invite code,
 
 **On the prototype and test copies** only a browser with the family code opens such worlds, and anyone with an invite code joins. The alpha lets everyone open them.
 
+**Out to the main menu.** The browser sends `leave`. The room saves them and lets them out, like anyone who closes the page, and answers `safe`. Only then the page goes (`leave` in `client/connection.ts`). Without that answer the menu says so and lets them choose. Everyone else plays on.
+
 **Saves.** The world itself is saved as every other, with `UPGRADES` and new land. The two tables have no versions: add a column with `ALTER TABLE` where `FriendsSave` opens, and never rename one. The world is `HOME` at the time it was made (`world` in its table).
 
 `tests/friends.test.ts` and "opens a world for friends" in `tests/server.test.ts` have what must not break: who gets in, and as whom.

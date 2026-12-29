@@ -82,7 +82,7 @@ export const WHIRLIGILL: Kind = {
 const TAU = Math.PI * 2, wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI, clamp = (v: number, most: number) => Math.max(-most, Math.min(most, v));
 
 /** It goes on spinning, but this way for a moment. */
-function hopBack({ memory }: Imp, way: number, { speed, time }: { speed: number; time: number }, wall = false) {
+export function hopBack({ memory }: Imp, way: number, { speed, time }: { speed: number; time: number }, wall = false) {
   memory.back = memory.clock! + time; memory.backFor = time; memory.backWay = way; memory.backSpeed = speed;
   // Off a wall it goes on around it, and otherwise straight at whoever it is after.
   memory.wall = wall ? 1 : 0;
@@ -103,7 +103,9 @@ function bounce(imp: Imp, { adventure: { land } }: KindStep, speed: number): boo
 }
 
 /** What its new version changes: what it does to people, and to an enemy that it is batted into. */
-export interface Top { damage: number; batted: number }
+export interface Top { damage: number; batted: number; /** Batted away, it is dizzy only if it hit an enemy, a tree or a wall. Otherwise it winds up again at once. 0: it is always dizzy. */ rallies?: number; /** How many tiles it flies when batted, and for how long. Without it, as WHIRL.fly says. */ flies?: number; flight?: number }
+/** While it flies it gets slower, down to this share of its speed. */
+const ENDS = 0.35;
 export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): boolean {
   const { adventure, t, who } = step, { now, gear } = adventure, { memory } = imp, walk = gear ? WHIRL_WITH_GEAR.walk : WHIRLIGILL.speed;
   /** At full speed at once, the way it is going. */
@@ -123,9 +125,11 @@ export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): b
     }
     case 'wind':
       step.slow(12);
+      // Shoved at the last moment, it needs a little longer before it comes, once.
+      if (memory.shoved) { memory.shoved = 0; if (!memory.waited && t > WHIRLIGILL.wind - 300) { memory.waited = 1; imp.since += 300; } }
       if (who && t < WHIRLIGILL.wind - WHIRLIGILL.lock) imp.dir += clamp(wrap(step.to(who) - imp.dir), 0.35);
       imp.facing = imp.dir;
-      if (t >= WHIRLIGILL.wind) { memory.runs = memory.again ? memory.runs! + 1 : 0; memory.again = 0; memory.bounces = 0; memory.hit = 0; memory.sore = 0; memory.way = imp.dir; memory.even = 0; memory.gap = Infinity; memory.clock = now; memory.back = 0; memory.struck = 0; const { least, most } = (gear ? WHIRL_WITH_GEAR : WHIRL).sway; memory.sway = (adventure.random() < 0.5 ? -1 : 1) * (least + adventure.random() * (most - least)); step.set('rush'); }
+      if (t >= WHIRLIGILL.wind) { memory.waited = 0; memory.runs = memory.again ? memory.runs! + 1 : 0; memory.again = 0; memory.bounces = 0; memory.hit = 0; memory.sore = 0; memory.way = imp.dir; memory.even = 0; memory.gap = Infinity; memory.clock = now; memory.back = 0; memory.struck = 0; const { least, most } = (gear ? WHIRL_WITH_GEAR : WHIRL).sway; memory.sway = (adventure.random() < 0.5 ? -1 : 1) * (least + adventure.random() * (most - least)); step.set('rush'); }
       return true;
     case 'rush': {
       /** Goes on this way, and begins to sway anew from there. */
@@ -156,18 +160,21 @@ export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): b
       return true;
     }
     case 'slash': {
-      const left = 1 - t / WHIRL.fly.time, { near, push } = WHIRL.fly;
-      bounce(imp, step, WHIRL.fly.speed);
-      fly(WHIRL.fly.speed * (0.35 + 0.65 * left));
+      const { near, push } = WHIRL.fly, time = own.flight ?? WHIRL.fly.time, left = 1 - t / time, speed = own.flies ? (memory.flies ?? own.flies) * 2000 / (time * (1 + ENDS)) : WHIRL.fly.speed;
+      if (bounce(imp, step, speed)) memory.crashed = 1;
+      fly(speed * (ENDS + (1 - ENDS) * left));
       for (const other of step.others) if (other.state !== 'dead' && other.state !== 'sprout' && other.id !== memory.met && step.far(other) < near + step.wide(other)) {
         const angle = Math.atan2(other.x - imp.x, other.z - imp.z);
-        memory.met = other.id;
+        memory.met = other.id; memory.crashed = 1;
         step.bowl(other, own.batted, push, angle);
         // It glances off, as one ball off another.
         imp.dir = angle + (wrap(imp.dir - angle) >= 0 ? 1.4 : -1.4);
         break;
       }
-      if (left <= 0) { memory.ready = now + WHIRLIGILL.tired + WHIRL.every; step.set('tired'); }
+      if (left <= 0) {
+        if (own.rallies && !memory.crashed && who && step.sees(who)) { imp.dir = step.to(who); step.set('wind'); return true; }
+        memory.ready = now + WHIRLIGILL.tired + WHIRL.every; step.set('tired');
+      }
       return true;
     }
     default: return false;

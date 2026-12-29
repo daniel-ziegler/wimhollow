@@ -88,7 +88,7 @@ export class OompawFigure extends Beast {
   /** Where its step on the ladder shows. */
   get spots(): Spots[] {
     const { flash, body, head } = this;
-    return [{ flash, size: 1.1, head: { on: this.hat, at: [0, 0.03, 0], wide: 0.29 }, brow: { on: head, at: [0.15, 0.09, 0.27], turn: 0.4 }, neck: { on: body, at: [0, 0.74, 0.05], wide: 0.34 }, back: { on: body, at: [0, 0.6, -0.36], wide: 0.3 },
+    return [{ own: { body: this.body }, flash, size: 1.1, head: { on: this.hat, at: [0, 0.03, 0], wide: 0.29 }, brow: { on: head, at: [0.15, 0.09, 0.27], turn: 0.4 }, neck: { on: body, at: [0, 0.74, 0.05], wide: 0.34 }, back: { on: body, at: [0, 0.6, -0.36], wide: 0.3 },
       hands: this.arms.map((on, i) => ({ on, at: [i ? -0.31 : 0.31, 0.04, 0.45], way: [0, 0.2, 1] })) }];
   }
   get core(): Core { return { on: this.body, at: [0, 0.5, 0], wide: 0.46 }; }

@@ -6,7 +6,7 @@ import { finish as finishWartlock } from '../rules/features/ending';
 import { Adventure, NEW_ADVENTURE, type SavedAdventure } from '../rules/adventure';
 import { STEP_MS } from '../rules/config';
 import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
-import { BOSS_KINDS, bossesOf, homeOf, hurryBoss } from '../rules/features/bosses';
+import { BOSS_KINDS, bossesOf, homeOf, hurryBoss, type BossKind } from '../rules/features/bosses';
 import { BEGIN, isFight, keepTrying, tryFight } from '../rules/features/crags-try';
 import { clearingOf, keepTryingOffhand, prepareOffhands, trialOf, tryOffhand } from '../rules/features/offhands-try';
 import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, sewnFeel, sewnNow, wearFeel } from '../rules/features/feel-try';
@@ -29,11 +29,12 @@ import { isItemId, isRecipeId, isWearSlot, type ItemId } from '../rules/items';
 import { difficultyOf, setDifficulty, type Difficulty } from '../rules/features/difficulty';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
+import { tryFurnish } from '../rules/features/furnish-try';
 import { tryHouse, tryWalls } from '../rules/features/house-try';
-import { HUNT_STAGE, isHuntTry, readyFriend, tellHunt, tryHunt } from '../rules/features/hunt-try';
+import { HUNT_STAGE, isHuntTry, nightFalls, readyFriend, tellHunt, toStronghold, tryHunt } from '../rules/features/hunt-try';
 import { tryNight } from '../rules/features/night-try';
 import { tryRaid } from '../rules/features/raid-try';
-import { beginsWithFall, beginStage, FIRST_STAGE, isStage } from '../rules/features/stages';
+import { beginStage, fallsAt, FIRST_STAGE, isStage } from '../rules/features/stages';
 import { Situation } from '../rules/features/situation';
 import { giveLight } from '../rules/features/mist';
 import { giveMoonPiece } from '../rules/features/market';
@@ -164,12 +165,13 @@ export class Alone {
     if (this.adventure && TRY.includes('show=acorn')) { this.adventure.give(this.you, { golden_acorn: 4 }); }
     if (this.adventure && TRY.includes('show=opened')) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); if (TRY.includes('show=opened-lit')) { finishWartlock(this.adventure, this.you); giveLight(this.adventure, this.you); } }
     if (this.adventure && CANOE) { openTrail(this.adventure); this.adventure.learn('canoe'); this.adventure.give(this.you, { canoe: 1, thorn_sword: 1, leather_boots: 1 }); }
-    if (this.adventure && TRY.includes('show=trader')) { openTrail(this.adventure); this.adventure.give(this.you, { leather_boots: 1, glow_gem: 9, glowcap: 6, reed: 9, branch: 24 }); const { x, z } = traderSpot(this.map) ?? this.you; this.adventure.moveTo(this.you, x + 1.7, z - 1.1); }
+    if (this.adventure && TRY.includes('show=trader')) { openTrail(this.adventure); this.adventure.give(this.you, { leather_boots: 1, glow_gem: 18, glowcap: 6, reed: 30, branch: 48, beeswax: 12, bell_petal: 6 }); const { x, z } = traderSpot(this.map) ?? this.you; this.adventure.moveTo(this.you, x + 1.7, z - 1.1); }
     if (this.adventure && TRY.includes('show=market')) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); const inside = TRY.includes('show=market-in'), { x, z } = inside ? fromMarket(8, 48) : fromMarket(DOOR.r, DOOR.u + 3); this.adventure.moveTo(this.you, x, z); giveMoonPiece(this.adventure, this.you); if (inside) for (const door of this.adventure.thingsOf('moon_door')) this.adventure.change(door, { open: true }); }
     if (this.adventure && TRY.includes('show=chopping')) openTrail(this.adventure);
     this.adventure?.joined(this.you);
     if (this.situation) this.beginSituation(this.situation);
-    if (FROM && beginsWithFall(FROM) && this.adventure) this.beginFall(this.adventure);
+    const falls = FROM && fallsAt(FROM);
+    if (falls && this.adventure) { if (falls === 'wartlock') this.beginFall(this.adventure); else this.dazes(this.adventure, falls); }
     if (this.adventure && TRY.includes('show=hog')) bringHog(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=hogs')) { this.adventure.give(this.you, { unicorn_carrot: 5 }); for (const x of [-1.6, 1.6]) bringHog(this.adventure, { x: this.you.x + x, z: this.you.z }); }
     if (this.adventure && TRY.includes('show=revive')) { const { adventure } = this; const wait = window.setInterval(() => { if (document.getElementById('loading')) return; clearInterval(wait); window.setTimeout(() => drainPlayer(adventure, this.you, 1000), 3000); }, 100); }
@@ -211,6 +213,7 @@ export class Alone {
     if (this.adventure && TRY.includes('show=rising')) tryRising(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=house')) tryHouse(this.adventure, this.you);
+    if (this.adventure && TRY.includes('show=furnish')) tryFurnish(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=walls')) tryWalls(this.adventure, this.you);
     if (this.adventure && NIGHT) tryNight(this.adventure, this.you, TRY.includes('show=night-yard'));
     if (BOSS) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, golden_thimble: 1, sky_bell: 1 });
@@ -231,6 +234,12 @@ export class Alone {
       clearInterval(wait);
       hitToad(adventure, this.you, 1000, 0);
     }, 50);
+  }
+
+  /** One of the other bosses is dazed there until you hit it, and that is the last blow. */
+  private dazes(adventure: Adventure, kind: BossKind) {
+    const daze = () => { const boss = this.adventure === adventure && bossesOf(adventure).find(b => b.kind === kind); return boss && boss.dazes(); };
+    if (daze()) { const wait = window.setInterval(() => { if (!daze()) clearInterval(wait); }, 50); }
   }
 
   /** Once the loading screen is gone, so that nobody is hit before they see anything. */
@@ -317,9 +326,9 @@ export class Alone {
         else if ((BETWEEN || FEEL) && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.sees === 'boolean') this.adventure?.news('bag', { opens: m.ask.sees ? 'board' : 'none' }, you);
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && 'between' in m.ask) { const asked = askedOf(m.ask.between); if (this.adventure && this.helpers && asked) { this.helpers.set(asked.tank && asked.fight ? 1 : 0); fightBetween(this.adventure, you, asked); } }
         else if (CHECKS_SPEED && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.fighters === 'number') this.fighters(m.ask.fighters);
-        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') { if (this.helpers) { this.helpers.practice = true; this.helpers.runs = m.ask.runs === true; this.helpers.set(Math.min(MOST_FRIENDS, Math.max(0, Math.floor(m.ask.friends)))); } }
+        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') { if (this.helpers) { this.helpers.practice = m.ask.fights !== true; this.helpers.runs = m.ask.runs === true; this.helpers.set(Math.min(MOST_FRIENDS, Math.max(0, Math.floor(m.ask.friends)))); } }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'feel' in m.ask) { const feel = feelOf(m.ask.feel); if (this.adventure && feel) wearFeel(this.adventure, you, feel, Array.isArray(m.ask.bare) ? m.ask.bare.filter(isWearSlot) : []); }
-        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only); }
+        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only, crowd.half); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'spawn' in m.ask) { const comer = comerOf(m.ask.spawn); if (comer) this.situation?.add(comer); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.endless === 'number') { if (this.adventure) { this.endless?.stop(); this.situation?.meet([], false); this.helpers?.set(0); this.endless = new Endless(this.adventure, you, m.ask.endless); } }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.food === 'object' && m.ask.food) { if (this.adventure) askFood(this.adventure, you, m.ask.food as FoodAsk); }
@@ -331,11 +340,13 @@ export class Alone {
         else if (TRY.includes('show=station') && m.t === 'ask' && m.feature === 'testing' && 'supplies' in m.ask) { if (this.adventure) stationSupplies(this.adventure, you); }
         else if (TRY.includes('show=station') && m.t === 'ask' && m.feature === 'testing' && 'lucky' in m.ask) { if (this.adventure) stationLuck(this.adventure, m.ask.lucky); }
         else if (HUNT && m.t === 'ask' && m.feature === 'testing' && m.ask.hunt === 'next') { if (this.adventure) tellHunt(this.adventure); }
+        else if (HUNT && m.t === 'ask' && m.feature === 'testing' && m.ask.hunt === 'strong') { if (this.adventure) toStronghold(this.adventure); }
+        else if (HUNT && m.t === 'ask' && m.feature === 'testing' && m.ask.hunt === 'night') { if (this.adventure) nightFalls(this.adventure); }
         else if (HUNT && m.t === 'ask' && m.feature === 'testing' && isHuntTry(m.ask.hunt)) { if (this.adventure) tryHunt(this.adventure, you, m.ask.hunt); }
         else if (m.t === 'ask' && m.feature === 'testing' && m.ask.raid === true) { if (this.adventure) tryRaid(this.adventure, you); }
         else this.adventure?.receive(you, m);
         break;
-      case 'hello': case 'here': break;
+      case 'hello': case 'here': case 'leave': break;
     }
     return true;
   }

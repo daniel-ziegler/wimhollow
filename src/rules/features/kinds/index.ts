@@ -14,7 +14,7 @@ import { MOLETAIN } from './moletain';
 import { NETTER } from './netter';
 import { OOMPAW } from './oompaw';
 import { REMADE } from './remade';
-import { FORGET, powerOf, THREAT } from './ranks';
+import { FORGET, grownBy, levelOfChampion, powerOf, THREAT } from './ranks';
 import { shareOf, threatOf as threat } from './strength';
 import { THISTLE_CUB } from './thistle-cub';
 import { THISTLURK } from './thistlurk';
@@ -36,18 +36,22 @@ export const plainOf = (kind: ImpKind): Kind => (REMADE.on && NEWER[kind]) || IM
 export const kindOf = (imp: { readonly kind: ImpKind; readonly rank?: number }): Kind => (imp.rank ? ranked(imp.kind, imp.rank) : plainOf(imp.kind));
 /** What it does before a blow lands. */
 const WINDS: ReadonlySet<ImpState> = new Set(['wind', 'peek', 'bounce', 'crouch', 'snarl', 'brace', 'emerge']);
-/** How fast time runs for one in its state: a higher tier winds up faster and rests for less long. Both sides count with it, so that what people see fits what happens. */
-export function paceOf(imp: { readonly kind: ImpKind; readonly rank?: number; readonly state: ImpState }): number {
-  const { power, opens } = kindOf(imp);
-  return !power ? 1 : WINDS.has(imp.state) ? power.haste : imp.state === 'tired' && !opens ? 1 / power.rest : 1;
+/** Whether it is about to attack. */
+export const isWinding = (state: ImpState) => WINDS.has(state);
+/** How fast time runs for one in its state: a higher tier winds up faster and rests for less long, and wind on it (`held`) slows both down. Both sides count with it, so that what people see fits what happens. */
+export function paceOf(imp: { readonly kind: ImpKind; readonly rank?: number; readonly state: ImpState; readonly held?: number | undefined }): number {
+  const { power, opens } = kindOf(imp), winds = WINDS.has(imp.state), held = winds || imp.state === 'tired' ? imp.held ?? 1 : 1;
+  return (!power ? 1 : winds ? power.haste : imp.state === 'tired' && !opens ? 1 / power.rest : 1) * held;
 }
+/** So many times as large as a Champion 1 of its kind, for its levels above that (`GROWS` in ranks.ts). Kinds that are big already grow less. */
+export const largerOf = ({ kind, rank = 0 }: { readonly kind: ImpKind; readonly rank?: number }): number => grownBy(levelOfChampion(rank) - 1, shareOf(plainOf(kind).hp));
 const known = new Map<string, Kind>();
 FORGET.push(() => known.clear());
 function ranked(id: ImpKind, rank: number): Kind {
   const key = `${id} ${rank}`, old = known.get(key);
   if (old) return old;
-  const own = plainOf(id), power = powerOf(id, rank), size = 1 + (power.size - 1) * shareOf(own.hp), made: Kind = {
-    ...own, power: { ...power, size }, radius: own.radius * size, target: own.target * size, bite: own.bite * size * power.reach, range: own.range * power.reach, leap: own.leap * power.reach,
+  const own = plainOf(id), power = powerOf(id, rank), size = (1 + (power.size - 1) * shareOf(own.hp)) * largerOf({ kind: id, rank }), made: Kind = {
+    ...own, ...own.ofRank?.(rank), power: { ...power, size }, radius: own.radius * size, target: own.target * size, bite: own.bite * size * power.reach, range: own.range * power.reach, leap: own.leap * power.reach,
     speed: own.speed * power.speed, stroll: own.stroll * power.speed, sight: Math.max(own.sight, power.spots), lose: own.lose * power.chase, roam: own.roam * power.chase,
     hurt: own.hurt * power.dazed, together: own.together + power.together,
     // A kind with its own answer to many hits keeps that.

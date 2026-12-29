@@ -68,6 +68,7 @@ const ICONS = {
   waystone_off: icon(`${HORNS_OF}${GEM}`, [HORNS_OF, '#8d8794', 1.2], [GEM, '#5b5668', 1.1]),
   // Only where the whole land shows, see map-whole.ts.
   start: icon(`${POLE}${FLAG}`, [POLE, '#b0714a', 1], [FLAG, '#f0634a', 1.2]),
+  soup: icon('M-8.5 -2.5H8.5Q8.5 7.5 0 7.5T-8.5 -2.5Z', ['M-8.5 -2.5H8.5Q8.5 7.5 0 7.5T-8.5 -2.5Z', '#57527f', 1.2], ['M-9.5 -2.5H9.5V-4.6H-9.5Z', '#948fbe', 1.2], ['M-6.5 -4.8Q0 -11.5 6.5 -4.8Z', '#c9785a', 1.2]),
   trader: icon(`${ROLL}${PACK}`, [ROLL, '#59b3a4', 1.2], [PACK, '#b0714a', 1.2], ['M-7.5 -2Q0 3.6 7.5 -2V-3.5H-7.5Z', '#dba468', 1], ['M-1.8 0.4H1.8V4H-1.8Z', '#ffdf86', 0.9]),
   gate: icon('M-7 -7H7V7H-7Z', ['M-7 -7H-3.4V7H-7Z', '#b9a68c', 1], ['M-3.4 -8H0V7H-3.4Z', '#dccdb2', 1], ['M0 -6.6H3.6V7H0Z', '#b9a68c', 1], ['M3.6 -7.6H7V7H3.6Z', '#dccdb2', 1], ['M-7.6 -2H7.6V0.6H-7.6Z', '#96765a', 1]),
   moon: icon(dot(0, 0, 9), [dot(0, 0, 9), '#7f8bab', 1.2], ['M2.6 -6.2A6.4 6.4 0 1 0 5.8 2.8A5.4 5.4 0 0 1 2.6 -6.2Z', '#fff3c0', 0.9]),

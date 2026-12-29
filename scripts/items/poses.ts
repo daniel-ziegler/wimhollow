@@ -14,7 +14,7 @@ export const POSES: { readonly [I in ItemId]?: { turn?: readonly [number, number
   birch_wood: { turn: [0, -0.75, 0], from: 0.5 }, oak_wood: { turn: [0, -0.75, 0], from: 0.5 }, redwood: { turn: [0, -0.75, 0], from: 0.5 },
   bark_curl: { turn: [0, 0.4, -0.7], from: 0.45 }, owl_feather: { turn: [0, 0.2, -0.6], from: 0.1 }, ember_feather: { turn: [0, 0.2, -0.6], from: 0.1 }, golden_leaf: { turn: [0, 0.2, -0.4], from: 0.1 },
   pail_lily: { turn: [0, 0.3, 0], from: 0.4 },
-  canoe: { turn: [0, 0.95, 0], from: 0.55 },
+  canoe: { turn: [0, 0.95, 0], from: 0.55 }, recipe_book: { turn: [0, 0.5, -0.1], from: 0.2 },
   storage_chest: { turn: [0, 0.6, 0], from: 0.5 },
   star_salad: { from: 0.5 }, fine_star_salad: { from: 0.5 }, dewberry_compote: { from: 0.5 }, cloudberry_crumble: { from: 0.55 }, roasted_squash: { from: 0.5 }, morel_skewers: { turn: [0, 0.6, 0], from: 0.8 }, glowcap_broth: { from: 0.55 },
   meadow_tart: { from: 0.65 }, three_berry_pie: { turn: [0, 0.5, 0], from: 0.65 }, stuffed_squash: { from: 0.5 }, lantern_soup: { from: 0.55 }, wartlock_stew: { from: 0.45 }, silk_soup: { from: 0.65 }, cloud_pudding: { from: 0.4 }, shooting_star_pie: { from: 0.75 }, nutshell_pie: { from: 0.6 }, magpie_pie: { from: 0.65 }, harvest_moon_crepes: { from: 0.62 },

@@ -4,12 +4,13 @@ import type { Adventure } from './adventure';
 import { Cuts, enclosed } from './enclosed';
 import type { Land } from './land';
 import { tileAt } from './map';
+import { LAMPLIGHT_REACH } from './spirit-lamp';
 import type { Spot } from './spots';
 import { thingInfo, type Thing, type ThingKind } from './things';
 import { formOf } from './wall-forms';
 
 /** What lights a home, and how far it shines, in tiles. The picture draws it as wide (view/things.ts). Something that only glows a little, such as a workbench at night, isn't enough. */
-export const SHINES: { readonly [K in ThingKind]?: number } = { lantern: 5.4, cooking_fire: 4.2 };
+export const SHINES: { readonly [K in ThingKind]?: number } = { lantern: 5.4, spirit_lamp: LAMPLIGHT_REACH, cooking_fire: 4.2 };
 /** The largest home, in tiles, and the fewest pieces of wall around one. */
 const MOST = 1200, LEAST = 4;
 /** How often to look whether anything was built or taken away, in milliseconds. */

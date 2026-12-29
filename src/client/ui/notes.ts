@@ -1,4 +1,4 @@
-// N opens a note, and Enter sends it. On the pages for trying things the keys and the mouse stay with the game meanwhile: B starts and stops dictating, and N once more or a click into the note is for typing. Elsewhere N is for typing at once, because B builds there. The note goes to Claude with a picture and what was going on (docs/notes.md).
+// N opens a note to type in at once, and Enter sends it. A click into the world plays on with the note still open, and N goes back to typing. On the pages for trying things B starts and stops dictating, with the keys and the mouse left to the game meanwhile. Elsewhere B builds. The note goes to Claude with a picture and what was going on (docs/notes.md).
 // Only on the prototype and test copies, never at the live game's address. A page made with "npm run try" has no server to send it to.
 import { phaseAt } from '../../rules/daytime';
 import { MOST, NOTES_PATH, prototypeOf, type Followed, type Note, type OpenTest } from '../../rules/notes';
@@ -8,6 +8,7 @@ import { enter, status } from '../connection';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
 import { chipName } from '../speed';
+import { lastDark } from '../view/dark';
 import { moment } from '../view/sky';
 import type { View } from '../view/view';
 import { Comments } from './comments';
@@ -73,6 +74,10 @@ export class Notes {
   /** The button that opened the box, because the family code was missing, and the draft that was in it before. */
   private pressed = ''; private before = '';
   private sending = false;
+  /** The keys or the mouse went back to the game while the note was open, so they may be somewhere else by now. */
+  private played = false;
+  /** N opened the note and is still down. */
+  private held = false;
   private readonly talk: HTMLButtonElement;
   private readonly dictation = new Dictation({ read: () => this.text.value, write: text => { this.text.value = text.slice(0, MOST.text); this.text.scrollTop = this.text.scrollHeight; }, changed: (state, why) => this.dictating(state, why) });
   private readonly errors: string[] = [];
@@ -95,7 +100,7 @@ export class Notes {
     // In a form of its own: Chrome takes a password box without one as a pair with any text box before it, and wrote people's names into the bag's search.
     const lock = document.createElement('form'); lock.className = 'lock'; lock.append(code); lock.addEventListener('submit', e => e.preventDefault());
     top.append(picture, text); answers.append(note);
-    if (canDictate) { this.talk.title = 'Your browser turns speech into text. It may send the sound to its maker for that.'; answers.append(this.talk); }
+    if (canDictate) { this.talk.title = 'Your browser turns speech into text. It may send the sound to its maker for that.'; this.talk.setAttribute('aria-pressed', 'false'); answers.append(this.talk); }
     const close = press('Close', () => this.close()); close.title = 'Your text is still here next time. Escape drops it.';
     answers.append(close, this.copy, this.send);
     box.append(top, lock, answers); document.body.append(box);
@@ -104,6 +109,8 @@ export class Notes {
     text.addEventListener('input', () => this.dictation.drop());
     for (const type of ['pointerdown', 'wheel'] as const) box.addEventListener(type, e => e.stopPropagation());
     window.addEventListener('keydown', e => {
+      // Whoever holds N a little longer doesn't want a row of them in the note.
+      if (e.code === KEY && e.repeat && this.held) { e.preventDefault(); e.stopImmediatePropagation(); return; }
       const inside = e.target instanceof Node && box.contains(e.target), elsewhere = e.target instanceof HTMLElement && e.target.matches(WRITES);
       // While the box is open, Enter is for it, also from the game and over an open window. Escape comes from the game, once nothing else is left to close there (escape()).
       if (inside || (!box.hidden && !elsewhere && e.key === 'Enter')) {
@@ -116,8 +123,14 @@ export class Notes {
       const talks = TALKS && e.code === TALK;
       if ((e.code !== KEY && !talks) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || elsewhere || !this.around()?.ready()) return;
       e.preventDefault(); e.stopImmediatePropagation();
-      if (talks) this.turn(); else if (TALKS && box.hidden) { this.open(); this.toEdge(); } else this.open();
+      if (talks) { this.turn(); return; }
+      this.held = true;
+      if (TALKS && box.hidden) { this.open(); this.box.classList.add('aside'); if (!copiesInstead()) this.say('Enter sends it. Click into the world to play on.'); } else this.open();
     }, true);
+    window.addEventListener('keyup', e => { if (e.code === KEY) this.held = false; }, true);
+    window.addEventListener('blur', () => { this.held = false; });
+    // The world keeps the focus where it is when it is clicked, so the next keys would still go into the note.
+    window.addEventListener('pointerdown', e => { if (e.target instanceof Node && !box.contains(e.target) && box.contains(document.activeElement)) { this.played = true; (document.activeElement as HTMLElement).blur(); } }, true);
     window.addEventListener('error', e => this.failed(`${e.message} (${e.filename.split('/').pop()}:${e.lineno}:${e.colno})`));
     window.addEventListener('unhandledrejection', e => this.failed(String(e.reason)));
   }
@@ -195,7 +208,7 @@ export class Notes {
     if (!this.box.hidden) { this.text.focus(); return; }
     this.test = test; this.follows = follows;
     // As it is right now, before the box covers anything or somebody walks on.
-    this.about = this.now(); this.wasAt = this.link(); this.jpeg = ''; this.pictures = []; this.box.classList.remove('aside'); this.picture.removeAttribute('src'); this.wants = true;
+    this.about = this.now(); this.wasAt = this.link(); this.jpeg = ''; this.pictures = []; this.played = false; this.box.classList.remove('aside'); this.picture.removeAttribute('src'); this.wants = true;
     this.text.value = kept.read(); this.code.hidden = true;
     this.say(follows ? `Still not right: “${follows.text.slice(0, 60)}”. What’s missing?` : test ? `About “${test.title}”. Enter sends it.` : canDictate ? 'Enter sends it. The world goes on meanwhile.' : 'Enter sends it. Your own dictation works here too.');
     this.copy.hidden = !copiesInstead(); if (copiesInstead()) this.say(NO_NOTES);
@@ -220,7 +233,7 @@ export class Notes {
   }
   /** Whoever talked while playing is somewhere else by now, so the end goes along too: the same picture has both, one above the other. */
   private async alsoNow() {
-    if (!this.box.matches('.aside') || !this.pictures.length || this.about.pasted) return;
+    if (!this.played || !this.pictures.length || this.about.pasted) return;
     const { x, z } = this.around()!.game.position, setup = setupNow();
     this.about.whenSent = { at: [round(x), round(z)], ...(JSON.stringify(setup) !== JSON.stringify(this.about.setup) && { setup }), shows: this.shows() };
     // On a phone nothing is drawn behind an open window, so the first picture has to do then.
@@ -265,7 +278,7 @@ export class Notes {
       setup: setupNow(), build: __BUILD__, pull: __PULL__?.number ?? null, world, alone, land: game.landName, address: `${location.pathname}${location.search}`,
       at: [round(x), round(z)], facing: round(facing), zoom: round(view.zoomed), pointer: mouse && [round(mouse.x), round(mouse.z)], time: phaseAt(moment()).phase,
       health: [fight.health, fight.most], worn: game.worn, board: boardNow()?.pieces.map(p => p.item) ?? null, bag: game.bag, using: using(), people: [...game.people.values()].map(p => p.name), corrections: game.corrections,
-      shows: this.shows(), errors: this.errors, window: [innerWidth, innerHeight, devicePixelRatio], touch: hands.touch, draws: info.render.calls, chip: chipName(view.renderer.getContext() as WebGL2RenderingContext), browser: navigator.userAgent,
+      shows: this.shows(), errors: this.errors, dark: lastDark(), window: [innerWidth, innerHeight, devicePixelRatio], touch: hands.touch, draws: info.render.calls, chip: chipName(view.renderer.getContext() as WebGL2RenderingContext), browser: navigator.userAgent,
     };
   }
   /** The words on the screen. */
@@ -280,7 +293,7 @@ export class Notes {
   }
 
   /** Small, at the edge, and with the keys and the mouse left to the game. */
-  private toEdge() { this.box.classList.add('aside'); this.text.blur(); if (!copiesInstead()) this.say('B dictates, N or a click types, Enter sends.'); }
+  private toEdge() { this.played = true; this.box.classList.add('aside'); this.text.blur(); if (!copiesInstead()) this.say('B dictates, N or a click types, Enter sends.'); }
   /** Starts to listen, or stops. What it hears goes behind what is there. */
   private turn() {
     const { state } = this.dictation;

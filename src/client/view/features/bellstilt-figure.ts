@@ -155,7 +155,7 @@ export class BellstiltFigure implements Figure {
   /** Where its step on the ladder shows. */
   get spots(): Spots[] {
     const { flash, bell } = this;
-    return [{ flash, size: 1.35, head: { on: bell, at: [0, 0.03, 0], wide: 0.27 }, brow: { on: bell, at: [0.2, -0.33, 0.47], turn: 0.35 }, neck: { on: bell, at: [0, -0.12, 0], wide: 0.38 }, back: { on: bell, at: [0, -0.12, -0.36], wide: 0.3 },
+    return [{ own: { bell: this.bell, frame: this.frame, thighs: this.legs.map(l => l.thigh) }, flash, size: 1.35, head: { on: bell, at: [0, 0.03, 0], wide: 0.27 }, brow: { on: bell, at: [0.2, -0.33, 0.47], turn: 0.35 }, neck: { on: bell, at: [0, -0.12, 0], wide: 0.38 }, back: { on: bell, at: [0, -0.12, -0.36], wide: 0.3 },
       hands: this.legs.map(l => ({ on: l.foot, at: [0, 0.08, 0.03], way: [0, 0.6, 1] })) }];
   }
   get core(): Core { return { on: this.bell, at: [0, -0.4, 0], wide: 0.36 }; }

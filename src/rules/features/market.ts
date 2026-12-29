@@ -9,16 +9,21 @@ import type { Feature } from './feature';
 /** go: they have the piece, and Wim leads them to the market. seen: they have been there. */
 export type MarketStage = 'go' | 'seen';
 /** now: it has just come to that, and they weren't told before. */
-export interface MarketNews { stage: MarketStage | null; now?: true }
+export type MarketNews = { stage: MarketStage | null; now?: true; /** Wim still has to show them how it was there (client/memory.ts). */ remembers?: true };
 
 /** From how far away people can take the gift and use the door, in tiles, with some room for a message that comes late. */
 const NEAR = 8, REACH = 4;
 const noteOf = (adventure: Adventure, player: Player) => `market:${adventure.key(player)}`;
 export const marketStage = (adventure: Adventure, player: Player): MarketStage | null => { const at = adventure.recall(noteOf(adventure, player)); return at === 'go' || at === 'seen' ? at : null; };
+const memoryOf = (adventure: Adventure, player: Player) => `memory:${adventure.key(player)}`;
+/** They have seen Wim's memory of the market, or are past it. */
+export const hasRemembered = (adventure: Adventure, player: Player) => adventure.remember(memoryOf(adventure, player), true);
+/** Only on the land with the round temple, which Wim waits in front of. */
+const newsOf = (adventure: Adventure, player: Player, stage: MarketStage | null): MarketNews => ({ stage, ...(stage === 'seen' && adventure.land.map.market === 'large' && adventure.recall(memoryOf(adventure, player)) !== true && { remembers: true }) });
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 function moves(adventure: Adventure, player: Player, stage: MarketStage) {
   adventure.remember(noteOf(adventure, player), stage);
-  adventure.news('market', { stage, now: true } satisfies MarketNews, player);
+  adventure.news('market', { ...newsOf(adventure, player, stage), now: true } satisfies MarketNews, player);
 }
 
 /** What Ondalo gives after the first talk with it. */
@@ -41,7 +46,7 @@ export const market: Feature = {
     const { x, z } = doorSpot();
     adventure.add('moon_door', x, z);
   },
-  joined(adventure, player) { adventure.news('market', { stage: marketStage(adventure, player) } satisfies MarketNews, player); },
+  joined(adventure, player) { adventure.news('market', newsOf(adventure, player, marketStage(adventure, player)), player); },
   step(adventure) {
     if (!adventure.land.map.market) return;
     for (const player of adventure.players.values()) {
@@ -51,9 +56,11 @@ export const market: Feature = {
       adventure.take(player, { moon_piece: 1 });
     }
   },
-  ask(adventure, player, { gift, place }) {
+  ask(adventure, player, { gift, place, remembered }) {
     if (isDown(adventure, player)) return;
-    if (gift === true) {
+    if (remembered === true) {
+      if (marketStage(adventure, player) === 'seen') hasRemembered(adventure, player);
+    } else if (gift === true) {
       const [trader] = adventure.thingsOf('trader');
       if (trader && far(trader, player) < NEAR) giveMoonPiece(adventure, player);
     } else if (place === true) {

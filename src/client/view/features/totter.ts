@@ -22,6 +22,9 @@ const LOOKS = [
   { r: 0.4, cap: 0x4c9d90, spots: 0xe2efdc, brow: 0x3f7570, mouth: 'pout' },
   { r: 0.33, cap: 0xdfaa50, spots: 0xf8e9c8, brow: 0xa9763c, mouth: 'open' },
   { r: 0.26, cap: 0xd66f5e, spots: 0xf8e4cc, brow: 0x9c5350, mouth: 'cat' },
+  // Only the stronger ones have these.
+  { r: 0.225, cap: 0x4c9d90, spots: 0xe2efdc, brow: 0x3f7570, mouth: 'open' },
+  { r: 0.19, cap: 0xdfaa50, spots: 0xf8e9c8, brow: 0xa9763c, mouth: 'pout' },
 ] as const;
 type Mood = 'play' | 'angry' | 'slam' | 'sore';
 /** Where the next one stands on a cap, and how high a mushroom is, in shares of r. */
@@ -67,9 +70,9 @@ let made: ReturnType<typeof shapes>[] | null = null;
 // Marked like people, so that nobody's see-through version shows on top of it.
 
 /** How far each one in a tower tips when it draws back and when it lies on the ground, by how many there are. */
-const DRAWN = [-0.25, -0.5, -0.8] as const, FLAT = [[], [1.35], [0.95, 1.8], [0.9, 1.55, 2]] as const;
+const DRAWN = [-0.25, -0.5, -0.8, -0.95, -1.05] as const, FLAT = [[], [1.35], [0.95, 1.8], [0.9, 1.55, 2], [0.9, 1.45, 1.75, 2], [0.9, 1.4, 1.65, 1.8, 2]] as const;
 /** Where they play, beside each other: right, forward, and which way each looks. */
-const APART = [[-0.72, 0, 0.5], [0.25, 0.42, -0.35], [0.7, -0.3, -0.9]] as const;
+const APART = [[-0.72, 0, 0.5], [0.25, 0.42, -0.35], [0.7, -0.3, -0.9], [-0.2, -0.62, 0.3], [0.95, 0.4, -0.7]] as const;
 /** The feet's height is at the first one's place, and its own turning is around them. */
 interface Place { x: number; y: number; z: number; pitch: number; yaw: number; roll: number; arms: number; feet: boolean; size: number }
 
@@ -137,7 +140,7 @@ export class TotterFigure {
   /** Where its step on the ladder shows. */
   get spots(): Spots[] {
     const { flash } = this;
-    return this.all.map(m => ({ flash, size: m.r / 0.36, head: { on: m.group, at: [0, m.r * 1.55, -m.r * 0.16], wide: m.r * 0.94, tip: -0.3 }, brow: { on: m.group, at: [m.r * 0.4, m.r * 0.98, m.r * 0.74], turn: 0.45 }, neck: { on: m.group, at: [0, m.r * 0.4, 0], wide: m.r * 0.72 },
+    return this.all.map(m => ({ own: { it: m.group }, flash, size: m.r / 0.36, head: { on: m.group, at: [0, m.r * 1.55, -m.r * 0.16], wide: m.r * 0.94, tip: -0.3 }, brow: { on: m.group, at: [m.r * 0.4, m.r * 0.98, m.r * 0.74], turn: 0.45 }, neck: { on: m.group, at: [0, m.r * 0.4, 0], wide: m.r * 0.72 },
       back: { on: m.group, at: [0, m.r * 0.85, -m.r * 0.75], wide: m.r * 0.6 }, hands: m.arms.map((on, i) => ({ on, at: [SIDES[i]! * m.r * 0.58, -m.r * 0.05, m.r * 0.4], way: [SIDES[i]! * 0.4, 0, 1] })) }));
   }
   get core(): Core { const there = this.all.filter(m => m.group.visible), m = there[there.length >> 1] ?? this.all[0]!; return { on: m.group, at: [0, m.r * 0.9, 0], wide: m.r * 0.9 }; }
@@ -195,7 +198,7 @@ export class TotterFigure {
 
       let place = apart ? loose : tower, face = apart ? 'play' as const : mood;
       // They jump up one after another. So does one that comes back.
-      const climb = state === 'gather' ? clamp((t - k * 200) / (TROUPE.gather - 2 * 200 - 30)) : clamp((now - m.joined) / 260);
+      const climb = state === 'gather' ? clamp((t - k * 400 / Math.max(2, n - 1)) / (TROUPE.gather - 2 * 200 - 30)) : clamp((now - m.joined) / 260);
       if (climb < 1 && !apart && !dead) { const e = smooth(climb), from = state === 'gather' ? loose : { ...loose, x: 0.85, z: -0.2 }; place = { ...tower, x: mix(from.x, tower.x, e), y: mix(from.y, tower.y, e) + Math.sin(climb * Math.PI) * (0.3 + 0.2 * k), z: mix(from.z, tower.z, e), yaw: mix(from.yaw, 0, e), pitch: tower.pitch * e, roll: tower.roll * e, arms: 1.2, feet: climb < 0.9 || k === 0 }; }
       if (state === 'tumble') {
         // Head over heels, and then it sits there and sees stars.

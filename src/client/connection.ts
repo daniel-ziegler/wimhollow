@@ -14,6 +14,8 @@ interface Events {
 
 /** How long to wait for a world that is still starting. A large one takes several seconds, longer online, and asking again doesn't make it faster. */
 const START_MS = 60_000;
+/** How long to wait for the word that everything is saved. */
+const SAFE_MS = 6000;
 
 /** Keeps a connection to the world, reconnecting by itself. */
 export class Connection {
@@ -27,6 +29,8 @@ export class Connection {
   private openedAt: number | null = null;
   /** The server took us in. A friends' world that was asleep only starts once it knows who is there. */
   private inside = false;
+  /** Waits for the word that everything is saved. */
+  private safe: (() => void) | null = null;
   private readonly drops = new Drops();
   private readonly watch: number;
 
@@ -47,6 +51,15 @@ export class Connection {
     this.socket.send(JSON.stringify(message));
     this.lastSent = performance.now();
     return true;
+  }
+
+  /** Goes out of the world. Whether the server said that everything is saved. */
+  leave(): Promise<boolean> {
+    return new Promise(done => {
+      if (!this.inside || !this.send({ t: 'leave' })) { done(false); return; }
+      const late = window.setTimeout(() => { this.safe = null; done(false); }, SAFE_MS);
+      this.safe = () => { this.safe = null; clearTimeout(late); this.stop(); done(true); };
+    });
   }
 
   stop() {
@@ -87,6 +100,7 @@ export class Connection {
       if (this.socket !== socket) return;
       this.lastHeard = performance.now();
       const message = JSON.parse(event.data) as ServerMessage;
+      if (message.t === 'safe') { this.safe?.(); return; }
       if (message.t === 'welcome') { this.inside = true; this.failures = 0; this.drops.back(); }
       this.events.message(message);
     };

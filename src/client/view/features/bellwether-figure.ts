@@ -70,6 +70,9 @@ const make = () => shapes ??= {
   collar: part(put(new THREE.TorusGeometry(0.44, 0.1, 10, 30), [0, -0.3, -0.06], [1.15, 0, 0], [1, 1, 1.2]), teals[1]), legs: HIPS.map((_, i) => leg(i % 2 ? 1 : -1, i > 1)),
 };
 
+const HEAD_SIZE = 1.16;
+/** Beaten, it comes apart: from when until when each part goes, in seconds since the last blow. */
+export const APART = { tail: [1.6, 2.2], wool: [1.8, 3.1], legs: [1.9, 2.6], head: [2.6, 3.5] } as const;
 export class BellwetherFigure extends BossFigure {
   private readonly tilt = this.joint(this.whole); private readonly wool = this.joint(this.tilt, BODY); private readonly head = this.joint(this.tilt, NECK); private readonly bell: THREE.Group;
   private readonly tail = this.joint(this.wool, [0, 0.35, -1.95]);
@@ -80,7 +83,7 @@ export class BellwetherFigure extends BossFigure {
   get core(): Core { return { on: this.wool, at: [0, 0.75, 0], wide: 1.05, long: 1.35 }; }
   constructor(s: Shapes = make()) {
     super();
-    this.head.scale.setScalar(1.16);
+    this.head.scale.setScalar(HEAD_SIZE);
     this.pale = [this.add(this.wool, s.fleece), this.add(this.head, s.tuft)]; this.dark = [this.add(this.wool, s.storm), this.add(this.head, s.dark)];
     this.add(this.tail, s.tail);
     this.add(this.head, s.head); this.lids = this.add(this.head, s.lids); this.add(this.head, s.collar);
@@ -172,9 +175,9 @@ export class BellwetherFigure extends BossFigure {
     } else if (act === 'stunned') {
       const down = over(age, 0, 0.35) * (1 - over(age, BOSS.stunned - 0.45, BOSS.stunned)); low = down; neckX += down * (0.55 + Math.cos(time * 3) * 0.12); neckZ = Math.sin(time * 3) * 0.3 * down; neckY += Math.cos(time * 3) * 0.2 * down; roll += Math.sin(time * 3 + 1) * 0.07 * down;
     } else if (act === 'beaten') {
-      // Its knees give way, it lies down, and the cloud drifts off.
+      // Its knees give way, it lies down, and then it comes apart into the air, its bell last (below).
       const down = over(age, 0.15, BOSS.falls), sways = Math.sin(age * 6) * 0.16 * (1 - down); low = down * 1.15; roll += sways; neckZ = -sways * 1.4; neckX += down * 0.62 - Math.sin(over(age, 0, 0.5) * Math.PI) * 0.6; storm = 0; const thud = age > BOSS.falls ? Math.exp(-(age - BOSS.falls) * 6) : 0; y -= thud * 0.1; tall = -thud * 0.1; puff += thud * 0.08;
-      const gone = over(age, BOSS.beaten - 1.3, BOSS.beaten); this.whole.position.y = -3.4 * gone; this.calm(true);
+      this.calm(true);
     }
     // Up on its hind legs: its hips stay where they are, and the rest goes up around them.
     pitch -= rears; y += 1 - Math.cos(rears) + 0.78 * Math.sin(rears); forward += Math.sin(rears) - 0.78 * (1 - Math.cos(rears));
@@ -189,7 +192,9 @@ export class BellwetherFigure extends BossFigure {
     const lagY = Math.max(-0.42, Math.min(0.42, this.bob.to(y + this.high * 1.2, seconds) - y - this.high * 1.2)), lagX = Math.max(-0.32, Math.min(0.32, this.nod.to(pitch, seconds) - pitch)), lagZ = Math.max(-0.32, Math.min(0.32, this.sway.to(roll, seconds) - roll));
     this.wool.position.set(BODY[0], BODY[1] + lagY * 0.45, BODY[2]); this.wool.rotation.set(lagX * 0.8, 0, lagZ * 0.9);
     this.tilt.position.set(0, y - jolt * 0.05, forward); this.tilt.rotation.set(pitch - jolt * 0.06, 0, roll, 'YXZ');
+    const stays = (from: number, to: number) => (act === 'beaten' ? Math.max(0.001, 1 - over(age, from, to)) : 1);
     this.wool.scale.set(puff + jolt * 0.03, puff - jolt * 0.05 - low * 0.05 + lagY * 0.35, puff); this.tail.rotation.y = Math.sin(time * 6) * 0.25;
+    this.wool.scale.multiplyScalar(stays(...APART.wool)); this.tail.scale.setScalar(stays(...APART.tail)); this.head.scale.setScalar(HEAD_SIZE * stays(...APART.head));
     this.head.rotation.set(neckX - low * 0.1 + lagX * 0.6 - lagY * 0.5, neckY, neckZ, 'YXZ');
     this.ring += (Math.sin(this.stride * 1) * going - this.ring) * Math.min(1, seconds * 6);
     this.speed += (-this.swing * 90 - this.speed * 2.6) * seconds; this.swing += this.speed * seconds;
@@ -200,7 +205,7 @@ export class BellwetherFigure extends BossFigure {
       const hip = HIPS[i]!, s = i % 2 ? 1 : -1, high = Math.max(0.35, hip[1] + Math.min(0, y) * 0.95), up = Math.min(1, Math.max(0, lift[i]!)), tuck = up * (i < 2 ? 0.45 : 0.2);
       const upY = hip[1] * cos - hip[2] * sin + y, upZ = hip[1] * sin + hip[2] * cos + forward;
       l.position.set(hip[0], high + (upY + up * 0.15 - high) * up, hip[2] + (i < 2 ? forward * 0.4 : 0) + (upZ - hip[2] - (i < 2 ? forward * 0.4 : 0)) * up);
-      l.scale.y = high / hip[1] * (1 - up) + up; l.rotation.set(-swing[i]! - tuck + pitch * up * 0.6, 0, s * (spread + low * 0.42));
+      const left = stays(APART.legs[0] + i * 0.14, APART.legs[1] + i * 0.14); l.scale.set(left, Math.max(0.001, (high / hip[1] * (1 - up) + up) * left), left); l.rotation.set(-swing[i]! - tuck + pitch * up * 0.6, 0, s * (spread + low * 0.42));
     });
   }
 }

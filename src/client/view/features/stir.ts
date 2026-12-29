@@ -7,7 +7,10 @@ import type { Scenery, SceneryKind } from '../../../rules/map';
 import { nearestOn, solidRadius, type LandmarkLook, type Thing, type ThingKind } from '../../../rules/things';
 import type { Fight, Matter, Swing } from '../../fight';
 import type { Game } from '../../game';
+import type { Element } from '../../pack/look';
 import type { ForestView } from '../forest/forest';
+import { LinearSRGBColorSpace as LINEAR } from 'three';
+import { KINDLE, LIGHT } from '../forest/kindle';
 import { STYLE } from '../forest/style';
 import { COLORS } from '../palette';
 import { rattleOf } from '../rattle';
@@ -22,7 +25,7 @@ const GRAND_OF: { readonly [A in AreaId]?: Matter } = { birches: 'wood', flowers
 const madeOf = ({ kind, look }: Scenery): Matter | null => { if (kind !== 'grand') return MADE_OF[kind]; const { area, foot } = GRANDS[look!]!; return foot > 0 && foot < 2.1 ? GRAND_OF[area] ?? null : null; };
 /** The same for what people build and plant, and what else is a thing. What isn't here lets a swing pass. */
 const THINGS_OF: { readonly [K in ThingKind]?: Matter } = {
-  wall: 'wood', door: 'wood', workbench: 'wood', chest: 'wood', storage_chest: 'wood', camp_chest: 'wood', hideaway: 'leaves', planter: 'wood', rain_chain: 'wood', cooking_fire: 'stone', stone_wall: 'stone', stone_gate: 'wood', lantern: 'wood', canoe: 'wood', cairn_slab: 'stone', ruin_stone: 'stone', shrine: 'stone',
+  wall: 'wood', door: 'wood', workbench: 'wood', chest: 'wood', storage_chest: 'wood', camp_chest: 'wood', hideaway: 'leaves', planter: 'wood', rain_chain: 'wood', cooking_fire: 'stone', stone_wall: 'stone', stone_gate: 'wood', lantern: 'wood', spirit_lamp: 'stone', canoe: 'wood', cairn_slab: 'stone', ruin_stone: 'stone', shrine: 'stone',
   gem_plant: 'leaves', wild_dewberry: 'leaves', wild_bellsquash: 'leaves', wild_moonmorel: 'mushroom', wild_cloudberry: 'leaves', wild_starberry: 'leaves',
   wild_elderberry: 'leaves', wild_lantern_gourd: 'leaves', wild_acorn_squash: 'leaves', wild_unicorn_carrot: 'leaves', wild_bilberry: 'leaves', wild_buckwheat: 'leaves', wild_button_squash: 'leaves', wild_heartbeet: 'leaves', wild_moon_truffle: 'mushroom',
   bramble: 'leaves',
@@ -46,8 +49,11 @@ const DASHES = { wind: 0.9, wide: 1.35, near: 0.6, hard: 0.4, petals: 0.35, blad
 const RING = 260;
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
+/** The most bits of plants that one blow with an element tears off. */
+const TORN = 3;
+
 interface At { x: number; z: number }
-interface Ring extends At { at: number; far: number; power: number; was: number; bushes: Target[] }
+interface Ring extends At { at: number; far: number; power: number; es: readonly Element[]; was: number; bushes: Target[] }
 /** Something that a blow can meet: part of the land, or a thing that people built or planted. For a wall, x and z are the point of it that is nearest. */
 interface Target extends At { id: string; radius: number; what: Matter; size: number; item?: Scenery; thing?: Thing }
 
@@ -55,23 +61,30 @@ export class Stir {
   land: ForestView | null = null;
   private rings: Ring[] = [];
   /** What each person's swing has struck already. */
-  private readonly done = new Map<number, { swing: Swing; struck: Set<string>; hard: boolean }>();
+  private readonly done = new Map<number, { swing: Swing; struck: Set<string>; hard: boolean; /** How many bits of plants it tore off. */ torn: number }>();
 
   /** Who is dashing: since when, where they were a picture ago, and what they brushed past already. */
   private readonly dashes = new Map<number, { at: number; was: At | null; struck: Set<string>; lost: number }>();
 
   constructor(private readonly game: Game, private readonly fight: Fight, private readonly bits: Bits, private readonly sparks: BlowSparks, private readonly jolt: (dir: number, tiles: number, now: number) => void) {}
 
-  /** One picture of someone's swing, from `was` to `ms` milliseconds into it. yaw: which way the blade points, seen from the way of the blow, for a cut from side to side. */
-  swing(who: number, at: At, swing: Swing, was: number, ms: number, now: number, yaw: ((ms: number) => number) | null) {
-    const { weapon, move, dir } = swing, own: Weapon = WEAPONS[weapon], { reach = own.reach, contact, ahead: before = own.ahead } = moveIn(weapon, move), far = reach * this.fight.bigOf(who), force = FORCE[kinOf(weapon)];
+  /** One picture of someone's swing, from `was` to `ms` milliseconds into it. yaw: which way the blade points, seen from the way of the blow, for a cut from side to side. es: what the weapon is made of, which the plants show too. */
+  swing(who: number, at: At, swing: Swing, was: number, ms: number, now: number, yaw: ((ms: number) => number) | null, es: readonly Element[] = []) {
+    const { weapon, move, dir } = swing, own: Weapon = WEAPONS[weapon], { reach = own.reach, contact, ahead: before = own.ahead } = moveIn(weapon, move), far = reach * this.fight.bigOf(who), force = FORCE[kinOf(weapon)], /** The blade itself: what flies on from it lights its own way (pack/flying-slash.ts). */ blade = Math.min(far, own.reach * this.fight.bigOf(who));
     if (!force.hard) return;
     let done = this.done.get(who);
-    if (done?.swing !== swing) this.done.set(who, done = { swing, struck: new Set(), hard: false });
+    if (done?.swing !== swing) this.done.set(who, done = { swing, struck: new Set(), hard: false, torn: 0 });
     const lands = was < contact && ms >= contact;
+    // Its fire shows from the start of the blow, also ahead of a stab and at both ends of a cut.
+    if (es.length && ms > contact * 0.35 && ms < contact * 2.2) {
+      const way = dir + (yaw?.(ms) ?? 0), tip = { x: at.x + Math.sin(way) * blade, z: at.z + Math.cos(way) * blade };
+      this.near(es, at, way, blade);
+      // A few bits of what it goes through fly off, glowing.
+      if (ms > contact * 0.7) for (const { x, z } of this.land?.passed({ x: (at.x + tip.x) / 2, z: (at.z + tip.z) / 2 }, tip, 0.4) ?? []) if (done.torn < TORN && Math.random() < 0.05) { done.torn++; this.bits.throw('leaf', 1, x, z, way, 1.2, 2, [LIGHT[es[done.torn % es.length]!].color.getHex(LINEAR)], 0.8); }
+    }
     if (yaw) {
       const from = dir + yaw(was), to = dir + yaw(ms), turn = Math.sign(to - from);
-      if (turn) this.sweep(at, from, to, far, force.wind);
+      if (turn) { this.sweep(at, from, to, far, force.wind); this.kindle(es, at, from, to, blade); }
       if (turn) for (const s of this.around(at, far)) {
         const way = Math.atan2(s.x - at.x, s.z - at.z);
         if (done.struck.has(s.id) || !passed(way, from, to)) continue;
@@ -82,7 +95,7 @@ export class Stir {
     } else if (lands) {
       const ahead = weapon === 'fists' ? 0 : before ?? far * 0.6, x = at.x + Math.sin(dir) * ahead, z = at.z + Math.cos(dir) * ahead;
       if (weapon === 'fists') this.jab(at, dir, far + force.wind);
-      else this.ring(x, z, (before ? far : far * 0.75) + force.wind, before ? 1.25 : 1, now);
+      else this.ring(x, z, (before ? far : far * 0.75) + force.wind, before ? 1.25 : 1, now, es);
       // A fist strikes only what is right ahead, and only one thing. The heavy ones strike all that their ring starts on.
       const near = weapon === 'fists' ? this.around(at, far).filter(s => Math.abs(wrap(Math.atan2(s.x - at.x, s.z - at.z) - dir)) < 0.75).sort((a, b) => gapTo(a, at) - gapTo(b, at)).slice(0, 1) : this.around({ x, z }, before ? far : 0.8);
       const from = weapon === 'fists' ? at : { x: at.x + Math.sin(dir) * ahead * 0.5, z: at.z + Math.cos(dir) * ahead * 0.5 };
@@ -102,8 +115,8 @@ export class Stir {
   private fighting({ x, z }: At) { return this.fight.nearest(x, z, 3.5) !== null; }
 
   /** A ring of wind that runs out over the plants, from something heavy that came down. */
-  ring(x: number, z: number, far: number, power: number, now: number) {
-    this.rings.push({ x, z, at: now, far, power, was: 0, bushes: this.around({ x, z }, far).filter(s => s.what !== 'stone') });
+  ring(x: number, z: number, far: number, power: number, now: number, es: readonly Element[] = []) {
+    this.rings.push({ x, z, at: now, far, power, es, was: 0, bushes: this.around({ x, z }, far).filter(s => s.what !== 'stone') });
   }
 
   /** Someone dashes, from this moment on. */
@@ -153,6 +166,7 @@ export class Stir {
       if (to <= was) continue;
       r.was = q >= 1 ? r.far : to;
       this.land?.gust(r.x, r.z, to, (dx, dz, away) => { if (away < was) return null; const k = power * (1 - away / r.far) ** 0.7 / Math.max(away, 0.15); return [dx * k, dz * k]; });
+      if (r.es.length) this.land?.kindle(r.es, r.x, r.z, to, (_dx, _dz, away) => (away < was ? 0 : clamp(1.1 - away / (r.far * 0.8))));
       for (const s of r.bushes) { const away = Math.hypot(s.x - r.x, s.z - r.z); if (away >= was && away < to) this.shake(s, Math.atan2(s.x - r.x, s.z - r.z), 0.35 * r.power); }
     }
   }
@@ -165,6 +179,16 @@ export class Stir {
       const k = GUST * clamp(away / 0.5) * clamp((edge - away) / wind) / Math.max(away, 0.1);
       return [(dz * turn * 0.75 + dx * 0.55) * k, (-dx * turn * 0.75 + dz * 0.55) * k];
     });
+  }
+  /** The plants right beside a blade that is made of an element: only enough light to let it be seen. */
+  private near(es: readonly Element[], at: At, way: number, far: number) {
+    const x = Math.sin(way), z = Math.cos(way), long = far + 0.5;
+    this.land?.kindle(es, at.x, at.z, long + 0.6, (dx, dz) => { const ahead = dx * x + dz * z, gap = Math.hypot(dx - x * Math.max(0, Math.min(long, ahead)), dz - z * Math.max(0, Math.min(long, ahead))); return 0.24 * clamp((1.1 - gap) / 0.6); });
+  }
+  /** The same way of a blade that is made of an element: the plants that it goes through light up, most where its edge passes. */
+  private kindle(es: readonly Element[], at: At, from: number, to: number, far: number) {
+    const edge = far + KINDLE.around;
+    if (es.length) this.land?.kindle(es, at.x, at.z, edge, (dx, dz, away) => (passed(Math.atan2(dx, dz), from, to) ? clamp((away - 0.25) / 0.5) * clamp((edge - away) / Math.max(0.1, KINDLE.around)) : 0));
   }
   /** The puff of air ahead of a fist. */
   private jab(at: At, dir: number, far: number) {

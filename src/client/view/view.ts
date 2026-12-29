@@ -1,5 +1,6 @@
 // Draws what Game believes. Nothing in view/ changes the world.
 import * as THREE from 'three';
+import { mayFlicker, type DarkWatch } from './dark';
 import { QUICK } from '../address';
 import { lap } from '../laps';
 import { Backdrop } from './backdrop';
@@ -10,6 +11,7 @@ import type { WorldMap } from '../../rules/map';
 import { isPerched, landingOn, perchHigh, revivedOn } from '../../rules/waterfall';
 import { companionOf } from '../companion';
 import { fightOf } from '../fight';
+import { timedNow } from '../keep-clear';
 import type { Game } from '../game';
 import { LEVELS, type Level } from '../quality';
 import { bigRootHigh } from './areas/heaps';
@@ -69,6 +71,8 @@ export class View {
   readonly pins = new Map<HTMLElement, Pin>();
   /** The line around what the mouse points at (client/hover/): hears of every batch, and draws over the finished picture before its edges are smoothed. */
   over: { see(batch: Batch): void; draw(renderer: THREE.WebGLRenderer, camera: THREE.OrthographicCamera, width: number, height: number): void } | null = null;
+  /** Looks for dark moments, for the team only. */
+  dark: DarkWatch | null = null;
   /** How someone is drawn right now. */
   figureOf(who: number): THREE.Object3D | null { return this.people.figureOf(who); }
   private readonly people: PeopleView;
@@ -113,10 +117,10 @@ export class View {
     // Set here too, not only in the style sheet. Without a fixed size, each resize would make the canvas bigger, which calls for the next one.
     Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%' });
     canvas.addEventListener('webglcontextlost', () => { this.forest?.renew(); renewComing(); });
-    canvas.addEventListener('webglcontextrestored', () => { this.backdrop.renew(); this.shaders.renew(); });
+    canvas.addEventListener('webglcontextrestored', () => { this.backdrop.renew(); this.shaders.renew(); this.dark?.renew(); });
     canvas.addEventListener('draw-whole', () => this.backdrop.renew()); // from scripts/look.mjs, which leaves out the pictures that the backdrop is drawn in
     new ResizeObserver(() => this.resize()).observe(canvas);
-    this.resize();
+    this.resize(); this.fitCanvas();
   }
 
   /** The land you can fell and clear, if this is it. */
@@ -198,10 +202,18 @@ export class View {
     this.width = this.canvas.clientWidth || 1;
     this.height = this.canvas.clientHeight || 1;
     const { points, ratio, land } = this.level, most = Math.min(devicePixelRatio, ratio, Math.sqrt(points / (this.width * this.height)));
-    this.renderer.setPixelRatio(most * this.sharpness);
-    this.backdrop.fine = Math.min(1, land / most);
-    this.renderer.setSize(this.width, this.height, false);
+    this.wanted = { ratio: most * this.sharpness, fine: Math.min(1, land / most) };
     this.aim();
+  }
+  /** How many points the next picture has for each one of the page, and the backdrop for each of those. Null while that stays as it is. */
+  private wanted: { ratio: number; fine: number } | null = null;
+  /** A new size wipes the canvas. So it only changes right before something is drawn onto it, or the world would be gone until the next picture. Meanwhile the browser stretches the last one. */
+  private fitCanvas() {
+    if (!this.wanted) return;
+    const { renderer, wanted: { ratio, fine } } = this, { width, height } = this.canvas;
+    this.wanted = null; this.backdrop.fine = fine;
+    renderer.setPixelRatio(ratio); renderer.setSize(this.width, this.height, false);
+    if (this.canvas.width !== width || this.canvas.height !== height) mayFlicker(`the picture went from ${width}×${height} to ${this.canvas.width}×${this.canvas.height}`);
   }
 
   /** Animals and enemies, for the plants to give way to. */
@@ -307,6 +319,7 @@ export class View {
   /** tour: somewhere else to look and how many tiles to show, for the speed test. */
   draw(game: Game | null, now: number, elapsedMs: number, tour: { x: number; z: number; tall: number } | null = null) {
     const me = game?.me;
+    if (!this.blind && !this.covered) this.fitCanvas();
     if (me) {
       const to = this.look ?? me.shown, away = this.look !== null || this.easing !== null, slow = away ? this.look?.pace ?? 260 : 110;
       const far = Math.hypot(to.x - this.focus.x, to.z - this.focus.z) > (away ? 45 : 8);
@@ -350,7 +363,7 @@ export class View {
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
     if (this.known !== hasGround()) { this.known = hasGround(); this.things.stale = true; }
     if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land.things.values(), rattle, me ? me.shown : null, this.axes.down, elapsedMs, this.forest?.hurried); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
-    if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height, (x, z) => this.near(x, z, 2, me?.shown));
+    if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height, (x, z) => this.near(x, z, 2, me?.shown), timedNow(game));
     this.people.group.visible = !this.look?.alone;
     lap('people and things');
     this.movePins();
@@ -385,6 +398,7 @@ export class View {
       lap('drawing');
       this.over?.draw(this.renderer, this.camera, this.width, this.height); info.autoReset = false;
       if (this.level.smooth) this.edges.smooth(this.renderer);
+      this.dark?.drawn({ x: this.focus.x, z: this.focus.z, gap: elapsedMs, late: this.shaders.late, draws: info.render.calls });
       lap('edges');
     }
     this.tall = tall;

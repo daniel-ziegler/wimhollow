@@ -24,7 +24,7 @@ type Pours = Extract<TierNews, { t: 'pours' }>;
 type Twinkle = (one: { x: number; y: number; z: number; vx: number; vy: number; vz: number; at: number; lasts: number; size: number }, colors: readonly number[]) => void;
 type Halo = (color: number, strong: number) => THREE.Mesh;
 
-const LOOKS = tuned('storm_staff', 'Magic bolt', { size: 1.2, long: 1.9, spin: 1, glow: 0.6, sparkles: 60, ball: 1.15 }, { size: ['Size without an element', 0.3, 3], long: ['Length of its tail', 0.5, 5], spin: ['Spin of its star', 0, 4], glow: ['Glow around it', 0, 1.5], sparkles: ['Sparkles a second', 0, 200], ball: ['Size with an element', 0.3, 3] });
+const LOOKS = tuned('storm_staff', 'Magic bolt', { size: 1.2, long: 1.9, spin: 1, glow: 0.6, ball: 1.15 }, { size: ['Size without an element', 0.3, 3], long: ['Length of its tail', 0.5, 5], spin: ['Spin of its star', 0, 4], glow: ['Glow around it', 0, 1.5], ball: ['Size with an element', 0.3, 3] });
 for (const [name, way] of Object.entries(BOLTS)) if (way?.speed) knobsFor('storm_staff', name === 'none' ? 'Magic bolt: how fast' : `Magic bolt with ${name}: how fast`, way, { speed: ['Speed, tiles a second', 2, 40] });
 for (const [name, way] of Object.entries(BOLTS)) if (way?.bursts) knobsFor('storm_staff', name === 'none' ? 'Magic bolt: its burst' : `Magic bolt with ${name}: its burst`, way.bursts, { wide: ['How wide with a quick press, tiles', 0.3, 4], part: ['Damage to all others, as a part', 0, 1] });
 knobsFor('storm_staff', 'Magic bolt: how wide it bursts', CHARGED, { bursts: ['With a full charge, times as wide', 1, 5] });
@@ -179,7 +179,6 @@ export class MagicBolts {
       const q = clamp(age / OUT); one.at.x = one.x; one.at.z = one.z; one.at.y = one.start.y + (HIGH - one.start.y) * q;
       if (element || !one.mesh) continue;
       const big = size * LOOKS.size * (0.5 + 0.5 * q); this.lay(one.mesh, one.at, one.dir, big, clamp(age * speed / 1000 / (size * LOOKS.long * 2)), now); this.shine(one.at, big, 1);
-      for (let much = this.calm() ? 0 : LOOKS.sparkles * ms / 1000; much > 0; much--) if (Math.random() < much) { const back = Math.random() * size * 3, side = (Math.random() - 0.5) * size * 1.6; this.twinkle({ x: one.x - Math.sin(one.dir) * back + Math.cos(one.dir) * side, y: HIGH + (Math.random() - 0.5) * size, z: one.z - Math.cos(one.dir) * back - Math.sin(one.dir) * side, vx: Math.sin(one.dir) * 1.5, vy: 0.3, vz: Math.cos(one.dir) * 1.5, at: now, lasts: 420 * (0.6 + 0.8 * Math.random()), size: 0.1 + 0.1 * Math.random() }, SPARKLES); }
     }
   }
 }

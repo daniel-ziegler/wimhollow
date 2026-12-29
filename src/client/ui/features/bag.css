@@ -31,7 +31,8 @@
 /* ---- on top of the world ---- */
 #hotbar { position: absolute; left: 50%; bottom: var(--floor); translate: -50% 0; pointer-events: auto; }
 #hotbar .strap { padding: calc(22 * var(--p)) calc(28 * var(--p)) calc(20 * var(--p)); border-radius: calc(44 * var(--p)); box-shadow: 0 calc(7 * var(--p)) 0 rgb(29 24 48 / .42); }
-#hud #satchel { position: absolute; left: calc(50% + calc(661 * var(--p))); bottom: calc(var(--floor) + calc(8 * var(--p))); width: calc(158 * var(--p)); height: calc(158 * var(--p)); pointer-events: auto; }
+/* Its picture is empty for 5 pixels at the bottom, so that the satchel itself stands level with the bar. */
+#hud #satchel { position: absolute; left: calc(50% + calc(661 * var(--p))); bottom: calc(var(--floor) - 5 * var(--p)); width: calc(158 * var(--p)); height: calc(158 * var(--p)); pointer-events: auto; }
 #satchel img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 calc(7 * var(--p)) 0 rgb(29 24 48 / .42)); transition: transform .12s; }
 #satchel:hover img { transform: rotate(-4deg) scale(1.05); }
 #tracks { position: absolute; top: max(.8rem, env(safe-area-inset-top)); right: max(.8rem, env(safe-area-inset-right)); display: grid; justify-items: end; gap: .5rem; --p: calc(clamp(.82px, min(100vw / 1920, 100dvh / 1080), 1.15px) * var(--ui, 1)); }
@@ -57,6 +58,11 @@
 #tracks li i { width: calc(17 * var(--p)); height: calc(17 * var(--p)); }
 #tracks li i svg { display: block; }
 #tracks li.enough :is(b, i) { color: #dcec8c; }
+/* Where to find it: a tiny card at the side, while someone points at it or after a tap. */
+#tracks li:has(.hint) { position: relative; pointer-events: auto; }
+#tracks .hint { position: absolute; z-index: 2; right: calc(100% + 22 * var(--p)); top: 50%; translate: 0 -50%; width: max-content; max-width: 12.5rem; padding: .28em .7em; border-radius: .6em; background: var(--paper); color: var(--ink); font: 700 max(12 * var(--p), .64rem)/1.25 Nunito, sans-serif; text-shadow: none; box-shadow: 0 2px 8px rgb(20 28 44 / .35); pointer-events: none; visibility: hidden; opacity: 0; transition: opacity .12s; }
+#tracks .hint em { display: none; font-style: normal; }
+:where(:root:not(.by-touch)) #tracks li:hover > .hint, #tracks li.told > .hint { visibility: visible; opacity: 1; }
 
 /* ---- the open bag ---- */
 /* Wide windows. The strap of nine needs 1400, and the five kinds of items need 1080 in height. */
@@ -231,6 +237,9 @@ body.at-garden :is(#hotbar, #worn, #satchel, #tracks) { opacity: 0; pointer-even
   #tracks li { height: 1.4rem; gap: .25rem; }
   #tracks li > span:not(.no-picture), #tracks li i { display: none; }
   #tracks li b { font-size: .82rem; }
+  /* No name stands beside it here, so the card says it. */
+  #tracks .hint { right: 0; top: calc(100% + .2rem); translate: none; font-size: .66rem; }
+  #tracks .hint em { display: block; }
   #tracks li :is(img, .no-picture) { width: 1.2rem; height: 1.2rem; }
 }
 
