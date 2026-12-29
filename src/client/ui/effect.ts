@@ -314,12 +314,11 @@ function reason(why: Why): string {
     case 'idle': return `the ${name} at its arrow has no effect either`;
     case 'elements': return `needs ${takesOf(why.item) + 1} different elements on the ${name}`;
     case 'useless': return `nothing to improve on the ${name}`;
-    case 'idle': return `the ${name} it points at has no effect either`;
     case 'touches': return `touches a ${name}`;
     case 'another': return `touches another ${name}`;
+    case 'pointed': return `stopped by a ${name}`;
     case 'dark': return `a ${name} lies directly above it`;
     case 'calm': return `a ${name} lies in its line`;
-    case 'pointed': return `stopped by a ${name}`;
     case 'twice': return `another ${name} already does this here`;
     case 'has': return `the ${name} already has ${why.elements.map(e => ELEMENTALS[e].name).join(' and ')}${why.takenBy?.length ? `. Remove its ${why.takenBy.map(item => ITEMS[item].name).join(' or ')} to use this one` : ''}`;
     case 'lacks': return `no ${why.stats.map(s => STATS[s]).join(', ').replace(/, (?=[^,]*$)/, ' or ')} on the ${name}`;
