@@ -117,3 +117,13 @@ export const deeperBackpack = () => ({ solid: join([
   ...sack([0, 0.3, 0], [0.23, 0.27, 0.14], CLOTHS.canvas, CLOTHS.leather, { flap: 0.22, pockets: false }).flatMap(part => part()), ...roll(0.5, 0.075, CLOTHS.teal, [0, 0.645, 0]),
   ...pocket([0, 0.2, 0.17], [0.14, 0.11, 0.05], CLOTHS.canvas, CLOTHS.leather), ...SIDES.flatMap(s => [place(board(0.034, 0.27, 0.018, 0.008), CLOTHS.dark, [s * 0.13, 0.41, 0.18]), buckle([s * 0.13, 0.33, 0.2], 0.9)]),
 ]) });
+/** The Cooking Book: thick and well used, with a little pot on its cover, a ribbon and a spot of soup. It stands up and faces +z. */
+export function cookingBook() {
+  const cover: Tones = [0x6e3a34, 0xa8574a, 0xcf8168], paper: Tones = [0xcdb084, 0xf3e4bd, 0xfffaf0], y = 0.31;
+  return { solid: join([
+    ...SIDES.map(s => place(board(0.44, 0.56, 0.035, 0.03), cover, [0, y, s * 0.075])), place(board(0.4, 0.51, 0.12, 0.02), paper, [0.012, y, 0]), place(board(0.05, 0.56, 0.17, 0.024), cover, [-0.205, y, 0]),
+    ...[-0.17, 0.17].map(up => place(board(0.448, 0.035, 0.012, 0.005), CLOTHS.brass, [0, y + up * 1.3, 0.096])),
+    place(turned([[0, -0.075], [0.075, -0.07], [0.108, -0.01], [0.1, 0.045], [0.112, 0.055], [0, 0.06]], 12, 20), CLOTHS.navy, [0.015, y - 0.02, 0.095], FLAT, [1, 1, 0.3]), ...[-0.045, 0.015, 0.075].map((x, i) => place(tube([[x, y + 0.06, 0.1], [x + 0.018, y + 0.095, 0.1], [x - 0.01, y + 0.125 + 0.012 * (i % 2), 0.1]], () => 0.0085, 8, 6), CLOTHS.cream)),
+    place(board(0.045, 0.17, 0.012, 0.004), CLOTHS.mustard, [0.1, 0.0, 0.03], [0.1, 0, -0.1]),
+  ]) };
+}

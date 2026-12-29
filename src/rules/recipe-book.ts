@@ -1,4 +1,4 @@
-// The recipe book that lies beside the ruin near the start, in worlds with gear. Whoever reads it has the Cooking page in their bag from then on, see features/cooking.ts.
+// The recipe book that lies beside the ruin near the start, in worlds with gear. On land with the mushroom cook it is an item from them instead, see features/cook.ts. Whoever reads it has the Cooking page in their bag from then on, see features/cooking.ts.
 import type { DishId } from './dishes';
 import { fromRuin } from './features/ruin';
 import type { Land } from './land';

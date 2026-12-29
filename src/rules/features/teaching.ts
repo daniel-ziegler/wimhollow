@@ -5,6 +5,7 @@ import type { Adventure } from '../adventure';
 import { cavesOn, isEachOwn, isGiven } from '../cave';
 import { isRecipeId, itemInfo, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../items';
 import { isPatch, needsPendant } from '../patchwork';
+import { hasCook } from '../cook';
 import { AFTER, COMES_WITH, FIRST, FROM_PARTS, FROM_TRADER, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, manyOf, MOMENTS, PENDANTS, TEACHES, WITH_NEEDLE } from '../teaches';
 import { PATCH_PARTS, PATCH_STEPS, type PatchStep } from '../patch-order';
 import type { Player } from '../world';
@@ -268,6 +269,8 @@ export const teaching: Feature = {
     for (const player of adventure.players.values()) if (!isOnOwn(adventure, player)) for (const [recipe, did] of Object.entries(HAS_DONE) as [RecipeId, typeof hasHarvested][]) if (!adventure.hasLearned(player, recipe) && did(adventure, player)) adventure.learnFor(player, recipe);
     // On the longer trail that waits until its end.
     if (!isIntro(adventure)) for (const [part, recipe] of PARTS) {
+      // The cook in the Mushroom Hollow gives everyone their own.
+      if (recipe === 'cooking_fire' && hasCook(adventure.land.map)) continue;
       // On land with a cave that brings it, it comes from there.
       if (adventure.knows(recipe) || cavesOn(adventure.land.map).some(c => c.learns?.includes(recipe))) continue;
       // Whoever knows the other thing it teaches had an ember, even if it is used up by now.

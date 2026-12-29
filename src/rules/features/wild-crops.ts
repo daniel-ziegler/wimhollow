@@ -14,6 +14,7 @@ import { isIntro } from './guide-steps';
 import { justFound } from './bag';
 import { tellReap } from './farming';
 import { findPage } from './cooking';
+import { anyoneCooks } from './cook-stage';
 import type { Feature } from './feature';
 import { behindGrand, closedWithGear, hides } from './gathering';
 import { AMOUNTS, placeOf, share } from './area-mix';
@@ -130,6 +131,9 @@ function put(adventure: Adventure, kind: WildKind, spots: readonly Spot[]) {
   for (const { x, z } of spots) { adventure.clearGround(x, z); adventure.add(kind, x, z); }
   adventure.remember(noteOf(kind), true);
 }
+/** Until somebody has been taught by the cook in the Mushroom Hollow, only star berries grow in the forest around the start. Becca asked for one kind there, because all of them at once were too much right after the Seamantis. */
+const FOREST: readonly WildKind[] = ['wild_dewberry', 'wild_bellsquash', 'wild_elderberry', 'wild_unicorn_carrot', 'wild_lantern_gourd', 'wild_acorn_squash'];
+const waits = (adventure: Adventure, kind: WildKind) => FOREST.includes(kind) && !anyoneCooks(adventure);
 /** All at once, for a world that nobody is in yet. */
 function plant(adventure: Adventure, kind: WildKind) {
   const work = SPOTS[kind](adventure);
@@ -137,7 +141,7 @@ function plant(adventure: Adventure, kind: WildKind) {
 }
 /** A few rows further. Says whether anything is left to do. */
 function plantOn(adventure: Adventure, left: { kinds: WildKind[]; now: { kind: WildKind; work: Slowly<Spot[]> } | null }): boolean {
-  if (!left.now) { const kind = left.kinds.shift(); if (!kind) return false; left.now = { kind, work: SPOTS[kind](adventure) }; }
+  if (!left.now) { const next = left.kinds.findIndex(kind => !waits(adventure, kind)), [kind] = next < 0 ? [] : left.kinds.splice(next, 1); if (!kind) return left.kinds.length > 0; left.now = { kind, work: SPOTS[kind](adventure) }; }
   const { kind, work } = left.now;
   for (let i = 0; i < ROWS; i++) {
     const { done, value } = work.next();
@@ -182,9 +186,12 @@ export const wildCrops: Feature = {
         return;
       }
     }
+    // Laid before there was a cook, in a world where nobody has begun to cook.
+    if (!anyoneCooks(adventure)) for (const kind of FOREST) if (adventure.recall(noteOf(kind))) { for (const plant of adventure.thingsOf(kind)) adventure.remove(plant); adventure.remember(noteOf(kind), false); }
     const kinds = WILD_KINDS.filter(kind => !adventure.recall(noteOf(kind)));
     // A world that people already play in gets new kinds while they play.
-    if (kinds.length < WILD_KINDS.length) missing.set(adventure, { kinds, now: null }); else for (const kind of kinds) plant(adventure, kind);
+    if (kinds.length < WILD_KINDS.length) missing.set(adventure, { kinds, now: null });
+    else { for (const kind of kinds) if (!waits(adventure, kind)) plant(adventure, kind); missing.set(adventure, { kinds: kinds.filter(kind => waits(adventure, kind)), now: null }); }
   },
   step(adventure) {
     const left = missing.get(adventure);

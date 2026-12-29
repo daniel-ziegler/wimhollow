@@ -23,6 +23,7 @@ export interface Host {
   drop(item: ItemId, stack?: Stack): void;
   /** Whether a click on gear is all it takes to put it on. */ wearsAtOnce(item: ItemId): boolean;
   say(text: string): void; draw(): void;
+  /** Opens the page of the Cooking Book. */ reads(): void;
 }
 /** How far a press moves before it is a drag, in pixels, how soon a second one makes two of it, in milliseconds, and how far beside a slot still counts, in slots. */
 const DRAG = 7, TWICE = 350, BESIDE = 0.8;
@@ -206,6 +207,7 @@ export function carrying(host: Host) {
       if (p) { if (!p.ok) { host.say(`${p.why}.`); return; } go(p, was); }
       let_(); return;
     }
+    if (h?.item === 'recipe_book' && !host.chest()) { host.reads(); return; }
     if (h && place!.in === 'gear' && !host.chest() && wearOf(h.item) && host.wearsAtOnce(h.item)) return;
     take(h); at = touch ? null : point;
   }

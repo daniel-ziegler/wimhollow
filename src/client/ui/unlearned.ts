@@ -17,7 +17,8 @@ export function unlearned(game: Game): RecipeId[] {
 /** What the longer first trail teaches, and what comes along with that. */
 const ON_TRAIL = new Set<RecipeId>([...INTRO_KEEPS, ...Object.values(INTRO_TEACHES).flatMap(t => t.recipe ?? []), ...Object.values(COMES_WITH).flat()]);
 /** Where to learn it, in the words of rules/features/teaching.ts. It never says what it is. */
-function whereToLearn(id: RecipeId, intro: boolean): string {
+function whereToLearn(id: RecipeId, intro: boolean, cook: boolean): string {
+  if (cook && id === 'cooking_fire') return 'Somebody in the Mushroom Hollow gives it to you.';
   if (id in MOMENTS) return MOMENTS[id as keyof typeof MOMENTS];
   if (intro && (FROM_MANTIS.recipes as readonly RecipeId[]).includes(id)) return 'You learn it with your first level at a shrine.';
   if (intro && id === 'cloth_heart') return 'You learn it once your first patch is sewn on.';
@@ -33,5 +34,5 @@ function whereToLearn(id: RecipeId, intro: boolean): string {
 /** Without a picture it stays empty, because the word in its place would be the name. */
 const shape = (id: RecipeId) => (pictureUrl(RECIPES[id].makes) ? picture(RECIPES[id].makes, false, true) : '');
 export const shapePocket = (id: RecipeId, shown: boolean) => `<button type="button" class="pocket unknown ${shown ? 'picked' : ''}" data-at="recipe-${id}" data-recipe="${id}" aria-label="A recipe you haven’t learned yet" aria-pressed="${shown}">${shape(id)}<span>?</span></button>`;
-export const shapeDetails = (id: RecipeId, intro: boolean, cross: string) => `<article class="makes unknown" data-of="${id}"><button type="button" class="back" data-at="back" data-back aria-label="Back to all recipes">${cross}</button>
-    <header>${shape(id)}<div><h3>? ? ?</h3><p>Not learned yet</p></div></header><p class="where">${whereToLearn(id, intro)}</p></article>`;
+export const shapeDetails = (id: RecipeId, intro: boolean, cook: boolean, cross: string) => `<article class="makes unknown" data-of="${id}"><button type="button" class="back" data-at="back" data-back aria-label="Back to all recipes">${cross}</button>
+    <header>${shape(id)}<div><h3>? ? ?</h3><p>Not learned yet</p></div></header><p class="where">${whereToLearn(id, intro, cook)}</p></article>`;

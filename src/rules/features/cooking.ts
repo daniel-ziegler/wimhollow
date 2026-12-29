@@ -19,6 +19,8 @@ import { benchSpot, putStand } from './crafting';
 import type { Feature } from './feature';
 import { madeNewDish } from './levels';
 import { ruinOf } from './ruin';
+import { hasCook } from '../cook';
+import { anyoneCooks, knowsCooking } from './cook-stage';
 
 export type CookingNews =
   | { open: number }
@@ -66,6 +68,11 @@ const near = (fire: Thing, player: Player) => farFrom(fire, player) <= USE_REACH
 
 /** A page of a recipe from this place that nobody knows yet, at random. For bosses, chests and other finds. Returns what it was, or null if there is none left. */
 export function findPage(adventure: Adventure, from: PageFrom, by?: Player): DishId | null {
+  // Nobody hears of recipes before the cook in the Hollow has taught somebody. What a boss had waits until then.
+  if (!anyoneCooks(adventure)) {
+    if (from !== 'forest' && from !== 'hollow' && from !== 'mountain') adventure.remember(KEPT, [...keptPages(adventure), from]);
+    return null;
+  }
   const left = unknown(adventure).filter(id => DISHES[id].page === from);
   return foundPage(adventure, left[Math.floor(adventure.random() * left.length)], by);
 }
@@ -73,6 +80,14 @@ const OWES = 'cooking:owes';
 /** The page of a boss. Whoever has no station yet couldn't do anything with it, so then it comes with the first one. */
 export function bossPage(adventure: Adventure, boss: BossKind) { if (adventure.thingsOf('cooking_fire').length) findPage(adventure, boss); else adventure.remember(OWES, [...owed(adventure), boss]); }
 const owed = (adventure: Adventure): BossKind[] => { const note = adventure.recall(OWES); return Array.isArray(note) ? (note as BossKind[]) : []; };
+const KEPT = 'cooking:kept-pages', keptPages = (adventure: Adventure) => { const kept = adventure.recall(KEPT); return Array.isArray(kept) ? kept as PageFrom[] : []; };
+/** Those that bosses had before anyone could cook. */
+export function findKeptPages(adventure: Adventure) {
+  const kept = keptPages(adventure);
+  if (!kept.length) return;
+  adventure.remember(KEPT, null);
+  for (const from of kept) findPage(adventure, from);
+}
 const unknown = (adventure: Adventure) => { const book = bookOf(adventure); return DISH_IDS.filter(id => !book.made.includes(id) && !book.pages.includes(id)); };
 /** A page that somebody gives away: first of a mix that no page in the world tells of, and then of one that people find while they explore. What bosses have stays theirs. */
 export function anyPage(adventure: Adventure, by?: Player): DishId | null {
@@ -98,10 +113,14 @@ export function giveBook(adventure: Adventure, player: Player): boolean {
   if (adventure.recall(hasOf(adventure, player))) return false;
   addPages(adventure, BASICS);
   adventure.remember(hasOf(adventure, player), true);
+  handBook(adventure, player);
   return true;
 }
-/** Puts the book beside the ruin, also in worlds from before there was one. */
+/** The book is a thing of their own in the bag. People who had read it before that was so get it too. */
+function handBook(adventure: Adventure, player: Player) { if (hasBook(adventure, player) && !adventure.bag(player).recipe_book) adventure.give(player, { recipe_book: 1 }); }
+/** Puts the book beside the ruin, also in worlds from before there was one. Where there is a cook, it comes from them. */
 function layBook(adventure: Adventure) {
+  if (hasCook(adventure.land.map)) { for (const book of adventure.thingsOf('recipe_book')) adventure.remove(book); return; }
   const ruin = ruinOf(adventure.thingsOf('ruin'));
   if (!ruin || [...adventure.thingsOf('recipe_book')].length) return;
   const at = bookSpot(adventure.land, ruin);
@@ -264,6 +283,7 @@ export const cooking: Feature = {
     for (const fire of adventure.thingsOf('cooking_fire')) if (fire.state.mix) adventure.change(fire, { mix: '', dish: '', until: 0 });
   },
   joined(adventure, player) {
+    handBook(adventure, player);
     adventure.news('cooking', { ladle: hasLadle(adventure) }, player);
     adventure.news('cooking', { book: bookOf(adventure) } as unknown as Note, player);
     if (adventure.recall(hasOf(adventure, player))) adventure.news('cooking', { has: true }, player);
@@ -284,7 +304,7 @@ export const cooking: Feature = {
   useItem: { cooking_fire: put },
   use: {
     // Whoever never came past the book by the ruin has it from their first cooking station.
-    cooking_fire(adventure, player, fire) { if (giveBook(adventure, player)) adventure.news('cooking', { has: true }, player); addPages(adventure, WITH_STEP.slice(0, stepOf(fire)).flat()); adventure.news('cooking', { open: fire.id }, player); },
+    cooking_fire(adventure, player, fire) { if (knowsCooking(adventure, player) && giveBook(adventure, player)) adventure.news('cooking', { has: true }, player); addPages(adventure, WITH_STEP.slice(0, stepOf(fire)).flat()); adventure.news('cooking', { open: fire.id }, player); },
     recipe_book: (adventure, player) => adventure.news('cooking', { has: true, read: giveBook(adventure, player) ? 'first' : 'again' }, player),
   },
   /** { fire, mix } cooks, with a fourth ingredient as `season`, `times` for a batch of that many, and `where` for a mix that may be nothing: what is a dish always goes where that is made. { flip } flips what is in its pan. { grow } makes that station grow by a step. */

@@ -74,6 +74,9 @@ export const THINGS = {
   canoe: { name: 'Canoe', radius: 0, state: { turn: 0, afloat: true, ridden: false }, use: s => (s.ridden ? null : s.afloat ? 'Get in' : 'Take') },
   /** The trader at the end of the river. It never leaves its place, see features/trader.ts. */
   trader: { name: 'Ondalo', radius: 0.68, state: {} },
+  /** The cook in the Mushroom Hollow and its pot, see features/cook.ts. */
+  mushroom_cook: { name: 'Mushroom cook', radius: 0.6, state: {} },
+  cook_pot: { name: 'Pot of soup', radius: 0.66, state: {} },
   /** Whoever falls near one wakes up there. stone says which, by its name in waystones.ts, and powered, for whoever can travel to it, is different for everyone, see features/waystones.ts. */
   waystone: { name: 'Waystone', radius: 0.5, state: { stone: '', powered: false } },
   /** The door to the ruined market. Once somebody has put a moon piece into it, it stays open. See features/market.ts. */
