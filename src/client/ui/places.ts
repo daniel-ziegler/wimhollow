@@ -1,7 +1,7 @@
 // Where each thing lies in the bag, the bar and a chest, and what comes of putting something somewhere. Without drawing, so that one rule holds everywhere (docs/guide/items.md):
 // Each thing lies in exactly one place and stays there. It goes where it is put. If something else lies there, a slot changes places, and a bag or chest takes the nearest free pocket instead, as long as it has one.
 import { canPutDown, canStore } from '../../rules/features/storage';
-import { heldIn, isKeepsake, isLoose, stackOf, toolSlotOf, wearOf, type ItemId, type WearSlot, type Worn } from '../../rules/items';
+import { heldIn, isKeepsake, takesSpace, stackOf, toolSlotOf, wearOf, type ItemId, type WearSlot, type Worn } from '../../rules/items';
 
 /** One stack. nth: which one of its item, as the bag and the chest count them. */
 export interface Lying { item: ItemId; count: number; started: boolean; nth: number }
@@ -49,7 +49,7 @@ export const whyStays = (item: ItemId) => (canPutDown(item) ? 'Patches stay on y
 /** The pocket that something goes to: the one under the pointer if it is free, one where it fills up what lies there, or the nearest free one. near: all pockets, the nearest first. */
 function pocketFor(cells: readonly (Lying | null)[], { item, count }: Held, cell: number, near: readonly number[]): number | null {
   if (cell >= 0 && !cells[cell]) return cell;
-  const joins = cells.findIndex(c => c?.item === item && (!isLoose(item) || c.count + count <= stackOf(item)));
+  const joins = cells.findIndex(c => c?.item === item && (!takesSpace(item) || c.count + count <= stackOf(item)));
   return joins >= 0 ? joins : near.find(i => !cells[i]) ?? null;
 }
 /** What comes of putting something there. Null if that changes nothing. near: the pockets of that bag or chest, the nearest first. */
@@ -73,13 +73,13 @@ export function planFor(held: Held, to: Place, all: Around, near: readonly numbe
       if (there.item === item) return null;
       if (from.in === 'chest' && !canStore(there.item)) return no(whyStays(there.item));
       // What goes without a pocket has no place to give in return.
-      const back: Place = isLoose(there.item) ? from.in === 'gear' || from.in === 'new' ? { in: 'bag', cell: -1 } : from : from.in === 'bag' ? { in: 'gear' } : from;
+      const back: Place = takesSpace(there.item) ? from.in === 'gear' || from.in === 'new' ? { in: 'bag', cell: -1 } : from : from.in === 'bag' ? { in: 'gear' } : from;
       if (back.in === 'bag' && back.cell < 0) { const free = all.bag.indexOf(null); return free < 0 ? no(FULL) : { ok: true, to, swap: { item: there.item, to: { in: 'bag', cell: free } } }; }
       return { ok: true, to, swap: { item: there.item, to: back } };
     }
     case 'gear': case 'bag': {
       if (from.in === 'gear' || from.in === 'new') return null;
-      if (!isLoose(item)) return { ok: true, to: { in: 'gear' } };
+      if (!takesSpace(item)) return { ok: true, to: { in: 'gear' } };
       const cell = to.in === 'bag' ? to.cell : -1, there = all.bag[cell];
       if (from.in === 'bag') return cell < 0 ? null : { ok: true, to, ...(there && { swap: { item: there.item, to: from } }) };
       const pocket = pocketFor(all.bag, held, cell, near);
