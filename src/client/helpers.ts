@@ -104,6 +104,8 @@ export class Helpers {
     if (alive) {
       const age = alive.age * STEP_MS, sweeps = alive.act === 'slash' ? TOAD.slash.lands : TOAD.double.lands[1];
       if (alive.act === 'smash' && age > NOTICES && age < TOAD.smash.lands * 1000 + 250 && near(alive.aim, TOAD.shock.reach)) { flee(alive.aim); flee(alive, 0.5); }
+      // Fireballs, once the circle has stopped following anyone.
+      if (alive.act === 'fire' && age < TOAD.fire.lands * 1000 + 200) for (const { x, z } of [...alive.balls.filter(f => f.stopped).map(f => f.to), ...(alive.stopped || age > TOAD.fire.aims * 1000 - 100 ? [alive.aim] : [])]) if (near({ x, z }, TOAD.fire.blast)) flee({ x, z }, 2);
       if ((alive.act === 'slash' || alive.act === 'double') && age > NOTICES && age < sweeps * 1000 && near(alive, TOAD.slash.radius)) flee(alive);
     }
     // The later bosses say themselves what is about to hurt.
