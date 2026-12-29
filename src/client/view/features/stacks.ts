@@ -8,6 +8,7 @@ import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import type { Effects } from '../../pack/fx';
+import { tuned } from '../../tune';
 import { airOf } from '../wind/wind';
 import { FACING } from './combat';
 import { middleOf } from './cores';
@@ -21,6 +22,22 @@ const FLAMES = { every: 230, lasts: 430, one: 0.26, five: 0.5, stoked: 0.95, gus
 /** A thread of shadow: how wide it is at first and at its strongest, how far it hangs, and how many pieces it has. */
 const THREAD = { thin: 0.035, thick: 0.13, rim: 0.035, hangs: 0.22, pieces: 9 };
 const TIES = 40;
+/** Soft circles of light that run out over the ground from everyone who bursts, exactly as far as it hits. They are clearest close to the enemy. runs: how long one is on its way. rests: the time until the same enemy may send out the next. wide: of the line, in tiles. crowd: from so many at once on, each is fainter. */
+export const CIRCLES = tuned('radiance_patch', 'Circles of light', { runs: 620, rests: 560, wide: 0.16, clear: 0.6 }, {
+  runs: ['How long a circle is on its way, ms', 200, 1500], rests: ['Time until the next around the same enemy, ms', 100, 3000], wide: ['How wide its line is, in tiles', 0.04, 0.6], clear: ['How clear it is', 0, 1],
+});
+const CROWD = 3, MOST_CIRCLES = 48;
+/** One flat square for each circle. aCircle: how far it reaches now, how clear it is, and how wide its line is, in tiles. */
+function circles() {
+  const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), own = new THREE.InstancedBufferAttribute(new Float32Array(MOST_CIRCLES * 3), 3);
+  flat.setAttribute('aCircle', own);
+  const mesh = new THREE.InstancedMesh(flat, new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+    vertexShader: 'attribute vec3 aCircle; varying vec2 vAt; varying vec3 vCircle; void main() { vCircle = aCircle; vAt = position.xz * (aCircle.x + aCircle.z * 2.); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
+    // A line with a soft edge outside, and light that fades toward the enemy.
+    fragmentShader: 'varying vec2 vAt; varying vec3 vCircle; void main() { float d = length(vAt) - vCircle.x, w = vCircle.z; float line = 1. - smoothstep(.25, 1., abs(d) / w); float glow = d < 0. ? .3 * exp(d / (w * 3.)) : 0.; float a = max(line, glow) * vCircle.y; if (a < .004) discard; gl_FragColor = vec4(mix(vec3(1., .85, .42), vec3(1., .98, .84), line), a); }' }), MOST_CIRCLES);
+  mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; mesh.renderOrder = 2;
+  return { mesh, own };
+}
 /** So many stacks take all of a body. */
 const FULL = 5;
 interface Has { element: Element; many: number; most: number; until: number; /** When the last one came. */ came: number }
@@ -37,13 +54,17 @@ class StackScene implements Scene {
   /** Until when a hit runs along the threads of this one. */
   private readonly runs = new Map<number, number>();
   private readonly later: { at: number; run: () => void }[] = [];
-  private now = performance.now(); /** When the next ring of light may come. */ private rings = 0;
+  private readonly circles = circles();
+  private lights: { id: number; x: number; z: number; reach: number; at: number; clear: number }[] = [];
+  /** When each enemy may send out its next circle. */
+  private readonly rests = new Map<number, number>();
+  private now = performance.now();
   constructor(private readonly game: Game) {
     this.elements = elementsOf(game); this.fight = fightOf(game);
     this.elements.stacks = this.on;
-    this.group.add(...this.threads);
+    this.group.add(...this.threads, this.circles.mesh);
   }
-  welcome() { this.on.clear(); this.elements.wears.clear(); this.ties = []; this.runs.clear(); this.later.length = 0; }
+  welcome() { this.on.clear(); this.elements.wears.clear(); this.ties = []; this.runs.clear(); this.later.length = 0; this.lights = []; this.rests.clear(); }
   private in(ms: number, run: () => void) { if (ms <= 0) run(); else this.later.push({ at: this.now + ms, run }); }
   private draw(element: Element, ms: number, draw: (fx: Effects) => void) { this.elements.drawn.push({ element, ms, draw }); }
   private body([id, x, z]: Mark) { return middleOf(this.game, this.group, id, x, z) ?? { at: () => ({ x, y: 0.7, z }), front: 0 }; }
@@ -80,12 +101,11 @@ class StackScene implements Scene {
         })));
         break;
       }
-      case 'shine':
-        // One ring over the ground as far as it shines, but not with every hit, or they would never stop. Everything else is on the bodies.
-        if (this.now < this.rings) break;
-        this.rings = this.now + 2800;
-        this.draw('radiance', 900, fx => { const { at, reach, many } = m.at[0]!, { x, z } = this.body(at).at(); fx.ring('radiance', x, z, 0.3, reach, 260 + 200 * Math.min(1, many / 5)); });
+      case 'shine': {
+        const from = m.at.filter(({ at: [id] }) => (this.rests.get(id) ?? 0) <= this.now), faint = Math.min(1, Math.sqrt(CROWD / Math.max(1, m.at.length)));
+        for (const { at, reach, many } of from) { const { x, z } = this.body(at).at(); this.rests.set(at[0], this.now + CIRCLES.rests); this.lights.push({ id: at[0], x, z, reach, at: this.now, clear: faint * (0.55 + 0.45 * Math.min(1, many / FULL)) }); }
         break;
+      }
       case 'flare':
         // The flames on them go up all at once, higher with more stacks.
         m.at.forEach(({ at, many, of }, n) => this.in(n * 35, () => this.draw(of, 900, fx => {
@@ -140,6 +160,18 @@ class StackScene implements Scene {
       if (!one && own.has.every(n => n < 0.01)) wears.delete(id);
     }
     this.tie(now, Math.min(100, elapsedMs) / 1000);
+    this.shine(now);
+  }
+  private shine(now: number) {
+    this.lights = this.lights.filter(l => now - l.at < CIRCLES.runs).slice(-MOST_CIRCLES);
+    for (const [id, until] of this.rests) if (until < now) this.rests.delete(id);
+    const { mesh, own } = this.circles;
+    this.lights.forEach((l, i) => {
+      const t = (now - l.at) / CIRCLES.runs, reach = 0.35 + (l.reach - 0.35) * (1 - (1 - t) ** 2), wide = CIRCLES.wide, half = reach + wide * 2, y = this.game.land.beyond(l.x, l.z) ? aboveYou(l.x, l.z) : 0;
+      mesh.setMatrixAt(i, AT.makeScale(half, 1, half).setPosition(l.x, y + 0.045, l.z)); own.setXYZ(i, reach, l.clear * CIRCLES.clear * Math.min(1, t * 8) * (1 - t) ** 0.7, wide);
+    });
+    mesh.count = this.lights.length; mesh.visible = mesh.count > 0;
+    if (mesh.count) { mesh.instanceMatrix.needsUpdate = true; own.needsUpdate = true; }
   }
   /** The threads between enemies. They grow thicker with their bond, and a hit runs along them as a thicker place. */
   private tie(now: number, seconds: number) {
