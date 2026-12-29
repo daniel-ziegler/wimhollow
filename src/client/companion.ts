@@ -293,6 +293,8 @@ export class Companion {
   /** Whether it leads you: along the longer first trail, and after it to wherever the story sends you. */
   get leading() { return this.toMarket || (this.free ? this.next.stop !== null : this.step !== null); }
   /** Whether it leads you to the ruined market. Then it sets off at once, with the last of its words about it. */
+  /** The place it leads you to in the end, for the map. */
+  get leadsTo(): { x: number; z: number } | null { return this.leading ? this.next.to ?? this.next.stop : null; }
   get toMarket() { return toMarket(this.game) !== null; }
   /** It floats here for a while, wherever you are, and so much larger than usual. See ui/features/mending.ts. */
   holds: { x: number; y: number; z: number; size: number } | null = null;

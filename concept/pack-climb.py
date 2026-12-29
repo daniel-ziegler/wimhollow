@@ -111,3 +111,5 @@ for name, a in AREAS.items():
         if len(open_) >= 8: break
     spots[name] = {'spots': out, 'open': open_}; print(name, len(out), 'spots, snow', sum(o[2] for o in out), 'open', open_)
 json.dump(spots, open(f'{here}/../src/rules/climb-spots.json', 'w'), separators=(',', ':'))
+# The small picture of each area, which shows until the others have arrived.
+import subprocess; subprocess.run([sys.executable, f'{here}/small-climb.py'], check=True)

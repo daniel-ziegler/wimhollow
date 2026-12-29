@@ -2,6 +2,6 @@
 #waystone-blink.shuts { opacity: 1; transition: opacity .18s; }
 /* One that you have bought is a button on the big map. */
 #map.big #map-names i[data-go] { z-index: 1; cursor: pointer; }
-#map.big #map-names i[data-go]:hover { box-shadow: 0 0 0 3px #ffdf86; }
+#map.big #map-names i[data-go]:hover { box-shadow: 0 0 0 3px #e4f6ff; }
 /* Its picture among Ondalo's wares. */
 #wares .art svg { width: 4.6rem; height: 4.6rem; margin-top: .5rem; }
