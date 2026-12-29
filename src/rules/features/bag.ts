@@ -2,7 +2,7 @@
 import type { Adventure } from '../adventure';
 import { RECIPES, holds, isItemId, isKeepsake, isLoose, isRecipeId, isSeed, wearOf, listItems, RECIPE_IDS, roomFor, stackOf, toolSlotOf, type ItemId, type Items, type RecipeId } from '../items';
 import { isPatch } from '../patchwork';
-import { EMPTY_BAR, inSlotOf, NO_SLOTS, place, rearrange, settle, SLOTS, slotsWith, tidy, without, type Slots } from '../slots';
+import { EMPTY_BAR, inSlotOf, NO_SLOTS, place, rearrange, settle, SLOTS, slotsWith, stacksIn, tidy, without, type Slots } from '../slots';
 import { KNOWN } from '../teaches';
 import type { Player } from '../world';
 import { isDown } from './combat';
@@ -11,7 +11,7 @@ import { canPutDown, putDown } from './storage';
 
 export const NO_ROOM = 'Your bag is full, so this stays in your hotbar.';
 export const MOST_CHOSEN = 3;
-/** The slot after those, for what is new: what you just crafted or found. Key 0. */
+/** The slot after those, for something new that finds no free slot in the bar: what you just crafted or found. Key 0. */
 export const FRESH = SLOTS;
 /** The small slot of the builder's wand, the one tool that people take in hand. Only in worlds with gear. Key B. */
 export const WAND = SLOTS + 1;
@@ -128,23 +128,40 @@ function putAway(adventure: Adventure, player: Player, kept: Packed): Packed {
   const slots = kept.fresh && fills(adventure.gear, kept.placed)(kept.fresh) ? place(adventure.bag(player), kept, kept.fresh) : kept;
   return { ...kept, bar: slots.bar, part: slots.part, fresh: null, until: null, crafted: false };
 }
-/** Someone crafted this. It goes into the slot for what is new and into their hand, but what has a place of its own goes there at once. */
+/** The bar once a new item has a slot in it, and which one: that of a stack that is there already, or else a free one. Null if there is none. */
+function intoBar(adventure: Adventure, player: Player, kept: Packed, item: ItemId): { slots: Slots; slot: number } | null {
+  const items = adventure.bag(player);
+  // What they made it from is gone, and what they made may fill up a stack or begin the next one.
+  let slots = settle(items, kept, seen.get(player) ?? items, other => other === item || (other !== kept.fresh && fills(adventure.gear, kept.placed)(other)), handSlots.get(player));
+  // It was only in the bag.
+  if (!slots.bar.includes(item) && slots.bar.includes(null)) slots = rearrange(items, slots, item, slots.bar.indexOf(null), { started: true }) ?? slots;
+  const at = stacksIn(items, slots, item).filter(stack => stack.slot !== null), stack = at.find(({ started }) => started) ?? at.at(-1);
+  return stack ? { slots, slot: stack.slot! } : null;
+}
+/** Someone crafted this, so it is in their hand: from its slot in the bar, or from the slot for what is new while the bar is full. What has a place of its own goes there at once. */
 export function justMade(adventure: Adventure, player: Player, item: ItemId) {
   const kept = read(adventure, player) ?? NOTHING_YET(adventure);
   // Nobody has to gather for it any more.
   const chosen = kept.chosen.filter(id => RECIPES[id].makes !== item);
-  if (hasPlace(adventure.gear, item)) { write(adventure, player, { ...kept, chosen }); return; }
+  if (hasPlace(adventure.gear, item) || isKeepsake(item)) { write(adventure, player, { ...kept, chosen }); return; }
+  const found = intoBar(adventure, player, kept, item);
+  if (found) {
+    seen.set(player, adventure.bag(player));
+    write(adventure, player, { ...kept, ...found.slots, chosen, ...(kept.fresh === item && { fresh: null }) });
+    adventure.news('bag', { crafted: item, slot: found.slot }, player);
+    return;
+  }
   write(adventure, player, { ...(kept.fresh === item ? kept : putAway(adventure, player, kept)), chosen, fresh: item, until: adventure.now + MADE_MS, crafted: true });
-  adventure.news('bag', { crafted: item }, player);
+  adventure.news('bag', { crafted: item, slot: FRESH }, player);
 }
 /**
- * Someone just picked this up, and has it in their bag. If they had none before, it is in the slot for what is new for a moment.
+ * Someone just picked this up, and has it in their bag. If they had none before and the bar is full, it is in the slot for what is new for a moment.
  * It never takes the place of what they crafted or hold.
  */
 export function justFound(adventure: Adventure, player: Player, item: ItemId) {
   const kept = read(adventure, player) ?? NOTHING_YET(adventure);
   // The first seed is shown big instead.
-  if (seen.get(player)?.[item] || kept.bar.includes(item) || !fills(adventure.gear, kept.placed)(item) || (item === 'gem_seed' && !kept.placed.includes(item))) return;
+  if (seen.get(player)?.[item] || kept.bar.includes(item) || kept.bar.includes(null) || !fills(adventure.gear, kept.placed)(item) || (item === 'gem_seed' && !kept.placed.includes(item))) return;
   if (kept.fresh && (kept.crafted || handSlots.get(player) === FRESH)) return;
   write(adventure, player, { ...(kept.fresh === item ? kept : putAway(adventure, player, kept)), fresh: item, until: adventure.now + FOUND_MS, crafted: false });
 }
