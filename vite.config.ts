@@ -31,8 +31,8 @@ const made = Date.now();
 /** What was merged lately, for the lists on the pages for trying things. */
 const merged = alpha ? [] : mergedLately();
 
-/** The game, the page that records playtests, the one that changes what Wim says, and the one that sends comments on from test copies. */
-const PAGES = alpha ? ['index.html'] : ['index.html', 'playtest.html', 'wim.html', 'pass-on.html'];
+/** The game, the page where the team reads what players reported, the one that records playtests, the one that changes what Wim says, and the one that sends comments on from test copies. The alpha has reports of its own, so it has the page for them too. */
+const PAGES = ['index.html', 'reports.html', ...(alpha ? [] : ['playtest.html', 'wim.html', 'pass-on.html'])];
 
 /** Puts the script and styles inside the page, so that it is one file that works anywhere. */
 const onePage: Plugin = {

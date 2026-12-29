@@ -5,12 +5,13 @@ import { ATTEMPTS_PATH } from '../rules/attempts';
 import { HOME, isSharedWorld } from '../rules/lands';
 import { ANSWERS_PATH, copyFrom, isMine, MINE, MOST, NOTE_PASS_PATH, NOTES_PATH, takesNotes, TESTS_PATH } from '../rules/notes';
 import { PLAYTEST_PATH } from '../rules/playtest';
+import { MOST_REPORT, REPORT_DONE_PATH, REPORTS_PATH } from '../rules/reports';
 import { WIM_PATH } from '../rules/wim-lines';
 import { SPEEDS_PATH } from '../rules/speeds';
 import { HEALTH_PATH } from './health';
 import type { WorldHost } from './host-cloudflare';
 import { page } from './lab';
-import type { NoteHost } from './note-host';
+import { FROM, type NoteHost } from './note-host';
 import { INSIDE, type PlaytestHost } from './playtest-host';
 import type { SpeedHost } from './speed-host';
 
@@ -84,6 +85,9 @@ export default {
       return env.NOTES.getByName('all').fetch(request);
     }
 
+    // Problems that players reported. Only the team reads them: whoever has the family code, and Claude with the key for notes.
+    if (url.pathname === REPORTS_PATH && request.method === 'GET') return (await inside()) || (await readsNotes(request.headers.get('Authorization'))) ? env.NOTES.getByName('reports').fetch(request) : answer(401, { state: 'outside' });
+
     // What there is to try. Players read it, and only Claude's key changes it.
     if (url.pathname === TESTS_PATH && takesNotes(url.hostname)) {
       const claude = await readsNotes(request.headers.get('Authorization'));
@@ -114,6 +118,19 @@ export default {
 
     // Everything below changes something, so it must come from our own page and not another website.
     if (request.headers.get('Origin') !== url.origin) return answer(403, { state: 'wrong-site' });
+
+    // Anyone who plays can report a problem, without the family code. So it takes little, and not often (rules/reports.ts).
+    if (url.pathname === REPORTS_PATH && request.method === 'POST') {
+      const from = network(request.headers.get('CF-Connecting-IP') ?? 'local');
+      if (Number(request.headers.get('Content-Length') ?? Infinity) > MOST_REPORT) return answer(413, { state: 'too-long' });
+      if (!(await env.GUESSES.limit({ key: `report ${from}` })).success) return answer(429, { state: 'wait' });
+      return env.NOTES.getByName('reports').fetch(new Request(url, { method: 'POST', body: await request.text(), headers: { [FROM]: from } }));
+    }
+    if (url.pathname === REPORT_DONE_PATH && request.method === 'POST') {
+      if (!(await inside())) return answer(401, { state: 'outside' });
+      if (Number(request.headers.get('Content-Length') ?? Infinity) > MOST_REPORT) return answer(413, { state: 'too-long' });
+      return env.NOTES.getByName('reports').fetch(request);
+    }
 
     if (url.pathname === SPEEDS_PATH && request.method === 'POST') return (await inside()) ? env.SPEEDS.getByName('all').fetch(request) : answer(401, { state: 'outside' });
 
