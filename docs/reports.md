@@ -1,6 +1,6 @@
 # Problems that players report
 
-A small round button with a flag beside the music button opens a window for a few words. It is for everyone who plays the alpha, also without the family code. Notes with **N** (`docs/notes.md`) are something else: those are the team's own, on the prototype.
+A small round button with a flag beside the music button opens a window for a few words. Alone, the world stands still meanwhile (`halt` in `client/pace.ts`). It is for everyone who plays the alpha, also without the family code. Notes with **N** (`docs/notes.md`) are something else: those are the team's own, on the prototype.
 
 **Where the button shows:** in the alpha (`AS_ALPHA` in `client/address.ts`), which `/?alpha&solo` on the prototype shows too. To try the button without the beginning of the game, open `/?alone&report`. The server takes reports at every address, but only once a family code is set there (`docs/deploy.md`), because without one nobody could read them.
 
