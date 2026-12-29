@@ -183,6 +183,8 @@ export class Companion {
   /** Whether what it says is an answer, and not something short by itself. */
   get isAnswer() { return this.words !== null && !this.brief; }
   hush() { this.words = null; }
+  /** It is in the middle of that movement. */
+  get isLooping() { return this.swings !== null; }
   /** A loop with its words, and a short flight the way to go, if there is one. Tobias found that only gliding didn't show the way. Not with sad words or warnings. */
   loops() {
     if (!LOOPS || this.swings) return;
@@ -374,7 +376,8 @@ export class Companion {
       const read = reading(this.beats[this.beat] ?? '', this.brisk) + (!this.falters ? 0 : this.isLast ? PACE.faded : PACE.falters);
       if (this.shown > read && !this.isLast) this.skip();
       else if (this.brief && this.shown > (this.brisk ? read : PACE.stays)) this.hush();
-      if (!this.telling && apart(this.at, me) > (this.brief ? PACE.hushesBrief : PACE.hushes)) this.hush();
+      // It may be further off when you ask. Then it is done with its movement first, or nobody would see either.
+      if (!this.telling && !this.swings && apart(this.at, me) > (this.brief ? PACE.hushesBrief : PACE.hushes)) this.hush();
     } else if (!quiet && !hides && !this.telling && this.here) this.greets(me);
     const stays = quiet || this.isDanger(me);
     this.swingsOn(quiet ? 0 : dt, stays);
