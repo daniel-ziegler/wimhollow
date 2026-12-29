@@ -108,6 +108,14 @@ Read this before you change anything in the worlds `divided` and `wide`. The pla
 - `npm run balance:farm` measures it for every kind: kills a minute on the best round, alone and with four, and how long a rare find takes. `/?test=hunting` puts you at the start of three of these rounds, with a count and an arrow to the next home.
 - What stands in one, and the chests of the two camps, is in `features/regions.ts`, its shapes in `client/view/features/regions.ts`. A camp's chest opens once no imp is near, and fills again after ten minutes.
 - Things are put there when a world first opens, so a change to them only shows in a new world.
-- Imps here notice only who comes close (`BUMPS` in `imps.ts`), and always drop a thistle tuft. Whoever is beaten always wakes beside the waterfall, however far they were.
+- Imps here notice only who comes close (`BUMPS` in `imps.ts`), and always drop a thistle tuft. Whoever is beaten wakes beside the waterfall, however far they were, except on the divided land, which has waystones.
+
+**Waystones, only on the divided land** (`rules/waystones.ts` has where each stands, its name and which areas it serves; `features/waystones.ts` the rest). Becca asked for them because a death at a boss meant walking back across the world:
+- **Whoever falls in an area wakes at its stone** (`stoneFor`), bought or not, once the Seamantis is reached. Before that the first trail has its own places (`onTheWay`). In an area without one it is the closest stone that isn't much harder than where they fell. The stones near bosses stand about 40 steps from them.
+- A stone shines for you once you have been near it or fought a boss there. That only shows that you know it.
+- **Ondalo sells each one** (`priceOf`, dearer the further from the waterfall). Then a click on it on the big map takes you there. Those on the mountain are for sale once its mist is gone.
+- Bought and lit are each person's own, also among friends, saved as notes of the world (`waystones:…`).
+- Nobody travels while they fight, ride or lie down.
+- The stones are things, put there whenever a world opens, so older worlds have them too, and moving one in the list moves it there. No enemies live near one (`BUILT` in `dens.ts`). `/?stage=trader` begins with enough to buy a few.
 
 **At night, pale blue and green spirit forms come and go among the giant flowers** (`client/view/features/night-spirits.ts`), with low mist and rising lights. They hint at the great spirit that sleeps there. They are only drawn: the rules know nothing of them, and they fade when you walk up to them. How many, how large and how long is at the top of the file.

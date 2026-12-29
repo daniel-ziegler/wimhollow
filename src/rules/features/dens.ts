@@ -64,12 +64,12 @@ const MOUNTAIN = {
   around: 2.6, free: 0.75,
 } as const;
 /** On the larger mountain nobody lives this close to the boss or to a shrine. */
-const CLIMB_RAM = 18, CLIMB_QUIET = 8;
+const CLIMB_RAM = 18, CLIMB_QUIET = 8, /** Nor to where people wake up. */ CLIMB_WAKES = 11;
 /** How far the areas around it reach from their middles. */
 const PEAK = { wide: 26, deep: 20 } as const;
-const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern'];
+const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'waystone', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern'];
 /** Those of them that also stand there by themselves, and could keep the first imps away for good. */
-const WILD: readonly ThingKind[] = ['gem_plant', 'shrine'];
+const WILD: readonly ThingKind[] = ['gem_plant', 'shrine', 'waystone'];
 /** THICK: darts for each home that would fit in the Hollow side by side. */
 const TRIES = 9000, THICK = 235, MEADOW = 0.35, AT_ONCE = 3000;
 /** On land with areas of their own (rules/wide-map.ts) most enemies live in those, and the ground between them is quieter. */
@@ -135,7 +135,7 @@ export class Dens {
     if (!land.isFree(at.x, at.z, 0.85)) return false;
     if (climb ? !climbAt(land.map, at.x, at.z) || far(at, land.map.ram!) < CLIMB_RAM || CLIMB_SHRINES.some(s => far(s, at) < CLIMB_QUIET) : (!peak && (u < from.u || u > to.u || v < from.v || v > to.v)) || quiet.some(q => Math.hypot(u - q.u, v - q.v) < q.far)) return false;
     const things = [...this.adventure.things.values()];
-    if (gardenAt(gardensIn(things), at) !== null || things.some(t => t.kind === 'cairns' && far(t, at) < MOUNTAIN.cairns)) return false;
+    if (gardenAt(gardensIn(things), at) !== null || things.some(t => (t.kind === 'cairns' && far(t, at) < MOUNTAIN.cairns) || (t.kind === 'waystone' && far(t, at) < CLIMB_WAKES))) return false;
     const up = mountainOf(this.adventure.land.map);
     let open = 0;
     for (let i = 0; i < 12; i++) { const a = i / 6 * Math.PI; if (up.hasRoom(at.x + Math.sin(a) * around, at.z + Math.cos(a) * around, 0.5)) open++; }

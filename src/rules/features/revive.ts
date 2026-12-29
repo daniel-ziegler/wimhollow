@@ -1,9 +1,10 @@
-// Wim brings back whoever lost their last heart: everything goes dark, and they lie beside the waterfall, where Wim's light wakes them.
+// Wim brings back whoever lost their last heart: everything goes dark, and they lie beside the waystone of that area or the waterfall, where Wim's light wakes them.
 // Being beaten itself is in combat.ts. This has only when each part comes and where they wake, which the server and the drawing share.
 import { hasOwnReached, isOnOwn } from './guide-steps';
 import type { Adventure } from '../adventure';
 import { tileAt } from '../map';
 import { revivedOn } from '../waterfall';
+import { stoneFor } from '../waystones';
 import type { Player } from '../world';
 import type { Feature } from './feature';
 import { GARDENS } from './puzzle-board';
@@ -34,10 +35,23 @@ function onTheWay(adventure: Adventure, player: Player): { x: number; z: number 
   }
   return near;
 }
-/** Where someone wakes up: beside the waterfall, next to whoever is there already. */
+/** Where someone wakes up: at the waystone of the area where they fell, on land that has any, and otherwise beside the waterfall. */
 export function wakesAt(adventure: Adventure, player: Player): { x: number; z: number } {
-  const { land, players } = adventure, near = onTheWay(adventure, player);
-  if (near) return land.nearestFree(near.x, near.z);
+  const { land } = adventure, onTrail = isOnOwn(adventure, player), stone = !onTrail || hasOwnReached(adventure, player, 'mantis') ? stoneFor(land, player) : null;
+  if (stone && stone.state.stone !== 'falls') return besideStone(adventure, player, stone);
+  const near = stone ? null : onTheWay(adventure, player);
+  return near ? land.nearestFree(near.x, near.z) : homeAt(adventure, player);
+}
+/** Down and to the right on the screen, along the ground. */
+const DOWN = { x: 0.6691, z: 0.7431 }, RIGHT = { x: 0.7431, z: -0.6691 };
+/** In front of a waystone, next to whoever is there already. */
+export function besideStone(adventure: Adventure, player: Player, stone: { x: number; z: number }): { x: number; z: number } {
+  const { land, players } = adventure, spots = [0, 1, -1, 2, -2, 3, -3].map(n => ({ x: stone.x + DOWN.x * 1.7 + RIGHT.x * n * CROWDED * 1.1, z: stone.z + DOWN.z * 1.7 + RIGHT.z * n * CROWDED * 1.1 }));
+  return spots.find(at => land.isFree(at.x, at.z) && ![...players.values()].some(p => p !== player && Math.hypot(p.x - at.x, p.z - at.z) < CROWDED)) ?? land.nearestFree(spots[0]!.x, spots[0]!.z);
+}
+/** Beside the waterfall, next to whoever is there already. */
+export function homeAt(adventure: Adventure, player: Player): { x: number; z: number } {
+  const { land, players } = adventure;
   for (let n = 0; n < 6; n++) {
     const at = revivedOn(land.map, n * ASIDE);
     if (land.isFree(at.x, at.z) && ![...players.values()].some(p => p !== player && Math.hypot(p.x - at.x, p.z - at.z) < CROWDED)) return at;

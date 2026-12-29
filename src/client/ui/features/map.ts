@@ -19,6 +19,8 @@ import { onPictureBack } from '../lost';
 import { MapPicture } from './map-picture';
 import { drawIcon } from './map-icons';
 import { placesOn, type MapPlace } from './map-places';
+import { isWaystoneId } from '../../../rules/waystones';
+import { TRAVEL } from '../../waystones';
 import { squaresOf, WHOLE } from './map-whole';
 import './map.css';
 import { sizeOf } from '../size';
@@ -134,8 +136,8 @@ export const map: StartScreen = app => {
     opener.setAttribute('aria-label', big ? 'Make the map small' : 'Make the map big');
     opener.setAttribute('aria-expanded', String(big));
   }
-  // A tap on an icon only says what it is.
-  box.addEventListener('click', e => { if (dragged) return; if (!big || !(e.target as Element).closest('#map-names i')) grow(!big); opener.blur(); });
+  // A tap on an icon only says what it is, except on a waystone that you have bought, which takes you there.
+  box.addEventListener('click', e => { if (dragged) return; const to = (e.target as Element).closest<HTMLElement>('#map-names i')?.dataset.go; if (big && isWaystoneId(to)) { grow(false); TRAVEL.to(to); return; } if (!big || !(e.target as Element).closest('#map-names i')) grow(!big); opener.blur(); });
   grow(false);
 
   /** Zooms towards a spot on the map, from its middle. Without one, towards you. */
@@ -212,6 +214,7 @@ export const map: StartScreen = app => {
       const tip = `place: ${place.name} ${place.line ?? ''}`;
       if (!MORE_TIPS.has(tip)) MORE_TIPS.set(tip, () => `<div class="tip-text"><h2>${place.name}</h2>${place.line ? `<p>${place.line}</p>` : ''}</div>`);
       if (spot.dataset.tip !== tip) spot.dataset.tip = tip;
+      if (spot.dataset.go !== place.go) { if (place.go) spot.dataset.go = place.go; else delete spot.dataset.go; }
       if (spot.style.transform !== at) spot.style.transform = at;
       if (spot.style.width !== `${wide}px`) spot.style.width = spot.style.height = `${wide}px`;
     });
