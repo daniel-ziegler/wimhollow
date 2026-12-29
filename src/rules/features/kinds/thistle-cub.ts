@@ -2,15 +2,15 @@
 // and shows each slash a little longer, with the ground that it will hit. A miss only makes it try again sooner.
 import { follow, soonAt } from './aim';
 import { CUB, prowlers } from './cub';
-import { onStrip, type Kind } from './kind';
+import { inFan, type Kind } from './kind';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. A walk is 4.4.
  * near: how near someone has to be for it to come. runs: how fast it comes after you, and `chases` how fast it still does with its paw raised.
- * start: it raises its paw this near, for `wind`, and doesn't turn for the last `lock`. The slash lands at `lands`. long, wide: where it hits, a strip from its middle with round ends.
+ * start: it raises its paw this near, for `wind`, and doesn't turn for the last `lock`. The slash lands at `lands`. far, arc: where it hits, a fan in front of it: how far out, and how far around to each side, in radians.
  * rest: how long it catches its breath after a hit, and `again` after a miss. */
-export const CHASE = { hp: 20, damage: 15, near: 7.5, runs: 5.3, chases: 5.2, start: 2, wind: 330, lock: 100, lands: 60, slash: 300, long: 1.1, wide: 1, rest: 850, again: 380 };
+export const CHASE = { hp: 20, damage: 15, near: 7.5, runs: 5.3, chases: 5.2, start: 2, wind: 330, lock: 100, lands: 60, slash: 300, far: 2.1, arc: 0.95, rest: 850, again: 380 };
 /** Where it hits, for the drawing too. size: how big this one is and how much further it reaches, see ranks.ts. */
-export const pawOf = (size: number) => ({ long: CHASE.long * size, wide: CHASE.wide * size });
+export const pawOf = (size: number) => ({ far: CHASE.far * size, arc: CHASE.arc });
 
 export const THISTLE_CUB: Kind = Object.defineProperties({
   ...CUB,
@@ -39,8 +39,8 @@ export const THISTLE_CUB: Kind = Object.defineProperties({
         slow(9);
         if (!memory.cut && t >= CHASE.lands) {
           memory.cut = 1;
-          const strip = pawOf(step.size * step.reach);
-          for (const p of step.adventure.players.values()) if (onStrip(imp, imp.dir, strip, p) && step.may(p) && sees(p) && step.hurt(p, CHASE.damage)) imp.bitten = true;
+          const fan = pawOf(step.size * step.reach);
+          for (const p of step.adventure.players.values()) if (inFan(imp, imp.dir, fan, p) && step.may(p) && sees(p) && step.hurt(p, CHASE.damage)) imp.bitten = true;
         }
         if (t >= CHASE.slash) { memory.rests = imp.bitten ? CHASE.rest : CHASE.again; set('tired'); }
         return true;
