@@ -23,7 +23,7 @@ import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
-import { isBeachShut, wayOffBeach } from './beach-gate';
+import { wayOffBeach } from './beach-gate';
 import { goesBack, moonDoor, toMarket } from './market';
 import { mendStageOf } from './mending';
 import { towerOf, towerStageOf } from './tower';
@@ -429,10 +429,9 @@ function benchGoal(game: Game, done: boolean): Goal {
 /** With the moon piece in the bag. The first goal, whatever else there is to do. */
 function marketGoal(game: Game): Goal[] {
   const to = toMarket(game);
-  // From the beach there is only one way out.
-  if (to?.gate) return [{ text: 'Open the driftwood gate', done: false, id: 'beach-gate', reached: () => !isBeachShut(game), about: 'now.gate', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }];
-  if (to && goesBack(game)) return [{ text: 'Go back to the market with Wim', done: false, id: 'mending', reached: () => mendStageOf(game) === 'done', about: 'now.mend', leads: 'mend.lead', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }];
-  return to ? [{ text: 'Follow Wim to the market', done: false, id: 'market', about: 'now.market', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }] : [];
+  // The gate of the beach is only something on the way, so it is no goal of its own. Becca asked for that.
+  if (to && goesBack(game)) return [{ text: 'Go back to the market with Wim', done: false, id: 'mending', reached: () => mendStageOf(game) === 'done', about: to.gate ? 'now.gate' : 'now.mend', leads: 'mend.lead', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }];
+  return to ? [{ text: 'Follow Wim', done: false, id: 'market', about: to.gate ? 'now.gate' : 'now.market', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }] : [];
 }
 /** Once the Tollstorm is beaten: the end of the alpha, in the ruined market. */
 function towerGoal(game: Game): Goal[] {
