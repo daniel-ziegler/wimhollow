@@ -17,7 +17,7 @@ import { fight, GEAR, mean, quiet, random } from './camp-fight';
 
 const [, , only = ''] = process.argv, SEEDS = Number(process.env.SEEDS ?? 1), PEOPLE = [1, 4] as const;
 /** People win a rare drop from one of each tier this often, from 0 to 1. The tiers that aren't here have none. */
-const RARE: Readonly<Record<string, number>> = { veteran: 0.01, elite: 0.02, champion: 0.1 };
+const RARE: Readonly<Record<string, number>> = { veteran: 0.01, elite: 0.02, master: 0.06, champion: 0.1 };
 /** Ways are longer than a straight line, and after a fight people look around for a moment, in seconds. */
 const AROUND = 1.25, PAUSE = 1.5, SPARE = 0.15, MINUTES = 40, FROM = 10, REACH = 160;
 const { pieces } = GEAR['level 7']!, land = LANDS[WORLDS.divided]();
