@@ -177,7 +177,7 @@ export class Game {
           if (has) this.outfits = has;
         }
         break;
-      case 'refused': case 'say': break;
+      case 'refused': case 'say': case 'safe': break;
     }
   }
 

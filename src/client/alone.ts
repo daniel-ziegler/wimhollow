@@ -342,7 +342,7 @@ export class Alone {
         else if (m.t === 'ask' && m.feature === 'testing' && m.ask.raid === true) { if (this.adventure) tryRaid(this.adventure, you); }
         else this.adventure?.receive(you, m);
         break;
-      case 'hello': case 'here': break;
+      case 'hello': case 'here': case 'leave': break;
     }
     return true;
   }

@@ -34,6 +34,8 @@ export const FRONT = AS_ALPHA && TEST === null && STAGE === null && !given.has('
 export const KEEPS = SOLO !== null || FRONT || FRIENDS !== null;
 /** Where the front screen is. */
 export const START = AS_ALPHA && !ALPHA ? `/?alpha${SKIPS ? '&skip' : ''}` : '/';
+/** The main menu as seen from any other page. */
+export const MAIN_MENU = ALPHA ? '/' : '/?alpha';
 function whole(): URLSearchParams {
   // The real game in every other way, but always in this page only.
   if (STAGE !== null) { const all = new URLSearchParams(given); all.set('world', HOME); all.set('alone', ''); return all; }
