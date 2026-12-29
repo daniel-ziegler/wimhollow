@@ -23,7 +23,7 @@ const SHAPES = {
 const made = {};
 /** Leaves or blossoms of one shape and color at a place. size may be [wide, high, wide]. */
 const F = Math.PI * .2333;
-export function grow(S, A, shape, hue, x, y, z, size = 1) { const v = Math.floor(S.r(0, 3)), id = shape + hue + v, [f, many, leaf] = SHAPES[shape]; made[id] ??= f(v - 1 || .5); const [r, u, Y] = S.spot(x, y, z); A.leafy.push({ r, u, y: Y, blobs: made[id], size, shades: HUE[hue], seed: 11 + v, many, leaf }); }
+export function grow(S, A, shape, hue, x, y, z, size = 1) { const v = Math.floor(S.r(0, 3)), id = shape + hue + v, [f, many, leaf] = SHAPES[shape]; made[id] ??= f(v - 1 || .5); const [r, u, Y] = S.spot(x, y, z); A.leafy.push({ r, u, y: Y, blobs: made[id], size, shades: HUE[hue], seed: 11 + v, many, leaf, big: S.big }); }
 const WISTERIA = { violet: ['lilac', 'violet', 'lilac', 'deepviolet'], pale: ['white', 'lilac', 'white'], pink: ['mauve', 'rose', 'mauve', 'lilac'], mixed: ['lilac', 'mauve', 'deepviolet', 'lilac'] };
 export const wood = (S, points, rad = .06, color = 0x86665a) => S.shape(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), points.length * 5, rad, 6), color, 0, 0, 0, { line: .6 });
 /** One hanging cluster with a few leaves where it begins. */
