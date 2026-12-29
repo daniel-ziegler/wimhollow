@@ -14,7 +14,7 @@ import { hitLook, hitsOf } from './hit-looks';
 import { drivenBy } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
 import { coresOf } from './cores';
-import { burntGround, coolDown, type BurntGround } from './burnt-ground';
+import { burnSpots, burntGround, coolDown, frontOf, type BurntGround } from './burnt-ground';
 import { fillMark, landMark, type LandLook } from './land-marks';
 import { stretch, stripMesh } from './strip';
 import type { FeatureView, Scene } from './scene';
@@ -24,7 +24,7 @@ import { ToadFigure } from './toad-figure';
 interface Bit { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; life: number; size: number; }
 interface Ball { x: number; y: number; z: number; way: number; age: number; /** How far away it comes down. */ far: number; /** From its path to the staff that it left, and how long it takes to get onto its path. */ off: THREE.Vector3; marks: ReturnType<typeof landMark>[]; flat: FlatBall }
 /** Burning ground, and what it leaves behind for a moment. */
-interface Burn { x: number; z: number; age: number; lasts: number; radius: number; ground: BurntGround }
+interface Burn { x: number; z: number; age: number; lasts: number; radius: number; ground: BurntGround; /** Where it eats into the ground, and most flames stand. */ spots: ReturnType<typeof burnSpots> }
 /** How much bigger its fireballs are than the ones that people throw, and those of the rain. */
 const BIG = 2, SMALL = 1.5, STAFF = 0.72;
 /** The ring that a smash sends out along the ground. */
@@ -113,9 +113,10 @@ function live(game: Game): Scene {
   /** The small fires of the rain, which count down so that they never share a number with a big one. */
   let small = 0;
   const light = (id: number, x: number, z: number, age: number, r: number = TOAD.burn.radius, lasts: number = TOAD.burn.lasts) => {
-    const old = burns.get(id), ground = burntGround(x, z, r);
+    const old = burns.get(id), spots = burnSpots(r), ground = burntGround(x, z, r, spots);
     if (old) quench(old);
-    group.add(ground); burns.set(id, { x, z, age, lasts, radius: r, ground });
+    group.add(ground); burns.set(id, { x, z, age, lasts, radius: r, ground, spots });
+    if (age < 0.05) fire.splash(x, z, r);
   };
 
   /** Pieces of the shell are solid. All else is the same small stuff that flies off when anything is hit (bits.ts). */
@@ -300,7 +301,7 @@ function live(game: Game): Scene {
       for (const [id, b] of burns) {
         const left = 1 - (b.age += seconds) / b.lasts;
         if (!coolDown(b.ground, b.age, b.lasts)) { quench(b); burns.delete(id); continue; }
-        if (left > 0) fire.ground(b.x, b.z, b.radius, seconds, Math.min(1, left * 4));
+        if (left > 0) fire.ground(b.x, b.z, b.radius, frontOf(b.age, b.radius), seconds, Math.min(1, left * 4), b.spots, Math.max(0, 1 - b.age / Math.min(0.9, b.lasts * 0.5)));
       }
       fire.update(seconds);
       const flown = splinters.step(seconds), some = flown.some(p => p.length > 0);
