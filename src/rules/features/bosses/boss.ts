@@ -52,7 +52,7 @@ type Told =
   | { t: 'mark'; id: number; mark: Mark; lands: number; turns: boolean; look: string }
   /** Marks that nothing comes of any more. */
   | { t: 'off'; ids: number[] }
-  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far: boolean; /** How much health it took, and whether that came on top of a blow, such as a burn. */ did?: number; extra?: boolean }
+  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far: boolean; /** How much damage it did, also more than was left, and whether that came on top of a blow, such as a burn. */ did?: number; extra?: boolean }
   /** Something of its own happened. */
   | { t: 'did'; what: string; x: number; z: number; way?: number; long?: number }
   | { t: 'beaten'; x: number; z: number }
@@ -269,10 +269,10 @@ export abstract class Boss {
   /** A blow of `by`. */
   protected suffer(by: number, damage: number, stagger: number, thrown: boolean) {
     // Its armor takes nothing off what comes without a stagger, such as a burn.
-    const { stunned } = this, stopped = Math.min(damage, stunned ? BOSS.stunnedArmor : stagger ? BOSS.armor : 0), full = this.bar * this.crowd, had = this.health;
+    const { stunned } = this, stopped = Math.min(damage, stunned ? BOSS.stunnedArmor : stagger ? BOSS.armor : 0), full = this.bar * this.crowd;
     this.health = Math.max(0, round(this.health - damage + stopped));
     if (!stunned) this.stagger = Math.min(full, this.stagger + stagger);
-    this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by, big: stunned, blocked: stopped * 2 >= damage, far: thrown, did: round(had - this.health), ...(thrown && !stagger && { extra: true }) });
+    this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by, big: stunned, blocked: stopped * 2 >= damage, far: thrown, did: round(damage - stopped), ...(thrown && !stagger && { extra: true }) });
     if (this.health === 0) {
       this.call(true); this.ends(); this.begin('beaten'); findPage(this.adventure, this.kind);
       this.adventure.remember(backAt(this.kind), this.adventure.now + BOSS.home.returns * 60_000);
