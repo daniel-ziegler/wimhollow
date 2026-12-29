@@ -187,7 +187,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Puzzle attempts, written down for tuning | `../attempts.ts` | | `attempts.ts` |
 | How hard fights are in one save: easy, normal, hard. Factors on harm and on how many live in a home, nothing else | `difficulty.ts` | | the row in `client/ui/menu.ts`, only in a world of one's own |
 | The menu behind Escape: how loud sound and music are (`client/volume.ts`), zoom, the size of the interface, picture, the difficulty in a world of one's own, full screen and the list of keys (`KEYS`, for every new key). Alone, the world stands still behind it (`halt` in `client/pace.ts`). Nothing else goes in it. Seven clicks on its title turn dev mode on | | | `client/ui/menu.ts` |
-| Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts` |
+| Item bar, bag, recipes, item in hand | `bag.ts` | `bag.ts` | `bag.ts`, recipes still to learn in `client/ui/unlearned.ts` |
 | How the game begins for someone new: Wim calls them, before they pick their look. `?wake` in the address shows it again | | `companion.ts` (`CALLING`) | `client/ui/waking.ts` |
 | Each person's look, picked on their first visit | `look.ts` | `client/view/dress.ts`, `hoods.ts` | `client/ui/colors.ts` |
 | Equipment: weapon, boots, pendant | `gear.ts` | | `gear.ts`, shown by `bag.ts` |
