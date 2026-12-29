@@ -22,6 +22,8 @@ export interface Big extends Hunt {
   readonly back: number;
   /** This part of the usual chance (RARE_ODDS in rarer.ts) that an enemy there drops its rarer thing. With so many strong ones in one place it takes about as long as anywhere else. */
   readonly rare: number;
+  /** And this part of the usual chance that it has silk (silk.ts). A Veteran always has some elsewhere, and a big camp is full of them. */
+  readonly silk: number;
 }
 export const isBig = (hunt: Hunt | undefined): hunt is Big => !!hunt && 'raise' in hunt;
 /** Below this danger (tier-spread.ts) a big camp is like the other homes there, so that nobody new is surprised by one. */
@@ -33,9 +35,9 @@ export const HUNT_BACK = 60_000;
 
 /** The areas with one kind of enemy (REGIONS). Not the Imp Camp, which is where new players meet their first camps. */
 export const HUNTS: { readonly [region: string]: Hunt } = {
-  down: { big: { homes: 4, raise: 1, back: 35_000, rare: 0.4, group: [0, 0, 0, 1, 1] } }, down2: {}, caps: {}, spin: {},
+  down: { big: { homes: 4, raise: 1, back: 35_000, rare: 0.4, silk: 0.4, group: [0, 0, 0, 1, 1] } }, down2: {}, caps: {}, spin: {},
   // The only place with many Snare imps. They lead their homes, because only a leader gets to the ranks that drop rare things often.
-  camp2: { group: [0, 1, 3], crews: [['netter', 'imp', 'imp'], ['imp', 'imp', 'imp']], big: { homes: 4, raise: 1, back: 35_000, rare: 0.4, group: [0, 0, 0, 0, 1, 1], crews: [['netter', 'imp', 'imp', 'netter', 'imp', 'imp'], ['imp', 'netter', 'imp', 'imp', 'imp', 'imp']] } },
+  camp2: { group: [0, 1, 3], crews: [['netter', 'imp', 'imp'], ['imp', 'imp', 'imp']], big: { homes: 4, raise: 1, back: 35_000, rare: 0.4, silk: 0.4, group: [0, 0, 0, 0, 1, 1], crews: [['netter', 'imp', 'imp', 'netter', 'imp', 'imp'], ['imp', 'netter', 'imp', 'imp', 'imp', 'imp']] } },
   honey: { group: [0, 1, 1], crews: [['hive', 'imp', 'hive'], ['hive', 'cub', 'hive']] },
   // One by itself is for whoever comes alone, and two with a helper for a group. It is another one each time.
   bells: { group: [1, 1, 1], crews: [['bellstilt', 'imp', 'bellstilt'], ['bellstilt', 'whirl', 'bellstilt']] },

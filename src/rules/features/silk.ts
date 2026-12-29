@@ -21,9 +21,11 @@ function pieces(worth: number): ItemId[] {
   const violet = Math.floor(worth / 16), blue = Math.floor(worth % 16 / 4);
   return [...Array<ItemId>(violet).fill('violet_silk'), ...Array<ItemId>(blue).fill('blue_silk'), ...Array<ItemId>(Math.floor(worth % 4)).fill('pale_silk')];
 }
-/** Someone's very first enemy always has some, so that their first patch never waits for luck. level: of a Champion, 1 and more. */
-export function silkFor(adventure: Adventure, player: Player, tier: string, level = 1): readonly ItemId[] {
+/** How much silk an enemy of this step has on average, for measuring. */
+export const silkOf = (tier: string, level = 1): number => { const { chance, worth } = SILK[tier] ?? SILK.grunt!; return chance * worth * (1 + ABOVE * Math.max(0, level - 1)); };
+/** Someone's very first enemy always has some, so that their first patch never waits for luck. level: of a Champion, 1 and more. share: this part of the usual chance (`silk` in hunts.ts). */
+export function silkFor(adventure: Adventure, player: Player, tier: string, level = 1, share = 1): readonly ItemId[] {
   const { chance, worth } = SILK[tier] ?? SILK.grunt!, met = `drops:silk:${adventure.key(player)}`, first = adventure.recall(met) !== true;
   if (first) adventure.remember(met, true);
-  return first || adventure.random() < chance ? pieces(worth * (1 + ABOVE * Math.max(0, level - 1))) : [];
+  return first || adventure.random() < chance * share ? pieces(worth * (1 + ABOVE * Math.max(0, level - 1))) : [];
 }
