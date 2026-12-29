@@ -121,7 +121,7 @@ export function feelKnobs(changed: () => void) {
       items = now; remember(); draw();
     },
     /** The sliders of this one, if it is worn. */
-    show(item: ItemId) { if (items.includes(item)) { shown = item; draw(); } },
+    show(item: ItemId) { if (items.includes(item) && shown !== item) { shown = item; remember(); draw(); } },
     /** This part of the sliders stands first, so it is also open. */
     puts(part: string | null) { if (first !== part) { first = part; draw(); } },
     /** Other numbers are shown now. */

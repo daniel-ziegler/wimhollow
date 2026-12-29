@@ -1,14 +1,19 @@
 // Thistlehogs: small friendly animals that wander the forest. They harm nobody and nothing harms them.
-// They live only in memory, because they move all the time. After a restart there are new ones.
+// Whoever gives one a treat gets something that it digs up. They live only in memory, because they move all the time. After a restart there are new ones.
 import type { Adventure } from '../adventure';
 import { PLAYER_RADIUS, STEP_MS, USE_SLACK, WALK_SPEED } from '../config';
+import { CROP_IDS, cropInfo } from '../crops';
+import { ROUND_MS } from '../daytime';
+import type { ItemId } from '../items';
 import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
+import { CLIMB_HOGS } from '../climb';
 import { fromMountain } from '../mountain';
 import { placeOf } from './area-mix';
 import { areDensPlanned, densOf, isDown } from './combat';
 import type { Feature } from './feature';
 import { easeOut } from './kinds/roomy';
+import { drop } from './storage';
 import { gardenAt, gardensIn, wrap, type GardenSpot } from './imps';
 import { far, round } from '../numbers';
 
@@ -31,12 +36,22 @@ export const HOG = {
   leaves: 0.9,
   /** Whoever pets it is trusted for this long: it doesn't curl up when they walk into it. */
   trust: 120_000,
+  /** With a treat it munches for `munch`, digs for `dig`, and is full for a day of the game. What it found lies this far in front of it. */
+  munch: 1500, dig: 2600, full: ROUND_MS, finds: 0.55,
 } as const;
 /** The browser gets the place in this list, so add new ones at the end. */
-export const HOG_STATES = ['walk', 'sniff', 'greet', 'curl', 'pet'] as const;
+export const HOG_STATES = ['walk', 'sniff', 'greet', 'curl', 'pet', 'treat'] as const;
 export type HogState = (typeof HOG_STATES)[number];
-/** What the browser hears. `at` and `since` are times on the server's clock. `by`: who pets it. */
-export interface HogNews { at: number; hogs: [id: number, x: number, z: number, facing: number, state: number, since: number, by: number[]][] }
+/** What it takes as a treat. */
+export const TREATS = ['unicorn_carrot', 'hog_biscuits', 'shining_hog_biscuits'] as const satisfies readonly ItemId[];
+export const isTreat = (item: unknown): item is (typeof TREATS)[number] => TREATS.includes(item as never);
+/** For a biscuit it always digs up one of these, and two for a boosted one. */
+const TREASURES = ['moon_truffle', 'rose_truffle', 'golden_acorn'] as const satisfies readonly ItemId[];
+/** What it digs up for a carrot: how often each comes. The rest are seeds of any crop that grows in a plain planter. Every number is a first guess. */
+const FINDS = { truffle: 0.15, gems: 0.2 } as const;
+const SEEDS: readonly ItemId[] = CROP_IDS.filter(id => id !== 'gem' && !cropInfo(id).only).map(id => cropInfo(id).seed);
+/** What the browser hears. `at` and `since` are times on the server's clock. `by`: who pets it. `full`: 1 while it wants no treat. */
+export interface HogNews { at: number; hogs: [id: number, x: number, z: number, facing: number, state: number, since: number, by: number[], full: 0 | 1][] }
 
 export interface Hog {
   readonly id: number; readonly home: { x: number; z: number };
@@ -48,6 +63,10 @@ export interface Hog {
   shyUntil: number;
   /** Who pets it, until when, and where they stood as they began. It goes to the first of them. */
   readonly pets: Map<number, { until: number; x: number; z: number }>;
+  /** The last treat it took. */
+  treat?: ItemId;
+  /** It wants no treat before this. */
+  fullUntil: number;
   /** Whom it trusts, until when. */
   readonly trusts: Map<number, number>;
 }
@@ -84,17 +103,35 @@ class Hogs {
   /** One more, at home in this spot. */
   begin(spot: { x: number; z: number }, facing: number) {
     const { now } = this.adventure;
-    this.all.push({ id: this.all.length + 1, home: spot, ...spot, facing, state: 'sniff', since: now, until: now + 1000, to: spot, shyUntil: 0, pets: new Map(), trusts: new Map() });
+    this.all.push({ id: this.all.length + 1, home: spot, ...spot, facing, state: 'sniff', since: now, until: now + 1000, to: spot, shyUntil: 0, fullUntil: 0, pets: new Map(), trusts: new Map() });
   }
 
   /** Someone reaches out to one. It always works, also on one that is curled up. */
   pet(player: Player, id: number) {
     const hog = this.all.find(h => h.id === id), { now } = this.adventure;
-    if (!hog || far(hog, player) > HOG.reach + USE_SLACK || isDown(this.adventure, player)) return;
+    if (!hog || hog.state === 'treat' || far(hog, player) > HOG.reach + USE_SLACK || isDown(this.adventure, player)) return;
     hog.pets.set(player.id, { until: now + HOG.pet, x: player.x, z: player.z });
     hog.trusts.set(player.id, now + HOG.trust);
     if (hog.state !== 'pet') this.set(hog, 'pet', HOG.pet);
     hog.until = now + HOG.pet;
+  }
+
+  /** Someone holds out a treat. It takes one, unless it is full. */
+  feed(player: Player, id: number, treat: ItemId) {
+    const { adventure } = this, { now } = adventure, hog = this.all.find(h => h.id === id);
+    if (!hog || hog.state === 'treat' || now < hog.fullUntil || far(hog, player) > HOG.reach + USE_SLACK || isDown(adventure, player) || !adventure.take(player, { [treat]: 1 })) return;
+    hog.pets.clear();
+    hog.trusts.set(player.id, now + HOG.trust);
+    hog.fullUntil = now + HOG.full; hog.treat = treat;
+    this.set(hog, 'treat', HOG.munch + HOG.dig);
+  }
+  /** What it dug up lies in front of it, for whoever comes first. */
+  private unearth(hog: Hog) {
+    const { adventure } = this, roll = adventure.random(), ahead = { x: hog.x + Math.sin(hog.facing) * HOG.finds, z: hog.z + Math.cos(hog.facing) * HOG.finds }, { x, z } = adventure.land.isFree(ahead.x, ahead.z) ? ahead : hog;
+    if (hog.treat && hog.treat !== 'unicorn_carrot') drop(adventure, x, z, TREASURES[Math.floor(roll * TREASURES.length)]!, hog.treat === 'hog_biscuits' ? 1 : 2);
+    else if (roll < FINDS.truffle) drop(adventure, x, z, 'moon_truffle', 1);
+    else if (roll < FINDS.truffle + FINDS.gems) drop(adventure, x, z, 'gem_seed', 2);
+    else drop(adventure, x, z, SEEDS[Math.floor(adventure.random() * SEEDS.length)]!, 1);
   }
 
   /** Tries one place for the one near the start. */
@@ -112,7 +149,7 @@ class Hogs {
     for (let apart: number = HOG.widest; homes.length < HOG.others && apart >= HOG.between; apart -= 10) homes = dens.quiet(HOG.others, HOG.fromStart, apart, HOG.peace);
     if (adventure.land.map.places) homes = [
       ...homes.slice(0, 1), ...dens.quiet(2, HOG.fromStart, HOG.between, HOG.peace, at => placeOf(adventure.land, at) === 'brook'),
-      ...SPRINGS.map(([u, v]) => fromMountain(u, v)).filter(at => this.may(at)),
+      ...(adventure.land.map.mountain === 'climb' ? CLIMB_HOGS : SPRINGS.map(([u, v]) => fromMountain(u, v))).filter(at => this.may(at)),
     ];
     for (const home of homes) this.begin(home, adventure.random() * Math.PI * 2);
   }
@@ -125,6 +162,8 @@ class Hogs {
     for (const p of adventure.players.values()) { const g = far(p, hog); if (g < gap) { near = p; gap = g; } }
     const turn = (to: { x: number; z: number }, rate: number) => { hog.facing = wrap(hog.facing + wrap(Math.atan2(to.x - hog.x, to.z - hog.z) - hog.facing) * Math.min(1, STEP * rate)); };
     if (hog.state === 'pet') { this.petted(hog, turn); return; }
+    // Nothing keeps it from its treat.
+    if (hog.state === 'treat') { if (now >= hog.until) { this.set(hog, 'sniff', 1800); hog.shyUntil = now + HOG.shy; this.unearth(hog); } return; }
     if (near && gap < HOG.bump) {
       if (!((hog.trusts.get(near.id) ?? 0) > now)) {
         if (hog.state !== 'curl') this.set(hog, 'curl', HOG.curl);
@@ -188,7 +227,7 @@ class Hogs {
       const near = this.all.filter(h => far(h, player) < SEE);
       if (!near.length && this.alone.has(player.id)) continue;
       if (near.length) this.alone.delete(player.id); else this.alone.add(player.id);
-      adventure.news('hogs', { at: now, hogs: near.map(h => [h.id, round(h.x), round(h.z), round(h.facing), HOG_STATES.indexOf(h.state), h.since, [...h.pets.keys()]]) }, player);
+      adventure.news('hogs', { at: now, hogs: near.map(h => [h.id, round(h.x), round(h.z), round(h.facing), HOG_STATES.indexOf(h.state), h.since, [...h.pets.keys()], h.fullUntil > now ? 1 : 0]) }, player);
     }
   }
 }
@@ -212,5 +251,9 @@ export const bringHog = (adventure: Adventure, { x, z }: { x: number; z: number 
 export const hogs: Feature = {
   step(adventure) { if (!adventure.land.map.empty) hogsIn(adventure).step(); },
   joined(adventure, player) { hogsIn(adventure).joined(player); },
-  ask(adventure, player, { pet }) { if (typeof pet === 'number') hogsIn(adventure).pet(player, pet); },
+  /** { pet } strokes that hog. { feed, treat } gives it something from the bag. */
+  ask(adventure, player, { pet, feed, treat }) {
+    if (typeof pet === 'number') hogsIn(adventure).pet(player, pet);
+    else if (typeof feed === 'number' && isTreat(treat)) hogsIn(adventure).feed(player, feed, treat);
+  },
 };

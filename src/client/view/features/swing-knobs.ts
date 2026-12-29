@@ -1,9 +1,9 @@
 // Sliders for how each weapon is swung, worked out from the numbers of its combo, so that a new combo in combat.ts has them by itself. Only on test links (client/tune.ts).
 import { BLADE_WAYS } from '../../../rules/features/blade-way';
-import { WEAPONS, type Weapon, type WeaponName } from '../../../rules/features/combat';
+import { HERO, WEAPONS, type Weapon, type WeaponName } from '../../../rules/features/combat';
 import { PULL_SHAPES, type PullShape } from '../../../rules/features/swing-pull';
 import { SPIN, spinning } from '../../../rules/features/twirl';
-import { tuned, type Words } from '../../tune';
+import { knobsFor, tuned, type Words } from '../../tune';
 import type { Blade } from '../../game';
 import { WHIPPED } from '../moves/whip';
 import type { Cut, Stance } from './combat';
@@ -47,9 +47,16 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
     };
     return { was: { ...values }, is: tuned(weapon, name, values, words, () => apply()) };
   });
+  // A combo in pairs: from one slash to the other, and from there to the next pair.
+  const first = own.moves.findIndex(move => move.leads), pairs = first < 0 ? null : { within: rules[first]!.time, between: rules[first + 1]!.time };
+  const beat = pairs && tuned(weapon, 'Rhythm of the pairs', { ...pairs }, { within: ['From the first slash to the second, ms', 170, 450], between: ['Pause between the pairs, ms', 200, 1200] }, () => apply());
+  const longer = (i: number) => (!pairs || !beat ? 0 : own.moves[i]?.leads ? beat.within - pairs.within : own.moves[i + 1]?.leads ? beat.between - pairs.between : 0);
+  // It only says whether a tap goes on with the combo, and never makes a blow come sooner.
+  // Any later than this, and HERO.chain has ended the combo.
+  if (own.hurry) knobsFor(weapon, 'Tapping', own, { hurry: ['Taps this close together go on with the combo, ms', 100, Math.min(...own.moves.filter(move => !move.leads).map(move => move.time)) + HERO.chain] });
   const pause = own.pause, paced = WHIPPED.has(weapon) && !clocked;
   const apply = () => { const next = base.map((cut, i) => {
-    const { was, is: set } = hits[i]!, paces = paced && i < own.moves.length ? RHYTHM : { wind: 1, wait: 1 }, is = { ...set, wind: set.wind * paces.wind, after: set.after * paces.wait }, rule = rules[i]!, by = <K extends keyof typeof was>(key: K) => is[key] - was[key], end = cut.from + cut.for;
+    const { was, is: set } = hits[i]!, paces = paced && i < own.moves.length ? RHYTHM : { wind: 1, wait: 1 }, is = { ...set, wind: set.wind * paces.wind, after: set.after * paces.wait + longer(i) }, rule = rules[i]!, by = <K extends keyof typeof was>(key: K) => is[key] - was[key], end = cut.from + cut.for;
     // Moments before the swing move with its beginning, and later ones with its end.
     const when = (ms: number) => (ms <= cut.from ? ms * is.wind / cut.from : ms <= end ? is.wind + (ms - cut.from) * is.cut / cut.for : ms + by('wind') + by('cut') + (ms >= rule.time ? by('after') : 0)) / all.speed;
     const span = (ms: readonly [number, number]) => [when(ms[0]), when(ms[1])] as const;
@@ -76,7 +83,7 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
     };
     return moves;
   });
-    if (pause) (own as Changing<Weapon>).pause = Math.round(pause * own.moves[0]!.time / rules[0]!.time);
+    if (pause) (own as Changing<Weapon>).pause = Math.round(pairs && beat ? pause + beat.between - pairs.between : pause * own.moves[0]!.time / rules[0]!.time);
     put(next);
   };
   if (paced) again.push(apply);

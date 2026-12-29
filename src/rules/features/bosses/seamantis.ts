@@ -12,9 +12,9 @@ import { ahead, cross, inLane, isIn, turnTo, wayTo, type Spot } from './marks';
 import { far, round } from '../../numbers';
 
 /** Three sweeps, one after the other, each with a step toward you before it. The last one reaches further and knocks you away. ?test=feel has sliders for these.
- * first, second, third: how long each one is announced, in seconds. still: for how long before each one she no longer turns after you. step: how far she comes closer before each one. */
+ * first, second, third: how long each one is announced, in seconds. still: for how long before each one she no longer turns after you. step: how far she comes closer before each one. ahead: how far in front of her middle the danger area begins. */
 export const SLASH = {
-  first: 0.75, second: 0.4, third: 0.55, still: 0.2, step: 1, radius: [3.3, 3.3, 3.9], arc: [1.1, 1.1, 1.35], again: 3,
+  first: 0.85, second: 0.4, third: 0.55, still: 0.2, step: 1, ahead: 0.9, radius: [3.3, 3.3, 3.9], arc: [1.1, 1.1, 1.35], again: 3,
   get lands(): readonly [number, number, number] { return [this.first, this.first + this.second, this.first + this.second + this.third]; }, get lasts() { return this.first + this.second + this.third + 0.45; },
 };
 /** Everything to tune about her fight, in seconds and tiles. */
@@ -42,10 +42,10 @@ export const MANTIS = {
 } as const;
 /** Her thread can be hit until it breaks, by whoever is tied and by everyone else: on the knot in its middle, and on the button. ?test=feel has sliders for these.
  * strands: how many hits it takes, however hard they are. holds: when it lets go by itself, in seconds. every: hits of one person count this far apart, so that quick weapons and beams don't go through it at once. */
-export const THREAD = { strands: 3, holds: 11, every: 0.25, /** A swing has to go this way, give or take, in radians. */ meant: 0.8, /** How wide around it counts, in tiles. */ knot: 0.5, button: 0.66 };
+export const THREAD = { strands: 5, holds: 11, every: 0.25, /** A swing has to go this way, give or take, in radians. */ meant: 0.8, /** How wide around it counts, in tiles. */ knot: 0.5, button: 0.66 };
 /** How she throws it: a needle with the thread in it flies along a lane that shows before, and ties whoever it meets first. Whoever steps or dashes aside isn't caught.
  * throws: when, in seconds. still: she stops turning this long before. speed: in tiles a second. wide: to each side, in tiles. */
-export const THROW = { throws: 0.95, still: 0.25, speed: 15, wide: 0.45, long: 10, /** From when it has landed to the next thing she does, in seconds. */ ends: 0.25 };
+export const THROW = { throws: 0.76, still: 0.2, speed: 40, wide: 0.45, long: 10, /** From when it has landed to the next thing she does, in seconds. */ ends: 0.25 };
 /** The first time, on the longer first trail: for one person with their first sword and boots. */
 const GENTLE = { health: 240, hits: 0.55, /** Whoever is beaten and comes back finds her as hurt as she was, but never closer to the end than this. */ keeps: 0.3 } as const;
 /** What someone hears who gets to her before their friends, this close to her, in tiles. */
@@ -142,14 +142,14 @@ export class Seamantis extends Boss {
   /** The next sweep of three. */
   private sweep(n: number) {
     const { slash } = MANTIS, last = n === slash.lands.length - 1;
-    this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: slash.radius[n]!, arc: slash.arc[n]! }, slash.lands[n]! - (slash.lands[n - 1] ?? 0), m => {
+    this.warn({ shape: 'wedge', x: 0, z: slash.ahead, way: 0, radius: slash.radius[n]!, arc: slash.arc[n]! }, slash.lands[n]! - (slash.lands[n - 1] ?? 0), m => {
       this.hurtIn(m, last ? HEAVY : LIGHT, last ? 2 : 0.3); this.did(last ? 'sweep' : 'slice');
       if (!last) this.sweep(n + 1);
     }, { turns: true });
   }
   private bounce(long: number) {
     const to = this.fly(this.target && this.people.includes(this.target) ? this.target : this, long, MANTIS.pounce.most);
-    this.warn({ shape: 'spot', x: round(to.x), z: round(to.z), radius: MANTIS.pounce.radius }, long, m => { this.hurtIn(m, HEAVY, 1.8, m); this.did('pounce', m); }, { look: 'stomp' });
+    this.warn({ shape: 'spot', x: round(to.x), z: round(to.z), radius: MANTIS.pounce.radius }, long, m => { this.hurtIn(m, HEAVY, 1.8, m); this.did('pounce', m); }, { look: 'rip' });
     this.did('jump');
   }
   protected override get light() { return this.away; }

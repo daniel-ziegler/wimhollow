@@ -1,0 +1,17 @@
+// The Snowy Firs in the divided land: a deep, wide wood under snow, with trodden trails that part for the lake and the peaks.
+import { ball, G, ns, pick, rr, seed, ss, tube, TOCAM, RIGHT, V } from './engine.js';
+import { arch, column, fallen, wall } from './kit.js';
+import { blob, firKind, massif } from './massif.js';
+export const TROD = `c = mix(c, ${G('#bccbe6')}, .85*smoothstep(.0, .06, a.z + .82 + (ns(q*vec2(2.2, 3.4)) - .5)*.2)); if (a.z > -.5 + (ns(q*vec2(3., 8.)) - .5)*.1) c *= .97;`, SNOWS = ['#c4d3ee', '#dbe6f6', '#f3f8fe'];
+export const rowanKind = (g, n) => g.kind(n, 1, (p, i) => { const s = .8 + .2 * i / n; for (let i = 0; i < 9; i++) { const a = (i / 8 - .5) * 2, tip = V(p.x, p.y + s * rr(1.1, 1.75) * (1 - .4 * a * a), p.z).addScaledVector(RIGHT, a * .62 * s).addScaledVector(TOCAM, rr(-.1, .15)); tube([p, V().lerpVectors(p, tip, .5).add(V(0, .12 * s, 0)), tip], t => .025 - .012 * t, '#6d5560', { n: 6, m: 5, line: .4 }); for (let k = 0; k < 3; k++) { const q = V().lerpVectors(p, tip, .55 + .22 * k).add(V(rr(-.06, .06), rr(0, .1), rr(-.06, .06))); for (let j = 0; j < 4; j++) ball(q.clone().addScaledVector(RIGHT, rr(-.1, .1)).add(V(0, rr(-.09, .05), 0)).addScaledVector(TOCAM, .05), .055 * rr(.85, 1.2), pick(['#d8453f', '#c2353b', '#e8614c']), { d: 8, line: .3 }); if (k === 2) ball(q.clone().add(V(0, .09, 0)), .1, '#f4f8fd', { d: 9, sy: .55, line: .2 }); } } });
+export function make() {
+  seed(131); const all = [blob(0, 0, 93, 50), blob(80, 24, 18, 18), blob(54, -38, 18, 14)];
+  const g = massif('firs', { seed: 8, snowy: true, raw: (u, v) => Math.max(...all.map(f => f(u, v))), steps: [{ u: 7.8, v: 48, h: 3 }], raised: [{ raw: blob(-36, -16, 36, 16), h: 3, seed: 6, steps: [{ u: -24, v: -1 }] }], tufts: 24,
+    ways: [[[7.8, 44], [6, 34], [18, 24], [40, 26], [62, 24], [87.8, 22], [87.8, 17]], [[18, 24], [30, 6], [44, -14], [53.8, -30], [53.8, -38]], [[6, 34], [-8, 18], [-24, 8], [-24, 3]], [[-24, -5], [-34, -14], [-50, -18]]], keep: [[54, 6, 8], [-58, 20, 7], [-46, -17, 6]],
+    snow: (u, v) => 2 - 4.4 * ss(.62, .92, ns(u * .11 + 30, v * .15 + 5)), snowTones: SNOWS, onSnow: TROD });
+  const { r } = g; g.place(54, 6, h => { const A = [-2.9, 2], B = [2.9, 2.4], C = [3.2, -2], D = [-2.7, -2.4]; wall(h.on, [D, C], t => 2.5 - 1.5 * ss(.45, .95, t) - .5 * ss(.2, 0, t), { snow: .9 }); wall(h.on, [A, D], t => .75 + 1.7 * t, { snow: .9, gap: (m, y) => m > 1.7 && m < 2.5 && y > .9 && y < 1.7 }); wall(h.on, [C, B], t => 1.2 - .75 * t, { snow: .9 }); wall(h.on, [A, B], t => .75 - .3 * ss(.6, 1, t), { snow: .9, gap: m => m > 2 && m < 3.5 }); arch(h.on(-.3, -1.8), .42, .55, { deep: .3, w: .2, snow: .4 }); fallen(h, [[4.2, 1, .3], [4.8, 1.8, .2], [3.9, 3.6, .22], [1.3, .2, .26], [2, .8, .17], [-3.9, 2.8, .2]], .9); });
+  g.place(-46, -18, h => { for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283; column(h, Math.cos(a) * 3.8, Math.sin(a) * 2.9, .34, 1 + (i * 3) % 4, { head: i % 3 === 0 }); } fallen(h, [[0, .4, .4], [1, 1, .24]], .9); });
+  const firs = firKind(g, 9, 1.55, { snow: .82 }), small = firKind(g, 3, .75, { snow: .82 }), rowan = rowanKind(g, 5), wood = (u, v) => ss(.3, .56, ns(u * .055 + 23, v * .07 + 18) * .7 + ns(u * .16, v * .19 + 24) * .3);
+  g.strew(3.6, (u, v) => wood(u, v) * .92 + .06, (u, v) => g.tree(r() < .12 ? small : firs, u, v, 1.55)); g.strew(9, () => .6, (u, v) => g.heap(u, v, .3 + r() * .45, .5)); g.strew(7, () => .45, (u, v) => g.bush(rowan, u, v, .9));
+  return g.finish({ shade: [.46, .56, .86], sun: [1.09, 1.05, .98] });
+}

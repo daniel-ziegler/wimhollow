@@ -7,7 +7,7 @@ import type { Feature } from './feature';
 
 export interface Spot { x: number; z: number }
 /** What the tablet says, line by line. client/view/ruin/letters.ts has every letter, digit and common mark. */
-export const TABLET = ['What a wondrous moon', 'fest we had this year.', 'The city has never', 'bustled so brightly.', 'Surely Alodine will be', 'pleased and the light', 'will stop dimming.'] as const;
+export const TABLET = ['What a wondrous moon', 'fest we had this year.', 'The city has never', 'bustled so brightly.', 'We lit it by hand, no', 'spirits. Alodine was', 'so pleased.'] as const;
 
 // Around the ruin's middle, x runs right along the back wall and z toward whoever reads the tablet.
 /** The ruin is turned this much, in radians, so that the camera sees its front and a little of one side. */

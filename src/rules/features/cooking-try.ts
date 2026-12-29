@@ -1,6 +1,7 @@
 // A cooking station and full pockets for pages made to try cooking: SHOW=station with WORLD=gear.
 import type { Adventure } from '../adventure';
 import { DISH_IDS, EMPTY_BOOK, INGREDIENTS } from '../dishes';
+import { SPICE_IDS } from '../spices';
 import { listItems, type Items } from '../items';
 import { beside, STATION, stepOf } from '../station';
 import type { Player } from '../world';
@@ -10,7 +11,8 @@ import { alwaysBoost, writeBook } from './cooking';
 export function tryStation(adventure: Adventure, player: Player, step: number) {
   const x = Math.round(player.x), z = Math.round(player.z) - 3;
   for (let dx = -4; dx <= 4; dx++) for (let dz = -4; dz <= 4; dz++) adventure.clearGround(x + dx, z + dz);
-  for (const thing of [...adventure.things.values()]) if (thing.kind.startsWith('wild_') && Math.hypot(thing.x - x, thing.z - z) < 4.5) adventure.remove(thing);
+  // The recipe book would be right beside it here, and E would read that instead. The station brings one anyway.
+  for (const thing of [...adventure.things.values()]) if ((thing.kind.startsWith('wild_') || thing.kind === 'recipe_book') && Math.hypot(thing.x - x, thing.z - z) < 4.5) adventure.remove(thing);
   const front = beside({ x, z }, -0.3, 1.5);
   adventure.moveTo(player, front.x, front.z);
   adventure.add('cooking_fire', x, z, { step });
@@ -21,7 +23,7 @@ export function tryStation(adventure: Adventure, player: Player, step: number) {
 }
 /** Fills the bag up with ingredients, and with what the next step costs. All at once wouldn't fit. */
 export function stationSupplies(adventure: Adventure, player: Player) {
-  const bag = adventure.bag(player), [fire] = adventure.thingsOf('cooking_fire'), next = fire && STATION[stepOf(fire)], wants: Items = { ...Object.fromEntries(INGREDIENTS.map(id => [id, 10])), ...next?.needs };
+  const bag = adventure.bag(player), [fire] = adventure.thingsOf('cooking_fire'), step = fire ? stepOf(fire) : 1, next = fire && STATION[step], wants: Items = { ...Object.fromEntries((step >= 3 ? SPICE_IDS : INGREDIENTS).map(id => [id, 10])), ...next?.needs };
   adventure.give(player, Object.fromEntries(listItems(wants).map(([id, many]) => [id, Math.max(0, many - (bag[id] ?? 0))]).filter(([, many]) => many)));
 }
 /** Whether every dish comes out boosted there. */

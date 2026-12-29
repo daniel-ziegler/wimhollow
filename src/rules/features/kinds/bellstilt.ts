@@ -65,7 +65,7 @@ export const stilted = (own: Stilts) => function think(imp: Imp, step: KindStep)
         // Too many hits in a row bring it here by itself. Without a cloud ready it only gets away.
         if (now < (memory.next ?? 0)) { imp.row = 0; imp.mad = false; set('chase'); return true; }
         const at = who ?? goal, close = at !== null && far(at) < cloud.near;
-        memory.dropped = imp.since; memory.firm = 0; memory.began = now; memory.opens = dropCloud(adventure, imp.x, imp.z, imp, (close ? cloud.rushed : cloud.warns) / step.haste, step.blow(cloud.damage), step.reach).opens; memory.next = now + own.again;
+        memory.dropped = imp.since; memory.firm = 0; memory.began = now; memory.opens = dropCloud(adventure, imp.x, imp.z, imp, (close && !memory.felled ? cloud.rushed : cloud.warns) / step.haste, step.blow(cloud.damage), step.reach).opens; memory.next = now + own.again;
       }
       // Only a blow right at the start stops it.
       if (now >= memory.began! + (memory.opens! - memory.began!) * cloud.stops) { if (own.lies) memory.firm = 1; else imp.mad = true; }
@@ -74,7 +74,13 @@ export const stilted = (own: Stilts) => function think(imp: Imp, step: KindStep)
     }
     case 'pounce': slow(12); if (t >= 300) { imp.mad = false; imp.row = 0; set('tired'); } return true;
     // Its bell lies on the ground.
-    case 'topple': slow(12); if (t >= (own.lies ?? 0)) { imp.row = 0; imp.mad = false; memory.stands = now + (own.safe ?? 0); memory.next = Math.max(memory.next ?? 0, now + BELLSTILT.retry); set('chase'); } return true;
+    case 'topple':
+      slow(12);
+      if (t < (own.lies ?? 0)) return true;
+      imp.row = 0; imp.mad = false; memory.stands = now + (own.safe ?? 0);
+      // It gets up in a cloud, which nothing stops. It takes its time with that one, because people are right beside it.
+      if (who && own.lies) { memory.next = now; set('wind'); } else { memory.next = Math.max(memory.next ?? 0, now + BELLSTILT.retry); set('chase'); }
+      return true;
     default: return false;
   }
 };

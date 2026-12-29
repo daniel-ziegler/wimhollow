@@ -2,7 +2,7 @@
 // the new piece lies where the old one was, patches that still work stay where they are, and only those in the way or cut off move, as little as possible.
 // It looks at the most likely places for the new piece, mends the board around each, and takes the one that keeps the most.
 import { type ItemId, WEAR_SLOTS, type WearSlot, type Worn } from './items';
-import { cellsOf, coveredBy, FIELD, inField, keyOf, PATCH, pieceOf, pocketsIn, sameBoard, WAYS, work, wornIn, type Board, type Cell, type Placed } from './patchwork';
+import { cellsOf, FIELD, inField, keyOf, pieceOf, pocketsIn, sameBoard, WAYS, work, wornIn, type Board, type Cell, type Placed } from './patchwork';
 
 /** How many places for the new piece are tried to the end, and how many for each patch that has to move. More keeps hardly more, but takes longer. */
 const TRIES = { gear: 6, patch: 10 };
@@ -17,13 +17,9 @@ const apart = (a: Placed, b: Placed) => { const [ax, ay] = middle(a), [bx, by] =
 
 /** A board while it is mended. Each piece keeps its number, and is null while it has no place. The pockets are those below patches and the empty ones. */
 interface State { spots: (Placed | null)[]; empty: Set<number>; /** Empty pockets that need a new place. */ owed: number }
-function boardOf({ spots, empty }: State, was: Board): Board | null {
-  const pieces = spots.filter(p => p !== null), pockets = new Set([...pieces.filter(p => !isFree(p)).flatMap(keys), ...empty]), has = (c: Cell) => inField(c) && pockets.has(keyOf(...c));
-  // The two pockets of the Small Patch are any two side by side: nobody sees which two they are.
-  const spots2 = [was.patch, ...[...pockets].flatMap(k => { const [x, y] = cellAt(k); return [0, 1].map(turn => ({ x, y, turn })); })], patch = spots2.find(s => coveredBy(PATCH, s).every(has));
-  if (!patch) return null;
-  const own = new Set(coveredBy(PATCH, patch).map(c => keyOf(...c))), old = was.spaces.filter(c => has(c) && !own.has(keyOf(...c))), kept = new Set(old.map(c => keyOf(...c)));
-  return { patch, spaces: [...old, ...[...pockets].filter(k => !own.has(k) && !kept.has(k)).map(cellAt)], pieces };
+function boardOf({ spots, empty }: State, was: Board): Board {
+  const pieces = spots.filter(p => p !== null), pockets = new Set([...pieces.filter(p => !isFree(p)).flatMap(keys), ...empty]), old = was.spaces.filter(c => pockets.has(keyOf(...c))), kept = new Set(old.map(c => keyOf(...c)));
+  return { spaces: [...old, ...[...pockets].filter(k => !kept.has(k)).map(cellAt)], pieces };
 }
 /** Everything that works on a board, by the numbers that its pieces have in `ids`, and which do nothing for want of energy or because something stops them. */
 function doing(board: Board, ids: readonly number[]): { on: Map<string, number>; off: number[] } {
@@ -52,7 +48,6 @@ export function refit(board: Board, slot: WearSlot, item: ItemId): Board {
 
   const value = (state: State): number => {
     const now = boardOf(state, board);
-    if (!now) return -Infinity;
     const ids = all.filter(i => state.spots[i]), { on, off } = doing(now, ids);
     let much = 0;
     for (const [what, worth] of was.on) if (on.has(what)) much += worth;
@@ -112,7 +107,6 @@ export function refit(board: Board, slot: WearSlot, item: ItemId): Board {
     // What still doesn't work, and the connectors that may help it.
     for (let round = 0; round < 2; round++) {
       const now = boardOf(state, board);
-      if (!now) break;
       const { on, off } = doing(now, all.filter(i => state.spots[i])), broken = [...new Set([...[...was.on.keys()].flatMap(k => (on.has(k) ? [] : [parseInt(k)])), ...off.filter(i => !wasOff.has(i))])].filter(i => i !== g);
       if (!broken.length) break;
       const start = much, near = new Set(broken.flatMap(i => (state.spots[i] ? cellsOf(state.spots[i]).flatMap(([x, y]) => WAYS.map(([dx, dy]) => keyOf(x + dx, y + dy))) : [])));
@@ -129,8 +123,7 @@ export function refit(board: Board, slot: WearSlot, item: ItemId): Board {
       const free = Array.from({ length: FIELD * FIELD }, (_, k) => k).filter(k => !taken.has(k)).map(k => { const [x, y] = cellAt(k); return { k, far: (pocketsWas.has(k) ? 0 : 1) + Math.hypot(x - mx, y - my) }; }).sort((a, b) => a.far - b.far)[0];
       if (free) { empty.add(free.k); taken.add(free.k); }
     }
-    const made = boardOf({ ...state, empty }, board);
-    if (made) { best = made; most = much; }
+    best = boardOf({ ...state, empty }, board); most = much;
   }
   return best ?? same;
 }

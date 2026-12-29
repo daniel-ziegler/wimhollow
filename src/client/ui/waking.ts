@@ -2,6 +2,7 @@
 // ui/colors.ts shows the screen for the look in between. It comes once for each person. ?wake in the address shows it again, and so does SHOW=waking on a page made for trying.
 import './waking.css';
 import { between } from '../../rules/numbers';
+import { companionOf } from '../companion';
 import type { Game } from '../game';
 import { wimRows } from '../wim-lines';
 import { CALLING, CALLS } from '../view/features/companion';
@@ -9,7 +10,7 @@ import type { View } from '../view/view';
 
 /** How long a line stays, in milliseconds: some for each letter and some for itself. */
 const stays = (line: string) => 1900 + line.length * 48;
-/** In milliseconds: dark and silent at first, how long Wim's light takes to come, how long a line takes to go, how long everything takes to fade out, stays black and takes to fade in with you there, and how long the view moves out before Wim speaks again. */
+/** In milliseconds: dark and silent at first, how long Wim's light takes to come, how long a line takes to go, how long everything takes to fade out, stays black and takes to fade in with you there, and how long the view moves out before Wim speaks to you, in its bubble like everything later. */
 const PACE = { hush: 700, light: 2600, line: 500, out: 1500, black: 500, in: 1900, wake: 1300 } as const;
 /** The longest that one picture counts, in milliseconds, so that a slow one doesn't cut a fade short. */
 const SLOW = 100;
@@ -19,7 +20,7 @@ export const ASIDE = 1.25;
 export class Waking {
   private readonly box = document.createElement('div');
   private readonly words: HTMLElement;
-  /** calls: Wim whispers. fades: everything goes black. picks: you choose your look. wakes: you walk about, and Wim says a last word. */
+  /** calls: Wim whispers. fades: everything goes black. picks: you choose your look. wakes: it fades in and you walk about. */
   private part: 'calls' | 'fades' | 'picks' | 'wakes' = 'calls';
   private lines: readonly string[];
   private line = -1;
@@ -64,7 +65,7 @@ export class Waking {
     // The newest words may have come only after this was made.
     if (this.line < 0 && this.part === 'calls') this.lines = this.whispers();
     if (++this.line < this.lines.length) { this.say(this.lines[this.line]!); return; }
-    if (this.calls) this.call(); else this.say('');
+    this.call();
   }
   private say(text: string) {
     this.said = 0;
@@ -85,7 +86,7 @@ export class Waking {
     if (this.part === 'wakes') return;
     this.part = 'wakes'; this.passed = 0; this.box.classList.add('called');
     this.dream = 0; // scripts that take pictures press Continue while Wim still calls
-    this.lines = wimRows('wake.intro'); this.line = -1; this.say('');
+    this.lines = []; this.say('');
   }
   /** Takes it all away at once. */
   stop() {
@@ -98,9 +99,9 @@ export class Waking {
   frame(elapsedMs: number) {
     const me = this.game.me?.shown;
     if (this.over || !me) return;
-    const ms = Math.min(elapsedMs, SLOW), talks = this.part === 'calls' || this.part === 'wakes';
+    const ms = Math.min(elapsedMs, SLOW), talks = this.part === 'calls';
     this.passed += ms; this.said += ms;
-    if (talks && this.line < this.lines.length && (this.line < 0 ? this.passed > (this.part === 'calls' ? PACE.hush : PACE.wake) : this.said > stays(this.lines[this.line]!))) this.next();
+    if (talks && this.line < this.lines.length && (this.line < 0 ? this.passed > PACE.hush : this.said > stays(this.lines[this.line]!))) this.next();
     if (this.part === 'fades') { this.black = Math.min(1, this.black + ms / PACE.out); if (this.black === 1) this.arrive(); }
     else if (this.part === 'wakes' || (this.part === 'picks' && this.passed > PACE.black)) this.black = Math.max(0, this.black - ms / PACE.in);
     const { view } = this, { right } = view.axes, at = { x: me.x - right.x * ASIDE, z: me.z - right.z * ASIDE };
@@ -111,6 +112,6 @@ export class Waking {
     set('--wx', wim.x); set('--wy', wim.y); set('--light', tile * (0.15 + 1.75 * light));
     this.box.style.setProperty('--dark', String(this.dream)); this.box.style.setProperty('--black', black.toFixed(3));
     this.words.style.opacity = Math.min(line ? 1 - between(stays(line) - PACE.line, stays(line), this.said) : 1, 1 - black).toFixed(3);
-    if (this.part === 'wakes' && !this.black && this.line >= this.lines.length) this.stop();
+    if (this.part === 'wakes' && !this.black && this.passed > PACE.wake) { this.stop(); companionOf(this.game).wakes(wimRows('wake.intro')); }
   }
 }

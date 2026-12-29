@@ -8,7 +8,7 @@ import type { Body } from '../land';
 import type { Player } from '../world';
 import { ITEMS, type ItemId } from '../items';
 import { wornBy } from './gear';
-import { finish } from './ending';
+import { finish, hasWon } from './ending';
 import { addFoe, hurtPlayer, isDown, removeFoe, resent, weaponOf, type Foe } from './combat';
 import { grudgesOf, TOAD_ID, type Mind } from './grudges';
 import { isChatting } from './chatting';
@@ -16,7 +16,7 @@ import { findPage } from './cooking';
 import type { Feature } from './feature';
 import { fedOf } from './fed';
 import { gainXp, XP } from './levels';
-import { crowdAt as countAt, crowdNow, gently, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
+import { crowdAt as countAt, crowdNow, FIRST, gently, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
 import { EDGE, turnTo, wayTo } from './bosses/marks';
 import { far, round } from '../numbers';
 import { ONLY_NEAR, onlyOf } from './one-attack';
@@ -55,8 +55,10 @@ export const TOAD = {
   /** Two sweeps, one after the other, with a step toward you before each. They reach as far as `slash`. Only the last one knocks you back. */
   double: { lands: [0.5, 0.95], locks: 0.2, lasts: 1.45, step: 0.5, damage: 11 },
   /** One ball at first, and three when it is down to half its health. It explodes where you stood, or on whoever it hits first.
-   * `damage` is for a direct hit, and `near` for whoever else is within `blast` of the explosion. */
-  fire: { aims: 0.45, lands: 0.95, lasts: 1.6, speed: 11.5, radius: 0.75, range: 12, spread: 0.7, damage: 22, near: 11, blast: 2.24 },
+   * `damage` is for a direct hit, and `near` for whoever else is within `blast` of the explosion.
+   * It swings its staff back while the ball grows on it, and forward again until `lands`, when the ball leaves the staff. The spot where it comes down
+   * goes along with whoever it aims at until `aims`. */
+  fire: { aims: 1, lands: 1.2, lasts: 1.85, speed: 21, radius: 0.65, range: 12, spread: 0.7, damage: 22, near: 11, blast: 2.24 },
   /** The ground a fireball leaves burning. Standing in it hurts, again and again, once you haven't been hurt for `every`. */
   burn: { lasts: 4, radius: 1.89, damage: 11, every: 1 },
   /** Small fireballs out of the staff, `balls` at once `every` so often for `pours`, that come down anywhere around it. `falls` is how long each is in the air.
@@ -64,6 +66,8 @@ export const TOAD = {
    * or a little ahead of them if they walk. It gets likelier each time they pour out without that, and after `strays` times it is certain.
    * Each leaves a small fire that `burns` for a second. It waits `again` before the next rain. */
   rain: { starts: 0.5, pours: 4, every: 0.2, balls: 2, ends: 0.5, falls: 0.65, nearest: 1.6, farthest: 9, strays: 7, radius: 1.47, burns: 1, damage: 11, again: 14 },
+  /** At someone further away than `from` it throws several balls one after another, `many` of them, or `three` when each throw is three balls. After a throw it charges again from `anew` on. */
+  volley: { from: 6.5, many: 3, three: 2, follows: 0.2, anew: 0.5 },
   /** Up close it fights with its claw, and at whoever is further away than this it throws fire. */
   shoots: 4.5,
   /** Its fire comes up close too: after `most` attacks with the claw for certain, and before that with a chance of `early` after each. The rain goes first when it is ready, and otherwise it is a fireball.
@@ -121,10 +125,10 @@ type Drop = Omit<Burn, 'id' | 'radius'>;
 /** The ring that a smash sends out. */
 interface Shock { x: number; z: number; radius: number; /** Whoever the claw itself hit. */ spares: ReadonlySet<number> }
 interface Boss extends Body {
-  /** Its health when it fights one person. */ readonly alone: number;
+  /** Its health when it fights one person. */ alone: number;
   health: number; act: ToadAct; age: number; rest: number; aim: { x: number; z: number }; target: number;
   /** Steps until it may do these again. */
-  rainAt: number; dashAt: number; /** Attacks with the claw since its last fire. */ claws: number; /** The step its last attack began. */ began: number; stagger: number; /** Steps since the last blow. */ quiet: number; /** How many players its health and stagger bar are made for, and for how many steps there have been fewer. */ crowd: number; fewer: number; last: ToadAct; /** Steps since it last had someone to fight. */ bored: number; /** Whether it is in a fight, and so chases people. */ angry: boolean; /** Steps until it grumbles again. */ grumbleAt: number; /** Where it walks to get around something, and until which step. */ via: Via | null; /** Where it lives. Null if it was called, and then it leaves once nobody is near. */ home: Home | null; hitBy: Set<number>; step: number;
+  rainAt: number; dashAt: number; /** Throws that are still to come after this one. */ throws: number; /** Attacks with the claw since its last fire. */ claws: number; /** The step its last attack began. */ began: number; stagger: number; /** Steps since the last blow. */ quiet: number; /** How many players its health and stagger bar are made for, and for how many steps there have been fewer. */ crowd: number; fewer: number; last: ToadAct; /** Steps since it last had someone to fight. */ bored: number; /** Whether it is in a fight, and so chases people. */ angry: boolean; /** Steps until it grumbles again. */ grumbleAt: number; /** Where it walks to get around something, and until which step. */ via: Via | null; /** Where it lives. Null if it was called, and then it leaves once nobody is near. */ home: Home | null; hitBy: Set<number>; step: number;
 }
 /** The open ground that it lives on. */
 interface Home { readonly x: number; readonly z: number; readonly radius: number }
@@ -170,6 +174,14 @@ function fit(adventure: Adventure, b: Boss) {
   b.crowd = crowd;
 }
 
+/** It has less health for whoever meets it at home for the first time, also when others are there who have beaten it. */
+function meets(adventure: Adventure, b: Boss) {
+  if (!adventure.gear || !b.home) return;
+  const left = b.health / fullHealth(b), isFirst = [...adventure.players.values()].some(p => far(p, b) < TOAD.sees && !hasWon(adventure, p));
+  b.alone = isFirst ? Math.round(TOAD.gear.health * FIRST.health) : gently(TOAD.gear.health);
+  b.health = round(left * fullHealth(b));
+}
+
 /** Brings it to open ground near a point, or `exactly` there. If it is at home and nobody is with it, it comes from there. Returns false if it is busy. */
 export function wakeToad(adventure: Adventure, near: { x: number; z: number }, exactly = false, home: Home | null = null): boolean {
   const fight = fightOf(adventure);
@@ -179,7 +191,7 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   // Tall grass would hide where the claw is about to land.
   for (let dz = -4; dz <= 4; dz += 2) for (let dx = -4; dx <= 4; dx += 2) if (Math.hypot(dx, dz) < 5) adventure.clearGround(at.x + dx, at.z + dz);
   const crowd = Math.max(1, crowdAt(adventure, near)), alone = gently(adventure.gear ? TOAD.gear.health : TOAD.health);
-  fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), alone, crowd, fewer: 0, health: healthOf(alone, crowd), act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(11), dashAt: steps(3), claws: 0, began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
+  fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), alone, crowd, fewer: 0, health: healthOf(alone, crowd), act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, rainAt: steps(11), dashAt: steps(3), throws: 0, claws: 0, began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
   const { boss } = fight;
   const mind: Mind = { id: TOAD_ID, get fights() { return isFighting(boss.act); }, get target() { return boss.target; }, hitBy: boss.hitBy, shake: part => shakeToad(adventure, part) };
   fight.foe = { ...(adventure.gear && { mind }), get left() { return boss.health / fullHealth(boss); }, get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger, far) => { hitToad(adventure, player, damage, stagger, far); } };
@@ -228,6 +240,8 @@ const hurt = (adventure: Adventure, player: Player, damage: number, from: { x: n
   if (hurtPlayer(adventure, player, damage, wayTo(from, player), push, shielded ? TOAD_ID : undefined)) hurtAt.set(player, adventure.now);
 };
 
+/** How far away a fireball at someone comes down. */
+const fireAt = (b: Boss, target: { x: number; z: number }) => Math.min(TOAD.fire.range, Math.max(3, far(b, target) + 0.2));
 /** How far in front of it a fireball begins. */
 const START = 1.3;
 
@@ -242,9 +256,10 @@ function choose(adventure: Adventure, b: Boss, target: Player) {
   const casts = away < TOAD.shoots && b.claws > 0 && (b.claws >= most || adventure.random() < early);
   const all: [ToadAct, number][] = casts ? [[rain ? 'rain' : 'fire', 1]]
     : away < 2.3 ? [['slash', 3], ['smash', 5], ['double', 2]]
-    : away < TOAD.shoots ? [['slash', away < TOAD.slash.radius - 0.3 ? 3 : 0], ['smash', 6], ['double', away < TOAD.slash.radius ? 3 : 0]]
-    : [['dash', away < 9 && b.dashAt <= 0 ? 2 : 0], ['rain', away < TOAD.rain.farthest ? rain : 0], ['fire', 4]];
-  const can = all.filter(([act, n]) => n > 0 && (act === 'smash' || act !== b.last));
+    // The further away someone is, the more it likes its fire: a little from here, and more and more out there, where it rushes at people less and less.
+    : away < TOAD.shoots ? [['slash', away < TOAD.slash.radius - 0.3 ? 3 : 0], ['smash', 6], ['double', away < TOAD.slash.radius ? 3 : 0], ['fire', away - 2.3]]
+    : [['dash', away < 9 && b.dashAt <= 0 ? Math.max(0.5, 7 - away) : 0], ['rain', away < TOAD.rain.farthest ? rain : 0], ['fire', 4 + (away - TOAD.shoots)]];
+  const distant = away > TOAD.volley.from, can = all.filter(([act, n]) => n > 0 && (act === 'smash' || act !== b.last || (act === 'fire' && distant)));
   // Nothing new to do from here, so it comes closer first.
   if (!can.length && !only) { b.last = 'wait'; b.rest = steps(1.2); return; }
   if (only && away > ONLY_NEAR) { b.rest = steps(0.2); return; }
@@ -252,6 +267,7 @@ function choose(adventure: Adventure, b: Boss, target: Player) {
   b.last = act;
   b.began = b.step;
   b.claws = isCasting(act) ? 0 : b.claws + 1;
+  b.throws = act === 'fire' && distant ? (b.health * 2 <= fullHealth(b) ? TOAD.volley.three : TOAD.volley.many) - 1 : 0;
   if (act === 'dash') b.dashAt = steps(TOAD.dash.again / paceOf(adventure));
   begin(b, act);
   b.target = target.id;
@@ -296,6 +312,7 @@ function prizeFor(adventure: Adventure, player: Player): ItemId | null {
 function grumble(b: Boss) { begin(b, 'grumble'); b.grumbleAt = steps(TOAD.grumble.again); }
 /** The fight begins. */
 function rise(adventure: Adventure, b: Boss) {
+  meets(adventure, b);
   begin(b, 'rise'); b.angry = true; b.bored = 0; b.rainAt = steps(11); b.dashAt = steps(3); b.claws = 0;
   fit(adventure, b);
 }
@@ -422,12 +439,13 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
   if (now <= move.aims && target) {
     face(b, wayTo(b, target), 0.2);
     if (b.act === 'fire' && far(b, target) < TOAD.casts.clear) go(adventure, b, wayTo(target, b), TOAD.casts.speed);
+    if (b.act === 'fire') { const d = fireAt(b, target); b.aim = { x: b.x + Math.sin(b.facing) * d, z: b.z + Math.cos(b.facing) * d }; }
     if (b.act === 'smash') { const d = Math.min(Math.max(far(b, target), 1.25), TOAD.smash.ahead + 0.5); b.aim = { x: b.x + Math.sin(b.facing) * d, z: b.z + Math.cos(b.facing) * d }; }
   }
   if (b.age === steps(move.lands)) {
     if (b.act === 'slash') sweep(adventure, b, people, move.damage);
     else if (b.act === 'fire') {
-      const three = b.health * 2 <= fullHealth(b), away = Math.min(TOAD.fire.range, Math.max(3, target ? far(b, target) + 0.2 : 7));
+      const three = b.health * 2 <= fullHealth(b), away = far(b, b.aim);
       for (const side of three ? [-1, 0, 1] : [0]) {
         const way = b.facing + side * TOAD.fire.spread, on = (d: number) => ({ x: b.x + Math.sin(way) * d, z: b.z + Math.cos(way) * d });
         // Tree trunks, large rocks and walls stop it.
@@ -444,6 +462,8 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
       fight.shocks.push({ ...b.aim, radius: TOAD.smash.radius, spares: new Set(under.filter(p => !p.dodge).map(p => p.id)) });
     }
   }
+  // Once more, and it has seen where they went meanwhile.
+  if (b.act === 'fire' && b.throws > 0 && target && b.stagger < fullStagger(b) && b.age === steps(move.lands + TOAD.volley.follows)) { b.throws--; b.age = steps(TOAD.volley.anew); return; }
   if (now >= move.lasts) done();
 }
 
@@ -452,8 +472,9 @@ function fly(adventure: Adventure, fight: Fight) {
   fight.balls = fight.balls.filter(ball => {
     const long = Math.min(most, ball.left);
     ball.x += Math.sin(ball.way) * long; ball.z += Math.cos(ball.way) * long; ball.left -= long;
-    // It flies on past someone who dashes.
-    const hit = people.filter(p => !p.dodge && far(p, ball) < TOAD.fire.radius).sort((p, q) => far(p, ball) - far(q, ball))[0];
+    // It is fast, so it hits whoever was in its way since the last step. It flies on past someone who dashes.
+    const gap = (p: Player) => { const back = Math.max(0, Math.min(long, (ball.x - p.x) * Math.sin(ball.way) + (ball.z - p.z) * Math.cos(ball.way))); return Math.hypot(ball.x - Math.sin(ball.way) * back - p.x, ball.z - Math.cos(ball.way) * back - p.z); };
+    const hit = people.filter(p => !p.dodge && gap(p) < TOAD.fire.radius).sort((p, q) => gap(p) - gap(q))[0];
     if (!hit && ball.left > 0.001) return true;
     tell(adventure, { t: 'burst', id: ball.id, x: round(ball.x), z: round(ball.z), hit: hit?.id ?? 0 });
     fight.burns.push({ id: ball.id, x: ball.x, z: ball.z, left: steps(TOAD.burn.lasts), radius: TOAD.burn.radius });

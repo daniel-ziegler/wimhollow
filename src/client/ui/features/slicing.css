@@ -26,7 +26,6 @@
 #chop .knives[hidden] { display: none; }
 #chop .knives img { display: block; width: 2.6rem; height: 2.6rem; pointer-events: none; }
 #chopped.fine { box-shadow: 0 .5rem 0 rgb(29 24 48 / .4), 0 0 0 6px #ffdf86, 0 0 3rem .6rem rgb(255 214 110 / .8); }
-#chopped .do { flex-wrap: wrap; justify-content: center; }
 @media (max-width: 480px) { #hud #chop { padding: 1rem .9rem 1rem; } #chop .knives img { width: 2.1rem; height: 2.1rem; } #chop .knives button { font-size: .8rem; } }
 @media (max-height: 520px) { #hud #chop { left: auto; right: .8rem; translate: none; width: min(21rem, 50vw); padding: .8rem; } #chop .knives img { display: none; } #chop .knives { gap: .15rem; } #chop .knives button { min-height: 2.75rem; align-content: center; font-size: .75rem; } #chop .beats i { width: .85rem; height: .85rem; } }
 /* Nobody is drawn while you look at the table, so no names either. */

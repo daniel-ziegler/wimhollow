@@ -79,6 +79,8 @@ export class Quality {
     this.tells = chipKind(chipName(gl)) === 'software' && !navigator.webdriver && !kept.read(TOLD) ? 8000 : null;
     this.begin();
   }
+  /** How plain the picture is right now: 0 is the finest. */
+  get level(): number { return this.fitting?.level ?? 0; }
   get pick(): Pick { const picked = kept.read<unknown>(PICKED); return isPick(picked) ? picked : 'auto'; }
   set pick(to: Pick) { kept.write(PICKED, to); if (to === 'auto') kept.write(FITS, 0); this.begin(); }
 

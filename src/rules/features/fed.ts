@@ -1,5 +1,8 @@
 // What food does for each person right now. Eating (food.ts) keeps it up to date, and whatever a buff changes asks here, so none of them has to know about eating.
-import type { Buffs } from '../food';
+import type { Adventure } from '../adventure';
+import { BOUNTY, type Buffs } from '../food';
+import { listItems, type Items } from '../items';
+import { SPICE, type SpiceId } from '../spices';
 import type { Player } from '../world';
 
 const NOTHING: Buffs = {}, all = new WeakMap<Player, Buffs>();
@@ -7,3 +10,26 @@ const NOTHING: Buffs = {}, all = new WeakMap<Player, Buffs>();
 export const fedOf = (player: Player): Buffs => all.get(player) ?? NOTHING;
 /** Only for food.ts. */
 export const setFed = (player: Player, buffs: Buffs) => { all.set(player, buffs); };
+
+const NONE: ReadonlySet<SpiceId> = new Set(), spices = new WeakMap<Player, ReadonlySet<SpiceId>>();
+/** Whether a dish with this spice works for them. */
+export const hasSpice = (player: Player, id: SpiceId): boolean => (spices.get(player) ?? NONE).has(id);
+/** Whether a plant that they pick gives one more. It stands here so that gathering needs nothing of fighting. */
+export const givesMore = (adventure: Adventure, player: Player): boolean => hasSpice(player, 'acorn_squash') && adventure.random() < SPICE.nutty;
+let spend = (_adventure: Adventure, _player: Player): void => {};
+/** Only for food.ts: what makes the harvest moon one smaller. */
+export const setSpend = (how: typeof spend) => { spend = how; };
+/** What someone gets for one wild plant, rock or tree: three times as much under a harvest moon, which is one smaller then. Call it once for each, and only with what it always gives. */
+export function underMoon(adventure: Adventure, player: Player, items: Items): Items {
+  if (!fedOf(player).bounty) return items;
+  spend(adventure, player);
+  return Object.fromEntries(listItems(items).map(([item, many]) => [item, many * BOUNTY]));
+}
+/** Only for food.ts. */
+export const setSpices = (player: Player, now: readonly SpiceId[]) => { spices.set(player, new Set(now)); };
+
+const rests = new WeakMap<Player, number>();
+/** How many times as fast their health comes back out of a fight. */
+export const restOf = (player: Player): number => rests.get(player) ?? 1;
+/** Only for spices.ts. */
+export const setRest = (player: Player, faster: number) => { if (faster === 1) rests.delete(player); else rests.set(player, faster); };
