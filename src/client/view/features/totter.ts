@@ -137,7 +137,7 @@ export class TotterFigure {
   /** Where its step on the ladder shows. */
   get spots(): Spots[] {
     const { flash } = this;
-    return this.all.map(m => ({ flash, size: m.r / 0.36, head: { on: m.group, at: [0, m.r * 1.55, -m.r * 0.16], wide: m.r * 0.94, tip: -0.3 }, brow: { on: m.group, at: [m.r * 0.4, m.r * 0.98, m.r * 0.74], turn: 0.45 }, neck: { on: m.group, at: [0, m.r * 0.4, 0], wide: m.r * 0.72 },
+    return this.all.map(m => ({ own: { it: m.group }, flash, size: m.r / 0.36, head: { on: m.group, at: [0, m.r * 1.55, -m.r * 0.16], wide: m.r * 0.94, tip: -0.3 }, brow: { on: m.group, at: [m.r * 0.4, m.r * 0.98, m.r * 0.74], turn: 0.45 }, neck: { on: m.group, at: [0, m.r * 0.4, 0], wide: m.r * 0.72 },
       back: { on: m.group, at: [0, m.r * 0.85, -m.r * 0.75], wide: m.r * 0.6 }, hands: m.arms.map((on, i) => ({ on, at: [SIDES[i]! * m.r * 0.58, -m.r * 0.05, m.r * 0.4], way: [SIDES[i]! * 0.4, 0, 1] })) }));
   }
   get core(): Core { const there = this.all.filter(m => m.group.visible), m = there[there.length >> 1] ?? this.all[0]!; return { on: m.group, at: [0, m.r * 0.9, 0], wide: m.r * 0.9 }; }

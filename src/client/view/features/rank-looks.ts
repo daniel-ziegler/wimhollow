@@ -10,6 +10,7 @@ import { COLORS } from '../palette';
 import { boulder, join, put } from '../shapes';
 import { BURNT } from './health-bar';
 import { litPart } from './lit';
+import { OWN } from './rank-own';
 import { rankWays } from './rank-ways';
 
 /** A place on a figure: the part it moves with, and where that is in the part's own units. */
@@ -30,6 +31,8 @@ export interface Spots {
   back: Spot & { wide: number };
   /** Where claws grow, and which way. */
   hands: readonly (Spot & { way: P })[];
+  /** Parts that this kind's own growth in rank-own.ts sits on, in the figure's units. */
+  own?: { readonly [part: string]: THREE.Object3D | readonly THREE.Object3D[] };
 }
 
 const { leaves, golds, corals, teals, stones } = COLORS;
@@ -37,11 +40,24 @@ const THORN = [0x2f5a4a, 0x41735a, 0x7d3a55] as const, HORN = [0x8a5f55, 0xead9b
 const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0);
 
 /** Collects what grows on each part of the figure, in tiles around the spot. */
-class Growth {
+export class Growth {
   readonly on = new Map<THREE.Object3D, THREE.BufferGeometry[]>();
   readonly size: number;
   /** known: its shapes are there already, so it only counts where they go. */
   constructor(readonly spots: Spots, private readonly known: boolean) { this.size = spots.size ?? 1; }
+  /** The single parts of `own`. */
+  get own() { return (this.spots.own ?? {}) as { readonly [part: string]: THREE.Object3D | undefined }; }
+  /** Something on a part, in the part's own units. */
+  onto(on: THREE.Object3D, build: (m: Model) => void) {
+    let parts = this.on.get(on);
+    if (!parts) this.on.set(on, parts = []);
+    if (this.known) return;
+    const m = new Model();
+    build(m);
+    parts.push(...m.parts);
+  }
+  /** The same on each of several alike. */
+  each(name: string, build: (m: Model, i: number) => void) { (this.spots.own?.[name] as readonly THREE.Object3D[]).forEach((on, i) => this.onto(on, m => build(m, i))); }
   /** Something around a spot, in tiles. */
   at(spot: Spot, build: (m: Model) => void, turn: P = [0, 0, 0]) {
     let parts = this.on.get(spot.on);
@@ -141,21 +157,21 @@ export const LOOKS: Readonly<Record<TierId | ExtraId, Look>> = {
 };
 
 /** What each step or extra grows is made once for each kind, and everyone shares it, so that a mix nobody met before doesn't hold up the picture. */
-const made = new Map<string, THREE.BufferGeometry[]>();
+const made = new Map<string, (THREE.BufferGeometry | null)[]>();
 /** Grows what belongs to this rank onto a figure that was just made. Do it before `fuse`, and it costs nothing more to draw. */
 export function dressFor(kind: ImpKind, rank: number, all: readonly Spots[]) {
   const grown = [...(rankWays.tier === 'stars' ? [] : [tierOf(rank)]), ...(rankWays.trait === 'color' ? [] : extrasOf(kind, rank))];
   if (rank) all.forEach((spots, n) => { for (const id of grown) grow(kind, id, spots, n); });
 }
 function grow(kind: ImpKind, id: TierId | ExtraId, spots: Spots, n: number) {
-  const { grows } = LOOKS[id], key = `${kind}.${id}.${n}`, had = made.get(key);
+  const own = OWN[kind], step = TIER_IDS.indexOf(id as TierId), grows = !own ? LOOKS[id].grows : step > 0 ? (g: Growth) => own(g, step, n) : undefined, key = `${kind}.${id}.${n}`, had = made.get(key);
   if (!grows) return;
   const g = new Growth(spots, !!had);
   grows(g);
   // Which parts it grows on is always in the same order.
-  const shapes = had ?? [...g.on.values()].map(parts => join(parts));
+  const shapes = had ?? [...g.on.values()].map(parts => (parts.length ? join(parts) : null));
   made.set(key, shapes);
-  [...g.on.keys()].forEach((on, i) => on.add(litPart(shapes[i]!, spots.flash)));
+  [...g.on.keys()].forEach((on, i) => { const shape = shapes[i]; if (shape) on.add(litPart(shape, spots.flash)); });
 }
 /** Makes all of them for a kind ahead of time. */
 export function growAhead(kind: ImpKind, all: readonly Spots[]) { all.forEach((spots, n) => { for (const id of [...TIER_IDS, ...EXTRA_IDS]) grow(kind, id, spots, n); }); }
