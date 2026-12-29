@@ -1,13 +1,14 @@
 // The Blarebell, the new version of the Oompaw: a bulb that walks on its roots, with a big orange flower for a horn. It fights as the Oompaw does, but one blast
 // is no longer most of your health. The flower swells while it breathes in, and just before the blast it is wide open: a blow right into it stuffs the blast back.
+// With a Grumpeak it plays along: it blows off a stone, or off the Grumpeak itself, and the blast comes from another side.
 // Its burst of air stings a little too, so standing beside it and swinging isn't the answer to everything.
 import { blower, HORN, OOMPAW, type Horn } from './oompaw';
 import { REMADE } from './remade';
 
 /** The numbers of the Oompaw, but for these. They can change while it is there, in the combat lab. */
-export const BLARE: Horn & Required<Pick<Horn, 'further' | 'hits' | 'parry' | 'gust' | 'turns'>> = {
+export const BLARE: Horn & Required<Pick<Horn, 'further' | 'hits' | 'parry' | 'gust' | 'turns' | 'trick' | 'trots'>> = {
   ...HORN, blast: { ...HORN.blast, from: 11.5, warns: 855, lock: 260, again: 1300 }, toot: { ...HORN.toot }, slide: { ...HORN.slide }, plug: { ...HORN.plug },
-  further: 1.4, hits: { damage: 35, bounced: 20 }, parry: 180, gust: 14, turns: true,
+  further: 1.4, hits: { damage: 35, bounced: 20 }, parry: 180, gust: 14, turns: true, trick: { chance: 0.85, damage: 28, sooner: 700, waits: 1500, sidles: 1.6 }, trots: 2.4,
 };
 export const BLARES = { hp: 130 };
 const TAU = Math.PI * 2, apart = (a: number) => Math.abs(((a + Math.PI) % TAU + TAU) % TAU - Math.PI);
