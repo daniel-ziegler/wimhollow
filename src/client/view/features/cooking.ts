@@ -76,8 +76,8 @@ const ladle = () => join([soft(tube([[0, -0.1, 0.05], [0, 0.05, 0.05], [0, 0.3, 
 export const SOUPS: Record<Ingredient | 'water', Tones> = {
   water: [0x2f7f9c, 0x66bccb, 0xb6ecee], starberry: [0xa02a44, 0xec5560, 0xffa38e], dewberry: [0x44348a, 0x7b69cc, 0xb8abf2], cloudberry: [0xcf7430, 0xfbb04c, 0xffe19a],
   bellsquash: [0xb85a34, 0xf28d42, 0xffc27c], moonmorel: [0x6d74b8, 0xaebaf0, 0xe9efff], glowcap: [0x2f86a8, 0x62cfe0, 0xbdf7f0],
-  unicorn_carrot: [0xb8562c, 0xf58f45, 0xffcb8c], acorn_squash: [0x8a5a2c, 0xd99a45, 0xf6d08a], elderberry: [0x2c2458, 0x54479c, 0x9a90de], lantern_gourd: [0xb86a22, 0xf7ad3a, 0xffe08c], bilberry: [0x26407e, 0x4a78c8, 0x9cc4f4],
-  button_squash: [0xa98a3a, 0xeed773, 0xfff4b8], moon_truffle: [0x8a86ad, 0xd3d0ea, 0xf8f6ff], heartbeet: [0x7a1c4e, 0xc93a7c, 0xf490b4], buckwheat: [0x9a7440, 0xe2bd78, 0xfaeab8], edelweiss: [0x7f9a6a, 0xcfe0a8, 0xf6fbe0], starlit_fruit: [0xe08a2c, 0xffd45a, 0xfff6c4], grumble_honey: [0xc9702a, 0xf7a92e, 0xffdc7a], pilfered_sausage: [0x8f2f2c, 0xd9623f, 0xffa878], scrambled_egg: [0xd98a1e, 0xffd34a, 0xfff8d8], cloud_cheese: [0xb9a8d8, 0xfff1c4, 0xffffff],
+  unicorn_carrot: [0xb8562c, 0xf58f45, 0xffcb8c], acorn_squash: [0x8a5a2c, 0xd99a45, 0xf6d08a], elderberry: [0x2c2458, 0x54479c, 0x9a90de], bilberry: [0x26407e, 0x4a78c8, 0x9cc4f4],
+  heartbeet: [0x7a1c4e, 0xc93a7c, 0xf490b4], buckwheat: [0x9a7440, 0xe2bd78, 0xfaeab8], edelweiss: [0x7f9a6a, 0xcfe0a8, 0xf6fbe0], starlit_fruit: [0xe08a2c, 0xffd45a, 0xfff6c4], grumble_honey: [0xc9702a, 0xf7a92e, 0xffdc7a], pilfered_sausage: [0x8f2f2c, 0xd9623f, 0xffa878],
 };
 const disc = (tones: Tones) => bare(soft(new THREE.CylinderGeometry(1, 1, 0.02, 28), tones)), puff = (tones: Tones) => soft(new THREE.IcosahedronGeometry(1, 2), tones);
 const starShape = () => { const s = new THREE.Shape(Array.from({ length: 28 }, (_, i) => { const a = i / 28 * TAU, r = i % 2 ? 0.72 : 1; return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r); })); return bare(part(new THREE.ShapeGeometry(s), 0xffe9a0)); };
