@@ -1,5 +1,6 @@
 // The cave that comes up where a solved puzzle was: the view shows the puzzle as it sinks, the cave as it comes up there, and its door as it opens, and comes closer while you are inside. E at the old machine opens its crystal, which whirls and then gives what it kept.
 import { CAVE, caveIn, fromCave, hasCave, isInside, isUp, keepWalls, MACHINE, TIMES, type Old } from '../../../rules/cave';
+import { slabsUp } from '../../../rules/features/cairns';
 import type { ThingState } from '../../../rules/things';
 import { fightOf } from '../../fight';
 import { oldOn, oldStates } from '../../old-puzzles';
@@ -46,7 +47,8 @@ export const cave: StartScreen = app => {
       const states = oldStates(app.game);
       for (const c of all()) look = c.look(now, states.get(c.at.id)) ?? look;
       // This page walks by itself, so it needs their walls too.
-      keepWalls(app.game.land, null, caves.flatMap(({ at }) => { const state = states.get(at.id); return state ? [{ at, state }] : []; }));
+      const there = caves.flatMap(({ at }) => { const state = states.get(at.id); return state ? [{ at, state }] : []; });
+      keepWalls(app.game.land, null, there, slabsUp(there));
       if (look) app.look(look); else if (looking) app.look(null);
       looking = look !== null;
     },

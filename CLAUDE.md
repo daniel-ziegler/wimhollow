@@ -105,9 +105,9 @@ Show an early version as soon as it runs, and go back and forth on that. The che
 
 On the prototype, **N** sends a note to Claude with a picture, the spot, the gear and the version. `docs/notes.md` says how to read them.
 
-## Problems that players report
+## Feedback from players
 
-In the alpha, a flag beside the music button sends a few words from any player, and the team reads them at `/reports`. `docs/reports.md` says how, and what may be sent.
+In the alpha, the button "Feedback" beside the music button, and again on the screen at the end, sends what any player thinks or what broke, and the team reads it at `/reports`. `docs/reports.md` says how, and what may be sent.
 
 Whoever agrees to it in the alpha also sends how they play, and the team reads it at `/plays`. `docs/plays.md` says what, and what may never be sent.
 
@@ -147,7 +147,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | --- | --- | --- | --- |
 | The first puzzle | `puzzle.ts` | `puzzle.ts` | `puzzle.ts` |
 | The cairns, a second puzzle | `cairns.ts`, `cairn-stones.ts` | `cairns.ts` | `cairns.ts` |
-| How every puzzle comes out of the ground at its sign, and the small cave that comes up in the place of each and teaches, only on land with `divided` (`/?test=rising`, `/?stage=cave&puzzle=cairns1` for any of them). The one near the Wartlock is there once it is beaten, and gives the canoe (`/?stage=old-puzzle`) | `cave.ts`, `cave-doors.ts`, its places and times in `../cave.ts`, `puzzle.ts` | `cave.ts`, `cave-shapes.ts`, `ancient.ts`, `rising.ts`, the ground under people's feet in `client/view/discs.ts` | `cave.ts`, `tablet.ts`, `client/old-puzzles.ts` |
+| How every puzzle comes out of the ground at its sign, and the small cave that comes up in the place of each and teaches, all of it each person's own (`own-puzzles.ts`), only on land with `divided` (`/?test=rising`, `/?stage=cave&puzzle=cairns1` for any of them). The one near the Wartlock is there once it is beaten, and gives the canoe (`/?stage=old-puzzle`) | `cave.ts`, `cave-doors.ts`, its places and times in `../cave.ts`, `puzzle.ts` | `cave.ts`, `cave-shapes.ts`, `ancient.ts`, `rising.ts`, the ground under people's feet in `client/view/discs.ts` | `cave.ts`, `tablet.ts`, `client/old-puzzles.ts` |
 | Trees that would hide a puzzle go when a world starts | `views.ts` | | |
 | The crow that gives hints for rare finds | `crow.ts` | `crow.ts`, `crow-figure.ts` | `crow.ts` |
 | Chests, the key | `chest.ts` | `chest.ts` | |
@@ -214,7 +214,8 @@ Each feature has its own files, already connected. Change only your own feature'
 | The cliff around Ondalo's beach and its driftwood gate, which opens only from the beach, only on land with `beachGate` | `beach-gate.ts`, its land in `../trader-beach.ts` | `beach-gate.ts` | `beach-gate.ts`, `client/beach-gate.ts` |
 | What Ondalo asks people to grow and cook, only in worlds with gear (`/?test=requests`) | `requests.ts`, `../requests.ts` | | `requests.ts`, `trader.ts`, `ui/asks.ts` |
 | The ruined market: Ondalo's gift, the moon door that it opens, and the way there with Wim, only on land with `market` | `market.ts`, its land in `../market.ts` | `market.ts`, its pictures in `client/view/market/` | `market.ts`, `client/market.ts` |
-| The end of the alpha: the old lantern tower in the ruined market, the old people's spirits and the last screen (`/?stage=ending`) | `tower.ts` | `tower.ts`, shapes in `client/view/tower-shapes.ts` | `tower.ts`, `client/tower.ts` |
+| The end of the alpha on land with the larger market: with the power of the Tollstorm Wim rebuilds half of the ruined city, and then comes the last screen (`/?stage=ending`, and `&finished` for that screen at once) | `mending.ts` | `mending.ts`, the change itself in `client/view/market/market.ts` and `mend.ts` | `mending.ts` (`ended` is what runs last), `mending-sounds.ts`, `client/mending.ts` |
+| The ending of older land, such as `wide`: the old lantern tower in the ruined market and the old people's spirits | `tower.ts` | `tower.ts`, shapes in `client/view/tower-shapes.ts` | `tower.ts`, `client/tower.ts`, the screen itself in `client/ui/finished.ts` |
 | The eight large areas (Giant Trees, Glowing Deeps and so on), only in the world `wide` | `../areas-map.ts`, `../areas.ts` | `client/view/areas/` | |
 | Areas with one kind of enemy, and the imp camps, only in the world `wide` | `regions.ts` | `regions.ts` | |
 | What lies and lives in each area, only in the world `wide` | `area-mix.ts` | | |

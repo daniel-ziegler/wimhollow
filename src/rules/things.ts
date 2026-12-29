@@ -48,7 +48,7 @@ export const THINGS = {
   bramble: { name: 'Bramble', radius: s => (s.open ? 0 : 0.5), state: { gate: '', open: false, shape: 0, turn: 0 } },
   /** The cairn puzzle, see features/cairns.ts. moves lists the moves made in this step, and deal says which stones the last step had then. hint is the last move that the crow showed. place says which of them it is, see features/puzzle-places.ts. */
   cairns: { name: 'Cairns', radius: 0, state: { step: 0, moves: '', solved: false, deal: 0, hint: '', place: 'cairns1', /** As for gardens. */ gone: false, up: true, waits: false, cave: 0, by: 0 } },
-  cairn_slab: { name: 'Slab', radius: 0.5, state: { small: false, place: 'cairns1', /** It lies on the round stone that moves, which draws it. */ old: false } },
+  cairn_slab: { name: 'Slab', radius: 0.5, state: { small: false, place: 'cairns1' } },
   /** Any item lying in the world. While it is gone, until says when it comes back. See features/gathering.ts. */
   pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false, until: 0, /** An extra one that comes back only while this many play, and the id of the one it lies beside. */ group: 1, of: 0, /** Beside a pond, where it comes back sooner. */ pond: false }, use: s => (s.gone ? null : 'Take') },
   /** 0 is a planted seed, 1 a sprout, 2 has buds and 3 is ready to pick. until says when the next stage comes. See features/plants.ts. */
@@ -75,6 +75,8 @@ export const THINGS = {
   /** The door to the ruined market. Once somebody has put a moon piece into it, it stays open. See features/market.ts. */
   /** The lantern tower in the ruined market. Once lit it stays so, and the old people's spirits stand around it. See features/tower.ts. */
   lantern_tower: { name: 'Old lantern tower', radius: 0.95, state: { lit: false } },
+  /** The ruined market, once Wim's power reaches it. began says when. With done half of it stands again, and land.ts has other walls there. See features/mending.ts. */
+  old_city: { name: 'Old city', radius: 0, state: { began: 0, done: false } },
   /** One post of the gate at Ondalo's beach. All of them open together, for good. See features/beach-gate.ts. */
   beach_gate: { name: 'Driftwood gate', radius: s => (s.open ? 0 : 0.36), state: { open: false } },
   moon_door: { name: 'Moon door', radius: s => (s.open ? 0 : 1.35), state: { open: false } },

@@ -1,56 +1,73 @@
-// The one button with which players report a problem (docs/reports.md): a small window for a few words. It says all that goes with them.
-import { MOST_WORDS, REPORTS_PATH, type Report } from '../../rules/reports';
-import { AS_ALPHA, query, TRY } from '../address';
+// The one button with which players tell us what they think or what broke (docs/reports.md): a short form with beginnings of sentences. It says all that goes with them.
+import { MOST_LINE, REPORTS_PATH, sentences, STARTERS, type Report } from '../../rules/reports';
+import { AS_ALPHA, query, STAGE, TRY } from '../address';
 import { halt } from '../pace';
 import './report.css';
 
-/** Whether the button is there: in the alpha, and with ?report anywhere else, to try it (/?alone&report). */
-export const takesReports = () => !TRY && (AS_ALPHA || query.has('report'));
+/** Whether the button is there: in the alpha, at its end as a stage, and with ?report anywhere else, to try it (/?alone&report). */
+export const takesReports = () => !TRY && (AS_ALPHA || STAGE === 'ending' || query.has('report'));
 
-const FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><path d="M7 4.5h11l-2.6 4 2.6 4H7z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-const SAYS: Record<number, string> = { 429: 'Too many reports right now. Your words stay here, so try again in a few minutes.', 400: 'That couldn’t be sent. Try it in other words.', 413: 'That is too long. Try fewer words.' };
+const BUBBLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.5 4v-4H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M7.5 9h9M7.5 12.4h5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const SAYS: Record<number, string> = { 429: 'Too much feedback right now. Your words stay here, so try again in a few minutes.', 400: 'That couldn’t be sent. Try it in other words.', 413: 'That is too long. Try fewer words.' };
+
+/** Opens the form from the screen at the end of the game. sent: once it has arrived. null where players can't send anything. */
+let opens: ((sent: () => void) => void) | null = null, shown = false;
+export const feedback = { get open() { return opens; }, get isOpen() { return shown; } };
 
 /** pauses: whether the world is only theirs, so that it stands still while they write. */
 export function offerReport(pauses: boolean, where: () => Pick<Report, 'x' | 'z' | 'world'>, say: (text: string) => void) {
-  const way = document.createElement('button'), back = document.createElement('div'), box = document.createElement('form'), title = document.createElement('h2'), label = document.createElement('label'), words = document.createElement('textarea');
+  const way = document.createElement('button'), back = document.createElement('div'), box = document.createElement('form'), title = document.createElement('h2'), asks = document.createElement('p');
   const sent = document.createElement('p'), wrong = document.createElement('p'), ends = document.createElement('div'), no = document.createElement('button'), go = document.createElement('button');
   way.type = no.type = 'button'; go.type = 'submit';
-  way.id = 'report-way'; way.innerHTML = FLAG; way.title = 'Report a problem'; way.setAttribute('aria-label', way.title);
+  way.id = 'report-way'; way.innerHTML = `${BUBBLE}Feedback`; way.title = 'Tell us what you think';
   back.id = 'report'; back.hidden = true;
-  box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', 'report-title');
-  title.id = 'report-title'; title.textContent = way.title;
-  label.textContent = 'What went wrong?'; words.maxLength = MOST_WORDS; words.rows = 4; words.required = true; label.append(words);
+  box.tabIndex = -1; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'report-title');
+  title.id = 'report-title'; title.textContent = 'What do you think?';
+  asks.textContent = 'Finish any of these. Skip the rest.';
+  const lines = STARTERS.map(({ begins, ends }) => {
+    const label = document.createElement('label'), words = document.createElement('textarea');
+    words.maxLength = MOST_LINE; words.rows = 1; words.setAttribute('aria-label', ends ? `${begins} … ${ends}` : begins);
+    label.append(begins, words, ...(ends ? [ends] : []));
+    return { label, words };
+  });
   sent.className = 'sent'; wrong.className = 'wrong'; wrong.setAttribute('role', 'alert');
   no.textContent = 'Cancel'; go.textContent = 'Send'; ends.className = 'ends'; ends.append(no, go);
-  box.append(title, label, sent, wrong, ends); back.append(box); document.body.append(back);
+  box.append(title, asks, ...lines.map(l => l.label), sent, wrong, ends); back.append(box); document.body.append(back);
   document.getElementById('small-ways')?.append(way);
 
-  /** Where it happened: from when the window opened, because a shared world goes on behind it. */
-  let about = { x: 0, z: 0, world: '', build: '' }, busy = false;
-  const show = (open: boolean) => { back.hidden = !open; if (pauses) halt(open, back); if (open) words.focus(); else words.blur(); };
-  way.addEventListener('click', () => {
+  /** Where it was: from when the form opened, because a shared world goes on behind it. */
+  let about = { x: 0, z: 0, world: '', build: '' }, busy = false, arrived: (() => void) | null = null;
+  const show = (open: boolean) => {
+    back.hidden = !open; shown = open;
+    if (pauses) halt(open, back);
+    if (open) { window.dispatchEvent(new Event('blur')); /* lets go of every key */ /* A finger would bring up the keyboard over half the form. */ (matchMedia('(pointer: coarse)').matches ? box : lines[0]!.words).focus(); }
+    else if (document.activeElement instanceof HTMLElement && back.contains(document.activeElement)) document.activeElement.blur();
+  };
+  const begin = (then: typeof arrived) => {
     const { x, z, world } = where();
-    about = { x: Math.floor(x), z: Math.floor(z), world, build: __BUILD__ };
-    sent.textContent = `We also get the place where you are on the map (${about.x}, ${about.z}) and the version of the game (${about.build.slice(0, 7)}). Not your name. Please don’t write anything private.`;
-    wrong.textContent = ''; way.blur(); show(true);
-  });
+    arrived = then; about = { x: Math.floor(x), z: Math.floor(z), world, build: __BUILD__ };
+    sent.textContent = `We also get your place on the map (${about.x}, ${about.z}), the game’s version (${about.build.slice(0, 7)})${then ? ' and that you finished the playtest' : ''}. Not your name. Please don’t write anything private.`;
+    wrong.textContent = ''; show(true);
+  };
+  opens = begin;
+  way.addEventListener('click', () => { way.blur(); begin(null); });
   no.addEventListener('click', () => show(false));
   back.addEventListener('pointerdown', e => { e.stopPropagation(); if (e.target === back) show(false); });
   back.addEventListener('wheel', e => e.stopPropagation());
-  // The game hears nothing of what is typed. It still hears a key let go, or someone would walk on.
-  back.addEventListener('keydown', e => {
-    e.stopPropagation();
-    if (e.isComposing) return;
-    if (e.code === 'Escape') { e.preventDefault(); show(false); }
-    else if (e.key === 'Enter' && !e.shiftKey && e.target === words && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); if (!e.repeat) box.requestSubmit(); }
-  });
+  // Every other key is kept from the game in pace.ts. It still hears a key let go, or someone would walk on.
+  back.addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Escape' && !e.isComposing) { e.preventDefault(); show(false); } });
   box.addEventListener('submit', e => {
     e.preventDefault();
-    if (busy || !words.value.trim()) return;
+    if (busy) return;
+    const text = sentences(lines.map(l => l.words.value), arrived !== null);
+    if (!text) { wrong.textContent = 'Finish at least one of them first.'; return; }
     busy = go.disabled = true; wrong.textContent = '';
-    void fetch(REPORTS_PATH, { method: 'POST', body: JSON.stringify({ text: words.value, ...about } satisfies Report), signal: AbortSignal.timeout(15_000) }).then(r => r.status, () => 0).then(status => {
+    void fetch(REPORTS_PATH, { method: 'POST', body: JSON.stringify({ text, ...about } satisfies Report), signal: AbortSignal.timeout(15_000) }).then(r => r.status, () => 0).then(status => {
       busy = go.disabled = false;
-      if (status === 200) { words.value = ''; show(false); say('Thank you! Your report is with us.'); } else wrong.textContent = SAYS[status] ?? 'No answer right now. Your words stay here, so try again in a moment.';
+      if (status !== 200) { wrong.textContent = SAYS[status] ?? 'No answer right now. Your words stay here, so try again in a moment.'; return; }
+      for (const { words } of lines) words.value = '';
+      show(false);
+      if (arrived) arrived(); else say('Thank you! Your feedback is with us.');
     });
   });
 }
