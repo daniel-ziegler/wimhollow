@@ -20,7 +20,7 @@ export function whyNoRoom(board: Board, item: ItemId | null, cells: readonly Cel
   if (!cells.every(inField)) return 'Over the edge';
   if (!item) return 'A pocket needs a free square';
   const pockets = pocketsIn(board), on = cells.filter(c => pockets.has(keyOf(...c))).length;
-  if (pieceOf(item)!.free) return on ? 'Gear goes beside the white pockets' : 'Something is in the way';
+  if (pieceOf(item)!.free) return on ? pieceOf(item)!.conducts ? 'Only on the purple field' : 'Gear goes beside the white pockets' : 'Something is in the way';
   return on === cells.length ? 'Something is in the way' : on ? 'All of it needs white pockets' : 'Only in the white pockets';
 }
 
