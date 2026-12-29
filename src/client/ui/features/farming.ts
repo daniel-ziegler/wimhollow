@@ -1,6 +1,6 @@
 // The wheel for choosing a seed is in seed-wheel.ts, and the menu for trinkets in trinkets.ts. The pail: E fills it at the water and waters a planter. And a sign over a plant that still grows, with how long it takes.
 import { USE_REACH } from '../../../rules/config';
-import { bedOf, cropInfo, cropOf, isRipe, isNightly, isWet, bestSickle, PAILS, pailOf, RAIN_CHAIN, ripeAt, soilOf, type PailId } from '../../../rules/crops';
+import { bedOf, cropInfo, cropOf, isRipe, isNightly, isWet, bestSickle, PAILS, pailOf, RAIN_CHAIN, ripeAt, soilOf, WATER, type PailId } from '../../../rules/crops';
 import { byWater, isChoose, isReap, isSharp, isThirsty, type FarmingNews } from '../../../rules/features/farming';
 import { rainAt } from '../../../rules/rain';
 import { ITEMS } from '../../../rules/items';
@@ -19,7 +19,8 @@ import './farming.css';
 
 /** How close you are for the sign, how near an angry enemy hides it all, and how high things float over a planter. */
 const SIGN = 1.7, ANGRY = 5, OVER = 0.95, SIGN_OVER = 1.75, CHAIN_SIGN = 3.1, CHAIN_OVER = 3.05;
-const DROP = '<svg viewBox="0 0 10 13" role="img" aria-label="Watered"><path d="M5 0C6 3 10 5.5 10 8.5A5 4.5 0 0 1 0 8.5C0 5.5 4 3 5 0Z"/></svg>';
+/** A drop for each day that a plant was watered: the more there are, the faster it grows. They are pale while its soil is dry, because then they don't help. */
+const streak = (days: number, wet: boolean) => (days ? `<b class="streak ${wet ? '' : 'dry'}" role="img" aria-label="Watered on ${days} of ${WATER.most} days${wet ? '' : ', dry now'}">${Array.from({ length: WATER.most }, (_, i) => `<svg viewBox="0 0 10 13" ${i < days ? 'class="on"' : ''}><path d="M5 0C6 3 10 5.5 10 8.5A5 4.5 0 0 1 0 8.5C0 5.5 4 3 5 0Z"/></svg>`).join('')}</b>` : '');
 
 /** How much water is left in the pail, in words. */
 const left = (water: number, pours: number) => (water ? `${water} of ${pours} waterings left` : 'Empty. Fill it at any water.');
@@ -86,7 +87,7 @@ export const farming: StartScreen = app => {
       const plant = wheel.isOpen || menu.isOpen || busy() ? null : nearest(SIGN, p => cropOf(p) !== null && !isRipe(p));
       app.pin(sign, plant && { x: plant.x, y: SIGN_OVER, z: plant.z });
       if (!plant) return;
-      const now = Date.now(), text = `${isWet(plant, now) ? DROP : ''}<span>${ITEMS[cropInfo(cropOf(plant)!).fruit].name}: ${daysLeft(ripeAt(plant) - now)}</span>${isNightly(soilOf(plant)) ? `<span class="dark">${MOON}At night or shaded</span>` : ''}`;
+      const now = Date.now(), text = `${streak(Math.min(WATER.most, Number(plant.state.days)), isWet(plant, now))}<span>${ITEMS[cropInfo(cropOf(plant)!).fruit].name}: ${daysLeft(ripeAt(plant) - now)}</span>${isNightly(soilOf(plant)) ? `<span class="dark">${MOON}At night or shaded</span>` : ''}`;
       if (sign.dataset.text !== text) { sign.dataset.text = text; sign.innerHTML = text; }
     },
   };

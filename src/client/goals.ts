@@ -135,7 +135,9 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
   return solved < puzzles.length ? [...old, { text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', about: 'now.puzzles', places: () => [] }] : old;
 }
 /** What you do for each step of farming and cooking (rules/features/farm-steps.ts), in short, for when it is done. */
-const FARMED: Readonly<Record<FarmStep, string>> = { pick: 'Pick a plant that grows wild', plant: 'Plant your new seed', water: 'Water your plant', book: 'Read the recipe book', cook: 'Cook your first dish', grow: 'Upgrade your cooking fire' };
+const FARMED: Readonly<Record<FarmStep, string>> = { pick: 'Pick a plant that grows wild', plant: 'Plant your new seed', water: 'Water your plant', book: 'Read the recipe book', cook: 'Cook your first dish', grow: 'Upgrade your cooking fire', kitchen: `Build a ${STATION[2]!.name}`, oven: `Build a ${STATION[3]!.name}` };
+/** Which step of the station each of these is about, and the line of Wim's that all of them share. */
+const GROWS: Partial<Record<FarmStep, number>> = { grow: 2, kitchen: 3, oven: 4 };
 /** The step that each game was at, the one that was done just before, and when. */
 const FARMS = new WeakMap<Game, { step: FarmStep | 'done'; last: FarmStep | null; at: number }>();
 /** After the first trail: one small thing after the other, from the first berry to a better kitchen. Beside the way through the game, so it comes last in the list. */
@@ -145,7 +147,9 @@ function farmGoal(game: Game, { farm }: GoalsNews): Goal[] {
   if (before?.step !== farm) FARMS.set(game, { step: farm, last: before && before.step !== 'done' ? before.step : null, at: now });
   const { last, at } = FARMS.get(game)!;
   const did: Goal[] = last && now - at < TICKED ? [{ text: FARMED[last], done: true, id: `farm.${last}`, places: () => [] }] : [];
-  return farm === 'done' ? did : [...did, { ...farmNow(game, farm), done: false, id: `farm.${farm}`, about: `now.${farm}`, aside: true, ...(farm === 'pick' && { leads: 'new.farm' }) }];
+  // The metal for the last kitchen lies on the mountain, so that goal waits until you have found some.
+  if (farm === 'done' || (farm === 'oven' && !game.bag.dawnsilver)) return did;
+  return [...did, { ...farmNow(game, farm), done: false, id: `farm.${farm}`, about: farm === 'kitchen' || farm === 'oven' ? 'now.grow' : `now.${farm}`, aside: true, ...(farm === 'pick' && { leads: 'new.farm' }) }];
 }
 /** The words say the very next thing to do, so they change with what you have. */
 function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'places'> {
@@ -174,10 +178,10 @@ function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'pla
       if (have === all || things.some(t => t.kind === 'cooking_fire' && t.state.mix)) return { text: 'Cook your first dish at your cooking fire', places: fire };
       return { text: `Gather for ${itemInfo(dish).name}: ${listed(needs.map(([item, of]) => `${of} ${itemInfo(item).name}`))}`, count: `${have}/${all}`, places: near(t => { const crop = wildCrop(t); return crop !== null && missing.includes(CROPS[crop].fruit) && !t.state.gone; }) };
     }
-    case 'grow': {
-      const { name, dishes, needs } = STATION[1]!, made = cookbook.book.made.length, short = listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of);
-      if (made < dishes) return { text: `Cook ${dishes} different dishes, to upgrade your cooking fire`, count: `${made}/${dishes}`, places: fire };
-      return short.length ? { text: `Gather for the ${name}: ${listed(short.map(([item, of]) => `${of} ${itemInfo(item).name}`))}`, places: nowhere } : { text: `Upgrade your cooking fire to the ${name}`, places: fire };
+    case 'grow': case 'kitchen': case 'oven': {
+      const { name, dishes, needs } = STATION[GROWS[step]! - 1]!, station = step === 'grow' ? 'cooking fire' : 'cooking station', made = cookbook.book.made.length, short = listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of);
+      if (made < dishes) return { text: `Cook ${dishes} different dishes, to upgrade your ${station}`, count: `${made}/${dishes}`, places: fire };
+      return short.length ? { text: `Gather for the ${name}: ${listed(short.map(([item, of]) => `${of} ${itemInfo(item).name}`))}`, places: nowhere } : { text: `Upgrade your ${station} to the ${name}`, places: fire };
     }
   }
 }

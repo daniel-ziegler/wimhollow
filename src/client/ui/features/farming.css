@@ -1,7 +1,10 @@
 /* Over a plant in a planter that still grows: what it is and how long it takes. */
 #crop-sign, #chain-sign { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #1d1830cc; color: #fff8e4; font-size: 14px; font-weight: 600; white-space: nowrap; pointer-events: none; }
 #crop-sign[hidden], #chain-sign[hidden] { display: none; }
-#crop-sign svg { width: 10px; height: 13px; fill: #8fd8f0; }
+#crop-sign .streak { display: flex; gap: 2px; }
+#crop-sign .streak svg { width: 9px; height: 12px; fill: #6d6680; }
+#crop-sign .streak .on { fill: #8fd8f0; }
+#crop-sign .streak.dry .on { fill: #8fd8f073; }
 #crop-sign .dark { display: flex; align-items: center; gap: 4px; color: #c9d0ff; }
 #crop-sign .dark svg { width: 12px; height: 12px; fill: #c9d0ff; }
 /* On a pail, on the bar and in the bag: one drop for each watering that is left. */
