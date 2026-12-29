@@ -2,7 +2,7 @@
 // saved for that: where they mean to go follows the time of day, so everyone sees the same. What they say and know is in rules/folk/.
 import type { Adventure } from '../adventure';
 import { phaseAt, ROUND_MS } from '../daytime';
-import { keep, keptOf, meet, say, tellState } from '../folk/talks';
+import { choose, keep, keptOf, meet, say, tellState } from '../folk/talks';
 import type { Land } from '../land';
 import type { WorldMap } from '../map';
 import type { Player } from '../world';
@@ -104,10 +104,11 @@ export const folk: Feature = {
       if (kept.stage === 'lent' && !kept.found) keep(adventure, key, { ...kept, found: true });
     }
   },
-  ask(adventure, player, { meets, to, says, reunited }) {
+  ask(adventure, player, { meets, to, says, picks, reunited }) {
     const isFolk = (who: unknown): who is FolkName => who === 'moth' || who === 'heron';
     if (isFolk(meets) && isNear(adventure, player, meets)) meet(adventure, player, meets, isDarkIn(adventure));
     else if (isFolk(to) && typeof says === 'string' && isNear(adventure, player, to)) say(adventure, player, to, says, () => isDarkIn(adventure));
+    else if (isFolk(to) && typeof picks === 'string' && isNear(adventure, player, to)) choose(adventure, player, to, picks, () => isDarkIn(adventure));
     else if (reunited === true) {
       // The browser draws how the sister follows, so it says when they are there. The way there and back is checked here.
       const key = adventure.key(player), kept = keptOf(adventure, key);
