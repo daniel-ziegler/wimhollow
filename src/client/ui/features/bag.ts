@@ -303,6 +303,9 @@ export const bag: StartScreen = app => {
     drawn.set(where, html);
     const at = where.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.at : undefined;
     const scroll = where.querySelector('.pockets')?.scrollTop ?? 0, of = where.querySelector<HTMLElement>('[data-of]')?.dataset.of, read = where.querySelector('.tells')?.scrollTop ?? 0;
+    // The patchwork has more than a thousand pieces. Taken out first, they aren't styled once more only to go.
+    const board = boardPage()?.element;
+    if (board && where.contains(board)) board.remove();
     where.innerHTML = html;
     const again = at ? where.querySelector<HTMLElement>(`[data-at="${at}"]`) : null;
     again?.focus({ preventScroll: true });
