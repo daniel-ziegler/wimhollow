@@ -21,7 +21,6 @@ chalk.fragmentShader = chalk.fragmentShader.replace(/void main\(\) \{[^]*$/, 'vo
 
 /** Pictures of an item that looks different at times, by the name of their file. */
 const MORE: Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }> = {
-  ...Object.fromEntries((['flow','twist','braid'] as const).flatMap(w => (['pale','blue','violet','golden'] as const).map(k => [`x-${w}-${k}`, () => silkPicture(k, w)]))),
   pale_silk: () => silkPicture('pale'), blue_silk: () => silkPicture('blue'), violet_silk: () => silkPicture('violet'), golden_silk: () => silkPicture('golden'),
   'harvest_sickle-amber': () => harvestSickle('whet_amber'), 'harvest_sickle-silver': () => harvestSickle('whet_silver'), 'pail-full': () => ({ solid: pail(1) }), 'pail_lily-full': () => ({ solid: lilyPail(1) }) };
 const shapeOf = (item: ItemId) => (OTHERS[item] ?? MORE[item] ?? ITEM_SHAPES[item])();
