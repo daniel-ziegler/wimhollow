@@ -11,7 +11,7 @@ const given = process.argv.slice(2), take = name => { const at = given.indexOf(`
 const url0 = take('url'), only = take('only')?.split(','), parts = take('parts')?.split(',') ?? ['links', 'plain', 'next', 'return', 'rest'], ALL = given.includes('--all'), LOG = given.includes('--log'), QUICK = given.includes('--quick');
 const { FRESH } = await import('../../src/client/fresh.ts'), { module: { FRESH_REST } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-rest.ts', import.meta.url)));
 /** What another entry asks about too isn't offered by itself. */
-const covered = new Set(FRESH.filter(f => !f.old).flatMap(f => f.covers ?? [])), waits = f => !f.old && !covered.has(f.id);
+const covered = new Set(FRESH.flatMap(f => f.covers ?? [])), waits = f => !f.old && !covered.has(f.id);
 const offered = FRESH.filter((f, i) => (ALL || waits(f)) && FRESH.findIndex(o => o.id === f.id) === i && (!only || only.includes(f.id)));
 /** What makes an entry's own link do something more than another's. */
 const sort = f => [f.ally, f.mix && 'mix', f.remade && 'remade', f.food && 'food', f.waves && 'waves', f.sews && 'sews', /board\./.test(f.feel) && 'board', /wartlock|seamantis|bellwether/.test(f.fight) && 'giant', /only\./.test(f.fight) && 'only'].filter(Boolean).join();
