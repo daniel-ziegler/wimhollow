@@ -1,7 +1,7 @@
 // Trading with Ondalo: a click or tap on it, or E next to it. It says hello in a bubble, and then its wares open. They close when you walk away.
 // Also the Homeward Button: with it in hand, E or the button over your head takes you home. The rules are in rules/features/trader.ts.
-import { DEEPER, holds, itemInfo, listItems } from '../../../rules/items';
-import { WARES, type Ware } from '../../../rules/features/trader';
+import { DEEPER, holds, spacesIn, itemInfo, listItems, type ItemId } from '../../../rules/items';
+import { priceOf, WARES, type Ware } from '../../../rules/features/trader';
 import { fightOf } from '../../fight';
 import { hasMoonPiece, moonDoor } from '../../market';
 import { traderIn } from '../../trader';
@@ -16,8 +16,11 @@ import './trader.css';
 
 const SAYS = 'Oh, it’s been a while since I’ve had someone to trade with. Come look at my wares.';
 const ABOUT: Readonly<Record<Ware, string>> = { homeward_button: 'Press it anywhere, and it takes you home in a blink. It never wears out.', deeper_backpack: 'Nine more spaces for everything you carry.' };
+/** Why it wants the rarest thing in a price. */
+const WHY: { readonly [I in ItemId]?: string } = { beeswax: 'Wax keeps the rain out of my pack.', bell_petal: 'I woke up in a flower just like this one.' };
+const NTH = ['first', 'second', 'third'];
 /** What it says once you have it. */
-const YOURS: Readonly<Record<Ware, string>> = { homeward_button: 'Yours. Take it in hand and press it to go home.', deeper_backpack: 'Yours. Your bag has nine more spaces now.' };
+const YOURS: Readonly<Record<Ware, string>> = { homeward_button: 'Yours. Take it in hand and press it to go home.', deeper_backpack: 'All three are yours. Your bag can’t get any deeper.' };
 const GIFT = 'This is something I found in the forest. Not sure it has any use.';
 /** Where it comes from, on a page of its own beside its wares. Becca's story. */
 const WHO = ['I woke up in a flower, some decades ago. Nobody was there to say good morning.', 'So I started walking, and picked up whatever I found.', 'Now my bag is full, and I like company. So I trade.'];
@@ -69,7 +72,7 @@ export const trader: StartScreen = app => {
   function close() { gives = null; if (open) met = performance.now(); since = null; open = false; wares.hidden = true; drawn = ''; app.pin(bubble, null); }
   function show() {
     open = true; wares.hidden = false; thanks = '';
-    page = canBring(game.bag) || (Object.keys(WARES) as Ware[]).every(ware => game.bag[ware]) ? 'asks' : 'trade';
+    page = canBring(game.bag) || (Object.keys(WARES) as Ware[]).every(ware => !priceOf(ware, game.bag)) ? 'asks' : 'trade';
     if (!asks.now) app.ask('requests', { hear: true });
     draw();
   }
@@ -78,8 +81,8 @@ export const trader: StartScreen = app => {
     if (!open) return;
     const { bag } = game, ready = canBring(bag), tab = (id: typeof page, name: string) => `<button type="button" data-page="${id}" aria-pressed="${page === id}">${name}</button>`, head = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><h2>Ondalo</h2><div class="tabs">${tab('trade', 'Wares')}${tab('asks', `Requests${ready ? `<b aria-label="${ready} you can fill">${ready}</b>` : ''}`)}${tab('who', 'Story')}</div>`;
     const html = page === 'who' ? `${head}<div class="who">${WHO.map(line => `<p>${line}</p>`).join('')}</div></div>` : page === 'asks' ? `${head}${askCards(bag, thanks)}</div>` : `${head}<div class="all">${(Object.keys(WARES) as Ware[]).map(ware => {
-      const needs = WARES[ware], has = !!bag[ware];
-      return `<article class="${has ? 'yours' : ''}"><div class="art">${picture(ware, false, true)}${ware === 'deeper_backpack' ? `<b>+${DEEPER}</b>` : ''}</div><div><h3>${itemInfo(ware).name}</h3><p>${has ? YOURS[ware] : ABOUT[ware]}</p></div>${has ? '' : `<div class="pay">${listItems(needs).map(([item, of]) => `<span class="${(bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}" aria-label="${itemInfo(item).name}: ${bag[item] ?? 0} of ${of}">${picture(item, false, true)}${bag[item] ?? 0}/${of}</span>`).join('')}<button type="button" data-ware="${ware}" ${holds(bag, needs) ? '' : 'disabled'}>Trade</button></div>`}</article>`;
+      const needs = priceOf(ware, bag), had = bag[ware] ?? 0, of = WARES[ware].length, why = needs && listItems(needs).map(([item]) => WHY[item]).findLast(line => line);
+      return `<article class="${needs ? '' : 'yours'}"><div class="art">${picture(ware, false, true)}${ware === 'deeper_backpack' ? `<b>+${DEEPER}</b>` : ''}</div><div><h3>${itemInfo(ware).name}</h3><p>${needs ? ABOUT[ware] : YOURS[ware]}</p>${needs && of > 1 ? `<p class="nth"><span aria-hidden="true">${WARES[ware].map((_, i) => `<u class="${i < had ? 'on' : ''}"></u>`).join('')}</span>The ${NTH[had]} of three: ${spacesIn(bag)} spaces become ${spacesIn(bag) + DEEPER}.</p>` : ''}</div>${needs ? `<div class="pay">${why ? `<q>${why}</q>` : ''}<div>${listItems(needs).map(([item, of]) => `<span class="${(bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}" aria-label="${itemInfo(item).name}: ${bag[item] ?? 0} of ${of}">${picture(item, false, true)}${bag[item] ?? 0}/${of}</span>`).join('')}</div><button type="button" data-ware="${ware}" ${holds(bag, needs) ? '' : 'disabled'}>Trade</button></div>` : ''}</article>`;
     }).join('')}</div></div>`;
     if (html === drawn) return;
     const top = wares.querySelector('.in')?.scrollTop ?? 0;
@@ -88,7 +91,7 @@ export const trader: StartScreen = app => {
   }
   wares.addEventListener('click', e => {
     const on = e.target as Element, ware = on.closest<HTMLElement>('[data-ware]')?.dataset.ware, bring = on.closest<HTMLElement>('[data-bring]')?.dataset.bring, to = on.closest<HTMLElement>('[data-page]')?.dataset.page;
-    if (on.closest('.shut')) leave(); else if (ware) app.ask('trader', { trade: ware }); else if (bring) app.ask('requests', { bring }); else if (to) { page = to === 'asks' || to === 'who' ? to : 'trade'; thanks = ''; drawn = ''; draw(); wares.querySelector('.in')!.scrollTop = 0; }
+    if (on.closest('.shut')) leave(); else if (ware) { if (e.detail < 2) app.ask('trader', { trade: ware, has: game.bag[ware as Ware] ?? 0 }); } else if (bring) app.ask('requests', { bring }); else if (to) { page = to === 'asks' || to === 'who' ? to : 'trade'; thanks = ''; drawn = ''; draw(); wares.querySelector('.in')!.scrollTop = 0; }
     // So that the keys reach the game again.
     (document.activeElement as HTMLElement | null)?.blur();
   });
