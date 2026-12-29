@@ -1,29 +1,51 @@
-// A small sign at the left end of an enemy's health bar for each step above a Grunt: a seed, a ring of thorns, a face with horns, golden horns, a crown. Each goes with what has grown on the body (`LOOKS` in rank-looks.ts).
+// A small sign at the left end of an enemy's health bar for each step above a Grunt: a seed, a ring of thorns, a horned mask, a golden one with four horns, and a dark one with a crown. Each goes with what has grown on the body (`LOOKS` in rank-looks.ts).
 // Every sign has an outline and a color of its own, so that it can be told apart in a crowd, where nobody counts. The level of a Champion is only on the card for pointing at one.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tierOf, type TierId } from '../../../rules/features/kinds/ranks';
 import { COLORS, INK } from '../palette';
 
-/** In tiles: the dark line around a sign, and how far its middle is from the end of the bar. */
-const LINE = 0.032, BESIDE = 0.1;
+/** In tiles: the dark line around a sign, and how far its middle is from the marks of the bar. */
+const LINE = 0.03, BESIDE: Readonly<Record<TierId, number>> = { grunt: 0, scrapper: 0.11, veteran: 0.15, elite: 0.2, master: 0.27, champion: 0.34 };
 type Dot = readonly [x: number, y: number];
-interface Piece { points: readonly Dot[]; color: number }
+/** bare: without a line around it, for what is painted on another piece. */
+interface Piece { points: readonly Dot[]; color: number; bare?: true }
 
 const around = (count: number, r: (i: number) => number): Dot[] => Array.from({ length: count }, (_, i) => { const a = i / count * Math.PI * 2; return [Math.sin(a) * r(i), Math.cos(a) * r(i)]; });
-const disc = (r: number, y = 0): Dot[] => around(20, () => r).map(([px, py]) => [px, py + y]);
-/** A pair of horns that curve up from the sides of a face. */
-const horns = (long: number, thick: number, color: number): Piece[] => [-1, 1].map(s => ({ color, points: ([[0.03, 0.045], [0.085, -0.02], [0.1 + long * 0.45, 0.02 + long * 0.35], [0.085 + long * 0.4, 0.05 + long], [0.09 + long * 0.45 - thick, 0.05 + long * 0.5], [0.075, 0.075]] as const).map(([x, y]): Dot => [s * x, y]) }));
+/** The same on both sides. */
+const both = (points: readonly Dot[], color: number, bare?: true): Piece[] => [-1, 1].map(s => ({ color, bare, points: points.map(([x, y]): Dot => [s * x, y]) }));
+/** A pair of horns along a curve from a to c, bent toward b, which get thinner to a point. */
+function horns(a: Dot, b: Dot, c: Dot, thick: number, color: number, light: number): Piece[] {
+  const steps = 9, at = (t: number): Dot => [0, 1].map(k => a[k]! * (1 - t) ** 2 + 2 * b[k]! * t * (1 - t) + c[k]! * t * t) as unknown as Dot;
+  const side = (s: number, from = 0) => Array.from({ length: steps + 1 }, (_, i): Dot => {
+    const t = from + (1 - from) * i / steps, [x, y] = at(t), [u, v] = at(Math.min(1, t + 0.01)), [p, q] = at(Math.max(0, t - 0.01)), long = Math.hypot(u - p, v - q), r = s * thick * (1 - t) ** 0.7;
+    return [x - (v - q) / long * r, y + (u - p) / long * r];
+  });
+  return [...both([...side(1), ...side(-1).reverse().slice(1)], color), ...both([...side(1, 0.15), ...side(0.1, 0.15).reverse().slice(1)], light, true)];
+}
+/** A cross face with a pointed chin and slanted eyes. wide: half of it. */
+const face = (wide: number, y: number, shade: number, light: number, eyes: number): Piece[] => [
+  { color: shade, points: ([[-0.62, 0.8], [0, 0.62], [0.62, 0.8], [1, 0.2], [0.72, -0.5], [0, -1.15], [-0.72, -0.5], [-1, 0.2]] as const).map(([x, up]): Dot => [x * wide, y + up * wide]) },
+  { color: light, bare: true, points: ([[-0.62, 0.8], [0, 0.62], [0, -1.15], [-0.72, -0.5], [-1, 0.2]] as const).map(([x, up]): Dot => [x * wide, y + up * wide]) },
+  ...both(([[0.14, -0.12], [0.76, 0.32], [0.62, -0.14], [0.3, -0.3]] as const).map(([x, up]): Dot => [x * wide, y + up * wide]), eyes, true),
+];
 
-const { golds, teals, violets, corals, woods } = COLORS, IVORY = 0xfff3dc;
+const { golds, teals, violets, corals, woods } = COLORS, IVORY = 0xfff3dc, BONE = 0xd9c3a0;
 const SIGNS: Readonly<Record<Exclude<TierId, 'grunt'>, readonly Piece[]>> = {
-  scrapper: [{ points: disc(0.068), color: woods[3] }],
-  veteran: [{ points: around(16, i => (i % 2 ? 0.08 : 0.145)), color: teals[2] }, { points: disc(0.045), color: teals[3] }],
-  elite: [...horns(0.12, 0.05, IVORY), { points: disc(0.095, -0.02), color: violets[2] }],
-  master: [...horns(0.18, 0.055, golds[2]), { points: disc(0.1, -0.02), color: golds[1] }],
+  scrapper: [{ points: [[0, 0.105], [0.085, 0], [0, -0.105], [-0.085, 0]], color: woods[2] }, { points: [[0, 0.105], [0, -0.105], [-0.085, 0]], color: woods[3], bare: true }],
+  veteran: [{ points: around(16, i => (i % 2 ? 0.088 : 0.165)), color: teals[2] }, { points: around(8, i => (i % 2 ? 0.05 : 0.075)), color: teals[0], bare: true }, { points: around(12, () => 0.038), color: teals[3], bare: true }],
+  elite: [...horns([0.06, 0.06], [0.24, 0.04], [0.2, 0.27], 0.05, BONE, IVORY), ...face(0.13, -0.035, violets[1], 0xa594f0, IVORY)],
+  master: [
+    ...horns([0.08, -0.02], [0.24, -0.08], [0.27, 0.06], 0.036, golds[0], golds[1]), ...horns([0.06, 0.07], [0.28, 0.08], [0.2, 0.34], 0.056, golds[1], golds[2]),
+    ...face(0.14, -0.035, golds[1], golds[2], corals[0]),
+  ],
   champion: [
-    { points: [[-0.15, -0.1], [-0.2, 0.12], [-0.095, 0.035], [0, 0.18], [0.095, 0.035], [0.2, 0.12], [0.15, -0.1]], color: golds[1] },
-    { points: disc(0.042, -0.025), color: corals[2] },
+    ...horns([0.1, -0.05], [0.29, -0.12], [0.33, 0.06], 0.04, golds[0], golds[1]), ...horns([0.1, 0.06], [0.33, 0.07], [0.31, 0.33], 0.056, golds[1], golds[2]),
+    ...face(0.155, -0.065, 0x43254f, 0x65386c, 0xffb347),
+    // Its crown, with a gem in the middle.
+    { points: [[-0.13, 0.05], [-0.175, 0.23], [-0.075, 0.15], [0, 0.32], [0.075, 0.15], [0.175, 0.23], [0.13, 0.05], [0, 0.02]], color: golds[1] },
+    { points: [[-0.13, 0.05], [-0.175, 0.23], [-0.075, 0.15], [0, 0.32], [0, 0.02]], color: golds[2], bare: true },
+    { points: [[0, 0.17], [0.045, 0.11], [0, 0.05], [-0.045, 0.11]], color: corals[2], bare: true },
   ],
 };
 
@@ -41,8 +63,8 @@ export function badgeOf(rank: number): THREE.BufferGeometry | null {
   const tier = tierOf(rank);
   if (tier === 'grunt') return null;
   let shape = known.get(tier);
-  if (!shape) known.set(tier, shape = mergeGeometries(SIGNS[tier].flatMap(piece => [...lined(piece), filled(piece)]))!);
+  if (!shape) known.set(tier, shape = mergeGeometries(SIGNS[tier].flatMap(piece => [...(piece.bare ? [] : lined(piece)), filled(piece)]))!);
   return shape;
 }
 /** Where its middle is beside a bar this wide, in tiles. */
-export const besideBar = (wide: number) => -wide / 2 - BESIDE;
+export const besideBar = (wide: number, rank: number) => -wide / 2 - BESIDE[tierOf(rank)];

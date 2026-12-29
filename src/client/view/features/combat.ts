@@ -53,7 +53,8 @@ import { FIGURES, type Figure } from './figures';
 import { dressFor, postureOf } from './rank-looks';
 import { reactsOf } from '../../../rules/features/reacts';
 import { slower } from './reacts';
-import { HealthBar, wideFor } from './health-bar';
+import { frameOver, HealthBar, wideFor } from './health-bar';
+import { barHeight } from './bar-height';
 import { badgeOf, besideBar } from './rank-badges';
 import { coatFor } from './coats';
 import { overHorns, overStars, starsOf } from './rank-stars';
@@ -108,6 +109,8 @@ function bang(color: number) {
 }
 /** So long an enemy shows that it was startled, in milliseconds. */
 const STARTLED = 1000;
+/** And so long its bar stays after a blow, also when it has more health than the bar shows, as those who only stand there in the lab do. */
+const SHOWS = 3000;
 /** Yellow while a cub waits for you to turn your back, red when something comes at you. An angry cub has none, because its ambush is over. */
 const BANGS = { ready: bang(YELLOW), now: bang(HEART) }, BANG = mark(0xffffff, 6);
 BANG.vertexColors = true;
@@ -116,12 +119,12 @@ const COMING: ReadonlySet<SeenImp['state']> = new Set(['snarl', 'brace', 'crouch
 class Marks {
   readonly group = new THREE.Group();
   private readonly bang = new THREE.Mesh(BANGS.now, BANG);
-  private readonly health = new HealthBar(); private readonly bar = this.health.mesh;
+  private readonly health; private readonly bar;
   /** For one with a tier: the sign at the left end of its bar, or stars. */
   private readonly badge: THREE.Mesh | null; private readonly stars: THREE.Mesh | null;
   private readied = false; private came = false; private since = 0;
   constructor(private readonly kind: SeenImp['kind'], rank: number) {
-    this.group.add(this.bar);
+    this.health = new HealthBar(rankWays.tier === 'body' ? rank : 0); this.bar = this.health.mesh; this.group.add(this.bar);
     const badge = rankWays.tier === 'body' ? badgeOf(rank) : null, stars = rankWays.tier === 'body' ? null : starsOf(rank);
     this.badge = badge && new THREE.Mesh(badge, BANG);
     if (this.badge) { this.badge.renderOrder = 6; this.group.add(this.badge); }
@@ -132,10 +135,10 @@ class Marks {
   }
   show(imp: SeenImp, now: number) {
     const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || imp.kind === 'thistlurk'), startled = now - (imp.startledAt ?? -1e9) < STARTLED, ready = startled || (imp.state === 'lurk' && !plays), angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell' || COMING.has(imp.state));
-    const { tall: usual, tallNow } = FIGURES[this.kind], tall = (tallNow?.(imp) ?? usual) * (kindOf(imp).power?.size ?? 1), hp = fullHealth(kindOf(imp), imp, !!imp.gear);
+    const tall = barHeight(imp), hp = fullHealth(kindOf(imp), imp, !!imp.gear);
     this.health.show(imp.hp, hp, imp.hitAt, now);
-    this.bar.visible = imp.barred = imp.hp < hp || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad));
-    if (this.badge) { this.badge.visible = this.bar.visible; this.badge.position.x = besideBar(wideFor(hp)); }
+    this.bar.visible = imp.barred = imp.hp < hp || now - imp.hitAt < SHOWS || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad));
+    if (this.badge) { this.badge.visible = this.bar.visible; this.badge.position.x = besideBar(wideFor(hp), imp.rank); }
     this.group.visible = alive;
     this.group.position.set(imp.x, tall, imp.z); this.group.quaternion.copy(FACING);
     // Every blow makes it jump.
@@ -149,7 +152,7 @@ class Marks {
     this.bang.geometry = ready ? BANGS.ready : BANGS.now;
     const over = this.bar.visible ? 0.22 : 0.1;
     if (this.stars) this.stars.position.y = over + 0.04 + overHorns(this.kind, imp.rank, kindOf(imp).power?.size ?? 1);
-    this.bang.position.y = this.stars ? over + 0.24 + overStars(this.kind, imp.rank, kindOf(imp).power?.size ?? 1) : this.bar.visible ? 0.22 : 0.16; this.bang.scale.setScalar(pop); this.bang.rotation.z = coming ? Math.sin(now * 0.045) * 0.12 : 0;
+    this.bang.position.y = this.stars ? over + 0.24 + overStars(this.kind, imp.rank, kindOf(imp).power?.size ?? 1) : this.bar.visible ? 0.16 + frameOver(rankWays.tier === 'body' ? imp.rank : 0) : 0.16; this.bang.scale.setScalar(pop); this.bang.rotation.z = coming ? Math.sin(now * 0.045) * 0.12 : 0;
   }
   dispose() { this.health.dispose(); }
 }
