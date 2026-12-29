@@ -24,6 +24,7 @@ import { FLAG, hedgeOf, OUTSIDE, stageAt, type Spot } from './grove';
 import { hasGoals } from './has-goals';
 import { GUIDE_NOTE as NOTE, guideStep, INTRO_STEPS, hasOwnReached, hasReached, isLessonDone, isOnOwn, LEARNS, ownStep, ownStepNote, stepsOf, TUFTS, type GuideStep } from './guide-steps';
 import { hasLookedAt, hasPut } from './bag';
+import { levelOf } from './levels';
 import { bringIn, hasOpened, takeAlong } from './own-puzzles';
 import { teachGroup } from './teaching';
 import { hasSewn } from './patchwork';
@@ -92,7 +93,12 @@ const HAS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure, player: Pla
 /** On the longer trail: whoever has done the first of these goes on from the second, whatever they left out on the way. The furthest one counts. */
 const JUMPS: readonly (readonly [done: GuideStep, to: GuideStep])[] = [['garden2', 'planter'], ['garden3', 'planter'], ['sword', 'imps'], ['mantis', 'sew'], ['sew', 'done']];
 const placeOf = (step: GuideStep) => INTRO_STEPS.indexOf(step as typeof INTRO_STEPS[number]);
-const jumpFrom = (adventure: Adventure, player: Player, step: GuideStep): GuideStep | null => JUMPS.findLast(([done, to]) => placeOf(to) > placeOf(step) && HAS_DONE[done]?.(adventure, player))?.[1] ?? null;
+function jumpFrom(adventure: Adventure, player: Player, step: GuideStep): GuideStep | null {
+  const to = JUMPS.findLast(([done, to]) => placeOf(to) > placeOf(step) && HAS_DONE[done]?.(adventure, player))?.[1] ?? null;
+  // Whoever solves those puzzles first still makes a pickaxe of their own and breaks a rock with it, and goes on from there.
+  if (to !== 'planter' || placeOf(step) > placeOf('rock')) return to;
+  return placeOf(step) < placeOf('pick') ? 'pick' : null;
+}
 
 function openRoses(adventure: Adventure, which: (thing: Thing) => boolean) {
   for (const thing of adventure.thingsOf('bramble')) if (!thing.state.open && which(thing)) adventure.change(thing, { open: true });
@@ -161,7 +167,7 @@ function keepUp(adventure: Adventure, player: Player) {
   const reached = (step: GuideStep) => hasOwnReached(adventure, player, step), isPast = (step: GuideStep) => reached(step) && ownStep(adventure, player) !== step, knows = (recipe: RecipeId) => adventure.hasLearned(player, recipe);
   INTRO_STEPS.forEach((step, i) => { const before = INTRO_STEPS[i - 1]; if (LEARNS[step] && (reached(step) || (before && HAS_DONE[before]?.(adventure, player)))) for (const recipe of LEARNS[step]) adventure.learnFor(player, recipe); });
   if (reached('imps')) layStop(adventure);
-  if (reached('sew')) for (const recipe of FROM_MANTIS.recipes) adventure.learnFor(player, recipe);
+  if (reached('sew') && levelOf(adventure, player) > 1) for (const recipe of FROM_MANTIS.recipes) adventure.learnFor(player, recipe);
   // One for the wand and one for the sword, so that nobody needs a fight without a weapon.
   const isArmed = isPast('sword');
   if ((reached('wand') || knows('builders_wand') || knows('thorn_sword')) && !isArmed) handOver(adventure, player, 'tufts', { thistle_tuft: 2 });

@@ -17,6 +17,8 @@ import { FENCINGS } from '../../fencing';
 import { farmMarks } from '../../goals';
 import type { Game } from '../../game';
 import { hasUsed, shrineFor } from '../../levels';
+import { isWaystoneId, waystoneOf, type WaystoneId } from '../../../rules/waystones';
+import { waystonesOf } from '../../waystones';
 import type { IconName } from './map-icons';
 import { WHOLE } from './map-whole';
 
@@ -35,6 +37,8 @@ export interface MapPlace {
   unseen?: true;
   /** Paler, for what is finished or used up. */
   faded?: boolean;
+  /** A click on it on the big map takes you to this waystone. */
+  go?: WaystoneId;
 }
 
 /** What the cave of a solved puzzle changes about its mark: bright until somebody has opened what it keeps. */
@@ -59,8 +63,19 @@ const reviewed = ({ gear, land: { map, things } }: Game): MapPlace[] => {
     ...(ride ? [{ ...ride, icon: 'canoe' as const, name: 'Canoe ride', line: 'From here down the river to the beach.' }] : []),
   ];
 };
+/** The waystones, those that you have bought or those that you haven't. */
+const stones = (game: Game, yours: boolean): MapPlace[] => {
+  const { bought } = waystonesOf(game);
+  return [...game.land.ofKind('waystone')].flatMap(({ x, z, state: { stone } }): MapPlace[] => {
+    if (!isWaystoneId(stone) || bought.has(stone) !== yours) return [];
+    const name = `Waystone: ${waystoneOf(stone).name}`;
+    return [yours ? { x, z, icon: 'waystone', name, line: 'Click to go there.', go: stone, unseen: true } : { x, z, icon: 'waystone_off', name, line: `You wake up here if you fall nearby. ${waystoneOf(stone).free ? 'Once you have been here, you can come back from anywhere.' : 'Ondalo sells the way here.'}` }];
+  });
+};
 /** Each gives the places of one kind, as they are now. It is asked 10 times a second, so keep it quick. Where two icons would lie on top of each other, only the one that comes first here shows. */
 export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
+  // First, so that nothing lies over one that you want to click.
+  game => stones(game, true),
   ({ gear, land: { map: { mantis } } }) => (gear && mantis ? [{ x: mantis.x, z: mantis.z, icon: 'seamantis', name: 'The Seamantis', line: 'Someone sleeps in all that silk.', boss: true }] : []),
   ({ gear, land: { map: { ram } } }) => (gear && ram ? [{ x: ram.x, z: ram.z, icon: 'bellwether', name: 'The Tollstorm', line: 'It sleeps very deeply.', boss: true }] : []),
   ({ land: { map: { boss } } }) => (boss ? [{ x: boss.x, z: boss.z, icon: 'wartlock', name: 'The Wartlock', line: 'Something snores in that shell.', boss: true }] : []),
@@ -78,8 +93,8 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
     const { x, z, state: { solved, step } } = thing, place = placeOf(thing), all = risesOn(land.map) ? [] : puzzlesAt(place), done = all.filter(puzzle => Number(puzzle.split(':')[1] ?? Infinity) < Number(step)).length;
     return { x, z, icon: 'cairns' as const, name: 'Stone puzzle', faded: solved === true, ...(solved === true ? { line: 'Solved.' } : all.length > 1 && { line: `${done} of ${all.length} solved.` }), ...ofCave(thing.state) };
   }),
-  // Bright while you can still use them, and pale after that.
-  game => { const next = shrineFor(game); return [...game.land.things.values()].filter(t => t.kind === 'shrine').map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: 'shrine', name: 'Shrine', line: used ? 'You have used it.' : 'Level up here once.', wanted: shrine === next, faded: used }; }); },
+  // Shining while you can still use them, and gray with a tick after that.
+  game => { const next = shrineFor(game); return [...game.land.things.values()].filter(t => t.kind === 'shrine').map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: used ? 'spent' as const : 'shrine' as const, name: used ? 'Used shrine' : 'New shrine', line: used ? 'You have leveled up here. It has nothing more for you.' : 'Level up here once.', wanted: shrine === next }; }); },
   // The areas of the wide land.
   game => {
     const { gear, land: { map: { places } } } = game;
@@ -92,5 +107,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   ({ land: { things } }) => { const ruin = ruinOf(things.values()); return ruin ? [{ x: ruin.x, z: ruin.z, icon: 'ruin', name: 'Old ruin' }] : []; },
   ({ land: { map } }) => { const { wild } = map; if (!wild?.falls) return []; const { x, z } = fallsAt(0, -3); return [{ x: x + wild.falls.x, z: z + wild.falls.z, icon: 'waterfall', name: 'Waterfall', ...(!map.places && { line: 'You wake up here after a defeat.' }) }]; },
   ({ land: { map: { mountain } } }) => (mountain ? [{ ...(mountain === 'climb' ? fromMountain(-50, -240) : fromMountain(-2, -14)), icon: 'mountain', name: 'Snowy mountain' }] : []),
+  // Last, so that they hide nothing.
+  game => stones(game, false),
 ];
 export const placesOn = (game: Game): MapPlace[] => PLACES.flatMap(of => of(game));

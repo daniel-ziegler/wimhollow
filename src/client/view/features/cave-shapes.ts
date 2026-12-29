@@ -66,6 +66,8 @@ export const circle = (x: number, y: number, r: number, many = 10, from = 0, to 
 
 // ---- outside ----
 const DOOR = { wide: 0.86, tall: 1.2, z: MOUTH.z } as const; // half its width, and where its round top begins
+/** Where the slab stands, a little behind the sill. The slot in the floor that it sinks into shows as a dark gap in front of it. */
+export const SLOT = DOOR.z - 0.4;
 const MOUND = { x: 3.4, y: 2.95, z: 2.85, at: -0.7 } as const;
 /** How far a point is from the mound before it is hollowed. Below 0 is inside. */
 const hillAt = (p: THREE.Vector3) => (Math.hypot(p.x / MOUND.x, Math.max(-0.2, p.y) / MOUND.y, (p.z - MOUND.at) / MOUND.z) - 1) * 2.7 + 0.95 * (noise(p.x * 0.7 + 7, p.z * 0.7 + p.y * 0.5, 951) - 0.5) + 0.12 * (noise(p.x * 2.6, p.z * 2.6 + p.y * 2, 952) - 0.5);
@@ -135,19 +137,23 @@ const archway = (w: number, tall: number, z: number, y = 0.02) => { const s = ne
 const flat = (shape: Shape, color: number) => bare(soft(shape, [color, color, color]));
 /** The way in: a dark porch, at its end a smaller arch of stones, and behind that the light of the crystal in clean steps. Each step is an arch of its own, as if one door came after the other. */
 function wayIn(): Shape[] {
-  const w = DOOR.wide * 2, back = DOOR.z - 0.95, near = back + 0.3, wall = new THREE.PlaneGeometry(w, 2).translate(0, 1, back + 0.12), floor = new THREE.PlaneGeometry(w, 1.1).rotateX(-Math.PI / 2).translate(0, 0.03, back + 0.55);
+  const w = DOOR.wide * 2, back = DOOR.z - 0.95, near = back + 0.2, wall = new THREE.PlaneGeometry(w, 2).translate(0, 1, back + 0.02), floor = new THREE.PlaneGeometry(w, 1.1).rotateX(-Math.PI / 2).translate(0, 0.03, back + 0.55);
   const sides = [-1, 1].map(s => new THREE.PlaneGeometry(1.0, 2).rotateY(-s * Math.PI / 2).translate(s * (DOOR.wide - 0.01), 1, back + 0.5));
   const out = [...[wall, ...sides].map(s => flat(s, 0x241c46)), flat(floor, 0x2c2856)];
   // The light, and what of it falls on the floor.
   for (const [k, color] of [0x2c5f92, 0x4aa6c8, 0x8ee6ee].entries()) out.push(flat(archway(0.5 - 0.13 * k, 0.42 - 0.05 * k, near - 0.12 + 0.01 * k), color));
   for (const [k, color] of [0x35407c, 0x3f6fa2].entries()) { const s = new THREE.Shape(); s.moveTo(-0.46 + 0.16 * k, 0); s.lineTo(0.46 - 0.16 * k, 0); s.lineTo(0.8 - 0.26 * k, 0.85); s.lineTo(-0.8 + 0.26 * k, 0.85); s.closePath(); const g = new THREE.ShapeGeometry(s); g.rotateX(Math.PI / 2); g.setIndex([...(g.index!.array)].reverse()); g.computeVertexNormals(); out.push(flat(g.translate(0, 0.04 + 0.01 * k, near), color)); }
+  // The slot that the door sinks into.
+  out.push(flat(new THREE.PlaneGeometry(w, 0.52).rotateX(-Math.PI / 2).translate(0, 0.055, SLOT + 0.1), 0x1d162c));
   // The crystal floats there, small and far away.
   out.push(bare(put(soft(new THREE.OctahedronGeometry(0.13, 0), [0xc8fbff, 0xf0ffff, 0xffffff]), [0, 0.5, near - 0.02], [0, 0.5, 0], [0.75, 1.35, 0.75])));
   return out;
 }
 /** What makes the door a friendly one: the smaller arch in the porch, ivy that hangs into it with glowing buds, and mushrooms that shine on both sides. */
 function welcome(): { solid: Shape[]; glow: Shape[] } {
-  const solid: Shape[] = [], glow: Shape[] = [], near = DOOR.z - 0.65, front = DOOR.z + 0.34, SHADE: Tones = [0x3a3a70, 0x5c6498, 0x8fa6cc];
+  const solid: Shape[] = [], glow: Shape[] = [], near = DOOR.z - 0.75, front = DOOR.z + 0.34, SHADE: Tones = [0x3a3a70, 0x5c6498, 0x8fa6cc];
+  // The top of the sunken door, flush with the floor, so that people walk over stone and not over a pit.
+  solid.push(hewn([0, 0.045, SLOT], [DOOR.wide * 2 - 0.04, 0.07, 0.24], 105, SHADE, [0, 0, 0], 0, MOSS, 0));
   for (const side of [-1, 1]) for (const [i, y] of [0.13, 0.36].entries()) solid.push(hewn([side * 0.6, y, near], [0.22, 0.24, 0.2], 110 + i * 2 + side, SHADE, [0, 0, 0], 0));
   for (let i = 0; i < 7; i++) { const a = (i + 0.5) / 7 * Math.PI - Math.PI / 2; solid.push(hewn([Math.sin(a) * 0.6, 0.46 + Math.cos(a) * 0.6, near], [0.24, 0.24, 0.2], 120 + i, SHADE, [0, 0, -a], 0)); }
   for (const [i, [x, long]] of ([[-0.72, 0.62], [-0.5, 0.36], [-0.14, 0.24], [0.2, 0.34], [0.52, 0.46], [0.74, 0.74]] as const).entries()) {

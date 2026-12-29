@@ -5,7 +5,7 @@ import { LOOK, type Element } from '../../pack/look';
 import { whole } from '../../../rules/numbers';
 import { elementsOf } from '../../elements';
 import { fightOf, type Harm } from '../../fight';
-import { FIGURES } from '../../view/features/figures';
+import { barHeight } from '../../view/features/bar-height';
 import type { Pin } from '../../view/view';
 import type { App } from './screen';
 
@@ -77,8 +77,8 @@ export class DamageNumbers {
   }
   private top(who: Harm['who']) {
     if (who === 'boss') return TALL[this.fight.boss?.name ?? 'wartlock'] + OVER;
-    const imp = this.fight.imps.get(who), figure = imp && FIGURES[imp.kind];
-    return (figure ? figure.tallNow?.(imp) ?? figure.tall : 1.3) + OVER;
+    const imp = this.fight.imps.get(who);
+    return (imp ? barHeight(imp) : 1.3) + OVER;
   }
 
   private add(h: Harm, now: number) {

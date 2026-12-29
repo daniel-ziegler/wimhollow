@@ -72,6 +72,8 @@ export const THINGS = {
   canoe: { name: 'Canoe', radius: 0, state: { turn: 0, afloat: true, ridden: false }, use: s => (s.ridden ? null : s.afloat ? 'Get in' : 'Take') },
   /** The trader at the end of the river. It never leaves its place, see features/trader.ts. */
   trader: { name: 'Ondalo', radius: 0.68, state: {} },
+  /** Whoever falls near one wakes up there. stone says which, by its name in waystones.ts, and lit is different for everyone, see features/waystones.ts. */
+  waystone: { name: 'Waystone', radius: 0.5, state: { stone: '', lit: false } },
   /** The door to the ruined market. Once somebody has put a moon piece into it, it stays open. See features/market.ts. */
   /** The lantern tower in the ruined market. Once lit it stays so, and the old people's spirits stand around it. See features/tower.ts. */
   lantern_tower: { name: 'Old lantern tower', radius: 0.95, state: { lit: false } },
@@ -146,5 +148,9 @@ export function nearestOn(thing: Thing, to: { x: number; z: number }): { x: numb
 }
 /** How far someone is from a thing, as far as reaching it goes. */
 export const farFrom = (thing: Thing, from: { x: number; z: number }) => { const at = nearestOn(thing, from); return Math.hypot(at.x - from.x, at.z - from.z); };
+/** A workbench is used from this much further away, on every side, because people stood beside theirs without seeing the button. It also comes before small things that lie around it. */
+const EXTRA: { readonly [K in ThingKind]?: number } = { workbench: 1 };
+/** How far someone is from using a thing, to compare with USE_REACH. */
+export const farToUse = (thing: Thing, from: { x: number; z: number }) => Math.max(0, farFrom(thing, from) - (EXTRA[thing.kind] ?? 0));
 /** The word for using it now, or null. */
 export const useWord = ({ kind, state }: Thing) => thingInfo(kind).use?.(state) ?? null;

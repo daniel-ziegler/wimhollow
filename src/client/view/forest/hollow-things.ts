@@ -9,6 +9,7 @@ import { partsOf, SWARMS_WIDER } from '../../../rules/hollow-wide';
 import { chance, type Wild } from '../../../rules/forest';
 import { seeded, type Scenery } from '../../../rules/map';
 import { ahead } from '../ahead';
+import ROAD from './road-mushrooms.json';
 import { Batch, underneath } from '../ink';
 import type { Look } from '../land';
 import { tintOf } from './night';
@@ -379,6 +380,8 @@ const NEAR = 24; // tiles around the picture where these are made ready
 interface Kind { at: { x: number; z: number; r: number }[]; places: THREE.Matrix4[]; swaying: Swaying[]; make: () => Batch[]; batches: Batch[] | null }
 
 /** Everything here. It is made soon after the page opens, or when you come near it before that, one for each picture drawn so that walking stays smooth. */
+/** Whether the stone path of this land runs right there. The spots are those of the divided land. */
+const isBeside = (wild: Wild, x: number, z: number) => { const far = wild.path(x, z); return far > 1 && far < 2.1; };
 export class HollowThings {
   readonly group = new THREE.Group();
   private readonly kinds: Kind[] = [];
@@ -393,6 +396,8 @@ export class HollowThings {
       if (items.length) this.kinds.push({ at: items.map(s => ({ x: s.x, z: s.z, r: 4 })), places, swaying: items.map((s, i) => swaying(s, places[i]!.clone())), make, batches: null });
     };
     for (const [look, tall, big] of [[0, 1.75, true], [1, 1.5, false], [2, 1.2, false], [3, 0.95, false]] as const) kind(scenery.filter(s => s.kind === 'mushroom' && s.look === look), () => mushroom(look, tall, big));
+    // A few little ones beside the stone path, more of them the nearer it is, so that people see where it leads. Only for looks.
+    if (wild.stony) for (const look of [2, 3]) kind(ROAD.flatMap(([x, z, size], i): Scenery[] => (2 + i % 2 === look && isBeside(wild, x!, z!) ? [{ id: i, kind: 'mushroom', x: x!, z: z!, radius: 0, size: size!, look }] : [])), () => mushroom(look, look === 2 ? 1.2 : 0.95, false));
     ODD.forEach((name, look) => kind(scenery.filter(s => s.kind === 'odd' && s.look === look), strange[name]));
     for (const [middle, points, wide, taper, detail] of [[at, VINE, VINE_WIDE, [1.2, 0.75], 3.4], [at, SHOOT, 0.22, [1.1, 0.45], 6], ...newer.map(part => [part.at, part.vine, VINE_WIDE, [0.9, 1.1], 3.4] as const)] as const) {
       // In a sunny spot, because the light on all of it is that of the place it stands.

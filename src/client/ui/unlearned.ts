@@ -2,7 +2,7 @@
 // The workbench leaves them out: people go there to make something.
 import { ITEMS, RECIPES, recipesOf, type ItemId, type RecipeId } from '../../rules/items';
 import { isPatch } from '../../rules/patchwork';
-import { COMES_WITH, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES } from '../../rules/teaches';
+import { AFTER, COMES_WITH, FROM_MANTIS, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES, manyOf, MOMENTS } from '../../rules/teaches';
 import type { Game } from '../game';
 import { canSew } from '../sewing';
 import { picture, pictureUrl } from './pictures';
@@ -18,9 +18,15 @@ export function unlearned(game: Game): RecipeId[] {
 const ON_TRAIL = new Set<RecipeId>([...INTRO_KEEPS, ...Object.values(INTRO_TEACHES).flatMap(t => t.recipe ?? []), ...Object.values(COMES_WITH).flat()]);
 /** Where to learn it, in the words of rules/features/teaching.ts. It never says what it is. */
 function whereToLearn(id: RecipeId, intro: boolean): string {
+  if (id in MOMENTS) return MOMENTS[id as keyof typeof MOMENTS];
+  if (intro && (FROM_MANTIS.recipes as readonly RecipeId[]).includes(id)) return 'You learn it with your first level at a shrine.';
+  if (intro && id === 'cloth_heart') return 'You learn it once your first patch is sewn on.';
   if (intro && ON_TRAIL.has(id)) return 'You learn it along the first trail.';
-  const parts = (Object.entries(FROM_PARTS) as [ItemId, readonly RecipeId[]][]).filter(([, teaches]) => teaches.includes(id)).map(([part]) => ITEMS[part].name);
-  if (parts.length) return `You learn it when you get your first ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} or ${parts.at(-1)}` : parts[0]}.`;
+  const parts = (Object.entries(FROM_PARTS) as [ItemId, readonly RecipeId[]][]).filter(([, teaches]) => teaches.includes(id)).map(([part]) => [part, manyOf(part)] as const);
+  if (parts.length === 1 && parts[0]![1] > 1) return `You learn it when you have ${parts[0]![1]} × ${ITEMS[parts[0]![0]].name}.`;
+  if (AFTER[id] === 'pail') return `You learn it from your first ${ITEMS[parts[0]![0]].name}, once you have cooked a dish.`;
+  const names = parts.map(([part]) => ITEMS[part].name);
+  if (names.length) return `You learn it when you get your first ${names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0]}.`;
   return makesPatch(id) ? 'Puzzles teach you new patches, and so does beating enemies.' : 'Puzzles teach you new recipes.';
 }
 

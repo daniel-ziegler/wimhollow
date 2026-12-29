@@ -11,17 +11,15 @@ export const LASTING: {
   by: (readonly [danger: number, times: number])[];
   /** How much of what is added a kind gets, 1 where it isn't named. Those that last long anyway get less, because more health would only be more of the same. */
   share: { [K in ImpKind]?: number };
-  /** From this step of the ladder on, those of a kind with less than a whole share get nothing: alone, an Elite or a Master of them takes 11 to 37 seconds already. */
-  enough: number;
-  /** This much of their share is left to them from there on. */
-  still: number;
+  /** How much of what is added each step of the ladder gets, from Grunt to Champion. It makes the steps further apart than ranks.ts does, only where more is added: Grunts at the start of a game stay as they are. Tobias wants people to feel more of a difference between ranks. */
+  ranks: number[];
   /** Below this step a kind gets nothing for whoever is alone. One combo kills a cub up to Veteran before it bites. With only 10% more health it bites, and hunting cubs costs someone alone twice the health. */
   spared: { [K in ImpKind]?: number };
 } = {
-  on: false, enough: TIER_IDS.indexOf('elite'), still: 0.5, spared: { cub: TIER_IDS.indexOf('elite') },
+  on: false, ranks: [0.5, 0.7, 1.1, 1.3, 1.5, 1.6], spared: { cub: TIER_IDS.indexOf('elite') },
   by: [[0.15, 1], [0.25, 1.4], [0.5, 1.65], [0.75, 1.9], [1, 2.15]],
   // In simulated fights with the gear of that part of the game, a Veteran imp, cub, Thistlurk or Snare imp is gone after 2 to 3 seconds, and these after 5 to 13. A Grumpeak takes 17 to 29 already.
-  share: { hive: 0.5, totter: 0.5, whirl: 0.5, bellstilt: 0.5, fleecer: 0.5, oompaw: 0.5, moletain: 0 },
+  share: { hive: 0.3, totter: 0.3, whirl: 0.3, bellstilt: 0.3, fleecer: 0.3, oompaw: 0.3, moletain: 0 },
 };
 /** Where the lab's choices are, by danger: areas of level 1 and 2, of 3 to 5, and of 6 and 7. `most` is the last one with half as much again on top, only to compare. */
 export const PARTS = { early: 0, middle: 0.4, late: 0.9, most: 0.9 } as const;
@@ -33,7 +31,7 @@ export function lastsAt(kind: ImpKind, danger: number, rank = 0): number {
   if (rank < (LASTING.spared[kind] ?? 0)) return 1;
   const { by, share } = LASTING, next = by.findIndex(([from]) => danger < from), last = by.at(-1)!;
   const times = next === 0 ? by[0]![1] : next < 0 ? last[1] : mix(by[next - 1]![1], by[next]![1], clamp((danger - by[next - 1]![0]) / (by[next]![0] - by[next - 1]![0])));
-  return Math.round((1 + (times - 1) * ((share[kind] ?? 1) < 1 && rank >= LASTING.enough ? share[kind]! * LASTING.still : share[kind] ?? 1)) * 100) / 100;
+  return Math.round((1 + (times - 1) * (share[kind] ?? 1) * LASTING.ranks[Math.min(rank, LASTING.ranks.length - 1)]!) * 100) / 100;
 }
 
 /** Only for the combat lab: which part of the game whoever comes there is from. */
