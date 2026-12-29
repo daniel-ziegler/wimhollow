@@ -98,7 +98,8 @@ export default {
 
     // Sound files that can't be in the repository. Everyone who plays hears them, also alone and without the code. The family code and Claude's key put them there.
     if (url.pathname === SOUNDS_PATH) {
-      if (request.method === 'GET') return env.NOTES.getByName('sounds').fetch(request);
+      // The terms of these files allow them in the game and not by themselves, so only the game's own pages get them. A browser says where it asks from, and only very old ones don't.
+      if (request.method === 'GET') return (request.headers.get('Sec-Fetch-Site') ?? 'same-origin') === 'same-origin' ? env.NOTES.getByName('sounds').fetch(request) : answer(404, { state: 'not-found' });
       const claude = await readsNotes(request.headers.get('Authorization'));
       if (request.method !== 'POST' || (!claude && request.headers.get('Origin') !== url.origin)) return answer(403, { state: 'wrong-site' });
       if (!claude && !(await inside())) return answer(401, { state: 'outside' });

@@ -72,7 +72,7 @@ export class NoteHost extends DurableObject<Env> {
       if (!query.has('n')) return Response.json(sounds.list(), { headers });
       // A number never gets another sound, so a browser asks for each only once.
       const mp3 = sounds.file(Number(query.get('n')) || 0);
-      return mp3 === null ? Response.json({ state: 'not-found' }, { status: 404, headers }) : new Response(Uint8Array.from(atob(mp3), c => c.charCodeAt(0)), { headers: { 'Cache-Control': 'public, max-age=31536000, immutable', 'Content-Type': 'audio/mpeg' } });
+      return mp3 === null ? Response.json({ state: 'not-found' }, { status: 404, headers }) : new Response(Uint8Array.from(atob(mp3), c => c.charCodeAt(0)), { headers: { 'Cache-Control': 'private, max-age=31536000, immutable', 'Content-Type': 'audio/mpeg', 'Cross-Origin-Resource-Policy': 'same-origin', 'X-Content-Type-Options': 'nosniff' } });
     }
     if (pathname === REPORTS_PATH || pathname === REPORT_DONE_PATH) {
       const reports = this.reports ??= new ReportSave(this.db, () => Date.now()), before = Number(query.get('before'));
