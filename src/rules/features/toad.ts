@@ -18,7 +18,7 @@ import type { Feature } from './feature';
 import { isOnOwn } from './guide-steps';
 import { fedOf } from './fed';
 import { gainXp, XP } from './levels';
-import { aboutPart, crowdAt as countAt, crowdNow, FIRST, gently, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
+import { aboutPart, comesBack, crowdAt as countAt, crowdNow, FIRST, gently, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
 import { EDGE, turnTo, wayTo } from './bosses/marks';
 import { far, round } from '../numbers';
 import { ONLY_NEAR, onlyOf } from './one-attack';
@@ -205,10 +205,10 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
 }
 /** When it was beaten at home, and so when it is back, outlasts a restart. */
 const BACK = 'toad:back';
-/** Lets it live where the land has a place for it. It doesn't grow out of the ground under someone's feet. */
+/** Lets it live where the land has a place for it. */
 function settle(adventure: Adventure) {
   const { boss: home } = adventure.land.map;
-  if (!home || adventure.now < Number(adventure.recall(BACK) ?? 0) || [...adventure.players.values()].some(p => far(p, home) < 3)) return;
+  if (!home || !comesBack(adventure, 'wartlock', home, Number(adventure.recall(BACK) ?? 0), p => wakesFor(adventure, p) && !hasWon(adventure, p))) return;
   wakeToad(adventure, home, true, home);
 }
 /** For trying it: it is back home at once. */

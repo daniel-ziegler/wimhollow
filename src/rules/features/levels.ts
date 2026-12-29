@@ -65,7 +65,7 @@ const LONGER = 'levels:longer';
 function keepShare(adventure: Adventure) {
   if (adventure.recall(LONGER)) return;
   adventure.remember(LONGER, true);
-  for (const key of adventure.known) { const xp = Number(adventure.recall(`levels:xp:${key}`) ?? 0); if (xp > 0) adventure.remember(`levels:xp:${key}`, Math.ceil(xp * 6 / 5)); }
+  for (const key of adventure.noted('levels:xp:')) { const xp = Number(adventure.recall(`levels:xp:${key}`) ?? 0); if (xp > 0) adventure.remember(`levels:xp:${key}`, Math.ceil(xp * 6 / 5)); }
 }
 function save(adventure: Adventure, key: string, mine: Mine) {
   mine.savedAt = adventure.now;

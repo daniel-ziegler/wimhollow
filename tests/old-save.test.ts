@@ -143,8 +143,8 @@ it('lets everyone keep the patches that their group knew before patches came in 
 it('keeps everyone as close to their next level as they were when a level took less, once', () => {
   const sqlite = new DatabaseSync(':memory:'), db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
   const map = LANDS[WORLDS.gear](), save = new AdventureSave(db);
-  // The numbers of back then: level 4 began at 300, level 5 at 500.
-  for (const [key, xp] of [['ada', 500], ['ben', 400]] as const) { save.bag(key, 'branch', 1); save.note(`levels:xp:${key}`, xp); save.note(`levels:shrines:${key}`, ['forest1', 'forest2', 'hollow1']); }
+  // Ben carries nothing and never made a workbench. The numbers of back then: level 4 began at 300, level 5 at 500.
+  for (const [key, xp] of [['ada', 500], ['ben', 400]] as const) { if (key === 'ada') save.bag(key, 'branch', 1); save.note(`levels:xp:${key}`, xp); save.note(`levels:shrines:${key}`, ['forest1', 'forest2', 'hollow1']); }
   for (let times = 0; times < 2; times++) {
     const room = new Room(map, new Save(db), () => 1e12, undefined, { save: new AdventureSave(db), testing: true, gear: true, random: () => 0.5 });
     for (const name of ['Ada', 'Ben']) room.connect({ send: () => {}, close: () => {} }).message(JSON.stringify({ t: 'hello', name }));
