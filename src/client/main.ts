@@ -4,7 +4,7 @@ import { isHalted } from './pace';
 import './ui/unchanged';
 import './ui/sideways';
 import { keepStates } from './ui/states';
-import { APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, OURS, query, SOLO, STAGE, START, TRY, WORLD } from './address';
+import { APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, MAIN_MENU, OURS, query, SOLO, STAGE, START, TRY, WORLD } from './address';
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
@@ -182,8 +182,13 @@ if (OURS) view.dark = new DarkWatch(view.renderer.getContext() as WebGL2Renderin
 const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, level => view.fit(level), text => hud.notice(text));
 menu.ways.quality = quality;
 menu.ways.pauses = alone || solo;
-// The front screen opens at the plain address, and a world of one's own is saved as its page closes.
-if (AS_ALPHA) { menu.ways.leaves = () => location.assign(START); menu.ways.records = consent; }
+/** Saves the world that this page is in and goes out of it. Says why if that didn't work. */
+let saveAndGo: () => Promise<string | null> = () => Promise.resolve(null), giveUp = () => {};
+if (KEEPS) menu.ways.leaves = { label: 'Save and exit to main menu', save: () => saveAndGo(), go: saved => { if (!saved) giveUp(); location.assign(AS_ALPHA ? START : MAIN_MENU); } };
+// The world that everyone shares isn't in the main menu. It has a first screen of its own, which asks for the name.
+else if (!alone) menu.ways.leaves = { label: 'Save and exit', save: () => saveAndGo(), go: () => location.reload() };
+else if (!__TRY__) menu.ways.leaves = { label: 'Exit to main menu', note: 'Nothing on this page is saved. It is only for trying things.', save: null, go: () => location.assign(MAIN_MENU) };
+if (AS_ALPHA) menu.ways.records = consent;
 menu.begin(on => {
   hud.notice(`Dev mode is ${on ? 'on' : 'off'}. One moment…`, true);
   // Alone there is no door to walk back in through.
@@ -269,6 +274,7 @@ function openSolo(id: string) {
     ended: () => { online = false; connection = null; colors?.shut(); recorder.link('ended'); liftPicture(); },
   }, begins);
   connection = heard(own);
+  saveAndGo = () => own.leave(); giveUp = () => own.giveUp();
   if (adventuring) menu.addCombat(own);
 }
 
@@ -303,7 +309,7 @@ function connect(name: string, friend?: Friend) {
   // Also the first time: a world that is just starting takes as long.
   const complainSoon = () => { complaint ||= window.setTimeout(() => void complain(performance.now()), PATIENCE_MS); };
   complainSoon();
-  connection = heard(new Connection(world, name, {
+  const line = new Connection(world, name, {
     message: receive,
     waiting: () => { online = false; recorder.link('lost'); complainSoon(); },
     ended: (why, said) => {
@@ -314,7 +320,9 @@ function connect(name: string, friend?: Friend) {
       if (why === 'gone' || why === 'removed') return; // only friends' worlds say that
       hud.show(false); if (!loaded) loading.rest(); void door?.open(ENDINGS[why]);
     },
-  }, () => (game.me ? game.position : null), friend && { id: friend.id, secret: friends.secret() }));
+  }, () => (game.me ? game.position : null), friend && { id: friend.id, secret: friends.secret() });
+  connection = heard(line);
+  saveAndGo = async () => (await line.leave() ? null : 'The world can’t be reached right now, so the game can’t save where you are standing. All that you found and built is safe.');
 }
 
 function receive(sent: ServerMessage) { startLap(); take(sent); lap(`message ${sent.t === 'news' ? sent.feature : sent.t}`); }
@@ -343,7 +351,7 @@ function take(sent: ServerMessage) {
     // Those worn as you arrive are worked out before the first picture, when a pause doesn't show.
     case 'news': if (message.feature === 'outfits' && !loaded) for (const [, outfit] of (message.news as unknown as OutfitNews).wears) if (outfit) finish(outfit);
       if (message.feature === 'look' && picksLook) meetLook(message.news as unknown as LookNews); break;
-    case 'left': case 'tick': case 'bag': case 'learned': break;
+    case 'left': case 'safe': case 'tick': case 'bag': case 'learned': break;
   }
 }
 /** Your look is asked for once. With ?dev the button to change it is there from the start. */

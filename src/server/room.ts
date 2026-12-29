@@ -200,6 +200,11 @@ export class Room {
         break;
       case 'here':
         break;
+      case 'leave':
+        // Saved first, so that the answer is true.
+        this.drop(guest);
+        this.send(guest, { t: 'safe' });
+        break;
     }
   }
 
@@ -265,9 +270,11 @@ export class Room {
     if (code !== undefined) try { guest.connection.close(code, reason); } catch { /* already closed */ }
     const player = guest.player;
     if (!player) return;
-    this.savePlace(guest);
     this.world.leave(player.id);
     this.adventure?.left(player);
+    // After that, because whoever goes while they are down is put where they would have woken up.
+    guest.unsaved = true;
+    this.savePlace(guest);
     this.sendAll({ t: 'left', id: player.id });
   }
 
