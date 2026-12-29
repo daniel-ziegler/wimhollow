@@ -1,17 +1,17 @@
 // Everything there is to try on one page, and what this browser thinks of each: not tried, tried, answered, or changed since then. The box at the top left shows it (newer.ts).
-// The lines of client/fresh.ts or fresh-craft.ts come first. What else was merged and can be noticed on this page joins by itself (scripts/merged.ts), so nothing is left out because nobody wrote it down.
+// Only the lines of client/fresh.ts or fresh-craft.ts are here, because each of them brings all it needs. What else was merged (scripts/merged.ts) has nothing but a title: "Next" onto one of those left people with the gear and enemies of the one before, so it is only told below the list (ALSO).
 import { TRY } from '../address';
 import { FRESH, tryFresh } from '../fresh';
 import { FRESH_CRAFT, tryCraft } from '../fresh-craft';
-import { askAbout, doneTests, keepAnswered, takeBack } from './answered';
+import { doneTests, keepAnswered, takeBack } from './answered';
 import { kept } from './pane';
 
 export const CRAFT = TRY.includes('show=craft');
 const PAGE = CRAFT ? 'craft' : 'feel', TRIED = `${PAGE}-hidden`, SAID = 'tests-said', REMEMBERS = 200;
-/** Pull requests from this one on join the list by themselves. */
+/** Pull requests from this one on are told by themselves. */
 const SINCE = 584;
 export type State = 'new' | 'changed' | 'tried' | 'done';
-export interface ToTry { id: string; name: string; line: string; /** What it is and what feedback would help, for whoever wants to know more. */ about: string; round: number; old: boolean; by: string; tests?: 'running' | 'done'; /** What became better after it was first merged. */ better: string; /** What was merged for it, the newest first. */ news: readonly { title: string; at: number }[]; said: string; /** Whether it can be set up with one press. */ sets: boolean }
+export interface ToTry { id: string; name: string; line: string; /** What it is and what feedback would help, for whoever wants to know more. */ about: string; round: number; old: boolean; by: string; tests?: 'running' | 'done'; /** What became better after it was first merged. */ better: string; /** What was merged for it, the newest first. */ news: readonly { title: string; at: number }[]; said: string }
 type Merge = (typeof __MERGED__)[number];
 
 /** Whether a player can notice it here. */
@@ -23,12 +23,14 @@ const LAB: readonly string[] = ['staff-twirl', 'bolt-charge', 'staff-elements', 
 const since = (id: string) => LAB.includes(id) ? Number.MAX_SAFE_INTEGER - LAB.indexOf(id) : __MERGED__.find(m => m.raises.includes(id))?.at ?? 0;
 /** The newest first, and only the newest of two lines with one id, which merging can leave behind. This order never changes while the page is open, whatever is tried or answered. */
 export const LIST: readonly ToTry[] = [
-  ...__MERGED__.filter(alone).map(m => ({ at: m.at, id: `pr-${m.n}`, name: m.title, line: '', about: '', round: 0, old: false, by: m.by, better: '', news: [{ title: m.title, at: m.at }], said: '', sets: false })),
   ...(CRAFT ? FRESH_CRAFT : FRESH).map(f => {
     const first = __MERGED__.findLast(m => m.brings.includes(f.id)), better = __MERGED__.find(m => m.betters === f.id && showsHere(m));
-    return { at: since(f.id), id: f.id, name: f.name, line: f.line, about: f.about ?? '', round: f.round ?? 0, old: !!f.old, by: f.by ?? first?.by ?? '', ...(f.tests && { tests: f.tests }), better: better?.title ?? '', news: __MERGED__.filter(m => m.betters === f.id || m.raises.includes(f.id) || m.brings.includes(f.id)).map(m => ({ title: m.title, at: m.at })).sort((a, b) => b.at - a.at), said: f.said ?? '', sets: true };
+    return { at: since(f.id), id: f.id, name: f.name, line: f.line, about: f.about ?? '', round: f.round ?? 0, old: !!f.old, by: f.by ?? first?.by ?? '', ...(f.tests && { tests: f.tests }), better: better?.title ?? '', news: __MERGED__.filter(m => m.betters === f.id || m.raises.includes(f.id) || m.brings.includes(f.id)).map(m => ({ title: m.title, at: m.at })).sort((a, b) => b.at - a.at), said: f.said ?? '' };
   }),
 ].filter((f, i, all) => !all.some((o, j) => o.id === f.id && (o.round > f.round || (o.round === f.round && j < i)))).sort((a, b) => b.at - a.at);
+
+/** What was merged without a line of its own: by whom, and called what. Nobody is asked about it. */
+export const ALSO: readonly { title: string; by: string }[] = __MERGED__.filter(alone);
 
 /** What somebody said elsewhere, such as in the project's chat, and Claude wrote down for them (docs/notes.md). */
 const elsewhere = new Map<string, { round: number; words: string }>();
@@ -56,9 +58,12 @@ export function saidOf(f: ToTry): string {
 /** Those that wait for an answer, in the order of the list. */
 export const waiting = (): ToTry[] => LIST.filter(f => stateOf(f) !== 'done');
 
+/** What the plain link began with by itself, until somebody chooses. */
+export const chosen = { id: '' };
+
 export function attempt(f: ToTry) {
   kept.write(TRIED, [...new Set([...kept.read<string[]>(TRIED) ?? [], mark(f)])].slice(-REMEMBERS));
-  if (!f.sets) askAbout({ id: f.id, says: f.name }); else if (CRAFT) tryCraft(f.id); else tryFresh(f.id);
+  if (CRAFT) tryCraft(f.id); else tryFresh(f.id);
 }
 export function keepSaid(f: ToTry, said: string) {
   kept.write(SAID, Object.fromEntries([...Object.entries(words()).filter(([id]) => id !== f.id), [f.id, { round: f.round, words: said.slice(0, 200) }]].slice(-REMEMBERS)));

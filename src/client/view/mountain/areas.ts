@@ -29,6 +29,8 @@ const climbAreas = () => raised ??= Object.entries(climb as unknown as Record<st
   return { name: sheet, ...at, flowers: { ...single(flowers), file: fileOf(sheet, 'flowers') ?? '' }, trees: { px: wood.px, pages: trees ? [{ ...wood, file: fileOf(sheet, 'trees')! }] : [] }, water: water ?? null };
 });
 export const areasOf = ({ mountain }: Pick<WorldMap, 'mountain'>): readonly MountainArea[] => (mountain === 'climb' ? climbAreas() : AREAS);
+/** Every tree of the areas on the mountain, for the map: where it stands in the mountain's own tiles, and how wide it is. */
+export const woodsOn = (map: Pick<WorldMap, 'mountain'>) => areasOf(map).map(({ name, trees }) => ({ area: name.replace('climb-', ''), trees: trees.pages.flatMap(page => page.plants.map(([u, v, , , , wide]) => ({ u: u!, v: v!, wide: wide! / trees.px }))) }));
 /** How much further up the screen something looks for each tile that it is higher, in tiles along the ground. */
 export const RISE = COS / SIN;
 

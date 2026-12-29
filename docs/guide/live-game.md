@@ -19,7 +19,7 @@ Only when the person you work for asks for it, all of it in one go. Saves and la
 3. If `WORLDS` gives the world `prototype` another land than on `main`, `mayFollow` in `server/move-land.ts` must allow the step from the land on `main` to the new one. Otherwise the save stays on its old land, and only the server's log says so. Leave that change to `WORLDS` out of the big merge and bring it by itself right after, so that the code you would go back to can still open the save.
 4. Ids of items, recipes, things, worlds and lands that `main` has are all still there.
 5. `npm run check -- --saves` passes. Also start a world with the code of `main` (`npm run dev`), play and build a little, stop it, switch to `prototype` with the same `.wrangler` folder, and see that everything is still there.
-6. `HOME` in `rules/lands.ts` is what it is on `main`: `'wide'` on both since 27 December 2026. Changing it puts everyone in another world.
+6. `HOME` in `rules/lands.ts` is what it is on `main`: `'wide'` there, but `'divided'` on `prototype` since 28 December 2026, so put `'wide'` back in the merge unless the person asks for the new map too. Changing it puts everyone in another world.
 7. Tell the person you work for what will change in the live world, and pick a moment when nobody plays.
 
 Use a merge commit, not a squash, so that the next time only shows what is new. Its message must not contain `[skip ci]`, or the live game stays on the old code. The save of the prototype's address stays there: only code moves.

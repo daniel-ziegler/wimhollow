@@ -40,7 +40,7 @@
     #hud#hud #bag .makes > button:not(.back) { min-height: 2.5rem; margin-top: .45rem; }
     #hud#hud #bag .makes .where { margin-top: .4rem; }
   }
-  #hud#hud .items.windowed nav button { height: clamp(28px, (100cqh - 158px) / 7, 50px); }
+  #hud#hud .items.windowed nav button { height: clamp(28px, (100cqh - 158px) / 8, 50px); }
   /* With a chest open, what you wear is in the row below the panes. */
   #hud#hud #bag.with-chest .items.windowed .gear { display: none; }
   #hud#hud #bag.with-chest .items.windowed .hint { font-size: .8rem; line-height: 1.15; }
@@ -56,7 +56,7 @@
     #hud#hud .items:not(.windowed) .strap { --p: .37px; margin-top: 52px; }
     #hud#hud .items:not(.windowed) .lining:has(.recipes) .strap { visibility: hidden; height: 0; padding: 0; border: 0; }
     #hud#hud .items:not(.windowed) .lining:has(.recipes) { background: var(--t0); }
-    #hud#hud .items:not(.windowed) nav button { height: min(112 * var(--p), (100cqh - 254px) / 7); }
+    #hud#hud .items:not(.windowed) nav button { height: min(112 * var(--p), (100cqh - 254px) / 8); }
     #hud#hud .items:not(.windowed) .gear { margin-top: 4px; }
     #hud#hud .items:not(.windowed) .hint { top: auto; bottom: 0; left: 0; right: 0; padding: 3px; text-align: center; background: var(--t0); font-size: .8rem; }
     #hud#hud .items:not(.windowed) .page { padding-bottom: 24px; }
@@ -97,7 +97,7 @@
     #hud#hud .items:not(.windowed) .patchwork .now { padding: 0; }
     #hud#hud .items:not(.windowed) .patchwork .does { margin-top: auto; gap: .3rem; }
     #hud#hud .items:not(.windowed) nav { gap: 5px; padding-top: 6px; }
-    #hud#hud .items:not(.windowed) nav button { height: clamp(22px, (100cqh - 170px) / 7, 44px); }
+    #hud#hud .items:not(.windowed) nav button { height: clamp(22px, (100cqh - 170px) / 8, 44px); }
     #hud#hud .items:not(.windowed) .tabs [data-page=board] { width: 6.4rem; }
     #hud#hud #bench:not(.windowed) .tabs button { width: 7rem; }
     #hud#hud #bench:not(.windowed) .page { gap: 8px; padding-right: 10px; padding-bottom: 8px; }

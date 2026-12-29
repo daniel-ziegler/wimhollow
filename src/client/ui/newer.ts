@@ -5,7 +5,7 @@ import { VERSION, fetchPage, reloadBehindPicture } from '../still';
 import { onAnswered, onOpened, openEntry } from './answered';
 import { setupNow } from './setup';
 import { sidesOn } from './sides';
-import { attempt, CRAFT, heard, keepSaid, LIST, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
+import { ALSO, attempt, chosen, CRAFT, heard, keepSaid, LIST, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
 import { keptHere } from './pane';
 import { hands } from '../hands';
 import './newer.css';
@@ -47,7 +47,7 @@ export class Newer {
   private before: string[] = keptHere.read<string[]>(BEFORE) ?? [];
   /** The entry that the page itself opened last. It says so again at every change. */
   private page = '';
-  private open = false; private done = false;
+  private open = false; private done = false; private also = false;
   private version: Version | null = null;
   private asked = -ASKS_MS; private askedTests = -TESTS_MS;
   private go = false; private loading = false; private busy = false;
@@ -64,10 +64,10 @@ export class Newer {
     if (sidesOn()) {
       onAnswered(() => this.show());
       this.page = openEntry()?.id ?? new URLSearchParams(location.search).get('about') ?? '';
-      // After a reload it is still the same one, also one that has no address.
-      const again = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload' && sessionStorage.getItem(`${TRYING}${CRAFT}`), open = LIST.find(f => f.id === (again || this.page) && (again || stateOf(f) !== 'done'));
+      // What the page has set up goes first, also one that was answered already: the bar never names anything else. After a reload it is still the same one, also when its gear was changed.
+      const again = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload' && sessionStorage.getItem(`${TRYING}${CRAFT}`), id = openEntry()?.id || again || this.page, open = LIST.find(f => f.id === id);
       if (open) this.take(open);
-      onOpened(() => { const entry = openEntry(), f = entry && LIST.find(l => l.id === entry.id); if (f?.sets && f.id !== this.page) { this.page = f.id; this.take(f); } this.show(); });
+      onOpened(() => { const entry = openEntry(), f = entry && LIST.find(l => l.id === entry.id); if (f && f.id !== this.page) { this.page = f.id; this.take(f); } this.show(); });
       this.show();
       window.addEventListener('keydown', e => { if (e.code === HIDES && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLElement && e.target.matches('input:not([type="range"], [type="checkbox"]), textarea, select, [contenteditable]'))) this.hide(!document.body.classList.contains('only-play')); });
     } else bar.hidden = true;
@@ -82,7 +82,7 @@ export class Newer {
   private shine() { this.box.classList.remove('shines'); void this.box.offsetWidth; this.box.classList.add('shines'); }
 
   private press(label: string, title: string, act: () => void, name = '') { const b = make('button', name, label); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', () => { b.blur(); act(); }); return b; }
-  private begin(f: ToTry) { if (SMALL.matches) this.open = false; this.take(f); if (f.sets) this.page = f.id; this.went = performance.now(); attempt(f); this.show(); }
+  private begin(f: ToTry) { chosen.id = ''; if (SMALL.matches) this.open = false; this.take(f); this.page = f.id; this.went = performance.now(); attempt(f); this.show(); }
   private leaves(f: ToTry) { this.before = [...this.before.filter(id => id !== f.id), f.id].slice(-STEPS); keptHere.write(BEFORE, this.before); }
   /** The one before, also when it was answered, so that a wrong press can be put right. */
   private earlier() { return this.before.map(id => LIST.find(f => f.id === id)).findLast(f => f && f !== this.now); }
@@ -134,9 +134,8 @@ export class Newer {
     about.replaceChildren(
       ...(f.about ? [part('What this is', f.about)] : []),
       ...(f.line ? [part('Try this', doing(f))] : []),
-      ...(!f.about && !f.line ? [part('What this is', 'This came into the game without a description. The title says what changed.')] : []),
       ...(said && said !== ALREADY || comment ? [part('Your last feedback', ...(comment ? [`“${comment.text}”`] : [`“${said}”`]), ...(comment?.answer ? [`Claude: ${comment.answer}`] : []))] : []),
-      ...(f.sets && f.news.length ? [part('What changed', ...f.news.slice(0, NEWS).map(n => `${n.title} (${day(n.at)})`))] : []),
+      ...(f.news.length ? [part('What changed', ...f.news.slice(0, NEWS).map(n => `${n.title} (${day(n.at)})`))] : []),
       make('small', '', [f.tests && TESTS[f.tests], f.by && f.by !== HOST && `By ${f.by}`, 'N writes a note about it'].filter(Boolean).join(' · ')));
     if (this.tells !== f.id) { this.tells = f.id; about.scrollTop = 0; }
   }
@@ -190,7 +189,9 @@ export class Newer {
     const { list, brings } = this, far = list.scrollTop, done = LIST.filter(f => f !== first && !left.includes(f));
     const fold = this.press(`Feedback given (${done.length})`, this.done ? 'Fold what is done' : 'Show what is done', () => { this.done = !this.done; this.show(); }, 'fold more');
     fold.setAttribute('aria-expanded', String(this.done)); fold.append(make('i'));
-    list.replaceChildren(...(brings.length ? [make('small', 'brings', `“Load the latest” brings: ${brings.join(', ')}`)] : []), ...[...(first ? [first] : []), ...left.filter(f => f !== first)].map(f => this.row(f, f === first)), ...(done.length ? [fold] : []), ...(this.done ? done.map(f => this.row(f)) : []));
+    const others = this.press(`Also changed (${ALSO.length})`, 'What else came into the game. There is nothing to answer', () => { this.also = !this.also; this.show(); }, 'fold more');
+    others.setAttribute('aria-expanded', String(this.also)); others.append(make('i'));
+    list.replaceChildren(...(brings.length ? [make('small', 'brings', `“Load the latest” brings: ${brings.join(', ')}`)] : []), ...[...(first ? [first] : []), ...left.filter(f => f !== first)].map(f => this.row(f, f === first)), ...(done.length ? [fold] : []), ...(this.done ? done.map(f => this.row(f)) : []), ...(ALSO.length ? [others] : []), ...(this.also ? ALSO.map(m => make('small', '', m.by && m.by !== HOST ? `${m.title}, by ${m.by}` : m.title)) : []));
     list.scrollTop = far;
   }
   /** A press on it tries it. The bar has the answers for the one being tried, and the others show theirs under the mouse. */
@@ -214,7 +215,10 @@ export class Newer {
   }
   /** Without the family code there is no answer, and nothing is missed but what was said elsewhere. */
   private async askTests() {
-    try { const answer = await fetch(TESTS_PATH, { cache: 'no-store' }); if (answer.ok) { saidElsewhere(await answer.json() as OpenTest[], this.around.name()); if (this.now && !this.trying && stateOf(this.now) === 'done') this.now = null; this.show(); } } catch { /* the next time */ }
+    try { const answer = await fetch(TESTS_PATH, { cache: 'no-store' }); if (answer.ok) { saidElsewhere(await answer.json() as OpenTest[], this.around.name());
+      // The plain link chose one before it was known that somebody answered it elsewhere.
+      const { now } = this, next = now && now.id === chosen.id && this.trying && stateOf(now) === 'done' && this.following(now); chosen.id = ''; if (next) this.begin(next);
+      if (this.now && !this.trying && stateOf(this.now) === 'done') this.now = null; this.show(); } } catch { /* the next time */ }
   }
   private async ask() {
     if (!setupNow() && sidesOn()) return;

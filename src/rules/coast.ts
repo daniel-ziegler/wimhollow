@@ -18,7 +18,7 @@ export interface Outline { readonly corners: readonly (readonly [x: number, z: n
   /** More sand, without driftwood. `inland`: how many tiles it reaches from the water. */ readonly sands?: readonly (Beach & { readonly inland?: number })[];
   /** Tiles to an arm of the sea that cuts through the land, below 0 in it. */ readonly gorge?: (x: number, z: number) => number;
   /** Where rivers run out into the sea, with their middle there and how far their water reaches to each side. The corners of the land beside them are round. */ readonly mouths?: readonly Mouth[];
-  /** The sea goes on along the coast that faces the mountain, also past the edge of the map, up to the clouds right below that. */ readonly clouds?: true;
+  /** The sea goes on along the coast that faces the mountain, also past the edge of the map, up to the clouds (`CLOUDS`). */ readonly clouds?: true;
   /** From 0 to 1: how closely the coast keeps to the corners there. Elsewhere it is pushed to and fro by many tiles. */ readonly close?: (x: number, z: number) => number;
   /** Where a place lay on an older land. The coast is as rough as it was there, so that its bends stay the same when a part of the land has moved. */ readonly older?: (x: number, z: number) => readonly [x: number, z: number] }
 export interface Mouth { readonly x: number; readonly z: number; readonly course: readonly (readonly [x: number, z: number])[]; readonly half: number }
@@ -79,8 +79,10 @@ export interface Coast {
 
 /** 1 beside the mountain, and 0 where the island ends in the sea. */
 const beside = (x: number, z: number) => held(Math.min((170 - x) / 60, (100 - z) / 60));
-/** The same for the larger mountain, whose clouds only fill the gap below it: 0 along the edge of the start and 1 a few tiles before the mountain. Becca wants no mist along the start's coast but near the mountain. */
-const below = (x: number, z: number) => held((19 - onMountain(x, z).v) / 16);
+/** The same for the larger mountain. Its clouds lie right along the start's whole upper cliff, so that no sea shows between the two, and fill the bay there. Further down on both sides they thin out over the sea.
+ * In the mountain's tiles: half of them are left at `half`, and as much lower as `bay` in the bay, which lies between `from` and `to`. The paint of the shore has the same (client/view/coast/paint.ts). */
+export const CLOUDS = { half: 48, soft: 14, bay: 34, from: 0, to: 122, in: 40, out: 34 } as const;
+const below = (x: number, z: number) => { const { u, v } = onMountain(x, z), c = CLOUDS; return held((c.half + c.bay * held((u - c.from) / c.in) * held((c.to - u) / c.out) - v) / c.soft + 0.5); };
 
 /** How far apart the places are at which the way to an outline is worked out ahead, and how far past the map they reach. */
 const NET = 3, WITHIN = 72, FURTHER = 102;

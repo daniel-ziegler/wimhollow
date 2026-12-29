@@ -2,7 +2,7 @@
 //
 // A bag only knows how many someone has of each item. All stacks of it are full but one, the started one, which is used
 // up first and fills up first. A slot holds one stack, so an item can have several. What has no slot is in the bag.
-import { freeSlot, isLoose, listItems, spacesIn, spacesUsed, stackOf, stacksOf, type ItemId, type Items } from './items';
+import { freeSlot, takesSpace, listItems, spacesIn, spacesUsed, stackOf, stacksOf, type ItemId, type Items } from './items';
 
 export const SLOTS = 9;
 export type Bar = readonly (ItemId | null)[];
@@ -23,9 +23,9 @@ function startedIn(bag: Bag, { bar, part }: Slots, item: ItemId): number {
 export interface Stack { count: number; /** null in the bag. */ slot: number | null; started: boolean }
 /** All stacks of an item: those in the bar first, and the started one last of those in the bag. */
 export function stacksIn(bag: Bag, slots: Slots, item: ItemId): Stack[] {
-  const has = count(bag, item), stacks = stacksOf(item, has), size = stackOf(item), started = startedIn(bag, slots, item), last = isLoose(item) ? has - (stacks - 1) * size : has;
+  const has = count(bag, item), stacks = stacksOf(item, has), size = stackOf(item), started = startedIn(bag, slots, item), last = takesSpace(item) ? has - (stacks - 1) * size : has;
   const at = slotsWith(slots.bar, item).slice(0, stacks);
-  return Array.from({ length: stacks }, (_, i) => { const slot = at[i] ?? null, is = slot === null ? started < 0 && i === stacks - 1 : slot === started; return { slot, started: is, count: is || !isLoose(item) ? last : size }; });
+  return Array.from({ length: stacks }, (_, i) => { const slot = at[i] ?? null, is = slot === null ? started < 0 && i === stacks - 1 : slot === started; return { slot, started: is, count: is || !takesSpace(item) ? last : size }; });
 }
 /** How many lie in a slot. */
 export const inSlotOf = (bag: Bag, slots: Slots, slot: number) => { const item = slots.bar[slot]; return item ? stacksIn(bag, slots, item).find(stack => stack.slot === slot)?.count ?? 0 : 0; };
@@ -90,7 +90,7 @@ export function settle(bag: Bag, slots: Slots, before: Bag, fills: (item: ItemId
     }
   }
   while (spacesUsed(bag, next.bar) > spacesIn(bag)) {
-    const { bar } = next, slot = freeSlot(bag, bar), rest = listItems(bag).filter(([id, has]) => isLoose(id) && slotsWith(bar, id).length < stacksOf(id, has)).map(([id]) => id);
+    const { bar } = next, slot = freeSlot(bag, bar), rest = listItems(bag).filter(([id, has]) => takesSpace(id) && slotsWith(bar, id).length < stacksOf(id, has)).map(([id]) => id);
     const item = rest.findLast(id => !bar.includes(id)) ?? rest.at(-1);
     if (slot < 0 || !item) break;
     next = putIn(bag, next, item, slot);
