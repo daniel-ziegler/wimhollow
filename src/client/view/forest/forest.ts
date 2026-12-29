@@ -39,6 +39,7 @@ import { cornerOf, heights, onBank } from '../waterfall/bank';
 import { PIECES } from '../waterfall/picture';
 import { drawnShore } from '../waterfall/water';
 import { Waterfall } from '../waterfall/waterfall';
+import { fromMarket } from '../../../rules/market';
 import { Market } from '../market/market';
 import { cutGround, FOREST_ENDS, Mountain } from '../mountain/mountain';
 import { besideStream } from '../../../rules/waterfall';
@@ -301,6 +302,10 @@ export class ForestView implements LandView {
   private brighten() {
     const DOTS = this.fine, { beyond } = this.wild, wide = this.along * CHUNK * DOTS, { margin } = this, near = (margin * 2 + 2) * CHUNK * DOTS;
     if (beyond) for (let j = 0; j < near; j++) for (let i = 0; i < near; i++) if (beyond((i + 0.5) / DOTS - margin * CHUNK, (j + 0.5) / DOTS - margin * CHUNK)) { const at = j * wide + i; this.dots[at * 4] = this.dots[at * 4 + 3] = this.late[at] = 255; }
+    // The same in the ruined market. Its pictures hide the ground, so most chunks there are never made, and everyone would stand in the shade.
+    if (!this.land.map.market) return;
+    const middle = fromMarket(0, 0), reach = 125, from = (at: number) => Math.max(0, Math.floor((at - reach + margin * CHUNK) * DOTS)), to = (at: number) => Math.min(wide, Math.ceil((at + reach + margin * CHUNK) * DOTS));
+    for (let j = from(middle.z); j < to(middle.z); j++) for (let i = from(middle.x); i < to(middle.x); i++) if (this.land.inMarket((i + 0.5) / DOTS - margin * CHUNK, (j + 0.5) / DOTS - margin * CHUNK)) { const at = j * wide + i; this.dots[at * 4] = this.dots[at * 4 + 3] = this.late[at] = 255; }
   }
   /** Where the sun reaches the ground, for lighting everything else that stands here. */
   get sunMap() { return { texture: this.map, box: this.paint.values.uMapBox.value }; }

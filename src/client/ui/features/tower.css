@@ -1,0 +1,9 @@
+/* The last screen of the alpha. The market stays in sight behind it. */
+#thanks { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 1rem; background: radial-gradient(ellipse at center, rgb(24 28 52 / .5), rgb(24 28 52 / .86)); animation: thanks-in 1.6s both; }
+#thanks[hidden] { display: none; }
+#thanks > div { max-width: 34rem; max-height: 100%; overflow: auto; text-align: center; color: #fff8e6; }
+#thanks p { margin: 0 0 .9rem; font-size: clamp(1.1rem, 3.6vw, 1.45rem); font-weight: 700; line-height: 1.4; text-wrap: balance; }
+#thanks h2 { margin: 1.4rem 0 1.6rem; color: #ffdf86; font-size: clamp(2rem, 8vw, 3.6rem); font-weight: 800; line-height: 1.05; text-shadow: 0 .06em 0 #7a2f4c; }
+#thanks button { padding: .7rem 1.6rem; font-size: 1.15rem; }
+@keyframes thanks-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #thanks { animation: none; } }
