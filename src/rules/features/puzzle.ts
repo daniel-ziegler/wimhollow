@@ -2,6 +2,7 @@
 // Two small gardens teach it, one after the other. Finishing the third opens the chest, which teaches the builder's wand.
 // Everyone sees the same fences, except on the longer first trail, where each person has their own (own-puzzles.ts). See puzzle-board.ts for the rules of a fence.
 import type { Adventure } from '../adventure';
+import { shutCave } from '../cave';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { openChest, openOwn } from './chest';
@@ -129,12 +130,13 @@ export function startOver(adventure: Adventure) {
     endWaiting(adventure, garden.id);
     if (!thing) continue;
     adventure.attempts.over('fence', garden.id, 'reset');
-    const none = { fence: fenceText([garden.board.start]), solved: false, clues: 0 };
+    const none = { fence: fenceText([garden.board.start]), solved: false, clues: 0, gone: false };
     adventure.change(thing, none);
     for (const player of adventure.players.values()) if (whose(adventure, player)) changeGarden(adventure, player, thing, none);
     show(adventure, garden, thing);
   }
   handsOf(adventure).clear();
+  shutCave(adventure);
   allOpening.get(adventure)?.clear();
   if (!adventure.land.map.places) for (const thing of adventure.thingsOf('bramble')) if (thing.state.open) adventure.change(thing, { open: false });
   const chest = adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand');

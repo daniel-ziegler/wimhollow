@@ -2,16 +2,19 @@
 import * as THREE from 'three';
 import { Batch, custom, inkFill, inkLine, inkGlow, marks, SOLID } from '../ink';
 import { join } from '../shapes';
-import { INSIDE } from '../../../rules/cave';
+import { AT, caveOf, FRONT, INSIDE, isInside } from '../../../rules/cave';
+import { clamp } from '../../../rules/numbers';
+import type { Game } from '../../game';
 import { CRYSTAL, doorSlab, inside, outside } from './cave-shapes';
 import { LAMPLIGHT, type Lamp } from '../sky';
 import type { FeatureView, Scene } from './scene';
 
-/** The way from the cave to the camera. */
-const FRONT = 0.733;
 /** Screen height of a tile of depth and of a tile of height. */
 const SIN = 0.6428, COS = 0.766;
-const TRY = new URLSearchParams(location.search).get('cave');
+/** The door, in milliseconds: when it begins to sink after the puzzle is solved, and how long that takes. It begins once the view has come over to it. */
+const WAITS = 2700, TAKES = 2200;
+/** How long it takes to get dark around you when you come in. */
+const DARKENS = 320;
 
 /** Everything around the room, dark as the earth. It lies on the ground and is drawn over all else. */
 function darkness(show: THREE.IUniform<number>) {
@@ -34,29 +37,42 @@ void main() { vec2 p = vec2(vAt.x, vAt.y - (${INSIDE.z.toFixed(2)})); float w = 
   return mesh;
 }
 
-function live(): Scene {
+function live(game: Game): Scene {
   const group = new THREE.Group(), out = new THREE.Group(), within = new THREE.Group(), show = { value: 0 };
   const lamps: Lamp[] = [];
-  let made = false;
+  const slab = new THREE.Group(), nudge = { x: 0, z: 0 };
+  let made = false, shut = false, opened: number | null = null;
   const make = () => {
     made = true;
     const here = new THREE.Matrix4(), one = (shapes: THREE.BufferGeometry[], bright = false) => { const b = new Batch(join(shapes), bright); b.place([here]); return b.group; };
     const plain = (shapes: THREE.BufferGeometry[], paints: THREE.Material[]) => { const s = join(shapes); return paints.map(p => { const m = new THREE.Mesh(s, p); m.frustumCulled = false; return m; }); };
     const o = outside(); out.add(one(o.solid), ...plain(o.glow, [inkGlow(marks(SOLID))]), ...plain(o.sign, [inkGlow(marks(SOLID))]));
-    const door = doorSlab(); if (TRY === 'shut') { const d = new THREE.Group(); d.add(one(door.solid), ...plain(door.glow, [inkGlow()])); d.position.set(0, 0, 1.75); out.add(d); }
+    const door = doorSlab(); slab.add(one(door.solid), ...plain(door.glow, [inkGlow()])); out.add(slab);
     const i = inside(); within.add(...plain(i.ground, [inkFill(), inkLine()]), one(i.solid), ...plain(i.glow, [inkGlow()]), darkness(show));
     group.add(out, within);
-    group.position.set(234.5, 0, 190.7); group.rotation.y = FRONT;
+    group.position.set(AT.x, 0, AT.z); group.rotation.y = FRONT;
   };
   return {
-    group, grounded: true, lamps,
-    frame() {
-      if (!TRY) return;
+    group, grounded: true, lamps, nudge,
+    welcome() { shut = false; opened = null; },
+    frame(now, elapsed, near) {
+      const there = caveOf(game.land.ofKind('spirit_cave')), open = there?.state.open === true, shows = there !== null && (near?.(AT.x, AT.z, 6) ?? true);
+      lamps.length = 0; nudge.x = nudge.z = 0; group.visible = shows;
+      if (there && !open) { shut = true; opened = null; } else if (shut) { shut = false; opened = now; }
+      if (!shows) { show.value = 0; return; }
       if (!made) make();
-      const isIn = TRY === 'in';
-      out.visible = !isIn; within.visible = isIn; show.value = 1;
-      lamps.splice(0, Infinity, { x: group.position.x + CRYSTAL.x, y: 1.4, z: group.position.z, wide: isIn ? 6 : 3, color: LAMPLIGHT.mint });
+      const isIn = game.me ? isInside(game.me.shown) : false, t = !open ? 0 : opened === null ? 1 : clamp((now - opened - WAITS) / TAKES);
+      out.visible = !isIn; within.visible = isIn;
+      show.value = isIn ? Math.min(1, show.value + elapsed / DARKENS) : 0;
+      slab.visible = t < 1;
+      // It starts slowly, and shakes a little all the way.
+      const shakes = t > 0 && t < 1 ? 0.018 : 0;
+      slab.position.set(Math.sin(now / 21) * shakes, -2.4 * t * t * (2 - t), 1.75);
+      nudge.x = Math.sin(now / 21) * shakes; nudge.z = Math.sin(now / 17) * shakes;
+      if (isIn) lamps.push({ x: AT.x, y: CRYSTAL.y, z: AT.z, wide: 6, color: LAMPLIGHT.mint });
+      else if (t > 0) lamps.push({ x: AT.x + 2.2 * Math.sin(FRONT), y: 1, z: AT.z + 2.2 * Math.cos(FRONT), wide: 3 * t, color: LAMPLIGHT.mint });
     },
   };
 }
-export const cave = { shapes: {}, live } satisfies FeatureView;
+const nothing = { look: () => null, draw: () => ({}) };
+export const cave = { shapes: { spirit_cave: nothing, cave_stone: nothing }, live } satisfies FeatureView;

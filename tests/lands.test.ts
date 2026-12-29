@@ -57,7 +57,7 @@ function started(name: 'prototype' | 'gear' | 'wide' | 'intro' | 'divided') {
 it.each(['prototype', 'gear', 'wide', 'intro', 'divided'] as const)('everything in the world %s can be walked to once the brambles are gone', name => {
   const { world, adventure } = started(name), { map } = world.land;
   for (const bramble of adventure.thingsOf('bramble')) adventure.remove(bramble);
-  const canReach = reached(world.land), things = [...adventure.things.values()].filter(t => t.kind !== 'ruin_stone');
+  const canReach = reached(world.land), things = [...adventure.things.values()].filter(t => t.kind !== 'ruin_stone' && t.kind !== 'cave_stone');
   expect(things.length).toBeGreaterThan(50);
   // The middle of a fence garden is further from its edge than that of other things.
   expect(things.filter(t => !canReach(t, t.kind === 'garden' ? 4 : USE_REACH))).toEqual([]);
