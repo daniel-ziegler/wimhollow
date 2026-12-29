@@ -14,7 +14,7 @@ export type SlicingNews =
   | { open: number }
   /** To whoever chops: the berries are out of the bag and on the board. */
   | { begin: number }
-  | { done: { table: number; item: ItemId; dish: DishId; first: boolean } };
+  | { done: { table: number; item: ItemId; dish: DishId; first: boolean; xp: number } };
 
 /** Whether something has a board to chop on. */
 export const hasBoard = (thing: Thing | undefined): thing is Thing => thing?.kind === 'cooking_fire' && can(stepOf(thing), 'board');
@@ -59,7 +59,7 @@ export const slicing: Feature = {
       roundsIn(adventure).delete(player);
       adventure.remember(boardOf(adventure, player), null);
       adventure.give(player, { [item]: 1 });
-      adventure.news('slicing', { done: { table: round.table, item, dish: 'star_salad', first: madeDish(adventure, player, 'star_salad') } } satisfies SlicingNews, player);
+      adventure.news('slicing', { done: { table: round.table, item, dish: 'star_salad', ...madeDish(adventure, player, 'star_salad') } } satisfies SlicingNews, player);
     }
   },
 };

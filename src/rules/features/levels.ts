@@ -24,6 +24,8 @@ export const XP = {
   solved: 50, watched: 25,
   /** The first of each piece that someone makes. */
   first: 10,
+  /** The first of each dish that someone cooks. There are many more of those, and they come easier. */
+  dish: 5,
 } as const;
 const RARE: readonly string[] = ['golden_acorn'];
 /** One plant gives XP this often, in milliseconds. */
@@ -101,6 +103,11 @@ export function madeFirst(adventure: Adventure, player: Player, recipe: RecipeId
   if (made.includes(recipe)) return;
   adventure.remember(note, [...made, recipe]);
   gainXp(adventure, player, XP.first, 'make');
+}
+/** Someone cooked a dish that they hadn't cooked before. Returns the XP that they see: none on the longer first trail, where it adds up unseen. */
+export function madeNewDish(adventure: Adventure, player: Player): number {
+  gainXp(adventure, player, XP.dish, 'make');
+  return adventure.gear && !isLater(adventure, player) ? XP.dish : 0;
 }
 /** Someone picked what a plant or planter gives. The same one gives XP again only after a while. */
 export function gainHarvestXp(adventure: Adventure, player: Player, plant: number): void {

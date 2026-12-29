@@ -1,6 +1,6 @@
 // The Cooking page of the bag: every dish that you know, with what goes in and how much of it you have, and the shapes of those that you still have to find.
 // It comes with the recipe book, see giveBook in rules/features/cooking.ts. ui/features/cooking.ts hears from the server, and ui/features/bag.ts shows the page.
-import { boostOf, cookLevel, COOKS } from '../../rules/cooks';
+import { boostOf, cookLevel, COOKS, LADLE } from '../../rules/cooks';
 import { WATER } from '../../rules/crops';
 import { allPlants, DISH_IDS, DISHES, EMPTY_BOOK, FILLINGS, INGREDIENTS, isFromEnemies, isIngredient, isPlatter, isStarlit, PLACES, plantsOf, POT, type Book, type DishId, type Ingredient } from '../../rules/dishes';
 import { BUFF_OF, FOODS, MOST_FOODS, type BuffId } from '../../rules/food';
@@ -14,8 +14,8 @@ import { picture } from './pictures';
 
 /** A drawing of the open recipe book. */
 export const BOOK = '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#1d1830" stroke-width="3.5" stroke-linejoin="round"><path d="M24 12C18 7 10 7 4 9v29c6-2 14-2 20 3 6-5 14-5 20-3V9c-6-2-14-2-20 3Z" fill="#fbf3dc"/><path d="M24 12v29" fill="none"/><path d="M10 17c3-.6 6-.2 8 1M10 24c3-.6 6-.2 8 1M30 18c2-1.200 5-1.600 8-1M30 25c2-1.200 5-1.600 8-1" fill="none" stroke="#b98a58" stroke-width="3" stroke-linecap="round"/></svg>';
-/** has: whether you have the book. learned: what you have learned about cooking. rose: the level that you just reached, until a card said so. heard: called when any of this changes. */
-export const cookbook = { book: EMPTY_BOOK as Book, has: false, learned: 0, rose: 0, heard: (): void => {}, /** Opens the bag at this page. */ show: (): void => {} };
+/** has: whether you have the book. learned: what you have learned about cooking. ladle: whether the golden ladle hangs in every pot. rose: the level that you just reached, until a card said so. heard: called when any of this changes. */
+export const cookbook = { book: EMPTY_BOOK as Book, has: false, learned: 0, ladle: false, rose: 0, heard: (): void => {}, /** Opens the bag at this page. */ show: (): void => {} };
 export const knowsDish = (id: DishId) => cookbook.book.made.includes(id) || cookbook.book.pages.includes(id);
 
 export const mixOf = (id: DishId): Items => { const all: Items = {}; for (const one of DISHES[id].mix) all[one] = (all[one] ?? 0) + 1; return all; };
@@ -70,11 +70,16 @@ export function sortClick(target: Element): boolean {
   return false;
 }
 
+/** The golden ladle that a full recipe book brings. */
+export const LADLE_PICTURE = '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#1d1830" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M29 27 39 9c1.500-2.700.5-5-1.500-5.500S34 5 34 7" fill="none" stroke-width="8"/><path d="M29 27 39 9c1.500-2.700.5-5-1.500-5.500S34 5 34 7" fill="none" stroke="#f2b63c" stroke-width="3.500"/><path d="M6 27h28c0 10-6 17-14 17S6 37 6 27Z" fill="#f2b63c"/><path d="M11 32c1 4 4 7 8 8" fill="none" stroke="#fff3c4"/><ellipse cx="20" cy="27" rx="14" ry="4.500" fill="#c9862a"/></svg>';
+/** Under the title of the book: how full it is, and what for. */
+export const foundText = (): string => { const { book: { made }, ladle } = cookbook, all = DISH_IDS.length; return `${made.length} of ${all} dishes made<span class="ladle ${ladle ? 'won' : ''}">${LADLE_PICTURE}${ladle ? `Golden ladle: ${percent(LADLE)} more in 100 dishes come out boosted` : 'Make them all to win a golden ladle'}</span>`; };
+
 const percent = (part: number) => Math.round(part * 100);
 /** Your cooking level with a bar that fills up toward the next one, and how often you make a boosted dish. step: at a station of this step, or null for what your level brings anywhere. */
 export function cookSign(step: number | null): string {
   const { learned } = cookbook, level = cookLevel(learned), { name, from, boost } = COOKS[level - 1]!, next = COOKS[level], full = next ? (learned - from) / (next.from - from) : 1;
-  const says = step !== null ? `${percent(boostOf(step, learned))} in 100 dishes boosted` : boost ? `${percent(boost)} more in 100 dishes boosted` : 'Every new dish teaches you a lot';
+  const says = step !== null ? `${percent(boostOf(step, learned, cookbook.ladle))} in 100 dishes boosted` : boost ? `${percent(boost)} more in 100 dishes boosted` : 'Every new dish teaches you a lot';
   return `<div class="skill"><b aria-label="Cooking level ${level}">${level}</b><span>${name}</span><i role="img" aria-label="${next ? `${learned} of ${next.from} to the next level` : 'The highest level'}"><u style="width:${percent(full)}%"></u></i><small>${says}</small></div>`;
 }
 /** How long the card of a finished dish stays, in milliseconds, and longer when it tells something new. It has no buttons and lets every click through: the dish is in the bag already. */
@@ -87,6 +92,9 @@ export function roseText(): string {
   cookbook.rose = 0;
   return rose ? `You’re a ${COOKS[rose - 1]!.name.toLowerCase()} now! Boosted dishes come out more often.` : '';
 }
+
+/** For the first time that you make a dish yourself. */
+export const xpText = (xp: number) => `<p class="xp">+${xp} XP for a new dish</p>`;
 
 const minutes = (ms: number) => `${Math.round(ms / 30_000) / 2}`.replace('.5', '½');
 /** How farming and cooking work, from the first berry to a better kitchen. It is the first page of the recipe book, here and at the station. The numbers come from the rules, so they stay true when those change. */
