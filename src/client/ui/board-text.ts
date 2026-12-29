@@ -130,9 +130,9 @@ function copiedBy(board: Board, drop: Placed, seen: readonly Placed[] = []): Sew
   return info.copies ? copiedBy(board, behind, [...seen, drop]) : info.charm && info.sewn && !('area' in info.sewn) ? info.sewn : undefined;
 }
 /** What a patch that uses energy says about it where it lies, or null if it is not one of them. */
-export function drawsOn(id: number, does: Working): string | null {
+export function drawsOn({ pieces }: Board, id: number, does: Working): string | null {
   const flow = does.flows.find(f => f.to === id), pendant = does.cores.pendant;
-  return !flow || !pendant ? null : flow.draws ? `Connected: ${flow.draws} ${STATS.energy} each time.` : `Connected to your ${ITEMS[pendant.item].name}.`;
+  return !flow || !pendant || !flow.draws && !pieceOf(pieces[id]!.item)!.conducts ? null : flow.draws ? `Connected: ${flow.draws} ${STATS.energy} each time.` : `Connected to your ${ITEMS[pendant.item].name}.`;
 }
 /** Why a patch does nothing. Null if it does something, or if it needs no piece, such as a heart. */
 export function whyNot(board: Board, id: number, does: Working = work(board)): string | null { const why = whyOf(board, id, does); return why && whyText(why); }

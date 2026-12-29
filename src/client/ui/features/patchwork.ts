@@ -29,11 +29,11 @@ import { underlined } from '../words';
 import { hearSewn } from '../../sewing';
 import './patchwork.css';
 import type { Energy } from '../../../rules/spirit';
-import { batteryOf, batteryOver, cellBack, isCell } from './patchwork-battery';
+import { batteryOf, batteryOver, cellBack, isCell, isSip, sipBack } from './patchwork-battery';
 import { ordersOf } from './patchwork-order';
 import { FIND, found } from './patchwork-find';
 import { BORDERS, widthsOf } from './patchwork-widths';
-import { appears, auras, back, bridge, edgeLit, GROUND, halo, LINE, linen, MOTES, picks, seam, veil, type Helps } from './patchwork-cloth';
+import { appears, auras, back, bridge, edgeLit, LAYERS, GROUND, halo, LINE, linen, MOTES, picks, seam, veil, type Helps } from './patchwork-cloth';
 import { allOf, clothAt, clothsOf, clusterAt, framed, handleOf, inGroup, joined, placeGroup, toggled } from './patchwork-group';
 import { FREE, mostLogical, OTHERWISE, SNAP, type Spot as Near } from './patchwork-snap';
 import { backAgain, between, fliers, SWAPS, play, showWay, swapMark, swapped, swapWays, type Swap } from './patchwork-swap';
@@ -42,6 +42,7 @@ import { stepsTip, sumCards } from './patchwork-sum';
 import type { StartScreen } from './screen';
 import { hands } from '../../hands';
 import { drawnIn } from '../drawn';
+import { isLooped, loop, paleRails } from './patchwork-loop';
 import { isWire, wireAlone, wireGrip, wireLit, wireOn } from '../wire';
 
 /** One square of the board in its drawing. */
@@ -131,11 +132,18 @@ function sunny(cells: readonly Cell[], much: number): string {
   return `<g class="sunny" transform="translate(${(x + 1) * Q - wide / 2 + 3} ${y * Q + 5})"><path d="${Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2; return `M${(Math.cos(a) * (wide / 2 + 1)).toFixed(1)} ${(Math.sin(a) * 11).toFixed(1)}L${(Math.cos(a) * (wide / 2 + 5)).toFixed(1)} ${(Math.sin(a) * 15).toFixed(1)}`; }).join('')}" stroke="#ffc93d" stroke-width="4" stroke-linecap="round"/><rect x="${-wide / 2}" y="-10" width="${wide}" height="20" rx="10" fill="#ffc93d" stroke="${LINE}" stroke-width="2.2"/><text y="5" font-size="14" font-weight="800" text-anchor="middle" fill="#5a3410" stroke="none">${text}</text></g>`;
 }
 /** Over a patch that something else stops. */
-/** Spirit energy on its way: light in its color that runs along the edge of all that is connected to the pendant, and over from one to the next. Above it the order in which chains go off, so that the light never covers a number. */
+/** Spirit energy on its way: light in its color that runs along the edge of all that is connected to the pendant, and over from one to the next. A chain without energy has the same line, but pale. */
 function currents(pieces: readonly Placed[], does: Working): string {
-  const { flows, cores } = does, kind = cores.pendant && energyIn(cores.pendant.item), orders = does.chains.length ? ordersOf(pieces, does, chainsOn({ spaces: [], pieces: [...pieces] }, does)) : '';
-  const light = kind && flows.length ? `<g class="flows ${kind}">${flows.map(f => f.to).map(id => isWire(pieces[id]!.item) ? wireLit(pieces, flows, id, Q) : edgeLit(pieces[id]!.item, cellsOf(pieces[id]!))).join('')}${flows.filter(f => !isWire(pieces[f.from]!.item) && !isWire(pieces[f.to]!.item)).map(f => `<g transform="${over(f)}">${bridge}</g>`).join('')}</g>` : '';
-  return light || orders ? `<g class="runs-over">${light}${orders}</g>` : '';
+  const { flows, cores } = does, kind = cores.pendant && energyIn(cores.pendant.item), pale = paleRails(pieces, flows, Q);
+  // All dark edges first, then all of the light: so the line has no seams where it goes over from one to the next.
+  const rails = flows.filter(f => !isWire(pieces[f.from]!.item) && !isWire(pieces[f.to]!.item)), fed = flows.map(f => f.to);
+  const light = kind && flows.length ? `<g class="flows ${kind}">${LAYERS.map(c => fed.map(id => isWire(pieces[id]!.item) ? wireLit(pieces, flows, id, Q, c) : edgeLit(pieces[id]!.item, cellsOf(pieces[id]!), c)).join('') + rails.map(f => `<g transform="${over(f)}">${bridge(c)}</g>`).join('')).join('')}</g>` : '';
+  return light || pale ? `<g class="runs-over">${pale && `<g class="pale">${pale}</g>`}${light}</g>` : '';
+}
+/** The order in which chains go off, above the light and the arrows. */
+function chainNumbers(pieces: readonly Placed[], does: Working): string {
+  const orders = does.chains.length ? ordersOf(pieces, does, chainsOn({ spaces: [], pieces: [...pieces] }, does)) : '';
+  return orders && `<g class="runs-over">${orders}</g>`;
 }
 /** A patch that uses energy and isn't connected: a drop with nothing in it. */
 const dry = (cells: readonly Cell[]) => { const x = cells.reduce((n, c) => n + c[0] + 0.5, 0) / cells.length * Q, y = cells.reduce((n, c) => n + c[1] + 0.5, 0) / cells.length * Q; return `<g class="dry" transform="translate(${x} ${y})"><circle r="19" fill="#fff3da" stroke="${LINE}" stroke-width="3"/><path d="M0 -12C5 -5 9 -1 9 4A9 9 0 0 1 -9 4C-9 -1 -5 -5 0 -12Z" fill="none" stroke="#8d8398" stroke-width="3.4" stroke-linejoin="round"/><path d="M-11 11L11 -11" stroke="${BACK.pays}" stroke-width="4.6" stroke-linecap="round"/></g>`; };
@@ -143,7 +151,7 @@ const stopped = (cells: readonly Cell[]) => { const x = cells.reduce((n, c) => n
 /** The energy of the pendant on the board, or of the last one there. */
 let energy: Energy = 'yellow';
 /** A piece as it lies, before anything says what it helps. A patch that gives energy looks like a cell of the pendant's battery everywhere. */
-const plainBack = (item: ItemId, cells: readonly Cell[], thick = 1) => (isWire(item) ? wireGrip(cells, Q) + wireAlone(cells, Q, energy, thick) : isCell(item) ? cellBack(cells, energy, true) : back(item, cells));
+const plainBack = (item: ItemId, cells: readonly Cell[], thick = 1) => (isWire(item) ? wireGrip(cells, Q) + wireAlone(cells, Q, energy, thick) : isCell(item) ? cellBack(cells, energy, true) : isSip(item) ? sipBack(cells, energy) : back(item, cells) + loop(item, cells, Q, energy));
 /** A piece by itself, for the pieces beside the board. */
 function alone(item: ItemId, turn = 0, over = false, least = 2): string {
   const placed: Placed = { item, x: 0, y: 0, turn, ...(over && { over: true as const }) }, cells = cellsOf(placed), wide = Math.max(...cells.map(c => c[0])) + 1, tall = Math.max(...cells.map(c => c[1])) + 1, size = Math.max(wide, tall, least);
@@ -305,7 +313,7 @@ export const patchwork: StartScreen = app => {
     if (!why && !starts) lines.push(...triggers(all, id, named));
     lines.push(...shinesOn(board, id, does));
     for (const [o, by] of does.off) if (by === id && o !== id) lines.push(row('pays', ITEMS[board.pieces[o]!.item].name, 'stops working'));
-    const drawn = why ? null : drawsOn(id, does);
+    const drawn = why ? null : drawsOn(board, id, does);
     if (drawn) lines.push(aside(drawn));
     const shone = why ? null : shoneOn(board, id, does);
     if (shone) { if (!lines.length) lines.push(patchLines(item)); lines.push(`<p class="none">${shone}</p>`); }
@@ -593,7 +601,7 @@ export const patchwork: StartScreen = app => {
   /** What lies above the pieces. It is a drawing of its own, so that only what changed in it is drawn again. */
   let above: { on: Element; is: ReturnType<typeof drawnIn> } | null = null;
   /** The pictures in the list, which only change when somebody turns one, or when the battery on the board has another element. */
-  const pictures = new Map<string, string>(), pictureOf = (item: ItemId) => { const key = `${item} ${turns.get(item)} ${overs.has(item)} ${isCell(item) || isWire(item) ? energy : ''}`; let is = pictures.get(key); if (is === undefined) pictures.set(key, is = alone(item, turns.get(item), overs.has(item), 1.25)); return is; };
+  const pictures = new Map<string, string>(), pictureOf = (item: ItemId) => { const key = `${item} ${turns.get(item)} ${overs.has(item)} ${isCell(item) || isSip(item) || isWire(item) || isLooped(item) ? energy : ''}`; let is = pictures.get(key); if (is === undefined) pictures.set(key, is = alone(item, turns.get(item), overs.has(item), 1.25)); return is; };
   /** A swap moved pieces about in the drawing, so it has to be drawn anew. That happens once they have landed, so that the next drag doesn't wait for it. */
   let moved = false, tidies = 0;
   /** Writes the numbers beside the board, if that hasn't happened yet for the last drawing. Returns whether anything changed. */
@@ -623,9 +631,9 @@ export const patchwork: StartScreen = app => {
     const next = ({ x, y, way }: Shown) => { const [dx, dy] = WAYS[way]!; return shown.pieces.find(p => cellsOf(p).some(c => c[0] === x + dx && c[1] === y + dy)); };
     const mine = (p: Placed) => (h?.what === 'group' ? inGroup(preview?.ok ? preview.cells : h.cells, p) : h?.what === 'piece' && (preview?.ok ? p.item === h.item && p.x === preview.placed!.x && p.y === preview.placed!.y : board.pieces[h.from] !== undefined && p === board.pieces[h.from]));
     const makesRoom = preview?.ok ? preview.swap ?? preview.pushes : undefined, lands = (p: Placed) => !!makesRoom?.moves.some(m => m.to.item === p.item && m.to.x === p.x && m.to.y === p.y);
-    const battery = batteryOf(shown.pieces, does_), charged = new Set([...battery?.pieces ?? [], ...battery?.apart ?? []]), hollow = new Set(battery?.empty);
+    const battery = batteryOf(shown.pieces, does_), charged = new Set(battery?.pieces), hollow = new Set(battery?.empty);
     if (battery) energy = battery.kind;
-    const drawn = shown.pieces.map((p, id) => `<g class="piece ${whyNot(shown, id, does_) ? 'loose' : ''} ${mine(p) ? (moving && (!preview?.ok || home) ? 'lifted' : 'held') : ''} ${lands(p) ? 'lands' : ''} ${makesRoom && mine(p) ? 'raised' : ''}" ${makesRoom && (mine(p) || lands(p)) ? `style="--lift:${SWAPS.lift};--wait:${SWAPS.wait}ms"` : ''} data-piece="${id}" data-cells="${cellsOf(p).map(c => c.join()).join(' ')}" ${touch ? '' : `data-tip="${p.item}"`} tabindex="0" role="button" aria-label="${ITEMS[p.item].name}">${halo(cellsOf(p))}${battery && id !== battery.pieces[0] && (charged.has(id) || hollow.has(id)) ? cellBack(cellsOf(p), battery.kind, hollow.has(id)) : isWire(p.item) ? wireOn(shown.pieces, does_.flows, id, Q) : back(p.item, cellsOf(p), helps(p, id))}${mine(p) && !isWire(p.item) ? cellsOf(p).map(([x, y]) => `<rect x="${x * Q + 7}" y="${y * Q + 7}" width="${Q - 14}" height="${Q - 14}" rx="11" fill="#fff" opacity=".45"/>`).join('') : ''}${art(p)}${side(p)}${isWire(p.item) ? '' : veil(cellsOf(p))}</g>`);
+    const drawn = shown.pieces.map((p, id) => `<g class="piece ${whyNot(shown, id, does_) ? 'loose' : ''} ${mine(p) ? (moving && (!preview?.ok || home) ? 'lifted' : 'held') : ''} ${lands(p) ? 'lands' : ''} ${makesRoom && mine(p) ? 'raised' : ''}" ${makesRoom && (mine(p) || lands(p)) ? `style="--lift:${SWAPS.lift};--wait:${SWAPS.wait}ms"` : ''} data-piece="${id}" data-cells="${cellsOf(p).map(c => c.join()).join(' ')}" ${touch ? '' : `data-tip="${p.item}"`} tabindex="0" role="button" aria-label="${ITEMS[p.item].name}">${halo(cellsOf(p))}${battery && id !== battery.pieces[0] && (charged.has(id) || hollow.has(id)) ? cellBack(cellsOf(p), battery.kind, hollow.has(id)) : isWire(p.item) ? wireOn(shown.pieces, does_.flows, id, Q) : isSip(p.item) ? sipBack(cellsOf(p), energy) : back(p.item, cellsOf(p), helps(p, id)) + loop(p.item, cellsOf(p), Q)}${mine(p) && !isWire(p.item) ? cellsOf(p).map(([x, y]) => `<rect x="${x * Q + 7}" y="${y * Q + 7}" width="${Q - 14}" height="${Q - 14}" rx="11" fill="#fff" opacity=".45"/>`).join('') : ''}${art(p)}${side(p)}${isWire(p.item) ? '' : veil(cellsOf(p))}</g>`);
     // What is held lies on top, and below it whatever makes room for it slides out.
     const pieces = makesRoom ? [...drawn.filter((_, id) => !mine(shown.pieces[id]!)), `<g>${fliers(makesRoom, asItLies)}</g>`, ...drawn.filter((_, id) => mine(shown.pieces[id]!))] : drawn;
     /** How many patches do nothing. */
@@ -645,10 +653,12 @@ export const patchwork: StartScreen = app => {
       does_.arrows.map(a => { const from = shown.pieces[a.from]!, beside = a.state === 'on' && next(a); return beside && !(battery?.pieces.includes(a.from) && battery.pieces.includes(shown.pieces.indexOf(beside))) ? `<g class="seam" data-seam="${a.from} ${shown.pieces.indexOf(beside)}" transform="${over(a)}">${seam(helps(from, a.from), wornIn(from.item), wornIn(beside.item))}</g>` : ''; }),
       battery ? batteryOver(shown.pieces, battery) + [...charged].map(id => side(shown.pieces[id]!)).join('') : '',
       does_.areas.map(a => areaOf(shown.pieces[a.from]!, a, shown.pieces)),
+      // The arrows lie on top of the light, so that people still see which way a chain goes.
+      currents(shown.pieces, does_),
       does_.arrows.map(a => arrow(a)),
       shown.pieces.map((_, id) => pips(id)).join(''),
       shown.pieces.map((p, id) => sunny(cellsOf(p), Object.values(does_.cores).find(c => c.placed === id)?.efficacy ?? does_.much.get(id) ?? 1)),
-      currents(shown.pieces, does_),
+      chainNumbers(shown.pieces, does_),
       [...new Set([...does_.off.keys(), ...does_.crowded.keys()])].map(id => (isDry(does_, id) ? dry : stopped)(cellsOf(shown.pieces[id]!))).join(''),
       no,
       grips.map((c, i) => handle(c, handleOf(shown, c), i)).join(''),
@@ -671,7 +681,7 @@ export const patchwork: StartScreen = app => {
     const inHand = preview?.placed && preview.ok ? shown.pieces.findIndex(p => p.item === preview.placed!.item && p.x === preview.placed!.x && p.y === preview.placed!.y) : h?.what === 'piece' && h.from >= 0 && !preview ? h.from : -1;
     if (h) pointed = inHand < 0 ? null : inHand;
     /** What letting go would do: what the patch does for the piece it gets to, and every number that changes. */
-    const comes = () => { const mine = all.filter(a => a.from === inHand), shines = inHand < 0 ? [] : shinesOn(shown, inHand, does_); const others = changes(before, after), more = touch ? others : []; if (shines.length) return [...shines, ...more].join('<br>'); if (mine.length && !wornIn(mine[0]!.patch) && !does_.off.size) return `${doesHere(mine).join('')}${triggers(mine, inHand, o => ITEMS[shown.pieces[o]!.item].name).join('')}${[drawsOn(inHand, does_)].flatMap(t => (t ? [aside(t)] : [])).join('')}`; const why = inHand < 0 ? null : whyNot(shown, inHand, does_), lines = [...all.filter(a => a.from === inHand).map(a => `<b>${a.text}.</b>`), ...more]; const drawn = why || inHand < 0 ? null : drawsOn(inHand, does_); if (drawn) lines.unshift(drawn); return why ? [why, ...lines].join('<br>') : lines.join('<br>') || (others.length ? '' : 'Nothing changes.'); };
+    const comes = () => { const mine = all.filter(a => a.from === inHand), shines = inHand < 0 ? [] : shinesOn(shown, inHand, does_); const others = changes(before, after), more = touch ? others : []; if (shines.length) return [...shines, ...more].join('<br>'); if (mine.length && !wornIn(mine[0]!.patch) && !does_.off.size) return `${doesHere(mine).join('')}${triggers(mine, inHand, o => ITEMS[shown.pieces[o]!.item].name).join('')}${[drawsOn(shown, inHand, does_)].flatMap(t => (t ? [aside(t)] : [])).join('')}`; const why = inHand < 0 ? null : whyNot(shown, inHand, does_), lines = [...all.filter(a => a.from === inHand).map(a => `<b>${a.text}.</b>`), ...more]; const drawn = why || inHand < 0 ? null : drawsOn(shown, inHand, does_); if (drawn) lines.unshift(drawn); return why ? [why, ...lines].join('<br>') : lines.join('<br>') || (others.length ? '' : 'Nothing changes.'); };
     // The one that was just put on comes first.
     const isNew = (p: Placed) => p.item === newest?.item && p.x === newest.x && p.y === newest.y, loose = shown.pieces.flatMap((p, id) => { const why = whyNot(shown, id, does_); return why ? [{ text: `<b>${ITEMS[p.item].name}</b><br>${why}`, is: isNew(p) }] : []; }).sort((a, b) => +b.is - +a.is).map(l => l.text);
     const line = fights ? 'You can change your patchwork 6 seconds after a fight.' : sorry ? sorry

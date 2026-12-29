@@ -131,9 +131,12 @@ export const halo = (cells: readonly Cell[]) => `<g class="halo" fill="none" str
 /** What is picked: a faint yellow light over all of it, and a clear edge that also shows on the light cloth. */
 export const picks = (cells: readonly Cell[]) => { const d = around(cells, Q, 3, 14); return `<path d="${d}" fill="#ffd84a" fill-opacity=".24"/><g fill="none" stroke-linejoin="round">${([['#ffe08a', 26, 0.2], ['#ffe08a', 17, 0.34], ['#a8640f', 9, 0.85], ['#ffe04a', 5, 1]] as const).map(([color, wide, bright]) => `<path d="${d}" stroke="${color}" stroke-width="${wide}" stroke-opacity="${bright}"/>`).join('')}</g>`; };
 /** The edge of a piece that has spirit energy. patchwork.css gives it its color and lets it run. */
-export const edgeLit = (item: ItemId, cells: readonly Cell[]) => { const d = outlineOf(item, cells, Q, 5); return `<path class="glow" d="${d}"/><path class="line" d="${d}"/><path class="run" pathLength="${cells.length * 40}" d="${d}"/>`; };
+/** From the back to the front: its dark edge, its color, and what runs in it. */
+export const LAYERS = ['glow', 'line', 'run'] as const;
+export type Layer = (typeof LAYERS)[number];
+export const edgeLit = (item: ItemId, cells: readonly Cell[], layer: Layer) => `<path class="${layer}" ${layer === 'run' ? `pathLength="${cells.length * 40}"` : ''} d="${outlineOf(item, cells, Q, 5)}"/>`;
 /** Where it goes over to the piece beside it, drawn around the middle of their seam, from left to right. */
-export const bridge = ['glow', 'line', 'run'].map(c => `<path class="${c}" d="M-9 -24H9M-9 24H9"/>`).join('');
+export const bridge = (layer: Layer) => `<path class="${layer}" d="M-9 -24H9M-9 24H9"/>`;
 /** Dusk over a piece that steps back, so that nothing below it shows through. */
 export const veil = (cells: readonly Cell[]) => `<path class="veil" d="${around(cells, Q, 2.5, 14)}" fill="#3b3776" fill-opacity=".66"/>`;
 /** A copy that just appeared: light sews once around it. */
