@@ -63,8 +63,9 @@ On `/wim`, whoever has the family code writes other words beside a line and pres
 ## Old puzzles that come out of the ground
 
 One fence garden, `even-2` (`OPENED_BY` in `rules/cave.ts`), looks like something the old spirits built, see `isAncient` in `client/view/features/ancient.ts`. The others stay as they are until people like this one.
-- It sleeps in the ground (`up: false` in its state) until somebody presses E at the stone with the sign beside it. Then that stone is a tablet that says what to do.
+- It sleeps in the ground (`up: false` in its state) until somebody presses E at the stone with the sign beside it. The view is close there, and the stone says what to do by itself. Once everyone has left (`isAt`), it goes back to sleep with its fence as it was.
 - Its rise is only drawn. In the rules the ground stays flat, so nobody gets stuck: `discs.ts` lifts whoever stands on it, and they walk off at any side.
 - Solved, it stays for a moment, sinks for good (`gone`), and the cave comes up in its place. Whoever stands there is put beside it. `TIMES` says how long each takes, and the drawing's times in `puzzle.ts` and `cave.ts` go with it.
+- Whatever moves through the ground needs `rises` in its `Batch` (`ink.ts`), or its shadow shows before it does.
 - What it teaches waits in the cave until somebody reads the machine there (`waitsInside`).
 - `/?test=rising` shows all of it in a meadow, and `LINK='test=rising' npm run build` makes that a page for an artifact.

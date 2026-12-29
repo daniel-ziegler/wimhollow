@@ -1,9 +1,10 @@
 // The small cave that comes up where a solved puzzle was, see rules/cave.ts. Its door opens for everyone and for good, and whoever reads the old machine inside learns for the whole group.
 import type { Adventure } from '../adventure';
-import { AT, caveOf, fromCave, FRONT, hasCave, INSIDE, isInside, MACHINE, MOUTH, OPENED_BY, TIMES } from '../cave';
+import { AT, caveOf, fromCave, FRONT, hasCave, INSIDE, isInside, MACHINE, MOUTH, isAt, OPENED_BY, TIMES } from '../cave';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { gardenFor } from './own-puzzles';
+import { gardensOf } from './puzzle-places';
 import { teach } from './teaching';
 
 /** Its walls: round spots around the room, with a gap at the door, and the machine in the middle. */
@@ -18,10 +19,10 @@ function solids(): { x: number; z: number; wide: number }[] {
 }
 const gardenOf = (adventure: Adventure) => adventure.thingsOf('garden').find(t => t.state.board === OPENED_BY.board);
 
-
-/** Since when the world waits for what comes next: the puzzle to sink, the cave to come up, or its door to open. Starts over with the world, which only makes it take a little longer. */
-const waiting = new WeakMap<Adventure, { for: 'sink' | 'rise' | 'open'; since: number }>();
-function waited(adventure: Adventure, what: 'sink' | 'rise' | 'open', ms: number): boolean {
+type Waits = 'sink' | 'rise' | 'open' | 'sleep';
+/** Since when the world waits for what comes next: the puzzle to go back to sleep because everyone left, the puzzle to sink for good, the cave to come up, or its door to open. Starts over with the world, which only makes it take a little longer. */
+const waiting = new WeakMap<Adventure, { for: Waits; since: number }>();
+function waited(adventure: Adventure, what: Waits, ms: number): boolean {
   const now = waiting.get(adventure);
   if (now?.for !== what) { waiting.set(adventure, { for: what, since: adventure.now }); return false; }
   if (adventure.now - now.since < ms) return false;
@@ -51,7 +52,12 @@ export const cave: Feature = {
     const there = caveOf(adventure.thingsOf('spirit_cave'));
     if (there) { if (!there.state.open && waited(adventure, 'open', TIMES.rises)) adventure.change(there, { open: true }); return; }
     if (garden.state.gone) { if (waited(adventure, 'rise', TIMES.sinks)) rise(adventure); return; }
-    if ((garden.state.solved || [...adventure.players.values()].some(p => gardenFor(adventure, p, garden).solved)) && waited(adventure, 'sink', TIMES.stays)) adventure.change(garden, { gone: true });
+    const solved = garden.state.solved || [...adventure.players.values()].some(p => gardenFor(adventure, p, garden).solved);
+    if (solved) { if (waited(adventure, 'sink', TIMES.stays)) adventure.change(garden, { gone: true }); return; }
+    // Once everyone has left, it goes back into the ground and waits at its sign again, with the fence as it was.
+    const plan = garden.state.up === false ? undefined : gardensOf(adventure.land.map, true).find(g => g.id === OPENED_BY.board);
+    if (!plan || [...adventure.players.values()].some(p => isAt(plan, p))) { if (waiting.get(adventure)?.for === 'sleep') waiting.delete(adventure); return; }
+    if (waited(adventure, 'sleep', TIMES.leaves)) adventure.change(garden, { up: false });
   },
   ask(adventure, player, { read }) {
     const there = caveOf(adventure.thingsOf('spirit_cave'));

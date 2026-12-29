@@ -13,6 +13,7 @@ import { circle, hewn, line, MOSS, stone, tint } from './cave-shapes';
 type Shape = THREE.BufferGeometry;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 const SLAB: Tones = [0x6b6484, 0xa29bb0, 0xcdc6cc], GROOVE: Tones = [0x3b3556, 0x544c70, 0x6f668a], RING: Tones = [0x5d5674, 0x8d869e, 0xb9b1bc], BRONZE: Tones = [0x7a4a3a, 0xc08a4c, 0xf2cf88], MOUSE: Tones = [0x6a647c, 0xaaa3b0, 0xddd7d8];
+const CLOTH: Tones = [0xb8433c, 0xee6a4e, 0xff9c74];
 const LIGHT: Tones = [0x46c4e4, 0x9af2ff, 0xeaffff], FAINT: Tones = [0x2c5878, 0x4b88a4, 0x73b4c6];
 /** Which gardens look so. The others stay as they are until people like this one. */
 export const isAncient = (garden: Garden) => garden.id === OPENED_BY.board;
@@ -61,7 +62,7 @@ export function disc(garden: Garden) {
   board.at.forEach((c, i) => {
     const p = here([...c]);
     if (i === board.end) {
-      // Where the fence has to end: a gate of old stone, higher than all else here, on a round floor of light. gate() is the gate itself.
+      // Where the fence has to end: a round floor of light, with a flag that is higher than all else here, see goalFlag().
       for (const [r, wide] of [[0.62, 0.035], [0.5, 0.07]] as const) glow.push(ring(p.x, p.y, r, wide, 0.022, LIGHT));
       for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * TAU; glow.push(line([[Math.sin(a) * 0.68, Math.cos(a) * 0.68], [Math.sin(a) * 0.8, Math.cos(a) * 0.8]], 0.05, (x, y) => V(p.x + x, 0.022, p.y + y))); }
       solid.push(soft(turned([[0, -0.05], [0.4, -0.05], [0.4, 0.012], [0.37, 0.02], [0, 0.02]], 8, 36).translate(p.x, 0, p.y), BRONZE));
@@ -73,15 +74,21 @@ export function disc(garden: Garden) {
   });
   return { solid: join(solid), glow: join(glow), runes: join(runes) };
 }
-/** The gate at the goal, turned to the camera: two pillars, a round top, and light that hangs between them. */
-export function gate() {
-  const round = 9, r = 0.4, up = 0.72, solid = [-1, 1].flatMap(s => [hewn([s * r, 0.1, 0], [0.27, 0.2, 0.3], 400 + s, RING, [0, 0, 0], 0.3), hewn([s * r, 0.44, 0], [0.19, 0.56, 0.22], 404 + s, SLAB, [0, 0, 0], 0.15)]);
-  for (let i = 0; i < round; i++) { const a = (i + 0.5) / round * Math.PI - Math.PI / 2, key = i === (round - 1) / 2; solid.push(hewn([Math.sin(a) * r, up + Math.cos(a) * r + (key ? 0.04 : 0), 0], [0.17, key ? 0.3 : 0.2, key ? 0.29 : 0.23], 410 + i, key ? RING : SLAB, [0, 0, -a], 0.2)); }
-  solid.push(soft(turned([[0, 1.24], [0.07, 1.25], [0.05, 1.31], [0.08, 1.34], [0, 1.34]], 8, 16), BRONZE));
-  const curtain = new THREE.Shape(); curtain.moveTo(-r + 0.09, 0.02).lineTo(-r + 0.09, up).absarc(0, up, r - 0.09, Math.PI, 0, true).lineTo(r - 0.09, 0.02);
-  const glow = [bare(soft(new THREE.ShapeGeometry(curtain, 20).translate(0, 0, -0.02), [0x3fb4dc, 0x6fdcf4, 0xc4f8ff])), line(Array.from({ length: 18 }, (_, i) => [Math.sin(i * 0.6) * (0.02 + i * 0.0115), up - 0.08 + Math.cos(i * 0.6) * (0.02 + i * 0.0115)] as const), 0.05, (x, y) => V(x, y, 0.02)),
-    soft(turned([[0, 1.36], [0.11, 1.52], [0.11, 1.55], [0, 1.78]], 6, 6), LIGHT)];
-  for (const s of [-1, 1]) glow.push(line([[s * r, 0.62], [s * r, 0.3]], 0.03, (x, y) => V(x, y, 0.122)));
+/** The flag at the goal: a tall staff of bronze and a cloth with the old people's spiral on it. The cloth hangs away from the puzzle, so that it hides nothing. */
+export function goalFlag() {
+  const wide = 0.86, tall = 0.56, top = 1.56, many = 14, wave = (x: number) => Math.sin(x * 7.5) * 0.055 * Math.min(1, x * 3);
+  // Cut into strips, so that it can wave.
+  const strips = Array.from({ length: many }, (_, i) => { const a = i / many * wide, b = (i + 1) / many * wide, edge = (x: number) => 0.05 * x / wide, notch = (x: number) => Math.max(0, x - (wide - 0.2)) / 0.2 * (tall / 2 - 0.05); return { a, b, edge, notch }; });
+  const at: number[] = [], quad = (p: Three, q: Three, r: Three, s: Three) => at.push(...p, ...q, ...r, ...p, ...r, ...s), y = top - 0.06;
+  for (const { a, b, edge, notch } of strips) for (const side of [1, -1]) {
+    const z = 0.014 * side, on = (x: number, up: number): Three => [-x, up, wave(x) + z], face = (p: Three, q: Three, r: Three, s: Three) => (side > 0 ? quad(p, q, r, s) : quad(s, r, q, p));
+    if (notch(b) < 0.001) face(on(a, y - edge(a)), on(b, y - edge(b)), on(b, y - tall + edge(b)), on(a, y - tall + edge(a)));
+    else { face(on(a, y - edge(a)), on(b, y - edge(b)), on(b, y - tall / 2 + notch(b)), on(a, y - tall / 2 + notch(a))); face(on(a, y - tall / 2 - notch(a)), on(b, y - tall / 2 - notch(b)), on(b, y - tall + edge(b)), on(a, y - tall + edge(a))); }
+  }
+  const flat = new THREE.BufferGeometry(); flat.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); flat.computeVertexNormals();
+  const solid = [soft(turned([[0, 0.02], [0.13, 0.02], [0.12, 0.08], [0.055, 0.12], [0.038, 0.2], [0.034, top - 0.02], [0.07, top], [0.06, top + 0.05], [0, top + 0.05]], 16, 14), BRONZE), soft(flat, CLOTH)];
+  const on = (x: number, up: number) => V(x - 0.33, y - tall / 2 + up, wave(0.33 - x) + 0.03);
+  const glow = [line(Array.from({ length: 18 }, (_, i) => [Math.sin(i * 0.6) * (0.012 + i * 0.0098), Math.cos(i * 0.6) * (0.012 + i * 0.0098)] as const), 0.042, on), soft(turned([[0, top + 0.05], [0.085, top + 0.17], [0.085, top + 0.19], [0, top + 0.36]], 6, 6), LIGHT)];
   return { solid: join(solid), glow: join(glow) };
 }
 const inside = (loop: readonly THREE.Vector2[], p: THREE.Vector2) => loop.reduce((is, a, i) => { const b = loop[(i + 1) % loop.length]!; return a.y > p.y !== b.y > p.y && p.x < a.x + ((p.y - a.y) / (b.y - a.y)) * (b.x - a.x) ? !is : is; }, false);
@@ -124,16 +131,16 @@ export function stoneMouse() {
   ];
   return { solid: join(solid), glow: join(glow) };
 }
-/** The staff at the end of the fence, which people drag: bronze, with a light at its top. It has no flag, because only the goal may look like one. */
+/** The staff at the end of the fence, which people drag: bronze, with a light at its top. It has no flag, because only the goal has one. */
 export function staff() {
   return { solid: join([soft(turned([[0, 0.02], [0.05, 0.02], [0.04, 0.1], [0.032, 0.8], [0.06, 0.84], [0.05, 0.88], [0, 0.88]], 14, 12), BRONZE), soft(new THREE.TorusGeometry(0.06, 0.02, 7, 18).rotateX(Math.PI / 2).translate(0, 0.46, 0), BRONZE)]),
     glow: join([soft(turned([[0, 0.86], [0.075, 0.97], [0.075, 0.99], [0, 1.14]], 6, 6), LIGHT)]) };
 }
 /** The stone in front of the puzzle. While the puzzle sleeps it shows a sign to touch (`sign`), and then what to do (`glow`). */
 export function tablet() {
-  const lean = -0.5, size = 0.098, on = (x: number, y: number, z = 0.092) => V(x, 0.47 + y, 0).add(V(0, 0, z)).applyAxisAngle(V(1, 0, 0), 0).sub(V(0, 0.47, 0)).applyAxisAngle(V(1, 0, 0), lean).add(V(0, 0.47, 0)), wide = Math.max(...SAYS.map(l => longOf(l, size))) + 0.26;
-  const solid = [hewn([0, 0.47, 0], [wide, 0.56, 0.17], 301, SLAB, [lean, 0, 0], 0.1, MOSS, 0), hewn([0, 0.14, -0.06], [wide * 0.62, 0.36, 0.3], 303, RING, [0, 0, 0], 0.5), stone([-wide * 0.42, 0.06, 0.12], [0.15, 0.1, 0.13], 305), stone([wide * 0.45, 0.05, 0.06], [0.12, 0.08, 0.11], 308)];
-  const glow = SAYS.flatMap((says, i) => letters(says, size).map(({ points, dot }) => { const y = 0.05 - i * 0.18; return line(dot ? [[points[0]![0], points[0]![1] + y + 0.006], [points[1]![0], points[1]![1] + y - 0.006]] : points.map(([x, up]) => [x, up + y] as const), dot ? 0.024 : 0.0185, (x, up) => on(x, up)); }));
+  const lean = -0.5, size = 0.125, on = (x: number, y: number, z = 0.092) => V(x, 0.47 + y, 0).add(V(0, 0, z)).applyAxisAngle(V(1, 0, 0), 0).sub(V(0, 0.47, 0)).applyAxisAngle(V(1, 0, 0), lean).add(V(0, 0.47, 0)), wide = Math.max(...SAYS.map(l => longOf(l, size))) + 0.26;
+  const solid = [hewn([0, 0.47, 0], [wide, 0.64, 0.17], 301, SLAB, [lean, 0, 0], 0.1, MOSS, 0), hewn([0, 0.14, -0.06], [wide * 0.62, 0.36, 0.3], 303, RING, [0, 0, 0], 0.5), stone([-wide * 0.42, 0.06, 0.12], [0.15, 0.1, 0.13], 305), stone([wide * 0.45, 0.05, 0.06], [0.12, 0.08, 0.11], 308)];
+  const glow = SAYS.flatMap((says, i) => letters(says, size).map(({ points, dot }) => { const y = 0.065 - i * 0.215; return line(dot ? [[points[0]![0], points[0]![1] + y + 0.006], [points[1]![0], points[1]![1] + y - 0.006]] : points.map(([x, up]) => [x, up + y] as const), dot ? 0.03 : 0.024, (x, up) => on(x, up)); }));
   const sign = [line(Array.from({ length: 22 }, (_, i) => [Math.sin(i * 0.56) * (0.018 + i * 0.0072), Math.cos(i * 0.56) * (0.018 + i * 0.0072)] as const), 0.036, (x, y) => on(x, y)), line(circle(0, 0, 0.225, 20), 0.028, (x, y) => on(x, y), true)];
   for (const s of [-1, 1]) for (const [i, high] of [0.13, 0.09, 0.05].entries()) sign.push(line([[s * (0.33 + i * 0.13), high], [s * (0.33 + i * 0.13), -high]], 0.03, (x, y) => on(x, y)));
   return { solid: join(solid), glow: join(glow), sign: join(sign) };

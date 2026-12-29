@@ -3,11 +3,12 @@ import { TRY } from '../../address';
 import { drawsFrom, nearEnough, toBoard, toLand, type Garden } from '../../../rules/features/puzzle-board';
 import { fightOf } from '../../fight';
 import { FENCINGS, meetsAfter, type Fencing, type Spot } from '../../fencing';
+import { isAncient } from '../../view/features/ancient';
 import { discAt } from '../../view/discs';
 import { clearing } from './clearing';
 import { gardenButtons } from './gardens-try';
 import { risingButtons } from './rising-try';
-import { tabletReader } from './tablet';
+import { wakeOffer } from './tablet';
 import './puzzle.css';
 import type { StartScreen } from './screen';
 
@@ -15,7 +16,7 @@ const SEND_MS = 120;
 /** How long the view stays once it's solved. The small ones let go soon enough to see the flag hop on to the next garden, and the last one once you saw its chest open: then the recipe's card comes. */
 const lingerMs = (garden: Garden) => (garden.chest ? 650 : 1900);
 /** The garden, with the chest that stands on its right. */
-const viewOf = (g: Garden) => (g.chest ? { ...toLand(g, [555, 500]), wide: g.wide + 1.9, deep: g.deep + 0.9 } : { ...toLand(g, [500, 480]), wide: g.wide + 1.2, deep: g.deep + 1.8 });
+const viewOf = (g: Garden) => (isAncient(g) ? { ...toLand(g, [470, 560]), wide: g.wide + 2.6, deep: g.deep + 3.2 } : g.chest ? { ...toLand(g, [555, 500]), wide: g.wide + 1.9, deep: g.deep + 0.9 } : { ...toLand(g, [500, 480]), wide: g.wide + 1.2, deep: g.deep + 1.8 });
 
 /** How near the flag's pole or cloth a press takes it, in points of the screen. Up close a mouse has nothing else to do. A finger may want to walk away, and from farther off a click may be meant for something else. */
 const REACH = { mouse: 56, finger: 44, far: 26 };
@@ -37,7 +38,6 @@ export const puzzle: StartScreen = app => {
   const last = row.at(-1)!, before = row.at(-2), grove = before ? clearing(app, last.garden, before.garden) : null;
   if (TRY.includes('show=gardens')) gardenButtons(app);
   if (TRY.includes('show=rising')) risingButtons(app);
-  const tablet = tabletReader(app);
   let looking = false; // whether the view is at one of the gardens now
   /** The garden you can draw in, and the one that the view has moved in on. In the clearing the first comes before the second. */
   let here: Fencing | null = null, closer: (typeof all)[number] | null = null, finger: number | null = null, sent = '', sentAt = 0;
@@ -124,7 +124,7 @@ export const puzzle: StartScreen = app => {
   window.addEventListener('blur', () => { if (finger !== null) release(); });
 
   return {
-    offer: tablet.offer,
+    offer: wakeOffer(app),
     welcome() {
       finger = null; sent = ''; here = null; closer = null;
       grove?.welcome();
@@ -153,13 +153,12 @@ export const puzzle: StartScreen = app => {
       const near = within(one => nearEnough(one.garden, one === closer));
       const clear = grove && thingOf(last.garden) ? grove.frame(now, last.fencing.open, last.fencing.solved && now >= last.leaveAt) : null, view = fighting ? null : clear;
       const found = near ?? (!grove || grove.filming ? null : within(one => (one === last ? drawsFrom(one.garden) : 0)));
-      const reads = tablet.look();
-      if (!found && !here && !view && !looking && !reads) { for (const { fencing } of all) fencing.tick(now); return; } // the view may be at another puzzle
+      if (!found && !here && !view && !looking) { for (const { fencing } of all) fencing.tick(now); return; } // the view may be at another puzzle
       if (found?.fencing !== here) { if (finger !== null) release(); here = found?.fencing ?? null; }
       // The view waits while your hand is on the fence, so that the ground doesn't move under it.
       if (finger === null || !here) closer = near;
       document.body.classList.toggle('at-garden', closer !== null || (grove?.filming === true && view !== null));
-      const look = reads ?? (grove?.filming && view ? view : closer?.view ?? view);
+      const look = grove?.filming && view ? view : closer?.view ?? view;
       looking = look !== null;
       app.look(look);
       for (const { fencing } of all) fencing.tick(now);

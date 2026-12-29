@@ -40,6 +40,15 @@ it('comes up where its solved puzzle sank, and teaches once, inside', () => {
   puzzle.ask!(adventure, you, { wake: OPENED_BY.board });
   expect(garden.state.up).toBe(true);
 
+  // Once everyone has left it goes back to sleep, and it does not while somebody is at its sign.
+  wait(TIMES.leaves + 300);
+  expect(garden.state.up).toBe(true);
+  adventure.moveTo(you, sign.x + 9, sign.z + 9); wait(TIMES.leaves + 300);
+  expect(garden.state.up).toBe(false);
+  adventure.moveTo(you, sign.x + 1, sign.z);
+  puzzle.ask!(adventure, you, { wake: OPENED_BY.board });
+  expect(garden.state.up).toBe(true);
+
   // Solved, it sinks, and the cave comes up there. Whoever stands there is put beside it.
   adventure.moveTo(you, garden.x, garden.z); solve();
   wait(200);

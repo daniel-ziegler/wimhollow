@@ -23,7 +23,7 @@ export function tryRising(adventure: Adventure, player: Player, what: Rising | n
     // The cave would teach everything that is left in a world with so few puzzles. Here it is one recipe, see keepRising.
     adventure.remember(`teaches:${OPENED_BY.place}`, true); adventure.forget('storage_chest');
     for (let x = -4.5; x <= 4.5; x += 0.9) for (let z = -4.5; z <= 4.5; z += 0.9) adventure.clearGround(garden.x + x, garden.z + z);
-    adventure.moveTo(player, sign.x + 1.27, sign.z + 0.07);
+    adventure.moveTo(player, sign.x + 1.39, sign.z - 0.78);
   };
   if (what === null || what === 'again' || !thing || thing.state.gone || thing.state.solved) start();
   if (!thing || what === null || what === 'again') return;

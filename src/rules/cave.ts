@@ -8,8 +8,8 @@ type Spot = { x: number; z: number };
 export const AT: Spot = { x: 243, z: 191 };
 /** Only for the page that shows it on other land, see features/rising-try.ts. */
 export const moveCave = ({ x, z }: Spot) => { AT.x = x; AT.z = z; };
-/** Milliseconds: how long a solved puzzle stays, until it has sunk and the cave begins to come up, and until its door opens. */
-export const TIMES = { stays: 4200, sinks: 3300, rises: 3900 } as const;
+/** Milliseconds: how long a puzzle stays up once everyone has left it, how long a solved one stays, until it has sunk and the cave begins to come up, and until its door opens. */
+export const TIMES = { leaves: 900, stays: 4200, sinks: 3300, rises: 3900 } as const;
 /** The way from the cave to the camera, in radians. */
 export const FRONT = 0.733;
 /** The garden that opens it, as a board and as the place that teaches something (features/puzzle-places.ts). */
@@ -34,6 +34,8 @@ export const PAST = 0.62;
 export function signOf(garden: Spot & { wide: number; deep: number }): Spot { const top = Math.max(garden.wide, garden.deep) / 2 + PAST, right = -top * 0.74, down = top * 0.98; return { x: garden.x + right * Math.cos(FRONT) + down * Math.sin(FRONT), z: garden.z - right * Math.sin(FRONT) + down * Math.cos(FRONT) }; }
 /** From how far E works there. */
 export const SIGN_REACH = 1.8;
+/** Whether someone is still at the puzzle or its sign, and not on the way elsewhere. */
+export const isAt = (garden: Spot & { wide: number; deep: number }, { x, z }: Spot) => { const sign = signOf(garden); return Math.hypot(x - garden.x, z - garden.z) < Math.max(garden.wide, garden.deep) / 2 + 3.8 || Math.hypot(x - sign.x, z - sign.z) < SIGN_REACH + 0.7; };
 
 export const caveOf = (things: Iterable<Thing>): Thing | null => { for (const thing of things) if (thing.kind === 'spirit_cave') return thing; return null; };
 /** Whether this land has the cave, or will. */

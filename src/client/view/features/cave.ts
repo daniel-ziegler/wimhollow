@@ -1,6 +1,6 @@
 // The small cave that comes up where a solved puzzle was. From outside it is a mound with a door. Once you are inside, the mound goes from your picture and everything around the room is dark.
 import * as THREE from 'three';
-import { Batch, custom, inkFill, inkLine, inkGlow, marks, SOLID } from '../ink';
+import { Batch, custom, inkFill, inkLine, inkGlow, line, marks, SOLID } from '../ink';
 import { join } from '../shapes';
 import { AT, caveOf, FRONT, INSIDE, isInside } from '../../../rules/cave';
 import { clamp } from '../../../rules/numbers';
@@ -50,7 +50,7 @@ function live(game: Game): Scene {
   let made = false, shut = false, opened: number | null = null;
   const make = () => {
     made = true;
-    const here = new THREE.Matrix4(), one = (shapes: THREE.BufferGeometry[], bright = false) => { const b = new Batch(join(shapes), bright); b.place([here]); return b.group; };
+    const here = new THREE.Matrix4(), one = (shapes: THREE.BufferGeometry[], bright = false) => { const b = new Batch(join(shapes), bright, line, true); b.place([here]); return b.group; };
     const plain = (shapes: THREE.BufferGeometry[], paints: THREE.Material[]) => { const s = join(shapes); return paints.map(p => { const m = new THREE.Mesh(s, p); m.frustumCulled = false; return m; }); };
     const o = outside(); out.add(one(o.solid), ...plain(o.glow, [inkGlow(marks(SOLID))]), ...plain(o.sign, [inkGlow(marks(SOLID))]));
     const door = doorSlab(); slab.add(one(door.solid), ...plain(door.glow, [inkGlow()])); out.add(slab);

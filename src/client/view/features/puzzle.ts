@@ -1,16 +1,17 @@
 // The gardens of the fence puzzles: beds of grass (their ground is in forest/plot.ts), mice, seeds, and a woven fence that grows behind a red flag.
 import * as THREE from 'three';
 import { FLAG, flagWay, lengthOf as tilesOf, spotAlong } from '../../../rules/features/grove';
-import { hogWay, toLand, TUNNEL, type Garden, type Stride } from '../../../rules/features/puzzle-board';
+import { hogWay, nearEnough, toLand, TUNNEL, type Garden, type Stride } from '../../../rules/features/puzzle-board';
 import { along, FENCINGS, furrow, HOG_MS, MICE_MS, type Fencing, type Spot } from '../../fencing';
 import { ball, even, eye, onEgg, piece } from '../face';
-import { Batch, inkFill, inkGlow, inkLine } from '../ink';
+import type { Game } from '../../game';
+import { Batch, inkFill, inkGlow, inkLine, line } from '../ink';
 import { COLORS } from '../palette';
 import { clamp } from '../../../rules/numbers';
 import { DISC_VALUES, DISCS, type Disc } from '../discs';
 import { AROUND, GARDEN_HEIGHT, type Plot } from '../forest/plot';
 import { signOf } from '../../../rules/cave';
-import { beacon, clods, disc, flying, gate, isAncient, lightFence, spark, staff, stoneMouse, tablet, TOP, topOf } from './ancient';
+import { beacon, clods, disc, flying, goalFlag, isAncient, lightFence, spark, staff, stoneMouse, tablet, TOP, topOf } from './ancient';
 import type { ForestView } from '../forest/forest';
 import { STYLE } from '../forest/style';
 import { bare, join, leaf, part, put } from '../shapes';
@@ -223,34 +224,35 @@ function family(garden: Garden, fencing: Fencing, middle: (bed: number) => THREE
 const RISES = { waits: 700, takes: 3000 }, SINKS = { waits: 900, takes: 2600 }, CLODS = 46;
 /** How far up it is, from 0 to 1, a while after it began. It comes a little too high and settles. */
 const rising = (ms: number) => pop(clamp((ms - RISES.waits) / RISES.takes) ** 1.7), sinking = (ms: number) => { const t = clamp((ms - SINKS.waits) / SINKS.takes); return 1 - t * t * (3 - 2 * t); };
+const UP = new THREE.Vector3(0, 1, 0);
 /** Where the flag of the first trail's garden comes into view: on the dirt path, from the ruin. */
 const FROM_WIM = { x: 67.6, z: 72 };
 /** One garden. `before` is the one that the flag comes from. */
 function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<typeof shared>) {
   const { garden } = fencing, { board } = garden, here = hereIn(garden), place = placeIn(garden), middle = (bed: number) => here([...board.beds[bed]!.middle]);
-  const group = new THREE.Group(), still = new THREE.Group(), old = isAncient(garden), made = old ? { disc: disc(garden), mouse: stoneMouse(), staff: staff(), tablet: tablet(), gate: gate() } : null, base = made?.disc.solid ?? fixtures(garden);
+  const group = new THREE.Group(), still = new THREE.Group(), old = isAncient(garden), made = old ? { disc: disc(garden), mouse: stoneMouse(), staff: staff(), tablet: tablet(), goal: goalFlag() } : null, base = made?.disc.solid ?? fixtures(garden);
   // Not marked as solid, so the shadows of the fence and the mice fall on it.
   for (const paint of [inkFill(), inkLine()]) { const mesh = new THREE.Mesh(base, paint); mesh.position.set(garden.x, 0, garden.z); still.add(mesh); }
-  const mice = new Batch(made?.mouse.solid ?? shapes.mouse), seeds = new Batch(shapes.seed), flowers = new Batch(shapes.sunflower), ends = new Batch(made?.staff.solid ?? shapes.flag, !old), moles = new Batch(shapes.mole), hogs = board.hogs ? family(garden, fencing, middle) : null;
+  const mice = new Batch(made?.mouse.solid ?? shapes.mouse, false, line, old), seeds = new Batch(shapes.seed, false, line, old), flowers = new Batch(shapes.sunflower, false, line, old), ends = new Batch(made?.staff.solid ?? shapes.flag, !old, line, old), moles = new Batch(shapes.mole), hogs = board.hogs ? family(garden, fencing, middle) : null;
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.37, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: old ? 0x9af2ff : golds[3], transparent: true, depthWrite: false }));
   group.add(still, mice.group, seeds.group, flowers.group, ends.group, moles.group, ring, ...(hogs ? [hogs.group] : []));
   group.position.y = GARDEN_HEIGHT;
   /** Light that runs together at an old one's goal, over and over. */
   const halo = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.7, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xeaffff, transparent: true, depthWrite: false }));
   // What only an old one has: its light, the tablet beside it, and earth that flies as it moves.
-  const all = new THREE.Group(), lights = made && { mice: new Batch(made.mouse.glow, true), staff: new Batch(made.staff.glow, true), sparks: new Batch(spark(), true), gate: new Batch(made.gate.glow, true), words: new Batch(made.tablet.glow, true), sign: new Batch(made.tablet.sign, true), beacon: new Batch(beacon(), true) }, earth = old ? clods().map(c => new Batch(c)) : [], sign = new THREE.Group();
+  const all = new THREE.Group(), lights = made && { mice: new Batch(made.mouse.glow, true, line, true), staff: new Batch(made.staff.glow, true, line, true), sparks: new Batch(spark(), true, line, true), goal: new Batch(made.goal.glow, true, line, true), words: new Batch(made.tablet.glow, true, line, true), sign: new Batch(made.tablet.sign, true, line, true), beacon: new Batch(beacon(), true, line, true) }, earth = old ? clods().map(c => new Batch(c)) : [], sign = new THREE.Group();
+  const pennant = made && new Batch(made.goal.solid, false, line, true);
   const top: Disc | null = old ? { x: garden.x, z: garden.z, wide: topOf(garden), high: 0, tilt: { x: 0, z: 0 } } : null;
   if (made && lights) {
     for (const shape of [made.disc.glow, made.disc.runes]) { const mesh = new THREE.Mesh(shape, inkGlow()); mesh.position.set(garden.x, 0, garden.z); still.add(mesh); }
-    group.add(lights.mice.group, lights.staff.group, lights.sparks.group, lights.gate.group, halo);
-    const end = here([...board.at[board.end]!]), stands = new Batch(made.gate.solid), upright = [place(end.x, 0, end.y, FACING_YOU)];
-    stands.place(upright); lights.gate.place(upright); group.add(stands.group);
-    const at = signOf(garden), spot = new THREE.Matrix4().makeRotationY(FACING_YOU).setPosition(at.x, 0, at.z), stone = new Batch(made.tablet.solid);
+    group.add(lights.mice.group, lights.staff.group, lights.sparks.group, lights.goal.group, halo);
+    group.add(pennant!.group);
+    const at = signOf(garden), spot = new THREE.Matrix4().makeRotationY(FACING_YOU).setPosition(at.x, 0, at.z), stone = new Batch(made.tablet.solid, false, line, true);
     stone.place([spot]); lights.words.place([spot]); lights.sign.place([spot]); sign.add(stone.group, lights.words.group, lights.sign.group, lights.beacon.group);
   }
   all.add(group, sign, ...earth.map(e => e.group));
   /** Where sparks of magic were left, and when. */
-  let trail: { x: number; y: number; z: number; at: number }[] = [], trailed = 0;
+  let led = false, trail: { x: number; y: number; z: number; at: number }[] = [], trailed = 0;
   const woven = new Map<string, { group: THREE.Group }>(), homes = board.mice.map(middle), beds = board.seeds.map(middle);
   const facing = homes.map((_, i) => FACING_YOU + [-0.45, 0.35, 0.6][i % 3]!);
   // The flag comes from the last post of the garden before, along the path, and that of the first trail from where Wim is.
@@ -258,7 +260,7 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
   let floor: ReturnType<ForestView['plot']> | null = null;
   /** Whether it was out of the ground when you last looked, and since when it moves, if you saw that. */
   let stood: boolean | null = null, movesAt: number | null = null;
-  let solvedAt = 0, wasSolved: boolean | null = null, comesAt = -1e9, wasOpen: boolean | null = null, tip = here([...board.at[board.start]!]), rested = false;
+  let told = 0, toldAt = 0, solvedAt = 0, wasSolved: boolean | null = null, comesAt = -1e9, wasOpen: boolean | null = null, tip = here([...board.at[board.start]!]), rested = false;
 
   /** Shows a stretch of fence, made once and kept. */
   const fenceTo = (from: number, to: number, share: number, used: Set<string>) => {
@@ -267,7 +269,7 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
     const key = `${from} ${to} ${stakes}`;
     used.add(key);
     if (woven.has(key)) return;
-    const batches = old ? (({ solid, glow }) => [new Batch(solid), new Batch(glow, true)])(lightFence(garden, from, to, stakes, all)) : [new Batch(weave(garden, from, to, stakes, all))], one = { group: new THREE.Group() };
+    const batches = old ? (({ solid, glow }) => [new Batch(solid, false, line, true), new Batch(glow, true, line, true)])(lightFence(garden, from, to, stakes, all)) : [new Batch(weave(garden, from, to, stakes, all))], one = { group: new THREE.Group() };
     for (const batch of batches) { batch.place([place(0, 0, 0)]); one.group.add(batch.group); }
     woven.set(key, one); group.add(one.group);
   };
@@ -276,7 +278,7 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
   return {
     group: all, dispose,
     /** Keeps track of when things happened, also while nobody is near, so that nothing is played late. Says whether it may rest: it is far away and no flag is on its way to it. */
-    watch(now: number, there: boolean, near: Near | undefined, up: boolean, gone: boolean): boolean {
+    watch(now: number, there: boolean, near: Near | undefined, up: boolean, gone: boolean, close: boolean): boolean {
       const { solved, open } = fencing;
       // The gardens in the forest stay a surprise until the way there opens.
       group.visible = open && there;
@@ -296,9 +298,13 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
         const sleeps = !up && !gone;
         sign.position.y = gone ? -1.25 * (1 - share) : 0;
         if (lights && sign.visible) {
-          const at = signOf(garden), leaves = up && ms < 900 ? ms / 900 : 0;
-          lights.sign.group.visible = sleeps; lights.words.group.visible = !sleeps;
-          lights.beacon.place(sleeps || leaves ? [place(at.x - garden.x, 1.3 + Math.sin(now / 620) * 0.06 + leaves * leaves * 2.2, at.z - garden.z, now / 1400 + leaves * 9, (0.94 + 0.08 * Math.sin(now / 310)) * (1 - leaves) + 0.001)] : []);
+          const at = signOf(garden), leaves = up && ms < 900 ? ms / 900 : 0, comes = up ? 1 : clamp((ms - 1800) / 700);
+          if (!up) led = false;
+          lights.sign.group.visible = sleeps; 
+          // The words come out of the stone while the view is close, and go back into it.
+          told = clamp(told + (close && up ? 1 : -1) * Math.min(100, now - toldAt) / 450); toldAt = now;
+          lights.words.group.visible = told > 0; lights.words.group.position.set(0, 0.05, 0.05).applyAxisAngle(UP, FACING_YOU).multiplyScalar(told - 1);
+          lights.beacon.place(sleeps || leaves ? [place(at.x - garden.x, 1.3 + Math.sin(now / 620) * 0.06 + leaves * leaves * 2.2, at.z - garden.z, now / 1400 + leaves * 9, (0.94 + 0.08 * Math.sin(now / 310)) * (1 - leaves) * comes + 0.001)] : []);
         }
         earth.forEach((batch, k) => batch.place(there ? flying(CLODS, k, ms, moves, garden.x, garden.z, () => topOf(garden)) : []));
       }
@@ -391,11 +397,13 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
         const flies = at.map((m, i) => { const h = homes[i]!, away = Math.hypot(m.x - h.x, m.z - h.y) > 0.02; if (!away) return place(h.x, 0, h.y, facing[i]!); m.y = 0.13 + Math.sin(now / 130 + i) * 0.03; if (now - trailed > 55) trail.push({ x: m.x + (Math.random() - 0.5) * 0.16, y: 0.05 + Math.random() * 0.22, z: m.z + (Math.random() - 0.5) * 0.16, at: now }); return place(m.x, m.y, m.z, m.turn); });
         if (now - trailed > 55) trailed = now;
         trail = trail.filter(p => now - p.at < 700);
-        // Until the fence is there, light flies from the staff to the gate: that is where it has to go.
-        const end = here([...board.at[board.end]!]), leads = waiting && !solved && tip.distanceTo(end) > 0.9, beats = (now % 1700) / 1700;
+        // Until somebody moves the fence for the first time, light flies from the staff to the flag: that is where it has to go.
+        led ||= fence.length > 1 || piece !== null;
+        const end = here([...board.at[board.end]!]), blows = [place(end.x, 0, end.y, FACING_YOU + Math.sin(now / 900) * 0.09 + Math.sin(now / 370) * 0.03)], leads = waiting && !solved && !led && tip.distanceTo(end) > 0.9, beats = (now % 1700) / 1700;
         const arc = !leads ? [] : Array.from({ length: 13 }, (_, i) => i / 12).flatMap(f => { const t = (now / 2600 + f) % 1, size = Math.min(1, t * 7, (1 - t) * 7); return [place(tip.x + (end.x - tip.x) * t, 1.05 - 0.3 * t + Math.sin(t * Math.PI) * 0.95, tip.y + (end.y - tip.y) * t, now / 300 + f * 9, 1.5 * size + 0.001)]; });
         lights.sparks.place([...arc, ...trail.map(p => { const t = (now - p.at) / 700; return place(p.x, p.y + t * 0.25, p.z, t * 4, 1.25 * (1 - t)); })]);
-        halo.visible = !solved; halo.position.set(garden.x + end.x, 0.05, garden.z + end.y); halo.scale.setScalar(1.75 - beats * 1.05); halo.material.opacity = Math.sin(beats * Math.PI) * 0.9;
+        pennant!.place(blows); lights.goal.place(blows);
+        halo.visible = !solved; halo.position.set(garden.x + end.x, 0.05, garden.z + end.y); halo.scale.setScalar(1.25 - beats * 0.6); halo.material.opacity = Math.sin(beats * Math.PI) * 0.9;
         mice.place(flies); lights.mice.place(flies);
       } else mice.place(at.map(m => place(m.x, m.y, m.z, m.turn, [m.wide, m.tall, m.wide])));
       seeds.place(solved && since > 900 ? [] : beds.map((b, i) => place(b.x, BED - 0.02, b.y, FACING_YOU + 0.2 * (i - 1), Math.max(0.001, (eaten.get(i) ?? 1) * (solved ? 1 - pop((since - 500) / 400) : 1)))));
@@ -404,8 +412,10 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
   };
 }
 
-function live(game: Things): Scene {
+function live(game: Game): Scene {
   const shapes = shared(), group = new THREE.Group(), make = (i: number) => ({ i, board: FENCINGS[i]!.garden.board, scene: plot(game.land.map, FENCINGS[i]!, FENCINGS[i]!.garden.alone ? undefined : FENCINGS[i - 1], shapes) }), plots = FENCINGS.flatMap((f, i) => (f.garden.alone ? [] : [make(i)])), hedge = gates(game);
+  /** Whether you are so close that the view is at this garden. */
+  const isBy = (garden: Garden) => { const me = game.me?.shown; return !!me && Math.hypot(me.x - garden.x, me.z - garden.z) < nearEnough(garden, true); };
   let land: ForestView | null = null;
   group.add(...plots.map(p => p.scene.group), hedge.group);
   return {
@@ -420,7 +430,7 @@ function live(game: Things): Scene {
       FENCINGS.forEach((f, i) => { if (f.garden.alone && (f.open || f.garden.lesson || isAncient(f.garden)) && there.has(f.garden.id) && !plots.some(p => p.i === i)) { const plot = make(i); if (land) plot.scene.onLand(land); plots.push(plot); group.add(plot.scene.group); } });
       for (const { scene, i } of plots) {
         // One that rests isn't even in the picture's list, because Three.js walks through everything there for every picture.
-        if (scene.watch(now, there.has(FENCINGS[i]!.garden.id), near, !down.has(FENCINGS[i]!.garden.id), gone.has(FENCINGS[i]!.garden.id))) { if (scene.group.parent) group.remove(scene.group); continue; }
+        if (scene.watch(now, there.has(FENCINGS[i]!.garden.id), near, !down.has(FENCINGS[i]!.garden.id), gone.has(FENCINGS[i]!.garden.id), isBy(FENCINGS[i]!.garden))) { if (scene.group.parent) group.remove(scene.group); continue; }
         if (!scene.group.parent) group.add(scene.group);
         scene.frame(now, elapsed);
       }
