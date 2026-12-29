@@ -25,7 +25,7 @@ import { finish } from './ending';
 import { wearAll } from './gear';
 import { giveGoals } from './goals';
 import { openTrail } from './guide';
-import type { MarketStage } from './market';
+import { hasRemembered, type MarketStage } from './market';
 import { INTRO_STEPS, type GuideStep } from './guide-steps';
 import { solvedBefore, xpUpTo } from './levels';
 import { clearMist, giveLight } from './mist';
@@ -135,6 +135,7 @@ export const STAGES: readonly Stage[] = [
     bag: { birch_wood: 10, branch: 6, stone: 14, reed: 2, thistle_tuft: 8, glow_gem: 3, amber: 5, glowcap: 4, beeswax: 3, bark_curl: 2, starberry: 5 },
   },
   { id: 'market', name: 'The ruined market', about: 'What is left of it, behind the door', at: () => fromMarket(ARRIVES.r, ARRIVES.u + 5), market: 'seen', gone: ['moon_piece'] },
+  { id: 'memory', name: 'Wim’s memory', about: 'Walk up to Wim in front of the round temple', at: () => fromMarket(1.6, -1.4), market: 'seen' },
 
   {
     id: 'mountain', part: 'The mountain', name: 'Up the mountain', about: 'Over the bridge to the puzzle up there', at: a => (a.land.map.mountain === 'climb' ? mountainOf(a.land.map).beforeVeil : { x: 25.4, z: 32 }), light: true, level: 6, xp: 120, learns: ['quilted_heart', 'crow_feather', 'domino'],
@@ -151,7 +152,7 @@ export const STAGES: readonly Stage[] = [
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
 /** The stages that a land has a place for. */
-export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.nearly || map.divided));
+export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.nearly || map.divided) && (s.id !== 'memory' || map.market === 'large'));
 export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === id);
 
 const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);
@@ -248,6 +249,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   if (all.market) openBeachGate(adventure);
   if (all.market && land.map.market) {
     adventure.remember(`market:${key}`, all.market);
+    if (STAGES.indexOf(stage) > STAGES.findIndex(s => s.id === 'memory')) hasRemembered(adventure, player);
     if (all.light) giveLight(adventure, player);
     if (all.market === 'seen') for (const door of adventure.thingsOf('moon_door')) adventure.change(door, { open: true });
   }
