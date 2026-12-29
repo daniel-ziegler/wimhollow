@@ -124,7 +124,8 @@ export class Recorder {
 
   // ---- whether it is on ----
   private async ask() {
-    const state = await askState(this.clock, this.key);
+    // The alpha has nobody to ask.
+    const state = ALPHA ? null : await askState(this.clock, this.key);
     if (!state) return;
     const first = state.id !== null && this.open === null;
     this.follow(state);
