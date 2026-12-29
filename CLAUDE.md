@@ -35,6 +35,7 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `pictures.md` | Nothing: read it before you take a picture of the game or play through something |
 | `test-links.md` | Nothing: read it before you give someone a thing to try. The link must open in the game itself, never at the intro or "Choose your look", unless those are what is tried. All combat work goes on the one page `/?test=feel`, by a line in `client/fresh.ts`, and all gathering and crafting on `/?test=craft`, by one in `client/fresh-craft.ts` |
 | `solo.md` | Worlds that one browser keeps (`/?solo`), or the shape of anything that is saved |
+| `friends.md` | Worlds that people open for their friends with an invite code (`/?alpha`, "Play with friends"): who gets in, as whom, and what the host may do |
 | `stages.md` | Nothing: read it when you add a mission, a boss or an area, which then gets its stage in the menu of `/?stages`. Also to begin at any part of the game |
 | `music.md` | The music, or how loud it is |
 | `live-game.md` | Anything on `main` |

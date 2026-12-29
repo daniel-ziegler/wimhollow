@@ -1,0 +1,66 @@
+// Who gets into a world for friends, and as whom. A mistake here lets strangers in or gives someone's character away.
+import { DatabaseSync } from 'node:sqlite';
+import { expect, it } from 'vitest';
+import { newCode, readCode, showCode, WORLDS_A_DAY } from '../src/rules/friends';
+import { CodeSave } from '../src/server/code-save';
+import { fingerprint, FriendsSave, randomBytes } from '../src/server/friends-save';
+import type { Database, Row } from '../src/server/save';
+
+function database(): Database {
+  const sqlite = new DatabaseSync(':memory:');
+  return { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together(work) { sqlite.exec('BEGIN'); try { work(); sqlite.exec('COMMIT'); } catch (e) { sqlite.exec('ROLLBACK'); throw e; } } };
+}
+const OLD = 'AAAABBBB', NEW = 'CCCCDDDD';
+function world() {
+  const db = database(), save = new FriendsSave(db);
+  save.make({ id: 'w', title: 'Ours', code: OLD, difficulty: 'normal', world: 'divided', used: 1 }, { name: 'Ada', print: 'ada' });
+  return { db, save };
+}
+
+it('gives a character only to the browser that it belongs to', () => {
+  const { db, save } = world();
+  expect(save.join('WRQNGCDE', 'Ben', 'ben', 2)).toBe('no-world');
+  expect(save.join(OLD, 'ADA', 'thief', 2)).toBe('name-taken');
+  expect(save.join(OLD, 'Ben', 'ben', 2)).toMatchObject({ name: 'Ben', host: false });
+  expect(save.join(OLD, 'ben', 'thief', 3)).toBe('name-taken');
+  // The same browser again is the same person, whatever it says now.
+  expect(save.join(OLD, 'Someone', 'ben', 3)).toMatchObject({ name: 'Ben' });
+  expect(save.person('thief')).toBeNull();
+  // And all of that after a restart too.
+  expect(new FriendsSave(db).person('ben')).toMatchObject({ name: 'Ben' });
+  expect(new FriendsSave(db).world).toMatchObject({ title: 'Ours', code: OLD });
+});
+
+it('keeps someone out who was removed, until they get the new code', () => {
+  const { save } = world();
+  save.join(OLD, 'Ben', 'ben', 2);
+  expect([save.remove('Ada'), save.remove('Nobody'), save.remove('BEN')]).toEqual([false, false, true]);
+  save.renew(NEW);
+  expect(save.person('ben')).toBeNull();
+  expect(save.join(OLD, 'Ben', 'ben', 3)).toBe('no-world');
+  expect(save.join(NEW, 'Ben', 'other', 3)).toBe('name-taken');
+  expect(save.join(NEW, 'Ben', 'ben', 3)).toMatchObject({ name: 'Ben' });
+});
+
+it('lets the host open one character for a new device, and only that one', () => {
+  const { save } = world();
+  save.join(OLD, 'Ben', 'ben', 2);
+  expect([save.again('Ada'), save.again('Ben')]).toEqual([false, true]);
+  expect(save.person('ben')).toBeNull();
+  expect(save.join(OLD, 'Ben', 'new', 3)).toMatchObject({ name: 'Ben', host: false });
+  expect(save.join(OLD, 'Ben', 'late', 3)).toBe('name-taken');
+});
+
+it('reads codes as people type them, and limits how many worlds one network opens', async () => {
+  const code = newCode(randomBytes);
+  expect(readCode(` ${showCode(code).toLowerCase()} `)).toBe(code);
+  for (const wrong of ['', 'ABCD', 'ABCD-EFG0', 'ABCD-EFGHJ', 7, null]) expect(readCode(wrong)).toBeNull();
+  let now = 0;
+  const codes = new CodeSave(database(), () => now);
+  for (let i = 0; i < WORLDS_A_DAY; i++) expect(codes.mayOpen('home')).toBe(true);
+  expect([codes.mayOpen('home'), codes.mayOpen('other')]).toEqual([false, true]);
+  now = 86_400_000;
+  expect([codes.tidy(), codes.mayOpen('home')]).toEqual([false, true]);
+  expect([codes.add(OLD, 'a'), codes.add(OLD, 'b'), codes.find(OLD)]).toEqual([true, false, 'a']);
+  expect(await fingerprint('a', 's')).not.toBe(await fingerprint('b', 's'));
+});
