@@ -99,7 +99,7 @@ export class WhirlFigure {
   /** Where its step on the ladder shows. */
   get spots(): Spots[] {
     const { flash, body } = this;
-    return [{ flash, size: 0.8, head: { on: body, at: [0, 0.56, 0], wide: 0.2 }, brow: { on: body, at: [0.1, 0.38, 0.215], turn: 0.4 }, neck: { on: body, at: [0, 0.13, 0], wide: 0.13 }, back: { on: body, at: [0, 0.42, -0.2], wide: 0.17 },
+    return [{ own: { body: this.body }, flash, size: 0.8, head: { on: body, at: [0, 0.56, 0], wide: 0.2 }, brow: { on: body, at: [0.1, 0.38, 0.215], turn: 0.4 }, neck: { on: body, at: [0, 0.13, 0], wide: 0.13 }, back: { on: body, at: [0, 0.42, -0.2], wide: 0.17 },
       hands: this.arms.map((on, i) => ({ on, at: [i ? 0.16 : -0.16, -0.09, 0.08], way: [i ? 0.6 : -0.6, 0, 1] })) }];
   }
   get core(): Core { return { on: this.body, at: [0, 0.34, 0], wide: 0.27 }; }

@@ -58,7 +58,7 @@ import { readStacks, stackKnobs, stackMoved, stackText, stackWords } from './sta
 import { reactKnobs, reactMoved, reactText, reactWords, readReacts } from './react-knobs';
 import type { App } from './screen';
 import { clearView, foot, section, unfoldNamed } from '../sides';
-import { USUAL, waysText } from '../../view/features/rank-ways';
+import { rankWays, TIER_WAYS, USUAL, waysText } from '../../view/features/rank-ways';
 import { endlessWaves } from './endless';
 import { foodTry } from './food-try';
 import { readiness } from './feel-ready';
@@ -239,6 +239,8 @@ export function feelPage(app: App) {
   const steps = [...TIER_IDS.map(id => rankOf(id)), rankOf('champion', 5)];
   const allSteps = more('All steps of one side by side', row('', ...IMP_KIND_IDS.map(kind => { const fight: Crowd = { foes: steps.map(r => ({ kind, rank: r })), still: true, apart: true, boss: null }; return pressed(button(upper(plainOf(kind).one), () => meet(fight)), () => crowdText(crowd) === crowdText(fight)); })).part);
   fights.append(allSteps);
+  // How enemies show their step, and the way before it to compare.
+  fights.append(row('Rank shows', ...(['body', 'both'] as const).map(way => pressed(button(TIER_WAYS[way], () => { rankWays.tier = way; mark(); remember(); }), () => rankWays.tier === way))).part);
   fights.prepend(row('Click to add one',
     ...IMP_KIND_IDS.map(kind => spawns(() => upper(plainOf(kind).one), () => crowd.foes.filter(f => f.kind === kind).length, () => {
       if (crowd.foes.length >= MOST_FOES) { app.say(`No more than ${MOST_FOES} enemies fit here.`); return; }
