@@ -2,11 +2,13 @@
 import * as THREE from 'three';
 import { driftwood, INLAND, SEA, type Coast } from '../../../rules/coast';
 import { chance, type Wild } from '../../../rules/forest';
+import { besideBridge, onMountain } from '../../../rules/mountain';
+import { between } from '../../../rules/numbers';
 import type { Paint } from '../forest/paint';
 import { flowAt } from '../forest/river';
 import type { Look } from '../land';
 import { Gulls } from './gulls';
-import { intoClouds, LEVEL } from './paint';
+import { intoClouds, LEVEL, PUFF_FRAGMENT, ROCK_FRAGMENT } from './paint';
 import { CoastLine, LOST, PIECE } from './line';
 import { arch, boulder, columns, face, Shapes, stack } from './rock';
 import { onTheSand } from './sand';
@@ -15,6 +17,8 @@ import { onTheSand } from './sand';
 const SQUARE = 24, POINTS = 192, CORNERS = 12, PAST = 72, MARKET = 64;
 /** Tiles between two corners along the rim. Pieces have to meet exactly. */
 const EACH = PIECE / 146;
+/** One puff of cloud for every so many points of the rim. */
+const PUFFS = Math.round(1.1 / EACH);
 /** Tiles off the picture from which something is made, and from which it is thrown away. */
 const SOON = 26, GONE = 90;
 /** Milliseconds for each picture, while walking and behind the loading screen. */
@@ -25,7 +29,7 @@ const WIDE = PIECE * 0.75 + 12;
 /** Tiles over which rock and columns run into each other, and how long a stretch of coast is at least before it gets a kind of its own. */
 const MIXED = 6, SMALL = 14;
 
-interface Piece { mesh: THREE.Mesh | null; wet: readonly number[]; job: Generator<void> | null }
+interface Piece { mesh: THREE.Mesh | null; bank?: THREE.Mesh | null; wet: readonly number[]; job: Generator<void> | null }
 interface Square { mesh: THREE.Mesh | null; job: Generator<void> | null }
 
 export class CoastView {
@@ -37,11 +41,13 @@ export class CoastView {
   private readonly squares = new Map<string, Square>();
   private readonly level: (x: number, z: number) => number;
   private readonly gulls: Gulls;
+  /** The paint of the clouds that stand behind the start's upper cliff. */
+  private readonly bank: Paint['cliffs'] | null = null;
   /** Where the Hollow's columns take over from the rock and the other way round, along the line. */
   private readonly borders: readonly { readonly s: number; readonly violet: boolean }[];
 
   constructor(private readonly wild: Wild, private readonly coast: Coast, private readonly size: number, private readonly paint: Paint, private readonly right: THREE.Vector3, private readonly up: THREE.Vector3) {
-    if (coast.clouds) paint.cliffs.fragmentShader = intoClouds(paint.cliffs.fragmentShader, true);
+    if (coast.clouds) { this.bank = paint.cliffs.clone(); this.bank.uniforms = paint.cliffs.uniforms; this.bank.side = THREE.DoubleSide; this.bank.fragmentShader = paint.cliffs.fragmentShader.replace(ROCK_FRAGMENT, () => PUFF_FRAGMENT); paint.cliffs.fragmentShader = intoClouds(paint.cliffs.fragmentShader, true); }
     this.line = new CoastLine(coast, size);
     this.level = (x, z) => coast.level(x, z);
     this.borders = this.turns();
@@ -108,8 +114,27 @@ export class CoastView {
       if (chance(n * 37, k * 11, 947) < 0.7) yield* boulder(at.x + Math.cos(beside) * wide * 1.35, at.z + Math.sin(beside) * wide * 1.35, wide * (0.3 + 0.25 * chance(n * 37, k * 11, 948)), n * 31 + k * 7 + 3, level, into);
     }
     yield;
-    piece.wet = into.wet;
+    piece.wet = into.wet; piece.bank = this.banks(rims);
     if (!into.empty) { piece.mesh = new THREE.Mesh(into.done(), this.paint.cliffs); piece.mesh.matrixAutoUpdate = false; this.group.add(piece.mesh); }
+  }
+
+  /** Puffs of cloud right outside the rim, where it faces away from the camera: elsewhere they would hide the cliff. Not in front of the bridge to the mountain. */
+  private banks(rims: ReturnType<CoastLine['between']>): THREE.Mesh | null {
+    if (!this.bank) return null;
+    const at: number[] = [], look: number[] = [], index: number[] = [], { x: rx, z: rz } = this.right;
+    for (const { x, z, s, nx, nz } of rims.slice(1, -2)) {
+      const n = Math.round(s / EACH); if (n % PUFFS) continue;
+      const front = nx * 0.669 + nz * 0.743, { u, v } = onMountain(x, z);
+      if (front > -0.15 || this.coast.misty(x, z) < 0.62 || (besideBridge(u, v) < 4.5 && v < 34)) continue;
+      const wide = 1.3 + 1.5 * chance(n, 3, 981), out = 0.7 + 1.1 * chance(n, 5, 982), low = -0.75 + 0.5 * chance(n, 7, 983) - 1.6 * between(-0.5, -0.15, front), first = at.length / 3;
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) { at.push(x + nx * out + rx * a * wide, low + b * wide, z + nz * out + rz * a * wide); look.push(a, b, n % 289); }
+      index.push(first, first + 1, first + 2, first, first + 2, first + 3);
+    }
+    if (!index.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(at.length), 3)); g.setAttribute('aLook', new THREE.Float32BufferAttribute(look, 3)); g.setIndex(index); g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, this.bank); mesh.matrixAutoUpdate = false; this.group.add(mesh);
+    return mesh;
   }
 
   private *flood(i: number, j: number, square: Square): Generator<void> {
@@ -203,9 +228,9 @@ export class CoastView {
     if (this.pieces.size > 40 || this.squares.size > 60) this.tidy(look);
   }
   private tidy(look: Look) {
-    for (const [n, piece] of this.pieces) { const at = this.line.middle(n); if (this.off(at.x, at.z, WIDE, look) > GONE) { this.drop(piece.mesh); this.pieces.delete(n); } }
+    for (const [n, piece] of this.pieces) { const at = this.line.middle(n); if (this.off(at.x, at.z, WIDE, look) > GONE) { this.drop(piece.mesh); this.drop(piece.bank ?? null); this.pieces.delete(n); } }
     for (const [key, square] of this.squares) { const [i, j] = key.split(' ').map(Number) as [number, number]; if (this.off((i + 0.5) * SQUARE, (j + 0.5) * SQUARE, SQUARE * 0.71, look) > GONE) { this.drop(square.mesh); this.squares.delete(key); } }
   }
   private drop(mesh: THREE.Mesh | null) { if (mesh) { this.group.remove(mesh); mesh.geometry.dispose(); } }
-  dispose() { for (const { mesh } of [...this.pieces.values(), ...this.squares.values()]) this.drop(mesh); this.gulls.dispose(); }
+  dispose() { for (const { mesh } of [...this.pieces.values(), ...this.squares.values()]) this.drop(mesh); for (const { bank } of this.pieces.values()) this.drop(bank ?? null); this.gulls.dispose(); }
 }
