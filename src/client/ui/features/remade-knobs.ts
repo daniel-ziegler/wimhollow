@@ -1,5 +1,6 @@
 // The new versions of enemies in the section "Enemies" of ?test=feel: whether they are here in place of today's, and what they are made of.
 // The rules are in rules/features/kinds/remade.ts, and each new enemy has a file of its own beside it.
+import { MORE, type MoreId } from '../../../rules/features/kinds/more';
 import { TIER_IDS } from '../../../rules/features/kinds/ranks';
 import type { ImpKind } from '../../../rules/features/kinds';
 import { STORM } from '../../../rules/features/bosses/bellwether';
@@ -31,6 +32,13 @@ const of = (kind: ImpKind, part: string) => <T extends object>(from: T, at: Numb
 const peak = of('moletain', 'Grumpeak'), blare = of('oompaw', 'Blarebell'), glue = of('hive', 'Grumblehive'), imp = of('imp', 'Thistle imp'), stack = of('totter', 'Totterstack'), top = of('whirl', 'Whirligill'), stilts = of('bellstilt', 'Bellstilt');
 const snare = of('netter', 'Snare imp');
 const storm = (at: keyof typeof STORM, name: string, min: number, max: number, step: number) => slider('bellwether', 'Tollstorm', STORM, at, name, min, max, step);
+/** What each step has more of than a Grunt. */
+const CLIMB: readonly (readonly [MoreId, ImpKind, part: string, name: string, most: number])[] = [
+  ['imp', 'imp', 'Thistle imp', 'more slashes in a row', 4], ['cub', 'cub', 'Thistle cub', 'more slashes in a row', 4], ['thistlurk', 'thistlurk', 'Thistlurk', 'more whirls in a row, if it misses', 5], ['whirl', 'whirl', 'Whirligill', 'more runs before it is dizzy', 4],
+  ['petals', 'bellstilt', 'Bellstilt', 'more petals at once', 6], ['clouds', 'bellstilt', 'Bellstilt', 'a cloud under you too (1: yes)', 1], ['fleecer', 'fleecer', 'Woolgather', 'more leaps in a row, if it misses', 4], ['bounces', 'oompaw', 'Blarebell', 'more bounces', 3],
+  ['blasts', 'oompaw', 'Blarebell', 'more blasts in a row', 3], ['moletain', 'moletain', 'Grumpeak', 'more charges in a row, if it misses', 4], ['rocks', 'netter', 'Snare imp', 'more rocks in a row', 4],
+];
+const climbs = CLIMB.flatMap(([id, kind, part, name, most]) => TIER_IDS.slice(1).map(tier => slider(kind, part, MORE[id], tier, `${tier[0]!.toUpperCase()}${tier.slice(1)}: ${name}`, 0, most, 1, 1, `more-${id}-${tier}`)));
 const KNOBS: readonly Slider[] = [
   slider('all', 'All new versions', REMADE, 'most', 'How many attack one person at once', 1, 8, 1), slider('all', 'All new versions', REMADE, 'mean', 'How hard they hit (1: as built)', 0.5, 2, 0.05), slider('all', 'All new versions', RARER as { elite: number }, 'elite', 'How often an Elite drops its rare thing (1: always)', 0, 1, 0.05),
   cub('hp', 'Health', 5, 100, 1), cub('damage', 'Damage', 0, 60, 1), cub('runs', 'Speed (a walk is 4.4)', 2, 9, 0.1), cub('chases', 'Speed with its paw raised', 0, 9, 0.1), cub('near', 'Sees you from, in tiles', 3, 14, 0.5),
@@ -73,6 +81,7 @@ const KNOBS: readonly Slider[] = [
   snare(NET, 'tangles', 'tangles', 'A net that misses holds its friends for, in seconds', 0, 5, 0.1, S),
   storm('hp', 'Health for one person', 100, 3000, 50), storm('heavy', 'Damage of its branches and its landing', 0, 90, 1), storm('light', 'Damage of lightning and rings', 0, 60, 1), storm('charge', 'Damage of its charge', 0, 120, 1),
   storm('hits', 'Hits until its bell falls silent', 1, 15, 1), storm('more', 'More hits for each further person', 0, 10, 1), storm('shakes', 'How much of its stagger bar that fills (1: all)', 0, 1, 0.05),
+  ...climbs,
 ];
 
 /** Those that have a new version. */

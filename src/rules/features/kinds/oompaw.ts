@@ -8,6 +8,7 @@ import type { Adventure } from '../../adventure';
 import { STEP_MS } from '../../config';
 import type { Imp } from '../imps';
 import { isHeavy, type Kind, type KindStep } from './kind';
+import { moreOf } from './more';
 import type { Loose } from './remade';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
@@ -99,7 +100,8 @@ function isBlocked(adventure: Adventure, imp: Imp, who: { x: number; z: number }
 }
 
 /** How one with these numbers behaves. */
-export function blower(H: Horn) { return (imp: Imp, step: KindStep): boolean => {
+export function blower(all: Horn) { return (imp: Imp, step: KindStep): boolean => {
+  const bounces = moreOf('bounces', imp.rank), H = bounces ? { ...all, bounces: (all.bounces ?? 1) + bounces } : all;
   const { adventure, t, who, set, slow, turn, to, far, sees } = step, { now } = adventure, { memory } = imp, { blast, toot, slide, plug } = H;
   if (memory.plugged) { memory.plugged = 0; imp.mad = false; imp.row = 0; set('plug'); return true; }
   /** Slides away from you, or to whichever side has the most room. due: it is its turn to, however long ago the last one was. */
@@ -159,7 +161,9 @@ export function blower(H: Horn) { return (imp: Imp, step: KindStep): boolean => 
     }
     case 'blow':
       slow(9); imp.facing = imp.dir;
-      if (t >= blast.ends) { ways.delete(imp); memory.ready = now + blast.rests + blast.again + adventure.random() * blast.more; set('tired'); }
+      // A higher one breathes in again at once.
+      if (t >= blast.ends && who && sees(who) && far(who) < blast.from && (memory.blasts ?? 0) < moreOf('blasts', imp.rank)) { memory.blasts = (memory.blasts ?? 0) + 1; ways.delete(imp); memory.trick = 0; imp.dir = to(who); set('wind'); return true; }
+      if (t >= blast.ends) { memory.blasts = 0; ways.delete(imp); memory.ready = now + blast.rests + blast.again + adventure.random() * blast.more; set('tired'); }
       return true;
     case 'toot':
       slow(12);

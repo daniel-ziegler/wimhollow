@@ -3,6 +3,7 @@
 // Breaking a stone right next to it makes it flinch. Hurt badly enough, it also fences people in.
 import { STEP_MS } from '../../config';
 import { CRAGS, raise, stoneAt, takeTurn } from '../crag-stones';
+import { moreOf } from './more';
 import type { Loose } from './remade';
 import type { Imp, ImpState } from '../imps';
 import type { Kind, KindStep } from './kind';
@@ -94,7 +95,7 @@ export function digger(D: Dig) { return (imp: Imp, step: KindStep): boolean => {
       if (D.charge && memory.next) {
         // It goes around you first when one of its own stones is right in front of it. After a while it doesn't care.
         const blocked = t < (D.detours ?? 2200) && [0.8, 1.6].some(d => stoneAt(adventure, { x: imp.x + Math.sin(a) * d, z: imp.z + Math.cos(a) * d }, 0.3));
-        if (t > D.least && !blocked && gap < D.charge.long && sees(who) && takeTurn(adventure, who, imp, D.charge.warns + 900)) { imp.dir = a; set('crouch'); }
+        if (t > D.least && !blocked && gap < D.charge.long && sees(who) && takeTurn(adventure, who, imp, D.charge.warns + 900)) { imp.dir = a; memory.charges = 0; imp.bitten = false; set('crouch'); }
         else go(digs * (gap > D.keeps + 0.5 ? 1 : 0.4), gap > D.keeps + 0.5 ? a : a + (imp.id % 2 ? 1.5 : -1.5));
         return true;
       }
@@ -118,7 +119,9 @@ export function digger(D: Dig) { return (imp: Imp, step: KindStep): boolean => {
       if (stone || (t > 120 && gone - memory.met! < speed * 0.015)) { if (stone) stone.hp = 0; imp.vx = imp.vz = 0; memory.stunned = bumps; set('dizzy'); return true; }
       memory.met = gone;
       imp.facing = imp.dir; imp.vx = Math.sin(imp.dir) * speed * step.quick; imp.vz = Math.cos(imp.dir) * speed * step.quick;
-      for (const p of adventure.players.values()) if (far(p) < wide * step.reach && step.may(p)) step.hurt(p, damage, push);
+      for (const p of adventure.players.values()) if (far(p) < wide * step.reach && step.may(p) && step.hurt(p, damage, push)) imp.bitten = true;
+      // A higher one that missed turns around under the ground and comes again.
+      if ((gone >= long * step.reach || t > 1500) && who && !imp.bitten && memory.charges! < moreOf('moletain', imp.rank)) { memory.charges!++; imp.dir = to(who); set('crouch'); return true; }
       if (gone >= long * step.reach || t > 1500) { memory.up = up; set('tired'); }
       return true;
     }
