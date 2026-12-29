@@ -4,7 +4,7 @@ import { wornIn } from '../../src/rules/patchwork';
 import { fight, type BossName, type Pieces } from './fight';
 
 const all = boards as unknown as Record<string, Pieces>, [, , only = '', times = '4', skill = '0.4'] = process.argv;
-const PARTIES: Record<string, string[]> = { 'on your own': ['alone'], 'damage alone': ['damage'], 'three damage': ['damage', 'damage', 'damage'], 'tank, healer, damage': ['tank', 'healer', 'damage'], 'tank, two damage': ['tank', 'damage', 'damage'], 'healer, two damage': ['healer', 'damage', 'damage'] };
+const PARTIES: Record<string, string[]> = { 'on your own': ['alone'], 'damage alone': ['damage'], 'three damage': ['damage', 'damage', 'damage'], 'tank, healer, damage': ['tank', 'healer', 'damage'], 'tank, two damage': ['tank', 'damage', 'damage'], 'healer, two damage': ['healer', 'damage', 'damage'], 'four, one of each': ['tank', 'healer', 'damage', 'damage'], 'four damage': ['damage', 'damage', 'damage', 'damage'] };
 /** Which bosses people meet at which level. At level 1 nobody has a pendant or a needle yet, so only what they wear. */
 const MEETS: [boss: BossName, level: number][] = [['seamantis', 1], ['wartlock', 4], ['bellwether', 7], ['bellwether', 10]];
 /** Not attacks. */

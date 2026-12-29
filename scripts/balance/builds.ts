@@ -11,7 +11,7 @@ import { LATE } from '../../src/rules/teaches';
 const random = (seed: number) => { let n = (seed * 48271 + 11) % 2147483647; return () => (n = (n * 48271) % 2147483647) / 2147483647; };
 const WOOD: ItemId[] = ['thorn_sword', 'greatsword', 'acorn_maul', 'willow_bow', 'harvest_sickle', 'bloom_staff', 'acorn_shield'], SILVER: ItemId[] = ['moonsliver', 'frostfang', 'bellringer', 'ramhorn_bow', 'cloud_staff', 'edelweiss_spear', 'storm_staff', 'silver_shield'];
 /** pockets: as patch-plan.ts has them. */
-const POCKETS = [2, 2, 3, 5, 6, 6];
+const POCKETS = [2, 2, 3, 5, 6, 6, 8, 9, 11];
 export const stageOf = (step: number) => {
   const late = new Set<string>(LATE), patches = PATCH_STEPS.slice(0, step).flatMap(s => [...patchesOf(s.id)]).filter(p => step >= 6 || !late.has(p));
   return { step, pockets: POCKETS[step - 1]!, patches, weapons: step >= 6 ? [...SILVER, ...WOOD] : WOOD, pendant: (process.env.PENDANT ?? (step >= 5 ? 'blue_pendant' : '')) as ItemId | '', boots: 'leather_boots' as ItemId };
@@ -28,8 +28,14 @@ const EARLY: Record<string, Fight[]> = {
   duel: [{ foes: [['totter', 'champion']] }, { foes: [['cub', 'champion'], ['imp', 'champion']] }], crowd: [{ foes: [...many(8, ['imp', 'veteran']), ...many(4, ['imp', 'elite']), ...many(4, ['cub', 'elite'])] }], long: MIDDLE.long!,
   ranged: [{ foes: [...many(3, ['netter', 'elite']), ...many(3, ['hive', 'elite'])] }], friend: [{ foes: [['cub', 'champion'], ...many(2, ['cub', 'elite']), ...many(4, ['imp', 'elite'])], friend: true }],
 };
+/** With the pockets of levels 7 to 10. */
+const LAST: Record<string, Fight[]> = {
+  duel: [{ foes: [['cub', 'champion']], tough: 5 }, { foes: [['totter', 'champion']], tough: 2 }], crowd: [{ foes: [...many(8, ['imp', 'elite']), ...many(4, ['cub', 'elite']), ['cub', 'champion']] }],
+  long: [{ foes: [['totter', 'champion'], ...many(3, ['cub', 'champion']), ['imp', 'champion']], tough: 2 }],
+  ranged: [{ foes: [...many(4, ['netter', 'elite']), ...many(4, ['hive', 'elite'])] }], friend: [{ foes: [...many(3, ['cub', 'champion']), ...many(4, ['imp', 'elite'])], friend: true }],
+};
 /** They get harder with what people have, so that no fight is over before anything but the first hit counts. */
-export const FIGHTS = (step: number) => (step < 4 ? EARLY : step < 5 ? MIDDLE : LATER);
+export const FIGHTS = (step: number) => (step < 4 ? EARLY : step < 5 ? MIDDLE : step < 7 ? LATER : LAST);
 
 type Rows = Row[];
 export interface Made { rows: Rows; habit: Habit }

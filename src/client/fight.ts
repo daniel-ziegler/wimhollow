@@ -85,7 +85,7 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   hitAt: number; hitDir: number; /** Who hit it last. */ hitBy?: number;
   /** That blow neither pushed it nor stopped it, as with fire and lightning. */ gentle?: boolean;
   /** It looks hurt, whatever it does. */ wince?: boolean;
-  /** Whether this world has gear, where some kinds are stronger. */ gear?: boolean;
+  /** Whether this world has gear, where some kinds are stronger. */ gear?: boolean; /** So many times its usual health, see rules/features/kinds/lasting.ts. */ lasts?: number;
   /** When something other than a blow set it on someone. */ startledAt?: number;
   /** Whether the "!" is over it, which nothing should hide. */ warns?: boolean; /** Whether its health bar shows right now. */ barred?: boolean;
 }
@@ -392,11 +392,11 @@ export class Fight {
     this.offset += (guess - this.offset) * (guess > this.offset ? 0.3 : 0.02);
     this.behind.late(this.offset - guess);
     const here = new Set<number>();
-    for (const [id = 0, x = 0, z = 0, facing = 0, state = 0, age = 0, hp = 0, mad = 0, kind = 0, form = 0, after = 0, rank = 0] of list) {
+    for (const [id = 0, x = 0, z = 0, facing = 0, state = 0, age = 0, hp = 0, mad = 0, kind = 0, form = 0, after = 0, rank = 0, lasts = 1] of list) {
       here.add(id);
       const sample: Sample = { at, x, z, facing, state: IMP_STATES[state] ?? 'idle', since: at - age, hp, mad: mad === 1, form, after }, imp = this.imps.get(id);
       if (imp) { imp.samples.push(sample); if (imp.samples.length > 20) imp.samples.shift(); if (form !== imp.samples.at(-2)?.form || hp !== imp.hp && !this.answers.some(m => m.hit === id)) imp.hp = hp; }
-      else this.imps.set(id, { ...sample, id, kind: IMP_KIND_IDS[kind] ?? 'imp', rank: isRank(rank) ? rank : 0, samples: [sample], t: age, speed: 0, hitAt: -1e9, hitDir: 0, gear: this.game.gear });
+      else this.imps.set(id, { ...sample, id, kind: IMP_KIND_IDS[kind] ?? 'imp', rank: isRank(rank) ? rank : 0, samples: [sample], t: age, speed: 0, hitAt: -1e9, hitDir: 0, gear: this.game.gear, ...(lasts !== 1 && { lasts }) });
     }
     for (const id of this.imps.keys()) if (!here.has(id)) this.imps.delete(id);
   }

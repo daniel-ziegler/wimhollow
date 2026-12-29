@@ -100,6 +100,8 @@ export interface Imp {
   readonly orders: ImpOrders | null;
   /** Which parts it is made of, for a kind that has some. */
   form: number;
+  /** So many times the usual health of its kind and step, see kinds/lasting.ts. */
+  lasts?: number;
   /** The same object for all parts of one enemy. `band`: which of the wild ones it is. */
   readonly troupe: { band: unknown };
   /** For its kind's own think() to keep numbers in. */
@@ -192,14 +194,14 @@ export class Imps {
   /** Whether a place is so close to a fence puzzle that imps stay away from it. */
   atGarden(at: { x: number; z: number }) { return gardenAt(this.gardens, at) !== null; }
 
-  spawn(x: number, z: number, orders: ImpOrders | null, kind: ImpKind = 'imp', rank = 0): Imp | null {
+  spawn(x: number, z: number, orders: ImpOrders | null, kind: ImpKind = 'imp', rank = 0, lasts = 1): Imp | null {
     const { land, now } = this.adventure;
     const own = kindOf({ kind, rank }), { room, form = 0 } = own;
     // Becca wants no enemies in the ruined market, so nothing appears in there, comes in or goes after anyone inside.
     if (!land.isFree(x, z) || land.inMarket(x, z) || (!orders && isHome(this.homes, { x, z })) || (room && roomAt(land, x, z) < room)) return null;
     const imp: Imp = {
-      id: this.next++, kind, rank, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: fullHealth(own, { form }, this.adventure.gear), state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
-      home: { x, z }, returning: false, provoked: -Infinity, stun: { ms: 0, again: 0, over: 0 }, via: null, stroll: { x, z, until: 0 }, orders, form, troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
+      id: this.next++, kind, rank, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: fullHealth(own, { form, lasts }, this.adventure.gear), state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
+      home: { x, z }, returning: false, provoked: -Infinity, stun: { ms: 0, again: 0, over: 0 }, via: null, stroll: { x, z, until: 0 }, orders, form, ...(lasts !== 1 && { lasts }), troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
     };
     this.all.set(imp.id, imp);
     return imp;
@@ -208,7 +210,7 @@ export class Imps {
   /** The other living parts of the same enemy. */
   kin(imp: Imp): Imp[] { return [...this.all.values()].filter(o => o !== imp && o.troupe === imp.troupe && o.state !== 'dead'); }
   private split(imp: Imp, form: number): Imp | null {
-    const { x, z, orders, kind, rank, home } = imp, made = this.spawn(x, z, orders, kind, rank);
+    const { x, z, orders, kind, rank, home } = imp, made = this.spawn(x, z, orders, kind, rank, imp.lasts);
     if (!made) return null;
     const part: Imp = { ...made, form, home, stun: { ...imp.stun }, troupe: imp.troupe, ...(imp.night && { night: true as const }), target: imp.target, hitBy: new Set(imp.hitBy) };
     this.all.set(part.id, part);

@@ -18,6 +18,7 @@ import { called, knownAt, openTour, playingOf, prepareTour, type Playing } from 
 import { attackOf, holdBack, isGiant, showOnly, type GiantId, type OneAttack } from './one-attack';
 import { bossesOf, callBoss, sendBossesOff } from './bosses';
 import { fullHealth, kindOf } from './kinds';
+import { lastsHere } from './kinds/lasting';
 import { endToad, toadOf, wakeToad } from './toad';
 
 /** The next ones come this long after the last one fell, in milliseconds. */
@@ -162,7 +163,7 @@ export class Situation {
   }
 
   private come({ kind, rank }: Comer, x: number, z: number) {
-    const { adventure, player } = this, foe = spawnFoe(adventure, kind, x, z, null, rank);
+    const { adventure, player } = this, foe = spawnFoe(adventure, kind, x, z, null, rank, lastsHere(kind));
     if (foe && this.still) { foe.hp = STANDS; foe.rests = true; } else if (foe) { foe.hitBy.add(adventure.key(player)); foe.target = player.id; grudgesOf(adventure).add(player, foe.id, 1); }
     return foe;
   }
