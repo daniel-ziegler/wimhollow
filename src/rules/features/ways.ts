@@ -3,12 +3,12 @@
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 import type { Feature } from './feature';
-import { buildOf } from './build';
+import { buildOf, type SlotBuild } from './build';
 import { LENT } from './buckle';
-import { alongLine, enemiesNear, isDown, isWeapon, SWUNG, WEAPONS, zap } from './combat';
+import { alongLine, enemiesNear, isDown, isWeapon, STRUCK, SWUNG, WEAPONS, zap } from './combat';
 import { strike } from './echoes';
 import { addAll } from './elements';
-import { WAVED } from './healing';
+import { HEALED, heal } from './healing';
 import { wrap } from './imps';
 import { round } from '../numbers';
 import type { ItemId } from '../items';
@@ -32,6 +32,28 @@ const mirror = (adventure: Adventure, { player, dir, damage, move }: { player: P
     through(at, found, who => { zap(adventure, player, who, Math.atan2(who.x - at.x, who.z - at.z), { damage: much, stagger: blow.stagger * mirrors, push: blow.push * MIRROR.push }); }, () => { addAll(adventure, player, elements, found, much, efficacy); });
   });
 };
-SWUNG.push(mirror); WAVED.push(mirror);
+SWUNG.push(mirror);
+
+// The two staffs that heal have no swing, only light that reaches somebody. The ghost shows once for each cast, and repeats what reaches enemies and friends.
+const LIGHTS: ReadonlySet<ItemId> = new Set<ItemId>(['bloom_staff', 'cloud_staff']);
+const seen = new WeakMap<Player, number>();
+const mirrorOf = (adventure: Adventure, player: Player) => { const piece = buildOf(adventure, player).slots.weapon; return piece?.mirrors && LIGHTS.has(piece.item) ? piece : null; };
+function shows(adventure: Adventure, player: Player, { item, elements }: SlotBuild, to: { x: number; z: number }) {
+  if (adventure.now < (seen.get(player) ?? 0)) return;
+  seen.set(player, adventure.now + MIRROR.again);
+  strike(adventure, player, { item, slot: 'weapon', move: 0, element: elements[0] ?? null, dir: Math.atan2(to.x - player.x, to.z - player.z), to: { x: to.x, z: to.z }, beside: true }, () => {});
+}
+STRUCK.push((adventure, { player, who, damage, dir }) => {
+  const piece = mirrorOf(adventure, player);
+  if (!piece || !damage) return;
+  shows(adventure, player, piece, who);
+  zap(adventure, player, who, dir, { damage: round(damage * piece.mirrors!), stagger: 0, push: 0 });
+});
+HEALED.push((adventure, { player, friend, much }) => {
+  const piece = mirrorOf(adventure, player);
+  if (!piece || !much) return;
+  shows(adventure, player, piece, friend);
+  heal(adventure, player, friend, much * piece.mirrors!, 'staff', piece);
+});
 
 export const ways: Feature = { gear: true };

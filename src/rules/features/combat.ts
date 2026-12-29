@@ -99,7 +99,7 @@ export const WEAPONS = {
     { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 390, contact: 95, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
     { time: 820, contact: 380, damage: 9, stagger: 6, push: 0, pull: 0, charges: true },
-  ], special: { time: 560, contact: 110, damage: 26, stagger: 16, push: 0, pull: 0, reach: 17, charges: true } },
+  ], special: { time: 560, contact: 110, damage: 22, stagger: 16, push: 0, pull: 0, reach: 17, charges: true } },
   acorn_maul: { reach: 1.5, arc: Math.PI, most: 12, hearts: 0, from: 4.8, ahead: 0.8, moves: [
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.35, charges: true },
     { time: 750, contact: 430, damage: 14, stagger: 14, push: 3.5, pull: 0.35, charges: true },
@@ -119,7 +119,7 @@ export const WEAPONS = {
     { time: 700, contact: 335, damage: 18, stagger: 13, push: 2.4, pull: 0.35, charges: true },
     { time: 860, contact: 440, damage: 24, stagger: 20, push: 2.8, pull: 0.4, reach: 2.6, arc: 2.55, charges: true },
     { time: 1060, contact: 480, damage: 33, stagger: 31, push: 6, pull: 0.5, reach: 3, line: 0.95, charges: true },
-  ], special: { time: 2640, contact: 260, damage: 16, stagger: 10, push: 0.5, pull: 0, reach: 2.4, arc: Math.PI, charges: true, steady: true } },
+  ], special: { time: 2640, contact: 260, damage: 10, stagger: 10, push: 0.5, pull: 0, reach: 2.4, arc: Math.PI, charges: true, steady: true } },
   /** They drag it around from one side and then from the other, and bring it down far ahead. */
   bellringer: { reach: 2.1, arc: 2.1, most: 12, hearts: 0, from: 5.2, moves: [
     { time: 1040, contact: 580, damage: 25, stagger: 18, push: 4.5, pull: 0.45, charges: true },
