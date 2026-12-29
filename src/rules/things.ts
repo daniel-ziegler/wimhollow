@@ -75,6 +75,8 @@ export const THINGS = {
   /** The door to the ruined market. Once somebody has put a moon piece into it, it stays open. See features/market.ts. */
   /** The lantern tower in the ruined market. Once lit it stays so, and the old people's spirits stand around it. See features/tower.ts. */
   lantern_tower: { name: 'Old lantern tower', radius: 0.95, state: { lit: false } },
+  /** The ruined market, once Wim's power reaches it. began says when. With done half of it stands again, and land.ts has other walls there. See features/mending.ts. */
+  old_city: { name: 'Old city', radius: 0, state: { began: 0, done: false } },
   /** One post of the gate at Ondalo's beach. All of them open together, for good. See features/beach-gate.ts. */
   beach_gate: { name: 'Driftwood gate', radius: s => (s.open ? 0 : 0.36), state: { open: false } },
   moon_door: { name: 'Moon door', radius: s => (s.open ? 0 : 1.35), state: { open: false } },

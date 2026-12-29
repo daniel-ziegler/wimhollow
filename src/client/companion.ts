@@ -16,7 +16,7 @@ import { mountainOf } from '../rules/mountain';
 import { mistOf } from './mist';
 import type { Game } from './game';
 import { goalsLeft, isFree, nextFor, type Next, type Stop } from './goals';
-import { toMarket } from './market';
+import { goesBack, toMarket } from './market';
 import { revivedFor } from './revive';
 import { Route } from './route';
 import { keepClear } from './keep-clear';
@@ -151,6 +151,8 @@ export class Companion {
   remarks(words: WimSays) { this.say(words); this.brief = true; }
   /** The same, one short sentence closely after the other. */
   gasps(words: WimSays) { this.remarks(words); this.beats = breathsOf(words.text); this.brisk = true; }
+  /** All of it at once and only for as long as it takes to read, for a scene that times its lines itself. */
+  cries(text: string) { this.remarks({ text, needs: [] }); this.beats = [text]; this.brisk = true; }
   private settling = 0;
   /** A short hello in its own voice, once it is there, if the last one was a while ago. */
   hello() { this.hails = performance.now() - this.hailed > GREETS_AGAIN; }
@@ -181,7 +183,7 @@ export class Companion {
   /** You talked to it, and it says something if there is something to say here. false: only the rules know what, see `ask` in rules/features/wim.ts. */
   answers(): boolean {
     this.letsBe = this.strayed = 0;
-    if (this.toMarket) { this.murmur(wimText('now.market')); return true; }
+    if (this.toMarket) { this.murmur(wimText(goesBack(this.game) ? 'now.mend' : 'now.market')); return true; }
     if (mistOf(this.game).carries && this.free) { this.murmur(wimText('now.mist')); return true; }
     if (this.free) {
       // Another goal each time, if there are several.
@@ -295,6 +297,8 @@ export class Companion {
   get leading() { return this.toMarket || (this.step !== null && !this.free); }
   /** Whether it leads you to the ruined market. Then it sets off at once, with the last of its words about it. */
   get toMarket() { return toMarket(this.game) !== null; }
+  /** It floats here for a while, wherever you are, and so much larger than usual. See ui/features/mending.ts. */
+  holds: { x: number; y: number; z: number; size: number } | null = null;
   /** Whether you can see it and talk to it. */
   get here() { return this.clear > 0.5; }
 
@@ -323,7 +327,8 @@ export class Companion {
     this.fights = danger ? PACE.fought : Math.max(0, this.fights - ms); this.busy = busy ? PACE.busy : Math.max(0, this.busy - ms); this.letsBe = Math.max(0, this.letsBe - ms);
     this.follow(me, dt, stays);
     this.beckons(me, ms, stays || hides);
-    const time = now / 1000;
+    const time = now / 1000, { holds } = this;
+    if (holds) { const share = 1 - Math.exp(-dt * 5); this.at.x += (holds.x - this.at.x) * share; this.at.z += (holds.z - this.at.z) * share; this.at.y += (holds.y - this.at.y) * share; this.going.x = this.going.z = 0; return; }
     this.at.y += (1.15 + 0.09 * Math.sin(time * 2.3) + 0.03 * Math.sin(time * 5.1 + 1) - this.at.y) * (1 - Math.exp(-dt * 7));
     this.asks(me, dt);
   }
