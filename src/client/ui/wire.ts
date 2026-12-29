@@ -4,7 +4,8 @@ import type { ItemId } from '../../rules/items';
 import type { Energy } from '../../rules/spirit';
 
 export const isWire = (item: ItemId): boolean => !!pieceOf(item)?.conducts;
-const EDGE = '#241f47', PALE = '#cfc6ee', LIT: Record<Energy, string> = { yellow: '#ffc21f', blue: '#3f9cf5' };
+const EDGE = '#241f47';
+export const PALE = '#cfc6ee', LIT: Record<Energy, string> = { yellow: '#ffc21f', blue: '#3f9cf5' };
 const same = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1];
 const mid = ([x, y]: Cell, size: number) => [(x + 0.5) * size, (y + 0.5) * size] as const;
 /** A straight bit from the middle of a square towards one of its sides, so far. */
@@ -15,7 +16,10 @@ function along(cells: readonly Cell[], from: Cell, size: number): string {
   for (const c of seen) for (const o of cells) if (Math.abs(o[0] - c[0]) + Math.abs(o[1] - c[1]) === 1 && !seen.some(s => same(s, o))) { seen.push(o); d += `M${mid(c, size).join(' ')}L${mid(o, size).join(' ')}`; }
   return d;
 }
-const inks = (d: string, color: string, k: number) => `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke="${EDGE}" stroke-width="${10 * k}"/><path d="${d}" stroke="${color}" stroke-width="${4.6 * k}"/></g>`;
+const ink = (d: string, color: string, wide: number) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${wide}" stroke-linecap="round" stroke-linejoin="round"/>`;
+/** The line itself: its dark edge, and its color. */
+export const casing = (d: string, k: number) => ink(d, EDGE, 10 * k), core = (d: string, color: string, k: number) => ink(d, color, 4.6 * k);
+export const inks = (d: string, color: string, k: number) => `<g>${casing(d, k)}${core(d, color, k)}</g>`;
 
 /** By itself, in the list, the bag and the hand: a short line with a knot at each end, and one for each square of a longer one. thick: more for a picture that shows it small. */
 export function wireAlone(cells: readonly Cell[], size: number, energy: Energy | null, thick = 1): string {
@@ -31,7 +35,7 @@ export const wireGrip = (cells: readonly Cell[], size: number) => cells.map(([x,
 function litWay(pieces: readonly Placed[], flows: readonly Flow[], id: number, size: number): string | null {
   const comes = flows.find(f => f.to === id);
   if (!comes) return null;
-  const [dx, dy] = WAYS[comes.way]!, first: Cell = [comes.x + dx, comes.y + dy], into = (other: number) => size / 2 + (isWire(pieces[other]!.item) ? 0 : size * 0.11);
+  const [dx, dy] = WAYS[comes.way]!, first: Cell = [comes.x + dx, comes.y + dy], into = (other: number) => size / 2 + (isWire(pieces[other]!.item) ? 0 : 5);
   return arm(first, (comes.way + 2) % 4, into(comes.from), size, true) + along(cellsOf(pieces[id]!), first, size) + flows.filter(f => f.from === id).map(f => arm([f.x, f.y], f.way, into(f.to), size)).join('');
 }
 /** How it lies on the board. Without energy it is pale, and reaches out only to other lines beside it. */
@@ -43,9 +47,11 @@ export function wireOn(pieces: readonly Placed[], flows: readonly Flow[], id: nu
   return wireGrip(cells, size) + (arms ? inks(along(cells, cells[0]!, size) + arms, PALE, 1) : wireAlone(cells, size, null));
 }
 /** The light in it. patchwork.css gives it its color and lets it run. */
-export function wireLit(pieces: readonly Placed[], flows: readonly Flow[], id: number, size: number): string {
-  const d = litWay(pieces, flows, id, size);
+export function wireLit(pieces: readonly Placed[], flows: readonly Flow[], id: number, size: number, layer: 'glow' | 'line' | 'run'): string {
+  // Its dark edge lies below, with the line itself.
+  const d = layer === 'glow' ? null : litWay(pieces, flows, id, size);
   if (!d) return '';
+  if (layer === 'line') return `<path class="line" d="${d}"/>`;
   const long = [...d.matchAll(/M(\S+) (\S+)L(\S+) ([^M]+)/g)].reduce((n, [, ax, ay, bx, by]) => n + Math.hypot(Number(bx) - Number(ax), Number(by) - Number(ay)), 0);
-  return `<path class="line" d="${d}"/><path class="run" pathLength="${(long / 5.4).toFixed(1)}" d="${d}"/>`;
+  return `<path class="run" pathLength="${(long / 5.4).toFixed(1)}" d="${d}"/>`;
 }
