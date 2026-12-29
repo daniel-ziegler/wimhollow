@@ -124,7 +124,7 @@ const SECOND: { readonly [W in Wood]?: ItemId } = { oak: 'clover' };
 /** What fell out. chance: from 0 to 1, and only matters where there are two rare finds. */
 export const findOf = (wood: Wood, rarity: Rarity, chance: number): ItemId => (rarity === 'rare' && chance < 0.5 && SECOND[wood]) || FINDS[wood][rarity];
 /** How many of each fall out of one whole tree, with the first axe, no luck, and only good blows. */
-const ODDS: Record<Rarity, number> = { uncommon: 1 / 8, rare: 1 / 40, superb: 1 / 200, epic: 1 / 400 };
+const ODDS: Record<Rarity, number> = { uncommon: 1 / 8, rare: 1 / 40, superb: 1 / 500, epic: 1 / 1000 };
 /** How many times as likely each gets with an axe, with luck, and with a perfect blow. */
 export const BETTER: Record<Rarity, { axe: Record<AxeId, number>; lucky: number; perfect: number }> = {
   uncommon: { axe: { axe_stone: 1, axe_amber: 1.25, axe_silver: 1.6 }, lucky: 1.5, perfect: 2 }, rare: { axe: { axe_stone: 1, axe_amber: 1.4, axe_silver: 2 }, lucky: 2.5, perfect: 2.4 },
