@@ -1,6 +1,6 @@
 # The world `wide`: the first trail and the distinct areas
 
-Read this before you change anything in the world `wide`, which everyone plays in: the plain address on the branch `prototype` opens it, and so does `/?world=wide`. `/?alone&dev` tries things without saving. It has everything of Alpha 1.0 (`gear.md`) on a land of its own, `intro-4`, 720 tiles along each side. No other world's land or save has any of it.
+Read this before you change anything in the worlds `divided` and `wide`. The plain address on the branch `prototype` opens `divided` since 28 December 2026. It has all of what follows on newer land (`land.md`, "The divided land"), where most places past the start lie 40 tiles further along x and z. `wide` is the one from before, with its save at `/?world=wide`. `/?alone&dev` tries things without saving. It has everything of Alpha 1.0 (`gear.md`) on a land of its own, `intro-4`, 720 tiles along each side. No other world's land or save has any of it.
 
 **The land** is made in `rules/wide-land.ts` from the lists in `rules/wide-map.ts`: ponds, dirt paths, the puzzles, the hedge around the first trail, and `REGIONS`. Never change `wide-1` to `wide-10` or `intro-1` to `intro-4`: a newer map needs new lists and a new name in `rules/lands.ts`. A world that is already open keeps the land it was opened with, so a new layout doesn't move it (`land.md`). `map.places` is what tells the rules that a land has a trail and areas. Without it, everything below is off.
 
