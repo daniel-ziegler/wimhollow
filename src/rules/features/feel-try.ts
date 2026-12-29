@@ -150,7 +150,7 @@ const SEWN = {
   dash_shadow: { name: 'Shadow', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['shadow_patch', 2, 6, 2]] },
   dash_radiance: { name: 'Radiance', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['radiance_patch', 2, 6, 2]] },
   bend_cup: { name: 'Wind and Fire, with the Acorn Cup', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0], ['wind_patch', 4, 3, 2], ['friendship_braid', 4, 2, 2], ['acorn_cup', 1, 2, 0]] },
-  bend_owl: { name: 'Shadow that hunts one enemy', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['shadow_patch', 2, 2, 0], ['night_owl', 0, 0, 0]] },
+  bend_owl: { name: 'Shadow with the Night Owl', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['shadow_patch', 2, 2, 0], ['night_owl', 0, 0, 0]] },
   bend_tinder: { name: 'Fire that a Finisher sets off', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0], ['tinderbox', 0, 0, 0]] },
   clocks: { name: 'Shorter cooldowns', pieces: [['frostfang', 3, 2, 0], ['leather_boots', 0, 1, 0], ['yellow_pendant', 5, 5, 0], ['hourglass', 0, 0, 1], ['hourglass', 3, 1, 1], ['cuckoo_clock', 1, 2, 0]] },
   washing: { name: 'Room for more patches on gear', pieces: [['moonsliver', 2, 0, 0], ['yellow_pendant', 6, 0, 0], ['leather_boots', 3, 5, 0], ['clothespin', 1, 0, 0], ['fire_patch', 1, 1, 0], ['ladybird', 1, 2, 0], ['lucky_penny', 3, 0, 2], ['mosquito', 3, 1, 2], ['clothesline', 1, 5, 0], ['hourglass', 3, 4, 1], ['hourglass', 4, 4, 1], ['swallow', 5, 5, 2], ['fire_patch', 4, 6, 3]] },
