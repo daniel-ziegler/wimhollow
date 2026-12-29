@@ -53,7 +53,7 @@ export class ThistlurkFigure extends Beast {
   get bare() { return Object.values(this.faces); }
   get spots(): Spots[] {
     const { flash, whirls, whole } = this;
-    return [{ own: { petals: this.petals, whole: this.whole }, flash, head: { on: whirls, at: [0, 0.2, 0.06], wide: 0.15 }, brow: { on: whirls, at: [0.088, 0.1, 0.17], turn: 0.4 }, neck: { on: whole, at: [0, 0.2, 0], wide: 0.12 }, back: { on: whirls, at: [0, 0.05, -0.12], wide: 0.14 },
+    return [{ own: { petals: this.petals, whole: this.whole, whirls: this.whirls }, flash, head: { on: whirls, at: [0, 0.2, 0.06], wide: 0.15 }, brow: { on: whirls, at: [0.088, 0.1, 0.17], turn: 0.4 }, neck: { on: whole, at: [0, 0.2, 0], wide: 0.12 }, back: { on: whirls, at: [0, 0.05, -0.12], wide: 0.14 },
       hands: this.roots.slice(0, 2).map(on => ({ on, at: [0, -0.08, 0.27] as P, way: [0, 0.4, 1] as P })) }];
   }
   get core(): Core { return { on: this.whirls, at: [0, 0, 0], wide: 0.22 }; }

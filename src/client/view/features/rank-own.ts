@@ -2,6 +2,7 @@
 // hive. So one sees first which enemy it is, and then how strong. Imps have their horns and thorns in rank-looks.ts, and the colors are in coats.ts.
 import * as THREE from 'three';
 import type { ImpKind } from '../../../rules/features/kinds';
+import { stackedAt } from '../../../rules/features/kinds/totter';
 import { petal } from '../face';
 import { ball, lathe, type Model, tube, type P } from '../model';
 import type { Growth } from './rank-looks';
@@ -31,7 +32,7 @@ function ruffle(m: Model, { y, from, to, rise, waves, deep = 0.035, turn = 0 }: 
 function whirl(g: Growth, step: number) {
   const { body } = g.own, flesh = by(step, 0xe0a040, 0xe07a3a, 0xc85a30, 0x8a4a5a, 0x3a3038), pale = by(step, 0xffe2a0, 0xffe6c0, 0xffd9a0, 0xffb070, 0x8a5a4a), edge = by(step, 0xfff0c0, 0xfff0d6, 0xfff0d6, 0xffd08a, 0xffa040);
   g.onto(body!, m => {
-    const tiers = by(step, [[0.24, 0.13]], [[0.31, 0.15]], [[0.37, 0.15], [0.25, 0.15]], [[0.43, 0.15], [0.32, 0.15], [0.2, 0.14]], [[0.48, 0.16], [0.37, 0.16], [0.25, 0.16]]) as readonly (readonly [number, number])[];
+    const tiers = by(step, [[0.29, 0.14]], [[0.36, 0.15], [0.22, 0.14]], [[0.41, 0.15], [0.28, 0.15]], [[0.46, 0.15], [0.32, 0.15], [0.2, 0.14]], [[0.54, 0.16], [0.43, 0.16], [0.31, 0.16], [0.18, 0.14]]) as readonly (readonly [number, number])[];
     let y = 0.53;
     tiers.forEach(([to, rise], i) => {
       m.add(lathe([[to * 0.42, y - 0.02], [to * 0.4, y + rise * 0.6], [0, y + rise * 0.62]]), flesh);
@@ -43,6 +44,10 @@ function whirl(g: Growth, step: number) {
       const a = Math.PI + (i / (1 + step) - 0.5) * 3.1, long = 0.13 + 0.035 * step, at = (r: number, h: number): P => [Math.sin(a) * r, h, Math.cos(a) * r];
       m.add(tube([at(0.31, 0.56), at(0.38, 0.5 - long * 0.4), at(0.33, 0.5 - long), at(0.4, 0.46 - long * 1.15), at(0.44, 0.52 - long)], t => 0.026 * (1 - t * 0.6), 14, 5), i % 2 ? edge : pale);
     }
+    // A gown under its chin, and spores that glow along its brims.
+    if (step >= 2) ruffle(m, { y: 0.17, from: 0.13, to: by(step, 0, 0.22, 0.25, 0.28, 0.31), rise: -0.075, waves: 7, deep: 0.022 }, flesh, pale, edge);
+    if (step >= 3) ruffle(m, { y: 0.115, from: 0.09, to: by(step, 0, 0, 0.18, 0.2, 0.22), rise: -0.06, waves: 6, deep: 0.02, turn: 1 }, flesh, pale, edge);
+    if (step >= 3) { const [to, rise] = tiers[0]!; round(by(step, 0, 0, 6, 9, 12), (a, i) => m.add(ball(7, 5), step === 5 ? 0xffd070 : 0xfff3c0, [Math.sin(a) * (to + 0.05), 0.53 + rise * 0.9 + 0.09 * (i % 2), Math.cos(a) * (to + 0.05)], O, 0.026 + 0.004 * step), 0.2); }
     // Little ones of its kind around its foot.
     if (step >= 3) for (const [a, s] of [[2.1, 1], [-2.2, 0.85], [3.4, 0.7], [1.45, 0.65]].slice(0, step - 1) as [number, number][]) m.in([Math.sin(a) * 0.15, 0.13, Math.cos(a) * 0.15], [0.75, a, 0], () => {
       m.add(lathe([[0.025 * s, 0], [0.03 * s, 0.1 * s], [0.08 * s, 0.17 * s], [0.115 * s, 0.19 * s], [0.06 * s, 0.165 * s], [0, 0.14 * s]]), flesh).mark(ball(10, 5), edge, [0, 0.165 * s, 0], O, [0.075 * s, 0.018, 0.075 * s]);
@@ -80,6 +85,11 @@ function thistlurk(g: Growth, step: number) {
     if (step >= 3) m.add(new THREE.ConeGeometry(0.075, 0.42, 6).translate(0, 0.21, 0), last, [0.07, by(step, 0, 0, 0.2, 0.24, 0.28), -0.06], [-0.12, 0, -0.1], [1, 1, 0.35]);
     // Glowing threads around its face.
     if (step >= 4) m.add(tube([[0.045, 0.02, 0.05], [0.05, 0.12, 0.1], [0.05, 0.2, 0.09]], () => 0.009, 5, 4), tip).add(ball(6, 5), 0xfff0a0, [0.05, 0.21, 0.09], O, step === 5 ? 0.036 : 0.028);
+  });
+  // Behind the flower a thistle's prickly bulb, which gets heavier.
+  if (step >= 2) g.onto(g.own.whirls!, m => {
+    const r = 0.13 + 0.022 * step, z = -0.13 - r * 0.7; m.add(ball(14, 10), leaf, [0, 0, z], O, [r, r, r * 1.15]);
+    for (const [row, count] of [[0.35, 8], [0.95, 6]] as const) round(count, a => m.in([0, 0, z], [0, 0, -a], () => m.add(new THREE.ConeGeometry(0.03, 0.1 + 0.03 * step, 5).translate(0, r + 0.04 + 0.015 * step, 0), step >= 3 ? last : outer, O, [-row, 0, 0])), row);
   });
   g.onto(g.own.whole!, m => {
     // Its leaves stay green, and there are more of them.
@@ -120,6 +130,8 @@ function hive(g: Growth, step: number) {
 /** The Totter: a rarer mushroom at every step, with small ones on its cap, shelves at its sides, and at last drops that glow. */
 function totter(g: Growth, step: number, n: number) {
   const { it } = g.own, r = g.spots.size! * 0.36, cap = by(step, 0x9a5a34, 0xd8862a, 0xd03a30, 0x7a3a9a, 0x2a2c54), pale = by(step, 0xffe8c0, 0xfff0d0, 0xffffff, 0x9af0dc, 0xff9ad0), stem = 0xf3dcc0;
+  // Only as many as stand on each other at this step.
+  if (n >= stackedAt(step)) return;
   g.onto(it!, m => {
     m.in([0, r * 1.42, -r * 0.14], [-0.3, 0, 0], () => {
       // Small ones on its cap, clear of whoever stands on it.
@@ -173,28 +185,41 @@ function yarn(m: Model, at: P, s: number, color: number, thread: number, turn = 
     for (const [x, z] of [[0, 0], [1.05, 0.4], [1.05, -0.9]] as const) for (const k of [-0.32, 0, 0.32]) m.mark(new THREE.TorusGeometry(Math.sqrt(1 - k * k) * 1.005, 0.055, 4, 20).translate(0, 0, k), thread, O, [x, 0, z], s);
   });
 }
-/** The Woolgather: always wool. Pompoms along its back, buns of rolled yarn beside its ears, and a fleece around its neck that gets thicker. */
+/** The Woolgather: knitted, and never finished. A mane of wool grows around its neck, needles stick out of its back like quills, and it gets more and more tails. */
 function fleecer(g: Growth, step: number) {
-  const dyed = by(step, 0xd8823a, 0xc8384a, 0x3a8a9a, 0x8a4ab0, 0xe0484a), light = by(step, 0xffd8a0, 0xffb0a0, 0xa8e8dc, 0xe8c0f4, 0xffc070), wool = by(step, 0xfff4e0, 0xfff4e0, 0xf4f6f0, 0xf6eef8, 0x4a4458), puff = by(step, 0xf2e2c4, 0xf6d8c8, 0xd8ece4, 0xe2d2ee, 0x36304a);
+  const dyed = by(step, 0xd0604a, 0xc8384a, 0xb02c5c, 0x8a3a90, 0xe0484a), light = by(step, 0xffd0a0, 0xffb888, 0xffc0b0, 0xf4c4e4, 0xffb45a), wool = by(step, 0xfff4e0, 0xfff4e0, 0xfff4e0, 0xfff4f4, 0x5a5070), puff = by(step, 0xf2e2c4, 0xf2dcc4, 0xf2dcd0, 0xeedcee, 0x403654), steel = by(step, 0xdba468, 0xdba468, 0xdba468, 0xc8d0de, 0xffd070);
   const { head, collar } = g.own;
-  // Its pieces are thin and scaled where they go, so that things on them are in shares of its thickness.
+  // Its mane: more rows of wool, and longer.
+  g.onto(collar!, m => { for (let row = 0; row < Math.min(3, 1 + (step >> 1)); row++) {
+    const r = 0.22 + 0.075 * row, s = 0.085 + 0.012 * step, count = 9 + 2 * row;
+    round(count, (a, i) => { if (Math.sin(a) > -0.93) m.add(ball(9, 7), (i + row) % 2 ? wool : puff, [Math.cos(a) * r, Math.sin(a) * r, -0.04 - 0.055 * row], O, [s, s, s * 1.1]); }, row * 0.3);
+  } });
+  // Knitted cuffs over its paws.
+  if (step >= 2) g.each('paws', m => round(7, (a, i) => m.add(ball(7, 5), i % 2 ? wool : puff, [Math.sin(a) * 0.088, 0.175 + 0.005 * step, Math.cos(a) * 0.088], O, 0.045 + 0.006 * step)));
+  // Its pieces are scaled where they go, so that things on them are in shares of its thickness.
   g.each('pieces', (m, i) => {
-    if (i < 1 || i > 5) return;
-    if (step >= 3 || i === 3) for (const s of [-1, 1]) m.add(ball(10, 7), i % 2 ? wool : puff, [s * 0.62, 0.72, 0], O, [0.5, 0.42, 0.55]);
-    if (i % 2 || step >= 4) yarn(m, [0, 1.12 + 0.03 * step, 0], 0.3 + 0.075 * step + (i % 2 ? 0.08 : 0), i % 2 ? dyed : light, i % 2 ? light : dyed, i);
+    if (i === 3 || (step >= 3 && i === 1)) yarn(m, [0, 1.15, 0], 0.4 + 0.05 * step, dyed, light, i);
+    // Knitting needles in a crest, each with its knob, the longest over the shoulders.
+    if (step >= 2 && i >= 1 && i <= 5) for (const s of step >= 4 ? [-1, 0, 1] : [-1, 1]) {
+      if (step === 2 && i % 2) continue;
+      const long = (1.5 + 0.34 * step) * (0.72 + 0.1 * i) * (s ? 1 : 1.2);
+      m.in([s * 0.4, 0.75, 0], [-0.5, 0, -s * 0.55], () => { m.add(new THREE.CylinderGeometry(0.075, 0.075, long, 6).translate(0, long / 2, 0), steel); m.add(ball(8, 6), i % 2 ? dyed : light, [0, long, 0], O, 0.19); });
+    }
+    // At last a shaggy coat over its back.
+    if (step === 5 && i >= 1) for (const s of [-1, 1]) for (const k of [0, 1]) m.add(ball(9, 7), (i + k) % 2 ? wool : puff, [s * (0.55 + 0.4 * k), 0.62 - 0.62 * k, 0], O, [0.5, 0.5, 0.62]);
   });
-  // The fleece.
-  g.onto(collar!, m => { const r = 0.24 + 0.022 * step, s = 0.085 + 0.017 * step; round(9, (a, i) => { if (a < 4 || a > 5.4) m.add(ball(9, 7), i % 2 ? wool : puff, [Math.cos(a) * r, Math.sin(a) * r, -0.03], O, s); }, 0.2); });
-  if (step >= 2) g.onto(head!, m => { for (const s of [-1, 1]) {
+  // More tails beside the first, striped like it, in a fan.
+  if (step >= 3) g.onto((g.spots.own!.tail as readonly THREE.Object3D[])[0]!, m => { for (const k of by<readonly number[]>(step, [], [], [-1, 1], [-1, 1], [-1.7, -0.75, 0.75, 1.7])) {
+    const out = k * 0.24, long = step === 5 ? 1.12 : 1, way: P[] = [[0, 0, 0], [out * 0.7, 0.04, -0.2 * long], [out * 1.6, 0.2, -0.42 * long], [out * 2.1, 0.44, -0.5 * long], [out * 2.2, 0.66, -0.42 * long]], bend = new THREE.CatmullRomCurve3(way.map(p => new THREE.Vector3(...p)));
+    m.add(tube(way, t => 0.058 + 0.02 * Math.sin(Math.PI * t), 14, 9), step === 5 ? 0x5a5070 : 0xfff0d6);
+    for (const t of [0.25, 0.45, 0.65, 0.85]) { const at = bend.getPointAt(t), to = bend.getTangentAt(t); m.mark(new THREE.TorusGeometry(0.066 + 0.012 * Math.sin(Math.PI * t), 0.02, 5, 14), dyed, [at.x, at.y, at.z], [-Math.asin(to.y), Math.atan2(to.x, to.z), 0]); }
+    const end = way[4]!; m.add(ball(9, 7), step >= 4 ? light : dyed, [end[0], end[1] + 0.05, end[2]], O, step >= 4 ? 0.13 : 0.105);
+  } });
+  if (step >= 4) g.onto(head!, m => { for (const s of [-1, 1]) {
     // Yarn rolled up into a snail beside each ear.
-    const big = by(step, 0, 0.12, 0.15, 0.18, 0.21), points = Array.from({ length: 19 }, (_, i): P => { const t = i / 18, a = t * TAU * 1.7 + 0.6, q = big * (1 - 0.8 * t); return [s * (0.3 + 0.1 * t), 0.13 + Math.sin(a) * q, -0.05 + Math.cos(a) * q]; });
+    const big = step === 5 ? 0.17 : 0.13, points = Array.from({ length: 19 }, (_, i): P => { const t = i / 18, a = t * TAU * 1.7 + 0.6, q = big * (1 - 0.8 * t); return [s * (0.31 + 0.1 * t), 0.1 + Math.sin(a) * q, -0.08 + Math.cos(a) * q]; });
     m.add(tube(points, t => big * (0.36 - 0.12 * t), 34, 7), dyed);
-    m.add(ball(8, 6), light, [s * 0.4, 0.13, -0.05], O, big * 0.32);
-    // A tassel hangs from it.
-    if (step >= 4) for (const k of [-1, 0, 1]) m.add(tube([[s * 0.36, 0.05 - big, -0.05], [s * (0.38 + k * 0.02), -0.06 - big, -0.05 + k * 0.02], [s * (0.38 + k * 0.05), -0.2 - big, -0.05 + k * 0.05]], () => 0.024, 5, 5), k ? light : dyed);
-  }
-  if (step >= 3) yarn(m, [0, 0.27 + 0.012 * step, -0.04], 0.06 + 0.018 * step, light, dyed, 1);
-  });
+  } });
 }
 
 /** The Blarebell: more flowers grow out of its back beside each other, like the pipes of an organ. */
@@ -213,28 +238,43 @@ function oompaw(g: Growth, step: number) {
   }));
 }
 
-/** The Grumpeak: it is a mountain, and turns into a range: more peaks and firs, then crystals, and at last a fire inside. */
+/** The Grumpeak: a hill that grows into a stronghold of rock. Heavier fists and shoulders, tusks and a crest of stone, crystals, clouds around its peak, and at last a fire inside. Its stone hardly changes its color. */
 function moletain(g: Growth, step: number) {
-  const rock = by(step, 0xa8784a, 0x9a4632, 0x2c6a80, 0x4a3a7a, 0x3a2c30), snow = by(step, 0xf0dcae, 0xf0b090, 0xd4f4ec, 0xe6d4ff, 0xff8a34), fir = by(step, 0x4b8c5a, 0x7a7a3a, 0x3a8a8a, 0x5a4a9a, 0x2a2226), gem = by(step, 0xf0dcae, 0xe8603a, 0x6ae4dc, 0xc884ff, 0xffb03a);
+  const rock = by(step, 0x7d879e, 0x747d96, 0x66708c, 0x585f80, 0x443f52), pale = by(step, 0xa2a5b4, 0x9ca1b2, 0x949bb0, 0x8a90ac, 0x6a6076), snow = 0xf4f8fb, fir = by(step, 0x4b8c72, 0x3d7a66, 0x35705f, 0x2f6358, 0x2a2228), gem = by(step, 0x8fd8c4, 0x8fd8c4, 0x5fd8d8, 0x6fb8ff, 0xff8a34), hot = 0xff6a2a, bright = 0xffd060;
+  const shard = (m: Model, at: P, turn: P, wide: number, long: number, color: number) => m.in(at, turn, () => m.add(new THREE.CylinderGeometry(wide * 0.62, wide, long * 0.62, 5).translate(0, long * 0.31, 0), color).add(new THREE.ConeGeometry(wide * 0.62, long * 0.4, 5).translate(0, long * 0.82, 0), color));
+  // Boulders on its shoulders, plates down its arms, and spikes on its fists.
+  g.each('arms', (m, i) => {
+    const k = i ? 1 : -1, s = 0.17 + 0.035 * step;
+    m.add(new THREE.DodecahedronGeometry(1, 0), rock, [k * 0.1, 0.13 + 0.02 * step, -0.02], [0.4, k, 0.3], [s, s * 0.95, s]);
+    if (step >= 2) for (const [x, y, z, l] of [[0.06, 0.24, -0.04, 1], [0.2, 0.18, 0.02, 0.8]] as const) shard(m, [k * x, y, z], [0.15, 0, -k * (0.25 + x * 3)], 0.075, (0.17 + 0.05 * step) * l, pale);
+    if (step >= 3) m.add(new THREE.DodecahedronGeometry(1, 0), rock, [k * 0.15, 0.04, 0.3], [0.5, k, 0], [0.19, 0.15, 0.19]);
+    if (step >= 2) for (const q of [-1, 0, 1]) shard(m, [k * 0.13 + q * 0.13, 0.02, 0.64], [1.0, q * 0.35, 0], 0.052 + 0.006 * step, 0.13 + 0.045 * step, step >= 3 ? gem : pale);
+  });
+  g.onto(g.own.head!, m => {
+    // Tusks from its jaw, and a crest over its brow.
+    if (step >= 2) for (const s of [-1, 1]) m.add(tube([[s * 0.24, -0.25, 0.2], [s * 0.3, -0.27, 0.33], [s * 0.31, -0.14 + 0.02 * step, 0.41], [s * 0.28, -0.06 + 0.045 * step, 0.42]], t => (0.05 + 0.007 * step) * (1 - t) ** 0.7 + 0.005, 9, 6), 0xf2ead8);
+    if (step >= 3) for (const x of step >= 4 ? [-0.34, -0.18, 0, 0.18, 0.34] : [-0.2, 0, 0.2]) shard(m, [x, 0.34 - x * x * 1.1, 0.02], [0.2, 0, -x * 1.5], 0.075, (0.2 + 0.045 * step) * (1 - Math.abs(x) * 0.9), step === 5 ? 0x5a5068 : pale);
+  });
   g.onto(g.own.mount!, m => {
-    const peaks: readonly (readonly [x: number, z: number, r: number, high: number])[] = [[0.6, -0.12, 0.34, 0.95], [-0.62, -0.1, 0.36, 1.06], [0.2, -0.56, 0.4, 1.3], [-0.42, -0.52, 0.34, 1.42], [0.62, -0.5, 0.32, 1.2]];
-    peaks.slice(0, step).forEach(([x, z, r, high], i) => {
-      const h = high * (0.88 + 0.055 * step);
-      m.in([x, 0, z], [z * 0.12, 0, -x * 0.22], () => {
-        m.add(mountain([[r, 0], [r * 0.82, h * 0.45], [r * 0.42, h * 0.78], [0, h]], 11 + i * 5, 7), rock);
-        m.add(mountain([[r * 0.47, h * 0.75], [r * 0.24, h * 0.9], [0, h * 1.015]], 11 + i * 5 + 78.2 * 2, 7, 0.02), snow);
-      });
-    });
-    // Firs on its slopes, burnt ones at the end.
-    ([[0.3, 0.74, 0.38, 1], [-0.42, 0.62, 0.42, 0.85], [0.62, 0.4, 0.4, 0.8], [-0.2, 0.96, 0.3, 0.7]] as const).slice(0, Math.min(4, step)).forEach(([x, y, z, s]) => m.in([x, y, z], [0, 0, -x * 0.3], () => {
-      for (const [h, r] of [[0.06, 0.12], [0.15, 0.095], [0.24, 0.065]] as const) m.add(new THREE.ConeGeometry(r * s, 0.15 * s, 7), fir, [0, h * s + 0.03, 0]);
-    }));
-    if (step >= 3) for (const [x, y, z, s, lean] of ([[0.5, 0.72, 0.1, 1, -0.7], [-0.52, 0.68, 0.12, 1.1, 0.75], [0.28, 1.08, 0.12, 0.8, -0.4], [-0.26, 1.12, 0.06, 0.85, 0.4]] as const).slice(0, step - 1)) for (const [k, l] of [[0, 1], [-0.45, 0.68], [0.5, 0.6]] as const) {
-      const long = 0.4 * s * l * (0.7 + 0.1 * step), wide = 0.075 * s * (0.75 + 0.25 * l);
-      m.in([x + k * 0.1, y, z], [0.35, 0, lean + k], () => m.add(new THREE.CylinderGeometry(wide, wide * 0.8, long, 5).translate(0, long / 2, 0), gem).add(new THREE.ConeGeometry(wide, wide * 1.9, 5).translate(0, long + wide * 0.95, 0), gem));
+    const peaks: readonly (readonly [x: number, z: number, r: number, high: number])[] = [[0.6, -0.16, 0.34, 0.9], [-0.62, -0.14, 0.36, 1.08], [0.24, -0.56, 0.38, 1.3], [-0.4, -0.54, 0.34, 1.42]];
+    peaks.slice(0, by(step, 1, 2, 2, 3, 4)).forEach(([x, z, r, high], i) => { const h = high * (0.9 + 0.04 * step); m.in([x, 0, z], [z * 0.12, 0, -x * 0.22], () => {
+      m.add(mountain([[r, 0], [r * 0.82, h * 0.45], [r * 0.42, h * 0.78], [0, h]], 11 + i * 5, 7), rock);
+      m.add(mountain([[r * 0.47, h * 0.75], [r * 0.24, h * 0.9], [0, h * 1.015]], 11 + i * 5 + 78.2 * 2, 7, 0.02), step === 5 ? hot : snow);
+    }); });
+    // A forest on its slopes, burnt at the end.
+    ([[0.32, 0.74, 0.38, 1], [-0.42, 0.62, 0.42, 0.95], [0.6, 0.42, 0.38, 0.9], [-0.22, 0.96, 0.3, 0.8], [0.04, 0.72, 0.52, 0.85], [-0.62, 0.36, 0.34, 0.8]] as const).slice(0, 1 + step).forEach(([x, y, z, s]) => m.in([x, y, z], [0, 0, -x * 0.3], () => { for (const [h, r] of [[0.07, 0.14], [0.18, 0.11], [0.29, 0.075]] as const) m.add(new THREE.ConeGeometry(r * s, 0.18 * s, 7), fir, [0, h * s + 0.03, 0]); }));
+    // Slabs that break out along its back.
+    if (step >= 3) for (const [a, y, l] of [[2.2, 0.62, 1], [-2.2, 0.68, 1.05], [2.75, 0.9, 0.9], [-2.75, 0.95, 0.95]] as const) shard(m, [Math.sin(a) * 0.52, y, Math.cos(a) * 0.5], [0.85, a, 0], 0.12, (0.42 + 0.05 * step) * l, rock);
+    // Crystals in clusters.
+    if (step >= 3) for (const [x, y, z, s, lean] of ([[0.5, 0.74, 0.08, 1, -0.6], [-0.52, 0.72, 0.1, 1.1, 0.65], [-0.3, 1.1, 0.02, 0.8, 0.4]] as const).slice(0, step - 2)) for (const [k, l] of [[0, 1], [-0.45, 0.68], [0.5, 0.6]] as const) shard(m, [x + k * 0.12, y, z], [0.25, 0, lean + k], 0.085 * s, 0.52 * s * l, gem);
+    // Clouds hang around its peak, and over the fire they are smoke.
+    if (step === 4) round(11, (a, i) => { const s = 0.15 + 0.045 * (i * 7 % 3), r = 0.62; if (Math.cos(a) < 0.93) m.add(ball(10, 7), i % 3 ? 0xffffff : 0xe2eaf6, [Math.sin(a) * r, 1.02 + 0.05 * (i % 2), Math.cos(a) * r * 0.9], O, [s * 1.25, s * 0.72, s]); });
+    if (step === 5) {
+      for (const [x, y, z, s, c] of [[-0.05, 1.5, -0.24, 0.17, 0x6a6076], [-0.2, 1.72, -0.3, 0.22, 0x574f66], [0.02, 1.92, -0.38, 0.2, 0x7d748f]] as const) m.add(ball(10, 7), c, [x, y, z], O, [s, s * 0.85, s]);
+      // The rim of the crater, with what glows in it.
+      round(8, (a, i) => shard(m, [Math.sin(a) * 0.23, 1.2, Math.cos(a) * 0.23], [0.3, a, 0], 0.095, 0.27 + 0.05 * (i % 3), rock)); m.add(ball(12, 8), hot, [0, 1.36, 0], O, [0.2, 0.09, 0.2]).mark(ball(10, 6), bright, [0, 1.4, 0], O, [0.14, 0.07, 0.14]);
+      for (const [a, low] of [[0.15, 0.5], [-0.75, 0.42], [0.95, 0.35], [2.0, 0.4], [-1.9, 0.4]] as const) { const at = (r: number, y: number, b: number = a): P => [Math.sin(b) * r, y, Math.cos(b) * r]; m.add(tube([at(0.24, 1.3), at(0.36, 1.1, a + 0.12), at(0.52, 0.88, a - 0.1), at(0.7, low + 0.12)], t => 0.03 + 0.024 * t, 12, 6), hot).mark(tube([at(0.27, 1.3), at(0.39, 1.11, a + 0.12), at(0.55, 0.89, a - 0.1), at(0.735, low + 0.13)], () => 0.018, 12, 5), bright); }
     }
-    // Lava runs down its front.
-    if (step === 5) for (const [a, low] of [[0.15, 0.5], [-0.75, 0.42], [0.95, 0.35]] as const) { const at = (r: number, y: number, b: number = a): P => [Math.sin(b) * r, y, Math.cos(b) * r]; m.add(tube([at(0.1, 1.38), at(0.29, 1.14, a + 0.12), at(0.47, 0.92, a - 0.08), at(0.68, low + 0.12)], t => 0.045 + 0.025 * t, 12, 6), 0xff6a2a).mark(tube([at(0.13, 1.38), at(0.33, 1.15, a + 0.12), at(0.52, 0.93, a - 0.08), at(0.73, low + 0.13)], () => 0.024, 12, 5), 0xffd060); }
   });
 }
 

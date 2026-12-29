@@ -83,7 +83,7 @@ export class WoolgatherFigure extends Beast {
   get bare() { return Object.values(this.faces); }
   get spots(): Spots[] {
     const { flash, head, collar, pieces, paws } = this;
-    return [{ own: { head: this.head, collar: this.collar, pieces: this.pieces }, flash, head: { on: head, at: [0, 0.22, 0], wide: 0.17 }, brow: { on: head, at: [0.125, 0.12, 0.2], turn: 0.4 }, neck: { on: collar, at: O, wide: 0.23 }, back: { on: pieces[2]!, at: [0, 0.9, 0], wide: 0.2 },
+    return [{ own: { head: this.head, collar: this.collar, pieces: this.pieces, paws: this.paws, tail: this.tail }, flash, head: { on: head, at: [0, 0.22, 0], wide: 0.17 }, brow: { on: head, at: [0.125, 0.12, 0.2], turn: 0.4 }, neck: { on: collar, at: O, wide: 0.23 }, back: { on: pieces[2]!, at: [0, 0.9, 0], wide: 0.2 },
       hands: paws.slice(0, 2).map(on => ({ on, at: [0, 0.07, 0.06] as P, way: [0, 0.2, 1] as P })) }];
   }
   get core(): Core { return { on: this.pieces[3]!, at: O, wide: 1 }; }

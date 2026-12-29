@@ -88,7 +88,7 @@ export class MoletainFigure extends Beast {
   /** Where its step on the ladder shows. */
   get spots(): Spots[] {
     const { flash, head } = this;
-    return [{ own: { mount: this.mount }, flash, size: 1.5, head: { on: head, at: [0, 0.27, -0.03], wide: 0.23 }, brow: { on: head, at: [0.185, 0.12, 0.32], turn: 0.5 }, neck: { on: head, at: [0, -0.02, -0.14], wide: 0.38, tip: 1.3 }, back: { on: head, at: [0, 0.16, -0.24], wide: 0.34 },
+    return [{ own: { mount: this.mount, head: this.head, arms: this.arms }, flash, size: 1.5, head: { on: head, at: [0, 0.27, -0.03], wide: 0.23 }, brow: { on: head, at: [0.185, 0.12, 0.32], turn: 0.5 }, neck: { on: head, at: [0, -0.02, -0.14], wide: 0.38, tip: 1.3 }, back: { on: head, at: [0, 0.16, -0.24], wide: 0.34 },
       hands: this.arms.map((on, i) => ({ on, at: [i ? 0.13 : -0.13, -0.13, 0.74], way: [0, 0.1, 1] })) }];
   }
   get core(): Core { return { on: this.beast, at: [0, 0.45, 0.05], wide: 0.76 }; }
