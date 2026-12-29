@@ -171,7 +171,7 @@ export class CubFigure {
   /** Where its step on the ladder shows. */
   get spots(): Spots[] {
     const { flash, body, head } = this;
-    return [{ flash, head: { on: head, at: [0, 0.2, 0.05], wide: 0.17, tip: 0.15 }, brow: { on: head, at: [EYE.x, 0.055, 0.235], turn: 0.4 }, neck: { on: body, at: [0, 0.02, 0.1], wide: 0.27, tip: 1.2 }, back: { on: body, at: [0, 0.14, -0.2], wide: 0.16 },
+    return [{ own: { mane: this.mane, tail: this.tail }, flash, head: { on: head, at: [0, 0.2, 0.05], wide: 0.17, tip: 0.15 }, brow: { on: head, at: [EYE.x, 0.055, 0.235], turn: 0.4 }, neck: { on: body, at: [0, 0.02, 0.1], wide: 0.27, tip: 1.2 }, back: { on: body, at: [0, 0.14, -0.2], wide: 0.16 },
       hands: this.front.map((on, i) => ({ on, at: [i ? 0.02 : -0.02, -LEG + 0.04, 0.15], way: [0, 0.45, 1] })) }];
   }
   get core(): Core { return { on: this.body, at: [0, 0.02, 0], wide: 0.24 }; }

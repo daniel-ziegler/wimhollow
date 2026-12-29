@@ -119,7 +119,7 @@ export class HiveFigure {
   /** Where its step on the ladder shows. */
   get spots(): Spots[] {
     const { flash, body } = this;
-    return [{ flash, size: 1.1, head: { on: body, at: [0, 1.02, 0], wide: 0.29 }, brow: { on: body, at: [0.15, 0.68, 0.57], turn: 0.4 }, neck: { on: body, at: [0, 0.32, 0], wide: 0.4 }, back: { on: body, at: [0, 0.78, -0.4], wide: 0.34 },
+    return [{ own: { body: this.body }, flash, size: 1.1, head: { on: body, at: [0, 1.02, 0], wide: 0.29 }, brow: { on: body, at: [0.15, 0.68, 0.57], turn: 0.4 }, neck: { on: body, at: [0, 0.32, 0], wide: 0.4 }, back: { on: body, at: [0, 0.78, -0.4], wide: 0.34 },
       hands: [{ on: body, at: [0.56, 0.32, 0.43], way: [0.2, -0.2, 1] }, { on: this.arm, at: [-0.31, -0.14, 0.27], way: [-0.3, -0.5, 1] }] }];
   }
   get core(): Core { return { on: this.body, at: [0, 0.6, 0], wide: 0.5 }; }

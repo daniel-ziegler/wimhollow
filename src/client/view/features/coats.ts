@@ -1,4 +1,4 @@
-// The colors of enemies on the ladder: every kind has its own for every step, picked for the kind and for where it lives.
+// The colors of enemies on the ladder: every kind stays in its own family of colors from step to step, so that it is still known at a glance.
 // A creature keeps its shape, its face and its lights and darks, and only its coat changes.
 import * as THREE from 'three';
 import type { ImpKind } from '../../../rules/features/kinds';
@@ -6,23 +6,26 @@ import { tierOf, type TierId } from '../../../rules/features/kinds/ranks';
 import { recolor } from '../fused';
 import type { Figure } from './figures';
 
+/** Only some of its colors turn into others, and the rest stay as they are drawn. For a creature that several colors make what it is. */
+type Swaps = { readonly swaps: readonly (readonly [from: number, to: number])[] };
+const only = (...swaps: Swaps['swaps']): Swaps => ({ swaps });
 /** One color for the whole coat, or two that take turns over the creature's own main colors, the largest first. white: what is white on it, such as snow. A Grunt has the colors it is drawn in. */
 type Coat = readonly [main: number, second?: number, white?: number];
-export const COATS: { readonly [K in ImpKind]: { readonly [T in Exclude<TierId, 'grunt'>]: Coat } } = {
+export const COATS: { readonly [K in ImpKind]: { readonly [T in Exclude<TierId, 'grunt'>]: Coat | Swaps } } = {
   // Thistles and leaves, then thorns and embers.
   imp: { scrapper: [0x6f9a34], veteran: [0x2f7fc4], elite: [0xd8342f], master: [0x6a35b0, 0xe08a2c], champion: [0x2c2040, 0xf0b63a] },
-  cub: { scrapper: [0xa85a30], veteran: [0xd23a34], elite: [0x1f9a92], master: [0x4b3c9c, 0xe07a9a], champion: [0xd9d4e6, 0xc02a4a] },
-  thistlurk: { scrapper: [0x86a83a], veteran: [0x3a2350, 0xb04a9a], elite: [0x2a9ab8], master: [0x3a1a2c, 0xe8443a], champion: [0x1f2a4a, 0x46e0d0] },
-  hive: { scrapper: [0xa86a34], veteran: [0xc8502a], elite: [0x6a8a4a], master: [0x7a3a9a, 0xf0a83a], champion: [0x2a2030, 0xf4c13c] },
+  cub: { scrapper: only([0xf7c040, 0xf2b04a], [0xd4682a, 0xb8562a], [0xf0962f, 0xe0852c]), veteran: only([0xf7c040, 0xf0964a], [0xd4682a, 0xa8402a], [0xf0962f, 0xd8652a]), elite: only([0xf7c040, 0xe8683e], [0xd4682a, 0x7c2236], [0xf0962f, 0xb0333a]), master: only([0xf7c040, 0xfff0cc], [0xd4682a, 0xe08a2a], [0xf0962f, 0xf6c050]), champion: only([0xf7c040, 0x6a3440], [0xd4682a, 0x3c1a30], [0xf0962f, 0x7a2436]) },
+  thistlurk: { scrapper: [0x4f8a43, 0xffa830], veteran: [0x437a46, 0xf06a30], elite: [0x3f6a4a, 0xe03a5a], master: [0x3a5a4c, 0xc05ad0], champion: [0x2c4a44, 0xf0509a] },
+  hive: { scrapper: only([0xd9952f, 0xd0843a]), veteran: only([0xd9952f, 0xb86a2c]), elite: only([0xd9952f, 0x9c4e28]), master: only([0xd9952f, 0x7a3c28]), champion: only([0xd9952f, 0x4c2a24]) },
   // Mushrooms: spotted, poisonous, glowing.
-  totter: { scrapper: [0x8a9a3a], veteran: [0xd8862a], elite: [0xd03a44], master: [0x7a3ab0, 0x3fc0b0], champion: [0x26304a, 0xff7ac0] },
-  whirl: { scrapper: [0xc8b23a], veteran: [0x1fa7a0], elite: [0xd8342f], master: [0x5a3ab0, 0x8ae04a], champion: [0x2a2a40, 0x5af0e0] },
-  bellstilt: { scrapper: [0x4a8ac8], veteran: [0xc85a8a], elite: [0x7f8c84, 0x9ad04a], master: [0xd8642a, 0x5a2a5a], champion: [0x241c38, 0xb06aff] },
+  totter: { scrapper: only([0x4c9d90, 0x9a5a34], [0xdfaa50, 0xb87848], [0xd66f5e, 0x8a4a34]), veteran: only([0x4c9d90, 0xd8862a], [0xdfaa50, 0xe8a03a], [0xd66f5e, 0xc8641e]), elite: only([0x4c9d90, 0xd03a30], [0xdfaa50, 0xe0523a], [0xd66f5e, 0xb82834]), master: only([0x4c9d90, 0x7a3a9a], [0xdfaa50, 0x9a50b8], [0xd66f5e, 0x5e2e8a]), champion: only([0x4c9d90, 0x2a2c54], [0xdfaa50, 0x3a3a70], [0xd66f5e, 0x23244a]) },
+  whirl: { scrapper: [0xe0a040], veteran: [0xe07a3a, 0xf0b070], elite: [0xc85a30, 0xf0a060], master: [0x8a4a5a, 0xf0a070], champion: [0x3a3038, 0x8a5040] },
+  bellstilt: { scrapper: only([0x8fd0ec, 0x5aa8e0], [0x4f9ccb, 0x2f78b8]), veteran: only([0x8fd0ec, 0x3a78d8], [0x4f9ccb, 0x2450a0]), elite: only([0x8fd0ec, 0x4a50c8], [0x4f9ccb, 0x2f3090]), master: only([0x8fd0ec, 0xd4dcf8], [0x4f9ccb, 0x8a90d0]), champion: only([0x8fd0ec, 0x30346e], [0x4f9ccb, 0xf0d860]) },
   // Snow, ore, lava and storms.
-  fleecer: { scrapper: [0xa88a5a], veteran: [0xc8483a], elite: [0x2f8fb0], master: [0x5a3a8a, 0xf0b0c0], champion: [0x2a2a38, 0xe8b84a] },
-  oompaw: { scrapper: [0x8a8a5a], veteran: [0x7a8a94, 0xd8a02a], elite: [0xa85c28, 0xd8342f], master: [0x3a6ab0, 0xe8e08a], champion: [0x3a2438, 0xff5a3a] },
-  moletain: { scrapper: [0xa8784a, 0xd8a848, 0xf0dcae], veteran: [0x9a4632, 0xd8452e, 0xf0b090], elite: [0x2c6a80, 0x46d0c8, 0xa4ecdf], master: [0x4a3a7a, 0xc07af0, 0xd9b4ff], champion: [0x2a2226, 0xff6a2a, 0xff8a34] },
-  netter: { scrapper: [0xc08a3a], veteran: [0x2a9a9a], elite: [0xc83a5a], master: [0x4a3aa0, 0xa0d84a], champion: [0x26283a, 0xe8d070] },
+  fleecer: { scrapper: only([0xfff0d6, 0xfff0d6], [0xc9566f, 0xd0604a], [0x5aa79b, 0x5aa79b], [0xf6ecd6, 0xf6ecd6]), veteran: only([0xfff0d6, 0xfff0d6], [0xc9566f, 0xc8384a], [0x5aa79b, 0x3f8f94], [0xf6ecd6, 0xf6ecd6]), elite: only([0xfff0d6, 0xfff0d6], [0xc9566f, 0xb02c5c], [0x5aa79b, 0x2f7f83], [0xf6ecd6, 0xf6ecd6]), master: only([0xfff0d6, 0xfdeee8], [0xc9566f, 0x8a3a90], [0x5aa79b, 0x5a4a90], [0xf6ecd6, 0xf6ecf0]), champion: only([0xfff0d6, 0x5a5070], [0xc9566f, 0xe0484a], [0x5aa79b, 0xe8963a], [0xf6ecd6, 0x4e4860]) },
+  oompaw: { scrapper: only([0x9a6bb0, 0x9a5aa8], [0xf5913a, 0xf5b03a]), veteran: only([0x9a6bb0, 0x8a48a8], [0xf5913a, 0xf5803a]), elite: only([0x9a6bb0, 0x7238a0], [0xf5913a, 0xf0603a]), master: only([0x9a6bb0, 0x52349a], [0xf5913a, 0xf07ab0]), champion: only([0x9a6bb0, 0x38224e], [0xf5913a, 0xe8483a]) },
+  moletain: { scrapper: only([0x8d96ab, 0x868fa6], [0xa2a5b4, 0x9ca0b0], [0x737d99, 0x6c7692], [0x7fae58, 0x74a54e]), veteran: only([0x8d96ab, 0x7c859e], [0xa2a5b4, 0x959aac], [0x737d99, 0x646e8a], [0x7fae58, 0x689a4c]), elite: only([0x8d96ab, 0x6e7792], [0xa2a5b4, 0x8a91a6], [0x737d99, 0x58627e], [0x7fae58, 0x5a8f5a]), master: only([0x8d96ab, 0x606886], [0xa2a5b4, 0x7d84a0], [0x737d99, 0x4b5474], [0x7fae58, 0x4f8468]), champion: only([0x8d96ab, 0x4e485c], [0xa2a5b4, 0x6a6076], [0x737d99, 0x3c364a], [0x7fae58, 0x7a3a34], [0xf4f8fb, 0x6a6076], [0x3d7a66, 0x2a2228], [0x4b8c72, 0x352b33]) },
+  netter: { scrapper: [0x3f9a8a], veteran: [0x2f8a90], elite: [0x2a7096], master: [0x2f4f9a], champion: [0x24304e] },
 };
 /** How far the coat turns to its color. */
 const MUCH = 0.88;
@@ -64,13 +67,26 @@ function mainOf(kind: ImpKind, count: number, shapes: Iterable<THREE.BufferGeome
   return out;
 }
 
+/** Turns whatever is close to one of these colors into its new one, with its own lights and darks. */
+function swap(meshes: readonly THREE.Mesh[], key: string, swaps: Swaps['swaps']) {
+  const hslOf = (color: number) => new THREE.Color(color).getHSL({ h: 0, s: 0, l: 0 }), all = swaps.map(([from, to]) => ({ from: hslOf(from), to: hslOf(to) }));
+  for (const mesh of meshes) mesh.geometry = recolor(mesh.geometry, key, color => {
+    color.getHSL(hsl);
+    let hit = null, least = 1;
+    for (const one of all) { const { h, s, l } = one.from, off = far(h, hsl.h) / 0.035 + Math.abs(l - hsl.l) / 0.8; if (far(h, hsl.h) < 0.035 && Math.abs(s - hsl.s) < 0.35 && Math.abs(l - hsl.l) < 0.2 && (!hit || off < least)) { hit = one; least = off; } }
+    if (hit) color.setHSL(hit.to.h, hit.to.s, Math.min(0.92, Math.max(0.05, hit.to.l + (hsl.l - hit.from.l) * 0.8)));
+  });
+}
+
 /** Puts a figure that was just made in the colors of its step. Do it before anything grows on it, and before `fuse`. */
 export function coatFor(kind: ImpKind, rank: number, figure: Figure) {
   const tier = tierOf(rank);
   if (tier === 'grunt') return;
-  const faces = new Set<THREE.Object3D>(), meshes: THREE.Mesh[] = [], [main1, main2, white] = COATS[kind][tier], colors = main2 === undefined ? [main1] : [main1, main2], snow = white === undefined ? null : new THREE.Color(white);
-  for (const face of figure.bare ?? []) face.traverse(o => faces.add(o));
+  const faces = new Set<THREE.Object3D>(), meshes: THREE.Mesh[] = [], coat = COATS[kind][tier];
   figure.group.traverse(o => { if (o instanceof THREE.Mesh && !faces.has(o) && o.geometry.hasAttribute('color')) meshes.push(o); });
+  if ('swaps' in coat) { swap(meshes, `${kind} ${tier}`, coat.swaps); return; }
+  const [main1, main2, white] = coat, colors = main2 === undefined ? [main1] : [main1, main2], snow = white === undefined ? null : new THREE.Color(white);
+  for (const face of figure.bare ?? []) face.traverse(o => faces.add(o));
   const main = mainOf(kind, colors.length, new Set(meshes.map(m => m.geometry)));
   const coats = colors.map(color => new THREE.Color(color).getHSL({ h: 0, s: 0, l: 0 }));
   const paint = (color: THREE.Color) => {
