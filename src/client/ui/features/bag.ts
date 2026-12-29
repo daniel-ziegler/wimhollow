@@ -691,7 +691,7 @@ export const bag: StartScreen = app => {
   handOver.showRecipe = id => {
     leaveBench();
     if (chest()) show(false);
-    show(true); bagShut = false; page = 'recipes'; seek = ''; shown = id; dish = null; draw();
+    show(true); bagShut = false; page = 'recipes'; seek = ''; trail = []; shown = id; dish = null; draw();
     main.querySelector(`[data-recipe="${id}"]`)?.scrollIntoView({ block: 'center' });
   };
   /** Opens the bag or closes everything. While only something beside it is open, the bag comes back. */
