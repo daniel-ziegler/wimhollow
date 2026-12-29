@@ -2,10 +2,12 @@
 // Two small gardens teach it, one after the other. Finishing the third opens the chest, which teaches the builder's wand.
 // Everyone sees the same fences, except on the longer first trail, where each person has their own (own-puzzles.ts). See puzzle-board.ts for the rules of a fence.
 import type { Adventure } from '../adventure';
-import { OPENED_BY, shutCave } from '../cave';
+import { OPENED_BY, shutCave, SIGN_REACH, signOf } from '../cave';
+import { far } from '../numbers';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { openChest, openOwn } from './chest';
+import { isDown } from './combat';
 import type { Feature } from './feature';
 import { bramblesOn, FLAG, flagWay, hedgeOf, isShutIn, lengthOf, spotAlong, trailFrom } from './grove';
 import { allFences, drawsFrom, fenceText, GARDENS, holds, isFence, isFinished, nearEnough, pulledBack, reachOf, readFence, REPLACED, toLand, type Garden } from './puzzle-board';
@@ -40,7 +42,6 @@ function track(adventure: Adventure, player: Player, { id, board }: Garden, from
 }
 
 const REACH = 5; // tiles from the edge of a garden
-const COMES = 8.5; // tiles from which an old puzzle comes out of the ground
 const HOLD_MS = 2500; // how long one person's hand keeps others from drawing, after its last move
 type Hand = { by: number; until: number };
 const allHands = new WeakMap<Adventure, Map<string, Hand>>();
@@ -131,7 +132,7 @@ export function startOver(adventure: Adventure) {
     endWaiting(adventure, garden.id);
     if (!thing) continue;
     adventure.attempts.over('fence', garden.id, 'reset');
-    const none = { fence: fenceText([garden.board.start]), solved: false, clues: 0, gone: false };
+    const none = { fence: fenceText([garden.board.start]), solved: false, clues: 0, gone: false, up: garden.id !== OPENED_BY.board };
     adventure.change(thing, none);
     for (const player of adventure.players.values()) if (whose(adventure, player)) changeGarden(adventure, player, thing, none);
     show(adventure, garden, thing);
@@ -143,6 +144,13 @@ export function startOver(adventure: Adventure) {
   const chest = adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand');
   if (chest) adventure.change(chest, { open: false, lock: 'garden' });
   for (const player of adventure.players.values()) letOut(adventure, player);
+}
+
+/** The sign beside an old puzzle brings it out of the ground, for everyone. Whoever stands there is carried up with it (client/view/discs.ts). */
+function wakeOld(adventure: Adventure, player: Player) {
+  const garden = gardensIn(adventure).find(g => g.id === OPENED_BY.board), thing = garden && thingOf(adventure, garden);
+  if (!garden || !thing || thing.state.up !== false || thing.state.gone || isDown(adventure, player) || far(player, signOf(garden)) > SIGN_REACH + 0.5) return;
+  adventure.change(thing, { up: true });
 }
 
 export const puzzle: Feature = {
@@ -176,8 +184,6 @@ export const puzzle: Feature = {
     for (const garden of gardensIn(adventure)) if (leadsOn(garden) && thingOf(adventure, garden)?.state.solved) { openPath(adventure, garden, 0, Infinity); opening.set(garden.id, { began: 0, tiles: Infinity }); }
   },
   step(adventure) {
-    // An old one comes out of the ground for the first who comes near. Whoever stands there is carried up with it (client/view/discs.ts).
-    if (!adventure.land.map.empty) for (const thing of adventure.thingsOf('garden')) if (thing.state.up === false && [...adventure.players.values()].some(p => Math.hypot(p.x - thing.x, p.z - thing.z) < COMES)) adventure.change(thing, { up: true });
     const opening = allOpening.get(adventure);
     if (!opening || opening.size === 0) return;
     for (const [id, one] of opening) {
@@ -211,7 +217,8 @@ export const puzzle: Feature = {
     });
   },
   /** { garden, fence, done }: where the fence goes now, and whether the hand let go of it. { from, trail }: how it got there, see track. */
-  ask(adventure, player, { garden: id, fence, done, from, trail }) {
+  ask(adventure, player, { garden: id, fence, done, from, trail, wake }) {
+    if (wake === OPENED_BY.board) { wakeOld(adventure, player); return; }
     const garden = gardensIn(adventure).find(g => g.id === id), thing = garden && thingOf(adventure, garden);
     if (!garden || !thing) return;
     const state = gardenFor(adventure, player, thing), at = handAt(adventure, player, garden.id);

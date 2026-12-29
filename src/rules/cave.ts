@@ -1,11 +1,15 @@
-// The small cave of the old spirits: a puzzle opens its door, what stands inside teaches the puzzle's recipe, and then the puzzle sinks into the ground for good. The rules are in features/cave.ts.
+// The small cave of the old spirits: a sign in the grass brings an old puzzle out of the ground. Solved, it sinks for good, the cave comes up in its place, and what stands inside teaches the puzzle's recipe. The rules are in features/cave.ts.
 // Measured from the middle of the cave, x goes right on the screen and z toward the camera, in tiles.
 import type { Adventure } from './adventure';
 import type { Thing } from './things';
 
 type Spot = { x: number; z: number };
-/** Where it stands, on the land `divided`. */
-export const AT: Spot = { x: 234.5, z: 190.7 };
+/** Where it comes up, which is where its puzzle was: on the land `divided`. */
+export const AT: Spot = { x: 243, z: 191 };
+/** Only for the page that shows it on other land, see features/rising-try.ts. */
+export const moveCave = ({ x, z }: Spot) => { AT.x = x; AT.z = z; };
+/** Milliseconds: how long a solved puzzle stays, until it has sunk and the cave begins to come up, and until its door opens. */
+export const TIMES = { stays: 4200, sinks: 3300, rises: 3900 } as const;
 /** The way from the cave to the camera, in radians. */
 export const FRONT = 0.733;
 /** The garden that opens it, as a board and as the place that teaches something (features/puzzle-places.ts). */
@@ -24,13 +28,20 @@ export function isInside({ x, z }: Spot): boolean {
   return Math.hypot(right / (INSIDE.wide + 0.2), (down - INSIDE.z) / (INSIDE.deep + 0.2)) < 1;
 }
 
+/** The puzzle's top reaches this far past its beds. */
+export const PAST = 0.62;
+/** The stone with the sign, left in front of the puzzle and turned to the camera: E there wakes the puzzle, and afterwards it says what to do. */
+export function signOf(garden: Spot & { wide: number; deep: number }): Spot { const top = Math.max(garden.wide, garden.deep) / 2 + PAST, right = -top * 0.74, down = top * 0.98; return { x: garden.x + right * Math.cos(FRONT) + down * Math.sin(FRONT), z: garden.z - right * Math.sin(FRONT) + down * Math.cos(FRONT) }; }
+/** From how far E works there. */
+export const SIGN_REACH = 1.8;
+
 export const caveOf = (things: Iterable<Thing>): Thing | null => { for (const thing of things) if (thing.kind === 'spirit_cave') return thing; return null; };
-/** Whether what this puzzle teaches still waits in the cave. */
-export const waitsInside = (adventure: Adventure, puzzle: string) => puzzle === OPENED_BY.place && caveOf(adventure.thingsOf('spirit_cave'))?.state.read === false;
-/** As it was before the puzzle was solved. */
+/** Whether this land has the cave, or will. */
+export const hasCave = ({ map }: Adventure['land']) => (map.divided ?? map.cave) === true;
+/** Whether what this puzzle teaches waits in the cave, which comes up once the puzzle is solved. */
+export const waitsInside = (adventure: Adventure, puzzle: string) => puzzle === OPENED_BY.place && hasCave(adventure.land) && caveOf(adventure.thingsOf('spirit_cave'))?.state.read !== true;
+/** As it was before the puzzle was solved: nothing there but the sign. */
 export function shutCave(adventure: Adventure) {
-  const cave = caveOf(adventure.thingsOf('spirit_cave'));
-  if (!cave) return;
-  for (const player of adventure.players.values()) if (isInside(player)) { const { x, z } = fromCave(0, MOUTH.z + 1.8); adventure.moveTo(player, x, z); }
-  adventure.change(cave, { open: false, read: false });
+  for (const player of adventure.players.values()) if (caveOf(adventure.thingsOf('spirit_cave')) && isInside(player)) { const { x, z } = fromCave(0, MOUTH.z + 1.8); adventure.moveTo(player, x, z); }
+  for (const kind of ['spirit_cave', 'cave_stone'] as const) for (const thing of adventure.thingsOf(kind)) adventure.remove(thing);
 }

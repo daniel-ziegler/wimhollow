@@ -1,10 +1,9 @@
-// The small cave that a solved puzzle opens, see rules/cave.ts. The door opens for everyone and for good, and whoever reads the old machine inside learns for the whole group.
+// The small cave that comes up where a solved puzzle was, see rules/cave.ts. Its door opens for everyone and for good, and whoever reads the old machine inside learns for the whole group.
 import type { Adventure } from '../adventure';
-import { AT, caveOf, fromCave, INSIDE, isInside, MACHINE, MOUTH, OPENED_BY } from '../cave';
+import { AT, caveOf, fromCave, FRONT, hasCave, INSIDE, isInside, MACHINE, MOUTH, OPENED_BY, TIMES } from '../cave';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { gardenFor } from './own-puzzles';
-import { clearFinds, isBuiltOn, shrinesAside } from './puzzle-places';
 import { teach } from './teaching';
 
 /** Its walls: round spots around the room, with a gap at the door, and the machine in the middle. */
@@ -19,34 +18,40 @@ function solids(): { x: number; z: number; wide: number }[] {
 }
 const gardenOf = (adventure: Adventure) => adventure.thingsOf('garden').find(t => t.state.board === OPENED_BY.board);
 
-/** Since when nobody is in the cave any more. */
-const emptySince = new WeakMap<Adventure, number>();
+
+/** Since when the world waits for what comes next: the puzzle to sink, the cave to come up, or its door to open. Starts over with the world, which only makes it take a little longer. */
+const waiting = new WeakMap<Adventure, { for: 'sink' | 'rise' | 'open'; since: number }>();
+function waited(adventure: Adventure, what: 'sink' | 'rise' | 'open', ms: number): boolean {
+  const now = waiting.get(adventure);
+  if (now?.for !== what) { waiting.set(adventure, { for: what, since: adventure.now }); return false; }
+  if (adventure.now - now.since < ms) return false;
+  waiting.delete(adventure);
+  return true;
+}
+/** Comes up where the puzzle was. Whoever stands there is put beside it, never behind, where the cave would hide them. */
+function rise(adventure: Adventure) {
+  for (const player of adventure.players.values()) {
+    const dx = player.x - AT.x, dz = player.z - AT.z, right = dx * Math.cos(FRONT) - dz * Math.sin(FRONT), down = dx * Math.sin(FRONT) + dz * Math.cos(FRONT);
+    if (Math.hypot(right, down) > OUT) continue;
+    const side = down < 0 ? (right < 0 ? Math.PI : 0) : Math.atan2(down, right), way = Math.min(Math.PI - 0.35, Math.max(0.35, side)), at = fromCave(Math.cos(way) * OUT, Math.sin(way) * OUT);
+    adventure.moveTo(player, at.x, at.z);
+  }
+  for (let x = -4.2; x <= 4.2; x += 0.9) for (let z = -4.2; z <= 3.6; z += 0.9) { const at = fromCave(x, z); adventure.clearGround(at.x, at.z); }
+  const door = fromCave(0, MOUTH.z);
+  adventure.add('spirit_cave', door.x, door.z);
+  for (const { x, z, wide } of solids()) { const at = fromCave(x, z); adventure.add('cave_stone', at.x, at.z, { wide }); }
+}
+/** This far from its middle nobody is in its way. */
+const OUT = 4.3;
 export const cave: Feature = {
   gear: true,
-  open(adventure) {
-    if (!adventure.land.map.divided || adventure.land.map.empty || caveOf(adventure.thingsOf('spirit_cave')) || !gardenOf(adventure)) return;
-    // Where people have built something the puzzle goes on teaching by itself.
-    if (isBuiltOn(adventure, AT, 5.5)) return;
-    clearFinds(adventure, AT, 5);
-    shrinesAside(adventure, AT, 5.5);
-    for (let x = -4.2; x <= 4.2; x += 0.9) for (let z = -4.2; z <= 3.6; z += 0.9) { const at = fromCave(x, z); adventure.clearGround(at.x, at.z); }
-    const door = fromCave(0, MOUTH.z);
-    adventure.add('spirit_cave', door.x, door.z);
-    for (const { x, z, wide } of solids()) { const at = fromCave(x, z); adventure.add('cave_stone', at.x, at.z, { wide }); }
-  },
   step(adventure) {
-    const there = caveOf(adventure.thingsOf('spirit_cave')), garden = there && gardenOf(adventure);
-    if (!there || !garden) return;
-    if (!there.state.open) {
-      if (garden.state.solved || [...adventure.players.values()].some(p => gardenFor(adventure, p, garden).solved)) adventure.change(there, { open: true });
-      return;
-    }
-    if (!there.state.read || garden.state.gone) return;
-    // The puzzle goes once everyone is out again, so that they see it.
-    if ([...adventure.players.values()].some(isInside)) { emptySince.delete(adventure); return; }
-    const since = emptySince.get(adventure) ?? adventure.now;
-    emptySince.set(adventure, since);
-    if (adventure.now - since > 700) { emptySince.delete(adventure); adventure.change(garden, { gone: true }); }
+    const garden = hasCave(adventure.land) && gardenOf(adventure);
+    if (!garden) return;
+    const there = caveOf(adventure.thingsOf('spirit_cave'));
+    if (there) { if (!there.state.open && waited(adventure, 'open', TIMES.rises)) adventure.change(there, { open: true }); return; }
+    if (garden.state.gone) { if (waited(adventure, 'rise', TIMES.sinks)) rise(adventure); return; }
+    if ((garden.state.solved || [...adventure.players.values()].some(p => gardenFor(adventure, p, garden).solved)) && waited(adventure, 'sink', TIMES.stays)) adventure.change(garden, { gone: true });
   },
   ask(adventure, player, { read }) {
     const there = caveOf(adventure.thingsOf('spirit_cave'));

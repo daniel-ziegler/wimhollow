@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { toLand, type Garden } from '../../../rules/features/puzzle-board';
 import { noise } from '../../../rules/forest';
-import { FRONT, OPENED_BY } from '../../../rules/cave';
+import { OPENED_BY, PAST } from '../../../rules/cave';
 import { furrow, along } from '../../fencing';
 import { letters, longOf } from '../ruin/letters';
 import { bare, creased, join, put } from '../shapes';
@@ -17,12 +17,10 @@ const LIGHT: Tones = [0x46c4e4, 0x9af2ff, 0xeaffff], FAINT: Tones = [0x2c5878, 0
 /** Which gardens look so. The others stay as they are until people like this one. */
 export const isAncient = (garden: Garden) => garden.id === OPENED_BY.board;
 /** How far its top reaches, how high it stands once it is up, and how far down it goes, so that nothing on it shows any more. */
-export const TOP = { past: 0.62, high: 0.4, deep: 1.15 };
+export const TOP = { past: PAST, high: 0.4, deep: 1.15 };
 export const topOf = (garden: Garden) => Math.max(garden.wide, garden.deep) / 2 + TOP.past;
 /** The words on the tablet, line by line. */
 export const SAYS = ['Reach the goal,', 'protect the seeds.'] as const;
-/** Where the tablet stands: to the left in front of the puzzle, turned to the camera. */
-export function tabletOf(garden: Garden) { const right = -topOf(garden) * 0.74, down = topOf(garden) * 0.98; return { x: garden.x + right * Math.cos(FRONT) + down * Math.sin(FRONT), z: garden.z - right * Math.sin(FRONT) + down * Math.cos(FRONT) }; }
 
 const hereIn = (garden: Garden) => (p: readonly [number, number]) => { const { x, z } = toLand(garden, p); return new THREE.Vector2(x - garden.x, z - garden.z); };
 /** A flat slab with this outline, with worn edges. */
@@ -63,9 +61,10 @@ export function disc(garden: Garden) {
   board.at.forEach((c, i) => {
     const p = here([...c]);
     if (i === board.end) {
-      // The goal: a socket of bronze with a light in it.
-      solid.push(soft(turned([[0, -0.05], [0.24, -0.05], [0.25, 0.05], [0.19, 0.12], [0.16, 0.13], [0, 0.1]], 12, 28).translate(p.x, 0, p.y), BRONZE), soft(new THREE.TorusGeometry(0.2, 0.028, 8, 32).rotateX(0.35).translate(p.x, 0.42, p.y), BRONZE));
-      glow.push(soft(turned([[0, 0.24], [0.085, 0.42], [0.085, 0.45], [0, 0.66]], 6, 6).translate(p.x, 0, p.y), LIGHT), ring(p.x, p.y, 0.14, 0.03, 0.135, LIGHT));
+      // Where the fence has to end: a gate of old stone, higher than all else here, on a round floor of light. gate() is the gate itself.
+      for (const [r, wide] of [[0.62, 0.035], [0.5, 0.07]] as const) glow.push(ring(p.x, p.y, r, wide, 0.022, LIGHT));
+      for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * TAU; glow.push(line([[Math.sin(a) * 0.68, Math.cos(a) * 0.68], [Math.sin(a) * 0.8, Math.cos(a) * 0.8]], 0.05, (x, y) => V(p.x + x, 0.022, p.y + y))); }
+      solid.push(soft(turned([[0, -0.05], [0.4, -0.05], [0.4, 0.012], [0.37, 0.02], [0, 0.02]], 8, 36).translate(p.x, 0, p.y), BRONZE));
       return;
     }
     const first = i === board.start, r = first ? 0.125 : 0.07;
@@ -73,6 +72,17 @@ export function disc(garden: Garden) {
     glow.push(ring(p.x, p.y, r * 0.42, 0.02, first ? 0.25 : 0.1, first ? LIGHT : FAINT));
   });
   return { solid: join(solid), glow: join(glow), runes: join(runes) };
+}
+/** The gate at the goal, turned to the camera: two pillars, a round top, and light that hangs between them. */
+export function gate() {
+  const round = 9, r = 0.4, up = 0.72, solid = [-1, 1].flatMap(s => [hewn([s * r, 0.1, 0], [0.27, 0.2, 0.3], 400 + s, RING, [0, 0, 0], 0.3), hewn([s * r, 0.44, 0], [0.19, 0.56, 0.22], 404 + s, SLAB, [0, 0, 0], 0.15)]);
+  for (let i = 0; i < round; i++) { const a = (i + 0.5) / round * Math.PI - Math.PI / 2, key = i === (round - 1) / 2; solid.push(hewn([Math.sin(a) * r, up + Math.cos(a) * r + (key ? 0.04 : 0), 0], [0.17, key ? 0.3 : 0.2, key ? 0.29 : 0.23], 410 + i, key ? RING : SLAB, [0, 0, -a], 0.2)); }
+  solid.push(soft(turned([[0, 1.24], [0.07, 1.25], [0.05, 1.31], [0.08, 1.34], [0, 1.34]], 8, 16), BRONZE));
+  const curtain = new THREE.Shape(); curtain.moveTo(-r + 0.09, 0.02).lineTo(-r + 0.09, up).absarc(0, up, r - 0.09, Math.PI, 0, true).lineTo(r - 0.09, 0.02);
+  const glow = [bare(soft(new THREE.ShapeGeometry(curtain, 20).translate(0, 0, -0.02), [0x3fb4dc, 0x6fdcf4, 0xc4f8ff])), line(Array.from({ length: 18 }, (_, i) => [Math.sin(i * 0.6) * (0.02 + i * 0.0115), up - 0.08 + Math.cos(i * 0.6) * (0.02 + i * 0.0115)] as const), 0.05, (x, y) => V(x, y, 0.02)),
+    soft(turned([[0, 1.36], [0.11, 1.52], [0.11, 1.55], [0, 1.78]], 6, 6), LIGHT)];
+  for (const s of [-1, 1]) glow.push(line([[s * r, 0.62], [s * r, 0.3]], 0.03, (x, y) => V(x, y, 0.122)));
+  return { solid: join(solid), glow: join(glow) };
 }
 const inside = (loop: readonly THREE.Vector2[], p: THREE.Vector2) => loop.reduce((is, a, i) => { const b = loop[(i + 1) % loop.length]!; return a.y > p.y !== b.y > p.y && p.x < a.x + ((p.y - a.y) / (b.y - a.y)) * (b.x - a.x) ? !is : is; }, false);
 const ring = (x: number, z: number, r: number, wide: number, y: number, tones: Tones) => bare(soft(new THREE.RingGeometry(r - wide / 2, r + wide / 2, 36).rotateX(-Math.PI / 2).translate(x, y, z), tones));
@@ -114,18 +124,30 @@ export function stoneMouse() {
   ];
   return { solid: join(solid), glow: join(glow) };
 }
-/** The staff at the end of the fence, which people drag: bronze, with a light at its top and a cloth of light. */
+/** The staff at the end of the fence, which people drag: bronze, with a light at its top. It has no flag, because only the goal may look like one. */
 export function staff() {
   return { solid: join([soft(turned([[0, 0.02], [0.05, 0.02], [0.04, 0.1], [0.032, 0.8], [0.06, 0.84], [0.05, 0.88], [0, 0.88]], 14, 12), BRONZE), soft(new THREE.TorusGeometry(0.06, 0.02, 7, 18).rotateX(Math.PI / 2).translate(0, 0.46, 0), BRONZE)]),
-    glow: join([soft(turned([[0, 0.86], [0.075, 0.97], [0.075, 0.99], [0, 1.14]], 6, 6), LIGHT), bare(soft(new THREE.ExtrudeGeometry(new THREE.Shape([[0, 0], [0.46, -0.15], [0, -0.3]].map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.03, bevelEnabled: false }).translate(0.035, 0.82, -0.015), LIGHT))]) };
+    glow: join([soft(turned([[0, 0.86], [0.075, 0.97], [0.075, 0.99], [0, 1.14]], 6, 6), LIGHT)]) };
 }
-/** The tablet, in front of the puzzle. */
+/** The stone in front of the puzzle. While the puzzle sleeps it shows a sign to touch (`sign`), and then what to do (`glow`). */
 export function tablet() {
   const lean = -0.5, size = 0.098, on = (x: number, y: number, z = 0.092) => V(x, 0.47 + y, 0).add(V(0, 0, z)).applyAxisAngle(V(1, 0, 0), 0).sub(V(0, 0.47, 0)).applyAxisAngle(V(1, 0, 0), lean).add(V(0, 0.47, 0)), wide = Math.max(...SAYS.map(l => longOf(l, size))) + 0.26;
   const solid = [hewn([0, 0.47, 0], [wide, 0.56, 0.17], 301, SLAB, [lean, 0, 0], 0.1, MOSS, 0), hewn([0, 0.14, -0.06], [wide * 0.62, 0.36, 0.3], 303, RING, [0, 0, 0], 0.5), stone([-wide * 0.42, 0.06, 0.12], [0.15, 0.1, 0.13], 305), stone([wide * 0.45, 0.05, 0.06], [0.12, 0.08, 0.11], 308)];
   const glow = SAYS.flatMap((says, i) => letters(says, size).map(({ points, dot }) => { const y = 0.05 - i * 0.18; return line(dot ? [[points[0]![0], points[0]![1] + y + 0.006], [points[1]![0], points[1]![1] + y - 0.006]] : points.map(([x, up]) => [x, up + y] as const), dot ? 0.024 : 0.0185, (x, up) => on(x, up)); }));
-  return { solid: join(solid), glow: join(glow) };
+  const sign = [line(Array.from({ length: 22 }, (_, i) => [Math.sin(i * 0.56) * (0.018 + i * 0.0072), Math.cos(i * 0.56) * (0.018 + i * 0.0072)] as const), 0.036, (x, y) => on(x, y)), line(circle(0, 0, 0.225, 20), 0.028, (x, y) => on(x, y), true)];
+  for (const s of [-1, 1]) for (const [i, high] of [0.13, 0.09, 0.05].entries()) sign.push(line([[s * (0.33 + i * 0.13), high], [s * (0.33 + i * 0.13), -high]], 0.03, (x, y) => on(x, y)));
+  return { solid: join(solid), glow: join(glow), sign: join(sign) };
 }
+/** The light that hovers over the stone while the puzzle sleeps, so that people see it from afar. */
+export const beacon = () => bare(soft(turned([[0, -0.2], [0.12, 0], [0.12, 0.03], [0, 0.27]], 6, 6), LIGHT));
+const mixed = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5; return s - Math.floor(s); };
+/** Earth that flies around something that comes up or goes down, `ms` after it began: every second of `many` crumbs, as there are two shapes. `wide`: how far its edge is that way around. */
+export const flying = (many: number, k: number, ms: number, { waits, takes }: { waits: number; takes: number }, x: number, z: number, wide: (turn: number) => number) => ms > waits + takes + 900 ? [] : Array.from({ length: many }, (_, i) => i).filter(i => i % 2 === k).flatMap(i => {
+  const f = (ms - 250 - mixed(i) * (waits + takes * 0.75)) / (620 + 300 * mixed(i + 3));
+  if (f < 0 || f > 1.6) return [];
+  const a = i * 2.4 + mixed(i + 7), out = wide(a) + 0.02 + Math.min(1, f) * (0.25 + 0.55 * mixed(i + 1)), y = Math.max(0.03, 4 * f * (1 - f) * (0.35 + 0.5 * mixed(i + 5)));
+  return [new THREE.Matrix4().compose(V(x + Math.sin(a) * out, y, z + Math.cos(a) * out), new THREE.Quaternion().setFromEuler(new THREE.Euler(f * 5 * mixed(i), i, Math.min(1, f) * 4)), V(1, 1, 1).multiplyScalar((0.6 + 0.9 * mixed(i + 2)) * Math.min(1, (1.6 - f) * 2)))];
+});
 /** A crumb of earth, and one with grass on it. */
 export const clods = () => [0, 1].map(k => join([stone([0, 0, 0], [0.11, 0.085, 0.1], 320 + k * 7, [0x5b3c34, 0x8a5f48, 0xb08660], k, [0, 0, 0], 12, [0x3f7a48, 0x6ba552, 0x9cc864])]));
 /** What the mice leave behind while magic carries them. */

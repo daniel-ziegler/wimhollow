@@ -203,6 +203,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   if (stage.nearly) {
     const garden = adventure.thingsOf('garden').find(t => t.state.board === stage.nearly), { board: beds } = gardensOf(land.map, true).find(g => g.id === stage.nearly)!, fence = [...allFences(beds)].find(f => holds(beds, f));
     if (garden && fence) changeGarden(adventure, player, garden, { fence: fenceText(fence.slice(0, -1)), solved: false });
+    if (garden) adventure.change(garden, { up: true });
   }
   for (const place of all.stacks) {
     const cairns = cairnsIn(adventure.things.values(), place);

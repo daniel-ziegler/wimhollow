@@ -3,7 +3,7 @@ import type { Rising } from '../../../rules/features/rising-try';
 import type { App } from './screen';
 import './rising-try.css';
 
-const ALL: readonly (readonly [what: Rising, name: string])[] = [['under', 'Rise under me'], ['beside', 'Rise next to me'], ['mice', 'Wake the mice'], ['solve', 'Solve it']];
+const ALL: readonly (readonly [what: Rising, name: string])[] = [['under', 'Rise under me'], ['solve', 'Solve it for me'], ['again', 'Start over']];
 export function risingButtons(app: App) {
   const row = document.createElement('div');
   row.id = 'rising';

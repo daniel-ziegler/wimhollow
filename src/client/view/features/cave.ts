@@ -1,4 +1,4 @@
-// The small cave that a solved puzzle opens. From outside it is a mound with a door. Once you are inside, the mound goes from your picture and everything around the room is dark.
+// The small cave that comes up where a solved puzzle was. From outside it is a mound with a door. Once you are inside, the mound goes from your picture and everything around the room is dark.
 import * as THREE from 'three';
 import { Batch, custom, inkFill, inkLine, inkGlow, marks, SOLID } from '../ink';
 import { join } from '../shapes';
@@ -6,13 +6,16 @@ import { AT, caveOf, FRONT, INSIDE, isInside } from '../../../rules/cave';
 import { clamp } from '../../../rules/numbers';
 import type { Game } from '../../game';
 import { CRYSTAL, doorSlab, inside, outside } from './cave-shapes';
+import { clods, flying } from './ancient';
 import { LAMPLIGHT, type Lamp } from '../sky';
 import type { FeatureView, Scene } from './scene';
 
 /** Screen height of a tile of depth and of a tile of height. */
 const SIN = 0.6428, COS = 0.766;
-/** The door, in milliseconds: when it begins to sink after the puzzle is solved, and how long that takes. It begins once the view has come over to it. */
-const WAITS = 2700, TAKES = 2200;
+/** The door, in milliseconds: when it begins to sink once the cave has come up, and how long that takes. */
+const WAITS = 250, TAKES = 2200;
+/** How it comes out of the ground where its puzzle sank, as in puzzle.ts, and how far down it begins. */
+const COMES = { waits: 300, takes: 3300 }, DEEP = 3.7;
 /** How long it takes to get dark around you when you come in. */
 const DARKENS = 320;
 
@@ -41,6 +44,9 @@ function live(game: Game): Scene {
   const group = new THREE.Group(), out = new THREE.Group(), within = new THREE.Group(), show = { value: 0 };
   const lamps: Lamp[] = [];
   const slab = new THREE.Group(), nudge = { x: 0, z: 0 };
+  /** Whether there was none when you last looked, and since when it comes up, if you saw that. */
+  let none = false, comes: number | null = null;
+  const earth = clods().map(c => new Batch(c));
   let made = false, shut = false, opened: number | null = null;
   const make = () => {
     made = true;
@@ -49,16 +55,17 @@ function live(game: Game): Scene {
     const o = outside(); out.add(one(o.solid), ...plain(o.glow, [inkGlow(marks(SOLID))]), ...plain(o.sign, [inkGlow(marks(SOLID))]));
     const door = doorSlab(); slab.add(one(door.solid), ...plain(door.glow, [inkGlow()])); out.add(slab);
     const i = inside(); within.add(...plain(i.ground, [inkFill(), inkLine()]), one(i.solid), ...plain(i.glow, [inkGlow()]), darkness(show));
-    group.add(out, within);
+    group.add(out, within, ...earth.map(e => e.group));
     group.position.set(AT.x, 0, AT.z); group.rotation.y = FRONT;
   };
   return {
     group, grounded: true, lamps, nudge,
-    welcome() { shut = false; opened = null; },
+    welcome() { shut = none = false; opened = comes = null; },
     frame(now, elapsed, near) {
       const there = caveOf(game.land.ofKind('spirit_cave')), open = there?.state.open === true, shows = there !== null && (near?.(AT.x, AT.z, 6) ?? true);
       lamps.length = 0; nudge.x = nudge.z = 0; group.visible = shows;
       if (there && !open) { shut = true; opened = null; } else if (shut) { shut = false; opened = now; }
+      if (!there) { none = true; comes = null; } else if (none) { none = false; comes = now; }
       if (!shows) { show.value = 0; return; }
       if (!made) make();
       const isIn = game.me ? isInside(game.me.shown) : false, t = !open ? 0 : opened === null ? 1 : clamp((now - opened - WAITS) / TAKES);
@@ -66,7 +73,11 @@ function live(game: Game): Scene {
       show.value = isIn ? Math.min(1, show.value + elapsed / DARKENS) : 0;
       slab.visible = t < 1;
       // It starts slowly, and shakes a little all the way.
-      const shakes = t > 0 && t < 1 ? 0.018 : 0;
+      const ms = comes === null ? Infinity : now - comes, up = clamp((ms - COMES.waits) / COMES.takes), rises = up > 0 && up < 1, shakes = rises ? 0.03 : t > 0 && t < 1 ? 0.018 : 0;
+      // It pushes up slowly at first, and leans a little on the way.
+      out.position.set(Math.sin(now / 23) * (rises ? 0.03 : 0), -DEEP * (1 - up * up * (3 - 2 * up)), 0); out.rotation.z = rises ? Math.sin(up * Math.PI) * 0.03 * Math.sin(now / 260) : 0;
+      out.visible = !isIn && up > 0;
+      earth.forEach((batch, k) => batch.place(comes === null ? [] : flying(70, k, ms, COMES, 0, -0.6, a => 1 / Math.hypot(Math.sin(a) / 3.3, Math.cos(a) / 2.8))));
       slab.position.set(Math.sin(now / 21) * shakes, -2.4 * t * t * (2 - t), 1.75);
       nudge.x = Math.sin(now / 21) * shakes; nudge.z = Math.sin(now / 17) * shakes;
       if (isIn) lamps.push({ x: AT.x, y: CRYSTAL.y, z: AT.z, wide: 6, color: LAMPLIGHT.mint });

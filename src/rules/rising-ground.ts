@@ -8,6 +8,6 @@ import { WIDE_PLACES } from './wide-map';
 const AWAY = -500;
 export function risingGround(): WorldMap {
   const land = meadow(), { x, z } = land.spawn;
-  return { ...land, places: { hedge: { planted: 1, clearings: [{ x: AWAY, z: AWAY, reach: 1, stage: 0 }], trails: [], doors: [] }, ruin: [AWAY, AWAY], firstImps: [AWAY, AWAY],
+  return { ...land, cave: true, places: { hedge: { planted: 1, clearings: [{ x: AWAY, z: AWAY, reach: 1, stage: 0 }], trails: [], doors: [] }, ruin: [AWAY, AWAY], firstImps: [AWAY, AWAY],
     gardens: { [OPENED_BY.board]: [x, z] } as unknown as typeof WIDE_PLACES.gardens, cairns: {} as typeof WIDE_PLACES.cairns, regions: [], without: ['first', 'pen', 'glen'] } };
 }
