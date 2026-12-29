@@ -2,7 +2,7 @@
 // lightning, much too fast to run from, which comes off a wall once. When it comes straight back into its horn, the horn is
 // plugged. When you stay close it shoots you back with a burst of air and breathes in for its blast at once, or it slides away.
 import { moveBy } from '../crag-moves';
-import { blow, mirrorsIn, stoneAt, stonesComing, takeTurn } from '../crag-stones';
+import { blow, CRAGS, mirrorsIn, stoneAt, stonesComing, takeTurn } from '../crag-stones';
 import { blastWay, besideLine, offMirrors, type Mirror, type Shot, type Way } from '../horn-blast';
 import type { Adventure } from '../../adventure';
 import { STEP_MS } from '../../config';
@@ -30,6 +30,8 @@ export type Horn = Loose<typeof HORN> & {
   further?: number;
   /** How often its blast comes off something, if not once, and how much bigger and stronger each time makes it (0.1: by a tenth). */
   bounces?: number; grows?: number;
+  /** How much further it goes in all each time (0.2: by a fifth). */
+  longer?: number;
   /** What its blast takes when it comes straight, if not as in BLAST. */
   hits?: { damage: number };
   /** A blow into the horn, from the front, in the last so many milliseconds before the blast plugs it. */
@@ -40,7 +42,7 @@ export type Horn = Loose<typeof HORN> & {
   turns?: boolean;
   /**
    * It plays along with a Moletain: it blows its blast off a stone or off the Moletain itself, so that it hits you from another side. chance: how often, when it
-   * could and could also blow straight at you. When something is in the way, it always tries. sooner: with such a shot it waits this much less for its next blast. waits: it holds its blast this long at most while stones are coming up.
+   * could also blow straight at you, and only off something that is closer to you than it is itself. When something is in the way, it always tries. sooner: with such a shot it waits this much less for its next blast. waits: it holds its blast this long at most while stones are coming up.
    */
   trick?: { chance: number; sooner: number; waits: number; /** How fast it walks sideways while no stone stands right for that. */ sidles: number };
   /** How fast it comes after you, if not as the Oompaw. Each blast throws it back a good way. */
@@ -66,14 +68,14 @@ export const OOMPAW: Kind = {
 /** The way that each one has shown and keeps to. */
 const ways = new WeakMap<Imp, { way: Way; x: number; z: number; dir: number }>();
 /** Shows everyone where the blast will go. It shows it again if the Oompaw was pushed. */
-function aim(adventure: Adventure, imp: Imp, { further, bounces }: Horn): Way {
+function aim(adventure: Adventure, imp: Imp, { further, bounces, longer }: Horn): Way {
   const old = ways.get(imp);
   if (old && old.dir === imp.dir && Math.hypot(old.x - imp.x, old.z - imp.z) < 0.1) return old.way;
   const { land } = adventure, dx = Math.sin(imp.dir), dz = Math.cos(imp.dir);
   // A horn that sticks in a wall blows from in front of it.
   let out: number = HORN.long;
   while (out > 0.3 && (land.stopsShot(imp.x + dx * out, imp.z + dz * out, 0.12) || stoneAt(adventure, { x: imp.x + dx * out, z: imp.z + dz * out }, 0.12))) out -= 0.1;
-  const way = blastWay(land, mirrorsIn(adventure), { x: imp.x + dx * out, z: imp.z + dz * out }, imp.dir, further, bounces);
+  const way = blastWay(land, mirrorsIn(adventure), { x: imp.x + dx * out, z: imp.z + dz * out }, imp.dir, further, bounces, longer);
   ways.set(imp, { way, x: imp.x, z: imp.z, dir: imp.dir });
   blow(adventure, imp, way, false);
   return way;
@@ -81,18 +83,18 @@ function aim(adventure: Adventure, imp: Imp, { further, bounces }: Horn): Way {
 
 /** What each one's blast is to come off, one after the other. */
 const targets = new WeakMap<Imp, readonly Mirror[]>();
-/** How it has to face for that. With `any` it looks for the stones that send the blast furthest around, and likes two better than one. */
-function shotOff(adventure: Adventure, imp: Imp, who: { x: number; z: number }, { further, bounces = 1 }: Horn, ms: number, any: boolean): Shot | null {
-  const mirrors = mirrorsIn(adventure, ms), shot = (chain: readonly Mirror[]) => offMirrors(adventure.land, mirrors, chain, imp, HORN.long, who, further, bounces);
+/** How it has to face for that. With `any` it looks for the way whose last stone is closest to them. within: how close it has to be. */
+function shotOff(adventure: Adventure, imp: Imp, who: { x: number; z: number }, { further, bounces = 1, longer }: Horn, ms: number, any: boolean, within = Infinity): Shot | null {
+  const mirrors = mirrorsIn(adventure, ms), shot = (chain: readonly Mirror[]) => offMirrors(adventure.land, mirrors, chain, imp, HORN.long, who, further, bounces, longer);
   const old = any ? undefined : targets.get(imp)?.map(o => mirrors.find(m => Math.hypot(m.x - o.x, m.z - o.z) < 0.05)), kept = old?.every(m => m !== undefined) ? shot(old as Mirror[]) : null;
   if (kept) return kept;
-  let best: Shot | null = null, most = 0;
-  const look = (chain: readonly Mirror[]) => { const found = shot(chain), good = found ? found.turn + (chain.length - 1) * TWICE : 0; if (found && good > most) { best = found; most = good; targets.set(imp, chain); } };
-  for (const m of mirrors) { look([m]); if (bounces > 1) for (const n of mirrors) if (n !== m) look([m, n]); }
+  let best: Shot | null = null, least = within;
+  const look = (chain: readonly Mirror[]) => { const found = shot(chain); if (found && found.last < least) { best = found; least = found.last; targets.set(imp, chain); } };
+  // The closest first, and nothing that can't be closer than what it has, so that it looks at few of them.
+  const near = mirrors.map(m => ({ m, d: Math.hypot(m.x - who.x, m.z - who.z) - (m.radius ?? CRAGS.stone.radius) - 0.2 })).sort((p, q) => p.d - q.d);
+  for (const { m, d } of near) { if (d >= least) break; look([m]); if (bounces > 1) for (const n of mirrors) if (n !== m) look([n, m]); }
   return best;
 }
-/** How much rather it takes a way over two stones, in radians that it comes from further around. */
-const TWICE = 0.5;
 /** Whether something stands between it and them, so that a straight blast wouldn't get there. */
 function isBlocked(adventure: Adventure, imp: Imp, who: { x: number; z: number }, dir: number, further?: number) {
   const [a, b] = blastWay(adventure.land, mirrorsIn(adventure), { x: imp.x + Math.sin(dir) * HORN.long, z: imp.z + Math.cos(dir) * HORN.long }, dir, further, 0);
@@ -123,9 +125,9 @@ export function blower(all: Horn) { return (imp: Imp, step: KindStep): boolean =
       if (gap < toot.near && now >= (memory.toot ?? 0)) { imp.dir = a; set('brace'); return true; }
       if (gap < slide.near && slip()) return true;
       if (gap > 2 && gap < blast.from && now >= memory.ready - (H.trick?.sooner ?? 0) && now >= (memory.looks ?? 0) && (H.trick || sees(who))) {
-        // It makes up its mind once for each blast. When it can't blow straight at you, it always looks for a way around.
+        // It makes up its mind once for each blast. When it can't blow straight at you, any way around will do.
         memory.wants ??= H.trick && adventure.random() < H.trick.chance ? 1 : 0;
-        const seen = sees(who), blocked = H.trick !== undefined && (!seen || isBlocked(adventure, imp, who, a, H.further)), shot = memory.wants || blocked ? shotOff(adventure, imp, who, H, blast.warns, true) : null;
+        const seen = sees(who), blocked = H.trick !== undefined && (!seen || isBlocked(adventure, imp, who, a, H.further)), shot = memory.wants || blocked ? shotOff(adventure, imp, who, H, blast.warns, true, blocked ? undefined : gap) : null;
         // Looking takes a while with many stones, so it doesn't do it all the time.
         if (H.trick && !shot) memory.looks = now + 150;
         // Something is in its way, or stones are coming up, so it may soon have something better than a straight blast.
@@ -162,7 +164,7 @@ export function blower(all: Horn) { return (imp: Imp, step: KindStep): boolean =
     case 'blow':
       slow(9); imp.facing = imp.dir;
       // A higher one breathes in again at once.
-      if (t >= blast.ends && who && sees(who) && far(who) < blast.from && (memory.blasts ?? 0) < moreOf('blasts', imp.rank)) { memory.blasts = (memory.blasts ?? 0) + 1; ways.delete(imp); memory.trick = 0; imp.dir = to(who); set('wind'); return true; }
+      if (t >= blast.ends && who && sees(who) && far(who) < blast.from && (memory.blasts ?? 0) < moreOf('blasts', imp.rank)) { memory.blasts = (memory.blasts ?? 0) + 1; ways.delete(imp); const shot = H.trick && adventure.random() < H.trick.chance ? shotOff(adventure, imp, who, H, blast.warns, true, far(who)) : null; memory.trick = shot ? 1 : 0; imp.dir = shot ? shot.dir : to(who); set('wind'); return true; }
       if (t >= blast.ends) { memory.blasts = 0; ways.delete(imp); memory.ready = now + blast.rests + blast.again + adventure.random() * blast.more; set('tired'); }
       return true;
     case 'toot':

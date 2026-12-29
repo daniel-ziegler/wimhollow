@@ -21,7 +21,7 @@ export const MORE = {
   /** How often its blast bounces, and how many blasts come in a row. */
   bounces: steps(0, 0, 1, 1, 2),
   blasts: steps(0, 0, 1, 1, 2),
-  /** Charges in a row, as long as it misses and runs into nothing. */
+  /** Charges in a row, as long as it misses and runs into nothing. After the last one it slaps. */
   moletain: steps(0, 1, 1, 2, 2),
   /** Rocks in a row. */
   rocks: steps(0, 1, 1, 2, 2),

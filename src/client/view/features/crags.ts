@@ -199,7 +199,7 @@ function live(game: Game): Scene {
     // Until the server says which way it is, it goes where the horn points now.
     // It arrives twenty times a second, so it glides there.
     if (s.still && s.shown?.length === s.still.length) s.shown = s.shown.map((p, i) => ({ x: mix(p.x, s.still![i]!.x, 0.35), z: mix(p.z, s.still![i]!.z, 0.35) })); else s.shown = s.still;
-    const way = s.way ?? s.shown ?? blastWay(game.land, mirrors(now), hornOf(imp), imp.facing, hornNow().further, (hornNow().bounces ?? 1) + moreOf('bounces', imp.rank)), long = longOf(way), grows = 1 + (hornNow().grows ?? 0);
+    const way = s.way ?? s.shown ?? blastWay(game.land, mirrors(now), hornOf(imp), imp.facing, hornNow().further, (hornNow().bounces ?? 1) + moreOf('bounces', imp.rank), hornNow().longer), long = longOf(way), grows = 1 + (hornNow().grows ?? 0);
     let done = 0;
     s.legs.forEach(({ group: leg, fill, plain }, i) => {
       const a = way[i], b = way[i + 1], far = a && b ? Math.hypot(b.x - a.x, b.z - a.z) : 0;
