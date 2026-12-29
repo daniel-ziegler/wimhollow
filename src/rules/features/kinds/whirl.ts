@@ -103,7 +103,7 @@ function bounce(imp: Imp, { adventure: { land } }: KindStep, speed: number): boo
 }
 
 /** What its new version changes: what it does to people, and to an enemy that it is batted into. */
-export interface Top { damage: number; batted: number }
+export interface Top { damage: number; batted: number; /** Batted away, it is dizzy only if it hit an enemy, a tree or a wall. Otherwise it winds up again at once. 0: it is always dizzy. */ rallies?: number }
 export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): boolean {
   const { adventure, t, who } = step, { now, gear } = adventure, { memory } = imp, walk = gear ? WHIRL_WITH_GEAR.walk : WHIRLIGILL.speed;
   /** At full speed at once, the way it is going. */
@@ -157,17 +157,20 @@ export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): b
     }
     case 'slash': {
       const left = 1 - t / WHIRL.fly.time, { near, push } = WHIRL.fly;
-      bounce(imp, step, WHIRL.fly.speed);
+      if (bounce(imp, step, WHIRL.fly.speed)) memory.crashed = 1;
       fly(WHIRL.fly.speed * (0.35 + 0.65 * left));
       for (const other of step.others) if (other.state !== 'dead' && other.state !== 'sprout' && other.id !== memory.met && step.far(other) < near + step.wide(other)) {
         const angle = Math.atan2(other.x - imp.x, other.z - imp.z);
-        memory.met = other.id;
+        memory.met = other.id; memory.crashed = 1;
         step.bowl(other, own.batted, push, angle);
         // It glances off, as one ball off another.
         imp.dir = angle + (wrap(imp.dir - angle) >= 0 ? 1.4 : -1.4);
         break;
       }
-      if (left <= 0) { memory.ready = now + WHIRLIGILL.tired + WHIRL.every; step.set('tired'); }
+      if (left <= 0) {
+        if (own.rallies && !memory.crashed && who && step.sees(who)) { imp.dir = step.to(who); step.set('wind'); return true; }
+        memory.ready = now + WHIRLIGILL.tired + WHIRL.every; step.set('tired');
+      }
       return true;
     }
     default: return false;

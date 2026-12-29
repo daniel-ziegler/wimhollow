@@ -35,7 +35,7 @@ export function huntTry(app: App): Screen {
     const next = news?.next;
     arrow.hidden = !next || 'in' in next;
     if (next && !('in' in next)) arrow.style.rotate = `${Math.atan2(next.x, -next.z)}rad`;
-    far.textContent = !next ? '' : 'in' in next ? `Next camp in ${Math.ceil(next.in)} seconds` : `Next camp, ${Math.round(Math.hypot(next.x, next.z))} steps`;
+    far.textContent = !next ? '' : 'in' in next ? `Next camp in ${Math.ceil(next.in)} seconds` : `Next ${next.big ? 'big camp' : 'camp'}, ${Math.round(Math.hypot(next.x, next.z))} steps`;
   };
   for (const kind of HUNT_TRIES) { const b = button(first(kindOf({ kind }).many), () => go(kind)); all.set(kind, b); picks.append(b); }
   const along = button('', () => { friends = friends ? 0 : FRIENDS; name(); go(now); }), name = () => { along.textContent = friends ? `With ${FRIENDS} friends` : 'Alone'; };
