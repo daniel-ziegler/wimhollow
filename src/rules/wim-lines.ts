@@ -101,6 +101,7 @@ export const WIM_LINES = {
   'now.mist': now('to clear the mist before the mountain, once you have the light', 'You can clear the mountain mist now! It’s up north.'),
   'now.puzzles': now('the puzzles that are left', 'A few puzzles are still unfinished. Doesn’t that itch?'),
   'now.market': now('to find the market', 'The market! It’s behind a door in the cliffs, by the giant trees. Come on, come on.'),
+  'now.tower': now('to light the lantern tower in the market', 'The old lantern in the market is still dark. Your pearl could wake it.'),
   'now.pick': now('to pick your first wild plant', 'Something tasty grows beside the paths. Take one home! There’s a seed in it.'),
   'now.plant': now('to plant your first seed', 'That seed is dreaming of a planter. I can tell.'),
   'now.water': now('to water your first plant', 'Thirsty little thing. Water makes it grow faster. Drip, drip.'),
@@ -114,6 +115,10 @@ export const WIM_LINES = {
   'market.door': { part: FREE, when: 'You come close to the moon door in the cliff, and it is still shut', in: GEAR, text: 'Here! It’s a door. It’s missing its moon.' },
   'light.found': { part: FREE, when: 'You took the light in the temple of the ruined market', in: GEAR, text: 'Ooh, it’s warm! That mist up north is awfully cold. I bet it won’t like this.' },
   'market.ruins': { part: FREE, when: 'You come out of the way through the cliffs and see the market', in: GEAR, text: 'Oh… Oh no. This is not how I remember it.' },
+
+  'tower.lead': { part: FREE, when: 'You have the Storm Pearl, just before the goal about the lantern tower comes up. He says it once', in: GEAR, text: 'That pearl hums. The old lantern in the market used to hum like that.' },
+  'tower.know': { part: FREE, when: 'The lantern tower in the market is lit, and spirits of the old people are back', in: GEAR, text: 'I know them. They used to wave at me. And then they didn’t.' },
+  'tower.big': { part: FREE, when: 'Right after that, before the last screen of the alpha', in: GEAR, text: 'There was somebody else. Big, and warm. I think he was mine.' },
 
   puzzle1: { part: AFTER, when: 'The first puzzle isn’t solved yet', in: GEAR, text: 'There’s something odd at the end of the dirt path. Someone left it unfinished. Rude.' },
   puzzles: { part: AFTER, when: 'Some fence puzzles aren’t solved yet', in: GEAR, text: 'There’s another puzzle, deeper in the forest. It’s been waiting so long.' },
