@@ -21,7 +21,7 @@ export function offerReport(pauses: boolean, where: () => Pick<Report, 'x' | 'z'
   way.type = no.type = 'button'; go.type = 'submit';
   way.id = 'report-way'; way.innerHTML = `${BUBBLE}Feedback`; way.title = 'Tell us what you think';
   back.id = 'report'; back.hidden = true;
-  box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'report-title');
+  box.tabIndex = -1; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'report-title');
   title.id = 'report-title'; title.textContent = 'What do you think?';
   asks.textContent = 'Finish any of these. Skip the rest.';
   const lines = STARTERS.map(({ begins, ends }) => {
@@ -40,7 +40,7 @@ export function offerReport(pauses: boolean, where: () => Pick<Report, 'x' | 'z'
   const show = (open: boolean) => {
     back.hidden = !open; shown = open;
     if (pauses) halt(open, back);
-    if (open) { window.dispatchEvent(new Event('blur')); /* lets go of every key */ if (!matchMedia('(pointer: coarse)').matches) lines[0]!.words.focus(); }
+    if (open) { window.dispatchEvent(new Event('blur')); /* lets go of every key */ /* A finger would bring up the keyboard over half the form. */ (matchMedia('(pointer: coarse)').matches ? box : lines[0]!.words).focus(); }
     else if (document.activeElement instanceof HTMLElement && back.contains(document.activeElement)) document.activeElement.blur();
   };
   const begin = (then: typeof arrived) => {

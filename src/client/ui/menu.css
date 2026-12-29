@@ -36,4 +36,6 @@
 #music-way.muted .off { display: inline; }
 #music-way.muted { color: #1d1830a6; }
 #side #report-way { grid-auto-flow: column; align-items: center; gap: .35rem; width: auto; padding: 0 .85rem 0 .6rem; border-radius: 1.2rem; font: 600 .95rem/1 Fredoka, sans-serif; }
+/* On a narrow phone the goals are beside that row, so it goes below. */
+@media (max-width: 480px) { #small-ways { flex-wrap: wrap; max-width: 9rem; } }
 @media (pointer: coarse) { #side #menu-way { display: grid; } }
