@@ -343,6 +343,8 @@ function slab(wide: number, deep: number, tall: number, seed: number, corners = 
 }
 const shade = (z: number, wide: number, deep = 0.17) => bare(part(new THREE.PlaneGeometry(wide, deep).rotateX(-Math.PI / 2), woods[0], 0, 0.034, z));
 const earth = (color: number, wide = HALF * 2) => bare(part(slab(wide, LONG + 0.25, 0.02, 4, 13), color, 0, 0.005, LONG / 2));
+/** Rocks piled up as high as the step, at both sides of the stairs, where the rock face stops. */
+const besideStairs = (moss: number): Shape[] => [-1, 1].flatMap(s => ([[2.72, 0.42, 3.2, 0.68, 1], [2.82, 1.2, 3.1, 0.6, 4], [2.68, 1.95, 3, 0.48, 2], [2.2, 0.14, 3.2, 0.24, 6], [3.35, 0.18, 3.5, 0.32, 3]] as const).flatMap(([x, y, z, r, seed], i) => [put(part(boulder(r, seed + (s > 0 ? 7 : 0)), stones[i === 1 ? 3 : 2 + (i + (s > 0 ? 1 : 0)) % 2]!), [s * x, y, z], [0, seed * s, 0], [1.08, 0.86, 0.9]), ...(i < 3 ? [put(bare(part(slab(r * 1.1, r * 0.8, 0.05, seed), moss)), [s * x - 0.05, y + r * 0.8, z], [0.1, seed, 0])] : [])]));
 /** How wide each step is: a little wider the further down, so that it seems to come closer. */
 const wideAt = (k: number, many: number) => (HALF - 0.42 + 0.5 * k / (many - 1)) * 2;
 /** What people tread on: a deep, light top, its rounded edge, and the dark front below that. */
@@ -429,7 +431,7 @@ export const ISLE_SHAPES = {
   capgate: () => ({ solid: capGate() }), dancering: () => ({ solid: danceRing() }), feasttable: () => ({ solid: feastTable() }), toadseat: () => ({ solid: domed(0, 0, 0, 0.42, 0.26, corals[2]) }), petalthrone: () => ({ solid: petalThrone() }),
   bigcap: () => ({ solid: [...domed(0, 0, 0, 1.15, 1.5, violets[2]), ...domed(0.85, 0, 0.5, 0.45, 0.5, pinks[2])] }), bigcapred: () => ({ solid: [...domed(0, 0, 0, 1.05, 1.3, corals[2]), ...domed(-0.8, 0, 0.5, 0.5, 0.65, violets[2])] }),
   caplamp: () => ({ solid: capLamp(), glow: capLight() }),
-  stairlogs: () => ({ solid: logStairs() }), stairstones: () => ({ solid: stoneStairs() }), stairroots: () => ({ solid: rootStairs() }), staircombs: () => ({ solid: combStairs() }), warrug: () => ({ solid: warRug() }), drum: () => ({ solid: drum() }), rack: () => ({ solid: rack() }), roundbed: () => ({ solid: roundBed() }), bentbed: () => ({ solid: bentBed() }),
+  stairlogs: () => ({ solid: [...logStairs(), ...besideStairs(leaves[2])] }), stairstones: () => ({ solid: [...stoneStairs(), ...besideStairs(leaves[2])] }), stairroots: () => ({ solid: [...rootStairs(), ...besideStairs(violets[1])] }), staircombs: () => ({ solid: [...combStairs(), ...besideStairs(leaves[2])] }), warrug: () => ({ solid: warRug() }), drum: () => ({ solid: drum() }), rack: () => ({ solid: rack() }), roundbed: () => ({ solid: roundBed() }), bentbed: () => ({ solid: bentBed() }),
   wall: () => ({ solid: wall() }), wallface: () => ({ solid: wall(true) }), gatearch: () => ({ solid: gateArch() }), lookout: () => ({ solid: lookout() }), cookpot: () => ({ solid: cookpot() }), logseat: () => ({ solid: logSeat() }), bedroll: () => ({ solid: bedroll() }), bunting: () => ({ solid: bunting() }),
   chieftent: () => ({ solid: chiefTent() }), throne: () => ({ solid: throne() }), crates: () => ({ solid: crates() }), loot: () => ({ solid: loot() }),
   stakesdown: () => ({ solid: lying() }),
