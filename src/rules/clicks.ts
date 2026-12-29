@@ -11,7 +11,7 @@ export interface RightClick { wait: number; costs: number; /** Whom it is for. *
 export interface Clicks { /** Whom the left click is for. `friends` alone has no weapon so far, because nobody could fight alone with it. */ readonly left: Target; /** Null as long as it has none. */ readonly right: RightClick | null }
 export const CLICKS: { readonly [I in ItemId]?: Clicks } = {
   thorn_sword: { left: 'enemies', right: { at: 'enemies', wait: 3000, costs: 14 } },
-  moonsliver: { left: 'enemies', right: { at: 'enemies', wait: 1500, costs: 9 } },
+  moonsliver: { left: 'enemies', right: { at: 'enemies', wait: 1500, costs: 13 } },
   greatsword: { left: 'enemies', right: { at: 'enemies', wait: 6000, costs: 24 } },
   frostfang: { left: 'enemies', right: { at: 'enemies', wait: 8000, costs: 24 } },
   harvest_sickle: { left: 'both', right: { at: 'enemies', wait: 2500, costs: 12 } },
