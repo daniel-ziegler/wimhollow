@@ -27,6 +27,18 @@ it('test pages show the lab, the game never does, and without the lab they still
   for (const broken of [async () => new Response('error code: 1042', { status: 404 }), async () => { throw new Error('gone'); }]) { vi.stubGlobal('fetch', broken); expect((await ask(`${at}/?test=feel`)).text).toBe('own /'); }
 });
 
+it('only the second list may have its next page made ready, because that also allows fetching from anywhere', async () => {
+  const strict = /Content-Security-Policy: (.*)/.exec(readFileSync('public/_headers', 'utf8'))![1]!, word = "'inline-speculation-rules'";
+  const files = { fetch: async () => new Response('own', { headers: { 'Content-Security-Policy': strict } }) }, guard = async (url: string) => (await page(new Request(url), files)).headers.get('Content-Security-Policy');
+  expect(strict).toContain("script-src 'self';");
+  expect(strict).not.toContain(word);
+  for (const lab of [async () => new Response('lab', { headers: { 'Content-Security-Policy': 'loose' } }), async () => { throw new Error('gone'); }]) {
+    vi.stubGlobal('fetch', lab);
+    for (const url of [`${at}/`, `${at}/?alone`, `${at}/?test=feel`, `${at}/?test=rest2`, `${at}/?item=rest`, `${at}/404?test=rest`, `${at}/version.json?test=rest`, `https://${home}/`]) expect(await guard(url), url).toBe(strict);
+    for (const url of [`${at}/?test=rest`, `${at}/?test=rest&item=cave`, `${at}/?test=rest&own`]) expect(await guard(url), url).toBe(strict.replace("script-src 'self'", `script-src 'self' ${word}`));
+  }
+});
+
 it('Cloudflare asks the Worker for files that only the lab has', () => {
   // With its own page for missing files, Cloudflare answers 404 by itself, and no test page starts.
   expect(readFileSync('wrangler.jsonc', 'utf8')).toMatch(/"not_found_handling": "none"/);
