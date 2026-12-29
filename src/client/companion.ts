@@ -338,7 +338,7 @@ export class Companion {
   /** For how many seconds it has been gliding on ahead and back. */
   private glided = Infinity;
   private hint() { this.chirp('go.follow'); this.hinting = true; this.hints++; this.sinceHint = this.glided = 0; }
-  /** While it waits for you on the way, it says so now and then, and sighs. */
+  /** While it waits for you on the way, it says so now and then, and wiggles. */
   private beckons(me: Spot, ms: number, stays: boolean) {
     const { at, spot } = this;
     if (!this.leads || (this.glided >= PACE.glide && apart(at, spot) > PACE.moved)) { spot.x = at.x; spot.z = at.z; this.lingers = this.called = 0; }
