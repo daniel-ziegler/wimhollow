@@ -67,7 +67,7 @@ void main() {
 const FULL = 5;
 const fullOf = (element: Element) => ELEMENTALS[element].most;
 /** The dark pool under whoever takes more Shadow damage from you. It reaches further and gets darker with more stacks. */
-const POOL = tuned('shadow_patch', 'Dark pool under whoever takes more', { least: 0.55, most: 1.15, dark: 0.62, rim: 0.8, comes: 160 }, { least: ['How wide with few stacks, in tiles', 0.2, 2], most: ['How wide when full, in tiles', 0.3, 3], dark: ['How dark it is', 0, 1], rim: ['How bright its edge is', 0, 1], comes: ['How fast it comes and goes, ms', 40, 600] });
+const POOL = tuned('shadow_patch', 'Dark pool under whoever takes more', { least: 0.55, most: 1.15, dark: 0.85, rim: 0.8, comes: 160 }, { least: ['How wide with few stacks, in tiles', 0.2, 2], most: ['How wide when full, in tiles', 0.3, 3], dark: ['How dark it is', 0, 1], rim: ['How bright its edge is', 0, 1], comes: ['How fast it comes and goes, ms', 40, 600] });
 const MOST_POOLS = 24;
 /** One flat square for each. aPool: how full they are, how much of it is there, and a number of its own. */
 function pools() {
@@ -76,7 +76,15 @@ function pools() {
   const mesh = new THREE.InstancedMesh(flat, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms,
     vertexShader: 'attribute vec3 aPool; varying vec2 vAt; varying vec3 vPool; void main() { vPool = aPool; vAt = position.xz * 1.25; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
     // Its edge wanders slowly, so that it looks like spilled ink and not like a target.
-    fragmentShader: 'uniform float uTime, uDark, uRim; varying vec2 vAt; varying vec3 vPool; void main() { float a = atan(vAt.y, vAt.x), t = uTime + vPool.z * 7.; float edge = .92 + .07 * sin(a * 3. + t * .9) + .05 * sin(a * 5. - t * 1.3) + .03 * sin(a * 8. + t * 1.7); float d = length(vAt) - edge; float inside = 1. - smoothstep(-.12, .02, d), rim = 1. - smoothstep(.0, .09, abs(d + .04)); float light = rim * uRim * (.45 + .55 * vPool.x); float o = max(inside * uDark * (.7 + .3 * vPool.x), light) * vPool.y; if (o < .004) discard; gl_FragColor = vec4(mix(vec3(.09, .03, .18), vec3(.66, .38, .98), clamp(light, 0., 1.)), o); }' }), MOST_POOLS);
+    // Nearly black in the middle, then violet, and light pink where it frays into tongues that lick outward.
+    fragmentShader: /* glsl */`uniform float uTime, uDark, uRim; varying vec2 vAt; varying vec3 vPool;
+float dot2(vec2 i) { return fract(sin(dot(i, vec2(127.1, 311.7)))*43758.5453); }
+float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(dot2(i), dot2(i + vec2(1., 0.)), f.x), mix(dot2(i + vec2(0., 1.)), dot2(i + 1.), f.x), f.y); }
+void main() { float r = length(vAt), t = uTime + vPool.z*7.; vec2 way = vAt/max(r, .001);
+  float n = cloud(way*3.4 + r*1.2 + vec2(0., -t*.35) + vPool.z)*.6 + cloud(way*7.5 + vec2(r*2. - t*.8, vPool.z))*.4;
+  float d = r/(.62 + .62*n), there = 1. - smoothstep(.84, 1., d), pale = smoothstep(.58, .86, d), mid = smoothstep(.3, .72, d);
+  vec3 c = mix(mix(vec3(.045, .02, .1), vec3(.4, .13, .62), mid), vec3(.93, .62, .95), pale*uRim);
+  float o = there*mix(uDark, uDark*.75, pale)*(.75 + .25*vPool.x)*vPool.y; if (o < .004) discard; gl_FragColor = vec4(c, o); }` }), MOST_POOLS);
   mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; mesh.renderOrder = 1;
   return { mesh, own, uniforms };
 }
