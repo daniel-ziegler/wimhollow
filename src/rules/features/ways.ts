@@ -1,11 +1,14 @@
 // The Hand Mirror, one of the patches that change how somebody fights: a ghost beside them does each blow again, the same way. The other two need no more than a line where a swing begins:
 // the Grasshopper in `punch` in combat.ts and client/fight.ts, and the Prize Pumpkin in client/view/people.ts, where the weapon is drawn bigger.
+import type { Adventure } from '../adventure';
+import type { Player } from '../world';
 import type { Feature } from './feature';
 import { buildOf } from './build';
 import { LENT } from './buckle';
 import { alongLine, enemiesNear, isDown, isWeapon, SWUNG, WEAPONS, zap } from './combat';
 import { strike } from './echoes';
 import { addAll } from './elements';
+import { WAVED } from './healing';
 import { wrap } from './imps';
 import { round } from '../numbers';
 import type { ItemId } from '../items';
@@ -13,7 +16,7 @@ import { MIRROR } from './way-numbers';
 
 const SHOOTS: ReadonlySet<ItemId> = new Set<ItemId>(['willow_bow', 'ramhorn_bow']);
 // What it does counts as no blow, so it sets off nothing, and never itself.
-SWUNG.push((adventure, { player, dir, damage, move }) => {
+const mirror = (adventure: Adventure, { player, dir, damage, move }: { player: Player; dir: number; damage: number; move: number }) => {
   const piece = buildOf(adventure, player).slots.weapon;
   if (!piece?.mirrors || !isWeapon(piece.item) || !damage || isDown(adventure, player)) return;
   const { item, bigger, mirrors, elements, efficacy } = piece, hit = LENT.hits[item]!, at = { x: player.x, z: player.z }, reach = hit.reach * bigger, blow = WEAPONS[item].moves[Math.min(move, WEAPONS[item].moves.length - 1)]!;
@@ -28,6 +31,7 @@ SWUNG.push((adventure, { player, dir, damage, move }) => {
     const found = struck(), much = round(damage * mirrors);
     through(at, found, who => { zap(adventure, player, who, Math.atan2(who.x - at.x, who.z - at.z), { damage: much, stagger: blow.stagger * mirrors, push: blow.push * MIRROR.push }); }, () => { addAll(adventure, player, elements, found, much, efficacy); });
   });
-});
+};
+SWUNG.push(mirror); WAVED.push(mirror);
 
 export const ways: Feature = { gear: true };

@@ -15,8 +15,14 @@ export class FriendsMenu {
 
   constructor(private readonly friend: Friend, private readonly deleted: () => void) { this.box.className = 'friends'; }
 
+  private link = '';
+
   /** Call whenever it opens. */
-  open() { this.draw(); void this.ask('state'); }
+  open() {
+    this.draw(); void this.ask('state');
+    // Before it is pressed, because some browsers only copy right at the press.
+    if (this.friend.host && !this.link) void friends.hostLink(this.friend.id).then(link => { this.link = link; this.draw(); }, () => { /* there is no button then */ });
+  }
 
   private async ask(what: Parameters<typeof friends.look>[1], name?: string) {
     const mine = ++this.asked;
@@ -46,6 +52,11 @@ export class FriendsMenu {
     const copied = button('Copy invite', '', () => void copy(inviteLink(code)).then(ok => { copied.textContent = ok ? 'Copied' : 'Please type the code'; }));
     card.append(line('small', 'Invite code'), line('b', showCode(code)), copied);
     people.before(card);
+    if (this.link) {
+      const mine = document.createElement('div'), take = button('Copy host link', '', () => void copy(this.link).then(ok => { take.textContent = ok ? 'Copied' : 'It didn’t copy'; }));
+      mine.className = 'mine'; mine.append(line('small', 'Keep your host link somewhere safe. It makes you the host again if this browser forgets you. Don’t share it.'), take);
+      box.append(mine);
+    }
     more.append(button('New code', '', () => this.sure(more, 'Make a new code? The old one stops working. Whoever is in already stays in.', 'New code', () => void this.ask('renew'))),
       button('Delete world', '', () => this.sure(more, `Delete “${state.title}” for good, for everyone?`, 'Delete', () => void friends.delete(this.friend.id).then(this.deleted, (error: Error) => this.draw(error.message)))));
     box.append(more);

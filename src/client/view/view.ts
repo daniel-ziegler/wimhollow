@@ -1,5 +1,6 @@
 // Draws what Game believes. Nothing in view/ changes the world.
 import * as THREE from 'three';
+import { QUICK } from '../address';
 import { lap } from '../laps';
 import { Backdrop } from './backdrop';
 import { Edges } from './edges';
@@ -292,8 +293,12 @@ export class View {
 
   /** The middle of the last picture, and how far from it the ground still showed. Until the first one, everything counts as near. */
   private readonly seen = { x: 0, z: 0, far: Infinity };
+  /** From the middle of the picture to its corners, in tiles on the ground. */
+  private get farthest() { return Math.hypot(this.tall * this.width / this.height, this.tall / this.land.lookFrom.y) / 2; }
   /** Whether something this wide around a place shows in this picture, or could within a few steps. */
   near(x: number, z: number, radius: number, me?: { x: number; z: number }) {
+    // Before the first picture everything counts as near, so all of it is made behind the loading screen. That takes seconds.
+    if (QUICK && this.seen.far === Infinity && me) return Math.hypot(me.x - x, me.z - z) < this.farthest + radius + SOON;
     // The picture jumps at once to a place that is far off, so where it goes counts too.
     const { seen } = this, to = this.look ?? me, reach = seen.far + radius + SOON;
     return Math.hypot(seen.x - x, seen.z - z) < reach || (to !== undefined && Math.hypot(to.x - x, to.z - z) < reach);
@@ -339,7 +344,7 @@ export class View {
     // Moves in whole tiles, so shadow edges don't shimmer as you walk.
     // The place on the flat ground that shows in the middle, behind the mountain where you stand high up.
     const { lookFrom } = this.land, middle = { x: this.focus.x - lookFrom.x / lookFrom.y * this.focus.y, z: this.focus.z - lookFrom.z / lookFrom.y * this.focus.y };
-    if (me) { this.seen.x = middle.x; this.seen.z = middle.z; this.seen.far = Math.hypot(this.tall * this.width / this.height, this.tall / lookFrom.y) / 2; }
+    if (me) { this.seen.x = middle.x; this.seen.z = middle.z; this.seen.far = this.farthest; }
     this.sun.target.position.set(Math.round(this.focus.x), 0, Math.round(this.focus.z));
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);

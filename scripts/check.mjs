@@ -1,6 +1,6 @@
 // "npm run check": the types and the build, in a few seconds. The save tests run too when your branch
 // touches how worlds are saved, because undoing a merge can't undo that. "npm test" runs every test, and so does
-// "npm run check -- --all", which GitHub does after each merge.
+// "npm run check -- --all", which GitHub does after each merge. Before a release, "npm run check -- --release <the prototype's address>" also warns if a place looks quite different from what is online (places.mjs, about two minutes more).
 import { execSync, spawnSync } from 'node:child_process';
 
 const SAVES = /^src\/(server\/|rules\/lands\.ts)/;
@@ -17,7 +17,9 @@ function touchesSaves() {
 const steps = ['types', 'build'];
 if (process.argv.includes('--all')) steps.push('test');
 else if (process.argv.includes('--saves') || touchesSaves()) steps.push('test:saves');
+const release = process.argv.indexOf('--release');
+if (release > 0) steps.push(['places', '--', '--with', process.argv[release + 1] ?? '']);
 for (const step of steps) {
-  const { status } = spawnSync('npm', ['run', step], { stdio: 'inherit', shell: process.platform === 'win32' });
+  const { status } = spawnSync('npm', ['run', ...[step].flat()], { stdio: 'inherit', shell: process.platform === 'win32' });
   if (status !== 0) process.exit(status ?? 1);
 }

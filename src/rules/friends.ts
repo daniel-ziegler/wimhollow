@@ -43,10 +43,13 @@ export function cleanTitle(value: unknown): string | null {
 }
 export { cleanName };
 
-/** make and join: for anyone. The rest is for whoever has a character there, and all but `state` only for the host. */
-export const FRIENDS_ASKS = ['make', 'join', 'state', 'remove', 'again', 'renew', 'difficulty', 'delete'] as const;
+/** make, join and back: for anyone. back: with the key of the host's own link. The rest is for whoever has a character there, and all but `state` only for the host. */
+export const FRIENDS_ASKS = ['make', 'join', 'back', 'state', 'key', 'remove', 'again', 'renew', 'difficulty', 'delete'] as const;
 export type FriendsAsk = (typeof FRIENDS_ASKS)[number];
 /** Why something didn't work. */
-export type FriendsNo = 'no-world' | 'name-taken' | 'too-many' | 'wait' | 'not-yours' | 'wrong' | 'outside';
+export type FriendsNo = 'no-world' | 'name-taken' | 'too-many' | 'wait' | 'not-yours' | 'wrong-link' | 'wrong' | 'outside';
 /** What people see of the world they are in. The code is only for its host. */
 export interface FriendsState { title: string; host: boolean; code: string | null; difficulty: string; people: { name: string; here: boolean; host: boolean }[] }
+
+/** A name for a new character among friends, without letters that nobody can see. Otherwise a second "Ada" could come in, or someone without any name. Not for names that are saved already: they are kept as they were typed. */
+export const seenName = (value: unknown) => typeof value === 'string' ? cleanName(value.replace(/\p{Default_Ignorable_Code_Point}/gu, '')) : null;

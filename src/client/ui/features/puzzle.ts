@@ -5,6 +5,7 @@ import { fightOf } from '../../fight';
 import { FENCINGS, meetsAfter, type Fencing, type Spot } from '../../fencing';
 import { isAncient } from '../../view/features/ancient';
 import { discAt } from '../../view/discs';
+import { soundFiles } from '../../sound-files';
 import { clearing } from './clearing';
 import { gardenButtons } from './gardens-try';
 import { risingButtons } from './rising-try';
@@ -30,7 +31,7 @@ function nearestOn(a: Point, b: Point, p: Point): Point {
 }
 
 export const puzzle: StartScreen = app => {
-  const thingOf = ({ id }: Garden) => [...app.game.land.things.values()].find(t => t.kind === 'garden' && t.state.board === id);
+  const thingOf = ({ id }: Garden) => { for (const t of app.game.land.ofKind('garden')) if (t.state.board === id) return t; return undefined; };
   const canvas = document.getElementById('view') as HTMLCanvasElement;
   const all = FENCINGS.map(fencing => ({ fencing, garden: fencing.garden, view: viewOf(fencing.garden), wasSolved: true, leaveAt: 0 }));
   const row = all.filter(one => !one.garden.alone);
@@ -135,7 +136,7 @@ export const puzzle: StartScreen = app => {
     changed() {
       sync();
       for (const one of all) {
-        if (one.fencing.solved && !one.wasSolved) { one.leaveAt = performance.now() + Math.max(lingerMs(one.garden), meetsAfter(one.garden.board, one.fencing.fence)); if (one.fencing === here) { finger = null; app.restMouse(); } if (one === before && !app.game.intro) grove?.opens(performance.now()); /* On the longer first trail something else comes before the next puzzle. */ }
+        if (one.fencing.solved && !one.wasSolved) { if (one === closer || one.fencing === here) soundFiles.play('puzzle'); one.leaveAt = performance.now() + Math.max(lingerMs(one.garden), meetsAfter(one.garden.board, one.fencing.fence)); if (one.fencing === here) { finger = null; app.restMouse(); } if (one === before && !app.game.intro) grove?.opens(performance.now()); /* On the longer first trail something else comes before the next puzzle. */ }
         one.wasSolved = one.fencing.solved;
       }
     },

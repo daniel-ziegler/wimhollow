@@ -6,7 +6,7 @@ import { START } from './address';
 import { kept } from './ui/pane';
 
 /** One world, as the front screen lists it. name: who they are in it. */
-export interface Friend { readonly id: string; readonly title: string; readonly name: string; readonly host: boolean; readonly played: number }
+export interface Friend { readonly id: string; readonly title: string; readonly name: string; readonly host: boolean; readonly played: number; /** The host's: what makes another browser the host. */ readonly key?: string }
 
 /** Never change these: people's worlds are found by them. */
 const LIST = 'friends', SECRET = 'friends-secret', NAME = 'friends-name';
@@ -16,17 +16,19 @@ const WORDS: Record<FriendsNo, string> = {
   'too-many': 'That world has no room for another character.',
   wait: 'That was a lot of tries. Wait a little, then try again.',
   'not-yours': 'You have no character in that world any more. Ask your friend for a new code.',
+  'wrong-link': 'This host link doesn’t fit any more. The host may have made a newer one, or deleted the world.',
   wrong: 'That didn’t work. Load the page again, then try once more.',
   outside: 'On the prototype, only the team opens worlds. Enter the family code at the plain address first, then come back here.',
 };
 export class FriendsError extends Error { constructor(readonly why: FriendsNo | 'unreachable') { super(why === 'unreachable' ? 'The server can’t be reached. Check your connection, then try again.' : WORDS[why]); } }
 
+const random = () => newSecret(many => crypto.getRandomValues(new Uint8Array(many)));
 let made = '';
 /** One for all worlds of this browser. The server keeps only fingerprints of it, another one for each world. */
 function secret(): string {
   const had = kept.read<string>(SECRET);
   if (isSecret(had)) return had;
-  if (!made) { made = newSecret(many => crypto.getRandomValues(new Uint8Array(many))); kept.write(SECRET, made); }
+  if (!made) { made = random(); kept.write(SECRET, made); }
   return made;
 }
 /** Whether they could come back tomorrow. */
@@ -52,14 +54,28 @@ export const friends = {
   find: (id: string) => read().find(f => f.id === id) ?? null,
   get name() { const name = kept.read<string>(NAME); return typeof name === 'string' ? name : ''; },
   async make(title: string, name: string, difficulty: Difficulty): Promise<{ friend: Friend; code: string }> {
-    const world = await ask<{ id: string; title: string; name: string; code: string }>('make', { title, name, difficulty });
+    const key = random(), world = await ask<{ id: string; title: string; name: string; code: string }>('make', { title, name, difficulty, key });
     kept.write(NAME, name);
-    return { friend: remember({ id: world.id, title: world.title, name: world.name, host: true, played: Date.now() }), code: world.code };
+    return { friend: remember({ id: world.id, title: world.title, name: world.name, host: true, played: Date.now(), key }), code: world.code };
+  },
+  /** With the host's own link, in a browser that isn't the host's yet. */
+  async back({ id, key }: HostLink): Promise<Friend> {
+    const world = await ask<{ id: string; title: string; name: string }>('back', { id, key });
+    return remember({ id: world.id, title: world.title, name: world.name, host: true, played: Date.now(), key });
+  },
+  /** The host's own link. Whoever has none yet, because their world is older than the links, gets one. */
+  async hostLink(id: string): Promise<string> {
+    const friend = friends.find(id);
+    if (friend?.key) return hostLink({ id, key: friend.key });
+    const key = random();
+    await ask('key', { id, key });
+    if (friend) remember({ ...friend, key });
+    return hostLink({ id, key });
   },
   async join(code: string, name: string): Promise<Friend> {
     const world = await ask<{ id: string; title: string; name: string; host: boolean }>('join', { code, name });
     kept.write(NAME, name);
-    return remember({ id: world.id, title: world.title, name: world.name, host: world.host, played: Date.now() });
+    return remember({ ...friends.find(world.id), id: world.id, title: world.title, name: world.name, host: world.host, played: Date.now() });
   },
   played(id: string) { const friend = friends.find(id); if (friend) remember({ ...friend, played: Date.now() }); },
   /** Only takes it off this browser's list. */
@@ -73,6 +89,15 @@ export const friends = {
 };
 /** What people send each other. The code is behind a #, which browsers never send to a server. */
 export const inviteLink = (code: string) => `${location.origin}${START}#join=${showCode(code)}`;
+export interface HostLink { readonly id: string; readonly key: string }
+export const hostLink = ({ id, key }: HostLink) => `${location.origin}${START}#host=${id}-${key}`;
+/** The host's own link, if this page was opened with it, once. */
+export function returning(): HostLink | null {
+  const [, id, key] = /^#host=([0-9a-f]{32})-([0-9a-f]{64})$/.exec(location.hash) ?? [];
+  if (!id || !key) return null;
+  history.replaceState(null, '', location.pathname + location.search);
+  return { id, key };
+}
 /** The code that this page was opened with, once. */
 export function invited(): string {
   const code = /^#join=([\w-]{1,20})$/.exec(location.hash)?.[1] ?? '';

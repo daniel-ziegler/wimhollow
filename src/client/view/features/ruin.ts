@@ -45,7 +45,7 @@ function live(game: Game): Scene {
       return samples.map(([shape, paint]) => new THREE.Mesh(shape, paint));
     },
     frame() {
-      const ruin = ruinOf(game.land.things.values());
+      const ruin = ruinOf(game.land.ofKind('ruin'));
       group.visible = ruin !== undefined && ready;
       if (!ruin) return;
       const began = performance.now(), passed = Math.min(200, began - last);

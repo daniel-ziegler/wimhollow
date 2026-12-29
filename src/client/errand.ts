@@ -1,5 +1,5 @@
 // Walking to something you clicked or pointed at with E, and gathering it there. Any other key, click or touch ends it.
-import { STEP_MS, USE_REACH } from '../rules/config';
+import { PLAYER_RADIUS, STEP_MS, USE_REACH } from '../rules/config';
 import type { Move } from '../rules/land';
 import { farFrom, solidRadius, useWord, type Thing } from '../rules/things';
 import { wayAround } from '../rules/features/way';
@@ -10,11 +10,11 @@ const CLOSE = 0.9, OVER = 0.3, AROUND = 26;
 /** It looks for the way again after so many steps, and gives up after so many that got nowhere, or after this long in all. */
 const AGAIN = 10, STUCK = 10, LONGEST = 15_000 / STEP_MS;
 
-/** Whether it is something to gather or pick up right now, and not to open or craft at. */
+/** Whether it is something to gather or pick up right now, or a hiding place to look into, and not to open or craft at. */
 export function gathers(thing: Thing): boolean {
   if (thing.kind === 'loot') return true;
   const word = useWord(thing);
-  return word === 'Take' || word === 'Pick';
+  return word === 'Take' || word === 'Pick' || word === 'Look inside';
 }
 
 export class Errand {
@@ -46,7 +46,7 @@ export class Errand {
     // Someone else may have been quicker.
     if (!thing || !gathers(thing)) { this.stop(); return null; }
     const far = this.far(thing), word = useWord(thing);
-    if (far <= (word ? CLOSE : OVER)) return this.arrive(thing);
+    if (far <= (word ? Math.max(CLOSE, this.edge(thing) + 0.15) : OVER)) return this.arrive(thing);
     this.stuck = Math.hypot(from.x - this.last.x, from.z - this.last.z) < 0.02 ? this.stuck + 1 : 0;
     this.last = { x: from.x, z: from.z };
     if (this.stuck > STUCK || ++this.steps > LONGEST) {
@@ -62,10 +62,13 @@ export class Errand {
 
   private arrive(thing: Thing) { this.stop(); if (useWord(thing)) this.use(thing); return null; }
   private far(thing: Thing) { return farFrom(thing, this.game.position); }
+  /** How close to its middle people can come. */
+  private edge(thing: Thing) { return solidRadius(thing) + PLAYER_RADIUS; }
   /** Nobody can stand in a planter, so the way there ends beside it. */
   private beside(thing: Thing) {
     const far = this.far(thing), { position } = this.game;
     if (!solidRadius(thing) || far < 0.01) return thing;
-    return { x: thing.x + (position.x - thing.x) / far * 0.8, z: thing.z + (position.z - thing.z) / far * 0.8 };
+    const out = Math.max(0.8, this.edge(thing) + 0.05);
+    return { x: thing.x + (position.x - thing.x) / far * out, z: thing.z + (position.z - thing.z) / far * out };
   }
 }

@@ -30,6 +30,10 @@ export function mergedLately(): Merged[] {
   try { if (git('rev-parse', '--is-shallow-repository').trim() === 'true') execFileSync('git', ['fetch', '-q', '--no-tags', `--deepen=${DEEPER}`, 'origin', git('rev-parse', 'HEAD').trim()], { stdio: 'ignore', timeout: 40_000 }); } catch { /* fewer lines */ }
   // The lab takes prototype in with joins of its own, so what was merged isn't on its first line of commits. Only what a merge is called tells.
   try { log = git('log', `-${LOOKS_BACK}`, '--extended-regexp', '--grep=^Merge pull request #[0-9]+ from |\\(#[0-9]+\\)$', '--format=%H%x1f%an%x1f%ct%x1f%s%x1f%b%x1e'); } catch { return []; }
+  // Asked for all of them at once, because each question to git takes about 40 milliseconds: by the commit, its files and what it changed in the lists.
+  const hashes = [...log.matchAll(/(?:^|\x1e\s*)([0-9a-f]{40})\x1f/g)].map(m => m[1]!), empty = new Map<string, string>();
+  const against = (...how: string[]) => { try { return new Map(git('show', '--diff-merges=first-parent', '--format=%x1e%H', ...how.slice(0, 1), ...hashes, '--', ...how.slice(1)).split('\x1e').map(one => [one.slice(0, 40), one.slice(41)] as const)); } catch { return null; } };
+  const names = hashes.length ? against('--name-only') : empty, changed = hashes.length ? against('-U0', ...Object.values(LISTS)) : empty;
   const found: Merged[] = [], /** What each Claude, by its session, brought last. */ last = new Map<string, string>();
   for (const commit of log.split('\x1e').map(c => c.trim()).filter(Boolean).reverse()) {
     const [hash = '', author = '', when = '', subject = '', body = ''] = commit.split('\x1f');
@@ -38,8 +42,8 @@ export function mergedLately(): Merged[] {
     const n = Number(squashed?.[2] ?? merge![1]);
     if (found.some(m => m.n === n)) continue;
     try {
-      const title = squashed ? squashed[1]! : body.split('\n')[0]!.trim(), files = git('diff', '--name-only', `${hash}^1`, hash).split('\n').filter(f => f && !TRYING.test(f));
-      const lists = git('diff', '-U0', `${hash}^1`, hash, '--', ...Object.values(LISTS)), rounds = (sign: string) => new Map([...lists.matchAll(new RegExp(`^\\${sign}\\s*\\{ id: '([\\w-]+)'.*`, 'gm'))].map(m => [m[1]!, Number(/, round: (\d+)/.exec(m[0])?.[1] ?? 0)] as const));
+      const title = squashed ? squashed[1]! : body.split('\n')[0]!.trim(), files = (names?.get(hash) ?? git('diff', '--name-only', `${hash}^1`, hash)).split('\n').filter(f => f && !TRYING.test(f));
+      const lists = changed ? changed.get(hash) ?? '' : git('diff', '-U0', `${hash}^1`, hash, '--', ...Object.values(LISTS)), rounds = (sign: string) => new Map([...lists.matchAll(new RegExp(`^\\${sign}\\s*\\{ id: '([\\w-]+)'.*`, 'gm'))].map(m => [m[1]!, Number(/, round: (\d+)/.exec(m[0])?.[1] ?? 0)] as const));
       const had = rounds('-'), raises = [...rounds('+')].filter(([id, round]) => round > (had.get(id) ?? -1)).map(([id]) => id);
       const brings = [...lists.matchAll(/^\+\s*\{ id: '([\w-]+)'(?!.*old: true)/gm)].map(m => m[1]!);
       // A squash has the session in its own words, and a merge in those of its commits.

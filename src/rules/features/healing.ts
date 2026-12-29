@@ -65,6 +65,8 @@ export const HEALED: ((adventure: Adventure, healed: Healed) => void)[] = [];
 export const GIVEN: ((adventure: Adventure, player: Player, much: number) => void)[] = [];
 /** Called when someone's staff ends with its last pulse. */
 export const CAST: ((adventure: Adventure, player: Player, dir: number) => void)[] = [];
+/** Called for each wave of a wand, also for one that meets nobody, and for each pulse of a staff on an enemy. Their left clicks aren't in SWUNG, because they go on by themselves. */
+export const WAVED: ((adventure: Adventure, wave: { player: Player; dir: number; damage: number; move: number }) => void)[] = [];
 type HealFrom = 'staff' | 'sickle' | 'balm' | 'lent' | 'steal' | 'ethereal' | 'pendant' | 'food' | 'garden';
 /** What the browser hears. */
 export type HealingNews =
@@ -228,6 +230,7 @@ function beat(adventure: Adventure, { player, to, foe }: Cast, { heals, damage: 
     const dir = Math.atan2(foe.x - player.x, foe.z - player.z), damage = tidy(hurts * stronger * glowOf(adventure, player));
     zap(adventure, player, foe, dir, { damage, stagger: 1, push: 0 });
     for (const heard of STRUCK) heard(adventure, { player, who: foe, damage, dir, move: nth });
+    for (const heard of WAVED) heard(adventure, { player, dir, damage, move: nth });
     return;
   }
   if (!to || !mendsWith(piece) || (to === player && !livens(piece))) return;

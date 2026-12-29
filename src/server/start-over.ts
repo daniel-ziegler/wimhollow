@@ -38,8 +38,11 @@ export function bringBack(db: Database, now: number): string | null {
   return null;
 }
 
+/** A copy of the world as it is, among those that bringBack finds, before something that older code couldn't undo, such as a move to newer land. */
+export const keepCopy = (db: Database, now: number) => setAside(db, now, false);
+
 /** Copies the world there is and empties it. */
-function setAside(db: Database, now: number) {
+function setAside(db: Database, now: number, empties = true) {
   db.run('CREATE TABLE IF NOT EXISTS old_worlds (world INTEGER NOT NULL, ended_at INTEGER NOT NULL, name TEXT NOT NULL, part INTEGER NOT NULL, content TEXT NOT NULL, PRIMARY KEY (world, name, part)) WITHOUT ROWID');
   const world = Number(db.run('SELECT max(world) AS world FROM old_worlds')[0]?.world ?? 0) + 1;
   const names = db.run("SELECT name FROM sqlite_master WHERE type = 'table'").map(row => String(row.name))
@@ -49,7 +52,7 @@ function setAside(db: Database, now: number) {
     for (let part = 0; part * ROWS < rows.length; part++)
       db.run('INSERT INTO old_worlds (world, ended_at, name, part, content) VALUES (?, ?, ?, ?, ?)', world, now, name, part, JSON.stringify(rows.slice(part * ROWS, (part + 1) * ROWS)));
     // The tables stay, and so does the version that says how they are made.
-    if (name !== 'save_version') db.run(`DELETE FROM "${name}"`);
+    if (empties && name !== 'save_version') db.run(`DELETE FROM "${name}"`);
   }
   db.run('DELETE FROM old_worlds WHERE world <= ?', world - KEPT);
 }

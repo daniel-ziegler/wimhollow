@@ -87,7 +87,7 @@ describe('playing them together', () => {
   const isOurs = (kind: string, state: Record<string, unknown>) => kind === 'chest' && state.recipe === 'builders_wand';
   beforeEach(() => { sqlite = new DatabaseSync(':memory:'); now = 1e12; start(); skipSmallOnes(); });
   function join(name: string, walk = true, to = GARDEN) {
-    const heard: ServerMessage[] = [], line = room.connect({ send: text => { heard.push(JSON.parse(text)); }, close: () => {} });
+    const heard: ServerMessage[] = [], line = room.connect({ /* Not the extra sticks and stones that come while two people play. */ send: text => { const m = JSON.parse(text) as ServerMessage; if (m.t !== 'thing' || m.thing.kind !== 'pickup') heard.push(m); }, close: () => {} });
     const say = (message: ClientMessage) => line.message(JSON.stringify(message));
     say({ t: 'hello', name });
     const last = <T extends ServerMessage['t']>(t: T) => heard.findLast(m => m.t === t) as Extract<ServerMessage, { t: T }> | undefined;

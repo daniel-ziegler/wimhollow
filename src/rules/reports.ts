@@ -1,11 +1,22 @@
-// Problems that players report from the game (docs/reports.md): what a browser sends and what the server accepts. Strangers send these, without the family code, so there is nothing in them but what is listed here.
+// What players tell us from the game, feedback and problems alike (docs/reports.md): what a browser sends and what the server accepts. Strangers send these, without the family code, so there is nothing in them but what is listed here.
 // Notes to Claude (notes.ts) are something else: those are for the team, on the prototype.
 
 export const REPORTS_PATH = '/api/reports';
 /** Where the team marks one as done. */
 export const REPORT_DONE_PATH = `${REPORTS_PATH}/done`;
-/** Letters in what someone writes, and in the whole message. */
-export const MOST_WORDS = 500, MOST_REPORT = 8000;
+/** Letters in all that someone writes, in one of the lines of the form, and in the whole message. */
+export const MOST_WORDS = 2000, MOST_LINE = 350, MOST_REPORT = 8000;
+/** The beginnings of sentences in the form, in this order. People finish any of them. What stands after the gap is optional. */
+export const STARTERS: readonly { readonly begins: string; readonly ends?: string }[] = [
+  { begins: 'I liked' }, { begins: 'I found', ends: 'confusing' }, { begins: 'I wish' }, { begins: 'Something broke when' }, { begins: 'Anything else:' },
+];
+/** Stands first when it was written on the screen at the end of the game. */
+export const FINISHED = 'Finished the playtest.';
+/** What is sent of the form: only the sentences that somebody finished, one below the other. */
+export function sentences(lines: readonly string[], finished: boolean): string {
+  const said = STARTERS.flatMap(({ begins, ends }, i) => { const words = lines[i]?.trim(); return words ? [`${begins} ${words}${ends ? ` ${ends}` : ''}`] : []; });
+  return said.length ? [...(finished ? [FINISHED] : []), ...said].join('\n\n') : '';
+}
 /** How many one network can send in how long, and how many are taken from everyone in a day. */
 export const OFTEN = { from: 5, withinMs: 10 * 60_000, aDay: 300 } as const;
 /** How many are kept. After that the oldest go. */

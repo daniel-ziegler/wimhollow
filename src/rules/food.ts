@@ -68,8 +68,8 @@ export type Buffs = { readonly [B in BuffId]?: number };
 
 /** Which plant has which. Star berries heal instead. */
 export const BUFF_OF = {
-  dewberry: 'mends', unicorn_carrot: 'shows', acorn_squash: 'armor', elderberry: 'crits', bellsquash: 'hearts', lantern_gourd: 'leads',
-  glowcap: 'glows', moonmorel: 'luck', bilberry: 'flow', button_squash: 'hides', moon_truffle: 'saves', heartbeet: 'rages', buckwheat: 'quick',
+  dewberry: 'mends', unicorn_carrot: 'shows', acorn_squash: 'armor', elderberry: 'crits', bellsquash: 'hearts',
+  glowcap: 'glows', moonmorel: 'luck', bilberry: 'flow', heartbeet: 'rages', buckwheat: 'quick',
   cloudberry: 'dash', edelweiss: 'steady',
 } as const satisfies { readonly [I in ItemId]?: BuffId };
 export type BuffPlant = keyof typeof BUFF_OF;
@@ -100,8 +100,8 @@ const dish = (id: DishId, healing?: Healing): Food => ({ ...(healing && { heals:
 const LIST = {
   /** One heart in all. A Wooden Staff gives a friend nearly as much in one cast. */
   starberry: only(heals(2)),
-  dewberry: raw('dewberry'), unicorn_carrot: raw('unicorn_carrot'), acorn_squash: raw('acorn_squash'), elderberry: raw('elderberry'), bellsquash: raw('bellsquash'), lantern_gourd: raw('lantern_gourd'),
-  glowcap: raw('glowcap'), moonmorel: raw('moonmorel'), bilberry: raw('bilberry'), button_squash: raw('button_squash'), moon_truffle: raw('moon_truffle'), heartbeet: raw('heartbeet'), buckwheat: raw('buckwheat'),
+  dewberry: raw('dewberry'), unicorn_carrot: raw('unicorn_carrot'), acorn_squash: raw('acorn_squash'), elderberry: raw('elderberry'), bellsquash: raw('bellsquash'),
+  glowcap: raw('glowcap'), moonmorel: raw('moonmorel'), bilberry: raw('bilberry'), heartbeet: raw('heartbeet'), buckwheat: raw('buckwheat'),
   cloudberry: raw('cloudberry'), edelweiss: raw('edelweiss'),
   // Dishes, see dishes.ts. Three star berries in one salad work three times as hard as one.
   star_salad: only(heals(6)),
@@ -120,11 +120,8 @@ const LIST = {
   wartlock_stew: dish('wartlock_stew'),
   cloud_pudding: dish('cloud_pudding', heals(4)),
   glazed_carrots: dish('glazed_carrots'),
-  buttered_squash: dish('buttered_squash'),
-  truffle_rounds: dish('truffle_rounds'),
   baked_acorn_squash: dish('baked_acorn_squash'),
   elderberry_syrup: dish('elderberry_syrup'),
-  gourd_puree: dish('gourd_puree'),
   bilberry_bowl: dish('bilberry_bowl'),
   heartbeet_soup: dish('heartbeet_soup'),
   gilded_porridge: dish('gilded_porridge'),

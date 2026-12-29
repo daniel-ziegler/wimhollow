@@ -26,14 +26,14 @@ function lightsIn(colors: Colors) {
 interface Spot { x: number; z: number }
 const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
-const RARE: ReadonlySet<ItemId> = new Set<ItemId>(['golden_acorn', 'rose_truffle', 'edelweiss', 'ice_shard']);
+const RARE: ReadonlySet<ItemId> = new Set<ItemId>(['golden_acorn', 'edelweiss']);
 /** Whether something can be gathered here right now, and whether it is a rare find. */
 function found(thing: Thing): 'rare' | 'usual' | null {
   const { kind, state } = thing;
   if (state.gone) return null;
   if (kind === 'pickup') return RARE.has(state.item as ItemId) ? 'rare' : 'usual';
   if (kind === 'hideaway') return state.open ? null : 'rare';
-  return kind === 'wild_moon_truffle' ? 'rare' : wildCrop(thing) || kind === 'ore_rock' ? 'usual' : null;
+  return wildCrop(thing) || kind === 'ore_rock' ? 'usual' : null;
 }
 
 /** Twinkles that rise from each thing: how many, how long one takes in seconds, and how often to look what is there, in milliseconds. */
@@ -90,8 +90,10 @@ export class Guide {
       const { steps } = route; let near = 0;
       for (let i = 1; i < steps.length; i++) if (far(steps[i]!, me) < far(steps[near]!, me)) near = i;
       const end = steps.at(-1) ?? to;
-      if (far(to, me) < THERE || far(end, me) < USE_REACH) { this.done.add(`${Math.round(to.x)} ${Math.round(to.z)}`); this.to = this.route = null; this.arrived(); }
-      else if (steps.length && far(steps[near]!, me) > STRAYS) this.route = new Route(land, me, to);
+      // Nobody gets there now, so it leads to another place.
+      if (!route.arrives) { this.done.add(`${Math.round(to.x)} ${Math.round(to.z)}`); this.to = this.route = null; }
+      else if (far(to, me) < THERE || far(end, me) < USE_REACH) { this.done.add(`${Math.round(to.x)} ${Math.round(to.z)}`); this.to = this.route = null; this.arrived(); }
+      else if (steps.length && far(steps[near]!, me) > STRAYS) this.route = new Route(land, me, to, [route]);
       else { let i = near; while (i < steps.length - 1 && far(steps[i]!, me) < AHEAD) i++; goal = steps[i] ?? to; }
     }
     this.shown += ((goal ? 1 : 0) - this.shown) * ease;
