@@ -215,9 +215,9 @@ export function teach(adventure: Adventure, puzzle: string, by?: Player) {
 
 /** Whether someone has done what teaches these, see `MOMENTS`. */
 const HAS_DONE: Readonly<Record<keyof typeof MOMENTS, (adventure: Adventure, player: Player) => boolean>> = {
-  garden_plot: hasHarvested, planter_row: hasHarvested, long_planter: hasHarvested,
+  garden_plot: (a, p) => hasHarvested(a, p), planter_row: (a, p) => hasHarvested(a, p), long_planter: (a, p) => hasHarvested(a, p),
   pail: (a, p) => skillOf(a, p).made.length > 0,
-  pick_amber: hasMinedAmber,
+  pick_amber: (a, p) => hasMinedAmber(a, p),
   rain_chain: (a, p) => hasPut(a, p, 'garden_plot'),
 };
 /** Saved worlds that are past the moment that teaches a recipe learn it now, because nothing else would. */
