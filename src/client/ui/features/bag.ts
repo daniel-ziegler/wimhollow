@@ -14,7 +14,8 @@ import { Gift } from '../gift';
 import { cookbook, cookingPage, sortClick } from '../cooking-page';
 import { levelRow } from '../level-row';
 import { Leaves, star } from '../leaves';
-import { inOrder, onShelves } from '../recipe-order';
+import { toCraft } from '../../goals';
+import { AIM, inOrder, onShelves } from '../recipe-order';
 import { shapeDetails, shapePocket, unlearned } from '../unlearned';
 import { isPatch, kindOf } from '../kinds';
 import { looksNow, overlay, picture, SATCHEL, showKinds } from '../pictures';
@@ -101,7 +102,7 @@ const HALO = `<svg class="halo" viewBox="0 0 200 200" aria-hidden="true"><polygo
 const GLOW = `<svg class="glow" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#59b3a4"/></svg>`;
 
 /** For the workbench: what was just made flies from there to its place, and can be taken in hand at once. */
-export const handOver: { made(item: ItemId, from: DOMRect): void; takeUp(item: ItemId): void; /** The recipes that this person hasn't looked at yet. */ fresh(): RecipeId[]; looked(recipes: RecipeId[]): void; /** Opens the patchwork, for whoever has one. */ openBoard(): void; } = { made() {}, takeUp() {}, fresh: () => [], looked() {}, openBoard() {} };
+export const handOver: { made(item: ItemId, from: DOMRect): void; takeUp(item: ItemId): void; /** The recipes that this person hasn't looked at yet. */ fresh(): RecipeId[]; looked(recipes: RecipeId[]): void; /** Opens the patchwork, for whoever has one. */ openBoard(): void; /** Opens the recipe book at one of its recipes. */ showRecipe(id: RecipeId): void } = { made() {}, takeUp() {}, fresh: () => [], looked() {}, openBoard() {}, showRecipe() {} };
 
 export const bag: StartScreen = app => {
   const { game } = app, hud = document.getElementById('hud')!;
@@ -427,10 +428,10 @@ export const bag: StartScreen = app => {
   /** Whether you have a workbench, or put one down before. */
   const hasBench = () => count('workbench') > 0 || (placed?.includes('workbench') ?? false);
   function recipes() {
-    const isNew = inOrder(handOver.fresh()), hands = [...game.recipes].filter(id => byHand(game.gear, id)), rest = inOrder(game.recipes).filter(id => !isNew.includes(id) && (hasBench() || !hands.includes(id))), known = [...isNew, ...rest];
+    const aims = toCraft(game), isNew = inOrder(handOver.fresh()), hands = [...game.recipes].filter(id => byHand(game.gear, id)), rest = inOrder(game.recipes).filter(id => !isNew.includes(id) && (hasBench() || !hands.includes(id))), known = [...isNew, ...rest];
     const pocket = (id: RecipeId) => {
       const { makes } = RECIPES[id], on = chosen.includes(id), mark = isNew.includes(id), ready = canMake(id);
-      return `<button type="button" class="pocket ${ready ? 'ready' : ''} ${on ? 'chosen' : ''} ${shown === id ? 'picked' : ''} ${mark ? 'new' : ''} ${mark && arriving ? 'arrives' : ''}" data-at="recipe-${id}" data-recipe="${id}" ${game.gear && shown !== id ? `data-tip="${makes}"` : ''} aria-pressed="${shown === id}">${mark ? GLOW : ''}${picture(makes, !ready)}<span>${ITEMS[makes].name}</span>${mark ? `${spray('up')}${spray('down')}<em class="fresh">New!</em>` : ''}${on ? '<em>Gathering</em>' : ''}</button>`;
+      return `<button type="button" class="pocket ${ready ? 'ready' : ''} ${on ? 'chosen' : ''} ${shown === id ? 'picked' : ''} ${mark ? 'new' : ''} ${mark && arriving ? 'arrives' : ''} ${aims.has(id) ? 'aim' : ''}" data-at="recipe-${id}" data-recipe="${id}" ${game.gear && shown !== id ? `data-tip="${makes}"` : ''} aria-pressed="${shown === id}">${mark ? GLOW : ''}${picture(makes, !ready)}<span>${ITEMS[makes].name}</span>${mark ? `${spray('up')}${spray('down')}<em class="fresh">New!</em>` : ''}${on ? '<em>Gathering</em>' : ''}${aims.has(id) ? AIM : ''}</button>`;
     };
     return `<section class="recipes whole-names ${shown ? 'opened' : ''}"><div class="finder"><h2>Recipes</h2>${game.recipes.size ? searchField('recipe-filter', seek, 'Search your recipes') : ''}</div><div class="pockets">${seek.trim() ? matching(game.recipes, seek, pocket) : game.gear && game.recipes.size ? `${hasBench() || !hands.length ? '' : `<h3>To begin with</h3>${hands.map(pocket).join('')}`}${onShelves(rest, id => (game.recipes.has(id) ? pocket(id) : shapePocket(id, shown === id)), { name: 'New', recipes: isNew }, unlearned(game))}` : `${known.map(pocket).join('')}${empty(known.length, RECIPE_POCKETS)}`}</div>${shown ? game.recipes.has(shown) ? details(shown) : shapeDetails(shown, game.intro, CROSS) : game.recipes.size ? '<p class="makes none">Click a recipe to see what it makes.</p>' : ''}</section>`;
   }
@@ -686,6 +687,12 @@ export const bag: StartScreen = app => {
     if (slot) { leaveBench(); take(Number(slot.dataset.slot)); (document.activeElement as HTMLElement | null)?.blur(); }
   });
   satchel.addEventListener('click', () => { leaveBench(); toggle(); });
+  handOver.showRecipe = id => {
+    leaveBench();
+    if (chest()) show(false);
+    show(true); bagShut = false; page = 'recipes'; shown = id; dish = null; draw();
+    main.querySelector(`[data-recipe="${id}"]`)?.scrollIntoView({ block: 'center' });
+  };
   /** Opens the bag or closes everything. While only something beside it is open, the bag comes back. */
   function toggle() { if (open && bagShut) { bagShut = false; draw(); } else show(!open); }
   // Everything you can wear is among the weapons.

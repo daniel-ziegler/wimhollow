@@ -2,7 +2,8 @@
 import { enoughFor, needsFor, type CraftingNews } from '../../../rules/features/crafting';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
 import { givesFor, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, replacedBy, toolSlotOf, wearOf, type ItemId, type Recipe, type RecipeId } from '../../../rules/items';
-import { inOrder, onShelves } from '../recipe-order';
+import { toCraft } from '../../goals';
+import { AIM, inOrder, onShelves } from '../recipe-order';
 import { madeRow, matching, recipeOf, searchField, wayBack } from '../recipe-needs';
 import { kindLine, onlyOne, tipBody } from '../tip';
 import { underlined } from '../words';
@@ -83,10 +84,10 @@ export const crafting: StartScreen = app => {
     card.hidden = !shown;
     if (shown) drawCard(shown);
     // After the card, because it takes its room first.
-    const focused = pockets.contains(document.activeElement);
+    const focused = pockets.contains(document.activeElement), aims = toCraft(game);
     const pocket = (id: RecipeId) => {
       const { makes } = RECIPES[id], enough = enoughFor(game.bag, id) > 0, mark = fresh.includes(id);
-      return `<button type="button" class="pocket ${enough ? 'ready' : ''} ${id === shown ? 'chosen' : ''} ${mark ? 'new' : ''}" data-recipe="${id}" aria-pressed="${id === shown}">${picture(makes, !enough)}<span>${ITEMS[makes].name}</span>${mark ? '<em class="fresh">New!</em>' : ''}</button>`;
+      return `<button type="button" class="pocket ${enough ? 'ready' : ''} ${id === shown ? 'chosen' : ''} ${mark ? 'new' : ''} ${aims.has(id) ? 'aim' : ''}" data-recipe="${id}" aria-pressed="${id === shown}">${picture(makes, !enough)}<span>${ITEMS[makes].name}</span>${mark ? '<em class="fresh">New!</em>' : ''}${aims.has(id) ? AIM : ''}</button>`;
     };
     put(pockets, search.value.trim() ? matching(all, search.value, pocket) : game.gear ? onShelves(known.filter(id => !fresh.includes(id)), pocket, { name: 'New', recipes: known.filter(id => fresh.includes(id)) }) : known.map(pocket).join('') + '<div class="pocket none"></div>'.repeat(room(known.length) - known.length));
     if (focused) pockets.querySelector<HTMLElement>('.chosen')?.focus({ preventScroll: true });

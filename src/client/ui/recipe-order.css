@@ -13,3 +13,6 @@
 #bench .only:disabled { background: none; border-color: transparent; color: var(--t3); opacity: 1; }
 #bench .only[hidden] { display: none; }
 img.pale { filter: grayscale(1) brightness(1.5); opacity: .45; }
+/* What one of your goals asks for: a thin light line around it, and the goal's open circle in its corner. */
+#hud .recipes .pocket.aim::before { content: ""; position: absolute; inset: calc(-9 * var(--p)); border: max(4 * var(--p), 2px) solid rgb(255 236 170 / .7); border-radius: calc(34 * var(--p)) calc(34 * var(--p)) calc(54 * var(--p)) calc(54 * var(--p)); pointer-events: none; }
+#hud .recipes .pocket .goal { position: absolute; z-index: 1; right: calc(12 * var(--p)); top: calc(26 * var(--p)); width: max(24 * var(--p), .7rem); height: max(24 * var(--p), .7rem); box-sizing: border-box; border: max(4 * var(--p), 2px) solid #ffecaa; border-radius: 50%; background: rgb(29 24 48 / .35); }
