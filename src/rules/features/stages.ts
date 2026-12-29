@@ -141,7 +141,7 @@ export const STAGES: readonly Stage[] = [
   {
     id: 'bellwether', name: 'The Tollstorm', about: 'The boss on the mountain', at: a => below(ram(a), 13), level: 7, xp: 120, solves: ['mole-1'], learns: ['edelweiss_spear', 'clover_boots'],
     gets: { sky_bell: 1, moonsliver: 1, pick_silver: 1 }, gone: ['thorn_sword', 'pick_amber'], wears: { weapon: 'moonsliver' },
-    bag: { birch_wood: 10, branch: 14, stone: 16, reed: 6, thistle_tuft: 8, glow_gem: 10, amber: 6, glowcap: 6, soft_fur: 4, cloud_wool: 3, dawnsilver: 8, ice_shard: 3, whirl_feather: 3, starberry: 6 },
+    bag: { birch_wood: 10, branch: 14, stone: 16, reed: 6, thistle_tuft: 8, glow_gem: 10, amber: 6, glowcap: 6, soft_fur: 4, cloud_wool: 3, dawnsilver: 8, whirl_feather: 3, starberry: 6 },
   },
   { id: 'after-bellwether', name: 'All bosses beaten', about: 'Explore, craft and solve the puzzles left', at: a => below(ram(a), 10), beats: 'bellwether', just: true, xp: 220, gets: { storm_pearl: 1, yellow_pendant: 1 } },
   { id: 'ending', name: 'The end of the alpha', about: 'Go to the round gate in the market with Wim', at: a => (a.land.map.market === 'large' ? fromMarket(7.7, 19) : fromMarket(TOWER.r - 1.6, TOWER.u + 2.6)), market: 'seen' },

@@ -56,6 +56,8 @@ it('gives whoever begins with the last puzzle all that a sword takes', () => {
   // Whoever has a sword needs none of what they left out. They have the tufts already that the imps would drop.
   w.adventure.give(w.ada, { thorn_sword: 1 }); w.wait(600);
   expect(w.step()).toBe('boots');
+  // No thistle cub lives near before the Seamantis, so there would be no way to the boots.
+  expect(w.adventure.bag(w.ada).soft_fur).toBe(1);
   expect(knows(w, 'builders_wand', 'storage_chest')).toEqual([]);
   // What wakes the Seamantis comes only when she is next.
   expect(w.adventure.bag(w.ada).golden_thimble).toBeUndefined();
