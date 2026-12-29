@@ -89,3 +89,8 @@ body { --down: max(0px, var(--newer, 0px) - 2.75rem); }
 .only-play :is(#newer, #side, .feel-strip, #write-note) { display: none !important; }
 #show-tools { display: none; position: fixed; z-index: 12; top: max(.5rem, env(safe-area-inset-top)); left: max(.8rem, env(safe-area-inset-left)); min-height: 2rem; padding: .1rem .7rem; background: rgb(24 28 52 / .6); color: #fff8e4; font: 700 .8rem Nunito, sans-serif; }
 .only-play:not(.in-bag) #show-tools { display: block; }
+/* On /?test=rest a stage of the game has no sides, but its map stands at the left, below the bar and what is open under it. */
+.trying-rest:not(.trying-feel) #side { top: calc(max(.5rem, env(safe-area-inset-top)) + var(--newer, 0px) + .6rem); }
+.trying-rest #newer .bar { width: min(68rem, calc(100vw - 15.5rem)); }
+.trying-rest #newer p { flex: 1 1 11rem; min-width: 0; }
+@media (max-width: 740px) { .trying-rest #newer .bar { width: calc(100vw - 11.2rem); max-width: none; padding: .4rem .5rem .4rem .7rem; border-radius: 1rem; } }

@@ -112,7 +112,7 @@ export const WEAPONS = {
     { time: 350, contact: 184, damage: 7.5, stagger: 5, push: 1, pull: 0.1 },
     { time: 375, contact: 178, damage: 7.5, stagger: 5, push: 1, pull: 0.1 },
     { time: 920, contact: 430, damage: 23, stagger: 30, push: 5.5, pull: 0.45, reach: 2.3, line: 0.55, charges: true },
-  ], special: { time: 460, contact: 225, damage: 10, stagger: 6, push: 1.5, pull: 0.1, reach: 5.5, charges: true, afar: true } },
+  ], special: { time: 520, contact: 285, damage: 10, stagger: 6, push: 1.5, pull: 0.1, reach: 5.5, charges: true, afar: true } },
   /** Up from one side and up from the other, nearly all around, but for right behind, and then down in front with everything they have. The one before the last pushes only a little, so that whoever it hit still stands where the last comes down. The special spins with it, see twirl.ts: its numbers are for one cut of each turn, and its time is for all turns together. */
   frostfang: { reach: 2.2, arc: 2.1, most: 10, hearts: 0, from: 5.2, moves: [
     { time: 730, contact: 370, damage: 18, stagger: 13, push: 2.4, pull: 0.35, charges: true },
@@ -134,9 +134,9 @@ export const WEAPONS = {
   ], special: { time: 700, contact: 260, damage: 8, stagger: 5, push: 0, pull: 0, reach: 9, charges: true } },
   /** See cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
   cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, moves: [
-    { time: 450, contact: 165, damage: 6.3, stagger: 5, push: 0, pull: 0, charges: true },
-    { time: 970, contact: 485, damage: 11.7, stagger: 12, push: 0, pull: 0, reach: 8.5, charges: true },
-  ], special: { time: 640, contact: 250, damage: 12.6, stagger: 14, push: 9, pull: 0, reach: 3.2, charges: true } },
+    { time: 450, contact: 165, damage: 5, stagger: 5, push: 0, pull: 0, charges: true },
+    { time: 970, contact: 485, damage: 9.4, stagger: 12, push: 0, pull: 0, reach: 8.5, charges: true },
+  ], special: { time: 640, contact: 250, damage: 10, stagger: 14, push: 9, pull: 0, reach: 3.2, charges: true } },
   /** It takes both hands. Two quick stabs, a longer one, and a bigger one. You walk almost as fast as ever. The special is up to three stabs in a dash, and spear.ts says how many. */
   edelweiss_spear: { reach: 2.95, arc: 1.7, most: 8, hearts: 0, from: 6.8, line: 0.5, tip: { from: 0.6, harder: 1.5 }, walks: 0.88, moves: [
     { time: 340, contact: 130, damage: 8, stagger: 6, push: 0.8, pull: 0.35 },

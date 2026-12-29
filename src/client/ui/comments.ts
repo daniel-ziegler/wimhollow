@@ -1,7 +1,7 @@
 // The list at the left with what became of your comments (docs/notes.md): sent, seen, being worked on, ready to test.
 // Once a change is online, one click loads it in the same spot with the same gear, and then asks about exactly that comment.
 import { ANSWERS_PATH, MINE, type Followed, type MyNotes, type NoteState } from '../../rules/notes';
-import { query, TEST } from '../address';
+import { REST, query, TEST } from '../address';
 import { VERSION, fetchPage, reloadAndReturn } from '../still';
 import { kept } from './pane';
 import { mine } from './mine';
@@ -14,7 +14,7 @@ const SAYS: Record<NoteState, string> = { sent: 'Sent', seen: 'Seen by Claude', 
 
 const SMALL_SCREEN = matchMedia('(max-width: 740px), (max-height: 500px)');
 /** What this page tries, for Claude to know that somebody is waiting. */
-const TRYING = TEST === null ? '' : TEST || query.get('about') || 'something';
+const TRYING = REST !== null ? REST : TEST === null ? '' : TEST || query.get('about') || 'something';
 
 interface Answers { say(text: string): void; /** Whether it arrived. */ good(note: Followed): Promise<boolean>; work(note: Followed): void }
 
@@ -106,7 +106,7 @@ export class Comments {
     row.append(name, state, ...(n.title ? [text] : []));
     if (n.answer) { const answer = document.createElement('p'); answer.textContent = `Claude: ${n.answer}`; row.append(answer); }
     // This page may be older than the change.
-    if (n.state === 'ready' && __MADE__ < n.made && TEST !== null) state.textContent = 'Ready. Press “Load the latest” at the top';
+    if (n.state === 'ready' && __MADE__ < n.made && (TEST ?? REST) !== null) state.textContent = 'Ready. Press “Load the latest” at the top';
     else if (n.state === 'ready' && __MADE__ < n.made) { const b = press('Load it', () => void this.load(n, b)); }
     else if (n.state === 'ready') {
       press('Feels good', () => void this.good(n)); press('Not yet', () => this.o.work(n)); press('Already answered', () => this.done(n.id));
