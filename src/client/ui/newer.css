@@ -102,3 +102,5 @@ body { --down: max(0px, var(--newer, 0px) - 2.75rem); }
 .trying-rest #newer .bar { width: min(68rem, calc(100vw - 15.5rem)); }
 .trying-rest #newer p { flex: 1 1 11rem; min-width: 0; }
 @media (max-width: 740px) { .trying-rest #newer .bar { width: calc(100vw - 11.2rem); max-width: none; padding: .4rem .5rem .4rem .7rem; border-radius: 1rem; } }
+/* Comments from the lists go through N, so the players' own button would only ask for the same twice. */
+:is(.trying-feel, .trying-rest) #side #report-way { display: none; }
