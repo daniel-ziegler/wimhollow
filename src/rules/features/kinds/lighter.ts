@@ -59,7 +59,7 @@ export const NEW_IMP: Kind = Object.defineProperties({
 export const cutOf = (size: number) => ({ far: IMPS.far * size, arc: IMPS.arc });
 
 /** The Whirligill: a heavy blow while it spins bats it away, and it bowls over the enemies it meets. That, a tree or a wall makes it dizzy. Batted into nothing, it comes right back.
- * flies: how many tiles a heavy blow sends it, in `flight`. Any other hit while it spins makes it hop back, `most` tiles just before it reaches somebody and `least` when it is still further away or was hit a moment ago. */
+ * flies: how many tiles a heavy blow sends it, in `flight`. Any other hit while it spins makes it hop back, `most` tiles just before it reaches somebody and `least` when it is still further away or was hit a moment ago. A hit while it winds up or is dizzy shoves it `least` tiles too, so that none looks ignored. */
 export const TOPS = { hp: 18, damage: 12, batted: 20, rallies: 1, flies: 3.4, flight: 500, least: 1, most: 2.2 };
 /** How well timed a hit on it is, from 0 to 1: it is best when it has almost reached somebody. Where people see it, which is a little late. */
 const timed = ({ memory }: Imp) => Math.max(0, Math.min(1, 1 - ((memory.gap ?? Infinity) - WHIRL.touch) / 1.2));
@@ -73,6 +73,14 @@ export const NEW_WHIRL: Kind = Object.defineProperties({
       const again = memory.clock! < (memory.back ?? 0), far = again ? TOPS.least : TOPS.least + (TOPS.most - TOPS.least) * timed(imp);
       memory.struck = memory.clock!;
       hopBack(imp, angle, { speed: 2000 * far / HOP, time: HOP });
+      return true;
+    }
+    if (gear && (was === 'wind' || was === 'tired')) {
+      const sore = was === 'tired' ? WHIRLIGILL.struck!(imp, angle, was, hit, gear, full) : true;
+      if (sore !== true) return sore;
+      // As far as it slides before it stands again, see `slow` in think().
+      const speed = TOPS.least * (was === 'wind' ? 13.5 : 10.5);
+      imp.vx = Math.sin(angle) * speed; imp.vz = Math.cos(angle) * speed; memory.shoved = 1;
       return true;
     }
     if (was !== 'rush' || !isHeavy(hit)) return WHIRLIGILL.struck!(imp, angle, was, hit, gear, full);
