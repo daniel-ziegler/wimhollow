@@ -244,7 +244,7 @@ export class Tip {
     const { card } = this, page = coarse() ? null : on.closest('.patchwork'), gains = page?.querySelector('.sum'), board = page?.querySelector('.field')?.getBoundingClientRect();
     card.classList.remove('tight', 'docked', 'long'); card.style.width = card.style.maxWidth = card.style.maxHeight = '';
     this.tells(null);
-    if (!page || !gains || !board) return false;
+    if (!page || !gains || !board) return this.docksInBag(on);
     card.classList.add('docked');
     const place = gains.getBoundingClientRect(), inGains = gains.contains(on), beside = place.left >= board.right - 1;
     if (!inGains) this.tells(page);
@@ -259,6 +259,17 @@ export class Tip {
     const under = beside || inGains ? place.left : Math.max(place.left, Math.min(around.left + around.width / 2 - wide / 2, place.right - wide));
     card.style.left = `${under}px`; card.style.top = `${Math.max(first, Math.min(top, innerHeight - 8 - tall))}px`;
     if (!inGains) this.ties(on, page);
+    return true;
+  }
+  /** The bag has such a place too, beside its pockets, for all that can be moved while it is open: no pocket is ever covered. */
+  private docksInBag(on: HTMLElement): boolean {
+    const { card } = this, place = coarse() || !on.closest('#bag .pane, #hotbar, #worn') ? undefined : document.querySelector('#bag [data-tips]')?.getBoundingClientRect();
+    if (!place?.width) return false;
+    card.style.width = card.style.maxWidth = `${place.width}px`; card.style.left = `${place.left}px`;
+    const room = innerHeight - 8 - place.top, fits = () => card.offsetHeight <= room, text = card.querySelector<HTMLElement>('.tip-text');
+    if (!fits()) card.classList.add('tight');
+    if (text && !fits()) shrink(text, fits);
+    card.style.top = `${Math.max(8, Math.min(place.top, innerHeight - 8 - card.offsetHeight))}px`;
     return true;
   }
   /** The page whose gains make way for it. */
