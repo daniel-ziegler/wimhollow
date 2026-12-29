@@ -8,6 +8,7 @@ import type { Picks } from '../../rules/features/look';
 import { ADVENTURES, HOME, isLandName, LANDS, type LandName } from '../../rules/lands';
 import type { WorldMap } from '../../rules/map';
 import { nameKey, type ClientMessage, type ServerMessage } from '../../rules/protocol';
+import { beginWith, type NewWorld } from '../../server/new-world';
 import { moveLand } from '../../server/move-land';
 import { Room } from '../../server/room';
 import { realTime, usual } from '../pace';
@@ -49,7 +50,7 @@ export class Solo {
   private last = performance.now();
 
   /** map: the land that the page has already made, and its name. */
-  constructor(private readonly id: string, private readonly map: WorldMap, private readonly landName: LandName, private readonly events: Events) {
+  constructor(private readonly id: string, private readonly map: WorldMap, private readonly landName: LandName, private readonly events: Events, /** What a new world begins with, if the build worked it out. */ private readonly begins: NewWorld | null = null) {
     void this.open().catch((error: unknown) => this.refused(error));
   }
 
@@ -90,9 +91,11 @@ export class Solo {
   }
 
   private begin() {
-    const { rows, landName } = this, { save, wild, adventure, db } = keepIn(rows, landName);
+    const { rows, landName, begins } = this, isNew = rows.get('land', 'name') === undefined, { save, wild, adventure, db } = keepIn(rows, landName);
     const landOf = (name: LandName) => (name === landName ? this.map : LANDS[name]());
     const map = moveLand(db, landName, wild, save, adventure, landOf) ?? landOf(wild.land);
+    // Working out where everything lies takes seconds, so a new world begins with what the build made. Without it, or if it is of no use, the rules do it.
+    if (isNew && begins) try { beginWith(begins, HOME, db, wild, adventure); } catch (error) { console.warn('What was made ahead was no use, so it is made here', error); }
     const extra = { ...ADVENTURES[HOME]!, save: adventure, random: Math.random, solo: true, moment: clock, failed: (what: string, error: unknown) => console.error(`Error in ${what}`, error), startOver: () => void this.startOver(), bringBack: () => { void this.bringBack(); return null; } };
     this.room = new Room(map, save, () => Date.now(), wild, extra);
     this.enter();

@@ -32,18 +32,21 @@ function slab(outline: readonly THREE.Vector2[], from: number, to: number, tones
 const mossy = (amount: number) => (c: Corner) => { if (c.n.y > 0.3 && noise(c.p.x * 1.6 + 5, c.p.z * 1.6 + 2, 981) > 1 - amount) tint(c, MOSS, 0.8); };
 
 /** What every one of them has: a round stone in the ground with a dark floor, and cut stones around its edge. */
-function around(R: number) {
+function* aroundSlowly(R: number): Generator<void, { solid: Shape[]; runes: Shape[] }> {
   const solid: Shape[] = [], runes: Shape[] = [];
   solid.push(soft(turned([[0, -1.3], [R - 0.05, -1.3], [R - 0.02, -0.7], [R - 0.04, -0.2], [R - 0.07, -0.1], [R - 0.14, -0.07], [R - 0.5, -0.066], [0, -0.066]], 60, 72), GROOVE, c => { if (c.n.y < 0.4) { const q = noise(Math.atan2(c.p.x, c.p.z) * 9, c.p.y * 3, 982); if (q > 0.55) toward(c, new THREE.Color(0x4f7a55), 0.7); } }));
   // The stones around it. Every second one has a mark.
   const many = 26;
   for (let i = 0; i < many; i++) {
+    if (i % 4 === 0) yield;
     const a = i / many * TAU, b = (i + 1) / many * TAU - 0.03, r0 = R - 0.42, r1 = R + 0.02 * noise(i, 3, 986), arc = (r: number, back: boolean) => Array.from({ length: 6 }, (_, k) => { const t = a + (b - a) * (back ? 1 - k / 5 : k / 5); return new THREE.Vector2(Math.sin(t) * r, Math.cos(t) * r); });
     solid.push(slab([...arc(r0, false), ...arc(r1, true)], -0.35, 0.05 + 0.02 * noise(i * 3, 8, 987), RING, mossy(0.3), 0.04));
     if (i % 2) runes.push(...rune(i, (a + b) / 2, (r0 + r1) / 2));
   }
   return { solid, runes };
 }
+function finished<T>(work: Generator<void, T>): T { for (;;) { const part = work.next(); if (part.done) return part.value; } }
+const around = (R: number) => finished(aroundSlowly(R));
 /** The round stone that stacked stones stand on: paved, with nothing on it that people have to understand. */
 export function paved(R: number) {
   const { solid, runes } = around(R), glow: Shape[] = [], out = R - 0.45;
@@ -56,10 +59,11 @@ export function paved(R: number) {
   return { solid: join(solid), glow: join(glow), runes: join(runes) };
 }
 /** The round stone with its beds, and everything on it that never moves. rune: the marks around it, which light up when the puzzle is solved. */
-export function disc(garden: Garden) {
-  const { board } = garden, here = hereIn(garden), { solid, runes } = around(topOf(garden)), glow: Shape[] = [];
+export function* discSlowly(garden: Garden): Generator<void, { solid: Shape; glow: Shape; runes: Shape }> {
+  const { board } = garden, here = hereIn(garden), { solid, runes } = yield* aroundSlowly(topOf(garden)), glow: Shape[] = [];
   // The beds are slabs, and a fence runs in the grooves between them.
-  board.beds.forEach(({ loop, middle }, n) => {
+  for (const [n, { loop, middle }] of board.beds.entries()) {
+    yield;
     const edge = loop.flatMap((c, i) => furrow(board, c, loop[(i + 1) % loop.length]!).slice(0, -1)).map(here), m = here([...middle]);
     const area = edge.reduce((s, p, i) => { const q = edge[(i + 1) % edge.length]!; return s + p.x * q.y - q.x * p.y; }, 0), side = Math.sign(area);
     const inner = edge.flatMap((p, i) => {
@@ -74,7 +78,8 @@ export function disc(garden: Garden) {
     if (n % 3 !== 1 && blob.every(p => inside(inner, p))) solid.push(bare(slab(blob, -0.03, 0.014, [0x3f7a48, 0x6ba552, 0x9cc864], undefined, 0.012)));
     if (board.mice.includes(n)) glow.push(ring(m.x, m.y, 0.3, 0.022, 0.006, FAINT));
     if (board.seeds.includes(n)) solid.push(soft(new THREE.TorusGeometry(0.235, 0.045, 8, 28).rotateX(Math.PI / 2).translate(m.x, 0.015, m.y), BRONZE));
-  });
+  }
+  yield;
   board.at.forEach((c, i) => {
     const p = here([...c]);
     if (i === board.end) {
@@ -88,8 +93,13 @@ export function disc(garden: Garden) {
     solid.push(soft(turned([[0, -0.05], [r + 0.025, -0.05], [r + 0.02, 0.03], [r, first ? 0.2 : 0.06], [r * 0.7, first ? 0.24 : 0.09], [0, first ? 0.24 : 0.09]], 10, 18).translate(p.x, 0, p.y), BRONZE));
     glow.push(ring(p.x, p.y, r * 0.42, 0.02, first ? 0.25 : 0.1, first ? LIGHT : FAINT));
   });
-  return { solid: join(solid), glow: join(glow), runes: join(runes) };
+  yield;
+  const whole = join(solid);
+  yield;
+  return { solid: whole, glow: join(glow), runes: join(runes) };
 }
+/** All of it at once. */
+export const disc = (garden: Garden) => finished(discSlowly(garden));
 /** The flag at the goal: a tall staff of bronze and a cloth with the old people's spiral on it. The cloth hangs away from the puzzle, so that it hides nothing. */
 export function goalFlag() {
   const wide = 0.86, tall = 0.56, top = 1.56, many = 14, wave = (x: number) => Math.sin(x * 7.5) * 0.055 * Math.min(1, x * 3);
@@ -173,7 +183,8 @@ export const flying = (many: number, k: number, ms: number, { waits, takes }: { 
   const a = i * 2.4 + mixed(i + 7), out = wide(a) + 0.02 + Math.min(1, f) * (0.25 + 0.55 * mixed(i + 1)), y = Math.max(0.03, 4 * f * (1 - f) * (0.35 + 0.5 * mixed(i + 5)));
   return [new THREE.Matrix4().compose(V(x + Math.sin(a) * out, y, z + Math.cos(a) * out), new THREE.Quaternion().setFromEuler(new THREE.Euler(f * 5 * mixed(i), i, Math.min(1, f) * 4)), V(1, 1, 1).multiplyScalar((0.6 + 0.9 * mixed(i + 2)) * Math.min(1, (1.6 - f) * 2)))];
 });
-/** A crumb of earth, and one with grass on it. */
-export const clods = () => [0, 1].map(k => join([stone([0, 0, 0], [0.11, 0.085, 0.1], 320 + k * 7, [0x5b3c34, 0x8a5f48, 0xb08660], k, [0, 0, 0], 12, [0x3f7a48, 0x6ba552, 0x9cc864])]));
+/** A crumb of earth, and one with grass on it. Every puzzle and cave has the same. */
+let crumbs: Shape[] | null = null;
+export const clods = (): readonly Shape[] => crumbs ??= [0, 1].map(k => join([stone([0, 0, 0], [0.11, 0.085, 0.1], 320 + k * 7, [0x5b3c34, 0x8a5f48, 0xb08660], k, [0, 0, 0], 12, [0x3f7a48, 0x6ba552, 0x9cc864])]));
 /** What the mice leave behind while magic carries them. */
 export const spark = () => bare(soft(new THREE.OctahedronGeometry(0.05, 0), LIGHT));

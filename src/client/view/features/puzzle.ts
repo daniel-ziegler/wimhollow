@@ -9,7 +9,8 @@ import { Batch, inkFill, inkLine, line } from '../ink';
 import { COLORS } from '../palette';
 import { AROUND, GARDEN_HEIGHT, type Plot } from '../forest/plot';
 import type { ThingState } from '../../../rules/things';
-import { disc, goalFlag, isAncient, lightFence, SAYS, spark, staff, stoneMouse } from './ancient';
+import { disc, discSlowly, goalFlag, isAncient, lightFence, SAYS, spark, staff, stoneMouse } from './ancient';
+import { gently } from '../ahead';
 import { rises } from './rising';
 import type { ForestView } from '../forest/forest';
 import { STYLE } from '../forest/style';
@@ -225,10 +226,10 @@ const oldShapes = () => (shares ??= { mouse: stoneMouse(), staff: staff(), goal:
 /** Where the flag of the first trail's garden comes into view: on the dirt path, from the ruin. */
 const FROM_WIM = { x: 67.6, z: 72 };
 /** One garden. `before` is the one that the flag comes from. */
-function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<typeof shared>) {
+function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | undefined, shapes: ReturnType<typeof shared>, /** The round stone of an old one, if it is there already. */ stone?: ReturnType<typeof disc>) {
   const { garden } = fencing, { board } = garden, here = hereIn(garden), place = placeIn(garden), middle = (bed: number) => here([...board.beds[bed]!.middle]);
   let fixed: THREE.BufferGeometry | null = null;
-  const group = new THREE.Group(), still = new THREE.Group(), old = isAncient(garden), made = old ? oldShapes() : null, rise = old ? rises(garden, disc(garden), SAYS.fence) : null;
+  const group = new THREE.Group(), still = new THREE.Group(), old = isAncient(garden), made = old ? oldShapes() : null, rise = old ? rises(garden, stone ?? disc(garden), SAYS.fence) : null;
   // Not marked as solid, so the shadows of the fence and the mice fall on it.
   if (!rise) for (const paint of [inkFill(), inkLine()]) { const mesh = new THREE.Mesh(fixed ??= fixtures(garden), paint); mesh.position.set(garden.x, 0, garden.z); still.add(mesh); }
   const mice = new Batch(made?.mouse.solid ?? shapes.mouse, false, line, old), seeds = new Batch(shapes.seed, false, line, old), flowers = new Batch(shapes.sunflower, false, line, old), ends = new Batch(made?.staff.solid ?? shapes.flag, !old, line, old), moles = new Batch(shapes.mole), hogs = board.hogs ? family(garden, fencing, middle) : null;
@@ -384,10 +385,16 @@ function plot(map: Things['land']['map'], fencing: Fencing, before: Fencing | un
 
 /** How far around it an old one is made ahead of when it shows, in tiles. */
 const COMES = 9;
+/** Behind the loading screen, only those up to this far from you are made. */
+const LATER = 80;
+/** How many tiles earlier than all of it its stone is begun. */
+const EARLIER = 16;
 function live(game: Game): Scene {
-  const shapes = shared(), group = new THREE.Group(), make = (i: number) => ({ i, board: FENCINGS[i]!.garden.board, scene: plot(game.land.map, FENCINGS[i]!, FENCINGS[i]!.garden.alone ? undefined : FENCINGS[i - 1], shapes) }), plots = FENCINGS.flatMap((f, i) => (f.garden.alone ? [] : [make(i)])), hedge = gates(game);
+  const shapes = shared(), group = new THREE.Group(), /** The round stones of old ones that you come near, or null while they are made. */ stones = new Map<number, ReturnType<typeof disc> | null>(), make = (i: number) => ({ i, board: FENCINGS[i]!.garden.board, scene: plot(game.land.map, FENCINGS[i]!, FENCINGS[i]!.garden.alone ? undefined : FENCINGS[i - 1], shapes, stones.get(i) ?? undefined) }), plots = FENCINGS.flatMap((f, i) => (f.garden.alone ? [] : [make(i)])), hedge = gates(game);
   /** Whether you are so close that the view is at this garden. */
   const isBy = (garden: Garden) => { const me = game.me?.shown; return !!me && Math.hypot(me.x - garden.x, me.z - garden.z) < nearEnough(garden, true); };
+  /** Behind the loading screen everything counts as near. There the old ones far away can wait, because each takes a while to make. */
+  const isLater = (garden: Garden) => { const me = game.me?.shown; return !!me && Math.hypot(me.x - garden.x, me.z - garden.z) > LATER && document.getElementById('loading') !== null; };
   let land: ForestView | null = null;
   group.add(...plots.map(p => p.scene.group), hedge.group);
   return {
@@ -395,11 +402,13 @@ function live(game: Game): Scene {
     onLand(now) { land = now; for (const p of plots) p.scene.onLand(now); },
     frame(now, elapsed, near) {
       // Only a page for trying other boards changes one.
-      plots.forEach((p, n) => { if (p.board !== FENCINGS[p.i]!.garden.board) { group.remove(p.scene.group); p.scene.gone(); p.scene.dispose(); plots[n] = make(p.i); if (land) plots[n]!.scene.onLand(land); group.add(plots[n]!.scene.group); } });
+      plots.forEach((p, n) => { if (p.board !== FENCINGS[p.i]!.garden.board) { group.remove(p.scene.group); p.scene.gone(); p.scene.dispose(); stones.delete(p.i); plots[n] = make(p.i); if (land) plots[n]!.scene.onLand(land); group.add(plots[n]!.scene.group); } });
       const states = new Map<unknown, ThingState>();
       for (const { state } of game.land.ofKind('garden')) states.set(state.board, state);
       // Those that stand alone are only made in a world that has them, and old ones only once you come near: there are twenty of them, each with a round stone of its own.
-      FENCINGS.forEach((f, i) => { const { garden } = f; if (garden.alone && (f.open || garden.lesson || isAncient(garden)) && states.has(garden.id) && (!isAncient(garden) || near === undefined || near(garden.x, garden.z, COMES)) && !plots.some(p => p.i === i)) { const plot = make(i); if (land) plot.scene.onLand(land); plots.push(plot); group.add(plot.scene.group); } });
+      FENCINGS.forEach((f, i) => { const { garden } = f; if (garden.alone && (f.open || garden.lesson || isAncient(garden)) && states.has(garden.id) && (!isAncient(garden) || near === undefined || (near(garden.x, garden.z, COMES) && !isLater(garden))) && !plots.some(p => p.i === i)) { const plot = make(i); if (land) plot.scene.onLand(land); plots.push(plot); group.add(plot.scene.group); } });
+      // Its stone takes longest, so it is made in small parts a little earlier, as you walk there.
+      if (near) FENCINGS.forEach(({ garden }, i) => { if (isAncient(garden) && states.has(garden.id) && !stones.has(i) && near(garden.x, garden.z, COMES + EARLIER) && !isLater(garden)) { stones.set(i, null); const has = () => plots.some(p => p.i === i); if (!has()) gently(discSlowly(garden), stone => stones.set(i, stone), has); } });
       for (const { scene, i } of plots) {
         const { garden } = FENCINGS[i]!;
         // One that rests isn't even in the picture's list, because Three.js walks through everything there for every picture.

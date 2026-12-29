@@ -276,11 +276,13 @@ export function drawStamps(only?: ReadonlySet<Stamp>): HTMLCanvasElement {
   /** Puts the shade into the finished drawing, which also gets darker toward the ground. */
   const deepen = (name: Stamp) => {
     const drawn = page.getImageData(cellX, cellY, CELL, CELL), { data } = drawn, under = dim.getImageData(0, 0, S, S).data, tall = SPIKES.includes(name), lying = name === 'lily' || name === 'dots';
-    for (let n = 0; n < data.length; n += 4) {
-      if (!data[n + 3]) continue;
-      const petal = data[n + 1]! / 255, up = 1 - Math.floor(n / 4 / CELL) / CELL, low = Math.min(1, up / 0.55);
-      const spike = tall ? 1 - petal + petal * (0.83 + 0.27 * Math.min(1, Math.max(0, (up - 0.22) / 0.6))) : 1;
-      data[n]! *= (1 - (1 - under[n]! / 255) * (0.75 - (tall ? 0.42 : 0.2) * petal)) * (lying ? 1 : 1 - (1 - low * low * (3 - 2 * low)) * (0.34 - 0.12 * petal)) * spike;
+    for (let row = 0, n = 0; row < CELL; row++) {
+      const up = 1 - row / CELL, low = Math.min(1, up / 0.55), dark = 1 - low * low * (3 - 2 * low), high = 0.83 + 0.27 * Math.min(1, Math.max(0, (up - 0.22) / 0.6)), less = tall ? 0.42 : 0.2;
+      for (const end = n + CELL * 4; n < end; n += 4) {
+        if (!data[n + 3]) continue;
+        const petal = data[n + 1]! / 255, spike = tall ? 1 - petal + petal * high : 1;
+        data[n]! *= (1 - (1 - under[n]! / 255) * (0.75 - less * petal)) * (lying ? 1 : 1 - dark * (0.34 - 0.12 * petal)) * spike;
+      }
     }
     page.putImageData(drawn, cellX, cellY);
   };
