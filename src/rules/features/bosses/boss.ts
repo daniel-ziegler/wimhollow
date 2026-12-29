@@ -1,6 +1,6 @@
 // What the bosses after the Wartlock have in common: health that grows with the players near, a stagger bar, walking, and pauses between attacks.
 // The numbers here are the Wartlock's, as they ended up after many rounds of playing: see TOAD in ../toad.ts.
-import { RARE_ODDS, RARER, TROPHIES } from '../drops';
+import { RARE_ODDS, TROPHIES } from '../drops';
 import { BOSS_SILK } from '../silk';
 import type { Adventure, Note } from '../../adventure';
 import type { Player } from '../../world';
@@ -227,7 +227,7 @@ export abstract class Boss {
   private opens(p: Player) { return this.canWake(p) && (this.adventure.bag(p)[this.key] ?? 0) > 0; }
   /** What someone gets, and what they are told: a part of their own, or gem fruit once they have one or made it into something. Add to `items` for more. */
   protected gifts(p: Player): { items: Items; says: string } {
-    const { item, makes, says, pendant } = this.gift, bag = this.adventure.bag(p), lacks = pendant && !bag[pendant] ? pendant : null, more = { ...(lacks && { [lacks]: 1 }), ...BOSS_SILK }, trophy = RARER.on && this.adventure.random() < RARE_ODDS.boss, hangs = lacks ? `It wore a ${ITEMS[lacks].name}, which is yours now. ` : '';
+    const { item, makes, says, pendant } = this.gift, bag = this.adventure.bag(p), lacks = pendant && !bag[pendant] ? pendant : null, more = { ...(lacks && { [lacks]: 1 }), ...BOSS_SILK }, trophy = this.adventure.random() < RARE_ODDS.boss, hangs = lacks ? `It wore a ${ITEMS[lacks].name}, which is yours now. ` : '';
     return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { ...more, glow_gem: BOSS.gems, ...(trophy && { [TROPHIES[this.kind]]: 1 }) }, says: `${hangs}You got ${BOSS.gems} × ${ITEMS.glow_gem.name}${trophy ? ` and a ${ITEMS[TROPHIES[this.kind]].name}` : ''}.` } : { items: { ...more, [item]: 1 }, says: hangs + says };
   }
   private reward(p: Player) {
