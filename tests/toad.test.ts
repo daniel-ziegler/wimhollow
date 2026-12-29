@@ -129,7 +129,10 @@ describe('the Wartlock at home', () => {
     step(2); while (toad.rest > 1) step();
     adventure.moveTo(ada, toad.x, toad.z + 7.5); adventure.moveTo(ben, toad.x - 8, toad.z); halveToad(adventure);
     // It aims at Ada. Ben runs up to it just as it begins to charge.
-    until('fire'); adventure.moveTo(ben, toad.x - 2.4, toad.z); for (let i = 0; i < 40 && !toad.balls.some(f => f.stopped); i++) step();
+    until('fire'); adventure.moveTo(ben, toad.x - 2.4, toad.z);
+    // Ada's circle is at her feet at once, wherever it still looks.
+    toad.facing = Math.PI; step(2); expect(Math.hypot(toad.aim.x - ada.x, toad.aim.z - ada.z)).toBeLessThan(0.5);
+    for (let i = 0; i < 40 && !toad.balls.some(f => f.stopped); i++) step();
     const spot = { ...toad.balls.find(f => f.stopped)!.to };
     expect(Math.hypot(spot.x - ben.x, spot.z - ben.z)).toBeLessThan(0.5);
     let steps = 0; while (steps < 60 && !news('burst').some(m => Math.hypot(m.x - spot.x, m.z - spot.z) < 1.2)) { step(); steps++; }
