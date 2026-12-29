@@ -8,8 +8,11 @@ import type { Scenery, WorldMap } from '../../../rules/map';
 import type { Look } from '../land';
 import { LOOK_FROM } from '../ruin/picture';
 import { fetchMountain } from '../pictures';
+import { PRETTIER } from '../prettier';
+import type { Lamp } from '../sky';
 import { areasOf, fileOf, type MountainArea } from './areas';
 import { Breeze } from './breeze';
+import { CRYSTAL_LAMPS } from './crystals';
 import { groundReady, hasGround, heightAt } from './ground';
 import type { Tread } from '../forest/tread';
 import { Flowers } from './flowers';
@@ -192,6 +195,9 @@ ${area ? /* glsl */`
 
   /** Makes room for the ground of a garden, which lies flat. One at a time. Returns how to take it back. */
   makeRoom(x: number, z: number, radius: number) { const { u, v } = onMountain(x, z), { value } = this.plot; value.set(u, v, radius); return () => { value.z = 0; }; }
+
+  /** What shines up here at night. */
+  get lamps(): readonly Lamp[] { return this.climb && PRETTIER.crystals ? CRYSTAL_LAMPS : []; }
 
   private get forests() { return this.climb ? this.areas.map(a => a.trees) : [this.trees, ...this.areas.map(a => a.trees)]; }
   firsNear(x: number, z: number, far: number) { return this.forests.flatMap(trees => trees.near(x, z, far)); }
