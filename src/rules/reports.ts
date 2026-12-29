@@ -33,3 +33,6 @@ export function readDone(body: string): { id: number; done: boolean } | null {
   const { id, done } = parsed(body) ?? {};
   return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 && typeof done === 'boolean' ? { id, done } : null;
 }
+
+/** The prototype's address for the alpha's own, or empty for any other, such as a domain of its own. */
+export const prototypeOfAlpha = (host: string): string => { const team = /^(?:wimhollow-play|alpha-wimhollow)(\.[a-z0-9-]+\.workers\.dev)$/.exec(host)?.[1]; return team ? `https://prototype-wimhollow${team}` : ''; };

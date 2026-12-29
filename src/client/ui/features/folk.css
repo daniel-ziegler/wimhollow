@@ -20,6 +20,13 @@
 #folk-bar footer button { min-height: 38px; padding: 0 .6rem; border: 0; background: none; color: #cfeee4; font-size: .9rem; }
 #folk-bar footer button:hover { color: #ffdf86; }
 #folk-bye { margin-left: auto; }
+/* What you can say, to pick from. */
+#folk-bar #folk-picks { flex-direction: column; gap: .35rem; counter-reset: pick; }
+#folk-picks button { min-height: 42px; padding: .35rem .9rem; font: 600 1rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; text-align: left; counter-increment: pick; }
+#folk-picks button::before { content: counter(pick) '. '; color: #75646c; }
+#folk-picks .turns { background: none; border-color: #cfeee4; color: #cfeee4; }
+#folk-picks .turns::before { color: inherit; }
+#folk-bar.picks.busy #folk-picks { opacity: .5; }
 #hud:has(#folk-bar:not([hidden])) :is(#hotbar, #worn) { visibility: hidden; }
 body.reading :is(#folk-says, #folk-bar), body.at-garden :is(#folk-says, #folk-bar) { display: none; }
 @media (prefers-reduced-motion: reduce) { #folk-says.waits { animation: none; } }

@@ -1,7 +1,9 @@
 // A world of one's own: the same Room that the server runs, in this page, with one person in it. What changes in it is kept in this browser
 // within a second (keep.ts, worlds.ts), so closing the page needs no goodbye. On the outside it is like Connection.
+import { START } from '../address';
 import { STEP_MS } from '../../rules/config';
 import { WAS_RESET, WAS_RETURNED } from '../../rules/features/testing';
+import type { Difficulty } from '../../rules/features/difficulty';
 import type { Picks } from '../../rules/features/look';
 import { ADVENTURES, HOME, isLandName, LANDS, type LandName } from '../../rules/lands';
 import type { WorldMap } from '../../rules/map';
@@ -26,7 +28,7 @@ const YOU = 'You', LOOK = `note look:${nameKey(YOU)}`;
 /** How soon a change is saved, and how soon it is tried again when that didn't work, in milliseconds. */
 const SOON_MS = 300, AGAIN_MS = 5000;
 const FIRST_TITLE = 'My world';
-const again = () => location.reload(), toStart = () => location.assign('/');
+const again = () => location.reload(), toStart = () => location.assign(START);
 const newHolder = () => [...crypto.getRandomValues(new Uint8Array(8))].map(n => n.toString(16).padStart(2, '0')).join('');
 
 export class Solo {
@@ -50,6 +52,10 @@ export class Solo {
   constructor(private readonly id: string, private readonly map: WorldMap, private readonly landName: LandName, private readonly events: Events) {
     void this.open().catch((error: unknown) => this.refused(error));
   }
+
+  /** How hard fights are, for the menu. */
+  get difficulty(): Difficulty { return this.room?.difficulty ?? 'normal'; }
+  set difficulty(to: Difficulty) { if (this.room && !this.over) this.room.difficulty = to; }
 
   send(message: ClientMessage): boolean {
     if (!this.guest || this.over) return false;

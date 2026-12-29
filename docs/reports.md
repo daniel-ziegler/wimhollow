@@ -10,4 +10,6 @@ A small round button with a flag beside the music button opens a window for a fe
 
 **Limits:** 5 in 10 minutes from one network (counted in memory, so it begins again if nobody sent or read anything for a minute or two), 300 in 24 hours from everyone, and the newest 5,000 are kept (`OFTEN`, `KEEPS`).
 
+The alpha for strangers has a server of its own, which does nothing but this (`docs/deploy.md`, "The alpha").
+
 They are in a `NoteHost` named `reports` (`server/report-save.ts`), apart from the notes and from every world, so no reset touches them.
