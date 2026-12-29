@@ -296,13 +296,16 @@ export class Dens {
   private size(den: Den): number { return den === this.first ? (isIntro(this.adventure) ? this.usual(den) : WIDE.later) : manyIn(this.adventure, this.usual(den)); }
   private usual(den: Den): number {
     if (den.crew && !den.group) return campSize(dangerOf(this.adventure, den, this.fromStart(den)), () => this.adventure.random());
-    const { few } = this.habit(den), usualHere = isBig(den.hunt) && dangerOf(this.adventure, den, this.fromStart(den)) < RAISES ? HUNTS[den.region!.id]!.group ?? den.region!.group : den.group, group = usualHere ?? this.habit(den).group, sum = group.reduce((a, b) => a + b, 0);
+    const { few } = this.habit(den), usualHere = isBig(den.hunt) && !this.isRaised(den) ? HUNTS[den.region!.id]!.group ?? den.region!.group : den.group, group = usualHere ?? this.habit(den).group, sum = group.reduce((a, b) => a + b, 0);
     let left = this.adventure.random() * sum;
     const i = group.findIndex(share => (left -= share) < 0), many = i < 0 ? group.length : i + 1;
     if (den.crew && !den.hunt) return Math.max(CAMPS.few, many);
     return !den.group && this.fromStart(den) < (few ?? 0) ? Math.min(2, many) : many;
   }
 
+  /** The big camps that are really big now: below the danger RAISES they are like any other home. */
+  bigOnes(): Den[] { return this.all.filter(d => this.isRaised(d)); }
+  private isRaised(den: Den): boolean { return isBig(den.hunt) && dangerOf(this.adventure, den, this.fromStart(den)) >= RAISES; }
   /** How long after the last one was beaten it is full again. */
   backOf(den: Den): number { return isBig(den.hunt) ? den.hunt.back : den.hunt ? HUNT_BACK : den === this.first ? WIDE.soon : DENS.back; }
   /** One of its enemies was beaten. */

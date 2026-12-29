@@ -33,8 +33,9 @@ export function luckyFind(adventure: Adventure, player: Player): ItemId | null {
   const bag = adventure.bag(player), left = LUCKY.items.filter(item => !bag[item] && (!adventure.gear || isPatchTime(adventure, player, item)) && (item !== 'acorn_rattle' || FOR_ROLES.some(role => bag[role])));
   return left[Math.floor(adventure.random() * left.length)] ?? null;
 }
-/** What this person gets for an enemy that was just beaten. rank: a higher tier always drops its thing, more of them, and rare finds more often. rare: this part of the usual chance for its rarer thing (`rare` in hunts.ts). */
-export function dropsFor(adventure: Adventure, player: Player, kind: ImpKind, rank = 0, rare = 1): ItemId[] {
+const USUAL = { rare: 1, silk: 1 } as const;
+/** What this person gets for an enemy that was just beaten. rank: a higher tier always drops its thing, more of them, and rare finds more often. fewer: this part of the usual chance for its rarer thing and for silk, as in a big camp (hunts.ts). */
+export function dropsFor(adventure: Adventure, player: Player, kind: ImpKind, rank = 0, fewer: { readonly rare: number; readonly silk: number } = USUAL): ItemId[] {
   const usual = DROPS[kind], tasty = INGREDIENTS_OF[kind], found: ItemId[] = [], { finds, lucky: better } = powerOf(kind, rank), tier = tierOf(rank);
   const isFirst = (item: ItemId) => { const met = `drops:${item}:${adventure.key(player)}`, first = adventure.recall(met) !== true; if (first) adventure.remember(met, true); return first; };
   if (usual) {
@@ -42,9 +43,9 @@ export function dropsFor(adventure: Adventure, player: Player, kind: ImpKind, ra
     if (first || finds || adventure.random() < AGAIN) found.push(...Array<ItemId>(Math.max(1, finds)).fill(usual));
   }
   if (tasty && (isFirst(tasty) || isFrom('elite', rank) || adventure.random() < TASTY)) found.push(tasty);
-  const chance = ((RARE_ODDS as { readonly [tier: string]: number })[tier] ?? 0) * rare;
+  const chance = ((RARE_ODDS as { readonly [tier: string]: number })[tier] ?? 0) * fewer.rare;
   if (chance && adventure.random() < chance) found.push(RARE_DROPS[kind]);
-  found.push(...silkFor(adventure, player, tier, levelOfChampion(rank)));
+  found.push(...silkFor(adventure, player, tier, levelOfChampion(rank), fewer.silk));
   const lucky = adventure.random() < LUCKY.chance + better ? luckyFind(adventure, player) : null;
   return lucky ? [...found, lucky] : found;
 }

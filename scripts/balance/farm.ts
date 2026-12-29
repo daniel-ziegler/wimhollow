@@ -11,6 +11,7 @@ import { IMP_KIND_IDS, type ImpKind } from '../../src/rules/features/kinds';
 import { tierOf } from '../../src/rules/features/kinds/ranks';
 import { isBig } from '../../src/rules/features/hunts';
 import { RARE_ODDS } from '../../src/rules/features/rarer';
+import { silkOf } from '../../src/rules/features/silk';
 import { LANDS, WORLDS } from '../../src/rules/lands';
 import { World } from '../../src/rules/world';
 import { fight, GEAR, mean, quiet, random } from './camp-fight';
@@ -35,7 +36,7 @@ function lasts(foes: readonly Foe[], people: number) {
 /** Seconds until somebody has this much of their health back. */
 const restFor = (part: number) => (part <= 0 ? 0 : HERO.rest / 1000 + part / HERO.heals * HERO.heal / 1000);
 
-type Row = { perMinute: number; rare: number; hurt: number; round: number; at: Den; homes: number };
+type Row = { perMinute: number; /** For each person, counted in Pale silk. */ silk: number; rare: number; hurt: number; round: number; at: Den; homes: number };
 for (let seed = 1; seed <= SEEDS; seed++) {
   let now = 1e12;
   const luck = random(seed * 7001 + 3), adventure = new Adventure(new World(land as never), NEW_ADVENTURE, { now: () => now, random: luck, ...quiet() } as never, true, true);
@@ -46,7 +47,7 @@ for (let seed = 1; seed <= SEEDS; seed++) {
   const fill = (den: Den): Foe[] => { const ranks = dens.ranksOf(den, inner.size(den), true); return ranks.map((rank, i) => ({ kind: den.crew?.[i % den.crew.length] ?? den.kind, rank })); };
   const hunt = (kind: ImpKind, start: Den, all: readonly Den[], people: number): Row => {
     const near = all.filter(d => Math.hypot(d.x - start.x, d.z - start.z) < REACH).map(den => ({ den, due: 0, foes: fill(den), last: -1 })), rounds: number[] = [], used = new Set<Den>();
-    let t = 0, health = 1, at: { x: number; z: number } = start, kills = 0, hurt = 0;
+    let t = 0, health = 1, at: { x: number; z: number } = start, kills = 0, hurt = 0, silk = 0;
     while (t < MINUTES * 60) {
       let best: (typeof near)[number] | null = null, most = -1, when = 0;
       for (const home of near) {
@@ -56,16 +57,16 @@ for (let seed = 1; seed <= SEEDS; seed++) {
       if (!best || most <= 0) break;
       const { seconds, hurt: lost } = lasts(best.foes, people), counts = when > FROM * 60;
       health = Math.max(0, Math.min(1, health + Math.max(0, when - t - HERO.rest / 1000) * HERO.heals / (HERO.heal / 1000)) - lost); t = when + seconds + PAUSE; at = best.den;
-      if (counts) { used.add(best.den); hurt += lost; for (const f of best.foes) if (f.kind === kind) kills++; if (best.last >= 0) rounds.push(t - best.last); }
+      if (counts) { used.add(best.den); hurt += lost; for (const f of best.foes) { if (f.kind === kind) kills++; silk += silkOf(tierOf(f.rank)) * (isBig(best.den.hunt) ? best.den.hunt.silk : 1); } if (best.last >= 0) rounds.push(t - best.last); }
       best.last = t; best.due = t + backOf(best.den) / 1000; best.foes = fill(best.den);
     }
     // High tiers are too rare for one hunt to say how often they come, so this asks the homes many times.
     let seen = 0, wins = 0;
     for (const den of used) for (let i = 0; i < 150; i++) for (const f of fill(den)) if (f.kind === kind) { seen++; wins += (RARE[tierOf(f.rank)] ?? 0) * (isBig(den.hunt) ? den.hunt.rare : 1); }
     const minutes = MINUTES - FROM, rare = kills * wins / Math.max(1, seen);
-    return { perMinute: kills / minutes, rare: rare / minutes, hurt: hurt / minutes, round: mean(rounds), at: start, homes: used.size };
+    return { perMinute: kills / minutes, silk: silk / minutes, rare: rare / minutes, hurt: hurt / minutes, round: mean(rounds), at: start, homes: used.size };
   };
-  const report = (r: Row) => `${r.perMinute.toFixed(1).padStart(5)} a min, rare for each after ${r.rare ? String(Math.round(1 / r.rare)).padStart(4) : '   -'} min, ${String(r.homes).padStart(2)} homes, back after ${String(Math.round(r.round)).padStart(3)} s, loses ${String(Math.round(r.hurt * 100)).padStart(3)}% health a min`;
+  const report = (r: Row) => `${r.perMinute.toFixed(1).padStart(5)} a min, rare for each after ${r.rare ? String(Math.round(1 / r.rare)).padStart(4) : '   -'} min, ${String(r.homes).padStart(2)} homes, silk ${r.silk.toFixed(1).padStart(4)} a min, back after ${String(Math.round(r.round)).padStart(3)} s, loses ${String(Math.round(r.hurt * 100)).padStart(3)}% health a min`;
   for (const kind of IMP_KIND_IDS) {
     if (only && !only.split(',').includes(kind)) continue;
     // Mixed homes count too: whoever hunts one kind goes wherever it lives.
