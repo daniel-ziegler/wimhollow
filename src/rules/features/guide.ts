@@ -8,7 +8,7 @@ import type { Adventure } from '../adventure';
 import { bestAxe } from '../chopping';
 import { cropOf } from '../crops';
 import { itemInfo, listItems, RECIPE_IDS, type Items, type RecipeId } from '../items';
-import { bestPick } from '../mining';
+import { bestPick, ORES } from '../mining';
 import { FROM_MANTIS, WITH_NEEDLE } from '../teaches';
 import { INTRO_SPOTS } from '../intro-land';
 import { FIRST_IMPS } from '../wide-map';
@@ -17,11 +17,11 @@ import type { Player } from '../world';
 import { arrivalOn } from '../waterfall';
 import { far } from '../numbers';
 import type { Feature } from './feature';
-import { closedWithGear, hides } from './gathering';
+import { BACK_AFTER_MS, closedWithGear, hides } from './gathering';
 import { open } from './gathering-spots';
 import { FLAG, hedgeOf, OUTSIDE, stageAt, type Spot } from './grove';
 import { hasGoals } from './has-goals';
-import { GUIDE_NOTE as NOTE, guideStep, INTRO_STEPS, hasOwnReached, hasReached, isLessonDone, isOnOwn, LEARNS, ownStep, ownStepNote, stepsOf, type GuideStep } from './guide-steps';
+import { GUIDE_NOTE as NOTE, guideStep, INTRO_STEPS, hasOwnReached, hasReached, isLessonDone, isOnOwn, LEARNS, ownStep, ownStepNote, stepsOf, TUFTS, type GuideStep } from './guide-steps';
 import { hasLookedAt, hasPut } from './bag';
 import { bringIn, hasOpened, takeAlong } from './own-puzzles';
 import { teachGroup } from './teaching';
@@ -39,8 +39,6 @@ const LOOKS_EVERY = 250;
 const OLD_PLANTS = 2;
 
 const everyone = (adventure: Adventure) => [...adventure.players.values()];
-/** Tufts for the boots, which the first imps drop. */
-export const TUFTS = 2;
 /** How many walls, floors and doors people build to try the wand on the longer trail. */
 export const BUILDS = 2;
 const hasWeapon = (adventure: Adventure, player: Player) => listItems(adventure.bag(player)).some(([item]) => itemInfo(item).wear === 'weapon');
@@ -119,6 +117,15 @@ function layStop(adventure: Adventure) {
   if (!imps || adventure.recall('guide:stop')) return;
   adventure.remember('guide:stop', true);
   for (let i = 0; i < 6; i++) putBy(adventure, imps, 'pickup', 2.2, { item: 'reed' });
+}
+/** What a step needs and a friend took is back this soon, in milliseconds, instead of after minutes. */
+const SOON = 20_000;
+/** The big rock on the way up, and the reeds beside the first imps: for whoever still needs one, while too few of them are left. */
+function bringSoon(adventure: Adventure) {
+  const { now } = adventure, people = everyone(adventure).filter(p => isOnOwn(adventure, p)), imps = adventure.land.map.places?.firstImps;
+  const back = (things: Thing[], few: number, after: number) => { if (things.filter(t => !t.state.gone).length < few) for (const t of things) if (Number(t.state.until) > now && now > Number(t.state.until) - after + SOON) adventure.change(t, { until: now }); };
+  if (people.some(p => ownStep(adventure, p) === 'rock')) back(adventure.thingsOf('ore_rock').filter(t => t.state.ore === 'stone' && far(t, { x: INTRO_SPOTS.rock[0], z: INTRO_SPOTS.rock[1] }) < 6), 1, ORES.stone.back);
+  if (imps && people.some(p => hasOwnReached(adventure, p, 'imps') && !adventure.bag(p).leather_boots && (adventure.bag(p).reed ?? 0) < 2)) back(adventure.thingsOf('pickup').filter(t => t.state.item === 'reed' && far(t, { x: imps[0], z: imps[1] }) < 8), 2, BACK_AFTER_MS.reed!);
 }
 /** The places round a spot that `putBy` tries, nearest first. */
 const round = ([midX, midZ]: readonly [x: number, z: number], apart: number): Spot[] => Array.from({ length: 160 }, (_, i) => { const r = apart + i * 0.03; return { x: midX + Math.sin(i * 2.4) * r, z: midZ + Math.cos(i * 2.4) * r }; });
@@ -283,6 +290,7 @@ export const guide: Feature = {
     if (step === null || adventure.now - (lookedAt.get(adventure) ?? -Infinity) < LOOKS_EVERY) return;
     lookedAt.set(adventure, adventure.now);
     if (!adventure.intro) { clearHedge(adventure); if (IS_DONE[step]?.(adventure)) finish(adventure, step); return; }
+    bringSoon(adventure);
     for (const player of everyone(adventure)) {
       keepUp(adventure, player);
       const own = ownStep(adventure, player)!, to = jumpFrom(adventure, player, own) ?? (HAS_DONE[own]?.(adventure, player) ? INTRO_STEPS[placeOf(own) + 1] : undefined);
