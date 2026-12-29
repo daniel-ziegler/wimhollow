@@ -136,12 +136,12 @@ export const finds: Feature = {
     if (work.next().done) laying.delete(adventure);
   },
   use: {
-    hideaway(adventure, _player, thing) {
+    hideaway(adventure, player, thing) {
       if (thing.state.open) return;
       const purple = inHollow(adventure.land, thing) > 0.5, holds = HOLDS[whereIs(adventure.land, thing)] ?? HOLDS[purple ? 'hollow' : 'meadow']!, { fruit, seed } = CROPS[oneOf(adventure, holds.crops)], gives = { [seed]: 1, [fruit]: 2, ...oneOf(adventure, holds.things) };
       adventure.change(thing, { open: true, until: adventure.now + HIDEAWAY.back });
       for (const one of adventure.players.values()) if (far(one, thing) < WHERE.shares) find(adventure, one, String(thing.state.look), gives);
-      if (adventure.random() < PAGE) findPage(adventure, purple ? 'hollow' : 'forest');
+      if (adventure.random() < PAGE) findPage(adventure, purple ? 'hollow' : 'forest', player);
     },
   },
 };
