@@ -4,7 +4,7 @@ import { isHalted } from './pace';
 import './ui/unchanged';
 import './ui/sideways';
 import { ALPHA } from '../rules/alpha';
-import { APART, AS_ALPHA, OURS, query, STAGE, TRY, WORLD } from './address';
+import { APART, AS_ALPHA, CHECKS_SPEED, OURS, query, STAGE, TRY, WORLD } from './address';
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
@@ -32,6 +32,7 @@ import { Colors, type Kept as KeptLook } from './ui/colors';
 import { Lab } from './ui/lab';
 import { Notes, type Around } from './ui/notes';
 import { device, SpeedPanel } from './ui/speed';
+import { SpeedCheck } from './ui/speed-check';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
 import { Meter } from './speed';
@@ -425,6 +426,7 @@ lost.tell = () => {
 };
 const speed = new SpeedPanel(view, game, meter, query.has('stats'));
 const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, speed, alone) : null;
+const speedCheck = CHECKS_SPEED && adventuring ? new SpeedCheck(view, adventuring, meter, quality) : null;
 /** Tells the server how smoothly the shared worlds run here. */
 const watch = alone || __TRY__ ? null : new SpeedWatch(view, game, meter, world);
 let last = performance.now();
@@ -457,9 +459,10 @@ function picture() {
   colors?.frame(elapsed);
   if (game.me) game.me.picking = colors?.isOpen ?? false;
   game.advance(now, elapsed, () => {
-    const move = online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.still ? adventuring?.errand.active ? adventuring.errand.step() : input.direction(game.position) : null;
+    const move = online && loaded && !lost.shown && !colors?.isOpen && !adventuring?.still ? adventuring?.errand.active ? adventuring.errand.step() : speedCheck?.walks ?? input.direction(game.position) : null;
     return adventuring ? adventuring.pace(move) : move;
   });
+  speedCheck?.frame(now, online && loaded);
   view.objects.preview(preview());
   if (loaded) hover?.point(now);
   adventuring?.frame(now, elapsed, online);
