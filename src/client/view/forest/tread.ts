@@ -30,7 +30,7 @@ export const BEND_UNIT = 90;
 const SQUARES = TILES / CHUNK, square = (cx: number, cz: number) => ((cz % SQUARES) + SQUARES) % SQUARES * SQUARES + ((cx % SQUARES) + SQUARES) % SQUARES;
 const wrap = (i: number) => ((i % SIDE) + SIDE) % SIDE;
 
-interface Dot { toX: number; toZ: number; toFlat: number; x: number; z: number; speedX: number; speedZ: number; flat: number; clear: number; /** How low a gust presses it just now, from 0 to 1. */ press: number }
+interface Dot { toX: number; toZ: number; toFlat: number; x: number; z: number; speedX: number; speedZ: number; flat: number; clear: number; /** How low a gust presses it just now, from 0 to 1. */ press: number; /** For how many more seconds something heavy keeps it down, and which way it lies. */ held: number; heldX: number; heldZ: number }
 
 export class Tread {
   /** Red and green: which way stems bend, and how far. Blue: how low they are pressed. Alpha: how close a body is. */
@@ -76,7 +76,7 @@ export class Tread {
 
   frame(focus: { x: number; z: number }, walkers: readonly Walker[], elapsed: number) {
     this.focus = focus; this.kindle.frame(elapsed);
-    for (const dot of this.dots.values()) dot.toX = dot.toZ = dot.toFlat = dot.clear = 0;
+    for (const dot of this.dots.values()) { dot.toX = dot.heldX; dot.toZ = dot.heldZ; dot.toFlat = dot.held > 0 ? 1 : 0; dot.clear = 0; if (dot.held > 0 && (dot.held -= elapsed) <= 0) dot.heldX = dot.heldZ = 0; }
     for (const w of walkers) if (Math.abs(w.x - focus.x) < FAR && Math.abs(w.z - focus.z) < FAR) this.step(w, elapsed);
     this.before = walkers.map(w => ({ ...w }));
     this.moving.clear();
@@ -120,10 +120,20 @@ export class Tread {
       if (fast > FASTEST) { dot.speedX *= FASTEST / fast; dot.speedZ *= FASTEST / fast; }
     }
   }
+  /** Something heavy came down here. Plants lie flat, away from it, for so many seconds, first those at the edge get up. */
+  flatten(x: number, z: number, reach: number, seconds: number) {
+    if (Math.abs(x - this.focus.x) > FAR || Math.abs(z - this.focus.z) > FAR) return;
+    for (let j = Math.floor((z - reach) * DOTS); j <= (z + reach) * DOTS; j++) for (let i = Math.floor((x - reach) * DOTS); i <= (x + reach) * DOTS; i++) {
+      const dx = (i + 0.5) / DOTS - x, dz = (j + 0.5) / DOTS - z, away = Math.hypot(dx, dz);
+      if (away >= reach) continue;
+      const dot = this.dotAt(i, j), k = BEND * smooth(Math.min(1, (reach - away) / 0.5)) / Math.max(away, 0.3);
+      dot.held = Math.max(dot.held, seconds * (1.15 - 0.6 * away / reach)); dot.heldX = dx * k; dot.heldZ = dz * k;
+    }
+  }
   private dotAt(i: number, j: number): Dot {
     const at = wrap(j) * SIDE + wrap(i);
     let dot = this.dots.get(at);
-    if (!dot) this.dots.set(at, dot = { toX: 0, toZ: 0, toFlat: 0, x: 0, z: 0, speedX: 0, speedZ: 0, flat: 0, clear: 0, press: 0 });
+    if (!dot) this.dots.set(at, dot = { toX: 0, toZ: 0, toFlat: 0, x: 0, z: 0, speedX: 0, speedZ: 0, flat: 0, clear: 0, press: 0, held: 0, heldX: 0, heldZ: 0 });
     return dot;
   }
 
