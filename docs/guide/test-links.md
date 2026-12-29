@@ -59,7 +59,7 @@ Without `world` you are in the **meadow** (`rules/meadow.ts`), open grass with n
 
 **One click puts gear on.** On test links, a click on a weapon, off-hand, boots or pendant in the bag wears it at once, also in a fight (`client/ui/quick-gear.ts`, `rules/features/quick-gear.ts`). The real game's bag still asks for the slot. A page with its own way to put things on, such as `?test=feel`, takes the click with `onQuickGear`.
 
-**It has to stay fast.** Don't put anything into the meadow for everyone: let a link ask for it. `npm run load-speed` compares the link with the whole game after a build. GitHub runs it after each merge and fails if the link got slow.
+**It has to stay fast.** Don't put anything into the meadow for everyone: let a link ask for it. `npm run load-speed` compares the link with the whole game after a build. GitHub runs it after each merge and fails if the link got slow. What takes long and nobody needs at once there is made after the page opened: ask `QUICK` in `client/address.ts`, and do it in small parts with `gently` (`client/view/ahead.ts`), as the small map does.
 
 **It is always the newest game,** because it is the same page with the same code and not a copy. So don't make a page of its own with a copy of the game for people to try. Each merge to `prototype` is in the links there about a minute later. For work that isn't merged yet, push your branch: its test copy has the same links, and `?test` needs no code there. What changes on `main` arrives once it is merged into `prototype`, see `live-game.md`.
 

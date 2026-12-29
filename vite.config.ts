@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, runnerImport, type Plugin } from 'vite';
@@ -89,14 +90,21 @@ const copyMayTell: Plugin = {
 
 /** The land everyone plays on, made ahead for the server. Not while `npm run dev` builds again and again, because it takes seconds. */
 const landAhead: Plugin = {
-  name: 'land-ahead',
-  async generateBundle() {
+  name: 'land-ahead', enforce: 'post',
+  async generateBundle(_, bundle) {
     if (this.meta.watchMode) return;
     const { module: { landFile } } = await runnerImport<typeof import('./src/server/land-file')>('./src/server/land-file.ts'), { module: { newWorldFile } } = await runnerImport<typeof import('./src/server/new-world')>('./src/server/new-world.ts'), { module: { HOME, MOVING_FROM, WORLDS } } = await runnerImport<typeof import('./src/rules/lands')>('./src/rules/lands.ts');
     // The worlds with the longer first trail and with the divided land too, because people try things there.
     const lands = [...new Set([WORLDS[HOME], WORLDS.intro, WORLDS.divided, ...MOVING_FROM])].map(name => ({ kind: 'land', name, path: landFile(name) }) as const);
     // And what a new one of the world everyone plays in begins with, for whoever starts one for friends.
-    for (const [{ path }, source] of await landsAhead(import.meta.dirname, { __ALPHA__: String(alpha) }, [...lands, { kind: 'new', name: HOME, path: newWorldFile(HOME) } as const])) this.emitFile({ type: 'asset', fileName: path.slice(1), source });
+    for (const [{ kind, name, path }, source] of await landsAhead(import.meta.dirname, { __ALPHA__: String(alpha) }, [...lands, { kind: 'new', name: HOME, path: newWorldFile(HOME) } as const])) {
+      this.emitFile({ type: 'asset', fileName: path.slice(1), source });
+      if (name !== HOME && name !== WORLDS[HOME]) continue;
+      // The page takes these two as well (client/land-ahead.ts). Named after what is in them, so that a browser keeps them, and beside the scripts, because the lab's files come from there.
+      const file = `assets/${kind}-${name}-${createHash('sha256').update(source).digest('hex').slice(0, 10)}.gz`, page = bundle['index.html'];
+      this.emitFile({ type: 'asset', fileName: file, source });
+      if (page?.type === 'asset') page.source = String(page.source).replace('</head>', `<meta name="${kind}-${name}" content="${process.env.LINK ? './' : '/'}${file}"></head>`);
+    }
   },
 };
 
