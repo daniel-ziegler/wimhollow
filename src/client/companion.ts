@@ -115,7 +115,7 @@ export class Companion {
     if (this.brief) this.words = null;
   }
   /** Says this now, over anything else. */
-  say(words: WimSays) { this.words = words; this.said = this.beat = this.shown = 0; this.beats = beatsOf(words.text); this.brief = this.brisk = false; }
+  say(words: WimSays) { this.words = words; this.said = this.beat = this.shown = 0; this.beats = beatsOf(words.text); this.brief = this.brisk = this.urgent = false; }
   /** Says this now too, and it goes away again by itself, also when Wim flies on with it. */
   remarks(words: WimSays) { this.say(words); this.brief = true; }
   /** The same, one short sentence closely after the other. */
@@ -209,13 +209,16 @@ export class Companion {
     this.met.add(entered.place); this.entered = null;
     let line: WimLineId = HARD[entered.place].line;
     if (!first) do line = AT_STONES[this.stones++ % AT_STONES.length]!; while (line === this.warnedWith);
-    this.warnedWith = line; this.murmur(wimText(line));
+    this.warnedWith = line; this.murmur(wimText(line)); this.urgent = true;
   }
+  private urgent = false;
+  /** It is warning you at the old stones right now. That shows beside a small card too, because it would come too late after it. */
+  get isWarning() { return this.words !== null && this.urgent; }
   private warnedWith: WimLineId | null = null; private lookedAt = -Infinity;
-  /** Call for each picture. Says something before you walk into a place that is too hard for you, once for each, and gives that line then. */
-  warns(now: number, quiet: boolean): WimLineId | null {
+  /** Call for each picture. Says something before you walk into a place that is too hard for you, once for each, and gives that line then. hidden: something big lies over the world, not only a small card. */
+  warns(now: number, quiet: boolean, hidden: boolean): WimLineId | null {
     const { game, warned } = this, me = game.me?.shown;
-    if (me && now - this.lookedAt >= PACE.looks) { this.lookedAt = now; this.warnsAtStones(now, me, quiet); }
+    if (me && now - this.lookedAt >= PACE.looks) { this.lookedAt = now; this.warnsAtStones(now, me, hidden); }
     if (!warned || !me || quiet || this.words || !this.here || now - this.warnedAt < PACE.looks || Math.hypot(this.pace.x, this.pace.z) < PACE.strolls || this.isDanger(me)) return null;
     this.warnedAt = now;
     const { level } = standingOf(game), here = hardAt(game.land, me.x, me.z), speed = Math.hypot(this.pace.x, this.pace.z);
