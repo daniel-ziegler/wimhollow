@@ -55,7 +55,7 @@ export const wim: StartScreen = (app: App) => {
   const having = () => JSON.stringify([game.bag, [...game.recipes]]);
   const ask = () => { again = asked && mine.isAnswer; had = having(); asked = true; app.ask('wim', { talk: true }); };
   const talk = () => {
-    if (mine.isNew) return;
+    if (mine.isNew || mine.holds) return;
     mine.hello();
     if (mine.words) { mine.skip(); return; }
     asked = again = false;
@@ -73,7 +73,7 @@ export const wim: StartScreen = (app: App) => {
   /** Beside something that still grows, E is for the plant. While that needs nothing, E does nothing: people who wanted to water it got Wim talking instead. A click on Wim still works. */
   const atPlant = () => { const { x, z } = game.position; for (const t of game.land.ofKind('planter')) if (cropOf(t) && !isRipe(t) && Math.hypot(t.x - x, t.z - z) < USE_REACH) return true; return false; };
   /** Whether it says that E talks to it. Where it leads you it speaks by itself, so there E only makes it say its short thing again. */
-  const canTalk = () => mine.here && !mine.leading && still > STILL && !isBusy() && !atPlant() && !isQuiet() && away() < REACH;
+  const canTalk = () => mine.here && !mine.holds && !mine.leading && still > STILL && !isBusy() && !atPlant() && !isQuiet() && away() < REACH;
   return {
     welcome() { mine.forget(); },
     /** What you just did may have been what it told you. */
