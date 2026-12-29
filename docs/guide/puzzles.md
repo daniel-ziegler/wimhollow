@@ -22,7 +22,7 @@ Read this before you change a puzzle, a chest, the crow, the ruin, the goals or 
 
 **Folding the goals:** a click on their heading folds them and opens them again, and each browser remembers it. A goal that comes while they are folded only puts "New" on the heading. `id` or `step` tells goals apart for that, so give one to a goal whose words change.
 
-**A goal that asks people to craft something** says only that (“Craft a Cloth Heart”) and has the recipe in `crafts` (`client/goals.ts`). Its name in the list then opens the recipe book there (`handOver.openRecipe`), and the book and the workbench mark it with a thin line and the goal's circle (`AIM` in `ui/recipe-order.ts`).
+**A goal that asks people to craft something** says only that (“Craft a Cloth Heart”) and has the recipe in `crafts` (`client/goals.ts`). Its name in the list then opens the recipe book there (`handOver.showRecipe`), and the book and the workbench mark it with a thin line and the goal's circle (`AIM` in `ui/recipe-order.ts`).
 
 **How a goal comes:** never by just popping up, because a player found that unnatural. `arrived` in `ui/features/goals.ts` holds a new one back until what brought it is over (a recipe's card, a puzzle's view, a fight). Where the story goes on, Wim first says a few words (`leads` in `client/goals.ts`, `new.…` in `rules/wim-lines.ts`), and then the goal is written into the list. Give `leads` only to a goal that begins something new, and never to one after the Seamantis, where the goals alone show the way. The goal's own words stay plain.
 

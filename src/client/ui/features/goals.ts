@@ -43,7 +43,7 @@ export const goals: StartScreen = app => {
   box.addEventListener('click', e => {
     const pressed = (e.target as Element).closest<HTMLElement>('button'), recipe = pressed?.dataset.recipe;
     if (!pressed) return;
-    if (isRecipeId(recipe)) { pressed.blur(); handOver.openRecipe(recipe); return; }
+    if (isRecipeId(recipe)) { pressed.blur(); handOver.showRecipe(recipe); return; }
     // A mouse or finger leaves the keys to the game. With the keyboard, you stay on the button.
     if (e.detail !== 0) button.blur();
     folded = !folded; kept.write('goals-folded', folded);
