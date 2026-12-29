@@ -2,6 +2,8 @@
 // with pictures of its own that load once you come near. Old stone bridges join them, and where people can walk is in rules/mountain-room.json with everything else.
 import type { Bed } from './flowers';
 import list from './areas.json';
+import climb from './climb.json';
+import type { WorldMap } from '../../../rules/map';
 import type { Sheet } from './picture';
 import { COS, SIN } from './picture';
 import type { Forest } from './trees';
@@ -16,10 +18,23 @@ export const fileOf = (sheet: string, picture: string) => FILES[`./pictures/${sh
 export const AREAS: readonly MountainArea[] = Object.entries(list as unknown as Record<string, Listed>).map(([name, { at, flowers, trees, water }]) => ({
   name, ...at, flowers: { ...flowers, file: fileOf(name, 'flowers')! }, trees: { px: trees.px, pages: [{ ...trees, file: fileOf(name, 'trees')! }] }, water: water ?? null,
 }));
+/** What the packer of the larger mountain writes down (concept/pack-climb.py): one picture for each kind of plant, and where each stands. */
+type Kinds = { px: number; wide: number; high: number; kinds: number[][]; plants: number[][] };
+type Raised = { at: Omit<Sheet, 'name'> & { y: number }; flowers?: Kinds; trees?: Kinds; water?: Water };
+const single = (kinds?: Kinds): Omit<Bed, 'file'> => (kinds ? { px: kinds.px, wide: kinds.wide, high: kinds.high, plants: kinds.plants.map(([u, v, y, kind]) => [u!, v!, y!, ...kinds.kinds[kind!]!]) } : { px: 64, wide: 1, high: 1, plants: [] });
+let raised: readonly MountainArea[] | null = null;
+/** The areas of the larger mountain, which is one climb: they lie at different heights, and most are joined by steps. */
+const climbAreas = () => raised ??= Object.entries(climb as unknown as Record<string, Raised>).map(([name, { at, flowers, trees, water }]) => {
+  const sheet = `climb-${name}`, wood = single(trees);
+  return { name: sheet, ...at, flowers: { ...single(flowers), file: fileOf(sheet, 'flowers') ?? '' }, trees: { px: wood.px, pages: trees ? [{ ...wood, file: fileOf(sheet, 'trees')! }] : [] }, water: water ?? null };
+});
+export const areasOf = ({ mountain }: Pick<WorldMap, 'mountain'>): readonly MountainArea[] => (mountain === 'climb' ? climbAreas() : AREAS);
+/** Every tree of the areas on the mountain, for the map: where it stands in the mountain's own tiles, and how wide it is. */
+export const woodsOn = (map: Pick<WorldMap, 'mountain'>) => areasOf(map).map(({ name, trees }) => ({ area: name.replace('climb-', ''), trees: trees.pages.flatMap(page => page.plants.map(([u, v, , , , wide]) => ({ u: u!, v: v!, wide: wide! / trees.px }))) }));
 /** How much further up the screen something looks for each tile that it is higher, in tiles along the ground. */
 export const RISE = COS / SIN;
 
 /** The lake's round parts, roughly, and the pools: for the small map. */
 const LAKE = [[140.8, -6.4, 10.6, 7.3], [150.5, -1.6, 5.8, 4]] as const;
-const WET = [...LAKE, ...AREAS.flatMap(({ water }) => water?.pools ?? [])];
-export const waterIn = (u: number, v: number) => u > 50 && WET.some(([a, b, r, q]) => Math.hypot((u - a!) / r!, (v - b!) / q!) < 1);
+const WET = { islands: [...LAKE, ...AREAS.flatMap(({ water }) => water?.pools ?? [])], climb: null as readonly (readonly number[])[] | null };
+export const waterIn = (map: WorldMap, u: number, v: number) => (map.mountain === 'climb' ? WET.climb ??= climbAreas().flatMap(({ water }) => water?.pools ?? []) : u > 50 ? WET.islands : []).some(([a, b, r, q]) => Math.hypot((u - a!) / r!, (v - b!) / q!) < 1);

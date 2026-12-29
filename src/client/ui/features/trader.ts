@@ -6,6 +6,7 @@ import { fightOf } from '../../fight';
 import { hasMoonPiece, moonDoor } from '../../market';
 import { traderIn } from '../../trader';
 import { ONDALO } from '../../view/ondalo';
+import { askCards, asks, canBring, wishesNow } from '../asks';
 import { windowed } from '../pane';
 import { picture } from '../pictures';
 import type { StartScreen } from './screen';
@@ -20,6 +21,9 @@ const YOURS: Readonly<Record<Ware, string>> = { homeward_button: 'Yours. Take it
 const GIFT = 'This is something I found in the forest. Not sure it has any use.';
 /** For how long it speaks when it gives you something, and when in that the gift is in your hands, in milliseconds. */
 const GIVES_MS = 6000, HANDS_MS = 1500;
+/** What it says to what you bring, one after the other. */
+const THANKS = ['Oh, that’s just right. Thank you!', 'You found it! I knew you would.', 'That makes the road a little shorter.'];
+const PAGE = 'Here, a page out of my own cookbook.', SEED = 'And a seed that I’ve kept for someone like you.';
 /** In tiles: how close you can talk to it, and how far you can go until its wares close. */
 const REACH = 3, LEAVES = 5;
 /** With an angry enemy this close, a click fights. */
@@ -39,6 +43,8 @@ export const trader: StartScreen = app => {
   const { game } = app, fight = fightOf(game), hud = document.getElementById('hud')!, bubble = document.createElement('div'), wares = document.createElement('section'), blink = document.createElement('div');
   /** When it began to speak, and when its wares were last open. */
   let since: number | null = null, open = false, met = -Infinity, drawn = '', gone = 0;
+  /** Which of its two pages is open, and what it says to what you just brought. */
+  let page: 'trade' | 'asks' = 'trade', thanks = '', brought = 0, shows = 0;
   /** Since when it gives you its gift, and whether you have that in your hands. The first time that you are done with its wares. */
   let gives: number | null = null, given = false;
   /** Where the button last brought you. There it has nothing to offer. */
@@ -59,23 +65,35 @@ export const trader: StartScreen = app => {
   }
   function take() { if (!given) { given = true; app.ask('market', { gift: true }); } }
   function close() { gives = null; if (open) met = performance.now(); since = null; open = false; wares.hidden = true; drawn = ''; app.pin(bubble, null); }
-  function show() { open = true; wares.hidden = false; draw(); }
+  function show() {
+    open = true; wares.hidden = false; thanks = '';
+    page = canBring(game.bag) || (Object.keys(WARES) as Ware[]).every(ware => game.bag[ware]) ? 'asks' : 'trade';
+    if (!asks.now) app.ask('requests', { hear: true });
+    draw();
+  }
   function talk() { if (open) leave(); else if (since !== null || performance.now() - met < KNOWS_YOU_MS) show(); else { gives = null; hello(); since = performance.now(); } }
   function draw() {
     if (!open) return;
-    const { bag } = game, html = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><h2>Ondalo’s wares</h2><p class="sub">Traded for what you find</p><div class="all">${(Object.keys(WARES) as Ware[]).map(ware => {
+    const { bag } = game, ready = canBring(bag), tab = (id: typeof page, name: string) => `<button type="button" data-page="${id}" aria-pressed="${page === id}">${name}</button>`, head = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><h2>Ondalo</h2><div class="tabs">${tab('trade', 'Wares')}${tab('asks', `Requests${ready ? `<b aria-label="${ready} you can fill">${ready}</b>` : ''}`)}</div>`;
+    const html = page === 'asks' ? `${head}${askCards(bag, thanks)}</div>` : `${head}<div class="all">${(Object.keys(WARES) as Ware[]).map(ware => {
       const needs = WARES[ware], has = !!bag[ware];
       return `<article class="${has ? 'yours' : ''}"><div class="art">${picture(ware, false, true)}${ware === 'deeper_backpack' ? `<b>+${DEEPER}</b>` : ''}</div><div><h3>${itemInfo(ware).name}</h3><p>${has ? YOURS[ware] : ABOUT[ware]}</p></div>${has ? '' : `<div class="pay">${listItems(needs).map(([item, of]) => `<span class="${(bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}" aria-label="${itemInfo(item).name}: ${bag[item] ?? 0} of ${of}">${picture(item, false, true)}${bag[item] ?? 0}/${of}</span>`).join('')}<button type="button" data-ware="${ware}" ${holds(bag, needs) ? '' : 'disabled'}>Trade</button></div>`}</article>`;
     }).join('')}</div></div>`;
-    if (html !== drawn) wares.innerHTML = drawn = html;
+    if (html === drawn) return;
+    const top = wares.querySelector('.in')?.scrollTop ?? 0;
+    wares.innerHTML = drawn = html;
+    wares.querySelector('.in')!.scrollTop = top;
   }
   wares.addEventListener('click', e => {
-    const on = e.target as Element, ware = on.closest<HTMLElement>('[data-ware]')?.dataset.ware;
-    if (on.closest('.shut')) leave(); else if (ware) app.ask('trader', { trade: ware });
+    const on = e.target as Element, ware = on.closest<HTMLElement>('[data-ware]')?.dataset.ware, bring = on.closest<HTMLElement>('[data-bring]')?.dataset.bring, to = on.closest<HTMLElement>('[data-page]')?.dataset.page;
+    if (on.closest('.shut')) leave(); else if (ware) app.ask('trader', { trade: ware }); else if (bring) app.ask('requests', { bring }); else if (to) { page = to === 'asks' ? 'asks' : 'trade'; thanks = ''; drawn = ''; draw(); wares.querySelector('.in')!.scrollTop = 0; }
     // So that the keys reach the game again.
     (document.activeElement as HTMLElement | null)?.blur();
   });
   bubble.addEventListener('click', () => { if (gives === null) show(); else { take(); close(); } });
+
+  asks.heard = draw;
+  asks.thank = ({ page: recipe, seed }) => { thanks = `${THANKS[brought++ % THANKS.length]}${recipe ? ` ${PAGE}` : seed ? ` ${SEED}` : ''}`; };
 
   /** A click on it, or on the ground right under it. */
   const click = (x: number, z: number) => {
@@ -110,6 +128,7 @@ export const trader: StartScreen = app => {
         if (!at || ms > GIVES_MS || away() > LEAVES + 2 || fight.isDown) close(); else overWim(app, bubble, { x: at.x, y: ONDALO.tall + 0.35, z: at.z });
         return;
       }
+      if (open && page === 'asks' && wishesNow().length !== shows) { shows = wishesNow().length; draw(); }
       if (since === null && !open) return;
       if (!at || away() > LEAVES || fight.isDown) { leave(); return; }
       if (since !== null && !open && now - since > SPEAKS_MS) show();

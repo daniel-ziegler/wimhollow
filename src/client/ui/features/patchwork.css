@@ -2,6 +2,9 @@
 #bag .tabs.four { gap: calc(14 * var(--p)); }
 #bag .tabs.four button { width: calc(218 * var(--p)); }
 #bag .tabs.four [data-page=board] { width: calc(258 * var(--p)); }
+#bag .tabs.five { gap: calc(9 * var(--p)); }
+#bag .tabs.five button { width: calc(186 * var(--p)); font-size: max(33 * var(--p), 1rem); }
+#bag .tabs.five [data-page=board] { width: calc(226 * var(--p)); }
 /* The key that opens it, on the corner of its tab. */
 #hud #bag .tabs kbd { position: absolute; left: calc(-14 * var(--p)); bottom: calc(-10 * var(--p)); min-width: 1.25rem; height: 1.25rem; padding: 0 .2rem; font-size: .78rem; line-height: 1; }
 @media (pointer: coarse) { #hud #bag .tabs kbd { display: none; } }
@@ -10,9 +13,10 @@
 #bag .has-board .page { display: block; padding: calc(124 * var(--p)) calc(40 * var(--p)) calc(28 * var(--p)); }
 #hud#hud #bag .has-board .hint { display: none; }
 /* Pointing at things never moves anything: the line below the field has a fixed height, and its text doesn't widen the column. */
-.patchwork { --told: 6.4rem; height: 100%; display: grid; grid-template: minmax(0, 1fr) var(--told) / minmax(13rem, 1fr) auto minmax(15rem, 1.15fr); grid-template-areas: "tray field sum" "tray told sum"; gap: calc(16 * var(--p)) calc(34 * var(--p)); }
+.patchwork { --told: 6.4rem; height: 100%; display: grid; grid-template: minmax(0, 1fr) var(--told) / minmax(12rem, .5fr) auto minmax(19.5rem, 2fr); grid-template-areas: "tray field sum" "tray told sum"; gap: calc(16 * var(--p)) calc(34 * var(--p)); }
 .patchwork > * { min-width: 0; min-height: 0; }
-.patchwork .field { position: relative; grid-area: field; height: 100%; aspect-ratio: 1; justify-self: center; }
+/* As large as the height allows, as long as the panel at the right keeps its width. */
+.patchwork .field { position: relative; grid-area: field; height: min(100%, 100cqw - 39rem); aspect-ratio: 1; align-self: end; justify-self: center; }
 .patchwork .magic { position: absolute; inset: 0; pointer-events: none; }
 .patchwork .magic svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .patchwork .magic i { position: absolute; width: var(--big); height: var(--big); border-radius: 50%; background: radial-gradient(#fff6d8 20%, #ffe09a66 45%, transparent 70%); opacity: 0; animation: mote 8s linear infinite; }
@@ -33,6 +37,8 @@
 .patchwork .sews { position: absolute; inset: 0; pointer-events: none; }
 .patchwork .sews svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .patchwork .piece { cursor: grab; outline: none; }
+/* Only the cloth catches the mouse. The empty corners of a large turned picture lie over the squares beside it. */
+.patchwork .piece image { pointer-events: none; }
 /* Light is drawn as lines, and what steps back only fades: filters made the page slow. */
 .patchwork .piece:is(:hover, :focus-visible, .held) .halo, .patchwork .links .linked .halo { display: inline; }
 .patchwork .piece.lifted { opacity: .35; }
@@ -53,9 +59,29 @@
 .patchwork .arrow.goes path { animation: goes .7s ease-in-out infinite alternate; }
 @keyframes goes { to { transform: translateX(6px); } }
 @media (prefers-reduced-motion: reduce) { .patchwork .arrow.goes path { animation: none; } }
+/* What its tooltip is about has a ring in the color of the tooltip, a thread leads there, and the rest steps back a little. After a click, all of that is yellow. */
+#hud #bag .patchwork .tray button.asked { outline: 4px solid #b99cff; outline-offset: -1px; background: var(--scrap-lit); }
+#hud #bag .patchwork .tray button.asked.on { outline-color: #ffc93d; }
+#hud .patchwork .field > :is(.thread, .ring) { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; --asks: #b99cff; }
+#hud .patchwork .field > .stays { --asks: #ffc93d; }
+.patchwork :is(.thread, .ring) path { fill: none; stroke: var(--ink); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+.patchwork :is(.thread, .ring) .over { stroke: var(--asks); stroke-width: 5; }
+.patchwork .thread .tab { fill: var(--asks); stroke-width: 3; }
+.patchwork .ring .under { stroke-width: 11.5; }
+.patchwork .ring .over { stroke-width: 7; }
+.patchwork .ring .glow { stroke: var(--asks); stroke-width: 30; opacity: .4; }
 .patchwork .veil { display: none; }
+.patchwork.tells .cloths:not(.links):has(.asked) .piece:not(.asked, .held) .veil { display: inline; opacity: .6; }
 .patchwork .links .piece:not(.linked, .held) .veil { display: inline; }
 .patchwork .seam.back { opacity: .3; }
+/* Why a patch that was just put on does nothing: a thread to what is in its way. */
+.patchwork .accuses { position: absolute; inset: 0; pointer-events: none; animation: accuses 2.2s ease-in-out both; }
+.patchwork .accuses svg { display: block; width: 100%; height: 100%; }
+.patchwork .accuses .thread { fill: none; stroke: #ff6a5c; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 2 13; }
+.patchwork .accuses .ring { fill: none; stroke: #ff6a5c; stroke-width: 5; animation: accused .55s ease-in-out 4 alternate; }
+@keyframes accuses { 0%, 100% { opacity: 0; } 12%, 80% { opacity: 1; } }
+@keyframes accused { to { stroke-width: 11; } }
+@media (prefers-reduced-motion: reduce) { .patchwork .accuses, .patchwork .accuses .ring { animation: none; } }
 .patchwork .linen { cursor: grab; }
 .patchwork .over { pointer-events: none; }
 .patchwork.fights .field { opacity: .6; }
@@ -67,13 +93,27 @@
 #hud .patchwork .now .tip-text :is(h2, p) { margin: 0; }
 #hud .patchwork .now .tip-text h2 { font-size: 1.05rem; }
 #hud .patchwork .now .tip-text p { font-size: .85rem; line-height: 1.25; }
+#hud .patchwork .now .when { color: #ffd98a; }
+#hud .patchwork .now .tip-text .when { color: #8a4a12; }
 .patchwork .does { flex: none; display: flex; gap: .5rem; }
 .patchwork .does[hidden] { display: none; }
 #hud #bag .patchwork .does button { min-height: 2.75rem; padding: .3rem 1.1rem; border: 2px solid var(--ink); border-radius: 1.4rem; background: var(--button); color: var(--ink); font: 600 1rem/1 Fredoka, sans-serif; }
 #hud #bag .patchwork .does button:hover { background: var(--button-top); }
 #hud #bag .patchwork .does button[hidden] { display: none; }
 
-.patchwork .tray { grid-area: tray; overflow: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); grid-auto-rows: max-content; align-content: start; gap: .55rem; padding: .3rem; }
+/* Every step of an element, in its tooltip. */
+#tip .element { font: 700 .92rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
+#tip .element .line { display: block; }
+.patchwork .border { display: none; position: relative; cursor: col-resize; touch-action: none; }
+.patchwork .border::after { content: ""; position: absolute; left: calc(50% - 2px); top: calc(50% - 1.6rem); width: 4px; height: 3.2rem; border-radius: 2px; background: var(--sewn2); opacity: .45; transition: opacity .12s, height .12s, top .12s; }
+.patchwork .border:is(:hover, .held)::after { top: 0; height: 100%; opacity: 1; background: var(--button-top); }
+/* The search has the rest of the row of Undo and Redo. */
+#bag .patchwork .finds { border-color: var(--sewn2); background: #2a2548; color: var(--sewn2); flex: none; box-sizing: border-box; max-width: none; margin: -2.3rem 0 0 4.9rem; }
+#hud#hud .patchwork .sum p span span { margin: 0; }
+
+/* The patches, with Undo and Redo above them in every layout. */
+.patchwork .pieces { grid-area: tray; display: flex; flex-direction: column; gap: .3rem; }
+.patchwork .tray { flex: 1; min-width: 0; min-height: 0; overflow: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); grid-auto-rows: max-content; align-content: start; gap: .55rem; padding: .3rem; }
 .patchwork .tray > p { grid-column: 1 / -1; color: var(--t3); }
 .patchwork .tray > .extra { order: -1; margin: 0 0 .2rem; font-size: .85rem; line-height: 1.3; }
 #hud #bag .patchwork .tray button { position: relative; display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .4rem .2rem .45rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--scrap); color: var(--paper); font: 800 .8rem/1.1 Nunito, ui-rounded, system-ui, sans-serif; cursor: grab; touch-action: pan-y; }
@@ -91,48 +131,82 @@
 @keyframes new-pocket { to { box-shadow: 0 0 0 4px var(--button-top); } }
 @media (prefers-reduced-motion: reduce) { #hud #bag .patchwork .tray .new { animation: none; } }
 
-.patchwork .sum { grid-area: sum; overflow: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; display: flex; flex-direction: column; gap: .6rem; }
-#hud #bag .patchwork .sum section { position: relative; flex: none; display: flex; flex-direction: row; gap: .7rem; padding: .8rem .95rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--paper); color: var(--ink); }
+.patchwork .sum { grid-area: sum; overflow: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: .5rem; }
+/* It makes way for a tooltip, and waits a moment before it comes back, so that it doesn't flicker on the way from one patch to the next. */
+.patchwork .sum { transition: opacity .12s .18s; }
+.patchwork.tells .sum { opacity: 0; transition: opacity .08s; }
+/* Gear and bonuses stand beside each other where both have room, and otherwise the bonuses below. */
+#hud #bag .patchwork .sum section { position: relative; flex: 1 1 17rem; min-width: 0; box-sizing: border-box; display: block; padding: .6rem .7rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--paper); color: var(--ink); }
 #bag .patchwork .sum section::before { content: ""; position: absolute; inset: 4px; border: 2px dashed var(--sewn); border-radius: .45rem; opacity: .75; pointer-events: none; }
-#bag .patchwork .sum section > i { flex: none; width: 3rem; height: 3rem; box-sizing: border-box; padding: .25rem; border: 2px solid var(--ink); border-radius: .8rem; font-style: normal; }
-.patchwork .sum .no-picture { font-size: .56rem; }
-#bag .patchwork .sum section > div { flex: 1; min-width: 0; }
-.patchwork .sum h3 { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin: 0 0 .25rem; font: 600 1.05rem/1.15 Fredoka, sans-serif; }
-.patchwork .sum small { font: 700 .75rem/1 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; white-space: nowrap; }
-.patchwork .sum p { display: flex; flex-wrap: wrap; gap: .15rem .7rem; font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
+.patchwork .sum :is(p, dl, ul, ol, .chain) { font: 700 .85rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
+/* The effect texts come with these, which look otherwise elsewhere in the bag. */
+#hud #bag .patchwork .sum em { all: unset; font-weight: 800; }
+.patchwork .sum .line { display: block; }
+.patchwork .sum .line + .line { margin-top: .15rem; }
+.patchwork .sum h3 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 .3rem; margin: 0; font: 600 .9rem/1.25 Fredoka, sans-serif; }
+.patchwork .sum small { font: 700 .72rem/1 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; white-space: nowrap; }
+.patchwork .sum section > div > * + * { margin-top: .5rem; }
+.patchwork .sum i { font-style: normal; }
+.patchwork .sum .no-picture { font-size: .5rem; }
+/* What you wear: a line for each piece. */
+.patchwork .worn { display: flow-root; padding: .4rem .5rem .45rem; border: 2px solid var(--ink); border-radius: .6rem; background: color-mix(in srgb, var(--slot) 20%, #fffaf0); }
+/* The words use the whole width, below the picture too. */
+.patchwork .worn > i { float: left; margin: 0 .5rem .2rem 0; width: 2.5rem; height: 2.5rem; box-sizing: border-box; padding: .2rem; border: 2px solid var(--ink); border-radius: .7rem; background: var(--slot); }
+.patchwork .worn p { margin: 0; }
+.patchwork .worn p > span { display: inline-block; margin-right: .5rem; }
 .patchwork .sum .more b { color: #2f6b3c; }
-.patchwork .sum :is(.less b, li.pays) { color: #c2261f; }
-.patchwork .sum ul { display: flex; flex-direction: column; gap: .4rem; margin: .4rem 0 0; padding: .55rem 0 0; border-top: 2px dashed #dcc9a0; list-style: none; }
-#bag .patchwork .sum .draws { gap: .15rem; margin-top: .3rem; padding-top: .3rem; }
-.patchwork .sum li { display: flex; gap: .4rem; border-radius: .5rem; font: 700 .85rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; }
-.patchwork .sum li i { flex: none; width: 1.5rem; height: 1.5rem; font-style: normal; }
-.patchwork .sum li b { color: #2f6b3c; }
-.patchwork .sum li.pays b { color: inherit; }
+.patchwork .sum .less b { color: #c2261f; }
 .patchwork .sum .linked { background: #ffe7a3; box-shadow: 0 0 0 3px #ffe7a3; }
 .patchwork .sum .moves { border-radius: .4rem; background: #ffe7a3; box-shadow: 0 0 0 3px #ffe7a3; }
 /* What it was before, and how much better or worse it is. */
 .patchwork .sum small.better { color: #2f6b3c; }
 .patchwork .sum small.worse { color: #c2261f; }
-/* Everything that the patchwork gives, below the gear. */
-#hud #bag .patchwork .sum .gained { background: #fff8e2; }
-/* It always shows whole, and only the list of gear and tags above it scrolls. On phones the list is low, so it stands first there. */
-.patchwork .sum { container: cards / size; }
-@container cards (min-height: 340px) { #hud #bag .patchwork .sum .gained { position: sticky; bottom: 0; margin-top: auto; box-shadow: 0 0 0 6px #37315a; } }
-@container cards (max-height: 339.9px) { .patchwork .sum .gained { order: -1; } }
-.patchwork .gained dl { display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; margin: .1rem 0 0; font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
-.patchwork .gained dl > div { display: flex; flex-wrap: wrap; gap: 0 .45rem; }
-.patchwork .gained dd { display: flex; flex-wrap: wrap; gap: .25rem .55rem; margin: 0; }
-.patchwork .gain { display: inline-flex; align-items: center; gap: .3rem; border-radius: .4rem; }
-.patchwork .gain .for { width: 1.05rem; height: 1.05rem; padding: .12rem; border: 1.5px solid var(--ink); border-radius: .35rem; }
-.patchwork .sum :is(.gain, .tag) { cursor: default; }
-#hud#hud #bag .patchwork .gained p { display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; margin-top: .4rem; padding-top: .4rem; border-top: 2px dashed #dcc9a0; }
-#hud#hud .patchwork .sum .tag { display: inline-flex; align-items: center; gap: .4rem; margin: 0; border-radius: .4rem; }
-.patchwork .sum .tag b { color: var(--tag); }
-.patchwork .sum .tag .pips { display: flex; gap: .2rem; width: auto; height: auto; font-style: normal; }
-.patchwork .sum .tag .pips i { width: .6rem; height: .6rem; border: 1.5px solid var(--ink); border-radius: 50%; background: #e9dbb6; }
-.patchwork .sum .tag .pips .on { background: var(--tag); }
-#hud .patchwork .bonuses li { flex-direction: column; align-items: flex-start; gap: .05rem; }
-.patchwork .bonuses .next { color: #7a5130; }
+/* Everything that the patches add, each thing once. */
+#hud #bag .patchwork .sum .bonuses { flex-grow: 1.3; background: #fff8e2; }
+/* What is for all of you, in a box like those of the elements: numbers in two columns, and below them whatever takes a sentence. */
+.patchwork .bonuses > div > :is(.all, .chain) { padding: .4rem .5rem .45rem; border: 2px solid var(--ink); border-radius: .6rem; background: #fffdf5; }
+#hud .patchwork .stats-of-all { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .15rem .6rem; margin: 0; padding: 0; list-style: none; }
+#hud .patchwork .bonuses .all .adds:first-child { margin-top: 0; }
+#hud#hud .patchwork :is(.stats-of-all, .stats-of-all li) { margin: 0; padding: 0; }
+/* A bad one has a line of its own. */
+#hud .patchwork .stats-of-all li:has(> .less) { grid-column: 1 / -1; }
+#hud .patchwork .stats-of-all li > .less { display: flex; align-items: baseline; padding: .05rem .3rem; text-align: left; }
+/* Something bad: all of it is red, with an arrow down. */
+.patchwork .sum .less:not(.moves) { color: #a81d17; background: #ffd9d2; box-shadow: 0 0 0 2px #ffd9d2; border-radius: .3rem; }
+.patchwork .sum .less:not(.moves)::before { content: ""; flex: none; display: inline-block; width: .6em; height: .5em; margin-right: .3em; background: #c2261f; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.patchwork .sum .adds .less::before { margin-right: 0; }
+.patchwork .worn p > .gain, .patchwork .gain { display: inline-flex; align-items: center; gap: .25rem; border-radius: .4rem; cursor: default; }
+.patchwork .gain i { width: 1.2rem; height: 1.2rem; }
+.patchwork .worn p > .gain { vertical-align: middle; }
+.patchwork .worn .chain { margin-top: .25rem; }
+.patchwork .sum .adds { display: flex; flex-direction: column; gap: .2rem; margin: .25rem 0 0; padding: 0; list-style: none; }
+.patchwork .sum .adds li { display: flex; align-items: center; gap: .35rem; border-radius: .4rem; }
+.patchwork .sum .adds i { flex: none; width: 1.4rem; height: 1.4rem; }
+.patchwork .sum i :is(img, .no-picture) { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* An element: what counts for it, and its steps, lit once they are reached. */
+.patchwork .element { padding: .4rem .5rem .45rem; border: 2px solid var(--ink); border-radius: .6rem; background: color-mix(in srgb, var(--tag) 24%, #fffaf0); }
+.patchwork .element.waits { border-color: #cdb98f; background: none; }
+.patchwork .element h4 { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .5rem; margin: 0; font: 600 .98rem/1.2 Fredoka, sans-serif; }
+.patchwork .element .who { display: flex; flex-wrap: wrap; gap: .15rem; }
+.patchwork .element .who i { box-sizing: border-box; width: 1.4rem; height: 1.4rem; padding: 1px; border: 1.5px solid var(--ink); border-radius: .35rem; background: #fffaf0; }
+.patchwork .element .who .none { border: 1.5px dashed #9b7f55; background: none; }
+#hud .element ol { display: flex; flex-direction: column; gap: .3rem; margin: .35rem 0 0; padding: 0; list-style: none; }
+.patchwork .element .next > b { display: block; color: #7a5130; }
+.element li { display: flex; align-items: flex-start; gap: .45rem; border-radius: .4rem; color: #7a5130; }
+.element :is(li, .next) > b { flex: none; box-sizing: border-box; width: 1.35rem; height: 1.35rem; border: 2px dashed #9b7f55; border-radius: 50%; font: 600 .85rem/1.1rem Fredoka, sans-serif; text-align: center; }
+.element li.on { color: var(--ink); }
+.element li.on > b { border: 2px solid var(--ink); background: var(--tag); color: var(--ink); }
+.element .lacks { font-weight: 800; color: #4a2f16; }
+.element .lacks + .line { display: inline; }
+#hud .element li:not(.on) .when { color: inherit; }
+.patchwork .element .next { display: flex; gap: .25rem; margin-left: auto; }
+.patchwork .element[data-tip] { cursor: help; }
+.patchwork .sum .chain > b { color: #17766a; }
+/* A single step goes on in the same line. */
+#hud .patchwork .sum .chain:has(.one) :is(.steps, li) { display: inline; }
+/* As many columns as there is room for. */
+.patchwork .bonuses > div { columns: 17rem auto; column-gap: .6rem; }
+.patchwork .bonuses > div > * { break-inside: avoid; }
 
 #piece { position: fixed; z-index: 31; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); pointer-events: none; }
 #piece text { font: 800 15px Nunito, ui-rounded, system-ui, sans-serif; fill: #1d1830; text-anchor: middle; }
@@ -152,6 +226,9 @@
 .patchwork .shows-how[hidden] { display: none; }
 .patchwork .shows-how > div { position: absolute; translate: -50% -50%; aspect-ratio: 1; }
 .patchwork .shows-how svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.patchwork .shows-how path:is(.way, .head) { fill: none; stroke: var(--ink); stroke-width: 15; stroke-linecap: round; stroke-linejoin: round; }
+.patchwork .shows-how path.over { stroke: #ffc93d; stroke-width: 8; }
+.patchwork .shows-how .way { stroke-dasharray: 1; }
 .patchwork .shows-how .hand { position: absolute; left: 54%; top: 56%; width: 34%; height: auto; }
 @media (prefers-reduced-motion: reduce) { #hud #bag .patchwork .tray .first { animation: none; } }
 /* Moving several things at once (patchwork-group.ts). */
@@ -163,8 +240,8 @@
 .patchwork .handle .grip { transform: scale(.8); opacity: .85; transition: transform .12s, opacity .12s; }
 .patchwork .handle:hover .grip { transform: scale(1.15); opacity: 1; }
 @media (pointer: coarse) { .patchwork .handle .grip { transform: none; opacity: 1; } }
-.patchwork .steps-back { grid-area: field; z-index: 2; align-self: end; justify-self: stretch; display: flex; justify-content: space-between; margin: 0 -.2rem -2.45rem; pointer-events: none; }
-.patchwork .now { padding-inline: 2rem; }
+/* It may reach up beside the line of text, and stays in front of that. */
+.patchwork .steps-back { position: relative; z-index: 2; flex: none; display: flex; gap: .4rem; padding-left: .3rem; }
 #hud #bag .patchwork .steps-back button { width: 2rem; height: 2rem; pointer-events: auto; padding: .35rem; border: 2px solid var(--ink); border-radius: 50%; background: var(--button); color: var(--ink); }
 #hud #bag .patchwork .steps-back button:hover { background: var(--button-top); }
 #hud #bag .patchwork .steps-back button:disabled { opacity: .35; pointer-events: none; }
@@ -174,6 +251,10 @@
   #bag .tabs.four { left: calc(26 * var(--p)); gap: calc(5 * var(--p)); }
   #bag .tabs.four button { width: calc(150 * var(--p)); font-size: max(30 * var(--p), .88rem); }
   #bag .tabs.four [data-page=board] { width: calc(190 * var(--p)); }
+  /* The fifth ends before the button that closes the bag. */
+  #hud#hud #bag .items:not(.windowed) .tabs.five { left: 3%; width: 81%; gap: 2px; }
+  #hud#hud #bag .items:not(.windowed) .tabs.five button { flex: 1 1 0; width: 0; min-width: 0; padding: 0; font-size: clamp(.68rem, 3.1cqw, 1.4rem); }
+  #hud#hud #bag .items:not(.windowed) .tabs.five [data-page=board] { flex-grow: 1.2; }
   #bag .has-board .page { padding: 70px 10px 10px; }
   .patchwork { grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "field" "told" "tray" "sum"; gap: .45rem; }
   .patchwork .field { height: auto; width: min(100%, 52cqh); }
@@ -186,16 +267,54 @@
   .patchwork .tray > p { flex: none; max-width: 13rem; align-self: center; }
   .patchwork .tray > .extra { order: 1; margin: 0; }
 }
+/* A phone: all of it scrolls, because below the board there is no room for the panel. */
+@container pane (max-aspect-ratio: 6/5) and (max-width: 520px) {
+  #bag .items:not(.windowed) .patchwork { grid-template-rows: repeat(4, max-content); margin: -6px; padding: 6px; height: calc(100% + 12px); box-sizing: border-box; overflow: hidden auto; scrollbar-width: none; }
+  #bag .items:not(.windowed) .patchwork .sum { overflow: visible; }
+}
 /* A phone on its side. */
 @container pane (max-height: 500px) and (min-aspect-ratio: 6/5) {
   #bag .has-board .page { padding: 46px 10px 6px; }
   .patchwork { grid-template: minmax(0, 1fr) var(--told) / auto minmax(0, 1fr) minmax(0, 1.2fr); grid-template-areas: "field tray sum" "field told told"; gap: 6px 10px; }
+  .patchwork .field { height: 100%; }
   .patchwork { --told: 4rem; }
-  .patchwork .steps-back { grid-area: told; margin: 0; }
   .patchwork .tray { grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr)); }
   .patchwork .tray svg { width: 3rem; height: 3rem; }
-  #hud #bag .patchwork .sum section { padding: .35rem .5rem; }
-  #bag .patchwork .sum section > i { width: 2.2rem; height: 2.2rem; }
+  #hud #bag .patchwork .sum section { padding: .45rem .55rem; }
+}
+
+/* A wide window: the line of text goes to the top beside the tabs, so that what everything does has the whole height, and all the width up to the edge. */
+@container pane (min-width: 1180px) and (min-aspect-ratio: 6/5) {
+  #hud#hud#hud .windowed .lining.has-board { overflow: visible; }
+  #hud#hud#hud .windowed .patchwork { --side: 13.2rem; grid-template: minmax(0, 1fr) / var(--list, var(--side)) 1rem var(--board, auto) 1rem minmax(0, 1fr); grid-template-areas: "tray . field . sum"; gap: 0; }
+  #hud#hud#hud .windowed .patchwork .field { height: min(100%, var(--board, 100%), 100cqw - var(--list, var(--side)) - 21rem); width: var(--board, auto); align-self: start; justify-self: start; }
+  /* The borders between the three can be dragged (patchwork-widths.ts). */
+  .patchwork .border { display: block; grid-row: 1; grid-column: 2; }
+  .patchwork .border[data-border="board"] { grid-column: 4; }
+  #hud#hud#hud .windowed .patchwork .told { position: absolute; left: 27.5rem; right: 5.8rem; top: -3.75rem; box-sizing: border-box; width: auto; min-width: 0; height: 2.6rem; flex-direction: row; justify-content: flex-end; gap: .8rem; text-align: right; }
+  #hud#hud#hud .windowed .tabs.five ~ .lining .told { left: 32.5rem; }
+  #hud#hud#hud .windowed .patchwork .now { max-height: 100%; color: var(--ink); font-size: .85rem; font-weight: 700; line-height: 1.2; }
+  #hud#hud#hud .windowed .patchwork .does { margin: 0; }
+  #hud#hud#hud .windowed .patchwork .tray { grid-template-columns: repeat(auto-fill, minmax(4.7rem, 1fr)); padding: .3rem .1rem .3rem .2rem; }
+  #hud#hud#hud #bag .windowed .patchwork .bonuses { flex-grow: 1.2; }
+  #hud#hud#hud .windowed .patchwork .sum { gap: .4rem; margin-right: -.5rem; }
+}
+/* Where it wouldn't fit otherwise, everything is a little closer together (patchwork-widths.ts), so that 20 patches need no scrolling at 1440 x 689. */
+@container pane (min-width: 1180px) {
+  .windowed .patchwork.dense .sum .line + .line { margin-top: 0; }
+  #hud#hud#hud #bag .windowed .patchwork.dense .sum section { flex-basis: 16rem; padding: .4rem .6rem; }
+  #hud#hud#hud .windowed .patchwork.dense .sum :is(p, dl, ul, ol, li, .chain) { font-size: .8rem; line-height: 1.2; }
+  #hud#hud#hud .windowed .patchwork.dense .sum :is(ul, li) { margin-top: 0; padding-top: 0; }
+  #hud#hud#hud .windowed .patchwork.dense .sum section > div > * + * { margin-top: .16rem; }
+  #hud#hud#hud .windowed .patchwork.dense .worn { padding: .15rem .4rem; }
+  #hud#hud#hud .windowed .patchwork.dense .worn > i { width: 2.1rem; height: 2.1rem; padding: .12rem; margin: .1rem .4rem .1rem 0; }
+  #hud#hud#hud .windowed .patchwork.dense .sum .worn .chain { margin-top: .15rem; }
+  #hud#hud#hud .windowed .patchwork.dense .bonuses > div > :is(.all, .chain) { padding: .15rem .4rem; }
+  #hud#hud#hud .windowed .patchwork.dense .element { padding: .1rem .4rem .12rem; }
+  #hud#hud#hud .windowed .patchwork.dense .element h4 { font-size: .9rem; }
+  #hud#hud#hud .windowed .patchwork.dense .element ol { gap: .1rem; margin-top: .1rem; }
+  .windowed .patchwork.dense .element .who i { width: 1.15rem; height: 1.15rem; }
+  .windowed .patchwork.dense .element :is(li, .next) > b { width: 1.2rem; height: 1.2rem; font-size: .78rem; line-height: .95rem; }
 }
 
 /* Arrows in words: bonus, penalty, and what triggers a patch. In tooltips too. */
@@ -210,6 +329,8 @@
 #hud .row i { margin-top: .22rem; filter: drop-shadow(0 0 .5px #1d1830) drop-shadow(0 0 .5px #1d1830); }
 #hud .tip-text .row.pays { color: #c2261f; }
 #hud .tip-text .none { color: #7a5130; }
+/* Why it does nothing comes before all that it would do. */
+#hud .tip-text .why { margin-bottom: .45rem; color: #b3271d; }
 #hud .tip-text .stats small { font-weight: 700; }
 #hud .worse { color: #c2261f; }
 /* What a patch reaches: faint always, clear while it is pointed at. */
@@ -230,9 +351,6 @@
 #hud .steps li::marker { color: #17766a; font-weight: 800; }
 #hud .steps.one { padding: 0; list-style: none; }
 #hud .tip-text .steps.one { padding-left: 1.15rem; }
-.patchwork .sum .chain { margin: .4rem 0 0; padding: .45rem 0 0; border-top: 2px dashed #dcc9a0; font: 700 .85rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; }
-.patchwork .sum .chain > b { color: #17766a; }
-
 /* A swap: what you hold is lifted, and what is below it shows its way to its new place again and again (showWay). */
 .patchwork .cloths :is(.piece, .flier, .flies, .lands) { transform-box: fill-box; transform-origin: center; }
 .patchwork .piece.raised { animation: patch-lift .14s var(--wait) ease-out both; filter: drop-shadow(0 7px 5px rgb(10 6 40 / .5)); }
@@ -245,20 +363,23 @@
 /* On phones nothing pops up beside a finger, so what a patch does stands below the patches. There it can be as long as it needs to, and nothing jumps. All of it scrolls. */
 @media (pointer: coarse) {
   @container pane (max-aspect-ratio: 6/5) {
-    .pane:not(.windowed) .patchwork { grid-template: repeat(5, max-content) / minmax(0, 1fr); grid-template-areas: "field" "does" "tray" "now" "sum"; gap: .45rem; box-sizing: border-box; height: calc(100% + 12px); margin: -6px; padding: 6px; overflow: hidden auto; scrollbar-width: none; }
+    .pane:not(.windowed) .patchwork { grid-template: max-content 2.75rem repeat(3, max-content) / minmax(0, 1fr); grid-template-areas: "field" "does" "tray" "now" "sum"; gap: .45rem; box-sizing: border-box; height: calc(100% + 12px); margin: -6px; padding: 6px; overflow: hidden auto; scrollbar-width: none; }
+    #bag .pane:not(.windowed) .patchwork { grid-template-rows: max-content 2.75rem repeat(3, max-content); }
     .pane:not(.windowed) .patchwork .sum { container: none; overflow: visible; }
     .pane:not(.windowed) .patchwork .told { display: contents; }
     .pane:not(.windowed) .patchwork .now { grid-area: now; min-height: 2.6em; overflow: visible; padding: 0; text-align: center; }
     #hud .pane:not(.windowed) .patchwork .now .tip-text { box-sizing: border-box; width: 100%; max-width: none; padding-inline: .75rem; }
-    .pane:not(.windowed) .patchwork .does { grid-area: does; justify-self: center; }
-    .pane:not(.windowed) .patchwork .steps-back { grid-area: does; align-self: center; min-height: 2.75rem; align-items: center; margin: 0; }
+    /* Undo and Redo reach up into the row of these, so that it is always there. */
+    .pane:not(.windowed) .patchwork .does { grid-area: does; justify-self: end; }
+    #hud #bag .pane:not(.windowed) .patchwork .does button { padding-inline: .7rem; }
+    .pane:not(.windowed) .patchwork .steps-back { min-height: 2.75rem; align-items: center; margin-top: -2.75rem; align-self: flex-start; }
+    #bag .pane:not(.windowed) .patchwork .finds { margin-top: -2.65rem; }
   }
 }
 /* A phone on its side has no room for it below the board: while a patch is picked, what it does stands where the panel is. */
 @media (pointer: coarse) { @container pane (max-height: 500px) and (min-aspect-ratio: 6/5) {
-  .patchwork:has(.now .tip-text) { grid-template-areas: "field tray told" "field back told"; }
+  .patchwork:has(.now .tip-text) { grid-template-areas: "field tray told" "field tray told"; }
   .patchwork:has(.now .tip-text) .sum { display: none; }
-  .patchwork:has(.now .tip-text) .steps-back { grid-area: back; }
   .patchwork .now:has(.tip-text) { display: flex; flex: 0 1 auto; box-sizing: border-box; width: 100%; padding: 0; }
   #hud .patchwork .now .tip-text { box-sizing: border-box; width: 100%; max-width: none; padding-inline: .75rem; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #dcc9a0 transparent; /* A shadow at the bottom while there is more to read. */ background: linear-gradient(var(--paper), var(--paper)) bottom / 100% 1.6rem no-repeat local, linear-gradient(transparent, rgb(122 81 48 / .38)) bottom / 100% 1.1rem no-repeat scroll, var(--paper); }
 } }

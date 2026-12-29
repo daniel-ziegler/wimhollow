@@ -4,10 +4,40 @@
 #ate img { flex: none; width: 3.2rem; height: 3.2rem; object-fit: contain; }
 #ate h2 { margin: 0; font: 600 1.15rem/1.2 Fredoka, sans-serif; color: var(--gold2, #ffdf86); }
 #ate p { margin: .1rem 0 0; font-size: .98rem; line-height: 1.3; text-wrap: balance; }
-#tracks > #fed { display: flex; align-items: center; gap: .35rem; padding: .2rem .7rem .2rem .3rem; border-radius: 999px; background: rgb(20 38 52 / .72); color: #dcf5b4; font: 600 .95rem/1 Fredoka, sans-serif; }
+/* One round sign for each food with its buffs in it, right below your face. The ring runs out clockwise, and the small picture is what you ate. */
+#tracks > #fed { --size: 3.4rem; display: flex; justify-content: flex-end; gap: .5rem; margin: .1rem .1rem .15rem 0; }
 #tracks > #fed[hidden] { display: none; }
-#fed i { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%; background: conic-gradient(#a4dc5c var(--left), rgb(251 243 220 / .22) 0); }
-#fed i img { width: 1.65rem; height: 1.65rem; padding: .15rem; border-radius: 50%; background: #1d3a44; object-fit: contain; }
+#fed > span { position: relative; display: block; width: var(--size); height: var(--size); border-radius: 50%; background: #1d1830; box-shadow: 0 .18rem 0 rgb(29 24 48 / .42); pointer-events: auto; animation: fed-comes .35s cubic-bezier(.2, 1.6, .4, 1); }
+#fed > span:focus-visible { outline: 3px solid #fff8e4; outline-offset: 2px; }
+#fed svg.ring { position: absolute; inset: 0; width: 100%; height: 100%; }
+#fed b { position: absolute; inset: 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 2%; padding: 13%; }
+#fed b span { width: 70%; line-height: 0; }
+#fed b.of-2 span { width: 47%; }
+#fed b:not(.of-1) { padding: 8%; }
+#fed b:is(.of-3, .of-4) span { width: 45%; }
+/* Out of the way of the small picture of the food. */
+#fed b.of-3 span:last-child { margin-right: 18%; }
+#fed b svg { width: 100%; height: auto; overflow: visible; }
+#fed b img { width: 100%; height: auto; }
+/* A stronger one from another food works in its place. */
+#fed .rests, #tip .rests { opacity: .4; }
+#fed .ring circle { fill: #2c4a5c; stroke: rgb(251 243 220 / .2); stroke-width: 5; }
+#fed .ring .left { fill: none; stroke: #b6e86a; stroke-dasharray: var(--left, 100) 100; transform: rotate(-90deg) scaleY(-1); transform-origin: center; }
+#fed i { position: absolute; right: -.35rem; bottom: -.3rem; width: 1.35rem; height: 1.35rem; border: 2px solid #1d1830; border-radius: 50%; background: #fbf3dc; }
+#fed i img { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* The spice in it, across from the food. */
+#fed em { position: absolute; left: -.3rem; top: -.25rem; width: 1.2rem; height: 1.2rem; border: 2px solid #1d1830; border-radius: 50%; background: #ffdf86; }
+#fed em[hidden], #fed u[hidden] { display: none; }
+#fed em img { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* How often it still works. */
+#fed u { position: absolute; right: -.35rem; top: -.35rem; min-width: 1.35rem; padding: 0 .22rem; border: 2px solid #1d1830; border-radius: 1rem; background: #ffdf86; color: #1d1830; font: 600 .9rem/1.2rem Fredoka, sans-serif; text-align: center; text-decoration: none; }
+#fed .ends .ring .left { stroke: #ff9a5a; }
+#fed .ends { animation: fed-ends .8s ease-in-out infinite alternate; }
+@keyframes fed-comes { from { transform: scale(.3); opacity: 0; } }
+@keyframes fed-ends { to { transform: scale(.9); opacity: .65; } }
+@media (max-width: 740px), (max-height: 500px) { #tracks > #fed { --size: 3rem; gap: .4rem; } #fed i { width: 1.15rem; height: 1.15rem; } }
+/* On the pages for trying things, the panel at the right makes room for the signs. */
+@media (min-width: 741px) and (min-height: 501px) { .trying-feel:has(#fed:not([hidden])) #side .feel-side.right { translate: 0 3.7rem; max-height: calc(100dvh - 14rem); } }
 /* Beside the round buttons for fingers. */
 @media (max-width: 660px) { #ate { left: .8rem; translate: none; max-width: calc(100vw - 8.4rem); } #ate img { width: 2.6rem; height: 2.6rem; } }
-@media (prefers-reduced-motion: reduce) { #ate { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #ate { transition: none; } #fed > span { animation: none; } }

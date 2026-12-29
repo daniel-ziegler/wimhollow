@@ -10,37 +10,64 @@ const STEP = 0.5, CELL = 12;
 
 export interface Rim { /** How far around the island it is, in tiles. */ readonly s: number; readonly x: number; readonly z: number; /** Out to sea. */ readonly nx: number; readonly nz: number }
 
+/** One line that comes back to where it began. An island cut in two by an arm of the sea has two. */
+interface Round { /** Its first point, its first piece, and how many of each it has. */ readonly from: number; readonly first: number; readonly count: number; readonly pieces: number; /** Makes the pieces fit exactly once around: tiles of `s` from one point to the next. */ readonly each: number }
+
 export class CoastLine {
   readonly pieces: number;
-  /** Points along the whole line, x and z in turn. */
+  /** Points along the lines, x and z in turn. */
   private readonly points: number[] = [];
-  /** Makes the pieces fit exactly once around the island: tiles of `s` from one point to the next. */
-  private readonly each: number;
+  private readonly rounds: Round[] = [];
   private readonly cells = new Map<string, number[]>();
 
   constructor(private readonly coast: Coast, size: number) {
-    const slope = (x: number, z: number) => { const gx = coast.land(x + 0.2, z) - coast.land(x - 0.2, z), gz = coast.land(x, z + 0.2) - coast.land(x, z - 0.2), long = Math.hypot(gx, gz) || 1; return { gx: gx / long, gz: gz / long, steep: long / 0.4 }; };
     // In from the right until there is land, and then along its edge until the way comes round.
-    let x = size + 70, z = size / 2;
-    while (x > 0 && coast.land(x, z) < 0) x -= STEP;
-    const { points } = this, set = () => { for (let k = 0; k < 3; k++) { const { gx, gz, steep } = slope(x, z), off = Math.max(-1, Math.min(1, coast.land(x, z) / Math.max(0.4, steep))); x -= gx * off; z -= gz * off; } };
+    let x = size + 70;
+    while (x > 0 && coast.land(x, size / 2) < 0) x -= STEP;
+    this.follow(x, size / 2);
+    // Where an arm of the sea cuts through the land, the other part has a line of its own: every edge that no line runs along yet.
+    if (coast.parted) for (let z = 4; z < size; z += 8) for (let x = -56; x < size + 60; x += 8) {
+      const a = coast.land(x, z), b = coast.land(x + 8, z);
+      if (a > 0 === b > 0 || (!coast.clouds && Math.max(coast.misty(x, z), coast.misty(x + 8, z)) > LOST)) continue;
+      let low = x, high = x + 8;
+      for (let k = 0; k < 6; k++) { const mid = (low + high) / 2; if (coast.land(mid, z) > 0 === a > 0) low = mid; else high = mid; }
+      if (this.off(low, z) > 4) this.follow(low, z);
+    }
+    const last = this.rounds.at(-1)!;
+    this.pieces = last.first + last.pieces;
+  }
+  /** How far the nearest line is, at least about as far as the squares around are wide. */
+  private off(x: number, z: number) {
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    let least = CELL;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) for (const i of this.cells.get(`${cx + a} ${cz + b}`) ?? []) least = Math.min(least, Math.hypot(this.points[i * 2]! - x, this.points[i * 2 + 1]! - z));
+    return least;
+  }
+  private follow(x: number, z: number) {
+    const { coast, points } = this, from = points.length / 2;
+    const slope = (x: number, z: number) => { const gx = coast.land(x + 0.2, z) - coast.land(x - 0.2, z), gz = coast.land(x, z + 0.2) - coast.land(x, z - 0.2), long = Math.hypot(gx, gz) || 1; return { gx: gx / long, gz: gz / long, steep: long / 0.4 }; };
+    const set = () => { for (let k = 0; k < 3; k++) { const { gx, gz, steep } = slope(x, z), off = Math.max(-1, Math.min(1, coast.land(x, z) / Math.max(0.4, steep))); x -= gx * off; z -= gz * off; } };
     set(); points.push(x, z);
+    const beginX = x, beginZ = z;
     for (let i = 0; i < 40_000; i++) {
       const { gx, gz } = slope(x, z);
       x += gz * STEP; z -= gx * STEP; set();
-      if (i > 60 && Math.hypot(x - points[0]!, z - points[1]!) < STEP * 0.8) break;
+      if (i > 60 && Math.hypot(x - beginX, z - beginZ) < STEP * 0.8) break;
       points.push(x, z);
     }
-    const count = points.length / 2;
+    const count = points.length / 2 - from, before = this.rounds.at(-1);
     let long = 0;
-    for (let i = 0; i < count; i++) { const n = (i + 1) % count * 2; long += Math.hypot(points[n]! - points[i * 2]!, points[n + 1]! - points[i * 2 + 1]!); }
-    this.pieces = Math.max(1, Math.round(long / PIECE)); this.each = this.pieces * PIECE / count;
-    for (let i = 0; i < count; i++) { const key = `${Math.floor(points[i * 2]! / CELL)} ${Math.floor(points[i * 2 + 1]! / CELL)}`, list = this.cells.get(key); if (list) list.push(i); else this.cells.set(key, [i]); }
+    for (let i = 0; i < count; i++) { const a = (from + i) * 2, b = (from + (i + 1) % count) * 2; long += Math.hypot(points[b]! - points[a]!, points[b + 1]! - points[a + 1]!); }
+    const pieces = Math.max(1, Math.round(long / PIECE));
+    this.rounds.push({ from, first: before ? before.first + before.pieces : 0, count, pieces, each: pieces * PIECE / count });
+    for (let i = from; i < from + count; i++) { const key = `${Math.floor(points[i * 2]! / CELL)} ${Math.floor(points[i * 2 + 1]! / CELL)}`, list = this.cells.get(key); if (list) list.push(i); else this.cells.set(key, [i]); }
   }
-  private point(i: number) { const count = this.points.length / 2, n = ((i % count) + count) % count * 2; return { x: this.points[n]!, z: this.points[n + 1]! }; }
-  /** A place on the line, and the way out from there. */
-  private at(s: number) {
-    const on = s / this.each, i = Math.floor(on), t = on - i, a = this.point(i), b = this.point(i + 1), before = this.point(i - 2), after = this.point(i + 3), dx = after.x - before.x, dz = after.z - before.z, long = Math.hypot(dx, dz) || 1;
+  private point(round: Round, i: number) { const { from, count } = round, n = (from + ((i % count) + count) % count) * 2; return { x: this.points[n]!, z: this.points[n + 1]! }; }
+  /** The line that a piece belongs to. */
+  private roundOf(piece: number) { return this.rounds.find(r => piece >= r.first && piece < r.first + r.pieces) ?? this.rounds[0]!; }
+  /** A place on a line, and the way out from there. */
+  private at(s: number, round = this.roundOf(Math.floor(s / PIECE))) {
+    const on = (s - round.first * PIECE) / round.each, i = Math.floor(on), t = on - i, p = (k: number) => this.point(round, i + k), a = p(0), b = p(1), before = p(-2), after = p(3), dx = after.x - before.x, dz = after.z - before.z, long = Math.hypot(dx, dz) || 1;
     return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, nx: dz / long, nz: -dx / long };
   }
 
@@ -50,18 +77,19 @@ export class CoastLine {
     let best = 0, least = Infinity;
     for (let ring = 0; ring < 80 && (ring - 1) * CELL < least; ring++) for (let b = -ring; b <= ring; b++) for (let a = -ring; a <= ring; a += Math.abs(b) === ring ? 1 : Math.max(1, ring * 2))
       for (const i of this.cells.get(`${cx + a} ${cz + b}`) ?? []) { const d = Math.hypot(this.points[i * 2]! - x, this.points[i * 2 + 1]! - z); if (d < least) { least = d; best = i; } }
-    const a = this.point(best - 1), b = this.point(best + 1), dx = b.x - a.x, dz = b.z - a.z, on = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
-    const s = (best - 1 + on * 2) * this.each, all = this.pieces * PIECE;
-    return ((s % all) + all) % all;
+    const round = this.rounds.find(r => best >= r.from && best < r.from + r.count)!, own = best - round.from, a = this.point(round, own - 1), b = this.point(round, own + 1), dx = b.x - a.x, dz = b.z - a.z, on = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+    const s = (own - 1 + on * 2) * round.each, all = round.pieces * PIECE;
+    return ((s % all) + all) % all + round.first * PIECE;
   }
   /** The middle of a piece. */
   middle(piece: number) { const { x, z } = this.at((piece + 0.5) * PIECE); return { x, z }; }
 
-  /** The rim from one place to another, every `each` tiles. It goes round the island once and starts again. */
+  /** The rim from one place to another, every `each` tiles. It goes round its line once and starts again. */
   between(from: number, count: number, each: number): Rim[] {
+    const round = this.roundOf(Math.floor(from / PIECE + 0.5));
     const spots: { x: number; z: number; s: number; nx: number; nz: number }[] = [];
     for (let i = -4; i < count + 4; i++) {
-      const s = from + i * each, at = this.at(s), land = (far: number) => this.coast.land(at.x + at.nx * far, at.z + at.nz * far);
+      const s = from + i * each, at = this.at(s, round), land = (far: number) => this.coast.land(at.x + at.nx * far, at.z + at.nz * far);
       let low = -0.4, high = 0.4;
       for (let k = 0; k < 7; k++) { const mid = (low + high) / 2; if (land(mid) > 0) low = mid; else high = mid; }
       spots.push({ s, x: at.x + at.nx * low, z: at.z + at.nz * low, nx: at.nx, nz: at.nz });

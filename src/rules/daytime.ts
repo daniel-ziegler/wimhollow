@@ -5,6 +5,8 @@ export const DAY = [['dawn', 2 * MINUTE], ['day', 8 * MINUTE], ['dusk', 2 * MINU
 export type Phase = (typeof DAY)[number][0];
 export const PHASES = DAY.map(([phase]) => phase);
 export const ROUND_MS = DAY.reduce((sum, [, ms]) => sum + ms, 0);
+/** The number of the world's day at a moment. It begins at dawn. */
+export const dayOf = (moment: number) => Math.floor(moment / ROUND_MS);
 /** How long one phase takes to turn into the next: half of it before the change, and half after. */
 export const TURNING_MS = 1.2 * MINUTE;
 
@@ -13,6 +15,24 @@ export function phaseAt(now: number): { phase: Phase; passed: number; lasts: num
   let passed = ((now % ROUND_MS) + ROUND_MS) % ROUND_MS;
   for (const [phase, lasts] of DAY) { if (passed < lasts) return { phase, passed, lasts }; passed -= lasts; }
   throw new Error('A day has no gaps');
+}
+
+/** How long a night is. It comes last in the round. */
+const NIGHT = DAY[DAY.length - 1]![1];
+/** How much night there was from the beginning of time until this moment, in milliseconds. */
+const nightUntil = (now: number): number => { const round = Math.floor(now / ROUND_MS); return round * NIGHT + Math.max(0, now - round * ROUND_MS - (ROUND_MS - NIGHT)); };
+/** How much of the time between two moments was night. */
+export const nightIn = (from: number, to: number): number => nightUntil(to) - nightUntil(from);
+/** When something will have grown this much that grows at one pace by day and at another at night. At least one of them is more than 0. */
+export function afterBoth(from: number, much: number, day: number, night: number): number {
+  const round = day * (ROUND_MS - NIGHT) + night * NIGHT, whole = Math.max(0, Math.floor(much / round) - 1);
+  let at = from + whole * ROUND_MS, left = much - whole * round;
+  for (;;) {
+    if (left <= 0) return at;
+    const passed = ((at % ROUND_MS) + ROUND_MS) % ROUND_MS, dark = passed >= ROUND_MS - NIGHT, lasts = (dark ? ROUND_MS : ROUND_MS - NIGHT) - passed, pace = dark ? night : day;
+    if (left <= pace * lasts) return at + left / pace;
+    left -= pace * lasts; at += lasts;
+  }
 }
 
 /** The middle of a phase, for looking at it. */

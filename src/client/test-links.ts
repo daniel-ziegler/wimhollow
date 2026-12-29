@@ -11,11 +11,15 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   ...Object.fromEntries([['new-enemies', 'cub'], ['remade', 'cub'], ['remade-2', 'moletain'], ['remade-3', 'imp'], ['remade-4', 'bellwether']].map(([id, kind]) => [id, `${COMBAT}&about=new-${kind}`])),
   feel: COMBAT,
   // Everything about gathering and crafting is on this one. Its lines, such as ?test=chest, are in fresh-craft.ts.
-  ...Object.fromEntries(FRESH_CRAFT.map(({ id, bag }) => [id, `${CRAFT}&about=${id}&bag=${bag}`])),
+  ...Object.fromEntries(FRESH_CRAFT.map(({ id, bag, foes }) => [id, `${CRAFT}&about=${id}&bag=${bag}${foes ? `&foes=${foes}` : ''}`])),
   craft: `${CRAFT}&bag=${FIRST_BAG}`,
   farm: 'world=gear&show=farm',
-  cooking: 'world=gear&show=cooking&at=55.4,65.9',
+  cooking: 'world=gear&show=station&at=53.2,67.6&quiet',
+  station: 'world=gear&show=station&at=53.2,67.6&quiet',
   crops: 'world=gear&show=crops',
+  rain: 'world=gear&show=rain&at=88.5,133&quiet',
+  // Three thistlehogs around you, and carrots to give them.
+  'hog-treats': 'world=gear&show=hogs&at=57.6,62.6&quiet&say=Take the carrot in hand and give it to a thistlehog.',
   mountain: 'world=gear&show=mountain',
   seamantis: 'world=gear&show=seamantis',
   bellwether: 'world=gear&show=bellwether',

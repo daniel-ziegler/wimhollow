@@ -1,10 +1,21 @@
 # The music
 
-`client/music.ts` plays one calm song without an end, `public/music/calm-theme.mp3`. It begins with the first press after the world shows, and rests while the page is hidden or the music is off.
+`client/music.ts` plays quiet songs without an end, from `public/music/`. They begin with the first press after the world shows, and rest while the page is hidden or the music is off.
 
-- **How loud:** `LOUD` in `client/music.ts`. Becca wants it fairly quiet.
+- **Every region has its own** (`SONGS`), and both of its songs share one instrument, one beat and a short call. All of them share the tune of `calm-theme`, and bells:
+
+| Region | Instrument and beat | Bells | Files |
+| --- | --- | --- | --- |
+| Meadow | Ocarina, a steady walk on plucked strings or harp. No piano, except in `calm-theme`, which everyone begins with | Music box | `calm-theme`, `meadow-walk`, `meadow-trees` |
+| Mushroom Hollow | Low clarinet, a tiptoe with wooden taps. Curious, not threatening | Water drops | `hollow-…` |
+| Mountain | Two low horns that hold steady notes far back, slow and wide. Never a horn with the tune | Icy | `mountain-…` |
+| Shore | Marimba, rocking in threes | Wood | `shore-…` |
+
+- **Where which plays** is `regionAt`. The areas inside a region share its songs. The ruined market counts as Meadow, and the shore is the sand, the sea and a strip along the Meadow's cliffs.
+- **From one region to the next** (`BLEND`): once you are about a second in, the old song goes away over 3 seconds from its next bar on, growing duller, while the new one comes up from its quiet beginning. Of the region's songs it takes the one with the closest key (`key`). Whoever goes back within a minute and a half hears the song go on where it was. Within a region the songs take turns, in the same way.
+- **How loud:** `LOUD`. Becca wants it fairly quiet.
 - **Off and on:** the note below the small map, for everyone, and "Music" in the menu behind Escape. Each browser remembers it. The other sounds have their own switch, but whoever had those off before there was music begins without music.
-- **The loop:** the file has the song's last second before it and its first second after it, and the game repeats exactly the song's length (`SONG`). So no browser leaves a gap. A song of another length needs its number of samples there.
-- **Changing the song:** every note is in `scripts/music.py`, whose first lines say what it needs. Then `ffmpeg -i OUTDIR/game.wav -c:a libmp3lame -b:a 112k public/music/calm-theme.mp3`.
+- **The loop:** a file has the song's last second before it and its first second after it, and the game repeats exactly the song's length. So no browser leaves a gap. A song of another length needs its number of samples and bars in `SONGS`.
+- **Changing a song:** every note is in `scripts/music.py` (`calm-theme`) and `scripts/region-songs.py` (the others), whose first lines say what they need. Then bring `game.wav` to about -17.5 LUFS, as loud as the others, with `-af volume=…dB`: `ffmpeg -i OUTDIR/game.wav -c:a libmp3lame -b:a 112k public/music/….mp3`.
 - **The instruments** are from MuseScore_General, which is free for any use, also commercial (MIT, parts CC0 or public domain).
 - Pages of `npm run try` have no music, because they are one file. Listen with `npm run dev`.

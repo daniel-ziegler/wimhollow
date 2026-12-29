@@ -11,7 +11,7 @@ import { enemiesNear, flurry, isDown, special, STRUCK, SWUNG, WARDS, WEAPONS, we
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
-import { heal, HEALED, mendsWith } from './healing';
+import { heal, HEALED, livens, mendsWith } from './healing';
 import type { Imp } from './imps';
 
 /** Distances in tiles, times in milliseconds. stops: how much room the leap leaves to the enemy it stops at. homes: how far it bends to one, in radians. steps: which part of the way each step of it goes. */
@@ -29,7 +29,6 @@ export const BURST = { heals: 12, self: 6 };
 
 type Enemy = Imp | Foe;
 export type MoreRightNews =
-  | { t: 'arc'; by: number; x: number; z: number; dir: number; far: number; wide: number; element: Element | null }
   /** who: the numbers of the small enemies it drags. x, z: where it hooks into the ground, and to: where they end up. */
   | { t: 'hook'; by: number; x: number; z: number; to: readonly [x: number, z: number]; wide: number; who: readonly number[]; element: Element | null }
   | { t: 'rain'; by: number; x: number; z: number; wide: number; ms: number; element: Element | null }
@@ -88,7 +87,6 @@ const arc: Ability = {
   use: (adventure, player, { dir, power }, piece) => special(adventure, player, dir, () => {
     const { damage, reach } = WEAPONS.moonsliver.special, { x, z } = player, far = arcFar(adventure.land, x, z, dir, reach * piece.bigger), wide = ARC.wide * piece.bigger, does = tenth(damage * power * might(adventure, player, piece));
     stateOf(adventure).arcs.push({ by: player, piece, x, z, dir, at: 0, far, wide, damage: does, met: new Set() });
-    tell(adventure, { t: 'arc', by: player.id, x: round(x), z: round(z), dir: round(dir), far: round(far), wide: round(wide), element: piece.element });
     for (const heard of SWUNG) heard(adventure, { player, damage: does, dir, move: lastOf('moonsliver'), rang: true });
   }),
 };
@@ -160,7 +158,7 @@ const light: Ability = {
     around(adventure, player, piece, player, wide, true, who => ({ dir: wayTo(player, who), push: push * (1.25 - 0.5 * Math.min(1, gap(who, player) / wide)) }));
     if (!mendsWith(piece)) return;
     for (const friend of adventure.players.values()) {
-      if (isDown(adventure, friend) || gap(friend, player) > wide) continue;
+      if (isDown(adventure, friend) || gap(friend, player) > wide || (friend === player && !livens(piece))) continue;
       const much = heal(adventure, player, friend, (friend === player ? BURST.self : BURST.heals) * might(adventure, player, piece), 'staff', piece);
       if (friend !== player) for (const heard of HEALED) heard(adventure, { player, friend, much, pulse: lastOf('cloud_staff') });
     }

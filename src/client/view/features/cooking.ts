@@ -1,6 +1,7 @@
 // The cooking fire: stones, logs and flames, a frame of tied sticks over them, and a pot that hangs from it. Ingredients hop in, it bubbles, and a dish comes out.
 import * as THREE from 'three';
-import { COOK_MS, COOKING, isDishId, isIngredient, type Ingredient } from '../../../rules/dishes';
+import { COOK_MS, COOKING, FLIP, isDishId, isPart, mainPlant, type DishId, type Ingredient, type Part } from '../../../rules/dishes';
+import { beside, stepOf, TURN, type How } from '../../../rules/station';
 import { clamp, out3 } from '../../../rules/numbers';
 import type { ItemId } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
@@ -9,15 +10,16 @@ import { Batch } from '../ink';
 import { ITEM_SHAPES } from '../items';
 import { some } from '../flames';
 import { Field } from '../../pack/field';
+import { kitchen, OVEN, PAN } from '../kitchen';
+import { flips } from '../../flip';
 import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
 import { bare, boulder, join, part, put } from '../shapes';
-import { hoop, petal, soft, times, TONES, tube, turned, veined, type Three, type Tones } from '../soft';
+import { board, hoop, petal, soft, times, TONES, tube, turned, veined, type Three, type Tones } from '../soft';
 import type { FeatureView, Scene } from './scene';
 
 const { golds, stones, plums } = COLORS, TAU = Math.PI * 2;
-/** The frame stands across the picture, so that the pot shows under it. */
-const TURN = 0.62, BAR = 1.3, SIDE = 0.68;
+const BAR = 1.3, SIDE = 0.68;
 /** Where flames come up: which way, how far out and how big. */
 const TONGUES = [[0.73, 0.24, 0.54], [0, 0, 0.54], [2.1, 0.22, 0.62], [3.1, 0.12, 0.54], [4.3, 0.12, 0.54], [5.6, 0.22, 0.62]] as const, PUFFS = 80;
 /** A few flames that lick up in front of the pot, by turns. */
@@ -70,11 +72,14 @@ const spoon = () => join([stick([[0, -0.08, 0], [0, 0.2, 0], [0.01, 0.46, 0]], 0
 const SOUPS: Record<Ingredient | 'water', Tones> = {
   water: [0x2f7f9c, 0x66bccb, 0xb6ecee], starberry: [0xa02a44, 0xec5560, 0xffa38e], dewberry: [0x44348a, 0x7b69cc, 0xb8abf2], cloudberry: [0xcf7430, 0xfbb04c, 0xffe19a],
   bellsquash: [0xb85a34, 0xf28d42, 0xffc27c], moonmorel: [0x6d74b8, 0xaebaf0, 0xe9efff], glowcap: [0x2f86a8, 0x62cfe0, 0xbdf7f0],
+  unicorn_carrot: [0xb8562c, 0xf58f45, 0xffcb8c], acorn_squash: [0x8a5a2c, 0xd99a45, 0xf6d08a], elderberry: [0x2c2458, 0x54479c, 0x9a90de], lantern_gourd: [0xb86a22, 0xf7ad3a, 0xffe08c], bilberry: [0x26407e, 0x4a78c8, 0x9cc4f4],
+  button_squash: [0xa98a3a, 0xeed773, 0xfff4b8], moon_truffle: [0x8a86ad, 0xd3d0ea, 0xf8f6ff], heartbeet: [0x7a1c4e, 0xc93a7c, 0xf490b4], buckwheat: [0x9a7440, 0xe2bd78, 0xfaeab8], edelweiss: [0x7f9a6a, 0xcfe0a8, 0xf6fbe0], starlit_fruit: [0xe08a2c, 0xffd45a, 0xfff6c4], grumble_honey: [0xc9702a, 0xf7a92e, 0xffdc7a], pilfered_sausage: [0x8f2f2c, 0xd9623f, 0xffa878], scrambled_egg: [0xd98a1e, 0xffd34a, 0xfff8d8], cloud_cheese: [0xb9a8d8, 0xfff1c4, 0xffffff],
 };
 const disc = (tones: Tones) => bare(soft(new THREE.CylinderGeometry(1, 1, 0.02, 28), tones)), puff = (tones: Tones) => soft(new THREE.IcosahedronGeometry(1, 2), tones);
 const starShape = () => { const s = new THREE.Shape(Array.from({ length: 28 }, (_, i) => { const a = i / 28 * TAU, r = i % 2 ? 0.72 : 1; return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r); })); return bare(part(new THREE.ShapeGeometry(s), 0xffe9a0)); };
 
-interface Cooks { mix: Ingredient[]; dish: ItemId | null; at: number; from: { x: number; z: number } }
+/** mix: also the seasoning, as the last one. */
+interface Cooks { mix: Part[]; dish: DishId | null; how: How; at: number; /** When the server is done with it, which tells one go from the next. */ until: number; from: { x: number; z: number } }
 /** When the pot is done and the dish, or what went in, comes out again. */
 const DONE = COOKING.hop * 3 + COOKING.simmer;
 const M = new THREE.Matrix4(), at = (x: number, y: number, z: number, size: number | Three = 1, turn: Three = [0, 0, 0]) =>
@@ -110,11 +115,12 @@ function live(game: Game): Scene {
   const cooking = new Map<number, Cooks>();
   /** Notices when something starts to cook, and keeps it until the end of the show. */
   function cooks(fire: Thing, now: number): Cooks | null {
-    const { mix, dish, by } = fire.state as { mix: string; dish: string; by: number };
+    const { mix, dish, by, until, how = 'pot' } = fire.state as { mix: string; dish: string; by: number; until: number; how?: How };
     let mine = cooking.get(fire.id) ?? null;
-    if (mix && (!mine || now - mine.at > COOK_MS)) {
+    if (mix && mine?.until !== until) {
       const who = game.people.get(by)?.shown ?? { x: fire.x + 0.8, z: fire.z + 0.8 };
-      cooking.set(fire.id, mine = { mix: mix.split(',').filter(isIngredient), dish: isDishId(dish) ? dish : null, at: now, from: { x: who.x - fire.x, z: who.z - fire.z } });
+      cooking.set(fire.id, mine = { mix: mix.split(',').filter(isPart), dish: isDishId(dish) ? dish : null, how, at: now, until, from: { x: who.x - fire.x, z: who.z - fire.z } });
+      if (how === 'pan') flips.set(fire.id, { at: now });
     }
     if (mine && now - mine.at > COOK_MS + 100 && !mix) { cooking.delete(fire.id); mine = null; }
     return mine;
@@ -134,6 +140,8 @@ function live(game: Game): Scene {
     return field;
   };
   let seconds = 0;
+  /** The step that each station had when it was last drawn, and when it grew. */
+  const grew = new Map<number, { step: number; at: number }>();
   function burn(x: number, y: number, z: number, s: number, hot: number) {
     const light = (back: number, a: number, far: number, size: number, high: number, up: number, life: number) => {
       const field = fieldAt(y, back), from = { x: x - AWAY.x * back + Math.sin(a) * far, y: high, z: z - AWAY.z * back + Math.cos(a) * far };
@@ -145,9 +153,11 @@ function live(game: Game): Scene {
   }
   function draw(fire: Thing, now: number) {
     const k = kit!, { x, z } = fire, y = heightAt(x, z), s = now / 1000 + fire.id * 1.7, job = cooks(fire, now), ms = job ? now - job.at : -1;
-    const landed = job ? job.mix.filter((_, i) => ms > COOKING.hop * (i + 1)) : [], hot = job && ms < DONE ? clamp((ms - COOKING.hop * 2) / 600) : 0, out = job ? clamp((ms - DONE) / COOKING.reveal) : 0, isOut = job !== null && ms >= DONE;
+    const step = stepOf(fire), how: How = job?.how ?? 'pot', inPan = how === 'pan', inOven = how === 'oven';
+    const boils = job !== null && how === 'pot' ? job : null, busy = job && ms < DONE ? clamp((ms - COOKING.hop * 2) / 600) : 0;
+    const landed = boils ? boils.mix.filter((_, i) => ms > COOKING.hop * (i + 1)).map(mainPlant) : [], hot = boils ? busy : 0, out = job ? clamp((ms - DONE) / COOKING.reveal) : 0, isOut = job !== null && ms >= DONE;
     // The pot swings gently, and kicks each time something lands in it.
-    const kick = job ? job.mix.reduce((sum, _, i) => { const t = ms - COOKING.hop * (i + 1); return sum + (t > 0 ? Math.exp(-t / 260) * Math.sin(t / 55) * 0.07 : 0); }, 0) + (isOut ? Math.exp(-(ms - DONE) / 300) * Math.sin((ms - DONE) / 50) * 0.08 : 0) : 0;
+    const kick = boils ? boils.mix.reduce((sum, _, i) => { const t = ms - COOKING.hop * (i + 1); return sum + (t > 0 ? Math.exp(-t / 260) * Math.sin(t / 55) * 0.07 : 0); }, 0) + (isOut ? Math.exp(-(ms - DONE) / 300) * Math.sin((ms - DONE) / 50) * 0.08 : 0) : 0;
     const swing = 0.022 * Math.sin(s * 1.3) + kick + hot * 0.025 * Math.sin(s * 9), squash = 1 + hot * 0.025 * Math.sin(s * 17);
     const hang = at(x, y + BAR, z, 1, [0, TURN, 0]).multiply(M.makeRotationZ(swing)).multiply(at(0, 0, 0, [1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash)]));
     const inPot = (place: THREE.Matrix4) => hang.clone().multiply(place);
@@ -167,36 +177,63 @@ function live(game: Game): Scene {
       add(k.steam, at(x + Math.sin(a) * 0.1 + 0.07 * Math.sin(t * 5 + i), y + BAR + SOUP + 0.12 + t * (0.62 + hot * 0.25), z + Math.cos(a) * 0.1, (0.04 + 0.024 * hot) * Math.sin(Math.PI * t) ** 0.7 * (1 + t * 0.4)));
     }
     burn(x, y, z, s, hot);
+    if (step >= 2) {
+      const to = beside(fire, PAN.x, PAN.z), fries = inPan ? busy : 0;
+      if (step === 2) for (let i = 0; i < 4; i++) { const field = fieldAt(y, BEHIND), a = i * 1.57 + 0.4; for (let n = some(PUFFS * 0.6 * seconds); n > 0; n--) field.jet({ x: to.x - AWAY.x * BEHIND + Math.sin(a) * 0.2, y: 0.12, z: to.z - AWAY.z * BEHIND + Math.cos(a) * 0.2 }, 0, 0.2, 0, 0.26, 0.3); }
+      // It sizzles.
+      for (let i = 0; i < 3 + Math.round(fries * 5); i++) { const t = (s * (0.42 + 0.3 * fries) + i * 0.33) % 1, a = i * 2.4; add(k.steam, at(to.x + Math.sin(a) * 0.14, y + PAN.y[step]! + 0.26 + t * (0.42 + 0.2 * fries), to.z + Math.cos(a) * 0.14, (0.034 + 0.02 * fries) * Math.sin(Math.PI * t) ** 0.7)); }
+      // What fries shakes a little, and is flipped once: high and all the way round when its cook does it at the right moment, and a little by itself when nobody does.
+      const flip = flips.get(fire.id), since = flip ? (now - (flip.flipped ?? flip.at + FLIP.at + FLIP.good)) / (flip.well ? 760 : 480) : -1, toss = since > 0 && since < 1 ? 4 * since * (1 - since) : 0;
+      if (job && inPan && !isOut) job.mix.forEach((id, i) => {
+        if (ms < COOKING.hop * (i + 1)) return;
+        const a = i / job.mix.length * TAU + 0.5, up = Math.max(0, Math.sin(s * 11 + i * 1.9)) * 0.045 * fries + toss * (flip?.well ? 0.95 : 0.3), turn = toss && flip?.well ? since * TAU : 0;
+        for (const b of itemOf(id)) add(b, at(to.x + Math.sin(a) * 0.13, y + PAN.y[step]! + 0.27 + up, to.z + Math.cos(a) * 0.13, 0.4 + toss * 0.1, [turn, i * 2, 0]));
+      });
+      if (inPan && flip?.well && since > 0 && since < 1.3) for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, t = out3(clamp(since / 1.3)); add(k.spark, at(to.x + AWAY.x + Math.sin(a) * 0.85 * t, y + PAN.y[step]! + 0.5 + AWAY.y + 0.5 * t * (1 + 0.5 * Math.cos(i * 2.6)), to.z + AWAY.z + Math.cos(a) * 0.85 * t, 0.075 * (1 - clamp(since / 1.3)), [s * 4, s * 3 + i, 0])); }
+    }
+    // Smoke from the chimney.
+    if (step >= 4) { const to = beside(fire, OVEN.x + 0.12, -1.05), bakes = inOven ? busy : 0; for (let i = 0; i < 4 + Math.round(bakes * 4); i++) { const t = (s * (0.2 + 0.16 * bakes) + i * 0.26) % 1; add(k.steam, at(to.x + 0.12 * Math.sin(t * 4 + i), y + 2.2 + t * 0.7, to.z, (0.085 + 0.035 * bakes) * Math.sin(Math.PI * Math.min(1, t + 0.08)) ** 0.7)); } }
+    // It has just grown: puffs all along it, and sparks that fly up.
+    const was = grew.get(fire.id);
+    if (!was || was.step !== step) grew.set(fire.id, { step, at: was ? now : -Infinity });
+    const since = (now - grew.get(fire.id)!.at) / 1400;
+    if (since < 1) for (let i = 0; i < 22; i++) {
+      const p = beside(fire, -2.1 + i * 0.2, 0.5 * Math.sin(i * 2.4)), t = out3(clamp(since * 1.25 - 0.012 * (i % 7)));
+      add(k.steam, at(p.x, y + 0.25 + 1.1 * t * (0.5 + 0.5 * ((i * 3) % 5) / 4), p.z, 0.4 * Math.sin(Math.PI * Math.min(1, t + 0.06))));
+      add(k.spark, at(p.x, y + 0.4 + 2.1 * t * (0.5 + 0.5 * ((i * 7) % 6) / 5), p.z, 0.075 * (1 - t), [s * 4, s * 3 + i, 0]));
+    }
     if (!job) return;
+    // Everything hops to where this dish is made, and the dish comes out there.
+    const to = inPan ? beside(fire, PAN.x, PAN.z) : inOven ? beside(fire, OVEN.x, OVEN.z + 0.35) : { x, z }, from = { x: x + job.from.x, z: z + job.from.z };
     // In they hop, one after the other, in a high arc from whoever cooks.
-    const over = y + BAR + SOUP;
+    const over = inPan ? y + PAN.y[step]! + 0.26 : inOven ? y + OVEN.y + 0.15 : y + BAR + SOUP;
     job.mix.forEach((id, i) => {
       const t = clamp((ms - COOKING.hop * i) / (COOKING.hop * 1.0));
-      if (ms > COOKING.hop * i && t < 1) for (const b of itemOf(id)) add(b, at(x + job.from.x * (1 - t), y + 0.7 + (over - y - 0.7) * t + Math.sin(Math.PI * t) * 1.0, z + job.from.z * (1 - t), 0.85 * (0.5 + 0.5 * Math.min(1, t * 4)) * (1 - 0.35 * t), [t * 5, i, t * 3]));
+      if (ms > COOKING.hop * i && t < 1) for (const b of itemOf(id)) add(b, at(from.x + (to.x - from.x) * t, y + 0.7 + (over - y - 0.7) * t + Math.sin(Math.PI * t) * 1.0, from.z + (to.z - from.z) * t, 0.85 * (0.5 + 0.5 * Math.min(1, t * 4)) * (1 - 0.35 * t), [t * 5, i, t * 3]));
       const splash = (ms - COOKING.hop * (i + 1)) / 380;
-      if (splash > 0 && splash < 1) for (let n = 0; n < 6; n++) { const a = n / 6 * TAU + i; add(k.bubble[id], at(x + Math.sin(a) * (0.1 + 0.26 * splash), over + 0.05 + Math.sin(Math.PI * splash) * 0.3, z + Math.cos(a) * (0.1 + 0.26 * splash), 0.032 * (1 - splash * 0.7))); }
+      if (splash > 0 && splash < 1) for (let n = 0; n < 6; n++) { const a = n / 6 * TAU + i; add(k.bubble[mainPlant(id)], at(to.x + Math.sin(a) * (0.1 + 0.26 * splash), over + 0.05 + Math.sin(Math.PI * splash) * 0.3, to.z + Math.cos(a) * (0.1 + 0.26 * splash), 0.032 * (1 - splash * 0.7))); }
       // A mix that doesn't work throws them back to their cook.
       const back = (ms - DONE - i * 130) / 850;
-      if (!job.dish && back > 0 && back < 1) for (const b of itemOf(id)) add(b, at(x + (job.from.x + (i - 1) * 0.35) * back, over + (y + 0.25 - over) * back + Math.sin(Math.PI * back) * 1.05, z + (job.from.z - (i - 1) * 0.35) * back, 0.6 + 0.2 * back, [-back * 6, i, back * 4]));
+      if (!job.dish && back > 0 && back < 1) for (const b of itemOf(id)) add(b, at(to.x + (from.x - to.x + (i - 1) * 0.35) * back, over + (y + 0.25 - over) * back + Math.sin(Math.PI * back) * 1.05, to.z + (from.z - to.z - (i - 1) * 0.35) * back, 0.6 + 0.2 * back, [-back * 6, i, back * 4]));
     });
     if (!isOut) return;
     if (!job.dish) {
-      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, t = out3(out); add(k.soot, at(x + Math.sin(a) * (0.12 + 0.3 * t), over + 0.12 + 0.55 * t + 0.1 * (i % 3), z + Math.cos(a) * (0.12 + 0.3 * t), 0.13 * Math.sin(Math.PI * Math.min(1, out * 1.1 + 0.08)))); }
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, t = out3(out); add(k.soot, at(to.x + Math.sin(a) * (0.12 + 0.3 * t), over + 0.12 + 0.55 * t + 0.1 * (i % 3), to.z + Math.cos(a) * (0.12 + 0.3 * t), 0.13 * Math.sin(Math.PI * Math.min(1, out * 1.1 + 0.08)))); }
       return;
     }
     // Up comes the dish, turning, in a burst of light. It faces the camera, which looks from (1, 1) at 40 degrees.
-    const up = spring(clamp(out / 0.42)), gone = clamp((out - 0.86) / 0.14), lift = over + 0.12 + up * 0.4, size = 1.15 * Math.max(0.01, up) * (1 - gone);
+    const up = spring(clamp(out / 0.42)), gone = clamp((out - 0.86) / 0.14), lift = over + 0.12 + up * 0.4, size = (inPan || inOven ? 0.95 : 1.15) * Math.max(0.01, up) * (1 - gone);
     const ahead = { x: AWAY.x * CLEAR, y: AWAY.y * CLEAR, z: AWAY.z * CLEAR };
-    for (const b of itemOf(job.dish)) add(b, at(x + ahead.x + 0.5 * up, lift + ahead.y - 0.25 * up, z + ahead.z + 0.5 * up, size, [0, 0.73 + (1 - out3(clamp(out / 0.6))) * 7, 0]));
+    for (const b of itemOf(job.dish)) add(b, at(to.x + ahead.x + 0.5 * up, lift + ahead.y - 0.25 * up, to.z + ahead.z + 0.5 * up, size, [0, 0.73 + (1 - out3(clamp(out / 0.6))) * 7, 0]));
     // The burst stays behind the bar and the pot.
     const tilt = -0.7, away = 0.5;
-    add(k.halo, at(x + 0.12 - AWAY.x * away, lift - 0.1 - AWAY.y * away, z + 0.12 - AWAY.z * away, 0.62 * Math.max(0.01, up) * (1 - gone) * (1 + 0.04 * Math.sin(s * 8)), [tilt, 0.733, s * 0.7]));
-    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, t = out3(clamp(out * 1.4)); add(k.spark, at(x + ahead.x + Math.sin(a) * 0.95 * t, lift + ahead.y + 0.15 + Math.cos(i * 2.6) * 0.45 * t, z + ahead.z + Math.cos(a) * 0.95 * t, 0.055 * (1 - clamp(out * 1.25)), [s * 4, s * 3 + i, 0])); }
+    add(k.halo, at(to.x + 0.12 - AWAY.x * away, lift - 0.1 - AWAY.y * away, to.z + 0.12 - AWAY.z * away, 0.62 * Math.max(0.01, up) * (1 - gone) * (1 + 0.04 * Math.sin(s * 8)), [tilt, 0.733, s * 0.7]));
+    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, t = out3(clamp(out * 1.4)); add(k.spark, at(to.x + ahead.x + Math.sin(a) * 0.95 * t, lift + ahead.y + 0.15 + Math.cos(i * 2.6) * 0.45 * t, to.z + ahead.z + Math.cos(a) * 0.95 * t, 0.055 * (1 - clamp(out * 1.25)), [s * 4, s * 3 + i, 0])); }
   }
   let drawn = false;
   return {
     group, grounded: true,
-    welcome() { cooking.clear(); },
+    welcome() { cooking.clear(); grew.clear(); },
     frame(now, elapsed, near) {
       const fires = [...game.land.things.values()].filter(t => t.kind === 'cooking_fire' && (!near || near(t.x, t.z, 2.5)));
       if (!fires.length && !drawn) return;
@@ -218,7 +255,22 @@ function live(game: Game): Scene {
 /** All of the fire that stands still, for the bag and for putting it down. */
 export const fireShape = () => join([hearth(), frame(), put(pot(), [0, BAR, 0], [0, TURN, 0])]);
 
+/** An open book on a flat stone, a little toward the camera so that people see its pages. */
+function bookShape() {
+  const cover: Tones = [0x6e3a34, 0xa8574a, 0xcf8168], paper: Tones = [0xcdb084, 0xf3e4bd, 0xfffaf0], ink: Tones = [0x7a5130, 0x9a6b42, 0xb98a58], stone: Tones = [0x5d6a78, 0x8b98a3, 0xb9c4c8];
+  const side = (way: number) => [
+    put(soft(board(0.46, 0.035, 0.62), cover), [way * 0.225, 0.02, 0], [0, 0, way * 0.12]), put(soft(board(0.42, 0.07, 0.56, 0.03), paper), [way * 0.21, 0.065, 0], [0, 0, way * 0.12]),
+    ...[-0.17, -0.07, 0.03].map((z, i) => put(soft(board(i === 2 ? 0.18 : 0.27, 0.012, 0.026, 0.005), ink), [way * 0.21, 0.106, z], [0, 0, way * 0.12])),
+  ];
+  const berry = (x: number, z: number) => put(soft(new THREE.SphereGeometry(0.04, 12, 9), [0x9c3563, 0xd05c8c, 0xee9bb4]), [x, 0.13, z]);
+  const open = join([...side(-1), ...side(1), berry(0.18, 0.17), berry(0.25, 0.15), put(soft(petal({ long: 0.2, wide: 0.07, bend: 0.3 }), [0x2f7446, 0x4a9a54, 0x7cba62]), [-0.27, 0.12, 0.14], [1.2, 0.9, 0])]);
+  return join([put(soft(turned([[0, 0], [0.62, 0.01], [0.6, 0.15], [0.5, 0.2], [0, 0.21]]), stone), [0, 0, 0], [0, 0.4, 0], [1, 1, 0.82]), put(open, [0, 0.27, 0], [0.32, 0.73, 0])]);
+}
+
 export const cooking = {
-  shapes: { cooking_fire: { draw: () => ({ solid: join([hearth(), frame()]) }) } },
+  shapes: { recipe_book: { look: () => 'book', draw: () => ({ solid: bookShape() }) }, cooking_fire: { look: s => String(s.step ?? 1), draw(look) {
+    const { solid, glow } = kitchen(Number(look)), turn = (parts: THREE.BufferGeometry[]) => put(join(parts), [0, 0, 0], [0, TURN, 0]);
+    return { solid: join([hearth(), frame(), ...(solid.length ? [turn(solid)] : [])]), ...(glow.length ? { glow: turn(glow) } : {}) };
+  } } },
   live: game => (game.gear ? live(game) : { group: new THREE.Group() }),
 } satisfies FeatureView;

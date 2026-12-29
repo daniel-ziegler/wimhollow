@@ -14,8 +14,10 @@ export type TierNews = { by: number; x: number; z: number } & (
   | { t: 'orb'; id: number; element: Element | null; dir: number; far: number; speed: number; size: number; power: number; small: boolean }
   /** It flies on in another direction from here. */
   | { t: 'bends'; id: number; dir: number }
-  /** It ends here. wide: how far it bursts. met: the small enemy that it hit first. mended: whom it healed. 0 for none. */
-  | { t: 'spent'; id: number; wide: number; hits: number; met: number; mended: number }
+  /** It ends here. wide: how far it bursts, or how wide what stays there is. lasts: for how long that stays, in milliseconds, or 0. ends: how far it bursts after that. x, z: the middle of whoever it hit first, or where it was. met: that enemy, 0 for a boss, and null for nobody. */
+  | { t: 'spent'; id: number; wide: number; hits: number; met: number | null; lasts: number; ends: number }
+  /** It pours out of the Silver Staff for so long, in a cone that goes along with them. half: how wide to each side, in radians. */
+  | { t: 'pours'; element: Element | null; dir: number; power: number; far: number; half: number; lasts: number }
   /** Someone begins to charge the Silver Staff or the Silver Spear, or gives it up. */
   | { t: 'charge'; on: boolean }
   /** The tip of a spear met somebody here. */

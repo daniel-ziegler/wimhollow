@@ -33,12 +33,12 @@ const AROUND = Array.from({ length: 8 }, (_, ring) => Array.from({ length: 16 },
 /** How much a spot near the last one counts against one near where someone points, and how far away the last one still does. Otherwise the see-through one would flicker while someone walks. */
 const STAYS = { near: 0.35, far: 1.3 } as const;
 /** Room round a workbench or what people cook with, beside other things, and where people arrive. */
-const ROOM = { workbench: 0.7, cooking_fire: 0.75, chopping_table: 1.05, lantern: 0.36 } as const, THING_GAP = 1.1, LANTERN_GAP = 0.8, SPAWN_ROOM = 2;
+const ROOM = { workbench: 0.7, cooking_fire: 0.75, lantern: 0.36 } as const, THING_GAP = 1.1, LANTERN_GAP = 0.8, SPAWN_ROOM = 2;
 /** The ground around the old ruin is heaped up to this far from its middle, and would cover the stones of a low fire. */
 const HEAPED = 4.8;
 export type Stand = keyof typeof ROOM;
 
-/** A spot for a workbench, a cooking fire, a chopping table or a lantern near this one that is in nobody's way, or null. The browser asks too, to show where it would go, and says where it showed it last. */
+/** A spot for a workbench, a cooking fire or a lantern near this one that is in nobody's way, or null. The browser asks too, to show where it would go, and says where it showed it last. */
 export function benchSpot(land: Land, people: Iterable<Spot>, x: number, z: number, kind: Stand = 'workbench', last?: Spot | null): Spot | null {
   const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z), near = (a: Spot, b: Spot, gap: number) => far(a, b) < gap, around = { x, z };
   const things = [...land.things.values()].filter(t => near(t, around, 8)), closed = keepOut({ land }).filter(c => near(c, around, c.radius + 3)), cairns = things.filter(t => t.kind === 'cairns'), ruins = kind === 'workbench' ? [] : things.filter(t => t.kind === 'ruin'), all = [...people], room = ROOM[kind], arrival = arrivalOn(land.map);

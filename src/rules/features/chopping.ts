@@ -10,6 +10,7 @@ import { solidRadius } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
+import { fedOf, underMoon } from './fed';
 import { wornBy } from './gear';
 import { gainXp, XP } from './levels';
 import { insideOf, puzzleGround, wouldBlock } from './views';
@@ -60,7 +61,7 @@ function strike(adventure: Adventure, player: Player, it: Tree, late: number, lo
   trees.set(id, tree); tree.parts.set(key, part);
   part.blows++; part.work += work; if (grade === 'perfect') part.perfects++;
   tree.work += work; tree.at = now;
-  const find = wish.find ?? roll(oddsOf(work, grade, wood, axe, wornBy(adventure, player).boots === LUCKY), adventure.random());
+  const find = wish.find ?? roll(oddsOf(work, grade, wood, axe, wornBy(adventure, player).boots === LUCKY, 1 + (fedOf(player).luck ?? 0)), adventure.random());
   const item = find && findOf(wood, find, adventure.random());
   // The news comes first, so that screens know of a find before it is in the bag.
   tell(adventure, { blow: id, by: player.id, axe, grade, long, streak, work: short(tree.work), find, item });
@@ -70,7 +71,7 @@ function strike(adventure: Adventure, player: Player, it: Tree, late: number, lo
   const helped = [...adventure.players.values()].flatMap(who => { const did = tree.parts.get(adventure.key(who)); return did && (who === player || did.work >= HELPED) ? [{ who, well: did.perfects / did.blows >= WELL }] : []; });
   tell(adventure, { fell: id, by: player.id, helped: helped.map(h => [h.who.id, h.well] as [number, boolean]) });
   down.set(id, now + WOODS[wood].back); adventure.remember(DOWN, [...down]); adventure.fell(id);
-  for (const { who, well } of helped) { adventure.give(who, givesOf(wood, well)); gainXp(adventure, who, XP.harvest, 'harvest'); }
+  for (const { who, well } of helped) { adventure.give(who, underMoon(adventure, who, givesOf(wood, well))); gainXp(adventure, who, XP.harvest, 'harvest'); }
 }
 
 /** A blow on what a tree left. The last one takes it away, and the tree with it. */

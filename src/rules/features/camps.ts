@@ -1,11 +1,12 @@
 // Who lives together in a home (dens.ts). Most homes are camps: a leader of the kind that belongs there, and helpers whose attacks go well with its own.
 // The rest are packs of one kind, as before. Only in worlds with gear. How many may attack one person at once is REMADE.most in kinds/remade.ts.
 import { kindOf, type ImpKind } from './kinds';
+import { TIER_IDS, tierOf } from './kinds/ranks';
 
 export const CAMPS = {
   /** How often a home is a camp, and how far from the start the first ones are, in tiles. */
   share: 0.68, from: 60,
-  /** How many live in one: `few` or one more, another where danger is above `hard` (tier-spread.ts), and another when people are together. Never more than `most`. */
+  /** How many live in one: `few` or one more, and another where danger is above `hard` (tier-spread.ts). Never more than `most`. How many people play makes no difference. */
   few: 2, hard: 0.4, most: 5,
   /** How far they stand from the middle, in tiles, and how near the others have to be to come along when one of them goes for somebody. */
   beside: 2, calls: 9,
@@ -16,12 +17,13 @@ const PACKS: readonly string[] = ['down', 'down2', 'spin', 'caps'];
 /** Who joins whom, in the order they come, the leader first. A smaller camp has only the first of them. */
 type Crews = readonly (readonly ImpKind[])[];
 const CREWS: { readonly [K in ImpKind]: { readonly forest?: Crews; readonly hollow?: Crews; readonly mountain?: Crews } } = {
-  // Honey holds people where the imps pounce, and whoever watches the imps has a Thistlurk creeping up.
-  imp: { forest: [['imp', 'hive', 'imp', 'imp', 'imp'], ['imp', 'cub', 'imp', 'imp', 'cub']], hollow: [['imp', 'totter', 'imp', 'imp', 'imp']] },
-  cub: { forest: [['cub', 'imp', 'imp', 'cub', 'imp'], ['cub', 'hive', 'cub', 'cub', 'hive']] },
-  hive: { forest: [['hive', 'imp', 'imp', 'hive', 'imp'], ['hive', 'cub', 'cub', 'imp', 'hive']] },
+  // Honey holds people where the imps slash, and cubs run down whoever backs away from a Thistlurk. Never more than one Snare imp, or its nets are all there is.
+  imp: { forest: [['imp', 'hive', 'imp', 'imp', 'imp'], ['imp', 'cub', 'imp', 'imp', 'thistlurk'], ['imp', 'imp', 'netter', 'imp', 'imp']], hollow: [['imp', 'totter', 'imp', 'imp', 'imp'], ['imp', 'imp', 'netter', 'imp', 'totter']] },
+  cub: { forest: [['cub', 'imp', 'imp', 'cub', 'imp'], ['cub', 'hive', 'cub', 'thistlurk', 'hive']] },
+  thistlurk: { forest: [['thistlurk', 'imp', 'imp', 'cub', 'imp'], ['thistlurk', 'hive', 'cub', 'thistlurk', 'hive']] },
+  hive: { forest: [['hive', 'imp', 'imp', 'hive', 'imp'], ['hive', 'cub', 'thistlurk', 'imp', 'hive']] },
   // The tops use the room that a slam or a cloud leaves. More than one of them is hard for somebody alone, so imps come first.
-  totter: { forest: [['totter', 'imp', 'imp', 'imp', 'totter']], hollow: [['totter', 'whirl', 'imp', 'imp', 'whirl'], ['totter', 'imp', 'imp', 'totter', 'imp']] },
+  totter: { forest: [['totter', 'imp', 'imp', 'imp', 'totter']], hollow: [['totter', 'whirl', 'imp', 'imp', 'whirl'], ['totter', 'imp', 'imp', 'imp', 'totter']] },
   whirl: { forest: [['whirl', 'imp', 'whirl', 'imp', 'imp']], hollow: [['whirl', 'imp', 'totter', 'imp', 'whirl'], ['whirl', 'totter', 'imp', 'imp', 'whirl']] },
   bellstilt: { hollow: [['bellstilt', 'whirl', 'imp', 'imp', 'totter'], ['bellstilt', 'imp', 'imp', 'whirl', 'imp']] },
   // The imps keep people busy while the horn takes aim, and stones close the ways out along which it blows.
@@ -39,4 +41,9 @@ export function crewFor(home: { readonly kind: ImpKind; readonly inHollow: boole
   return crews[Math.floor(random() * crews.length)] ?? null;
 }
 /** How many live there this time. */
-export const campSize = (danger: number, together: boolean, random: () => number) => Math.min(CAMPS.most, CAMPS.few + Number(random() < 0.5) + Number(danger > CAMPS.hard) + Number(together));
+export const campSize = (danger: number, random: () => number) => Math.min(CAMPS.most, CAMPS.few + Number(random() < 0.5) + Number(danger > CAMPS.hard));
+/** Kinds that are over quickly, so that a camp behind a plain one of them needs one more. */
+const LIGHT: readonly ImpKind[] = ['imp', 'cub', 'thistlurk', 'hive'];
+/** One more Grunt for a camp behind a plain light one. ranks: of everyone in it, the leader first. crowded: whether other homes are close by, as in the Imp Camp, so that none needs more. */
+export const evenOut = (leader: ImpKind, ranks: readonly number[], crowded = false): number[] =>
+  !crowded && ranks.length < CAMPS.most && LIGHT.includes(leader) && tierOf(ranks[0] ?? 0) === TIER_IDS[0] ? [...ranks, 0] : [...ranks];

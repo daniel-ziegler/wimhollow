@@ -5,6 +5,7 @@
 | File | What it has |
 | --- | --- |
 | `client/ui/effect.ts` | The generator. One fixed sentence for each kind of effect (`Does`), and the only lists of words: triggers (`WHENS`), targets (`WHOS`), numbers (`STATS`), places, sources, uses |
+| `client/ui/effect.ts`, `Why` and `LACKS` | Why a patch does nothing where it lies. `whyOf` in `board-text.ts` finds the reason as data, `whyText` has the only sentences for it. What a number is called before its value is in `NAMES` in `board-text.ts`, made from `STATS` |
 | `client/ui/effects.ts` | What states, patches, chains, Shift and Tags do, read from the rules |
 | `client/ui/item-effects.ts` | The same for weapons, right clicks, boots, food, tools, where materials come from, and traits of enemies |
 | `client/ui/item-class.ts` | The line below the name: "Bug · 1 pocket" |
@@ -22,16 +23,19 @@
 - **The trigger stands first and is bold.** Without one, the effect is always there.
 - **A stack has four lines:** what applies it, what each stack does, how many there can be and how long they last, and what refreshes them.
 - **Numbers are colored,** and they are what this person really gets: "1.5 damage per second per stack (7% of your damage per second)".
+- **Say a thing once.** Lines about the same moment or piece stand below each other, and only the first says which. A definition doesn't repeat the tooltip, so an element patch, which tells all about its stacks, doesn't explain them again on C.
+- **What stacks do has one form:** what a stack does, how long and up to how many in one line, then what they come to together, then that new ones refresh the old ones.
 - **A price or penalty is red.**
-- **A Combo shows as a strip,** one box for each hit with its damage. The Finisher is last and gold. An effect that a patch adds to a main hand has the same marks in front, lit for the hits that it happens at.
+- **Arrows are shown, not said.** Tobias asked for this. A line about whatever lies at an arrow begins with a small arrow of the same color, so no text says "at yellow arrow". What people have in their hand is always a "Weapon", also a shield.
+- **A Combo shows as a strip,** one box for each hit with its damage. The Finisher is last and gold. An effect that a patch adds to a weapon has the same marks in front, lit for the hits that it happens at.
 - **Details of a word stay in the word.** A tooltip says "Stuns", and pointing at it says what a Stun is.
 
 | Trigger | When |
 | --- | --- |
 | On Hit | Every hit of a Combo, for each enemy it hits. The Finisher is a hit too, and so are right clicks |
 | Finisher | The last hit of a Combo |
-| Special | Whatever triggers a patch at its green arrow: Finisher or Right Click (main hand), Dash (boots), Shift (pendant) or Perfect Block (shield). Something that is only about some of these names them instead |
-| On Trigger | The gear at the patch's green arrow used its Special, or another patch triggered it |
+| Special | Whatever triggers a patch from behind, where its green arrow is: Finisher or Right Click (weapon), Dash (boots), Shift (pendant) or Perfect Block (shield). Something that is only about some of these names them instead |
+| On Trigger | The gear behind the patch used its Special, or another patch triggered it |
 | Hit 1, 2 | Only these hits of the Combo |
 | Held 0.9 s | The button was held that long |
 
@@ -39,8 +43,8 @@
 
 | Bad | Why | Good |
 | --- | --- | --- |
-| "Fire on an enemy in stacks. It takes damage all the time, more with each stack." | How much? How many stacks? What adds one? | **On Hit:** applies 1 Burn / Deals 1.5 damage per second per stack / Burn stacks up to 5 and lasts 6 s / A new stack of Burn refreshes all stacks |
-| "Without another hit, burn is gone after 6 seconds." | Says a rule backwards | Lasts 6 s. A new stack refreshes all stacks |
+| "Fire on an enemy in stacks. It takes damage all the time, more with each stack." | How much? How many stacks? What adds one? | **On Hit:** applies 1 Burn / Deals 2 damage per second for 6 s, up to 5 stacks / Max 10 damage per second / New stacks refresh old ones |
+| "Without another hit, burn is gone after 6 seconds." | Says a rule backwards | For 6 s. New stacks refresh old ones |
 | "Spins you around with the blade out." | A picture, not a rule | Spins while you can walk for 2 s / Deals 16 damage to all enemies within 2.4 tiles, 5 times |
 | "Much more health, and hard to push" | No number | +50% health / −30% knockback taken |
 | "The last hit", "third hit", "big hit" | Three names for one thing | **Finisher** |

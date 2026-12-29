@@ -36,7 +36,7 @@
 #hud .stats i { margin-left: .5em; white-space: nowrap; }
 #hud :is(.stats, .than) i { font-style: normal; font-weight: 800; }
 #hud .better { color: #2f6b3c; }
-#hud .worse { color: #a5492c; }
+#hud .worse { color: #c2261f; }
 #hud .tip-text .than { margin: -.2rem 0 .4rem; font-size: .8rem; color: #7a5130; text-align: right; }
 /* What patches do to it on the board, or what it does there. */
 /* How a patch works, beside its text: at most three squares wide or high in full size, and smaller squares above that. */
@@ -46,16 +46,25 @@
 #hud .tip-text .shape ~ .row > i { position: absolute; left: 0; top: .2rem; }
 /* One effect: a dot or the arrow of the board, the trigger word, and what happens. effect.ts makes these lines. */
 #hud .fx { display: flex; align-items: flex-start; gap: .45rem; margin: .28rem 0 0; font: 700 .92em/1.32 Nunito, ui-rounded, system-ui, sans-serif; color: #1d1830; text-align: left; }
+#hud .fx.same { margin-top: .12rem; padding-left: .85rem; }
 #hud .fx > i { flex: none; box-sizing: border-box; }
 #hud .fx > i.dot { width: .36em; height: .36em; margin: .48em .15em 0; border-radius: 50%; background: #a98a63; }
 #hud .fx > i:not(.dot) { margin-top: .2em; border: .42rem solid transparent; filter: drop-shadow(0 0 .5px #1d1830) drop-shadow(0 0 .5px #1d1830); }
 #hud .fx > i.gains { border-left: .7rem solid #ffc93d; border-right: 0; }
 #hud .fx > i.pays { border-left: .7rem solid #e5322d; border-right: 0; }
 #hud .fx > i.sets { border-right: .7rem solid #4fc4b0; border-left: 0; }
-#hud .fx .num, #hud .price .num { font-weight: 800; color: #2f6b3c; }
-#hud .fx.pays, #hud .fx.pays .num { color: #c2261f; }
+#hud .fx .num, #hud .price .num { font-weight: 800; }
+#hud .fx .num, #hud .num.better { color: #2f6b3c; }
+#hud .num.worse { color: #c2261f; }
+/* Something bad is red altogether, with an arrow down where others have a dot. */
+#hud .fx.pays, #hud .fx.pays .num { color: #a81d17; }
+#hud .fx.pays { padding: .12rem .4rem; border-radius: .4rem; background: #ffd9d2; }
+#hud .fx.pays > i.dot { width: .62em; height: .52em; margin: .42em 0 0; border-radius: 0; background: #c2261f; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 #hud .when { font-weight: 800; color: #8a4a12; }
 #hud .fx.pays .when { color: inherit; }
+/* Whom a click is for. Whatever helps friends has the green of the healing numbers in the world. */
+#hud .fx .target { padding: 0 .45em; border-radius: .5em; font-weight: 800; color: #1d1830; background: #ecd9b4; }
+#hud .fx .target.both, #hud .fx .target.friends { background: #b6f28a; }
 #hud .fx small { font: inherit; font-size: .86em; color: #7a5130; }
 #hud .fx small.by::before { content: "· "; }
 #hud .tip-text .price { margin: .45rem 0 0; font-size: .85em; color: #7a5130; }
@@ -67,8 +76,13 @@
 #hud .hits i.last.on { background: #ffc93d; }
 /* Beside the drawing of a patch its lines flow around it. */
 #hud .tip-text .shape ~ .fx { display: block; position: relative; padding-left: 1.15rem; }
+/* Its red ground ends beside the drawing. */
+#hud .tip-text .shape ~ .fx.pays { display: flow-root; padding-left: 1.4rem; }
+#hud .tip-text .shape ~ .fx.pays > i:not(.dot) { left: .3rem; }
 #hud .tip-text .shape ~ .fx > i { position: absolute; left: 0; top: .1rem; }
 #hud .tip-text .shape ~ .fx > i.dot { left: .2rem; top: 0; }
+#hud .tip-text .shape ~ .fx.same { padding-left: 1.95rem; }
+#hud .tip-text .shape ~ .fx.same > i.dot { left: 1rem; }
 #hud dl.words .fx { font-size: 1em; margin-top: .15rem; }
 /* A main hand's combo: each hit with its damage, and the Finisher at the end in gold. */
 #hud .tip-text .combo { display: flex; align-items: flex-end; gap: .3rem; margin: .1rem 0 .3rem; }
@@ -82,11 +96,23 @@
 /* The right click and Shift have a part of their own. */
 #hud .tip-text .part { margin: .55rem 0 0; padding-top: .4rem; border-top: 2px dashed #dcc9a0; font: 600 1rem/1.2 Fredoka, sans-serif; color: #1d1830; }
 #hud .tip-text .makes-of { margin-top: .45rem; font-size: .85em; color: #7a5130; }
-/* Beside the board of the patchwork: smaller where it wouldn't fit otherwise, and all the explained words on a card of their own at the other side. */
+/* Beside the board of the patchwork: smaller where it wouldn't fit otherwise. */
 #hud #tip.tight { padding: .5rem .8rem .55rem; }
 #hud #tip.tight .tip-text p { margin-top: .18rem; font-size: .84rem; line-height: 1.27; }
 #hud #tip.tight .tip-text .kind { margin-bottom: .25rem; font-size: .76rem; }
 #hud #tip.tight .stats { margin: .3em 0; font-size: .8rem; }
 #hud #tip.tight :is(p.words, dl.words) { margin-top: .35rem; font-size: .76rem; }
-#hud #tip dl.words.beside { position: fixed; box-sizing: border-box; margin: 0; padding: .7rem .95rem .8rem; border: 3px solid #1d1830; border-radius: 1.1rem; background: #fbf3dc; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38); }
-#hud #tip dl.words.beside.tight { padding: .5rem .8rem .55rem; font-size: .74rem; line-height: 1.24; }
+/* A click keeps it, and then the mouse can go into it. */
+#hud #tip.pinned { pointer-events: auto; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38), 0 0 0 4px #ffc93d; }
+#hud #tip.long { overflow-y: auto; scrollbar-width: thin; }
+
+/* In the bag and on the patchwork it has a color of its own, so that it is never taken for the cream panel beside the board or for a pocket. */
+#hud #tip.in-bag { background: #e3d9ff; }
+#hud #tip.in-bag :is(.stats, .part) { border-color: #a996e0; }
+#hud #tip.in-bag .combo span:not(.last) { background: #cdbff7; }
+#hud #tip.in-bag .fx:not(.pays) > i.dot { background: #7f6cb8; }
+/* The picture of what it is about, in front of its name. */
+#hud #tip.in-bag .tip-text > h2 { display: flex; align-items: center; gap: .5rem; }
+#hud #tip.in-bag .tip-text > h2 > :is(img, .no-picture) { flex: none; width: 2.3rem; height: 2.3rem; object-fit: contain; }
+/* On the patchwork, the same light is around it, around what it is about, and in the thread between them. */
+#hud #tip.docked:not(.pinned) { box-shadow: 0 .3rem 0 rgb(29 24 48 / .38), 0 0 0 4px #b99cff; }

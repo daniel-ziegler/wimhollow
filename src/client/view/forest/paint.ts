@@ -4,7 +4,7 @@ import { CHUNK } from '../../../rules/forest';
 import { ACROSS, DOWN, drawBlades, drawStamps, STAMPS, type Stamp } from './stamps';
 import { clouds, EARTH } from './earth';
 import { HEAP, INK_VALUES, LINE_GLSL, marks, TREE } from '../ink';
-import { GRAIN_GLSL, MOST_MOONS, SKY, SKY_GLSL } from '../sky';
+import { GRAIN_GLSL, MOST_MOONS, MOST_PUDDLES, SKY, SKY_GLSL } from '../sky';
 import { FEET, FIRST_LYING, FOOT_TALL, MOST_BEDS, MOST_PEOPLE, PLANTS, SIZES, STONE } from './plants';
 import { BARK } from './bark';
 import { rockPictures, SHORE } from './rocks';
@@ -16,7 +16,7 @@ import { STYLE } from './style';
 import { noHoles } from '../backdrop';
 import { BEND_UNIT, type Tread } from './tread';
 import { HILL, HIGH_GLSL, SLOPE } from '../waterfall/bank';
-import { OPEN_SEA, ROCK_FRAGMENT, ROCK_VERTEX, SAND, SEA_FRAGMENT, SEA_VERTEX } from '../coast/paint';
+import { FOAM, MOUTH, OPEN_SEA, RUNS, ROCK_FRAGMENT, ROCK_VERTEX, SAND, SEA_FRAGMENT, SEA_VERTEX } from '../coast/paint';
 
 const vec = (color: number) => new THREE.Color(color);
 const cellOf = (name: Stamp) => { const i = STAMPS.indexOf(name); return new THREE.Vector2(i % ACROSS, Math.floor(i / ACROSS)); };
@@ -56,6 +56,12 @@ float stony(vec2 p) { return texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).g; }
 /** Here and there the shore glows at night. */
 float lively(vec2 p) { float night = uDark*uDark; return night > 0. ? night*smoothstep(.42, .62, ns(p*.33 + 2.)) : 0.; }
 vec3 shoreGlow(float lively, float shore) { return vec3(.08, .4, .4)*lively*smoothstep(1.3, 0., shore)*.8; }
+uniform vec4 uPuddles[${MOST_PUDDLES}]; uniform float uWet;
+/** Tiles to the edge of the nearest puddle, above 0 in it. view/puddles.ts has the same sum. */
+float puddle(vec2 p) { float most = -9.; if (uWet <= 0.) return most; float full = smoothstep(0., .8, uWet);
+  for (int i = 0; i < ${MOST_PUDDLES}; i++) { vec4 u = uPuddles[i]; if (u.z <= 0.) break; vec2 d = p - u.xy; float l = dot(d, d); if (l > 6.) continue; float a = atan(d.y, d.x) + u.w*6.283;
+    most = max(most, u.z*full*(1. + .16*sin(a*2.) + .1*sin(a*3. + u.w*17.) + .05*sin(a*5. + u.w*31.)) - sqrt(l)); }
+  return most; }
 /** The sun on the ground, with the uneven edge that the ground's own shade has. */
 float sunny(vec2 p, float early) { return sunOn((p - uMapBox.xy)*uMapBox.zw, early, (ns(p*5.) - .5)*.18, .4, .46); }`;
 const VIEW = /* glsl */`uniform vec3 uRight, uUp, uAway, uMe; uniform float uTime;
@@ -153,13 +159,13 @@ ${PLOT}
       // vFlow: how far the water has come, how far it is from the middle, how far outside in a bend, and how much it runs. vRock: how close to the foam of a stone, how sheltered behind it, and how far it is pushed aside.
       in vec4 vFlow; in vec3 vRock;
 #endif
-${OPEN_SEA}
+${OPEN_SEA}${MOUTH}
       vec3 water(vec2 p, float w) { int k = hollow(p) > .5 ? 5 : 0;
         vec2 v = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); v += vec2(sin(v.y*2.6 + uTime*.9), sin(v.x*1.7 + uTime*.7)*.35)*.07;
         float rough = ns(v*vec2(.5, 1.5) + vec2(uTime*.05, 0.)), d = clamp(-w/2.6, 0., 1.) + (rough - .5)*.14 + (ns(p*.55 + 7.) - .5)*.04;
 #ifdef RIVER
         // Everything in it moves down the river at one speed, and spreads around stones. Its banks stand still.
-        float run = vFlow.x - uTime*3.4, aside = vFlow.y - vRock.z + (ns(vec2(run*.16, 3.)) - .5)*.7;
+        float run = vFlow.x - uTime*${RUNS}, aside = vFlow.y - vRock.z + (ns(vec2(run*.16, 3.)) - .5)*.7;
         rough = mix(rough, ns(vec2(run*.3, aside*1.15)), vFlow.w); d = clamp(-w/2.6, 0., 1.) + (rough - .5)*.2;
 #endif
         // Three clear depths with a narrow soft edge between them. The bank up the screen throws its shade on the water below it.
@@ -171,12 +177,13 @@ ${OPEN_SEA}
           *(1. - vFlow.w)
 #endif
           );
+        // Close to the sea it slowly turns into it, and the line along its banks into the foam of the waves there.
+        float edge = coast(p), open = smoothstep(4.6, .2, edge), beach = smoothstep(2.6, 0., edge); vec2 wide = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); if (open > 0.) c = mix(c, openSea(wide, min(DEEP, max(0., -w)*1.25), 0.), open);
 #ifdef RIVER
-        // Long soft streaks run with it, more of them in the middle, and none in the calm water behind a stone.
-        float fast = vFlow.w*smoothstep(-.25, -.9, w)*(1. - min(1., vRock.y)), streak = ns(vec2(run*.42, aside*3.1 + 20.))*.72 + ns(vec2(run*1.1, aside*6.5))*.28;
-        c = mix(c, uWater[k + 0], smoothstep(.54, .84, streak)*fast*.5); c *= 1. - smoothstep(.46, .22, streak)*fast*.13;
-        c = mix(c, uWater[k + 4], smoothstep(.8, .95, ns(vec2(run*.6 + 40., aside*5.)))*fast*.32);
+        // More streaks run in the middle, and none in the calm water behind a stone.
+        c = running(c, run, aside, vFlow.w*smoothstep(-.25, -.9, w)*(1. - min(1., vRock.y)), uWater[k + 0], uWater[k + 4]);
 #endif
+        if (beach > 0.) c = surf(c, p, wide, max(0., -w), beach*waves(-w), ${FOAM});
         float lap = w + .16 + .05*sin(p.x*4. + p.y*3. + uTime*1.3) + .03*sin(uTime*.9 + p.x*.8);
         // Where the water gets deeper only slowly, as in a corner, the line along the shore would spread into a white patch.
         float steep = clamp(length(vec2(dFdx(w), dFdy(w)))/max(length(vec2(length(dFdx(p)), length(dFdy(p))))*.71, 1e-5), .25, 1.);
@@ -191,9 +198,8 @@ ${OPEN_SEA}
         float churn = ns(vec2(run*2.1, aside*5.))*.6 + ns(vec2(run*4.6 + 9., aside*10.))*.4, meets = max(vRock.x, min(1., vFlow.z)*smoothstep(-.6, -.15, w)*.7);
         ring = max(ring, smoothstep(.62, .76, meets*.62 + churn*.62)*smoothstep(-.02, -.12, w)*vFlow.w);
 #endif
-        // Close to the sea it slowly turns into it.
-        float open = smoothstep(4.6, .2, coast(p)); if (open > 0.) { c = mix(c, openSea(vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55), max(0., -w)*1.25, 0.), open); ring *= 1. - open; }
-        rim = max(ring*.9, smoothstep(.045, .025, abs(lap)/steep)*.85); return mix(c, uWater[k + 4], rim); }
+        ring *= 1. - open;
+        rim = max(ring*.9, smoothstep(.045, .025, abs(lap)/steep)*.85*(1. - beach)); return mix(c, uWater[k + 4], rim); }
       /** The moon and stars in the water at night. No clouds or colored sky at dawn and dusk, because Becca asked for clear water. */
       vec3 mirrored(vec3 c, vec2 p, float w) { vec2 q = vec2(dot(p, ACROSS), dot(p, UPWARD)); float inside = smoothstep(-.2, -.3, w);
         if (uMoon <= 0.) return c;
@@ -233,7 +239,13 @@ ${SAND}
 #ifdef HILL
         c = banked(c, p, vAt.y, stroke);
 #endif
-        if (sandy(p) > -2.) { float rag = sandy(p) + stroke*.35 + (ns(p*1.9) - .5)*.8; c = mix(c, sand(p, edge), smoothstep(-.04, .04, rag)); }
+        if (sandy(p) > -2.) { float rag = sandy(p) + stroke*.35 + (ns(p*1.9) - .5)*.8; c = mix(c, sand(p, min(edge, shore*1.3 + edge*.4)), smoothstep(-.04, .04, rag)); }
+        // Rain makes earth darker and richer, and grass a little. Puddles are shallow water with the gray sky in it: a wet rim, a pale line and two flat tones.
+        if (uWet > 0.) { c = mix(c, c*mix(vec3(.93, .96, .97), vec3(.66, .62, .66), dirt.a), uWet);
+          float pool = puddle(p) + (ns(p*3.1) - .5)*.07; if (pool > -.12) { vec2 v = vec2(q.x, q.y*1.55); float gleam = ns(v*vec2(1.3, 6.) + vec2(uTime*.1, uTime*.06));
+            c = mix(c, uGround[dusk ? 8 : 3]*.8, smoothstep(-.12, -.07, pool)*(dusk ? .5 : .8));
+            vec3 w = mix(mix(uWater[dusk ? 5 : 0], vec3(.36, .52, .6), .45), mix(uWater[dusk ? 6 : 1], vec3(.2, .36, .46), .4), smoothstep(.13, .17, pool + (ns(p*1.7) - .5)*.12)); w = mix(w, vec3(.62, .77, .82), smoothstep(.66, .7, gleam)*.55);
+            c = mix(c, mix(w, uWater[dusk ? 9 : 4], smoothstep(.022, .008, abs(pool - .035))*.75), smoothstep(-.005, .008, pool)); } }
         c = lit(c, s);
         // The path's stones have their light painted on, as the big rocks do. In the Hollow their moss is blue.
         if (stony(p) > .02) { vec4 stone = slab(p); if (dusk) stone.rgb = stone.g > stone.r*1.08 ? stone.rgb*vec3(.5, .8, 2.2) : stone.rgb*vec3(.62, .56, 1.05); c = c*(1. - stone.a) + stone.rgb*mix(min(uShade/uSun, 1.), vec3(1.), s); }
@@ -260,6 +272,8 @@ ${HIGH_GLSL}${SLOPE}
 #endif
         // Nothing grows out of the stones of a path.
         if (stony(at.xz) > .02 && slab(at.xz).a > .6) size = vec2(0.);
+        // Nor in a puddle.
+        if (puddle(at.xz) > -.14) size = vec2(0.);
         // More room on the side of the camera, where a plant would hide them.
         for (int i = 0; i < ${MOST_BEDS}; i++) size.y *= 1. - .92*uBeds[i].z*smoothstep(1.7, 1.15, length(at.xz - uBeds[i].xy + normalize(uAway.xz)*.5));
         // Bodies push plants aside, and a little down. Each part of the drawing feels what is right beside it, so a clump opens around a leg instead of moving as one flat card.

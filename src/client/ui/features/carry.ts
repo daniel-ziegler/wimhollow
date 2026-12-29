@@ -1,6 +1,6 @@
 // Moving things between the bag, the bar, what you wear and an open chest, in one way everywhere: drag it, or click it and then where it goes. ui/places.ts has the rules, ui/swap-motion.ts how it moves, shared with the patchwork.
 // Pockets with room get the patchwork's quiet tint. What is held settles where it will go, and what makes room shows its way there, all before letting go.
-import { isLoose, isRecipeId, ITEMS, listItems, spacesIn, wearOf, type ItemId, type Items, type WearSlot } from '../../../rules/items';
+import { isRecipeId, isSeed, ITEMS, listItems, spacesIn, takesSpace, wearOf, type ItemId, type Items, type WearSlot } from '../../../rules/items';
 import type { Stack } from '../../../rules/slots';
 import { kept as stored } from '../pane';
 import { TEST } from '../../address';
@@ -48,12 +48,12 @@ export function carrying(host: Host) {
     return next;
   }
   const mine = () => listItems(host.bag()).filter(([item]) => host.shows(item)).map(([item]) => item).sort(host.order);
-  const inBag = (): (Lying | null)[] => laid('bag', mine().filter(isLoose).flatMap(item => host.stacks(item).flatMap((s, nth) => (s.slot === null ? [{ item, count: s.count, started: s.started, nth }] : []))), spacesIn(host.bag()));
+  const inBag = (): (Lying | null)[] => laid('bag', mine().filter(takesSpace).flatMap(item => host.stacks(item).flatMap((s, nth) => (s.slot === null ? [{ item, count: s.count, started: s.started, nth }] : []))), spacesIn(host.bag()));
   /** A few pockets more than it has things, because a chest never gets full. */
   const inChest = (): (Lying | null)[] => { const at = host.chest(); return at ? laid(chestOf(), at.stacks, Math.max(20, Math.ceil((at.stacks.length + 1) / 5) * 5)) : []; };
   /** What takes no pocket: how many of it aren't worn. In the bar it lies there. */
   const spare = (item: ItemId) => (host.bag()[item] ?? 0) - (Object.values(host.worn()).includes(item) ? 1 : 0);
-  const unpocketed = () => mine().filter(item => !isLoose(item) && spare(item) > 0 && host.stacks(item).every(s => s.slot === null));
+  const unpocketed = () => mine().filter(item => !takesSpace(item) && spare(item) > 0 && host.stacks(item).every(s => s.slot === null));
   const around = (): Around => ({ bag: inBag(), chest: host.chest() ? inChest() : null, bar: Array.from({ length: NEW }, (_, i) => { const item = host.inSlot(i), s = host.stackIn(i); return item && s ? { item, count: s.count } : null; }), worn: host.worn(), gear: host.gear() });
   /** Sorts the pockets of the bag or of the chest once. After that everything stays where it is put. */
   function tidy(chest: boolean) { cells.delete(chest ? chestOf() : 'bag'); wishes = []; let_(); host.draw(); }
@@ -117,7 +117,7 @@ export function carrying(host: Host) {
     landing = landing.filter(l => l.until > now);
     for (const e of hud.querySelectorAll('.lands')) e.classList.remove('lands');
     for (const l of landing) elementOf(l.place, l.item)?.classList.add('lands');
-    document.body.classList.toggle('carrying', !!held); document.body.classList.toggle('carrying-gear', !!held && !isLoose(held.item)); document.body.classList.toggle('dragging', !!press?.moving);
+    document.body.classList.toggle('carrying', !!held); const seed = !!held && isSeed(held.item); document.body.classList.toggle('carrying-seed', seed); document.body.classList.toggle('carrying-gear', !!held && !seed && !takesSpace(held.item)); document.body.classList.toggle('dragging', !!press?.moving);
     if (!held || !host.isOpen()) { ghost.hidden = true; says(''); flier?.e.remove(); flier = null; return; }
     const all = around(), source = elementOf(held.from, held.item);
     source?.classList.add('leaves');

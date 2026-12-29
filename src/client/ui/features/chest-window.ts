@@ -3,6 +3,7 @@ import { contents, matching } from '../../../rules/features/storage';
 import { isLoose, ITEMS, listItems, stackOf, stacksOf, type ItemId, type Items } from '../../../rules/items';
 import type { Bar } from '../../../rules/slots';
 import type { Thing } from '../../../rules/things';
+import { isSeed } from '../../../rules/items';
 import { picture } from '../pictures';
 import type { Lying } from '../places';
 import './chest-window.css';
@@ -20,7 +21,7 @@ export interface Shelf { item: ItemId; count: number; nth: number }
 /** One for each stack, as in the bag. */
 export const shelvesOf = (inside: Items, order: (a: ItemId, b: ItemId) => number): Shelf[] => listItems(inside).sort(([a], [b]) => order(a, b)).flatMap(([item, has]) => {
   const all = stacksOf(item, has), size = stackOf(item);
-  return Array.from({ length: all }, (_, nth) => ({ item, nth, count: isLoose(item) ? (nth < all - 1 ? size : has - (all - 1) * size) : has }));
+  return Array.from({ length: all }, (_, nth) => ({ item, nth, count: isLoose(item) && !isSeed(item) ? (nth < all - 1 ? size : has - (all - 1) * size) : has }));
 });
 
 /** What Wim says, and the buttons. */

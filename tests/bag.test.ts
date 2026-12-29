@@ -80,18 +80,33 @@ describe('with gear', () => {
   });
 });
 
+describe('the seed bag', () => {
+  it('takes the seeds out of a bar saved before there was one, once, and none is lost', () => {
+    const wild = new WildSave(db, WORLDS.gear), open = () => { room = new Room(openStart(LANDS[wild.land]()), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, gear: true, random: () => 0.5 }); };
+    db.run("INSERT INTO adventure_bags (player, item, count) VALUES ('ada', 'dewberry_seed', 14), ('ada', 'stone', 2)");
+    db.run("INSERT INTO adventure_notes (key, value) VALUES ('bag:ada', ?)", JSON.stringify({ bar: bar('dewberry_seed', 'stone'), part: [0, 1], old: [], fresh: null }));
+    open();
+    const ada = join('Ada');
+    ada.give('bellsquash_seed');
+    expect(ada.bag()).toEqual({ dewberry_seed: 14, stone: 2, bellsquash_seed: 1 });
+    expect(ada.packed()!.bar).toEqual(bar(null, 'stone'));
+    ada.ask({ item: 'dewberry_seed', slot: 0 }); ada.hangUp(); open();
+    expect(join('Ada').packed()!.bar).toEqual(bar('dewberry_seed', 'stone'));
+  });
+});
+
 describe('more than one stack', () => {
   it('gives each a slot, also in a bar from before that, and drops only the one that was dragged', () => {
-    db.run("INSERT INTO adventure_bags (player, item, count) VALUES ('ada', 'branch', 45), ('ada', 'stone', 2)");
+    db.run("INSERT INTO adventure_bags (player, item, count) VALUES ('ada', 'branch', 135), ('ada', 'stone', 2)");
     db.run("INSERT INTO adventure_notes (key, value) VALUES ('bag:ada', ?)", JSON.stringify({ bar: bar('branch', 'stone'), old: [], fresh: null }));
     start();
-    const ada = join('Ada'), slots = () => ada.packed()!, has = { branch: 45, stone: 2 };
+    const ada = join('Ada'), slots = () => ada.packed()!, has = { branch: 135, stone: 2 };
     expect(slots().bar).toEqual(bar('branch', 'stone', 'branch', 'branch'));
-    expect(stacksIn(has, slots(), 'branch').map(s => s.count)).toEqual([20, 20, 5]);
-    ada.ask({ drop: 'branch', count: 20, from: 0, x: 0, z: 0 });
-    expect(ada.bag()).toEqual({ branch: 25, stone: 2 });
+    expect(stacksIn(has, slots(), 'branch').map(s => s.count)).toEqual([60, 60, 15]);
+    ada.ask({ drop: 'branch', count: 60, from: 0, x: 0, z: 0 });
+    expect(ada.bag()).toEqual({ branch: 75, stone: 2 });
     expect(slots().bar).toEqual(bar(null, 'stone', 'branch', 'branch'));
-    expect(stacksIn({ branch: 25 }, slots(), 'branch').map(s => s.count)).toEqual([20, 5]);
+    expect(stacksIn({ branch: 75 }, slots(), 'branch').map(s => s.count)).toEqual([60, 15]);
   });
 });
 
@@ -106,9 +121,9 @@ describe('a full bag', () => {
         const item = loose[random(loose.length)]!, has = bag[item] ?? 0, room = roomFor(bag, item, now.bar), before = bag;
         if (!has && now.bar.includes(null)) expect(room).toBeGreaterThan(0);
         if (random(4)) {
-          const some = Math.min(1 + random(25), room);
+          const some = Math.min(1 + random(75), room);
           if (some) { bag = { ...bag, [item]: has + some }; now = settle(bag, now, before); }
-        } else if (random(2)) { bag = { ...bag, [item]: Math.max(0, has - 1 - random(25)) }; now = settle(bag, now, before, undefined, random(9)); }
+        } else if (random(2)) { bag = { ...bag, [item]: Math.max(0, has - 1 - random(75)) }; now = settle(bag, now, before, undefined, random(9)); }
         else {
           // A stack stays the same one wherever it goes.
           const stack = stacksIn(bag, now, item)[random(3)], slot = random(9), next = rearrange(bag, now, stack ? item : null, slot, { swap: random(2) > 0, from: stack?.slot ?? null, started: stack?.started }) ?? now;

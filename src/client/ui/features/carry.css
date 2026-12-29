@@ -30,7 +30,7 @@
 #hud #bag .neat .tidy:hover { background: var(--button-top); }
 #bag .neat .pocket.none { touch-action: pan-y; }
 /* The free pocket for gear is only there while some is in hand, because gear takes no room. */
-body:not(.carrying-gear) #bag .neat :is([data-hole], h3.idle) { display: none; }
+body:not(.carrying-gear) #bag .neat :is([data-hole=gear], h3.idle), body:not(.carrying-seed) #hud#hud #bag .neat :is([data-hole=seed]:not(.stands), .seed-bag.idle) { display: none; }
 /* What was tapped, while there is no pointer to carry it. */
 .carrying:not(.dragging) #hud .leaves { outline: 3px dashed #ffe3a1; outline-offset: 2px; }
 /* On a phone the search and the button share the line below the heading, and nothing touches the frame beside a chest. */

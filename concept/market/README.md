@@ -6,6 +6,18 @@ It needs the game as it was at commit `09a2879e`, with `drawing.patch` on it, be
 
 1. `git worktree add /tmp/bake 09a2879e`, apply `drawing.patch` there, copy `village/` into it, and link `node_modules`.
 2. `npx vite --config village/vite.config.ts` in it. `/still.html` is for looking at it, and `/` is for painting.
-3. `node village/bake.cjs one a "$(cat squares.json)"` paints the 67 squares into `/tmp/market`, about 10 seconds each, and two at a time are fine (`one b` for the second). `node village/bake.cjs walks a` saves where people can walk. `outer.cjs` saves where the cliffs are. `land.bin` is `coastOf(720, RIVER_WEST).land` as 32-bit numbers, 540 by 640 of them, for every quarter of a tile from `fromMarket(-67, -62)` on.
+3. `node village/bake.cjs one a "$(cat squares.json)"` paints the 71 squares into `/tmp/market`, about 15 seconds each with three at a time (`one b` and `one c` for the others). `node village/bake.cjs walks a` saves where people can walk and where the cliffs are. `land.bin` is `coastOf(720, RIVER_WEST).land` as 32-bit numbers, 540 by 640 of them, for every quarter of a tile from `fromMarket(-67, -62)` on. Put it into `/tmp/market` and into `village/public/` before you start: the raised land around the way fills the sea up to the island's edge by it.
 4. The slab of the door is the difference between `node village/bake.cjs one door '[["slab",24,-46,8,7,336]]'` and the same with `b` and `noslab`.
 5. From the game's folder: `python3 concept/market/rooms.py` writes where people can walk (`src/rules/market-room.json`) and how high the ground is, `pack.py` the squares, and `slab.py` the door. Changing where people can walk needs a new land in `rules/lands.ts` if worlds already stand on this one.
+
+**The way from the door** (`WAY` in `village/market.ts`) runs through one raised piece of land, `FILLS` tiles to each side or up to the island's edge, because Becca wants everything around the path lifted, without narrow ridges or sea behind them. It keeps as far from the island as it can, so that the low forest isn't in view. The rocks nearer to the viewer are lower (`part_`) and have no trees or tall plants at their rim, so they don't hide whoever walks there. `rooms.py` lets the zone grow only over the sea, so the land of the saved worlds stays the same (`tests/lands.test.ts`).
+
+## The larger plateau of the divided land
+
+The world `divided` has the same ruins, way and door on a larger, uneven plateau, with open ground and trees between the ruins and the cliffs. Its shape is in `village/plateau.ts`, from the picture that Becca approved, and its pictures are in `pictures-divided/`. The steps are the same, with these differences:
+
+- Set `BIGGER=1` for every call of `bake.cjs`, and add `divided` to `rooms.py` and `pack.py`. Its squares are in `squares-divided.json`.
+- `land.bin` is `coastOf(760, dividedOutline(RIVER_WEST)).land`, 800 by 760 of them, from `fromMarket(-112, -96)` on.
+- The shadows are drawn around each square (`shadesAt`), because the plateau is too large for one picture of them.
+- The door's slab is the one of the smaller plateau.
+- The map in the game shows its trees from `src/client/view/market/trees-divided.json`: what `dress` in `village/market.ts` hands to `tree` (along the screen, down it, size). Write them down again when the plateau is painted again.

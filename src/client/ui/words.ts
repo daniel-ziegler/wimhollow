@@ -15,39 +15,39 @@ import { RATE } from './rate';
 import './words.css';
 
 /** means: what it says, as lines from effect.ts, or as one short definition for a word that is no effect by itself. */
-interface Word { name: string; /** Only with a capital letter, because it is a usual word too. */ capital?: true; /** How it stands in a text, as a regular expression. */ find: string; readonly means: string }
+interface Word { name: string; /** Its stacks are this element's. */ readonly state?: Element; /** Only with a capital letter, because it is a usual word too. */ capital?: true; /** How it stands in a text, as a regular expression. */ find: string; readonly means: string }
 /** Every patch of a kind by its name. */
 const allOf = (kind: Kind) => (Object.keys(KINDS) as ItemId[]).filter(item => KINDS[item] === kind).map(item => ITEMS[item].name).join(', ');
-/** What the stacks of an element do, for whoever reads it. */
-const state = (e: Element, find: string, capital = false): Word => ({ name: ELEMENTALS[e].stack, find, ...(capital && { capital: true as const }), get means() { return effectLines(stateEffects(e, RATE.bends(), RATE.of())); } });
+/** What the stacks of an element do, for whoever reads it. What applies them is what the tooltip says. */
+const state = (e: Element, find: string, capital = false): Word => ({ name: ELEMENTALS[e].stack, state: e, find, ...(capital && { capital: true as const }), get means() { return effectLines(stateEffects(e, RATE.bends()).slice(1)); } });
 const lines = (...all: Effect[]) => effectLines(all);
 const rule = (...all: string[]) => all.map(bullet).join('');
 const pct = (part: number) => `<span class="num">${Math.round(part * 100)}%</span>`, num = (n: number | string) => `<span class="num">${n}</span>`;
 const GRUDGES: Effect[] = [{ when: 'hit', does: { k: 'grudge', much: GRUDGE.damage, per: 'damage' } }, { when: 'heal', does: { k: 'grudge', much: GRUDGE.heal, per: 'health' } }, { when: 'block', does: { k: 'grudge', much: GRUDGE.block } }];
 export const WORDS = {
   // What sets something off. Each of these words stands in WHENS in effect.ts too.
-  on_hit: { name: 'On Hit', find: 'on hit', means: rule(`Every hit of a Combo, for each enemy it hits. The Finisher is a hit too.`, 'Right Clicks that hit count as well.') },
-  finisher: { name: 'Finisher', find: 'finishers?', means: rule('The last hit of a Combo.', 'It happens on top of everything On Hit.') },
+  on_hit: { name: 'On Hit', find: 'on hit', means: rule(`Every hit of a Combo, for each enemy it hits. Finishers and Right Clicks count too.`) },
+  finisher: { name: 'Finisher', find: 'finishers?', means: rule('The last hit of a Combo.') },
   // Everything that sets off a patch at its green arrow, and nothing else: whatever is only a part of this, such as the cooldown of the right click, says so itself.
-  special: { name: 'Special', find: 'specials?', capital: true, means: rule(`Main hand: ${WHENS.finisher} or ${WHENS.right}`, 'Boots: Dash', 'Pendant: Shift', 'Shield: Perfect Block') },
-  trigger: { name: 'On Trigger', find: 'on trigger|triggers?', means: rule('Happens when the gear at the patch’s green arrow uses its Special.', 'Another patch can trigger it too, with its yellow arrow.') },
-  combo: { name: 'Combo', find: 'combos?', means: rule('All hits of a weapon in a row. The last one is the Finisher.', 'Hold the button to do them one after another.') },
+  special: { name: 'Special', find: 'specials?', capital: true, means: rule(`Weapon: ${WHENS.finisher} or ${WHENS.right}`, 'Boots: Dash', 'Pendant: Shift', 'Shield: Perfect Block') },
+  trigger: { name: 'On Trigger', find: 'on trigger|triggers?', means: rule('By the Special of the gear behind the patch, or by a patch that points at it.') },
+  combo: { name: 'Combo', find: 'combos?', means: rule('All hits of a weapon in a row, while you hold the button.') },
   fight: { name: 'In Combat', find: 'in combat', means: rule(`From your first hit, given or taken, until ${time(FLOW.fight)} after the last one.`) },
   // What is on an enemy.
-  burn: { name: 'Burn', find: 'burn(?:s|ing)?', get means() { return SPIRIT.on ? state('fire', '').means : rule(`More damage in ${FIRE.bites} parts over ${time(FIRE.bites * FIRE.every)}.`); } },
+  burn: { name: 'Burn', state: 'fire', find: 'burn(?:s|ing)?', get means() { return SPIRIT.on ? state('fire', '').means : rule(`More damage in ${FIRE.bites} parts over ${time(FIRE.bites * FIRE.every)}.`); } },
   charge: state('lightning', 'charge', true), life_spirit: state('life', 'life spirit'), gust: state('wind', 'gust', true), shadow: state('shadow', 'shadow(?! patch| tag)', true), glow: state('radiance', 'glow', true),
   stun: { name: 'Stun', find: 'stun(?:s|ned)?', means: rule('The enemy can’t move or attack.', 'Bosses: only once their stun bar is full.') },
   grudge: { name: 'Grudge', find: 'grudge', means: `${rule('An enemy attacks whoever it has the most Grudge against.')}${lines(...GRUDGES)}` },
   taunt: { name: 'Taunt', find: 'taunt(?:s|ed)?', means: lines({ does: { k: 'attacks' }, within: TAUNT.reach, to: 'all', lasts: TAUNT.lasts }) },
   // What people have.
-  energy: { name: 'Energy', find: 'energy', capital: true, means: rule('Held by your pendant. Refills by itself.', 'Right Clicks, Shift and some patches cost Energy.') },
+  energy: { name: 'Energy', find: 'energy', capital: true, means: rule('Held by your pendant. Refills by itself.') },
   rush: { name: RELEASES.yellow.name, find: 'rush', capital: true, get means() { return effectLines(releaseEffects('yellow')); } },
   surge: { name: RELEASES.blue.name, find: 'surge', capital: true, get means() { return effectLines(releaseEffects('blue')); } },
   block: { name: 'Perfect Block', find: 'perfect blocks?', means: rule(`Raise your shield less than ${time(GUARD.clean)} before a hit.`, `You take ${num(0)} damage from that hit.`, `Once every ${time(GUARD.wait)}.`) },
   armor: { name: 'Armor', find: 'armor', means: rule(`Every hit deals less damage to you: ${[10, 25, 100].map(n => `${num(n)} Armor: −${pct(lessBy(n))}`).join(', ')}`, 'Poison ignores Armor.') },
   steal: { name: 'Life Steal', find: 'life steal|steals? life', means: rule('Heals you for this part of the damage you deal.', `Up to ${num(LIFE.steal.most)} health per second.`) },
   crit: { name: 'Critical Hit', find: 'critical hits?', means: rule(`Deals ${pct(1 + KEEN.crit)} damage.`) },
-  speed: { name: 'Speed', find: '(?<!movement |attack )speed', capital: true, means: rule('Main hand: faster attacks', 'Other gear: shorter cooldown') },
+  speed: { name: 'Speed', find: '(?<!movement |attack )speed', capital: true, means: rule('Weapon: faster attacks', 'Other gear: shorter cooldown') },
   efficacy: { name: 'Efficacy', find: 'efficacy', means: rule('Multiplies every bonus of the gear or patch.', 'Penalties and cooldowns stay the same.') },
   pocket: { name: 'Pocket', find: 'pockets?', means: rule('A square on your patchwork that holds patches.', `+${num(1)} with each level.`) },
   tag: { name: 'Tag', find: 'tags?', get means() { return rule(`Patches count for their Tag while they have an effect. ${SPIRIT.on ? 'Gear counts for each of its elements.' : 'Gear counts for the pendant that points at it.'}`, `${num(2)}, ${num(4)} and ${num(8)} of the same Tag each add a bonus.`); } },
@@ -61,12 +61,12 @@ export type WordId = keyof typeof WORDS;
 const IDS = Object.keys(WORDS) as WordId[], ALL = new RegExp(`(?<![\\w’-])(?:${IDS.map(id => WORDS[id].find).join('|')})(?![\\w-])`, 'gi');
 const idOf = (text: string) => IDS.find(id => new RegExp(`^(?:${WORDS[id].find})$`, 'i').test(text))!;
 
-/** Underlines every one of these words in some HTML, but not in its headings. Pointing at one or tapping it explains it, see tip.ts. found: gets the words. */
-export function underlined(html: string, found = new Set<WordId>()): string {
+/** Underlines every one of these words in some HTML, but not in its headings. Pointing at one or tapping it explains it, see tip.ts. found: gets the words. told: not those. */
+export function underlined(html: string, found = new Set<WordId>(), told: (id: WordId) => boolean = () => false): string {
   let heading = false;
   return html.split(/(<[^>]*>)/).map(part => {
     if (part.startsWith('<')) { if (/^<\/?h[1-6]\b/.test(part)) heading = part[1] !== '/'; return part; }
-    return heading ? part : part.replace(ALL, text => { const id = idOf(text), word: Word = WORDS[id]; if (word.capital && text[0] !== word.name[0]) return text; found.add(id); return `<u data-tip="word-${id}">${text}</u>`; });
+    return heading ? part : part.replace(ALL, text => { const id = idOf(text), word: Word = WORDS[id]; if (word.capital && text[0] !== word.name[0]) return text; if (told(id)) return text; found.add(id); return `<u data-tip="word-${id}">${text}</u>`; });
   }).join('');
 }
 
@@ -106,14 +106,20 @@ addEventListener('wheel', e => { if (e.ctrlKey && held && shows()) e.preventDefa
 /** Someone found out how, so no tooltip says it any more. */
 export function learned() { try { localStorage.setItem(KNOWN, 'yes'); } catch { /* private browsing */ } }
 /** The line below the name, such as "Charm · 2 pockets · Unique". It says what sort of thing it is, not what it does. */
+/** One word and what it means. */
+export const wordText = (id: WordId) => `<dt>${WORDS[id].name}</dt><dd>${WORDS[id].means}</dd>`;
+/** The words that a whole tooltip can explain. */
+export const wordsIn = (html: string): WordId[] => { const found = new Set<WordId>(); underlined(html, found); return [...found]; };
 const KIND = /(<p class="kind">[\s\S]*?<\/p>)/;
 /** A whole tooltip with its words underlined, and below it what they mean, or how to see that. open: someone tapped it, which explains them all. A single word: the mouse points at that one. tapped: the word under the finger, if there was one.
  * All of them are those that say what it does. Words of an explanation aren't explained too, and those in the line below the name only when someone points at one or taps it. */
 export function withWords(html: string, open: boolean | WordId = false, tapped: WordId | null = null): string {
-  const found = new Set<WordId>(), beside = new Set<WordId>(), text = html.split(KIND).map((part, i) => underlined(part, i % 2 ? beside : found)).join('');
+  // The tooltip of an element patch says all about its stacks already.
+  const told = (id: WordId) => { const { state: of }: Word = WORDS[id]; return !!of && html.includes(`data-state="${of}"`); };
+  const found = new Set<WordId>(), beside = new Set<WordId>(), text = html.split(KIND).map((part, i) => underlined(part, i % 2 ? beside : found, told)).join('');
   if (!found.size && !beside.size) return text;
   const wanted = held || open === true ? [...new Set([...found, ...(tapped ? [tapped] : [])])] : open ? [open] : [];
-  if (wanted.length) return `${text}<dl class="words">${wanted.map(id => `<div><dt>${WORDS[id].name}</dt><dd>${WORDS[id].means}</dd></div>`).join('')}</dl>`;
+  if (wanted.length) return `${text}<dl class="words">${wanted.map(id => `<div>${wordText(id)}</div>`).join('')}</dl>`;
   const touch = matchMedia('(pointer: coarse)').matches;
   return known() && !touch ? text : `${text}<p class="words">${touch ? 'Tap an <u>underlined</u> word to see what it means.' : `Point at an <u>underlined</u> word to see what it means${found.size ? ', or hold <kbd>C</kbd> for all of them' : ''}.`}</p>`;
 }

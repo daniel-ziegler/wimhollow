@@ -172,6 +172,9 @@ const make = () => shapes ??= (({ shell, ...rest }) => ({ shell, ...rest, lies: 
 /** The poses below are drawn for a blow at 1 second and an end at `end`. This fits them to how fast it really is. */
 const fit = (age: number, { lands, lasts }: { lands: number; lasts: number }, blow: number, end: number) => age < lands ? (age / lands) * blow : blow + ((age - lands) / (lasts - lands)) * (end - blow);
 
+/** How long its staff takes to come forward, in seconds, and how staff and body are turned before that: forward, outward, and around. */
+const SWINGS = 0.17, OWN_SIDE = [-1, 0.7, -0.55] as const, ACROSS = [-0.1, -1.15, 0.6] as const;
+
 export class ToadFigure {
   readonly group = new THREE.Group();
   /** All of it, which sinks into the ground after it is beaten. */
@@ -205,6 +208,12 @@ export class ToadFigure {
 
   /** How big the staff's flame burns. 1 is at rest, and it grows while a fireball is coming. */
   fire = 1;
+  /** The swing of its staff that throws a fireball: from which side it comes, 1 for its own and -1 across the body, when that swing began, and from which pose. */
+  private swing = { side: 1, begins: 0, from: [0, 0, 0] };
+  /** How its staff and its body were turned in the last picture, and what it did then. */
+  private was: { act: ToadAct; age: number; staff: number[] } = { act: 'wait', age: 0, staff: [0, 0, 0] };
+  /** When it began to charge the fireball that it holds, in seconds of its attack. */
+  get charges() { return this.swing.begins; }
 
   /** A blow landed. strong: 1 for most, and more for a heavy one. bright: how white it gets. */
   hurt(strong: number, bright: number) { this.jolt = strong; this.light.hurt(strong, bright); }
@@ -252,11 +261,18 @@ export class ToadFigure {
       const { starts, pours, ends } = TOAD.rain, up = over(age, 0, starts) * (1 - over(age, starts + pours, starts + pours + ends)), kick = Math.max(0, 1 - (((age - starts) % TOAD.rain.every) / TOAD.rain.every) * 2) * (age > starts && age < starts + pours ? 1 : 0);
       y -= up * 0.2; roll -= up * 0.14; pitch -= up * 0.14; staffY = up * (0.5 + kick * 0.12); staffX = -up * 0.12 + up * Math.sin(time * 9) * 0.12; staffZ = up * Math.cos(time * 9) * 0.12; jawX += up * (0.14 + kick * 0.14); clawX -= up * (0.7 + Math.sin(time * 9) * 0.12); open = lerp(open, 0.6, up); fire = 1 + up * (0.8 + kick * 0.7);
     } else if (act === 'fire') {
-      age = fit(age, TOAD.fire, 1, 1.85);
+      // It swings the staff far back while the ball grows on it, and whips it forward until it points at you. The next one comes from the other side.
       // With the staff in the air nothing holds it up, so it sinks onto its belly.
-      const up = over(age, 0, 0.5), throwIt = over(age, 0.95, 1.08), back = over(age, 1.35, 1.85), high = up * (1 - back);
-      y -= high * 0.2; roll -= high * 0.16; pitch += -high * 0.12 + throwIt * (1 - back) * 0.22; staffY = high * 0.42; staffX += -high * 0.3 + throwIt * (1 - back) * 0.85; staffZ = high * 0.06;
-      jawX += high * (1 - throwIt) * 0.16 + throwIt * (1 - back) * 0.34; fire = (1 + over(age, 0, 0.95) * 1.6) * (1 - throwIt) + back; clawX -= high * 0.35;
+      const { lands, lasts } = TOAD.fire, { was } = this;
+      if (was.act !== 'fire') this.swing = { side: 1, begins: 0, from: was.staff }; else if (age < was.age - 0.3) this.swing = { side: -this.swing.side, begins: age, from: was.staff };
+      const { side, begins, from } = this.swing, rest = over(age, lands + 0.25, lasts), high = (begins ? 1 : over(age, 0, 0.4)) * (1 - rest);
+      const back = over(age, begins, begins + 0.42), on = Math.min(1, Math.max(0, (age - lands + SWINGS) / SWINGS)) ** 1.7, after = 1 - Math.exp(-Math.max(0, age - lands) * 14), [bx, bz, bt] = side > 0 ? OWN_SIDE : ACROSS;
+      const shakes = back * (1 - on) * 0.03 * Math.sin(age * 55), go = (i: number, drawn: number, end: number) => lerp(lerp(from[i]!, drawn, back), end, on) * (1 - rest);
+      staffX = go(0, bx + shakes, 1.3) + 0.3 * after * (1 - rest); staffZ = go(1, bz, 0.05) - side * 0.35 * after * (1 - rest); turn = go(2, bt, side * 0.12) + side * 0.22 * after * (1 - rest);
+      y += high * (back * 0.1 - 0.12) - on * high * 0.12; pitch += high * (-back * 0.16 + on * 0.42); roll += high * side * (0.1 * back - 0.2 * on); staffY = high * 0.5;
+      jawX += high * (back * (1 - on) * 0.14 + on * 0.36); clawX -= high * 0.4; clawY = high * side * 0.3 * (on - back);
+      // All of its flame goes into the ball, and it lights up again after that.
+      fire = Math.max(0.01, 1 - over(age, begins, begins + 0.25)) + rest;
     } else if (act === 'beaten') {
       // It rears up as the shell cracks, staggers, and drops straight down onto its belly, where it lets go of everything.
       const { sways, limp, spread } = fall, rears = over(age, 0, 0.22) * (1 - over(age, 0.5, 1.2));
@@ -298,6 +314,7 @@ export class ToadFigure {
     if (act === 'walk' || act === 'wait') this.staff.position.y -= y + STAFF_ARM[0] * Math.sin(roll) - step * 0.14;
     this.claw.rotation.set(clawX, clawY, clawZ, 'YXZ'); this.finger.rotation.y = open; this.jaw.rotation.x = jawX;
     this.shell.rotation.set(slump * 0.1 + jolt * 0.14 + Math.sin(this.stride + 1) * 0.03 * going, 0, Math.sin(time * 1.3) * 0.012);
+    this.was = { act, age, staff: [staffX, staffZ, turn] };
     this.fire = fire * out;
     this.cracks.open(beaten ? fall.open : 0); this.lids.visible = beaten && fall.shut;
     this.whole.position.y = beaten ? -fall.sunk : 0;

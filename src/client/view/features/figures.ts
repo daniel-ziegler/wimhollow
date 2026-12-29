@@ -12,15 +12,17 @@ import { fuse } from '../fused';
 import { BellstiltFigure } from './bellstilt-figure';
 import type { Core } from './cores';
 import { growAhead, type Spots } from './rank-looks';
-import { CubFigure } from './cub';
+import { CubFigure, pawStrip } from './cub';
 import { FleecerFigure, leapStrip } from './fleecer-figure';
 import { HogFigure } from './hogs';
 import { HiveFigure } from './hive-figure';
-import { ImpFigure } from './imp';
-import { chargeStrip, GrumpeakFigure } from './grumpeak-figure';
+import { ImpFigure, slashStrip } from './imp';
+import type { Hand } from './throws';
+import { grumpeakStrip, GrumpeakFigure } from './grumpeak-figure';
 import { BlarebellFigure } from './blarebell-figure';
 import { MoletainFigure } from './moletain-figure';
 import { OompawFigure } from './oompaw-figure';
+import type { StripLook } from './strip';
 import { slamStrip, tallOfTotter, TotterFigure } from './totter';
 import { ToadFigure } from './toad-figure';
 import { ThistlurkFigure, whirlStrip } from './thistlurk-figure';
@@ -39,27 +41,30 @@ export interface Figure {
   readonly spots: readonly Spots[];
   /** Where arrows and knives stick. */
   readonly core: Core;
+  /** What it is about to throw. */
+  readonly hand?: Hand | null;
   dispose(): void;
 }
 /** The strip of ground that an attack will hit, from the middle of the enemy. fill: how close the attack is, from 0 to 1. aims: whether it still turns. */
-export interface Strip { long: number; /** How far it reaches to each side. */ wide: number; fill: number; show: number; aims: boolean }
+export interface Strip { long: number; /** How far it reaches to each side. */ wide: number; fill: number; show: number; aims: boolean; /** What it looks like, and from which side a blow comes. */ look?: StripLook; side?: 1 | -1 }
 /** What a plain jump will hit, as for an imp. */
 function jumpStrip(imp: SeenImp): Strip {
   const { leap, pounce, power } = kindOf(imp), jumps = imp.state === 'pounce';
-  return { long: leap, wide: 0.5 * (power ? power.size * power.reach : 1), fill: jumps ? 1 : imp.t / windOf(imp), show: jumps ? 1 - clamp(imp.t / pounce) : clamp(imp.t / 110), aims: !jumps };
+  return { long: leap, wide: 0.5 * (power ? power.size * power.reach : 1), fill: jumps ? 1 : imp.t / windOf(imp), show: jumps ? 1 - clamp(imp.t / pounce) : clamp(imp.t / 110), aims: !jumps, look: 'leap' };
 }
 /** wide: how far its body reaches from its middle, down where the plants are. tall: where its health floats, in tiles. tallNow: the same for a kind that changes. fluff: the colors of what flies off, from what it is made of (client/makings/matter.ts). lane: whether the ground shows the way of its jump while it winds up, or its own strip. */
-export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; tall: number; tallNow?(imp: SeenImp): number; lane: boolean | ((imp: SeenImp) => Strip | null); /** How long that strip can get, if not as long as its leap. */ laneLong?: number; fluff: readonly number[] }>> = {
-  imp: { make: () => new ImpFigure(), wide: 0.42, tall: 1.3, lane: true, fluff: BODIES.imp.colors },
+export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; tall: number; tallNow?(imp: SeenImp): number; lane: boolean | ((imp: SeenImp) => Strip | null); fluff: readonly number[] }>> = {
+  imp: { make: () => new ImpFigure(), wide: 0.42, tall: 1.3, lane: imp => (REMADE.on ? slashStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.imp.colors },
   netter: { make: () => new ImpFigure(true), wide: 0.42, tall: 1.3, lane: false, fluff: BODIES.netter.colors },
-  cub: { make: () => (REMADE.on ? new ThistlurkFigure() : new CubFigure()), wide: 0.44, tall: 1.3, lane: imp => (REMADE.on ? whirlStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), laneLong: 5, fluff: BODIES.cub.colors },
+  cub: { make: () => new CubFigure(REMADE.on), wide: 0.44, tall: 1.3, lane: imp => (REMADE.on ? pawStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.cub.colors },
+  thistlurk: { make: () => new ThistlurkFigure(), wide: 0.44, tall: 1.3, lane: whirlStrip, fluff: BODIES.thistlurk.colors },
   hive: { make: () => new HiveFigure(), wide: 0.55, tall: 1.75, lane: false, fluff: BODIES.hive.colors },
   totter: { make: () => new TotterFigure(), wide: 0.46, tall: 2.3, tallNow: tallOfTotter, lane: slamStrip, fluff: BODIES.totter.colors },
   whirl: { make: () => new WhirlFigure(), wide: 0.4, tall: 1.15, lane: false, fluff: BODIES.whirl.colors },
   bellstilt: { make: () => new BellstiltFigure(), wide: 0.1, tall: 3.3, lane: false, fluff: BODIES.bellstilt.colors },
-  fleecer: { make: () => (REMADE.on ? new WoolgatherFigure() : new FleecerFigure()), wide: 0.5, tall: 1.95, lane: leapStrip, laneLong: 5, fluff: BODIES.fleecer.colors },
+  fleecer: { make: () => (REMADE.on ? new WoolgatherFigure() : new FleecerFigure()), wide: 0.52, tall: 1.7, lane: leapStrip, fluff: BODIES.fleecer.colors },
   oompaw: { make: () => (REMADE.on ? new BlarebellFigure() : new OompawFigure()), wide: 0.54, tall: 1.95, lane: false, fluff: BODIES.oompaw.colors },
-  moletain: { make: () => (REMADE.on ? new GrumpeakFigure() : new MoletainFigure()), wide: 0.85, tall: 2.35, lane: chargeStrip, laneLong: 8, fluff: BODIES.moletain.colors },
+  moletain: { make: () => (REMADE.on ? new GrumpeakFigure() : new MoletainFigure()), wide: 0.85, tall: 2.35, lane: grumpeakStrip, fluff: BODIES.moletain.colors },
 };
 
 /** Whether this enemy can come up at all. A test link names those that do, unless it shows a page where people choose them. */

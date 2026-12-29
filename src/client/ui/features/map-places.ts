@@ -1,16 +1,20 @@
 // The places that the map marks once you have seen them, each with an icon and a short name: bosses, puzzles and big landmarks. map.ts leaves out the others.
 // To put your own there, add a function to PLACES. The map draws the icon, and shows the name when someone points at it or taps it.
 import { placeOf } from '../../../rules/features/cairns';
+import { besideRiver } from '../../../rules/features/canoe';
 import { folkPlaces } from '../../../rules/features/folk';
 import { puzzlesAt } from '../../../rules/features/puzzle-places';
 import type { ImpKind } from '../../../rules/features/kinds';
 import { ruinOf } from '../../../rules/features/ruin';
+import type { WorldMap } from '../../../rules/map';
+import { fromMarket } from '../../../rules/market';
 import { fromMountain } from '../../../rules/mountain';
 import { fallsAt } from '../../../rules/waterfall';
 import { FENCINGS } from '../../fencing';
 import type { Game } from '../../game';
 import { hasUsed, shrineFor } from '../../levels';
 import type { IconName } from './map-icons';
+import { WHOLE } from './map-whole';
 
 export interface MapPlace {
   x: number; z: number;
@@ -27,17 +31,36 @@ export interface MapPlace {
   faded?: boolean;
 }
 
-const REGION_ICONS: { readonly [K in ImpKind]?: IconName } = { imp: 'camp', cub: 'thistle', hive: 'honey', totter: 'caps', whirl: 'spin', bellstilt: 'bell' };
+const REGION_ICONS: { readonly [K in ImpKind]?: IconName } = { imp: 'camp', cub: 'thistle', thistlurk: 'thistle', hive: 'honey', totter: 'caps', whirl: 'spin', bellstilt: 'bell' };
+const rides = new WeakMap<WorldMap, { x: number; z: number } | null>();
+/** Where the stage of the canoe begins, looked for once because that takes a moment. */
+function rideOf(map: WorldMap) {
+  let at = rides.get(map);
+  if (at === undefined) rides.set(map, at = map.wild?.river?.ride ? besideRiver(map) : null);
+  return at;
+}
+/** Marked only where the whole land shows (map-whole.ts): places that people should come upon by themselves. */
+const reviewed = ({ gear, land: { map, things } }: Game): MapPlace[] => {
+  const ride = gear ? rideOf(map) : null;
+  return [
+    { ...map.spawn, icon: 'start', name: 'Start', line: 'Everyone begins here.' },
+    ...[...things.values()].flatMap((t): MapPlace[] => (t.kind === 'trader' ? [{ x: t.x, z: t.z, icon: 'trader', name: 'Ondalo', line: 'The trader at the end of the river.' }]
+      : t.kind === 'moon_door' ? [{ x: t.x, z: t.z, icon: 'moon', name: 'Moon door', line: t.state.open ? 'It is open.' : 'It opens with a moon piece.' }] : [])),
+    ...(map.market ? [{ ...fromMarket(0, 0), icon: 'market' as const, name: 'Ruined market' }] : []),
+    ...(ride ? [{ ...ride, icon: 'canoe' as const, name: 'Canoe ride', line: 'From here down the river to the beach.' }] : []),
+  ];
+};
 /** Each gives the places of one kind, as they are now. It is asked 10 times a second, so keep it quick. Where two icons would lie on top of each other, only the one that comes first here shows. */
 export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   ({ gear, land: { map: { mantis } } }) => (gear && mantis ? [{ x: mantis.x, z: mantis.z, icon: 'seamantis', name: 'The Seamantis', line: 'Someone sleeps in all that silk.', boss: true }] : []),
   ({ gear, land: { map: { ram } } }) => (gear && ram ? [{ x: ram.x, z: ram.z, icon: 'bellwether', name: 'The Tollstorm', line: 'It sleeps very deeply.', boss: true }] : []),
   ({ land: { map: { boss } } }) => (boss ? [{ x: boss.x, z: boss.z, icon: 'wartlock', name: 'The Wartlock', line: 'Something snores in that shell.', boss: true }] : []),
+  game => (WHOLE ? reviewed(game) : []),
   // The gardens in the forest stay a surprise until the way there opens.
   ({ land: { things } }) => {
     const boards = new Set<unknown>();
     for (const thing of things.values()) if (thing.kind === 'garden') boards.add(thing.state.board);
-    return FENCINGS.filter(f => f.open && boards.has(f.garden.id)).map(({ garden: { x, z }, solved }) => ({ x, z, icon: 'garden' as const, name: 'Fence puzzle', faded: solved, ...(solved && { line: 'Solved.' }) }));
+    return FENCINGS.filter(f => (f.open || WHOLE) && boards.has(f.garden.id)).map(({ garden: { x, z }, solved }) => ({ x, z, icon: 'garden' as const, name: 'Fence puzzle', faded: solved, ...(solved && { line: 'Solved.' }) }));
   },
   // Worlds with gear have several.
   ({ land: { things } }) => [...things.values()].filter(t => t.kind === 'cairns').map(thing => {
@@ -52,6 +75,6 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   ({ gear, land: { map } }) => (gear && map.wild?.falls ? [{ ...folkPlaces(map).homes.moth, icon: 'moth', name: 'Moth', line: 'You can talk to her.' }, { ...folkPlaces(map).homes.heron, icon: 'heron', name: 'Heron', line: 'You can talk to him.' }] : []),
   ({ land: { things } }) => { const ruin = ruinOf(things.values()); return ruin ? [{ x: ruin.x, z: ruin.z, icon: 'ruin', name: 'Old ruin' }] : []; },
   ({ land: { map } }) => { const { wild } = map; if (!wild?.falls) return []; const { x, z } = fallsAt(0, -3); return [{ x: x + wild.falls.x, z: z + wild.falls.z, icon: 'waterfall', name: 'Waterfall', ...(!map.places && { line: 'You wake up here after a defeat.' }) }]; },
-  ({ land: { map: { mountain } } }) => (mountain ? [{ ...fromMountain(-2, -14), icon: 'mountain', name: 'Snowy mountain' }] : []),
+  ({ land: { map: { mountain } } }) => (mountain ? [{ ...(mountain === 'climb' ? fromMountain(-50, -240) : fromMountain(-2, -14)), icon: 'mountain', name: 'Snowy mountain' }] : []),
 ];
 export const placesOn = (game: Game): MapPlace[] => PLACES.flatMap(of => of(game));
