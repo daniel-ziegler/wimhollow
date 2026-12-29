@@ -73,7 +73,9 @@ vec3 moved(vec3 c, vec3 p) {
   float dark = uDark*uDark; vec3 was = uTint*mix(vec3(1.), uTop, smoothstep(1.8, 1.83, p.y)*.4 + smoothstep(3.4, 3.43, p.y)*.6) + glow*dark;
   c = mix(c/12.92, pow((c + .055)/1.055, vec3(2.4)), step(.0405, c))*max(vec3(0.), was + (came - gone)*dark)/max(was, vec3(.001));
   c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)); }
-void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; float d = texelFetch(uDepth, ivec2(at), 0).r; vec3 c = texture(uColor, at/vec2(textureSize(uColor, 0))).rgb;
+void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; ivec2 n = ivec2(at), by = ivec2(step(.5, fract(at)))*2 - 1; float d = texelFetch(uDepth, n, 0).r; vec3 c = texture(uColor, at/vec2(textureSize(uColor, 0))).rgb;
+  // Past the edge of the land nothing is drawn. A point right at it must not mix with that, or a dark line shows where a river meets the sea.
+  if (d < 1. && max(texelFetch(uDepth, n + ivec2(by.x, 0), 0).r, max(texelFetch(uDepth, n + ivec2(0, by.y), 0).r, texelFetch(uDepth, n + by, 0).r)) >= 1.) c = texelFetch(uColor, n, 0).rgb;
   if (uMoved.x + uMoved.y > 0. && d < 1.) c = moved(c, uCorner + uRight*(gl_FragCoord.x*uPoint) + uUp*(gl_FragCoord.y*uPoint) + uAway*((d + uCloser)*uDeep));
   o = vec4(c, 1.); gl_FragDepth = d >= 1. ? 1. : d + uCloser; }`,
     }));

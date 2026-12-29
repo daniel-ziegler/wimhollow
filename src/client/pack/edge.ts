@@ -10,7 +10,7 @@ import { tuned } from '../tune';
 import { Blaze, BLAZE_SHADER, type Swung } from './blaze';
 import { ARROW_FIRE, ARROW_VERTEX, ArrowFire } from './arrow-fire';
 import { BALL_FIRE, BALL_VERTEX, BallFire } from './ball-fire';
-import { DROP_FIRE, DROP_VERTEX, FLYING_FIRE, FLYING_VERTEX, FlyingSlashes, SPROUT, STAR_LIGHT, WAKE_FIRE, WAKE_VERTEX } from './flying-slash';
+import { DROP_FIRE, DROP_VERTEX, FLYING_FIRE, FLYING_VERTEX, FlyingSlashes, SPROUT, WAKE_FIRE, WAKE_VERTEX } from './flying-slash';
 import { linear, NOISE } from './field';
 import { aside } from './fx';
 import { LOOK, ORIGINAL, type Element, type Paint } from './look';
@@ -92,11 +92,10 @@ void main() {
   // Three dark claws that lag behind the blade and come apart into wisps.
   for (int k = 0; k < 3; k++) { float K = float(k), t = clamp((u - .1*K)/(1. - .1*K), 0., 1.), c = (.0 + .3*K)*W + .13*(1. - t)*sin(s*3.2 + K*2. - T*2.4) + .1*(1. - t), n = ns(vec2(s*4.4 + T*2.6, y*5. + K*7.)), half_ = .15*W*(1. - .16*K)*pow(t, .7)*flare(s*.45 + K*5.)*min(1., (1. - u)*4. + .1), d = half_ - abs(y - c) - (n - .3)*.2*uRough*(1. - .75*t) - (1. - uLeft)*.17; r = over(r, vec2(d, .12 + d/(.15*W)*1.05)); }
 #elif ELEMENT == 5
-  // A clean arc of light with a second one inside it, rays that point outward, and a few glints.
+  // A clean arc of light with a second one inside it, and rays that point outward.
   float half_ = .15*sqrt(W)*pow(u, .9)*uLeft*min(1., (1. - u)*7.), d = half_ - abs(y - .07); r = vec2(d, d > half_*.35 ? 1. : .6);
   float thin = .02*uLeft*smoothstep(0., .3, u) - abs(y - .36*W); r = over(r, vec2(thin, .7));
   float D = .2/uGrain, i = floor(s/D), f = s - (i + .5)*D, tall = (mod(i, 2.) < 1. ? .42 : .2)*u*uLeft*flare(i), up = -y + .02; if (up > 0. && up < tall) r = over(r, vec2(D*.27*(1. - up/tall) - abs(f), .72));
-  float j = floor(s/.6), a = h1(vec2(j, 6.)); vec2 p = vec2(s - (j + .5)*.6, y - (.5 + .22*a)*W); float g = star(p, .17*uLeft*(.6 + .4*sin(T*6. + a*9.)) + .001); r = over(r, vec2(g, 1.));
 #else
   float live = uLeft*smoothstep(0., .25, u)*min(1., (1. - u)*8. + .25);
 #if KIND == 24
@@ -262,7 +261,7 @@ export function ballFire() {
   return Object.assign(all, { frame(now: number, seconds: number) { all.step(seconds); tune(paint, 'fire', now); paint.uniforms.uSolid!.value = 1; fire.frame(now); } });
 }
 /** The slashes that fly, with what their elements make of them. Fire goes into `fire`, the one of all weapons. Call `frame` in each picture. */
-export const flyingSlashes = (fire: OneFlame) => new FlyingSlashes(fire, e => aside(() => (e === 'fire' ? paints(e, FLYING_VERTEX, FLYING_FIRE) : paints(e, TRAIL_VERTEX, TRAIL, 0, true))), aside(() => paints('fire', WAKE_VERTEX, WAKE_FIRE)), aside(() => ({ fire: paints('fire', DROP_VERTEX, DROP_FIRE), radiance: paints('radiance', DROP_VERTEX, STAR_LIGHT), life: paints('life', DROP_VERTEX, SPROUT) })), tune);
+export const flyingSlashes = (fire: OneFlame) => new FlyingSlashes(fire, e => aside(() => (e === 'fire' ? paints(e, FLYING_VERTEX, FLYING_FIRE) : paints(e, TRAIL_VERTEX, TRAIL, 0, true))), aside(() => paints('fire', WAKE_VERTEX, WAKE_FIRE)), aside(() => ({ fire: paints('fire', DROP_VERTEX, DROP_FIRE), life: paints('life', DROP_VERTEX, SPROUT) })), tune);
 /** One of each, to make them ready before anybody swings. */
 export function edges(): THREE.Object3D[] {
   const square = new THREE.PlaneGeometry(1, 1), strip = new THREE.PlaneGeometry(1, 1); strip.setAttribute('aWay', strip.getAttribute('uv')); strip.deleteAttribute('uv'); strip.deleteAttribute('normal');

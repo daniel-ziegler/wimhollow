@@ -124,7 +124,7 @@ export const PUZZLE_ROOM: { readonly gardens: readonly Point[]; readonly cairns:
 export const WIDE_GARDENS: { readonly [board: string]: Point } = {
   // On the first trail, between the start and the ruin. The first three gardens lie just outside it, 31 to 64 tiles from the start.
   dawn: [59, 74.5],
-  // Up to 125 tiles: the small ones that show something new, thistlehogs and then a tunnel, and the easiest of the others.
+  // Up to 125 tiles: the small ones that show something new, thistlehogs and then portals, and the easiest of the others.
   'hogs-small': [64, 128], 'mole-first': [160, 48], 'even-1': [30, 186],
   // Up to 240: middling ones. The first lies beside the stone path past the Seamantis, because Becca wants no other puzzle near the first trail.
   'even-2': [193, 148], 'hogs-mid': [144, 231], 'mole-mid': [112, 300],

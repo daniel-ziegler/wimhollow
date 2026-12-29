@@ -8,7 +8,7 @@ export function gardenButtons(app: App) {
   row.id = 'more-gardens';
   let count = 0;
   const buttons = MORE_GARDENS.map(({ id, small, board }, i) => {
-    const go = document.createElement('button'), parts = [board.tunnel && 'mole tunnel', board.hogs && 'thistlehogs'].filter(Boolean).join(' and ');
+    const go = document.createElement('button'), parts = [board.tunnel && 'portals', board.hogs && 'thistlehogs'].filter(Boolean).join(' and ');
     go.type = 'button'; go.textContent = small ? 'Warm-up' : String(++count);
     go.title = parts || 'as in the game now'; go.ariaLabel = `${go.textContent}, ${go.title}`;
     for (const [has, name] of [[board.tunnel, 'tunnel'], [board.hogs, 'hogs']] as const) if (has) { const dot = document.createElement('i'); dot.className = name; go.append(dot); }

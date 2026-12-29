@@ -6,7 +6,7 @@ import { FIRST_BAG, FRESH_CRAFT } from './fresh-craft';
 const COMBAT = 'show=feel&foes=cub,imp*3,hive', CRAFT = 'world=yard&show=craft';
 export const TEST_LINKS: Readonly<Record<string, string>> = {
   // Everything about combat is on this one page. Its lines, such as ?test=spear, are in fresh.ts.
-  ...Object.fromEntries(FRESH.map(({ id }) => [id, `${COMBAT}&about=${id}`])),
+  ...Object.fromEntries(FRESH.map(({ id, at }) => [id, `${COMBAT}&about=${id}${at ? `&at=${at}` : ''}`])),
   // The new versions of enemies one after the other, and links from when they came in batches.
   ...Object.fromEntries([['new-enemies', 'cub'], ['remade', 'cub'], ['remade-2', 'moletain'], ['remade-3', 'imp'], ['remade-4', 'bellwether']].map(([id, kind]) => [id, `${COMBAT}&about=new-${kind}`])),
   feel: COMBAT,
@@ -29,6 +29,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   // The order in which patches come, to change, play and approve. With &step=4 it plays from that step.
   patches: '',
   // Rounds through places full of one kind of enemy, with a count of how many fall in a minute.
+  // Eight enemy camps, each on a small island of its own, with buttons to go from one to the next. &isle=hill begins at that one.
+  camps: 'world=isles&show=camps&quiet',
   hunting: 'world=divided&show=hunt&quiet',
   // Places with a new look, with buttons for before and new, day and night (ui/features/look-try.ts).
   'crystal-night': 'world=divided&show=look-crystals&at=14.6,-272.7&time=night&quiet',
@@ -39,6 +41,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   market: 'world=wide&show=market&quiet',
   // An old fence puzzle that comes out of the ground, with buttons for all that it does.
   rising: 'world=rising&show=rising&quiet',
+  // The fence puzzle where the two little portals come first, with the sign that wakes it beside you.
+  portals: 'world=divided&at=205.9,78.1&quiet&time=day',
   house: 'show=house&quiet',
   walls: 'world=wide&show=walls&quiet&time=day&at=232,258',
   // Both 70 seconds before dusk, so that Wim's warning comes first: the first dangerous night, and a later one in a yard.

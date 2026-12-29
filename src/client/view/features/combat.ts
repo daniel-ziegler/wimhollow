@@ -5,7 +5,7 @@ import { BOW_READY, bowReady, drawing, each, looseAt, slungOf, straining } from 
 import { tuned } from '../../tune';
 import { isSheathed, SHEATHING } from '../moves/sheath';
 import { windOf, wrap } from '../../../rules/features/imps';
-import { isWinding, fullHealth, kindOf } from '../../../rules/features/kinds';
+import { isWinding, fullHealth, kindOf, largerOf } from '../../../rules/features/kinds';
 import { HERO, kinOf, moveIn, WEAPONS, type Kin, type Weapon, type WeaponName } from '../../../rules/features/combat';
 import { STAFF } from '../../../rules/features/healing';
 import { heldFor, isHeld } from '../../../rules/features/right-clicks';
@@ -138,12 +138,12 @@ class Marks {
     const tall = barHeight(imp), hp = fullHealth(kindOf(imp), imp, !!imp.gear);
     this.health.show(imp.hp, hp, imp.hitAt, now);
     this.bar.visible = imp.barred = imp.hp < hp || now - imp.hitAt < SHOWS || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad));
-    if (this.badge) { this.badge.visible = this.bar.visible; this.badge.position.x = besideBar(wideFor(hp), imp.rank); }
+    if (this.badge) { this.badge.visible = this.bar.visible; this.badge.position.x = besideBar(wideFor(hp, this.health.rank), imp.rank); }
     this.group.visible = alive;
     this.group.position.set(imp.x, tall, imp.z); this.group.quaternion.copy(FACING);
-    // Every blow makes it jump.
+    // Every blow makes it jump. The bar of a Champion grows with the body, and its sign too.
     const since = now - imp.hitAt;
-    this.group.scale.setScalar(1 + 0.4 * Math.exp(-since / 70));
+    this.group.scale.setScalar((rankWays.tier === 'body' ? largerOf(imp) : 1) * (1 + 0.4 * Math.exp(-since / 70)));
     // The "!" pops up each time it changes color, and trembles when it is red.
     if (this.readied !== ready || this.came !== coming) this.since = now;
     this.readied = ready; this.came = coming;
@@ -1097,7 +1097,7 @@ class CombatScene implements Scene {
       const lingering = !busy && !down && swing !== undefined && msOf(swing, now) < moveIn(swing.weapon, swing.move).time + lingers(swing.weapon, swing.move);
       if (busy) {
         const ms = msOf(swing, now), { contact } = moveIn(swing.weapon, swing.move);
-        this.stir.swing(person.id, shown, swing, held.was, ms, now, held.moves && (swing.turns || swing.weapon === 'storm_staff') ? at => { const { blade, spin = 0 } = held.moves!(at); return blade.yaw + spin; } : yawOf(swing.weapon, swing.move));
+        this.stir.swing(person.id, shown, swing, held.was, ms, now, held.moves && (swing.turns || swing.weapon === 'storm_staff') ? at => { const { blade, spin = 0 } = held.moves!(at); return blade.yaw + spin; } : yawOf(swing.weapon, swing.move), elementsOf(this.game).made.get(person.id));
         const before = held.was;
         held.was = ms;
         if (swing.weapon !== 'fists') {
@@ -1376,7 +1376,7 @@ class CombatScene implements Scene {
       case 'pours': if (h.by === this.game.you) this.kicks(h.dir + Math.PI, 0.1, now); break;
       case 'charged': case 'caught': break;
       // n: 0, or 1 for the large one.
-      case 'wave': bits.throw('petal', 7 + 13 * h.n, h.x + Math.sin(h.dir) * 0.8, h.z + Math.cos(h.dir) * 0.8, h.dir, 0.55 + 0.35 * h.n, 6 + 2 * h.n, petalsOf(elementsOf(this.game).edges.get(h.by)), 0.5); if (h.n) { this.stir.ring(h.x, h.z, 2.6, 0.9, now); bits.throw('dust', 7, h.x, h.z, h.dir + Math.PI, 0.9, 2.4, DUST); } break;
+      case 'wave': if (elementsOf(this.game).edges.get(h.by) === 'life') bits.throw('petal', 7 + 13 * h.n, h.x + Math.sin(h.dir) * 0.8, h.z + Math.cos(h.dir) * 0.8, h.dir, 0.55 + 0.35 * h.n, 6 + 2 * h.n, petalsOf('life'), 0.5); if (h.n) { this.stir.ring(h.x, h.z, 2.6, 0.9, now); bits.throw('dust', 7, h.x, h.z, h.dir + Math.PI, 0.9, 2.4, DUST); } break;
       case 'bow': {
         const back = h.dir + Math.PI;
         if (h.does === 'pierce') {

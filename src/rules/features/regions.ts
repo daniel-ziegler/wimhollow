@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import type { ItemId } from '../items';
 import { far } from '../numbers';
-import { LANDMARK_RADIUS, type LandmarkLook } from '../things';
+import { LANDMARK_RADIUS, type LandmarkLook, type Thing } from '../things';
 import type { Player } from '../world';
 import type { Region } from '../wide-map';
 import { areDensPlanned, densOf, impsIn, rouse } from './combat';
@@ -34,7 +34,7 @@ const CHESTS: { readonly [region: string]: { readonly x: number; readonly z: num
 export const CHEST = { guards: 11, shares: 14, back: 10 * 60_000 } as const;
 
 /** Whether this enemy keeps a camp's chest shut. The browser asks too, for the lock over it. */
-export const guardsIt = (imp: { kind: string; state: string; x: number; z: number }, chest: { x: number; z: number }) => imp.state !== 'dead' && far(imp, chest) < CHEST.guards;
+export const guardsIt = (imp: { kind: string; state: string; x: number; z: number }, chest: { x: number; z: number }, /** For a chest with others close by that don't mind it. */ within: number = CHEST.guards) => imp.state !== 'dead' && far(imp, chest) < within;
 
 const areasOf = (adventure: Adventure): readonly Region[] => (adventure.gear ? adventure.land.map.places?.regions ?? [] : []);
 
@@ -70,6 +70,9 @@ function sign(adventure: Adventure) {
   if (at.length !== (had?.at.length ?? 0)) adventure.news('regions', { big: at });
 }
 
+/** Who opens the chests in a world that is only for trying camps (isles/). */
+export const OPENERS = new WeakMap<Adventure, (player: Player, chest: Thing) => void>();
+
 export const regions: Feature = {
   gear: true,
   open(adventure) {
@@ -90,6 +93,8 @@ export const regions: Feature = {
   },
   use: {
     camp_chest(adventure, player, chest) {
+      const own = OPENERS.get(adventure);
+      if (own) { own(player, chest); return; }
       const what = CHESTS[String(chest.state.region)];
       if (!what || chest.state.open) return;
       const guards = [...impsIn(adventure).values()].filter(imp => guardsIt(imp, chest));

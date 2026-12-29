@@ -114,6 +114,7 @@ const asFiles = (path: string) => /\/((mountain|market)\/pictures(-divided)?|fig
 // "npm run try" makes one page that needs no server, for showing a change before it has a pull request.
 // It opens the smaller world `prototype`, or the one that WORLD names, such as WORLD=wide for the one everyone plays in. SHOW=raid begins with the raid instead of the Wartlock,
 // and SHOW=wartlock leaves it at home in the Hollow. SHOW=pendant does too, and you begin with the Fire Pendant.
+// WORLD=isles SHOW=camps begins on the first of the islands with an enemy camp each.
 // SHOW=planting begins beside a seed, two plants and a workbench.
 // SHOW=sounds,imp AT=66,51 begins between one of everything that has a sound file (docs/guide/music.md). The page itself has none of the files, so listen with `npm run dev` or online.
 // SHOW=mountain begins in a clearing with the mountain's enemies to choose from.

@@ -4,7 +4,7 @@ import type { ImpKind } from './index';
 import type { Imp, ImpState } from '../imps';
 
 /** Radians per second (3.1 is half a turn). free: while it runs around. attack: from when it winds up until its last blow. starts: it only begins an attack once it looks at someone this closely, in radians, so it turns around first. tower: `attack` for the Totterstack, which turns only for a moment before each slam (STACK.turns). on: 0 is the way from before. */
-export const TURNING = { on: 1, free: 6, attack: 4.5, tower: 10, starts: 0.6 };
+export const TURNING = { on: 1, free: 9, attack: 7, tower: 14, starts: 0.6 };
 const TURNERS: ReadonlySet<ImpKind> = new Set(['imp', 'cub', 'thistlurk', 'whirl', 'fleecer', 'moletain', 'totter']);
 /** It winds up in these. */
 const AIMS: ReadonlySet<ImpState> = new Set(['wind', 'peek', 'snarl', 'crouch', 'bounce', 'emerge']);

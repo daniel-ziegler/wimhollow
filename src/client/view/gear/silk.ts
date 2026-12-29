@@ -1,46 +1,61 @@
-// The silk that every patch is sewn with (rules/features/silk.ts): a loose strand of fine threads that floats and shines a little. Each of the four has its own color and looks more magical than the one before.
+// The silk that every patch is sewn with (rules/features/silk.ts): a strand of soft threads that floats and shines a little. Each of the four has its own color and looks more magical than the one before.
 import type { Shape } from '../items';
 import { put } from '../shapes';
-import { soft, toward, tube, type Tones } from '../soft';
-import { ball, bare, join, TAU } from './pieces';
+import { soft, tube, type Tones } from '../soft';
+import { join, TAU } from './pieces';
 import * as THREE from 'three';
 
-/** `full`: how thick the strand is. `lit`: threads of light in it. `around`: bands of light that wind around it. `tips`: how far its ends turn into light. */
-interface Silk { threads: number; full: number; tones: readonly [Tones, Tones, Tones]; light: Tones; lit: number; around: number; tips: number; stars: readonly Star[]; motes: number }
+/** How a silk is made. Every part of it is at least 4 points thick where it lies on the ground, because finer threads blur together there.
+ * `loose`: how many threads lie side by side, and a twist has one more. The rest is for the braid: `threads`: two are twisted, three are braided. `crossings`: how often they change places, so how tight the braid is, and `ease` how much of that is in the middle. `wide`: how far they swing aside. The last of its tones is light, if it is `lit`. */
+interface Silk { threads: number; loose: number; crossings: number; ease: number; wide: number; thick: number; tones: readonly Tones[]; light: Tones; lit: boolean; stars: readonly Star[] }
 type Star = readonly [x: number, y: number, size: number];
 
 /** One long, soft wave from below to the top. */
-const WAY = new THREE.CatmullRomCurve3(([[-0.43, 0.27, 0], [-0.33, 0.14, 0.01], [-0.18, 0.12, 0.02], [0, 0.3, 0.03], [0.18, 0.48, 0.02], [0.33, 0.46, 0.01], [0.43, 0.33, 0]] as const).map(p => new THREE.Vector3(...p)), false, 'centripetal');
-const TURNS = 0.9, THICK = 0.032, wide = (t: number) => 0.026 + 0.044 * Math.sin(Math.PI * t);
-/** Small round lights around it. */
-const MOTES: readonly Star[] = [[0.06, 0.13, 0.016], [-0.31, 0.55, 0.014], [0.31, 0.05, 0.014], [-0.02, 0.47, 0.013], [0.12, 0.6, 0.012], [-0.12, 0.0, 0.013]];
+const WAY = new THREE.CatmullRomCurve3(([[-0.46, 0.21, 0], [-0.33, 0.13, 0.01], [-0.17, 0.15, 0.02], [0, 0.3, 0.03], [0.17, 0.45, 0.02], [0.33, 0.47, 0.01], [0.46, 0.39, 0]] as const).map(p => new THREE.Vector3(...p)), false, 'centripetal');
 
-/** Threads along one way, which wind around each other and end in thin tips. */
-function strand({ threads, full, tones, light, lit, around, tips, stars, motes }: Silk): Shape {
-  const solid: THREE.BufferGeometry[] = [], glow: THREE.BufferGeometry[] = [], bright = new THREE.Color(light[1]);
-  /** start: where around the strand it begins. out: how far from its middle it lies, of the strand's width. */
-  const thread = (start: number, turns: number, thick: number, out: number, from: number, to: number) => tube(Array.from({ length: 33 }, (_, k) => {
-    const t = from + (to - from) * k / 32, p = WAY.getPoint(t), along = WAY.getTangent(t), a = (start + t * turns) * TAU, w = wide(t) * full * out;
-    return [p.x - along.y * Math.cos(a) * w, p.y + along.x * Math.cos(a) * w, p.z + Math.sin(a) * w * 0.8] as const;
-  }), t => 0.003 + thick * Math.min(1, 2.7 * Math.min(t, 1 - t)) ** 0.8, 52, 6);
-  for (let i = 0; i < threads; i++) solid.push(soft(thread(i / threads, TURNS, THICK * full, 1, (i * 0.37 % 1) * 0.16, 1 - (i * 0.61 % 1) * 0.16), tones[i % 3]!, c => toward(c, bright, tips * Math.max(0, Math.abs(2 * c.l.y - 1) - 0.35) / 0.65)));
-  for (let i = 0; i < lit; i++) glow.push(bare(soft(thread((i + 0.5) / lit, TURNS, 0.014, 1.5, 0.03, 0.97), light)));
-  for (let i = 0; i < around; i++) glow.push(soft(thread(0.32 + i / around, 1.9, 0.0135, 1.72, 0.04, 0.96), light));
-  for (const [x, y, size] of stars) glow.push(soft(star(size).translate(x, y, 0.06), light));
-  for (const [x, y, size] of MOTES.slice(0, motes)) glow.push(bare(soft(put(ball(8, 6), [x, y, 0.05], [0, 0, 0], size), light)));
+/** 'flow' has loose threads side by side, 'twist' a soft cord and 'braid' a tight one. Only one stays once it is chosen. */
+export type Weave = 'braid' | 'flow' | 'twist';
+/** The threads of one silk. */
+function strand({ threads, loose, crossings, ease, wide, thick, tones, light, lit }: Silk, weave: Weave): Shape {
+  const solid: THREE.BufferGeometry[] = [], glow: THREE.BufferGeometry[] = [], n = weave === 'braid' ? threads : loose + (weave === 'twist' ? 1 : 0), all = lit ? [...tones, light] : tones;
+  const add = (shape: THREE.BufferGeometry, i: number) => { const own = all[i % all.length]!; (own === light ? glow : solid).push(soft(shape, own)); };
+  const spot = (t: number, aside: number, up: number) => { const p = WAY.getPointAt(t), along = WAY.getTangentAt(t); return [p.x - along.y * aside, p.y + along.x * aside, p.z + up] as const; };
+  for (let i = 0; i < n; i++) {
+    const lane = i - (n - 1) / 2, short = n < 2 ? 0 : Math.abs(lane) / n * 0.22, slip = lane * 0.02, r = weave === 'flow' ? (n < 2 ? 0.043 : 0.036) : weave === 'twist' ? 0.036 : thick;
+    add(tube(Array.from({ length: 49 }, (_, k) => {
+      if (weave !== 'braid') {
+        const t = Math.min(1, Math.max(0, short / 2 + slip + (1 - short) * k / 48)), from = Math.abs(2 * t - 1);
+        if (weave === 'flow') return spot(t, lane * r * (1.75 + 1.1 * from ** 2) + Math.sin(t * TAU + i * 1.3) * 0.014, -Math.abs(lane) * 0.012);
+        const a = i / n * TAU + (t - Math.sin(t * TAU) / TAU * 0.3) * TAU * 1.5, out = r * (n < 3 ? 1.02 : n < 4 ? 1.18 : n < 5 ? 1.42 : 1.7) * (1 - 0.3 * from ** 3);
+        return spot(t, Math.sin(a) * out, Math.cos(a) * out);
+      }
+      const long = 1 - (i * 0.4 % 1) * 0.12, t = (1 - long) * (i % 2) + long * k / 48, a = (i / threads + (t - Math.sin(t * TAU) / TAU * ease) * crossings / threads) * TAU + 0.6, from = Math.abs(2 * t - 1);
+      return spot(t, Math.sin(a) * wide * (1 - 0.35 * from ** 3), (threads < 3 ? Math.cos(a) : Math.sin(2 * a)) * thick * 1.25 * (1 - 0.6 * from ** 4));
+    }), t => 0.004 + r * Math.min(1, (weave === 'flow' ? 0.02 : 0.1) + 3 * Math.min(t, 1 - t)) ** 0.9, 72, 8), i);
+  }
   return { solid: join(solid), ...(glow.length && { glow: join(glow) }) };
+}
+/** For the bag, whose picture stands still: the same with its stars around it. In the world they rise from it instead (features/gathering.ts). */
+export function silkPicture(kind: keyof typeof SILK, weave: Weave = WEAVE): Shape {
+  const { solid, glow } = strand(SILK[kind], weave), { stars, light } = SILK[kind];
+  return { solid: solid!, glow: join([...(glow ? [glow] : []), ...stars.map(([x, y, size]) => soft(star(size).translate(x, y, 0.06), light))]) };
 }
 /** Four long points, seen from the front. */
 const star = (size: number) => { const s = new THREE.Shape(); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, r = i % 2 ? size * 0.34 : size; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); } return put(new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: false })); };
 
-/** Each is a clear step up from the one before: a plain strand, one with light in it, one with light around it, and one that is wound in light from end to end. */
+/** Each is a clear step up from the one before: two loose threads, then a tighter and tighter braid with more light and more stars. */
 const SILK = {
-  pale: { threads: 4, full: 0.8, tones: [[0xa9a0b8, 0xe4deea, 0xffffff], [0x9890ac, 0xd2cade, 0xf6f2fa], [0xb8aec8, 0xf2eef6, 0xffffff]], light: [0xc9b8f0, 0xf0e8ff, 0xffffff], lit: 0, around: 0, tips: 0, stars: [[-0.14, 0.4, 0.07]], motes: 0 },
-  blue: { threads: 6, full: 0.92, tones: [[0x2f6ebc, 0x68b6f4, 0xc4eaff], [0x2a5ea6, 0x4c98e2, 0x9ad2fa], [0x4688cc, 0x98d6fb, 0xe2f6ff]], light: [0x5cc0f0, 0xc0f2ff, 0xffffff], lit: 2, around: 0, tips: 0.45, stars: [[-0.15, 0.42, 0.095], [0.17, 0.2, 0.08]], motes: 2 },
-  violet: { threads: 7, full: 1, tones: [[0x643a9c, 0xae78e8, 0xe6caff], [0x543086, 0x9058d0, 0xd0acf6], [0x7c4cb4, 0xcc9cf8, 0xf4e4ff]], light: [0xe070d0, 0xffc0f2, 0xffffff], lit: 1, around: 1, tips: 0.7, stars: [[-0.18, 0.45, 0.105], [0.2, 0.16, 0.095], [-0.36, 0.4, 0.055]], motes: 3 },
-  golden: { threads: 8, full: 1.1, tones: [[0xb06a14, 0xf6b832, 0xfff0a8], [0x94540e, 0xdc9420, 0xffd66e], [0xc88420, 0xffd45c, 0xfff8cc]], light: [0xf0a030, 0xfff2a8, 0xffffff], lit: 1, around: 2, tips: 0.9, stars: [[-0.17, 0.48, 0.125], [0.2, 0.12, 0.11], [-0.38, 0.41, 0.065], [0.4, 0.18, 0.065], [0.03, 0.62, 0.05]], motes: 6 },
+  pale: { threads: 2, loose: 1, crossings: 2.4, ease: 0.55, wide: 0.045, thick: 0.036, tones: [[0x9a90b4, 0xece6f2, 0xffffff], [0x857ba4, 0xc6bdd8, 0xefe9f8]], light: [0xc9b8f0, 0xf0e8ff, 0xffffff], lit: false, stars: [[-0.13, 0.42, 0.08]] },
+  blue: { threads: 3, loose: 2, crossings: 4.5, ease: 0.55, wide: 0.07, thick: 0.04, tones: [[0x2f6ebc, 0x68b6f4, 0xc4eaff], [0x1f4f98, 0x3f86d6, 0x86c4f6], [0x4688cc, 0xa6defc, 0xe8f8ff]], light: [0x5cc0f0, 0xc0f2ff, 0xffffff], lit: false, stars: [[-0.17, 0.45, 0.1], [0.2, 0.15, 0.08]] },
+  violet: { threads: 3, loose: 3, crossings: 6, ease: 0.55, wide: 0.084, thick: 0.044, tones: [[0x643a9c, 0xae78e8, 0xe6caff], [0x4a2880, 0x8248c4, 0xbd92ee]], light: [0xd060c8, 0xffb4ee, 0xffffff], lit: true, stars: [[-0.19, 0.47, 0.115], [0.21, 0.13, 0.1], [-0.38, 0.43, 0.06]] },
+  golden: { threads: 3, loose: 4, crossings: 8, ease: 0.1, wide: 0.09, thick: 0.044, tones: [[0xb87018, 0xfcc038, 0xffe88c], [0xa05a10, 0xe89a20, 0xffcc58]], light: [0xe09020, 0xfff0a0, 0xffffff], lit: true, stars: [[-0.21, 0.5, 0.135], [0.23, 0.1, 0.12], [-0.4, 0.44, 0.07], [0.41, 0.15, 0.07]] },
 } as const satisfies Record<string, Silk>;
-export const paleSilk = () => strand(SILK.pale);
-export const blueSilk = () => strand(SILK.blue);
-export const violetSilk = () => strand(SILK.violet);
-export const goldenSilk = () => strand(SILK.golden);
+const WEAVE: Weave = 'flow';
+export const paleSilk = () => strand(SILK.pale, WEAVE);
+export const blueSilk = () => strand(SILK.blue, WEAVE);
+export const violetSilk = () => strand(SILK.violet, WEAVE);
+export const goldenSilk = () => strand(SILK.golden, WEAVE);
+/** The stars that rise from each silk where it lies in the world: their color, how many at once, and how high they get. */
+export const SILK_STARS: { readonly [item: string]: { color: number; count: number; high: number } | undefined } = {
+  pale_silk: { color: 0xf4eeff, count: 3, high: 0.65 }, blue_silk: { color: 0xb0ecff, count: 4, high: 0.75 }, violet_silk: { color: 0xffb0ec, count: 6, high: 0.9 }, golden_silk: { color: 0xffe880, count: 8, high: 1.1 },
+};

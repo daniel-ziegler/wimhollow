@@ -82,12 +82,12 @@ if (parts.includes('rest')) {
     if (is.title !== f.name) wrong.push(`the bar says “${is.title}”, not “${f.name}”`);
     if (!is.trying) wrong.push('the bar only offers it');
     if (is.menu) wrong.push('the menu is open, so the world stands still');
-    if (is.craft === (f.opens.startsWith('stage=') || !!TEST_ONLY[f.opens])) wrong.push('it opened another page than it says');
+    if (is.craft === (f.opens.startsWith('stage=') || !!TEST_ONLY[f.opens.split('&')[0]])) wrong.push('it opened another page than it says');
     if (!is.address.includes(`item=${id}`)) wrong.push(`loading it again would open something else: ${is.address}`);
     return { it, wrong };
   };
   /** Test links that aren't on the page for crafting. */
-  const TEST_ONLY = { 'test=rain': true, 'test=first-patch': true, 'test=hunting': true, 'test=crystal-night': true, 'test=springs-meadow': true, 'test=brook-flowers': true };
+  const TEST_ONLY = { 'test=rain': true, 'test=first-patch': true, 'test=hunting': true, 'test=crystal-night': true, 'test=springs-meadow': true, 'test=brook-flowers': true, 'test=portals': true, 'test=camps': true };
   for (const f of only || !QUICK ? rest : rest.filter((f, i) => i % 6 === 0)) jobs.push(() => run(`/?test=rest&item=${f.id}`, async () => { const { it, wrong } = await open(`/?test=rest&item=${f.id}`, f.id); says(`/?test=rest&item=${f.id}`, wrong); await it.close(); }));
   if (all.length > 2) jobs.push(() => run('the plain link to the second list', async () => {
     const { it, wrong } = await open('/?test=rest', all[1].id, `if (!localStorage.getItem('wimhollow-tests-answered')) localStorage.setItem('wimhollow-tests-answered', ${JSON.stringify(JSON.stringify([`${all[0].id} ${all[0].round ?? 0}`]))});`);

@@ -67,7 +67,7 @@ export const WIM_LINES = {
   dusk: { part: ANY, when: 'Not said for now, because nights are calm. One minute before dusk, after your first dangerous night, on three evenings without a safe home', in: GEAR, text: 'Things get spooky when dark. Build home for safety.' },
   home: { part: ANY, when: 'Not said for now, because nights are calm. Your first home with walls all around and a light inside is done', in: GEAR, text: 'Walls! A light! Nothing spooky gets in here.' },
   chest: { part: ANY, when: 'You put your first things into a storage chest. Not said for now, because raids are paused', in: ALL, text: 'Ooh, treasure! Word gets around in this forest, you know.' },
-  'new.mole': { part: ANY, when: 'The first time you come close to a fence puzzle with a mole. He says it once', in: GEAR, text: 'That tunnel? Mice run right through it. Rude.' },
+  'new.mole': { part: ANY, when: 'The first time you come close to a fence puzzle with two portals. He says it once', in: GEAR, text: 'Those portals? Mice hop right through. Rude.' },
   'new.hogs': { part: ANY, when: 'The first time you come close to a fence puzzle with thistlehogs. He says it once', in: GEAR, text: 'Two hogs. Fence them apart and they’ll cry.' },
   'make.gather': { part: ANY, when: 'You ask Wim, and still need things to make something. Pictures of them show below', in: ALL, text: 'For the {thing}, I think we need these:', fills: THING },
   'make.bench': { part: ANY, when: 'You ask Wim, and have everything to make it at a workbench', in: ALL, text: 'You have it all! Go on, make the {thing} at a workbench. Can I watch?', fills: THING },
@@ -124,6 +124,12 @@ export const WIM_LINES = {
   'market.door': { part: FREE, when: 'You come close to the moon door in the cliff, and it is still shut', in: GEAR, text: 'Here! It’s a door. It’s missing its moon.' },
   'light.found': { part: FREE, when: 'You took the light in the temple of the ruined market', in: GEAR, text: 'Ooh, it’s warm! That mist up north is awfully cold. I bet it won’t like this.' },
   'market.ruins': { part: FREE, when: 'You come out of the way through the cliffs and see the market', in: GEAR, text: 'Oh… Oh no. This is not how I remember it.' },
+
+  'memory.street': { part: FREE, when: 'You come up to him in front of the round temple. In Wim’s memory of the market, over the picture of a busy street. The second row comes a little after the first', in: GEAR, rows: true, text: 'Streets was never quiet.\nAlways smelled of bread.' },
+  'memory.fest': { part: FREE, when: 'In Wim’s memory of the market, over the picture of the moon fest. The second row comes a little after the first', in: GEAR, rows: true, text: 'When moon got big, danced.\nNobody want to go home.' },
+  'memory.night': { part: FREE, when: 'In Wim’s memory of the market, over the picture of a family at their door. The second row comes a little after the first', in: GEAR, rows: true, text: 'Then lamps on. Sleepy time.\n“Night night! See you tomorrow!”' },
+  'memory.town': { part: FREE, when: 'In Wim’s memory of the market, over the picture of the whole town, the last one. The second row comes a little after the first', in: GEAR, rows: true, text: 'So big, so bright.\nWhat happened...' },
+  'memory.asks': { part: FREE, when: 'Two seconds after his memory of the market is over', in: GEAR, text: 'Are you going to leave me like they did?' },
 
   'mend.lead': { part: FREE, when: 'You beat the Tollstorm, just before the goal about going back to the market comes up. He says it once', in: GEAR, text: 'Ooh. I feel fizzy. Can we go back to the market? Now now?' },
   'mend.way': { part: FREE, when: 'You come back to the ruined market with him after the Tollstorm. One row after the other', in: GEAR, rows: true, text: 'Here, here! Home place!\nCome to the middle. Quick, quick!' },

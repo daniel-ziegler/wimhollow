@@ -1,7 +1,7 @@
 // What the second tier of weapons does on top of its blows: the Silver Sword's lance of light, the ring of the Silver Hammer, the waves of light from the Silver Wand, the lightning of the Silver Staff, the light on the Silver Spear while it is charged, and the streak of a stab. See rules/features/tiers.ts.
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
-import { clamp, mix } from '../../../rules/numbers';
+import { clamp } from '../../../rules/numbers';
 import { rushCharge, stabsAfter } from '../../../rules/features/spear';
 import { chargeOf, jumpsOf, STORM } from '../../../rules/features/storm-staff';
 import { moveIn, WEAPONS, type Weapon } from '../../../rules/features/combat';
@@ -39,13 +39,13 @@ const RING_FADES = 220;
 const PLUMES = tuned('moonsliver', 'Lance of light', { size: 1, long: 2.1, early: 45, strong: 0.95, high: 0.5, twist: 0.2, strands: 6, opens: 1.3, fades: 460, glints: 6 }, { size: ['Width', 0.3, 3], long: ['Length', 0.5, 5], early: ['Leaves before the hit, ms', 0, 200], strong: ['Strength', 0, 1], high: ['Height', 0.05, 1.5], twist: ['Twist of the strands', 0, 0.8], strands: ['Strands at the end', 0, 14], opens: ['How far they open', 0.1, 2.5], fades: ['Time the end takes, ms', 60, 1200], glints: ['Glints at the end', 0, 30] });
 /** Radiance on it, more golden than elsewhere, because its heart is white already. */
 const GOLD: Tint = [new THREE.Color(0xffd964), new THREE.Color(0xf0a92c)];
-/** What Radiance makes of it. each: every so many tiles a star stays behind. ring: how large the ring of stars is where it ends, in tiles. */
-const SUN = tuned('radiance_patch', 'On the Silver Sword’s lance', { wide: 1.35, each: 0.75, size: 0.24, ring: 1.2 }, { wide: ['How broad the lance is', 0.5, 3], each: ['A star every so many tiles', 0.15, 2], size: ['How big the stars are', 0.05, 0.6], ring: ['Size of the ring where it ends', 0, 3] });
+/** What Radiance makes of it. ring: how large the ring of stars is where it ends, in tiles. */
+const SUN = tuned('radiance_patch', 'On the Silver Sword’s lance', { wide: 1.35, ring: 1.2 }, { wide: ['How broad the lance is', 0.5, 3], ring: ['Size of the ring where it ends', 0, 3] });
 knobsFor('moonsliver', 'Lance of light: how fast', FEATHER, { speed: ['Speed, tiles a second', 8, 60] });
 const BELL = tuned('bellringer', 'Ring of the bell', { strong: 0.85, fades: RING_FADES, early: 1.6 }, { strong: ['Strength', 0, 1], fades: ['Time to fade, ms', 40, 1000], early: ['Fast at first', 1, 4] });
 const WAND = tuned('cloud_staff', 'Waves of light', { wide: 1, deep: 1, tall: 1, big: 1.5, strong: 1, echo: 0.38, fades: 240 }, { wide: ['Width', 0.3, 3], deep: ['Thickness', 0.2, 3], tall: ['Height', 0, 4], big: ['Second wave: how much thicker', 0.5, 4], strong: ['Strength', 0, 1], echo: ['Softer wave behind', 0, 1], fades: ['Time to fade, ms', 40, 1000] });
 knobsFor('cloud_staff', 'Waves of light: how fast', LIGHT_GOES, { speed: ['Speed, tiles a second', 3, 30] });
-const MAGIC = tuned('cloud_staff', 'Magic of the wand', { sparkles: 70, size: 0.13, lasts: 520, glow: 0.5, tip: 0.55 }, { sparkles: ['Sparkles a second on a wave', 0, 200], size: ['Size of a sparkle', 0.02, 0.5], lasts: ['How long a sparkle twinkles, ms', 100, 1500], glow: ['Glow around a wave', 0, 1.5], tip: ['Glow of the tip', 0, 1.5] });
+const MAGIC = tuned('cloud_staff', 'Magic of the wand', { size: 0.13, lasts: 520, glow: 0.5, tip: 0.55 }, { size: ['Size of a sparkle', 0.02, 0.5], lasts: ['How long a sparkle twinkles, ms', 100, 1500], glow: ['Glow around a wave', 0, 1.5], tip: ['Glow of the tip', 0, 1.5] });
 const BOLT = tuned('storm_staff', 'Bolt', { thick: 0.85, jagged: 0.3, corners: 3.4, gap: 26, lasts: 280, forks: 2 }, { thick: ['Thickness', 0.3, 6], jagged: ['How jagged', 0, 1], corners: ['Corners', 0.5, 6], gap: ['Time from one to the next, ms', 5, 150], lasts: ['How long you see it, ms', 100, 900], forks: ['Small branches', 0, 6] });
 const CRACKLE = tuned('storm_staff', 'Sparks on the staff, with lightning', { every: 45, far: 0.65, size: 1.1 }, { every: ['Time between sparks, ms', 15, 300], far: ['How far they leap', 0.1, 2], size: ['Thickness', 0.2, 4] });
 const GLEAM = tuned('storm_staff', 'Glint of the staff', { hits: 0.55, winds: 0.42, strong: 0.95 }, { hits: ['Size where it hits', 0, 2], winds: ['Size on the crystal', 0, 1.5], strong: ['Strength', 0, 1] });
@@ -62,7 +62,7 @@ const GLINT = tuned('edelweiss_spear', 'Light on the tip, charging', { size: 1, 
 
 const LAST = WEAPONS.moonsliver.moves.length - 1;
 /** What the last stab of the Silver Sword sends. guessed: whose it is, until the server has told how far it flies. */
-interface Feather extends Omit<LanceOf, 'from'> { colors: readonly number[]; guessed?: number | undefined; over?: boolean; /** How far it had come when it left its last star behind. */ starred?: number }
+interface Feather extends Omit<LanceOf, 'from'> { colors: readonly number[]; guessed?: number | undefined; over?: boolean }
 interface Wave { x: number; z: number; far: number; soft: number; /** The Silver Hammer's own. */ bell?: true; at: number; ends: number; group: THREE.Group; paints: THREE.MeshBasicMaterial[] }
 
 const shapes = new Map<string, THREE.BufferGeometry>();
@@ -301,12 +301,7 @@ function live(game: Game): Scene {
       for (const f of feathers) {
         const air = airOf(game);
         lance(air, { ...f, from: FEATHER.from, wide: f.wide * 0.42 * PLUMES.size * (f.star ? SUN.wide : 1) }, { ...PLUMES, strands: Math.round(PLUMES.strands) }, now);
-        if (f.star) {
-          // Stars stay behind on its way, to both sides in turn.
-          const came = mix(FEATHER.from, f.far, clamp((now - f.at) / Math.max(1, f.ends - f.at)));
-          for (f.starred ??= FEATHER.from; f.starred + SUN.each < came; f.starred += SUN.each) { const aside = (Math.round(f.starred / SUN.each) % 2 ? 1 : -1) * (0.12 + 0.22 * Math.random()), on = f.starred, x = f.x + Math.sin(f.dir) * on + Math.cos(f.dir) * aside, z = f.z + Math.cos(f.dir) * on - Math.sin(f.dir) * aside; air.slashes?.star(x, PLUMES.high - 0.12 + 0.35 * Math.random(), z, SUN.size * (0.7 + 0.6 * Math.random()), 0.4 + 0.3 * Math.random()); }
-          if (now >= f.ends && !f.over && SUN.ring > 0.2) elementsOf(game).shines?.(f.x + Math.sin(f.dir) * f.far, f.z + Math.cos(f.dir) * f.far, SUN.ring, 5);
-        }
+        if (f.star && now >= f.ends && !f.over && SUN.ring > 0.2) elementsOf(game).shines?.(f.x + Math.sin(f.dir) * f.far, f.z + Math.cos(f.dir) * f.far, SUN.ring, 5);
         if (now >= f.ends && !f.over) { f.over = true; air.bits?.throw('petal', Math.round(PLUMES.glints), f.x + Math.sin(f.dir) * f.far, f.z + Math.cos(f.dir) * f.far, f.dir, 1.3, 4.5, f.colors, PLUMES.high, 0.5); }
       }
       lightsOut = lightsOut.filter(l => { const done = now > l.at + (l.news.far / LIGHT_GOES.speed) * 1000 + WAND.fades; if (done) { group.remove(l.mesh); l.mesh.material.dispose(); } return !done; });
@@ -318,14 +313,9 @@ function live(game: Game): Scene {
         const wide = wideAt(nth, on) * big * WAND.wide, deep = (0.8 + 0.25 * q) * (nth ? WAND.big : 1) * WAND.deep;
         mesh.position.set(x + Math.sin(dir) * (on + drift), 0.06, z + Math.cos(dir) * (on + drift)); mesh.rotation.y = dir; mesh.scale.set(wide * (1 - 0.25 * over), tall * WAND.tall * clamp(ms / 90) * (1 - 0.7 * over), deep * big);
         if (!sparks || ms <= 0) continue;
-        // A soft light lies on the ground around it, and fine sparkles come off its whole edge and stay behind.
+        // A soft light lies on the ground around it.
         const glow = halo(sparks[0]!, MAGIC.glow * clamp(ms / 80) * (1 - over)), back = on + drift - 0.35 * deep;
         glow.position.set(x + Math.sin(dir) * back, 0.05, z + Math.cos(dir) * back); glow.rotation.set(-Math.PI / 2, 0, dir); glow.scale.set(wide * 1.35, 1.1 + 0.5 * deep, 1);
-        for (let much = calm.matches ? 0 : MAGIC.sparkles * (nth ? 1.7 : 1) * (1 - over) * passed / 1000; much > 0; much--) {
-          if (Math.random() > much) continue;
-          const u = Math.random() * 2 - 1, far_ = on + drift - 0.75 * u * u * deep * big - Math.random() * 0.4, side = u * wide, speed = LIGHT_GOES.speed * (0.08 + 0.22 * Math.random());
-          twinkle({ x: x + Math.sin(dir) * far_ + Math.cos(dir) * side, y: 0.1 + Math.random() * 0.75 * tall * WAND.tall, z: z + Math.cos(dir) * far_ - Math.sin(dir) * side, vx: Math.sin(dir) * speed, vy: 0.25 + 0.6 * Math.random(), vz: Math.cos(dir) * speed, at: now, lasts: MAGIC.lasts * (0.6 + 0.8 * Math.random()), size: MAGIC.size * (0.5 + Math.random()) * (nth ? 1.25 : 1) }, sparks);
-        }
       }
       // The drop in the wand's hoop fills with light before each wave, and draws in sparkles for the large one. It flashes as the wave leaves, and goes out softly.
       for (const [who, s] of fight.swings) {

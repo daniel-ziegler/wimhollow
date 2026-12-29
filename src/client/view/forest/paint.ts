@@ -14,6 +14,7 @@ import { MOST_RIPPLES, RIPPLE_SECONDS } from './ripples';
 import { PLOT, SHORT } from './plot';
 import { STYLE } from './style';
 import { noHoles } from '../backdrop';
+import { KINDLED_GLSL, KINDLE_GLSL, kindles } from './kindle';
 import { BEND_UNIT, type Tread } from './tread';
 import { HILL, HIGH_GLSL, SLOPE } from '../waterfall/bank';
 import { FOAM, MOUTH, OPEN_SEA, RUNS, ROCK_FRAGMENT, ROCK_VERTEX, SAND, SEA_FRAGMENT, SEA_VERTEX } from '../coast/paint';
@@ -105,6 +106,8 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
     uPeople: { value: Array.from({ length: MOST_PEOPLE }, () => new THREE.Vector3(1e6, 1e6, 0)) },
     /** How plants bend because of whoever walks there, see tread.ts. */
     uTread: { value: tread.map },
+    /** What elements do to them, see kindle.ts. */
+    uKindle: { value: tread.kindle.map }, uKindles: { value: kindles },
     /** Who lies on the ground: the middle of them, and how flat they lie, from 0 to 1. Plants lie down there, and rise again as they get up. */
     uBeds: { value: Array.from({ length: MOST_BEDS }, () => new THREE.Vector3(0, 0, 0)) },
     /** Rings on the water: where, and how old in seconds. */
@@ -214,7 +217,14 @@ ${OPEN_SEA}${MOUTH}
         return c; }
 ${SAND}
       void main() {
-        vec2 p = vAt.xz; float edge = coast(p); if (edge < 0.) discard; vec4 g = ground(p); float shore = g.a*8. - 4., s = sunny(p, g.r); vec3 k = lightOn(vAt); float mist = mistOn(vAt), glow = lively(p);
+        vec2 p = vAt.xz; float edge = coast(p);
+#ifdef RIVER
+        // It lies a hair above the ground, so it is seen a hair further in. It goes on that much, or single points of the calm water below it show in a row where the sea begins.
+        if (edge < -.02) discard;
+#else
+        if (edge < 0.) discard;
+#endif
+        vec4 g = ground(p); float shore = g.a*8. - 4., s = sunny(p, g.r); vec3 k = lightOn(vAt); float mist = mistOn(vAt), glow = lively(p);
 #ifdef RIVER
         if (shore >= 0. || abs(vFlow.y) > 4.4) discard;
 #endif
@@ -251,7 +261,7 @@ ${SAND}
         if (stony(p) > .02) { vec4 stone = slab(p); if (dusk) stone.rgb = stone.g > stone.r*1.08 ? stone.rgb*vec3(.5, .8, 2.2) : stone.rgb*vec3(.62, .56, 1.05); c = c*(1. - stone.a) + stone.rgb*mix(min(uShade/uSun, 1.), vec3(1.), s); }
         o = shown(inMist(inLight(c, k), mist)); }`, false, { ...UNMARKED, ...extra });
   const plants = (extra?: THREE.ShaderMaterialParameters) => make(/* glsl */`
-      const int SHORE = ${PLANTS.indexOf('boulder')}; const float SHORES = ${SHORE.length}.; in vec4 aPlant; uniform vec3 uLeaf[${PLANTS.length}], uPetal[${PLANTS.length * 3}]; uniform vec2 uSize[${PLANTS.length}], uCell[${PLANTS.length}], uFootCell[3]; uniform sampler2D uTread; uniform vec3 uBeds[${MOST_BEDS}], uFoot[${PLANTS.length}];
+      const int SHORE = ${PLANTS.indexOf('boulder')}; const float SHORES = ${SHORE.length}.; in vec4 aPlant; uniform vec3 uLeaf[${PLANTS.length}], uPetal[${PLANTS.length * 3}]; uniform vec2 uSize[${PLANTS.length}], uCell[${PLANTS.length}], uFootCell[3]; uniform sampler2D uTread; ${KINDLED_GLSL} flat out vec4 vKindle; uniform vec3 uBeds[${MOST_BEDS}], uFoot[${PLANTS.length}];
 #ifdef HILL
 ${HIGH_GLSL}${SLOPE}
 #endif
@@ -277,7 +287,7 @@ ${HIGH_GLSL}${SLOPE}
         // More room on the side of the camera, where a plant would hide them.
         for (int i = 0; i < ${MOST_BEDS}; i++) size.y *= 1. - .92*uBeds[i].z*smoothstep(1.7, 1.15, length(at.xz - uBeds[i].xy + normalize(uAway.xz)*.5));
         // Bodies push plants aside, and a little down. Each part of the drawing feels what is right beside it, so a clump opens around a leg instead of moving as one flat card.
-        float side = position.x*size.x*(r2 < .5 ? -1. : 1.); vec4 tread = texture(uTread, at.xz*${tread.across}); float clear = 1. - tread.a; size.y *= 1. - .4*tread.b;
+        float side = position.x*size.x*(r2 < .5 ? -1. : 1.); vec4 tread = texture(uTread, at.xz*${tread.across}); vKindle = texture(uKindle, at.xz*${tread.across}); float clear = 1. - max(tread.a, alight(vKindle)); size.y *= 1. - .4*tread.b;
         vec2 push = (texture(uTread, (at.xz + uRight.xz*side*.8)*${tread.across}).xy*255. - 128.)/${BEND_UNIT}.*(.8 + .4*fract(r*91.)), lean = WIND*(.02 + gust(at.xz)*.07 + .02*sin(uTime*2.3 + r*6.3 + at.x))*(1. - tread.b);
         // A stem bends in a curve and keeps its length: its foot stays, and its tip goes furthest.
         float bend = min(length(push), 1.2), tall = up; vec2 aside = vec2(0.); if (bend > .02) { tall = sin(bend*up)/bend; aside = normalize(push)*(1. - cos(bend*up))/bend; }
@@ -291,7 +301,7 @@ ${HIGH_GLSL}${SLOPE}
         // Close to a body they count as lying flat, so that tall ones don't hide a person's face or seem to go through an animal.
         float high = lying ? 0. : clear*up*size.y*dot(normalize(vec3(0., 1., 0.) + uUp*.35), uUp)/uUp.y;
         vec4 root = projectionMatrix*viewMatrix*vec4(at + vec3(0., high, 0.), 1.); gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); gl_Position.z = root.z; if (lying) gl_Position.z = (projectionMatrix*viewMatrix*vec4(w + vec3(0., .02 + .02*r, 0.), 1.)).z; }`, /* glsl */`
-      in vec2 vUv, vCard, vGround; in vec3 vFoot; flat in vec2 vFootCell; uniform vec3 uGround[9]; flat in vec3 vLeaf, vPetal, vLight; flat in float vSun, vTuft, vShine, vMist, vTip; uniform sampler2D uShore;
+      in vec2 vUv, vCard, vGround; in vec3 vFoot; flat in vec2 vFootCell; uniform vec3 uGround[9]; flat in vec3 vLeaf, vPetal, vLight; flat in float vSun, vTuft, vShine, vMist, vTip; flat in vec4 vKindle; ${KINDLE_GLSL} uniform sampler2D uShore;
       vec4 shoreStone(vec2 uv) { vec4 t = texture(uShore, uv); return vec4(t.rgb/max(t.a, .01), step(.5, t.a)); }
       void main() {
         // Tufts end in a ragged curve, so no flat edge shows where they meet the painted grass.
@@ -317,6 +327,7 @@ ${HIGH_GLSL}${SLOPE}
         vec3 plant = mix(inLight(lit(c.rgb, vSun), vLight), c.rgb*1.15, petal*vShine);
         // What grows around it is lit as the ground there is, so that nothing shows where one ends and the other begins.
         if (foot.a > .15) { vec3 on = vec3(vGround.x, 0., vGround.y); plant = mix(plant, inLight(lit(foot.rgb, sunny(vGround, g.r)), lightOn(on) + shoreGlow(lively(vGround), g.a*8. - 4.)), c.a > .15 ? foot.a : 1.); }
+        if (vTuft > -.5) plant = kindled(plant, c.rgb, vKindle, vCard.y, ns(vCard*vec2(7., 5.) + vGround*3. + vec2(0., -uTime*1.5)));
         o = shown(inMist(plant, vMist)); }`, true, extra);
 
   const around = () => ({ ...u, uHole: { value: noHoles() } });
