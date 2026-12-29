@@ -24,10 +24,10 @@ const OVER = 0.5;
 const STILL = 500;
 /** A thing that E could use is always closer than this. Also after food in hand (BEHIND in food.ts): it is always beside you, so E would never eat otherwise. */
 const LAST = 6;
-/** Windows where you do something of your own, so that Wim doesn't ask you along behind them. */
-const BUSY = ':is(#bag, #bench, #wares, #map-beside, #note):not([hidden])';
 /** From this much rain on your screen it counts as raining, from 0 to 1. */
 const RAINS = 0.3;
+/** Windows where you do something of your own, so that Wim doesn't ask you along behind them. */
+const BUSY = ':is(#bag, #bench, #wares, #map-beside, #note):not([hidden])';
 /** Down the screen, along the ground, and how much of a tile up is seen as one. */
 const DOWN = { x: 0.6691, z: 0.7431 }, UP = 0.8391;
 
