@@ -32,7 +32,7 @@ class SoundFiles {
   /** The world shows. Browsers allow no sound before the first press, so everything waits for one. */
   begin() {
     if (this.list || typeof AudioContext === 'undefined') return;
-    this.list = fetch(SOUNDS_PATH).then(a => (a.ok ? a.json() as Promise<SoundList> : {}), () => ({}));
+    this.list = fetch(SOUNDS_PATH).then(a => (a.ok ? a.json() as Promise<SoundList> : {})).catch(() => ({}));
     const go = () => { this.audio ??= new AudioContext(); if (this.audio.state !== 'running' && !document.hidden) void this.audio.resume(); for (const id of Object.keys(LOUD) as SoundFile[]) if (id !== 'forest' && id !== 'hollow') void this.fetch(id); };
     for (const type of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(type, () => { if (this.audio?.state !== 'running') go(); }, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden) void this.audio?.suspend(); else void this.audio?.resume(); });
