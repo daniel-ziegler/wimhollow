@@ -1,5 +1,5 @@
 // The small menu that Escape opens once nothing else is left to close: how loud the sound and the music are, how close the world is, how large the interface is, how finely the picture is drawn, full screen, and a list of the keys. Phones have a small round button for it below the map.
-// In a world of one's own also how hard fights are. It holds nothing else on purpose. Whoever plays alone has the world stand still behind it. A world with others goes on, and you can still walk.
+// In a world of one's own also how hard fights are, and in the alpha whether play is recorded. It holds nothing else on purpose. Whoever plays alone has the world stand still behind it. A world with others goes on, and you can still walk.
 import { DEV, side } from './features/screen';
 import { hiddenSwitch } from './dev-mode';
 import { kept } from './pane';
@@ -21,6 +21,8 @@ interface Ways {
   pauses: boolean;
   /** Back to the front screen, in the alpha. */
   leaves: (() => void) | null;
+  /** Whether they let us record how they play, in the alpha (client/consent.ts). */
+  records: { on: boolean } | null;
 }
 const STEP = 1.15, KEPT = 'zoom';
 /** The size of everything that lies over the world, in percent. public/still.js sets it before the page shows. */
@@ -65,7 +67,7 @@ const COG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h1
 const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6l10-2v11.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="6.6" cy="17.6" rx="2.9" ry="2.3" fill="currentColor"/><ellipse cx="16.6" cy="15.6" rx="2.9" ry="2.3" fill="currentColor"/><path class="off" d="M3.5 3.5l17 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
 
 export class Menu {
-  readonly ways: Ways = { sound: null, zoom: null, quality: null, pauses: false, leaves: null };
+  readonly ways: Ways = { sound: null, zoom: null, quality: null, pauses: false, leaves: null, records: null };
   private readonly box = document.createElement('div');
   private readonly card = document.createElement('section');
   private readonly way = document.createElement('button');
@@ -100,7 +102,8 @@ export class Menu {
     }
     if (matchMedia('(any-pointer: fine)').matches) this.keys(card, title);
     if (!this.ways.pauses) card.append(Object.assign(document.createElement('p'), { textContent: 'You share this world, so it goes on meanwhile.' }));
-    const { leaves } = this.ways;
+    const { leaves, records } = this.ways;
+    if (records) this.row(card, 'Record my play', [['Off', () => { records.on = false; }, () => !records.on], ['On', () => { records.on = true; }, () => records.on]]);
     if (leaves) {
       const leave = Object.assign(document.createElement('button'), { type: 'button', className: 'leave', textContent: 'Save and quit' });
       leave.addEventListener('click', leaves);
