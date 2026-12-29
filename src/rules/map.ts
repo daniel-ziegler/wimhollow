@@ -35,6 +35,8 @@ export interface WorldMap {
   ram?: { x: number; z: number; radius: number };
   /** Where the first trail, the puzzles and the areas are, on land that has places of its own for them. See wide-map.ts. */
   places?: Places;
+  /** With the cave of the old spirits on land that isn't divided, see cave.ts. */
+  cave?: true;
   /** Nobody lives here by themselves, on land for testing one thing at a time. */
   empty?: true;
   /** Raiders never come, however much lies in a chest. */

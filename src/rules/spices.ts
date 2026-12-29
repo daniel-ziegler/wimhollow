@@ -42,7 +42,7 @@ export const SPICES = {
   cloudberry: { name: 'Airy', does: 'Your dash goes further.' },
   bellsquash: { name: 'Springy', does: 'Your hits push enemies back further.' },
   moonmorel: { name: 'Earthy', does: `Every ${SPICE.earthy}th enemy you beat drops an extra find.` },
-  glowcap: { name: 'Sparkly', does: `Every ${SPICE.sparkly.hits}th hit dazes small enemies around it.` },
+  glowcap: { name: 'Sparkly', does: `Every ${SPICE.sparkly.hits}th time your weapon hits an enemy, small enemies around it are dazed.` },
   unicorn_carrot: { name: 'Crisp', does: 'Things on the ground come to you when you walk by.' },
   acorn_squash: { name: 'Nutty', does: 'One plant in five gives you one more when you pick it.' },
   elderberry: { name: 'Tangy', does: `Your first hit on each enemy does ${Math.round(SPICE.tangy * 100)}% more damage.` },
@@ -50,7 +50,7 @@ export const SPICES = {
   bilberry: { name: 'Fizzy', does: `Every enemy you beat gives you ${SPICE.fizzy} spirit energy.` },
   button_squash: { name: 'Buttery', does: `${inHundred(SPICE.buttery)} attacks slide right past you.` },
   moon_truffle: { name: 'Rich', does: `${inHundred(SPICE.rich)} times, eating the dish doesn’t use it up.` },
-  heartbeet: { name: 'Peppery', does: `Every ${SPICE.peppery.hits}th hit gives off a burst of flame.` },
+  heartbeet: { name: 'Peppery', does: `Every ${SPICE.peppery.hits}th time your weapon hits an enemy, flames burst out around it.` },
   buckwheat: { name: 'Toasty', does: 'Out of a fight, you heal much faster while you stand still.' },
   edelweiss: { name: 'Minty', does: 'Whoever hits you moves slowly for 2 seconds.' },
 } as const satisfies { readonly [I in FoodId]?: { name: string; does: string } };

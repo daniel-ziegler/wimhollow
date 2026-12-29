@@ -29,8 +29,8 @@ const how = (thing: string, text: string, where: readonly WimWorld[] = GEAR) => 
 
 /** The ids are saved, so never rename one. One whose words are gone from the game can go. */
 export const WIM_LINES = {
-  'open.intro': { part: OPENS, when: 'In the dark, before you pick your look', in: INTRO, rows: true, text: 'Oh? Another sentient being? How curious.\nIt’s been quiet here for so long.\nAt least, I think it’s been a while.\nMy memories seem to slip like a dream just after waking.\nBut that’s no matter for you…\nCould you be a friend?\nLet’s get a closer look at you.' },
-  'wake.intro': { part: OPENS, when: 'After you pick your look, as you wake up', in: ALL, rows: true, text: 'Huh. I like it.' },
+  'open.intro': { part: OPENS, when: 'In the dark, before you pick your look', in: INTRO, rows: true, text: 'Oh! You wake?\nIt’s been so so quiet.\nI counted the days… but I can’t count so big.\nI used to know lots of things. They floated off.\nBut now you awake!\nYou a friend?\nLet me have closer look.' },
+  'wake.intro': { part: OPENS, when: 'After you pick your look, as you wake up. He speaks of the first puzzle about 17 seconds after the last row', in: ALL, rows: true, text: 'Look like friend to me!' },
 
   'go.puzzle': go('A puzzle', 'A game, how fun.', 'Hmm, how is this solved?', 'Puzzle, puzzle.'),
   'go.put': go('The spot for something that you carry: a workbench, a planter or a chest', 'Put it here! Here, here.', 'Plonk.'),
@@ -44,7 +44,7 @@ export const WIM_LINES = {
   'go.seed': go('An empty planter', 'Seed goes in. Plop!', 'Plant, plant.'),
   'go.grow': go('A planter where something grows that you need', 'Grow, grow, grow.', 'Is it done? How about now?'),
   'go.ripe': go('A planter where something is ripe that you need', 'Yum. Pick it, pick it.'),
-  'go.wall': go('Where your first walls could stand', 'Wall, wall, wall!', 'Build a bit. Just a bit.'),
+  'go.build': go('Beside you, once, right after you make your wand', 'Build! Make!'),
   'go.imps': go('The first imps', 'Jumpy, jumpy! Bop, bop.', 'Swish, swish. Poke!'),
   'go.mantis': go('The Seamantis', 'Shh. Big, big, big.', 'Tickle the silk.'),
   'go.wait': go('The Seamantis, while your friends aren’t as far as you yet', 'Not yet, not yet. Your friends have to catch up first!', 'We wait for the others. Tap, tap, tap.'),
@@ -95,12 +95,15 @@ export const WIM_LINES = {
   'now.roles': now('to make a shield or a staff', 'A shield or a staff? I’d pick one. You have the hands.'),
   'now.stones': now('the stacked stones', 'Somebody stacked stones in the Mushroom Hollow. They never finished. Rude.'),
   'now.coal': now('to wake the Crusty One', 'That coal is still warm. The Crusty One will wake for it.'),
+  'now.old': now('the old puzzle that wakes once the Crusty One is beaten', 'Something old poked out of the grass down in the Hollow. It wasn’t me.'),
+  'now.river': now('the canoe from the old cave, until someone rides it down the river', 'A canoe! It’ll like the river. I’ll sit at the front.'),
   'now.mountain': now('the puzzle on the mountain', 'There’s a puzzle up on the mountain. I peeked.'),
   'now.bell': now('to wake the Tollstorm', 'A thundercloud up on the mountain is listening for that bell.'),
   'now.veil': now('to get through the mist before the mountain, without the light', 'That mist won’t move by itself. Something bright might help.'),
   'now.mist': now('to clear the mist before the mountain, once you have the light', 'You can clear the mountain mist now! It’s up north.'),
   'now.puzzles': now('the puzzles that are left', 'A few puzzles are still unfinished. Doesn’t that itch?'),
   'now.market': now('to find the market', 'The market! It’s behind a door in the cliffs, by the giant trees. Come on, come on.'),
+  'now.tower': now('to light the lantern tower in the market', 'The old lantern in the market is still dark. Your pearl could wake it.'),
   'now.pick': now('to pick your first wild plant', 'Something tasty grows beside the paths. Take one home! There’s a seed in it.'),
   'now.plant': now('to plant your first seed', 'That seed is dreaming of a planter. I can tell.'),
   'now.water': now('to water your first plant', 'Thirsty little thing. Water makes it grow faster. Drip, drip.'),
@@ -112,8 +115,12 @@ export const WIM_LINES = {
 
   'market.piece': { part: FREE, when: 'Ondalo gave you the moon piece', in: GEAR, text: 'Oh! I… that reminds me. I think I know where that’s from. That’s from the market. Let’s go!' },
   'market.door': { part: FREE, when: 'You come close to the moon door in the cliff, and it is still shut', in: GEAR, text: 'Here! It’s a door. It’s missing its moon.' },
-  'light.found': { part: FREE, when: 'You took the light in the temple of the ruined market', in: GEAR, text: 'Oh, I think it seems like you could clear some mist with this.' },
+  'light.found': { part: FREE, when: 'You took the light in the temple of the ruined market', in: GEAR, text: 'Ooh, it’s warm! That mist up north is awfully cold. I bet it won’t like this.' },
   'market.ruins': { part: FREE, when: 'You come out of the way through the cliffs and see the market', in: GEAR, text: 'Oh… Oh no. This is not how I remember it.' },
+
+  'tower.lead': { part: FREE, when: 'You have the Storm Pearl, just before the goal about the lantern tower comes up. He says it once', in: GEAR, text: 'That pearl hums. The old lantern in the market used to hum like that.' },
+  'tower.know': { part: FREE, when: 'The lantern tower in the market is lit, and spirits of the old people are back', in: GEAR, text: 'I know them. They used to wave at me. And then they didn’t.' },
+  'tower.big': { part: FREE, when: 'Right after that, before the last screen of the alpha', in: GEAR, text: 'There was somebody else. Big, and warm. I think he was mine.' },
 
   puzzle1: { part: AFTER, when: 'The first puzzle isn’t solved yet', in: GEAR, text: 'There’s something odd at the end of the dirt path. Someone left it unfinished. Rude.' },
   puzzles: { part: AFTER, when: 'Some fence puzzles aren’t solved yet', in: GEAR, text: 'There’s another puzzle, deeper in the forest. It’s been waiting so long.' },
@@ -129,7 +136,7 @@ export const WIM_LINES = {
   'shrine.map': { part: AFTER, when: 'After that, if you found a shrine before', in: GEAR, text: 'There’s one on your map.' },
   'shrine.look': { part: AFTER, when: 'After that, if you haven’t found one', in: GEAR, text: 'Look for old stones, standing in a ring.' },
 
-  'open.wide': { part: MAIN, when: 'The opening, in the dark', in: ['wide', 'small'], rows: true, text: 'Oh? Another sentient being? How curious.\nIt’s been quiet here for so long.\nAt least, I think it’s been a while.\nMy memories seem to slip like a dream just after waking.\nBut that’s no matter for you…\nCould you be a friend?\nLet’s get a closer look at you.' },
+  'open.wide': { part: MAIN, when: 'The opening, in the dark', in: ['wide', 'small'], rows: true, text: 'Oh! You wake?\nIt’s been so so quiet.\nI counted the days… but I can’t count so big.\nI used to know lots of things. They floated off.\nBut now you awake!\nYou a friend?\nLet me have closer look.' },
   'wide.first': { part: MAIN, when: 'The first puzzle comes next', in: WIDE, text: 'See the red flag, by the dirt path? Someone left that puzzle unfinished. Rude.' },
   'wide.bench': { part: MAIN, when: 'You have a workbench in your bag', in: WIDE, text: 'Are you carrying a whole workbench? Put it down somewhere you like.' },
   'wide.sword': { part: MAIN, when: 'You know how to make a sword, but there is no workbench. Pictures of what you need show below', in: WIDE, text: 'A sword? How exciting. And a bit worrying. You’ll need a workbench first:' },

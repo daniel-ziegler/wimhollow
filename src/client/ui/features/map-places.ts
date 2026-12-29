@@ -2,7 +2,7 @@
 // To put your own there, add a function to PLACES. The map draws the icon, and shows the name when someone points at it or taps it.
 import { placeOf } from '../../../rules/features/cairns';
 import { besideRiver } from '../../../rules/features/canoe';
-import { folkPlaces } from '../../../rules/features/folk';
+import { FOLK, folkPlaces } from '../../../rules/features/folk';
 import { puzzlesAt } from '../../../rules/features/puzzle-places';
 import type { ImpKind } from '../../../rules/features/kinds';
 import { ruinOf } from '../../../rules/features/ruin';
@@ -59,7 +59,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   // The gardens in the forest stay a surprise until the way there opens.
   ({ land: { things } }) => {
     const boards = new Set<unknown>();
-    for (const thing of things.values()) if (thing.kind === 'garden') boards.add(thing.state.board);
+    for (const thing of things.values()) if (thing.kind === 'garden' && !thing.state.gone && !thing.state.waits) boards.add(thing.state.board);
     return FENCINGS.filter(f => (f.open || WHOLE) && boards.has(f.garden.id)).map(({ garden: { x, z }, solved }) => ({ x, z, icon: 'garden' as const, name: 'Fence puzzle', faded: solved, ...(solved && { line: 'Solved.' }) }));
   },
   // Worlds with gear have several.
@@ -72,7 +72,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   // The areas of the wide land.
   ({ gear, land: { map: { places } } }) => (gear && places ? places.regions.map(({ kind, x, z, name, line }) => ({ x, z, icon: REGION_ICONS[kind] ?? 'camp', name, line })) : []),
   ({ land: { map: { wild } } }) => (wild?.hollowAt ? [{ x: wild.hollowAt.x, z: wild.hollowAt.z, icon: 'mushroom', name: 'Mushroom Hollow' }] : []),
-  ({ gear, land: { map } }) => (gear && map.wild?.falls ? [{ ...folkPlaces(map).homes.moth, icon: 'moth', name: 'Moth', line: 'You can talk to her.' }, { ...folkPlaces(map).homes.heron, icon: 'heron', name: 'Heron', line: 'You can talk to him.' }] : []),
+  ({ gear, land: { map } }) => (FOLK.on && gear && map.wild?.falls ? [{ ...folkPlaces(map).homes.moth, icon: 'moth', name: 'Moth', line: 'You can talk to her.' }, { ...folkPlaces(map).homes.heron, icon: 'heron', name: 'Heron', line: 'You can talk to him.' }] : []),
   ({ land: { things } }) => { const ruin = ruinOf(things.values()); return ruin ? [{ x: ruin.x, z: ruin.z, icon: 'ruin', name: 'Old ruin' }] : []; },
   ({ land: { map } }) => { const { wild } = map; if (!wild?.falls) return []; const { x, z } = fallsAt(0, -3); return [{ x: x + wild.falls.x, z: z + wild.falls.z, icon: 'waterfall', name: 'Waterfall', ...(!map.places && { line: 'You wake up here after a defeat.' }) }]; },
   ({ land: { map: { mountain } } }) => (mountain ? [{ ...(mountain === 'climb' ? fromMountain(-50, -240) : fromMountain(-2, -14)), icon: 'mountain', name: 'Snowy mountain' }] : []),

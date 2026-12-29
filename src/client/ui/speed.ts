@@ -1,6 +1,7 @@
 // The frame rate panel. F2 shows and hides it, and so does ?stats in the address, for phones. Its button copies a report for someone who isn't there.
 import { phaseAt } from '../../rules/daytime';
 import { lastDrops } from '../drops';
+import { AS_ALPHA } from '../address';
 import type { Game } from '../game';
 import { CHIP_WARNING, chipKind, chipName, holdsBack, paceOf, type Meter, type Pace, type Picture } from '../speed';
 import { moment } from '../view/sky';
@@ -61,7 +62,7 @@ export class SpeedPanel {
     this.panel.id = 'speed'; this.panel.hidden = true; this.panel.setAttribute('aria-label', 'Frame rate');
     this.panel.append(head, this.lines, this.warning, copyButton('Copy a report', () => this.report()));
     document.body.append(this.panel);
-    window.addEventListener('keydown', e => {
+    if (!AS_ALPHA) window.addEventListener('keydown', e => {
       if (e.code !== KEY || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault(); this.toggle();
     });

@@ -2,7 +2,7 @@
 // How the effects look and move is in client/pack/, with all their numbers in look.ts. How an enemy takes them is in client/pack/sting.ts.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FIRE, LIFE, LIGHTNING, type ElementNews, type Mark } from '../../../rules/features/elements';
+import { LIFE, LIGHTNING, type ElementNews, type Mark } from '../../../rules/features/elements';
 import { elementsOf } from '../../elements';
 import { fightOf, sends } from '../../fight';
 import { fireballsOf } from '../../fireball';
@@ -185,18 +185,6 @@ class ElementScene implements Scene {
       case 'jump': this.leap(m.path, m.soon ? 0 : wait + 30); break;
       case 'bolt': this.in(wait, () => { const { x, z } = this.seen(m.at)(), fx = this.use('lightning', 1600); fx.strike('lightning', x, z, 300); fx.earth('lightning', x, z, 1); }); break;
       case 'burn': this.in(wait, () => { for (const who of m.who) this.burn(who, m.big); }); break;
-      case 'stream': {
-        const { run, burn, wide } = FIRE.stream;
-        this.in(wait, () => this.use('fire', m.far * run + burn + 700).trail('fire', part => ({ x: m.x + Math.sin(m.dir) * m.far * part, z: m.z + Math.cos(m.dir) * m.far * part }), m.far, {
-          run: Math.max(1, m.far * run), burn, wide: wide * 0.68,
-          // Small flames around the feet of whoever stands in it.
-          who: lit => [...this.fight.imps.values()].filter(imp => {
-            const x = imp.x - m.x, z = imp.z - m.z, along = x * Math.sin(m.dir) + z * Math.cos(m.dir);
-            return imp.state !== 'dead' && along > 0 && along < m.far && Math.abs(x * Math.cos(m.dir) - z * Math.sin(m.dir)) < wide && lit(along / m.far) > 0.25;
-          }),
-        }));
-        break;
-      }
       // Nobody casts it, and it comes with every blow. So it is only a firefly or two that rise from them.
       case 'steal': for (const id of m.to) this.use('life', 800).lift('life', this.person(id, 0.05), m.big ? 2 : 1, 700); break;
       case 'bloom': this.in(wait, () => {

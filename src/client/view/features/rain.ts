@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
+import { SEEN_GLSL } from '../coast/line';
 import { Batch, custom, ON_GROUND } from '../ink';
 import { heightAt, HEIGHTS_GLSL } from '../mountain/ground';
 import { Puddles, type Puddle } from '../puddles';
@@ -51,22 +52,25 @@ void main() { float close = step(.62, aOwn.z), fast = mix(15., 21., close)*(.92 
   /* glsl */`in vec2 vAt; flat in float vStrong; uniform vec3 uPale; void main() { float a = vStrong*smoothstep(-.5, .1, -vAt.y)*step(abs(vAt.x), .5); if (a < .01) discard; o = vec4(screen(uPale*mix(vec3(1.), uTint*1.25, .55)), a); }`,
   uniforms, { transparent: true, depthWrite: false, depthTest: false }));
   // Where drops land: a ring that grows on water, and three small drops that jump up from the ground.
-  const marks = new THREE.Mesh(cards(MARKS.most), custom(/* glsl */`${HEIGHTS_GLSL}${SHARED} uniform vec4 uPuddles[${SKY.uPuddles.value.length}]; uniform float uWet; out vec2 vAt; flat out float vAge, vWater, vShow, vOwn;
+  // What the camera sees there decides which: the sea lies lower than the ground, and the rocks of the shore get drops as the ground does. The rings on the sea are a second mesh, which the rocks in front of it hide.
+  const splashes = cards(MARKS.most), marked = (sea: boolean) => new THREE.Mesh(splashes, custom(/* glsl */`${HEIGHTS_GLSL}${SHARED}${SEEN_GLSL} uniform vec4 uPuddles[${SKY.uPuddles.value.length}]; uniform float uWet; out vec2 vAt; flat out float vAge, vWater, vShow, vOwn;
 void main() { float beat = uSeconds/.62 + aOwn.z*7., turn = floor(beat), wide = max(uWide.x, uWide.y*1.6) + 4.; vAge = fract(beat); vOwn = aOwn.w; vec2 own = fract(aOwn.xy + turn*vec2(.7548, .5698)), across = normalize(uAcross.xz), down = vec2(-across.y, across.x);
   // Every other one near the middle of a puddle, if this turn has one there, so that puddles are never still.
   vec2 box = vec2(uWide.x + 3., uWide.y*1.6 + 3.), middle = vec2(dot(uAt.xz, across), dot(uAt.xz, down)), q = around(own, middle, box), p = across*q.x + down*q.y;
-  int k = int(fract(aOwn.w*13. + turn*.618)*52.); vec4 u = k < ${SKY.uPuddles.value.length} ? uPuddles[k] : vec4(0.); if (u.z > 0. && uWet > .5) p = u.xy + vec2(cos(own.x*6.283), sin(own.x*6.283))*sqrt(own.y)*u.z*.72;
-  float shore = texture(uMap, (p - uMapBox.xy)*uMapBox.zw).a*8. - 4.; bool pool = u.z > 0. && uWet > .5; vWater = shore < -.1 || pool ? 1. : 0.; vShow = step(aOwn.z, uRain)*(shore > -.1 && shore < .15 ? 0. : 1.); vAt = position.xy*2.;
-  vec3 w = vec3(p.x, standsOn(p) + .02, p.y); float r = pool ? .2 : .26; if (vWater > .5) w.xz += (across*vAt.x + down*vAt.y)*r; else w += (uAcross*vAt.x + uUpward*(vAt.y + .75))*.14; gl_Position = projectionMatrix*viewMatrix*vec4(w, 1.); }`,
+  int k = int(fract(aOwn.w*13. + turn*.618)*52.); vec4 u = k < ${SKY.uPuddles.value.length} ? uPuddles[k] : vec4(0.); if (u.z > 0. && uWet > .5) { float a = own.x*6.283, b = a + u.w*6.283; p = u.xy + vec2(cos(a), sin(a))*sqrt(own.y)*max(.04, u.z*smoothstep(0., .8, uWet)*(1. + .16*sin(b*2.) + .1*sin(b*3. + u.w*17.) + .05*sin(b*5. + u.w*31.)) - .26); }
+  float shore = texture(uMap, (p - uMapBox.xy)*uMapBox.zw).a*8. - 4.; bool pool = u.z > 0. && uWet > .5; vec4 there = pool ? vec4(0.) : seen(p); bool atSea = there.x > 1.5, ground = there.x < .5;
+  // A ring needs water all around it, so none lie across a bank.
+  vWater = (ground && shore < -.1) || pool || atSea ? 1. : 0.; vShow = step(aOwn.z, uRain)*(there.x > 2.5 || (ground && !pool && shore > -.34 && shore < .15) ? 0. : 1.)*(atSea == ${sea} ? 1. : 0.); vAt = position.xy*2.;
+  vec3 w = atSea ? there.yzw + vec3(0., .03, 0.) : vec3(p.x, standsOn(p) + .02, p.y); float r = pool ? .2 : .26; if (vWater > .5) w.xz += (across*vAt.x + down*vAt.y)*r; else w += (uAcross*vAt.x + uUpward*(vAt.y + .75))*.14; gl_Position = vShow < .5 ? vec4(2., 2., 2., 1.) : projectionMatrix*viewMatrix*vec4(w, 1.); }`,
   /* glsl */`in vec2 vAt; flat in float vAge, vWater, vShow, vOwn; uniform vec3 uPale; void main() { if (vShow < .5) discard; float a;
   if (vWater > .5) { float l = length(vAt); a = smoothstep(.11, .05, abs(l - (.15 + .75*vAge)))*(1. - vAge)*.8; }
   else { float t = vAge*1.7; if (t > 1.) discard; a = 0.; for (int i = -1; i < 2; i++) { vec2 at = vec2(float(i)*(.25 + .5*t), -.8 + (i == 0 ? 5.4 : 4.)*t*(1. - t)*(.8 + .4*vOwn)); a = max(a, smoothstep(.17, .11, length((vAt - at)*vec2(1.15, .85)))); } a *= .62*(1. - t*t); }
   if (a < .02) discard; o = vec4(screen(uPale*mix(vec3(1.), uTint*1.25, .5)), a); }`,
-  uniforms, { ...ON_GROUND, transparent: true, side: THREE.DoubleSide }));
-  for (const mesh of [streaks, marks]) { mesh.frustumCulled = false; mesh.visible = false; }
-  marks.renderOrder = 2; streaks.renderOrder = 40;
+  uniforms, { ...ON_GROUND, depthTest: sea, transparent: true, side: THREE.DoubleSide })), marks = marked(false), onSea = marked(true);
+  for (const mesh of [streaks, marks, onSea]) { mesh.frustumCulled = false; mesh.visible = false; }
+  marks.renderOrder = onSea.renderOrder = 2; streaks.renderOrder = 40;
   const ball = () => new THREE.SphereGeometry(1, 9, 7), drops = new Batch(bare(part(ball(), WATER)), true), hoop = (thick: number, color: number) => new Batch(bare(part(new THREE.TorusGeometry(1, thick, 5, 40).rotateX(Math.PI / 2).scale(1, 0.3, 1), color)), true), rings = hoop(0.04, WATER), small = hoop(0.1, SOFT);
-  group.add(streaks, marks, drops.group, rings.group, small.group);
+  group.add(streaks, marks, onSea, drops.group, rings.group, small.group);
   let flying: Drop[] = [], growing: Ring[] = [];
   const place = (x: number, y: number, z: number, size: number, tall = size) => new THREE.Matrix4().makeScale(size, tall, size).setPosition(x, y, z);
 
@@ -79,7 +83,7 @@ void main() { float beat = uSeconds/.62 + aOwn.z*7., turn = floor(beat), wide = 
     }
   }
   /** How wide a ring gets, so that it ends about where the water does. */
-  const reach = (pool: Puddle, x: number, z: number) => Math.max(0.3, pool.r * 0.95 - Math.hypot(x - pool.x, z - pool.z) * 0.8);
+  const reach = (pool: Puddle, x: number, z: number) => Math.max(0.12, pool.r * 0.92 - Math.hypot(x - pool.x, z - pool.z));
   const ring = (x: number, z: number, wide: number, lasts = 0.75, small = false) => growing.push({ small, x, y: heightAt(x, z) + 0.03, z, age: 0, lasts, wide });
 
   return {
@@ -88,9 +92,9 @@ void main() { float beat = uSeconds/.62 + aOwn.z*7., turn = floor(beat), wide = 
     onLand() { puddles.forget(); },
     frame(now, elapsed) {
       const rain = SKY.uRain.value, wet = SKY.uWet.value, s = Math.min(elapsed, 100) / 1000, me = game.me?.shown;
-      streaks.visible = marks.visible = rain > 0.01;
+      streaks.visible = marks.visible = onSea.visible = rain > 0.01;
       const { uAt: { value: at }, uWide: { value: { x: wide, y: tall } } } = PICTURE, room = Math.sqrt(Math.min(2.2, wide / tall) / 1.6);
-      streaks.geometry.instanceCount = Math.min(STREAKS.most, Math.round(STREAKS.each * 16 * room)); marks.geometry.instanceCount = Math.min(MARKS.most, Math.round(MARKS.each * tall * room));
+      streaks.geometry.instanceCount = Math.min(STREAKS.most, Math.round(STREAKS.each * 16 * room)); splashes.instanceCount = Math.min(MARKS.most, Math.round(MARKS.each * tall * room));
       if (me && wet > 0) puddles.frame(at.x, at.z, Math.hypot(wide, tall * 1.6) / 2, now);
       uniforms.uSeconds.value = (now / 1000) % 3600;
       if (wet > 0.35) for (const person of game.people.values()) {

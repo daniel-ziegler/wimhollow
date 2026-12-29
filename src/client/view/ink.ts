@@ -13,20 +13,24 @@ export const LINE_GLSL = /* glsl */`vec3 lineOf(vec3 ink, vec3 color) { return m
 
 const sunny = new THREE.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1);
 sunny.needsUpdate = true;
+const dryLand = new THREE.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
+dryLand.needsUpdate = true;
 
 /** Shared by everything that is drawn. uMap says where the sun reaches the ground, see forest.ts. */
 export const INK_VALUES = {
   ...SKY, ...HEIGHTS,
   uMap: { value: sunny as THREE.Texture }, uMapBox: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** Where the land ends in the sea, and how low the sea lies there, see `seaMap` in coast/line.ts. In uMapBox like uMap. */
+  uSeaMap: { value: dryLand as THREE.Texture },
   /** The top of the rock where newcomers stand. The sun reaches it, though the ground below it lies in shade. The last number is 1 on land that has it. */
   uPerch: { value: new THREE.Vector3() },
   uLine: { value: 0.02 }, uInk: { value: new THREE.Color(INK) },
 };
 /** Call when a land appears. Without a ground map the sun shines everywhere, and Three.js draws the shadows. */
-export function lightFrom(map: { texture: THREE.Texture; box: THREE.Vector4 } | null) {
-  INK_VALUES.uMap.value = map?.texture ?? sunny;
+export function lightFrom(map: { texture: THREE.Texture; box: THREE.Vector4; sea: THREE.Texture | null } | null) {
+  INK_VALUES.uMap.value = map?.texture ?? sunny; INK_VALUES.uSeaMap.value = map?.sea ?? dryLand;
   if (map) INK_VALUES.uMapBox.value.copy(map.box); else INK_VALUES.uMapBox.value.set(0, 0, 0, 0);
-  shadow.visible = shadows.visible = map !== null;
+  shadow.visible = shadows.visible = risingShadows.visible = map !== null;
 }
 /** Call for each picture: how many tiles one point of the screen covers. */
 export const setLine = (tilesPerPoint: number) => { INK_VALUES.uLine.value = tilesPerPoint * INK_LINE; };
@@ -200,9 +204,13 @@ export const inkFlash = (color: number) => {
 };
 /** The shape pressed flat onto the ground, away from the sun. It only darkens what the sun reaches, and never twice.
  * It also falls on grass that stands in it, but not on other solid things, trunks and rocks included. */
-export const pressed = (onto = SOLID) => make(/* glsl */`${HEIGHTS_GLSL} ${onto === SOLID ? '' : 'uniform float uHigh;'} in vec3 aPale; out vec2 vAt;
-void main() { if (aPale.b > 9.) { gl_Position = vec4(2., 2., 2., 1.); return; } mat4 place = PLACE; vec4 w = place*vec4(position, 1.); float low = standsOn(place[3].xz)${onto === SOLID ? '' : ' + uHigh'}; ${onto === SOLID ? '' : 'if (length(w.xz - uToSun.xz/uToSun.y*max(w.y - low, 0.) - uPerch.xy) > .62) low = 0.;'} w.xz -= uToSun.xz/uToSun.y*max(w.y - low, 0.); w.y = low + .012; vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
-/* glsl */`in vec2 vAt; void main() { o = vec4(mix(vec3(1.), pow(uShade/uSun, vec3(.4545)), sunAt(vAt)), 1.); }`, {
+export const pressed = (onto = SOLID, rises = false) => make(/* glsl */`${rises ? '#define RISES\nout float vUp;' : ''} ${HEIGHTS_GLSL} ${onto === SOLID ? '' : 'uniform float uHigh;'} in vec3 aPale; out vec2 vAt;
+void main() { if (aPale.b > 9.) { gl_Position = vec4(2., 2., 2., 1.); return; } mat4 place = PLACE; vec4 w = place*vec4(position, 1.); float low = standsOn(place[3].xz)${onto === SOLID ? '' : ' + uHigh'}; ${onto === SOLID ? '' : 'if (length(w.xz - uToSun.xz/uToSun.y*max(w.y - low, 0.) - uPerch.xy) > .62) low = 0.;'} w.xz -= uToSun.xz/uToSun.y*max(w.y - low, 0.);
+#ifdef RISES
+  vUp = w.y - low;
+#endif
+  w.y = low + .012; vAt = w.xz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z += projectionMatrix[2][2]*.45; }`,
+/* glsl */`${rises ? 'in float vUp;' : ''} in vec2 vAt; void main() { ${rises ? 'if (vUp < 0.) discard;' : ''} o = vec4(mix(vec3(1.), pow(uShade/uSun, vec3(.4545)), sunAt(vAt)), 1.); }`, {
   transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   stencilWrite: true, stencilRef: 0, stencilFuncMask: onto | SHADED | TREE | HEAP, stencilWriteMask: SHADED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
 export const shadow = pressed();
@@ -211,6 +219,8 @@ export const shadowOnRock = pressed(PERSON);
 shadowOnRock.uniforms = { ...INK_VALUES, uHigh: { value: 0 } };
 /** The same for a Batch. Three.js looks up its shader again each time that one paint goes from a single shape to many copies or back, which takes longer than drawing it. */
 const shadows = pressed();
+/** And for one that comes out of the ground or goes down into it: what is still under the ground throws no shadow. */
+const risingShadows = pressed(SOLID, true);
 /** For a flat shape on the ground right below something high up: dark in the sun and in the shade, so you can tell that it is off the ground. */
 export const underneath = make(/* glsl */`void main() { gl_Position = projectionMatrix*viewMatrix*(PLACE*vec4(position, 1.) + vec4(0., .012, 0., 0.)); gl_Position.z += projectionMatrix[2][2]*.45; }`,
 /* glsl */`void main() { o = vec4(.6, .59, .8, 1.); }`, {
@@ -219,7 +229,7 @@ export const underneath = make(/* glsl */`void main() { gl_Position = projection
 const solid = marks(SOLID);
 /** For anything solid. */
 export const fill = inkFill(solid);
-const line = inkLine(solid), glow = inkGlow(solid);
+export const line = inkLine(solid); const glow = inkGlow(solid);
 
 /** What one picture shows, for leaving out copies that are off it. See `cullBatches`. */
 interface Frame { /** From a place in the world to the picture, whose edges are at -1 and 1. */ readonly toScreen: THREE.Matrix4; /** How many tiles it reaches from its middle, across and up. */ readonly across: number; readonly up: number; /** How far shadows fall for each tile of height. */ readonly shadeX: number; readonly shadeZ: number }
@@ -244,7 +254,7 @@ export class Batch {
   private measured = false;
   /** Which thing each copy is, if they are things. */
   private ids: readonly number[] = [];
-  constructor(readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. */ private readonly bright: boolean | 'night' = false, /** Its ink line, for one with a line of its own. */ private readonly outline: THREE.Material = line) {}
+  constructor(readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. */ private readonly bright: boolean | 'night' = false, /** Its ink line, for one with a line of its own. */ private readonly outline: THREE.Material = line, /** Whether it comes out of the ground or goes down into it. */ private readonly rises = false) {}
 
   /** ids: the numbers of the things that these are, in the same order, so that the one you can use gets its white line. */
   place(places: readonly THREE.Matrix4[], ids: readonly number[] = []) {
@@ -262,7 +272,7 @@ export class Batch {
   private grow(room: number) {
     for (const mesh of this.meshes) { this.group.remove(mesh); mesh.dispose(); }
     this.all = new Float32Array(room * 16); this.spots = new Float64Array(room * 4);
-    this.meshes = [this.bright === 'night' ? nightGlow : this.bright ? glow : fill, this.outline, shadows].map(paint => {
+    this.meshes = [this.bright === 'night' ? nightGlow : this.bright ? glow : fill, this.outline, this.rises ? risingShadows : shadows].map(paint => {
       const mesh = new THREE.InstancedMesh(this.shape, paint, room);
       mesh.frustumCulled = false; mesh.count = 0;
       this.group.add(mesh);

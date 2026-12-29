@@ -178,13 +178,18 @@ export class Chopping implements Scene {
   private falls(news: FellNews) {
     const tree = this.treeOf(news.fell); if (!tree) return;
     tree.fell = news; tree.waits = null;
+    const got = news.helped.find(([who]) => who === this.game.you);
+    if (got) this.felled = tree;
     if (!this.shows(tree) || tree.state !== 'stands') { this.drop(tree); return; }
     this.hold(tree); // before the forest hears that it is down
     // What you get is in your bag already, but the tree has to come down first.
-    const got = news.helped.find(([who]) => who === this.game.you);
     if (got) for (const item of Object.keys(givesOf(tree.it.wood, got[1])) as ItemId[]) arriving.set(item, performance.now() + 8000);
     if (this.cutters.get(news.by)?.blow?.tree !== tree) this.timber(tree);
   }
+
+  /** The last tree that you helped to cut, until it is down and has come apart. */
+  private felled: Tree | null = null;
+  get isFelling() { const is = this.felled !== null; if (this.felled?.state === 'gone') this.felled = null; return is; }
 
   // ---- the trees ----
   /** A tree by its number, once something happens to it. */

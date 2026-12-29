@@ -1,5 +1,6 @@
 // Asks Claude about what people say to the characters. rules/talks.ts decides how often, and what happens without an answer.
 import Anthropic from '@anthropic-ai/sdk';
+import { ALPHA } from '../rules/alpha';
 import type { Question, Think } from '../rules/talks';
 
 /** Nobody waits longer than this for one answer. In milliseconds. */
@@ -14,9 +15,9 @@ function ask(client: Anthropic, { prompt }: Question) {
   return client.messages.create({ model: MODEL, max_tokens: 1500, output_config: { effort: 'low' }, system: RULES, messages: [{ role: 'user', content: prompt }] });
 }
 
-/** Without a key there is nobody to ask, and the characters say their written words. */
+/** Without a key there is nobody to ask, and the characters say their written words. The free alpha never asks, also where a key is set: strangers would cost money and could type anything. */
 export function thinkWith(key: string | undefined): Think | undefined {
-  if (!key) return undefined;
+  if (ALPHA || !key) return undefined;
   const client = new Anthropic({ apiKey: key, timeout: PATIENCE, maxRetries: 0 });
   return (question, done) => {
     ask(client, question).then(({ stop_reason, content }) => (stop_reason === 'end_turn' ? content.map(b => (b.type === 'text' ? b.text : '')).join('') : null), (error: unknown) => {

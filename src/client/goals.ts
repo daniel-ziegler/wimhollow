@@ -1,5 +1,7 @@
 // The goals as they stand for you, and the big places in the world that each one is about.
 // The list at the top right shows them (ui/features/goals.ts), and the places sparkle (view/features/goals.ts).
+import { caveOf, signOf } from '../rules/cave';
+import { towardsRiver } from '../rules/features/canoe';
 import { isThirsty } from '../rules/features/farming';
 import type { FarmStep } from '../rules/features/farm-steps';
 import type { GoalsNews } from '../rules/features/goals';
@@ -18,7 +20,8 @@ import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
-import { toMarket } from './market';
+import { moonDoor, toMarket } from './market';
+import { towerOf, towerStageOf } from './tower';
 import { mistOf } from './mist';
 import { mountainOf } from '../rules/mountain';
 import { LESSON, placeOfGarden } from '../rules/features/puzzle-places';
@@ -99,6 +102,24 @@ function shrineGoal(game: Game): Goal[] {
   const used: Goal[] = justNow && now - last.at <= TICKED ? [{ text: 'Level up at a shrine', done: true, id: `shrine${last.level}`, places: () => [] }] : [];
   return shrine ? [...used, { text: level > 1 ? 'Level up again, at another shrine' : 'Level up at a shrine', done: false, id: `shrine${level}`, reached: () => standingOf(game).level > level, about: 'now.shrine', places: () => [{ x: shrine.x, z: shrine.z, wide: 2.2, ...STARS }] }] : used;
 }
+/** The puzzle whose sign comes out of the ground once the Wartlock is beaten, until somebody has opened what its cave keeps. */
+function oldPuzzle(game: Game): Goal[] {
+  const at = FENCINGS.find(f => f.garden.cave?.after)?.garden, garden = at && [...game.land.ofKind('garden')].find(t => t.state.board === at.id);
+  if (!at || !garden || garden.state.waits) return [];
+  const given = () => caveOf(game.land.ofKind('spirit_cave'), at.id)?.state.given === true;
+  if (given()) return [];
+  // Until it is up, only its sign is there to find.
+  const sign = signOf(at), asleep = garden.state.up === false && !garden.state.gone;
+  return [{
+    text: garden.state.gone ? 'Look inside the old cave' : 'Solve the old puzzle near the Crusty One', done: false, id: garden.state.gone ? 'old-cave' : 'old-puzzle', reached: garden.state.gone ? given : () => [...game.land.ofKind('garden')].some(t => t.state.board === at.id && t.state.solved === true), about: 'now.old',
+    places: () => [asleep ? { x: sign.x, z: sign.z, wide: 1.6, ...STARS } : { x: at.x, z: at.z, wide: at.wide, deep: at.deep, tall: 1.2, count: 14 }],
+  }];
+}
+/** The canoe that this cave gave you, until you have ridden down the river in one. */
+function riverGoal(game: Game, told: GoalsNews): Goal[] {
+  const cave = FENCINGS.find(f => f.garden.cave?.gives?.canoe)?.garden, at = cave && towardsRiver(game.land, cave);
+  return told.river && at ? [{ text: 'Take the canoe to the river', done: false, id: 'river', reached: () => !TOLD.get(game)?.river, about: 'now.river', places: () => [{ ...at, wide: 2.2, ...STARS }] }] : [];
+}
 /** And then the bosses in their order, with the puzzle that gives what wakes each: the Wartlock in the Mushroom Hollow, and the Bellwether on the mountain. Last, whatever puzzles are left. */
 function nextLight(game: Game, told: GoalsNews): Goal[] {
   const { land: { map: { wild, boss, ram } }, bag } = game, things = [...game.land.things.values()];
@@ -109,18 +130,20 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
     if (bag.waking_coal) return [{ text: 'Wake the Crusty One with your Waking Coal, and beat it', done: false, id: 'wartlock', reached: won, about: 'now.coal', places: big(boss, true) }];
     return wild?.hollowAt ? [{ text: 'Solve the stacked stones puzzle in the Mushroom Hollow', done: false, id: 'hollow', reached: () => won() || Boolean(game.bag.waking_coal), about: 'now.stones', places: big(cairnsIn(things) ?? wild.hollowAt) }] : [];
   }
-  const puzzles = things.filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
+  const old = [...oldPuzzle(game), ...riverGoal(game, told)], puzzles = things.filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
   if (ram && !bag.storm_pearl && !bag.bolt_patch) {
     // Up there is nothing to do until the mist is gone. With the light that is a goal of its own.
-    if (mistOf(game).waits) return [{ text: 'Find a way through the mountain mist', done: false, id: 'mist-way', about: 'now.veil', places: () => [] }];
-    if (mistOf(game).carries) return [];
-    if (bag.sky_bell) return [{ text: 'Wake the Tollstorm with your Sky Bell, and beat it', done: false, id: 'bellwether', reached: rang, about: 'now.bell', places: big(ram, true) }];
-    return [{ text: 'Solve the puzzle up on the mountain', done: false, id: 'mountain', reached: () => rang() || Boolean(game.bag.sky_bell), about: 'now.mountain', places: big(things.find(t => t.kind === 'garden' && placeOfGarden(String(t.state.board)) === 'garden6')) }];
+    if (mistOf(game).waits) return [...old, { text: 'Find a way through the mountain mist', done: false, id: 'mist-way', about: 'now.veil', places: () => [] }];
+    if (mistOf(game).carries) return old;
+    if (bag.sky_bell) return [...old, { text: 'Wake the Tollstorm with your Sky Bell, and beat it', done: false, id: 'bellwether', reached: rang, about: 'now.bell', places: big(ram, true) }];
+    return [...old, { text: 'Solve the puzzle up on the mountain', done: false, id: 'mountain', reached: () => rang() || Boolean(game.bag.sky_bell), about: 'now.mountain', places: big(things.find(t => t.kind === 'garden' && placeOfGarden(String(t.state.board)) === 'garden6')) }];
   }
-  return solved < puzzles.length ? [{ text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', about: 'now.puzzles', places: () => [] }] : [];
+  return solved < puzzles.length ? [...old, { text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', about: 'now.puzzles', places: () => [] }] : old;
 }
 /** What you do for each step of farming and cooking (rules/features/farm-steps.ts), in short, for when it is done. */
-const FARMED: Readonly<Record<FarmStep, string>> = { pick: 'Pick a plant that grows wild', plant: 'Plant your new seed', water: 'Water your plant', book: 'Read the recipe book', cook: 'Cook your first dish', grow: 'Upgrade your cooking fire' };
+const FARMED: Readonly<Record<FarmStep, string>> = { pick: 'Pick a plant that grows wild', plant: 'Plant your new seed', water: 'Water your plant', book: 'Read the recipe book', cook: 'Cook your first dish', grow: 'Upgrade your cooking fire', kitchen: `Build a ${STATION[2]!.name}`, oven: `Build a ${STATION[3]!.name}` };
+/** Which step of the station each of these is about, and the line of Wim's that all of them share. */
+const GROWS: Partial<Record<FarmStep, number>> = { grow: 2, kitchen: 3, oven: 4 };
 /** The step that each game was at, the one that was done just before, and when. */
 const FARMS = new WeakMap<Game, { step: FarmStep | 'done'; last: FarmStep | null; at: number }>();
 /** After the first trail: one small thing after the other, from the first berry to a better kitchen. Beside the way through the game, so it comes last in the list. */
@@ -130,7 +153,9 @@ function farmGoal(game: Game, { farm }: GoalsNews): Goal[] {
   if (before?.step !== farm) FARMS.set(game, { step: farm, last: before && before.step !== 'done' ? before.step : null, at: now });
   const { last, at } = FARMS.get(game)!;
   const did: Goal[] = last && now - at < TICKED ? [{ text: FARMED[last], done: true, id: `farm.${last}`, places: () => [] }] : [];
-  return farm === 'done' ? did : [...did, { ...farmNow(game, farm), done: false, id: `farm.${farm}`, about: `now.${farm}`, aside: true, ...(farm === 'pick' && { leads: 'new.farm' }) }];
+  // The metal for the last kitchen lies on the mountain, so that goal waits until you have found some.
+  if (farm === 'done' || (farm === 'oven' && !game.bag.dawnsilver)) return did;
+  return [...did, { ...farmNow(game, farm), done: false, id: `farm.${farm}`, about: farm === 'kitchen' || farm === 'oven' ? 'now.grow' : `now.${farm}`, aside: true, ...(farm === 'pick' && { leads: 'new.farm' }) }];
 }
 /** The words say the very next thing to do, so they change with what you have. */
 function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'places'> {
@@ -159,9 +184,10 @@ function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'pla
       if (have === all || things.some(t => t.kind === 'cooking_fire' && t.state.mix)) return { text: 'Cook your first dish at your cooking fire', places: fire };
       return { text: `Gather for ${itemInfo(dish).name}: ${listed(needs.map(([item, of]) => `${of} ${itemInfo(item).name}`))}`, count: `${have}/${all}`, places: near(t => { const crop = wildCrop(t); return crop !== null && missing.includes(CROPS[crop].fruit) && !t.state.gone; }) };
     }
-    case 'grow': {
-      const { dishes } = STATION[1]!, made = cookbook.book.made.length;
-      return made < dishes ? { text: `Cook ${dishes} different dishes, to upgrade your cooking fire`, count: `${made}/${dishes}`, places: fire } : { text: `Upgrade your cooking fire to the ${STATION[1]!.name}`, places: fire };
+    case 'grow': case 'kitchen': case 'oven': {
+      const { name, dishes, needs } = STATION[GROWS[step]! - 1]!, station = step === 'grow' ? 'cooking fire' : 'cooking station', made = cookbook.book.made.length, short = listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of);
+      if (made < dishes) return { text: `Cook ${dishes} different dishes, to upgrade your ${station}`, count: `${made}/${dishes}`, places: fire };
+      return short.length ? { text: `Gather for the ${name}: ${listed(short.map(([item, of]) => `${of} ${itemInfo(item).name}`))}`, places: nowhere } : { text: `Upgrade your ${station} to the ${name}`, places: fire };
     }
   }
 }
@@ -273,7 +299,8 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
     planter: () => (bag.planter ? { text: 'Put down your planter', places: () => near('workbench', 1.8), line: 'go.put' } : craft('Craft a planter to grow things in', 'planter')),
     seed: () => ({ text: 'Plant your gem seed in the planter', places: () => near('planter', 1.2, s => !s.crop), line: 'go.seed' }),
     wand: () => craft('Craft a Builder’s Wand', 'builders_wand'),
-    build: () => ({ text: 'Build walls with your wand', places: () => near('planter', 1.2), line: 'go.wall' }),
+    // Walls can stand anywhere, so Wim stays beside you. Becca didn't want it to lead back to the gem fruit.
+    build: () => ({ text: 'Build walls with your wand', places: () => [], line: 'go.build', leads: 'go.build' }),
     chest: () => (bag.storage_chest ? { text: 'Put down your storage chest', places: () => near('workbench', 1.8), line: 'go.put' } : craft('Craft a storage chest', 'storage_chest')),
     garden3: () => ({ text: 'Solve the puzzle farther along the path', places: () => garden('glen'), line: 'go.puzzle', leads: 'new.garden3' }),
     sword: () => craft('Craft a Wooden Sword', 'thorn_sword'),
@@ -304,10 +331,15 @@ function marketGoal(game: Game): Goal[] {
   const to = toMarket(game);
   return to ? [{ text: 'Follow Wim to the market', done: false, id: 'market', about: 'now.market', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }] : [];
 }
+/** Once the Tollstorm is beaten: the end of the alpha, in the ruined market. */
+function towerGoal(game: Game): Goal[] {
+  const tower = towerStageOf(game) === 'ready' ? towerOf(game) : null, door = moonDoor(game), to = door && door.state.open !== true ? door : tower;
+  return tower && to ? [{ text: `Light the old lantern tower in the market${game.bag.storm_pearl ? ' with your Storm Pearl' : ''}`, done: false, id: 'tower', reached: () => towerStageOf(game) === 'lit', about: 'now.tower', leads: 'tower.lead', places: () => [{ x: to.x, z: to.z, wide: 2.8, deep: 2, tall: 2.6, count: 8, front: 1.4 }] }] : [];
+}
 /** With the light from the temple. */
 const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: 'Clear the mountain mist in the north', done: false, id: 'mist', about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
 /** Everyone solves the puzzles together. The weapon and the Wartlock are your own. */
-export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...marketGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
+export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...marketGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
 function usualGoals(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {
     const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...shrineGoal(game), ...rolesGoal(game), ...nextLight(game, told), ...farmGoal(game, told)];

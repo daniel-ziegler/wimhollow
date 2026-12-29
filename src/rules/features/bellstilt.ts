@@ -5,6 +5,7 @@ import { STEP_MS } from '../config';
 import type { Player } from '../world';
 import { BELLSTILT, cloudsIn, inCloud, share, stopCloud, tell } from './bellstilt-cloud';
 import { canBeHurt, drainPlayer, hurtPlayer, isDown } from './combat';
+import { harmIn } from './difficulty';
 import type { Feature } from './feature';
 import { round } from '../numbers';
 
@@ -46,7 +47,7 @@ export const bellstilt: Feature = {
     const here = cloudsIn(adventure), { now } = adventure;
     if (here.petals.length) fly(adventure);
     for (const [player, s] of here.sick) {
-      if (!isDown(adventure, player) && now >= s.at) { drainPlayer(adventure, player, s.damage / POISON.times); s.parts--; s.at += POISON.every; }
+      if (!isDown(adventure, player) && now >= s.at) { drainPlayer(adventure, player, harmIn(adventure, s.damage / POISON.times)); s.parts--; s.at += POISON.every; }
       if (s.parts > 0 && !isDown(adventure, player)) continue;
       here.sick.delete(player); tell(adventure, { t: 'sick', who: player.id, left: 0 });
     }

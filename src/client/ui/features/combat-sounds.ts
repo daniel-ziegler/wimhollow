@@ -1,11 +1,15 @@
 // Every sound of a fight is made in code. Nothing plays before the first press, because browsers don't allow it.
 import { elementsOf } from '../../elements';
 import { spinning } from '../../../rules/features/twirl';
-import { kinOf } from '../../../rules/features/combat';
-import type { Happening } from '../../fight';
+import { kinOf, moveIn } from '../../../rules/features/combat';
+import { fightOf, whenOf, type Happening } from '../../fight';
 import type { Game } from '../../game';
+import { soundVolume } from '../../volume';
 import { BOSS_SOUNDS } from './boss-sounds';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
+import { slow } from '../../pace';
+import { hitOf, strengthOf, swingOf, type Asked } from '../../makings/sounds';
+import { codedSources, inSeconds, recordings, strikesFrom, weaving, Woven } from './woven';
 
 const FAR = 14;
 /** How high each kind's voice is, next to an imp's. */
@@ -18,7 +22,7 @@ export class FightSounds {
   private noise!: AudioBuffer;
 
   constructor() { try { this.on = localStorage.getItem('sound') !== 'off'; } catch { /* private browsing */ } }
-  toggle() { this.on = !this.on; try { localStorage.setItem('sound', this.on ? 'on' : 'off'); } catch { /* private browsing */ } }
+  toggle() { this.on = !this.on; try { localStorage.setItem('sound', this.on ? 'on' : 'off'); } catch { /* private browsing */ } soundVolume.tell(); }
 
   /** Call for any press. */
   wake() { this.prepare(); if (this.audio?.state === 'suspended') void this.audio.resume(); }
@@ -27,28 +31,59 @@ export class FightSounds {
     if (this.audio || typeof AudioContext === 'undefined') return;
     const a = this.audio = new AudioContext();
     this.out = a.createGain(); this.out.gain.value = 0.4;
-    this.out.connect(a.createDynamicsCompressor()).connect(a.destination);
+    this.out.connect(a.createDynamicsCompressor()).connect(soundVolume.speakers(a));
     this.noise = a.createBuffer(1, a.sampleRate, a.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    weaving.hear = (parts, after = 0, first = true) => { this.wake(); void this.weaves().then(woven => { if (first) woven.hush(); if (this.on) woven.play(parts, a.currentTime + 0.03 + after); }); };
+    if (weaving.on) void this.weaves();
+  }
+  /** When each person last hit something, on the clock of the audio: the further enemies of one blow sound softer. */
+  private readonly struck = new Map<number, number>();
+  private woven: Woven | null = null;
+  private weaver: Promise<Woven> | null = null;
+  /** The sounds that are put together from parts (woven.ts). Their recordings come when somebody first wants them. */
+  private weaves(): Promise<Woven> {
+    const a = this.audio!;
+    return this.weaver ??= Promise.all([codedSources(a.sampleRate), recordings(a).catch(() => [])]).then(([coded, all]) => this.woven = new Woven(a, this.out, { ...coded, ...strikesFrom(all) }));
+  }
+  /** Whether all of this is heard from parts. A blow on a boss, and falling down, still have today's sound too. */
+  private weave(h: Happening, game: Game, t: number, near: number): boolean {
+    if (h.t !== 'swing' && h.t !== 'hit' && h.t !== 'beaten') return false;
+    if (!this.woven) { void this.weaves(); return false; }
+    const who = h.t === 'swing' ? h.who : h.by, swing = fightOf(game).swings.get(who), same = swing?.weapon === h.weapon ? swing : null, move = moveIn(h.weapon, h.t === 'swing' ? h.move : same?.move ?? 0, same?.finale ?? 0);
+    const made = (elementsOf(game).made.get(who) ?? []).slice(0, 3), of: Asked = { weapon: h.weapon, element: made[0] ?? null, foe: h.t === 'swing' ? null : h.kind, long: move.time / (same?.quick ?? 1), strong: strengthOf(move.stagger) }, pace = Math.max(0.05, slow.paused ? 1 : slow.speed);
+    const again = h.t !== 'swing' && t - (this.struck.get(who) ?? -1) < 0.06, at = h.t === 'swing' ? t + (same ? inSeconds(whenOf(same, move.contact) - performance.now()) : move.contact / 1000) : t;
+    if (h.t !== 'swing') this.struck.set(who, t);
+    const parts = (asked: Asked) => (h.t === 'swing' ? swingOf(asked) : hitOf(asked, again)), share = 1 / Math.sqrt(Math.max(1, made.length));
+    // Each further element adds only its own layer.
+    this.woven.play([...parts(of), ...made.slice(1).flatMap(element => parts({ ...of, element }).filter(p => p.layer === 'element'))].map(p => (p.layer === 'element' ? { ...p, loud: p.loud * share } : p)), at, near, pace);
+    return h.t !== 'beaten';
   }
 
-  private shower: { all: GainNode; near: GainNode } | null = null;
-  /** The rain: a soft hush that never stops, and a lower murmur under it. much: from 0 to 1. */
+  /** The rain that Becca chose. Like the songs, its file has the last second before the loop and the first one after it. `long` is the loop, in seconds, and `loud` keeps it under the music. docs/guide/music.md says where it is from. */
+  private readonly drizzle = { file: '/sounds/rain.mp3', long: 48, loud: 0.9 };
+  private shower: GainNode | 'coming' | null = null;
+  /** No connection: when to try again. */
+  private again = 0;
+  /** The rain: a recording that repeats without a seam, fetched with the first rain. much: from 0 to 1. */
   rain(much: number) {
     const a = this.audio;
-    if (!a || a.state !== 'running' || (!this.shower && (!this.on || much <= 0))) return;
-    if (!this.shower) {
-      const all = a.createGain(), near = a.createGain(), soft = a.createBuffer(1, a.sampleRate * 3, a.sampleRate), data = soft.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-      for (const [type, at, volume] of [['highpass', 3800, 0.05], ['lowpass', 520, 0.16]] as const) {
-        const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
-        s.buffer = soft; s.loop = true; f.type = type; f.frequency.value = at; g.gain.value = volume;
-        s.connect(f).connect(g).connect(near); s.start(0, Math.random() * 2);
-      }
-      all.gain.value = 0; near.connect(all).connect(this.out); this.shower = { all, near };
-    }
-    this.shower.all.gain.setTargetAtTime(this.on ? much : 0, a.currentTime, 0.25);
+    if (!a || a.state !== 'running' || this.shower === 'coming') return;
+    if (this.shower) this.shower.gain.setTargetAtTime(this.on ? much * this.drizzle.loud : 0, a.currentTime, 0.25);
+    else if (this.on && much > 0 && a.currentTime >= this.again) void this.startRain(a);
+  }
+  private async startRain(a: AudioContext) {
+    this.shower = 'coming';
+    try {
+      const answer = await fetch(this.drizzle.file);
+      if (!answer.ok) throw new Error(String(answer.status));
+      const s = a.createBufferSource(), all = a.createGain();
+      s.buffer = await new OfflineAudioContext(2, 1, 32000).decodeAudioData(await answer.arrayBuffer());
+      s.loop = true; s.loopStart = 0.5; s.loopEnd = 0.5 + this.drizzle.long;
+      all.gain.value = 0; s.connect(all).connect(this.out); s.start(0, 1);
+      this.shower = all;
+    } catch { this.shower = null; this.again = a.currentTime + 10; }
   }
 
   /** Two soft, deep thumps. The higher tone in each is what small speakers can play. */
@@ -69,6 +104,7 @@ export class FightSounds {
     const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, loud = at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0;
     if (loud <= 0) return;
     const t = a.currentTime + 0.001, p = 0.94 + Math.random() * 0.12;
+    if (weaving.on && this.weave(h, game, t, loud)) return;
     const hiss = (when: number, length: number, from: number, to: number, volume: number, attack = 0.01) => {
       const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
       s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = 1;

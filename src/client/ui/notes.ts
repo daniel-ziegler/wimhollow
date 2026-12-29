@@ -1,9 +1,9 @@
 // N opens a note, and Enter sends it. On the pages for trying things the keys and the mouse stay with the game meanwhile: B starts and stops dictating, and N once more or a click into the note is for typing. Elsewhere N is for typing at once, because B builds there. The note goes to Claude with a picture and what was going on (docs/notes.md).
 // Only on the prototype and test copies, never at the live game's address. A page made with "npm run try" has no server to send it to.
 import { phaseAt } from '../../rules/daytime';
-import { MOST, NOTES_PATH, prototypeOf, takesNotes, type Followed, type Note, type OpenTest } from '../../rules/notes';
+import { MOST, NOTES_PATH, prototypeOf, type Followed, type Note, type OpenTest } from '../../rules/notes';
 import { round } from '../../rules/numbers';
-import { TEST } from '../address';
+import { OURS, TEST } from '../address';
 import { enter, status } from '../connection';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
@@ -75,7 +75,7 @@ export class Notes {
   private readonly talk: HTMLButtonElement;
   private readonly dictation = new Dictation({ read: () => this.text.value, write: text => { this.text.value = text.slice(0, MOST.text); this.text.scrollTop = this.text.scrollHeight; }, changed: (state, why) => this.dictating(state, why) });
   private readonly errors: string[] = [];
-  private readonly on = !__TRY__ && takesNotes(location.hostname);
+  private readonly on = !__TRY__ && OURS;
 
   /** Make it before anything else that listens for keys, so that nothing in the game hears what is typed here. */
   constructor(private readonly around: () => Around | null) {

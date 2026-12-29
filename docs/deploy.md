@@ -30,6 +30,27 @@ From then on, merging to `main` updates the live game. Everyone reconnects by th
 
 **Characters who answer live.** In the world with gear, characters can answer with Claude. That needs an API key from the [Claude Console](https://platform.claude.com) and costs money for each message (up to three questions to Claude), so it is off until the key's owner sets it, and until then they say written words. For the prototype, run `npx wrangler preview secret put ANTHROPIC_API_KEY --name prototype` in this folder and paste the key when it asks. Set a spending limit in the Console too. Deleting the secret turns live answers off again. The limits on how many messages are answered in a day are in `TALK` in `src/rules/talks.ts`, and the model is in `src/server/claude.ts`: only Sonnet, with no other to fall back to. What someone types to a character is sent to Anthropic.
 
+## The alpha
+
+The free alpha for strangers is a Worker of its own, `wimhollow-play` (`wrangler.alpha.jsonc`), built from the branch `alpha`. It shares no world, save or code with the live game or the prototype. Its server only takes reports (`/reports`) and how those play who agreed to it (`/plays`, docs/plays.md), and shows both to the team. Everything else is files, which cost nothing however many people come, and players' worlds stay in their own browsers.
+
+**Its address must never change.** A browser keeps worlds for one address, so on another one every player would begin again.
+
+**The test copy of the branch `alpha` is not the alpha.** The live game's Worker makes one, at the live address with `alpha-` in front, and it is good for a last look. But Cloudflare deletes the copy that was updated longest ago once there are more than 100 (free plan), and this project makes many each day.
+
+**Setting it up, once.** It runs in the Cloudflare account that has the game's domain, which is another one than the live game's.
+
+1. Whoever has that account makes an API token there from the template **Edit Cloudflare Workers**, for this account and this domain only, with an end date. A Claude session gets it as the environment variable `CLOUDFLARE_API_TOKEN`, and needs the host `api.cloudflare.com`. A network secret doesn't fit: it goes into the `Authorization` header of every request there, and Wrangler uploads the files with a short-lived pass of its own in that header.
+2. `ALPHA=1 npm run build`, then `CLOUDFLARE_ACCOUNT_ID=… npx wrangler deploy -c wrangler.alpha.jsonc`. It is then at a `workers.dev` address, for the last check.
+3. In the Worker: **Settings**, **Variables and Secrets**, **Add**, type **Secret**, name `FAMILY_CODE`, typed in by a person. Until then no report arrives. Take another code than the live game's. The team types it at `/reports`.
+4. Only when it is released: put the domain into `wrangler.alpha.jsonc` as a route with `custom_domain`, turn `workers_dev` off there, and deploy again. Then there is one address only, and nobody has a world at another.
+
+**Before strangers get the address:** open it on a computer and a phone, start a world, reload and continue it, send a report and see it at `/reports`. Then see that the live game and the prototype still run.
+
+**A new version:** merge `prototype` into `alpha` through a pull request. Then build and deploy as in step 2. Players get it at their next visit. Their worlds must still open, so the rules for saves in `CLAUDE.md` count there too.
+
+To try the same on this computer: `ALPHA=1 npm run build`, then `npx wrangler dev -c wrangler.alpha.jsonc`.
+
 ## What keeps strangers out
 
 - Anyone can open the page, but joining needs the family code. The server checks it, and without a code set, nobody gets in.

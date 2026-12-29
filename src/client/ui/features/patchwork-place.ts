@@ -1,7 +1,7 @@
 // Where something may go on the patchwork while it is in hand, and the help with the very first patch.
 // Squares with room get a quiet warm tint, and all else stays as it is. Only what is right under the hand gets a clear outline, and a cross with a word why where it can't go, so that nothing depends on color alone.
 import type { ItemId } from '../../../rules/items';
-import { cellsOf, coveredBy, FIELD, fits, inField, keyOf, PATCH, pieceOf, pocketsFit, pocketsIn, type Board, type Cell } from '../../../rules/patchwork';
+import { cellsOf, FIELD, fits, inField, keyOf, pieceOf, pocketsFit, pocketsIn, type Board, type Cell } from '../../../rules/patchwork';
 import { tuned } from '../../tune';
 import { around } from '../kinds';
 import { BAD, THREAD } from '../swap-motion';
@@ -13,10 +13,8 @@ const SQUARES = Array.from({ length: FIELD * FIELD }, (_, i): Cell => [i % FIELD
 export function roomForPiece(board: Board, item: ItemId, turns: readonly number[]): Set<number> {
   return new Set(turns.flatMap(turn => SQUARES.flatMap(([x, y]) => { const placed = { item, x, y, turn }; return fits(board, placed) ? cellsOf(placed).map(c => keyOf(...c)) : []; })));
 }
-/** The same for a pocket, or for the first two with small = true. others: the pockets that stay where they are. */
-export function roomForPockets(board: Board, small: boolean, turns: readonly number[], others: ReadonlySet<number>): Set<number> {
-  return new Set((small ? turns : [0]).flatMap(turn => SQUARES.flatMap(([x, y]) => { const cells = small ? coveredBy(PATCH, { x, y, turn }) : [[x, y] as const]; return pocketsFit(board, cells, others) ? cells.map(c => keyOf(...c)) : []; })));
-}
+/** The same for a pocket. others: the pockets that stay where they are. */
+export const roomForPocket = (board: Board, others: ReadonlySet<number>): Set<number> => new Set(SQUARES.filter(c => pocketsFit(board, [c], others)).map(c => keyOf(...c)));
 /** Why it doesn't fit there, in a few words. board: without the piece itself. item: null for a pocket. */
 export function whyNoRoom(board: Board, item: ItemId | null, cells: readonly Cell[]): string {
   if (!cells.every(inField)) return 'Over the edge';
@@ -71,7 +69,7 @@ export class ShowsHow {
     const far = Math.hypot(b.x - a.x, b.y - a.y) || 1, bend = Math.min(far * 0.22, 90) * (b.x < a.x ? 1 : -1), mid = { x: (a.x + b.x) / 2 + (b.y - a.y) / far * -bend, y: (a.y + b.y) / 2 + (b.x - a.x) / far * bend };
     const on = (t: number) => ({ x: (1 - t) ** 2 * a.x + 2 * t * (1 - t) * mid.x + t * t * b.x, y: (1 - t) ** 2 * a.y + 2 * t * (1 - t) * mid.y + t * t * b.y });
     const back = Math.atan2(mid.y - b.y, mid.x - b.x), wing = (turn: number) => `${b.x + Math.cos(back + turn) * 20} ${b.y + Math.sin(back + turn) * 20}`, line = `M${a.x} ${a.y}Q${mid.x} ${mid.y} ${b.x} ${b.y}`, head = `M${wing(0.6)}L${b.x} ${b.y}L${wing(-0.6)}`;
-    this.over.innerHTML = `<svg class="arrow">${['under', 'over'].map(what => `<path class="${what} way" pathLength="1" d="${line}"/><path class="${what} head" d="${head}"/>`).join('')}</svg><div>${picture}${HAND}</div>`;
+    this.over.innerHTML = `<svg class="arrow">${['under', 'front'].map(what => `<path class="${what} way" pathLength="1" d="${line}"/><path class="${what} head" d="${head}"/>`).join('')}</svg><div>${picture}${HAND}</div>`;
     const moves = this.over.lastElementChild as HTMLElement, still = matchMedia('(prefers-reduced-motion: reduce)').matches, times = { duration: SHOWS, delay: waits, fill: 'both' } as const;
     moves.style.width = `${wide / size}px`;
     const at = (t: number) => { const { x, y } = on(t); return { left: `${x}px`, top: `${y}px` }; };

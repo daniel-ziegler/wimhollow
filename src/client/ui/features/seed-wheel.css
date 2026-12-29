@@ -20,3 +20,6 @@
 @media (prefers-reduced-motion: reduce) { #seeds svg { animation: none; } }
 /* What floats over the world would lie behind it. */
 body.at-seeds #hud > :is(.over, #crop-sign, #remove-sign, #no-place) { visibility: hidden; }
+#seeds > p { position: absolute; left: 0; top: 0; margin: 0; padding: 4px 12px; border-radius: 999px; background: #1d1830; color: #fff8e4; font-size: 14px; white-space: nowrap; pointer-events: none; }
+/* While holding fills a planter, nothing hides it. */
+body.fills #remove-sign { visibility: hidden; }
