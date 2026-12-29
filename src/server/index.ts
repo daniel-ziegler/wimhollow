@@ -43,10 +43,15 @@ const answer = (status: number, body: object, headers: Record<string, string> = 
 /** Limits guesses by network, because one home can use billions of IPv6 addresses. */
 const network = (ip: string) => ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;
 
+/** All that the alpha's server does: take reports, and show them to whoever has the family code. */
+const IN_ALPHA = ['/api/status', '/api/enter', REPORTS_PATH, REPORT_DONE_PATH];
+
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return page(request, env.ASSETS);
+    // The alpha's own Worker (wrangler.alpha.jsonc) has no worlds and no notes, so nothing else is even asked there.
+    if (ALPHA && !IN_ALPHA.includes(url.pathname)) return answer(404, { state: 'not-found' });
     const code = env.FAMILY_CODE;
     if (!codeIsSet(code)) return answer(503, { state: 'not-set-up' });
     const inside = () => hasPass(code, request.headers.get('Cookie'), Date.now());
