@@ -11,7 +11,7 @@
 | Mountain | Two low horns that hold steady notes far back, slow and wide. Never a horn with the tune | Icy | `mountain-…` |
 | Shore | Marimba, rocking in threes | Wood | `shore-…` |
 
-- **Where which plays** is `regionAt`. The areas inside a region share its songs. The ruined market counts as Meadow, and the shore is the sand, the sea and a strip along the Meadow's cliffs.
+- **Where which plays** is `regionAt`. The areas inside a region share its songs. The ruined market counts as Meadow, and the shore is the sand, the sea and a strip along the Meadow's cliffs. The deep river around the start counts as Meadow, and a clearing inside the Hollow as Hollow.
 - **From one region to the next** (`BLEND`): once you are about a second in, the old song goes away over 3 seconds from its next bar on, growing duller, while the new one comes up from its quiet beginning. Of the region's songs it takes the one with the closest key (`key`). Whoever goes back within a minute and a half hears the song go on where it was. Within a region the songs take turns, in the same way.
 - **How loud:** `LOUD`. Becca wants it fairly quiet. Everyone sets it for themselves in the menu, and the other sounds with a slider of their own. Both are in `client/volume.ts`: anything new that plays a sound connects to `soundVolume.speakers(audio)`, not to `audio.destination`.
 - **Off and on:** the note below the small map, for everyone, and "Music" in the menu behind Escape. Each browser remembers it. The other sounds have their own switch, but whoever had those off before there was music begins without music.
