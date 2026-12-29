@@ -785,6 +785,8 @@ export class ForestView implements LandView {
     if (fast > most) { shaken.speedX *= most / fast; shaken.speedZ *= most / fast; }
     shaken.rustle = Math.min(own.rustles * 1.6, Math.max(shaken.rustle, own.rustles * hard));
   }
+  /** Elements go through the plants, see `Kindle.touch`. */
+  kindle(...touch: Parameters<Tread['kindle']['touch']>) { this.tread.kindle.touch(...touch); }
   /** A gust over the plants, see `Tread.gust`. */
   gust(...gust: Parameters<Tread['gust']>) {
     this.tread.gust(...gust);
