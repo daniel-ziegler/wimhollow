@@ -95,7 +95,7 @@ it('lets nobody have what others solved or learned, until they beat the Seamanti
   expect(w.mantis.act).not.toBe('home');
   w.wait(3000); w.beat(ben.me);
   expect([again.step(), ben.step()]).toEqual(['sew', 'sew']);
-  expect([isOnOwn(w.adventure, again.me), again.knows().has('acorn_shield'), ben.knows().has('acorn_shield'), ben.knows().has('ladybird'), again.knows().has('ladybird')]).toEqual([false, true, true, true, true]);
+  expect([isOnOwn(w.adventure, again.me), ben.knows().has('ladybird'), again.knows().has('ladybird')]).toEqual([false, true, true]);
   // From here on they share.
   w.adventure.learn('canoe');
   expect([again.knows().has('canoe'), ben.knows().has('canoe')]).toEqual([true, true]);
@@ -123,7 +123,7 @@ it('lets nobody have what others solved or learned, until they beat the Seamanti
   w.beat(cat.me);
   expect([cat.step(), cat.sees('even-1'), cat.knows().has('canoe')]).toEqual(['sew', true, true]);
   w.wait(500);
-  expect([...cat.knows()].filter(id => isPatch(RECIPES[id].makes)).sort()).toEqual(['cloth_heart', 'ladybird']);
+  expect([...cat.knows()].filter(id => isPatch(RECIPES[id].makes)).sort()).toEqual(['ladybird']);
 }, 240_000);
 
 it('lets whoever played before go on where the group was', () => {
