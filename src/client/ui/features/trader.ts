@@ -1,7 +1,7 @@
 // Trading with Ondalo: a click or tap on it, or E next to it. It says hello in a bubble, and then its wares open. They close when you walk away.
 // The rules are in rules/features/trader.ts, and the button that takes you home is in homeward.ts.
 import { DEEPER, holds, spacesIn, itemInfo, listItems, type ItemId, type Items } from '../../../rules/items';
-import { priceOf, WARES, type Ware } from '../../../rules/features/trader';
+import { LESSON_IDS, LESSONS, priceOf, WARES, type Lesson, type Ware } from '../../../rules/features/trader';
 import { fightOf } from '../../fight';
 import { hasMoonPiece, moonDoor } from '../../market';
 import { hands } from '../../hands';
@@ -23,6 +23,7 @@ const ABOUT: Readonly<Record<Ware, string>> = { homeward_button: 'Takes you home
 /** Why it wants the rarest thing in a price. */
 const WHY: { readonly [I in ItemId]?: string } = { beeswax: 'Wax keeps the rain out of my pack.', bell_petal: 'I woke up in a flower just like this one.' };
 const NTH = ['first', 'second', 'third'];
+const TEACHES: Readonly<Record<Lesson, string>> = { spirit_lamp: 'A lamp from the old city, to build at a workbench. Its light reaches far, and enemies do not spawn where it falls.' };
 /** What it says once you have it. */
 const YOURS: Readonly<Record<Ware, string>> = { get homeward_button() { return hands.touch ? 'Yours. Tap it beside your bag to go home.' : 'Yours. Press H to go home.'; }, deeper_backpack: 'All three are yours. Your bag can’t get any deeper.' };
 const GIFT = 'This is something I found in the forest. Not sure it has any use.';
@@ -76,7 +77,7 @@ export const trader: StartScreen = app => {
   function close() { gives = null; if (open) met = performance.now(); since = null; open = false; wares.hidden = true; drawn = ''; app.pin(bubble, null); }
   function show() {
     open = true; wares.hidden = false; thanks = '';
-    page = canBring(game.bag) || (Object.keys(WARES) as Ware[]).every(ware => !priceOf(ware, game.bag)) && (!hasWaystones(game.land.map) || WAYSTONE_IDS.every(id => waystoneOf(id).free || waystonesOf(game).bought.has(id))) ? 'asks' : 'trade';
+    page = canBring(game.bag) || (Object.keys(WARES) as Ware[]).every(ware => !priceOf(ware, game.bag)) && LESSON_IDS.every(id => game.recipes.has(id)) && (!hasWaystones(game.land.map) || WAYSTONE_IDS.every(id => waystoneOf(id).free || waystonesOf(game).bought.has(id))) ? 'asks' : 'trade';
     if (!asks.now) app.ask('requests', { hear: true });
     draw();
   }
@@ -86,6 +87,10 @@ export const trader: StartScreen = app => {
   }
   /** What something costs, how much of that you have, and the button for it. */
   const pay = (needs: Items, button: string) => `<div class="pay"><div>${listItems(needs).map(([item, of]) => `<span class="${(game.bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}" aria-label="${itemInfo(item).name}: ${game.bag[item] ?? 0} of ${of}">${picture(item, false, true)}${game.bag[item] ?? 0}/${of}</span>`).join('')}</div><button type="button" ${button} ${holds(game.bag, needs) ? '' : 'disabled'}>Trade</button></div>`;
+  const lessonCards = () => LESSON_IDS.map(id => {
+    const has = game.recipes.has(id);
+    return `<article class="${has ? 'yours' : ''}"><div class="art">${picture(id, false, true)}</div><div><h3>Recipe: ${itemInfo(id).name}</h3><p>${has ? 'Yours. Build it at a workbench, as many as you like.' : TEACHES[id]}</p></div>${has ? '' : pay(LESSONS[id], `data-lesson="${id}"`)}</article>`;
+  }).join('');
   /** The waystones, the cheapest first. Those on the mountain come once the mist before it is gone. */
   function stoneCards() {
     if (!hasWaystones(game.land.map)) return '';
@@ -101,15 +106,15 @@ export const trader: StartScreen = app => {
     const html = page === 'who' ? `${head}<div class="who">${WHO.map(line => `<p>${line}</p>`).join('')}</div></div>` : page === 'asks' ? `${head}${askCards(bag, thanks)}</div>` : `${head}<div class="all">${(Object.keys(WARES) as Ware[]).map(ware => {
       const needs = priceOf(ware, bag), had = bag[ware] ?? 0, of = WARES[ware].length, why = needs && listItems(needs).map(([item]) => WHY[item]).findLast(line => line);
       return `<article class="${needs ? '' : 'yours'}"><div class="art">${picture(ware, false, true)}${ware === 'deeper_backpack' ? `<b>+${DEEPER}</b>` : ''}</div><div><h3>${itemInfo(ware).name}</h3><p>${needs ? ABOUT[ware] : YOURS[ware]}</p>${needs && of > 1 ? `<p class="nth"><span aria-hidden="true">${WARES[ware].map((_, i) => `<u class="${i < had ? 'on' : ''}"></u>`).join('')}</span>The ${NTH[had]} of three: ${spacesIn(bag)} spaces become ${spacesIn(bag) + DEEPER}.</p>` : ''}</div>${needs ? `<div class="pay">${why ? `<q>${why}</q>` : ''}<div>${listItems(needs).map(([item, of]) => `<span class="${(bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}" aria-label="${itemInfo(item).name}: ${bag[item] ?? 0} of ${of}">${picture(item, false, true)}${bag[item] ?? 0}/${of}</span>`).join('')}</div><button type="button" data-ware="${ware}" ${holds(bag, needs) ? '' : 'disabled'}>Trade</button></div>` : ''}</article>`;
-    }).join('')}${stoneCards()}</div></div>`;
+    }).join('')}${lessonCards()}${stoneCards()}</div></div>`;
     if (html === drawn) return;
     const top = wares.querySelector('.in')?.scrollTop ?? 0;
     wares.innerHTML = drawn = html;
     wares.querySelector('.in')!.scrollTop = top;
   }
   wares.addEventListener('click', e => {
-    const on = e.target as Element, ware = on.closest<HTMLElement>('[data-ware]')?.dataset.ware, stone = on.closest<HTMLElement>('[data-stone]')?.dataset.stone, bring = on.closest<HTMLElement>('[data-bring]')?.dataset.bring, to = on.closest<HTMLElement>('[data-page]')?.dataset.page;
-    if (on.closest('.shut')) leave(); else if (ware) { if (e.detail < 2) app.ask('trader', { trade: ware, has: game.bag[ware as Ware] ?? 0 }); } else if (stone) app.ask('waystones', { buy: stone }); else if (bring) app.ask('requests', { bring }); else if (to) { page = to === 'asks' || to === 'who' ? to : 'trade'; thanks = ''; drawn = ''; draw(); wares.querySelector('.in')!.scrollTop = 0; }
+    const on = e.target as Element, ware = on.closest<HTMLElement>('[data-ware]')?.dataset.ware, lesson = on.closest<HTMLElement>('[data-lesson]')?.dataset.lesson, stone = on.closest<HTMLElement>('[data-stone]')?.dataset.stone, bring = on.closest<HTMLElement>('[data-bring]')?.dataset.bring, to = on.closest<HTMLElement>('[data-page]')?.dataset.page;
+    if (on.closest('.shut')) leave(); else if (ware) { if (e.detail < 2) app.ask('trader', { trade: ware, has: game.bag[ware as Ware] ?? 0 }); } else if (lesson) app.ask('trader', { learn: lesson }); else if (stone) app.ask('waystones', { buy: stone }); else if (bring) app.ask('requests', { bring }); else if (to) { page = to === 'asks' || to === 'who' ? to : 'trade'; thanks = ''; drawn = ''; draw(); wares.querySelector('.in')!.scrollTop = 0; }
     // So that the keys reach the game again.
     (document.activeElement as HTMLElement | null)?.blur();
   });

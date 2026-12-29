@@ -30,6 +30,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   hunting: 'world=divided&show=hunt&quiet',
   canoe: 'world=wide&show=canoe&quiet',
   trader: 'world=wide&show=trader&quiet',
+  // Two Spirit Lamps in the bag, at night, on open ground in the woods.
+  'spirit-lamp': 'world=divided&at=226,184&time=night&quiet&bag=spirit_lamp*2,stone*12,amber*4,glow_gem*6&learn=spirit_lamp&put=workbench&say=Take the Spirit Lamp in hand and place it.',
   market: 'world=wide&show=market&quiet',
   // An old fence puzzle that comes out of the ground, with buttons for all that it does.
   rising: 'world=rising&show=rising&quiet',
