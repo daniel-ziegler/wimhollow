@@ -10,6 +10,7 @@ import { BASICS } from '../rules/recipe-book';
 import { STATION } from '../rules/station';
 import { cookbook, mixOf } from './ui/cooking-page';
 import { openShrine, standingOf } from './levels';
+import { isPatch } from '../rules/patchwork';
 import { bestAxe, cuts, treesOf } from '../rules/chopping';
 import { CROPS, cropOf, isRipe, pailOf, PLANTER_SEEDS, seedsIn, wildCrop } from '../rules/crops';
 import type { Thing } from '../rules/things';
@@ -89,10 +90,44 @@ function lightsGoal(game: Game, told: GoalsNews): Goal[] {
   const { bag } = game, lit = [bag.living_thread || bag.healing_patch, told.won, bag.storm_pearl || bag.bolt_patch].filter(Boolean).length;
   return [{ text: 'Wake the three old lights', done: lit === 3, count: `${lit}/3`, id: 'lights', places: () => [] }];
 }
+/** So many patches somebody has, sewn on or not. */
+const patchesIn = (game: Game) => listItems(game.bag).reduce((sum, [item, count]) => sum + (isPatch(item) ? count : 0), 0);
+/** The recipes that everyone has with their Needle. Whichever of them lacks least is the easiest patch to make next. */
+const EASY = ['cloth_heart', 'ladybird'] as const satisfies readonly RecipeId[];
+/** What to do next for one of these: get what is missing, or make it. The words name what to do, and no more than one thing at a time. */
+function sewNext(game: Game, recipes: readonly RecipeId[], make: string, what: string): Pick<Goal, 'text' | 'count' | 'places'> {
+  const { bag, position, land: { map } } = game, lacks = (r: RecipeId) => listItems(RECIPES[r].needs).filter(([item, of]) => (bag[item] ?? 0) < of), short = (r: RecipeId) => lacks(r).reduce((sum, [item, of]) => sum + of - (bag[item] ?? 0), 0);
+  const recipe = [...recipes].sort((a, b) => short(a) - short(b))[0]!, missing = lacks(recipe), far = (t: { x: number; z: number }) => Math.hypot(t.x - position.x, t.z - position.z);
+  const near = (kind: string, is: (thing: Thing) => boolean = () => true) => (): Place[] => { const t = [...game.land.things.values()].filter(t => t.kind === kind && is(t)).sort((a, b) => far(a) - far(b))[0]; return t ? [{ x: t.x, z: t.z, wide: 1.6, ...STARS }] : []; };
+  const [item, of] = missing.find(([item]) => item === 'thistle_tuft') ?? missing.find(([item]) => item !== 'branch') ?? missing[0] ?? [], first = map.places?.firstImps;
+  if (!item || !of) return { text: make, places: near('workbench') };
+  const count = `${bag[item] ?? 0}/${of}`, atImps = (): Place[] => (first ? [{ x: first[0], z: first[1], wide: 6, deep: 4, tall: 0.8, count: 12 }] : []);
+  if (item === 'thistle_tuft') return { text: `Beat thistle imps for ${what}: collect their tufts`, count, places: atImps };
+  if (item === 'glow_gem') return { text: `Pick gem fruit for ${what}`, count, places: near('planter', t => cropOf(t) === 'gem') };
+  if (item === 'branch') return { text: `Collect branches for ${what}`, count, places: () => [] };
+  return { text: `Beat enemies for ${what}: they drop ${itemInfo(item).name.toLowerCase()}`, count, places: atImps };
+}
+/** Right after the first trail, one after the other: the Cloth Heart, which brings people to more imps, and another patch. Its pocket comes with the level after that. Whoever is further than that needs neither. */
+function patchGoals(game: Game, told: GoalsNews): Goal[] {
+  if (told.won || standingOf(game).level > 2 || !canSew(game) || !EASY.every(r => game.recipes.has(r))) return [];
+  const { bag } = game, hasHeart = () => Boolean(game.bag.cloth_heart || game.bag.quilted_heart || game.bag.gem_heart), heart = itemInfo('cloth_heart').name;
+  if (!hasHeart()) return [{ ...sewNext(game, ['cloth_heart'], `Craft a ${heart} at your workbench`, `a ${heart}`), done: false, id: 'heart', reached: hasHeart, about: 'now.patch' }];
+  return patchesIn(game) < 3 && !bag.fire_patch ? [{ ...sewNext(game, EASY, 'Craft another patch at your workbench', 'another patch'), done: false, id: 'patch', reached: () => patchesIn(game) >= 3, about: 'now.patch' }] : [];
+}
+/** Whether someone has been in the Mushroom Hollow's puzzle already, or is far enough for it anyway. */
+const isBeyond = (game: Game, told: GoalsNews) => told.won || Boolean(game.bag.waking_coal) || standingOf(game).level > 2;
+/** What there is to do after the first trail, mostly one thing after the other, because four goals at once were too many to begin with. Nothing is locked by it: whoever does something else first finds that it is done. */
+function onward(game: Game, told: GoalsNews): Goal[] {
+  const patches = patchGoals(game, told), { level } = standingOf(game), farm = level > 1 || (told.farm && told.farm !== 'pick') ? farmGoal(game, told) : [];
+  if (patches.length) return [...patches, ...farm];
+  if (level === 1 && !told.won) return [...shrineGoal(game), ...farm];
+  const roles = rolesGoal(game), open = roles.every(goal => goal.done) || isBeyond(game, told);
+  return [...shrineGoal(game), ...roles, ...(open ? nextLight(game, told) : []), ...farm];
+}
 /** After it: a first piece for one of the two other roles. */
 function rolesGoal(game: Game): Goal[] {
   const { recipes, bag } = FROM_MANTIS.recipes.every(r => game.recipes.has(r)) ? { recipes: FROM_MANTIS.recipes, bag: game.bag } : { recipes: [], bag: game.bag };
-  return recipes.length ? [{ text: `Craft an ${itemInfo(recipes[0]!).name} or a ${itemInfo(recipes[1]!).name}`, done: Boolean(bag.acorn_shield || bag.bloom_staff), id: 'roles', about: 'now.roles', places: () => [] }] : [];
+  return recipes.length ? [{ text: `Explore what else you can craft, like an ${itemInfo(recipes[0]!).name} or a ${itemInfo(recipes[1]!).name}`, done: Boolean(bag.acorn_shield || bag.bloom_staff), id: 'roles', about: 'now.roles', places: () => [] }] : [];
 }
 /** The level that the goal was about, and when it was last seen so. How long it shows its tick after that, in milliseconds. */
 const LEVELED = new WeakMap<Game, { level: number; at: number }>(), TICKED = 6000;
@@ -102,6 +137,9 @@ function shrineGoal(game: Game): Goal[] {
   if (!last || (justNow && now - last.at > TICKED)) LEVELED.set(game, { level, at: now }); else if (!justNow) last.at = now;
   // The one just used gets its tick, and the next is another goal. In the playtest the same goal stood there again at once, as if nothing had happened.
   const used: Goal[] = justNow && now - last.at <= TICKED ? [{ text: 'Level up at a shrine', done: true, id: `shrine${last.level}`, places: () => [] }] : [];
+  // The very first level has its goal before there is enough XP for it, so that people know what it is for.
+  const { have, needs } = standingOf(game);
+  if (!shrine && level === 1 && game.intro) return [...used, { text: 'Earn XP, then level up at a shrine', count: `${Math.min(have, needs)}/${needs}`, done: false, id: 'shrine1', reached: () => standingOf(game).level > 1, about: 'now.xp', places: () => [] }];
   return shrine ? [...used, { text: level > 1 ? 'Level up again, at another shrine' : 'Level up at a shrine', done: false, id: `shrine${level}`, reached: () => standingOf(game).level > level, about: 'now.shrine', places: () => [{ x: shrine.x, z: shrine.z, wide: 2.2, ...STARS }] }] : used;
 }
 /** Where to go for a puzzle that lies in the ground: its sign while it sleeps, the puzzle itself, and then its cave. null where puzzles stand in the open. */
@@ -379,9 +417,9 @@ const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{
 export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...marketGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
 function usualGoals(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {
-    const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...shrineGoal(game), ...rolesGoal(game), ...nextLight(game, told), ...farmGoal(game, told)];
-    // Sewing is only one of the goals there: nobody needs the Patchwork to go on.
-    return [...lightsGoal(game, told), ...(step === 'done' ? [] : onIntro(game, step)), ...(step === 'done' || step === 'sew' || isFarther(game, told) ? after() : [])];
+    const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...onward(game, told)];
+    // Sewing comes first, but nobody needs the Patchwork to go on: whoever makes another patch or levels up instead goes on too.
+    return [...lightsGoal(game, told), ...(step === 'done' ? [] : onIntro(game, step)), ...(step === 'done' || (step === 'sew' && (patchesIn(game) > 1 || standingOf(game).level > 1)) || isFarther(game, told) ? after() : [])];
   }
   if (told.guide) return onTrail(game, told.guide);
   const things = [...game.land.things.values()], puzzles = things.filter(t => t.kind === 'garden' || t.kind === 'cairns'), solved = puzzles.filter(t => t.state.solved === true).length;
