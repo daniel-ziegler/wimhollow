@@ -83,7 +83,7 @@ export interface PieceInfo {
   shades?: number;
   /** Can be turned over, and then does the opposite: less grudge instead of more, or a smaller pool that fills faster. */
   over?: true;
-  /** Connectors for spirit energy: it goes on through them, and only through them. They do nothing else. */
+  /** Connectors for spirit energy: it goes on through them, as through the patches of a chain. They do nothing else. */
   conducts?: true;
   charm?: true;
   copies?: true;
@@ -426,6 +426,8 @@ function helps({ item, element }: Core, { efficacy = 0, stronger = 0, quicker = 
   if (steals || crits || finishes || finales || opens || mirrors || giant || ticks) return wearOf(item) === 'weapon';
   return quicker > 0 || !!twice || !!mends || ((wearOf(item) !== 'boots' || element) && (efficacy > 0 || stronger > 0 || bigger > 0 || grudge !== 0));
 }
+/** What spirit energy goes on through: connectors, and every patch of a chain, whether it uses any itself or not. */
+export const feeds = (item: ItemId): boolean => !!PIECES[item]?.conducts || !!PIECES[item]?.chain;
 /** What a patch draws from the pendant each time it does something, or 0. With the newer kind of gear only. */
 export function drawOf(item: ItemId): number {
   const does = PIECES[item]?.chain?.does;
@@ -530,14 +532,14 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
   infos.forEach(({ sewn }, id) => { if (sewn && 'area' in sewn && sewn.smothers) for (const o of inside(id, touch)) if (!infos[o]!.free && pieces[o]!.item !== pieces[id]!.item) off.set(o, id); });
   const stopped = new Set(off.keys());
   infos.forEach((_, id) => { const sewn = sewnOf(id), o = sewn && 'push' in sewn && !stopped.has(id) ? sharp(id) : null; if (o !== null && !infos[o]!.free && pieces[o]!.item !== pieces[id]!.item && !off.has(o)) off.set(o, id); });
-  // Then spirit energy. It goes from the pendant into whatever touches it, and on through connectors only: a patch that uses energy passes none on. This is the only place that says how patches connect.
+  // Then spirit energy. It goes from the pendant into whatever touches it, and on through connectors and the patches of chains, so one connected patch feeds the whole chain. This is the only place that says how patches connect.
   const flows: Flow[] = [];
   if (SPIRIT.on && !wired) {
     const source = pieces.findIndex(p => energyIn(p.item)), wet = new Set([source]);
     const thirsty = pieces.map((_, id) => id).filter(id => !off.has(id) && drawOf(pieces[id]!.item) > 0);
-    if (source >= 0) for (const from of wet) if (from === source || infos[from]!.conducts) for (const [x, y] of cells[from]!) WAYS.forEach(([dx, dy], way) => {
+    if (source >= 0) for (const from of wet) for (const [x, y] of cells[from]!) WAYS.forEach(([dx, dy], way) => {
       const to = inField([x + dx, y + dy]) ? owner.get(keyOf(x + dx, y + dy)) : undefined;
-      if (to === undefined || wet.has(to) || off.has(to) || !(infos[to]!.conducts || thirsty.includes(to))) return;
+      if (to === undefined || wet.has(to) || off.has(to) || !feeds(pieces[to]!.item)) return;
       wet.add(to); flows.push({ from, to, x, y, way, draws: drawOf(pieces[to]!.item) });
     });
     for (const id of thirsty) if (!wet.has(id)) off.set(id, id);
