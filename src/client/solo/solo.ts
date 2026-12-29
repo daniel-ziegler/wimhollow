@@ -3,6 +3,7 @@
 import { START } from '../address';
 import { STEP_MS } from '../../rules/config';
 import { WAS_RESET, WAS_RETURNED } from '../../rules/features/testing';
+import type { Difficulty } from '../../rules/features/difficulty';
 import type { Picks } from '../../rules/features/look';
 import { ADVENTURES, HOME, isLandName, LANDS, type LandName } from '../../rules/lands';
 import type { WorldMap } from '../../rules/map';
@@ -50,6 +51,10 @@ export class Solo {
   constructor(private readonly id: string, private readonly map: WorldMap, private readonly landName: LandName, private readonly events: Events) {
     void this.open().catch((error: unknown) => this.refused(error));
   }
+
+  /** How hard fights are, for the menu. */
+  get difficulty(): Difficulty { return this.room?.difficulty ?? 'normal'; }
+  set difficulty(to: Difficulty) { if (this.room && !this.over) this.room.difficulty = to; }
 
   send(message: ClientMessage): boolean {
     if (!this.guest || this.over) return false;
