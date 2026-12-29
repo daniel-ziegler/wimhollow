@@ -156,7 +156,8 @@ function* placeShrines(adventure: Adventure): Generator<void, void> {
   }
   for (const biome of BIOMES) {
     const note = `levels:placed:${biome.id}`;
-    if (adventure.recall(note) || !biome.has(adventure.land)) continue;
+    // One that is noted but has none is looked at again: the Hollow of the divided land got none for a while, because its bridges weren't counted as ground.
+    if ((adventure.recall(note) && adventure.thingsOf('shrine').some(s => nameOf(s).startsWith(biome.id))) || !biome.has(adventure.land)) continue;
     (yield* shrineSpots(adventure, biome, adventure.thingsOf('shrine'))).forEach(({ x, z }, i) => {
       for (const [dx, dz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]] as const) adventure.clearGround(x + dx, z + dz);
       adventure.add('shrine', x, z, { name: `${biome.id}${i + 1}` });
