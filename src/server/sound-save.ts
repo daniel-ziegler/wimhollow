@@ -24,3 +24,13 @@ export class SoundSave {
     return true;
   }
 }
+
+/** What the Durable Object that is named `sounds` answers. index.ts has already checked who asks. */
+export async function answerSounds(sounds: SoundSave, request: Request): Promise<Response> {
+  const query = new URL(request.url).searchParams, headers = { 'Cache-Control': 'no-store' };
+  if (request.method === 'POST') { const kept = sounds.add(query.get('id'), new Uint8Array(await request.arrayBuffer())); return Response.json(kept ? sounds.list() : { state: 'not-kept' }, { status: kept ? 200 : 400, headers }); }
+  if (!query.has('n')) return Response.json(sounds.list(), { headers });
+  // A number never gets another sound, so a browser asks for each only once.
+  const mp3 = sounds.file(Number(query.get('n')) || 0);
+  return mp3 === null ? Response.json({ state: 'not-found' }, { status: 404, headers }) : new Response(Uint8Array.from(atob(mp3), c => c.charCodeAt(0)), { headers: { 'Cache-Control': 'private, max-age=31536000, immutable', 'Content-Type': 'audio/mpeg', 'Cross-Origin-Resource-Policy': 'same-origin', 'X-Content-Type-Options': 'nosniff' } });
+}
