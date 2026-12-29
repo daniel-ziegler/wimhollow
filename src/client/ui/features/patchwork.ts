@@ -132,7 +132,7 @@ function sunny(cells: readonly Cell[], much: number): string {
 function currents(pieces: readonly Placed[], { flows, cores }: Working): string {
   const kind = cores.pendant && energyIn(cores.pendant.item);
   if (!kind || !flows.length) return '';
-  return `<g class="flows ${kind}">${flows.map(f => f.to).map(id => edgeLit(cellsOf(pieces[id]!))).join('')}${flows.map(f => `<g transform="${over(f)}">${bridge}</g>`).join('')}</g>`;
+  return `<g class="flows ${kind}">${flows.map(f => f.to).map(id => edgeLit(pieces[id]!.item, cellsOf(pieces[id]!))).join('')}${flows.map(f => `<g transform="${over(f)}">${bridge}</g>`).join('')}</g>`;
 }
 /** A patch that uses energy and isn't connected: a drop with nothing in it. */
 const dry = (cells: readonly Cell[]) => { const x = cells.reduce((n, c) => n + c[0] + 0.5, 0) / cells.length * Q, y = cells.reduce((n, c) => n + c[1] + 0.5, 0) / cells.length * Q; return `<g class="dry" transform="translate(${x} ${y})"><circle r="19" fill="#fff3da" stroke="${LINE}" stroke-width="3"/><path d="M0 -12C5 -5 9 -1 9 4A9 9 0 0 1 -9 4C-9 -1 -5 -5 0 -12Z" fill="none" stroke="#8d8398" stroke-width="3.4" stroke-linejoin="round"/><path d="M-11 11L11 -11" stroke="${BACK.pays}" stroke-width="4.6" stroke-linecap="round"/></g>`; };

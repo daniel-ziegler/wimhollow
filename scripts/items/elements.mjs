@@ -1,20 +1,11 @@
-// "node scripts/items/elements.mjs" draws the pictures of the element patches: a round button of felt in the element's color, with a face, and its sign on top.
-// It also draws the two pendants with spirit energy, the patches that cast a spell, those for cooldowns, and those that make room for more patches. With names, such as fire_patch, it draws only those. A new element needs a line in LOOKS. It needs Playwright with Chromium, which cloud sessions have.
+// "node scripts/items/elements.mjs" draws the pictures of the element patches: the sign of the element itself, cut out of felt, with a face in it. No two have the same outline.
+// It also draws the two pendants with spirit energy, the patches that cast a spell, those for cooldowns, and those that make room for more patches. With names, such as fire_patch, it draws only those. A new element needs a line in SIGNS. It needs Playwright with Chromium, which cloud sessions have.
 import { execSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const INK = '#4b2f3f', THREAD = '#fff3d6';
-/** felt, rim: the button. sign: what grows out of it, in a field of 256 by 256 with the button's middle at 128, 160. */
-const LOOKS = {
-  fire: { felt: '#f0743a', rim: '#cf5426', sign: `<path d="M128 12c10 22 36 34 34 62c-1 20-16 32-34 32s-34-13-34-33c0-16 10-22 14-36c5 6 8 9 10 14c8-10 12-24 10-39Z" fill="#ff9a3c"/><path d="M129 58c4 10 15 15 14 28c-1 9-7 14-15 14s-15-6-15-14c0-10 12-15 16-28Z" fill="#ffdf6a"/>` },
-  lightning: { felt: '#8d7bd0', rim: '#6d5fb4', sign: `<path d="M146 8L92 66h30l-14 44l58-62h-32Z" fill="#ffc93f"/>` },
-  life: { felt: '#6fbb5a', rim: '#4b9a45', sign: `<path d="M128 100C70 100 50 62 52 30c44-2 76 22 76 70Z" fill="#a6dc7e"/><path d="M128 100c58 0 78-38 76-70c-44-2-76 22-76 70Z" fill="#8bcf68"/><path d="M118 86C104 66 88 52 70 44M138 86c14-20 30-34 48-42" fill="none" stroke="${THREAD}" stroke-width="4" stroke-dasharray="9 7" stroke-linecap="round"/>` },
-  wind: { felt: '#6cc7bd', rim: '#3f9a94', sign: `<path d="M48 78h104c26 0 30-38 4-40c-14-1-20 12-13 20" fill="none" stroke-width="30"/><path d="M48 78h104c26 0 30-38 4-40c-14-1-20 12-13 20" fill="none" stroke="#f2fffa" stroke-width="16"/><path d="M96 44h22" stroke-width="26"/><path d="M96 44h22" stroke="#f2fffa" stroke-width="12"/>` },
-  shadow: { felt: '#5b3788', rim: '#3a2159', sign: `<path d="M148 6a38 38 0 1 0 18 62a31 31 0 1 1-18-62Z" fill="#a65fe0"/>` },
-  radiance: { felt: '#f6c343', rim: '#d9992b', sign: `<path d="M128 6l11 22 23-11-4 25 25 3-18 17 14 20H77l14-20-18-17 25-3-4-25 23 11Z" fill="#ffe27a"/><circle cx="128" cy="58" r="20" fill="#fff6cf"/>` },
-};
 /** Two threads that go over and under each other, with a knot and loose ends at both sides. */
 const braid = colors => {
   const at = (x, s) => 62 + s * 17 * Math.sin((x - 40) / 176 * 3 * Math.PI), way = (from, to, s) => Array.from({ length: 13 }, (_, i) => { const x = from + (to - from) * i / 12; return `${i ? 'L' : 'M'}${x.toFixed(1)} ${at(x, s).toFixed(1)}`; }).join('');
@@ -25,7 +16,8 @@ const braid = colors => {
   // The dot at the top leaves room for the outline, which the felt would cut off otherwise.
   return `<path d="M128 14v1" stroke="none"/>${pieces}${ends}`;
 };
-/** Those that change what elements do: more stacks, friends, and another way to burn. */
+/** Round buttons of felt with a face, and a sign on top. felt, rim: the button. sign: what grows out of it, in a field of 256 by 256 with the button's middle at 128, 160.
+ * Those that change what elements do: more stacks, friends, and another way to burn. */
 const PLAIN = {
   friendship_braid: { felt: '#f4b6bc', rim: '#cf7f8c', sign: braid(['#f0743a', '#6cc7bd']) },
   acorn_cup: { felt: '#c98a5a', rim: '#96603f', sign: `<path d="M74 40c4 40 26 56 54 56s50-16 54-56Z" fill="#a0683c"/><path d="M90 58h76M100 76h56" stroke="${THREAD}" stroke-width="4" stroke-dasharray="9 7"/><path d="M70 40h116" stroke-width="16" stroke="${INK}"/><path d="M72 40h112" stroke="#c99a63" stroke-width="7"/>` },
@@ -54,8 +46,18 @@ ${[-1, 1].map(s => `<ellipse cx="${128 + s * 44}" cy="182" rx="12" ry="9" fill="
 <path d="M115 178q13 14 26 0" fill="none" stroke="#2a1c2e" stroke-width="5" stroke-linecap="round"/></svg>`;
 
 /** A whole figure cut out of felt, with the face wherever it has room. face: its middle and its size. */
-const figure = (cut, thread, [x, y, size], over = '') => `${svg(LOOKS.fire).split('<g filter')[0]}<g filter="url(#felt)"><g stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">${cut}</g></g>
+const figure = (cut, thread, [x, y, size], over = '') => `${svg(PLAIN.frog).split('<g filter')[0]}<g filter="url(#felt)"><g stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">${cut}</g></g>
 <g fill="none" stroke="${THREAD}" stroke-width="4" stroke-dasharray="10 7" stroke-linecap="round">${thread}</g>${over}<g transform="translate(${x} ${y}) scale(${size})">${[-1, 1].map(s => `<ellipse cx="${s * 40}" cy="16" rx="11" ry="8" fill="#ff9db0" opacity=".9"/><circle cx="${s * 24}" r="10" fill="#2a1c2e"/><circle cx="${s * 24 + 3.5}" cy="-4" r="3.8" fill="#fff"/>`).join('')}<path d="M-11 12q11 11 22 0" fill="none" stroke="#2a1c2e" stroke-width="5" stroke-linecap="round"/></g></svg>`;
+/** The element patches: a flame, a bolt, a sprout, a gust, a moon and a sun. */
+const SIGNS = {
+  fire: figure(`<path d="M134 8C142 50 218 82 218 160C218 212 180 246 128 246S38 212 38 158C38 122 58 100 68 68C86 78 96 90 100 106C122 82 134 50 134 8Z" fill="#f0743a"/><path d="M132 92C138 122 182 136 182 178C182 212 160 232 128 232S74 212 74 178C74 154 90 142 98 126C106 132 110 138 112 146C124 132 132 114 132 92Z" fill="#ffc93f" stroke-width="5"/>`, '', [128, 184, 0.95]),
+  lightning: figure(`<path d="M160 6L34 146H98L72 250L222 104H152L190 6Z" fill="#ffd23f"/>`, '<path d="M164 24L62 134M118 140L96 206L188 118"/>', [126, 118, 0.82]),
+  life: figure(`<path d="M128 142C64 146 22 106 20 28C92 26 130 66 128 142Z" fill="#a6dc7e"/><path d="M128 142C192 146 234 106 236 28C164 26 126 66 128 142Z" fill="#8bcf68"/><path d="M128 116C172 116 200 146 200 184S172 248 128 248S56 222 56 184S84 116 128 116Z" fill="#6fbb5a"/>`, '<path d="M112 116C94 84 68 60 42 48M144 116C162 84 188 60 214 48"/>', [128, 186, 1.05]),
+  // The dots leave room for the outline, which the felt would cut off otherwise.
+  wind: figure(`<path d="M10 20v1M246 244v1" stroke="none"/><path d="M128 92H34M112 146H18M136 200H52" stroke-width="42"/><path d="M160 66C160 20 98 14 92 48" fill="none" stroke-width="42"/><circle cx="160" cy="142" r="80" fill="#6cc7bd"/><path d="M128 92H34M112 146H18M136 200H52M160 70C160 20 98 14 92 48" fill="none" stroke="#d8f8ef" stroke-width="28"/><circle cx="160" cy="142" r="73" fill="#a9ecdd" stroke="none"/>`, '<path d="M206 142A46 46 0 1 1 160 96C196 92 214 116 210 128"/>', [160, 144, 1]),
+  shadow: figure(`<path d="M168 12C96 0 24 54 24 132S92 250 160 240C196 236 222 214 234 186C196 200 150 186 134 146C116 100 128 46 168 12Z" fill="#b983ee"/><path d="M206 52l8 20 20 8-20 8-8 20-8-20-20-8 20-8Z" fill="#ffe27a" stroke-width="5"/>`, '<path d="M134 24C78 28 42 76 42 132S86 226 146 226"/>', [84, 142, 0.85]),
+  radiance: figure(`<path d="${Array.from({ length: 24 }, (_, i) => { const a = i * Math.PI / 12, r = i % 2 ? 86 : 122; return `${i ? 'L' : 'M'}${(128 + Math.sin(a) * r).toFixed(1)} ${(128 - Math.cos(a) * r).toFixed(1)}`; }).join('')}Z" fill="#ffc93f"/><circle cx="128" cy="128" r="70" fill="#fff0a6" stroke-width="5"/>`, '', [128, 124, 1.15]),
+};
 /** Those for cooldowns: glass with sand that runs, and a small house whose bird looks out. */
 const CLOCKS = {
   hourglass: figure(`<path d="M66 44V212M190 44V212" stroke-width="22"/><path d="M66 44V212M190 44V212" stroke="#f2b63d" stroke-width="10"/><path d="M78 40H178C180 88 150 108 138 128C150 148 180 168 178 216H78C76 168 106 148 118 128C106 108 76 88 78 40Z" fill="#d9f3fa"/><path d="M96 92H160C152 108 140 116 133 128V176C152 180 168 192 172 214H84C88 192 104 180 123 176V128C116 116 104 108 96 92Z" fill="#ffc93f" stroke-width="4"/><rect x="42" y="14" width="172" height="34" rx="15" fill="#c98a5a"/><rect x="42" y="208" width="172" height="34" rx="15" fill="#c98a5a"/>`, '<path d="M56 31H200M56 225H200"/>', [128, 64, 0.72]),
@@ -101,7 +103,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url)), find = createReq
 let playwright;
 try { playwright = find('playwright'); } catch { playwright = find(`${execSync('npm root -g', { encoding: 'utf8' }).trim()}/playwright`); }
 const browser = await playwright.chromium.launch(), page = await browser.newPage();
-const all = { ...Object.fromEntries([...Object.entries(LOOKS).map(([e, look]) => [`${e}_patch`, svg(look)]), ...Object.entries(PLAIN).map(([item, look]) => [item, svg(look)])]), ...PENDANTS, ...SPELLS, ...STRINGS, ...CLOCKS, ...ROOMS };
+const all = { ...Object.fromEntries([...Object.entries(SIGNS).map(([e, look]) => [`${e}_patch`, look]), ...Object.entries(PLAIN).map(([item, look]) => [item, svg(look)])]), ...PENDANTS, ...SPELLS, ...STRINGS, ...CLOCKS, ...ROOMS };
 for (const item of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(all)) {
   const url = await page.evaluate(async src => {
     const image = new Image(); image.src = `data:image/svg+xml,${encodeURIComponent(src)}`; await image.decode();

@@ -3,20 +3,24 @@
 import { TESTS_PATH, type OpenTest } from '../../rules/notes';
 import { VERSION, fetchPage, reloadBehindPicture } from '../still';
 import { onAnswered, onOpened, openEntry } from './answered';
+import { REST } from '../address';
 import { hasSetup, setupNow } from './setup';
-import { sidesOn } from './sides';
-import { ALSO, attempt, chosen, CRAFT, heard, keepSaid, LIST, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
+import { sidesOn as sides } from './sides';
+import { ALSO, attempt, chosen, heard, keepSaid, LIST, PAGE, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
 import { keptHere } from './pane';
 import { hands } from '../hands';
 import './newer.css';
 
-const ASKS_MS = 15_000, TESTS_MS = 60_000, TICK_MS = 1000, TRYING = 'trying-now', BEFORE = `tried-before${CRAFT}`, HIDES = 'KeyH', ABOUT = 'about-open', NEWS = 4, STEPS = 30, UNDO_MS = 6000, SETTLES_MS = 600;
+const ASKS_MS = 15_000, TESTS_MS = 60_000, TICK_MS = 1000, TRYING = 'trying-now', BEFORE = `tried-before-${PAGE}`, HIDES = 'KeyH', ABOUT = 'about-open', NEWS = 4, STEPS = 30, UNDO_MS = 6000, SETTLES_MS = 600;
 const GOOD = 'Feels good', NOT_YET = 'Not yet', ALREADY = 'Already answered', HOST = 'Tobias';
 const STATES: Record<State, string> = { new: 'Not tried', changed: 'Changed since your feedback', tried: 'Tried, no feedback yet', done: '' }, TESTS = { running: 'Early, still being tested', done: 'Tested' };
+/** Whether this page has a list to go through. */
+const sidesOn = () => REST !== null || sides();
+const WHERE = { prototype: 'Already in the prototype', lab: 'Only in the lab so far' };
 /** Here the list lies over the game, so it closes once something is chosen. */
 const SMALL = matchMedia('(max-width: 740px), (max-height: 500px)');
 interface Offered { id: string; name: string; round?: number }
-interface Version { build: string; made: number; pull: { title: string } | null; fresh?: Offered[]; craft?: Offered[]; merged?: (typeof __MERGED__)[number][] }
+interface Version { build: string; made: number; pull: { title: string } | null; fresh?: Offered[]; craft?: Offered[]; rest?: Offered[]; merged?: (typeof __MERGED__)[number][] }
 interface Around {
   at(): { x: number; z: number }; name(): string;
   /** What somebody commented on and what this version may answer. */ answers(made: number): { title: string; entry: string }[]; /** An entry was answered, so a comment about it is too. */ settled(entry: string): void;
@@ -32,7 +36,7 @@ export class Newer {
   private readonly button = make('button', 'latest', 'Load the latest');
   private readonly list = make('div', 'list');
   /** What the one in the bar is about, under it. It stays open from one entry to the next. */
-  private readonly about = make('div', 'about'); private told = keptHere.read<boolean>(ABOUT) ?? false; private tells = '';
+  private readonly about = make('div', 'about'); private told = keptHere.read<boolean>(ABOUT) ?? REST !== null; private tells = '';
   private readonly back = make('button', '', 'Show tools');
   /** What "Load the latest" brings. */
   private brings: string[] = [];
@@ -61,13 +65,16 @@ export class Newer {
     // What stands below moves down as far as this grows (newer.css).
     const grows = new ResizeObserver(() => document.body.style.setProperty('--newer', `${bar.offsetHeight + (this.about.isConnected ? this.about.offsetHeight + 6 : 0)}px`)); grows.observe(bar); grows.observe(this.about);
     for (const type of ['pointerdown', 'wheel'] as const) box.addEventListener(type, e => e.stopPropagation());
+    if (REST !== null) document.body.classList.add('trying-rest');
     if (sidesOn()) {
       onAnswered(() => this.show());
       this.page = openEntry()?.id ?? new URLSearchParams(location.search).get('about') ?? '';
       // What the page has set up goes first, also one that was answered already: the bar never names anything else. After a reload it is still the same one, also when its gear was changed.
-      const again = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload' && sessionStorage.getItem(`${TRYING}${CRAFT}`), id = openEntry()?.id || again || this.page, open = LIST.find(f => f.id === id);
+      const again = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload' && sessionStorage.getItem(`${TRYING}-${PAGE}`), id = REST ?? (openEntry()?.id || again || this.page), open = LIST.find(f => f.id === id);
       if (open) this.take(open);
-      onOpened(() => { const entry = openEntry(), f = entry && LIST.find(l => l.id === entry.id); if (f && f.id !== this.page) { this.page = f.id; this.take(f); } this.show(); });
+      // So that loading it again, or passing the link on, comes back to this one.
+      if (REST !== null) { const here = new URL(location.href); here.searchParams.set('item', REST); history.replaceState(null, '', here); }
+      else onOpened(() => { const entry = openEntry(), f = entry && LIST.find(l => l.id === entry.id); if (f && f.id !== this.page) { this.page = f.id; this.take(f); } this.show(); });
       this.show();
       window.addEventListener('keydown', e => { if (e.code === HIDES && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLElement && e.target.matches('input:not([type="range"], [type="checkbox"]), textarea, select, [contenteditable]'))) this.hide(!document.body.classList.contains('only-play')); });
     } else bar.hidden = true;
@@ -93,9 +100,9 @@ export class Newer {
     this.trying = false; this.begin(f);
   }
   private following(now: ToTry) { const left = waiting(), at = LIST.indexOf(now); return left.find(f => LIST.indexOf(f) > at) ?? left.find(f => f !== now); }
-  private take(f: ToTry) { if (this.trying && this.now && this.now !== f) this.leaves(this.now); this.now = f; this.trying = true; this.after = null; sessionStorage.setItem(`${TRYING}${CRAFT}`, f.id); }
+  private take(f: ToTry) { if (this.trying && this.now && this.now !== f) this.leaves(this.now); this.now = f; this.trying = true; this.after = null; sessionStorage.setItem(`${TRYING}-${PAGE}`, f.id); }
   /** Nothing is being tried any more, so the next one from the top is offered. */
-  private next() { this.now = waiting()[0] ?? null; this.trying = false; sessionStorage.removeItem(`${TRYING}${CRAFT}`); }
+  private next() { this.now = waiting()[0] ?? null; this.trying = false; sessionStorage.removeItem(`${TRYING}-${PAGE}`); }
   private tries(f: ToTry) { return this.press('Try it', `Try “${f.name}”`, () => this.begin(f)); }
   private answers(f: ToTry) {
     return [
@@ -136,7 +143,7 @@ export class Newer {
       ...(f.line ? [part('Try this', doing(f))] : []),
       ...(said && said !== ALREADY || comment ? [part('Your last feedback', ...(comment ? [`“${comment.text}”`] : [`“${said}”`]), ...(comment?.answer ? [`Claude: ${comment.answer}`] : []))] : []),
       ...(f.news.length ? [part('What changed', ...f.news.slice(0, NEWS).map(n => `${n.title} (${day(n.at)})`))] : []),
-      make('small', '', [f.tests && TESTS[f.tests], f.by && f.by !== HOST && `By ${f.by}`, 'N writes a note about it'].filter(Boolean).join(' · ')));
+      make('small', '', [f.tests && TESTS[f.tests], f.by && f.by !== HOST && `By ${f.by}`, f.where && WHERE[f.where], 'N writes a note about it'].filter(Boolean).join(' · ')));
     if (this.tells !== f.id) { this.tells = f.id; about.scrollTop = 0; }
   }
 
@@ -221,13 +228,13 @@ export class Newer {
       if (this.now && !this.trying && stateOf(this.now) === 'done') this.now = null; this.show(); } } catch { /* the next time */ }
   }
   private async ask() {
-    if (!hasSetup() && sidesOn()) return;
+    if (!hasSetup() && sides()) return;
     try {
       const version = await (await fetch(VERSION, { cache: 'no-store' })).json() as Version;
       if (!(version.made > __MADE__) || version.build === __BUILD__ || version.build === this.version?.build || this.loading) return;
       this.version = version;
       const known = new Set(__MERGED__.map(m => m.n)), merged = (version.merged ?? []).filter(m => !known.has(m.n) && (known.size > 0 || m.at > __MADE__) && (!sidesOn() || showsHere(m)));
-      const fresh = sidesOn() ? ((CRAFT ? version.craft : version.fresh) ?? []).filter(f => !LIST.some(l => l.id === f.id && l.round >= (f.round ?? 0))) : [];
+      const fresh = sidesOn() ? (version[PAGE === 'feel' ? 'fresh' : PAGE] ?? []).filter(f => !LIST.some(l => l.id === f.id && l.round >= (f.round ?? 0))) : [];
       const what = [...this.around.answers(version.made).filter(a => !fresh.some(f => f.id === a.entry)).map(a => a.title), ...fresh.map(f => f.name), ...merged.filter(m => !m.brings.some(id => fresh.some(f => f.id === id))).map(m => m.title)];
       // Something that can't be noticed here only waits in the list. Without a history nobody can tell.
       if (!what.length && version.merged?.length) return;
@@ -249,7 +256,7 @@ export class Newer {
     this.loading = false; this.button.textContent = 'Not there yet. Try again';
   }
   private leave(reload: () => void) {
-    const link = setupNow()?.link;
+    const link = REST === null && setupNow()?.link;
     this.go = false;
     if (link) { const { x, z } = this.around.at(), to = new URL(link, location.origin); to.searchParams.set('at', `${x.toFixed(1)},${z.toFixed(1)}`); history.replaceState(null, '', `${to.pathname}${to.search}`); }
     reload();

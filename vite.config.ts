@@ -70,9 +70,9 @@ const versionFile: Plugin = {
   name: 'version-file',
   async generateBundle() {
     // What is new on ?test=feel, so that a page from before can say it.
-    const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts'), { module: { FRESH_CRAFT } } = await runnerImport<typeof import('./src/client/fresh-craft')>('./src/client/fresh-craft.ts');
+    const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts'), { module: { FRESH_CRAFT } } = await runnerImport<typeof import('./src/client/fresh-craft')>('./src/client/fresh-craft.ts'), { module: { FRESH_REST } } = await runnerImport<typeof import('./src/client/fresh-rest')>('./src/client/fresh-rest.ts');
     const names = (list: readonly { id: string; name: string; old?: true; round?: number }[]) => list.filter(f => !f.old).map(({ id, name, round }) => ({ id, name, round }));
-    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: alpha ? [] : names(FRESH), craft: alpha ? [] : names(FRESH_CRAFT), merged }) });
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: alpha ? [] : names(FRESH), craft: alpha ? [] : names(FRESH_CRAFT), rest: alpha ? [] : names(FRESH_REST), merged }) });
   },
 };
 

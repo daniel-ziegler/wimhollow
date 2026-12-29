@@ -15,7 +15,7 @@ const CLASSES: { readonly [I in ItemId]?: string } = {
 export function classOf(item: ItemId): string {
   const piece = pieceOf(item), { group, wear } = itemInfo(item);
   if (piece && (!piece.free || piece.joins)) {
-    const { turns, health, chain, charm, sewn, braids, rooms } = piece, kind = KINDS[item], what = turns ? 'Element' : health ? 'Heart' : chain ? chain.starts ? 'Chain starter' : 'Chain' : !charm || braids || rooms ? 'Connector' : sewn && 'change' in sewn && !kind ? 'Area' : kind ? null : 'Charm', pockets = roomOf(item);
+    const { turns, health, chain, charm, sewn, braids, rooms } = piece, kind = KINDS[item], what = turns ? 'Element' : health ? 'Heart' : chain ? chain.starts ? 'Chain starter' : chain.does === 'casts' ? 'Spell' : 'Chain' : !charm || braids || rooms ? 'Connector' : sewn && 'change' in sewn && !kind ? 'Area' : kind ? null : 'Charm', pockets = roomOf(item);
     return [...(kind ? [KIND_NAMES[kind]] : []), ...(what ? [what] : []), pockets ? `${pockets} ${pockets === 1 ? 'pocket' : 'pockets'}` : 'no pocket'].join(' · ');
   }
   return wear ? WEAR[wear] : CLASSES[item] ?? (cropFrom(item) ? 'Seed' : isShining(item) ? 'Boosted dish' : isDishId(item) || item === 'fine_star_salad' ? 'Dish' : isFood(item) ? 'Food' : group === 'tools' ? 'Tool' : 'Material');
