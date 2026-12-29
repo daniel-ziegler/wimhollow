@@ -15,7 +15,7 @@ export const SHOWS: Record<Element, number> = { fire: 1, lightning: 1, life: 1, 
 const vertex = (place: string) => /* glsl */`${place}
 out vec3 vAt, vN, vSeen; void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vN = mat3(place)*normal; vSeen = mat3(viewMatrix)*vN; gl_Position = projectionMatrix*viewMatrix*w; }`;
 const FRAGMENT = /* glsl */`precision highp float; in vec3 vAt, vN, vSeen; out vec4 o; ${NOISE}
-uniform float uHas[6], uTime, uSeed, uStoked, uSolid; uniform vec4 uBody; uniform vec2 uTurn; uniform vec3 uTones[18];
+uniform float uHas[6], uTime, uSeed, uStoked, uSolid, uHeld; uniform vec4 uBody; uniform vec2 uTurn; uniform vec3 uTones[18];
 float n3(vec3 p) { float z = floor(p.z), f = p.z - z; f = f*f*(3. - 2.*f); return mix(ns(p.xy + z*vec2(17.3, 9.1)), ns(p.xy + (z + 1.)*vec2(17.3, 9.1)), f); }
 vec4 all = vec4(0.);
 void lay(vec3 c, float a) { all = vec4(mix(all.rgb, c, a/max(.001, a + all.a*(1. - a))), a + all.a*(1. - a)); }
@@ -52,9 +52,9 @@ void main() {
     if (in1 > -.12) lay(in1 > .16 ? uTones[17] : in1 > 0. ? uTones[16] : uTones[15], in1 > 0. ? .96 : .7);
     if (day) lay(uTones[17], .15*s);
   }
-  // Wind: bands of air that run around it, and get wider and longer. Around a fire they carry its flames along.
+  // Wind: bands of air that run around it, and get wider and longer. They close around it while they hold back its attack. Around a fire they carry its flames along.
   s = uHas[3]; if (s > .01) {
-    float lane = up*3.2 + around + .1*sin(around*12.566 + uTime*2.), row = floor(lane), f = abs(fract(lane) - .5), run = fract(around*1. + row*.37 - uTime*(.55 + .1*mod(row, 3.))), far = .22 + .55*s, wide = (.06 + .15*s)*smoothstep(0., .5, run/far)*smoothstep(1., .8, run/far);
+    float lane = up*3.2 + around + .1*sin(around*12.566 + uTime*2.), row = floor(lane), f = abs(fract(lane) - .5), run = fract(around*1. + row*.37 - uTime*(.55 + .1*mod(row, 3.))), far = min(.97, .22 + .55*s + .4*uHeld), wide = (.06 + .15*s)*(1. + .7*uHeld)*smoothstep(0., .5, run/far)*smoothstep(1., .8, run/far);
     if (run < far && f < wide) { float k = clamp(uStoked*3., 0., 1.); lay(f < wide*.5 ? mix(uTones[11], uTones[2], k) : f < wide*.8 ? mix(uTones[10], uTones[1], k) : mix(uTones[9], uTones[0], k), .95); }
   }
   // Lightning: a current that jumps from place to place. Shortly before it strikes, all of the body is under it.
@@ -71,7 +71,7 @@ const TONES: Record<Element, readonly [string, string, string]> = {
   fire: ['#d8401c', '#ff8a2a', '#ffe07a'], lightning: ['#24407e', '#7fd4ff', '#f4ffff'], life: ['#3f8f43', '#84cf55', '#d3f58c'], wind: ['#5cbdb2', '#bdf0e4', '#f7fffc'], shadow: ['#1a0a2c', '#5b2a8c', '#c46bff'], radiance: ['#f0a02c', '#ffd34f', '#fff8d2'],
 };
 const paint = (parts: boolean) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vertex(parts ? PARTS.place : '#define PLACE modelMatrix'), fragmentShader: FRAGMENT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3, defines: parts ? { ...PARTS.define } : {}, uniforms: {
-  ...(parts && PARTS.uniform()), uHas: { value: ELEMENT_IDS.map(() => 0) }, uTime: { value: 0 }, uSeed: { value: 0 }, uStoked: { value: 0 }, uSolid: { value: 1 }, uBody: { value: new THREE.Vector4() }, uTurn: { value: new THREE.Vector2(1, 0) }, uTones: { value: ELEMENT_IDS.flatMap(e => TONES[e].map(linear)) } } });
+  ...(parts && PARTS.uniform()), uHas: { value: ELEMENT_IDS.map(() => 0) }, uTime: { value: 0 }, uSeed: { value: 0 }, uStoked: { value: 0 }, uSolid: { value: 1 }, uHeld: { value: 0 }, uBody: { value: new THREE.Vector4() }, uTurn: { value: new THREE.Vector2(1, 0) }, uTones: { value: ELEMENT_IDS.flatMap(e => TONES[e].map(linear)) } } });
 /** For the loading screen, so that the first hit is no surprise for the graphics chip. */
 export const samples = () => [true, false].map(parts => new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), paint(parts)));
 
@@ -86,13 +86,14 @@ function dress(own: THREE.ShaderMaterial, wears: Wears | undefined, facing: numb
 
 /** On a small enemy. Its face stays clear, so that everybody sees what it is about to do. */
 export class Worn {
-  private readonly paint = paint(true); private readonly coats: readonly Fused[];
+  private readonly paint = paint(true); private readonly coats: readonly Fused[]; private held = 0; private last = 0;
   constructor(figure: THREE.Object3D, bare: readonly THREE.Object3D[] = []) {
     const clear = new Set<THREE.Object3D>(); for (const face of bare) face.traverse(o => clear.add(o));
     this.coats = cover(figure, this.paint, part => !clear.has(part));
     for (const c of this.coats) c.renderOrder = 1.9;
   }
-  frame(wears: Wears | undefined, facing: number, id: number, now: number) { const on = dress(this.paint, wears, facing, id % 7 * 3.1, now); for (const c of this.coats) c.on = on; }
+  /** held: how much wind holds back what it is about to do, from 0 to 1. */
+  frame(wears: Wears | undefined, facing: number, id: number, now: number, held = 0) { this.held += (held - this.held) * Math.min(1, (now - this.last) / 120); this.last = now; this.paint.uniforms.uHeld!.value = this.held; const on = dress(this.paint, wears, facing, id % 7 * 3.1, now); for (const c of this.coats) c.on = on; }
   dispose() { this.paint.dispose(); }
 }
 /** On a boss, whose parts are drawn one by one. */
