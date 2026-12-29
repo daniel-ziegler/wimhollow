@@ -58,7 +58,9 @@ export const WIM_LINES = {
   'new.imps': fresh('the first imps', 'Something prickly, up ahead. Rude little things.'),
   'new.mantis': fresh('the Seamantis', 'Shh. Somebody is sewing, up there.'),
 
-  'new.farm': { part: NEW, when: 'A little after the Seamantis, just before the first goal about farming and cooking comes up. He says it once', in: INTRO, text: 'Mmm, berries. They grow all along the paths. You could plant some. You could even cook some. I’d only watch, of course.' },
+  'new.soup': fresh('the smell of soup, once you could wake the Crusty One', 'Sniff. Sniff sniff. You smell that too?'),
+  'soup.near': { part: FREE, when: 'You come close to the mushroom cook for the first time', in: INTRO, text: 'Soup! Somebody makes SOUP!' },
+  'new.farm': { part: NEW, when: 'Once you know how to cook, just before the first goal about farming and cooking comes up. He says it once', in: INTRO, text: 'Mmm, berries. They grow all along the paths. You could plant some. You could even cook some. I’d only watch, of course.' },
 
   rain: { part: ANY, when: 'A few seconds after it starts to rain, the first time you are there for it. He says it once', in: GEAR, text: 'Mmm pitter-patter.' },
   revive: { part: ANY, when: 'You lost your last heart, and Wim brings you back', in: ALL, text: 'There you are. You went out like a candle. Please don’t do that again. I only just found you.' },
@@ -97,6 +99,8 @@ export const WIM_LINES = {
   'now.shrine': now('to level up at a shrine', 'You’re brighter than before. A shrine would like that.'),
   'now.roles': now('to make a shield or a staff', 'A shield or a staff? I’d pick one. You have the hands.'),
   'now.stones': now('the stacked stones', 'Somebody stacked stones in the Mushroom Hollow. They never finished. Rude.'),
+  'now.soup': now('to follow the smell of soup', 'Sniff, sniff. This way, this way.'),
+  'now.pot': now('the mushroom cook’s riddle', 'Three things go in. I would eat all of them.'),
   'now.coal': now('to wake the Crusty One', 'That coal is still warm. The Crusty One will wake for it.'),
   'now.old': now('the old puzzle that wakes once the Crusty One is beaten', 'Something old poked out of the grass down in the Hollow. It wasn’t me.'),
   'now.river': now('the canoe from the old cave, until someone rides it down the river', 'A canoe! It’ll like the river. I’ll sit at the front.'),
