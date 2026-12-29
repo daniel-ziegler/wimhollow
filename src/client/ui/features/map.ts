@@ -236,6 +236,19 @@ export const map: StartScreen = app => {
     return { x: c * RIGHT.x + d * DOWN.x, z: c * RIGHT.z + d * DOWN.z, scale };
   }
 
+  /** Sparks of Wim that rise and circle around the place it leads you to, over a soft light. now: in seconds. */
+  function sparkle(now: number) {
+    const light = pen.createRadialGradient(0, 0, 2, 0, 0, 17), ring = now * 1000 % NEXT.rings / NEXT.rings;
+    light.addColorStop(0, '#c9efffd0'); light.addColorStop(0.5, `${NEXT.blue}70`); light.addColorStop(1, `${NEXT.blue}00`);
+    pen.fillStyle = light; pen.beginPath(); pen.arc(0, 0, 17, 0, 7); pen.fill();
+    pen.beginPath(); pen.arc(0, 0, 6 + ring * 11, 0, 7); pen.globalAlpha = 1 - ring; pen.strokeStyle = '#e4f6ff'; pen.lineWidth = 2; pen.stroke(); pen.globalAlpha = 1;
+    for (let i = 0; i < 7; i++) {
+      const f = (now * 0.45 + i * 0.37) % 1, turn = i * 2.4 + now * 0.9, far = 11 - 5 * f, x = Math.cos(turn) * far, y = Math.sin(turn) * far * 0.7 + 5 - 13 * f, r = (1.6 + (i % 3) * 0.6) * Math.sin(Math.PI * Math.min(1, 0.15 + f * 0.85));
+      pen.beginPath(); pen.arc(x, y, r + 1, 0, 7); pen.fillStyle = '#2f86d8c0'; pen.fill();
+      pen.beginPath(); pen.arc(x, y, r, 0, 7); pen.fillStyle = i % 2 ? NEXT.blue : '#ffffff'; pen.fill();
+    }
+  }
+
   const size = sizeOf(canvas, () => draw());
   function draw() {
     const me = game.me, { wide, high } = size, sharp = Math.min(2, devicePixelRatio);
@@ -277,7 +290,7 @@ export const map: StartScreen = app => {
       const p = inside(spot(place), place.boss ? 14 : 11);
       // The small map shows only what is in its range, bosses too, and where you should go now. The big one shows them all until you zoom in.
       if (p.out && (!big || bigZoom > 1) && !place.wanted) continue;
-      const wide = 24 * (place.boss ? 1.1 : 0.85) * (big ? 1.15 : 0.9) * small * less;
+      const wide = 24 * (place.boss || place.go ? 1.1 : 0.85) * (big ? 1.15 : 0.9) * small * less;
       if (shown.some(o => Math.hypot(o.x - p.x, o.y - p.y) < (o.wide + wide) * (WHOLE && big ? 0.34 : 0.42))) continue;
       shown.push({ place, x: p.x, y: p.y, wide });
     }
@@ -294,6 +307,12 @@ export const map: StartScreen = app => {
         pen.beginPath(); pen.arc(0, 0, 2.1, 0, 7); pen.fillStyle = '#ffffff'; pen.fill();
       });
       shown.push({ place: { ...next, icon: 'shrine', name: 'Your next goal' }, x: p.x, y: p.y, wide: 20 * small });
+    }
+    const goal = wim.here ? wim.leadsTo : null;
+    if (goal) {
+      const p = inside(spot(goal), 13), now = calm.matches ? 0 : performance.now() / 1000;
+      sign(p, big ? 1.5 : 1, 0, () => sparkle(now));
+      shown.push({ place: { ...goal, icon: 'shrine', name: 'Wim is leading you here' }, x: p.x, y: p.y, wide: 30 * small });
     }
     if (wim.here) {
       const p = inside(spot(wim.at), 9), along = calm.matches || !wim.leading ? 0 : performance.now() % NEXT.rings / NEXT.rings;

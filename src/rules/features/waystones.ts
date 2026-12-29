@@ -38,6 +38,7 @@ function mineOf(adventure: Adventure, player: Player): Mine {
   if (!mine) {
     const saved = adventure.recall(noteOf(key)) as { lit?: unknown; bought?: unknown } | null | undefined, ids = (list: unknown) => new Set(Array.isArray(list) ? list.filter(isWaystoneId) : []);
     people.set(key, mine = { lit: ids(saved?.lit), bought: ids(saved?.bought) });
+    for (const id of mine.lit) if (waystoneOf(id).free) mine.bought.add(id);
   }
   return mine;
 }
@@ -52,9 +53,10 @@ function save(adventure: Adventure, player: Player, id: WaystoneId) {
   tell(adventure, player);
 }
 function light(adventure: Adventure, player: Player, id: WaystoneId): boolean {
-  const { lit } = mineOf(adventure, player);
+  const { lit, bought } = mineOf(adventure, player);
   if (lit.has(id)) return false;
   lit.add(id);
+  if (waystoneOf(id).free) bought.add(id);
   save(adventure, player, id);
   return true;
 }
@@ -70,7 +72,7 @@ function roomFor(adventure: Adventure, { x, z }: { x: number; z: number }) {
 }
 function buy(adventure: Adventure, player: Player, id: WaystoneId) {
   const { bought, lit } = mineOf(adventure, player);
-  if (bought.has(id) || !hasWaystones(adventure.land.map) || !besideTrader(adventure, player) || (waystoneOf(id).mountain && !worldOf(adventure).mountain)) return;
+  if (bought.has(id) || waystoneOf(id).free || !hasWaystones(adventure.land.map) || !besideTrader(adventure, player) || (waystoneOf(id).mountain && !worldOf(adventure).mountain)) return;
   if (!adventure.take(player, priceOf(id))) return;
   bought.add(id); lit.add(id);
   save(adventure, player, id);
@@ -128,6 +130,7 @@ export const waystones: Feature = {
     for (const player of adventure.players.values()) {
       if (isDown(adventure, player)) continue;
       for (const stone of stones) if (far(stone, player) < NEAR && isWaystoneId(stone.state.stone)) light(adventure, player, stone.state.stone);
+      if (besideTrader(adventure, player)) light(adventure, player, 'beach');
       const boss = minds.find(b => far(b, player) < FIGHTS), stone = boss && stoneFor(adventure.land, boss)?.state.stone;
       if (isWaystoneId(stone) && light(adventure, player, stone) && !isOnOwn(adventure, player)) adventure.say(player, 'A waystone nearby begins to shine. If you fall, you wake up there.');
     }

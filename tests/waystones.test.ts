@@ -1,7 +1,8 @@
 // The waystones on the land that everyone plays on: each stands where people can get to, whoever falls wakes at the right one, and nobody travels without having bought it.
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
-import { densOf, drainPlayer, hurtPlayer, isDown } from '../src/rules/features/combat';
+import { densOf, drainPlayer, hurtPlayer, isDown, spawnFoe } from '../src/rules/features/combat';
+import { DENS } from '../src/rules/features/dens';
 import { beginStage } from '../src/rules/features/stages';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { seeded } from '../src/rules/map';
@@ -26,7 +27,7 @@ it('takes people only to waystones they have bought, and wakes them at the one o
   expect(adventure.thingsOf('waystone').map(t => t.state.stone).sort()).toEqual([...WAYSTONE_IDS].sort());
   for (const id of WAYSTONE_IDS) {
     expect(far(stone(id), WAYSTONES[id]), id).toBeLessThan(8);
-    expect(densOf(adventure).all.filter(den => far(den, stone(id)) < 9).map(den => den.kind), `homes of enemies at ${id}`).toEqual([]);
+    expect(densOf(adventure).all.filter(den => far(den, stone(id)) < DENS.waystone).map(den => den.kind), `homes of enemies at ${id}`).toEqual([]);
   }
   for (const door of adventure.thingsOf('moon_door')) adventure.change(door, { open: true });
   for (const bramble of adventure.thingsOf('bramble')) adventure.remove(bramble);
@@ -38,6 +39,8 @@ it('takes people only to waystones they have bought, and wakes them at the one o
   adventure.give(you, { glow_gem: 20, glowcap: 40 });
   const before = adventure.bag(you).glow_gem!;
   ask({ go: 'hollow' }); expect(near('hollow')).toBe(false);
+  // Ondalo's own costs nothing.
+  run(500); expect(notes.get(`waystones:${adventure.key(you)}`)).toMatchObject({ bought: ['beach'] });
   // Behind the mist until that is gone.
   ask({ buy: 'storm' }); ask({ buy: 'constructor' }); expect(adventure.bag(you).glow_gem).toBe(before);
   ask({ buy: 'hollow' }); ask({ buy: 'hollow' }); expect(adventure.bag(you).glow_gem).toBe(before - 3);
@@ -50,8 +53,15 @@ it('takes people only to waystones they have bought, and wakes them at the one o
   const wakes: [WaystoneId, number, number][] = [['hollow', 310, 279], ['storm', -190, -168], ['foot', -168, 7], ['giants', 128, 480], ['silk', 160, 118]];
   for (const [id, x, z] of wakes) { falls(x, z); expect(near(id), id).toBe(true); }
 
+  // Even an enemy right beside the stone leaves whoever wakes there alone, and goes for them anywhere else.
+  const sees = () => { const foe = [1, -1].map(n => spawnFoe(adventure, 'whirl', you.x + 3 * n, you.z)).find(f => f)!; run(3000); const { target } = foe; foe.state = 'dead'; return target; };
+  adventure.moveTo(you, stone('hollow').x + 1.5, stone('hollow').z + 1.5); run(1000);
+  expect(sees()).toBe(null);
+  adventure.moveTo(you, 310, 279); run(1000);
+  expect(sees()).toBe(you.id);
+
   // The same world again, from what was written down.
   const later = new Adventure(new World(LANDS[WORLDS.divided]()), { ...structuredClone(NEW_ADVENTURE), things: [...things.values()], nextThing: Math.max(...things.keys()) + 1, notes: [...notes] }, { now: () => now, moment: () => 0, random: seeded(2), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip }, failed: (_, error) => { throw error; }, cleared: skip, felled: skip, grown: skip, tell: skip }, false, true, true);
   expect(later.thingsOf('waystone').length).toBe(WAYSTONE_IDS.length);
-  expect(notes.get(`waystones:${adventure.key(you)}`)).toMatchObject({ bought: ['hollow'] });
+  expect(notes.get(`waystones:${adventure.key(you)}`)).toMatchObject({ bought: ['beach', 'hollow'] });
 }, 120_000);
