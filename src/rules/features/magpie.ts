@@ -13,7 +13,7 @@ export const MAGPIE = { every: 120_000, first: 20_000, swoops: 700, shiny: 0.4, 
 /** What it picks up: things that help in the garden and the workshop, which are also found without it. */
 const FINDS = {
   usual: ['dewberry_seed', 'starberry_seed', 'unicorn_carrot_seed', 'acorn_squash_seed', 'bellsquash_seed', 'cloudberry_seed', 'golden_acorn', 'beeswax', 'whirl_feather', 'soft_fur'],
-  shiny: ['amber', 'amber', 'glow_gem', 'gem_seed', 'wobble_stone', 'ice_shard'],
+  shiny: ['amber', 'amber', 'glow_gem', 'gem_seed', 'wobble_stone'],
   rare: ['owl_feather', 'blue_egg', 'clover', 'golden_leaf', 'blue_amber'],
 } as const satisfies Record<string, readonly ItemId[]>;
 /** It drops this there. */

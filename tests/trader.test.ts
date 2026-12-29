@@ -50,6 +50,6 @@ it('gives for what it asks for once, and asks for the next thing in the morning'
   // A boosted dish brings twice as much.
   ask({ bring: 'simple' }); expect(adventure.bag(ada)).toMatchObject({ moonmorel_seed: dish.gives.moonmorel_seed! * 2 }); expect(adventure.bag(ada).shining_dewberry_compote).toBeUndefined();
   // The third one of all brings a page on top.
-  now += ROUND_MS; adventure.give(ada, { lantern_gourd: 4 }); ask({ bring: 'garden' });
-  expect(adventure.bag(ada).lantern_gourd).toBeUndefined(); expect(bookOf(adventure).pages.some(id => !DISHES[id].page && new Set(DISHES[id].mix).size > 1)).toBe(true);
+  now += ROUND_MS; adventure.give(ada, { glowcap: 5 }); ask({ bring: 'garden' });
+  expect(adventure.bag(ada).glowcap).toBeUndefined(); expect(bookOf(adventure).pages.some(id => !DISHES[id].page && new Set(DISHES[id].mix).size > 1)).toBe(true);
 });
