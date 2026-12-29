@@ -50,12 +50,19 @@ const stakes = (): Shape[] => {
     part(new THREE.TorusGeometry(0.31, 0.03, 6, 20).rotateX(Math.PI / 2), golds[0], 0, 0.62, 0),
   ];
 };
-/** A ragged pennant with a face on it, which leans a little. */
-function banner(): Shape[] {
-  const flag = new THREE.Shape([[0, 0], [0.78, -0.1], [0.56, -0.3], [0.84, -0.56], [0, -0.62]].map(([x, y]) => new THREE.Vector2(x, y))), dot = (x: number, y: number, wide: number, tall: number) => bare(part(new THREE.CircleGeometry(1, 14).scale(wide, tall, 1), INK, x, y, 0.045));
-  const cloth = [part(new THREE.ExtrudeGeometry(flag, { depth: 0.03, bevelEnabled: false }), corals[1], 0, 0, 0), dot(0.24, -0.26, 0.06, 0.08), dot(0.44, -0.27, 0.055, 0.075), dot(0.34, -0.43, 0.12, 0.028)];
-  return [pole(V(0, 0, 0), V(0.05, 2.1, 0), 0.05, woods[1]), part(ball(0.09), golds[1], 0.05, 2.14), ...cloth.map(c => put(c, [0.06, 2, 0.02], [0, 0.73, 0]))];
+/** A ragged cloth with a face on it, which hangs from its upper corner to the right (1) or to the left (-1). */
+function pennant(side: 1 | -1 = 1): Shape[] {
+  const flag = new THREE.Shape([[0, 0], [0.78, -0.1], [0.56, -0.3], [0.84, -0.56], [0, -0.62]].map(([x, y]) => new THREE.Vector2(x! * side, y))), dot = (x: number, y: number, wide: number, tall: number) => bare(part(new THREE.CircleGeometry(1, 14).scale(wide, tall, 1), INK, x * side, y, 0.045));
+  return [part(new THREE.ExtrudeGeometry(flag, { depth: 0.03, bevelEnabled: false }), corals[1], 0, 0, 0), dot(0.24, -0.26, 0.06, 0.08), dot(0.44, -0.27, 0.055, 0.075), dot(0.34, -0.43, 0.12, 0.028)];
 }
+/** One on a pole that leans a little. */
+const banner = (): Shape[] => [pole(V(0, 0, 0), V(0.05, 2.1, 0), 0.05, woods[1]), part(ball(0.09), golds[1], 0.05, 2.14), ...pennant().map(c => put(c, [0.06, 2, 0.02], [0, 0.73, 0]))];
+/** Two of those on one tall pole, one to each side: a big camp, for several people. It stands above the bushes and the enemies around it. */
+const bigSign = (): Shape[] => [
+  pole(V(0, 0, 0), V(0, 3.3, 0), 0.075, woods[1]), part(ball(0.15), golds[1], 0, 3.36), part(new THREE.TorusGeometry(0.1, 0.035, 7, 14).rotateX(Math.PI / 2), golds[0], 0, 2.1),
+  ...pennant().map(c => put(c, [0.06, 3.2, 0.04], [0, 0.73, 0], 1.45)), ...pennant(-1).map(c => put(c, [-0.06, 2.75, 0.04], [0, 0.73, 0], 1.25)),
+  ...[0, 2.1, 4.2].map((a, i) => part(boulder(0.17, i + 2), stones[1 + i]!, Math.sin(a) * 0.2, 0.05, Math.cos(a) * 0.2)),
+];
 const fire = (): Shape[] => [
   ...Array.from({ length: 9 }, (_, i) => { const a = i / 9 * Math.PI * 2; return part(boulder(0.13 + 0.03 * (i % 3), i + 3), stones[1 + i % 3]!, Math.sin(a) * 0.46, 0.06, Math.cos(a) * 0.46); }),
   ...[0.3, 1.5, 2.6].map((a, i) => put(part(new THREE.CylinderGeometry(0.06, 0.075, 0.72, 8).rotateZ(Math.PI / 2), woods[i % 2]!), [0, 0.13 + i * 0.05, 0], [0, a, 0.16])),
@@ -170,6 +177,8 @@ function live(game: Game): Scene {
   const eyes = new BorderGlow(game, warningEye), lamps: Lamp[] = [];
   const spirits = new NightSpirits(game);
   group.add(eyes.group, spirits.mesh);
+  const signs = new Batch(join(bigSign()));
+  group.add(signs.group);
   let drawn = false;
   const lock = [new Batch(padlock()), new Batch(keyhole(), true)], /** By chest: whether it was guarded, and when it last changed or was tried. */ kept = new Map<number, { guarded: boolean; freed: number; tried: number }>();
   group.add(...lock.map(b => b.group));
@@ -193,8 +202,12 @@ function live(game: Game): Scene {
   return {
     group, grounded: true, lamps,
     first: () => [eyes.sample(), spirits.sample()],
-    welcome() { kept.clear(); eyes.forget(); },
-    news(news) { const one = kept.get(Number((news as { shut?: number }).shut)); if (one) one.tried = performance.now(); },
+    welcome() { kept.clear(); eyes.forget(); signs.place([]); },
+    news(news) {
+      const { shut, big } = news as { shut?: number; big?: readonly { x: number; z: number }[] }, one = kept.get(Number(shut));
+      if (one) one.tried = performance.now();
+      if (big) signs.place(big.map(({ x, z }) => new THREE.Matrix4().makeTranslation(x, heightAt(x, z), z)));
+    },
     frame(now, _elapsed, near) {
       locks(now);
       lamps.length = 0; eyes.frame(now, lamps); spirits.frame(near, lamps);
