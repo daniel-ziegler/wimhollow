@@ -8,18 +8,18 @@ const STAYS = 1200;
 export interface Finished { readonly shown: boolean; open(): void; /** Without a word, as when the world begins again. */ hide(): void }
 /** story: the last words of the story, above the rest. closed: once somebody plays on. */
 export function finishedScreen(story: readonly string[], closed: () => void): Finished {
-  const all = document.createElement('div'), box = document.createElement('div'), title = document.createElement('h2'), asks = document.createElement('p'), ways = document.createElement('div'), tell = document.createElement('button'), on = document.createElement('button');
+  const all = document.createElement('div'), box = document.createElement('div'), title = document.createElement('h2'), thanks = document.createElement('p'), ways = document.createElement('div'), tell = document.createElement('button'), on = document.createElement('button');
   all.id = 'finished'; all.hidden = true;
   all.setAttribute('role', 'dialog'); all.setAttribute('aria-modal', 'true'); all.setAttribute('aria-labelledby', 'finished-title');
   title.id = 'finished-title'; title.textContent = 'Congrats, you finished the playtest!';
   tell.type = on.type = 'button'; on.textContent = 'Keep playing'; ways.className = 'ways'; ways.append(tell, on);
-  box.append(...story.map(text => { const line = document.createElement('p'); line.textContent = text; return line; }), title, asks, ways);
+  box.append(...story.map(text => { const line = document.createElement('p'); line.textContent = text; return line; }), title, thanks, ways);
   all.append(box); document.getElementById('hud')!.append(all);
   let opened = 0;
   const early = () => performance.now() - opened < STAYS;
   const close = () => { if (all.hidden || early()) return; all.hidden = true; on.blur(); closed(); };
   on.addEventListener('click', close);
-  tell.addEventListener('click', () => { if (!early()) feedback.open?.(() => { tell.hidden = true; asks.textContent = 'Your feedback is with us. Thank you so much!'; on.focus({ preventScroll: true }); }); });
+  tell.addEventListener('click', () => { if (!early()) feedback.open?.(() => { tell.hidden = true; thanks.textContent = 'Your feedback is with us. Thank you so much!'; on.focus({ preventScroll: true }); }); });
   // No key reaches the world behind it. The form lies over it and has its own.
   addEventListener('keydown', e => {
     if (all.hidden || feedback.isOpen || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab') return;
@@ -34,7 +34,7 @@ export function finishedScreen(story: readonly string[], closed: () => void): Fi
       if (!all.hidden) return;
       opened = performance.now(); all.hidden = false;
       tell.hidden = !feedback.open; tell.textContent = 'Give feedback';
-      asks.textContent = feedback.open ? 'Thank you for playing! What did you like, and what was confusing? It helps us make the game better.' : 'Thank you for playing!';
+      thanks.textContent = '';
       window.dispatchEvent(new Event('blur')); // lets go of every key and press
       (feedback.open ? tell : on).focus({ preventScroll: true });
     },
