@@ -15,6 +15,7 @@ import { heightAt } from '../mountain/ground';
 import { LOOK_FROM, RIGHT, UP } from '../ruin/picture';
 import type { Lamp } from '../sky';
 import type { FeatureView, Near, Scene } from './scene';
+import { shardScene } from './shard';
 import { PAINT } from './wim';
 
 const SIN = LOOK_FROM.y, FACES = { uR: { value: RIGHT }, uU: { value: UP } };
@@ -127,4 +128,10 @@ function live(game: Game): Scene {
     },
   };
 }
-export const mending = { shapes: { old_city: { look: () => null, draw: () => ({}) } }, live } satisfies FeatureView;
+/** Where that power comes from, up on the mountain, is drawn with it. */
+function both(game: Game): Scene {
+  const city = live(game), shard = shardScene(game), group = new THREE.Group(), lamps: Lamp[] = [];
+  group.add(city.group, shard.group);
+  return { group, grounded: true, early: true, lamps, frame(now, elapsed, near) { city.frame!(now, elapsed, near); shard.frame(now); lamps.length = 0; lamps.push(...city.lamps ?? [], ...shard.lamps); } };
+}
+export const mending = { shapes: { old_city: { look: () => null, draw: () => ({}) } }, live: both } satisfies FeatureView;

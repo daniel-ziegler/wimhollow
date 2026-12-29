@@ -1,7 +1,7 @@
 // The Cloudflare side of notes from inside the game: one Durable Object holds them, and no world. What it does is in note-save.ts.
 import { DurableObject } from 'cloudflare:workers';
 import { ANSWERS_PATH, MINE, TESTS_PATH } from '../rules/notes';
-import { REPORT_DONE_PATH, REPORTS_PATH } from '../rules/reports';
+import { REPORT_DONE_PATH, REPORT_PICTURE_PATH, REPORTS_PATH } from '../rules/reports';
 import { PLAYS_FORGET_PATH, PLAYS_PATH } from '../rules/plays';
 import type { Env } from './index';
 import { NoteSave } from './note-save';
@@ -67,12 +67,19 @@ export class NoteHost extends DurableObject<Env> {
       return Response.json(kept ? wim.all() : { state: 'not-kept' }, { status: kept ? 200 : 400, headers });
     }
     if (pathname === SOUNDS_PATH) return answerSounds(this.sounds ??= new SoundSave(this.db, () => Date.now()), request);
+    if (pathname === REPORT_PICTURE_PATH) {
+      const reports = this.reports ??= new ReportSave(this.db, () => Date.now());
+      if (request.method !== 'GET') { const kept = reports.addPicture(query.get('key') ?? '', new Uint8Array(await request.arrayBuffer())); return Response.json({ kept }, { status: kept ? 200 : 400, headers }); }
+      const jpeg = reports.picture(Number(query.get('id')) || 0);
+      // A stranger sent it, so a browser may show it as a picture and as nothing else.
+      return jpeg === null ? Response.json({ state: 'not-found' }, { status: 404, headers }) : new Response(Uint8Array.from(atob(jpeg), c => c.charCodeAt(0)), { headers: { ...headers, 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cross-Origin-Resource-Policy': 'same-origin' } });
+    }
     if (pathname === REPORTS_PATH || pathname === REPORT_DONE_PATH) {
       const reports = this.reports ??= new ReportSave(this.db, () => Date.now()), before = Number(query.get('before'));
       if (request.method === 'GET') return Response.json(reports.list(before > 0 ? before : null), { headers });
       if (pathname === REPORT_DONE_PATH) { const done = reports.done(await request.text()); return Response.json({ done }, { status: done ? 200 : 400, headers }); }
-      const state = reports.add(await request.text(), request.headers.get(FROM) ?? '');
-      return Response.json({ state }, { status: { kept: 200, wrong: 400, wait: 429 }[state], headers });
+      const said = reports.add(await request.text(), request.headers.get(FROM) ?? '');
+      return Response.json(said, { status: { kept: 200, wrong: 400, wait: 429 }[said.state], headers });
     }
     if (pathname === PLAYS_PATH || pathname === PLAYS_FORGET_PATH) {
       const plays = this.playSave;

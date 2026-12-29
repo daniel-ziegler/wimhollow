@@ -21,8 +21,8 @@ const PICTURES: readonly { readonly name: string; readonly src: string; readonly
 ];
 /** In milliseconds, and in tiles. Becca wants people to wander around a bit first: so long, or until they are this near the temple by themselves, but Wim is beside them for at least `least`. */
 const WANDERS = { longest: 18_000, near: 12, least: 2500 };
-/** So close to Wim it begins, once Wim is there. */
-const CLOSE = 3.2, THERE = 0.4;
+/** So close to Wim it begins, once Wim is there, in tiles. Then he says that he remembers, and it opens so long after that, in milliseconds. */
+const CLOSE = 1.7, THERE = 0.4, SAYS = 2000;
 /** The scene, in milliseconds: the song begins, a new picture comes every four bars of it, each over `blends`, and the second row of words after `second`. Then the wind takes it away. */
 const SCENE = { song: 1700, each: 10_286, blends: 1500, first: 900, second: 2600, words: 900, ends: 41_770, gone: 1700 } as const;
 /** The last picture goes over into the same view of the ruins: its middle in the market, and how much of the land it shows from top to bottom, in tiles. They were drawn from the same spot (`city` in the picture's own code). So long the ruins stay like that, and so long the view takes back to you, in milliseconds. */
@@ -46,7 +46,7 @@ export function memoryScene(app: App) {
   });
   all.append(skip); document.getElementById('hud')!.append(all);
   /** Since when it runs, when it goes away, and since when nobody sees the page. */
-  let runs = false, view: 'you' | 'ruins' | 'back' = 'you', seenAt = '', asks = Infinity, from = 0, ends = 0, left = 0, wandered = 0, ready = false;
+  let runs = false, view: 'you' | 'ruins' | 'back' = 'you', seenAt = '', asks = Infinity, opens = Infinity, from = 0, ends = 0, left = 0, wandered = 0, ready = false;
   const clock = () => (left || performance.now()) - from;
 
   /** The pictures and the song are only fetched once Wim flies off. */
@@ -56,8 +56,15 @@ export function memoryScene(app: App) {
     slides.forEach(({ picture }, i) => { picture.src = PICTURES[i]!.src; void picture.decode?.().catch(() => {}); });
     sounds.prepares();
   };
+  /** Wim says that he remembers, and a moment later it opens. */
+  const remembers = () => {
+    if (runs || opens < Infinity) return;
+    prepares(); opens = performance.now() + SAYS; wim.telling = true;
+    wim.remarks({ text: wimText('memory.begins'), needs: [] });
+  };
   const begins = () => {
     if (runs) return;
+    opens = Infinity; wim.telling = false;
     prepares();
     runs = true; view = 'you'; seenAt = ''; from = performance.now(); ends = SCENE.ends; left = 0;
     slides.forEach(({ words }, i) => words.replaceChildren(...wimRows(PICTURES[i]!.line).map(text => { const row = document.createElement('p'); row.textContent = text; return row; })));
@@ -128,16 +135,17 @@ export function memoryScene(app: App) {
         return;
       }
       if (performance.now() > asks && wim.here && !wim.words && !isCovered()) { asks = Infinity; wim.remarks({ text: wimText('memory.asks'), needs: [] }); }
-      if (!remembersSoon(game)) { if (wim.awaits) { wim.awaits = null; waitWithMemory(game, null); } wandered = 0; return; }
+      if (!remembersSoon(game)) { if (wim.awaits) { wim.awaits = null; waitWithMemory(game, null); } wandered = 0; if (opens < Infinity) { opens = Infinity; wim.telling = false; } return; }
       const { x, z } = game.position;
       if (!waitsToRemember(game)) {
         if (speaks || wim.words || !wim.here || isCovered()) return;
         wandered += Math.min(elapsedMs, 100);
         if (wandered < (Math.hypot(x - REMEMBERS_AT.x, z - REMEMBERS_AT.z) < WANDERS.near ? WANDERS.least : WANDERS.longest)) return;
-        waitWithMemory(game, begins); prepares();
+        waitWithMemory(game, remembers); prepares();
       }
       wim.awaits = { ...REMEMBERS_AT, y: heightAt(REMEMBERS_AT.x, REMEMBERS_AT.z) + 1.15 };
-      if (!isCovered() && Math.hypot(wim.at.x - REMEMBERS_AT.x, wim.at.z - REMEMBERS_AT.z) < THERE && Math.hypot(x - wim.at.x, z - wim.at.z) < CLOSE) begins();
+      if (performance.now() > opens) { if (!isCovered()) begins(); return; }
+      if (!isCovered() && Math.hypot(wim.at.x - REMEMBERS_AT.x, wim.at.z - REMEMBERS_AT.z) < THERE && Math.hypot(x - wim.at.x, z - wim.at.z) < CLOSE) remembers();
     },
   };
 }

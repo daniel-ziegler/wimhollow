@@ -1,5 +1,5 @@
 // The waystones: they stand near each boss and in each area, and whoever falls there wakes up beside them (`wakesAt` in revive.ts). Where they are and what they cost is in rules/waystones.ts.
-// One begins to shine for someone who is near it or fights the boss beside it. Ondalo sells each of them, to each person for themselves, and then a click on it on the map takes them there.
+// Someone knows one (`lit`) once they are near it or fight the boss beside it. Ondalo sells each of them, to each person for themselves, and then a click on it on the map takes them there.
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 import { far } from '../numbers';
@@ -12,12 +12,12 @@ import { isMistCleared } from './mist';
 import { besideStone } from './revive';
 import { besideTrader } from './trader';
 
-/** To one person: which shine for them, which they have bought, and whether Ondalo has those on the mountain yet. `went`: they have just been taken to one. `stays`: they asked for that and can't go now. */
+/** To one person: which they know, which they have bought, and whether Ondalo has those on the mountain yet. `went`: they have just been taken to one. `stays`: they asked for that and can't go now. */
 export type WaystoneNews = { lit: WaystoneId[]; bought: WaystoneId[]; mountain: boolean } | { stays: true } | Travels;
 /** To everyone: who dissolves on the way to one, and who comes together again beside it. */
 export interface Travels { who: number; now: 'leaves' | 'arrives' }
 
-/** In tiles: from how near one begins to shine, how far from a boss people are in its fight, and how far around its place one looks for room. */
+/** In tiles: from how near people know one, how far from a boss people are in its fight, and how far around its place one looks for room. */
 const NEAR = 6, FIGHTS = 20, ROOM = 14;
 /** Someone who was hurt or swung at something is in a fight until their health comes back again, which is 6 seconds. In milliseconds: at rest it comes back this often. */
 const RESTS = 1000;
@@ -132,10 +132,10 @@ export const waystones: Feature = {
       for (const stone of stones) if (far(stone, player) < NEAR && isWaystoneId(stone.state.stone)) light(adventure, player, stone.state.stone);
       if (besideTrader(adventure, player)) light(adventure, player, 'beach');
       const boss = minds.find(b => far(b, player) < FIGHTS), stone = boss && stoneFor(adventure.land, boss)?.state.stone;
-      if (isWaystoneId(stone) && light(adventure, player, stone) && !isOnOwn(adventure, player)) adventure.say(player, 'A waystone nearby begins to shine. If you fall, you wake up there.');
+      if (isWaystoneId(stone) && light(adventure, player, stone) && !isOnOwn(adventure, player)) adventure.say(player, 'There is a waystone nearby. If you fall, you wake up there.');
     }
   },
-  seen: { waystone: (adventure, player, { state }) => (isWaystoneId(state.stone) && mineOf(adventure, player).lit.has(state.stone) ? { ...state, lit: true } : state) },
+  seen: { waystone: (adventure, player, { state }) => (isWaystoneId(state.stone) && (waystoneOf(state.stone).free || mineOf(adventure, player).bought.has(state.stone)) ? { ...state, powered: true } : state) },
   /** { buy } from Ondalo, or { go } with a click on the map. */
   ask(adventure, player, { buy: wants, go: to }) {
     if (isWaystoneId(wants)) buy(adventure, player, wants); else if (isWaystoneId(to)) go(adventure, player, to);

@@ -44,6 +44,16 @@ export function mendSounds() {
       for (let s = 0.8; s < long - 0.6; s += 0.09 + Math.random() * 0.16) { const loud = 0.05 + Math.random() * 0.07; tone(90 + Math.random() * 90, s, loud, 0.16, 'sine', 0.6); tone(420 + Math.random() * 300, s, loud * 0.16, 0.05, 'triangle'); }
       for (const [f, s] of [[523.3, 0], [659.3, 0.12], [784, 0.24], [1046.5, 0.38], [1318.5, 0.56]] as const) box(f, long - 0.2 + s, 0.08);
     },
+    /** The power shard comes together out of what is left of the Tollstorm. */
+    forms() { if (!begin()) return; pad([220, 329.6], 0, 2.4, 0.03); [[0.2, 880], [0.45, 1108.7], [0.7, 1318.5], [1, 1760]].forEach(([s, f]) => box(f!, s!, 0.035)); },
+    /** Wim takes it in: `long` seconds until all of it is in him, and then it rings. */
+    takes(long: number) {
+      if (!begin()) return;
+      pad([110, 164.8, 220], 0, long + 1.4, 0.05); tone(180, 0, 0.03, long, 'triangle', 3.4);
+      for (let i = 0; i < 9; i++) box([440, 554.4, 659.3, 740, 880][i % 5]! * (i > 4 ? 2 : 1), long * (i / 9) ** 0.7, 0.02 + i * 0.004);
+      for (const [f, s] of [[880, 0], [1108.7, 0.06], [1318.5, 0.12], [1760, 0.2]] as const) box(f, long + s, 0.07);
+      tone(70, long, 0.16, 0.5, 'sine', 0.6);
+    },
     stop() { built = false; out?.disconnect(); out = null; },
   };
 }
