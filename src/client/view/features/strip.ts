@@ -1,9 +1,9 @@
-// The ground that a swing, a thrust or a charge will hit: a strip with round ends, or a wedge in front of whoever strikes. It fills up, and is drawn on the ground,
-// never over people or trees. Each takes the look of what comes: blade strokes, torn claw marks, furrows, stitches. The rules use the plain shape, and every edge
-// here only ever bites into it a little, so what looks safe is safe.
+// The ground that a swing, a thrust or a charge will hit: a fan in front of whoever swings, or a strip, which ends in a point for what stabs or runs at you.
+// It fills up, and is drawn on the ground, never over people or trees. It is plain red, as every warning (land-marks.ts), and only its shape says what comes.
+// The rules use the same shape. The older looks with blade strokes, claw marks and stitches are still here for the lab to compare, and the Tollstorm keeps its blue lightning.
 import * as THREE from 'three';
 import { ON_GROUND } from '../ink';
-import { LAND } from './land-marks';
+import { LAND, PLAIN_GLSL } from './land-marks';
 
 export type StripMesh = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 /** Strips: cut, a blade across it. paw, three claws. whirl, a spinning body. slam, a tower of caps that falls over. charge, furrows that tear open. shears, scissors that close.
@@ -12,10 +12,12 @@ export type StripMesh = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
  * horns and bolt, a charge with lightning around it, are the Tollstorm's: blue, and never plain, also where the others are. */
 export type StripLook = 'plain' | 'cut' | 'paw' | 'whirl' | 'slam' | 'charge' | 'shears' | 'seam' | 'thread' | 'leap' | 'slash' | 'claw' | 'knit' | 'horns' | 'bolt' | 'crack';
 const LOOKS: readonly StripLook[] = ['plain', 'cut', 'paw', 'whirl', 'slam', 'charge', 'shears', 'seam', 'thread', 'leap', 'slash', 'claw', 'knit', 'horns', 'bolt', 'crack'];
+/** Those that end in a point while they are plain red: what runs at you, and what stabs. */
+const POINTED: readonly StripLook[] = ['charge', 'shears', 'thread'];
 /** The Tollstorm's own. */
 export const isStorm = (look: StripLook | undefined) => look === 'horns' || look === 'bolt';
 
-const FRAGMENT = /* glsl */`varying vec2 vP; uniform float uFill, uShow, uLong, uWide, uArc, uAge, uSide, uBox; uniform int uLook;
+const FRAGMENT = /* glsl */`varying vec2 vP; uniform float uFill, uShow, uLong, uWide, uArc, uAge, uSide, uBox, uPoint; uniform int uLook;
 const vec3 RED = vec3(.87, .12, .14), RIM = vec3(1., .87, .5), DARK = vec3(.24, .07, .09), CREAM = vec3(1., .95, .84);
 float h1(float n) { return fract(sin(n*127.1)*43758.5); }
 float jag(float s, float step, float seed) { float i = floor(s/step), f = fract(s/step); return mix(h1(i + seed), h1(i + 1. + seed), f)*2. - 1.; }
@@ -26,6 +28,7 @@ float stroke(vec2 p, vec2 a, vec2 b, float grow, float wide, float px) {
   float g = clamp(grow, 0., 1.);
   return step(0., t)*step(t, g)*line(off, wide*sqrt(max(0., 1. - pow(2.*t/max(g, .01) - 1., 2.))), px)*step(.02, g);
 }
+${PLAIN_GLSL}
 void main() {
   float a = vP.x, s = vP.y, L = uLong, W = uWide, px = max(fwidth(vP.x), fwidth(vP.y))*1.2, d, full, ink = 0., glow = 0., wide = .06;
   vec3 inkOf = DARK, glowOf = CREAM, rim = RIM, base = RED; float weak = .54, strong = .76;
@@ -53,6 +56,12 @@ void main() {
   } else {
     float round_ = length(vec2(a, s - clamp(s, 0., L))) - W, q = uBox > .5 ? s/L : (s + W)/(L + 2.*W), from = uBox > .5 ? 0. : -W, all = uBox > .5 ? L : L + 2.*W, m = from + all*.5, on = step(q, uFill); full = on;
     d = uBox > .5 ? max(abs(a) - W, max(-s, s - L)) : round_;
+    if (uPoint > 0.) {
+      // It ends in a point, for whatever runs or stabs that way. The point only ever adds to what the rules use.
+      float x = abs(a), e = s - L, full_ = L + uPoint - from; q = (s - from)/full_; full = step(q, uFill);
+      if (uBox > .5) d = max(max(x - W, -s), (x*uPoint + e*W - W*uPoint)/length(vec2(uPoint, W)));
+      else { float up = W/uPoint, over = sqrt(1. - up*up); if (e*over > x*up) d = x*over + e*up - W; }
+    }
     if (uLook == 1) {
       float h = min(all*.42, W*1.5);
       vec2 p = vec2(a*uSide, s), A = vec2(W*.8, m - h), B = vec2(-W*.75, m + h);
@@ -110,7 +119,7 @@ void main() {
   }
   if (uLook == 13 || uLook == 14) { base = vec3(.1, .2, 1.); inkOf = vec3(.06, .2, .9); glowOf = vec3(.93, .99, 1.); rim = vec3(.5, .84, 1.); weak = .32; strong = .5; wide = .09; }
   float inside = 1. - smoothstep(-px, 0., d), edge = inside*smoothstep(-wide - px, -wide, d);
-  if (uLook == 0) { gl_FragColor = vec4(mix(vec3(.87, .12, .07), vec3(.35, .03, .06), edge), inside*uShow*max(edge*.9, mix(.3, .62, full))); }
+  if (uLook == 0) gl_FragColor = plain(d, full, px, uShow);
   else { vec3 c = mix(mix(mix(base, inkOf, ink), glowOf, glow), rim, edge); gl_FragColor = vec4(c, uShow*inside*max(max(edge*.95, mix(weak, strong, full)), max(ink*.85, glow*.95))); }
   #include <colorspace_fragment>
 }`;
@@ -119,9 +128,9 @@ void main() {
 export function stripMesh(long = 1): StripMesh {
   const mesh: StripMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 1).rotateX(-Math.PI / 2).translate(0, 0.03, 0.5), new THREE.ShaderMaterial({
     transparent: true, ...ON_GROUND, side: THREE.DoubleSide, fragmentShader: FRAGMENT,
-    uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uLong: { value: long }, uWide: { value: 0.5 }, uArc: { value: 0 }, uAge: { value: 0 }, uSide: { value: 1 }, uBox: { value: 0 }, uLook: { value: 0 } },
+    uniforms: { uFill: { value: 0 }, uShow: { value: 0 }, uLong: { value: long }, uWide: { value: 0.5 }, uArc: { value: 0 }, uAge: { value: 0 }, uSide: { value: 1 }, uBox: { value: 0 }, uPoint: { value: 0 }, uLook: { value: 0 } },
     // A wedge can reach a little behind whoever strikes.
-    vertexShader: 'varying vec2 vP; uniform float uLong, uWide, uArc; void main() { float r = uWide + .1, far = uLong + .1; vP = uArc > 0. ? vec2(position.x*far, mix(uArc > 1.5 ? -far : -.1, far, position.z)) : vec2(position.x*r, mix(-r, uLong + r, position.z)); gl_Position = projectionMatrix*modelViewMatrix*vec4(vP.x, position.y, vP.y, 1.); }',
+    vertexShader: 'varying vec2 vP; uniform float uLong, uWide, uArc, uPoint; void main() { float r = uWide + .1, far = uLong + .1; vP = uArc > 0. ? vec2(position.x*far, mix(uArc > 1.5 ? -far : -.1, far, position.z)) : vec2(position.x*r, mix(-r, uLong + max(r, uPoint + .1), position.z)); gl_Position = projectionMatrix*modelViewMatrix*vec4(vP.x, position.y, vP.y, 1.); }',
   }));
   mesh.renderOrder = 3; mesh.frustumCulled = false; mesh.visible = false;
   return mesh;
@@ -131,5 +140,5 @@ export interface StripMore { look?: StripLook; age?: number; arc?: number; side?
 /** fill: how close the attack is, and show: how clearly it can be seen, both from 0 to 1. For a wedge, `long` is its radius. */
 export function stretch({ material: { uniforms: u } }: StripMesh, long: number, wide: number, fill: number, show: number, { look = 'plain', age = 0, arc = 0, side, box = false }: StripMore = {}) {
   u.uLong!.value = long; u.uWide!.value = wide; u.uFill!.value = Math.min(1, fill); u.uShow!.value = show;
-  u.uLook!.value = LAND.on || isStorm(look) ? LOOKS.indexOf(look) : 0; u.uAge!.value = age; u.uArc!.value = arc; if (side) u.uSide!.value = side; u.uBox!.value = Number(box);
+  const drawn = LAND.on || isStorm(look); u.uLook!.value = drawn ? LOOKS.indexOf(look) : 0; u.uPoint!.value = !drawn && !arc && POINTED.includes(look) ? wide * (box ? 1 : 1.6) : 0; u.uAge!.value = age; u.uArc!.value = arc; if (side) u.uSide!.value = side; u.uBox!.value = Number(box);
 }

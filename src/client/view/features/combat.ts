@@ -87,7 +87,7 @@ class Lane {
       this.mesh.visible = strip !== null;
       if (!strip) return;
       if (strip.aims) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
-      stretch(this.mesh, strip.long, strip.wide, strip.fill, strip.show, { look: strip.look, age: imp.t / 1000, side: strip.side });
+      stretch(this.mesh, strip.long, strip.wide, strip.fill, strip.show, { look: strip.look, age: imp.t / 1000, side: strip.side, arc: strip.arc });
       return;
     }
     this.mesh.visible = lane && (wind || jump);

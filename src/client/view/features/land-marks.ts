@@ -1,14 +1,19 @@
-// Where something is about to come down, drawn on the ground as what lands there: cracks under a claw, scorched ground under fire, the net's own mesh, a blot of
-// honey, a torn patch of cloth. All of them share the red ground that fills up until it hits, but for the storm bell of the Tollstorm, which is all blue lightning. The rules use a circle, and every edge here
-// only ever bites into that circle a little, so what looks safe is safe.
+// Where something is about to come down: a plain red circle that fills up until it hits. Every warning looks like that, and only its shape says what comes (strip.ts).
+// The storm bell of the Tollstorm is all blue lightning instead. The older looks, drawn as what lands there, are still here for the lab to compare.
+// The rules use a circle, and every edge here only ever bites into that circle a little, so what looks safe is safe.
 import * as THREE from 'three';
 import { ON_GROUND } from '../ink';
 
-/** Off: plain circles, as they were before. Only the combat lab has a switch for it, to compare (ui/features/feel-try.ts). */
-export const LAND = { on: true };
+/** On: warnings are drawn as what lands there. Only the combat lab has a switch for it, to compare (ui/features/feel-try.ts). */
+export const LAND = { on: false };
+/** What every plain warning is painted with. d: how far outside of its shape, in tiles. full: whether it has filled up to here. */
+export const PLAIN_GLSL = /* glsl */`vec4 plain(float d, float full, float px, float show) {
+  float inside = 1. - smoothstep(-px, 0., d), edge = inside*smoothstep(-.06 - px, -.06, d);
+  return vec4(mix(vec3(1., .09, .1), vec3(1., .42, .34), edge), show*inside*max(edge, mix(.42, .78, full)));
+}`;
 /** outer: how far the wave behind a smash will go. front: that wave as it runs. bell: how far the sound goes, which boulders stop. */
-export type LandLook = 'smash' | 'scorch' | 'net' | 'rock' | 'honey' | 'rip' | 'front' | 'outer' | 'bell';
-const LOOKS: readonly LandLook[] = ['smash', 'scorch', 'net', 'rock', 'honey', 'rip', 'front', 'outer', 'bell'];
+export type LandLook = 'smash' | 'scorch' | 'net' | 'rock' | 'honey' | 'rip' | 'front' | 'outer' | 'bell' | 'plain';
+const LOOKS: readonly LandLook[] = ['smash', 'scorch', 'net', 'rock', 'honey', 'rip', 'front', 'outer', 'bell', 'plain'];
 /** In how many ways around the reach of a bell is written down. */
 const WAYS = 512;
 
@@ -29,7 +34,15 @@ float cracks(float l, float t, float n, float far, float from, float px) {
   float fork = from + (own - from)*.45, side = h1(id + 20.) > .5 ? 1. : -1.;
   return max(c, on*step(fork, l)*line(a - side*(l - fork)*.55 - .1*jag(s, .26, id*5. + 2.), wide*.7, px));
 }
+${PLAIN_GLSL}
 void main() {
+#if LOOK == 9
+  float e = length(vP), p = max(fwidth(vP.x), fwidth(vP.y))*1.2;
+  if (e < uFrom) discard;
+  gl_FragColor = plain(e - uR, step(e, uR*uFill), p, uShow*(uFrom > 0. ? .4 : 1.));
+  #include <colorspace_fragment>
+  return;
+#endif
   float l = length(vP), t = atan(vP.x, vP.y), px = max(fwidth(vP.x), fwidth(vP.y))*1.2, R = uR, d, ink = 0., glow = 0., wide = .07, full;
   vec3 inkOf = DARK, glowOf = RIM, base = RED, rim = RIM; float weak = .38, strong = .62;
 #if LOOK == 0
@@ -112,14 +125,14 @@ const SHAPE = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 type LandMesh = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 
 /** One of them, radius in tiles. reach: for the bell, how far it goes each way. Whoever takes it away disposes of its material. */
-export function landMark(look: LandLook, x: number, z: number, radius: number, { from = 0, reach }: { /** For `outer`: where the circle inside it ends. */ from?: number; reach?: (way: number) => number } = {}): LandMesh {
+export function landMark(look: LandLook, x: number, z: number, radius: number, { from = 0, reach, drawn = LAND.on || look === 'bell' || look === 'front' }: { /** Not plain, whatever the switch says: for what isn't a warning but there already. */ drawn?: boolean; /** For `outer`: where the circle inside it ends. */ from?: number; reach?: (way: number) => number } = {}): LandMesh {
   let far: THREE.DataTexture | null = null;
   if (reach) {
     far = new THREE.DataTexture(Float32Array.from({ length: WAYS }, (_, i) => reach(((i + 0.5) / WAYS - 0.5) * Math.PI * 2)), WAYS, 1, THREE.RedFormat, THREE.FloatType);
     far.wrapS = THREE.RepeatWrapping; far.needsUpdate = true;
   }
   const paint = new THREE.ShaderMaterial({
-    transparent: true, ...ON_GROUND, defines: { LOOK: LOOKS.indexOf(look) }, fragmentShader: FRAGMENT,
+    transparent: true, ...ON_GROUND, defines: { LOOK: LOOKS.indexOf(drawn ? look : 'plain') }, fragmentShader: FRAGMENT,
     vertexShader: 'varying vec2 vP; uniform float uR; void main() { vP = position.xz*(uR + .1); gl_Position = projectionMatrix*modelViewMatrix*vec4(vP.x, 0., vP.y, 1.); }',
     uniforms: { uR: { value: radius }, uFill: { value: 0 }, uShow: { value: 0 }, uAge: { value: 0 }, uSeed: { value: (x * 7.3 + z * 3.1) % 6 }, uFrom: { value: from }, uReach: { value: far } },
   });
