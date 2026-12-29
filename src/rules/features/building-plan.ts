@@ -1,4 +1,5 @@
 // What the builder's wand may do, for the server to decide and for the browser to show before you press. Where a storage chest may stand goes by the same rules.
+import { CAVE_ROOM, risesOn } from '../cave';
 import { REACH } from '../config';
 import type { Items } from '../items';
 import type { Land } from '../land';
@@ -52,8 +53,9 @@ export function planFor(land: Land, people: Iterable<Spot>, piece: Stands, x: nu
   // Under a treetop nobody would find it again.
   if (piece === 'storage_chest' && hidden(land, spot.x, spot.z)) return null;
   for (const t of land.things.values()) {
-    const garden = t.kind === 'garden' && !t.state.gone && ALL_GARDENS.find(g => g.id === t.state.board);
-    if (garden && near(t) < reachOf(garden) + GARDEN_ROOM) return null;
+    // Also where one has sunk, because its cave is there.
+    const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board);
+    if (garden && near(t) < Math.max(reachOf(garden) + GARDEN_ROOM, risesOn(land.map) ? CAVE_ROOM : 0)) return null;
     if (t.kind === 'cairns' && near(t) < CAIRNS_REACH) return null;
     // A rock that was mined comes back.
     if (t.kind === 'ore_rock' && near(t) < 1.4) return null;

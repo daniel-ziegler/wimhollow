@@ -1,7 +1,7 @@
 // Only for a page that runs by itself (?test=rising): the old puzzle that comes out of the ground, in a meadow, with buttons for all that it does.
 import type { Adventure } from '../adventure';
-import { caveOf, CAVES, type Cave, signOf } from '../cave';
-import { shutCaves } from './cave-doors';
+import { CAVE, CAVES, type Cave, isGiven, signOf } from '../cave';
+import { leaveCaves } from './cave-doors';
 import { far } from '../numbers';
 import type { Player } from '../world';
 import { allFences, holds, fenceText, reachOf } from './puzzle-board';
@@ -22,8 +22,8 @@ export function tryRising(adventure: Adventure, player: Player, what: Rising | n
   const garden = gardensOf(adventure.land.map, true).find(g => g.id === BOARD)!, { board } = garden, sign = signOf(garden);
   let thing = adventure.thingsOf('garden').find(t => t.state.board === garden.id);
   const start = () => {
-    shutCaves(adventure);
-    const none = { fence: fenceText([board.start]), solved: false, gone: false, up: false, clues: 0 };
+    leaveCaves(adventure);
+    const none = { fence: fenceText([board.start]), solved: false, gone: false, up: false, clues: 0, cave: CAVE.none };
     if (thing) adventure.change(thing, none); else thing = adventure.add('garden', garden.x, garden.z, { board: garden.id, ...none });
     // The cave would teach everything that is left in a world with so few puzzles. Here it is one recipe, see GIVES.
     adventure.remember(`teaches:${PLACE}`, true);
@@ -47,8 +47,8 @@ export function tryRising(adventure: Adventure, player: Player, what: Rising | n
 export function keepRising(adventure: Adventure) {
   const soon = solves.get(adventure);
   if (soon && adventure.now > soon.at) { solves.delete(adventure); tryRising(adventure, soon.player, 'solve'); }
-  const there = caveOf(adventure.thingsOf('spirit_cave'), BOARD);
-  if (!there?.state.given) { gave.delete(adventure); return; }
+  const there = adventure.thingsOf('garden').find(t => t.state.board === BOARD);
+  if (!isGiven(there?.state)) { gave.delete(adventure); return; }
   const next = GIVES.find(r => !adventure.knows(r));
   if (next && !gave.has(adventure)) { gave.add(adventure); adventure.learnAll(next); }
 }

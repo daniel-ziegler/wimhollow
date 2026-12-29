@@ -64,8 +64,10 @@ export const sunIn = (u: number, v: number) => (sunny ? read(sunny, u, v) / 255 
 
 const FOOT = 0.16; // evens out the steps of the stairs
 /** How high someone stands on the mountain or its bridges or in the ruined market, and 0 in the forest. */
-export function heightAt(x: number, z: number) {
-  const disc = discAt(x, z), low = disc || HIGHS.at(x, z);
+export const heightAt = (x: number, z: number) => discAt(x, z) || groundAt(x, z);
+/** The same without the round stones of the puzzles. */
+export function groundAt(x: number, z: number) {
+  const low = HIGHS.at(x, z);
   if (low !== 0) return low;
   if (!high) return 0;
   const { u, v } = onMountain(x, z);
