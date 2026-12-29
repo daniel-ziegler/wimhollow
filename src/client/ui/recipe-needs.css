@@ -38,7 +38,8 @@
 /* Not wide enough for all three: the tab above says where you are. */
 @container pane (max-width: 900px) { #bench .finder { flex-wrap: nowrap; padding: 0 .3rem; } #hud #bench .finder h2 { display: none; } #bench .finder .only { white-space: nowrap; } }
 /* Fingers need more to hit. */
-@media (pointer: coarse) { #hud #bench .quick { min-height: min(2.4rem, 100%); padding: 0 .8rem; } #bag .makes .jump { min-height: 2.75rem; } }
+.by-touch #hud #bench .quick { min-height: min(2.4rem, 100%); padding: 0 .8rem; }
+.by-touch #bag .makes .jump { min-height: 2.75rem; }
 @container pane (max-height: 520px) and (min-aspect-ratio: 6/5) {
   #bench .takes { grid-area: 2 / 1 / 4 / 2; margin: 0; padding-block: calc(4 * var(--c)); }
   #bench .with-about .takes { grid-area: 3 / 1; }
