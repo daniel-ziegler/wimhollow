@@ -10,6 +10,7 @@ import type { WimLineId } from '../rules/wim-lines';
 import type { GuideStep } from '../rules/features/guide-steps';
 import { REVIVE } from '../rules/features/revive';
 import { beatsOf, breathsOf, reading } from './beats';
+import { LOOPS } from './address';
 import { fightOf } from './fight';
 import { AT_STONES, HARD, hardAt, hardGround, isHarder, pastStones, type HardId, type HardPlace } from '../rules/hard-places';
 import { mountainOf } from '../rules/mountain';
@@ -184,7 +185,7 @@ export class Companion {
   hush() { this.words = null; }
   /** A loop with its words, and a short flight the way to go, if there is one. Tobias found that only gliding didn't show the way. Not with sad words or warnings. */
   loops() {
-    if (this.swings) return;
+    if (!LOOPS || this.swings) return;
     const to = this.wayOn(1), across = to ? (to.x - this.at.x) * RIGHT.x + (to.z - this.at.z) * RIGHT.z : 0;
     this.swings = { s: 0, side: across < 0 ? -1 : 1, to: undefined };
   }
@@ -231,6 +232,11 @@ export class Companion {
     if (!leading || !line) return false;
     // On the way there it stays silent. Becca was told of a game far away from any puzzle.
     if (!stop || (me && this.isAt(stop, me))) this.chirp(line);
+    else if (LOOPS) {
+      // For trying the movement as often as you like: what it says as it sets off.
+      const leads = goalsLeft(this.game).find(goal => goal.leads)?.leads;
+      if (leads) { this.murmur(wimText(leads)); this.off = true; this.loops(); }
+    }
     return true;
   }
   /** Says this short thing about what comes next, once. false: it can't right now, so ask again. True also if it has said it before. */
@@ -452,6 +458,8 @@ export class Companion {
     }
     // A spring that never swings past.
     const w = this.telling ? PACE.calm + (PACE.pull - PACE.calm) * Math.min(1, Math.hypot(this.pace.x, this.pace.z) / PACE.walks) : PACE.pull;
+    // It loops, flies ahead and floats back from one spot, so that you can read its words, and only then sets off. Whoever walks on already isn't kept waiting.
+    if (leads && this.swings && Math.hypot(this.pace.x, this.pace.z) < PACE.moves) { going.x = going.z = 0; return; }
     for (const axis of ['x', 'z'] as const) {
       going[axis] += ((goes[axis] - at[axis]) * w * w - 2 * w * going[axis]) * dt;
       going[axis] = Math.max(-PACE.fastest, Math.min(PACE.fastest, going[axis]));
