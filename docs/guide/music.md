@@ -18,8 +18,8 @@
 | `calm-theme` | The start, up to the river, and the ruined market |
 | `meadow-walk` | The near woods, the Boulder Brook, the Giant Flowers |
 | `meadow-trees` | The Giant Trees, the Birch Grove |
-| `hollow-tiptoe` | The Mushroom Hollow from its beginning to the end of its neck |
-| `hollow-glowing` | All that opens up behind it: Mushroom Forest, Shelf Stumps, Puffball Field, Glowing Deeps |
+| `hollow-tiptoe` | The Mushroom Hollow from its beginning to the end of its neck, and the Shelf Stumps |
+| `hollow-glowing` | All that opens up behind it: Mushroom Forest, Puffball Field, Glowing Deeps |
 | `mountain-sun` | The lower mountain: its foot, larches, old bridges, hot springs |
 | `mountain-heights` | The higher one: firs, frozen lake, Crystal Ravine, High Peaks |
 | `shore-low-tide` | The trader's beach |
