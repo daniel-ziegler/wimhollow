@@ -18,7 +18,6 @@ import { IMP_KIND_IDS, plainOf } from '../../../rules/features/kinds';
 import type { ImpKind } from '../../../rules/features/kinds';
 import { MOST_RANK, rankName, rankOf, TIER_IDS, tierOf, TIERS } from '../../../rules/features/kinds/ranks';
 import { REMADE_KINDS, readRemade, remadeKnobs, remadeMoved, remadeText, remadeWords } from './remade-knobs';
-import { FIRST } from '../../../rules/features/bosses/alike';
 import { LAND } from '../../view/features/land-marks';
 import { FROM, isPart, lastsIn, type Part } from '../../../rules/features/kinds/lasting';
 import { REMADE, useRemade } from '../../../rules/features/kinds/remade';
@@ -80,7 +79,7 @@ import { weaving } from './woven';
 import { PARTS_SEEN } from '../../view/people';
 
 /** How the game is by itself, read before any address or button changes it. Written down twice, a switch once stayed on after the game had turned it off. */
-const GAME = { land: LAND.on, some: LAND.some, pivot: PIVOT.on, gaits: GAITS.on, whip: WHIP.on, first: FIRST.on, bare: HELPING.bare, hit: hitLook.now, tier: rankWays.tier };
+const GAME = { land: LAND.on, some: LAND.some, pivot: PIVOT.on, gaits: GAITS.on, whip: WHIP.on, bare: HELPING.bare, hit: hitLook.now, tier: rankWays.tier };
 
 
 const BETWEEN: Record<JointId, string> = { finish: 'Combo → off-hand', answer: 'Off-hand → combo', dash: 'Dash → combo', away: 'Combo → dash', cast: 'Shift → combo', feed: 'Combo → energy' };
@@ -208,7 +207,7 @@ export function feelPage(app: App) {
   const tell = (f: Fresh) => app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${hands.touch ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
   /** Back to how the game is now, with every choice between now and before. They were made for another entry, and would hide what the next one is about. Sliders stay as they were moved. */
   const asNow = () => {
-    LAND.on = GAME.land; LAND.some = GAME.some; PIVOT.on = GAME.pivot; GAITS.on = GAME.gaits; WHIP.on = GAME.whip; FIRST.on = GAME.first; HELPING.bare = GAME.bare; weaving.on = true; chargeLook.now = 'bar';
+    LAND.on = GAME.land; LAND.some = GAME.some; PIVOT.on = GAME.pivot; GAITS.on = GAME.gaits; WHIP.on = GAME.whip; HELPING.bare = GAME.bare; weaving.on = true; chargeLook.now = 'bar';
     hitLook.now = GAME.hit; wind.trail = wind.ring = WIND; rankWays.tier = GAME.tier;
     for (const e of ELEMENT_IDS) ELEMENTALS[e].most = MOST_STACKS[e];
   };
@@ -269,9 +268,7 @@ export function feelPage(app: App) {
     // They stand beside you, and are hurt again a moment after they are well.
     spawns(() => 'Hurt friend', () => friends, () => { if (friends < MOST_FRIENDS) befriend(friends + 1); mark(); })).part);
   const giants = GIANT_IDS.map(id => pressed(button(GIANT_NAMES[id], () => meet({ ...crowd, boss: crowd.boss === id ? null : id, only: null })), () => crowd.boss === id));
-  // Starts the fight over, or whoever is there would keep the health it began with.
-  const first = row('Gentle first meeting: Wartlock and Tollstorm', ...([false, true] as const).map(on => pressed(button(on ? `${Math.round(FIRST.health * 100)}% health` : 'As in the game', () => { FIRST.on = on; meet(crowd); }), () => FIRST.on === on))).part;
-  fights.children[0]!.after(row('Giants, one at a time', ...giants).part, first);
+  fights.children[0]!.after(row('Giants, one at a time', ...giants).part);
   const inGroup = () => GROUPS.find(g => crowdText(crowdOf(g.fight)!) === crowdText(crowd)), why = document.createElement('p');
   marks.push(() => { const g = inGroup(); why.textContent = g?.says ?? ''; why.hidden = !g; });
   fights.prepend(row('Ready-made groups', ...GROUPS.map(g => pressed(button(g.name, () => meet(crowdOf(g.fight)!)), () => inGroup() === g))).part, why);

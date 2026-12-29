@@ -99,6 +99,8 @@ const EDGE = 3; // tiles past the edge of the screen
 export class Flapkins {
   readonly group = new THREE.Group();
   private readonly batches: { body: Batch; ears: Batch; bodies: THREE.Matrix4[]; pairs: THREE.Matrix4[] }[] = COLORS.map(([color, tip]) => ({ body: new Batch(body(color, tip)), ears: new Batch(ear(color, tip)), bodies: [], pairs: [] }));
+  /** Blows that they fly away from, and for how many more seconds. */
+  private scares: { x: number; z: number; reach: number; left: number }[] = [];
   private readonly homes = new Map<string, { bed: Bed; flapkins: Flapkin[] }>();
 
   /** `solidsIn` says what stands in and around a chunk. */
@@ -117,7 +119,11 @@ export class Flapkins {
     return found;
   }
 
+  /** A blow lands here. Whoever sits or flies within reach goes up and away, and comes back by itself. */
+  startle(x: number, z: number, reach: number) { if (this.scares.length < 8) this.scares.push({ x, z, reach, left: 0.35 }); }
+
   frame(look: Look, chunks: Iterable<Ground>) {
+    if (this.scares.length) this.scares = this.scares.filter(s => (s.left -= look.elapsed) > 0);
     const { focus } = look, reach = Math.hypot(look.wide / 2, look.tall) + EDGE, seen = new Set<string>();
     for (const batch of this.batches) { batch.bodies = []; batch.pairs = []; }
     // The real time, so that everyone sees them at the same flowers.
@@ -155,6 +161,13 @@ export class Flapkins {
       scared = true;
       drift.x += dx / far * near * 34 * elapsed; drift.z += dz / far * near * 34 * elapsed;
       drift.y += Math.max(0, 1.1 - off.y) * 14 * elapsed;
+    }
+    for (const { x, z, reach } of this.scares) {
+      const dx = GOAL.x + off.x - x, dz = GOAL.z + off.z - z, far = Math.hypot(dx, dz) || 0.01, near = 1 - far / reach;
+      if (near <= 0) continue;
+      scared = true;
+      drift.x += dx / far * (0.4 + near) * 26 * elapsed; drift.z += dz / far * (0.4 + near) * 26 * elapsed;
+      drift.y += Math.max(0, 1.7 - off.y) * 11 * elapsed;
     }
     drift.addScaledVector(off, -(scared ? 0.6 : 2.2) * elapsed).multiplyScalar(Math.exp(-elapsed * 2.6));
     off.addScaledVector(drift, elapsed);

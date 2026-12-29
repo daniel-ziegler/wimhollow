@@ -66,10 +66,11 @@ if (parts.includes('next')) jobs.push(() => run('“Next”', async () => {
   says(`loading again, with ${id}`, await it.has(id));
   await it.close();
 }));
+// It has answered five, or all but one while fewer than six wait: whoever has answered everything is rightly only offered things.
 if (parts.includes('return')) jobs.push(() => run('a browser that was here before', async () => {
-  const list = FRESH.filter(waits), before = `if (!localStorage.getItem('wimhollow-tests-answered')) { localStorage.setItem('wimhollow-tests-answered', ${JSON.stringify(JSON.stringify(list.slice(0, 5).map(f => `${f.id} ${f.round ?? 0}`)))}); localStorage.setItem('wimhollow-feel-hidden', ${JSON.stringify(JSON.stringify(list.map(f => (f.round ? `${f.id} ${f.round}` : f.id))))}); }`;
+  const list = FRESH.filter(waits), some = list.slice(0, Math.min(5, list.length - 1)), before = `if (!localStorage.getItem('wimhollow-tests-answered')) { localStorage.setItem('wimhollow-tests-answered', ${JSON.stringify(JSON.stringify(some.map(f => `${f.id} ${f.round ?? 0}`)))}); localStorage.setItem('wimhollow-feel-hidden', ${JSON.stringify(JSON.stringify(list.map(f => (f.round ? `${f.id} ${f.round}` : f.id))))}); }`;
   let it = await open('/?test=feel', before); await it.tick(600); const id = await it.first();
-  says(`a browser that was here before${id ? `, with ${id}` : ''}`, id ? [...list.slice(0, 5).some(f => f.id === id) ? ['it was answered already'] : [], ...await it.has(id)] : ['nothing is set up: it only offers something to try']); await it.close();
+  says(`a browser that was here before${id ? `, with ${id}` : ''}`, id ? [...some.some(f => f.id === id) ? ['it was answered already'] : [], ...await it.has(id)] : ['nothing is set up: it only offers something to try']); await it.close();
   it = await open(`/?test=${list[0].id}`, before); says(`the link to ${list[0].id}, which was answered here`, await it.has(list[0].id)); await it.close();
 }));
 if (parts.includes('links')) for (const f of links) jobs.push(() => run(`/?test=${f.id}`, async () => { const it = await open(`/?test=${f.id}`); says(`/?test=${f.id}`, await it.has(f.id)); await it.close(); }));

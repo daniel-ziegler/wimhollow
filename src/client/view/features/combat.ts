@@ -43,7 +43,7 @@ import { stormDance, trailOf, WOUND } from '../moves/storm-dance';
 import { bodyOf, movedAt, ways, type Way } from '../moves/ways';
 import { ahead, evened, WHIP, WHIPPED, whipped, type Tracks } from '../moves/whip';
 import { tip } from '../rattle';
-import { Bits } from './bits';
+import { Bits, under } from './bits';
 import { BlowSparks, PALE } from './blow-sparks';
 import { coresOf } from './cores';
 import { handsOf } from './throws';
@@ -1012,7 +1012,7 @@ class CombatScene implements Scene {
     this.group.add(this.wind.group, this.wave.mesh, this.bits.mesh, this.sparks.mesh, this.gashes.group, this.marks.mesh, ...this.stars.map(s => s.mesh));
   }
   first() { const lane = new Lane('imp').mesh; lane.visible = true; return [lane, new Marks('imp', 1).group, new Streak().mesh, new Slash().mesh, ...this.wind.first()]; }
-  onLand(land: ForestView) { this.stir.land = land; }
+  onLand(land: ForestView) { this.stir.land = land; under.at = (x, z) => land.groundAt(x, z); }
   welcome() { this.fight.welcome(); this.wind.clear(); }
   get walkers() {
     return [...this.fight.imps.values()].filter(imp => imp.state !== 'dead').flatMap(imp => this.foes.get(imp.id)?.steps ?? [{ x: imp.x, z: imp.z, r: FIGURES[imp.kind].wide }]);

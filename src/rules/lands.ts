@@ -157,7 +157,7 @@ export const LANDS = {
   /** The same with the trader's beach shut off by a cliff, with a gate that opens from the beach. See trader-beach.ts. */
   'divided-7': () => withTraderBeach(withApron(withClimbPuzzles(withMarket(divided(true, true, withClimb), 'large')))),
   /** A small meadow for testing one thing at a time, see docs/guide/test-links.md. */
-  'meadow-1': meadow,
+  'meadow-1': () => meadow(true),
   /** The same with a few trees and a pond, for ?test=craft. */
   'yard-1': craftYard,
   'rising-1': risingGround,

@@ -6,6 +6,7 @@ import { companionOf } from '../../companion';
 import { hearMemory, remembersSoon, waitsToRemember, waitWithMemory } from '../../memory';
 import { music } from '../../music';
 import { heightAt } from '../../view/mountain/ground';
+import { holdRain } from '../../view/sky';
 import { wimRows, wimText } from '../../wim-lines';
 import { isCovered } from './companion';
 import { memorySounds } from './memory-sounds';
@@ -70,7 +71,7 @@ export function memoryScene(app: App) {
     slides.forEach(({ words }, i) => words.replaceChildren(...wimRows(PICTURES[i]!.line).map(text => { const row = document.createElement('p'); row.textContent = text; return row; })));
     wim.hush(); document.body.classList.add('remembering'); draw(); all.hidden = false;
     window.dispatchEvent(new Event('blur')); // lets go of every key and press
-    music.rest(true);
+    music.rest(true); holdRain(true);
     sounds.plays('in', 0, clock); sounds.plays('song', SCENE.song, clock); sounds.plays('out', SCENE.ends, clock);
   };
   const skips = () => {
@@ -91,7 +92,7 @@ export function memoryScene(app: App) {
     if (view !== 'you') app.look(null);
     view = 'you'; asks = performance.now() + ASKS;
     runs = false; all.hidden = true; document.body.classList.remove('remembering');
-    sounds.ends(); music.rest(false); skip.blur();
+    sounds.ends(); music.rest(false); holdRain(false); skip.blur();
     waitWithMemory(game, null); hearMemory(game, false); wim.awaits = null;
     app.ask('market', { remembered: true });
   };
