@@ -2,6 +2,7 @@
 // It also draws the Wim that calls someone new out of the dark (client/ui/waking.ts).
 import * as THREE from 'three';
 import { companionOf } from '../../companion';
+import { wiggle } from '../../wim-voice';
 import type { Game } from '../../game';
 import type { Lamp } from '../sky';
 import { RIGHT } from '../ruin/picture';
@@ -32,9 +33,11 @@ function live(game: Game): Scene {
       body.group.visible = shows; lamps.length = 0;
       if (shows) {
         if (calls) at.set(calls.x, CALLS.high + 0.06 * Math.sin(now / 480), calls.z); else at.set(mine.at.x, mine.at.y, mine.at.z);
+        const moves = !calls && mine.call ? wiggle(mine.call, (performance.now() - mine.call.at) / 1000) : null;
         const jump = calls ? -2 : mine.jumps;
         if (jump !== jumps) { jumps = jump; body.begin(); last.copy(at); }
-        body.show(at, now / 1000, calls ? CALLING.grown : mine.clear, calls ? CALLS.size : SIZE);
+        if (moves) { at.x += RIGHT.x * moves.across; at.z += RIGHT.z * moves.across; at.y += moves.up; }
+        body.show(at, now / 1000, calls ? CALLING.grown : mine.clear, calls ? CALLS.size : SIZE * (moves?.size ?? 1));
         lamps.push(body.lamp);
         since += seconds;
         if (!calls && (at.distanceTo(last) > TRAIL.every || since > TRAIL.waits) && bits.length < TRAIL.most) {
