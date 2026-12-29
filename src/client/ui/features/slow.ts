@@ -20,6 +20,8 @@ export function slowButtons(): HTMLElement {
     if (e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && e.target.matches('input:not([type="range"], [type="checkbox"]), textarea, select, [contenteditable]'))) return;
     if (e.code === ONE) { slow.one(); mark(); } else if (e.repeat) return; else if (e.code === SLOWER) swap(); else if (e.code === PAUSE) { slow.pause(!slow.paused); mark(); }
   });
+  // Something else can end a pause too, such as the next thing to try.
+  slow.changed = mark;
   mark();
   return all;
 }
