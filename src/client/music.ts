@@ -1,5 +1,7 @@
-// The music behind the game: every region has quiet songs of its own, which blend into each other as you walk from one to the next. Everyone turns it off and on for themselves, with the note below the map or in the menu.
+// The music behind the game: every part of the land has a quiet song of its own, which blends into the next one's as you walk there. Everyone turns it off and on for themselves, with the note below the map or in the menu.
+import { AREAS } from '../rules/areas-map';
 import type { Land } from '../rules/land';
+import { onMountain } from '../rules/mountain';
 import { kept } from './ui/pane';
 import { musicVolume } from './volume';
 
@@ -8,51 +10,56 @@ const LOUD = 0.22, KEPT = 'music';
 /** Opened, the longest song would fill 80 MB. At this rate it is half of that, and it has nothing higher to lose. */
 const RATE = 24000;
 
-export type Region = 'meadow' | 'hollow' | 'mountain' | 'shore';
 /** Each file holds the last second of the song, the song, and its first second again. So a loop of exactly the song's length fits together wherever it starts, whatever a browser cuts off an MP3's beginning. docs/guide/music.md says how they are made. */
 interface Song {
-  readonly file: string; readonly region: Region;
+  readonly file: string;
   /** How long it is and how long one bar, in seconds. */
   readonly long: number; readonly bar: number;
-  /** How many sharps its key has, or flats below 0. Two songs with nearly the same number go well into each other. */
-  readonly key: number;
-  /** How often it plays before the region's next one. */
-  readonly rounds: number;
 }
-const song = (file: string, region: Region, samples: number, bars: number, key: number, rounds = 2): Song => ({ file: `/music/${file}.mp3`, region, long: samples / 44100, bar: samples / 44100 / bars, key, rounds });
-/** The first one is what everyone begins with. */
-const SONGS: readonly Song[] = [
-  song('calm-theme', 'meadow', 10106905, 80, 1, 1),
-  song('meadow-walk', 'meadow', 4656960, 44, -1),
-  song('meadow-trees', 'meadow', 4456421, 32, -2),
-  song('hollow-tiptoe', 'hollow', 4410000, 40, -2),
-  song('hollow-glowing', 'hollow', 4233600, 32, 1),
-  song('mountain-heights', 'mountain', 4456421, 32, -1),
-  song('mountain-sun', 'mountain', 4704000, 32, -3),
-  song('shore-waves', 'shore', 4233600, 64, 2),
-  song('shore-low-tide', 'shore', 4345011, 52, 1),
-];
-/** From one song to the next, in seconds: the old one goes away for `out`, duller and duller, and the new one comes up from `after` on for `into`. Whoever only brushes a border for less than `settle` hears no change, and whoever is back within `back` goes on where the region's song was. */
+const song = (file: string, samples: number, bars: number): Song => ({ file: `/music/${file}.mp3`, long: samples / 44100, bar: samples / 44100 / bars });
+const SONGS = {
+  'calm-theme': song('calm-theme', 10106905, 80),
+  'meadow-walk': song('meadow-walk', 4656960, 44),
+  'meadow-trees': song('meadow-trees', 4456421, 32),
+  'hollow-tiptoe': song('hollow-tiptoe', 4410000, 40),
+  'hollow-glowing': song('hollow-glowing', 4233600, 32),
+  'mountain-heights': song('mountain-heights', 4456421, 32),
+  'mountain-sun': song('mountain-sun', 4704000, 32),
+  'shore-waves': song('shore-waves', 4233600, 64),
+  'shore-low-tide': song('shore-low-tide', 4345011, 52),
+  // One for each boss.
+  'boss-seamantis': song('boss-seamantis', 2646000, 60),
+  'boss-wartlock': song('boss-wartlock', 2688000, 32),
+  'boss-bellwether': song('boss-bellwether', 2646000, 40),
+} as const;
+export type SongId = keyof typeof SONGS;
+export type BossSong = Extract<SongId, `boss-${string}`>;
+const isBoss = (id: SongId): id is BossSong => id.startsWith('boss-');
+/** From one song to the next, in seconds: the old one goes away for `out`, duller and duller, and the new one comes up from `after` on for `into`. Whoever only brushes a border for less than `settle` hears no change, and whoever is back within `back` goes on where the song was. */
 const BLEND = { settle: 1.2, out: 3, after: 0.8, into: 2.2, back: 90 };
+/** A boss's song comes at once and from its beginning, while the land's goes away for `out`. */
+const FIGHT = { out: 1.2, into: 0.05 };
 
-interface Playing { readonly song: Song; readonly source: AudioBufferSourceNode; readonly dull: BiquadFilterNode; readonly gain: GainNode; /** When its first bar was, or would have been. */ readonly from: number; /** When it began to be heard. */ readonly since: number }
+interface Playing { readonly id: SongId; readonly song: Song; readonly source: AudioBufferSourceNode; readonly dull: BiquadFilterNode; readonly gain: GainNode; /** When its first bar was, or would have been. */ readonly from: number; }
 
 class Music {
   /** Whoever had turned the sound off before there was music doesn't get any by surprise. */
   on = kept.read<boolean>(KEPT) ?? !soundIsOff();
   /** For the button and the menu, which show the same. */
   readonly changed: (() => void)[] = [];
-  /** Which region you are in, given the one whose songs play now. */
-  where: (now: Region | null) => Region = () => 'meadow';
+  /** Which song belongs to where you are, given the one that plays now. */
+  where: (now: SongId | null) => SongId = () => 'calm-theme';
   private audio: AudioContext | null = null;
   private out!: GainNode;
   private begun = false;
   private playing: Playing | null = null;
   private busy = false;
-  /** The region that you are in and don't hear yet, and since when. */
-  private entered: { region: Region; at: number } | null = null;
+  /** The song of the place that you are in and don't hear yet, and since when. */
+  private entered: { id: SongId; at: number } | null = null;
   /** Where each song was when it went away. */
   private readonly left = new Map<Song, { at: number; into: number }>();
+  /** The boss's song that was opened last, so that it is there when the fight begins. */
+  private kept: { id: BossSong; buffer: Promise<AudioBuffer> } | null = null;
   /** No connection: when to try again. */
   private again = 0;
 
@@ -82,50 +89,48 @@ class Music {
   private look() {
     const { audio, playing } = this;
     if (!audio || audio.state !== 'running' || this.busy || audio.currentTime < this.again) return;
-    const now = audio.currentTime, region = this.where(playing?.song.region ?? null);
-    if (!playing) { void this.change(SONGS.find(s => s.region === region)!, () => audio.currentTime); return; }
-    if (region !== playing.song.region) {
-      if (this.entered?.region !== region) this.entered = { region, at: now };
-      if (now - this.entered.at < BLEND.settle) return;
-      this.entered = null;
-      // At the next bar, so that nothing is cut off in the middle.
-      void this.change(this.fitting(region, playing.song, now), () => { const soon = audio.currentTime + 0.1; return playing.from + Math.ceil((soon - playing.from) / playing.song.bar) * playing.song.bar; });
-      return;
-    }
+    const now = audio.currentTime, id = this.where(playing && !isBoss(playing.id) ? playing.id : null);
+    if (!playing) { void this.change(id, () => audio.currentTime); return; }
+    if (id === playing.id) { this.entered = null; return; }
+    if (this.entered?.id !== id) this.entered = { id, at: now };
+    if (!isBoss(id) && now - this.entered.at < BLEND.settle) return;
     this.entered = null;
-    // After its last round, where the song would begin again: it is quiet there, and so is every song's beginning.
-    const { song } = playing, end = playing.from + Math.max(1, Math.ceil((playing.since - playing.from) / song.long + song.rounds - 0.5)) * song.long;
-    if (now < end - 8) return;
-    const own = SONGS.filter(s => s.region === region), next = own[(own.indexOf(song) + 1) % own.length]!;
-    void this.change(next, () => Math.max(audio.currentTime + 0.1, end - BLEND.after));
+    if (isBoss(id)) { void this.change(id, () => audio.currentTime + 0.05); return; }
+    // At the next bar, so that nothing is cut off in the middle.
+    void this.change(id, () => { const soon = audio.currentTime + 0.1; return playing.from + Math.ceil((soon - playing.from) / playing.song.bar) * playing.song.bar; });
   }
-  /** The region's song that you were just hearing, or else the one whose key is closest to what plays. */
-  private fitting(region: Region, from: Song, now: number) {
-    const own = SONGS.filter(s => s.region === region), just = own.find(s => now - (this.left.get(s)?.at ?? -Infinity) < BLEND.back);
-    return just ?? own.reduce((best, s) => { const a = Math.abs(s.key - from.key), b = Math.abs(best.key - from.key); return a < b || (a === b && (this.left.get(s)?.at ?? 0) < (this.left.get(best)?.at ?? 0)) ? s : best; });
+  /** A boss is near, so its song may be needed soon. */
+  expect(id: BossSong) { if (this.on && this.audio?.state === 'running' && this.kept?.id !== id) void this.open(id).catch(() => {}); }
+  private open(id: SongId): Promise<AudioBuffer> {
+    if (this.kept?.id === id) return this.kept.buffer;
+    const buffer = (async () => {
+      const answer = await fetch(SONGS[id].file);
+      if (!answer.ok) throw new Error(String(answer.status));
+      return new OfflineAudioContext(2, 1, RATE).decodeAudioData(await answer.arrayBuffer());
+    })();
+    if (isBoss(id)) { this.kept = { id, buffer }; buffer.catch(() => { if (this.kept?.buffer === buffer) this.kept = null; }); }
+    return buffer;
   }
   /** Opens a song while the one before goes on, and then blends the two. `when` says from which moment on. */
-  private async change(song: Song, when: () => number) {
-    const audio = this.audio!;
+  private async change(id: SongId, when: () => number) {
+    const audio = this.audio!, song = SONGS[id];
     this.busy = true;
     try {
-      const answer = await fetch(song.file);
-      if (!answer.ok) throw new Error(String(answer.status));
-      const buffer = await new OfflineAudioContext(2, 1, RATE).decodeAudioData(await answer.arrayBuffer());
-      const old = this.playing, at = when(), start = old ? at + BLEND.after : at, up = old ? BLEND.into : 1.5;
-      const left = this.left.get(song), into = left && at - left.at < BLEND.back ? Math.floor(left.into / song.bar) * song.bar : 0;
+      const buffer = await this.open(id), fight = isBoss(id);
+      const old = this.playing, at = when(), start = old && !fight ? at + BLEND.after : at, up = fight ? FIGHT.into : old ? BLEND.into : 1.5, out = fight ? FIGHT.out : BLEND.out;
+      const left = this.left.get(song), into = left && !fight && at - left.at < BLEND.back ? Math.floor(left.into / song.bar) * song.bar : 0;
       const source = audio.createBufferSource(), dull = audio.createBiquadFilter(), gain = audio.createGain();
       source.buffer = buffer; source.loop = true; source.loopStart = 0.5; source.loopEnd = 0.5 + song.long;
       dull.type = 'lowpass'; dull.frequency.value = RATE / 2;
       source.connect(dull).connect(gain).connect(this.out);
       gain.gain.value = 0; gain.gain.setValueAtTime(0, start); gain.gain.linearRampToValueAtTime(1, start + up);
       source.start(start, 1 + into);
-      this.playing = { song, source, dull, gain, from: start - into, since: start };
+      this.playing = { id, song, source, dull, gain, from: start - into };
       if (old) {
         this.left.set(old.song, { at, into: (((at - old.from) % old.song.long) + old.song.long) % old.song.long });
-        old.gain.gain.cancelScheduledValues(at); old.gain.gain.setValueAtTime(1, at); old.gain.gain.linearRampToValueAtTime(0, at + BLEND.out);
-        old.dull.frequency.setValueAtTime(RATE / 2, at); old.dull.frequency.exponentialRampToValueAtTime(700, at + BLEND.out);
-        old.source.stop(at + BLEND.out + 0.1);
+        old.gain.gain.cancelScheduledValues(at); old.gain.gain.setValueAtTime(1, at); old.gain.gain.linearRampToValueAtTime(0, at + out);
+        old.dull.frequency.setValueAtTime(RATE / 2, at); old.dull.frequency.exponentialRampToValueAtTime(700, at + out);
+        old.source.stop(at + out + 0.1);
         old.source.onended = () => old.gain.disconnect();
       }
       // One blend at a time.
@@ -135,16 +140,44 @@ class Music {
   }
 }
 
-/** Which region's songs belong to a place. A border needs a few steps past it before the next region's come, so that nobody who walks along one hears both in turns. */
-export function regionAt(land: Land, x: number, z: number, now: Region | null): Region {
-  const wild = land.map.wild;
-  if (land.inMarket(x, z)) return 'meadow';
-  if (land.beyond(x, z)) return 'mountain';
-  if (!wild) return 'meadow';
-  const { coast } = wild, deep = wild.hollow?.(x, z) ?? 0, there = now === 'shore';
-  // The sand and the water everywhere, and a strip along the cliffs of the Meadow. The Hollow keeps its own songs up to its edge.
-  if (coast && coast.misty(x, z) < 0.5 && (coast.land(x, z) < 0 || coast.sand(x, z) > (there ? -7 : -2) || (deep < 0.15 && coast.land(x, z) < (there ? 14 : 8)))) return 'shore';
-  return deep > (now === 'hollow' ? 0.15 : 0.6) ? 'hollow' : 'meadow';
+/** The two long beaches: the trader's in the west, and the one below the birches. The short ones elsewhere are too small for a song, and so are the cliffs. */
+const isWest = (x: number, z: number) => x < 60 && z < 240, isEast = (x: number, z: number) => x > 370 && z < 290;
+/** South of this line, in tiles down the screen, the Hollow opens up behind its neck. And on the mountain, what lies further up than this is high. */
+const DEEPER = 605, HIGH = -118;
+/** What lies between the giant trees or the birches and the sea goes with them. In tiles to the right and down the screen. */
+const behindTrees = (u: number, v: number) => (u < -235 && v > 260 && v < 720) || (u < -205 && v > 270 && v < 300) || (u < -140 && v > 290 && v < 400) || (u > 360 && v < 640);
+/** The way from the Hollow's neck to the Shelf Stumps, which have the same song. */
+const toStumps = (u: number, v: number) => v < 690 && u > -14 && u < 74;
+/** The deepest part of the Hollow, with its clearings. */
+const isDeepest = (u: number, v: number) => v > 760 && u > -60 && u < 180;
+/** Which song belongs to one spot, or null in the sea. */
+function songOf(land: Land, x: number, z: number): SongId | null {
+  const { wild, market } = land.map;
+  if (market && land.inMarket(x, z)) return 'calm-theme';
+  if (land.beyond(x, z)) return onMountain(x, z).v < HIGH ? 'mountain-heights' : 'mountain-sun';
+  if (!wild) return 'calm-theme';
+  const { coast } = wild;
+  if (coast && coast.misty(x, z) < 0.5 && coast.sand(x, z) > -2 && (isWest(x, z) || isEast(x, z))) return isWest(x, z) ? 'shore-low-tide' : 'shore-waves';
+  if (coast && coast.land(x, z) < 0) return null;
+  const area = AREAS[wild.area?.(x, z) ?? -1]?.id;
+  const u = x * 0.7431 - z * 0.6691, v = x * 0.6691 + z * 0.7431;
+  if ((wild.hollow?.(x, z) ?? 0) > 0.5 || isDeepest(u, v)) return v > DEEPER && area !== 'shelves' && !toStumps(u, v) ? 'hollow-glowing' : 'hollow-tiptoe';
+  if (wild.start?.(x, z)) return 'calm-theme';
+  // A few birches also stand further north, too few for a song.
+  return area === 'giants' || (area === 'birches' && x > 370) || behindTrees(u, v) ? 'meadow-trees' : 'meadow-walk';
+}
+/** What is looked at around someone, in tiles: near and further off, so that a clearing, a gap or a single headland is no place of its own. */
+const AROUND = [0, 9, 18].flatMap(far => (far ? Array.from({ length: 8 }, (_, i) => [far * Math.sin(i * Math.PI / 4 + far), far * Math.cos(i * Math.PI / 4 + far)] as const) : [[0, 0] as const]));
+/** Which song belongs to a place: the one of most of what is around it. The one that plays goes on until another has clearly more, so that nobody who walks along a border hears both in turns. */
+export function songAt(land: Land, x: number, z: number, now: SongId | null): SongId {
+  const counts = new Map<SongId, number>();
+  for (const [a, b] of AROUND) { const id = songOf(land, x + a, z + b); if (id) counts.set(id, (counts.get(id) ?? 0) + 1); }
+  // A beach is narrow, so whoever stands on its sand hears it.
+  const here = songOf(land, x, z);
+  if (here?.startsWith('shore')) return here;
+  let best: SongId = now ?? here ?? 'calm-theme', most = (counts.get(best) ?? 0) + (now ? 3 : 0);
+  for (const [id, count] of counts) if (!id.startsWith('shore') && count > most) { best = id; most = count; }
+  return best;
 }
 function soundIsOff() { try { return localStorage.getItem('sound') === 'off'; } catch { return false; } }
 export const music = new Music();

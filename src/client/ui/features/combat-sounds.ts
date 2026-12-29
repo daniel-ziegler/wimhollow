@@ -34,22 +34,29 @@ export class FightSounds {
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
 
-  private shower: { all: GainNode; near: GainNode } | null = null;
-  /** The rain: a soft hush that never stops, and a lower murmur under it. much: from 0 to 1. */
+  /** The rain that Becca chose. Like the songs, its file has the last second before the loop and the first one after it. `long` is the loop, in seconds, and `loud` keeps it under the music. docs/guide/music.md says where it is from. */
+  private readonly drizzle = { file: '/sounds/rain.mp3', long: 48, loud: 0.9 };
+  private shower: GainNode | 'coming' | null = null;
+  /** No connection: when to try again. */
+  private again = 0;
+  /** The rain: a recording that repeats without a seam, fetched with the first rain. much: from 0 to 1. */
   rain(much: number) {
     const a = this.audio;
-    if (!a || a.state !== 'running' || (!this.shower && (!this.on || much <= 0))) return;
-    if (!this.shower) {
-      const all = a.createGain(), near = a.createGain(), soft = a.createBuffer(1, a.sampleRate * 3, a.sampleRate), data = soft.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-      for (const [type, at, volume] of [['highpass', 3800, 0.05], ['lowpass', 520, 0.16]] as const) {
-        const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
-        s.buffer = soft; s.loop = true; f.type = type; f.frequency.value = at; g.gain.value = volume;
-        s.connect(f).connect(g).connect(near); s.start(0, Math.random() * 2);
-      }
-      all.gain.value = 0; near.connect(all).connect(this.out); this.shower = { all, near };
-    }
-    this.shower.all.gain.setTargetAtTime(this.on ? much : 0, a.currentTime, 0.25);
+    if (!a || a.state !== 'running' || this.shower === 'coming') return;
+    if (this.shower) this.shower.gain.setTargetAtTime(this.on ? much * this.drizzle.loud : 0, a.currentTime, 0.25);
+    else if (this.on && much > 0 && a.currentTime >= this.again) void this.startRain(a);
+  }
+  private async startRain(a: AudioContext) {
+    this.shower = 'coming';
+    try {
+      const answer = await fetch(this.drizzle.file);
+      if (!answer.ok) throw new Error(String(answer.status));
+      const s = a.createBufferSource(), all = a.createGain();
+      s.buffer = await new OfflineAudioContext(2, 1, 32000).decodeAudioData(await answer.arrayBuffer());
+      s.loop = true; s.loopStart = 0.5; s.loopEnd = 0.5 + this.drizzle.long;
+      all.gain.value = 0; s.connect(all).connect(this.out); s.start(0, 1);
+      this.shower = all;
+    } catch { this.shower = null; this.again = a.currentTime + 10; }
   }
 
   /** Two soft, deep thumps. The higher tone in each is what small speakers can play. */

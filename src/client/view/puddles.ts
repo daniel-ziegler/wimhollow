@@ -1,4 +1,5 @@
 // Where puddles stand on a rainy day. Everyone sees the same ones: they lie on open, flat ground, on paths first, and keep off water, trees and whatever people put there.
+import { atRockFace, onStairs } from '../../rules/divided-land';
 import { chance, CHUNK } from '../../rules/forest';
 import { keepOut } from '../../rules/features/gathering';
 import type { Land } from '../../rules/land';
@@ -12,6 +13,8 @@ const APART = 5.5, SOME = 0.8;
 const LEAST = 0.55, MORE = 0.6, ROOM = 0.35;
 /** How often to look whether something was put down in one, in milliseconds. */
 const LOOKS = 1500;
+/** Places around a puddle, and how far its widest bend reaches out, as a share of r. */
+const AROUND = Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)] as const), WIDEST = 1.31;
 
 export class Puddles {
   /** Of each square: its puddle, as far as the land itself goes. */
@@ -35,7 +38,10 @@ export class Puddles {
       for (let v = cz - 1; v <= cz + 1 && free; v++) for (let u = cx - 1; u <= cx + 1 && free; u++) free = !wild.scenery(u, v).some(s => Math.hypot(s.x - x, s.z - z) < s.radius + far + 0.25);
       // On a path if there is one, and otherwise out in the open.
       const cost = Math.min(4, wild.path(x, z)) + 2.5 * wild.woods(x, z);
-      if (free && cost < least) { least = cost; best = { x, z, r, own }; }
+      if (!free || cost >= least) continue;
+      // All of it has to lie on flat, dry land: not over the rim of a cliff, a bank, a step or the edge of stone.
+      const whole = AROUND.every(([dx, dz]) => { const u = x + dx * (r * WIDEST + 0.3), v = z + dz * (r * WIDEST + 0.3); return (wild.coast?.land(u, v) ?? 9) > 1 && wild.shore(u, v) > 0.5 && !land.beyond(u, v) && (wild.raised?.(u, v) ?? 0) <= 0.01 && (wild.stony?.(u, v) ?? 0) <= 0.05 && !onStairs(wild.drops, u, v); });
+      if (whole && !atRockFace(wild.drops, x, z)) { least = cost; best = { x, z, r, own }; }
     }
     return best;
   }

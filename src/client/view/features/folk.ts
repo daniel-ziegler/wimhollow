@@ -1,7 +1,7 @@
 // Draws the moth, her sister and the heron with his lanterns, who stroll around their own places by the water. Where they mean to go is in
 // rules/features/folk.ts. Here they walk or fly there, stop for whoever talks to them, and the sister follows a light at night.
 import * as THREE from 'three';
-import { burns, folkPlaces, heronGoal, isDark, mothGoal, Rounds, strolls, type FolkPlaces, type Place } from '../../../rules/features/folk';
+import { burns, FOLK, folkPlaces, heronGoal, isDark, mothGoal, Rounds, strolls, type FolkPlaces, type Place } from '../../../rules/features/folk';
 import { wrap } from '../../../rules/features/imps';
 import type { FolkNews } from '../../../rules/folk/talks';
 import { talkIn } from '../../folk';
@@ -212,7 +212,7 @@ class FolkScene implements Scene {
     this.rounds = new Rounds();
   }
   /** Only in worlds with gear, on land that has their ponds. */
-  private get isHere() { const { gear, land: { map } } = this.game; return gear && map.wild?.falls !== undefined; }
+  private get isHere() { const { gear, land: { map } } = this.game; return FOLK.on && gear && map.wild?.falls !== undefined; }
   get walkers() { const { x, z } = this.heron.group.position; return this.group.visible ? [{ x, z, r: 0.3 }] : []; }
   welcome() { this.land = null; }
   news(news: unknown) { const state = news as FolkNews; this.talk.news(state); if (state.reunited) this.met = performance.now(); }

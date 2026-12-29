@@ -31,8 +31,8 @@ const made = Date.now();
 /** What was merged lately, for the lists on the pages for trying things. */
 const merged = alpha ? [] : mergedLately();
 
-/** The game, the page where the team reads what players reported, the one that records playtests, the one that changes what Wim says, and the one that sends comments on from test copies. The alpha has reports of its own, so it has the page for them too. */
-const PAGES = ['index.html', 'reports.html', ...(alpha ? [] : ['playtest.html', 'wim.html', 'pass-on.html'])];
+/** The game, the page where the team reads what players reported, the one that records playtests, the one that changes what Wim says, and the one that sends comments on from test copies. The alpha has reports of its own, so it has the page for them too, and the one that shows how people play. */
+const PAGES = ['index.html', 'reports.html', 'plays.html', ...(alpha ? [] : ['playtest.html', 'wim.html', 'pass-on.html'])];
 
 /** Puts the script and styles inside the page, so that it is one file that works anywhere. */
 const onePage: Plugin = {
@@ -79,7 +79,7 @@ const versionFile: Plugin = {
 const copyMayTell: Plugin = {
   name: 'copy-may-tell',
   writeBundle({ dir }) {
-    if (!dir || ['', 'main', 'prototype'].includes(branch)) return;
+    if (!dir || alpha || ['', 'main', 'prototype'].includes(branch)) return;
     const file = join(dir, '_headers'), had = readFileSync(file, 'utf8'), now = had.replace("connect-src 'self'", "connect-src 'self' https://*.workers.dev");
     if (now === had) throw new Error('public/_headers has no connect-src to widen');
     writeFileSync(file, now);

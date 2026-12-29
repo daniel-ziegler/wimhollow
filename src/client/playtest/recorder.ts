@@ -2,7 +2,7 @@
 // It only listens. Whatever goes wrong here stops the recording at worst, and never the game.
 import { MOST_IN_PART, PACKED, PLAYTEST_KEY, PLAYTEST_PATH, type PlayEvent, type PlaytestState } from '../../rules/playtest';
 import type { ClientMessage, ServerMessage } from '../../rules/protocol';
-import { AS_ALPHA } from '../address';
+import { ALPHA } from '../../rules/alpha';
 import type { Game } from '../game';
 import { DEV, side } from '../ui/features/screen';
 import { chirp } from './chirp';
@@ -72,8 +72,8 @@ export class Recorder {
   private pace = { pictures: 0, worst: 0, over50: 0 };
 
   constructor(private readonly watched: Watched) {
-    // A page made with "npm run try" has no server, and nobody is recorded in the alpha.
-    if (__TRY__ || AS_ALPHA) return;
+    // A page made with "npm run try" has no server, and nobody is recorded in the alpha. ?alpha on the prototype can be, so that a playtest there sees what players will.
+    if (__TRY__ || ALPHA) return;
     this.badge.id = 'recording'; this.badge.type = 'button'; this.badge.hidden = true;
     this.badge.addEventListener('click', () => { this.badge.blur(); void this.mark(); });
     side().append(this.badge);
@@ -124,7 +124,8 @@ export class Recorder {
 
   // ---- whether it is on ----
   private async ask() {
-    const state = await askState(this.clock, this.key);
+    // The alpha has nobody to ask.
+    const state = ALPHA ? null : await askState(this.clock, this.key);
     if (!state) return;
     const first = state.id !== null && this.open === null;
     this.follow(state);

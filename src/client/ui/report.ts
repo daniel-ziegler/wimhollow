@@ -1,15 +1,17 @@
 // The one button with which players report a problem (docs/reports.md): a small window for a few words. It says all that goes with them.
 import { MOST_WORDS, REPORTS_PATH, type Report } from '../../rules/reports';
-import { AS_ALPHA, TRY } from '../address';
+import { AS_ALPHA, query, TRY } from '../address';
+import { halt } from '../pace';
 import './report.css';
 
-/** Whether the button is there: in the alpha, and with ?alpha on the prototype. */
-export const takesReports = () => !TRY && AS_ALPHA;
+/** Whether the button is there: in the alpha, and with ?report anywhere else, to try it (/?alone&report). */
+export const takesReports = () => !TRY && (AS_ALPHA || query.has('report'));
 
 const FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><path d="M7 4.5h11l-2.6 4 2.6 4H7z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 const SAYS: Record<number, string> = { 429: 'Too many reports right now. Your words stay here, so try again in a few minutes.', 400: 'That couldn’t be sent. Try it in other words.', 413: 'That is too long. Try fewer words.' };
 
-export function offerReport(where: () => Pick<Report, 'x' | 'z' | 'world'>, say: (text: string) => void) {
+/** pauses: whether the world is only theirs, so that it stands still while they write. */
+export function offerReport(pauses: boolean, where: () => Pick<Report, 'x' | 'z' | 'world'>, say: (text: string) => void) {
   const way = document.createElement('button'), back = document.createElement('div'), box = document.createElement('form'), title = document.createElement('h2'), label = document.createElement('label'), words = document.createElement('textarea');
   const sent = document.createElement('p'), wrong = document.createElement('p'), ends = document.createElement('div'), no = document.createElement('button'), go = document.createElement('button');
   way.type = no.type = 'button'; go.type = 'submit';
@@ -23,9 +25,9 @@ export function offerReport(where: () => Pick<Report, 'x' | 'z' | 'world'>, say:
   box.append(title, label, sent, wrong, ends); back.append(box); document.body.append(back);
   document.getElementById('small-ways')?.append(way);
 
-  /** Where it happened: from when the window opened, because the world goes on behind it. */
+  /** Where it happened: from when the window opened, because a shared world goes on behind it. */
   let about = { x: 0, z: 0, world: '', build: '' }, busy = false;
-  const show = (open: boolean) => { back.hidden = !open; if (open) words.focus(); else words.blur(); };
+  const show = (open: boolean) => { back.hidden = !open; if (pauses) halt(open, back); if (open) words.focus(); else words.blur(); };
   way.addEventListener('click', () => {
     const { x, z, world } = where();
     about = { x: Math.floor(x), z: Math.floor(z), world, build: __BUILD__ };

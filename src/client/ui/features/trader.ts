@@ -19,6 +19,8 @@ const ABOUT: Readonly<Record<Ware, string>> = { homeward_button: 'Press it anywh
 /** What it says once you have it. */
 const YOURS: Readonly<Record<Ware, string>> = { homeward_button: 'Yours. Take it in hand and press it to go home.', deeper_backpack: 'Yours. Your bag has nine more spaces now.' };
 const GIFT = 'This is something I found in the forest. Not sure it has any use.';
+/** Where it comes from, on a page of its own beside its wares. Becca's story. */
+const WHO = ['I woke up in a flower, some decades ago. Nobody was there to say good morning.', 'So I started walking, and picked up whatever I found.', 'Now my bag is full, and I like company. So I trade.'];
 /** For how long it speaks when it gives you something, and when in that the gift is in your hands, in milliseconds. */
 const GIVES_MS = 6000, HANDS_MS = 1500;
 /** What it says to what you bring, one after the other. */
@@ -43,8 +45,8 @@ export const trader: StartScreen = app => {
   const { game } = app, fight = fightOf(game), hud = document.getElementById('hud')!, bubble = document.createElement('div'), wares = document.createElement('section'), blink = document.createElement('div');
   /** When it began to speak, and when its wares were last open. */
   let since: number | null = null, open = false, met = -Infinity, drawn = '', gone = 0;
-  /** Which of its two pages is open, and what it says to what you just brought. */
-  let page: 'trade' | 'asks' = 'trade', thanks = '', brought = 0, shows = 0;
+  /** Which of its pages is open, and what it says to what you just brought. */
+  let page: 'trade' | 'asks' | 'who' = 'trade', thanks = '', brought = 0, shows = 0;
   /** Since when it gives you its gift, and whether you have that in your hands. The first time that you are done with its wares. */
   let gives: number | null = null, given = false;
   /** Where the button last brought you. There it has nothing to offer. */
@@ -74,8 +76,8 @@ export const trader: StartScreen = app => {
   function talk() { if (open) leave(); else if (since !== null || performance.now() - met < KNOWS_YOU_MS) show(); else { gives = null; hello(); since = performance.now(); } }
   function draw() {
     if (!open) return;
-    const { bag } = game, ready = canBring(bag), tab = (id: typeof page, name: string) => `<button type="button" data-page="${id}" aria-pressed="${page === id}">${name}</button>`, head = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><h2>Ondalo</h2><div class="tabs">${tab('trade', 'Wares')}${tab('asks', `Requests${ready ? `<b aria-label="${ready} you can fill">${ready}</b>` : ''}`)}</div>`;
-    const html = page === 'asks' ? `${head}${askCards(bag, thanks)}</div>` : `${head}<div class="all">${(Object.keys(WARES) as Ware[]).map(ware => {
+    const { bag } = game, ready = canBring(bag), tab = (id: typeof page, name: string) => `<button type="button" data-page="${id}" aria-pressed="${page === id}">${name}</button>`, head = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"><h2>Ondalo</h2><div class="tabs">${tab('trade', 'Wares')}${tab('asks', `Requests${ready ? `<b aria-label="${ready} you can fill">${ready}</b>` : ''}`)}${tab('who', 'Story')}</div>`;
+    const html = page === 'who' ? `${head}<div class="who">${WHO.map(line => `<p>${line}</p>`).join('')}</div></div>` : page === 'asks' ? `${head}${askCards(bag, thanks)}</div>` : `${head}<div class="all">${(Object.keys(WARES) as Ware[]).map(ware => {
       const needs = WARES[ware], has = !!bag[ware];
       return `<article class="${has ? 'yours' : ''}"><div class="art">${picture(ware, false, true)}${ware === 'deeper_backpack' ? `<b>+${DEEPER}</b>` : ''}</div><div><h3>${itemInfo(ware).name}</h3><p>${has ? YOURS[ware] : ABOUT[ware]}</p></div>${has ? '' : `<div class="pay">${listItems(needs).map(([item, of]) => `<span class="${(bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}" aria-label="${itemInfo(item).name}: ${bag[item] ?? 0} of ${of}">${picture(item, false, true)}${bag[item] ?? 0}/${of}</span>`).join('')}<button type="button" data-ware="${ware}" ${holds(bag, needs) ? '' : 'disabled'}>Trade</button></div>`}</article>`;
     }).join('')}</div></div>`;
@@ -86,7 +88,7 @@ export const trader: StartScreen = app => {
   }
   wares.addEventListener('click', e => {
     const on = e.target as Element, ware = on.closest<HTMLElement>('[data-ware]')?.dataset.ware, bring = on.closest<HTMLElement>('[data-bring]')?.dataset.bring, to = on.closest<HTMLElement>('[data-page]')?.dataset.page;
-    if (on.closest('.shut')) leave(); else if (ware) app.ask('trader', { trade: ware }); else if (bring) app.ask('requests', { bring }); else if (to) { page = to === 'asks' ? 'asks' : 'trade'; thanks = ''; drawn = ''; draw(); wares.querySelector('.in')!.scrollTop = 0; }
+    if (on.closest('.shut')) leave(); else if (ware) app.ask('trader', { trade: ware }); else if (bring) app.ask('requests', { bring }); else if (to) { page = to === 'asks' || to === 'who' ? to : 'trade'; thanks = ''; drawn = ''; draw(); wares.querySelector('.in')!.scrollTop = 0; }
     // So that the keys reach the game again.
     (document.activeElement as HTMLElement | null)?.blur();
   });

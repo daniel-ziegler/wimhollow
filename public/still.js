@@ -1,5 +1,10 @@
 // Runs before anything else on the page. When the page loads itself again for an update, this covers it with the
 // last picture of the world until the world is back (src/client/still.ts), so that nobody sees it go.
+// A browser that blocks all website data refuses even to be asked, and the game asks in many places. Then these last as long as the page.
+for (const name of ['localStorage', 'sessionStorage']) try { void window[name]; } catch {
+  const kept = new Map();
+  Object.defineProperty(window, name, { configurable: true, value: { getItem: key => kept.get(String(key)) ?? null, setItem: (key, value) => { kept.set(String(key), String(value)); }, removeItem: key => { kept.delete(String(key)); }, clear: () => kept.clear() } });
+}
 try {
   const picture = sessionStorage.getItem('still');
   sessionStorage.removeItem('still');

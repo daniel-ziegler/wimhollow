@@ -12,6 +12,19 @@
 #front h2 { margin: 0 0 .8rem; font-size: 1.6rem; font-weight: 600; text-align: center; }
 #front label { font-size: 1.05rem; font-weight: 600; }
 #front input { border: 2.5px solid #1d1830; border-radius: .9rem; background: #fffaf0; font: 700 1.1rem/1.2 Nunito, sans-serif; }
+#front fieldset { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: 1rem 0 .5rem; padding: 0; border: 0; }
+#front legend { margin-bottom: .3rem; padding: 0; font-size: 1.05rem; font-weight: 600; }
+#front fieldset label { position: relative; }
+#front fieldset input { position: absolute; inset: 0; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#front fieldset span { display: grid; place-items: center; min-height: 2.8rem; border: 2.5px solid #1d1830; border-radius: .9rem; background: #fffaf0; }
+#front fieldset label:hover span { background: var(--button-top); }
+#front fieldset input:checked + span { background: #8fd8c4; }
+#front fieldset input:focus-visible + span { outline: 3px solid #2f7f83; outline-offset: 2px; }
+#front .tells { display: block; min-height: 1.3em; }
+#front .agree { display: flex; align-items: flex-start; gap: .55rem; margin: .7rem 0 0; font: 700 .95rem/1.4 Nunito, sans-serif; }
+#front .agree label { display: inline; font: inherit; cursor: pointer; }
+#front .agree input { flex: none; color-scheme: light; width: 1.3rem; height: 1.3rem; min-height: 0; margin: 0; padding: 0; accent-color: #2f7f83; }
+#front .agree button { min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: #2a6669; font: inherit; text-decoration: underline; text-underline-offset: .2em; }
 #front footer { display: flex; justify-content: space-between; gap: .8rem; margin-top: 1.2rem; }
 #front .back { background: #fffaf0; box-shadow: 0 .28rem 0 rgb(29 24 48 / .3); }
 #front [type=submit] { flex: 1; }
@@ -29,7 +42,14 @@
 #front li p { flex: 1; min-width: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 #front li :is(.keep, .gone) { min-height: 2.8rem; padding: .3rem .8rem; font-size: 1.05rem; }
 #front li .gone { background: #e9a08c; }
+#front .small { display: flex; gap: .4rem; }
+#front .small button { min-height: 2.75rem; padding: .3rem .9rem; border: 0; background: none; box-shadow: none; color: #fbf3dc; font: 800 1rem/1.4 Nunito, sans-serif; text-decoration: underline; text-underline-offset: .2em; text-shadow: 0 1px 3px rgb(12 26 40 / .9); }
+#front .print { width: min(34rem, 100%); }
+#front .print > div { max-height: 48vh; overflow: auto; padding: .2rem .4rem; font: 600 1rem/1.5 Nunito, sans-serif; overflow-wrap: anywhere; }
+#front .print p { margin: 0 0 .8rem; }
+#front .print b { color: #6b5138; font: 600 1.08rem/1.3 Fredoka, sans-serif; }
+#front .print a { color: #2a6669; }
 #front > p { margin: 0; max-width: 27rem; text-align: center; font: 800 1rem/1.4 Nunito, sans-serif; color: #fbf3dc; text-shadow: 0 1px 3px rgb(12 26 40 / .9); }
 /* Only the bar is left of the loading screen, below the buttons. */
 .at-front #loading h2 { display: none; }
-@media (max-height: 560px) { #front { padding-bottom: 3.6rem; gap: .6rem; } #front ul { max-height: 28vh; } #front .paper { padding-block: .8rem .9rem; } #front h2 { margin-bottom: .4rem; font-size: 1.3rem; } #front footer { margin-top: .7rem; } #front h1 { font-size: 2.4rem; } #front nav { grid-auto-flow: column; width: auto; } .at-front #loading .box { bottom: .8rem; } .at-front #loading .say { display: none; } }
+@media (max-height: 560px) { #front { padding-bottom: 3.6rem; gap: .6rem; } #front ul { max-height: 28vh; } #front .paper { padding-block: .8rem .9rem; } #front h2 { margin-bottom: .4rem; font-size: 1.3rem; } #front footer { margin-top: .5rem; } #front fieldset { margin: .4rem 0 .2rem; } #front fieldset span, #front input[name=title] { min-height: 2.3rem; } #front [data-page=new] h2 { display: none; } #front h1 { font-size: 2.4rem; } #front nav { grid-auto-flow: column; width: auto; } .at-front #loading .box { bottom: .8rem; } .at-front #loading .say { display: none; } }

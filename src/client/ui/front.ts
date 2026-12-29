@@ -1,17 +1,25 @@
 // The front screen of the alpha: continue, a new game, and the list of saves. It lies over the loading screen, so the land is made while people choose.
 // It keeps nothing itself. Where the saves come from is the Shelf that main.ts gives it.
+import type { Difficulty } from '../../rules/features/difficulty';
 import type { Picks } from '../../rules/features/look';
 import { HOOD_IDS } from '../view/hoods';
 import { colorsOf, HOOD_LINES } from '../wardrobe';
+import { consent } from '../consent';
 import { NO_FILL } from './no-fill';
+import { CREDITS, PRIVACY } from './small-print';
 import './front.css';
 
 /** One save, as the list shows it. Times are in milliseconds; made and played since 1970. */
 export interface Saved { readonly id: string; readonly title: string; readonly played: number; readonly spent: number; readonly about: Readonly<Record<string, unknown>> }
-/** Any of these may fail with words for the player. list: the one played last comes first. */
-export interface Shelf { list(): Promise<readonly Saved[]>; make(title: string, about: Record<string, unknown>): Promise<Saved>; remove(id: string): Promise<void> }
-type Page = 'home' | 'new' | 'list';
+/** Any of these may fail with words for the player. list: the one played last comes first. make: null when nothing can be saved here, and they play without. */
+export interface Shelf { list(): Promise<readonly Saved[]>; make(title: string, difficulty: Difficulty): Promise<Saved | null>; remove(id: string): Promise<void> }
+type Page = 'home' | 'new' | 'list' | 'privacy' | 'credits';
 export const LONGEST_TITLE = 24;
+
+/** What each choice means, in words for the player. The numbers are in rules/features/difficulty.ts. */
+const HARD: readonly (readonly [id: Difficulty, name: string, tells: string])[] = [
+  ['easy', 'Easy', 'Fewer enemies, and they hit softer.'], ['normal', 'Normal', 'As the game is meant to be.'], ['hard', 'Hard', 'More enemies, and they hit harder.'],
+];
 
 const css = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 /** Their hood in their own colors, or a plain one for a save without a look. */
@@ -36,25 +44,30 @@ export class Front {
   private readonly box = document.createElement('main');
   private saves: readonly Saved[] = [];
   private busy = false;
-  /** Fields that other parts put into the new game's form, such as the difficulty. What they are called there goes into the save's `about`. */
-  readonly extras: HTMLElement;
+  /** The privacy text was opened from the new game. */
+  private asked = false;
 
-  constructor(private readonly shelf: Shelf, private readonly go: (save: Saved) => void) {
+  constructor(private readonly shelf: Shelf, private readonly go: (save: Saved | null) => void) {
     const { box } = this;
     box.id = 'front'; box.hidden = true;
     box.innerHTML = `<h1>Wimhollow</h1>
       <nav data-page="home"><button type="button" class="on"><b>Continue</b><small></small></button><button type="button" class="fresh">New game</button><button type="button" class="all">Load game</button></nav>
-      <form data-page="new" class="paper"><h2>New game</h2><label>Name of this game<input name="title" maxlength="${LONGEST_TITLE}" required spellcheck="false" ${NO_FILL}></label><div class="extras"></div><footer><button type="button" class="back">Back</button><button type="submit">Start</button></footer></form>
+      <form data-page="new" class="paper"><h2>New game</h2><label>Name of this game<input name="title" maxlength="${LONGEST_TITLE}" required spellcheck="false" ${NO_FILL}></label><fieldset><legend>Combat</legend>${HARD.map(([id, name]) => `<label><input type="radio" name="difficulty" value="${id}"${id === 'normal' ? ' checked' : ''}><span>${name}</span></label>`).join('')}</fieldset><small class="tells"></small><div class="agree"><input type="checkbox" name="agree" id="agree"><span><label for="agree">I consent to my play session being recorded</label> <button type="button" data-to="privacy">Privacy policy</button></span></div><footer><button type="button" class="back">Back</button><button type="submit">Start</button></footer></form>
       <section data-page="list" class="paper"><h2>Load game</h2><ul></ul><footer><button type="button" class="back">Back</button></footer></section>
-      <p role="status"></p>`;
-    this.extras = this.get('.extras');
+      ${([['privacy', 'Privacy', PRIVACY], ['credits', 'Credits', CREDITS]] as const).map(([page, name, text]) => `<section data-page="${page}" class="paper print"><h2>${name}</h2><div tabindex="0" role="region" aria-label="${name}">${text}</div><footer><button type="button" class="back">Back</button></footer></section>`).join('')}
+      <p role="status"></p>
+      <div data-page="home" class="small"><button type="button" data-to="privacy">Privacy</button><button type="button" data-to="credits">Credits</button></div>`;
+    this.get('fieldset').addEventListener('change', () => this.tell());
     this.get('.on').addEventListener('click', () => { if (this.saves[0]) this.pick(this.saves[0]); });
     this.get('.fresh').addEventListener('click', () => this.show('new'));
     this.get('.all').addEventListener('click', () => this.show('list'));
-    for (const back of box.querySelectorAll('.back')) back.addEventListener('click', () => this.show('home'));
+    for (const back of box.querySelectorAll('.back')) back.addEventListener('click', () => this.back());
+    for (const to of box.querySelectorAll<HTMLElement>('[data-to]')) to.addEventListener('click', () => this.show(to.dataset.to as Page));
     this.get('form').addEventListener('submit', event => { event.preventDefault(); void this.start(); });
     // The game behind it hears no key, wherever the focus is.
     for (const type of ['keydown', 'keyup'] as const) window.addEventListener(type, this.key, true);
+    // Only the title until the saves are read. The page is busy making the land meanwhile, so that can take seconds.
+    this.only(null);
     document.body.append(box);
   }
 
@@ -64,24 +77,29 @@ export class Front {
     this.show('home');
   }
 
-  private readonly key = (event: KeyboardEvent) => { event.stopPropagation(); if (event.type === 'keydown' && event.key === 'Escape') this.show('home'); };
+  private readonly key = (event: KeyboardEvent) => { event.stopPropagation(); if (event.type === 'keydown' && event.key === 'Escape') this.back(); };
   private get<T extends HTMLElement>(what: string) { return this.box.querySelector<T>(what)!; }
-  private say(text: string) { this.get('p').textContent = text; }
+  private say(text: string) { this.get('[role=status]').textContent = text; }
   /** Does one thing at a time, and says why if it fails. */
   private async trying(what: () => Promise<void>) {
     if (this.busy) return;
     this.busy = true; this.say('');
     try { await what(); } catch (error) { this.say(words(error)); } finally { this.busy = false; }
   }
-  private show(page: Page) {
+  /** Whoever read the privacy text beside the tick comes back to what they had filled in. */
+  private back() { if (this.box.dataset.shows === 'privacy' && this.asked) this.show('new', true); else this.show('home'); }
+  private only(page: Page | null) { for (const part of this.box.querySelectorAll<HTMLElement>('[data-page]')) part.hidden = part.dataset.page !== page; }
+  private show(page: Page, again = false) {
+    this.asked = page === 'privacy' && this.box.dataset.shows === 'new';
     const { box, saves } = this, last = saves[0];
-    for (const part of box.querySelectorAll<HTMLElement>('[data-page]')) part.hidden = part.dataset.page !== page;
+    this.only(page);
     box.dataset.shows = page;
     this.get('.on').hidden = this.get('.all').hidden = !last;
     if (last) this.get('.on small').textContent = `${last.title} · ${lasted(last.spent)}`;
     if (page === 'list') this.list();
-    if (page === 'new') { const title = this.get<HTMLInputElement>('input[name=title]'); title.value = this.unused(); title.focus(); title.select(); }
-    else this.get(page === 'home' ? (last ? '.on' : '.fresh') : '[data-page=list] button').focus();
+    if (page === 'new' && again) this.get('.agree button').focus();
+    else if (page === 'new') { this.agree.checked = consent.on; const title = this.get<HTMLInputElement>('input[name=title]'); title.value = this.unused(); title.focus(); title.select(); this.tell(); }
+    else this.get(page === 'home' ? (last ? '.on' : '.fresh') : page === 'list' ? '[data-page=list] button' : `[data-page=${page}] [tabindex]`).focus();
   }
   /** "My hollow", or "My hollow 2" once there is one. */
   private unused() { const has = new Set(this.saves.map(s => s.title)); for (let n = 1; ; n++) { const title = n > 1 ? `My hollow ${n}` : 'My hollow'; if (!has.has(title)) return title; } }
@@ -110,11 +128,14 @@ export class Front {
     row.querySelector<HTMLElement>('.keep')!.focus();
   }
 
+  private get agree() { return this.get<HTMLInputElement>('[name=agree]'); }
+  private get hard() { const picked = this.get<HTMLInputElement>('[name=difficulty]:checked').value; return HARD.find(([id]) => id === picked)!; }
+  private tell() { this.get('.tells').textContent = `${this.hard[2]} You can change it later.`; }
   private start() {
-    const { title, ...about } = Object.fromEntries([...new FormData(this.get<HTMLFormElement>('form'))].map(([key, value]) => [key, String(value)])), name = title?.trim();
+    const name = this.get<HTMLInputElement>('input[name=title]').value.trim();
     if (!name) { this.say('Give your game a name.'); return; }
-    return this.trying(async () => { this.leave(await this.shelf.make(name, about)); });
+    return this.trying(async () => { const made = await this.shelf.make(name, this.hard[0]); consent.on = this.agree.checked; this.leave(made); });
   }
   private pick(save: Saved) { if (!this.busy) this.leave(save); }
-  private leave(save: Saved) { for (const type of ['keydown', 'keyup'] as const) window.removeEventListener(type, this.key, true); document.body.classList.remove('at-front'); this.box.remove(); this.go(save); }
+  private leave(save: Saved | null) { for (const type of ['keydown', 'keyup'] as const) window.removeEventListener(type, this.key, true); document.body.classList.remove('at-front'); this.box.remove(); this.go(save); }
 }

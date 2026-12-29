@@ -58,6 +58,8 @@ const PACE = {
   unseen: 0.6, fetched: 2,
   /** It looks where to go next this often, in milliseconds. */
   looks: 400,
+  /** The same for the old stones, where a single step counts. */
+  steps: 100,
   /** So far ahead of you it looks for places that are too hard for you, in tiles, and how fast you have to walk there, in tiles a second. */
   warns: [4, 7], strolls: 1,
   /** At the old stones it warns you every time you pass them, but not while you step back and forth over the edge: you have to be away from there for so long first. Where something else comes first, the warning waits for at most so long. In milliseconds. */
@@ -66,6 +68,8 @@ const PACE = {
   apart: 0.6,
   /** How far it goes until it looks up the trees around it again, in tiles. */
   trees: 6,
+  /** After its last words as you wake up began, it leaves you alone for so long before it speaks of the first goal, in milliseconds. Becca asked for 15 to 20 seconds. */
+  settles: 17_000,
   /** With an angry enemy this near it keeps behind you. */
   angry: 6,
 } as const;
@@ -120,6 +124,11 @@ export class Companion {
   remarks(words: WimSays) { this.say(words); this.brief = true; }
   /** The same, one short sentence closely after the other. */
   gasps(words: WimSays) { this.remarks(words); this.beats = breathsOf(words.text); this.brisk = true; }
+  private settling = 0;
+  /** You have just woken up: its first words to you, one row after the other. */
+  wakes(rows: readonly string[]) { this.remarks({ text: rows.join(' '), needs: [] }); this.beats = rows.flatMap(beatsOf); this.settling = PACE.settles; }
+  /** You have only just woken up, so what comes next can wait. */
+  get settles() { return this.settling > 0; }
   /** What the rules answered. again: you didn't ask again, but what you have changed while it talked. Then it goes on with the same words instead of starting over. */
   hears(says: WimSays, again: boolean) {
     // What it says before the next step comes only once.
@@ -190,7 +199,7 @@ export class Companion {
   warned: Set<string> | null = null; private warnedAt = -Infinity;
   /** When you were last in each area with stones, and the one that you have just come to. */
   private readonly wasIn = new Map<HardId, number>(); private entered: { place: HardId; at: number } | null = null; private stood = false; private stones = 0; private readonly met = new Set<HardId>();
-  /** Warns you as you come close to the old stones before a hard area, or walk in between them, every time until the Seamantis is beaten. */
+  /** Warns you one step before the old stones of a hard area, or walk in between them, every time until the Seamantis is beaten. */
   private warnsAtStones(now: number, me: Spot, quiet: boolean) {
     const here = hardGround(this.game.land, me.x, me.z), next = pastStones(this.game.land, me.x, me.z);
     if (!here && !next) this.entered = null;
@@ -218,7 +227,7 @@ export class Companion {
   /** Call for each picture. Says something before you walk into a place that is too hard for you, once for each, and gives that line then. hidden: something big lies over the world, not only a small card. */
   warns(now: number, quiet: boolean, hidden: boolean): WimLineId | null {
     const { game, warned } = this, me = game.me?.shown;
-    if (me && now - this.lookedAt >= PACE.looks) { this.lookedAt = now; this.warnsAtStones(now, me, hidden); }
+    if (me && now - this.lookedAt >= PACE.steps) { this.lookedAt = now; this.warnsAtStones(now, me, hidden); }
     if (!warned || !me || quiet || this.words || !this.here || now - this.warnedAt < PACE.looks || Math.hypot(this.pace.x, this.pace.z) < PACE.strolls || this.isDanger(me)) return null;
     this.warnedAt = now;
     const { level } = standingOf(game), here = hardAt(game.land, me.x, me.z), speed = Math.hypot(this.pace.x, this.pace.z);
@@ -234,7 +243,7 @@ export class Companion {
 
   /** It has only just begun, so a click was meant for something else. */
   get isNew() { return this.words !== null && this.said < 700; }
-  forget() { this.step = this.words = this.route = null; this.next = { stop: null, line: null }; this.waiting = false; this.clear = 0; this.looked = -Infinity; this.told.clear(); this.idle = 0; this.off = false; }
+  forget() { this.step = this.words = this.route = null; this.next = { stop: null, line: null }; this.waiting = false; this.clear = 0; this.looked = -Infinity; this.told.clear(); this.idle = 0; this.off = false; this.settling = 0; }
   /** Whether you have beaten the Seamantis. Then it only keeps you company, and leads nowhere. */
   get free() { return isFree(this.game); }
   /** Whether it leads you along the longer first trail. */
@@ -255,6 +264,7 @@ export class Companion {
     // While something covers the screen it stays where it is headed, so that you see it fly off afterwards.
     if (!quiet && now - this.looked > PACE.looks) { this.looked = now; this.look(); }
     if (!quiet && !hides) this.idle += ms;
+    if (!quiet && (!this.words || this.isLast)) this.settling -= ms;
     if (this.words) {
       // Whatever covers its words has to go first, and then they get all of their time.
       if (quiet) this.said = this.shown = 0; else { this.said += ms; this.shown += ms; }
