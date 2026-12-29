@@ -956,7 +956,8 @@ export const bag: StartScreen = app => {
       // All that comes while you fight is said in one go after it.
       if (news.length) { if (covered || moments.inFight(game, now)) sayAt = Math.max(sayAt, now + SAID_NEXT_MS); else if (now >= sayAt && !isArriving(now)) sayAll(); }
       frameBig(now, covered);
-      moments.frame(now, game, covered || isBig());
+      // At the station they are hidden (cooking.css), so they wait until people leave it.
+      moments.frame(now, game, covered || isBig() || document.body.matches('.at-pot, .at-table'));
       showing.waits = news.some(n => n.mine) || gifts.length > 0 || cards.length > 0 || moments.own;
       const stage = open && page === 'outfits' ? pack.querySelector<HTMLCanvasElement>('.wearing canvas') : null;
       if (stage) { // It turns around once when it comes up, and then only looks about.
