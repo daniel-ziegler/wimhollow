@@ -112,7 +112,7 @@ export const WIM_LINES = {
   'now.market': now('to find the market', 'The market! It’s behind a door in the cliffs, by the giant trees. Come on, come on.'),
   'now.gate': now('to get off Ondalo’s beach, while its gate is shut', 'There’s a gate in the cliff. It only opens from in here. Lucky us.'),
   'now.tower': now('to light the lantern tower in the market, in worlds from before the city half rebuilt itself', 'The old lantern in the market is still dark. Your pearl could wake it.'),
-  'now.mend': now('to go back to the market, with the power of the Tollstorm', 'Back to the market! My middle is all fizzy. Quick, quick!'),
+  'now.mend': now('to go back to the market, with the power of the Tollstorm', 'It’s still calling me. Back to the market! Quick, quick!'),
   'now.pick': now('to pick your first wild plant', 'Something tasty grows beside the paths. Take one home! There’s a seed in it.'),
   'now.plant': now('to plant your first seed', 'That seed is dreaming of a planter. I can tell.'),
   'now.water': now('to water your first plant', 'Thirsty little thing. Water makes it grow faster. Drip, drip.'),
@@ -136,7 +136,7 @@ export const WIM_LINES = {
   'memory.town': { part: FREE, when: 'In Wim’s memory of the market, over the picture of the whole town, the last one. The second row comes a little after the first', in: GEAR, rows: true, text: 'So big, so bright.\nWhat happened...' },
   'memory.asks': { part: FREE, when: 'Two seconds after his memory of the market is over', in: GEAR, text: 'Are you going to leave me like they did?' },
 
-  'mend.lead': { part: FREE, when: 'You beat the Tollstorm, just before the goal about going back to the market comes up. He says it once', in: GEAR, text: 'Ooh. I feel fizzy. Can we go back to the market? Now now?' },
+  'mend.calls': { part: FREE, when: 'You beat the Tollstorm, and he has taken in the power shard that it left. Then the goal about going back to the market comes up. He says it once', in: GEAR, text: 'I feel funny. I think something is calling me back to the market.' },
   'mend.way': { part: FREE, when: 'You come back to the ruined market with him after the Tollstorm. One row after the other', in: GEAR, rows: true, text: 'Here, here! Home place!\nCome to the middle. Quick, quick!' },
   'mend.wakes': { part: FREE, when: 'You are at the round gate in the middle of the market, and he feels a power, just before half of the city rebuilds itself. One row after the other', in: GEAR, rows: true, text: 'Hmm…\nI feel… something.\nThere is something I must do!' },
   'mend.done': { part: FREE, when: 'Half of the city stands again, before the last screen of the alpha. One row after the other', in: GEAR, rows: true, text: 'Woooah.\nI did that? I DID that!\nHmm. Only half, though. Rude.\nMore power, and I can fix it ALL!\nAnd then… maybe the spirits come home?' },

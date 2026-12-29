@@ -16,7 +16,7 @@ import { COLORS } from '../palette';
 import { bare, part, join, put } from '../shapes';
 import { tintOfBody } from '../wind/looks';
 import { airOf } from '../wind/wind';
-import { BellwetherFigure, boulderShape, chunk, lambShape } from './bellwether-figure';
+import { APART, BellwetherFigure, boulderShape, chunk, lambShape } from './bellwether-figure';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import { stormlingShape, TollstormFigure } from './tollstorm-figure';
 import { BlowSparks, HOT, PALE } from './blow-sparks';
@@ -102,7 +102,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const lambs = new Map<number, LambSeen>();
   /** So that her claws come from one side and then from the other. */
   let slices = 0;
-  let forked = 0, armsWay = 0, armsOn = false, armsHeard = 0, sparked = 0, dragged = 0;
+  let shreds = 0, forked = 0, armsWay = 0, armsOn = false, armsHeard = 0, sparked = 0, dragged = 0;
   // Made once there is a Bellwether, because it takes a while.
   let storm: BossLightning | null = null;
   const lightning = () => { if (!storm) { storm = new BossLightning(() => calm.matches, REMADE.on); group.add(storm.group); } return storm; };
@@ -118,7 +118,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   };
   const matrix = (x: number, y: number, z: number, way: number, size: number | [number, number, number], lean = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, way, 0, 'YXZ')), typeof size === 'number' ? new THREE.Vector3().setScalar(size) : new THREE.Vector3(...size));
   /** Stones have edges and a shadow of their own. All else is the same small stuff that flies off when anything is hit (bits.ts). */
-  const burst = (kind: 'ember' | 'dust' | 'chunk' | 'silk' | 'petal', x: number, y: number, z: number, count: number, fast: number, size = 1) => {
+  const burst = (kind: 'ember' | 'dust' | 'chunk' | 'silk' | 'petal' | 'wool', x: number, y: number, z: number, count: number, fast: number, size = 1) => {
     if (kind !== 'chunk') { air.bits?.scatter(kind, x, y, z, count, fast, size); return; }
     for (let i = 0; i < count; i++) {
       const way = (i / count) * 6.283 + Math.random(), speed = fast * (0.6 + Math.random() * 0.7);
@@ -327,6 +327,12 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           if (said === 1 && age >= MANTIS.farewell.says) { said = 2; note('huff'); }
           if (said === 2 && age >= MANTIS.farewell.flies) { said = 3; note('wings'); note('leap'); burst('dust', at.x, 0.15, at.z, 18, 3, 1.5); burst('petal', at.x, 0.8, at.z, 24, 3, 1.3); }
         } else if (act === 'beaten' && !fell && age >= 1.05) { fell = true; shake(0.16); fight.dropped(at.x, at.z, 1); burst('dust', at.x, 0.2, at.z, 30, 3.6, 2); }
+        // The ram comes apart: tufts of its cloud and its last sparks drift off.
+        if (act === 'beaten' && kind === 'bellwether' && age > APART.tail[0] && age < APART.head[1] && (shreds += seconds) > 0.07) {
+          shreds = 0; const a = Math.random() * 6.283, r = Math.random() * 1.3, x = at.x + Math.sin(a) * r, z = at.z + Math.cos(a) * r, y = 0.4 + Math.random() * 1.5;
+          burst('wool', x, y, z, 5, 1.5, 1.3); burst('ember', x, y, z, 1, 1.6, 0.9);
+          if (Math.random() < 0.3) { const b = a + 1 + Math.random(); lightning().spark(() => ({ x, y, z }), () => ({ x: at.x + Math.sin(b) * r, y: y + 0.5, z: at.z + Math.cos(b) * r }), 0.9, 200); }
+        }
         fight.boss = act === 'beaten' ? null : { name: kind, x: at.x, z: at.z, radius: kind === 'bellwether' ? RAM.radius : MANTIS.radius, resting: act === 'home' };
         while (blows[0] && blows[0].at <= now) blow(blows.shift()!.m);
         if (!fight.frozen) shove.size *= Math.exp(-seconds * 9);
