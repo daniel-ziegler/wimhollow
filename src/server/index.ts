@@ -69,7 +69,11 @@ export default {
       if (!isSharedWorld(name)) return answer(404, { state: 'not-found' });
       if (!(await env.GUESSES.limit({ key: 'health' })).success) return answer(429, { state: 'wait' });
       const asked = Date.now();
-      try { const world = await (await env.WORLD.getByName(name).fetch(request)).json<object>(); return answer(200, { ok: true, tookMs: Date.now() - asked, ...world }); }
+      try {
+        const world = await (await env.WORLD.getByName(name).fetch(request)).json<{ startedAt?: number }>(), before = (world.startedAt ?? 0) - asked;
+        // beforeMs: how long Cloudflare took until any of the world's own code ran, if this woke it.
+        return answer(200, { ok: true, tookMs: Date.now() - asked, ...(before > 0 && { beforeMs: before }), ...world });
+      }
       catch (error) { return answer(503, { ok: false, tookMs: Date.now() - asked, error: String(error).slice(0, 300) }); }
     }
 

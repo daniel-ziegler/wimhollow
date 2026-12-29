@@ -125,7 +125,7 @@ export class WorldHost extends DurableObject<Env> {
   override async fetch(request: Request): Promise<Response> {
     if (new URL(request.url).pathname === ATTEMPTS_PATH) return Response.json(this.room.attempts(this.world), { headers: { 'Cache-Control': 'no-store' } });
     if (new URL(request.url).pathname === HEALTH_PATH && !this.opened) { const from = Date.now(); void this.room; await clockGoesOn(); this.health.took('worldOpened', Date.now() - from); }
-    if (new URL(request.url).pathname === HEALTH_PATH) return Response.json({ world: this.world, resting: this.room.empty, ...this.health.report() });
+    if (new URL(request.url).pathname === HEALTH_PATH) return Response.json({ world: this.world, resting: this.room.empty, saveBytes: this.ctx.storage.sql.databaseSize, ...this.health.report() });
     const { 0: browser, 1: server } = new WebSocketPair();
     // Plain accept(), not Cloudflare's hibernating sockets: the timer keeps this object awake while anyone plays,
     // and with nobody connected it goes to sleep by itself.
