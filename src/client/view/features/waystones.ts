@@ -1,4 +1,4 @@
-// The waystones: two bent old stones on a round foot, which hold a gem between them. It shines in gold for whoever has been there or fights the boss beside it, and is gray for everyone else.
+// The waystones: two bent old stones on a round foot, which hold a gem between them. It shines in the blue of spirit magic for whoever has been there or fights the boss beside it, and is gray for everyone else.
 // Also the light of whoever travels to one: they dissolve into Wim's blue and come together again.
 import * as THREE from 'three';
 import { DISSOLVES, RETURNS } from '../../../rules/features/waystones';
@@ -15,7 +15,7 @@ import { own, SIZES, WISPS } from './wim';
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), C = (c: number) => new THREE.Color(c), TAU = Math.PI * 2, { sin, cos, PI, abs, min, max } = Math;
 /** The tones of the world's rocks (scripts/rocks/rock.js), and of what is cut or broken into them. */
 const STONE: Tones = [0x5b5466, 0x9f9490, 0xd8c6a8], CRACK = C(0x423c50), LIP = C(0xf0dfbf), WARM = C(0xb59a86), COOL = C(0x85829a), MOSS = [C(0x3f6d42), C(0x6f9d48), C(0xa3c25a)] as const;
-const GOLD: Tones = [0xb8743c, 0xf2b63d, 0xfff3c0], GRAY: Tones = [0x5a547a, 0x8a8398, 0xb4adb8], LEAF: Tones = [0x2f7446, 0x4a9a54, 0x7cba62];
+const BLUE: Tones = [0x3f8fe0, 0x86c4fb, 0xe4f6ff], GRAY: Tones = [0x5a547a, 0x8a8398, 0xb4adb8], LEAF: Tones = [0x2f7446, 0x4a9a54, 0x7cba62];
 /** It faces the camera. */
 const FACES = 0.733;
 const rnd = (i: number, s: number) => noise(i * 7.31 + s * 3.7, s * 11.13 + i * 1.7, 961);
@@ -75,7 +75,7 @@ const tufts = () => [[-0.8, 0.36, -0.5], [0.82, 0.4, 0.5], [0.4, 0.68, 0.2], [-0
 /** Eight flat sides. Out of the light it lies in the cup, and in it it floats. */
 function gem(lit: boolean) {
   const shape = new THREE.OctahedronGeometry(0.2).scale(1, 1.6, 1).rotateY(0.5);
-  return put(soft(shape, lit ? GOLD : GRAY, c => { if (lit && c.n.y > 0) toward(c, C(0xfff3c0), 0.35); }), [0, lit ? 1.12 : 0.5, 0.02], lit ? [0, 0, 0] : [0.25, 0, 0.5]);
+  return put(soft(shape, lit ? BLUE : GRAY, c => { if (lit && c.n.y > 0) toward(c, C(0xe4f6ff), 0.3); }), [0, lit ? 1.12 : 0.5, 0.02], lit ? [0, 0, 0] : [0.25, 0, 0.5]);
 }
 const standing = (parts: THREE.BufferGeometry[]) => join(parts.map(s => put(s, [0, 0, 0], [0, FACES, 0])));
 
