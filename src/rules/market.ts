@@ -27,6 +27,8 @@ const POSTS = [[DOOR.r - 3.7, 75.6], [DOOR.r + 3.7, 75.6]] as const;
 export const ARRIVES = { r: 1.2, u: 38.5, radius: 5 } as const;
 
 /** Where the light floats that clears the mist on the mountain: in the middle of the round temple, in front of the tree. */
+/** Where Wim waits to show how the market was, in front of the way into the temple. */
+export const REMEMBERS_AT = fromMarket(0.35, -7);
 export const LIGHT_AT = fromMarket(-0.5, -15.6);
 
 /** The old lantern tower on the open square between the way in and the temple, which the pearl of the Tollstorm lights (features/tower.ts). */
