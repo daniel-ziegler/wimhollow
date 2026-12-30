@@ -1,7 +1,7 @@
 // The cooking station: it grows only for its price, keeps its step in the bag, and never loses or doubles what goes into it.
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
-import { COOKS, TEACHES } from '../src/rules/cooks';
+import { COOKS, oddsOf, TEACHES } from '../src/rules/cooks';
 import { COOK_MS, DISH_IDS, FLIP } from '../src/rules/dishes';
 import '../src/rules/features';
 import { hasRoom, setSkill, skillOf, writeBook } from '../src/rules/features/cooking';
@@ -50,6 +50,13 @@ it('takes nothing for what this step can’t make: no spice, no pan, no oven, no
   const one = at(1, bag); one.cook(['bellsquash', 'bellsquash', 'bellsquash']); one.cook(['dewberry', 'dewberry', 'dewberry'], 'bellsquash');
   const three = at(3, bag); three.cook(['cloudberry', 'cloudberry', 'cloudberry']); three.cook(['dewberry_compote', 'dewberry', 'dewberry']); three.cook(['dewberry', 'toString', 'dewberry']);
   for (const s of [one, three]) { s.done(); expect(s.bag()).toEqual(bag); }
+});
+it('takes salt for each dish, gives it back with a failed mix, and never more than there is or fits', () => {
+  const one = (salt: unknown, bag: Items, mix = ['dewberry', 'dewberry', 'dewberry']) => { const s = at(4, bag); s.send('cooking', { fire: s.fire().id, mix, salt }); s.done(); return s.bag(); };
+  expect(one(4, { dewberry: 3, spirit_salt: 5 })).toEqual({ dewberry_compote: 1, spirit_salt: 1 });
+  for (const salt of [11, -1, 1.5, '3', 6]) expect(one(salt, { dewberry: 3, spirit_salt: 5 })).toEqual({ dewberry: 3, spirit_salt: 5 });
+  expect(one(2, { dewberry: 1, glowcap: 1, starberry: 1, spirit_salt: 2 }, ['dewberry', 'glowcap', 'starberry'])).toEqual({ dewberry: 1, glowcap: 1, starberry: 1, spirit_salt: 2 });
+  for (const step of [1, 2, 3, 4]) for (const { from } of COOKS) for (const well of [false, true]) for (let salt = 0; salt <= 10; salt++) { const { tasty, delicious } = oddsOf(step, from, true, { well, salt }); expect(tasty + delicious).toBeLessThanOrEqual(1); }
 });
 it('bakes two from a finished dish, and with luck they are tasty or delicious', () => {
   for (const [luck, item] of [[0.99, 'magpie_pie'], [0.1, 'shining_magpie_pie'], [0, 'delicious_magpie_pie']] as const) {

@@ -23,7 +23,7 @@ export function tryStation(adventure: Adventure, player: Player, step: number) {
 }
 /** Fills the bag up with ingredients, and with what the next step costs. All at once wouldn't fit. */
 export function stationSupplies(adventure: Adventure, player: Player) {
-  const bag = adventure.bag(player), [fire] = adventure.thingsOf('cooking_fire'), step = fire ? stepOf(fire) : 1, next = fire && STATION[step], wants: Items = { ...Object.fromEntries((spicesAt(step) ? [...new Set([...SPICE_IDS, ...INGREDIENTS])] : INGREDIENTS).map(id => [id, 10])), ...next?.needs };
+  const bag = adventure.bag(player), [fire] = adventure.thingsOf('cooking_fire'), step = fire ? stepOf(fire) : 1, next = fire && STATION[step], wants: Items = { ...Object.fromEntries((spicesAt(step) ? [...new Set([...SPICE_IDS, ...INGREDIENTS])] : INGREDIENTS).map(id => [id, 10])), spirit_salt: 50, ...next?.needs };
   adventure.give(player, Object.fromEntries(listItems(wants).map(([id, many]) => [id, Math.max(0, many - (bag[id] ?? 0))]).filter(([, many]) => many)));
 }
 /** Whether every dish comes out delicious there. */

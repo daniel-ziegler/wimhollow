@@ -242,6 +242,8 @@ export const GEAR_ITEMS = {
   /** Only for cooking, see INGREDIENTS_OF in features/drops.ts. */
   pilfered_sausage: { name: 'Pilfered sausage', group: 'materials' },
   grumble_honey: { name: 'Grumble honey', group: 'materials' },
+  /** Goes on a dish at the cooking station, see SALT in cooks.ts. */
+  spirit_salt: { name: 'Spirit salt', group: 'materials' },
   wobble_stone: { name: 'Wobble stone', group: 'materials' },
   whirl_feather: { name: 'Whirl feather', group: 'materials' },
   cloud_wool: { name: 'Cloud wool', group: 'materials' },
@@ -368,6 +370,7 @@ export const GEAR_RECIPES = {
   blue_pendant: { makes: 'blue_pendant', needs: { glow_gem: 4, reed: 2, amber: 2, blue_amber: 1 } },
   silver_shield: { makes: 'silver_shield', needs: { acorn_shield: 1, oak_wood: 2, dawnsilver: 8, iron_nugget: 2, star_iron: 1, whirl_eye: 1 } },
   // Four of one silk make the next.
+  spirit_salt: { makes: 'spirit_salt', needs: { pale_silk: 1, stone: 1 } },
   blue_silk: { makes: 'blue_silk', needs: { pale_silk: 4 } },
   violet_silk: { makes: 'violet_silk', needs: { blue_silk: 4 } },
   golden_silk: { makes: 'golden_silk', needs: { violet_silk: 4 } },

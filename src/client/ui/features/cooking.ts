@@ -2,7 +2,8 @@
 import { pieHint, secretText, BOOK, CARD_MS, cookbook, cookSign, foundText, howToCook, LADLE_PICTURE, knowsDish, mixOf, oddsText, roseText, sortBar, sortClick, sortedDishes, whereDish, whereToFind, xpText } from '../cooking-page';
 import { linesOfFood } from '../item-effects';
 import { TRY } from '../../address';
-import { LADLE } from '../../../rules/cooks';
+import { LADLE, SALT } from '../../../rules/cooks';
+import { wimText } from '../../wim-lines';
 import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FILLINGS, FLIP, INGREDIENTS, isDishId, isIngredient, isPart, isPlain, isPlatter, isRareIngredient, missingFrom, mixKey, pairOf, plainPart, PLATTERS, POT, VERSION_NAMES, versionOf, type Book, type DishId, type Part, type Plain } from '../../../rules/dishes';
 import { BASICS, WITH_STEP } from '../../../rules/recipe-book';
 import { goTogether, isSpice, isTrick, seasonOf, seasonText, SPICE_IDS, SPICES, spiceText, type SpiceId } from '../../../rules/spices';
@@ -49,7 +50,7 @@ export const cooking: StartScreen = app => {
   if (!game.gear) return {};
   const hud = document.getElementById('hud')!, panel = document.createElement('div'), open = document.createElement('div'), won = document.createElement('div'), grow = document.createElement('div'), signs = document.createElement('div'), pan = document.createElement('button');
   panel.id = 'cook'; panel.hidden = true; panel.tabIndex = -1; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Cooking station');
-  panel.innerHTML = `<p class="hint" role="status"></p><div class="makes-here"></div><div class="row"><div class="slots"></div><div class="does"><button type="button" class="go"></button><div class="times" role="group" aria-label="How many at once" hidden></div></div></div><div class="shelf"></div><div class="cook-level"></div>
+  panel.innerHTML = `<p class="hint" role="status"></p><div class="makes-here"></div><div class="row"><div class="slots"></div><div class="does"><button type="button" class="go"></button><div class="times" role="group" aria-label="How many at once" hidden></div></div></div><div class="salt" role="group" aria-label="Spirit salt" hidden></div><div class="shelf"></div><div class="cook-level"></div>
     <button type="button" class="book">${BOOK}<span>Recipe book</span><b></b></button><button type="button" class="grow">Upgrade</button><button type="button" class="shut" aria-label="Leave the fire">${CROSS}</button>`;
   open.id = 'cookbook'; open.hidden = true; open.tabIndex = -1; open.setAttribute('role', 'dialog'); open.setAttribute('aria-label', 'Recipe book');
   open.innerHTML = `<div class="cover"><div class="left"><h2>Recipe book</h2><p class="found"></p><div class="sorts"></div><div class="dishes"></div></div><div class="right"></div><button type="button" class="shut" aria-label="Close the book">${CROSS}</button></div>`;
@@ -64,7 +65,7 @@ export const cooking: StartScreen = app => {
 
   /** The spice that someone points at. */
   let pointed: SpiceId | null = null;
-  let at: number | null = null, mix: Part[] = [], spices: readonly SpiceId[] = [], book: Book = EMPTY_BOOK, /** The page of the open book. null: the first one, about how it all works. */ shown: DishId | null = null, place: How = 'pot', /** How many of a dish at once someone chose last. It stays for the next dish. */ wish = 1;
+  let at: number | null = null, mix: Part[] = [], spices: readonly SpiceId[] = [], /** How much spirit salt goes on each dish. */ salt = 0, book: Book = EMPTY_BOOK, /** The page of the open book. null: the first one, about how it all works. */ shown: DishId | null = null, place: How = 'pot', /** How many of a dish at once someone chose last. It stays for the next dish. */ wish = 1;
   /** Until when it cooks here, and until when the last words stay. */
   let busy = 0, missed = false, words = '', said = 0, wonFor = 0;
   const known = knowsDish;
@@ -73,9 +74,9 @@ export const cooking: StartScreen = app => {
   function most(): number {
     const dish = mix.length === POT ? dishOf(mix.map(plainPart)) : null;
     if (!dish || !known(dish) || locked(dish) || DISHES[dish].how === 'board') return 1;
-    return Math.max(1, Math.min(batchOf(step()), ...[...mix, ...spices].map(id => Math.floor((game.bag[id] ?? 0) / takes(id)))));
+    return Math.max(1, Math.min(batchOf(step()), ...[...mix, ...spices].map(id => Math.floor((game.bag[id] ?? 0) / takes(id))), ...(salt ? [Math.floor(salts() / salt)] : [])));
   }
-  const times = () => Math.min(wish, most());
+  const times = () => Math.min(wish, most()), salts = () => game.bag[SALT.item] ?? 0;
   const fireNow = () => (at === null ? undefined : game.land.things.get(at)), step = () => { const fire = fireNow(); return fire ? stepOf(fire) : 1; };
   /** The name of the step that brings what this dish is made in. */
   const bringer = (id: DishId) => STATION[SINCE[DISHES[id].how] - 1]!.name;
@@ -128,7 +129,11 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     const batch = get('.times'), largest = batchOf(step()), why = !dish ? '' : !known(dish) ? 'Something new is made one at a time' : how === 'board' ? 'Salads are made one at a time' : many < top ? '' : top < largest ? 'You need more ingredients for another one' : 'The most in one go. A better station makes more';
     batch.hidden = largest < 2; batch.title = why; go.classList.toggle('batch', many > 1);
     put(batch, `<button type="button" data-more="-1" aria-label="One less" ${many > 1 && !cooks ? '' : 'disabled'}>−</button><b>${many}<small>/${largest}</small></b><button type="button" data-more="1" aria-label="One more" ${many < top && !cooks ? '' : 'disabled'}>+</button>`);
-    put(get('.cook-level'), cookSign(step(), spices, dish));
+    put(get('.cook-level'), cookSign(step(), spices, dish, salt));
+    // Salads take no spices and no salt.
+    const box = get('.salt'), most10 = Math.min(SALT.most, salts());
+    box.hidden = mix.length < POT || how === 'board' || dud || odd || waits || !salts();
+    put(box, box.hidden ? '' : `${picture(SALT.item, false, true)}<span>${ITEMS[SALT.item].name}</span><button type="button" data-salt="-1" aria-label="Less salt" ${salt && !cooks ? '' : 'disabled'}>−</button><b>${salt}<small>/${SALT.most}</small></b><button type="button" data-salt="1" aria-label="More salt" ${salt < most10 && !cooks ? '' : 'disabled'}>+</button>`);
     go.disabled = cooks || mix.length < POT || dud || waits || odd;
     const upgrade = get<HTMLButtonElement>('.grow');
     upgrade.hidden = !next; upgrade.classList.toggle('ready', ready);
@@ -182,14 +187,14 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
   function inert() { const top = !grow.hidden ? grow : !open.hidden ? open : at !== null ? panel : null; for (const other of hud.children) if (other instanceof HTMLElement) other.inert = top !== null && other !== top && !(top === panel && (other === signs || other === pan)); top?.focus({ preventScroll: true }); }
   function show(id: number | null) {
     if (at === id) return;
-    at = id; mix = []; spices = []; busy = 0; said = 0; place = 'pot'; signs.hidden = true;
+    at = id; mix = []; spices = []; salt = 0; busy = 0; said = 0; place = 'pot'; signs.hidden = true;
     panel.hidden = id === null; won.hidden = true; open.hidden = true; grow.hidden = true;
     document.body.classList.toggle('at-pot', id !== null);
     view(); draw(); inert();
     if (id === null) (document.activeElement as HTMLElement | null)?.blur();
   }
   function turn(on: boolean) { open.hidden = !on; if (on) drawBook(); draw(); inert(); }
-  const change = (to: Part[], on = spices) => { if (performance.now() < busy) return; mix = to; spices = to.length === POT ? on : []; said = 0; draw(); };
+  const change = (to: Part[], on = spices) => { if (performance.now() < busy) return; mix = to; spices = to.length === POT ? on : []; if (to.length < POT) salt = 0; said = 0; draw(); };
   const say = (text: string) => { said = performance.now() + TOAST_MS; words = text; draw(); };
   const plus = (id: Part | SpiceId) => {
     // One more plant takes the place of the one before, because only one of them fits on. So does any spice once no more fit.
@@ -207,7 +212,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     const dish = dishOf(mix.map(plainPart));
     if (dish && DISHES[dish].how === 'board') { chop(); return; }
     wake(); flips.delete(at); missed = false; busy = performance.now() + COOK_MS + 1500; said = 0; won.hidden = true;
-    app.ask('cooking', { fire: at, mix, where: place, times: times(), ...(spices.length && { season: spices }) }); draw();
+    app.ask('cooking', { fire: at, mix, where: place, times: times(), ...(spices.length && { season: spices }), ...(salt && { salt }) }); draw();
   }
   /** What two that go together still need: the first time a hint, and after a second try that failed the plant itself. */
   function clue(pair: readonly Plain[] | null): string {
@@ -219,7 +224,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
   }
   function done({ dish, item, many, of, season: spice, first, xp, pair }: Extract<CookingNews, { done: unknown }>['done']) {
     const last = mix;
-    busy = 0; mix = []; spices = []; said = 0; pan.hidden = true;
+    busy = 0; mix = []; spices = []; salt = 0; said = 0; pan.hidden = true;
     if (!dish || !item) {
       // What went in is back in the bag. The pair that fits stays on the pot, for another try.
       mix = pair ?? []; said = performance.now() + TOAST_MS;
@@ -246,6 +251,14 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
   get('.makes-here').addEventListener('click', e => { if ((e.target as Element).closest('[data-rest]')) { shown = DISH_IDS.find(id => DISHES[id].how === place && !known(id)) ?? shown; turn(true); return; } const id = (e.target as Element).closest<HTMLElement>('[data-make]')?.dataset.make; if (isDishId(id)) make(id); });
   go.addEventListener('click', cook);
   get('.times').addEventListener('click', e => { const more = Number((e.target as Element).closest<HTMLElement>('[data-more]')?.dataset.more); if (more) { wish = Math.max(1, times() + more); draw(); } });
+  get('.salt').addEventListener('click', e => {
+    const more = Number((e.target as Element).closest<HTMLElement>('[data-salt]')?.dataset.salt);
+    if (!more || performance.now() < busy) return;
+    salt = Math.max(0, Math.min(SALT.most, salts(), salt + more));
+    const wim = more < 0 ? null : salt === 3 ? wimText('salt.some') : salt === SALT.most ? wimText('salt.full') : null, dish = dishOf(mix.map(plainPart));
+    say(`${wim ? `Wim: “${wim}” ` : ''}${oddsText(step(), spices, dish, salt).replace(/^a/, 'A')}.`);
+    get(`[data-salt="${more}"]`).focus({ preventScroll: true });
+  });
   // As soon as it is pressed, because this is about timing.
   pan.addEventListener('pointerdown', e => { e.preventDefault(); flipIt(); });
   get('.shut').addEventListener('click', () => show(null));
