@@ -44,7 +44,7 @@ const FOES: Readonly<Record<ImpKind, string>> = {
   drizzlepot: 'It never goes anywhere without water.',
   cub: 'All prickles and big eyes. It wants to play. You don’t.',
   thistlurk: 'Was that flower there before?',
-  clockmane: 'Please don’t make a wish.',
+  conkerer: 'He came, he saw, he rolled.',
   huffball: 'It only wants a hug. With all of its arms.',
   prismhorn: 'Look closely. No, the other one.',
   barkguard: 'Knock on wood. It won’t mind. Try the back door.',

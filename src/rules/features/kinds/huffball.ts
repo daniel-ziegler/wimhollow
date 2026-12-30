@@ -1,9 +1,9 @@
 // The Huffball, the rare one of the Mushroom Hollow: a puffball that wiggles after people on its tentacles, with the sting of a scorpion on its head.
 // It throws a tentacle at everyone near, and each that holds on drinks a little of their strength, speed and health, over and over. All of that goes into the Huffball, which grows and mends itself (tendrils.ts).
 // Its stings whip forward one after the other, from Veteran on several times in a row, and whoever keeps away from it is leapt at.
-// So people dash as the tentacles come, cut each other loose, and don't let it live for long.
+// Nothing cuts a tentacle. Only distance tears it, and a tight one drags the Huffball along. So people dash as the tentacles come, or walk until it is tight and dash then, or leave a stunned one behind.
 import type { Imp } from '../imps';
-import { mayCling, reachOut, TENDRIL, WEAK } from '../tendrils';
+import { mayCling, pullsAt, reachOut, TENDRIL, WEAK } from '../tendrils';
 import { soonAt, follow } from './aim';
 import { prowlers } from './cub';
 import type { Kind, KindStep } from './kind';
@@ -49,6 +49,12 @@ export const HUFFBALL: Kind = {
 };
 
 function think(imp: Imp, step: KindStep): boolean {
+  const did = acts(imp, step), pulls = imp.state === 'spring' ? null : pullsAt(step.adventure, imp);
+  // Whatever it does, a tight tentacle drags it along.
+  if (pulls) { const a = step.to(pulls); imp.vx = Math.sin(a) * TENDRIL.pulls; imp.vz = Math.cos(a) * TENDRIL.pulls; }
+  return did;
+}
+function acts(imp: Imp, step: KindStep): boolean {
   const { adventure, t, who, goal, set, slow, turn, go, to, far, sees } = step, { now } = adventure, { memory } = imp, { prey } = prowlers(step, HUFF.near), tier = tierOf(imp.rank);
   const sips = memory.sips ?? 0, size = grownBy(sips), S = HUFF.sting, L = HUFF.leap, harder = 1 + sips * WEAK.gives;
   if (imp.state !== 'crouch' && imp.state !== 'spring') imp.form = size;
