@@ -36,7 +36,8 @@ it('no enemy appears in its light, on the ground or on the mountain, and they co
     w.at(home.x + 20, home.z); w.run(1000); expect(living(w, home).length, home.kind).toBeGreaterThan(0);
     const lamp = w.adventure.add('spirit_lamp', home.x, home.z);
     for (const imp of living(w, home)) { (impsIn(w.adventure) as Map<number, typeof imp>).delete(imp.id); w.dens.beaten(home); }
-    w.skip(DENS.back + 1000); w.run(12_000);
+    // A camp only comes back at night, so that takes longer than for a pack (backOf).
+    w.skip(Math.max(DENS.back, w.dens.backOf(home)) + 1000); w.run(12_000);
     expect(living(w, home).filter(i => far(i, home) < LAMPLIGHT_REACH)).toEqual([]);
     for (let a = 0; a < 6; a++) expect(spawnFoe(w.adventure, 'imp', home.x + Math.sin(a) * (LAMPLIGHT_REACH - 0.1), home.z + Math.cos(a) * (LAMPLIGHT_REACH - 0.1))).toBe(null);
     w.adventure.remove(lamp); w.skip(DENS.back + 11_000);

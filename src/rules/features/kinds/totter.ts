@@ -1,4 +1,4 @@
-// The Totterstack: three small mushrooms in one tall disguise, the brawler of the Mushroom Hollow. On their own they play.
+// The Totterstack: three small mushrooms, or up to five in a stronger one, in one tall disguise, the brawler of the Mushroom Hollow. On their own they play.
 // When someone comes, they scramble into a tower that slams down like a hammer, bounces up and slams once more.
 // Hits knock mushrooms out of the tower. A shorter tower is faster but reaches less far, and the loose one runs to climb back on.
 //
@@ -10,8 +10,8 @@ import type { Kind, KindStep } from './kind';
 import { tierOf, type TierId } from './ranks';
 import { REMADE } from './remade';
 
-/** The mushrooms in a form, from the ground up: 0 is the big one, 2 the small one. */
-export const mushroomsIn = (form: number): number[] => [0, 1, 2].filter(i => form & (1 << i));
+/** The mushrooms in a form, from the ground up: 0 is the big one, and each further one is smaller. */
+export const mushroomsIn = (form: number): number[] => [0, 1, 2, 3, 4].filter(i => form & (1 << i));
 /** By how many mushrooms are in the tower, from none to three. */
 const BY_HEIGHT = {
   /** The line it slams, from its middle. The second is for worlds with gear. */
@@ -26,8 +26,12 @@ export const STACK = { wind: 440, bounce: 333, size: 1.1, turns: 100, damage: 0.
   /** How often it slams in a row, by tier. A third slam is as large as the second and quicker still, and the tower lies down only for `rests` before it, in milliseconds, so that the three speed up. */
   slams: { grunt: 2, scrapper: 2, veteran: 2, elite: 3, master: 3, champion: 3 } satisfies Record<TierId, number>, third: { quicker: { elite: 2, master: 2.3, champion: 2.6 } as { [T in TierId]?: number }, rests: 230 },
 };
-const heightOf = (form: number) => mushroomsIn(form).length as 0 | 1 | 2 | 3;
+const heightOf = (form: number) => mushroomsIn(form).length;
 export const TOTTER_EACH = 15;
+/** How many stand on each other, by tier. A taller tower has the same health in all and slams as three do: it only has more of them to knock out, each with a smaller share. */
+const STACKED = { grunt: 3, scrapper: 3, veteran: 3, elite: 4, master: 4, champion: 5 } satisfies Record<TierId, number>;
+export const stackedAt = (rank: number) => STACKED[tierOf(rank)];
+const eachAt = (rank: number) => TOTTER_EACH * 3 / stackedAt(rank);
 export const SLAM = {
   /** How near the line someone has to be. The second is for worlds with gear. */
   wide: 0.55, wideWithGear: 0.7,
@@ -48,7 +52,7 @@ const FALLS = 1.5;
 /** Everything a drawing needs to know about a slam by this form. */
 /** size: how big this one is and how much further it reaches, see ranks.ts. after: for one that has slammed already, how often in a row, and its rank. */
 export function slamOf(form: number, gear = false, size = 1, after?: { slams: number; rank: number }) {
-  const n = heightOf(form), pace = BY_HEIGHT.pace[n], tier = REMADE.on && after?.slams ? tierOf(after.rank) : 'grunt', second = STACK.second.quicker[tier], quicker = after && after.slams > 1 ? STACK.third.quicker[tier] ?? second : second;
+  const n = Math.min(3, heightOf(form)) as 0 | 1 | 2 | 3, pace = BY_HEIGHT.pace[n], tier = REMADE.on && after?.slams ? tierOf(after.rank) : 'grunt', second = STACK.second.quicker[tier], quicker = after && after.slams > 1 ? STACK.third.quicker[tier] ?? second : second;
   if (REMADE.on) size *= STACK.size * STACK.second.larger[tier];
   return { long: (gear ? BY_HEIGHT.longWithGear : BY_HEIGHT.long)[n] * size, wide: (gear ? SLAM.wideWithGear : SLAM.wide) * size, damage: BY_HEIGHT.damage[n] * (REMADE.on ? STACK.damage : 1), speed: BY_HEIGHT.speed[n], wind: (REMADE.on ? STACK.wind : SLAM.wind) * pace, bounce: (REMADE.on ? STACK.bounce : SLAM.bounce) * pace / quicker, fall: SLAM.fall / Math.min(FALLS, quicker), down: after?.slams === 1 && STACK.slams[tier] > 2 ? STACK.third.rests : SLAM.down, late: STACK.waits * pace, tired: (REMADE.on ? STACK.tired : SLAM.tired) * pace };
 }
@@ -70,6 +74,7 @@ export const TOTTER: Kind = {
   // Three of them already.
   hollow: { share: 2, group: [1], nearest: 0 },
   form: 0b111, full: imp => TOTTER_EACH * heightOf(imp.form),
+  ofRank: rank => ({ form: (1 << stackedAt(rank)) - 1, full: imp => eachAt(rank) * heightOf(imp.form) }),
   steady: imp => heightOf(imp.form) > 1,
   think,
 };
@@ -158,10 +163,10 @@ const LEAD = SLAM.lock + SLAM.fall + SLAM.mercy / 2 + 50, TURNS = 16;
 
 /** Enough harm knocks the top one out, and it takes its share of the health along. */
 function shed(imp: Imp, step: KindStep) {
-  const { memory } = imp, inside = mushroomsIn(imp.form), tougher = step.full / TOTTER.full!(imp);
+  const { memory } = imp, inside = mushroomsIn(imp.form), each = eachAt(imp.rank ?? 0), tougher = step.full / (each * inside.length);
   memory.hp ??= imp.hp;
-  if (inside.length < 2 || memory.hp - imp.hp < TROUPE.knock * tougher || imp.hp < inside.length) return;
-  const top = 1 << inside.at(-1)!, share = Math.min(TOTTER_EACH * tougher, Math.floor(imp.hp / inside.length));
+  if (inside.length < 2 || memory.hp - imp.hp < TROUPE.knock * each / TOTTER_EACH * tougher || imp.hp < inside.length) return;
+  const top = 1 << inside.at(-1)!, share = Math.min(each * tougher, Math.floor(imp.hp / inside.length));
   // Away from whoever did it, and a little to one side.
   const from = step.who ? step.to(step.who) + Math.PI : imp.facing, angle = from + (step.adventure.random() - 0.5) * 1.6;
   const loose = step.split(top);

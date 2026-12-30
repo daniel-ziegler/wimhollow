@@ -35,6 +35,9 @@ export function afterBoth(from: number, much: number, day: number, night: number
   }
 }
 
+/** When the next night begins, always after this moment. */
+export function nextNight(now: number): number { const falls = Math.floor(now / ROUND_MS) * ROUND_MS + ROUND_MS - NIGHT; return falls > now ? falls : falls + ROUND_MS; }
+
 /** The middle of a phase, for looking at it. */
 export const middleOf = (phase: Phase): number => DAY.slice(0, PHASES.indexOf(phase)).reduce((sum, [, ms]) => sum + ms, 0) + DAY[PHASES.indexOf(phase)]![1] / 2;
 

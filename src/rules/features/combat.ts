@@ -6,8 +6,8 @@ import { STEP_MS, WALK_SPEED } from '../config';
 import { isShield, lacksQuiver, shieldSlot, wearOf, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
 import { Dens } from './dens';
-import { isBig } from './hunts';
 import { buildOf, type SlotBuild } from './build';
+import { STRONGHOLD } from './hunts';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-way';
 import { isSpared } from './chatting';
 import { harmIn } from './difficulty';
@@ -760,13 +760,20 @@ class Fight {
     // One in parts is beaten with its last part.
     const den = this.dens.all.find(d => d === imp.troupe.band);
     if (den && !this.imps.kin(imp).length) this.dens.beaten(den, imp.night);
+    const strong = den && !imp.night ? this.dens.strong(den) : null;
+    if (den && strong) { den.helped ??= new Set(); for (const key of imp.hitBy) den.helped.add(key); }
     // Its other parts keep in mind who helped, because the drops come with the last one.
     const parts = adventure.gear ? this.imps.kin(imp) : [];
     for (const part of parts) for (const key of imp.hitBy) part.hitBy.add(key);
     for (const p of adventure.players.values()) if (imp.hitBy.has(adventure.key(p))) {
       this.reward(p, imp);
-      if (adventure.gear && !parts.length) for (const item of dropsFor(adventure, p, imp.kind, imp.rank, isBig(den?.hunt) ? den.hunt : undefined)) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); }
+      if (adventure.gear && !parts.length) for (const item of dropsFor(adventure, p, imp.kind, imp.rank, ...(strong ? [STRONGHOLD.silk, STRONGHOLD.rare] as const : []))) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); }
       if (adventure.gear && !parts.length) for (const heard of KILLED) heard(adventure, p, imp);
+    }
+    // The last of a stronghold: the prize is for everyone who helped with any of them.
+    if (den && strong && !den.left && !parts.length) {
+      for (const p of adventure.players.values()) if (den.helped!.has(adventure.key(p))) for (const item of STRONGHOLD.prize) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); adventure.news('bag', { got: item }, p); }
+      den.helped!.clear();
     }
     imp.orders?.died?.(imp);
   }
@@ -811,7 +818,7 @@ class Fight {
       const near = [...this.imps.all.values()].filter(i => Math.hypot(i.x - player.x, i.z - player.z) < SEE), hero = this.hero(player);
       if (!near.length && hero.alone) continue;
       hero.alone = !near.length;
-      adventure.news('combat', { at: now, imps: near.map(i => [i.id, round(i.x), round(i.z), round(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad || ((i.kind === 'cub' || i.kind === 'thistlurk') && i.memory.angry) ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind), i.form, i.target ?? 0, i.rank, round(i.held ?? 1)]) }, player);
+      adventure.news('combat', { at: now, imps: near.map(i => [i.id, round(i.x), round(i.z), round(i.facing), IMP_STATES.indexOf(i.state), now - i.since, i.hp, i.mad || ((i.kind === 'cub' || i.kind === 'thistlurk') && i.memory.angry) ? 1 : 0, IMP_KIND_IDS.indexOf(i.kind), i.form, i.target ?? 0, i.rank, i.lasts ?? 1, round(i.held ?? 1)]) }, player);
     }
   }
 }
@@ -827,7 +834,7 @@ function fightIn(adventure: Adventure): Fight {
 }
 
 /** Puts an enemy of any kind in the world, or returns null if there is no room there. With orders it goes for a goal, see ImpOrders. rank: its step on the ladder, see kinds/ranks.ts. */
-export const spawnFoe = (adventure: Adventure, kind: ImpKind, x: number, z: number, orders: ImpOrders | null = null, rank = 0) => fightIn(adventure).imps.spawn(x, z, orders, kind, rank);
+export const spawnFoe = (adventure: Adventure, kind: ImpKind, x: number, z: number, orders: ImpOrders | null = null, rank = 0, lasts = 1) => fightIn(adventure).imps.spawn(x, z, orders, kind, rank, lasts);
 export const spawnImp = (adventure: Adventure, x: number, z: number, orders: ImpOrders | null = null) => spawnFoe(adventure, 'imp', x, z, orders);
 /** Where the wild ones of this world live. */
 export const densOf = (adventure: Adventure): Dens => fightIn(adventure).dens.finish();

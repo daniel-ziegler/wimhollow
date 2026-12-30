@@ -87,6 +87,8 @@ export interface Kind {
   staysInHollow?: boolean;
   /** For one that is made of parts: what it begins with. Its drawing gets this number, and it may change. */
   form?: number;
+  /** What else is different about one of this rank, besides what its step makes of the numbers. */
+  ofRank?(rank: number): Partial<Kind>;
   /** Its health when nothing has hurt it, for one whose parts can be gone. Otherwise `hp`. */
   full?(imp: { readonly form: number }): number;
   /** Whether it is out of reach even for what harms without a blow, such as a burn. */
