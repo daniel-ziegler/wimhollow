@@ -102,15 +102,37 @@
 #hud#hud #bag .dishes.gear-top .how-button svg { width: 1.4rem; height: 1.4rem; }
 #hud#hud #bag .dishes.gear-top .makes .deeds { flex: none; margin-top: .5rem; }
 
-/* ---- outfits ---- The large picture is a card at the right, as on every other page. */
-#hud#hud #bag .outfits.card-right .change { grid-area: 1 / 1; justify-self: end; align-self: center; min-height: 2rem; padding: 0 1rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--button); box-shadow: none; color: var(--ink); font: 600 .95rem/1 Fredoka, sans-serif; }
-#hud#hud #bag .outfits.card-right .change:hover { background: var(--button-top); }
-@container pane (min-width: 641px) {
-  #hud#hud #bag .outfits.card-right { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(230px, 34cqw, 380px); }
-  #hud#hud #bag .outfits.card-right h2 { grid-area: 1 / 1; }
-  #hud#hud #bag .outfits.card-right .pockets { grid-area: 2 / 1; }
-  #hud#hud #bag .outfits.card-right .wearing { grid-area: 1 / 2 / 3 / 3; margin-right: 14px; }
+/* What goes in stands right below what the dish does, and only the button is at the lower edge. */
+#hud#hud #bag .dishes.gear-top .makes[data-of] .tells { flex: 0 1 auto; min-height: 3rem; padding-bottom: .4rem; mask-image: none; }
+#hud#hud #bag .dishes.gear-top .makes .where { margin-top: .7rem; }
+#hud#hud #bag .dishes.gear-top .makes .deeds { margin-top: auto; }
+#hud#hud #bag .dishes.gear-top .makes li small { display: block; font: 700 .78rem/1.2 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; }
+#hud#hud #bag .dishes.gear-top .makes li { padding-block: .2rem; }
+#hud#hud #bag .dishes.gear-top .tip-text .soft { color: #7a5130; font-size: .88rem; }
+
+/* ---- outfits ---- The same tiles, and the large picture is the card. Without tabs, the tiles still begin where those of the other pages do. */
+#hud#hud #bag .wardrobe.gear-top { padding-left: 74px; }
+#hud#hud #bag .gear-top .pocket em.is-worn { top: calc(-9 * var(--p)); padding: 0 .4rem; font-size: .68rem; line-height: 1.3; }
+#hud#hud #bag .wardrobe .pocket { overflow: visible; }
+#hud#hud #bag .wardrobe .pocket > img { scale: 1.45; }
+#hud#hud #bag .wardrobe > header { justify-content: flex-end; }
+#hud#hud #bag .wardrobe .wearing { display: flex; flex-direction: column; align-items: stretch; padding: .7rem .8rem .8rem; border-radius: 1.2rem; background: var(--paper); color: var(--ink); text-align: left; }
+#hud#hud #bag .wardrobe .wearing h3 { margin: 0; color: var(--ink); font: 600 1.35rem/1.1 Fredoka, sans-serif; text-shadow: none; }
+#hud#hud #bag .wardrobe .wearing p { margin: .25rem 0 0; color: #7a5130; font: 700 .9rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; }
+#hud#hud #bag .wardrobe .wearing .stage { flex: 1; min-height: 0; height: auto; margin: .6rem 0 .7rem; border-radius: 1rem; }
+#hud#hud #bag .wardrobe .wearing button { flex: none; width: 100%; min-height: 2.75rem; border: 3px solid var(--ink); border-radius: 1.1rem; background: var(--button); box-shadow: inset 0 .28rem 0 var(--button-top), 0 .25rem 0 rgb(29 24 48 / .35); color: var(--ink); font: 600 1.2rem/1.1 Fredoka, sans-serif; }
+#hud#hud #bag .wardrobe .wearing button:hover:not(:disabled) { background: var(--button-top); }
+#hud#hud #bag .wardrobe .wearing button:disabled { border-color: #a58a63; background: #dcc9a0; box-shadow: none; color: #7a5130; }
+@container pane (max-width: 640px) {
+  #hud#hud #bag .wardrobe.gear-top { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); padding-left: 0; }
+  #hud#hud #bag .wardrobe .pockets { display: grid; visibility: visible; }
+  #hud#hud #bag .wardrobe .wearing { position: static; grid-area: 3 / 1; display: grid; grid-template: 1fr auto auto 1fr / 42% 1fr; column-gap: .8rem; height: 38cqh; margin: .3rem .6rem .5rem 0; border: 3px solid var(--ink); }
+  #hud#hud #bag .wardrobe .wearing .stage { grid-area: 1 / 1 / 5 / 2; margin: 0; }
+  #hud#hud #bag .wardrobe .wearing h3 { grid-area: 1 / 2; align-self: end; padding: 0; }
+  #hud#hud #bag .wardrobe .wearing button { grid-area: 3 / 2; margin-top: .6rem; }
 }
-#hud#hud #bag .outfits.card-right .wearing { background: var(--paper); color: var(--ink); }
-#hud#hud #bag .outfits.card-right .wearing h3 { color: var(--ink); text-shadow: none; }
-#hud#hud #bag .outfits.card-right .wearing button:disabled { background: #dcc9a0; border-color: #a58a63; color: #7a5130; }
+
+/* ---- beside an open chest ---- The bag has the same tiles, the chest stands where the card was, and the card is at the right of both. */
+#hud#hud #bag .gear-top.with-gear.neat.by-chest { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+#hud#hud #bag .gear-top.by-chest .pockets { grid-area: 2 / 1; }
+#hud#hud #bag > .telling.stands:not([hidden]) { position: fixed; box-sizing: border-box; display: grid; place-content: center; padding: 1rem; border: 3px solid var(--ink); border-radius: 1.2rem; background: var(--paper); box-shadow: 0 .3rem 0 rgb(29 24 48 / .4); color: #7a5130; font: 800 1rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; text-align: center; }

@@ -8,7 +8,7 @@ import { holds, ITEMS, listItems, RECIPES, type ItemId, type Items } from '../..
 import { HOME_IDS, HOMES } from '../../rules/planters';
 import { LASTS, LONGER, MADE, SEASONS_FROM, STATION } from '../../rules/station';
 import './dish-sorts.css';
-import { linesOfBuffs, linesOfFood } from './item-effects';
+import { hintOf, linesOfBuffs, linesOfFood } from './item-effects';
 import { asksInShort, clueRow, wantedDish } from './asks';
 import { picture } from './pictures';
 
@@ -116,10 +116,12 @@ export function howToCook(): string {
 
 /** deed: a button under it, only on the page of cooking-top.ts. There what goes in always shows, below what scrolls. */
 export function dishDetails(id: DishId, bag: Readonly<Items>, cross: string, tick: string, deed: string | null = null): string {
-  const knows = knowsDish(id), wanted = wantedDish(id), rows = listItems(mixOf(id)).map(([item, wanted]) => { const have = bag[item] ?? 0, enough = have >= wanted; return `<li class="${enough ? 'enough' : ''}" data-tip="${item}">${picture(item)}<span>${ITEMS[item].name}</span><b>${have}/${wanted}</b><i>${enough ? tick : ''}</i></li>`; }).join('');
+  const knows = knowsDish(id), wanted = wantedDish(id), rows = listItems(mixOf(id)).map(([item, wanted]) => { const have = bag[item] ?? 0, enough = have >= wanted; return `<li class="${enough ? 'enough' : ''}" data-tip="${item}">${picture(item)}<span>${ITEMS[item].name}${deed === null ? '' : `<small>${hintOf(item)}</small>`}</span><b>${have}/${wanted}</b><i>${enough ? tick : ''}</i></li>`; }).join('');
+  // How long it helps, whether it is a filling too, and how many you have.
+  const more = deed === null || !knows ? '' : [FOODS[id].does ? `Works for ${minutes(FOODS[id].lasts)} minutes` : '', pieHint(id), bag[id] ? `You have ${bag[id]} in your bag` : ''].filter(Boolean).map(text => `<p class="soft">${text}</p>`).join('');
   return `<article class="makes ${knows ? '' : 'unknown'}" data-of="${id}"><button type="button" class="back" data-at="back" data-back aria-label="Back to all dishes">${cross}</button>
     <header>${picture(id)}<div><h3>${knows || wanted ? ITEMS[id].name : '? ? ?'}</h3><p>${knows ? `Made ${MADE[DISHES[id].how]}` : 'Not in your book yet'}</p></div></header>
-    ${knows ? `<div class="tells"><div class="tip-text">${cookbook.book.made.includes(id) ? linesOfFood(id).map(line => `<p>${line}</p>`).join('') : `<p>${secretText(id)}</p>`}</div>${deed === null ? `<ul>${rows}</ul></div>` : `</div><div class="takes"><h4>What goes in</h4><ul>${rows}</ul></div>`}` : ''}
+    ${knows ? `<div class="tells"><div class="tip-text">${cookbook.book.made.includes(id) ? linesOfFood(id).map(line => `<p>${line}</p>`).join('') : `<p>${secretText(id)}</p>`}${more}</div>${deed === null ? `<ul>${rows}</ul></div>` : `</div><div class="takes"><h4>What goes in</h4><ul>${rows}</ul></div>`}` : ''}
     ${wanted ? `<div class="ondalo"><p>Ondalo asks for it: “${wanted.says}”</p>${knows ? '' : clueRow(id)}</div>` : ''}
     <p class="where">${!knows ? whereToFind(id) : holds(bag, mixOf(id)) ? 'You have everything. Make it at a cooking station.' : 'Make it at a cooking station.'}</p>${knows && deed ? `<div class="deeds">${deed}</div>` : ''}</article>`;
 }
