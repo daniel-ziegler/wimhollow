@@ -6,12 +6,12 @@ import { choppingOf } from '../../chopping/chopping';
 import { Panel } from '../../chopping/panel';
 import { companionOf } from '../../companion';
 import { fightOf } from '../../fight';
-import type { SkillNews } from '../../../rules/features/skills';
-import { hearSkill } from '../skill-up';
 import { clickless, type Offer, type StartScreen } from './screen';
 
 /** With an angry enemy this close, a press fights. A peaceful one counts only when you could hit it from here. */
 const ANGRY = 5, IN_REACH = 1.8;
+/** The level of the best axe that any tree takes. Whoever needs that one needs no better one. */
+const WOODS_TOP = Math.max(...Object.values(AXES).map(a => a.level));
 /** The explanation stays until this many good blows, on this device. */
 const LEARNED = 4, KEPT = 'chopping-learned';
 const learned = () => { try { return Number(localStorage.getItem(KEPT)) || 0; } catch { return 0; } };
@@ -24,8 +24,8 @@ export const chopping: StartScreen = app => {
   /** Says which axe a tree takes, or what holds it. */
   const without = ({ wood }: Tree) => {
     if (performance.now() - told < 6000) return;
-    told = performance.now(); const axe = axeFor(wood), best = AXES[axe].level === 3;
-    app.say(cuts(trees.axe, wood) ? 'The brambles hold this tree. Open the way first.' : `You need ${best ? 'a' : 'an'} ${itemInfo(axe).name}${best ? '' : ' or a better one'} to cut ${WOODS[wood].many}.`);
+    told = performance.now(); const axe = axeFor(wood), { name } = itemInfo(axe), best = AXES[axe].level === WOODS_TOP;
+    app.say(cuts(trees.axe, wood) ? 'The brambles hold this tree. Open the way first.' : `You need ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}${best ? '' : ' or a better one'} to cut ${WOODS[wood].many}.`);
   };
   /** Stands for the button over a tree while the light swings there, because it would hide the light. */
   const nothing = document.createElement('i');
@@ -56,7 +56,6 @@ export const chopping: StartScreen = app => {
   }, true);
 
   return {
-    news(news) { if ('learned' in (news as object)) hearSkill(news as unknown as SkillNews); },
     offer(): Offer | null {
       const near = trees.closest, stump = trees.swings ? null : trees.closestStump, hews = trees.hewn;
       if (hews) return { word: 'Hold: Clear', name: 'Stump', far: 0, at: { ...trees.offerAt(hews), y: 1.1 }, sign: nothing, use() {} };

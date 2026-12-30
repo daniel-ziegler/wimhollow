@@ -14,6 +14,7 @@ import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, 
 import { Endless } from '../rules/features/endless';
 import { askFood, type FoodAsk } from '../rules/features/food-try';
 import { startTrails } from '../rules/features/glow-trail';
+import { kitForGathering, prepareGathering, startGathering } from '../rules/features/gather-try';
 import { forgetBuilds, startBuilds } from '../rules/features/builds';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
@@ -168,6 +169,7 @@ export class Alone {
       this.behind = 0;
     }
     if (__TRY__) Object.assign(globalThis, { goTo: (x: number, z: number) => this.adventure?.moveTo(this.you, x, z), thingsOf: (kind: ThingKind) => structuredClone(this.adventure?.thingsOf(kind)) }); // for trying it from a script
+    if (this.adventure && query.has('gather')) { prepareGathering(this.adventure); kitForGathering(this.adventure, this.you); }
     const { id, look, x, z, facing } = this.you;
     if (this.adventure && TRY.includes('show=rising')) forgetForRising(this.adventure);
     if (this.adventure && (query.has('builds') || query.has('wishes') || query.has('choice'))) forgetBuilds(this.adventure, this.you, query.has('choice'));
@@ -179,11 +181,12 @@ export class Alone {
     if (this.adventure && TRY.includes('show=acorn')) { this.adventure.give(this.you, { golden_acorn: 4 }); }
     if (this.adventure && (TRY.includes('show=opened') || TRY.includes('show=look-'))) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); if (TRY.includes('show=opened-lit')) { finishWartlock(this.adventure, this.you); giveLight(this.adventure, this.you); } }
     if (this.adventure && CANOE) { openTrail(this.adventure); this.adventure.learn('canoe'); this.adventure.give(this.you, { canoe: 1, thorn_sword: 1, leather_boots: 1 }); }
-    if (this.adventure && TRY.includes('show=trader')) { openTrail(this.adventure); this.adventure.give(this.you, { leather_boots: 1, glow_gem: 18, glowcap: 6, reed: 30, branch: 48, beeswax: 12, bell_petal: 6 }); const { x, z } = traderSpot(this.map) ?? this.you; this.adventure.moveTo(this.you, x + 1.7, z - 1.1); }
+    if (this.adventure && TRY.includes('show=trader')) { openTrail(this.adventure); this.adventure.give(this.you, { leather_boots: 1, glow_gem: 18, glowcap: 6, reed: 30, brook_flax: 40, branch: 48, beeswax: 12, bell_petal: 6 }); const { x, z } = traderSpot(this.map) ?? this.you; this.adventure.moveTo(this.you, x + 1.7, z - 1.1); }
     if (this.adventure && TRY.includes('show=market')) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); const inside = TRY.includes('show=market-in'), { x, z } = inside ? fromMarket(8, 48) : fromMarket(DOOR.r, DOOR.u + 3); this.adventure.moveTo(this.you, x, z); giveMoonPiece(this.adventure, this.you); if (inside) for (const door of this.adventure.thingsOf('moon_door')) this.adventure.change(door, { open: true }); }
     if (this.adventure && TRY.includes('show=chopping')) openTrail(this.adventure);
     this.adventure?.joined(this.you);
     if (this.adventure && query.has('glowtrail')) startTrails(this.adventure);
+    if (this.adventure && query.has('gather')) startGathering(this.adventure, this.you);
     if (this.adventure && (query.has('builds') || query.has('wishes') || query.has('choice'))) startBuilds(this.adventure, this.you, { wishes: query.has('wishes'), choice: query.has('choice') });
     if (CAMPS && this.adventure) { dressForCamps(this.adventure, this.you, 0); this.kitted(FIRST_CAMP); enter(this.adventure, FIRST_CAMP); }
     if (this.situation) this.beginSituation(this.situation);

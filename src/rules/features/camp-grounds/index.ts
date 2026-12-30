@@ -42,7 +42,7 @@ function openChest(adventure: Adventure, player: Player, thing: Thing) {
 }
 
 /** What lies or stands there by chance goes, but nothing that people made. */
-const STRAY: ReadonlySet<string> = new Set(['landmark', 'pickup', 'ore_rock']);
+const STRAY: ReadonlySet<string> = new Set(['landmark', 'pickup', 'ore_rock', 'rare_tree']);
 export const isles: Feature = {
   gear: true,
   open(adventure) {

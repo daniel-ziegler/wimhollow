@@ -2,14 +2,13 @@
 // Your own blow shows at once, judged by the same rules as on the server (rules/chopping.ts). A tree falls, and something shakes loose, only when the server says so.
 // ui/features/chopping.ts brings what you press, and view/features/chopping.ts draws all of this.
 import * as THREE from 'three';
-import { AXES, FINDS, WOOD_IDS, WOODS, bestAxe, cuts, DONE, givesOf, gradeOf, HELD, isBig, isGood, isHeld, newPace, PACE, reachOf, STUMP, treesOf, windowsOf, woodOf, workOf, type AxeId, type Grade, type Rarity, type Tree as Grown } from '../../rules/chopping';
+import { AXES, FINDS, WOOD_IDS, WOODS, bestAxe, cuts, DONE, givesOf, gradeOf, HELD, isBig, isGood, isHeld, newPace, PACE, reachOf, isCut, isRare, rareTreesOf, STUMP, treeBy, treesOf, windowsOf, woodOf, workOf, type AxeId, type Grade, type Rarity, type Tree as Grown } from '../../rules/chopping';
 import type { BlowNews, ChoppingNews, FellNews, StumpNews } from '../../rules/features/chopping';
 import { wrap } from '../../rules/features/imps';
 import { itemInfo, type ItemId } from '../../rules/items';
 import type { Move } from '../../rules/land';
 import { clamp, out3, smooth } from '../../rules/numbers';
-import { KNACK } from '../../rules/professions';
-import { hasKnack } from '../skills';
+import { chainText, countBlow, fliesNow, wider } from '../skills';
 import { arriving } from '../arriving';
 import { pressedAt } from '../pace';
 import { closestIn, Seen } from '../seen';
@@ -46,7 +45,7 @@ const HEW = { raise: 240, fall: 170, bites: 60, lift: 300, lowers: 460, trusts: 
 /** From one swing at a stump to the next. */
 const EVERY = HEW.fall + HEW.bites + HEW.lift;
 /** The color of each axe's slashes. */
-const EDGES: Record<AxeId, number> = { axe_stone: 0xffe2a0, axe_amber: 0xff9a3c, axe_silver: 0xf39ad0 };
+const EDGES: Record<AxeId, number> = { axe_stone: 0xffe2a0, axe_amber: 0xff9a3c, axe_silver: 0xf39ad0, axe_rose: 0xff8fb8, axe_night: 0x9a8cff };
 const MISSED = 0xf0705c, INK = 0x2b2440, GOLD = 0xffd45f, CREAM = 0xfff3c0, DUST = [0xe6d9ba], LIES = 1.34;
 /** The light comes by itself once people stand this close to the bark of a tree, in tiles. A press works from a little further off. */
 const BESIDE = 0.8;
@@ -150,13 +149,13 @@ export class Chopping implements Scene {
   }
   news(sent: unknown) {
     const news = sent as ChoppingNews;
-    if ('work' in news && Array.isArray(news.work)) { for (const [id, work] of news.work) { const tree = this.treeOf(id); if (tree) { tree.truth = tree.work = work; if (!work) Object.assign(tree, { cuts: [], came: 0, face: null }); } } return; }
+    if ('work' in news && Array.isArray(news.work)) { for (const [id, work] of news.work) { const tree = this.treeOf(id); if (tree) { tree.truth = tree.work = work; if (!work) this.begun.delete(id); if (!work) Object.assign(tree, { cuts: [], came: 0, face: null }); } } return; }
     if ('blow' in news) this.hears(news); else if ('fell' in news) this.falls(news); else if ('stump' in news) this.hews(news);
     else if ('bare' in news) { const changed = new Set([...this.bare, ...news.bare]); this.bare.clear(); for (const id of news.bare) this.bare.add(id); this.forest?.unearthed(changed); }
   }
   /** Someone struck a stump. Your own blow shows already. */
   private hews({ stump: id, by, axe, left }: StumpNews) {
-    const it = treesOf(this.game.land).get(id), person = this.game.people.get(by); if (!it) return;
+    const it = treeBy(this.game.land, id), person = this.game.people.get(by); if (!it) return;
     const s = this.stumpOf(it);
     s.left = left; if (by === this.game.you) s.sent = Math.max(0, s.sent - 1);
     if (by !== this.game.you && person && this.shows(s.t)) { const c = this.cutterOf(by); if (c.blow) this.land(by, c, c.blow); c.axe = axe; this.swingAt(person, c, s.t, left); }
@@ -186,13 +185,13 @@ export class Chopping implements Scene {
   private settles(t: Tree) { const work = this.expects(t); if (t.waits !== null && work < DONE) t.waits = null; if (t.waits === null && work < DONE) t.work = work; }
   private falls(news: FellNews) {
     const tree = this.treeOf(news.fell); if (!tree) return;
-    tree.fell = news; tree.waits = null;
+    tree.fell = news; tree.waits = null; this.begun.delete(news.fell);
     const got = news.helped.find(([who]) => who === this.game.you);
     if (got) this.felled = tree;
     if (!this.shows(tree) || tree.state !== 'stands') { this.drop(tree); return; }
     this.hold(tree); // before the forest hears that it is down
     // What you get is in your bag already, but the tree has to come down first.
-    if (got) for (const item of Object.keys(givesOf(tree.it.wood, got[1])) as ItemId[]) arriving.set(item, performance.now() + 8000);
+    if (got) for (const item of Object.keys(got[2]) as ItemId[]) arriving.set(item, performance.now() + 8000);
     if (this.cutters.get(news.by)?.blow?.tree !== tree) this.timber(tree);
   }
 
@@ -203,14 +202,14 @@ export class Chopping implements Scene {
   // ---- the trees ----
   /** A tree by its number, once something happens to it. */
   private treeOf(id: number): Tree | null {
-    const known = this.trees.get(id), it = known?.it ?? treesOf(this.game.land).get(id);
+    const known = this.trees.get(id), it = known?.it ?? treeBy(this.game.land, id);
     if (known || !it) return known ?? null;
     const made = this.made(it); this.trees.set(id, made);
     return made;
   }
   private made(it: Grown): Tree {
     const { item, x, z } = it;
-    return { it, look: lookOf(item), leaves: leavesOf(item), x, z, y: heightAt(x, z), ...gripOf(item), state: 'stands', since: -1e9, grown: -1e9, work: 0, truth: 0, fell: null, waits: null, dir: 0, lean: 0, speed: 0, landed: null, cuts: [], came: 0, face: null, sway: { x: 0, z: 0 }, pull: { x: 0, z: 0 }, rustle: 0, held: false };
+    return { it, look: isRare(it.wood) ? it.wood : lookOf(item), leaves: isRare(it.wood) ? LOOKS[it.wood].leaves : leavesOf(item), x, z, y: heightAt(x, z), ...gripOf(item), state: 'stands', since: -1e9, grown: -1e9, work: 0, truth: 0, fell: null, waits: null, dir: 0, lean: 0, speed: 0, landed: null, cuts: [], came: 0, face: null, sway: { x: 0, z: 0 }, pull: { x: 0, z: 0 }, rustle: 0, held: false };
   }
 
   // ---- stumps ----
@@ -317,6 +316,7 @@ export class Chopping implements Scene {
       const t = woodOf(s) && trees.get(s.id); if (!t) continue;
       const d = Math.hypot(t.x - x, t.z - z); if (d < reachOf(t) && land.reaches(this.game.position, t)) all.push({ t, far: d - t.wide });
     }
+    for (const t of rareTreesOf(land)) { const d = Math.hypot(t.x - x, t.z - z); if (d < reachOf(t) && !isCut(land, t.id) && land.reaches(this.game.position, t)) all.push({ t, far: d - t.wide }); }
     this.around = { at: this.now, all: all.sort((p, q) => p.far - q.far).map(o => o.t) };
     return this.around.all;
   }
@@ -374,19 +374,22 @@ export class Chopping implements Scene {
     return Math.max(this.taken + 0.5, q + (closestIn([from, to], ran + (near - q) * long) - ran) / long);
   }
   private readonly seen = new Seen();
+  /** The trees that you have struck, until they are whole again. */
+  private readonly begun = new Set<number>();
   /** A blow right now. The light stops where people struck, and then goes back out from there. */
   private strike() {
     const t = this.here(), { me, mine, axe, long } = this, q = this.struck(), near = Math.round(q);
     if (!t || !me || !axe || this.held || near === this.taken) return;
     if (mine.blow) this.land(this.game.you, mine, mine.blow);
     if (this.now - this.stroke > HELD.rests) this.streak = 0;
-    const off = (q - near) * long, grade = gradeOf(off, long, t.it.wood, axe), good = isGood(grade), before = this.streak;
+    const off = (q - near) * long, before = this.streak, timed = gradeOf(off, long, t.it.wood, axe, wider()), grade = !this.begun.has(t.it.id) && fliesNow() ? 'perfect' : timed, good = isGood(grade), hits = countBlow(grade);
+    this.begun.add(t.it.id);
     // Swinging out from the trunk, the light passes the same spot as on its way in, so it turns around there without a jump.
     this.q = off < 0 ? near - 1 + (near - q) : q; this.taken = Math.floor(this.q);
     // After a miss it keeps its speed, so that people can learn it.
     this.held = { until: this.now + (good ? HELD.hit : HELD.miss), grade, next: good ? newPace(long, Math.random) : long };
     this.streak = grade === 'perfect' ? before + 1 : grade === 'good' ? before : 0; this.stroke = this.now; mine.axe = axe;
-    this.sent.push({ tree: t, long: Math.round(long), adds: workOf(grade, long, before, t.it.wood, axe, hasKnack('ghost_axe') ? KNACK.ghost : 0) });
+    this.sent.push({ tree: t, long: Math.round(long), adds: workOf(grade, long, before, t.it.wood, axe) * hits });
     this.start(me, mine, t, grade, isBig(long), this.streak, this.expects(t));
     // After the start, because a world of your own answers at once.
     this.links?.strike(t.it.id, Math.round(off), Math.round(long));
@@ -420,12 +423,12 @@ export class Chopping implements Scene {
       const edge = EDGES[c.axe];
       this.sounds.perfect(Math.min(streak - 1, 7)); this.spark(target, 0.22 + 0.35 * strength); this.slashAt(target, slant, 0.75 + 0.5 * strength, edge);
       this.bits.throw('petal', 3, target.x, target.z, 0, Math.PI, 2.6, [edge, CREAM], y); if (c.axe === 'axe_amber') this.bits.throw('spore', 10, target.x, target.z, 0, Math.PI, 1.4, [0xff9a3c, 0xffd45f, 0xff6a3c], y, 0.25);
-      if (AXES[c.axe].twice || own && hasKnack('ghost_axe')) this.echo = { tree: t, at: now + 240, target, slant: -slant };
+      if (AXES[c.axe].twice) this.echo = { tree: t, at: now + 240, target, slant: -slant };
     } else if (good) { this.sounds.note(Math.min(streak, 7)); this.slashAt(target, slant, 0.6, 0xffffff); }
-    if (own) this.links?.panel.hit(perfect ? big ? 'Big one!' : 'Perfect!' : grade === 'good' ? 'Good' : grade === 'early' ? 'Too early' : 'Too late', perfect ? 'perfect' : good ? 'good' : 'miss', perfect && streak > 1 ? `${streak} in a row` : '', this.links.onScreen({ x: this.anchor(t).x, y: y + 0.75 + (own ? this.above * 0.8 : 0), z: this.anchor(t).z }));
+    if (own) this.links?.panel.hit(perfect ? big ? 'Big one!' : 'Perfect!' : grade === 'good' ? 'Good' : grade === 'early' ? 'Too early' : 'Too late', perfect ? 'perfect' : good ? 'good' : 'miss', chainText() || (perfect && streak > 1 ? `${streak} in a row` : ''), this.links.onScreen({ x: this.anchor(t).x, y: y + 0.75 + (own ? this.above * 0.8 : 0), z: this.anchor(t).z }));
     if (t.fell) this.timber(t); else if (own && t.work >= DONE) t.waits = now;
   }
-  /** The second strike of a silver axe, or of the ghost from a knack, by itself. The server counted it with the first. */
+  /** The second strike of a silver axe, by itself. The server counted it with the first. */
   private again() {
     const { tree: t, target, slant } = this.echo!; this.echo = null; if (t.state !== 'stands') return;
     this.on(t); this.slashAt(target, slant, 0.95, 0xffffff); this.sounds.slash(1, true); this.leavesOff(t, 5); this.cutInto(t, t.came > 0 ? -1 : 1, slant); t.rustle = 0.09;
@@ -485,7 +488,7 @@ export class Chopping implements Scene {
   }
   /** On the ground, it comes apart into wood, which flies to you if you helped, and otherwise to whoever felled it. */
   private split(t: Tree) {
-    const { it: { wood }, dir, leaves } = t, along = Math.min(6, t.long * 0.55), { helped, by } = t.fell!, got = helped.find(([who]) => who === this.game.you), whose = got ?? helped.find(([who]) => who === by), to = got ? this.game.you : by, gives = Object.entries(givesOf(wood, whose?.[1] ?? false)) as [ItemId, number][], all = gives.flatMap(([item, count]) => Array<ItemId>(count).fill(item));
+    const { dir, leaves } = t, along = Math.min(6, t.long * 0.55), { helped, by } = t.fell!, got = helped.find(([who]) => who === this.game.you), whose = got ?? helped.find(([who]) => who === by), to = got ? this.game.you : by, gives = Object.entries(whose?.[2] ?? {}) as [ItemId, number][], all = gives.flatMap(([item, count]) => Array<ItemId>(count).fill(item));
     this.on(t);
     all.forEach((item, i) => {
       const far = t.r + 0.4 + i * along / all.length, a = Math.random() * 6.283;
@@ -530,7 +533,7 @@ export class Chopping implements Scene {
     const seconds = Math.max(0, Math.min(elapsed, 100)) / 1000, { me } = this;
     for (const t of this.trees.values()) {
       if (hasGround()) t.y = heightAt(t.x, t.z);
-      const down = this.game.land.felled.has(t.it.id) && !t.fell && t.waits === null;
+      const down = isCut(this.game.land, t.it.id) && !t.fell && t.waits === null;
       if (!this.shows(t) ? t.state !== 'stands' || down : down) this.drop(t);
     }
     const any = this.trees.size + this.stumps.size + this.drops.length + this.loose.length > 0 || this.shown !== null || this.cutters.size > 1;
@@ -714,7 +717,7 @@ export class Chopping implements Scene {
   /** The track of the light, gold where it cuts, and the light itself with its tail. */
   private drawSwing(t: Tree) {
     const { above } = this;
-    const { q, long } = this, big = isBig(long), parts = big ? 16 : 12, held = this.held?.grade, { gold } = windowsOf(long, t.it.wood, this.axe!), edge = gold / long, near = held ? held === 'perfect' : Math.abs(q - Math.round(q)) <= edge, place = (k: number) => { const u = this.reach * Math.sin(k * Math.PI); return { u, v: 0.2 * (u / 0.82) ** 2 - 0.02 + above }; }, spot = (u: number, v: number) => this.beside(t, Math.min(t.high, NOTCH.reach), u, v);
+    const { q, long } = this, big = isBig(long), parts = big ? 16 : 12, held = this.held?.grade, { gold } = windowsOf(long, t.it.wood, this.axe!, wider()), edge = gold / long, near = held ? held === 'perfect' : Math.abs(q - Math.round(q)) <= edge, place = (k: number) => { const u = this.reach * Math.sin(k * Math.PI); return { u, v: 0.2 * (u / 0.82) ** 2 - 0.02 + above }; }, spot = (u: number, v: number) => this.beside(t, Math.min(t.high, NOTCH.reach), u, v);
     const piece = (a: number, b: number, share: number, thick: number, color: number, opacity: number, order: number) => { const p = place(a), e = place(b), far = Math.hypot(e.u - p.u, e.v - p.v); this.bar(spot((p.u + e.u) / 2, (p.v + e.v) / 2), far * share + (share === 1 ? 0.02 : 0), thick, color, opacity, order, Math.atan2(e.v - p.v, e.u - p.u) || 1e-6); };
     // Gold exactly as far as a blow is perfect.
     for (const from of [-0.5, edge]) for (let i = 0; i < parts / 2; i++) { const step = (0.5 - edge) / (parts / 2); piece(from + i * step, from + (i + 1) * step, 0.62, 0.05, CREAM, 0.7, 11); }

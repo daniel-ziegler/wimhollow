@@ -1,4 +1,4 @@
-// Where rocks to mine stand: plain ones all over the forest, amber a bit further out, silver only up on the mountain.
+// Where rocks to mine stand: plain ones all over the forest, amber a bit further out, silver only up on the mountain, rose quartz all over the Mushroom Hollow, and nightglass only in its Glowing Deeps.
 import { chance } from '../forest';
 import type { Land } from '../land';
 import type { Ore } from '../mining';
@@ -15,6 +15,10 @@ const ROCKS: Readonly<Record<'stone' | 'amber', { near: number; from: number; wi
   stone: { near: 3, from: 0, within: 55, amounts: { meadow: 10, brook: 7, birches: 3, giants: 2, flowers: 2 } },
   amber: { near: 4, from: 95, within: 150, amounts: { meadow: 5, giants: 9, 'region-honey': 3, birches: 2 } },
 };
+/** The same for the two of the Hollow. Nobody needs those early, so none is close to anything on purpose. */
+const DEEP: Readonly<Record<'rose_quartz' | 'nightglass', { readonly [P in Place]?: number }>> = {
+  rose_quartz: { hollow: 5, caps: 4, shelves: 3, puffs: 3, glow: 2 }, nightglass: { glow: 8 },
+};
 /** In the mountain's own tiles, see mountain.ts. All were looked at in the game: level, in plain sight, with room to stand beside. */
 const SILVER: readonly (readonly [u: number, v: number])[] = [
   [-13, 32.5], [-13.5, 12.5], [6.5, 10.5], [-8, 3], [10.5, 1], [-11.5, -8], [-10.5, -21],
@@ -25,11 +29,11 @@ const AROUND = 1.35, APART = 9;
 export const roomAround = (land: Land, { x, z }: Spot) => land.isFree(x, z, 0.75) && Array.from({ length: 8 }, (_, i) => i * Math.PI / 4).every(a => land.isFree(x + Math.sin(a) * AROUND, z + Math.cos(a) * AROUND));
 
 export function rockSpots(land: Land, closed: Parameters<typeof open>[1], hides: Hides): Record<Ore, Spot[]> {
-  const { wild, size, mantis } = land.map, spots: Spot[] = [], start = arrivalOn(land.map);
+  const { wild, size, mantis } = land.map, spots: Spot[] = [], dusky: Spot[] = [], start = arrivalOn(land.map);
   // None in the Seamantis's glade, where people need all the room for the fight.
   if (wild) for (let z = 0; z < size; z += 3) for (let x = 0; x < size; x += 3) {
     const spot = { x: x + chance(x, z, 811) * 3, z: z + chance(x, z, 812) * 3 };
-    if (wild.shore(spot.x, spot.z) > 1.6 && wild.path(spot.x, spot.z) > 2.2 && inHollow(land, spot) === 0 && isOut(land, spot) && !(mantis && far(mantis, spot) < mantis.radius + 3)) spots.push(spot);
+    if (wild.shore(spot.x, spot.z) > 1.6 && wild.path(spot.x, spot.z) > 2.2 && isOut(land, spot) && !(mantis && far(mantis, spot) < mantis.radius + 3)) { const deep = inHollow(land, spot); if (deep === 0) spots.push(spot); else if (deep > 0.9) dusky.push(spot); }
   }
   const free = open(land, closed, hides), taken: Spot[] = [];
   const clear = (s: Spot) => taken.every(t => far(t, s) > APART) && roomAround(land, s) && free(s);
@@ -40,6 +44,7 @@ export function rockSpots(land: Land, closed: Parameters<typeof open>[1], hides:
     taken.push(...all);
     return all;
   });
+  const [rose, night] = (['rose_quartz', 'nightglass'] as const).map((ore, i) => { const all = share(land, dusky, DEEP[ore], 841 + i, clear, 60); taken.push(...all); return all; });
   const silver = (land.map.mountain === 'climb' ? climbSpots('dawnsilver') : land.map.mountain ? SILVER.map(([u, v]) => fromMountain(u, v)) : []).filter(s => roomAround(land, s) && !closed.some(c => far(c, s) < c.radius + 1));
-  return { stone: found[0]!, amber: found[1]!, dawnsilver: silver };
+  return { stone: found[0]!, amber: found[1]!, dawnsilver: silver, rose_quartz: rose!, nightglass: night! };
 }

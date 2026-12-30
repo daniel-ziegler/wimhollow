@@ -15,7 +15,7 @@ import './wanted.css';
 const CROSS = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" aria-hidden="true"><path d="m9 9 30 30M39 9 9 39"/></svg>';
 /** How long the offers stay for whoever doesn't look at them, in milliseconds. */
 const OFFERS_MS = 30_000;
-const TIMES = { birch: 'green trees', redwood: 'birches', oak: 'purple trees', stone: 'rocks', amber: 'amber rocks', dawnsilver: 'silver rocks' } as const;
+const TIMES = { birch: 'green trees', redwood: 'birches', oak: 'purple trees', stone: 'rocks', amber: 'amber rocks', dawnsilver: 'silver rocks', rose_quartz: 'rose quartz rocks', nightglass: 'nightglass rocks', golden: 'Golden Trees', moon: 'Moon Trees', ember: 'Ember Pines' } as const;
 
 export function wishList({ game }: App) {
   const page = document.createElement('section'), way = document.createElement('button'), next = document.createElement('section'), hud = document.getElementById('hud')!;

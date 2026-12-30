@@ -4,7 +4,7 @@ import { ITEMS, listItems } from '../../../rules/items';
 import { BLOW, ORES, type Ore } from '../../../rules/mining';
 import { knobsFor, type Words } from '../../tune';
 
-const TREES: Record<Wood, string> = { birch: 'Green trees', oak: 'Purple trees', redwood: 'White birches' };
+const TREES: Record<Wood, string> = { birch: 'Green trees', oak: 'Purple trees', redwood: 'White birches', golden: 'Golden Tree', moon: 'Moon Tree', ember: 'Ember Pine' };
 const SHARED: { [K in 'tough' | 'eases']: Words } = { eases: ['Time for a good blow', 0.3, 3], tough: ['How much work it is', 0.1, 4] };
 const gives = (items: object) => Object.fromEntries(listItems(items).map(([item]) => [item, [`Gives ${ITEMS[item].name.toLowerCase()}`, 0, 20] as Words]));
 
