@@ -287,6 +287,14 @@ export class Companion {
     return true;
   }
 
+  /** Says something about the first rare tree that got away from you. True once it has. */
+  sighs(quiet: boolean): boolean {
+    const me = this.game.me?.shown;
+    if (!me || quiet || !this.here || this.words || this.isDanger(me)) return false;
+    this.chirp('tree.away');
+    return true;
+  }
+
   private toMist = 0;
   /** Call for each picture until it has said where the mountain mist is. True once it has: two minutes after you took the light, in a quiet moment, and not right in front of the mist. Then it sets off there. */
   pointsNorth(elapsedMs: number, quiet: boolean): boolean {
