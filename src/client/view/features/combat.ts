@@ -609,6 +609,8 @@ const unwound = (blade: Blade, to: Blade, onward = false): Blade => {
 const shortly = (blade: Blade, to: Blade): Blade => { const near = (of: number, other: number) => other + wrap(of - other); return { ...blade, yaw: near(blade.yaw, to.yaw), ...(blade.hands && { hands: { ...blade.hands, yaw: near(blade.hands.yaw, to.hands?.yaw ?? to.yaw) } }) }; };
 /** The staff points ahead while its beam flows, and dips a little with each pulse. It stays up at the end, because the beam mostly goes on. */
 const CASTING: Stance = [0.25, 0.1, 1, 0.6, 0, 0, 0.55, 0.1], CASTING_BLADE: Blade = { yaw: 0.05, elev: 0.1, wrist: 0.85, roll: 0, far: 1.1 };
+/** What the body adds as it throws the beam out. */
+const THROWS: Stance = [0.35, 0.2, 1.6, 0.8, 0, 0, 0, 0, 0.08];
 /** The Wooden Staff's right click: its foot comes down on the ground at once, which sends out the blast, and they stay low for a moment as it goes. Each with its moment. */
 const PLANTS: readonly (readonly [ms: number, stance: Stance, blade: Blade])[] = [
   [65, [0.2, 0.28, 5, 0.9, 0, 0, 0.9, 0.7, 0.4], { yaw: 0.2, elev: 1.5, wrist: 0, roll: 0, far: 1.15, hands: { yaw: 0.2, elev: -0.35 }, slide: 0.17 }],
@@ -623,9 +625,12 @@ function planting(ms: number, from: Stance, fromBlade: Blade): { stance: Stance;
 }
 function casting(ms: number, from: Stance, fromBlade: Blade, move = 0): { stance: Stance; blade: Blade } {
   if (move) return planting(ms, from, fromBlade);
-  const t = smooth(clamp(ms / 260)), beat = STAFF.pulses.reduce((sum, { at }) => sum + Math.exp(-(((ms - at) / 90) ** 2)), 0);
+  // They swing it over and throw the beam out of it, with a push of the body. When it points ahead already, there is none.
+  const throws = clamp((Math.abs(wrap(fromBlade.yaw - CASTING_BLADE.yaw)) + Math.abs(fromBlade.elev - CASTING_BLADE.elev)) / 1.2) * Math.exp(-(((ms - 185) / 75) ** 2));
+  const t = smooth(clamp(ms / 210)), beat = STAFF.pulses.reduce((sum, { at }) => sum + Math.exp(-(((ms - at) / 90) ** 2)), 0);
   const blade = blend(fromBlade, CASTING_BLADE, t);
-  return { stance: each(from, CASTING, t), blade: { ...blade, elev: blade.elev - 0.14 * beat, far: blade.far + 0.1 * beat, glow: 0.35 * Math.min(1, beat) } };
+  const stance = each(from, CASTING, t).map((v, i) => (v ?? 0) + throws * (THROWS[i] ?? 0)) as unknown as Stance;
+  return { stance, blade: { ...blade, elev: blade.elev - 0.14 * beat - 0.3 * throws, far: blade.far + 0.1 * beat + 0.18 * throws, glow: 0.35 * Math.min(1, beat) } };
 }
 /** Which way around the body goes in a blow: 1 or -1 as for `turn`, and 0 without one of its own. */
 function turnsWith(weapon: WeaponName, move: number): number { const cut = waysOf(weapon)?.[move]; return cut ? Math.sign(cut.body[1][0] - cut.body[0][0] + (cut.spin ?? 0)) : 0; }
