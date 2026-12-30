@@ -29,17 +29,29 @@ In a fight, people look for these, in this order: attacks they must avoid, thems
 - **An effect that stays on a body leaves most of it bare**, and the face always, so that people see who it is and what it is about to do. A thin edge and something small now and then are enough. Sparks all over a body were too much.
 - **A few clear shapes** in place of many small ones. Take pieces away until it no longer says what it should, and put the last one back.
 
+## What is thrown or shot comes out of the movement
+
+Tobias has said this many times, and it holds for everything that leaves a hand, a weapon or an enemy: the swing throws it. It is never a swing, and then a separate thing.
+
+- **It is there before it leaves.** It gathers or lies in the hand, on the tip or in the wind of the blade, and leaves from exactly there.
+- **It leaves at the fastest moment**, in the middle of the swing and not at its end. No gap, no second start, nothing that appears in front of the body. Draw it from the swing in this browser, and don't wait for the server's answer, which comes some 50 ms later.
+- **It goes with the grain.** Its curve, its streaks and its spin run the way the arm went. A sweep from right to left throws something that bends and streams from right to left, and the next swing, from the other side, the mirror image. A stab throws something long and straight.
+- **As fast as the tip at first**, and it doesn't jump in size as it lets go.
+- **The body follows through** in the same direction.
+
+Check it picture by picture around the moment it leaves, 15 ms apart, and to all four sides. If you could cut the film there and swap in another shot, it isn't thrown yet. For a sweep, `Flight` with `opens` in `view/wind/wind.ts` does it: the trail of the blade itself lets go, piece after piece, and opens into a front (`view/features/wand-waves.ts`).
+
 ## The element itself, not a shape in its color
 
 The most common mistake, and people have said so many times: a crescent, a ball or a star is drawn once, painted orange for fire and green for Life, and pushed across the land. It looks like something a child drew in a paint program and pasted on.
 
 - **Ask what the real thing would do there, and draw that.** Fire burns, and its tongues stream back. Lightning finds its way over the ground in a jagged line. Life makes a meadow spring up. Wind takes leaves along. Shadow creeps in long arms. Radiance falls from above.
 - **It happens where it is, and the front runs through it.** A plant grows out of its own spot and stays there while the next ones come up. Nothing finished slides over the ground.
-- **Each element needs a form and a movement of its own.** Paint them all gray in your head: if you can't tell them apart any more, it is still one shape in seven colors.
+- **Each element needs a movement of its own.** Paint them all gray in your head: if you can't tell them apart any more, it is still one shape in seven colors. But it stays the weapon's own attack: a wind blast is a wind blast with any element, which burns, runs or grows along its air.
 - **The world answers.** Grass bends, the ground lights up, leaves fly.
 - **It is never the same picture twice**, neither from one moment to the next nor from one shot to the next.
 
-`view/features/wand-waves.ts` is the example: the light of the Silver Wand with every element and without one. Start from what the game has already: `airOf(game).slashes` for living flames, `airOf(game).ribbon` for anything that flows, `Bolt` for lightning.
+The slash of the Silver Sword and the blasts of the Silver Wand are the examples (`pack/flying-slash.ts`). Start from what the game has already: `airOf(game).slashes` for living flames, `airOf(game).ribbon` for anything that flows, `Bolt` for lightning.
 
 ## How it is drawn
 

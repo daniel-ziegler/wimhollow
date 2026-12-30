@@ -154,8 +154,8 @@ export class FlyingSlashes {
     return goes;
   }
 
-  /** Shows the slash in this picture. dir: which way it flies, or null for a ring, which goes out to all sides. rows: from its first end to its last. came: how far it has flown, in tiles. over: from 0 to 1 as it goes. also: other elements that it carries, which only leave their own things behind. Returns whether it is all there is to see of it, without any air. */
-  show(key: object, e: Element, rows: readonly FlyingRow[], came: number, over: number, dir: number | null, now: number, also: readonly Element[] = []): boolean {
+  /** Shows the slash in this picture. dir: which way it flies, or null for a ring, which goes out to all sides. rows: from its first end to its last. came: how far it has flown, in tiles. over: from 0 to 1 as it goes. also: other elements that it carries, which only leave their own things behind. loses: how much it leaves, 1 for as much as usual. Returns whether it is all there is to see of it, without any air. */
+  show(key: object, e: Element, rows: readonly FlyingRow[], came: number, over: number, dir: number | null, now: number, also: readonly Element[] = [], loses = 1): boolean {
     if (rows.length < 2) return e === 'fire';
     let s = this.all.get(key);
     if (!s) { const mesh = new THREE.Mesh(strip(), this.paint(e)); mesh.frustumCulled = false; mesh.renderOrder = 8; this.all.set(key, s = { e, mesh, shown: true, came: 0, sparked: 0 }); (e === 'fire' ? this.fire.scene : this.group).add(mesh); }
@@ -176,7 +176,7 @@ export class FlyingSlashes {
     if (burns) { u.uCame!.value = came; u.uSolid!.value = 1; u.uAcross!.value = FLOWN.across; u.uInner!.value = FLOWN.inner; this.passes(key, rows, came, now); } else { u.uCame!.value = came; u.uWide!.value = broadest; u.uSolid!.value = Math.min(1, u.uSolid!.value * FLOWN.others * Math.min(1, 2 * (1 - over))); }
     if (this.kindles && over < 0.8) for (let i = 0; i < n; i += 3) { const { edge } = rows[Math.round(i * (rows.length - 1) / (n - 1))]!; this.kindles([e, ...also], edge.x, edge.z, 0.75); }
     // What it loses comes from anywhere along it but its very ends.
-    const each = EACH[e] / Math.max(0.01, dir === null ? RINGS.loses : FLOWN.drips);
+    const each = EACH[e] / Math.max(0.01, dir === null ? RINGS.loses : FLOWN.drips * loses);
     for (; s.came + each < came; s.came += each) {
       const { edge, inner } = rows[Math.floor((0.1 + 0.8 * Math.random()) * (rows.length - 1))]!; at.lerpVectors(edge, inner, Math.random()); const out = dir ?? Math.atan2(edge.x - inner.x, edge.z - inner.z); if (dir !== null) at.addScaledVector(back, came - s.came - each);
       this.loses(e, at, out); for (const other of also) if (Math.random() < EACH[e] / EACH[other]) this.loses(other, at, out);

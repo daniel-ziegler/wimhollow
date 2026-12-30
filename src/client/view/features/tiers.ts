@@ -146,7 +146,7 @@ function live(game: Game): Scene {
   /** Light, bright light and white: silver, or silver with an element in it, by the shared rules. */
   const magicOf = (who: number) => { const [, middle, bright, core] = mixOf('cloud_staff', elementIn(who), null).item.colors; return [bright, core, elementIn(who) ? middle : 0xffffff, 0xffffff] as const; };
   const bolts = new MagicBolts(game, group, halo, twinkle, () => calm.matches);
-  const light = new WandWaves(game, () => calm.matches); group.add(light.group);
+  const light = new WandWaves(game); group.add(light.group);
   const marks = new ChargeMarks(group, () => calm.matches);
   const end = (w: Wave) => drop(w.group, w.paints);
   return {
@@ -192,8 +192,7 @@ function live(game: Game): Scene {
         }
         case 'charge': if (by !== game.you) { if (news.on) fight.charging.set(by, now); else fight.charging.delete(by); } break;
         case 'wave': {
-          const { dir, nth } = news, element = elementIn(by) ?? news.element;
-          light.send(news, element, now);
+          const { dir, nth, far } = news; light.told(by, nth, dir, far, fight.swings.get(by));
           // Whoever sends it looks after it.
           if (by === game.you) fight.looks.set(by, dir);
           fight.note({ t: 'wave', by, x, z, dir, n: nth });
