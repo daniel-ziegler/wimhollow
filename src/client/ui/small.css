@@ -37,7 +37,7 @@
     #hud#hud #bag .makes { display: flex; overflow: visible; padding: .6rem .9rem .75rem; }
     #hud#hud #bag .makes .tells { overflow: hidden auto; }
     #hud#hud #bag .makes header > :is(img, .no-picture) { width: 3.8rem; height: 3.8rem; }
-    #hud#hud #bag .makes > button:not(.back) { min-height: 2.5rem; margin-top: .45rem; }
+    #hud#hud #bag :is(.makes > button:not(.back), .makes > .deeds > button) { min-height: 2.5rem; margin-top: .45rem; }
     #hud#hud #bag .makes .where { margin-top: .4rem; }
   }
   #hud#hud .items.windowed nav button { height: clamp(28px, (100cqh - 158px) / 8, 50px); }

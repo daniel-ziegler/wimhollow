@@ -1,6 +1,6 @@
 // Small things that fly off when something is hit: petals, leaves, chips of wood, tufts of wool. Each sort flies and falls in its own way, so that you see what was hit. The sorts are PIECES in client/makings/matter.ts.
 import * as THREE from 'three';
-import { ANSWERS, type Ground } from '../forest/answers';
+import type { Ground } from '../forest/forest';
 import { PIECES, type Piece, type PieceSort, type Range } from '../../makings/matter';
 
 type Sort = Omit<Piece, 'many' | 'fast'>;
@@ -35,7 +35,7 @@ export class Bits {
   }
   /** dir and spread: which way they fly, in radians. y: how high they start. wide: how far around the place they start. */
   throw(sort: BitSort, count: number, x: number, z: number, dir: number, spread: number, speed: number, colors: readonly number[], y = sort === 'dust' ? 0.08 : 0.6, wide = 0) {
-    const other = sort === 'dust' && y <= LOW && under.at && ANSWERS.dust > 0 ? INSTEAD[under.at(x, z)] : undefined;
+    const other = sort === 'dust' && y <= LOW && under.at ? INSTEAD[under.at(x, z)] : undefined;
     if (other) { sort = other.sort; colors = other.colors; count = Math.ceil(count * other.share); }
     this.fling(PIECES[sort], count, x, z, dir, spread, speed, colors, y, wide);
   }

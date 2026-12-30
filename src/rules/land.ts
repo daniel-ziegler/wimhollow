@@ -1,4 +1,5 @@
 import { solidsOf } from './big-trunks';
+import { ruinSolidsOf } from './small-ruins';
 import type { CaveWalls } from './cave';
 import { standsOf, tilesOf } from './furniture';
 import { along, stepOf } from './station';
@@ -68,7 +69,7 @@ export class Land {
       const key = this.key(Math.floor(item.x), Math.floor(item.z));
       this.sceneryByTile.set(key, [...(this.sceneryByTile.get(key) ?? []), item]);
     }
-    for (const solid of solidsOf(map)) {
+    for (const solid of [...solidsOf(map), ...ruinSolidsOf(map)]) {
       const key = this.key(Math.floor(solid.x), Math.floor(solid.z)), there = this.solidsByTile.get(key);
       if (there) there.push(solid); else this.solidsByTile.set(key, [solid]);
     }

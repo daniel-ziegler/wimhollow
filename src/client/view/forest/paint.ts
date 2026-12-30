@@ -14,8 +14,7 @@ import { MOST_RIPPLES, RIPPLE_SECONDS } from './ripples';
 import { PLOT, SHORT } from './plot';
 import { STYLE } from './style';
 import { noHoles } from '../backdrop';
-import { answers, RISEN_GLSL } from './answers';
-import { KINDLED_GLSL, KINDLE_GLSL, kindles } from './kindle';
+import { KINDLED_GLSL, KINDLE_GLSL, kindles, RISEN_GLSL, SHINING_GLSL } from './kindle';
 import { BEND_UNIT, type Tread } from './tread';
 import { HILL, HIGH_GLSL, SLOPE } from '../waterfall/bank';
 import { FOAM, MOUTH, OPEN_SEA, RUNS, ROCK_FRAGMENT, ROCK_VERTEX, SAND, SEA_FRAGMENT, SEA_VERTEX } from '../coast/paint';
@@ -108,7 +107,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
     /** How plants bend because of whoever walks there, see tread.ts. */
     uTread: { value: tread.map },
     /** What elements do to them, see kindle.ts. */
-    uKindle: { value: tread.kindle.map }, uKindles: { value: kindles }, uAnswers: { value: answers },
+    uKindle: { value: tread.kindle.map }, uKindles: { value: kindles },
     /** Who lies on the ground: the middle of them, and how flat they lie, from 0 to 1. Plants lie down there, and rise again as they get up. */
     uBeds: { value: Array.from({ length: MOST_BEDS }, () => new THREE.Vector3(0, 0, 0)) },
     /** Rings on the water: where, and how old in seconds. */
@@ -151,7 +150,7 @@ ${HIGH_GLSL}
         w.y += high(w.xz);
 #endif
         vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`, /* glsl */`
-      in vec3 vAt; uniform sampler2D uBlades; uniform vec3 uGround[9], uWater[10]; uniform float uBladeStrength; uniform vec3 uRipples[${MOST_RIPPLES}], uMoons[${MOST_MOONS}]; uniform float uMoon; uniform sampler2D uKindle; uniform vec2 uAnswers;
+      in vec3 vAt; uniform sampler2D uBlades; uniform vec3 uGround[9], uWater[10]; uniform float uBladeStrength; uniform vec3 uRipples[${MOST_RIPPLES}], uMoons[${MOST_MOONS}]; uniform float uMoon;
       float rim = 0.;
 #ifdef HILL
 ${HIGH_GLSL}${SLOPE}
@@ -216,11 +215,7 @@ ${OPEN_SEA}${MOUTH}
         vec2 cell = floor(q*1.5), at = (cell + .1 + .8*vec2(hash(cell), hash(cell + 9.)))/1.5; float own = hash(cell + 3.);
         if (hash(cell + 31.) < .22 && far > 2.2) c = mix(c, vec3(.75, .9, 1.), smoothstep(.055, .045, length(q - at)*(.8 + own))*(.65 + .35*sin(uTime*(.6 + own) + own*40.))*uMoon*inside);
         return c; }
-      /** An element over the water shines in it, in broken streaks that sway: the light of the plants beside it, from the same map (kindle.ts). */
-      vec3 shining(vec3 c, vec2 p) { vec3 k = texture(uKindle, p*${tread.across}).rgb; float most = max(k.r, max(k.g, k.b)); if (most < .015) return c;
-        vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); float wave = ns(vec2(q.x*1.6, q.y*7. - uTime*1.1)) - .5;
-        k = texture(uKindle, (p + uRight.xz*wave*.7)*${tread.across}).rgb; most = max(k.r, max(k.g, k.b)); if (most < .015) return c;
-        float light = min(.85, uAnswers.y*(.3*most + .75*smoothstep(-.02, .06, wave + (most - .55)*.5)*smoothstep(.05, .4, most))); vec3 hue = k/most; return mix(c, mix(hue, hue*hue, .7), light); }
+${SHINING_GLSL}
 ${SAND}
       void main() {
         vec2 p = vAt.xz; float edge = coast(p);

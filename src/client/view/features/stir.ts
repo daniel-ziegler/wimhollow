@@ -10,7 +10,6 @@ import type { Game } from '../../game';
 import type { Element } from '../../pack/look';
 import type { ForestView } from '../forest/forest';
 import { LinearSRGBColorSpace as LINEAR } from 'three';
-import { ANSWERS } from '../forest/answers';
 import { KINDLE, LIGHT } from '../forest/kindle';
 import { STYLE } from '../forest/style';
 import { COLORS } from '../palette';
@@ -52,6 +51,8 @@ const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
 /** From this power on a ring comes from something heavy, which leaves the grass flat behind, over this share of its reach. */
 const HEAVY = 1.1, FLAT = 0.5;
+/** The most bits of plants that a blow without an element takes along. */
+const CUT = 3;
 /** What flies up where a blade goes through water. */
 const WATER = [0xe2f6e8, 0xb9e4dc, 0x70c0ac];
 /** The most bits of plants that one blow with an element tears off. */
@@ -118,9 +119,9 @@ export class Stir {
     land.startle(x, z, far + 1);
     if (land.splash(x, z)) { this.bits.throw('drop', 5, x, z, dir, 0.9, 2.6, WATER, 0.05, 0.3); return; }
     // An element tears off its own, which glow.
-    if (glows || ANSWERS.cut < 1) return;
+    if (glows) return;
     const met = [...land.passed(at, { x: at.x + Math.sin(dir) * far, z: at.z + Math.cos(dir) * far }, 0.6)];
-    for (let n = Math.min(met.length, Math.round(ANSWERS.cut)); n > 0; n--) { const { x: px, z: pz, petal } = met[Math.floor(Math.random() * met.length)]!; this.bits.throw('leaf', 1, px, pz, dir, 1.1, 2.6, petal === null ? FRESH : [petal], 0.5); }
+    for (let n = Math.min(met.length, CUT); n > 0; n--) { const { x: px, z: pz, petal } = met[Math.floor(Math.random() * met.length)]!; this.bits.throw('leaf', 1, px, pz, dir, 1.1, 2.6, petal === null ? FRESH : [petal], 0.5); }
   }
 
   /** An arrow leaves the bow, and takes the air along. hard: 1 for a quick shot. */

@@ -51,6 +51,7 @@ import './bag-window.css';
 import { DEV, side, type StartScreen } from './screen';
 import { studio, type Clothes, type Model } from '../../view/studio';
 import { hands } from '../../hands';
+import { ToBench } from '../../to-bench';
 
 const line = (paths: string, width = 3.6) => `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 /** A kind of its own in the bag: all seeds lie in the seed bag (docs/guide/items.md). */
@@ -95,6 +96,8 @@ const RESTS_MS = 150;
 const DRAG = 7;
 /** Milliseconds: how long a chest gets to open before what was in it is said, how long after closing something else, and for how long after a puzzle whatever comes is from it. */
 const SAID_AFTER_MS = 1100, SAID_NEXT_MS = 350, FROM_PUZZLE_MS = 1000;
+/** How long the workbench that someone walked to may take to open with their recipe, in milliseconds. */
+const WANTS_MS = 3000;
 /** Milliseconds until someone has surely read the big card of recipes. */
 const READ_MS = 1500;
 /** So many recipes share one big card. */
@@ -107,7 +110,7 @@ const HALO = `<svg class="halo" viewBox="0 0 200 200" aria-hidden="true"><polygo
 const GLOW = `<svg class="glow" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#59b3a4"/></svg>`;
 
 /** For the workbench: what was just made flies from there to its place, and can be taken in hand at once. */
-export const handOver: { made(item: ItemId, from: DOMRect): void; takeUp(item: ItemId): void; /** The recipes that this person hasn't looked at yet. */ fresh(): RecipeId[]; looked(recipes: RecipeId[]): void; /** Opens the patchwork, for whoever has one. */ openBoard(): void; /** Opens the recipe book at one of its recipes. */ showRecipe(id: RecipeId): void } = { made() {}, takeUp() {}, fresh: () => [], looked() {}, openBoard() {}, showRecipe() {} };
+export const handOver: { made(item: ItemId, from: DOMRect): void; takeUp(item: ItemId): void; /** The recipes that this person hasn't looked at yet. */ fresh(): RecipeId[]; looked(recipes: RecipeId[]): void; /** Opens the patchwork, for whoever has one. */ openBoard(): void; /** Opens the recipe book at one of its recipes. */ showRecipe(id: RecipeId): void; /** The recipe that someone walked to the workbench for, and until when it is chosen as that opens. */ wants: { recipe: RecipeId; until: number } | null } = { made() {}, takeUp() {}, fresh: () => [], looked() {}, openBoard() {}, showRecipe() {}, wants: null };
 
 /** For so long a tap shows where to find what a recipe still needs, in milliseconds. */
 const HINTED = 5000;
@@ -441,7 +444,21 @@ export const bag: StartScreen = app => {
     return `<article class="makes" data-of="${id}"><button type="button" class="back" data-at="back" data-back aria-label="Back to all recipes">${CROSS}</button>${wayBack(trail.at(-1))}
       <header>${picture(makes)}<div><h3>${ITEMS[makes].name}</h3><p>${kind ? `${kind}<br>` : ''}You have ${count(makes)}</p></div></header>
       <div class="tells">${game.gear ? `<div class="tip-text">${withWords(tipBody(makes, false))}</div>` : ''}<div class="takes"><h4>What you need</h4><ul>${needs(id, game.gear)}</ul></div></div>${craft}
-      ${ready && !on ? '' : `<button type="button" class="gather" data-at="gather" data-choose="${id}">${on ? 'Stop gathering for it' : 'Gather for this'}</button>`}</article>`;
+      ${byHands && ready && !on ? '' : `<div class="deeds">${byHands ? '' : walkButton(id, ready && !on)}${ready && !on ? '' : `<button type="button" class="gather" data-at="gather" data-choose="${id}">${on ? 'Stop gathering for it' : 'Gather for this'}</button>`}</div>`}</article>`;
+  }
+  /** Walks to the nearest workbench, which opens with this recipe. Without one it is gray and says so. It isn't `disabled`, because a finger can only ask by pressing it. */
+  const bench = new ToBench(), NO_BENCH = 'No workbench nearby';
+  const walkButton = (id: RecipeId, alone: boolean) => {
+    const none = bench.way === null, says = none ? NO_BENCH : 'Walk to the nearest workbench';
+    return `<button type="button" class="to-bench ${alone ? 'alone' : ''}" data-at="to-bench" data-walk="${id}" aria-label="${says}" aria-disabled="${none}">${picture('workbench')}<span>${alone && !none ? 'Walk to a workbench' : says}</span></button>`;
+  };
+  /** The recipe on screen that is made at a workbench. */
+  const forBench = () => (open && !bagShut && page === 'recipes' && shown && game.recipes.has(shown) && !byHand(game.gear, shown) ? shown : null);
+  function walkToBench(id: RecipeId) {
+    const way = bench.now(game.land, game.position);
+    if (!way) { note = `${NO_BENCH}.`; draw(); return; }
+    show(false);
+    app.walkToBench(way, bench, () => { handOver.wants = { recipe: id, until: performance.now() + WANTS_MS }; });
   }
   /** Whether you have a workbench, or put one down before. */
   const hasBench = () => count('workbench') > 0 || (placed?.includes('workbench') ?? false);
@@ -779,6 +796,7 @@ export const bag: StartScreen = app => {
     else if (data.group) { group = isTab(data.group) && data.group !== group ? data.group : null; draw(); main.querySelector('.pockets')?.scrollTo(0, 0); if (group === 'seeds') main.querySelector('.seed-bag')?.scrollIntoView({ block: 'nearest' }); return; }
     else if (isRecipeId(data.make)) { app.ask('crafting', { make: data.make, count: 1 }); return; }
     else if (isRecipeId(data.choose)) { choose(data.choose); return; }
+    else if (isRecipeId(data.walk)) { walkToBench(data.walk); return; }
     else if (data.back !== undefined && dish) { const id = dish; dish = null; draw(); main.querySelector<HTMLElement>(`[data-dish="${id}"]`)?.focus({ preventScroll: true }); return; }
     else if (page === 'cooking' && sortClick(e.target as Element)) { dish = null; draw(); return; }
     else if (data.dish === 'how' || isDishId(data.dish)) { dish = data.dish; draw(); main.querySelector(`[data-dish="${dish}"]`)?.scrollIntoView({ block: 'nearest' }); return; }
@@ -916,7 +934,7 @@ export const bag: StartScreen = app => {
       // Used up, or put away with Escape.
       if (!item || !count(item) || (itemInfo(item).use && app.aimed !== item)) { const was = hand; hand = null; handed = false; if (was === FRESH) clears(); }
       tell();
-      carry.check();
+      carry.check(); bench.changed();
       // Someone packed up the chest, or raiders broke it.
       if (chestWindow.on !== null && !chest()) show(false);
       if (falling && count(falling.item) < falling.had) { note = `You dropped ${falling.had - count(falling.item)} × ${ITEMS[falling.item].name}.`; falling = null; }
@@ -955,6 +973,7 @@ export const bag: StartScreen = app => {
     frame(now, elapsed) {
       const looks = looksNow();
       if (looks !== lookedLike) { lookedLike = looks; draw(); }
+      if (!forBench()) { if (bench.way !== undefined) bench.forget(); } else if (bench.frame(game.land, game.position, now)) { if (note === `${NO_BENCH}.`) note = ''; draw(); }
       const seconds = Math.min(0.05, elapsed / 1000);
       countCall(elapsed);
       makeWay(now);

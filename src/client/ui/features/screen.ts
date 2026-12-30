@@ -7,6 +7,7 @@ import type { Thing } from '../../../rules/things';
 import type { Game } from '../../game';
 import type { Look, Pin } from '../../view/view';
 import { startsInDev } from '../dev-mode';
+import type { ToBench, WayToBench } from '../../to-bench';
 import type { Use } from '../use';
 
 /** What a feature's screens can see and do. */
@@ -25,6 +26,8 @@ export interface App {
   /** The item from the bar that you have in hand. The bar sets it with hold. */
   readonly held: ItemId | null;
   hold(item: ItemId | null): void;
+  /** Walks to a workbench and opens it there. Any key, click or touch ends it, and so does being hurt. finds: looks for another way if this one is blocked. arrives: runs right before it opens. */
+  walkToBench(way: WayToBench, finds: ToBench, arrives: () => void): void;
   /** Puts away any tool from the bar at the bottom, so that taps reach your screen. */
   dropTool(): void;
   /** Where the mouse points on the ground right now. null on a touch screen, and when the mouse is elsewhere. */

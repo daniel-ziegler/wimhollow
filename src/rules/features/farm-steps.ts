@@ -12,11 +12,11 @@ import { hasWatered, waitsRipe } from './farming';
 import { ownStep } from './guide-steps';
 import { hasFound } from './wild-crops';
 
-/** In this order. The first dish teaches the pail, so water comes after it: it only makes plants grow faster, and nobody needs it to begin. pick: a plant that grows wild, which brings the first seed. book: the recipe book beside the ruin, which begins with how all of it works. grow, kitchen, oven: the cooking station's second, third and last step. */
+/** In this order. The first dish teaches the pail, so water comes after it: it only makes plants grow faster, and nobody needs it to begin. pick: a plant that grows wild, which brings the first seed. book: the recipe book, from the cook in the Mushroom Hollow or beside the ruin where there is none, which begins with how all of it works. grow, kitchen, oven: the cooking station's second, third and last step. */
 export const FARM_STEPS = ['pick', 'plant', 'book', 'cook', 'water', 'grow', 'kitchen', 'oven'] as const;
-/** harvest: the first plant that they grew. It takes a while to grow, so this comes in between the others once it is ripe, and nobody waits for it. */
 /** Whoever has just got their fire from the cook in the Mushroom Hollow cooks on it first. */
 const AFTER_COOK = ['cook', ...FARM_STEPS.filter(step => step !== 'cook')] as const;
+/** harvest: the first plant that they grew. It takes a while to grow, so this comes in between the others once it is ripe, and nobody waits for it. */
 export type FarmStep = (typeof FARM_STEPS)[number] | 'harvest';
 const hasStation = (adventure: Adventure, step: number) => adventure.thingsOf('cooking_fire').some(fire => stepOf(fire) >= step);
 const IS_DONE: Readonly<Record<(typeof FARM_STEPS)[number], (adventure: Adventure, player: Player) => boolean>> = {
