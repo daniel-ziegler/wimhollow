@@ -17,6 +17,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   cooking: 'world=gear&show=station&at=53.2,67.6&quiet',
   station: 'world=gear&show=station&at=53.2,67.6&quiet',
   crops: 'world=gear&show=crops',
+  // A tree and a rock beside you, for how a blade drags through them and marks them.
+  'land-cuts': 'world=grove&show=feel&feel=moonsliver,-,yellow_pendant,leather_boots,board.only_fire&fight=none&party=none&at=27.2,45.6',
   // Trees, puddles and a pond on a rainy day, for what blows do to them.
   'wet-grove': 'world=grove&show=feel&feel=moonsliver,-,yellow_pendant,leather_boots,board.only_fire&fight=none&at=26.8,46.6&when=rain',
   rain: 'world=gear&show=rain&at=88.5,133&quiet',

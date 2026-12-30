@@ -109,6 +109,14 @@ const BLOWS = 1, LEANS = 0.7, PLANT = 1.4;
 /** The room that things take up while they shake or fall, in tiles at size 1. */
 const ROOMS = { bush: { reach: 1.5, tall: 1.8 }, tree: { reach: 3.4, tall: 5.5 }, fall: { reach: 6.5, tall: 5.5 } } as const;
 interface Shaken { item: Scenery; x: number; z: number; speedX: number; speedZ: number; rustle: number; push: number; stiff: number; slows: number; rustles: number }
+const RAY = new THREE.Ray(), BACK = new THREE.Matrix4(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), MET = new THREE.Vector3();
+/** What a blade can reach of a shape: the corners of its lowest triangles, three by three. */
+function lowPart(g: THREE.BufferGeometry): Float32Array {
+  // `position` is only how far a leaf or a line reaches out from there. Leaves and what is behind them are 0 and 1 in `w`, and ink lines are 3 and more.
+  const p = g.getAttribute('aAt'), index = g.index, all: number[] = [], many = index?.count ?? p.count;
+  for (let i = 0; i < many; i += 3) { const own = [0, 1, 2].map(k => index ? index.getX(i + k) : i + k); if (own.every(k => p.getY(k) < 2 && p.getW(k) > 1.5 && p.getW(k) < 2.5) && own.some(k => p.getY(k) > 0.05)) for (const k of own) all.push(p.getX(k), p.getY(k), p.getZ(k)); }
+  return new Float32Array(all);
+}
 const isTree = (s: Scenery) => s.kind === 'oak' || s.kind === 'hollowtree';
 
 /** A rare tree, which is a thing and no scenery. up: on the mountain, where the ground isn't the forest's. */
@@ -806,6 +814,7 @@ export class ForestView implements LandView {
     return out;
   }
 
+  private readonly lows = new WeakMap<THREE.BufferGeometry, Float32Array>();
   private highAt({ x, z, look }: Scenery) { return look !== undefined && look >= RARE_LOOKS && this.land.beyond(x, z) ? heightAt(x, z) : this.wild.raised?.(x, z) ?? 0; }
   private lean(out: THREE.Matrix4, item: Scenery, { size, lean, dir, x, z, rustle, parted, off, fade = 0 }: Held) {
     const e = out.elements, high = parted ? CUT * item.size : 0, sink = lean > 0.75 ? Math.min(1, (lean - 0.75) / 0.6) * high * 0.6 : 0;
@@ -831,6 +840,27 @@ export class ForestView implements LandView {
     const fast = Math.hypot(shaken.speedX, shaken.speedZ), most = own.push * 2;
     if (fast > most) { shaken.speedX *= most / fast; shaken.speedZ *= most / fast; }
     shaken.rustle = Math.min(own.rustles * 1.6, Math.max(shaken.rustle, own.rustles * hard));
+  }
+  /** Where a level line meets the bark of a tree or the face of a rock: `at` and which way it faces there. False where it misses. from: where the line begins, with the height over its ground. */
+  surface(item: Scenery, from: THREE.Vector3, way: THREE.Vector3, at: THREE.Vector3, out: THREE.Vector3): boolean {
+    const kind = shapeOf(item), shape = kind === 'oak' ? 'trunk' : kind === 'hollowtree' || kind === 'rock' || kind === 'hollowrock' ? kind : null, g = shape && this.shapes[shape][this.version(item, shape)];
+    if (!g) return false;
+    let low = this.lows.get(g);
+    if (!low) this.lows.set(g, low = lowPart(g));
+    const own = shape === 'trunk' ? stanceOf(item) : null, up = this.highAt(item);
+    TURN.setFromAxisAngle(UP, own?.turn ?? 0); SIZE.setScalar(item.size); if (own) { SIZE.x *= own.thick; SIZE.z *= own.thick; }
+    const place = LEAN.compose(PLACE.set(item.x, up, item.z), TURN, SIZE), back = BACK.copy(place).invert();
+    RAY.origin.copy(from).setY(from.y + up).applyMatrix4(back); RAY.direction.copy(way).transformDirection(back);
+    let least = Infinity;
+    for (let i = 0; i < low.length; i += 9) {
+      A.fromArray(low, i); B.fromArray(low, i + 3); C.fromArray(low, i + 6);
+      if (!RAY.intersectTriangle(A, B, C, false, MET)) continue;
+      const far = MET.distanceToSquared(RAY.origin);
+      if (far < least) { least = far; at.copy(MET); out.subVectors(B, A).cross(C.sub(A)); }
+    }
+    if (least === Infinity) return false;
+    at.applyMatrix4(place); out.transformDirection(place); if (out.dot(way) > 0) out.negate();
+    return true;
   }
   /** Elements go through the plants, see `Kindle.touch`. */
   kindle(...touch: Parameters<Tread['kindle']['touch']>) { this.tread.kindle.touch(...touch); }
