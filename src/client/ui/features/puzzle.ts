@@ -153,7 +153,7 @@ export const puzzle: StartScreen = app => {
       else if (drawing && by !== app.game.you) fencing?.watch(drawing, by ?? 0);
     },
     frame(now) {
-      const { x, z } = app.game.position, fighting = fightOf(app.game).fighting(now);
+      const { x, z } = app.game.position, fighting = fightOf(app.game).inCombat;
       point();
       // In a fight no garden takes the view or a press, and one that has them lets go.
       const within = (reach: (one: (typeof all)[number]) => number) => (app.game.me && !fighting && all.find(one => thingOf(one.garden) && one.fencing.open && (!one.fencing.solved || now < one.leaveAt)

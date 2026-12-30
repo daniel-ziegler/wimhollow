@@ -9,6 +9,7 @@ import { drainPlayer, harm, healthOf, hurtPlayer, isDown, KILLED, layDown, spawn
 import { RIPE } from '../src/rules/crops';
 import { pick } from '../src/rules/features/farming';
 import { fedOf } from '../src/rules/features/fed';
+import { COMBAT, inCombat } from '../src/rules/features/in-combat';
 import { snapsTo } from '../src/rules/features/healing';
 import { strike as ghost } from '../src/rules/features/echoes';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
@@ -57,6 +58,20 @@ function meadow(map = OPEN) {
     learned: () => heard.flatMap(m => (m.t === 'learned' ? [m.recipe] : [])),
   };
 }
+
+it('is in combat only through an enemy that is after someone or a friend close by', () => {
+  const m = meadow(), ada = m.join('Ada', X, Z, 'thorn_sword'), ben = m.join('Ben', X + COMBAT.friend - 1, Z), cy = m.join('Cy', X + COMBAT.friend + 2, Z), all = () => [ada, ben, cy].map(p => inCombat(m.adventure, p));
+  for (let i = 0; i < 5; i++) { m.punch(ada, 0); m.run(700); }
+  expect(all()).toEqual([false, false, false]);
+  const foe = m.imp(X, Z + 2), hold = (target: number | null) => () => { Object.assign(foe, { target, state: 'hurt', x: X, z: Z + 2 }); };
+  m.run(500, hold(null)); expect(all()).toEqual([false, false, false]);
+  m.run(500, hold(ada.id)); expect(all()).toEqual([true, true, false]);
+  m.run(COMBAT.lasts - 300, hold(null)); expect(all()).toEqual([true, true, false]);
+  m.run(600, hold(null)); expect(all()).toEqual([false, false, false]);
+  // A blow of one that is after nobody any more, and what someone pays with their own health.
+  drainPlayer(m.adventure, cy, 5, true); expect(all()).toEqual([false, false, false]);
+  hurtPlayer(m.adventure, cy, 5, 0, 0); expect(all()).toEqual([false, false, true]);
+});
 
 describe('the board', () => {
   it('holds only what someone has, in as many pockets as their level gives', () => {
