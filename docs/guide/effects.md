@@ -29,6 +29,18 @@ In a fight, people look for these, in this order: attacks they must avoid, thems
 - **An effect that stays on a body leaves most of it bare**, and the face always, so that people see who it is and what it is about to do. A thin edge and something small now and then are enough. Sparks all over a body were too much.
 - **A few clear shapes** in place of many small ones. Take pieces away until it no longer says what it should, and put the last one back.
 
+## The element itself, not a shape in its color
+
+The most common mistake, and people have said so many times: a crescent, a ball or a star is drawn once, painted orange for fire and green for Life, and pushed across the land. It looks like something a child drew in a paint program and pasted on.
+
+- **Ask what the real thing would do there, and draw that.** Fire burns, and its tongues stream back. Lightning finds its way over the ground in a jagged line. Life makes a meadow spring up. Wind takes leaves along. Shadow creeps in long arms. Radiance falls from above.
+- **It happens where it is, and the front runs through it.** A plant grows out of its own spot and stays there while the next ones come up. Nothing finished slides over the ground.
+- **Each element needs a form and a movement of its own.** Paint them all gray in your head: if you can't tell them apart any more, it is still one shape in seven colors.
+- **The world answers.** Grass bends, the ground lights up, leaves fly.
+- **It is never the same picture twice**, neither from one moment to the next nor from one shot to the next.
+
+`view/features/wand-waves.ts` is the example: the light of the Silver Wand with every element and without one. Start from what the game has already: `airOf(game).slashes` for living flames, `airOf(game).ribbon` for anything that flows, `Bolt` for lightning.
+
 ## How it is drawn
 
 - **Flat colors in two or three clean steps**, from a dark edge to a light middle. No soft glow, no blur, no gradients. Thin ink lines on what is solid, such as a sign over the head.

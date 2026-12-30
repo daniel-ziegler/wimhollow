@@ -95,10 +95,10 @@ export const POWER = [1, 1.25, 1.5, 1.8, 2.1] as const;
 const NEEDS = 18, MOST = 0.2;
 /** before: how many perfect blows came right before. */
 export const hardOf = (grade: Grade, long: number, before: number) => { const { hard } = PACE[isBig(long) ? 'big' : 'quick']; return grade === 'perfect' ? hard * POWER[Math.min(before, POWER.length - 1)]! : grade === 'good' ? hard * 0.6 : 0.4; };
-/** The share of a whole tree that a blow does. */
-export function workOf(grade: Grade, long: number, before: number, wood: Wood, axe: AxeId): number {
+/** The share of a whole tree that a blow does. ghost: how much a ghost of the axe adds to a perfect one, for whoever has that knack. */
+export function workOf(grade: Grade, long: number, before: number, wood: Wood, axe: AxeId, ghost = 0): number {
   const { bite, twice } = AXES[axe], once = Math.min(MOST, hardOf(grade, long, before) * bite / (NEEDS * WOODS[wood].tough));
-  return once * (grade === 'perfect' ? 1 + twice : 1);
+  return once * (grade === 'perfect' ? 1 + twice + ghost : 1);
 }
 /** From here on a tree falls. */
 export const DONE = 0.995;
