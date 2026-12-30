@@ -62,6 +62,8 @@ const ICONS = {
   spin: icon(dot(0, 0, 9), [dot(0, 0, 9), '#59b3a4', 1.2], ['M0.5 0Q3 -2.6 4.6 0.6Q5 5 0 5.4Q-6 5 -5.8 -0.6Q-5 -6.4 1.2 -6.4', null, 1.8]),
   bell: icon(BELL, [BELL, '#6d63c6', 1.2], [dot(0, 7.6, 1.9), '#ffdf86', 0.8]),
   shrine: icon(`${dot(0, 0, 8)}${RING}`, [dot(0, 0, 7), '#3fc7b4'], [WHIRL, '#e4fff7'], [RING, '#e6d9ba', 1.2]),
+  sprig: icon('M0 10V1Q-9 1 -9 -8Q-1 -8 0 -1Q1 -8 9 -8Q9 1 0 1V10', ['M0 10V0', null, 2.6], ['M0 1Q-9 1 -9 -8Q-1 -8 0 1Z', '#8fd18a', 1.4], ['M0 1Q9 1 9 -8Q1 -8 0 1Z', '#5fae7c', 1.4]),
+  cache: icon('M0 -10L3 -3L10 0L3 3L0 10L-3 3L-10 0L-3 -3Z', ['M0 -10L3 -3L10 0L3 3L0 10L-3 3L-10 0L-3 -3Z', '#a5a4f2', 1.4]),
   spent: icon(`${dot(0, 0, 8)}${LEFT}`, [dot(0, 0, 7), '#6f6a7a', 1], [LEFT, '#a59aa0', 1.2], ['M-3.6 0.2L-1 3L4 -3.2', null, 2.6]),
   waystone: { ...icon(`${HORNS_OF}${GEM_BIG}`, [HORNS_OF, '#fff3c0', 1.2], [GEM_BIG, '#3fa9ff', 1.2], [FACET_BIG, '#e4f6ff']), glow: '#7fd4ff' },
   // Not bought yet.
