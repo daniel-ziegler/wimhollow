@@ -19,6 +19,7 @@ import { rightKnown } from './right-known';
 import { picture } from './pictures';
 import { pieceNow, sews, statTable, stripOf, usesOf } from './stats';
 import { explains, learned, onExplain, WORDS, withWords, wordsIn, wordText, type WordId } from './words';
+import { rareMark, rareWords } from './rare-look';
 import './tip.css';
 
 const BUTTONS: Record<WearSlot, string> = { weapon: 'Left click', offhand: 'Right click', boots: 'Space', pendant: 'Shift' };
@@ -29,6 +30,8 @@ export function kindLine(item: ItemId): string {
   const wear = wearOf(item), button = wear && BUTTONS[wear], tags = sews() && tagsShown() && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
   return `${wear ? `${WEAR[wear]}${coarse() || !button ? '' : ` · ${button}`}` : isPatch(item) && !sews() ? 'Patch' : classOf(item)}${tags}${onlyOne(item) && sews() ? ' · Unique' : ''}${sews() && PIECES[item]?.loner ? ' · Loner' : ''}`;
 }
+/** The same for a card: how rare it is stands on a label in its color (rare-look.ts). */
+export const kindHtml = (item: ItemId): string => { const word = rareWords(item); return word ? `<span class="rare-word"${rareMark(item)}>${mark(item)}${word}</span>` : kindLine(item); };
 /** Everything that a patch does, wherever it lies, and what it costs each time. */
 export const patchLines = (item: ItemId): string => { const energy = SPIRIT.on && drawOf(item); return `${effectLines(patchEffects(item, RATE.bends()), { arrows: true })}${energy ? priceLine({ energy, each: 'trigger' }) : ''}`; };
 /** A part of a tooltip with a heading of its own, such as the right click. */
@@ -48,7 +51,7 @@ export function aboutItem(item: ItemId): string {
 export const onlyOne = (item: ItemId) => isPatch(item) && mostOf(item) === 1;
 /** Everything about an item below its name: what kind it is, what it is for, its numbers next to what you wear, and what people make from it. kind: false where that stands somewhere else already. */
 export function tipBody(item: ItemId, kind = true): string {
-  const uses = usesOf(item), line = kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : '', makes = uses ? `<p class="makes-of">${uses}</p>` : '';
+  const uses = usesOf(item), line = kind ? `<p class="kind"><span>${rareWords(item) ? kindHtml(item) : `${mark(item)}<b>${kindLine(item)}</b>`}</span></p>` : '', makes = uses ? `<p class="makes-of">${uses}</p>` : '';
   if (!isPatch(item)) return `${line}${aboutItem(item)}${makes}`;
   // A patch that someone finds before they have a needle only says that it needs one.
   return sews() ? `${line}${PICTURE.of?.(item) ?? ''}${patchLines(item)}${makes}` : `${line}${effectLines([{ does: { k: 'use', use: 'sewable' } }])}${makes}`;
