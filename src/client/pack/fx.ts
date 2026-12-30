@@ -481,13 +481,13 @@ export class Effects {
     this.add(wait + life, (_, age, seconds) => { const t = clamp((age - wait) / life); s.mesh.visible = age >= wait; if (age < wait) return; const p = at(t); show(p, way, age - wait + 60); this.field.glow(p, 0.6); this.shed(e, p.x, p.y + 0.5, p.z, Math.random() * 6, 1, seconds); }, this.drop(s));
   }
   /** A breath out of a flower. */
-  breath(e: Element | null, at: () => Spot, way: number | (() => number), r: number, half: number, life: number) {
+  breath(e: Element | null, at: () => Spot & { y?: number }, way: number | (() => number), r: number, half: number, life: number) {
     const toward = () => (typeof way === 'number' ? way : way());
     let dir = toward();
     if (this.land) this.add(life * 0.8, (_, _age, seconds) => this.land?.cone(e, at(), toward(), r * 1.05, half * 1.1, seconds));
     if (e && is(e, 5, 19, 20, 21)) {
       const s = this.skin('beam', e, 19), l = LOOK[e]; s.box(0, r * 1.05, -r * Math.sin(Math.min(1.5, half)) - 0.2, r * Math.sin(Math.min(1.5, half)) + 0.2);
-      this.add(life, (q, age, seconds) => { const { x, z } = at(), out = Math.min(1, q * 5) ** 0.7, gone = q > 0.8 ? (1 - q) / 0.2 : 1; s.set({ uR: Math.max(0.1, r * out), uHalf: Math.max(0.02, half * gone * Math.min(1.3, l.thick)), uTime: this.time(e, age) }); this.flat(s, x + Math.sin(dir) * 0.35, 0.6, z + Math.cos(dir) * 0.35, dir); for (const f of [0.3, 0.6, 0.9]) this.field.glow({ x: x + Math.sin(dir) * r * f, y: 0.5, z: z + Math.cos(dir) * r * f }, 0.55 * gone); const f = Math.random() * r; this.shed(e, x + Math.sin(dir) * f, 0.5, z + Math.cos(dir) * f, dir, 5, seconds * 2); }, this.drop(s));
+      this.add(life, (q, age, seconds) => { const { x, z, y = 0.6 } = at(), out = Math.min(1, q * 5) ** 0.7, gone = q > 0.8 ? (1 - q) / 0.2 : 1; s.set({ uR: Math.max(0.1, r * out), uHalf: Math.max(0.02, half * gone * Math.min(1.3, l.thick)), uTime: this.time(e, age) }); this.flat(s, x + Math.sin(dir) * 0.35, y, z + Math.cos(dir) * 0.35, dir); for (const f of [0.3, 0.6, 0.9]) this.field.glow({ x: x + Math.sin(dir) * r * f, y: 0.5, z: z + Math.cos(dir) * r * f }, 0.55 * gone); const f = Math.random() * r; this.shed(e, x + Math.sin(dir) * f, 0.5, z + Math.cos(dir) * f, dir, 5, seconds * 2); }, this.drop(s));
       return;
     }
     if (e && !burns(e)) { // One after another, in the element's own shape.
@@ -500,8 +500,8 @@ export class Effects {
     this.add(life, (q, _, seconds) => {
       if (q > 0.8) return;
       dir = toward();
-      const { x, z } = at(), n = (e ? puff * LOOK[e].amount : 90) * seconds, speed = r * 3.7;
-      for (let i = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); i > 0; i--) { const a = dir + (Math.random() + Math.random() - 1) * half * 1.15, v = speed * (0.55 + 0.5 * Math.random()); if (e) this.field.jet({ x: x + Math.sin(dir) * 0.4, y: 0.6, z: z + Math.cos(dir) * 0.4 }, Math.sin(a) * v, -0.9, Math.cos(a) * v, 1.25 * (1 + 0.45 * wide) * (0.75 + 0.5 * Math.random()), 1.15); }
+      const { x, z, y = 0.6 } = at(), n = (e ? puff * LOOK[e].amount : 90) * seconds, speed = r * 3.7;
+      for (let i = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); i > 0; i--) { const a = dir + (Math.random() + Math.random() - 1) * half * 1.15, v = speed * (0.55 + 0.5 * Math.random()); if (e) this.field.jet({ x: x + Math.sin(dir) * 0.4, y, z: z + Math.cos(dir) * 0.4 }, Math.sin(a) * v, -0.9, Math.cos(a) * v, 1.25 * (1 + 0.45 * wide) * (0.75 + 0.5 * Math.random()), 1.15); }
       if (e) { for (const f of [0.2, 0.5, 0.8]) this.field.glow({ x: x + Math.sin(dir) * r * f, y: 0.5, z: z + Math.cos(dir) * r * f }, 0.8); this.shed(e, x + Math.sin(dir), 0.6, z + Math.cos(dir), dir, speed * 1.6, seconds * 3); }
     });
     if (!e) this.slash('wind', at().x, at().z, dir, 0.6, r * 0.8, life * 0.5);

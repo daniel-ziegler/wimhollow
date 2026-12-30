@@ -79,6 +79,8 @@ export interface Kind {
   strikesBack?: ImpState;
   /** A hit doesn't turn it around at once to whoever dealt it. */
   keepsLooking?: boolean;
+  /** In these states lightning hurts it as ever but doesn't stun it. What people stun it with on purpose still does. */
+  finishes?: ReadonlySet<ImpState>;
   /** How many of its kind may attack the same person at once. */
   together: number;
   /** Whether people who beat it can get a thistle tuft. */

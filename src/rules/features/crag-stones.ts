@@ -21,7 +21,7 @@ export const CRAGS = {
   },
 } as const;
 
-export interface Stone { readonly id: number; readonly x: number; readonly z: number; /** When it comes up, and when it crumbles. */ readonly rises: number; readonly ends: number; hp: number; /** Who hit it last. */ hitBy: number; up: boolean; foe: Foe | null; /** What it takes from whoever stands there as it comes up. */ readonly damage: number; /** Whoever's middle is this near then is hurt. */ readonly hits: number }
+export interface Stone { readonly id: number; /** The enemy that brings it up. */ readonly by: number; readonly x: number; readonly z: number; /** When it comes up, and when it crumbles. */ rises: number; readonly ends: number; hp: number; /** Who hit it last. */ hitBy: number; up: boolean; foe: Foe | null; /** What it takes from whoever stands there as it comes up. */ readonly damage: number; /** Whoever's middle is this near then is hurt. */ readonly hits: number }
 /** A blast from the horn of `by` that is on its way. `gone`: how far it has come. */
 export interface Blast { readonly by: Imp; readonly way: Way; gone: number; readonly hit: Set<Player>; /** What it takes, from what it usually does and how often it has bounced. */ readonly blow: (damage: number, bounces: number) => number; /** How much wider it gets with each bounce. 0: not at all. */ readonly grows: number }
 
@@ -78,7 +78,7 @@ export function raise(adventure: Adventure, by: Imp, places: readonly { x: numbe
   for (const { x, z } of places) {
     path.push(x, z);
     if (!fits(adventure, { x, z })) continue;
-    const wait = warns + apart * i++, stone: Stone = { id: here.next++, x: round(x), z: round(z), rises: now + wait, ends: now + wait + lasts, hp, hitBy: 0, up: false, foe: null, damage, hits };
+    const wait = warns + apart * i++, stone: Stone = { id: here.next++, by: by.id, x: round(x), z: round(z), rises: now + wait, ends: now + wait + lasts, hp, hitBy: 0, up: false, foe: null, damage, hits };
     here.stones.push(stone);
     tell(adventure, { t: 'stone', id: stone.id, x: stone.x, z: stone.z, in: wait, left: wait + lasts });
   }

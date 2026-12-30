@@ -39,6 +39,8 @@ const shieldSign = () => {
 };
 /** What your own staff says each time it tries and finds nobody. A new word takes the place of the last one. higher: above the puffs of the staff. small: on a small screen, where the other would be too small to read. */
 const NOBODY = { text: 'No target', color: '#d9dbe6', size: 0.44, small: 0.6, higher: 1 };
+/** So long after the swing begins the staff is in front of them, and the beam shoots out of it, in milliseconds. */
+const COMES = 150;
 /** In milliseconds: the beam gets there, lets go, and a wave of health runs along it before it heals. */
 const REACHES = 110, LETS_GO = 90, WAVE = 260;
 /** It waits so long for the next cast, which can come late over a slow connection, before it lets go by itself. */
@@ -103,7 +105,7 @@ function live(game: Game): Scene {
       const tries = fizzles.get(who);
       if (tries && now >= tries.at) { fizzles.delete(who); if (now - tries.at < READY) { if (who === game.you && tries.part === 1) { const had = counts.findIndex(c => c.who === who && c.size !== undefined); if (had >= 0) group.remove(counts.splice(had, 1)[0]!.sprite); word(who, NOBODY.text, now, NOBODY.color, hands.touch ? NOBODY.small : NOBODY.size); } light.fizzle(who, from, now, tries.part); fight.note({ t: 'fizzle', who, part: tries.part }); } }
       light.glow(who, element, from, idle.has(who) ? much * light.sputter(who, now) : b && !b.ended ? much * pulseOf(b, now).tip : much, now, passed);
-      if (!b || !to || heals(who, b)) continue;
+      if (!b || !to || heals(who, b) || now < b.since) continue;
       const stays = 1 - clamp((now - (b.ended || b.at + b.ms + WAITS)) / LETS_GO), shown = clamp((now - b.since) / REACHES);
       // It lets go of the staff first, and what is left of it still arrives.
       light.beam(who, element, from, to, { ...pulseOf(b, now), steady: BLOOM_BEAM.steady, tail: 1 - stays, head: shown, open: clamp((shown - 0.8) / 0.2), left: stays }, now, FACING);
@@ -204,13 +206,13 @@ function live(game: Game): Scene {
         idle.delete(m.turns);
         const b = beams.get(m.turns), swing = fight.swings.get(m.turns);
         if (b && !b.ended) { if (!ahead(m.turns, now)) { b.to = m.to; b.foe = m.foe; } }
-        else if (!b && swing) beams.set(m.turns, { to: m.to, foe: m.foe, at: swing.at, since: now, ms: WEAPONS.bloom_staff.moves[0].time / swing.quick, ended: 0, drawn: false, last: null });
+        else if (!b && swing) beams.set(m.turns, { to: m.to, foe: m.foe, at: swing.at, since: Math.max(now, swing.at + COMES / swing.quick), ms: WEAPONS.bloom_staff.moves[0].time / swing.quick, ended: 0, drawn: false, last: null });
       }
       else if ('beam' in m) {
         const had = beams.get(m.beam), { to, foe } = had && !had.ended && ahead(m.beam, now) ? had : m, goes = had !== undefined && !had.ended && had.to === to && had.foe === foe;
         // It is on whoever holds it when it finds nobody else. Only Life heals them, and only if they are hurt.
         if (m.to === m.beam && !(elements.edges.get(m.beam) === 'life' && (game.people.get(m.beam)?.well ?? 1) < 1)) { idle.add(m.beam); fizzles.set(m.beam, { at: now + AHEAD, part: 1 }); } else idle.delete(m.beam);
-        if (m.to !== m.beam) beams.set(m.beam, { to, foe, at: now, since: goes ? had.since : now, ms: m.ms, ended: 0, drawn: goes && had.drawn, last: goes ? had.last : null }); else beams.delete(m.beam);
+        if (m.to !== m.beam) beams.set(m.beam, { to, foe, at: now, since: goes ? had.since : had && !had.ended ? now : now + COMES * m.ms / WEAPONS.bloom_staff.moves[0].time, ms: m.ms, ended: 0, drawn: goes && had.drawn, last: goes ? had.last : null }); else beams.delete(m.beam);
       }
     },
     frame(now, passed) {

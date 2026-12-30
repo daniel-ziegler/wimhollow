@@ -51,7 +51,7 @@ class Strips {
 }
 
 /** Where the blade was: its tip, and how far in its wind reaches. at: since when the air there is by itself. gone: how far the tip had come along its way, in tiles. */
-interface Spot { tip: THREE.Vector3; inner: THREE.Vector3; at: number; gone: number; /** From 0 for a blade that hardly moves to 1 for a fast one. */ fast?: number }
+interface Spot { tip: THREE.Vector3; inner: THREE.Vector3; at: number; gone: number; /** From 0 for a blade that hardly moves to 1 for a fast one. */ fast?: number; /** Which way it is from whoever swings, going on past a half turn. */ yaw?: number }
 /** One line of a strand, with the moment the wind got to each point of it. */
 interface Strand { from: number; long: number; deep: number; wide: number; seed: number; /** Whether it rolls up at its end. With all of them it looks like handwriting. */ curls: boolean; points: { at: number; p: THREE.Vector3 }[]; done: boolean }
 interface Puff { p: THREE.Vector3; v: THREE.Vector3; at: number; last: number; size: number; seed: number; tint: Tint }
@@ -66,11 +66,16 @@ export interface Blade {
   /** The blade lets go of all of its wind, which flies on by itself from then on. */ flies?: Flight | null;
 }
 /** The slash that leaves the blade and flies on (the right click of the Silver Sword). at: when it lets go, on the clock of `now`. dir: which way it flies, far: how many tiles, and speed: in tiles a second. thick: how much wider than another trail. */
-export interface Flight { at: number; dir: number; far: number; speed: number; thick: number; /** What it is made of, if not only of air, and what else it carries. */ element?: Element | null; also?: readonly Element[] }
+export interface Flight { at: number; dir: number; far: number; speed: number; thick: number; /** Its air is made of light, and as bright at night as by day. */ shines?: boolean; /** How much its element leaves on its way, 1 for as much as the slash of the Silver Sword. */ loses?: number; /** What it is made of, if not only of air, and what else it carries. */ element?: Element | null; also?: readonly Element[];
+  /** It opens into a front on its way, instead of keeping the form of the swing. */ opens?: Opens }
+/** How a swing goes over into a front that widens. Whatever the blade drew from one side to the other lies on the front in the same order, so its streaks run the way of the swing. x, z: from where. wide: how far it reaches to each side after so many tiles. hangs: how far its sides hang back, for each tile of that. deep: how thick its middle is, and high: how high its back stands. flows: how fast its streaks go on along the swing. All in tiles. */
+export interface Opens { x: number; z: number; wide(on: number): number; hangs: number; deep: number; high: number; flows: number }
 /** A part of that slash: its front edge, how far in its body reaches, and how far along it is, in tiles. */
 export interface FlyingRow { edge: THREE.Vector3; inner: THREE.Vector3; gone: number }
 /** From which part of its way on a slash that flies fades, and how long it still moves after its way is over, slower and slower, in milliseconds. */
-const FADES = 0.5, DRIFTS = 170;
+const FADES = 0.5, DRIFTS = 170, OPEN_FADES = 0.8;
+/** Which part of a swing goes into a front that opens, to each side of its way, in radians, and after how many tiles it is one. */
+const TAKES = 1.45, OPENS = 1.7;
 /** How much of its height it loses where it would be seen from its edge, and how high its lowest part is, in tiles. */
 const LIES = 0.8, LOW = 0.1;
 /** From anywhere to the camera, along the ground. */
@@ -140,7 +145,8 @@ export class Wind {
         // They look somewhere else in each picture, and turned there little by little.
         for (const p of [tip, inner]) { const px = p.x - x, pz = p.z - z; p.x = x + px * cos + pz * sin; p.z = z + pz * cos - px * sin; }
         const gone = had ? had.tip.distanceTo(tip) : 0, then = now - (ms - when), took = had ? then - had.at : 0, fast = took > 0 ? clamp(gone / took / FAST) : 1;
-        t.spots.push({ tip, inner, at: then, gone: had ? had.gone + gone : 0, fast: mix(had?.fast ?? fast, fast, clamp(took / 32)) });
+        const yaw = Math.atan2(tip.x - x, tip.z - z), before = had?.yaw ?? yaw;
+        t.spots.push({ yaw: before + Math.atan2(Math.sin(yaw - before), Math.cos(yaw - before)), tip, inner, at: then, gone: had ? had.gone + gone : 0, fast: mix(had?.fast ?? fast, fast, clamp(took / 32)) });
         if (gone) step = Math.max(least, Math.min(EACH, step * Math.max(0.4, Math.min(2, APART / gone))));
       }
       t.step = step;
@@ -211,11 +217,13 @@ export class Wind {
     const look = t.look as 'brush' | 'shimmer' | 'gust', l = WIND_LOOKS[look], { spots, tint } = t, name = look === 'gust' ? 'ground' : look, strip = this.strips[name], stays = l.stays;
     const rows: { edge: THREE.Vector3; ridge: THREE.Vector3; inner: THREE.Vector3; out: THREE.Vector3; looks: number; gone: number; age: number; strong: number; body: number; joins: boolean }[] = [];
     // Each part of a slash that flies leaves the blade as soon as it is there, so it stays one with the blade until the swing is over. It goes all at once, and not from its first end on.
-    const { flies } = t, since = flies ? now - flies.at : 0, goes = flies ? flies.far / flies.speed * 1000 : 0, over = flies ? clamp((since - goes * FADES) / (goes * (1 - FADES) + DRIFTS)) : 0;
+    const { flies } = t, fades = flies?.opens ? OPEN_FADES : FADES, since = flies ? now - flies.at : 0, goes = flies ? flies.far / flies.speed * 1000 : 0, over = flies ? clamp((since - goes * fades) / (goes * (1 - fades) + DRIFTS)) : 0;
     if (flies && over >= 1) return;
     // Flying to the left or down in the picture, it would be seen from its edge, as a thin line. So it lies down there as it leaves.
     const lies = flies ? LIES * clamp(1.4 * (Math.cos(flies.dir) * TO_CAMERA.x - Math.sin(flies.dir) * TO_CAMERA.z)) : 0;
     let open = false; bulge.set(0, 1, 0);
+    // Straight ahead is where the blade is as it lets go, or closest to it.
+    const { opens } = flies ?? {}, middle = opens ? flies!.dir + Math.round(((spots.findLast(s => s.at <= flies!.at) ?? spots[0]!).yaw! - flies!.dir) / 6.2832) * 6.2832 : 0, turned = opens ? spots.map(s => s.yaw! - middle).filter(y => Math.abs(y) <= TAKES) : [], from = Math.min(0, ...turned), to = Math.max(0, ...turned), flows = opens ? Math.max(0, since) / 1000 * opens.flows : 0;
     const begin = spots[0]!, end = spots.at(-1)!; let drawn = -1;
     // How far it has come by now. A stab or a claw knows its whole way ahead.
     let front = 0; for (const s of spots) if (s.at <= now) front = Math.max(front, s.gone);
@@ -229,6 +237,14 @@ export class Wind {
       const starts = smooth(clamp((gone - begin.gone) / 0.7)), wide = l.wide * (flies?.thick ?? 1) * (0.25 + 0.75 * starts) * (look === 'gust' ? 1 : 0.4 + 0.6 * smooth(clamp(age * 5))) * (0.2 + 0.8 * smooth(spot.fast ?? 1)), drift = l.drift * age * 0.3, body = clamp(starts * 1.4) * (t.over ? 0.55 + 0.45 * clamp((end.gone - gone) / 0.5) : 1);
       a.copy(tip); b.copy(inner);
       if (flies) { const on = flown(flies, since) - flown(flies, at - flies.at), x = Math.sin(flies.dir) * on, z = Math.cos(flies.dir) * on, up = aboveYou(a.x + x, a.z + z) - aboveYou(a.x, a.z), flat = 1 - lies * smooth(clamp((now - at) / 50)); for (const p of [a, b]) p.y = LOW + (p.y - LOW) * flat; a.x += x; a.z += z; a.y += up; b.x += x; b.z += z; b.y += up; }
+      let part = 1;
+      if (opens) {
+        // What the blade drew behind whoever swings stays there and goes.
+        const on = flown(flies!, since) - flown(flies!, at - flies!.at), angle = spot.yaw! - middle, t1 = smooth(clamp(on / OPENS)), u = Math.max(-1, Math.min(1, mix(angle / TAKES, mix(-1, 1, (angle - from) / Math.max(0.5, to - from)), t1)));
+        part = 1 - smooth(clamp(on / 0.5)) * smooth(clamp((Math.abs(angle) - TAKES) / 0.25)); if (part < 0.02) { open = false; continue; }
+        const half = opens.wide(on), full = Math.max(0, 1 - u * u) ** 0.6, far = Math.hypot(spot.tip.x - opens.x, spot.tip.z - opens.z), ahead = Math.min(far, 1.3) + on - opens.hangs * half * u * u, across = u * half, sin = Math.sin(flies!.dir), cos = Math.cos(flies!.dir), x = opens.x + sin * ahead + cos * across, z = opens.z + cos * ahead - sin * across, bends = 2 * opens.hangs * u, deep = opens.deep * (0.12 + 0.88 * full) / Math.hypot(1, bends), x2 = x - (sin + cos * bends) * deep, z2 = z - (cos - sin * bends) * deep, low = (1 - 0.5 * lies);
+        a.lerp(c.set(x, aboveYou(x, z) + 0.12 + 0.3 * opens.high * full * low, z), t1); b.lerp(c.set(x2, aboveYou(x2, z2) + 0.12 + opens.high * full * low, z2), t1);
+      }
       c.subVectors(a, b); c.y = 0; if (c.lengthSq() > 1e-6) c.normalize();
       b.lerpVectors(a, b, Math.min(1.25, wide * (1 - 0.35 * age))).addScaledVector(c, drift * 0.6); a.addScaledVector(c, drift);
       if (look === 'gust') {
@@ -240,7 +256,7 @@ export class Wind {
         const k = spots.indexOf(spot); along.subVectors(spots[Math.min(spots.length - 1, k + 1)]!.tip, spots[Math.max(0, k - 1)]!.tip); side.subVectors(b, a); const broad = side.length(), off = c.crossVectors(along, eye).normalize(), seen = Math.abs(side.dot(off)); along.cross(side);
         if (along.lengthSq() > 1e-10) { along.normalize(); if (along.dot(bulge) < 0) along.negate(); bulge.copy(along); }
         // Seen from its narrow side it is flat, and its middle never stands out past its edge on the screen, or it would fold over and end in a hard line there.
-        const thick = Math.min(l.thick * Math.min(1, broad / 0.5) * (1 - 0.5 * age) * smooth(clamp((Math.abs(bulge.dot(eye)) - 0.1) / 0.5)), 0.8 * RIDGE * seen / Math.max(0.01, Math.abs(bulge.dot(off)))), strong = l.strong * t.strong * smooth(clamp((gone - begin.gone) / 0.3)) * smooth(clamp((front - gone) / 0.2));
+        const thick = Math.min(l.thick * Math.min(1, broad / 0.5) * (1 - 0.5 * age) * smooth(clamp((Math.abs(bulge.dot(eye)) - 0.1) / 0.5)), 0.8 * RIDGE * seen / Math.max(0.01, Math.abs(bulge.dot(off)))), strong = part * l.strong * t.strong * smooth(clamp((gone - begin.gone) / 0.3)) * smooth(clamp((front - gone) / 0.2));
         ridge.lerpVectors(a, b, RIDGE);
         rows.push({ edge: a.clone(), ridge: ridge.clone(), inner: b.clone(), out: bulge.clone().multiplyScalar(thick), looks: bulge.y, gone, age, strong, body, joins: open });
         open = true; drawn = gone; continue;
@@ -251,11 +267,12 @@ export class Wind {
       if (open) strip.join(); open = true; drawn = gone;
     }
     if (flies?.element && this.slashes) for (const row of rows) row.strong *= this.slashes.airOf(flies.element);
-    if (flies?.element && this.slashes?.show(t.key, flies.element, rows, Math.max(0, flown(flies, since)), over, flies.dir, now, flies.also)) return;
+    if (flies?.element && this.slashes?.show(t.key, flies.element, rows, Math.max(0, flown(flies, since)), over, flies.dir, now, flies.also, flies.loses)) return;
     // The side that looks away first and the one toward the camera over it, or they would shine through each other in stripes.
     for (const up of rows.length ? rows[rows.length >> 1]!.out.dot(eye) > 0 ? [1, -1] : [-1, 1] : []) for (const { edge, ridge, inner, out, looks, gone, age, strong, body, joins } of rows) {
       const own = sideOf(tint, looks * up); c.copy(ridge).addScaledVector(out, up); c.y = Math.max(0.05, c.y);
-      strip.point(edge.x, edge.y, edge.z, gone, 0, age, strong, body, t.seed, own); strip.point(c.x, c.y, c.z, gone, RIDGE, age, strong, body, t.seed, own); strip.point(inner.x, inner.y, inner.z, gone, 1, age, strong, body, t.seed, own);
+      // A front that opens is torn toward its back, where the air falls behind.
+      const g = gone - flows, seed = flies?.shines ? -1 - t.seed : t.seed, old = opens ? smooth(clamp(since / 160)) * (1 - age) : 0; strip.point(edge.x, edge.y, edge.z, g, 0, age, strong, body, seed, own); strip.point(c.x, c.y, c.z, g, RIDGE, age + 0.12 * old, strong, body, seed, own); strip.point(inner.x, inner.y, inner.z, g, 1, age + 0.75 * old, strong, body, seed, own);
       if (joins) strip.weave(3);
     }
     if (look === 'gust' && !t.over && this.bits) {

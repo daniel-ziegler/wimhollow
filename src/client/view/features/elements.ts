@@ -12,6 +12,7 @@ import type { Game, Person } from '../../game';
 import { POWERS, type Foe } from '../../makings/matter';
 import { looseOnly, mixOf } from '../../makings/mix';
 import { ARC } from '../../pack/arc';
+import { dragging } from './stir';
 import type { Element } from '../../pack/look';
 import { LOOK } from '../../pack/look';
 import { burningArrows } from '../../pack/arrow-fire';
@@ -298,6 +299,8 @@ class ElementScene implements Scene {
     if (at && roused > 0.05) for (const e of all) this.use(e, 0).gleam(at, 0.45 * roused / all.length);
   }
   private edge(person: Person, e: Element, roused: number, now: number, ms: number, stone: boolean) {
+    // While a blade drags in a tree, so does what it leaves in the air (stir.ts).
+    const lags = dragging.get(this.game)?.get(person.id), swung = Math.max(0, ms - (lags?.step ?? 0));
     const blade = this.partOf(person.id, e), { shown, pose } = person, stopped = this.fight.frozen && person.id === this.game.you;
     const { wears } = POWERS[e], item = wielded.get(person.id)?.item;
     if (wears && item && isWeapon(item) && !stone) { if (!blade.air) this.group.add((blade.air = new Carried(airOf(this.game))).group); blade.air.frame(wears, person.id, roused, stopped ? 0 : ms, tintOf(item, e)); } else blade.air?.end();
@@ -309,10 +312,10 @@ class ElementScene implements Scene {
       if (held.drawn >= 1 && ms > 0 && Math.random() < ms * 0.0022) this.use(e, 900).glint(held.joint.localToWorld(PLACE.set(0, (Math.random() - 0.5) * 1.1, 0)));
     }
     // Of the coat of a blade a stone has only the fire that a swing leaves behind.
-    if (looseOnly(e) || bow || (stone && !hasWake(e))) { blade.coat.frame(null, now, person.id, shown, 0, 0); blade.trails.frame(stopped ? 0 : ms, now, shown, 0).forEach(({ power, ...at }) => this.use(e, 0).gleam(at, power)); return; }
+    if (looseOnly(e) || bow || (stone && !hasWake(e))) { blade.coat.frame(null, now, person.id, shown, 0, 0); blade.trails.frame(stopped ? 0 : swung, now, shown, 0).forEach(({ power, ...at }) => this.use(e, 0).gleam(at, power)); return; }
     const on = blade.coat.frame(e, now, person.id, shown, roused, stopped ? 0 : ms, this.fight.swings.get(person.id)?.move, !sends(this.fight.swings.get(person.id)));
     if (on) { const power = Math.max(0.4 * roused, 0.8 * on.wake); if (power > 0.02) this.use(e, 0).gleam(on, power); }
-    for (const { power, ...at } of blade.trails.frame(stopped ? 0 : ms, now, shown, pose?.turn ?? shown.facing)) this.use(e, 0).gleam(at, power);
+    for (const { power, ...at } of blade.trails.frame(stopped ? 0 : swung, now, shown, pose?.turn ?? shown.facing)) this.use(e, 0).gleam(at, power);
   }
 }
 
