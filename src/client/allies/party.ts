@@ -12,6 +12,8 @@ import { Threats } from './threats';
 export class Party {
   readonly allies: Ally[] = [];
   private readonly heard: Threats;
+  /** For the balance scripts: who fell and is still on the way back, so nobody counts on them. */
+  readonly gone = new Set<Player>();
   /** leaves: whether those that sleep are left alone, as in a camp. */
   constructor(private readonly world: World, private readonly adventure: Adventure, private readonly leader: Player, readonly group: Group, private readonly leaves: boolean, private readonly random: () => number = Math.random) { this.heard = new Threats(adventure); }
 
@@ -29,9 +31,9 @@ export class Party {
 
   /** Call before each step of the world. */
   step() {
-    const { adventure, world, leader, allies, heard, random, group } = this, { now } = adventure, all = foesIn(adventure, false);
+    const { adventure, world, heard, random, group, gone } = this, allies = this.allies.filter(a => !gone.has(a.player)), leader = gone.has(this.leader) ? allies.find(a => !isDown(adventure, a.player))?.player ?? this.leader : this.leader, { now } = adventure, all = foesIn(adventure, false);
     const foes = all.length || this.leaves ? all : foesIn(adventure, true), roles = new Map(allies.map(a => [a.player, a.role] as const));
-    const scene: Scene = { adventure, world, now, leader, foes, threats: heard.now(), heard, allies, random, up: [...new Set([leader, ...allies.map(a => a.player)])].filter(p => !isDown(adventure, p)), roleOf: p => roles.get(p) ?? group.mine };
+    const scene: Scene = { adventure, world, now, leader, foes, threats: heard.now(), heard, allies, random, up: [...new Set([leader, ...allies.map(a => a.player)])].filter(p => !isDown(adventure, p) && !gone.has(p)), roleOf: p => roles.get(p) ?? group.mine };
     for (const ally of allies) ally.step(scene);
   }
 }

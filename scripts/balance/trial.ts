@@ -17,7 +17,7 @@ import { lastsAt } from '../../src/rules/features/kinds/lasting';
 import { rankOf } from '../../src/rules/features/kinds/ranks';
 import { lay, liftPockets } from '../../src/rules/features/patchwork';
 import { refill } from '../../src/rules/features/spirit';
-import { islesLand, ISLE_IDS, onIsle, sideOf, upOf, type IsleId } from '../../src/rules/isles-land';
+import { GROUNDS, islesLand, ISLE_IDS, onIsle, sideOf, upOf, type IsleId } from '../../src/rules/isles-land';
 import { LANDS } from '../../src/rules/lands';
 import type { ServerMessage } from '../../src/rules/protocol';
 import { SPIRIT } from '../../src/rules/spirit';
@@ -38,6 +38,9 @@ export interface Setup { camp: string; members: readonly Member[]; skill: Skill;
 /** won: the camp is beaten. wiped: all lay on the ground at once. worn: they fell so often that people would have given up. late: the time ran out while they fought. stuck: they found no way, which says nothing about the camp. */
 export type End = 'won' | 'wiped' | 'worn' | 'late' | 'stuck';
 export interface Told { end: End; seconds: number; /** Of each member: how often they fell, what they lost and what they lost for each second that they stood, as parts of all their health. */ falls: number[]; lost: number[]; /** What they gave others and themselves back. */ healed: number[]; /** The part of all enemies' health that was left. */ left: number; /** Who hurt them how much, by kind and rank, as parts of one person's health. What no single one did, such as a cloud, is "other". */ by: Record<string, number> }
+/** From where people wake to the way into each camp, in tiles, on the land that has it, and for the others as far as about half of all homes there. Whoever falls is away for that long, and once all are, the camp is lost. "WALK=30" has everyone wake that near instead, and WALK=0 beside their friends, as the league did at first. */
+export const WALKS: { readonly [camp: string]: number } = { quiet: 32, court: 98, harbour: 207, terraces: 250 };
+const WALK = process.env.WALK === undefined ? null : Number(process.env.WALK), USUAL = 100, PACE = 4.4;
 /** So many falls of all together within WITHIN seconds are too many for four, two for each. Twice as many in all are too. */
 export const WORN = 8;
 const WITHIN = 90;
@@ -77,7 +80,7 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
   const seen = new Set<number>(), stronger = () => { if (strength !== 1) for (const imp of impsIn(adventure).values()) if (!seen.has(imp.id)) { seen.add(imp.id); imp.lasts = (imp.lasts ?? 1) * strength; imp.hp *= strength; } };
   const stage = isle && stageOf(adventure), plan = isle ? PLANS[isle] : [], guide = party.allies[lead]!, harder = Math.sqrt(strength) - 1, was = players.map(p => healthOf(adventure, p).health), down = players.map(() => false), falls = players.map(() => 0), lost = players.map(() => 0);
   const alive = () => [...impsIn(adventure).values()].filter(i => i.state !== 'dead'), gap = (a: { x: number; z: number }) => Math.hypot(a.x - leader.x, a.z - leader.z);
-  const all = new Map<number, number>(), fell: number[] = [];
+  const all = new Map<number, number>(), fell: number[] = [], walk = (WALK ?? WALKS[camp] ?? USUAL) / PACE * 1000, back = players.map(() => 0), far = isle ? onIsle(isle, GROUNDS[isle].begins) : { x: spawn.x > 45 ? 4 : spawn.x + 45, z: 4 };
   let goal = 0, lefts = -1, since = now, seconds = MOST, end: End = 'late', still = now;
   const { receive } = adventure, strikes = (at: { x: number; z: number }) => receive.call(adventure, leader, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(at.x - leader.x, at.z - leader.z), seen: now } });
   heard = (a, p, id) => { if (a !== adventure) return; const foe = id === undefined ? undefined : impsIn(adventure).get(id), key = foe ? `${foe.kind} ${foe.rank}` : 'other'; by[key] = Math.round(((by[key] ?? 0) + blow / healthOf(adventure, p).most) * 1000) / 1000; };
@@ -88,7 +91,7 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
     if (stage ? stage.done : !foes.length) { end = 'won'; seconds = t / 1000; break; }
     if (foes.some(f => f.target !== null)) still = now;
     if (stage && now - Math.max(since, still) > LOST_FOR) { end = 'stuck'; seconds = t / 1000; break; }
-    if (stage && isle && !isDown(adventure, leader)) {
+    if (stage && isle && !isDown(adventure, leader) && !back[lead]) {
       const next = () => { goal++; since = now; if (say) console.log(`   ${(t / 1000).toFixed(0)} s: goal ${goal} of ${plan.length}, ${stage.foesHere.length} left`); }, at = plan[goal], slow = now - since > 45_000;
       guide.leads = null;
       if (at && 'go' in at) { const to = onIsle(isle, at.go); guide.leads = to; if (gap(to) < 1.3 || slow) next(); }
@@ -98,15 +101,18 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
     }
     // An enemy that lost them went home, so whoever leads goes there.
     if (!isle) { const foe = foes.reduce((a, b) => (gap(b) < gap(a) ? b : a)); guide.leads = gap(foe) > 6 ? { x: foe.x, z: foe.z, near: 3 } : null; }
+    players.forEach((p, i) => { if (back[i]! > now) adventure.moveTo(p, far.x + (i % 2), far.z); else if (back[i]) { back[i] = 0; party!.gone.delete(p); } });
+    if (back.some(Boolean)) since = now;
     party.step(); world.step(STEP_MS); adventure.step();
     players.forEach((p, i) => {
       const hero = healthOf(adventure, p) as { health: number; most: number }, is = isDown(adventure, p), less = was[i]! - hero.health;
       // The blow itself was as strong as in the game. What comes on top never knocks anyone out, the next blow does.
       if (less > 0) { const more = is ? 0 : Math.min(less * harder, hero.health - 1); hero.health -= more; lost[i]! += (less + more) / hero.most; }
       if (is && !down[i]) { falls[i]!++; fell.push(t / 1000); if (say) console.log(`   ${(t / 1000).toFixed(0)} s: ${members[i]!.role} ${members[i]!.rows[0]![0]} falls`); }
+      if (down[i] && !is && walk) { back[i] = now + walk; party!.gone.add(p); }
       down[i] = is; was[i] = hero.health;
     });
-    if (down.every(Boolean) || fell.length >= 2 * worn || t / 1000 - (fell.at(-worn) ?? -Infinity) < WITHIN) { end = down.every(Boolean) ? 'wiped' : 'worn'; seconds = t / 1000; break; }
+    if (down.every((is, i) => is || back[i]) || fell.length >= 2 * worn || t / 1000 - (fell.at(-worn) ?? -Infinity) < WITHIN) { end = down.every((is, i) => is || back[i]) ? 'wiped' : 'worn'; seconds = t / 1000; break; }
   }
   let had = 0, has = 0;
   for (const hp of all.values()) had += hp;
