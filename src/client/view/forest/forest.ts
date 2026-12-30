@@ -20,6 +20,7 @@ import { fromPath } from './earth';
 import type { Held } from './held';
 import { makePaint, type Paint } from './paint';
 import { clearedAround, clearing, growBed, NUMBERS, PLAIN, PLANTS, solidsUnder, wornAt, type Bed, type Solid } from './plants';
+import { logCovers } from '../features/hollow-log';
 import { HollowThings } from './hollow-things';
 import { layOut, type Plot } from './plot';
 import { IN_WATER, Ripples } from './ripples';
@@ -525,6 +526,8 @@ export class ForestView implements LandView {
     for (const thing of this.land.things.values()) {
       // A whole tile, also under an open door. Items keep their spot while they are gone, so that plants don't come and go with them.
       if (thingInfo(thing.kind).grid === 'edge' && formOf(thing.state)) { for (const { x, z } of pathOf(thing, 4)) yield { x, z, r: 0.6 }; continue; }
+      // Grass grows right up to a hollow log, and it is longer than wide.
+      if (thing.kind === 'hideaway' && thing.state.look === 'log') { yield* logCovers(thing); continue; }
       const radius = thingInfo(thing.kind).grid ? 0.6 : thing.kind === 'pickup' ? 0.35 : thing.kind === 'loot' ? 0.6 : solidRadius(thing);
       if (radius > 0) yield { x: thing.x, z: thing.z, r: radius + 0.1 };
     }

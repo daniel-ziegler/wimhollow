@@ -298,7 +298,7 @@ export class Batch {
   private measured = false;
   /** Which thing each copy is, if they are things. */
   private ids: readonly number[] = [];
-  constructor(readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. */ private readonly bright: boolean | 'night' = false, /** Its ink line, for one with a line of its own. */ private readonly outline: THREE.Material = line, /** Whether it comes out of the ground or goes down into it. */ private readonly rises = false, /** Whether it opens around whoever it hides, as walls do. */ private readonly opens = false) {}
+  constructor(readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. A paint of its own is for something solid that `fill` can't draw, such as bark. */ private readonly bright: boolean | 'night' | THREE.Material = false, /** Its ink line, for one with a line of its own. */ private readonly outline: THREE.Material = line, /** Whether it comes out of the ground or goes down into it. */ private readonly rises = false, /** Whether it opens around whoever it hides, as walls do. */ private readonly opens = false) {}
 
   /** ids: the numbers of the things that these are, in the same order, so that the one you can use gets its white line. */
   place(places: readonly THREE.Matrix4[], ids: readonly number[] = []) {
@@ -316,14 +316,15 @@ export class Batch {
   private grow(room: number) {
     for (const mesh of this.meshes) { this.group.remove(mesh); mesh.dispose(); }
     this.all = new Float32Array(room * 16); this.spots = new Float64Array(room * 4);
-    this.meshes = [this.bright === 'night' ? nightGlow : this.bright ? glow : this.opens ? wallFill : fill, this.opens ? wallLine : this.outline, this.rises ? risingShadows : shadows].map(paint => {
+    const own = this.bright instanceof THREE.Material ? this.bright : null;
+    this.meshes = [own ?? (this.bright === 'night' ? nightGlow : this.bright ? glow : this.opens ? wallFill : fill), this.opens ? wallLine : this.outline, this.rises ? risingShadows : shadows].map(paint => {
       const mesh = new THREE.InstancedMesh(this.shape, paint, room);
       mesh.frustumCulled = false; mesh.count = 0;
       this.group.add(mesh);
       return mesh;
     });
     for (const mesh of this.meshes) mesh.instanceMatrix = this.meshes[0]!.instanceMatrix;
-    this.meshes[0]!.castShadow = !this.bright;
+    this.meshes[0]!.castShadow = !this.bright || !!own;
   }
 
   private measure() {
@@ -368,3 +369,5 @@ export function cullBatches(scene: THREE.Scene, camera: THREE.OrthographicCamera
   scene.traverseVisible(o => { if (o instanceof Copies) { o.batch.cull(frame); each(o.batch); } else if (o instanceof THREE.InstancedMesh) many.push(o); });
   sendShown(many);
 }
+/** The two stages of `inkFill`, for a paint of one's own that adds to them. Take both, because what the second reads comes from the first. */
+export { FILL, STEPS };

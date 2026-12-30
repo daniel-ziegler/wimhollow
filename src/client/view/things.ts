@@ -121,7 +121,7 @@ export class ThingsView {
       parted.add(spot(x, z));
     }
     for (const thing of all) {
-      const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(spot(at.x, at.z)) ?? []; }, { look, also } = THING_SHAPES[kind], word = look ? look(state) : '';
+      const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(spot(at.x, at.z)) ?? []; }, { look, also } = THING_SHAPES[kind], word = look ? look(state, thing) : '';
       if (word === null || (kind === 'floor' && parted.has(spot(x, z)))) continue;
       const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, heightAt(x, z), z);
       const add = (shape: string) => {
@@ -145,7 +145,7 @@ export class ThingsView {
       this.looks.set(key, look = {});
       for (const layer of ['solid', 'glow'] as const) {
         const shape = shapes[layer];
-        if (shape) this.group.add((look[layer] = new Batch(shape, layer === 'glow', undefined, false, opens)).group);
+        if (shape) this.group.add((look[layer] = new Batch(shape, layer === 'glow' || shapes.paint, undefined, false, opens)).group);
       }
     }
     look.solid?.place(places, ids); look.glow?.place(places, ids);
