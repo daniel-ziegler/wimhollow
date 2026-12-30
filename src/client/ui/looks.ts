@@ -1,12 +1,12 @@
-// Looks for the menus and the bars, on trial with the page of gear-top.ts (/?test=gear-on-top). Tobias picked them out of ten, and today's stays for comparison.
+// Looks for the menus and the bars, on trial with the page of gear-top.ts (/?test=gear-on-top). Tobias and Becca picked the Satchel, and today's stays for comparison. Wim's light and Night cloth are still in the css, for whoever wants them back.
 import { gearTop } from './gear-top-on';
 import { kept } from './pane';
 import './looks.css';
 import './looks-more.css';
 
-const LOOKS = [['', 'Today'], ['linen', 'Satchel linen'], ['linen-soft', 'Satchel, soft'], ['light', 'Wim’s light'], ['light-soft', 'Wim’s light, calmer'], ['cloth', 'Night cloth']] as const;
+const LOOKS = [['linen-paint', 'Satchel, painted'], ['linen', 'Satchel, the first'], ['', 'Today']] as const;
 const KEY = 'menu-look', stored = kept.read<string>(KEY);
-let chosen: string = LOOKS.find(([id]) => id === stored)?.[0] ?? 'linen-soft';
+let chosen: string = LOOKS.find(([id]) => id === stored)?.[0] ?? 'linen-paint';
 /** Marks the page with the look, or with none while the pages of before are on. */
 export const showLook = () => { if (gearTop.on && chosen) document.documentElement.dataset.look = chosen; else delete document.documentElement.dataset.look; };
 export const hasLook = () => gearTop.on && chosen !== '';

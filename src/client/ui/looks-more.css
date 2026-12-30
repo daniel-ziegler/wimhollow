@@ -115,7 +115,7 @@ html[data-look] {
 }
 /* What only these need. */
 html[data-look=linen] { --l-window-text: #402a1b; --l-hole: rgb(90 50 20 / .5); --l-hole-line: #f6dfb4; --l-ring: #a8693a; --l-ring-stitch: #f6dfb4; --l-menu-stitch: #c2a472; --l-on: #7a4a2b; --l-on-text: #fff1d6; --l-over-world: rgb(62 38 22 / .66); --l-heading: #ffe3a6; }
-html[data-look=linen-soft] { --l-window-text: #523a2c; --l-hole: rgb(125 78 42 / .3); --l-hole-line: transparent; --l-ring: #d3a470; --l-ring-stitch: transparent; --l-menu-stitch: transparent; --l-on: #c08a5e; --l-on-text: #fff8e8; --l-over-world: rgb(84 58 40 / .62); --l-heading: #ffe6b8; }
+html[data-look=linen-paint] { --l-window-text: #432b1c; --l-hole: rgb(95 55 25 / .4); --l-hole-line: #f3dcae; --l-ring: #b87c48; --l-ring-stitch: #f3dcae; --l-menu-stitch: transparent; --l-on: #7e5133; --l-on-text: #fff3da; --l-over-world: rgb(70 44 28 / .64); --l-heading: #ffe5b0; }
 html[data-look=light-soft] { --l-window-text: #2c4255; --l-hole: rgb(70 105 122 / .3); --l-hole-line: transparent; --l-ring: #a3bfcc; --l-ring-stitch: transparent; --l-menu-stitch: transparent; --l-on: #7c9fb0; --l-on-text: #fbf6e8; --l-over-world: rgb(42 66 82 / .62); --l-heading: #dcebe6; }
 html[data-look=light] { --l-window-text: #2b4270; --l-hole: rgb(120 175 220 / .4); --l-hole-line: #8fc3f0; --l-ring: #cfe8fb; --l-ring-stitch: #8fc3f0; --l-menu-stitch: transparent; --l-on: #b9dbf5; --l-on-text: #2b4270; --l-over-world: rgb(38 66 116 / .62); --l-heading: #cdeaff; }
 html[data-look=cloth] { --l-window-text: #f7f2ff; --l-hole: rgb(20 14 58 / .5); --l-hole-line: #8f86d6; --l-ring: #3a3482; --l-ring-stitch: #f3d88c; --l-menu-stitch: #cdbb88; --l-on: #3a3482; --l-on-text: #fff7dc; --l-over-world: rgb(33 26 85 / .68); --l-heading: #f3d88c; }

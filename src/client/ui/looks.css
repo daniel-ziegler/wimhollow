@@ -1,4 +1,4 @@
-/* Looks for the menus and the bars, on trial: Satchel linen, Wim's light and Night cloth, which Tobias picked out of ten, and a softer one of each of the first two. html[data-look] says which, see looks.ts.
+/* Looks for the menus and the bars, on trial: Satchel linen, Wim's light and Night cloth, which Tobias picked out of ten, a painted Satchel and a calmer light. html[data-look] says which, see looks.ts.
    Each look is only a list of values (--l-…), and the rules below them are the same for all. The patchwork keeps its own colors (.has-board), because Tobias asked for that. */
 html[data-look=linen] {
   --l-ink: #3f281c; --l-line: #4a2f22; --l-text: #3a2a22; --l-dim: #7d5836; --l-number: #3a2a22; --l-number-edge: #fbf1da;
@@ -16,22 +16,22 @@ html[data-look=linen] {
   --l-seeds: url("./looks/leather.webp") 0 0 / 300px; --l-seeds-text: #402a1b; --l-line-art: brightness(.32) sepia(1) saturate(1.4);
   --l-shape: brightness(0); --l-tag: #f0dbb2; --l-stage: #e6d3a6;
 }
-/* The Satchel without weave or grain: soft painted washes (looks/wash-….webp), broad light from above and a little shade below, as on a painted background. Tobias asked for it to feel like a soft, shaded picture book. */
-html[data-look=linen-soft] {
-  --l-ink: #5a3d2b; --l-line: #a87850; --l-text: #523a2c; --l-dim: #86644a; --l-number: #4a3225; --l-number-edge: #fffaf0;
-  --l-window: linear-gradient(rgb(255 236 200 / .38), transparent 30% 70%, rgb(150 88 52 / .2)), url("./looks/wash-honey.webp") 0 0 / 640px; --l-window-line: #a06f49; --l-window-shadow: inset 0 3px 0 rgb(255 240 212 / .55), 0 12px 30px rgb(52 34 20 / .32); --l-window-round: 30px; --l-stitch: transparent;
-  --l-full: url("./looks/wash-cream.webp") 0 0 / 640px; --l-page: linear-gradient(rgb(170 115 65 / .16), transparent 18px), url("./looks/wash-cream.webp") 0 0 / 640px; --l-page-line: #b98a60; --l-page-shadow: none;
-  --l-tab: linear-gradient(#c48f62, #b98357); --l-tab-text: #fff6e2; --l-tab-on: #f6ebd3; --l-tab-on-text: #523a2c;
-  --l-kind: none; --l-kind-text: #6d4a33; --l-kind-on: #c08a5e; --l-kind-on-text: #fff8e8;
-  --l-slot: linear-gradient(165deg, #fffdf6 38%, #f6e9cf); --l-slot-line: #e3cda5; --l-slot-shadow: 0 2px 5px rgb(140 95 50 / .16); --l-slot-stitch: transparent; --l-r: 34; --l-r2: 34;
-  --l-empty: rgb(190 145 90 / .15); --l-empty-shadow: none; --l-over: #fffef9; --l-pick: #c07c48;
-  --l-strip: #dfbd90; --l-strip-shadow: none; --l-strip-line: #cfa676; --l-strip-slot: linear-gradient(165deg, #fffcf3 38%, #f4e5c8);
-  --l-worn: #e9d2aa; --l-worn-shadow: none;
-  --l-field: rgb(255 252 243 / .8); --l-box: rgb(200 155 100 / .16);
-  --l-card: #fef9ee; --l-card-line: #e5d0aa; --l-card-shadow: 0 5px 16px rgb(130 85 45 / .17); --l-card-stitch: none; --l-card-text: #523a2c; --l-card-dim: #86644a; --l-card-box: #f3e4c6; --l-card-rule: #e6d3ae; --l-art: #f3e2c0;
-  --l-button: #f2dcb4; --l-button-top: #fbedd2; --l-key: #fff8e8; --l-fill: #dba04e; --l-fill-under: #e5d1a9;
-  --l-seeds: #ecd6b0; --l-seeds-text: #5a3d2b; --l-line-art: brightness(.42) sepia(1) saturate(1.2);
-  --l-shape: brightness(0); --l-tag: #f2dcb4; --l-stage: #e8d6ac;
+/* The Satchel as a background painter would do it: cloth and leather in flat brush strokes of close tones (looks/paint-….webp, made by brush, no gradient), with the seam only around the leather. Tobias and Becca picked the Satchel, and wanted it a little calmer than the first. */
+html[data-look=linen-paint] {
+  --l-ink: #4a3022; --l-line: #6d4529; --l-text: #432e22; --l-dim: #7b573a; --l-number: #3f2a1e; --l-number-edge: #fdf5e2;
+  --l-window: url("./looks/paint-leather.webp") 0 0 / 520px; --l-window-line: #5a3823; --l-window-shadow: inset 0 2px 0 #e6b983, 0 12px 24px rgb(35 20 10 / .38); --l-window-round: 28px; --l-stitch: #f3dcae;
+  --l-full: url("./looks/paint-linen.webp") 0 0 / 520px; --l-page: url("./looks/paint-linen.webp") 0 0 / 520px; --l-page-line: #7d5231; --l-page-shadow: inset 0 3px 0 rgb(110 70 35 / .22);
+  --l-tab: url("./looks/paint-leather-dark.webp") 0 0 / 420px; --l-tab-text: #fbeccd; --l-tab-on: url("./looks/paint-linen.webp") 0 0 / 520px; --l-tab-on-text: #432e22;
+  --l-kind: none; --l-kind-text: #5d3f2a; --l-kind-on: url("./looks/paint-leather-dark.webp") 0 0 / 420px; --l-kind-on-text: #fff3da;
+  --l-slot: #fdf6e6; --l-slot-line: #d9bf90; --l-slot-shadow: 0 2px 0 rgb(125 85 40 / .22); --l-slot-stitch: transparent; --l-r: 28; --l-r2: 34;
+  --l-empty: rgb(150 105 55 / .13); --l-empty-shadow: none; --l-over: #fffdf5; --l-pick: #8a4f2a;
+  --l-strip: url("./looks/paint-leather-dark.webp") 0 0 / 420px; --l-strip-shadow: 0 2px 0 rgb(80 45 15 / .3); --l-strip-line: #5a3823; --l-strip-slot: #f7ead0;
+  --l-worn: url("./looks/paint-leather.webp") 0 0 / 520px; --l-worn-shadow: 0 2px 0 rgb(80 45 15 / .3);
+  --l-field: #fcf4e2; --l-box: rgb(150 105 55 / .14);
+  --l-card: #fdf6e8; --l-card-line: #d9bf90; --l-card-shadow: 0 4px 0 rgb(110 70 35 / .2); --l-card-stitch: none; --l-card-text: #432e22; --l-card-dim: #7b573a; --l-card-box: #f1e1c0; --l-card-rule: #e0ca9f; --l-art: #f0dfbb;
+  --l-button: #f1dcb4; --l-button-top: #f9ebd0; --l-key: #fdf4df; --l-fill: #d0953f; --l-fill-under: #dcc79c;
+  --l-seeds: #e9d3a8; --l-seeds-text: #4a3022; --l-line-art: brightness(.36) sepia(1) saturate(1.3);
+  --l-shape: brightness(0); --l-tag: #f1dcb4; --l-stage: #e7d5aa;
 }
 html[data-look=light] {
   --l-ink: #2b4270; --l-line: #8fc3f0; --l-text: #2b4270; --l-dim: #5876a3; --l-number: #2b4270; --l-number-edge: #fff;
@@ -202,8 +202,8 @@ html:is([data-look=light], [data-look=light-soft]) #hud#hud#hud#hud #bag .items.
 html:is([data-look=light], [data-look=light-soft]) #hud#hud#hud#hud #bag .items.pane.windowed:not(:has(.by-chest))::after { content: ""; position: absolute; z-index: 2; right: -42px; bottom: -22px; width: 92px; height: 92px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-42 -40 84 84'%3E%3Ccircle r='40' cy='3' fill='%23bfe6ff' opacity='.35'/%3E%3Cpath d='M-4-37C-1-26 13-22 19-8 27 11 17 28 0 28S-27 12-20-7C-17-15-11-16-11-24-7-22-4-27-4-37Z' fill='%2386c4fb'/%3E%3Cpath d='M-3-26C0-18 10-16 14-5 21 10 13 23 0 23S-20 10-15-4C-12-11-6-12-6-19-4-19-3-22-3-26Z' fill='%23d8f0ff'/%3E%3Cellipse cy='12' rx='10' ry='8' fill='%23fff'/%3E%3Cellipse cx='-6' cy='4' rx='2.7' ry='4.2' fill='%233c4470'/%3E%3Cellipse cx='6' cy='4' rx='2.7' ry='4.2' fill='%233c4470'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
 html:is([data-look=light], [data-look=light-soft]) #hud#hud#hud#hud #bag nav [aria-pressed=true] { box-shadow: 0 0 0 2px #9ccbf3; }
 /* The softer two: rare things without a seam, with a thinner edge in their own color, and buttons with a softer line. */
-html:is([data-look=linen-soft], [data-look=light-soft]) {
-  #hud#hud#hud#hud#hud#hud#hud#hud :is(.pocket, .slot)[data-rare]:not(.other) { border-color: color-mix(in srgb, var(--rare) 82%, #fff) !important; background: linear-gradient(165deg, color-mix(in srgb, var(--rare-top) 32%, #fff) 20%, color-mix(in srgb, var(--rare-top) 88%, #fff)); }
+html:is([data-look=linen-paint], [data-look=light-soft]) {
+  #hud#hud#hud#hud#hud#hud#hud#hud :is(.pocket, .slot)[data-rare]:not(.other) { border-color: color-mix(in srgb, var(--rare) 82%, #fff) !important; background: color-mix(in srgb, var(--rare-top) 62%, #fff); }
   #hud#hud#hud#hud#hud#hud#hud#hud :is(.pocket, .slot)[data-rare]:not(.other)::after { border-color: transparent; }
 }
 /* A star at each corner where the golden thread turns. */
