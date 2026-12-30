@@ -4,6 +4,6 @@
 #swaps.resting { visibility: hidden; pointer-events: none; }
 #swaps::after { content: ""; position: absolute; left: var(--at); top: 100%; width: 0; border: 8px solid transparent; border-top-color: var(--ink); border-bottom: 0; translate: -50% 0; }
 #swaps .slot { cursor: pointer; }
-@media (hover: hover) { #hud #swaps .slot:hover { background: #3b9294; } }
+:where(:root:not(.by-touch)) #hud #swaps .slot:hover { background: #3b9294; }
 /* Big enough for a finger. */
 .by-touch #swaps { --p: max(var(--bar), .4px); }
