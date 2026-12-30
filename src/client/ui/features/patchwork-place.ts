@@ -56,6 +56,9 @@ export function verdict(cells: readonly Cell[], is: 'fits' | 'idle' | 'no'): str
   return `<g class="verdict"><path d="${d}" fill="${no ? BAD : 'none'}" fill-opacity=".14" stroke="#fff8e6" stroke-width="7" stroke-opacity=".7"/><path d="${d}" fill="none" stroke="${no ? BAD : THREAD}" stroke-width="3.5" ${is === 'fits' ? '' : 'stroke-dasharray="10 8"'}/>`
     + (no ? `<g transform="translate(${(x + 1) * Q - 6} ${y * Q + 6})"><circle r="12" fill="${BAD}" stroke="#fff8e6" stroke-width="2.5"/><path d="M-4 -4L4 4M4 -4L-4 4" fill="none" stroke="#fff8e6" stroke-width="3.5" stroke-linecap="round"/></g></g>` : '</g>');
 }
+/** Light in the color of the flows around squares that belong together: a pendant, and where the first patch goes that needs its energy. */
+export const powers = (all: readonly (readonly Cell[])[]) => `<g class="powers">${all.map((cells, i) => { const d = around(cells, Q, i ? 5 : 1, 14); return `<path class="under" d="${d}"/><path d="${d}" ${i ? 'stroke-dasharray="11 9"' : ''}/>`; }).join('')}</g>`;
+
 // ---- the first patch ----
 const HAND = `<svg class="hand" viewBox="0 0 40 46" aria-hidden="true"><path d="M13 25V7a4 4 0 0 1 8 0v12l10 2.500a5 5 0 0 1 4 5.500l-1.500 9a8 8 0 0 1-8 7H20a8 8 0 0 1-6.500-3.500L5 28.500a3.800 3.800 0 0 1 5.500-5Z" fill="#fff6e0" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></svg>`;
 /** How long the arrow is shown, in milliseconds, when in that time it is whole, and when the patch leaves and gets there. */
