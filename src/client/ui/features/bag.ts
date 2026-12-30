@@ -426,7 +426,7 @@ export const bag: StartScreen = app => {
   /** One sentence that is true everywhere, or why something didn't work. */
   function itemsHint({ held }: typeof carry) {
     const mine = held && held.from.in !== 'chest', eats = held && mine && !chest() && game.gear && isFood(held.item);
-    return `<strong class="will"></strong><span class="${note ? 'refused' : ''}">${note || (held ? `Choose where the ${ITEMS[held.item].name} goes.` : touch ? 'Drag things, or tap one and then its new place.' : 'Drag things, or click one and then its new place. Shift + click moves it at once.')}</span>${eats ? `<button type="button" data-at="eat" data-eat="${held.item}">Eat</button>` : ''}${held && chest() && (!mine || canStore(held.item)) && held.from.in !== 'worn' ? `<button type="button" data-at="across" data-across>${mine ? 'Put in' : 'Take'}</button>` : ''}${held && !chest() && held.from.in !== 'worn' && canPutDown(held.item) ? `<button type="button" data-at="drop" data-drop="${held.item}">Drop</button>` : ''}`;
+    return `<strong class="will"></strong><span class="${note ? 'refused' : ''}">${note || (held ? `Choose where the ${ITEMS[held.item].name} goes.` : touch ? 'Drag things, or tap one and then its new place.' : 'Drag things, or click one and then its new place. Shift + click moves it at once, Q drops it, and a right click puts gear on.')}</span>${eats ? `<button type="button" data-at="eat" data-eat="${held.item}">Eat</button>` : ''}${held && chest() && (!mine || canStore(held.item)) && held.from.in !== 'worn' ? `<button type="button" data-at="across" data-across>${mine ? 'Put in' : 'Take'}</button>` : ''}${held && !chest() && held.from.in !== 'worn' && canPutDown(held.item) ? `<button type="button" data-at="drop" data-drop="${held.item}">Drop</button>` : ''}`;
   }
   /** Why someone can't put this down or into a chest. */
   const STAYS = 'Always with you: ', keeps = (item: ItemId) => isPatch(item) ? 'Patches go on your patchwork, not into chests.' : `${STAYS}everyone has their own ${ITEMS[item].name}. It takes no space.`;
@@ -826,13 +826,15 @@ export const bag: StartScreen = app => {
     draw();
   }
   main.addEventListener('click', pressed); crate.addEventListener('click', pressed); beside.addEventListener('click', e => { if ((e.target as Element).closest('[data-dock], [data-away]')) pressed(e); });
-  // A right click drops, takes a stack out of the bar, or takes off what you wear. A long press on a touch screen comes here too, but there it is the start of a drag.
+  // A right click puts on what can be worn, takes off what you wear, and does nothing else, because Tobias asked for that. Only beside an open chest it still moves a part of a stack to the other side. A long press on a touch screen comes here too, but there it is the start of a drag.
   const second = (e: MouseEvent) => {
     e.preventDefault();
     if (touch || drag || carry.moving || beside.contains(e.target as Node)) return;
     carry.let();
     const { item, slot, wear: off, nth, stored } = (e.target as Element).closest<HTMLElement>('[data-item], [data-slot], [data-wear], [data-stored]')?.dataset ?? {};
     if (off) { if (!takeOff(off)) putBack(off as WearSlot); draw(); return; }
+    const own = stored ? null : slot ? inSlot(Number(slot)) : item, goes = isItemId(own) && count(own) ? slotFor(own) : undefined;
+    if (goes) { note = ''; wear(own as ItemId, goes); draw(); return; }
     // Beside an open chest it moves a part of a stack to the other side.
     if (chest()) {
       const from = slot ? Number(slot) : null, it = stored ?? item ?? inSlot(from), stack = !isItemId(it) || stored ? undefined : from === null ? stacksOf(it)[Number(nth) || 0] : stackIn(from), all = !isItemId(it) ? 0 : stored ? shelf(it, Number(nth) || 0) : stack?.count ?? 0;
@@ -842,10 +844,17 @@ export const bag: StartScreen = app => {
       draw(); drawSplit();
       return;
     }
-    if (slot) { remove(Number(slot)); return; }
-    if (!open) return;
-    if (isItemId(item) && count(item)) dropFrom(item, stacksOf(item)[Number(nth) || 0]);
   };
+  /** Q in the open bag drops what is in hand, or else what the mouse is on, in the bag or in the bar: one at once, and of a stack it asks how many. all: the whole stack at once. */
+  function dropPointed(all: boolean) {
+    const { held } = carry, on = held ? null : hud.querySelector<HTMLElement>('#bag .items [data-item]:hover, #hotbar [data-slot]:hover, #bag .items [data-slot]:hover')?.dataset;
+    if (held && (held.from.in === 'worn' || held.from.in === 'chest')) return;
+    const slot = on?.slot ? Number(on.slot) : null, item = held?.item ?? (slot === null ? on?.item : inSlot(slot));
+    if (!isItemId(item) || !count(item)) return;
+    const stack = held ? held.stack : slot === null ? stacksOf(item)[Number(on?.nth) || 0] : stackIn(slot);
+    carry.let();
+    if (all && canPutDown(item)) { note = ''; letGo(item, stack?.count ?? count(item), stack); draw(); } else dropFrom(item, stack);
+  }
   for (const where of [pack, hotbar, worn]) where.addEventListener('contextmenu', second);
   const part = (some: number) => { if (parting) { parting.some = some; drawSplit(); } }, whole = () => { parting = null; drawSplit(); pack.querySelector<HTMLElement>('.shut')?.focus({ preventScroll: true }); };
   split.addEventListener('contextmenu', e => e.preventDefault());
@@ -920,6 +929,7 @@ export const bag: StartScreen = app => {
     if (open && showsBoard && (e.ctrlKey || e.metaKey) && !e.altKey && boardPage()?.control(`Key${e.key?.toUpperCase()}`, e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (open && showsBoard && !(e.ctrlKey || e.metaKey || e.altKey) && boardPage()?.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (chest() && e.code === 'KeyE' && !e.repeat && !parting) { e.preventDefault(); e.stopImmediatePropagation(); show(false); return; }
+    if (open && e.code === 'KeyQ' && page === 'items' && !bagShut && !parting && !carry.moving && !(e.repeat || e.ctrlKey || e.metaKey || e.altKey)) dropPointed(e.shiftKey);
     if (open && !/^(KeyI|KeyP|Escape|Digit[0-9]|Tab)$/.test(e.code)) e.stopImmediatePropagation();
   }, true);
 
