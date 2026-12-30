@@ -29,6 +29,8 @@ interface Burn { x: number; z: number; age: number; lasts: number; radius: numbe
 const BIG = 2, SMALL = 1.5, STAFF = 0.72;
 /** How big the great fire gets over it. */
 const GREATEST = 5.5;
+/** How far the great fire leans toward the camera at most, in tiles, so that the health bar never covers it for people who stand below. toX, toZ: the way to the camera, which never turns. */
+const LEANS = { most: 7, toX: 0.669, toZ: 0.743, gap: 8 };
 /** The ring that a smash sends out along the ground. */
 interface Shock { x: number; z: number; radius: number; marks: ReturnType<typeof landMark>[] }
 interface Drop { x: number; y: number; z: number; from: { x: number; y: number; z: number }; to: [number, number]; age: number; marks: ReturnType<typeof landMark>[]; flat: FlatBall; /** How far it reaches, how long the ground burns, and how full its circle was already when it was thrown. */ radius: number; burns: number; from0: number }
@@ -70,9 +72,16 @@ function live(game: Game): Scene {
   const endSmash = () => { if (smash) lift(smash.marks); smash = null; };
   const lift = (marks: ReturnType<typeof landMark>[]) => { for (const m of marks) { group.remove(m); m.material.dispose(); } };
   // What it does to groups: circles that follow everybody, a great fire over it with the ring that it will reach, and the lane that it will run along.
-  let circles: ReturnType<typeof landMark>[] = [], great: { flat: FlatBall; marks: ReturnType<typeof landMark>[]; size: number } | null = null;
+  let circles: ReturnType<typeof landMark>[] = [], great: { flat: FlatBall; marks: ReturnType<typeof landMark>[]; size: number; leans: number | null; /** The lower edge of the health bar, in pixels. */ under: number; camera: THREE.Camera | null } | null = null;
   const lane = stripMesh(); lane.renderOrder = -3; group.add(lane);
   const endGreat = () => { if (great) { lift(great.marks); douse(great.flat); } great = null; };
+  /** How far toward the camera the great fire has to be for its top to show below the bar. */
+  const leansFor = ({ camera, under, size }: NonNullable<typeof great>, y: number) => {
+    if (!camera) return 0;
+    const line = 1 - 2 * (under + LEANS.gap) / innerHeight, top = (by: number) => spotOf.set(staffAt.x + LEANS.toX * by, y + size * 0.5, staffAt.z + LEANS.toZ * by).project(camera).y;
+    for (let by = 0; by < LEANS.most; by += 0.25) if (top(by) <= line) return by;
+    return LEANS.most;
+  };
   const forGroup = (act: string, age: number, seconds: number) => {
     const at = news!.circles ?? [], since = (news!.since ?? 0) + Math.min(0.3, (performance.now() - heard) / 1000);
     while (circles.length < at.length) { const [x, z] = at[circles.length]!; circles.push(...mark('scorch', x, z, LOB.radius)); }
@@ -80,11 +89,16 @@ function live(game: Game): Scene {
     if (!at.length) { if (!news!.circles) { lift(circles); circles = []; } }
     circles.forEach((m, i) => { const to = at[i]; if (!to) return; const share = 1 - Math.exp(-seconds * 20); m.position.x += (to[0] - m.position.x) * share; m.position.z += (to[1] - m.position.z) * share; fillMark(m, since / (LOB.throws + LOB.falls), Math.min(1, since / 0.2), since); });
     if (act === 'great' && age < GREAT.lands + 0.15) {
-      if (!great) great = { flat: throwOne(staffAt.x, staffAt.y, staffAt.z, 0, 0.2), marks: mark('scorch', news!.x, news!.z, GREAT.radius), size: 0.2 };
+      if (!great) great = { flat: throwOne(staffAt.x, staffAt.y, staffAt.z, 0, 0.2), marks: mark('scorch', news!.x, news!.z, GREAT.radius), size: 0.2, leans: null, under: document.getElementById('toad-bar')?.getBoundingClientRect().bottom ?? 0, camera: null };
+      if (!great.camera) great.flat.mesh.onBeforeRender = (_r, _s, camera) => { if (great) great.camera = camera; };
       const grown = Math.min(1, Math.max(0, age - 0.2) / (GREAT.lands - 0.2)), want = 0.3 + GREATEST * (0.25 + 0.75 * grown) * (0.35 + 0.65 * (news!.left ?? 1));
       great.size += (want - great.size) * (1 - Math.exp(-seconds * 9));
-      great.flat.grow(great.size * (1 + 0.04 * Math.sin(age * 23))); great.flat.show(staffAt.x, staffAt.y + 0.3 + great.size * 0.16, staffAt.z, 0.4 + age, { x: 0, y: 1, z: 0 }); great.flat.tail(0.35);
-      fire.glow({ x: staffAt.x, y: staffAt.y + 0.5, z: staffAt.z }, 1.5 + 2 * grown);
+      great.flat.grow(great.size * (1 + 0.04 * Math.sin(age * 23))); 
+      const y = staffAt.y + 0.3 + great.size * 0.16, leans = leansFor(great, y);
+      great.leans = great.camera ? (great.leans ?? leans) + (leans - (great.leans ?? leans)) * (1 - Math.exp(-seconds * 8)) : null;
+      const x = staffAt.x + LEANS.toX * (great.leans ?? 0), z = staffAt.z + LEANS.toZ * (great.leans ?? 0);
+      great.flat.show(x, y, z, 0.4 + age, { x: 0, y: 1, z: 0 }); great.flat.tail(0.35);
+      fire.glow({ x, y: y + 0.2, z }, 1.5 + 2 * grown);
       for (const m of great.marks) fillMark(m, age / GREAT.lands, Math.min(1, age / 0.3), age);
     } else endGreat();
     lane.visible = act === 'hunt' && age < HUNT.aims + 0.15;
