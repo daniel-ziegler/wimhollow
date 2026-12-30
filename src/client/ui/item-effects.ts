@@ -147,7 +147,7 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
     case 'moonsliver': return [{ does: hit, to: 'way', within: reach }];
     case 'greatsword': return [{ does: hit, to: 'line', within: RIFT.far * bigger }, { does: { k: 'stun' }, to: 'hit', lasts: RIFT.stuns * efficacy }];
     case 'frostfang': { const { many, each } = turnsOf(quicker); return [{ does: { k: 'spins' }, lasts: spinning().for }, { does: damage(special!.damage * each * power), to: 'all', within: reach, times: many }]; }
-    case 'harvest_sickle': return [{ does: hit, to: 'way', within: THROW.far * bigger }, { does: { k: 'back', part: 1 } }];
+    case 'harvest_sickle': return [{ does: hit, to: 'way', within: THROW.far * bigger, times: THROW.hits }, { does: { k: 'back', part: 1 } }];
     case 'acorn_maul': return [{ does: { k: 'pull' }, to: 'all', within: HOOK.wide * bigger }, { does: hit, to: 'hit' }];
     case 'bellringer': return [{ does: { k: 'move', far: SLAM.far } }, { does: hit, to: 'all', within: SLAM.wide * bigger }, { does: { k: 'damage', part: SLAM.part, of: 'hit' }, to: 'others', within: SLAM.ring * bigger }, { does: { k: 'stun' }, to: 'all', within: SLAM.ring * bigger, lasts: SLAM.stuns * efficacy }, { when: { held: SLAM.full }, does: stat('damage', SLAM.more.damage - 1) }, { when: { held: SLAM.full }, does: stat('range', SLAM.more.ring - 1) }];
     case 'willow_bow': return [{ when: 'tap', does: damage(special!.damage * HEAVY.damage[0] * power), to: 'way', within: HEAVY.reach[0] * bigger }, { when: { held: HEAVY.full }, does: damage(special!.damage * HEAVY.damage[1] * power), to: 'way', within: HEAVY.reach[1] * bigger }, { does: { k: 'push' }, to: 'hit' }];
