@@ -46,6 +46,8 @@ export interface Weapon {
   from: number;
   /** How fast you walk during its swings, if not as with most others. */
   walks?: number;
+  /** The same for a staff whose beam is on somebody. */
+  beams?: number;
   /** The blow goes around a spot this far in front of them, in tiles, and not around themselves. */
   ahead?: number;
   /** It hits whoever is in a line ahead, this far to each side, and `arc` doesn't count. */
@@ -84,7 +86,7 @@ export const WEAPONS = {
     { time: 1040, contact: 470, damage: 23, stagger: 25, push: 4.5, pull: 0.4, reach: 2.3, arc: Math.PI, charges: true },
   ], special: { time: 900, contact: 415, damage: 22, stagger: 24, push: 0, pull: 0, reach: 2.2, arc: 0.45, charges: true } },
   /** Its beam is in healing.ts, with the damage of each pulse. The damage here is for the whole beam. */
-  bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, moves: [{ time: 1800, contact: 450, damage: 33, stagger: 1, push: 0, pull: 0, charges: true }], special: { time: 460, contact: 40, damage: 10, stagger: 14, push: 6, pull: 0, reach: 3, charges: true } },
+  bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.2, moves: [{ time: 1800, contact: 450, damage: 33, stagger: 1, push: 0, pull: 0, charges: true }], special: { time: 460, contact: 40, damage: 10, stagger: 14, push: 6, pull: 0, reach: 3, charges: true } },
   harvest_sickle: { reach: 1.54, arc: 1.75, most: 8, hearts: 0, from: 4.2, moves: [
     // A slash, two quick ones, and a short breath before two turns, which both hit all around.
     { time: 330, contact: 180, damage: 6, stagger: 5, push: 1.4, pull: 0.12 },
@@ -323,7 +325,7 @@ export const PAYS: ((adventure: Adventure, player: Player) => boolean)[] = [];
 export const PARRIES: ((adventure: Adventure, player: Player, foe: number, damage: number) => boolean)[] = [];
 
 /** still: it never pushes, however angry or beaten its enemy is. drag: it moves them just as far as it says, also heavy and angry ones. */
-export interface Blow { damage: number; stagger: number; push: number; still?: boolean; drag?: boolean; /** Light ones that a hit usually throws only flinch, and go on. */ soft?: boolean }
+export interface Blow { damage: number; stagger: number; push: number; still?: boolean; drag?: boolean; /** Light ones that a hit usually throws only flinch, and go on. */ soft?: boolean; /** It pushes nobody and stops no attack, see `brush` in imps.ts. last: one that makes somebody flinch who isn't attacking. */ light?: 'light' | 'last' }
 /** An explosion. `damage` is for what it hit first, and `near` for whatever else is within `blast` tiles. */
 export interface Blast extends Blow { near: number; blast: number }
 /** How far something is along a line this way, and how far beside it. */
@@ -775,7 +777,7 @@ class Fight {
     return (adventure.gear ? grudgesOf(adventure).against(imp.id) ?? player : player).id;
   }
   /** far: with something thrown and not with what they hold. calm: it neither pushes an enemy nor stops it, as with fire and lightning. */
-  private hit(player: Player, imp: Imp, dir: number, move: Pick<Blow, 'damage' | 'push' | 'still' | 'drag' | 'soft'>, far = false, calm = false, /** Where they saw it, and at which moment. */ saw?: { x: number; z: number; when: number }) {
+  private hit(player: Player, imp: Imp, dir: number, move: Pick<Blow, 'damage' | 'push' | 'still' | 'drag' | 'soft' | 'light'>, far = false, calm = false, /** Where they saw it, and at which moment. */ saw?: { x: number; z: number; when: number }) {
     // Something that the same swing set off may have beaten it already.
     if (imp.state === 'dead' || imp.state === 'sprout') return;
     const { adventure } = this, had = imp.hp, key = adventure.key(player), unseen = (fedOf(player).hides ?? 0) > 1 && !imp.grazed?.has(key) && this.imps.unseen(imp, player);
