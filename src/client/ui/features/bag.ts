@@ -238,6 +238,8 @@ export const bag: StartScreen = app => {
     if (same) same.now = now; else hear({ item, now }, SAID_AFTER_MS);
   };
   moments.page = (page, by) => { news.push({ page, mine: by === undefined || by === game.you, by }); sayAt = performance.now() + SAID_AFTER_MS; };
+  // `showing` at once, so that Wim doesn't talk before the next picture.
+  moments.gift = given => { cards.push(given); showing.waits = true; };
   /** The first of something to wear, the needle, and what wakes a boss are unlocked like a recipe. Anything else you are given stays small. */
   const isUnlock = (n: News) => n.item !== undefined && (n.now !== undefined || n.item === 'needle' || itemInfo(n.item).wear !== undefined || WHAT_NOW[n.item]?.startsWith('Wakes') === true);
   /** Whatever you unlock comes up big, wherever it came from. What friends' puzzles brought becomes one small moment, and so does any other thing you were given. */
@@ -275,7 +277,7 @@ export const bag: StartScreen = app => {
       if (card.open) { if (now - cardSince < READ_MS) cards.unshift(...onCard); card.hide(); }
     } else if (!card.open && gift.item === null && now >= bigAt) {
       if (gifts.length) { const item = gifts.shift()!; gift.show(item, manyOf.get(item)); }
-      else { onCard = cards.splice(0, game.gear ? CARD_HOLDS : 1); cardSince = now; card.show(onCard); }
+      else { const alone = cards.findIndex(c => 'gift' in c); onCard = cards.splice(0, !game.gear || alone === 0 ? 1 : alone > 0 ? Math.min(alone, CARD_HOLDS) : CARD_HOLDS); cardSince = now; card.show(onCard); }
     }
   }
   // It watches everything with a `data-tip` on the whole screen, not only the bag.
