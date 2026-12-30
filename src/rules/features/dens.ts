@@ -247,7 +247,7 @@ export class Dens {
     for (const region of regions) {
       const inHollow = (land.map.wild?.hollow?.(region.x, region.z) ?? 0) >= 1, room = kindOf(region).room ?? 0, here: Spot[] = [], hunt = adventure.gear ? HUNTS[region.id] : undefined;
       const village = villageOf(adventure, region.id);
-      if (village) here.push(...village.homes.map(at => spotOf(region, at)).filter(at => land.isFree(at.x, at.z, 0.6) && this.isLonely(at, false, made)));
+      if (village) here.push(...village.homes.map(at => spotOf(region, at)).filter(at => land.isFree(at.x, at.z, 0.6) && !inLamplight(land, at) && this.isLonely(at, false, made)));
       for (let i = 0; i < (village ? 0 : WIDE.tries); i++) {
         // Even over the whole of it, and a little closer together toward its middle.
         const way = adventure.random() * Math.PI * 2, r = adventure.random() ** 0.6 * region.radius, at = { x: region.x + Math.sin(way) * r, z: region.z + Math.cos(way) * r };
