@@ -23,7 +23,7 @@ export const STATION: readonly Step[] = [
   { name: 'Pan and Board', needs: { birch_wood: 4, stone: 10, beeswax: 1 }, dishes: 3, boost: 0.1, spices: 1, batch: 2, brings: ['A pan for roasts', 'A board and a flint knife for salads', 'A spice on every dish', 'Cook 2 of a dish at once'] },
   { name: 'Stone Kitchen', needs: { oak_wood: 6, amber: 4, stone: 15 }, dishes: 6, boost: 0.17, spices: 2, batch: 3, brings: ['Two spices on a dish', 'An amber knife that needs fewer taps', 'Cook 3 of a dish at once'] },
   // Many more can be made by then, so nobody has to find every last page first.
-  { name: 'Toadstool Kitchen', needs: { dawnsilver: 8, redwood: 4, iron_nugget: 2, stone: 20 }, dishes: 8, boost: 0.25, spices: 3, batch: 5, brings: ['An oven: every buff in a pie is stronger, and lasts the longest', 'Three spices on a dish', 'A ghost that chops for you', 'Cook 5 of a dish at once'] },
+  { name: 'Toadstool Kitchen', needs: { dawnsilver: 8, redwood: 4, iron_nugget: 2, stone: 20 }, dishes: 8, boost: 0.25, spices: 3, batch: 5, brings: ['An oven for crumbles and pies, which last the longest', 'Three spices on a dish', 'A ghost that chops for you', 'Cook 5 of a dish at once'] },
 ];
 /** From which step on there is a pan, a board and so on. */
 export const SINCE: Readonly<Record<How, number>> = { pot: 1, pan: 2, board: 2, oven: 4 };

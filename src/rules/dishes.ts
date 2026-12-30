@@ -82,7 +82,8 @@ export const DISHES: Readonly<Record<DishId, Dish>> = {
   // Also a treat for thistlehogs, see TREATS in features/hogs.ts.
   hog_biscuits: { mix: ['buckwheat', 'buckwheat', 'unicorn_carrot'], how: 'pan' },
   // Pies: a whole dish that people know, and two plants, the last of which hints at the surprise.
-  nutshell_pie: { mix: ['squash_roast', 'heartbeet', 'cloudberry'], how: 'oven', page: 'mountain', special: { shell: 1 } },
+  // Only a little more than the roast in it, because the shell is what it is for. As strong as other pies, it did more for people than their gear.
+  nutshell_pie: { mix: ['squash_roast', 'heartbeet', 'cloudberry'], how: 'oven', page: 'mountain', also: { armor: 20, hearts: 1 }, special: { shell: 1 } },
   magpie_pie: { mix: ['glazed_carrots', 'acorn_squash', 'starberry'], how: 'oven', page: 'forest', special: { magpie: 1 } },
   shooting_star_pie: { mix: ['bilberry', 'bilberry', 'cloudberry'], how: 'oven', page: 'mountain', special: { stars: 3 } },
   harvest_moon_crepes: { mix: ['buckwheat', 'buckwheat', 'starlit_fruit'], how: 'pan', special: { bounty: 10 } },
