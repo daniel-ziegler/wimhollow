@@ -5,7 +5,7 @@ import { chance } from '../../../rules/forest';
 import { CUT, stanceOf, wideAt } from './trunks';
 
 /** size: next to its own, while it grows back. lean: how far it has fallen, in radians, towards dir, a direction on the ground. x and z: how far it sways, for each tile of its height. rustle: how far its leaves fly about. parted: whether the trunk is cut through. off: how far it slid from its stump. */
-export interface Held { size: number; lean: number; dir: number; x: number; z: number; rustle: number; parted: boolean; off: number }
+export interface Held { size: number; lean: number; dir: number; x: number; z: number; rustle: number; parted: boolean; off: number; /** How far a rare one has faded into light, from 0 to 1. */ fade?: number }
 
 /** Where people cut a tree: how wide the trunk is there, how high that is, and how long the rest of it is. */
 export interface Grip { r: number; high: number; long: number }

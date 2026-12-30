@@ -5,3 +5,9 @@
 .damage .round { font-family: Fredoka, Nunito, sans-serif; font-weight: 600; -webkit-text-stroke: .15em var(--ink); paint-order: stroke fill; }
 /* Big ones have a line as thin as the others, not one that grows with them. */
 .damage .round.strong { -webkit-text-stroke-width: .09em; }
+/* Where it comes from: a sign before the number, and one stroke below an ability's. */
+.damage b > svg:not(.stroke) { width: .95em; height: .95em; margin-right: .12em; vertical-align: -.13em; overflow: visible; -webkit-text-stroke: 0; }
+.damage .stroke { position: absolute; left: -12%; top: 82%; width: 124%; height: .34em; overflow: visible; }
+.damage .ally { font-weight: 500; }
+/* A dark edge below gives them some weight on bright grass. */
+.damage .from { text-shadow: 0 .07em 0 var(--ink); }

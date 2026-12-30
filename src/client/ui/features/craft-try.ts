@@ -1,20 +1,20 @@
 // The playground for gathering and crafting (?test=craft): any tool, material and recipe with one click, and nothing takes long. What stands there comes from rules/features/yard-try.ts.
 // "Copy this setup" makes a link that opens the same again. For a new kind of thing to try, such as cooking, add a section at the end.
 import { RARITIES } from '../../../rules/chopping';
-import { cookLevel, COOKS } from '../../../rules/cooks';
+import { CRAFT_IDS, CRAFTS, FROM, levelAt, topOf, type Craft } from '../../../rules/professions';
+import { craftsHere, learned, trial } from '../../skills';
 import { DISH_IDS, DISHES, FINE_SALAD, isShining } from '../../../rules/dishes';
 import { SPICE_IDS } from '../../../rules/spices';
 import { MADE } from '../../../rules/station';
 import { SPEEDS, type YardAsk } from '../../../rules/features/yard-try';
 import { hasTool } from '../../../rules/features/crafting';
-import { isLoose, isRecipeId, itemInfo, wearOf, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
+import { isLoose, isOnTrial, isRecipeId, isRecipeOnTrial, itemInfo, wearOf, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
 import { isPatch } from '../../../rules/patchwork';
 import { REST, query, TEST } from '../../address';
 import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
 import { FROM_MANTIS } from '../../../rules/teaches';
 import { newPocket } from '../../new-pocket';
 import { askAbout, onAnswered } from '../answered';
-import { cookbook } from '../cooking-page';
 import { findTry } from '../find-rank';
 import { toolRow } from '../tool-row';
 import { picture } from '../pictures';
@@ -52,7 +52,7 @@ export function craftPage(app: App) {
   /** With how many are in the bag. */
   const pick = (item: ItemId, act: () => void) => {
     const b = pictured(item, act), has = document.createElement('b'); has.className = 'has'; b.append(has);
-    marks.push(() => { const n = game.bag[item] ?? 0; has.textContent = n && isLoose(item) ? `${n}` : ''; });
+    marks.push(() => { b.hidden = isOnTrial(item) && !trial.on; const n = game.bag[item] ?? 0; has.textContent = n && isLoose(item) ? `${n}` : ''; });
     return b;
   };
   /** Below the tooltip of something that people make: what goes into it. */
@@ -68,12 +68,12 @@ export function craftPage(app: App) {
   // ---- what is new, which the line at the top offers (ui/newer.ts) ----
   onTryCraft(f => {
     about = f; chosen = isRecipeId(f.recipe) ? f.recipe : null;
-    asks({ empty: true }); asks({ give: readBag(f.bag) }); if (f.book) asks({ book: true }); know(f.stage ?? 3); shrineFor(f); if (REST === null) app.say(f.line); clearView(); mark(); opens(f);
+    asks({ gathers: f.gathers === true }); asks({ empty: true }); asks({ give: readBag(f.bag) }); if (f.book) asks({ book: true }); know(f.stage ?? 3); shrineFor(f); if (REST === null) app.say(f.line); clearView(); mark(); opens(f);
   });
   marks.push(() => askAbout(about && { id: about.id, says: about.name })); onAnswered(mark);
 
   // ---- recipes ----
-  const every = inOrder(recipesOf(game.gear)), upTo = (s: Stage) => every.filter(id => stageOf(id) <= s);
+  const every = inOrder(recipesOf(game.gear, true)), isHere = (id: RecipeId) => trial.on || !isRecipeOnTrial(id), upTo = (s: Stage) => every.filter(id => stageOf(id) <= s && (about?.gathers || !isRecipeOnTrial(id)));
   const know = (to: Stage) => {
     stage = to;
     const ids = upTo(to);
@@ -86,7 +86,7 @@ export function craftPage(app: App) {
   const stages = row('You know the recipes of', ...([0, 1, 2, 3] as const).map(s => pressed(button(STAGES[s], () => know(s)), () => stage === s)));
   const pockets = row('Click one to get what it takes', ...every.map(id => {
     const { makes } = RECIPES[id], b = pictured(makes, () => { chosen = id; asks({ give: missing(id) }); mark(); }, `What ${ITEMS[makes].name} takes`);
-    marks.push(() => { takes(b, RECIPES[id].needs); b.hidden = stageOf(id) > stage; });
+    marks.push(() => { takes(b, RECIPES[id].needs); b.hidden = stageOf(id) > stage || !isHere(id); });
     return pressed(b, () => chosen === id);
   }));
   const needs = document.createElement('div'), lots = button('Five times as much', () => { if (chosen) asks({ give: Object.fromEntries(listItems(RECIPES[chosen].needs).map(([item, n]) => [item, n * 5])) }); });
@@ -100,7 +100,7 @@ export function craftPage(app: App) {
   // ---- tools, materials and equipment ----
   const tool = (item: ItemId) => pressed(pick(item, () => asks({ tool: item })), () => (game.bag[item] ?? 0) > 0);
   const tools = inside(row('Axe', ...TOOLS.axe.map(tool)).part, row('Pickaxe', ...TOOLS.pick.map(tool)).part, row('Pail and wand', ...[...TOOLS.pail, ...TOOLS.wand].map(tool)).part);
-  const all = itemsOf(game.gear), used = new Set(every.flatMap(id => listItems(RECIPES[id].needs).map(([item]) => item)));
+  const all = itemsOf(game.gear, true), used = new Set(every.flatMap(id => listItems(RECIPES[id].needs).map(([item]) => item)));
   const loose = (title: string, some: readonly ItemId[], n = SOME) => row(title, ...some.map(item => pick(item, () => give(item, n)))).part;
   const ready: readonly ItemId[] = [...DISH_IDS, FINE_SALAD], things = all.filter(id => isLoose(id) && !isShining(id) && !isPatch(id) && !ready.includes(id));
   const empty = button('Empty the bag', () => asks({ empty: true }));
@@ -109,6 +109,10 @@ export function craftPage(app: App) {
     loose(`Materials, ${SOME} for each click`, things.filter(id => itemInfo(id).group === 'materials')), loose('Plants and seeds', things.filter(id => itemInfo(id).group === 'plants')), loose('Gems', things.filter(id => itemInfo(id).group === 'gems')),
     loose('From bosses', all.filter(id => used.has(id) && itemInfo(id).group === 'tools' && !isRecipeId(id)), 1), loose('To place', all.filter(id => itemInfo(id).use && itemInfo(id).group === 'tools'), 1));
   const equipment = inside(...WEAR_SLOTS.map(slot => [slot, all.filter(id => wearOf(id) === slot)] as const).filter(([, some]) => some.length).map(([slot, some]) => loose(WEAR[slot], some, 1)), more('Patches', loose('', all.filter(isPatch), 1)));
+
+  // ---- the levels of the professions ----
+  const levelsOf = (craft: Craft) => { const to = (level: number, almost?: true) => { asks({ craft, level, ...(almost && { almost }) }); setTimeout(mark, 200); }, now = () => levelAt(craft, learned[craft]);
+    const { part } = row(`Your ${CRAFTS[craft].name.toLowerCase()} level`, ...FROM[craft].map((_, i) => pressed(button(`${i + 1}`, () => to(i + 1)), () => now() === i + 1)), button('Almost the next', () => { if (now() < topOf(craft)) to(now(), true); })); marks.push(() => { part.hidden = !craftsHere().includes(craft); }); return part; };
 
   // ---- cooking ----
   const cooking = inside(
@@ -121,8 +125,10 @@ export function craftPage(app: App) {
     })).part,
     loose(`Ingredients and spices, ${SOME} for each click`, SPICE_IDS), loose('Ready to eat', ready, 1),
     row('Recipe book', button('Show every dish', () => asks({ dishes: 'all' })), button('All but one', () => asks({ dishes: 'almost' })), button('Empty it', () => asks({ dishes: 'none' }))).part,
-    row('Your cooking level', ...COOKS.map((_, i) => pressed(button(`${i + 1}`, () => { asks({ cook: i + 1 }); setTimeout(mark, 200); }), () => cookLevel(cookbook.learned) === i + 1))).part,
+    levelsOf('cooking'),
     row('What a dish does in a fight', button('Call an enemy', () => asks({ foe: true }))).part);
+
+  const outside = inside(...CRAFT_IDS.filter(craft => craft !== 'cooking').map(levelsOf));
 
   // ---- the place ----
   const place = inside(
@@ -147,7 +153,7 @@ export function craftPage(app: App) {
   foot(sends.element); told = sends.again;
   section({ id: 'recipes', name: 'Recipes', side: 'right', element: inside(stages.part, pockets.part, inside(needs, lots)) });
   section({ id: 'cooking', name: 'Cooking', side: 'right', element: cooking });
-  section({ id: 'tools', name: 'Tools', side: 'right', element: tools });
+  section({ id: 'tools', name: 'Tools', side: 'right', element: inside(tools, outside) });
   section({ id: 'materials', name: 'Materials', side: 'right', element: materials });
   section({ id: 'equipment', name: 'Equipment', side: 'right', element: equipment });
   if (about && TEST === about.id) opens(about);
@@ -158,7 +164,8 @@ export function craftPage(app: App) {
       if (started) return;
       setTimeout(() => {
         started = true;
-        if (stage !== 3) know(stage);
+        if (about?.gathers) asks({ gathers: true });
+        if (stage !== 3 || about?.gathers) know(stage);
         // A test link fills the bag before anyone arrives. A page made with `npm run try` does it here.
         if (__TRY__ && about) asks({ give: readBag(about.bag) });
         if (about) shrineFor(about);
