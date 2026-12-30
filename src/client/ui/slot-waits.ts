@@ -64,4 +64,6 @@ export class SlotWaits {
     }
     old.waits = waits;
   }
+  /** It can't be used just now, and somebody tried. */
+  refuse(slot: HTMLElement | WearSlot | 'right') { this.shown.get(slot)?.slot.animate([0, -5, 5, -4, 3, 0].map(x => ({ transform: `translateX(${x}px)` })), 260); }
 }
