@@ -209,7 +209,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Whom each click of a weapon is for (enemies, friends or both), and the protection from shields (`/?test=weapon-targets`) | `../clicks.ts` for the targets, `../helping.ts` for the numbers, `helping.ts`, `aid.ts`, `healing.ts` | `healing.ts` | sliders in `combat.ts` |
 | Life Steal, critical hits and finishing blows from patches, only in the world `gear` | `keen.ts` | | |
 | Tank and healer, only in the world `gear`: grudges, taunt, shield, healing weapons | `grudges.ts`, `shield.ts`, `guard.ts`, `healing.ts`, `glow.ts` | `guard.ts`, `healing.ts` | |
-| The thrown Silver Shield, only in the world `gear` | `shield-throw.ts` | `shield-flight.ts` | |
+| The right click of both shields, which throws them, and the Silver Shield's pull (`/?test=shield-fetch`), only in the world `gear` | `shield-throw.ts` | `shield-flight.ts` | |
 | What an item that left the game was made of, given back | `../gone-items.ts`, `given-back.ts` | | |
 | Newer weapons, only in the world `gear`: the bow, the Wooden Greatsword, and the second tier. `WORLD=gear SHOW=offhands npm run try` has all of them to try | `bow.ts`, `greatsword.ts`, `tiers.ts`, `cloud-staff.ts`, `storm-staff.ts`, `spear.ts`, `twirl.ts` | the same names, `bow-pose.ts`, shapes in `client/view/gear/second-tier.ts`, their metal in `dawnsilver.ts` | |
 | The Silver Throwing Knives, an off-hand for doing damage, only in the world `gear` | `offhands.ts` | `offhands.ts`, shape in `client/view/gear/offhands.ts` | the count on the slot in `abilities.ts` |

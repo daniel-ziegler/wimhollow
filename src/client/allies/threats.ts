@@ -41,10 +41,10 @@ export interface Threat {
   mark: Mark;
   /** When it began to show, when it hurts, and until when. */
   shows: number; lands: number; until: number;
-  /** Whose blow it is, if a shield can stop it. */
+  /** Whose blow it is, if it is somebody's. */
   foe: number | null;
   /** About how much it hurts. */
-  harm: number; /** One of a boss's swings as it runs after them: walking away doesn't help, so a tank holds the shield up even if that only halves it. */ swing?: boolean;
+  harm: number; /** One of a boss's swings as it runs after them: walking away doesn't help, so a tank takes it. */ swing?: boolean;
 }
 type Strike = Pick<Threat, 'mark' | 'lands' | 'harm'> & { until?: number };
 

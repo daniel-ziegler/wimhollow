@@ -3,6 +3,7 @@
 // None of them may make energy endless: a Swallow drinks once in a dash, however many it meets, and nothing here gives energy for using energy.
 import { ENERGY_PATCHES, RELEASES, SPIRIT } from '../spirit';
 import type { Adventure, Note } from '../adventure';
+import { STEP_MS } from '../config';
 import type { Player } from '../world';
 import { buildOf, FOR_NOW, type Build, type SlotBuild } from './build';
 import { enemiesNear, freeAt, isDown, KILLED, zap } from './combat';
@@ -15,6 +16,8 @@ import { hasPlenty, refill } from './spirit';
 const brimming = new WeakMap<Player, number>();
 /** Before a right click is paid: whether the Full Moon works for it. */
 export const brims = (adventure: Adventure, player: Player): boolean => !!buildOf(adventure, player).slots.weapon?.brims && hasPlenty(player);
+/** A right click that is still on its way out of the hand, such as a thrown shield, takes the Full Moon along until it is back. Called in every step of it. */
+export const brimsAlong = (adventure: Adventure, player: Player) => { if (adventure.now < (brimming.get(player) ?? 0)) brimming.set(player, adventure.now + 2 * STEP_MS); };
 export const keepsBrimming = (adventure: Adventure, player: Player) => { brimming.set(player, freeAt(adventure, player)); };
 /** Boards with a Full Moon or a Rush at work, so that each is made only once. */
 const lits = new WeakMap<Build, Map<string, Build>>();

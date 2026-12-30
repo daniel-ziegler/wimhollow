@@ -71,7 +71,7 @@ export const combat: StartScreen = app => {
   };
   /** Until when a beam stays on although nothing is held: a tap on the land brings one cast. */
   let stays = 0;
-  const begin = (now: number, at: { x: number; z: number } | null) => { fight.channel = true; if (!fight.isUp(app.game.you)) { fight.want(now); go(now, at); } };
+  const begin = (now: number, at: { x: number; z: number } | null) => { fight.channel = true; fight.want(now); go(now, at); };
   /** Your beam ends at once, and there is nothing to wait for before the next one. */
   const stop = () => { fight.channel = false; fight.letGo(app.game.you); app.ask('healing', { stop: true }); };
   /** What you punched with last, which says where the next punch aims. */
@@ -131,9 +131,9 @@ export const combat: StartScreen = app => {
       if (held.size && now - since > HOLD && free() && !fight.channels) fight.want(now, true);
       // It ends at once as the button is let go, and is back for whoever still holds it when they stand up again.
       if (fight.channels && held.size && !fight.channel && !fight.isDown && !clickless() && free()) begin(now, aim());
-      // It ends with the last heart, at a puzzle, and with another weapon in hand. A dash or a raised shield only breaks it off for a moment.
+      // It ends with the last heart, at a puzzle, and with another weapon in hand. A dash only breaks it off for a moment.
       if (fight.channel && ((!held.size && now > stays) || !fight.channels || fight.isDown || clickless())) stop();
-      if (fight.channel && free() && !fight.isUp(app.game.you)) fight.want(now, true);
+      if (fight.channel && free()) fight.want(now, true);
       // Whoever lets go in a dash, or while their shield is on its way, wants no more.
       if (!held.size && !fight.channel) fight.unwant();
       fight.points?.();
