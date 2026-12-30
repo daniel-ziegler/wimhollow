@@ -72,6 +72,7 @@ import { airOf, type Blade as WindBlade, type Wind } from '../wind/wind';
 import { drivenBy, Gashes, throwOff } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
 import type { FeatureView, Near, Scene } from './scene';
+import { Cuts } from './cuts';
 import { Stir } from './stir';
 import { stretch, stripMesh, type StripMesh } from './strip';
 import { tuneSpin, tuneSwings, type TrailLook } from './swing-knobs';
@@ -1038,6 +1039,7 @@ class CombatScene implements Scene {
   private readonly bits = new Bits();
   private readonly sparks = new BlowSparks();
   private readonly gashes = new Gashes();
+  private readonly cuts = new Cuts();
   private readonly marks;
   private readonly stir: Stir;
   private readonly wind: Wind;
@@ -1058,12 +1060,12 @@ class CombatScene implements Scene {
     coresOf(game).foe = id => this.foes.get(id)?.core ?? null;
     handsOf(game).foe = id => this.foes.get(id)?.hand ?? null;
     this.fight = fightOf(game); this.marks = hitsOf(game); this.marks.bits = this.bits; this.wind = airOf(game); this.wind.bits = this.bits;
-    this.stir = new Stir(game, this.fight, this.bits, this.sparks, (dir, tiles, now) => this.kicks(dir, tiles, now));
+    this.stir = new Stir(game, this.fight, this.bits, this.sparks, (dir, tiles, now) => this.kicks(dir, tiles, now), this.cuts);
     this.bits.mesh.onBeforeRender = (_renderer, _scene, camera) => { FACING.copy(camera.quaternion); };
     this.wave.mesh.renderOrder = 3;
-    this.group.add(this.wind.group, this.wave.mesh, this.bits.mesh, this.sparks.mesh, this.gashes.group, this.marks.mesh, ...this.stars.map(s => s.mesh));
+    this.group.add(this.wind.group, this.wave.mesh, this.bits.mesh, this.sparks.mesh, this.gashes.group, this.cuts.mesh, this.marks.mesh, ...this.stars.map(s => s.mesh));
   }
-  first() { const lane = new Lane('imp').mesh; lane.visible = true; return [lane, new Marks('imp', 1).group, new Streak().mesh, new Slash().mesh, ...this.wind.first()]; }
+  first() { const lane = new Lane('imp').mesh; lane.visible = true; return [lane, new Marks('imp', 1).group, new Streak().mesh, new Slash().mesh, new Cuts().mesh, ...this.wind.first()]; }
   onLand(land: ForestView) { this.stir.land = land; under.at = (x, z) => land.groundAt(x, z); }
   welcome() { this.fight.welcome(); this.wind.clear(); }
   get walkers() {
@@ -1089,12 +1091,12 @@ class CombatScene implements Scene {
       if (!foe) { this.foes.set(imp.id, foe = new Foe(imp, this.game)); this.group.add(foe.group); }
       foe.frame(imp, now, seconds);
     }
-    this.people(now, seconds, near);
+    this.stir.still(); this.people(now, seconds, near);
     // Friends often fight far away, which nobody here sees.
     for (const h of fight.happened) if (!('x' in h) || near(h.x, h.z, 2) || ('by' in h && h.by === you) || ('who' in h && h.who === you)) this.happen(h, now);
     const since = now - this.kick.at, push = since < 400 ? 1.6 * smooth(clamp(since / 60)) * Math.exp(-since / 70) : 0; // it sets off softly and only comes back, or it would tremble
     this.nudge.x = this.kick.x * push; this.nudge.z = this.kick.z * push;
-    this.stir.frame(now); this.wind.frame(now, seconds, FACING); this.bits.frame(seconds * fight.tempo); this.sparks.frame(seconds * fight.tempo); this.gashes.frame(now); this.marks.frame(seconds * fight.tempo, seconds, id => fight.imps.get(id));
+    this.stir.frame(now); this.cuts.frame(now); this.wind.frame(now, seconds, FACING); this.bits.frame(seconds * fight.tempo); this.sparks.frame(seconds * fight.tempo); this.gashes.frame(now); this.marks.frame(seconds * fight.tempo, seconds, id => fight.imps.get(id));
     const wave = (now - this.wave.at) / 260;
     this.wave.mesh.visible = wave < 1;
     this.wave.mesh.scale.setScalar((0.35 + 0.85 * out3(clamp(wave))) * this.wave.size); this.wave.mesh.material.opacity = 0.85 * (1 - clamp(wave)) ** 1.5;
@@ -1151,8 +1153,10 @@ class CombatScene implements Scene {
       held.slash.mesh.visible = false;
       const lingering = !busy && !down && swing !== undefined && msOf(swing, now) < moveIn(swing.weapon, swing.move).time + lingers(swing.weapon, swing.move);
       if (busy) {
-        const ms = msOf(swing, now), { contact } = moveIn(swing.weapon, swing.move);
-        this.stir.swing(person.id, shown, swing, held.was, ms, now, held.moves && (swing.turns || swing.weapon === 'storm_staff') ? at => { const { blade, spin = 0 } = held.moves!(at); return blade.yaw + spin; } : yawOf(swing.weapon, swing.move), elementsOf(this.game).made.get(person.id));
+        // In a tree or along a rock the blade drags for a moment. Only its picture does: `real` is the swing itself.
+        const real = msOf(swing, now), made = elementsOf(this.game).made.get(person.id), ms = this.stir.drag(person.id, shown, swing, held.was, real, now, () => (waysOf(swing.weapon) ? Slash.wind(swing, swing.weapon, fight.bigOf(person.id), shown, held.turn ?? swing.dir, swing.move, 0, held.from, held.fromBlade, held.moves, null, swing.turns ?? 0, null) : null), made), { contact } = moveIn(swing.weapon, swing.move);
+        this.stir.lagged(person.id, real - ms);
+        this.stir.swing(person.id, shown, swing, held.was, ms, now, held.moves && (swing.turns || swing.weapon === 'storm_staff') ? at => { const { blade, spin = 0 } = held.moves!(at); return blade.yaw + spin; } : yawOf(swing.weapon, swing.move), made);
         const before = held.was;
         held.was = ms;
         if (swing.weapon !== 'fists') {
@@ -1165,7 +1169,7 @@ class CombatScene implements Scene {
           if (taken < 1) { held.stance = each(held.from, held.stance, smooth(taken)); held.blade = blend(unwound(held.fromBlade, held.blade), held.blade, smooth(taken)); held.spin *= smooth(taken); hop *= smooth(taken); }
           // The head of the hammer scrapes over the ground.
           if (swing.weapon === 'bellringer' && held.blade !== blade && Math.floor(ms / 75) !== Math.floor(before / 75)) { const way = swing.dir + blade.yaw; this.bits.throw('dust', 1, shown.x + Math.sin(way) * 1.1, shown.z + Math.cos(way) * 1.1, way, 1, 1, DUST); }
-          if (!held.thrown && ms >= (kinOf(swing.weapon) === 'willow_bow' ? looseAt(swing.weapon, swing.move) : contact)) {
+          if (!held.thrown && real >= (kinOf(swing.weapon) === 'willow_bow' ? looseAt(swing.weapon, swing.move) : contact)) {
             held.thrown = true; this.land(person.id, shown, swing, now);
             // The sound comes right with the string, and doesn't wait for the server's word of the arrows.
             if (kinOf(swing.weapon) === 'willow_bow') fight.note({ t: 'bow', does: swing.weapon === 'ramhorn_bow' ? (['quick', 'twin', 'ray', 'fan'] as const)[swing.move]! : swing.move === 3 ? 'ray' : swing.move === 2 ? 'fan' : 'quick', by: person.id, x: shown.x, z: shown.z, dir: swing.dir, n: 1 });
@@ -1195,7 +1199,8 @@ class CombatScene implements Scene {
         const blade = blend(unwound(held.blade, POURING_BLADE), POURING_BLADE, t); held.blade = { ...blade, elev: blade.elev + shake, glow: 0.9 };
       } else if (lingering) {
         // The end of a swing stays for a moment, which gives the blow its weight. On trial it goes on living.
-        if (held.moves) { const { stance, blade, spin = 0, hop: jumped, more = null } = held.moves(msOf(swing, now)); held.was = msOf(swing, now); held.stance = stance; held.blade = swing.weapon === 'bellringer' ? grounded(stance, blade, swing.move >= 2 ? 0.2 : 0.33, jumped) : blade; held.spin = spin; hop = jumped; held.more = more; }
+        const ms = this.stir.drawn(person.id, swing, msOf(swing, now)); this.stir.lagged(person.id, msOf(swing, now) - ms);
+        if (held.moves) { const { stance, blade, spin = 0, hop: jumped, more = null } = held.moves(ms); held.was = ms; held.stance = stance; held.blade = swing.weapon === 'bellringer' ? grounded(stance, blade, swing.move >= 2 ? 0.2 : 0.33, jumped) : blade; held.spin = spin; hop = jumped; held.more = more; }
       } else if (!down && weapon === 'storm_staff' && fight.charging.has(person.id)) {
         // They haul it back further with every step (moves/storm-charge.ts).
         const ms = now - fight.charging.get(person.id)!, { stance, blade } = charging(ms, this.calm.matches), t = ease(mix(14, 30, clamp(ms / 300)));
@@ -1256,7 +1261,7 @@ class CombatScene implements Scene {
         if (look === undefined && Math.abs(wrap(to - held.turn)) < 0.04 && Math.abs(held.turns) < 0.6) held.turn = null;
       }
       if (swing && waysOf(swing.weapon) && !down && !element) {
-        const how = [swing.weapon, fight.bigOf(person.id), shown, held.turn ?? shown.facing, swing.move, msOf(swing, now), held.from, held.fromBlade, held.moves, person.id === this.game.you ? fight.lent : null, swing.turns ?? 0] as const;
+        const how = [swing.weapon, fight.bigOf(person.id), shown, held.turn ?? shown.facing, swing.move, this.stir.drawn(person.id, swing, msOf(swing, now)), held.from, held.fromBlade, held.moves, person.id === this.game.you ? fight.lent : null, swing.turns ?? 0] as const;
         if (wind.trail === 'today') held.slash.frame(...how); else { const blade = Slash.wind(swing, ...how, elementsOf(this.game).edges.get(person.id) ?? null); if (blade) this.wind.blade(person.id, { ...blade, ...(sends(swing) && (swing.weapon === 'cloud_staff' ? blastOf(this.game, swing, msOf(swing, now), shown, now, fight.bigOf(person.id), elementsOf(this.game).made.get(person.id) ?? []) : slashOf(this.game, swing, shown, now, fight.bigOf(person.id), elementsOf(this.game).made.get(person.id) ?? []))) }, now); }
       }
       // A finale begins with a turn of the whole body, over whatever the weapon does meanwhile.
