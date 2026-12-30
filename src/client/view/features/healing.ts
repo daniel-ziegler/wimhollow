@@ -64,6 +64,8 @@ function live(game: Game): Scene {
       return { shown: clamp((now - since) / REACHES) * (1 - clamp((now - (b.ended || b.at + b.ms + WAITS)) / LETS_GO)), wave: STAFF.pulses.map(p => (now - b.at - p.at * quick + WAVE) / WAVE).find(k => k >= 0 && k <= 1) ?? null };
     }, BLOOM_BEAM));
   };
+  /** Whose staff is on and finds nobody, so that nothing comes out of it. A puff waits until the staff points ahead, and at most READY milliseconds for the staff to be in their hands. */
+  const idle = new Set<number>(), fizzles = new Map<number, { at: number; part: number }>(), AHEAD = 170, READY = 600;
   const light = new StaffLight(), lit = new Map<number, number>(); group.add(light.group);
   /** The beam of a staff without life, and the glow at the tip of any that is on. */
   const glowing = (now: number, passed: number) => {
@@ -71,10 +73,12 @@ function live(game: Game): Scene {
     for (const who of game.people.keys()) {
       const swing = fight.swings.get(who), b = beams.get(who), on = (swing?.weapon === 'bloom_staff' && !swing.move) || (who === game.you && fight.channel);
       const much = clamp((lit.get(who) ?? 0) + passed / (on ? 50 : -110)), at = game.people.get(who)?.shown, tip = blossoms.get(who);
-      if (!much || !at || !tip) { lit.delete(who); continue; }
+      if (!at || !tip || (!much && !fizzles.has(who))) { lit.delete(who); continue; }
       lit.set(who, much);
       const element = elements.edges.get(who) ?? null, from = { x: at.x + tip.x, y: tip.y, z: at.z + tip.z }, to = b?.last ? { ...b.last, y: b.to === null && b.foe !== null && b.foe <= 0 ? 0.9 : 0.6 } : null;
-      light.glow(who, element, from, much, now, passed);
+      const tries = fizzles.get(who);
+      if (tries && now >= tries.at) { fizzles.delete(who); if (now - tries.at < READY) { light.fizzle(who, from, now, tries.part); fight.note({ t: 'fizzle', who, part: tries.part }); } }
+      light.glow(who, element, from, idle.has(who) ? much * light.sputter(who, now) : much, now, passed);
       if (!b || !to || heals(who, b)) continue;
       const quick = b.ms / WEAPONS.bloom_staff.moves[0].time, stays = 1 - clamp((now - (b.ended || b.at + b.ms + WAITS)) / LETS_GO), shown = clamp((now - b.since) / REACHES);
       const nth = STAFF.pulses.findIndex(p => { const k = (now - b.at - p.at * quick + WAVE) / WAVE; return k >= 0 && k <= 1; }), wave = nth < 0 ? null : (now - b.at - STAFF.pulses[nth]!.at * quick + WAVE) / WAVE, big = nth === STAFF.pulses.length - 1;
@@ -156,7 +160,7 @@ function live(game: Game): Scene {
   };
   return {
     group, first: () => [new THREE.Sprite(written('+1')), ...light.first(), new LittleFlowers().group],
-    welcome() { for (const c of counts.splice(0)) group.remove(c.sprite); beams.clear(); pulsed.clear(); glows.clear(); tended.clear(); guarded.clear(); flowers.clear(); },
+    welcome() { for (const c of counts.splice(0)) group.remove(c.sprite); beams.clear(); idle.clear(); fizzles.clear(); pulsed.clear(); glows.clear(); tended.clear(); guarded.clear(); flowers.clear(); },
     news(news) {
       const m = news as HealingNews, now = performance.now();
       if ('well' in m) for (const [who, health, most] of m.well) { const person = game.people.get(who); if (person) person.well = health / most; }
@@ -174,12 +178,15 @@ function live(game: Game): Scene {
       }
       else if ('flowers' in m) { elements.life.push(fx => fx.wisps('life', seen(m.flowers), m.reach, Math.round(BURST.wisps), BURST.lasts, { big: BURST.big, out: true })); grow(m.flowers, m.reach, BURST.flowers, BURST.bloom, BURST.stands); }
       else if ('turns' in m) {
+        idle.delete(m.turns);
         const b = beams.get(m.turns), swing = fight.swings.get(m.turns);
         if (b && !b.ended) { if (!ahead(m.turns, now)) { b.to = m.to; b.foe = m.foe; } }
         else if (!b && swing) beams.set(m.turns, { to: m.to, foe: m.foe, at: swing.at, since: now, ms: WEAPONS.bloom_staff.moves[0].time / swing.quick, ended: 0, drawn: false, last: null });
       }
       else if ('beam' in m) {
         const had = beams.get(m.beam), { to, foe } = had && !had.ended && ahead(m.beam, now) ? had : m, goes = had !== undefined && !had.ended && had.to === to && had.foe === foe;
+        // It is on whoever holds it when it finds nobody else. Only Life heals them, and only if they are hurt.
+        if (m.to === m.beam && !(elements.edges.get(m.beam) === 'life' && (game.people.get(m.beam)?.well ?? 1) < 1)) { idle.add(m.beam); fizzles.set(m.beam, { at: now + AHEAD, part: 1 }); } else idle.delete(m.beam);
         if (m.to !== m.beam) beams.set(m.beam, { to, foe, at: now, since: goes ? had.since : now, ms: m.ms, ended: 0, drawn: goes && had.drawn, last: goes ? had.last : null }); else beams.delete(m.beam);
       }
     },
@@ -189,9 +196,11 @@ function live(game: Game): Scene {
       for (const [who, swing] of fight.swings) {
         if (swing.weapon !== 'bloom_staff' || swing.move) continue;
         const ms = msOf(swing, now), n = STAFF.pulses.filter(p => p.at <= ms).length, had = pulsed.get(who) ?? 0;
-        if (n > had) { fight.note({ t: 'pulse', who, n: n - 1 }); shoot(who, n - 1); }
+        if (n > had && idle.has(who)) { if (n === 2) fizzles.set(who, { at: now, part: 0.5 }); }
+        else if (n > had) { fight.note({ t: 'pulse', who, n: n - 1 }); shoot(who, n - 1); }
         pulsed.set(who, n);
       }
+      for (const who of idle) if (!game.people.has(who) || (!fight.swings.has(who) && !lit.has(who) && !fizzles.has(who))) idle.delete(who);
       for (const who of pulsed.keys()) if (!fight.swings.has(who)) pulsed.delete(who);
       for (const [who, b] of beams) {
         const at = target(b), me = game.people.get(who)?.shown;

@@ -145,6 +145,8 @@ export type Happening =
   | { t: 'cast' | 'taunt' | 'healed'; who: number }
   /** One of the three pulses of a Wooden Staff, from 0. */
   | { t: 'pulse'; who: number; n: number }
+  /** It is on and finds nobody, so that nothing comes out of it. part: 1 as it begins, and less while it goes on. */
+  | { t: 'fizzle'; who: number; part: number }
   /** A fireball that someone threw goes off. */
   | { t: 'boom'; x: number; z: number }
   /** Something heavy comes down. */
