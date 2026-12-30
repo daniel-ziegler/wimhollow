@@ -2,6 +2,7 @@
 // so that the others get them.
 // Between two nets it throws rocks. Whoever walks up to it makes it run, and it soon runs out of breath.
 import { castNet, castRock, isNetted, mayNet, mayRock, NET, ROCK } from '../nets';
+import { isScary, SIGNS } from './dread';
 import { QUICK, type Kind } from './kind';
 import { moreOf } from './more';
 
@@ -61,6 +62,11 @@ export const NETTER: Kind = Object.defineProperties({
         if (t < SNARE.wind * (imp.mad ? QUICK : 1)) return true;
         memory.ready = now + SNARE.again / haste; memory.rest = SNARE.rests;
         castNet(adventure, imp, who, blow(NET.damage), reach);
+        // An Elite throws one at the next as well, but never at the last one who is free.
+        if (isScary(imp)) {
+          const free = [...adventure.players.values()].filter(p => p !== who && may(p) && far(p) < SNARE.far + 2 && !isNetted(adventure, p));
+          for (const p of free.filter(p => mayNet(adventure, p)).sort((a, b) => far(a) - far(b)).slice(0, Math.min(SIGNS.netter.at - 1, free.length - 1))) castNet(adventure, imp, p, blow(NET.damage), reach);
+        }
         set('pounce');
         return true;
       // The same with a rock.

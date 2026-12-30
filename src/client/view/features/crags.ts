@@ -27,6 +27,7 @@ import { Fissures } from './fissure';
 import { biteOf, coatShape } from './fleecer-figure';
 import { ROCK } from './moletain-figure';
 import { CLOSERS } from '../../../rules/features/kinds/closers';
+import { isScary, SIGNS } from '../../../rules/features/kinds/dread';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import type { FeatureView, Scene } from './scene';
 import { LAND } from './land-marks';
@@ -269,7 +270,7 @@ function live(game: Game): Scene {
     if (state === 'toot') air.burst({ element: 'wind', x, z, from: 0.5, far: toot.reach * (kindOf(imp).power?.reach ?? 1) + 0.7, at, ends: at + toot.blows });
     // It blows ahead, and flies the other way.
     else if (state === 'spring') air.burst({ element: 'wind', x, z, from: 0.5, far: 4.2, at, ends: at + 620, dir: imp.facing, half: 0.5 });
-    else air.burst({ element: 'wind', x, z, from: 0.35, far: 3, at, ends: at + (state === 'crouch' ? CLOSERS.oompaw.wind : toot.breath) / pace, by: imp, inward: true, air: 0.8, things: 0.8 });
+    else { const pulls = state === 'brace' && isScary(imp); air.burst({ element: 'wind', x, z, from: 0.35, far: pulls ? SIGNS.oompaw.far : 3, at, ends: at + (state === 'crouch' ? CLOSERS.oompaw.wind : toot.breath) / pace, by: imp, inward: true, air: pulls ? 1.6 : 0.8, things: pulls ? 1.6 : 0.8 }); }
   }
 
   const burst = (list: Bit[], x: number, y: number, z: number, count: number, speed: number, size: number, life: number) => { for (let i = 0; i < count; i++) { const a = Math.random() * TAU, v = speed * (0.4 + Math.random() * 0.7); list.push({ x, y, z, vx: Math.sin(a) * v, vy: speed * (0.4 + Math.random() * 0.8), vz: Math.cos(a) * v, at: performance.now(), life: life * (0.7 + Math.random() * 0.6), size: size * (0.6 + Math.random() * 0.8) }); } };
