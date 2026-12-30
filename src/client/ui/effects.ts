@@ -132,7 +132,7 @@ export const isWait = ({ does, when, next }: Effect) => does.k === 'stat' && !wh
 /** What gear pays that lies where a patch has its red arrow. */
 export const priceEffect = (slot: WearSlot): Does => (slot === 'weapon' ? stat('both', PRICE.stronger) : slot === 'pendant' && SPIRIT.on ? stat('flow', 1 / PRICE.wait - 1) : stat('cooldown', PRICE.wait - 1));
 const PAYS: Effect = { at: 'back', does: { k: 'by', of: [['weapon', priceEffect('weapon')], ['boots', priceEffect('boots')], ['pendant', { k: 'stat', stat: 'flow', by: 1 / PRICE.wait - 1 }]] } };
-/** On the patch itself the gear at its green arrow stands in front, by its Special, instead of "On Trigger". */
+/** On the patch itself the gear at its green arrow stands in front, by its Ability, instead of "On Trigger". */
 const bySpecial = (e: Effect): Effect => (e.when === 'trigger' || typeof e.when === 'object' && 'nth' in e.when && e.when.of ? { ...e, special: true } : e);
 
 /** What a triggered patch gives the piece in front of it. much: with its Efficacy. */
