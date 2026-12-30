@@ -4,7 +4,7 @@ import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { kindOf } from '../../../rules/features/kinds';
 import { AMBUSH, CUB } from '../../../rules/features/kinds/cub';
-import { CHASE, pawOf, REND, warnOf } from '../../../rules/features/kinds/thistle-cub';
+import { CHASE, lockOf, pawOf, REND, warnOf } from '../../../rules/features/kinds/thistle-cub';
 import { reactsFor, springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { ball, softBrow, even, eye, MARK, onEgg, petal, spot, type Egg } from '../face';
@@ -209,7 +209,9 @@ export class CubFigure {
       // Your back is turned! Lower still, and a fast wiggle.
       case 'peek': if (rears) {
         // Its paw comes up while it still runs, and is held there for a moment.
-        const e = out3(clamp(imp.t / (CHASE.wind - CHASE.lock))), held = imp.t > CHASE.wind - CHASE.lock;
+        const until = warnOf(imp.form) - lockOf(imp.form), e = out3(clamp(imp.t / until)), held = imp.t > until;
+        // The big one: it sinks onto its back paws, swells up and trembles, and then holds quite still for a moment before it tears.
+        if (imp.form === REND) { swing = 0.25 * run; y = -0.1 * e + (held ? 0.05 : 0); pitch = -0.78 * e; turn = 0.95 * e + (held ? 0 : Math.sin(t * 46) * 0.05 * e); nod = 0.6 * e; paw = 1.25 * e; reach = 0.5; air = 0.6 * e; flare = 0.46 * e; lash = 1.4; mood = 'fierce'; hot = held ? 0.8 : 0.35 * e * (0.6 + 0.4 * Math.sin(t * 24)); break; }
         swing = 0.7 * run; y = 0.05 + 0.09 * e; pitch = -0.5 * e; turn = 0.55 * e; nod = 0.34 * e; paw = e; reach = 0.35; air = 0.45 * e; flare = 0.24 * e; lash = 1.1; mood = 'fierce'; hot = held ? 0.5 : 0.18 * e;
         break;
       } else { const e = clamp(imp.t / 120); y = -0.07 - 0.02 * e; pitch = 0.3 + 0.06 * e; nod = -0.34 - 0.06 * e; turn = Math.sin(t * 42) * 0.15 * e; flare = 0.1 + 0.12 * e; lash = 1.1; mood = 'fierce'; if (imp.mad) hot = 0.35 * e * (0.5 + 0.5 * Math.sin(t * 30)); break; }

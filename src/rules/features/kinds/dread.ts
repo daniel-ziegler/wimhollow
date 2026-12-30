@@ -40,8 +40,9 @@ export const breathes = ({ memory }: { readonly memory: Record<string, number> }
 export const SIGNS = {
   /** The thistle imp leaps after whoever backed away from its slashes, as it does at people who shoot at it (closers.ts), and again only after so long. */
   imp: { again: 3000 },
-  /** The last slash of the cub tears far ahead of it: so many times as far and only so wide, shown this much longer, and it lunges along. */
-  cub: { far: 1.9, arc: 0.4, shows: 150, lunge: 13 },
+  /** The last slash of the cub tears far ahead of it: so many times as far and only so wide, shown this much longer, and it lunges along. That one is what hurts: it takes `hits` times as much, and for the last `lock` it doesn't turn any more. While it draws back for it, it goes on at `creeps` of its speed.
+   * Its slashes before that, while it runs along, take only `quick` of the usual, and it draws back for each this much `longer`. */
+  cub: { far: 1.9, arc: 0.4, shows: 420, lunge: 13, hits: 1.9, lock: 240, quick: 0.5, longer: 130, creeps: 0.35 },
   /** The Thistlurk whirls this much further, and straight back the same way. */
   thistlurk: { longer: 1.25 },
   /** The Grumblehive throws at so many people at once. */
@@ -69,6 +70,8 @@ export const NICKS = {
   by: { veteran: { harm: 5, every: 1500 }, elite: { harm: 12, every: 900 }, master: { harm: 14, every: 820 }, champion: { harm: 16, every: 740 } } as { [K in TierId]?: Nick },
   /** It draws back for so long, and then hits whoever was within `near` of its edge and has not got further than `slack` past that. */
   draws: 210, near: 1.35, slack: 0.8,
+  /** Kinds that take only this part of it, because they are at people without a pause already. */
+  less: { cub: 0.5 } as { [K in ImpKind]?: number },
   /** These shoot instead, at anyone it can see within `far` and not only at whom it goes for, and what they shoot finds them at so many tiles a second. */
   shoots: new Set<ImpKind>(['bellstilt', 'hive', 'netter', 'oompaw']) as ReadonlySet<ImpKind>, far: 8, speed: 15,
 };

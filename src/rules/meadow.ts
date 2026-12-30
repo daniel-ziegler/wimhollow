@@ -9,9 +9,9 @@ const SIZE = 64, MIDDLE = { x: SIZE / 2, z: SIZE / 2 };
 export const FERNS = { x: 14, z: 46 };
 /** A pond beside them, for what blows do to water. Whoever stands between the two has both in the picture. */
 const POND = { x: 23.6, z: 49.2, radius: 2.9 };
-/** Two trees and two bushes on the other side of the pond, for what falls out of them when they are struck. Only in the world `grove`: the pictures of trees make every page slower to open. */
-const GROVE: readonly Scenery[] = ([['oak', 26.4, 44.4, 1], ['oak', 29.6, 47.6, 0.9], ['bush', 24.2, 45.4, 1.1], ['bush', 28.4, 49.4, 1.2]] as const)
-  .map(([kind, x, z, size], i) => ({ id: 900_001 + i, kind, x, z, radius: kind === 'oak' ? 0.36 : 0.5, size }));
+/** Two trees, a rock and two bushes on the other side of the pond, for what falls out of them when they are struck, and what a blade does in bark and stone. Only in the world `grove`: the pictures of trees make every page slower to open. */
+const GROVE: readonly Scenery[] = ([['oak', 26.4, 44.4, 1], ['oak', 31.5, 44, 0.9], ['bush', 24.3, 44.2, 1.1], ['bush', 28.4, 49.4, 1.2], ['rock', 25, 46.2, 1.1]] as const)
+  .map(([kind, x, z, size], i) => ({ id: 900_001 + i, kind, x, z, radius: kind === 'oak' ? 0.36 : kind === 'rock' ? 0.48 : 0.5, size }));
 /** wet: with the pond. Lands that are made out of this one have water of their own. grown: with the trees too. */
 export function meadow(wet = false, grown = false): WorldMap {
   const { wild, solids: _, ...land } = withoutLake(forest(20261227, SIZE), MIDDLE);

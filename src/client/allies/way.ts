@@ -10,6 +10,11 @@ export function isStraight(land: Land, from: Spot, to: Spot): boolean {
   for (let i = 1; i < parts; i++) if (!land.canWalk(from.x + (to.x - from.x) * i / parts, from.z + (to.z - from.z) * i / parts)) return false;
   return true;
 }
+/** Where somebody can turn up next to a person: only where one could walk straight to them, never past a wall or down a cliff. */
+export function beside(land: Land, { x, z }: Spot, nth: number): Spot {
+  for (const [a, b] of [[1.4, 1], [-1.4, 1], [1.4, -0.6], [-1.4, -0.6], [0, 1.4], [0, -1.4], [0.8, 0], [-0.8, 0]] as const) { const at = { x: x + (nth % 2 ? a : -a), z: z + b }; if (land.isFree(at.x, at.z) && isStraight(land, { x, z }, at)) return at; }
+  return { x, z };
+}
 /** Where to go first on the shortest way to within `near` of a spot, or null when there is none nearby. It is as far along that way as one can walk straight. */
 export function wayTo(land: Land, from: Spot, to: Spot, near: number, most = 6000): Spot | null {
   const key = (i: number, j: number) => i * 10_000 + j, spot = (k: number): Spot => ({ x: Math.floor(k / 10_000) * STEP, z: k % 10_000 * STEP }), first = key(Math.round(from.x / STEP), Math.round(from.z / STEP));

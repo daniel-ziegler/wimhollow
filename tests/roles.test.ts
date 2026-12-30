@@ -57,6 +57,7 @@ function meadow(map = OPEN) {
     /** An enemy that stands still, and never dies of what these tests do. */
     imp(x: number, z: number) { const imp = spawnFoe(adventure, 'cub', x, z)!; imp.hp = 1000; imp.state = 'hurt'; return imp; },
     run(ms: number, each = () => {}) { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; each(); world.step(STEP_MS); adventure.step(); } },
+    now: () => now,
     punch: (player: Player, dir: number, at?: Player) => ask(player, 'combat', { punch: dir, seen: now, ...(at && { at: [at.x, at.z] }) }),
     news: (feature: string) => heard.flatMap(m => (m.t === 'news' && m.feature === feature ? [m.news as Record<string, unknown>] : [])),
     learned: () => heard.flatMap(m => (m.t === 'learned' ? [m.recipe] : [])),
@@ -210,6 +211,26 @@ describe('the shield', () => {
     m.run(5000); send(); m.run(STEP_MS); hold(false); m.run(1000); expect(isUp()).toBe(false);
     hold(true); m.run(500); layDown(m.adventure, ada, 1000, 0); m.run(1500); expect(isUp()).toBe(false);
     hold(true); expect(isUp()).toBe(true); m.adventure.take(ada, { acorn_shield: 1 }); m.run(100); m.adventure.give(ada, { acorn_shield: 1 }); m.run(500); expect(isUp()).toBe(false);
+  });
+});
+
+describe('the flying slash of the Silver Sword', () => {
+  afterEach(() => { SPIRIT.on = false; });
+  /** Presses once with an enemy that far to the right, and says whether it was hit. */
+  const meets = (right: number, on: number, foe: Parameters<typeof spawnFoe>[1] = 'cub', walks = 0, late = 0) => {
+    SPIRIT.on = true; const m = meadow(), ada = m.join('Ada', X, Z, 'moonsliver', 'yellow_pendant'); for (const wear of ['moonsliver', 'yellow_pendant'] as const) m.ask(ada, 'gear', { wear }); m.run(300);
+    const imp = spawnFoe(m.adventure, foe, X, Z)!; let x = X - right - walks * 0.7; Object.assign(imp, { hp: 1000, x, z: Z + on });
+    const stays = () => { x += walks * STEP_MS / 1000; Object.assign(imp, { state: 'hurt', x, z: Z + on }); };
+    m.run(700, stays); m.ask(ada, 'abilities', { press: 'offhand', dir: 0, seen: m.now() - late }); m.run(700, stays);
+    return imp.hp < 1000;
+  };
+  it('hits a wide enemy at its edge, and nobody behind', () => {
+    expect(meets(1.8, 2)).toBe(true); expect(meets(2.6, 2)).toBe(false); expect(meets(0, -0.6)).toBe(false);
+    expect(meets(2.1, 2, 'barkguard')).toBe(true); expect(meets(2.1, 2)).toBe(false);
+  });
+  it('hits whoever runs where the player saw them', () => {
+    // 200 ms behind, somebody who runs to the right is still in it on the screen.
+    expect(meets(1.0, 2, 'cub', -4, 200)).toBe(true); expect(meets(1.0, 2, 'cub', -4, 0)).toBe(false);
   });
 });
 
@@ -676,24 +697,24 @@ describe('cutting wood', () => {
     ada.x = X + 1.2; m.run(11 * MINUTES); expect(land.felled.has(1)).toBe(true);
     for (const who of [ada, bo, idle]) who.x = X - 3; m.run(3000); expect(land.felled.has(1)).toBe(false);
   });
-  it('gives a rare tree once to everyone close by, and it grows back', () => {
+  it('gives a rare tree once to everyone close by', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'axe_silver'), idle = m.join('Bo', X + 5, Z), away = m.join('Cy', X + 25, Z), tree = m.adventure.add('rare_tree', X + 1.4, Z, { wood: 'golden' }), blow = { tree: -tree.id, off: 0, long: 500 };
-    const has = () => [ada, idle, away].map(who => m.adventure.bag(who).golden_wood ?? 0);
-    for (let i = 0; i < 60 && !tree.state.gone; i++) { m.run(900); m.ask(ada, 'chopping', blow); }
-    expect(tree.state.gone).toBe(true);
+    const has = () => [ada, idle, away].map(who => m.adventure.bag(who).golden_wood ?? 0), stands = () => m.adventure.things.has(tree.id);
+    for (let i = 0; i < 60 && stands(); i++) { m.run(900); m.ask(ada, 'chopping', blow); }
+    expect(stands()).toBe(false);
     const had = has(); expect(had[0]).toBeGreaterThan(0); expect(had[1]).toBeGreaterThan(0); expect(had[2]).toBe(0);
     m.run(900); m.ask(ada, 'chopping', blow); expect(has()).toEqual(had);
-    ada.x = X - 3; m.run(31 * MINUTES); expect(tree.state.gone).toBe(false);
   });
-  it('leaves whoever is too slow at a rare tree, but not two friends, and waits longer the next time', () => {
-    // Blows that are good but never perfect, each so many milliseconds after the last.
-    const long = 570, { right, gold } = windowsOf(long, 'moon', 'axe_rose'), off = (right + gold) / 2;
-    const goes = (apart: number, many: number, fled = 0) => {
-      const m = meadow(); setGathering(m.adventure, true); const tree = m.adventure.add('rare_tree', X + 1.4, Z, { wood: 'moon', fled }), all = ['Ada', 'Bo'].slice(0, many).map((name, i) => m.join(name, X, Z + i * 0.5, 'axe_rose'));
-      for (let t = 0; t < 120_000 && !tree.state.gone && !m.news('chopping').some(n => 'fled' in n || 'work' in n && (n.work as unknown[]).length); t += apart) { m.run(apart); for (const who of all) m.ask(who, 'chopping', { tree: -tree.id, off, long }); }
-      return tree.state.gone;
+  it('gives a rare tree to nearly perfect play or to friends, and leaves everyone else', () => {
+    // Every so many blows are perfect, and the others only good.
+    const long = 570, { right, gold } = windowsOf(long, 'moon', 'axe_rose'), good = (right + gold) / 2;
+    const goes = (perfect: (nth: number) => boolean, many: number) => {
+      const m = meadow(); setGathering(m.adventure, true); const tree = m.adventure.add('rare_tree', X + 1.4, Z, { wood: 'moon' }), all = ['Ada', 'Bo'].slice(0, many).map((name, i) => m.join(name, X, Z + i * 0.5, 'axe_rose'));
+      for (let nth = 0; nth < 120 && m.adventure.things.has(tree.id); nth++) { m.run(950); for (const who of all) m.ask(who, 'chopping', { tree: -tree.id, off: perfect(nth) ? 0 : good, long }); }
+      return m.news('chopping').some(n => 'fell' in n);
     };
-    expect([goes(950, 1), goes(950, 2), goes(950, 1, 3)]).toEqual([false, true, true]);
+    const half = (nth: number) => nth % 2 === 0;
+    expect([goes(() => true, 1), goes(half, 1), goes(half, 2)]).toEqual([true, false, true]);
   });
   it('never grows back into what people built, and leaves alone what was felled for good', () => {
     const m = meadow(GROVE), { land } = m.adventure, ada = m.join('Ada', X, Z, 'axe_silver');

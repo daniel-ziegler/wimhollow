@@ -47,7 +47,7 @@ export const ownStops = (weapon: WeaponName, hits: number): number[] => { const 
 export const SLOWDOWN = 0.2;
 export const slowdown = { now: SLOWDOWN };
 /** Whether this swing lets go of its own slash, which then flies on by itself. Then nothing else draws one. */
-export const sends = (swing: Pick<Swing, 'weapon' | 'move'> | undefined) => swing?.weapon === 'moonsliver' && swing.move === WEAPONS.moonsliver.moves.length;
+export const sends = (swing: Pick<Swing, 'weapon' | 'move'> | undefined) => (swing?.weapon === 'moonsliver' && swing.move === WEAPONS.moonsliver.moves.length) || (swing?.weapon === 'cloud_staff' && swing.move < WEAPONS.cloud_staff.moves.length);
 /** For the hit of this move, which is counted from 0. */
 const stopOf = (weapon: WeaponName, move: number, beats = false) => { const all = STOP_OWN[weapon] ?? STOP[kinOf(weapon)]; return ((beats ? all.at(-1) : all[move]) ?? 0) * slowdown.now; };
 /** How long the picture holds when you are hurt, and how much longer than an imp the boss holds it. */
@@ -97,7 +97,7 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   /** A hit throws it, before the server's picture of that is here. off: how far it is drawn from where it should be, which goes away quickly. */ flung?: Flung | undefined; off?: { x: number; z: number };
   /** Whether this world has gear, where some kinds are stronger. */ gear?: boolean;
   /** When something other than a blow set it on someone. */ startledAt?: number;
-  /** Whether the "!" is over it, which nothing should hide. */ warns?: boolean; /** Whether its health bar shows right now. */ barred?: boolean;
+  /** Whether the "!" is over it, which nothing should hide. */ warns?: boolean; /** Whether its health bar shows right now. */ barred?: boolean; /** Somebody made it angry, so its bar shows (view/features/aggro-marks.ts). */ fought?: boolean;
 }
 /** Someone's punch. `at` is when it began, by this browser's clock. */
 export interface Swing { /** Whom your own blade came to so far, for a swing that hits one after the other (rules/features/blade-way.ts). */ met?: Set<number>; /** For how long those after the first held it, in milliseconds. */ held?: number; weapon: WeaponName; dir: number; move: number; at: number; checked: boolean; /** 1.2 is 20% quicker than the weapon usually is. */ quick: number; /** Which finale it is, see rules/features/finale.ts. */ finale?: number; /** Another one can follow it. */ flows?: boolean; /** So much of its movement was over already when it began, right out of a dash. `at` is before that. */ into?: number; /** The server has heard where the arrow goes. */ aimed?: boolean; /** The shield has left the hand. */ thrown?: boolean; /** Which way it went as it began, as the server knows it. */ told?: number; /** Of the Silver Greatsword's spin: how many turns there are, and how far the blade was around in the last picture. */ turns?: number; way?: number; /** For how many milliseconds more a dash holds it back, just before it lands. Only the first blow of a special has it. */ holds?: number }
@@ -173,7 +173,8 @@ export type Happening =
   | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot' | 'stunned' | 'crouch' | 'spring' | 'snarl' | 'snap' | 'peel' | 'brace' | 'toot' | 'blow' | 'plug' | 'topple' | 'emerge' | 'slap' | 'dive' | 'dizzy'); kind: ImpKind; x: number; z: number };
 
 /** Health that somebody took from an enemy, for the numbers over it (ui/features/damage.ts). extra: it came on top of a blow, such as a burn. last: with the last move of a combo, or a special. */
-export interface Harm { who: number | 'boss'; by: number; much: number; x: number; z: number; extra: boolean; last: boolean; /** What did it, see rules/features/sources.ts. */ from: Source }
+export interface Harm { who: number | 'boss'; by: number; much: number; x: number; z: number; extra: boolean; last: boolean; /** What did it, see rules/features/sources.ts. */ from: Source;
+  /** Your own blow landed here, and the server hasn't said yet how much it took. This is what the same blow took before. */ guess?: true; }
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 const sourceIn = (m: Record<string, unknown>): Source => (typeof m.from === 'string' ? m.from as Source : m.extra ? 'patch' : 'swing');
@@ -221,6 +222,8 @@ export class Fight {
   private news_: Happening[] = [];
   /** The same for harm: what landed since the last picture. */
   harmed: Harm[] = []; private harm_: Harm[] = [];
+  /** What the last blows of each move took, for the number that shows as one lands, see `guess`. */
+  private readonly took = new Map<string, number[]>();
   /** The server's clock minus this one's. */
   private offset: number | null = null;
   /** When you last asked for a punch. */
@@ -452,6 +455,7 @@ export class Fight {
     if (kindOf(imp).takes?.(imp, dir, { damage, push, far }) === 0) { imp.hitAt = now; imp.hitDir = dir; this.news_.push({ t: 'clink', by, x: imp.x - Math.sin(dir) * kindOf(imp).target, z: imp.z - Math.cos(dir) * kindOf(imp).target, dir, weapon: this.weaponOf(by), heavy: false, sparks: !far }); return; }
     imp.hitAt = now; imp.hitDir = dir; imp.hitBy = by; imp.gentle = this.game.gear && (far || !!elementsOf(this.game).calm(by));
     this.news_.push({ t: 'hit', by, imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir, weapon: this.weaponOf(by), far, ...(last && { last }) });
+    if (by === this.game.you && !far && imp.hp > 0) this.guess(imp);
     // Your own blow throws it at once. Everything else comes with the server's word, see flingAs.
     const goes = by === this.game.you && !far && imp.state !== 'stunned' ? kindOf(imp).thrown?.({ push }) : null;
     if (goes) this.fling(imp, endOf(this.game.land, imp, dir, goes.tiles), goes.ms, goes.flies, now, null);
@@ -665,11 +669,24 @@ export class Fight {
     if (mine && !blocked && !mine.turns) this.stop = { left: stopOf(mine.weapon, mine.move) * HEAVY * (mine.finale ? FINALE.stop : 1), imps: [] };
   }
 
+  private blowName(swing: Swing) { return `${swing.weapon} ${swing.move} ${swing.finale ?? 0}`; }
+  /** The server says how much a blow took a while after it landed on this screen, and longer the slower the connection is. A number that waits for that comes too late to belong to the blow. So it shows at once what the same blow took last, and the server's word puts it right (ui/features/damage-sources.ts). */
+  private guess(imp: SeenImp) {
+    const swing = this.swings.get(this.game.you);
+    if (!swing || this.harm_.some(h => h.who === imp.id && h.by === this.game.you && !h.extra) || this.answers.some(m => m.hit === imp.id && m.by === this.game.you)) return;
+    const was = [...this.took.get(this.blowName(swing)) ?? []].sort((a, b) => a - b), special = swing.move >= WEAPONS[swing.weapon].moves.length;
+    this.harm_.push({ who: imp.id, by: this.game.you, much: was[was.length >> 1] ?? this.moveOf(swing).damage, x: imp.x, z: imp.z, extra: false, last: !special && swing.move === WEAPONS[swing.weapon].moves.length - 1, from: special ? 'ability' : 'swing', guess: true });
+  }
+
   /** Somebody took health from an enemy. far: with something thrown, which is only part of the combo of a bow or a staff. */
   harm(who: Harm['who'], by: number, much: number, { x, z }: { x: number; z: number }, far: boolean, extra: boolean, from: Source) {
     if (much <= 0) return;
     const swing = this.swings.get(by), { moves } = WEAPONS[swing?.weapon ?? 'fists'], kin = swing && kinOf(swing.weapon);
     const last = !extra && swing !== undefined && (!far || kin === 'willow_bow' || kin === 'bloom_staff' || kin === 'acorn_shield') && moves.length > 1 && (swing.turns ? (swing.way ?? 0) > DRAWN + (swing.turns - 1) * Math.PI * 2 : swing.move >= moves.length - 1);
+    if (by === this.game.you && !extra) {
+      if (swing && !far) { const name = this.blowName(swing), was = this.took.get(name) ?? []; this.took.set(name, [...was, much].slice(-3)); }
+      const early = this.harm_.findIndex(h => h.guess && h.who === who); if (early >= 0) this.harm_.splice(early, 1);
+    }
     this.harm_.push({ who, by, much, x, z, extra, last, from });
   }
 
@@ -759,6 +776,9 @@ export class Fight {
     if (who === this.game.you) { if (this.pairs) this.wish = null; this.flurry = null; this.leaps = true; this.again = this.rests = -1e9; this.pressed = { up: false, until: now + TRUST, at: -1e9, stays: -1e9 }; const { answers } = this; this.answers = []; for (const answer of answers) this.receive(answer, now); }
     this.news_.push({ t: 'dash', who });
   }
+
+  /** The moment on the server's clock that is on the screen now. */
+  get sees(): number { return Math.round(this.serverNow - BEHIND - this.behind.extra - this.lag); }
 
   /** For whatever else belongs to a fight. */
   note(happening: Happening) { this.news_.push(happening); }
@@ -1004,7 +1024,7 @@ export class Fight {
     // A spear stays as far away as its tip hits. Whoever is only just out of reach is still hit.
     const far = Math.max(0, Math.min(Math.max(much, Math.min(much && much + STRETCH, foe ? edge - (own.moves[move]!.reach ?? own.reach) * 0.85 : 0)), edge - (own.tip ? own.reach * 0.8 : APART), this.slack(now) - 0.4));
     const by = this.sweep(now, this.swings.get(you)!, far, contact);
-    return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND - this.behind.extra - this.lag), ...(kept ? { on: true as const } : !goesOn && { first: true as const }), ...(leaps && { leaps: true as const }), ...(into && { flows: true as const }), ...(answers && { answers: true as const }), ...(by && { pull: by }), ...(staff && at && { at: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] as const }) };
+    return { punch: Math.round(dir * 100) / 100, seen: this.sees, ...(kept ? { on: true as const } : !goesOn && { first: true as const }), ...(leaps && { leaps: true as const }), ...(into && { flows: true as const }), ...(answers && { answers: true as const }), ...(by && { pull: by }), ...(staff && at && { at: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] as const }) };
   }
 }
 

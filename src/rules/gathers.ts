@@ -1,4 +1,4 @@
-// Whether a world has the trial of gathering: one profession of 16 levels with its picks, half of everything at the first level, the gatherer's bag with brook flax, the rare trees, and the two new rocks with their tools and recipes.
+// Whether a world has the trial of gathering: one profession of 16 levels with its picks, half of everything at the first level, brook flax for Ondalo's bags, the rare trees, and the two new rocks with their tools and recipes.
 // The world itself knows it, as a saved note, so that everyone in it gets the same. Without the note all of it is as it was. Only the lab sets it (features/gather-try.ts).
 import type { Adventure } from './adventure';
 

@@ -187,8 +187,6 @@ export const GEAR_ITEMS = {
   /** What Ondalo trades, see features/trader.ts. The backpack makes room in the bag for as long as someone has it (spacesIn in items.ts). */
   homeward_button: { name: 'Homeward Button', group: 'tools', own: true },
   deeper_backpack: { name: 'Deeper Backpack', group: 'tools', own: true },
-  /** For what people pick, chop and mine (GATHER_BAGS in items.ts). Each also works by being in the bag. */
-  gather_bag: { name: 'Gatherer’s Bag', group: 'tools', own: true }, gather_bag_amber: { name: 'Amber Gatherer’s Bag', group: 'tools', own: true }, gather_bag_silver: { name: 'Silver Gatherer’s Bag', group: 'tools', own: true },
   /** From the cook in the Mushroom Hollow, see features/cook.ts. Whoever has it has the page Cooking in their bag. */
   recipe_book: { name: 'Cooking Book', group: 'tools', own: true },
   /** A gift from Ondalo. It opens the door to the ruined market, see features/market.ts. */
@@ -294,9 +292,6 @@ export const GEAR_RECIPES = {
   branch: { makes: 'branch', needs: { birch_wood: 1 }, gives: 3, tool: 'axe' },
   planter: { makes: 'planter', needs: { branch: 4, stone: 2 } },
   // All bags are woven from brook flax. Each uses up the one before it.
-  gather_bag: { makes: 'gather_bag', needs: { brook_flax: 4, branch: 8 } },
-  gather_bag_amber: { makes: 'gather_bag_amber', needs: { gather_bag: 1, brook_flax: 8, amber: 5 } },
-  gather_bag_silver: { makes: 'gather_bag_silver', needs: { gather_bag_amber: 1, brook_flax: 12, dawnsilver: 6 } },
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
   pail_lily: { makes: 'pail_lily', needs: { pail: 1, birch_wood: 3, amber: 3, beeswax: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },

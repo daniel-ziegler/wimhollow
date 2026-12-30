@@ -16,7 +16,6 @@ import type { Imp, ImpState } from '../../rules/features/imps';
 import type { IsleNews } from '../../rules/features/isles/stage';
 import { isWinding, kindOf, paceOf } from '../../rules/features/kinds';
 import { hornNow } from '../../rules/features/kinds/blarebell';
-import { ARMY, CONKER, NUT, nutOf, rollOf } from '../../rules/features/kinds/conkerer';
 import { closerOf, flightOf, wayIn } from '../../rules/features/kinds/closers';
 import { crouchOf } from '../../rules/features/kinds/fleecer';
 import { BARK, rushOf, slamOf as barkSlam } from '../../rules/features/kinds/barkguard';
@@ -100,11 +99,6 @@ export function strikeOf(imp: Imp, now: number): Strike | null {
       // Its hands, and then the row of stones behind them.
       return { ...lane(D.slam.reach * reach + 0.2, D.lane ?? D.slam.reach * 0.7, state === 'emerge' ? after(D.emerges) + D.raises : state === 'wind' ? after(D.raises) + D.slam.after : imp.since + D.slam.after, D.slam.damage), ...(winds && { mark: { shape: 'lane', ...at, way: imp.facing, long: D.slam.reach * reach + 0.2, wide: D.lane ?? D.slam.reach * 0.7 } }) };
     }
-    case 'conkerer': {
-      const roll = rollOf(size, reach), nut = nutOf(size, reach);
-      if (form === ARMY) return state === 'wind' || state === 'pounce' ? lane(state === 'wind' ? nut.long : 2.5, nut.wide, state === 'wind' ? after(NUT.wind) : now, NUT.damage) : null;
-      return state === 'crouch' || state === 'spring' ? lane(state === 'crouch' ? roll.long : 3, roll.wide, state === 'crouch' ? after(CONKER.roll.wind) : now, CONKER.roll.damage) : null;
-    }
     case 'huffball': {
       const { sting, leap } = HUFF, land = landsAt(size, reach);
       if (state === 'crouch' || state === 'spring') return spot(ahead(at, dir, leapOf(form) * (state === 'spring' ? Math.max(0, 1 - (now - imp.since) / leap.flight) : 1)), land, state === 'crouch' ? after(leap.wind) + leap.flight : imp.since + leap.flight, leap.damage);
@@ -146,6 +140,7 @@ export class Threats {
         const m = message.news as unknown as ToadNews;
         if (m.t === 'ball') this.add(spot(m.to[0], m.to[1], TOAD.fire.blast), Math.hypot(m.to[0] - m.x, m.to[1] - m.z) / TOAD.fire.speed * 1000, 900, TOAD.fire.damage);
         else if (m.t === 'burst') this.add(spot(m.x, m.z, TOAD.burn.radius), 0, TOAD.burn.lasts * 1000, TOAD.burn.damage);
+        else if (m.t === 'calm') this.heard = this.heard.filter(h => h.lands <= this.adventure.now);
         else if (m.t === 'drop') this.add(spot(m.x, m.z, m.r ?? TOAD.rain.radius), TOAD.rain.falls * 1000, (TOAD.rain.falls + (m.burns ?? TOAD.rain.burns)) * 1000, TOAD.rain.damage * (m.r ? 2 : 1));
         break;
       }
@@ -158,7 +153,9 @@ export class Threats {
       }
       case 'tending': {
         const m = message.news as unknown as TendNews;
-        if (m.t === 'aim') this.add(spot(m.x, m.z, m.wide), m.ms, m.ms + 100, 8);
+        // Water for its friends hurts nobody.
+        if (m.t === 'aim' && m.harms) this.add(spot(m.x, m.z, m.wide), m.ms, m.ms + 100, 8);
+        if (m.t === 'rage') this.add(m.shape === 'lane' ? { shape: 'lane', x: m.x, z: m.z, way: m.way, long: m.long, wide: m.wide } : spot(m.x, m.z, m.wide), m.ms, m.ms + (m.shape === 'lane' ? m.flows : 100), m.harm);
         break;
       }
     }

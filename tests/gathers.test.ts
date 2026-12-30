@@ -1,19 +1,23 @@
 // Gathering as one profession is only a trial (rules/gathers.ts). Every world that people really play in has to give what it always gave, and hold nothing new.
 import { expect, it } from 'vitest';
-import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
+import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { AXE_IDS, AXES, cuts, gradeOf, HELD, newPace, soonest, WOOD_IDS, WOODS, workOf } from '../src/rules/chopping';
 import { WILD } from '../src/rules/crops';
 import '../src/rules/features';
 import { found, haulOf, hiddenIn, luckOf, paceOf, struck, wideOf } from '../src/rules/features/found';
 import { prepareGathering } from '../src/rules/features/gather-try';
 import { priceOf, WARES } from '../src/rules/features/trader';
-import { setLearned } from '../src/rules/features/skills';
-import { isOnTrial, isItemId, isRecipeOnTrial, RECIPE_IDS, type Items } from '../src/rules/items';
+import { keepPicked, setLearned } from '../src/rules/features/skills';
+import { isOnTrial, isItemId, isRecipeOnTrial, RECIPE_IDS, stackOf, type ItemId, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { manages, secondsFor } from '../src/rules/hardness';
 import { BLOW, isGood, judge, ORES, PICK_IDS, PICKS, sweetFor, workOf as hit, type Ore } from '../src/rules/mining';
 import { FROM } from '../src/rules/professions';
+import type { Thing } from '../src/rules/things';
 import { World } from '../src/rules/world';
+import { carried, roomOf, slotsOf } from '../src/rules/features/bag';
+import { contents } from '../src/rules/features/storage';
+import { stacksIn } from '../src/rules/slots';
 
 const map = LANDS[WORLDS.divided]();
 function start(trial: boolean) {
@@ -32,7 +36,7 @@ function start(trial: boolean) {
     });
     return { rock: rock.stone, glowcap: use('pickup', { item: 'glowcap' }).glowcap, plant: use('wild_heartbeet', {}).heartbeet };
   };
-  return { adventure, ada, gathers };
+  return { adventure, world, ada, gathers };
 }
 
 it('changes nothing in a normal world, whatever somebody has learned', () => {
@@ -55,7 +59,26 @@ it('gives half on trial at first, and has everything that belongs to it', () => 
   expect(gathers().rock).toBeGreaterThan(ORES.stone.gives.stone!);
   const many = (of: string) => [...adventure.things.values()].filter(t => t.state.item === of || t.state.ore === of || t.state.wood === of).length;
   for (const of of ['brook_flax', 'golden', 'moon', 'ember', 'rose_quartz', 'nightglass']) expect([of, many(of) >= 3]).toEqual([of, true]);
-  expect(adventure.learn('gather_bag')).toBe(true);
+  expect(adventure.learn('axe_rose')).toBe(true);
+});
+
+it('lets gatherers carry larger stacks, and nobody loses anything when a friend takes them or a knack is swapped', () => {
+  const { adventure, world, ada } = start(true), ben = world.join('Ben', 0, { x: ada.x, z: ada.z, facing: 0 }); adventure.joined(ben);
+  setLearned(adventure, ada, 'gathering', FROM.gathering.at(-1)!); keepPicked(adventure, ada, ['big_bundles']);
+  const size = (who: typeof ada, item: ItemId) => stackOf(item, carried(adventure, who)), bar = (who: typeof ada) => slotsOf(adventure, who).bar.filter(item => item === 'amber').length;
+  expect([size(ada, 'amber'), size(ada, 'branch'), size(ada, 'thistle_tuft'), size(ben, 'amber')]).toEqual([120, 240, 30, 30]);
+  // More than anyone with small stacks can carry.
+  const most = roomOf(adventure, ada, 'amber'); expect(most).toBeGreaterThan(roomOf(adventure, ben, 'amber') * 3);
+  adventure.give(ada, { amber: most }); adventure.step(); expect(adventure.bag(ada).amber).toBe(most);
+  const chest = adventure.add('storage_chest', ada.x + 1, ada.z), lies = () => [...adventure.things.values()].reduce((sum, t) => sum + (t.state.item === 'amber' ? Number(t.state.count) || 0 : 0), 0), all = () => (adventure.bag(ada).amber ?? 0) + (adventure.bag(ben).amber ?? 0) + (contents(chest).amber ?? 0) + lies();
+  const was = all(), says = (who: typeof ada, feature: 'storage' | 'bag' | 'knacks', ask: Record<string, Note>) => { adventure.receive(who, { t: 'ask', feature, ask }); adventure.step(); expect(all()).toBe(was); };
+  says(ada, 'storage', { chest: chest.id, put: 'amber', count: 1200 }); expect(contents(chest).amber).toBe(1200);
+  says(ben, 'storage', { chest: chest.id, all: true }); expect(adventure.bag(ben).amber).toBeGreaterThan(600); expect(contents(chest).amber).toBeGreaterThan(300);
+  says(ada, 'bag', { drop: 'amber', count: 120, from: 0, x: ada.x, z: ada.z + 1 });
+  // Smaller stacks again: all of it stays, and nothing new fits until there is room.
+  adventure.give(ada, { glow_gem: 1 }); adventure.step(); says(ada, 'knacks', { pick: 'marked' });
+  expect([size(ada, 'amber'), bar(ada) > 0]).toEqual([60, true]); expect(stacksIn(carried(adventure, ada), slotsOf(adventure, ada), 'amber').reduce((sum, s) => sum + s.count, 0)).toBe(adventure.bag(ada).amber);
+  expect(roomOf(adventure, ada, 'stone')).toBe(0);
 });
 
 it('takes as long on trial as its rule says, with every tool, for somebody with some practice', () => {
@@ -76,3 +99,23 @@ it('takes as long on trial as its rule says, with every tool, for somebody with 
   }), PICKS[pick].level, ORES[ore].tier);
   expect([cuts('axe_stone', 'oak'), cuts('axe_stone', 'oak', true), cuts('axe_stone', 'redwood', true)]).toEqual([false, true, false]);
 });
+
+it('never lets a rare tree stand twice in the same place, whether people had it or it got away', () => {
+  let now = 1e12, seed = 7; const heard: object[] = [], things = new Map<number, Thing>(), notes = new Map<string, unknown>();
+  // What is saved is all that the second world knows.
+  const open = (saved: typeof NEW_ADVENTURE) => { const world = new World(map); return { world, adventure: new Adventure(world, saved, { now: () => now, random: () => (seed = (seed * 16807) % 2147483647) / 2147483647, cleared: () => {}, tell: m => { heard.push(m); }, keep: { thing: t => { things.set(t.id, structuredClone(t)); }, thingGone: id => { things.delete(id); }, bag: () => {}, recipe: () => {}, note: (key, value) => { notes.set(key, structuredClone(value)); } } }, false, true, true) }; };
+  let { world, adventure } = open(NEW_ADVENTURE); prepareGathering(adventure);
+  const run = (ms: number) => { for (let t = 0; t < ms; t += 1000) { now += 1000; adventure.step(); } }, of = (wood: string) => [...adventure.thingsOf('rare_tree')].filter(t => t.state.wood === wood);
+  let ada = world.join('Ada', 0); adventure.joined(ada); adventure.give(ada, { axe_night: 1 });
+  for (const wood of ['golden', 'moon', 'ember']) for (const wins of [false, true]) {
+    const tree = of(wood).at(-1)!, old = { x: tree.x, z: tree.z }, others = new Set(of(wood).filter(t => t !== tree).map(t => t.id)), at = adventure.land.nearestFree(tree.x + 1.2, tree.z), strike = () => { adventure.moveTo(ada, at.x, at.z); adventure.receive(ada, { t: 'ask', feature: 'chopping', ask: { tree: -tree.id, off: 0, long: 500 } }); };
+    heard.length = 0; strike(); expect([wood, JSON.stringify(heard).includes('"fades"')]).toEqual([wood, true]);
+    if (wins) { for (let i = 0; i < 20 && adventure.things.has(tree.id); i++) { run(1000); strike(); } expect([wood, of(wood).length]).toEqual([wood, 2]); }
+    else { run(40_000); const said = heard.map(m => JSON.stringify(m)).filter(m => m.includes('"fled":-')); expect([said.length, said.some(m => /"(x|z|to)"/.test(m))]).toEqual([1, false]); }
+    if (wins && wood === 'moon') { ({ world, adventure } = open({ ...NEW_ADVENTURE, things: [...things.values()], nextThing: Math.max(...things.keys()) + 1, notes: [...notes] } as typeof NEW_ADVENTURE)); ada = world.join('Ada', 0); adventure.joined(ada); adventure.give(ada, { axe_night: 1 }); }
+    if (wins) run(32 * 60_000);
+    const next = of(wood).filter(t => !others.has(t.id));
+    expect([wood, wins, of(wood).length, next.length]).toEqual([wood, wins, 3, 1]);
+    expect(Math.hypot(next[0]!.x - old.x, next[0]!.z - old.z)).toBeGreaterThan(30);
+  }
+}, 60_000);

@@ -55,6 +55,8 @@ export function offerOutfit(adventure: Adventure, player: Player): boolean {
   return true;
 }
 export const isChoosingOutfit = (adventure: Adventure, player: Player) => closet(adventure, player).choose;
+/** For trying it out: they have all of them, and wear what they wore. */
+export const giveOutfits = (adventure: Adventure, player: Player) => { keep(adventure, player, { ...closet(adventure, player), has: [...OUTFIT_IDS], choose: false }); };
 /** For trying it out: they have none again. */
 export const forgetOutfits = (adventure: Adventure, player: Player) => { keep(adventure, player, { has: [], worn: null, choose: false }); };
 

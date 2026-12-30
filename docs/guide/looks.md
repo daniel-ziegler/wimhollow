@@ -75,3 +75,7 @@ All of it is at the top right, as Tobias chose: your face with the XP as a ring 
 ## The size of the interface
 
 People choose it in the menu behind Escape, from 70% to 130% (`client/ui/menu.ts`). It is `--ui` on the page: 1rem grows with it, and so does `--bar`. So give everything over the world its size in rem or in `--bar`, and try it at 70% and 130% too: `localStorage.setItem('wimhollow-size', 70)` before the page loads. Small screens stop earlier. While the bag or the workbench is open, 1rem is never more than 16 pixels, because their words wouldn't fit.
+
+## Chests that open
+
+The chests of the camps and the puzzles open in one way (`client/view/features/chest-opening.ts`, to try at `/?test=chest-open`): the light inside is what is in it. Each thing that flies to you takes its share of it along, and an opened chest is dark and empty until it fills again. A chest that people build is another one (`view/features/storage.ts`), and closes when nobody uses it.

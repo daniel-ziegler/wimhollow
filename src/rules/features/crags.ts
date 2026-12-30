@@ -5,6 +5,7 @@ import { STEP_MS } from '../config';
 import { addFoe, canBeHurt, impsIn, isDown, hurtPlayer, removeFoe } from './combat';
 import { CRAGS, cragsIn, stoneAt, tell, wakeUp, type Blast, type Stone } from './crag-stones';
 import type { Feature } from './feature';
+import { STUNNED } from './stopped';
 import { BLAST, besideLine } from './horn-blast';
 import { kindOf } from './kinds';
 import { digNow } from './kinds/grumpeak';
@@ -48,6 +49,9 @@ function fly(adventure: Adventure, blast: Blast): boolean {
   // By now `start` is how long the whole way is.
   return to < start;
 }
+
+// Stones that are still under the ground stay there, and are gone with the next step.
+STUNNED.push((adventure, { id }) => { for (const s of cragsIn(adventure).stones) if (!s.up && s.by === id) { s.rises = Infinity; s.hp = 0; } });
 
 export const crags: Feature = {
   joined(adventure, player) {
