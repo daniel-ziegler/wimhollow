@@ -1,0 +1,126 @@
+/* The rest of the menus in the three looks of looks.css, whose values (--l-…) they use: the station, its book, Ondalo's wares, furniture, the map, the menu behind Escape, the goals, the cards that pop up. */
+html[data-look] {
+  /* ---- windows: the leather, the light or the cloth ---- */
+  :is(#cook#cook#cook, #wares#wares#wares, #furniture#furniture#furniture) { border-color: var(--l-window-line); background: var(--l-window); box-shadow: var(--l-window-shadow); color: var(--l-text); }
+  :is(#cook#cook, #wares#wares)::before { border-color: var(--l-stitch); opacity: 1; }
+  :is(#cook, #cook-parts, #cookbook, #cooked, #chop, #chopped, #station-steps, #grow, #wares, #furniture, #knacks, #reward):is(#hud *) { --ink: var(--l-ink); --button: var(--l-button); --button-top: var(--l-button-top); --button-lit: var(--l-button-top); }
+
+  /* Every round cross in a corner. */
+  :is(#cook, #cookbook, #grow, #wares, #furniture, #knacks, #menu):is(#cook, #cookbook, #grow, #wares, #furniture, #knacks, #menu) .shut.shut { border-color: var(--l-line); background: var(--l-button); color: var(--l-ink); }
+
+  /* ---- the cooking station ---- */
+  #hud#hud #cook :is(.hint, .skill) { color: var(--l-window-text); }
+  #hud#hud #cook .slots { color: var(--l-window-text); }
+  #hud#hud#hud #cook .slot { border-color: var(--l-slot-line) !important; background: var(--l-strip-slot); box-shadow: 0 1px 3px rgb(30 15 20 / .3); }
+  #hud#hud#hud #cook .slot::after { border-color: transparent; }
+  #hud#hud#hud #cook .slots .slot { background: var(--l-hole); box-shadow: inset 0 3px 6px rgb(20 10 25 / .28); }
+  #hud#hud#hud #cook .slots .slot::after { border-color: var(--l-hole-line); opacity: 1; }
+  #hud#hud#hud #cook .slots .slot.full { background: var(--l-card); box-shadow: var(--l-card-shadow); }
+  #hud#hud #cook kbd { border-color: var(--l-ink); background: var(--l-key); color: var(--l-ink); }
+  #hud#hud #cook .book { border-color: var(--l-window-line); }
+  #hud#hud #cook .book b { color: var(--l-ink); }
+  .skill i { border-color: var(--l-line); background: var(--l-fill-under); }
+  .skill u { background: var(--l-fill); }
+
+  /* ---- the cards: paper, white light or cream ---- */
+  :is(#cooked, #chopped, #station-steps):is(#hud *) { border-color: var(--l-line); background: var(--l-card); color: var(--l-card-text); --paper: var(--l-card); }
+  #hud#hud :is(#cooked, #chopped, #cookbook, #grow, #knacks) :is(.soft, small) { color: var(--l-card-dim); }
+  #hud#hud #cookbook .cover { border-color: var(--l-line); background: var(--l-card); color: var(--l-card-text); }
+  #hud#hud #cookbook .left { border-color: var(--l-card-rule); }
+  #hud#hud #cookbook :is(.left, .right) { box-shadow: none; }
+  #hud#hud #cookbook :is(.found, details) { border-color: var(--l-card-rule); color: var(--l-card-dim); }
+  #hud#hud #cookbook .dish { border-color: var(--l-card-rule); background: var(--l-card-box); }
+  #hud#hud #cookbook .dish.made { background: var(--l-card); border-color: var(--l-card-dim); }
+  #hud#hud #cookbook .dish.chosen { outline-color: var(--l-fill); }
+  #hud#hud #cookbook .dish > b { color: var(--l-card-dim); }
+  #hud#hud #grow .card, #hud#hud #knacks .card { border-color: var(--l-line); background: var(--l-card); color: var(--l-card-text); --paper: var(--l-card); }
+  #hud#hud #knacks .card { box-shadow: 0 .4rem 0 var(--l-line); }
+  #hud#hud #knacks .so-far i { border-color: var(--l-line); background: var(--l-fill-under); }
+  #hud#hud #knacks .so-far u { background: var(--l-fill); }
+  #hud#hud #knacks .soft { color: var(--l-card-dim); }
+
+  /* ---- Ondalo ---- */
+  #wares#wares#wares .in { border-color: var(--l-page-line); background: var(--l-page); box-shadow: var(--l-page-shadow); }
+  #wares#wares#wares > .in > :is(h2, .gift, .gift strong) { color: var(--l-text); }
+  #wares#wares#wares :is(.sub, .gift) { color: var(--l-dim); }
+  #wares#wares#wares .gift strong { color: var(--l-text); }
+  #wares#wares#wares article:not(.later) { border-color: var(--l-card-line); background: var(--l-card); box-shadow: var(--l-card-shadow); color: var(--l-card-text); }
+  #wares#wares#wares article:not(.later) :is(p, small, q) { color: var(--l-card-dim); }
+  #wares#wares#wares .yours p { color: #2f6b3c; }
+  #wares#wares#wares .art { border-color: transparent; background: var(--l-art); box-shadow: none; }
+  #wares#wares#wares .art b { border-color: var(--l-line); background: var(--l-card); color: var(--l-card-text); }
+  #wares#wares#wares .pay { border-color: var(--l-card-rule); }
+  #wares#wares#wares .pay button:not(:disabled) { border-color: var(--l-ink); background: var(--l-button); box-shadow: inset 0 .35rem 0 var(--l-button-top), 0 .18rem 0 var(--l-ink); color: var(--l-ink); }
+  #wares#wares#wares .pay button:disabled { border-color: transparent; background: var(--l-card-box); color: var(--l-card-dim); }
+  #wares#wares#wares .tabs button { border-color: var(--l-line); background: var(--l-tab); color: var(--l-tab-text); }
+  #wares#wares#wares .tabs [aria-pressed=true] { background: var(--l-tab-on); color: var(--l-tab-on-text); }
+  #wares#wares#wares .later { border-color: var(--l-dim); }
+  #wares#wares#wares .later p { color: var(--l-dim); }
+  #wares#wares#wares .who { border-color: var(--l-card-line); background: var(--l-card); color: var(--l-card-text); }
+  #wares#wares#wares .gift u { border-color: var(--l-line); background: var(--l-fill-under); }
+  #wares#wares#wares .gift u.on { background: var(--l-fill); }
+  #trader-says#trader-says { border-color: var(--l-line); background: var(--l-card); color: var(--l-card-text); }
+  #trader-says#trader-says::after { border-color: var(--l-line); }
+
+  /* ---- furniture ---- */
+  #furniture#furniture#furniture :is(h2, h3) { color: var(--l-window-text); }
+  #furniture#furniture#furniture :is(h3 small, footer p) { color: var(--l-window-text); opacity: .85; }
+  #furniture#furniture#furniture .packs button { border-color: var(--l-line); background: var(--l-tab); }
+  #furniture#furniture#furniture .packs [aria-selected=true] { background: var(--l-tab-on); }
+  #furniture#furniture#furniture .pieces button { border-color: transparent; background: var(--l-card); color: var(--l-card-text); }
+  #furniture#furniture#furniture .pieces [aria-pressed=true] { box-shadow: 0 0 0 3px var(--l-pick); }
+  #furniture#furniture#furniture .pieces .poor { background: var(--l-card-box); }
+
+  /* ---- the small map and the large one, and the round buttons under it ---- */
+  #side#side #map { border-color: var(--l-ring); outline-color: var(--l-window-line); }
+  #side#side #map::after { border-color: var(--l-ring-stitch); }
+  #side#side #map :is(.zooms button, .shut), #side#side :is(#menu-way, #music-way, #sound-way, #report-way) { border-color: var(--l-line); background: var(--l-button); color: var(--l-ink); }
+  #side#side #map kbd { border-color: var(--l-line); background: var(--l-key); color: var(--l-ink); }
+  #side#side #map.big .shut svg { stroke: var(--l-ink); }
+
+  /* ---- the menu behind Escape ---- */
+  #menu#menu section { border-color: var(--l-line); outline-color: var(--l-menu-stitch); background: var(--l-card); color: var(--l-card-text); }
+  #menu#menu button { border-color: var(--l-line); background: var(--l-card-box); color: var(--l-card-text); }
+  #menu#menu button:hover { background: var(--l-button-top); color: var(--l-ink); }
+  #menu#menu button[aria-pressed=true] { background: var(--l-on); color: var(--l-on-text); }
+  #menu#menu .leave { background: var(--l-card); }
+  #menu#menu .leave p + button { background: var(--l-button); color: var(--l-ink); }
+  #menu#menu .row + .row { border-color: var(--l-card-rule); }
+  #menu#menu p { color: var(--l-card-dim); }
+  #menu#menu kbd { border-color: var(--l-line); background: var(--l-card-box); }
+  #menu#menu input::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--l-fill) calc(var(--knob) / 2 + var(--at) * (100% - var(--knob))), var(--l-card-box) 0); box-shadow: inset 0 0 0 2px var(--l-line); }
+  #menu#menu input::-moz-range-track { background: linear-gradient(90deg, var(--l-fill) calc(var(--knob) / 2 + var(--at) * (100% - var(--knob))), var(--l-card-box) 0); box-shadow: inset 0 0 0 2px var(--l-line); }
+  #menu#menu input::-webkit-slider-thumb { border-color: var(--l-line); background: var(--l-button); }
+  #menu#menu input::-moz-range-thumb { border-color: var(--l-line); background: var(--l-button); }
+
+  /* ---- goals and the recipes you follow: see-through, over the world ---- */
+  #hud#hud#hud #tracks section { background: var(--l-over-world); color: #fff; }
+  #hud#hud#hud #tracks { --paper: #fffaf0; --t3: #e8e4f6; --gold2: var(--l-heading); }
+
+  /* ---- cards that pop up at the lower left, and tooltips over the bar ---- */
+  #hud#hud #gathered .moment:not(.quiet) { border-color: var(--l-line); background: var(--l-card); color: var(--l-card-text); }
+  #hud#hud #gathered .moment:not(.quiet) h2 { color: var(--l-card-dim); }
+  #hud#hud #tip:not(.in-bag) { border-color: var(--l-line); background: var(--l-card); color: var(--l-card-text); }
+
+  /* ---- what lies over the world to press ---- */
+  #hud#hud .call { border-color: var(--l-line); background: var(--l-button-top); color: var(--l-ink); }
+  #hud#hud .call::before { border-top-color: var(--l-line); }
+  #hud#hud .call::after { border-top-color: var(--l-button-top); }
+
+  /* ---- the choice of an outfit ---- */
+  #reward#reward [data-wear] { border-color: var(--l-window-line); background: var(--l-window); color: var(--l-window-text); }
+  #reward#reward [data-wear]::before { border-color: var(--l-stitch); }
+  #reward#reward .stage { border-color: var(--l-line); background: linear-gradient(var(--l-stage) 74%, var(--l-art) 74%); }
+  #reward#reward [aria-checked=true] { background: var(--l-card); color: var(--l-card-text); }
+}
+/* What only these need. */
+html[data-look=linen] { --l-window-text: #402a1b; --l-hole: rgb(90 50 20 / .5); --l-hole-line: #f6dfb4; --l-ring: #a8693a; --l-ring-stitch: #f6dfb4; --l-menu-stitch: #c2a472; --l-on: #7a4a2b; --l-on-text: #fff1d6; --l-over-world: rgb(62 38 22 / .66); --l-heading: #ffe3a6; }
+html[data-look=light] { --l-window-text: #2b4270; --l-hole: rgb(120 175 220 / .4); --l-hole-line: #8fc3f0; --l-ring: #cfe8fb; --l-ring-stitch: #8fc3f0; --l-menu-stitch: transparent; --l-on: #b9dbf5; --l-on-text: #2b4270; --l-over-world: rgb(38 66 116 / .62); --l-heading: #cdeaff; }
+html[data-look=cloth] { --l-window-text: #f7f2ff; --l-hole: rgb(20 14 58 / .5); --l-hole-line: #8f86d6; --l-ring: #3a3482; --l-ring-stitch: #f3d88c; --l-menu-stitch: #cdbb88; --l-on: #3a3482; --l-on-text: #fff7dc; --l-over-world: rgb(33 26 85 / .68); --l-heading: #f3d88c; }
+html[data-look] #menu#menu section { box-shadow: 0 0 0 .45rem var(--l-ring), 0 0 0 calc(.45rem + 3px) var(--l-window-line), 0 .9rem 0 rgb(29 24 48 / .3); }
+html[data-look] #hud#hud #cook { --paper: var(--l-window-text); --strap: var(--l-ring); --stitch: var(--l-hole-line); }
+html[data-look] #hud#hud #cook .book { color: var(--l-ink); }
+html[data-look] #hud#hud #cook .makes-here > :not(b, small, span) { border-color: var(--l-line); }
+html[data-look] #hud#hud #cookbook .cover { box-shadow: 0 0 0 .55rem var(--l-ring), 0 0 0 calc(.55rem + 4px) var(--l-window-line), 0 1rem 0 .3rem rgb(29 24 48 / .4); }
+html[data-look] #hud#hud #cook .makes-here button:not(.rest) { background: var(--l-hole); }
+html[data-look] #hud#hud #cook .makes-here .ready.ready { background: var(--l-card); }

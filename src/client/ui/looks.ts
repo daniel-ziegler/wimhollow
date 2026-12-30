@@ -2,6 +2,7 @@
 import { gearTop } from './gear-top-on';
 import { kept } from './pane';
 import './looks.css';
+import './looks-more.css';
 
 const LOOKS = [['', 'Today'], ['linen', 'Satchel linen'], ['light', 'Wim’s light'], ['cloth', 'Night cloth']] as const;
 const KEY = 'menu-look', stored = kept.read<string>(KEY);
