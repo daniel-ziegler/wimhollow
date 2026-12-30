@@ -484,8 +484,10 @@ const TWIRL: Cut = {
   blade: [{ yaw: -1.9, elev: -0.02, wrist: 0, roll: Math.PI, far: 1.15 }, { yaw: -0.35, elev: 0, wrist: 0, roll: Math.PI, far: 1.5 }, { yaw: -0.35, elev: 0, wrist: 0, roll: Math.PI, far: 1.5 }],
   spin: Math.PI * 2, from: 118, for: 204, rest: 330, holds: 0, oomph: 1.05,
 };
-const WHIRLED: readonly [Cut, Cut, Cut] = [TWIRL, { ...TWIRL, body: [TWIRL.body[2], TWIRL.body[1], TWIRL.body[2]], blade: [TWIRL.blade[2], TWIRL.blade[1], TWIRL.blade[2]], from: 0, for: 205, rest: 210 },
-  { ...TWIRL, body: [TWIRL.body[2], TWIRL.body[1], [0.9, 0.24, 3.4, 1.3, 0, 0, 0.5, -0.4]], blade: [TWIRL.blade[2], { ...TWIRL.blade[1], yaw: 0.35 }, { yaw: 0.7, elev: 0.02, wrist: 0, roll: Math.PI, far: 1.35 }], from: 0, for: 215, rest: 560, holds: 50, oomph: 1.5 }];
+/** From here on to the end of the last one the turn never slows down, so that three spins are one long whirl. */
+const WHIRLED: readonly [Cut, Cut, Cut] = [{ ...TWIRL, body: [TWIRL.body[0], TWIRL.body[1], TWIRL.body[1]], blade: [TWIRL.blade[0], TWIRL.blade[1], TWIRL.blade[1]], pace: [0.3, 1], for: 212 },
+  { ...TWIRL, body: [TWIRL.body[1], TWIRL.body[1], TWIRL.body[1]], blade: [TWIRL.blade[1], TWIRL.blade[1], TWIRL.blade[1]], pace: [1, 1], from: 0, for: 210, rest: 215 },
+  { ...TWIRL, body: [TWIRL.body[1], TWIRL.body[1], [0.9, 0.24, 3.4, 1.3, 0, 0, 0.5, -0.4]], blade: [TWIRL.blade[1], { ...TWIRL.blade[1], yaw: 0.35 }, { yaw: 0.7, elev: 0.02, wrist: 0, roll: Math.PI, far: 1.35 }], pace: [1, 0.45], from: 0, for: 215, rest: 560, holds: 50, oomph: 1.5 }];
 /** A shield is drawn as far back as it goes and let go straight ahead, as a disc is thrown. The empty arm swings on. */
 const HURL: Cut = { body: [[-1.7, -0.1, 3.8, -1.4, 0, 0, 1, 0.3], [0.65, 0.34, 3.4, 1.7, 0, 0, 0.2, -1], [1.15, 0.36, 3.2, 1.7, 0, 0, 0.2, -1]], blade: [{ yaw: -2.85, elev: 0.02, wrist: 0, roll: Math.PI, far: 1.1 }, { yaw: 0.05, elev: 0.04, wrist: 0, roll: Math.PI, far: 1.5 }, { yaw: 0.95, elev: 0.2, wrist: 0, roll: Math.PI, far: 1.3 }], from: 238, for: 114, rest: 640, holds: 40, oomph: 1.35 };
 /** How each weapon is held between two swings: ready for the next, and once nothing is near. */
@@ -538,7 +540,7 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     ...RIMS,
     { thrust: true, body: [[-1.45, -0.26, 3.6, -1.3, 0, 0, 1, 0.35], [0.95, 0.5, 4.4, 1.9, 0, 0, 0.1, -1.1], [-0.4, 0.02, 2.8, 0.3, 0, 0, 0.6, -0.1]], blade: [facing(-0.75, [-2, -0.35], 1.05, -0.1), facing(0, [0.05, -0.1], 1.62, 0.12), facing(-0.3, [-0.95, -0.4], 0.95, 0.05)], from: 282, for: 60, stays: 90, rest: 740, holds: 60, oomph: 1.6 },
     // The right click: a short throw from the hip.
-    { ...HURL, body: [[-1.35, 0, 3.2, -1.1, 0, 0, 0.9, 0.3], HURL.body[1], HURL.body[2]], from: 160, for: 92, rest: 540, holds: 40, oomph: 1.15 },
+    { ...HURL, body: [[-1.35, 0, 3.2, -1.1, 0, 0, 0.9, 0.3], HURL.body[1], HURL.body[2]], from: 160, for: 92, rest: 520, holds: 40, oomph: 1.15 },
   ],
   // The same two much faster, a pause, the two once more, and then the whole body whirls around three times with the shield held out. The right click is the throw.
   silver_shield: [
@@ -1038,7 +1040,17 @@ const TAKES = 90;
 /** Milliseconds: how long someone hurt is white, how long they are bent, and one blink after that. */
 const FLASH = 130, REEL = 420, BLINK = 170;
 /** What the drawing remembers of one person. from: the stance their punch began in. thrown: whether its streak or its dust has been shown. */
-interface Held { /** How far the Silver Staff was charged as the button was let go, from 0 to 1. */ charged: number; /** How they turn around for a blow the other way. */ pivot: Pivot; /** The way of the last blow or turn to one that `pivot` knows about. */ sought: Swing | 'dash' | null; /** How much of a blow this is, 0 to 1: that may go into the ground. */ strikes: number; /** The swing that a dash broke off. */ broke: Swing | null; brokeAt: number; /** What `more` was when the swing began. */ fromMore: More | null; /** How far the whole body has turned around in a swing, in radians. */ spin: number; /** Whether `moves` is what they still do. */ flows: boolean; lie: number; ready: number; turn: number | null; /** How fast they turn, in radians each second. */ turns: number; stance: Stance; from: Stance; /** How body and blade moved as this swing began, how they move now, and where they were in the last picture. */ came: Going; goes: Going; /** A dash broke off their swing: the blade goes on for a moment as fast as it went. */ coasts: { goes: Going; at: number } | null; last: { stance: Stance; blade: Blade } | null; swing: Swing | null; /** How far into it the last picture was, in milliseconds. */ was: number; streak: Streak; thrown: boolean; blade: Blade; fromBlade: Blade; /** What a way on trial adds, and its swing. */ more: More | null; moves: ((ms: number) => Moved) | null; slash: Slash; /** When they last swung, or something was after them. */ fought: number }
+interface Held { /** What is left of a push that they give way to, and how much of it goes with each millisecond. */ owes?: { left: number; each: number }; /** How far the Silver Staff was charged as the button was let go, from 0 to 1. */ charged: number; /** How they turn around for a blow the other way. */ pivot: Pivot; /** The way of the last blow or turn to one that `pivot` knows about. */ sought: Swing | 'dash' | null; /** How much of a blow this is, 0 to 1: that may go into the ground. */ strikes: number; /** The swing that a dash broke off. */ broke: Swing | null; brokeAt: number; /** What `more` was when the swing began. */ fromMore: More | null; /** How far the whole body has turned around in a swing, in radians. */ spin: number; /** Whether `moves` is what they still do. */ flows: boolean; lie: number; ready: number; turn: number | null; /** How fast they turn, in radians each second. */ turns: number; stance: Stance; from: Stance; /** How body and blade moved as this swing began, how they move now, and where they were in the last picture. */ came: Going; goes: Going; /** A dash broke off their swing: the blade goes on for a moment as fast as it went. */ coasts: { goes: Going; at: number } | null; last: { stance: Stance; blade: Blade } | null; swing: Swing | null; /** How far into it the last picture was, in milliseconds. */ was: number; streak: Streak; thrown: boolean; blade: Blade; fromBlade: Blade; /** What a way on trial adds, and its swing. */ more: More | null; moves: ((ms: number) => Moved) | null; slash: Slash; /** When they last swung, or something was after them. */ fought: number }
+
+/** How long the arm gives way to what lands in the hand, in milliseconds. */
+const GIVES = 65;
+/** The part of such a push that goes with this picture. */
+function yields(held: Held, seconds: number) {
+  const { owes } = held; if (!owes) return;
+  const much = Math.min(owes.left, owes.each * seconds * 1000), [twist, lean, drop, stride, ...arms] = held.stance;
+  held.stance = [twist - 0.35 * much, lean - 0.22 * much, drop + 1.6 * much, stride, ...arms]; held.blade = { ...held.blade, far: held.blade.far - 0.3 * much };
+  if ((owes.left -= much) < 0.001) delete held.owes;
+}
 
 class CombatScene implements Scene {
   readonly group = new THREE.Group();
@@ -1160,6 +1172,7 @@ class CombatScene implements Scene {
       if (swing && swing !== held.swing) { gaits.get(person.id)?.strikes(); held.coasts = null; const last = held.swing, before = held.flows && held.moves && last?.weapon === 'storm_staff' && swing.weapon === 'storm_staff' ? { moves: held.moves, ms: msOf(last, swing.at), move: last.move } : null, spun = held.spin, sped = held.moves && swing.weapon === 'edelweiss_spear' ? speedOf(held.moves, held.was) : null, whippedOn = held.moves && last && (whips(swing.weapon, swing.move) || hurls(swing.weapon, swing.move)) ? speedOf(held.moves, held.was) : null; held.swing = swing; held.was = swing.into ?? 0; held.from = held.stance; held.fromMore = held.more; held.came = held.goes; held.last = null; held.fromBlade = swing.weapon === 'storm_staff' || swing.weapon === 'bellringer' ? unwound(held.blade, waysOf(swing.weapon)![swing.move]!.blade[0]) : held.blade; held.thrown = false; const way = ways.get(person.id); held.moves = swing.turns ? twirling(swing.turns, held.from, held.fromBlade, held.came) : way && way !== 'today' && swing.weapon === 'thorn_sword' ? onTrial(way, swing.move, held.from, held.fromBlade, held.more) : whips(swing.weapon, swing.move) || hurls(swing.weapon, swing.move) ? whipping(swing.weapon, swing.move, held.from, held.fromBlade, held.more, whippedOn) : swing.weapon === 'edelweiss_spear' ? springing(swing.weapon, swing.move, held.from, held.fromBlade, held.more, sped) : swing.weapon === 'storm_staff' && swing.move <= 4 ? stormMoves(swing.move, { stance: held.stance, blade: held.blade, spin: spun, hop: 0 }, before, held.came) : swing.weapon === 'storm_staff' ? shooting({ stance: held.stance, blade: held.blade, hop: 0 }, held.charged, moveIn(swing.weapon, swing.move).contact, pours(elements.edges.get(person.id))) : null; held.charged = 0; held.flows = false; if (element && sword) elements.cuts.push({ who: person.id, weapon: swing.weapon, move: swing.move, from: held.from, fromBlade: held.fromBlade, moves: held.moves }); }
       held.slash.mesh.visible = false;
       const lingering = !busy && !down && swing !== undefined && msOf(swing, now) < moveIn(swing.weapon, swing.move).time + lingers(swing.weapon, swing.move);
+      if (!busy) yields(held, seconds);
       if (busy) {
         // In a tree or along a rock the blade drags for a moment. Only its picture does: `real` is the swing itself.
         const real = msOf(swing, now), made = elementsOf(this.game).made.get(person.id), ms = this.stir.drag(person.id, shown, swing, held.was, real, now, () => (waysOf(swing.weapon) ? Slash.wind(swing, swing.weapon, fight.bigOf(person.id), shown, held.turn ?? swing.dir, swing.move, 0, held.from, held.fromBlade, held.moves, null, swing.turns ?? 0, null) : null), made), { contact } = moveIn(swing.weapon, swing.move);
@@ -1357,13 +1370,8 @@ class CombatScene implements Scene {
     if (imp) this.foes.get(h.imp)?.squeezed(imp, drivenBy(h.dir, across), l.squeeze * Math.sqrt(hard) * (across === null ? 0.5 : 1), now);
   }
 
-  /** A push against what somebody holds, which their arm and body give way to and then take back. */
-  private gives(who: number, much: number) {
-    const held = this.held.get(who);
-    if (!held) return;
-    const [twist, lean, drop, stride, ...arms] = held.stance; held.stance = [twist - 0.35 * much, lean - 0.22 * much, drop + 1.6 * much, stride, ...arms];
-    held.blade = { ...held.blade, far: held.blade.far - 0.3 * much };
-  }
+  /** A push against what somebody holds, which their arm and body give way to within a few pictures (`yields`) and then take back. */
+  private gives(who: number, much: number) { const held = this.held.get(who); if (held) held.owes = { left: much, each: much / GIVES }; }
 
   private happen(h: (typeof this.fight.happened)[number], now: number) {
     const { bits } = this;
