@@ -224,8 +224,8 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 | attached | The patch's arrow points at a piece that people wear, and the arrow is gold. Not "touches" |
 | Attached ability | What that piece does with its button: left click, right click, Space or Shift |
 | Triggered by | The name of the green arrow, only where the arrows are explained |
-| On Trigger | What a patch does when the gear at its green arrow does its thing: the Finisher of a main hand, a dash, Shift or a Perfect Block |
-| On Hit | Every hit of a Combo, for each enemy it hits. The Finisher is a hit too |
+| On Trigger | What a patch does when the gear at its green arrow uses its Ability: a right click, a dash, Shift or a Perfect Block. The Finisher of a main hand does it too |
+| On Hit | Every attack and every right click of the weapon, for each enemy it hits. The Finisher is a hit too |
 | Finisher | The last hit of a Combo |
 | damage, healing | Each with a number or a percentage: "+20% damage and healing" |
 | Efficacy | Everything good that a piece or patch does is stronger, also healing and how long Stun lasts: "+15% Efficacy". Never for damage alone |
