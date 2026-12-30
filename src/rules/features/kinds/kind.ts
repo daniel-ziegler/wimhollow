@@ -157,6 +157,8 @@ export interface KindStep {
   wide(other: Imp): number;
   /** Hits another enemy, as a blow from whoever it goes for. Nothing happens when nobody is there to have done it. */
   bowl(other: Imp, damage: number, push: number, angle: number): void;
+  /** Stuns it, or this one itself, for a moment and without harm. A longer stun goes on, and this one doesn't keep the next real one away. */
+  daze(other: Imp, ms: number): void;
 }
 /** A mad one winds up in this part of its usual time. */
 export const QUICK = 0.7;

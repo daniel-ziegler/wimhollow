@@ -522,6 +522,7 @@ export class Imps {
         kin: this.kin(imp), split: form => this.split(imp, form), leave: () => { this.all.delete(imp.id); },
         others: [...this.all.values()].filter(o => o !== imp), wide: other => kindOf(other).target,
         bowl: (other, damage, push, angle) => { const by = imp.target === null ? undefined : adventure.players.get(imp.target); if (by) this.bowl(by, other, angle, { damage, push }); },
+        daze: (other, ms) => { const by = imp.target === null ? undefined : adventure.players.get(imp.target), { again } = other.stun; if (other !== imp && by) this.rouse(other, by); if (this.stun(other, ms, 0)) other.stun.again = again; },
       })) return;
     }
 
