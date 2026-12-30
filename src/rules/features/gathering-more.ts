@@ -8,7 +8,7 @@ import type { Thing } from '../things';
 import { placeOf } from './area-mix';
 import { spread, type Spot } from './gathering-spots';
 import { pondsOn, startPond } from './gathering-wide';
-import { hasReached, isOnOwn } from './guide-steps';
+import { hasReached, isOnOwn, wasMantisBeaten } from './guide-steps';
 
 /** What there is more of in a group, because everyone needs it for their first tools. Not reeds: Tobias wants at most two around a pond. */
 const SHARED: readonly unknown[] = ['branch', 'stone', 'gem_seed'];
@@ -48,7 +48,7 @@ export const CALM = { reach: 60, apart: { branch: 11, stone: 11 }, back: 16 * 60
 /** Whether this lies around the start of a world where that is over. */
 export function isCalmed(adventure: Adventure, { x, z, state }: Pick<Thing, 'x' | 'z' | 'state'>): boolean {
   const { map } = adventure.land;
-  return (state.item === 'branch' || state.item === 'stone') && adventure.intro && far(map.spawn, { x, z }) < CALM.reach && (map.wild?.start?.(x, z) ?? true) && hasReached(adventure, 'sew');
+  return (state.item === 'branch' || state.item === 'stone') && adventure.intro && far(map.spawn, { x, z }) < CALM.reach && (map.wild?.start?.(x, z) ?? true) && hasReached(adventure, 'sew') && wasMantisBeaten(adventure);
 }
 /** When something taken is there again. */
 export function returnsAt(adventure: Adventure, thing: Thing): number {
