@@ -100,7 +100,6 @@ export class Pour {
   }
   /** Whether water comes down on the ground right now. */
   get lands() { return this.head >= 1 && (this.ends < 0 || this.ends < ENDS); }
-  get held() { return this.ends < 0; }
   /** Lets go of the mouth: what is in the air still comes down. */
   stop() { if (this.ends < 0) this.ends = 0; }
   /** from: the mouth. to: on the ground. head: how much of the way it has come. Returns false once nothing is left of it. */
