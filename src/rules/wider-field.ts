@@ -153,7 +153,7 @@ export function withWiderField(land: WorldMap): WorldMap {
     return true;
   };
   const moved = (s: Scenery): Scenery => { const [x, z] = to(s.x, s.z); return x === s.x && z === s.z ? s : { ...s, x, z }; };
-  const fresh = [...added, bridge], known = new Map<number, Scenery[]>(), last = size / CHUNK;
+  const fresh = [...added, bridge], known = new Map<number, Scenery[]>(), order = new Map<number, number>(), last = size / CHUNK;
   const scenery = (cx: number, cz: number): Scenery[] => {
     const key = (cz + 50) * 1000 + cx, kept = known.get(key);
     if (kept) return kept;
@@ -167,6 +167,8 @@ export function withWiderField(land: WorldMap): WorldMap {
       for (const s of old.scenery(i, j)) { const now = moved(s); if ((still && now === s) || (Math.floor(now.x / CHUNK) === cx && Math.floor(now.z / CHUNK) === cz)) if (stays(now)) all.push(now); }
     }
     for (const s of fresh) if (Math.floor(s.x / CHUNK) === cx && Math.floor(s.z / CHUNK) === cz) all.push(s);
+    // In the order of the whole list, as the page has it from the file that the build makes.
+    if (order.size) all.sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9));
     known.set(key, all);
     return all;
   };
@@ -197,6 +199,7 @@ export function withWiderField(land: WorldMap): WorldMap {
   if (listsKnown()) return map;
   const went = new Map<number, Spot>(), out = new Set<number>(), all: Scenery[] = [];
   for (const s of land.scenery) { const now = moved(s); if (stays(now)) all.push(now); else out.add(s.id); went.set(s.id, { x: now.x - s.x, z: now.z - s.z }); }
+  for (const s of [...all, ...fresh]) order.set(s.id, order.size);
   const solids = (land.solids ?? []).filter(s => s.of === undefined || !out.has(s.of)).map((s): Solid => { const by = s.of === undefined ? undefined : went.get(s.of); if (by) return by.x || by.z ? { ...s, x: s.x + by.x, z: s.z + by.z } : s; const [x, z] = to(s.x, s.z); return x === s.x && z === s.z ? s : { ...s, x, z }; });
   return {
     ...map, scenery: [...all, ...fresh], tiles: land.tiles.map((_, i) => tileNow((i % size) + 0.5, Math.floor(i / size) + 0.5)),
