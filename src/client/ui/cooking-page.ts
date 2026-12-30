@@ -34,15 +34,16 @@ export const secretText = (id: DishId): string => { const { heals, does = {} } =
 export const pieHint = (id: DishId): string => { const pie = FILLINGS.get(id); return pie && !knowsDish(pie) ? 'This would also make a good filling for a pie.' : ''; };
 
 // ---- finding a dish, in the book and in the bag ----
-const EFFECTS: readonly (readonly [string, readonly (BuffId | 'heals')[]])[] = [
+export const EFFECTS: readonly (readonly [string, readonly (BuffId | 'heals')[]])[] = [
   ['Fighting', ['crits', 'rages', 'quick']], ['Staying alive', ['hearts', 'armor', 'saves', 'steady', 'mends', 'heals']], ['Dash and energy', ['dash', 'flow']], ['Finding and exploring', ['shows', 'leads', 'luck', 'glows', 'hides']],
 ];
 const SORTS = { all: 'All', effect: 'Effect', region: 'Region', plant: 'Plant' } as const;
 /** How the dishes are sorted now, everywhere, and for `plant` which one. */
 const sorted: { by: keyof typeof SORTS; plant: Ingredient } = { by: 'effect', plant: 'dewberry' };
 /** What a dish is mostly about: the plant that is in it twice or more, or all of them. */
-const mainOf = (id: DishId): readonly Ingredient[] => { const mix = plantsOf(id), twice = mix.filter((one, i) => mix.indexOf(one) !== i); return twice.length ? twice : mix; };
-const effectOf = (plant: Ingredient): BuffId | 'heals' | null => (plant === 'starberry' ? 'heals' : plant === 'starlit_fruit' || isFromEnemies(plant) ? null : BUFF_OF[plant]);
+export const mainOf = (id: DishId): readonly Ingredient[] => { const mix = plantsOf(id), twice = mix.filter((one, i) => mix.indexOf(one) !== i); return twice.length ? twice : mix; };
+export const isSurprise = (id: DishId): boolean => Boolean(DISHES[id].special);
+export const effectOf = (plant: Ingredient): BuffId | 'heals' | null => (plant === 'starberry' ? 'heals' : plant === 'starlit_fruit' || isFromEnemies(plant) ? null : BUFF_OF[plant]);
 /** The parts of the list, each with its dishes. A dish that is about several things is in each part that it fits. */
 function parts(): readonly (readonly [title: string, dishes: readonly DishId[]])[] {
   const { by, plant } = sorted, about = (fits: (one: Ingredient) => boolean) => DISH_IDS.filter(id => mainOf(id).some(fits));
@@ -113,13 +114,14 @@ export function howToCook(): string {
   </div>`;
 }
 
-function details(id: DishId, bag: Readonly<Items>, cross: string, tick: string): string {
+/** deed: a button under it, only on the page of cooking-top.ts. There what goes in always shows, below what scrolls. */
+export function dishDetails(id: DishId, bag: Readonly<Items>, cross: string, tick: string, deed: string | null = null): string {
   const knows = knowsDish(id), wanted = wantedDish(id), rows = listItems(mixOf(id)).map(([item, wanted]) => { const have = bag[item] ?? 0, enough = have >= wanted; return `<li class="${enough ? 'enough' : ''}" data-tip="${item}">${picture(item)}<span>${ITEMS[item].name}</span><b>${have}/${wanted}</b><i>${enough ? tick : ''}</i></li>`; }).join('');
   return `<article class="makes ${knows ? '' : 'unknown'}" data-of="${id}"><button type="button" class="back" data-at="back" data-back aria-label="Back to all dishes">${cross}</button>
     <header>${picture(id)}<div><h3>${knows || wanted ? ITEMS[id].name : '? ? ?'}</h3><p>${knows ? `Made ${MADE[DISHES[id].how]}` : 'Not in your book yet'}</p></div></header>
-    ${knows ? `<div class="tells"><div class="tip-text">${cookbook.book.made.includes(id) ? linesOfFood(id).map(line => `<p>${line}</p>`).join('') : `<p>${secretText(id)}</p>`}</div><ul>${rows}</ul></div>` : ''}
+    ${knows ? `<div class="tells"><div class="tip-text">${cookbook.book.made.includes(id) ? linesOfFood(id).map(line => `<p>${line}</p>`).join('') : `<p>${secretText(id)}</p>`}</div>${deed === null ? `<ul>${rows}</ul></div>` : `</div><div class="takes"><h4>What goes in</h4><ul>${rows}</ul></div>`}` : ''}
     ${wanted ? `<div class="ondalo"><p>Ondalo asks for it: “${wanted.says}”</p>${knows ? '' : clueRow(id)}</div>` : ''}
-    <p class="where">${!knows ? whereToFind(id) : holds(bag, mixOf(id)) ? 'You have everything. Make it at a cooking station.' : 'Make it at a cooking station.'}</p></article>`;
+    <p class="where">${!knows ? whereToFind(id) : holds(bag, mixOf(id)) ? 'You have everything. Make it at a cooking station.' : 'Make it at a cooking station.'}</p>${knows && deed ? `<div class="deeds">${deed}</div>` : ''}</article>`;
 }
 /** shown: a dish, or 'how' for the page about how it all works, which also shows while nothing is chosen and there is room beside the list, unless Ondalo asks for something: then that does. */
 export function cookingPage(bag: Readonly<Items>, shown: DishId | 'how' | null, cross: string, tick: string): string {
@@ -129,5 +131,5 @@ export function cookingPage(bag: Readonly<Items>, shown: DishId | 'how' | null, 
     return `<button type="button" class="pocket ${knows ? holds(bag, mixOf(id)) ? 'ready' : '' : 'unknown'} ${shown === id ? 'picked' : ''}" data-at="dish-${id}" data-dish="${id}" aria-pressed="${shown === id}">${picture(id)}<span>${knows || wantedDish(id) ? ITEMS[id].name : '?'}</span>${wantedDish(id) ? '<em>Wanted</em>' : ''}</button>`;
   };
   const how = `<article class="makes ${shown ? '' : 'beside'}">${shown ? `<button type="button" class="back" data-at="back" data-back aria-label="Back to all dishes">${cross}</button>` : ''}<h3>How to grow and cook</h3><div class="tells">${howToCook()}</div></article>`;
-  return `<section class="recipes dishes whole-names ${shown ? 'opened' : ''}"><div class="top"><h2>Cooking</h2>${cookSign(null)}<div class="sorts">${sortBar()}</div></div><div class="pockets"><button type="button" class="pocket how ${shown === 'how' ? 'picked' : ''}" data-at="dish-how" data-dish="how" aria-pressed="${shown === 'how'}">${BOOK}<span>How to cook</span></button>${sortedDishes(ids, pocket)}</div>${shown && shown !== 'how' ? details(shown, bag, cross, tick) : (!shown && asksInShort(bag)) || how}</section>`;
+  return `<section class="recipes dishes whole-names ${shown ? 'opened' : ''}"><div class="top"><h2>Cooking</h2>${cookSign(null)}<div class="sorts">${sortBar()}</div></div><div class="pockets"><button type="button" class="pocket how ${shown === 'how' ? 'picked' : ''}" data-at="dish-how" data-dish="how" aria-pressed="${shown === 'how'}">${BOOK}<span>How to cook</span></button>${sortedDishes(ids, pocket)}</div>${shown && shown !== 'how' ? dishDetails(shown, bag, cross, tick) : (!shown && asksInShort(bag)) || how}</section>`;
 }
