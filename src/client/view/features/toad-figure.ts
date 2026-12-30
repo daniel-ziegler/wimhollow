@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { Wears } from '../../pack/worn';
 import type { Core } from './cores';
+import { CHASE, SWINGS as CLAWS } from '../../../rules/features/bosses/alike';
 import { GREAT, HUNT, LOB, TOAD, toadLies, type ToadAct } from '../../../rules/features/toad';
 import { even, MARK } from '../face';
 import { fuse } from '../fused';
@@ -179,6 +180,9 @@ export class ToadFigure {
   readonly group = new THREE.Group();
   /** All of it, which sinks into the ground after it is beaten. */
   private readonly whole = new THREE.Group();
+  /** Which side its swing begins on while it runs after somebody. Each goes the other way from the last. */
+  private swings = 1; private swung = { act: '', age: 0 };
+  get swungBack() { return this.swings < 0; }
   private readonly cracks = cracks(); private readonly lids = lids();
   private readonly tilt = new THREE.Group(); // everything that leans with the body
   private readonly shell = new THREE.Group(); private readonly jaw = new THREE.Group(); private readonly staff = new THREE.Group();
@@ -235,6 +239,8 @@ export class ToadFigure {
     if (act === 'lob') { act = 'rain'; age = age < LOB.throws ? Math.min(age * TOAD.rain.starts / 0.6, TOAD.rain.starts) : TOAD.rain.starts + TOAD.rain.pours + Math.min(TOAD.rain.ends, age - LOB.throws); }
     else if (act === 'great') { const { starts, pours } = TOAD.rain; act = 'rain'; age = age < GREAT.lands ? Math.min(age, starts + ((age - starts) % (pours - 0.2))) : starts + pours + (age - GREAT.lands); }
     else if (act === 'hunt') { act = 'dash'; age = age < HUNT.aims ? Math.min(age, TOAD.dash.aims - 0.05) : age - HUNT.aims + TOAD.dash.aims; }
+    if (act === 'swing' && (this.swung.act !== 'swing' || age < this.swung.age - 0.2)) this.swings = -this.swings;
+    this.swung.act = act; this.swung.age = age;
     const { time, going, jolt } = this, breath = Math.sin(time * 1.9), haul = Math.sin(this.stride), step = Math.max(0, Math.cos(this.stride)) * going;
     // Standing, it hangs on its staff. Walking, it plants the staff ahead and hauls itself after it.
     let y = 0.12 + breath * 0.025 + Math.max(0, haul) * 0.16 * going, pitch = -0.2 + haul * 0.07 * going, roll = 0.09 + haul * 0.05 * going, turn = 0;
@@ -251,6 +257,11 @@ export class ToadFigure {
       age = fit(age, TOAD.slash, 0.7, 1.45);
       const back = over(age, 0, 0.45), cut = over(age, 0.6, 0.82), rest = over(age, 1.05, 1.45);
       turn = back * 0.75 * (1 - cut) - cut * 0.85 * (1 - rest); clawY = back * 1.0 * (1 - cut) - cut * 0.75 * (1 - rest); clawX += -0.5 * back * (1 - rest); open = lerp(open, 0.62, back * (1 - cut)); roll -= back * (1 - rest) * 0.05; y += back * (1 - rest) * 0.08;
+    } else if (act === 'swing') {
+      // The claw goes far out to one side with the whole body behind it, trembles there for a moment, and whips across.
+      const dir = this.swings, lands = CHASE.lands * CLAWS.wartlock.slower, lasts = CHASE.lasts * CLAWS.wartlock.slower, back = over(age, 0, lands - 0.2), strain = over(age, lands - 0.3, lands - 0.1), hips = over(age, lands - 0.14, lands), cut = over(age, lands - 0.09, lands + 0.03), rest = over(age, lands + 0.18, lasts), stays = 1 - rest, wind = back + strain * 0.3;
+      turn = dir * (-wind * 0.95 * (1 - hips) + 0.95 * hips * stays); clawY = dir * (-wind * 1.05 * (1 - cut) + 1.1 * cut * stays); clawX += -0.65 * back * stays - strain * 0.35 * (1 - cut); open = lerp(open, 0.7, back * (1 - cut));
+      pitch += -strain * 0.2 * (1 - hips) + hips * 0.26 * stays; roll += dir * (wind * 0.1 * (1 - hips) - hips * 0.14 * stays); y += strain * 0.2 * (1 - hips) + Math.sin(over(age, lands - 0.16, lands + 0.08) * Math.PI) * 0.22 + strain * (1 - cut) * Math.sin(age * 60) * 0.015; jawX += (strain * 0.1 + cut * 0.35) * stays;
     } else if (act === 'dash') {
       // It crouches and shakes, then throws itself forward.
       const down = over(age, 0, 0.3), rush = over(age, TOAD.dash.aims - 0.04, TOAD.dash.aims + 0.08), low = down * (1 - rush);

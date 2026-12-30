@@ -20,6 +20,9 @@ import { isOut } from './gathering-wide';
 import { inHollow, open, spread, type Spot } from './gathering-spots';
 import { isIntro } from './guide-steps';
 import { gainXp, XP } from './levels';
+import { FIND_TEACHES, KNACK } from '../professions';
+import { hasKnack } from './skills';
+import { found } from './found';
 
 /** Raise it after a change to where they are: worlds that people play in then get them anew. Saved as a note. */
 const ROUND = 2, NOTE = 'finds:round', roundOn = (land: Land) => (land.map.mountain === 'climb' ? `${ROUND} climb` : ROUND);
@@ -118,10 +121,11 @@ const laying = new WeakMap<Adventure, Generator<void, void>>();
 /** One of these, by chance. */
 const oneOf = <T>(adventure: Adventure, list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(adventure.random() * list.length))]!;
 function find(adventure: Adventure, player: Player, look: string, gives: { readonly [I in ItemId]?: number }) {
-  const note = `finds:first:${look}:${adventure.key(player)}`, first = OLDEST.has(look) && !adventure.recall(note), lucky = adventure.random() < LUCKY ? luckyFind(adventure, player) : null, all: { [I in ItemId]?: number } = { ...gives };
+  const note = `finds:first:${look}:${adventure.key(player)}`, first = OLDEST.has(look) && !adventure.recall(note), lucky = adventure.random() < LUCKY ? luckyFind(adventure, player) : null, times = hasKnack(adventure, player, 'double_bottom') ? KNACK.holds : 1, all: { [I in ItemId]?: number } = Object.fromEntries(Object.entries(gives).map(([item, many]) => [item, many! * times]));
   for (const [item, count] of Object.entries({ ...(first && FIRST), ...(lucky && { [lucky]: 1 }) })) all[item as ItemId] = (all[item as ItemId] ?? 0) + count!;
   if (first) adventure.remember(note, true);
   adventure.give(player, all);
+  found(adventure, player, 'hideaway', FIND_TEACHES.hideaway);
   gainXp(adventure, player, XP.gather, 'gather');
   adventure.news('bag', { got: lucky ?? (Object.keys(gives)[0] as ItemId) }, player);
 }

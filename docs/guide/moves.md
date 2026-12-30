@@ -48,7 +48,8 @@ One movement from drawing back to the catch, on trial at `/?test=sickle-boomeran
 - **The body** is in `view/moves/hurl.ts`: the throw as keys for each part, then `awaiting`, where the arm stays out, follows the sickle and gives way as it lands.
 - **The flight** is in `view/sickle-flight.ts`. It is the same sickle as in the hand, put somewhere else (`flying` in `people.ts`), so its element comes along. It must leave with the turn that the swing gave it, and arrive turned as the hand holds it, or the throw falls apart into two movements.
 - **The way** is `flyOn` in `rules/features/right-clicks.ts`, for the rules and the drawing alike. `THROW.bow` is how far it curves. Up to 0.6, whoever is straight ahead is hit both ways, and whoever stands half a tile beside that mostly once.
-- **The hits** are many and tiny: `THROW.hits` for everyone it passes, on the way out and again on the way back, two in each step of the rules. By itself that is little damage, but whatever works with each hit (stacks, patches) gets all of them. Only the first of a pass staggers and counts for an enemy's temper.
+- **The hits** are small ones, two for everyone it passes on the way out and two on the way back, and one more each time for every 25% of attack speed (`cutsOf`). By themselves they do little damage, but whatever works with each hit (stacks, patches) gets all of them. Only the first of a pass staggers and counts for an enemy's temper. Each hit shows a cut of its own (`shows` in `view/sickle-flight.ts`), drawn as the sickle passes on this screen, and the sickle spins faster the more hits there are.
+- **With Shadow** each hit brings a shadow of its own, from any side, to whoever was hit (`apart` in `Struck`, `way` in `EchoNews`). It needs no 10 stacks and doesn't go to the enemy with the most, unlike the one that copies swings. Beyond `COUNT.most` at once in `view/features/echoes.ts` it is one more cut in the air.
 
 ## Swings that whip
 

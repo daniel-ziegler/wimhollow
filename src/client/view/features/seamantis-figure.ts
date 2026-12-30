@@ -1,6 +1,7 @@
 // The Seamantis: an orchid mantis who sews. Petals for a skirt, a pincushion for a hat, and one big pair of scissors for both arms. In tiles, looking along +z.
 import * as THREE from 'three';
 import type { Core } from './cores';
+import { CHASE, SWINGS } from '../../../rules/features/bosses/alike';
 import { BOSS } from '../../../rules/features/bosses';
 import { BURST, HEM, LARGE, MANTIS, mantisLies, WEAVE, THROW } from '../../../rules/features/bosses/seamantis';
 import { even, eye, MARK, spot } from '../face';
@@ -173,6 +174,11 @@ export class SeamantisFigure extends BossFigure {
     if (act === 'rise') {
       // She lifts her scissors, snips the air twice, and tips her head.
       const up = over(age, 0.1, 0.5) * (1 - over(age, 1.7, 2.1)); py += up * 0.9; px += up * 0.95; rz -= up * 0.5; pz -= up * 0.45; rx -= up * 1.35; const snips = Math.max(0, Math.sin((age - 0.6) * 9)) * (age > 0.6 && age < 1.65 ? 1 : 0); open = 0.25 + snips * 0.75; fast = 26; headZ += up * 0.35; spread += up * 0.25; spin = over(age, 0.05, 0.75) * Math.PI * 2; y += Math.sin(over(age, 0.05, 0.75) * Math.PI) * 0.6;
+    } else if (act === 'chase') {
+      // Low and leaning forward, with her scissors ahead of her.
+      lean += 0.22; low = 0.12; pz += 0.25; open = 0.2 + Math.abs(Math.sin(time * 7)) * 0.4; fast = 26;
+    } else if (act === 'swing') {
+      const { slower } = SWINGS.seamantis, lands = CHASE.lands * slower; part = String(this.swings); whips(this.swings, 0.02, lands, over(age, lands + 0.24, CHASE.lasts * slower), false, 1.2);
     } else if (act === 'swat' && LARGE.on) {
       const { lands, lasts } = MANTIS.swat; whips(1, 0.02, lands, over(age, lands + 0.24, lasts), false);
     } else if (act === 'swat') {

@@ -11,11 +11,14 @@ import { wornBy } from '../../rules/features/gear';
 import { BOSS_IDS, grudgesOf, TAUNT, TOAD_ID } from '../../rules/features/grudges';
 import { livens } from '../../rules/features/healing';
 import { fullHealth, isWinding, kindOf, threatOf } from '../../rules/features/kinds';
+import { ARMY } from '../../rules/features/kinds/conkerer';
+import { halfOf } from '../../rules/features/kinds/prismhorn';
 import { SHUT } from '../../rules/features/kinds/thistlurk';
 import { isNetted } from '../../rules/features/nets';
 import { cleanIn, GUARD, isAway, isRaised } from '../../rules/features/shield';
 import { canSpend } from '../../rules/features/spirit';
 import { SUPPORTERS } from '../../rules/features/tending';
+import { TENDRIL } from '../../rules/features/tendrils';
 import { isTucked, LOB, TOAD, toadOf } from '../../rules/features/toad';
 import { rightCosts, rightWait } from '../../rules/clicks';
 import { RELEASES } from '../../rules/spirit';
@@ -49,7 +52,7 @@ export function foesIn(adventure: Adventure, sleepers: boolean): Foe[] {
   for (const imp of impsIn(adventure).values()) {
     if (imp.state === 'dead' || imp.state === 'sprout' || (imp.rests && !sleepers)) continue;
     const kind = kindOf(imp), full = fullHealth(kind, imp, adventure.gear), left = imp.hp / full;
-    const worth = (SUPPORTERS.has(imp.kind) ? 3 : 0) + (imp.kind === 'thistlurk' && imp.form === SHUT ? -3 : 0) + (imp.state === 'swell' || imp.state === 'tired' || imp.state === 'dizzy' ? 1.2 : 0) + (1 - left) * 1.5;
+    const worth = (SUPPORTERS.has(imp.kind) ? 3 : 0) + (imp.kind === 'thistlurk' && imp.form === SHUT ? -3 : 0) + (imp.kind === 'prismhorn' && halfOf(imp.form) ? 3 : 0) + (imp.kind === 'conkerer' && imp.form === ARMY ? 1.5 : 0) + (imp.state === 'swell' || imp.state === 'tired' || imp.state === 'dizzy' ? 1.2 : 0) + (1 - left) * 1.5;
     all.push({ id: imp.id, x: imp.x, z: imp.z, radius: kind.target, body: kind.radius + 0.3, facing: imp.facing, target: imp.target, boss: false, left, might: threatOf(imp, adventure.gear), worth, awake: imp.target !== null || !!imp.rests || left < 1 });
   }
   const toad = toadOf(adventure);
@@ -66,6 +69,8 @@ export function foesIn(adventure: Adventure, sleepers: boolean): Foe[] {
 export interface Scene { adventure: Adventure; world: World; now: number; leader: Player; foes: readonly Foe[]; threats: readonly Threat[]; heard: Threats; /** Everyone on their side who stands. */ up: readonly Player[]; allies: readonly Ally[]; roleOf(player: Player): Role; random(): number }
 
 const WAYS = 16, REACHES = [0.35, 0.8, 1.4, 2.2, 3.2, 4.6, 6.4], DASHES = DASH.steps.reduce<number>((a, b) => a + b, 0), DASH_MS = DASH.steps.length * STEP_MS, SPEED = WALK_SPEED / 1000;
+/** In these a Huffball doesn't come after anybody. */
+const RESTS: ReadonlySet<string> = new Set(['tired', 'stunned', 'swell', 'crouch']);
 /** Whoever is further from their leader with nothing to fight is brought along, in tiles. */
 const LOST = 17, GONE = 45;
 /** This far from the leader an enemy that sleeps or walks about is none of theirs. */
@@ -111,7 +116,9 @@ export class Ally {
       this.dash = this.dash < DASH.steps.length ? this.dash + 1 : 0;
       return;
     }
-    const weapon = weaponOf(wornBy(adventure, me)), coming = this.noticed(scene), target = this.pickTarget(scene, fighting), goal = this.goalFor(scene, target, weapon);
+    const weapon = weaponOf(wornBy(adventure, me)), coming = this.noticed(scene), target = this.pickTarget(scene, fighting), leash = this.leashed(scene), goal = leash ?? this.goalFor(scene, target, weapon);
+    // Out of a tentacle with a dash, once that carries them far enough or the Huffball can't follow.
+    if (leash && me.charge >= 1 && !isNetted(adventure, me) && this.mayTear(scene)) { this.dash = 1; this.dashWay = wayFrom(me, leash); this.lower(scene); return this.step(scene); }
     const guards = this.role === 'tank' ? this.guard(scene, coming, target) : null;
     const plain = this.choose(scene, goal, coming.filter(t => guards === null || t.foe === null), fighting, false);
     let { way } = plain;
@@ -126,6 +133,16 @@ export class Ally {
     if (way !== null) world.receive(me, ++this.seq, [{ dx: Math.sin(way), dz: Math.cos(way) }], look ?? way); else if (look !== null) world.look(me, look);
     if (!isRaised(adventure, me)) this.act(scene, target, weapon, plain.hurts > 0);
   }
+
+  /** Whoever a tentacle holds goes straight away from its Huffball, a tank only when that is about to rest. Where to, or null. */
+  private leashed({ adventure, heard }: Scene): Spot | null {
+    const me = this.player, tie = heard.tied.get(me.id), by = tie !== undefined ? impsIn(adventure).get(tie) : undefined;
+    if (!by || by.state === 'dead' || (this.role === 'tank' && !RESTS.has(by.state))) return null;
+    const away = wayFrom(by, me);
+    for (const turn of [0, 0.6, -0.6, 1.2, -1.2]) { const to = ahead(me, away + turn, 4); if (adventure.land.isFree(to.x, to.z)) return to; }
+    return null;
+  }
+  private mayTear({ adventure, heard }: Scene) { const by = impsIn(adventure).get(heard.tied.get(this.player.id)!); return !!by && far(by, this.player) > (by.state === 'stunned' ? 2.5 : TENDRIL.taut - 0.3); }
 
   /** Caught on a corner: aside for a moment, and brought along if that doesn't help. */
   private minds({ now, random, adventure, leader, foes }: Scene, walks: boolean) {
@@ -284,7 +301,7 @@ export class Ally {
       if (this.raisedFor !== blow.key) { const [from, to] = this.play.guards; this.raisedFor = blow.key; this.raises = from + random() * (to - from); }
       // A whole blow is only stopped now and then. A heavy one that would only be halved is better left.
       const whole = isRaised(adventure, me) || cleanIn(adventure, me) <= Math.max(0, blow.lands - now);
-      if (!aside && (whole || blow.harm < 24)) {
+      if (!aside && (whole || blow.harm < 24 || blow.swing)) {
         if (blow.lands - now <= this.raises) { if (!isRaised(adventure, me)) press(dir); this.lowersAt = blow.until + 60; }
         return dir;
       }
@@ -299,11 +316,9 @@ export class Ally {
 
   /** What they do with their hands. */
   private act(scene: Scene, target: Foe | null, name: ReturnType<typeof weaponOf>, busy: boolean) {
-    const { adventure, now, random, heard, up } = scene, me = this.player, weapon: Weapon = WEAPONS[name], punch = (dir: number, more = {}) => FEATURES.combat.ask!(adventure, me, { punch: dir, seen: now - 100, ...more });
+    const { adventure, now, random, up } = scene, me = this.player, weapon: Weapon = WEAPONS[name], punch = (dir: number, more = {}) => FEATURES.combat.ask!(adventure, me, { punch: dir, seen: now - 100, ...more });
     // Held by something: out of that first. Whoever fights with a blade also cuts friends out of a net.
-    const tie = heard.tied.get(me.id), by = tie !== undefined && impsIn(adventure).get(tie);
     if (isNetted(adventure, me)) { punch(target ? wayFrom(me, target) : me.facing); return; }
-    if (by) { punch(wayFrom(me, by), { at: [me.x + Math.sin(wayFrom(me, by)) * 0.7, me.z + Math.cos(wayFrom(me, by)) * 0.7] }); return; }
     const caught = weapon.reach < 4 ? up.find(p => p !== me && isNetted(adventure, p) && far(p, me) < weapon.reach + 0.4) : undefined;
     if (caught) { punch(wayFrom(me, caught)); return; }
     if (now >= this.restsAt) { this.restsAt = now + 900; this.rests = random() > this.play.busy; }

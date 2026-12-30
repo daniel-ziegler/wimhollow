@@ -57,18 +57,28 @@ describe('a Totterstack', () => {
 });
 
 describe('the rare enemies, which split, grow or come back', () => {
-  // Whoever leaves the lion's flowers alone, or hits only the wrong Prismhorns, could otherwise earn from one enemy forever.
-  it.each([['clockmane', 'soft_fur'], ['huffball', 'wobble_stone'], ['prismhorn', 'iron_nugget'], ['barkguard', 'branch']] as const)('a Champion %s ends, and brings its reward once', (kind, find) => {
+  // Whoever hits only what the Conkerer calls, or lets every shell of a Prismhorn close, could otherwise earn from one enemy forever.
+  it.each([['conkerer', 'soft_fur'], ['huffball', 'wobble_stone'], ['prismhorn', 'iron_nugget'], ['barkguard', 'branch']] as const)('a Champion %s ends, and brings its reward once', (kind, find) => {
     for (const first of ['newest', 'oldest'] as const) {
       const m = place(MEADOW, true), ada = m.join(MID, MID + 2), living = () => [...impsIn(m.adventure).values()].filter(i => i.kind === kind && i.state !== 'dead');
       spawnFoe(m.adventure, kind, MID, MID, null, 5);
       let most = 0, ticks = 0, came = 0;
       m.run(150, () => {
         const all = living(); most = Math.max(most, all.length); came ||= all.length ? 0 : ticks;
-        if (ticks++ % 8 === 0 && all.length) { ada.x = MID; ada.z = MID + 2; Object.assign(healthOf(m.adventure, ada), { health: 100 }); harm(m.adventure, ada, first === 'newest' ? all.at(-1)! : all[0]!, 6); }
+        if (ticks++ % 8 === 0 && all.length) { ada.x = MID; ada.z = MID + 2; Object.assign(healthOf(m.adventure, ada), { health: 100 }); harm(m.adventure, ada, first === 'newest' && ticks % 3 ? all.at(-1)! : all[0]!, 9); }
       });
       expect(came).toBeGreaterThan(0); expect(living()).toEqual([]); expect(most).toBeLessThanOrEqual(7);
       expect(m.adventure.bag(ada)[find]).toBe(4);
+    }
+  });
+
+  it('a shell that nobody breaks closes into a smaller Prismhorn at every rank, and never more than seven are there', () => {
+    for (const rank of [0, 2, 3, 5]) {
+      const m = place(MEADOW, true), ada = m.join(MID, MID + 5);
+      spawnFoe(m.adventure, 'prismhorn', MID, MID, null, rank);
+      let most = 0, small = 0;
+      m.run(45, () => { ada.x = MID; ada.z = MID + 5; Object.assign(healthOf(m.adventure, ada), { health: 100 }); const all = [...impsIn(m.adventure).values()].filter(i => i.kind === 'prismhorn' && i.state !== 'dead'); most = Math.max(most, all.length); if (all.some(i => i.form === 1)) small = 1; });
+      expect(small).toBe(1); expect(most).toBeLessThanOrEqual(7);
     }
   });
 });
