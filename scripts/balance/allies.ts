@@ -48,7 +48,7 @@ const four = placesFor(FIRST_GROUP), tank = four.find(p => p.role === 'tank')!, 
 /** Who goes. The first one leads the way. */
 const GROUPS: { readonly [name: string]: { places: readonly Place[]; skill: Skill } } = {
   good: { places: [sword, tank, healer, archer], skill: 'good' }, average: { places: [sword, tank, healer, archer], skill: 'average' },
-  three: { places: [sword, tank, healer], skill: 'good' }, pair: { places: [sword, sword], skill: 'good' },
+  three: { places: [sword, tank, healer], skill: 'good' }, threeaverage: { places: [sword, tank, healer], skill: 'average' }, pair: { places: [sword, sword], skill: 'good' },
   nohealer: { places: [sword, tank, sword, archer], skill: 'good' }, notank: { places: [sword, sword, healer, archer], skill: 'good' },
   one: { places: [tank], skill: 'good' }, two: { places: [sword, healer], skill: 'good' }, tankheal: { places: [tank, healer], skill: 'good' }, tanksword: { places: [tank, sword], skill: 'good' }, twoaverage: { places: [sword, healer], skill: 'average' }, three: { places: [sword, tank, healer], skill: 'good' }, swords: { places: [sword, sword], skill: 'good' },
 };
