@@ -46,6 +46,8 @@ export class Ripples {
   private readonly bits = new Bits(); private readonly sparks = new BlowSparks();
   /** What one effect after another struck shortly before, so that a beam that holds on doesn't shake the same tree in every picture. */
   private readonly struck = new Map<number, number>(); private now = 0;
+  /** How far something flew over water since the last ring, in tiles. */
+  private gone = 0;
   /** For how much longer something of it is in the air. */
   private air = 0;
 
@@ -62,6 +64,11 @@ export class Ripples {
       const on = m.on * k * near, out = m.out * k * near * Math.sign(aside) * Math.min(1, Math.abs(aside) / 0.2), curl = m.curl * k * near * Math.sin(along * 2 + aside * 3), w = m.wild * k * near;
       return [x * on + z * (out + curl) + (Math.random() - 0.5) * 2 * w, z * on - x * (out + curl) + (Math.random() - 0.5) * 2 * w];
     });
+    // Over water it shines in it, and draws a ring here and there along its way.
+    if (this.view?.groundAt(to.x, to.z) === 'water') {
+      if (e && e !== 'shield') this.view.kindle([e], mid.x, mid.z, wide, (_dx, _dz, away) => 1 - away / wide);
+      if ((this.gone += long) > 1.1) { this.gone = 0; this.view.splash(to.x, to.z); }
+    }
     for (const s of this.around(mid, long / 2 + wide * 0.55)) this.strike(e, s, from, power);
   }
   /** A ring runs over the ground, and is `r` wide after it was `was`. far: where it ends. */

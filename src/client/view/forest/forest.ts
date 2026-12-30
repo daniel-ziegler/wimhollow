@@ -44,6 +44,7 @@ import { fromMarket } from '../../../rules/market';
 import { Market } from '../market/market';
 import { cutGround, FOREST_ENDS, Mountain } from '../mountain/mountain';
 import { besideStream } from '../../../rules/waterfall';
+import { onMountain, snowIn } from '../mountain/ground';
 import { mountainPath, withMountainPath } from '../../../rules/mountain-path';
 import { feet } from './feet';
 import { copyHoles, noHoles, type Behind, type Holes, type Stirred } from '../backdrop';
@@ -112,6 +113,11 @@ interface Chunk { cx: number; cz: number; ground: THREE.Mesh; plants: THREE.Mesh
 const NEAR = 2;
 /** For how many pictures at most the trees wait until the backdrop has drawn all of them, and how many tiles you can go meanwhile. */
 const WAITS = 4, WAITS_WITHIN = 2.5;
+
+/** What lies underfoot, as far as a blow can tell. `wet`: any ground on a rainy day. */
+export type Ground = 'water' | 'snow' | 'sand' | 'wet' | 'land';
+/** How long grass lies flat after something heavy, in seconds. */
+const LIES = 1;
 
 export class ForestView implements LandView {
   readonly group = new THREE.Group();
@@ -787,6 +793,20 @@ export class ForestView implements LandView {
   }
   /** Elements go through the plants, see `Kindle.touch`. */
   kindle(...touch: Parameters<Tread['kindle']['touch']>) { this.tread.kindle.touch(...touch); }
+  /** What a blow meets on the ground here. */
+  groundAt(x: number, z: number): Ground {
+    const { shore, coast } = this.wild;
+    if (this.above(x, z)) return 'land';
+    if (this.land.beyond(x, z)) { const { u, v } = onMountain(x, z); return snowIn(u, v) ? 'snow' : 'land'; }
+    if (shore(x, z) < -0.05 || (coast && coast.land(x, z) < 0)) return 'water';
+    return coast && coast.sand(x, z) > 0.2 ? 'sand' : SKY.uWet.value > 0.5 ? 'wet' : 'land';
+  }
+  /** Whether there is water here to splash. Rivers and ponds get a ring too, the open sea shows none. */
+  splash(x: number, z: number) { if (this.inWater(x, z)) this.ripples.strike(x, z); return this.groundAt(x, z) === 'water'; }
+  /** Something heavy came down: the grass there lies flat for a while. */
+  flatten(x: number, z: number, reach: number) { this.tread.flatten(x, z, reach, LIES); }
+  /** Flapkins fly off from a blow. */
+  startle(x: number, z: number, reach: number) { this.flapkins.startle(x, z, reach); }
   /** A gust over the plants, see `Tread.gust`. */
   gust(...gust: Parameters<Tread['gust']>) {
     this.tread.gust(...gust);

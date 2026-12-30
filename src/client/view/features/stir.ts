@@ -49,6 +49,12 @@ const DASHES = { wind: 0.9, wide: 1.35, near: 0.6, hard: 0.4, petals: 0.35, blad
 const RING = 260;
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
+/** From this power on a ring comes from something heavy, which leaves the grass flat behind, over this share of its reach. */
+const HEAVY = 1.1, FLAT = 0.5;
+/** The most bits of plants that a blow without an element takes along. */
+const CUT = 3;
+/** What flies up where a blade goes through water. */
+const WATER = [0xe2f6e8, 0xb9e4dc, 0x70c0ac];
 /** The most bits of plants that one blow with an element tears off. */
 const TORN = 3;
 
@@ -82,6 +88,7 @@ export class Stir {
       // A few bits of what it goes through fly off, glowing.
       if (ms > contact * 0.7) for (const { x, z } of this.land?.passed({ x: (at.x + tip.x) / 2, z: (at.z + tip.z) / 2 }, tip, 0.4) ?? []) if (done.torn < TORN && Math.random() < 0.05) { done.torn++; this.bits.throw('leaf', 1, x, z, way, 1.2, 2, [LIGHT[es[done.torn % es.length]!].color.getHex(LINEAR)], 0.8); }
     }
+    if (lands) this.meets(at, dir, blade, es.length > 0);
     if (yaw) {
       const from = dir + yaw(was), to = dir + yaw(ms), turn = Math.sign(to - from);
       if (turn) { this.sweep(at, from, to, far, force.wind); this.kindle(es, at, from, to, blade); }
@@ -105,6 +112,18 @@ export class Stir {
     if (lands && done.hard && !this.fighting(at) && who === this.game.you) this.fight.halt(force.halt);
   }
 
+  /** The moment a blow lands: it strikes the water, or takes a few bits of the plants along, and flapkins fly off. */
+  private meets(at: At, dir: number, far: number, glows: boolean) {
+    const { land } = this, x = at.x + Math.sin(dir) * far * 0.8, z = at.z + Math.cos(dir) * far * 0.8;
+    if (!land) return;
+    land.startle(x, z, far + 1);
+    if (land.splash(x, z)) { this.bits.throw('drop', 5, x, z, dir, 0.9, 2.6, WATER, 0.05, 0.3); return; }
+    // An element tears off its own, which glow.
+    if (glows) return;
+    const met = [...land.passed(at, { x: at.x + Math.sin(dir) * far, z: at.z + Math.cos(dir) * far }, 0.6)];
+    for (let n = Math.min(met.length, CUT); n > 0; n--) { const { x: px, z: pz, petal } = met[Math.floor(Math.random() * met.length)]!; this.bits.throw('leaf', 1, px, pz, dir, 1.1, 2.6, petal === null ? FRESH : [petal], 0.5); }
+  }
+
   /** An arrow leaves the bow, and takes the air along. hard: 1 for a quick shot. */
   loosed(at: At, dir: number, hard: number) { this.jab(at, dir, 1.6 + hard); }
   /** An arrow came down here. Whatever it stuck in answers as to a light blow. */
@@ -116,6 +135,11 @@ export class Stir {
 
   /** A ring of wind that runs out over the plants, from something heavy that came down. */
   ring(x: number, z: number, far: number, power: number, now: number, es: readonly Element[] = []) {
+    const { land } = this;
+    land?.startle(x, z, far + 1.5);
+    // On water it splashes in the middle and makes rings around it.
+    if (land?.splash(x, z)) { for (let i = 0; i < 3; i++) land.splash(x + Math.sin(i * 2.1) * far * 0.45, z + Math.cos(i * 2.1) * far * 0.45); this.bits.throw('drop', Math.round(7 * power), x, z, 0, Math.PI, 2.4, WATER, 0.05, 0.4); }
+    else if (power >= HEAVY) land?.flatten(x, z, far * FLAT);
     this.rings.push({ x, z, at: now, far, power, es, was: 0, bushes: this.around({ x, z }, far).filter(s => s.what !== 'stone') });
   }
 
