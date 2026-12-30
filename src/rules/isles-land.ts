@@ -114,11 +114,11 @@ export const GROUNDS: { readonly [I in IsleId]: Ground } = {
       // Around the waterhole.
       [-11.4, -11.6, 4, 3.6], [11.6, -12, 0, 3.8], [-11.8, -7.4, 9, 2.4], [12, -7.6, 5, 2.6], [2.9, -7, 8, 1.3],
       // The left ledge, with slabs to lie on.
-      [-17.4, 0, 6, 3.4], [-17, 6.6, 10, 3.8], [-12.2, 5.4, 2, 3], [-13.2, 0.8, 11, 1.9], [-12.6, 10.4, 3, 3.2],
+      [-17.4, 0, 6, 3.4], [-17, 6.6, 10, 3.8], [-12.2, 5.4, 2, 3], [-13.2, 0.8, 11, 1.9], [-12.6, 10.4, 3, 3.2], [-11.2, 8, 5, 1.7],
       // The right one.
       [17.4, 0.4, 7, 3.6], [17.2, 6.8, 0, 3.8], [13.6, 9.4, 4, 3], [13.8, 1.2, 8, 1.6],
       // Around the cave.
-      [-9.8, 15.4, 9, 3.4], [-9, 20.6, 6, 4.2], [9.8, 15.2, 5, 3.6], [9, 20.8, 4, 4.4], [-4.6, 24, 0, 4.6], [4.8, 24.2, 3, 4.4], [-5.6, 17.6, 2, 2.6]],
+      [-9.8, 15.4, 9, 3.4], [-9, 20.6, 6, 4.2], [9.8, 15.2, 5, 3.6], [9, 20.8, 4, 4.4], [-4.6, 24, 0, 4.6], [4.8, 24.2, 3, 4.4], [-5.6, 17.6, 2, 2.6], [-12.4, 14.2, 7, 2.4], [-8.4, 17.6, 0, 1.6]],
     stands: [[-7.6, -14.4, 'rock', 1], [8, -14.8, 'rock', 0.9], [-3.4, -4.8, 'rock', 1.3], [3.4, -4.8, 'rock', 1.2], [-14.6, -8.4, 'bush'], [14.8, -9, 'bush'], [6.6, 13.4, 'rock', 0.8]],
   },
   court: {
@@ -134,7 +134,7 @@ export const GROUNDS: { readonly [I in IsleId]: Ground } = {
     // A nook under a rock face.
     begins: [0, -17], woods: 3.4, ground: [[0, -17, 0, -12, 5.6], [0, 0, 0, 3, 12]],
     paths: [[[0, -22], [0, -9], [1, -3]]], dust: [[-0.6, -1.4, 1.4, -1, 2.4]],
-    rims: [[[11.5, 0.8], [9.4, 6], [5, 8.8], [0, 9.6], [-5, 8.8], [-9.4, 6], [-11.5, 0.8]]], highs: [2.6],
+    rims: [[[14.4, -0.4], [11.5, 0.8], [9.4, 6], [5, 8.8], [0, 9.6], [-5, 8.8], [-9.4, 6], [-11.5, 0.8], [-14.4, -0.4]]], highs: [2.6],
     greats: [[-7.4, -6.8, 5, 2.6], [7.6, -7, 3, 2.8], [-9.6, -2.4, 9, 2.2]],
     stands: [[-4.8, -9.6, 'bush'], [5.2, -9.8, 'bush'], [9.4, -2.6, 'rock', 1.2]],
   },
@@ -154,7 +154,7 @@ export const GROUNDS: { readonly [I in IsleId]: Ground } = {
     begins: [0, -20], rocky: true, ground: [[0, -20, 0, -14, 5.4], [0, -5, 0, -3, 10.4], [0, 5, 0, 6, 10]],
     paths: [[[0, -24], [0, -12], [-3.4, -7], [-3.4, 2], [0, 6]]], dust: [[-0.4, 6, 0.8, 7, 2.6]],
     stairs: ['ramp'], rims: [[[10.6, 1.6], [6, 0], [0, -0.7], [-5, -0.4], [-10.4, 1.4]]], highs: [STEP_HIGH],
-    greats: [[-5.8, -11.4, 1, 2.8], [6, -11, 7, 3], [-9.8, -6, 0, 3.2], [10, -5.6, 6, 3], [-8.6, 8, 10, 3.4], [8.8, 7.6, 4, 3.4], [-4.6, 12, 3, 3.6], [4.4, 12.4, 0, 3.8], [0, 13.4, 9, 3.2], [5.4, 5.6, 2, 2.2]],
+    greats: [[-5.8, -11.4, 1, 2.8], [6, -11, 7, 3], [-9.8, -6, 0, 3.2], [10, -5.6, 6, 3], [-8.6, 8, 10, 3.4], [8.8, 7.6, 4, 3.4], [-4.6, 12, 3, 3.6], [4.4, 12.4, 0, 3.8], [0, 13.4, 9, 3.2], [5.4, 5.6, 2, 2.2], [7.4, 11.6, 8, 2]],
     stands: [[4.4, -13, 'rock', 1], [-4, -14, 'rock', 0.8]],
   },
   // ---- a large one: three times as much ground, with several ways ----
@@ -185,6 +185,8 @@ export const isleAt = (x: number, z: number): IsleId | null => (x < 0 || z < 0 |
 export const deckMiddle = (id: IsleId): At => { const all = GROUNDS[id].boards ?? [], mid = (some: readonly number[]) => (Math.min(...some) + Math.max(...some)) / 2; return [mid(all.flatMap(b => [b[0], b[2]])), mid(all.flatMap(b => [b[1], b[3]]))]; };
 /** How far up the screen a place of an island is. */
 export const upOf = (id: IsleId, { x, z }: { x: number; z: number }) => localOf(id, x, z)[1];
+/** How far to the right of its middle that is. */
+export const sideOf = (id: IsleId, { x, z }: { x: number; z: number }) => localOf(id, x, z)[0];
 const localOf = (id: IsleId, x: number, z: number): At => { const m = middleOf(id), dx = x - m.x, dz = z - m.z; return [0.743 * dx - 0.669 * dz, -0.669 * dx - 0.743 * dz]; };
 
 export function away(r: number, u: number, a: At, b: At) {

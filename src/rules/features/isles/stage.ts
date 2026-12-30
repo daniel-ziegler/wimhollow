@@ -25,6 +25,12 @@ export interface Camp {
   /** What it is about, for whoever tries it. */
   readonly line: string;
   readonly people: string;
+  /** So many people it is tried with, by the computer (npm run balance:league with AIMED=1). */
+  readonly group: 2 | 3 | 4;
+  /** The level that it is meant for: 5 is after the Wartlock with wooden weapons, 7 with silver ones, 10 at the end. */
+  readonly level: 5 | 7 | 10;
+  /** What it is for a good group of that level. struggle: they get through, but have to work for it. hard: they lose now and then. deadly: they mostly lose. */
+  readonly kind: 'struggle' | 'hard' | 'deadly';
   /** small: a single group in an enclosure. large: two to four times the usual, with several ways. */
   readonly size: 'small' | 'medium' | 'large';
   readonly gives: Items;
@@ -40,7 +46,7 @@ const DANGER = 0.4;
     before, no group ever lost anyone in most of them. `scary` counts with the Elites of kinds/dread.ts, who are so strong by themselves that a camp with more of them can't be won. */
 const HIGHER: { readonly [K in 'plain' | 'scary']: { readonly [I in IsleId]: number } } = {
   plain: { watch: 2, lamps: 1, quiet: 2, harbour: 2, terraces: 1, den: 2, court: 1, supper: 2, pier: 2, ring: 1, lair: 1, town: 1 },
-  scary: { watch: 0, lamps: 0, quiet: 0, harbour: 0, terraces: 0, den: 0, court: 0, supper: 1, pier: 1, ring: 0, lair: 0, town: 0 },
+  scary: { watch: 0, lamps: 0, quiet: 0, harbour: 0, terraces: 0, den: 0, court: 0, supper: 0, pier: 0, ring: 0, lair: 0, town: 0 },
 };
 /** The same on top, for whoever tries them in the lab. */
 export const TRIED = { ranks: 0 };
@@ -155,6 +161,20 @@ export class Stage {
   wake(squad: Squad, foes: readonly Imp[] = squad.foes) {
     if (foes.length === squad.foes.length) squad.sleeps = false;
     for (const imp of foes) if (imp.rests) { imp.rests = false; imp.stroll = { x: imp.x, z: imp.z, until: 0 }; const who = this.nearest(imp); if (who && imp.hp > 0) rouse(this.adventure, [imp], who); }
+  }
+  /** Once the first of a squad has less than this part of its health left, and only while it fights. With 0, once it has fallen. */
+  below(squad: Squad, part: number, run: () => void) {
+    const [boss] = squad.foes;
+    if (!boss) return;
+    const full = fullHealth(kindOf(boss), boss, true);
+    let was = false;
+    this.each(() => { if (!was && (boss.hp <= 0 || (boss.target !== null && boss.hp < full * part))) { was = true; run(); } });
+  }
+  /** More of them come: the ground bursts where each stands up a moment later, and then all go for people. */
+  come(who: readonly Who[], says: string, ready?: (squad: Squad) => void) {
+    this.says = says; this.news({ t: 'sound', what: 'horn' });
+    for (const [, , r, u] of who) this.news({ t: 'mark', mark: { shape: 'spot', ...this.at(r, u), radius: 0.9 }, ms: 1100 });
+    this.later(1100, () => { const squad = this.squad(who, { near: 40 }); for (const imp of squad.foes) this.news({ t: 'burst', x: imp.x, z: imp.z, radius: 1.2 }); this.send(squad); ready?.(squad); });
   }
   /** All of them go for the closest person, wherever that is. */
   send(squad: Squad) { squad.sleeps = false; this.wake(squad); for (const imp of squad.foes) { const who = this.nearest(imp); if (who && imp.hp > 0 && imp.target === null) { imp.returning = false; rouse(this.adventure, [imp], who); } } }

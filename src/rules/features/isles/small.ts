@@ -1,55 +1,75 @@
 // Small camps: one group in an enclosure of its own, on the way to somewhere else. Small doesn't mean easy.
-import { FRONT, type Camp, type Stage } from './stage';
+import { FRONT, type Camp, type Squad, type Stage, type Who } from './stage';
 
 export const supper: Camp = {
-  name: 'Supper under the Rock', people: 'One or two', size: 'small',
-  line: 'Four imps have found a nook under a rock face, out of the wind, and cook there. One group, one fight, one small chest.',
+  name: 'Supper under the Rock', people: 'One or two', size: 'small', group: 2, level: 5, kind: 'struggle',
+  line: 'Four imps have found a nook under a rock face, out of the wind, and cook there. Two more are out for firewood, and they are never gone for long.',
   gives: { golden_acorn: 1, thistle_tuft: 3, gem_seed: 1 },
   build(s: Stage) {
     s.palisade([-6, -6.4], [-2, -7.2]); s.palisade([2, -7.2], [6, -6.4]); s.put('banner', -1.8, -7.6); s.put('banner', 1.8, -7.6);
     s.put('cookpot', 0.6, 0.6, FRONT); s.put('logseat', -1.8, 0.4, FRONT + 1); s.put('logseat', 3, 0.4, FRONT + 1); s.put('hutpatched', -6, 3.4, FRONT - 0.2); s.put('laundry', 6, 3.8, FRONT); s.put('bedroll', -3.2, 3.8, FRONT + 0.1); s.put('crates', 7.6, 0.2, FRONT); s.put('bunting', 1.2, 5.4, FRONT);
-    s.squad([['imp', 'veteran', -1.4, -1.4], ['imp', 'scrapper', 2.6, -1.4], ['imp', 'scrapper', 0.6, 2.4], ['netter', 'scrapper', -3.4, 1.6]], { near: 6 });
+    let others: Squad | null = null;
+    const cooks = s.squad([['imp', 'veteran', -1.4, -1.4], ['imp', 'veteran', 2.6, -1.4], ['imp', 'veteran', 0.6, 2.4], ['netter', 'veteran', -3.4, 1.6]], { near: 6 });
+    let home = false, over = false;
+    s.each(() => {
+      if (!home && cooks.left <= 1) { home = true; s.come([['imp', 'elite', 0, -8.4], ['imp', 'scrapper', -1.4, -9.2]], 'Two who were out for firewood come home!', squad => { others = squad; }); }
+      if (!over && others && !cooks.left && !others.left) { over = true; s.says = 'Supper is yours. Open the chest.'; }
+    });
     s.says = 'Something smells good.';
-    s.lastChest(3.4, 3.4);
+    s.chest(3.4, 3.4, { shut: () => (over ? null : 'Somebody is still guarding this chest.'), opened: () => s.finish() });
   },
 };
 
 export const pier: Camp = {
-  name: 'The Lone Pier', people: 'One or two', size: 'small',
+  name: 'The Lone Pier', people: 'One or two', size: 'small', group: 2, level: 5, kind: 'struggle',
   line: 'A crew of Snare imps fishes from a pier that they have to themselves. Boards are narrow, so come off them before the nets fly.',
   gives: { blue_silk: 1, pale_silk: 2, gem_seed: 1 },
   build(s: Stage) {
     s.put('boat', -8.6, -13.4, FRONT + 0.3); s.put('netrack', -5, -14, FRONT); s.put('pierlamp', 2, -13, FRONT); s.put('fishbarrel', -1.8, -14.2, FRONT);
     s.put('fishstall', 0, -1.6, FRONT); s.put('fishbarrel', 6, -5.6, FRONT); s.put('pierlamp', -2.2, -5.6, FRONT); s.put('pierlamp', 6.4, -1.4, FRONT); s.put('boat', 8.6, -4, FRONT + 0.8);
     s.put('smokehut', 4, 9, FRONT); s.put('netrack', 7.6, 4.6, FRONT - 0.2); s.put('loot', 0, 7.4, FRONT);
-    s.squad([['netter', 'veteran', 3, 5.4], ['netter', 'scrapper', 0, -3.4], ['imp', 'veteran', 4.4, -3.4]], { near: 6 });
+    s.squad([['netter', 'elite', 3, 5.4], ['netter', 'scrapper', 0, -3.4], ['imp', 'veteran', 4.4, -3.4]], { near: 6 });
     s.says = 'They fish here, and not only for fish.';
     s.lastChest(1.6, 6.4);
   },
 };
 
+/** The second and the third dance in the Fairy Ring. They come in between the mushrooms. */
+const DANCES: readonly { says: string; who: readonly Who[] }[] = [
+  { says: 'The second dance! Three more step into the ring.', who: [['whirl', 'elite', -5.6, 2.4], ['whirl', 'veteran', 5.6, 2.4], ['whirl', 'veteran', 0, -5]] },
+  { says: 'The last dance! The oldest of them join in.', who: [['bellstilt', 'veteran', 0, 5], ['totter', 'elite', -5.4, -1], ['whirl', 'scrapper', 5.4, -1]] },
+];
+
 export const ring: Camp = {
-  name: 'The Fairy Ring', people: 'Two or three', size: 'small',
-  line: 'Old mushrooms stand in a ring, and three friends turn in it. Whoever steps inside is asked to dance.',
+  name: 'The Fairy Ring', people: 'Two or three', size: 'small', group: 3, level: 7, kind: 'struggle',
+  line: 'Old mushrooms stand in a ring, and three friends turn in it. Whoever steps inside is asked to dance, and there are three dances. Each brings more dancers than the one before.',
   gives: { glowcap: 5, violet_silk: 1, golden_acorn: 1 },
   build(s: Stage) {
     s.put('dancering', 0, -0.6, FRONT); s.put('caplamp', -2.8, -7.8, FRONT); s.put('caplamp', 2.8, -7.8, FRONT); s.put('feasttable', -4.4, 7.2, FRONT); s.put('toadseat', -6, 5.8, FRONT); s.put('toadseat', -2.8, 6, FRONT); s.put('caplamp', 5, 6.2, FRONT); s.put('bellflower', 7.4, -1.4); s.put('bellflower', -7.4, -0.8);
-    s.squad([['whirl', 'veteran', -2.6, 0.6], ['whirl', 'scrapper', 2.6, 0.4], ['totter', 'veteran', 0, 2.8]], { near: 5.4 });
+    let dance = s.squad([['whirl', 'veteran', -2.6, 0.6], ['whirl', 'veteran', 2.6, 0.4], ['totter', 'veteran', 0, 2.8]], { near: 5.4 }), n = 0, waits = false, over = false;
     s.says = 'They have left room for one more.';
-    s.lastChest(1.6, 7.4);
+    s.chest(1.6, 7.4, { shut: () => (over ? null : 'The dance isn’t over yet.'), opened: () => s.finish() });
+    s.each(() => {
+      if (over || waits || dance.left) return;
+      const next = DANCES[n++];
+      if (!next) { over = true; s.says = 'The dance is over. Open the chest.'; return; }
+      waits = true;
+      s.later(1600, () => s.come(next.who, next.says, squad => { dance = squad; waits = false; }));
+    });
   },
 };
 
 export const lair: Camp = {
-  name: 'The Old Mother’s Rock', people: 'Two to four, and hard', size: 'small',
-  line: 'One beast on one rock. She is old, she has seen people before, and in the dry grass below lie two who keep her company. A small camp, but no easy one.',
+  name: 'The Old Mother’s Rock', people: 'Two to four, and hard', size: 'small', group: 3, level: 7, kind: 'hard',
+  line: 'One beast on one rock. She is old, she has seen people before, and in the dry grass below lie two who keep her company. Hurt her, and her grown cubs come out from behind the rock. A small camp, but no easy one.',
   gives: { golden_acorn: 3, blue_silk: 2, moon_moss: 2 }, rare: true,
   build(s: Stage) {
     for (const [r, u] of [[3.4, -6.4], [6, -5], [-6.6, -7.4], [5, -8.4], [1.8, -4.6], [-7, -3.6], [7.6, -7.4], [-3.4, 8.8]] as const) s.put('drygrass', r, u, r);
     for (const [r, u] of [[4.4, -4.4], [-6.2, -5.4], [7, -3.6]] as const) s.put('thistles', r, u);
     s.put('deadwood', -6.4, 4.4, FRONT + 0.2);
-    s.squad([['thistlurk', 'veteran', 4.6, -6.6], ['thistlurk', 'veteran', -5, -6.4]], { near: 5 });
-    s.squad([['cub', 'elite', 0, 7]], { near: 6.5 });
+    s.squad([['thistlurk', 'elite', 4.6, -6.6], ['thistlurk', 'elite', -5, -6.4]], { near: 5 });
+    const mother = s.squad([['cub', 'master', 0, 7]], { near: 6.5 });
+    s.below(mother, 0.6, () => s.come([['cub', 'elite', -5.4, 7], ['cub', 'veteran', 5.6, 3]], 'She roars, and her grown cubs come!'));
     s.says = 'Someone watches you from up there.';
     s.lastChest(2.4, 9.2, true);
   },

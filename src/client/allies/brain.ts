@@ -75,6 +75,8 @@ const HELD: { readonly [weapon: string]: readonly ['storm' | 'spear' | 'rightCli
 /** How far away they stand with these. */
 const STANDS: { readonly [weapon: string]: number } = { bloom_staff: 5.2, cloud_staff: 4.8, ramhorn_bow: 6, willow_bow: 6 };
 
+/** How much it is worth to be nearer to where they want to be. Far away it counts less than getting out of the way, but never nothing, or they would stand still in front of a long straight way. */
+const wants = (gap: number) => (Math.min(12, gap) + Math.max(0, gap - 12) * 0.4) * 0.9;
 export class Ally {
   private seq = 0;
   private readonly sees = new Map<string, { at: number; edge: number }>();
@@ -157,6 +159,8 @@ export class Ally {
     // Only what is near in place and time counts, so that they go on until they have to move.
     const { early } = this.play, near = coming.filter(t => { const out = outside(t, me); return out < 7.5 && (t.lands - now < 260 + early + Math.max(0, -out) / SPEED || t.mark.shape === 'ring'); });
     const rings = heard.rings, lob = toadOf(scene.adventure)?.lob ?? null;
+    /** Whoever leads the way to a chest goes there, also when the others stand around it. */
+    const leads = !!this.leads && !fighting.length;
     /** Where they are after so long this way, if they stop after `long`. */
     const along = (long: number, ms: number) => Math.min(long, dashes ? (ms < DASH_MS ? DASHES * Math.sqrt(ms / DASH_MS) : DASHES + (ms - DASH_MS) * pace) : ms * pace);
     const rate = (way: number, long: number): { cost: number; hurts: number } => {
@@ -171,8 +175,8 @@ export class Ally {
       }
       // The rings of the bell: a dash goes through them.
       for (const r of rings) { const gap = far(r, me) - r.radius; if (gap > 0 && gap < 1.1) hurts += dashes ? 0 : 12; }
-      let cost = hurts * 2 + Math.min(12, far(end, goal)) * 0.9 + (long && 0.06);
-      for (const p of up) if (p !== me) { const gap = far(p, end), wants = lob ? LOB.radius * 2 + 0.5 : 1.1; if (gap < wants) cost += (wants - gap) * (lob ? 2.5 : 1.3); }
+      let cost = hurts * 2 + wants(far(end, goal)) + (long && 0.06);
+      for (const p of up) if (p !== me) { const gap = far(p, end), wants = lob ? LOB.radius * 2 + 0.5 : 1.1; if (gap < wants) cost += (wants - gap) * (lob ? 2.5 : leads ? 0.2 : 1.3); }
       if (ranged) for (const f of fighting) { const gap = far(f, end) - f.radius; if (gap < 3) cost += (3 - gap) * (this.role === 'healer' ? 1.6 : 1); }
       if (land.isSticky(end)) cost += 1.2;
       return { cost, hurts };

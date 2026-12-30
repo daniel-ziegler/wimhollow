@@ -16,7 +16,7 @@ import { lastsAt } from '../../src/rules/features/kinds/lasting';
 import { rankOf } from '../../src/rules/features/kinds/ranks';
 import { lay, liftPockets } from '../../src/rules/features/patchwork';
 import { refill } from '../../src/rules/features/spirit';
-import { islesLand, ISLE_IDS, onIsle, type IsleId } from '../../src/rules/isles-land';
+import { islesLand, ISLE_IDS, onIsle, sideOf, upOf, type IsleId } from '../../src/rules/isles-land';
 import { LANDS } from '../../src/rules/lands';
 import type { ServerMessage } from '../../src/rules/protocol';
 import { SPIRIT } from '../../src/rules/spirit';
@@ -102,6 +102,7 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
   let had = 0, has = 0;
   for (const hp of all.values()) had += hp;
   for (const imp of alive()) has += imp.hp;
-  if (say) console.log(`   ${end}, goal ${goal}, left: ${alive().map(f => `${f.kind}${f.rank} ${f.state}`).join(', ')}; at ${players.map(p => `${p.x.toFixed(0)},${p.z.toFixed(0)}`).join(' ')}`);
+  const spotOf = (p: { x: number; z: number }) => (isle ? [sideOf(isle, p), upOf(isle, p)] : [p.x, p.z]).map(n => n.toFixed(1)).join(',');
+  if (say) console.log(`   ${end}, goal ${goal}, left: ${alive().map(f => `${f.kind}${f.rank} ${f.state} ${spotOf(f)}${f.returning ? ' going home' : ''}`).join(', ')}; leader ${lead + 1}, at ${players.map(spotOf).join(' ')}`);
   return { end, seconds, falls, lost: lost.map(n => Math.round(n * 100) / 100), healed: healed.map(Math.round), left: Math.round(has / Math.max(1, had) * 1000) / 1000 };
 }

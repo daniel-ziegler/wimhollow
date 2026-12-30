@@ -6,7 +6,7 @@ import { impsIn } from '../combat';
 const HORN = { blows: 1500, hits: 3 }, SEES = 5.5, NOISE = { fight: 3.6, dash: 3.2 }, /** The first blow on somebody asleep takes this much more of their health. */ AMBUSH = 1.5;
 
 export const watch: Camp = {
-  name: 'The Sleeping Watch', people: 'Two to four', size: 'medium',
+  name: 'The Sleeping Watch', people: 'Two to four', size: 'medium', group: 4, level: 5, kind: 'struggle',
   line: 'Imps have built a small village on top of a cliff, and most of it sleeps. Climb to the ledge and on to the gate. The guard there runs for the horn by the stairs if it sees you. Go up group by group: the kitchen, the sleepers, then the chief. Whoever still sleeps when the chief fights comes to help.',
   gives: { blue_silk: 1, golden_acorn: 2, gem_seed: 3, thistle_tuft: 4 },
   build(s: Stage) {
@@ -23,8 +23,8 @@ export const watch: Camp = {
     for (const [, r, u] of places) s.put('bedroll', r, u, FRONT);
     // The chief's den, with everything they have carried up there.
     s.put('chieftent', 0, 21, FRONT); s.put('banner', -3.2, 18.6, 0); s.put('banner', 3.2, 18.6, 0); s.put('loot', 4.6, 19.4, FRONT); s.put('loot', -4.8, 19.8, FRONT + 0.5); s.put('warrug', 0, 15.4, FRONT); s.put('drum', -6, 16.8, FRONT + 0.2); s.put('rack', 6.4, 17.4, FRONT - 0.3); s.put('crates', 6.8, 12.8, FRONT); s.put('logseat', 5.8, 14.2, FRONT + 0.8); s.put('logseat', -6.4, 14.2, FRONT - 0.8); s.put('bunting', -5.2, 16.2, FRONT - 0.1); s.put('bunting', 5.2, 16.2, FRONT + 0.1); s.put('fire', 3.6, 12.6);
-    const boss = s.squad([['imp', 'master', 0, 15.6], ['netter', 'veteran', -3.4, 14.8], ['imp', 'veteran', 3.4, 15]], { near: 6 });
-    s.squad([['imp', 'veteran', -3.2, -10.6], ['imp', 'scrapper', -6.2, -8.4], ['imp', 'scrapper', -3, -8]], { near: 5 });
+    const boss = s.squad([['imp', 'master', 0, 15.6], ['netter', 'veteran', -3.4, 14.8], ['imp', 'elite', 3.4, 15]], { near: 6 });
+    s.squad([['imp', 'veteran', -3.2, -10.6], ['imp', 'scrapper', -6.2, -8.4], ['imp', 'veteran', -3, -8]], { near: 5 });
     const beds = s.squad(places.map(([tier, r, u]) => ['imp', tier, r, u] as const), { sleeps: true });
     const watchers = s.squad([], { near: 0 }), rounds = [[[-1.4, -12.8], [2.4, -12.4]], [[-3, 1.8], [1.6, 0.6]]] as const;
     // The one at the gate runs for the horn. The other watches over the sleepers, and a fight with it wakes whoever lies close by.
