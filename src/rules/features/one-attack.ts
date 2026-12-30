@@ -56,7 +56,7 @@ export const ATTACKS = {
   },
   wartlock: { smash: { name: 'Claw smash' }, slash: { name: 'Sweep' }, double: { name: 'Two sweeps' }, dash: { name: 'Rush' }, fire: { name: 'Fireball' }, rain: { name: 'Rain of fire' } } satisfies Partial<Record<ToadAct, Attack>>,
   seamantis: {
-    swat: { name: 'Quick sweep' }, slash: { name: 'Three sweeps' }, pounce: { name: 'Jumps on you' }, snip: { name: 'Two cuts' }, sew: { name: 'Seams in the ground' }, tie: { name: 'Ties you to a button' }, shade: { name: 'Cuts your shadow loose' },
+    swat: { name: 'Quick sweep' }, slash: { name: 'Three sweeps' }, pounce: { name: 'Jumps on you' }, snip: { name: 'Two cuts' }, sew: { name: 'Seams in the ground' }, tie: { name: 'Ties you to a button' }, shade: { name: 'Cuts your shadow loose' }, burst: { name: 'Needles in all directions' }, hem: { name: 'Big circle around her' }, quilt: { name: 'Quilt on the ground' },
   },
   bellwether: {
     butt: { name: 'Horns' }, charge: { name: 'Charge' }, toll: { name: 'Rings of the bell' }, fork: { name: 'Lightning in lanes' }, leap: { name: 'Jump with lightning' }, burst: { name: 'Lightning on spots' }, shed: { name: 'Shakes out lambs' }, wheel: { name: 'Wheel of lightning' },

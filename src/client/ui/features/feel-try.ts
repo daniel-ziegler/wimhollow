@@ -20,6 +20,8 @@ import { MOST_RANK, rankName, rankOf, TIER_IDS, tierOf, TIERS } from '../../../r
 import { REMADE_KINDS, readRemade, remadeKnobs, remadeMoved, remadeText, remadeWords } from './remade-knobs';
 import { LAND } from '../../view/features/land-marks';
 import { REMADE, useRemade } from '../../../rules/features/kinds/remade';
+import { LARGE } from '../../../rules/features/bosses/seamantis';
+import { largeFor, largeKnobs, largeMoved, largeText, largeWords, readLarge } from './large-knobs';
 import { readThread, threadKnobs, threadMoved, threadMoves, threadWords } from './thread-knobs';
 import { readSpread, spreadKnobs, spreadMoved, spreadMoves, spreadWords } from './spread-knobs';
 import { rankKnobs, rankKnobsMoved, rankMoves, rankMoved, readRankMoves } from './rank-knobs';
@@ -129,8 +131,9 @@ export function feelPage(app: App) {
     return text.replace(/(, |: |then )?PRESS/g, (_, before = '') => before + (before ? press.replace(/^./, c => c.toLowerCase()) : press)).replace(/old left click/g, touch ? 'old Swing' : 'old left click').replace(/ress Shift/g, touch ? 'ress the round button with your pendant' : 'ress Shift');
   };
   readLooks(query.get('look')); readHit(query.get('hit')); readWind(query.get('wind'), WIND); readMix(query.get('mix') ?? about?.mix ?? null);
-  const { froze, back, says: frozeSays } = afterFreeze(['tune', 'foe', 'rank', 'spread', 'thread', 'versions', 'new', 'slow', 'stacks']);
-  if (!froze) { readMoved(query.get('tune')); readReacts(query.get('foe')); readStacks(query.get('stacks')); readRankMoves(query.get('rank')); readSpread(query.get('spread')); readThread(query.get('thread')); }
+  const { froze, back, says: frozeSays } = afterFreeze(['tune', 'foe', 'rank', 'spread', 'thread', 'large', 'versions', 'new', 'slow', 'stacks']);
+  largeFor(about);
+  if (!froze) { readLarge(query.get('large')); readMoved(query.get('tune')); readReacts(query.get('foe')); readStacks(query.get('stacks')); readRankMoves(query.get('rank')); readSpread(query.get('spread')); readThread(query.get('thread')); }
   readRemade(froze ? null : (query.get('versions') ?? query.get('new')), true);
   if (query.has('slow') && !froze) slowdown.now = Math.min(2, Math.max(0, Number(query.get('slow')) || 0));
   // How it was before, only by its link.
@@ -201,7 +204,7 @@ export function feelPage(app: App) {
     const mixed = about?.mix; SHOWN.on = true; about = null; bare.clear(); wear(to); about = f;
     if (f.mix || mixed) { readMix(f.mix ?? null); mixes.again(); }
     if (friends !== friendsFor(f)) befriend(friendsFor(f));
-    useRemade(true);
+    useRemade(true); largeFor(f);
     // The bag from before would lie over the fight. Whoever sews on goes on in it.
     if (!f.sews) app.ask('testing', { sees: false });
     meet(crowdFor(f)); tell(f); clearView(); unfoldNamed(f.line); unfoldNew(f); if (f.waves) waves.start(); if (f.food) foods.pack();
@@ -350,9 +353,9 @@ export function feelPage(app: App) {
   })).part);
   if (!SPIRIT.on) gear.append(...toggles);
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${PIVOT.on ? '' : '&pivot=today'}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${rhythm.map(k => (isMoved(k) ? `&${k.key}=${k.get()}` : '')).join('')}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}${weaving.on ? '' : '&woven=off'}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=feel&feel=${textOf(feel)}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${PIVOT.on ? '' : '&pivot=today'}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${rhythm.map(k => (isMoved(k) ? `&${k.key}=${k.get()}` : '')).join('')}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${largeText() === (about?.large ? 'new,first' : 'before') ? '' : `&large=${largeText()}`}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}${weaving.on ? '' : '&woven=off'}`; };
   let later = 0, told: (() => void) | null = null;
-  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.much, reacts: reactText() || 'as in the game', elements: stackText() || 'as in the game', counts: SHOWN.on ? 'symbols' : 'none', tiers: rankMoves() || 'as in the game', newEnemies: remadeText(), shows: waysText(), mix: mixText() || 'as in the game' }));
+  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.much, reacts: reactText() || 'as in the game', elements: stackText() || 'as in the game', counts: SHOWN.on ? 'symbols' : 'none', tiers: rankMoves() || 'as in the game', newEnemies: remadeText(), seamantis: largeText(), shows: waysText(), mix: mixText() || 'as in the game' }));
   const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
   // How many stacks an enemy has, over its head, as in the game. Whoever opens the page always finds them on.
   const countRow = row('Stacks over their heads', ...[true, false].map(on => pressed(button(on ? 'Symbols that fill up' : 'None', () => { SHOWN.on = on; mark(); remember(); }), () => SHOWN.on === on))).part;
@@ -363,6 +366,7 @@ export function feelPage(app: App) {
   const kinds: readonly ImpKind[] = ['imp', 'cub', 'hive', 'whirl'];
   fights.append(spreadKnobs(remember, tiers => { const kind = kinds[Math.floor(Math.random() * kinds.length)]!; meet({ ...crowd, foes: tiers.map(rank => ({ kind, rank })), boss: null }); }).element);
   fresh.after(remadeKnobs('all', remember));
+  fights.append(largeKnobs(remember, row('How she fights', ...([['With large attacks', true], ['As in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { LARGE.on = on; meet({ ...crowdOf('seamantis')! }); }), () => LARGE.on === on && crowd.boss === 'seamantis'))).part));
   fights.append(threadKnobs(remember).element);
   marks.push(() => ranks.shows([tierOf(crowd.foes.length ? Math.max(...crowd.foes.map(foe => foe.rank)) : rank)]));
   /** The elements that patches turn things into now. */
@@ -398,8 +402,8 @@ export function feelPage(app: App) {
   const hangs: Slider = { part: '', key: 'hangs', name: 'How far back the greatsword goes', min: 2, max: 4.2, step: 0.05, was: HANGS.back, get: () => HANGS.back, set: value => { HANGS.back = value; } };
   const sends = handOver({
     linkOf, changed: () => remember(),
-    moved: () => [...[slow, ...rhythm, whip, lag, hangs, leap, head, ...hitKnobs(), ...windKnobs()].filter(isMoved), ...movedKnobs(), ...reactMoved(), ...stackMoved(), ...rankKnobsMoved(), ...spreadMoved(), ...threadMoved(), ...remadeMoved(), ...mixMoved()],
-    words: () => [...(weaving.on ? [] : ['Fight sounds: as before']), ...boardWords(), ...inWords('', [slow, ...rhythm, whip, lag, hangs, leap, head]), ...movedWords(), ...reactWords(), ...stackWords(), ...rankMoved(), ...spreadWords(), ...threadWords(), ...remadeWords(), ...inWords('', hitKnobs()), ...inWords('', windKnobs()), ...mixWords()],
+    moved: () => [...[slow, ...rhythm, whip, lag, hangs, leap, head, ...hitKnobs(), ...windKnobs()].filter(isMoved), ...movedKnobs(), ...reactMoved(), ...stackMoved(), ...rankKnobsMoved(), ...spreadMoved(), ...threadMoved(), ...largeMoved(), ...remadeMoved(), ...mixMoved()],
+    words: () => [...(weaving.on ? [] : ['Fight sounds: as before']), ...boardWords(), ...inWords('', [slow, ...rhythm, whip, lag, hangs, leap, head]), ...movedWords(), ...reactWords(), ...stackWords(), ...rankMoved(), ...spreadWords(), ...threadWords(), ...largeWords(), ...remadeWords(), ...inWords('', hitKnobs()), ...inWords('', windKnobs()), ...mixWords()],
   });
   patched.append(more('Ready-made patchworks', boards('Chains and more', sewnNow().filter(id => !elsewhere.includes(id))), boards('Areas of different shapes', AREA_BOARDS), boards('Tags: 2, 4 and 8 of one', TAG_BOARDS), boards('Few and many patches', PANEL_BOARDS)));
   patched.prepend(open, bonuses);

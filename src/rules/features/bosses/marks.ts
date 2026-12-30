@@ -9,7 +9,11 @@ export type Mark =
   /** `arc` is to each side. */
   | { shape: 'wedge'; x: number; z: number; way: number; radius: number; arc: number }
   /** All around, except behind a rock. */
-  | { shape: 'ring'; x: number; z: number; radius: number; rocks: Rock[] };
+  | { shape: 'ring'; x: number; z: number; radius: number; rocks: Rock[] }
+  /** Every other square of a quilt, all whose middle is within `radius`. The middle of one square is at x, z, and `odd` says which half: 0 with that one, 1 the others. */
+  | { shape: 'quilt'; x: number; z: number; radius: number; size: number; odd: 0 | 1 };
+/** Between two squares of a quilt, to each side, in tiles. */
+export const QUILT_GAP = 0.15;
 
 /** Whoever has a foot in a mark is hit, and not only whoever has their middle in it. */
 export const EDGE = 0.25;
@@ -35,12 +39,19 @@ export function isIn(m: Mark, p: Spot, edge = EDGE): boolean {
     case 'spot': return far(m, p) < m.radius + edge;
     case 'lane': { const { along, aside } = inLane(m, m.way, p); return along > -edge && along < m.long + edge && Math.abs(aside) < m.wide + edge; }
     case 'wedge': return far(m, p) < m.radius && Math.abs(turnTo(m.way, wayTo(m, p))) < m.arc;
+    case 'quilt': {
+      const half = m.size / 2 - QUILT_GAP + edge, i = Math.round((p.x - m.x) / m.size), j = Math.round((p.z - m.z) / m.size);
+      // Its own square, or one beside it that reaches over.
+      for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) if (((a + b) & 1) === m.odd && Math.hypot(a, b) * m.size <= m.radius && Math.abs(p.x - m.x - a * m.size) < half && Math.abs(p.z - m.z - b * m.size) < half) return true;
+      return false;
+    }
     case 'ring': return far(m, p) < reachOf(m, wayTo(m, p), m.radius, m.rocks);
   }
 }
 /** Which way leads out of it. */
 export function outOf(m: Mark, p: Spot): number {
   if (m.shape === 'lane') return m.way + (inLane(m, m.way, p).aside < 0 ? -1 : 1) * Math.PI / 2;
+  if (m.shape === 'quilt') { const dx = p.x - m.x - Math.round((p.x - m.x) / m.size) * m.size, dz = p.z - m.z - Math.round((p.z - m.z) / m.size) * m.size; return Math.abs(dx) > Math.abs(dz) ? (dx < 0 ? -1 : 1) * Math.PI / 2 : dz < 0 ? Math.PI : 0; }
   return wayTo(m, p);
 }
 /** Whether two straight lines on the ground cross. */
