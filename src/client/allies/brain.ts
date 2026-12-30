@@ -97,6 +97,8 @@ export class Ally {
   /** In a camp of the lab whoever fell walks back from the way in, as people do, and isn't brought along. */
   returns = false;
   private lowersAt = 0; private raises = 0; private raisedFor = '';
+  /** Whether tanks hold their shield up against blows. The balance scripts turn it off to see how much that matters. Their taunt stays. */
+  static blocks = true;
   private blocked = 0;
   /** For a test: how many attacks they saw and how many they missed. */
   readonly saw = { yes: 0, no: 0 };
@@ -300,7 +302,7 @@ export class Ally {
     // A Surge stops the next blow whole and sends it back, and a Rush is for hitting faster.
     const pendant = slots.pendant?.item;
     if (pendant === 'blue_pendant' ? blow && canSpend(adventure, me, RELEASES.blue.costs + rightCosts(slots.weapon.item) * 4) : pendant === 'yellow_pendant' && target && !blow && far(target, me) - target.radius < 1.6 && canSpend(adventure, me, RELEASES.yellow.costs + rightCosts(slots.weapon.item) * 4)) FEATURES.abilities.ask!(adventure, me, { press: 'pendant', dir: me.facing });
-    if (blow && pays) {
+    if (blow && pays && Ally.blocks) {
       const dir = wayFrom(me, at(blow.foe!)), aside = blows.some(t => Math.abs(turnTo(dir, wayFrom(me, at(t.foe!)))) > GUARD.arc && t.lands - blow.lands < 300);
       if (this.raisedFor !== blow.key) { const [from, to] = this.play.guards; this.raisedFor = blow.key; this.raises = from + random() * (to - from); }
       // A whole blow is only stopped now and then. A heavy one that would only be halved is better left.

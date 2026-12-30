@@ -2,6 +2,7 @@
 // Half of the fights are against the camp as it is, for how hard it is. The other half are against a stronger or weaker one, so that about every second fight is lost, because only then a better build shows.
 // MINUTES=10 PART=0/4 POOL=scripts/balance/roster-boards.json KIND=proto,vary,check STAGE=silver CAMPS=watch,court MUCH=1 (HARDER in kinds/harder.ts: 0 is the game now, 1 the harder enemies on trial) EDGE=1 (only fights that are about even) FROM=0 (begins elsewhere) BEGIN=result.json (of league-read.ts: knows already where fights are even) RANKS=1 (everyone in a camp is one rank higher).
 import { readFileSync } from 'node:fs';
+import { Ally } from '../../src/client/allies/brain';
 import type { Role, Skill } from '../../src/client/allies/roles';
 import { HARDER } from '../../src/rules/features/kinds/harder';
 import { CAMPS as ISLES_OF } from '../../src/rules/features/isles';
@@ -12,10 +13,10 @@ import { random } from './camp-fight';
 import { BIGS, CAMP_IDS, trial, type Told } from './trial';
 
 // AIMED=1: each camp of /?test=camps at the level and with as many people as it is meant for (level and group in rules/features/isles/), and only as it is, unless EDGE=0.5 or so says how often it is made even. STAGE=late or SIZE=4 with it: at that level or with so many people instead.
-// ROLES='healer,damage,damage,damage;tank,damage,damage,damage' with it: only such groups.
+// ROLES='healer,damage,damage,damage;tank,damage,damage,damage' with it: only such groups. BLOCK=0: tanks never hold their shield up against a blow, and only taunt with it.
 // AGAIN='a line that it printed': the same fight once more, told step by step.
-const { MINUTES = '5', PART = '0/1', POOL = 'scripts/balance/roster-boards.json', KIND = 'proto,vary,check', STAGE, CAMPS, MUCH = '0', EDGE, FROM = '0', RANKS = '0', BEGIN, AIMED, AGAIN, SIZE, ROLES } = process.env, [part, parts] = PART.split('/').map(Number) as [number, number];
-setHarder(Number(MUCH));
+const { MINUTES = '5', PART = '0/1', POOL = 'scripts/balance/roster-boards.json', KIND = 'proto,vary,check', STAGE, CAMPS, MUCH = '0', EDGE, FROM = '0', RANKS = '0', BEGIN, AIMED, AGAIN, SIZE, ROLES, BLOCK } = process.env, [part, parts] = PART.split('/').map(Number) as [number, number];
+setHarder(Number(MUCH)); Ally.blocks = BLOCK !== '0';
 /** Who goes: mostly one of each role and one more who deals damage, as people do, and now and then something else. */
 const SMALLER: { readonly [size: number]: readonly (readonly [number, readonly Role[]])[] } = { 2: [[0.5, ['healer', 'damage']], [0.3, ['tank', 'damage']], [0.2, ['damage', 'damage']]], 3: [[0.7, ['tank', 'healer', 'damage']], [0.3, ['healer', 'damage', 'damage']]] }, MEANT = { 5: 'energy', 7: 'silver', 10: 'late' } as const;
 const PARTIES: readonly (readonly [number, readonly Role[]])[] = [[0.76, ['tank', 'healer', 'damage', 'damage']], [0.08, ['tank', 'damage', 'damage', 'damage']], [0.08, ['healer', 'damage', 'damage', 'damage']], [0.08, ['tank', 'healer', 'healer', 'damage']]];

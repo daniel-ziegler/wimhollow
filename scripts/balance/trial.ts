@@ -79,8 +79,8 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
   for (const p of players) { standUp(adventure, p); refill(adventure, p, 1000); }
   const seen = new Set<number>(), stronger = () => { if (strength !== 1) for (const imp of impsIn(adventure).values()) if (!seen.has(imp.id)) { seen.add(imp.id); imp.lasts = (imp.lasts ?? 1) * strength; imp.hp *= strength; } };
   const stage = isle && stageOf(adventure), plan = isle ? PLANS[isle] : [], guide = party.allies[lead]!, harder = Math.sqrt(strength) - 1, was = players.map(p => healthOf(adventure, p).health), down = players.map(() => false), falls = players.map(() => 0), lost = players.map(() => 0);
-  /** PULL=all: everyone who is in the camp from the start comes at once, as if people had run through it. Otherwise they come group by group. */
-  let pulled = process.env.PULL !== 'all';
+  /** PULL=all: everyone who is in the camp from the start comes at once, as if people had run through it. In large camps most of them turn back on the way, because an enemy goes home once it is far from there. PULL=hold: nobody turns back. Otherwise they come group by group. */
+  let pulled = !['all', 'hold'].includes(process.env.PULL ?? '');
   const alive = () => [...impsIn(adventure).values()].filter(i => i.state !== 'dead'), gap = (a: { x: number; z: number }) => Math.hypot(a.x - leader.x, a.z - leader.z);
   const all = new Map<number, number>(), fell: number[] = [], walk = WALK !== '0', back = players.map(() => 0), far = isle ? onIsle(isle, GROUNDS[isle].begins) : { x: spawn.x > 45 ? 4 : spawn.x + 45, z: 4 };
   let goal = 0, lefts = -1, since = now, seconds = MOST, end: End = 'late', still = now;
@@ -93,6 +93,7 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
     if (stage ? stage.done : !foes.length) { end = 'won'; seconds = t / 1000; break; }
     if (foes.some(f => f.target !== null)) still = now;
     if (!pulled && stage && foes.some(f => f.target !== null)) { pulled = true; stage.sendAll(); }
+    if (pulled && stage && process.env.PULL === 'hold' && t % 500 < STEP_MS) stage.sendAll();
     if (stage && now - Math.max(since, still) > LOST_FOR) { end = 'stuck'; seconds = t / 1000; break; }
     if (stage && isle && !isDown(adventure, leader) && !back[lead]) {
       const next = () => { goal++; since = now; if (say) console.log(`   ${(t / 1000).toFixed(0)} s: goal ${goal} of ${plan.length}, ${stage.foesHere.length} left`); }, at = plan[goal], slow = now - since > 45_000;
