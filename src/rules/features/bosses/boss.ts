@@ -166,8 +166,8 @@ export abstract class Boss {
   protected get people() { return [...this.adventure.players.values()].filter(p => !isDown(this.adventure, p) && !this.passes(p)); }
   /** Whether someone only walks past. It leaves them alone, and doesn't grow stronger for them. */
   protected passes(_p: Player): boolean { return false; }
-  /** The places that are about to hurt, for helpers, and for how many seconds they have been there. */
-  get dangers(): { mark: Mark; since: number }[] { return this.warned.map(w => ({ mark: this.placed(w), since: seconds(w.since) })); }
+  /** The places that are about to hurt, for helpers, for how many seconds they have been there, and in how many they hurt. */
+  get dangers(): { mark: Mark; since: number; left: number }[] { return this.warned.map(w => ({ mark: this.placed(w), since: seconds(w.since), left: seconds(w.left) })); }
 
   protected begin(act: string) { this.act = act; this.age = 0; this.flight = null; this.begins(act); }
   protected tell(news: Told, to?: Player) { this.adventure.news('bosses', { ...news, kind: this.kind } as unknown as Note, to); }

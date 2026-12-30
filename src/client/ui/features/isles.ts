@@ -1,16 +1,18 @@
 // The page where enemy camps are tried (/?test=camps): which camp, alone or with friends, start over, and what is going on. The rules are in rules/features/isles/.
 // The bar at the top asks about each camp by itself (newer.ts), because each has a line in fresh-rest.ts.
-import { REST, TRY } from '../../address';
+import { query, REST, TRY } from '../../address';
 import { CAMPS } from '../../../rules/features/isles';
 import type { IsleNews } from '../../../rules/features/isles/stage';
 import { ISLE_IDS, isIsle, onIsle, type At, type IsleId } from '../../../rules/isles-land';
 import { ITEMS, type ItemId } from '../../../rules/items';
+import type { Group } from '../../allies/roles';
 import { askAbout, without } from '../answered';
 import { describeSetup } from '../setup';
+import { alliesTry, groupOf, groupText } from './allies-try';
 import { side, type StartScreen } from './screen';
 import './isles.css';
 
-const FRIENDS = 3, HERE = TRY.includes('show=camps'), ENTRY = 'camp-', TICK_MS = 100;
+const HERE = TRY.includes('show=camps'), ENTRY = 'camp-', TICK_MS = 100;
 const campOf = (entry: string) => { const id = entry.startsWith(ENTRY) ? entry.slice(ENTRY.length) : ''; return isIsle(id) ? id : null; };
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
 
@@ -20,16 +22,15 @@ const SEEN: Partial<Record<IsleId, { at: At; wide: number; deep: number }>> = { 
 export const isles: StartScreen = app => {
   if (!HERE) return {};
   const small = matchMedia('(max-width: 740px), (max-height: 500px)').matches;
-  let now: IsleId = [/isle=(\w+)/.exec(TRY)?.[1]].find(isIsle) ?? 'watch', friends = 0, seen = false, began = performance.now(), took: number | null = null, state: Extract<IsleNews, { t: 'state' }> | null = null;
+  let now: IsleId = [/isle=(\w+)/.exec(TRY)?.[1]].find(isIsle) ?? 'watch', seen = false, began = performance.now(), took: number | null = null, state: Extract<IsleNews, { t: 'state' }> | null = null;
   const panel = make('div', 'isles-try'), box = make('details'), name = make('summary'), line = make('p'), facts = make('p', 'facts'), says = make('p', 'says'), row = make('div', 'row'), all = make('div', 'all'), picks = new Map<IsleId, HTMLButtonElement>();
   panel.id = 'isles-try'; box.open = !small;
   const button = (text: string, act: () => void) => { const b = make('button', '', text); b.type = 'button'; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
-  const along = button('', () => { friends = friends ? 0 : FRIENDS; app.ask('testing', { helpers: friends }); go(now, false); });
+  const group = alliesTry(groupOf(query.get('party')), (party, dresses) => { bring(party, dresses); go(now, false); }), bring = (party: Group | null, dress: boolean) => app.ask('testing', { party: party && groupText(party), dress: dress || !party });
   const tell = () => {
     const camp = CAMPS[now], gets = [...(Object.entries(camp.gives) as [ItemId, number][]).map(([item, n]) => `${n} × ${ITEMS[item].name}`), ...(camp.rare && !camp.bonus?.includes('rare find') ? ['a rare find'] : [])].join(', ');
     name.textContent = `${ISLE_IDS.indexOf(now) + 1}. ${camp.name} (${camp.size})`; line.textContent = camp.line;
     facts.replaceChildren(make('b', '', 'For '), `${camp.people[0]!.toLowerCase()}${camp.people.slice(1)}`, document.createElement('br'), make('b', '', 'Everyone gets '), gets || 'what they dare to go for', ...(camp.bonus ? [document.createElement('br'), camp.bonus] : []));
-    along.textContent = friends ? `${FRIENDS} friends` : 'Alone';
     for (const [id, b] of picks) b.setAttribute('aria-pressed', String(id === now));
   };
   const clock = () => { const s = Math.floor(((took ?? performance.now()) - began) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -47,16 +48,16 @@ export const isles: StartScreen = app => {
   const step = (by: number) => go(ISLE_IDS[(ISLE_IDS.indexOf(now) + by + ISLE_IDS.length) % ISLE_IDS.length]!);
   const back = button('‹', () => step(-1)), next = button('›', () => step(1)); back.title = 'The camp before'; next.title = 'The next camp'; back.setAttribute('aria-label', back.title); next.setAttribute('aria-label', next.title);
   ISLE_IDS.forEach((id, i) => { const b = button(String(i + 1), () => go(id)); b.title = CAMPS[id].name; b.setAttribute('aria-label', b.title); picks.set(id, b); all.append(b); });
-  row.append(button('Start over', () => go(now, false)), along, whole); all.prepend(back); all.append(next);
+  row.append(button('Start over', () => go(now, false)), whole); all.prepend(back); all.append(next);
   // On a phone all of it folds away but the name and what goes on. On a computer the text comes last, where it may be covered.
-  if (small) { box.append(name, all, row, line, facts); panel.append(box, says); } else { box.append(name, line, facts); panel.append(says, all, row, box); } side().append(panel);
+  if (small) { box.append(name, all, row, group.element, line, facts); panel.append(box, says); } else { box.append(name, line, facts); panel.append(says, all, row, group.element, box); } side().append(panel);
   without.loads = { has: id => campOf(id) !== null, go: id => { const camp = campOf(id); if (camp && camp !== now) go(camp, false); } };
-  describeSetup(() => ({ link: `/?test=camps&isle=${now}`, camp: CAMPS[now].name, friends, seconds: Math.round(((took ?? performance.now()) - began) / 1000), says: state?.says ?? '', left: state?.left ?? null, done: state?.done ?? false }));
+  describeSetup(() => ({ link: `/?test=camps&isle=${now}${group.now ? `&party=${groupText(group.now)}` : ''}`, camp: CAMPS[now].name, group: group.now ? groupText(group.now) : 'alone', seconds: Math.round(((took ?? performance.now()) - began) / 1000), says: state?.says ?? '', left: state?.left ?? null, done: state?.done ?? false }));
   tell();
   let started = false;
   // Once more when people can see it, so that its clock is right.
   window.setInterval(() => {
-    if (!started && !document.querySelector('#loading:not(.gone)')) { started = true; go(now, REST !== 'camps'); }
+    if (!started && !document.querySelector('#loading:not(.gone)')) { started = true; if (group.now) bring(group.now, true); go(now, REST !== 'camps'); }
     if (started) show();
   }, TICK_MS);
   return {

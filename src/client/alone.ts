@@ -57,6 +57,7 @@ import { askedOf, beLevel, fightBetween, isWay, keepTryingBetween, layWay, prepa
 import { endToad, hitToad, nearlyBeaten, toadOf, wakeToad } from '../rules/features/toad';
 import { World, type Player } from '../rules/world';
 import { Helpers } from './helpers';
+import { feelAs, groupOf } from './allies/roles';
 import { usual } from './pace';
 import { thinkHere } from './think';
 import { clock, moment } from './view/sky';
@@ -323,6 +324,12 @@ export class Alone {
         // Helpers and raids are only here, because on a server they would happen in everyone's world.
         if (m.t === 'ask' && asksReset(m.feature, m.ask)) { keepLook(null); this.begin(); this.tell({ t: 'say', text: WAS_RESET }); }
         else if (m.t === 'ask' && m.feature === 'testing' && typeof m.ask.helpers === 'number') this.bring(m.ask.helpers);
+        // Allies who play roles, on any page. dress: you wear what your role does too, where the page has no gear of its own.
+        else if (m.t === 'ask' && m.feature === 'testing' && 'party' in m.ask) {
+          const group = groupOf(m.ask.party), { adventure } = this;
+          this.helpers?.gather(group);
+          if (adventure && m.ask.dress === true) { if (group) { prepareFeel(adventure, you); wearFeel(adventure, you, feelAs(group)); } else if (CAMPS) dressForCamps(adventure, you, 0); }
+        }
         else if (m.t === 'ask' && m.feature === 'testing' && typeof m.ask.practice === 'boolean') { if (this.helpers) { this.helpers.practice = m.ask.practice; this.helpers.set(m.ask.practice ? 2 : 0); } }
         else if (m.t === 'ask' && m.feature === 'testing' && isHintPlace(m.ask.hints)) { if (this.adventure) tryHints(this.adventure, you, m.ask.hints); }
         else if (TEST !== null && m.t === 'ask' && m.feature === 'testing' && isItemId(m.ask.wears)) { if (this.adventure) wearAtOnce(this.adventure, you, m.ask.wears); }
