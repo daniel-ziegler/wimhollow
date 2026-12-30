@@ -13,7 +13,7 @@ import { REST, query, TEST } from '../../address';
 import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
 import { askAbout, onAnswered } from '../answered';
 import { cookbook } from '../cooking-page';
-import { FIND_LOOKS, findLook, isFindLook, type FindLook } from '../find-rank';
+import { findTry } from '../find-rank';
 import { toolRow } from '../tool-row';
 import { picture } from '../pictures';
 import { inOrder, stageOf } from '../recipe-order';
@@ -44,7 +44,6 @@ export function craftPage(app: App) {
   let stage: Stage = isStage(askedStage) ? askedStage : 3, chosen: RecipeId | null = isRecipeId(askedRecipe) ? askedRecipe : null;
   let speed: number = SPEEDS.find(s => s === askedSpeed) ?? 1, find = Object.hasOwn(FINDS, askedFind) ? askedFind : '', started = false;
   craftKnobs(); const { froze, back, says: frozeSays } = afterFreeze(['tune']); if (!froze) readMoved(query.get('tune'));
-  if (isFindLook(query.get('look'))) findLook.set(query.get('look') as FindLook);
   document.body.classList.add('trying-feel');
 
   const { marks, mark, pressed, more } = marking();
@@ -124,11 +123,11 @@ export function craftPage(app: App) {
     row('', button('Everything grows back now', () => asks({ back: true })), button('Start the place over', () => asks({ again: true }))).part,
     row('How fast things grow', ...SPEEDS.map(s => pressed(button(s === 1 ? 'As usual' : `${s} times`, () => { speed = s; asks({ speed }); mark(); }), () => speed === s))).part,
     row('What falls out of trees and rocks', ...['', ...RARITIES].map(r => pressed(button(FINDS[r]!, () => { find = r; asks({ find: find || null }); mark(); }), () => find === r))).part,
-    row('How special finds look', ...(Object.keys(FIND_LOOKS) as FindLook[]).map(l => pressed(button(FIND_LOOKS[l], () => { findLook.set(l); findLook.showAll(); mark(); }), () => findLook.now === l)), button('Show all four again', () => findLook.showAll())).part,
+    row('Special finds', button('Show all four', () => findTry.showAll())).part,
     row('Slow motion', slowButtons()).part);
 
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
-  const linkOf = () => { const moved = movedText(); return `/?test=craft&bag=${textOf(game.bag)}${stage === (about?.stage ?? 3) ? '' : `&stage=${stage}`}${speed === 1 ? '' : `&speed=${speed}`}${find && `&find=${find}`}${findLook.now === 'bright' ? '' : `&look=${findLook.now}`}${chosen === (about?.recipe ?? null) ? '' : `&recipe=${chosen ?? '-'}`}${about ? `&about=${about.id}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?test=craft&bag=${textOf(game.bag)}${stage === (about?.stage ?? 3) ? '' : `&stage=${stage}`}${speed === 1 ? '' : `&speed=${speed}`}${find && `&find=${find}`}${chosen === (about?.recipe ?? null) ? '' : `&recipe=${chosen ?? '-'}`}${about ? `&about=${about.id}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, recipes: STAGES[stage], recipe: chosen, bag: textOf(game.bag), speed, finds: FINDS[find], sliders: movedText() || 'as in the game' }));
   let later = 0, told: (() => void) | null = null;
   const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => { if (started && REST === null) history.replaceState(null, '', linkOf()); }, 300); };
@@ -157,7 +156,7 @@ export function craftPage(app: App) {
         if (__TRY__ && about) asks({ give: readBag(about.bag) });
         if (speed !== 1) asks({ speed });
         if (find) asks({ find });
-        if (about?.id === 'finds') setTimeout(() => findLook.showAll(), 600);
+        if (about?.id === 'finds') setTimeout(() => findTry.showAll(), 600);
         if (froze) app.say(frozeSays); else if (about && REST === null) app.say(about.line);
         mark();
       }, 300);
