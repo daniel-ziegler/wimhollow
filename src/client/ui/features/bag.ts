@@ -39,7 +39,8 @@ import { SwapRow } from '../swaps';
 import { backIn, bareSlot, bareTool, gearSlots, slotFor, toolSlots } from './gear';
 import { dashOf } from '../../dash';
 import { spiritOf } from '../../spirit';
-import { isSeed, SEED_POCKETS, takesSpace } from '../../../rules/items';
+import { changesWell, isSeed, SEED_POCKETS, takesBoth, takesSpace } from '../../../rules/items';
+import { NO_SLOT } from '../../../rules/features/gear';
 import { RELEASES, type Energy } from '../../../rules/spirit';
 import { fightOf } from '../../fight';
 import { goesOver, needsPlanter } from '../../../rules/features/farming';
@@ -363,12 +364,14 @@ export const bag: StartScreen = app => {
 
   // ---- drawing ----
   const drawn = new Map<HTMLElement, string>();
+  let drawnPage = '';
   /** Replaces what is inside, if it changed, and keeps the keyboard where it was. */
   const put = (where: HTMLElement, html: string) => {
     if (drawn.get(where) === html) return;
     drawn.set(where, html);
     const at = where.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.at : undefined;
-    const scroll = where.querySelector('.pockets, .craft')?.scrollTop ?? 0, of = where.querySelector<HTMLElement>('[data-of]')?.dataset.of, read = where.querySelector('.tells')?.scrollTop ?? 0;
+    // Another page begins at its top.
+    const scroll = where === itemsPane.body && drawnPage !== page ? 0 : where.querySelector('.pockets, .craft')?.scrollTop ?? 0, of = where.querySelector<HTMLElement>('[data-of]')?.dataset.of, read = where.querySelector('.tells')?.scrollTop ?? 0;
     // The patchwork has more than a thousand pieces. Taken out first, they aren't styled once more only to go.
     const board = boardPage()?.element;
     if (board && where.contains(board)) board.remove();
@@ -378,6 +381,7 @@ export const bag: StartScreen = app => {
     if (again instanceof HTMLInputElement) again.setSelectionRange(again.value.length, again.value.length);
     const pockets = where.querySelector('.pockets, .craft');
     if (pockets) pockets.scrollTop = scroll;
+    if (where === itemsPane.body) drawnPage = page;
     // The same recipe stays where you were reading, and another one begins at the top.
     const tells = where.querySelector('.tells');
     if (tells && of === where.querySelector<HTMLElement>('[data-of]')?.dataset.of) tells.scrollTop = read;
@@ -462,7 +466,7 @@ export const bag: StartScreen = app => {
   /** Each thing lies in one place: the pockets, always all of them, and below them what needs none. What is in the bar or worn is only there. */
   function items(now: typeof carry) {
     const at = chest(), top = gearTop.on && game.gear; if (top) group = null;
-    const on = top ? wornNow() : [], cells = now.inBag(), used = inUse(mine(), bar), room = Math.max(slotsIn(game.bag, bar), bar.length + cells.length), rest = now.unpocketed().filter(item => !on.includes(item)), seeds = rest.filter(item => tabOf(item) === 'seeds'), gear = rest.filter(item => canPutDown(item) && !seeds.includes(item)), own = rest.filter(item => !canPutDown(item));
+    const on = top ? wornNow() : [], cells = now.inBag(), used = inUse(mine(), bar), room = slotsIn(game.bag, bar), rest = now.unpocketed().filter(item => !on.includes(item)), seeds = rest.filter(item => tabOf(item) === 'seeds'), gear = rest.filter(item => canPutDown(item) && !seeds.includes(item)), own = rest.filter(item => !canPutDown(item));
     const lit = (item: ItemId) => wanted(item) && listed(item);
     const pocket = (item: ItemId, n: number, nth: number, cell: number | null, slot: number | null = null) => `<button type="button" class="pocket ${lit(item) ? '' : 'other'} ${chest() && !canStore(item) ? 'stays' : ''}" data-at="${slot !== null ? `slot-${slot}` : cell === null ? `item-${item}` : `cell-${cell}`}" data-item="${item}"${rareMark(item)} data-nth="${nth}" ${cell === null ? '' : `data-cell="${cell}"`} ${slot === null ? '' : `data-slot="${slot}"`} data-tip="${item}">${slot === null ? '' : `<kbd>${slot + 1}</kbd>`}${picture(item)}${(cell === null && n < 2) || slotFor(item) ? overlay(item) : many(item, n)}<span>${ITEMS[item].name}</span>${(item === made || unseen.has(item)) && !nth ? `<em${unseen.has(item) && rankOf(item) ? ` class="rank-${rankOf(item)}"` : ''}>${item === made && !found ? 'Just made' : 'New'}</em>` : ''}${toolOf(item) && bestTool(game.bag, toolOf(item)!) === item ? `<i class="worn" aria-label="In use">${TICK}</i>` : ''}</button>`;
     const only = (items: readonly ItemId[]) => items.map(item => pocket(item, now.spare(item), 0, null)).join('');
@@ -820,10 +824,17 @@ export const bag: StartScreen = app => {
   }
   furnishing.empties = () => take(null);
   wand.stop = () => { if (inSlot(hand) === 'builders_wand') take(null); };
+  /** Whether what comes off has a free slot. If not, the line below says so at once, because what the server says is behind the window. */
+  function spares(next: Worn): boolean {
+    if (!open || !gearTop.on || !game.gear || changesWell(game.bag, bar, game.worn, next)) return true;
+    note = NO_SLOT; draw();
+    return false;
+  }
   /** Empties a slot of what you wear. A weapon for both hands goes off from the off-hand's slot too, which it fills. */
   function takeOff(slot: string): boolean {
     const item = heldIn(game.worn, slot as WearSlot), from = item && slotFor(item);
     if (!from) return false;
+    if (!spares({ ...game.worn, [from]: null })) return true;
     if (!offAtOnce(app, from)) app.ask('gear', { off: from });
     return true;
   }
@@ -831,7 +842,7 @@ export const bag: StartScreen = app => {
   function putBack(slot: WearSlot) { const item = backIn(game, slot); if (item) wear(item, slotFor(item)!); }
   /** Puts an item on, if it belongs in that slot. */
   function wear(item: ItemId, slot: string) {
-    if (slotFor(item) !== slot || wearsAtOnce(app, item)) return;
+    if (slotFor(item) !== slot || !spares({ ...game.worn, ...(takesBoth(item) && { offhand: null }), [slot]: item }) || wearsAtOnce(app, item)) return;
     app.ask('gear', { wear: item });
   }
   /** What else in the bag goes into a slot of what you wear, and the row that shows it over that slot while the bag is closed. In a fight the rules let nobody change, so there it only comes up for a click. */
@@ -1035,7 +1046,7 @@ export const bag: StartScreen = app => {
     if (data.outfit !== undefined) { const next = game.outfits.find(id => id === data.outfit) ?? null; if (next !== seen) seenFor = 0; seen = next; }
     else if (data.unclad !== undefined) { app.ask('outfits', { wear: null }); seenFor = 0; }
     else if (data.puton !== undefined) { app.ask('outfits', { wear: seen }); seenFor = 0; }
-    else if (data.page) { if (data.page === 'outfits') { seen = clad(); seenFor = 0; } if (data.page === 'professions') trade = firstCraft(); page = data.page === 'recipes' || data.page === 'cooking' || data.page === 'outfits' || data.page === 'board' || data.page === 'professions' ? data.page : 'items'; shown = dish = find = null; trail = []; }
+    else if (data.page) { carry.let(); if (data.page === 'outfits') { seen = clad(); seenFor = 0; } if (data.page === 'professions') trade = firstCraft(); page = data.page === 'recipes' || data.page === 'cooking' || data.page === 'outfits' || data.page === 'board' || data.page === 'professions' ? data.page : 'items'; shown = dish = find = null; trail = []; }
     else if (isCraft(data.profession)) { trade = data.profession; find = null; draw(); main.querySelector('.craft')?.scrollTo(0, 0); return; }
     else if (isKnack(data.knack)) { app.ask('knacks', { pick: data.knack }); return; }
     else if (isItemId(data.find)) find = data.find === find ? null : data.find;

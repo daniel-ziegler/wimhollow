@@ -317,8 +317,8 @@ export class Alone {
         else if (m.t === 'ask' && m.feature === 'testing' && typeof m.ask.helpers === 'number') this.bring(m.ask.helpers);
         else if (m.t === 'ask' && m.feature === 'testing' && typeof m.ask.practice === 'boolean') { if (this.helpers) { this.helpers.practice = m.ask.practice; this.helpers.set(m.ask.practice ? 2 : 0); } }
         else if (m.t === 'ask' && m.feature === 'testing' && isHintPlace(m.ask.hints)) { if (this.adventure) tryHints(this.adventure, you, m.ask.hints); }
-        else if (TEST !== null && m.t === 'ask' && m.feature === 'testing' && isItemId(m.ask.wears)) { if (this.adventure) wearAtOnce(this.adventure, you, m.ask.wears); }
-        else if (TEST !== null && m.t === 'ask' && m.feature === 'testing' && isWearSlot(m.ask.off)) { if (this.adventure) offAtOnce(this.adventure, you, m.ask.off); }
+        else if (TEST !== null && m.t === 'ask' && m.feature === 'testing' && isItemId(m.ask.wears)) { if (this.adventure) wearAtOnce(this.adventure, you, m.ask.wears, TEST === 'gear-on-top'); }
+        else if (TEST !== null && m.t === 'ask' && m.feature === 'testing' && isWearSlot(m.ask.off)) { if (this.adventure) offAtOnce(this.adventure, you, m.ask.off, TEST === 'gear-on-top'); }
         else if (YARD && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.yard === 'object' && m.ask.yard) { if (this.adventure) askYard(this.adventure, you, m.ask.yard as YardAsk); }
         else if (MOUNTAIN && m.t === 'ask' && m.feature === 'testing' && isFight(m.ask.fight)) { if (this.adventure) tryFight(this.adventure, you, m.ask.fight); }
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && isWay(m.ask.way)) { if (this.adventure) layWay(this.adventure, you, m.ask.way); }

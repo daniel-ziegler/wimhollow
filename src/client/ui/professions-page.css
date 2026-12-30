@@ -157,3 +157,18 @@ html[data-look=linen] #hud#hud #bag .professions .crafts [aria-pressed=true] str
   #hud#hud #bag .tabs:not(#x) button { width: auto; padding: 0 7px; font-size: .8rem; }
   #hud#hud #bag .recipes .sort-by { padding-left: 6px; }
 }
+
+/* ---- one height for each row, and a phone ---- */
+#hud#hud #bag .recipes.gear-top > header :is(.search, .sort-by) { margin-block: 0; }
+@container pane (max-width: 560px) {
+  /* The buttons say enough, so that everything fits in two rows. */
+  #hud#hud #bag .recipes.gear-top > header .sort-by { font-size: 0; }
+  #hud#hud #bag .recipes.gear-top > header .sort-by button:first-of-type { margin-left: 0; }
+  #hud#hud #bag .gear-top.with-gear > header { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; }
+  #hud#hud #bag .gear-top.with-gear > header .search { flex: 1 1 8rem; width: auto; min-width: 0; margin: 0; }
+  #hud#hud #bag .gear-top .your-levels:not(:has(> :nth-child(2))) { flex: 0 0 auto; }
+  #hud#hud #bag .tabs .sign { top: -.55rem; scale: .8; }
+}
+/* On a phone the switch would cover the buttons for what is in hand. */
+@media (max-width: 760px) { body:has(#bag:not([hidden]) .hint :is(button, .refused)) #rare-switch { display: none; } }
+#hud#hud #bag .gear-top :is(.pockets, .found) > .nothing { grid-column: 1 / -1; }
