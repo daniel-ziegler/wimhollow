@@ -32,7 +32,7 @@ export const isles: StartScreen = app => {
   setHarder(1);
   const small = matchMedia('(max-width: 740px), (max-height: 500px)').matches;
   let now: IsleId = [/isle=(\w+)/.exec(TRY)?.[1]].find(isIsle) ?? IN_ORDER[0]!, seen = false, began = performance.now(), took: number | null = null, state: Extract<IsleNews, { t: 'state' }> | null = null;
-  const panel = make('div', 'isles-try'), box = make('details'), name = make('summary'), line = make('p'), facts = make('p', 'facts'), says = make('p', 'says'), row = make('div', 'row'), all = make('div', 'all'), picks = new Map<IsleId, HTMLButtonElement>();
+  const panel = make('div', 'isles-try'), box = make('details'), name = make('summary'), line = make('p'), facts = make('p', 'facts'), kind = make('p'), says = make('p', 'says'), row = make('div', 'row'), all = make('div', 'all'), picks = new Map<IsleId, HTMLButtonElement>();
   panel.id = 'isles-try'; box.open = !small;
   let ranks = Math.max(-2, Math.min(3, Math.round(Number(query.get('ranks'))) || 0));
   const button = (text: string, act: () => void) => { const b = make('button', '', text); b.type = 'button'; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
@@ -40,7 +40,8 @@ export const isles: StartScreen = app => {
   const tell = () => {
     const camp = CAMPS[now], gets = [...(Object.entries(camp.gives) as [ItemId, number][]).map(([item, n]) => `${n} × ${ITEMS[item].name}`), ...(camp.rare && !camp.bonus?.includes('rare find') ? ['a rare find'] : [])].join(', ');
     name.textContent = `${IN_ORDER.indexOf(now) + 1}. ${camp.name} (${camp.size})`; line.textContent = camp.line;
-    facts.replaceChildren(make('b', '', `${KINDS[camp.kind].split('. ')[0]}. `), `${KINDS[camp.kind].split('. ')[1]} Meant for level ${camp.level}.`, document.createElement('br'), make('b', '', 'For '), `${camp.people[0]!.toLowerCase()}${camp.people.slice(1)}`, document.createElement('br'), make('b', '', 'Everyone gets '), gets || 'what they dare to go for', ...(camp.bonus ? [document.createElement('br'), camp.bonus] : []));
+    kind.textContent = `${KINDS[camp.kind]} Meant for level ${camp.level}.`;
+    facts.replaceChildren(make('b', '', 'For '), `${camp.people[0]!.toLowerCase()}${camp.people.slice(1)}`, document.createElement('br'), make('b', '', 'Everyone gets '), gets || 'what they dare to go for', ...(camp.bonus ? [document.createElement('br'), camp.bonus] : []));
     for (const [id, b] of picks) b.setAttribute('aria-pressed', String(id === now));
   };
   const clock = () => { const s = Math.floor(((took ?? performance.now()) - began) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -63,7 +64,7 @@ export const isles: StartScreen = app => {
   const press = () => { for (const { by, b } of levels) b.setAttribute('aria-pressed', String(by === ranks)); };
   strong.append(make('b', 'strength', 'How strong the enemies are'), ...levels.map(l => l.b)); press();
   // On a phone all of it folds away but the name and what goes on. On a computer the text comes last, where it may be covered.
-  if (small) { box.append(name, all, row, strong, group.element, line, facts); panel.append(box, says); } else { box.append(name, line, facts); panel.append(says, all, row, strong, group.element, box); } side().append(panel);
+  if (small) { box.append(name, kind, all, row, strong, group.element, line, facts); panel.append(box, says); } else { box.append(name, line, facts); panel.append(kind, says, all, row, strong, group.element, box); } side().append(panel);
   without.loads = { has: id => campOf(id) !== null, go: id => { const camp = campOf(id); if (camp && camp !== now) go(camp, false); } };
   describeSetup(() => ({ link: `/?test=camps&isle=${now}${group.now ? `&party=${groupText(group.now)}` : ''}${ranks ? `&ranks=${ranks}` : ''}`, enemies: STRENGTHS.find(s => s[0] === ranks)?.[1] ?? `${ranks} ranks`, camp: CAMPS[now].name, group: group.now ? groupText(group.now) : 'alone', seconds: Math.round(((took ?? performance.now()) - began) / 1000), says: state?.says ?? '', left: state?.left ?? null, done: state?.done ?? false }));
   tell();
