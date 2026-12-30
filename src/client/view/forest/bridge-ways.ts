@@ -1,5 +1,6 @@
 // Where a dirt path meets a bridge. The bridges stand across the water in one of a few painted directions, and the paths under them don't, so most paths would reach the bank beside their bridge.
 // So close to each end of a bridge the path is drawn anew: from where it comes in, in a bend, onto the middle of the bridge. This is only for drawing. The land itself stays as it is, because saved worlds stand on it.
+import { isOnBridge } from '../../../rules/brook';
 import { CHUNK, noise, type Wild } from '../../../rules/forest';
 import type { Scenery } from '../../../rules/map';
 
@@ -62,16 +63,18 @@ export function bridgeWays(wild: Wild): Way[] {
 }
 
 /** The same land for drawing, with its dirt paths leading onto the bridges. */
-export function ontoBridges(wild: Wild): Wild {
-  const ways = bridgeWays(wild);
+export function ontoBridges(old: Wild): Wild {
+  const ways = bridgeWays(old), { decks } = old;
+  // What stands on a bridge stops nobody (`Land`), so it isn't there.
+  const wild: Wild = decks ? { ...old, scenery: (cx, cz) => old.scenery(cx, cz).filter(s => !(s.radius > 0 && isOnBridge(decks, s.x, s.z, s.radius))) } : old;
   if (!ways.length) return wild;
   const near = new Map<number, Way[]>(), key = (x: number, z: number) => (Math.floor(z / CELL) + 50) * 1000 + Math.floor(x / CELL) + 50;
   for (const way of ways) for (let z = Math.floor((way.z - way.reach) / CELL); z <= (way.z + way.reach) / CELL; z++) for (let x = Math.floor((way.x - way.reach) / CELL); x <= (way.x + way.reach) / CELL; x++) {
     const k = key(x * CELL, z * CELL); near.set(k, [...near.get(k) ?? [], way]);
   }
   const { path, earthen = path } = wild;
-  const led = (x: number, z: number, old: number) => {
-    let far = old;
+  const led = (x: number, z: number, before: number) => {
+    let far = before;
     for (const way of near.get(key(x, z)) ?? []) {
       const inside = way.reach - Math.hypot(x - way.x, z - way.z);
       if (inside <= 0) continue;
