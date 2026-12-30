@@ -3,10 +3,10 @@
 import { RELEASES } from '../../rules/spirit';
 import { ELEMENTALS } from '../../rules/elementals';
 import { FIRE, LIFE } from '../../rules/features/elements';
-import { GRUDGE, TAUNT } from '../../rules/features/grudges';
+import { GRUDGE } from '../../rules/features/grudges';
 import { COMBAT } from '../../rules/features/in-combat';
 import { KEEN } from '../../rules/features/keen';
-import { GUARD, lessBy } from '../../rules/features/shield';
+import { lessBy } from '../../rules/features/shield';
 import { SPIRIT } from '../../rules/spirit';
 import { KINDS, type Element, type Kind } from '../../rules/patchwork';
 import { ITEMS, type ItemId } from '../../rules/items';
@@ -25,7 +25,7 @@ const state = (e: Element, find: string, capital = false): Word => ({ name: ELEM
 const lines = (...all: Effect[]) => effectLines(all);
 const rule = (...all: string[]) => all.map(bullet).join('');
 const pct = (part: number) => `<span class="num">${Math.round(part * 100)}%</span>`, num = (n: number | string) => `<span class="num">${n}</span>`;
-const GRUDGES: Effect[] = [{ when: 'hit', does: { k: 'grudge', much: GRUDGE.damage, per: 'damage' } }, { when: 'heal', does: { k: 'grudge', much: GRUDGE.heal, per: 'health' } }, { when: 'block', does: { k: 'grudge', much: GRUDGE.block } }];
+const GRUDGES: Effect[] = [{ when: 'hit', does: { k: 'grudge', much: GRUDGE.damage, per: 'damage' } }, { when: 'heal', does: { k: 'grudge', much: GRUDGE.heal, per: 'health' } }];
 export const WORDS = {
   // What sets something off. Each of these words stands in WHENS in effect.ts too.
   on_hit: { name: 'On Hit', find: 'on hit', means: rule(`Every hit of a Combo, for each enemy it hits. Finishers and Right Clicks count too.`) },
@@ -33,7 +33,7 @@ export const WORDS = {
   weapon_hit: { name: 'Weapon Hit', find: 'weapon hits?', capital: true, means: rule('A hit of your weapon on any enemy. Right Clicks count too.', `Counts as ${num(1)}, however many enemies it hits at once.`, 'Ghosts, Burn and other gear don’t count.') },
   finisher: { name: 'Finisher', find: 'finishers?', means: rule('The last hit of a Combo.') },
   // Everything that sets off a patch at its green arrow, and nothing else: whatever is only a part of this, such as the cooldown of the right click, says so itself.
-  special: { name: 'Special', find: 'specials?', capital: true, means: rule(`Weapon: ${WHENS.finisher} or ${WHENS.right}`, 'Boots: Dash', 'Pendant: Shift', 'Shield: Perfect Block') },
+  special: { name: 'Special', find: 'specials?', capital: true, means: rule(`Weapon: ${WHENS.finisher} or ${WHENS.right}`, 'Boots: Dash', 'Pendant: Shift') },
   trigger: { name: 'On Trigger', find: 'on trigger|triggers?', means: rule('By the Special of the gear behind the patch, or by a patch that points at it.') },
   combo: { name: 'Combo', find: 'combos?', means: rule('All hits of a weapon in a row, while you hold the button.') },
   fight: { name: 'In Combat', find: 'in combat', means: rule('While an enemy is after you or a friend close by.', `Lasts ${time(COMBAT.lasts)} longer.`) },
@@ -42,12 +42,11 @@ export const WORDS = {
   charge: state('lightning', 'charge', true), life_spirit: state('life', 'life spirit'), gust: state('wind', 'gust', true), shadow: state('shadow', 'shadow(?! patch| tag)', true), glow: state('radiance', 'glow', true),
   stun: { name: 'Stun', find: 'stun(?:s|ned)?', means: rule('The enemy can’t move or attack.', 'Bosses: only once their stun bar is full.') },
   grudge: { name: 'Grudge', find: 'grudge', means: `${rule('An enemy attacks whoever it has the most Grudge against.')}${lines(...GRUDGES)}` },
-  taunt: { name: 'Taunt', find: 'taunt(?:s|ed)?', means: lines({ does: { k: 'attacks' }, within: TAUNT.reach, to: 'all', lasts: TAUNT.lasts }) },
+  taunt: { name: 'Taunt', find: 'taunt(?:s|ed)?', means: rule('The enemy attacks only you for a while, whatever its Grudge.', 'Bosses too.') },
   // What people have.
   energy: { name: 'Energy', find: 'energy', capital: true, means: rule('Held by your pendant. Refills by itself.') },
   rush: { name: RELEASES.yellow.name, find: 'rush', capital: true, get means() { return effectLines(releaseEffects('yellow')); } },
   surge: { name: RELEASES.blue.name, find: 'surge', capital: true, get means() { return effectLines(releaseEffects('blue')); } },
-  block: { name: 'Perfect Block', find: 'perfect blocks?', means: rule(`Raise your shield less than ${time(GUARD.clean)} before a hit.`, `You take ${num(0)} damage from that hit.`, `Once every ${time(GUARD.wait)}.`) },
   armor: { name: 'Armor', find: 'armor', means: rule(`Every hit deals less damage to you: ${[10, 25, 100].map(n => `${num(n)} Armor: −${pct(lessBy(n))}`).join(', ')}`, 'Poison ignores Armor.') },
   steal: { name: 'Life Steal', find: 'life steal|steals? life', means: rule('Heals you for this part of the damage you deal.', `Up to ${num(LIFE.steal.most)} health per second.`) },
   crit: { name: 'Critical Hit', find: 'critical hits?', means: rule(`Deals ${pct(1 + KEEN.crit)} damage.`) },

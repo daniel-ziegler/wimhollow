@@ -12,14 +12,14 @@ import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { heal, HEALED, livens, mendsWith } from './healing';
-import type { Imp } from './imps';
+import { DRAG, type Imp } from './imps';
 
 /** Distances in tiles, times in milliseconds. stops: how much room the leap leaves to the enemy it stops at. homes: how far it bends to one, in radians. steps: which part of the way each step of it goes. */
 export const LEAP = { far: 3, stops: 1.1, homes: 0.35, steps: [0, 0.1, 0.4, 0.35, 0.15] };
 /** The arc of wind that leaves the Silver Sword, as wide all the way and through everyone. How far it goes is `reach` of the blow. from: where it leaves the blade, in tiles. speed: in tiles for each second. wide: to each side. */
 export const ARC = { from: 0.7, speed: 30, wide: 1.05 };
 /** wide: around the spot it hooks into. to: how far in front of whoever swings they end up. */
-export const HOOK = { wide: 4, to: 1.35, /** What an enemy is pushed to go one tile, before its slide is over. */ tile: 8 };
+export const HOOK = { wide: 4, to: 1.35, tile: DRAG.tile };
 /** falls: from the shot until the first arrows come down. hits: how often each enemy in it is hit, and every: how long between two. */
 export const RAIN = { wide: 1.9, falls: 450, hits: 5, every: 400 };
 /** near: friends this close get them too. throws: how far its blast throws whoever is closest, in tiles. */

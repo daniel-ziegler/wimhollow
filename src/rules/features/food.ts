@@ -14,7 +14,6 @@ import type { Feature } from './feature';
 import { fedOf, setFed, setSpend, setSpices, setStops, stopEating } from './fed';
 import { ate } from './healing';
 import { HEART_KINDS } from './health';
-import { isRaised } from './shield';
 
 /** What works for someone. lasts and left in milliseconds. healing: the food whose health is coming back to them. now: they eat this right now. saved: something in their food just kept them on their feet. */
 export interface FoodNews { who: number; eaten: { food: FoodId; left: number; lasts: number; does: Buffs; season?: Season }[]; healing: { food: FoodId; left: number; lasts: number } | null; now?: FoodId; /** They begin to eat this, and hold it for EATS.takes. */ bites?: FoodId; /** They stopped before it was eaten. */ stops?: true; /** Which of their bites this is about, as their browser counts them. */ nth?: number; saved?: true; /** The spices on what they eat right now. */ season?: Season }
@@ -60,7 +59,7 @@ function chew(adventure: Adventure, player: Player) {
   const mine = bitesIn(adventure).get(player);
   if (!mine) return;
   const { now } = adventure;
-  if (isDown(adventure, player) || player.dash || isRaised(adventure, player) || adventure.land.nets.has(player) || freeAt(adventure, player) > mine.free) { stopEating(adventure, player); return; }
+  if (isDown(adventure, player) || player.dash || adventure.land.nets.has(player) || freeAt(adventure, player) > mine.free) { stopEating(adventure, player); return; }
   if (now - mine.since > LATE) player.stride = Math.min(player.stride, EATS.pace + SPARE);
   if (now - mine.since < EATS.takes) return;
   bitesIn(adventure).delete(player); player.stride = 1;
