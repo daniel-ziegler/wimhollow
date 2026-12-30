@@ -18,7 +18,7 @@ const TAU = Math.PI * 2, apart = (a: number) => Math.abs(((a + Math.PI) % TAU + 
 export const BLAREBELL = Object.defineProperties({
   // takes: so that a weapon with an element can stuff it too, see feelsAll in lighter.ts.
   // strikesBack: back to its order, and so never a burst of air before that has rested.
-  ...OOMPAW, strikesBack: 'chase', keepsLooking: true, takes: (_imp, _angle, { damage }) => damage, think: blower(BLARE), one: 'Blarebell', many: 'Blarebells', some: 'A Blarebell',
+  ...OOMPAW, strikesBack: 'chase', keepsLooking: true, finishes: new Set(['brace', 'wind', 'crouch']), takes: (_imp, _angle, { damage }) => damage, think: blower(BLARE), one: 'Blarebell', many: 'Blarebells', some: 'A Blarebell',
   // memory.open: the flower is wide open. From the front only.
   struck: (imp, angle, was, hit, gear, full) => {
     if (was === 'wind' && !hit.light && imp.memory.open && apart(angle + Math.PI - imp.facing) < 1.05) return 'plug';
