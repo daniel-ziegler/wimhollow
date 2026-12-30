@@ -1,4 +1,4 @@
-// Draws the spirit deer: a skin that its bones move, light that drifts through it, and mist that keeps coming off it and dissolves in the air. It also holds whoever rides it. On its own page for trying only.
+// Draws the spirit deer: a skin that its bones move, a coat of still light, and mist that keeps coming off it and dissolves in the air. It also holds whoever rides it. On its own page for trying only.
 import * as THREE from 'three';
 import { TRY } from '../../address';
 import type { Game } from '../../game';
@@ -25,19 +25,16 @@ const THERE = /* glsl */`float there(vec3 q){ float n=ns(q*6.+vec3(0.,-uT*.5,uT*
 /** The almond, as a line around it, in the plane of the eye. */
 const ALMOND = (() => { const S = 0.0088, half = (p: number[][]) => new THREE.CatmullRomCurve3(p.map(([x, y]) => new V3(x! * S, y! * S, 0))).getPoints(12).slice(0, -1); return [...half([[-5.6, -1.4], [-1.6, 3.4], [3, 3.6], [6, 0.8]]), ...half([[6, 0.8], [2.6, -3.4], [-2.2, -3.6], [-5.6, -1.4]])].map(p => `vec2(${p.x.toFixed(4)},${p.y.toFixed(4)})`); })();
 const EYE = [0.13, 1.9, 0.99] as const, LOOKS = new V3(0.75, 0.3, 1).normalize();
-const LIGHT = /* glsl */`precision highp float; uniform float uT, uFlow, uLine, uDark; uniform vec3 uToSun; in vec3 vRest, vNormalW, vEye; out vec4 o; ${NOISE}${THERE}
+const LIGHT = /* glsl */`precision highp float; uniform float uT, uLine, uDark; uniform vec3 uToSun; in vec3 vRest, vNormalW, vEye; out vec4 o; ${NOISE}${THERE}
 void main(){ vec3 q=vRest,n=normalize(vNormalW); float F=there(q),s=dot(n,uToSun),rim=1.-max(0.,normalize(vEye).z);
   float far=clamp(smoothstep(-.7,-1.6,q.z)+smoothstep(2.05,2.8,q.y)+smoothstep(.75,.1,q.y)*.7,0.,1.); vec3 A=mix(vec3(.84,.95,1.),vec3(.93,.9,1.),far),B=mix(vec3(.33,.61,.93),vec3(.58,.5,.93),far),line=B*vec3(.6,.6,.8);
-  float flow=ns(vec3(q.x*5.,q.y*6.5+sin(q.z*4.+uT*.45)*.7-uT*.22,q.z*1.7+uFlow*.45)+3.),band=smoothstep(.46,.68,flow);
-  vec3 k=mix(B,A,.22+.42*smoothstep(-.35,.45,s+(flow-.5)*.3)); k=mix(k,A,band*.6); k=mix(k,B,smoothstep(.36,.26,flow)*.5); k=mix(k,vec3(.97,.99,1.),smoothstep(.5,.95,s+(flow-.5)*.3)*.3); k=mix(k,A,smoothstep(.55,.9,rim)*.4); k=mix(k,line,smoothstep(.8,.97,rim)*.5);
+  /* Part of its coat: it never moves. Only the mist does. */ float flow=ns(vec3(q.x*3.2,q.y*3.8+sin(q.z*3.)*.5,q.z*1.8)+3.),band=smoothstep(.42,.78,flow);
+  vec3 k=mix(B,A,.22+.42*smoothstep(-.35,.45,s+(flow-.5)*.3)); k=mix(k,A,band*.38); k=mix(k,B,smoothstep(.42,.2,flow)*.3); k=mix(k,vec3(.97,.99,1.),smoothstep(.5,.95,s+(flow-.5)*.3)*.3); k=mix(k,A,smoothstep(.55,.9,rim)*.4); k=mix(k,line,smoothstep(.8,.97,rim)*.5);
   k=mix(k,vec3(.3,.38,.66),1.-smoothstep(.85,1.1,length((q-vec3(0.,1.815,1.228))/vec3(.036,.026,.04))));
   { float side=q.x<0.?-1.:1.; vec3 ed=vec3(${LOOKS.x.toFixed(4)}*side,${LOOKS.y.toFixed(4)},${LOOKS.z.toFixed(4)}),r=q-vec3(${EYE[0]}*side,${EYE[1].toFixed(2)},${EYE[2]});
     if(length(r)<.09){ vec3 sd=normalize(cross(vec3(0,1,0),ed)),u=cross(ed,sd); vec2 w=vec2(dot(r,sd)*side,dot(r,u)); vec2 V[${ALMOND.length}]=vec2[${ALMOND.length}](${ALMOND.join(',')}); float g=dot(w-V[0],w-V[0]),sg=1.;
       for(int a=0,b=${ALMOND.length - 1};a<${ALMOND.length};b=a,a++){ vec2 e=V[b]-V[a],h=w-V[a],c=h-e*clamp(dot(h,e)/dot(e,e),0.,1.); g=min(g,dot(c,c)); bvec3 t=bvec3(w.y>=V[a].y,w.y<V[b].y,e.x*h.y>e.y*h.x); if(all(t)||all(not(t))) sg=-sg; } g=sg*sqrt(g)-.0044; k=mix(k,vec3(.2,.22,.42),1.-smoothstep(-uLine*.35,uLine*.35,g)); } }
   k*=mix(vec3(1.),vec3(.74,.8,.98),uDark*.6); float a=mix(.9,.97,smoothstep(.25,.9,rim))*F; if(a<.01) discard; o=vec4(k*a,a); }`;
-/** A thin veil of mist that clings to it and streams back. */
-const VEIL = /* glsl */`precision highp float; uniform float uT, uFlow; in vec3 vRest, vNormalW, vEye; out vec4 o; ${NOISE}
-void main(){ vec3 q=vRest; float z=max(0.,normalize(vEye).z),n=ns(vec3(q.x*5.,q.y*5.-uT*.5,q.z*2.6+uFlow))*.7+ns(vec3(q.x*9.,q.y*8.-uT*.7,q.z*5.+uFlow*1.6))*.3; float a=smoothstep(.4,.85,n)*smoothstep(0.,.75,z)*.3; a*=1.-.8*smoothstep(1.62,1.75,q.y)*smoothstep(.72,.84,q.z)*smoothstep(2.1,2.,q.y); if(a<.01) discard; o=vec4(mix(vec3(.72,.88,1.),vec3(.96,.98,1.),n)*a,a*.8); }`;
 /** The same way of darkening the ground as everyone's shadow, and never twice. */
 const SHADE = { vertex: /* glsl */`${SKIN} uniform vec3 uToSun; uniform float uLow; void main(){ vec4 w=skin()*vec4(position,1.); w.xz-=uToSun.xz/uToSun.y*max(w.y-uLow,0.); w.y=uLow+.012; gl_Position=projectionMatrix*viewMatrix*w; gl_Position.z+=projectionMatrix[2][2]*.45; }`, fragment: 'precision highp float; out vec4 o; void main(){ o=vec4(.68,.72,.86,1.); }' };
 
@@ -61,13 +58,12 @@ function live(game: Game): Scene {
   const group = new THREE.Group(), position = Float32Array.from(new Int16Array(raw(BODY.at)), v => v / 8000), shape = new THREE.BufferGeometry(), bone = new Uint8Array(raw(BODY.bones)), much = new Uint8Array(raw(BODY.weights));
   shape.setAttribute('position', new THREE.BufferAttribute(position, 3)); shape.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(raw(BODY.out)), 3, true));
   shape.setAttribute('aBone', new THREE.BufferAttribute(Float32Array.from(bone), 4)); shape.setAttribute('aMuch', new THREE.BufferAttribute(much, 4, true)); shape.setIndex(new THREE.BufferAttribute(new Uint16Array(raw(BODY.order)), 1));
-  const uBones = { value: BONES.map(() => new THREE.Matrix4()) }, uT = { value: 0 }, uFlow = { value: 0 }, uLow = { value: 0 }, own = { uBones, uT, uFlow, uLow, uToSun: SKY.uToSun, uDark: SKY.uDark, uLine: INK_VALUES.uLine };
+  const uBones = { value: BONES.map(() => new THREE.Matrix4()) }, uT = { value: 0 }, uLow = { value: 0 }, own = { uBones, uT, uLow, uToSun: SKY.uToSun, uDark: SKY.uDark, uLine: INK_VALUES.uLine };
   const mesh = (geometry: THREE.BufferGeometry, order: number, paint: THREE.ShaderMaterialParameters) => { const m = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, ...paint })); m.renderOrder = order; m.frustumCulled = false; group.add(m); return m; };
   mesh(shape, 2.5, { ...PAINT, uniforms: own, vertexShader: SHADE.vertex, fragmentShader: SHADE.fragment, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, stencilWrite: true, stencilRef: 0, stencilFuncMask: 2, stencilWriteMask: 2, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp, side: THREE.DoubleSide });
   // First only how near it is, so that its far side doesn't shine through.
   mesh(shape, 8, { uniforms: { ...own, uOut: { value: 0 } }, transparent: true, colorWrite: false, vertexShader: VERTEX, fragmentShader: `precision highp float; uniform float uT; in vec3 vRest; out vec4 o; ${NOISE}${THERE} void main(){ if(there(vRest)<.45) discard; o=vec4(0.); }` });
   mesh(shape, 8.1, { ...PAINT, depthFunc: THREE.LessEqualDepth, uniforms: { ...own, uOut: { value: 0 } }, vertexShader: VERTEX, fragmentShader: LIGHT });
-  for (const [i, out] of [0.035, 0.075].entries()) mesh(shape, 8.2 + i / 10, { ...PAINT, uniforms: { ...own, uOut: { value: out } }, vertexShader: VERTEX, fragmentShader: VEIL });
 
   // The reins: two soft cords of light from its mouth.
   const LONG = 18, ROUND = 6, cords = [0, 1].map(() => { const g = new THREE.BufferGeometry(), order: number[] = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((LONG + 1) * ROUND * 3), 3)); for (let i = 0; i < LONG; i++) for (let j = 0; j < ROUND; j++) { const a = i * ROUND + j, b = i * ROUND + (j + 1) % ROUND; order.push(a, b, a + ROUND, b, b + ROUND, a + ROUND); } g.setIndex(order); mesh(g, 8.15, { side: THREE.DoubleSide, uniforms: own, vertexShader: 'void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', fragmentShader: 'precision highp float; uniform float uDark; out vec4 o; void main(){ o=vec4(mix(vec3(1.,.93,.74),vec3(.85,.86,.9),uDark*.6),1.); }', transparent: true }); return g; });
@@ -92,7 +88,7 @@ function live(game: Game): Scene {
   function run(t: number, dt: number) {
     const { stride: p, gallop: g, speed } = steed, u = steed.jump?.u ?? 1; air += ((steed.jump && u < 0.82 ? 1 : 0) - air) * (1 - exp(-dt * 11)); nose += ((steed.jump ? 0.3 * cos(PI * u) : 0) - nose) * (1 - exp(-dt * 13)); const m = steed.moves * (1 - air), w = m * (1 - g), r = m * g, still = (1 - steed.moves) * (1 - air);
     fast += ((speed / RIDE.fast) - fast) * (1 - exp(-dt * 5)); bank += (steed.turns * (speed / RIDE.fast) * -0.085 - bank) * (1 - exp(-dt * 6));
-    root.position.set(steed.x, steed.ground + steed.up, steed.z); root.rotation.set(-nose, steed.facing, bank, 'YXZ');
+    root.position.set(steed.x, steed.ground + steed.up, steed.z); root.rotation.set(-nose - steed.tilt.x, steed.facing, bank, 'YXZ');
     const wave = (at: number, times = 1) => cos(TAU * times * (p - at)), breath = sin(t * 1.7);
     J.body!.position.set(0, BASE + r * 0.1 * wave(0.97) + w * 0.022 * wave(0.1, 2) + still * 0.008 * breath + steed.dip.x - r * 0.03, BACK + r * 0.05 * wave(0.2));
     J.body!.rotation.set(-r * 0.095 * wave(0.42) + w * 0.018 * wave(0.3, 2) - steed.dip.x * 0.25, 0, w * 0.03 * wave(0.1));
@@ -199,7 +195,7 @@ function live(game: Game): Scene {
       const dt = min(0.05, max(0.001, elapsed / 1000)), t = now / 1000;
       if (!steed.placed) { if (__TRY__) Object.assign(globalThis, { steed, land: game.land }); // for trying it from a script
         const { x, z } = game.position; if (!game.me) return; for (const [dx, dz] of [[1.95, -0.9], [2, 0.7], [1, -1.95], [-2.6, -1.4], [-1.4, 2.8], [3.6, 0]] as const) if (!steed.placed && game.land.isFree(x + dx, z + dz, 0.6)) steed.put(x + dx, z + dz); if (!steed.placed) steed.put(x + 1.5, z); }
-      uT.value = t % 1000; steed.update(game, dt); run(t, dt); ride(dt); reins(); mist(t, dt); /* Added up, so that a change of pace never makes the pattern jump. */ uFlow.value += dt * mix(0.8, 1.5, clamp(fast)); uLow.value = steed.ground;
+      uT.value = t % 1000; steed.update(game, dt); run(t, dt); ride(dt); reins(); mist(t, dt); uLow.value = steed.ground;
       walkers.forEach((o, i) => { const k = i ? -0.45 : 0.45; o.x = steed.x + sin(steed.facing) * k; o.z = steed.z + cos(steed.facing) * k; });
     },
   };
