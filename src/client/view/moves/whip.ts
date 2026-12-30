@@ -14,8 +14,8 @@ export const WHIPPED: ReadonlySet<WeaponName> = new Set(['moonsliver', 'frostfan
 interface Strike { from: number; for: number; stays?: number; rest: number; tracks?: Tracks; /** It is drawn back slower and slower until its weight hangs still, and comes down from there. With `tracks` it always does. */ hangs?: boolean; /** Where a blade that comes down from above is on its way back, when, and which way and how fast it goes there (for each millisecond). */ via?: { at: number; points: Points; goes: { yaw: number; elev: number } } }
 /** Where parts of the body are at which moments, for a strike in which each of them has a time of its own: [ms, where] one after another. Between two of them it goes in one curve. */
 export type Tracks = Partial<Record<PartOf, readonly (readonly [ms: number, at: number])[]>>;
-/** A blade that ends behind them on one side goes on over the head to the other side, where the next round begins. from and to: when, in milliseconds. at: the body there. high: how much further up arms and blade are in the middle of the way, in radians. */
-export interface Carry { from: number; to: number; at: Body; high: { arm: number; blade: number } }
+/** A blade that ends behind them on one side goes on over the head to the other side, where the next round begins. from: when it sets off, in milliseconds. keys: where parts of the body are at which moments on the way. The last one has all of them. */
+export interface Carry { from: number; keys: readonly (readonly [ms: number, at: Partial<Body>])[] }
 export interface Whipped {
   cut: Strike; /** The body and the blade of the cut at a moment of it. */ at: (ms: number) => Body;
   /** Where it goes if nothing follows. */ rests: Body;
@@ -118,8 +118,8 @@ export function whipped({ cut, at, rests, next, sweeps, own, lofts, carries }: W
       const calms = (ms: number) => settles(lands, leaves, to, soon, ms - goesOn);
       if (carries) {
         // It takes the blade up right where it slows down, so that it never stands still on the wrong side.
-        const { from: sets, to: there, at: end, high } = carries, long = there - sets, x = calms(sets), going = (x - calms(sets - 1)) * long, rises = p === 'armElev' ? high.arm : p === 'elev' ? high.blade : 0;
-        after = ms => { if (ms < sets) return calms(ms); const t = Math.min(1, (ms - sets) / long); return curve(x, end[p], going, 0, t) + rises * 16 * t * t * (1 - t) ** 2; };
+        const { from: sets, keys } = carries, x = calms(sets), way = through([[sets, x], ...keys.flatMap(([ms, at]) => (at[p] === undefined ? [] : [[ms, at[p]] as const]))], x - calms(sets - 1));
+        after = ms => (ms < sets ? calms(ms) : way(ms));
       } else after = calms;
     }
     parts[p] = own && !lofts && BLADE.has(p) ? ms => at(ms)[p] + (sped?.[p] ?? 0) * ms * Math.exp(-ms / 45) * (1 - clamp(ms / cut.from)) : ms => (ms < leg.begins ? curve(from, leg.a, came / slows, sets, 1 - (1 - ms / leg.begins) ** slows) : ms < leg.ends ? leg.at(ms) : ms < goesOn ? drift(ms - leg.ends) : after(ms));
