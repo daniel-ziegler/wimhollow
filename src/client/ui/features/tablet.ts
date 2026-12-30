@@ -10,7 +10,7 @@ export const wakeOffer = (app: App) => (): Offer | null => {
     const at = signOf(old), far = Math.hypot(at.x - x, at.z - z);
     if (far >= SIGN_REACH) continue;
     const state = oldStates(app.game).get(old.id);
-    if (state && state.up === false && !state.gone && !state.waits) return { word: 'Wake', name: 'Old sign', far: Math.max(0, far - 1), at: { x: at.x, y: 1.6 + groundAt(at.x, at.z), z: at.z }, use: () => app.ask('puzzle', { wake: old.id }) };
+    if (state && state.up === false && !state.gone && !state.waits) return { word: 'Wake', name: 'Old sign', far: Math.max(0, far - 1), at: { x: at.x, y: 1.6 + groundAt(at.x, at.z), z: at.z }, through: true, use: () => app.ask('puzzle', { wake: old.id }) };
   }
   return null;
 };

@@ -148,3 +148,41 @@ describe('doors', () => {
     expect(doorwayClear(door(), [at()])).toBe(true);
   });
 });
+
+describe('a wall in between', () => {
+  const wall = (id: number, x: number, z: number, state = {}, kind: ThingKind = 'wall') => ({ id, kind, x, z, state: { turn: 0, form: 0, ...state } }) as Thing;
+  it('keeps people from everything behind it, and from nothing beside it, whichever way it goes', () => {
+    const land = field([['workbench', 10.5, 10.9], ['storage_chest', 13.5, 10.6]]), [bench, chest] = [land.things.get(1)!, land.things.get(2)!];
+    const behind = { x: 10.5, z: 9.6 }, before = { x: 10.5, z: 12.2 };
+    expect(land.reaches(behind, bench)).toBe(true);
+    for (let i = 0; i < 6; i++) land.putThing(wall(20 + i, 8.5 + i, 10));
+    expect([land.reaches(behind, bench), land.reaches(before, bench), land.reaches({ x: 13.5, z: 9.5 }, chest), land.reaches({ x: 13.5, z: 11.5 }, chest)]).toEqual([false, true, false, true]);
+    land.putThing(wall(22, 10.5, 10, { open: false }, 'door'));
+    const door = land.things.get(22)!;
+    // The door itself works from both sides, also at a slant, but not around the corner of another wall.
+    expect([land.reaches(behind, door), land.reaches({ x: 11.8, z: 10.4 }, door), land.reaches(behind, bench)]).toEqual([true, true, false]);
+    land.putThing(wall(30, 11, 10.5, { turn: 1 }));
+    expect(land.reaches({ x: 11.8, z: 10.4 }, door)).toBe(false);
+    land.putThing({ ...door, state: { ...door.state, open: true } });
+    expect(land.reaches(behind, bench)).toBe(true);
+    for (const form of [1, 2]) {
+      const slant = field([['storage_chest', 11.2, 11.2]]), one = slant.things.get(1)!;
+      slant.putThing(wall(5, 10.5, 10.5, { form }));
+      expect([slant.reaches({ x: 9.8, z: 9.8 }, one), slant.reaches({ x: 12, z: 12 }, one)]).toEqual([false, true]);
+    }
+  });
+  it('is asked by the server too', () => {
+    const { x, z } = join('Ana').me, put = (thing: Thing) => new AdventureSave(db).thing(thing);
+    // A chest within reach of where she stands, and a wall right between them.
+    const line = { x: Math.floor(x) + 0.5, z: Math.floor(z) + 1 }, chest = { x: line.x, z: line.z + 0.55 };
+    for (const shut of [false, true]) {
+      sqlite = new DatabaseSync(':memory:'); start(); put({ id: 9001, kind: 'storage_chest', ...chest, state: { stone: 1 } });
+      if (shut) for (const dx of [-1, 0, 1]) put(wall(9010 + dx, line.x + dx, line.z));
+      start();
+      const bo = join('Bo', 0, false);
+      bo.say({ t: 'use', id: 9001 }); bo.say({ t: 'ask', feature: 'storage', ask: { chest: 9001, take: 'stone', count: 1 } });
+      expect(bo.bag().stone ?? 0).toBe(shut ? 0 : 1);
+      expect(bo.heard.some(m => m.t === 'news' && m.feature === 'storage')).toBe(!shut);
+    }
+  });
+});

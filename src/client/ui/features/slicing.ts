@@ -151,7 +151,7 @@ export const slicing: StartScreen = app => {
     frame(now) {
       if (at === null || !table) return;
       const thing = game.land.things.get(at), { x, z } = game.position;
-      if (!thing || farFrom(thing, { x, z }) > TABLE_REACH + 1 || tableOf(game, at) !== table) { leave(); return; }
+      if (!thing || farFrom(thing, { x, z }) > TABLE_REACH + 1 || !game.land.reaches(game.position, thing) || tableOf(game, at) !== table) { leave(); return; }
       if (won && now > cardAt) shows(won);
       if (!card.hidden && now > cardFor) card.hidden = true;
       const { state } = table, next = beats.children[state.taps];

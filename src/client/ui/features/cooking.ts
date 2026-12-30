@@ -319,7 +319,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     frame(now) {
       if (at === null) return;
       const fire = game.land.things.get(at), { x, z } = game.position;
-      if (!fire || farFrom(fire, { x, z }) > USE_REACH + USE_SLACK) { show(null); return; }
+      if (!fire || farFrom(fire, { x, z }) > USE_REACH + USE_SLACK || !game.land.reaches(game.position, fire)) { show(null); return; }
       if (busy && now > busy) { busy = 0; draw(); }
       if (!won.hidden && now > wonFor) won.hidden = true;
       if (said && now > said) { said = 0; draw(); }

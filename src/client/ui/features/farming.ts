@@ -52,7 +52,7 @@ export const farming: StartScreen = app => {
   const far = (t: { x: number; z: number }) => Math.hypot(t.x - game.position.x, t.z - game.position.z);
   function nearest(reach: number, fits: (planter: Thing) => boolean): Thing | null {
     let best: Thing | null = null;
-    for (const thing of game.land.ofKind('planter')) { const f = far(thing); if (f < reach && fits(thing)) { best = thing; reach = f; } }
+    for (const thing of game.land.ofKind('planter')) { const f = far(thing); if (f < reach && fits(thing) && game.land.reaches(game.position, thing)) { best = thing; reach = f; } }
     return best;
   }
   const menu = trinketMenu(app, () => wheel.isOpen || busy() || placing.ghost !== null);

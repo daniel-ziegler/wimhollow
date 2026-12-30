@@ -89,7 +89,7 @@ export function hasRoom(adventure: Adventure, player: Player, item: ItemId): boo
 /** Puts what didn't fit in someone's bag on the ground beside them, on a pile of the same that lies there already if there is one. */
 export function leave(adventure: Adventure, player: Player, items: Items) {
   for (const [item, count] of listItems(items)) {
-    const pile = adventure.thingsOf('loot').find(t => t.state.placed && t.state.item === item && Math.hypot(t.x - player.x, t.z - player.z) <= FARTHEST);
+    const pile = adventure.thingsOf('loot').find(t => t.state.placed && t.state.item === item && Math.hypot(t.x - player.x, t.z - player.z) <= FARTHEST && adventure.land.reaches(player, t));
     if (pile) { adventure.change(pile, { count: Number(pile.state.count) + count }); continue; }
     const spot = landing(adventure, player, player.x, player.z);
     adventure.add('loot', spot.x, spot.z, { item, count, placed: true });
@@ -156,7 +156,7 @@ export const storage: Feature = {
 
   step(adventure) {
     for (const loot of adventure.thingsOf('loot')) if (!loot.state.placed) for (const player of adventure.players.values()) {
-      if (Math.hypot(player.x - loot.x, player.z - loot.z) > PICK_UP) continue;
+      if (Math.hypot(player.x - loot.x, player.z - loot.z) > PICK_UP || !adventure.land.reaches(player, loot)) continue;
       const { item } = loot.state;
       if (!isItemId(item)) { adventure.remove(loot); break; }
       // It lies there for whoever has room.
@@ -169,7 +169,7 @@ export const storage: Feature = {
   /** { put, count, from } puts some of an item in, { match } everything that the chest has some of, { take, count, bag } takes some out, with bag: true into the bag and not into a free slot of the bar, and { all } whatever fits. */
   ask(adventure, player, { chest: id, put, take, count, bag, from, match, all }) {
     const chest = typeof id === 'number' ? adventure.things.get(id) : undefined;
-    if (chest?.kind !== 'storage_chest' || Math.hypot(chest.x - player.x, chest.z - player.z) > USE_REACH + USE_SLACK || isDown(adventure, player)) return;
+    if (chest?.kind !== 'storage_chest' || Math.hypot(chest.x - player.x, chest.z - player.z) > USE_REACH + USE_SLACK || !adventure.land.reaches(player, chest) || isDown(adventure, player)) return;
     if (match === true) { store(adventure, player, chest, matching(chest, adventure.bag(player), slotsOf(adventure, player).bar)); return; }
     if (all === true) {
       const fits = listItems(contents(chest)).filter(([item]) => roomOf(adventure, player, item) > 0);
