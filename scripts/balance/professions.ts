@@ -4,8 +4,8 @@
 // It then says how long chains get for people who time their blows more or less well.
 // It also says how far people get by gathering just what every recipe of the workbench and every dish takes once.
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
-import { BLOW, givesOf as givesOre, judge, ORES, sweetFor, workOf as rockWork, type Ore, type PickId } from '../../src/rules/mining';
-import { gradeOf, HELD, newPace, soonest, WOODS, workOf, type AxeId, type Wood } from '../../src/rules/chopping';
+import { BLOW, givesOf as givesOre, judge, oddsOf as rockOdds, ORES, sweetFor, workOf as rockWork, type Ore, type PickId } from '../../src/rules/mining';
+import { gradeOf, HELD, newPace, oddsOf as treeOdds, soonest, WOODS, workOf, type AxeId, type Wood } from '../../src/rules/chopping';
 import { WALK_SPEED } from '../../src/rules/config';
 import { CROP_IDS, cropInfo } from '../../src/rules/crops';
 import { ROUND_MS } from '../../src/rules/daytime';
@@ -18,7 +18,7 @@ import { mining } from '../../src/rules/features/mining';
 import { wildCrops } from '../../src/rules/features/wild-crops';
 import { listItems, RECIPES, recipesOf, type ItemId } from '../../src/rules/items';
 import { LANDS, WORLDS } from '../../src/rules/lands';
-import { cropTeaches, FIND_TEACHES, FIRST_OF_KIND, FROM, chainAfter, KNACK, levelAt, ROCK_TEACHES, TREE_TEACHES, WELL_TEACHES, wideFrom, yieldFrom, type Craft, type KnackId } from '../../src/rules/professions';
+import { cropTeaches, FIND_TEACHES, FIRST_OF_KIND, FROM, beatOf, chainAfter, flies, KNACK, levelAt, luckFrom, paceFrom, ROCK_TEACHES, TREE_TEACHES, WELL_TEACHES, wideFrom, yieldFrom, type Craft, type KnackId } from '../../src/rules/professions';
 import { STATION } from '../../src/rules/station';
 import { World } from '../../src/rules/world';
 import { quiet, random } from './camp-fight';
@@ -87,6 +87,54 @@ for (const squares of [4, 8, 16]) {
 // Cooking is quick, and what goes in is what takes time: three plants a dish, from a garden like that and from the wild.
 const fruit = (squares: number) => kinds.reduce((sum, id) => { const { gives: [a, b] } = cropInfo(id); return sum + (a + b) / 2 / days(id); }, 0) / kinds.length * squares * ALIVE, WILD_A_DAY = 12;
 for (const squares of [4, 8, 16]) { const a = (fruit(squares) + WILD_A_DAY) / 3; console.log(`Cooking, ${squares} squares: ${a.toFixed(0)} dishes a day, ${[4, 7, 10].map(level => { const from = FROM.farming[level - 1]!, news = Math.min(DISH_IDS.length, Math.ceil(from / 5 * (level === 10 ? 1 : 0.75))), dishes = news + Math.max(0, from - news * 5); return `level ${level} after ${dishes} dishes, ${(dishes / a * ROUND_MS / 3_600_000).toFixed(1)} hours`; }).join(', ')}`); }
+
+// ---- the four ways at level 16 ----
+// An hour of play with a quarter of it spent gathering, in stints of five minutes, and home once an hour, or every two hours for whoever stays out. Silver tools. How many rare finds of the usual luck, how many sure ones, and how much more of everything.
+const WAYS: Record<string, { picks: KnackId[]; hours: number }> = {
+  'nothing picked': { picks: [], hours: 1 }, 'chains': { picks: ['hot_streak', 'in_flow', 'unbroken', 'fifth_beat', 'full_chain'], hours: 1 }, 'runs': { picks: ['tailwind', 'flying_start', 'on_the_go', 'lucky_run', 'wind_walker'], hours: 1 },
+  'the hunt': { picks: ['marked', 'treasure_map', 'sixth_sense', 'collector', 'long_trail'], hours: 1 }, 'staying out, home each hour': { picks: ['far_from_home', 'trail_snack', 'new_ground', 'full_pack', 'grand_tour'], hours: 1 }, 'staying out, home every two hours': { picks: ['far_from_home', 'trail_snack', 'new_ground', 'full_pack', 'grand_tour'], hours: 2 },
+};
+const STINT = 300, STINTS = 3, HOURS = 40;
+for (const stray of [90, 130]) for (const [name, { picks, hours }] of Object.entries(WAYS)) {
+  const has = (id: KnackId) => picks.includes(id), learned = FROM.gathering[15]!, sums: Record<string, number> = { usual: 0, chain: 0, run: 0, mark: 0, kinds: 0, out: 0, things: 0, pieces: 0 };
+  let out = 0, marks = 0, at = 0;
+  for (let hour = 0; hour < HOURS; hour++) { if (hour % hours === 0) out = 0;
+    for (let stint = 0; stint < STINTS; stint++) {
+      const until = new Map<Spot, number>(); let now = 0, chain = 0, since = 0, run = 0, kinds: string[] = [], goal: { x: number; z: number } | null = null, here: { x: number; z: number } = spots[Math.floor(luck() * spots.length)]!;
+      while (now < STINT) {
+        const flow = () => ({ chain, run, kinds: kinds.length, out }), pace = WALK_SPEED * paceFrom(learned, has, flow());
+        // A hunter goes for the mark, and takes two things close by between two marks. Everyone else takes whatever of the next sort is closest, and a collector what isn't on the list yet.
+        goal = null; if (has('long_trail') && at % 3 === 0) { const able = spots.filter(s => { const d = Math.hypot(s.x - here.x, s.z - here.z); return d >= KNACK.mark.near && d <= KNACK.mark.far; }); goal = able[Math.floor(luck() * able.length)] ?? null; }
+        let best = goal as Spot | null, least = best ? Math.hypot(best.x - here.x, best.z - here.z) : Infinity;
+        if (!best) for (const s of spots) { if ((!has('collector') && s.of !== TURN[at % 3]) || until.has(s)) continue; const d = Math.hypot(s.x - here.x, s.z - here.z) * (has('collector') && kinds.includes(s.kind) ? 3 : 1); if (d < least) { least = d; best = s; } }
+        if (!best) break;
+        least = Math.hypot(best.x - here.x, best.z - here.z);
+        const way = least * AROUND / pace; if (way > KNACK.run.within / 1000) run = 0;
+        now += way + LOOKS; at++; until.set(best, 1);
+        if (best.of !== 'find') {
+          let work = 0, row = 0, blows = 0; const wood = best.kind as Wood, ore = best.kind as Ore, tree = best.of === 'tree'; let long = newPace(0, luck);
+          while (work < 0.995) {
+            const by = off() * stray / STRAY, wide = wideFrom(learned, has, flow()), timed = tree ? gradeOf(by, long, wood, 'axe_silver', wide) : judge(by, ore, 'pick_silver', wide), grade = !blows && flies(has, flow()) ? 'perfect' : timed;
+            const luckNow = luckFrom(learned, has, flow()), was = work;
+            chain = chainAfter(chain, grade, has); since = chainAfter(since, grade, has); if (since >= KNACK.chain.finds) { since = 0; if (has('full_chain')) sums.chain!++; }
+            work = Math.min(1, work + (tree ? workOf(grade, long, row, wood, 'axe_silver') : rockWork(by, row, ore, 'pick_silver', grade)) * beatOf(chain, grade, has));
+            sums.usual! += tree ? treeOdds(work - was, grade, wood, 'axe_silver', false, luckNow).rare : (work - was) * rockOdds(ore, 'pick_silver', false, Number(grade === 'perfect'), luckNow).rare;
+            row = grade === 'perfect' || (!tree && grade === 'good') ? row + 1 : grade === 'good' ? row : 0; blows++; now += tree ? (Math.max(soonest(long, grade), grade === 'perfect' || grade === 'good' ? HELD.hit : HELD.miss) + long) / 1000 : Math.max(BLOW.apart, sweetFor(row) + 180) / 1000; long = newPace(long, luck);
+          }
+        } else now += 0.5;
+        out++; run++; sums.things!++; kinds = kinds.includes(best.kind) ? [best.kind] : [...kinds, best.kind];
+        sums.pieces! += goal && has('marked') ? 1 + (KNACK.mark.gives - 1) * Math.min(1, (way + 8) * 1000 / KNACK.mark.again) : 1;
+        if (kinds.length >= KNACK.kinds) { kinds = []; if (has('collector')) sums.kinds!++; }
+        if (run % KNACK.run.finds === 0 && has('wind_walker')) sums.run!++;
+        if (goal && ++marks % KNACK.mark.finds === 0) sums.mark!++;
+        if (out > KNACK.out.from && (out - KNACK.out.from) % KNACK.out.finds === 0 && has('grand_tour')) sums.out!++;
+        here = best;
+      }
+    }
+  }
+  const per = (key: string) => (sums[key]! / HOURS).toFixed(1);
+  console.log(`Off by ${stray} ms, ${name}: ${per('things')} things an hour, ${per('usual')} rare finds by luck, sure ones: ${['chain', 'run', 'mark', 'kinds', 'out'].filter(k => sums[k]).map(k => `${per(k)} (${k})`).join(', ') || 'none'}`);
+}
 
 // ---- the first hour ----
 // How many trees and rocks the beginning takes with all of what they give, as before there were levels of yield, and with what someone gets by their level. It counts the time at the tree or rock and a few seconds to the next one. Branches and stones that lie around come one at a time as ever, and the first axe and pickaxe are made of those.

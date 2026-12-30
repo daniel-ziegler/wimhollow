@@ -7,6 +7,7 @@ import { far } from '../numbers';
 import { wildCrop } from '../crops';
 import { isDown } from './combat';
 import { endOuting, flowOf, paceOf } from './found';
+import { askGathering, isTrying } from './gather-try';
 import { stepHunt, tellMark } from './hunt';
 import { inCombat } from './in-combat';
 import { hasKnack } from './skills';
@@ -42,7 +43,8 @@ export const knacks: Feature = {
     }
   },
   /** { pick } with the id of a knack. The first at each level is free, and a swap costs something. */
-  ask(adventure, player, { pick }) {
+  ask(adventure, player, { pick, ...tries }) {
+    if (pick === undefined && isTrying(adventure)) { askGathering(adventure, player, tries); tell(adventure, player); return; }
     if (!isKnack(pick)) return;
     const { craft, at } = KNACKS[pick], had = pickedBy(adventure, player), other = had.find(id => KNACKS[id].craft === craft && KNACKS[id].at === at);
     if (other === pick || levelAt(craft, pointsOf(adventure, player, craft)) < at || (other && !adventure.take(player, SWAP))) return;

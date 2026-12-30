@@ -30,6 +30,8 @@ export function endOuting(adventure: Adventure, player: Player) {
   const doing = doingOf(adventure, player); if (!doing.out) return;
   doing.out = 0; doing.areas.clear(); adventure.remember(outNote(adventure.key(player)), 0);
 }
+/** Only for trying: as if they had gathered so many things on this outing. */
+export function setOuting(adventure: Adventure, player: Player, out: number) { doingOf(adventure, player).out = out; adventure.remember(outNote(adventure.key(player)), out); }
 const areaOf = (adventure: Adventure, player: Player) => placeOf(adventure.land, player);
 /** How many times as much something gives them, by their level and what they are in the middle of. */
 function shareOf(adventure: Adventure, player: Player): number {

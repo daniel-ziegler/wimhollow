@@ -7,6 +7,7 @@ import { hunt, learned, picked, setFlow } from '../../skills';
 import { cookbook } from '../cooking-page';
 import { picture } from '../pictures';
 import { hearSkill } from '../skill-up';
+import { goingSigns } from './going';
 import './knacks.css';
 import type { StartScreen } from './screen';
 
@@ -18,6 +19,7 @@ export const knacks: StartScreen = app => {
   box.id = 'knacks'; box.hidden = true; box.tabIndex = -1; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Pick a knack');
   // Not in #hud, where an open bag takes every click from what else is there.
   document.body.append(box);
+  const going = goingSigns(app);
   let craft: Craft | null = null, from: string | null = null;
 
   function draw() {
@@ -52,14 +54,16 @@ export const knacks: StartScreen = app => {
     if (e.code === 'Escape' || e.code === 'KeyI') { e.preventDefault(); show(null); }
   }, true);
   return {
-    welcome() { picked.clear(); game.fleet = 1; setFlow(NO_FLOW); hunt.mark = null; show(null); },
+    frame() { going.frame(); },
+    welcome() { picked.clear(); game.fleet = 1; setFlow(NO_FLOW); hunt.mark = null; show(null); going.draw(); },
     news(news) {
-      const now = news as unknown as SkillNews | KnackNews | PaceNews | FlowNews | MarkNews;
+      const now = news as unknown as SkillNews | KnackNews | PaceNews | FlowNews | MarkNews | { trial: true };
+      if ('trial' in now) { going.trial(); return; }
       if ('pace' in now) game.fleet = now.pace;
-      else if ('flow' in now) setFlow(now.flow);
+      else if ('flow' in now) { setFlow(now.flow); going.draw(); }
       else if ('mark' in now) hunt.mark = now.mark;
-      else if ('learned' in now) { hearSkill(now); draw(); }
-      else { picked.clear(); for (const id of now.picked) if (isKnack(id)) picked.add(id); draw(); cookbook.heard(); }
+      else if ('learned' in now) { hearSkill(now); draw(); going.draw(); }
+      else { picked.clear(); for (const id of now.picked) if (isKnack(id)) picked.add(id); draw(); going.draw(); cookbook.heard(); }
     },
   };
 };

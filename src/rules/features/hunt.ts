@@ -19,7 +19,7 @@ interface Search { from: { x: number; z: number }; seen: Set<number>; open: numb
 interface Hunt { target: Target | null; until: number; next: number; /** How many they took. */ taken: number; search: Search | null }
 const hunts = new WeakMap<Adventure, Map<string, Hunt>>();
 /** How many tiles it looks at in each step. */
-const EACH = 1500, ROW = 4096;
+const EACH = 800, ROW = 4096;
 const keyOf = (x: number, z: number) => Math.floor(x) * ROW + Math.floor(z);
 const huntOf = (adventure: Adventure, player: Player): Hunt => { const all = hunts.get(adventure) ?? new Map<string, Hunt>(), key = adventure.key(player), hunt = all.get(key) ?? { target: null, until: 0, next: 0, taken: 0, search: null }; hunts.set(adventure, all); all.set(key, hunt); return hunt; };
 
