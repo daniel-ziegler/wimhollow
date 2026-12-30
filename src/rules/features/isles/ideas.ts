@@ -94,9 +94,9 @@ export const brothers: Camp = {
   build(s: Stage) {
     for (const [r, u] of [[-3.8, -14], [4, -13.6], [-16.6, 0.6], [17, 0], [-9.8, 11.4], [10.2, 11]] as const) s.put('drygrass', r, u, r);
     s.put('deadwood', -4.8, -7.4, FRONT + 0.3); s.put('totem', -5, -1.8, FRONT); s.put('totem', 5.2, -2, FRONT);
-    s.squad([['fleecer', 'veteran', -1.6, -9.6], ['fleecer', 'scrapper', 2.4, -8.8]], { near: 6 });
+    s.squad([['fleecer', 'scrapper', -1.6, -9.6], ['fleecer', 'grunt', 2.4, -8.8]], { near: 6 });
     const homes: [number, number][] = [[-14, 6], [14, 5.6]];
-    const both = homes.map((at, i) => s.squad([['moletain', 'master', ...at, 0.62], ...(i ? [['oompaw', 'elite', 16.6, 7.8, 0.7]] : [['fleecer', 'elite', -16.4, 7.6, 0.7]]) as Who[]], { near: 7 }));
+    const both = homes.map((at, i) => s.squad([['moletain', 'master', ...at, 0.42], ...(i ? [['oompaw', 'elite', 16.6, 7.8, 0.44], ['fleecer', 'elite', 12.4, 8.6, 0.28]] : [['fleecer', 'elite', -16.4, 7.6, 0.44], ['oompaw', 'elite', -12.2, 8.8, 0.28]]) as Who[]], { near: 7 }));
     const now: (Imp | undefined)[] = both.map(q => q.foes[0]), back = [0, 0], fell: { x: number; z: number }[] = [];
     s.says = 'Neither goes without the other. Bring both down at the same time.';
     let over = false, called = false;
@@ -113,10 +113,10 @@ export const brothers: Camp = {
           s.news({ t: 'mark', mark: { shape: 'spot', ...fell[i]!, radius: 1.9 }, ms: TURNS_BACK });
           s.send(both[1 - i]!);
           // The first time, the one who still stands calls others to keep people away from him.
-          if (!called) { called = true; const [r, u] = homes[1 - i]!; s.come([['oompaw', 'elite', r * 0.62, u - 6.4, 0.6], ['fleecer', 'elite', r * 0.8, u + 5, 0.6]], 'One is down, and his brother calls for help! Get him before the circle is full.'); }
+          if (!called) { called = true; const [r, u] = homes[1 - i]!; s.come([['oompaw', 'elite', r * 0.62, u - 6.4, 0.44], ['fleecer', 'elite', r * 0.8, u + 5, 0.44]], 'One is down, and his brother calls for help! Get him before the circle is full.'); }
         }
         if (s.now < back[i]!) return;
-        back[i] = 0; now[i] = s.again(both[i]!, 'moletain', 'master', fell[i]!, 0.62 * BACK_WITH) ?? f;
+        back[i] = 0; now[i] = s.again(both[i]!, 'moletain', 'master', fell[i]!, 0.42 * BACK_WITH) ?? f;
         s.says = 'He is up again. Neither goes without the other!'; s.news({ t: 'burst', ...fell[i]!, radius: 2.2 }); s.news({ t: 'sound', what: 'horn' });
       });
     });
