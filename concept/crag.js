@@ -25,7 +25,7 @@ export const faces = [], treads = [];
 export function cliff(points, o) {
   const { foot, top, seed = 1, color, warm = '#a9a3ac', closed = false, out = .9, lean = .3, rim = [-.12, .4], inward = 1.0, cap = .3, each = .055, taper = 0, calm = null, ledge = 1, chop = 1, fall = null } = o, r = rng(seed * 991 + 7), L = trace(points, each, closed), long = L[0].long, id = newId(), base = lin(color), dark = blend(base, '#5b6685', .55), light = blend(base, warm, .75);
   const big = uneven(long, .5, 4.2, 0, out, r), high = uneven(long, .4, 3.4, rim[0], rim[1], r), clefts = []; for (let s = rr(.4, 2); s < long; s += .9 + 5 * r()) clefts.push([s, (r() - .5) * .5, .05 + .09 * r(), .2 + .4 * r()]);
-  const tall = top - foot, ny = Math.ceil((tall + .4) / each), nt = Math.ceil(inward / each), pos = [], idx = [], tone = [], begin = [], mx = (a, b, k) => a + (b - a) * k, rows = nt + ny + 1;
+  const tall = top - foot, ny = Math.ceil((tall + .4) / each), nt = Math.ceil(inward / each), pos = [], idx = [], tone = [], marks = [], begin = [], mx = (a, b, k) => a + (b - a) * k, rows = nt + ny + 1;
   for (const q of L) { const s = q.s, k = calm ? calm(q.u, q.v) : 1, wrap = closed ? ss(0, .8, s) * ss(0, .8, long - s) : 1, up = top + high(s) * k * (closed ? .6 + .4 * wrap : 1) - (fall ? fall(q.u, q.v) : 0);
     const D = y => { const f = clamp((y - foot) / tall), e = s + seed * 31.7, [a, own] = chisel(e / 1.7, y / 2.1 + e * .13, seed), [b, own2] = chisel(e / .62 + y * .2, y / .8, seed + 5); let d = big(s) * k * wrap + a * .55 * chop + b * .15 * chop + lean * Math.pow(1 - f, 1.3);
       const at1 = foot + tall * (.38 + .5 * (ns(e * .55, 3) - .5) + .12 * (own - .5)), at2 = foot + tall * (.72 + .4 * (ns(e * .7, 9) - .5) + .14 * (own2 - .5)); d += ledge * (.42 * ss(.42, .62, ns(e * .75, 21)) * ss(at1 + .05, at1 - .03, y) + .3 * ss(.48, .66, ns(e * .95, 33)) * ss(at2 + .05, at2 - .03, y));
@@ -33,12 +33,12 @@ export function cliff(points, o) {
     const [dt] = D(up), last = closed && o.whole ? ss(long - 1.6, long, s) : 0; // where the end meets the beginning
     for (let i = 0; i < rows; i++) { let y, d, own; if (i < nt) { const w = 1 - i / nt; d = dt - .06 - w * inward; y = up - .03 - Math.pow(w, 1.5) * (high(s) * k + .2) + (chisel((s + d * .4) / .8, d / .8 + seed, seed + 3)[0] - .3) * (o.turf ? .05 : .14) * Math.sin(w * 3.14); own = .5; } else { y = up - (i - nt) / ny * (up - foot + .15); [d, own] = D(y); if (i === nt) { d -= .02; } }
       if (q === L[0]) begin.push([d, y, own]); else if (last) { d = mx(d, begin[i][0], last); y = mx(y, begin[i][1], last); own = mx(own, begin[i][2], last); }
-      const [x, z] = at(q.u + q.nu * d, q.v + q.nv * d); pos.push(x, y, z); tone.push(own); } }
+      const [x, z] = at(q.u + q.nu * d, q.v + q.nv * d); pos.push(x, y, z); tone.push(own); if (o.turf) marks.push(o.snowAt?.(q.u + q.nu * Math.min(d, -.2), q.v + q.nv * Math.min(d, -.2)) ?? -1, -20 - (i < nt ? y : top)); } }
   for (let i = 0; i < L.length - 1; i++) for (let j = 0; j < rows - 1; j++) { const a = i * rows + j, b = a + rows; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   if (closed && o.lid !== false) { const n = pos.length / 3; let x = 0, y = 0, z = 0; for (let i = 0; i < L.length; i++) { x += pos[i * rows * 3]; y += pos[i * rows * 3 + 1]; z += pos[i * rows * 3 + 2]; } pos.push(x / L.length, y / L.length + .1, z / L.length); tone.push(.5); for (let i = 0; i < L.length - 1; i++) idx.push(n, i * rows, (i + 1) * rows); }
   if (o.mark) for (const v of pos) faces.push(v);
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-  add(g, null, (p, n, i) => tone[i] < .5 ? blend(dark, base, tone[i] * 2) : blend(base, light, tone[i] * 2 - 1), { id, mode: o.turf ? MODE.turf : MODE.rock, extra: cap, uv: [seed % 13, o.turf ? -20 - top : 0], line: o.line ?? .9 });
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); if (o.turf) g.setAttribute('uv', new T.Float32BufferAttribute(marks, 2)); // How much snow the ground has there, and where its rim is: everything on top of it is ground.
+  add(g, null, (p, n, i) => tone[i] < .5 ? blend(dark, base, tone[i] * 2) : blend(base, light, tone[i] * 2 - 1), { id, mode: o.turf ? MODE.turf : MODE.rock, extra: cap, uv: o.turf ? null : [seed % 13, 0], line: o.line ?? .9 });
 }
 /** What broke off: one large piece at most, and smaller ones around it. */
 export function rubble(on, u, v, s, colors, cap = .2) {
