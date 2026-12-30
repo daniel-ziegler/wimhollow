@@ -3,6 +3,7 @@
 import { TRY } from '../../address';
 import * as THREE from 'three';
 import type { CragNews } from '../../../rules/features/crag-stones';
+import { CLOSERS } from '../../../rules/features/kinds/closers';
 import { PEAK_WIDE } from '../../../rules/features/crags';
 import { BLAST, blastWay, longOf, type Way } from '../../../rules/features/horn-blast';
 import { huntNow } from '../../../rules/features/kinds/woolgather';
@@ -260,7 +261,7 @@ function live(game: Game): Scene {
     });
   }
   // The burst of air all around, and the same air on its way in before that. What it looks like belongs to the wind (view/wind/burst.ts).
-  const air = airOf(game), puffing = new Map<number, 'toot' | 'brace'>();
+  const air = airOf(game), jumping = new Set<number>(), puffing = new Map<number, 'toot' | 'brace'>();
   function gust(imp: SeenImp, state: 'toot' | 'brace', now: number) {
     if (puffing.get(imp.id) === state) return;
     puffing.set(imp.id, state); const { toot } = hornNow(), pace = paceOf(imp), at = now - imp.t / pace, { x, z } = imp;
@@ -275,7 +276,7 @@ function live(game: Game): Scene {
 
   return {
     group, first: () => [stripMesh()],
-    welcome() { stones.clear(); later.length = 0; rings = []; effects?.clear(); coats.clear(); bits = []; crumbs = []; heals = []; cracks = []; scars = []; tunnels.clear(); puffing.clear(); },
+    welcome() { stones.clear(); later.length = 0; rings = []; effects?.clear(); coats.clear(); bits = []; crumbs = []; heals = []; cracks = []; scars = []; tunnels.clear(); puffing.clear(); jumping.clear(); },
     news(message) {
       const m = message as CragNews, now = performance.now();
       switch (m.t) {
@@ -327,7 +328,10 @@ function live(game: Game): Scene {
         lying.push(matrix(mix(c.from.x, c.x, q), mix(0.75, 0.17, q) + hump(q) * 0.95, mix(c.from.z, c.z, q), [q * TAU * (q < 1 ? 1 : 0), by * 1.7, 0], 1.12, 1.12 * (q < 1 ? 1 : 0.72 + 0.16 * Math.exp(-(now - c.at - 460) / 130))));
       }
       const loud = new Set<number>();
+      // A Totterstack comes down from its jump.
+      for (const id of jumping) { const imp = fight.imps.get(id); if (imp?.state !== 'spring') { jumping.delete(id); if (imp && imp.state !== 'dead') { fight.note({ t: 'slam', x: imp.x, z: imp.z }); const { size = 1, reach = 1 } = kindOf(imp).power ?? {}; air.burst({ body: 'totter', x: imp.x, z: imp.z, from: 0.5, far: CLOSERS.totter.wide * size * reach, at: now, ends: now + 380, air: 1.3 }); } } }
       for (const imp of fight.imps.values()) {
+        if (imp.kind === 'totter' && imp.state === 'spring') jumping.add(imp.id);
         if (imp.kind === 'oompaw' && (imp.state === 'wind' || imp.state === 'blow')) {
           loud.add(imp.id); showStave(imp, now); if (imp.state === 'wind') charge(imp, now);
         }

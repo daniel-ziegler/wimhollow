@@ -6,6 +6,7 @@
 import { STEP_MS } from '../../config';
 import type { Imp } from '../imps';
 import { follow, soonAt } from './aim';
+import { closesIn } from './closers';
 import type { Kind, KindStep } from './kind';
 import { tierOf, type TierId } from './ranks';
 import { REMADE } from './remade';
@@ -89,6 +90,8 @@ function think(imp: Imp, step: KindStep): boolean {
   if (tower !== imp) return runBack(imp, tower, step);
   const most = REMADE.on ? STACK.slams[tierOf(imp.rank ?? 0)] : 2, going = imp.state === 'bounce' || imp.state === 'crouch' || imp.state === 'pounce', slam = slamOf(imp.form, adventure.gear, step.size * step.reach, going ? { slams: memory.slams ?? 0, rank: imp.rank ?? 0 } : undefined);
   follow(imp, who);
+  // Only a tower can jump like that. It lands on its feet with all it has, and goes on slamming.
+  if (heightOf(imp.form) > 1 && closesIn(imp, step, { damage: slam.damage, push: SLAM.push * 1.5, lands: true, done: () => { memory.up = 1; step.set('chase'); } })) return true;
 
   switch (imp.state) {
     case 'idle':
