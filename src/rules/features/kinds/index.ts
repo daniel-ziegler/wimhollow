@@ -5,7 +5,7 @@ import { BELLSTILT_KIND } from './bellstilt';
 import { CLOCKMANE } from './clockmane';
 import { CODDLEHEN_KIND } from './coddlehen';
 import { CUB } from './cub';
-import { sturdyOf } from './dread';
+import { fierceOf, sturdyOf } from './dread';
 import { DRIZZLEPOT_KIND } from './drizzlepot';
 import { FLEECER } from './fleecer';
 import { GEODEER } from './geodeer';
@@ -75,7 +75,7 @@ function ranked(id: ImpKind, rank: number): Kind {
   const key = `${id} ${rank}`, old = known.get(key);
   if (old) return old;
   const own = plainOf(id), power = powerOf(id, rank), size = (1 + (power.size - 1) * shareOf(own.hp)) * largerOf({ kind: id, rank }), made: Kind = {
-    ...own, ...own.ofRank?.(rank), power: { ...power, size }, sturdy: sturdyOf(id, rank), radius: own.radius * size, target: own.target * size, bite: own.bite * size * power.reach, range: own.range * power.reach, leap: own.leap * power.reach,
+    ...own, ...own.ofRank?.(rank), power: { ...power, size }, sturdy: sturdyOf(id, rank), fierce: fierceOf(id, rank), radius: own.radius * size, target: own.target * size, bite: own.bite * size * power.reach, range: own.range * power.reach, leap: own.leap * power.reach,
     speed: own.speed * power.speed, stroll: own.stroll * power.speed, sight: Math.max(own.sight, power.spots), lose: own.lose * power.chase, roam: own.roam * power.chase,
     hurt: own.hurt * power.dazed, together: own.together + power.together,
     // A kind with its own answer to many hits keeps that.

@@ -1,5 +1,5 @@
 // How scary Elites are, in the section "Enemies" of ?test=feel: with it or as before, and its sliders. The rules are in rules/features/kinds/dread.ts.
-import { BLOOM, DREAD, dreadAnew, SIGNS, STURDY, STURDY_SMALL, useDread } from '../../../rules/features/kinds/dread';
+import { BLOOM, DREAD, dreadAnew, SIGNS, FIERCE, STURDY, STURDY_SMALL, useDread } from '../../../rules/features/kinds/dread';
 import type { Fresh } from '../../fresh';
 import { inWords, isMoved, sliderLine, type Slider } from './feel-knobs';
 
@@ -8,7 +8,8 @@ const PART = 'Scarier Elites';
 export const ELITES = ['imp', 'cub', 'thistlurk', 'netter', 'hive', 'totter', 'whirl', 'bellstilt', 'fleecer', 'oompaw', 'moletain'] as const;
 const one = <T extends object>(of: T, id: string, key: keyof T & string, name: string, min: number, max: number, step: number): Slider => ({ part: PART, key: `${id}.${key}`, name, min, max, step, was: Number(of[key]), get: () => Number(of[key]), set: value => { (of as Record<string, unknown>)[key] = value; dreadAnew(); } });
 const KNOBS: readonly Slider[] = [
-  one(STURDY, 'sturdy', 'elite', 'Health of a large Elite (1: as before), for the next ones', 1, 4, 0.1), one(STURDY_SMALL, 'small', 'elite', 'Health of a small Elite, such as an imp or a cub', 1, 5, 0.1),
+  one(STURDY, 'sturdy', 'elite', 'Health of a large Elite (1: as before), for the next ones', 1, 6, 0.1), one(STURDY_SMALL, 'small', 'elite', 'Health of a small Elite, such as an imp or a cub', 1, 10, 0.1),
+  one(FIERCE, 'fierce', 'elite', 'How hard every Elite hits (1: as before), for the next ones', 1, 3, 0.05),
   one(BLOOM.elite, 'cloud', 'sturdy', 'Bellstilt Elite: her health (1: as before), for the next ones', 1, 3, 0.1), one(BLOOM.elite, 'cloud', 'wide', 'Bellstilt Elite: how far the cloud spreads (1: as before)', 0.6, 2, 0.05), one(BLOOM.elite, 'cloud', 'mends', 'Bellstilt Elite: health the others get back each second in it', 0, 0.3, 0.01), one(BLOOM.elite, 'cloud', 'again', 'Bellstilt Elite: from one cloud to the next, in milliseconds', 3000, 12000, 100),
   one(BLOOM.petal, 'petal', 'speed', 'Bellstilt Elite: how fast petals fly (4.1: as before)', 4, 16, 0.5), one(BLOOM.petal, 'petal', 'big', 'Bellstilt Elite: how big petals are (1: as before)', 1, 3, 0.1), one(BLOOM.petal, 'petal', 'harm', 'Bellstilt Elite: how much their poison hurts (1: as before)', 0.5, 3, 0.1), one(BLOOM.petal, 'petal', 'blow', 'Bellstilt Elite: damage where one hits', 0, 40, 1),
   one(BLOOM.plain, 'plain', 'wide', 'Plain Bellstilt: how far the cloud spreads (1: as before)', 0.6, 2, 0.05), one(BLOOM.plain, 'plain', 'mends', 'Plain Bellstilt: health the others get back each second in it', 0, 0.3, 0.01),
@@ -18,7 +19,7 @@ const KNOBS: readonly Slider[] = [
   one(SIGNS.totter, 'totter', 'far', 'Totterstack: how far its sweep reaches (1: as its slam)', 0.6, 1.6, 0.05), one(SIGNS.totter, 'totter', 'wind', 'Totterstack: how long the sweep shows, in milliseconds', 300, 1600, 50),
   one(SIGNS.whirl, 'whirl', 'faster', 'Whirligill: how much faster with each hit', 0, 0.4, 0.02), one(SIGNS.whirl, 'whirl', 'wider', 'Whirligill: how much wider with each hit', 0, 0.4, 0.02),
   one(SIGNS.oompaw, 'horn', 'pull', 'Blarebell: how fast it pulls people closer (they walk 4.4)', 0, 5, 0.2), one(SIGNS.oompaw, 'horn', 'far', 'Blarebell: from how far it pulls', 3, 10, 0.5),
-  one(SIGNS.moletain, 'peak', 'at', 'Grumpeak: how many rows of stones at once', 1, 4, 1), one(SIGNS.netter, 'net', 'at', 'Snare imp: how many nets at once', 1, 3, 1),
+  one(SIGNS.moletain, 'peak', 'at', 'Grumpeak: how many rows of stones at once', 1, 4, 1), one(SIGNS.netter, 'net', 'at', 'Snare imp: how many nets, or rocks, at once', 1, 3, 1), one(SIGNS.netter, 'net', 'again', 'Snare imp: how soon its next nets come (1: as another)', 0.3, 1, 0.05), one(SIGNS.netter, 'net', 'wide', 'Snare imp: how wide its nets are (1: as another)', 0.6, 2, 0.05), one(SIGNS.netter, 'net', 'hits', 'Snare imp: how hard its nets and rocks hit (1: as another)', 1, 4, 0.1),
 ];
 export const dreadMoved = () => KNOBS.filter(isMoved);
 /** What the entry began with, which counts as unchanged. */

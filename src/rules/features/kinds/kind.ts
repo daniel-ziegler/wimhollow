@@ -58,6 +58,8 @@ export interface Kind {
   power?: Power;
   /** So many times the health on top of that, see dread.ts. */
   sturdy?: number;
+  /** So many times as much harm by every blow (dread.ts). */
+  fierce?: number;
   /** Within `range` it winds up for `wind` and stops turning for the last `lock` of that. Then it jumps `leap` tiles in `pounce`, and rests for `tired`. */
   range: number; wind: number; lock: number; pounce: number; leap: number; tired: number;
   /** How near a jump has to pass to hurt someone, and what it takes from their health. */

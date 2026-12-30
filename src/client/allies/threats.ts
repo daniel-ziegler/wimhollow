@@ -2,7 +2,7 @@
 // A new attack that shows a mark needs nothing here if it is a boss's `warn` or a camp's mark. A new wind-up of a small enemy needs a line in `strikeOf`, or they only step back from it.
 import type { Adventure } from '../../rules/adventure';
 import { STEP_MS } from '../../rules/config';
-import { BELLSTILT, cloudsIn, reachAt } from '../../rules/features/bellstilt-cloud';
+import { BELLSTILT, cloudsIn, hitsAt, reachAt } from '../../rules/features/bellstilt-cloud';
 import type { Bellwether } from '../../rules/features/bosses/bellwether';
 import { bossesOf } from '../../rules/features/bosses';
 import { ahead, type Mark, type Spot } from '../../rules/features/bosses/marks';
@@ -23,10 +23,11 @@ import { digNow } from '../../rules/features/kinds/grumpeak';
 import { burstAt, HUFF, landsAt, leapOf } from '../../rules/features/kinds/huffball';
 import { QUICK } from '../../rules/features/kinds/kind';
 import { cutOf, IMPS } from '../../rules/features/kinds/lighter';
-import { CHASE, pawOf } from '../../rules/features/kinds/thistle-cub';
-import { LURK } from '../../rules/features/kinds/thistlurk';
+import { CHASE, pawOf, warnOf } from '../../rules/features/kinds/thistle-cub';
+import { leapOf as whirlsOf, LURK } from '../../rules/features/kinds/thistlurk';
 import { SLAM, slamOf } from '../../rules/features/kinds/totter';
 import { huntNow } from '../../rules/features/kinds/woolgather';
+import { touchOf } from '../../rules/features/kinds/whirl';
 import type { NetNews } from '../../rules/features/nets';
 import type { TendNews } from '../../rules/features/tending';
 import { GREAT, HUNT, isTucked, TOAD, toadOf, type ToadNews } from '../../rules/features/toad';
@@ -71,13 +72,13 @@ export function strikeOf(imp: Imp, now: number): Strike | null {
       // It runs at people until shortly before.
       return wedge(far + Math.min(1.2, Math.max(0, lands - now - IMPS.lock) / 1000 * IMPS.runs), arc, lands);
     }
-    case 'cub': { const { far, arc } = pawOf(size * reach); return state === 'peek' ? wedge(far, arc, after(CHASE.wind) + CHASE.lands) : state === 'slash' ? wedge(far, arc, imp.since + CHASE.lands) : null; }
+    case 'cub': { const { far, arc } = pawOf(size * reach, form); return state === 'peek' ? wedge(far, arc, after(warnOf(form)) + CHASE.lands) : state === 'slash' ? wedge(far, arc, imp.since + CHASE.lands) : null; }
     // Whoever hits it as it comes throws it back, so only its own way is dangerous.
-    case 'whirl': return lane(state === 'rush' ? 2 : 3.2, 0.85 * size, state === 'wind' ? after(kind.wind) + 250 : now + 150);
-    case 'thistlurk': return lane(LURK.leap * reach + 0.4, LURK.wide * size, state === 'peek' ? after(LURK.wind) : now, LURK.damage);
+    case 'whirl': return lane((state === 'rush' ? 2 : 3.2) * touchOf(form) / touchOf(0), 0.85 * size * touchOf(form) / touchOf(0), state === 'wind' ? after(kind.wind) + 250 : now + 150);
+    case 'thistlurk': return lane(whirlsOf(imp, reach) + 0.4, LURK.wide * size, state === 'peek' ? after(LURK.wind) : now, LURK.damage);
     case 'totter': {
-      const s = slamOf(form, true, size * reach, { slams: memory.slams ?? 0, rank: imp.rank }), falls = s.fall + SLAM.mercy;
-      return lane(s.long, s.wide, state === 'wind' ? Math.max(now + falls, after(s.wind) + falls) : state === 'bounce' ? Math.max(now + falls, after(s.bounce) + falls) : imp.since + falls, s.damage);
+      const s = slamOf(form, true, size * reach, { slams: memory.slams ?? 0, rank: imp.rank }), falls = s.fall + SLAM.mercy, lands = state === 'wind' ? Math.max(now + falls, after(s.wind) + falls) : state === 'bounce' ? Math.max(now + falls, after(s.bounce) + falls) : imp.since + falls;
+      return s.sweeps ? spot(at, s.long, lands, s.damage) : lane(s.long, s.wide, lands, s.damage);
     }
     case 'fleecer': {
       const { leap, bite } = huntNow();
@@ -157,7 +158,7 @@ export class Threats {
     for (const s of cragsIn(adventure).stones) if (!s.up) all.push({ key: `s${s.id}`, mark: { shape: 'spot', x: s.x, z: s.z, radius: CRAGS.stone.radius + 0.25 }, shows: s.rises - 400, lands: s.rises, until: s.rises + 100, foe: null, harm: 20 });
     const { all: clouds, petals } = cloudsIn(adventure);
     for (const c of clouds) all.push({ key: `c${c.id}`, mark: { shape: 'spot', x: c.x, z: c.z, radius: reachAt(Math.max(400, now + 500 - c.opens)) * c.size }, shows: c.opens - BELLSTILT.cloud.warns, lands: c.opens, until: c.ends, foe: null, harm: BELLSTILT.cloud.damage * 1.5 });
-    for (const p of petals) all.push({ key: `p${p.id}`, mark: { shape: 'lane', x: p.x, z: p.z, way: p.dir, long: Math.min(3.4, p.left), wide: BELLSTILT.petal.hits }, shows: now - 1000, lands: now + 200, until: now + 700, foe: null, harm: 15 });
+    for (const p of petals) all.push({ key: `p${p.id}`, mark: { shape: 'lane', x: p.x, z: p.z, way: p.dir, long: Math.min(3.4 * (p.strong?.speed ?? BELLSTILT.petal.speed) / BELLSTILT.petal.speed, p.left), wide: hitsAt(p) }, shows: now - 1000, lands: now + 200, until: now + 700, foe: null, harm: 15 });
     for (const boss of bossesOf(adventure)) {
       const id = BOSS_IDS[boss.kind];
       boss.dangers.forEach(({ mark, since, left }, i) => all.push({ key: since === 99 ? `w${id}:${i}` : `b${id}:${mark.shape}:${Math.round((now - since * 1000) / 100)}`, mark, shows: now - since * 1000, lands: now + left * 1000, until: now + left * 1000 + 100, foe: id, harm: 25 }));
