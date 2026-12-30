@@ -28,13 +28,13 @@ interface Ball { x: number; y: number; z: number; way: number; age: number; /** 
 interface Burn { x: number; z: number; age: number; lasts: number; radius: number; ground: BurntGround; /** Where it eats into the ground, and most flames stand. */ spots: ReturnType<typeof burnSpots> }
 /** How much bigger its fireballs are than the ones that people throw, and those of the rain. */
 const BIG = 2, SMALL = 1.5, STAFF = 0.72;
-/** How big the great fire gets over it. */
-const GREATEST = 5.5;
-/** How far the great fire leans toward the camera at most, in tiles, so that the health bar never covers it for people who stand below. toX, toZ: the way to the camera, which never turns. */
-const LEANS = { most: 7, toX: 0.669, toZ: 0.743, gap: 8 };
+/** Its rain grows out of the glow on its staff: a ball swells at the tip for the share `rests` of its way, is as big as it gets at `grown`, and is thrown over by then. */
+const SPROUT = { rests: 0.2, grown: 0.55 };
+/** The great fire pours out of its staff all at once, `falls` seconds before it bursts, over its whole circle: so many balls on each ring, this far out. */
+const POUR = { falls: 0.6, rings: [[1, 0], [5, 0.42], [10, 0.82]] } as const;
 /** The ring that a smash sends out along the ground. */
 interface Shock { x: number; z: number; radius: number; marks: ReturnType<typeof landMark>[] }
-interface Drop { x: number; y: number; z: number; from: { x: number; y: number; z: number }; to: [number, number]; age: number; marks: ReturnType<typeof landMark>[]; flat: FlatBall; /** How far it reaches, how long the ground burns, and how full its circle was already when it was thrown. */ radius: number; burns: number; from0: number }
+interface Drop { /** How big it gets, and whether it is only a part of the great fire, which burns nothing by itself. */ size: number; over: boolean; x: number; y: number; z: number; from: { x: number; y: number; z: number }; to: [number, number]; age: number; marks: ReturnType<typeof landMark>[]; flat: FlatBall; /** How far it reaches, how long the ground burns, and how full its circle was already when it was thrown. */ radius: number; burns: number; from0: number }
 /** How high it flies. */
 const FLIES = 0.8;
 /** The legs, in the order they come down. */
@@ -73,33 +73,22 @@ function live(game: Game): Scene {
   const endSmash = () => { if (smash) lift(smash.marks); smash = null; };
   const lift = (marks: ReturnType<typeof landMark>[]) => { for (const m of marks) { group.remove(m); m.material.dispose(); } };
   // What it does to groups: circles that follow everybody, a great fire over it with the ring that it will reach, and the lane that it will run along.
-  let circles: ReturnType<typeof landMark>[] = [], great: { flat: FlatBall; marks: ReturnType<typeof landMark>[]; size: number; leans: number | null; /** The lower edge of the health bar, in pixels. */ under: number; camera: THREE.Camera | null } | null = null;
+  let circles: ReturnType<typeof landMark>[] = [], great: { marks: ReturnType<typeof landMark>[]; poured: boolean } | null = null;
   const lane = stripMesh(); lane.renderOrder = -3; group.add(lane);
-  const endGreat = () => { if (great) { lift(great.marks); douse(great.flat); } great = null; };
-  /** How far toward the camera the great fire has to be for its top to show below the bar. */
-  const leansFor = ({ camera, under, size }: NonNullable<typeof great>, y: number) => {
-    if (!camera) return 0;
-    const line = 1 - 2 * (under + LEANS.gap) / innerHeight, top = (by: number) => spotOf.set(staffAt.x + LEANS.toX * by, y + size * 0.5, staffAt.z + LEANS.toZ * by).project(camera).y;
-    for (let by = 0; by < LEANS.most; by += 0.25) if (top(by) <= line) return by;
-    return LEANS.most;
-  };
+  const endGreat = () => { if (great) lift(great.marks); great = null; };
   const forGroup = (act: string, age: number, seconds: number) => {
     const at = news!.circles ?? [], since = (news!.since ?? 0) + Math.min(0.3, (performance.now() - heard) / 1000);
     while (circles.length < at.length) { const [x, z] = at[circles.length]!; circles.push(...mark('scorch', x, z, LOB.radius)); }
     // Those that were thrown went over to their fireballs already, so what is left here has nobody any more.
     if (!at.length) { if (!news!.circles) { lift(circles); circles = []; } }
     circles.forEach((m, i) => { const to = at[i]; if (!to) return; const share = 1 - Math.exp(-seconds * 20); m.position.x += (to[0] - m.position.x) * share; m.position.z += (to[1] - m.position.z) * share; fillMark(m, since / (LOB.throws + LOB.falls), Math.min(1, since / 0.2), since); });
-    if (act === 'great' && age < GREAT.lands + 0.15) {
-      if (!great) great = { flat: throwOne(staffAt.x, staffAt.y, staffAt.z, 0, 0.2), marks: mark('scorch', news!.x, news!.z, GREAT.radius), size: 0.2, leans: null, under: document.getElementById('toad-bar')?.getBoundingClientRect().bottom ?? 0, camera: null };
-      if (!great.camera) great.flat.mesh.onBeforeRender = (_r, _s, camera) => { if (great) great.camera = camera; };
-      const grown = Math.min(1, Math.max(0, age - 0.2) / (GREAT.lands - 0.2)), want = 0.3 + GREATEST * (0.25 + 0.75 * grown) * (0.35 + 0.65 * (news!.left ?? 1));
-      great.size += (want - great.size) * (1 - Math.exp(-seconds * 9));
-      great.flat.grow(great.size * (1 + 0.04 * Math.sin(age * 23))); 
-      const y = staffAt.y + 0.3 + great.size * 0.16, leans = leansFor(great, y);
-      great.leans = great.camera ? (great.leans ?? leans) + (leans - (great.leans ?? leans)) * (1 - Math.exp(-seconds * 8)) : null;
-      const x = staffAt.x + LEANS.toX * (great.leans ?? 0), z = staffAt.z + LEANS.toZ * (great.leans ?? 0);
-      great.flat.show(x, y, z, 0.4 + age, { x: 0, y: 1, z: 0 }); great.flat.tail(0.35);
-      fire.glow({ x, y: y + 0.2, z }, 1.5 + 2 * grown);
+    if (act === 'great' && age < GREAT.lands + (great ? 0.15 : -0.2)) {
+      if (!great) great = { marks: mark('scorch', news!.x, news!.z, GREAT.radius), poured: false };
+      if (!great.poured && age >= GREAT.lands - POUR.falls) {
+        great.poured = true;
+        const { x, z } = news!;
+        for (const [many, out] of POUR.rings) for (let i = 0; i < many; i++) { const a = (i / many) * 6.283 + out * 2; pour(x + Math.sin(a) * out * GREAT.radius, z + Math.cos(a) * out * GREAT.radius, { size: BIG, over: true }); }
+      }
       for (const m of great.marks) fillMark(m, age / GREAT.lands, Math.min(1, age / 0.3), age);
     } else endGreat();
     lane.visible = act === 'hunt' && age < HUNT.aims + 0.15;
@@ -147,6 +136,12 @@ function live(game: Game): Scene {
     spent = !aimed.length;
   };
   const dropBall = (id: number) => { lift(balls.get(id)?.marks ?? []); douse(balls.get(id)?.flat); balls.delete(id); };
+  /** One ball of its rain begins as a spark in the glow of its staff. */
+  const pour = (x: number, z: number, { size, over = false, marks = [], radius = 0, burns = 0, from0 = 0 }: { size: number; over?: boolean; marks?: ReturnType<typeof landMark>[]; radius?: number; burns?: number; from0?: number }) => {
+    if (toad) toad.flameAt(staffAt); else staffAt.set(x, 3, z);
+    const from = { x: staffAt.x, y: staffAt.y, z: staffAt.z };
+    drops.push({ ...from, from, to: [x, z], age: 0, flat: throwOne(from.x, from.y, from.z, 0, 0.1), marks, radius, burns, from0, size, over });
+  };
   const dropRain = () => { for (const d of drops) { lift(d.marks); douse(d.flat); } drops.length = 0; };
   const quench = ({ ground }: Burn) => { group.remove(ground); ground.material.dispose(); };
   /** The small fires of the rain, which count down so that they never share a number with a big one. */
@@ -221,15 +216,16 @@ function live(game: Game): Scene {
           break;
         case 'burn': light(m.id, m.x, m.z, TOAD.burn.lasts - m.left); break;
         case 'drop': {
-          const from = toad ? { ...toad.flameAt(staffAt) } : { x: m.x, y: 3, z: m.z }, r = m.r ?? TOAD.rain.radius;
+          const r = m.r ?? TOAD.rain.radius;
           // One for everyone takes over the circle that followed its person.
           const own = m.r ? circles.map((c, i) => ({ i, off: Math.hypot(c.position.x - m.x, c.position.z - m.z) })).sort((a, b) => a.off - b.off)[0] : undefined, took = own ? circles.splice(own.i, 1) : null;
           for (const c of took ?? []) { c.position.x = m.x; c.position.z = m.z; }
-          drops.push({ x: from.x, y: from.y, z: from.z, from: { x: from.x, y: from.y, z: from.z }, to: [m.x, m.z], age: 0, flat: throwOne(from.x, from.y, from.z, 0, m.r ? BIG : SMALL), marks: took ?? mark('scorch', m.x, m.z, r), radius: r, burns: m.burns ?? TOAD.rain.burns, from0: took ? LOB.throws / (LOB.throws + LOB.falls) : 0 });
+          pour(m.x, m.z, { size: m.r ? BIG : SMALL, marks: took ?? mark('scorch', m.x, m.z, r), radius: r, burns: m.burns ?? TOAD.rain.burns, from0: took ? LOB.throws / (LOB.throws + LOB.falls) : 0 });
           break;
         }
+        case 'calm': for (const d of drops) fire.wink(d, 0.8); dropRain(); break;
         case 'out': dropRain(); for (const id of [...balls.keys()]) dropBall(id); for (const b of burns.values()) b.age = Math.max(b.age, b.lasts - 0.4); for (const s of shocks) lift(s.marks); shocks.length = 0; break;
-        case 'quenched': endGreat(); burst('dust', m.x, 2.6, m.z, 26, 3, 2.2); burst('ember', m.x, 2.8, m.z, 22, 4, 1.5); gust(m.x, m.z, 3.4); break;
+        case 'quenched': endGreat(); for (const d of drops) fire.wink(d, 0.8); dropRain(); burst('dust', m.x, 2.6, m.z, 26, 3, 2.2); burst('ember', m.x, 2.8, m.z, 22, 4, 1.5); gust(m.x, m.z, 3.4); break;
         case 'land':
           if (actName(m.act) === 'great') { endGreat(); fire.splash(m.x, m.z, GREAT.radius); fire.wink({ x: m.x, y: 1, z: m.z }, 5); burst('ember', m.x, 0.6, m.z, 60, 9, 2); burst('dust', m.x, 0.2, m.z, 40, 8, 2.4); gust(m.x, m.z, GREAT.radius, 450); thump = 0; break; }
           if (actName(m.act) === 'smash') { gust(m.x, m.z, TOAD.smash.radius); burst('dust', m.x, 0.15, m.z, 22, 3.4, 1.7); shocks.push({ x: m.x, z: m.z, radius: TOAD.smash.radius, marks: mark('front', m.x, m.z, TOAD.smash.radius) }); }
@@ -304,7 +300,10 @@ function live(game: Game): Scene {
         const [one, two] = TOAD.double.lands, second = act === 'double' && age >= one + 0.1, coming = act === 'slash' ? age / TOAD.slash.lands : act !== 'double' ? 1 : age < one ? age / one : age < one + 0.1 ? 1 : (age - one - 0.1) / (two - one - 0.1);
         claw.visible = false;
         if (coming < 1) { claw.visible = coming > 0.02; claw.position.set(at.x, 0.03, at.z); claw.rotation.y = at.facing; stretch(claw, TOAD.slash.radius, 0, coming, Math.min(1, coming * 5), { look: 'claw', arc: TOAD.slash.arc, side: second ? 1 : -1 }); }
-        fire.hold(toad.flameAt(staffAt), seconds, STAFF * toad.fire);
+        // For all that rains out of it the staff only glows: its flame stays small, and its light grows. Blows at the Wartlock take the glow of the great fire down.
+        const wells = act === 'rain' ? Math.min(1, age / TOAD.rain.starts) * Math.min(1, Math.max(0, TOAD.rain.starts + TOAD.rain.pours + TOAD.rain.ends - age) / TOAD.rain.ends) : act === 'lob' ? Math.min(1, (news.since ?? age) / LOB.throws) : act === 'great' ? Math.min(1, age / GREAT.lands) * (news.left ?? 1) : 0;
+        fire.hold(toad.flameAt(staffAt), seconds, STAFF * toad.fire * (act === 'great' ? 0.5 + 0.5 * (news.left ?? 1) : 1));
+        if (wells) fire.glow({ x: staffAt.x, y: staffAt.y, z: staffAt.z }, 1.8 * wells);
         forGroup(act, age, seconds);
         // The news of a ball can be a little late, and until then it stays on the staff.
         charge(act === 'fire' && age < TOAD.fire.lands + 0.25 ? age : null, news.health * 2 <= news.full, seconds);
@@ -325,14 +324,18 @@ function live(game: Game): Scene {
       }
       for (let i = drops.length - 1; i >= 0; i--) {
         const d = drops[i]!, t = (d.age += seconds) / TOAD.rain.falls, was = { x: d.x, y: d.y, z: d.z };
-        // Up out of the staff and down on its spot.
-        d.x = d.from.x + (d.to[0] - d.from.x) * t; d.z = d.from.z + (d.to[1] - d.from.z) * t; d.y = d.from.y * (1 - t) + 0.2 * t + 7 * t * (1 - t);
-        fillMark(d.marks[0]!, d.from0 + (1 - d.from0) * t, d.from0 ? 1 : Math.min(1, d.age / 0.1), d.age);
+        // It swells at the tip of the staff, wherever that swings, and then goes up out of it and down on its spot.
+        const goes = Math.max(0, (t - SPROUT.rests) / (1 - SPROUT.rests)), grown = Math.min(1, t / SPROUT.grown);
+        if (!goes && toad?.group.visible) d.from = { ...toad.flameAt(spotOf) };
+        d.x = d.from.x + (d.to[0] - d.from.x) * goes; d.z = d.from.z + (d.to[1] - d.from.z) * goes; d.y = d.from.y * (1 - goes) + 0.2 * goes + 7 * goes * (1 - goes);
+        if (d.marks[0]) fillMark(d.marks[0], d.from0 + (1 - d.from0) * t, d.from0 ? 1 : Math.min(1, d.age / 0.1), d.age);
         if (t < 1) {
           const dir = new THREE.Vector3(d.x - was.x, d.y - was.y, d.z - was.z), long = dir.length(); dir.normalize();
-          d.flat.show(d.x, d.y, d.z, d.age, long ? dir : undefined); fire.glow(d, 0.9); shed(fire, d, dir, long / Math.max(seconds, 0.001), seconds * 0.5, SMALL);
+          d.flat.grow(d.size * (0.12 + 0.88 * grown * (2 - grown)));
+          d.flat.show(d.x, d.y, d.z, d.age, goes && long ? dir : { x: 0, y: 1, z: 0 }); if (!d.over) fire.glow(d, 0.9 * grown); if (goes) shed(fire, d, dir, long / Math.max(seconds, 0.001), seconds * 0.5, SMALL);
           continue;
         }
+        if (d.over) { douse(d.flat); drops.splice(i, 1); continue; }
         splinters.burst(d.to[0], 0.3, d.to[1], 0, d.from0 ? BIG : SMALL); douse(d.flat);
         fire.wink({ x: d.to[0], y: 0.3, z: d.to[1] }, 1.4); light(--small, d.to[0], d.to[1], 0, d.radius * 0.8, d.burns);
         lift(d.marks); drops.splice(i, 1);

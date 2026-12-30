@@ -66,7 +66,7 @@ type Told =
   | { t: 'gives'; to: { who: number; items: ItemId[] }[] }
   | { t: 'gone' };
 
-interface Warned { id: number; mark: Mark; turns: boolean; left: number; since: number; then: (mark: Mark) => void; /** It goes on when the boss is stunned. */ loose: boolean }
+interface Warned { id: number; mark: Mark; turns: boolean; left: number; since: number; then: (mark: Mark) => void; /** It goes on when the boss does something else, but not once it is stunned. */ loose: boolean; /** It belongs to something with a life of its own, such as a lamb, and goes on even then. */ others: boolean }
 
 export abstract class Boss {
   abstract readonly kind: BossKind;
@@ -182,7 +182,11 @@ export abstract class Boss {
     return this.act === 'swing' && left >= 0 ? [...all, { mark: { shape: 'wedge', x: this.x, z: this.z, way: this.facing, radius: reach, arc: CHASE.arc }, since: this.now, left, swing: true }] : all;
   }
 
-  protected begin(act: string) { this.act = act; this.age = 0; this.flight = null; this.begins(act); }
+  protected begin(act: string) {
+    // Whatever it was in the middle of when it was stunned doesn't end the stun.
+    if (this.stunned && this.now < this.lies && !this.stuns.has(act) && act !== 'beaten') return;
+    this.act = act; this.age = 0; this.flight = null; this.begins(act);
+  }
   protected tell(news: Told, to?: Player) { this.adventure.news('bosses', { ...news, kind: this.kind } as unknown as Note, to); }
   protected did(what: string, { x, z }: Spot = this, way?: number) { this.tell({ t: 'did', what, x: round(x), z: round(z), ...(way !== undefined && { way: round(way) }) }); }
   protected isReady(act: string) { return (this.ready.get(act) ?? 0) <= this.step; }
@@ -194,9 +198,11 @@ export abstract class Boss {
   protected hurtIn(mark: Mark, damage: number, push: number, from: Spot = this) { for (const p of this.people) if (isIn(mark, p)) this.hurt(p, damage, from, push); }
   private placed({ mark, turns }: Warned): Mark { return turns && 'way' in mark ? { ...mark, ...ahead(this, this.facing, mark.z), way: this.facing + mark.way } : mark; }
   /** Shows where something will hit, and does it when the time is up. shows: false for a part of something that shows already. */
-  protected warn(mark: Mark, lands: number, then: (mark: Mark) => void, { turns = false, loose = false, look = '', shows = true, /** How much faster than others it lives. */ haste = 1 } = {}) {
+  protected warn(mark: Mark, lands: number, then: (mark: Mark) => void, { turns = false, loose = false, others = false, look = '', shows = true, /** How much faster than others it lives. */ haste = 1 } = {}) {
+    // A shield can stun it in the middle of a chain, and then the rest of that chain never comes.
+    if (this.stunned && !others) return;
     const id = this.nextMark++;
-    this.warned.push({ id, mark, turns, left: steps(lands), since: 0, then, loose });
+    this.warned.push({ id, mark, turns, left: steps(lands), since: 0, then, loose, others });
     if (shows) this.tell({ t: 'mark', id, mark, lands: lands / haste, turns, look });
   }
   /** Whether it runs after people between its attacks, see CHASE. */
@@ -211,10 +217,12 @@ export abstract class Boss {
     this.rest = pauseAfter(spent, BOSS.rest, this.weak, this.pace, () => this.adventure.random());
     this.begin('wait');
   }
-  protected stun(act = 'stunned') { this.call(false); this.stagger = 0; this.begin(act); }
+  /** A stun ends the attack and all that was still to come of it. Only what has left it already flies on, and lambs or a shadow do what they want. */
+  protected stun(act = 'stunned') { this.drop(w => !w.others); this.stagger = 0; this.begin(act); }
   /** Takes back what it was about to do. */
-  protected call(all: boolean) {
-    const off = this.warned.filter(w => all || !w.loose);
+  protected call(all: boolean) { this.drop(w => all || !w.loose); }
+  private drop(which: (w: Warned) => boolean) {
+    const off = this.warned.filter(which);
     if (off.length) this.tell({ t: 'off', ids: off.map(w => w.id) });
     this.warned = this.warned.filter(w => !off.includes(w));
   }
@@ -346,7 +354,7 @@ export abstract class Boss {
     this.soar();
     const due: Warned[] = [];
     this.warned = this.warned.filter(w => { w.since++; if (--w.left > 0) return true; due.push(w); return false; });
-    for (const w of due) if (!this.gone && this.act !== 'beaten' && (this.act === before || w.loose)) w.then(this.placed(w));
+    for (const w of due) if (!this.gone && this.act !== 'beaten' && (this.act === before || (w.loose && (w.others || !this.stunned)))) w.then(this.placed(w));
     if (this.act === before) this.play();
     if (this.gone) return;
     adventure.land.setBodies(bodiesOf(this.kind), [...this.solids(), ...((this.act === 'beaten' && this.now >= this.farewell.stands) || this.light ? [] : [{ x: this.x, z: this.z, radius: this.body }])]);

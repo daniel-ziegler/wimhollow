@@ -12,7 +12,6 @@ export const GROUPS: readonly { readonly name: string; /** What makes it hard. *
   { name: 'Mushroom Hollow', says: 'The tops spin through while the stack slams.', fight: 'totter,whirl*2' },
   { name: 'Poison and tops', says: 'The cloud takes your room, and the tops use what is left.', fight: 'bellstilt,whirl*3' },
   { name: 'Mountain pair', says: 'The stones close your ways out, and the horn blows its blast off them, or off the Grumpeak, to hit you from the side.', fight: 'moletain,oompaw' },
-  { name: 'Rare: Conkerer', says: 'Its husk stops nearly everything. Hit its conkers into it, or into the imps.', fight: 'conkerer.veteran,cub,imp*2' },
   { name: 'Rare: Huffball', says: 'It holds you and drinks your strength while the tops spin through. Only distance tears its tentacle, so keep a dash for that.', fight: 'huffball.veteran,whirl,imp*2' },
   { name: 'Rare: Prismhorn', says: 'Its shell comes off in halves. Break one before they close, or there is one more.', fight: 'prismhorn.veteran,oompaw,imp*2' },
   { name: 'Rare: Barkguard', says: 'Hardly anything hurts it from the front. One of you keeps it busy, and the others go behind it.', fight: 'barkguard.veteran,mender,imp*2' },

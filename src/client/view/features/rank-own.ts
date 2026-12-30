@@ -11,7 +11,7 @@ import { soft, toward, type Tones } from '../soft';
 import { ball, lathe, type Model, tube, type P } from '../model';
 import type { Growth } from './rank-looks';
 import { mountain } from './moletain-figure';
-import { barkguard, conkerer, huffball, prismhorn } from './rare-own';
+import { barkguard, huffball, prismhorn } from './rare-own';
 
 const TAU = Math.PI * 2, O: P = [0, 0, 0];
 /** What one of five steps has, from Scrapper to Champion. */
@@ -312,4 +312,4 @@ function netter(g: Growth, step: number) {
   }, [head.tip ?? 0, 0, 0]);
 }
 
-export const OWN: { readonly [K in ImpKind]?: (g: Growth, step: number, n: number) => void } = { whirl, cub, thistlurk, hive, totter, bellstilt, fleecer, oompaw, moletain, netter, conkerer, huffball, prismhorn, barkguard };
+export const OWN: { readonly [K in ImpKind]?: (g: Growth, step: number, n: number) => void } = { whirl, cub, thistlurk, hive, totter, bellstilt, fleecer, oompaw, moletain, netter, huffball, prismhorn, barkguard };
