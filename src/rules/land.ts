@@ -327,8 +327,7 @@ export class Land {
    * Trees, rocks and furniture are no walls. Both sides ask it, after they have asked how far away it is. from: the body that walks, because everyone has their own caves.
    */
   reaches(from: { x: number; z: number }, to: Thing | { x: number; z: number }): boolean {
-    // Rocks in the browser have a kind too, but not one of a thing.
-    const thing = 'state' in to ? to : null;
+    const thing = 'kind' in to ? to : null;
     // The nearest point of a door can be its end, which the next wall around the corner shares.
     const at = !thing || thingInfo(thing.kind).grid === 'edge' ? to : nearestOn(thing, from), far = Math.hypot(at.x - from.x, at.z - from.z);
     if (far < 0.01) return true;

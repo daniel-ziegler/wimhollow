@@ -8,8 +8,6 @@ import { wrap } from '../../rules/features/imps';
 import { itemInfo, type ItemId } from '../../rules/items';
 import type { Move } from '../../rules/land';
 import { clamp, out3, smooth } from '../../rules/numbers';
-import { KNACK } from '../../rules/professions';
-import { hasKnack } from '../skills';
 import { arriving } from '../arriving';
 import { pressedAt } from '../pace';
 import { closestIn, Seen } from '../seen';
@@ -384,7 +382,7 @@ export class Chopping implements Scene {
     // After a miss it keeps its speed, so that people can learn it.
     this.held = { until: this.now + (good ? HELD.hit : HELD.miss), grade, next: good ? newPace(long, Math.random) : long };
     this.streak = grade === 'perfect' ? before + 1 : grade === 'good' ? before : 0; this.stroke = this.now; mine.axe = axe;
-    this.sent.push({ tree: t, long: Math.round(long), adds: workOf(grade, long, before, t.it.wood, axe, hasKnack('ghost_axe') ? KNACK.ghost : 0) });
+    this.sent.push({ tree: t, long: Math.round(long), adds: workOf(grade, long, before, t.it.wood, axe) });
     this.start(me, mine, t, grade, isBig(long), this.streak, this.expects(t));
     // After the start, because a world of your own answers at once.
     this.links?.strike(t.it.id, Math.round(off), Math.round(long));
@@ -418,12 +416,12 @@ export class Chopping implements Scene {
       const edge = EDGES[c.axe];
       this.sounds.perfect(Math.min(streak - 1, 7)); this.spark(target, 0.22 + 0.35 * strength); this.slashAt(target, slant, 0.75 + 0.5 * strength, edge);
       this.bits.throw('petal', 3, target.x, target.z, 0, Math.PI, 2.6, [edge, CREAM], y); if (c.axe === 'axe_amber') this.bits.throw('spore', 10, target.x, target.z, 0, Math.PI, 1.4, [0xff9a3c, 0xffd45f, 0xff6a3c], y, 0.25);
-      if (AXES[c.axe].twice || own && hasKnack('ghost_axe')) this.echo = { tree: t, at: now + 240, target, slant: -slant };
+      if (AXES[c.axe].twice) this.echo = { tree: t, at: now + 240, target, slant: -slant };
     } else if (good) { this.sounds.note(Math.min(streak, 7)); this.slashAt(target, slant, 0.6, 0xffffff); }
     if (own) this.links?.panel.hit(perfect ? big ? 'Big one!' : 'Perfect!' : grade === 'good' ? 'Good' : grade === 'early' ? 'Too early' : 'Too late', perfect ? 'perfect' : good ? 'good' : 'miss', perfect && streak > 1 ? `${streak} in a row` : '', this.links.onScreen({ x: this.anchor(t).x, y: y + 0.75 + (own ? this.above * 0.8 : 0), z: this.anchor(t).z }));
     if (t.fell) this.timber(t); else if (own && t.work >= DONE) t.waits = now;
   }
-  /** The second strike of a silver axe, or of the ghost from a knack, by itself. The server counted it with the first. */
+  /** The second strike of a silver axe, by itself. The server counted it with the first. */
   private again() {
     const { tree: t, target, slant } = this.echo!; this.echo = null; if (t.state !== 'stands') return;
     this.on(t); this.slashAt(target, slant, 0.95, 0xffffff); this.sounds.slash(1, true); this.leavesOff(t, 5); this.cutInto(t, t.came > 0 ? -1 : 1, slant); t.rustle = 0.09;

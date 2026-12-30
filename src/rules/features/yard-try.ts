@@ -10,7 +10,7 @@ import { isItemId, isRecipeId, itemInfo, itemsOf, listItems, recipesOf, TOOLS, t
 import { ORES, type Ore } from '../mining';
 import type { Thing, ThingKind } from '../things';
 import type { Player } from '../world';
-import { FROM, isCraft, type Craft } from '../professions';
+import { COOKS } from '../cooks';
 import { DISH_IDS, EMPTY_BOOK } from '../dishes';
 import { emptyBar, hasPlaced } from './bag';
 import { hastenTrees, wish as fromTrees } from './chopping';
@@ -19,7 +19,6 @@ import { giveBook, loseLadle, setSkill, skillOf, writeBook } from './cooking';
 import { farming } from './farming';
 import { BACK_AFTER_MS } from './gathering';
 import { wish as fromRocks } from './mining';
-import { setLearned } from './skills';
 import { hastenRequests } from './requests';
 
 /** What people use, and where it stands: so many tiles to the right of the middle, and so many up the screen. */
@@ -128,10 +127,7 @@ export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
     for (const id of known) if (all.includes(id)) adventure.learn(id);
   }
   if ('dishes' in ask) { if (ask.dishes !== 'all') loseLadle(adventure); writeBook(adventure, { ...EMPTY_BOOK, made: ask.dishes === 'none' ? [] : DISH_IDS.filter(id => ask.dishes === 'all' || id !== 'dewberry_compote') }); }
-  if ('craft' in ask && isCraft(ask.craft) && FROM[ask.level - 1] !== undefined) {
-    const { craft, level, almost } = ask, learned = almost ? (FROM[level] ?? FROM[level - 1]! + 1) - 1 : FROM[level - 1]!;
-    if (craft === 'cooking') setSkill(adventure, player, { learned, made: skillOf(adventure, player).made }); else setLearned(adventure, player, craft, learned);
-  }
+  if ('cook' in ask && COOKS[ask.cook - 1]) setSkill(adventure, player, { learned: COOKS[ask.cook - 1]!.from, made: skillOf(adventure, player).made });
   if ('book' in ask && giveBook(adventure, player)) adventure.news('cooking', { has: true }, player);
   if ('foe' in ask) [0, 1, 2, 3, 4, 5, 6, 7].some(i => spawnFoe(adventure, 'cub', player.x - Math.cos(i * 0.8) * 3, player.z + Math.sin(i * 0.8) * 3));
   if ('tool' in ask && isItemId(ask.tool)) hold(adventure, player, ask.tool);

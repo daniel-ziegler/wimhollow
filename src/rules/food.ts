@@ -1,6 +1,5 @@
 // What people can eat, in worlds with gear, and what it does for them. The server and the browser both work with this.
 // Each plant has one buff of its own: a small one raw, a stronger one when two of it are in a dish, and the strongest with three. It works only for whoever eats.
-import { KNACK } from './professions';
 import { DISHES, isShining, plantsOf, type DishId, type FINE_SALAD } from './dishes';
 import type { ShiningId } from './gear-items';
 import { LASTS as DISH_LASTS, LONGER } from './station';
@@ -160,10 +159,6 @@ export const healsInAll = (id: FoodId): number => { const { heals: h } = FOODS[i
 export interface Eaten { food: FoodId; until: number; lasts: number; does: Buffs; season?: SpiceId }
 /** How many foods work at once, however many buffs each has. Those that only heal don't count, unless there is a spice in them. */
 export const MOST_FOODS = 3;
-/** What someone's cooking knacks do for what they eat. glows: how many times as long a boosted dish works. foods: how many work at once. */
-export interface Eater { readonly glows: number; readonly foods: number }
-export const PLAIN_EATER: Eater = { glows: 1, foods: MOST_FOODS };
-export const eaterOf = (longGlow: boolean, appetite: boolean): Eater => ({ glows: longGlow ? KNACK.lasts : 1, foods: appetite ? KNACK.foods : MOST_FOODS });
 const idsIn = (does: Buffs) => Object.keys(does) as BuffId[];
 /** Another food with a buff that already works is of use once less than this part of it is left. */
 const RENEWS = 0.5;
@@ -174,18 +169,18 @@ const covered = ({ does, season }: Pick<Eaten, 'does' | 'season'>, until: number
 
 /** How long the trick of a spice works: as long as the dish, and in one that only heals as long as a dish made there would. */
 const lastsWith = (food: FoodId, season?: SpiceId) => (FOODS[food].does || !season ? FOODS[food].lasts : DISH_LASTS.board * (isShining(food) ? LONGER : 1));
-/** What works after someone eats this too, or null if it would bring them nothing. The same buff from two foods doesn't add up: the stronger counts, and the weaker takes over when that one ends. When there are more than work at once for them, the one that ends the soonest makes room. */
-export function afterEating(eaten: readonly Eaten[], food: FoodId, now: number, season?: SpiceId, by: Eater = PLAIN_EATER): Eaten[] | null {
-  const { does = {} } = FOODS[food], lasts = lastsWith(food, season) * (isShining(food) ? by.glows : 1), what = { does, ...(season && { season }) }, old = eaten.filter(e => e.until > now && !(FOODS[food].special && FOODS[e.food].special && e.food !== food));
+/** What works after someone eats this too, or null if it would bring them nothing. The same buff from two foods doesn't add up: the stronger counts, and the weaker takes over when that one ends. When there are more than MOST_FOODS, the one that ends the soonest makes room. */
+export function afterEating(eaten: readonly Eaten[], food: FoodId, now: number, season?: SpiceId): Eaten[] | null {
+  const { does = {} } = FOODS[food], lasts = lastsWith(food, season), what = { does, ...(season && { season }) }, old = eaten.filter(e => e.until > now && !(FOODS[food].special && FOODS[e.food].special && e.food !== food));
   const same = old.find(e => e.food === food), others = old.filter(e => e !== same);
   if (same ? now + lasts - same.until < AGAIN || same.season === season && covered(what, now + lasts, others) : covered(what, now + lasts * RENEWS, old)) return null;
   const next: Eaten = { food, until: now + lasts, lasts, ...what };
   // Whatever would never count again doesn't keep its place.
   const stay = others.filter(e => !covered(e, e.until, [next])).sort((a, b) => a.until - b.until);
-  return [...stay.slice(Math.max(0, stay.length + 1 - by.foods)), next];
+  return [...stay.slice(Math.max(0, stay.length + 1 - MOST_FOODS)), next];
 }
 /** Whether someone would eat this now. healing: the food whose health is still coming back to them. */
-export const canEat = (eaten: readonly Eaten[], healing: FoodId | null, food: FoodId, now: number, season?: SpiceId, by: Eater = PLAIN_EATER) => (FOODS[food].does || season ? afterEating(eaten, food, now, season, by) !== null : healing !== food);
+export const canEat = (eaten: readonly Eaten[], healing: FoodId | null, food: FoodId, now: number, season?: SpiceId) => (FOODS[food].does || season ? afterEating(eaten, food, now, season) !== null : healing !== food);
 /** Everything that works for them right now. */
 export const buffsNow = (eaten: readonly Eaten[], now: number): Buffs => {
   const all: { [B in BuffId]?: number } = {};

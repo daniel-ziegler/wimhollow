@@ -53,10 +53,10 @@ export const sweetFor = (streak: number) => Math.max(BLOW.least, BLOW.sweet * BL
 export function timeFor(ore: Ore, pick: PickId) { const wide = ORES[ore].eases * PICKS[pick].steady; return { right: BLOW.right * wide, perfect: BLOW.perfect * wide }; }
 /** off: how many milliseconds after the best moment people let go, or less than 0 before it. */
 export function judge(off: number, ore: Ore, pick: PickId): Quality { const { right, perfect } = timeFor(ore, pick), far = Math.abs(off); return far <= perfect ? 'perfect' : far <= right ? 'good' : off < 0 ? 'early' : 'late'; }
-/** The share of a whole rock that a blow does. ghost: how much a ghost of the pickaxe adds to a perfect one, for whoever has that knack. */
-export function workOf(off: number, streak: number, ore: Ore, pick: PickId, ghost = 0): number {
+/** The share of a whole rock that a blow does. */
+export function workOf(off: number, streak: number, ore: Ore, pick: PickId): number {
   const quality = judge(off, ore, pick);
-  const power = isGood(quality) ? GOOD * POWER[Math.min(streak, POWER.length - 1)]! * (quality === 'perfect' ? PERFECT * (1 + ghost) : 1) : 1 + 0.5 * (off < 0 ? clamp(1 + off / sweetFor(streak)) : 1);
+  const power = isGood(quality) ? GOOD * POWER[Math.min(streak, POWER.length - 1)]! * (quality === 'perfect' ? PERFECT : 1) : 1 + 0.5 * (off < 0 ? clamp(1 + off / sweetFor(streak)) : 1);
   return power / (PICKS[pick].blows * ORES[ore].tough) + 0.001;
 }
 /** Someone gets everything whole if at least this share of their blows on a rock was good. */

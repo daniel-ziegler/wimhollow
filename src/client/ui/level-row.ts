@@ -1,8 +1,8 @@
-// Your levels in one row at the top of the bag, so that nobody has to search for them: your own, and one for each profession. A click on a profession opens its knacks (features/knacks.ts), and it glows while one waits to be picked.
-import { BIG, bringsAt, CRAFT_IDS, CRAFTS, FROM, KNACK_IDS, KNACKS, levelAt, smallsText, titleOf, type Craft } from '../../rules/professions';
+// Your levels in one row at the top of the bag, so that nobody has to search for them. The cooking one leads to the Cooking page once you have the recipe book.
+import { cookLevel, COOKS, TEACHES } from '../../rules/cooks';
 import type { Game } from '../game';
 import { standingOf } from '../levels';
-import { hasKnack, learned, waiting } from '../skills';
+import { cookbook } from './cooking-page';
 import { MORE_TIPS } from './tip';
 
 const bar = (part: number) => `<i aria-hidden="true"><u style="width:${Math.round(Math.min(1, part) * 100)}%"></u></i>`;
@@ -13,14 +13,8 @@ export function levelRow(game: Game, /** The professions have a page of their ow
   return `<div class="your-levels" role="group" aria-label="Your levels">${sign('level', level, 'Level', top || ready ? 1 : have / needs)}${onlyYours ? '' : CRAFT_IDS.map(craft).join('')}</div>`;
 }
 
-const HOW: Readonly<Record<Craft, string>> = {
-  cooking: 'A new dish teaches you the most',
-  woodcutting: 'Every tree teaches you, and the first of each kind the most',
-  mining: 'Every rock teaches you, and the first of each kind the most',
-};
-for (const craft of CRAFT_IDS) MORE_TIPS.set(`${craft}-level`, () => {
-  const level = levelAt(learned[craft]), next = FROM[level], big = BIG.find(b => b > level + 1);
-  const small = smallsText(craft, level), waits = waiting(craft).length;
-  const lines = [...(waits ? ['Click to pick a knack'] : []), ...(small ? [small] : []), ...KNACK_IDS.filter(id => KNACKS[id].craft === craft && hasKnack(id)).map(id => KNACKS[id].text), ...(next ? [`Level ${level + 1}: ${bringsAt(craft, level + 1)}`] : []), ...(big ? [`Level ${big}: ${bringsAt(craft, big)}`] : []), ...(next ? [HOW[craft]] : [])];
-  return `<div class="tip-text"><h2>${titleOf(craft, level)}</h2><p class="kind"><span>${CRAFTS[craft].name} level ${level}${next ? ` · ${learned[craft]} of ${next} points` : ' · The highest'}</span></p>${lines.map(line => `<p class="fx">${line}</p>`).join('')}</div>`;
+MORE_TIPS.set('cook-level', () => {
+  const { learned } = cookbook, level = cookLevel(learned), { name } = COOKS[level - 1]!, next = COOKS[level], more = (n: number) => Math.round(COOKS[n - 1]!.boost * 100);
+  const lines = [level > 1 ? `${more(level)} more in 100 of your dishes come out boosted` : '', next ? `${next.name} is next, with ${more(level + 1)} more in 100` : '', next ? `A new dish teaches ${TEACHES.first}, one you made before ${TEACHES.again}` : ''].filter(Boolean);
+  return `<div class="tip-text"><h2>${name}</h2><p class="kind"><span>Cooking level ${level}${next ? ` · ${learned} of ${next.from}` : ' · The highest'}</span></p>${lines.map(line => `<p class="fx">${line}</p>`).join('')}</div>`;
 });

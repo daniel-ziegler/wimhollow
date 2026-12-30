@@ -1,15 +1,12 @@
 // Eating, in worlds with gear. What each food does is in rules/food.ts, and what works for someone right now in fed.ts. People can eat at any time, also in a fight.
 // Buffs are saved, because the world starts anew whenever the game changes. Health that comes back isn't: one food does that at a time, and another kind takes its place.
 import type { Adventure, Note } from '../adventure';
-import { afterEating, buffsNow, canEat, eaterOf, FOODS, isBuffId, isFood, isNight, NIGHT_CRITS, type BuffId, type Buffs, type Eaten, type FoodId } from '../food';
+import { afterEating, buffsNow, canEat, FOODS, isBuffId, isFood, isNight, NIGHT_CRITS, type BuffId, type Buffs, type Eaten, type FoodId } from '../food';
 import { isSpice, SPICE, type SpiceId } from '../spices';
 import type { Player } from '../world';
 import { FOR_NOW, type Build } from './build';
 import { heal, healthOf, isDown, SAVES } from './combat';
 import { spiceOn, useSpice } from './cooking';
-import { far } from '../numbers';
-import { KNACK } from '../professions';
-import { hasKnack } from './skills';
 import type { Feature } from './feature';
 import { fedOf, setFed, setSpend, setSpices } from './fed';
 import { ate } from './healing';
@@ -41,21 +38,10 @@ function tell(adventure: Adventure, player: Player, more: Pick<FoodNews, 'now' |
   adventure.news('food', { who: player.id, eaten: eaten.map(({ until, ...e }) => ({ ...e, left: until - now })), healing: healing && { food: healing.food, left: healing.next - now + (healing.left - 1) * heals!.each, lasts: heals!.each * heals!.times }, ...more } satisfies FoodNews as unknown as Note, to);
 }
 
-const eaterFor = (adventure: Adventure, player: Player) => eaterOf(hasKnack(adventure, player, 'long_glow'), hasKnack(adventure, player, 'big_appetite'));
-/** A friend of someone with that knack gets what they eat, without its spice, if it is of use to them. */
-function share(adventure: Adventure, friend: Player, food: FoodId) {
-  const fed = fedIn(adventure, friend), { now } = adventure, { heals } = FOODS[food], by = eaterFor(adventure, friend);
-  if (isDown(adventure, friend) || !canEat(fed.eaten, fed.healing?.food ?? null, food, now, undefined, by)) return;
-  const eaten = afterEating(fed.eaten, food, now, undefined, by);
-  if (heals) fed.healing = { food, next: now + heals.each, left: heals.times };
-  if (eaten) change(adventure, friend, eaten);
-  work(adventure, friend); tell(adventure, friend, { now: food });
-}
-
 function eat(adventure: Adventure, player: Player, food: FoodId) {
-  const fed = fedIn(adventure, player), { now } = adventure, { heals } = FOODS[food], season = spiceOn(adventure, player, food) ?? undefined, by = eaterFor(adventure, player);
-  if (isDown(adventure, player) || !canEat(fed.eaten, fed.healing?.food ?? null, food, now, season, by) || !adventure.bag(player)[food]) return;
-  const eaten = afterEating(fed.eaten, food, now, season, by);
+  const fed = fedIn(adventure, player), { now } = adventure, { heals } = FOODS[food], season = spiceOn(adventure, player, food) ?? undefined;
+  if (isDown(adventure, player) || !canEat(fed.eaten, fed.healing?.food ?? null, food, now, season) || !adventure.bag(player)[food]) return;
+  const eaten = afterEating(fed.eaten, food, now, season);
   if (!adventure.take(player, { [food]: 1 })) return;
   useSpice(adventure, player, food);
   if (heals) fed.healing = { food, next: now + heals.each, left: heals.times };
@@ -64,7 +50,6 @@ function eat(adventure: Adventure, player: Player, food: FoodId) {
   if (eaten) change(adventure, player, eaten);
   work(adventure, player);
   tell(adventure, player, { now: food, ...(season && { season }) });
-  if (hasKnack(adventure, player, 'shared_table')) for (const friend of adventure.players.values()) if (friend !== player && far(friend, player) <= KNACK.table) share(adventure, friend, food);
 }
 
 /** Works out what counts at this moment. */
