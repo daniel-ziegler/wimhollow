@@ -10,7 +10,7 @@ export const RIDE = { fast: 14, starts: 2, stops: 2.6, in: 0.65, out: 0.65 } as 
 
 interface Lane { readonly points: readonly Point[]; readonly run: readonly number[]; readonly end: number; /** Where people step out. */ readonly out: Point }
 /** Where canoes come to lie, side by side with their bows on the sand, so that no two are ever in each other. The first is the end of the river's own `landing`. These are the others, from there up the river: how far from where people step out of the first one, and which way they point. */
-const BESIDE = { x: 1.7, z: 0.2, each: 1.5, many: 5, way: -0.4 } as const;
+const BESIDE = { x: 1.5, z: 0.4, each: 2, many: 4, way: -0.3 } as const;
 export const BERTHS = 1 + BESIDE.many;
 /** Half of how long a canoe is, how far in front of its middle people step out, how far before its place it leaves the middle of the river, and how wide it turns. */
 const LONG = 1.62, OUT = 2.5, TURNS = 4, BENDS = 1.5;

@@ -93,7 +93,7 @@ function freeBerth(adventure: Adventure, riders: readonly Ride[], reeds = false)
   return reeds ? null : freeBerth(adventure, riders, true);
 }
 /** How many seconds lie between two canoes that come to the beach at least, so that they don't glide through each other there. */
-const APART_BY = 1.6;
+const APART_BY = 2.4;
 /** How fast someone goes who gets in now, so that nobody else arrives at the same time. The later one takes it slower from the start. */
 function speedFor({ now, land }: Adventure, riders: readonly Under[], berth: number, from: number): number {
   const river = land.map.wild!.river!, lane = laneOf(river, berth)!, others = riders.map(r => (r.began - now) / 1000 + lasts(laneOf(river, r.berth)!, r)).sort((a, b) => a - b);
