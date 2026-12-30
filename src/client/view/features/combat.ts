@@ -1404,7 +1404,7 @@ class CombatScene implements Scene {
       case 'pours': if (h.by === this.game.you) this.kicks(h.dir + Math.PI, 0.1, now); break;
       case 'charged': case 'caught': break;
       // n: 0, or 1 for the large one.
-      case 'wave': if (elementsOf(this.game).edges.get(h.by) === 'life') bits.throw('petal', 7 + 13 * h.n, h.x + Math.sin(h.dir) * 0.8, h.z + Math.cos(h.dir) * 0.8, h.dir, 0.55 + 0.35 * h.n, 6 + 2 * h.n, petalsOf('life'), 0.5); if (h.n) { this.stir.ring(h.x, h.z, 2.6, 0.9, now); bits.throw('dust', 7, h.x, h.z, h.dir + Math.PI, 0.9, 2.4, DUST); } break;
+      case 'wave': if (h.n) { this.stir.ring(h.x, h.z, 2.6, 0.9, now); bits.throw('dust', 7, h.x, h.z, h.dir + Math.PI, 0.9, 2.4, DUST); } break;
       case 'bow': {
         const back = h.dir + Math.PI;
         if (h.does === 'pierce') {

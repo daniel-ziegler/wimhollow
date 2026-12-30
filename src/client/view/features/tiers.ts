@@ -6,7 +6,6 @@ import { rushCharge, stabsAfter } from '../../../rules/features/spear';
 import { chargeOf, jumpsOf, STORM } from '../../../rules/features/storm-staff';
 import { moveIn, WEAPONS, type Weapon } from '../../../rules/features/combat';
 import type { TierNews } from '../../../rules/features/tier-news';
-import { wideAt } from '../../../rules/features/cloud-staff';
 import { LIGHT_GOES } from '../../../rules/features/healing';
 import { FEATHER, TOLL } from '../../../rules/features/tiers';
 import { elementsOf } from '../../elements';
@@ -15,7 +14,7 @@ import { BossLightning } from './boss-lightning';
 import type { Game, Person } from '../../game';
 import { mixOf } from '../../makings/mix';
 import { LOOK, type Element as Any } from '../../pack/look';
-import { DAWN, DAWNLIGHT, GLINTS, LIFE } from '../gear/dawnsilver';
+import { DAWN, DAWNLIGHT, GLINTS } from '../gear/dawnsilver';
 import { tintOf, wind, type Tint } from '../wind/looks';
 import { lance, type LanceOf } from '../wind/lance';
 import { thrust } from '../wind/thrust';
@@ -26,6 +25,7 @@ import { cutOf, FACING } from './combat';
 import { middleOf } from './cores';
 import { ChargeMarks } from './charge-marks';
 import { MagicBolts } from './magic-bolts';
+import { WandWaves } from './wand-waves';
 import { knobsFor, tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
 
@@ -44,9 +44,8 @@ const SUN = tuned('radiance_patch', 'On the Silver Sword’s lance', { wide: 1.3
 knobsFor('moonsliver', 'Lance of light: how fast', FEATHER, { speed: ['Speed, tiles a second', 8, 60] });
 const BELL = tuned('bellringer', 'Ring of the bell', { strong: 0.85, fades: RING_FADES, early: 1.6 }, { strong: ['Strength', 0, 1], fades: ['Time to fade, ms', 40, 1000], early: ['Fast at first', 1, 4] });
 const WALKS = tuned('cloud_staff', 'Walking', { beams: WEAPONS.cloud_staff.beams }, { beams: ['Walking speed while the light reaches an enemy', 0, 1] }, () => { Object.assign(WEAPONS.cloud_staff, { beams: WALKS.beams }); });
-const WAND = tuned('cloud_staff', 'Waves of light', { wide: 1, deep: 1, tall: 1, big: 1.5, strong: 1, echo: 0.38, fades: 240 }, { wide: ['Width', 0.3, 3], deep: ['Thickness', 0.2, 3], tall: ['Height', 0, 4], big: ['Second wave: how much thicker', 0.5, 4], strong: ['Strength', 0, 1], echo: ['Softer wave behind', 0, 1], fades: ['Time to fade, ms', 40, 1000] });
 knobsFor('cloud_staff', 'Waves of light: how fast', LIGHT_GOES, { speed: ['Speed, tiles a second', 3, 30] });
-const MAGIC = tuned('cloud_staff', 'Magic of the wand', { size: 0.13, lasts: 520, glow: 0.5, tip: 0.55 }, { size: ['Size of a sparkle', 0.02, 0.5], lasts: ['How long a sparkle twinkles, ms', 100, 1500], glow: ['Glow around a wave', 0, 1.5], tip: ['Glow of the tip', 0, 1.5] });
+const MAGIC = tuned('cloud_staff', 'Magic of the wand', { tip: 0.55 }, { tip: ['Glow of the tip', 0, 1.5] });
 const BOLT = tuned('storm_staff', 'Bolt', { thick: 0.85, jagged: 0.3, corners: 3.4, gap: 26, lasts: 280, forks: 2 }, { thick: ['Thickness', 0.3, 6], jagged: ['How jagged', 0, 1], corners: ['Corners', 0.5, 6], gap: ['Time from one to the next, ms', 5, 150], lasts: ['How long you see it, ms', 100, 900], forks: ['Small branches', 0, 6] });
 const CRACKLE = tuned('storm_staff', 'Sparks on the staff, with lightning', { every: 45, far: 0.65, size: 1.1 }, { every: ['Time between sparks, ms', 15, 300], far: ['How far they leap', 0.1, 2], size: ['Thickness', 0.2, 4] });
 const GLEAM = tuned('storm_staff', 'Glint of the staff', { hits: 0.55, winds: 0.42, strong: 0.95 }, { hits: ['Size where it hits', 0, 2], winds: ['Size on the crystal', 0, 1.5], strong: ['Strength', 0, 1] });
@@ -66,31 +65,6 @@ const LAST = WEAPONS.moonsliver.moves.length - 1;
 interface Feather extends Omit<LanceOf, 'from'> { colors: readonly number[]; guessed?: number | undefined; over?: boolean }
 interface Wave { x: number; z: number; far: number; soft: number; /** The Silver Hammer's own. */ bell?: true; at: number; ends: number; group: THREE.Group; paints: THREE.MeshBasicMaterial[] }
 
-const shapes = new Map<string, THREE.BufferGeometry>();
-/** The light of the Silver Wand: a white edge in front, silver behind it, or the color of its element, that runs out on the ground, and a low curtain that stands up from the edge and fades. It goes toward +z and reaches one tile to each side. */
-function lightShape(name: Any | 'silver'): THREE.BufferGeometry {
-  const had = shapes.get(name);
-  if (had) return had;
-  const [deep, body, light, heart] = (name === 'silver' ? [DAWN.body, DAWNLIGHT[0], DAWN.light, 0xffffff] : name === 'life' ? [LIFE.deep, LIFE.body, LIFE.light, 0xffffff] : name in COLOR ? [COLOR[name as Element][0], COLOR[name as Element][0], COLOR[name as Element][1], 0xffffff] : [LOOK[name].deep, LOOK[name].middle, LOOK[name].bright, LOOK[name].core]).map(c => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color];
-  // How far behind the edge, how high, and what color. Each two make a band.
-  const thick = 0.95, rows: readonly (readonly [behind: number, high: number, color: THREE.Color, alpha: number])[] = [
-    [0, 0, heart, 1], [0.2, 0, heart, 1], [0.2, 0, light, 1], [0.48, 0, light, 0.95], [0.48, 0, body, 0.8], [0.7, 0, body, 0.55], [0.7, 0, deep, 0.4], [1, 0, deep, 0],
-    [0.04, 0, heart, 0.95], [0.1, 0.22, light, 0.75], [0.1, 0.22, light, 0.75], [0.24, 0.8, light, 0]];
-  const parts = 28, at: number[] = [], colors: number[] = [], index: number[] = [];
-  for (let i = 0; i <= parts; i++) {
-    const t = i / parts, u = t * 2 - 1, full = (1 - u * u) ** 0.7;
-    for (const [behind, high, color, alpha] of rows) {
-      const back = behind * thick * full;
-      at.push(u * (1 - back * 0.12), high * full, -0.75 * u * u - back);
-      colors.push(color.r, color.g, color.b, alpha);
-    }
-    if (i < parts) for (let k = 0; k < rows.length; k += 2) { const p = i * rows.length + k, q = p + rows.length; index.push(p, p + 1, q + 1, p, q + 1, q); }
-  }
-  const shape = new THREE.BufferGeometry();
-  shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4)); shape.setIndex(index);
-  shapes.set(name, shape);
-  return shape;
-}
 /** A soft round light, brightest in its middle, one tile to each side. */
 function haloShape() {
   const at = [0, 0, 0], colors = [1, 1, 1, 1], index: number[] = [], parts = 28, rings = [[0.3, 0.55], [0.62, 0.16], [1, 0]] as const;
@@ -108,7 +82,7 @@ function glintShape() {
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), rings = [new THREE.RingGeometry(0.8, 1, 56).rotateX(-Math.PI / 2), new THREE.RingGeometry(0.9, 0.97, 56).rotateX(-Math.PI / 2)];
-  let lightsOut: { news: Extract<TierNews, { t: 'wave' }>; mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; at: number; strong: number; tall: number; /** What its sparkles pick from. The softer wave has none. */ sparks: readonly number[] | null }[] = [], waves: Wave[] = [], feathers: Feather[] = [];
+  let waves: Wave[] = [], feathers: Feather[] = [];
   const flat = (color: number, opacity: number, more: object = {}) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...more });
   const drop = (own: THREE.Object3D, paints: readonly THREE.Material[]) => { group.remove(own); for (const paint of paints) paint.dispose(); };
 
@@ -172,12 +146,12 @@ function live(game: Game): Scene {
   /** Light, bright light and white: silver, or silver with an element in it, by the shared rules. */
   const magicOf = (who: number) => { const [, middle, bright, core] = mixOf('cloud_staff', elementIn(who), null).item.colors; return [bright, core, elementIn(who) ? middle : 0xffffff, 0xffffff] as const; };
   const bolts = new MagicBolts(game, group, halo, twinkle, () => calm.matches);
+  const light = new WandWaves(game, () => calm.matches); group.add(light.group);
   const marks = new ChargeMarks(group, () => calm.matches);
-  const lit = () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const end = (w: Wave) => drop(w.group, w.paints);
   return {
-    group, first: () => [bolts.sample(), new THREE.Mesh(round, glowing()), new THREE.Mesh(lightShape('silver'), lit())],
-    welcome() { storm.clear(); bolts.clear(); marks.clear(); for (const f of flashes) drop(f.mesh, [f.paint]); flashes = []; for (const g of glints.values()) drop(g.mesh, [g.paint]); glints.clear(); waves.forEach(end); waves = []; feathers = []; lightsOut.forEach(l => group.remove(l.mesh)); lightsOut = []; sparkles.fill(null); },
+    group, first: () => [bolts.sample(), new THREE.Mesh(round, glowing()), ...light.first()],
+    welcome() { storm.clear(); bolts.clear(); marks.clear(); for (const f of flashes) drop(f.mesh, [f.paint]); flashes = []; for (const g of glints.values()) drop(g.mesh, [g.paint]); glints.clear(); waves.forEach(end); waves = []; feathers = []; light.clear(); sparkles.fill(null); },
     news(data) {
       const news = data as unknown as TierNews, now = performance.now(), { by, x, z } = news;
       switch (news.t) {
@@ -219,11 +193,7 @@ function live(game: Game): Scene {
         case 'charge': if (by !== game.you) { if (news.on) fight.charging.set(by, now); else fight.charging.delete(by); } break;
         case 'wave': {
           const { dir, nth } = news, element = elementIn(by) ?? news.element;
-          // A softer one runs after each.
-          for (const echo of [0, 1]) {
-            const mesh = new THREE.Mesh(lightShape(element ?? 'silver'), lit());
-            mesh.renderOrder = 4 - echo; mesh.visible = false; group.add(mesh); lightsOut.push({ news, mesh, at: now + echo * (nth ? 110 : 70), strong: echo ? WAND.echo : WAND.strong, tall: (nth ? 1.9 : 1) * (echo ? 0.6 : 1), sparks: echo ? null : magicOf(by) });
-          }
+          light.send(news, element, now);
           // Whoever sends it looks after it.
           if (by === game.you) fight.looks.set(by, dir);
           fight.note({ t: 'wave', by, x, z, dir, n: nth });
@@ -305,30 +275,13 @@ function live(game: Game): Scene {
         if (f.star && now >= f.ends && !f.over && SUN.ring > 0.2) elementsOf(game).shines?.(f.x + Math.sin(f.dir) * f.far, f.z + Math.cos(f.dir) * f.far, SUN.ring, 5);
         if (now >= f.ends && !f.over) { f.over = true; air.bits?.throw('petal', Math.round(PLUMES.glints), f.x + Math.sin(f.dir) * f.far, f.z + Math.cos(f.dir) * f.far, f.dir, 1.3, 4.5, f.colors, PLUMES.high, 0.5); }
       }
-      lightsOut = lightsOut.filter(l => { const done = now > l.at + (l.news.far / LIGHT_GOES.speed) * 1000 + WAND.fades; if (done) { group.remove(l.mesh); l.mesh.material.dispose(); } return !done; });
-      for (const { news: { x, z, dir, far, big, nth }, mesh, at, strong, tall, sparks } of lightsOut) {
-        const ms = now - at, goes = far / LIGHT_GOES.speed * 1000, q = clamp(ms / goes), on = far * q, over = clamp((ms - goes) / WAND.fades);
-        mesh.visible = ms > 0; mesh.material.opacity = strong * clamp(ms / 50) * (1 - over);
-        // At its end it still drifts on a little, and sinks.
-        const drift = 0.5 * over * (2 - over);
-        const wide = wideAt(nth, on) * big * WAND.wide, deep = (0.8 + 0.25 * q) * (nth ? WAND.big : 1) * WAND.deep;
-        mesh.position.set(x + Math.sin(dir) * (on + drift), 0.06, z + Math.cos(dir) * (on + drift)); mesh.rotation.y = dir; mesh.scale.set(wide * (1 - 0.25 * over), tall * WAND.tall * clamp(ms / 90) * (1 - 0.7 * over), deep * big);
-        if (!sparks || ms <= 0) continue;
-        // A soft light lies on the ground around it.
-        const glow = halo(sparks[0]!, MAGIC.glow * clamp(ms / 80) * (1 - over)), back = on + drift - 0.35 * deep;
-        glow.position.set(x + Math.sin(dir) * back, 0.05, z + Math.cos(dir) * back); glow.rotation.set(-Math.PI / 2, 0, dir); glow.scale.set(wide * 1.35, 1.1 + 0.5 * deep, 1);
-      }
-      // The drop in the wand's hoop fills with light before each wave, and draws in sparkles for the large one. It flashes as the wave leaves, and goes out softly.
+      light.frame(now);
+      // The drop in the wand's hoop fills with light before each wave, and goes out softly.
       for (const [who, s] of fight.swings) {
         const person = game.people.get(who); if (s.weapon !== 'cloud_staff' || !person?.pose) continue;
         const ms = msOf(s, now), { contact, time } = moveIn('cloud_staff', s.move), large = s.move ? 1 : 0, wound = clamp(ms / contact), much = ms < contact ? wound ** 1.5 : 1 - clamp((ms - contact) / (time - contact) * 1.6); if (much <= 0) continue;
         const { x, y, z } = onBlade(person.shown, person.pose, 0.85, spot), colors = magicOf(who), glow = halo(colors[0], MAGIC.tip * much * (large ? 1.3 : 0.9));
         glow.position.set(x, y, z); glow.quaternion.copy(FACING); glow.scale.setScalar((large ? 0.85 : 0.6) * (0.5 + 0.5 * much));
-        if (ms >= contact && !struck.has(s)) { struck.add(s); flashAt(() => { const at = onBlade(person.shown, person.pose!, 0.85, spot); return { x: at.x, y: at.y, z: at.z }; }, large ? 1.7 : 1, elementIn(who), now); }
-        if (calm.matches || Math.random() > passed * (large ? 0.05 : 0.03)) continue;
-        const a = Math.random() * 6.28, b = Math.random() * 2 - 0.6, r = large && ms < contact ? 0.75 : 0.12, lasts = r > 0.5 ? 260 : MAGIC.lasts, pull = r > 0.5 ? -r * 1000 / lasts : 0.5;
-        const dx = Math.sin(a), dy = b * 0.5, dz = Math.cos(a);
-        twinkle({ x: x + dx * r, y: y + dy * r, z: z + dz * r, vx: dx * pull, vy: dy * pull, vz: dz * pull, at: now, lasts, size: MAGIC.size * (0.6 + 0.7 * Math.random()) }, colors);
       }
       bolts.frame(now, passed);
       for (let i = shown; i < halos.length; i++) halos[i]!.visible = false;
