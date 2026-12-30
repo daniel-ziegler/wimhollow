@@ -2,7 +2,7 @@
 // Only the lines of client/fresh.ts or fresh-craft.ts are here, because each of them brings all it needs. What else was merged (scripts/merged.ts) has nothing but a title: "Next" onto one of those left people with the gear and enemies of the one before, so it is only told below the list (ALSO).
 import { IN_COMBAT, REST, TRY } from '../address';
 import { FRESH, tryFresh } from '../fresh';
-import { FRESH_CAMPS } from '../fresh-camps';
+import { FIRST, FRESH_CAMPS } from '../fresh-camps';
 import { FRESH_CRAFT, tryCraft } from '../fresh-craft';
 import { FRESH_REST } from '../fresh-rest';
 import { doneTests, keepAnswered, takeBack, without } from './answered';
@@ -24,7 +24,7 @@ const alone = (m: Merge) => showsHere(m) && !m.brings.length && !m.betters && m.
 /** Only on the lab copy: what one night brought stands first there, by topic, after what matters most right now. The Patchwork page, patches, enemies and bosses, how you move and hit, and the rest as always. */
 const LAB: readonly string[] = ['rank-looks', 'fire-plants', 'fire-split', 'whirl-rally', 'turn-slowly', 'tougher', 'radiance-circles', 'wind-boots', 'net-corner', 'lurk-first', 'silver-arc', 'smash-recovers', 'sheathed-clear', 'wind-holds', 'shadow-top', 'rain-barrel', 'patch-tips', 'windows', 'ladder', 'shadow-clone', 'energy-lines', 'energy-ring', 'stone-bounce', 'pocket-along', 'neighbors', 'clover', 'patch-types', 'bow-arms', 'build-healers', 'boom-boom', 'plain-marks', 'boots-ring', 'smooth-patchwork', 'sword-knives', 'build-moon', 'staff-twirl', 'bolt-charge', 'staff-elements', 'patch-order', 'shield-taps', 'sword-taps', 'snappy-cuts', 'shield-throw', 'patch-battery', 'patch-panel', 'patch-snap', 'patch-swap', 'patch-marks', 'patch-gear', 'thorns', 'acorn-cup', 'weapon-targets', 'kettle-drum', 'calm-radiance', 'stoked', 'opener', 'dash-chain', 'giant', 'burn', 'clocks', 'new-cub', 'new-thistlurk', 'new-fleecer', 'new-moletain', 'new-oompaw', 'new-hive', 'new-imp', 'net-imp', 'new-totter', 'new-whirl', 'new-bellstilt', 'new-bellwether', 'gentle-first', 'groups', 'fair-camps', 'land-marks', 'slice', 'thread', 'bolt-wide', 'bolt-elements', 'spear-hold', 'sheathing', 'held-on', 'dash-combo', 'dash-flows', 'dash-turn', 'sword-hold', 'over-ground', 'no-jitter', 'bow', 'birch-bow', 'recipe-costs'];
 /** The list, all in one shape. */
-const LINES: readonly { id: string; name: string; line: string; about?: string; round?: number; old?: true; by?: string; tests?: 'running' | 'done'; said?: string; covers?: readonly string[]; where?: 'prototype' | 'lab'; folds?: true; link?: { name: string; to: string } }[] = PAGE === 'rest' ? FRESH_REST : CRAFT ? FRESH_CRAFT : [...FRESH_CAMPS, ...FRESH];
+const LINES: readonly { id: string; name: string; line: string; about?: string; round?: number; old?: true; by?: string; tests?: 'running' | 'done'; said?: string; covers?: readonly string[]; where?: 'prototype' | 'lab'; folds?: true; link?: { name: string; to: string } }[] = PAGE === 'rest' ? FRESH_REST : CRAFT ? FRESH_CRAFT : [...FRESH.filter(f => f.id === FIRST?.id), ...FRESH_CAMPS, ...FRESH.filter(f => f.id !== FIRST?.id)];
 /** What another line asks about too, or has asked, so that nobody is asked twice. */
 const covered = new Set(LINES.flatMap(f => f.covers ?? []));
 /** Down to this line of fresh.ts the lab shows its order, because what is new here was never merged. What LAB names comes after. */
