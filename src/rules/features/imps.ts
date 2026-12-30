@@ -385,7 +385,7 @@ export class Imps {
   /** Throws it through the air to a place, where it lies dizzy for a while. Unlike a stun this always works, and only what is dug in or behind a shell stays where it is. */
   toss(imp: Imp, to: { x: number; z: number; short: boolean }, ms: number, dizzy: number): boolean {
     const { now } = this.adventure;
-    if (imp.state === 'dead' || imp.state === 'sprout' || imp.shell || kindOf(imp).covered?.(imp)) return false;
+    if (imp.state === 'dead' || imp.state === 'sprout' || kindOf(imp).covered?.(imp)) return false;
     imp.stun = { ms: ms + dizzy, again: now + ms + dizzy + STUN_AGAIN, over: now + ms + dizzy };
     imp.vx = imp.vz = 0; imp.barrier = null;
     this.set(imp, 'stunned');

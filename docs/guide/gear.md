@@ -242,6 +242,8 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 
 **To try things** (`?dev`): "Patchwork: Tank" and so on lay a whole board for level 4 and give you its pieces. "Patchwork: every piece, 11 pockets" gives everything there is. The extra pockets last until the world restarts.
 
+**Builds to go after** (`rules/builds.ts`, `rules/features/builds.ts`, `client/builds.ts`, `client/ui/features/builds.ts`) are only in the lab for now: `/?test=rest&item=shadow-build`, or `&builds` behind any stage. A page shows what a build does, what each of its patches takes and where that is, and following one makes its next piece a goal. A material teaches its patch the first time someone has it (`taughtBy`), so chance (`teaching.ts`) leaves those patches out. One region gives the first piece only, and the later ones are elsewhere. Another build is one more entry in `BUILDS`, and a camp for it one in `BUILD_CAMPS`.
+
 ## Tooltips
 
 **Nobody writes a tooltip.** It is generated from the rules: read `texts.md` before you add an item, a patch or an effect. `client/ui/tip.ts` shows it for anything on the screen with `data-tip="<item id>"`. A panel of its own can use `tipText(item)`. Don't build a second one.
