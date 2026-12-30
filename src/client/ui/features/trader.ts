@@ -1,9 +1,9 @@
 // Trading with Ondalo: a click or tap on it, or E next to it. It says hello in a bubble, and then its wares open. They close when you walk away.
 // The rules are in rules/features/trader.ts, and the button that takes you home is in homeward.ts.
 import { MOVES } from '../../../rules/features/homeward';
-import { trial } from '../../skills';
-import { deeper, DEEPER_GATHERING, gatherSpacesIn, holds, PACK_ITEMS, packOf, spacesIn, itemInfo, listItems, type ItemId, type Items } from '../../../rules/items';
 import { SLOTS } from '../../../rules/slots';
+import { trial } from '../../skills';
+import { DEEPER, holds, PACK_ITEMS, packOf, spacesIn, itemInfo, listItems, type ItemId, type Items } from '../../../rules/items';
 import { isLarger, LESSON_IDS, LESSONS, PACK_PRICES, priceOf, WARES, type Lesson, type Ware } from '../../../rules/features/trader';
 import { fightOf } from '../../fight';
 import { STALL, STALL_IDS, type StallPatch } from '../../../rules/builds';
@@ -30,7 +30,7 @@ import './trader.css';
 const MEETS = ['Oh, another being.', 'I’m Ondalo. I was born of a flower some years back.', 'I wander the world collecting trinkets. Come see them.'];
 /** Before the last of those, once for everyone, also for whoever has met it before: Becca wants people to know that its waystone works from the start. */
 const STONE_WORKS = () => `See the waystone over there? It’s already awake. ${hands.touch ? 'Open your map and tap it' : 'Press M and click it on your map'}, and you can always come back here.`;
-export const ABOUT: Readonly<Record<Ware, string>> = { homeward_button: 'Takes you home from anywhere, if you stand still for a moment. It never wears out and takes no room.', get deeper_backpack() { return trial.on ? `Nine more spaces for everything you carry. With a gatherer’s bag it’s ${DEEPER_GATHERING} more in both.` : 'Nine more spaces for everything you carry.'; } };
+export const ABOUT: Readonly<Record<Ware, string>> = { homeward_button: 'Takes you home from anywhere, if you stand still for a moment. It never wears out and takes no room.', deeper_backpack: 'Nine more slots for your inventory.' };
 /** Why it wants the rarest thing in a price. */
 const WHY: { readonly [I in ItemId]?: string } = { beeswax: 'Wax keeps the rain out of my pack.', bell_petal: 'I woke up in a flower just like this one.', brook_flax: 'Brook flax makes the best bags. It grows right behind my gate.' };
 /** On trial (`&stall`): what its patches do, and where it says their price is. */
@@ -42,7 +42,7 @@ const PATCHES: Readonly<Record<StallPatch, { gets: string; says: string }>> = {
 /** The same for its other wares, in fewer words than usual, because it has only a few things out. */
 const SHORT: { readonly [I in ItemId]?: { gets: string; says?: string } } = {
   homeward_button: { gets: 'Takes you home from anywhere.', says: 'Glowcaps, please! The Hollow is full of them.' },
-  deeper_backpack: { gets: 'Nine more spaces.' },
+  deeper_backpack: { gets: 'Nine more slots.' },
   spirit_lamp: { gets: 'No enemies appear where its light falls.', says: 'It shines with glowcaps, from the Mushroom Hollow.' },
 };
 const CAPS = 'Glowcaps, please. The Mushroom Hollow is full of them.';
@@ -53,7 +53,7 @@ const OUT = 3, FIRST_OUT = ['homeward_button', 'deeper_backpack-0', 'shadow_patc
 const NTH = ['first', 'second', 'third'];
 export const TEACHES: Readonly<Record<Lesson, string>> = { spirit_lamp: 'A lamp from the old city, to build at a workbench. Its light reaches far, and enemies do not spawn where it falls.' };
 /** What it says once you have it. */
-const YOURS: Readonly<Record<Ware, string>> = { get homeward_button() { return hands.touch ? 'Yours. Tap it beside your bag to go home.' : 'Yours. Press H to go home.'; }, deeper_backpack: 'All three are yours. Your bag can’t get any deeper.' };
+const YOURS: Readonly<Record<Ware, string>> = { get homeward_button() { return hands.touch ? 'Yours. Tap it beside your bag to go home.' : 'Yours. Press H to go home.'; }, deeper_backpack: 'All three are yours. Your inventory can’t get any bigger.' };
 const GIFT = 'This is something I found in the forest. Not sure it has any use.';
 /** Where it comes from, on a page of its own beside its wares. Becca's story. */
 const WHO = ['I woke up in a flower, some years back. Nobody was there to say good morning.', 'So I started walking, and picked up whatever I found.', 'Now my bag is full, and I like company. So I trade.'];
@@ -174,7 +174,7 @@ export const trader: StartScreen = app => {
   function wareCard(ware: Ware): string {
     const { bag } = game;
     const needs = priceOf(ware, bag, trial.on), had = bag[ware] ?? 0, of = WARES[ware].length, why = needs && listItems(needs).map(([item]) => WHY[item]).findLast(line => line) || needs && buildsNow.stall && SHORT[ware]?.says;
-    return `<article class="${needs ? '' : 'yours'}"><div class="art">${picture(ware, false, true)}${ware === 'deeper_backpack' ? `<b>+${deeper(bag)}</b>` : ''}</div><div><h3>${itemInfo(ware).name}</h3><p>${needs ? buildsNow.stall && SHORT[ware]?.gets || ABOUT[ware] : YOURS[ware]}${needs || ware !== 'homeward_button' ? '' : HOME.at ? ' For this I help you move your home.' : ' You haven’t chosen your home yet.'}</p>${needs && of > 1 ? `<p class="nth"><span aria-hidden="true">${WARES[ware].map((_, i) => `<u class="${i < had ? 'on' : ''}"></u>`).join('')}</span>The ${NTH[had]} of three: ${spacesIn(bag)} spaces become ${spacesIn(bag) + deeper(bag)}${gatherSpacesIn(bag) ? `, and ${gatherSpacesIn(bag)} in your gatherer’s bag become ${gatherSpacesIn(bag) + DEEPER_GATHERING}` : ''}.</p>` : ''}</div>${needs ? `<div class="pay">${why ? `<q>${why}</q>` : ''}<div>${listItems(needs).map(([item, of]) => `<span class="${(bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}" aria-label="${itemInfo(item).name}: ${bag[item] ?? 0} of ${of}">${picture(item, false, true)}${bag[item] ?? 0}/${of}</span>`).join('')}</div><button type="button" data-ware="${ware}" ${holds(bag, needs) ? '' : 'disabled'}>Trade</button></div>` : ware === 'homeward_button' ? HOME.at ? pay(MOVES, 'data-home="moves"', 'Move home') : '<div class="pay"><button type="button" data-home="first">Choose home</button></div>' : ''}</article>`;
+    return `<article class="${needs ? '' : 'yours'}"><div class="art">${picture(ware, false, true)}${ware === 'deeper_backpack' ? `<b>+${DEEPER}</b>` : ''}</div><div><h3>${itemInfo(ware).name}</h3><p>${needs ? buildsNow.stall && SHORT[ware]?.gets || ABOUT[ware] : YOURS[ware]}${needs || ware !== 'homeward_button' ? '' : HOME.at ? ' For this I help you move your home.' : ' You haven’t chosen your home yet.'}</p>${needs && of > 1 ? `<p class="nth"><span aria-hidden="true">${WARES[ware].map((_, i) => `<u class="${i < had ? 'on' : ''}"></u>`).join('')}</span>The ${NTH[had]} of three: ${SLOTS + spacesIn(bag)} slots become ${SLOTS + spacesIn(bag) + DEEPER}.</p>` : ''}</div>${needs ? `<div class="pay">${why ? `<q>${why}</q>` : ''}<div>${listItems(needs).map(([item, of]) => `<span class="${(bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}" aria-label="${itemInfo(item).name}: ${bag[item] ?? 0} of ${of}">${picture(item, false, true)}${bag[item] ?? 0}/${of}</span>`).join('')}</div><button type="button" data-ware="${ware}" ${holds(bag, needs) ? '' : 'disabled'}>Trade</button></div>` : ware === 'homeward_button' ? HOME.at ? pay(MOVES, 'data-home="moves"', 'Move home') : '<div class="pay"><button type="button" data-home="first">Choose home</button></div>' : ''}</article>`;
   }
   function draw() {
     if (!open) return;
