@@ -315,10 +315,10 @@ export class Dens {
     return choices.find(c => (roll -= c.share) < 0)?.kind ?? choices.at(-1)?.kind ?? null;
   }
 
-  /** Someone of this home comes, who lasts as long as they do there. The very first imps and those near the start never last longer. */
+  /** Someone of this home comes, who lasts as long as they do there. The plain imps near the start get only `least`, however far a group has come. */
   private lives(den: Den, at: Spot, kind: ImpKind, rank = 0): Imp | null {
-    if (!LASTING.on || !this.adventure.gear || den === this.first || den.start || isIntro(this.adventure)) return this.imps.spawn(at.x, at.z, null, kind, rank);
-    return this.imps.spawn(at.x, at.z, null, kind, rank, lastsAt(kind, dangerOf(this.adventure, den, this.fromStart(den)), rank, this.strong(den) !== null));
+    if (!LASTING.on || !this.adventure.gear) return this.imps.spawn(at.x, at.z, null, kind, rank);
+    return this.imps.spawn(at.x, at.z, null, kind, rank, lastsAt(kind, den === this.first || den.start ? 0 : dangerOf(this.adventure, den, this.fromStart(den)), rank, this.strong(den) !== null));
   }
   /** How many live together there this time. Only near the start does it matter how many people play. Elsewhere the difficulty changes it, and never for the first imps. */
   private size(den: Den): number { if (den.start) return Math.min(START.most, START.many + Math.floor(this.adventure.players.size / START.each)); const strong = this.strong(den); if (strong) return strong.length; return den === this.first ? (isIntro(this.adventure) ? this.usual(den) : WIDE.later) : manyIn(this.adventure, this.usual(den)); }
@@ -448,7 +448,7 @@ export class Dens {
       if (people.some(p => far(p, at) < DENS.people) || !this.isGood(at, false) || !this.isLonely(at, true, made) || !this.leads(at, den)) continue;
       let grown = 0;
       for (let n = 0; n < many; n++) {
-        const turn = way + n * Math.PI, imp = this.imps.spawn(at.x + Math.sin(turn) * DENS.beside, at.z + Math.cos(turn) * DENS.beside, null, den.kind) ?? this.imps.spawn(at.x, at.z, null, den.kind);
+        const turn = way + n * Math.PI, imp = this.lives(den, { x: at.x + Math.sin(turn) * DENS.beside, z: at.z + Math.cos(turn) * DENS.beside }, den.kind) ?? this.lives(den, at, den.kind);
         if (imp) { imp.troupe.band = den; imp.home = { x: den.x, z: den.z }; imp.returning = true; grown++; }
       }
       if (!grown || !land.isFree(den.x, den.z)) continue;
