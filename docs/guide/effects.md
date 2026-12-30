@@ -51,7 +51,7 @@ The most common mistake, and people have said so many times: a crescent, a ball 
 
 ## Light on a person's body
 
-`view/body-light.ts` does that for everything that makes a person stronger. Call `lightUp(who)` and set how much there is of it in each picture. Its paint is `inkBody` in `view/ink.ts`, which stays inside the shape of the body and leaves the face clear. `power` is energy from the pendant (Shift, `features/release.ts`) and `guard` is protection (`features/healing.ts`). Something new of this kind goes there and not around the person.
+`view/body-light.ts` does that for everything that makes a person stronger. Call `lightUp(who)` and set how much there is of it in each picture. Its paint is `inkBody` in `view/ink.ts`, which stays inside the shape of the body and leaves the face clear. `power` is energy from the pendant (Shift, `features/release.ts`) and `guard` is protection (`features/healing.ts`), which also has a coating around the whole figure (`inkCoat` in `view/ink.ts`). An edge around somebody goes outside their ink line and never on the inside of it: a rim worked out from which way the cloth faces breaks into dots as they turn, with the dark line still around it. Something new of this kind goes there and not around the person.
 
 ## Before you call it done
 
