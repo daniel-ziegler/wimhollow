@@ -72,3 +72,7 @@ The slash of the Silver Sword and the blasts of the Silver Wand are the examples
 3. Look at it by day, at night, and as small as on a phone.
 4. Compare it with the pictures of the art style: does it look as if the same person drew it?
 5. People who ask their device for less movement get the light without the movement of the body.
+
+## What others do
+
+What other people do shows at `others.strength` (0.3) of what you do, so that a fight of four stays readable. All of it is in `client/others.ts`: say whose doing something is with `actor(who)` in every loop over people, and `actor(null)` after it. `share()`, `small()` and `fewer()` say how much of it to draw, `fades(paint)` makes a new paint fainter, and `carry` and `hush` keep it for things that are drawn later. News are sorted by `ownerOf` before your `news` runs. Enemies, their warnings and help for you belong to nobody, and always show in full. The slider is under “Busy fights” in `/?test=busy-fight`, and beside the camps. `&others=1` in the address shows it as before.
