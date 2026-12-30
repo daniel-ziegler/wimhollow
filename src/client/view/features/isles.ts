@@ -3,13 +3,13 @@ import * as THREE from 'three';
 import type { IsleNews } from '../../../rules/features/isles/stage';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
-import { Batch, ON_GROUND } from '../ink';
+import { Batch } from '../ink';
 import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
 import { bare, join, part } from '../shapes';
 import type { Lamp } from '../sky';
 import { zed } from './isle-shapes';
-import { lampBeams } from './lamp-beams';
+import { lampBeams, lampLight } from './lamp-beams';
 import { fillMark, landMark } from './land-marks';
 import type { FeatureView, Scene } from './scene';
 import { stretch, stripMesh } from './strip';
@@ -23,20 +23,14 @@ const LASTS = { dust: 0.7, fade: 0.2, bump: 0.35 }, /** The way that the camera 
 const SOUNDS = { horn: 'bleat', gate: 'crash', break: 'jam', coin: 'thread', out: 'shade' } as const;
 const LIGHTS = { lampred: corals[2], lampgold: golds[1], lampteal: teals[2] } as const;
 
-type GlowMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-/** A round pool of light that fades out to its edge. */
-function glowShape(): THREE.BufferGeometry {
-  const at = [0, 0, 0], tone = [1, 1, 1, 1], index: number[] = [], RINGS = [[0.35, 0.72], [0.68, 0.28], [1, 0]] as const, MANY = 32;
-  RINGS.forEach(([r, light], k) => { for (let i = 0; i < MANY; i++) { const a = i / MANY * Math.PI * 2, next = (i + 1) % MANY, here = 1 + k * MANY, inner = here - MANY; at.push(Math.sin(a) * r, 0, Math.cos(a) * r); tone.push(1, 1, 1, light); if (k) index.push(inner + i, here + i, here + next, inner + i, here + next, inner + next); else index.push(0, here + i, here + next); } });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(tone, 4)); g.setIndex(index); return g;
-}
-/** At the lamp and at whoever it helps. */
-const glowsOf = (shape: THREE.BufferGeometry, color: number): GlowMesh[] => [0, 1].map(() => { const g = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, ...ON_GROUND })); g.renderOrder = -3; g.visible = false; g.frustumCulled = false; return g; });
+type GlowMesh = ReturnType<typeof lampLight>;
+/** On the ground at the lamp and at whoever it helps, and in the air around the lamp's flame. */
+const glowsOf = (color: number): GlowMesh[] => [lampLight(color), lampLight(color), lampLight(color, true)];
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), lamps: Lamp[] = [], dot = (color: number) => new Batch(join([bare(part(new THREE.SphereGeometry(1, 12, 9), color))]), true);
   const letters = new Batch(join(zed()), true);
-  const dust = dot(stones[3]), glow = glowShape(), glows = { lampred: glowsOf(glow, LIGHTS.lampred), lampgold: glowsOf(glow, LIGHTS.lampgold), lampteal: glowsOf(glow, LIGHTS.lampteal) };
+  const dust = dot(stones[3]), glows = { lampred: glowsOf(LIGHTS.lampred), lampgold: glowsOf(LIGHTS.lampgold), lampteal: glowsOf(LIGHTS.lampteal) };
   const batches = [letters, dust], beams = lampBeams(); group.add(beams.group);
   group.add(...batches.map(b => b.group), ...Object.values(glows).flat());
   const safe = new Batch(join([bare(part(new THREE.CircleGeometry(0.95, 28).rotateX(-Math.PI / 2), teals[3]))]), true); batches.push(safe); group.add(safe.group);
@@ -101,9 +95,9 @@ function live(game: Game): Scene {
         lies.forEach(g => { g.visible = helps; });
         if (!helps) continue;
         const [x, z] = link, turn = now / 2600 + n * 2.09, breath = 1 + 0.08 * Math.sin(now / 700 + n * 2);
-        const lay = (g: GlowMesh, a: number, b: number, size: number, bright: number) => { g.position.set(a, heightAt(a, b) + 0.05 + n * 0.004, b); g.scale.set(size, 1, size); g.material.opacity = bright; };
-        lay(lies[0]!, x, z, 2.6 * breath, 0.8);
-        lay(lies[1]!, leader.x + Math.sin(turn) * 0.95, leader.z + Math.cos(turn) * 0.95, 2.5 * breath, 0.85);
+        const lay = (g: GlowMesh, a: number, b: number, size: number, bright: number) => { g.position.set(a, heightAt(a, b) + 0.05 + n * 0.004, b); g.scale.set(size, size, size); g.material.uniforms.uMuch!.value = bright; g.material.uniforms.uAge!.value = now / 1000 % 1000 + n * 17; };
+        lay(lies[0]!, x, z, 3.7 * breath, 1); lay(lies[2]!, x, z, 1.9 * breath, 1); lies[2]!.position.y += 1.75;
+        lay(lies[1]!, leader.x + Math.sin(turn) * 0.95, leader.z + Math.cos(turn) * 0.95, 2.7 * breath, 0.8);
       }
       letters.place(asleep.flatMap(id => {
         const imp = imps.get(id);
