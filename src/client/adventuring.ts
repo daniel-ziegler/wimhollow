@@ -103,6 +103,7 @@ export class Adventuring implements App {
   sceneOf(name: FeatureName): Scene | undefined { return this.scenes.find(([n]) => n === name)?.[1]; }
 
   // ---- what screens may do ----
+  foretell(feature: FeatureName, news: unknown) { for (const [name, part] of [...this.scenes, ...this.screens]) if (name === feature) part.news?.(news); }
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }
   say(text: string) { this.links.say(text); }
   useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.links.send({ t: 'useItem', item, x, z }); }
@@ -139,7 +140,7 @@ export class Adventuring implements App {
       case 'thing': case 'thingGone': this.view.things.stale = this.thingsChanged = true; break;
       case 'bag': case 'learned': this.changed(); break;
       case 'news':
-        for (const [name, part] of [...this.scenes, ...this.screens]) if (name === message.feature) part.news?.(message.news);
+        this.foretell(message.feature, message.news);
         if (message.feature === 'gear' || message.feature === 'outfits') this.changed();
         if (message.feature === 'bag' && typeof (message.news as Partial<Packed>).taken === 'boolean') this.taken = (message.news as unknown as Packed).taken;
         break;

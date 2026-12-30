@@ -255,6 +255,8 @@ interface Hero {
   kept: Kept | null;
   /** From patches, see ways.ts. */
   opens: boolean; giant: number;
+  /** Shift stopped their last attack, but here it had just landed. The one that begins again in its place, which it does by then, does nothing more. move: which one that is. */
+  spent: { until: number; move: number } | null;
   /** When the first move may start again, see `pause`. */
   again: number;
   /** Which way they last punched, and where. They look there until they walk on, or with a mouse until the blow is over. */
@@ -290,6 +292,10 @@ export interface Foe { /** Not an enemy but something in the way, such as a thre
 export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number; /** By the tip of a spear. */ tip?: boolean; /** It sent out a ring of its own already. */ rang?: true }
 /** Called for each of them, after it did its damage, in worlds with gear. Elements and anything else that comes on top of a blow add themselves here. */
 export const STRUCK: ((adventure: Adventure, struck: Struck) => void)[] = [];
+/** Ends what somebody's weapon was about to send out, and returns whether there was anything. For every weapon in CASTS, see `interrupt`. */
+export const BROKEN: ((adventure: Adventure, player: Player) => boolean)[] = [];
+/** So many milliseconds after a blow landed here, the browser may still have stopped it before. */
+const UNEVEN = 200;
 /** What changes how much a hit hurts, after armor, also one that no shield can stop. Each gets what is left of the damage and returns what is left then. */
 export const HURTS: ((adventure: Adventure, player: Player, damage: number) => number)[] = [];
 /** What can stop a whole hit without a shield. Whoever says true has used it up. foe: whose blow it is, or undefined if a shield couldn't stop it, such as a falling rock or honey. */
@@ -350,7 +356,7 @@ class Fight {
   hero(player: Player): Hero {
     const key = this.adventure.key(player);
     let hero = this.heroes.get(key);
-    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, fought: -Infinity, mendAt: this.adventure.now + HERO.mend, move: -1, finale: 0, finales: 0, kept: null, opens: false, giant: 0, free: 0, again: 0, dashes: player.dashes, ahead: false, leaps: 0, answers: 0, late: 0, waits: null, bites: [], alone: false, weapon: 'fists', quick: 1, pace: 1, big: 1, cut: false, flurry: [], began: { x: 0, z: 0 }, blow: null, look: null });
+    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), safeUntil: 0, downUntil: 0, healAt: 0, fought: -Infinity, mendAt: this.adventure.now + HERO.mend, move: -1, finale: 0, finales: 0, kept: null, spent: null, opens: false, giant: 0, free: 0, again: 0, dashes: player.dashes, ahead: false, leaps: 0, answers: 0, late: 0, waits: null, bites: [], alone: false, weapon: 'fists', quick: 1, pace: 1, big: 1, cut: false, flurry: [], began: { x: 0, z: 0 }, blow: null, look: null });
     return hero;
   }
   /** The most health someone has of their own. It is saved. */
@@ -402,10 +408,15 @@ class Fight {
     if (this.steps % SHARE_EVERY === 0) this.share();
   }
 
-  private look(player: Player) {
-    const { adventure } = this, { now } = adventure, hero = this.hero(player), weapon = weaponOf(wornBy(adventure, player));
-    const { quicker = 1, bigger = 1, finales = 0, opens = false, giant = 0 } = adventure.gear ? buildOf(adventure, player).slots.weapon ?? {} : {};
+  /** Looks again at what they fight with and what their board makes of it. A Rush calls it at once, so that the very next swing is faster. */
+  rearm(player: Player) {
+    const { adventure } = this, hero = this.hero(player), weapon = weaponOf(wornBy(adventure, player)), { quicker = 1, bigger = 1, finales = 0, opens = false, giant = 0 } = adventure.gear ? buildOf(adventure, player).slots.weapon ?? {} : {};
     if (weapon !== hero.weapon || quicker !== hero.quick || bigger !== hero.big || finales !== hero.finales || opens !== hero.opens || giant !== hero.giant) { hero.weapon = weapon; hero.finales = finales; hero.opens = opens; hero.giant = giant; hero.quick = quicker; hero.big = bigger; this.arm(player); }
+  }
+
+  private look(player: Player) {
+    const { adventure } = this, { now } = adventure, hero = this.hero(player);
+    this.rearm(player);
     this.measure(player);
     if (hero.look && now < hero.free) { hero.look.x = player.x; hero.look.z = player.z; }
     if (hero.downUntil) {
@@ -563,7 +574,9 @@ class Fight {
     hero.look = { dir, x: player.x, z: player.z };
     this.fights(hero);
     adventure.news('combat', { swing: player.id, dir: round(dir), move: hero.move, weapon: name, ...(quick !== 1 && { quick: round(quick) }), ...(finale && { finale }), ...(into && { into }) });
-    const cast = CASTS[name];
+    const cast = CASTS[name], { spent } = hero;
+    hero.spent = null;
+    if (spent && now <= spent.until && next === spent.move) return;
     if (cast) cast(adventure, player, at, quick, dir, hero.move, into);
     else {
       const fair = Math.hypot(...pull) <= move.pull * MOST_PULL + STRETCH, to = fair ? [player.pulled[0] + pull[0], player.pulled[1] + pull[1]] as const : player.pulled;
@@ -634,6 +647,19 @@ class Fight {
       hero.free = Math.min(hero.free, Math.max(now, at)); hero.again = Math.min(hero.again, hero.free);
     }
     this.settle(hero); hero.flurry = []; hero.cut = true; hero.move = -1;
+  }
+  /** Shift stops an attack that hasn't landed. It hits nobody then, and the same one may begin again at once, so nobody attacks faster by it: whoever has landed a blow waits as long for the next one as ever. A right click under way goes on, because it is paid for.
+   * The browser says that it stopped one. Messages come unevenly, so the blow may just have landed here. */
+  interrupt(player: Player) {
+    const { adventure } = this, { now } = adventure, hero = this.hero(player), { move, finale, blow } = hero;
+    if (hero.downUntil || move < 0 || now >= hero.free) return;
+    const casts = BROKEN.map(ends => ends(adventure, player)).some(Boolean), waits = casts || !!blow && !blow.run && !(blow.sweep && (blow.sweep.met.size || (now - blow.at) * blow.sweep.quick >= blow.sweep.from));
+    const { time, contact } = moveIn(hero.weapon, move, finale, finale < hero.finales);
+    // A shield that has left the hand is on its way, whatever the browser believed.
+    if (!waits && (isAway(adventure, player) || now > hero.free - (time - contact) / hero.pace + UNEVEN)) return;
+    this.settle(hero);
+    hero.kept = finale || move ? { weapon: hero.weapon, move: finale ? WEAPONS[hero.weapon].moves.length - 1 : move - 1, finale: finale ? finale - 1 : 0, until: now + DASHED + chainOf(hero.weapon, hero.quick) + LATE } : null;
+    hero.move = -1; hero.finale = 0; hero.free = hero.again = now; hero.spent = waits ? null : { until: now + UNEVEN, move };
   }
   /** They let go of what they hold on with, such as a beam, and may begin again at once. until: when it would have ended, so that this never shortens another swing. */
   letGo(player: Player, until: number) { const hero = this.hero(player), { now } = this.adventure; if (hero.free === until) hero.free = hero.again = Math.min(hero.free, now); }
@@ -879,6 +905,8 @@ export const hurled = (adventure: Adventure, player: Player, who: Imp | Foe, dir
 export const caught = (adventure: Adventure, player: Player, dir: number, damage: number, move: number) => { fightIn(adventure).caught(player, dir, damage, move); };
 /** Ends a blow of theirs that hasn't landed. */
 export const cutShort = (adventure: Adventure, player: Player) => { fightIn(adventure).cutShort(player); };
+export const interrupt = (adventure: Adventure, player: Player) => { fightIn(adventure).interrupt(player); };
+export const rearm = (adventure: Adventure, player: Player) => { fightIn(adventure).rearm(player); };
 /** Ends the swing that would have gone on until then, so that the next can begin at once. */
 export const letGo = (adventure: Adventure, player: Player, until: number) => { fightIn(adventure).letGo(player, until); };
 /** The piece that harm() is for, while it is at work. */

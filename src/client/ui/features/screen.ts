@@ -16,6 +16,8 @@ export interface App {
   readonly game: Game;
   /** Sends your feature's own message to its rules on the server. */
   ask(feature: FeatureName, ask: Record<string, unknown>): void;
+  /** Shows and plays news before the server says it, for what you do yourself and what has to be seen at once. The server's own comes a moment later. */
+  foretell(feature: FeatureName, news: unknown): void;
   /** Shows a short message. */
   say(text: string): void;
   /** Uses an item from the bag on the ground. */
@@ -98,7 +100,8 @@ export interface Screen {
 export type StartScreen = (app: App) => Screen;
 
 /** For keys that do what a mouse button does: whether something is open that a click wouldn't get past, a puzzle or the big map. */
-export const clickless = (): boolean => document.body.classList.contains('at-garden') || document.querySelector('#map.big') !== null;
+export const inPuzzle = (): boolean => document.body.classList.contains('at-garden');
+export const clickless = (): boolean => inPuzzle() || document.querySelector('#map.big') !== null;
 /** Where such a key aims: at the mouse while you look at it, and otherwise null, for whatever is near. */
 export const keyAim = (app: App) => (app.game.face === null ? null : aimed(app));
 /** Where an attack with the mouse goes: to the enemy with the line around it, also when the mouse is on its head, or else to that place on the ground. */
