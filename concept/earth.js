@@ -4,6 +4,7 @@ const rgb = n => `vec3(${[n >> 16, n >> 8 & 255, n & 255].map(v => (v / 255).toF
 export const REACH = 3.1;
 /** Most of the earth, paler where feet go, crumbled spots, where green comes through, warmer drifts, half-buried stones: in the order of `earth` in forest/style.ts, a little cooler and grayer up here. */
 export const DIRT = [0xa58b6c, 0xbda284, 0x6d5142, 0x8b8a5e, 0xac8763, 0x9c9ba4], /** Between the hot springs' pale stone. */ PALE = [0xb79f7c, 0xd0b994, 0x80644c, 0x93945f, 0xc09b72, 0xb5ada4], /** In the Crystal Ravine. */ DUSKY = [0x8483a0, 0xa09fbb, 0x565272, 0x7a86a0, 0x8d7f9f, 0xa9abc0];
+const CALM = .42;
 /** For `more` of a place, and then PATH in its `floor`. */
 export const earth = (tones = DIRT) => `
 float cloud(vec2 p) { return ns(p)*.5 + ns(p*2. + 17.)*.25 + ns(p*4. + 31.)*.15 + ns(p*8. + 47.)*.1; }
@@ -23,6 +24,8 @@ vec3 earthy(vec2 s, vec3 under, float far) {
     c *= 1. - .2*smoothstep(.07, 0., abs(l + .01))*step(e.y, .06); c = mix(c, mix(soil[5]*(.93 + .22*smoothstep(-.03, .06, e.y + (dabs - .5)*.12)), c, .22 + .25*own), smoothstep(.02, -.025, l + buried*.45)); }
   float group = smoothstep(.5, .72, cloud(q*vec2(.8, 1.3) + 21.)), low = crumbled(q, group), lip = crumbled(q + vec2(-.035, .04), group), show = smoothstep(1.5, .7, far)*.8;
   c = mix(c, soil[2], low*.62*show); c = mix(c, soil[1]*1.1, clamp(lip - low, 0., 1.)*.6*show);
+  // Becca wanted the browns up here closer together than in the forest: everything goes this much of the way to one middle tone.
+  c = mix(c, mix(soil[0], soil[1], .5), ${CALM});
   // Grass comes back little by little: a green breath over the earth, then thin strokes of it, then all of it.
   float rim = far + (cloud(w*.75 + 9.) - .5)*1.1 + (cloud(w*vec2(1., 2.4) + 13.) - .5)*.35, patches = smoothstep(.5, .74, cloud(w*vec2(.62, .95) + 24.) + (far - 1.)*.12), green = max(smoothstep(.27, 1.9, rim), patches*.6);
   float column = ns(vec2(q.x*24., q.y*2.4))*.6 + ns(vec2(q.x*47. + 5., q.y*4.))*.4 - .5, stroke = ns(q*vec2(16., 5.) + 60.)*2. - 1.;
