@@ -1,4 +1,5 @@
 // How each kind of enemy looks. A kind draws itself in a file of its own, by its state, and has a line here.
+import { grownIn } from '../../../rules/features/kinds/drizzlepot-rage';
 import { APART, query } from '../../address';
 import type * as THREE from 'three';
 import { BODIES } from '../../makings/matter';
@@ -65,7 +66,7 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
   imp: { make: () => new ImpFigure(), wide: 0.42, tall: 1.3, lane: imp => closerStrip(imp) ?? (REMADE.on ? slashStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.imp.colors },
   netter: { make: () => new ImpFigure(true), wide: 0.42, tall: 1.3, lane: false, fluff: BODIES.netter.colors },
   mender: { make: () => (REMADE.on ? new MenderFigure() : new ImpFigure(false, true)), wide: 0.42, tall: 1.3, tallNow: () => (REMADE.on ? 2.05 : 1.3), lane: false, fluff: BODIES.mender.colors },
-  drizzlepot: { make: () => new DrizzlepotFigure(), wide: 0.45, tall: 1.5, lane: false, fluff: BODIES.drizzlepot.colors },
+  drizzlepot: { make: () => new DrizzlepotFigure(), wide: 0.45, tall: 1.5, tallNow: imp => 1.5 * grownIn(imp.form), lane: false, fluff: BODIES.drizzlepot.colors },
   cub: { make: () => new CubFigure(REMADE.on), wide: 0.44, tall: 1.3, lane: imp => (REMADE.on ? pawStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.cub.colors },
   thistlurk: { make: () => new ThistlurkFigure(), wide: 0.44, tall: 1.3, lane: imp => (closing(imp) ? closerStrip(imp) : whirlStrip(imp)), fluff: BODIES.thistlurk.colors },
   conkerer: { make: () => new ConkererFigure(), wide: 0.5, tall: 1.7, tallNow: tallOfConker, frail: imp => imp.form === ARMY, lane: conkerStrip, fluff: BODIES.conkerer.colors },
