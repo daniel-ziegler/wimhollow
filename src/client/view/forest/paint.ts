@@ -1,6 +1,7 @@
 // How the forest is painted. Everything takes its sunlight from one map of the ground, so shade falls the same on all of it.
 import * as THREE from 'three';
 import { CHUNK } from '../../../rules/forest';
+import { CUT } from './trunks';
 import { ACROSS, DOWN, drawBlades, drawStamps, STAMPS, type Stamp } from './stamps';
 import { clouds, EARTH } from './earth';
 import { HEAP, INK_VALUES, LINE_GLSL, marks, TREE } from '../ink';
@@ -119,7 +120,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
     uHigh: { value: null as THREE.Texture | null }, uHighFrom: { value: new THREE.Vector2() },
     uTrunk: { value: STYLE.trunk.map(vec) }, uDusk: { value: STYLE.hollow.trunk.map(vec) }, uBark: { value: STYLE.barkTints.map(triple) },
     uGrass: { value: [...STYLE.grass, ...h.grass].map(vec) }, uGround: { value: [STYLE.earth[0], STYLE.earth[1], STYLE.cleared, STYLE.bank, STYLE.earth[2], STYLE.earth[5], STYLE.earth[2], h.cleared, h.bank].map(vec) }, uEarth: { value: [...STYLE.earth, ...h.earth].map(vec) }, uClouds: { value: clouds() },
-    uWater: { value: [w, h.water].flatMap(c => [c.shallow, c.middle, c.deep, c.glint, c.shoreLine]).map(vec) }, uBladeStrength: { value: STYLE.blades },
+    uWater: { value: [w, h.water].flatMap(c => [c.shallow, c.middle, c.deep, c.glint, c.shoreLine]).map(vec) }, uBladeStrength: { value: STYLE.blades }, uWay: { get value() { return (globalThis as { rareWay?: number }).rareWay ?? 0; } },
     uLeaf: { value: kinds.map(k => vec(k.leaf)) },
     uPetal: { value: kinds.flatMap(k => [0, 1, 2].map(i => vec(k.petals[i % Math.max(1, k.petals.length)] ?? k.leaf))) },
     uSize: { value: PLANTS.map(k => new THREE.Vector2(...SIZES[k])) }, uCell: { value: PLANTS.map(k => { const look = STYLE.plants[k]; return cellOf('stamp' in look ? look.stamp : k as Stamp); }) },
@@ -333,7 +334,7 @@ ${HIGH_GLSL}${SLOPE}
 
   const around = () => ({ ...u, uHole: { value: noHoles() } });
   const trees = (extra?: THREE.ShaderMaterialParameters) => make(/* glsl */`
-      in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; uniform vec4 uHole[2], uWim; out vec2 vUv; out vec3 vColor; out float vOpen, vHole; out vec3 vWay; out float vHigh, vCalm, vUnder; flat out float vPart, vInk, vTree, vDusk; out float vFade; out vec3 vHeart; out vec4 vLight;
+      in vec4 aAt; in vec3 aColor; uniform float uOpen, uLeafSize; uniform vec2 uPick; uniform float uLine; uniform vec4 uHole[2], uWim; out vec2 vUv; out vec3 vColor; out float vOpen, vHole; out vec3 vWay; out float vHigh, vCalm, vUnder; flat out float vPart, vInk, vTree, vDusk; out float vFade; out vec3 vHeart; out vec4 vLight; uniform float uWay; flat out vec2 vRare;
       void main() {
         vec3 at = (instanceMatrix*vec4(aAt.xyz, 1.)).xyz; float size = length(instanceMatrix[0].xyz), leaf = 1. - step(.5, aAt.w); bool crown = abs(aAt.w - .5) < 1.; vOpen = 0.; vHole = 1.;
 #ifdef HOLE
@@ -347,11 +348,18 @@ ${HIGH_GLSL}${SLOPE}
           if (wide > 0. && dot(d, uAway) <= -.4) vOpen = max(vOpen, smoothstep(edge, edge*.8, near)); }
 #endif
         // A rare tree that fades: one leaf after the other turns into light and is gone. The trunk becomes light too, and its branches go with the leaves around them, so that it never stands there bare.
-        float fade = instanceMatrix[2].w, stays = 1.; vFade = fade*.5 + .75*smoothstep(.55, .9, fade);
+        float packs = floor(instanceMatrix[2].w/4.), fade = instanceMatrix[2].w - packs*4., stays = 1., rises = 0.; vRare = vec2(packs/50., 99.);
+        float over = max(0., fade - 1.); if (uWay > .5) { fade = min(fade, 1.); float own = hash(floor(aAt.xz*7.) + floor(aAt.y*7.)*3.1); vFade = 0.; vHeart = vec3(dot(aAt.xyz, uRight)*2.4, dot(aAt.xyz, uUp)*2.4, 0.);
+          if (uWay < 1.5 && fade > 0.) { float line = mix(mix(7., 3., fade), -.6, smoothstep(.12, .8, over)); vRare.y = over > 0. ? line : 99.;
+            // Above the line every leaf is light and runs up out of the tree, one after the other.
+            float past = aAt.y - line - (own - .5)*.7; if (crown && past > 0.) { float k = fract(uTime*.62 + own*17.); vFade = 1.2; stays = step(own, .75 - .35*over)*(1. - k)*smoothstep(0., .12, k)*1.25*(1. - smoothstep(.6, 1., over)); rises = k*(2.2 + 1.6*own + 5.*over); } else if (crown) vFade = step(-.22, past);
+            if (leaf < .5 && crown) { vHeart.z = smoothstep(-.35, .15, aAt.y - line)*1.1; vFade = 0.; stays = 1.; rises = 0.; } if (!crown) vHeart.z = smoothstep(-.1, .3, aAt.y - line)*1.1*step(2.4, aAt.y); }
+          if (uWay > 1.5 && uWay < 2.5 && crown && own < .62) { stays = 1. - step(floor(own/.62*12.) + .5, fade*12.); if (leaf < .5) { stays = 1.; vHeart.z = fade*.45; } }
+        } else { vFade = fade*.5 + .75*smoothstep(.55, .9, fade);
         if (fade > 0. && crown) { float own = .06 + .94*hash(floor(aAt.xz*7.) + floor(aAt.y*7.)*3.1); vFade = max(fade*.35, smoothstep(own - .22, own, fade)); stays = 1. - smoothstep(own - .05, own, fade); }
         // What is behind the leaves gets holes that grow, so that the land shows through.
-        vHeart = vec3(dot(aAt.xyz, uRight)*2.4, dot(aAt.xyz, uUp)*2.4, leaf < .5 && crown ? fade : !crown ? fade*smoothstep(2.4, 4.6, aAt.y) : 0.); if (vHeart.z > 0. && crown) vFade = fade*.6;
-        float g = gust(at.xz); vec3 w = at + (uRight*position.x + uUp*position.y)*size*uLeafSize*(1. - vOpen)*stays + leaf*uRight*(g*.05 + sin(uTime*1.9 + at.x*2.1 + at.y*2.)*(.008 + .02*g))
+        vHeart = vec3(dot(aAt.xyz, uRight)*2.4, dot(aAt.xyz, uUp)*2.4, leaf < .5 && crown ? fade : !crown ? fade*smoothstep(2.4, 4.6, aAt.y) : 0.); if (vHeart.z > 0. && crown) vFade = fade*.6; }
+        float g = gust(at.xz); vec3 w = at + (uRight*position.x + uUp*position.y)*size*uLeafSize*(1. - vOpen)*stays + vec3(0., rises, 0.) + leaf*uRight*(g*.05 + sin(uTime*1.9 + at.x*2.1 + at.y*2.)*(.008 + .02*g))
           // Someone struck it: its leaves rustle, each clump by itself.
           + leaf*instanceMatrix[0].w*(uRight*sin(uTime*31. + at.x*7. + at.y*9.) + uUp*.6*sin(uTime*37. + at.z*8. + at.y*5.));
         vInk = aAt.w > 3.2 ? 2. : step(2.5, aAt.w); if (vInk > .5) w = at + normalize(mat3(instanceMatrix)*position)*uLine*(vInk > 1.5 ? .55 : 1.); else if (aAt.w > 1.5) w = at;
@@ -369,13 +377,20 @@ ${HIGH_GLSL}${SLOPE}
         if (!crown || (leaf > .5 ? vHole >= 0. : past > piece + .05 || open)) gl_Position = vec4(2., 2., 2., 1.);
 #endif
       }`, /* glsl */`
-      in vec4 vLight; in vec2 vUv; in vec3 vColor; in float vOpen, vHole; in vec3 vWay; in float vHigh, vCalm, vUnder; flat in float vPart, vInk, vTree, vDusk; in float vFade; in vec3 vHeart; uniform vec3 uTreeLine, uGround[9]; uniform vec3 uInk; uniform sampler2D uRocks;
+      in vec4 vLight; in vec2 vUv; in vec3 vColor; in float vOpen, vHole; in vec3 vWay; in float vHigh, vCalm, vUnder; flat in float vPart, vInk, vTree, vDusk; in float vFade; in vec3 vHeart; flat in vec2 vRare; uniform vec3 uTreeLine, uGround[9]; uniform vec3 uInk; uniform sampler2D uRocks;
       ${BARK}
       ${LINE_GLSL}
       /** 1 for the Hollow's leaves, which are shaded softly. */
       float platter(vec2 uv) { vec2 at = floor(uv*vec2(${ACROSS}., ${DOWN}.)); return at == vec2(${cellOf('platter').x}., ${cellOf('platter').y}.) ? 1. : 0.; }
       /** What fades turns into light, which shines at night too. */
-      vec3 fading(vec3 c) { return mix(c, vec3(1., .94, .72), min(1., vFade)*.85); }
+      vec3 fading(vec3 c) { if (vRare.x > 0. || vRare.y < 90. || vFade > 1.1) { float l = dot(c, vec3(.35, .5, .15)); return vFade < .5 ? c : l > .2 ? vec3(1., .95, .76) : l > .07 ? vec3(1., .84, .5) : vec3(.98, .68, .3); } return mix(c, vec3(1., .94, .72), min(1., vFade)*.85); }
+      /** The wood that people have won so far: gold, from the cut to both sides, with an edge that runs along the grain. It shines a little at night. */
+      vec3 won(vec3 c, vec3 lit) {
+        float work = min(1., vRare.x); if (work <= 0.) return lit;
+        float d = max(vHigh - ${CUT} - work*2.7, ${CUT} - work*.75 - vHigh) + (ns(vec2(vUv.x*26., vHigh*1.3)) - .5)*.42*min(1., work*5.), l = dot(c, vec3(.35, .5, .15));
+        if (d > 0.) return lit;
+        vec3 gold = d > -.07 ? vec3(1., .93, .62) : l > .2 ? vec3(1., .72, .2) : l > .085 ? vec3(.95, .5, .08) : vec3(.62, .25, .04); return mix(gold*lit/max(c, .02), gold, .75);
+      }
       void main() {
 #ifdef NEARBY
         if (vHole > .05) discard; // the two overlap a little, so that no gap shows
@@ -383,6 +398,7 @@ ${HIGH_GLSL}${SLOPE}
         if (vHole < 0.) discard;
 #endif
         if (vPart > 0. ? vHigh < vPart : vPart < 0. && vHigh > -vPart) discard;
+        bool wood = abs(vWay.x) + abs(vWay.y) + abs(vWay.z) > 0.; if (wood && vHigh > vRare.y + (ns(vec2(vHigh*3., vUv.x*9.)) - .5)*.3) discard;
         if (vOpen > .6 || vHeart.z > 0. && ns(vHeart.xy) < vHeart.z*1.3 - .1) discard;
 #ifndef TOPS
         dusky = vDusk; vec3 under = mix(vec3(1.), vec3(.5, .5, .72), vUnder*vDusk);
@@ -391,9 +407,9 @@ ${HIGH_GLSL}${SLOPE}
         if (vInk < -2.5) { o = shown(inMist(inLight(texture(uRocks, vUv).rgb*vColor, vLight.rgb), vLight.a)); return; }
         if (vInk < -.5) { vec3 c = bark(normalize(vWay), vUv, vHigh, vTree, vCalm)*under*vColor;
           // Earth clings to the lowest part.
-          float dusty = vHigh + (ns(vUv*4. + vTree*90.) - .5)*.2; c = mix(c, vDusk > .5 ? vec3(.055, .03, .14) : mix(uGround[2], vec3(.2, .095, .045), .5)*.72, .5*smoothstep(.36, .3, dusty) + .2*smoothstep(.27, .22, dusty)); o = shown(inMist(fading(inLight(c, vLight.rgb)), vLight.a)); return; }
+          float dusty = vHigh + (ns(vUv*4. + vTree*90.) - .5)*.2; c = mix(c, vDusk > .5 ? vec3(.055, .03, .14) : mix(uGround[2], vec3(.2, .095, .045), .5)*.72, .5*smoothstep(.36, .3, dusty) + .2*smoothstep(.27, .22, dusty)); vec3 lit = won(c, fading(inLight(c, vLight.rgb))); if (vRare.y < 90.) { float l = dot(lit, vec3(.35, .5, .15)); lit = vHigh > vRare.y - .3 || l > .1 ? vec3(1., .95, .76) : l > .04 ? vec3(1., .84, .5) : vec3(.98, .68, .3); } o = shown(inMist(lit, vLight.a)); return; }
 #endif
-        leafLine = uTreeLine; vec4 c = stamp(vUv, vColor, vColor); c.rgb = softly(c.rgb, platter(vUv)*.75); o = shown(inMist(fading(inLight(c.rgb, vLight.rgb)), vLight.a)); }`, true, { ...marks(TREE), ...extra });
+        leafLine = uTreeLine; vec4 c = stamp(vUv, vColor, vColor); c.rgb = softly(c.rgb, platter(vUv)*.75); vec3 lit = fading(inLight(c.rgb, vLight.rgb)); if (vRare.x > 1. && vHigh < mix(2.2, 7.2, vRare.x - 1.)) { float l = dot(lit, vec3(.35, .5, .15)); lit = l > .3 ? vec3(1., .93, .6) : l > .13 ? vec3(1., .74, .22) : l > .05 ? vec3(.95, .52, .1) : vec3(.72, .3, .05); } o = shown(inMist(lit, vLight.a)); }`, true, { ...marks(TREE), ...extra });
 
   const hidden = around();
   return {
