@@ -139,7 +139,7 @@
 #bag .to-bench :is(img, .no-picture) { width: 2.1rem; height: 2.1rem; object-fit: contain; }
 #hud #bag .deeds .to-bench.alone { flex: 1; width: auto; padding: .1rem .8rem; }
 #bag .to-bench:not(.alone) span { position: absolute; z-index: 4; left: -2px; bottom: calc(100% + .45rem); padding: .35rem .7rem; border-radius: .7rem; background: var(--ink); color: #fbf3dc; font: 700 .85rem/1.2 Nunito, ui-rounded, system-ui, sans-serif; white-space: nowrap; pointer-events: none; visibility: hidden; }
-@media (hover: hover) { #bag .to-bench:hover span { visibility: visible; } }
+:where(:root:not(.by-touch)) #bag .to-bench:hover span { visibility: visible; }
 #bag .to-bench:focus-visible span { visibility: visible; }
 #hud #bag .deeds .to-bench[aria-disabled="true"] { background: #dcc9a0; border-color: #a58a63; color: #7a5130; cursor: default; }
 #bag .to-bench[aria-disabled="true"] img { filter: grayscale(1); opacity: .5; }
