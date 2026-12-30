@@ -76,6 +76,8 @@ export class Game {
   /** The outfits that you have. */
   outfits: readonly OutfitId[] = [];
   readonly recipes = new Set<RecipeId>();
+  /** Of recipes that came while you play and weren't your find: which friend's it was. */
+  readonly foundBy = new Map<RecipeId, number>();
 
   /** Where your own steps have taken you, ahead of the server. */
   private body: Body = { x: 0, z: 0, facing: 0 };
@@ -166,7 +168,7 @@ export class Game {
       case 'thing': this.land.putThing(m.thing); break;
       case 'thingGone': this.land.deleteThing(m.id); break;
       case 'bag': this.bag = m.bag; break;
-      case 'learned': this.recipes.add(m.recipe); break;
+      case 'learned': this.recipes.add(m.recipe); if (m.by !== undefined) this.foundBy.set(m.recipe, m.by); break;
       case 'news':
         if (m.feature === 'bag' && 'bar' in (m.news as object)) this.bar = (m.news as unknown as Packed).bar;
         if (m.feature === 'gear') { const news = m.news as unknown as GearNews; if ('worn' in news) { this.worn = news.worn; this.lastWorn = news.last; } }

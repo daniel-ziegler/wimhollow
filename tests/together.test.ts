@@ -14,6 +14,7 @@ import type { ServerMessage } from '../src/rules/protocol';
 import type { Player } from '../src/rules/world';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
+import { findPage } from '../src/rules/features/cooking';
 import { Save, type Database, type Row } from '../src/server/save';
 import { WildSave } from '../src/server/wild-save';
 
@@ -169,3 +170,18 @@ it('shows everyone just what they get from a boss, also what comes by luck', () 
   expect(shown).toContain('violet_silk');
   expect(shown.includes('living_thread')).toBe(w.adventure.bag(ada.me).living_thread === 2);
 });
+
+it('gives the big card of a recipe only to whoever found what teaches it, and tells the others whose find it was', () => {
+  const w = world(), [ada, ben, cat] = [w.join('Ada'), w.join('Ben'), w.join('Cat')] as const;
+  w.adventure.remember(GUIDE_NOTE, 'done'); for (const p of [ada, ben, cat]) w.adventure.remember(ownStepNote(w.adventure.key(p.me)), 'done');
+  w.wait(1000);
+  const by = (p: typeof ada, recipe: string) => p.heard.flatMap(m => (m.t === 'learned' && m.recipe === recipe ? [m.by ?? 'own'] : []));
+  ada.give({ bark_curl: 1 });
+  expect([ada, ben, cat].map(p => by(p, 'axe_amber'))).toEqual([['own'], [ada.me.id], [ada.me.id]]);
+  // What a boss drops comes to everyone who fought at once.
+  w.adventure.give(ada.me, { ember: 1 }); w.adventure.give(ben.me, { ember: 1 }); w.wait(600);
+  expect([ada, ben, cat].map(p => by(p, 'blue_pendant'))).toEqual([['own'], ['own'], [ada.me.id]]);
+  const pages = (p: typeof ada) => p.heard.flatMap(m => (m.t === 'news' && m.feature === 'cooking' && (m.news as { page?: string }).page ? [(m.news as { by?: number }).by ?? 'own'] : []));
+  findPage(w.adventure, 'wartlock', ben.me);
+  expect([ada, ben, cat].map(pages)).toEqual([[ben.me.id], ['own'], [ben.me.id]]);
+}, 120_000);

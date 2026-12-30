@@ -36,7 +36,7 @@ export type CookingNews =
   /** To each person: the spices on the dishes in their bag. */
   | { seasoned: Seasoned }
   /** To everyone: a page of a recipe turned up. */
-  /** To everyone, as the book is shared. by: who found it, if it was one person. */
+  /** To everyone, as the book is shared. by: the friend who found it. Without it, it is this person's own find. */
   | { page: DishId; by?: number }
   /** To everyone: a station has grown. */
   | { grown: { fire: number; step: number } };
@@ -67,38 +67,38 @@ const itemsOf = (parts: readonly (Part | SpiceId)[]): Items => { const items: It
 const near = (fire: Thing, player: Player) => farFrom(fire, player) <= USE_REACH + USE_SLACK;
 
 /** A page of a recipe from this place that nobody knows yet, at random. For bosses, chests and other finds. Returns what it was, or null if there is none left. */
-export function findPage(adventure: Adventure, from: PageFrom, by?: Player): DishId | null {
+export function findPage(adventure: Adventure, from: PageFrom, ...by: readonly Player[]): DishId | null {
   // Nobody hears of recipes before the cook in the Hollow has taught somebody. What a boss had waits until then.
   if (!anyoneCooks(adventure)) {
     if (from !== 'forest' && from !== 'hollow' && from !== 'mountain') adventure.remember(KEPT, [...keptPages(adventure), from]);
     return null;
   }
   const left = unknown(adventure).filter(id => DISHES[id].page === from);
-  return foundPage(adventure, left[Math.floor(adventure.random() * left.length)], by);
+  return foundPage(adventure, left[Math.floor(adventure.random() * left.length)], ...by);
 }
 const KEPT = 'cooking:kept-pages', keptPages = (adventure: Adventure) => { const kept = adventure.recall(KEPT); return Array.isArray(kept) ? kept as PageFrom[] : []; };
-/** Those that bosses had before anyone could cook. */
-export function findKeptPages(adventure: Adventure) {
+/** Those that bosses had before anyone could cook. by: who can now. */
+export function findKeptPages(adventure: Adventure, by: Player) {
   const kept = keptPages(adventure);
   if (!kept.length) return;
   adventure.remember(KEPT, null);
-  for (const from of kept) findPage(adventure, from);
+  for (const from of kept) findPage(adventure, from, by);
 }
 const OWES = 'cooking:owes';
 /** The page of a boss. Whoever has no station yet couldn't do anything with it, so then it comes with the first one. Where there is a cook, `findPage` keeps it for the riddle instead. */
-export function bossPage(adventure: Adventure, boss: BossKind) { if (hasCook(adventure.land.map) || adventure.thingsOf('cooking_fire').length) findPage(adventure, boss); else adventure.remember(OWES, [...owed(adventure), boss]); }
+export function bossPage(adventure: Adventure, boss: BossKind, by: readonly Player[]) { if (hasCook(adventure.land.map) || adventure.thingsOf('cooking_fire').length) findPage(adventure, boss, ...by); else adventure.remember(OWES, [...owed(adventure), boss]); }
 const owed = (adventure: Adventure): BossKind[] => { const note = adventure.recall(OWES); return Array.isArray(note) ? (note as BossKind[]) : []; };
 const unknown = (adventure: Adventure) => { const book = bookOf(adventure); return DISH_IDS.filter(id => !book.made.includes(id) && !book.pages.includes(id)); };
 /** A page that somebody gives away: first of a mix that no page in the world tells of, and then of one that people find while they explore. What bosses have stays theirs. */
 export function anyPage(adventure: Adventure, by?: Player): DishId | null {
   const left = unknown(adventure).filter(id => !isPlatter(id));
-  return foundPage(adventure, left.find(id => !DISHES[id].page) ?? left.find(id => DISHES[id].page === 'forest' || DISHES[id].page === 'hollow' || DISHES[id].page === 'mountain'), by);
+  return foundPage(adventure, left.find(id => !DISHES[id].page) ?? left.find(id => DISHES[id].page === 'forest' || DISHES[id].page === 'hollow' || DISHES[id].page === 'mountain'), ...(by ? [by] : []));
 }
-function foundPage(adventure: Adventure, dish: DishId | undefined, by?: Player): DishId | null {
+function foundPage(adventure: Adventure, dish: DishId | undefined, ...by: readonly Player[]): DishId | null {
   if (!dish) return null;
   const book = bookOf(adventure);
   writeBook(adventure, { ...book, pages: [...book.pages, dish] });
-  adventure.news('cooking', { page: dish, ...(by && { by: by.id }) } satisfies CookingNews);
+  for (const player of adventure.players.values()) adventure.news('cooking', { page: dish, ...adventure.finderFor(player, by) } satisfies CookingNews, player);
   return dish;
 }
 
