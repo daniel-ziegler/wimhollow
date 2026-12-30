@@ -95,7 +95,7 @@ export class Ally {
   /** Until then they look for a way around, even where it seems straight. */
   private windsUntil = 0;
   /** In a camp of the lab whoever fell walks back from the way in, as people do, and isn't brought along. */
-  private returns = false;
+  returns = false;
   private lowersAt = 0; private raises = 0; private raisedFor = '';
   private blocked = 0;
   /** For a test: how many attacks they saw and how many they missed. */
@@ -361,6 +361,7 @@ export class Ally {
   private heal(scene: Scene, target: Foe | null, name: ReturnType<typeof weaponOf>) {
     const { adventure, now, foes } = scene, me = this.player, piece = buildOf(adventure, me).slots.weapon, reach = WEAPONS[name].reach * (piece?.bigger ?? 1), share = (p: Player) => { const { health, most } = healthOf(adventure, p); return health / most; };
     const friend = this.needy(scene), close = foes.find(f => f.awake && !f.boss && far(f, me) - f.radius < 1.9), own = share(me), turnsTo = (to: Spot, foe?: number) => FEATURES.healing.ask!(adventure, me, { turn: [to.x, to.z], ...(foe !== undefined && { foe }) }), punch = (to: Spot) => FEATURES.combat.ask!(adventure, me, { punch: to === me ? me.facing : wayFrom(me, to), seen: now - 100, at: [to.x, to.z] });
+    if (piece?.item === 'harvest_sickle') { this.reap(scene, target, reach); return; }
     // Whatever got through to them is pushed away.
     if (close && piece && canSpend(adventure, me, rightCosts(piece.item))) FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir: wayFrom(me, close), x: close.x, z: close.z });
     // Energy goes into whoever is badly off: the wand's right click heals, and Shift makes it stronger or a staff faster.
@@ -375,6 +376,15 @@ export class Ally {
     const key = to === friend ? friend.id : 1e6 + to.id;
     if (this.on !== key) { this.on = key; if (to === friend) turnsTo(to); else if (to.id > 0) turnsTo(to, to.id); else FEATURES.healing.ask!(adventure, me, { stop: true }); }
     punch(to);
+  }
+  /** A sickle heals whoever needs it most nearby each time its last sweep or its throw hits an enemy, so they fight on, and never swing at a friend. */
+  private reap({ adventure, now }: Scene, target: Foe | null, reach: number) {
+    if (!target || (this.rests && !this.heals)) return;
+    const me = this.player, dir = wayFrom(me, target), gap = far(target, me) - target.radius, pendant = buildOf(adventure, me).slots.pendant, costs = rightCosts('harvest_sickle');
+    if (pendant && gap < reach + 1 && canSpend(adventure, me, 24 + costs)) FEATURES.abilities.ask!(adventure, me, { press: 'pendant', dir });
+    // Out of reach, or while somebody needs it: the throw counts as a last sweep.
+    if (now >= this.holdsAt && gap < 5 && (gap > reach || this.heals) && canSpend(adventure, me, costs)) { this.holdsAt = now + rightWait('harvest_sickle'); FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir, x: target.x, z: target.z }); return; }
+    if (gap < reach + 0.15) FEATURES.combat.ask!(adventure, me, { punch: dir, seen: now - 100 });
   }
   /** Whom their beam is on. */
   private on = 0;

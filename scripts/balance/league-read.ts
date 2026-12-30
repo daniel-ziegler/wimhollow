@@ -56,7 +56,7 @@ function fit(rows: readonly Row[], near: Float64Array, pull: Float64Array): Fit 
 }
 
 /** How a fight went as one number, which says much more than won or lost: 1 is won without a fall, 0 a hair's breadth, -1 lost without doing anything to them. */
-const closeOf = (l: Line) => (l.end === 'won' ? 1 - l.falls.reduce((a, b) => a + b, 0) / (2 * WORN * l.falls.length) : -l.left);
+const closeOf = (l: Line) => (l.end === 'won' ? 1 - l.falls.reduce((a, b) => a + b, 0) / 2 / WORN * 4 / l.falls.length : -l.left);
 /** The same as fit, for how close it was. The scatter from fight to fight is found along the way. */
 function fitClose(rows: readonly Row[], near: Float64Array, pull: Float64Array): Fit {
   const n = near.length, xx = Array.from({ length: n }, () => new Float64Array(n)), xy = new Float64Array(n); let vary = 0.25, b = near, made = { inverse: [] as Matrix, logDet: 0 }, rest = 0;

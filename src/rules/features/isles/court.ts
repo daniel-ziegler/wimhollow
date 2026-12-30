@@ -27,7 +27,7 @@ export const court: Camp = {
     // The high table.
     s.put('petalthrone', 0, 22.4, FRONT); s.put('feasttable', -4.8, 20.4, FRONT); s.put('feasttable', 4.8, 20.4, FRONT); for (const r of [-7, 7]) { s.put('caplamp', r, 17.6, FRONT); s.put('bellflower', r * 1.05, 14.4); }
     const host = s.squad([['bellstilt', 'master', 0, 18.6, 0.8], ['totter', 'veteran', -3.8, 16.6], ['whirl', 'scrapper', 3.8, 16.6]], { near: 6.5 });
-    s.below(host, 0.65, () => s.come([['whirl', 'veteran', -5, 14.4], ['whirl', 'grunt', 5, 14.4]], 'The host claps for the last dance!'));
+    s.below(host, 0.65, () => s.come([['whirl', 'veteran', -5, 14.4], ['whirl', 'veteran', 5, 14.4]], 'The host claps for the last dance!'));
     s.says = 'The dance goes on until somebody disturbs it.';
     s.lastChest(2.6, 20);
     s.each(() => {
