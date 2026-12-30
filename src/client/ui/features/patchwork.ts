@@ -36,6 +36,7 @@ import { spiritOf } from '../../spirit';
 import { batteryOf, batteryOver, cellBack, isCell, isSip, sipBack } from './patchwork-battery';
 import { ordersOf } from './patchwork-order';
 import { FIND, found } from './patchwork-find';
+import { inGroups, MANY, ROLE_ROW, type Role } from '../patch-groups';
 import { BORDERS, widthsOf } from './patchwork-widths';
 import { appears, auras, back, bridge, edgeLit, LAYERS, GROUND, halo, LINE, linen, MOTES, picks, seam, veil, type Helps } from './patchwork-cloth';
 import { allOf, clothAt, clothsOf, clusterAt, framed, handleOf, inGroup, joined, placeGroup, toggled } from './patchwork-group';
@@ -247,7 +248,7 @@ export const patchwork: StartScreen = app => {
   if (!game.gear) return {};
   const element = document.createElement('div');
   element.className = 'patchwork';
-  element.innerHTML = `<div class="pieces"><div class="steps-back"><button type="button" data-back="undo" aria-label="Undo" title="Undo (Ctrl+Z)">${CURL}</button><button type="button" data-back="redo" aria-label="Redo" title="Redo (Ctrl+Y)">${CURL}</button></div>${FIND}<div class="tray" role="group" aria-label="Pieces in your bag"></div></div>
+  element.innerHTML = `<div class="pieces"><div class="steps-back"><button type="button" data-back="undo" aria-label="Undo" title="Undo (Ctrl+Z)">${CURL}</button><button type="button" data-back="redo" aria-label="Redo" title="Redo (Ctrl+Y)">${CURL}</button></div>${FIND}${ROLE_ROW}<div class="tray" role="group" aria-label="Pieces in your bag"></div></div>
     <div class="field"><div class="magic" aria-hidden="true"><svg viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}">${GROUND}</svg>${MOTES}</div><svg class="auras" viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}" aria-hidden="true"></svg><svg class="cloths" viewBox="-6 -6 ${FIELD * Q + 12} ${FIELD * Q + 12}" role="group" aria-label="Your patchwork"></svg><div class="frame" hidden></div></div>
     <div class="told"><div class="now" role="status"></div><div class="does"><button type="button" data-does="turn">Turn</button><button type="button" data-does="over">Turn over</button><button type="button" data-does="off">Take off</button></div></div>
     <div class="sum"></div>${BORDERS}`;
@@ -633,7 +634,13 @@ export const patchwork: StartScreen = app => {
   /** What is looked for in the list. */
   let search = '';
   const find = part<HTMLInputElement>('.finds input');
-  find.addEventListener('input', () => { search = find.value; tray.scrollTop = tray.scrollLeft = 0; draw(); });
+  /** Whose patches the list shows. The search looks through everything, so each of the two ends the other. */
+  let role: Role | null = null;
+  const roles = part('.roles');
+  find.addEventListener('input', () => { search = find.value; role = null; tray.scrollTop = tray.scrollLeft = 0; draw(); });
+  roles.addEventListener('click', e => { const of = (e.target as Element).closest<HTMLElement>('[data-role]')?.dataset.role as Role | undefined; if (!of) return; role = role === of ? null : of; search = find.value = ''; tray.scrollTop = tray.scrollLeft = 0; draw(); });
+  // In some windows the list is a strip that scrolls sideways.
+  new ResizeObserver(() => { tray.classList.toggle('strip', getComputedStyle(tray).display === 'flex'); }).observe(tray);
   for (const tag of TAG_IDS) MORE_TIPS.set(`steps-${tag}`, () => stepsTip(gainsOf(board).tags.find(t => t.tag === tag)));
   /** You have a needle now and haven't seen the board yet. */
   let begins = false;
@@ -790,11 +797,15 @@ export const patchwork: StartScreen = app => {
 
     const chosenItem = h?.what === 'piece' && h.from < 0 ? h.item : null, newPocket = h?.what === 'space' && h.from < 0;
     const bagged = new Set(preview?.swap?.bags.map(p => p.item));
-    const some = found(owned(), search), buttons = [fresh && !search.trim() ? `<button type="button" class="new ${newPocket ? 'on' : ''} ${first ? 'later' : ''}" data-new aria-label="New pocket"><svg viewBox="-36 -36 136 136" aria-hidden="true">${linen([[0, 0]])}</svg><span>New pocket</span>${fresh > 1 ? `<b class="count">${fresh}</b>` : ''}</button>` : '', ...some.map(({ item, n, on, left }) => {
+    const have = owned(), many = have.filter(({ item }) => isPatch(item)).length >= MANY, looks = !!search.trim();
+    if (!many) role = null;
+    roles.hidden = !many; roles.querySelectorAll<HTMLElement>('[data-role]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.role === role)));
+    // What is searched for stands in the order of the search.
+    const parts = looks ? [{ name: '', some: found(have, search) }] : inGroups(have, role), buttons = [fresh && !search.trim() ? `<button type="button" class="new ${newPocket ? 'on' : ''} ${first ? 'later' : ''}" data-new aria-label="New pocket"><svg viewBox="-36 -36 136 136" aria-hidden="true">${linen([[0, 0]])}</svg><span>New pocket</span>${fresh > 1 ? `<b class="count">${fresh}</b>` : ''}</button>` : '', ...parts.flatMap(({ name: heading, some }) => [many && heading ? `<h3>${heading}</h3>` : '', ...some.map(({ item, n, on, left }) => {
       const { name } = ITEMS[item], free = `${n - on} of ${n} free`, note = `${free}.${on ? ` ${n === 1 ? 'It is' : on === n ? 'All are' : on === 1 ? '1 is' : `${on} are`} on your patchwork.` : ''}${left > 0 || on === n ? '' : ` Only ${mostOf(item) === 1 ? 'one' : mostOf(item)} of these can be on it.`}`, inside = `${pictureOf(item)}<span>${name}</span><b class="count">${n - on}/${n}</b>`;
       return left > 0 ? `<button type="button" data-spare="${item}" aria-label="${name}, ${free}" ${touch ? '' : `data-tip="${item}" data-note="${note}"`}>${inside}</button>`
         : `<button type="button" class="used" data-used="${item}" aria-disabled="true" aria-label="${name}, ${free}" data-tip="${item}" data-note="${note}">${inside}</button>`;
-    })], more = search.trim() ? [] : extra();
+    })])], more = search.trim() ? [] : extra();
     list.draw([...buttons.some(Boolean) ? buttons : [search.trim() ? '<p>Nothing here has these words.</p>' : '<p>Every piece you can use is on the patchwork.</p>'],
       more.length ? `<p class="extra"><b>Only one of each fits.</b> You also have: ${more.length > 2 ? `${more.reduce((sum, { n }) => sum + n, 0)} more patches` : more.map(({ item, n }) => `${n} × ${ITEMS[item].name}`).join(', ')}.</p>` : '']);
     follow();
@@ -807,7 +818,8 @@ export const patchwork: StartScreen = app => {
   function showHow(first: NonNullable<ReturnType<typeof firstPatch>>) {
     // A pendant that moves starts from where it lies.
     const lies = isPatch(first.item) ? -1 : board.pieces.findIndex(p => p.item === first.item), button = lies < 0 ? tray.querySelector<HTMLElement>(`[data-spare="${first.item}"]`) : svg.querySelector<SVGGElement>(`[data-piece="${lies}"]`), box = svg.getBoundingClientRect(), one = box.width / (FIELD * Q + 12);
-    if (!button || !box.width) return;
+    if (!button) { how.hide(); return; }
+    if (!box.width) return;
     const [x, y] = first.at.map(n => 6 + (n + 0.5) * Q) as [number, number];
     // The patch may be further down in the list. Only the list scrolls to it.
     const list = tray.getBoundingClientRect(), its = button.getBoundingClientRect(), beyond = (from: number, to: number, a: number, b: number) => (to > b ? to - b : from < a ? from - a : 0);
@@ -1182,7 +1194,7 @@ export const patchwork: StartScreen = app => {
 
   page = {
     element, waiting, heard: () => {},
-    show(value) { open = value; fitted = ''; if (open) { widths.begin(); how.opens(); } else { stop(); search = find.value = ''; take(null); praise = ''; how.hide(); PINS.changed(); } const sews = open && begins; if (sews) { begins = false; sewnAt = performance.now() + SEWS_MS + 700; } draw(); if (sews) sewOn(field); },
+    show(value) { open = value; fitted = ''; if (open) { widths.begin(); how.opens(); } else { stop(); search = find.value = ''; role = null; take(null); praise = ''; how.hide(); PINS.changed(); } const sews = open && begins; if (sews) { begins = false; sewnAt = performance.now() + SEWS_MS + 700; } draw(); if (sews) sewOn(field); },
     begin() { begins = true; },
     clears() { const had = !!search; search = find.value = ''; if (had) draw(); return had; },
     control(code, shift) {
