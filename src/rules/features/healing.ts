@@ -81,8 +81,8 @@ export type HealingNews =
   | { turns: number; to: number | null; foe: number | null }
   /** It ends early. lost: whoever it was on is gone or too far away, so whoever goes on may begin anew at once. */
   | { ends: number; lost?: true }
-  /** Someone got health. from: what gave it. */
-  | { heal: number; to: number; much: number; from: HealFrom }
+  /** Someone was healed. much: all that was given, also when less was missing, as with damage. got: how much of it they needed, only when that is less. With 0 there is nothing but the number. from: what gave it. */
+  | { heal: number; to: number; much: number; got?: number; from: HealFrom }
   /** Someone's Balm Leaf did its work for these people, also for those who had full health. */
   | { balm: number; to: number[] }
   | { glow: number; ms: number }
@@ -104,11 +104,11 @@ const tell = (adventure: Adventure, news: HealingNews, to?: Player) => adventure
 const tidy = (n: number) => Math.round(n * 10) / 10;
 const twice = (piece: SlotBuild | null) => (piece?.twice ? 1.5 : 1);
 
-/** Someone heals someone. Every enemy that is after either of them holds it against the healer, who also gets their share when it is beaten. */
+/** Someone heals someone. People see all of it, but only what was missing counts for anything else, and is returned. Every enemy that is after either of them holds it against the healer, who also gets their share when it is beaten. */
 export function heal(adventure: Adventure, healer: Player, to: Player, much: number, from: HealFrom, piece: SlotBuild | null): number {
-  const got = giveHealth(adventure, to, tidy(much));
+  const given = tidy(much), got = giveHealth(adventure, to, given);
+  if (given > 0 && !isDown(adventure, to)) tell(adventure, { heal: healer.id, to: to.id, much: given, ...(tidy(got) < given && { got: tidy(got) }), from });
   if (!got) return 0;
-  tell(adventure, { heal: healer.id, to: to.id, much: tidy(got), from });
   for (const heard of GIVEN) heard(adventure, healer, got);
   const grudges = grudgesOf(adventure), minds = (foe: number, target: number | null) => [healer.id, to.id].some(id => target === id || grudges.has(foe, id));
   const size = got * GRUDGE.heal * (piece?.grudge ?? 1);
