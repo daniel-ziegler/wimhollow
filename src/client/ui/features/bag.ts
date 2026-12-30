@@ -559,14 +559,15 @@ export const bag: StartScreen = app => {
   }
 
   // ---- doing ----
-  function show(value: boolean) {
+  /** straight: right to the page it is on, also when there is something new on another one. */
+  function show(value: boolean, straight = false) {
     if (open === value) return;
     const isNew = fresh();
     if (!value && looked && isNew.length) markOld(isNew);
-    looked = false; arriving = value && isNew.length > 0 && !chest();
+    looked = false; arriving = value && !straight && isNew.length > 0 && !chest();
     if (arriving) page = 'recipes';
     // A new needle: the bag opens at the board, once.
-    if (value && begins && canSew(game) && !chest()) { if (!apart || !roomForTwo()) page = 'board'; arriving = begins = false; }
+    if (value && !straight && begins && canSew(game) && !chest()) { if (!apart || !roomForTwo()) page = 'board'; arriving = begins = false; }
     satchel.classList.remove('landed');
     if (value) gift.hide(); else { unseen.clear(); search = seek = ''; trail = []; }
     if (page === 'outfits') { seen = clad(); seenFor = 0; }
@@ -744,7 +745,7 @@ export const bag: StartScreen = app => {
     const slot = (e.target as Element).closest<HTMLElement>('[data-slot]');
     if (slot) { leaveBench(); take(Number(slot.dataset.slot)); (document.activeElement as HTMLElement | null)?.blur(); }
   });
-  satchel.addEventListener('click', () => { leaveBench(); toggle(); });
+  satchel.addEventListener('click', () => { leaveBench(); toggle(true); });
   handOver.showRecipe = id => {
     leaveBench();
     if (chest()) show(false);
@@ -758,8 +759,13 @@ export const bag: StartScreen = app => {
     main.querySelector(`[data-dish="${id}"]`)?.scrollIntoView({ block: 'center' });
   };
   handOver.showCard = on => tip?.peek(on, TIP_MS);
-  /** Opens the bag or closes everything. While only something beside it is open, the bag comes back. */
-  function toggle() { if (open && bagShut) { bagShut = false; draw(); } else show(!open); }
+  /** Opens the bag, always at the items because Tobias asked for that, or closes everything. From another page it goes to the items first, and while only something beside it is open, the bag comes back.
+   * marked: for its button, whose sign for new recipes leads to those, and which opens at the board once for a new needle. */
+  function toggle(marked = false) {
+    if (open && !bagShut && page === 'items') { show(false); return; }
+    page = 'items'; shown = dish = null; trail = [];
+    if (open) { bagShut = false; note = ''; draw(); } else show(true, !marked);
+  }
   // Everything you can wear is among the weapons.
   worn.addEventListener('click', e => { const on = e.target as Element, tool = on.closest<HTMLElement>('[data-tool]'); if (tool?.dataset.tool === 'wand' && build()) return; const slot = on.closest<HTMLElement>('[data-wear]'); if (!open && slot && swaps.press(slot.dataset.wear as WearSlot)) { slot.blur(); return; } if (open && !tool) pressed(e); else if (tool || on.closest('[data-wear]')) { leaveBench(); page = 'items'; group = tool ? 'tools' : 'weapons'; if (open) draw(); else show(true); } });
   behind.addEventListener('click', () => { if (swallow) swallow = false; else if (carry.held) { carry.let(); draw(); } else show(false); });
