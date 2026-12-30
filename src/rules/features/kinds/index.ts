@@ -1,5 +1,6 @@
 // Every kind of enemy that imps.ts runs. Add new ones at the end, because the browser gets the place in this list.
 import type { ImpState } from '../imps';
+import { BARKGUARD } from './barkguard';
 import { BLAREBELL } from './blarebell';
 import { BELLSTILT_KIND } from './bellstilt';
 import { CLOCKMANE } from './clockmane';
@@ -8,7 +9,7 @@ import { CUB } from './cub';
 import { fierceOf, sturdyOf } from './dread';
 import { DRIZZLEPOT_KIND } from './drizzlepot';
 import { FLEECER } from './fleecer';
-import { GEODEER } from './geodeer';
+import { PRISMHORN } from './prismhorn';
 import { GLUEHIVE } from './gluehive';
 import { GRUMPEAK } from './grumpeak';
 import { HIVE } from './hive';
@@ -34,11 +35,11 @@ import { WOOLGATHER } from './woolgather';
 
 export type { Kind, KindStep } from './kind';
 export { blowOf, fullHealth } from './strength';
-export const IMP_KINDS = { imp: IMP, cub: CUB, hive: HIVE, totter: TOTTER, whirl: WHIRLIGILL, bellstilt: BELLSTILT_KIND, fleecer: FLEECER, oompaw: OOMPAW, moletain: MOLETAIN, netter: NETTER, thistlurk: THISTLURK, mender: MENDER_KIND, clockmane: CLOCKMANE, huffball: HUFFBALL, geodeer: GEODEER, drizzlepot: DRIZZLEPOT_KIND, sipcap: SIPCAP_KIND, coddlehen: CODDLEHEN_KIND } as const satisfies Record<string, Kind>;
+export const IMP_KINDS = { imp: IMP, cub: CUB, hive: HIVE, totter: TOTTER, whirl: WHIRLIGILL, bellstilt: BELLSTILT_KIND, fleecer: FLEECER, oompaw: OOMPAW, moletain: MOLETAIN, netter: NETTER, thistlurk: THISTLURK, mender: MENDER_KIND, clockmane: CLOCKMANE, huffball: HUFFBALL, prismhorn: PRISMHORN, drizzlepot: DRIZZLEPOT_KIND, sipcap: SIPCAP_KIND, coddlehen: CODDLEHEN_KIND, barkguard: BARKGUARD } as const satisfies Record<string, Kind>;
 export type ImpKind = keyof typeof IMP_KINDS;
 export const IMP_KIND_IDS = Object.keys(IMP_KINDS) as ImpKind[];
 /** Rare ones that are only in the combat lab, until Tobias has tried them: they live nowhere, and nothing in the game names them. */
-export const LAB_ONLY: ReadonlySet<ImpKind> = new Set<ImpKind>(['clockmane', 'huffball', 'geodeer']);
+export const LAB_ONLY: ReadonlySet<ImpKind> = new Set<ImpKind>(['clockmane', 'huffball', 'prismhorn', 'barkguard']);
 /** New versions that are being tried, see remade.ts. */
 const NEWER: Partial<Record<ImpKind, Kind>> = { cub: THISTLE_CUB, fleecer: WOOLGATHER, hive: GLUEHIVE, oompaw: BLAREBELL, moletain: GRUMPEAK, imp: NEW_IMP, totter: NEW_TOTTER, whirl: NEW_WHIRL, bellstilt: NEW_BELLSTILT, mender: NEW_MENDER };
 export const hasNewer = (kind: ImpKind) => kind in NEWER;
