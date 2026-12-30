@@ -11,6 +11,8 @@ import type { Rim } from './line';
 import { boulder, face, KIND, Shapes } from './rock';
 
 const DOWN = { x: 0.669, z: 0.743 }, EACH = 0.17, LONG = 110, SOON = 14;
+/** How far a face comes out at most. `stepDown` in divided-land.ts keeps people about this far off, and rock that came out further would cover them. */
+const MOST = 0.62;
 /** Half the stairs, as wide as the gap in what stops people. */
 const WIDE = 1.9, STEPS = 6;
 interface Part { readonly x: number; readonly z: number; readonly reach: number; job: Generator<void> | null }
@@ -44,7 +46,7 @@ export class Drops {
     for (const behind of [false, true]) {
       const into = new Shapes(() => -high);
       let run: Rim[] = [];
-      const flush = function* () { if (run.length > 3) yield* face(run, () => -high, into, { out: 0.5, lean: 0.35, seed: 6, behind }); run = []; };
+      const flush = function* () { if (run.length > 3) yield* face(run, () => -high, into, { out: 0.5, lean: 0.35, most: MOST, seed: 6, behind }); run = []; };
       for (const [i, r] of rims.entries()) {
         const away = r.nx * DOWN.x + r.nz * DOWN.z < -0.15, next = rims[i + 1], nextAway = next ? next.nx * DOWN.x + next.nz * DOWN.z < -0.15 : away;
         // One more on each side, so that no gap shows where its front turns away.
