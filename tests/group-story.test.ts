@@ -252,9 +252,11 @@ it('brings a beaten boss back for a friend who waits right where it lives, and s
   ada.go(map.mantis!, 3, 2); w.hurt('seamantis', ada.me, 1); w.beat('seamantis', ada.me); ada.go(map.spawn); wait(1000);
   ben.go(map.mantis!, 0.5); wait(5000);
   expect([bossesOf(adventure).some(b => b.kind === 'seamantis'), told()]).toEqual([false, 1]);
-  wait(5 * 60_000 + 10_000);
-  expect([bossesOf(adventure).some(b => b.kind === 'seamantis'), told()]).toEqual([true, 1]);
-  // It isn't on top of him.
+  const isBack = () => bossesOf(adventure).some(b => b.kind === 'seamantis');
+  for (let t = 0; t < 5 * 60_000 + 10_000 && !isBack(); t += 100) wait(100);
+  expect([isBack(), told()]).toEqual([true, 1]);
+  // It isn't on top of him. Looked at right away, because a moment later she may pull him to her.
+  wait(100);
   expect(Math.hypot(ben.me.x - map.mantis!.x, ben.me.z - map.mantis!.z)).toBeGreaterThan(1);
 
   adventure.remember('guide:step', 'done'); for (const f of [ada, ben]) { adventure.remember(ownStepNote(f.me.name.toLowerCase()), 'done'); f.go(map.spawn); f.give({ waking_coal: 1 }); }

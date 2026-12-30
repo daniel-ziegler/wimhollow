@@ -103,3 +103,14 @@ it('a half beaten camp is whole again once night falls, but never where somebody
   const old = here(); for (const imp of old) imp.target = null;
   go(25); run(1000); expect(old.length).toBeGreaterThan(0); expect(here().some(imp => old.includes(imp))).toBe(false); expect(here()).toHaveLength(home.left); expect(home.short).toBe(false);
 }, 60_000);
+
+it('the villages of the imps stand only in worlds that began with them, and an older world keeps its camps and all their homes', () => {
+  const keep = () => {}, map = LANDS[WORLDS.divided](), begun = (notes: [string, true][]) => {
+    let n = 9;
+    const adventure = new Adventure(new World(map), { ...structuredClone(NEW_ADVENTURE), notes }, { now: () => 1e12, random: () => (n = (n * 16807) % 2147483647) / 2147483647, cleared: keep, tell: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, true, true);
+    return { homes: densOf(adventure).finish().all.filter(d => d.region?.id === 'camp'), huts: adventure.thingsOf('landmark').filter(t => t.state.look === 'hut').length };
+  };
+  const now = begun([]), before = begun([['regions:camp', true], ['regions:camp2', true]]);
+  expect(now.huts).toBeGreaterThan(1); expect(now.homes.length).toBeGreaterThan(2); expect(now.homes.every(d => d.stays)).toBe(true);
+  expect(before.huts).toBe(0); expect(before.homes.length).toBeGreaterThan(3); expect(before.homes.some(d => d.stays)).toBe(false);
+}, 60_000);

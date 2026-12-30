@@ -17,6 +17,7 @@ import { clamp } from '../../../rules/numbers';
 import { petal, rings, soft, type Tones } from '../soft';
 import { noise } from '../../../rules/forest';
 import type { FeatureView, Scene } from './scene';
+import { ISLE_SHAPES } from './camp-shapes';
 
 const { woods, stones, corals, golds, plums, violets, pinks, leaves, teals, iron } = COLORS;
 type Shape = THREE.BufferGeometry;
@@ -156,6 +157,7 @@ function warning(look: BorderLook): Shape[] {
 }
 
 const DRAWN: { readonly [L in LandmarkLook]: () => { solid: Shape[]; glow?: Shape[] } } = {
+  ...ISLE_SHAPES,
   tent: () => ({ solid: tent() }), stakes: () => ({ solid: stakes() }), banner: () => ({ solid: banner() }), fire: () => ({ solid: fire() }),
   thistle: () => ({ solid: thistle(0, 0, 1.25, 1.1, 0.08) }), thistles: () => ({ solid: [...thistle(-0.28, 0.05, 1.1, 0.95, -0.08), ...thistle(0.24, -0.16, 1.5, 1.15, 0.1), ...thistle(0.18, 0.3, 0.75, 0.75, 0.06)] }),
   honeypot: () => ({ solid: honeypot() }), skep: () => ({ solid: skep() }), caps: () => ({ solid: caps([0.55, 0.47, 0.38, 0.27]) }), smallcaps: () => ({ solid: caps([0.36, 0.26]) }),
