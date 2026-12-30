@@ -25,6 +25,8 @@ const SIGHT = 14;
 const LOOKS = 4;
 /** at: where they were when that was last looked at. */
 const walks = new WeakMap<Player, { seen: Set<number>; at: string }>();
+/** The squares that are on someone's map. */
+export const seenBy = (player: Player): ReadonlySet<number> => walks.get(player)?.seen ?? new Set();
 /** Whether this spot is on someone's map. */
 export const hasSeen = (player: Player, { x, z }: { x: number; z: number }): boolean => walks.get(player)?.seen.has(squareAt(x, z)) ?? false;
 
