@@ -16,10 +16,10 @@ export type Beside = (end: 0 | 1) => readonly WallEnd[];
 export interface ThingShape {
   /** A word for how it looks in this state, like 'open'. null hides it. Leave it out if it always looks the same. `at` is where it stands, for kinds that aren't all alike. */
   look?(state: ThingState, at: Spot): string | null;
-  /** For walls and doors: how far this look slides into the ground while you are in the room behind it, in tiles. See view/inside.ts. */
-  sinks?(look: string): number;
-  /** More looks to draw with it. `end` says at which of its ends it meets others: such a part slides down only when all that meet there do. */
-  also?(thing: Thing, beside: Beside): readonly { look: string; end?: 0 | 1 }[];
+  /** For walls and doors: whether it opens around whoever it hides. See view/through-walls.ts. */
+  opens?: boolean;
+  /** More looks to draw with it. */
+  also?(thing: Thing, beside: Beside): readonly { look: string }[];
   /** Its shape for each look, standing at 0,0 and facing +z. Runs once for each look. `glow` is drawn bright, also in the dark. `paint` is for a solid shape with a paint of its own. */
   draw(look: string): { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry; paint?: THREE.Material };
 }

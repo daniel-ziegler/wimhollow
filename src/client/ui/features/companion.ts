@@ -6,6 +6,7 @@ import { cropOf, isRipe } from '../../../rules/crops';
 import { FENCINGS } from '../../fencing';
 import { companionOf } from '../../companion';
 import { waitsToRemember } from '../../memory';
+import { mistOf } from '../../mist';
 import { keepClear } from '../../keep-clear';
 import { readyVoice, speak, type Call } from '../../wim-voice';
 import { fightOf } from '../../fight';
@@ -81,7 +82,7 @@ export const wim: StartScreen = (app: App) => {
     welcome() { mine.forget(); },
     /** What you just did may have been what it told you. */
     changed() { if (mine.isAnswer && asked && having() !== had) ask(); },
-    news(news) { const told = news as WimSays | { parted: boolean; animals: NewAnimal[]; warned: string[]; rained: boolean }; if ('parted' in told) { parted = told.parted; rained = told.rained; animals = told.animals; mine.warned = new Set(told.warned); } else if (asked) mine.hears(told, again); },
+    news(news) { const told = news as WimSays | { parted: boolean; animals: NewAnimal[]; warned: string[]; rained: boolean; north: boolean }; if ('parted' in told) { parted = told.parted; rained = told.rained; mistOf(game).north = told.north; animals = told.animals; mine.warned = new Set(told.warned); } else if (asked) mine.hears(told, again); },
     key(code) { if (!mine.words || code !== 'Escape') return false; mine.hush(); return true; },
     frame(now, elapsedMs) {
       const { x, z } = game.position;
@@ -96,6 +97,7 @@ export const wim: StartScreen = (app: App) => {
       const found = animals && !waits ? newAnimal() : undefined;
       if (found && mine.points(found)) { animals = [...animals!, found]; app.ask('wim', { animal: found }); }
       if (rained === false && mine.hums(elapsedMs, SKY.uRain.value > RAINS, waits)) { rained = true; app.ask('wim', { rained: true }); }
+      if (mistOf(game).north === false && mine.pointsNorth(elapsedMs, waits)) { mistOf(game).north = true; app.ask('wim', { north: true }); }
       const warns = mine.warns(now, waits, isHidden() || mine.telling);
       if (warns) app.ask('wim', { warned: warns });
       const words = isQuiet() || !mine.here || document.querySelector('#going-home:not([hidden])') ? null : mine.line, key = words ? JSON.stringify(words) : null;
