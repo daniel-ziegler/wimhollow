@@ -295,8 +295,7 @@ export class Ally {
     // Held by something: out of that first. Whoever fights with a blade also cuts friends out of a net.
     const tie = heard.tied.get(me.id), by = tie !== undefined && impsIn(adventure).get(tie);
     if (isNetted(adventure, me)) { punch(target ? wayFrom(me, target) : me.facing); return; }
-    // Held by something: out of that first. Whoever fights with a blade also cuts friends out of a net.
-    if (isNetted(adventure, me)) { punch(target ? wayFrom(me, target) : me.facing); return; }
+    if (by) { punch(wayFrom(me, by), { at: [me.x + Math.sin(wayFrom(me, by)) * 0.7, me.z + Math.cos(wayFrom(me, by)) * 0.7] }); return; }
     const caught = weapon.reach < 4 ? up.find(p => p !== me && isNetted(adventure, p) && far(p, me) < weapon.reach + 0.4) : undefined;
     if (caught) { punch(wayFrom(me, caught)); return; }
     if (now >= this.restsAt) { this.restsAt = now + 900; this.rests = random() > this.play.busy; }
