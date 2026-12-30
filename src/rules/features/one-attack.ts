@@ -66,7 +66,7 @@ export const ATTACKS = {
     row: { name: 'Slap and a row of stones', holds: imp => { imp.memory.fence = NEVER; } },
     fence: { name: 'Fence of stones around you', holds: (imp, now, full) => { imp.hp = Math.min(imp.hp, full * 0.6); soon(imp, 'fence', now); } },
   },
-  wartlock: { smash: { name: 'Claw smash' }, slash: { name: 'Sweep' }, double: { name: 'Two sweeps' }, dash: { name: 'Rush' }, fire: { name: 'Fireball' }, rain: { name: 'Rain of fire' } } satisfies Partial<Record<ToadAct, Attack>>,
+  wartlock: { smash: { name: 'Claw smash' }, slash: { name: 'Sweep' }, double: { name: 'Two sweeps' }, dash: { name: 'Rush' }, fire: { name: 'Fireball' }, rain: { name: 'Rain of fire' }, lob: { name: 'Fire for everyone' }, great: { name: 'Great fire', tip: 'Hit it until the fire goes out, or run out of the circle.' }, hunt: { name: 'Rush at whoever heals', tip: 'Stand a few steps away from it.' } } satisfies Partial<Record<ToadAct, Attack>>,
   seamantis: {
     swat: { name: 'Quick sweep' }, slash: { name: 'Three sweeps' }, pounce: { name: 'Jumps on you' }, snip: { name: 'Two cuts' }, sew: { name: 'Seams in the ground' }, tie: { name: 'Ties you to a button' }, shade: { name: 'Cuts your shadow loose' }, burst: { name: 'Needles in all directions' }, hem: { name: 'Big circle around her' }, quilt: { name: 'Quilt on the ground' },
   },
