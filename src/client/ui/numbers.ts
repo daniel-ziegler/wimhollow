@@ -8,7 +8,7 @@ import { isWeapon, moveIn, WEAPONS } from '../../rules/features/combat';
 import { FIRE, grows, LIFE, LIGHTNING, STRENGTH, THROW, TWICE } from '../../rules/features/elements';
 import { BALM, beamHeals, livens, mendsWith, staffOf, sweepHeals } from '../../rules/features/healing';
 import { KNIVES } from '../../rules/features/offhands';
-import { GUARD } from '../../rules/features/shield';
+import { GUARD, ownGrudge } from '../../rules/features/shield';
 import { itemInfo, type ItemId } from '../../rules/items';
 import { SPIRIT } from '../../rules/spirit';
 
@@ -35,7 +35,7 @@ export interface Numbers {
   bigger: number;
 }
 /** A piece with nothing attached. */
-export const plain = (item: ItemId): SlotBuild => ({ item, elements: [], element: null, efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false });
+export const plain = (item: ItemId): SlotBuild => ({ item, elements: [], element: null, efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: ownGrudge(item), twice: false, mends: false });
 const tenth = (n: number) => Math.round(n * 10) / 10;
 /** What a burn adds to a hit. It comes in bites, and each is rounded. */
 const burns = (damage: number) => tenth(tenth(damage * FIRE.part / FIRE.bites) * FIRE.bites);

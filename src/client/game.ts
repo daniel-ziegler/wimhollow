@@ -76,6 +76,8 @@ export class Game {
   /** The outfits that you have. */
   outfits: readonly OutfitId[] = [];
   readonly recipes = new Set<RecipeId>();
+  /** Of recipes that came while you play and weren't your find: which friend's it was. */
+  readonly foundBy = new Map<RecipeId, number>();
 
   /** Where your own steps have taken you, ahead of the server. */
   private body: Body = { x: 0, z: 0, facing: 0 };
@@ -112,6 +114,8 @@ export class Game {
   get me() { return this.people.get(this.you); }
   /** Where you are by the rules, as opposed to where you're drawn. */
   get position(): Body { return this.body; }
+  /** Where you are drawn. `position` goes in steps, so a label or light over you that follows that would shake. */
+  get drawnAt(): { x: number; z: number } { return this.me?.shown ?? this.body; }
 
   receive(m: ServerMessage, now: number) {
     switch (m.t) {
@@ -166,7 +170,7 @@ export class Game {
       case 'thing': this.land.putThing(m.thing); break;
       case 'thingGone': this.land.deleteThing(m.id); break;
       case 'bag': this.bag = m.bag; break;
-      case 'learned': this.recipes.add(m.recipe); break;
+      case 'learned': this.recipes.add(m.recipe); if (m.by !== undefined) this.foundBy.set(m.recipe, m.by); break;
       case 'news':
         if (m.feature === 'bag' && 'bar' in (m.news as object)) this.bar = (m.news as unknown as Packed).bar;
         if (m.feature === 'gear') { const news = m.news as unknown as GearNews; if ('worn' in news) { this.worn = news.worn; this.lastWorn = news.last; } }
@@ -188,8 +192,10 @@ export class Game {
 
   private tickNow(now: number) { return (this.clock ?? 0) + now / STEP_MS; }
 
-  /** How much faster your boots make you. The server asks them too, see World. */
-  private get quick() { const { boots } = this.worn; return boots ? itemInfo(boots).dash?.pace : 1; }
+  /** How many times as fast you walk by what you have learned, as the server last said (features/knacks.ts). */
+  fleet = 1;
+  /** With what your boots do on top. The server asks them too, see World. */
+  private get quick() { const { boots } = this.worn; return (boots ? itemInfo(boots).dash?.pace ?? 1 : 1) * this.fleet; }
 
   /** The server says where you were after step `ack`. Start from there and replay the steps it hasn't seen. */
   private correct(x: number, z: number, ack: number) {

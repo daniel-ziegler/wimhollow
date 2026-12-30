@@ -1,5 +1,5 @@
 // The new Healer imp: a lanky camomile on roots for legs. It never hits anyone, and mends its friends nearly all the time, so whoever leaves it for last fights everyone twice.
-// A vine of light flows from its staff to whoever is hurt the most, for as long as nobody hits it. When several are hurt, it draws a ring on the ground and mends all in there at once.
+// A vine of light flows from its staff to whoever is hurt the most, for as long as nobody hits it. When several are hurt, camomiles come up around it and it mends everyone among them at once.
 // Any hit stops either for a moment. It hardly mends itself, no other healer, and nobody by more than `most` in one fight, so no fight goes on forever.
 import { far } from '../../numbers';
 import { beats, ends, pulses, warns } from '../healer';
@@ -12,11 +12,11 @@ import { MENDER_KIND } from './mender';
 export const SAP = {
   hp: 24, speed: 2.4,
   /** Its vine. It raises its staff for `raises`, for a friend this near (`reach`) who has at most `hurt` of its health left. Then it `gives` with every beat, for `lasts` at most, and lets go when the friend is further away than `holds`. */
-  raises: 350, reach: 8, hurt: 0.97, holds: 10, every: 500, gives: 0.1, lasts: 6000, rests: 600,
+  raises: 150, reach: 8, hurt: 0.995, holds: 10, every: 500, gives: 0.3, lasts: 6000, rests: 250,
   /** Its ring: when at least `many` have at most `low` of their health left within `wide` of it. own: what it gives itself. */
-  many: 2, low: 0.8, wide: 4.6, warns: 950, all: 0.25, own: 0.05, again: 5000,
+  many: 2, low: 0.8, wide: 5.4, warns: 900, all: 0.75, own: 0.05, again: 3800,
   /** So long after a hit stopped it until it begins again, and the most that one friend gets in a fight. */
-  stopped: 1300, most: 1.5,
+  stopped: 1300, most: 4.5,
   /** While the vine flows it walks after a friend who is further away than `beside`, this fast. */
   strolls: 2, beside: 3.6,
   /** It keeps between `near` and `far` from whoever it goes for. When they come closer, it runs for `runs` at most and then catches its breath for `breath`. It never runs while it mends, so it is easy to catch. */
@@ -95,7 +95,7 @@ export const NEW_MENDER: Kind = Object.defineProperties({
           if (!friend) { ends(adventure, imp); rests(); return true; }
           memory.for = friend.id; memory.beat = now; beats(adventure, imp, friend, 0);
         }
-        if (t >= SAP.lasts || (now >= (memory.ring ?? 0) && inRing().length >= SAP.many && t > 1500)) { ends(adventure, imp); if (t >= SAP.lasts) rests(); else { memory.busy = 0; set('chase'); } return true; }
+        if (t >= SAP.lasts || (now >= (memory.ring ?? 0) && inRing().length >= SAP.many && t > 900)) { ends(adventure, imp); if (t >= SAP.lasts) rests(); else { memory.busy = 0; set('chase'); } return true; }
         turn(to(friend), 10);
         if (now - memory.beat! >= SAP.every) { memory.beat = now; beats(adventure, imp, friend, gives(step, friend, SAP.gives)); }
         const gap = far(friend, imp);

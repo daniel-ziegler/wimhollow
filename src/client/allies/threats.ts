@@ -4,6 +4,7 @@ import type { Adventure } from '../../rules/adventure';
 import { STEP_MS } from '../../rules/config';
 import { BELLSTILT, cloudsIn, hitsAt, reachAt } from '../../rules/features/bellstilt-cloud';
 import type { Bellwether } from '../../rules/features/bosses/bellwether';
+import { CHASE as RUN, SWINGS } from '../../rules/features/bosses/alike';
 import { bossesOf } from '../../rules/features/bosses';
 import { ahead, type Mark, type Spot } from '../../rules/features/bosses/marks';
 import { impsIn } from '../../rules/features/combat';
@@ -15,12 +16,13 @@ import type { Imp, ImpState } from '../../rules/features/imps';
 import type { IsleNews } from '../../rules/features/isles/stage';
 import { isWinding, kindOf, paceOf } from '../../rules/features/kinds';
 import { hornNow } from '../../rules/features/kinds/blarebell';
-import { clockWind, KIT, SEED, SMALL_ONE } from '../../rules/features/kinds/clockmane';
+import { ARMY, CONKER, NUT, nutOf, rollOf } from '../../rules/features/kinds/conkerer';
 import { closerOf, flightOf, wayIn } from '../../rules/features/kinds/closers';
 import { crouchOf } from '../../rules/features/kinds/fleecer';
-import { chargeOf, DEER } from '../../rules/features/kinds/geodeer';
+import { BARK, rushOf, slamOf as barkSlam } from '../../rules/features/kinds/barkguard';
+import { chargeOf, halfOf, PRISM, sizeOf as prismSize } from '../../rules/features/kinds/prismhorn';
 import { digNow } from '../../rules/features/kinds/grumpeak';
-import { burstAt, HUFF, landsAt, leapOf } from '../../rules/features/kinds/huffball';
+import { HUFF, landsAt, leapOf, stingOf } from '../../rules/features/kinds/huffball';
 import { QUICK } from '../../rules/features/kinds/kind';
 import { cutOf, IMPS } from '../../rules/features/kinds/lighter';
 import { CHASE, pawOf, warnOf } from '../../rules/features/kinds/thistle-cub';
@@ -29,6 +31,7 @@ import { SLAM, slamOf } from '../../rules/features/kinds/totter';
 import { huntNow } from '../../rules/features/kinds/woolgather';
 import { touchOf } from '../../rules/features/kinds/whirl';
 import type { NetNews } from '../../rules/features/nets';
+import type { TendrilNews } from '../../rules/features/tendrils';
 import type { TendNews } from '../../rules/features/tending';
 import { GREAT, HUNT, isTucked, TOAD, toadOf, type ToadNews } from '../../rules/features/toad';
 import type { ServerMessage } from '../../rules/protocol';
@@ -42,12 +45,12 @@ export interface Threat {
   /** Whose blow it is, if a shield can stop it. */
   foe: number | null;
   /** About how much it hurts. */
-  harm: number;
+  harm: number; /** One of a boss's swings as it runs after them: walking away doesn't help, so a tank holds the shield up even if that only halves it. */ swing?: boolean;
 }
 type Strike = Pick<Threat, 'mark' | 'lands' | 'harm'> & { until?: number };
 
 /** These throw things or put them on the ground, and that shows by itself. */
-const THROWS: ReadonlySet<string> = new Set(['netter', 'hive', 'bellstilt', 'mender', 'drizzlepot', 'sipcap', 'coddlehen']);
+const THROWS: ReadonlySet<string> = new Set(['netter', 'hive', 'bellstilt', 'mender', 'drizzlepot']);
 /** In the middle of a blow, which `isWinding` doesn't say. */
 const STRIKES: ReadonlySet<ImpState> = new Set(['pounce', 'slash', 'spring', 'snap', 'slap', 'rush']);
 
@@ -62,7 +65,7 @@ export function strikeOf(imp: Imp, now: number): Strike | null {
   const closer = memory.closing ? closerOf(imp.kind) : null;
   if (closer) {
     const long = wayIn(form), flies = flightOf(closer, form), lands = state === 'crouch' ? after(closer.wind) + flies : imp.since + flies;
-    return imp.kind === 'imp' ? spot(ahead(at, dir, state === 'crouch' ? long : 0.5), closer.wide * size, lands) : lane(long + 0.5, closer.wide * size, state === 'crouch' ? after(closer.wind) : now);
+    return imp.kind === 'imp' || imp.kind === 'totter' ? spot(ahead(at, dir, state === 'crouch' ? long : long * Math.max(0, imp.since + flies - now) / flies), closer.wide * size * reach, lands) : lane(long + 0.5, closer.wide * size, state === 'crouch' ? after(closer.wind) : now);
   }
   switch (imp.kind) {
     case 'imp': {
@@ -97,14 +100,27 @@ export function strikeOf(imp: Imp, now: number): Strike | null {
       // Its hands, and then the row of stones behind them.
       return { ...lane(D.slam.reach * reach + 0.2, D.lane ?? D.slam.reach * 0.7, state === 'emerge' ? after(D.emerges) + D.raises : state === 'wind' ? after(D.raises) + D.slam.after : imp.since + D.slam.after, D.slam.damage), ...(winds && { mark: { shape: 'lane', ...at, way: imp.facing, long: D.slam.reach * reach + 0.2, wide: D.lane ?? D.slam.reach * 0.7 } }) };
     }
-    case 'clockmane':
-      if (form === SEED) return null;
-      if (form === SMALL_ONE) return lane(KIT.hop, KIT.wide, state === 'wind' ? after(KIT.wind) : now, KIT.damage);
-      return lane(4.2 * reach, 0.75 * size, state === 'wind' ? after(clockWind(form)) : now);
-    case 'huffball':
-      if (state === 'brace') return spot(at, burstAt(size, reach), after(HUFF.warns), HUFF.hurts);
-      return state === 'crouch' ? spot(ahead(at, dir, leapOf(form)), landsAt(form, size, reach), after(HUFF.wind) + HUFF.flight) : state === 'spring' ? spot(ahead(at, dir, leapOf(form) * Math.max(0, 1 - (now - imp.since) / HUFF.flight)), landsAt(form, size, reach), imp.since + HUFF.flight) : null;
-    case 'geodeer': { const c = chargeOf(form, size, reach); return state === 'wind' ? lane(c.long, c.wide, after(c.wind), DEER.damage[0]) : lane(3, c.wide, now, DEER.damage[0]); }
+    case 'conkerer': {
+      const roll = rollOf(size, reach), nut = nutOf(size, reach);
+      if (form === ARMY) return state === 'wind' || state === 'pounce' ? lane(state === 'wind' ? nut.long : 2.5, nut.wide, state === 'wind' ? after(NUT.wind) : now, NUT.damage) : null;
+      return state === 'crouch' || state === 'spring' ? lane(state === 'crouch' ? roll.long : 3, roll.wide, state === 'crouch' ? after(CONKER.roll.wind) : now, CONKER.roll.damage) : null;
+    }
+    case 'huffball': {
+      const { sting, leap } = HUFF, land = landsAt(size, reach);
+      if (state === 'crouch' || state === 'spring') return spot(ahead(at, dir, leapOf(form) * (state === 'spring' ? Math.max(0, 1 - (now - imp.since) / leap.flight) : 1)), land, state === 'crouch' ? after(leap.wind) + leap.flight : imp.since + leap.flight, leap.damage);
+      if (state !== 'wind' && state !== 'peek' && state !== 'slash') return null;
+      const { long, wide } = stingOf(size, reach);
+      return lane(long, wide, state === 'slash' ? now : after(state === 'wind' ? sting.wind : sting.next), sting.damage);
+    }
+    case 'prismhorn': {
+      if (halfOf(form) || (state !== 'wind' && state !== 'pounce')) return null;
+      const c = chargeOf(size, reach, form), harm = PRISM.damage * PRISM.strength[prismSize(form)]!;
+      return state === 'wind' ? lane(c.long, c.wide, after(imp.mad ? PRISM.again : PRISM.wind), harm) : lane(3, c.wide, now, harm);
+    }
+    case 'barkguard': {
+      const fan = barkSlam(reach), run = rushOf(size, reach);
+      return state === 'wind' || state === 'slash' ? wedge(fan.far, fan.arc, state === 'wind' ? after(BARK.slam.wind) + BARK.slam.down / 2 : now, BARK.slam.damage) : lane(state === 'spring' ? 3 : run.long, run.wide, state === 'crouch' ? after(BARK.rush.wind) : now, BARK.rush.damage);
+    }
     // Something new: away from in front of it.
     default: return THROWS.has(imp.kind) ? null : wedge(2 * size * reach, 1, winds ? after(kind.wind) : now);
   }
@@ -115,7 +131,7 @@ export class Threats {
   /** What showed once and was then gone from the rules: what flies, burns or was announced. */
   private heard: Threat[] = [];
   private serial = 0;
-  /** Whom a Sipcap's thread holds, and which one it is. */
+  /** Whom a tendril holds, and which enemy it is. */
   readonly tied = new Map<number, number>();
   constructor(private readonly adventure: Adventure) {}
 
@@ -135,11 +151,14 @@ export class Threats {
       }
       case 'honey': { const m = message.news as unknown as HoneyNews; if (m.t === 'fling') this.add(spot(m.to[0], m.to[1], HONEY.splash * m.size), HONEY.flies, HONEY.flies + 100, HONEY.damage); break; }
       case 'nets': { const m = message.news as unknown as NetNews; if (m.t === 'cast') this.add(spot(m.to[0], m.to[1], m.wide), m.flies, m.flies + 100, m.rock ? 6 : 15); break; }
+      case 'tendrils': {
+        const m = message.news as unknown as TendrilNews;
+        if (m.t === 'cling') this.tied.set(m.who, m.by); else if (m.t === 'loose' && this.tied.get(m.who) === m.by) this.tied.delete(m.who);
+        break;
+      }
       case 'tending': {
         const m = message.news as unknown as TendNews;
         if (m.t === 'aim') this.add(spot(m.x, m.z, m.wide), m.ms, m.ms + 100, 8);
-        else if (m.t === 'thread') this.tied.set(m.who, m.by);
-        else if (m.t === 'snap') for (const [who, by] of this.tied) if (by === m.by) this.tied.delete(who);
         break;
       }
     }
@@ -161,7 +180,7 @@ export class Threats {
     for (const p of petals) all.push({ key: `p${p.id}`, mark: { shape: 'lane', x: p.x, z: p.z, way: p.dir, long: Math.min(3.4 * (p.strong?.speed ?? BELLSTILT.petal.speed) / BELLSTILT.petal.speed, p.left), wide: hitsAt(p) }, shows: now - 1000, lands: now + 200, until: now + 700, foe: null, harm: 15 });
     for (const boss of bossesOf(adventure)) {
       const id = BOSS_IDS[boss.kind];
-      boss.dangers.forEach(({ mark, since, left }, i) => all.push({ key: since === 99 ? `w${id}:${i}` : `b${id}:${mark.shape}:${Math.round((now - since * 1000) / 100)}`, mark, shows: now - since * 1000, lands: now + left * 1000, until: now + left * 1000 + 100, foe: id, harm: 25 }));
+      boss.dangers.forEach(({ mark, since, left, swing }, i) => all.push({ key: since === 99 ? `w${id}:${i}` : `b${id}:${mark.shape}:${Math.round((now - since * 1000) / 100)}`, mark, shows: now - since * 1000, lands: now + left * 1000, until: now + left * 1000 + 100, foe: id, harm: swing ? SWINGS[boss.kind].hurts : 25, ...(swing && { swing }) }));
     }
     this.toad(all, now);
     return all;
@@ -173,9 +192,10 @@ export class Threats {
   private toad(all: Threat[], now: number) {
     const b = toadOf(this.adventure);
     if (!b || b.act === 'beaten' || b.act === 'rise' || isTucked(b.act)) return;
-    const age = b.age * STEP_MS, began = now - age, add = (mark: Mark, name: string, lands: number, harm: number, foe: number | null = TOAD_ID) => { if (began + lands * 1000 > now - 60) all.push({ key: `t${name}:${began}`, mark, shows: began, lands: began + lands * 1000, until: began + lands * 1000 + 120, foe, harm }); };
+    const age = b.age * STEP_MS, began = now - age, add = (mark: Mark, name: string, lands: number, harm: number, foe: number | null = TOAD_ID, swing = false) => { if (began + lands * 1000 > now - 60) all.push({ key: `t${name}:${began}`, mark, shows: began, lands: began + lands * 1000, until: began + lands * 1000 + 120, foe, harm, ...(swing && { swing }) }); };
     const spot = ({ x, z }: Spot, radius: number): Mark => ({ shape: 'spot', x, z, radius }), front: Mark = { shape: 'wedge', x: b.x, z: b.z, way: b.facing, radius: TOAD.slash.radius, arc: TOAD.slash.arc };
     if (b.act === 'smash') { add(spot(b.aim, TOAD.smash.radius), 'smash', TOAD.smash.lands, TOAD.smash.damage); add(spot(b.aim, TOAD.shock.reach), 'shock', TOAD.smash.lands + 0.35, TOAD.shock.damage, null); }
+    if (b.act === 'swing') add({ ...front, radius: SWINGS.wartlock.reach, arc: RUN.arc }, 'swing', RUN.lands * SWINGS.wartlock.slower, SWINGS.wartlock.hurts, TOAD_ID, true);
     if (b.act === 'slash') add(front, 'slash', TOAD.slash.lands, TOAD.slash.damage);
     if (b.act === 'double') TOAD.double.lands.forEach((lands, i) => add(front, `double${i}`, lands, TOAD.double.damage));
     if (b.act === 'fire') for (const { to } of b.balls.filter(f => f.stopped)) add(spot(to, TOAD.fire.blast), `ball${Math.round(to.x * 9)}`, TOAD.fire.lands + 0.3, TOAD.fire.damage, null);

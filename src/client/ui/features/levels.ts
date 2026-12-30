@@ -3,13 +3,12 @@ import type { LevelNews, LevelUpNews } from '../../../rules/features/levels';
 import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
 import { hasUsed, hearLevels, shrineFor, standingOf } from '../../levels';
-import { LEVEL_LOOK } from '../../level-look';
 import { canSew } from '../../sewing';
 import { LevelUp } from '../level-up';
 import { moments } from '../moments';
 import { MORE_TIPS } from '../tip';
-import { cookbook } from '../cooking-page';
-import { cookLevel } from '../../../rules/cooks';
+import { learned } from '../../skills';
+import { levelAt } from '../../../rules/professions';
 import { effectLines } from '../effect';
 import { yourFace } from './you';
 import './levels.css';
@@ -46,7 +45,7 @@ export const levels: StartScreen = app => {
   const later = () => (canSew(game) ? '' : ' It waits until you have a needle.');
   MORE_TIPS.set('level', () => {
     const { level, have, needs, ready, top } = standingOf(game), kind = top ? 'Highest level' : ready > 1 ? `${ready} levels ready` : `${have} of ${needs} XP`;
-    return `<div class="tip-text"><h2>Level ${level}</h2><p class="kind"><span>${kind}</span></p>${top ? effectLines([{ does: { k: 'use', use: 'shrines' } }]) : effectLines([{ does: { k: 'use', use: 'levels' } }, { does: { k: 'use', use: 'pocket', many: 1 } }])}${game.gear ? `<p class="kind"><span>Cooking level ${cookLevel(cookbook.learned)}</span></p>` : ''}</div>`;
+    return `<div class="tip-text"><h2>Level ${level}</h2><p class="kind"><span>${kind}</span></p>${top ? effectLines([{ does: { k: 'use', use: 'shrines' } }]) : effectLines([{ does: { k: 'use', use: 'levels' } }, { does: { k: 'use', use: 'pocket', many: 1 } }])}${game.gear ? `<p class="kind"><span>Cooking level ${levelAt('cooking', learned.cooking)}</span></p>` : ''}</div>`;
   });
   const levelUp = () => { if (near) app.ask('levels', { shrine: near.id }); };
   button.addEventListener('click', () => { button.blur(); levelUp(); });
@@ -57,7 +56,7 @@ export const levels: StartScreen = app => {
     if (hides) return null;
     const { x, z } = game.position, fight = fightOf(game);
     let best: Thing | null = null, far = REACH;
-    for (const thing of game.land.ofKind('shrine')) { const d = Math.hypot(thing.x - x, thing.z - z); if (d < far) { best = thing; far = d; } }
+    for (const thing of game.land.ofKind('shrine')) { const d = Math.hypot(thing.x - x, thing.z - z); if (d < far && game.land.reaches(game.position, thing)) { best = thing; far = d; } }
     return best && !fight.isDown && !fight.nearest(x, z, ANGRY, true) ? best : null;
   }
   const canUse = (shrine: Thing) => !hasUsed(game, shrine) && standingOf(game).ready > 0;
@@ -69,14 +68,14 @@ export const levels: StartScreen = app => {
     side().append(more);
   }
   return {
-    welcome() { newer.forget(); newAt = gotAt = -Infinity; },
+    welcome() { newer.stop(); newAt = gotAt = -Infinity; },
     news(news) {
       if ('up' in (news as object)) {
         const { up, level, shrine } = news as LevelUpNews;
         if (up !== game.me?.id) return;
         const at = game.land.things.get(shrine);
         // Without a needle there is no patchwork to show yet.
-        if (LEVEL_LOOK.is !== 'today' && canSew(game) && at) { newer.begin(level, at); justUsed = shrine; newAt = performance.now(); return; }
+        if (canSew(game) && at) { newer.begin(level, at); justUsed = shrine; newAt = performance.now(); return; }
         moments.tell({ title: `Level ${level}!`, rows: [{ picture: RING, name: '+1 pocket', text: canSew(game) ? undefined : 'Saved until you have a needle' }] });
         newAt = performance.now();
         return;

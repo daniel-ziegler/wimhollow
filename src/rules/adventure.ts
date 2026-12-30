@@ -6,9 +6,11 @@ import { FEATURES, type Feature, type FeatureName } from './features';
 import { settled, slotsOf } from './features/bag';
 import { isEachOwn } from './cave';
 import { isKeyOnOwn, isOnOwn } from './features/guide-steps';
+import { needsPlanter } from './features/farming';
 import { leave } from './features/storage';
 import type { GoneId } from './gone-items';
-import { holds, isRecipeId, listItems, isPast, RECIPES, roomFor, type ItemId, type Items, type RecipeId } from './items';
+import { isGathering } from './gathers';
+import { holds, isRecipeId, isRecipeOnTrial, listItems, isPast, RECIPES, roomFor, type ItemId, type Items, type RecipeId } from './items';
 import type { Cleared, Land } from './land';
 import { isPatch } from './patchwork';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
@@ -156,18 +158,23 @@ export class Adventure {
   knows(recipe: RecipeId) { return this.recipes.has(recipe) && !isPast(recipe); }
   /** Also of a recipe that the newer kind of gear left out. Only for older-gear.ts. */
   knew(recipe: RecipeId) { return this.recipes.has(recipe); }
-  /** Teaches the group, which is everyone but those who still go along the longer first trail by themselves. Returns false if they knew it already. */
-  learn(recipe: RecipeId): boolean {
+  /** Teaches the group, which is everyone but those who still go along the longer first trail by themselves. by: whose find it was, if it wasn't everyone's, so that only they get the big card. Returns false if they knew it already. */
+  learn(recipe: RecipeId, by: readonly Player[] = []): boolean {
+    if (!this.has(recipe)) return false;
     if (this.isOwn(recipe)) {
       const keys = new Set([...this.known, ...[...this.players.values()].map(p => this.key(p))]);
-      return [...keys].filter(key => !isKeyOnOwn(this, key) && this.learnOwn(key, recipe)).length > 0;
+      return [...keys].filter(key => !isKeyOnOwn(this, key) && this.learnOwn(key, recipe, by)).length > 0;
     }
     if (!this.hasNew(recipe)) return false;
-    if (!this.intro) this.host.tell({ t: 'learned', recipe });
+    if (!this.intro && !by.length) this.host.tell({ t: 'learned', recipe });
     // Whoever knows it from a puzzle of their own isn't told again.
-    else for (const player of this.players.values()) if (!isOnOwn(this, player) && !(isEachOwn(this) && this.ownRecipes(this.key(player)).includes(recipe))) this.host.tell({ t: 'learned', recipe }, player);
+    else for (const player of this.players.values()) if (!isOnOwn(this, player) && !(isEachOwn(this) && this.ownRecipes(this.key(player)).includes(recipe))) this.host.tell({ t: 'learned', recipe, ...this.finderFor(player, by) }, player);
     return true;
   }
+  /** For a message to this person about something that these found: whose find it was, or nothing if it is their own or nobody's. */
+  finderFor(player: Player, by: readonly Player[]): { by?: number } { return by.length && !by.includes(player) ? { by: by[0]!.id } : {}; }
+  /** Some recipes are only there where gathering is on trial. */
+  private has(recipe: RecipeId): boolean { return !isRecipeOnTrial(recipe) || isGathering(this); }
   private hasNew(recipe: RecipeId): boolean {
     if (this.recipes.has(recipe)) return false;
     this.recipes.add(recipe);
@@ -176,11 +183,11 @@ export class Adventure {
   }
   /** Whether everyone learns this one by themselves, in worlds with gear: patches come at each person's own pace (patch-order.ts), so whoever joins late doesn't get all of them at once. The group's recipes have it too, once anyone knows it. */
   private isOwn(recipe: RecipeId) { return this.gear && isPatch(RECIPES[recipe].makes); }
-  private learnOwn(key: string, recipe: RecipeId): boolean {
+  private learnOwn(key: string, recipe: RecipeId, by: readonly Player[] = []): boolean {
     this.hasNew(recipe);
     if (this.ownRecipes(key).includes(recipe)) return false;
     this.keepOwn(key, [recipe]);
-    for (const player of this.players.values()) if (this.key(player) === key) this.host.tell({ t: 'learned', recipe }, player);
+    for (const player of this.players.values()) if (this.key(player) === key) this.host.tell({ t: 'learned', recipe, ...this.finderFor(player, by) }, player);
     return true;
   }
   /** What this person knows: the group's recipes, their own patches and what their own puzzles taught them (`isEachOwn`), or only their own while they go along the longer first trail by themselves. */
@@ -192,7 +199,8 @@ export class Adventure {
   hasLearned(player: Player, recipe: RecipeId) { return isOnOwn(this, player) || this.isOwn(recipe) ? this.ownRecipes(this.key(player)).includes(recipe) && !isPast(recipe) : this.knows(recipe) || (isEachOwn(this) && this.ownRecipes(this.key(player)).includes(recipe) && !isPast(recipe)); }
   /** Teaches this person alone while they go by themselves, where everyone's puzzles are their own (`isEachOwn`), and always with patches. Otherwise the group. */
   learnFor(player: Player, recipe: RecipeId): boolean {
-    if (!isOnOwn(this, player) && (!isEachOwn(this) || this.isOwn(recipe))) return this.isOwn(recipe) ? this.learnOwn(this.key(player), recipe) : this.learn(recipe);
+    if (!this.has(recipe)) return false;
+    if (!isOnOwn(this, player) && (!isEachOwn(this) || this.isOwn(recipe))) return this.isOwn(recipe) ? this.learnOwn(this.key(player), recipe) : this.learn(recipe, [player]);
     if (this.hasLearned(player, recipe)) return false;
     this.keepOwn(this.key(player), [recipe]);
     this.host.tell({ t: 'learned', recipe }, player);
@@ -312,7 +320,7 @@ export class Adventure {
       case 'use': {
         const thing = this.things.get(message.id);
         // Someone else may have been quicker, or it is just out of reach here. Neither needs a message.
-        if (!thing || useWord(thing) === null || farToUse(thing, player) > USE_REACH + USE_SLACK) return;
+        if (!thing || useWord(thing) === null || farToUse(thing, player) > USE_REACH + USE_SLACK || !this.land.reaches(player, thing)) return;
         const users = this.features.filter(f => f.use?.[thing.kind]);
         for (const feature of users) this.guarded(feature, `use ${thing.kind}`, () => feature.use![thing.kind]!(this, player, thing));
         if (!users.length) this.say(player, 'This does nothing yet.');
@@ -323,6 +331,7 @@ export class Adventure {
         const { item, x, z } = message;
         if (!holds(this.bag(player), { [item]: 1 })) return;
         if (Math.hypot(x - player.x, z - player.z) > USE_REACH + USE_SLACK) { this.say(player, 'That’s too far away. Walk closer.'); return; }
+        if (needsPlanter(item, this.gear) && !this.land.reaches(player, { x, z })) { this.say(player, 'You can’t reach it through a wall.'); return; }
         const users = this.features.filter(f => f.useItem?.[item]);
         for (const feature of users) this.guarded(feature, `useItem ${item}`, () => feature.useItem![item]!(this, player, { x, z }));
         if (!users.length) this.say(player, 'This does nothing yet.');

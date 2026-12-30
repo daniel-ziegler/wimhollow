@@ -2,8 +2,8 @@
 // they attack is in kinds/fleecer.ts, oompaw.ts and moletain.ts.
 import type { Adventure } from '../adventure';
 import { STEP_MS } from '../config';
-import { addFoe, canBeHurt, impsIn, hurtPlayer, removeFoe } from './combat';
-import { CRAGS, cragsIn, stoneAt, tell, type Blast, type Stone } from './crag-stones';
+import { addFoe, canBeHurt, impsIn, isDown, hurtPlayer, removeFoe } from './combat';
+import { CRAGS, cragsIn, stoneAt, tell, wakeUp, type Blast, type Stone } from './crag-stones';
 import type { Feature } from './feature';
 import { BLAST, besideLine } from './horn-blast';
 import { kindOf } from './kinds';
@@ -54,9 +54,12 @@ export const crags: Feature = {
     const here = cragsIn(adventure), { now } = adventure;
     for (const s of here.stones) tell(adventure, { t: 'stone', id: s.id, x: s.x, z: s.z, in: s.rises - now, left: s.ends - now }, player);
     for (const [by, { x, z }] of here.coats) tell(adventure, { t: 'coat', by, at: [tidy(x), tidy(z)] }, player);
+    for (const [who, { until, pace }] of here.numb) tell(adventure, { t: 'numb', who: who.id, left: until - now, pace }, player);
   },
+  left(adventure, player) { wakeUp(adventure, player); },
   step(adventure) {
     const here = cragsIn(adventure), { now } = adventure, { land } = adventure;
+    for (const [who, { until }] of [...here.numb]) if (now >= until || isDown(adventure, who)) wakeUp(adventure, who);
     if (here.coats.size) { const all = new Set(impsIn(adventure).values()); for (const [id, coat] of here.coats) if (!all.has(coat.by)) { here.coats.delete(id); tell(adventure, { t: 'coat', by: id, at: null }); } }
     here.peaks = [...impsIn(adventure).values()].filter(o => o.kind === 'moletain' && !isUnder(o.state) && o.state !== 'dead').map(({ x, z, state }) => ({ x, z, radius: PEAK_WIDE, raises: state === 'emerge' || state === 'wind' || state === 'slap' }));
     here.blasts = here.blasts.filter(blast => fly(adventure, blast));

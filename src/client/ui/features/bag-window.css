@@ -55,11 +55,13 @@
 #hud #bag .sorts button:hover { background: var(--t2); }
 #hud #bag .sorts [aria-pressed="true"] { background: var(--button-top); color: var(--ink); }
 #bag .with-gear .pocket em { left: calc(-6 * var(--p)); right: auto; top: calc(-9 * var(--p)); padding: 0 .4rem; background: var(--gold2); font-size: .68rem; line-height: 1.3; }
-/* What the chosen tab isn't about: gray, and below a line, but as usable as ever. */
+/* What the chosen tab or the search isn't about: gray, and below a line, but as usable as ever. */
+#bag .with-gear .pockets > .nothing { grid-column: 1 / -1; margin: .3rem 0; color: var(--t3); font-weight: 800; }
 #hud .with-gear .pockets > h3 { grid-column: 1 / -1; display: flex; align-items: center; gap: .7em; margin: .1rem 0 0; font: 600 .92rem/1.1 Fredoka, sans-serif; color: var(--t3); }
 #hud .with-gear .pockets > h3::after { content: ""; flex: 1; border-top: 1px dashed var(--t2); }
-#bag .pocket.other:not(:hover, :focus-visible) { background: #2b4f5c; box-shadow: inset 0 calc(15 * var(--p)) 0 #3d6470, inset 0 calc(18 * var(--p)) 0 var(--ink); }
+#bag .pocket.other:not(:hover, :focus-visible) { background: #214653; box-shadow: none; }
 #bag .pocket.other:not(:hover, :focus-visible) > * { opacity: .5; filter: grayscale(1); }
+#bag .pocket.other:not(:hover, :focus-visible) > img { opacity: .25; }
 #bag .with-gear .pockets > :is(button, .none) + h3 { margin-top: .5rem; }
 /* What an open chest doesn't take. */
 #bag .pocket.stays { background: #2b4f5c; box-shadow: inset 0 calc(15 * var(--p)) 0 #3d6470, inset 0 calc(18 * var(--p)) 0 var(--ink); }
@@ -157,3 +159,10 @@
 #hud #bag .seeds .pocket.none { border-color: #7d5738 !important; background: #96693f; box-shadow: inset 0 calc(15 * var(--p)) 0 #a07146, inset 0 calc(18 * var(--p)) 0 #7d5738; }
 #hud #bag .seeds .pocket > span:not(.no-picture) { letter-spacing: -.025em; }
 #hud #bag .seeds .pocket::after { border-color: #dcb27a; }
+/* The gatherer's bag: the same pouch in green cloth, with pockets as small as those of the seed bag. */
+#hud #bag .gather-bag { background: linear-gradient(#a9c490 2.15rem, var(--ink) 2.15rem, var(--ink) calc(2.15rem + 2px), #6f8f62 calc(2.15rem + 2px)); }
+#hud #bag .gather-bag > h3 > :is(img, .no-picture) { flex: none; width: 1.9rem; height: 1.9rem; }
+#hud #bag .gather-bag > h3 .n { font-size: .95rem; }
+#hud #bag .gather-bag > h3 .full { color: #a3341f; }
+#hud #bag .gathered { --p: calc(var(--pocket) * .84); display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(180 * var(--p)), 1fr)); gap: 6px; }
+#hud #bag .gathered .pocket { height: calc(190 * var(--p)); }

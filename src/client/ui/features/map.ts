@@ -129,7 +129,8 @@ export const map: StartScreen = app => {
     if (picture?.map !== land) picture = null;
     const over = () => game.land.map !== land || done(), show = (made: MapPicture) => { picture = made; made.reveal(shownOf()); if (!WHOLE) made.reveal(hintsOf(land)); drawnAt = 0; };
     // A test link or a stage opens without waiting for it: the map fills in a few seconds later. So does whoever is new, because the map is hidden while they pick their look.
-    const paint = () => { if (QUICK || exploredOf(game).size <= FEW) gently(MapPicture.slowly(land, pathed), show, () => over() || pathed !== asked); else ahead(() => { if (!over()) show(new MapPicture(land, pathed)); }); }, asked = pathed;
+    // While people play it is never painted at once, because that stops the game for up to two seconds. The first win over the Wartlock did that to everyone, for the path that it opens. The old picture stays until the new one is done.
+    const paint = () => { if (QUICK || exploredOf(game).size <= FEW || !document.getElementById('loading')) gently(MapPicture.slowly(land, pathed, shownOf), show, () => over() || pathed !== asked); else ahead(() => { if (!over()) { const made = new MapPicture(land, pathed); made.reveal(shownOf()); show(made); } }); }, asked = pathed;
     if (land.mountain) void groundReady(land).then(paint); else paint();
   }
   function grow(to: boolean) {
@@ -311,9 +312,11 @@ export const map: StartScreen = app => {
     // Fewer icons are easier to read, so one that would lie on another isn't drawn.
     for (const place of places) {
       const p = inside(spot(place), place.boss ? 14 : 11);
+      // Finds show only around you, on the big map too.
+      if (p.out && place.small) continue;
       // The small map shows only what is in its range, bosses too, and where you should go now. The big one shows them all until you zoom in.
       if (p.out && (!big || bigZoom > 1) && !place.wanted) continue;
-      const wide = 24 * (place.boss || place.go ? 1.1 : 0.85) * (big ? 1.15 : 0.9) * small * less;
+      const wide = 24 * (place.boss || place.go ? 1.1 : place.small ? 0.6 : 0.85) * (big ? 1.15 : 0.9) * small * less;
       if (shown.some(o => Math.hypot(o.x - p.x, o.y - p.y) < (o.wide + wide) * (WHOLE && big ? 0.34 : 0.42))) continue;
       shown.push({ place, x: p.x, y: p.y, wide });
     }

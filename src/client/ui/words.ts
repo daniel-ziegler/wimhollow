@@ -1,9 +1,10 @@
 // The game's own words, and what each means. This is the only place that explains them: they are underlined in every tooltip, and holding Control or C there shows what they mean.
 // To add one, give it a line in WORDS. Every text that has it gets the line and the explanation by itself. What stacks do comes from the rules (stateEffects). How to write a definition is in docs/guide/texts.md.
-import { FLOW, RELEASES } from '../../rules/spirit';
+import { RELEASES } from '../../rules/spirit';
 import { ELEMENTALS } from '../../rules/elementals';
 import { FIRE, LIFE } from '../../rules/features/elements';
 import { GRUDGE, TAUNT } from '../../rules/features/grudges';
+import { COMBAT } from '../../rules/features/in-combat';
 import { KEEN } from '../../rules/features/keen';
 import { GUARD, lessBy } from '../../rules/features/shield';
 import { SPIRIT } from '../../rules/spirit';
@@ -27,15 +28,15 @@ const pct = (part: number) => `<span class="num">${Math.round(part * 100)}%</spa
 const GRUDGES: Effect[] = [{ when: 'hit', does: { k: 'grudge', much: GRUDGE.damage, per: 'damage' } }, { when: 'heal', does: { k: 'grudge', much: GRUDGE.heal, per: 'health' } }, { when: 'block', does: { k: 'grudge', much: GRUDGE.block } }];
 export const WORDS = {
   // What sets something off. Each of these words stands in WHENS in effect.ts too.
-  on_hit: { name: 'On Hit', find: 'on hit', means: rule(`Every hit of a Combo, for each enemy it hits. Finishers and Right Clicks count too.`) },
+  on_hit: { name: 'On Hit', find: 'on hit', means: rule('By attacks (left click) and by the Ability of your weapon (Right Click), for each enemy they hit.') },
   // What counts as one is in features/chains.ts, tags.ts and larder.ts, which all count the same way.
-  weapon_hit: { name: 'Weapon Hit', find: 'weapon hits?', capital: true, means: rule('A hit of your weapon on any enemy. Right Clicks count too.', `Counts as ${num(1)}, however many enemies it hits at once.`, 'Ghosts, Burn and other gear don’t count.') },
+  weapon_hit: { name: 'Weapon Hit', find: 'weapon hits?', capital: true, means: rule('An attack or a Right Click that hits any enemy.', `Counts as ${num(1)}, however many enemies it hits at once.`, 'Ghosts, Burn and other gear don’t count.') },
   finisher: { name: 'Finisher', find: 'finishers?', means: rule('The last hit of a Combo.') },
-  // Everything that sets off a patch at its green arrow, and nothing else: whatever is only a part of this, such as the cooldown of the right click, says so itself.
-  special: { name: 'Special', find: 'specials?', capital: true, means: rule(`Weapon: ${WHENS.finisher} or ${WHENS.right}`, 'Boots: Dash', 'Pendant: Shift', 'Shield: Perfect Block') },
-  trigger: { name: 'On Trigger', find: 'on trigger|triggers?', means: rule('By the Special of the gear behind the patch, or by a patch that points at it.') },
+  // Tobias calls the left click an attack, whose blows are hits, and everything else an ability. This is what sets off a patch at its green arrow, and nothing else, so it names the Finisher too, which does that although it is an attack. Whatever is only a part of this, such as the cooldown of the right click, says so itself.
+  special: { name: 'Ability', find: 'abilit(?:y|ies)', capital: true, means: rule(`Weapon: ${WHENS.right}`, 'Boots: Dash', 'Pendant: Shift', 'Shield: Perfect Block', `Patches also count a ${WHENS.finisher} as one.`) },
+  trigger: { name: 'On Trigger', find: 'on trigger|triggers?', means: rule('By the Ability of the gear behind the patch, or by a patch that points at it.') },
   combo: { name: 'Combo', find: 'combos?', means: rule('All hits of a weapon in a row, while you hold the button.') },
-  fight: { name: 'In Combat', find: 'in combat', means: rule(`From your first hit, given or taken, until ${time(FLOW.fight)} after the last one.`) },
+  fight: { name: 'In Combat', find: 'in combat', means: rule('While an enemy is after you or a friend close by.', `Lasts ${time(COMBAT.lasts)} longer.`) },
   // What is on an enemy.
   burn: { name: 'Burn', state: 'fire', find: 'burn(?:s|ing)?', get means() { return SPIRIT.on ? state('fire', '').means : rule(`More damage in ${FIRE.bites} parts over ${time(FIRE.bites * FIRE.every)}.`); } },
   charge: state('lightning', 'charge', true), life_spirit: state('life', 'life spirit'), gust: state('wind', 'gust', true), shadow: state('shadow', 'shadow(?! patch| tag)', true), glow: state('radiance', 'glow', true),

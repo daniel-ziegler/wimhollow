@@ -1,5 +1,6 @@
 // What this browser believes about the fight: imps a moment behind, and your own punches at once.
 // view/features/combat.ts draws it, and ui/features/combat.ts has the hearts and buttons.
+import type { Source } from '../rules/features/sources';
 import { isItemId, isShield, lacksQuiver } from '../rules/items';
 import { alongLine, chainOf, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, STRETCH, FROM_DASH, type Kept, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches } from '../rules/features/blade-way';
@@ -17,11 +18,12 @@ import { isRank } from '../rules/features/kinds/ranks';
 import type { BossKind } from '../rules/features/bosses';
 import { PLAYER_RADIUS, PULL, STEP_MS } from '../rules/config';
 import type { ItemId } from '../rules/items';
+import type { Energy } from '../rules/spirit';
 import { bladeWay, DRAWN, passes, SPIN, turnsOf } from '../rules/features/twirl';
 import { roam } from '../rules/features/kinds/roomy';
+import { alongThrow, endOf } from '../rules/features/kinds/thrown';
 import { wideAt } from '../rules/features/cloud-staff';
 import { meansFull, snapsTo, STAFF } from '../rules/features/healing';
-import { alongThrow, endOf } from '../rules/features/kinds/thrown';
 import { elementsOf } from './elements';
 import { Behind } from './behind';
 import { dashOf } from './dash';
@@ -78,7 +80,7 @@ const CHARGING = 0.5, RUSHING = 0;
 const TRUST = 700;
 
 /** A throw that this browser shows by itself, from the moment of the hit on. ends: when it is over by the server's clock, once the server has said so. flies: see Throw. */
-interface Flung { from: { x: number; z: number }; to: { x: number; z: number }; at: number; ms: number; flies: boolean; ends: number | null }
+interface Flung { from: { x: number; z: number }; to: { x: number; z: number }; at: number; ms: number; flies: boolean; ends: number | null; /** Through the air, so many tiles high in the middle, and turning over once. */ high?: number }
 /** So long a throw waits for the server's word before it is taken back, and how soon a difference between the two is gone, in milliseconds. */
 const FLUNG = { waits: 700, eases: 90, /** How far apart the two may end, in tiles. */ lets: 0.8 };
 interface Sample { at: number; x: number; z: number; facing: number; state: ImpState; since: number; hp: number; mad: boolean; form: number; /** Whom it is after, or 0. */ after: number; /** Wind slows what it does now down to this part. */ held: number }
@@ -91,6 +93,7 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   hitAt: number; hitDir: number; /** Who hit it last. */ hitBy?: number;
   /** That blow neither pushed it nor stopped it, as with fire and lightning. */ gentle?: boolean;
   /** It looks hurt, whatever it does. */ wince?: boolean;
+  /** Only in what a figure is given to draw: how much it gives way to blows, from 0 to 1, and when it last got white. `hitAt` is then the last blow that moved it (view/features/reacts.ts). */ soft?: number; litAt?: number;
   /** A hit throws it, before the server's picture of that is here. off: how far it is drawn from where it should be, which goes away quickly. */ flung?: Flung | undefined; off?: { x: number; z: number };
   /** Whether this world has gear, where some kinds are stronger. */ gear?: boolean;
   /** When something other than a blow set it on someone. */ startledAt?: number;
@@ -126,8 +129,8 @@ export type Happening =
   /** You wanted to shoot, but have no quiver on. */
   | { t: 'no-arrows'; who: number }
   | { t: 'dash'; who: number }
-  /** Thorns come up in a line, see view/features/greatsword.ts. */
-  | { t: 'rift'; by: number; x: number; z: number; dir: number; /** Which of them, from 0, where the blade went in. */ n: number }
+  /** The Wooden Greatsword digs up whoever stands there, and they come down again, see view/features/greatsword.ts. many: how many it lifts, or fall together. */
+  | { t: 'scooped' | 'crashed'; by: number; x: number; z: number; dir: number; many: number }
   /** What the second tier does on top: a feather leaves, a hammer rings, a wave or a ring of light leaves a staff, the tip of a spear hits here, and lightning leaves a staff, leaps from it or gathers in it. See view/features/tiers.ts. */
   | { t: 'feather' | 'toll' | 'wave' | 'tip' | 'bolt' | 'blast' | 'shot' | 'lands' | 'charged' | 'pours'; by: number; x: number; z: number; dir: number; n: number }
   /** Someone comes down with a Kettle Drum, see view/features/energy.ts. */
@@ -154,6 +157,8 @@ export type Happening =
   | { t: 'pulse'; who: number; n: number }
   /** It is on and finds nobody, so that nothing comes out of it. part: 1 as it begins, and less while it goes on. */
   | { t: 'fizzle'; who: number; part: number }
+  /** Shift lets the energy of a pendant go. again: a Surge waits already. */
+  | { t: 'release'; who: number; kind: Energy; again: boolean }
   /** A fireball that someone threw goes off. */
   | { t: 'boom'; x: number; z: number }
   /** Something heavy comes down. */
@@ -168,9 +173,10 @@ export type Happening =
   | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot' | 'stunned' | 'crouch' | 'spring' | 'snarl' | 'snap' | 'peel' | 'brace' | 'toot' | 'blow' | 'plug' | 'topple' | 'emerge' | 'slap' | 'dive' | 'dizzy'); kind: ImpKind; x: number; z: number };
 
 /** Health that somebody took from an enemy, for the numbers over it (ui/features/damage.ts). extra: it came on top of a blow, such as a burn. last: with the last move of a combo, or a special. */
-export interface Harm { who: number | 'boss'; by: number; much: number; x: number; z: number; extra: boolean; last: boolean }
+export interface Harm { who: number | 'boss'; by: number; much: number; x: number; z: number; extra: boolean; last: boolean; /** What did it, see rules/features/sources.ts. */ from: Source }
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
+const sourceIn = (m: Record<string, unknown>): Source => (typeof m.from === 'string' ? m.from as Source : m.extra ? 'patch' : 'swing');
 const weaponIn = (m: Record<string, unknown>): WeaponName => (isWeapon(m.weapon) ? m.weapon : 'fists');
 
 export class Fight {
@@ -207,8 +213,8 @@ export class Fight {
   most: number = HERO.health;
   /** When each person was last hurt, and which way it pushed them. */
   readonly hurts = new Map<number, { at: number; dir: number }>();
-  /** When you were last in a fight: you hurt an enemy or were hurt, one was after you, or a boss fought near you. A swing at nothing, a tree or a rock doesn't count. */
-  private foughtAt = -1e9;
+  /** Whether you are in combat: an enemy is after you or a friend close by, or was until a moment ago. Only the server decides it (rules/features/in-combat.ts). */
+  inCombat = false;
   /** Until when nothing can hurt you, by this browser's clock. */
   safeUntil = 0;
   happened: Happening[] = [];
@@ -365,7 +371,7 @@ export class Fight {
   get isDown() { return this.down.has(this.game.you); }
   get serverNow() { return this.now + (this.offset ?? 0); }
 
-  welcome() { this.lent = null; this.channel = false; this.charging.clear(); this.pouring.clear(); this.away.clear(); this.awaited.clear(); this.flurry = null; this.held = null; this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.fell.clear(); this.woke.clear(); this.flights.clear(); this.answerUntil = -1e9; this.armed.clear(); this.built.clear(); this.raised = new Set(); this.pressed.until = -1e9; this.foughtAt = -1e9; this.tauntAt = 0; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.kept = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; this.harm_ = []; for (const p of this.game.people.values()) p.pose = null; }
+  welcome() { this.lent = null; this.channel = false; this.charging.clear(); this.pouring.clear(); this.away.clear(); this.awaited.clear(); this.flurry = null; this.held = null; this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.fell.clear(); this.woke.clear(); this.flights.clear(); this.answerUntil = -1e9; this.armed.clear(); this.built.clear(); this.raised = new Set(); this.pressed.until = -1e9; this.inCombat = false; this.tauntAt = 0; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.kept = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; this.harm_ = []; for (const p of this.game.people.values()) p.pose = null; }
 
   receive(news: unknown, now: number) {
     if (typeof news !== 'object' || news === null) return;
@@ -388,12 +394,14 @@ export class Fight {
       if (!imp) return;
       if (mine && !mine.checked && !mine.met?.has(imp.id) && m.far !== true) { this.answers.push(m); return; }
       imp.hp = num(m.hp);
-      this.harm(imp.id, num(m.by), num(m.did), imp, m.far === true, m.extra === true);
+      this.harm(imp.id, num(m.by), num(m.did), imp, m.far === true, m.extra === true, sourceIn(m));
       // Of a spin, each turn shows, and most of them your own screen has seen already.
       // Your swings were shown already when they landed, but nobody saw an arrow's hit before this news. Two that land together are one.
       const arrow = m.far === true && m.extra !== true && kinOf(this.weaponOf(num(m.by))) === 'willow_bow';
+      // Each cut of a thrown sickle is one of its own.
+      const cuts = m.far === true && m.extra !== true && this.weaponOf(num(m.by)) === 'harvest_sickle';
       imp.hitBy = num(m.by);
-      if (m.by !== you || now - imp.hitAt > (arrow ? 60 : mine?.turns ? Math.max(200, 0.7 * moveIn(mine.weapon, mine.move).time / mine.turns) : 500)) this.mark(imp, num(m.dir), num(m.by), now, m.far === true);
+      if (m.by !== you || now - imp.hitAt > (arrow ? 60 : cuts ? -1 : mine?.turns ? Math.max(200, 0.7 * moveIn(mine.weapon, mine.move).time / mine.turns) : 500)) this.mark(imp, num(m.dir), num(m.by), now, m.far === true);
       this.flingAs(imp, m, now);
       if (!imp.hp && m.by === you && (m.far === true ? kinOf(this.weapon) === 'willow_bow' || this.isAway(you) : this.busy(you, now)) && !mine?.turns && !this.hunted(you, this.game.position.x, this.game.position.z) && !this.nearest(this.game.position.x, this.game.position.z, LAST.alone, true)) this.slowed = LAST.long;
       if (!imp.hp) this.news_.push({ t: 'beaten', by: num(m.by), imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir: num(m.dir), weapon: this.weaponOf(num(m.by)) });
@@ -401,23 +409,24 @@ export class Fight {
       for (const id of m.startled) { const imp = this.imps.get(num(id)); if (imp) imp.startledAt = now; }
     } else if ('stung' in m) {
       const imp = this.imps.get(num(m.stung));
-      if (imp) this.harm(imp.id, num(m.by), num(m.did), imp, true, true);
+      if (imp) this.harm(imp.id, num(m.by), num(m.did), imp, true, true, sourceIn(m));
     } else if ('bit' in m) {
       const who = num(m.bit), health = num(m.health);
       this.hurts.set(who, { at: now, dir: num(m.dir) });
-      if (who === you) { this.foughtAt = now; this.health = health; this.safeUntil = now + HERO.safe; if (!this.pairs) this.wish = null; /* The second slash of a pair still comes. */ this.stop = { left: OUCH, imps: [] }; }
+      if (who === you) { this.health = health; this.safeUntil = now + HERO.safe; if (!this.pairs) this.wish = null; /* The second slash of a pair still comes. */ this.stop = { left: OUCH, imps: [] }; }
       if (!health) { this.down.add(who); this.fell.set(who, now); }
       this.news_.push({ t: health ? 'bit' : 'fell', who, dir: num(m.dir), did: num(m.did) });
     } else if ('drained' in m) {
       const who = num(m.drained), health = num(m.health);
-      if (who === you) { this.foughtAt = now; this.health = health; }
+      if (who === you) this.health = health;
       if (!health) { this.down.add(who); this.fell.set(who, now); this.news_.push({ t: 'fell', who, dir: 0 }); }
     } else if ('woke' in m) {
       const who = num(m.woke);
       this.down.delete(who); this.woke.set(who, now);
-      if (who === you) { this.foughtAt = -1e9; this.health = num(m.health); this.safeUntil = now + HERO.safeAwake; }
+      if (who === you) { this.health = num(m.health); this.safeUntil = now + HERO.safeAwake; }
       this.news_.push({ t: 'woke', who });
     } else if ('tuft' in m) this.news_.push({ t: 'tuft', who: num(m.tuft), x: num(m.x), z: num(m.z), item: isItemId(m.item) ? m.item : 'thistle_tuft' });
+    else if ('fights' in m) this.inCombat = m.fights === true;
     else if ('most' in m) { this.health = num(m.health); this.most = num(m.most); if (m.down === true) this.down.add(you); else this.down.delete(you); }
   }
 
@@ -438,7 +447,6 @@ export class Fight {
   }
 
   private mark(imp: SeenImp, dir: number, by: number, now: number, far = false, /** It is the last one of a swing that hit several. */ last = false) {
-    if (by === this.game.you) this.foughtAt = now;
     // A kind that is hard on this side takes no harm. The blade swings on.
     const { damage, push } = this.blowOf(by);
     if (kindOf(imp).takes?.(imp, dir, { damage, push, far }) === 0) { imp.hitAt = now; imp.hitDir = dir; this.news_.push({ t: 'clink', by, x: imp.x - Math.sin(dir) * kindOf(imp).target, z: imp.z - Math.cos(dir) * kindOf(imp).target, dir, weapon: this.weaponOf(by), heavy: false, sparks: !far }); return; }
@@ -449,6 +457,8 @@ export class Fight {
     if (goes) this.fling(imp, endOf(this.game.land, imp, dir, goes.tiles), goes.ms, goes.flies, now, null);
   }
   private fling(imp: SeenImp, { x, z }: { x: number; z: number }, ms: number, flies: boolean, now: number, ends: number | null) { delete imp.off; imp.flung = { from: { x: imp.x, z: imp.z }, to: { x, z }, at: now, ms, flies, ends }; }
+  /** Somebody tossed it over their head. ends: by the server's clock. */
+  tossed(id: number, to: { x: number; z: number }, ms: number, ends: number, high: number) { const imp = this.imps.get(id); if (imp) { this.fling(imp, to, ms, false, this.now, ends); imp.flung!.high = high; } }
   /** The server says where a hit throws it. If your screen shows that throw already, it only ends in the server's place. */
   private flingAs(imp: SeenImp, m: Record<string, unknown>, now: number) {
     if (!Array.isArray(m.to)) return;
@@ -481,8 +491,7 @@ export class Fight {
     } else this.lag = Math.max(0, this.lag - elapsedMs * 0.6);
     const at = this.serverNow - BEHIND - this.behind.extra - this.lag;
     for (const imp of this.imps.values()) this.show(imp, at, elapsedMs);
-    const { you, position: { x, z } } = this.game;
-    if (this.chased(you) || (!this.boss?.resting && this.bossWithin(x, z))) this.foughtAt = now;
+    const { you } = this.game;
     for (const [who, swing] of this.swings) {
       const move = this.moveOf(swing);
       // The point stays out until the dash is over, and only then the blow lands.
@@ -589,7 +598,7 @@ export class Fight {
     imp.z = from.z + ((to?.z ?? from.z) - from.z) * share;
     const { flung } = imp;
     if (flung) {
-      const t = this.now - flung.at, over = flung.ends === null ? t > FLUNG.waits : at >= flung.ends, here = alongThrow(flung.from, flung.to, t / flung.ms);
+      const t = this.now - flung.at, over = flung.ends === null ? t > FLUNG.waits : at >= flung.ends, q = Math.min(1, t / flung.ms), here = flung.high ? { x: flung.from.x + (flung.to.x - flung.from.x) * q, z: flung.from.z + (flung.to.z - flung.from.z) * q } : alongThrow(flung.from, flung.to, q);
       if (over && t >= flung.ms) { imp.off = { x: (imp.off?.x ?? 0) + here.x - imp.x, z: (imp.off?.z ?? 0) + here.z - imp.z }; imp.flung = undefined; }
       else { imp.x = here.x; imp.z = here.z; }
     }
@@ -657,11 +666,11 @@ export class Fight {
   }
 
   /** Somebody took health from an enemy. far: with something thrown, which is only part of the combo of a bow or a staff. */
-  harm(who: Harm['who'], by: number, much: number, { x, z }: { x: number; z: number }, far: boolean, extra: boolean) {
+  harm(who: Harm['who'], by: number, much: number, { x, z }: { x: number; z: number }, far: boolean, extra: boolean, from: Source) {
     if (much <= 0) return;
     const swing = this.swings.get(by), { moves } = WEAPONS[swing?.weapon ?? 'fists'], kin = swing && kinOf(swing.weapon);
     const last = !extra && swing !== undefined && (!far || kin === 'willow_bow' || kin === 'bloom_staff' || kin === 'acorn_shield') && moves.length > 1 && (swing.turns ? (swing.way ?? 0) > DRAWN + (swing.turns - 1) * Math.PI * 2 : swing.move >= moves.length - 1);
-    this.harm_.push({ who, by, much, x, z, extra, last });
+    this.harm_.push({ who, by, much, x, z, extra, last, from });
   }
 
   /** Part of the boss came down on the ground. */
@@ -703,9 +712,6 @@ export class Fight {
   hunted(who: number, x: number, z: number): boolean {
     return this.chased(who) || this.bossWithin(x, z);
   }
-
-  /** Whether you are in a fight, or were less than HERO.rest ago. Enemies let go of whoever comes to a puzzle, so there it has to last a while. */
-  fighting(now: number): boolean { return now - this.foughtAt < HERO.rest; }
 
   /** Whether this person is in the middle of a punch. */
   busy(who: number, now: number): boolean {

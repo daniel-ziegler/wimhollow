@@ -93,11 +93,12 @@ it('thins out the sticks and stones around the start after the Seamantis, and st
   w.group('mantis');
   for (const p of people) adventure.moveTo(p, map.spawn.x + 100, map.spawn.z);
   w.wait(200_000, 2000);
-  const before = [near('branch').length, near('stone').length], extras = w.lying('stone').filter(t => Number(t.state.group) > 1 && far(t, map.spawn) > CALM.reach + 40).length, ponds = near('stone').filter(t => t.state.pond && Number(t.state.group) === 1).length;
+  const before = [near('branch').length, near('stone').length], extra = (item: 'branch' | 'stone') => w.lying(item).filter(t => Number(t.state.group) > 1 && far(t, map.spawn) > CALM.reach + 40).length, extras = [extra('branch'), extra('stone')], ponds = near('stone').filter(t => t.state.pond && Number(t.state.group) === 1).length;
   // A world from the shorter trail counts as past it before anybody has met her. Nothing goes there.
   w.group('done'); for (const p of people) w.at(p, 'done');
   w.wait(20_000, 2000);
   expect([near('branch').length, near('stone').length]).toEqual(before);
+  expect(extra('stone')).toBeGreaterThanOrEqual(extras[1]!);
   adventure.remember(backAt('seamantis'), 0);
   // Never before somebody's eyes.
   adventure.moveTo(people[0]!, map.spawn.x, map.spawn.z);
@@ -109,7 +110,9 @@ it('thins out the sticks and stones around the start after the Seamantis, and st
   const after = [near('branch').length, near('stone').length];
   for (const i of [0, 1]) expect(after[i]).toBeLessThan(before[i]! / 3);
   expect(near('stone').filter(t => t.state.pond).length).toBe(ponds);
-  expect(w.lying('stone').filter(t => Number(t.state.group) > 1 && far(t, map.spawn) > CALM.reach + 40).length).toBeGreaterThanOrEqual(extras);
+  // Farther away the extra sticks stay, and the extra stones go there too, because Tobias asked for that (`clearExtraStones`).
+  expect(extra('branch')).toBeGreaterThanOrEqual(extras[0]!);
+  expect(extra('stone')).toBe(0);
   // It stays so, also when the world starts again.
   gathering.open!(adventure); w.wait(60_000, 2000);
   expect([near('branch').length, near('stone').length]).toEqual(after);

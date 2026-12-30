@@ -1,4 +1,5 @@
 // "npm run holds" checks that a button that is held goes on by itself: it holds the left or the right button in the combat field, interrupts that in every way there is, and looks how soon the next attack comes.
+// It also stops each weapon on its way between the back and the hand, where none may stay.
 // It plays the built game, so run "npm run build" first.
 import { serveBuilt } from './built.mjs';
 import { film } from './film.mjs';
@@ -98,6 +99,20 @@ for (const weapon of RIGHT) for (const by of ['dash', 'map']) cases.push([weapon
 cases.push(['storm_staff', 'storm_staff, right let go behind the map', async ({ page, tick, seen }) => {
   await page.mouse.down({ button: 'right' }); await tick(500); await page.keyboard.press('m'); await tick(100); const { now } = await seen(); await page.mouse.up({ button: 'right' }); await tick(200); await page.keyboard.press('m'); await tick(600);
   const { swings, charging } = await seen(); return charging || swings.some(s => s.at > now) ? 'it went off half charged' : null;
+}]);
+
+// Whatever stops a weapon on its way between the back and the hand, it never stays halfway over the shoulder.
+for (const weapon of ALL) cases.push([weapon, `${weapon}, stopped halfway to the hand or the back`, async ({ page, tick }) => {
+  const drawn = () => page.evaluate(() => { const { game } = window.feelWatch.fight; return game.people.get(game.you).drawn; }), wrong = async why => { const much = await drawn(); return much > 0 && much < 1 ? `${why} left it at ${much.toFixed(2)}` : null; };
+  await page.evaluate(() => window.feelWatch.fight.game.send({ t: 'ask', feature: 'testing', ask: { give: 'branch' } })); await tick(300);
+  // They take something from the bar in hand, and begin and break off an attack.
+  await page.keyboard.press('1'); await tick(1000); if (await drawn()) return 'it did not go on the back for what they took in hand';
+  await page.mouse.down(); await tick(50); await page.mouse.up(); await page.keyboard.press('Space'); await tick(1200);
+  const cut = await wrong('a dash'); if (cut) return cut;
+  // They put it away again before the weapon is on the back.
+  await tick(4000); await page.mouse.down(); await tick(300); await page.mouse.up(); await tick(1000); if (await drawn() < 1) return weapon.endsWith('bow') ? null : 'it was not in the hand after an attack';
+  await page.keyboard.press('1'); await tick(200); if (!await wrong('')) return 'it was not on its way to the back'; await page.keyboard.press('1'); await tick(600);
+  return wrong('what they put back in the bar');
 }]);
 
 const queue = cases.filter(([weapon]) => !only || only.includes(weapon)), many = queue.length;

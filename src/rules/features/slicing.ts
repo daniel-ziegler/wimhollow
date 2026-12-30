@@ -8,14 +8,14 @@ import { farFrom, type Thing } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import { knowsCooking } from './cook-stage';
-import { luckOf, madeDish } from './cooking';
+import { bringsSecond, luckOf, madeDish } from './cooking';
 import type { Feature } from './feature';
 
 export type SlicingNews =
   | { open: number }
   /** To whoever chops: the berries are out of the bag and on the board. */
   | { begin: number }
-  | { done: { table: number; item: ItemId; dish: DishId; first: boolean; xp: number } };
+  | { done: { table: number; item: ItemId; dish: DishId; first: boolean; xp: number; /** The cook's level brought another one. */ second?: true } };
 
 /** Whether something has a board to chop on. */
 export const hasBoard = (thing: Thing | undefined): thing is Thing => thing?.kind === 'cooking_fire' && can(stepOf(thing), 'board');
@@ -29,10 +29,10 @@ const boardOf = (adventure: Adventure, player: Player) => `slicing:board:${adven
 /** Who chops where, in each world. That there are berries on a board is saved. */
 const rounds = new WeakMap<Adventure, Map<Player, { table: number; since: number }>>();
 const roundsIn = (adventure: Adventure) => { let all = rounds.get(adventure); if (!all) rounds.set(adventure, all = new Map()); return all; };
-const near = (table: Thing, player: Player) => farFrom(table, player) <= TABLE_REACH;
+const near = ({ land }: Adventure, table: Thing, player: Player) => farFrom(table, player) <= TABLE_REACH && land.reaches(player, table);
 
 function begin(adventure: Adventure, player: Player, table: Thing) {
-  if (roundsIn(adventure).has(player) || isDown(adventure, player) || !near(table, player) || !adventure.take(player, NEEDS)) return;
+  if (roundsIn(adventure).has(player) || isDown(adventure, player) || !near(adventure, table, player) || !adventure.take(player, NEEDS)) return;
   adventure.remember(boardOf(adventure, player), true);
   roundsIn(adventure).set(player, { table: table.id, since: adventure.now });
   adventure.news('slicing', { begin: table.id } satisfies SlicingNews, player);
@@ -53,15 +53,15 @@ export const slicing: Feature = {
     if (!knowsCooking(adventure, player)) return;
     const at = (what: unknown) => { const thing = typeof what === 'number' ? adventure.things.get(what) : undefined; return hasBoard(thing) ? thing : undefined; };
     const over = at(open), table = at(id), round = roundsIn(adventure).get(player);
-    if (over && near(over, player)) adventure.news('slicing', { open: over.id } satisfies SlicingNews, player);
+    if (over && near(adventure, over, player)) adventure.news('slicing', { open: over.id } satisfies SlicingNews, player);
     else if (table) begin(adventure, player, table);
     else if (stop === true) giveBack(adventure, player);
     else if ((done === 'fine' || done === 'plain') && round && adventure.now - round.since >= LEAST) {
-      const board = at(round.table), plain = done === 'fine' ? FINE_SALAD : 'star_salad', item = board ? luckOf(adventure, player, board, plain) : plain;
+      const board = at(round.table), plain = done === 'fine' ? FINE_SALAD : 'star_salad', item = board ? luckOf(adventure, player, board, plain) : plain, second = bringsSecond(adventure, player);
       roundsIn(adventure).delete(player);
       adventure.remember(boardOf(adventure, player), null);
-      adventure.give(player, { [item]: 1 });
-      adventure.news('slicing', { done: { table: round.table, item, dish: 'star_salad', ...madeDish(adventure, player, 'star_salad') } } satisfies SlicingNews, player);
+      adventure.give(player, { [item]: second ? 2 : 1 });
+      adventure.news('slicing', { done: { table: round.table, item, dish: 'star_salad', ...(second && { second }), ...madeDish(adventure, player, 'star_salad') } } satisfies SlicingNews, player);
     }
   },
 };

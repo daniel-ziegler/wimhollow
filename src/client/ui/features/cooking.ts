@@ -4,6 +4,7 @@ import { pieHint, secretText, BOOK, CARD_MS, cookbook, cookSign, foundText, howT
 import { linesOfFood } from '../item-effects';
 import { TRY } from '../../address';
 import { boostOf, LADLE } from '../../../rules/cooks';
+import { eater, learned } from '../../skills';
 import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FILLINGS, FINE_SALAD, FLIP, INGREDIENTS, isDishId, isIngredient, isPart, isPlain, isPlatter, isRareIngredient, isShining, missingFrom, mixKey, pairOf, plainPart, PLATTERS, POT, type Book, type DishId, type Part, type Plain } from '../../../rules/dishes';
 import { BASICS, WITH_STEP } from '../../../rules/recipe-book';
 import { isSpice, SPICE_IDS, SPICES, spiceText, type SpiceId } from '../../../rules/spices';
@@ -18,7 +19,6 @@ import { hearSeasoned } from '../../fed';
 import { flips, offBeat } from '../../flip';
 import { OVEN, PAN } from '../../view/kitchen';
 import { note, tok, wake } from '../../view/slicing/sounds';
-import { heightAt } from '../../view/mountain/ground';
 import { star } from '../leaves';
 import { moments } from '../moments';
 import { picture } from '../pictures';
@@ -151,7 +151,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     const fire = fireNow(), tight = (why === 'items' || why === 'dishes') && fire !== undefined && !hasRoom(game.land, fire, n + 1, fire);
     const WHY: Record<NotYet, string> = { grown: '', dishes: `Make ${next.dishes - book.made.length} more different ${next.dishes - book.made.length === 1 ? 'dish' : 'dishes'} first.`, items: 'You still need some materials.', room: 'It gets wider. Pack it up and put it where there is more open ground.', busy: 'Wait until the dish is done.' };
     put(grow, `<div class="card"><img class="next" src="${STEPS[`../station/step-${n + 1}.webp`] as string}" alt="" draggable="false"><div class="words"><h2>${next.name}</h2>
-      <ul class="brings">${[...next.brings, `${Math.round(boostOf(n + 1, cookbook.learned, cookbook.ladle) * 100)} in 100 of your dishes come out boosted and last ${LONGER} times as long`].map(line => `<li>${line}</li>`).join('')}</ul>
+      <ul class="brings">${[...next.brings, `${Math.round(boostOf(n + 1, learned.cooking, cookbook.ladle) * 100)} in 100 of your dishes come out boosted and last ${LONGER} times as long`].map(line => `<li>${line}</li>`).join('')}</ul>
       <ul class="needs">${listItems(next.needs).map(([item, want]) => row((game.bag[item] ?? 0) >= want, picture(item, false, true), ITEMS[item].name, game.bag[item] ?? 0, want, `data-tip="${item}"`)).join('')}${row(book.made.length >= next.dishes, BOOK, 'Different dishes made', book.made.length, next.dishes)}</ul>
       <button type="button" class="up" ${why ? 'disabled' : ''}>Upgrade</button><p class="soft">${why ? WHY[why] : ''}${tight ? ` ${WHY.room}` : ''}</p></div><button type="button" class="shut" aria-label="Close">${CROSS}</button></div>`);
   }
@@ -218,7 +218,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     const two = a === b ? `Two ${name(a)}` : `${name(a)} and ${name(b)}`, where = MADE[DISHES[goal.dish].how];
     return tries > 1 ? `Add ${name(goal.third)} to ${a === b ? two.toLowerCase() : two}, and you have something good ${where}.` : `${two} go well together ${where}, but the third has to be ${pair.includes(goal.third) ? `another ${name(goal.third)}` : isDishId(goal.third) ? 'a dish that you cooked before' : 'something else'}.`;
   }
-  function done({ dish, item, many, boosted: extra, season: spice, first, xp, pair }: Extract<CookingNews, { done: unknown }>['done']) {
+  function done({ dish, item, many, boosted: extra, seconds, season: spice, first, xp, pair }: Extract<CookingNews, { done: unknown }>['done']) {
     const last = mix;
     busy = 0; mix = []; season = null; said = 0; pan.hidden = true;
     if (!dish || !item) {
@@ -228,7 +228,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
       draw(); return;
     }
     shown = dish;
-    const rose = roseText(), boosted = extra > 0, some = boosted && !isShining(item), notes = [...(first ? ['It’s in your recipe book now.'] : []), ...(some ? [`${extra} of them ${extra > 1 ? 'are boosted and last' : 'is boosted and lasts'} ${LONGER} times as long.`] : boosted ? [`Lasts ${LONGER} times as long.`] : []), ...(spice ? [spiceText(spice)] : []), ...(!first && !boosted && !spice && last.length && isPlatter(dish) ? ['Three of a kind makes it stronger.'] : [])];
+    const rose = roseText(), boosted = extra > 0, some = boosted && !isShining(item), notes = [...(seconds ? [`Your ghost cook brought ${seconds} more.`] : []), ...(first ? ['It’s in your recipe book now.'] : []), ...(some ? [`${extra} of them ${extra > 1 ? 'are boosted and last' : 'is boosted and lasts'} ${LONGER * eater().glows} times as long.`] : boosted ? [`Lasts ${LONGER * eater().glows} times as long.`] : []), ...(spice ? [spiceText(spice)] : []), ...(!first && !boosted && !spice && last.length && isPlatter(dish) ? ['Three of a kind makes it stronger.'] : [])];
     won.classList.toggle('fine', boosted);
     won.innerHTML = `${first || boosted ? `<b class="new">${boosted ? 'Boosted!' : 'New dish!'}</b>` : ''}<div class="hero"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#ffdf86"/><polygon points="${star(14, 82, 65)}" fill="#fff8dc"/></svg>${picture(item, false, true)}</div><h2>${many > 1 ? `${many} × ` : ''}${ITEMS[item].name}</h2>
       <p>${isFood(item) ? linesOfFood(item).join('<br>') : ''}</p>${notes.map(line => `<p class="soft">${line}</p>`).join('')}${xp ? xpText(xp) : ''}${rose ? `<p class="rose">${rose}</p>` : ''}${some ? '<p class="soft kept">They’re in your bag.</p>' : whereDish(game.bag, item)}`;
@@ -302,7 +302,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
         if (now.read === 'first') for (const id of BASICS) moments.page(id);
         if (now.read) cookbook.show();
       }
-      else if ('learned' in now) { cookbook.learned = now.learned; if (now.level) cookbook.rose = now.level; draw(); cookbook.heard(); }
+      else if ('learned' in now) { learned.cooking = now.learned; if (now.level) cookbook.rose = now.level; draw(); cookbook.heard(); }
       else if ('seasoned' in now) hearSeasoned(game, now.seasoned);
       else if ('done' in now) { if (now.done.fire === at) done(now.done); else if (now.done.item) app.say(`${now.done.many > 1 ? `${now.done.many} × ` : ''}${ITEMS[now.done.item].name} added to your bag. ${roseText()}`.trim()); }
       else if ('grown' in now) {
@@ -319,7 +319,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     frame(now) {
       if (at === null) return;
       const fire = game.land.things.get(at), { x, z } = game.position;
-      if (!fire || farFrom(fire, { x, z }) > USE_REACH + USE_SLACK) { show(null); return; }
+      if (!fire || farFrom(fire, { x, z }) > USE_REACH + USE_SLACK || !game.land.reaches(game.position, fire)) { show(null); return; }
       if (busy && now > busy) { busy = 0; draw(); }
       if (!won.hidden && now > wonFor) won.hidden = true;
       if (said && now > said) { said = 0; draw(); }
@@ -327,13 +327,13 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
       if (!pan.hidden && !flip && !said) { missed = true; draw(); }
       pan.hidden = off < -FLIP.ring;
       if (!pan.hidden) {
-        const to = beside(fire, PAN.x, PAN.z), p = app.onScreen({ x: to.x, y: heightAt(fire.x, fire.z) + PAN.y[stepOf(fire)]! + 0.3, z: to.z });
+        const to = beside(fire, PAN.x, PAN.z), p = app.onScreen({ x: to.x, y: PAN.y[stepOf(fire)]! + 0.3, z: to.z });
         pan.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
         pan.style.setProperty('--ring', String(1 + 1.3 * Math.max(0, -off / FLIP.ring)));
         pan.classList.toggle('now', off >= -FLIP.good);
       }
       if (!signs.hidden) for (const sign of signs.children as HTMLCollectionOf<HTMLElement>) {
-        const [across, ahead, up] = PARTS[sign.dataset.how as How].at, to = beside(fire, across, ahead), p = app.onScreen({ x: to.x, y: heightAt(fire.x, fire.z) + up, z: to.z });
+        const [across, ahead, up] = PARTS[sign.dataset.how as How].at, to = beside(fire, across, ahead), p = app.onScreen({ x: to.x, y: up, z: to.z });
         sign.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
       }
       panel.style.setProperty('--done', busy ? String(Math.min(1, Math.max(0, 1 - (busy - 1500 - COOKING.reveal - now) / (COOK_MS - COOKING.reveal)))) : '0');

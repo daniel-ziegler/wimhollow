@@ -4,6 +4,7 @@ import { fightOf, type Harm } from '../../fight';
 import type { Feel, FeelFoes } from '../../../rules/features/feel-try';
 import type { Pin } from '../../view/view';
 import { LOOKS, type DamageNumbers, type NumberLook } from './damage';
+import { SOURCES } from './damage-sources';
 import './damage-try.css';
 import { side, type App } from './screen';
 
@@ -44,7 +45,7 @@ function readLook(text: string | null): { name: LookName; look: NumberLook } | n
 export function damagePage(app: App, numbers: DamageNumbers) {
   const small = matchMedia('(max-width: 740px), (max-height: 500px)').matches, fight = fightOf(app.game), asked = readLook(query.get('numbers'));
   let picked: LookName | 'all' = asked?.name ?? 'elements', look: NumberLook = asked?.look ?? { ...LOOKS.elements }, foes: FeelFoes = 'still', gear = GEAR[0]!, started = false;
-  document.body.classList.add('trying-numbers');
+  document.body.classList.add('trying-numbers'); SOURCES.way = 'before';
   const box = document.createElement('div'); box.className = 'damage-try'; box.hidden = small;
   const marks: (() => void)[] = [], mark = () => { for (const each of marks) each(); };
   const button = (text: string, act: () => void, on?: () => boolean) => {

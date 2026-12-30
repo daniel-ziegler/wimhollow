@@ -35,7 +35,7 @@ export const nicks: Feature = {
     const { now, players, land } = adventure, tell = (news: NickNews) => adventure.news('nicks', news);
     for (const imp of impsIn(adventure).values()) {
       const nick = nickOf(imp.kind, imp.rank);
-      if (!nick || imp.target === null || imp.state === 'dead' || imp.shell || imp.rests) continue;
+      if (!nick || imp.target === null || imp.state === 'dead' || imp.rests) continue;
       let mind = minds.get(imp);
       if (!mind) minds.set(imp, mind = { next: now + nick.every * (0.5 + adventure.random()), lands: 0, who: 0, shot: false, last: 0 });
       if (mind.lands) {

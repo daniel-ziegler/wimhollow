@@ -4,20 +4,26 @@ import { isLone } from '../rules/lone-worlds';
 import { ADVENTURES, HOME, isSharedWorld, isWorldName, type WorldName } from '../rules/lands';
 import { takesNotes } from '../rules/notes';
 import { SPIRIT } from '../rules/spirit';
+import { FIRST, FRESH_CAMPS } from './fresh-camps';
 import { FRESH_REST } from './fresh-rest';
 import { TEST_LINKS } from './test-links';
 
 const typed = new URLSearchParams(__TRY__ || __LINK__ || location.search);
-/** What this browser has answered of the list at ?test=rest, as ui/answered.ts keeps it. */
+/** What this browser has answered of both lists, as ui/answered.ts keeps it. */
 const answers = (): string[] => { try { return JSON.parse(localStorage.getItem('wimhollow-tests-answered') ?? '[]') as string[]; } catch { return []; } };
 function restOf(): (typeof FRESH_REST)[number] | null {
-  if (__TRY__ || ALPHA || typed.has('alpha') || typed.get('test') !== 'rest') return null;
-  const done = answers(), open = FRESH_REST.filter(f => !f.old);
-  return FRESH_REST.find(f => f.id === typed.get('item')) ?? open.find(f => !done.some(d => d.startsWith(`${f.id} `) && Number(d.slice(f.id.length + 1)) >= (f.round ?? 0))) ?? open[0] ?? null;
+  const test = typed.get('test');
+  if (__TRY__ || ALPHA || typed.has('alpha') || test === null) return null;
+  const done = answers(), waits = (f: { readonly id: string; readonly round?: number; readonly old?: true }) => !f.old && !done.some(d => d.startsWith(`${f.id} `) && Number(d.slice(f.id.length + 1)) >= (f.round ?? 0));
+  // The camps stand first in the list for combat, so its plain link opens one of them while any waits, unless something of the usual page comes before them.
+  if (test !== 'rest') return FRESH_CAMPS.find(f => f.id === test) ?? (test === 'feel' && typed.size === 1 && !(FIRST && waits(FIRST)) ? FRESH_CAMPS.find(waits) ?? null : null);
+  return [...FRESH_REST, ...FRESH_CAMPS].find(f => f.id === typed.get('item')) ?? FRESH_REST.find(waits) ?? FRESH_REST.find(f => !f.old) ?? null;
 }
 const rest = restOf();
-/** The line of fresh-rest.ts that this page is about, or null everywhere else. The page is then exactly what that line opens, with the bar of the list at the top. */
+/** The line of fresh-rest.ts or fresh-camps.ts that this page is about, or null everywhere else. The page is then exactly what that line opens, with the bar of the list at the top. */
 export const REST: string | null = rest?.id ?? null;
+/** Whether that is a camp, which belongs to the list for combat. */
+export const IN_COMBAT = !!rest && FRESH_CAMPS.includes(rest);
 const said = rest ? new URLSearchParams([...new URLSearchParams(rest.opens), ...[...typed].filter(([key]) => key !== 'test' && key !== 'item')]) : typed;
 /** Whether this page is the alpha, or shows what it is like: ?alpha at any address of the game. */
 export const AS_ALPHA = ALPHA || (!__TRY__ && said.has('alpha'));
@@ -50,7 +56,7 @@ export const START = AS_ALPHA && !ALPHA ? `/?alpha${SKIPS ? '&skip' : ''}` : '/'
 export const MAIN_MENU = ALPHA ? '/' : '/?alpha';
 function whole(): URLSearchParams {
   // The real game in every other way, but always in this page only.
-  if (STAGE !== null) { const all = new URLSearchParams(given); all.set('world', HOME); all.set('alone', ''); return all; }
+  if (STAGE !== null) { const all = new URLSearchParams(given); all.set('world', STAGE.startsWith('camp-') ? 'camped' : HOME); all.set('alone', ''); return all; }
   if (CHECKS_SPEED) return new URLSearchParams({ world: given.get('world') ?? HOME, time: 'day', alone: '', speedtest: given.get('speedtest') ?? '' });
   if (TEST === null) return given;
   // Whatever the address says itself goes before what the link stands for.

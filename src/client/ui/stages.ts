@@ -51,7 +51,8 @@ export function stagesMenu(map: WorldMap | null) {
   // Scrolling the list doesn't zoom the world.
   box.addEventListener('wheel', e => e.stopPropagation());
   side().append(box);
-  show(kept.open);
+  // The panel for trying gathering stands below it.
+  show(kept.open && !query.has('gather'));
   // Its place is known once it shows, which is after the loading screen. The stage they are at is always in sight.
   const placed = new ResizeObserver(() => {
     if (!list.clientHeight) return;

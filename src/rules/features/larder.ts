@@ -6,6 +6,7 @@ import { enemiesNear, harm, HURTS, isDown, STRUCK } from './combat';
 import type { Feature } from './feature';
 import { fedOf } from './fed';
 import { fights } from './stars';
+import { dealsAs } from './sources';
 
 export { LURE } from './lure';
 /** Every so many swings that hit somebody, whoever is this close and fights takes so much damage. One swing is one hit, however many it meets. */
@@ -46,7 +47,7 @@ export const larder: Feature = {
       mine.whirls = false;
       if (isDown(adventure, player)) continue;
       tell(adventure, { whirl: player.id });
-      for (const who of enemiesNear(adventure, player, WHIRLS.reach)) if (fights(who) && far(who, player) <= WHIRLS.reach + 1) harm(adventure, player, who, WHIRLS.damage);
+      for (const who of enemiesNear(adventure, player, WHIRLS.reach)) if (fights(who) && far(who, player) <= WHIRLS.reach + 1) dealsAs('food', () => { harm(adventure, player, who, WHIRLS.damage); });
     }
   },
 };

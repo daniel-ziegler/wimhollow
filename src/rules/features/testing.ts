@@ -1,4 +1,5 @@
 // Tools for trying things out, and a lamp that shows how a feature is made: it is added once, has a state, and changes with time.
+import { isGathering } from '../gathers';
 import { isItemId, isRecipeId, itemsOf, recipesOf } from '../items';
 import type { Adventure } from '../adventure';
 import { isThingKind } from '../things';
@@ -55,13 +56,13 @@ export const testing: Feature = {
       if (typeof x === 'number' && typeof z === 'number' && Number.isFinite(x) && Number.isFinite(z) && adventure.land.isFree(x, z)) { adventure.moveTo(player, x, z); layEarly(adventure); }
     }
     if (typeof players === 'number' && Number.isInteger(players) && players >= 1 && players <= 8) countAs(adventure, players);
-    if (isItemId(give) && itemsOf(adventure.gear).includes(give)) { if (give === 'needle') giveNeedle(adventure, player); else adventure.give(player, { [give]: 1 }); }
+    if (isItemId(give) && itemsOf(adventure.gear, isGathering(adventure)).includes(give)) { if (give === 'needle') giveNeedle(adventure, player); else adventure.give(player, { [give]: 1 }); }
     if (isItemId(take)) adventure.take(player, { [take]: 1 });
     if (kit === true) adventure.give(player, adventure.bag(player).builders_wand ? { branch: 40 } : { builders_wand: 1, branch: 40 });
-    if (isRecipeId(learn) && recipesOf(adventure.gear).includes(learn)) adventure.learnAll(learn);
+    if (isRecipeId(learn) && recipesOf(adventure.gear, isGathering(adventure)).includes(learn)) adventure.learnAll(learn);
     if (all === true) {
-      adventure.give(player, Object.fromEntries(itemsOf(adventure.gear).map((id, i) => [id, 1 + (i % 3)])));
-      for (const id of recipesOf(adventure.gear)) adventure.learnAll(id);
+      adventure.give(player, Object.fromEntries(itemsOf(adventure.gear, isGathering(adventure)).map((id, i) => [id, 1 + (i % 3)])));
+      for (const id of recipesOf(adventure.gear, isGathering(adventure))) adventure.learnAll(id);
     }
     if (empty === true) adventure.take(player, adventure.bag(player));
     if (grow === 1 || grow === 10 || grow === -1 || grow === -10) growHealth(adventure, player, grow);

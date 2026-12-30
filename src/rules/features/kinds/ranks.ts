@@ -94,13 +94,12 @@ export const CLIMBS: { readonly [K in ImpKind]: { readonly [T in TierId]?: Extra
   moletain: { veteran: 'tough', elite: 'stubborn', champion: 'deadly' },
   netter: { veteran: 'nimble', elite: 'fierce', champion: 'tough' },
   mender: { veteran: 'nimble', elite: 'tough', champion: 'stubborn' },
-  clockmane: { veteran: 'tough', elite: 'fierce', champion: 'deadly' },
+  conkerer: { veteran: 'tough', elite: 'fierce', champion: 'deadly' },
   huffball: { veteran: 'tough', elite: 'fierce', champion: 'deadly' },
-  geodeer: { veteran: 'tough', elite: 'fierce', champion: 'deadly' },
+  prismhorn: { veteran: 'tough', elite: 'fierce', champion: 'deadly' },
+  barkguard: { veteran: 'tough', elite: 'fierce', champion: 'deadly' },
   // Supporters last longer and hurry more. None of them learns to hit hard.
   drizzlepot: { veteran: 'tough', elite: 'nimble', champion: 'stubborn' },
-  sipcap: { veteran: 'tough', elite: 'stubborn', champion: 'fierce' },
-  coddlehen: { veteran: 'nimble', elite: 'tough', champion: 'stubborn' },
 };
 
 /** An enemy has its step as a number: 0 is a Grunt, 5 is Champion 1, 6 is Champion 2 and so on. level: only for a Champion. */
@@ -156,4 +155,4 @@ export function readRank(words: readonly string[]): number | null {
 /** "Veteran" or "Champion 3", for the combat page. The game shows it and never writes it. */
 export const rankName = (rank: number): string => { const level = levelOfChampion(rank); return level ? `Champion ${level}` : TIERS[tierOf(rank)].name; };
 /** How hard a plain one of each kind is to beat, next to an imp. */
-export const THREAT: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.3, hive: 1.4, totter: 2.2, whirl: 1.6, bellstilt: 2.8, fleecer: 4, oompaw: 3.5, moletain: 4.5, netter: 1.6, mender: 1.6, thistlurk: 1.4, clockmane: 5, huffball: 5, geodeer: 5.5, drizzlepot: 1.8, sipcap: 2.4, coddlehen: 2.4 };
+export const THREAT: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.3, hive: 1.4, totter: 2.2, whirl: 1.6, bellstilt: 2.8, fleecer: 4, oompaw: 3.5, moletain: 4.5, netter: 1.6, mender: 1.6, thistlurk: 1.4, conkerer: 5, huffball: 5, prismhorn: 5.5, drizzlepot: 1.8, barkguard: 5 };

@@ -1,8 +1,12 @@
 // The way that computer players take through each camp of /?test=camps, for isles.ts and allies.ts.
 import type { At, IsleId } from '../../src/rules/isles-land';
 
-export type Goal = { go: At } | { hit: string; at: At } | { open: At } | { clear: true };
+export type Goal = { go: At } | { hit: string; at: At } | { open: At } | { clear: true } | { /** Until the camp's chest is there. */ stay: At };
 export const PLANS: { readonly [I in IsleId]: readonly Goal[] } = {
+  shields: [{ go: [0, -14] }, { go: [-5, -14] }, { go: [-9.4, -9] }, { go: [-9.4, -1] }, { go: [-3, 2] }, { clear: true }, { open: [0, 12.8] }],
+  well: [{ go: [0, -17] }, { go: [0, -4] }, { stay: [0, -1.8] }, { clear: true }, { open: [0, -2.6] }],
+  brothers: [{ go: [0, -15] }, { go: [0, -9] }, { go: [-7, -4] }, { go: [-13, 3] }, { go: [-6, 4.8] }, { go: [6, 4.4] }, { go: [13, 3] }, { clear: true }, { open: [0, 16.4] }],
+  beds: [{ go: [2, -17] }, { go: [3, -9] }, { go: [-6, -5] }, { go: [-6, 1.4] }, { go: [-5, 6] }, { go: [5, 6] }, { go: [6, 12.6] }, { go: [0, 17] }, { clear: true }, { open: [2.6, 21.4] }],
   supper: [{ go: [0, -8] }, { go: [0, -1.6] }, { clear: true }, { open: [3.4, 3.4] }],
   pier: [{ go: [0.8, -12.6] }, { go: [3.4, -6.6] }, { go: [3.6, -2.2] }, { go: [3, 3.4] }, { clear: true }, { open: [1.6, 6.4] }],
   ring: [{ go: [0, -8] }, { clear: true }, { open: [1.6, 7.4] }],

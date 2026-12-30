@@ -1,12 +1,13 @@
 // Where things lie on land that has places of its own (rules/wide-map.ts): just enough beside the start for the first workbench, and out in the world a few here and there instead of everything at once.
 import { chance } from '../forest';
-import type { Lying } from './gathering';
+import { behindGrand, type Lying } from './gathering';
 import type { Land } from '../land';
 import { glowcapSpots } from '../hollow';
 import { partsOf } from '../hollow-wide';
 import { climbSpots } from '../climb';
 import { fromMountain } from '../mountain';
 import { far } from '../numbers';
+import { inCanoesWay } from '../ride';
 import { AMOUNTS, ON_WIDE_MOUNTAIN, placeOf, share, type Place } from './area-mix';
 import { truffleSpots } from './crow';
 import { branchesUnder, inHollow, open, spread, vineCovers, type Hides, type Spot } from './gathering-spots';
@@ -20,6 +21,8 @@ const FIRST = { branch: { most: 18, apart: 2.6 }, stone: { most: 17, apart: 2.6 
 const NEAR = { branch: { most: 20, apart: 5 }, stone: { most: 20, apart: 5 } } as const, NEAR_REACH = 60;
 /** Gem seeds in the forest without a name lie no farther from the start than this, or nobody finds their first ones. */
 const SEEDS_NEAR = 105;
+/** How far from the beach brook flax grows, in tiles. */
+const FLAX_NEAR = 130;
 type Closed = Parameters<typeof open>[1];
 
 /** Whether a spot is out in the open world, clear of the hedge. */
@@ -63,7 +66,7 @@ export function startPond({ map: { tiles, size, wild } }: Land): number[][] {
   return pond.length ? [pond] : [];
 }
 /** Nothing grows where canoes slide onto the sand. */
-const offTheLanding = ({ map }: Land) => { const landing = map.wild?.river?.ride?.landing ?? []; return (s: Spot) => landing.every(([x, z]) => far(s, { x, z }) > 4); };
+const offTheLanding = ({ map }: Land) => { const landing = map.wild?.river?.ride?.landing ?? []; return (s: Spot) => landing.every(([x, z]) => far(s, { x, z }) > 4) && !(landing.length && far(s, { x: landing[0]![0], z: landing[0]![1] }) < 20 && inCanoesWay(map.wild!.river, s.x, s.z, 1.8)); };
 /** The reeds along the brook, and those of each pond, as far from each other as its shore allows. In the Hollow too. */
 function reedsAtPonds(land: Land, closed: Closed, hides: Hides, there: readonly Spot[]): Spot[] {
   const { wild, size } = land.map, covered = vineCovers(land), free = open(land, closed, () => false);
@@ -153,6 +156,11 @@ export const WIDE_LYING: { readonly [I in Lying]?: (land: Land, closed: Closed, 
   gem_seed: (land, closed, hides) => outside(land, closed, hides, 'gem_seed', grass(land, 221).filter(s => far(s, land.map.spawn) < SEEDS_NEAR || placeOf(land, s) !== 'meadow'), 223),
   golden_acorn: (land, closed, hides) => outside(land, closed, hides, 'golden_acorn', [...underOaks(land), ...grassIn(land, 233, 'giants')], 231, 45),
   reed: (land, closed, hides) => reedsAtPonds(land, closed, hides, outside(land, closed, hides, 'reed', shore(land, 0.35, 1.1, 241), 243)).filter(offTheLanding(land)),
+  // Within FLAX_NEAR of where people step out of the canoe, so that the way from there and back is short. On land whose brook is further off, all along it.
+  brook_flax: (land, closed, hides) => {
+    const all = shore(land, 0.5, 2, 245).filter(s => placeOf(land, s) === 'brook'), out = land.map.wild?.river?.ride?.out, near = out ? all.filter(s => far(s, { x: out[0], z: out[1] }) < FLAX_NEAR) : [], behind = behindGrand(land), off = offTheLanding(land);
+    return outside(land, closed, hides, 'brook_flax', near.length > 60 ? near : all, 247, 20, s => !behind(s) && off(s));
+  },
   glowcap: (land, closed, hides) => {
     // Beside the mushroom families of the first part of the Hollow, and on open ground everywhere in it.
     const families = partsOf(land.map.wild).flatMap(({ at, families }) => glowcapSpots(at, (x, z) => land.isFree(x, z, 0.35), families)), covered = vineCovers(land);

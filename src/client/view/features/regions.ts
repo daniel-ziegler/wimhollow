@@ -17,6 +17,8 @@ import { clamp } from '../../../rules/numbers';
 import { petal, rings, soft, type Tones } from '../soft';
 import { noise } from '../../../rules/forest';
 import type { FeatureView, Scene } from './scene';
+import { isIsle, type IsleId } from '../../../rules/isles-land';
+import { deck } from './decks';
 import { ISLE_SHAPES, hoard } from './isle-shapes';
 
 const { woods, stones, corals, golds, plums, violets, pinks, leaves, teals, iron } = COLORS;
@@ -228,7 +230,7 @@ function live(game: Game): Scene {
 
 export const regions = {
   shapes: {
-    landmark: { look: ({ look }) => (Object.hasOwn(DRAWN, String(look)) ? String(look) : null), draw: look => { const { solid, glow } = DRAWN[look as LandmarkLook](); return { solid: join(solid), ...(glow && { glow: join(glow) }) }; } },
+    landmark: { look: ({ look, deck: at }) => (look === 'boards' && isIsle(at) ? `boards:${at}` : Object.hasOwn(DRAWN, String(look)) ? String(look) : null), draw: look => { if (look.startsWith('boards:')) return { solid: join(deck(look.slice(7) as IsleId)) }; const { solid, glow } = DRAWN[look as LandmarkLook](); return { solid: join(solid), ...(glow && { glow: join(glow) }) }; } },
     // As other chests, with a band of the camp's red around it.
     camp_chest: { look: ({ open, wild }) => (wild ? (open ? 'bared' : 'hoard') : open ? 'open' : 'shut'), draw: look => { if (look === 'hoard' || look === 'bared') return { solid: join(hoard(look === 'bared')) }; const { solid, glow } = chestShape(look); return { solid: join([solid, part(block(0.9, 0.07, 0.62), corals[1], 0, 0.24), part(block(0.12, 0.09, 0.64), iron, 0, 0.24)]), glow }; } },
   },

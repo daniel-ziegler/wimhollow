@@ -14,7 +14,7 @@ import { tuned } from '../../tune';
 import { barHeight } from '../../view/features/bar-height';
 import type { Pin } from '../../view/view';
 import { stackSymbol } from '../stack-symbols';
-import { TINTS } from './damage';
+import { TINTS } from './damage-colors';
 import type { App } from './screen';
 
 /** size: how high a symbol is, in tiles. above: how far over the health bar it floats, in tiles. */
@@ -92,6 +92,6 @@ export class StackMarks {
     const face = mark.box.firstElementChild as HTMLElement, more = many > mark.many;
     const [light, color] = TINTS[element]!;
     mark.many = many; mark.most = most; face.innerHTML = stackSymbol(element, many, most, color, light);
-    if (more && !this.calm.matches) face.animate([{ transform: `scale(${many >= most ? 1.7 : 1.3})` }, { transform: 'scale(1)' }], { duration: many >= most ? 260 : 180, easing: 'ease-out' });
+    if (more && !this.calm.matches) face.animate([{ transform: `scale(${many >= most ? 1.35 : 1.12})` }, { transform: 'scale(1)' }], { duration: many >= most ? 260 : 180, easing: 'ease-out' });
   }
 }

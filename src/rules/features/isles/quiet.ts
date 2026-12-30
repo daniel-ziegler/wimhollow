@@ -3,17 +3,18 @@ import type { LandmarkLook } from '../../things';
 import { FRONT, type Camp, type Stage, type Who } from './stage';
 
 const HUTS: readonly { at: At; look: LandmarkLook; who: readonly Who[] }[] = [
-  { at: [-13, -2.4], look: 'hut', who: [['imp', 'veteran', -10.8, -4], ['imp', 'veteran', -12.4, -5], ['imp', 'scrapper', -11, -2.4]] },
-  { at: [13, -2.4], look: 'hutpatched', who: [['netter', 'veteran', 12.4, -5], ['imp', 'veteran', 10.8, -4], ['imp', 'scrapper', 11, -2.4]] },
-  { at: [-6, 10.6], look: 'hutpatched', who: [['imp', 'elite', -5.6, 8.2], ['imp', 'veteran', -4, 9]] },
-  { at: [6, 10.6], look: 'hut', who: [['netter', 'elite', 5.6, 8.2], ['imp', 'veteran', 4, 9]] },
+  { at: [-13, -2.4], look: 'hut', who: [['imp', 'veteran', -10.8, -4], ['imp', 'scrapper', -12.4, -5], ['imp', 'scrapper', -11, -2.4]] },
+  { at: [13, -2.4], look: 'hutpatched', who: [['netter', 'veteran', 12.4, -5], ['imp', 'scrapper', 10.8, -4], ['imp', 'scrapper', 11, -2.4]] },
+  { at: [-6, 10.6], look: 'hutpatched', who: [['imp', 'elite', -5.6, 8.2], ['imp', 'scrapper', -4, 9]] },
+  { at: [6, 10.6], look: 'hut', who: [['netter', 'veteran', 5.6, 8.2], ['imp', 'scrapper', 4, 9]] },
 ];
 /** Below this somebody is outside the gate. */
 const GATE = -15.4;
-const HITS = 6, NEXT = 11_000;
+const HITS = 6, NEXT = 12_000;
 
 export const quiet: Camp = {
-  name: 'The Too-Quiet Camp', people: 'Two or more', size: 'medium',
+  idea: 'Nobody seems to be home. Be ready to stand together when they jump out.',
+  name: 'The Too-Quiet Camp', people: 'Two or more', size: 'medium', group: 4, level: 5, kind: 'struggle',
   line: 'The soup is hot, the washing is out, a chest stands in the middle, and nobody is at home. Open it and the gate falls shut, and they come out, hut after hut. Pull a hut down first, and whoever hides in it stumbles out dazed. Each one that you find is one wave fewer.',
   gives: { violet_silk: 2, blue_silk: 1, golden_acorn: 3, beeswax: 3, gem_seed: 3 },
   build(s: Stage) {
@@ -37,7 +38,7 @@ export const quiet: Camp = {
       const waits = all.filter(t => t.full), up = all.reduce((sum, t) => sum + (t.squad?.left ?? 0), 0);
       if (waits.length && s.now >= Math.min(next, up ? Infinity : next - NEXT + 2500)) { waits[0]!.empty(false); next = s.now + NEXT; s.says = waits.length > 1 ? `They come out of their huts! ${waits.length - 1} more ${waits.length === 2 ? 'is' : 'are'} full.` : 'That was the last hut.'; return; }
       if (waits.length || up) return;
-      if (!last) { last = true; s.later(1500, () => { boss = s.squad([['imp', 'master', 0, 13.4], ['netter', 'elite', 2.6, 13]], { near: 40 }); s.says = 'Here comes the chief who thought of it.'; }); return; }
+      if (!last) { last = true; s.later(1500, () => { boss = s.squad([['imp', 'master', 0, 13.4], ['netter', 'veteran', 2.6, 13], ['imp', 'veteran', -2.6, 13]], { near: 40 }); s.says = 'Here comes the chief who thought of it.'; }); return; }
       if (boss && !boss.left) { shutAt?.fall(); s.finish('You beat the trap. The gate is open again.'); }
     });
   },
