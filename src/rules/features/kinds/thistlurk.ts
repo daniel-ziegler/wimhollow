@@ -1,6 +1,8 @@
 // The Thistlurk: a golden thistle that stands there as a closed bud until someone comes near. Then it opens up,
 // shows its way on the ground, whirls along it like a saw blade, and once more if it missed, on higher steps up to five times (more.ts). Then it is out of breath.
 // A few hits in a row make it close up. Small hits hardly hurt it then, but a heavy one cracks it open.
+import { follow } from './aim';
+import { closesIn } from './closers';
 import { prowlers } from './cub';
 import { isHeavy, type Kind } from './kind';
 import { moreOf } from './more';
@@ -47,6 +49,9 @@ export const THISTLURK: Kind = {
     const { adventure, t, goal, who, set, slow, turn, to, far, sees } = step, { now } = adventure, { memory } = imp, { prey } = prowlers(step, LURK.near);
     const calm = () => { imp.target = null; imp.form = 0; memory.angry = memory.sore = memory.shutting = 0; set(goal ? 'chase' : 'idle'); };
     const open = (at: { x: number; z: number }) => { imp.form = 0; imp.dir = to(at); set('peek'); };
+    follow(imp, who);
+    // Out of breath after it, as after its last whirl.
+    if (closesIn(imp, step, { damage: LURK.damage, push: 1, done: () => { memory.whirled = 1; set('tired'); } })) return true;
     switch (imp.state) {
       case 'idle': {
         const seen = prey();

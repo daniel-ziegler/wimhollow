@@ -14,6 +14,7 @@ import type { Core } from './cores';
 import { growAhead, type Spots } from './rank-looks';
 import { SEED } from '../../../rules/features/kinds/clockmane';
 import { ClockmaneFigure, clockStrip, tallOfClock } from './clockmane-figure';
+import { closerStrip, closing } from './closer-strip';
 import { CubFigure, pawStrip } from './cub';
 import { FleecerFigure, leapStrip } from './fleecer-figure';
 import { deerStrip, GeodeerFigure } from './geodeer-figure';
@@ -50,7 +51,7 @@ export interface Figure {
   dispose(): void;
 }
 /** The strip of ground that an attack will hit, from the middle of the enemy. fill: how close the attack is, from 0 to 1. aims: whether it still turns. */
-export interface Strip { long: number; /** How far it reaches to each side. */ wide: number; /** For a swing: a fan, as far out as `long` and so far around to each side. */ arc?: number; fill: number; show: number; aims: boolean; /** How far in front of it the middle of a fan is, if that isn't where it stands. */ ahead?: number; /** What it looks like, and from which side a blow comes. */ look?: StripLook; side?: 1 | -1 }
+export interface Strip { long: number; /** How far it reaches to each side. */ wide: number; /** For a swing: a fan, as far out as `long` and so far around to each side. */ arc?: number; fill: number; show: number; aims: boolean; /** How far in front of it the middle of a fan is, if that isn't where it stands. */ ahead?: number; /** Whether it goes behind its back. */ back?: boolean; /** What it looks like, and from which side a blow comes. */ look?: StripLook; side?: 1 | -1 }
 /** What a plain jump will hit, as for an imp. */
 function jumpStrip(imp: SeenImp): Strip {
   const { leap, pounce, power } = kindOf(imp), jumps = imp.state === 'pounce';
@@ -58,19 +59,19 @@ function jumpStrip(imp: SeenImp): Strip {
 }
 /** wide: how far its body reaches from its middle, down where the plants are. tall: where its health floats, in tiles. tallNow: the same for a kind that changes. fluff: the colors of what flies off, from what it is made of (client/makings/matter.ts). lane: whether the ground shows the way of its jump while it winds up, or its own strip. */
 export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; tall: number; tallNow?(imp: SeenImp): number; /** One touch is enough for it as it is now, so it has no health bar. */ frail?(imp: SeenImp): boolean; lane: boolean | ((imp: SeenImp) => Strip | null); fluff: readonly number[] }>> = {
-  imp: { make: () => new ImpFigure(), wide: 0.42, tall: 1.3, lane: imp => (REMADE.on ? slashStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.imp.colors },
+  imp: { make: () => new ImpFigure(), wide: 0.42, tall: 1.3, lane: imp => closerStrip(imp) ?? (REMADE.on ? slashStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.imp.colors },
   netter: { make: () => new ImpFigure(true), wide: 0.42, tall: 1.3, lane: false, fluff: BODIES.netter.colors },
   cub: { make: () => new CubFigure(REMADE.on), wide: 0.44, tall: 1.3, lane: imp => (REMADE.on ? pawStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.cub.colors },
-  thistlurk: { make: () => new ThistlurkFigure(), wide: 0.44, tall: 1.3, lane: whirlStrip, fluff: BODIES.thistlurk.colors },
+  thistlurk: { make: () => new ThistlurkFigure(), wide: 0.44, tall: 1.3, lane: imp => closerStrip(imp) ?? whirlStrip(imp), fluff: BODIES.thistlurk.colors },
   clockmane: { make: () => new ClockmaneFigure(), wide: 0.55, tall: 2, tallNow: tallOfClock, frail: imp => imp.form === SEED, lane: clockStrip, fluff: BODIES.clockmane.colors },
   huffball: { make: () => new HuffballFigure(), wide: 0.5, tall: 1.3, tallNow: tallOfHuff, lane: huffStrip, fluff: BODIES.huffball.colors },
   geodeer: { make: () => new GeodeerFigure(), wide: 0.5, tall: 2.35, lane: deerStrip, fluff: BODIES.geodeer.colors },
   hive: { make: () => new HiveFigure(), wide: 0.55, tall: 1.75, lane: false, fluff: BODIES.hive.colors },
-  totter: { make: () => new TotterFigure(), wide: 0.46, tall: 2.3, tallNow: tallOfTotter, lane: slamStrip, fluff: BODIES.totter.colors },
+  totter: { make: () => new TotterFigure(), wide: 0.46, tall: 2.3, tallNow: tallOfTotter, lane: imp => (closing(imp) ? closerStrip(imp) : slamStrip(imp)), fluff: BODIES.totter.colors },
   whirl: { make: () => new WhirlFigure(), wide: 0.4, tall: 1.15, lane: false, fluff: BODIES.whirl.colors },
   bellstilt: { make: () => new BellstiltFigure(), wide: 0.1, tall: 3.3, lane: false, fluff: BODIES.bellstilt.colors },
   fleecer: { make: () => (REMADE.on ? new WoolgatherFigure() : new FleecerFigure()), wide: 0.52, tall: 1.7, lane: leapStrip, fluff: BODIES.fleecer.colors },
-  oompaw: { make: () => (REMADE.on ? new BlarebellFigure() : new OompawFigure()), wide: 0.54, tall: 1.95, lane: false, fluff: BODIES.oompaw.colors },
+  oompaw: { make: () => (REMADE.on ? new BlarebellFigure() : new OompawFigure()), wide: 0.54, tall: 1.95, lane: closerStrip, fluff: BODIES.oompaw.colors },
   moletain: { make: () => (REMADE.on ? new GrumpeakFigure() : new MoletainFigure()), wide: 0.85, tall: 2.35, lane: grumpeakStrip, fluff: BODIES.moletain.colors },
 };
 
