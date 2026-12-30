@@ -113,8 +113,8 @@ export interface Imp {
   readonly orders: ImpOrders | null;
   /** Which parts it is made of, for a kind that has some. */
   form: number;
-  /** A supporter made it stronger for a while: so many times the harm, and so many times as fast on its feet. See tending.ts. */
-  vigor?: { power: number; pace: number; until: number };
+  /** A supporter made it stronger for a while: so many times the harm, so many times as fast on its feet (pace) and with its attacks (haste), and only this part of every blow hurts it (tough). See tending.ts. */
+  vigor?: { power: number; pace: number; haste: number; tough: number; until: number };
   /** So many times the usual health of its kind and step, see kinds/lasting.ts. */
   lasts?: number;
   /** The same object for all parts of one enemy. `band`: which of the wild ones it is. */
@@ -174,6 +174,8 @@ export const gardensIn = (things: Iterable<Thing>): GardenSpot[] =>
 
 /** So many times as much harm as usual, while a supporter makes it stronger. */
 export const vigorOf = (imp: Pick<Imp, 'vigor'>, now: number): number => (imp.vigor && now < imp.vigor.until ? imp.vigor.power : 1);
+/** Which part of a blow hurts it, while a supporter makes it stronger. */
+const toughOf = (imp: Pick<Imp, 'vigor'>, now: number): number => (imp.vigor && now < imp.vigor.until ? imp.vigor.tough : 1);
 const KEEP_TRAIL = 700;
 /** About how long ago people see enemies, for a hit that doesn't say it. */
 const SEEN_LATE = 130;
@@ -253,7 +255,7 @@ export class Imps {
   }
 
   set(imp: Imp, state: ImpState) {
-    imp.state = state; imp.since = this.adventure.now; imp.held = imp.heavy;
+    imp.state = state; imp.since = this.adventure.now; imp.held = imp.vigor && this.adventure.now < imp.vigor.until ? (imp.heavy ?? 1) * imp.vigor.haste : imp.heavy;
     // It has attacked, so hits can stop it again.
     if (state === 'tired') { imp.row = 0; imp.mad = false; }
   }
@@ -313,7 +315,7 @@ export class Imps {
 
   /** Someone hit it. `angle` is the way it is pushed. */
   strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean; soft?: boolean; light?: 'light' | 'last' }, far = false, /** Who, where they saw it, and at which moment. */ saw: { by: number; x?: number; z?: number; when?: number } = { by: 0 }): number {
-    const own = kindOf(imp), blow = { ...hit, far }, took = own.takes?.(imp, angle, blow) ?? hit.damage;
+    const own = kindOf(imp), blow = { ...hit, far }, comes = own.takes?.(imp, angle, blow) ?? hit.damage, toughness = toughOf(imp, this.adventure.now), took = comes > 0 && toughness < 1 ? Math.max(1, Math.round(comes * toughness)) : comes;
     imp.hp = Math.max(0, imp.hp - took);
     imp.row++;
     imp.returning = false; imp.provoked = this.adventure.now;

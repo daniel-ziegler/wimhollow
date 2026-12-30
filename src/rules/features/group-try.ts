@@ -3,7 +3,7 @@ export const GROUPS: readonly { readonly name: string; /** What makes it hard. *
   { name: 'One Champion alone', says: 'It stands still and never falls. Good for what builds up on one enemy.', fight: 'cub.champion,still' },
   { name: 'Honey and imps', says: 'The honey slows you, and the imps pounce while you are stuck.', fight: 'hive*2,imp*3' },
   { name: 'Healer and imps', says: 'It mends whoever is hurt the most, nearly all the time, and all at once when several are hurt. Get it first.', fight: 'mender,imp*3' },
-  { name: 'Drizzlepot in the Meadow', says: 'Its pool mends and strengthens whoever stands in it. Stop it while it pours, or draw them out.', fight: 'drizzlepot,cub*2,imp*2' },
+  { name: 'Drizzlepot in the Meadow', says: 'It pours at one friend after the other. Its water mends them and makes them stronger for 4 seconds. Stop it with a hit.', fight: 'drizzlepot,cub*2,imp*2' },
   { name: 'Net and imps', says: 'The net holds you where the imps pounce. Get the thrower first, or let its net land on them.', fight: 'netter,imp*3' },
   { name: 'Net, honey and imps', says: 'Two of them slow you from afar while the imps come close.', fight: 'netter,hive,imp*3' },
   { name: 'Horn and imps', says: 'The imps keep you busy while the horn takes aim.', fight: 'oompaw,imp*4' },
