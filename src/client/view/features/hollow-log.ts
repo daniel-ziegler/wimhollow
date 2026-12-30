@@ -6,7 +6,7 @@ import { clamp } from '../../../rules/numbers';
 import type { Spot } from '../../../rules/spots';
 import { BARK } from '../forest/bark';
 import { STYLE } from '../forest/style';
-import { custom, marks, SOLID, STEPS } from '../ink';
+import { custom, FILL, marks, SOLID, STEPS } from '../ink';
 import { bare, fine, join, put, trimmed } from '../shapes';
 import { petal, rings, soft, toward, tube, turned, type Tones } from '../soft';
 
@@ -139,8 +139,8 @@ export function hollowLog(which: number, open: boolean): Shape {
 
 const color = (c: number) => new THREE.Color(c);
 /** The oaks' bark, broken wood with its rings, the dark inside, and moss, each with the shadows of the trees on it. */
-export const logPaint = custom(/* glsl */`in vec3 color, aDeep, aPale; in vec4 aWood; out vec3 vColor, vDeep, vPale, vNormal, vAt, vOwn; out float vSun; out vec4 vWood; flat out float vTree;
-void main() { mat4 place = PLACE; vColor = color; vDeep = aDeep; vPale = aPale; vNormal = mat3(place)*normal; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vOwn = position; vSun = sunAt(place[3].xz); vWood = aWood; vTree = fract(sin(dot(floor(mod(place[3].xz, 289.)*8.), vec2(12.9898, 78.233)))*43758.5453); gl_Position = projectionMatrix*viewMatrix*w; }`,
+export const logPaint = custom(FILL.replace('void main() {', /* glsl */`in vec4 aWood; out vec3 vOwn; out vec4 vWood; flat out float vTree;
+void main() { vOwn = position; vWood = aWood; { mat4 own = PLACE; vTree = fract(sin(dot(floor(mod(own[3].xz, 289.)*8.), vec2(12.9898, 78.233)))*43758.5453); }`),
 /* glsl */`${STEPS} in vec3 vOwn; in vec4 vWood; flat in float vTree;
 float hash(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
