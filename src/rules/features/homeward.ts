@@ -7,8 +7,8 @@ import { HURT, isDown, STRUCK } from './combat';
 import type { Feature } from './feature';
 import { homeAt } from './revive';
 
-/** goes: how long it takes. fight: how long after the last hit, given or taken, a fight is over. stands: how long people have to come to a stop, because their last steps arrive late. All in milliseconds. still: whoever moves farther than this many tiles after that has walked away. */
-export const HOMEWARD = { goes: 6000, fight: FLOW.fight, stands: 400, still: 0.25 } as const;
+/** goes: how long it takes, which Tobias wants to be 3 seconds. The moments of how it looks are in `T` of client/view/features/homeward.ts. fight: how long after the last hit, given or taken, a fight is over. stands: how long people have to come to a stop, because their last steps arrive late. All in milliseconds. still: whoever moves farther than this many tiles after that has walked away. */
+export const HOMEWARD = { goes: 3000, fight: FLOW.fight, stands: 400, still: 0.25 } as const;
 /** Why it didn't go, or no longer goes. */
 export type Stopped = 'fight' | 'walk' | 'ride' | 'end';
 /** The first three are about someone, and everyone hears them, to see it. goes: it began. stopped: it ended early, or, only to them, it didn't begin. home: they are there. fight: whether you are in one. */
