@@ -14,7 +14,7 @@ const SNUG = 1.05, SNUG_AT = 27, GROWS = 0.115, WIDEST = 1.9;
 /** In tiles: the ink around everything, and between the rim and the marks. */
 const EDGE = 0.034, INNER = 0.016;
 /** Room around all of it, so that its soft edge runs out before the piece ends (scripts/cut-off.mjs). */
-const ROOM = 0.04;
+const ROOM = 0.06;
 export const SILVER = { light: 0xf4efec, shade: 0x9d94a4 } as const;
 /** A Champion's gold is burnt: reddish in the light, and nearly black at the roots of its horns. */
 export const BURNT = { black: 0x3a1a26, red: 0xa83a28, gold: 0xf5a53c } as const;
