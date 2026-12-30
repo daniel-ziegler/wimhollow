@@ -7,7 +7,7 @@
 :is(#wishes, #wish-next) :is(h2, h3, p, ul) { margin: 0; padding: 0; list-style: none; }
 :is(#wishes, #wish-next) .art { display: grid; place-items: center; box-sizing: border-box; width: 3.8rem; height: 3.8rem; border: 3px solid var(--ink); border-radius: 1.1rem; background: #2f7f83; }
 :is(#wishes, #wish-next) .art :is(img, svg) { width: 3rem; height: 3rem; object-fit: contain; }
-#wishes { left: max(3vw, 1rem); top: 46%; translate: 0 -50%; width: min(29rem, 44vw); max-height: calc(100dvh - 9rem); display: flex; padding: .8rem; border-radius: 2.2rem; }
+#wishes { pointer-events: auto; left: max(3vw, 1rem); top: 46%; translate: 0 -50%; width: min(29rem, 44vw); max-height: calc(100dvh - 9rem); display: flex; padding: .8rem; border-radius: 2.2rem; }
 #wishes .in { flex: 1; min-width: 0; box-sizing: border-box; overflow: auto; scrollbar-width: none; padding: .9rem .8rem 1rem; border: 3px solid var(--ink); border-radius: 1.6rem; background: #1f5768; }
 #wishes h2 { text-align: center; font: 600 1.6rem/1.15 Fredoka, sans-serif; color: #fbf3dc; }
 #wishes h3 { margin: 1rem 0 .1rem; text-align: center; font: 600 1.1rem/1.1 Fredoka, sans-serif; color: #8fd8c4; }
@@ -34,7 +34,7 @@
 #wishes .pick[aria-pressed=true] { background: #e5cea8; box-shadow: inset 0 .35rem 0 #f5e9d2, 0 .22rem 0 var(--ink); }
 :is(#wishes, #wish-next) .shut { position: absolute; z-index: 1; right: -.5rem; top: -.5rem; width: 2.75rem; height: 2.75rem; min-height: 0; display: grid; place-items: center; padding: 0; border: 3px solid var(--ink); border-radius: 50%; background: #f5e9d2; color: var(--ink); cursor: pointer; }
 :is(#wishes, #wish-next) .shut svg { width: 1.2rem; height: 1.2rem; }
-#wish-next { left: 50%; bottom: 8.5rem; translate: -50% 0; width: min(41rem, calc(100vw - 1.6rem)); padding: .8rem; border-radius: 1.8rem; animation: wish-comes .3s ease-out; }
+#wish-next { pointer-events: auto; left: 50%; bottom: 8.5rem; translate: -50% 0; width: min(41rem, calc(100vw - 1.6rem)); padding: .8rem; border-radius: 1.8rem; animation: wish-comes .3s ease-out; }
 @keyframes wish-comes { from { opacity: 0; transform: translateY(1rem); } }
 @media (prefers-reduced-motion: reduce) { #wish-next { animation: none; } }
 #wish-next .came { display: flex; align-items: center; justify-content: center; gap: .5rem; font: 500 1.15rem/1.1 Fredoka, sans-serif; }
