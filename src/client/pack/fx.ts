@@ -1,13 +1,14 @@
 // Attacks made of an element. Each shape is drawn by a skin, and the game's living fire burns, crackles or drifts along with it.
 import * as THREE from 'three';
 import { Field } from './field';
+import { some } from '../view/flames';
 import { ARC, ZAP } from './arc';
 import { Bolt, type End } from './bolt';
 import { Shell, Sign } from './guard';
 import { Block, Crystal } from './ice';
 import { Grass } from './grass';
 import { MoonBeam, type Shine } from './moon';
-import { ALL, few, hex, LIFE, LOOK, type Element, type Stuff } from './look';
+import { ALL, few, hex, LIFE, LOOK, LOOSE, type Element, type Stuff } from './look';
 import type { Ripples } from './ripples';
 import { Skin } from './skins';
 import { Ribbon } from './vine';
@@ -26,8 +27,8 @@ const is = (e: Element, ...kinds: number[]) => kinds.includes(kindOf(e)) || (kin
 const flower = (e: Element) => (kindOf(e) === 47 ? 53 : growth(e) ? kindOf(e) + 10 : 25);
 /** Those that burn in the living fire itself, wherever something stands or lies. */
 const burns = (e: Element) => is(e, 0, 4), icy = (e: Element) => is(e, 2, 11, 23);
-/** How a beam that stays is drawn, read again in every picture but for `wisps`. thick: 1 is as thick as other beams of life. wisps: how many fly along each tile. big: their size. spread: how far they stray from the beam. high: how far the beam lies over the middle of them, in tiles. */
-export interface Streams { thick: number; wisps: number; big: number; spread: number; high: number }
+/** How a beam that stays is drawn, read again in every picture but for `wisps`. thick: 1 is as thick as other beams of life. wisps: how many fly along each tile. big: their size. spread: how far they stray from the beam. high: how far the beam lies over the middle of them, in tiles. steady: 1 if only the pulses of `wave` run along it. */
+export interface Streams { thick: number; wisps: number; big: number; spread: number; high: number; steady?: number }
 /** What each kind of life is made of. `beam`: how thick its beam is, if it has one, and its colors from the edge in. `flow`: how many small things stream along each tile, and how big they are. `held`: they are leaves that stay where they grew. `level`: they don't turn over. `tail`: each draws a line behind it. `far`: how far they stray. */
 interface Growth { beam: number; colors?: readonly [string, string, string]; flow: number; big: number; far: number; held?: boolean; level?: boolean; tail?: boolean }
 const GROWTH: Partial<Record<number, Growth>> = {
@@ -333,6 +334,24 @@ export class Effects {
       if (burns(e) && to > 0.9) this.field.strip(part => { const a = part * 6.283, on = Math.max(0.05, r - w * 0.6); return { x: x + Math.sin(a) * on, z: z + Math.cos(a) * on }; }, 6.283 * r, 0, 1, () => 0.9 * (1 - q), 0.1, q < 0.6 ? seconds : 0);
       if (q < 0.75 && to > 0.9) for (let k = 1; k > 0; k--) { const a = Math.random() * 6.283, ex = x + Math.sin(a) * (r - w * 0.4), ez = z + Math.cos(a) * (r - w * 0.4); this.shed(e, ex, 0.3, ez, a, 6, seconds); }
     }, this.drop(s));
+  }
+  /** A front of the element that rolls over the ground, wherever `now` says it is, until that says null. at: a place on it, from -1 to 1 along it and so many tiles behind. Shadow is drawn here, and so are the leaves that wind takes along. For all others this is only their light and what the land does. */
+  surge(e: Element | null, now: () => { at: (u: number, behind?: number) => Spot; dir: number; speed: number; wide: number } | null, life: number, { tall = 1, deep = 1, much = 1 }: { tall?: number; deep?: number; much?: number } = {}) {
+    let was: Spot | null = null, even = Math.random();
+    if (e === 'wind') { // Leaves go along with it, each a little behind the front.
+      const last: { x: number; z: number }[] = [], n = Math.round(14 * tall), first = now(), dir = first?.dir ?? 0;
+      this.carried(e, n / LOOSE.wind * 0.45, life - 60, 0.17, (i, age) => { const f = now(); if (f) last[i] = f.at(Math.sin(i * 2.4) * 0.85, (0.1 + 0.8 * ((i * 0.618) % 1)) * Math.min(1, age / 150)); return { ...(last[i] ?? { x: 0, z: 0 }), dir }; });
+    }
+    this.add(life, (_, _age, seconds) => {
+      const front = now(); if (!front) return; const { at, dir, speed, wide } = front, middle = at(0);
+      if (was) this.land?.pass(e, was, middle, wide * 0.95, 0.9); was = middle;
+      if (e) for (const u of [-0.6, 0, 0.6]) this.field.glow({ ...at(u, 0.3), y: 0.3 }, 0.5 * Math.min(1.3, tall));
+      // Its foot runs along with the front. The tongues above are left behind and curl up, as smoke does behind something fast.
+      if (e === 'shadow') for (let n = some(14 * wide * much * seconds); n > 0; n--) {
+        even = (even + 0.618034) % 1; const u = even * 1.9 - 0.95, full = Math.sqrt(1 - u * u), back = Math.random() ** 1.6, p = at(u, 0.1 + back * 0.5 * deep * full), go = speed * (0.8 - 0.62 * back);
+        this.field.jet({ x: p.x, y: 0.1 + 0.2 * tall * back * full, z: p.z }, Math.sin(dir) * go, 0.4 + 2.2 * back * tall, Math.cos(dir) * go, (0.92 - 0.3 * back) * Math.sqrt(tall), 0.55);
+      }
+    });
   }
   /** Something that stands on the ground, or on whoever `who` follows. It can move `go` tiles while it lasts. */
   mark(e: Element, x: number, y: number, z: number, size: number, life: number, wait = 0, who?: () => Spot, go?: Spot, lean?: number) {
@@ -642,14 +661,14 @@ export class Effects {
       }, end);
     }
   }
-  /** Goes from one to the other for as long as `now` gives something. shown: how much of the way it covers. wave: where health runs along it, from 0 to 1. */
-  stream(e: Element, a: () => End, b: () => End, now: () => { shown: number; wave: number | null } | null, own: Streams) {
+  /** Goes from one to the other for as long as `now` gives something. shown: how much of the way it covers. wave: where health runs along it, from 0 to 1. swell and lands: as in Shine. */
+  stream(e: Element, a: () => End, b: () => End, now: () => { shown: number; wave: number | null; swell?: number; lands?: number } | null, own: Streams) {
     const l = LOOK[e], turn = Math.random() * 6.283; this.ends = () => !now(); this.leans(e, a, b, 1e9, () => now()?.shown ?? null);
     this.grown(e, 1e9, 1, Math.max(2, Math.hypot(b().x - a().x, b().z - a().z)), age => {
       const { shown, wave } = now() ?? { shown: 0, wave: null }, p = a(), q = b(), far = Math.hypot(q.x - p.x, q.z - p.z) || 0.01, side = { x: (q.z - p.z) / far, z: -(q.x - p.x) / far }, time = age / 1000 * l.speed;
       return { head: shown, tail: 0, big: t => 1 + (wave === null ? 0 : 0.9 * Math.exp(-(((t - wave) * 5) ** 2))) * own.big, path: t => { const pin = Math.sin(Math.PI * clamp(t)) ** 0.6 * 0.1 * l.rough * own.spread, w = t * far * 3 - time * 5 + turn; return new THREE.Vector3(p.x + (q.x - p.x) * t + side.x * Math.sin(w) * pin, p.y + (q.y - p.y) * t - own.high * Math.sin(Math.PI * clamp(t)) + Math.cos(w) * pin * 0.8, p.z + (q.z - p.z) * t + side.z * Math.sin(w) * pin); } };
     }, own.wisps / ((growth(e)?.flow ?? 1) * l.grain), () => own.spread);
-    if (kindOf(e) === 47) this.shine(e, a, b, 1e9, 0.8, () => { const { shown, wave } = now() ?? { shown: 0, wave: null }, there = clamp((shown - 0.8) / 0.2); return { tail: 0, head: shown, wave, open: there, left: there }; }, () => own.thick);
+    if (kindOf(e) === 47) this.shine(e, a, b, 1e9, 0.8, () => { const { shown, ...pulse } = now() ?? { shown: 0, wave: null }, there = clamp((shown - 0.8) / 0.2); return { tail: 0, head: shown, ...pulse, steady: own.steady ?? 0, open: there, left: there }; }, () => own.thick);
     this.ends = undefined;
   }
   /** Circles around somebody and rises, for as long as `now` gives how much of it shows. */

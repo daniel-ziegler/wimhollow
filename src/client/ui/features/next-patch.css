@@ -1,0 +1,35 @@
+/* What to work toward next: three moving pictures side by side, in the look of the page of builds. */
+#side #next-patch-way { display: flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: 0 1rem 0 .5rem; border: 3px solid #1d1830; border-radius: 1.4rem; background: #d9ae78; color: #1d1830; font: 600 1.05rem/1 Fredoka, sans-serif; cursor: pointer; }
+#side #next-patch-way[hidden] { display: none; }
+#next-patch-way img { width: 2rem; height: 2rem; object-fit: contain; }
+#next-patch { pointer-events: auto; --ink: #1d1830; position: fixed; z-index: 3; left: 50%; bottom: 8.5rem; translate: -50% 0; box-sizing: border-box; width: min(50rem, calc(100vw - 2rem)); max-height: calc(100dvh - 9rem); padding: 1rem 1.2rem 1.1rem; border: 3px solid var(--ink); border-radius: 2.2rem; background: #d9ae78; color: var(--ink); text-align: center; }
+#next-patch[hidden] { display: none; }
+#next-patch :is(h2, h3, p) { margin: 0; }
+#next-patch h2 { margin-bottom: .7rem; padding: 0 1.6rem; font: 600 1.7rem/1.1 Fredoka, sans-serif; }
+#next-patch h3 { margin: .9rem 0 .5rem; font: 600 1.1rem/1.1 Fredoka, sans-serif; }
+#next-patch .came { display: flex; align-items: center; justify-content: center; gap: .4rem; margin-bottom: .3rem; font: 500 1.1rem/1.1 Fredoka, sans-serif; }
+#next-patch .came img { width: 2.6rem; height: 2.6rem; object-fit: contain; }
+#next-patch .films { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
+#next-patch [data-work] { display: grid; align-content: start; gap: .5rem; padding: .45rem .45rem .7rem; border: 3px solid var(--ink); border-radius: 1.5rem; background: #fbf3dc; box-shadow: none; color: var(--ink); cursor: pointer; }
+#next-patch [data-work]:is(:hover, :focus-visible) { background: #ffdf86; }
+#next-patch [data-work] > b { font: 600 1.15rem/1.15 Fredoka, sans-serif; }
+#next-patch .film { position: relative; display: block; overflow: clip; aspect-ratio: 270 / 192; border: 3px solid var(--ink); border-radius: 1.1rem; background: #1f5768; }
+#next-patch .film img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#next-patch .film em { position: absolute; left: .4rem; top: .4rem; padding: .2rem .6rem; border: 2px solid var(--ink); border-radius: 1rem; background: #8fd8c4; font: 600 .82rem/1.15 Fredoka, sans-serif; }
+#next-patch .bar { display: block; height: .9rem; border: 3px solid var(--ink); border-radius: 1rem; background: linear-gradient(90deg, #59b3a4 calc(var(--part) * 100%), #17414e 0); }
+#next-patch .film .bar { position: absolute; inset: auto .5rem .5rem; }
+#next-patch .now { display: grid; grid-template-columns: 11rem 1fr; gap: 1rem; align-items: center; max-width: 34rem; margin: 0 auto; text-align: left; }
+#next-patch .now .bar { margin-bottom: .5rem; }
+#next-patch:has(.now) .films { max-width: 26rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 auto; }
+#next-patch .others { margin-top: .8rem; min-height: 2.75rem; padding: 0 1.4rem; border: 3px solid var(--ink); border-radius: 1.4rem; background: #f5e9d2; box-shadow: none; color: var(--ink); font: 600 1rem/1 Fredoka, sans-serif; cursor: pointer; }
+#next-patch .shut { position: absolute; z-index: 1; right: -.5rem; top: -.5rem; width: 2.75rem; height: 2.75rem; min-height: 0; display: grid; place-items: center; padding: 0; border: 3px solid var(--ink); border-radius: 50%; background: #f5e9d2; color: var(--ink); cursor: pointer; }
+#next-patch .shut svg { width: 1.2rem; height: 1.2rem; }
+@media (max-width: 599px) {
+  #next-patch { bottom: 9.5rem; width: calc(100vw - 1.4rem); padding: .8rem .7rem; }
+  #next-patch h2 { font-size: 1.4rem; }
+  #next-patch .films, #next-patch:has(.now) .films { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  #next-patch [data-work] { grid-template-columns: 9.5rem 1fr; align-items: center; align-content: center; padding: .4rem; text-align: left; }
+  #next-patch .film em { left: .2rem; top: .2rem; padding: .1rem .4rem; font-size: .7rem; }
+  #next-patch .now { grid-template-columns: 8rem 1fr; }
+}
+@media (max-height: 559px) { #next-patch { bottom: auto; top: 50%; translate: -50% -50%; max-height: calc(100dvh - 1rem); padding: .6rem .9rem; width: min(40rem, calc(100vw - 2rem)); } #next-patch h2 { margin-bottom: .4rem; font-size: 1.3rem; } #next-patch .others { margin-top: .4rem; } }

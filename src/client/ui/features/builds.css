@@ -2,7 +2,7 @@
 #side #builds-way { display: flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: 0 1rem 0 .5rem; border: 3px solid #1d1830; border-radius: 1.4rem; background: #d9ae78; color: #1d1830; font: 600 1.05rem/1 Fredoka, sans-serif; cursor: pointer; }
 #side #builds-way[hidden] { display: none; }
 #builds-way img { width: 2rem; height: 2rem; object-fit: contain; }
-#builds { --ink: #1d1830; position: fixed; z-index: 3; left: max(3vw, 1rem); top: 46%; translate: 0 -50%; box-sizing: border-box; width: min(31rem, 44vw); max-height: calc(100dvh - 9rem); display: flex; padding: .8rem; border: 3px solid var(--ink); border-radius: 2.2rem; background: #d9ae78; color: var(--ink); }
+#builds { pointer-events: auto; --ink: #1d1830; position: fixed; z-index: 3; left: max(3vw, 1rem); top: 46%; translate: 0 -50%; box-sizing: border-box; width: min(31rem, 44vw); max-height: calc(100dvh - 9rem); display: flex; padding: .8rem; border: 3px solid var(--ink); border-radius: 2.2rem; background: #d9ae78; color: var(--ink); }
 #builds[hidden] { display: none; }
 #builds .in { flex: 1; min-width: 0; box-sizing: border-box; overflow: auto; scrollbar-width: none; padding: .9rem 1rem 1rem; border: 3px solid var(--ink); border-radius: 1.6rem; background: #1f5768; }
 #builds :is(h2, h3, h4, p, ul) { margin: 0; padding: 0; list-style: none; }
@@ -36,3 +36,5 @@
   #builds .in { padding: .7rem .6rem; }
 }
 @media (max-height: 559px) { #builds { max-height: calc(100dvh - 5rem); top: 43%; } }
+/* The lab's text about what is tried would cover the top of these windows and their cross. */
+body:has(:is(#builds, #wishes):not([hidden])) #newer .about { display: none; }
