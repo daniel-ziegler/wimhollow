@@ -3,7 +3,7 @@ import type { TendrilNews } from '../../../rules/features/tendrils';
 import { kept } from '../pane';
 import type { StartScreen } from './screen';
 
-const CUT = 'cut-a-tentacle';
+const TORN = 'tear-a-tentacle';
 export const tendrils: StartScreen = app => {
   const paces = new Map<number, number>();
   const drag = () => { const { clung } = app.game.land; if (paces.size) clung.set(app.game.position, Math.min(...paces.values())); else clung.delete(app.game.position); };
@@ -12,8 +12,8 @@ export const tendrils: StartScreen = app => {
     news(news) {
       const m = news as TendrilNews;
       if (m.who !== app.game.you) return;
-      if (m.t === 'cling') { if (!paces.size && !kept.read<boolean>(CUT)) app.say('It drinks your strength! Swing three times to cut the tentacle.'); paces.set(m.by, m.pace); drag(); }
-      else if (m.t === 'loose') { paces.delete(m.by); drag(); if (m.cut) kept.write(CUT, true); }
+      if (m.t === 'cling') { if (!paces.size && !kept.read<boolean>(TORN)) app.say('It drinks your strength! Walk until the tentacle is tight, then dash to tear it.'); paces.set(m.by, m.pace); drag(); }
+      else if (m.t === 'loose') { paces.delete(m.by); drag(); if (m.torn) kept.write(TORN, true); }
     },
   };
 };
