@@ -24,7 +24,7 @@ export const WELL = { tasty: 0.2, delicious: 1.5 } as const;
 /** Each spice leaves this part of the chance of a delicious dish. A tasty one stays as likely. */
 export const PER_SPICE = 0.75;
 /** Spirit salt, which is no spice. It makes a cook's own chances better, so whoever cooks well always gets more out of it. most: on one dish. tasty, delicious: how much likelier each is with that much, so 1 is twice as likely. The first bits do the most. */
-export const SALT = { item: 'spirit_salt', most: 10, tasty: 0.5, delicious: 2 } as const;
+export const SALT = { item: 'spirit_salt', most: 10, tasty: 0.9, delicious: 2 } as const;
 export const isSaltCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= SALT.most;
 export interface Odds { tasty: number; delicious: number }
 /** How likely a dish comes out tasty, and how likely delicious, at this step of a station. The rest are plain. A delicious one is very rare: 1 in 200 for a beginner at their first fire, 1 in 25 for a master at the best kitchen. */

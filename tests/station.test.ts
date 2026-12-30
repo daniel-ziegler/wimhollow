@@ -57,6 +57,8 @@ it('takes salt for each dish, gives it back with a failed mix, and never more th
   for (const salt of [11, -1, 1.5, '3', 6]) expect(one(salt, { dewberry: 3, spirit_salt: 5 })).toEqual({ dewberry: 3, spirit_salt: 5 });
   expect(one(2, { dewberry: 1, glowcap: 1, starberry: 1, spirit_salt: 2 }, ['dewberry', 'glowcap', 'starberry'])).toEqual({ dewberry: 1, glowcap: 1, starberry: 1, spirit_salt: 2 });
   for (const step of [1, 2, 3, 4]) for (const { from } of COOKS) for (const well of [false, true]) for (let salt = 0; salt <= 10; salt++) { const { tasty, delicious } = oddsOf(step, from, true, { well, salt }); expect(tasty + delicious).toBeLessThanOrEqual(1); }
+  // The best cook with all of it and no spice never makes a plain dish.
+  const best = oddsOf(4, COOKS.at(-1)!.from, true, { salt: 10 }); expect(best.tasty + best.delicious).toBeCloseTo(1);
 });
 it('bakes two from a finished dish, and with luck they are tasty or delicious', () => {
   for (const [luck, item] of [[0.99, 'magpie_pie'], [0.1, 'shining_magpie_pie'], [0, 'delicious_magpie_pie']] as const) {
