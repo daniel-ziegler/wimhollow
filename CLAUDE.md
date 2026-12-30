@@ -224,6 +224,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | The ending of older land, such as `wide`: the old lantern tower in the ruined market and the old people's spirits | `tower.ts` | `tower.ts`, shapes in `client/view/tower-shapes.ts` | `tower.ts`, `client/tower.ts`, the screen itself in `client/ui/finished.ts` |
 | The eight large areas (Giant Trees, Glowing Deeps and so on), only in the world `wide` | `../areas-map.ts`, `../areas.ts` | `client/view/areas/` | |
 | Four enemy camps with land of their own, only on `camped-1`, where new worlds begin | `isles/`, their land in `../camps-land.ts` and `../isles-land.ts` | `isles.ts`, `isle-shapes.ts`, `lamp-beams.ts` | |
+| The great horn at each camp with land of its own: whoever blows it calls everyone, who can then go there at once. Everyone gets more from the last chest for each friend (`FRIENDS` in `isles/stage.ts`) | `rally.ts` | shape in `isle-shapes.ts` | `rally.ts`, `client/rallies.ts` for the map |
 | Areas with one kind of enemy, and the imp camps, only in the world `wide` | `regions.ts` | `regions.ts` | |
 | What lies and lives in each area, only in the world `wide` | `area-mix.ts` | | |
 | The divided land, only in the world `divided`, which everyone on the prototype plays in: a start on a plateau with a deep river around it, two bridges out, areas parted by rivers, rocks and steps, and a level for each. See `docs/guide/land.md` | `../divided-map.ts`, `../divided-land.ts`, levels in `../hard-places.ts` | `client/view/coast/drops.ts` for steps down in the land | |

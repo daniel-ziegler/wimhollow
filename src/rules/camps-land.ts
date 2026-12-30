@@ -15,6 +15,8 @@ export interface CampSite {
   readonly id: IsleId; readonly x: number; readonly z: number;
   /** From its entrance to the closest way, on the land. */
   readonly joins: readonly Point[];
+  /** The great horn that calls everyone here (features/rally.ts), beside the way in and out of sight of who lives there. */
+  readonly horn: At;
   /** It lies in a lake of its own, which reaches this far around its ground. */
   readonly lake?: number;
   /** What stands in a ring around the part below its first step: boulders, or boulders and large mushrooms in turn. */
@@ -22,10 +24,10 @@ export interface CampSite {
 }
 /** Each lies up the screen from a way, so that people see into it as they come. */
 export const CAMP_SITES: readonly CampSite[] = [
-  { id: 'quiet', x: 450, z: 106, joins: [[468.7, 126.8], [470, 131]], ring: 'rocks' },
-  { id: 'harbour', x: 236, z: 564, joins: [[248.3, 585.2], [250.6, 588.4], [252, 590.5]], lake: 7.5 },
-  { id: 'terraces', x: 635, z: 283, joins: [[656.6, 302.5], [660, 306]] },
-  { id: 'court', x: 379, z: 555, joins: [[398.4, 576.5], [401.4, 580]], ring: 'caps' },
+  { id: 'quiet', x: 450, z: 106, horn: [1.2, -28], joins: [[468.7, 126.8], [470, 131]], ring: 'rocks' },
+  { id: 'harbour', x: 236, z: 564, horn: [-1.6, -27], joins: [[248.3, 585.2], [250.6, 588.4], [252, 590.5]], lake: 7.5 },
+  { id: 'terraces', x: 635, z: 283, horn: [5.6, -28], joins: [[656.6, 302.5], [660, 306]] },
+  { id: 'court', x: 379, z: 555, horn: [2.6, -28.5], joins: [[398.4, 576.5], [401.4, 580]], ring: 'caps' },
 ];
 /** Where people come to it from the way that passes by. */
 export const entranceOf = ({ joins }: Pick<CampSite, 'joins'>) => { const [x, z] = joins[joins.length - 1]!; return { x, z }; };

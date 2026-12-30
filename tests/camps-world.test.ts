@@ -5,7 +5,9 @@ import { CAMP_SITES, campAt, inCamp, onSite } from '../src/rules/camps-land';
 import { STEP_MS } from '../src/rules/config';
 import { nextNight } from '../src/rules/daytime';
 import { densOf, impsIn } from '../src/rules/features/combat';
+import { openTrail } from '../src/rules/features/guide';
 import { CAMPS, stagesOf } from '../src/rules/features/isles';
+import { CALLS } from '../src/rules/features/rally';
 import { GROUNDS } from '../src/rules/isles-land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { Thing } from '../src/rules/things';
@@ -49,7 +51,9 @@ it('runs a camp for several people, keeps what is beaten until night, and never 
   for (const imp of stagesOf(adventure).get('harbour')!.foesHere) beat(imp);
   go(adventure, bo, 'harbour', [10, 15]); w.run(300);
   const had = [ann, bo].map(p => adventure.bag(p).blue_silk ?? 0); open(ann);
-  expect([ann, bo].map((p, i) => (adventure.bag(p).blue_silk ?? 0) - had[i]!)).toEqual([CAMPS.harbour.gives.blue_silk, CAMPS.harbour.gives.blue_silk]);
+  // The same for both, and more than for one alone.
+  const got = [ann, bo].map((p, i) => (adventure.bag(p).blue_silk ?? 0) - had[i]!);
+  expect(got[0]).toBe(got[1]); expect(got[0]).toBeGreaterThan(CAMPS.harbour.gives.blue_silk!);
   // Also after the world was started again.
   const later = begin({ ...NEW_ADVENTURE, things: [...w.things.values()], notes: new Map(w.notes) } as never, w.now), cy = later.join('Cy');
   go(later.adventure, cy, 'harbour', GROUNDS.harbour.begins); later.run(300);
@@ -76,4 +80,20 @@ it('has every camp within reach of the way that leads there, with no home of oth
     for (const chest of adventure.thingsOf('camp_chest').filter(c => c.state.camp === site.id)) expect(all.some(([a, b]) => Math.hypot(a! / 2 - chest.x, b! / 2 - chest.z) < 1.6), site.id).toBe(true);
     expect(densOf(adventure).finish().all.every(d => inCamp(site, d.x, d.z) < -8), site.id).toBe(true);
   }
+}, 120_000);
+
+it('takes people to a camp whose horn is blown, but nobody without a call, out of a fight or from the first trail', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), bo = w.join('Bo'), cy = w.join('Cy');
+  openTrail(adventure, 'done');
+  const horns = adventure.thingsOf('landmark').filter(t => t.state.look === 'callhorn'), horn = horns.find(t => t.state.camp === 'terraces')!;
+  expect(horns.length).toBe(CAMP_SITES.length);
+  // People can walk up to each of them, and nobody who lives there sees them doing it.
+  for (const h of horns) { const at = adventure.land.nearestFree(h.x + 0.67, h.z + 0.74); expect([h.state.camp, Math.hypot(at.x - h.x, at.z - h.z) < 2]).toEqual([h.state.camp, true]); }
+  const ask = (p: Player, what: object) => { adventure.receive(p, { t: 'ask', feature: 'rally', ask: what } as never); w.run(1500); }, isThere = (p: Player) => Math.hypot(p.x - horn.x, p.z - horn.z) < 4;
+  adventure.moveTo(bo, FAR.x, FAR.z); adventure.moveTo(cy, FAR.x + 1, FAR.z);
+  ask(bo, { come: 'terraces' }); ask(bo, { blow: horn.id }); ask(bo, { come: 'terraces' }); ask(bo, { come: 'nowhere' });
+  expect(isThere(bo)).toBe(false);
+  adventure.moveTo(ann, horn.x + 0.9, horn.z + 1); ask(ann, { blow: horn.id }); ask(bo, { come: 'terraces' });
+  expect(isThere(bo)).toBe(true); expect(isThere(cy)).toBe(false);
+  w.run(CALLS); ask(cy, { come: 'terraces' }); expect(isThere(cy)).toBe(false);
 }, 120_000);

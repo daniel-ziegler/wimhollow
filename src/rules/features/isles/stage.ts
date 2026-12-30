@@ -45,6 +45,9 @@ const HEARD = 60;
 const STRONG = TIER_IDS.indexOf('elite');
 /** Bosses of a camp take this part of their health from what the camp itself does, and all others that. */
 const TAKES = { strong: 0.12, small: 0.5 } as const;
+/** For each friend who is there at the end, everyone gets this much more of what a camp gives, for up to so many friends. From so many people on there is a rare find too, in every camp. */
+const NUMBERS: Readonly<Record<number, string>> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six' };
+const FRIENDS = { more: 0.25, most: 3, rare: 3 } as const;
 /** From this near to one that fights, the others of its squad come along. */
 const TOGETHER = 10;
 
@@ -106,6 +109,7 @@ export class Stage {
     drops.forEach((drop, n) => { for (const { x, z, dx, dz } of drop.stairs) this.stand(GROUNDS[id].stairs?.[n] ?? 'stairlogs', { x, z }, Math.atan2(dx, dz) / (Math.PI / 2)); });
     GROUNDS[id].stands.forEach(([r, u, kind, size = 1], n) => { if (kind === 'mushroom') this.put(size < 1 ? 'smallcaps' : n % 2 ? 'bigcap' : 'bigcapred', r, u, FRONT + n * 0.13); });
     capsOf(site).forEach(([r, u], n) => this.put(n % 3 === 1 ? 'bigcapred' : 'bigcap', Math.round(r * 10) / 10, Math.round(u * 10) / 10, FRONT + n * 0.13));
+    this.put('callhorn', ...site.horn, FRONT);
     camp.build(this);
     this.building = false;
     // Whatever a fight left behind when the world stopped in the middle of it.
@@ -259,9 +263,11 @@ export class Stage {
   finish(says = 'Camp cleared. It is full again tomorrow night.') {
     if (this.done) return;
     this.done = true; this.says = says; this.remember();
-    const all: Partial<Record<ItemId, number>> = { ...this.camp.gives };
+    const people = this.here.length, share = 1 + FRIENDS.more * Math.min(FRIENDS.most, Math.max(0, people - 1));
+    const all: Partial<Record<ItemId, number>> = Object.fromEntries(Object.entries(this.camp.gives).map(([item, many]) => [item, Math.ceil(many * share)]));
+    if (people > 1) this.says = `Cleared by ${NUMBERS[people] ?? 'many'} of you, so everyone gets more. It is full again tomorrow night.`;
     for (const [item, many] of Object.entries(this.extra) as [ItemId, number][]) all[item] = (all[item] ?? 0) + many;
-    this.give(all, this.camp.rare);
+    this.give(all, this.camp.rare ?? people >= FRIENDS.rare);
   }
 
   private tell() {

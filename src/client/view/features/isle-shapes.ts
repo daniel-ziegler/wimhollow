@@ -30,6 +30,13 @@ const smallHorn = (): Shape[] => [
   part(torus(0.085, 0.03, 7, 14).rotateX(Math.PI / 2), corals[1], 0, 0.72), ...[0.4, 2.5, 4.6].map((a, i) => part(boulder(0.15, i + 4), stones[1 + i]!, Math.sin(a) * 0.17, 0.04, Math.cos(a) * 0.17)),
   ...horn([V(-0.62, 1.42, 0.1), V(-0.4, 1.12, 0.06), V(0, 1.08, 0.04), V(0.42, 1.24, 0.1), V(0.66, 1.52, 0.26)], 0.055, 0.31),
 ];
+/** The great horn of a camp, taller than a person, on two crossed trunks among stones, with a red pennant and golden bands. */
+const callHorn = (): Shape[] => [
+  ...[-1, 1].map(s => pole(V(s * 0.62, 0, 0.12 * s), V(-s * 0.24, 1.75, 0), 0.1, woods[s > 0 ? 1 : 2])), pole(V(0, 0, -0.7), V(0, 1.3, -0.02), 0.085, woods[1]), part(torus(0.17, 0.06, 7, 16).rotateX(Math.PI / 2), corals[1], 0, 1.27),
+  ...horn([V(-1.12, 1.98, 0.2), V(-0.74, 1.5, 0.12), V(0, 1.42, 0.06), V(0.78, 1.72, 0.2), V(1.26, 2.24, 0.5)], 0.085, 0.52),
+  ...[[-0.72, 0.1, 0.27], [0.74, 0.06, 0.3], [-0.2, -0.62, 0.25], [0.32, -0.52, 0.2], [-0.4, 0.42, 0.18]].map(([x, z, r], i) => part(boulder(r!, i + 2), stones[2 + i % 3]!, x!, 0.07, z!)),
+  put(part(new THREE.ConeGeometry(0.2, 0.62, 3).scale(1, 1, 0.12), corals[2]), [0.02, 0.98, 0.16], [Math.PI, 0, 0]), part(ball(0.06), golds[2], 0.02, 1.22, 0.2),
+];
 const FELL = [[-0.34, 0.12, 0.5, 0.95], [0.1, -0.2, 2.2, 0.8], [0.32, 0.24, 1.2, 1.05]] as const;
 const lying = (): Shape[] => FELL.flatMap(([x, z, way, long], i) => [put(part(new THREE.CylinderGeometry(0.11, 0.13, long, 9).rotateX(Math.PI / 2), woods[(i + 1) % 3 + 1]!), [x, 0.11 + i * 0.02, z], [0, way, 0]), put(part(new THREE.ConeGeometry(0.11, 0.26, 9).rotateX(Math.PI / 2), woods[3]), [x + Math.sin(way) * (long / 2 + 0.13), 0.11 + i * 0.02, z + Math.cos(way) * (long / 2 + 0.13)], [0, way, 0])]);
 const splinters = (color: number, much = 5, out = 0.5): Shape[] => Array.from({ length: much }, (_, i) => { const a = i * 2.4 + 0.5, r = out * (0.6 + 0.4 * (i % 3) / 2); return put(part(block(0.34, 0.07, 0.1), color), [Math.sin(a) * r, 0.05, Math.cos(a) * r], [0, a * 1.7, 0.1]); });
@@ -528,7 +535,7 @@ export const ISLE_SHAPES = {
   pierlamp: () => ({ solid: pierLamp(), glow: [part(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 8), golds[2], LAMP_AT.x, LAMP_AT.y, LAMP_AT.z)] }),
   flowerbed: () => ({ solid: flowerBed() }), flowerarch: () => ({ solid: flowerArch() }), honeysign: () => ({ solid: honeySign() }), honeypress: () => ({ solid: honeyPress() }), honeytree: () => ({ solid: honeyTree() }),
   deadwood: () => ({ solid: deadWood() }), drygrass: () => ({ solid: dryGrass() }), ramp: () => ({ solid: [...ramp(), ...besideStairs(leaves[2])] }), denmouth: () => ({ solid: denMouth() }),
-  capsign: () => ({ solid: capSign() }), capgate: () => ({ solid: capGate() }), dancering: () => ({ solid: danceRing() }), feasttable: () => ({ solid: feastTable() }), toadseat: () => ({ solid: domed(0, 0, 0, 0.42, 0.26, corals[2]) }), petalthrone: () => ({ solid: petalThrone() }),
+  callhorn: () => ({ solid: callHorn() }), capsign: () => ({ solid: capSign() }), capgate: () => ({ solid: capGate() }), dancering: () => ({ solid: danceRing() }), feasttable: () => ({ solid: feastTable() }), toadseat: () => ({ solid: domed(0, 0, 0, 0.42, 0.26, corals[2]) }), petalthrone: () => ({ solid: petalThrone() }),
   bigcap: () => ({ solid: [...domed(0, 0, 0, 1.15, 1.5, violets[2]), ...domed(0.85, 0, 0.5, 0.45, 0.5, pinks[2])] }), bigcapred: () => ({ solid: [...domed(0, 0, 0, 1.05, 1.3, corals[2]), ...domed(-0.8, 0, 0.5, 0.5, 0.65, violets[2])] }),
   caplamp: () => ({ solid: capLamp(), glow: capLight() }),
   stairhigh: () => ({ solid: [...highStairs(), ...besideStairs(leaves[2], true)] }), hoist: () => ({ solid: hoist() }), restfire: () => ({ solid: restFire() }), cliffcloth: () => ({ solid: cliffCloth() }), roperail: () => ({ solid: ropeRail() }), totem: () => ({ solid: totem() }),
