@@ -35,7 +35,7 @@ export const FIXED = { longer: 0.5, stronger: 0.25 } as const;
 /** By plant. Never rename one, because seasoned dishes are saved with it. */
 export const SPICES = {
   starberry: { name: 'Sweet', does: `Every enemy you beat gives you ${SPICE.sweet} health.` },
-  dewberry: { name: 'Juicy', does: 'The first bite heals a whole heart.' },
+  dewberry: { name: 'Juicy', does: `The first bite gives you ${SPICE.juicy} health.` },
   cloudberry: { name: 'Airy', does: 'Your dash goes further.' },
   bellsquash: { name: 'Springy', does: 'Your hits push enemies back further.' },
   moonmorel: { name: 'Earthy', does: `Every ${SPICE.earthy}th enemy you beat drops an extra find.` },

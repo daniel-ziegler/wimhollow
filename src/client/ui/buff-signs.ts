@@ -63,6 +63,6 @@ export const buffSign = (id: BuffId | 'heals') => `<svg viewBox="0 0 48 48" aria
 
 /** What a buff is called, in two words at most. */
 export const BUFF_NAMES: Record<BuffId | 'heals', string> = {
-  heals: 'Healing', mends: 'Better healing', shows: 'Finder’s eye', armor: 'Tough skin', crits: 'Lucky strikes', hearts: 'More hearts', leads: 'Guiding light', glows: 'Glow', luck: 'Luck',
+  heals: 'Healing', mends: 'Better healing', shows: 'Finder’s eye', armor: 'Tough skin', crits: 'Lucky strikes', hearts: 'More health', leads: 'Guiding light', glows: 'Glow', luck: 'Luck',
   flow: 'Quick spirit', hides: 'Stealth', saves: 'Second chance', strikes: 'Strength', rages: 'Rage', quick: 'Quick hands', dash: 'Quick feet', steady: 'Sure footing', stars: 'Little stars', bee: 'Busy bee', bounty: 'Harvest moon', leaps: 'Double dash', shell: 'Nutshell', magpie: 'Magpie', lures: 'Tasty smell', whirls: 'Whirly hits', softens: 'Soft wool',
 };
