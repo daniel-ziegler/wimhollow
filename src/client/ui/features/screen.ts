@@ -50,7 +50,7 @@ export interface App {
   readonly still: boolean;
   /** What E would do right now: a thing, an offer, or nothing. */
   readonly using: Thing | Offer | null;
-  /** Where a point of the world is on the screen, in points from the top left. It may be outside it. */
+  /** Where a point of the world is on the screen, in points from the top left. It may be outside it. `y` counts from the ground at that place, so never add how high the ground is. */
   onScreen(at: { x: number; y: number; z: number }): { x: number; y: number };
   /** Draws these oaks too, in place of the last ones. Nobody bumps into them. */
   shelter(trees: readonly Scenery[]): void;
