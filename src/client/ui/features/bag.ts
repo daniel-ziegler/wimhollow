@@ -97,6 +97,8 @@ const RESTS_MS = 150;
 const DRAG = 7;
 /** Milliseconds: how long a chest gets to open before what was in it is said, how long after closing something else, and for how long after a puzzle whatever comes is from it. */
 const SAID_AFTER_MS = 1100, SAID_NEXT_MS = 350, FROM_PUZZLE_MS = 1000;
+/** What the first fight brings. Its card doesn't wait until that fight has been over for a while, only this long after the last enemy, in milliseconds. */
+const WON: RecipeId = 'leather_boots', WON_AFTER_MS = 1000;
 /** How long the workbench that someone walked to may take to open with their recipe, in milliseconds. */
 const WANTS_MS = 3000;
 /** Milliseconds until someone has surely read the big card of recipes. */
@@ -216,9 +218,10 @@ export const bag: StartScreen = app => {
   /** The last puzzle that was solved: by whom, whether you were at it too, and until when what comes is from it. */
   let solved: { by: number; mine: boolean; until: number } | null = null;
   let landed: ItemId | null = null;
-  const slotOf = (item: ItemId) => (item === made ? hotbar.querySelector('.fresh') : bar.includes(item) ? hotbar.querySelector(`[data-slot="${bar.indexOf(item)}"]`) : toolOf(item) ? worn.querySelector(`[data-tool="${toolOf(item)}"]`) : null);
+  const slotOf = (item: ItemId) => (item === made ? hotbar.querySelector('.fresh') : bar.includes(item) ? (hud.classList.contains('bar-in-bag') ? main : hotbar).querySelector(`[data-slot="${bar.indexOf(item)}"]`) : toolOf(item) ? worn.querySelector(`[data-tool="${toolOf(item)}"]`) : null);
   const leaves = new Leaves();
   /** What you unlocked: things, shown big one after the other, and then one big card with all the recipes. bigAt: not before then. */
+  const manyOf = new Map<ItemId, number>();
   let gifts: ItemId[] = [], cards: Unlocked[] = [], onCard: Unlocked[] = [], cardSince = 0, bigAt = 0;
   const next = () => { bigAt = performance.now() + SAID_NEXT_MS; draw(); };
   const gift = new Gift(leaves, item => slotOf(item) ?? (item === 'homeward_button' ? document.getElementById('homeward') : null) ?? satchel, item => { landed = item; if (item === 'homeward_button') HOME.shines(); next(); if (item === made && hand === FRESH) peek(); });
@@ -261,15 +264,17 @@ export const bag: StartScreen = app => {
     }
     if (pages.length) tell(pages, `${nameOf(pages[0]!.by!)} found a recipe page!`);
   }
+  /** Whether what waits or shows is what you just won in a fight, and nothing else big comes before it. */
+  const isWon = () => gifts.length === 0 && gift.item === null && (news.some(n => n.recipe === WON) || [...cards, ...(card.open ? onCard : [])].some(c => 'recipe' in c && c.recipe === WON));
   /** The big ones wait for the end of a fight too, and go when one begins. A card that nobody had time to read comes again after it. */
   function frameBig(now: number, covered: boolean) {
     if (!isBig()) return;
-    if (covered || moments.inFight(game, now)) {
+    if (covered || moments.inFight(game, now, isWon())) {
       bigAt = Math.max(bigAt, now + SAID_NEXT_MS);
       if (gift.item !== null) { gifts.unshift(gift.item); gift.hide(); draw(); }
       if (card.open) { if (now - cardSince < READ_MS) cards.unshift(...onCard); card.hide(); }
     } else if (!card.open && gift.item === null && now >= bigAt) {
-      if (gifts.length) gift.show(gifts.shift()!);
+      if (gifts.length) { const item = gifts.shift()!; gift.show(item, manyOf.get(item)); }
       else { onCard = cards.splice(0, game.gear ? CARD_HOLDS : 1); cardSince = now; card.show(onCard); }
     }
   }
@@ -435,7 +440,7 @@ export const bag: StartScreen = app => {
     const steps = Array.from({ length: 13 }, (_, i) => { const t = i / 12, e = t * t * (3 - 2 * t); return { transform: `translate(${x + (toX - x) * e}px, ${y + (toY - y) * e - Math.sin(e * Math.PI) * up}px) translate(-50%, -50%) scale(${1 + Math.sin(e * Math.PI) * 0.35})` }; });
     it.animate(steps, { duration: FLIES_MS }).finished.catch(() => null).then(() => { it.remove(); then?.(); });
   }
-  const slotBox = (slot: number | string) => [...document.querySelectorAll<HTMLElement>(typeof slot === 'number' ? `#hud [data-slot="${slot}"]` : `#hud [data-wear="${slot}"]`)].find(e => e.offsetWidth)?.getBoundingClientRect();
+  const slotBox = (slot: number | string) => [...document.querySelectorAll<HTMLElement>(typeof slot === 'number' ? `#hud [data-slot="${slot}"]` : `#hud [data-wear="${slot}"]`)].find(e => e.checkVisibility({ visibilityProperty: true }))?.getBoundingClientRect();
   /** What the recipe that someone clicked makes: its picture, what it is good for, its numbers next to what you wear, and what it needs. A click on a recipe only opens this, and never crafts or chooses anything. */
   function details(id: RecipeId) {
     const { makes } = RECIPES[id], byHands = byHand(game.gear, id), ready = canMake(id), on = chosen.includes(id), kind = game.gear ? kindLine(makes) : '';
@@ -502,6 +507,7 @@ export const bag: StartScreen = app => {
     if (drag?.moving) return; // The finger is on something that this would replace.
     const windows = windowed(), covered = open && !windows;
     hud.classList.toggle('with-windows', open && windows);
+    if (!open) hud.classList.remove('bar-in-bag');
     put(hotbar, covered ? '' : slots() + (open ? '' : freshSlot()));
     dashCalls = dashCalling(); energyCalls = energyCalling();
     const round = document.getElementById('pendant');
@@ -526,12 +532,13 @@ export const bag: StartScreen = app => {
     const button = (what: string, label: string, icon: string) => `<button type="button" class="${what}" data-at="${what}" data-${what} aria-label="${label}" title="${label}">${icon}</button>`;
     put(itemsPane.body, `<div class="tabs ${pages.length > 3 ? 'four' : ''} ${pages.length > 4 ? 'five' : ''}" role="tablist">${pages.map(id => `<button type="button" role="tab" data-at="page-${id}" data-page="${id}" aria-selected="${page === id}">${names[id]}</button>`).join('')}</div>
       ${board && two && !own && !at ? button('pull', 'Open the patchwork in a window of its own', `${OUT}<span>Patchwork beside this</span>`) : ''}${button('shut', at ? 'Close the chest and the bag' : 'Close the bag', CROSS)}
-      <div class="lining ${page === 'board' ? 'has-board' : ''}">${page === 'board' || windows ? '' : slots()}<div class="page">${page === 'items' ? items(carry) : page === 'board' ? '' : page === 'recipes' ? recipes() : page === 'cooking' ? cookingPage(game.bag, dish, CROSS, TICK) : outfits()}<p class="hint" role="status">${page === 'items' ? itemsHint(carry) : hint()}</p></div></div>`);
+      <div class="lining ${page === 'board' ? 'has-board' : ''}">${page === 'board' || (windows && page !== 'items') ? '' : slots()}<div class="page">${page === 'items' ? items(carry) : page === 'board' ? '' : page === 'recipes' ? recipes() : page === 'cooking' ? cookingPage(game.bag, dish, CROSS, TICK) : outfits()}<p class="hint" role="status">${page === 'items' ? itemsHint(carry) : hint()}</p></div></div>`);
     crate.hidden = !at; pack.classList.toggle('with-chest', !!at);
     if (at) put(chestPane.body, `<div class="tabs"><button type="button" data-at="chest-title" aria-selected="true">Storage chest</button></div>${button('shut', 'Close the chest and the bag', CROSS)}<div class="lining"><div class="page">${chestPage(at, game.bag, bar, carry.inChest(), warning)}</div></div>`);
     beside.hidden = !own;
     bagShut &&= own;
     main.hidden = bagShut;
+    hud.classList.toggle('bar-in-bag', windows && page === 'items' && !bagShut);
     if (own) put(boardPane.body, `<div class="tabs"><button type="button" data-at="title" aria-selected="true">Patchwork${waits ? sign(waits) : ''}</button></div>${button('dock', 'Put the patchwork back into the bag', BACK)}${button('away', 'Close the patchwork', CROSS)}<div class="lining has-board"><div class="page"></div></div>`);
     if (board) { const on = own || page === 'board', place = (own ? beside : main).querySelector('.page')!; if (on && board.element.parentElement !== place) place.prepend(board.element); if (on !== showsBoard) board.show(showsBoard = on); }
   }
@@ -566,7 +573,7 @@ export const bag: StartScreen = app => {
     if (page === 'outfits') { seen = clad(); seenFor = 0; }
     open = value; bagShut = false; landed = null; shown = null; note = ''; parting = falling = null; drawSplit(); drop(); carry.let();
     pack.hidden = !open;
-    if (!open && chestWindow.on !== null) { chestWindow.on = null; warning = null; itemsPane.lend(null); chestPane.lend(null); }
+    if (!open && chestWindow.on !== null) { app.ask('storage', { chest: chestWindow.on, shut: true }); chestWindow.on = null; warning = null; itemsPane.lend(null); chestPane.lend(null); }
     if (open) { itemsPane.place(); boardPane.place(); chestPane.place(); }
     if (!open && showsBoard) anyBoard()?.show(showsBoard = false);
     // Nothing behind the bag can be reached with the Tab key.
@@ -943,12 +950,13 @@ export const bag: StartScreen = app => {
       draw();
     },
     news(said) {
-      const { got, soon, made: byHands, solved: by } = said as { got?: unknown; soon?: boolean; made?: boolean; solved?: unknown };
+      const { got, many, soon, made: byHands, solved: by } = said as { got?: unknown; many?: unknown; soon?: boolean; made?: boolean; solved?: unknown };
       // Whoever stood at it too, solved it too.
       if (typeof by === 'number') { solved = { by, mine: by === game.you || document.body.matches('.at-garden'), until: performance.now() + FROM_PUZZLE_MS }; return; }
       // Made in the bag: back to the world, where it goes.
       if (byHands) show(false);
       if (isItemId(got)) {
+        manyOf.set(got, typeof many === 'number' ? many : 1);
         if (got === 'needle') { begins = true; anyBoard()?.begin(); }
         hear({ item: got }, soon ? 0 : SAID_AFTER_MS); draw(); return; }
       // A page made for trying that begins at the board.
@@ -983,7 +991,7 @@ export const bag: StartScreen = app => {
       if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && (calling() !== calls || dashCalling() !== dashCalls || energyCalling() !== energyCalls)) draw(); }
       const covered = busy() || isVictory() || document.body.matches('.picking') || document.getElementById('loading') !== null;
       // All that comes while you fight is said in one go after it.
-      if (news.length) { if (covered || moments.inFight(game, now)) sayAt = Math.max(sayAt, now + SAID_NEXT_MS); else if (now >= sayAt && !isArriving(now)) sayAll(); }
+      if (news.length) { const won = isWon(); if (covered || moments.inFight(game, now, won)) sayAt = Math.max(sayAt, now + (won ? WON_AFTER_MS : SAID_NEXT_MS)); else if (now >= sayAt && !isArriving(now)) sayAll(); }
       frameBig(now, covered);
       // At the station they are hidden (cooking.css), so they wait until people leave it.
       moments.frame(now, game, covered || isBig() || document.body.matches('.at-pot, .at-table'));
