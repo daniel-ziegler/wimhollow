@@ -124,3 +124,9 @@ html[data-look] #hud#hud #cook .makes-here > :not(b, small, span) { border-color
 html[data-look] #hud#hud #cookbook .cover { box-shadow: 0 0 0 .55rem var(--l-ring), 0 0 0 calc(.55rem + 4px) var(--l-window-line), 0 1rem 0 .3rem rgb(29 24 48 / .4); }
 html[data-look] #hud#hud #cook .makes-here button:not(.rest) { background: var(--l-hole); }
 html[data-look] #hud#hud #cook .makes-here .ready.ready { background: var(--l-card); }
+
+/* How many of a stack to drop or move, on the same paper as the cards. */
+html[data-look] #hud#hud#hud #split { --gold: var(--l-fill); }
+html[data-look] #hud#hud#hud #split .card { border-color: var(--l-line); background: var(--l-card); color: var(--l-card-text); }
+html[data-look] #hud#hud#hud #split header p { color: var(--l-card-dim); }
+html[data-look] #hud#hud#hud #split button { color: var(--l-ink); }
