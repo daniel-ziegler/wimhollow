@@ -1,5 +1,7 @@
 // The Professions page of the bag (menus-on.ts): all of them in a list at the left, the levels of one with what people pick there, and everything it brings home. The lists are in rules/professions.ts, so a new profession is here by itself.
+import { CROP_IDS, CROPS, WILD_CROPS } from '../../rules/crops';
 import { DISH_IDS } from '../../rules/dishes';
+import { RARE_LYING } from '../../rules/features/gathering';
 import { FINDS as ROCK_FINDS, isOre, ORES } from '../../rules/mining';
 import { findOf, WOOD_IDS, WOODS } from '../../rules/chopping';
 import { ITEMS, listItems, RECIPES, recipesOf, type ItemId, type Items, type RecipeId } from '../../rules/items';
@@ -11,20 +13,27 @@ import { rareMark } from './rare-look';
 import { kindHtml } from './tip';
 import './professions-page.css';
 
-const PICTURE: Readonly<Record<Craft, ItemId>> = { cooking: 'star_stew', woodcutting: 'axe_silver', mining: 'pick_silver' };
+const PICTURE: Readonly<Record<Craft, ItemId>> = { cooking: 'star_stew', farming: 'pail', gathering: 'dewberry', woodcutting: 'axe_silver', mining: 'pick_silver' };
 /** What teaches, and what does it best. */
 const TEACHES: Readonly<Record<Craft, readonly string[]>> = {
   cooking: ['Every dish you cook gives you points.', 'A dish you never cooked before gives the most.'],
+  farming: ['Every crop you pick gives you points, and slower ones give more.', 'You get extra points for crops with wet soil, and for the first of each kind.'],
+  gathering: ['Every wild plant, rare thing and hiding place you find gives you points.', 'The first of each kind gives extra points.'],
   woodcutting: ['Every tree you cut gives you points, and rarer wood gives more.', 'You get extra points for good blows, and for the first tree of each kind.'],
   mining: ['Every rock you break gives you points, and rarer rock gives more.', 'You get extra points for good blows, and for the first rock of each kind.'],
 };
-interface Source { name: string; always: readonly ItemId[]; rare: readonly ItemId[]; from: string }
+interface Source { name: string; always: readonly ItemId[]; rare: readonly ItemId[]; from: string; /** What its card says of where it comes from, where it isn't cut or broken. */ says?: (item: ItemId) => string }
 const big = (text: string) => { const plain = text.replace(/^the /, ''); return plain[0]!.toUpperCase() + plain.slice(1); };
 const only = (all: readonly ItemId[], not: readonly ItemId[] = []) => [...new Set(all)].filter(item => !not.includes(item));
 /** Where the things of a profession come from, the plainest first. */
 function sourcesOf(craft: Craft): Source[] {
   if (craft === 'woodcutting') return WOOD_IDS.map(wood => { const always = listItems(WOODS[wood].gives).map(([item]) => item); return { name: big(WOODS[wood].many), from: WOODS[wood].many, always, rare: only((['uncommon', 'rare', 'superb', 'epic'] as const).flatMap(rarity => [findOf(wood, rarity, 1), findOf(wood, rarity, 0)]), always) }; });
   if (craft === 'mining') return Object.keys(ORES).filter(isOre).map(ore => { const always = listItems(ORES[ore].gives).map(([item]) => item), name = `${ORES[ore].name}s`; return { name, from: name.toLowerCase(), always, rare: only(Object.values(ROCK_FINDS[ore]), always) }; });
+  if (craft === 'farming') return [{ name: 'Crops', from: '', always: CROP_IDS.map(id => CROPS[id].fruit), rare: [], says: item => `Grows from ${ITEMS[CROPS[CROP_IDS.find(id => CROPS[id].fruit === item)!].seed].name} in a planter.` }];
+  if (craft === 'gathering') return [
+    { name: 'Wild plants', from: '', always: only(Object.values(WILD_CROPS).map(id => CROPS[id].fruit)), rare: [], says: () => 'Grows wild. Once you are close, it shows on your map.' },
+    { name: 'Rare things', from: '', always: RARE_LYING, rare: [], says: () => 'Lies around in the wild. Once you are close, it shows on your map.' },
+  ];
   return [];
 }
 /** The one that opens by itself: where something waits to be picked, or else the first. */
@@ -56,10 +65,10 @@ const pocket = (item: ItemId, bag: Readonly<Items>, chosen: ItemId | null, data:
 const usedIn = (item: ItemId, recipes: ReadonlySet<RecipeId>, gear: boolean): RecipeId[] => recipesOf(gear).filter(id => recipes.has(id) && (RECIPES[id].needs as Items)[item]);
 
 function findCard(craft: Craft, item: ItemId, bag: Readonly<Items>, recipes: ReadonlySet<RecipeId>, gear: boolean): string {
-  const all = sourcesOf(craft), plain = all.filter(s => s.always.includes(item)).map(s => s.from), rare = all.filter(s => s.rare.includes(item)).map(s => s.from), uses = usedIn(item, recipes, gear), n = bag[item] ?? 0;
+  const all = sourcesOf(craft), plain = all.filter(s => s.always.includes(item)).map(s => s.from), rare = all.filter(s => s.rare.includes(item)).map(s => s.from), says = all.find(s => s.always.includes(item))?.says, uses = usedIn(item, recipes, gear), n = bag[item] ?? 0;
   const tool = craft === 'mining' ? 'pickaxe' : 'axe', verb = craft === 'mining' ? 'break' : 'cut';
   return `<header><i${rareMark(item)}>${picture(item)}</i><div><h2>${ITEMS[item].name}</h2><p>${kindHtml(item)}</p></div></header>
-    <div class="says tip-text"><h3>Where to find it</h3><p>${plain.length ? `${big(plain.join(' and '))}. Every one you ${verb} gives some.` : `${big(rare.join(' and '))}, now and then. Perfect blows and a better ${tool} make it likelier.`}</p>${n ? `<p>You have ${n}.</p>` : ''}
+    <div class="says tip-text"><h3>Where to find it</h3><p>${says ? says(item) : plain.length ? `${big(plain.join(' and '))}. Every one you ${verb} gives some.` : `${big(rare.join(' and '))}, now and then. Perfect blows and a better ${tool} make it likelier.`}</p>${n ? `<p>You have ${n}.</p>` : ''}
       ${uses.length ? `<h3>What it’s for</h3><div class="uses">${uses.map(id => `<button type="button" data-at="use-${id}" data-torecipe="${id}">${picture(RECIPES[id].makes)}${ITEMS[RECIPES[id].makes].name}</button>`).join('')}</div>` : ''}</div>`;
 }
 

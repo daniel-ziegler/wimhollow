@@ -96,10 +96,10 @@ html[data-look=linen] #hud#hud #bag .professions .crafts [aria-pressed=true] str
   #hud#hud #bag .professions .track b, #hud#hud #bag .professions .track small { font-size: .68rem; }
   #hud#hud #bag .professions { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 8px; }
   #hud#hud #bag .professions .crafts { flex-direction: row; gap: 6px; padding: 6px 10px 0; }
-  #hud#hud #bag .professions .crafts button { flex: 1 1 0; grid-template-columns: 1.7rem minmax(0, 1fr); gap: .1rem .35rem; min-height: 3rem; padding: .3rem .3rem; border-radius: .9rem; font-size: .76rem; }
-  #hud#hud #bag .professions .crafts button > img { width: 1.7rem; height: 1.7rem; }
-  #hud#hud #bag .professions .crafts :is(small, .so-far) { display: none; }
-  #hud#hud #bag .professions .crafts strong { position: absolute; left: 1.15rem; right: auto; bottom: -.3rem; width: 1.45rem; height: 1.45rem; font-size: .85rem; }
+  #hud#hud #bag .professions .crafts button { flex: 1 1 0; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: 3rem; padding: .3rem .3rem; border-radius: .9rem; font-size: .76rem; }
+  #hud#hud #bag .professions .crafts button > img { width: 2.1rem; height: 2.1rem; }
+  #hud#hud #bag .professions .crafts :is(span, small, .so-far) { display: none; }
+  #hud#hud #bag .professions .crafts strong { position: absolute; left: auto; right: .1rem; bottom: -.3rem; width: 1.45rem; height: 1.45rem; font-size: .85rem; }
   #hud#hud #bag .professions .craft { padding: 4px 14px 90px; }
   #hud#hud #bag .professions .craft > header > span { font-size: .8rem; }
   #hud#hud #bag .professions .picks > div { gap: .35rem; }
