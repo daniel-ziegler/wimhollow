@@ -21,6 +21,8 @@ import { town } from './town';
 import { watch } from './watch';
 
 export const CAMPS: { readonly [I in IsleId]: Camp } = { watch, lamps, quiet, harbour, terraces, den, court, supper, pier, ring, lair, town };
+/** From the one that a good group gets through most easily to the one it hardly ever does, as measured by the league. */
+export const IN_ORDER: readonly IsleId[] = ['quiet', 'watch', 'ring', 'supper', 'pier', 'terraces', 'lair', 'den', 'lamps', 'harbour', 'town', 'court'];
 const stages = new WeakMap<Adventure, Stage>();
 export const stageOf = (adventure: Adventure) => stages.get(adventure) ?? null;
 

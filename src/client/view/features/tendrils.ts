@@ -15,7 +15,7 @@ import { Bits } from './bits';
 import type { FeatureView, Scene } from './scene';
 
 const SKIN = 0x9a6fb0, SUCKER = 0xf2b6d8, DRINK = 0xffa8d0, TAU = Math.PI * 2;
-interface Arm { tier: TierId; by: number; who: number; /** Seconds since it left. */ age: number; ms: number; holds: boolean; cuts: number; sips: number; shook: number; drank: number; /** Above 0 it goes back, for so long already. */ back: number; from: { x: number; z: number }; to: { x: number; z: number } }
+interface Arm { tier: TierId; by: number; who: number; /** Seconds since it left. */ age: number; ms: number; holds: boolean; sips: number; drank: number; /** Above 0 it goes back, for so long already. */ back: number; from: { x: number; z: number }; to: { x: number; z: number } }
 
 /** A tentacle from 0 to 1 along +z that winds to both sides, with suckers on it. It is longer than wide, so its suckers are drawn short. */
 function armShape(winds: number, skin: number) {
@@ -48,20 +48,18 @@ function live(game: Game): Scene {
     welcome() { arms.clear(); },
     news(news) {
       const m = news as TendrilNews, key = keyOf(m), was = arms.get(key);
-      if (m.t === 'reach') arms.set(key, { tier: 'grunt', by: m.by, who: m.who, age: 0, ms: m.ms, holds: false, cuts: TENDRIL.cuts, sips: 0, shook: 9, drank: 9, back: 0, from: { x: 0, z: 0 }, to: { x: 0, z: 0 } });
+      if (m.t === 'reach') arms.set(key, { tier: 'grunt', by: m.by, who: m.who, age: 0, ms: m.ms, holds: false, sips: 0, drank: 9, back: 0, from: { x: 0, z: 0 }, to: { x: 0, z: 0 } });
       else if (m.t === 'cling') {
-        const arm: Arm = was && !was.back ? was : { tier: 'grunt', by: m.by, who: m.who, age: 1, ms: 1, holds: true, cuts: m.cuts, sips: m.sips, shook: 9, drank: 9, back: 0, from: { x: 0, z: 0 }, to: { x: 0, z: 0 } };
-        Object.assign(arm, { holds: true, cuts: m.cuts, sips: m.sips }, m.hit && { shook: 0 }, m.sip && { drank: 0 });
+        const arm: Arm = was && !was.back ? was : { tier: 'grunt', by: m.by, who: m.who, age: 1, ms: 1, holds: true, sips: m.sips, drank: 9, back: 0, from: { x: 0, z: 0 }, to: { x: 0, z: 0 } };
+        Object.assign(arm, { holds: true, sips: m.sips }, m.sip && { drank: 0 });
         arms.set(key, arm);
-        const p = m.hit ? placeOf(m.who) : null;
-        if (p) bits.throw('petal', 5, p.x, p.z, 0, Math.PI, 2.2, [SKIN, SUCKER], 0.3, 0.5);
-      } else if (was) { was.back = 0.001; was.holds = false; if (m.t === 'loose' && m.cut) bits.throw('petal', 14, was.to.x, was.to.z, 0, Math.PI, 3, [SKIN, SUCKER, DRINK], 0.4, 0.5); }
+      } else if (was) { was.back = 0.001; was.holds = false; if (m.t === 'loose' && m.torn) bits.throw('petal', 14, was.to.x, was.to.z, 0, Math.PI, 3, [SKIN, SUCKER, DRINK], 0.4, 0.5); }
     },
     frame(now, elapsed) {
       const s = Math.min(elapsed, 100) / 1000, { imps } = fightOf(game), time = now / 1000, places = new Map<TierId, Record<'wavy' | 'straight' | 'coils', THREE.Matrix4[]>>(), gulps: THREE.Matrix4[] = [], downs: THREE.Matrix4[] = [], weak = new Map<number, number>();
       for (const [key, a] of arms) {
         const from = imps.get(a.by), p = placeOf(a.who);
-        a.age += s; a.shook += s; a.drank += s;
+        a.age += s; a.drank += s;
         if (a.back) a.back += s;
         if (a.back > 0.28 || (!from && !a.back) || (!p && !a.back) || (!a.holds && !a.back && a.age * 1000 > a.ms + 900)) { arms.delete(key); continue; }
         const k = from ? (kindOf(from).power?.size ?? 1) * HUFF.body[sizeOf(from.form)]! : 1;
@@ -70,15 +68,17 @@ function live(game: Game): Scene {
         if (!mine) places.set(a.tier, mine = { wavy: [], straight: [], coils: [] });
         if (from) { a.from.x = from.x; a.from.z = from.z; }
         if (p && !a.back) { a.to.x = p.x; a.to.z = p.z; }
-        const dx = a.to.x - a.from.x, dz = a.to.z - a.from.z, gap = Math.max(0.05, Math.hypot(dx, dz)), way = Math.atan2(dx, dz), out = Math.min(gap * 0.4, 0.3 * k), shake = Math.exp(-a.shook * 8) * Math.sin(a.shook * 50);
+        const dx = a.to.x - a.from.x, dz = a.to.z - a.from.z, gap = Math.max(0.05, Math.hypot(dx, dz)), way = Math.atan2(dx, dz), out = Math.min(gap * 0.4, 0.3 * k), 
+          /** How close it is to tearing, from 0 to 1. It gets thin and trembles, and slips off one coil after the other. */
+          strain = a.holds ? clamp((gap - 2) / (TENDRIL.long - 2)) : 0, shake = strain ** 2 * 0.5 * Math.sin(a.age * 60);
         const part = a.back ? 1 - out3(a.back / 0.28) : a.holds ? 1 : clamp(a.age * 1000 / a.ms) ** 0.8, long = Math.max(0.05, gap - out), ya = 0.4 * k, yb = 0.5;
         // In the air it goes up in a bow, and it is tight once it holds.
         const lift = a.holds ? 0 : 0.35 * Math.sin(part * Math.PI);
-        (a.holds ? mine.straight : mine.wavy).push(at(a.from.x + Math.sin(way) * out, ya, a.from.z + Math.cos(way) * out, [-Math.atan2(yb - ya + lift, long), way, 0], [(1 + 0.3 * Math.sin(time * 7 + a.by) + 2 * shake) * (a.holds ? 1 : 1.5 - part * 0.7), 1, long * part]));
+        (a.holds ? mine.straight : mine.wavy).push(at(a.from.x + Math.sin(way) * out, ya, a.from.z + Math.cos(way) * out, [-Math.atan2(yb - ya + lift, long), way, 0], [(1 + 0.3 * Math.sin(time * 7 + a.by) + 2 * shake) * (a.holds ? 1 - 0.6 * strain : 1.5 - part * 0.7), 1 - 0.6 * strain, long * part]));
         if (!a.holds || !p) continue;
         weak.set(a.who, (weak.get(a.who) ?? 0) + a.sips);
         const on = out3(clamp((a.age * 1000 - a.ms) / 160));
-        for (let i = 0; i < a.cuts; i++) mine.coils.push(at(p.x, 0.32 + i * 0.16, p.z, [0.14 * Math.sin(i * 2 + time * 3), i, 0.1 * shake], [on * (1 + 0.05 * Math.sin(time * 9 + i)), 1, on * (1 + 0.05 * Math.sin(time * 9 + i))]));
+        for (let i = 0; i < Math.max(1, Math.ceil((1 - strain) * 3)); i++) mine.coils.push(at(p.x, 0.32 + i * 0.16, p.z, [0.14 * Math.sin(i * 2 + time * 3), i, 0.1 * shake], [on * (1 + 0.05 * Math.sin(time * 9 + i)), 1, on * (1 + 0.05 * Math.sin(time * 9 + i))]));
         if (a.drank < 0.55) { const q = a.drank / 0.55; gulps.push(at(mix(p.x, a.from.x, q), mix(yb, ya, q), mix(p.z, a.from.z, q), [0, way, 0], [1, 1, 1])); }
       }
       // One arrow for each sip that somebody is missing.

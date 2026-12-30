@@ -30,6 +30,7 @@ function live(game: Game): Scene {
       const m = news as RightNews, now = performance.now();
       if (m.t === 'out') { fight.away.add(m.by); flights.out(m.by, m.dir, now); }
       else if (m.t === 'home') flights.home(m.by);
+      else if (m.t === 'cut') flights.cut(m, now);
       else if (m.t === 'caught') { fight.away.delete(m.by); flights.caught(m.by, now); }
       else if (m.by !== game.you) { if (m.on) fight.charging.set(m.by, now); else fight.charging.delete(m.by); }
     },

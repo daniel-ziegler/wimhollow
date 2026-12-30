@@ -9,7 +9,7 @@ import { film } from '../film.mjs';
 const given = process.argv.slice(2), take = name => { const at = given.indexOf(`--${name}`); return at < 0 ? null : given.splice(at, 2)[1]; };
 /** only: these entries, by their links. all: also those that were answered long ago. parts: links, plain, next, return, and rest for the second list (/?test=rest, client/fresh-rest.ts). */
 const url0 = take('url'), only = take('only')?.split(','), parts = take('parts')?.split(',') ?? ['links', 'plain', 'next', 'return', 'rest'], ALL = given.includes('--all'), LOG = given.includes('--log'), QUICK = given.includes('--quick');
-const { FRESH } = await import('../../src/client/fresh.ts'), { module: { FRESH_REST } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-rest.ts', import.meta.url)));
+const { FRESH } = await import('../../src/client/fresh.ts'), { module: { FRESH_REST } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-rest.ts', import.meta.url))), { module: { FRESH_CAMPS } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-camps.ts', import.meta.url)));
 /** What another entry asks about too isn't offered by itself. */
 const covered = new Set(FRESH.flatMap(f => f.covers ?? [])), waits = f => !f.old && !covered.has(f.id);
 const offered = FRESH.filter((f, i) => (ALL || waits(f)) && FRESH.findIndex(o => o.id === f.id) === i && (!only || only.includes(f.id)));
@@ -22,7 +22,9 @@ const says = (name, wrong) => { done++; if (wrong.length) { bad++; console.log(`
 
 /** Enemies come out of the ground and giants arrive, so it may take a moment. */
 const COMES_MS = 6000, STEP_MS = 500;
-async function open(link, before = null) {
+/** The camps stand first in the list for combat and open a page of their own, so the fights are looked at by somebody who has answered those. */
+const CAMPS_DONE = FRESH_CAMPS.map(f => `${f.id} ${f.round ?? 0}`), did = marks => `if (!localStorage.getItem('wimhollow-tests-answered')) localStorage.setItem('wimhollow-tests-answered', ${JSON.stringify(JSON.stringify(marks))});`;
+async function open(link, before = did(CAMPS_DONE)) {
   const it = await film(`${base}${link}`, { warm: 5, size: { width: 1280, height: 800 }, before }), errors = [];
   it.page.on('pageerror', e => errors.push(`error: ${e.message}`));
   const has = async id => {
@@ -68,12 +70,21 @@ if (parts.includes('next')) jobs.push(() => run('“Next”', async () => {
 }));
 // It has answered five, or all but one while fewer than six wait: whoever has answered everything is rightly only offered things.
 if (parts.includes('return')) jobs.push(() => run('a browser that was here before', async () => {
-  const list = FRESH.filter(waits), some = list.slice(0, Math.min(5, list.length - 1)), before = `if (!localStorage.getItem('wimhollow-tests-answered')) { localStorage.setItem('wimhollow-tests-answered', ${JSON.stringify(JSON.stringify(some.map(f => `${f.id} ${f.round ?? 0}`)))}); localStorage.setItem('wimhollow-feel-hidden', ${JSON.stringify(JSON.stringify(list.map(f => (f.round ? `${f.id} ${f.round}` : f.id))))}); }`;
+  const list = FRESH.filter(waits), some = list.slice(0, Math.min(5, list.length - 1)), before = `if (!localStorage.getItem('wimhollow-tests-answered')) { localStorage.setItem('wimhollow-tests-answered', ${JSON.stringify(JSON.stringify([...CAMPS_DONE, ...some.map(f => `${f.id} ${f.round ?? 0}`)]))}); localStorage.setItem('wimhollow-feel-hidden', ${JSON.stringify(JSON.stringify(list.map(f => (f.round ? `${f.id} ${f.round}` : f.id))))}); }`;
   let it = await open('/?test=feel', before); await it.tick(600); const id = await it.first();
   says(`a browser that was here before${id ? `, with ${id}` : ''}`, id ? [...some.some(f => f.id === id) ? ['it was answered already'] : [], ...await it.has(id)] : ['nothing is set up: it only offers something to try']); await it.close();
   it = await open(`/?test=${list[0].id}`, before); says(`the link to ${list[0].id}, which was answered here`, await it.has(list[0].id)); await it.close();
 }));
 if (parts.includes('links')) for (const f of links) jobs.push(() => run(`/?test=${f.id}`, async () => { const it = await open(`/?test=${f.id}`); says(`/?test=${f.id}`, await it.has(f.id)); await it.close(); }));
+// The plain link opens the first camp, "Next" goes to the second in the same page, and past the last one to the fights.
+if (parts.includes('plain')) jobs.push(() => run('the plain link, with camps waiting', async () => {
+  const { page, tick, close } = await film(`${base}/?test=feel`, { warm: 5, size: { width: 1280, height: 800 } }), wrong = [], title = () => page.evaluate(() => document.querySelector('#newer .bar .title')?.textContent ?? ''), next = () => page.evaluate(() => [...document.querySelectorAll('#newer .bar button')].find(b => b.textContent === 'Next').click());
+  page.on('pageerror', e => wrong.push(`error: ${e.message}`)); await tick(1500);
+  for (const f of FRESH_CAMPS) { const is = await title(); if (is !== f.name) wrong.push(`the bar says “${is}”, not “${f.name}”`); if (!page.url().includes(`test=${f === FRESH_CAMPS[0] ? 'feel' : f.id}`) && !page.url().includes(`test=${f.id}`)) wrong.push(`loading it again would open something else: ${page.url()}`); if (f !== FRESH_CAMPS.at(-1)) { await next(); await tick(900); } }
+  const first = FRESH.find(waits); await Promise.all([page.waitForNavigation({ timeout: 60_000 }), next()]);
+  if (!page.url().endsWith(`/?test=${first.id}`)) wrong.push(`after the last camp it went to ${page.url()}`);
+  says('the camps, one after the other', wrong); await close();
+}));
 // The second list opens a page of its own for each line. The bar has to ask about that line there, and the page has to be the one it opens.
 if (parts.includes('rest')) {
   const all = FRESH_REST.filter(f => ALL || !f.old), rest = all.filter(f => !only || only.includes(f.id)), open = async (address, id, before = null) => {

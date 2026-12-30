@@ -9,6 +9,7 @@ import { STEP_MS } from '../../config';
 import type { Imp } from '../imps';
 import { follow } from './aim';
 import { closesIn, CLOSERS } from './closers';
+import { touchPlayer } from '../combat';
 import { isScary, SIGNS } from './dread';
 import { isHeavy, type Kind, type KindStep } from './kind';
 import { moreOf } from './more';
@@ -111,7 +112,7 @@ export function blower(all: Horn) { return (imp: Imp, step: KindStep): boolean =
   if (memory.plugged) { memory.plugged = 0; imp.mad = false; imp.row = 0; set('plug'); return true; }
   follow(imp, who);
   // Its blast follows at once, and no arrow stops that one.
-  if (closesIn(imp, step, { damage: CLOSERS.zap.damage, push: 0, zaps: { met: p => numb(adventure, p, CLOSERS.zap.lasts, CLOSERS.zap.pace) }, done: () => { memory.trick = 0; if (who) imp.dir = to(who); set('wind'); imp.mad = true; } })) return true;
+  if (closesIn(imp, step, { damage: 0, push: 0, zaps: { met: (p, dir) => touchPlayer(adventure, p, dir, imp.id, () => numb(adventure, p, CLOSERS.zap.lasts, CLOSERS.zap.pace)) }, done: () => { memory.trick = 0; if (who) imp.dir = to(who); set('wind'); imp.mad = true; } })) return true;
   /** Slides away from you, or to whichever side has the most room. due: it is its turn to, however long ago the last one was. */
   const slip = (due = false) => {
     if (!who || far(who) >= slide.near + 1 || (!due && now < (memory.slide ?? 0))) return false;

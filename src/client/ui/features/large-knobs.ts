@@ -18,20 +18,20 @@ export const largeMoved = () => KNOBS.filter(isMoved);
 let begun = false;
 export const largeWords = () => [...(LARGE.on === begun ? [] : [LARGE.on ? 'Seamantis: with her large attacks' : 'Seamantis: as in the game now']), ...inWords('', KNOBS)];
 /** What an entry of fresh.ts begins with. */
-export function largeFor(f: Fresh | null) { begun = LARGE.on = LARGE.first = f?.large === true; }
+export function largeFor(f: Fresh | null) { begun = LARGE.on = LARGE.first = f?.large !== undefined; LARGE.chases = f?.large === 'chases'; }
 /** "new,first,burst.rays.10" for the address. */
-export const largeText = () => [LARGE.on ? 'new' : 'before', ...(LARGE.first ? ['first'] : []), ...largeMoved().map(k => `${k.key}.${Number(k.get().toFixed(2))}`)].join(',');
+export const largeText = () => [LARGE.on ? 'new' : 'before', ...(LARGE.first ? ['first'] : []), ...(LARGE.chases ? ['chases'] : []), ...largeMoved().map(k => `${k.key}.${Number(k.get().toFixed(2))}`)].join(',');
 export function readLarge(text: string | null) {
   if (text === null) return;
   const parts = text.split(',');
-  LARGE.on = parts[0] === 'new'; LARGE.first = parts.includes('first');
+  LARGE.on = parts[0] === 'new'; LARGE.first = parts.includes('first'); LARGE.chases = parts.includes('chases');
   for (const part of parts) {
     const [id, key, ...rest] = part.split('.'), value = Number(rest.join('.')), k = KNOBS.find(s => s.key === `${id}.${key}`);
     if (k && rest.length && Number.isFinite(value)) k.set(Math.min(k.max, Math.max(k.min, value)));
   }
 }
 /** The buttons that start one of her moves right away. */
-export const LARGE_STARTS = [['Pounce', 'pounce'], ['Slashes', 'slash'], ['Woven bands', 'weave'], ['Needles', 'burst'], ['Big circle', 'hem']] as const;
+export const LARGE_STARTS = [['Pounce', 'pounce'], ['Slashes', 'slash'], ['Woven bands', 'weave'], ['Needles', 'burst'], ['Big circle', 'hem'], ['Chase and swings', 'chase']] as const;
 /** changed: after each move. It counts from her next attack. choices: what stands above the sliders. */
 export function largeKnobs(changed: () => void, choices: HTMLElement) {
   const element = document.createElement('details'), title = document.createElement('summary'), inside = document.createElement('div');

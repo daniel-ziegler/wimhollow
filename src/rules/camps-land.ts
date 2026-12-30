@@ -133,7 +133,9 @@ function lay(site: CampSite, n: number): Laid {
       last = at;
     }
   }
-  const decks = boards.flatMap(([a, b, r, u]) => { const parts = Math.ceil(length(r - a, u - b) / 0.9); return Array.from({ length: parts + 1 }, (_, i): Deck => ({ ...onSite(site, [a + (r - a) * i / parts, b + (u - b) * i / parts]), cos: 1, sin: 0, long: 0, wide: 1.9, high: 0.2 })); });
+  /** So far from the ends of the planks, or the foam around these shows past them. */
+  const DECK_IN = 1.3;
+  const decks = boards.flatMap(([a, b, r, u]) => { const long = length(r - a, u - b), parts = Math.ceil((long - 2 * DECK_IN) / 0.9), at = (i: number) => (DECK_IN + (long - 2 * DECK_IN) * i / parts) / long; return Array.from({ length: parts + 1 }, (_, i): Deck => ({ ...onSite(site, [a + (r - a) * at(i), b + (u - b) * at(i)]), cos: 1, sin: 0, long: 0, wide: 1.9, high: 0.2 })); });
   return { site, drops, faces, scenery, caps, decks };
 }
 

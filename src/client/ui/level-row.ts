@@ -15,6 +15,8 @@ export function levelRow(game: Game): string {
 
 const HOW: Readonly<Record<Craft, string>> = {
   cooking: 'A new dish teaches you the most',
+  farming: 'Every crop teaches you, slow ones and those in wet soil the most',
+  gathering: 'Wild plants, hiding places and rare finds teach you, and the first of each kind the most',
   woodcutting: 'Every tree teaches you, and the first of each kind the most',
   mining: 'Every rock teaches you, and the first of each kind the most',
 };
