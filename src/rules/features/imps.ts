@@ -14,6 +14,7 @@ import { grudgesOf } from './grudges';
 import { QUICK } from './kinds/kind';
 import { alongThrow, endOf, type Thrown } from './kinds/thrown';
 import { blowOf, fullHealth, isWinding, kindOf, paceOf, type ImpKind } from './kinds';
+import { HARDER, leadsBy } from './kinds/harder';
 import { REMADE } from './kinds/remade';
 import { easeOut, roam, roomAt, wayRound } from './kinds/roomy';
 import { reachOf } from './puzzle-board';
@@ -565,8 +566,10 @@ export class Imps {
     }
     if (own.think && !imp.rests && imp.state !== 'sprout' && (imp.state !== 'hurt' || own.thinksHurt) && imp.state !== 'dead' && imp.state !== 'stunned') {
       const { adventure } = this, quick = power?.speed ?? 1, seen = this.target(imp), who = seen && (far(imp, seen) <= lose || this.minds(imp, seen)) ? seen : null;
+      // On trial, see kinds/harder.ts: while it winds up, it aims at where people are running to.
+      const leads = who && HARDER.much && isWinding(imp.state) ? this.ahead(imp, who, leadsBy(Math.min(5, imp.rank))) : null;
       if (own.think(imp, {
-        adventure, t, who, goal, quick, size: power?.size ?? 1, reach: power?.reach ?? 1, haste: (power?.haste ?? 1) * ((isWinding(imp.state) ? imp.held : imp.heavy) ?? 1), full: fullHealth(own, imp, adventure.gear), go: (speed, angle) => go(speed * quick, angle), slow, turn, to, set: state => { if (!this.waits(imp, state)) this.set(imp, state); }, far: at => far(imp, at),
+        adventure, t, who, goal, quick, size: power?.size ?? 1, reach: power?.reach ?? 1, haste: (power?.haste ?? 1) * ((isWinding(imp.state) ? imp.held : imp.heavy) ?? 1), full: fullHealth(own, imp, adventure.gear), go: (speed, angle) => go(speed * quick, angle), slow, turn, to: at => to(leads && at === who ? leads : at), set: state => { if (!this.waits(imp, state)) this.set(imp, state); }, far: at => far(imp, at),
         may: p => this.canFight(imp, p), strikes: p => this.strikes(p, now - SEEN_LATE), keeps: p => this.keeps(imp, p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, blow: damage => vigorOf(imp, now) * blowOf(own, damage, adventure.gear),
         hurt: (p, damage, push) => this.hurt(p, imp, vigorOf(imp, now) * blowOf(own, damage, adventure.gear), to(p), push),
         kin: this.parts(imp), split: form => this.split(imp, form), leave: () => { this.all.delete(imp.id); },
