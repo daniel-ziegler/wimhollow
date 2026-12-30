@@ -17,7 +17,6 @@ import { beside, boardOf, cairnsIn, cairnsSpot, placeOf } from './cairns';
 import { changeGarden, changeStones, gardenFor, hasSolved, sharing, stonesFor } from './own-puzzles';
 import clues from './garden-clues.json';
 import type { Feature } from './feature';
-import { hasKnack } from './skills';
 import type { Spot } from './gathering-spots';
 import { GARDENS, lineBetween, reachOf, readFence, toLand, type Garden } from './puzzle-board';
 import { gardensOf, isCairnPlace, stepsAt, type CairnPlace } from './puzzle-places';
@@ -123,7 +122,7 @@ function feedAtGarden(adventure: Adventure, player: Player, garden: Garden, clue
   if (!waitsAt(garden, id => hasSolved(adventure, player, id), adventure.intro)) return;
   const line = nextClue(garden, state.clues, readFence(garden.board, state.fence));
   if (line === null) return;
-  const free = isFree(state) || hasKnack(adventure, player, 'crows_friend');
+  const free = isFree(state);
   if (!free && !adventure.take(player, { [FOOD.garden]: 1 })) return;
   // How people did without hints and with ten of them says different things about a puzzle, so each is written down.
   adventure.attempts.hint(player, 'fence', garden.id, { line, fence: true });
@@ -141,7 +140,7 @@ function feedAtCairns(adventure: Adventure, player: Player, thing: Thing, made: 
   if (!Array.isArray(way) || !way.length || way.length > LONGEST) return;
   let then = stones;
   for (const by of way) { if (!isMove(by) || !allowed(then, by)) return; then = moved(step, then, by); }
-  const free = isFree(state) || hasKnack(adventure, player, 'crows_friend');
+  const free = isFree(state);
   if (!isWon(then) || (!free && !adventure.take(player, { [FOOD.cairns]: 1 }))) return;
   adventure.attempts.hint(player, 'cairns', boardOf({ state }), [...way[0] as Move]);
   tell({ at, fed: player.id, free });

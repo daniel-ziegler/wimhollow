@@ -7,7 +7,7 @@ import { itemInfo, isItemId, type ItemId } from '../../rules/items';
 import { fullHealth, kindOf, type ImpKind } from '../../rules/features/kinds';
 import { DROPS } from '../../rules/features/drops';
 import { removeWord } from '../../rules/features/placing';
-import { isRare, RARE_NAMES } from '../../rules/chopping';
+import { isRare, WOODS } from '../../rules/chopping';
 import { isOre, ORES } from '../../rules/mining';
 import { thingInfo, useWord, type Thing, type ThingKind } from '../../rules/things';
 import { fightOf } from '../fight';
@@ -146,7 +146,7 @@ export class Around {
         continue;
       }
       const say = THINGS_SAY[kind];
-      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: emptied(thing) ? null : { thing: id }, tell: () => ({ name: kind === 'ore_rock' && isOre(state.ore) ? ORES[state.ore].name : kind === 'rare_tree' && isRare(state.wood) ? RARE_NAMES[state.wood] : say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'hideaway' && state.open ? 'Empty for now. Something new turns up in a day.' : kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Some thief must have the key.' : say.text + packs(thing), health: null, item: null, has: null }) });
+      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: emptied(thing) ? null : { thing: id }, tell: () => ({ name: kind === 'ore_rock' && isOre(state.ore) ? ORES[state.ore].name : kind === 'rare_tree' && isRare(state.wood) ? WOODS[state.wood].name : say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'hideaway' && state.open ? 'Empty for now. Something new turns up in a day.' : kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Some thief must have the key.' : say.text + packs(thing), health: null, item: null, has: null }) });
     }
     return out;
   }

@@ -87,7 +87,7 @@ export function layYard(adventure: Adventure) {
   const put = putOn(adventure);
   for (const [kind, right, up, state] of STATIONS) put(kind, onYard(right, up), state);
   // Two of each rock, the easy ones closest.
-  (Object.keys(ORES) as Ore[]).forEach((ore, i) => { for (const row of [0, 1]) put('ore_rock', onYard((i < 3 ? 4 : 7.8) + row * 1.7, 0.2 + i % 3 * 1.9), { ore, shape: (i + row) % 3 }); });
+  (Object.keys(ORES) as Ore[]).forEach((ore, i) => { for (const row of [0, 1]) put('ore_rock', onYard((i < 3 ? 4 : 7.8) + row * 1.7, (i < 3 ? 0.2 : 2.1) + i % 3 * 1.9), { ore, shape: (i + row) % 3 }); });
   RARE_WOODS.forEach((wood, i) => put('rare_tree', onYard(...RARE_AT[i]!), { wood }));
   layWild(adventure, put);
   // Beside the pond: a plot to plant in, and a ripe one of every crop.
@@ -158,8 +158,8 @@ export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
     for (const id of known) if (all.includes(id)) adventure.learn(id);
   }
   if ('dishes' in ask) { if (ask.dishes !== 'all') loseLadle(adventure); writeBook(adventure, { ...EMPTY_BOOK, made: ask.dishes === 'none' ? [] : DISH_IDS.filter(id => ask.dishes === 'all' || id !== 'dewberry_compote') }); }
-  if ('craft' in ask && isCraft(ask.craft) && FROM[ask.level - 1] !== undefined) {
-    const { craft, level, almost } = ask, learned = almost ? (FROM[level] ?? FROM[level - 1]! + 1) - 1 : FROM[level - 1]!;
+  if ('craft' in ask && isCraft(ask.craft) && FROM[ask.craft][ask.level - 1] !== undefined) {
+    const { craft, level, almost } = ask, learned = almost ? (FROM[craft][level] ?? FROM[craft][level - 1]! + 1) - 1 : FROM[craft][level - 1]!;
     if (craft === 'cooking') setSkill(adventure, player, { learned, made: skillOf(adventure, player).made }); else setLearned(adventure, player, craft, learned);
   }
   if ('book' in ask && giveBook(adventure, player)) adventure.news('cooking', { has: true }, player);

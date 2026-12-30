@@ -18,6 +18,7 @@ import { cookStageOf, smellsSoup } from '../../cook';
 import { farmMarks, hasWonHere } from '../../goals';
 import { isCut, nameOf, rareTreesOf, type RareWood } from '../../../rules/chopping';
 import { findsNear } from '../../finds-near';
+import { hunt } from '../../skills';
 import type { Game } from '../../game';
 import { HOME } from '../../home';
 import { hasUsed, shrineFor } from '../../levels';
@@ -128,8 +129,9 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   ({ land: { map: { mountain } } }) => (mountain ? [{ ...(mountain === 'climb' ? fromMountain(-50, -240) : fromMountain(-2, -14)), icon: 'mountain', name: 'Snowy mountain' }] : []),
   // Last, so that they hide nothing.
   game => stones(game, false),
-  // Rare trees, once you have been near one, or when your gathering tells you.
+  // Rare trees, once you have been near one.
   ({ land }) => rareTreesOf(land).map(t => { const cut = isCut(land, t.id); return { x: t.x, z: t.z, icon: TREE_ICONS[t.wood as RareWood], name: nameOf(t), faded: cut, line: cut ? 'It is growing back.' : 'Everyone who stands by gets its wood.' }; }),
-  game => findsNear(game).map(({ x, z, name, hidden }) => ({ x, z, name, icon: hidden ? 'cache' as const : 'sprig' as const, small: true as const, unseen: true as const })),
+  () => (hunt.mark ? [{ x: hunt.mark.x, z: hunt.mark.z, icon: 'mark', name: { tree: 'Marked tree', rock: 'Marked rock', plant: 'Marked plant', cache: 'Marked hiding place' }[hunt.mark.of], wanted: true, unseen: true, boss: true }] : []),
+  game => findsNear(game).map(({ x, z, name, icon, sensed }): MapPlace => ({ x, z, name, icon, unseen: true, ...(sensed ? { wanted: true, line: 'The closest find beyond your small map.' } : { small: true }) })),
 ];
 export const placesOn = (game: Game): MapPlace[] => PLACES.flatMap(of => of(game));

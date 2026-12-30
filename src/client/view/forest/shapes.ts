@@ -173,8 +173,9 @@ function rareOaks(sun: THREE.Vector3, away: THREE.Vector3, crowns: Blob[][]) {
   const random = seeded(907), { golden, ember } = STYLE.rare;
   const ring = Array.from({ length: 6 }, (_, i): Blob => { const a = i * 1.047 + 0.3; return [Math.cos(a) * 1.75, CROWN - 0.35 + (i % 2) * 0.5, Math.sin(a) * 1.75, 1.12]; });
   const round: Blob[] = [[0, CROWN + 0.3, 0, 1.75], [0.05, CROWN + 1.75, 0.1, 1.25], ...ring];
-  const steps = Array.from({ length: 6 }, (_, i): Blob => [0.01 * i, CROWN - 1.5 + i * 0.98, 0.012 * i, 1.72 - i * 0.255]);
-  return ([[round, golden], [steps, ember]] as const).map(([blobs, shades]) => { const b = new Builder(); crowns.push([...blobs]); crown(b, blobs, true, 24, 0.68, random, sun, away, undefined, shades, shades[5]); return withSeen(b, away); });
+  // Skirts of boughs, one above the other, each smaller than the one below, with a gap between them.
+  const steps = ([[-1.5, 1.45, 0.78, 8], [-0.2, 1.12, 0.66, 7], [1.0, 0.8, 0.56, 6], [2.1, 0.5, 0.46, 5], [3.05, 0.2, 0.38, 3]] as const).flatMap(([up, out, r, many], k): Blob[] => [[0.01 * k, CROWN + up + 0.3, 0, Math.max(0.4, out * 0.72)], ...Array.from({ length: many }, (_, i): Blob => { const a = i / many * 6.283 + k; return [Math.cos(a) * out, CROWN + up, Math.sin(a) * out, r]; })]).concat([[0.05, CROWN + 3.85, 0, 0.3]]);
+  return ([[round, golden], [steps, ember]] as const).map(([blobs, shades]) => { const b = new Builder(); crowns.push([...blobs]); crown(b, blobs, true, shades === ember ? 30 : 24, shades === ember ? 0.5 : 0.68, random, sun, away, undefined, shades, shades[5]); return withSeen(b, away); });
 }
 /** The Moon Tree: a crooked trunk of the Hollow under pale, silvery clouds of leaves. */
 function moonTree(sun: THREE.Vector3, away: THREE.Vector3): [THREE.BufferGeometry, Blob[]] { return growMoonTree(sun, away, STYLE.rare.moon); }

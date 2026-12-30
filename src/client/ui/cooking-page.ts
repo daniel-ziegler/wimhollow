@@ -81,7 +81,7 @@ export const foundText = (): string => { const { book: { made }, ladle } = cookb
 const percent = (part: number) => Math.round(part * 100);
 /** Your cooking level with a bar that fills up toward the next one, and how often you make a boosted dish. step: at a station of this step, or null for what your level brings anywhere. */
 export function cookSign(step: number | null): string {
-  const { cooking } = learned, level = levelAt(cooking), from = FROM[level - 1]!, next = FROM[level], full = next ? (cooking - from) / (next - from) : 1, boost = smallOf('cooking', cooking);
+  const { cooking } = learned, level = levelAt('cooking', cooking), from = FROM.cooking[level - 1]!, next = FROM.cooking[level], full = next ? (cooking - from) / (next - from) : 1, boost = smallOf('cooking', cooking);
   const says = step !== null ? `${percent(boostOf(step, cooking, cookbook.ladle))} in 100 dishes boosted` : boost ? `${percent(boost)} more in 100 dishes boosted` : 'Every new dish teaches you a lot';
   return `<div class="skill"><b aria-label="Cooking level ${level}">${level}</b><span>${titleOf('cooking', level)}</span><i role="img" aria-label="${next ? `${cooking} of ${next} points to the next level` : 'The highest level'}"><u style="width:${percent(full)}%"></u></i><small>${says}</small></div>`;
 }

@@ -1,7 +1,7 @@
 // The playground for gathering and crafting (?test=craft): any tool, material and recipe with one click, and nothing takes long. What stands there comes from rules/features/yard-try.ts.
 // "Copy this setup" makes a link that opens the same again. For a new kind of thing to try, such as cooking, add a section at the end.
 import { RARITIES } from '../../../rules/chopping';
-import { CRAFT_IDS, CRAFTS, FROM, levelAt, TOP, type Craft } from '../../../rules/professions';
+import { CRAFT_IDS, CRAFTS, FROM, levelAt, topOf, type Craft } from '../../../rules/professions';
 import { learned } from '../../skills';
 import { DISH_IDS, DISHES, FINE_SALAD, isShining } from '../../../rules/dishes';
 import { SPICE_IDS } from '../../../rules/spices';
@@ -111,8 +111,8 @@ export function craftPage(app: App) {
   const equipment = inside(...WEAR_SLOTS.map(slot => [slot, all.filter(id => wearOf(id) === slot)] as const).filter(([, some]) => some.length).map(([slot, some]) => loose(WEAR[slot], some, 1)), more('Patches', loose('', all.filter(isPatch), 1)));
 
   // ---- the levels of the professions ----
-  const levelsOf = (craft: Craft) => { const to = (level: number, almost?: true) => { asks({ craft, level, ...(almost && { almost }) }); setTimeout(mark, 200); }, now = () => levelAt(learned[craft]);
-    return row(`Your ${CRAFTS[craft].name.toLowerCase()} level`, ...FROM.map((_, i) => pressed(button(`${i + 1}`, () => to(i + 1)), () => now() === i + 1)), button('Almost the next', () => { if (now() < TOP) to(now(), true); })).part; };
+  const levelsOf = (craft: Craft) => { const to = (level: number, almost?: true) => { asks({ craft, level, ...(almost && { almost }) }); setTimeout(mark, 200); }, now = () => levelAt(craft, learned[craft]);
+    return row(`Your ${CRAFTS[craft].name.toLowerCase()} level`, ...FROM[craft].map((_, i) => pressed(button(`${i + 1}`, () => to(i + 1)), () => now() === i + 1)), button('Almost the next', () => { if (now() < topOf(craft)) to(now(), true); })).part; };
 
   // ---- cooking ----
   const cooking = inside(

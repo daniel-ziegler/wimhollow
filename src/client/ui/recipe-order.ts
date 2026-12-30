@@ -28,9 +28,11 @@ const LATER: { [I in ItemId]?: number } = {
   cloudberry: 3, edelweiss: 3, cloud_wool: 3, horn_chip: 3, iron_nugget: 3, storm_pearl: 3,
   whirl_eye: 1, mountain_heart: 3,
 };
-for (const wood of WOOD_IDS) for (const item of [WOODS[wood].wood, ...Object.values(IN_TREES[wood])]) LATER[item] = WOODS[wood].level;
+/** Some come from several kinds of tree or rock. The easiest one counts. */
+const from = (item: ItemId, level: number) => { LATER[item] = Math.min(LATER[item] ?? Infinity, level); };
+for (const wood of WOOD_IDS) for (const item of [WOODS[wood].wood, ...Object.values(IN_TREES[wood])]) from(item, WOODS[wood].level);
 const ROCKS: Record<Ore, number> = { stone: 1, amber: 1, dawnsilver: 3, rose_quartz: 4, nightglass: 5 };
-for (const ore of Object.keys(ORES) as Ore[]) for (const item of Object.values(IN_ROCKS[ore])) LATER[item] = ROCKS[ore];
+for (const ore of Object.keys(ORES) as Ore[]) for (const item of Object.values(IN_ROCKS[ore])) from(item, ROCKS[ore]);
 // Golden acorns lie around from the start, although some purple trees hold one too.
 Object.assign(LATER, { amber: ROCKS.amber, dawnsilver: ROCKS.dawnsilver, rose_quartz: ROCKS.rose_quartz, nightglass: ROCKS.nightglass, golden_acorn: 0, clover: WOODS.oak.level });
 

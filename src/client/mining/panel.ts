@@ -15,9 +15,10 @@ export class Panel {
   constructor() { this.root.id = 'mining'; this.found.setAttribute('role', 'status'); this.how.hidden = true; this.root.append(this.dim, this.breath, this.struck, this.how, this.found); }
 
   /** What a blow was like, over the place where it landed. */
-  hit(quality: Quality, streak: number, at: Spot) {
+  /** more: a few small words below. */
+  hit(quality: Quality, more: string, at: Spot) {
     const { struck } = this;
-    struck.replaceChildren(WORDS[quality], ...(streak > 1 ? [el('small', '', `${streak} in a row`)] : [])); struck.className = `struck ${quality}`; void struck.offsetWidth; struck.classList.add('shows');
+    struck.replaceChildren(WORDS[quality], ...(more ? [el('small', '', more)] : [])); struck.className = `struck ${quality}`; void struck.offsetWidth; struck.classList.add('shows');
     struck.style.left = `${within(at.x, 70)}px`; struck.style.top = `${at.y}px`; this.struckAt = performance.now();
   }
   /** Too many bad blows: what came out is in small pieces. */

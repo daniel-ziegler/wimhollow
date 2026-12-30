@@ -28,7 +28,7 @@ import { GARDENS, reachOf, type Garden } from './puzzle-board';
 import { gardensLaid } from './puzzle-places';
 import { givesMore, underMoon } from './fed';
 import { noteOf, sporeFrom } from './wild-crops';
-import { teach } from './skills';
+import { atLeast, found } from './found';
 import { FIND_TEACHES } from '../professions';
 
 /** How long after it was taken an item lies there again. Items that aren't listed are gone for good, like something an enemy dropped. In worlds with planters so is whatever grows there (`isGrown`), and then this only says that it lies around: see `backAfter`. */
@@ -216,11 +216,12 @@ export const gathering: Feature = {
       if (!isItemId(item) || !hasRoom(adventure, player, item)) return;
       hasTaken(adventure, player);
       // Twigs, stones, ice and gem seeds aren't worth a harvest moon.
-      adventure.give(player, PLANTS.has(item) ? underMoon(adventure, player, { [item]: 1 }) : { [item]: 1 });
+      const many = PLANTS.has(item) ? underMoon(adventure, player, { [item]: 1 })[item]! : 1;
+      adventure.give(player, FINDS.has(item) && !RARE_LYING.includes(item) ? atLeast(adventure, player, item, many) : { [item]: many });
       if (CROP_FRUITS.has(item) && givesMore(adventure, player)) adventure.give(player, { [item]: 1 });
       justFound(adventure, player, item);
       sporeFrom(adventure, player, item);
-      if (FINDS.has(item)) teach(adventure, player, 'gathering', item, FINDS.get(item)!);
+      if (FINDS.has(item)) found(adventure, player, item, FINDS.get(item)!);
       if (item === 'chest_key') keyTaken(adventure, player);
       const wait = backAfter(adventure, thing);
       if (wait) adventure.change(thing, { gone: true, until: adventure.now + wait }); else { tookExtra(adventure, thing); adventure.remove(thing); }
