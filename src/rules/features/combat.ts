@@ -498,7 +498,7 @@ class Fight {
       for (let i = 0; i < parts; i++) adventure.land.walk(body, { dx: Math.sin(dir) * push / parts / STRIDE, dz: Math.cos(dir) * push / parts / STRIDE });
       adventure.moveTo(player, body.x, body.z);
     }
-    adventure.news('combat', { bit: player.id, health: hero.health, dir: round(dir) });
+    adventure.news('combat', { bit: player.id, health: hero.health, dir: round(dir), did: round(damage) });
     if (adventure.gear) for (const heard of HURT) heard(adventure, player, foe);
   }
 
@@ -528,6 +528,20 @@ class Fight {
     hero.health = Math.max(0, hero.health - this.sheltered(player, damage)); hero.healAt = now + HERO.rest;
     if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
     adventure.news('combat', { drained: player.id, health: hero.health });
+  }
+
+  /** A small hit in passing (nicks.ts). It pushes nobody and stops no swing. Being hurt a moment ago is no help, and it doesn't keep the next blow away either. A dash gets out of it, and a raised shield takes half. */
+  nick(player: Player, damage: number, dir: number): boolean {
+    const { adventure } = this, { now } = adventure, hero = this.hero(player);
+    if (!this.canFight(player) || player.dodge || hero.waits) return false;
+    const off = this.looks(player) - dir - Math.PI;
+    if (isRaised(adventure, player) && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) <= GUARD.arc) damage *= GUARD.half;
+    damage = this.sheltered(player, harmIn(adventure, damage));
+    if (adventure.gear) damage = round(damage * (1 - lessBy(givenBy(wornBy(adventure, player)).armor + (fedOf(player).armor ?? 0))));
+    hero.health = Math.max(0, hero.health - damage); hero.healAt = now + HERO.rest;
+    if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
+    adventure.news('combat', { drained: player.id, health: hero.health });
+    return true;
   }
 
   /** Nothing hurts them for so many milliseconds, and enemies leave them alone. */
@@ -930,6 +944,8 @@ export const removeImp = (adventure: Adventure, imp: Imp) => { fightIn(adventure
 export const hurtPlayer = (adventure: Adventure, player: Player, damage: number, dir: number, push: number = HERO.knock, foe?: number) => fightIn(adventure).hurt(player, damage, dir, push, foe);
 /** Takes health bit by bit, like poison. */
 export const drainPlayer = (adventure: Adventure, player: Player, damage: number) => { fightIn(adventure).drain(player, damage); };
+/** A small hit in passing, see nicks.ts. Returns whether it reached them. */
+export const nickPlayer = (adventure: Adventure, player: Player, damage: number, dir: number): boolean => fightIn(adventure).nick(player, damage, dir);
 /** Not while someone is knocked out, or has only just woken up. */
 export const canBeHurt = (adventure: Adventure, player: Player): boolean => fightIn(adventure).canFight(player) && !player.dodge;
 /** Keeps someone from harm for so many milliseconds from now, such as while a screen covers the world. */
