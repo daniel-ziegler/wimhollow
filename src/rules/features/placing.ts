@@ -31,7 +31,7 @@ export const placing: Feature = {
   /** { remove } takes back the plant or workbench with that number. */
   ask(adventure: Adventure, player, { remove }) {
     const thing = typeof remove === 'number' ? adventure.things.get(remove) : undefined;
-    if (!thing || removeWord(thing) === null || isDown(adventure, player) || farToUse(thing, player) > USE_REACH + USE_SLACK) return;
+    if (!thing || removeWord(thing) === null || isDown(adventure, player) || farToUse(thing, player) > USE_REACH + USE_SLACK || !adventure.land.reaches(player, thing)) return;
     if (thing.kind === 'planter') { takeBack(adventure, player, thing); return; }
     pack(adventure, player, thing);
   },

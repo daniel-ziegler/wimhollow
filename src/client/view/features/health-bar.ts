@@ -60,7 +60,7 @@ export class HealthBar {
     this.mesh = new THREE.Mesh(SHAPE, new THREE.ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...COLOR, ...LOOKS[tier], ...this.size, uGlint: this.glint },
       vertexShader: `varying vec2 vP; uniform float uWide, uHigh, uRim, uInner, uEnds;
-void main() { vP = position.xy*(vec2(uWide + uEnds*2., uHigh) + (uRim + uInner + ${EDGE})*2. + .02); gl_Position = projectionMatrix*modelViewMatrix*vec4(vP, 0., 1.); }`,
+void main() { vP = position.xy*(vec2(uWide + uEnds*2., uHigh) + (uRim + uInner + ${EDGE})*2. + .12); gl_Position = projectionMatrix*modelViewMatrix*vec4(vP, 0., 1.); }`,
       // out1: how far outside the row of marks a place is. The ends of the frame come to a point, which is all rim, so that nobody takes it for lost health.
       fragmentShader: `varying vec2 vP; uniform float uWide, uPitch, uFill, uTrail, uHigh, uRim, uInner, uEnds, uGlint; uniform vec3 uInk, uFull, uLost, uEmpty, uLight, uShade;
 void main() {

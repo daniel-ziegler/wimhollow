@@ -9,6 +9,7 @@ import type { Land } from '../land';
 import { CLIMB_FREE } from '../climb';
 import { fromMountain, mountainOf } from '../mountain';
 import { far } from '../numbers';
+import { inCanoesWay } from '../ride';
 import type { Player } from '../world';
 import { ON_WIDE_MOUNTAIN, peakAt, placeOf, share, type Place } from './area-mix';
 import { findPage } from './cooking';
@@ -105,7 +106,7 @@ function* lay(adventure: Adventure): Generator<void, void> {
   yield;
   // Not in the way of the canoe, nor of the trader.
   const all = others(), clear = (s: Spot) => land.isFree(s.x, s.z, 1) && all.every(t => far(t, s) > 2);
-  apart('beach', sand, s => clear(s) && !hidden(land, s.x, s.z) && all.every(t => (t.kind !== 'canoe' && t.kind !== 'trader') || far(t, s) > 6) && (wild!.river?.ride?.landing ?? []).every(([x, z]) => far(s, { x, z }) > 6));
+  apart('beach', sand, s => clear(s) && !hidden(land, s.x, s.z) && all.every(t => (t.kind !== 'canoe' && t.kind !== 'trader') || far(t, s) > 6) && (wild!.river?.ride?.landing ?? []).every(([x, z]) => far(s, { x, z }) > 6) && !inCanoesWay(wild!.river, s.x, s.z, 3));
   for (const [where, there] of onPeaks(land)) { yield; apart(where, there, clear); }
   for (const old of [...adventure.thingsOf('hideaway')]) adventure.remove(old);
   for (const { x, z, look } of chosen) { adventure.clearGround(x, z); adventure.add('hideaway', x, z, { look }); }

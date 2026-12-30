@@ -8,7 +8,7 @@ import { LANDS, WORLDS } from '../src/rules/lands';
 import { seeded } from '../src/rules/map';
 import { far } from '../src/rules/numbers';
 import type { Thing } from '../src/rules/things';
-import { WAYSTONE_IDS, WAYSTONES, type WaystoneId } from '../src/rules/waystones';
+import { standsWell, WAYSTONE_IDS, WAYSTONES, type WaystoneId } from '../src/rules/waystones';
 import { World } from '../src/rules/world';
 import { openBeachGate } from '../src/rules/features/beach-gate';
 import { waystones } from '../src/rules/features/waystones';
@@ -51,7 +51,7 @@ it('takes people only to waystones they have bought, and wakes them at the one o
   ask({ go: 'hollow' }); run(1500); expect(near('hollow')).toBe(false);
 
   const falls = (x: number, z: number) => { run(9000); adventure.moveTo(you, x, z); drainPlayer(adventure, you, 1000); expect(isDown(adventure, you)).toBe(true); run(3000); };
-  const wakes: [WaystoneId, number, number][] = [['hollow', 310, 279], ['storm', -190, -168], ['foot', -168, 7], ['giants', 128, 480], ['silk', 160, 118]];
+  const wakes: [WaystoneId, number, number][] = [['hollow', 310, 279], ['storm', -190, -168], ['foot', -168, 7], ['foot', -230, -60], ['giants', 128, 480], ['silk', 160, 118]];
   for (const [id, x, z] of wakes) { falls(x, z); expect(near(id), id).toBe(true); }
 
   // Even an enemy right beside the stone leaves whoever wakes there alone, and goes for them anywhere else.
@@ -61,8 +61,10 @@ it('takes people only to waystones they have bought, and wakes them at the one o
   adventure.moveTo(you, 310, 279); run(1000);
   expect(sees()).toBe(you.id);
 
-  // The same world again, from what was written down.
+  // The same world again, from what was written down. A stone that stands in the way of the canoes, as in worlds from before, moves onto the sand and stays yours.
+  const wet = [...things.values()].find(t => t.state.stone === 'beach')!; wet.x = 15.5; wet.z = 207.5;
   const later = new Adventure(new World(LANDS[WORLDS.divided]()), { ...structuredClone(NEW_ADVENTURE), things: [...things.values()], nextThing: Math.max(...things.keys()) + 1, notes: [...notes] }, { now: () => now, moment: () => 0, random: seeded(2), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip }, failed: (_, error) => { throw error; }, cleared: skip, felled: skip, grown: skip, tell: skip }, false, true, true);
   expect(later.thingsOf('waystone').length).toBe(WAYSTONE_IDS.length);
+  expect(later.thingsOf('waystone').filter(t => !standsWell(later.land.map, t))).toEqual([]);
   expect(notes.get(`waystones:${adventure.key(you)}`)).toMatchObject({ bought: ['beach', 'hollow'] });
 }, 120_000);

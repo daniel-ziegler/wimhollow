@@ -15,7 +15,7 @@ import { picture } from './pictures';
 /** A drawing of the open recipe book. */
 export const BOOK = '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#1d1830" stroke-width="3.5" stroke-linejoin="round"><path d="M24 12C18 7 10 7 4 9v29c6-2 14-2 20 3 6-5 14-5 20-3V9c-6-2-14-2-20 3Z" fill="#fbf3dc"/><path d="M24 12v29" fill="none"/><path d="M10 17c3-.6 6-.2 8 1M10 24c3-.6 6-.2 8 1M30 18c2-1.200 5-1.600 8-1M30 25c2-1.200 5-1.600 8-1" fill="none" stroke="#b98a58" stroke-width="3" stroke-linecap="round"/></svg>';
 /** has: whether you have the book. learned: what you have learned about cooking. ladle: whether the golden ladle hangs in every pot. rose: the level that you just reached, until a card said so. heard: called when any of this changes. */
-export const cookbook = { book: EMPTY_BOOK as Book, has: false, learned: 0, ladle: false, rose: 0, heard: (): void => {}, /** Opens the bag at this page. */ show: (): void => {} };
+export const cookbook = { book: EMPTY_BOOK as Book, has: false, learned: 0, ladle: false, rose: 0, heard: (): void => {}, /** Opens the bag at this page, at a dish or at how it all works. */ show: (_dish?: DishId): void => {} };
 export const knowsDish = (id: DishId) => cookbook.book.made.includes(id) || cookbook.book.pages.includes(id);
 
 export const mixOf = (id: DishId): Items => { const all: Items = {}; for (const one of DISHES[id].mix) all[one] = (all[one] ?? 0) + 1; return all; };
@@ -102,7 +102,7 @@ export function howToCook(): string {
   const fire = RECIPES.cooking_fire.needs, part = (item: ItemId, title: string, ...lines: string[]) => `<section>${picture(item, false, true)}<div><h4>${title}</h4>${lines.map(line => `<p>${line}</p>`).join('')}</div></section>`;
   const lasts = Object.values(LASTS), steps = STATION.map(({ name, brings, dishes }, i) => `<li><b>${name}</b>${i ? ` <small>after ${dishes} different dishes</small>` : ''}<br>${brings.join('. ')}.</li>`).join('');
   return `<div class="how-to">
-    ${part('dewberry', '1. Pick', 'Berries, squash and mushrooms grow wild beside the paths. The first of each kind that you pick also gives you a seed.')}
+    ${part('dewberry', '1. Pick', 'Berries, squash and mushrooms grow wild beside the paths. Each gives you a seed too, but a wild plant is gone once you pick it.')}
     ${part('planter', '2. Plant', 'Craft a planter at a workbench, put it down and plant the seed in it.', 'Mushrooms love the dark. They grow at night, or all day under a Shade Cover.')}
     ${part('cooking_fire', '3. Cook', `Craft a Cooking Fire (${listItems(fire).map(([item, n]) => `${n} ${item === 'branch' ? 'branches' : item === 'stone' ? 'stones' : ITEMS[item].name}`).join(' and ')}), put it down and open it. Put in three ingredients and press the button.`, 'Three of the same plant always make a dish. Then try mixes: with two of the same plant, its buff is the stronger one. If a mix doesn’t work, you get everything back.')}
     ${part('dewberry_compote', '4. Eat', 'Star berries heal you, and so do dishes with one in them. Every other plant has a buff of its own.', `Take food in hand and eat it at any time. A raw plant helps you for ${minutes(FOODS.dewberry.lasts)} minutes, a dish for ${minutes(Math.min(...lasts))} to ${minutes(Math.max(...lasts))}.`, `Up to ${MOST_FOODS} different foods work at once. Eating the same one again starts its time over.`)}

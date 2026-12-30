@@ -111,4 +111,16 @@ describe('extra sticks and stones for a group', () => {
     expect(places.size).toBe(all.length);
     expect(all.every(s => s.group === 2)).toBe(true);
   });
+  it('of stones go once the Seamantis was beaten, and nothing else goes with them', () => {
+    const things = () => (db.run("SELECT id, kind, state FROM adventure_things") as { id: number; kind: string; state: string }[]).map(t => ({ ...t, state: JSON.parse(t.state) })), isExtra = (t: ReturnType<typeof things>[number]) => t.kind === 'pickup' && t.state.item === 'stone' && t.state.group > 1;
+    join('Ada'); join('Ben'); play();
+    room['adventure']!.add('loot', 1, 1, { item: 'stone', count: 5 });
+    const before = things();
+    expect(before.some(isExtra)).toBe(true);
+    room['adventure']!.remember('seamantis:back', now);
+    start();
+    expect(things().map(t => t.id)).toEqual(before.filter(t => !isExtra(t)).map(t => t.id));
+    join('Ada'); join('Ben'); play();
+    expect(things().some(isExtra)).toBe(false);
+  });
 });

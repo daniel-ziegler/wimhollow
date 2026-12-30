@@ -68,7 +68,7 @@ export const placing: StartScreen = app => {
   function nearest(): Thing | null {
     const { x, z } = game.position;
     if (app.aimed || wand.out || document.body.matches('.at-pot, .at-table') || fight.isDown || fight.nearest(x, z, ANGRY, true)) return null;
-    return game.land.nearestThing({ x, z }, USE_REACH, thing => removeWord(thing) !== null);
+    return game.land.nearestThing({ x, z }, USE_REACH, thing => removeWord(thing) !== null && game.land.reaches(game.position, thing));
   }
   function takeBack(now: number, elapsed: number) {
     const thing = nearest();
@@ -104,7 +104,7 @@ export const placing: StartScreen = app => {
     },
     offer() {
       const { ghost } = hand, { x, z } = game.position;
-      return ghost?.allowed ? { ...useOfItem(ghost.item), at: above(ghost), far: Math.min(FIRST, Math.hypot(ghost.x - x, ghost.z - z)), use: place, sign } : null;
+      return ghost?.allowed ? { ...useOfItem(ghost.item), at: above(ghost), far: Math.min(FIRST, Math.hypot(ghost.x - x, ghost.z - z)), through: true, use: place, sign } : null;
     },
     key(code) {
       if (code !== 'KeyQ' || !near) return false;

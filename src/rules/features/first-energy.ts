@@ -15,6 +15,9 @@ const linkedNote = (adventure: Adventure, player: Player) => `energy:linked:${ad
 /** They let this kind go, all the way: a Surge counts once a right click took it. */
 export function hasUsed(adventure: Adventure, player: Player, kind: Energy) { const note = usedNote(adventure, player, kind); if (!adventure.recall(note)) adventure.remember(note, true); }
 
+/** For test pages, which show it only where it is what people try: whether they count as someone who has connected a patch before. */
+export function setLinked(adventure: Adventure, player: Player, linked: boolean) { adventure.remember(linkedNote(adventure, player), linked); }
+
 /** What lies on each board. A board stays the same object until something on it changes. */
 const seen = new WeakMap<Player, { board: Board; dry: ItemId | null; flows: boolean }>();
 export function firstEnergy(adventure: Adventure, player: Player): FirstEnergy {
