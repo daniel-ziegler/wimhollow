@@ -9,6 +9,8 @@ export const steedScreen: StartScreen = app => {
   off.type = 'button'; off.className = 'over'; off.innerHTML = '<kbd aria-hidden="true">E</kbd>Get off'; off.ariaLabel = 'Get off'; off.hidden = true;
   Object.assign(off.style, { position: 'fixed', left: '50%', top: 'auto', bottom: 'calc(152px + env(safe-area-inset-bottom))', transform: 'translateX(-50%)' }); if (hands.touch) Object.assign(off.style, { left: 'auto', right: '16px', transform: 'none' });
   off.addEventListener('click', () => { off.blur(); steed.getOff(); });
+  // It points at nothing, so it has no tip like the signs over things.
+  const plain = document.createElement('style'); plain.textContent = '#steed-off::before, #steed-off::after { display: none; }'; off.id = 'steed-off'; off.append(plain);
   document.getElementById('hud')!.append(off);
   let ahead = { x: 0, z: 0 }, was = { x: 0, z: 0 }, looks = false, hinted = false;
   const rides = () => steed.mode !== 'free';
