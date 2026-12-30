@@ -1,12 +1,11 @@
 // New versions that are only touched up, because people like these four as they are: the thistle imp, the Totterstack, the Whirligill and the Bellstilt.
 // Each keeps its look, its name and its attacks, and gets one more thing that people can use against it.
 import { BELLSTILT_KIND, stilted } from './bellstilt';
-import type { Imp } from '../imps';
 import { IMP } from './imp';
 import { inFan, isHeavy, QUICK, type Kind } from './kind';
 import { moreOf } from './more';
 import { TOTTER } from './totter';
-import { hopBack, spinner, WHIRL, WHIRLIGILL } from './whirl';
+import { spinner, WHIRL, WHIRLIGILL } from './whirl';
 
 /** Everything. A kind that has this hears of every blow, also of one by a weapon with an element, which otherwise neither pushes nor stops an enemy. */
 export const feelsAll: Kind['takes'] = (_imp, _angle, { damage }) => damage;
@@ -58,35 +57,23 @@ export const NEW_IMP: Kind = Object.defineProperties({
 /** Where a slash hits, for the drawing too. size: how big this one is and how much further it reaches, see ranks.ts. */
 export const cutOf = (size: number) => ({ far: IMPS.far * size, arc: IMPS.arc });
 
-/** The Whirligill: a heavy blow while it spins bats it away, and it stuns the enemies it meets, and itself, for a moment (`stuns`). A tree or a wall makes it dizzy. Batted into nothing, it comes right back.
- * flies: how many tiles a heavy blow sends it, in `flight`. Any other hit while it spins makes it hop back, `most` tiles just before it reaches somebody and `least` when it is still further away or was hit a moment ago. A hit while it winds up or is dizzy shoves it `least` tiles too, so that none looks ignored. */
-export const TOPS = { hp: 18, damage: 12, stuns: 500, rallies: 1, flies: 3.4, flight: 500, least: 1, most: 2.2 };
-/** How well timed a hit on it is, from 0 to 1: it is best when it has almost reached somebody. Where people see it, which is a little late. */
-const timed = ({ memory }: Imp) => Math.max(0, Math.min(1, 1 - ((memory.gap ?? Infinity) - WHIRL.touch) / 1.2));
-const HOP = 400;
+/** The Whirligill. One rule for every hit, whatever it is doing: it is thrown the way you strike, from where you see it, and always as far.
+ * back: how many tiles by any hit, in `hop`. flies: how many by the last blow of a combo (`heavy`: one that pushes at least so much), in `flight`. That stuns the enemies it meets, and itself, for a moment (`stuns`), and into a tree or a wall it gets dizzy. Batted into nothing, it comes right back (`rallies`).
+ * A hit that is `soft`, as the first two of the Wooden Staff's beam, throws it nowhere. It only flinches. */
+export const TOPS = { hp: 18, damage: 12, stuns: 400, rallies: 1, back: 1.6, hop: 350, flies: 3.4, flight: 500, heavy: 2.9 };
 export const NEW_WHIRL: Kind = Object.defineProperties({
   ...WHIRLIGILL, takes: feelsAll, think: spinner(TOPS),
-  struck: (imp, angle, was, hit, gear, full) => {
+  thrown: ({ push, soft }) => (soft ? null : push >= TOPS.heavy ? { tiles: TOPS.flies, ms: TOPS.flight, flies: true } : { tiles: TOPS.back, ms: TOPS.hop, flies: false }),
+  struck: (imp, _angle, was, { push }) => {
     const { memory } = imp;
-    if (was === 'rush' && gear && !isHeavy(hit)) {
-      // Every hit throws it back, also those of a quick combo. How far depends a little on the moment.
-      const again = memory.clock! < (memory.back ?? 0), far = again ? TOPS.least : TOPS.least + (TOPS.most - TOPS.least) * timed(imp);
-      memory.struck = memory.clock!;
-      hopBack(imp, angle, { speed: 2000 * far / HOP, time: HOP });
-      return true;
-    }
-    if (gear && (was === 'wind' || was === 'tired')) {
-      const sore = was === 'tired' ? WHIRLIGILL.struck!(imp, angle, was, hit, gear, full) : true;
-      if (sore !== true) return sore;
-      // As far as it slides before it stands again, see `slow` in think().
-      const speed = TOPS.least * (was === 'wind' ? 13.5 : 10.5);
-      imp.vx = Math.sin(angle) * speed; imp.vz = Math.cos(angle) * speed; memory.shoved = 1;
-      return true;
-    }
-    if (was !== 'rush' || !isHeavy(hit)) return WHIRLIGILL.struck!(imp, angle, was, hit, gear, full);
-    memory.flies = TOPS.flies * (0.75 + 0.25 * timed(imp));
-    imp.dir = angle; imp.memory.met = 0; imp.memory.sore = 0; imp.memory.crashed = 0;
-    return 'slash';
+    if (was === 'wind') { memory.shoved = 1; return true; }
+    // It lies there dizzy for the first hits, and then it has had enough.
+    if (was === 'tired') { memory.sore = (memory.sore ?? 0) + 1; if (memory.sore < WHIRL.sore) return true; }
+    memory.sore = 0;
+    if (push >= TOPS.heavy || was === 'slash') return 'slash';
+    if (was === 'rush' || (was === 'hurt' && memory.angry)) return true;
+    memory.angry = 1;
+    return 'hurt';
   },
 } satisfies Kind, { hp: { get: () => TOPS.hp, enumerable: true }, damage: { get: () => TOPS.damage, enumerable: true } });
 
