@@ -190,6 +190,7 @@ export class Seamantis extends Boss {
     if (act === 'burst') { if (this.target) this.facing = wayTo(this, this.target); this.volley(BURST.lands, false); }
     if (act === 'hem') this.warn({ shape: 'spot', x: round(this.x), z: round(this.z), radius: HEM.radius }, HEM.lands, m => { this.hurtIn(m, HEM.hurts, 1.2); this.did('hem'); });
     if (act === 'weave') { this.woven = this.target ? wayTo(this, this.target) + Math.PI / 4 : 0; this.layer(WEAVE.lands, false); }
+    if (this.stuns.has(act)) this.hops = false;
     const { swat, slash, snip, sew, tie, shade, pounce } = MANTIS;
     if (act === 'slash') { this.wait(act, slash.again); this.sweep(0); }
     if (act === 'pounce') { this.wait(act, pounce.again); this.bounces = this.weak ? 2 : 1; }
@@ -394,7 +395,7 @@ export class Seamantis extends Boss {
     shade.facing += Math.min(0.25, Math.max(-0.25, turnTo(shade.facing, way)));
     if (swung && far(shade, shade.of) < own.reach + 1.2) {
       shade.swing = 0;
-      this.warn({ shape: 'wedge', x: round(shade.x), z: round(shade.z), way: round(shade.facing), radius: own.reach, arc: own.arc }, own.lands, m => { if (this.shade === shade) { this.hurtIn(m, LIGHT, 0.8, m); this.did('slash', m, shade.facing); } }, { loose: true, look: 'shade' });
+      this.warn({ shape: 'wedge', x: round(shade.x), z: round(shade.z), way: round(shade.facing), radius: own.reach, arc: own.arc }, own.lands, m => { if (this.shade === shade) { this.hurtIn(m, LIGHT, 0.8, m); this.did('slash', m, shade.facing); } }, { loose: true, others: true, look: 'shade' });
     } else if (far(shade, shade.of) > own.near) adventure.land.walk(shade, { dx: Math.sin(way) * own.speed / 4.4, dz: Math.cos(way) * own.speed / 4.4 });
   }
   protected override ends() { this.seams = []; this.shots = []; this.flies = null; this.untie('untied'); this.fade(); }
