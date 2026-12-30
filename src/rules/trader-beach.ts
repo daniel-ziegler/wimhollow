@@ -5,6 +5,7 @@
 import { SEEN_DOWN, type Drop } from './divided-land';
 import { CHUNK, noise, type Wild } from './forest';
 import type { Scenery, Solid, Tile, WorldMap } from './map';
+import { westBy } from './moved';
 import { along } from './trail';
 
 type Point = readonly [x: number, z: number];
@@ -18,6 +19,7 @@ const HEIGHTS: readonly (readonly Point[])[] = [
 const BOULDERS = [{ x: 28.4, z: 212.4, size: 1.5, shape: 1 }, { x: 30.2, z: 211.9, size: 1.9, shape: 3 }, { x: 32.2, z: 212.2, size: 1.7, shape: 5 }, { x: 33.9, z: 212.9, size: 1.4, shape: 2 },
   { x: 30.2, z: 223.3, size: 2.5, shape: 0 }, { x: 28.4, z: 224.3, size: 2.7, shape: 2 }, { x: 26.6, z: 225.7, size: 2.4, shape: 4 }, { x: 24.9, z: 227.2, size: 2.5, shape: 10 }, { x: 31.7, z: 224.7, size: 1.6, shape: 7 }] as const;
 const FIRST_BOULDER = 996_000;
+/** All of these are for the older land. Newer land has the beach further west (`inWest` in moved.ts). */
 /** The gate stands across the way through, which leads along x: its middle, and half of how wide it is. */
 export const BEACH_GATE = { x: 29.9, z: 219.6, half: 1.95 } as const;
 /** Where people stand to open it, and right outside. */
@@ -35,7 +37,7 @@ function within(corners: readonly Point[], x: number, z: number) {
   return inside;
 }
 /** Whether a place is on the beach side of the gate. Ask only on land that has it (`map.beachGate`). */
-export const onTraderBeach = (x: number, z: number) => within(SHUT_IN, x, z);
+export const onTraderBeach = (x: number, z: number, map?: WorldMap) => { const by = westBy(map); return within(SHUT_IN, x - by.x, z - by.z); };
 
 const length = (x: number, z: number) => Math.sqrt(x * x + z * z);
 /** A rim around one of them, a little rough, that ends where it began and goes on a little further so that no gap shows. The lower ground is on its left. */

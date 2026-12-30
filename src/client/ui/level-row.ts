@@ -14,6 +14,6 @@ export function levelRow(game: Game): string {
 
 MORE_TIPS.set('cook-level', () => {
   const { learned } = cookbook, level = cookLevel(learned), { name } = COOKS[level - 1]!, next = COOKS[level], more = (n: number) => Math.round(COOKS[n - 1]!.boost * 100);
-  const lines = [level > 1 ? `${more(level)} more in 100 of your dishes come out boosted` : '', next ? `${next.name} is next, with ${more(level + 1)} more in 100` : '', next ? `A new dish teaches ${TEACHES.first}, one you made before ${TEACHES.again}` : ''].filter(Boolean);
+  const lines = [level > 1 ? `${more(level)} more in 100 of your dishes come out tasty` : '', next ? `${next.name} is next, with ${more(level + 1)} more in 100` : '', next ? `A new dish teaches ${TEACHES.first}, one you made before ${TEACHES.again}` : ''].filter(Boolean);
   return `<div class="tip-text"><h2>${name}</h2><p class="kind"><span>Cooking level ${level}${next ? ` · ${learned} of ${next.from}` : ' · The highest'}</span></p>${lines.map(line => `<p class="fx">${line}</p>`).join('')}</div>`;
 });

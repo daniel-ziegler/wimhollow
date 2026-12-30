@@ -10,7 +10,7 @@ import { eatNothing, food } from './food';
 export type FoodAsk = { eats: FoodId } | { /** Nothing that they ate works any more. */ over: true } | { /** The bar is full of these. */ packs: true } | { /** Half of their health is gone, to see it come back. */ hurt: true };
 
 /** One for each slot: healing, fighting, taking hits and moving, raw and cooked. */
-const PACK: readonly FoodId[] = ['starberry', 'heartbeet', 'elderberry', 'cloudberry', 'star_salad', 'roasted_squash', 'stubborn_stew', 'three_berry_pie', 'wartlock_stew'];
+const PACK: readonly FoodId[] = ['starberry', 'heartbeet', 'cloudberry', 'star_salad', 'heartbeet_soup', 'squash_roast', 'stubborn_stew', 'nutshell_pie', 'cloudberry_crumble'];
 const EACH = 9;
 
 export function askFood(adventure: Adventure, player: Player, ask: FoodAsk) {

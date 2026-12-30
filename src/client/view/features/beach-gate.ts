@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { chance } from '../../../rules/forest';
 import { clamp } from '../../../rules/numbers';
+import { inWest } from '../../../rules/moved';
 import { BEACH_GATE } from '../../../rules/trader-beach';
 import { beachGateOf } from '../../beach-gate';
 import type { Game } from '../../game';
@@ -50,7 +51,7 @@ class BeachGateScene implements Scene {
   constructor(private readonly game: Game) {}
   welcome() { this.opened = null; this.shut = false; }
   frame(now: number, _elapsedMs: number, near?: Near) {
-    const { nudge, group } = this, at = beachGateOf(this.game), shows = at !== null && (near?.(BEACH_GATE.x, BEACH_GATE.z, REACH) ?? true);
+    const { nudge, group } = this, spot = inWest(this.game.land.map, BEACH_GATE), at = beachGateOf(this.game), shows = at !== null && (near?.(spot.x, spot.z, REACH) ?? true);
     nudge.x = nudge.z = 0; group.visible = shows;
     if (!at) return;
     const open = at.state.open === true;
@@ -63,7 +64,7 @@ class BeachGateScene implements Scene {
     if (after > 0 && after < 220) { const k = 0.05 * (1 - after / 220); nudge.x = Math.sin(now / 15) * k; nudge.z = Math.cos(now / 19) * k; }
     if (this.drawn === ms || (this.drawn > 1e5 && ms > 1e5)) return;
     this.drawn = ms;
-    const { x, z } = BEACH_GATE, place = (dx: number, y: number, rz: number, dz = 0, ry = 0) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, ry, rz, 'YXZ')).setPosition(x + dx, y, z + dz);
+    const { x, z } = spot, place = (dx: number, y: number, rz: number, dz = 0, ry = 0) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, ry, rz, 'YXZ')).setPosition(x + dx, y, z + dz);
     this.batches.gate.place([place(0, -0.03 * t, -turn)]);
     // The bar rolls off to the beach and stays there.
     this.batches.bar.place([place(-0.42 - 0.75 * off, 1.05 + (0.1 - 1.05) * off * off, 0, 0.5 * off, 0.35 * off)]);
