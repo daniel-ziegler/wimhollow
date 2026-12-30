@@ -123,7 +123,7 @@ float cuts(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); retur
 vec3 toned(float t) { if (vPale.r > 5.5) { vec3 q = mod(vAt, 64.); if (vPale.b > 9.) return mix(vDeep, vColor, smoothstep(-.34, -.26, t - uToSun.y + .12*cuts(q*3.1)))*(1. - .035*smoothstep(.5, .56, cuts(q*vec3(1.6, 1., 3.)))); float a = cuts(q*3.1), b = cuts(q*8.3 + 5.); t += (a*.65 + b*.35 - .5)*.62; vec3 k = mix(mix(mix(vDeep, vColor, .22), vColor, smoothstep(.0, .07, t)), PALE, smoothstep(.62, .7, t)*.85); return k*(1. - .09*smoothstep(.56, .61, cuts(q*4.7 + 17.))); }
   if (vPale.r > 3.5) return mix(mix(mix(vDeep, vColor, .3), vColor, smoothstep(-.05, .1, t)), PALE, smoothstep(.55, .68, t)); return mix(mix(mix(vDeep, mix(vDeep, vColor, .42), smoothstep(-.5, -.1, t)), vColor, smoothstep(-.06, .3, t)), PALE, smoothstep(.55, .9, t)); }`;
 /** Two clean steps of light: turned to the sun, and facing it. */
-export const STEPS = /* glsl */`in vec3 vColor, vNormal; in float vSun; ${SOFT}
+const STEPS = /* glsl */`in vec3 vColor, vNormal; in float vSun; ${SOFT}
 vec3 stepped(vec3 n) { if (vDeep.r > 0.) { float t = dot(n, uToSun); t = mix(min(t, vPale.r > 1.5 ? .62*t - .02 : .12*t - .08), t, vSun);
     vec3 k = lightOn(vAt); if (vPale.g > 1.5) k *= min(1., 1.12/max(k.r, max(k.g, k.b)));
     return inLight(toned(t)*mix(uShade*${per([1, 1, 1], LIGHT.shade)}, uSun*${per([1, 1, 1], LIGHT.sun)}, smoothstep(-.2, .4, t)), k); }
@@ -361,3 +361,5 @@ export function cullBatches(scene: THREE.Scene, camera: THREE.OrthographicCamera
   scene.traverseVisible(o => { if (o instanceof Copies) { o.batch.cull(frame); each(o.batch); } else if (o instanceof THREE.InstancedMesh) many.push(o); });
   sendShown(many);
 }
+/** The two stages of `inkFill`, for a paint of one's own that adds to them. Take both, because what the second reads comes from the first. */
+export { FILL, STEPS };
