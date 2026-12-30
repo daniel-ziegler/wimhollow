@@ -428,7 +428,7 @@ export function feelPage(app: App) {
   fresh.after(remadeKnobs('all', remember));
   const elites = row('Meet the Elite of', ...ELITES.map(kind => pressed(button(plainOf(kind).one, () => { useDread(true); meet(crowdOf(`${kind}.elite,imp.veteran*2`)!); }), () => crowd.foes[0]?.kind === kind))).part;
   const scarier = dreadKnobs(remember, elites, row('Elites and above', ...([['Scarier', true], ['As in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { useDread(on); meet(crowd); }), () => DREAD.on === on))).part); scarier.open = true;
-  const howCrowd = () => row('How it fights three or more', ...([['Harder for groups', true], ['As in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { CROWD.on = on; meet({ ...crowdOf('wartlock')! }); }), () => CROWD.on === on && crowd.boss === 'wartlock'))).part;
+  const howCrowd = () => row('In which world', ...([['Multiplayer: harder', true], ['Solo: as in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { CROWD.on = on; meet({ ...crowdOf('wartlock')! }); }), () => CROWD.on === on && crowd.boss === 'wartlock'))).part;
   // In a section of its own as well, because two of the three only come after a while.
   const starts = row('Start one now', ...STARTS.map(([says, act]) => button(says, () => { if (!CROWD.on || crowd.boss !== 'wartlock') { CROWD.on = true; meet({ ...crowdOf('wartlock')! }); } CROWD.next = act; }))).part;
   fights.append(crowdKnobs(remember, howCrowd()));
@@ -438,7 +438,7 @@ export function feelPage(app: App) {
   const howLarge = () => row('How she fights', ...([['With large attacks', true, false], ['And she chases you', true, true], ['As in the game now', false, false]] as const).map(([says, on, chases]) => pressed(button(says, () => { LARGE.on = on; LARGE.chases = chases; meet({ ...crowdOf('seamantis')! }); }), () => LARGE.on === on && LARGE.chases === chases && crowd.boss === 'seamantis'))).part;
   const largeStarts = row('Start one now', ...LARGE_STARTS.map(([says, act]) => button(says, () => { if (!LARGE.on || crowd.boss !== 'seamantis') { LARGE.on = true; meet({ ...crowdOf('seamantis')! }); } if (act === 'chase') LARGE.chases = true; LARGE.next = act; mark(); }))).part;
   fights.append(largeKnobs(remember, howLarge()), guardKnobs(remember));
-  const howFierce = () => row('How it fights', ...([['The harder fight', true], ['As in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { useFierce(on); meet({ ...crowdOf('bellwether')! }); }), () => FIERCE.on === on && crowd.boss === 'bellwether'))).part;
+  const howFierce = () => row('In which world', ...([['Multiplayer: harder', true], ['Solo: as in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { useFierce(on); meet({ ...crowdOf('bellwether')! }); }), () => FIERCE.on === on && crowd.boss === 'bellwether'))).part;
   const fierceStarts = row('Start one now', ...FIERCE_STARTS.map(([says, act]) => button(says, () => { if (!FIERCE.on || crowd.boss !== 'bellwether') { useFierce(true); meet({ ...crowdOf('bellwether')! }); } FIERCE.next = act; }))).part;
   fights.append(fierceKnobs(remember, howFierce()));
   fights.append(threadKnobs(remember).element);

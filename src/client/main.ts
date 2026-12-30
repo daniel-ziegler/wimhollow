@@ -1,5 +1,6 @@
 import './old-link';
 import './no-lab';
+import { bossesFor } from '../rules/features/bosses/worlds';
 import { isHalted } from './pace';
 import './ui/unchanged';
 import './ui/sideways';
@@ -305,6 +306,8 @@ function connect(name: string, friend?: Friend) {
   // Also the first time: a world that is just starting takes as long.
   const complainSoon = () => { complaint ||= window.setTimeout(() => void complain(performance.now()), PATIENCE_MS); };
   complainSoon();
+  // The server's worlds are for several people. In one's own, its Room says which fights the bosses have.
+  bossesFor(false);
   const line = new Connection(world, name, {
     message: receive,
     waiting: () => { online = false; recorder.link('lost'); complainSoon(); },
