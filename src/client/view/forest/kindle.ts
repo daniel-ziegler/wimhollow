@@ -41,10 +41,10 @@ export class Kindle {
     if (this.sent) renderer.copyTextureToTexture(this.source, this.map, this.changed, this.changed.min);
     this.changed.makeEmpty();
   }
-  /** These elements go through the plants around a place. much: how strongly, from 0 to 1, from the place and how far that is. */
-  touch(es: readonly Element[], x: number, z: number, reach: number, much: (dx: number, dz: number, away: number) => number) {
+  /** These elements go through the plants around a place. much: how strongly, from 0 to 1, from the place and how far that is. scorches: whether fire leaves them brown. */
+  touch(es: readonly Element[], x: number, z: number, reach: number, much: (dx: number, dz: number, away: number) => number, scorches = true) {
     if (!es.length) return;
-    const n = es.length, light = { r: 0, g: 0, b: 0, stays: 0 }, burns = es.includes('fire');
+    const n = es.length, light = { r: 0, g: 0, b: 0, stays: 0 }, burns = scorches && es.includes('fire');
     for (const e of es) { const { color, stays } = LIGHT[e]; light.r += color.r / n; light.g += color.g / n; light.b += color.b / n; light.stays += stays / n; }
     for (let j = Math.floor((z - reach) * DOTS); j <= (z + reach) * DOTS; j++) for (let i = Math.floor((x - reach) * DOTS); i <= (x + reach) * DOTS; i++) {
       const dx = (i + 0.5) / DOTS - x, dz = (j + 0.5) / DOTS - z, away = Math.hypot(dx, dz), heat = away < reach ? clamp(much(dx, dz, away)) : 0;

@@ -11,3 +11,8 @@ export const MORE = tuned('leather_boots', 'How enemies, rain and lamps answer',
 export const TAKEN = tuned('leather_boots', 'How trees and rocks take a blow', { drag: 1, marks: 2.6, leaves: 1 }, {
   drag: ['The blade drags through wood and along stone', 0, 2.5], marks: ['Cuts in bark and rock stay for, in seconds', 0, 8], leaves: ['Elements change the leaves that fly off', 0, 1],
 });
+
+/** What passes through the plants by itself, for /?test=land-embers. */
+export const PASSES = tuned('leather_boots', 'Plants around burning and defeated enemies', { foes: 1, falls: 1 }, {
+  foes: ['Burning enemies light the plants they run through', 0, 2], falls: ['A defeated enemy parts the plants', 0, 2],
+});
