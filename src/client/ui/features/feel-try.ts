@@ -492,7 +492,7 @@ export function feelPage(app: App) {
   slows.append(sliderLine(slow, remember), ...rhythm.map(k => sliderLine(k, remember)), lasts, more('How every weapon swings', ...[whip, lag, hangs, leap, head].map(k => sliderLine(k, remember))));
   section({ id: 'starts', name: 'The Wartlock', side: 'left', after: 'todo', element: inside(howCrowd(), starts) }); marks.push(() => hideSection('starts', !about?.crowd));
   section({ id: 'fierce-starts', name: 'The Tollstorm', side: 'left', after: 'todo', element: inside(howFierce(), fierceStarts) }); marks.push(() => hideSection('fierce-starts', !about?.fierce));
-  section({ id: 'dread', name: 'Scarier Elites', side: 'left', after: 'todo', element: inside(scarier) }); marks.push(() => hideSection('dread', !about?.dread));
+  section({ id: 'dread', name: 'Scarier Elites', side: 'left', after: 'todo', element: inside(scarier) }); marks.push(() => hideSection('dread', !about?.dread || about.id === 'stronghold'));
   section({ id: 'harder', name: 'Harder enemies', side: 'left', after: 'todo', element: inside(howHard, harder.element) }); marks.push(() => hideSection('harder', !about?.harder));
   section({ id: 'group', name: 'Your group', side: 'left', after: 'fierce-starts', element: group.element });
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, slows, knobs.element) });

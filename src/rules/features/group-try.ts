@@ -18,6 +18,8 @@ export const GROUPS: readonly { readonly name: string; /** What makes it hard. *
   { name: 'Rare: Huffball', says: 'Someone has to let its air out while the tops spin through. If it bursts, it hits them too.', fight: 'huffball.veteran,whirl,imp*2' },
   { name: 'Rare: Geodeer', says: 'Two halves charge from both sides while the horn takes aim.', fight: 'geodeer.veteran,oompaw,imp*2' },
   { name: 'Strong camp', says: 'As far out in the Mushroom Hollow: a Champion in front, and one helper that is stronger too.', fight: 'totter.champion,imp.veteran,imp*2' },
+  { name: 'Stronghold: Thistle Down', says: 'For three or four people: the cubs come from all sides while the two leaders strike far.', fight: 'cub.champion,cub.master,imp.veteran*2,cub.veteran*3' },
+  { name: 'Stronghold: the Mushroom Hollow', says: 'For three or four people: a tall Champion in the middle, and a Master who leaps after you.', fight: 'totter.champion,imp.master,totter.veteran,imp.veteran*2' },
   { name: 'Hard: a bit of everything', says: 'Slowed, shot at and slammed at once. Take out the honey first.', fight: 'hive*2,oompaw,totter,imp*3' },
   { name: 'Very hard: with a Champion', says: 'A Champion in front, and helpers all around.', fight: 'imp.champion,hive.veteran*2,whirl*2,oompaw' },
 ];

@@ -24,6 +24,7 @@ export interface FreshRest {
 }
 /** What matters most for a playtest first. */
 const LINES: readonly FreshRest[] = [
+  { id: 'harder-camps', by: 'Tobias', where: 'lab', task: 'GDXMG', opens: 'test=camps&isle=court&party=damage.4.good.later', name: 'Harder camps: which strength feels right?', line: 'Beat this camp with your group, then press “Harder” or “Easier” in the panel and try it again. Which strength feels right for a group?', about: 'All camps are harder now, and their Elites have attacks that are hard to escape. “Planned” is what we suggest for four people with good gear. The buttons move everyone in the camp up or down by a rank. The numbers at the top go to the other camps, and “Your role” changes what you play.' },
   { id: 'camp-town', by: 'Tobias', where: 'lab', task: 'GDXMG', opens: 'test=camps&isle=town', name: 'Camp: Kettle Cliff (large)', line: 'A whole imp town on a cliff, about three times as large as the others. Two ways lead in, two quiet fires let you rest, a gate opens a short way back, and the chief waits at the top.' },
   { id: 'camp-supper', by: 'Tobias', where: 'lab', task: 'GDXMG', opens: 'test=camps&isle=supper', name: 'Camp: Supper under the Rock (small)', line: 'One group of imps in a nook under a rock face, for on the way to somewhere else.' },
   { id: 'camp-pier', by: 'Tobias', where: 'lab', task: 'GDXMG', opens: 'test=camps&isle=pier', name: 'Camp: The Lone Pier (small)', line: 'Snare imps on a pier of their own. Come off the boards before the nets fly.' },

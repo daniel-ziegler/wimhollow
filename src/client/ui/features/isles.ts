@@ -62,9 +62,9 @@ export const isles: StartScreen = app => {
   describeSetup(() => ({ link: `/?test=camps&isle=${now}${group.now ? `&party=${groupText(group.now)}` : ''}${ranks ? `&ranks=${ranks}` : ''}`, enemies: STRENGTHS.find(s => s[0] === ranks)?.[1] ?? `${ranks} ranks`, camp: CAMPS[now].name, group: group.now ? groupText(group.now) : 'alone', seconds: Math.round(((took ?? performance.now()) - began) / 1000), says: state?.says ?? '', left: state?.left ?? null, done: state?.done ?? false }));
   tell();
   let started = false;
-  // Once more when people can see it, so that its clock is right.
+  // Once more when people can see it, so that its clock is right. An entry about all camps goes on being asked about.
   window.setInterval(() => {
-    if (!started && !document.querySelector('#loading:not(.gone)')) { started = true; if (group.now) bring(group.now, true); go(now, REST !== 'camps'); }
+    if (!started && !document.querySelector('#loading:not(.gone)')) { started = true; if (group.now) bring(group.now, true); go(now, !REST || campOf(REST) !== null); }
     if (started) show();
   }, TICK_MS);
   return {
