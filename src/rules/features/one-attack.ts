@@ -71,7 +71,7 @@ export const ATTACKS = {
     swat: { name: 'Quick sweep' }, slash: { name: 'Three sweeps' }, pounce: { name: 'Jumps on you' }, snip: { name: 'Two cuts' }, sew: { name: 'Seams in the ground' }, tie: { name: 'Ties you to a button' }, shade: { name: 'Cuts your shadow loose' }, burst: { name: 'Needles in all directions' }, hem: { name: 'Big circle around her' }, quilt: { name: 'Quilt on the ground' },
   },
   bellwether: {
-    butt: { name: 'Horns' }, charge: { name: 'Charge' }, toll: { name: 'Rings of the bell' }, fork: { name: 'Lightning in lanes' }, leap: { name: 'Jump with lightning' }, burst: { name: 'Lightning on spots' }, shed: { name: 'Shakes out lambs' }, wheel: { name: 'Wheel of lightning' },
+    butt: { name: 'Horns' }, charge: { name: 'Charge' }, toll: { name: 'Rings of the bell' }, fork: { name: 'Lightning in lanes' }, leap: { name: 'Jump with lightning' }, burst: { name: 'Lightning on spots' }, shed: { name: 'Shakes out lambs' }, wheel: { name: 'Wheel of lightning' }, squall: { name: 'Storm, then thunder', tip: 'Keep moving. When the large circle comes, stand behind a boulder or run out of it.' }, gather: { name: 'Empty after its storm', tip: 'Every blow does more now.' }, jab: { name: 'Quick jab' },
   },
 } as const satisfies Record<FoeId, Record<string, Attack>>;
 /** One attack of one enemy, such as "fleecer.bites". */

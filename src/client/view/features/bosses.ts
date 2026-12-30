@@ -1,7 +1,7 @@
 // The fights with the Seamantis and the Bellwether: how they wait at home, where they will hit, and everything that flies, falls and grows around them.
 import * as THREE from 'three';
 import { BOSS, BOSS_KINDS, homeOf, type BossKind, type BossNews } from '../../../rules/features/bosses';
-import { RAM, type LambAct } from '../../../rules/features/bosses/bellwether';
+import { JAB, RAM, SQUALL, type LambAct } from '../../../rules/features/bosses/bellwether';
 import { ahead, cross, reachOf, type Rock, type Spot } from '../../../rules/features/bosses/marks';
 import { BURST, HEM, MANTIS, QUILT, THROW, THREAD } from '../../../rules/features/bosses/seamantis';
 import type { ItemId } from '../../../rules/items';
@@ -105,7 +105,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const lambs = new Map<number, LambSeen>();
   /** So that her claws come from one side and then from the other. */
   let slices = 0;
-  let shreds = 0, forked = 0, armsWay = 0, armsOn = false, armsHeard = 0, sparked = 0, dragged = 0;
+  let shreds = 0, forked = 0, armsWay = 0, armsOn = false, armsHeard = 0, sparked = 0, dragged = 0, refilled = 0;
   // Made once there is a Bellwether, because it takes a while.
   let storm: BossLightning | null = null;
   const lightning = () => { if (!storm) { storm = new BossLightning(() => calm.matches, REMADE.on); group.add(storm.group); } return storm; };
@@ -207,6 +207,17 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         for (const off of [-0.7, 0, 0.7]) { const from = ahead(at, at.facing + off * 0.5, 1.5), to = ahead(at, at.facing + off, RAM.butt.radius); lightning().spark(() => ({ x: from.x, y: 0.9, z: from.z }), () => ({ x: to.x, y: 0.25, z: to.z }), 1.1, 230, 0.2); }
         burst('dust', x + Math.sin(at.facing) * 2.2, 0.15, z + Math.cos(at.facing) * 2.2, 12, 3, 1.4);
         break;
+      case 'jab': claw('bellwether', x, z, at.facing, JAB.arc, JAB.radius, { y: 0.7, deep: 0.35, ms: 90 }); note('swoosh'); { const from = ahead(at, at.facing, 1.5), to = ahead(at, at.facing, JAB.radius); lightning().spark(() => ({ x: from.x, y: 0.9, z: from.z }), () => ({ x: to.x, y: 0.25, z: to.z }), 1, 200, 0.2); } break;
+      case 'squall': charged(); note('bleat'); note('storm'); shake(0.12); gust('bellwether', x, z, 4.5, 0.5, 'lightning'); break;
+      // The thunder at the end of its storm: bolts all over the clearing, but none behind a boulder.
+      case 'clap': {
+        const rocks = [...boulders.values()].filter(b => b.broke < 0).map(b => ({ x: b.x, z: b.z, radius: RAM.boulders.radius }));
+        shake(0.5); note('crash'); note('thud'); note('zap'); note('rumble'); lightning().strike(x, z, 2); gust('bellwether', x, z, SQUALL.reach, 0.4, 'lightning'); burst('dust', x, 0.15, z, 40, 7, 2.2);
+        if (figure instanceof BellwetherFigure) figure.strike(1.8);
+        for (let i = 0; i < 14; i++) { const a = (i + Math.random() * 0.6) / 14 * 6.283, e = ahead({ x, z }, a, reachOf({ x, z }, a, SQUALL.reach, rocks) - 0.2); lightning().run({ x, y: 0.12, z }, { x: e.x, y: 0.12, z: e.z }); }
+        break;
+      }
+      case 'gather': note('huff'); burst('dust', x, 1.4, z, 24, 2.4, 1.8); break;
       case 'charge': note('gallop'); burst('dust', x, 0.15, z, 16, 3, 1.7); break;
       case 'crash': shake(0.2); note('crash'); burst('chunk', x, 0.9, z, 12, 3.4, 1); burst('dust', x, 0.4, z, 22, 3.6, 1.9); ring('bellwether', x, z, 2.6); break;
       case 'stop': shake(0.07); burst('dust', x + Math.sin(way) * 1.2, 0.15, z + Math.cos(way) * 1.2, 16, 2.6, 1.7); note('skid'); break;
@@ -385,13 +396,15 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         }
         // Sparks jump over its fleece: now and then while it is calm, more often in the storm, and between its horns while lightning gathers in them.
         if (figure instanceof BellwetherFigure && act !== 'beaten' && !still) {
-          const ram = figure, gathers = act === 'fork' && age < RAM.fork.lands + RAM.fork.second || act === 'wheel' || act === 'burst' || act === 'toll';
+          const ram = figure, gathers = act === 'fork' && age < RAM.fork.lands + RAM.fork.second || act === 'wheel' || act === 'burst' || act === 'toll' || act === 'squall';
           if ((sparked -= seconds) < 0) {
             const [a, b] = ram.crackle(TOWARD); lightning().spark(a, b, 1.05, 220);
             if (gathers) lightning().spark(() => ram.horn(-1), () => ram.horn(1), 1, 210, 0.3);
             sparked = (act === 'home' ? 2.2 : gathers ? 0.24 : news.more.dark === true ? 0.42 : 0.8) * (0.6 + Math.random() * 0.8) * (calm.matches ? 3 : 1);
           }
         }
+        // While it is empty, lightning comes down from the sky into it, a bolt now and then.
+        if (act === 'gather' && age > 0.8 && !still && (refilled -= seconds) < 0) { refilled = 0.55; charged(); const { x, z } = at; if (Math.random() < 0.5) fight.note({ t: 'boss', sound: 'crackle', x, z }); }
         if (act === 'charge') {
           const front = ahead(at, at.facing, runs ? -0.6 : 0.9);
           if (Math.random() < seconds * (runs ? 60 : 14)) burst('dust', front.x + (Math.random() - 0.5) * 1.4, 0.12, front.z + (Math.random() - 0.5) * 1.4, 2, 1.7, runs ? 1.7 : 1.1);

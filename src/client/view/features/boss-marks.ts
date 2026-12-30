@@ -35,7 +35,7 @@ export class Marks {
     }
     if (isVolt(look)) { this.volts.add(id, mark, lands, look); return; }
     if (mark.shape === 'ring' || mark.shape === 'spot' || mark.shape === 'quilt') {
-      const mesh = mark.shape === 'quilt' ? quiltMark(mark.x, mark.z, mark.radius, mark.size, mark.odd) : mark.shape === 'ring' ? landMark('bell', mark.x, mark.z, mark.radius, { reach: way => reachOf(mark, way, mark.radius, mark.rocks) }) : landMark('rip', mark.x, mark.z, mark.radius);
+      const mesh = mark.shape === 'quilt' ? quiltMark(mark.x, mark.z, mark.radius, mark.size, mark.odd) : mark.shape === 'ring' ? landMark('bell', mark.x, mark.z, mark.radius, { deep: look === 'thunder' ? 1.8 : 1, reach: way => reachOf(mark, way, mark.radius, mark.rocks) }) : landMark('rip', mark.x, mark.z, mark.radius);
       this.group.add(mesh); this.lands.set(id, { mesh, age: 0, lands, off: -1 }); return;
     }
     const strip = mark.shape === 'wedge' && !look ? 'slash' : WAYS[look] ?? 'bolt';
