@@ -21,7 +21,7 @@ export function tryFarm(adventure: Adventure, player: Player) {
   adventure.add('planter', x + 2.5, z - 1.5, { crop: 'starberry', stage: RIPE });
   adventure.add('planter', x + 2.5, z + 0.5);
   // Two mushrooms, one under a cover and one that waits for the night.
-  adventure.add('planter', x + 3.5, z - 1.5, { crop: 'moonmorel', stage: 2, until, cover: 1 });
+  adventure.add('planter', x + 3.5, z - 1.5, { crop: 'glowcap', stage: 2, until, cover: 1 });
   adventure.add('planter', x + 3.5, z + 0.5, { crop: 'glowcap', stage: 2, until });
   // With the first thing in it raiders come, because the plants count too.
   adventure.add('storage_chest', x + 0.5, z + 0.5);
@@ -48,6 +48,6 @@ export function tryCrops(adventure: Adventure, player: Player) {
   const left = from(best, -1.8, 0), empty = from(best, 1.8, 0);
   adventure.add('planter', left.x, left.z, { crop: 'bellsquash', stage: RIPE - 1, until }); adventure.add('planter', empty.x, empty.z);
   adventure.moveTo(player, best.x, best.z);
-  adventure.give(player, { pail: 1, starberry: 3, shade_cover: 2, elderberry_seed: 4, moonmorel_seed: 4, glowcap_seed: 4, buckwheat_seed: 4 });
+  adventure.give(player, { pail: 1, starberry: 3, shade_cover: 2, glowcap_seed: 4, bilberry_seed: 4, heartbeet_seed: 4 });
   farming.joined!(adventure, player);
 }

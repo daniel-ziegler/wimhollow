@@ -4,7 +4,7 @@ import { fromRuin } from './features/ruin';
 import type { Land } from './land';
 import type { Spot } from './spots';
 
-/** The dishes that are in it from the beginning: easy ones for the first pot, all of plants that grow near the camp. */
+/** The dishes that are in it from the beginning: easy ones for the first pot, the closest plant first, because the goal for a first dish begins with that. */
 export const BASICS: readonly DishId[] = ['dewberry_compote', 'heartbeet_soup', 'bilberry_bowl', 'lantern_soup'];
 /** What the book tells whoever opens a station that has grown this far, so that there is something to make in the pan and the oven at once. */
 export const WITH_STEP: readonly (readonly DishId[])[] = [BASICS, ['star_salad', 'glazed_carrots', 'squash_roast'], [], ['cloudberry_crumble']];

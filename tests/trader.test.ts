@@ -66,11 +66,11 @@ it('gives for what it asks for once, and asks for the next thing in the morning'
   const { x, z } = ada, first = WISHES.carrots, dish = WISHES.bowl;
   adventure.give(ada, { unicorn_carrot: first.many * 2, shining_dewberry_compote: 1 });
   for (const bring of ['toString', 'special', 3, null]) ask({ bring });
-  adventure.moveTo(ada, map.spawn.x, map.spawn.z); ask({ bring: 'garden' }); expect(adventure.bag(ada).elderberry_seed).toBeUndefined();
+  adventure.moveTo(ada, map.spawn.x, map.spawn.z); ask({ bring: 'garden' }); expect(adventure.bag(ada).heartbeet_seed).toBeUndefined();
   adventure.moveTo(ada, x, z); ask({ bring: 'garden' }); ask({ bring: 'garden' }); ask({ hear: true }); ask({ bring: 'garden' });
-  expect(adventure.bag(ada)).toMatchObject({ unicorn_carrot: first.many, elderberry_seed: first.gives.elderberry_seed });
-  // A boosted dish brings twice as much.
-  ask({ bring: 'simple' }); expect(adventure.bag(ada)).toMatchObject({ moonmorel_seed: dish.gives.moonmorel_seed! * 2 }); expect(adventure.bag(ada).shining_dewberry_compote).toBeUndefined();
+  expect(adventure.bag(ada)).toMatchObject({ unicorn_carrot: first.many, heartbeet_seed: first.gives.heartbeet_seed });
+  // A tasty dish brings twice as much.
+  ask({ bring: 'simple' }); expect(adventure.bag(ada)).toMatchObject({ glowcap_seed: dish.gives.glowcap_seed! * 2 }); expect(adventure.bag(ada).shining_dewberry_compote).toBeUndefined();
   // The third one of all brings a page on top.
   now += ROUND_MS; adventure.give(ada, { glowcap: 5 }); ask({ bring: 'garden' });
   expect(adventure.bag(ada).glowcap).toBeUndefined(); expect(bookOf(adventure).pages.some(id => !DISHES[id].page && new Set(DISHES[id].mix).size > 1)).toBe(true);
