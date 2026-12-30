@@ -13,6 +13,8 @@ const MARK = 0.095, GAP = 0.02;
 const SNUG = 1.05, SNUG_AT = 27, GROWS = 0.115, WIDEST = 1.9;
 /** In tiles: the ink around everything, and between the rim and the marks. */
 const EDGE = 0.034, INNER = 0.016;
+/** Room around all of it, so that its soft edge runs out before the piece ends (scripts/cut-off.mjs). */
+const ROOM = 0.04;
 export const SILVER = { light: 0xf4efec, shade: 0x9d94a4 } as const;
 /** A Champion's gold is burnt: reddish in the light, and nearly black at the roots of its horns. */
 export const BURNT = { black: 0x3a1a26, red: 0xa83a28, gold: 0xf5a53c } as const;
@@ -62,7 +64,7 @@ export class HealthBar {
     this.mesh = new THREE.Mesh(SHAPE, new THREE.ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...COLOR, ...LOOKS[tier], ...this.size, uGlint: this.glint },
       vertexShader: `varying vec2 vP; uniform float uWide, uHigh, uRim, uInner, uEnds;
-void main() { vP = position.xy*(vec2(uWide + uEnds*2., uHigh) + (uRim + uInner + ${EDGE})*2. + .12); gl_Position = projectionMatrix*modelViewMatrix*vec4(vP, 0., 1.); }`,
+void main() { vP = position.xy*(vec2(uWide + uEnds*2., uHigh) + (uRim + uInner + ${EDGE} + ${ROOM})*2.); gl_Position = projectionMatrix*modelViewMatrix*vec4(vP, 0., 1.); }`,
       // out1: how far outside the row of marks a place is. The ends of the frame come to a point, which is all rim, so that nobody takes it for lost health.
       fragmentShader: `varying vec2 vP; uniform float uWide, uPitch, uFill, uTrail, uHigh, uRim, uInner, uEnds, uGlint, uLit; uniform vec3 uInk, uFull, uLost, uEmpty, uLight, uShade;
 void main() {
