@@ -52,6 +52,7 @@ export const builds: StartScreen = app => {
   });
   return {
     welcome() { buildsNow.on = false; buildsNow.dark.clear(); buildsNow.choice = false; draw(); wishes.draw(); choice.draw(); },
+    frame(now) { wishes.frame(now); },
     changed() { draw(); wishes.changed(); choice.draw(); },
     news(news) { const was = buildsNow.on; hearBuilds(news as BuildsNews); if (!was) draw(); wishes.heard(); choice.heard(news as BuildsNews); if ('work' in (news as BuildsNews)) draw(); },
     key(code) { if (wishes.key(code) || choice.key(code)) return true; if (page.hidden || code !== 'Escape') return false; open(false); return true; },

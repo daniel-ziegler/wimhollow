@@ -27,7 +27,9 @@ export function wishList({ game }: App) {
   const body = drawnIn(page.querySelector('.in')!);
   for (const id of kept.read<string[]>('wishes') ?? []) wanted.ids.add(id);
   /** What was picked and still open when last looked, by id. */
-  let had = new Map<string, Wish>(), opened: string | null = null, hides = 0, began = false;
+  let had = new Map<string, Wish>(), opened: string | null = null, hides = 0, began = false, looked = 0;
+  /** What the offers on show are for, and which they are. */
+  let shown: { readonly done: Wish | null; readonly ids: readonly string[] } = { done: null, ids: [] };
 
   const art = ({ item }: Wish) => (item ? picture(item) : STONE);
   const keep = () => kept.write('wishes', [...wanted.ids]);
@@ -51,7 +53,8 @@ export function wishList({ game }: App) {
   /** done: what came true, or null for whoever has just arrived and wants nothing yet. */
   const offer = (done: Wish | null) => {
     const offers = offersAfter(game, done?.id ?? null);
-    if (!done && !offers.length) return;
+    if (!done && !offers.length) { next.hidden = true; return; }
+    shown = { done, ids: offers.map(o => o.wish.id) };
     next.innerHTML = `<button type="button" class="shut" aria-label="Nothing for now">${CROSS}</button>${done ? `<p class="came">${art(done)}<span><b>${done.name}</b>is yours</span></p>` : ''}${offers.length ? `<h3>${done ? 'What next?' : 'What do you want?'}</h3><div>${offers.map(({ wish, why }) => `<button type="button" data-want="${wish.id}"><span class="art">${art(wish)}</span><b>${wish.name}</b><span>${why}</span></button>`).join('')}</div><button type="button" class="whole">Show me everything</button>` : ''}`;
     next.hidden = false; page.hidden = true; clearTimeout(hides); hides = window.setTimeout(() => { next.hidden = true; }, OFFERS_MS);
   };
@@ -77,6 +80,12 @@ export function wishList({ game }: App) {
   return {
     draw,
     changed() { look(); draw(); },
+    /** Offers can go out of date while they show, such as when waystones turn out to be yours already. Then others take their place. */
+    frame(now: number) {
+      if (next.hidden || now - looked < 400) return;
+      looked = now; const open = new Set(wishesOf(game).map(w => w.id));
+      if (shown.ids.some(id => !open.has(id))) offer(shown.done);
+    },
     heard() { if (buildsNow.wishes && !had.size) look(); if (buildsNow.wishes && !began) { began = true; if (!wanted.ids.size) offer(null); } draw(); },
     key(code: string) { if (code !== 'Escape' || page.hidden && next.hidden) return false; next.hidden = true; open(false); return true; },
   };
