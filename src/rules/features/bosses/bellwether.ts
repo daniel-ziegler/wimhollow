@@ -47,9 +47,9 @@ export const RAM = {
 export const STORM = { hp: 1150, heavy: 36, light: 20, charge: 45, hits: 4, more: 2, shakes: 0.3 };
 /** The Tollstorm's harder fight, which only the lab has for now (/?test=tollstorm-fierce): the same attacks, but larger (`size`), some of them faster (`tempo`) and closer together (`pace`), a quick jab at whoever stays close,
  * and a storm after every so many attacks (`every`), which it has to rest from. `next` is what it does next, for the buttons in the lab. Change it with `useFierce`. */
-export const FIERCE = { on: false, next: null as null | 'squall' | 'gather' | 'jab', size: 1.15, tempo: 0.88, pace: 1.15, every: 4 };
+export const FIERCE = { on: false, next: null as null | 'squall' | 'gather' | 'jab', size: 1.15, tempo: 0.88, pace: 1.25, every: 4 };
 /** The storm: lightning strikes at everyone's feet again and again, every third time where they are running to, so they have to keep moving. Then thunder rolls over the whole clearing, and only a boulder or a long run saves you. All of its boulders come up again as it begins, and no blow can stun it until it is over, so that the pause always comes. No more than `most` people are struck at once. */
-export const SQUALL = { starts: 0.9, times: 7, more: 2, every: 0.65, radius: 1.9, lands: 0.9, leads: 0.45, bolt: 14, most: 3, waits: 0.4, clap: 2.1, reach: 10.5, hurts: 36, ends: 0.35 };
+export const SQUALL = { starts: 0.9, times: 8, more: 2, every: 0.55, radius: 1.9, lands: 0.9, leads: 0.45, bolt: 18, most: 3, waits: 0.4, clap: 1.9, reach: 10.5, hurts: 48, ends: 0.35 };
 /** After its storm it is empty. It hangs low and draws new lightning from the sky, and every blow does `more` times as much. A last ring of its bell ends that. */
 export const GATHER = { lasts: 4.4, ring: 1, more: 1.25 };
 /** Whoever stands within `near` for `waits` seconds while it does nothing else gets a quick jab, but not again for `again`. */
@@ -140,10 +140,12 @@ export class Bellwether extends Boss {
   private get charging() { const { charge } = RAM; return this.again ? { ...charge, ...charge.next } : charge; }
   protected override get light() { return this.running || this.away; }
   override get small() { return this.lambs.filter(l => l.act !== 'fly').map(({ x, z }) => ({ x, z, radius: RAM.lamb.radius })); }
+  /** The rings on their way outward, for helpers. */
+  get waves(): readonly { x: number; z: number; radius: number }[] { return this.rings; }
   override get dangers() {
     const { wheel } = this;
     // Ahead of each arm, so that whoever sees it coming walks along with it.
-    return [...super.dangers, ...(wheel?.on ? this.arms(wheel).map(way => ({ mark: { shape: 'lane' as const, x: this.x, z: this.z, way: way - wheel.side * 0.12, long: reachOf(this, way, RAM.wheel.long, this.solids()), wide: 0.9 }, since: 99 })) : [])];
+    return [...super.dangers, ...(wheel?.on ? this.arms(wheel).map(way => ({ mark: { shape: 'lane' as const, x: this.x, z: this.z, way: way - wheel.side * 0.12, long: reachOf(this, way, RAM.wheel.long, this.solids()), wide: 0.9 }, since: 99, left: 0 })) : [])];
   }
 
   protected override choices(away: number): Record<string, number> {

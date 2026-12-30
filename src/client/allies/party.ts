@@ -1,0 +1,37 @@
+// A group of allies that the computer plays, for trying fights that are made for three or four people. Only for a world that runs in this page (helpers.ts) and for the balance script (scripts/balance/allies.ts).
+import type { Adventure } from '../../rules/adventure';
+import { isDown } from '../../rules/features/combat';
+import { prepareFeel, wearFeel } from '../../rules/features/feel-try';
+import type { GuardNews } from '../../rules/features/guard';
+import type { ServerMessage } from '../../rules/protocol';
+import type { Player, World } from '../../rules/world';
+import { Ally, foesIn, PLAYS, type Scene } from './brain';
+import { wearsIn, type Group, type Place, type Skill } from './roles';
+import { Threats } from './threats';
+
+export class Party {
+  readonly allies: Ally[] = [];
+  private readonly heard: Threats;
+  /** leaves: whether those that sleep are left alone, as in a camp. */
+  constructor(private readonly world: World, private readonly adventure: Adventure, private readonly leader: Player, readonly group: Group, private readonly leaves: boolean, private readonly random: () => number = Math.random) { this.heard = new Threats(adventure); }
+
+  /** Takes somebody in who has just joined, and gives them what their place wears. */
+  add(player: Player, place: Place) {
+    prepareFeel(this.adventure, player); wearFeel(this.adventure, player, wearsIn(place, this.group.gear));
+    this.allies.push(new Ally(player, place.role, this.allies.length, PLAYS[this.group.skill]));
+  }
+  set skill(skill: Skill) { this.group.skill = skill; for (const a of this.allies) a.skill = PLAYS[skill]; }
+
+  hear(message: ServerMessage) {
+    this.heard.hear(message);
+    if (message.t === 'news' && message.feature === 'guard') { const m = message.news as unknown as GuardNews; if ('block' in m && m.clean) this.allies.find(a => a.player.id === m.block)?.parried(this.adventure.now); }
+  }
+
+  /** Call before each step of the world. */
+  step() {
+    const { adventure, world, leader, allies, heard, random, group } = this, { now } = adventure, all = foesIn(adventure, false);
+    const foes = all.length || this.leaves ? all : foesIn(adventure, true), roles = new Map(allies.map(a => [a.player, a.role] as const));
+    const scene: Scene = { adventure, world, now, leader, foes, threats: heard.now(), heard, allies, random, up: [...new Set([leader, ...allies.map(a => a.player)])].filter(p => !isDown(adventure, p)), roleOf: p => roles.get(p) ?? group.mine };
+    for (const ally of allies) ally.step(scene);
+  }
+}

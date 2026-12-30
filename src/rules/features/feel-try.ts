@@ -18,6 +18,7 @@ import { SPIRIT } from '../spirit';
 import { forgetLast } from './gear';
 import { lay, liftPockets } from './patchwork';
 import { cleanSooner } from './shield';
+import { setLinked } from './first-energy';
 
 /** The name under which the page passes on all news to the playground's own screen. */
 export const HEARD = 'feel-news';
@@ -105,6 +106,8 @@ const SEWN = {
   linked: { name: 'Blue: four patches on one pendant', pieces: [['moonsliver', 0, 1, 0], ['blue_pendant', 2, 4, 3], ['leather_boots', 4, 0, 1], ['woodpecker', 4, 5, 3], ['domino', 4, 3, 2], ['fireball_patch', 3, 4, 0], ['knife_patch', 3, 3, 0], ['firecracker', 4, 2, 3], ['bolt_patch', 3, 1, 2], ['bead_string', 1, 2, 0], ['glass_bead', 2, 3, 1]] },
   mender: { name: 'Blue: heals when you get hurt', pieces: [['bellringer', 0, 3, 0], ['blue_pendant', 4, 4, 0], ['leather_boots', 5, 0, 0], ['life_patch', 1, 2, 1], ['healing_patch', 3, 4, 2], ['hedgehog', 3, 3, 1], ['firecracker', 2, 4, 0], ['fire_patch', 2, 3, 1], ['bead_string', 2, 5, 0]] },
   // Patches that change what energy does (features/energy.ts), one on each.
+  // As it is after the Wartlock: nothing beside the pendant needs its energy yet, and the patchwork shows how to connect the first patch.
+  first_energy: { name: 'First patch with energy', pieces: [['thorn_sword', 2, 1, 0], ['blue_pendant', 3, 1, 0], ['leather_boots', 5, 2, 0], ['ladybird', 3, 2, 2], ['cloth_heart', 4, 2, 0]], room: [[3, 3]], open: true },
   battery: { name: 'Battery: three patches give energy', pieces: [['moonsliver', 0, 4, 0], ['blue_pendant', 3, 3, 0], ['leather_boots', 5, 0, 0], ['rain_barrel', 1, 3, 0], ['dragonfly', 3, 4, 3], ['blood_thistle', 3, 2, 1], ['fireball_patch', 4, 3, 0]] },
   barrel: { name: 'Rain Barrel: more energy, slower', pieces: [['moonsliver', 1, 4, 0], ['blue_pendant', 2, 2, 3], ['leather_boots', 0, 4, 1], ['woodpecker', 4, 1, 3], ['domino', 3, 0, 1], ['fireball_patch', 2, 0, 0], ['knife_patch', 3, 2, 0], ['firecracker', 3, 1, 2], ['rain_barrel', 0, 2, 0], ['glass_bead', 2, 1, 1]] },
   swallow: { name: 'Swallow: dash for energy', pieces: [['harvest_sickle', 4, 0, 1], ['yellow_pendant', 5, 3, 2], ['leather_boots', 2, 1, 1], ['swallow', 3, 2, 2], ['bolt_patch', 5, 2, 1], ['woodpecker', 6, 2, 1], ['knife_patch', 6, 3, 2], ['wind_patch', 6, 1, 2]] },
@@ -173,6 +176,10 @@ const SEWN = {
   ghost_archer: { name: 'Level 6: two archers', pieces: [['ramhorn_bow', 2, 3, 0], ['leather_boots', 0, 0, 3], ['blue_pendant', 4, 3, 0], ['firecracker', 5, 3, 0], ['hand_mirror', 0, 5, 0], ['fire_patch', 1, 4, 0], ['radiance_patch', 0, 2, 3], ['full_moon', 2, 6, 3]] },
   ghost_healer: { name: 'Level 6: two healers', pieces: [['cloud_staff', 3, 1, 1], ['leather_boots', 2, 6, 0], ['blue_pendant', 3, 4, 1], ['life_patch', 6, 1, 2], ['hand_mirror', 5, 2, 3], ['spinning_top', 4, 2, 3], ['cloth_heart', 2, 2, 1]] },
   steady_spear: { name: 'Level 6: a spear that lasts', pieces: [['edelweiss_spear', 4, 1, 2], ['leather_boots', 4, 0, 0], ['blue_pendant', 1, 3, 1], ['lightning_patch', 6, 2, 2], ['grumpy_stone', 2, 2, 2], ['gem_heart', 3, 0, 1], ['bluebell', 3, 4, 2], ['firefly', 4, 1, 1]] },
+  // For fights of a group with allies that the computer plays (client/allies/): a tank and a healer, and an archer beside them. Whoever fights with a sword has the simple one from above.
+  party_tank: { name: 'Group: tank', pieces: [['silver_shield', 0, 3, 3], ['yellow_pendant', 0, 2, 3], ['leather_boots', 4, 4, 2], ['acorn_rattle', 2, 3, 2], ['mosquito', 1, 2, 1], ['ladybird', 0, 5, 3], ['bluebell', 6, 0, 0], ['quilted_heart', 1, 0, 2], ['quilted_heart', 2, 5, 1]] },
+  party_healer: { name: 'Group: healer', pieces: [['bloom_staff', 4, 4, 1], ['blue_pendant', 0, 4, 0], ['leather_boots', 3, 2, 0], ['life_patch', 5, 5, 3], ['quick_feather', 4, 3, 1], ['dragonfly', 4, 5, 1], ['bluebell', 6, 0, 2], ['quilted_heart', 6, 5, 2]] },
+  party_archer: { name: 'Group: archer', pieces: [['ramhorn_bow', 6, 1, 0], ['yellow_pendant', 4, 5, 3], ['leather_boots', 4, 2, 0], ['lightning_patch', 5, 1, 0], ['lucky_penny', 6, 0, 1], ['mosquito', 6, 4, 3], ['quilted_heart', 4, 6, 2]] },
   // As many pockets as anybody can have, 11, and 6 of them are empty.
   neighbors: { name: 'Gaps for patches that help their neighbors', pieces: [['moonsliver', 2, 3, 1], ['blue_pendant', 3, 1, 0], ['leather_boots', 3, 5, 0], ['fire_patch', 1, 3, 0], ['mosquito', 5, 3, 2], ['ladybird', 3, 4, 1], ['swallow', 5, 5, 2], ['hourglass', 2, 1, 0]], room: [[1, 2], [2, 2], [3, 2], [4, 2], [4, 1], [2, 4]] },
 } as const satisfies Record<string, { name: string; pieces: readonly Row[]; /** Empty pockets beside them. */ room?: readonly Cell[]; open?: true }>;
@@ -447,6 +454,7 @@ export function wearFeel(adventure: Adventure, player: Player, feel: Feel, bare:
   if (!board) return;
   // One of them is larger than any that people can have.
   liftPockets(adventure, player, Math.max(MOST_POCKETS, board.spaces.length));
+  setLinked(adventure, player, feel.board !== 'first_energy');
   lay(adventure, player, { ...board, pieces: board.pieces.filter(p => !bare.some(slot => slot === wornIn(p.item))) });
   // The first setup takes the place of gear that nobody chose.
   if (!begun.has(player)) { begun.add(player); forgetLast(adventure, player); }

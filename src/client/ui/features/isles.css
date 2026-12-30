@@ -18,3 +18,6 @@
   .isles-try button { min-height: 1.9rem; min-width: 1.9rem; font-size: .7rem; padding: 0 .5rem; }
   .isles-try p { margin: .1rem 0; } .isles-try .row, .isles-try .all { margin: .2rem 0; }
 }
+/* Your group: who plays what (allies-try.ts). */
+.isles-try .picks { display: flex; flex-wrap: wrap; gap: .25rem; margin: .1rem 0 .35rem; }
+.isles-try .picks button { padding: .1rem .5rem; }
