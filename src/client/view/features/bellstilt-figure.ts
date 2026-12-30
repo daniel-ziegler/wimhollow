@@ -181,10 +181,10 @@ export class BellstiltFigure implements Figure {
       case 'sprout': size = out3(t / 900); high -= 0.35 * (1 - smooth(clamp(t / 900))); break;
     }
     if (imp.wince && state !== 'dead') mood = 'sore';
-    // Before it spits a petal the bell swells up and glows, and then it springs back.
+    // Before it spits a petal the bell swells up and glows, with its mouth toward whom it aims at, and then it springs back.
     const shot = (now - (shotAt.get(imp.id) ?? -Infinity)) / 260, swell = 1 + (shot * 260) / BELLSTILT.petal.aims;
-    if (shot < 0 && swell > 0 && state === 'chase') { const e = smooth(clamp(swell)); tall -= 0.1 * e; wide += 0.05 * e; high -= 0.05 * e; hot = Math.max(hot, 0.6 * e); mood = 'angry'; }
-    if (shot >= 0 && shot < 2 && state === 'chase') { const kick = Math.cos(shot * 5) * Math.exp(-shot * 2.2); tall -= 0.1 * kick; wide += 0.05 * kick; high -= 0.05 * kick; hot = Math.max(hot, 0.6 * (1 - shot / 2)); mood = 'angry'; }
+    if (shot < 0 && swell > 0 && state === 'chase') { const e = smooth(clamp(swell)); tall -= 0.1 * e; wide += 0.05 * e; high -= 0.05 * e; pitch -= 0.42 * e; hot = Math.max(hot, 0.6 * e); mood = 'angry'; }
+    if (shot >= 0 && shot < 2 && state === 'chase') { const kick = Math.cos(shot * 5) * Math.exp(-shot * 2.2); tall -= 0.1 * kick; wide += 0.05 * kick; high -= 0.05 * kick; pitch += 0.3 * kick; hot = Math.max(hot, 0.6 * (1 - shot / 2)); mood = 'angry'; }
     const quick = 1 - Math.exp(-seconds * (state === 'hurt' ? 30 : 16)), at = this.now_, to = { high, pitch, roll, tall, wide, hot };
     for (const key of Object.keys(to) as (keyof typeof to)[]) at[key] += (to[key] - at[key]) * quick;
     // A cast that is stopped sinks back from wherever it was.

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Core } from './cores';
 import { BOSS } from '../../../rules/features/bosses';
-import { GATHER, JAB, RAM, SQUALL } from '../../../rules/features/bosses/bellwether';
+import { GATHER, JAB, RAM, ramLies, SQUALL } from '../../../rules/features/bosses/bellwether';
 import { even, eye, MARK, onEgg, piece, softBrow, spot, type Egg } from '../face';
 import { COLORS } from '../palette';
 import { bare, boulder, join, part, put } from '../shapes';
@@ -179,10 +179,10 @@ export class BellwetherFigure extends BossFigure {
       for (let i = 0; i < 4; i++) lift[i]! += on * Math.max(0, Math.sin(beat + (i === 0 || i === 3 ? 0 : Math.PI))) * 0.22;
     } else if (act === 'stuck') {
       // Its horns are in the boulder. It pulls and pulls, and comes loose at the end.
-      const out = over(age, BOSS.stunned - 0.3, BOSS.stunned), pull = Math.max(0, Math.sin(age * 5.2)) ** 2 * (1 - out), shock = Math.exp(-age * 6); quick = 34;
+      const out = over(age, ramLies() - 0.3, ramLies()), pull = Math.max(0, Math.sin(age * 5.2)) ** 2 * (1 - out), shock = Math.exp(-age * 6); quick = 34;
       neckX += 0.6 * (1 - out) - pull * 0.12; forward = 0.28 * (1 - out) - pull * 0.42 - out * 0.45; pitch += 0.09 * (1 - out) + shock * Math.sin(age * 42) * 0.09 - pull * 0.1; roll += Math.sin(age * 10.4) * 0.09 * pull; spread = 0.18 * (1 - out); tall = -shock * 0.16 + pull * 0.05; y -= 0.14 * (1 - out); swing[0] = swing[1] = 0.25 * pull; swing[2] = swing[3] = -0.25 - pull * 0.25;
     } else if (act === 'stunned') {
-      const down = over(age, 0, 0.35) * (1 - over(age, BOSS.stunned - 0.45, BOSS.stunned)); low = down; neckX += down * (0.55 + Math.cos(time * 3) * 0.12); neckZ = Math.sin(time * 3) * 0.3 * down; neckY += Math.cos(time * 3) * 0.2 * down; roll += Math.sin(time * 3 + 1) * 0.07 * down;
+      const down = over(age, 0, 0.35) * (1 - over(age, ramLies() - 0.45, ramLies())); low = down; neckX += down * (0.55 + Math.cos(time * 3) * 0.12); neckZ = Math.sin(time * 3) * 0.3 * down; neckY += Math.cos(time * 3) * 0.2 * down; roll += Math.sin(time * 3 + 1) * 0.07 * down;
     } else if (act === 'beaten') {
       // Its knees give way, it lies down, and then it comes apart into the air, its bell last (below).
       const down = over(age, 0.15, BOSS.falls), sways = Math.sin(age * 6) * 0.16 * (1 - down); low = down * 1.15; roll += sways; neckZ = -sways * 1.4; neckX += down * 0.62 - Math.sin(over(age, 0, 0.5) * Math.PI) * 0.6; storm = 0; const thud = age > BOSS.falls ? Math.exp(-(age - BOSS.falls) * 6) : 0; y -= thud * 0.1; tall = -thud * 0.1; puff += thud * 0.08;

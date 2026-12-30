@@ -17,7 +17,7 @@ import { codedSources, inSeconds, recordings, strikesFrom, weaving, Woven } from
 
 const FAR = 14;
 /** How high each kind's voice is, next to an imp's. */
-const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, totter: 1.25, whirl: 1.7, bellstilt: 0.6, fleecer: 0.8, oompaw: 0.45, moletain: 0.4, netter: 1.15, mender: 1.3, thistlurk: 1.35, clockmane: 0.7, huffball: 0.9, geodeer: 0.5, drizzlepot: 1.1 };
+const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, totter: 1.25, whirl: 1.7, bellstilt: 0.6, fleecer: 0.8, oompaw: 0.45, moletain: 0.4, netter: 1.15, mender: 1.3, thistlurk: 1.35, clockmane: 0.7, huffball: 0.9, prismhorn: 0.5, drizzlepot: 1.1, barkguard: 0.42 };
 
 export class FightSounds {
   on = true;
@@ -179,8 +179,8 @@ export class FightSounds {
         else if (kinOf(h.weapon) === 'acorn_maul') { hiss(t + 0.24, 0.2, 300 * p, 1200 * p, 0.55, 0.12); tone(t + 0.42, 0.3, 105, 32, 1); hiss(t + 0.42, 0.18, 700, 160, 0.5, 0.004); }
         // Big and slow: more air, and lower.
         else if (kinOf(h.weapon) === 'greatsword') {
-          if (h.move === 3) { tone(t + 0.04, 0.36, 160 * p, 420 * p, 0.1, 'triangle'); hiss(t + 0.3, 0.2, 260 * p, 1500 * p, 0.7, 0.12); }
-          else { const at = [0.13, 0.1, 0.22][h.move]!, long = h.move === 2 ? 0.38 : 0.28; hiss(t + at, long, (h.move === 1 ? 420 : 340) * p, 1900 * p, 0.7, long * 0.5); tone(t + at, long, 95 * p, 180 * p, 0.25, 'triangle'); }
+          if (h.move === 3) { hiss(t + 0.17, 0.12, 1100 * p, 260, 0.5, 0.004); tone(t + 0.17, 0.14, 130, 60, 0.5, 'triangle'); hiss(t + 0.3, 0.24, 260 * p, 1500 * p, 0.6, 0.1); }
+          else { if (h.move === 2) tone(t + 0.1, 0.42, 70 * p, 130 * p, 0.14, 'triangle'); const at = [0.13, 0.1, 0.52][h.move]!, long = h.move === 2 ? 0.22 : 0.28; hiss(t + at, long, (h.move === 1 ? 420 : 340) * p, 1900 * p, 0.7, long * 0.5); tone(t + at, long, 95 * p, 180 * p, 0.25, 'triangle'); }
         }
         else if (h.weapon === 'harvest_sickle') { if (h.move < 3) hiss(t + (h.move ? 0.045 : 0.08), h.move ? 0.16 : 0.13, (h.move ? 900 : 700) * p, (h.move ? 3400 : 2600) * p, 0.5, 0.03); else { if (h.move === 3) tone(t + 0.02, 0.2, 260 * p, 620 * p, 0.06, 'triangle'); hiss(t + (h.move === 3 ? 0.2 : 0), 0.21, 600 * p, (h.move === 3 ? 2800 : 3500) * p, 0.6, 0.1); } }
         else if (h.move === 2) { tone(t + 0.05, 0.4, 330 * p, 990 * p, 0.07, 'triangle'); hiss(t + 0.31, 0.14, 400 * p, 1900 * p, 0.65, 0.08); tone(t + 0.4, 0.24, 130, 38, 0.8); hiss(t + 0.4, 0.16, 900, 200, 0.4, 0.004); }
@@ -203,8 +203,9 @@ export class FightSounds {
         }
         break;
       }
-      // The blade goes into the ground, and one thorn after the other breaks out of it.
-      case 'rift': if (h.n) break; tone(t, 0.42, 120, 30, 1.2); hiss(t, 0.2, 900, 160, 0.6, 0.003); [0, 1, 2, 3, 4].forEach(i => { tone(t + 0.03 + i * 0.05, 0.1, (170 + i * 26) * p, 70, 0.4, 'triangle'); hiss(t + 0.03 + i * 0.05, 0.08, 2600 + i * 300, 700, 0.4, 0.002); }); break;
+      // Earth tears as the blade comes up under them, a rising whistle while they fly, and a heavy thud for each that falls.
+      case 'scooped': hiss(t, 0.24, 300 * p, 1500 * p, 0.8, 0.02); tone(t, 0.2, 80, 210 * p, 0.8, 'triangle'); if (h.many) { tone(t + 0.04, 0.46, 260 * p, 640 * p, 0.09, 'triangle'); hiss(t + 0.1, 0.42, 500 * p, 1700 * p, 0.2, 0.2); } break;
+      case 'crashed': tone(t, 0.3, 120 * p, 32, 1.1); hiss(t, 0.16, 900 * p, 170, 0.6, 0.003); break;
       // The silver of the second tier rings like a small bell.
       case 'feather': hiss(t, 0.24, 3000 * p, 1200, 0.4, 0.02); [1175, 1480, 1760].forEach((f, i) => tone(t + i * 0.035, 0.34, f, f * 0.995, 0.1, 'triangle')); break;
       case 'bolt': hiss(t, 0.05, 7500, 2600, 0.9, 0.001); tone(t, 0.13, 1500 * p, 170 * p, 0.3, 'sawtooth'); tone(t + 0.03, 0.1, 900 * p, 240 * p, 0.2, 'square'); if (h.n > 1) hiss(t + 0.07, 0.08, 5200, 1800, 0.4, 0.002); break;
@@ -286,9 +287,16 @@ export class FightSounds {
       // The Fleecer: a growl that drops as it crouches, a bark for each leap, a bite, and a howl when its coat is gone.
       case 'snarl': [0, 0.07, 0.14, 0.21, 0.28, 0.35].forEach((d, i) => tone(t + d, 0.08, (150 + (i % 2) * 28) * p, 118, 0.22, 'sawtooth')); break;
       case 'snap': hiss(t, 0.05, 3400, 1800, 0.6, 0.002); tone(t, 0.07, 520 * p, 190, 0.35, 'triangle'); break;
-      // The Blarebell breathes in with its back to you, and toots itself backwards.
-      case 'crouch': if (h.kind === 'oompaw') { hiss(t, 0.8, 400, 1900, 0.34, 0.66); break; } tone(t, 0.1, 150, 60, 0.6); hiss(t, 0.1, 900, 300, 0.35); break;
-      case 'spring': if (h.kind === 'oompaw') { for (const f of [165, 247]) tone(t, 0.45, f, f * 0.9, 0.18, 'triangle'); hiss(t, 0.6, 2600, 500, 0.7, 0.02); break; } if (h.kind === 'totter') { for (let i = 0; i < 6; i++) tone(t + i * 0.14, 0.09, (i % 2 ? 120 : 92) * p, 60, 0.4, 'triangle'); hiss(t, 0.8, 320, 180, 0.4, 0.05); break; } tone(t, 0.17, 620 * p, 330, 0.16, 'square'); hiss(t, 0.2, 1500, 500, 0.3); break;
+      // The Blarebell draws a short breath and zaps. The Thistle imp rattles and shrieks, the Thistlurk winds itself up higher and higher, and the Totterstack creaks and shoots up.
+      case 'crouch': if (h.kind === 'oompaw') { hiss(t, 0.55, 500, 3200, 0.34, 0.45); tone(t, 0.56, 300, 1300, 0.1, 'triangle'); break; }
+        if (h.kind === 'imp') { for (let i = 0; i < 9; i++) tone(t + 0.6 * (i / 9) ** 0.8, 0.045, (150 + i * 9) * p, 105, 0.26, 'sawtooth'); hiss(t, 0.5, 500, 1500, 0.22, 0.3); break; }
+        if (h.kind === 'thistlurk') { tone(t, 0.98, 120 * p, 620, 0.2, 'triangle'); hiss(t, 0.98, 400, 3000, 0.32, 0.8); break; }
+        if (h.kind === 'totter') { [0, 0.16, 0.3, 0.42, 0.52, 0.6].forEach((d, i) => tone(t + d, 0.09, (240 - i * 22) * p, 120 - i * 8, 0.3, 'triangle')); break; } tone(t, 0.1, 150, 60, 0.6); hiss(t, 0.1, 900, 300, 0.35); break;
+      case 'spring': if (h.kind === 'oompaw') { tone(t, 0.16, 2100, 240, 0.34, 'sawtooth'); hiss(t, 0.14, 6000, 1800, 0.7, 0.002); for (let i = 0; i < 4; i++) hiss(t + 0.16 + i * 0.07, 0.03, 5200, 3000, 0.25, 0.002); break; }
+        if (h.kind === 'totter') { tone(t, 0.3, 130 * p, 480, 0.4, 'triangle'); hiss(t, 0.4, 500, 1600, 0.35, 0.05); break; }
+        if (h.kind === 'thistlurk') { hiss(t, 0.6, 1500, 4200, 0.75, 0.04); tone(t, 0.5, 520 * p, 880, 0.18, 'sawtooth'); break; }
+        if (h.kind === 'imp') { tone(t, 0.32, 880 * p, 420, 0.3, 'sawtooth'); tone(t, 0.3, 905 * p, 400, 0.2, 'square'); hiss(t, 0.35, 1200, 3200, 0.45, 0.05); break; }
+        tone(t, 0.17, 620 * p, 330, 0.16, 'square'); hiss(t, 0.2, 1500, 500, 0.3); break;
       case 'peel': hiss(t, 0.22, 2600, 700, 0.55, 0.01); for (const [f, v] of [[1, 0.3], [2.01, 0.09]] as const) { tone(t + 0.32, 0.2, 250 * f * p, 470 * f, v, 'triangle'); tone(t + 0.46, 0.75, 470 * f * p, 350 * f, v, 'triangle'); } hiss(t + 0.32, 0.6, 700, 1100, 0.12, 0.2); break;
       // The Oompaw: it breathes in, one big toot, and a long sad one when it is plugged.
       case 'brace': hiss(t, 0.84, 400, 1900, 0.34, 0.7); break;

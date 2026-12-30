@@ -1,7 +1,7 @@
 // What a camp is made of (/?test=camps): stakes, gates that fall, enemies that wake together, things that can be hit, and ground that is about to hurt.
 // Each camp has a file of its own beside this one and only says what stands where and what happens. index.ts runs them.
 import type { Adventure } from '../../adventure';
-import { GROUNDS, isleAt, onIsle, type At, type IsleId } from '../../isles-land';
+import { deckMiddle, GROUNDS, isleAt, onIsle, type At, type IsleId } from '../../isles-land';
 import type { ItemId, Items } from '../../items';
 import { far } from '../../numbers';
 import type { LandmarkLook, Thing } from '../../things';
@@ -90,7 +90,8 @@ export class Stage {
   extra: Items = {};
   constructor(readonly adventure: Adventure, readonly id: IsleId, readonly camp: Camp) {
     this.news({ t: 'begin' }); this.comes = GROUNDS[id].begins;
-    for (const [a, b, r, u] of GROUNDS[id].boards ?? []) { const parts = Math.max(1, Math.round(Math.hypot(r - a, u - b))), turn = FRONT + Math.atan2(u - b, r - a) / (Math.PI / 2); for (let n = 0; n < parts; n++) this.put('boards', a + (r - a) * (n + 0.5) / parts, b + (u - b) * (n + 0.5) / parts, turn); }
+    for (const [a, b, r, u] of GROUNDS[id].boards ?? []) { const long = Math.hypot(r - a, u - b), way = [(r - a) / long, (u - b) / long] as const; for (let n = 0; n <= long + 0.6; n += 0.6) for (const side of [-1.2, -0.6, 0, 0.6, 1.2]) { const { x, z } = this.at(a + way[0] * n - way[1] * side, b + way[1] * n + way[0] * side); adventure.clearGround(x, z); } }
+    if (GROUNDS[id].boards) this.things.push(adventure.add('landmark', this.at(...deckMiddle(id)).x, this.at(...deckMiddle(id)).z, { look: 'boards', turn: 0, deck: id }));
     const drops = (adventure.land.map.wild?.drops ?? []).filter(d => d.stairs[0] && isleAt(d.stairs[0].x, d.stairs[0].z) === id);
     drops.forEach((drop, n) => { for (const { x, z, dx, dz } of drop.stairs) this.stand(GROUNDS[id].stairs?.[n] ?? 'stairlogs', { x, z }, Math.atan2(dx, dz) / (Math.PI / 2)); });
     GROUNDS[id].stands.forEach(([r, u, kind, size = 1], n) => { if (kind === 'mushroom') this.put(size < 1 ? 'smallcaps' : n % 2 ? 'bigcap' : 'bigcapred', r, u, FRONT + n * 0.13); });

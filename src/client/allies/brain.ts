@@ -291,9 +291,11 @@ export class Ally {
 
   /** What they do with their hands. */
   private act(scene: Scene, target: Foe | null, name: ReturnType<typeof weaponOf>, busy: boolean) {
-    const { adventure, now, random, up } = scene, me = this.player, weapon: Weapon = WEAPONS[name], punch = (dir: number, more = {}) => FEATURES.combat.ask!(adventure, me, { punch: dir, seen: now - 100, ...more });
+    const { adventure, now, random, heard, up } = scene, me = this.player, weapon: Weapon = WEAPONS[name], punch = (dir: number, more = {}) => FEATURES.combat.ask!(adventure, me, { punch: dir, seen: now - 100, ...more });
     // Held by something: out of that first. Whoever fights with a blade also cuts friends out of a net.
+    const tie = heard.tied.get(me.id), by = tie !== undefined && impsIn(adventure).get(tie);
     if (isNetted(adventure, me)) { punch(target ? wayFrom(me, target) : me.facing); return; }
+    if (by) { punch(wayFrom(me, by), { at: [me.x + Math.sin(wayFrom(me, by)) * 0.7, me.z + Math.cos(wayFrom(me, by)) * 0.7] }); return; }
     const caught = weapon.reach < 4 ? up.find(p => p !== me && isNetted(adventure, p) && far(p, me) < weapon.reach + 0.4) : undefined;
     if (caught) { punch(wayFrom(me, caught)); return; }
     if (now >= this.restsAt) { this.restsAt = now + 900; this.rests = random() > this.play.busy; }
@@ -334,7 +336,6 @@ function outside({ mark: m }: Threat, p: Spot): number {
   switch (m.shape) {
     case 'lane': { const { along, aside } = inLane(m, m.way, p), side = Math.abs(aside) - m.wide, long = Math.max(-along, along - m.long); return side < 0 && long < 0 ? side : Math.max(side, long); }
     case 'wedge': { const off = Math.abs(turnTo(m.way, wayFrom(m, p))) - m.arc, gap = far(m, p); return off < 0 && gap < m.radius ? Math.max(gap - m.radius, off * gap) : Math.max(gap - m.radius, Math.min(off * gap, gap)); }
-    case 'quilt': return isIn(m, p) ? -m.size / 4 : 0.2;
     default: return far(m, p) - m.radius;
   }
 }

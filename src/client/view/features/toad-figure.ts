@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Wears } from '../../pack/worn';
 import type { Core } from './cores';
-import { GREAT, HUNT, LOB, TOAD, type ToadAct } from '../../../rules/features/toad';
+import { GREAT, HUNT, LOB, TOAD, toadLies, type ToadAct } from '../../../rules/features/toad';
 import { even, MARK } from '../face';
 import { fuse } from '../fused';
 import { ball, bar as barOf, blob, lerp, over, tube as tubeOf, v, type P } from './boss-figure';
@@ -284,7 +284,7 @@ export class ToadFigure {
       slump = fall.slump; squash = fall.squash;
     } else if (act === 'dizzy') {
       // The staff slips, and it drops flat on its face.
-      const down = over(age, 0, 0.32), back = over(age, 2.5, 3), flat = down * (1 - back);
+      const down = over(age, 0, 0.32), back = over(age, toadLies() - 0.5, toadLies()), flat = down * (1 - back);
       y -= flat * 0.42; pitch += flat * 0.2; roll = lerp(roll, -0.12 + Math.sin(time * 5) * 0.03, flat); staffZ = flat * 1.15; staffY = flat * 0.2; clawX = lerp(clawX, 0.05, flat); clawY = flat * 0.75; jawX += flat * 0.22; fire = 1 - flat * 0.6; scatter = flat; open = lerp(open, 0.45, flat);
     } else if (act === 'rise') {
       // It throws itself up out of the shell, rears with its claw and its staff in the air, and roars.

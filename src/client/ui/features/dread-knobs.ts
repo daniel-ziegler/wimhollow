@@ -1,5 +1,5 @@
 // How scary Elites are, in the section "Enemies" of ?test=feel: with it or as before, and its sliders. The rules are in rules/features/kinds/dread.ts.
-import { BLOOM, DREAD, dreadAnew, SIGNS, FIERCE, STURDY, STURDY_SMALL, useDread } from '../../../rules/features/kinds/dread';
+import { BLOOM, DREAD, dreadAnew, SIGNS, FIERCE, HEAVY, NICKS, STURDY, STURDY_SMALL, useDread } from '../../../rules/features/kinds/dread';
 import type { Fresh } from '../../fresh';
 import { inWords, isMoved, sliderLine, type Slider } from './feel-knobs';
 
@@ -9,7 +9,8 @@ export const ELITES = ['imp', 'cub', 'thistlurk', 'netter', 'hive', 'totter', 'w
 const one = <T extends object>(of: T, id: string, key: keyof T & string, name: string, min: number, max: number, step: number): Slider => ({ part: PART, key: `${id}.${key}`, name, min, max, step, was: Number(of[key]), get: () => Number(of[key]), set: value => { (of as Record<string, unknown>)[key] = value; dreadAnew(); } });
 const KNOBS: readonly Slider[] = [
   one(STURDY, 'sturdy', 'elite', 'Health of a large Elite (1: as before), for the next ones', 1, 6, 0.1), one(STURDY_SMALL, 'small', 'elite', 'Health of a small Elite, such as an imp or a cub', 1, 10, 0.1),
-  one(FIERCE, 'fierce', 'elite', 'How hard every Elite hits (1: as before), for the next ones', 1, 3, 0.05),
+  one(FIERCE, 'fierce', 'elite', 'How hard every Elite hits (1: as before), for the next ones', 1, 3, 0.05), one(HEAVY, 'heavy', 'most', 'The most that one of their big blows takes', 34, 150, 1),
+  one(NICKS, 'nicks', 'much', 'Small fast hits: how much they take (0: none)', 0, 3, 0.1), one(NICKS.by.elite!, 'nicks', 'every', 'Small fast hits of an Elite: from one to the next, in milliseconds', 400, 3000, 20),
   one(BLOOM.elite, 'cloud', 'sturdy', 'Bellstilt Elite: her health (1: as before), for the next ones', 1, 3, 0.1), one(BLOOM.elite, 'cloud', 'wide', 'Bellstilt Elite: how far the cloud spreads (1: as before)', 0.6, 2, 0.05), one(BLOOM.elite, 'cloud', 'mends', 'Bellstilt Elite: health the others get back each second in it', 0, 0.3, 0.01), one(BLOOM.elite, 'cloud', 'again', 'Bellstilt Elite: from one cloud to the next, in milliseconds', 3000, 12000, 100),
   one(BLOOM.petal, 'petal', 'speed', 'Bellstilt Elite: how fast petals fly (4.1: as before)', 4, 16, 0.5), one(BLOOM.petal, 'petal', 'big', 'Bellstilt Elite: how big petals are (1: as before)', 1, 3, 0.1), one(BLOOM.petal, 'petal', 'harm', 'Bellstilt Elite: how much their poison hurts (1: as before)', 0.5, 3, 0.1), one(BLOOM.petal, 'petal', 'blow', 'Bellstilt Elite: damage where one hits', 0, 40, 1),
   one(BLOOM.plain, 'plain', 'wide', 'Plain Bellstilt: how far the cloud spreads (1: as before)', 0.6, 2, 0.05), one(BLOOM.plain, 'plain', 'mends', 'Plain Bellstilt: health the others get back each second in it', 0, 0.3, 0.01),
