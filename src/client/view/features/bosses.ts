@@ -1,7 +1,8 @@
 // The fights with the Seamantis and the Bellwether: how they wait at home, where they will hit, and everything that flies, falls and grows around them.
 import * as THREE from 'three';
 import { BOSS, BOSS_KINDS, homeOf, type BossKind, type BossNews } from '../../../rules/features/bosses';
-import { JAB, RAM, SQUALL, type LambAct } from '../../../rules/features/bosses/bellwether';
+import { CHASE, SWINGS } from '../../../rules/features/bosses/alike';
+import { RAM, SQUALL, type LambAct } from '../../../rules/features/bosses/bellwether';
 import { ahead, cross, reachOf, type Rock, type Spot } from '../../../rules/features/bosses/marks';
 import { BURST, HEM, LARGE, MANTIS, THROW, THREAD } from '../../../rules/features/bosses/seamantis';
 import type { ItemId } from '../../../rules/items';
@@ -209,7 +210,14 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         for (const off of [-0.7, 0, 0.7]) { const from = ahead(at, at.facing + off * 0.5, 1.5), to = ahead(at, at.facing + off, RAM.butt.radius); lightning().spark(() => ({ x: from.x, y: 0.9, z: from.z }), () => ({ x: to.x, y: 0.25, z: to.z }), 1.1, 230, 0.2); }
         burst('dust', x + Math.sin(at.facing) * 2.2, 0.15, z + Math.cos(at.facing) * 2.2, 12, 3, 1.4);
         break;
-      case 'jab': claw('bellwether', x, z, at.facing, JAB.arc, JAB.radius, { y: 0.7, deep: 0.35, ms: 90 }); note('swoosh'); { const from = ahead(at, at.facing, 1.5), to = ahead(at, at.facing, JAB.radius); lightning().spark(() => ({ x: from.x, y: 0.9, z: from.z }), () => ({ x: to.x, y: 0.25, z: to.z }), 1, 200, 0.2); } break;
+      // One of the swings while it runs after somebody.
+      case 'swing': {
+        const { reach } = SWINGS[kind], ram = kind === 'bellwether';
+        claw(kind, x, z, way, CHASE.arc, reach, { back: figure?.swungBack ?? false, deep: 0.5, ms: 110, ...(ram && { y: 0.7 }) }); note('swoosh'); shake(0.08);
+        const tip = ahead({ x, z }, way, reach * 0.7); burst(ram ? 'dust' : 'petal', tip.x, ram ? 0.15 : 0.9, tip.z, 7, 2.6, 1.1);
+        if (ram) for (const off of [-0.5, 0.5]) { const from = ahead(at, way + off * 0.5, 1.5), to = ahead(at, way + off, reach); lightning().spark(() => ({ x: from.x, y: 0.9, z: from.z }), () => ({ x: to.x, y: 0.25, z: to.z }), 1, 200, 0.2); }
+        break;
+      }
       case 'squall': charged(); note('bleat'); note('storm'); shake(0.12); gust('bellwether', x, z, 4.5, 0.5, 'lightning'); break;
       // The thunder at the end of its storm: bolts all over the clearing, but none behind a boulder.
       case 'clap': {
