@@ -95,6 +95,7 @@ export interface Effect {
   /** The very piece, where it is known: its name stands in place of `at`. */ readonly gear?: ItemId;
   /** In place of `at`: patches or gear in its area. */ readonly place?: Place; readonly of?: Kind | 'gear' | 'patch' | 'any';
   readonly does: Does;
+  /** By the Special of the gear at the green arrow of this very patch: its line says so, in place of "On Trigger". */ readonly special?: true;
   readonly to?: Who; readonly within?: number;
   readonly per?: Per; readonly where?: Place;
   /** How often in one go, such as arrows or turns. */ readonly times?: number;
@@ -252,7 +253,7 @@ export function textOf(e: Effect): string {
   const { when, at, gear, place, does, to, within, per, where, times, every, lasts, next, if: cond, once, capped, rests, over, state, stacks } = e;
   const who = to === undefined ? '' : `${typeof to === 'object' ? `${n(to.more)} more enemies` : WHOS[to]}${within === undefined || to === 'you' ? '' : ` within ${tiles(round(within))}`}`;
   // A piece of the patchwork that something sets off: "the gear gets +60% damage and healing". What says for each kind of gear what it gets needs no more.
-  const there = gear ? `the ${ITEMS[gear].name}` : when && at && does.k !== 'by' && !isOnly(e) ? 'the gear' : '', use = next === 'combo' ? 'Combo' : next === 'either' ? `Combo (${WHATS.weapon.toLowerCase()}) or use` : next, later = next && does.k === 'stat', piece = later ? there && `${there} gets ` : next ? `next ${use}${there && ` of ${there}`} ` : there && `${there}: `;
+  const there = gear ? `the ${ITEMS[gear].name}` : e.special && at === 'front' && !(does.k === 'by' && does.of.some(([, d]) => d.k === 'gain')) ? 'the gear it points at' : when && at && does.k !== 'by' && !isOnly(e) ? 'the gear' : '', use = next === 'combo' ? 'Combo' : next === 'either' ? `Combo (${WHATS.weapon.toLowerCase()}) or use` : next, later = next && does.k === 'stat', piece = later || (there && does.k === 'by') ? there && `${there} gets ` : next ? `next ${use}${there && ` of ${there}`} ` : there && `${there}: `;
   const each = `${per ? ` ${perOf(per)}` : ''}${state && per === 'stack' ? ` of ${ELEMENTALS[state].stack}` : ''}${where ? ` ${placeOf(where)}` : ''}`, said = deed(does, who, each, !!place), left = said.includes(each) ? '' : each;
   return [piece, every && `every ${time(every)}, `, said, times && `, ${n(times)} times`, left, later && ` for ${there ? 'its' : 'the'} next ${use}`, lasts && ` for ${time(lasts)}`, stacks && (when ? `, up to ${n(stacks.most)} stacks for ${time(stacks.ms)}` : ` for ${time(stacks.ms)}, up to ${n(stacks.most)} stacks`), over && ` over ${time(over)}`,
     cond && ` ${does.k === 'stat' && typeof cond === 'object' && 'below' in cond ? `against enemies ${ifOf(cond)}` : ifOf(cond)}`, once && ', once per swing', capped && ` (capped at ${pct(capped)})`, rests && `, at most every ${time(rests)}`,
@@ -262,9 +263,9 @@ export const upper = (text: string) => text.replace(/^(<[^>]*>)?([a-z])/, (_, ta
 /** The same for a word that stands in the middle of a line: "in Combat". */
 export const lower = (text: string) => text.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
 /** Whether it is good, a price, or what sets a patch off. */
-export const toneOf = (e: Effect): 'gains' | 'pays' | 'sets' => (e.at === 'starts' || (e.does.k === 'triggers' && !!e.when) ? 'sets' : e.bad || e.at === 'back' || e.does.k === 'stops' || e.does.k === 'only' ? 'pays' : 'gains');
+export const toneOf = (e: Effect): 'gains' | 'pays' | 'sets' => (e.at === 'starts' || e.special || (e.does.k === 'triggers' && !!e.when) ? 'sets' : e.bad || e.at === 'back' || e.does.k === 'stops' || e.does.k === 'only' ? 'pays' : 'gains');
 /** Without HTML tags around it: "<b>On Hit:</b> applies 1 Burn". */
-export const lineOf = (e: Effect): string => { const label = labelOf(e), text = textOf(e); return label ? `<b class="when">${label}:</b> ${text}` : upper(text); };
+export const lineOf = (e: Effect): string => { const said = labelOf(e), label = e.special ? said.replace(/(On )?Trigger$/, WHATS.special) : said, text = textOf(e); return label ? `<b class="when">${label}:</b> ${text}` : upper(text); };
 /** same: it has the same label as the line before, so that one is enough for both. text: the line without its label. */
 export interface Line { first: Effect; html: string; text: string; same: boolean }
 /** One line for each, but numbers for the same piece stand in one: "Gear: +25% damage and healing, +50% range". */
@@ -280,7 +281,7 @@ export function linesOf(all: readonly Effect[]): Line[] {
 /** Lines about the same moment or piece stand below each other, and only the first says which. data-state: all about these stacks is told here, see withWords.
  * arrows: for a patch, with the arrow of the board in front. Everything else has a dot. combo: of how many hits the combo is, to show at which of them something happens. by: the patch that it comes from. */
 export function effectLines(all: readonly Effect[], { arrows = false, combo = 0, by = '' } = {}): string {
-  return linesOf(all).map(({ first: e, html, text, same }) => `<p class="fx ${toneOf(e)}${same ? ' same' : ''}"${e.does.k === 'refresh' ? ` data-state="${e.does.state}"` : ''}>${arrows && !same && (e.at || e.place || e.when === 'no_red') ? `<i class="${e.when === 'no_red' ? 'pays' : toneOf(e)}"></i>` : '<i class="dot"></i>'}<span>${combo && !same && (e.when === 'hit' || e.when === 'finisher') ? pips(combo, e.when === 'finisher') : ''}${same ? text : html}${by && ` <small class="by">${by}</small>`}</span></p>`).join('');
+  return linesOf(all).map(({ first: e, html, text, same }) => `<p class="fx ${toneOf(e)}${same ? ' same' : ''}"${e.does.k === 'refresh' ? ` data-state="${e.does.state}"` : ''}>${arrows && !same && (e.at || e.place || e.special || e.when === 'no_red') ? `<i class="${e.when === 'no_red' ? 'pays' : toneOf(e)}"></i>` : '<i class="dot"></i>'}<span>${combo && !same && (e.when === 'hit' || e.when === 'finisher') ? pips(combo, e.when === 'finisher') : ''}${same ? text : html}${by && ` <small class="by">${by}</small>`}</span></p>`).join('');
 }
 /** The hits of a combo as dots, with those lit that an effect happens at. */
 export const pips = (combo: number, last: boolean) => `<span class="hits" aria-hidden="true">${Array.from({ length: combo }, (_, i) => `<i class="${i === combo - 1 ? 'last' : ''} ${!last || i === combo - 1 ? 'on' : ''}"></i>`).join('')}</span>`;
