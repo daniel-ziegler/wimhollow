@@ -1,10 +1,10 @@
 # python3 concept/pack-climb.py FOLDER [names] : puts the larger mountain of the divided land into the game. FOLDER has one folder for each area, as `AO=240 node concept/bake.cjs FOLDER/larch '' climb-larch` draws them.
-# With names after it only the pictures of these are made anew. The ground is always put together from all of them. Areas that aren't there yet are left out.
+# With names after it only the pictures of these are made anew. With --looks as well, for changes to colors or plants alone, the ground stays as it is and only the folders of these are needed. The ground is always put together from all of them. Areas that aren't there yet are left out.
 import sys, os, re, json, glob, itertools, math, shutil, numpy as np
 from PIL import Image, ImageFilter
 from concurrent.futures import ThreadPoolExecutor
 from scipy.ndimage import distance_transform_edt, label
-D, only = sys.argv[1], sys.argv[2:]
+D, only, LOOKS = sys.argv[1], [a for a in sys.argv[2:] if a != '--looks'], '--looks' in sys.argv
 here = os.path.dirname(os.path.abspath(__file__)); view = f'{here}/../src/client/view/mountain'; to = f'{view}/pictures'; js = open(f'{here}/picture.js').read(); num = r'(-?[\d.]+)'
 AREAS = {}
 for name, u, v, hw, hd, y, high in re.findall(rf'(\w+): large\({num}, {num}, {num}, {num}, {num}(?:, \{{ high: {num} \}})?\)', js):
@@ -55,6 +55,7 @@ for name in names:
     f = f'{D}/{name}/water.json'; water = json.load(open(f)) if os.path.exists(f) else None; a = AREAS[name]; lists[name]['at'] = {k: a[k] for k in ('u', 'v', 'y', 'left', 'right', 'top', 'bottom', 'px', 'cols', 'rows', 'pad')}
     if water: lists[name]['water'] = {'pools': [[round(q[0] + a['u'], 3), round(q[1] + a['v'], 3), q[2], q[3], round(q[4] + a['y'], 3)] for q in water['pools']], 'falls': [[round(q[0] + a['u'], 3), round(q[1] + a['v'], 3), round(q[2] + a['y'], 3), *[round(n, 3) for n in q[3:]]] for q in water['falls']]}
 json.dump(lists, open(f'{view}/climb.json', 'w'), separators=(',', ':'))
+if LOOKS: import subprocess; subprocess.run([sys.executable, f'{here}/small-climb.py', *only], check=True); sys.exit()
 
 # The ground: how high, sun and snow of everything on one map, and how much room there is around each spot. From the lowest area to the highest: what lies higher covers the rest, and its cliffs keep people off in front of them.
 L, B, E, W, H = W0['left'], W0['back'], W0['each'], int(W0['wide']), int(W0['deep']); NONE = -12.

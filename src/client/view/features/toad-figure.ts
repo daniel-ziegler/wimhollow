@@ -274,7 +274,7 @@ export class ToadFigure {
     } else if (act === 'rain') {
       // The staff goes straight up and shakes while the fire pours out of it.
       const { starts, pours, ends } = TOAD.rain, up = over(age, 0, starts) * (1 - over(age, starts + pours, starts + pours + ends)), kick = Math.max(0, 1 - (((age - starts) % TOAD.rain.every) / TOAD.rain.every) * 2) * (age > starts && age < starts + pours ? 1 : 0);
-      y -= up * 0.2; roll -= up * 0.14; pitch -= up * 0.14; staffY = up * (0.5 + kick * 0.12); staffX = -up * 0.12 + up * Math.sin(time * 9) * 0.12; staffZ = up * Math.cos(time * 9) * 0.12; jawX += up * (0.14 + kick * 0.14); clawX -= up * (0.7 + Math.sin(time * 9) * 0.12); open = lerp(open, 0.6, up); fire = 1 + up * (0.8 + kick * 0.7);
+      y -= up * 0.2; roll -= up * 0.14; pitch -= up * 0.14; staffY = up * (0.5 + kick * 0.12); staffX = -up * 0.12 + up * Math.sin(time * 9) * 0.12; staffZ = up * Math.cos(time * 9) * 0.12; jawX += up * (0.14 + kick * 0.14); clawX -= up * (0.7 + Math.sin(time * 9) * 0.12); open = lerp(open, 0.6, up); fire = 1 + up * (0.2 + kick * 0.15);
     } else if (act === 'fire') {
       // It swings the staff far back while the ball grows on it, and whips it forward until it points at you. The next one comes from the other side.
       // With the staff in the air nothing holds it up, so it sinks onto its belly.

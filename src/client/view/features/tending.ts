@@ -1,7 +1,8 @@
-// What the Drizzlepot does, see rules/features/tending.ts: its water in the air (pour.ts) and its pool. And two signs that go for everybody who helps other enemies:
-// leaves rise around whoever mends, and arrows climb around whoever is stronger for now.
+// What the Drizzlepot does, see rules/features/tending.ts: its water in the air (pour.ts) and its pool. And the leaves that rise around any enemy that another one mends.
+// How enemies show that they are stronger or weaker is in signs.ts.
 import * as THREE from 'three';
 import { DRIZZLEPOT } from '../../../rules/features/kinds/drizzlepot';
+import { RAGES } from '../../../rules/features/kinds/drizzlepot-rage';
 import { kindOf } from '../../../rules/features/kinds';
 import type { TendNews } from '../../../rules/features/tending';
 import { clamp, out3 } from '../../../rules/numbers';
@@ -14,7 +15,9 @@ import { Bits } from './bits';
 import { FIGURES } from './figures';
 import { fillMark, landMark } from './land-marks';
 import { Pour } from './pour';
+import { stripMesh, type StripMesh } from './strip';
 import type { FeatureView, Scene } from './scene';
+import { signScene, signsOf } from './signs';
 import { mouthOf } from './supporter-figures';
 
 const TAU = Math.PI * 2, WATER = [0x6fd0e0, 0xa8e6ee, 0xe6fbfc] as const;
@@ -22,6 +25,10 @@ const TAU = Math.PI * 2, WATER = [0x6fd0e0, 0xa8e6ee, 0xe6fbfc] as const;
 const FLIES = DRIZZLEPOT.flies;
 interface Aim { m: Extract<TendNews, { t: 'aim' }>; age: number; mark: ReturnType<typeof landMark> | null }
 interface Ground { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; age: number; left: number; wide: number; seen: number; by: number; wet: number }
+/** An attack of one that is the last left, with its mark on the ground and its water. */
+interface Fury { m: Extract<TendNews, { t: 'rage' }>; age: number; mark: ReturnType<typeof landMark> | null; strip: StripMesh | null; pour: Pour; over: number }
+/** How high the water flies that it throws up, and how much of that way each splash of it is long. */
+const HIGH = 4.2, SPLASH = 0.3;
 /** One for each Drizzlepot that pours. */
 interface Jet { pour: Pour; to: { x: number; y: number; z: number }; drips: number }
 
@@ -47,17 +54,17 @@ const groundPaint = (seed: number) => new THREE.ShaderMaterial({
   uniforms: { uR: { value: 0.01 }, uAge: { value: 0 }, uShow: { value: 1 }, uSeed: { value: seed }, uWet: { value: 0 } },
 });
 const leafShape = () => join([part(put(petal(8, 6), [0, 0, 0], [0, 0, 0], [0.075, 0.28, 0.035]), 0x7cc25a), part(put(petal(5, 5), [0, 0.03, 0.02], [0, 0, 0], [0.02, 0.21, 0.03]), 0xe6f6b0)]);
-/** An arrow that points up, thick enough to be seen from every side. */
-const arrowShape = () => join([-1, 1].map(s => part(put(new THREE.CapsuleGeometry(0.036, 0.13, 3, 8), [s * 0.052, 0, 0], [0, 0, s * 0.78]), 0xff9a3c)));
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), bits = new Bits(), aims = new Map<number, Aim>(), grounds = new Map<number, Ground>(), jets = new Map<number, Jet>(), falling: Jet[] = [], newest = new Map<number, number>();
-  const strong = new Map<number, { age: number; left: number }>(), leaves: { on: number; age: number; way: number }[] = [];
-  const leaf = new Batch(leafShape(), true), arrow = new Batch(arrowShape(), true);
-  group.add(bits.mesh, leaf.group, arrow.group);
+  const group = new THREE.Group(), bits = new Bits(), aims = new Map<number, Aim>(), grounds = new Map<number, Ground>(), jets = new Map<number, Jet>(), falling: Jet[] = [], newest = new Map<number, number>(), furies = new Map<number, Fury>();
+  const leaves: { on: number; age: number; way: number }[] = [];
+  const leaf = new Batch(leafShape(), true), signs = signScene(game);
+  group.add(bits.mesh, leaf.group, signs.group);
   const at = (x: number, y: number, z: number, turn: number, size: number, thick = size) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(turn ? 0.4 : 0, turn, 0, 'YXZ')), new THREE.Vector3(Math.max(0.001, size), Math.max(0.001, size), Math.max(0.001, thick)));
   const sizeOf = (imp: SeenImp) => kindOf(imp).power?.size ?? 1;
   const lift = (id: number) => { const a = aims.get(id); if (a) { if (a.mark) { group.remove(a.mark); a.mark.material.dispose(); } aims.delete(id); } };
+  const unmark = (f: Fury) => { if (f.mark) { group.remove(f.mark); f.mark.material.dispose(); f.mark = null; } if (f.strip) { group.remove(f.strip); f.strip.geometry.dispose(); f.strip.material.dispose(); f.strip = null; } };
+  const ends = (id: number) => { const f = furies.get(id); if (f) { unmark(f); group.remove(f.pour.group); f.pour.free(); furies.delete(id); } };
   const dry = (id: number) => { const g = grounds.get(id); if (g) { group.remove(g.mesh); g.mesh.material.dispose(); grounds.delete(id); } };
   const shut = (j: Jet) => { group.remove(j.pour.group); j.pour.free(); };
   /** It lets go of the mouth. What is in the air still comes down. */
@@ -73,11 +80,19 @@ function live(game: Game): Scene {
   };
   return {
     group, first: () => { const p = new Pour(); p.group.visible = true; return [p.group]; },
-    welcome() { for (const id of [...aims.keys()]) lift(id); for (const id of [...grounds.keys()]) dry(id); for (const j of [...jets.values(), ...falling.splice(0)]) shut(j); jets.clear(); newest.clear(); strong.clear(); leaves.length = 0; },
+    welcome() { for (const id of [...furies.keys()]) ends(id); for (const id of [...aims.keys()]) lift(id); for (const id of [...grounds.keys()]) dry(id); for (const j of [...jets.values(), ...falling.splice(0)]) shut(j); jets.clear(); newest.clear(); signs.clear(); leaves.length = 0; },
     news(news) {
       const m = news as TendNews;
       switch (m.t) {
         case 'aim': { lift(m.id); const mark = m.harms ? landMark('plain', m.x, m.z, m.wide) : null; if (mark) group.add(mark); aims.set(m.id, { m, age: 0, mark }); break; }
+        case 'rage': {
+          ends(m.id);
+          const pour = new Pour(), strip = m.shape === 'lane' ? stripMesh(m.long) : null, mark = strip ? null : landMark('plain', m.x, m.z, m.wide);
+          if (strip && m.shape === 'lane') { const u = strip.material.uniforms; u.uLong!.value = m.long; u.uWide!.value = m.wide; u.uBox!.value = 1; strip.position.set(m.x, 0.03, m.z); strip.rotation.y = m.way; strip.visible = true; group.add(strip); }
+          if (mark) group.add(mark);
+          group.add(pour.group); furies.set(m.id, { m, age: 0, mark, strip, pour, over: -1 });
+          break;
+        }
         case 'landed': { const a = aims.get(m.id); lift(m.id); if (a) { bits.throw('drop', 15, a.m.x, a.m.z, 0, Math.PI, 5, WATER, 0.3, 0.4); bits.throw('drop', 6, a.m.x, a.m.z, 0, Math.PI, 2, WATER, 0.9, 0.3); } break; }
         case 'patch': {
           const was = grounds.get(m.id);
@@ -88,11 +103,12 @@ function live(game: Game): Scene {
         }
         case 'gone': dry(m.id); break;
         case 'mend': for (const on of m.to) for (let i = 0; i < 2; i++) leaves.push({ on, age: -0.18 * i, way: Math.random() * TAU }); break;
-        case 'strong': { const was = strong.get(m.imp), o = fightOf(game).imps.get(m.imp); if (!was && o) bits.throw('drop', 9, o.x, o.z, 0, Math.PI, 2.2, WATER, FIGURES[o.kind].tall * 0.8 * sizeOf(o), 0.25); strong.set(m.imp, { age: was?.age ?? 0, left: Math.max(m.ms / 1000, was?.left ?? 0) }); break; }
+        case 'strong': { const { strong } = signsOf(game), was = strong.get(m.imp), o = fightOf(game).imps.get(m.imp); if (!was && o) bits.throw('drop', 9, o.x, o.z, 0, Math.PI, 2.2, WATER, FIGURES[o.kind].tall * 0.8 * sizeOf(o), 0.25); strong.set(m.imp, Math.max(m.ms / 1000, was ?? 0)); break; }
+        case 'weak': { const { weak } = signsOf(game); weak.set(m.imp, Math.max(m.ms / 1000, weak.get(m.imp) ?? 0)); break; }
       }
     },
     frame(_now, elapsed) {
-      const s = Math.min(elapsed, 100) / 1000, { imps } = fightOf(game), ups: THREE.Matrix4[] = [], greens: THREE.Matrix4[] = [], pours = new Set<number>();
+      const s = Math.min(elapsed, 100) / 1000, { imps } = fightOf(game), greens: THREE.Matrix4[] = [], pours = new Set<number>();
       for (const [id, a] of aims) {
         const { m } = a, q = (a.age += s) * 1000 / m.ms, from = imps.get(m.by);
         // A blow stopped it, or the news of its landing is lost.
@@ -101,11 +117,38 @@ function live(game: Game): Scene {
         const flown = 1 - (m.ms - a.age * 1000) / FLIES;
         if (from && flown > 0) { pours.add(m.by); flows(from, m, Math.min(1, flown), s); }
       }
+      for (const [id, f] of furies) {
+        const { m, pour } = f, q = (f.age += s) * 1000 / m.ms, from = imps.get(m.by), show = Math.min(1, f.age / 0.12), k = from ? sizeOf(from) : 1;
+        // What it has thrown comes down whatever happens to it. The others end with it, or with a stun.
+        if (m.shape !== 'fall' && f.over < 0 && (!from || from.state === 'dead' || from.state === 'stunned')) { if (q < 1) { ends(id); continue; } f.over = 0; pour.stop(); }
+        if (f.mark) fillMark(f.mark, q, show, f.age);
+        if (f.strip) { const u = f.strip.material.uniforms; u.uFill!.value = Math.min(1, q); u.uShow!.value = show; u.uAge!.value = f.age; }
+        const since = f.age - m.ms / 1000;
+        if (m.shape === 'fall') {
+          const to = { x: m.x, y: 0.06, z: m.z };
+          if (q < 1) pour.frame(s, from ? mouthOf(from) : null, to, Math.min(0.99, q * (1 + SPLASH) - SPLASH * 0.2), 1.5, { rise: HIGH, fat: 1.9, tail: q * (1 + SPLASH) - SPLASH * 1.2 });
+          else {
+            if (f.mark) { unmark(f); pour.stop(); bits.throw('drop', 22, m.x, m.z, 0, Math.PI, 5.5, WATER, 0.4, 0.5); }
+            if (!pour.bursts(since, m, m.wide)) ends(id);
+          }
+        } else if (since >= 0 && m.shape === 'burst') {
+          if (f.mark) { unmark(f); bits.throw('drop', 40, m.x, m.z, 0, Math.PI, 8, WATER, 0.5, 0.8); }
+          if (!pour.bursts(since, m, m.wide)) ends(id);
+        } else if (since >= 0 && m.shape === 'lane') {
+          const flows = m.flows / 1000, to = { x: m.x + Math.sin(m.way) * m.long, y: 0.25, z: m.z + Math.cos(m.way) * m.long };
+          if (f.over < 0 && since > flows) { f.over = 0; pour.stop(); }
+          if (f.strip && since > flows) unmark(f);
+          if (!pour.frame(s, from && f.over < 0 ? mouthOf(from) : null, to, Math.min(1, since / 0.1), 1.7, { rise: 0.12, fat: 2.5 * Math.min(1.25, k) })) { ends(id); continue; }
+          if (f.over < 0) for (let n = 0; n < 2; n++) { const a = 0.3 + Math.random() * 0.7; bits.throw('drop', 1, m.x + Math.sin(m.way) * m.long * a, m.z + Math.cos(m.way) * m.long * a, m.way, 0.9, 4.5, WATER, 0.5, 0.4); }
+        }
+      }
+      // One that has changed is so full that it keeps running over.
+      for (const o of imps.values()) if (o.kind === 'drizzlepot' && o.form === RAGES && o.state !== 'dead' && Math.random() < s * (o.state === 'brace' ? 60 : 9)) { const mouth = mouthOf(o); bits.throw('drop', o.state === 'brace' ? 2 : 1, mouth.x, mouth.z, 0, Math.PI, o.state === 'brace' ? 2.6 : 1.2, WATER, mouth.y, 0.25); }
       for (const [id, g] of grounds) {
         g.age += s; g.left -= s;
         if (g.left < -1) { dry(id); continue; }
         g.seen += (g.wide - g.seen) * Math.min(1, s * 7);
-        const from = imps.get(g.by), on = !!from && (from.state === 'toot' || (from.state === 'swell' && g.age < 0.4)) && !pours.has(g.by) && newest.get(g.by) === id && g.age < DRIZZLEPOT.pours / 1000 + 0.3, { x, z } = g.mesh.position;
+        const from = imps.get(g.by), on = !!from && from.form !== RAGES && (from.state === 'toot' || (from.state === 'swell' && g.age < 0.4)) && !pours.has(g.by) && newest.get(g.by) === id && g.age < DRIZZLEPOT.pours / 1000 + 0.3, { x, z } = g.mesh.position;
         if (on) {
           pours.add(g.by); const j = flows(from, g.mesh.position, 1, s);
           for (j.drips += s * 34; j.drips >= 1; j.drips--) bits.throw('drop', 1, x, z, 0, Math.PI, 3.4, WATER, 0.25, 0.35);
@@ -115,13 +158,6 @@ function live(game: Game): Scene {
       }
       for (const by of [...jets.keys()]) if (!pours.has(by)) lets(by);
       for (let i = falling.length - 1; i >= 0; i--) { const j = falling[i]!; if (!j.pour.frame(s, null, j.to, 0, 1)) { shut(j); falling.splice(i, 1); } }
-      for (const [id, t] of strong) {
-        const o = imps.get(id); t.age += s; t.left -= s;
-        if (!o || o.state === 'dead' || t.left < 0) { strong.delete(id); continue; }
-        const { wide, tall } = FIGURES[o.kind], k = sizeOf(o), show = clamp(t.left / 0.3) * clamp(t.age / 0.15);
-        // Three pairs of arrows climb as it begins. As long as it lasts, only one smaller pair does, and they always look at the camera.
-        for (let i = 0; i < 3; i++) { const q = (t.age * 0.85 + i / 3) % 1, a = i / 3 * TAU + 0.5, r = wide * k + 0.14, size = (i ? 1.25 * clamp((1.3 - t.age) / 0.3) : 0.95) * show * Math.min(1, Math.sin(q * Math.PI) * 2.2); for (const up of [0, 0.13]) ups.push(at(o.x + Math.sin(a) * r, (0.15 + q * tall * 0.85) * k + up, o.z + Math.cos(a) * r, 0, size)); }
-      }
       for (let i = leaves.length - 1; i >= 0; i--) {
         const l = leaves[i]!, o = imps.get(l.on), q = (l.age += s) / 0.9;
         if (!o || q >= 1) { leaves.splice(i, 1); continue; }
@@ -129,7 +165,7 @@ function live(game: Game): Scene {
         const { wide, tall } = FIGURES[o.kind], k = sizeOf(o), a = l.way + q * 3, r = (wide + 0.15) * k;
         greens.push(at(o.x + Math.sin(a) * r, 0.1 + out3(q) * tall * k, o.z + Math.cos(a) * r, a + Math.PI / 2, 1.15 * (1 - q ** 3), 1.15));
       }
-      arrow.place(ups); leaf.place(greens); bits.frame(s);
+      signs.frame(s); leaf.place(greens); bits.frame(s);
     },
   };
 }

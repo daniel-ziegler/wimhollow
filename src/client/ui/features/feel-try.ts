@@ -30,7 +30,9 @@ import { FIERCE, useFierce } from '../../../rules/features/bosses/bellwether';
 import { FIERCE_STARTS, guardKnobs, fierceFor, fierceKnobs, fierceMoved, fierceText, fierceWords, readFierce } from './fierce-knobs';
 import { crowdFor as groupFor, crowdKnobs, crowdMoved, crowdTextOf, crowdWords, readCrowd, STARTS } from './crowd-knobs';
 import { DREAD, useDread } from '../../../rules/features/kinds/dread';
+import { CHARM, CHARMS } from '../../view/features/charm';
 import { ELITES, dreadFor, dreadKnobs, dreadMoved, dreadText, dreadWords, readDread } from './dread-knobs';
+import { readSigns, SIGN_LOOKS, SIGN_TRIES, SIGNS, signText, type SignLook, type SignTry } from '../../view/features/signs';
 import { LARGE_STARTS, largeFor, largeKnobs, largeMoved, largeText, largeWords, readLarge } from './large-knobs';
 import { readThread, threadKnobs, threadMoved, threadMoves, threadWords } from './thread-knobs';
 import { readSpread, spreadKnobs, spreadMoved, spreadMoves, spreadWords } from './spread-knobs';
@@ -58,8 +60,9 @@ import { slow as pace } from '../../pace';
 import { menu } from '../menu';
 import { patchTry } from './patchwork-sum-try';
 import { chosen as byItself, waiting } from '../to-try';
+import { aggroLook } from '../../aggro';
 import { alliesTry, groupOf, groupText } from './allies-try';
-import { feelAs, type Group } from '../../allies/roles';
+import { feelAs, FIRST_GROUP, type Group } from '../../allies/roles';
 import { afterFreeze, button, inside, marking, none, pick, row } from './try-parts';
 import { knobsOf } from '../../tune';
 import { OWN } from '../../../rules/lab';
@@ -71,6 +74,7 @@ import { nextDay } from '../../../rules/rain';
 import { jumpTo, keepTime, moment, startTime } from '../../view/sky';
 import { ELEMENTALS } from '../../../rules/elementals';
 import { sourceText, sourceTry } from './source-try';
+import { aggroText, aggroTry } from './aggro-try';
 import { SHOWN } from './stack-marks';
 import { readStacks, stackKnobs, stackMoved, stackText, stackWords } from './stack-knobs';
 import { reactKnobs, reactMoved, reactText, reactWords, readReacts } from './react-knobs';
@@ -158,7 +162,7 @@ export function feelPage(app: App) {
   readLooks(query.get('look')); readHit(query.get('hit')); readWind(query.get('wind'), WIND); readMix(query.get('mix') ?? about?.mix ?? null);
   const { froze, back, says: frozeSays } = afterFreeze(['tune', 'foe', 'rank', 'spread', 'thread', 'large', 'crowd', 'elites', 'harder', 'fierce', 'versions', 'new', 'slow', 'stacks']);
   largeFor(about); groupFor(about); dreadFor(about); harderFor(about); fierceFor(about);
-  if (!froze) { readLarge(query.get('large')); readCrowd(query.get('crowd')); readDread(query.get('elites')); readHarder(query.get('harder')); readFierce(query.get('fierce')); readMoved(query.get('tune')); readReacts(query.get('foe')); readStacks(query.get('stacks')); readRankMoves(query.get('rank')); readSpread(query.get('spread')); readThread(query.get('thread')); }
+  if (!froze) { readLarge(query.get('large')); readCrowd(query.get('crowd')); readDread(query.get('elites')); readSigns(query.get('signs')); readHarder(query.get('harder')); readFierce(query.get('fierce')); readMoved(query.get('tune')); readReacts(query.get('foe')); readStacks(query.get('stacks')); readRankMoves(query.get('rank')); readSpread(query.get('spread')); readThread(query.get('thread')); }
   const from = query.get('from') ?? about?.from; FROM.part = isPart(from) ? from : 'early';
   readRemade(froze ? null : (query.get('versions') ?? query.get('new')), true);
   if (query.has('slow') && !froze) slowdown.now = Math.min(2, Math.max(0, Number(query.get('slow')) || 0));
@@ -229,6 +233,16 @@ export function feelPage(app: App) {
     if (waves.on) mark(); else meet(crowd);
     // The first two bosses are met with the first weapons.
   }, () => (crowd.boss === 'wartlock' || crowd.boss === 'seamantis' ? 'first' : 'later')), gather = (party: Group | null) => app.ask('testing', { party: party && groupText(party) });
+  const aggro = aggroTry(app, { marks, mark, pressed }, () => remember(), { role: () => group.now?.mine ?? null, plays: mine => {
+    const party = { ...FIRST_GROUP, gear: 'first' as const, ...group.now, mine }, was = about; friends = 0; group.show(party); wear(feelAs(party)); about = was; gather(party); mark(); remember();
+  }, stands: on => {
+    // A giant stays as it is.
+    if (crowd.boss) return;
+    if (on) fought = crowd;
+    meet(on ? { ...crowdOf('imp.elite,cub.veteran,imp.veteran,imp')!, still: true, apart: true } : fought ?? crowdFor(about));
+  } });
+  /** Whom you fought before they only stood there. */
+  let fought: Crowd | null = null;
   const befriend = (count: number) => { group.show(null); friends = count; app.ask('testing', { friends, runs: about?.ally === 'runs', fights: about?.ally === 'fights' }); };
   const meet = (whom: Crowd) => { if (waves.on) waves.quit(); crowd = whom; numbers.clear(); app.ask('testing', { meet: crowdText(crowd) }); mark(); };
   // The patchwork doesn't open by itself, because it would cover the bar at the top and stop whoever goes from one entry to the next.
@@ -252,7 +266,7 @@ export function feelPage(app: App) {
     const to = readFeel(f.feel); if (!to) return;
     // "Next" can be pressed over the open menu and in a pause. In a world that stands still, nobody new would come.
     if (menu.open) menu.show(false); pace.goOn();
-    asNow(); SHOWN.on = true;
+    asNow(); aggro.ends(); SHOWN.on = true;
     const mixed = about?.mix; about = null; bare.clear(); wear(to); about = f; around(f);
     if (f.mix || mixed) { readMix(f.mix ?? null); mixes.again(); }
     const party = partyFor(f);
@@ -413,9 +427,9 @@ export function feelPage(app: App) {
   const pricks: Slider = { part: 'Bramble Thorn', key: 'pricks', name: 'Enemies hit you harder by, each Thorn', min: 0, max: 1, step: 0.01, was: THORN_PRICKS, get: () => THORN.pricks, set: value => { THORN.pricks = value; if (started) wear({ ...wish }); } };
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
   const itself = REST ? `test=rest&item=${REST}` : 'test=feel';
-  const linkOf = () => { const moved = movedText(); return `/?${itself}&feel=${textOf(feel)}${about?.at ? `&at=${about.at}` : ''}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${(group.now ? groupText(group.now) : '') === (about?.party ?? '') ? '' : `&party=${group.now ? groupText(group.now) : 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${weaving.on ? '' : '&woven=off'}${chargeLook.now === 'bar' ? '' : `&charge=${chargeLook.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${PIVOT.on ? '' : '&pivot=today'}${isMoved(pricks) ? `&pricks=${pricks.get()}` : ''}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${rhythm.map(k => (isMoved(k) ? `&${k.key}=${k.get()}` : '')).join('')}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${largeText() === (about?.large ? 'new,first' : 'before') ? '' : `&large=${largeText()}`}${dreadText() === (about?.dread ? 'new' : 'before') ? '' : `&elites=${dreadText()}`}${harderText() ? `&harder=${harderText()}` : ''}${crowdTextOf() === (about?.crowd ? 'new' : 'before') ? '' : `&crowd=${crowdTextOf()}`}${fierceText() === (about?.fierce ? 'new' : 'before') ? '' : `&fierce=${fierceText()}`}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${FROM.part === (about?.from ?? 'early') ? '' : `&from=${FROM.part}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${sourceText() ? `&source=${sourceText()}` : ''}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?${itself}&feel=${textOf(feel)}${about?.at ? `&at=${about.at}` : ''}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${(group.now ? groupText(group.now) : '') === (about?.party ?? '') ? '' : `&party=${group.now ? groupText(group.now) : 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${weaving.on ? '' : '&woven=off'}${chargeLook.now === 'bar' ? '' : `&charge=${chargeLook.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${PIVOT.on ? '' : '&pivot=today'}${isMoved(pricks) ? `&pricks=${pricks.get()}` : ''}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${rhythm.map(k => (isMoved(k) ? `&${k.key}=${k.get()}` : '')).join('')}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${largeText() === (about?.large ? 'new,first' : 'before') ? '' : `&large=${largeText()}`}${dreadText() === (about?.dread ? 'new' : 'before') ? '' : `&elites=${dreadText()}`}${harderText() ? `&harder=${harderText()}` : ''}${crowdTextOf() === (about?.crowd ? 'new' : 'before') ? '' : `&crowd=${crowdTextOf()}`}${fierceText() === (about?.fierce ? 'new' : 'before') ? '' : `&fierce=${fierceText()}`}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${FROM.part === (about?.from ?? 'early') ? '' : `&from=${FROM.part}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${sourceText() ? `&source=${sourceText()}` : ''}${aggroText() ? `&aggro=${aggroText()}` : ''}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${signText() ? `&signs=${signText()}` : ''}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0, told: (() => void) | null = null;
-  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, group: group.now ? groupText(group.now) : 'none', sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.much, charge: chargeLook.now, reacts: reactText() || 'as in the game', elements: stackText() || 'as in the game', numbers: sourceText() || 'as in the game', counts: SHOWN.on ? 'symbols' : 'none', tiers: rankMoves() || 'as in the game', newEnemies: remadeText(), seamantis: largeText(), wartlock: crowdTextOf(), elites: dreadText(), harder: HARDER.much, tollstorm: fierceText(), shows: waysText(), mix: mixText() || 'as in the game' }));
+  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, group: group.now ? groupText(group.now) : 'none', sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.much, charge: chargeLook.now, reacts: reactText() || 'as in the game', elements: stackText() || 'as in the game', numbers: sourceText() || 'as in the game', aggro: aggroLook.way, counts: SHOWN.on ? 'symbols' : 'none', tiers: rankMoves() || 'as in the game', newEnemies: remadeText(), seamantis: largeText(), wartlock: crowdTextOf(), elites: dreadText(), harder: HARDER.much, tollstorm: fierceText(), signs: `${SIGNS.look}, ${SIGNS.tries}`, shows: waysText(), mix: mixText() || 'as in the game' }));
   const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
   // How many stacks an enemy has, over its head, as in the game. Whoever opens the page always finds them on.
   const countRow = row('Stacks over their heads', ...[true, false].map(on => pressed(button(on ? 'Symbols that fill up' : 'None', () => { SHOWN.on = on; mark(); remember(); }), () => SHOWN.on === on))).part;
@@ -427,7 +441,7 @@ export function feelPage(app: App) {
   fights.append(spreadKnobs(remember, tiers => { const kind = kinds[Math.floor(Math.random() * kinds.length)]!; meet({ ...crowd, foes: tiers.map(rank => ({ kind, rank })), boss: null }); }).element);
   fresh.after(remadeKnobs('all', remember));
   const elites = row('Meet the Elite of', ...ELITES.map(kind => pressed(button(plainOf(kind).one, () => { useDread(true); meet(crowdOf(`${kind}.elite,imp.veteran*2`)!); }), () => crowd.foes[0]?.kind === kind))).part;
-  const scarier = dreadKnobs(remember, elites, row('Elites and above', ...([['Scarier', true], ['As in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { useDread(on); meet(crowd); }), () => DREAD.on === on))).part); scarier.open = true;
+  const scarier = dreadKnobs(remember, elites, row('Elites and above', ...([['Scarier', true], ['As in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { useDread(on); meet(crowd); }), () => DREAD.on === on))).part, row('Light around the Bellstilt’s petals', ...CHARMS.map((says, i) => pressed(button(says, () => { CHARM.look = i; remember(); }), () => CHARM.look === i))).part); scarier.open = true;
   const howCrowd = () => row('In which world', ...([['Multiplayer: harder', true], ['Solo: as in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { CROWD.on = on; meet({ ...crowdOf('wartlock')! }); }), () => CROWD.on === on && crowd.boss === 'wartlock'))).part;
   // In a section of its own as well, because two of the three only come after a while.
   const starts = row('Start one now', ...STARTS.map(([says, act]) => button(says, () => { if (!CROWD.on || crowd.boss !== 'wartlock') { CROWD.on = true; meet({ ...crowdOf('wartlock')! }); } CROWD.next = act; }))).part;
@@ -442,6 +456,11 @@ export function feelPage(app: App) {
   const fierceStarts = row('Start one now', ...FIERCE_STARTS.map(([says, act]) => button(says, () => { if (!FIERCE.on || crowd.boss !== 'bellwether') { useFierce(true); meet({ ...crowdOf('bellwether')! }); } FIERCE.next = act; }))).part;
   fights.append(fierceKnobs(remember, howFierce()));
   fights.append(threadKnobs(remember).element);
+  // How an enemy shows that it is stronger or weaker for now. It is only there for its own entry.
+  const signs = document.createElement('div');
+  signs.append(row('How they show it', ...(Object.keys(SIGN_LOOKS) as SignLook[]).map(look => pressed(button(SIGN_LOOKS[look], () => { SIGNS.look = look; mark(); remember(); }), () => SIGNS.look === look))).part,
+    row('Who shows it', ...(Object.keys(SIGN_TRIES) as SignTry[]).map(tries => pressed(button(SIGN_TRIES[tries], () => { SIGNS.tries = tries; mark(); remember(); }), () => SIGNS.tries === tries))).part);
+  let first = true; let there = false; marks.push(() => { const on = about?.id === 'signs'; if (on !== there) { there = on; SIGNS.tries = !on ? 'fight' : first && query.has('signs') ? SIGNS.tries : 'mixed'; if (on) first = false; } });
   marks.push(() => ranks.shows([tierOf(crowd.foes.length ? Math.max(...crowd.foes.map(foe => foe.rank)) : rank)]));
   /** The elements that patches turn things into now. */
   const sewnElements = () => (feel.board ? sewnBoard(feel.board).pieces.flatMap(p => pieceOf(p.item)?.turns ?? []) : ELEMENT_IDS.filter(e => feel.turns?.includes(`${e}.weapon`)));
@@ -494,7 +513,9 @@ export function feelPage(app: App) {
   section({ id: 'fierce-starts', name: 'The Tollstorm', side: 'left', after: 'todo', element: inside(howFierce(), fierceStarts) }); marks.push(() => hideSection('fierce-starts', !about?.fierce));
   section({ id: 'dread', name: 'Scarier Elites', side: 'left', after: 'todo', element: inside(scarier) }); marks.push(() => hideSection('dread', !about?.dread || about.id === 'stronghold'));
   section({ id: 'harder', name: 'Harder enemies', side: 'left', after: 'todo', element: inside(howHard, harder.element) }); marks.push(() => hideSection('harder', !about?.harder));
+  section({ id: 'signs', name: 'Stronger and weaker', side: 'left', after: 'todo', element: signs }); marks.push(() => hideSection('signs', about?.id !== 'signs'));
   section({ id: 'sources', name: 'Damage numbers', side: 'left', after: 'todo', element: sourceTry(app, { marks, mark, pressed }, () => remember(), () => befriend(2)) }); marks.push(() => hideSection('sources', about?.id !== 'damage-sources' && !sourceText()));
+  section({ id: 'aggro', name: 'Who has aggro', side: 'left', after: 'todo', element: aggro.element }); marks.push(() => hideSection('aggro', about?.id !== 'aggro' && !aggroText()));
   section({ id: 'group', name: 'Your group', side: 'left', after: 'fierce-starts', element: group.element });
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, slows, knobs.element) });
   foot(sends.element); told = sends.again;

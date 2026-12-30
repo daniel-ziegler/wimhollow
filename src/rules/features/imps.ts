@@ -1,6 +1,7 @@
 // Imps and other small enemies: how they wander, chase, pounce and get hurt. combat.ts runs them, and other features
 // can call spawnFoe(). Each kind has its numbers, and behavior of its own, in kinds/. Imps were first, so "imp" here means any kind.
 // They live only in memory, because they move all the time. After a restart there are new ones.
+import { STUNNED } from './stopped';
 import type { Adventure } from '../adventure';
 import { PLAYER_RADIUS, STEP_MS, WALK_SPEED } from '../config';
 import type { Thing } from '../things';
@@ -345,7 +346,7 @@ export class Imps {
     const special = dead ? null : own.struck?.(imp, angle, imp.state, blow, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? null;
     if (special) { if (special !== true) this.set(imp, special); return took; }
     // Whoever hits it from behind stays behind it.
-    if (!turnsSlowly(imp)) imp.facing = angle + Math.PI;
+    if (!turnsSlowly(imp) && !own.keepsLooking) imp.facing = angle + Math.PI;
     imp.mad = maddened;
     imp.barrier = null;
     this.set(imp, dead ? 'dead' : 'hurt');
@@ -377,10 +378,13 @@ export class Imps {
   /** Holds it on the spot. Returns false for one that was stunned a moment ago. rests: how long after the last one it can be stunned by this, if it isn't as usual. */
   stun(imp: Imp, ms: number, rests?: number): boolean {
     const { now } = this.adventure;
+    // `rests` comes only with lightning, which stuns by itself every few hits.
+    if (rests !== undefined && kindOf(imp).finishes?.has(imp.state)) return false;
     if (imp.state === 'dead' || imp.state === 'sprout' || now < (rests === undefined ? imp.stun.again : imp.stun.over + rests)) return false;
     imp.stun = { ms, again: now + ms + STUN_AGAIN, over: now + ms };
     imp.vx = imp.vz = 0; imp.barrier = null; imp.thrown = undefined;
     this.set(imp, 'stunned');
+    for (const stops of STUNNED) stops(this.adventure, imp);
     return true;
   }
 
@@ -589,7 +593,8 @@ export class Imps {
       // On trial, see kinds/harder.ts: while it winds up, it aims at where people are running to.
       const leads = who && HARDER.much && isWinding(imp.state) ? this.ahead(imp, who, leadsBy(Math.min(5, imp.rank))) : null;
       if (own.think(imp, {
-        adventure, t, who, goal, quick, size: power?.size ?? 1, reach: power?.reach ?? 1, haste: (power?.haste ?? 1) * ((isWinding(imp.state) ? imp.held : imp.heavy) ?? 1), full: fullHealth(own, imp, adventure.gear), go: (speed, angle) => go(speed * quick, angle), slow, turn, to: at => to(leads && at === who ? leads : at), set: state => { if (!this.waits(imp, state)) this.set(imp, state); }, far: at => far(imp, at),
+        adventure, t, who, goal, quick, size: power?.size ?? 1, reach: power?.reach ?? 1, haste: (power?.haste ?? 1) * ((isWinding(imp.state) ? imp.held : imp.heavy) ?? 1), full: fullHealth(own, imp, adventure.gear), go: (speed, angle) => go(speed * quick, angle), slow, turn, to: at => to(leads && at === who ? leads : at), // Its own blow can stun it, when it lands on a shield. Then it stays so.
+        set: state => { if (imp.state !== 'stunned' && !this.waits(imp, state)) this.set(imp, state); }, far: at => far(imp, at),
         may: p => this.canFight(imp, p), strikes: p => this.strikes(p, now - SEEN_LATE), keeps: p => this.keeps(imp, p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, blow: damage => vigorOf(imp, now) * blowOf(own, damage, adventure.gear),
         hurt: (p, damage, push) => this.hurt(p, imp, vigorOf(imp, now) * blowOf(own, damage, adventure.gear), to(p), push),
         kin: this.parts(imp), split: form => this.split(imp, form), leave: () => { this.all.delete(imp.id); },

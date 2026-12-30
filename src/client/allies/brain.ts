@@ -11,7 +11,6 @@ import { wornBy } from '../../rules/features/gear';
 import { BOSS_IDS, grudgesOf, TAUNT, TOAD_ID } from '../../rules/features/grudges';
 import { livens } from '../../rules/features/healing';
 import { fullHealth, isWinding, kindOf, threatOf } from '../../rules/features/kinds';
-import { ARMY } from '../../rules/features/kinds/conkerer';
 import { halfOf } from '../../rules/features/kinds/prismhorn';
 import { SHUT } from '../../rules/features/kinds/thistlurk';
 import { isNetted } from '../../rules/features/nets';
@@ -28,7 +27,7 @@ import { isShield } from '../../rules/items';
 import type { Role, Skill } from './roles';
 import type { Threat, Threats } from './threats';
 import { stageOf } from '../../rules/features/isles';
-import { isStraight, wayTo } from './way';
+import { beside, isStraight, wayTo } from './way';
 
 /** How somebody plays. Times are in milliseconds. */
 export interface Play {
@@ -53,7 +52,7 @@ export function foesIn(adventure: Adventure, sleepers: boolean): Foe[] {
   for (const imp of impsIn(adventure).values()) {
     if (imp.state === 'dead' || imp.state === 'sprout' || (imp.rests && !sleepers)) continue;
     const kind = kindOf(imp), full = fullHealth(kind, imp, adventure.gear), left = imp.hp / full;
-    const worth = (SUPPORTERS.has(imp.kind) ? 3 : 0) + (imp.kind === 'thistlurk' && imp.form === SHUT ? -3 : 0) + (imp.kind === 'prismhorn' && halfOf(imp.form) ? 3 : 0) + (imp.kind === 'conkerer' && imp.form === ARMY ? 1.5 : 0) + (imp.state === 'swell' || imp.state === 'tired' || imp.state === 'dizzy' ? 1.2 : 0) + (1 - left) * 1.5;
+    const worth = (SUPPORTERS.has(imp.kind) ? 3 : 0) + (imp.kind === 'thistlurk' && imp.form === SHUT ? -3 : 0) + (imp.kind === 'prismhorn' && halfOf(imp.form) ? 3 : 0) + (imp.state === 'swell' || imp.state === 'tired' || imp.state === 'dizzy' ? 1.2 : 0) + (1 - left) * 1.5;
     all.push({ id: imp.id, x: imp.x, z: imp.z, radius: kind.target, body: kind.radius + 0.3, facing: imp.facing, target: imp.target, boss: false, left, might: threatOf(imp, adventure.gear), worth, awake: imp.target !== null || !!imp.rests || left < 1 });
   }
   const toad = toadOf(adventure);
@@ -114,7 +113,7 @@ export class Ally {
     if (isDown(adventure, me)) { this.dash = 0; this.returns = !!stageOf(adventure); return; }
     if (this.returns && far(me, leader) < 6) this.returns = false;
     const fighting = foes.filter(f => f.awake && far(f, me) < NEAR && (far(f, leader) < NEAR + 5 || f.target === me.id));
-    if (!this.returns && far(me, leader) > (fighting.length ? GONE : LOST)) { const at = adventure.land.nearestFree(leader.x + (this.nth % 2 ? 1.4 : -1.4), leader.z + 1); if (far(at, leader) < 4) adventure.moveTo(me, at.x, at.z); return; }
+    if (!this.returns && far(me, leader) > (fighting.length ? GONE : LOST)) { const at = beside(adventure.land, leader, this.nth); adventure.moveTo(me, at.x, at.z); return; }
     if (this.dash) {
       world.receive(me, ++this.seq, [{ dx: Math.sin(this.dashWay), dz: Math.cos(this.dashWay), dash: this.dash }], me.face ?? me.facing);
       this.dash = this.dash < DASH.steps.length ? this.dash + 1 : 0;

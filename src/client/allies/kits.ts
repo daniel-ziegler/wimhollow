@@ -6,7 +6,7 @@ import { lay, liftPockets } from '../../rules/features/patchwork';
 import type { Player } from '../../rules/world';
 
 /** By level, and by what the place is called (roles.ts). */
-const KITS: { readonly [L in 5 | 7 | 10]: { readonly [place: string]: readonly Row[] } } = {
+export const KITS: { readonly [L in 5 | 7 | 10]: { readonly [place: string]: readonly Row[] } } = {
   5: {
     Tank: [['acorn_shield', 3, 1, 3], ['leather_boots', 2, 4, 0], ['blue_pendant', 2, 0, 3], ['quilted_heart', 3, 6, 2], ['bluebell', 4, 0, 1], ['knife_patch', 2, 1, 2], ['cloth_heart', 3, 5, 1], ['healing_patch', 2, 2, 2], ['fire_patch', 3, 0, 1]],
     Healer: [['bloom_staff', 4, 2, 2], ['leather_boots', 2, 0, 0], ['blue_pendant', 1, 3, 1], ['life_patch', 3, 2, 0], ['quick_feather', 5, 2, 2], ['kettle_drum', 2, 3, 2], ['quilted_heart', 2, 2, 0], ['bluebell', 5, 3, 2]],

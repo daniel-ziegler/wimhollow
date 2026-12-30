@@ -13,6 +13,7 @@ import { LANDS, WORLDS } from '../src/rules/lands';
 import { manages, secondsFor } from '../src/rules/hardness';
 import { BLOW, isGood, judge, ORES, PICK_IDS, PICKS, sweetFor, workOf as hit, type Ore } from '../src/rules/mining';
 import { FROM } from '../src/rules/professions';
+import type { Thing } from '../src/rules/things';
 import { World } from '../src/rules/world';
 
 const map = LANDS[WORLDS.divided]();
@@ -76,3 +77,23 @@ it('takes as long on trial as its rule says, with every tool, for somebody with 
   }), PICKS[pick].level, ORES[ore].tier);
   expect([cuts('axe_stone', 'oak'), cuts('axe_stone', 'oak', true), cuts('axe_stone', 'redwood', true)]).toEqual([false, true, false]);
 });
+
+it('never lets a rare tree stand twice in the same place, whether people had it or it got away', () => {
+  let now = 1e12, seed = 7; const heard: object[] = [], things = new Map<number, Thing>(), notes = new Map<string, unknown>();
+  // What is saved is all that the second world knows.
+  const open = (saved: typeof NEW_ADVENTURE) => { const world = new World(map); return { world, adventure: new Adventure(world, saved, { now: () => now, random: () => (seed = (seed * 16807) % 2147483647) / 2147483647, cleared: () => {}, tell: m => { heard.push(m); }, keep: { thing: t => { things.set(t.id, structuredClone(t)); }, thingGone: id => { things.delete(id); }, bag: () => {}, recipe: () => {}, note: (key, value) => { notes.set(key, structuredClone(value)); } } }, false, true, true) }; };
+  let { world, adventure } = open(NEW_ADVENTURE); prepareGathering(adventure);
+  const run = (ms: number) => { for (let t = 0; t < ms; t += 1000) { now += 1000; adventure.step(); } }, of = (wood: string) => [...adventure.thingsOf('rare_tree')].filter(t => t.state.wood === wood);
+  let ada = world.join('Ada', 0); adventure.joined(ada); adventure.give(ada, { axe_night: 1 });
+  for (const wood of ['golden', 'moon', 'ember']) for (const wins of [false, true]) {
+    const tree = of(wood).at(-1)!, old = { x: tree.x, z: tree.z }, others = new Set(of(wood).filter(t => t !== tree).map(t => t.id)), at = adventure.land.nearestFree(tree.x + 1.2, tree.z), strike = () => { adventure.moveTo(ada, at.x, at.z); adventure.receive(ada, { t: 'ask', feature: 'chopping', ask: { tree: -tree.id, off: 0, long: 500 } }); };
+    heard.length = 0; strike(); expect([wood, JSON.stringify(heard).includes('"fades"')]).toEqual([wood, true]);
+    if (wins) { for (let i = 0; i < 20 && adventure.things.has(tree.id); i++) { run(1000); strike(); } expect([wood, of(wood).length]).toEqual([wood, 2]); }
+    else { run(40_000); const said = heard.map(m => JSON.stringify(m)).filter(m => m.includes('"fled":-')); expect([said.length, said.some(m => /"(x|z|to)"/.test(m))]).toEqual([1, false]); }
+    if (wins && wood === 'moon') { ({ world, adventure } = open({ ...NEW_ADVENTURE, things: [...things.values()], nextThing: Math.max(...things.keys()) + 1, notes: [...notes] } as typeof NEW_ADVENTURE)); ada = world.join('Ada', 0); adventure.joined(ada); adventure.give(ada, { axe_night: 1 }); }
+    if (wins) run(32 * 60_000);
+    const next = of(wood).filter(t => !others.has(t.id));
+    expect([wood, wins, of(wood).length, next.length]).toEqual([wood, wins, 3, 1]);
+    expect(Math.hypot(next[0]!.x - old.x, next[0]!.z - old.z)).toBeGreaterThan(30);
+  }
+}, 60_000);
