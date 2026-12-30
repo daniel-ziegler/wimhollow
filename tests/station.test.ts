@@ -1,4 +1,5 @@
 // The cooking station: it grows only for its price, keeps its step in the bag, and never loses or doubles what goes into it.
+import { setGathering } from '../src/rules/gathers';
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { TEACHES } from '../src/rules/cooks';
@@ -113,6 +114,7 @@ it('makes a boosted dish likelier for a flip at the right moment only, and by it
 });
 it('lets people pick one knack at a big level, only once they are there, and takes a Gem fruit for each swap', () => {
   const s = at(1, { glow_gem: 1 }), pick = (id: string) => { s.adventure.receive(s.ada, { t: 'ask', feature: 'knacks', ask: { pick: id } as never }); return [...pickedBy(s.adventure, s.ada)]; };
+  setGathering(s.adventure, true);
   expect(pick('tailwind')).toEqual([]);
   setLearned(s.adventure, s.ada, 'gathering', FROM.gathering[3]!);
   expect([pick('tailwind'), pick('full_chain'), pick('tailwind'), s.bag()]).toEqual([['tailwind'], ['tailwind'], ['tailwind'], { glow_gem: 1 }]);

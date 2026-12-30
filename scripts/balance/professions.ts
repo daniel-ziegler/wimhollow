@@ -17,6 +17,7 @@ import { treesOf } from '../../src/rules/chopping';
 import { mining } from '../../src/rules/features/mining';
 import { wildCrops } from '../../src/rules/features/wild-crops';
 import { listItems, RECIPES, recipesOf, type ItemId } from '../../src/rules/items';
+import { setGathering } from '../../src/rules/gathers';
 import { LANDS, WORLDS } from '../../src/rules/lands';
 import { cropTeaches, FIND_TEACHES, FIRST_OF_KIND, FROM, beatOf, chainAfter, flies, KNACK, levelAt, luckFrom, paceFrom, ROCK_TEACHES, TREE_TEACHES, WELL_TEACHES, wideFrom, yieldFrom, type Craft, type KnackId } from '../../src/rules/professions';
 import { STATION } from '../../src/rules/station';
@@ -28,7 +29,7 @@ const SHARE = 1 / 4, AROUND = 1.3, LOOKS = 1.5, STRAY = 90, WHOLE = 0.5, WELL = 
 const luck = random(11), off = () => { const u = Math.max(1e-6, luck()), v = luck(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v) * STRAY; };
 const land = LANDS[WORLDS.divided]();
 const adventure = new Adventure(new World(land as never), NEW_ADVENTURE, { now: () => 1e12, random: random(5), ...quiet() } as never, true, true);
-adventure.remember('guide:step', 99); adventure.remember('seamantis:back', 1); adventure.remember('cook:any', true);
+setGathering(adventure, true); adventure.remember('guide:step', 99); adventure.remember('seamantis:back', 1); adventure.remember('cook:any', true);
 gathering.open!(adventure); wildCrops.open!(adventure); mining.open!(adventure);
 for (let i = 0; i < 4000; i++) { wildCrops.step!(adventure, 0.1 as never); finds.step!(adventure, 0.1 as never); }
 

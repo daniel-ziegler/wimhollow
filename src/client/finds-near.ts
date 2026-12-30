@@ -8,7 +8,7 @@ import { far } from '../rules/numbers';
 import { seesFrom } from '../rules/professions';
 import type { Thing } from '../rules/things';
 import type { Game } from './game';
-import { hasKnack, learned } from './skills';
+import { hasKnack, learned, trial } from './skills';
 
 export interface Find { x: number; z: number; name: string; icon: 'sprig' | 'cache' | 'nugget' | 'birch' | 'golden' | 'moon_tree' | 'ember_pine'; /** Beyond the small map, where a Sixth sense points. */ sensed?: true }
 /** The map asks ten times a second, and this looks at all that lies in the world, so it only looks again this often, in milliseconds. */
@@ -25,7 +25,7 @@ function nameOf(thing: Thing): string | null {
 }
 export function findsNear(game: Game): readonly Find[] {
   const now = performance.now();
-  if (!game.gear || !game.me) return [];
+  if (!game.gear || !game.me || !trial.on) return [];
   if (of === game && now - at < EVERY) return seen;
   at = now; of = game;
   const sees = seesFrom(learned.gathering), senses = hasKnack('sixth_sense'), { shown } = game.me;

@@ -45,8 +45,6 @@ const DOWN = 'chopping:down';
 /** The trees whose stump people took away. Saved too. They stay in the land's list of felled ones, and never in DOWN. */
 const BARE = 'chopping:bare';
 
-/** Whether a world has its rare trees. Saved too. */
-const RARE = 'chopping:rare';
 
 interface Part { blows: number; perfects: number; work: number }
 interface Cut { work: number; at: number; parts: Map<string, Part> }
@@ -145,6 +143,14 @@ function regrow(adventure: Adventure) {
 /** Only for pages made for trying: trees that are down come back this much sooner, in milliseconds. */
 export function hastenTrees(adventure: Adventure, ms: number) { const { down } = stateOf(adventure); for (const [id, until] of down) down.set(id, until - ms); }
 
+/** The rare trees, only where gathering is on trial. */
+export function layRareTrees(adventure: Adventure) {
+  for (const [wood, spots] of Object.entries(rareTreeSpots(adventure))) for (const { x, z } of spots) {
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) adventure.clearGround(x + dx, z + dz);
+    adventure.add('rare_tree', x, z, { wood });
+  }
+}
+
 export const chopping: Feature = {
   gear: true,
   open(adventure) {
@@ -158,14 +164,6 @@ export const chopping: Feature = {
     const { bare } = stateOf(adventure), stands = [...bare].filter(id => !land.felled.has(id));
     if (stands.length) { for (const id of stands) bare.delete(id); adventure.remember(BARE, [...bare]); }
     clearPuzzles(adventure);
-    // Once for each world, also for one that people play in already.
-    if (!adventure.recall(RARE)) {
-      for (const [wood, spots] of Object.entries(rareTreeSpots(adventure))) for (const { x, z } of spots) {
-        for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) adventure.clearGround(x + dx, z + dz);
-        adventure.add('rare_tree', x, z, { wood });
-      }
-      adventure.remember(RARE, true);
-    }
   },
   joined(adventure, player) { tell(adventure, { work: [...stateOf(adventure).trees].map(([id, t]) => [id, short(t.work)]) }, player); tell(adventure, { bare: [...stateOf(adventure).bare] }, player); },
   left(adventure, player) { stateOf(adventure).people.delete(player.id); },

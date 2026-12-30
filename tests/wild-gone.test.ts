@@ -43,7 +43,7 @@ it('lets a friend who comes late make the first sword and the first dish when ev
   // Each pick gives a seed, the second of a kind too, and all of it stays gone.
   const [one, two] = [...adventure.thingsOf('wild_heartbeet')];
   w.use(ada, one!.id); w.use(ada, two!.id);
-  expect(adventure.bag(ada)).toMatchObject({ heartbeet: 2, heartbeet_seed: 2 });
+  expect(adventure.bag(ada)).toMatchObject({ heartbeet: 4, heartbeet_seed: 2 });
   for (const item of ['gem_seed', 'glowcap', 'edelweiss'] as const) for (const t of w.lying(item)) { adventure.take(ada, adventure.bag(ada)); w.use(ada, t.id); }
   for (const kind of WILD_KINDS) for (const t of [...adventure.thingsOf(kind)]) { adventure.take(ada, adventure.bag(ada)); w.use(ada, t.id); }
   adventure.remember(`cook:${adventure.key(ada)}`, 'done'); adventure.remember('cooking:skill:' + adventure.key(ada), { learned: 0, made: ['dewberry_compote'] });
@@ -76,10 +76,9 @@ it('lets a friend who comes late make the first sword and the first dish when ev
   expect(farmStep(adventure, ben)).toBe('cook');
   w.wait(10 * 60_000, 1000);
   expect(wild().map(t => t.kind)).toEqual(['wild_dewberry', 'wild_dewberry', 'wild_dewberry']);
-  // Someone who has only begun gets one from each.
-  for (const t of wild()) w.use(ben, t.id);
+  for (const t of wild().slice(0, 2)) w.use(ben, t.id);
   w.wait(10 * 60_000, 1000);
-  expect(wild()).toHaveLength(0);
+  expect(wild()).toHaveLength(1);
   const fire = adventure.add('cooking_fire', ben.x + 1.2, ben.z);
   adventure.receive(ben, { t: 'ask', feature: 'cooking', ask: { fire: fire.id, mix: ['dewberry', 'dewberry', 'dewberry'] } });
   w.wait(COOK_MS + 1000);

@@ -595,8 +595,7 @@ describe('food', () => {
       return [crops.glowcap / rounds, crops.heartbeet / rounds / row.length] as const;
     };
     const [ground, bed] = reap(false), [moreGround, moreBed] = reap(true);
-    // So many glowcaps raise their gathering level, which brings more of them, in both rows alike.
-    expect(ground).toBeGreaterThanOrEqual(1);
+    expect(ground).toBe(1);
     for (const more of [moreGround - ground, moreBed - bed]) { expect(more).toBeGreaterThan(0.12); expect(more).toBeLessThan(0.28); }
   });
 });

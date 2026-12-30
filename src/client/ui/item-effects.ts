@@ -1,6 +1,6 @@
 // What every item that isn't a patch does, as data for effect.ts: weapons with their combo and right click, boots, pendants, food, tools, and where materials come from.
 // As in effects.ts there are no texts here. Numbers, sources and tools are read from the rules, so a changed one shows by itself.
-import { AXES, BETTER as WOOD_FINDS, findOf, axeFor, RARITIES, WOOD_IDS, WOODS, type AxeId } from '../../rules/chopping';
+import { AXES, BETTER as WOOD_FINDS, findOf, axeFor, RARITIES, WOOD_IDS, WOODS, isRare, type AxeId, type Wood } from '../../rules/chopping';
 import { rightOf } from '../../rules/clicks';
 import { AT_HOME, HOME_IDS, HOMES, STARLIT, TRINKETS, type HomeId, type TrinketId } from '../../rules/planters';
 import { cropFrom, cropInfo, lovesShade, CROP_IDS, PAILS, RAIN_CHAIN, type PailId, SICKLES, type SickleId, WATER, WILD_KINDS, WILD_CROPS, type WildKind } from '../../rules/crops';
@@ -33,7 +33,8 @@ import { HEART_KINDS } from '../../rules/features/health';
 import { FEATHER, TOLL } from '../../rules/features/tiers';
 import { spinning, turnsOf } from '../../rules/features/twirl';
 import { GUARDED, HELPING, targetOf } from '../../rules/helping';
-import { deeper, energyIn, GATHER_BAGS, isShield, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
+import { trial } from '../skills';
+import { DEEPER_GATHERING, energyIn, GATHER_BAGS, isOnTrial, isShield, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
 import { BETTER as ROCK_FINDS, CLOVER, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
 import { isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
 import { RELEASES, SPIRIT } from '../../rules/spirit';
@@ -190,17 +191,19 @@ const FIRST: { readonly [I in ItemId]?: Boss } = { ember: 'wartlock', living_thr
 const bare = (name: string) => name.replace(/^the /, '');
 const rock = (ore: Ore) => ({ name: `${ORES[ore].name.toLowerCase()}s` });
 
+/** Whether this world has such trees or rocks: some are only there where gathering is on trial. */
+const isHere = (of: Wood | Ore) => trial.on || !(isRare(of) || isOnTrial(of as ItemId));
 /** Everywhere that this comes from. */
 export function sourcesOf(item: ItemId): Source[] {
   const all: Source[] = [], lies = LIES[item];
   if (lies) all.push(lies);
   // A material that people can also craft, such as branches out of logs.
   if (lies && RECIPE_IDS.some(id => RECIPES[id].makes === item)) all.push({ from: 'bench' });
-  for (const wood of WOOD_IDS) {
+  for (const wood of WOOD_IDS.filter(isHere)) {
     const from = { name: bare(WOODS[wood].many) }, needs = axeFor(wood), found = RARITIES.find(r => [0, 0.99].some(chance => findOf(wood, r, chance) === item));
     if (WOODS[wood].gives[item]) all.push({ from, needs }); else if (found) all.push({ from, needs, rarity: found satisfies keyof typeof HOW_RARE });
   }
-  for (const ore of Object.keys(ORES) as Ore[]) {
+  for (const ore of (Object.keys(ORES) as Ore[]).filter(isHere)) {
     if (ORES[ore].gives[item]) all.push({ from: rock(ore) });
     for (const rarity of ['rare', 'epic'] as const) if ((OUT_OF_ROCKS[ore][rarity] as ItemId) === item) all.push({ from: rock(ore), rarity });
   }
@@ -217,12 +220,12 @@ export function sourcesOf(item: ItemId): Source[] {
 // ---- everything else ----
 
 const pick = (id: PickId): Effect[] => [
-  { does: { k: 'use', use: 'breaks', names: (Object.keys(ORES) as Ore[]).filter(ore => ORES[ore].level <= PICKS[id].level).map(ore => rock(ore).name) } },
+  { does: { k: 'use', use: 'breaks', names: (Object.keys(ORES) as Ore[]).filter(ore => isHere(ore) && ORES[ore].level <= PICKS[id].level).map(ore => rock(ore).name) } },
   { when: 'perfect', does: { k: 'use', use: 'ring' } },
   ...(id === 'pick_stone' ? [] : [{ does: stat('blows', PICKS[id].blows / PICKS.pick_stone.blows - 1) }, { does: stat('window', PICKS[id].steady - 1) }, { does: stat('rare', ROCK_FINDS.rare.pick[id] - 1) }] satisfies Effect[]),
 ];
 const axe = (id: AxeId): Effect[] => [
-  { does: { k: 'use', use: 'cuts', names: WOOD_IDS.filter(wood => WOODS[wood].level <= AXES[id].level).map(wood => bare(WOODS[wood].many)) } },
+  { does: { k: 'use', use: 'cuts', names: WOOD_IDS.filter(wood => isHere(wood) && WOODS[wood].level <= AXES[id].level).map(wood => bare(WOODS[wood].many)) } },
   { when: 'perfect', does: { k: 'use', use: 'light' } },
   ...(id === 'axe_stone' ? [] : [{ does: stat('bite', AXES[id].bite - 1) }, { does: stat('window', AXES[id].steady - 1) }, { does: stat('rare', WOOD_FINDS.rare.axe[id] - 1) }] satisfies Effect[]),
   ...(AXES[id].twice ? [{ when: 'perfect', does: stat('bite', AXES[id].twice) } satisfies Effect] : []),
@@ -253,7 +256,7 @@ const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   whet_amber: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_amber')], whet_silver: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_silver')],
   planter: () => [use('holds', { many: 1 }), use('safe')], garden_plot: () => [use('holds', { many: 4 }), use('safe')], planter_row: () => [use('holds', { many: 3 }), use('safe')], long_planter: () => [use('holds', { many: 6 }), use('safe')], shade_cover: () => [use('shades'), use('sunless')], rain_chain: () => [use('catches'), use('mornings', { many: RAIN_CHAIN.mornings })], cooking_fire: () => [use('cooks', { many: POT }), use('shared')], stone_wall: () => [use('builds', { names: ['stone walls', 'gates'] })], lantern: () => [use('shines')], spirit_lamp: () => [use('wards'), use('kept')],
   ...PARTS, reed_cloth: () => [use('woven')], heirloom_seed: () => [use('golden'), { does: stat('starlit', STARLIT.golden / STARLIT.chance - 1) }],
-  recipe_book: () => [use('reads')], homeward_button: () => [use('home', { many: HOMEWARD.goes / 1000 }), use('kept')], deeper_backpack: () => [use('spaces', { many: deeper() })], gather_bag: () => [use('gathers', { many: GATHER_BAGS.gather_bag })], gather_bag_amber: () => [use('gathers', { many: GATHER_BAGS.gather_bag_amber })], gather_bag_silver: () => [use('gathers', { many: GATHER_BAGS.gather_bag_silver })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
+  recipe_book: () => [use('reads')], homeward_button: () => [use('home', { many: HOMEWARD.goes / 1000 }), use('kept')], deeper_backpack: () => [trial.on ? use('bags', { many: DEEPER_GATHERING }) : use('spaces', { many: 9 })], gather_bag: () => [use('gathers', { many: GATHER_BAGS.gather_bag })], gather_bag_amber: () => [use('gathers', { many: GATHER_BAGS.gather_bag_amber })], gather_bag_silver: () => [use('gathers', { many: GATHER_BAGS.gather_bag_silver })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
   pail: () => waters('pail'), pail_lily: () => waters('pail_lily'),
 };
 

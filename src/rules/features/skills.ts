@@ -1,6 +1,7 @@
 // What people have learned about gathering and farming, from each tree, rock, crop and find. Cooking keeps its own beside the dishes that someone has made (skillOf in cooking.ts). The levels are in rules/professions.ts.
 import type { Adventure, Note } from '../adventure';
 import { FIRST_OF_KIND, isKnack, KNACKS, levelAt, type Craft, type KnackId } from '../professions';
+import { isGathering } from '../gathers';
 import type { Player } from '../world';
 
 export type Learning = Exclude<Craft, 'cooking'>;
@@ -38,7 +39,9 @@ export function pickedBy(adventure: Adventure, player: Player): KnackId[] { cons
 export const keepPicked = (adventure: Adventure, player: Player, picked: readonly KnackId[]) => adventure.remember(knacksOf(adventure, player), picked.length ? [...picked] : null);
 /** The points of any profession. Cooking keeps its own, see skillOf in cooking.ts. */
 export const pointsOf = (adventure: Adventure, player: Player, craft: Craft) => (craft === 'cooking' ? Number((adventure.recall(`cooking:skill:${adventure.key(player)}`) as Partial<Known> | undefined)?.learned) || 0 : learnedOf(adventure, player, craft));
+/** Gathering is a profession only where it is on trial. */
+export const isOpen = (adventure: Adventure, craft: Craft) => craft !== 'gathering' || isGathering(adventure);
 /** Whether they picked it, and are far enough for it. */
-export const hasKnack = (adventure: Adventure, player: Player, id: KnackId) => pickedBy(adventure, player).includes(id) && levelAt(KNACKS[id].craft, pointsOf(adventure, player, KNACKS[id].craft)) >= KNACKS[id].at;
+export const hasKnack = (adventure: Adventure, player: Player, id: KnackId) => pickedBy(adventure, player).includes(id) && isOpen(adventure, KNACKS[id].craft) && levelAt(KNACKS[id].craft, pointsOf(adventure, player, KNACKS[id].craft)) >= KNACKS[id].at;
 
 export const tellLearned = (adventure: Adventure, player: Player, craft: Learning) => adventure.news('knacks', { craft, learned: learnedOf(adventure, player, craft) }, player);

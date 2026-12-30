@@ -2,7 +2,7 @@
 import { bigsOf, bringsAt, CRAFT_IDS, CRAFTS, FROM, KNACK_IDS, KNACKS, levelAt, smallsText, titleOf, type Craft } from '../../rules/professions';
 import type { Game } from '../game';
 import { standingOf } from '../levels';
-import { hasKnack, learned, waiting } from '../skills';
+import { craftsHere, hasKnack, learned, waiting } from '../skills';
 import { MORE_TIPS } from './tip';
 
 const bar = (part: number) => `<i aria-hidden="true"><u style="width:${Math.round(Math.min(1, part) * 100)}%"></u></i>`;
@@ -10,7 +10,7 @@ export function levelRow(game: Game): string {
   const { level, have, needs, ready, top } = standingOf(game);
   const sign = (id: string, n: number, words: string, part: number, more = '', picks = false) => `<button type="button" class="skill ${picks ? 'picks' : ''}" data-at="${id}" data-tip="${id}" ${more} aria-label="${words}: level ${n}${picks ? ', pick a knack' : ''}"><b>${n}</b><span>${words}</span>${bar(part)}</button>`;
   const craft = (id: Craft) => { const n = levelAt(id, learned[id]), from = FROM[id][n - 1]!, next = FROM[id][n]; return sign(`${id}-level`, n, CRAFTS[id].name, next ? (learned[id] - from) / (next - from) : 1, `data-craft="${id}"`, waiting(id).length > 0); };
-  return `<div class="your-levels" role="group" aria-label="Your levels">${sign('level', level, 'Level', top || ready ? 1 : have / needs)}${CRAFT_IDS.map(craft).join('')}</div>`;
+  return `<div class="your-levels" role="group" aria-label="Your levels">${sign('level', level, 'Level', top || ready ? 1 : have / needs)}${craftsHere().map(craft).join('')}</div>`;
 }
 
 const HOW: Readonly<Record<Craft, string>> = {

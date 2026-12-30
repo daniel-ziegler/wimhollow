@@ -29,6 +29,7 @@ import { gardensLaid } from './puzzle-places';
 import { givesMore, underMoon } from './fed';
 import { noteOf, sporeFrom } from './wild-crops';
 import { atLeast, found, haulOf } from './found';
+import { isGathering } from '../gathers';
 import { hunted, timesOf } from './hunt';
 import { FIND_TEACHES } from '../professions';
 
@@ -169,6 +170,11 @@ const waiting = new WeakSet<Adventure>();
 /** What is still being laid while people play, one item in each step. All of it at once would stop the world for everyone. */
 const laying = new WeakMap<Adventure, Generator<void, void>>();
 /** Lays everything that a world still lacks. It rests after each item. */
+/** Brook flax, only where gathering is on trial. */
+export function layFlax(adventure: Adventure) {
+  if (!adventure.land.map.places) return;
+  for (const { x, z } of WIDE_LYING.brook_flax!(adventure.land, closedWithGear(adventure), hides)) adventure.add('pickup', x, z, { item: 'brook_flax' });
+}
 function* lay(adventure: Adventure): Generator<void, void> {
   // Glowcaps grow only in the Hollow. Some used to grow around the first puzzles, and saved worlds still have those.
   for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'glowcap' && inHollow(adventure.land, thing) === 0) adventure.remove(thing);
@@ -179,7 +185,7 @@ function* lay(adventure: Adventure): Generator<void, void> {
   if (left.length) { left.forEach(seed => adventure.remove(seed)); adventure.remember('gathering:gem_seed', false); }
   const { places } = adventure.land.map, lying: typeof LYING = { ...LYING, ...(adventure.gear && GEAR_LYING) };
   if (places && adventure.recall('gathering:spread') !== SPREAD) layAgain(adventure, Object.keys(lying));
-  if (places) for (const [item, spots] of Object.entries(WIDE_LYING)) lying[item as Lying] = a => spots(a.land, closedWithGear(a), hides);
+  if (places) for (const [item, spots] of Object.entries(WIDE_LYING)) if (item !== 'brook_flax') lying[item as Lying] = a => spots(a.land, closedWithGear(a), hides);
   // Gem seeds come later on the longer first trail.
   if (isIntro(adventure)) { waiting.add(adventure); delete lying.gem_seed; for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'gem_seed') adventure.remove(thing); adventure.remember('gathering:gem_seed', false); }
   const kept = places ? adventure.thingsOf('pickup') : [];
@@ -222,7 +228,7 @@ export const gathering: Feature = {
       hasTaken(adventure, player);
       // Twigs, stones, ice and gem seeds aren't worth a harvest moon.
       const many = PLANTS.has(item) ? underMoon(adventure, player, { [item]: 1 })[item]! : 1;
-      if (isSought(thing)) adventure.give(player, haulOf(adventure, player, { [item]: many * PIECES }, timesOf(adventure, player, 'plant', thing.id)));
+      if (isSought(thing) && isGathering(adventure)) adventure.give(player, haulOf(adventure, player, { [item]: many * PIECES }, timesOf(adventure, player, 'plant', thing.id)));
       else adventure.give(player, FINDS.has(item) && !RARE_LYING.includes(item) ? atLeast(adventure, player, item, many) : { [item]: many });
       if (CROP_FRUITS.has(item) && givesMore(adventure, player)) adventure.give(player, { [item]: 1 });
       justFound(adventure, player, item);

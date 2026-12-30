@@ -12,7 +12,8 @@ import { endOuting, flowOf, paceOf } from './found';
 import { askGathering, isTrying } from './gather-try';
 import { gathering, isSought } from './gathering';
 import { stepHunt, tellMark } from './hunt';
-import { hasKnack } from './skills';
+import { hasKnack, isOpen } from './skills';
+import { isGathering } from '../gathers';
 import { pick as pluck } from './wild-crops';
 import { keepPicked, pickedBy, pointsOf, tellLearned } from './skills';
 
@@ -37,7 +38,7 @@ function inPassing(adventure: Adventure, player: Player) {
 
 export const knacks: Feature = {
   gear: true,
-  joined(adventure, player) { told.delete(player); tellMark(adventure, player); player.quick = paceOf(adventure, player); adventure.news('knacks', { pace: player.quick }, player); tell(adventure, player); tellLearned(adventure, player, 'farming'); tellLearned(adventure, player, 'gathering'); },
+  joined(adventure, player) { told.delete(player); if (isGathering(adventure)) adventure.news('knacks', { trial: true }, player); tellMark(adventure, player); player.quick = paceOf(adventure, player); adventure.news('knacks', { pace: player.quick }, player); tell(adventure, player); tellLearned(adventure, player, 'farming'); if (isGathering(adventure)) tellLearned(adventure, player, 'gathering'); },
   step(adventure) {
     for (const player of adventure.players.values()) {
       const pace = paceOf(adventure, player), flow = flowOf(adventure, player), was = told.get(player) ?? NO_FLOW;
@@ -51,7 +52,7 @@ export const knacks: Feature = {
   /** { pick } with the id of a knack. The first at each level is free, and a swap costs something. */
   ask(adventure, player, { pick, ...tries }) {
     if (pick === undefined && isTrying(adventure)) { askGathering(adventure, player, tries); tell(adventure, player); return; }
-    if (!isKnack(pick)) return;
+    if (!isKnack(pick) || !isOpen(adventure, KNACKS[pick].craft)) return;
     const { craft, at } = KNACKS[pick], had = pickedBy(adventure, player), other = had.find(id => KNACKS[id].craft === craft && KNACKS[id].at === at);
     if (other === pick || levelAt(craft, pointsOf(adventure, player, craft)) < at || (other && !adventure.take(player, SWAP))) return;
     keepPicked(adventure, player, [...had.filter(id => id !== other), pick]);

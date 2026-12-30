@@ -93,7 +93,10 @@ export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const isItemId = (value: unknown): value is ItemId => typeof value === 'string' && Object.hasOwn(ITEMS, value);
 export const itemInfo = (id: ItemId): ItemInfo => ITEMS[id];
 /** The items of a world. The newer kind of gear leaves out some older ones (older-gear.ts). */
-export const itemsOf = (gear: boolean) => ITEM_IDS.filter(id => (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
+export const itemsOf = (gear: boolean, gathers = false) => ITEM_IDS.filter(id => (gathers || !isOnTrial(id)) && (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
+/** What there is only where gathering is on trial (gathers.ts). */
+const ON_TRIAL: ReadonlySet<ItemId> = new Set<ItemId>(['brook_flax', 'gather_bag', 'gather_bag_amber', 'gather_bag_silver', 'golden_wood', 'moon_wood', 'ember_wood', 'rose_quartz', 'nightglass', 'axe_rose', 'axe_night', 'pick_rose', 'pick_night']);
+export const isOnTrial = (id: ItemId) => ON_TRIAL.has(id);
 /** What people only need to have, such as the key of a boss: it works from the bag and stays with them. So it never takes a slot of the bar. */
 export const isKeepsake = (id: ItemId) => itemInfo(id).own === true;
 /** Small finds such as branches and seeds, and not a tool, weapon or key. */
@@ -128,13 +131,10 @@ export const holds = (bag: Items, wanted: Items) => listItems(wanted).every(([id
 export const SPACES = 12, STACK = 30;
 /** How many more spaces the gatherer's bag has with each Deeper Backpack, and how many backpacks count. Tobias wanted each to make both bags bigger by about 5. */
 export const DEEPER_GATHERING = 5, BACKPACKS = 3;
-let both = false;
-/** From now on each backpack makes the inventory bigger by 5 and no longer by 9. Only while people try the gatherer's bag, because everywhere else it would take spaces from whoever has backpacks already. */
-export const tryBags = (on = true) => { both = on; };
-/** How many more spaces the inventory has with each. */
-export const deeper = () => (both ? 5 : 9);
+/** How many more spaces the inventory has with each. Whoever has a gatherer's bag gets 5 there and 5 in that, and everyone else 9 as before, so that nobody loses any. */
+export const deeper = (bag: Readonly<Items>) => (gatherBagOf(bag) ? 5 : 9);
 const backpacks = (bag: Readonly<Items>) => Math.min(BACKPACKS, bag.deeper_backpack ?? 0);
-export const spacesIn = (bag: Readonly<Items>) => SPACES + deeper() * backpacks(bag);
+export const spacesIn = (bag: Readonly<Items>) => SPACES + deeper(bag) * backpacks(bag);
 
 // ---- the gatherer's bag ----
 /** The gatherer's bags and how many stacks each holds. The best one counts, and each is made from the one before it. The best comes last. */
@@ -195,7 +195,9 @@ export const RECIPE_IDS = Object.keys(RECIPES) as RecipeId[];
 /** How many of its item one craft of a recipe makes. */
 export const givesFor = (id: RecipeId): number => (RECIPES[id] as Recipe).gives ?? 1;
 export const isRecipeId = (value: unknown): value is RecipeId => typeof value === 'string' && Object.hasOwn(RECIPES, value);
+/** A recipe that makes or takes something of the trial. Nobody can learn it anywhere else. */
+export const isRecipeOnTrial = (id: RecipeId) => isOnTrial(RECIPES[id].makes) || listItems(RECIPES[id].needs).some(([item]) => isOnTrial(item));
 /** The recipes that a world can teach. */
-export const recipesOf = (gear: boolean) => RECIPE_IDS.filter(id => (gear ? !isPast(id) : !Object.hasOwn(GEAR_RECIPES, id)));
+export const recipesOf = (gear: boolean, gathers = false) => RECIPE_IDS.filter(id => (gathers || !isRecipeOnTrial(id)) && (gear ? !isPast(id) : !Object.hasOwn(GEAR_RECIPES, id)));
 /** Whether a recipe belongs to the kind of gear from before. A save may still hold it, but nobody can use it. */
 export const isPast = (id: RecipeId): boolean => SPIRIT.on && isOlder(id);

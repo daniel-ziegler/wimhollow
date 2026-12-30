@@ -3,7 +3,7 @@ import type { MarkNews } from '../../../rules/features/hunt';
 import type { FlowNews, KnackNews, PaceNews } from '../../../rules/features/knacks';
 import type { SkillNews } from '../../../rules/features/skills';
 import { bigsOf, CRAFTS, FROM, isCraft, isKnack, KNACKS, knacksAt, levelAt, NO_FLOW, OUT_TEXT, RUN_TEXT, smallsText, SWAP, titleOf, rankOf, type Craft, type KnackId } from '../../../rules/professions';
-import { hunt, learned, picked, setFlow } from '../../skills';
+import { hunt, learned, picked, setFlow, trial } from '../../skills';
 import { cookbook } from '../cooking-page';
 import { picture } from '../pictures';
 import { hearSkill } from '../skill-up';
@@ -58,10 +58,11 @@ export const knacks: StartScreen = app => {
   }, true);
   return {
     frame() { going.frame(); },
-    welcome() { picked.clear(); game.fleet = 1; setFlow(NO_FLOW); hunt.mark = null; show(null); going.draw(); },
+    welcome() { trial.on = false; picked.clear(); game.fleet = 1; setFlow(NO_FLOW); hunt.mark = null; show(null); going.draw(); },
     news(news) {
-      const now = news as unknown as SkillNews | KnackNews | PaceNews | FlowNews | MarkNews | { trial: true };
-      if ('trial' in now) { going.trial(); return; }
+      const now = news as unknown as SkillNews | KnackNews | PaceNews | FlowNews | MarkNews | { trial: boolean } | { panel: true };
+      if ('trial' in now) { trial.on = now.trial; cookbook.heard(); return; }
+      if ('panel' in now) { going.trial(); return; }
       if ('pace' in now) game.fleet = now.pace;
       else if ('flow' in now) { setFlow(now.flow); going.draw(); }
       else if ('mark' in now) hunt.mark = now.mark;

@@ -1,5 +1,5 @@
 // Round signs below your health for whoever has a knack that needs them: how many perfect blows in a row, how many things in this run, how many kinds, and how many things on this outing. In the lab also a panel to try the four ways out in the world.
-import { WAYS } from '../../../rules/features/gather-try';
+import { PLACES, WAYS } from '../../../rules/features/gather-try';
 import { bigsOf, KNACK, knacksAt, levelAt, OUT_TEXT, RUN_TEXT, type Flow, type KnackId } from '../../../rules/professions';
 import { flow, hasKnack, hunt, learned, picked } from '../../skills';
 import { picture } from '../pictures';
@@ -61,7 +61,7 @@ export function goingSigns(app: App) {
       const details = document.createElement('details'), head = document.createElement('summary');
       head.textContent = 'Gathering'; marks.push(() => { head.textContent = `Gathering, level ${level()}`; });
       details.append(head, row('Your level', ...[1, ...big].map(at => pressed(button(`${at}`, () => asks({ level: at })), () => level() === at)), button('Almost the next', () => asks({ almost: true }))).part,
-        row('All picks of one way', ...WAYS.map((name, way) => pressed(button(name, () => asks({ way })), () => has(way)))).part, row('Your outing', button(`As if you had gathered ${KNACK.out.from} things`, () => asks({ long: true }))).part);
+        row('All picks of one way', ...WAYS.map((name, way) => pressed(button(name, () => asks({ way })), () => has(way)))).part, row('Take me to', ...Object.entries(PLACES).map(([go, name]) => button(name, () => asks({ go })))).part, row('Your outing', button(`As if you had gathered ${KNACK.out.from} things`, () => asks({ long: true }))).part);
       details.open = !matchMedia('(max-width: 740px), (max-height: 500px)').matches;
       panel = document.createElement('div'); panel.className = 'gather-try'; panel.append(details); side().append(panel); mark();
     },

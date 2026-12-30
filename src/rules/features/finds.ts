@@ -21,6 +21,7 @@ import { inHollow, open, spread, type Spot } from './gathering-spots';
 import { isIntro } from './guide-steps';
 import { FIND_TEACHES } from '../professions';
 import { found, haulOf, luckOf } from './found';
+import { isGathering } from '../gathers';
 import { hunted, timesOf } from './hunt';
 import { gainXp, XP } from './levels';
 
@@ -121,7 +122,7 @@ const laying = new WeakMap<Adventure, Generator<void, void>>();
 /** One of these, by chance. */
 const oneOf = <T>(adventure: Adventure, list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(adventure.random() * list.length))]!;
 function find(adventure: Adventure, player: Player, id: number, look: string, gives: { readonly [I in ItemId]?: number }) {
-  const note = `finds:first:${look}:${adventure.key(player)}`, first = OLDEST.has(look) && !adventure.recall(note), lucky = adventure.random() < LUCKY * luckOf(adventure, player) ? luckyFind(adventure, player) : null, all: { [I in ItemId]?: number } = haulOf(adventure, player, gives, timesOf(adventure, player, 'cache', id));
+  const note = `finds:first:${look}:${adventure.key(player)}`, first = OLDEST.has(look) && !adventure.recall(note), lucky = adventure.random() < LUCKY * (isGathering(adventure) ? luckOf(adventure, player) : 1) ? luckyFind(adventure, player) : null, all: { [I in ItemId]?: number } = haulOf(adventure, player, gives, timesOf(adventure, player, 'cache', id));
   for (const [item, count] of Object.entries({ ...(first && FIRST), ...(lucky && { [lucky]: 1 }) })) all[item as ItemId] = (all[item as ItemId] ?? 0) + count!;
   if (first) adventure.remember(note, true);
   adventure.give(player, all);
