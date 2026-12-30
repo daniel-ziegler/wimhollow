@@ -15,6 +15,7 @@ import { airOf } from '../wind/wind';
 import { middleOf } from './cores';
 import { aboveYou } from '../mountain/ground';
 import type { FeatureView, Scene } from './scene';
+import { carry, share } from '../../others';
 
 /** On the body, in milliseconds: how fast it comes, how long the last of it takes to go, and how much more shows for a moment when another stack comes. tall: of a boss. */
 const BODY = { comes: 130, goes: 900, pulse: 0.22, beats: 260, tall: 2.7 };
@@ -136,11 +137,11 @@ class StackScene implements Scene {
   constructor(private readonly game: Game) {
     this.elements = elementsOf(game); this.fight = fightOf(game);
     this.elements.stacks = this.on;
-    this.elements.shines = (x, z, reach, many) => { this.lights.push({ x, z, reach, at: performance.now(), clear: 1, big: false, seed: (x * 7 + z * 13) % 6, web: Math.random() * 50, many }); };
+    this.elements.shines = (x, z, reach, many) => { this.lights.push({ x, z, reach, at: performance.now(), clear: share(), big: false, seed: (x * 7 + z * 13) % 6, web: Math.random() * 50, many }); };
     this.group.add(this.pools.mesh, this.circles.mesh);
   }
   welcome() { this.shared = []; this.mine = []; this.under.clear(); this.on.clear(); this.elements.wears.clear(); this.later.length = 0; this.lights = []; this.rests.clear(); }
-  private in(ms: number, run: () => void) { if (ms <= 0) run(); else this.later.push({ at: this.now + ms, run }); }
+  private in(ms: number, run: () => void) { if (ms <= 0) run(); else this.later.push({ at: this.now + ms, run: carry(run) }); }
   private draw(element: Element, ms: number, draw: (fx: Effects) => void) { this.elements.drawn.push({ element, ms, draw }); }
   private body([id, x, z]: Mark) { return middleOf(this.game, this.group, id, x, z) ?? { at: () => ({ x, y: 0.7, z }), front: 0 }; }
   private person(id: number) { let last = { x: 0, y: 0.75, z: 0 }; return () => { const at = this.game.people.get(id)?.shown; if (at) last = { x: at.x, y: 0.75, z: at.z }; return last; }; }
@@ -185,7 +186,7 @@ class StackScene implements Scene {
         m.at.forEach(({ at, reach, many }, i) => {
           const big = !!m.big && !i, last = this.rests.get(at[0]); if (!big && last && last.until > this.now && last.many >= many) return;
           const { x, z } = this.body(at).at(), full = CIRCLES.least + (1 - CIRCLES.least) * Math.min(1, (many - 1) / (FULL - 1));
-          this.rests.set(at[0], { until: this.now + CIRCLES.rests, many }); this.lights.push({ x, z, reach, at: this.now, big, clear: big ? full : faint * full * (m.big ? 0.6 : 1), seed: (x * 7 + z * 13) % 6, web, many });
+          this.rests.set(at[0], { until: this.now + CIRCLES.rests, many }); this.lights.push({ x, z, reach, at: this.now, big, clear: share() * (big ? full : faint * full * (m.big ? 0.6 : 1)), seed: (x * 7 + z * 13) % 6, web, many });
           if (big) this.draw('radiance', 900, fx => { fx.flash(x, 0.7, z, 0.5 + 0.3 * full); });
         });
         break;

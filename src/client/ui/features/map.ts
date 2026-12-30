@@ -411,8 +411,7 @@ export const map: StartScreen = app => {
       if (!to || (to.x > 0 && to.x < innerWidth && to.y > 0 && to.y < innerHeight)) { if (arrow) arrow.hidden = true; continue; }
       if (!arrow) {
         arrow = document.createElement('div');
-        arrow.innerHTML = '<svg viewBox="-13 -13 26 26"><path d="M0 -10.5 8.5 8 0 4.2 -8.5 8Z"/></svg><b></b>';
-        arrow.querySelector('b')!.textContent = person.name;
+        arrow.innerHTML = '<svg viewBox="-13 -13 26 26"><path d="M0 -10.5 8.5 8 0 4.2 -8.5 8Z"/></svg>';
         arrow.style.setProperty('--cloak', colorOf(person));
         arrows.set(person.id, arrow);
         friends.append(arrow);

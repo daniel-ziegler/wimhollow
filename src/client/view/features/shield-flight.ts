@@ -12,6 +12,7 @@ import { Batch } from '../ink';
 import { tintOf } from '../wind/looks';
 import { airOf } from '../wind/wind';
 import type { FeatureView, Scene } from './scene';
+import { actor } from '../../others';
 
 /** turns: how often it spins in a second. tilt: how far it leans toward the camera, in radians, so that its face shows. wide: half of its trail, in tiles. */
 const LOOKS = tuned('silver_shield', 'The flying shield', { size: 1.15, turns: 5, tilt: 0.3, high: 0.6, wide: 0.24, strong: 1 }, { size: ['Size', 0.5, 2.5], turns: ['Turns a second', 0, 12], tilt: ['Leans toward you', 0, 1.2], high: ['How high it flies', 0.3, 1.2], wide: ['How wide its trail is', 0, 0.6], strong: ['How strong its trail is', 0, 1] });
@@ -38,7 +39,7 @@ function live(game: Game): Scene {
       const now = performance.now(), flying = new Set(fight.flights.values());
       for (const flight of ways.keys()) if (!flying.has(flight)) ways.delete(flight);
       shields.place([...fight.flights].map(([who, flight]) => {
-        let way = ways.get(flight);
+        actor(who); let way = ways.get(flight);
         if (!way) ways.set(flight, way = { item: flight.item, places: [], from: 0 });
         // It leaves the hand and not the middle of the body.
         const early = HAND * Math.max(0, 1 - flight.age / 120), x = flight.at.x + Math.sin(flight.dir) * early, z = flight.at.z + Math.cos(flight.dir) * early, { places } = way;
@@ -51,7 +52,7 @@ function live(game: Game): Scene {
           tip.set(a.x + (b.x - a.x) * q, LOOKS.high, a.z + (b.z - a.z) * q); inner.copy(tip).addScaledVector(side, -LOOKS.wide); tip.addScaledVector(side, LOOKS.wide);
         } }, now);
         const turn = new THREE.Quaternion().setFromAxisAngle(ACROSS, LOOKS.tilt).multiply(new THREE.Quaternion().setFromAxisAngle(UP, -(flight.age + flight.hurried) / 1000 * LOOKS.turns * Math.PI * 2));
-        return new THREE.Matrix4().compose(new THREE.Vector3(x, LOOKS.high, z), turn, new THREE.Vector3(1, 1, 1).multiplyScalar(LOOKS.size));
+        actor(null); return new THREE.Matrix4().compose(new THREE.Vector3(x, LOOKS.high, z), turn, new THREE.Vector3(1, 1, 1).multiplyScalar(LOOKS.size));
       }));
     },
   };
