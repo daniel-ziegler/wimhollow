@@ -231,7 +231,7 @@ export function carrying(host: Host) {
     const key = place ? keyOf(place) + (place.in === 'gear' ? h?.item ?? '' : '') : '', twice = !!key && clicked.key === key && when - clicked.when < TWICE;
     clicked = { key: twice ? '' : key, when };
     // What you wear has its own row of other gear for a click (ui/swaps.ts).
-    if (host.quick()) { if (h && place!.in !== 'worn') across(h); return; }
+    if (host.quick()) { if (h?.item === 'recipe_book' && !host.chest()) host.reads(); else if (h && place!.in !== 'worn') across(h); return; }
     if ((shift || twice) && h) { across(h); return; }
     if (held) {
       at = point;

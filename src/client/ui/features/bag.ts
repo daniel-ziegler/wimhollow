@@ -14,7 +14,8 @@ import { GROUPS, holds, isItemId, isKeepsake, isRecipeId, itemInfo, ITEMS, listI
 import { Gift } from '../gift';
 import { cookbook, cookingPage, knowsDish, sortClick } from '../cooking-page';
 import { cookingCard, isAboutDish, isDishSort, topCooking, type DishSort } from '../cooking-top';
-import { menus } from '../menus-on';
+import { menus, type Way } from '../menus-on';
+import './menus.css';
 import { firstCraft, professionsPage } from '../professions-page';
 import { waiting as picksOf } from '../../skills';
 import { CRAFT_IDS, isCraft, isKnack, type Craft } from '../../../rules/professions';
@@ -88,6 +89,13 @@ const KIND_ORDER: readonly Kind[] = ['weapons', 'tools', 'plants', 'seeds', 'gem
 const ALL = line('<path d="M7 7h14v14H7ZM27 7h14v14H27ZM7 27h14v14H7ZM27 27h14v14H27Z"/>');
 const OUT = line('<path d="M20 10H8v30h30V28"/><path d="M27 6h15v15M42 6 22 26"/>', 5), BACK = line('<path d="M20 10H8v30h30V28"/><path d="M22 11v15h15M22 26 42 6"/>', 5);
 /** The tabs beside the recipes on the page with gear at the top: what someone can craft right now, and then one kind of thing each. */
+/** The menus beside the inventory, their keys and pictures. */
+const MENU_KEYS = { board: 'P', recipes: 'C', cooking: 'V', professions: 'K' } as const;
+type MenuId = keyof typeof MENU_KEYS;
+const isMenu = (id: string | undefined): id is MenuId => id !== undefined && id in MENU_KEYS;
+const CLOAK = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c-5 2-8 6-8 11 0 2 .6 3.6 1.6 5L5 28h22l-4.600-9c1-1.400 1.600-3 1.600-5 0-5-3-9-8-11z" fill="#d9583f" stroke="#4a2c20" stroke-width="2.400" stroke-linejoin="round"/><ellipse cx="16" cy="14.500" rx="4.800" ry="5" fill="#f3d3a4" stroke="#4a2c20" stroke-width="2"/></svg>';
+const ROSETTE = '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#4a3022" stroke-width="2.6" stroke-linejoin="round"><path d="m16 27-6 15 7-2 4 6 5-15M32 27l6 15-7-2-4 6-5-15" fill="#5f9fb0"/><path d="M24 3l4.6 3.4 5.7-.3 1.5 5.500 4.700 3.200-2 5.200 2 5.400-4.700 3.200-1.500 5.400-5.700-.2L24 37l-4.600-3.200-5.700.2-1.500-5.400-4.700-3.200 2-5.400-2-5.200 4.700-3.200 1.500-5.500 5.700.3Z" transform="translate(0 -1)" fill="#e9b45a"/><circle cx="24" cy="19" r="8.500" fill="#fdf1d4"/><path d="m24 13.500 1.700 3.500 3.800.5-2.800 2.600.7 3.800-3.400-1.900-3.400 1.900.7-3.800-2.800-2.600 3.800-.5Z" fill="#d9803f" stroke="none"/></svg>';
+const MENU_ICONS: Readonly<Record<MenuId, () => string>> = { board: () => picture('cloth_heart', false, true), recipes: () => picture(menus.way === 'tools' ? 'workbench' : 'recipe_book', false, true), cooking: () => picture('cooking_fire', false, true), professions: () => ROSETTE };
 /** The ways to sort without the tabs (menus-on.ts). */
 const RECIPE_SORTS = { kind: 'Kind', ready: 'Ready', name: 'Name' } as const, DISH_SORTS = { known: 'Known', ready: 'Ready', effect: 'Effect' } as const;
 type RecipeSort = keyof typeof RECIPE_SORTS;
@@ -147,7 +155,7 @@ const hintFor = (item: ItemId) => { const hint = hintOf(item); return hint && `<
 export const bag: StartScreen = app => {
   const { game } = app, hud = document.getElementById('hud')!;
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; hud.append(e); return e; };
-  const worn = make('worn'), hotbar = make('hotbar'), satchel = make('satchel', 'button') as HTMLButtonElement, tracks = make('tracks'), gathering = document.createElement('div'), pack = make('bag'), split = make('split', 'form') as HTMLFormElement, ghost = make('dragged');
+  const worn = make('worn'), hotbar = make('hotbar'), satchel = make('satchel', 'button') as HTMLButtonElement, tracks = make('tracks'), ways = make('menus'), crafts = make('crafts'), gathering = document.createElement('div'), pack = make('bag'), split = make('split', 'form') as HTMLFormElement, ghost = make('dragged');
   // The goals go above it: see goals.ts.
   tracks.append(gathering);
   // Without a mouse a tap shows where to find something for a while, and another tap or one elsewhere takes it away.
@@ -247,6 +255,10 @@ export const bag: StartScreen = app => {
   /** What was just dropped, and how many there were, until the rules have taken it. */
   let falling: { item: ItemId; had: number } | null = null;
   let touch = hands.touch, swallow = false;
+  /** Whether the rows above the hotbar are the only inventory there is (menus-on.ts), and whether they lie below an open chest right now. */
+  const small = () => menus.small && game.gear, belowChest = () => small() && open && !!chest();
+  /** Where something flies that lies in no slot on the screen. */
+  const homeOf = (): HTMLElement => (small() ? hotbar.querySelector<HTMLElement>('.unfold') : null) ?? satchel;
 
   // ---- new recipes ----
   /** The recipes you have looked at in the bag. null until the rules said which. */
@@ -265,8 +277,8 @@ export const bag: StartScreen = app => {
   const manyOf = new Map<ItemId, number>();
   let gifts: ItemId[] = [], cards: Unlocked[] = [], onCard: Unlocked[] = [], cardSince = 0, bigAt = 0;
   const next = () => { bigAt = performance.now() + SAID_NEXT_MS; draw(); };
-  const gift = new Gift(leaves, item => slotOf(item) ?? (item === 'homeward_button' ? document.getElementById('homeward') : null) ?? satchel, item => { landed = item; if (item === 'homeward_button') HOME.shines(); next(); if (item === made && hand === FRESH) peek(); });
-  const card = new RecipeCard(leaves, satchel, () => { satchel.classList.add('landed'); next(); });
+  const gift = new Gift(leaves, item => slotOf(item) ?? (item === 'homeward_button' ? document.getElementById('homeward') : null) ?? homeOf(), item => { landed = item; if (item === 'homeward_button') HOME.shines(); next(); if (item === made && hand === FRESH) peek(); });
+  const card = new RecipeCard(leaves, () => (small() ? hud.querySelector<HTMLElement>('[data-menu=recipes]') : null) ?? satchel, () => { satchel.classList.add('landed'); next(); });
   hud.append(gift.element, card.element, leaves.front);
   /** Whether an item's slot still looks empty, because the item is on its way there. In a fight it is there at once. */
   const comes = (item: ItemId) => !open && count(item) === 1 && !inFight() && (gift.item === item || gifts.includes(item) || news.some(n => n.item === item && n.mine && (n.by !== undefined || isUnlock(n))));
@@ -435,18 +447,48 @@ export const bag: StartScreen = app => {
   };
   /** The small button above the hotbar, and the rest of the inventory while it is unfolded: the same slots in the same order as in the bag, and the seeds in one small row. */
   const unfolds = () => {
-    if (open || !game.gear) return '';
-    const button = `<button type="button" class="unfold" data-at="unfold" aria-expanded="${unfolded}" aria-label="${unfolded ? 'Fold the inventory' : 'Unfold the inventory'}" title="${unfolded ? 'Fold your inventory' : 'Unfold your inventory'}"><svg viewBox="0 0 24 14" aria-hidden="true"><path d="${unfolded ? 'm4 3 8 8 8-8' : 'm4 11 8-8 8 8'}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>${unfolded ? `<span>Inventory <b class="${inUse(mine(), bar) >= slotsIn(game.bag, bar) ? 'full' : ''}">${inUse(mine(), bar)}/${slotsIn(game.bag, bar)}</b></span>` : ''}<kbd>Tab</kbd></button>`;
-    if (!unfolded) return button;
-    const slot = (item: ItemId, n: number, i: number) => `<button type="button" class="slot" data-at="cell-${i}" data-cell="${i}" data-item="${item}"${rareMark(item)} data-tip="${item}" aria-label="${ITEMS[item].name}, ${n}">${picture(item)}${slotFor(item) ? overlay(item) : `<b class="count">${n}</b>`}</button>`;
-    const seeds = carry.unpocketed().filter(item => tabOf(item) === 'seeds');
-    return `${button}<div class="unfolded" role="group" aria-label="Inventory">${seeds.length ? `<div class="seed-row"><i title="Seed bag">${ICONS.seeds}</i>${seeds.map(item => `<button type="button" class="seed" data-at="item-${item}" data-item="${item}" data-tip="${item}" aria-label="${ITEMS[item].name}, ${carry.spare(item)}">${picture(item)}<b class="count">${carry.spare(item)}</b></button>`).join('')}</div>` : ''}<div class="rows">${carry.inBag().map((c, i) => (c ? slot(c.item, c.count, i) : `<div class="slot" data-cell="${i}"></div>`)).join('')}</div></div>`;
+    if (!game.gear || (open && !small())) return '';
+    const shows = unfolded || belowChest(), used = inUse(mine(), bar), all = slotsIn(game.bag, bar), special = !shows ? bestRank(unseen) : null, only = small();
+    const button = `<button type="button" class="unfold" data-at="unfold" aria-expanded="${shows}" aria-label="${shows ? 'Close your inventory' : 'Open your inventory'}">${only ? '' : ARROW(shows)}${only || shows ? `<span>Inventory${shows ? ` <b class="${used >= all ? 'full' : ''}">${used}/${all}</b>` : ''}</span>` : ''}<kbd>${only ? 'I' : 'Tab'}</kbd>${special ? `<i class="waits" data-rank="${special}">${gem(special)}</i>` : ''}</button>`;
+    const head = only && menus.way === 'bar' ? `<div class="heads">${button}${MENUS.bar.map(menuButton).join('')}</div>` : button;
+    if (!shows) return head;
+    const stays = (item: ItemId) => (belowChest() && !canStore(item) ? 'stays' : ''), isNew = (item: ItemId) => (unseen.has(item) ? 'is-new' : '');
+    const slot = (item: ItemId, n: number, i: number, nth: number) => `<button type="button" class="slot ${stays(item)} ${isNew(item)}" data-at="cell-${i}" data-cell="${i}" data-item="${item}" data-nth="${nth}"${rareMark(item)} data-tip="${item}" aria-label="${ITEMS[item].name}, ${n}">${picture(item)}${slotFor(item) ? overlay(item) : `<b class="count">${n}</b>`}</button>`;
+    // What takes no slot lies in one small row above: seeds first, then what is always with you.
+    const loose = carry.unpocketed(), shown = new Set<ItemId>([...wornNow(), ...TOOL_SLOTS.flatMap(slot => bestTool(game.bag, slot) ?? [])]), seeds = loose.filter(item => tabOf(item) === 'seeds'), others = only ? loose.filter(item => tabOf(item) !== 'seeds' && !shown.has(item)) : [];
+    const little = (item: ItemId) => `<button type="button" class="seed ${stays(item)}" data-at="item-${item}" data-item="${item}" data-tip="${item}" aria-label="${ITEMS[item].name}, ${carry.spare(item)}">${picture(item)}${carry.spare(item) > 1 || tabOf(item) === 'seeds' ? `<b class="count">${carry.spare(item)}</b>` : ''}</button>`;
+    const deeds = only ? `<span class="deeds"><small>Sort</small>${Object.entries(SORTS).map(([way, [name]]) => `<button type="button" data-at="sort-${way}" data-tidy="bag" data-way="${way}">${name}</button>`).join('')}${open ? '' : `<button type="button" class="clad" data-at="to-outfits" data-outfits title="Change your outfit">${CLOAK}<span>Outfit</span></button>`}</span>` : '';
+    const row = seeds.length || others.length ? `<div class="seed-row">${seeds.length ? `<i title="Seed bag">${ICONS.seeds}</i>${seeds.map(little).join('')}` : ''}${others.length ? `<i class="gap"></i>${others.map(little).join('')}` : ''}</div>` : '';
+    return `${head}<div class="unfolded" role="group" aria-label="Inventory">${row || deeds ? `<div class="top-row">${row || '<i></i>'}${deeds}</div>` : ''}<div class="rows">${carry.inBag().map((c, i) => (c ? slot(c.item, c.count, i, c.nth) : `<div class="slot" data-cell="${i}"></div>`)).join('')}</div></div>`;
   };
+  /** The other menus, with their keys, each in the place that the arrangement gives it. */
+  const ARROW = (down: boolean) => `<svg viewBox="0 0 24 14" aria-hidden="true"><path d="${down ? 'm4 3 8 8 8-8' : 'm4 11 8-8 8 8'}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const MENUS: Readonly<Record<Way, readonly MenuId[]>> = { right: ['board', 'recipes', 'professions'], tools: ['board', 'professions'], bar: ['board', 'recipes', 'professions'] };
+  /** Crafting and cooking are pages of their own there, and otherwise two halves of one recipe book. */
+  const parts = () => menus.way === 'tools';
+  const nameOf = (id: MenuId) => (id === 'recipes' ? (parts() ? 'Crafting' : 'Recipes') : { board: 'Patchwork', cooking: 'Cooking', professions: 'Professions' }[id]);
+  const waitsIn = (id: MenuId) => (id === 'board' ? (canSew(game) ? newPatches.size : 0) : id === 'recipes' ? fresh().length : id === 'professions' ? CRAFT_IDS.filter(craft => picksOf(craft).length).length : 0);
+  const has = (id: MenuId) => (id === 'board' ? boardPage() !== null : id === 'cooking' ? cookbook.has : true);
+  const onPage = (id: MenuId) => open && !chest() && (page === id || (id === 'recipes' && page === 'cooking' && !parts()));
+  const menuButton = (id: MenuId) => { if (!has(id)) return ''; const n = waitsIn(id); return `<button type="button" class="menu" data-at="menu-${id}" data-menu="${id}" aria-pressed="${onPage(id)}" aria-label="${nameOf(id)}${n ? `, ${n} new` : ''}" title="${nameOf(id)}">${MENU_ICONS[id]()}<span>${nameOf(id)}</span><kbd>${MENU_KEYS[id]}</kbd>${n ? sign(n) : ''}</button>`; };
+  /** Opens one of the menus, or closes it if it is the one that is open. */
+  function openMenu(id: MenuId) {
+    if (onPage(id)) { show(false); return; }
+    if (!has(id) || busy() && !open) return;
+    leaveBench();
+    if (chest()) show(false);
+    if (!open) show(true, true);
+    carry.let(); shown = dish = find = null; trail = []; note = '';
+    if (id === 'professions') trade = firstCraft();
+    page = id; draw();
+  }
+  /** The outfits, from the small picture of you in the inventory. */
+  function openOutfits() { show(true, true); seen = clad(); seenFor = 0; page = 'outfits'; draw(); }
   /** Whether something is after you, or you fought a moment ago. */
   const fights = () => inFight() || fightOf(game).hunted(game.you, game.position.x, game.position.z);
   function unfold(value: boolean) {
     if (unfolded === value || (value && (open || busy() || !game.gear))) return;
-    unfolded = value; bold = fights();
+    unfolded = value; bold = fights(); if (!value) unseen.clear();
     swaps.close(); drop(); carry.let(); tip?.hide();
     hud.classList.toggle('unfolds', value);
     draw();
@@ -598,6 +640,8 @@ export const bag: StartScreen = app => {
     const steps = Array.from({ length: 13 }, (_, i) => { const t = i / 12, e = t * t * (3 - 2 * t); return { transform: `translate(${x + (toX - x) * e}px, ${y + (toY - y) * e - Math.sin(e * Math.PI) * up}px) translate(-50%, -50%) scale(${1 + Math.sin(e * Math.PI) * 0.35})` }; });
     it.animate(steps, { duration: FLIES_MS }).finished.catch(() => null).then(() => { it.remove(); then?.(); });
   }
+  /** The menu that a key opens. Crafting and cooking have a key each only where they are apart. */
+  const menuFor = (code: string): MenuId | null => (code === 'KeyP' ? 'board' : code === 'KeyC' ? 'recipes' : code === 'KeyV' && parts() ? 'cooking' : code === 'KeyK' ? 'professions' : null);
   const slotBox = (slot: number | string) => [...document.querySelectorAll<HTMLElement>(typeof slot === 'number' ? `#hud [data-slot="${slot}"]` : `#hud [data-wear="${slot}"]`)].find(e => e.checkVisibility({ visibilityProperty: true }))?.getBoundingClientRect();
   /** What the recipe that someone clicked makes: its picture, what it is good for, its numbers next to what you wear, and what it needs. A click on a recipe only opens this, and never crafts or chooses anything. */
   function details(id: RecipeId) {
@@ -661,10 +705,10 @@ export const bag: StartScreen = app => {
     const draws = (id: RecipeId) => (game.recipes.has(id) ? pocket(id) : shapePocket(id, shown === id)), gray = (id: RecipeId) => draws(id).replace('class="pocket', 'class="pocket other'), all = [...known, ...unlearned(game)];
     const nav = !menus.aside ? '' : `<nav aria-label="Show one kind">${[{ id: 'all', name: 'All recipes', icon: ALL }, ...RECIPE_TABS].map(({ id, name, icon }) => `<button type="button" class="${id === 'ready' && !ready ? 'nothing' : ''}" data-at="shelf-${id}" data-shelf="${id}" aria-label="${name}${id === 'ready' ? `: ${ready}` : ''}" title="${name}" aria-pressed="${id === (recipeTab ?? 'all')}">${icon}${id === 'ready' && ready ? `<b>${ready}</b>` : ''}</button>`).join('')}</nav>`;
     const picked = all.filter(fits), list = seek.trim() ? matching(game.recipes, seek, pocket) : tab ? `${picked.length ? inOrder(picked.filter(id => game.recipes.has(id))).map(draws).join('') + inOrder(picked.filter(id => !game.recipes.has(id))).map(draws).join('') : `<p class="nothing">${tab.id === 'ready' ? 'You don’t have everything for a recipe yet.' : 'Nothing like that yet.'}</p>`}<h3>Everything else</h3>${inOrder(all.filter(id => !fits(id))).map(gray).join('')}` : bySort !== 'kind' ? sortedRecipes(bySort, isNew, draws) : `${firsts}${onShelves(rest, draws, { name: 'New', recipes: isNew }, unlearned(game))}`;
-    return `${nav}<section class="recipes whole-names gear-top ${shown ? 'opened' : ''}"><header>${tab ? `<h2 class="showing">${tab.id === 'ready' ? 'You can craft' : `Showing ${tab.name.toLowerCase()}`} <button type="button" data-shelf="all">Show all</button></h2>` : ''}${bookSwitch()}${searchField('recipe-filter', seek, 'Search your recipes')}${menus.aside ? '' : sortRow(RECIPE_SORTS, recipesBy)}${changeButton()}</header><div class="pockets">${list}</div>${shown ? aboutRecipe(shown) : '<article class="makes none"></article>'}</section>`;
+    return `${nav}<section class="recipes whole-names gear-top ${shown ? 'opened' : ''}"><header>${tab ? `<h2 class="showing">${tab.id === 'ready' ? 'You can craft' : `Showing ${tab.name.toLowerCase()}`} <button type="button" data-shelf="all">Show all</button></h2>` : ''}${bookSwitch()}${searchField('recipe-filter', seek, 'Search your recipes')}${menus.aside ? '' : sortRow(RECIPE_SORTS, recipesBy)}${changeButton()}</header><div class="pockets">${list}${small() && game.gear ? silkRow(game.bag, allSilk, turned) : ''}</div>${shown ? aboutRecipe(shown) : '<article class="makes none"></article>'}</section>`;
   }
   /** Things and dishes are two halves of one recipe book (menus-on.ts). */
-  const bookSwitch = () => (menus.joined && cookbook.has ? `<div class="halves" role="group" aria-label="Recipe book">${([['recipes', 'Things'], ['cooking', 'Dishes']] as const).map(([id, name]) => `<button type="button" data-at="half-${id}" data-page="${id}" aria-pressed="${page === id}">${name}</button>`).join('')}</div>` : '');
+  const bookSwitch = () => (menus.joined && cookbook.has && !parts() ? `<div class="halves" role="group" aria-label="Recipe book">${([['recipes', 'Things'], ['cooking', 'Dishes']] as const).map(([id, name]) => `<button type="button" data-at="half-${id}" data-page="${id}" aria-pressed="${page === id}">${name}</button>`).join('')}</div>` : '');
   const sortRow = (all: Readonly<Record<string, string>>, on: string) => `<span class="sort-by" role="group" aria-label="Sort by">Sort by${Object.entries(all).map(([id, name]) => `<button type="button" data-at="order-${id}" data-order="${id}" aria-pressed="${id === on}">${name}</button>`).join('')}</span>`;
   /** The whole list in another order. What is new stays marked, wherever it is. */
   function sortedRecipes(by: 'ready' | 'name', isNew: readonly RecipeId[], draws: (id: RecipeId) => string): string {
@@ -685,13 +729,13 @@ export const bag: StartScreen = app => {
   /** The outfit that the big picture shows, how long it has shown it, and the small pictures, made again when your look changes. */
   let seen: Clothes = null, seenFor = 0;
   const model = (): Model => game.me ?? { look: 0 }, clad = () => game.me?.wears ?? null;
-  const stills = new Map<string, string>(), still = (id: Clothes) => { const { look, outfit } = model(), key = `${id} ${look} ${JSON.stringify(outfit)}`; if (!stills.has(key)) stills.set(key, studio().still({ look, outfit }, id)); return stills.get(key)!; };
+  const stills = new Map<string, string>(), still = (id: Clothes) => { const { look, outfit } = model(), key = `${id} ${look} ${JSON.stringify(outfit)}`; const had = stills.get(key); if (had) return had; const made = studio().still({ look, outfit }, id); if (made.length > 4000) stills.set(key, made); return made; };
   /** The same tiles, words and card as on the other pages (ui/gear-top.ts). What you wear lies among the rest and says so. */
   function topOutfits(all: readonly Clothes[], name: (id: Clothes) => string, on: boolean) {
     const tile = (id: Clothes) => `<button type="button" class="pocket ${clad() === id ? 'wears' : ''} ${seen === id ? 'picked' : ''}" data-at="outfit-${id}" data-outfit="${id ?? ''}" aria-pressed="${seen === id}"><img src="${still(id)}" alt="" draggable="false"><span>${name(id)}</span>${clad() === id ? '<em class="is-worn">Worn</em>' : ''}</button>`;
     // Your own cloak is what you wear without an outfit, so it can't be taken off.
     const deed = !on ? '<button type="button" data-at="put-on" data-puton>Wear this</button>' : seen ? '<button type="button" data-at="put-on" data-unclad>Take off</button>' : '<button type="button" data-at="put-on" disabled>Worn</button>';
-    return `<section class="recipes whole-names gear-top wardrobe opened"><header>${menus.joined ? '<button type="button" class="to-items" data-at="to-items" data-page="items">‹ Inventory</button>' : ''}${changeButton()}</header><div class="pockets"><h3>Outfits <b>${all.length}</b></h3>${all.map(tile).join('')}${empty(all.length, 12)}</div>
+    return `<section class="recipes whole-names gear-top wardrobe opened"><header>${menus.joined && !small() ? '<button type="button" class="to-items" data-at="to-items" data-page="items">‹ Inventory</button>' : ''}${changeButton()}</header><div class="pockets"><h3>Outfits <b>${all.length}</b></h3>${all.map(tile).join('')}${empty(all.length, 12)}</div>
       <article class="makes wearing"><h3>${name(seen)}</h3>${OUTFIT_HEALTH ? `<p>${seen ? `${HEART}+${OUTFIT_HEALTH} health` : 'No extra health'}</p>` : ''}<div class="stage"><i></i><canvas></canvas></div>${deed}</article></section>`;
   }
   function outfits() {
@@ -704,11 +748,11 @@ export const bag: StartScreen = app => {
 
   /** Moving things by hand in the open bag. */
   const carry = carrying({
-    hud, main, crate, behind, bag: mine, isOpen: () => (open || unfolded) && parting === null, onItems: () => !open || page === 'items', quick: () => unfolded && !open, stacks: stacksOf, inSlot, stackIn, worn: () => game.worn, gear: () => game.gear, order: (a, b) => (gearTop.on && game.gear ? SORTS[sortedBy][1] : byKind)(a, b), shows: item => !onBoard(item),
+    hud, main, crate, behind, bag: mine, isOpen: () => (open || unfolded) && parting === null, onItems: () => !open || page === 'items', quick: () => (unfolded && !open) || belowChest(), stacks: stacksOf, inSlot, stackIn, worn: () => game.worn, gear: () => game.gear, order: (a, b) => (gearTop.on && game.gear ? SORTS[sortedBy][1] : byKind)(a, b), shows: item => !onBoard(item),
     chest: () => { const at = chest(); return at ? { id: at.id, stacks: shelvesOf(contents(at), byKind).map(({ item, count, nth }) => ({ item, count, nth, started: takesSpace(item) && count < stackOf(item) })) } : null; },
-    move, wear, takeOff, putIn, takeOut, drop: (item, stack, at) => { if (unfolded && at) putDown(item, stack?.slot ?? null, at, stack); else dropFrom(item, stack); }, wearsAtOnce: item => wearsAtOnce(app, item), chooses, say: text => { note = text; if (unfolded && text) app.say(text); }, draw, reads: () => cookbook.show(),
+    move, wear, takeOff, putIn, takeOut, drop: (item, stack, at) => { if (unfolded && at) putDown(item, stack?.slot ?? null, at, stack); else dropFrom(item, stack); }, wearsAtOnce: item => wearsAtOnce(app, item), chooses, say: text => { note = text; if ((unfolded || belowChest()) && text) app.say(text); }, draw, reads: () => cookbook.show(),
   });
-  let showsBoard = false;
+  let showsBoard = false, upWas = '';
   const boards = anyBoard();
   if (boards) boards.heard = () => { if (open) draw(); };
   cookbook.heard = () => { if (open && (page === 'cooking' || page === 'items' || page === 'professions')) draw(); };
@@ -720,16 +764,21 @@ export const bag: StartScreen = app => {
   }
   function drawAll() {
     if (drag?.moving) return; // The finger is on something that this would replace.
-    const windows = windowed(), covered = open && !windows;
+    const windows = windowed(), below = belowChest(), covered = open && !windows && !below;
     hud.classList.toggle('with-windows', open && windows);
     if (!open) hud.classList.remove('bar-in-bag');
     put(hotbar, covered ? '' : unfolds() + slots() + (open ? '' : freshSlot()));
-    if (unfolded) hud.style.setProperty('--up', `${hotbar.querySelector<HTMLElement>('.unfolded')?.offsetHeight ?? 0}px`);
+    if (unfolded || below) hud.style.setProperty('--up', `${hotbar.querySelector<HTMLElement>('.unfolded')?.offsetHeight ?? 0}px`);
     dashCalls = dashCalling(); energyCalls = energyCalling();
     const round = document.getElementById('pendant');
     if (round) round.dataset.call = energyCalls ? ENERGY_TAPS[energyCalls]() : '';
     put(worn, covered ? '' : (game.gear ? toolSlots(game.bag, !open && hand === WAND, calls === WAND ? '<span class="call" style="--at: 14%"><kbd>B</kbd>Build with your wand!</span>' : '') : '') + gearSlots(game.worn, open ? undefined : slot => (swapsFor(slot).length ? 'Press to choose another' : 'Press to open the bag'), game.gear, game.gear, slot => backIn(game, slot), { ...(dashCalls && { boots: DASH_CALL }), ...(energyCalls && { pendant: ENERGY_CALLS[energyCalls] }) }));
     swaps.changed();
+    satchel.hidden = small();
+    hud.classList.toggle('small-bag', small()); hud.classList.toggle('below-chest', below); hud.classList.toggle('shows-rows', unfolded || below);
+    if (small()) hud.dataset.way = menus.way; else delete hud.dataset.way;
+    put(ways, small() && !covered && menus.way !== 'bar' ? MENUS[menus.way].map(menuButton).join('') : '');
+    put(crafts, small() && !covered && menus.way === 'tools' ? (['recipes', 'cooking'] as const).map(menuButton).join('') : '');
     const isNew = fresh().length, patches = canSew(game) ? newPatches.size : 0, special = game.gear && !open ? bestRank(unseen) : null;
     satchel.classList.toggle('has-new', isNew > 0);
     satchel.setAttribute('aria-label', `Open the bag${isNew ? `. New recipes: ${isNew}` : ''}${patches ? `. New patches: ${patches}` : ''}${special ? '. A special find' : ''}`);
@@ -737,29 +786,31 @@ export const bag: StartScreen = app => {
     put(gathering, chosen.filter(id => game.recipes.has(id)).map(id => `<section class="${canMake(id) ? 'ready' : ''}"><h2>${picture(RECIPES[id].makes, true)}<span>${ITEMS[RECIPES[id].makes].name}</span><button type="button" data-untrack="${id}" aria-label="Stop gathering for ${ITEMS[RECIPES[id].makes].name}" title="Stop gathering for this"><i class="tiny"></i></button></h2><ul>${needs(id, false, true)}</ul></section>`).join(''));
     if (!open) return;
     if (page === 'board' && !canSew(game)) page = 'items';
+    if (small() && page === 'items' && !chest()) page = 'recipes';
     if (page === 'professions' && !menus.joined) page = 'items';
     if (page === 'recipes') looked = true;
     // The board is a page of its own, only where there is gear, or a window beside this one.
-    const board = boardPage(), at = chest(), two = windows && roomForTwo(), own = !!board && apart && two && !at;
+    const board = boardPage(), at = chest(), two = windows && roomForTwo(), own = !!board && apart && two && !at && !small();
     if (own && page === 'board') page = 'items';
     // The patchwork takes all the width there is, for what it does.
     if (open && wide !== (page === 'board')) { wide = page === 'board'; itemsPane.place(); }
     if ((own || page === 'board') && newPatches.size) { newPatches.clear(); kept.write('new-patches', []); draw(); return; }
     const waits = (board?.waiting() ?? 0) + newPatches.size;
-    const joined = menus.joined, tab = joined ? page === 'cooking' ? 'recipes' : page === 'outfits' ? 'items' : page : page, choices = CRAFT_IDS.filter(id => picksOf(id).length).length;
-    const pages = at ? ['items'] as const : (['items', 'board', 'recipes', 'cooking', 'outfits', 'professions'] as const).filter(id => (id !== 'board' || (board && !own)) && (id !== 'cooking' || (cookbook.has && !joined)) && (id !== 'outfits' || !joined) && (id !== 'professions' || joined)), names = { professions: `Professions${choices ? sign(choices) : ''}`, items: 'Inventory', board: `Patchwork<kbd aria-hidden="true">P</kbd>${waits ? sign(waits) : ''}`, recipes: `Recipes${isNew ? sign(isNew) : ''}`, cooking: 'Cooking', outfits: 'Outfits' };
+    const joined = menus.joined, tab = small() ? (page === 'cooking' && !parts() ? 'recipes' : page) : joined ? page === 'cooking' ? 'recipes' : page === 'outfits' ? 'items' : page : page, choices = CRAFT_IDS.filter(id => picksOf(id).length).length;
+    const own4 = (['board', 'recipes', 'cooking', 'professions'] as const).filter(id => has(id) && (id !== 'cooking' || parts())), pages = at ? ['items'] as const : small() ? [...own4, ...(page === 'outfits' ? ['outfits'] as const : [])] : (['items', 'board', 'recipes', 'cooking', 'outfits', 'professions'] as const).filter(id => (id !== 'board' || (board && !own)) && (id !== 'cooking' || (cookbook.has && !joined)) && (id !== 'outfits' || !joined) && (id !== 'professions' || joined)), names = { professions: `Professions${choices ? sign(choices) : ''}`, items: 'Inventory', board: `Patchwork<kbd aria-hidden="true">P</kbd>${waits ? sign(waits) : ''}`, recipes: `Recipes${isNew ? sign(isNew) : ''}`, cooking: 'Cooking', outfits: 'Outfits' }, keyed = (id: keyof typeof names) => (small() && (id === 'recipes' || id === 'cooking' || id === 'professions') ? `${id === 'recipes' ? nameOf(id) + (isNew ? sign(isNew) : '') : names[id]}<kbd aria-hidden="true">${MENU_KEYS[id]}</kbd>` : names[id]);
     const button = (what: string, label: string, icon: string) => `<button type="button" class="${what}" data-at="${what}" data-${what} aria-label="${label}" title="${label}">${icon}</button>`;
-    put(itemsPane.body, `<div class="tabs ${pages.length > 3 ? 'four' : ''} ${pages.length > 4 ? 'five' : ''}" role="tablist">${pages.map(id => `<button type="button" role="tab" data-at="page-${id}" data-page="${id}" aria-selected="${tab === id}">${names[id]}</button>`).join('')}</div>
-      ${board && two && !own && !at ? button('pull', 'Open the patchwork in a window of its own', `${OUT}<span>Patchwork beside this</span>`) : ''}${button('shut', at ? 'Close the chest and the bag' : 'Close the bag', CROSS)}
+    put(itemsPane.body, `<div class="tabs ${pages.length > 3 ? 'four' : ''} ${pages.length > 4 ? 'five' : ''}" role="tablist">${pages.map(id => `<button type="button" role="tab" data-at="page-${id}" data-page="${id}" aria-selected="${tab === id}">${keyed(id)}</button>`).join('')}</div>
+      ${board && two && !own && !at && !small() ? button('pull', 'Open the patchwork in a window of its own', `${OUT}<span>Patchwork beside this</span>`) : ''}${button('shut', at ? 'Close the chest and the bag' : 'Close the bag', CROSS)}
       <div class="lining ${page === 'board' ? 'has-board' : ''}">${page === 'board' || (windows && page !== 'items') || (page === 'items' && gearTop.on && game.gear) ? '' : slots()}<div class="page">${page === 'items' ? items(carry) : page === 'board' ? '' : page === 'recipes' ? recipes() : page === 'cooking' ? onTop() ? topCooking(game.bag, dish, dishTab, seekDish, { all: ALL, tick: TICK }, dishCard(), bookSwitch(), menus.aside ? null : { by: dishesBy, row: sortRow(DISH_SORTS, dishesBy) }) : cookingPage(game.bag, dish, CROSS, TICK) : page === 'professions' ? professionsPage(trade, find, game.bag, game.recipes, game.gear, CROSS) : outfits()}<p class="hint" role="status">${page === 'items' ? itemsHint(carry) : hint()}</p></div></div>`);
     if (page === 'items') fillCard(); else if (page === 'recipes' && onTop()) fillRecipe(); else if (page === 'cooking' && onTop()) fillDish();
-    if (!at) besideChest.hidden = true;
+    if (!at || below) besideChest.hidden = true;
     crate.hidden = !at; pack.classList.toggle('with-chest', !!at);
     if (at) put(chestPane.body, `<div class="tabs"><button type="button" data-at="chest-title" aria-selected="true">Storage chest</button></div>${button('shut', 'Close the chest and the bag', CROSS)}<div class="lining"><div class="page">${chestPage(at, mine(), bar, carry.inChest(), warning)}</div></div>`);
     beside.hidden = !own;
     bagShut &&= own;
-    main.hidden = bagShut;
-    hud.classList.toggle('bar-in-bag', windows && page === 'items' && !bagShut);
+    main.hidden = bagShut || below;
+    hud.classList.toggle('bar-in-bag', windows && page === 'items' && !bagShut && !below);
+    if (below && upWas !== hud.style.getPropertyValue('--up')) { upWas = hud.style.getPropertyValue('--up'); chestPane.place(); }
     if (own) put(boardPane.body, `<div class="tabs"><button type="button" data-at="title" aria-selected="true">Patchwork${waits ? sign(waits) : ''}</button></div>${button('dock', 'Put the patchwork back into the bag', BACK)}${button('away', 'Close the patchwork', CROSS)}<div class="lining has-board"><div class="page"></div></div>`);
     if (board) { const on = own || page === 'board', place = (own ? beside : main).querySelector('.page')!; if (on && board.element.parentElement !== place) place.prepend(board.element); if (on !== showsBoard) board.show(showsBoard = on); }
   }
@@ -802,11 +853,11 @@ export const bag: StartScreen = app => {
     if (open) { itemsPane.place(); boardPane.place(); chestPane.place(); }
     if (!open && showsBoard) anyBoard()?.show(showsBoard = false);
     // Nothing behind the bag can be reached with the Tab key.
-    for (const other of hud.children) if (other !== pack && other !== split && other !== ghost && other !== leaves.front && other.id !== 'tip' && other.id !== 'write-note') (other as HTMLElement).inert = open && !(windowed() && [hotbar, worn, satchel].includes(other as HTMLElement));
+    for (const other of hud.children) if (other !== pack && other !== split && other !== ghost && other !== leaves.front && other.id !== 'tip' && other.id !== 'write-note') (other as HTMLElement).inert = open && !(windowed() && [hotbar, worn, satchel, ways, crafts].includes(other as HTMLElement)) && !(other === hotbar && belowChest());
     draw();
     arriving = false;
     if (open) for (const pocket of pack.querySelectorAll('.pocket.new')) { const { left, top, width, height } = pocket.getBoundingClientRect(); leaves.burst(left + width / 2, top + height / 2, { count: 26, speed: 900, unit: width / 300, from: 110, seconds: 1.7 }); }
-    if (open) main.querySelector<HTMLElement>('.shut')!.focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur();
+    if (open) (main.hidden ? crate : main).querySelector<HTMLElement>('.shut')?.focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur();
   }
   /** stack: which one of the item. */
   function move(item: ItemId | null, slot: number, swap = false, stack?: Stack) {
@@ -828,7 +879,7 @@ export const bag: StartScreen = app => {
     if (hand !== null && inSlot(hand) !== held) take(null);
     app.ask('bag', { item, slot, ...way });
     // What had this slot is only in the bag now, so show where. In the open bag carry.ts does.
-    if (!open && !unfolded && there && (slot === FRESH ? !bar.includes(there) : slotsWith(bar, there).length < had) && there !== made) { draw(); if (from && count(there)) fly(there, from, satchel); }
+    if (!open && !unfolded && there && (slot === FRESH ? !bar.includes(there) : slotsWith(bar, there).length < had) && there !== made) { draw(); if (from && count(there)) fly(there, from, homeOf()); }
   }
   /** Takes a stack out of the bar, back into the bag. It stays when the bag is full. */
   function remove(slot: number) {
@@ -905,8 +956,10 @@ export const bag: StartScreen = app => {
       return { bag: { x: start, y: top, w: bag, h: tall }, chest: { x: start + bag + 10, y: top, w: box, h: tall }, tip: tip >= LEAST_TIP ? { x: start + bag + box + 20, y: top, w: tip, h: tall } : null };
     };
     const now = gearTop.on && game.gear;
-    chestPane.lend(all => (now ? three(all).chest : both(all).left)); itemsPane.lend(all => (now ? three(all).bag : both(all).right));
-    const tip = now && windowed() ? three(room()).tip : null;
+    // With the small inventory the chest stands right above its rows, as wide as they are.
+    const above = ({ x, y, w, h }: ReturnType<typeof room>) => { const up = (hotbar.querySelector<HTMLElement>('.unfolded')?.offsetHeight ?? 0) + 34, wide = Math.min(w, Math.max(480, hotbar.offsetWidth)), tall = Math.min(h - up, 470); return { x: x + (w - wide) / 2, y: y + h - up - tall, w: wide, h: tall }; };
+    chestPane.lend(all => (small() ? above(all) : now ? three(all).chest : both(all).left)); itemsPane.lend(all => (now ? three(all).bag : both(all).right));
+    const tip = now && !small() && windowed() ? three(room()).tip : null;
     besideChest.hidden = !tip;
     if (tip) Object.assign(besideChest.style, { left: `${tip.x}px`, top: `${tip.y}px`, width: `${tip.w}px`, height: `${tip.h}px` });
     show(true);
@@ -986,15 +1039,25 @@ export const bag: StartScreen = app => {
 
   // ---- pressing ----
   hotbar.addEventListener('click', e => {
+    const on = (e.target as Element).closest<HTMLElement>('.unfold, [data-menu], [data-tidy], [data-outfits]');
+    if (on) {
+      on.blur();
+      if (isMenu(on.dataset.menu)) openMenu(on.dataset.menu);
+      else if (on.dataset.outfits !== undefined) openOutfits();
+      else if (on.dataset.tidy) { if (isSort(on.dataset.way)) sortedBy = on.dataset.way; carry.tidy(false); }
+      else { leaveBench(); if (small()) toggle(); else unfold(!unfolded); }
+      return;
+    }
+    // Beside another menu the hotbar brings the inventory back, where things are moved.
+    if (open && small() && !chest()) { show(false); unfold(true); return; }
     if (open) { pressed(e); return; }
-    const tab = (e.target as Element).closest<HTMLElement>('.unfold');
-    if (tab) { tab.blur(); leaveBench(); unfold(!unfolded); return; }
     if (unfolded) { if (carry.pressed(e)) (document.activeElement as HTMLElement | null)?.blur(); return; }
     if (swallow) { swallow = false; return; }
     const slot = (e.target as Element).closest<HTMLElement>('[data-slot]');
     if (slot) { leaveBench(); take(Number(slot.dataset.slot)); (document.activeElement as HTMLElement | null)?.blur(); }
   });
   satchel.addEventListener('click', () => { leaveBench(); toggle(true); });
+  for (const row of [ways, crafts]) row.addEventListener('click', e => { const on = (e.target as Element).closest<HTMLElement>('[data-menu]'); if (on && isMenu(on.dataset.menu)) { on.blur(); openMenu(on.dataset.menu); } });
   handOver.showRecipe = id => {
     leaveBench();
     if (chest()) show(false);
@@ -1011,12 +1074,13 @@ export const bag: StartScreen = app => {
   /** Opens the bag, always at the items because Tobias asked for that, or closes everything. From another page it goes to the items first, and while only something beside it is open, the bag comes back.
    * marked: for its button, whose sign for new recipes leads to those, and which opens at the board once for a new needle. */
   function toggle(marked = false) {
+    if (small()) { if (open) { const was = chest(); show(false); if (was) return; } unfold(!unfolded); return; }
     if (open && !bagShut && page === 'items') { show(false); return; }
     page = 'items'; shown = dish = null; trail = [];
     if (open) { bagShut = false; note = ''; draw(); } else show(true, !marked);
   }
   // Never lights up one kind by itself: only a click on a tab beside the pockets does.
-  worn.addEventListener('click', e => { const on = e.target as Element, tool = on.closest<HTMLElement>('[data-tool]'); if (tool?.dataset.tool === 'wand' && build()) return; const slot = on.closest<HTMLElement>('[data-wear]'); if (!open && slot && swaps.press(slot.dataset.wear as WearSlot)) { slot.blur(); return; } if (open && !tool) pressed(e); else if (tool || on.closest('[data-wear]')) { leaveBench(); page = 'items'; if (open) draw(); else show(true, true); } });
+  worn.addEventListener('click', e => { const on = e.target as Element, tool = on.closest<HTMLElement>('[data-tool]'); if (tool?.dataset.tool === 'wand' && build()) return; const slot = on.closest<HTMLElement>('[data-wear]'); if (!open && slot && swaps.press(slot.dataset.wear as WearSlot)) { slot.blur(); return; } if (open && !tool && !(small() && !chest())) pressed(e); else if (small() && (tool || slot)) { leaveBench(); unfold(true); } else if (tool || on.closest('[data-wear]')) { leaveBench(); page = 'items'; if (open) draw(); else show(true, true); } });
   behind.addEventListener('click', () => { if (swallow) swallow = false; else if (carry.held) { carry.let(); draw(); } else show(false); });
   main.addEventListener('input', e => { if ((e.target as Element).closest('.patchwork')) return; const { name, value } = e.target as HTMLInputElement; if (name === 'recipe-filter') seek = value; else if (name === 'dish-filter') seekDish = value; else search = value; draw(); if (name === 'recipe-filter' || name === 'dish-filter') main.querySelector('.pockets')?.scrollTo(0, 0); });
   /** Gives the patchwork its own window, or puts it back. */
@@ -1119,7 +1183,7 @@ export const bag: StartScreen = app => {
   };
   /** Q in the open bag drops what is in hand, or else what the mouse is on, in the bag or in the bar: one at once, and of a stack it asks how many. all: the whole stack at once. */
   function dropPointed(all: boolean) {
-    const { held } = carry, on = held ? null : hud.querySelector<HTMLElement>('#bag .items [data-item]:hover, #hotbar [data-slot]:hover, #bag .items [data-slot]:hover')?.dataset;
+    const { held } = carry, on = held ? null : hud.querySelector<HTMLElement>('#bag .items [data-item]:hover, #hotbar .unfolded [data-item]:hover, #hotbar [data-slot]:hover, #bag .items [data-slot]:hover')?.dataset;
     if (held && (held.from.in === 'worn' || held.from.in === 'chest')) return;
     const slot = on?.slot ? Number(on.slot) : null, item = held?.item ?? (slot === null ? on?.item : inSlot(slot));
     if (!isItemId(item) || !count(item)) return;
@@ -1195,7 +1259,7 @@ export const bag: StartScreen = app => {
   }, true);
   // Tab unfolds the inventory above the hotbar. Shift and Tab still go through the buttons, and so does Tab for whoever is among them.
   addEventListener('keydown', e => {
-    if (e.code !== 'Tab' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || open || !game.gear || busy() || (document.activeElement?.matches(':focus-visible') && !hotbar.contains(document.activeElement))) return;
+    if (e.code !== 'Tab' || small() || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || open || !game.gear || busy() || (document.activeElement?.matches(':focus-visible') && !hotbar.contains(document.activeElement))) return;
     e.preventDefault(); if (!e.repeat) { leaveBench(); unfold(!unfolded); }
   });
   // While the bag is open, the keys for walking and fighting must not reach the world behind it.
@@ -1207,15 +1271,16 @@ export const bag: StartScreen = app => {
     if (open && showsBoard && !(e.ctrlKey || e.metaKey || e.altKey) && boardPage()?.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (chest() && e.code === 'KeyE' && !e.repeat && !parting) { e.preventDefault(); e.stopImmediatePropagation(); show(false); return; }
     if (open && (e.code === 'KeyE' || e.code === 'KeyB') && onTop() && page === 'items' && !bagShut && !parting && !carry.held && !(e.repeat || e.ctrlKey || e.metaKey || e.altKey)) { const item = tellsOf(), deed = item && deedFor(item); if (deed?.key && e.code === `Key${deed.key}`) { e.preventDefault(); note = ''; deed.run(); lets(item!); draw(); } }
+    if (!open && unfolded && e.code === 'KeyQ' && !parting && !carry.moving && !(e.repeat || e.ctrlKey || e.metaKey || e.altKey) && hotbar.querySelector('.unfolded [data-item]:hover, .strap [data-tip]:hover')) { e.stopImmediatePropagation(); dropPointed(e.shiftKey); if (note) app.say(note); return; }
     if (open && e.code === 'KeyQ' && page === 'items' && !bagShut && !parting && !carry.moving && !(e.repeat || e.ctrlKey || e.metaKey || e.altKey)) dropPointed(e.shiftKey);
-    if (open && !/^(KeyI|KeyP|Escape|Digit[0-9]|Tab)$/.test(e.code)) e.stopImmediatePropagation();
+    if (open && !/^(KeyI|KeyP|Escape|Digit[0-9]|Tab)$/.test(e.code) && !(small() && menuFor(e.code))) e.stopImmediatePropagation();
   }, true);
 
   const leaveBench = () => document.dispatchEvent(new Event('leave-bench'));
   handOver.made = (item, from) => {
     // Its place is known once the rules' answer is drawn.
     requestAnimationFrame(() => {
-      const slot = slotFor(item), to = slotOf(item) ?? (slot && game.worn[slot] === item ? worn.querySelector(`[data-wear="${slot}"]`) : null) ?? satchel;
+      const slot = slotFor(item), to = slotOf(item) ?? (slot && game.worn[slot] === item ? worn.querySelector(`[data-wear="${slot}"]`) : null) ?? homeOf();
       fly(item, from, to, () => { landed = item; draw(); to.isConnected && to.animate([{ scale: 1 }, { scale: 1.18 }, { scale: 1 }], 320); });
     });
   };
@@ -1258,6 +1323,7 @@ export const bag: StartScreen = app => {
         hear({ item: got }, soon ? 0 : SAID_AFTER_MS); draw(); return; }
       // A page made for trying that begins at the board.
       const { opens } = said as { opens?: unknown };
+      if (opens === 'items' && small()) { unfold(true); return; }
       if (opens === 'board' || opens === 'items') { page = opens; show(true); return; }
       if (opens === 'none') { show(false); return; }
       // What you just crafted is in your hand at once, or after the fight.
@@ -1274,7 +1340,7 @@ export const bag: StartScreen = app => {
       news = news.filter(n => !n.recipe || !old!.has(n.recipe) || lookedAtNow.has(n.recipe));
       draw();
       // Something else took its slot, or its time was up, so show where it went.
-      if (last && last !== made && count(last) && from) fly(last, from, slotOf(last) ?? satchel);
+      if (last && last !== made && count(last) && from) fly(last, from, slotOf(last) ?? homeOf());
     },
     frame(now, elapsed) {
       const looks = looksNow();
@@ -1309,7 +1375,10 @@ export const bag: StartScreen = app => {
     key(code) {
       if (code === 'KeyI') { toggle(); return true; }
       if (code === 'Escape' && swaps.isOpen) { swaps.close(); return true; }
+      if (code === 'Escape' && parting) { whole(); return true; }
       if (code === 'Escape' && unfolded) { if (carry.held) { carry.let(); draw(); } else unfold(false); return true; }
+      const menu = small() ? menuFor(code) : null;
+      if (menu) { openMenu(menu); return true; }
       if (code === 'KeyP' && boardPage() && !chest()) {
         if (open && showsBoard) show(false); else handOver.openBoard();
         return true;
