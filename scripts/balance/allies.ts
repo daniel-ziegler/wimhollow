@@ -8,6 +8,9 @@ import type { Ally } from '../../src/client/allies/brain';
 import { FIRST_GROUP, placesFor, type GearStep, type Place, type Skill } from '../../src/client/allies/roles';
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
 import * as ram from '../../src/rules/features/bosses/bellwether';
+import * as alike from '../../src/rules/features/bosses/alike';
+import * as mantis from '../../src/rules/features/bosses/seamantis';
+import * as toads from '../../src/rules/features/toad';
 import { STEP_MS } from '../../src/rules/config';
 import { bossesOf, callBoss } from '../../src/rules/features/bosses';
 import { healthOf, impsIn, isDown, spawnFoe } from '../../src/rules/features/combat';
@@ -29,9 +32,13 @@ import { HUNTS, PEAKS, STRONGHOLD, strongholdAt } from '../../src/rules/features
 import { rankOf } from '../../src/rules/features/kinds/ranks';
 
 SPIRIT.on = true;
+const GEAR_FIRST = process.env.GEAR === 'first';
 // FIERCE=1 is the harder Tollstorm of the lab, and SET=squall.bolt=20,fierce.every=3 tries other numbers for it.
 for (const part of (process.env.SET ?? '').split(',').filter(Boolean)) { const [name, value] = part.split('='), [whose, key] = name!.split('.'); (ram as unknown as Record<string, Record<string, unknown>>)[whose!.toUpperCase()]![key!] = Number(value); }
 ram.useFierce(!!process.env.FIERCE);
+// The same for the harder fights of the other two. Set chase.share, swings.bellwether.hurts and so on with BOSS=chase.share=0.4.
+mantis.LARGE.on = toads.CROWD.on = !!process.env.FIERCE; mantis.LARGE.chases = !process.env.PLAIN; mantis.LARGE.first = !!process.env.FIERCE && GEAR_FIRST;
+for (const part of (process.env.BOSS ?? '').split(',').filter(Boolean)) { const [path, value] = part.split('='), keys = path!.split('.'), last = keys.pop()!; let at = { chase: alike.CHASE, swings: alike.SWINGS, guard: alike.GUARD, crowd: toads.CROWD, great: toads.GREAT, lob: toads.LOB, hunt: toads.HUNT, big: ram.STORM, fierce: ram.FIERCE, squall: ram.SQUALL, hem: mantis.HEM, burst: mantis.BURST, weave: mantis.WEAVE } as any; for (const k of keys) at = at[k]; at[last] = Number(value); }
 /** GEAR=first lets them go with a weapon and boots alone. */
 const GEAR: GearStep = process.env.GEAR === 'first' ? 'first' : 'later';
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [], empty: true }, ISLES = islesLand();
@@ -55,17 +62,18 @@ const DANGER = Number(process.env.DANGER ?? 0.35), BIGS = Object.fromEntries([..
 const BOSSES = ['toad', 'seamantis', 'bellwether'] as const, FIGHTS = [...Object.keys(MIXES), ...BOSSES, ...ISLE_IDS];
 
 interface One { name: string; taken: number; healed: number; downs: number; minds: number; blocks: number; saw: number; still: number }
-interface Result { /** All of them were down at once. */ wiped: boolean; done: boolean; seconds: number; all: One[]; ms: number }
+interface Result { /** How many swings there were, and how many of them hurt somebody. */ swings: { all: number; hit: number }; /** What a boss did how much of the time, and how many of its attacks were large ones, for each minute. */ does: Record<string, number>; large: number; /** All of them were down at once. */ wiped: boolean; done: boolean; seconds: number; all: One[]; ms: number }
 function run(fight: string, group: string, seed: number, say: boolean): Result {
   let now = 1e12;
   const camp = (ISLE_IDS as readonly string[]).includes(fight) ? fight as IsleId : null, boss = BOSSES.find(b => b === fight) ?? null, land = camp ? ISLES : OPEN, luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, world = new World(land as never), { places, skill } = GROUPS[group]!, { spawn } = OPEN;
-  let party: Party | null = null;
+  let party: Party | null = null; const swings = { all: 0, hit: 0 }; let swung = false;
   dread.useDread((fight in ELITES && process.env.AS !== 'before') || (fight in BIGS && !process.env.CALM));
   const all: (One & { had: number; down: boolean; was: { x: number; z: number } })[] = [], of = (id: number) => all[ids.indexOf(id)], ids: number[] = [];
   const tell = (m: ServerMessage) => {
     party?.hear(m);
     if (m.t !== 'news') return;
     const n = m.news as Record<string, number & boolean>;
+    if ((m.news as { what?: string }).what === 'swing' || (m.feature === 'toad' && (n.t as unknown) === 'land' && toadOf(adventure)?.act === 'swing')) { swings.all++; swung = true; }
     if (m.feature === 'healing' && 'heal' in n && of(n.heal!)) of(n.heal!)!.healed += n.much!; else if (m.feature === 'guard' && n.block && n.clean && of(n.block)) of(n.block)!.blocks++;
   };
   const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: luck, cleared: skip, tell, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip }, failed: (what: string, e: unknown) => { throw new Error(`${what}: ${(e as Error).stack}`); } } as never, true, true);
@@ -81,6 +89,7 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   else if (!camp) (MIXES[fight] ?? ELITES[fight]!).forEach(([kind, rank], i) => { const foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, fight in ELITES ? TIMES * lastsAt(kind, PARTS[(process.env.PART ?? 'middle') as 'middle'], rank) : undefined); if (foe) { foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
   places.forEach((place, i) => all.push({ name: place.name, taken: 0, healed: 0, downs: 0, minds: 0, blocks: 0, saw: 0, still: 0, had: healthOf(adventure, players[i]!).health, down: false, was: { ...players[i]! } }));
   const stage = camp && stageOf(adventure), plan = camp ? PLANS[camp] : [], lead: Ally = party.allies[0]!, most = camp ? 420 : 300, begun = performance.now();
+  const does: Record<string, number> = {}; let large = 0, was_ = '';
   let wiped = false, goal = 0, lefts = -1, since = now, seconds = most, done = false, steps = 0;
   for (let t = 0; t < most * 1000; t += STEP_MS) {
     now += STEP_MS; steps++;
@@ -96,10 +105,12 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
       else if (at && 'open' in at) { const spot = onIsle(camp, at.open), chest = adventure.thingsOf('camp_chest').find(c => Math.hypot(c.x - spot.x, c.z - spot.z) < 0.3); if (!chest || chest.state.open) next(); else { lead.leads = { x: chest.x, z: chest.z, near: 1.4 }; if (gap(chest) < 1.9 && t % 500 === 0) adventure.receive(leader, { t: 'use', id: chest.id }); } }
       else if (at) { const left = [...stage.foesHere].sort((a, b) => gap(a) - gap(b)); if (left.length !== lefts) { lefts = left.length; since = now; } if (!left.length && now - since > 3000) next(); const foe = left[0]; lead.leads = foe ? { x: foe.x, z: foe.z, near: 1.3 } : null; if (foe?.rests && gap(foe) < 2) adventure.receive(leader, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(foe.x - leader.x, foe.z - leader.z), seen: now } }); }
     }
-    if (players.every(p => isDown(adventure, p))) wiped = true;
+    if (big) { const { act } = big, kind = act === 'chase' || act === 'swing' ? 'chase' : ['wait', 'walk', 'rise', 'home', 'shell'].includes(act) ? 'rests' : ['stunned', 'dizzy', 'stuck', 'jammed', 'gather'].includes(act) ? 'open' : ['butt', 'slash', 'double', 'dash', 'swat'].includes(act) ? 'close' : 'large'; does[kind] = (does[kind] ?? 0) + 1; if (kind === 'large' && act !== was_) large++; was_ = act; }
+    if (players.every(p => isDown(adventure, p))) { wiped = true; if (process.env.LOSE) { seconds = t / 1000; break; } }
     // An enemy that lost them went home, so whoever leads goes there.
     if (fight in BIGS && alive.length) { const gap = (f: { x: number; z: number }) => Math.hypot(f.x - leader.x, f.z - leader.z), foe = alive.reduce((a, b) => (gap(b) < gap(a) ? b : a)); lead.leads = gap(foe) > 6 ? { x: foe.x, z: foe.z, near: 3 } : null; }
     party.step(); world.step(STEP_MS); adventure.step();
+    if (swung) { swung = false; if (all.some((o, i) => healthOf(adventure, players[i]!).health < o.had)) swings.hit++; }
     for (const [i, one] of all.entries()) {
       const p = players[i]!, { health, most: full } = healthOf(adventure, p), down = isDown(adventure, p);
       if (health < one.had) one.taken += one.had - health;
@@ -112,12 +123,12 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   }
   const minds = all.reduce((a, o) => a + o.minds, 0) || 1;
   if (say && !done) console.log('   left', goal, JSON.stringify(lead.leads), stage && stage.foesHere.map(f => `${f.kind} ${f.x.toFixed(1)},${f.z.toFixed(1)} ${f.state}${f.rests ? ' rests' : ''}`).join('; '), [...impsIn(adventure).values()].filter(i => i.state !== 'dead').length, all.map((_, i) => `${players[i]!.x.toFixed(1)},${players[i]!.z.toFixed(1)}`).join(' '));
-  return { wiped, done, seconds, ms: (performance.now() - begun) / steps, all: all.map((o, i) => { const { yes, no } = party!.allies[i]!.saw; return { ...o, minds: o.minds / minds, still: o.still / steps, saw: yes / Math.max(1, yes + no) }; }) };
+  return { swings, does: Object.fromEntries(Object.entries(does).map(([k, n]) => [k, n / steps])), large: large / seconds * 60, wiped, done, seconds, ms: (performance.now() - begun) / steps, all: all.map((o, i) => { const { yes, no } = party!.allies[i]!.saw; return { ...o, minds: o.minds / minds, still: o.still / steps, saw: yes / Math.max(1, yes + no) }; }) };
 }
 
 const { ONLY, WHO = 'good', RUNS = '2', SAY, SEED = '0' } = process.env, part = (n: number) => `${Math.round(n * 100)}%`;
 for (const fight of ONLY?.split(',') ?? FIGHTS) for (const group of WHO.split(',')) {
   const all = Array.from({ length: Number(RUNS) }, (_, i) => run(fight, group, Number(SEED) + i + 1, !!SAY)), a = (get: (r: Result) => number) => mean(all.map(get));
-  console.log(`${fight.padEnd(10)} ${group.padEnd(8)} ${all.filter(r => r.done).length}/${all.length} in ${a(r => r.seconds).toFixed(0)} s, all down ${all.filter(r => r.wiped).length}, falls ${a(r => r.all.reduce((n, o) => n + o.downs, 0)).toFixed(1)}, ${a(r => r.ms).toFixed(2)} ms a step`);
+  console.log(`${fight.padEnd(10)} ${group.padEnd(8)} ${all.filter(r => r.done).length}/${all.length} in ${a(r => r.seconds).toFixed(0)} s, all down ${all.filter(r => r.wiped).length}, falls ${a(r => r.all.reduce((n, o) => n + o.downs, 0)).toFixed(1)}, ${a(r => r.ms).toFixed(2)} ms a step${BOSSES.some(b => b === fight) ? `, ${['chase', 'close', 'large', 'open', 'rests'].map(k => `${k} ${part(a(r => r.does[k] ?? 0))}`).join(', ')}, ${a(r => r.large).toFixed(1)} large ones a minute, ${a(r => r.swings.all).toFixed(0)} swings, ${part(a(r => r.swings.hit) / Math.max(1, a(r => r.swings.all)))} hurt` : ''}`);
   all[0]!.all.forEach(({ name }, i) => { const o = (get: (one: One) => number) => a(r => get(r.all[i]!)); console.log(`   ${name.padEnd(7)} wanted ${part(o(x => x.minds)).padStart(4)}  hurt ${o(x => x.taken).toFixed(0).padStart(4)}  healed ${o(x => x.healed).toFixed(0).padStart(4)}  falls ${o(x => x.downs).toFixed(1)}  whole blocks ${o(x => x.blocks).toFixed(1)}  still ${part(o(x => x.still))}`); });
 }

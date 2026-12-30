@@ -11,7 +11,7 @@ import { bossPage } from '../cooking';
 import { gainXp } from '../levels';
 import { ONLY_NEAR, onlyOf } from '../one-attack';
 import { ITEMS, type Items, type ItemId, type RecipeId } from '../../items';
-import { aboutPart, crowdAt, crowdNow, goOn, GUARD, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './alike';
+import { aboutPart, crowdAt, crowdNow, goOn, GUARD, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via, CHASE, chaseAfter, chaseSpeed, SWINGS } from './alike';
 import { ahead, isIn, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
 import { far, round } from '../../numbers';
 import { sourceOr, type Source } from '../sources';
@@ -177,7 +177,10 @@ export abstract class Boss {
   /** Whether someone only walks past. It leaves them alone, and doesn't grow stronger for them. */
   protected passes(_p: Player): boolean { return false; }
   /** The places that are about to hurt, for helpers, for how many seconds they have been there, and in how many they hurt. */
-  get dangers(): { mark: Mark; since: number; left: number }[] { return this.warned.map(w => ({ mark: this.placed(w), since: seconds(w.since), left: seconds(w.left) })); }
+  get dangers(): { mark: Mark; since: number; left: number }[] {
+    const all = this.warned.map(w => ({ mark: this.placed(w), since: seconds(w.since), left: seconds(w.left) })), { reach, slower } = SWINGS[this.kind], left = CHASE.lands * slower - this.now;
+    return this.act === 'swing' && left >= 0 ? [...all, { mark: { shape: 'wedge', x: this.x, z: this.z, way: this.facing, radius: reach, arc: CHASE.arc }, since: this.now, left }] : all;
+  }
 
   protected begin(act: string) { this.act = act; this.age = 0; this.flight = null; this.begins(act); }
   protected tell(news: Told, to?: Player) { this.adventure.news('bosses', { ...news, kind: this.kind } as unknown as Note, to); }
@@ -196,8 +199,15 @@ export abstract class Boss {
     this.warned.push({ id, mark, turns, left: steps(lands), since: 0, then, loose });
     if (shows) this.tell({ t: 'mark', id, mark, lands: lands / haste, turns, look });
   }
-  /** The attack is over, and it pauses. */
+  /** Whether it runs after people between its attacks, see CHASE. */
+  protected get chases(): boolean { return this.harder && CHASE.on; }
+  /** For how many more steps it runs after someone now. */
+  private chasing = 0;
+  /** Whether a button of the lab waits for its next attack. */
+  protected get hurried(): boolean { return false; }
+  /** The attack is over, and it goes after someone or pauses. */
   protected done(spent = seconds(this.step - this.began)) {
+    if (this.chases && spent > 0) { this.rest = 0; this.chasing = chaseAfter(spent, SWINGS[this.kind]); this.begin('chase'); return; }
     this.rest = pauseAfter(spent, BOSS.rest, this.weak, this.pace, () => this.adventure.random());
     this.begin('wait');
   }
@@ -365,7 +375,8 @@ export abstract class Boss {
     if (act === 'home') { if (this.people.some(p => far(p, this) < this.wakesWithin && this.opens(p) && !isChatting(this.adventure, p))) this.wake(); return; }
     if (act === 'beaten') { this.goodbye(now); return; }
     if (act === 'rise') { const [p] = this.people; if (p) this.face(wayTo(this, p), 0.1); if (now >= BOSS.rise) { this.begin('wait'); this.rest = steps(0.7); } return; }
-    if (this.stunned) { if (now >= this.lies) { this.stagger = 0; this.done(0); } return; }
+    if (this.stunned) { if (now >= this.lies) { this.stagger = 0; this.done(this.chases ? 2 : 0); } return; }
+    if (act === 'chase' || act === 'swing') { this.chase(now); return; }
     if (act !== 'wait' && act !== 'walk') { this.run(now); return; }
 
     const near = this.people.filter(p => far(p, this) < BOSS.chase.loses && far(p, this.home) < BOSS.chase.reach + 3).sort((p, q) => far(p, this) - far(q, this)), who = this.minds(near) ?? near[0];
@@ -379,6 +390,26 @@ export abstract class Boss {
       this.go(this.toward(who), Math.min(BOSS.runs, Math.max(BOSS.speed, BOSS.speed + away - 8)));
     } else if (act !== 'wait') this.begin('wait');
     this.face(wayTo(this, who), 0.13);
+  }
+  /** One step of running after whoever it is angriest at, and of its swings at them. */
+  private chase(now: number) {
+    const near = this.people.filter(p => far(p, this) < BOSS.chase.loses && far(p, this.home) < BOSS.chase.reach + 3).sort((p, q) => far(p, this) - far(q, this)), who = this.minds(near) ?? near.find(p => p === this.target) ?? near[0];
+    if (!who) { this.chasing = 0; this.begin('wait'); return; }
+    this.target = who; this.bored = 0;
+    if (this.chasing <= 0 && this.act === 'chase' && this.age === 1) this.chasing = steps(CHASE.most);
+    this.chasing -= this.foe?.mind?.slowed ?? 1;
+    const { reach, hurts, slower } = SWINGS[this.kind], away = far(this, who), way = wayTo(this, who), lands = CHASE.lands * slower, over = this.chasing <= 0 || this.hurried;
+    const ends = () => { this.chasing = 0; this.rest = steps(0.25); this.last = ''; this.begin('wait'); };
+    if (this.act === 'swing') {
+      if (now < lands - CHASE.locks) { this.face(way, 0.35); if (away > this.body + 0.75) this.go(way, chaseSpeed(away, slower)); }
+      if (this.at(lands)) { this.hurtIn({ shape: 'wedge', x: this.x, z: this.z, way: this.facing, radius: reach, arc: CHASE.arc }, hurts, 0.8); this.did('swing', this, this.facing); }
+      if (now < CHASE.lasts * slower) return;
+      if (over) ends(); else this.begin(away < reach ? 'swing' : 'chase');
+      return;
+    }
+    if (over) { ends(); return; }
+    if (away < reach - 0.3 && now > 0.1) { this.begin('swing'); return; }
+    this.go(this.toward(who), chaseSpeed(away, slower)); this.face(way, 0.25);
   }
   /** Beaten: it hands out what everyone gets, and goes. */
   private goodbye(now: number) {

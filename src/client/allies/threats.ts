@@ -4,6 +4,7 @@ import type { Adventure } from '../../rules/adventure';
 import { STEP_MS } from '../../rules/config';
 import { BELLSTILT, cloudsIn, hitsAt, reachAt } from '../../rules/features/bellstilt-cloud';
 import type { Bellwether } from '../../rules/features/bosses/bellwether';
+import { CHASE as RUN, SWINGS } from '../../rules/features/bosses/alike';
 import { bossesOf } from '../../rules/features/bosses';
 import { ahead, type Mark, type Spot } from '../../rules/features/bosses/marks';
 import { impsIn } from '../../rules/features/combat';
@@ -189,6 +190,7 @@ export class Threats {
     const age = b.age * STEP_MS, began = now - age, add = (mark: Mark, name: string, lands: number, harm: number, foe: number | null = TOAD_ID) => { if (began + lands * 1000 > now - 60) all.push({ key: `t${name}:${began}`, mark, shows: began, lands: began + lands * 1000, until: began + lands * 1000 + 120, foe, harm }); };
     const spot = ({ x, z }: Spot, radius: number): Mark => ({ shape: 'spot', x, z, radius }), front: Mark = { shape: 'wedge', x: b.x, z: b.z, way: b.facing, radius: TOAD.slash.radius, arc: TOAD.slash.arc };
     if (b.act === 'smash') { add(spot(b.aim, TOAD.smash.radius), 'smash', TOAD.smash.lands, TOAD.smash.damage); add(spot(b.aim, TOAD.shock.reach), 'shock', TOAD.smash.lands + 0.35, TOAD.shock.damage, null); }
+    if (b.act === 'swing') add({ ...front, radius: SWINGS.wartlock.reach, arc: RUN.arc }, 'swing', RUN.lands * SWINGS.wartlock.slower, SWINGS.wartlock.hurts);
     if (b.act === 'slash') add(front, 'slash', TOAD.slash.lands, TOAD.slash.damage);
     if (b.act === 'double') TOAD.double.lands.forEach((lands, i) => add(front, `double${i}`, lands, TOAD.double.damage));
     if (b.act === 'fire') for (const { to } of b.balls.filter(f => f.stopped)) add(spot(to, TOAD.fire.blast), `ball${Math.round(to.x * 9)}`, TOAD.fire.lands + 0.3, TOAD.fire.damage, null);
