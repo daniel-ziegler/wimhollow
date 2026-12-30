@@ -38,9 +38,9 @@ export interface Setup { camp: string; members: readonly Member[]; skill: Skill;
 /** won: the camp is beaten. wiped: all lay on the ground at once. worn: they fell so often that people would have given up. late: the time ran out while they fought. stuck: they found no way, which says nothing about the camp. */
 export type End = 'won' | 'wiped' | 'worn' | 'late' | 'stuck';
 export interface Told { end: End; seconds: number; /** Of each member: how often they fell, what they lost and what they lost for each second that they stood, as parts of all their health. */ falls: number[]; lost: number[]; /** What they gave others and themselves back. */ healed: number[]; /** The part of all enemies' health that was left. */ left: number; /** Who hurt them how much, by kind and rank, as parts of one person's health. What no single one did, such as a cloud, is "other". */ by: Record<string, number> }
-/** From where people wake to the way into each camp, in tiles, on the land that has it, and for the others as far as about half of all homes there. Whoever falls is away for that long, and once all are, the camp is lost. "WALK=30" has everyone wake that near instead, and WALK=0 beside their friends, as the league did at first. */
+/** Whoever falls wakes at the camp's way in, as in the lab, and is away for as long as they walk back to their friends. Once all are down or away, the camp is lost. WALK=stone has them wake at the waystone of that area, as in the game: these are the tiles from there to each camp's way in, and USUAL is for camps without a place in the world, as far as about half of all homes are. WALK=0 puts them beside their friends at once, as the league did at first, which makes everything look too easy. */
 export const WALKS: { readonly [camp: string]: number } = { quiet: 32, court: 98, harbour: 207, terraces: 250 };
-const WALK = process.env.WALK === undefined ? null : Number(process.env.WALK), USUAL = 100, PACE = 4.4;
+const WALK = process.env.WALK ?? 'way', USUAL = 100, /** Tiles a second, and how much longer a way is than a straight line. */ PACE = 4.4, BENDS = 1.2;
 /** So many falls of all together within WITHIN seconds are too many for four, two for each. Twice as many in all are too. */
 export const WORN = 8;
 const WITHIN = 90;
@@ -80,7 +80,7 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
   const seen = new Set<number>(), stronger = () => { if (strength !== 1) for (const imp of impsIn(adventure).values()) if (!seen.has(imp.id)) { seen.add(imp.id); imp.lasts = (imp.lasts ?? 1) * strength; imp.hp *= strength; } };
   const stage = isle && stageOf(adventure), plan = isle ? PLANS[isle] : [], guide = party.allies[lead]!, harder = Math.sqrt(strength) - 1, was = players.map(p => healthOf(adventure, p).health), down = players.map(() => false), falls = players.map(() => 0), lost = players.map(() => 0);
   const alive = () => [...impsIn(adventure).values()].filter(i => i.state !== 'dead'), gap = (a: { x: number; z: number }) => Math.hypot(a.x - leader.x, a.z - leader.z);
-  const all = new Map<number, number>(), fell: number[] = [], walk = (WALK ?? WALKS[camp] ?? USUAL) / PACE * 1000, back = players.map(() => 0), far = isle ? onIsle(isle, GROUNDS[isle].begins) : { x: spawn.x > 45 ? 4 : spawn.x + 45, z: 4 };
+  const all = new Map<number, number>(), fell: number[] = [], walk = WALK !== '0', back = players.map(() => 0), far = isle ? onIsle(isle, GROUNDS[isle].begins) : { x: spawn.x > 45 ? 4 : spawn.x + 45, z: 4 };
   let goal = 0, lefts = -1, since = now, seconds = MOST, end: End = 'late', still = now;
   const { receive } = adventure, strikes = (at: { x: number; z: number }) => receive.call(adventure, leader, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(at.x - leader.x, at.z - leader.z), seen: now } });
   heard = (a, p, id) => { if (a !== adventure) return; const foe = id === undefined ? undefined : impsIn(adventure).get(id), key = foe ? `${foe.kind} ${foe.rank}` : 'other'; by[key] = Math.round(((by[key] ?? 0) + blow / healthOf(adventure, p).most) * 1000) / 1000; };
@@ -110,7 +110,7 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
       // The blow itself was as strong as in the game. What comes on top never knocks anyone out, the next blow does.
       if (less > 0) { const more = is ? 0 : Math.min(less * harder, hero.health - 1); hero.health -= more; lost[i]! += (less + more) / hero.most; }
       if (is && !down[i]) { falls[i]!++; fell.push(t / 1000); if (say) console.log(`   ${(t / 1000).toFixed(0)} s: ${members[i]!.role} ${members[i]!.rows[0]![0]} falls`); }
-      if (down[i] && !is && walk) { back[i] = now + walk; party!.gone.add(p); }
+      if (down[i] && !is && walk) { const to = players.find((o, k) => k !== i && !back[k] && !isDown(adventure, o)) ?? p; back[i] = now + ((WALK === 'stone' ? WALKS[camp] ?? USUAL : 0) + (isle ? Math.hypot(to.x - far.x, to.z - far.z) * BENDS : 30)) / PACE * 1000; party!.gone.add(p); }
       down[i] = is; was[i] = hero.health;
     });
     if (down.every((is, i) => is || back[i]) || fell.length >= 2 * worn || t / 1000 - (fell.at(-worn) ?? -Infinity) < WITHIN) { end = down.every((is, i) => is || back[i]) ? 'wiped' : 'worn'; seconds = t / 1000; break; }
