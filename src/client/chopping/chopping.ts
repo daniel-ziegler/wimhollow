@@ -2,7 +2,7 @@
 // Your own blow shows at once, judged by the same rules as on the server (rules/chopping.ts). A tree falls, and something shakes loose, only when the server says so.
 // ui/features/chopping.ts brings what you press, and view/features/chopping.ts draws all of this.
 import * as THREE from 'three';
-import { AXES, FINDS, WOOD_IDS, WOODS, bestAxe, cuts, DONE, givesOf, gradeOf, HELD, isBig, isGood, isHeld, newPace, PACE, reachOf, STUMP, treesOf, windowsOf, woodOf, workOf, type AxeId, type Grade, type Rarity, type Tree as Grown } from '../../rules/chopping';
+import { AXES, FINDS, WOOD_IDS, WOODS, bestAxe, cuts, DONE, givesOf, gradeOf, HELD, isBig, isGood, isHeld, newPace, PACE, reachOf, isCut, isRare, rareTreesOf, STUMP, treeBy, treesOf, windowsOf, woodOf, workOf, type AxeId, type Grade, type Rarity, type Tree as Grown } from '../../rules/chopping';
 import type { BlowNews, ChoppingNews, FellNews, StumpNews } from '../../rules/features/chopping';
 import { wrap } from '../../rules/features/imps';
 import { itemInfo, type ItemId } from '../../rules/items';
@@ -46,7 +46,7 @@ const HEW = { raise: 240, fall: 170, bites: 60, lift: 300, lowers: 460, trusts: 
 /** From one swing at a stump to the next. */
 const EVERY = HEW.fall + HEW.bites + HEW.lift;
 /** The color of each axe's slashes. */
-const EDGES: Record<AxeId, number> = { axe_stone: 0xffe2a0, axe_amber: 0xff9a3c, axe_silver: 0xf39ad0 };
+const EDGES: Record<AxeId, number> = { axe_stone: 0xffe2a0, axe_amber: 0xff9a3c, axe_silver: 0xf39ad0, axe_rose: 0xff8fb8, axe_night: 0x9a8cff };
 const MISSED = 0xf0705c, INK = 0x2b2440, GOLD = 0xffd45f, CREAM = 0xfff3c0, DUST = [0xe6d9ba], LIES = 1.34;
 /** The light comes by itself once people stand this close to the bark of a tree, in tiles. A press works from a little further off. */
 const BESIDE = 0.8;
@@ -156,7 +156,7 @@ export class Chopping implements Scene {
   }
   /** Someone struck a stump. Your own blow shows already. */
   private hews({ stump: id, by, axe, left }: StumpNews) {
-    const it = treesOf(this.game.land).get(id), person = this.game.people.get(by); if (!it) return;
+    const it = treeBy(this.game.land, id), person = this.game.people.get(by); if (!it) return;
     const s = this.stumpOf(it);
     s.left = left; if (by === this.game.you) s.sent = Math.max(0, s.sent - 1);
     if (by !== this.game.you && person && this.shows(s.t)) { const c = this.cutterOf(by); if (c.blow) this.land(by, c, c.blow); c.axe = axe; this.swingAt(person, c, s.t, left); }
@@ -203,14 +203,14 @@ export class Chopping implements Scene {
   // ---- the trees ----
   /** A tree by its number, once something happens to it. */
   private treeOf(id: number): Tree | null {
-    const known = this.trees.get(id), it = known?.it ?? treesOf(this.game.land).get(id);
+    const known = this.trees.get(id), it = known?.it ?? treeBy(this.game.land, id);
     if (known || !it) return known ?? null;
     const made = this.made(it); this.trees.set(id, made);
     return made;
   }
   private made(it: Grown): Tree {
     const { item, x, z } = it;
-    return { it, look: lookOf(item), leaves: leavesOf(item), x, z, y: heightAt(x, z), ...gripOf(item), state: 'stands', since: -1e9, grown: -1e9, work: 0, truth: 0, fell: null, waits: null, dir: 0, lean: 0, speed: 0, landed: null, cuts: [], came: 0, face: null, sway: { x: 0, z: 0 }, pull: { x: 0, z: 0 }, rustle: 0, held: false };
+    return { it, look: isRare(it.wood) ? it.wood : lookOf(item), leaves: isRare(it.wood) ? LOOKS[it.wood].leaves : leavesOf(item), x, z, y: heightAt(x, z), ...gripOf(item), state: 'stands', since: -1e9, grown: -1e9, work: 0, truth: 0, fell: null, waits: null, dir: 0, lean: 0, speed: 0, landed: null, cuts: [], came: 0, face: null, sway: { x: 0, z: 0 }, pull: { x: 0, z: 0 }, rustle: 0, held: false };
   }
 
   // ---- stumps ----
@@ -317,6 +317,7 @@ export class Chopping implements Scene {
       const t = woodOf(s) && trees.get(s.id); if (!t) continue;
       const d = Math.hypot(t.x - x, t.z - z); if (d < reachOf(t) && land.reaches(this.game.position, t)) all.push({ t, far: d - t.wide });
     }
+    for (const t of rareTreesOf(land)) { const d = Math.hypot(t.x - x, t.z - z); if (d < reachOf(t) && !isCut(land, t.id) && land.reaches(this.game.position, t)) all.push({ t, far: d - t.wide }); }
     this.around = { at: this.now, all: all.sort((p, q) => p.far - q.far).map(o => o.t) };
     return this.around.all;
   }
@@ -530,7 +531,7 @@ export class Chopping implements Scene {
     const seconds = Math.max(0, Math.min(elapsed, 100)) / 1000, { me } = this;
     for (const t of this.trees.values()) {
       if (hasGround()) t.y = heightAt(t.x, t.z);
-      const down = this.game.land.felled.has(t.it.id) && !t.fell && t.waits === null;
+      const down = isCut(this.game.land, t.it.id) && !t.fell && t.waits === null;
       if (!this.shows(t) ? t.state !== 'stands' || down : down) this.drop(t);
     }
     const any = this.trees.size + this.stumps.size + this.drops.length + this.loose.length > 0 || this.shown !== null || this.cutters.size > 1;

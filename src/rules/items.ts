@@ -106,7 +106,7 @@ export const SEED_POCKETS = 30;
 export const takesSpace = (id: ItemId) => isLoose(id) && !isSeed(id);
 
 /** The tools for gathering, in worlds with gear. Each kind has a small slot of its own beside what people wear, and never one in the bar. Nobody takes them in hand: the best one that someone has works by itself. The best comes last. */
-export const TOOLS = { axe: ['axe_stone', 'axe_amber', 'axe_silver'], pick: ['pick_stone', 'pick_amber', 'pick_silver'], pail: ['pail', 'pail_lily'], wand: ['builders_wand'] } as const satisfies Record<string, readonly ItemId[]>;
+export const TOOLS = { axe: ['axe_stone', 'axe_amber', 'axe_silver', 'axe_rose', 'axe_night'], pick: ['pick_stone', 'pick_amber', 'pick_silver', 'pick_rose', 'pick_night'], pail: ['pail', 'pail_lily'], wand: ['builders_wand'] } as const satisfies Record<string, readonly ItemId[]>;
 export type ToolSlot = keyof typeof TOOLS;
 export const TOOL_SLOTS = Object.keys(TOOLS) as ToolSlot[];
 export const toolSlotOf = (item: ItemId) => TOOL_SLOTS.find(slot => (TOOLS[slot] as readonly ItemId[]).includes(item));

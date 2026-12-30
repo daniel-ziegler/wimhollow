@@ -1,7 +1,7 @@
 // The builds that people can go after, on trial (rules/features/builds.ts): what this browser knows about them, which one you follow, and the goal that following it brings.
 import { AREAS } from '../rules/areas-map';
-import { treesOf } from '../rules/chopping';
-import { isOre } from '../rules/mining';
+import { isCut, isRare, RARE_WOODS, rareTreesOf, treesOf, WOODS, type Wood } from '../rules/chopping';
+import { isOre, type Ore } from '../rules/mining';
 import { BUILD_CAMPS, BUILDS, isSure, SURE, type Build, type BuildsNews, type IdeaId, type Piece } from '../rules/builds';
 import { DROPS } from '../rules/features/drops';
 import { ITEMS, listItems, RECIPES, type ItemId } from '../rules/items';
@@ -35,9 +35,9 @@ export function placesFor(game: Game, item: ItemId): Place[] {
     .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
   if (near) return [{ x: near.x, z: near.z, ...wide }];
   const sure = isSure(item) ? SURE[item].of : null, felled = game.land.felled;
-  if (sure || item === 'amber' || item === 'birch_wood') {
-    const of = item === 'amber' ? 'amber' : item === 'birch_wood' ? 'birch' : sure!;
-    const from = isOre(of) ? [...game.land.things.values()].filter(t => t.kind === 'ore_rock' && t.state.ore === of && !t.state.gone) : [...treesOf(game.land).values()].filter(t => t.wood === of && !felled.has(t.id));
+  const of: Ore | Wood | null | undefined = isOre(item) && item !== 'stone' ? item : item === 'birch_wood' ? 'birch' : RARE_WOODS.find(w => WOODS[w].wood === item) ?? sure;
+  if (of) {
+    const from = isOre(of) ? [...game.land.things.values()].filter(t => t.kind === 'ore_rock' && t.state.ore === of && !t.state.gone) : isRare(of) ? rareTreesOf(game.land).filter(t => t.wood === of && !isCut(game.land, t.id)) : [...treesOf(game.land).values()].filter(t => t.wood === of && !felled.has(t.id));
     const best = from.reduce<{ x: number; z: number } | null>((a, b) => (!a || Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a), null);
     return best ? [{ x: best.x, z: best.z, ...wide }] : [];
   }

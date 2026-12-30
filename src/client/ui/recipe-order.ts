@@ -2,7 +2,7 @@
 // So every recipe keeps its place while people play, and a new one finds its own. Only a new material that isn't found right at the start needs a word here, in LATER.
 import { isPatch, pieceOf } from '../../rules/patchwork';
 import { WOOD_IDS, WOODS, FINDS as IN_TREES } from '../../rules/chopping';
-import { FINDS as IN_ROCKS, ORES, type Ore } from '../../rules/mining';
+import { FINDS as IN_ROCKS, isGem, ORES, type Ore } from '../../rules/mining';
 import { isRecipeId, itemInfo, listItems, RECIPE_IDS, RECIPES, TOOL_SLOTS, TOOLS, toolSlotOf, wearOf, WEAR_SLOTS, type ItemId, type RecipeId } from '../../rules/items';
 import { isSilk } from '../../rules/features/silk';
 import { FIRST, LATE } from '../../rules/teaches';
@@ -29,13 +29,13 @@ const LATER: { [I in ItemId]?: number } = {
   whirl_eye: 1, mountain_heart: 3,
 };
 for (const wood of WOOD_IDS) for (const item of [WOODS[wood].wood, ...Object.values(IN_TREES[wood])]) LATER[item] = WOODS[wood].level;
-const ROCKS: Record<Ore, number> = { stone: 1, amber: 1, dawnsilver: 3 };
+const ROCKS: Record<Ore, number> = { stone: 1, amber: 1, dawnsilver: 3, rose_quartz: 4, nightglass: 5 };
 for (const ore of Object.keys(ORES) as Ore[]) for (const item of Object.values(IN_ROCKS[ore])) LATER[item] = ROCKS[ore];
 // Golden acorns lie around from the start, although some purple trees hold one too.
-Object.assign(LATER, { amber: ROCKS.amber, dawnsilver: ROCKS.dawnsilver, golden_acorn: 0, clover: WOODS.oak.level });
+Object.assign(LATER, { amber: ROCKS.amber, dawnsilver: ROCKS.dawnsilver, rose_quartz: ROCKS.rose_quartz, nightglass: ROCKS.nightglass, golden_acorn: 0, clover: WOODS.oak.level });
 
-/** What it is made from that people craft too, such as the Wooden Sword for the Silver Sword. Branches and silk don't count, because people mostly find those. */
-const madeFrom = (id: RecipeId) => listItems(RECIPES[id].needs).map(([item]) => item).filter(isRecipeId).filter(from => from !== 'branch' && !isSilk(from));
+/** What it is made from that people craft too, such as the Wooden Sword for the Silver Sword. Branches, silk and gems don't count, because people mostly find those. */
+const madeFrom = (id: RecipeId) => listItems(RECIPES[id].needs).map(([item]) => item).filter(isRecipeId).filter(from => from !== 'branch' && !isSilk(from) && !isGem(from));
 export const stageOf = (id: RecipeId): number => Math.max(LATE.includes(id) ? 3 : 0, ...listItems(RECIPES[id].needs).map(([item]) => LATER[item] ?? (isRecipeId(item) && item !== 'branch' && !isSilk(item) ? stageOf(item) : 0)));
 const rootOf = (id: RecipeId): RecipeId => { const [from] = madeFrom(id); return from ? rootOf(from) : id; };
 const depthOf = (id: RecipeId): number => Math.max(0, ...madeFrom(id).map(from => depthOf(from) + 1));
