@@ -1,5 +1,6 @@
 // Small things that fly off when something is hit: petals, leaves, chips of wood, tufts of wool. Each sort flies and falls in its own way, so that you see what was hit. The sorts are PIECES in client/makings/matter.ts.
 import * as THREE from 'three';
+import type { Ground } from '../forest/forest';
 import { PIECES, type Piece, type PieceSort, type Range } from '../../makings/matter';
 
 type Sort = Omit<Piece, 'many' | 'fast'>;
@@ -7,6 +8,15 @@ export type BitSort = PieceSort;
 
 interface Bit { sort: Sort; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; spin: number; color: THREE.Color }
 const MOST = 400;
+/** What blows throw up instead of dust where the ground isn't dry earth. The number of pieces is the same or smaller. */
+const INSTEAD: { readonly [G in Ground]?: { sort: PieceSort; share: number; colors: readonly number[] } } = {
+  water: { sort: 'drop', share: 0.8, colors: [0xe2f6e8, 0xb9e4dc, 0x70c0ac] }, wet: { sort: 'drop', share: 0.5, colors: [0xcfe6ea, 0xa9cdd6] },
+  snow: { sort: 'wool', share: 0.8, colors: [0xffffff, 0xe4ecf8] }, sand: { sort: 'dust', share: 1, colors: [0xf0deb0, 0xe6cd98, 0xf8ecca] },
+};
+/** Dust that begins higher than this comes off something that stands there, not off the ground. */
+const LOW = 0.25;
+/** Says what lies on the ground. The land that is drawn sets it (combat.ts). */
+export const under: { at: ((x: number, z: number) => Ground) | null } = { at: null };
 const within = ([least, most]: Range) => least + Math.random() * (most - least);
 
 /** Earth from a landing, sparks of a fire, light, thread and petals. Solid stones aren't here, because they have edges and a shadow. */
@@ -25,6 +35,8 @@ export class Bits {
   }
   /** dir and spread: which way they fly, in radians. y: how high they start. wide: how far around the place they start. */
   throw(sort: BitSort, count: number, x: number, z: number, dir: number, spread: number, speed: number, colors: readonly number[], y = sort === 'dust' ? 0.08 : 0.6, wide = 0) {
+    const other = sort === 'dust' && y <= LOW && under.at ? INSTEAD[under.at(x, z)] : undefined;
+    if (other) { sort = other.sort; colors = other.colors; count = Math.ceil(count * other.share); }
     this.fling(PIECES[sort], count, x, z, dir, spread, speed, colors, y, wide);
   }
   /** The same for pieces that an element has changed (client/makings/mix.ts). */

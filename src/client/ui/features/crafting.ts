@@ -165,7 +165,9 @@ export const crafting: StartScreen = app => {
     at = id; dragging = null; waiting = 0; count = 1; tell(''); ready = null;
     bench.hidden = at === null;
     hud.classList.toggle('with-windows', at !== null && windowed());
-    if (at !== null) pane.place();
+    // Whoever walked here for one recipe finds it chosen.
+    const { wants } = handOver;
+    if (at !== null) { handOver.wants = null; if (wants && performance.now() < wants.until && game.recipes.has(wants.recipe)) shown = wants.recipe; pane.place(); }
     // Nothing behind the workbench can be reached with the Tab key.
     for (const other of hud.children) if (other !== bench && other.id !== 'tip' && other.id !== 'write-note') (other as HTMLElement).inert = at !== null && !(windowed() && ['hotbar', 'worn', 'satchel'].includes(other.id));
     if (at === null) { (document.activeElement as HTMLElement | null)?.blur(); return; }

@@ -17,7 +17,6 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { arrivalOn } from '../waterfall';
 import { far } from '../numbers';
-import { knowsCooking } from './cook-stage';
 import type { Feature } from './feature';
 import { BACK_AFTER_MS, closedWithGear, hides } from './gathering';
 import { open } from './gathering-spots';
@@ -25,6 +24,7 @@ import { FLAG, hedgeOf, OUTSIDE, stageAt, type Spot } from './grove';
 import { hasGoals } from './has-goals';
 import { GUIDE_NOTE as NOTE, guideStep, INTRO_STEPS, hasOwnReached, hasReached, isLessonDone, isOnOwn, LEARNS, ownStep, ownStepNote, stepsOf, TUFTS, type GuideStep } from './guide-steps';
 import { hasLookedAt, hasPut } from './bag';
+import { levelOf } from './levels';
 import { bringIn, hasOpened, takeAlong } from './own-puzzles';
 import { teachGroup } from './teaching';
 import { hasSewn } from './patchwork';
@@ -64,6 +64,7 @@ export function hasBuilt(adventure: Adventure, player: Player) {
 const minedNote = (adventure: Adventure, player: Player) => `guide:mined:${adventure.key(player)}`;
 /** Someone helped to break a rock. */
 export function hasMined(adventure: Adventure, player: Player) { if (isOnOwn(adventure, player) && !adventure.recall(minedNote(adventure, player))) adventure.remember(minedNote(adventure, player), true); }
+/** Name no function of another file here by itself, only call it: these files import each other in a circle, so in the built game it can still be missing when this list is made. Then nobody ever gets past that step. */
 /** Whether this person has done this themselves, on the longer trail. What others put down, plant or solve doesn't count, but things can be handed over. */
 const HAS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure, player: Player) => unknown } = {
   puzzle: (a, p) => hasOpened(a, p, LESSON) || !a.thingsOf('garden').some(t => t.state.board === LESSON),
@@ -71,7 +72,7 @@ const HAS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure, player: Pla
   bench: (a, p) => hasPut(a, p, 'workbench') || bestAxe(a.bag(p)),
   axe: (a, p) => bestAxe(a.bag(p)),
   wood: (a, p) => a.bag(p).birch_wood,
-  tablet: hasGoals,
+  tablet: (a, p) => hasGoals(a, p),
   pick: (a, p) => bestPick(a.bag(p)),
   rock: (a, p) => a.recall(minedNote(a, p)),
   garden2: (a, p) => hasOpened(a, p, 'pen'),
@@ -87,7 +88,7 @@ const HAS_DONE: { readonly [S in GuideStep]?: (adventure: Adventure, player: Pla
   imps: (a, p) => ((a.bag(p).thistle_tuft ?? 0) >= TUFTS && hasWeapon(a, p)) || a.bag(p).leather_boots,
   boots: (a, p) => a.bag(p).leather_boots,
   mantis: (a, p) => a.bag(p).needle,
-  sew: hasSewn,
+  sew: (a, p) => hasSewn(a, p),
 };
 
 /** On the longer trail: whoever has done the first of these goes on from the second, whatever they left out on the way. The furthest one counts. */
@@ -165,9 +166,9 @@ function layAlong(adventure: Adventure) {
 /** What someone knows and gets by now on the longer trail. */
 function keepUp(adventure: Adventure, player: Player) {
   const reached = (step: GuideStep) => hasOwnReached(adventure, player, step), isPast = (step: GuideStep) => reached(step) && ownStep(adventure, player) !== step, knows = (recipe: RecipeId) => adventure.hasLearned(player, recipe);
-  INTRO_STEPS.forEach((step, i) => { const before = INTRO_STEPS[i - 1]; if (LEARNS[step] && (step !== 'done' || knowsCooking(adventure, player)) && (reached(step) || (before && HAS_DONE[before]?.(adventure, player)))) for (const recipe of LEARNS[step]) adventure.learnFor(player, recipe); });
+  INTRO_STEPS.forEach((step, i) => { const before = INTRO_STEPS[i - 1]; if (LEARNS[step] && (reached(step) || (before && HAS_DONE[before]?.(adventure, player)))) for (const recipe of LEARNS[step]) adventure.learnFor(player, recipe); });
   if (reached('imps')) layStop(adventure);
-  if (reached('sew')) for (const recipe of FROM_MANTIS.recipes) adventure.learnFor(player, recipe);
+  if (reached('sew') && levelOf(adventure, player) > 1) for (const recipe of FROM_MANTIS.recipes) adventure.learnFor(player, recipe);
   // One for the wand and one for the sword, so that nobody needs a fight without a weapon.
   const isArmed = isPast('sword');
   if ((reached('wand') || knows('builders_wand') || knows('thorn_sword')) && !isArmed) handOver(adventure, player, 'tufts', { thistle_tuft: 2 });

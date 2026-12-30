@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CLOUDS } from '../../../rules/coast';
 import { GATE } from '../../../rules/mountain';
 import { COS, SIN, SNOWLIGHT_GLSL } from '../mountain/picture';
+import { SHINING_GLSL } from '../forest/kindle';
 import { KIND } from './rock';
 
 const color = (hex: string) => { const c = new THREE.Color(hex); return `vec3(${[c.r, c.g, c.b].map(v => v.toFixed(4)).join(', ')})`; };
@@ -85,7 +86,7 @@ vec3 surf(vec3 c, vec2 p, vec2 q, float w, float beach, vec3 foam) {
   float in1 = fract(uTime*.07), at = 2.3 - 1.9*in1, strong = smoothstep(0., .25, in1)*smoothstep(1., .75, in1), line = abs(lap - at - .3*(ns(q*vec2(.5, .3) + 60.) - .5)), thick = (.13*smoothstep(.32, .75, ns(q*vec2(.42, .2) + 15.)) - .02)*strong;
   return mix(c, foam, (1. - smoothstep(thick - .015, thick + .015, line))*step(0., thick)*(1. - .75*smoothstep(.62, .66, ns(q*3.7 + 40.)))*beach); }`;
 /** vSea: how much of a beach is near, and how much of the Hollow. vRun: how far the water of a river has come, how far it is from its middle, and 1 where one is near. */
-export const SEA_FRAGMENT = /* glsl */`in vec3 vAt, vRun; in vec2 vSea; uniform sampler2D uContact; uniform vec3 uSquare, uWater[10];${OPEN_SEA}${MOUTH}
+export const SEA_FRAGMENT = /* glsl */`in vec3 vAt, vRun; in vec2 vSea; uniform sampler2D uContact; uniform vec3 uSquare, uWater[10];${OPEN_SEA}${MOUTH}${SHINING_GLSL}
 void main() {
   // The sea lies a little lower than the river. Beside one it is painted as if it didn't, so that a streak goes on right where it was.
   vec2 p = vAt.xz + uUp.xz*(vAt.y*${LEVEL}*vRun.z), q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); float edge = coast(p), beach = smoothstep(.6, .95, vSea.x), hollow = smoothstep(.35, .65, vSea.y);
@@ -115,7 +116,7 @@ void main() {
   float ring = abs(rock - .52 - .2*(n1 - .5) - .1*n2 - breath*2.), here = smoothstep(.46, .56, ns(q*1.15 + 31. + uTime*.06)); c = mix(c, foam, (1. - smoothstep(.018, .038, ring))*here*.72);
   beach *= waves(river); if (beach > 0.) c = surf(c, p, q, length(vec2(w, bed)), beach, foam);
   // The low mist of dawn drifts out over the beach and is lost soon after: the ground's map, which it goes by, ends a few tiles from land, and the mist ended there in a straight line.
-  float off = 1. - smoothstep(.5, 5.5, w); vec3 on = vec3(p.x, 0., p.y); o = shown(inMist(inLight(c*vec3(1.04), lightOn(on)), mistOn(on, off)*smoothstep(0., .5, off))); }`;
+  float off = 1. - smoothstep(.5, 5.5, w); vec3 on = vec3(p.x, 0., p.y); o = shown(inMist(shining(inLight(c*vec3(1.04), lightOn(on)), p), mistOn(on, off)*smoothstep(0., .5, off))); }`;
 
 /** What clouds look like in the mountain's own tiles, as in its pictures. */
 const CLOUDY = /* glsl */`

@@ -71,6 +71,15 @@ export class Kindle {
 /** For the vertex shader of plants. x: how much glows there, from 0 to 1. While it does, a plant hides nothing that is behind it, as beside a body. */
 export const KINDLED_GLSL = /* glsl */`uniform sampler2D uKindle; uniform vec3 uKindles;
 float alight(vec4 k) { return uKindles.y*smoothstep(.02, .14, max(k.r, max(k.g, k.b))); }`;
+/** How tall a plant stands next to its own height: it rises while something green (Life) goes through it, and sinks while something violet (Shadow) does. */
+export const RISEN_GLSL = /* glsl */`
+float risen(vec4 k) { return 1. + .5*smoothstep(.06, .34, k.g - max(k.r, k.b)) - .3*smoothstep(.05, .22, min(k.r, k.b) - k.g); }`;
+/** For water. An element over it shines in it, in broken streaks that sway: the light of the plants beside it, from the same map. */
+export const SHINING_GLSL = /* glsl */`uniform sampler2D uKindle;
+vec3 shining(vec3 c, vec2 p) { vec3 k = texture(uKindle, p*${1 / TILES}).rgb; float most = max(k.r, max(k.g, k.b)); if (most < .015) return c;
+  vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); float wave = ns(vec2(q.x*1.6, q.y*7. - uTime*1.1)) - .5;
+  k = texture(uKindle, (p + uRight.xz*wave*.7)*${1 / TILES}).rgb; most = max(k.r, max(k.g, k.b)); if (most < .015) return c;
+  float light = min(.85, (.3*most + .75*smoothstep(-.02, .06, wave + (most - .55)*.5)*smoothstep(.05, .4, most))); vec3 hue = k/most; return mix(c, mix(hue, hue*hue, .7), light); }`;
 /** For their fragment shader. c: the plant as it is lit. leaf: its own color before light. up: how high on the plant, from 0 to 1. n: some noise. */
 export const KINDLE_GLSL = /* glsl */`uniform vec3 uKindles;
 vec3 kindled(vec3 c, vec3 leaf, vec4 k, float up, float n) {
