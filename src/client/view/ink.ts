@@ -158,7 +158,7 @@ uniform sampler2D uNear; uniform vec3 uFrom; in vec2 vDepth;
 #endif
 void main() { vec4 c = texture(uPicture, vUv); if (c.a < .5) discard; vec3 at = vAt;
 #ifdef NEAR
-  float near = (texture(uNear, vUv).r - .5)*2.*float(NEAR); at += uFrom*near; gl_FragDepth = (vDepth.x + (near + .12)*vDepth.y)*.5 + .5;
+  float near = (dot(texture(uNear, vUv).rgb, vec3(1./3.)) - .5)*2.*float(NEAR); at += uFrom*near; gl_FragDepth = (vDepth.x + (near + .12)*vDepth.y)*.5 + .5;
 #endif
   o = vec4(screen(inMist(inLight(c.rgb/pow(c.a, 2.2), lightOn(at)), mistOn(at))), 1.);
 #ifdef FADES

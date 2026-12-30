@@ -24,9 +24,10 @@ function shoot(scene, [l, b, r, t], sharp, twice = 2) {
   setLine(1 / 100); renderer.setPixelRatio(1); renderer.setSize(w * twice, h * twice, false); cullBatches(scene, camera, () => {}); renderer.clear(); renderer.render(scene, camera);
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingEnabled = twice > 1; g.imageSmoothingQuality = 'high'; g.drawImage(renderer.domElement, 0, 0, w, h); return c;
 }
+// Each color is rounded a third of a step later than the last, so that together they are three times as fine.
 const nearPaint = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { uFrom: { value: LOOK_FROM } },
   vertexShader: 'uniform vec3 uFrom; out float vNear; void main() { vec4 w = vec4(position, 1.);\n#ifdef USE_INSTANCING\nw = instanceMatrix*w;\n#endif\nw = modelMatrix*w; vNear = dot(w.xyz, uFrom); gl_Position = projectionMatrix*viewMatrix*w; }',
-  fragmentShader: `precision highp float; in float vNear; out vec4 o; void main() { o = vec4(vec3(vNear/${(NEAR * 2).toFixed(1)} + .5), 1.); }` });
+  fragmentShader: `precision highp float; in float vNear; out vec4 o; void main() { o = vec4(floor((vNear/${(NEAR * 2).toFixed(1)} + .5)*255. + vec3(1., 3., 5.)/6.)/255., 1.); }` });
 /** Past the edges the nearest stone goes on, so that no edge gets a wrong depth. */
 function spread(sharp) {
   const g = sharp.getContext('2d'); g.globalCompositeOperation = 'destination-over';

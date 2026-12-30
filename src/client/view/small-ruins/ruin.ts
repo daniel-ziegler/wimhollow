@@ -39,6 +39,8 @@ export class Ruin {
     const shade = new THREE.Mesh(flat(d.shades.flatMap(box => SIDES.map(i => box.slice(i * 3, i * 3 + 3)))), shadow);
     this.words = new THREE.Mesh(flat(d.front).setIndex([0, 1, 2, 0, 2, 3]), inkPicture({ right: RIGHT, up: UP, middle: group.position, frame: d.close as Frame }, { transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: { FADES: 1 } }));
     this.words.material.uniforms.uShow = { value: 0 }; this.words.visible = false; this.words.renderOrder = 1;
+    // Closer to the camera, which looks the same from there, because the card counts as a little nearer than its stones are.
+    this.words.position.copy(LOOK_FROM).multiplyScalar(0.3);
     group.add(new THREE.Mesh(card, paint), shade, this.words); this.paints.push(paint, this.words.material);
     void this.load(paint);
   }

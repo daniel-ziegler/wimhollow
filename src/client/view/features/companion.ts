@@ -8,6 +8,7 @@ import type { Lamp } from '../sky';
 import { RIGHT } from '../ruin/picture';
 import { WimBody } from '../wim-body';
 import { Lights } from './goals';
+import { carved } from './small-ruins';
 import type { FeatureView, Scene } from './scene';
 
 /** How much larger than Wim's usual spark it is, so that nobody loses sight of it by day. */
@@ -30,7 +31,7 @@ function live(game: Game): Scene {
     group, early: true, lamps,
     frame(now, elapsedMs) {
       const mine = companionOf(game), calls = CALLING.at, shows = calls !== null || mine.clear > 0.02, seconds = Math.min(elapsedMs, 100) / 1000;
-      body.group.visible = shows; lamps.length = 0;
+      body.group.visible = shows && carved.read === null; lamps.length = 0;
       if (shows) {
         if (calls) at.set(calls.x, CALLS.high + 0.06 * Math.sin(now / 480), calls.z); else at.set(mine.at.x + mine.drift.x + RIGHT.x * mine.drift.across, mine.at.y + mine.drift.up, mine.at.z + mine.drift.z + RIGHT.z * mine.drift.across);
         const moves = !calls && mine.call ? wiggle(mine.call, (performance.now() - mine.call.at) / 1000) : null;
