@@ -93,7 +93,7 @@ export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as 
   })();
   // More elements than anything else takes, and stronger ones.
   const { takes, imbues } = (SPIRIT.on && pieceOf(name as ItemId)) || {}, holds: Effect[] = [...(takes ? [{ does: { k: 'elements', many: takes } } satisfies Effect] : []), ...(imbues ? [{ does: stat('imbued', imbues) } satisfies Effect] : [])];
-  return [target, ...holds, ...areas, ...(weapon.tip ? [{ does: { k: 'tip', from: weapon.tip.from, by: weapon.tip.harder - 1 } } satisfies Effect] : []), ...more, ...(weapon.hurry ? [{ does: { k: 'restarts' } } satisfies Effect] : [])];
+  return [target, ...holds, ...areas, ...(weapon.tip ? [{ does: { k: 'tip', from: weapon.tip.from, by: weapon.tip.harder - 1 } } satisfies Effect] : []), ...more];
 }
 
 /** The two damages of the Silver Staff's right click: pressed, and charged all the way. */
@@ -204,10 +204,10 @@ export function sourcesOf(item: ItemId): Source[] {
     if (ORES[ore].gives[item]) all.push({ from: rock(ore) });
     for (const rarity of ['rare', 'epic'] as const) if ((OUT_OF_ROCKS[ore][rarity] as ItemId) === item) all.push({ from: rock(ore), rarity });
   }
-  if (item === 'pale_silk') all.push({ from: 'foes' }, { from: 'veterans' });
-  if (item === 'blue_silk') all.push({ from: 'bench' }, { from: 'elites' });
-  if (item === 'violet_silk') all.push({ from: 'bench' }, { from: 'bosses' });
-  if (item === 'golden_silk') all.push({ from: 'bench' });
+  if (item === 'pale_silk') all.push({ from: 'foes' }, { from: 'veterans' }, { from: 'silks' });
+  if (item === 'blue_silk') all.push({ from: 'silks' }, { from: 'elites' });
+  if (item === 'violet_silk') all.push({ from: 'silks' }, { from: 'bosses' });
+  if (item === 'golden_silk') all.push({ from: 'silks' });
   for (const id of CROP_IDS) if (cropInfo(id).fruit === item) all.push(...WILD_KINDS.filter(kind => WILD_CROPS[kind] === id).map((kind): Source => ({ from: WILD_IN[kind] })), { from: 'planters' });
   for (const kind of IMP_KIND_IDS) { const from = { name: kindNow(kind).many }; if (DROPS[kind] === item || INGREDIENTS_OF[kind] === item || (item === 'thistle_tuft' && kind === 'imp')) all.push({ from }); if (RARE_DROPS[kind] === item) all.push({ from, rarity: 'rare' }); }
   for (const boss of Object.keys(TROPHIES) as Boss[]) if (TROPHIES[boss] === item || FIRST[item] === boss) all.push({ from: { name: bossName(boss) } });

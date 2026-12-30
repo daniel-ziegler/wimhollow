@@ -251,7 +251,7 @@ export class Mining implements Scene {
   /** The closest rock to mine, and how far it is. */
   get closest(): { rock: Rock; far: number } | null {
     const { x, z } = this.game.position; let best: Rock | null = null, far: number = ROCK_REACH;
-    for (const rock of this.rocks.values()) { const d = Math.hypot(rock.x - x, rock.z - z); if (rock.stands && !rock.broken && rock.kind && d < far) { best = rock; far = d; } }
+    for (const rock of this.rocks.values()) { const d = Math.hypot(rock.x - x, rock.z - z); if (rock.stands && !rock.broken && rock.kind && d < far && this.game.land.reaches(this.game.position, rock)) { best = rock; far = d; } }
     return best && { rock: best, far };
   }
   private here() { const { rock } = this.mine; return rock && rock.stands && !rock.broken && rock.waits === null && this.near(rock) && this.rocks.get(rock.id) === rock ? rock : null; }
@@ -263,7 +263,7 @@ export class Mining implements Scene {
     return { at: new THREE.Vector3(rock.x, 0, rock.z), ...size };
   }
   private readonly sizes = new WeakMap<RockKind, Omit<Clear, 'at'>>();
-  private near(rock: Rock, within: number = ROCK_REACH) { const { x, z } = this.game.position; return Math.hypot(x - rock.x, z - rock.z) < within; }
+  private near(rock: Rock, within: number = ROCK_REACH) { const { x, z } = this.game.position; return Math.hypot(x - rock.x, z - rock.z) < within && this.game.land.reaches(this.game.position, rock); }
 
   /** Begins to hold at a rock, or walks there first. holds: false for a tap on a button, which is over already. */
   down(rock: Rock, holds = true) {
@@ -306,7 +306,7 @@ export class Mining implements Scene {
   private standAt(rock: Rock) {
     const { x, z } = this.game.position, dir = Math.atan2(x - rock.x, z - rock.z);
     const at = (turn: number) => ({ x: rock.x + Math.sin(dir + turn) * BESIDE, z: rock.z + Math.cos(dir + turn) * BESIDE });
-    return [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.9, -1.9, 2.5, -2.5, Math.PI].map(at).find(to => this.game.land.isFree(to.x, to.z)) ?? at(0);
+    return [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.9, -1.9, 2.5, -2.5, Math.PI].map(at).find(to => this.game.land.isFree(to.x, to.z) && this.game.land.reaches(to, rock)) ?? at(0);
   }
   /** The step for the walk to a rock, or the one that people asked for by themselves. From the start of a swing until they let go, and the pickaxe is down, they stay where they are. */
   steer(own: Move | null): Move | null {
@@ -424,11 +424,11 @@ export class Mining implements Scene {
       this.drops.push({ item, to, floor: rock.y, size: (ore ? 1.15 - 0.3 * i : 0.8) * (whole ? 1 : 0.68), at: new THREE.Vector3(rock.x, rock.y + 0.4 + high * 0.1, rock.z), speed: new THREE.Vector3(Math.sin(a) * far, 3.1 + Math.random() * 0.9 + high, Math.cos(a) * far), age: 0, waits: 0.72 + later + n * (times ? 0.13 : 0.075) + high * 0.12, landed: false, turn: Math.random() * 6 });
     }
     if (mine && !whole) this.links?.panel.chipped(this.links.onScreen({ x: rock.x, y: 1.5, z: rock.z }));
-    if (find) this.reveal(rock, find.who, find.rarity, whole);
+    if (find) this.reveal(rock, find.who, find.rarity);
     this.vanish(rock);
   }
   /** Something rare was in there. */
-  private reveal(rock: Rock, who: number, rarity: Rarity, whole: boolean) {
+  private reveal(rock: Rock, who: number, rarity: Rarity) {
     const item = FINDS[rock.ore][rarity], epic = rarity === 'epic', times = REVEAL[rarity], { you, people } = this.game, light = LIGHTS[item]!;
     this.keep();
     this.shown = { item, rarity, to: who, at: new THREE.Vector3(rock.x, 0, rock.z), floor: rock.y, from: this.now };
@@ -436,8 +436,8 @@ export class Mining implements Scene {
     this.bits.throw('petal', epic ? 30 : 12, rock.x, rock.z, 0, Math.PI, epic ? 4.6 : 3.4, [light, CREAM], 0.7, 0.2);
     if (who === you) this.jolt(0, epic ? 0.2 : 0.12);
     if (!this.near(rock, 12)) return;
-    const gives = (Object.entries(givesOf(rock.ore, whole)) as [ItemId, number][]).map(([i, count]) => `${count} ${itemInfo(i).name}`).join(' + ');
-    this.links?.panel.tell(itemInfo(item).name, epic ? 'Extremely rare!' : 'Rare!', rarity, this.links.onScreen({ x: rock.x, y: epic ? 3.1 : 2.8, z: rock.z }), times.rises + times.stays, who === you ? `+ ${gives}` : `Found by ${people.get(who)?.name ?? 'a friend'}`);
+    // A label with its name would cover the next rock, so your own find only shines, and gathering.ts names it at the lower left once it is in the bag.
+    if (who !== you) this.links?.panel.tell(itemInfo(item).name, epic ? 'Extremely rare!' : 'Rare!', rarity, this.links.onScreen({ x: rock.x, y: epic ? 3.1 : 2.8, z: rock.z }), times.rises + times.stays, `Found by ${people.get(who)?.name ?? 'a friend'}`);
     this.sounds.near(who === you ? 1 : 0.6); if (epic) this.sounds.epic(); else this.sounds.star();
   }
   /** What is still up there goes into the bag. */

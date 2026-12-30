@@ -344,7 +344,7 @@ export class Tip {
     const { on } = this, item = on?.dataset.tip;
     this.card.hidden = !on || !item || !(MORE_TIPS.has(item) || isItemId(item));
     if (this.card.hidden || !on) { this.tells(null); return; }
-    this.card.classList.toggle('small', on.closest('#hotbar, #worn') !== null);
+    this.card.classList.toggle('small', on.closest('#hotbar, #worn, #swaps') !== null);
     const text = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? `${tipText(item as ItemId)}${nowText(item as ItemId)}`;
     this.words = item!.startsWith('word-') ? [] : wordsIn(text);
     this.card.classList.toggle('pinned', this.pin !== null);
@@ -357,6 +357,9 @@ export class Tip {
     this.card.classList.toggle('points', !this.timer && !coarse() && this.card.querySelector('u[data-tip]') !== null);
     // What only holds for this one, such as how many of a patch are free.
     if (on.dataset.note) this.card.querySelector('.tip-text')?.insertAdjacentHTML('beforeend', `<p class="only">${on.dataset.note}</p>`);
+    // A word in a number of the patchwork also says what that number comes from.
+    const from = item!.startsWith('word-') && on.closest<HTMLElement>('[data-parts]')?.dataset.parts;
+    if (from) this.card.querySelector('.tip-text')?.insertAdjacentHTML('beforeend', `<p class="only">From ${from}</p>`);
     // Not in a short look that a key brought up, where a blow could land on it.
     const deed = this.timer && !coarse() && !this.pointed() ? null : this.deedOf(on);
     if (deed) this.card.insertAdjacentHTML('beforeend', `<button type="button" class="tip-do" tabindex="-1">${POUCH}<span>${deed.text}</span><kbd>${deed.key}</kbd></button>`);
@@ -366,6 +369,15 @@ export class Tip {
     // On the pages for trying things it goes beside the whole side, so that the other pictures there stay free.
     const side = coarse() ? null : on.closest('.feel-side')?.getBoundingClientRect();
     if (side) { this.card.style.left = `${side.left - GAP - wide > 8 ? side.left - GAP - wide : keep(side.right + GAP, innerWidth - wide)}px`; this.card.style.top = `${keep(at.top, innerHeight - tall)}px`; return; }
+    // Over the row to choose other gear from (swaps.ts), or beside that where the screen is low, so that none of it is covered.
+    const row = on.closest('#worn, #swaps') && document.querySelector('#swaps:not([hidden])')?.getBoundingClientRect();
+    this.card.classList.toggle('over-swaps', !!row);
+    if (row) {
+      const above = row.top - GAP - tall > 8;
+      this.card.style.left = `${keep(above ? at.left + at.width / 2 - wide / 2 : row.right + GAP, innerWidth - wide)}px`;
+      this.card.style.top = `${above ? row.top - GAP - tall : keep(row.bottom - tall, innerHeight - tall)}px`;
+      return;
+    }
     const left = at.left - GAP - wide > 8, right = at.right + GAP + wide < innerWidth - 8, beside = !coarse() && !on.closest('#hotbar, #worn') && at.width < WIDE && (right || left);
     this.card.style.left = `${beside ? (right ? at.right + GAP : at.left - GAP - wide) : keep(at.left + at.width / 2 - wide / 2, innerWidth - wide)}px`;
     this.card.style.top = `${beside ? keep(at.top, innerHeight - tall) : at.top - GAP - tall > 8 ? at.top - GAP - tall : keep(at.bottom + GAP, innerHeight - tall)}px`;

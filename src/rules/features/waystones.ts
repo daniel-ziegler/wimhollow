@@ -3,9 +3,10 @@
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 import { far } from '../numbers';
-import { hasWaystones, isWaystoneId, priceOf, stoneFor, waystoneOf, WAYSTONE_IDS, type WaystoneId } from '../waystones';
+import { hasWaystones, isWaystoneId, priceOf, standsWell, stoneFor, waystoneOf, WAYSTONE_IDS, type WaystoneId } from '../waystones';
 import { isRiding } from './canoe';
-import { healsAt, isDown, keepSafe, mindsIn } from './combat';
+import { isDown, keepSafe, mindsIn } from './combat';
+import { inCombat } from './in-combat';
 import type { Feature } from './feature';
 import { isOnOwn } from './guide-steps';
 import { isMistCleared } from './mist';
@@ -20,8 +21,6 @@ export interface Travels { who: number; now: 'leaves' | 'arrives' }
 
 /** In tiles: from how near people know one, how far from a boss people are in its fight, and how far around its place one looks for room. */
 const NEAR = 6, FIGHTS = 20, ROOM = 14;
-/** Someone who was hurt or swung at something is in a fight until their health comes back again, which is 6 seconds. In milliseconds: at rest it comes back this often. */
-const RESTS = 1000;
 /** One that stands this far from its place, in tiles, is put there again when a world opens, or as close as there is room. */
 const MOVED = 1;
 /** How long they take to dissolve, and to come together again, in milliseconds. They can't walk meanwhile. */
@@ -74,12 +73,12 @@ function openAll(adventure: Adventure, player: Player) {
   for (const stone of adventure.thingsOf('waystone')) adventure.show(player, stone);
   tell(adventure, player);
 }
-/** The nearest spot with room for one. People may have built something where it should be. */
+/** The nearest spot with room for one, on dry ground and off the way of canoes. People may have built something where it should be. */
 function roomFor(adventure: Adventure, { x, z }: { x: number; z: number }) {
   const { land } = adventure, big = [...adventure.things.values()].filter(t => t.kind !== 'pickup' && t.kind !== 'bramble' && far(t, { x, z }) < ROOM + 3);
   for (let r = 0; r < ROOM; r += 1) for (let i = 0, n = Math.max(1, Math.round(r * 5)); i < n; i++) {
     const at = { x: x + Math.round(Math.sin(i / n * Math.PI * 2) * r), z: z + Math.round(Math.cos(i / n * Math.PI * 2) * r) };
-    if (land.isFree(at.x, at.z, 1.2) && !big.some(t => far(t, at) < 2.5)) return at;
+    if (land.isFree(at.x, at.z, 1.2) && standsWell(land.map, at) && !big.some(t => far(t, at) < 2.5)) return at;
   }
   return null;
 }
@@ -90,13 +89,11 @@ function buy(adventure: Adventure, player: Player, id: WaystoneId) {
   bought.add(id); lit.add(id);
   save(adventure, player, id);
 }
-/** Whether they are in a fight, which nobody leaves this way. */
-const fights = (adventure: Adventure, player: Player) => healsAt(adventure, player) - adventure.now > RESTS || mindsIn(adventure).some(boss => far(boss, player) < FIGHTS);
 const placeOf = (adventure: Adventure, id: WaystoneId) => adventure.thingsOf('waystone').find(t => t.state.stone === id);
 function go(adventure: Adventure, player: Player, id: WaystoneId) {
   const { going } = worldOf(adventure);
   if (going.has(player) || !placeOf(adventure, id) || !canGo(mineOf(adventure, player), id) || isDown(adventure, player)) return;
-  if (isRiding(adventure, player) || fights(adventure, player)) {
+  if (isRiding(adventure, player) || inCombat(adventure, player)) {
     adventure.news('waystones', { stays: true } satisfies WaystoneNews, player);
     adventure.say(player, isRiding(adventure, player) ? 'Not while you are in the canoe.' : 'Not in the middle of a fight.');
     return;
@@ -121,7 +118,7 @@ export const waystones: Feature = {
     const has = hasWaystones(adventure.land.map), there = new Set<unknown>();
     for (const old of adventure.thingsOf('waystone')) {
       const { stone } = old.state;
-      if (has && isWaystoneId(stone) && !there.has(stone) && far(old, waystoneOf(stone)) < MOVED) there.add(stone); else adventure.remove(old);
+      if (has && isWaystoneId(stone) && !there.has(stone) && far(old, waystoneOf(stone)) < MOVED && standsWell(adventure.land.map, old)) there.add(stone); else adventure.remove(old);
     }
     if (!has) return;
     for (const id of WAYSTONE_IDS) {

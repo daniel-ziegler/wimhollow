@@ -1,7 +1,9 @@
 // On the lands where people play, everything can be walked to.
 import { expect, it } from 'vitest';
+import { isOnBridge } from '../src/rules/brook';
 import { USE_REACH } from '../src/rules/config';
 import { openBeachGate } from '../src/rules/features/beach-gate';
+import { solidRadius } from '../src/rules/things';
 import { reached, started } from './all-lands';
 
 it.each(['prototype', 'gear', 'wide', 'intro', 'divided'] as const)('everything in the world %s can be walked to once the brambles are gone and the moon door is open', name => {
@@ -16,4 +18,18 @@ it.each(['prototype', 'gear', 'wide', 'intro', 'divided'] as const)('everything 
   // The middle of a fence garden is further from its edge than that of other things.
   expect(things.filter(t => !canReach(t, t.kind === 'garden' ? 4 : USE_REACH))).toEqual([]);
   for (const [what, spot] of Object.entries({ boss: map.boss, keyChest: map.keyChest, mantis: map.mantis, ram: map.ram })) if (spot) expect(canReach(spot, USE_REACH), what).toBe(true);
+});
+
+it('nobody gets caught along the sides of a bridge, or over them', () => {
+  const { world, adventure } = started('divided'), { land } = world, held: string[] = [];
+  // A stone that lay on one stopped people unseen, because bridges are drawn over it.
+  expect([...adventure.things.values()].filter(t => solidRadius(t) > 0 && isOnBridge(land.map.wild!.decks, t.x, t.z, solidRadius(t)))).toEqual([]);
+  for (const { x, z, cos, sin, long } of land.map.wild!.decks!.filter(d => d.long > 0)) for (const way of [-1, 1]) for (const side of [-1, 1]) for (const slant of [0.4, 0.8, 1.2]) {
+    const along = way * Math.cos(slant), across = side * Math.sin(slant), body = { x: x - way * 5 * cos, z: z + way * 5 * sin, facing: 0 };
+    const at = () => [(body.x - x) * cos - (body.z - z) * sin, (body.x - x) * sin + (body.z - z) * cos] as const;
+    let off = 0;
+    for (let step = 0; step < 400 && at()[0] * way < long - 1; step++) { land.walk(body, { dx: along * cos + across * sin, dz: across * cos - along * sin }, true); off = Math.max(off, Math.abs(at()[1])); }
+    if (at()[0] * way < long - 1 || off > 1) held.push(`${x.toFixed(1)}, ${z.toFixed(1)}: ${way} ${side} ${slant}`);
+  }
+  expect(held).toEqual([]);
 });

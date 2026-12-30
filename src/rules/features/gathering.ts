@@ -20,7 +20,7 @@ import { isIntro } from './guide-steps';
 import type { Feature } from './feature';
 import { branchSpots, inHollow, mossSpots, mountainSpots, reedSpots, stoneSpots, type Spot } from './gathering-spots';
 import { SPREAD } from './area-mix';
-import { CALM, calmDown, isCalmed, layAtPonds, layForGroup, mayReturn, POND_BACK_MS, returnsAt, tookExtra } from './gathering-more';
+import { CALM, calmDown, clearExtraStones, hasStonesEnough, isCalmed, layAtPonds, layForGroup, mayReturn, POND_BACK_MS, returnsAt, tookExtra } from './gathering-more';
 import { isOut, WIDE_LYING } from './gathering-wide';
 import { bramblesOn, toGrove, trailFrom } from './grove';
 import { GARDENS, reachOf, type Garden } from './puzzle-board';
@@ -35,7 +35,9 @@ export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: GR
 function backAfter(adventure: Adventure, thing: Thing): number {
   const item = thing.state.item as ItemId;
   if (adventure.gear && isGrown(item)) return 0;
-  return thing.state.pond ? POND_BACK_MS : isCalmed(adventure, thing) ? CALM.back : BACK_AFTER_MS[item] ?? 0;
+  // Stones at ponds come back soon only until the Seamantis was beaten.
+  if (thing.state.pond) return hasStonesEnough(adventure) ? BACK_AFTER_MS[item] ?? 0 : POND_BACK_MS;
+  return isCalmed(adventure, thing) ? CALM.back : BACK_AFTER_MS[item] ?? 0;
 }
 
 /** What grew where it lies: the fruit of crops, acorns and reeds. */
@@ -192,7 +194,7 @@ function* lay(adventure: Adventure): Generator<void, void> {
   if (!adventure.recall('gathering:ponds')) { layAtPonds(adventure, closedWithGear(adventure), (x, z) => hidden(adventure.land, x, z)); adventure.remember('gathering:ponds', true); }
 }
 export const gathering: Feature = {
-  open(adventure) { laying.delete(adventure); for (const work = lay(adventure); !work.next().done;); calmDown(adventure); },
+  open(adventure) { clearExtraStones(adventure, Infinity); laying.delete(adventure); for (const work = lay(adventure); !work.next().done;); calmDown(adventure); },
   step(adventure) {
     if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); laying.set(adventure, lay(adventure)); }
     if (laying.get(adventure)?.next().done) laying.delete(adventure);

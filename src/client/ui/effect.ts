@@ -56,7 +56,7 @@ const USES = {
   cooks: (n: string) => `place it, then cook ${n} crops into a dish`, breaks: (_: string, what: string) => `breaks ${what}`, cuts: (_: string, what: string) => `cuts ${what}`, grows: (_: string, what: string) => `grows into ${what} in a planter or garden plot`, nothing: () => 'no effect', arrows: () => 'needed to shoot a bow', all_tags: () => 'counts as every Tag',
 } satisfies Record<string, (n: string, what: string) => string>;
 export const RARITIES = { uncommon: 'uncommon', rare: 'rare', superb: 'very rare', epic: 'extremely rare' } as const;
-const SOURCES = { forest: 'forest', hollow: 'Mushroom Hollow', mountain: 'mountain', water: 'water’s edge in the forest', planters: 'planters', trader: 'Ondalo', cook: 'the mushroom cook', foes: 'Grunts, now and then', veterans: 'Veterans', elites: 'Elites and stronger', bosses: 'any boss', bench: 'workbench' } as const;
+const SOURCES = { forest: 'forest', hollow: 'Mushroom Hollow', mountain: 'mountain', water: 'water’s edge in the forest', planters: 'planters', trader: 'Ondalo', cook: 'the mushroom cook', foes: 'Grunts, now and then', veterans: 'Veterans', elites: 'Elites and stronger', bosses: 'any boss', bench: 'workbench', silks: 'other silk, in your bag' } as const;
 
 /** One thing that happens. */
 export type Does =
@@ -81,7 +81,7 @@ export type Does =
   /** The gear there sets this patch off, by its Special (WORDS in words.ts). by: what that is, once the gear is known. */ | { readonly k: 'sets'; readonly by?: keyof typeof WHENS; /** Not its right click. */ readonly alone?: true } /** It is a right click that triggers nothing. */ | { readonly k: 'no_special' } | { readonly k: 'swing' }
   /** Whom a hit reaches, see SHAPES. */ | { readonly k: 'area'; readonly shape: Shape; readonly far?: number }
   /** Several blows, one after another. */ | { readonly k: 'blows'; readonly each: readonly number[]; readonly heals?: true }
-  | { readonly k: 'arrows'; readonly many: number } | { readonly k: 'fewer'; readonly part: number } | { readonly k: 'back'; readonly part: number } | { readonly k: 'away' } | { readonly k: 'restarts' } | { readonly k: 'notices'; readonly far: number } | { readonly k: 'slips' } | { readonly k: 'strikes'; readonly sooner: number } | { readonly k: 'tip'; readonly from: number; readonly by: number } | { readonly k: 'answers' }
+  | { readonly k: 'arrows'; readonly many: number } | { readonly k: 'fewer'; readonly part: number } | { readonly k: 'back'; readonly part: number } | { readonly k: 'away' } | { readonly k: 'notices'; readonly far: number } | { readonly k: 'slips' } | { readonly k: 'strikes'; readonly sooner: number } | { readonly k: 'tip'; readonly from: number; readonly by: number } | { readonly k: 'answers' }
   | { readonly k: 'knife'; readonly much: number } | { readonly k: 'sticks'; readonly by: number } | { readonly k: 'returns'; readonly ms: number } | { readonly k: 'spins' } | { readonly k: 'jumps'; readonly many: number } | { readonly k: 'rays'; readonly many: number; readonly part: number } | { readonly k: 'seeks' | 'draws' | 'carries' }
   /** What an item is for, see USES. */ | { readonly k: 'use'; readonly use: keyof typeof USES; readonly many?: number; /** In place of many: a part. */ readonly percent?: number; readonly item?: ItemId; readonly names?: readonly string[] }
   /** Where to get it. */ | { readonly k: 'source'; readonly from: keyof typeof SOURCES | { readonly name: string }; readonly rarity?: keyof typeof RARITIES; readonly needs?: ItemId } | { readonly k: 'leap' }
@@ -194,7 +194,6 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'notices': return `attacks everyone within ${tiles(does.far)}`;
     case 'slips': return 'jumps to your side';
     case 'strikes': return `strikes back ${n(does.sooner)} hit sooner`;
-    case 'restarts': return 'a pause between clicks restarts the Combo';
     case 'tip': return `${signed(does.by)} damage in the outer ${pct(1 - does.from)} of its range`;
     case 'answers': return 'your next attack is the Finisher';
     case 'knife': return `throws a knife that deals ${n(round(does.much))} damage${to}`;

@@ -4,7 +4,7 @@ import { STEP_MS } from '../rules/config';
 import { bossesOf } from '../rules/features/bosses';
 import { isIn, outOf } from '../rules/features/bosses/marks';
 import { wornBy } from '../rules/features/gear';
-import { drainPlayer, healthOf, HERO, impsIn, isDown, WEAPONS, weaponOf } from '../rules/features/combat';
+import { chainOf, drainPlayer, healthOf, impsIn, isDown, WEAPONS, weaponOf } from '../rules/features/combat';
 import { kindOf } from '../rules/features/kinds';
 import { isTucked, TOAD, toadOf, type ToadNews } from '../rules/features/toad';
 import type { ServerMessage } from '../rules/protocol';
@@ -129,7 +129,7 @@ export class Helpers {
       if (aim && !busy && Math.hypot(aim.x - me.x, aim.z - me.z) < weapon.reach + aim.radius + 0.2) {
         adventure.receive(me, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(aim.x - me.x, aim.z - me.z), seen: now } });
         // Too long after the last blow, the combo starts again, as it does in the rules.
-        if (now > h.freeAt + HERO.chain) h.blows = 0;
+        if (now > h.freeAt + chainOf(this.hunts ? mine : wanted)) h.blows = 0;
         h.freeAt = now + weapon.moves[h.blows++ % weapon.moves.length]!.time + 40;
       }
     }

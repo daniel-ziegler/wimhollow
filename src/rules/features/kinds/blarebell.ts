@@ -17,7 +17,7 @@ export const BLAREBELL = Object.defineProperties({
   // takes: so that a weapon with an element can stuff it too, see feelsAll in lighter.ts.
   ...OOMPAW, takes: (_imp, _angle, { damage }) => damage, think: blower(BLARE), one: 'Blarebell', many: 'Blarebells', some: 'A Blarebell',
   // memory.open: the flower is wide open. From the front only.
-  struck: (imp, angle, was, hit, gear, full) => (was === 'wind' && imp.memory.open && apart(angle + Math.PI - imp.facing) < 1.05 ? 'plug' : OOMPAW.struck!(imp, angle, was, hit, gear, full)),
+  struck: (imp, angle, was, hit, gear, full) => (was === 'wind' && !hit.light && imp.memory.open && apart(angle + Math.PI - imp.facing) < 1.05 ? 'plug' : OOMPAW.struck!(imp, angle, was, hit, gear, full)),
 } satisfies typeof OOMPAW, {
   hp: { get: () => BLARES.hp, enumerable: true }, wind: { get: () => BLARE.blast.warns, enumerable: true }, range: { get: () => BLARE.blast.from, enumerable: true },
 });

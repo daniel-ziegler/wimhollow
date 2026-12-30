@@ -30,7 +30,7 @@ export function thank(adventure: Adventure, player: Player) {
   if (giveBook(adventure, player)) adventure.news('cooking', { has: true }, player);
   adventure.learnFor(player, 'cooking_fire');
   if (!adventure.bag(player).cooking_fire) adventure.give(player, { cooking_fire: 1 });
-  findKeptPages(adventure);
+  findKeptPages(adventure, player);
 }
 
 export const cook: Feature = {

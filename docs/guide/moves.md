@@ -38,7 +38,16 @@ All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, 
 - **Turning around for a blow** is in `pivot.ts`: from the click on, also while a dash still carries them the other way, head first, and the same way around as the blow goes. The blow itself is never later for it. `?test=feel&pivot=today` is the way from before.
 - **"IN THE GROUND"**: how long and how deep something held or worn was below the grass. In `resting`, `walking` and `turning` that should be nothing, apart from the blow that `resting` begins with. `clears` in `people.ts` tips everything up just as far as it needs, except in a blow (`strikes` in the pose) and except a bow in the hand, so a new weapon needs nothing of its own. If one is tipped a lot, give it a better place in `wornAt` or `HELD`.
 
+**A weapon between the back and the hand** (`person.drawn`, 0 to 1, in `people` in `view/features/combat.ts`) never stays there. Attacks draw it and something from the bar puts it away, and either can be broken off at any moment, as when someone only taps the Wooden Staff's beam. Then it goes on into the hand by itself. `npm run holds` stops every weapon halfway and looks.
+
 What caused it before, so that it doesn't come back: something eased with `x += (to - x) * share`, which starts at full speed (`turning` in `game.ts` speeds up first), an angle worked out from a direction that passes through 0, a part that hangs on another but was moved as if that one stood still (the scarf, `cloth.ts`), and a turn that picks its shorter side anew in every picture (`turnedOn` in `people.ts`).
+
+## The throw of the Wooden Sickle
+
+One movement from drawing back to the catch, on trial at `/?test=sickle-boomerang` (`&throw=today` is the one from before: `view/sickle-before.ts`, to be taken out once it is decided).
+- **The body** is in `view/moves/hurl.ts`: the throw as keys for each part, then `awaiting`, where the arm stays out, follows the sickle and gives way as it lands.
+- **The flight** is in `view/sickle-flight.ts`. It is the same sickle as in the hand, put somewhere else (`flying` in `people.ts`), so its element comes along. It must leave with the turn that the swing gave it, and arrive turned as the hand holds it, or the throw falls apart into two movements.
+- **The way** is `flyOn` in `rules/features/right-clicks.ts`, for the rules and the drawing alike. `THROW.bow` is how far it curves. Up to 0.6, whoever is straight ahead is hit both ways, and whoever stands half a tile beside that mostly once.
 
 ## Swings that whip
 

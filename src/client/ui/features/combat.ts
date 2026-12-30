@@ -18,7 +18,7 @@ import { DamageNumbers } from './damage';
 import { StackMarks } from './stack-marks';
 import { damagePage } from './damage-try';
 import { Hearts } from './hearts';
-import { LowHealth } from './low-health';
+import { LowHealth, pretend } from './low-health';
 import { GUARDED, HELPING } from '../../../rules/helping';
 import { knobsFor } from '../../tune';
 import { pullSliders } from './pull-sliders';
@@ -80,7 +80,7 @@ export const combat: StartScreen = app => {
   const mends = () => !!HELPING.bare || elementsOf(app.game).edges.get(app.game.you) === 'life';
   fight.points = () => {
     fight.over = using === 'mouse' || (using === 'Period' && app.game.face !== null) ? app.foe?.id ?? null : null;
-    const onto = fight.channel ? fight.turnBeam(mends() && app.pointedAt !== app.game.you ? app.pointedAt : null, aim()) : null; if (onto) app.ask('healing', onto);
+    const onto = fight.channel ? fight.turnBeam(mends() && app.pointedAt !== app.game.you ? app.pointedAt : null, aim(), elementsOf(app.game).edges.get(app.game.you) === 'life') : null; if (onto) app.ask('healing', onto);
   };
   menu.ways.sound = sounds;
   hud.prepend(low.element, hurt); hud.append(hearts.element, punch); if (DEV) side().append(...pullSliders(fight));
@@ -156,9 +156,10 @@ export const combat: StartScreen = app => {
       sounds.rain(SKY.uRain.value); soundFiles.around(app.game, now);
       damage.frame(now); stacks.frame(now);
       trying?.frame();
-      const health = healthShown(fight, app.game.you, now);
+      const played = pretend.share === null ? null : Math.max(1, Math.floor(fight.most * pretend.share + 1e-6)), health = played ?? healthShown(fight, app.game.you, now);
       hearts.frame(health, fight.most, now, Math.min(100, now - last));
-      low.frame(fight.isDown || isReviving(fight, app.game.you, now) ? 0 : fight.health, fight.most, now);
+      low.frame(fight.isDown || isReviving(fight, app.game.you, now) ? 0 : played ?? fight.health, fight.most, now);
+      hearts.shake(low.stage);
       last = now;
     },
   };

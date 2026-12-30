@@ -11,6 +11,7 @@ import { BOSS_SOUNDS } from './boss-sounds';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 import { slow } from '../../pace';
 import { hitOf, strengthOf, swingOf, type Asked } from '../../makings/sounds';
+import type { Beat } from './low-health';
 import { PuddleSounds } from './puddle-sounds';
 import { codedSources, inSeconds, recordings, strikesFrom, weaving, Woven } from './woven';
 
@@ -92,14 +93,14 @@ export class FightSounds {
     } catch { this.shower = null; this.again = a.currentTime + 10; }
   }
 
-  /** Two soft, deep thumps. The higher tone in each is what small speakers can play. */
-  heartbeat() {
+  /** Two soft, deep thumps. The higher tone in each is what small speakers can play. How urgent they are is in low-health.ts. */
+  heartbeat({ loud, apart, high }: Beat) {
     const a = this.audio;
     if (!a || !this.on) return;
-    for (const [after, volume] of [[0, 0.7], [0.2, 0.45]] as const) for (const [from, to, share] of [[82, 44, 1], [165, 88, 0.4]] as const) {
+    for (const [after, volume] of [[0, 0.7], [apart, 0.45]] as const) for (const [from, to, share] of [[82, 44, 1], [165, 88, 0.4]] as const) {
       const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + 0.001 + after;
-      o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + 0.17);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(volume * share, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+      o.frequency.setValueAtTime(from * high, t); o.frequency.exponentialRampToValueAtTime(to * high, t + 0.17);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(volume * share * loud, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
       o.connect(g).connect(this.out); o.start(t); o.stop(t + 0.19);
     }
   }
@@ -131,6 +132,8 @@ export class FightSounds {
         // Only a staff with life in it sings.
         if (elementsOf(game).edges.get(h.who) !== 'life') { const big = h.n === 2; tone(t, big ? 0.2 : 0.12, big ? 420 : 520, big ? 150 : 230, big ? 0.16 : 0.1, 'triangle'); hiss(t, big ? 0.2 : 0.12, 2600, 700, big ? 0.2 : 0.12, 0.004); if (shocks(h.who)) hiss(t, 0.09, 6000, 2400, 0.16, 0.002); break; }
         const f = [523, 659, 784][h.n]!; tone(t, 0.3, f, f * 1.01, 0.09, 'triangle'); break; }
+      // Dull and short, and it falls: nothing came.
+      case 'fizzle': hiss(t, 0.16, 900, 220, 0.34 * h.part, 0.008); tone(t, 0.13, 175, 88, 0.2 * h.part, 'triangle'); break;
       // A strike from far away: air, and a high soft tone that answers it.
       case 'echo': hiss(t, 0.16, 900 * p, 3200 * p, 0.2 + 0.15 * h.heavy, 0.05); tone(t + 0.03, 0.26, 1175 * p, 880 * p, 0.05, 'sine'); if (h.heavy > 0.5) tone(t + 0.02, 0.2, 120, 55, 0.3); break;
       case 'swing':

@@ -6,7 +6,7 @@ import { cavesOn, isEachOwn, isGiven } from '../cave';
 import { isRecipeId, itemInfo, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../items';
 import { isPatch, needsPendant } from '../patchwork';
 import { hasCook } from '../cook';
-import { AFTER, COMES_WITH, FIRST, FROM_PARTS, FROM_TRADER, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, manyOf, MOMENTS, PENDANTS, TEACHES, WITH_NEEDLE } from '../teaches';
+import { AFTER, COMES_WITH, FIRST, FROM_PARTS, FROM_TRADER, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, manyOf, MOMENTS, PENDANTS, TEACHES, WITH_NEEDLE, WITH_PENDANT } from '../teaches';
 import { PATCH_PARTS, PATCH_STEPS, type PatchStep } from '../patch-order';
 import type { Player } from '../world';
 import { hasPut } from './bag';
@@ -272,6 +272,8 @@ export const teaching: Feature = {
       if (!caughtUp.has(adventure)) catchUp(adventure);
     }
     for (const player of adventure.players.values()) if (adventure.bag(player).needle && !isOnOwn(adventure, player) && !isStepOpen(adventure, player, 'first')) startSewing(adventure, player);
+    // Also whoever has had one since before pendants brought any.
+    for (const player of adventure.players.values()) if (adventure.bag(player).needle && !isOnOwn(adventure, player) && hadPendant(adventure, player)) for (const recipe of WITH_PENDANT) if (!adventure.hasLearned(player, recipe)) adventure.learnFor(player, recipe);
     for (const player of adventure.players.values()) if (!isOnOwn(adventure, player)) for (const [recipe, did] of Object.entries(HAS_DONE) as [RecipeId, typeof hasHarvested][]) if (!adventure.hasLearned(player, recipe) && did(adventure, player)) adventure.learnFor(player, recipe);
     // On the longer trail that waits until its end.
     if (!isIntro(adventure)) for (const [part, recipe] of PARTS) {
@@ -281,7 +283,9 @@ export const teaching: Feature = {
       if (adventure.knows(recipe) || cavesOn(adventure.land.map).some(c => c.learns?.includes(recipe))) continue;
       // Whoever knows the other thing it teaches had an ember, even if it is used up by now.
       const had = (recipe === 'canoe' || PENDANTS.includes(recipe)) && FROM_PARTS[part]!.some(id => adventure.knows(id));
-      if (had || [...adventure.players.values()].some(p => (adventure.bag(p)[part] ?? 0) >= manyOf(part) && (!AFTER[recipe] || adventure.hasLearned(p, AFTER[recipe])))) adventure.learn(recipe);
+      // Only they get the big card. The others read in a small line who found it.
+      const finders = [...adventure.players.values()].filter(p => (adventure.bag(p)[part] ?? 0) >= manyOf(part) && (!AFTER[recipe] || adventure.hasLearned(p, AFTER[recipe])));
+      if (had || finders.length) adventure.learn(recipe, finders);
     }
   },
 };
