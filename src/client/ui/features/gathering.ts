@@ -2,7 +2,7 @@
 import { ITEM_IDS, ITEMS, replacedBy, type ItemId, type Items } from '../../../rules/items';
 import { arriving } from '../../arriving';
 import { canSew } from '../../sewing';
-import { findLine, findLook, RANK_STAYS, rankOf } from '../find-rank';
+import { findLine, findTry, RANK_STAYS, rankOf } from '../find-rank';
 import { isPatch, kindWord } from '../kinds';
 import { moments } from '../moments';
 import { soundFiles } from '../../sound-files';
@@ -47,7 +47,7 @@ export const gathering: StartScreen = ({ game }) => {
     const oldest = [...lines].sort(([, a], [, b]) => a.until - b.until);
     for (const [item, { element }] of oldest.slice(0, Math.max(0, lines.size - MOST))) { element.remove(); lines.delete(item); }
   }
-  findLook.showAll = () => { for (const [item, { element }] of lines) { element.remove(); lines.delete(item); } for (const item of ['golden_leaf', 'blue_egg', 'owl_feather', 'bark_curl'] as const) got(item, 1, 15_000); };
+  findTry.showAll = () => { for (const [item, { element }] of lines) { element.remove(); lines.delete(item); } for (const item of ['golden_leaf', 'blue_egg', 'owl_feather', 'bark_curl'] as const) got(item, 1, 15_000); };
   return {
     // What you had already is no news.
     welcome() { before = tools = game.bag; lines.clear(); later.clear(); arriving.clear(); list.replaceChildren(moments.element); },

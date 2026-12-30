@@ -39,14 +39,5 @@ export const findLine = (rank: Rank, picture: string, name: string) => `${plate(
 /** The same over a friend's tree or rock, without a picture, because the find itself is there. */
 export const friendsFind = (rank: Rank, says: string) => `${plate(rank)}${label(rank, says)}`;
 
-/** The looks to choose from in the lab (/?test=finds). Once one is chosen, the other goes. */
-export const FIND_LOOKS = { bright: 'Bright gem', deep: 'Deep gem' } as const;
-export type FindLook = keyof typeof FIND_LOOKS;
-export const isFindLook = (text: string | null): text is FindLook => !!text && Object.hasOwn(FIND_LOOKS, text);
-export const findLook = {
-  get now(): FindLook { return document.documentElement.dataset.finds as FindLook; },
-  set(look: FindLook) { document.documentElement.dataset.finds = look; },
-  /** Shows one of each step as if it had just come, for the lab. features/gathering.ts sets it. */
-  showAll: () => {},
-};
-findLook.set('bright');
+/** For the lab (/?test=finds): shows one of each step as if it had just come. features/gathering.ts sets it. */
+export const findTry = { showAll: () => {} };

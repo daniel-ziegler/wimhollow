@@ -1,4 +1,4 @@
-/* Special finds, see find-rank.ts. Four steps, each with a color of its own and larger than the one before. Two looks to choose from in the lab: [data-finds] on the page says which. */
+/* Special finds, see find-rank.ts. Four steps, each with a color of its own and larger than the one before. */
 :is(.find, #satchel .waits)[data-rank=uncommon] { --pale: #dcf8e6; --light: #a6ecc4; --main: #62c893; --deep: #23704e; --big: 1; }
 :is(.find, #satchel .waits)[data-rank=rare] { --pale: #d9ecff; --light: #9ccbff; --main: #4f9fea; --deep: #235c98; --big: 1.08; }
 :is(.find, #satchel .waits)[data-rank=superb] { --pale: #ecdcff; --light: #cfa8ff; --main: #9a68e4; --deep: #56359f; --big: 1.18; }
@@ -8,9 +8,7 @@
 .gem .edge { fill: none; stroke: #1d1830; stroke-width: 3; stroke-linejoin: round; }
 
 /* A tag cut like a stone: ink around it, a rim whose sides catch the light differently, and the face with a wide facet. Nothing in it is blurred but the light around it, which only changes its opacity. */
-.find { --cut: .95em; --ink: #1d1830; isolation: isolate; }
-[data-finds=bright] .find { --face: var(--light); --facet: color-mix(in srgb, var(--light) 45%, var(--pale)); --text: #1d1830; --stage: color-mix(in srgb, var(--pale) 55%, #fff); }
-[data-finds=deep] .find { --face: var(--deep); --facet: color-mix(in srgb, var(--deep) 72%, var(--main)); --text: #fff; --stage: color-mix(in srgb, var(--deep) 45%, #1d1830); }
+.find { --cut: .95em; --ink: #1d1830; --face: var(--light); --facet: color-mix(in srgb, var(--light) 45%, var(--pale)); --text: #1d1830; --stage: color-mix(in srgb, var(--pale) 55%, #fff); isolation: isolate; }
 .find .plate, .find .plate::before, .find .plate::after { position: absolute; clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); }
 .find .plate { inset: 0; z-index: -1; background: var(--ink); }
 .find .plate::before { content: ''; inset: 3px; --cut: .86em; background: linear-gradient(168deg, var(--pale) 46%, var(--main) 46% 62%, color-mix(in srgb, var(--main) 55%, var(--deep)) 62%); }
@@ -31,7 +29,6 @@
 .find .art::before, .find .art::after { content: ''; clip-path: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%); }
 .find .art::before { width: 100%; height: 100%; background: linear-gradient(135deg, var(--main) 50%, var(--deep) 50%); }
 .find .art::after { width: 84%; height: 84%; background: var(--stage); }
-[data-finds=deep] .find .art::before { background: linear-gradient(135deg, var(--light) 50%, var(--main) 50%); }
 #gathered .find .art :is(img, .no-picture) { position: relative; z-index: 1; width: 2.15em; height: 2.15em; }
 .find .words { display: grid; justify-items: start; gap: .14em; }
 .find .name { font: 600 1.1em/1.1 Fredoka, sans-serif; }
@@ -40,7 +37,6 @@
 :is(#hud, #chopping, #mining) .find .rank { display: inline-flex; align-items: center; gap: .32em; margin: 0; padding: 0; background: none; color: #fff; font: 700 1.14em/1.15 Fredoka, sans-serif; text-shadow: none; }
 .find .rank span { -webkit-text-stroke: .27em #1d1830; paint-order: stroke fill; }
 .find .rank .gem { width: 1.3em; height: 1.3em; }
-[data-finds=deep] :is(#hud, #chopping, #mining) .find .rank { color: var(--pale); }
 
 /* A friend's find, over their tree or rock. */
 :is(#chopping, #mining) .found.find { display: grid; justify-items: center; gap: .12em; padding: .7em 1.4em .75em; color: var(--text); font-size: calc(1rem * var(--big)); }
