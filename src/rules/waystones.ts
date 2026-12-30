@@ -27,7 +27,7 @@ export const WAYSTONES = {
   hollow: { name: 'Mushroom Hollow', x: 268.5, z: 230.5, of: ['hollow'] },
   giants: { name: 'Giant Trees', x: 86.5, z: 301.5, of: ['giants'] },
   birches: { name: 'Birch Grove', x: 444.5, z: 116.5, of: ['birches'] },
-  brook: { name: 'Boulder Brook', x: 155.5, z: 290.5, of: ['brook'] },
+  brook: { name: 'Boulder Brook', x: 152.5, z: 291.5, of: ['brook'] },
   flowers: { name: 'Giant Flowers', x: 422.5, z: 225.5, of: ['flowers'] },
   caps: { name: 'Mushroom Forest', x: 432.5, z: 487.5, of: ['caps'] },
   shelves: { name: 'Shelf Stumps', x: 487.5, z: 485.5, of: ['shelves'] },
