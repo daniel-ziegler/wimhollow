@@ -48,10 +48,11 @@ export const town: Camp = {
     s.rest(0, -8, [gate, market], 'The square is quiet now. Rest at the fire.');
     s.rest(0, 9.6, [drummers, sleepers], 'The way back down is open. Rest before the great stairs.');
     s.says = 'Two ways lead in: the front stairs, or the jetty at the right.';
-    s.lastChest(2.6, 35);
-
     const most = chief.foes[0]?.hp ?? 0;
-    let called: number | null = null, heard = false, last = false;
+    let called: number | null = null, heard = false, last = false, beaten = false;
+    // Whoever comes by the front stairs may never see the jetty, so only the chief and the last of the town guard this chest.
+    const hall = [chief], guards = () => hall.reduce((n, q) => n + q.left, last && hall.length < 3 ? 1 : 0);
+    s.lastChest(2.6, 35, false, () => ({ left: guards(), near: 9, says: 'The chief and the last of the town still guard this chest.' }));
     const whole = drums.map((drum, n) => { const one = { up: true }; let hits = 0; const off = s.target(drum, 0.9, () => { if (++hits < DRUM.hits) return; off(); one.up = false; s.change(drum, 'hutdown'); s.news({ t: 'sound', what: 'break' }); s.news({ t: 'burst', x: drum.x, z: drum.z, radius: 1.2 + n * 0.1 }); }); return one; });
     s.each(() => {
       if (drummers.fights && called === null && sleepers.sleeps) { called = s.now; s.says = 'They drum for help! Break the two drums, or everybody wakes.'; s.news({ t: 'sound', what: 'horn' }); }
@@ -65,8 +66,9 @@ export const town: Camp = {
       const [boss] = chief.foes;
       if (!last && boss && chief.fights && (boss.hp <= 0 || boss.hp < most * 0.55)) {
         last = true; s.says = 'The chief calls the last of the town!'; s.news({ t: 'sound', what: 'horn' });
-        s.later(900, () => { for (const [n, side] of [-1, 1].entries()) { s.news({ t: 'burst', x: huts[n]!.x, z: huts[n]!.z, radius: 1.6 }); s.send(s.squad([['imp', 'veteran', side * 7.6, 27.4], ['imp', 'scrapper', side * 7.4, 25.4]], { near: 40 })); } });
+        s.later(900, () => { for (const [n, side] of [-1, 1].entries()) { s.news({ t: 'burst', x: huts[n]!.x, z: huts[n]!.z, radius: 1.6 }); const more = s.squad([['imp', 'veteran', side * 7.6, 27.4], ['imp', 'scrapper', side * 7.4, 25.4]], { near: 40 }); hall.push(more); s.send(more); } });
       }
+      if (!beaten && boss && boss.hp <= 0 && !guards()) { beaten = true; s.says = 'The chief is beaten. Open the chest.'; }
     });
     void jetty; void lofts;
   },

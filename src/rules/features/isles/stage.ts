@@ -181,8 +181,12 @@ export class Stage {
     return thing;
   }
   private ends = false;
-  /** The one that ends the camp, for once everyone in it is beaten. */
-  lastChest(right: number, up: number, wild = false) { this.ends = true; this.chest(right, up, { wild, opened: () => this.finish() }); }
+  /** The one that ends the camp, for once everyone in it is beaten. guards: only these count, for a camp so large that people can pass some by. */
+  lastChest(right: number, up: number, wild = false, guards?: () => { left: number; near: number; says: string }) {
+    this.ends = !guards;
+    // Whoever is far away from it doesn't keep it shut. Those that count do, wherever they ran.
+    this.chest(right, up, { wild, opened: () => this.finish(), ...(guards && { near: guards().near, shut: () => (guards().left ? guards().says : null) }) });
+  }
   /** Where whoever fell comes back to. */
   private comes: At = [0, 0];
   /** A quiet fire: once nobody of these is left, whoever sits down there gets all of their health back, once, and people come back there from then on. */
