@@ -109,7 +109,7 @@ function lie(adventure: Adventure, id: number, { x, z }: Spot, radius: number) {
 export const netting: Feature = {
   joined(adventure, player) {
     for (const [who, h] of netsIn(adventure).held) share(adventure, who, h, false, player);
-    for (const [id, { x, z, radius, pace }] of adventure.land.snags) tell(adventure, { t: 'lies', id, x, z, wide: radius, pace }, player);
+    for (const [id, { x, z, radius, pace }] of adventure.land.snags) if (netsIn(adventure).lying.has(id)) tell(adventure, { t: 'lies', id, x, z, wide: radius, pace }, player);
   },
   left(adventure, player) { free(adventure, player); const { calm, dodges } = netsIn(adventure); calm.delete(player.id); dodges.delete(player.id); },
   step(adventure) {
