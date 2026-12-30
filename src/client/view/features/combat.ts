@@ -88,7 +88,7 @@ class Lane {
       const strip = lane(imp);
       this.mesh.visible = strip !== null;
       if (!strip) return;
-      if (strip.aims) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
+      if (strip.aims) { const { ahead = 0 } = strip; this.mesh.position.set(imp.x + Math.sin(imp.facing) * ahead, 0, imp.z + Math.cos(imp.facing) * ahead); this.mesh.rotation.y = imp.facing; }
       stretch(this.mesh, strip.long, strip.wide, strip.fill, strip.show, { look: strip.look, age: imp.t / 1000, side: strip.side, arc: strip.arc });
       return;
     }
@@ -137,7 +137,7 @@ class Marks {
     const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || imp.kind === 'thistlurk'), startled = now - (imp.startledAt ?? -1e9) < STARTLED, ready = startled || (imp.state === 'lurk' && !plays), angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell' || COMING.has(imp.state));
     const tall = barHeight(imp), hp = fullHealth(kindOf(imp), imp, !!imp.gear);
     this.health.show(imp.hp, hp, imp.hitAt, now);
-    this.bar.visible = imp.barred = imp.hp < hp || now - imp.hitAt < SHOWS || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad));
+    this.bar.visible = imp.barred = !FIGURES[imp.kind].frail?.(imp) && (imp.hp < hp || now - imp.hitAt < SHOWS || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad)));
     if (this.badge) { this.badge.visible = this.bar.visible; this.badge.position.x = besideBar(wideFor(hp, this.health.rank), imp.rank); }
     this.group.visible = alive;
     this.group.position.set(imp.x, tall, imp.z); this.group.quaternion.copy(FACING);

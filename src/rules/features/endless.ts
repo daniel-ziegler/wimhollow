@@ -7,7 +7,7 @@ import type { Player } from '../world';
 import { canFight, impsIn, isDown, removeImp, spawnFoe, standUp } from './combat';
 import { grudgesOf } from './grudges';
 import type { Imp } from './imps';
-import { IMP_KIND_IDS, kindOf, threatOf, type ImpKind } from './kinds';
+import { IMP_KIND_IDS, LAB_ONLY, kindOf, threatOf, type ImpKind } from './kinds';
 import { lastsHere } from './kinds/lasting';
 import { rankOf, type TierId } from './kinds/ranks';
 import { mistAt } from './mist';
@@ -36,7 +36,7 @@ const costOf = (kind: ImpKind, rank = 0) => threatOf({ kind, rank }, true);
 export function waveOf(number: number, wave: number): Comer[] {
   const random = seeded(number * 1009 + wave * 7919), any = <T>(all: readonly T[]) => all[Math.floor(random() * all.length)]!, all: Comer[] = [];
   let left = ENDLESS.budget(wave);
-  const plain = IMP_KIND_IDS.map(kind => ({ kind, cost: costOf(kind) })), cheapest = Math.min(...plain.map(p => p.cost)), open = plain.filter(p => p.cost <= Math.max(cheapest, left * ENDLESS.share));
+  const plain = IMP_KIND_IDS.filter(kind => !LAB_ONLY.has(kind)).map(kind => ({ kind, cost: costOf(kind) })), cheapest = Math.min(...plain.map(p => p.cost)), open = plain.filter(p => p.cost <= Math.max(cheapest, left * ENDLESS.share));
   // A few kinds each time, so that waves differ from each other.
   const mix = [...open], picked = Array.from({ length: Math.min(open.length, 1 + Math.floor(wave / 4) + Math.floor(random() * 3)) }, () => mix.splice(Math.floor(random() * mix.length), 1)[0]!);
   const sides = Array.from({ length: 1 + Math.floor(random() * Math.min(4, wave)) }, () => random() * Math.PI * 2);

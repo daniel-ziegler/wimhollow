@@ -21,7 +21,7 @@ export const LASTING: {
   on: true, ranks: [0.7, 0.8, 1, 1.1, 1.25, 1.35], strong: 0.3, spared: { cub: TIER_IDS.indexOf('elite') },
   by: [[0.15, 1], [0.25, 1.4], [0.5, 1.65], [0.75, 1.9], [1, 2.15]],
   // In simulated fights with the gear of that part of the game, a Veteran imp, cub, Thistlurk or Snare imp is gone after 2 to 3 seconds, and these after 5 to 13. A Grumpeak takes 17 to 29 already.
-  share: { hive: 0.3, totter: 0.3, whirl: 0.3, bellstilt: 0.3, fleecer: 0.3, oompaw: 0.3, moletain: 0 },
+  share: { hive: 0.3, totter: 0.3, whirl: 0.3, bellstilt: 0.3, fleecer: 0.3, oompaw: 0.3, moletain: 0, clockmane: 0.3, huffball: 0.3, geodeer: 0.3 },
 };
 /** Where the lab's choices are, by danger: areas of level 1 and 2, of 3 to 5, and of 6 and 7. `most` is the last one with half as much again on top, only to compare. */
 export const PARTS = { early: 0, middle: 0.4, late: 0.9, most: 0.9 } as const;
