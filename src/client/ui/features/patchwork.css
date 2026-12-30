@@ -67,7 +67,11 @@
 #hud .patchwork .field > .stays { --asks: #fff; }
 .patchwork :is(.thread, .ring) > path { fill: none; stroke: var(--ink); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
 .patchwork :is(.thread, .ring) .front { stroke: var(--asks); stroke-width: 5; }
-.patchwork .thread .tab { fill: var(--asks); stroke-width: 3; }
+/* It runs into both rings without a dark line between, so both of its ends are flat, and it lies over the ring. */
+.patchwork .thread > path { stroke-linecap: butt; }
+#hud .patchwork .field > .thread { z-index: 1; }
+/* A layer of its own, so that the running dashes don't draw the board again. */
+.patchwork .field > .ring { will-change: transform; }
 .patchwork .ring .under { stroke-width: 11.5; }
 .patchwork .ring .front { stroke-width: 7; }
 .patchwork .ring .glow { stroke: var(--asks); stroke-width: 30; opacity: .4; }
@@ -244,7 +248,7 @@
 /* Moving several things at once (patchwork-group.ts). */
 .patchwork .frame { position: absolute; z-index: 2; box-sizing: border-box; border: 2px solid #fff; border-radius: .3rem; box-shadow: 0 0 0 2px #1d1836, inset 0 0 0 2px #1d1836; background: rgb(255 255 255 / .12); pointer-events: none; }
 .patchwork .frame[hidden] { display: none; }
-.patchwork .ants { stroke-dasharray: 13 9; animation: ants 1.1s steps(11) infinite; }
+.patchwork .ants { stroke-dasharray: 13 9; animation: ants 1.1s linear infinite; }
 @keyframes ants { to { stroke-dashoffset: -22; } }
 @media (prefers-reduced-motion: reduce) { .patchwork .ants { animation: none; } }
 .patchwork .handle:not(:hover) .ants { animation: none; }
