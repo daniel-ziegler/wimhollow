@@ -3,7 +3,9 @@ import type { LevelNews, LevelUpNews } from '../../../rules/features/levels';
 import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
 import { hasUsed, hearLevels, shrineFor, standingOf } from '../../levels';
+import { LEVEL_LOOK } from '../../level-look';
 import { canSew } from '../../sewing';
+import { LevelUp } from '../level-up';
 import { moments } from '../moments';
 import { MORE_TIPS } from '../tip';
 import { cookbook } from '../cooking-page';
@@ -31,10 +33,13 @@ export const levels: StartScreen = app => {
   card.innerHTML = '<h2>Shrine</h2><p></p><button type="button"><kbd aria-hidden="true">E</kbd>Level up</button>';
   const text = card.querySelector('p')!, button = card.querySelector('button')!;
   hud.append(words, card);
+  const newer = new LevelUp(app);
 
   /** On the longer first trail none of it shows yet. */
   let hides = game.intro;
   let sum = 0, gotAt = -Infinity, newAt = -Infinity, near: Thing | null = null;
+  /** The shrine that just gave a level. Nobody has to hear that it is used up before they have walked away from it. */
+  let justUsed: number | null = null;
   const say = (element: HTMLElement, words: string) => { if (element.textContent !== words) element.textContent = words; };
 
   /** Pockets are of no use before someone has a needle, so they wait. */
@@ -52,7 +57,7 @@ export const levels: StartScreen = app => {
     if (hides) return null;
     const { x, z } = game.position, fight = fightOf(game);
     let best: Thing | null = null, far = REACH;
-    for (const thing of game.land.ofKind('shrine')) { const d = Math.hypot(thing.x - x, thing.z - z); if (d < far) { best = thing; far = d; } }
+    for (const thing of game.land.ofKind('shrine')) { const d = Math.hypot(thing.x - x, thing.z - z); if (d < far && game.land.reaches(game.position, thing)) { best = thing; far = d; } }
     return best && !fight.isDown && !fight.nearest(x, z, ANGRY, true) ? best : null;
   }
   const canUse = (shrine: Thing) => !hasUsed(game, shrine) && standingOf(game).ready > 0;
@@ -64,11 +69,14 @@ export const levels: StartScreen = app => {
     side().append(more);
   }
   return {
-    welcome() { newAt = gotAt = -Infinity; },
+    welcome() { newer.forget(); newAt = gotAt = -Infinity; },
     news(news) {
       if ('up' in (news as object)) {
-        const { up, level } = news as LevelUpNews;
+        const { up, level, shrine } = news as LevelUpNews;
         if (up !== game.me?.id) return;
+        const at = game.land.things.get(shrine);
+        // Without a needle there is no patchwork to show yet.
+        if (LEVEL_LOOK.is !== 'today' && canSew(game) && at) { newer.begin(level, at); justUsed = shrine; newAt = performance.now(); return; }
         moments.tell({ title: `Level ${level}!`, rows: [{ picture: RING, name: '+1 pocket', text: canSew(game) ? undefined : 'Saved until you have a needle' }] });
         newAt = performance.now();
         return;
@@ -82,12 +90,14 @@ export const levels: StartScreen = app => {
     },
     frame(now) {
       face(!hides);
+      newer.frame(now, document.querySelector('#bag:not([hidden]), #bench:not([hidden])') !== null);
       if (hides) { say(words, ''); near = null; app.pin(card, null); return; }
       // Below your face: what you just got, or where to go once it is full.
       say(words, now - gotAt < GOT ? `+${sum} XP` : standingOf(game).ready > 0 ? hint() : '');
       near = beside();
+      if (near?.id !== justUsed) justUsed = null;
       // The light goes over to you first.
-      if (!near || now - newAt < STAYS) { app.pin(card, null); return; }
+      if (!near || newer.on || near.id === justUsed || now - newAt < STAYS) { app.pin(card, null); return; }
       const { level, have, needs } = standingOf(game), can = canUse(near);
       say(text, can ? `Level ${level + 1} gives you 1 more pocket.${later()}` : hasUsed(game, near) ? 'You have used this one. Each shrine works once.' : `Level ${level + 1} needs ${needs - have} more XP.`);
       button.hidden = !can;

@@ -124,30 +124,33 @@ function treat(adventure: Adventure, player: Player, puzzle: string) {
   const note = `treat:${puzzle}:${adventure.key(player)}`;
   if (adventure.recall(note)) return;
   adventure.remember(note, true);
-  adventure.give(player, { [TREAT]: TREATS }); adventure.news('bag', { got: TREAT }, player);
+  adventure.give(player, { [TREAT]: TREATS }); adventure.news('bag', { got: TREAT, many: TREATS }, player);
 }
-/** What a puzzle that someone solved by themselves gives them. */
-export function teachOwn(adventure: Adventure, player: Player, puzzle: string) {
+/** What a puzzle that someone solved by themselves gives them. Returns false if it had nothing new for them, which happens once for each puzzle: its cave then has a material instead (puzzle-finds.ts). */
+export function teachOwn(adventure: Adventure, player: Player, puzzle: string): boolean {
   const each = isEachOwn(adventure), recipe = ownOf(adventure)[puzzle]?.recipe, others = puzzlesLeft(adventure, puzzle, player);
-  if (each && wasTaught(adventure, player, puzzle)) return;
+  if (each && wasTaught(adventure, player, puzzle)) return true;
   // What any other puzzle would have taught comes at the end of the trail (`goOn`).
-  if (!recipe && (!each || isOnOwn(adventure, player))) { treat(adventure, player, puzzle); return; }
+  if (!recipe && (!each || isOnOwn(adventure, player))) { treat(adventure, player, puzzle); return true; }
+  let isNew: boolean;
   if (each) markTaught(adventure, player, puzzle);
-  if (recipe && (!each || isOnOwn(adventure, player) || !adventure.hasLearned(player, recipe))) adventure.learnFor(player, recipe);
-  else teachNext(adventure, player, others);
+  if (recipe && (!each || isOnOwn(adventure, player) || !adventure.hasLearned(player, recipe))) isNew = adventure.learnFor(player, recipe) || !each;
+  else isNew = teachNext(adventure, player, others);
   handOut(adventure, player);
+  return isNew;
 }
-/** The next thing for one person: a recipe or a patch, as `teach` picks it for a group. others: how many puzzles they have left after this one. */
-function teachNext(adventure: Adventure, player: Player, others: number) {
+/** The next thing for one person: a recipe or a patch, as `teach` picks it for a group. others: how many puzzles they have left after this one. Returns whether there was any. */
+function teachNext(adventure: Adventure, player: Player, others: number): boolean {
+  let isNew = false;
   const count = Math.max(1, Math.ceil(leftFor(adventure, player).length / (others + 1)) + (others ? 0 : 1));
   for (let i = 0; i < count; i++) {
     const recipe = nextRecipe(adventure, !others, player);
-    if (i > 0 || (recipe && FIRST.includes(recipe)) || !isPatchTurn(adventure, [player], recipe, player)) { if (recipe) adventure.learnFor(player, recipe); continue; }
+    if (i > 0 || (recipe && FIRST.includes(recipe)) || !isPatchTurn(adventure, [player], recipe, player)) { if (recipe && adventure.learnFor(player, recipe)) isNew = true; continue; }
     const patch = nextPatch(adventure, player, !others);
-    if (patch) { bring(adventure, player, patch); continue; }
+    if (patch) { bring(adventure, player, patch); isNew = true; continue; }
     adventure.remember(owedNote(adventure.key(player)), owed(adventure, player) + 1);
-    adventure.give(player, { golden_acorn: 1 }); adventure.news('bag', { got: 'golden_acorn' }, player);
   }
+  return isNew;
 }
 /** Someone who is past the Seamantis, or comes back later: what they solved on the way teaches now what it hasn't yet. Whoever has no puzzle left learns the rest. */
 const wentOn = new WeakSet<Player>();
@@ -280,7 +283,9 @@ export const teaching: Feature = {
       if (adventure.knows(recipe) || cavesOn(adventure.land.map).some(c => c.learns?.includes(recipe))) continue;
       // Whoever knows the other thing it teaches had an ember, even if it is used up by now.
       const had = (recipe === 'canoe' || PENDANTS.includes(recipe)) && FROM_PARTS[part]!.some(id => adventure.knows(id));
-      if (had || [...adventure.players.values()].some(p => (adventure.bag(p)[part] ?? 0) >= manyOf(part) && (!AFTER[recipe] || adventure.hasLearned(p, AFTER[recipe])))) adventure.learn(recipe);
+      // Only they get the big card. The others read in a small line who found it.
+      const finders = [...adventure.players.values()].filter(p => (adventure.bag(p)[part] ?? 0) >= manyOf(part) && (!AFTER[recipe] || adventure.hasLearned(p, AFTER[recipe])));
+      if (had || finders.length) adventure.learn(recipe, finders);
     }
   },
 };

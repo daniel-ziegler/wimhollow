@@ -1,11 +1,15 @@
 /* A small round button at the end of the row, close to the satchel and level with the bar, where the Dash button stands for fingers. The ring around it fills while you are on your way. */
-#homeward { --wide: calc(98 * var(--bar)); --gone: 0; position: absolute; left: calc(50% + 826 * var(--bar)); bottom: var(--floor); width: var(--wide); height: var(--wide); min-height: 0; padding: 0; border: max(3 * var(--bar), 2px) solid #1d1830; border-radius: 50%; display: grid; place-items: center; background: #2f7f83; box-shadow: 0 calc(6 * var(--bar)) 0 rgb(29 24 48 / .42); pointer-events: auto; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: opacity .3s, left .2s; }
+#homeward { --wide: calc(118 * var(--bar)); --gone: 0; position: absolute; left: calc(50% + 824 * var(--bar)); bottom: var(--floor); width: var(--wide); height: var(--wide); min-height: 0; padding: 0; border: max(3 * var(--bar), 2px) solid #1d1830; border-radius: 50%; display: grid; place-items: center; background: #2f7f83; box-shadow: inset 0 0 0 max(5 * var(--bar), 2.5px) #fbf3dc, 0 calc(6 * var(--bar)) 0 rgb(29 24 48 / .42); pointer-events: auto; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: opacity .3s, left .2s; }
 #homeward[hidden] { display: none; }
 #homeward img { width: 76%; height: 76%; object-fit: contain; transition: transform .12s; }
 #homeward:hover img { transform: scale(1.08); }
 #homeward:active { transform: scale(.94); }
 #homeward.goes { background: radial-gradient(closest-side, #2f7f83 78%, transparent 80%), conic-gradient(#8fd8c4 calc(var(--gone) * 1turn), #184557 0); }
 #homeward.rests img { filter: grayscale(.8) brightness(.75); }
+/* It has just landed here, or got a home. */
+#homeward.landed { z-index: 1; animation: homeward-lands .7s ease-out 3; }
+@keyframes homeward-lands { 0% { outline: 0 solid #fbf3dc; scale: 1; } 30% { scale: 1.22; } 100% { outline: 1.6rem solid #fbf3dc00; scale: 1; } }
+@media (prefers-reduced-motion: reduce) { #homeward.landed { animation-name: homeward-lights; } @keyframes homeward-lights { 50% { background: #8fd8c4; } } }
 #homeward.rests { background: #2a2745; }
 #homeward kbd { position: absolute; left: calc(-9 * var(--bar)); top: calc(-12 * var(--bar)); min-width: max(35 * var(--bar), .95rem); height: max(35 * var(--bar), .95rem); display: grid; place-items: center; border: max(3 * var(--bar), 2px) solid #1d1830; border-radius: 2rem; background: #fbf3dc; color: #1d1830; font: 600 max(21 * var(--bar), .62rem)/1 Fredoka, sans-serif; }
 #hud:has(.slot.fresh) #homeward { left: calc(50% + 977 * var(--bar)); }
@@ -22,3 +26,18 @@ body:is(.at-garden, .at-pot, .at-table) #homeward { opacity: 0; pointer-events: 
 /* The screen turns the bluish white of spirits and opens again at home. */
 #blink { position: fixed; inset: 0; z-index: 5; background: radial-gradient(circle, #fbfeff, #dcefff 75%); opacity: 0; pointer-events: none; transition: opacity .7s; }
 #blink.shuts { opacity: 1; transition: opacity .6s ease-in; }
+
+/* On the big map, while you choose where your home is. */
+.home-card { position: absolute; z-index: 3; left: 50%; top: calc(100% + 1.1rem); translate: -50% 0; box-sizing: border-box; width: max-content; max-width: min(34rem, 100%); display: flex; align-items: center; justify-content: center; gap: .5rem .9rem; padding: .6rem .9rem .7rem; border: 3px solid #1d1830; border-radius: 1.4rem; background: #fbf3dc; box-shadow: 0 4px 0 rgb(29 24 48 / .42); color: #1d1830; cursor: default; }
+.home-card h3 { margin: 0; font: 600 1.2rem/1.2 Fredoka, sans-serif; }
+.home-card p { margin: .1rem 0 0; font: 700 .95rem/1.3 Nunito, sans-serif; color: #6b4a34; }
+.home-card p.no { color: #a5492c; }
+.home-card .price { display: flex; gap: .6rem; }
+.home-card .price i { display: flex; align-items: center; gap: .2rem; font: 600 1.05rem/1 Fredoka, sans-serif; }
+.home-card .price img { width: 1.9rem; height: 1.9rem; object-fit: contain; }
+#side #map .home-card button { min-height: 2.75rem; padding: 0 1.2rem; border: 3px solid #1d1830; border-radius: 1rem 1rem 1.4rem 1.4rem; background: #e5cea8; box-shadow: inset 0 .35rem 0 #f5e9d2, 0 .22rem 0 #1d1830; color: #1d1830; font: 600 1.1rem/1 Fredoka, sans-serif; cursor: pointer; }
+#side #map .home-card button:hover { background: #f0dfc0; }
+/* Usually it lies under the map, so that it hides none of it. On its side a phone has no room there. */
+@media (max-height: 500px) { .home-card { top: auto; bottom: .7rem; } }
+.picking-home #map.big kbd { display: none; }
+.picking-home #feedback { visibility: hidden; }

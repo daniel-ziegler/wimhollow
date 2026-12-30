@@ -137,7 +137,7 @@ export class View {
     this.map = land.map;
     this.land = land.map.wild ? new ForestView(land) : new ValleyView(land.map);
     this.sun.castShadow = this.renderer.shadowMap.enabled = this.land.shadows;
-    lightFrom(this.forest?.sunMap ?? null);
+    lightFrom(this.forest?.sunMap ?? null, this.forest?.kindled ?? null);
     this.people.hollowAt = land.map.wild?.hollowAt;
     this.scene.add(this.land.group);
     if (this.forest) this.scene.add(this.backdrop.group); else this.scene.remove(this.backdrop.group);
@@ -161,6 +161,10 @@ export class View {
 
   /** 1 is as sharp as its level goes. Lower draws fewer points, which is faster. */
   sharpen(sharpness: number) { this.sharpness = sharpness; this.resize(); }
+
+  private softness = 1;
+  /** The same, for the world behind an open window (`Behind` in quality.ts). */
+  soften(share: number) { this.softness = share; this.resize(); }
 
   /** Leaves out one part of the picture until you call it with another, or with null. */
   leaveOut(part: Part | null) {
@@ -202,7 +206,7 @@ export class View {
     this.width = this.canvas.clientWidth || 1;
     this.height = this.canvas.clientHeight || 1;
     const { points, ratio, land } = this.level, most = Math.min(devicePixelRatio, ratio, Math.sqrt(points / (this.width * this.height)));
-    this.wanted = { ratio: most * this.sharpness, fine: Math.min(1, land / most) };
+    this.wanted = { ratio: most * this.sharpness * this.softness, fine: Math.min(1, land / most) };
     this.aim();
   }
   /** How many points the next picture has for each one of the page, and the backdrop for each of those. Null while that stays as it is. */
@@ -255,6 +259,7 @@ export class View {
   }
 
   /** The middle of Wim, if it is there, and tells it whether it is on the screen. */
+  private wimAt(game: Game) { const { here, at } = companionOf(game); return here ? { x: at.x, y: at.y + this.lift, z: at.z } : null; }
   private wimIn(game: Game) {
     const wim = companionOf(game), at = { x: wim.at.x, y: wim.at.y + this.lift, z: wim.at.z }, on = new THREE.Vector3(at.x, at.y, at.z).project(this.camera);
     wim.inView = this.look !== null || this.portrait !== null || (Math.abs(on.x) < 0.95 && Math.abs(on.y) < 0.93);
@@ -298,7 +303,7 @@ export class View {
     shine(forest ? moment() : null, this.inHollow, this.deeps);
     if (!forest) return;
     const reach = Math.hypot(this.tall * this.width / this.height, this.tall * 1.6) / 2, far = (l: Lamp) => Math.hypot(l.x - x, l.z - z) - l.wide * FADE;
-    const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps, ...this.lamps].filter(l => far(l) < reach).sort((a, b) => far(a) - far(b));
+    const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps, ...this.lamps].filter(l => far(l) < reach).map(l => forest.inWind(l)).sort((a, b) => far(a) - far(b));
     lightLamps([...people.map(p => ({ x: p.x, y: 0.5 + heightAt(p.x, p.z), z: p.z, wide: 2.6, color: LAMPLIGHT.person })).filter(l => far(l) < reach), ...lamps]);
     showMoons(forest.moonsNear(x, z));
   }
@@ -362,7 +367,7 @@ export class View {
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
     if (this.known !== hasGround()) { this.known = hasGround(); this.things.stale = true; }
-    if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land.things.values(), rattle, me ? me.shown : null, this.axes.down, elapsedMs, this.forest?.hurried); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
+    if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land.things.values(), rattle, me ? me.shown : null, this.wimAt(game), this.land.lookFrom, elapsedMs, this.forest?.hurried); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
     if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height, (x, z) => this.near(x, z, 2, me?.shown), timedNow(game));
     this.people.group.visible = !this.look?.alone;
     lap('people and things');

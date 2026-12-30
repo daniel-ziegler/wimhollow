@@ -1,6 +1,7 @@
 // Where wild enemies live. Homes are spread evenly over the whole land, a little by chance, and each kind has its own habits
 // (`forest` and `hollow` in kinds/). Nothing here is saved: after a restart the homes are somewhere else.
 // Only homes near people are lived in. The others wait, so a big land costs no more than a small one.
+import { campAt } from '../camps-land';
 import { hasReached, isIntro, isOnOwn, needsImps } from './guide-steps';
 import type { Adventure } from '../adventure';
 import { climbAt, CLIMB_SHRINES } from '../climb';
@@ -15,17 +16,18 @@ import { rankOf } from './kinds/ranks';
 import type { Habit } from './kinds/kind';
 import { roomAt } from './kinds/roomy';
 import { manyIn } from './difficulty';
+import { LASTING, lastsAt } from './kinds/lasting';
 import { CAMPS, campSize, crewFor, evenOut } from './camps';
 import { BIG_ROOM, bigOf, homesUp, HUNT_BACK, HUNTS, strongholdAt, type Big, type Hunt } from './hunts';
 import { mistAt } from './mist';
 import { LIVES, peakAt, PEAKS, placeOf } from './area-mix';
-import { LASTING, lastsAt } from './kinds/lasting';
 import { dangerOf, ranksFor } from './tier-spread';
 import { nextNight } from '../daytime';
 import { far } from '../numbers';
 import { inLamplight } from '../spirit-lamp';
 import { wayAround } from './way';
 import { isEnding, NIGHT, nightNow } from './night';
+import { spotOf, villageOf } from './villages';
 
 interface Spot { x: number; z: number }
 /** Distances are in tiles, times in milliseconds. */
@@ -58,6 +60,8 @@ export const DENS = {
   soon: 12_000, again: 3000, from: 11, to: 20,
   /** How far those who live together are from the middle. */
   beside: 1.4,
+  /** From the ground of a camp (camps-world.ts). */
+  camps: 12,
 } as const;
 /** On the mountain, in its own tiles (`u` and `v` in rules/mountain.ts). Few live there, so that there is quiet ground between them. */
 const MOUNTAIN = {
@@ -75,9 +79,9 @@ const MOUNTAIN = {
 const CLIMB_RAM = 18, CLIMB_QUIET = 8;
 /** How far the areas around it reach from their middles. */
 const PEAK = { wide: 26, deep: 20 } as const;
-const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'waystone', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern', 'spirit_lamp', 'furniture'];
+const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'waystone', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern', 'spirit_lamp', 'furniture', 'mushroom_cook'];
 /** Those of them that also stand there by themselves, and could keep the first imps away for good. */
-const WILD: readonly ThingKind[] = ['gem_plant', 'shrine', 'waystone'];
+const WILD: readonly ThingKind[] = ['gem_plant', 'shrine', 'waystone', 'mushroom_cook'];
 /** THICK: darts for each home that would fit in the Hollow side by side. */
 const TRIES = 9000, THICK = 235, MEADOW = 0.35, AT_ONCE = 3000;
 /** On land with areas of their own (rules/wide-map.ts) most enemies live in those, and the ground between them is quieter. */
@@ -86,6 +90,9 @@ const WIDE = {
   /** Darts for each area, and for the rest of the land. */ tries: 700, rest: 22_000,
   /** The first imps, close to where the first trail ends. */ first: [0, 1] as readonly number[], /** Once it is over, the first goals send people back to them for more tufts (`patchGoals` in client/goals.ts). So then there are this many, and they are always back after so long, in milliseconds. */ later: 3, soon: 60_000, /** On the longer first trail nobody but the first imps lives this close to the start until it ends, so that its way stays peaceful, and those only come once the group has a sword. */ calm: 122, /** Nobody else lives this close to them, or people would meet a bear cub there with their first sword. */ around: 24,
 } as const;
+
+/** The plain imps near the start (`startImps` in wide-map.ts), so that nobody runs out of thistle tufts. `many` alone in each home, one more for every `each` people who play, and never more than `most`. Full again `back` milliseconds after the last fight. They look for a spot up to `strays` from their own, because people build around there, and no other wild home is closer than `around`. */
+export const START = { many: 2, each: 2, most: 4, back: 60_000, strays: 10, around: 16 } as const;
 
 /** Until when a stronghold stays beaten, saved for each. */
 const BEATEN = 'stronghold:';
@@ -100,6 +107,8 @@ export interface Den extends Spot {
   due: number; short?: boolean;
   /** The first imps only: when others can come for whoever still needs them. */
   soon?: number;
+  /** It is one of the homes near the start: only plain imps, more of them the more people play. */
+  readonly start?: true;
   /** The area it is in, on land that has some. */
   readonly region?: Region;
   /** How many live together there, where that isn't up to their kind: how often one, two, three and so on. */
@@ -114,6 +123,8 @@ export interface Den extends Spot {
   crew?: readonly ImpKind[] | null;
   /** Whether it was lived in before. The first time it is exactly at its spot. */
   used: boolean;
+  /** In a village (villages.ts), where each group has its own place. */
+  readonly stays?: true;
 }
 
 
@@ -169,6 +180,7 @@ export class Dens {
     if (map.boss && far(at, map.boss) < DENS.boss) return false;
     if (map.arena && far(at, map.arena) < map.arena.radius + DENS.arena) return false;
     if (map.mantis && far(at, map.mantis) < map.mantis.radius + DENS.arena) return false;
+    if (map.camps && campAt(map, at.x, at.z, DENS.camps)) return false;
     if (keyChest && far(at, keyChest) < DENS.chest) return false;
     // In a clearing. The camera looks from the south, so trees there would hide the fight.
     const cx = at.x >> 3, cz = at.z >> 3;
@@ -198,7 +210,7 @@ export class Dens {
     const { adventure } = this, { map } = adventure.land, made = this.made(), random = () => adventure.random(), spots: (Spot & { inHollow: boolean })[] = [];
     const { places } = map, apart = places ? WIDE.apart : DENS.apart, apartInHollow = places ? WIDE.inHollow : DENS.inHollow;
     if (places) { this.planAreas(places.regions); yield; }
-    const offAreas = (at: Spot) => !places?.regions.some(r => { const dx = r.x - at.x, dz = r.z - at.z, off = r.radius + WIDE.off; return dx * dx + dz * dz < off * off; }) && !(this.first && far(this.first, at) < WIDE.around);
+    const offAreas = (at: Spot) => !places?.regions.some(r => { const dx = r.x - at.x, dz = r.z - at.z, off = r.radius + WIDE.off; return dx * dx + dz * dz < off * off; }) && !(this.first && far(this.first, at) < WIDE.around) && !places?.startImps?.some(([x, z]) => far({ x, z }, at) < START.around);
     const middle = map.wild?.hollowAt, widest = Math.max(...IMP_KIND_IDS.map(kind => kindOf({ kind }).room ?? 0));
     // Most darts end here, tens of thousands of them, so this only looks at the homes around, and does without Math.hypot, which is slow.
     const wide = Math.max(apart, apartInHollow), row = Math.ceil(map.size / wide) + 4, homes = new Map<number, typeof spots>(), cell = (at: Spot) => (Math.floor(at.z / wide) + 2) * row + Math.floor(at.x / wide) + 2;
@@ -235,22 +247,25 @@ export class Dens {
     // The first imps that people meet are only imps.
     // Every second home of a hunting ground with crews is a pack, because camps only come back at night and nobody could hunt there otherwise.
     let nth = 0;
-    if (adventure.gear) for (const den of this.all) if (den !== this.first) den.crew = den.hunt?.crews ? !den.big && nth++ % 2 ? null : den.hunt.crews[Math.floor(random() * den.hunt.crews.length)]! : crewFor(den, this.fromStart(den), roomAt(adventure.land, den.x, den.z), random);
+    if (adventure.gear) for (const den of this.all) if (den !== this.first && !den.start) den.crew = den.hunt?.crews ? !den.big && nth++ % 2 ? null : den.hunt.crews[Math.floor(random() * den.hunt.crews.length)]! : crewFor(den, this.fromStart(den), roomAt(adventure.land, den.x, den.z), random);
   }
   /** The homes in each area, all of one kind and close together, and the first imps, close to where the first trail ends. */
   private planAreas(regions: readonly Region[]) {
     const { adventure } = this, { land } = adventure, first = land.map.places?.firstImps, made = this.made(), rest = { left: 0, due: 0, used: false };
     if (first) this.all.push(this.first = { x: first[0], z: first[1], kind: 'imp', inHollow: false, group: WIDE.first, ...rest });
+    for (const [x, z] of land.map.places?.startImps ?? []) this.all.push({ x, z, kind: 'imp', inHollow: false, start: true, ...rest });
     for (const region of regions) {
       const inHollow = (land.map.wild?.hollow?.(region.x, region.z) ?? 0) >= 1, room = kindOf(region).room ?? 0, here: Spot[] = [], hunt = adventure.gear ? HUNTS[region.id] : undefined;
-      for (let i = 0; i < WIDE.tries; i++) {
+      const village = villageOf(adventure, region.id);
+      if (village) here.push(...village.homes.map(at => spotOf(region, at)).filter(at => land.isFree(at.x, at.z, 0.6) && !inLamplight(land, at) && this.isLonely(at, false, made)));
+      for (let i = 0; i < (village ? 0 : WIDE.tries); i++) {
         // Even over the whole of it, and a little closer together toward its middle.
         const way = adventure.random() * Math.PI * 2, r = adventure.random() ** 0.6 * region.radius, at = { x: region.x + Math.sin(way) * r, z: region.z + Math.cos(way) * r };
         if (here.some(o => far(o, at) < region.apart) || !this.isGood(at, inHollow) || !this.isLonely(at, false, made) || (room && roomAt(land, at.x, at.z) < room)) continue;
         here.push(at);
       }
       const big = bigOf(here, region, hunt?.big?.homes ?? 0);
-      for (const at of here) if (big.has(at) || ![...big].some(o => far(o, at) < BIG_ROOM)) this.all.push({ ...at, kind: region.kind, inHollow, region, group: hunt?.group ?? region.group, ...(hunt && { hunt }), ...(big.has(at) && { big: hunt!.big! }), ...rest });
+      for (const at of here) if (big.has(at) || ![...big].some(o => far(o, at) < BIG_ROOM)) this.all.push({ ...at, kind: region.kind, inHollow, region, ...(village && { stays: true as const }), group: hunt?.group ?? region.group, ...(hunt && { hunt }), ...(big.has(at) && { big: hunt!.big! }), ...rest });
     }
   }
   /** The large areas have a mix of their own (LIVES in area-mix.ts): each home goes to the kind that is furthest behind its share. Returns the homes that are settled, or that have no room for anyone who lives there. */
@@ -309,13 +324,13 @@ export class Dens {
     return choices.find(c => (roll -= c.share) < 0)?.kind ?? choices.at(-1)?.kind ?? null;
   }
 
-  /** Someone of this home comes, who lasts as long as they do there. The very first imps never last longer. */
+  /** Someone of this home comes, who lasts as long as they do there. The very first imps and those near the start never last longer. */
   private lives(den: Den, at: Spot, kind: ImpKind, rank = 0): Imp | null {
-    if (!LASTING.on || !this.adventure.gear || den === this.first || isIntro(this.adventure)) return this.imps.spawn(at.x, at.z, null, kind, rank);
+    if (!LASTING.on || !this.adventure.gear || den === this.first || den.start || isIntro(this.adventure)) return this.imps.spawn(at.x, at.z, null, kind, rank);
     return this.imps.spawn(at.x, at.z, null, kind, rank, lastsAt(kind, dangerOf(this.adventure, den, this.fromStart(den)), rank, this.strong(den) !== null));
   }
-  /** How many live together there this time, however many people play. Only the difficulty changes it, and never for the first imps. */
-  private size(den: Den): number { const strong = this.strong(den); if (strong) return strong.length; return den === this.first ? (isIntro(this.adventure) ? this.usual(den) : WIDE.later) : manyIn(this.adventure, this.usual(den)); }
+  /** How many live together there this time. Only near the start does it matter how many people play. Elsewhere the difficulty changes it, and never for the first imps. */
+  private size(den: Den): number { if (den.start) return Math.min(START.most, START.many + Math.floor(this.adventure.players.size / START.each)); const strong = this.strong(den); if (strong) return strong.length; return den === this.first ? (isIntro(this.adventure) ? this.usual(den) : WIDE.later) : manyIn(this.adventure, this.usual(den)); }
   private usual(den: Den): number {
     if (den.crew && !den.group) return campSize(dangerOf(this.adventure, den, this.fromStart(den)), () => this.adventure.random());
     const { few } = this.habit(den), group = den.group ?? this.habit(den).group, sum = group.reduce((a, b) => a + b, 0);
@@ -332,7 +347,7 @@ export class Dens {
   /** Whether several kinds live there together, or it is a stronghold. Tobias wants all of those whole again each night, and not after some minutes as packs of one kind. */
   isCamp(den: Den): boolean { return den !== this.first && (!!den.crew || this.strong(den) !== null); }
   /** How long after one of them was beaten it is full again. */
-  backOf(den: Den): number { const { moment } = this.adventure; return this.isCamp(den) ? nextNight(moment) - moment : den.hunt ? HUNT_BACK : den === this.first ? WIDE.soon : DENS.back; }
+  backOf(den: Den): number { const { moment } = this.adventure; return this.isCamp(den) ? nextNight(moment) - moment : den.hunt ? HUNT_BACK : den.start ? START.back : den === this.first ? WIDE.soon : DENS.back; }
   /** One of its enemies was beaten. */
   beaten(den: Den, extra = false) { if (extra) { den.more = Math.max(0, (den.more ?? 0) - 1); return; } den.left = Math.max(0, den.left - 1); den.short = true; den.due = this.adventure.now + this.backOf(den); den.soon = this.adventure.now + DENS.soon; if (!den.left && this.strong(den)) this.adventure.remember(BEATEN + this.nameOf(den), this.adventure.moment + this.backOf(den)); }
   /** Which stronghold it is: its area, and the how many-th there. Its spot is another one each time the world starts. */
@@ -350,8 +365,8 @@ export class Dens {
     const calm = isIntro(this.adventure), waits = calm && !hasReached(this.adventure, 'imps'), glade = this.adventure.land.map.mantis;
     const night = nightNow(this.adventure), ending = isEnding(this.adventure);
     for (const den of this.all) {
-      const quiet = den !== this.first && (calm || learners.some(p => far(p, den) < DENS.wakes)) && (this.fromStart(den) < WIDE.calm || (glade && far(den, glade) < glade.radius + WIDE.around));
-      if (den === this.first ? waits : calm && quiet) continue;
+      const quiet = den !== this.first && !den.start && (calm || learners.some(p => far(p, den) < DENS.wakes)) && (this.fromStart(den) < WIDE.calm || (glade && far(den, glade) < glade.radius + WIDE.around));
+      if (den === this.first || den.start ? waits : calm && quiet) continue;
       const here = living.get(den) ?? [], near = Math.min(Infinity, ...people.map(p => Math.min(far(p, den), ...here.map(imp => far(p, imp)))));
       if (here.length && near > DENS.sleeps) { for (const imp of here) this.imps.all.delete(imp.id); continue; }
       if (den.crew || den.big) this.call(here);
@@ -359,7 +374,7 @@ export class Dens {
       const extra = here.filter(imp => imp.night);
       // Each at a time of its own (goAway in imps.ts).
       if (ending) { for (const imp of extra) imp.leaves ??= now + this.adventure.random() * NIGHT.goes.over; }
-      else if (night !== null && !extra.length && !(calm && den === this.first)) this.fill(den, night, people);
+      else if (night !== null && !extra.length && !(calm && (den === this.first || den.start))) this.fill(den, night, people);
       if (here.length > extra.length) {
         // Those who were left of a camp make room for all of them, unless somebody could see it or is in a fight with them.
         if (!den.short || now < den.due || !this.isCamp(den) || near < DENS.unseen || here.some(imp => imp.target !== null)) continue;
@@ -367,6 +382,8 @@ export class Dens {
       }
       if (den === this.first && now >= (den.soon ?? 0) && needy.some(p => far(p, den) < DENS.wakes) && (den.used || near < DENS.people)) { if (!this.walkIn(den, people)) den.soon = now + DENS.again; continue; }
       if (near > DENS.wakes || near < DENS.people) continue;
+      // Whoever is on the way to the first imps meets those first, where the trail goes on.
+      if (den.start && needy.some(p => far(p, den) < DENS.wakes)) continue;
       const fresh = now >= den.due;
       if (fresh && den.short && near < DENS.unseen && this.isCamp(den)) continue;
       if (fresh) den.left = this.size(den); else if (!den.left) continue;
@@ -411,15 +428,15 @@ export class Dens {
   /** fresh: whether all of them come, and not only those who were left. */
   private settle(den: Den, fresh: boolean): boolean {
     const { adventure } = this, { random } = { random: () => adventure.random() };
-    let at: Spot | null = den.used ? null : den;
+    let at: Spot | null = den.used && !den.stays ? null : den;
     for (let i = 0; i < 12; i++) {
       if (at && (den.onMountain ? this.isGoodUp(at) : this.isGood(at, den.inHollow)) && this.isLonely(at, den === this.first)) break;
-      const angle = random() * Math.PI * 2, r = random() * DENS.strays;
+      const angle = random() * Math.PI * 2, r = random() * (den.start ? START.strays : DENS.strays);
       at = i < 11 ? { x: den.x + Math.sin(angle) * r, z: den.z + Math.cos(angle) * r } : null;
     }
     if (!at) return false;
-    // The first imps that people ever meet are always plain ones.
-    const turn = random() * Math.PI * 2, r = den.left > 1 ? den.crew || den.big ? CAMPS.beside : DENS.beside : 0, ranks = den === this.first ? [] : this.ranksOf(den, den.left, fresh), strong = this.strong(den), who = strong ? (fresh ? strong : strong.slice(-den.left)).map(([kind]) => kind) : den.crew;
+    // The first imps that people ever meet are always plain ones, and so are those near the start.
+    const turn = random() * Math.PI * 2, r = den.left > 1 ? den.crew || den.big ? CAMPS.beside : DENS.beside : 0, ranks = den === this.first || den.start ? [] : this.ranksOf(den, den.left, fresh), strong = this.strong(den), who = strong ? (fresh ? strong : strong.slice(-den.left)).map(([kind]) => kind) : den.crew;
     if (fresh) { den.helped?.clear(); den.short = false; }
     if (den.crew && fresh) den.left = ranks.length;
     let grown = 0;
@@ -440,7 +457,7 @@ export class Dens {
       if (people.some(p => far(p, at) < DENS.people) || !this.isGood(at, false) || !this.isLonely(at, true, made) || !this.leads(at, den)) continue;
       let grown = 0;
       for (let n = 0; n < many; n++) {
-        const turn = way + n * Math.PI, imp = this.imps.spawn(at.x + Math.sin(turn) * DENS.beside, at.z + Math.cos(turn) * DENS.beside, null, den.kind) ?? this.imps.spawn(at.x, at.z, null, den.kind);
+        const turn = way + n * Math.PI, imp = this.lives(den, { x: at.x + Math.sin(turn) * DENS.beside, z: at.z + Math.cos(turn) * DENS.beside }, den.kind) ?? this.lives(den, at, den.kind);
         if (imp) { imp.troupe.band = den; imp.home = { x: den.x, z: den.z }; imp.returning = true; grown++; }
       }
       if (!grown || !land.isFree(den.x, den.z)) continue;

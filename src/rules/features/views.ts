@@ -1,4 +1,4 @@
-// Nothing tall stands between a puzzle and the camera. Each time a world starts, this fells the trees and bushes that would hide part of a fence garden or of the cairns.
+// Nothing tall stands between a puzzle or a waystone and the camera. Each time a world starts, this fells the trees and bushes that would hide part of a fence garden or of the cairns.
 // What grows in a puzzle or right beside it goes without leaving a stump, in chopping.ts, which asks here what that is.
 // So a puzzle can go wherever its ground is free, and nobody has to look for a gap in the treetops first. What is painted ahead (`grand`) can't be felled: tests/rings.test.ts finds a puzzle behind one.
 import type { Adventure } from '../adventure';
@@ -30,6 +30,8 @@ const MOST = 34; // tiles. Nothing hides anything farther away than this
 export function puzzleGround(adventure: Adventure): { middle: Spot; spots: Spot[] }[] {
   return [...puzzlesOf(adventure), ...ruinGround(adventure.land)];
 }
+/** Spots all over the waystones, from their feet to their tips (`horn` in client/view/features/waystones.ts), each on the ground that it hides. waystones.ts asks once they stand. */
+export const waystoneGround = (adventure: Adventure): Puzzle[] => adventure.thingsOf('waystone').map(({ x, z }) => ({ middle: { x, z }, spots: [-0.8, -0.4, 0, 0.4, 0.8].flatMap(a => [0, 0.5, 1, 1.5, 1.8].map(high => beside({ x, z }, a, -high * BEHIND))) }));
 const ruinGround = ({ map }: Land) => smallRuinsOn(map).filter(r => r.x > 0 && r.z > 0).map(({ x, z, wide, deep }) => {
   const spots: Spot[] = [];
   for (let a = -wide; a <= wide; a += 0.5) for (let d = -deep; d <= deep; d += 0.5) if ((a / wide) ** 2 + (d / deep) ** 2 <= 1) spots.push(beside({ x, z }, a, d));
@@ -89,14 +91,18 @@ const isInside = ({ spots }: Puzzle, s: Scenery, apart = APART) => { const room 
 export const inFrontOf = (adventure: Adventure, puzzle: Puzzle): Scenery[] => adventure.land.map.scenery.filter(s => !isFar(puzzle, s) && !adventure.land.felled.has(s.id) && isInFront(puzzle, s) && !inHedge(adventure, s));
 /** Everything that grows or lies in a puzzle or right beside it, also what was felled and may have left a stump. Not the trees of a hedge. */
 export const insideOf = (adventure: Adventure, puzzle: Puzzle, apart = APART): Scenery[] => adventure.land.map.scenery.filter(s => !isFar(puzzle, s) && isInside(puzzle, s, apart) && !inHedge(adventure, s));
-/** Whether something that was felled would be in a puzzle or hide one if it grew back. */
-export const wouldBlock = (adventure: Adventure, s: Scenery): boolean => puzzleGround(adventure).some(puzzle => !isFar(puzzle, s) && (isInside(puzzle, s) || isInFront(puzzle, s)));
+/** Whether something that was felled would be in a puzzle or hide one, or a waystone, if it grew back. */
+export const wouldBlock = (adventure: Adventure, s: Scenery): boolean => puzzleGround(adventure).some(puzzle => !isFar(puzzle, s) && (isInside(puzzle, s) || isInFront(puzzle, s))) || waystoneGround(adventure).some(stone => !isFar(stone, s) && isInFront(stone, s));
+
+export function clearViews(adventure: Adventure, all: readonly Puzzle[]) {
+  for (const puzzle of all) if (!adventure.land.beyond(puzzle.middle.x, puzzle.middle.z)) {
+    for (const s of inFrontOf(adventure, puzzle)) if (s.kind !== 'grand') adventure.fell(s.id);
+  }
+}
 
 export const views: Feature = {
   open(adventure) {
     // Up on the mountain everything is painted ahead, and the spots there were picked with that in mind.
-    for (const puzzle of puzzleGround(adventure)) if (!adventure.land.beyond(puzzle.middle.x, puzzle.middle.z)) {
-      for (const s of inFrontOf(adventure, puzzle)) if (s.kind !== 'grand') adventure.fell(s.id);
-    }
+    clearViews(adventure, puzzleGround(adventure));
   },
 };

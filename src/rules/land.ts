@@ -1,4 +1,6 @@
 import { solidsOf } from './big-trunks';
+import { bridgeSides, isOnBridge, nearestOnRail, type Rail } from './brook';
+import { rockBesideStairs } from './divided-land';
 import { ruinSolidsOf } from './small-ruins';
 import type { CaveWalls } from './cave';
 import { standsOf, tilesOf } from './furniture';
@@ -12,7 +14,7 @@ import { alongPerch, isPerched, STEEP } from './waterfall';
 import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
 import { farToUse, nearestOn, solidRadius, thingInfo, type Thing } from './things';
-import { formOf, isEnd, LARGE_CURVE, tilesThrough } from './wall-forms';
+import { formOf, isEnd, LARGE_CURVE, meets, tilesThrough } from './wall-forms';
 
 export interface Body { x: number; z: number; facing: number }
 /** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. pull: tiles that an attack moves them besides, along x and z. */
@@ -23,6 +25,8 @@ export type Cleared = [chunk: number, low: number, high: number];
 /** Everything that people changed about wild land. The rest grows from its seed. */
 export interface Changes { felled: number[]; cleared: Cleared[] }
 /** What stops a shot besides walls: trees with a trunk, and stones at least this wide from their middle to their edge. */
+/** How much of a round stone counts as wall for `reaches`. The rows of stones that make a wall lie close enough for this, and nobody is stopped by a corner that they only graze. */
+const GRAZES = 0.8;
 const TRUNKS: ReadonlySet<SceneryKind> = new Set(['oak', 'pine', 'hollowtree']), LARGE = 0.45;
 const SHOT_HIGH = 0.8; // ground this high stops a shot
 /** tip: it is the end of a wall. */
@@ -51,7 +55,7 @@ export class Land {
   private readonly thingsByTile = new Map<number, Thing[]>();
   private readonly thingsByKind = new Map<string, Set<Thing>>();
   private readonly sceneryByTile = new Map<number, Scenery[]>();
-  private readonly solidsByTile = new Map<number, Solid[]>();
+  private readonly solidsByTile = new Map<number, (Solid & { rail?: Rail })[]>();
 
   /** Honey on the ground, by number. It isn't saved. Both sides know it, because it slows people down: see features/honey.ts. */
   readonly puddles = new Map<number, { x: number; z: number; radius: number; deep?: boolean }>();
@@ -65,11 +69,13 @@ export class Land {
     this.mountain = map.mountain ? mountainOf(map) : null;
     this.market = map.market ? marketOf(map.market) : null;
     for (const grown of map.scenery) {
+      // A few bushes have grown on bridges, where nobody could get past them. They aren't drawn either.
+      if (grown.radius > 0 && map.wild && isOnBridge(map.wild.decks, grown.x, grown.z, grown.radius)) continue;
       const item = map.wild && grown.kind === 'oak' ? { ...grown, radius: oakFoot(grown) } : grown;
       const key = this.key(Math.floor(item.x), Math.floor(item.z));
       this.sceneryByTile.set(key, [...(this.sceneryByTile.get(key) ?? []), item]);
     }
-    for (const solid of [...solidsOf(map), ...ruinSolidsOf(map)]) {
+    for (const solid of [...bridgeSides(map, solidsOf(map)), ...ruinSolidsOf(map), ...rockBesideStairs(map)]) {
       const key = this.key(Math.floor(solid.x), Math.floor(solid.z)), there = this.solidsByTile.get(key);
       if (there) there.push(solid); else this.solidsByTile.set(key, [solid]);
     }
@@ -183,7 +189,7 @@ export class Land {
   clear(tx: number, tz: number): Cleared[] {
     const changed = new Set<Cleared>(), { size } = this.map;
     for (let z = Math.max(0, tz - 1); z <= Math.min(size - 1, tz + 1); z++) for (let x = Math.max(0, tx - 1); x <= Math.min(size - 1, tx + 1); x++) {
-      if (this.isCleared(x, z) || this.map.tiles[z * size + x] !== 'grass') continue;
+      if (this.isCleared(x, z) || this.map.tiles[z * size + x] !== 'grass' || this.map.wild?.ferns?.(x + 0.5, z + 0.5)) continue; // ferns are there to be tried, see meadow.ts
       const chunk = chunkAt(x, z), bit = bitAt(x, z), bits = this.cleared.get(chunk) ?? [chunk, 0, 0];
       const half = bit < 32 ? 1 : 2;
       bits[half] = (bits[half] | (1 << (bit % 32))) >>> 0;
@@ -193,13 +199,17 @@ export class Land {
     return [...changed];
   }
 
-  /** Solid round things near a point. A wall counts as a small circle at its nearest point. */
+  /** Solid round things near a point. A wall and the side of a bridge count as a small circle at their nearest point. */
   private *solidsNear(x: number, z: number, walls = true): Generator<Circle> {
-    const cx = Math.floor(x), cz = Math.floor(z);
+    const cx = Math.floor(x), cz = Math.floor(z), rails: Rail[] = [];
     for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
       if (!this.known(tx, tz)) continue;
       for (const item of this.sceneryByTile.get(this.key(tx, tz)) ?? []) if (!this.felled.has(item.id)) yield item;
-      for (const solid of this.solidsByTile.get(this.key(tx, tz)) ?? []) if (solid.of === undefined || !this.felled.has(solid.of)) yield solid;
+      for (const solid of this.solidsByTile.get(this.key(tx, tz)) ?? []) {
+        if (solid.of !== undefined && this.felled.has(solid.of)) continue;
+        if (!solid.rail) yield solid;
+        else if (!rails.includes(solid.rail)) { rails.push(solid.rail); yield { ...nearestOnRail(solid.rail, x, z), radius: solid.radius }; }
+      }
       const object = this.objectAt(tx, tz);
       if (object) yield { x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius };
       for (const thing of this.thingsByTile.get(this.key(tx, tz)) ?? []) {
@@ -253,7 +263,7 @@ export class Land {
       if (!this.known(tx, tz)) continue;
       const key = this.key(tx, tz), scenery = this.sceneryByTile.get(key), solids = this.solidsByTile.get(key), object = this.byTile.get(key), things = this.thingsByTile.get(key);
       if (scenery) for (const s of scenery) if (hits(s) && !this.felled.has(s.id)) return false;
-      if (solids) for (const s of solids) if (hits(s) && (s.of === undefined || !this.felled.has(s.of))) return false;
+      if (solids) for (const s of solids) if (hits(s.rail ? { ...nearestOnRail(s.rail, x, z), radius: s.radius } : s) && (s.of === undefined || !this.felled.has(s.of))) return false;
       if (object && hits({ x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius })) return false;
       if (things) for (const thing of things) {
         const wide = solidRadius(thing);
@@ -309,6 +319,36 @@ export class Land {
   canShoot(from: { x: number; z: number }, to: { x: number; z: number }, radius: number): boolean {
     const parts = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.1);
     for (let i = 1; i < parts; i++) if (this.stopsShot(from.x + ((to.x - from.x) * i) / parts, from.z + ((to.z - from.z) * i) / parts, radius)) return false;
+    return true;
+  }
+
+  /**
+   * Whether no wall is between someone and what they want to use up close: none that people built, no shut door, and none of a ruin, a cave or the market.
+   * Trees, rocks and furniture are no walls. Both sides ask it, after they have asked how far away it is. from: the body that walks, because everyone has their own caves.
+   */
+  reaches(from: { x: number; z: number }, to: Thing | { x: number; z: number }): boolean {
+    const thing = 'kind' in to ? to : null;
+    // The nearest point of a door can be its end, which the next wall around the corner shares.
+    const at = !thing || thingInfo(thing.kind).grid === 'edge' ? to : nearestOn(thing, from), far = Math.hypot(at.x - from.x, at.z - from.z);
+    if (far < 0.01) return true;
+    const dx = (at.x - from.x) / far, dz = (at.z - from.z) / far;
+    const passes = (s: Circle) => {
+      // What stands in the round spot of a stone is part of it, such as the tablet of a ruin.
+      if (Math.hypot(at.x - s.x, at.z - s.z) < s.radius) return true;
+      const on = Math.max(0, Math.min(far, (s.x - from.x) * dx + (s.z - from.z) * dz));
+      return Math.hypot(from.x + dx * on - s.x, from.z + dz * on - s.z) >= s.radius * GRAZES;
+    };
+    for (let tz = Math.floor(Math.min(from.z, at.z)) - 1; tz <= Math.max(from.z, at.z) + 1; tz++) for (let tx = Math.floor(Math.min(from.x, at.x)) - 1; tx <= Math.max(from.x, at.x) + 1; tx++) {
+      for (const wall of this.thingsOn(tx, tz)) {
+        if (wall === thing || wall.id === thing?.id) continue;
+        if (thingInfo(wall.kind).grid === 'edge') { const meet = solidRadius(wall) > 0 ? meets(wall, from, dx, dz) : null; if (meet !== null && meet < far - 0.02) return false; }
+        else if (wall.kind === 'ruin_stone' && solidRadius(wall) >= LARGE && !passes({ x: wall.x, z: wall.z, radius: solidRadius(wall) })) return false;
+      }
+      if (this.known(tx, tz)) for (const s of this.solidsByTile.get(this.key(tx, tz)) ?? []) if (s.tall && !passes(s)) return false;
+    }
+    for (const cave of this.cavesOf.get(from) ?? this.caves) if (Math.hypot(cave.x - from.x, cave.z - from.z) < cave.reach + far && !cave.solids.every(passes)) return false;
+    // The walls of the market are part of its painted ground. What stands against one counts as in front of it.
+    if (this.market) for (let on = 0.15; on < far - 0.5; on += 0.15) if (this.inMarket(from.x + dx * on, from.z + dz * on) && !this.hasRoom(from.x + dx * on, from.z + dz * on, 0.05)) return false;
     return true;
   }
 

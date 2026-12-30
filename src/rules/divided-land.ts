@@ -196,7 +196,7 @@ export function dividedOutline(outline: Outline, drawn = false, climb = false): 
 
 // ---- what parts the areas ----
 /** A step down in the land: its rim from one end to the other with the lower ground on the left, and the stairs that lead down it. */
-export interface Drop { readonly rim: readonly Point[]; readonly high: number; readonly stairs: readonly Stairs[]; readonly hollow?: true }
+export interface Drop { readonly rim: readonly Point[]; readonly high: number; readonly stairs: readonly Stairs[]; readonly hollow?: true; /** Its stairs are things of their own, as in the camps. */ readonly own?: true }
 export interface Stairs { readonly x: number; readonly z: number; /** The way down. */ readonly dx: number; readonly dz: number }
 /** How far down the screen the foot of a rock face is seen from its rim, for each tile that it is high. */
 export const SEEN_DOWN = 1.19;
@@ -229,8 +229,24 @@ export const atRockFace = (drops: readonly Drop[] | undefined, x: number, z: num
 }) ?? false;
 /** The lower ground lies on the left of a rim. */
 const sideOf = (dx: number, dz: number) => ({ dx: dz, dz: -dx });
+/** Where the rock face below a rim stops people. */
+function standing(line: ReturnType<typeof evenly>, high: number): Solid[] {
+  const far = high * SEEN_DOWN;
+  return line.flatMap(([x, z, dx, dz]) => { const side = sideOf(dx, dz); return (side.dx * SIN + side.dz * COS > 0 ? [0.15, 0.55, 0.95] : [0.1]).map(share => ({ x: x + SIN * far * share, z: z + COS * far * share, radius: 0.5 })); });
+}
+/** Whether a place is off the way that some stairs lead, straight from the rim. */
+const isOff = (s: Stairs, at: Spot) => { const a = at.x - s.x, b = at.z - s.z, aside = Math.abs(a * s.dz - b * s.dx); return aside > STAIRS_WIDE + 0.45 || length(a, b) > 5; };
+/** Whether a place is on the rock beside some stairs, with room left to walk on them as they are drawn. Slanting ones come down more to one side than they lead. */
+function besideStairs(s: Stairs, high: number, at: Spot): boolean {
+  const a = at.x - s.x, b = at.z - s.z, right = s.dx * 1.3 + SIN * high * SEEN_DOWN, down = s.dz * 1.3 + COS * high * SEEN_DOWN, whole = right * s.dx + down * s.dz;
+  if (whole < 0.3) return false;
+  const share = Math.min(1, Math.max(0, (a * s.dx + b * s.dz) / whole));
+  return Math.abs((b - down * share) * s.dx - (a - right * share) * s.dz) > STAIRS_WIDE + 0.6;
+}
+/** The few spots of rock beside slanting stairs that `stepDown` left open, so that people could walk into it. `Land` adds them, because a land that people live on never changes. */
+export const rockBesideStairs = ({ wild }: WorldMap): Solid[] => (wild?.drops ?? []).flatMap(({ rim, high, stairs }) => (stairs.length ? standing(evenly(rim, 0.5), high).filter(at => !stairs.every(s => isOff(s, at)) && stairs.every(s => isOff(s, at) || besideStairs(s, high, at))) : []));
 /** A step down along a rim, with stairs wherever a way crosses it and close to these shares of its length, and what stops people at its rock face. */
-function stepDown(rim: readonly Point[], high: number, shares: readonly number[], path: (x: number, z: number) => number): { drop: Drop; faces: Solid[] } {
+export function stepDown(rim: readonly Point[], high: number, shares: readonly number[], path: (x: number, z: number) => number): { drop: Drop; faces: Solid[] } {
   const line = evenly(rim, 0.5), stairs: Stairs[] = [], crossing = line.map(([x, z]) => path(x, z));
   const downAt = (i: number) => { const a = line[Math.max(0, i - 6)]!, b = line[Math.min(line.length - 1, i + 6)]!, long = length(b[0] - a[0], b[1] - a[1]); return sideOf((b[0] - a[0]) / long, (b[1] - a[1]) / long); };
   const add = (i: number, apart: number) => { const [x, z] = line[i]!; if (stairs.every(s => length(s.x - x, s.z - z) > apart)) stairs.push({ x, z, ...downAt(i) }); };
@@ -247,15 +263,7 @@ function stepDown(rim: readonly Point[], high: number, shares: readonly number[]
     for (let i = Math.max(6, from - 50); i < Math.min(from + 50, line.length - 7); i++) if (seen(i) > seen(at)) at = i;
     add(at, 26);
   }
-  const far = high * SEEN_DOWN, faces: Solid[] = [];
-  for (const [x, z, dx, dz] of line) {
-    const side = sideOf(dx, dz), front = side.dx * SIN + side.dz * COS > 0;
-    for (const share of front ? [0.15, 0.55, 0.95] : [0.1]) {
-      const at = { x: x + SIN * far * share, z: z + COS * far * share };
-      if (stairs.every(s => { const a = at.x - s.x, b = at.z - s.z, aside = Math.abs(a * s.dz - b * s.dx); return aside > STAIRS_WIDE + 0.45 || length(a, b) > 5; })) faces.push({ ...at, radius: 0.5 });
-    }
-  }
-  return { drop: { rim, high, stairs }, faces };
+  return { drop: { rim, high, stairs }, faces: standing(line, high).filter(at => stairs.every(s => isOff(s, at))) };
 }
 /** The rim around the wide part of the Mushroom Hollow, from its neck in the east around the north to its neck in the west. */
 function hollowRim({ hollow }: Wild): Point[] {

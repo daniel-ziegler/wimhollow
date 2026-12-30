@@ -1,0 +1,27 @@
+/* The four silks in the open bag, below its pockets. */
+#hud .silks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem .9rem; margin: .3rem 0; padding: .4rem .7rem; border-radius: 1rem; background: var(--deep); }
+#hud .silks h3 { display: flex; align-items: center; gap: .7rem; margin: 0; font: 600 .92rem/1.1 Fredoka, sans-serif; color: var(--t3); }
+#hud .silks .row { flex: 1 1 17rem; display: flex; align-items: center; justify-content: space-between; gap: .25rem; max-width: 27rem; }
+#hud .silks .silk { position: relative; flex: 0 1 46px; min-width: 32px; aspect-ratio: 1; }
+#hud .silks .silk > :is(img, .no-picture) { display: block; width: 100%; height: 100%; object-fit: contain; }
+#hud .silks .silk b { position: absolute; right: -4px; bottom: -4px; min-width: 1.1rem; padding: 0 .2rem; box-sizing: border-box; border-radius: 1rem; background: var(--ink); color: #fff; font: 600 .78rem/1.15rem Fredoka, sans-serif; text-align: center; }
+#hud .silks .none-left > :is(img, .no-picture) { opacity: .4; }
+#hud .silks .came > :is(img, .no-picture) { animation: silk-came .28s ease-out; }
+@keyframes silk-came { from { scale: 1.3; } }
+#hud .silks .turns { flex: none; display: grid; gap: 4px; }
+#hud #bag .silks .turns button { display: flex; align-items: center; justify-content: center; gap: .15rem; min-width: 52px; height: 26px; padding: 0 .4rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--button-top); color: var(--ink); font: 600 .85rem/1 Fredoka, sans-serif; cursor: pointer; }
+#hud #bag .silks .turns button svg { width: .8rem; height: .8rem; }
+#hud #bag .silks .turns button:hover:not(:disabled) { filter: brightness(1.1); }
+#hud #bag .silks .turns button:disabled { background: var(--t1); color: var(--t3); opacity: .6; cursor: default; }
+/* Fingers need more room. */
+:where(.by-touch) #hud #bag .silks .turns button { height: 34px; }
+@media (prefers-reduced-motion: reduce) { #hud .silks .came > * { animation: none; } }
+@container pane (max-width: 560px) {
+  #hud .silks { padding: .4rem .45rem .5rem; }
+  #hud .silks .row { flex-basis: 100%; gap: 3px; }
+  #hud .silks .silk { min-width: 24px; aspect-ratio: auto; text-align: center; }
+  #hud .silks .silk > :is(img, .no-picture) { height: auto; aspect-ratio: 1; }
+  /* Below its picture, which is too small here to lie on. */
+  #hud .silks .silk b { position: static; display: inline-block; }
+  #hud #bag .silks .turns button { min-width: 42px; padding: 0 .2rem; gap: .1rem; }
+}

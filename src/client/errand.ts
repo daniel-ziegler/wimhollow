@@ -48,7 +48,7 @@ export class Errand {
   /** Gathers it at once if it is in reach, and otherwise goes there first. */
   begin(thing: Thing) {
     this.stop();
-    if (this.far(thing) <= USE_REACH && useWord(thing)) { this.use(thing); return; }
+    if (this.far(thing) <= USE_REACH && this.open(thing) && useWord(thing)) { this.use(thing); return; }
     this.to = thing.id; this.steps = this.stuck = 0; this.last = { ...this.game.position };
   }
 
@@ -66,7 +66,7 @@ export class Errand {
     const { steps } = along.way;
     while (along.next < steps.length && Math.hypot(steps[along.next]!.x - from.x, steps[along.next]!.z - from.z) < PASSES) { along.next++; along.best = Infinity; }
     const to = steps[along.next];
-    if (!to && atBench(bench, from)) { this.stop(); along.then(bench); return null; }
+    if (!to && atBench(land, bench, from)) { this.stop(); along.then(bench); return null; }
     // It counts only what brings it nearer, because someone who is pushed back again and again moves too.
     const far = to ? Math.hypot(to.x - from.x, to.z - from.z) : 0;
     if (far < along.best - 0.02) { along.best = far; this.stuck = 0; } else this.stuck++;
@@ -87,11 +87,11 @@ export class Errand {
     // Someone else may have been quicker.
     if (!thing || !gathers(thing)) { this.stop(); return null; }
     const far = this.far(thing), word = useWord(thing);
-    if (far <= (word ? Math.max(CLOSE, this.edge(thing) + 0.15) : OVER)) return this.arrive(thing);
+    if (far <= (word ? Math.max(CLOSE, this.edge(thing) + 0.15) : OVER) && this.open(thing)) return this.arrive(thing);
     this.stuck = Math.hypot(from.x - this.last.x, from.z - this.last.z) < 0.02 ? this.stuck + 1 : 0;
     this.last = { x: from.x, z: from.z };
     if (this.stuck > STUCK || ++this.steps > LONGEST) {
-      if (far <= USE_REACH && word) return this.arrive(thing);
+      if (far <= USE_REACH && word && this.open(thing)) return this.arrive(thing);
       this.stop(); this.say('You can’t get there from here.');
       return null;
     }
@@ -100,12 +100,22 @@ export class Errand {
   }
 
   private arrive(thing: Thing) { this.stop(); if (useWord(thing)) this.use(thing); return null; }
+  /** Whether no wall is in between. */
+  private open(thing: Thing) { return this.game.land.reaches(this.game.position, thing); }
   private far(thing: Thing) { return farFrom(thing, this.game.position); }
   /** How close to its middle people can come. */
   private edge(thing: Thing) { return solidRadius(thing) + PLAYER_RADIUS; }
-  /** Nobody can stand in a planter, so the way there ends beside it. */
+  /** Nobody can stand in a planter, so the way there ends beside it. With a wall in between it ends on a tile on the right side of that. */
   private beside(thing: Thing) {
-    const far = this.far(thing), { position } = this.game;
+    const far = this.far(thing), { position, land } = this.game;
+    if (far < 4 && !this.open(thing)) {
+      let best: { x: number; z: number } | null = null, least = USE_REACH;
+      for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+        const at = { x: Math.floor(thing.x) + dx + 0.5, z: Math.floor(thing.z) + dz + 0.5 }, off = farFrom(thing, at);
+        if (off < least && land.isFree(at.x, at.z) && land.reaches(at, thing)) { best = at; least = off; }
+      }
+      if (best) return best;
+    }
     if (!solidRadius(thing) || far < 0.01) return thing;
     const out = Math.max(0.8, this.edge(thing) + 0.05);
     return { x: thing.x + (position.x - thing.x) / far * out, z: thing.z + (position.z - thing.z) / far * out };

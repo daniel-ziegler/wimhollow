@@ -18,8 +18,13 @@
 #hearts > span { position: absolute; top: calc(100% - .3rem); left: .3rem; font-size: 1.2rem; }
 #hearts .lost { color: #ff9a68; }
 #hearts .won { color: #cfe07c; }
-#hearts.low .life .sign { animation: low .55s ease-in-out infinite alternate; }
-@keyframes low { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+/* The stages of low-health.ts. */
+#hearts[data-low] .life .sign { --turn: 3deg; animation: low .9s ease-in-out infinite alternate; }
+#hearts[data-low='2'] .life .sign { --turn: 4deg; animation-duration: .7s; }
+#hearts[data-low='3'] .life .sign { --turn: 6deg; animation-duration: .55s; }
+#hearts[data-low='4'] .life .sign { --turn: 8deg; animation-duration: .4s; }
+#hearts[data-low='5'] .life .sign { --turn: 10deg; animation-duration: .28s; }
+@keyframes low { from { transform: rotate(calc(-1 * var(--turn))); } to { transform: rotate(var(--turn)); } }
 #hearts .you { position: absolute; right: 0; top: 0; width: var(--round); height: var(--round); border-radius: 50%; background: radial-gradient(circle at 50% 38%, #8fd8c4 0 34%, #59b3a4 35% 58%, #2f7f83 59%); box-shadow: 0 .2rem 0 rgb(29 24 48 / .42); pointer-events: auto; }
 #hearts .you canvas { position: absolute; inset: 7%; width: 86%; height: 86%; border-radius: 50%; }
 #hearts .you svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -37,11 +42,10 @@
   #hearts .life .number { font-size: .82rem; }
   #hearts #spirit .number small, #hearts.long .number small { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { #hearts.low .life .sign { animation: none; } #hearts .you.full { animation: none; box-shadow: 0 0 0 3px #ffdf86; } }
+@media (prefers-reduced-motion: reduce) { #hearts[data-low] .life .sign { animation: none; } #hearts .you.full { animation: none; box-shadow: 0 0 0 3px #ffdf86; } }
 #punch { position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 12rem); width: 5rem; height: 5rem; padding: 0; border-radius: 50%; background: #f0634a; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .35); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
 #punch:active { transform: scale(.94); }
 #hurt { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 6rem 1rem #c4524a; }
 /* Rosier than the red circles where an enemy is about to hit, and only at the edge, so that those stay easy to see. */
 #low-health { --wide: min(8rem, 20vmin); position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 var(--wide) calc(var(--wide) / 5) rgb(217 65 104 / .8), inset 0 0 calc(var(--wide) / 3) rgb(217 65 104 / .8); transition: opacity .4s; }
-#low-health.on { opacity: .6; }
 .pull label { display: grid; gap: .2rem; padding: .3rem 0; color: var(--ink); font-size: .85rem; }

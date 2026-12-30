@@ -52,7 +52,8 @@ export type ServerMessage =
   | { t: 'thingGone'; id: number }
   /** All of your own bag. */
   | { t: 'bag'; bag: Items }
-  | { t: 'learned'; recipe: RecipeId }
+  /** by: the friend whose find it was. Without it, it is this person's own. */
+  | { t: 'learned'; recipe: RecipeId; by?: number }
   /** The answer to `leave`: everything is saved, and they aren't in the world any more. */
   | { t: 'safe' }
   | { t: 'say'; text: string }

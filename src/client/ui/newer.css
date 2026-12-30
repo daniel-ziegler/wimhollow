@@ -13,12 +13,22 @@
 #newer .title { cursor: pointer; }
 #newer button.more.tells { display: inline-flex; justify-content: center; vertical-align: middle; width: 1.7rem; min-height: 1.5rem; margin-left: .15rem; padding: 0; }
 #newer .about { position: absolute; top: calc(100% + 6px); left: 0; width: min(44rem, calc(100vw - 21rem)); box-sizing: border-box; max-height: min(19rem, 40dvh); overflow-y: auto; overscroll-behavior: contain; display: grid; gap: .55rem; padding: .7rem 1.1rem .8rem; border-radius: 1.1rem; background: rgb(24 28 52 / .95); box-shadow: 0 .2rem .8rem rgb(0 0 0 / .3); font-size: .88rem; font-weight: 600; line-height: 1.4; scrollbar-width: thin; }
+/* The game's menu opens in the middle, partly behind it. */
+.in-menu #newer .about { display: none; }
 #newer .about h3 { margin: 0; font: 800 .74rem/1.5 Nunito, sans-serif; color: #8ff5df; }
 #newer .saved { display: flex; align-items: center; color: #8ff5df; }
 #newer .saved button.plain { opacity: 1; text-decoration: underline; }
 #newer button:disabled { opacity: .4; }
 #newer button[aria-pressed='true'] { opacity: 1; background: #8ff5df; color: #181c34; }
 #newer .given { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #8ff5df; opacity: 1; }
+/* It hangs below the right end of the bar, where what it is about never reaches. In a narrow window only the list says it. */
+#newer .bar .when { position: absolute; top: 100%; right: 1.4rem; padding: .05rem .6rem .15rem; border-radius: 0 0 .6rem .6rem; background: rgb(24 28 52 / .8); opacity: 1; font-size: .7rem; }
+@media (max-width: 1250px) { #newer .bar .when { display: none; } }
+#newer .bar .when.behind { color: #ffdf86; opacity: 1; }
+/* What is new, on a line of its own, so that the buttons stay where they are. */
+#newer .bar p.newly { flex: 1 0 100%; margin: 0; padding-bottom: .15rem; font-size: .82rem; line-height: 1.35; color: #8ff5df; }
+#newer a { color: inherit; text-decoration: underline; }
+#newer a.across { justify-self: start; margin: .3rem .5rem .2rem; font-size: .82rem; color: #8ff5df; }
 #newer button.latest { background: #8ff5df; color: #181c34; }
 #newer button.plain { padding: .1rem .5rem; background: none; box-shadow: none; color: inherit; opacity: .8; }
 #newer button.plain:hover { opacity: 1; text-decoration: underline; }
@@ -93,3 +103,13 @@ body { --down: max(0px, var(--newer, 0px) - 2.75rem); }
 .only-play :is(#newer, #side, .feel-strip, #write-note) { display: none !important; }
 #show-tools { display: none; position: fixed; z-index: 12; top: max(.5rem, env(safe-area-inset-top)); left: max(.8rem, env(safe-area-inset-left)); min-height: 2rem; padding: .1rem .7rem; background: rgb(24 28 52 / .6); color: #fff8e4; font: 700 .8rem Nunito, sans-serif; }
 .only-play:not(.in-bag) #show-tools { display: block; }
+/* On /?test=rest a stage of the game has no sides, but its map stands at the left, below the bar and what is open under it. */
+.trying-rest:not(.trying-feel) #side { top: calc(max(.5rem, env(safe-area-inset-top)) + var(--newer, 0px) + .6rem); }
+.trying-rest #newer .bar { width: min(68rem, calc(100vw - 15.5rem)); }
+.trying-rest #newer p { flex: 1 1 11rem; min-width: 0; }
+@media (max-width: 740px) { .trying-rest #newer .bar { width: calc(100vw - 11.2rem); max-width: none; padding: .4rem .5rem .4rem .7rem; border-radius: 1rem; } }
+/* Comments from the lists go through N, so the players' own button would only ask for the same twice. */
+:is(.trying-feel, .trying-rest) #side #report-way { display: none; }
+
+/* What to do, at the top of the left side of the page for combat. */
+.feel-side .todo { font-size: .88rem; line-height: 1.4; }

@@ -12,6 +12,7 @@ import type { SeenImp } from '../../fight';
 import { flashOf, litPart } from './lit';
 import { COLORS } from '../palette';
 import { bare, join, put } from '../shapes';
+import { SIGNS } from '../../../rules/features/kinds/dread';
 import { Model, tube } from '../model';
 import { clamp, out3, smooth } from '../../../rules/numbers';
 
@@ -79,7 +80,7 @@ export class WhirlFigure {
   private readonly lean = new THREE.Group(); private readonly body = new THREE.Group(); private readonly streaks = new THREE.Group();
   private readonly flash = flashOf();
   private readonly faces; private readonly arms; private readonly rims;
-  private hop = 0; private turned = 0; private whir = 0; private blades = 0;
+  private hop = 0; private turned = 0; private whir = 0; private blades = 0; private grown = 1;
 
   constructor() {
     const s = made ??= shapes();
@@ -134,7 +135,9 @@ export class WhirlFigure {
     const wide = 1 / Math.sqrt(tall);
     this.group.visible = !(state === 'dead' && t > 300);
     this.group.position.set(top.x, 0, top.z); this.group.rotation.y = spins ? 0 : top.facing; this.group.scale.setScalar(size);
-    this.lean.position.y = y; this.lean.scale.set(SIZE * wide, SIZE * tall, SIZE * wide);
+    // An Elite gets wider with everybody it hits in a run.
+    this.grown += ((spins ? 1 + SIGNS.whirl.wider * top.form : 1) - this.grown) * Math.min(1, seconds * 9);
+    this.lean.position.y = y; this.lean.scale.set(SIZE * wide * this.grown, SIZE * tall * (0.5 + 0.5 * this.grown), SIZE * wide * this.grown);
     // A top leans into the way it goes.
     if (spins) this.lean.rotation.set(Math.cos(top.facing) * 0.26, 0, -Math.sin(top.facing) * 0.26); else this.lean.rotation.set(pitch, 0, roll);
     this.body.rotation.y = spins ? top.facing + this.turned : extra;

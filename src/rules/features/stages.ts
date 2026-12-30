@@ -6,6 +6,8 @@ import { oldPuzzles } from './cave-doors';
 import { listItems, type ItemId, type Items, type RecipeId, type WearSlot } from '../items';
 import { MOMENTS } from '../teaches';
 import { INTRO_SPOTS } from '../intro-land';
+import { entranceOf } from '../camps-land';
+import type { IsleId } from '../isles-land';
 import type { Land } from '../land';
 import { far } from '../numbers';
 import type { Placed } from '../patchwork';
@@ -21,7 +23,7 @@ import { cairnsIn } from './cairns';
 import { after, movesText, solve as wayOut } from './cairn-stones';
 import { besideRiver } from './canoe';
 import { openBeachGate } from './beach-gate';
-import { COOK_AT, hasCook } from '../cook';
+import { hasCook } from '../cook';
 import { thank } from './cook';
 import { benchSpot, noFirstBench } from './crafting';
 import { finish } from './ending';
@@ -74,6 +76,8 @@ export interface Stage {
   readonly beats?: Win; readonly just?: true;
   /** It begins with the last blow, and the game does the rest as always: the fall, the prizes and what comes after. What it brings stands in `gets` for the later stages. */
   readonly falls?: true;
+  /** It begins on the way to this camp. Only on land that has it. */
+  readonly camp?: IsleId;
   /** How far on the way to the ruined market. Only on land that has it. */
   readonly market?: MarketStage;
   /** The cook in the Mushroom Hollow has taught them. */
@@ -91,6 +95,8 @@ const CAMP = { x: INTRO_SPOTS.camp[0], z: INTRO_SPOTS.camp[1] }, atCamp = () => 
 const besideSign = (old: Pick<Old, 'x' | 'z' | 'wide' | 'deep'>): Spot => { const { x, z } = signOf(old); return { x: x - 1.2 * Math.cos(FRONT), z: z + 1.2 * Math.sin(FRONT) }; };
 const atSign = (board: string) => (a: Adventure): Spot => besideSign(gardensOf(a.land.map, true).find(g => g.id === board)!);
 const { mantis, ram, boss } = { mantis: (a: Adventure) => a.land.map.mantis!, ram: (a: Adventure) => a.land.map.ram!, boss: (a: Adventure) => a.land.map.boss! };
+
+const atCampOf = (id: IsleId) => (a: Adventure): Spot => { const site = a.land.map.camps?.find(c => c.id === id); return site ? entranceOf(site) : CAMP; };
 
 export const STAGES: readonly Stage[] = [
   { id: 'waking', part: 'The first trail', name: 'Waking up', about: 'Wim calls you, and the first puzzle waits', step: 'puzzle' },
@@ -115,7 +121,7 @@ export const STAGES: readonly Stage[] = [
     bag: { birch_wood: 8, branch: 16, stone: 12, reed: 6, thistle_tuft: 6, glow_gem: 6, amber: 4, glowcap: 4, beeswax: 2, bark_curl: 2, starberry: 4 },
   },
   {
-    id: 'cook', name: 'The mushroom cook', about: 'Wim smells soup: answer the riddle for your first cooking things', at: () => below(COOK_AT, 13, -5), level: 4, xp: 40, stacks: ['cairns1'], learns: ['greatsword', 'acorn_maul', 'grasshopper'],
+    id: 'cook', name: 'The mushroom cook', about: 'Wim smells soup: answer the riddle for your first cooking things', at: () => ({ x: 281.5, z: 264 }), level: 4, xp: 40, stacks: ['cairns1'], learns: ['greatsword', 'acorn_maul', 'grasshopper'],
     gets: { waking_coal: 1, wind_patch: 1 }, sewn: { pockets: [[3, 3], [4, 3], [1, 2]], patches: [['ladybird', 3, 2, 0], ['fire_patch', 3, 3, 2], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]] },
     bag: { birch_wood: 8, branch: 20, stone: 20, reed: 6, thistle_tuft: 6, glow_gem: 6, amber: 4, glowcap: 8, beeswax: 2, bark_curl: 2, starberry: 4 },
   },
@@ -128,6 +134,11 @@ export const STAGES: readonly Stage[] = [
 
   { id: 'old-puzzle', name: 'The old puzzle', about: 'Wake it at its sign, and see what comes up', at: atSign('more-2'), nearly: 'more-2', level: 5, xp: 60, sewn: { pockets: [[3, 3], [4, 3], [1, 2]], patches: [['ladybird', 3, 2, 0], ['fire_patch', 3, 3, 2], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]] } },
 
+  { id: 'camp-quiet', part: 'Enemy camps', name: 'The Too-Quiet Camp', about: 'An imp village where nobody seems to be home', camp: 'quiet', at: atCampOf('quiet') },
+  { id: 'camp-harbour', name: 'The Netmakers’ Harbour', about: 'Imps on piers in a lake of their own', camp: 'harbour', at: atCampOf('harbour') },
+  { id: 'camp-terraces', name: 'The Honey Terraces', about: 'Up the hives’ hill to the honey tree', camp: 'terraces', at: atCampOf('terraces') },
+  { id: 'camp-court', name: 'The Mushroom Court', about: 'A feast with a dance. Meant for three or four', camp: 'court', at: atCampOf('court') },
+
   {
     id: 'canoe', part: 'Down the river', name: 'The canoe', about: 'Put it on the river and ride to the beach', at: a => besideRiver(a.land.map), level: 5, xp: 90,
     solves: ['hogs-small', 'hogs-mid', 'more-2'], learns: ['dragonfly', 'bramble_thorn', 'stag_beetle', 'quick_feather', 'lucky_penny'],
@@ -137,7 +148,7 @@ export const STAGES: readonly Stage[] = [
   },
   { id: 'trader', name: 'The trader', about: 'Ondalo on the beach, with enough to trade', at: a => { const spot = traderSpot(a.land.map)!; return { x: spot.x + 1.7, z: spot.z - 1.1 }; },
     // Enough for everything that it has, all three backpacks too.
-    bag: { birch_wood: 10, branch: 50, stone: 14, reed: 30, thistle_tuft: 8, glow_gem: 18, amber: 5, glowcap: 8, beeswax: 12, bell_petal: 6 } },
+    bag: { birch_wood: 10, branch: 60, stone: 14, reed: 30, thistle_tuft: 8, glow_gem: 28, amber: 5, glowcap: 8, beeswax: 12, bell_petal: 6 } },
 
   {
     id: 'moon-door', name: 'The moon door', about: 'Place the moon piece that the trader gave you', at: () => fromMarket(DOOR.r, DOOR.u + 6), market: 'go', gets: { homeward_button: 1, deeper_backpack: 1, moon_piece: 1 },
@@ -162,7 +173,7 @@ export const STAGES: readonly Stage[] = [
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
 /** The stages that a land has a place for. */
-export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.nearly || map.divided) && (s.id !== 'cook' || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
+export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.nearly || map.divided) && (s.id !== 'cook' || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
 export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === id);
 
 const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);
@@ -214,6 +225,8 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   noFirstBench(adventure, player);
   if (at(all.step) > at('tablet')) giveGoals(adventure, player);
 
+  // The start calms down once the Seamantis was beaten (gathering-more.ts).
+  if (won('seamantis')) adventure.remember(backAt('seamantis'), 0);
   // Whoever is just beaten is back after a few minutes, as in the game. The rules would put them there at their first step.
   if (stage.just) adventure.remember(backAt(stage.beats as BossKind), adventure.now + 5 * 60_000);
   // The rules have to see the first trail before it ends, or they put up no shrines.

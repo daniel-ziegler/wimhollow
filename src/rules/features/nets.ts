@@ -66,8 +66,8 @@ export const mayNet = (adventure: Adventure, player: Player) => { const { held, 
 export const mayRock = (adventure: Adventure, player: Player) => { const { held, flying, dodges } = netsIn(adventure); return !held.has(player) && !flying.some(f => !f.rock) && adventure.now >= (dodges.get(player.id) ?? 0); };
 export const isNetted = (adventure: Adventure, player: Player) => netsIn(adventure).held.has(player);
 
-/** Throws one from here to where they stand. reach: how big it is next to a Grunt's. */
-export const castNet = (adventure: Adventure, from: Thrower, at: Player, damage: number, reach = 1) => { netsIn(adventure).calm.set(at.id, adventure.now + NET.calm); cast(adventure, from, at, damage, NET.wide * reach, NET.flies, false); };
+/** Throws one from here to where they stand, or to `to`. reach: how big it is next to a Grunt's. */
+export const castNet = (adventure: Adventure, from: Thrower, at: Player, damage: number, reach = 1, to: Spot = at) => { netsIn(adventure).calm.set(at.id, adventure.now + NET.calm); cast(adventure, from, to, damage, NET.wide * reach, NET.flies, false); };
 export const castRock = (adventure: Adventure, from: Thrower, at: Player, damage: number, reach = 1) => { netsIn(adventure).dodges.set(at.id, adventure.now + ROCK.calm); cast(adventure, from, at, damage, ROCK.wide * reach, BEHIND + Math.round(far(from, at) / ROCK.fast * 1000), true); };
 function cast(adventure: Adventure, from: Thrower, at: Spot, damage: number, across: number, flies: number, rock: boolean) {
   const mine = netsIn(adventure), id = mine.next++, to = { x: round(at.x), z: round(at.z) }, wide = round(across);
@@ -109,7 +109,7 @@ function lie(adventure: Adventure, id: number, { x, z }: Spot, radius: number) {
 export const netting: Feature = {
   joined(adventure, player) {
     for (const [who, h] of netsIn(adventure).held) share(adventure, who, h, false, player);
-    for (const [id, { x, z, radius, pace }] of adventure.land.snags) tell(adventure, { t: 'lies', id, x, z, wide: radius, pace }, player);
+    for (const [id, { x, z, radius, pace }] of adventure.land.snags) if (netsIn(adventure).lying.has(id)) tell(adventure, { t: 'lies', id, x, z, wide: radius, pace }, player);
   },
   left(adventure, player) { free(adventure, player); const { calm, dodges } = netsIn(adventure); calm.delete(player.id); dodges.delete(player.id); },
   step(adventure) {

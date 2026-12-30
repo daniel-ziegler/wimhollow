@@ -157,6 +157,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Enemies, health, weapons | `combat.ts` | `combat.ts` | `combat.ts` |
 | Damage numbers over enemies | | | `damage.ts`, `damage-try.ts` to try looks |
 | Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts`, `cub.ts`, `hive-figure.ts`, `totter.ts`, `whirl-figure.ts`. How they and the bosses are drawn and light up is in `lit.ts` | |
+| The three rare enemies, one for each biome, only in the combat lab for now (`/?test=rare-clockmane`, `rare-huffball`, `rare-geodeer`) | `kinds/clockmane.ts`, `kinds/huffball.ts`, `kinds/geodeer.ts` | the same names with `-figure.ts`, what their ranks grow in `rare-own.ts` | |
 | The Bellstilt's poison cloud and petals | `bellstilt.ts`, `bellstilt-cloud.ts` | `bellstilt.ts`, `bellstilt-figure.ts` | |
 | Where wild enemies live, and which kinds live together in a camp | `dens.ts`, `camps.ts` | | |
 | Dangerous nights, off for now (`NIGHTS` in `night.ts`), and homes with walls and a light where nobody comes in, only in worlds with gear and areas (`/?test=night`) | `night.ts`, `../homes.ts` | | `night.ts`, for what Wim says |
@@ -194,7 +195,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Each person's look, picked on their first visit | `look.ts` | `client/view/dress.ts`, `hoods.ts` | `client/ui/colors.ts` |
 | Equipment: weapon, boots, pendant | `gear.ts` | | `gear.ts`, shown by `bag.ts` |
 | The patchwork board, only in the world `gear` | `patchwork.ts`, `../patchwork.ts` | | `patchwork.ts`, `ui/board-text.ts` |
-| The order in which patches come, step by step, for each person, only in the world `gear` | `../patch-order.ts`, `patch-steps.ts`, `patch-lessons.ts`, `teaching.ts` | | `patch-lessons.ts`, `client/tags-shown.ts` |
+| In which order patches come, one idea at a time, only in worlds with gear (`/?test=patches` has all steps, to change, play and approve) | `../patch-order.ts`, `../patch-plan.ts`, `patch-steps.ts`, `patch-lessons.ts`, `patch-tour.ts` | | `patch-lessons.ts`, `client/tags-shown.ts`, `ui/patch-plan.ts`, `ui/patch-tour.ts` |
 | Patches between two pieces of gear: what sets off what, only in the world `gear` | `between.ts`, `between-try.ts` to try them, `feel-try.ts` for `?test=feel` | `between.ts`, the light from one piece to the other and on the blade | `between.ts`, `between-try.ts` |
 | Spirit energy, what Shift does with it, and the patches that change it, only in worlds with gear | `../spirit.ts`, `spirit.ts`, `release.ts`, `energy.ts` | `client/spirit.ts` | `spirit.ts` |
 | Chains of patches that set each other off, only in the world `gear` | `chains.ts` | `between.ts` | `between.ts`, the row of chips in `feel-try.ts` |
@@ -223,6 +224,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | The end of the alpha on land with the larger market: with the power of the Tollstorm Wim rebuilds half of the ruined city, and then comes the last screen (`/?stage=ending`, and `&finished` for that screen at once) | `mending.ts` | `mending.ts`, the change itself in `client/view/market/market.ts` and `mend.ts` | `mending.ts` (`ended` is what runs last), `mending-sounds.ts`, `client/mending.ts` |
 | The ending of older land, such as `wide`: the old lantern tower in the ruined market and the old people's spirits | `tower.ts` | `tower.ts`, shapes in `client/view/tower-shapes.ts` | `tower.ts`, `client/tower.ts`, the screen itself in `client/ui/finished.ts` |
 | The eight large areas (Giant Trees, Glowing Deeps and so on), only in the world `wide` | `../areas-map.ts`, `../areas.ts` | `client/view/areas/` | |
+| Enemy camps to try in the lab, each on an island of its own (`/?test=camps`, see `docs/guide/test-links.md`) | `isles/`, their land in `../isles-land.ts` | `isles.ts`, `isle-shapes.ts` | `isles.ts` |
 | Areas with one kind of enemy, and the imp camps, only in the world `wide` | `regions.ts` | `regions.ts` | |
 | What lies and lives in each area, only in the world `wide` | `area-mix.ts` | | |
 | The divided land, only in the world `divided`, which everyone on the prototype plays in: a start on a plateau with a deep river around it, two bridges out, areas parted by rivers, rocks and steps, and a level for each. See `docs/guide/land.md` | `../divided-map.ts`, `../divided-land.ts`, levels in `../hard-places.ts` | `client/view/coast/drops.ts` for steps down in the land | |

@@ -36,7 +36,7 @@ const mark = (text: string, now: number, was: number | undefined, less = false) 
 const list = (all: readonly number[], was: readonly number[] = []) => all.map((n, i) => mark(String(n), n, was[i])).join(', ');
 const health = (much: number): Stat => ({ name: HEALTH, value: `+${much}`, much });
 /** What a shield gives as long as it is worn. */
-const worn = (item: ItemId): Stat[] => { const gives = givesOf(item); return [health(gives.health), { name: 'Armor', value: `+${gives.armor} <small>(−${percent(lessBy(gives.armor))} damage)</small>`, much: gives.armor }]; };
+const worn = ({ item, grudge }: SlotBuild): Stat[] => { const gives = givesOf(item), by = grudge - 1; return [health(gives.health), { name: 'Armor', value: `+${gives.armor} <small>(−${percent(lessBy(gives.armor))} damage)</small>`, much: gives.armor }, { name: 'Grudge', value: mark(`${by < 0 ? '−' : '+'}${percent(Math.abs(by))}`, by, gives.grudge), much: Math.round(by * 100) }]; };
 
 /** The table of one piece as `piece` has it. */
 function gear(piece: SlotBuild): Stat[] {
@@ -60,7 +60,7 @@ function gear(piece: SlotBuild): Stat[] {
       ...(n.heals ? [combo(HEALING, once ? `${list(heals.slice(-1), was.heals?.slice(-1))} on the Finisher` : list(heals, was.heals), healed, a(sum(was.heals ?? []), was.time))] : []), ...balm(`every ${seconds(BALM.wait)}`),
       { name: REACH, value: `${least === most ? tiles(most) : `${tiles(least)} to ${tiles(most)}`}${others.includes(end) ? '' : `, Finisher ${tiles(end)}`} tiles` }, ...(piece.quicker === 1 ? [] : [{ name: 'Speed', value: mark(`${piece.quicker > 1 ? '+' : '−'}${percent(Math.abs(piece.quicker - 1))}`, piece.quicker, 1) }]),
       ...(livens(piece) ? [glow] : []), ...(hearts ? [health(hearts * HEART_KINDS[0].adds)] : []),
-      ...(isShield(item) ? [...worn(item), { name: 'Perfect Block’s cooldown', value: seconds(GUARD.wait / piece.quicker) }] : []),
+      ...(isShield(item) ? [...worn(piece), { name: 'Perfect Block’s cooldown', value: seconds(GUARD.wait / piece.quicker) }] : []),
     ];
   }
   const { pace = 1 } = itemInfo(item).dash ?? {};
@@ -68,7 +68,7 @@ function gear(piece: SlotBuild): Stat[] {
   const energy = energyIn(item);
   if (energy) { const { fights, calm } = ENERGIES[energy], most = holdsOf(energy, piece.holds), flow = (much: number) => `${mark(`${round(much * piece.quicker)}`, piece.quicker, 1)} per second`; return [{ name: 'Energy', value: `${most}`, much: most }, { name: 'In Combat', value: `+${flow(fights)}`, much: fights * piece.quicker }, { name: 'Out of Combat', value: `+${flow(calm)}`, much: calm * piece.quicker }]; }
   switch (item as ItemId) {
-    case 'acorn_shield': return [...worn(item), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, cooldown('Perfect Block’s cooldown'),
+    case 'acorn_shield': return [...worn(piece), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, cooldown('Perfect Block’s cooldown'),
       { name: 'Perfect Block hits', value: `${list(n.deals!, was.deals)}, within ${long(GUARD.reach)}` }, ...jumps, ...healing(' each, on a Perfect Block'), ...balm(`${n.heals ? 'around you' : 'around you, on a Perfect Block'}`),
       { name: 'Taunts', value: `${tiles(TAUNT.reach)} around, for ${seconds(TAUNT.lasts * piece.efficacy)}` }, { name: 'Taunt’s cooldown', value: seconds(TAUNT.wait) }, { name: 'Grudge', value: `+${percent(GRUDGE.shielded - 1)} from your attacks` }];
     case 'silver_knives': return [...damage(' each'), ...jumps, { name: 'Knives', value: String(KNIVES.most) }, { name: 'Weapon', value: `+${percent(KNIVES.each * piece.efficacy)} damage for each knife in the enemy` }, { name: REACH, value: long(KNIVES.reach) }, cooldown('Between throws')];
@@ -102,7 +102,9 @@ RATE.bends = () => made()?.bends ?? [];
 export const pieceNow = (item: ItemId): SlotBuild | null => { const { wear } = itemInfo(item), piece = wear ? made()?.slots[wear] : null; return piece?.item === item ? piece : null; };
 const changed = (piece: SlotBuild | null) => !!piece && JSON.stringify(numbersOf(piece)) !== JSON.stringify(numbersOf(plain(piece.item)));
 /** Whether you have a needle. Without one, nothing says a word about the board. */
-export const sews = () => (who()?.bag.needle ?? 0) > 0;
+export const sews = () => SEWS.always || (who()?.bag.needle ?? 0) > 0;
+/** For a page about patches where nobody has a bag. */
+export const SEWS = { always: false };
 
 const ORDER = [DAMAGE, JUMPS, HEALING, '', REACH, 'Speed', GLOWS, HEALTH];
 /** The table as HTML. Beside a number: how much more or less than what is worn in the same place. */
