@@ -45,7 +45,7 @@ export interface Threat {
   /** Whose blow it is, if a shield can stop it. */
   foe: number | null;
   /** About how much it hurts. */
-  harm: number;
+  harm: number; /** One of a boss's swings as it runs after them: walking away doesn't help, so a tank holds the shield up even if that only halves it. */ swing?: boolean;
 }
 type Strike = Pick<Threat, 'mark' | 'lands' | 'harm'> & { until?: number };
 
@@ -175,7 +175,7 @@ export class Threats {
     for (const p of petals) all.push({ key: `p${p.id}`, mark: { shape: 'lane', x: p.x, z: p.z, way: p.dir, long: Math.min(3.4 * (p.strong?.speed ?? BELLSTILT.petal.speed) / BELLSTILT.petal.speed, p.left), wide: hitsAt(p) }, shows: now - 1000, lands: now + 200, until: now + 700, foe: null, harm: 15 });
     for (const boss of bossesOf(adventure)) {
       const id = BOSS_IDS[boss.kind];
-      boss.dangers.forEach(({ mark, since, left }, i) => all.push({ key: since === 99 ? `w${id}:${i}` : `b${id}:${mark.shape}:${Math.round((now - since * 1000) / 100)}`, mark, shows: now - since * 1000, lands: now + left * 1000, until: now + left * 1000 + 100, foe: id, harm: 25 }));
+      boss.dangers.forEach(({ mark, since, left, swing }, i) => all.push({ key: since === 99 ? `w${id}:${i}` : `b${id}:${mark.shape}:${Math.round((now - since * 1000) / 100)}`, mark, shows: now - since * 1000, lands: now + left * 1000, until: now + left * 1000 + 100, foe: id, harm: swing ? SWINGS[boss.kind].hurts : 25, ...(swing && { swing }) }));
     }
     this.toad(all, now);
     return all;
@@ -187,10 +187,10 @@ export class Threats {
   private toad(all: Threat[], now: number) {
     const b = toadOf(this.adventure);
     if (!b || b.act === 'beaten' || b.act === 'rise' || isTucked(b.act)) return;
-    const age = b.age * STEP_MS, began = now - age, add = (mark: Mark, name: string, lands: number, harm: number, foe: number | null = TOAD_ID) => { if (began + lands * 1000 > now - 60) all.push({ key: `t${name}:${began}`, mark, shows: began, lands: began + lands * 1000, until: began + lands * 1000 + 120, foe, harm }); };
+    const age = b.age * STEP_MS, began = now - age, add = (mark: Mark, name: string, lands: number, harm: number, foe: number | null = TOAD_ID, swing = false) => { if (began + lands * 1000 > now - 60) all.push({ key: `t${name}:${began}`, mark, shows: began, lands: began + lands * 1000, until: began + lands * 1000 + 120, foe, harm, ...(swing && { swing }) }); };
     const spot = ({ x, z }: Spot, radius: number): Mark => ({ shape: 'spot', x, z, radius }), front: Mark = { shape: 'wedge', x: b.x, z: b.z, way: b.facing, radius: TOAD.slash.radius, arc: TOAD.slash.arc };
     if (b.act === 'smash') { add(spot(b.aim, TOAD.smash.radius), 'smash', TOAD.smash.lands, TOAD.smash.damage); add(spot(b.aim, TOAD.shock.reach), 'shock', TOAD.smash.lands + 0.35, TOAD.shock.damage, null); }
-    if (b.act === 'swing') add({ ...front, radius: SWINGS.wartlock.reach, arc: RUN.arc }, 'swing', RUN.lands * SWINGS.wartlock.slower, SWINGS.wartlock.hurts);
+    if (b.act === 'swing') add({ ...front, radius: SWINGS.wartlock.reach, arc: RUN.arc }, 'swing', RUN.lands * SWINGS.wartlock.slower, SWINGS.wartlock.hurts, TOAD_ID, true);
     if (b.act === 'slash') add(front, 'slash', TOAD.slash.lands, TOAD.slash.damage);
     if (b.act === 'double') TOAD.double.lands.forEach((lands, i) => add(front, `double${i}`, lands, TOAD.double.damage));
     if (b.act === 'fire') for (const { to } of b.balls.filter(f => f.stopped)) add(spot(to, TOAD.fire.blast), `ball${Math.round(to.x * 9)}`, TOAD.fire.lands + 0.3, TOAD.fire.damage, null);
