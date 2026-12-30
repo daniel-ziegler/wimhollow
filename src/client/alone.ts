@@ -69,6 +69,8 @@ import { thinkHere } from './think';
 import { clock, moment } from './view/sky';
 import { hands } from './hands';
 
+/** &lag=100: as over a connection where an answer takes so many milliseconds, to see what waits for the server's word. */
+const LAG = Math.min(1000, Math.max(0, Number(query.get('lag')) || 0));
 /** Your look stays in this browser until the world is reset, so that its screen comes once and not at every visit. Pages made for trying don't keep it. */
 const LOOK = 'look-alone';
 /** The boss that a page made for trying begins beside. */
@@ -115,6 +117,11 @@ export class Alone {
 
   /** map: the land, which the page has already made. Making it takes long, and nobody changes it: what people fell and clear is kept elsewhere. */
   constructor(private readonly name: WorldName, private readonly map: WorldMap, private readonly tell: (message: ServerMessage) => void, at?: { x: number; z: number }, /** What a new world begins with, if the build worked it out. */ private readonly begins: NewWorld | null = null) {
+    if (LAG) {
+      const { tell: at } = this, go = this.send.bind(this);
+      this.tell = message => { window.setTimeout(() => at(message), LAG / 2); };
+      this.send = m => { window.setTimeout(() => go(m), LAG / 2); return true; };
+    }
     // The playground shows what fires, whichever feature says so.
     if (FEEL) this.tell = message => { tell(message); if (message.t === 'news') dispatchEvent(new CustomEvent(HEARD, { detail: { feature: message.feature, news: message.news } })); };
     this.begin(at);
