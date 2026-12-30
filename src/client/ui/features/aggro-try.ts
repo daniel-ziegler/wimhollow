@@ -8,8 +8,8 @@ import { button, inside, row, type marking } from './try-parts';
 
 const SAYS: Readonly<Record<AggroWay, string>> = {
   bars: 'A full, red health bar: deal with this one. All others are small and pale.',
-  pale: 'An enemy in its full colors: deal with this one. All others fade.',
-  both: 'Full colors and a full health bar: deal with this one. All others fade and have small bars.',
+  pale: 'An enemy in its full colors: deal with this one. All others fade, except while they attack near you.',
+  both: 'Full colors and a full health bar: deal with this one. All others have small bars and fade, except while they attack near you.',
   eye: 'The eye beside the health bar, as in your playtest.',
   before: 'Only the red line, for everyone’s enemies.',
 };
