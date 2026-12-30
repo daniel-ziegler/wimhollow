@@ -20,6 +20,7 @@ import type { ItemId } from '../rules/items';
 import { bladeWay, DRAWN, passes, SPIN, turnsOf } from '../rules/features/twirl';
 import { roam } from '../rules/features/kinds/roomy';
 import { alongThrow, endOf } from '../rules/features/kinds/thrown';
+import { wideAt } from '../rules/features/cloud-staff';
 import { meansFull, snapsTo, STAFF } from '../rules/features/healing';
 import { elementsOf } from './elements';
 import { Behind } from './behind';
@@ -715,7 +716,16 @@ export class Fight {
   get pace() { return this.swings.get(this.game.you)?.turns && this.busy(this.game.you, this.now) ? SPIN.walks : this.charging.has(this.game.you) ? CHARGING : this.rushing ? RUSHING : this.busy(this.game.you, this.now) ? kinOf(this.weapon) === 'willow_bow' ? this.bowPace : this.casts ?? (WEAPONS[this.weapon] as Weapon).walks ?? SLOW : this.isUp(this.game.you) ? GUARD.pace : 1; }
 
   /** How fast you walk while the beam of your staff is on somebody. With nobody in reach you go on as with any weapon, so that you can walk up to them. */
-  private get casts() { const { move } = this.swings.get(this.game.you)!, own: Weapon = WEAPONS[this.weapon]; return !move && this.beam && (this.beam.foe !== null || (this.beam.to !== null && this.beam.to !== this.game.you)) ? own.beams : undefined; }
+  private get casts() {
+    const { move, dir } = this.swings.get(this.game.you)!, own: Weapon = WEAPONS[this.weapon];
+    if (this.weapon === 'cloud_staff') return move < own.moves.length && this.lit(dir, own.moves[move]!.reach ?? own.reach, move) ? own.beams : undefined;
+    return !move && this.beam && (this.beam.foe !== null || (this.beam.to !== null && this.beam.to !== this.game.you)) ? own.beams : undefined;
+  }
+  /** Whether an enemy stands where a wave of the Silver Wand goes. */
+  private lit(dir: number, reach: number, nth: number) {
+    const { x, z } = this.game.position, meets = (at: { x: number; z: number }, body: number) => { const dx = at.x - x, dz = at.z - z, on = dx * Math.sin(dir) + dz * Math.cos(dir); return on > -body && on - body <= reach && Math.abs(dx * Math.cos(dir) - dz * Math.sin(dir)) <= wideAt(nth, Math.max(0, on)) + body; };
+    return !!this.boss && meets(this.boss, this.boss.radius) || [...this.imps.values()].some(imp => this.standing(imp) && meets(imp, 0.3));
+  }
 
   /** Whether your special carries you on just now. */
   private get rushing() { const swing = this.swings.get(this.game.you); return swing !== undefined && swing.move >= WEAPONS[swing.weapon].moves.length && this.moveOf(swing).steps === true && this.busy(this.game.you, this.now); }

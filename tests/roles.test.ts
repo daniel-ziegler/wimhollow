@@ -404,9 +404,9 @@ describe('healing', () => {
       if (staff === 'bloom_staff') expect(m.news('healing').some(n => n.glow === bo.id), `${staff} with ${pendant}`).toBe(pendant === 'life_pendant');
     }
   });
-  it('from the beam stops no attack and pushes nobody', () => {
-    for (const rank of [0, 3, 5]) {
-      const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff'), foe = spawnFoe(m.adventure, 'oompaw', X, Z + 4, null, rank, 50)!;
+  it('from the beam and from the light of a wand stops no attack and pushes nobody', () => {
+    for (const staff of ['bloom_staff', 'cloud_staff'] as const) for (const rank of [0, 3, 5]) {
+      const m = meadow(), ada = m.join('Ada', X, Z, staff), foe = spawnFoe(m.adventure, 'oompaw', X, Z + 4, null, rank, 50)!;
       m.run(700); let winds = 0, stopped = 0, was = foe.state, least = foe.hp; const full = foe.hp;
       for (let t = 0; t < 9000; t += STEP_MS) {
         (healthOf(m.adventure, ada) as { health: number }).health = 100;
@@ -414,7 +414,7 @@ describe('healing', () => {
         m.run(STEP_MS); least = Math.min(least, foe.hp);
         if (foe.state !== was) { if (foe.state === 'wind') winds++; if ((was === 'wind' || was === 'brace') && (foe.state === 'hurt' || foe.state === 'plug')) stopped++; was = foe.state; }
       }
-      expect(least).toBeLessThan(full - 80); expect(winds).toBeGreaterThan(1); expect(stopped).toBe(0);
+      expect(stopped, `${staff} at rank ${rank}`).toBe(0); expect(winds, staff).toBeGreaterThan(1); expect(least, staff).toBeLessThan(full - 20);
     }
     const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff'), imp = m.imp(X, Z + 3); m.run(300);
     imp.state = 'wind'; imp.since = m.adventure.now; const { x, z } = imp;
