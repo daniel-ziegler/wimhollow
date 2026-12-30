@@ -54,7 +54,7 @@ export interface Weapon {
   /** So many milliseconds have to pass from the beginning of any move until the first one can begin again. Going on with the combo needs no such wait, see `chainOf`. */
   pause?: number;
   /** The combo, one after another. time: until the next can begin. contact: when it lands. stagger: how far it brings a foe with a stagger bar toward falling. Imps have none. push: about 6.5 for each tile.
-   * reach and arc: instead of the weapon's own. charges: the hit is decided when it lands and not when it begins, because so much can happen before.
+   * reach and arc: instead of the weapon's own. charges: the server follows the blow until it lands and hits one after the other. Quick cuts without it are decided as they land too, all at once.
    * pull: how far the weight of the swing takes you along, in tiles, or less when an enemy is close. When and which way is in swing-pull.ts. steps: it is a blow of a dash, which begins at once. line and ahead: instead of the weapon's own, and 0 for none. behind: for a `flurry`, everyone they ran past during this blow is hit too, and so many tiles further back. */
   moves: readonly { time: number; contact: number; damage: number; stagger: number; push: number; pull: number; reach?: number; arc?: number; line?: number; ahead?: number; behind?: number; steps?: boolean; charges?: boolean; /** It takes the same time however quick the weapon is. */ steady?: boolean; /** The next one follows by itself, so that a click plays both as fast as holding the button does. */ leads?: boolean; /** The weapon leaves the hand as this lands, see HURLS. */ throws?: boolean; /** It hits somewhere else than where the weapon is, so the browser waits for the server's word. */ afar?: boolean; /** Which finale it is, see finale.ts. */ finale?: number }[];
   /** What the right mouse button does with a weapon that takes both hands. It isn't part of the combo, and counts as the move after its last. */
@@ -213,6 +213,8 @@ const BOSS_NEAR = 16;
 const TUFT = { chance: 0.2, certain: 5 };
 /** A punch may be judged by what someone saw this long ago. More would let a changed browser hit the past. */
 const LATE = 600, SLACK = 0.35;
+/** A blow this near to landing, in milliseconds, comes before a touch that its player saw later. Longer would let a changed browser hide behind its swings. */
+const STRIKES = 250;
 /** An attack out of a dash: the dash is its wind-up. quick: so many times as fast is this one swing. least: so long the dash goes on before the swing can begin. lasts: a press this long after the dash still counts. The last two are up to the browser, and all in milliseconds. */
 export const FROM_DASH = { quick: 1.5, least: 50, lasts: 200 };
 /** Where someone was in their combo as they dashed. The dash doesn't interrupt it: whoever strikes soon after goes on with the next blow. */
@@ -281,7 +283,7 @@ interface Hero {
   /** Where the last blow of those began. */
   began: { x: number; z: number };
   /** A blow on its way that is decided when it lands. */
-  blow: { at: number; dir: number; seen: number; weapon: Weapon; move: Weapon['moves'][number]; /** So many times as strong as usual. */ power?: number; /** What it does instead of a blow. */ run?: () => void; /** Where the pull of the swing has taken them by then, counted as Player.pulled. */ to?: readonly [number, number]; /** It lands at the end of a dash, and waits a little for the last steps of it. */ dashes?: boolean; /** It hits one after the other, see blade-way.ts. */ sweep?: Sweep } | null;
+  blow: { at: number; dir: number; seen: number; weapon: Weapon; move: Weapon['moves'][number]; /** So many times as strong as usual. */ power?: number; /** What it does instead of a blow. */ run?: () => void; /** A quick cut, which a dash doesn't break off. */ quick?: true; /** Where the pull of the swing has taken them by then, counted as Player.pulled. */ to?: readonly [number, number]; /** It lands at the end of a dash, and waits a little for the last steps of it. */ dashes?: boolean; /** It hits one after the other, see blade-way.ts. */ sweep?: Sweep } | null;
 }
 
 /** Something that isn't an imp but can be punched, such as a boss. Its place is read again at every punch. */
@@ -322,7 +324,7 @@ export const PAYS: ((adventure: Adventure, player: Player) => boolean)[] = [];
 export const PARRIES: ((adventure: Adventure, player: Player, foe: number, damage: number) => boolean)[] = [];
 
 /** still: it never pushes, however angry or beaten its enemy is. drag: it moves them just as far as it says, also heavy and angry ones. */
-export interface Blow { damage: number; stagger: number; push: number; still?: boolean; drag?: boolean }
+export interface Blow { damage: number; stagger: number; push: number; still?: boolean; drag?: boolean; /** Light ones that a hit usually throws only flinch, and go on. */ soft?: boolean }
 /** An explosion. `damage` is for what it hit first, and `near` for whatever else is within `blast` tiles. */
 export interface Blast extends Blow { near: number; blast: number }
 /** How far something is along a line this way, and how far beside it. */
@@ -342,7 +344,8 @@ class Fight {
     this.imps = new Imps(adventure, (p, imp) => this.canFight(p) && !isSpared(adventure, p, imp.target === p.id, this.hero(p).fought), (p, imp) => { this.hero(p).bites.push({ steps: MERCY + this.hero(p).late, x: p.x, z: p.z, dir: imp.dir, by: imp.kind, rank: imp.rank, imp: imp.id }); },
       (p, imp, damage, dir, push = HERO.knock) => this.hurt(p, damage, dir, push, imp.id),
       p => this.looks(p),
-      (by, imp, angle, hit) => this.hit(by, imp, angle, hit));
+      (by, imp, angle, hit) => this.hit(by, imp, angle, hit),
+      (p, seen) => { const { blow } = this.hero(p); return !!blow && !blow.run && blow.seen <= seen && blow.at - adventure.now < STRIKES; });
   }
 
   /** They swing at or hit something, so they don't rest for a while. */
@@ -544,6 +547,7 @@ class Fight {
   private breaksOff(player: Player, hero: Hero, now: number) {
     // Whoever the blade had nearly come to is still hit, from where they stood, so that nobody feels cheated of a swing that had begun to hit.
     const { blow } = hero;
+    if (blow?.quick) this.strike(player, blow.dir, now, blow.weapon, blow.move, (blow.to && this.by(player, blow.to)) || undefined);
     if (blow?.sweep?.met.size && blow.sweep.stood) this.strike(player, blow.dir, blow.seen + now - blow.at, blow.weapon, blow.move, blow.sweep.stood, blow.power, blow.sweep, blow.sweep.was + ONE_BY_ONE.near);
     // The browser says whether it was soon enough, so this only has to be no stricter.
     const chain = chainOf(hero.weapon, hero.quick), goesOn = hero.move >= 0 && hero.move < WEAPONS[hero.weapon].moves.length && now <= hero.free + chain + FINALE.waits + LATE;
@@ -583,7 +587,12 @@ class Fight {
         const blade = bladeOf(name, next);
         hero.blow = { at: now + (move.contact - into) / quick, dir, seen: seen + (move.contact - into) / quick, weapon, move, to: [...to], ...(blade && { sweep: { blade, ...sweepTime(blade, move.arc ?? weapon.arc), was: -Infinity, quick, met: new Map(), swing: null, stood: null } }) };
       }
-      else this.strike(player, dir, seen, weapon, move, this.by(player, to, out ? adventure.dashEnds(player) : player));
+      else {
+        // It is decided by where enemies are on their screen as the blade lands, not as they press: a Whirligill gets a whole tile further in between, so the browser showed hits that never counted.
+        const lands = seen + (move.contact - into) / quick;
+        if (lands <= now) this.strike(player, dir, lands, weapon, move, this.by(player, to, out ? adventure.dashEnds(player) : player));
+        else hero.blow = { at: lands, dir, seen: lands, weapon, move, to: [...to], quick: true };
+      }
     }
   }
   /** Where someone will be once the pull of their swing has taken them this far. Their steps come a moment after the blow. */
@@ -692,7 +701,7 @@ class Fight {
       return gap <= long + SLACK && (Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc + wide || gap < 0.14) ? [{ gap, hit: () => hit(false) }] : [];
     };
     [
-      ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => reached(imp, Imps.at(imp, when), kindOf(imp).target, tip => { this.hit(player, imp, dir, { ...blow, damage: harder(tip) }, false, calm); landed(imp, harder(tip), tip); })),
+      ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => { const at = Imps.seenBy(imp, player.id, when); return reached(imp, at, kindOf(imp).target, tip => { this.hit(player, imp, dir, { ...blow, damage: harder(tip) }, false, calm, { ...at, when }); landed(imp, harder(tip), tip); }); }),
       ...[...this.foes].filter(foe => !foe.aside).flatMap(foe => reached(foe, foe, foe.radius, tip => { foe.hit(player, harder(tip), dir, buildOf(adventure, player).slots.weapon?.ethereal ? 0 : move.stagger); landed(foe, harder(tip), tip); }, breadth(player, foe))),
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most - (sweep?.met.size ?? 0)).forEach(o => o.hit());
     for (const foe of [...this.foes]) if (foe.aside && reached(foe, foe, foe.radius, () => {}).length) foe.hit(player, blow.damage, dir, 0);
@@ -769,15 +778,15 @@ class Fight {
     return (adventure.gear ? grudgesOf(adventure).against(imp.id) ?? player : player).id;
   }
   /** far: with something thrown and not with what they hold. calm: it neither pushes an enemy nor stops it, as with fire and lightning. */
-  private hit(player: Player, imp: Imp, dir: number, move: Pick<Blow, 'damage' | 'push' | 'still' | 'drag'>, far = false, calm = false) {
+  private hit(player: Player, imp: Imp, dir: number, move: Pick<Blow, 'damage' | 'push' | 'still' | 'drag' | 'soft'>, far = false, calm = false, /** Where they saw it, and at which moment. */ saw?: { x: number; z: number; when: number }) {
     // Something that the same swing set off may have beaten it already.
     if (imp.state === 'dead' || imp.state === 'sprout') return;
     const { adventure } = this, had = imp.hp, key = adventure.key(player), unseen = (fedOf(player).hides ?? 0) > 1 && !imp.grazed?.has(key) && this.imps.unseen(imp, player);
     if (!far && !calm && !move.still && hasSpice(player, 'bellsquash')) move = { ...move, push: move.push * SPICE.springy };
     if (unseen) (imp.grazed ??= new Set()).add(key); else imp.hitBy.add(key);
-    if (calm && !kindOf(imp).takes && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move, far);
+    if (calm && !kindOf(imp).takes && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move, far, { by: player.id, ...saw });
     if (unseen && imp.hp > 0) imp.target = null; else { imp.hitBy.add(key); this.imps.turnTo(imp, this.mind(player, imp, had, far)); }
-    adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: round(dir), did: round(had - imp.hp), ...(far && { far }) });
+    adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: round(dir), did: round(had - imp.hp), ...(far && { far }), ...(imp.thrown?.at === adventure.now && { to: [round(imp.thrown.to.x), round(imp.thrown.to.z)], ms: imp.thrown.ms, ends: imp.thrown.at + imp.thrown.ms, ...(imp.thrown.flies && { flies: true }) }) });
     if (imp.hp === 0) this.ended(imp);
   }
   private beaten(player: Player, imp: Imp, did: number) {
