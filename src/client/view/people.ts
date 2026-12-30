@@ -81,18 +81,15 @@ export function between(a: Blade, b: Blade, t: number): Blade {
   return { yaw: both(a.yaw, b.yaw), elev: both(a.elev, b.elev), wrist: both(a.wrist, b.wrist), roll: both(a.roll, b.roll), far: both(a.far, b.far), loose: both(a.loose, b.loose),
     hands: { yaw: both(a.hands?.yaw, b.hands?.yaw), elev: both(a.hands?.elev, b.hands?.elev) }, second: { at: both(a.second?.at, b.second?.at), firm: both(a.second?.firm, b.second?.firm) } };
 }
-/** Where a sword is worn: across the back, with its grip behind the shoulder of the sword arm. It is so far behind them that it stays out of the hood, also as they walk and dash. */
-const WORN = { at: new THREE.Vector3(-12, 28.5, -12), turn: new THREE.Quaternion() };
-/** A longer one lies flatter, so that its point stays off the ground. */
-/** A spear lies across the back, held at its middle. */
-const WORN_SPEAR = { at: new THREE.Vector3(3, 17, -9.5), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.65)) };
-/** The Silver Staff and Ram's bow are longer than people are high, so on the back they lie flatter and higher up, with their lower end above the ground. */
-const WORN_STAFF = { at: new THREE.Vector3(10, 24, -9.5), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -1.1)) };
-const WORN_LONG = { at: new THREE.Vector3(-16, 28, -16.5), turn: new THREE.Quaternion() };
-for (const [worn, x, y, z] of [[WORN, 0.7, -0.71, -0.12], [WORN_LONG, 0.9, -0.44, -0.08]] as const) {
-  const down = new THREE.Vector3(x, y, z).normalize(), behind = new THREE.Vector3(0, 0, -1), side = new THREE.Vector3().crossVectors(down, behind).normalize();
-  worn.turn.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, down, new THREE.Vector3().crossVectors(side, down)));
+/** How something lies on the back. `at` is where the hand would hold it, and its last number is how far behind the middle of the body that is. */
+interface Lies { at: THREE.Vector3; turn: THREE.Quaternion }
+/** Slanted across the back. `down` points along the weapon from the grip, `roll` turns it around itself. */
+function slung(at: readonly [number, number, number], down: readonly [number, number, number], roll = 0): Lies {
+  const y = new THREE.Vector3(...down).normalize(), x = y.clone().cross(new THREE.Vector3(0, 0, -1)).normalize();
+  const turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)));
+  return { at: new THREE.Vector3(...at), turn: turn.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), roll)) };
 }
+const slanted = (at: readonly [number, number, number], x: number, y: number, z: number, faces = 0): Lies => ({ at: new THREE.Vector3(...at), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), faces)) });
 /** White light over a blade. push: how far it stands out from it, in the figure's own units. */
 function shining(push: number, side: THREE.Side): THREE.MeshBasicMaterial {
   const paint = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side });
@@ -310,14 +307,36 @@ const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ?
 const STRAPPED = { size: 1.12, out: 0.1, ahead: 0.09 };
 /** The Wooden Bow's string, in tiles from the hand: how far up and down it is tied, how far behind the hand it rests, and how far it is drawn. */
 export const STRING = { up: 0.58, back: 0.17, pull: 0.32, wide: 0.011 };
-/** How a bow lies on the back: slanted and flat against it, its upper end over the shoulder of the hand that takes it, and the string toward the neck. */
-const SLUNG = { at: new THREE.Vector3(-1.5, 18.2, -10), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, 0, 0.68, 'XYZ')).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)) };
-const SLUNG_LONG = { at: new THREE.Vector3(-6.8, 22, -10), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, 0, 0.95, 'XYZ')).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)) };
 /** The quiver hangs over the bow, with its mouth at the other shoulder, where the hand that draws takes its arrows. */
-const QUIVER = { at: new THREE.Vector3(1.4, 14.6, -13.6), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1, 0, -0.45, 'XYZ')), size: 0.86 };
-/** A shield lies on the back with its face outward. */
-const WORN_SHIELD = { at: new THREE.Vector3(0, 10.5, -10), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, Math.PI, 0, 'XYZ')) };
-const wornAt = (item: ItemId) => (kinOf(item) === 'acorn_shield' ? WORN_SHIELD : item === 'ramhorn_bow' ? SLUNG_LONG : kinOf(item) === 'willow_bow' ? SLUNG : item === 'storm_staff' ? WORN_STAFF : item === 'edelweiss_spear' ? WORN_SPEAR : kinOf(item) === 'greatsword' ? WORN_LONG : WORN);
+const QUIVER = { at: new THREE.Vector3(1.4, 14.6, -12.8), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1, 0, -0.45, 'XYZ')), size: 0.86 };
+/** The slant of whatever is as long as a sword: its grip behind the shoulder of the sword arm, beside the hood and not in it. */
+const SWORD = [0.877, -0.477, -0.048] as const, BIG = [1, -0.25, 0.05] as const;
+/**
+ * How each weapon lies on the back. It rests on the robe or the scarf with whatever part of it stands out the most, and so
+ * the thicker it is, the further back its middle is. All the depths were measured on the shapes themselves, so that each one sinks
+ * into the cloth by 0.3 of the figure's 42 units: less, and it seems to float behind them, more, and it shows through the robe as they walk.
+ */
+const LIES: Partial<Record<ItemId, Lies>> = {
+  thorn_sword: slung([-14, 27, -8.3], SWORD), moonsliver: slung([-14, 27, -8.3], SWORD), harvest_sickle: slung([-14, 27, -7.9], SWORD),
+  acorn_maul: slung([-14, 27, -11.4], SWORD), bellringer: slung([-14, 27, -12.6], SWORD), bloom_staff: slung([-14, 27, -7.7], SWORD), cloud_staff: slung([-14, 27, -8.2], SWORD),
+  // Longer ones lie flatter, so that their point stays off the ground.
+  greatsword: slung([-20, 27, -10.7], BIG, -0.25), frostfang: slung([-20, 27, -9.3], BIG, -0.25),
+  // Held at the middle. The Silver Staff and Ram's bow are longer than people are high.
+  edelweiss_spear: slanted([3, 17, -9.1], 0, 0, -0.65), storm_staff: slanted([10, 24, -8.8], 0, 0, -1.1),
+  // Bows are flat against the back, their upper end over the shoulder of the hand that takes them, and the string toward the neck.
+  willow_bow: slanted([-1.5, 18.2, -9.2], 0.12, 0, 0.68, Math.PI), ramhorn_bow: slanted([-6.8, 22, -8], 0.12, 0, 0.95, Math.PI),
+  // Shields have their face outward, and lean on the back so that their upper edge stays off the hood.
+  acorn_shield: slanted([0, 9.5, -8.3], -0.02, Math.PI, 0), silver_shield: slanted([0, 9.5, -7.8], -0.07, Math.PI, 0),
+};
+/** The Mushroom Sage and the Moonmoth have no scarf, so a weapon lies this much closer on them. */
+const BARE = 1.2, closer = new Map<Lies, Lies>();
+function wornAt(item: ItemId, wears = ''): Lies {
+  const lies = LIES[item] ?? LIES[kinOf(item) as ItemId] ?? LIES.thorn_sword!;
+  if (!/^(mushroom_sage|moonmoth)/.test(wears)) return lies;
+  let near = closer.get(lies);
+  if (!near) closer.set(lies, near = { at: lies.at.clone().setZ(lies.at.z + BARE), turn: lies.turn });
+  return near;
+}
 /** Where someone's string is held and where an arrow on it crosses the bow, from where they stand, as they were last drawn. */
 export const nocks = new Map<number, { nock: THREE.Vector3; grip: THREE.Vector3 }>();
 /** Where the heart of someone's Wooden Staff is, from where they stand on the ground, as they were last drawn. Only while it is in their hand. */
@@ -541,7 +560,7 @@ export class PeopleView {
     if (kinOf(item) === 'thorn_sword') this.paint(back, this.cover);
     for (const paint of paints) { const mesh = new THREE.Mesh(shape, paint); mesh.renderOrder = 3; shine.add(mesh); }
     shine.visible = false; joint.add(shine);
-    back.position.copy(wornAt(item).at); back.quaternion.copy(wornAt(item).turn);
+    const worn = wornAt(item); back.position.copy(worn.at); back.quaternion.copy(worn.turn);
     // The string is a part of the bow, so that it stays on it wherever the bow goes.
     const string = bends ? [0, 1].map(() => new THREE.Mesh(this.thread, this.twine)) : [];
     if (string.length) { joint.add(...string); bend(string, limbs, 0); }
@@ -850,7 +869,7 @@ export class PeopleView {
     }
   }
   /** Steps while walking. ahead and side: which way they go, seen from the way they look: 1, 0 is straight ahead and -1, 0 backwards. Standing still, they breathe and look around. Arms are put up for a fight. */
-  private pose({ up, parts, stride, sway, duck, held: thing, carried, quiver, shield, sleeve, bowSleeve }: Figure, time: number, held: Pose | null, drawn: number, ahead: number, side: number, guard: Person['shield']) {
+  private pose({ up, parts, stride, sway, duck, held: thing, carried, quiver, shield, sleeve, bowSleeve, wears }: Figure, time: number, held: Pose | null, drawn: number, ahead: number, side: number, guard: Person['shield']) {
     const { lean = 0, twist = 0, drop = 0, bend: folds = 0, hop = 0, stride: stance = 0, arms = [REST, REST], more, flies = 0 } = held ?? {}, set = stance * 4.5 * (1 - sway);
     const swing = Math.sin(stride) * sway, lift = Math.cos(stride) * sway, swings = GAITS.on ? -0.7 * CALM_WALK.arms : 0.4;
     // Sideways the feet close and open instead of passing each other, and they point a little that way.
@@ -893,7 +912,7 @@ export class PeopleView {
     }
     const bow = !!thing?.string.length, open = bow ? (more?.open ?? 0) * drawn : 0;
     parts.body.scale.set(1 + OPENS.chest * open, 1, 1 + OPENS.deep * open);
-    const worn = thing && wornAt(thing.item);
+    const worn = thing && wornAt(thing.item, wears);
     // The string can be taken a moment before the bow is all the way in front.
     const taken = clamp((drawn - 0.6) / 0.4);
     parts.armR.visible = true; if (sleeve && bowSleeve) { sleeve.group.visible = bowSleeve.group.visible = false; parts.armL.visible = true; }
