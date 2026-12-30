@@ -1,6 +1,7 @@
 // Where wild enemies live. Homes are spread evenly over the whole land, a little by chance, and each kind has its own habits
 // (`forest` and `hollow` in kinds/). Nothing here is saved: after a restart the homes are somewhere else.
 // Only homes near people are lived in. The others wait, so a big land costs no more than a small one.
+import { campAt } from '../camps-land';
 import { hasReached, isIntro, isOnOwn, needsImps } from './guide-steps';
 import type { Adventure } from '../adventure';
 import { climbAt, CLIMB_SHRINES } from '../climb';
@@ -59,6 +60,8 @@ export const DENS = {
   soon: 12_000, again: 3000, from: 11, to: 20,
   /** How far those who live together are from the middle. */
   beside: 1.4,
+  /** From the ground of a camp (camps-world.ts). */
+  camps: 12,
 } as const;
 /** On the mountain, in its own tiles (`u` and `v` in rules/mountain.ts). Few live there, so that there is quiet ground between them. */
 const MOUNTAIN = {
@@ -172,6 +175,7 @@ export class Dens {
     if (map.boss && far(at, map.boss) < DENS.boss) return false;
     if (map.arena && far(at, map.arena) < map.arena.radius + DENS.arena) return false;
     if (map.mantis && far(at, map.mantis) < map.mantis.radius + DENS.arena) return false;
+    if (map.camps && campAt(map, at.x, at.z, DENS.camps)) return false;
     if (keyChest && far(at, keyChest) < DENS.chest) return false;
     // In a clearing. The camera looks from the south, so trees there would hide the fight.
     const cx = at.x >> 3, cz = at.z >> 3;

@@ -9,7 +9,7 @@ import { toGrove } from '../src/rules/features/grove';
 import { gardenAt, gardensIn } from '../src/rules/features/imps';
 import { nextNight, phaseAt, ROUND_MS } from '../src/rules/daytime';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
-import { LANDS, WORLDS } from '../src/rules/lands';
+import { LANDS, WORLDS, STAYED } from '../src/rules/lands';
 import type { Player } from '../src/rules/world';
 import { World } from '../src/rules/world';
 
@@ -105,12 +105,12 @@ it('a half beaten camp is whole again once night falls, but never where somebody
 }, 60_000);
 
 it('the villages of the imps stand only in worlds that began with them, and an older world keeps its camps and all their homes', () => {
-  const keep = () => {}, map = LANDS[WORLDS.divided](), begun = (notes: [string, true][]) => {
+  const keep = () => {}, begun = (notes: [string, true][], map = LANDS[WORLDS.divided]()) => {
     let n = 9;
     const adventure = new Adventure(new World(map), { ...structuredClone(NEW_ADVENTURE), notes }, { now: () => 1e12, random: () => (n = (n * 16807) % 2147483647) / 2147483647, cleared: keep, tell: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, true, true);
     return { homes: densOf(adventure).finish().all.filter(d => d.region?.id === 'camp'), huts: adventure.thingsOf('landmark').filter(t => t.state.look === 'hut').length };
   };
-  const now = begun([]), before = begun([['regions:camp', true], ['regions:camp2', true]]);
+  const now = begun([]), before = begun([['regions:camp', true], ['regions:camp2', true]], LANDS[STAYED]());
   expect(now.huts).toBeGreaterThan(1); expect(now.homes.length).toBeGreaterThan(2); expect(now.homes.every(d => d.stays)).toBe(true);
   expect(before.huts).toBe(0); expect(before.homes.length).toBeGreaterThan(3); expect(before.homes.some(d => d.stays)).toBe(false);
 }, 60_000);

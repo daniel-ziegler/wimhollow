@@ -19,7 +19,7 @@ import { reachOf } from './puzzle-board';
 import { reactsOf } from './reacts';
 import { isFrom } from './kinds/ranks';
 import { ALL_GARDENS } from './puzzle-places';
-import { wayAround } from './way';
+import { straight, wayAround } from './way';
 import { holdTurn, looksAway, turnsSlowly } from './kinds/turning';
 import { far } from '../numbers';
 import { isHome } from '../homes';
@@ -101,6 +101,8 @@ export interface Imp {
   numb?: number;
   /** It does nothing of its own, for looking at blows (situation.ts). */
   rests?: boolean;
+  /** Goes around whatever is between it and whom it chases, such as up the stairs of a camp on a hill. Others run straight at them. */
+  climbs?: boolean;
   /** How long it is stunned, and when it can be stunned again. */
   stun: { ms: number; again: number; /** When the last one ended, or will. */ over: number };
   /** Where it walks to get around something on the way home, and until when. */
@@ -545,6 +547,7 @@ export class Imps {
         const via = who && (imp.orders?.around?.(imp, who) ?? null);
         const at = via ?? who ?? goal!, gap = far(imp, at), reach = via ? via.reach : who ? own.range : imp.orders!.reach ?? 1.6;
         if (gap < 0.15) { slow(12); break; }
+        if (imp.climbs && !straight(this.adventure.land, imp, at)) { this.walkTo(imp, at, 18, own.speed); break; }
         turn(this.around(imp, to(at), gap), 9);
         const crowd = who && !via ? [...this.all.values()].filter(o => o !== imp && o.kind === imp.kind && o.target === who.id && (o.state === 'wind' || o.state === 'pounce')).length : 0;
         if (gap < reach && t > 300) {
