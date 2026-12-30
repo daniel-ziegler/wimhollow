@@ -17,21 +17,22 @@ const PACKS: readonly string[] = ['down', 'down2', 'spin', 'caps'];
 /** Who joins whom, in the order they come, the leader first. A smaller camp has only the first of them. */
 type Crews = readonly (readonly ImpKind[])[];
 const CREWS: { readonly [K in ImpKind]: { readonly forest?: Crews; readonly hollow?: Crews; readonly mountain?: Crews } } = {
+  // A Healer imp takes the place of one imp here and there, and never comes twice in one camp.
   // Honey holds people where the imps slash, and cubs run down whoever backs away from a Thistlurk. Never more than one Snare imp, or its nets are all there is.
-  imp: { forest: [['imp', 'hive', 'imp', 'imp', 'imp'], ['imp', 'cub', 'imp', 'imp', 'thistlurk'], ['imp', 'imp', 'netter', 'imp', 'imp']], hollow: [['imp', 'totter', 'imp', 'imp', 'imp'], ['imp', 'imp', 'netter', 'imp', 'totter']] },
-  cub: { forest: [['cub', 'imp', 'imp', 'cub', 'imp'], ['cub', 'hive', 'cub', 'thistlurk', 'hive']] },
+  imp: { forest: [['imp', 'hive', 'mender', 'imp', 'imp'], ['imp', 'cub', 'imp', 'imp', 'thistlurk'], ['imp', 'imp', 'netter', 'imp', 'imp']], hollow: [['imp', 'totter', 'mender', 'imp', 'imp'], ['imp', 'imp', 'netter', 'imp', 'totter']] },
+  cub: { forest: [['cub', 'imp', 'mender', 'cub', 'imp'], ['cub', 'hive', 'cub', 'thistlurk', 'hive']] },
   thistlurk: { forest: [['thistlurk', 'imp', 'imp', 'cub', 'imp'], ['thistlurk', 'hive', 'cub', 'thistlurk', 'hive']] },
   hive: { forest: [['hive', 'imp', 'imp', 'hive', 'imp'], ['hive', 'cub', 'thistlurk', 'imp', 'hive']] },
   // The tops use the room that a slam or a cloud leaves. More than one of them is hard for somebody alone, so imps come first.
-  totter: { forest: [['totter', 'imp', 'imp', 'imp', 'totter']], hollow: [['totter', 'whirl', 'imp', 'imp', 'whirl'], ['totter', 'imp', 'imp', 'imp', 'totter']] },
+  totter: { forest: [['totter', 'imp', 'imp', 'imp', 'totter']], hollow: [['totter', 'whirl', 'imp', 'imp', 'whirl'], ['totter', 'imp', 'mender', 'imp', 'totter']] },
   whirl: { forest: [['whirl', 'imp', 'whirl', 'imp', 'imp']], hollow: [['whirl', 'imp', 'totter', 'imp', 'whirl'], ['whirl', 'totter', 'imp', 'imp', 'whirl']] },
   bellstilt: { hollow: [['bellstilt', 'whirl', 'imp', 'imp', 'totter'], ['bellstilt', 'imp', 'imp', 'whirl', 'imp']] },
   // The horn blows its blast off the stones and off the Grumpeak, so the two are together in most camps. The imps keep people busy meanwhile.
-  oompaw: { mountain: [['oompaw', 'moletain', 'imp', 'imp', 'imp'], ['oompaw', 'moletain', 'imp', 'moletain', 'imp'], ['oompaw', 'imp', 'imp', 'imp', 'imp']] },
-  moletain: { mountain: [['moletain', 'oompaw', 'imp', 'imp', 'imp'], ['moletain', 'oompaw', 'imp', 'imp', 'oompaw'], ['moletain', 'imp', 'imp', 'imp', 'imp']] },
+  oompaw: { mountain: [['oompaw', 'moletain', 'imp', 'imp', 'imp'], ['oompaw', 'moletain', 'imp', 'moletain', 'imp'], ['oompaw', 'imp', 'mender', 'imp', 'imp']] },
+  moletain: { mountain: [['moletain', 'oompaw', 'imp', 'imp', 'imp'], ['moletain', 'oompaw', 'imp', 'imp', 'oompaw'], ['moletain', 'imp', 'mender', 'imp', 'imp']] },
   fleecer: { mountain: [['fleecer', 'imp', 'imp', 'fleecer', 'imp'], ['fleecer', 'oompaw', 'imp', 'imp', 'imp']] },
   // It leads nobody.
-  netter: {},
+  netter: {}, mender: {},
 };
 
 /** Who lives in this home, or null for a pack of its own kind. way: tiles from the start. room: how much there is around it, as `roomAt` says. */

@@ -192,14 +192,14 @@ export const inkGhost = (color: number, extra: THREE.ShaderMaterialParameters, f
   paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uFrom: { value: from } };
   return paint;
 };
-/** Around a figure in one color, but only where something hides it, because out in the open creatures have only their soft line. Draw it after `inkGhost` with `HIDDEN`, which marks the inside. */
+/** Around a figure in one color, but only where something hides it, because out in the open creatures have only their soft line. Draw it after `inkGhost` with `HIDDEN`, which marks the inside. from: nothing shows below this height, because grass always hides a little there. */
 export const HIDDEN = 8;
-export const inkHalo = (color: number, wide: number) => {
+export const inkHalo = (color: number, wide: number, from = 0.1) => {
   const paint = make(/* glsl */`in vec3 aOut; uniform float uWide; out float vUp;
 void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*uWide*step(.1, dot(aOut, aOut)); vUp = w.y; gl_Position = projectionMatrix*viewMatrix*w; }`,
-    /* glsl */`in float vUp; uniform vec3 uColor; void main() { if (vUp < .1) discard; o = vec4(screen(uColor), 1.); }`, { side: THREE.BackSide, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth,
+    /* glsl */`in float vUp; uniform vec3 uColor; uniform float uFrom; void main() { if (vUp < uFrom) discard; o = vec4(screen(uColor), uFrom > .2 ? min(1., (vUp - uFrom)*3.) : 1.); }`, { side: THREE.BackSide, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth,
       stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | PERSON | HIDDEN, stencilWriteMask: 0, stencilFunc: THREE.EqualStencilFunc });
-  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uWide: { value: wide } };
+  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uWide: { value: wide }, uFrom: { value: from } };
   return paint;
 };
 /** One clear color over a whole figure for a moment, when it is hit. Each figure has its own, and sets `opacity` in uFlash. It is drawn just in front of the figure itself. */
