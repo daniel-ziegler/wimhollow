@@ -15,7 +15,7 @@ import { COLORS } from '../palette';
 import { bare, join, put } from '../shapes';
 import { closing, wayDone } from './closer-strip';
 import type { Strip } from './figures';
-import { CLOSERS, wayIn, withoutWay } from '../../../rules/features/kinds/closers';
+import { CLOSERS, withoutWay } from '../../../rules/features/kinds/closers';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const { pinks, woods } = COLORS, CREAM = 0xfff0d4, SKIN = 0xf3dcc0, BLUSH = 0xec86aa;
@@ -135,6 +135,8 @@ export class TotterFigure {
   private readonly flash = flashOf(COLORS.golds[3]);
   private readonly all = LOOKS.map((_, i) => new Mushroom(i, this.flash));
   private stride = 0; private form = 0;
+  /** When it came down from its jump. */
+  private landed = -1e9; private jumped = false;
 
   constructor() { this.group.add(...this.all.map(m => m.group)); }
   get bare() { return this.all.flatMap(m => Object.values(m.faces)); }
@@ -149,7 +151,7 @@ export class TotterFigure {
   get core(): Core { const there = this.all.filter(m => m.group.visible), m = there[there.length >> 1] ?? this.all[0]!; return { on: m.group, at: [0, m.r * 0.9, 0], wide: m.r * 0.9 }; }
 
   pose(imp: SeenImp, now: number, seconds: number) {
-    const { state, t } = imp, form = withoutWay(imp.form), rolls = closing(imp), time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), sp = clamp(imp.speed / TOTTER.speed), inside = mushroomsIn(form), n = inside.length;
+    const { state, t } = imp, form = withoutWay(imp.form), jumps = closing(imp), time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), sp = clamp(imp.speed / TOTTER.speed), inside = mushroomsIn(form), n = inside.length;
     if (this.form !== form) { for (const i of inside) if (this.form && !(this.form & (1 << i))) this.all[i]!.joined = now; this.form = form; }
     this.stride += imp.speed * seconds * 5;
     const { sweeps, wind, bounce, late, tired, long, fall, down } = slamOf(form, imp.gear, 1, afterSlams(imp));
@@ -157,7 +159,16 @@ export class TotterFigure {
     // The tower: lean is -1 when it is drawn back, 1 when it lies on the ground.
     let lean = 0.05 * sp, tall = 1 + Math.sin(time * 2.4) * 0.02 * (1 - sp), y = Math.abs(Math.sin(this.stride)) * 0.05 * sp, shake = 0, up = 0.9, mood: Mood = 'angry', reach = 0, tossed = 0;
     const sway = (k: number) => Math.sin(this.stride + k * 0.9) * 0.1 * sp + Math.sin(time * 2 + k) * 0.035;
-    switch (rolls ? 'chase' : state) {
+    const squeezes = state === 'crouch', since = now - this.landed;
+    if (jumps) { this.jumped = state === 'spring'; } else if (this.jumped) { this.jumped = false; this.landed = now; }
+    switch (jumps ? 'jump' : state) {
+      // For whoever shoots at it: it squeezes itself together until it trembles, shoots up and forward, and comes down with all it has.
+      case 'jump': {
+        const q = squeezes ? clamp(t / CLOSERS.totter.wind) : wayDone(imp), e = smooth(clamp(q * 1.25));
+        if (squeezes) { tall = 1 - 0.5 * e; shake = Math.sin(now * 0.1) * 0.03 * q; lean = -0.12 * e; up = 0.9 - 0.9 * e; }
+        else { const falls = clamp((q - 0.72) / 0.28); y = 4 * q * (1 - q) * 2.9; tall = 1 + 0.42 * Math.exp(-q * 3) + 0.12 * falls; lean = 0.2 * Math.sin(q * Math.PI); up = 1.5; mood = 'slam'; }
+        break;
+      }
       case 'wind': { const q = clamp(t / wind), e = out3(clamp(q * 1.7)); lean = -e; tall = 1 - 0.09 * e; shake = Math.sin(now * 0.09) * 0.025 * q; up = 1.3; break; }
       case 'bounce': { const q = clamp(t / (bounce * 0.62)), e = out3(q); lean = mix(1, -0.9, e); reach = 1 - e; y = Math.sin(q * Math.PI) * 0.34; tall = 1 + 0.12 * Math.sin(q * Math.PI); up = 1.3; break; }
       // The second slam comes late: the tower holds back and trembles, until the cap it threw up is down again.
@@ -173,9 +184,10 @@ export class TotterFigure {
       case 'hurt': { const e = reacts.bend * (1 - smooth(clamp(t / TOTTER.hurt))); lean = -0.7 * e; shake = Math.sin(t / 45) * 0.12 * e; mood = 'sore'; break; }
     }
     const apart = state === 'idle' || state === 'sprout', dead = state === 'dead', gone = clamp(t / 420), grown = state === 'sprout' ? out3(clamp(t / TOTTER.sprout)) : 1;
-    if ((sinceHit < 0.25 || imp.wince) && state !== 'pounce' && state !== 'wind' && state !== 'bounce' && state !== 'crouch') mood = 'sore';
+    if ((sinceHit < 0.25 || imp.wince) && state !== 'pounce' && state !== 'wind' && state !== 'bounce' && state !== 'crouch' && state !== 'spring') mood = 'sore';
     const nudge = 0.1 * reacts.jerk * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
     tall *= 1 + springOf(imp.kind, sinceHit, 0.16);
+    if (since < 420 && !dead) { tall *= 1 - 0.5 * Math.exp(-since / 120) * Math.cos(since / 62); mood = 'slam'; }
 
     this.group.visible = !(dead && t > 420);
     this.group.position.set(imp.x + Math.sin(imp.hitDir) * nudge, 0, imp.z + Math.cos(imp.hitDir) * nudge);
@@ -185,8 +197,6 @@ export class TotterFigure {
     const high = inside.reduce((sum, i, k) => sum + LOOKS[i]!.r * (k === n - 1 ? HIGH : STANDS), 0);
     const at = new THREE.Vector3(0, y, Math.max(0, long + 0.4 - high * 1.2) * reach), turn = new THREE.Euler(0, 0, 0, 'YXZ'), step = new THREE.Vector3();
     let roll = 0;
-    // For whoever shoots at it: they hold on to each other's feet, all caps outside, and roll like a wheel.
-    const inner = 0.12 + 0.06 * n, tyre = inner + 0.5, curl = !rolls ? 0 : state === 'spring' ? 1 : smooth(clamp(t / (CLOSERS.totter.wind * 0.7))), turned = state === 'spring' ? wayIn(imp.form) * wayDone(imp) / tyre : -0.7 * curl;
     this.all.forEach((m, i) => {
       const k = inside.indexOf(i), { r } = LOOKS[i]!;
       m.group.visible = k >= 0;
@@ -204,7 +214,6 @@ export class TotterFigure {
       let place = apart ? loose : tower, face = apart ? 'play' as const : mood;
       // They jump up one after another. So does one that comes back.
       const climb = state === 'gather' ? clamp((t - k * 400 / Math.max(2, n - 1)) / (TROUPE.gather - 2 * 200 - 30)) : clamp((now - m.joined) / 260);
-      if (curl) { const a = turned + (n - 1 - k) * Math.PI * 2 / n, hops = state === 'spring' ? Math.abs(Math.sin(turned * n / 2)) * 0.05 : Math.sin(curl * Math.PI) * 0.35; place = { ...tower, x: tower.x * (1 - curl), y: mix(tower.y, tyre + Math.cos(a) * inner, curl) + hops, z: mix(tower.z, Math.sin(a) * inner, curl), pitch: mix(tower.pitch, a, curl), roll: tower.roll * (1 - curl), yaw: 0, arms: 1.2 }; face = 'slam'; }
       if (climb < 1 && !apart && !dead) { const e = smooth(climb), from = state === 'gather' ? loose : { ...loose, x: 0.85, z: -0.2 }; place = { ...tower, x: mix(from.x, tower.x, e), y: mix(from.y, tower.y, e) + Math.sin(climb * Math.PI) * (0.3 + 0.2 * k), z: mix(from.z, tower.z, e), yaw: mix(from.yaw, 0, e), pitch: tower.pitch * e, roll: tower.roll * e, arms: 1.2, feet: climb < 0.9 || k === 0 }; }
       if (state === 'tumble') {
         // Head over heels, and then it sits there and sees stars.

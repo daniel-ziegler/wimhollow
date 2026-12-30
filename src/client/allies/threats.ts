@@ -62,7 +62,7 @@ export function strikeOf(imp: Imp, now: number): Strike | null {
   const closer = memory.closing ? closerOf(imp.kind) : null;
   if (closer) {
     const long = wayIn(form), flies = flightOf(closer, form), lands = state === 'crouch' ? after(closer.wind) + flies : imp.since + flies;
-    return imp.kind === 'imp' ? spot(ahead(at, dir, state === 'crouch' ? long : 0.5), closer.wide * size, lands) : lane(long + 0.5, closer.wide * size, state === 'crouch' ? after(closer.wind) : now);
+    return imp.kind === 'imp' || imp.kind === 'totter' ? spot(ahead(at, dir, state === 'crouch' ? long : long * Math.max(0, imp.since + flies - now) / flies), closer.wide * size * reach, lands) : lane(long + 0.5, closer.wide * size, state === 'crouch' ? after(closer.wind) : now);
   }
   switch (imp.kind) {
     case 'imp': {

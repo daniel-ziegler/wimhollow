@@ -77,9 +77,12 @@ export class ThistlurkFigure extends Beast {
         break;
       }
       case 'slash': spread = 1.08; tilt = -Math.PI / 2 + 0.12; high = STANDS - 0.06 + 0.1 * hump(t / LURK.whirl); spin = -1.6 + t * 0.045; look = 'cross'; hot = 0.15; rush = 40; break;
-      // For whoever shoots at it, the same from much further away: it winds itself up longer, and spins faster and faster.
-      case 'crouch': { const C = CLOSERS.thistlurk, e = out3(clamp(t / (C.wind - C.lock))), held = t > C.wind - C.lock; spread = 1.05 * e; tilt = mix(-0.4, -Math.PI / 2 + 0.12, smooth(e)); high = STANDS - 0.16 * e; spin = -3.2 * e; look = 'cross'; hot = held ? 0.45 : 0.12 * e; roll = held ? 0 : Math.sin(t * 0.05) * 0.06; rush = 22; break; }
-      case 'spring': spread = 1.08; tilt = -Math.PI / 2 + 0.12; high = STANDS - 0.02 + 0.1 * hump(wayDone(imp)); spin = -3.2 + t * 0.045; look = 'cross'; hot = 0.15; rush = 40; break;
+      // For whoever shoots at it, the same from much further away: it winds itself up for long, tighter and tighter, and then it is a blur.
+      case 'crouch': {
+        const C = CLOSERS.thistlurk, q = clamp(t / (C.wind - C.lock)), e = out3(clamp(q * 1.6)), held = q >= 1;
+        spread = 1.05 * e - 0.45 * q * q; tilt = mix(-0.4, -Math.PI / 2 + 0.12, smooth(e)); high = STANDS - 0.1 * e - 0.14 * q; spin = -9.5 * q * q; look = 'cross'; hot = held ? 0.55 : 0.4 * q * q; squat = 1 - 0.14 * q; roll = held ? 0 : Math.sin(t * 0.07) * 0.1 * q; rush = 22; break;
+      }
+      case 'spring': spread = 1.2; tilt = -Math.PI / 2 + 0.2; high = STANDS + 0.02 + 0.08 * hump(wayDone(imp)); spin = -9.5 + t * 0.085; look = 'cross'; hot = 0.3; rush = 60; break;
       case 'tired': { const w = 1 - smooth(clamp((t - LURK.rest + 250) / 250)); spread = mix(0.95, 1.32, w); tilt = -0.5 + 0.12 * w; high = STANDS - 0.07 * w + Math.sin(time * 12) * 0.012 * w; roll = Math.sin(t * 0.006) * 0.14 * w; look = w > 0.3 ? 'ouch' : 'calm'; break; }
       case 'dizzy': { const w = clamp(t / 120); spread = 1.45; tilt = -0.35 + 0.1 * Math.sin(time * 5); high = STANDS + 0.22 * hump(t / 260) - 0.06 * w; roll = Math.sin(time * 6) * 0.2; look = 'ouch'; rush = 30; break; }
       case 'hurt': { const e = reacts.bend * (1 - smooth(clamp(t / THISTLURK.hurt))); spread = 1.2; tilt = -0.4 - 0.5 * e; high += 0.1 * e; look = 'ouch'; rush = 30; break; }
