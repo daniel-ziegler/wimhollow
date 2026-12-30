@@ -11,6 +11,7 @@ import { isOnOwn } from './guide-steps';
 import { isMistCleared } from './mist';
 import { besideStone } from './revive';
 import { besideTrader } from './trader';
+import { clearViews, waystoneGround } from './views';
 
 /** To one person: which they know, which they have bought, and whether Ondalo has those on the mountain yet, and whether it told them how its own takes them back. `went`: they have just been taken to one. `stays`: they asked for that and can't go now. */
 export type WaystoneNews = { lit: WaystoneId[]; bought: WaystoneId[]; mountain: boolean; told: boolean } | { stays: true } | Travels;
@@ -127,6 +128,7 @@ export const waystones: Feature = {
       for (const [dx, dz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]] as const) adventure.clearGround(at.x + dx, at.z + dz);
       adventure.add('waystone', at.x, at.z, { stone: id });
     }
+    clearViews(adventure, waystoneGround(adventure));
   },
   joined(adventure, player) { if (hasWaystones(adventure.land.map)) tell(adventure, player); },
   left(adventure, player) { worldOf(adventure).going.delete(player); worldOf(adventure).people.delete(adventure.key(player)); },
