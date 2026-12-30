@@ -30,6 +30,7 @@ import { FIERCE, useFierce } from '../../../rules/features/bosses/bellwether';
 import { FIERCE_STARTS, guardKnobs, fierceFor, fierceKnobs, fierceMoved, fierceText, fierceWords, readFierce } from './fierce-knobs';
 import { crowdFor as groupFor, crowdKnobs, crowdMoved, crowdTextOf, crowdWords, readCrowd, STARTS } from './crowd-knobs';
 import { DREAD, useDread } from '../../../rules/features/kinds/dread';
+import { CHARM, CHARMS } from '../../view/features/charm';
 import { ELITES, dreadFor, dreadKnobs, dreadMoved, dreadText, dreadWords, readDread } from './dread-knobs';
 import { LARGE_STARTS, largeFor, largeKnobs, largeMoved, largeText, largeWords, readLarge } from './large-knobs';
 import { readThread, threadKnobs, threadMoved, threadMoves, threadWords } from './thread-knobs';
@@ -427,7 +428,7 @@ export function feelPage(app: App) {
   fights.append(spreadKnobs(remember, tiers => { const kind = kinds[Math.floor(Math.random() * kinds.length)]!; meet({ ...crowd, foes: tiers.map(rank => ({ kind, rank })), boss: null }); }).element);
   fresh.after(remadeKnobs('all', remember));
   const elites = row('Meet the Elite of', ...ELITES.map(kind => pressed(button(plainOf(kind).one, () => { useDread(true); meet(crowdOf(`${kind}.elite,imp.veteran*2`)!); }), () => crowd.foes[0]?.kind === kind))).part;
-  const scarier = dreadKnobs(remember, elites, row('Elites and above', ...([['Scarier', true], ['As in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { useDread(on); meet(crowd); }), () => DREAD.on === on))).part); scarier.open = true;
+  const scarier = dreadKnobs(remember, elites, row('Elites and above', ...([['Scarier', true], ['As in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { useDread(on); meet(crowd); }), () => DREAD.on === on))).part, row('Light around the Bellstilt’s petals', ...CHARMS.map((says, i) => pressed(button(says, () => { CHARM.look = i; remember(); }), () => CHARM.look === i))).part); scarier.open = true;
   const howCrowd = () => row('In which world', ...([['Multiplayer: harder', true], ['Solo: as in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { CROWD.on = on; meet({ ...crowdOf('wartlock')! }); }), () => CROWD.on === on && crowd.boss === 'wartlock'))).part;
   // In a section of its own as well, because two of the three only come after a while.
   const starts = row('Start one now', ...STARTS.map(([says, act]) => button(says, () => { if (!CROWD.on || crowd.boss !== 'wartlock') { CROWD.on = true; meet({ ...crowdOf('wartlock')! }); } CROWD.next = act; }))).part;

@@ -97,7 +97,7 @@ export function coatFor(kind: ImpKind, rank: number, figure: Figure) {
   if (tier === 'grunt') return;
   const faces = new Set<THREE.Object3D>(), meshes: THREE.Mesh[] = [], coat = COATS[kind][tier];
   figure.group.traverse(o => { if (o instanceof THREE.Mesh && !faces.has(o) && o.geometry.hasAttribute('color')) meshes.push(o); });
-  if ('swaps' in coat) { swap(meshes, `${kind} ${tier}`, coat.swaps); return; }
+  if ('swaps' in coat) { swap(meshes, `${kind} ${tier}`, coat.swaps); figure.coated?.(tier); return; }
   const [main1, main2, white] = coat, colors = main2 === undefined ? [main1] : [main1, main2], snow = white === undefined ? null : new THREE.Color(white);
   for (const face of figure.bare ?? []) face.traverse(o => faces.add(o));
   const main = mainOf(kind, colors.length, new Set(meshes.map(m => m.geometry)));

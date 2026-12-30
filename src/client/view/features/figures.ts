@@ -4,6 +4,7 @@ import type * as THREE from 'three';
 import { BODIES } from '../../makings/matter';
 import { kindOf, LAB_ONLY, type ImpKind } from '../../../rules/features/kinds';
 import { REMADE } from '../../../rules/features/kinds/remade';
+import type { TierId } from '../../../rules/features/kinds/ranks';
 import { windOf } from '../../../rules/features/imps';
 import { clamp } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
@@ -45,6 +46,8 @@ export interface Figure {
   readonly steps?: readonly Walker[];
   /** Its faces, which stay clear when something else covers the body. */
   readonly bare?: readonly THREE.Object3D[];
+  /** Told which step of the ladder it is on, for a figure that has tones of its own for each. */
+  coated?(tier: TierId): void;
   /** Where the looks of a step grow, once for each body. */
   readonly spots: readonly Spots[];
   /** Where arrows and knives stick. */

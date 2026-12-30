@@ -13,6 +13,8 @@ import { tube as bent } from '../model';
 import { flashOf, litPart } from './lit';
 import { COLORS } from '../palette';
 import { bare, join } from '../shapes';
+import { soft, times, toward, type Corner, type Tones } from '../soft';
+import type { TierId } from '../../../rules/features/kinds/ranks';
 import type { Figure } from './figures';
 import { smooth } from '../../../rules/numbers';
 
@@ -60,16 +62,27 @@ function face(mood: Mood) {
   ]);
 }
 
-function shapes() {
-  const around = (count: number) => Array.from({ length: count }, (_, i) => i / count * TAU);
-  const bell = join([
+const around = (count: number) => Array.from({ length: count }, (_, i) => i / count * TAU);
+/** The tones of the bell and of the small ones on its legs, for each step of the ladder: in the shade, itself, and at the tips of its petals. */
+export const BELL_TONES: { readonly [T in Exclude<TierId, 'grunt'>]: Tones } = { scrapper: [0x2f6fae, 0x5aa8e0, 0xb4e0f6], veteran: [0x2450a0, 0x3a78d8, 0x92bdf6], elite: [0x3b3a9e, 0x6d63d2, 0xc3b0f4], master: [0x8a90d0, 0xdfe6ff, 0xffffff], champion: [0x20204c, 0x3a3a80, 0xf0d860] };
+/** The shade right under its leaves, and light tips. from and to: how far below its top the light begins, and is full. */
+export const bellPaint = (pale: number, tall: number, from: number, to: number, much: number) => { const edge = new THREE.Color(pale); return (c: Corner) => { const y = -c.p.y / tall; toward(c, edge, much * smooth(clamp((y - from) / (to - from)))); times(c, 1 - 0.24 * (1 - clamp(y / 0.42))); }; };
+/** The bell itself. A Grunt's is in one color, and those above it have tones, which show how round it is. */
+function bellOf(tones: Tones | null) {
+  const deep = tones?.[0] ?? DEEP, outside = (shape: THREE.BufferGeometry) => { const all = piece(shape, tones?.[1] ?? PETAL); return tones ? soft(all, tones, bellPaint(tones[2], 1, 0.62, 1.12, 0.8)) : all; };
+  return join([
     // Closed at the rim, or the petals would have no ink line there. The deeper blue lies just inside.
-    piece(petals([[0, -0.2], [0.3, -0.26], [0.44, -0.62], [0.53, -0.83], [0.67, -0.985], [0.7, -0.98], [0.58, -0.84], [0.5, -0.64], [0.47, -0.4], [0.4, -0.16], [0.24, 0.02], [0, 0.07]]), PETAL), bare(piece(petals([[0, -0.25], [0.28, -0.3], [0.42, -0.62], [0.51, -0.84], [0.65, -0.985]]), DEEP)),
-    ...around(6).slice(1).map(a => bare(piece(tube(([[0.42, -0.16], [0.5, -0.42], [0.54, -0.65], [0.68, -0.88]] as const).map(([r, y]) => [Math.sin(a) * r, y, Math.cos(a) * r] as const), t => 0.017 * (1.2 - t), 12, 5), DEEP))),
+    outside(petals([[0, -0.2], [0.3, -0.26], [0.44, -0.62], [0.53, -0.83], [0.67, -0.985], [0.7, -0.98], [0.58, -0.84], [0.5, -0.64], [0.47, -0.4], [0.4, -0.16], [0.24, 0.02], [0, 0.07]])), bare(piece(petals([[0, -0.25], [0.28, -0.3], [0.42, -0.62], [0.51, -0.84], [0.65, -0.985]]), deep)),
+    ...around(6).slice(1).map(a => bare(piece(tube(([[0.42, -0.16], [0.5, -0.42], [0.54, -0.65], [0.68, -0.88]] as const).map(([r, y]) => [Math.sin(a) * r, y, Math.cos(a) * r] as const), t => 0.017 * (1.2 - t), 12, 5), deep))),
     // The crown of leaves leaves the face free.
     ...around(7).map(a => { const front = Math.cos(a) > 0.4; return piece(petal(6), LEAVES, [Math.sin(a) * 0.08, 0.06, Math.cos(a) * 0.08], [front ? 1.75 : 1.95, a, 0], [0.1, front ? 0.34 : 0.46, 0.035]); }),
     bare(piece(ball(), PALE, [-0.3, -0.12, 0.2], [-0.6, -0.9, 0], [0.05, 0.09, 0.03])),
   ]);
+}
+const dressed = new Map<TierId, THREE.BufferGeometry>();
+
+function shapes() {
+  const bell = bellOf(null);
   const clapper = join([piece(tube([[0, -0.4, 0], [0.01, -0.7, 0.03], [0.03, -0.98, 0.06]], () => 0.03, 6, 8), golds[0]), piece(ball(), golds[1], [0.03, -1.1, 0.07], FLAT, [0.17, 0.19, 0.17]), bare(piece(ball(), golds[3], [-0.03, -1.02, 0.21], FLAT, [0.04, 0.05, 0.02]))]);
   // Where the stilts meet, with a curl that stands straight up, clear of all three.
   const knot = join([piece(ball(), STEM, [0, 0.08, 0], FLAT, [0.09, 0.08, 0.09]), piece(tube([[0, 0.08, 0], [0, 0.34, 0], [0.03, 0.46, 0], [0.12, 0.5, 0], [0.15, 0.43, 0], [0.09, 0.41, 0]], t => 0.045 * (1 - t * 0.6), 24), LEAVES)]);
@@ -121,7 +134,7 @@ export class BellstiltFigure implements Figure {
   private readonly flash = flashOf();
   /** The same glow on its face, but never so strong that the face is gone. */
   private readonly blush = flashOf();
-  private readonly moods: Record<Mood, THREE.Group>; private readonly clapper;
+  private readonly moods: Record<Mood, THREE.Group>; private readonly clapper; private readonly whole: THREE.Group;
   private readonly legs: { thigh: THREE.Group; shin: THREE.Group; foot: THREE.Group }[];
   private feet: Foot[] | null = null; private id: number | null = null;
   private last = { x: 0, z: 0 }; private speed = { x: 0, z: 0 }; 
@@ -138,11 +151,18 @@ export class BellstiltFigure implements Figure {
     };
     this.group.add(this.frame); this.frame.add(this.bell);
     this.bell.rotation.order = 'YXZ';
-    add(s.bell, this.bell); this.clapper = add(s.clapper, this.bell);
+    this.whole = add(s.bell, this.bell); this.clapper = add(s.clapper, this.bell);
     this.moods = { calm: add(s.calm, this.bell, this.blush), angry: add(s.angry, this.bell, this.blush), sore: add(s.sore, this.bell, this.blush) };
     add(s.knot, this.frame);
     this.legs = WAYS.map(() => ({ thigh: add(s.thigh, this.frame), shin: add(s.shin, this.group), foot: add(s.foot, this.group) }));
     this.legs.forEach(l => { l.shin.rotation.order = 'YXZ'; });
+  }
+  /** The bell in the tones of its step. */
+  coated(tier: TierId) {
+    if (tier === 'grunt') return;
+    let shape = dressed.get(tier);
+    if (!shape) dressed.set(tier, shape = bellOf(BELL_TONES[tier]));
+    for (const m of this.whole.children) if (m instanceof THREE.Mesh) m.geometry = shape;
   }
   /** Each foot on the ground, and the bell, which hangs low enough to brush through flowers. */
   get steps() { return [{ ...this.last, r: 0.38 }, ...(this.feet ?? []).filter(f => f.y < 0.08).map(({ x, z }) => ({ x, z, r: 0.12 }))]; }
