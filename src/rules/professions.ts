@@ -1,5 +1,5 @@
 // The levels of what people get better at by doing it: gathering, farming and cooking. Gathering is wood, stone and all that grows or lies hidden in the wild, and has sixteen levels. The others have ten.
-// Small jumps bring the same small things again and again. Every third one is a big jump, which costs more and lets people pick one knack, of three in gathering and of two in the others. A level never closes anything.
+// Small jumps bring the same small things again and again. Every third one is a big jump, which costs more and lets people pick one knack, of four in gathering and of two in the others. In gathering a big jump brings its small things too. A level never closes anything.
 import { STACK, type ItemId } from './items';
 
 export const CRAFTS = { gathering: { name: 'Gathering', who: 'gatherer' }, farming: { name: 'Farming', who: 'farmer' }, cooking: { name: 'Cooking', who: 'cook' } } as const;
@@ -27,21 +27,22 @@ export const smallsAt = (level: number) => level - 1 - BIG.filter(big => level >
 /** For each small jump. cooking: how much more often a dish comes out boosted. farming: how much faster grows what they plant. */
 export const SMALL = { cooking: 0.05, farming: 0.05 } as const;
 export const smallOf = (craft: keyof typeof SMALL, learned: number) => smallsAt(levelAt(craft, learned)) * SMALL[craft];
-/** Every small jump of gathering brings more of everything, and one of these in turn. luck: how much likelier rare finds are. gold: how much wider the part of each blow is that counts as perfect. sees: finds show on the map from so many tiles further away. pace: how much faster people walk outside fights. */
-export const TURNS = { luck: 0.15, gold: 0.05, sees: 10, pace: 0.03 } as const;
-type Turn = keyof typeof TURNS;
-const ORDER = Object.keys(TURNS) as Turn[];
-/** What the small jumps up to this level add up to. */
-const sumOf = (turn: Turn, level: number) => Math.max(0, Math.ceil((smallsAt(level) - ORDER.indexOf(turn)) / ORDER.length)) * TURNS[turn];
-/** How much of what stands in WOODS, ORES, WILD and HOLDS someone gets: first at level 1, and more with each small jump, so that it is all of it at level 8. Players read how much more it is than at level 1. */
-export const YIELD = { first: 0.5, more: 0.1 } as const;
-const yieldAt = (level: number) => YIELD.first + smallsAt(level) * YIELD.more;
+/** Every level of gathering, big ones too, brings more of everything, bigger stacks, and one of these. at: the levels that bring it. luck: how much likelier rare finds are. gold: how much wider the part of each blow is that counts as perfect. sees: finds show on the map from so many tiles further away. pace: how much faster people walk outside fights. */
+export const GAINS = { luck: { each: 0.09, at: [2, 5, 8, 11, 14] }, gold: { each: 0.03, at: [3, 6, 9, 12, 15] }, sees: { each: 10, at: [4, 10, 16] }, pace: { each: 0.03, at: [7, 13] } } as const;
+type Gain = keyof typeof GAINS;
+/** What the levels up to this one add up to. */
+const sumOf = (gain: Gain, level: number) => GAINS[gain].at.filter(at => level >= at).length * GAINS[gain].each;
+/** How much of what stands in WOODS, ORES, WILD and HOLDS someone gets: first at level 1, and more with each level, so that it is about all of it at level 8 and three times the first at level 16. Players read how much more it is than at level 1. */
+export const YIELD = { first: 0.5, more: 1 / 15 } as const;
+const yieldAt = (level: number) => YIELD.first + (level - 1) * YIELD.more;
 const gatherer = (learned: number) => levelAt('gathering', learned);
 export const yieldFrom = (learned: number) => yieldAt(gatherer(learned));
-/** From how many tiles away finds show on the map of someone who has only begun. */
-export const SEES = 20;
+/** From how many tiles away finds show on the map once they do. Before the first level of `GAINS.sees` none do. */
+const SEES = 20;
+const seesAt = (level: number) => (level < GAINS.sees.at[0] ? 0 : SEES - GAINS.sees.each + sumOf('sees', level));
 type Has = (id: KnackId) => boolean;
-export const seesFrom = (learned: number) => SEES + sumOf('sees', gatherer(learned));
+/** From how many tiles away finds show on the map, or 0. */
+export const seesFrom = (learned: number) => seesAt(gatherer(learned));
 /** What people are in the middle of. chain: perfect blows in a row, from one tree or rock to the next. run: things gathered shortly after each other. kinds: different kinds in a row. out: things gathered on this outing. */
 export interface Flow { readonly chain: number; readonly run: number; readonly kinds: number; readonly out: number }
 export const NO_FLOW: Flow = { chain: 0, run: 0, kinds: 0, out: 0 };
@@ -67,7 +68,7 @@ export const flies = (has: Has, { run }: Flow) => run >= KNACK.run.full && has('
 export const KNACK = {
   second: 0.2, glow: 0.15, lasts: 1.5, foods: 4, pinch: 0.5, table: 8,
   rain: 2, wide: 4, beside: 1.6, ahead: 0.25, star: 12,
-chain: { luck: 0.05, gold: 0.015, most: 20, beat: 5, hits: 2, finds: 30, waits: 120_000 },
+  chain: { luck: 0.05, gold: 0.015, most: 20, beat: 5, hits: 2, finds: 30, waits: 120_000 },
   run: { within: 25_000, full: 5, pace: 0.04, luck: 0.1, finds: 15, reach: 1.2 }, mark: { gives: 3, again: 120_000, stays: 600_000, near: 70, far: 110, finds: 2 }, kinds: 4,
   out: { heals: 10, first: 3, times: 2, pack: 30, stack: 0.05, stacks: 10, from: 50, finds: 10 },
 } as const;
@@ -123,19 +124,21 @@ export const knacksAt = (craft: Craft, at: Big) => KNACK_IDS.filter(id => KNACKS
 // ---- in words ----
 /** What the jump to this level brings, for players. */
 export function bringsAt(craft: Craft, level: number): string {
-  const holds = `stacks hold ${Math.round(STACK * STACKS.each)} more`;
-  if (isBigJump(level)) { const names = knacksAt(craft, level).map(id => KNACKS[id].name); return `Pick one: ${names.slice(0, -1).join(', ')} or ${names.at(-1)}${craft === 'gathering' ? `. Your ${holds}` : ''}`; }
-  if (craft === 'cooking') return `1 more in ${Math.round(1 / SMALL.cooking)} dishes comes out boosted`;
-  if (craft === 'farming') return `What you plant grows ${Math.round(SMALL.farming * 100)}% faster`;
-  const turn = ORDER[(smallsAt(level) - 1) % ORDER.length]!;
-  return `${pc(YIELD.more / YIELD.first)} more of everything, ${holds}, and ${{ luck: `rare finds get ${pc(TURNS.luck)} likelier`, gold: `the gold part of each blow gets ${pc(TURNS.gold)} wider`, sees: `finds show on your map from ${SEES + sumOf('sees', level)} tiles away`, pace: `you walk ${pc(TURNS.pace)} faster outside fights` }[turn]}`;
+  const names = isBigJump(level) ? knacksAt(craft, level).map(id => KNACKS[id].name) : [], pick = names.length ? `Pick one: ${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : '';
+  if (craft === 'gathering') {
+    const gain = (Object.keys(GAINS) as Gain[]).find(id => (GAINS[id].at as readonly number[]).includes(level));
+    const also = gain && { luck: `rare finds get ${pc(GAINS.luck.each)} likelier`, gold: `the gold part of each blow gets ${pc(GAINS.gold.each)} wider`, sees: `finds show on your map from ${seesAt(level)} tiles away`, pace: `you walk ${pc(GAINS.pace.each)} faster outside fights` }[gain];
+    return `${pick && `${pick}. Also `}${pc(YIELD.more / YIELD.first)} more of everything, stacks hold ${Math.round(STACK * STACKS.each)} more${also ? `, and ${also}` : ''}`;
+  }
+  if (pick) return pick;
+  return craft === 'cooking' ? `1 more in ${Math.round(1 / SMALL.cooking)} dishes comes out boosted` : `What you plant grows ${Math.round(SMALL.farming * 100)}% faster`;
 }
-/** What the small levels have brought so far, for players, or nothing yet. */
+/** What the levels have brought so far, for players, or nothing yet. */
 export function smallsText(craft: Craft, level: number): string {
   if (craft === 'gathering') {
-    const luck = sumOf('luck', level), gold = sumOf('gold', level), pace = sumOf('pace', level);
-    const more = smallsAt(level) * YIELD.more / YIELD.first;
-    return [...(more ? [`${pc(more)} more of everything`] : []), ...(level > 1 ? [`stacks hold ${pc(stacksAt(level) - 1)} more`] : []), `finds show on your map from ${SEES + sumOf('sees', level)} tiles away`, ...(luck ? [`rare finds are ${pc(luck)} likelier`] : []), ...(gold ? [`gold parts are ${pc(gold)} wider`] : []), ...(pace ? [`you walk ${pc(pace)} faster outside fights`] : [])].join(', ').replace(/^./, first => first.toUpperCase());
+    const luck = sumOf('luck', level), gold = sumOf('gold', level), pace = sumOf('pace', level), sees = seesAt(level);
+    const more = (level - 1) * YIELD.more / YIELD.first;
+    return [...(more ? [`${pc(more)} more of everything`] : []), ...(level > 1 ? [`stacks hold ${pc(stacksAt(level) - 1)} more`] : []), ...(sees ? [`finds show on your map from ${sees} tiles away`] : []), ...(luck ? [`rare finds are ${pc(luck)} likelier`] : []), ...(gold ? [`gold parts are ${pc(gold)} wider`] : []), ...(pace ? [`you walk ${pc(pace)} faster outside fights`] : [])].join(', ').replace(/^./, first => first.toUpperCase());
   }
   const all = Math.round(smallsAt(level) * SMALL[craft] * 100);
   return !all ? '' : craft === 'farming' ? `What you plant grows ${all}% faster` : `${all} more in 100 dishes come out boosted`;
