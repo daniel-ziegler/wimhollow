@@ -31,7 +31,8 @@ export const BELLSTILT_KIND: Kind = {
 };
 
 /** Between two petals that fly at once, in radians. How much later a cloud under somebody opens than its own, and how big it is next to that. */
-const FAN = 0.3, LATER = 450, UNDER = 0.7;
+export const FAN = 0.3;
+const LATER = 450, UNDER = 0.7;
 const HELPS = { near: 5, below: 0.8 };
 /** What its new version changes: the time between two clouds, what a petal does, and that it can be felled. */
 export interface Stilts { again: number; petal: number; lies?: number; safe?: number }

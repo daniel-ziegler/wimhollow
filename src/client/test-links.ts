@@ -33,6 +33,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   // Rounds through places full of one kind of enemy, with a count of how many fall in a minute.
   // Enemy camps, each on a small island of its own, with buttons to go from one to the next. &isle=lamps begins at that one.
   camps: 'world=isles&show=camps&quiet',
+  // The same camps for several people at once, on the server. The key stands behind the # of the link.
+  together: 'world=isles&show=camps&quiet&together',
   hunting: 'world=divided&show=hunt&quiet',
   // Places with a new look, with buttons for before and new, day and night (ui/features/look-try.ts).
   'crystal-night': 'world=divided&show=look-crystals&at=14.6,-272.7&time=night&quiet',
@@ -43,6 +45,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   // Two Spirit Lamps in the bag, at night, on open ground in the woods.
   'spirit-lamp': 'world=divided&at=226,184&time=night&quiet&bag=spirit_lamp*2,stone*12,amber*4,glow_gem*6&learn=spirit_lamp&put=workbench&say=Take the Spirit Lamp in hand and place it.',
   market: 'world=wide&show=market&quiet',
+  // A full chest that fills again by itself beside an empty one, with buttons for what is in it, day and night.
+  'chest-open': 'show=chests&quiet',
   // An old fence puzzle that comes out of the ground, with buttons for all that it does.
   rising: 'world=rising&show=rising&quiet',
   // The fence puzzle where the two little portals come first, with the sign that wakes it beside you.

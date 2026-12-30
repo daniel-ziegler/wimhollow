@@ -6,7 +6,7 @@ import type { GuardNews } from '../../rules/features/guard';
 import type { ServerMessage } from '../../rules/protocol';
 import type { Player, World } from '../../rules/world';
 import { Ally, foesIn, PLAYS, type Scene } from './brain';
-import { wearsIn, type Group, type Place, type Skill } from './roles';
+import { wearsIn, type Group, type Place, type Role, type Skill } from './roles';
 import { Threats } from './threats';
 
 export class Party {
@@ -16,13 +16,15 @@ export class Party {
   private readonly heard: Threats;
   /** For the balance scripts: who fell and is still on the way back, so nobody counts on them. */
   readonly gone = new Set<Player>();
+  /** Where several people play: each of them, with their role. */
+  people: ReadonlyMap<Player, Role> = new Map();
   /** leaves: whether those that sleep are left alone, as in a camp. */
-  constructor(private readonly world: World, private readonly adventure: Adventure, private readonly leader: Player, readonly group: Group, private readonly leaves: boolean, private readonly random: () => number = Math.random) { this.heard = new Threats(adventure); }
+  constructor(private readonly world: World, private readonly adventure: Adventure, public leader: Player, readonly group: Group, private readonly leaves: boolean, private readonly random: () => number = Math.random) { this.heard = new Threats(adventure); }
 
   /** Takes somebody in who has just joined, and gives them what their place wears. */
-  add(player: Player, place: Place) {
+  add(player: Player, place: Place, nth = this.allies.length) {
     prepareFeel(this.adventure, player); wearFeel(this.adventure, player, wearsIn(place, this.group.gear));
-    this.places.push(place.name); this.allies.push(new Ally(player, place.role, this.allies.length, PLAYS[this.group.skill]));
+    this.places.push(place.name); this.allies.push(new Ally(player, place.role, nth, PLAYS[this.group.skill]));
   }
   set skill(skill: Skill) { this.group.skill = skill; for (const a of this.allies) a.skill = PLAYS[skill]; }
 
@@ -35,7 +37,7 @@ export class Party {
   step() {
     const { adventure, world, heard, random, group, gone } = this, allies = this.allies.filter(a => !gone.has(a.player)), leader = gone.has(this.leader) ? allies.find(a => !isDown(adventure, a.player))?.player ?? this.leader : this.leader, { now } = adventure, all = foesIn(adventure, false);
     const foes = all.length || this.leaves ? all : foesIn(adventure, true), roles = new Map(allies.map(a => [a.player, a.role] as const));
-    const scene: Scene = { adventure, world, now, leader, foes, threats: heard.now(), heard, allies, random, up: [...new Set([leader, ...allies.map(a => a.player)])].filter(p => !isDown(adventure, p) && !gone.has(p)), roleOf: p => roles.get(p) ?? group.mine };
+    const scene: Scene = { adventure, world, now, leader, foes, threats: heard.now(), heard, allies, random, up: [...new Set([leader, ...this.people.keys(), ...allies.map(a => a.player)])].filter(p => !isDown(adventure, p) && !gone.has(p)), roleOf: p => roles.get(p) ?? this.people.get(p) ?? group.mine };
     // The balance scripts count that way themselves.
     for (const ally of this.allies) if (gone.has(ally.player)) ally.returns = false;
     for (const ally of allies) ally.step(scene);
