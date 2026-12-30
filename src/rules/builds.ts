@@ -65,7 +65,7 @@ export const isIdea = (id: unknown): id is IdeaId => IDEAS.some(i => i.id === id
 export const STITCHES = { needs: 10, veteran: 1, elite: 2, master: 4, chest: 4 } as const;
 
 /** Patches that Ondalo has on trial (`&stall`), each for one thing from one place, so that its price already says where to go. */
-export const STALL = { shadow_patch: { moon_moss: 6 }, wind_patch: { whirl_feather: 4 }, lightning_patch: { amber: 8 } } as const satisfies { readonly [R in ItemId & RecipeId]?: Items };
+export const STALL = { shadow_patch: { moon_moss: 6 }, wind_patch: { whirl_feather: 2 }, lightning_patch: { amber: 6 } } as const satisfies { readonly [R in ItemId & RecipeId]?: Items };
 export type StallPatch = keyof typeof STALL;
 export const STALL_IDS = Object.keys(STALL) as StallPatch[];
 export const isStallPatch = (value: unknown): value is StallPatch => typeof value === 'string' && Object.hasOwn(STALL, value);
