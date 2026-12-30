@@ -162,6 +162,10 @@ export class View {
   /** 1 is as sharp as its level goes. Lower draws fewer points, which is faster. */
   sharpen(sharpness: number) { this.sharpness = sharpness; this.resize(); }
 
+  private softness = 1;
+  /** The same, for the world behind an open window (`Behind` in quality.ts). */
+  soften(share: number) { this.softness = share; this.resize(); }
+
   /** Leaves out one part of the picture until you call it with another, or with null. */
   leaveOut(part: Part | null) {
     for (const p of ['plants', 'trees', 'ground'] as const) this.forest?.show(p, part !== p);
@@ -202,7 +206,7 @@ export class View {
     this.width = this.canvas.clientWidth || 1;
     this.height = this.canvas.clientHeight || 1;
     const { points, ratio, land } = this.level, most = Math.min(devicePixelRatio, ratio, Math.sqrt(points / (this.width * this.height)));
-    this.wanted = { ratio: most * this.sharpness, fine: Math.min(1, land / most) };
+    this.wanted = { ratio: most * this.sharpness * this.softness, fine: Math.min(1, land / most) };
     this.aim();
   }
   /** How many points the next picture has for each one of the page, and the backdrop for each of those. Null while that stays as it is. */
