@@ -34,6 +34,17 @@ describe('storage chests', () => {
     ada.x = 25; ask({ chest: chest.id, put: 'branch', count: 1 });
     expect(contents(chest)).toEqual({}); expect(adventure.bag(ada)).toEqual({ branch: 5 });
   });
+  it('is open only while somebody is at it, and that is never saved', () => {
+    const { adventure, world, said, ada, chest, ask } = room(), ben = world.join('Ben', 0, { x: 16, z: 15.5, facing: 0 });
+    const use = (who: typeof ada) => adventure.receive(who, { t: 'use', id: chest.id }), isUp = () => (adventure.welcome(ben).things.find(t => t.id === chest.id)!.state.up === true);
+    adventure.give(ada, { branch: 5 });
+    use(ada); expect(isUp()).toBe(true);
+    ask({ chest: chest.id, put: 'branch', count: 3 }); expect(said.findLast(m => (m as Note & { t: string }).t === 'thing')).toMatchObject({ thing: { state: { branch: 3, up: true } } }); expect(isUp()).toBe(true);
+    use(ben); ask({ chest: chest.id, shut: true }); expect(isUp()).toBe(true);
+    world.leave(ben.id); adventure.left(ben); expect(isUp()).toBe(false);
+    use(ada); ada.x = 25; adventure.step(); expect(isUp()).toBe(false);
+    expect(chest.state).toEqual({ branch: 3 });
+  });
   it('makes and loses nothing when two people move the same things, whole kinds or everything', () => {
     const { adventure, world, ada, chest, ask } = room(), ben = world.join('Ben', 0, { x: 16, z: 15.5, facing: 0 });
     const bens = (a: Record<string, unknown>) => adventure.receive(ben, { t: 'ask', feature: 'storage', ask: { chest: chest.id, ...a } as Record<string, Note> });

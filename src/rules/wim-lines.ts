@@ -128,6 +128,7 @@ export const WIM_LINES = {
   'beach.gate': { part: FREE, when: 'You come close to the gate at Ondalo’s beach from inside, and it is still barred', in: GEAR, text: 'It’s only barred on our side. Give it a push!' },
   'market.door': { part: FREE, when: 'You come close to the moon door in the cliff, and it is still shut', in: GEAR, text: 'Here! It’s a door. It’s missing its moon.' },
   'light.found': { part: FREE, when: 'You took the light in the temple of the ruined market', in: GEAR, text: 'Ooh, it’s warm! That mist up north is awfully cold. I bet it won’t like this.' },
+  'mist.north': { part: FREE, when: 'Two minutes after you took the light, if the mist before the mountain is still there. He sets off to it, and the goal says “in the north” from then on', in: GEAR, text: 'Clear the mountain mist! It’s up in the north.' },
   'market.ruins': { part: FREE, when: 'You come out of the way through the cliffs and see the market', in: GEAR, text: 'Oh… Oh no. This is not how I remember it.' },
 
   'memory.begins': { part: FREE, when: 'You come up to him in front of the round temple. Two seconds later his memory of the market opens', in: GEAR, text: 'I remember…' },

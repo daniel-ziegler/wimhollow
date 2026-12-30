@@ -11,6 +11,7 @@ import { hasWon, isPathOpen } from './ending';
 import type { Feature } from './feature';
 import { changePuzzle, puzzleFor, shareOut } from './own-puzzles';
 import { clearFinds, isBuiltOn, isCairnPlace, puzzlesAt } from './puzzle-places';
+import { findInstead } from './puzzle-finds';
 import { sharedTeaching, teachOwn } from './teaching';
 
 type Waits = 'sink' | 'rise' | 'open' | 'sleep' | 'give' | 'leave';
@@ -42,7 +43,9 @@ function give(adventure: Adventure, { id, cave, stones }: Old, { me, change }: M
   adventure.news('bag', { solved: me.id }, me);
   for (const recipe of cave.learns ?? []) adventure.learnFor(me, recipe);
   // Several stones one after another each teach something, all of it together now.
-  for (const puzzle of stones && isCairnPlace(id) ? puzzlesAt(id) : [cave.place]) teachOwn(adventure, me, puzzle);
+  const news = (stones && isCairnPlace(id) ? puzzlesAt(id) : [cave.place]).map(puzzle => teachOwn(adventure, me, puzzle));
+  // Never an empty cave, also for whoever knows all of it already. One with something of its own gives that.
+  if (!cave.gives && !news.includes(true)) findInstead(adventure, me);
 }
 function step(adventure: Adventure, at: Old, own: Mine) {
   const { key, me, state } = own, cave = caveIn(state);

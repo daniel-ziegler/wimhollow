@@ -66,6 +66,8 @@ const ICONS = {
   waystone: { ...icon(`${HORNS_OF}${GEM_BIG}`, [HORNS_OF, '#fff3c0', 1.2], [GEM_BIG, '#3fa9ff', 1.2], [FACET_BIG, '#e4f6ff']), glow: '#7fd4ff' },
   // Not bought yet.
   waystone_off: icon(`${HORNS_OF}${GEM}`, [HORNS_OF, '#8d8794', 1.2], [GEM, '#5b5668', 1.1]),
+  // Where your Homeward Button takes you. Bases are red houses.
+  home: icon('M-10 0L0 -9.5L10 0H7V8.5H-7V0Z', ['M-7 -1H7V8.5H-7Z', '#fbf3dc', 1], ['M-10 0L0 -9.5L10 0Z', '#3fa99f', 1.2], ['M0 7.4Q-4.6 4.4 -4.2 2.3Q-3.4 0.6 -1.6 1.1Q-0.5 1.4 0 2.6Q0.5 1.4 1.6 1.1Q3.4 0.6 4.2 2.3Q4.6 4.4 0 7.4Z', '#3fa99f']),
   // Only where the whole land shows, see map-whole.ts.
   start: icon(`${POLE}${FLAG}`, [POLE, '#b0714a', 1], [FLAG, '#f0634a', 1.2]),
   soup: icon('M-8.5 -2.5H8.5Q8.5 7.5 0 7.5T-8.5 -2.5Z', ['M-8.5 -2.5H8.5Q8.5 7.5 0 7.5T-8.5 -2.5Z', '#57527f', 1.2], ['M-9.5 -2.5H9.5V-4.6H-9.5Z', '#948fbe', 1.2], ['M-6.5 -4.8Q0 -11.5 6.5 -4.8Z', '#c9785a', 1.2]),
