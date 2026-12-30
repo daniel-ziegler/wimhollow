@@ -760,6 +760,9 @@ export class Fight {
     this.news_.push({ t: 'dash', who });
   }
 
+  /** The moment on the server's clock that is on the screen now. */
+  get sees(): number { return Math.round(this.serverNow - BEHIND - this.behind.extra - this.lag); }
+
   /** For whatever else belongs to a fight. */
   note(happening: Happening) { this.news_.push(happening); }
 
@@ -1004,7 +1007,7 @@ export class Fight {
     // A spear stays as far away as its tip hits. Whoever is only just out of reach is still hit.
     const far = Math.max(0, Math.min(Math.max(much, Math.min(much && much + STRETCH, foe ? edge - (own.moves[move]!.reach ?? own.reach) * 0.85 : 0)), edge - (own.tip ? own.reach * 0.8 : APART), this.slack(now) - 0.4));
     const by = this.sweep(now, this.swings.get(you)!, far, contact);
-    return { punch: Math.round(dir * 100) / 100, seen: Math.round(this.serverNow - BEHIND - this.behind.extra - this.lag), ...(kept ? { on: true as const } : !goesOn && { first: true as const }), ...(leaps && { leaps: true as const }), ...(into && { flows: true as const }), ...(answers && { answers: true as const }), ...(by && { pull: by }), ...(staff && at && { at: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] as const }) };
+    return { punch: Math.round(dir * 100) / 100, seen: this.sees, ...(kept ? { on: true as const } : !goesOn && { first: true as const }), ...(leaps && { leaps: true as const }), ...(into && { flows: true as const }), ...(answers && { answers: true as const }), ...(by && { pull: by }), ...(staff && at && { at: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] as const }) };
   }
 }
 

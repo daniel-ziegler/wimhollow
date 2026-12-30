@@ -74,7 +74,7 @@ export const abilities: StartScreen = app => {
     else if (dash) app.ask(item === 'bellringer' ? 'rightClicks' : 'moreRightClicks', { far: dash.far });
     // Only healing looks at whom somebody points at.
     const who = item === 'life_pendant' ? app.pointedAt : null;
-    app.ask('abilities', { press: slot, dir: Math.round(dir * 1000) / 1000, ...(at && { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 }), ...(who !== null && { who }) });
+    app.ask('abilities', { press: slot, dir: Math.round(dir * 1000) / 1000, ...(at && { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 }), ...(who !== null && { who }), ...(slot === 'offhand' && { seen: fight.sees }) });
     return true;
   };
   const made = (slot: PressSlot) => {
