@@ -6,7 +6,7 @@ import type { IsleId } from '../rules/isles-land';
 /** people: how many it is meant for, with you. */
 const camp = (id: IsleId, people: 2 | 3 | 4, name: string, line: string): FreshRest & { opens: string } => ({
   id: `camp-${id}`, round: 4, by: 'Tobias', where: 'lab', task: 'GDXMG', tests: 'done', name: `Camp: ${name}`, line, opens: `test=camps&isle=${id}&party=damage.${people}.good.later`,
-  about: `The camp is now set for the new enemies and for ${['two', 'three', 'four'][people - 2]} people. The others are played by the computer. In the panel you can change your role, the size of the group and how strong the enemies are. Useful to hear: is it as hard as the panel says, is it fun, and is anything unclear?`,
+  about: `The camp is now set for the new enemies, and everyone wears gear for its level. It is meant for ${['two', 'three', 'four'][people - 2]} people. The others are played by the computer. In the panel you can change your role, the size of the group and how strong the enemies are. Useful to hear: is it as hard as the panel says, is it fun, and is anything unclear?`,
 });
 export const FRESH_CAMPS: readonly (FreshRest & { opens: string })[] = [
   camp('quiet', 4, 'The Too-Quiet Camp', 'A village with hot soup and nobody at home. Open the chest and see. Next time, pull the huts down before you do.'),
@@ -17,8 +17,12 @@ export const FRESH_CAMPS: readonly (FreshRest & { opens: string })[] = [
   camp('terraces', 4, 'The Honey Terraces', 'Climb from side to side up the hill of flower beds, with honey flying down from the step above, to the queen of the Grumblehives.'),
   camp('lair', 3, 'The Old Mother’s Rock (small)', 'Beat the old beast on her rock. Two keep her company in the dry grass, and her grown cubs come once she is hurt.'),
   camp('den', 4, 'The Bramble Den', 'Go up to the cave of the thistle cubs, along the ledge at the left or through the dry grass at the right. Whoever you leave behind comes when their mother calls.'),
+  camp('beds', 4, 'The Watered Garden', 'Whatever falls in a bed grows back while it is watered. Get to the Drizzlepot behind the flowers first.'),
+  camp('shields', 4, 'The Shield Wall', 'Three Barkguards block the way. One of you holds them in front, the others go around and hit their backs.'),
+  camp('well', 4, 'The Sunken Chest', 'Send the divers away and stand in the ring. The chest comes up as long as no enemy is in there with you.'),
   camp('lamps', 4, 'Three Lamps', 'Follow a beam to its lamp and put it out, or go straight for the leader on the hill. Red makes fire fall, gold protects the leader, and green heals it.'),
   camp('harbour', 4, 'The Netmakers’ Harbour', 'Go over the boardwalks to the harbour master under the old ship, over the market and the smokehouse or the short way at the right.'),
+  camp('brothers', 4, 'The Two Brothers', 'Two old Grumpeaks. Whoever falls first gets up again, unless his brother falls too before the circle is full.'),
   camp('town', 4, 'Kettle Cliff (large)', 'Take the whole imp town on its cliff. Two ways lead in, you can rest at the quiet fire, and the chief waits at the top.'),
   camp('court', 4, 'The Mushroom Court', 'Go to the feast in the Hollow: past the doorkeepers, through the dancers and up to the Bellstilt at the high table.'),
 ];
