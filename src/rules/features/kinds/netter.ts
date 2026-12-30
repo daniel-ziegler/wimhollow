@@ -2,7 +2,9 @@
 // so that the others get them.
 // Between two nets it throws rocks. Whoever walks up to it makes it run, and it soon runs out of breath.
 import { castNet, castRock, isNetted, mayNet, mayRock, NET, ROCK } from '../nets';
+import { soonAt } from './aim';
 import { isScary, SIGNS } from './dread';
+import type { Player } from '../../world';
 import { QUICK, type Kind } from './kind';
 import { moreOf } from './more';
 
@@ -60,12 +62,18 @@ export const NETTER: Kind = Object.defineProperties({
         if (!who || far(who) > SNARE.far + 2 || !mayNet(adventure, who)) { set('chase'); return true; }
         turn(to(who), 12); imp.dir = to(who);
         if (t < SNARE.wind * (imp.mad ? QUICK : 1)) return true;
-        memory.ready = now + SNARE.again / haste; memory.rest = SNARE.rests;
-        castNet(adventure, imp, who, blow(NET.damage), reach);
+        const netAt = (p: Player) => {
+          if (!isScary(imp)) return castNet(adventure, imp, p, blow(NET.damage), reach);
+          // Only how the one it goes for walks is known.
+          const { dir, far: long } = p === who ? soonAt(imp, p, NET.flies) : { dir: to(p), far: far(p) };
+          castNet(adventure, imp, p, blow(NET.damage), reach * SIGNS.netter.wide, { x: imp.x + Math.sin(dir) * long, z: imp.z + Math.cos(dir) * long });
+        };
+        memory.ready = now + SNARE.again / haste * (isScary(imp) ? SIGNS.netter.again : 1); memory.rest = SNARE.rests;
+        netAt(who);
         // An Elite throws one at the next as well, but never at the last one who is free.
         if (isScary(imp)) {
           const free = [...adventure.players.values()].filter(p => p !== who && may(p) && far(p) < SNARE.far + 2 && !isNetted(adventure, p));
-          for (const p of free.filter(p => mayNet(adventure, p)).sort((a, b) => far(a) - far(b)).slice(0, Math.min(SIGNS.netter.at - 1, free.length - 1))) castNet(adventure, imp, p, blow(NET.damage), reach);
+          for (const p of free.filter(p => mayNet(adventure, p)).sort((a, b) => far(a) - far(b)).slice(0, Math.min(SIGNS.netter.at - 1, free.length - 1))) netAt(p);
         }
         set('pounce');
         return true;
@@ -77,6 +85,7 @@ export const NETTER: Kind = Object.defineProperties({
         if (t < ROCK.wind) return true;
         memory.rock = now + ROCK.every / haste; memory.rest = STANDS;
         castRock(adventure, imp, who, blow(ROCK.damage), reach);
+        if (isScary(imp)) for (const p of [...adventure.players.values()].filter(p => p !== who && may(p) && far(p) < ROCK.far && !isNetted(adventure, p)).sort((a, b) => far(a) - far(b)).slice(0, SIGNS.netter.at - 1)) castRock(adventure, imp, p, blow(ROCK.damage), reach);
         set('snap');
         return true;
       case 'snap': case 'pounce':

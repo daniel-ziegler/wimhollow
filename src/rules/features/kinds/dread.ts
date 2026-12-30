@@ -5,14 +5,17 @@ import { FORGET, isFrom, tierOf, type TierId } from './ranks';
 
 export const DREAD = { on: false };
 /** So many times the health that its step on the ladder gives it (strength.ts makes big kinds gain less there, so an Elite of those had hardly three times a Grunt's). Those above gain less here, because they have more already. */
-export const STURDY: { [K in TierId]?: number } = { elite: 1.6, master: 1.35, champion: 1.15 };
+export const STURDY: { [K in TierId]?: number } = { elite: 3.2, master: 2.4, champion: 1.7 };
 /** The same for the small ones, whom a group beat within three seconds, before they had shown what they do. */
-export const STURDY_SMALL: { [K in TierId]?: number } = { elite: 2.4, master: 1.8, champion: 1.35 };
+export const STURDY_SMALL: { [K in TierId]?: number } = { elite: 6, master: 4.2, champion: 2.8 };
 const SMALL: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'thistlurk', 'netter', 'whirl']);
+/** So many times as much harm by every blow, on top of what their step on the ladder gives. No blow gets over MOST_BLOW (strength.ts) by it. */
+export const FIERCE: { [K in TierId]?: number } = { elite: 1.9, master: 1.7, champion: 1.5 };
 /** Whom all of this is about. */
-const FEARED: ReadonlySet<ImpKind> = new Set<ImpKind>(['bellstilt', 'imp', 'cub', 'thistlurk', 'hive', 'totter', 'whirl', 'fleecer', 'oompaw', 'moletain', 'netter']);
+export const FEARED: ReadonlySet<ImpKind> = new Set<ImpKind>(['bellstilt', 'imp', 'cub', 'thistlurk', 'hive', 'totter', 'whirl', 'fleecer', 'oompaw', 'moletain', 'netter']);
 export const isFeared = (kind: ImpKind) => FEARED.has(kind);
 export const sturdyOf = (kind: ImpKind, rank: number): number => (DREAD.on && FEARED.has(kind) ? kind === 'bellstilt' && tierOf(rank) === 'elite' ? BLOOM.elite.sturdy : (SMALL.has(kind) ? STURDY_SMALL : STURDY)[tierOf(rank)] ?? 1 : 1);
+export const fierceOf = (kind: ImpKind, rank: number): number => (DREAD.on && FEARED.has(kind) ? FIERCE[tierOf(rank)] ?? 1 : 1);
 /** Whether this one has the attack of an Elite. */
 export const isScary = ({ kind, rank = 0 }: { readonly kind: ImpKind; readonly rank?: number }) => DREAD.on && FEARED.has(kind) && isFrom('elite', rank);
 /** Call it after any change of what makes them last longer. */
@@ -23,7 +26,7 @@ export function useDread(on: boolean) { if (DREAD.on !== on) { DREAD.on = on; dr
  * `plain` is every one below an Elite. The petals are only an Elite's: speed in tiles a second (people walk 4.4 and a petal flies 4.1 otherwise), big: how large, blow: what it takes when it hits, and harm: so many times the poison. It leads whoever runs, until `locks` before it shoots. A raised shield keeps the poison off. */
 export const BLOOM = {
   plain: { wide: 1.2, mends: 0.03, most: 1 },
-  elite: { wide: 1.45, mends: 0.09, most: 1.5, again: 5800, /** Instead of STURDY: her fight is the longest already, and more than this left three people with a shield and a healer no chance. */ sturdy: 1.4 },
+  elite: { wide: 1.45, mends: 0.09, most: 1.5, again: 5800, /** Instead of STURDY: she keeps away from people and mends the others, so her fight is the longest already. */ sturdy: 2.4 },
   petal: { speed: 9, big: 2.4, blow: 0, harm: 1.1, locks: 150 },
 };
 /** The one thing that an Elite of each other kind does, and nobody below it. Distances are in tiles, times in milliseconds, speeds in tiles per second. */
@@ -46,6 +49,6 @@ export const SIGNS = {
   oompaw: { from: 5.5, far: 7, pull: 2.8 },
   /** The Grumpeak sends a row of stones at so many people at once. */
   moletain: { at: 3 },
-  /** The Snare imp nets so many at once, and always leaves one free to help. */
-  netter: { at: 2 },
+  /** The Snare imp nets so many at once, always leaves one free to help, and has its next nets ready after this part of the usual time. It hurls its rocks at as many. Its nets are so many times as wide, and fly to where people are going. */
+  netter: { at: 3, again: 0.65, wide: 1.35 },
 };

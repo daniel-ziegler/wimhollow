@@ -14,7 +14,7 @@ const { FRESH } = await import('../../src/client/fresh.ts'), { module: { FRESH_R
 const covered = new Set(FRESH.flatMap(f => f.covers ?? [])), waits = f => !f.old && !covered.has(f.id);
 const offered = FRESH.filter((f, i) => (ALL || waits(f)) && FRESH.findIndex(o => o.id === f.id) === i && (!only || only.includes(f.id)));
 /** What makes an entry's own link do something more than another's. */
-const sort = f => [f.ally, f.mix && 'mix', f.remade && 'remade', f.food && 'food', f.waves && 'waves', f.sews && 'sews', /board\./.test(f.feel) && 'board', /wartlock|seamantis|bellwether/.test(f.fight) && 'giant', /only\./.test(f.fight) && 'only'].filter(Boolean).join();
+const sort = f => [f.ally, f.party && 'party', f.mix && 'mix', f.remade && 'remade', f.food && 'food', f.waves && 'waves', f.sews && 'sews', /board\./.test(f.feel) && 'board', /wartlock|seamantis|bellwether/.test(f.fight) && 'giant', /only\./.test(f.fight) && 'only'].filter(Boolean).join();
 const links = QUICK ? offered.filter((f, i) => offered.findIndex(o => sort(o) === sort(f)) === i) : offered;
 const server = url0 ? null : await serveBuilt(), base = url0 ?? server.url, began = Date.now();
 let bad = 0, done = 0;

@@ -112,10 +112,12 @@ export class Bellwether extends Boss {
   private get charging() { const { charge } = RAM; return this.again ? { ...charge, ...charge.next } : charge; }
   protected override get light() { return this.running || this.away; }
   override get small() { return this.lambs.filter(l => l.act !== 'fly').map(({ x, z }) => ({ x, z, radius: RAM.lamb.radius })); }
+  /** The rings on their way outward, for helpers. */
+  get waves(): readonly { x: number; z: number; radius: number }[] { return this.rings; }
   override get dangers() {
     const { wheel } = this;
     // Ahead of each arm, so that whoever sees it coming walks along with it.
-    return [...super.dangers, ...(wheel?.on ? this.arms(wheel).map(way => ({ mark: { shape: 'lane' as const, x: this.x, z: this.z, way: way - wheel.side * 0.12, long: reachOf(this, way, RAM.wheel.long, this.solids()), wide: 0.9 }, since: 99 })) : [])];
+    return [...super.dangers, ...(wheel?.on ? this.arms(wheel).map(way => ({ mark: { shape: 'lane' as const, x: this.x, z: this.z, way: way - wheel.side * 0.12, long: reachOf(this, way, RAM.wheel.long, this.solids()), wide: 0.9 }, since: 99, left: 0 })) : [])];
   }
 
   protected override choices(away: number): Record<string, number> {

@@ -1,0 +1,106 @@
+// "npm run balance:allies": whether the allies of the lab (client/allies/) play their roles like people do. A group of them goes through elites, bosses and camps, and it says who the enemies went for, who was hurt and healed, and how much they dodged.
+// ONLY=toad,quiet looks at some fights, WHO=good,nohealer at some groups, RUNS says how often, SAY=1 tells what happens on the way, and SEED begins elsewhere.
+// elite-imp, elite-totter and so on are the Elite of that kind with two Veteran imps, as scary as in kinds/dread.ts and with the health that enemies have where people wear that gear (PART=late: late in the game). AS=before fights them as the game has them, and SET=signs.totter.wind=600 tries another number.
+import './tries';
+import { Party } from '../../src/client/allies/party';
+import type { Ally } from '../../src/client/allies/brain';
+import { FIRST_GROUP, placesFor, type GearStep, type Place, type Skill } from '../../src/client/allies/roles';
+import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
+import { STEP_MS } from '../../src/rules/config';
+import { bossesOf, callBoss } from '../../src/rules/features/bosses';
+import { healthOf, impsIn, isDown, spawnFoe } from '../../src/rules/features/combat';
+import { BOSS_IDS, grudgesOf, TOAD_ID } from '../../src/rules/features/grudges';
+import { enter, stageOf } from '../../src/rules/features/isles';
+import { crowdOf } from '../../src/rules/features/feel-try';
+import type { ImpKind } from '../../src/rules/features/kinds';
+import * as dread from '../../src/rules/features/kinds/dread';
+import { lastsAt, PARTS } from '../../src/rules/features/kinds/lasting';
+import { toadOf, wakeToad } from '../../src/rules/features/toad';
+import { islesLand, ISLE_IDS, onIsle, type IsleId } from '../../src/rules/isles-land';
+import { LANDS } from '../../src/rules/lands';
+import type { ServerMessage } from '../../src/rules/protocol';
+import { SPIRIT } from '../../src/rules/spirit';
+import { World } from '../../src/rules/world';
+import { mean, random } from './camp-fight';
+import { PLANS } from './isle-plans';
+
+SPIRIT.on = true;
+/** GEAR=first lets them go with a weapon and boots alone. */
+const GEAR: GearStep = process.env.GEAR === 'first' ? 'first' : 'later';
+const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [], empty: true }, ISLES = islesLand();
+const four = placesFor(FIRST_GROUP), tank = four.find(p => p.role === 'tank')!, healer = four.find(p => p.role === 'healer')!, archer = four.find(p => p.role === 'damage')!, sword = placesFor({ ...FIRST_GROUP, mine: 'tank', size: 3 }).find(p => p.role === 'damage')!;
+/** Who goes. The first one leads the way. */
+const GROUPS: { readonly [name: string]: { places: readonly Place[]; skill: Skill } } = {
+  good: { places: [sword, tank, healer, archer], skill: 'good' }, average: { places: [sword, tank, healer, archer], skill: 'average' },
+  three: { places: [sword, tank, healer], skill: 'good' }, pair: { places: [sword, sword], skill: 'good' },
+  nohealer: { places: [sword, tank, sword, archer], skill: 'good' }, notank: { places: [sword, sword, healer, archer], skill: 'good' },
+};
+type Foes = readonly (readonly [ImpKind, number])[];
+const MIXES: { readonly [name: string]: Foes } = { imps: [['imp', 3], ['imp', 2], ['imp', 2], ['cub', 2], ['hive', 2]], elites: [['oompaw', 3], ['fleecer', 3], ['mender', 2]], bellstilt: [['bellstilt', 3], ['totter', 3]], moletain: [['moletain', 3], ['netter', 2], ['imp', 2], ['imp', 2]] };
+for (const part of (process.env.SET ?? '').split(',').filter(Boolean)) { const [path, value] = part.split('='), keys = path!.split('.'), last = keys.pop()!; let at = dread as any; keys.forEach((k, i) => { at = at[i ? k : k.toUpperCase()]; }); at[last] = Number(value); }
+const ELITES: Record<string, Foes> = Object.fromEntries([...dread.FEARED].map(kind => [`elite-${kind}`, crowdOf(`${kind}.elite,imp.veteran*2`)!.foes.map(f => [f.kind, f.rank] as const)]));
+const BOSSES = ['toad', 'seamantis', 'bellwether'] as const, FIGHTS = [...Object.keys(MIXES), ...BOSSES, ...ISLE_IDS];
+
+interface One { name: string; taken: number; healed: number; downs: number; minds: number; blocks: number; saw: number; still: number }
+interface Result { done: boolean; seconds: number; all: One[]; ms: number }
+function run(fight: string, group: string, seed: number, say: boolean): Result {
+  let now = 1e12;
+  const camp = (ISLE_IDS as readonly string[]).includes(fight) ? fight as IsleId : null, boss = BOSSES.find(b => b === fight) ?? null, land = camp ? ISLES : OPEN, luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, world = new World(land as never), { places, skill } = GROUPS[group]!, { spawn } = OPEN;
+  let party: Party | null = null;
+  dread.useDread(fight in ELITES && process.env.AS !== 'before');
+  const all: (One & { had: number; down: boolean; was: { x: number; z: number } })[] = [], of = (id: number) => all[ids.indexOf(id)], ids: number[] = [];
+  const tell = (m: ServerMessage) => {
+    party?.hear(m);
+    if (m.t !== 'news') return;
+    const n = m.news as Record<string, number & boolean>;
+    if (m.feature === 'healing' && 'heal' in n && of(n.heal!)) of(n.heal!)!.healed += n.much!; else if (m.feature === 'guard' && n.block && n.clean && of(n.block)) of(n.block)!.blocks++;
+  };
+  const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: luck, cleared: skip, tell, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip }, failed: (what: string, e: unknown) => { throw new Error(`${what}: ${(e as Error).stack}`); } } as never, true, true);
+  const players = places.map((_, i) => { const p = world.join(`P${i}`, 0, camp ? undefined : { x: spawn.x + i * 1.3, z: spawn.z + 7, facing: Math.PI }); adventure.joined(p); ids.push(p.id); return p; }), leader = players[0]!;
+  party = new Party(world, adventure, leader, { mine: 'damage', size: 4, skill, gear: GEAR }, !!camp, will);
+  places.forEach((place, i) => party!.add(players[i]!, place));
+  for (const kind of ['garden', 'bramble', 'cairns', 'chest', 'pickup'] as const) for (const thing of [...adventure.thingsOf(kind)]) adventure.remove(thing);
+  if (camp) enter(adventure, camp);
+  for (let i = 0; i < 200 && !camp; i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
+  if (boss === 'toad') wakeToad(adventure, spawn as never, true);
+  else if (boss) { for (const p of players) adventure.give(p, { golden_thimble: 1, sky_bell: 1 }); callBoss(adventure, boss, { x: spawn.x, z: spawn.z }); }
+  else if (!camp) (MIXES[fight] ?? ELITES[fight]!).forEach(([kind, rank], i) => { const foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, fight in ELITES ? lastsAt(kind, PARTS[(process.env.PART ?? 'middle') as 'middle'], rank) : undefined); if (foe) { foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
+  places.forEach((place, i) => all.push({ name: place.name, taken: 0, healed: 0, downs: 0, minds: 0, blocks: 0, saw: 0, still: 0, had: healthOf(adventure, players[i]!).health, down: false, was: { ...players[i]! } }));
+  const stage = camp && stageOf(adventure), plan = camp ? PLANS[camp] : [], lead: Ally = party.allies[0]!, most = camp ? 420 : 300, begun = performance.now();
+  let goal = 0, lefts = -1, since = now, seconds = most, done = false, steps = 0;
+  for (let t = 0; t < most * 1000; t += STEP_MS) {
+    now += STEP_MS; steps++;
+    const alive = [...impsIn(adventure).values()].filter(i => i.state !== 'dead'), at = plan[goal], big = boss === 'toad' ? toadOf(adventure) : boss ? bossesOf(adventure)[0] : null;
+    if (stage ? stage.done : boss ? !big || big.act === 'beaten' : !alive.length) { done = !boss || big?.act === 'beaten'; seconds = t / 1000; break; }
+    // They found no way, so the rest of the time says nothing.
+    if (stage && now - since > 60_000 && !alive.some(f => f.target !== null)) { seconds = t / 1000; break; }
+    if (stage && camp && !isDown(adventure, leader)) {
+      const next = () => { goal++; since = now; if (say) console.log(`   ${(t / 1000).toFixed(0)} s: goal ${goal} of ${plan.length}, ${stage.foesHere.length} left`); }, gap = (a: { x: number; z: number }) => Math.hypot(a.x - leader.x, a.z - leader.z);
+      lead.leads = null;
+      if (at && 'go' in at) { const to = onIsle(camp, at.go); lead.leads = to; if (gap(to) < 1.3 || now - since > 45_000) next(); }
+      else if (at && 'hit' in at) { const spot = onIsle(camp, at.at), thing = [...adventure.thingsOf('landmark')].find(l => l.state.look === at.hit && Math.hypot(l.x - spot.x, l.z - spot.z) < 0.3); if (!thing || now - since > 45_000) next(); else { lead.leads = { x: thing.x, z: thing.z, near: 1.9 }; if (gap(thing) < 2.5) adventure.receive(leader, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(thing.x - leader.x, thing.z - leader.z), seen: now } }); } }
+      else if (at && 'open' in at) { const spot = onIsle(camp, at.open), chest = adventure.thingsOf('camp_chest').find(c => Math.hypot(c.x - spot.x, c.z - spot.z) < 0.3); if (!chest || chest.state.open) next(); else { lead.leads = { x: chest.x, z: chest.z, near: 1.4 }; if (gap(chest) < 1.9 && t % 500 === 0) adventure.receive(leader, { t: 'use', id: chest.id }); } }
+      else if (at) { const left = [...stage.foesHere].sort((a, b) => gap(a) - gap(b)); if (left.length !== lefts) { lefts = left.length; since = now; } if (!left.length && now - since > 3000) next(); const foe = left[0]; lead.leads = foe ? { x: foe.x, z: foe.z, near: 1.3 } : null; if (foe?.rests && gap(foe) < 2) adventure.receive(leader, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(foe.x - leader.x, foe.z - leader.z), seen: now } }); }
+    }
+    party.step(); world.step(STEP_MS); adventure.step();
+    for (const [i, one] of all.entries()) {
+      const p = players[i]!, { health, most: full } = healthOf(adventure, p), down = isDown(adventure, p);
+      if (health < one.had) one.taken += one.had - health;
+      if (down && !one.down) { one.downs++; if (say) console.log(`   ${(t / 1000).toFixed(0)} s: ${one.name} falls`); }
+      one.had = health; one.down = down; void full;
+      if (Math.hypot(p.x - one.was.x, p.z - one.was.z) < 0.01) one.still++;
+      one.was = { x: p.x, z: p.z };
+      one.minds += alive.filter(f => f.target === p.id).length + (big && grudgesOf(adventure).against(boss === 'toad' ? TOAD_ID : BOSS_IDS[boss as 'seamantis'])?.id === p.id ? 1 : 0);
+    }
+  }
+  const minds = all.reduce((a, o) => a + o.minds, 0) || 1;
+  if (say && !done) console.log('   left', goal, JSON.stringify(lead.leads), stage && stage.foesHere.map(f => `${f.kind} ${f.x.toFixed(1)},${f.z.toFixed(1)} ${f.state}${f.rests ? ' rests' : ''}`).join('; '), [...impsIn(adventure).values()].filter(i => i.state !== 'dead').length, all.map((_, i) => `${players[i]!.x.toFixed(1)},${players[i]!.z.toFixed(1)}`).join(' '));
+  return { done, seconds, ms: (performance.now() - begun) / steps, all: all.map((o, i) => { const { yes, no } = party!.allies[i]!.saw; return { ...o, minds: o.minds / minds, still: o.still / steps, saw: yes / Math.max(1, yes + no) }; }) };
+}
+
+const { ONLY, WHO = 'good', RUNS = '2', SAY, SEED = '0' } = process.env, part = (n: number) => `${Math.round(n * 100)}%`;
+for (const fight of ONLY?.split(',') ?? FIGHTS) for (const group of WHO.split(',')) {
+  const all = Array.from({ length: Number(RUNS) }, (_, i) => run(fight, group, Number(SEED) + i + 1, !!SAY)), a = (get: (r: Result) => number) => mean(all.map(get));
+  console.log(`${fight.padEnd(10)} ${group.padEnd(8)} ${all.filter(r => r.done).length}/${all.length} in ${a(r => r.seconds).toFixed(0)} s, ${a(r => r.ms).toFixed(2)} ms a step`);
+  all[0]!.all.forEach(({ name }, i) => { const o = (get: (one: One) => number) => a(r => get(r.all[i]!)); console.log(`   ${name.padEnd(7)} wanted ${part(o(x => x.minds)).padStart(4)}  hurt ${o(x => x.taken).toFixed(0).padStart(4)}  healed ${o(x => x.healed).toFixed(0).padStart(4)}  falls ${o(x => x.downs).toFixed(1)}  whole blocks ${o(x => x.blocks).toFixed(1)}  still ${part(o(x => x.still))}`); });
+}
