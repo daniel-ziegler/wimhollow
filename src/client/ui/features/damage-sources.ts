@@ -30,17 +30,19 @@ const STYLE: Readonly<Record<From, { color: string; size: number }>> = {
 };
 /** Your own strong blows, as before: from so much on, or the last of a combo. */
 const MUCH = 15, STRONG = 1.4;
+/** In the version with places and paths everything is a little smaller, strong blows and friends' most. */
+const SMALLER = 0.92, CALMER = { strong: 0.88, ally: 0.92 } as const;
 const NEAR = 40, LEAST = 1, LARGEST = 2.2;
 /** What takes more is a little larger. Bites of 1 or 2 come in swarms, so they are the smallest. */
 const weight = (much: number, blow: boolean) => (blow ? Math.min(1.2, 0.9 + much / 50) : much <= 2 ? 0.8 : 1);
 /** In milliseconds: how long a number stays, how long before its end it begins to fade, and how quickly it is in its place. */
 const STAYS = 1000, FADES = 280, COMES = 120;
-/** In the version with places and paths: so long it stays white where the blow landed, before it jumps to its place. That is as long as the enemy is white. Bites of a burn and the like go sooner than blows, and strong blows stay longer. */
-const BORN = 50, TICKS = 720, HEAVY = 1200, BURNS = 110;
+/** In the version with places and paths: so long it stays where the blow landed, before it jumps to its place, and so long it is white, as the enemy is. Bites of a burn and the like go sooner than blows, and strong blows stay longer. */
+const BORN = 25, WHITE = 50, TICKS = 560, HEAVY = 1100, BURNS = 150;
 /** So long a number that this browser guessed waits for the server's word (Harm.guess), and it fades this quickly if none comes. */
 const UNSURE = 700, TAKEN_BACK = 120;
 /** How large it is in its first picture, next to how it stays. It is at its largest right away, because that is the moment to connect it with the blow. */
-const POPS = { strong: 1.65, ability: 1.7, swing: 1.4, tick: 1.15, ally: 1 } as const;
+const POPS = { strong: 1.5, ability: 1.5, swing: 1.35, tick: 1.1, ally: 1 } as const;
 /** Friends' go sooner, and only so many are over one enemy at once, or four people would bury it in numbers. */
 const QUIET = { stays: 600, most: 2 };
 /** So many at once. Then friends' go first, then what isn't a blow, the oldest first. */
@@ -125,7 +127,7 @@ export class SourceNumbers {
 
   private add(h: Harm, now: number): Live {
     const { app } = this, way = SOURCES.way, joined = way === 'joined', mine = h.by === app.game.you, from: From = mine ? h.from : 'ally', blow = from === 'swing' || from === 'ability', strong = blow && (h.much >= MUCH || h.last), { color, size } = STYLE[from], k = Math.max(LEAST, Math.min(LARGEST, this.tile({ x: h.x, y: 0, z: h.z, free: true }) / NEAR));
-    const px = 16.8 * size * (strong ? (from === 'ability' ? 1.2 : STRONG) : 1) * (joined && from === 'ally' ? 0.85 : 1) * weight(h.much, blow || !mine) * k, text = String(whole(h.much)), signs = way === 'both' || way === 'signs';
+    const px = 16.8 * size * (strong ? (from === 'ability' ? 1.2 : STRONG) : 1) * (joined ? SMALLER * (from === 'ally' ? CALMER.ally : strong ? CALMER.strong : 1) : 1) * weight(h.much, blow || !mine) * k, text = String(whole(h.much)), signs = way === 'both' || way === 'signs';
     const pin = document.createElement('div'), word = document.createElement('b'), shows = signs ? signOf(from) : '';
     pin.className = 'damage'; word.className = `round from${strong || from === 'ability' ? ' strong' : ''}${from === 'ally' ? ' ally' : ''}`;
     if (!joined) word.innerHTML = `${shows}<span>${text}</span>${signs && from === 'ability' ? STROKE : ''}`;
@@ -154,7 +156,7 @@ export class SourceNumbers {
   private paint(n: Live, now: number) {
     const { drawn, face } = n, t = now - n.began;
     if (!drawn || !face) return;
-    const white = t < BORN && n.from !== 'ally', frame = drawn.frames > 1 ? Math.floor(t / BURNS) % drawn.frames : 0, shows = white ? 'white' : `${frame}`;
+    const white = t < WHITE && n.from !== 'ally', frame = drawn.frames > 1 ? Math.floor(t / BURNS) % drawn.frames : 0, shows = white ? 'white' : `${frame}`;
     if (n.shows === shows) return;
     n.shows = shows;
     const to = face.getContext('2d')!; to.globalCompositeOperation = 'source-over'; to.clearRect(0, 0, face.width, face.height);
@@ -193,12 +195,12 @@ export class SourceNumbers {
     const hit = { x: -way.x * wide * 0.5, y: -way.y * wide * 0.35 };
     switch (n.from) {
       case 'swing': case 'ability': at(1, OVER); { const low = up * 0.5 + OVER * tile; return { x0: hit.x, y0: low + hit.y, x: way.x * tile * 0.15, y: -this.lift(h.who, n), rises: 24, waits: BORN, hops: tile * 0.12 }; }
-      case 'fire': at(0.55); return { x0: out * 0.55, y0: up * 0.25, x: out, y: 0, rises: 34, waits: 30 };
-      case 'shadow': at(0.15); return { x0: out * 0.75, y0: up * 0.3, x: out, y: 0, rises: 8, waits: 30 };
+      case 'fire': at(0.55); return { x0: out * 0.55, y0: up * 0.25, x: out, y: 0, rises: 34, waits: 15 };
+      case 'shadow': at(0.15); return { x0: out * 0.75, y0: up * 0.3, x: out, y: 0, rises: 8, waits: 15 };
       case 'lightning': at(0.85); return { x0: out * 0.5, y0: -1.3 * tile, x: out, y: 0, rises: 10 };
-      case 'radiance': case 'life': case 'wind': at(0.75); return { x0: 0, y0: 0, x: out, y: 0, rises: 14, waits: 30 };
+      case 'radiance': case 'life': case 'wind': at(0.75); return { x0: 0, y0: 0, x: out, y: 0, rises: 14, waits: 15 };
       case 'patch': case 'food': at(0.6); return { x0: -out - 0.5 * tile, y0: 0, x: -out, y: 0, rises: 12, hops: tile * 0.3 };
-      case 'ally': at(0); return { x0: hit.x, y0: -up * 0.3, x: hit.x * 1.4, y: tile * 0.16, rises: -6, waits: 30 };
+      case 'ally': at(0); return { x0: hit.x, y0: -up * 0.3, x: hit.x * 1.4, y: tile * 0.16, rises: -6, waits: 15 };
     }
   }
   /** So much higher does a blow's number go to be above the symbols of the elements on its enemy. Once anyone has some, all go that high, because the blow itself mostly brings the first. */
@@ -247,8 +249,8 @@ export class SourceNumbers {
     word.style.transform = put(there); word.style.opacity = String(seen);
     if (this.calm.matches) return;
     // It is there at once and at its largest, stands still for a moment where it can be read, and only then floats away.
-    const pops = POPS[from === 'ability' ? 'ability' : from === 'ally' ? 'ally' : from !== 'swing' ? 'tick' : strong ? 'strong' : 'swing'], at = (t: number, size: number, opacity = seen): Keyframe => ({ transform: put(t, size), offset: t / stays, opacity });
+    const fades = Math.min(FADES, stays * 0.4), pops = POPS[from === 'ability' ? 'ability' : from === 'ally' ? 'ally' : from !== 'swing' ? 'tick' : strong ? 'strong' : 'swing'], at = (t: number, size: number, opacity = seen): Keyframe => ({ transform: put(t, size), offset: t / stays, opacity });
     const way = [0.2, 0.4, 0.7].map(q => at(waits + COMES * q, pops + (0.94 - pops) * q));
-    n.moves = word.animate([at(0, pops), ...(waits ? [at(waits, pops)] : []), ...way, at(there, 0.94), at(there + 60, 1), at(stays - FADES, 1), at(stays, 0.85, 0)], { duration: stays, fill: 'forwards' });
+    n.moves = word.animate([at(0, pops), ...(waits ? [at(waits, pops)] : []), ...way, at(there, 0.94), at(there + 60, 1), at(stays - fades, 1), at(stays, 0.85, 0)], { duration: stays, fill: 'forwards' });
   }
 }
