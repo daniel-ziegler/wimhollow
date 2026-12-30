@@ -16,7 +16,6 @@ import type { Imp, ImpState } from '../../rules/features/imps';
 import type { IsleNews } from '../../rules/features/isles/stage';
 import { isWinding, kindOf, paceOf } from '../../rules/features/kinds';
 import { hornNow } from '../../rules/features/kinds/blarebell';
-import { ARMY, CONKER, NUT, nutOf, rollOf } from '../../rules/features/kinds/conkerer';
 import { closerOf, flightOf, wayIn } from '../../rules/features/kinds/closers';
 import { crouchOf } from '../../rules/features/kinds/fleecer';
 import { BARK, rushOf, slamOf as barkSlam } from '../../rules/features/kinds/barkguard';
@@ -99,11 +98,6 @@ export function strikeOf(imp: Imp, now: number): Strike | null {
       if (charge && state === 'spring') return lane(3.5, charge.wide * reach, now, charge.damage);
       // Its hands, and then the row of stones behind them.
       return { ...lane(D.slam.reach * reach + 0.2, D.lane ?? D.slam.reach * 0.7, state === 'emerge' ? after(D.emerges) + D.raises : state === 'wind' ? after(D.raises) + D.slam.after : imp.since + D.slam.after, D.slam.damage), ...(winds && { mark: { shape: 'lane', ...at, way: imp.facing, long: D.slam.reach * reach + 0.2, wide: D.lane ?? D.slam.reach * 0.7 } }) };
-    }
-    case 'conkerer': {
-      const roll = rollOf(size, reach), nut = nutOf(size, reach);
-      if (form === ARMY) return state === 'wind' || state === 'pounce' ? lane(state === 'wind' ? nut.long : 2.5, nut.wide, state === 'wind' ? after(NUT.wind) : now, NUT.damage) : null;
-      return state === 'crouch' || state === 'spring' ? lane(state === 'crouch' ? roll.long : 3, roll.wide, state === 'crouch' ? after(CONKER.roll.wind) : now, CONKER.roll.damage) : null;
     }
     case 'huffball': {
       const { sting, leap } = HUFF, land = landsAt(size, reach);
