@@ -474,7 +474,7 @@ function towerGoal(game: Game): Goal[] {
   return tower && to ? [{ text: `Light the old lantern tower in the market${game.bag.storm_pearl ? ' with your Storm Pearl' : ''}`, done: false, id: 'tower', story: true, reached: () => towerStageOf(game) === 'lit', about: 'now.tower', leads: 'tower.lead', places: () => [{ x: to.x, z: to.z, wide: 2.8, deep: 2, tall: 2.6, count: 8, front: 1.4 }] }] : [];
 }
 /** With the light from the temple. */
-const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: 'Clear the mountain mist', done: false, id: 'mist', story: true, about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
+const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: mistOf(game).north ? 'Clear the mountain mist in the north' : 'Clear the mountain mist', done: false, id: 'mist', story: true, about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
 /** The weapon and the Wartlock are your own, and on land where they lie in the ground the puzzles too. */
 export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...marketGoal(game), ...memoryGoal(game), ...exploreGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
 function usualGoals(game: Game, told: GoalsNews): Goal[] {

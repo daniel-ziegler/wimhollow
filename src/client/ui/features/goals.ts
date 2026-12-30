@@ -99,6 +99,8 @@ export const goals: StartScreen = app => {
       if (goal && !goal.done) {
         // Undone again, such as when something was lost.
         if (row.done !== null) { row.done = row.going = null; row.lit = sinceNew = 0; for (const a of row.li.getAnimations()) a.cancel(); }
+        // Wim has just said where it is, so the goal says so too.
+        if (goal.id === 'mist' && goal.text !== row.goal.text) row.lit = sinceNew = 0;
         row.goal = goal;
       } else if (row.done === null) {
         if (!goal && row.goal.reached?.() === false) return false;

@@ -90,6 +90,8 @@ const PACE = {
   settles: 17_000,
   /** The same after a tree of yours is down, before it speaks of the old ruins and sets off. Becca asked for at least 10 seconds. */
   chopped: 10_000,
+  /** So long after you took the light it says that the mountain mist is in the north, in milliseconds, unless you are this close to it, in tiles. Becca asked for two minutes. */
+  north: 120_000, sees: 16,
   /** While it leads and is at least this far from you, in tiles, it calls you after a few seconds (`CALLS` in wim-voice.ts). It has gone on to a new spot once it is so far from the last one. */
   calls: 1.5, moved: 1.5,
   /** With an angry enemy this near it keeps behind you. */
@@ -278,6 +280,16 @@ export class Companion {
     if (this.wet < PACE.rained || !me || quiet || !this.here || this.words || this.settles || this.isDanger(me) || apart(this.at, me) > PACE.hushesBrief) return false;
     this.chirp('rain');
     return true;
+  }
+
+  private toMist = 0;
+  /** Call for each picture until it has said where the mountain mist is. True once it has: two minutes after you took the light, in a quiet moment, and not right in front of the mist. Then it sets off there. */
+  pointsNorth(elapsedMs: number, quiet: boolean): boolean {
+    const { game } = this, me = game.me?.shown;
+    if (!mistOf(game).carries) { this.toMist = 0; return false; }
+    this.toMist += Math.min(elapsedMs, 100);
+    if (this.toMist < PACE.north || !me || quiet || !this.free || apart(mountainOf(game.land.map).beforeVeil, me) < PACE.sees) return false;
+    return this.leadsIn('mist.north');
   }
 
   /** What it has said before a hard place already, as the rules keep it. null: they haven't said. */
