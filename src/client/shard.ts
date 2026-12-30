@@ -5,8 +5,8 @@ import type { Game } from './game';
 
 /** Milliseconds since the last blow: from when until when the shard comes together. */
 export const FORMS = { from: 1900, to: 3700 } as const;
-/** Milliseconds of the scene with Wim, which stands still while something covers the screen: until he is there, until he is up beside it, until he has all of it, and until he calms down. */
-export const TAKES = { there: 1300, up: 2500, all: 4700, calm: 6200 } as const;
+/** Milliseconds of the scene with Wim, which stands still while something covers the screen: until he is there, which Becca wants fast, until he is up beside it, until he has all of it, and until he calms down. */
+export const TAKES = { there: 500, up: 1200, all: 3400, calm: 4900 } as const;
 /** How high it floats. */
 export const HIGH = 1.75;
 
