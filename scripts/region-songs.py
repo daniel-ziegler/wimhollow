@@ -7,7 +7,7 @@ from scipy.signal import fftconvolve, butter, sosfilt
 NAME,_,WALK=sys.argv[1].partition('-'); OUT=sys.argv[2]+'/'+sys.argv[1];   # meadow1-harp, meadow1-pluck: what carries the Meadow's beat
 os.makedirs(OUT,exist_ok=True)
 SF='/usr/share/sounds/sf2/default-GM.sf2'; SR=44100; rng=random.Random(7); LEAD=1.0
-S=dict(shore1=(240,6,64,0),mountain1=(76,4,32,0),meadow1=(100,4,44,0),meadow2=(76,4,32,0),hollow1=(96,4,40,0),hollow2=(80,4,32,0),shore2=(190,6,52,0),meadow3=(116,4,44,.155),hollow3=(126,3,68,0),mountain3=(108,4,40,0),mountain2=(72,4,32,0),seamantis=(180,3,60,0),wartlock=(126,4,32,0),bellwether=(160,4,40,0))
+S=dict(shore1=(240,6,64,0),mountain1=(76,4,32,0),meadow1=(100,4,44,0),meadow2=(76,4,32,0),hollow1=(96,4,40,0),hollow2=(80,4,32,0),shore2=(190,6,52,0),meadow3=(158,6,40,0),hollow3=(126,3,68,0),mountain3=(108,4,40,0),mountain2=(72,4,32,0),seamantis=(180,3,60,0),wartlock=(126,4,32,0),bellwether=(160,4,40,0))
 BPM,BB,NB,SWING=S[NAME]; LEN=NB*BB*60/BPM
 def T(x):
     w=int(x//1); f=x-w
@@ -395,29 +395,27 @@ def bellwether():   # a huge ram in a storm: horns in front, a gallop below, its
     swell('trem',4,86,120); swell('choir',4,90,118)
 
 # --- A third song for each region but the shore, with a tune, a beat and a key of its own (Becca, 30 December 2026). No guitar, no low horns, no bassoon or low clarinet. ---
-def meadow3():   # skipping: a swung step, someone whistles, a low marimba hops below, a xylophone plays in the middle
-    global RT; RT=1.3
-    inst('whistle',78,-4.5,-.06,7500,.24); inst('ocarina',79,-3,.1,8500,.26); inst('xylo',13,-6.5,.25,8500,.22); inst('hop',12,-6,-.1,3500,.14); inst('marimba',12,-9,-.28,7000,.18)
-    inst('musicbox',10,-10.5,.38,12000,.3); inst('shaker','drums',-25,.35,8000,.1); inst('strings',49,-16,.1,5000,.25,.3)
-    C={'D':'D3 F#4 A4 D5','G':'G2 G4 B4 D5','Gm':'G2 G4 Bb4 D5','A':'A2 E4 G4 C#5','Bm':'B2 F#4 B4 D5','F#m':'F#2 F#4 A4 C#5','E':'E3 E4 G#4 B4','Em':'E3 E4 G4 B4'}
-    A2H='D D G Gm D A D D '; H='D G D A D D G G D D A A '+A2H+'Bm F#m G D Bm E A A G D G D Em D E A '+A2H
-    HK='r .5 A5 .5 F#5 .5 A5 .5 D5 1 r 1|r .5 A5 .5 F#5 .5 A5 .5 E5 1 D5 1|r .5 B5 .5 G5 .5 B5 .5 D6 1.5 B5 .5|'
-    A=HK+'A5 .5 G5 .5 E5 1 r 2|r .5 A5 .5 F#5 .5 A5 .5 D5 1 r 1|F#5 .5 G5 .5 A5 .5 B5 .5 A5 1 F#5 1|E5 .5 F#5 .5 G5 .5 E5 .5 C#5 1 E5 1|A5 2 r 2'
-    A2=HK+'Bb5 1 A5 .5 G5 .5 D5 1 r 1|A5 1 F#5 .5 D5 .5 E5 1 F#5 1|G5 .5 F#5 .5 E5 .5 C#5 .5 A4 1 B4 .5 C#5 .5|D5 2 r 2|r 4'
-    B='F#5 1.5 D5 .5 B4 1 D5 1|C#5 1.5 A4 .5 C#5 2|B4 1 D5 1 G5 1 F#5 1|A5 3 r 1|B5 1.5 A5 .5 F#5 1 D5 1|E5 1 G#5 1 B5 2|A5 1 C#6 .5 B5 .5 A5 1 E5 1|A5 .5 G5 .5 F#5 .5 E5 .5 r 2'
-    X='B5 .5 D6 .5 B5 .5 G5 .5 D5 1 r 1|A5 .5 D6 .5 A5 .5 F#5 .5 D5 1 r 1|G5 .5 B5 .5 D6 .5 E6 .5 D6 1 B5 1|A5 2 r 2|G5 .5 E5 .5 G5 .5 B5 .5 E6 1 r 1|F#5 .5 D5 .5 F#5 .5 A5 .5 D6 1 r 1|B5 .5 G#5 .5 E5 .5 G#5 .5 B5 1 D6 1|C#6 1 A5 1 r 2'
-    lead('whistle',A,4,72); lead('whistle',A2,12,74); lead('ocarina',B,20,74); lead('xylo',X,28,72); lead('whistle','|||r 2 A5 .5 B5 .5 A5 1||||r 2 E5 .5 G5 .5 A5 1',28,62)
-    lead('whistle',A2,36,74); lead('xylo',HK.rstrip('|'),36,56,0); lead('xylo','r 2 A5 .5 E5 .5 C#5 1',3,58); lead('xylo','r 2 D5 .5 F#5 .5 A5 1',43,56)
+def meadow3():   # wildflowers: a slow sway on a rolling harp, chords that lean towards the sad ones and come home bright, and an ocarina that takes its time
+    global RT; RT=2.3
+    inst('ocarina',79,-3,-.06,8000,.34); inst('harp',46,-6.5,.2,9000,.3); inst('celesta',8,-6,-.3,10000,.36); inst('flute',73,-9,.18,5500,.36)
+    inst('strings',49,-11.5,.05,4500,.34,.3); inst('musicbox',10,-13,.35,11000,.4)
+    C={'G':'G2 B3 D4 F#4','Gt':'G2 B3 D4 G4','A':'A2 A3 C#4 E4','F#m':'F#2 A3 C#4 E4','Bm':'B2 B3 D4 F#4','Em':'E3 B3 D4 G4','D':'D3 A3 D4 F#4','Df':'F#2 A3 D4 F#4','Gm':'G2 Bb3 D4 G4'}
+    AH='G A F#m Bm G A D Df '; A2H='G A F#m Bm Em A D D '; H='G A D D '+AH+A2H+'Bm F#m Gt D Em Gm Df A '+A2H+'G Gm D D'
+    A='F#5 4 E5 1 D5 1|E5 3 C#5 1 A4 2|C#5 4 B4 1 C#5 1|D5 3 F#5 3|B5 4 A5 1 G5 1|A5 3 E5 1 F#5 1 G5 1|F#5 5 r 1|r 3 A4 1 D5 1 E5 1'
+    A2='F#5 4 E5 1 D5 1|E5 3 A5 3|A5 2 F#5 1 C#5 3|D5 3 E5 1 F#5 2|G5 4 F#5 1 E5 1|E5 3 C#5 1 E5 2|D5 5 r 1|r 6'
+    B='D6 3 C#6 1 B5 2|C#6 3 A5 3|B5 3 A5 1 G5 2|A5 5 r 1|G5 3 A5 1 B5 2|Bb5 3 A5 1 G5 2|A5 3 F#5 3|E5 5 r 1'
+    lead('ocarina',A,4,70); lead('ocarina',A2,12,74); lead('celesta',B,20,68); lead('ocarina',A2,28,75)
+    lead('ocarina','|||r 3 F#5 1 A5 2||||r 3 A4 1 C#5 1 E5 1',20,60)
+    lead('flute','D5 6|C#5 6|A4 6|B4 3 D5 3|B4 6|A4 3 C#5 3|A4 6|D5 3 A4 3|B4 6|Bb4 6|A4 6|r 6',28,58); lead('flute','|||||||r 2 A4 1 B4 1 D5 1 E5 1',12,56)
     for t,d,b,c in chords(H,C):
-        bar=t//BB; put('hop',t,.45,b,68); put('hop',t+2,.45,b+7 if b+7<=52 else b-5,60)
-        if bar%4==3: put('hop',t+3,.4,b+4 if b not in(42,) else b+3,54); put('hop',t+3.5,.4,b+2,50)
-        for q in(1,3):
-            for n in c[:2] if bar<12 or 20<=bar<28 else c: put('marimba',t+q,.5,n,50)
-        if bar>=4:
-            for q in(1,1.5,3,3.5): put('shaker',t+q,.3,82,50 if q%1==0 else 36,.004)
-        if 20<=bar<28:
-            for n in c[:2]: put('strings',t,d,n,52,0)
-    for b,q,n in((1,2,'B5 D6 G6'),(7,2,'G6 E6 D6'),(11,2,'E6 G6 A6'),(18,1,'D6 F#6 A6'),(23,2.5,'F#6 A6 D7'),(27,2,'C#6 E6 G6'),(42,1,'D6 F#6 A6')): bells('musicbox',b,q,n,48,.5,1)
+        bar=t//BB; fifth=b+7 if b+7<c[0] else c[0]
+        for i,n in enumerate((b,fifth,c[0],c[2],c[1],c[0]) if bar%2==0 else (b,fifth,c[1],c[2],c[1],fifth)):
+            put('harp',t+i,2.2 if i else 4,n+(12 if 20<=bar<28 and i>1 else 0),(58 if i==0 else 46 if i==3 else 41)+(3 if 12<=bar<20 or 28<=bar<36 else 0),.012)
+        if bar>=8:
+            put('strings',t,d,b+12 if b<43 else b,54,0)
+            for n in c[1:] if bar>=12 else c[1:2]: put('strings',t,d,n,50,0)
+    swell('strings',4,74,104)
+    for b,q,n in((1,3,'E6 C#6 A5'),(3,2,'F#5 A5 D6'),(10,3,'A5 D6 F#6'),(18,2,'D6 F#6 A6'),(27,3,'C#6 E6 A6'),(34,2,'F#6 A6 D7'),(37,2,'D6 Bb5 G5'),(39,2,'F#5 A5 D6')): bells('musicbox',b,q,n,50,1,2.5)
 
 def hollow3():   # a waltz of toadstools: little bells turn over chords that slide into each other, a low marimba hops, and warm vibraphone bells sing the middle. No clarinet: Becca disliked it
     global RT; RT=2.0
@@ -441,9 +439,9 @@ def hollow3():   # a waltz of toadstools: little bells turn over chords that sli
             for n in c[:2]: put('halo',t,d,n-12,52,0)
     for b,n in((11,'D6 G6 B6'),(19,'E6 C6 A5'),(27,'D6 G6 B6'),(35,'E6 A6 C#7'),(59,'B6 G6 D6'),(67,'C#7 A6 E6')): bells('drops',b,0,n,54,1,1)
 
-def mountain3():   # high air: one small pattern of bells goes round and round, the ground moves below it, and a harp leaps over it. No horns, and pan pipes only in the middle, as Becca asked
+def mountain3():   # high air: one small pattern of bells goes round and round, the ground moves below it, and a harp leaps over it. No horns, as Becca asked, and low pan pipes answer from behind
     global RT; RT=2.6
-    inst('harp',46,-2,.06,11000,.34); inst('low',46,-8,-.1,5000,.26); inst('panflute',75,-8,.12,7000,.4); inst('ring',11,-8,-.25,9000,.32); inst('ice',8,-13,.32,12000,.36); inst('glock',9,-15,-.38,11000,.42); inst('strings',48,-13,.05,4500,.32,.3)
+    inst('harp',46,-2,.06,11000,.34); inst('low',46,-8,-.1,5000,.26); inst('panflute',75,-5.5,.12,7000,.4); inst('ring',11,-8,-.25,9000,.32); inst('ice',8,-13,.32,12000,.36); inst('glock',9,-15,-.38,11000,.42); inst('strings',48,-13,.05,4500,.32,.3)
     inst('timpani',47,-16,0,2000,.3); inst('shaker','drums',-27,.35,8000,.15)
     C={'E':'E3 E4 G#4 B4','B':'B2 D#4 F#4 B4','C#m':'C#3 E4 G#4 C#5','A':'A2 E4 A4 C#5','G#':'G#2 E4 G#4 B4','F#m':'F#2 F#4 A4 C#5'}
     two=lambda s: ' '.join(x+' '+x for x in s.split())+' '
@@ -454,7 +452,8 @@ def mountain3():   # high air: one small pattern of bells goes round and round, 
     for z,bar,v in((A,4,74),(A2,12,77),(B,20,78),(A2,28,76)):
         for t,d,n in mel(z,bar):
             put('harp',t,d+1,n,v+(3 if t%4==0 else 0),.01); d>=2 and put('harp',t+.02,d+1,n-12,v-18,.01)
-    lead('panflute','C#5 4|E5 4|B4 4|E5 4|C#5 4|A4 2 C#5 2|D#5 4|F#5 2 r 2',20,66)
+    CP='G#4 4|B4 3 G#4 1|F#4 4|D#5 1 C#5 1 B4 2|C#5 3 B4 1|G#4 4|A4 2 C#5 2|E5 1 C#5 1 B4 2'
+    for z,bar,v in (('B4 4|G#4 4|A4 4|C#5 2 B4 2',0,60),('||F#4 4|D#5 2 B4 2||r 2 G#4 2|A4 4|C#5 1 E5 1 C#5 1 B4 1',4,62),(CP,12,66),('C#5 3 B4 1|A4 2 E5 2|B4 3 G#4 1|E5 2 B4 2|C#5 3 A4 1|A4 2 C#5 2|D#5 3 C#5 1|F#5 1 D#5 1 B4 2',20,69),(CP,28,68),('B4 4|G#4 4|A4 4|C#5 1 B4 1 A4 2',36,60)): lead('panflute',z,bar,v)   # the low flute under the harp: Becca asked for more of it
     P=V('B4 E5 F#5 B4 E5 F#5 B4 F#5')
     for t,d,b,c in chords(H,C):
         bar=t//BB
