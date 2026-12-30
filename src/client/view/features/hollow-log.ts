@@ -7,7 +7,7 @@ import type { Spot } from '../../../rules/spots';
 import { BARK } from '../forest/bark';
 import { STYLE } from '../forest/style';
 import { custom, marks, SOLID, STEPS } from '../ink';
-import { bare, fine, join, put } from '../shapes';
+import { bare, fine, join, put, trimmed } from '../shapes';
 import { petal, rings, soft, toward, tube, turned, type Tones } from '../soft';
 
 type Shape = THREE.BufferGeometry;
@@ -79,12 +79,12 @@ export function hollowLog(which: number, open: boolean): Shape {
   const round = (l: THREE.Vector3): At => [Math.cos(l.y), Math.sin(l.y), l.x];
 
   const back = -long / 2;
-  parts.push(made(rings(24, SIDES, (t, a) => { if (t < 0.06) { const k = t / 0.06; return on(back + 0.07 * (1 - k) + 0.06 * (own(Math.round(a / TAU * SIDES), 2) - 0.5) * k, a, k * 0.94); } const z = back + (edge(a) - back) * (t - 0.06) / 0.94; return on(z, a, t > 0.99 ? 0.985 : 1); }, (t, a) => V(back + (edge(a) - back) * t, a, 0)), WOOD, OUTSIDE, round));
+  parts.push(made(rings(15, SIDES, (t, a) => { if (t < 0.06) { const k = t / 0.06; return on(back + 0.07 * (1 - k) + 0.06 * (own(Math.round(a / TAU * SIDES), 2) - 0.5) * k, a, k * 0.94); } const z = back + (edge(a) - back) * (t - 0.06) / 0.94; return on(z, a, t > 0.99 ? 0.985 : 1); }, (t, a) => V(back + (edge(a) - back) * t, a, 0)), WOOD, OUTSIDE, round));
   parts.push(made(rings(3, SIDES, (t, a) => on(edge(a) - 0.03 + (rim(a) - edge(a) + 0.03) * t, a, 0.95 - 0.02 * t), (t, a) => V(edge(a) + (rim(a) - edge(a)) * t, a, 0)), [0x8f5c40, 0xc98d5a, 0xe3b27c], SPLIT, round));
   const HOLE = 0.74, hole = (a: number) => HOLE + 0.09 * (noise(Math.cos(a) * 2 + seed, Math.sin(a) * 2, 988) - 0.5);
   parts.push(bare(made(rings(3, SIDES, (t, a) => { const p = on(rim(a) - 0.05 * t * t, a, 0.93 + (hole(a) - 0.93) * t); return t > 0.9 ? dry(p) : p; }, (t, a) => V(t, a, 0)), [0x8f5c40, 0xdba468, 0xf0cd98], BROKEN, l => [l.x, l.y, 0])));
   const deep = long * 0.62;
-  parts.push(bare(made(inward(rings(12, SIDES, (t, a) => { const z = rim(a) - 0.05 - (rim(a) - (long / 2 - deep)) * Math.min(1, t / 0.85); return dry(on(z, a, hole(a) * (t > 0.85 ? (1 - t) / 0.15 : 1))); }, (t, a) => V(t * deep, a, 0))), [0x2e2029, 0x5a3a38, 0x85573f], INSIDE, round)));
+  parts.push(bare(made(inward(rings(7, SIDES, (t, a) => { const z = rim(a) - 0.05 - (rim(a) - (long / 2 - deep)) * Math.min(1, t / 0.85); return dry(on(z, a, hole(a) * (t > 0.85 ? (1 - t) / 0.15 : 1))); }, (t, a) => V(t * deep, a, 0))), [0x2e2029, 0x5a3a38, 0x85573f], INSIDE, round)));
 
   // A broken branch: bark along it, and splintered wood at its end.
   for (const [k, [t, a, reach, w]] of stubs.entries()) {
@@ -102,13 +102,13 @@ export function hollowLog(which: number, open: boolean): Shape {
 
   const plain: Shape[] = [];
   for (const [t, a, w] of shelves) {
-    const at = on(back + t * long, a, 0.95), shelf = turned([[0, 0.05], [0.5, 0.05], [0.9, 0.02], [1, -0.015], [0.8, -0.05], [0, -0.07]], 10, 24).scale(w, w * 1.25, w * 1.15);
+    const at = on(back + t * long, a, 0.95), shelf = turned([[0, 0.05], [0.5, 0.05], [0.9, 0.02], [1, -0.015], [0.8, -0.05], [0, -0.07]], 8, 18).scale(w, w * 1.25, w * 1.15);
     plain.push(put(soft(shelf, [0x9a5a3a, 0xdc9a5e, 0xf4cf98], c => { const q = Math.hypot(c.p.x, c.p.z / 1.15) / w; if (c.n.y < -0.1) toward(c, new THREE.Color(0xf6e3c0), 0.55); else if (q > 0.82) toward(c, new THREE.Color(0xfdeed0), 0.8); else if (q > 0.5 && q < 0.64) toward(c, new THREE.Color(0xa8603a), 0.5); }), [at.x + Math.cos(a) * w * 0.25, at.y, at.z], [0.05, 0, Math.cos(a) * -0.12]));
   }
   for (const [i, [t, a, size]] of caps.entries()) {
     const at = on(back + t * long, a, 0.96), tall = 0.25 * size, lean = 0.3 * Math.cos(a);
     plain.push(fine(soft(tube([[at.x, at.y - 0.03, at.z], [at.x + lean * 0.12, at.y + tall * 0.5, at.z + 0.01], [at.x + lean * 0.16, at.y + tall, at.z + 0.01]], () => 0.03 * size, 5, 7), [0xb09a80, 0xe6d6b8, 0xfaf0da])));
-    plain.push(put(soft(turned([[0, 0.075], [0.055, 0.066], [0.1, 0.032], [0.122, -0.01], [0.1, -0.012], [0, 0.012]], 10, 18), [0xa8482f, 0xe07a45, 0xf8b273], c => { if (c.n.y < 0) toward(c, new THREE.Color(0xf6e3c0), 0.8); else if (c.p.y < 0.005) toward(c, new THREE.Color(0xfdeed0), 0.6); }), [at.x + lean * 0.16, at.y + tall - 0.01, at.z + 0.01], [0.1, i, -lean * 0.5], size * 1.15));
+    plain.push(put(soft(turned([[0, 0.075], [0.055, 0.066], [0.1, 0.032], [0.122, -0.01], [0.1, -0.012], [0, 0.012]], 8, 14), [0xa8482f, 0xe07a45, 0xf8b273], c => { if (c.n.y < 0) toward(c, new THREE.Color(0xf6e3c0), 0.8); else if (c.p.y < 0.005) toward(c, new THREE.Color(0xfdeed0), 0.6); }), [at.x + lean * 0.16, at.y + tall - 0.01, at.z + 0.01], [0.1, i, -lean * 0.5], size * 1.15));
   }
   for (const [n, [x, z, size]] of ferns.entries()) for (let i = 0; i < 6; i++) {
     const a = i / 6 * TAU + own(i, 20 + n), reach = (0.42 + 0.14 * own(i, 22 + n)) * size, tilt = 0.55 + 0.35 * own(i, 24 + n), stem = (u: number) => V(Math.sin(a) * reach * u, reach * (tilt * 1.5 * u - 1.25 * u * u) + 0.02, Math.cos(a) * reach * u);
@@ -134,7 +134,7 @@ export function hollowLog(which: number, open: boolean): Shape {
     for (const [x, y] of [[-0.14, -0.12], [-0.21, -0.04], [-0.1, -0.02]] as const) plain.push(put(soft(new THREE.SphereGeometry(0.07, 12, 9), BERRY), at(x, y, 0.16)));
   }
   for (const s of plain) s.setAttribute('aWood', new THREE.BufferAttribute(new Float32Array(s.getAttribute('position').count * 4), 4));
-  return put(join([...parts, ...plain]), [0, 0, 0], [0, turn, 0]);
+  return put(trimmed(join([...parts, ...plain])), [0, 0, 0], [0, turn, 0]);
 }
 
 const color = (c: number) => new THREE.Color(c);

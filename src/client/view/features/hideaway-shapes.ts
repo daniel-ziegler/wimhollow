@@ -1,4 +1,4 @@
-// The hiding places that belong to one area each, as Becca chose them from pictures: two for most areas, and what lies in them is gone once somebody has looked. finds.ts draws them, with the three older ones.
+// The hiding places that belong to one area each, as Becca chose them from pictures: two for most areas, and what lies in them is gone once somebody has looked. finds.ts draws them, with the hollow log.
 import * as THREE from 'three';
 import { noise } from '../../../rules/forest';
 import type { HideawayLook } from '../../../rules/hideaways';
@@ -66,7 +66,95 @@ const BANKS: { readonly [L in HideawayLook]?: () => Shape[] } = {
   iceblock: () => [drift([-0.5, 0.34], 0.55, 0.32, 0.14, 3, DRIFT), drift([0.52, 0.3], 0.5, 0.32, 0.13, 6, DRIFT)],
 };
 /** Everything, facing the front (+z). */
+/** Toward the edges of a petal and along it: fine streaks, a pale edge, and deeper color where it grows out. */
+const streaked = (seed: number, edge: number, foot: number) => (c: Corner) => {
+  const { x, y } = c.l, fine = noise(x * 7 + seed * 3.1, y * 1.3 + seed, 951);
+  if (fine > 0.56 && y < 0.86) toward(c, C(foot), 0.34); if (Math.abs(x) < 0.09 && y < 0.8) toward(c, C(foot), 0.3);
+  toward(c, C(foot), 0.55 * clamp(0.42 - y) / 0.42); if (Math.abs(x) > 0.9 || y > 0.95) toward(c, C(edge), 0.6);
+};
+/** A leaf's ribs, lighter on one half, with a few brown spots. */
+const ribbed = (seed: number) => (c: Corner) => {
+  const { x, y } = c.l, side = Math.abs(x), rib = (y * 6.5 - side * 1.7 + 9) % 1;
+  if (side < 0.1) toward(c, C(0xb5d98a), 0.55); else if (rib < 0.2) toward(c, C(0x2a6640), 0.42); else if (x > 0) toward(c, C(0x9ccc6c), 0.22);
+  if (noise(x * 2.6 + seed * 5, y * 6 + seed, 952) > 0.8) toward(c, C(0x9a7a3c), 0.5);
+};
+/** Leaves or petals around a middle, `lean` out from upright, no two quite alike. */
+const whorl = (many: number, lean: number, from: number, out: number, shape: Parameters<typeof petal>[0], tones: Tones, paint: (seed: number) => (c: Corner) => void): Shape[] => Array.from({ length: many }, (_, i) => {
+  const own = (s: number) => rnd(i + many * 3, s) - 0.5;
+  return put(put(soft(petal({ rows: 12, sides: 14, ...shape, long: shape.long * (1 + own(71) * 0.3), wide: shape.wide * (1 + own(72) * 0.2), bend: (shape.bend ?? 0) + own(73) * 0.3 }), tones, paint(i + many)), [0, 0, out], [lean + own(74) * 0.2, 0, own(75) * 0.12]), [0, 0, 0], [0, from + (i + own(76) * 0.35) / many * TAU, 0]);
+});
+/** A petal that lies on a bud as tall as `tall`. layer: how many petals are below it. */
+const wrapped = (a: number, wide: number, long: number, layer: number, seed: number, tones: Tones, paint: (c: Corner) => void, tall = 1.16): Shape => {
+  const egg = (h: number) => 0.5 * Math.sin(Math.PI * Math.min(1, 0.1 + h * 0.9)) ** 0.72 * (1 - 0.32 * h);
+  return soft(rings(16, 16, (t, round) => {
+    const k = Math.cos(round) * (1 - 0.12 * Math.abs(Math.sin(round * 2))), u = Math.min(1, t * 1.02), half = wide * (u < 0.45 ? 0.62 + 0.38 * Math.sin(u / 0.45 * Math.PI / 2) : Math.max(0, Math.cos((u - 0.45) / 0.55 * Math.PI / 2)) ** 0.62), wave = 1 + 0.07 * Math.sin(u * 9 + seed * 2) * Math.abs(k);
+    const h = u * long, turn = a + h * 0.75 + k * half * wave, open = 0.045 * Math.abs(k) ** 3 + 0.05 * clamp((u - 0.8) * 5) * (long < 0.95 ? 1 : 0), r = egg(h) + 0.016 * layer + open + Math.sin(round) * 0.014;
+    return V(Math.sin(turn) * r, 0.03 + h * tall, Math.cos(turn) * r);
+  }, (t, round) => V(Math.cos(round), t, Math.sin(round))), tones, paint);
+};
+const PINK: Tones = [0xc9487f, 0xf478a6, 0xffb8ca], ROSE: Tones = [0xb53672, 0xe85a94, 0xfb9dbb], GREEN: Tones = [0x2a6b45, 0x4a9a54, 0x86c065];
+/** An open sheet, turned over if it looks up. */
+const facing = (sheet: Shape): Shape => {
+  const list = sheet.index!, n = sheet.getAttribute('normal'); let up = 0;
+  for (let i = 0; i < n.count; i++) up += n.getY(i);
+  if (up > 0) { for (let i = 0; i < list.count; i += 3) { const a = list.getX(i); list.setX(i, list.getX(i + 1)); list.setX(i + 1, a); } for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); }
+  return sheet;
+};
+/** The cap of a big mushroom, which broke off its stem. Its rim is wavy, and torn in one place. */
+const CAP: Tones = [0x62397f, 0x9560b0, 0xc79ad6], GILLS: Tones = [0x8f6f98, 0xd2bcd0, 0xf0e2ea], FLESH: Tones = [0xb79aa8, 0xe6d6d2, 0xfaf0e6];
+const capParts = (): Shape[] => {
+  const curve = new THREE.CatmullRomCurve3([[0, 0.5], [0.3, 0.46], [0.54, 0.3], [0.63, 0.1], [0.61, 0.02], [0.52, 0.04]].map(([x, y]) => V(x!, y!, 0)), false, 'centripetal');
+  const tear = (a: number) => { const d = Math.abs(Math.atan2(Math.sin(a - 0.75), Math.cos(a - 0.75))); return 0.2 * clamp(1 - d / 0.24) ** 0.7; };
+  const on = (t: number, a: number) => {
+    const p = curve.getPoint(t), low = clamp((t - 0.35) / 0.4), r = p.x * (1 + low * (0.05 * Math.sin(a * 3 + 1) + 0.03 * Math.sin(a * 7) - tear(a))) + 0.05 * (noise(Math.cos(a) * 1.6 + 3, Math.sin(a) * 1.6 + t * 2, 953) - 0.5) * Math.min(1, t * 5);
+    return V(Math.sin(a) * r, p.y + low * 0.03 * Math.sin(a * 4 + 2), Math.cos(a) * r);
+  };
+  const top = soft(rings(24, 72, on, (t, a) => V(a, t, 0)), CAP, c => {
+    const { x: a, y: t } = c.l, line = noise(Math.cos(a) * 11, Math.sin(a) * 11 + t * 0.8, 954);
+    if (t > 0.42 && line > 0.6) toward(c, C(0x5a3478), 0.4); if (t < 0.4 && noise(c.p.x * 6, c.p.z * 6, 955) > 0.62) toward(c, C(0xd9a8dc), 0.3);
+    if (t > 0.8 || tear(a) > 0.1 && t > 0.68) toward(c, C(0xf0dcea), 0.6);
+  });
+  // Flakes that lie on it, thicker in their middle, with torn edges.
+  const flakes = ([[0.04, 0.4, 0.13], [0.27, 0.2, 0.1], [0.25, 1.5, 0.085], [0.3, 2.6, 0.11], [0.26, 3.9, 0.09], [0.3, 5.2, 0.1], [0.5, 0.05, 0.075], [0.53, 0.72, 0.06], [0.47, 1.25, 0.08], [0.55, 1.95, 0.06], [0.5, 2.6, 0.07], [0.52, 3.5, 0.07], [0.5, 4.4, 0.07], [0.54, 5.1, 0.06], [0.48, 5.75, 0.08]] as const).map(([t, a, size], i) => {
+    const at = on(t, a), out = on(t + 0.02, a).sub(on(Math.max(0, t - 0.02), a)).cross(on(t, a + 0.05).sub(on(t, a - 0.05))).normalize(); if (out.y < 0) out.negate();
+    const flat = rings(4, 14, (u, b) => { const r = size * (0.75 + 0.5 * rnd(i, 83)) * (1 - u) ** 0.6 * (1 + 0.5 * (rnd(Math.round(b / TAU * 14) % 14 + i * 20, 81) - 0.5) + 0.22 * Math.sin(b * (2 + i % 2) + i)); return V(-Math.cos(b) * r, -0.012 + 0.04 * u ** 0.5, Math.sin(b) * r); });
+    flat.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), out)).translate(at.x, at.y, at.z);
+    return soft(flat, [0xb898c0, 0xeadce6, 0xfff6f4]);
+  });
+  // Gills stand out below it, and what is left of the stem is broken.
+  const under = soft(facing(rings(6, 180, (t, a) => { const r = 0.12 + 0.47 * t, ridge = Math.abs(((a / TAU * 45) % 1) - 0.5) * 2; return V(Math.sin(a) * r * (1 - tear(a) * t), 0.11 - 0.05 * t - 0.055 * ridge * Math.sin(Math.min(1, t * 1.3) * Math.PI) ** 0.6, Math.cos(a) * r * (1 - tear(a) * t)); }, (t, a) => V(Math.abs(((a / TAU * 45) % 1) - 0.5) * 2, t, 0))), GILLS, c => { if (c.l.x < 0.45) toward(c, C(0x7a5a86), 0.7); });
+  const stem = soft(rings(6, 24, (t, a) => { const k = Math.min(1, t * 1.6), r = t > 0.65 ? 0.14 * (1 - t) / 0.35 : 0.17 - 0.03 * k; return V(-Math.sin(a) * r, 0.14 - 0.25 * k - (t > 0.6 && t < 0.7 ? 0.07 * rnd(Math.round(a / TAU * 24) % 24, 82) : 0), Math.cos(a) * r); }), FLESH, c => { if (noise(Math.atan2(c.p.x, c.p.z) * 5, c.p.y * 2, 956) > 0.58) toward(c, C(0xa88a98), 0.5); });
+  return [top, ...flakes, under, stem];
+};
+/** Small mushrooms of the same kind. */
+const young = ([x, y, z]: At, size: number, lean: number): Shape[] => [
+  soft(tube([[0, -0.02, 0], [lean * 0.05, 0.1, 0], [lean * 0.12, 0.2, 0]], t => 0.036 - 0.01 * t, 5, 8), FLESH), put(soft(turned([[0, 0.1], [0.07, 0.085], [0.12, 0.03], [0.13, -0.015], [0.1, -0.01], [0, 0.015]], 9, 18), CAP, c => { if (c.n.y < 0 || c.p.y < 0) toward(c, C(0xf0dcea), 0.7); else if (noise(c.p.x * 26, c.p.z * 26, 957) > 0.7) toward(c, C(0xf0dcea), 0.8); }), [lean * 0.12, 0.19, 0], [0, 0, -lean * 0.5]),
+].map(s => put(s, [x, y, z], [0, 0, 0], size));
+
 const MORE = {
+  // The two oldest beside the log. Afterwards the bud is in bloom, and the cap lies on its back.
+  bud(open) {
+    const ground = whorl(5, 1.36, 0.3, 0.14, { long: 1, wide: 0.46, bend: 0.4, cup: 0.16, tip: 1.9 }, GREEN, ribbed);
+    if (open) return [
+      ...ground, ...[...whorl(6, 0.95, 0.8, 0.26, { long: 0.52, wide: 0.34, bend: 0.4, cup: 0.1, tip: 2.2 }, GREEN, ribbed),
+        ...whorl(7, 1.12, 0, 0.14, { long: 0.94, wide: 0.52, bend: 0.5, cup: 0.18, tip: 1.2 }, ROSE, i => streaked(i, 0xf9cdd2, 0x8a2a58)), ...whorl(6, 0.66, 0.5, 0.12, { long: 0.76, wide: 0.46, bend: 0.45, cup: 0.2, tip: 1.2 }, PINK, i => streaked(i, 0xfde2dc, 0xa83c6b)),
+        soft(turned([[0, 0.05], [0.22, 0.1], [0.27, 0.22], [0.16, 0.31], [0, 0.32]]), GOLD, c => { if (noise(c.p.x * 22, c.p.z * 22, 958) > 0.55) toward(c, C(0xa8651e), 0.5); }),
+        ...Array.from({ length: 22 }, (_, i) => { const a = i * 2.4, r = 0.05 + 0.2 * Math.sqrt(i / 22), out = 0.25 * r / 0.25; return [soft(tube([[Math.sin(a) * r, 0.26, Math.cos(a) * r], [Math.sin(a) * (r + out * 0.3), 0.36, Math.cos(a) * (r + out * 0.3)]], () => 0.012, 2, 5), GOLD), ball(0.032, [Math.sin(a) * (r + out * 0.32), 0.38, Math.cos(a) * (r + out * 0.32)], GOLD)]; }).flat()].map(s => put(s, [0, 0.02, 0], [0.14, 0.4, 0])),
+    ];
+    const petals = [
+      soft(rings(14, 24, (t, a) => { const r = 0.46 * Math.sin(Math.PI * Math.min(1, 0.1 + t * 0.9)) ** 0.72 * (1 - 0.32 * t); return V(-Math.cos(a) * r, 0.03 + t * 1.12, Math.sin(a) * r); }), ROSE),
+      ...[0, 1, 2, 3].map(i => wrapped(i * TAU / 4 + 0.5, 1.0, 1.0, 0, i, PINK, streaked(i, 0xfde2dc, 0xb0416f))), ...[0, 1, 2, 3, 4].map(i => wrapped(i * TAU / 5 + 0.1, 0.8, 0.84 + 0.08 * rnd(i, 77), 1.6, i + 5, PINK, streaked(i + 5, 0xfbd9d6, 0x9c3563))), ...[0, 1, 2, 3].map(i => wrapped(i * TAU / 4 + 1.1, 0.62, 0.55 + 0.12 * rnd(i, 78), 3.2, i + 11, ROSE, streaked(i + 11, 0xf6aebf, 0x7e2650))),
+      ...[0, 1, 2, 3, 4, 5].map(i => wrapped(i * TAU / 6 + 0.3, 0.42, 0.3 + 0.1 * rnd(i, 79), 4.8, i + 20, GREEN, ribbed(i + 20))),
+    ];
+    return [...ground, ...petals.map(s => put(s, [0, 0, 0], [0.16, 0, -0.1]))];
+  },
+  cap(open) {
+    const beside = [...young([-0.62, 0, 0.3], 1.1, -0.6), ...young([-0.74, 0, 0.16], 0.75, -0.9), ...young([-0.5, 0, 0.46], 0.6, 0.4)];
+    if (open) return [...capParts().map(s => put(s, [0, 0.42, 0], [Math.PI + 0.32, 0, 0.06])), ...beside]; // tipped toward the camera, so that its gills show
+    // Propped up on a stone, so that it is dark below, with something round in there.
+    return [...capParts().map(s => put(s, [0, 0.24, 0], [-0.42, 0, 0.08])), ...beside, put(soft(turned([[0, 0], [0.42, 0.01], [0.4, 0.12], [0, 0.14]]), DARK), [0, 0, -0.02]), stone([0.32, 0.1, 0.34], [0.19, 0.17, 0.15], 51, STONE, 0),
+      ...([[-0.12, 0.09, 0.4, 0.085], [0.05, 0.08, 0.44, 0.07], [-0.02, 0.17, 0.36, 0.07]] as const).map(([x, y, z, r], i) => ball(r, [x, y, z], i === 1 ? GOLD : BLUE))];
+  },
   // Giant Trees
   root() {
     const bark = (c: Corner) => { const m = c.n.y + 1.7 * (noise(c.p.x * 4 + 3, c.p.z * 5, 921) - 0.5); if (m > 0.95) for (const [k, s] of [[c.deep, 0x376840], [c.main, 0x5c9150], [c.pale, 0x86ad5e]] as const) k.copy(C(s)); };
@@ -222,14 +310,14 @@ const MORE = {
     const band = (t: number) => put(soft(new THREE.TorusGeometry(w(t) + 0.01, 0.035, 8, 40), [0x4a5468, 0x748094, 0xa8b4c0]), [0, 0, 0.55 - t * 1.1]);
     return [...[wood, band(0.06), band(0.3), band(0.72), hole(0.35, 0.35, [0, 0, 0.56])].map(s => put(put(s, [0, 0, 0], [0.12, 0, 0]), [0, 0.27, -0.1], [0, 0.35, 0])), ...berries([[0.12, 0.12, 0.52], [0.28, 0.12, 0.48], [0.2, 0.24, 0.45]], RED, 0.09), loot(ball(0.1, [0.36, 0.1, 0.62], GOLD)), ...tufts([[-0.6, 0, 0.3]], [0x7a8a4a, 0xb4bc6c, 0xe0e0a0], 0.42)];
   },
-} satisfies { readonly [L in HideawayLook]?: () => Shape[] };
+} satisfies { readonly [L in HideawayLook]?: (open: boolean) => Shape[] };
 export type OwnLook = keyof typeof MORE;
 export const OWN_LOOKS = Object.keys(MORE) as OwnLook[];
 
 const MEADOW = [0x62aa56, 0x78b954, 0x4c9854, 0x3a8451], PEAK = [0x4f9a78, 0x62aa84, 0x3e8468, 0x35705e];
 /** The grass where each stands. Null where there is none. */
 const GROUND: { readonly [L in OwnLook]?: readonly number[] } = {
-  root: [0x4f9455, 0x66a555, 0x3f8453, 0x2f7050], giantacorn: [0x4f9455, 0x66a555, 0x3f8453, 0x2f7050], trumpet: [0x8465aa, 0xa07fbe, 0x70529a, 0x5c4488], lampod: [0x6460b4, 0x7a7ac6, 0x5550a2, 0x474492], glowstone: [0x6460b4, 0x7a7ac6, 0x5550a2, 0x474492],
+  cap: [0x8465aa, 0xa07fbe, 0x70529a, 0x5c4488], root: [0x4f9455, 0x66a555, 0x3f8453, 0x2f7050], giantacorn: [0x4f9455, 0x66a555, 0x3f8453, 0x2f7050], trumpet: [0x8465aa, 0xa07fbe, 0x70529a, 0x5c4488], lampod: [0x6460b4, 0x7a7ac6, 0x5550a2, 0x474492], glowstone: [0x6460b4, 0x7a7ac6, 0x5550a2, 0x474492],
   shelfstump: [0x8468a6, 0xa184b8, 0x715696, 0x614886], fallenshelf: [0x8468a6, 0xa184b8, 0x715696, 0x614886], crackedpuff: [0x8965be, 0xa47fd1, 0x7452ab, 0x5e4198], puffnest: [0x8965be, 0xa47fd1, 0x7452ab, 0x5e4198],
   cairnniche: PEAK, cloudnest: PEAK, needleheap: [], nest: [0xe0a83c, 0xecb84a, 0x62aa84, 0x4f9a78], steamcone: PEAK, warmbowl: PEAK, geode: [0x72919a, 0x84a2a6, 0x5f7f8c, 0x52708a], crystalnook: [0x72919a, 0x84a2a6, 0x5f7f8c, 0x52708a],
   iceblock: PEAK, icehole: PEAK, snowhole: [], bigcone: [], spiralshell: [], barrel: [0xb9ab62, 0xcfc27c],
@@ -239,7 +327,7 @@ const FOOT: { readonly [L in OwnLook]?: number } = { snowhole: 0xb9c8ea, bigcone
 const tinted = (banks: Shape[], ground = 0) => banks.map(s => { const l = s.getAttribute('aPale') as THREE.BufferAttribute; for (let i = 0; i < l.count; i++) { l.setX(i, Math.min(1.4, l.getX(i)) + 6); l.setZ(i, l.getZ(i) + ground); } return s; });
 /** Settles one of them into its place: clean steps of light like everything around, calmer colors that take on some of the ground, a darker foot, and the grass of the place in front of it. */
 export function settled(look: OwnLook, open: boolean): Shape[] {
-  const parts = MORE[look]().filter(s => !open || !s.userData.loot), sand = look === 'spiralshell' || look === 'barrel', grass = GROUND[look] ?? MEADOW, loose = look === 'leafpile' || look === 'needleheap', ground = C(FOOT[look] ?? grass[2]!), c = new THREE.Color(), gray = new THREE.Color(), p = new THREE.Vector3();
+  const parts = MORE[look](open).filter(s => !open || !s.userData.loot), sand = look === 'spiralshell' || look === 'barrel', grass = GROUND[look] ?? MEADOW, loose = look === 'leafpile' || look === 'needleheap', ground = C(FOOT[look] ?? grass[2]!), c = new THREE.Color(), gray = new THREE.Color(), p = new THREE.Vector3();
   const reach = new Float32Array(48);
   for (const shape of parts) {
     if (shape.userData.ground) { tinted([shape]); continue; }
