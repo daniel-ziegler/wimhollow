@@ -274,6 +274,8 @@ export const patchwork: StartScreen = app => {
   /** The mouse is on the handle of a cloth. */
   let grabs = false;
   /** They have put on a patch at some time, so nobody has to show them how. */
+  /** The bag and gear that the board was last drawn for. */
+  let seen: { bag?: unknown; worn?: unknown } = {};
   let everPlaced = true;
   /** Where the mouse is, so that R and F turn what it points at. Null for a finger. */
   let mouse: { clientX: number; clientY: number } | null = null;
@@ -1129,18 +1131,28 @@ export const patchwork: StartScreen = app => {
   };
   return {
     welcome() { board = NEW_BOARD; past = []; future = []; pockets = NEW_BOARD.spaces.length; fights = false; turns.clear(); overs.clear(); sent = []; stop(); take(null); },
-    changed() { good = lately = null; if (held?.what === 'piece' && held.from < 0 && !game.bag[held.item]) take(null); draw(); },
+    changed() {
+      // Most changes are things out in the world, which the board doesn't show.
+      const { bag, worn } = game;
+      if (seen.bag === bag && seen.worn === worn) return;
+      seen = { bag, worn };
+      good = lately = null; if (held?.what === 'piece' && held.from < 0 && !game.bag[held.item]) take(null); draw();
+    },
     news(news) {
       const m = news as PatchworkNews;
       if ('fights' in m) { fights = m.fights; if (fights) { stop(); take(null); } draw(); return; }
       const next = unpack(m.board);
       if (!next) return;
+      const heard = pockets !== m.pockets || everPlaced !== m.placed;
       pockets = m.pockets; everPlaced = m.placed;
       // The answer to one's own change is what is shown already. After quick changes, the answers to the earlier ones are out of date.
       const answers = sent.indexOf(JSON.stringify(pack(next)));
       sent = answers < 0 ? [] : sent.slice(answers + 1);
-      if (sent.length) { draw(); return; }
+      if (sent.length) { if (heard) draw(); return; }
+      const ways = JSON.stringify(layouts.map(pack));
       layouts = m.layouts.flatMap(b => unpack(b) ?? []);
+      // It is drawn like this already.
+      if (answers >= 0 && !heard && sameBoard(next, board) && JSON.stringify(layouts.map(pack)) === ways) return;
       if (!sameBoard(next, board)) {
         // They put on something else, here or in the bag. That can be undone like any other change.
         if (board.pieces.length && !isFor(board, wornOn(next))) { past = [...past.slice(-60), board]; dropped = { swap: { board: next, ...between(board.pieces.filter(p => isPatch(p.item)), next.pieces.filter(p => isPatch(p.item))) }, placed: null }; } else past = [];
