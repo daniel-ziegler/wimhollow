@@ -5,7 +5,7 @@ import type { Feature } from './feature';
 import { fromMiddle } from './cairns';
 
 /** Raise this when one stands elsewhere or gets wider, and every world makes room again. */
-const ROOM = 1;
+const ROOM = 2;
 const NOTE = 'small-ruins:room';
 /** What goes. Whatever people put there themselves stays where it is. */
 const isWild = (kind: string) => kind === 'pickup' || kind === 'ore_rock' || kind === 'hideaway' || kind.startsWith('wild_');

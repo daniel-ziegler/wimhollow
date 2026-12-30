@@ -182,3 +182,14 @@ it('brings a base ashore in one piece where the land ends in the sea now, and le
   expect(at(9004)).toMatchObject({ x: 480.5, z: 90.5 });
   for (const { x, z, kind } of next.adventure.load().things) if (x > 0 && z > 0) expect(land(x, z), kind).toBeGreaterThan(0);
 }, 60_000);
+
+it('takes bases, puzzles, people and their homes along where the start plateau grew, and leaves what is elsewhere', () => {
+  const { adventure, save } = start('divided-8'), put = (id: number, kind: ThingKind, x: number, z: number, state: ThingState = {}) => adventure.thing({ id, kind, x, z, state });
+  put(90_001, 'floor', 60.5, 142.5); put(90_002, 'wall', 60, 142.5, { turn: 1 }); put(90_003, 'storage_chest', 62.5, 143.5); put(90_004, 'floor', 480.5, 90.5);
+  save.putPlayer('ada', { name: 'Ada', look: 2, x: 60.5, z: 141.5, facing: 0 }, now); adventure.note('home:ada', { x: 60, z: 140 });
+  const next = start('divided-9'), { things, notes } = next.adventure.load(), at = (id: number) => things.find(t => t.id === id)!, map = LANDS['divided-9'](), by = { x: at(90_001).x - 60.5, z: at(90_001).z - 142.5 };
+  expect(Math.hypot(by.x, by.z)).toBeGreaterThan(20); expect([by.x % 1, by.z % 1].map(Math.abs)).toEqual([0, 0]);
+  expect(at(90_002)).toMatchObject({ x: 60 + by.x, z: 142.5 + by.z }); expect(at(90_003)).toMatchObject({ x: 62.5 + by.x, z: 143.5 + by.z }); expect(at(90_004)).toMatchObject({ x: 480.5, z: 90.5 });
+  const ada = next.save.player('ada')!, home = notes.find(([key]) => key === 'home:ada')![1] as { x: number; z: number };
+  for (const spot of [ada, home]) { expect(Math.hypot(spot.x - at(90_001).x, spot.z - at(90_001).z)).toBeLessThan(5); expect(map.wild!.coast!.land(spot.x, spot.z)).toBeGreaterThan(0); }
+}, 60_000);
