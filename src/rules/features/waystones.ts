@@ -12,6 +12,7 @@ import { isOnOwn } from './guide-steps';
 import { isMistCleared } from './mist';
 import { besideStone } from './revive';
 import { besideTrader } from './trader';
+import { clearViews, waystoneGround } from './views';
 
 /** To one person: which they know, which they have bought, and whether Ondalo has those on the mountain yet, and whether it told them how its own takes them back. `went`: they have just been taken to one. `stays`: they asked for that and can't go now. */
 export type WaystoneNews = { lit: WaystoneId[]; bought: WaystoneId[]; mountain: boolean; told: boolean } | { stays: true } | Travels;
@@ -20,6 +21,8 @@ export interface Travels { who: number; now: 'leaves' | 'arrives' }
 
 /** In tiles: from how near people know one, how far from a boss people are in its fight, and how far around its place one looks for room. */
 const NEAR = 6, FIGHTS = 20, ROOM = 14;
+/** One that stands this far from its place, in tiles, is put there again when a world opens, or as close as there is room. */
+const MOVED = 1;
 /** How long they take to dissolve, and to come together again, in milliseconds. They can't walk meanwhile. */
 export const DISSOLVES = 1100, RETURNS = 1100;
 /** Nothing hurts them so long after they arrive, in milliseconds. */
@@ -115,7 +118,7 @@ export const waystones: Feature = {
     const has = hasWaystones(adventure.land.map), there = new Set<unknown>();
     for (const old of adventure.thingsOf('waystone')) {
       const { stone } = old.state;
-      if (has && isWaystoneId(stone) && !there.has(stone) && far(old, waystoneOf(stone)) < ROOM + 2 && standsWell(adventure.land.map, old)) there.add(stone); else adventure.remove(old);
+      if (has && isWaystoneId(stone) && !there.has(stone) && far(old, waystoneOf(stone)) < MOVED && standsWell(adventure.land.map, old)) there.add(stone); else adventure.remove(old);
     }
     if (!has) return;
     for (const id of WAYSTONE_IDS) {
@@ -124,6 +127,7 @@ export const waystones: Feature = {
       for (const [dx, dz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]] as const) adventure.clearGround(at.x + dx, at.z + dz);
       adventure.add('waystone', at.x, at.z, { stone: id });
     }
+    clearViews(adventure, waystoneGround(adventure));
   },
   joined(adventure, player) { if (hasWaystones(adventure.land.map)) tell(adventure, player); },
   left(adventure, player) { worldOf(adventure).going.delete(player); worldOf(adventure).people.delete(adventure.key(player)); },

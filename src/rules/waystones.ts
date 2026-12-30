@@ -27,7 +27,7 @@ export const WAYSTONES = {
   woods: { name: 'Near Woods', x: 202.5, z: 171.5, of: [] },
   hollow: { name: 'Mushroom Hollow', x: 268.5, z: 230.5, of: ['hollow'] },
   giants: { name: 'Giant Trees', x: 86.5, z: 301.5, of: ['giants'] },
-  birches: { name: 'Birch Grove', x: 444.5, z: 116.5, of: ['birches'] },
+  birches: { name: 'Birch Grove', x: 443.5, z: 113.5, of: ['birches'] },
   brook: { name: 'Boulder Brook', x: 152.5, z: 291.5, of: ['brook'] },
   flowers: { name: 'Giant Flowers', x: 422.5, z: 225.5, of: ['flowers'] },
   caps: { name: 'Mushroom Forest', x: 432.5, z: 487.5, of: ['caps'] },
@@ -35,7 +35,7 @@ export const WAYSTONES = {
   puffs: { name: 'Puffball Field', x: 484.5, z: 425.5, of: ['puffs'] },
   glow: { name: 'Glowing Deeps', x: 599.5, z: 603.5, of: ['glow'] },
   foot: { name: 'Foot of the Mountain', x: -36.5, z: -22.5, of: ['foot', 'larch', 'bridges', 'firs', 'lake'], mountain: true },
-  springs: { name: 'Hot Springs', x: 86.5, z: -167.5, of: ['springs', 'crystal'], mountain: true },
+  springs: { name: 'Hot Springs', x: 84.5, z: -170.5, of: ['springs', 'crystal'], mountain: true },
   storm: { name: 'High Peaks', x: -243.5, z: -131.5, of: ['peaks'], mountain: true },
 } as const satisfies { readonly [id: string]: Waystone };
 export type WaystoneId = keyof typeof WAYSTONES;
