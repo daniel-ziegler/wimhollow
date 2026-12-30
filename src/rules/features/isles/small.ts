@@ -73,7 +73,7 @@ export const lair: Camp = {
     s.put('deadwood', -6.4, 4.4, FRONT + 0.2);
     s.squad([['thistlurk', 'elite', 4.6, -6.6], ['thistlurk', 'veteran', -5, -6.4]], { near: 5 });
     const mother = s.squad([['cub', 'master', 0, 7]], { near: 6.5 });
-    s.below(mother, 0.6, () => s.come([['cub', 'elite', -5.4, 7, 0.42], ['cub', 'veteran', 5.6, 3]], 'She roars, and her grown cubs come!'));
+    s.below(mother, 0.6, () => s.come([['cub', 'elite', -5.4, 7, 0.34], ['cub', 'veteran', 5.6, 3]], 'She roars, and her grown cubs come!'));
     s.says = 'Someone watches you from up there.';
     s.lastChest(2.4, 9.2, true);
   },
