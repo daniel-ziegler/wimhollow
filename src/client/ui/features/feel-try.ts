@@ -43,6 +43,7 @@ import './feel-try.css';
 import { FRESH, onTryFresh, type Fresh } from '../../fresh';
 import { HOW } from './weapons-try';
 import { hitNumbers } from './hit-numbers';
+import { lowHealthTry } from './low-health-try';
 import { feelKnobs, inWords, isMoved, movedKnobs, movedText, movedWords, readMoved, sliderLine, type Slider } from './feel-knobs';
 import { handOver } from './hand-over';
 import { slowButtons } from './slow';
@@ -378,7 +379,7 @@ export function feelPage(app: App) {
   picks('weapon', 'Weapon', choicesNow('weapon'));
   const how = document.createElement('p'); marks.push(() => { const text = bare.has('weapon') ? null : HOW[feel.weapon]; how.textContent = text ? plain(text) : ''; how.hidden = !text; }); gear.append(how);
   const board = soundBoard({ hear: (parts, after, first) => weaving.hear(parts, after, first), weaponName: w => (w === 'fists' ? 'Bare hands' : ITEMS[w].name), foeName: f => (f in GIANT_NAMES ? GIANT_NAMES[f as keyof typeof GIANT_NAMES] : upper(plainOf(f as ImpKind).one)), changed: () => remember() });
-  const heard = inside(row('The fight sounds', ...[true, false].map(on => pressed(button(on ? 'Put together from parts' : 'As before', () => { weaving.on = on; mark(); remember(); }), () => weaving.on === on))).part, board.element);
+  const heard = inside(row('The fight sounds', ...[true, false].map(on => pressed(button(on ? 'Put together from parts' : 'As before', () => { weaving.on = on; mark(); remember(); }), () => weaving.on === on))).part, lowHealthTry(), board.element);
   marks.push(() => board.wears(bare.has('weapon') ? 'fists' : feel.weapon, bare.has('weapon') ? null : elementOf(feel), crowd.foes[0]?.kind ?? null));
   const charges = row('Showing the charge', ...(Object.keys(CHARGE_LOOKS) as ChargeLook[]).map(look => pressed(button(CHARGE_LOOKS[look], () => { chargeLook.now = look; mark(); remember(); }), () => chargeLook.now === look))).part;
   marks.push(() => { charges.hidden = bare.has('weapon') || feel.weapon !== 'storm_staff'; }); gear.append(charges);
