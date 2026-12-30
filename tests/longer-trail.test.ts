@@ -2,12 +2,10 @@
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
-import { isCalmed } from '../src/rules/features/gathering-more';
 import { GUIDE_NOTE, guideStep } from '../src/rules/features/guide-steps';
 import { LANDS, WORLDS, type LandName } from '../src/rules/lands';
 import { seeded } from '../src/rules/map';
 import type { ServerMessage } from '../src/rules/protocol';
-import type { Thing } from '../src/rules/things';
 import { AdventureSave } from '../src/server/adventure-save';
 import { moveLand } from '../src/server/move-land';
 import { Room } from '../src/server/room';
@@ -50,8 +48,8 @@ it.each(['done', 'seed', 'bench'] as const)('keeps everything of a world that st
   for (const { id, kind, x, z } of built) expect(after.adventure.things.get(id)).toMatchObject({ kind, x, z });
   expect(recipes.filter(r => !after.adventure.knows(r as 'pail'))).toEqual([]);
   expect(after.adventure.recall('levels:used:ada')).toEqual(['meadow1']);
-  const count = (kind: string, all: Iterable<Thing>) => [...all].filter(t => t.kind === kind && !(kind === 'pickup' && isCalmed(after.adventure, t))).length;
-  // Only the roses go, the one puzzle in the glade, and the sticks and stones around the start that are too many once the Seamantis is beaten (`calmDown`).
+  const count = (kind: string, all: Iterable<{ kind: string }>) => [...all].filter(t => t.kind === kind).length;
+  // Only the roses go, and the one puzzle in the glade.
   for (const kind of new Set(things.map(t => t.kind))) if (kind !== 'bramble') expect(count(kind, after.adventure.things.values()), kind).toBeGreaterThanOrEqual(count(kind, things) - (kind === 'garden' ? 1 : 0));
   for (const t of things) if (t.kind === 'garden' && t.state.solved && t.state.board !== 'first') expect(after.adventure.thingsOf('garden').find(g => g.state.board === t.state.board)?.state.solved, String(t.state.board)).toBe(true);
   // The Golden Thimble came from that puzzle.
