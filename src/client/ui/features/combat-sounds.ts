@@ -11,6 +11,7 @@ import { BOSS_SOUNDS } from './boss-sounds';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 import { slow } from '../../pace';
 import { hitOf, strengthOf, swingOf, type Asked } from '../../makings/sounds';
+import type { Beat } from './low-health';
 import { PuddleSounds } from './puddle-sounds';
 import { codedSources, inSeconds, recordings, strikesFrom, weaving, Woven } from './woven';
 
@@ -92,14 +93,14 @@ export class FightSounds {
     } catch { this.shower = null; this.again = a.currentTime + 10; }
   }
 
-  /** Two soft, deep thumps. The higher tone in each is what small speakers can play. */
-  heartbeat() {
+  /** Two soft, deep thumps. The higher tone in each is what small speakers can play. How urgent they are is in low-health.ts. */
+  heartbeat({ loud, apart, high }: Beat) {
     const a = this.audio;
     if (!a || !this.on) return;
-    for (const [after, volume] of [[0, 0.7], [0.2, 0.45]] as const) for (const [from, to, share] of [[82, 44, 1], [165, 88, 0.4]] as const) {
+    for (const [after, volume] of [[0, 0.7], [apart, 0.45]] as const) for (const [from, to, share] of [[82, 44, 1], [165, 88, 0.4]] as const) {
       const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + 0.001 + after;
-      o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + 0.17);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(volume * share, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+      o.frequency.setValueAtTime(from * high, t); o.frequency.exponentialRampToValueAtTime(to * high, t + 0.17);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(volume * share * loud, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
       o.connect(g).connect(this.out); o.start(t); o.stop(t + 0.19);
     }
   }

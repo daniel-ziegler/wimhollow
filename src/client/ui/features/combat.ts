@@ -18,7 +18,7 @@ import { DamageNumbers } from './damage';
 import { StackMarks } from './stack-marks';
 import { damagePage } from './damage-try';
 import { Hearts } from './hearts';
-import { LowHealth } from './low-health';
+import { LowHealth, pretend } from './low-health';
 import { GUARDED, HELPING } from '../../../rules/helping';
 import { knobsFor } from '../../tune';
 import { pullSliders } from './pull-sliders';
@@ -156,9 +156,10 @@ export const combat: StartScreen = app => {
       sounds.rain(SKY.uRain.value); soundFiles.around(app.game, now);
       damage.frame(now); stacks.frame(now);
       trying?.frame();
-      const health = healthShown(fight, app.game.you, now);
+      const played = pretend.share === null ? null : Math.max(1, Math.floor(fight.most * pretend.share + 1e-6)), health = played ?? healthShown(fight, app.game.you, now);
       hearts.frame(health, fight.most, now, Math.min(100, now - last));
-      low.frame(fight.isDown || isReviving(fight, app.game.you, now) ? 0 : fight.health, fight.most, now);
+      low.frame(fight.isDown || isReviving(fight, app.game.you, now) ? 0 : played ?? fight.health, fight.most, now);
+      hearts.shake(low.stage);
       last = now;
     },
   };
