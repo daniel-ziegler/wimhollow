@@ -1,0 +1,74 @@
+/* Special finds, see find-rank.ts. Four steps, each with a color of its own and larger than the one before. Three looks to choose from in the lab: [data-finds] on the page says which. */
+:is(.find, #satchel .waits)[data-rank=uncommon] { --pale: #dcf8e6; --light: #a6ecc4; --main: #62c893; --deep: #23704e; --big: 1; }
+:is(.find, #satchel .waits)[data-rank=rare] { --pale: #d9ecff; --light: #9ccbff; --main: #4f9fea; --deep: #235c98; --big: 1.08; }
+:is(.find, #satchel .waits)[data-rank=superb] { --pale: #ecdcff; --light: #cfa8ff; --main: #9a68e4; --deep: #56359f; --big: 1.18; }
+:is(.find, #satchel .waits)[data-rank=epic] { --pale: #fff3c4; --light: #ffdc72; --main: #f8b42c; --deep: #96560c; --big: 1.3; }
+.gem { display: block; flex: none; width: 1.25em; height: 1.25em; }
+.gem .all { fill: var(--main); } .gem .light { fill: var(--pale); } .gem .dark { fill: var(--deep); }
+.gem .edge { fill: none; stroke: #1d1830; stroke-width: 3; stroke-linejoin: round; }
+
+#hud #gathered p.find { position: relative; overflow: hidden; gap: .6em; padding: .3em .95em .35em .35em; border: 3px solid #1d1830; border-radius: 1.1em; box-shadow: 0 .2em 0 rgb(29 24 48 / .4); font-size: calc(1.02rem * var(--big)); text-shadow: none; transform-origin: 0 100%; animation: find-in .42s cubic-bezier(.2, 1.7, .45, 1); }
+#gathered .find .art { position: relative; display: grid; place-items: center; flex: none; width: 3.1em; height: 3.1em; }
+#gathered .find .art > * { grid-area: 1 / 1; }
+#gathered .find .art :is(img, .no-picture) { position: relative; z-index: 1; width: 2.35em; height: 2.35em; }
+.find .rays { width: 100%; height: 100%; }
+.find .rays path { fill: var(--light); stroke: #1d1830; stroke-width: 2.5; stroke-linejoin: round; }
+.find .words { display: grid; justify-items: start; gap: .16em; }
+.find .name { font: 600 1.12em/1.1 Fredoka, sans-serif; }
+#gathered .find b { align-self: end; font-size: 1.05em; line-height: 1.1; }
+#gathered .find b.one { display: none; }
+:is(#hud, #chopping, #mining) .find .rank { display: inline-flex; align-items: center; gap: .3em; margin: 0; font: 600 .82em/1.15 Fredoka, sans-serif; text-shadow: none; }
+/* One band of light goes over it as it comes, twice for the two rarest. */
+.find .shine { position: absolute; inset: -20% auto -20% 0; width: 2.2em; background: rgb(255 255 255 / .55); transform: translateX(-5em) skewX(-20deg); animation: find-shine .7s .35s ease-in-out; pointer-events: none; }
+.find:is([data-rank=superb], [data-rank=epic]) .shine { animation-iteration-count: 2; animation-duration: .9s; }
+@keyframes find-in { from { opacity: 0; transform: translateX(-2rem) scale(.7); } }
+@keyframes find-shine { from { transform: translateX(-5em) skewX(-20deg); } to { transform: translateX(26em) skewX(-20deg); } }
+
+/* 1. Sewn: a cream patch, with the word on a ribbon with cut ends and a seam. */
+[data-finds=ribbon] :is(#hud, #chopping, #mining) .find { background: #fbf3dc; color: #1d1830; }
+[data-finds=ribbon] #hud #gathered .find b { color: var(--deep); }
+[data-finds=ribbon] :is(#hud, #chopping, #mining) .find .rays { display: none; }
+[data-finds=ribbon] :is(#hud, #chopping, #mining) .find .art::before { content: ''; grid-area: 1 / 1; box-sizing: border-box; width: 94%; height: 94%; border-radius: .8em; background: var(--light); outline: 2px dashed var(--deep); outline-offset: -.28em; }
+[data-finds=ribbon] :is(#hud, #chopping, #mining) .find .rank { position: relative; padding: .16em 1.25em .2em .6em; border-radius: 0; background: linear-gradient(var(--main) 62%, color-mix(in srgb, var(--main) 78%, var(--deep)) 62%); color: #1d1830; clip-path: polygon(0 0, 100% 0, calc(100% - .55em) 50%, 100% 100%, 0 100%); }
+[data-finds=ribbon] :is(#hud, #chopping, #mining) .find .rank::after { content: ''; position: absolute; inset: .13em .8em .13em 0; border-block: 1.5px dashed var(--pale); opacity: .85; }
+[data-finds=ribbon] :is(#hud, #chopping, #mining) .find:is([data-rank=rare], [data-rank=superb]) .rank { color: #fff; background: linear-gradient(var(--deep) 62%, color-mix(in srgb, var(--deep) 80%, #1d1830) 62%); }
+[data-finds=ribbon] :is(#hud, #chopping, #mining) .find[data-rank=uncommon] .gem { display: none; }
+
+/* 2. Cut gem: a dark plate, where only the stone and the word have color. The stone gets more cuts for each step. */
+[data-finds=gem] :is(#hud, #chopping, #mining) .find { background: #2a2346; color: #fff8e4; }
+[data-finds=gem] #hud #gathered p.find { border-radius: .5em; border-color: #1d1830; outline: 2px solid var(--main); outline-offset: -5px; padding-left: .5em; }
+[data-finds=gem] :is(#hud, #chopping, #mining) .find .rays { display: none; }
+[data-finds=gem] :is(#hud, #chopping, #mining) .find .art::before { content: ''; grid-area: 1 / 1; width: 92%; height: 92%; background: linear-gradient(135deg, var(--main) 50%, var(--deep) 50%); clip-path: polygon(28% 0, 72% 0, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0 72%, 0 28%); }
+[data-finds=gem] :is(#hud, #chopping, #mining) .find .art::after { content: ''; grid-area: 1 / 1; width: 74%; height: 74%; background: #3a3160; clip-path: polygon(28% 0, 72% 0, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0 72%, 0 28%); }
+[data-finds=gem] :is(#hud, #chopping, #mining) .find .rank { padding: 0; background: none; color: var(--light); font-size: .92em; letter-spacing: .02em; }
+[data-finds=gem] :is(#hud, #chopping, #mining) .find .gem { width: 1.45em; height: 1.45em; }
+[data-finds=gem] #hud #gathered .find b { color: var(--light); }
+
+/* 3. Sunburst: the whole line has the color, in two flat steps, with points of light behind the find. */
+[data-finds=burst] :is(#hud, #chopping, #mining) .find { background: linear-gradient(100deg, var(--main) 0 3.6em, var(--light) 3.65em); color: #1d1830; }
+[data-finds=burst] #hud #gathered p.find { border-radius: 1.8em; padding-right: 1.3em; }
+[data-finds=burst] :is(#hud, #chopping, #mining) .find .rays path { fill: var(--pale); }
+[data-finds=burst] :is(#hud, #chopping, #mining) .find .rank { padding: 0; background: none; color: #fff; font-size: 1.12em; font-weight: 700; -webkit-text-stroke: .28em #1d1830; paint-order: stroke fill; }
+[data-finds=burst] :is(#hud, #chopping, #mining) .find .gem { display: none; }
+[data-finds=burst] :is(#hud, #chopping, #mining) .find .name { font-size: 1em; }
+[data-finds=burst] #hud #gathered .find b { color: #1d1830; }
+[data-finds=burst] :is(#hud, #chopping, #mining) .find:is([data-rank=superb], [data-rank=epic]) .rays { animation: find-turn 14s linear infinite; }
+@keyframes find-turn { to { transform: rotate(1turn); } }
+
+/* A friend's find, over their tree or rock. */
+.found.find { display: grid; justify-items: center; gap: .12em; border: 3px solid #1d1830; box-shadow: 0 .2em 0 rgb(29 24 48 / .4); font-size: calc(1.05rem * var(--big)); }
+[data-finds=burst] :is(#hud, #chopping, #mining) .found.find { background: linear-gradient(var(--light) 55%, var(--main) 55%); }
+
+/* A stone on the satchel until you open your bag. */
+#satchel .waits { position: absolute; z-index: 1; left: -4%; bottom: 0; font-size: max(calc(52 * var(--p)), 1.3rem); animation: find-waits 1.5s ease-in-out infinite alternate; }
+#satchel .waits .gem { filter: drop-shadow(0 .1em 0 rgb(29 24 48 / .45)); }
+@keyframes find-waits { from { transform: scale(.92); } to { transform: scale(1.12) rotate(6deg); } }
+#hud .pocket em.rank-uncommon { background: #a6ecc4; } #hud .pocket em.rank-rare { background: #9ccbff; } #hud .pocket em.rank-superb { background: #cfa8ff; } #hud .pocket em.rank-epic { background: #ffdc72; }
+#hud .pocket em[class^=rank-] { color: #1d1830; }
+@media (max-width: 660px) { #hud #gathered p.find { font-size: calc(.86rem * var(--big)); max-width: calc(100vw - 84px); }
+  /* Above the round button in the corner. */
+  body:not(.building) #hud #gathered:has(.find) { bottom: calc(var(--above) + 116px); }
+}
+/* On the page to try it, beside the settings and not under them. */
+@media (min-width: 900px) { .trying-feel #hud #gathered { left: max(320px, 50% - 1055 * var(--bar)); } }
+@media (prefers-reduced-motion: reduce) { #hud #gathered p.find, #satchel .waits, .find .rays { animation: none !important; } .find .shine { display: none; } }
