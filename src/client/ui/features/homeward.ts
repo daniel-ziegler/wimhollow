@@ -51,7 +51,7 @@ export const homeward: StartScreen = app => {
       const gone = Math.min(1, (now - since) / HOMEWARD.goes);
       button.classList.add('goes');
       for (const one of [button, bar]) one.style.setProperty('--gone', gone.toFixed(3));
-      app.pin(bar, { x: game.position.x, y: 0, z: game.position.z });
+      app.pin(bar, { x: game.drawnAt.x, y: 0, z: game.drawnAt.z });
       if (shut === null && now - since > HOMEWARD.goes - SHUTS_MS) { shut = now; blink.hidden = false; void blink.offsetWidth; blink.classList.add('shuts'); }
     },
   };
