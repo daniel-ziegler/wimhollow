@@ -117,6 +117,31 @@ export const deeperBackpack = () => ({ solid: join([
   ...sack([0, 0.3, 0], [0.23, 0.27, 0.14], CLOTHS.canvas, CLOTHS.leather, { flap: 0.22, pockets: false }).flatMap(part => part()), ...roll(0.5, 0.075, CLOTHS.teal, [0, 0.645, 0]),
   ...pocket([0, 0.2, 0.17], [0.14, 0.11, 0.05], CLOTHS.canvas, CLOTHS.leather), ...SIDES.flatMap(s => [place(board(0.034, 0.27, 0.018, 0.008), CLOTHS.dark, [s * 0.13, 0.41, 0.18]), buckle([s * 0.13, 0.33, 0.2], 0.9)]),
 ]) });
+const LINEN: Tones = [0x9c8a66, 0xddcda2, 0xf3e9c8], AMBER: Tones = [0xa8541f, 0xf0a035, 0xffd98a], SILVER: Tones = [0x5b6f92, 0xb4c8dc, 0xf0f8ff], SAGE: Tones = [0x48694f, 0x86a876, 0xb5cd9b], GOLDWOOD: Tones = [0xa8641c, 0xf2b63c, 0xffe79a];
+/** Two straps down the front, each with a buckle. */
+const straps = (w: number, up: number, low: number, z: number, tones: Tones = CLOTHS.dark) => SIDES.flatMap(s => [place(board(0.034, up - low, 0.018, 0.008), tones, [s * w, (up + low) / 2, z]), buckle([s * w, low + 0.05, z + 0.02], 0.9)]);
+/** Ondalo's three backpacks, each larger than the one before. The first is a plain sack of flax with a wooden toggle and a sprig of its flowers. */
+export const flaxBackpack = () => ({ solid: join([
+  ...sack([0, 0.23, 0], [0.18, 0.2, 0.12], LINEN, SAGE, { flap: 0.27, pockets: false, sides: false }).flatMap(part => part()),
+  rope([[-0.07, 0.42, 0.02], [-0.05, 0.5, 0], [0.05, 0.5, 0], [0.07, 0.42, 0.02]], 0.014, CLOTHS.leather),
+  place(board(0.04, 0.16, 0.018, 0.008), CLOTHS.leather, [0, 0.3, 0.155]), place(ball(14, 10), CLOTHS.wood, [0, 0.235, 0.175], FLAT, [0.045, 0.028, 0.022]),
+]) });
+/** The second: leather over flax, side pockets, a blanket on top, and a large piece of amber for a clasp. */
+export const amberBackpack = () => ({ solid: join([
+  ...sack([0, 0.28, 0], [0.22, 0.25, 0.14], LINEN, CLOTHS.rust, { flap: 0.25, pockets: false }).flatMap(part => part()), ...roll(0.46, 0.07, CLOTHS.teal, [0, 0.6, 0]),
+  ...straps(0.13, 0.5, 0.26, 0.18),
+  place(new THREE.TorusGeometry(0.06, 0.014, 8, 18), CLOTHS.brass, [0, 0.29, 0.19]), place(ball(16, 12), AMBER, [0, 0.29, 0.19], FLAT, [0.055, 0.055, 0.038]),
+]) });
+/** The best: a frame of golden wood, two rolls, silver fittings and a pocket sewn on below its flap. */
+export const goldenBackpack = () => ({ solid: join([
+  // The frame shows at both sides and above.
+  ...SIDES.map(s => rope([[s * 0.27, 0.03, -0.08], [s * 0.285, 0.4, -0.09], [s * 0.25, 0.86, -0.08]], 0.027, GOLDWOOD)), rope([[-0.26, 0.8, -0.08], [0, 0.85, -0.08], [0.26, 0.8, -0.08]], 0.024, GOLDWOOD),
+  ...sack([0, 0.33, 0], [0.25, 0.29, 0.15], LINEN, CLOTHS.navy, { flap: 0.22 , pockets: false }).flatMap(part => part()),
+  ...roll(0.52, 0.075, CLOTHS.dusk, [0, 0.7, 0.01]), ...roll(0.44, 0.06, CLOTHS.mustard, [0, 0.07, 0.2]),
+  ...pocket([0, 0.24, 0.19], [0.13, 0.09, 0.045], LINEN, CLOTHS.navy), ...straps(0.17, 0.58, 0.38, 0.19, CLOTHS.leather),
+  // A golden leaf on the flap.
+  place(ball(14, 10), GOLDWOOD, [0, 0.47, 0.195], [0, 0, -0.5], [0.035, 0.06, 0.016]), rope([[-0.045, 0.4, 0.2], [0, 0.46, 0.215], [0.03, 0.52, 0.205]], 0.006, SILVER),
+]) });
 /** The gatherer's bags, from the first to the last: a round shoulder bag of flax cloth. Each is a little fuller than the one before, and closes with what it was made of. */
 function gatherBag(size: number, cloth: Tones, flap: Tones, clasp: () => THREE.BufferGeometry[]) {
   const w = 0.25 * size, t = 0.2 * size, y = t + 0.02, z = 0.13 * size, blue: Tones = [0x3d6fb5, 0x7db4ec, 0xcfe8fd], green: Tones = [0x2c6a4c, 0x74b257, 0xa9cf6c];
@@ -133,7 +158,6 @@ function gatherBag(size: number, cloth: Tones, flap: Tones, clasp: () => THREE.B
     ...clasp().map(part => put(part, [0, y - t * 0.02, z * 1.13 + 0.03])),
   ]) };
 }
-const LINEN: Tones = [0x9c8a66, 0xddcda2, 0xf3e9c8], AMBER: Tones = [0xa8541f, 0xf0a035, 0xffd98a], SILVER: Tones = [0x5b6f92, 0xb4c8dc, 0xf0f8ff], SAGE: Tones = [0x48694f, 0x86a876, 0xb5cd9b];
 export const gatherBagShape = () => gatherBag(0.86, LINEN, SAGE, () => [place(ball(14, 10), CLOTHS.wood, FLAT, FLAT, [0.045, 0.045, 0.02])]);
 export const amberGatherBag = () => gatherBag(0.96, LINEN, CLOTHS.mustard, () => [place(new THREE.TorusGeometry(0.052, 0.013, 8, 18), CLOTHS.brass), place(ball(14, 10), AMBER, FLAT, FLAT, [0.046, 0.046, 0.032])]);
 export const silverGatherBag = () => gatherBag(1.06, LINEN, CLOTHS.navy, () => [place(board(0.1, 0.12, 0.022, 0.01), SILVER, [0, -0.06, 0]), place(ball(12, 8), CLOTHS.navy, [0, 0, 0.02], FLAT, [0.018, 0.018, 0.012]), ...SIDES.map(s => place(board(0.03, 0.11, 0.016, 0.006), SILVER, [s * 0.14, -0.03, -0.012]))]);
