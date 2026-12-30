@@ -1,6 +1,7 @@
 // The land itself: what each tile is, and the fixed scenery on it.
 // Placeholder valley. World generation isn't decided yet: anything that returns a WorldMap can replace valley().
 
+import type { CampSite } from './camps-land';
 import type { Wild } from './forest';
 import type { MarketShape } from './market';
 import type { Places } from './wide-map';
@@ -31,6 +32,8 @@ export interface WorldMap {
   divided?: true;
   /** With the trader's beach shut off by a cliff with a gate, see trader-beach.ts. */
   beachGate?: true;
+  /** Enemy camps with land of their own, see camps-land.ts. */
+  camps?: readonly CampSite[];
   /** The open ground where the Seamantis hangs in her silk, on land that has a place for her. No enemy lives there and nothing can be built. See features/bosses/. */
   mantis?: { x: number; z: number; radius: number };
   /** The same for the Bellwether, up on the mountain. */
