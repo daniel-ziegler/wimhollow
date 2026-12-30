@@ -43,7 +43,7 @@ export const nicks: Feature = {
         if (imp.state === 'stunned' && !mind.shot) { mind.lands = 0; continue; }
         if (now < mind.lands) continue;
         const who = players.get(mind.who); mind.lands = 0;
-        if (who && (mind.shot || far(who, imp) < kindOf(imp).radius + NICKS.near + NICKS.slack) && land.canShoot(imp, who, 0.05) && nickPlayer(adventure, who, nick.harm * NICKS.much * harderBy('damage', Math.min(5, imp.rank)), Math.atan2(who.x - imp.x, who.z - imp.z))) tell({ t: 'hit', by: imp.id, who: who.id });
+        if (who && (mind.shot || far(who, imp) < kindOf(imp).radius + NICKS.near + NICKS.slack) && land.canShoot(imp, who, 0.05) && nickPlayer(adventure, who, nick.harm * (NICKS.less[imp.kind] ?? 1) * NICKS.much * harderBy('damage', Math.min(5, imp.rank)))) tell({ t: 'hit', by: imp.id, who: who.id });
         continue;
       }
       if (now < mind.next || !FREE.has(imp.state) || imp.returning) continue;

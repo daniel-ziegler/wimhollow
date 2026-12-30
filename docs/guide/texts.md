@@ -34,10 +34,10 @@
 
 | Trigger | When |
 | --- | --- |
-| On Hit | Every attack (left click, the Finisher too) and the Ability of the weapon (right click), for each enemy they hit. A dash, Shift and a block don't count, also when they deal damage |
+| On Hit | Every attack (left click, the Finisher too) and the Ability of the weapon (right click), for each enemy they hit. A dash and Shift don't count, also when they deal damage |
 | Weapon Hit | For what counts: every 4th Weapon Hit. A hit of the weapon on any enemy, and one swing counts once. A number that counts always says what it counts |
 | Finisher | The last hit of a Combo |
-| Ability | Everything but the left click: Right Click (weapon), Dash (boots), Shift (pendant) or Perfect Block (shield). It triggers a patch from behind, where its green arrow is. The Finisher does that too, although it is an attack, and the word says so. Something that is only about some of these names them instead |
+| Ability | Everything but the left click: Right Click (weapon), Dash (boots) or Shift (pendant). It triggers a patch from behind, where its green arrow is. The Finisher does that too, although it is an attack, and the word says so. Something that is only about some of these names them instead |
 | On Trigger | The gear behind the patch used its Ability or a Finisher, or another patch triggered it. The patch itself says "Ability" instead |
 | Hit 1, 2 | Only these hits of the Combo |
 | Held 0.9 s | The button was held that long |

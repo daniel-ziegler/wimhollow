@@ -16,7 +16,6 @@ import type { Imp, ImpState } from '../../rules/features/imps';
 import type { IsleNews } from '../../rules/features/isles/stage';
 import { isWinding, kindOf, paceOf } from '../../rules/features/kinds';
 import { hornNow } from '../../rules/features/kinds/blarebell';
-import { ARMY, CONKER, NUT, nutOf, rollOf } from '../../rules/features/kinds/conkerer';
 import { closerOf, flightOf, wayIn } from '../../rules/features/kinds/closers';
 import { crouchOf } from '../../rules/features/kinds/fleecer';
 import { BARK, rushOf, slamOf as barkSlam } from '../../rules/features/kinds/barkguard';
@@ -42,10 +41,10 @@ export interface Threat {
   mark: Mark;
   /** When it began to show, when it hurts, and until when. */
   shows: number; lands: number; until: number;
-  /** Whose blow it is, if a shield can stop it. */
+  /** Whose blow it is, if it is somebody's. */
   foe: number | null;
   /** About how much it hurts. */
-  harm: number; /** One of a boss's swings as it runs after them: walking away doesn't help, so a tank holds the shield up even if that only halves it. */ swing?: boolean;
+  harm: number; /** One of a boss's swings as it runs after them: walking away doesn't help, so a tank takes it. */ swing?: boolean;
 }
 type Strike = Pick<Threat, 'mark' | 'lands' | 'harm'> & { until?: number };
 
@@ -99,11 +98,6 @@ export function strikeOf(imp: Imp, now: number): Strike | null {
       if (charge && state === 'spring') return lane(3.5, charge.wide * reach, now, charge.damage);
       // Its hands, and then the row of stones behind them.
       return { ...lane(D.slam.reach * reach + 0.2, D.lane ?? D.slam.reach * 0.7, state === 'emerge' ? after(D.emerges) + D.raises : state === 'wind' ? after(D.raises) + D.slam.after : imp.since + D.slam.after, D.slam.damage), ...(winds && { mark: { shape: 'lane', ...at, way: imp.facing, long: D.slam.reach * reach + 0.2, wide: D.lane ?? D.slam.reach * 0.7 } }) };
-    }
-    case 'conkerer': {
-      const roll = rollOf(size, reach), nut = nutOf(size, reach);
-      if (form === ARMY) return state === 'wind' || state === 'pounce' ? lane(state === 'wind' ? nut.long : 2.5, nut.wide, state === 'wind' ? after(NUT.wind) : now, NUT.damage) : null;
-      return state === 'crouch' || state === 'spring' ? lane(state === 'crouch' ? roll.long : 3, roll.wide, state === 'crouch' ? after(CONKER.roll.wind) : now, CONKER.roll.damage) : null;
     }
     case 'huffball': {
       const { sting, leap } = HUFF, land = landsAt(size, reach);
@@ -159,7 +153,9 @@ export class Threats {
       }
       case 'tending': {
         const m = message.news as unknown as TendNews;
-        if (m.t === 'aim') this.add(spot(m.x, m.z, m.wide), m.ms, m.ms + 100, 8);
+        // Water for its friends hurts nobody.
+        if (m.t === 'aim' && m.harms) this.add(spot(m.x, m.z, m.wide), m.ms, m.ms + 100, 8);
+        if (m.t === 'rage') this.add(m.shape === 'lane' ? { shape: 'lane', x: m.x, z: m.z, way: m.way, long: m.long, wide: m.wide } : spot(m.x, m.z, m.wide), m.ms, m.ms + (m.shape === 'lane' ? m.flows : 100), m.harm);
         break;
       }
     }

@@ -883,7 +883,7 @@ export const bag: StartScreen = app => {
   /** Nobody holds a weapon and something of the bar at once. Whoever takes something in hand between two swings puts the weapon away (view/features/combat.ts), until the next one. */
   function makeWay(now: number) {
     const fight = fightOf(game), drawn = game.me?.holds ? game.me.drawn : 0, swing = fight.swings.get(game.you);
-    const comes = drawn > out || (swing !== swung && swing !== undefined && swing.weapon !== 'fists') || fight.isUp(game.you);
+    const comes = drawn > out || (swing !== swung && swing !== undefined && swing.weapon !== 'fists');
     out = drawn; swung = swing;
     if (comes) putAside();
     if (waits) follow(waits);

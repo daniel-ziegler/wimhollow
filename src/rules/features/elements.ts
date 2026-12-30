@@ -4,13 +4,12 @@ import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import { buildOf, type Element, type SlotBuild } from './build';
-import { BLOCKED, enemiesNear, harm, heal, healthOf, isDown, STRUCK, stun, touched, WEAPONS, weaponOf, type Foe, type Struck } from './combat';
+import { enemiesNear, harm, heal, healthOf, isDown, STRUCK, stun, touched, WEAPONS, weaponOf, type Foe, type Struck } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { HEALED, heal as healWith, isLast, neediest, SICKLE, staffOf } from './healing';
 import type { Imp } from './imps';
-import { GUARD } from './shield';
 import { soak } from './stacks';
 import { SPIRIT } from '../spirit';
 import { far, round } from '../numbers';
@@ -43,8 +42,6 @@ export const LIFE = {
 } as const;
 /** What every pendant throws. `near` is for the others that it gets to. */
 export const THROW = { every: 4000, range: 9, radius: 0.3, damage: 14, near: 8, blast: 1.6, stagger: 10 } as const;
-/** What a pendant does for a shield's clean block is as strong as for a blow with this much damage. */
-export const STRENGTH = 12;
 /** Whether this is the last move of their weapon's combo, which sets off the big thing. */
 /** The second throw of a piece that does everything twice: how much later, and how strong. */
 export const TWICE = { after: 260, part: 0.5 } as const;
@@ -205,10 +202,6 @@ HEALED.push((adventure, { player, friend, pulse }) => {
   const staff = staffOf(piece?.item);
   if (!staff || !piece?.elements.includes('life') || pulse !== staff.pulses.length - 1) return;
   grow(adventure, friend, piece.efficacy); tell(adventure, { t: 'bloom', by: player.id, at: [0, round(friend.x), round(friend.z)], to: [friend.id] });
-});
-BLOCKED.push((adventure, player) => {
-  const piece = buildOf(adventure, player).slots.offhand, found = piece?.elements.length ? enemiesNear(adventure, player, GUARD.reach * piece.bigger) : [];
-  if (piece) addAll(adventure, player, piece.elements, found, STRENGTH * piece.stronger * (piece.twice ? 1.5 : 1), piece.efficacy);
 });
 
 /** The first enemy on a straight line, or where the line ends. */

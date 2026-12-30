@@ -1,7 +1,9 @@
 // The Drizzlepot, the Meadow's supporter: a pitcher plant that waters its friends. It pours nearly all the time, a little here and a little there, and goes for whoever is dry or about to be.
 // Whoever the water touches is better at everything for a few seconds and mends (tending.ts), and people wade slowly through the puddles. A blow stops it for a moment.
+// Once the last of its friends is beaten, it drinks all of its water, swells up and fights by itself until it is beaten: drizzlepot-rage.ts.
 import { aim, landed, splash, spread, TEND, waters, watersIn, wetFor } from '../tending';
 import type { Imp } from '../imps';
+import { calms, grownIn, isLast, RAGE, rage, RAGES, strongerIn, turns } from './drizzlepot-rage';
 import type { Kind } from './kind';
 import { isFrom } from './ranks';
 import { cast, keepsBack, rests, SHY, SHY_KIND } from './shy';
@@ -21,7 +23,14 @@ export const AT_PERSON = 1;
 
 export const DRIZZLEPOT_KIND: Kind = {
   ...SHY_KIND, one: 'Drizzlepot', many: 'Drizzlepots', some: 'A Drizzlepot', hp: DRIZZLEPOT.hp, speed: DRIZZLEPOT.speed, form: 0,
+  bodyOf: form => grownIn(form), full: ({ form }) => DRIZZLEPOT.hp * strongerIn(form),
+  // While it changes, hardly any blow gets through, so that everybody sees what comes.
+  takes: ({ state, form }, _angle, { damage }) => (form === RAGES && state === 'brace' ? damage * RAGE.shell : damage),
+  // Once it fights by itself, no blow stops it any more.
+  steady: imp => imp.form === RAGES,
   think(imp, step) {
+    if (imp.form === RAGES) { if (imp.state === 'idle' && step.t > 1500) calms(imp); return rage(imp, step); }
+    if (isLast(imp, step) && step.who) { turns(imp, step); return true; }
     const { memory } = imp, { adventure, t, who, set, slow, turn, to, far, sees, blow, reach } = step, { now } = adventure, at = { x: memory.x ?? imp.x, z: memory.z ?? imp.z };
     const friends = () => watersIn(adventure).filter(o => far(o) < DRIZZLEPOT.friends && sees(o));
     /** Turns to whoever is dry or soon will be, and else to whoever it poured at the longest ago. Returns whether there is one. */

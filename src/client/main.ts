@@ -17,6 +17,7 @@ import { deleteWorld, listWorlds, makeWorld, NoSaving } from './solo/worlds';
 import { MOST_FRIENDS } from '../rules/friends';
 import { difficultyNote, type Difficulty } from '../rules/features/difficulty';
 import { Front } from './ui/front';
+import { askWho, mine, roomKey, TOGETHER } from './together';
 import { Connection, status, type Ending } from './connection';
 import { friends, remembers, type Friend } from './friends';
 import { cover } from './solo/words';
@@ -132,6 +133,8 @@ const failed = () => { if (!prepared) loading.say('Something went wrong while lo
 window.addEventListener('error', failed); window.addEventListener('unhandledrejection', failed);
 const door = alone || KEEPS ? null : new Door(name => { loading.say('Walking in…'); if (prepared) connect(name); else waiting = name; });
 void door?.open();
+/** On the page for fighting the camps together: who somebody is there, asked while the rest loads. */
+const comes = TOGETHER ? askWho() : null;
 /** Which of their worlds somebody plays. At the front screen they choose while the rest is made. */
 const chosen = FRONT ? new Promise<string | Friend>(go => {
   void new Front({
@@ -178,7 +181,7 @@ keepStates();
 if (OURS) view.dark = new DarkWatch(view.renderer.getContext() as WebGL2RenderingContext);
 const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, level => view.fit(level), text => hud.notice(text));
 menu.ways.quality = quality;
-menu.ways.pauses = alone || solo;
+menu.ways.pauses = (alone || solo) && !TOGETHER;
 /** Saves the world that this page is in and goes out of it. Says why if that didn't work. */
 let saveAndGo: () => Promise<string | null> = () => Promise.resolve(null), giveUp = () => {};
 if (KEEPS) menu.ways.leaves = { label: 'Save and exit to main menu', save: () => saveAndGo(), go: saved => { if (!saved) giveUp(); location.assign(AS_ALPHA ? START : MAIN_MENU); } };
@@ -217,7 +220,7 @@ if (REST === null && (STAGE !== null || (!TRY && OURS))) stagesMenu(STAGE === nu
 if (adventuring && OURS && REST === null && (STAGE !== null || !TRY)) goToMenu(game, go => connection?.send({ t: 'ask', feature: 'testing', ask: { go } }));
 if (adventuring) {
   noted = { game, view, world, alone: alone || solo, using: usingNow, say: text => hud.notice(text), pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null), ready: () => loaded && !lost.shown && !colors?.isOpen && game.me !== undefined };
-  notes.offer();
+  if (!TOGETHER) notes.offer();
 }
 /** In the alpha, and only for whoever ticked the box for it. */
 const plays = AS_ALPHA ? new PlayWatch(game, view.renderer.getContext() as WebGL2RenderingContext) : null;
@@ -234,7 +237,8 @@ if (view.forest) view.forest.hurried = true;
 view.blind = prepared = true;
 
 document.body.classList.toggle('testing-one', APART);
-if (alone) {
+if (comes) { hud.show(true); void comes.then(who => { loading.say('Walking in…'); connectTogether(who.name); }); }
+else if (alone) {
   hud.show(true);
   // When a new version of a tried-out page replaces this one, you stay where you were and keep the sliders you moved.
   type Kept = { at?: { x: number; z: number }; moved?: Partial<ForestSettings>; colors?: Partial<KeptLook> };
@@ -322,6 +326,19 @@ function connect(name: string, friend?: Friend) {
   }, () => (game.me ? game.position : null), friend && { id: friend.id, secret: friends.secret() });
   connection = heard(line);
   saveAndGo = async () => (await line.leave() ? null : 'The world can’t be reached right now, so the game can’t save where you are standing. All that you found and built is safe.');
+}
+
+/** The room for fighting the camps together. The server is the only one that keeps it. */
+function connectTogether(name: string) {
+  bossesFor(false);
+  connection = heard(new Connection(world, name, {
+    message: message => { receive(message); if (message.t === 'welcome' && mine.who) connection?.send({ t: 'ask', feature: 'testing', ask: { build: mine.who.build } }); },
+    waiting: () => { online = false; hud.notice('Lost the connection. Trying again…', true); },
+    ended: why => {
+      online = false; connection = null;
+      void askWho(why === 'elsewhere' ? 'Somebody else came in with this name. Choose another one.' : why === 'idle' ? 'You were away for a while. Come back in.' : 'The room is full or closed. Try again.').then(who => connectTogether(who.name));
+    },
+  }, () => null, null, roomKey()));
 }
 
 function receive(sent: ServerMessage) { startLap(); take(sent); lap(`message ${sent.t === 'news' ? sent.feature : sent.t}`); }

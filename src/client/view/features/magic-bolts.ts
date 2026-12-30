@@ -33,8 +33,8 @@ for (const [name, way] of Object.entries(BOLTS)) { const lasts = way?.pours ?? w
   if (lasts?.others !== undefined) knobsFor('storm_staff', `Magic bolt with ${name}: the other enemies`, lasts as { others: number }, { others: ['Damage to them, as a part', 0, 1] });
   if (lasts?.more) knobsFor('storm_staff', `Magic bolt with ${name}: stacks on the others`, lasts.more as unknown as { 1: number }, { 1: ['With a full charge', 0, 5] });
 }
-/** How high they fly, in tiles, and how long one takes to come out of the staff onto its way, in milliseconds. */
-const HIGH = 0.68, OUT = 90;
+/** How high they fly, in tiles, and how long one takes from the tip of the staff onto its way, in milliseconds. The server counts from the middle of whoever shoots, and the tip is far ahead of that: so it sets off there, a little slower, until the server's has caught up. */
+const HIGH = 0.68, OUT = 170, AHEAD = 0.35;
 const GARDEN = tuned('storm_staff', 'Magic bolt with life: the garden', { flowers: 3.2, tall: 0.5 }, { flowers: ['Flowers on each tile', 0, 10], tall: ['How tall', 0.1, 1.5] });
 /** How high the small sun of Radiance hangs. */
 const SUN = 1.5;
@@ -59,7 +59,14 @@ function starShape() {
 }
 
 /** One that flies: from where and since when, so that it can be drawn between two messages. */
-interface Flying { news: Orb; x: number; z: number; dir: number; left: number; since: number; from: (() => Spot) | null; start: Spot | null; over: boolean; mesh: THREE.Group | null; at: Spot }
+interface Flying { news: Orb; x: number; z: number; dir: number; left: number; since: number; from: (() => Spot) | null; /** How far ahead of the server's it sets off, and how high. */ start: Spot | null; over: boolean; mesh: THREE.Group | null; at: Spot }
+
+function setsOff({ from, x, z, left }: Flying): Spot {
+  const tip = from?.(); if (!tip) return { x: 0, y: HIGH, z: 0 };
+  // Never past the place where it ends.
+  const ahead = Math.hypot(tip.x - x, tip.z - z), part = ahead > left ? left / ahead : 1;
+  return { x: (tip.x - x) * part, y: tip.y, z: (tip.z - z) * part };
+}
 
 export class MagicBolts {
   private readonly all = new Map<number, Flying>(); private readonly shapes = [dropShape(1, LOOKS.long * 2), dropShape(0.74, LOOKS.long * 1.3), starShape()];
@@ -89,6 +96,8 @@ export class MagicBolts {
   /** from: the end of the staff that it leaves, or null if it broke off another one. */
   leaves(news: Orb, from: (() => Spot) | null, now: number) {
     const { x, z, dir, far, element, size, speed, small } = news, one: Flying = { news, x, z, dir, left: far, since: now, from, start: null, over: false, mesh: null, at: { x, y: HIGH, z } };
+    // It is at the tip from its first picture on.
+    one.start = setsOff(one); one.at = { x: x + one.start.x, y: one.start.y, z: z + one.start.z };
     this.all.set(news.id, one);
     if (!element) { this.group.add(one.mesh = this.silver()); return; }
     // One that takes everyone along is a whirlwind, which opens toward the top.
@@ -147,13 +156,15 @@ export class MagicBolts {
     }
     this.later.push(...later.map(l => ({ element, ms: l.ms, draw: l.draw, at: begun + l.at })));
   }
-  /** Flames, or whatever else pours out of a staff for a while. */
-  pours({ by, x, z, dir, element, far, half, lasts }: Pours) {
+  /** Flames, or whatever else pours out of a staff for a while. tip: where its end is, which they come out of. They reach as far and as wide as the server says. */
+  pours({ by, x, z, dir, element, far, half, lasts }: Pours, tip: () => Spot) {
     if (!element) return;
     const person = () => this.game.people.get(by), at = () => (by === this.game.you ? this.game.position : person()?.shown ?? { x, z }), way = () => person()?.shown.facing ?? dir;
+    // `breath` begins a little ahead of where it is told to.
+    const lead = Math.max(0, Math.hypot(tip().x - at().x, tip().z - at().z) - AHEAD), r = far - lead, out = () => { const o = at(), a = way(); return { x: o.x + Math.sin(a) * lead, y: tip().y, z: o.z + Math.cos(a) * lead }; };
     fightOf(this.game).pouring.set(by, performance.now() + lasts);
     // Its last fifth only burns out, see `breath`.
-    elementsOf(this.game).drawn.push({ element, ms: lasts * 1.25, draw: fx => fx.breath(element, at, way, far, half, lasts * 1.25) });
+    elementsOf(this.game).drawn.push({ element, ms: lasts * 1.25, draw: fx => fx.breath(element, out, way, r, Math.min(1.2, half * far / r), lasts * 1.25) });
   }
   private drop(id: number) { const one = this.all.get(id); this.all.delete(id); if (one) { one.over = true; if (one.mesh) this.group.remove(one.mesh); } }
   clear() { this.later = []; this.flowers.clear(); for (const id of [...this.all.keys()]) this.drop(id); }
@@ -175,10 +186,9 @@ export class MagicBolts {
       if (age > far / speed * 1000 + 600) { this.drop(id); continue; }
       one.left -= on; one.x += Math.sin(one.dir) * on; one.z += Math.cos(one.dir) * on;
       // It comes out of the staff itself, and is on its way a moment later.
-      one.start ??= one.from?.() ?? { x: one.x, y: HIGH, z: one.z };
-      const q = clamp(age / OUT); one.at.x = one.x; one.at.z = one.z; one.at.y = one.start.y + (HIGH - one.start.y) * q;
+      const q = clamp(age / OUT), start = one.start!; one.at.x = one.x + start.x * (1 - q); one.at.z = one.z + start.z * (1 - q); one.at.y = start.y + (HIGH - start.y) * q;
       if (element || !one.mesh) continue;
-      const big = size * LOOKS.size * (0.5 + 0.5 * q); this.lay(one.mesh, one.at, one.dir, big, clamp(age * speed / 1000 / (size * LOOKS.long * 2)), now); this.shine(one.at, big, 1);
+      const big = size * LOOKS.size * (0.7 + 0.3 * q); this.lay(one.mesh, one.at, one.dir, big, clamp(age * speed / 1000 / (size * LOOKS.long * 2)), now); this.shine(one.at, big, 1);
     }
   }
 }

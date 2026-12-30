@@ -54,7 +54,7 @@ KILLED.push((adventure, player, imp) => {
 });
 HURT.push((adventure, player, foe) => {
   const imp = foe !== undefined && hasSpice(player, 'edelweiss') ? impsIn(adventure).get(foe) : undefined;
-  if (imp) imp.numb = adventure.now + SPICE.minty.lasts;
+  if (imp) { imp.numb = adventure.now + SPICE.minty.lasts; adventure.news('tending', { t: 'weak', imp: imp.id, ms: SPICE.minty.lasts }); }
 });
 
 /** Whether nothing stands between someone and a spot, so that nothing comes over a hedge or through a wall. */

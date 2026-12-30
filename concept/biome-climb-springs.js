@@ -5,6 +5,7 @@ import { terraces } from './terraces.js';
 import { moon, peaks, person as folk, spirit, stele, sun, waves, zigzag } from './carve.js';
 import { block } from './oldstone.js';
 import { rosette } from './things.js';
+import { earth, PALE, PATH } from './earth.js';
 import { blob, bushKind, firKind, flowersOf, massif, poppiesOf } from './massif.js';
 export function make() {
   seed(158); // u, v, half width, half depth, how high its water is
@@ -13,7 +14,7 @@ export function make() {
   const near = (u, v) => { let y = -9; AT.forEach(([a, b], i) => { if (Math.abs(u - a) < 19 && Math.abs(v - b) < 11 && seen[i]) y = Math.max(y, seen[i].height(u - a, v - b)); }); return y; }, made = [];
   const g = massif('springs', { seed: 34, raw: blob(0, 0, 71, 41), tufts: 95, pool: (u, v) => { const y = near(u, v); return y > -.1 ? -.1 : Math.max(-1, -.1 + (y + .1) * .28); }, tones: ['#47885c', '#5a9e60', '#79b368', '#a0c573'], raised: [{ raw: blob(28, -22, 28, 11), h: 3.6, seed: 12, steps: [{ u: 22, v: -12 }], o: { cap: .3, warm: '#b9a9a0' } }],
     ways: [[[-70, 13], [-56, 14], [-40, 16], [-26, 26], [6, 30], [22, 22], [16, -2], [-4, -16], [-13.5, -30], [-13.5, -38]], [[16, -2], [22, -4], [22, -8]], [[22, -16], [34, -22]]], keep: [...AT.map(([a, b]) => [a - 1, b, 14]), [-40, -20, 7], [50, 24, 6]], snow: (u, v) => -1.4 + (ns(u * .1 + 9, v * .14) - .5) * 4 + ss(-26, -36, v) * 2,
-    floor: `{ float e = clamp((a.z + .85 + (ns(q*2.2) - .5)*.3)*1.5, 0., 1.); if (a.z > -.99) { vec3 w = mix(${G('#c9b48c')}, ${G('#ecdcbd')}, edge(.5, ns(q*vec2(1.3, 2.6)))); c = mix(c, ${G('#9b9a62')}, edge(.3, e)); c = mix(c, w, edge(.42, e)); } }`,
+    floor: PATH, more: earth(PALE), earthen: true,
     wet: `vec3 wet(vec2 q, vec2 p, float z) { float d = z + (ns(q*1.7) - .5)*.13; vec3 c = mix(${G('#f1e2c4')}, ${G('#f0b56c')}, smoothstep(.02, .1, d)); c = mix(c, ${G('#e9d58b')}, smoothstep(.11, .2, d)); c = mix(c, ${G('#a7dfc6')}, smoothstep(.22, .34, d)); c = mix(c, ${G('#74cfd0')}, smoothstep(.42, .6, d)); c = mix(c, ${G('#4fb6c9')}, smoothstep(.82, 1.08, d)); c = mix(c, ${G('#3f9fbd')}, smoothstep(1.5, 1.9, d)); float r = abs(ns(q*vec2(1.0, 2.2) + 9.) - .5); c = mix(c, ${G('#d9f6ee')}, (1. - edge(.016, r))*.6*step(.3, d)); return c; }` });
   const { r } = g; AT.forEach(([u, v], i) => g.place(u, v, h => { seen[i] = terraces(B, spills, k); made.push([u, v, seen[i].meets]);
     const raised = (a, b) => seen[i].height(a, b), pool5 = B[5], ring = (w, o = 0) => [pool5[0] + Math.cos(w) * (pool5[2] + 1.0 + o), pool5[1] + Math.sin(w) * (pool5[3] + .95 + o)];
