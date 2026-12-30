@@ -47,6 +47,7 @@ const KEYS: readonly (readonly [keys: readonly string[], does: string])[] = [
   [['Ctrl', 'Scroll'], 'Zoom (or pinch on a trackpad)'],
   [['Q'], 'Put away, or drop from the open bag'],
   [['I'], 'Bag'],
+  [['Tab'], 'Unfold your inventory above the bar'],
   [['P'], 'Patchwork'],
   [['B'], 'Build'],
   [['R', 'T'], 'Change or turn what you build'],

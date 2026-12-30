@@ -376,7 +376,7 @@ export class Tip {
     const side = coarse() ? null : on.closest('.feel-side')?.getBoundingClientRect();
     if (side) { this.card.style.left = `${side.left - GAP - wide > 8 ? side.left - GAP - wide : keep(side.right + GAP, innerWidth - wide)}px`; this.card.style.top = `${keep(at.top, innerHeight - tall)}px`; return; }
     // Over the row to choose other gear from (swaps.ts), or beside that where the screen is low, so that none of it is covered.
-    const row = on.closest('#worn, #swaps') && document.querySelector('#swaps:not([hidden])')?.getBoundingClientRect();
+    const row = on.closest('#worn, #swaps') ? document.querySelector('#swaps:not([hidden])')?.getBoundingClientRect() : on.closest('#hotbar') && document.querySelector('#hotbar .unfolded')?.getBoundingClientRect();
     this.card.classList.toggle('over-swaps', !!row);
     if (row) {
       const above = row.top - GAP - tall > 8;

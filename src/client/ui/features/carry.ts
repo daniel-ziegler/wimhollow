@@ -21,7 +21,8 @@ export interface Host {
   move(item: ItemId | null, slot: number, swap: boolean, stack?: Stack): void;
   wear(item: ItemId, slot: string): void; takeOff(slot: string): void;
   putIn(item: ItemId, some: number, stack?: Stack): void; takeOut(item: ItemId, some: number, to: number | 'bag'): void;
-  drop(item: ItemId, stack?: Stack): void;
+  drop(item: ItemId, stack?: Stack, at?: { x: number; y: number } | null): void;
+  /** The rows above the hotbar are unfolded, without the bag's window: one click sends something to the other side at once. */ quick(): boolean;
   /** Whether a click on gear is all it takes to put it on. */ wearsAtOnce(item: ItemId): boolean;
   /** Hears about every click on a place. True if that is all it does, so that nothing is taken up. */ chooses(item: ItemId | null): boolean;
   say(text: string): void; draw(): void;
@@ -34,7 +35,7 @@ const WAITS = 1500;
 const NEW = 9, PLACES = '[data-cell], [data-slot], [data-wear], [data-item]';
 
 export function carrying(host: Host) {
-  const { hud, main, crate } = host, over = document.createElement('div'), ghost = document.createElement('div');
+  const { hud, main, crate } = host, hotbar = hud.querySelector<HTMLElement>('#hotbar')!, over = document.createElement('div'), ghost = document.createElement('div');
   over.id = 'carry'; over.setAttribute('aria-hidden', 'true'); ghost.className = 'held'; ghost.hidden = true;
   over.append(ghost); hud.append(over);
 
@@ -86,11 +87,11 @@ export function carrying(host: Host) {
   /** Where a place is on the screen right now. */
   function elementOf(p: Place, item?: ItemId): HTMLElement | null {
     const find = (where: Element, what: string) => [...where.querySelectorAll<HTMLElement>(what)].find(seen) ?? null;
-    if (p.in === 'bag') return find(main, `[data-cell="${p.cell}"]`);
+    if (p.in === 'bag') return find(main, `[data-cell="${p.cell}"]`) ?? find(hotbar, `[data-cell="${p.cell}"]`);
     if (p.in === 'chest') return find(crate, `[data-cell="${p.cell}"]`);
     if (p.in === 'bar' || p.in === 'new') return find(hud, `[data-slot="${p.in === 'bar' ? p.slot : NEW}"]`);
     if (p.in === 'worn') return find(hud, `[data-wear="${p.slot}"]`);
-    return p.in === 'gear' ? (item && find(main, `.pocket[data-item="${item}"]:not([data-cell])`)) || find(main, '[data-hole]') : null;
+    return p.in === 'gear' ? (item && find(main, `.pocket[data-item="${item}"]:not([data-cell])`)) || find(main, '[data-hole]') || (item && find(hotbar, `.seed[data-item="${item}"]`)) || null : null;
   }
   // ---- where things went between a chest and the bag ----
   const stacksAt = (side: Side): Spot[] => {
@@ -109,8 +110,8 @@ export function carrying(host: Host) {
   /** The place under a point, or the one that is meant beside it, and the pockets around it, the nearest first. */
   function aimAt({ x, y }: { x: number; y: number }): { to: Place | null; near: number[]; on: HTMLElement | null } {
     const e = document.elementFromPoint(x, y), far = (r: DOMRect) => Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y), direct = e?.closest<HTMLElement>(PLACES) ?? null;
-    if (e === host.behind) return { to: { in: 'ground' }, near: [], on: null };
-    const where = crate.contains(e) ? crate : main.contains(e) || e?.closest('#satchel') ? main : null, strip = e?.closest<HTMLElement>('.strap, .gear, #hotbar, #worn');
+    if (e === host.behind || (host.quick() && e?.id === 'view')) return { to: { in: 'ground' }, near: [], on: null };
+    const where = crate.contains(e) ? crate : main.contains(e) || e?.closest('#satchel') ? main : e?.closest<HTMLElement>('.unfolded') ?? null, strip = where?.matches('.unfolded') ? null : e?.closest<HTMLElement>('.strap, .gear, #hotbar, #worn');
     const near = where ? [...where.querySelectorAll<HTMLElement>('[data-cell]')].map(c => [Number(c.dataset.cell), far(c.getBoundingClientRect())] as const).sort((a, b) => a[1] - b[1]).map(([cell]) => cell) : [];
     const to = placeOf(direct);
     if (to) return { to, near, on: direct };
@@ -155,7 +156,7 @@ export function carrying(host: Host) {
     if (to && !ghost.hidden) {
       if (ghost.dataset.of !== `${held.item} ${held.count}`) { ghost.dataset.of = `${held.item} ${held.count}`; picks(ghost, held.item, wide, held.count); }
       ghost.style.setProperty('--wide', `${r ? size(r) : wide}px`);
-      ghost.style.setProperty('--lift', String(SWAPS.lift)); ghost.style.translate = `${to.x}px ${to.y - (r ? 5 : 0)}px`; ghost.classList.toggle('snaps', !!r);
+      ghost.style.setProperty('--lift', String(SWAPS.lift)); ghost.style.translate = `${to.x}px ${to.y - (r ? 5 : 0)}px`; ghost.classList.toggle('snaps', !!r); ghost.classList.toggle('falls', host.quick() && !!is?.ok && is.to.in === 'ground');
     }
     const swap = is?.ok ? is.swap : undefined, goes = swap && elementOf(swap.to, swap.item)?.getBoundingClientRect();
     if (swap && target) target.classList.add('gives');
@@ -192,7 +193,7 @@ export function carrying(host: Host) {
     if (from.in === to.in && 'cell' in from && 'cell' in to) {
       const name = from.in === 'bag' ? 'bag' : chestOf(), all = [...cells.get(name) ?? []], a = all[from.cell] ?? null;
       all[from.cell] = all[to.cell] ?? null; all[to.cell] = a; cells.set(name, Array.from(all, k => k ?? null));
-    } else if (to.in === 'ground') { host.drop(item, stack ?? { count, slot: null, started: false }); return; }
+    } else if (to.in === 'ground') { host.drop(item, stack ?? { count, slot: null, started: false }, at); return; }
     else if (to.in === 'chest') { if (!joins) wish(chestOf(), item, to.cell); host.putIn(item, count, stack); }
     else if (to.in === 'worn') { if (from.in === 'chest') host.takeOut(item, 1, 'bag'); host.wear(item, to.slot); }
     else if (from.in === 'worn') { if (to.in === 'bag') wish('bag', item, to.cell); if (swap) host.wear(swap.item, from.slot); else host.takeOff(from.slot); }
@@ -229,6 +230,8 @@ export function carrying(host: Host) {
   function click(place: Place | null, h: ReturnType<typeof lying>, shift: boolean, when: number, point: { x: number; y: number }) {
     const key = place ? keyOf(place) + (place.in === 'gear' ? h?.item ?? '' : '') : '', twice = !!key && clicked.key === key && when - clicked.when < TWICE;
     clicked = { key: twice ? '' : key, when };
+    // What you wear has its own row of other gear for a click (ui/swaps.ts).
+    if (host.quick()) { if (h && place!.in !== 'worn') across(h); return; }
     if ((shift || twice) && h) { across(h); return; }
     if (held) {
       at = point;
@@ -291,6 +294,8 @@ export function carrying(host: Host) {
     across() { const h = held; if (h) across(h); }, drop() { const h = held; let_(); if (h) host.drop(h.item, h.stack ?? { count: h.count, slot: null, started: false }); },
     /** A number key puts what is in hand into that slot. */
     toSlot(slot: number) { const h = held; if (!h || slot >= NEW) return; const p = planFor(h, { in: 'bar', slot }, around()); let_(); if (p) go(p, h); host.draw(); },
+    /** The same for what the mouse is on. False if nothing lies there. */
+    sends(on: HTMLElement, slot: number): boolean { const place = placeOf(on), h = place && lying(place, on.dataset.item as ItemId | undefined); if (!h) return false; const p = planFor(h, { in: 'bar', slot }, around()); if (p) go(p, h); host.draw(); return true; },
     /** Something may have gone while it was in hand. */
     check() { if (held && !press?.moving) { const now = lying(held.from, held.item); if (now?.item === held.item) held = now; else let_(); } },
   };

@@ -62,6 +62,7 @@ import { showing } from '../showing';
 import { isVictory } from '../victory';
 import './bag.css';
 import './bag-window.css';
+import './unfold.css';
 import { DEV, side, type StartScreen } from './screen';
 import { studio, type Clothes, type Model } from '../../view/studio';
 import { hands } from '../../hands';
@@ -206,6 +207,8 @@ export const bag: StartScreen = app => {
   let swung: unknown, out = 0;
   /** Tells everyone what you hold. */
   const tell = () => { const item = inSlot(hand), now = item ? `${item} ${hand}` : ''; if (now !== told && !turning) { told = now; app.ask('bag', { hand: item, at: hand }); } app.hold(item); };
+  /** Whether the inventory is unfolded above the hotbar, without the window, while the game goes on, and whether that was in a fight. */
+  let unfolded = false, bold = false;
   let wide = false, open = false, page: 'items' | 'board' | 'recipes' | 'cooking' | 'outfits' | 'professions' = 'items', trade: Craft = CRAFT_IDS[0]!, find: ItemId | null = null, recipesBy: RecipeSort = 'kind', dishesBy: DishSort = 'known', dish: DishId | 'how' | null = null, group: Kind | null = null, shown: RecipeId | null = null, note = '';
   /** Whether the patchwork has a window of its own. */
   let apart = kept.read<boolean>('board-apart') === true;
@@ -430,6 +433,26 @@ export const bag: StartScreen = app => {
     const item = !comes(made) ? made : null, n = stackIn(FRESH)?.count ?? 0, calls = calling() === FRESH, is = [item ? 'has' : 'bare', !open && hand === FRESH && 'on', item && landed === item && 'landed', calls && 'calls'].filter(Boolean).join(' ');
     return `<button type="button" class="slot fresh ${is}" data-at="slot-${FRESH}" data-slot="${FRESH}"${rareMark(item)} ${item ? `data-tip="${item}"` : ''} aria-label="0, just ${found ? 'found' : 'crafted'}: ${item ? `${ITEMS[item].name}, ${n}` : 'nothing'}"><kbd>0</kbd>${item ? `${picture(item)}<b class="count">${n}</b>` : SPARKS}<em>${item && !found ? 'Just made' : 'New'}</em>${item && calls ? call(item, FRESH) : ''}</button>`;
   };
+  /** The small button above the hotbar, and the rest of the inventory while it is unfolded: the same slots in the same order as in the bag, and the seeds in one small row. */
+  const unfolds = () => {
+    if (open || !game.gear) return '';
+    const button = `<button type="button" class="unfold" data-at="unfold" aria-expanded="${unfolded}" aria-label="${unfolded ? 'Fold the inventory' : 'Unfold the inventory'}" title="${unfolded ? 'Fold your inventory' : 'Unfold your inventory'}"><svg viewBox="0 0 24 14" aria-hidden="true"><path d="${unfolded ? 'm4 3 8 8 8-8' : 'm4 11 8-8 8 8'}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>${unfolded ? `<span>Inventory <b class="${inUse(mine(), bar) >= slotsIn(game.bag, bar) ? 'full' : ''}">${inUse(mine(), bar)}/${slotsIn(game.bag, bar)}</b></span>` : ''}<kbd>Tab</kbd></button>`;
+    if (!unfolded) return button;
+    const slot = (item: ItemId, n: number, i: number) => `<button type="button" class="slot" data-at="cell-${i}" data-cell="${i}" data-item="${item}"${rareMark(item)} data-tip="${item}" aria-label="${ITEMS[item].name}, ${n}">${picture(item)}${slotFor(item) ? overlay(item) : `<b class="count">${n}</b>`}</button>`;
+    const seeds = carry.unpocketed().filter(item => tabOf(item) === 'seeds');
+    return `${button}<div class="unfolded" role="group" aria-label="Inventory">${seeds.length ? `<div class="seed-row"><i title="Seed bag">${ICONS.seeds}</i>${seeds.map(item => `<button type="button" class="seed" data-at="item-${item}" data-item="${item}" data-tip="${item}" aria-label="${ITEMS[item].name}, ${carry.spare(item)}">${picture(item)}<b class="count">${carry.spare(item)}</b></button>`).join('')}</div>` : ''}<div class="rows">${carry.inBag().map((c, i) => (c ? slot(c.item, c.count, i) : `<div class="slot" data-cell="${i}"></div>`)).join('')}</div></div>`;
+  };
+  /** Whether something is after you, or you fought a moment ago. */
+  const fights = () => inFight() || fightOf(game).hunted(game.you, game.position.x, game.position.z);
+  function unfold(value: boolean) {
+    if (unfolded === value || (value && (open || busy() || !game.gear))) return;
+    unfolded = value; bold = fights();
+    swaps.close(); drop(); carry.let(); tip?.hide();
+    hud.classList.toggle('unfolds', value);
+    draw();
+    // Only as it opens, and not each time that something in it is drawn again.
+    if (value && !matchMedia('(prefers-reduced-motion: reduce)').matches) hotbar.querySelector('.unfolded')?.animate([{ clipPath: 'inset(100% 0 0 0)', translate: '0 1.2rem' }, { clipPath: 'inset(-1rem)', translate: '0 0' }], { duration: 170, easing: 'cubic-bezier(.2,.8,.3,1)' });
+  }
   const canMake = (id: RecipeId) => hasTool(game.bag, id) && holds(game.bag, RECIPES[id].needs);
   /** With `where`, what is still missing says where to get it. With `hints`, that comes up at the side when you point at it or tap it. */
   const needs = (id: RecipeId, where = false, hints = false) => listItems(RECIPES[id].needs).map(([item, wanted]) => {
@@ -681,9 +704,9 @@ export const bag: StartScreen = app => {
 
   /** Moving things by hand in the open bag. */
   const carry = carrying({
-    hud, main, crate, behind, bag: mine, isOpen: () => open && parting === null, onItems: () => page === 'items', stacks: stacksOf, inSlot, stackIn, worn: () => game.worn, gear: () => game.gear, order: (a, b) => (gearTop.on && game.gear ? SORTS[sortedBy][1] : byKind)(a, b), shows: item => !onBoard(item),
+    hud, main, crate, behind, bag: mine, isOpen: () => (open || unfolded) && parting === null, onItems: () => !open || page === 'items', quick: () => unfolded && !open, stacks: stacksOf, inSlot, stackIn, worn: () => game.worn, gear: () => game.gear, order: (a, b) => (gearTop.on && game.gear ? SORTS[sortedBy][1] : byKind)(a, b), shows: item => !onBoard(item),
     chest: () => { const at = chest(); return at ? { id: at.id, stacks: shelvesOf(contents(at), byKind).map(({ item, count, nth }) => ({ item, count, nth, started: takesSpace(item) && count < stackOf(item) })) } : null; },
-    move, wear, takeOff, putIn, takeOut, drop: dropFrom, wearsAtOnce: item => wearsAtOnce(app, item), chooses, say: text => { note = text; }, draw, reads: () => cookbook.show(),
+    move, wear, takeOff, putIn, takeOut, drop: (item, stack, at) => { if (unfolded && at) putDown(item, stack?.slot ?? null, at, stack); else dropFrom(item, stack); }, wearsAtOnce: item => wearsAtOnce(app, item), chooses, say: text => { note = text; if (unfolded && text) app.say(text); }, draw, reads: () => cookbook.show(),
   });
   let showsBoard = false;
   const boards = anyBoard();
@@ -700,7 +723,8 @@ export const bag: StartScreen = app => {
     const windows = windowed(), covered = open && !windows;
     hud.classList.toggle('with-windows', open && windows);
     if (!open) hud.classList.remove('bar-in-bag');
-    put(hotbar, covered ? '' : slots() + (open ? '' : freshSlot()));
+    put(hotbar, covered ? '' : unfolds() + slots() + (open ? '' : freshSlot()));
+    if (unfolded) hud.style.setProperty('--up', `${hotbar.querySelector<HTMLElement>('.unfolded')?.offsetHeight ?? 0}px`);
     dashCalls = dashCalling(); energyCalls = energyCalling();
     const round = document.getElementById('pendant');
     if (round) round.dataset.call = energyCalls ? ENERGY_TAPS[energyCalls]() : '';
@@ -769,6 +793,7 @@ export const bag: StartScreen = app => {
     // A new needle: the bag opens at the board, once.
     if (value && !straight && begins && canSew(game) && !chest()) { if (!apart || !roomForTwo()) page = 'board'; arriving = begins = false; }
     satchel.classList.remove('landed');
+    if (value) unfold(false);
     if (value) gift.hide(); else { unseen.clear(); tellsOn = glimpsed = glimpsedDish = null; recipeTab = dishTab = null; seekDish = ''; stays = false; seek = ''; trail = []; everything(); }
     if (page === 'outfits') { seen = clad(); seenFor = 0; }
     open = value; bagShut = false; landed = null; shown = null; note = ''; parting = falling = null; drawSplit(); drop(); carry.let();
@@ -803,7 +828,7 @@ export const bag: StartScreen = app => {
     if (hand !== null && inSlot(hand) !== held) take(null);
     app.ask('bag', { item, slot, ...way });
     // What had this slot is only in the bag now, so show where. In the open bag carry.ts does.
-    if (!open && there && (slot === FRESH ? !bar.includes(there) : slotsWith(bar, there).length < had) && there !== made) { draw(); if (from && count(there)) fly(there, from, satchel); }
+    if (!open && !unfolded && there && (slot === FRESH ? !bar.includes(there) : slotsWith(bar, there).length < had) && there !== made) { draw(); if (from && count(there)) fly(there, from, satchel); }
   }
   /** Takes a stack out of the bar, back into the bag. It stays when the bag is full. */
   function remove(slot: number) {
@@ -962,6 +987,9 @@ export const bag: StartScreen = app => {
   // ---- pressing ----
   hotbar.addEventListener('click', e => {
     if (open) { pressed(e); return; }
+    const tab = (e.target as Element).closest<HTMLElement>('.unfold');
+    if (tab) { tab.blur(); leaveBench(); unfold(!unfolded); return; }
+    if (unfolded) { if (carry.pressed(e)) (document.activeElement as HTMLElement | null)?.blur(); return; }
     if (swallow) { swallow = false; return; }
     const slot = (e.target as Element).closest<HTMLElement>('[data-slot]');
     if (slot) { leaveBench(); take(Number(slot.dataset.slot)); (document.activeElement as HTMLElement | null)?.blur(); }
@@ -1112,7 +1140,7 @@ export const bag: StartScreen = app => {
   addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; swallow = false; }, true);
   hotbar.addEventListener('pointerdown', e => {
     const place = (e.target as Element).closest<HTMLElement>('[data-slot]'), from = Number(place?.dataset.slot), item = place && inSlot(from);
-    if (open || !item || e.button !== 0 || drag) return;
+    if (open || unfolded || !item || e.button !== 0 || drag) return;
     drag = { item, from, stack: stackIn(from), id: e.pointerId, x: e.clientX, y: e.clientY, wide: place.querySelector(':scope > :is(img, .no-picture)')?.getBoundingClientRect().width ?? 48, moving: false };
   });
   const under = (e: PointerEvent) => document.elementFromPoint(e.clientX, e.clientY), slotAt = (e: PointerEvent) => under(e)?.closest<HTMLElement>('#hotbar [data-slot]') ?? null;
@@ -1137,12 +1165,12 @@ export const bag: StartScreen = app => {
   });
   function drop() { if (!drag) return; drag = null; ghost.hidden = true; document.body.classList.remove('dragging', 'grabs'); light(null); }
   /** Puts a whole stack on the ground, for whoever takes it. One that ran out meanwhile only leaves the bar. */
-  function putDown(item: ItemId, from: number, e: PointerEvent, stack?: Stack) {
-    if (!count(item)) { move(null, from); return; }
+  function putDown(item: ItemId, from: number | null, e: { x: number; y: number }, stack?: Stack) {
+    if (!count(item)) { if (from !== null) move(null, from); return; }
     if (!canPutDown(item)) { app.say(keeps(item)); return; }
-    const { x, z } = app.ground(e.clientX, e.clientY);
+    const { x, z } = app.ground(e.x, e.y);
     // Its slot is free at once, and the other stacks stay where they are.
-    if (stack && from !== FRESH) lay(without(mine(), slotted, from));
+    if (stack && from !== null && from !== FRESH) lay(without(mine(), slotted, from));
     app.ask('bag', { drop: item, x, z, from, ...(stack && { count: stack.count }) });
   }
   addEventListener('pointerup', e => {
@@ -1165,6 +1193,11 @@ export const bag: StartScreen = app => {
     e.preventDefault(); e.stopImmediatePropagation();
     tip.act();
   }, true);
+  // Tab unfolds the inventory above the hotbar. Shift and Tab still go through the buttons, and so does Tab for whoever is among them.
+  addEventListener('keydown', e => {
+    if (e.code !== 'Tab' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || open || !game.gear || busy() || (document.activeElement?.matches(':focus-visible') && !hotbar.contains(document.activeElement))) return;
+    e.preventDefault(); if (!e.repeat) { leaveBench(); unfold(!unfolded); }
+  });
   // While the bag is open, the keys for walking and fighting must not reach the world behind it.
   addEventListener('keydown', e => {
     if (open && e.target instanceof HTMLInputElement && e.target.closest('.patchwork .finds')) { e.stopImmediatePropagation(); if (e.code === 'Enter' || e.code === 'Escape' && !boardPage()?.clears()) e.target.blur(); return; }
@@ -1247,6 +1280,8 @@ export const bag: StartScreen = app => {
       const looks = looksNow();
       if (looks !== lookedLike) { lookedLike = looks; draw(); }
       swaps.frame();
+      // A fight needs the room. Whoever unfolds it in one gets to see it.
+      if (unfolded) { const now = fights(); if (!now) bold = false; if (!carry.moving && (busy() || fightOf(game).isDown || (now && !bold))) unfold(false); }
       if (!forStove()) { if (stove.way !== undefined) stove.forget(); } else if (stove.frame(game.land, game.position, now)) { if (note === `${NO_STOVE}.`) note = ''; draw(); }
       if (!forBench()) { if (bench.way !== undefined) bench.forget(); } else if (bench.frame(game.land, game.position, now)) { if (note === `${NO_BENCH}.`) note = ''; draw(); }
       const seconds = Math.min(0.05, elapsed / 1000);
@@ -1274,6 +1309,7 @@ export const bag: StartScreen = app => {
     key(code) {
       if (code === 'KeyI') { toggle(); return true; }
       if (code === 'Escape' && swaps.isOpen) { swaps.close(); return true; }
+      if (code === 'Escape' && unfolded) { if (carry.held) { carry.let(); draw(); } else unfold(false); return true; }
       if (code === 'KeyP' && boardPage() && !chest()) {
         if (open && showsBoard) show(false); else handOver.openBoard();
         return true;
@@ -1287,6 +1323,9 @@ export const bag: StartScreen = app => {
       if (digit === undefined) return false;
       const slot = digit === '0' ? FRESH : Number(digit) - 1;
       if (slot === FRESH && !made) return false;
+      // While the inventory is unfolded, the number puts what the mouse is on into that slot.
+      const on = unfolded ? hotbar.querySelector<HTMLElement>('.unfolded [data-item]:hover') : null;
+      if (on && slot !== FRESH && carry.sends(on, slot)) return true;
       if (!open) take(slot); else carry.toSlot(slot);
       return true;
     },
