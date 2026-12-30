@@ -62,7 +62,7 @@ class Steed {
   readonly seat = { x: 0, y: 1.2, z: 0 };
   /** Where whoever rides it is, how high, and how they are turned. */
   readonly rider = { x: 0, y: 0, z: 0, facing: 0 };
-  from = { x: 0, y: 0, z: 0, facing: 0 }; launch = { x: 0, z: 0 }; walk = 0.1; side = 1; leaving = false; /** Which of its tails it has, see tails.ts. */ tail = 0;
+  from = { x: 0, y: 0, z: 0, facing: 0 }; launch = { x: 0, z: 0 }; walk = 0.1; side = 1; leaving = false;
   private way = { dx: 0, dz: 0, at: -1e9 };
   private told = 0;
 

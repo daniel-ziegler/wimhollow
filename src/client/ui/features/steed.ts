@@ -1,6 +1,5 @@
 // Getting on and off the spirit deer, and steering it. On its own page for trying only.
 import { RIDE, steed } from '../../steed/ride';
-import { TAILS } from '../../steed/tails';
 import { hands } from '../../hands';
 import type { StartScreen } from './screen';
 
@@ -11,10 +10,6 @@ export const steedScreen: StartScreen = app => {
   Object.assign(off.style, { position: 'fixed', left: '50%', top: 'auto', bottom: 'calc(152px + env(safe-area-inset-bottom))', transform: 'translateX(-50%)' }); if (hands.touch) Object.assign(off.style, { left: 'auto', right: '16px', transform: 'none' });
   off.addEventListener('click', () => { off.blur(); steed.getOff(); });
   document.getElementById('hud')!.append(off);
-  // Its tails to choose from.
-  const row = document.createElement('div'), picks = TAILS.map((tail, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'over'; b.textContent = tail.name; Object.assign(b.style, { position: 'relative', transform: 'none', margin: '0', whiteSpace: 'nowrap', ...(innerWidth < 760 && { fontSize: '14px', padding: '6px 11px' }) }); b.addEventListener('click', () => { b.blur(); steed.tail = i; mark(); }); row.append(b); return b; });
-  const mark = () => picks.forEach((b, i) => { b.ariaPressed = String(i === steed.tail); b.style.opacity = i === steed.tail ? '1' : '0.62'; });
-  const plain = document.createElement('style'); plain.textContent = '#steed-tails .over::after { display: none; }'; row.append(plain); row.id = 'steed-tails'; row.ariaLabel = 'Tail'; Object.assign(row.style, { position: 'fixed', left: '50%', top: innerWidth < 760 ? 'calc(176px + env(safe-area-inset-top))' : 'calc(12px + env(safe-area-inset-top))', transform: 'translateX(-50%)', display: 'flex', gap: '8px', zIndex: '5' }); mark(); document.getElementById('hud')!.append(row);
   let ahead = { x: 0, z: 0 }, was = { x: 0, z: 0 }, looks = false, hinted = false;
   const rides = () => steed.mode !== 'free';
   return {

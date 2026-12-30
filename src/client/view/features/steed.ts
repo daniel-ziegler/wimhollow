@@ -5,7 +5,7 @@ import type { Game } from '../../game';
 import { hands } from '../../hands';
 import { BODY, BONES } from '../../steed/body';
 import { clamp, ease, mix, RIDE, Spring, steed } from '../../steed/ride';
-import { TailView } from '../../steed/tails';
+import { Tail } from '../../steed/tail';
 import { INK_VALUES } from '../ink';
 import { SKY } from '../sky';
 import type { FeatureView, Scene } from './scene';
@@ -21,8 +21,8 @@ const NOISE = /* glsl */`float h3(vec3 p){p=fract(p*vec3(.1031,.103,.0973));p+=d
 float ns(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+1.),f.x),f.y),f.z);}`;
 const SKIN = /* glsl */`uniform mat4 uBones[${N}]; in vec4 aBone, aMuch; mat4 skin(){return uBones[int(aBone.x+.5)]*aMuch.x+uBones[int(aBone.y+.5)]*aMuch.y+uBones[int(aBone.z+.5)]*aMuch.z+uBones[int(aBone.w+.5)]*aMuch.w;}`;
 const VERTEX = /* glsl */`${SKIN} uniform float uOut; out vec3 vRest, vNormalW, vEye; void main(){ mat4 m=skin(); vec4 w=m*vec4(position,1.); vRest=position; vNormalW=normalize(mat3(m)*normal); w.xyz+=vNormalW*uOut; vEye=normalize(mat3(viewMatrix)*vNormalW); gl_Position=projectionMatrix*viewMatrix*w; }`;
-/** How much of it is there: its feet and the ends of its tail and antlers come apart. */
-const THERE = /* glsl */`float there(vec3 q){ float n=ns(q*6.+vec3(0.,-uT*.5,uT*.6)); return smoothstep(-.06,.34,q.y+(n-.5)*.3)*(1.-.85*smoothstep(1.12,1.62,-q.z+(n-.5)*.4))*(1.-.6*smoothstep(2.6,3.,q.y+(n-.5)*.3)); }`;
+/** How much of it is there: its feet and the ends of its antlers come apart. */
+const THERE = /* glsl */`float there(vec3 q){ float n=ns(q*6.+vec3(0.,-uT*.5,uT*.6)); return smoothstep(-.06,.34,q.y+(n-.5)*.3)*(1.-.6*smoothstep(2.6,3.,q.y+(n-.5)*.3)); }`;
 /** The almond, as a line around it, in the plane of the eye. */
 const ALMOND = (() => { const S = 0.0088, half = (p: number[][]) => new THREE.CatmullRomCurve3(p.map(([x, y]) => new V3(x! * S, y! * S, 0))).getPoints(12).slice(0, -1); return [...half([[-5.6, -1.4], [-1.6, 3.4], [3, 3.6], [6, 0.8]]), ...half([[6, 0.8], [2.6, -3.4], [-2.2, -3.6], [-5.6, -1.4]])].map(p => `vec2(${p.x.toFixed(4)},${p.y.toFixed(4)})`); })();
 const EYE = [0.13, 1.9, 0.99] as const, LOOKS = new V3(0.75, 0.3, 1).normalize();
@@ -66,7 +66,7 @@ function live(game: Game): Scene {
   mesh(shape, 8, { uniforms: { ...own, uOut: { value: 0 } }, transparent: true, colorWrite: false, vertexShader: VERTEX, fragmentShader: `precision highp float; uniform float uT; in vec3 vRest; out vec4 o; ${NOISE}${THERE} void main(){ if(there(vRest)<.45) discard; o=vec4(0.); }` });
   mesh(shape, 8.1, { ...PAINT, depthFunc: THREE.LessEqualDepth, uniforms: { ...own, uOut: { value: 0 } }, vertexShader: VERTEX, fragmentShader: LIGHT });
 
-  const tails = new TailView(mesh, own, PAINT, { ...PAINT, uniforms: own, fragmentShader: SHADE.fragment, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, stencilWrite: true, stencilRef: 0, stencilFuncMask: 2, stencilWriteMask: 2, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp, side: THREE.DoubleSide }, NOISE);
+  const tail = new Tail(mesh, own, PAINT, { ...PAINT, uniforms: own, fragmentShader: SHADE.fragment, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, stencilWrite: true, stencilRef: 0, stencilFuncMask: 2, stencilWriteMask: 2, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp, side: THREE.DoubleSide }, NOISE);
 
   // The reins: two soft cords of light from its mouth.
   const LONG = 18, ROUND = 6, cords = [0, 1].map(() => { const g = new THREE.BufferGeometry(), order: number[] = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((LONG + 1) * ROUND * 3), 3)); for (let i = 0; i < LONG; i++) for (let j = 0; j < ROUND; j++) { const a = i * ROUND + j, b = i * ROUND + (j + 1) % ROUND; order.push(a, b, a + ROUND, b, b + ROUND, a + ROUND); } g.setIndex(order); mesh(g, 8.15, { side: THREE.DoubleSide, uniforms: own, vertexShader: 'void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', fragmentShader: 'precision highp float; uniform float uDark; out vec4 o; void main(){ o=vec4(mix(vec3(1.,.93,.74),vec3(.85,.86,.9),uDark*.6),1.); }', transparent: true }); return g; });
@@ -85,7 +85,7 @@ function live(game: Game): Scene {
   const J = Object.fromEntries(BONES.map(([name], i) => [name, joints[i]!])) as Record<string, THREE.Object3D>, BASE = joints[0]!.position.y, BACK = joints[0]!.position.z;
   const placed = (name: string, x: number, y: number, z: number, to = new V3()) => to.set(x, y, z).applyMatrix4(uBones.value[id(name)]!);
   const skinned = (i: number, to: THREE.Vector3) => { const p = new V3().fromArray(position, i * 3); to.set(0, 0, 0); const q = new V3(); for (let j = 0; j < 4; j++) { const w = much[i * 4 + j]! / 255; if (w) to.addScaledVector(q.copy(p).applyMatrix4(uBones.value[bone[i * 4 + j]!]!), w); } return to; };
-  const flops = [0, 1].map(() => ({ ear: new Spring(0, 13, 0.28), lobe: new Spring(0, 10, 0.24), yaw: new Spring(0, 9, 0.35) })); let headWas = 1.9, headFast = 0;
+  const flops = [0, 1].map(() => ({ ear: new Spring(0, 11, 0.75), lobe: new Spring(0, 9, 0.65), yaw: new Spring(0, 8, 0.8) })); let headWas = 1.9, headFast = 0;
   let air = 0, nose = 0, bank = 0, fast = 0, holds = 0;
 
   /** The stride. Every leg goes its own round: back while it carries, and up and forward again. */
@@ -118,7 +118,7 @@ function live(game: Game): Scene {
     J.arm1!.rotation.x -= still * 0.1; J.knee1!.rotation.x += still * 0.12; J.thigh0!.rotation.x += still * 0.07;
     // Its ears are heavy: they fly up as the head drops, swing after its turns and trail behind it at a run.
     const headAt = steed.up + J.body!.position.y + J.neck!.rotation.x * -0.5, headGoes = (headAt - headWas) / max(dt, 0.004), jolt = clamp((headGoes - headFast) / max(dt, 0.004), -30, 30); headWas = headAt; headFast = headGoes;
-    flops.forEach((f, i) => { const s = i ? 1 : -1; f.ear.go(clamp(-headGoes * 0.2 - jolt * 0.006, -0.1, 0.5) + fast * 0.22 + still * 0.03 * sin(t * 1.3 + i), dt); f.lobe.go(clamp(-headGoes * 0.3 - jolt * 0.01, -0.15, 0.7) + fast * 0.3, dt); f.yaw.go(fast * 0.55 + clamp(steed.turns, -3, 3) * 0.08 * s, dt); J[`ear${i}`]!.rotation.set(0, s * f.yaw.x, s * f.ear.x); J[`lobe${i}`]!.rotation.set(f.yaw.x * 0.5, 0, s * f.lobe.x); });
+    flops.forEach((f, i) => { const s = i ? 1 : -1; f.ear.go(clamp(-headGoes * 0.07 - jolt * 0.002, -0.05, 0.18) + fast * 0.12 + still * 0.03 * sin(t * 1.3 + i), dt); f.lobe.go(clamp(-headGoes * 0.11 - jolt * 0.003, -0.07, 0.24) + fast * 0.18, dt); f.yaw.go(fast * 0.4 + clamp(steed.turns, -3, 3) * 0.04 * s, dt); J[`ear${i}`]!.rotation.set(0, s * f.yaw.x, s * f.ear.x); J[`lobe${i}`]!.rotation.set(f.yaw.x * 0.5, 0, s * f.lobe.x); });
     root.updateMatrixWorld(true); joints.forEach((o, i) => uBones.value[i]!.multiplyMatrices(o.matrixWorld, unrest[i]!));
     const s = placed('body', SEAT.x, SEAT.y, SEAT.z), h = placed('hips', SEAT.x, SEAT.y, SEAT.z); s.lerp(h, 0.35); steed.seat.x = s.x; steed.seat.y = s.y; steed.seat.z = s.z;
   }
@@ -184,7 +184,7 @@ function live(game: Game): Scene {
     owed = min(40, owed + dt * MANY / 1.75 * mix(0.55, 1, clamp(quick * 1.4)));
     for (; owed >= 1; owed--) {
       let pick = random(), f = 0; while (f < FROM.length - 1 && pick > FROM[f]!.much) pick -= FROM[f++]!.much;
-      const from = FROM[f]!, all = spots[f]!, q = puffs[next = (next + 1) % MANY]!, a = random() * TAU, o = from.out * (0.4 + random() * 0.6), size = 0.75 + random() * 0.6; if (from.name === 'tail') tails.spot(spot, random); else skinned(all[(random() * all.length) | 0]!, spot);
+      const from = FROM[f]!, all = spots[f]!, q = puffs[next = (next + 1) % MANY]!, a = random() * TAU, o = from.out * (0.4 + random() * 0.6), size = 0.75 + random() * 0.6; if (from.name === 'tail') tail.spot(spot, random); else skinned(all[(random() * all.length) | 0]!, spot);
       // Spread along the way of this picture, so that it never comes off in lumps.
       const k = random() * dt; q.x = spot.x - vx * k + sin(a) * 0.04; q.y = max(steed.ground + 0.06, spot.y + (random() - 0.4) * 0.05); q.z = spot.z - vz * k + cos(a) * 0.04;
       q.from.set(q.x, q.y, q.z); const keeps = 0.42 + random() * 0.2; q.vx = vx * keeps + sin(a) * o; q.vz = vz * keeps + cos(a) * o; q.vy = from.up * (0.6 + random() * 0.8); q.age = 0; q.lasts = from.lasts * (0.65 + random() * 0.7) * mix(1, 0.86, quick); q.a = from.size[0] * size; q.b = from.size[1] * size * (1 + quick * 0.5); q.thick = from.thick * (0.7 + random() * 0.5) * 1.25; q.turn = random() * TAU; q.spin = (random() - 0.5) * 1.3; q.seed = random(); q.lilac = random() * (from.name === 'tail' || from.name === 'antlers' ? 1 : 0.5);
@@ -208,7 +208,7 @@ function live(game: Game): Scene {
       const dt = min(0.05, max(0.001, elapsed / 1000)), t = now / 1000;
       if (!steed.placed) { if (__TRY__) Object.assign(globalThis, { steed, land: game.land }); // for trying it from a script
         const { x, z } = game.position; if (!game.me) return; for (const [dx, dz] of [[1.95, -0.9], [2, 0.7], [1, -1.95], [-2.6, -1.4], [-1.4, 2.8], [3.6, 0]] as const) if (!steed.placed && game.land.isFree(x + dx, z + dz, 0.6)) steed.put(x + dx, z + dz); if (!steed.placed) steed.put(x + 1.5, z); }
-      uT.value = t % 1000; steed.update(game, dt); run(t, dt); tails.frame(steed.tail, uBones.value[id('tail1')]!, t, dt, steed.ground, clamp(fast)); ride(dt); reins(); mist(t, dt); uLow.value = steed.ground;
+      uT.value = t % 1000; steed.update(game, dt); run(t, dt); tail.frame(uBones.value[id('tail1')]!, t, dt, steed.ground, clamp(fast)); ride(dt); reins(); mist(t, dt); uLow.value = steed.ground;
       walkers.forEach((o, i) => { const k = i ? -0.45 : 0.45; o.x = steed.x + sin(steed.facing) * k; o.z = steed.z + cos(steed.facing) * k; });
     },
   };
