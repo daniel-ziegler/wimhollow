@@ -4,6 +4,7 @@ import { spinning } from '../../../rules/features/twirl';
 import { kinOf, moveIn } from '../../../rules/features/combat';
 import { fightOf, whenOf, type Happening } from '../../fight';
 import type { Game } from '../../game';
+import { openedOf } from '../../opened';
 import { music } from '../../music';
 import { soundFiles } from '../../sound-files';
 import { soundVolume } from '../../volume';
@@ -326,7 +327,8 @@ export class FightSounds {
           case 'bounce': hiss(t, 0.07, 5200, 1400, 0.55, 0.002); tone(t, 0.26, 620 * p, 190, 0.26, 'sawtooth'); tone(t, 0.14, 150, 50, 0.5); break;
         }
         break;
-      case 'boss': { const sound = BOSS_SOUNDS[h.sound]; sound?.({ t, p, tone, hiss }); break; }
+      // What a camp's prize sounds like is the chest's own (client/chest-sounds.ts).
+      case 'boss': { if (h.sound === 'thread' && openedOf(game).justNow) break; const sound = BOSS_SOUNDS[h.sound]; sound?.({ t, p, tone, hiss }); break; }
       case 'sprout': break;
     }
   }
