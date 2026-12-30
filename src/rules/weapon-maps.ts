@@ -1,5 +1,5 @@
 // The maps that lead to weapons: which puzzle teaches which one, in which area that lies, and what its map costs. features/weapon-maps.ts sells them and features/teaching.ts teaches by this list.
-// Only on the divided land, where every puzzle is each person's own. Tobias wants one material that all maps share and one find of the area that the weapon itself doesn't need.
+// Only on the divided land, where every puzzle is each person's own. One material goes into all maps, with one find of the area that the weapon itself doesn't need.
 import type { AreaId } from './areas-map';
 import { climbAt, type ClimbId } from './climb';
 import { isCairnPlace, placeOfGarden, puzzlesAt, type PuzzlePlace } from './features/puzzle-places';
@@ -27,7 +27,7 @@ interface WeaponMap { readonly biome: BiomeId; /** Its name in puzzle-places.ts.
 const at = (level: number, biome: BiomeId, puzzle: PuzzlePlace, find: Items): WeaponMap => ({ biome, puzzle, price: { ...PAPER, ...find }, level });
 /**
  * One for each area. Each recipe makes the item of the same name. The first number is the character level.
- * Tobias wants some maps only for whoever is strong enough for the place. The first three have no limit, and from the second tier on it is the level of the area (`LEVELS` in hard-places.ts, `CLIMB_AREAS` in climb.ts).
+ * Some maps are only for whoever is strong enough for the place. The first three have no limit, and from the second tier on it is the level of the area (`LEVELS` in hard-places.ts, `CLIMB_AREAS` in climb.ts).
  * The puzzle itself teaches anyone who finds it, at any level.
  */
 export const WEAPON_MAPS = {
