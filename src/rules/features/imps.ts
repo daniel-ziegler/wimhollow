@@ -378,6 +378,8 @@ export class Imps {
   /** Holds it on the spot. Returns false for one that was stunned a moment ago. rests: how long after the last one it can be stunned by this, if it isn't as usual. */
   stun(imp: Imp, ms: number, rests?: number): boolean {
     const { now } = this.adventure;
+    // `rests` comes only with lightning, which stuns by itself every few hits.
+    if (rests !== undefined && kindOf(imp).finishes?.has(imp.state)) return false;
     if (imp.state === 'dead' || imp.state === 'sprout' || now < (rests === undefined ? imp.stun.again : imp.stun.over + rests)) return false;
     imp.stun = { ms, again: now + ms + STUN_AGAIN, over: now + ms };
     imp.vx = imp.vz = 0; imp.barrier = null; imp.thrown = undefined;
