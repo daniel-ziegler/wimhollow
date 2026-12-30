@@ -17,7 +17,7 @@ import { mistOf } from './mist';
 import type { Game } from './game';
 import { goalsLeft, isFree, nextFor, type Next, type Stop } from './goals';
 import { goesBack, toMarket } from './market';
-import { beginMemory } from './memory';
+import { beginMemory, waitsToRemember } from './memory';
 import { revivedFor } from './revive';
 import { isOver, Route, strolls } from './route';
 import { waysAhead } from './ways-ahead';
@@ -345,7 +345,9 @@ export class Companion {
   telling = false;
   /** It flies here and waits for you, however far you go. See ui/features/memory.ts. */
   awaits: { x: number; y: number; z: number } | null = null;
-  /** Whether you can see it and talk to it. */
+  /** You are on ground of its own, the ruined market or the mountain. Tobias wants nobody to talk to it there until they are back: it stays with you, leads you and says what belongs to the story there, and keeps the rest for later. Only its memory of the market still waits for you to talk to it. */
+  get keepsQuiet() { const { land, position: { x, z } } = this.game; return land.beyond(x, z) && !waitsToRemember(this.game); }
+  /** Whether you can see it. */
   get here() { return this.clear > 0.5; }
 
   /** Call for each picture. asleep: you haven't woken up yet. quiet: something covers the screen that has to be read or solved first. */
@@ -417,7 +419,7 @@ export class Companion {
   /** Says its short thing to whoever comes close to where it hovers. */
   private greets(me: Spot) {
     const { next: { stop, line } } = this;
-    if (!line || !this.isNews(line) || (stop && !this.isAt(stop, me))) return;
+    if (!line || this.keepsQuiet || !this.isNews(line) || (stop && !this.isAt(stop, me))) return;
     if ((stop ? this.off || this.waiting : this.idle > PACE.mutters) && !this.isDanger(me)) this.chirp(line);
   }
 
