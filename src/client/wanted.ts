@@ -1,6 +1,5 @@
 // The wish list, on trial in the lab (`&wishes`): things that people can want, what each takes, where that is, and what is worth wanting next. Nobody has to want anything.
 // What it needs from the world is in rules/features/builds.ts, and its page in client/ui/features/wanted.ts.
-import { AREAS } from '../rules/areas-map';
 import { BUILDS, type Build } from '../rules/builds';
 import { LESSONS, priceOf } from '../rules/features/trader';
 import { ITEMS, listItems, RECIPES, type ItemId, type RecipeId } from '../rules/items';
@@ -35,7 +34,7 @@ export function wishesOf(game: Game): Wish[] {
     all.push({ id: piece.patch, name: ITEMS[piece.patch].name, item: piece.patch, gets: piece.gets, needs: listItems(RECIPES[piece.patch].needs), from: 'bench', ...(!knowsPiece(game, piece) && { hint: { text: piece.hint, goal: piece.goal, places: () => areaOf(piece.area) } }) });
   }
   for (const [tool, gets] of TOOLS) if (!bag[tool] && recipes.has(tool) && !(tool === 'axe_amber' && bag.axe_silver) && !(tool === 'pick_amber' && bag.pick_silver)) all.push({ id: tool, name: ITEMS[tool].name, item: tool, gets, needs: listItems(RECIPES[tool].needs), from: 'bench' });
-  if (!recipes.has('spirit_lamp')) all.push({ id: 'spirit_lamp', name: ITEMS.spirit_lamp.name, item: 'spirit_lamp', gets: 'How to build a lamp whose light keeps enemies away', needs: listItems(LESSONS.spirit_lamp), from: 'ondalo' });
+  if (!recipes.has('spirit_lamp')) all.push({ id: 'spirit_lamp', name: ITEMS.spirit_lamp.name, item: 'spirit_lamp', gets: 'Its light keeps enemies away', needs: listItems(LESSONS.spirit_lamp), from: 'ondalo' });
   if (hasWaystones(game.land.map)) {
     const { bought } = waystonesOf(game), cost = (id: (typeof WAYSTONE_IDS)[number]) => stonePrice(id).glowcap!;
     // One that you picked stays, also when a cheaper one comes up.
@@ -77,9 +76,9 @@ const LEADS: readonly (readonly [from: string, to: string, why: string])[] = [
 /** Up to three things worth wanting next, and why: what the last one helps with, what you have most of already, and what is close. Never one that you picked already. */
 export function offersAfter(game: Game, from: string | null, many = 3): { wish: Wish; why: string }[] {
   const open = wishesOf(game).filter(w => !wanted.ids.has(w.id)).map(wish => {
-    const lead = LEADS.find(([a, b]) => from?.startsWith(a) && wish.id.startsWith(b)), share = shareOf(game, wish), { item, place } = nextStep(game, wish), far = place ? away(game, place) : Infinity, missing = missingOf(game, wish);
-    const area = place && AREAS.find(a => a.spots.some(([x, z, r]) => Math.hypot(x - place.x, z - place.z) < r));
-    const why = lead?.[2] ?? (isReady(game, wish) ? 'You have everything for it.' : wish.hint ? wish.hint.text : missing.length === 1 ? `Only ${ITEMS[item!].name} is missing.` : far < 40 ? `${ITEMS[item!].name} is close by.` : area ? `Starts in ${area.name.replace(/^The /, 'the ')}.` : `You have some of it already.`);
+    const lead = LEADS.find(([a, b]) => from?.startsWith(a) && wish.id.startsWith(b)), share = shareOf(game, wish), { place } = nextStep(game, wish), far = place ? away(game, place) : Infinity;
+    // What it does for you says more than what it takes, which the list shows once you want it.
+    const why = lead?.[2] ?? `${wish.gets}.`;
     return { wish, why, score: (lead ? 1 : 0) + share + (far < 40 ? 0.2 : 0) };
   }).sort((a, b) => b.score - a.score);
   // Three different kinds of things, so that it is a real choice.

@@ -246,6 +246,8 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 
 **Builds to go after** (`rules/builds.ts`, `rules/features/builds.ts`, `client/builds.ts`, `client/ui/features/builds.ts`) are only in the lab for now: `/?test=rest&item=shadow-build`, or `&builds` behind any stage. A page shows what a build does, what each of its patches takes and where that is, and following one makes its next piece a goal. A material teaches its patch the first time someone has it (`taughtBy`), so chance (`teaching.ts`) leaves those patches out. One region gives the first piece only, and the later ones are elsewhere. Another build is one more entry in `BUILDS`, and a camp for it one in `BUILD_CAMPS`.
 
+**What to want next** has two more trials beside it, in the lab only. `/?test=rest&item=wish-list` (`&wishes`, `client/wanted.ts`, `client/ui/features/wanted.ts`) lets people want anything, puts what is missing on their goals and map, and offers three things to want next once they have it. Finds that only luck brings are certain there after so many trees or rocks (`SURE` in `rules/builds.ts`). `/?test=rest&item=next-patch` (`&choice`, `client/next-patch.ts`, `client/ui/features/next-patch.ts`) lets people pick a patch by a film of it (`IDEAS`), and camps and strong enemies anywhere bring it closer (`STITCHES`). The films in `client/ui/features/films/` were taken in the game, picture by picture.
+
 ## Tooltips
 
 **Nobody writes a tooltip.** It is generated from the rules: read `texts.md` before you add an item, a patch or an effect. `client/ui/tip.ts` shows it for anything on the screen with `data-tip="<item id>"`. A panel of its own can use `tipText(item)`. Don't build a second one.

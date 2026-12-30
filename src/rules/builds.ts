@@ -43,9 +43,26 @@ export const SURE_IDS = Object.keys(SURE) as SureId[];
 export const isSure = (item: ItemId): item is SureId => Object.hasOwn(SURE, item);
 
 /** The camps of the trial: near which point one stands, who guards its chest, and what that gives. rank: 2 is a Veteran and 3 an Elite. */
-export const BUILD_CAMPS: readonly { readonly id: string; readonly area: AreaId; readonly near: readonly [x: number, z: number]; readonly guards: readonly (readonly [ImpKind, rank: number])[]; readonly gives: Items }[] = [
+export const BUILD_CAMPS: readonly { readonly id: string; readonly area: AreaId; readonly near: readonly [x: number, z: number]; readonly guards: readonly (readonly [ImpKind, rank: number])[]; readonly gives: Items; /** Only there with `&choice`. */ readonly choice?: true }[] = [
   { id: 'build-stumps', area: 'shelves', near: [470, 478], guards: [['imp', 2], ['imp', 3], ['imp', 2]], gives: { moon_moss: 2, owl_feather: 1, blue_silk: 2 } },
   { id: 'build-birches', area: 'birches', near: [452, 70], guards: [['whirl', 2], ['imp', 3], ['whirl', 2]], gives: { ember_feather: 1, owl_feather: 1, violet_silk: 3 } },
+  { id: 'build-puffs', area: 'puffs', near: [488, 398], guards: [['whirl', 2], ['imp', 3], ['whirl', 2]], gives: { whirl_feather: 2, blue_silk: 2 }, choice: true },
+  { id: 'build-caps', area: 'caps', near: [388, 498], guards: [['totter', 2], ['imp', 3], ['totter', 2]], gives: { wobble_stone: 2, blue_silk: 2 }, choice: true },
 ];
+/** Ideas for what to do next, on trial with `&choice`: nobody finds these, people pick one by a short moving picture of it, and whatever is hard brings it closer, wherever it is. */
+export interface Idea { readonly id: string; readonly name: string; readonly patches: readonly (ItemId & RecipeId)[]; /** Everything counts twice here. */ readonly home?: AreaId; /** It goes well with these patches, so whoever has one is offered it first. */ readonly suits?: readonly ItemId[] }
+export const IDEAS = [
+  { id: 'fire', name: 'Throw fireballs', patches: ['woodpecker', 'fireball_patch'], home: 'birches', suits: ['fire_patch'] },
+  { id: 'shadow', name: 'A shadow fights with you', patches: ['shadow_patch'], home: 'shelves', suits: ['wind_patch'] },
+  { id: 'lightning', name: 'Call down lightning', patches: ['lightning_patch'], suits: ['knife_patch'] },
+  { id: 'wind', name: 'Slow them with wind', patches: ['wind_patch'], home: 'puffs', suits: ['shadow_patch', 'lightning_patch'] },
+  { id: 'top', name: 'End with a big spin', patches: ['spinning_top'], suits: ['shadow_patch'] },
+  { id: 'knives', name: 'Knives fly from your hits', patches: ['woodpecker', 'knife_patch'], suits: ['woodpecker', 'spinning_top'] },
+] as const satisfies readonly Idea[];
+export type IdeaId = (typeof IDEAS)[number]['id'];
+export const isIdea = (id: unknown): id is IdeaId => IDEAS.some(i => i.id === id);
+/** How many stitches each takes, and what brings how many: an enemy by its rank, and the chest of a camp. */
+export const STITCHES = { needs: 10, veteran: 1, elite: 2, master: 4, chest: 4 } as const;
+
 /** What the browser hears: which enemies are covered in shadow. wishes: whether people have the wish list instead of the page of builds. `left`, to one person: after how many more trees or rocks a find is certain. */
-export type BuildsNews = { readonly on: true; readonly dark: readonly number[]; readonly wishes: boolean } | { readonly left: { readonly [I in SureId]: number } };
+export type BuildsNews = { readonly on: true; readonly dark: readonly number[]; readonly wishes: boolean } | { /** What this person works toward, how far each is, and what they have just finished. */ readonly work: IdeaId | null; readonly made: { readonly [I in IdeaId]?: number }; readonly done?: IdeaId } | { readonly left: { readonly [I in SureId]: number } };
