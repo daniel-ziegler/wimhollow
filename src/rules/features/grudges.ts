@@ -40,6 +40,13 @@ export interface Mind {
 
 /** What a browser draws as a red line: from this enemy to whoever it turns to, or, when it isn't sure, may turn next. */
 export type Line = readonly [foe: number, to: number, sure: 0 | 1];
+/** For what each browser says about its own person (client/aggro.ts): whom this enemy goes for, whom it is turning to right now, or 0, and how near others are to being next, from 1 to `steps`. 0 is for somebody who isn't near, but was a moment ago or could soon be. */
+export type Aggro = readonly [foe: number, on: number, next: number, near: readonly (readonly [who: number, step: number])[]];
+/** Counted from the part of the biggest grudge where somebody begins to be near, up to where the enemy turns. In steps, so that it isn't sent with every blow. keeps: whoever was near counts as near down to here, so that it doesn't come and go with every blow. lately: whoever did nothing for so many milliseconds isn't about to take over. ends: so long before a taunt is over, the one it goes back to counts as near. */
+export const AGGRO = { from: 0.7, keeps: 0.56, steps: 6, lately: 5000, ends: 2000 } as const;
+/** Only in the lab: what an enemy is made to do, whatever it holds against anyone (aggro-try.ts). */
+export interface Staged { on: number; next: number; /** Who is near to being next, and how near, from 0 to 1. */ near: number | null; close: number }
+const stepOf = (close: number) => Math.max(1, Math.min(AGGRO.steps, Math.ceil(close * AGGRO.steps)));
 interface Taunt { who: number; until: number }
 interface Grudge {
   /** How big it is against each person, and when it last grew. */
@@ -58,6 +65,9 @@ interface Grudge {
 
 export class Grudges {
   private readonly held = new Map<number, Grudge>();
+  /** Only in the lab. Asked once a step for all enemies that are staged. */
+  stage: (() => ReadonlyMap<number, Staged>) | null = null;
+  private staged: ReadonlyMap<number, Staged> = new Map();
   constructor(private readonly adventure: Adventure) {}
 
   private of(foe: number): Grudge {
@@ -69,7 +79,7 @@ export class Grudges {
   tauntOn(foe: number): Taunt | undefined { return this.held.get(foe)?.taunts.findLast(t => t.until > this.adventure.now); }
   /** Whom an enemy goes for. */
   against(foe: number): Player | undefined {
-    const who = this.tauntOn(foe)?.who ?? this.held.get(foe)?.top;
+    const who = this.staged.get(foe)?.on ?? this.tauntOn(foe)?.who ?? this.held.get(foe)?.top;
     return who == null ? undefined : this.adventure.players.get(who);
   }
   has(foe: number, who: number): boolean { return this.held.get(foe)?.scores.has(who) ?? false; }
@@ -116,6 +126,8 @@ export class Grudges {
   /** Call once a step. Enemies finish turning, and each red line that shows now is returned. */
   step(): Line[] {
     const { now, players } = this.adventure, lines: Line[] = [];
+    this.staged = this.stage?.() ?? new Map();
+    for (const [foe, { next, near, close }] of this.staged) if (next) lines.push([foe, next, 1]); else if (near !== null && close > 0.6) lines.push([foe, near, 0]);
     for (const [foe, g] of this.held) {
       if (g.next && g.next.at <= now) { g.top = g.next.who; g.next = null; this.rank(foe); }
       g.taunts = g.taunts.filter(t => t.until > now);
@@ -127,6 +139,7 @@ export class Grudges {
       if (g.line && g.line.until <= now) g.line = null;
       if (players.size < 2) continue;
       const flashed = g.near; g.near = null;
+      if (this.staged.has(foe)) continue;
       if (g.line) { lines.push([foe, g.line.who, 1]); continue; }
       if (taunt) { if (g.top !== null && g.top !== taunt.who && taunt.until - now < GRUDGE.turns) lines.push([foe, g.top, 0]); continue; }
       const mine = who === null ? undefined : g.scores.get(who);
@@ -136,6 +149,31 @@ export class Grudges {
       if (rival) { g.near = rival[0]; lines.push([foe, rival[0], 0]); }
     }
     return lines;
+  }
+
+  /** Call it after `step`. Every enemy that somebody made angry, for what each person sees of it. */
+  aggro(): Aggro[] {
+    const { now, players } = this.adventure, all: Aggro[] = [];
+    if (players.size < 2) return all;
+    for (const [foe, { on, next, near, close }] of this.staged) all.push([foe, on, next, near === null ? [] : [[near, stepOf(close)]]]);
+    for (const [foe, g] of this.held) {
+      if (this.staged.has(foe)) continue;
+      const taunt = this.tauntOn(foe), on = taunt?.who ?? g.top;
+      if (on === null) continue;
+      if (taunt) {
+        // Until it is over nobody else can have it. Then it goes back to its biggest grudge.
+        const left = taunt.until - now, back = g.top !== null && g.top !== on && left < AGGRO.ends ? g.top : null;
+        all.push([foe, on, back !== null && left < GRUDGE.turns ? back : 0, back === null ? [] : [[back, stepOf(1 - left / AGGRO.ends)]]]);
+        continue;
+      }
+      const most = (g.scores.get(on)?.much ?? 0) * (1 + GRUDGE.margin), near: [number, number][] = [];
+      for (const [who, s] of g.scores) {
+        const part = most ? s.much / most : 0;
+        if (who !== on && part > AGGRO.keeps && now - s.at < AGGRO.lately) near.push([who, part > AGGRO.from ? stepOf((part - AGGRO.from) / (1 - AGGRO.from)) : 0]);
+      }
+      all.push([foe, on, g.next && g.next.who !== on ? g.next.who : 0, near]);
+    }
+    return all;
   }
 }
 

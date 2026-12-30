@@ -10,7 +10,7 @@ import { BLOCKED, cutShort, impsIn, isDown, mindsIn, PAYS, zap } from './combat'
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
-import { GRUDGE, grudgesOf, TAUNT, type Line } from './grudges';
+import { GRUDGE, grudgesOf, TAUNT, type Aggro, type Line } from './grudges';
 import { balm } from './healing';
 import { pullBack } from './shield-throw';
 import { dropShield, GUARD, holdShield, isRaised, moveShield, raisedAt } from './shield';
@@ -22,8 +22,8 @@ export type GuardNews =
   /** They pull their thrown shield back. */
   | { pulls: number }
   | { taunt: number; x: number; z: number }
-  /** Everyone whose shield is up, what everyone has in their off-hand, and every red line. Sent whenever any of it changes. */
-  | { raised: number[]; offhand: [who: number, item: ItemId][]; lines: Line[] };
+  /** Everyone whose shield is up, what everyone has in their off-hand, every red line, and who has aggro. Sent whenever any of it changes. */
+  | { raised: number[]; offhand: [who: number, item: ItemId][]; lines: Line[]; /** Whom each enemy goes for, and who may be next. */ aggro: Aggro[] };
 
 /** After this long, someone whose shield is up can only walk slower. Their browser slows down at once, but its earlier steps may still be on their way. */
 const LATE = 400, SPARE = 0.02;
@@ -95,7 +95,7 @@ export const guard: Feature = {
       if (up) raised.push(player.id);
       player.stride = up && adventure.now - raisedAt(adventure, player) > LATE ? GUARD.pace + SPARE : 1;
     }
-    const news = { raised, offhand, lines: grudges.step() } satisfies GuardNews, text = JSON.stringify(news);
+    const news = { raised, offhand, lines: grudges.step(), aggro: grudges.aggro() } satisfies GuardNews, text = JSON.stringify(news);
     if (told.get(adventure) === text) return;
     told.set(adventure, text);
     adventure.news('guard', news as unknown as Note);
