@@ -7,7 +7,7 @@ const FLOOR = { at: [0, -1] as const, wide: 4.4, turns: 0.34 };
 export const court: Camp = {
   name: 'The Mushroom Court', people: 'Three or four', size: 'medium',
   line: 'A feast in the Hollow, and nobody has invited you. Two Totterstacks keep the door, Whirligills dance in the great ring, and the guests sit in the bowers at both sides. Up at the high table a Bellstilt holds court.',
-  gives: { violet_silk: 3, golden_acorn: 4, glowcap: 8 }, rare: true,
+  gives: { violet_silk: 5, golden_acorn: 4, glowcap: 8 }, rare: true,
   build(s: Stage) {
     // The door, under two old mushrooms.
     s.put('capgate', 0, -15.4, FRONT); s.put('caplamp', -4.4, -17.2, FRONT); s.put('caplamp', 4.4, -17.2, FRONT);
@@ -24,7 +24,7 @@ export const court: Camp = {
     s.put('feasttable', -16.6, 5.6, FRONT); s.put('toadseat', -18.6, 4, FRONT); s.put('toadseat', -14.6, 4, FRONT); s.put('toadseat', -18.4, 7.4, FRONT); s.put('caplamp', -20.4, 6.4, FRONT); s.put('caps', -12.8, 8.4);
     s.squad([['totter', 'elite', -15.4, 3], ['imp', 'veteran', -13.6, 5.6]], { near: 5.5 });
     s.put('feasttable', 16.6, 5.6, FRONT); s.put('toadseat', 18.6, 4, FRONT); s.put('toadseat', 14.6, 4, FRONT); s.put('toadseat', 18.4, 7.4, FRONT); s.put('caplamp', 20.4, 6.4, FRONT); s.put('caps', 12.8, 8.4);
-    s.squad([['imp', 'elite', 15.4, 3], ['imp', 'veteran', 18, 2.6], ['whirl', 'veteran', 13.6, 5.6]], { near: 5.5 });
+    s.squad([['imp', 'veteran', 15.4, 3], ['imp', 'veteran', 18, 2.6], ['whirl', 'veteran', 13.6, 5.6]], { near: 5.5 });
     // The high table.
     s.put('petalthrone', 0, 22.4, FRONT); s.put('feasttable', -4.8, 20.4, FRONT); s.put('feasttable', 4.8, 20.4, FRONT); for (const r of [-7, 7]) { s.put('caplamp', r, 17.6, FRONT); s.put('bellflower', r * 1.05, 14.4); }
     s.squad([['bellstilt', 'elite', 0, 18.6], ['totter', 'scrapper', -3.8, 16.6], ['whirl', 'veteran', 3.8, 16.6]], { near: 6.5 });

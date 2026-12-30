@@ -3,7 +3,7 @@ import { FRONT, type Camp, type Stage } from './stage';
 export const den: Camp = {
   name: 'The Bramble Den', people: 'Two to four', size: 'medium',
   line: 'A family of thistle cubs lives between these rocks. The small ones play at the waterhole. From there one way goes up to the ledge at the left, where the others lie in the sun, and one through the dry grass at the right, where not every thistle is one. Both end below the cave, and their mother is at home.',
-  gives: { golden_acorn: 5, blue_silk: 2, gem_seed: 4, moon_moss: 2 },
+  gives: { violet_silk: 2, golden_acorn: 5, blue_silk: 2, gem_seed: 4, moon_moss: 2 },
   build(s: Stage) {
     // The waterhole, where the small ones play.
     s.put('deadwood', 7.2, -12.8, FRONT - 0.2); for (const [r, u] of [[-3.8, -8], [3.4, -9.6], [-7.6, -7.6], [8.6, -9.4], [-8.4, -13]] as const) s.put('drygrass', r, u, r);

@@ -16,7 +16,7 @@ const LAMPS: readonly { look: LampLook; at: readonly [number, number]; crew: rea
 export const lamps: Camp = {
   name: 'Three Lamps', people: 'Three or four', size: 'medium',
   line: 'Three beams of light hold up the leader on the hill. Red makes fire fall on you, gold puts a shell around it that stops more than half of every blow, and green heals it again and again. Follow a beam to its lamp and put it out. A strong group can also go straight for the leader. The chest is the same either way.',
-  gives: { violet_silk: 2, golden_acorn: 4, thistle_tuft: 8 }, rare: true,
+  gives: { violet_silk: 4, golden_acorn: 4, thistle_tuft: 8 }, rare: true,
   build(s: Stage) {
     // A small guard where the three ways part.
     s.put('crates', 4.4, -9.6, FRONT); s.put('logseat', -3.4, -9, FRONT + 0.2); s.squad([['imp', 'veteran', -1.4, -9.4], ['imp', 'scrapper', 1.6, -8.8]], { near: 5 });
