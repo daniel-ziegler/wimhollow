@@ -1,5 +1,5 @@
 // The page where enemy camps are tried (/?test=camps): which camp, alone or with friends, start over, and what is going on. The rules are in rules/features/isles/.
-// The bar at the top asks about each camp by itself (newer.ts), because each has a line in fresh-rest.ts.
+// The bar at the top asks about each camp by itself (newer.ts), because each has a line in fresh-camps.ts.
 import { query, REST, TRY } from '../../address';
 import { CAMPS, IN_ORDER } from '../../../rules/features/isles';
 import { setHarder } from '../../../rules/features/kinds/ranks';
@@ -36,7 +36,9 @@ export const isles: StartScreen = app => {
   panel.id = 'isles-try'; box.open = !small;
   let ranks = Math.max(-2, Math.min(3, Math.round(Number(query.get('ranks'))) || 0));
   const button = (text: string, act: () => void) => { const b = make('button', '', text); b.type = 'button'; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
-  const group = alliesTry(groupOf(query.get('party')), (party, dresses) => { bring(party, dresses); go(now, false); }), bring = (party: Group | null, dress: boolean) => app.ask('testing', { party: party && groupText(party), dress: dress || !party });
+  /** Whether the group is as large as each camp is meant for, until somebody chooses another size. */
+  let fits = true;
+  const group = alliesTry(groupOf(query.get('party')), (party, dresses) => { if (party) fits = party.size === CAMPS[now].group; bring(party, dresses); go(now, false); }), bring = (party: Group | null, dress: boolean) => app.ask('testing', { party: party && groupText(party), dress: dress || !party });
   const tell = () => {
     const camp = CAMPS[now], gets = [...(Object.entries(camp.gives) as [ItemId, number][]).map(([item, n]) => `${n} × ${ITEMS[item].name}`), ...(camp.rare && !camp.bonus?.includes('rare find') ? ['a rare find'] : [])].join(', ');
     name.textContent = `${IN_ORDER.indexOf(now) + 1}. ${camp.name} (${camp.size})`; line.textContent = camp.line;
@@ -49,6 +51,7 @@ export const isles: StartScreen = app => {
   /** asks: whether the bar at the top asks about it now. */
   function go(id: IsleId, asks = true) {
     if (seen) { seen = false; overlook(); }
+    if (id !== now && fits && group.now && group.now.size !== CAMPS[id].group) { group.show({ ...group.now, size: CAMPS[id].group }); bring(group.now, false); }
     now = id; began = performance.now(); took = null; state = null;
     app.ask('testing', { isle: id, ranks }); tell();
     if (asks) askAbout({ id: ENTRY + id, says: CAMPS[id].name });
