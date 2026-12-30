@@ -54,6 +54,8 @@ function live(game: Game): Scene {
       const { by, kind, ms, more, drums } = news as unknown as ReleaseNews, now = performance.now(), had = auras.get(by);
       if (ms === 0) { if (had) { had.ends = Math.min(had.ends, now + (kind === 'blue' ? RING : GOES)); if (kind === 'blue') had.rang = now; } return; }
       if (more && had && ms !== null) { had.ends = now + ms; return; }
+      // Your own is shown as you press Shift. What the server says a moment later only corrects it.
+      if (had && by === game.you && had.kind === kind && now - had.at < FORETOLD && had.ends > now) { had.ends = ms === null ? Infinity : now + ms; if (drums) had.rang = -1e9; return; }
       drop(by);
       const { light, rim } = COLORS[kind], ring = flat(0.86, light), halo = flat(0.8, rim), all = new THREE.Group(), on = stuck(by);
       const bits = Array.from({ length: kind === 'blue' ? SURGE.many : RUSH.many }, (_, i) => { const m = new THREE.Mesh(bit, paints[kind][i % 2]); m.frustumCulled = false; (kind === 'blue' ? on : all).add(m); return m; });
@@ -78,4 +80,6 @@ function live(game: Game): Scene {
     },
   };
 }
+/** So many milliseconds later the server's own news may come. No cooldown is shorter. */
+const FORETOLD = 1500;
 export const release = { live: game => (game.gear ? live(game) : { group: new THREE.Group() }) } satisfies FeatureView;

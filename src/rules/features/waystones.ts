@@ -5,22 +5,24 @@ import type { Player } from '../world';
 import { far } from '../numbers';
 import { hasWaystones, isWaystoneId, priceOf, standsWell, stoneFor, waystoneOf, WAYSTONE_IDS, type WaystoneId } from '../waystones';
 import { isRiding } from './canoe';
-import { healsAt, isDown, keepSafe, mindsIn } from './combat';
+import { isDown, keepSafe, mindsIn } from './combat';
+import { inCombat } from './in-combat';
 import type { Feature } from './feature';
 import { isOnOwn } from './guide-steps';
 import { isMistCleared } from './mist';
 import { besideStone } from './revive';
 import { besideTrader } from './trader';
+import { clearViews, waystoneGround } from './views';
 
-/** To one person: which they know, which they have bought, and whether Ondalo has those on the mountain yet. `went`: they have just been taken to one. `stays`: they asked for that and can't go now. */
-export type WaystoneNews = { lit: WaystoneId[]; bought: WaystoneId[]; mountain: boolean } | { stays: true } | Travels;
+/** To one person: which they know, which they have bought, and whether Ondalo has those on the mountain yet, and whether it told them how its own takes them back. `went`: they have just been taken to one. `stays`: they asked for that and can't go now. */
+export type WaystoneNews = { lit: WaystoneId[]; bought: WaystoneId[]; mountain: boolean; told: boolean } | { stays: true } | Travels;
 /** To everyone: who dissolves on the way to one, and who comes together again beside it. */
 export interface Travels { who: number; now: 'leaves' | 'arrives' }
 
 /** In tiles: from how near people know one, how far from a boss people are in its fight, and how far around its place one looks for room. */
 const NEAR = 6, FIGHTS = 20, ROOM = 14;
-/** Someone who was hurt or swung at something is in a fight until their health comes back again, which is 6 seconds. In milliseconds: at rest it comes back this often. */
-const RESTS = 1000;
+/** One that stands this far from its place, in tiles, is put there again when a world opens, or as close as there is room. */
+const MOVED = 1;
 /** How long they take to dissolve, and to come together again, in milliseconds. They can't walk meanwhile. */
 export const DISSOLVES = 1100, RETURNS = 1100;
 /** Nothing hurts them so long after they arrive, in milliseconds. */
@@ -33,7 +35,7 @@ interface Mine { lit: Set<WaystoneId>; bought: Set<WaystoneId>; all?: true }
 const canGo = ({ all, bought }: Mine, id: WaystoneId) => all === true || bought.has(id);
 const all = new WeakMap<Adventure, { people: Map<string, Mine>; next: number; mountain: boolean; going: Map<Player, { to: WaystoneId; at: number }> }>();
 const worldOf = (adventure: Adventure) => { let of = all.get(adventure); if (!of) all.set(adventure, of = { people: new Map(), next: 0, mountain: isMistCleared(adventure), going: new Map() }); return of; };
-const noteOf = (key: string) => `waystones:${key}`;
+const noteOf = (key: string) => `waystones:${key}`, toldOf = (key: string) => `waystones-told:${key}`;
 function mineOf(adventure: Adventure, player: Player): Mine {
   const { people } = worldOf(adventure), key = adventure.key(player);
   let mine = people.get(key);
@@ -46,7 +48,7 @@ function mineOf(adventure: Adventure, player: Player): Mine {
 }
 function tell(adventure: Adventure, player: Player) {
   const mine = mineOf(adventure, player);
-  adventure.news('waystones', { lit: [...mine.lit], bought: WAYSTONE_IDS.filter(id => canGo(mine, id)), mountain: worldOf(adventure).mountain } satisfies WaystoneNews, player);
+  adventure.news('waystones', { lit: [...mine.lit], bought: WAYSTONE_IDS.filter(id => canGo(mine, id)), mountain: worldOf(adventure).mountain, told: adventure.recall(toldOf(adventure.key(player))) === true } satisfies WaystoneNews, player);
 }
 function save(adventure: Adventure, player: Player, id: WaystoneId) {
   const { lit, bought } = mineOf(adventure, player);
@@ -87,13 +89,11 @@ function buy(adventure: Adventure, player: Player, id: WaystoneId) {
   bought.add(id); lit.add(id);
   save(adventure, player, id);
 }
-/** Whether they are in a fight, which nobody leaves this way. */
-const fights = (adventure: Adventure, player: Player) => healsAt(adventure, player) - adventure.now > RESTS || mindsIn(adventure).some(boss => far(boss, player) < FIGHTS);
 const placeOf = (adventure: Adventure, id: WaystoneId) => adventure.thingsOf('waystone').find(t => t.state.stone === id);
 function go(adventure: Adventure, player: Player, id: WaystoneId) {
   const { going } = worldOf(adventure);
   if (going.has(player) || !placeOf(adventure, id) || !canGo(mineOf(adventure, player), id) || isDown(adventure, player)) return;
-  if (isRiding(adventure, player) || fights(adventure, player)) {
+  if (isRiding(adventure, player) || inCombat(adventure, player)) {
     adventure.news('waystones', { stays: true } satisfies WaystoneNews, player);
     adventure.say(player, isRiding(adventure, player) ? 'Not while you are in the canoe.' : 'Not in the middle of a fight.');
     return;
@@ -118,7 +118,7 @@ export const waystones: Feature = {
     const has = hasWaystones(adventure.land.map), there = new Set<unknown>();
     for (const old of adventure.thingsOf('waystone')) {
       const { stone } = old.state;
-      if (has && isWaystoneId(stone) && !there.has(stone) && far(old, waystoneOf(stone)) < ROOM + 2 && standsWell(adventure.land.map, old)) there.add(stone); else adventure.remove(old);
+      if (has && isWaystoneId(stone) && !there.has(stone) && far(old, waystoneOf(stone)) < MOVED && standsWell(adventure.land.map, old)) there.add(stone); else adventure.remove(old);
     }
     if (!has) return;
     for (const id of WAYSTONE_IDS) {
@@ -127,6 +127,7 @@ export const waystones: Feature = {
       for (const [dx, dz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]] as const) adventure.clearGround(at.x + dx, at.z + dz);
       adventure.add('waystone', at.x, at.z, { stone: id });
     }
+    clearViews(adventure, waystoneGround(adventure));
   },
   joined(adventure, player) { if (hasWaystones(adventure.land.map)) tell(adventure, player); },
   left(adventure, player) { worldOf(adventure).going.delete(player); worldOf(adventure).people.delete(adventure.key(player)); },
@@ -146,8 +147,9 @@ export const waystones: Feature = {
     }
   },
   seen: { waystone: (adventure, player, { state }) => (isWaystoneId(state.stone) && (waystoneOf(state.stone).free || canGo(mineOf(adventure, player), state.stone)) ? { ...state, powered: true } : state) },
-  /** { buy } from Ondalo, or { go } with a click on the map. { all } is for trying things. */
-  ask(adventure, player, { buy: wants, go: to, all: every }) {
+  /** { buy } from Ondalo, or { go } with a click on the map. { told } once Ondalo has said how its own works. { all } is for trying things. */
+  ask(adventure, player, { buy: wants, go: to, all: every, told }) {
+    if (told === true) { if (hasWaystones(adventure.land.map) && adventure.recall(toldOf(adventure.key(player))) !== true) { adventure.remember(toldOf(adventure.key(player)), true); tell(adventure, player); } return; }
     if (every === true) openAll(adventure, player); else if (isWaystoneId(wants)) buy(adventure, player, wants); else if (isWaystoneId(to)) go(adventure, player, to);
   },
 };

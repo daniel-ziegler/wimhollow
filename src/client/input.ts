@@ -7,6 +7,8 @@ const KEYS: Record<string, [right: number, down: number]> = {
   KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
 const HOLD_MS = 180;
+/** Nobody writes in these. After a click on one the letters and Shift still play, and only the arrows and Space are its own. */
+const PULLED = new Set(['range', 'checkbox', 'radio', 'color']);
 /** Whether something on the screen wants the wheel for itself: a window, or anything that scrolls. */
 function keepsWheel(target: EventTarget | null) {
   if (!(target instanceof Element) || target.closest('[role="dialog"], #unlocked, #map-beside') || stripAt(target)) return true;
@@ -43,7 +45,7 @@ export class Input {
   constructor(private readonly o: Options) {
     const { canvas } = o;
     window.addEventListener('keydown', e => {
-      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target instanceof HTMLInputElement && (!PULLED.has(e.target.type) || !/^(Key|Shift)/.test(e.code)) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (KEYS[e.code]) { this.held.add(e.code); this.goal = null; e.preventDefault(); } else if (!e.repeat) o.key(e.code);
     });
     window.addEventListener('keyup', e => this.held.delete(e.code));

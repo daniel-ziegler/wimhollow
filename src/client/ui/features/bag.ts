@@ -8,12 +8,13 @@ import { NO_SLOTS, rearrange, slotsWith, stacksIn, used as usedUp, without, type
 import { isDishId, type DishId } from '../../../rules/dishes';
 import { isFood } from '../../../rules/food';
 import { OUTFIT_HEALTH, OUTFITS } from '../../../rules/features/outfits';
-import { canPutDown, canStore, contents } from '../../../rules/features/storage';
+import { canPutDown, canStore, contents, matching as matchingIn } from '../../../rules/features/storage';
 import { USE_REACH } from '../../../rules/config';
 import { GROUPS, holds, isItemId, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, stackOf, recipesOf, spacesIn, bestTool, toolSlotOf, heldIn, WEAR, WEAR_SLOTS, type Group, type ItemId, type RecipeId, type WearSlot } from '../../../rules/items';
 import { Gift } from '../gift';
 import { cookbook, cookingPage, knowsDish, sortClick } from '../cooking-page';
 import { cookingCard, isAboutDish, topCooking } from '../cooking-top';
+import { HOME } from '../../home';
 import { levelRow } from '../level-row';
 import { Leaves, star } from '../leaves';
 import { silkRow, type Turned } from '../silk-row';
@@ -35,7 +36,7 @@ import { backIn, gearSlots, slotFor, toolSlots } from './gear';
 import { dashOf } from '../../dash';
 import { spiritOf } from '../../spirit';
 import { isSeed, SEED_POCKETS, takesSpace } from '../../../rules/items';
-import type { Energy } from '../../../rules/spirit';
+import { RELEASES, type Energy } from '../../../rules/spirit';
 import { fightOf } from '../../fight';
 import { goesOver, needsPlanter } from '../../../rules/features/farming';
 import { hasPlaceFor } from '../../placing';
@@ -96,11 +97,11 @@ const LEAST_TIP = 220;
 const DASH_CALL = '<span class="call dash-call"><span class="keys">Hold <kbd>Space</kbd> to Dash</span><span class="fingers">Tap Dash to dash</span></span>';
 /** The sign over someone's first pendant of each kind, until they let its energy go. */
 const energyCall = (words: string) => `<span class="call dash-call energy-call"><span>${words}</span></span>`;
-const ENERGY_CALLS: Record<Energy, string> = { yellow: energyCall('Press <kbd>Shift</kbd> to Rush'), blue: energyCall('Press <kbd>Shift</kbd>, then right click') };
+const ENERGY_CALLS: Record<Energy, string> = { yellow: energyCall('Press <kbd>Shift</kbd> to Rush'), get blue() { return energyCall(RELEASES.blue.fires >= 0.5 ? 'Press <kbd>Shift</kbd> to Surge' : 'Press <kbd>Shift</kbd>, then right click'); } };
 /** The same for fingers, beside the pendant's round button. */
 const ENERGY_TAPS: Record<Energy, () => string> = { yellow: () => 'Tap to Rush', blue: () => `Tap this, then the one ${matchMedia('(max-width: 660px)').matches ? 'above' : 'beside it'}` };
-/** How near an angry enemy hides the sign over something to put down, in tiles, and how often to look whether it should show, in milliseconds. */
-const ANGRY = 12, LOOKS_EVERY = 250;
+/** How often to look whether the sign over something to put down should show, in milliseconds. It hides in combat. */
+const LOOKS_EVERY = 250;
 /** How long each sign over the bar shows, once in this browser, in milliseconds. */
 const CALL_MS = 4000;
 /** How long the tooltip of what you take in hand stays, and in a fight, in milliseconds. */
@@ -111,6 +112,8 @@ const RESTS_MS = 150;
 const DRAG = 7;
 /** Milliseconds: how long a chest gets to open before what was in it is said, how long after closing something else, and for how long after a puzzle whatever comes is from it. */
 const SAID_AFTER_MS = 1100, SAID_NEXT_MS = 350, FROM_PUZZLE_MS = 1000;
+/** What the first fight brings. Its card doesn't wait until that fight has been over for a while, only this long after the last enemy, in milliseconds. */
+const WON: RecipeId = 'leather_boots', WON_AFTER_MS = 1000;
 /** How long the workbench that someone walked to may take to open with their recipe, in milliseconds. */
 const WANTS_MS = 3000;
 /** Milliseconds until someone has surely read the big card of recipes. */
@@ -247,7 +250,7 @@ export const bag: StartScreen = app => {
   const manyOf = new Map<ItemId, number>();
   let gifts: ItemId[] = [], cards: Unlocked[] = [], onCard: Unlocked[] = [], cardSince = 0, bigAt = 0;
   const next = () => { bigAt = performance.now() + SAID_NEXT_MS; draw(); };
-  const gift = new Gift(leaves, item => slotOf(item) ?? (item === 'homeward_button' ? document.getElementById('homeward') : null) ?? satchel, item => { landed = item; next(); if (item === made && hand === FRESH) peek(); });
+  const gift = new Gift(leaves, item => slotOf(item) ?? (item === 'homeward_button' ? document.getElementById('homeward') : null) ?? satchel, item => { landed = item; if (item === 'homeward_button') HOME.shines(); next(); if (item === made && hand === FRESH) peek(); });
   const card = new RecipeCard(leaves, satchel, () => { satchel.classList.add('landed'); next(); });
   hud.append(gift.element, card.element, leaves.front);
   /** Whether an item's slot still looks empty, because the item is on its way there. In a fight it is there at once. */
@@ -261,6 +264,8 @@ export const bag: StartScreen = app => {
     if (same) same.now = now; else hear({ item, now }, SAID_AFTER_MS);
   };
   moments.page = (page, by) => { news.push({ page, mine: by === undefined || by === game.you, by }); sayAt = performance.now() + SAID_AFTER_MS; };
+  // `showing` at once, so that Wim doesn't talk before the next picture.
+  moments.gift = given => { cards.push(given); showing.waits = true; };
   /** The first of something to wear, the needle, and what wakes a boss are unlocked like a recipe. Anything else you are given stays small. */
   const isUnlock = (n: News) => n.item !== undefined && (n.now !== undefined || n.item === 'needle' || itemInfo(n.item).wear !== undefined || WHAT_NOW[n.item]?.startsWith('Wakes') === true);
   /** Whatever you unlock comes up big, wherever it came from. Recipes and pages that friends unlocked are only one quiet line, which stays out of the way. Anything else you were given is a small moment. */
@@ -290,16 +295,18 @@ export const bag: StartScreen = app => {
       moments.tell({ quiet: true, title: `${who.length > 1 ? 'Friends' : nameOf(who[0]!)} unlocked ${names.length > 2 ? `${names.length} recipes` : names.join(' and ')}`, rows: theirs.map(n => ({ picture: picture(itemOf(n), false, n.page !== undefined), name: ITEMS[itemOf(n)].name })) });
     }
   }
+  /** Whether what waits or shows is what you just won in a fight, and nothing else big comes before it. */
+  const isWon = () => gifts.length === 0 && gift.item === null && (news.some(n => n.recipe === WON) || [...cards, ...(card.open ? onCard : [])].some(c => 'recipe' in c && c.recipe === WON));
   /** The big ones wait for the end of a fight too, and go when one begins. A card that nobody had time to read comes again after it. */
   function frameBig(now: number, covered: boolean) {
     if (!isBig()) return;
-    if (covered || moments.inFight(game, now)) {
+    if (covered || moments.inFight(game, now, isWon())) {
       bigAt = Math.max(bigAt, now + SAID_NEXT_MS);
       if (gift.item !== null) { gifts.unshift(gift.item); gift.hide(); draw(); }
       if (card.open) { if (now - cardSince < READ_MS) cards.unshift(...onCard); card.hide(); }
     } else if (!card.open && gift.item === null && now >= bigAt) {
       if (gifts.length) { const item = gifts.shift()!; gift.show(item, manyOf.get(item)); }
-      else { onCard = cards.splice(0, game.gear ? CARD_HOLDS : 1); cardSince = now; card.show(onCard); }
+      else { const alone = cards.findIndex(c => 'gift' in c); onCard = cards.splice(0, !game.gear || alone === 0 ? 1 : alone > 0 ? Math.min(alone, CARD_HOLDS) : CARD_HOLDS); cardSince = now; card.show(onCard); }
     }
   }
   // It watches everything with a `data-tip` on the whole screen, not only the bag.
@@ -321,7 +328,7 @@ export const bag: StartScreen = app => {
   /** By its id, because this is asked in every picture and looking through the page for it takes long. */
   const isShown = (id: string) => document.getElementById(id)?.hidden === false;
   /** Whether something else fills the screen. */
-  const busy = () => open || document.body.matches('.at-garden:not(.between-stones), .reading') || isShown('bench') || isShown('reward');
+  const busy = () => open || document.body.matches('.at-garden:not(.between-stones), .reading, .picking-home') || isShown('bench') || isShown('reward');
   /** What you looked at in the bag or at the workbench since you came. Its card still comes once that is closed. */
   const lookedAtNow = new Set<RecipeId>();
   const markOld = (recipes: RecipeId[]) => { for (const id of recipes) lookedAtNow.add(id); old = new Set([...(old ?? []), ...recipes]); app.ask('bag', { old: recipes }); };
@@ -376,7 +383,7 @@ export const bag: StartScreen = app => {
   const calling = () => { if (open || hand !== null || waits || !placed || inFight()) return -1; const i = [...bar, made].findIndex(item => item && !called.has(callOf(item)) && itemInfo(item).use && count(item) && !comes(item) && !placed!.includes(item) && !(isSeed(item) && placed!.some(isSeed)) && hasPlaceFor(game, item)); return i < 0 && inSlot(WAND) && count('branch') && !placed.includes('builders_wand') && !called.has('builders_wand') ? WAND : i; };
   /** The signs that this person has seen, all seeds as one, and how long the others have shown so far. */
   const called = new Set(kept.read<string[]>('called') ?? []), callSeen = new Map<string, number>();
-  const inFight = () => { const { x, z } = game.position; return fightOf(game).nearest(x, z, ANGRY, true) !== null; };
+  const inFight = () => fightOf(game).inCombat;
   /** How many there are. One that shows something else about itself, such as its water, only says so from two up. */
   const many = (item: ItemId, n: number) => `${overlay(item)}${overlay(item) && n < 2 ? '' : `<b class="count">${n}</b>`}`;
   const dash = dashOf(game);
@@ -729,7 +736,7 @@ export const bag: StartScreen = app => {
     if (page === 'outfits') { seen = clad(); seenFor = 0; }
     open = value; bagShut = false; landed = null; shown = null; note = ''; parting = falling = null; drawSplit(); drop(); carry.let();
     pack.hidden = !open;
-    if (!open && chestWindow.on !== null) { chestWindow.on = null; warning = null; itemsPane.lend(null); chestPane.lend(null); }
+    if (!open && chestWindow.on !== null) { app.ask('storage', { chest: chestWindow.on, shut: true }); chestWindow.on = null; warning = null; itemsPane.lend(null); chestPane.lend(null); }
     if (open) { itemsPane.place(); boardPane.place(); chestPane.place(); }
     if (!open && showsBoard) anyBoard()?.show(showsBoard = false);
     // Nothing behind the bag can be reached with the Tab key.
@@ -802,11 +809,13 @@ export const bag: StartScreen = app => {
     if (!canStore(item)) { note = keeps(item); return; }
     if (some < 1) return;
     if (stack && stack.slot !== null && some >= stack.count) lay(without(game.bag, slotted, stack.slot));
+    carry.expects('chest', item, some);
     app.ask('storage', { chest: chestWindow.on, put: item, count: some, from: stack?.slot ?? null });
   }
   /** Takes some out of it. With a slot of the bar they go there. */
   function takeOut(item: ItemId, some: number, slot: number | 'bag' | null = null) {
     if (some < 1) return;
+    carry.expects('mine', item, some);
     app.ask('storage', { chest: chestWindow.on, take: item, count: some, bag: true });
     if (typeof slot === 'number' && slot !== FRESH && !toolOf(item)) app.ask('bag', { item, slot, swap: false, from: null, started: false });
   }
@@ -987,7 +996,7 @@ export const bag: StartScreen = app => {
     if (data.away !== undefined && bagShut) { show(false); return; }
     if (data.away !== undefined) { apart = false; kept.write('board-apart', false); draw(); return; }
     const at = chest();
-    if (at && (data.match !== undefined || data.all !== undefined)) { app.ask('storage', { chest: at.id, ...(data.all === undefined ? { match: true } : { all: true }) }); draw(); return; }
+    if (at && (data.match !== undefined || data.all !== undefined)) { for (const [item, n] of listItems(data.all === undefined ? matchingIn(at, game.bag, bar) : contents(at))) carry.expects(data.all === undefined ? 'chest' : 'mine', item, n); app.ask('storage', { chest: at.id, ...(data.all === undefined ? { match: true } : { all: true }) }); draw(); return; }
     if (data.outfit !== undefined) { const next = game.outfits.find(id => id === data.outfit) ?? null; if (next !== seen) seenFor = 0; seen = next; }
     else if (data.unclad !== undefined) { app.ask('outfits', { wear: null }); seenFor = 0; }
     else if (data.puton !== undefined) { app.ask('outfits', { wear: seen }); seenFor = 0; }
@@ -1195,11 +1204,11 @@ export const bag: StartScreen = app => {
       if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && (calling() !== calls || dashCalling() !== dashCalls || energyCalling() !== energyCalls)) draw(); }
       const covered = busy() || isVictory() || document.body.matches('.picking') || document.getElementById('loading') !== null;
       // All that comes while you fight is said in one go after it.
-      if (news.length) { if (covered || moments.inFight(game, now)) sayAt = Math.max(sayAt, now + SAID_NEXT_MS); else if (now >= sayAt && !isArriving(now)) sayAll(); }
+      if (news.length) { const won = isWon(); if (covered || moments.inFight(game, now, won)) sayAt = Math.max(sayAt, now + (won ? WON_AFTER_MS : SAID_NEXT_MS)); else if (now >= sayAt && !isArriving(now)) sayAll(); }
       frameBig(now, covered);
       // At the station they are hidden (cooking.css), so they wait until people leave it.
       moments.frame(now, game, covered || isBig() || document.body.matches('.at-pot, .at-table'));
-      showing.waits = news.some(n => n.mine) || gifts.length > 0 || cards.length > 0 || moments.own;
+      showing.big = news.some(n => n.mine) || gifts.length > 0 || cards.length > 0; showing.waits = showing.big || moments.own;
       const stage = open && page === 'outfits' ? pack.querySelector<HTMLCanvasElement>('.wearing canvas') : null;
       if (stage) { // It turns around once when it comes up, and then only looks about.
         seenFor += seconds;

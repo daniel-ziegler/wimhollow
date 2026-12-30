@@ -197,14 +197,10 @@ describe('the short sword', () => {
     expect(m.news('swing').map(n => n.move)).toEqual(mine);
     return { mine, harm: mine.reduce((sum, i) => sum + moves[i]!.damage, 0) };
   };
-  it('repeats its first slash for quick clicks, and goes on with the combo for a hurry or a held button', () => {
-    for (const every of [250, 300, 400, 500]) expect(new Set(clicks(every).mine)).toEqual(new Set([0]));
-    for (const every of [100, 200]) expect(clicks(every).mine.slice(0, 4), `every ${every} ms`).toEqual([0, 1, 2, 0]);
-    expect(clicks(1, true).mine.slice(0, 4)).toEqual([0, 1, 2, 0]);
-  });
-  it('does much less harm with first slashes alone than with the combo, however fast someone clicks', () => {
-    const combo = clicks(1, true).harm;
-    for (const every of [250, 300, 350, 450]) expect(clicks(every).harm, `every ${every} ms`).toBeLessThan(combo * 0.65);
+  it('goes through its combo for quick and easy clicks alike, and never does more harm than for a held button', () => {
+    const held = clicks(1, true);
+    expect(held.mine.slice(0, 4)).toEqual([0, 1, 2, 0]);
+    for (const every of [100, 250, 400, 500]) { const { mine, harm } = clicks(every); expect(mine.slice(0, 4), `every ${every} ms`).toEqual([0, 1, 2, 0]); expect(harm, `every ${every} ms`).toBeLessThanOrEqual(held.harm); }
   });
 });
 

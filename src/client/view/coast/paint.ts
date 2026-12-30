@@ -22,19 +22,22 @@ float fbm(vec3 p) { return n3(p)*.55 + n3(p*2.1 + 7.)*.29 + n3(p*4.3 + 3.)*.16; 
 /** Painted by where it was made. A step inside the land is then moved toward the camera, see drops.ts. */
 export const ROCK_VERTEX = /* glsl */`in vec3 aLook; out vec3 vAt, vN, vLook; void main() { vec4 w = modelMatrix*vec4(position, 1.); vAt = position; vN = normal; vLook = aLook; gl_Position = projectionMatrix*viewMatrix*w;
   // Such a step counts as lying nearly flat on the ground where it is seen, so that it is behind everything that stands there: whoever stands at its foot, and the plants on its rim.
-  if (modelMatrix[3].y > 0.) gl_Position.z = (projectionMatrix*viewMatrix*vec4(w.xyz - uAway*((w.y - .012 - .02*w.y)/uAway.y), 1.)).z; }`;
+  // So does the turf on every rim, or it would hide the blades that grow there.
+  if (modelMatrix[3].y > 0. || (w.y > .004 && int(aLook.y + .5) == ${KIND.turf})) gl_Position.z = (projectionMatrix*viewMatrix*vec4(w.xyz - uAway*((w.y - .004 - .004*w.y)/uAway.y), 1.)).z; }`;
 export const ROCK_FRAGMENT = /* glsl */`in vec3 vAt, vN, vLook; uniform sampler2D uBlades; uniform float uBladeStrength; ${NOISE}
 void main() {
   vec3 n = normalize(vN), at = vec3(vAt.x, 0., vAt.z); vec2 p = vAt.xz; vec3 k = lightOn(at); float mist = mistOn(at); int kind = int(vLook.y + .5);
   if (kind == ${KIND.glow}) { vec3 c = mix(${color('#7fe6cf')}, ${color('#dcfaf0')}, smoothstep(.3, .9, vLook.x + n.y*.3)); o = shown(inMist(c*mix(inLight(vec3(1.), k), vec3(1.1), .5 + .5*uDark), mist)); return; }
   bool violet = kind == ${KIND.column} || kind == ${KIND.lid} || hollow(p) > .5, column = kind == ${KIND.column} || kind == ${KIND.lid};
   float t = dot(n, normalize(vec3(-.6, .86, .42))), s = sunny(p, ground(p).r);
-  // Grass that grows over the rim, hangs down in tongues and sits on the upper ledges.
+  // Grass that grows over the rim, hangs down in tongues and sits on the upper ledges. Only a little hangs down, so that the tufts of "over" in plants.ts reach past most of it.
   if (kind == ${KIND.turf} || kind == ${KIND.lid}) {
-    float hang = kind == ${KIND.lid} ? .1 + .12*n3(vec3(p*5., 2.)) : .13 + .42*pow(n3(vec3(p.x*1.5, 4., p.y*1.5)), 2.2) + .14*n3(vec3(p.x*7., vAt.y*1.5, p.y*7.));
+    float hang = kind == ${KIND.lid} ? .1 + .12*n3(vec3(p*5., 2.)) : .05 + .5*pow(n3(vec3(p.x*1.5, 4., p.y*1.5)), 2.4) + .1*n3(vec3(p.x*7., vAt.y*1.5, p.y*7.));
     float rag = (n3(vAt*2.3) - .5)*.8 + (n3(vAt*11.) - .5)*.25;
     if (vAt.y > -hang || (kind == ${KIND.turf} && vAt.y > -2.6 && n.y + rag > 1.04 + .12*max(0., -vAt.y))) {
       vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1.; vec3 c = turf(p, stroke)*(1. + stroke*uBladeStrength);
+      // A path goes on over the rim to its bridge.
+      if (kind == ${KIND.turf} && vAt.y > -.03) { vec4 dirt = earth(p, c, stroke, fromPath(p)); c = mix(c, dirt.rgb, dirt.a); if (stony(p) > .02) { vec4 stone = slab(p); if (violet) stone.rgb = stone.g > stone.r*1.08 ? stone.rgb*vec3(.5, .8, 2.2) : stone.rgb*vec3(.62, .56, 1.05); c = c*(1. - stone.a) + stone.rgb; } }
       c *= mix(.62, 1., max(smoothstep(-hang + .02, -hang + .08, vAt.y), step(-.03, vAt.y)))*mix(.82, 1., smoothstep(-.14, -.06, vAt.y));
       o = shown(inMist(inLight(lit(c, s), k), mist)); return; } }
   vec3 stone = vLook.x < .5 ? mix(${color('#857b88')}, ${color('#a8998b')}, vLook.x*2.) : mix(${color('#a8998b')}, ${color('#c2b097')}, vLook.x*2. - 1.);

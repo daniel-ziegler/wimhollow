@@ -75,9 +75,9 @@ const MOUNTAIN = {
 const CLIMB_RAM = 18, CLIMB_QUIET = 8;
 /** How far the areas around it reach from their middles. */
 const PEAK = { wide: 26, deep: 20 } as const;
-const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'waystone', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern', 'spirit_lamp', 'furniture'];
+const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'waystone', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern', 'spirit_lamp', 'furniture', 'mushroom_cook'];
 /** Those of them that also stand there by themselves, and could keep the first imps away for good. */
-const WILD: readonly ThingKind[] = ['gem_plant', 'shrine', 'waystone'];
+const WILD: readonly ThingKind[] = ['gem_plant', 'shrine', 'waystone', 'mushroom_cook'];
 /** THICK: darts for each home that would fit in the Hollow side by side. */
 const TRIES = 9000, THICK = 235, MEADOW = 0.35, AT_ONCE = 3000;
 /** On land with areas of their own (rules/wide-map.ts) most enemies live in those, and the ground between them is quieter. */
@@ -315,9 +315,9 @@ export class Dens {
     return choices.find(c => (roll -= c.share) < 0)?.kind ?? choices.at(-1)?.kind ?? null;
   }
 
-  /** Someone of this home comes, who lasts as long as they do there. The very first imps and those near the start never last longer. */
+  /** Someone of this home comes, who lasts as long as they do there. Only those near the start, where one plain imp comes for each person or so, never last longer: Becca wants them easy. */
   private lives(den: Den, at: Spot, kind: ImpKind, rank = 0): Imp | null {
-    if (!LASTING.on || !this.adventure.gear || den === this.first || den.start || isIntro(this.adventure)) return this.imps.spawn(at.x, at.z, null, kind, rank);
+    if (!LASTING.on || !this.adventure.gear || den.start) return this.imps.spawn(at.x, at.z, null, kind, rank);
     return this.imps.spawn(at.x, at.z, null, kind, rank, lastsAt(kind, dangerOf(this.adventure, den, this.fromStart(den)), rank, this.strong(den) !== null));
   }
   /** How many live together there this time. Only near the start does it matter how many people play. Elsewhere the difficulty changes it, and never for the first imps. */

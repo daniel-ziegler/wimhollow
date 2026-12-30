@@ -8,6 +8,7 @@ import { BERTHS, berthOf, fastFor, lasts, laneAt, laneOf, onLane, ridingAt, RIDE
 import type { Spot } from '../spots';
 import { nearestOn, solidRadius, type Thing } from '../things';
 import type { Player } from '../world';
+import { intoBarNow } from './bag';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { isHidden } from './views';
@@ -39,6 +40,8 @@ const QUARTER = Math.PI / 2;
 
 /** Set once somebody rode down the river to the beach. */
 const rodeNote = (adventure: Adventure, player: Player) => `canoe:rode:${adventure.key(player)}`;
+/** Whether they have ridden down the river to the beach. */
+export const hasRidden = (adventure: Adventure, player: Player) => adventure.recall(rodeNote(adventure, player)) === true;
 /** Whether they got the canoe that an old cave keeps, and have never ridden one. */
 export const isForRiver = (adventure: Adventure, player: Player) => CAVES.some(c => c.gives?.canoe && adventure.recall(gotNote(adventure, player, c.board)) === true) && !adventure.recall(rodeNote(adventure, player)) && !isRiding(adventure, player);
 /** How far above the end of the river people are sent with their canoe, in tiles: a ride of about fifteen seconds. And how far from any rock or trunk that is, because Tobias found the first one behind a rock. */
@@ -93,7 +96,7 @@ function freeBerth(adventure: Adventure, riders: readonly Ride[], reeds = false)
   return reeds ? null : freeBerth(adventure, riders, true);
 }
 /** How many seconds lie between two canoes that come to the beach at least, so that they don't glide through each other there. */
-const APART_BY = 1.6;
+const APART_BY = 2.4;
 /** How fast someone goes who gets in now, so that nobody else arrives at the same time. The later one takes it slower from the start. */
 function speedFor({ now, land }: Adventure, riders: readonly Under[], berth: number, from: number): number {
   const river = land.map.wild!.river!, lane = laneOf(river, berth)!, others = riders.map(r => (r.began - now) / 1000 + lasts(laneOf(river, r.berth)!, r)).sort((a, b) => a - b);
@@ -119,7 +122,7 @@ export const canoe: Feature = {
     if (!ride) return;
     // In the middle of the river nobody could reach it from the shore, so they have it with them when they are back.
     ridesIn(adventure).delete(player);
-    adventure.remove(ride.canoe); adventure.give(player, { canoe: 1 });
+    adventure.remove(ride.canoe); adventure.give(player, { canoe: 1 }); intoBarNow(adventure, player, 'canoe');
     tell(adventure);
   },
   step(adventure) {

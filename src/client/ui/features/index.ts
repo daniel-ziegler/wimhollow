@@ -1,6 +1,7 @@
 // The screens of every feature that has some. A feature without any here can add a file and a line.
 import type { FeatureName } from '../../../rules/features';
 import { abilities } from './abilities';
+import { release } from './release';
 import { spirit } from './spirit';
 import { bag } from './bag';
 import { bellstilt } from './bellstilt';
@@ -64,4 +65,4 @@ import { waves } from './waves';
 import { wim } from './companion';
 
 /** In this order they hear of a press. The mist comes first, because someone asleep does nothing. The board comes before the bag, which gives it a place. The puzzle comes before building, so that the wand is quiet at a garden, and the cairns before the bag, because both use the number keys. The ruin, Wim and the hogs come before combat, so that a click can read the tablet, talk or pet one. The hogs come before food too, so that a click gives them the carrot in hand. */
-export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { mist, guide, revive, canoe, furnishing, cairns, patchLessons, patchwork, bag, crafting, cooking, slicing, puzzle, crow, ruin, smallRuins, cave, wim, folk, cook, trader, homeward, waystones, requests, beachGate, market, tower, mending, building, placing, farming, rain, hogs, food, mining, chopping, combat, fireball, dash, abilities, spirit, tiers: weaponsTry, bow: movesTry, between, storage, waves, honey, nets, toad, bosses, ending, bellstilt, crags, gathering, gear, goals, map, levels, night, chatting, testing };
+export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { mist, guide, revive, canoe, furnishing, cairns, patchLessons, patchwork, bag, crafting, cooking, slicing, puzzle, crow, ruin, smallRuins, cave, wim, folk, cook, trader, homeward, waystones, requests, beachGate, market, tower, mending, building, placing, farming, rain, hogs, food, mining, chopping, combat, fireball, dash, abilities, release, spirit, tiers: weaponsTry, bow: movesTry, between, storage, waves, honey, nets, toad, bosses, ending, bellstilt, crags, gathering, gear, goals, map, levels, night, chatting, testing };

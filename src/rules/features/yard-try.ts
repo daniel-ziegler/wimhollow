@@ -7,7 +7,7 @@ import { HOMES, type HomeId } from '../planters';
 import { CROP_IDS, lovesShade, RIPE, WILD_KINDS } from '../crops';
 import { isItemId, isRecipeId, itemInfo, itemsOf, listItems, recipesOf, TOOLS, toolSlotOf, type ItemId, type Items } from '../items';
 import { ORES, type Ore } from '../mining';
-import type { ThingKind } from '../things';
+import type { Thing, ThingKind } from '../things';
 import type { Player } from '../world';
 import { COOKS } from '../cooks';
 import { DISH_IDS, EMPTY_BOOK } from '../dishes';
@@ -39,18 +39,25 @@ const FINISHED = [
   { home: 'mountain', arch: 1, left: 'sun_catcher', right: 'giant_melon', crop: 'edelweiss', golden: 1 }, { home: 'hollow', arch: 1, left: 'moonlight', right: 'tortoise', crop: 'moonmorel', cover: 1 },
 ] as const;
 
+type Put = (kind: ThingKind, at: { x: number; z: number }, state?: Thing['state']) => Thing;
+const putOn = (adventure: Adventure): Put => (kind, { x, z }, state = {}) => { for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) adventure.clearGround(x + dx, z + dz); return adventure.add(kind, x, z, state); };
+/** What lies around, two of each, down the screen at the left, and a wild plant of each kind: whatever of it isn't there. Elsewhere what people can plant is gone for good once it is picked. */
+function layWild(adventure: Adventure, put: Put) {
+  const lay: Put = (kind, at, state) => [...adventure.thingsOf(kind)].find(t => Math.hypot(t.x - at.x, t.z - at.z) < 0.1) ?? put(kind, at, state);
+  (Object.keys(BACK_AFTER_MS) as ItemId[]).forEach((item, i) => { for (const n of [0, 1]) lay('pickup', onYard(-6.7 + (i % 5) * 1.5 + n * 0.7, -1.6 - Math.floor(i / 5) * 1.9 - n * 0.3), { item }); });
+  WILD_KINDS.forEach((kind, i) => lay(kind, onYard(-9.6 + (i % 5) * 1.5, -5.6 - Math.floor(i / 5) * 1.8)));
+}
+
 /** Puts everything in its place, in place of whatever is there. */
 export function layYard(adventure: Adventure) {
   for (const thing of [...adventure.things.values()]) adventure.remove(thing);
   hastenTrees(adventure, Infinity);
   adventure.regrow([...adventure.land.felled]);
-  const put = (kind: ThingKind, { x, z }: { x: number; z: number }, state = {}) => { for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) adventure.clearGround(x + dx, z + dz); return adventure.add(kind, x, z, state); };
+  const put = putOn(adventure);
   for (const [kind, right, up, state] of STATIONS) put(kind, onYard(right, up), state);
   // Two of each rock, the easy ones closest.
   (Object.keys(ORES) as Ore[]).forEach((ore, i) => { for (const row of [0, 1]) put('ore_rock', onYard(4 + row * 1.7, 0.2 + i * 1.9), { ore, shape: (i + row) % 3 }); });
-  // What lies around, two of each, down the screen at the left.
-  (Object.keys(BACK_AFTER_MS) as ItemId[]).forEach((item, i) => { for (const n of [0, 1]) put('pickup', onYard(-6.7 + (i % 5) * 1.5 + n * 0.7, -1.6 - Math.floor(i / 5) * 1.9 - n * 0.3), { item }); });
-  WILD_KINDS.forEach((kind, i) => put(kind, onYard(-9.6 + (i % 5) * 1.5, -5.6 - Math.floor(i / 5) * 1.8)));
+  layWild(adventure, put);
   // Beside the pond: a plot to plant in, and a ripe one of every crop.
   const { x, z } = onYard(2.6, -3.4), bedX = Math.round(x), bedZ = Math.round(z);
   let bed = 0;
@@ -102,7 +109,7 @@ function hold(adventure: Adventure, player: Player, item: ItemId) {
 const amounts = (value: unknown): Items => Object.fromEntries(Object.entries(value ?? {}).filter((e): e is [ItemId, number] => isItemId(e[0]) && Number.isInteger(e[1]) && e[1] > 0 && e[1] < 1000));
 
 export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
-  if ('back' in ask) hasten(adventure, LONG);
+  if ('back' in ask) { hasten(adventure, LONG); layWild(adventure, putOn(adventure)); }
   if ('again' in ask) layYard(adventure);
   if ('empty' in ask) { adventure.take(player, adventure.bag(player)); emptyBar(adventure, player); }
   if ('speed' in ask) stateOf(adventure).speed = Math.min(1000, Math.max(1, Number(ask.speed) || 1));

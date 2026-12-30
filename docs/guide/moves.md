@@ -42,6 +42,13 @@ All of the swings give a `Body` (`moves/body.ts`): the parts there are to move, 
 
 What caused it before, so that it doesn't come back: something eased with `x += (to - x) * share`, which starts at full speed (`turning` in `game.ts` speeds up first), an angle worked out from a direction that passes through 0, a part that hangs on another but was moved as if that one stood still (the scarf, `cloth.ts`), and a turn that picks its shorter side anew in every picture (`turnedOn` in `people.ts`).
 
+## The throw of the Wooden Sickle
+
+One movement from drawing back to the catch, on trial at `/?test=sickle-boomerang` (`&throw=today` is the one from before: `view/sickle-before.ts`, to be taken out once it is decided).
+- **The body** is in `view/moves/hurl.ts`: the throw as keys for each part, then `awaiting`, where the arm stays out, follows the sickle and gives way as it lands.
+- **The flight** is in `view/sickle-flight.ts`. It is the same sickle as in the hand, put somewhere else (`flying` in `people.ts`), so its element comes along. It must leave with the turn that the swing gave it, and arrive turned as the hand holds it, or the throw falls apart into two movements.
+- **The way** is `flyOn` in `rules/features/right-clicks.ts`, for the rules and the drawing alike. `THROW.bow` is how far it curves. Up to 0.6, whoever is straight ahead is hit both ways, and whoever stands half a tile beside that mostly once.
+
 ## Swings that whip
 
 `view/moves/whip.ts` moves everyone in the game, for the weapons in `WHIPPED`. `/?test=feel&whip=off` shows the swings from before. It takes a weapon's own cuts from `combat.ts` and changes three things:

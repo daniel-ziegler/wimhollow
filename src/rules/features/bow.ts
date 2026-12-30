@@ -3,7 +3,7 @@
 import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import { buildOf, type Element, type SlotBuild } from './build';
-import { CASTS, enemiesNear, foesIn, grandOf, impsIn, isDown, moveIn, STRUCK, SWUNG, WEAPONS, weaponOf, zap, type Foe } from './combat';
+import { BROKEN, CASTS, enemiesNear, foesIn, grandOf, impsIn, isDown, moveIn, STRUCK, SWUNG, WEAPONS, weaponOf, zap, type Foe } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
@@ -77,6 +77,8 @@ CASTS.willow_bow = CASTS.ramhorn_bow = (adventure, player, _at, quick, dir, move
     } else loose(adventure, player, move === LAST ? BOW.fan.map(a => dir + a) : [dir], { damage: damage * power, again: BOW.again, reach, move, kind: move === LAST ? 'fan' : 'quick', element });
   } });
 };
+
+BROKEN.push((adventure, player) => { const state = stateOf(adventure), had = state.later.length; state.later = state.later.filter(l => l.by !== player); return state.later.length < had; });
 
 /** An arrow on its way out meets somebody and stays in them. */
 function strike(adventure: Adventure, a: Arrow, who: Enemy) {
