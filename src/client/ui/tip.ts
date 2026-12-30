@@ -19,6 +19,7 @@ import { rightKnown } from './right-known';
 import { picture } from './pictures';
 import { pieceNow, sews, statTable, stripOf, usesOf } from './stats';
 import { explains, learned, onExplain, WORDS, withWords, wordsIn, wordText, type WordId } from './words';
+import { rareMark, rareWords } from './rare-look';
 import './tip.css';
 
 const BUTTONS: Record<WearSlot, string> = { weapon: 'Left click', offhand: 'Right click', boots: 'Space', pendant: 'Shift' };
@@ -29,6 +30,8 @@ export function kindLine(item: ItemId): string {
   const wear = wearOf(item), button = wear && BUTTONS[wear], tags = sews() && tagsShown() && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
   return `${wear ? `${WEAR[wear]}${coarse() || !button ? '' : ` · ${button}`}` : isPatch(item) && !sews() ? 'Patch' : classOf(item)}${tags}${onlyOne(item) && sews() ? ' · Unique' : ''}${sews() && PIECES[item]?.loner ? ' · Loner' : ''}`;
 }
+/** The same for a card: how rare it is stands on a label in its color (rare-look.ts). */
+export const kindHtml = (item: ItemId): string => { const word = rareWords(item); return word ? `<span class="rare-word"${rareMark(item)}>${mark(item)}${word}</span>` : kindLine(item); };
 /** Everything that a patch does, wherever it lies, and what it costs each time. */
 export const patchLines = (item: ItemId): string => { const energy = SPIRIT.on && drawOf(item); return `${effectLines(patchEffects(item, RATE.bends()), { arrows: true })}${energy ? priceLine({ energy, each: 'trigger' }) : ''}`; };
 /** A part of a tooltip with a heading of its own, such as the right click. */
@@ -48,7 +51,7 @@ export function aboutItem(item: ItemId): string {
 export const onlyOne = (item: ItemId) => isPatch(item) && mostOf(item) === 1;
 /** Everything about an item below its name: what kind it is, what it is for, its numbers next to what you wear, and what people make from it. kind: false where that stands somewhere else already. */
 export function tipBody(item: ItemId, kind = true): string {
-  const uses = usesOf(item), line = kind ? `<p class="kind"><span>${mark(item)}<b>${kindLine(item)}</b></span></p>` : '', makes = uses ? `<p class="makes-of">${uses}</p>` : '';
+  const uses = usesOf(item), line = kind ? `<p class="kind"><span>${rareWords(item) ? kindHtml(item) : `${mark(item)}<b>${kindLine(item)}</b>`}</span></p>` : '', makes = uses ? `<p class="makes-of">${uses}</p>` : '';
   if (!isPatch(item)) return `${line}${aboutItem(item)}${makes}`;
   // A patch that someone finds before they have a needle only says that it needs one.
   return sews() ? `${line}${PICTURE.of?.(item) ?? ''}${patchLines(item)}${makes}` : `${line}${effectLines([{ does: { k: 'use', use: 'sewable' } }])}${makes}`;
@@ -69,7 +72,7 @@ export const INSTEAD: ((item: ItemId) => string | null)[] = [];
 const insteadOf = (item: ItemId) => INSTEAD.map(say => say(item)).find(text => text !== null);
 /** What else to say about an item because of how it is right now, such as the water in a pail. Null for nothing. */
 export const NOW: ((item: ItemId) => string | null)[] = [];
-const nowText = (item: ItemId) => NOW.map(say => say(item) ?? '').join('');
+export const nowText = (item: ItemId) => NOW.map(say => say(item) ?? '').join('');
 
 /** Something that can be done with what a tooltip is about: a button in it, and a key. */
 export interface Deed { text: string; key: string; run(): void }
@@ -124,6 +127,8 @@ export class Tip {
 
   /** What can be done with something, for a button at the end of its tooltip. */
   deedOf: (on: HTMLElement) => Deed | null = () => null;
+  /** What needs none, because the page itself says all of it. */
+  quiet: (on: HTMLElement) => boolean = () => false;
 
   /** within: what it listens to. home: where the card goes. */
   constructor(private readonly within: HTMLElement, home = within) {
@@ -223,7 +228,7 @@ export class Tip {
       return;
     }
     if (mouse && performance.now() < calm.until && Math.hypot(this.mouse.x - calm.x, this.mouse.y - calm.y) < 30) { this.show(null); return; }
-    const on = target instanceof Element && this.within.contains(target) ? target.closest<HTMLElement>('[data-tip]') : null;
+    const at = target instanceof Element && this.within.contains(target) ? target.closest<HTMLElement>('[data-tip]') : null, on = at && this.quiet(at) ? null : at;
     // The mouse on its way over the world doesn't end a short look.
     if (on ? on !== this.on || this.card.classList.contains('fades') : !this.timer) this.show(on);
     // Pointing at what only showed for a moment keeps it, with its button.
@@ -245,7 +250,7 @@ export class Tip {
   /** On the patchwork no tooltip ever lies on something that is sewn on: it stands in place of the gains beside the board. A thread leads to it from what it is about. Returns whether this is there. */
   private docks(on: HTMLElement): boolean {
     const { card } = this, page = coarse() ? null : on.closest('.patchwork'), gains = page?.querySelector('.sum'), board = page?.querySelector('.field')?.getBoundingClientRect();
-    card.classList.remove('tight', 'docked', 'long'); card.style.width = card.style.maxWidth = card.style.maxHeight = '';
+    card.classList.remove('tight', 'docked', 'long', 'in-place'); card.style.width = card.style.maxWidth = card.style.maxHeight = '';
     this.tells(null);
     if (!page || !gains || !board) return this.docksInBag(on);
     card.classList.add('docked');
@@ -266,8 +271,9 @@ export class Tip {
   }
   /** The bag has such a place too, beside its pockets, for all that can be moved while it is open: no pocket is ever covered. */
   private docksInBag(on: HTMLElement): boolean {
-    const { card } = this, place = coarse() || !on.closest('#bag .pane, #hotbar, #worn') ? undefined : document.querySelector('#bag [data-tips]')?.getBoundingClientRect();
+    const { card } = this, place = coarse() || !on.closest('#bag .pane, #hotbar, #worn') || on.closest('.telling') ? undefined : document.querySelector('#bag :is([data-tips], .telling):not([hidden])')?.getBoundingClientRect();
     if (!place?.width) return false;
+    card.classList.add('in-place');
     card.style.width = card.style.maxWidth = `${place.width}px`; card.style.left = `${place.left}px`;
     const room = innerHeight - 8 - place.top, fits = () => card.offsetHeight <= room, text = card.querySelector<HTMLElement>('.tip-text');
     if (!fits()) card.classList.add('tight');
@@ -346,7 +352,7 @@ export class Tip {
     const { on } = this, item = on?.dataset.tip;
     this.card.hidden = !on || !item || !(MORE_TIPS.has(item) || isItemId(item));
     if (this.card.hidden || !on) { this.tells(null); return; }
-    this.card.classList.toggle('small', on.closest('#hotbar, #worn') !== null);
+    this.card.classList.toggle('small', on.closest('#hotbar, #worn, #swaps') !== null);
     const text = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? `${tipText(item as ItemId)}${nowText(item as ItemId)}`;
     this.words = item!.startsWith('word-') ? [] : wordsIn(text);
     this.card.classList.toggle('pinned', this.pin !== null);
@@ -359,6 +365,9 @@ export class Tip {
     this.card.classList.toggle('points', !this.timer && !coarse() && this.card.querySelector('u[data-tip]') !== null);
     // What only holds for this one, such as how many of a patch are free.
     if (on.dataset.note) this.card.querySelector('.tip-text')?.insertAdjacentHTML('beforeend', `<p class="only">${on.dataset.note}</p>`);
+    // A word in a number of the patchwork also says what that number comes from.
+    const from = item!.startsWith('word-') && on.closest<HTMLElement>('[data-parts]')?.dataset.parts;
+    if (from) this.card.querySelector('.tip-text')?.insertAdjacentHTML('beforeend', `<p class="only">From ${from}</p>`);
     // Not in a short look that a key brought up, where a blow could land on it.
     const deed = this.timer && !coarse() && !this.pointed() ? null : this.deedOf(on);
     if (deed) this.card.insertAdjacentHTML('beforeend', `<button type="button" class="tip-do" tabindex="-1">${POUCH}<span>${deed.text}</span><kbd>${deed.key}</kbd></button>`);
@@ -368,6 +377,15 @@ export class Tip {
     // On the pages for trying things it goes beside the whole side, so that the other pictures there stay free.
     const side = coarse() ? null : on.closest('.feel-side')?.getBoundingClientRect();
     if (side) { this.card.style.left = `${side.left - GAP - wide > 8 ? side.left - GAP - wide : keep(side.right + GAP, innerWidth - wide)}px`; this.card.style.top = `${keep(at.top, innerHeight - tall)}px`; return; }
+    // Over the row to choose other gear from (swaps.ts), or beside that where the screen is low, so that none of it is covered.
+    const row = on.closest('#worn, #swaps') && document.querySelector('#swaps:not([hidden])')?.getBoundingClientRect();
+    this.card.classList.toggle('over-swaps', !!row);
+    if (row) {
+      const above = row.top - GAP - tall > 8;
+      this.card.style.left = `${keep(above ? at.left + at.width / 2 - wide / 2 : row.right + GAP, innerWidth - wide)}px`;
+      this.card.style.top = `${above ? row.top - GAP - tall : keep(row.bottom - tall, innerHeight - tall)}px`;
+      return;
+    }
     const left = at.left - GAP - wide > 8, right = at.right + GAP + wide < innerWidth - 8, beside = !coarse() && !on.closest('#hotbar, #worn, #patch-plan') && at.width < WIDE && (right || left);
     this.card.style.left = `${beside ? (right ? at.right + GAP : at.left - GAP - wide) : keep(at.left + at.width / 2 - wide / 2, innerWidth - wide)}px`;
     this.card.style.top = `${beside ? keep(at.top, innerHeight - tall) : at.top - GAP - tall > 8 ? at.top - GAP - tall : keep(at.bottom + GAP, innerHeight - tall)}px`;

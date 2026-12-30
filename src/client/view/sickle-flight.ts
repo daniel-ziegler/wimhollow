@@ -8,18 +8,16 @@ import { elementsOf } from '../elements';
 import { fightOf, msOf, type Swing } from '../fight';
 import type { Game } from '../game';
 import { tuned } from '../tune';
-import { GIVES, HURL } from './moves/hurl';
+import { GIVES } from './moves/hurl';
 import { flying, GRIP, inHands, SIZE } from './people';
 import { tintOf } from './wind/looks';
 import { airOf, type RibbonPoint } from './wind/wind';
 
 /** turns: in a second. high: how high it flies, in tiles. trail: how much of its circle each of its ends draws behind it, in degrees. */
-export const FLIES = tuned('harvest_sickle', 'Throw', { far: THROW.far, out: THROW.out, home: THROW.home, bow: THROW.bow, wide: THROW.wide, size: 1.12, turns: 3.8, high: 0.62, trail: 150, strong: 0.9 }, {
-  far: ['How far, in tiles', 2, 12], out: ['Speed on the way out, tiles a second', 4, 40], home: ['Speed on the way back, tiles a second', 4, 40], bow: ['How far it curves to the side, in tiles', 0, 2], wide: ['How wide it hits, in tiles', 0.2, 2],
+export const FLIES = tuned('harvest_sickle', 'Throw', { far: THROW.far, out: THROW.out, home: THROW.home, bow: THROW.bow, wide: THROW.wide, hits: THROW.hits, each: WEAPONS.harvest_sickle.special.damage, size: 1.12, turns: 3.8, high: 0.62, trail: 150, strong: 0.9 }, {
+  far: ['How far, in tiles', 2, 12], out: ['Speed on the way out, tiles a second', 4, 40], home: ['Speed on the way back, tiles a second', 4, 40], bow: ['How far it curves to the side, in tiles', 0, 2], wide: ['How wide it hits, in tiles', 0.2, 2], hits: ['Hits on each enemy, out and again back', 1, 12], each: ['Damage of each hit', 0.1, 7],
   size: ['Size', 0.5, 3], turns: ['Spins in a second', 0, 8], high: ['Height', 0.2, 1.4], trail: ['How much of the circle each end draws, degrees', 0, 180], strong: ['Strength of the trail', 0, 1],
-}, () => applies());
-/** The throw from before went straight. */
-export function applies() { const { far, out, home, wide, bow } = FLIES; Object.assign(THROW, { far, out, home, wide, bow: HURL.on ? bow : 0 }); }
+}, () => { const { far, out, home, wide, bow, hits, each } = FLIES; Object.assign(THROW, { far, out, home, wide, bow, hits }); (WEAPONS.harvest_sickle.special as { damage: number }).damage = each; });
 
 const spotOn = (x: number, y: number) => new THREE.Vector3(x / SIZE, (y - GRIP) / SIZE, 0);
 /** Where on it things are: the middle that it spins around, and its two ends, which draw the trail. */
@@ -29,11 +27,11 @@ const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0),
 /** How fast it still turns from the swing as it leaves the hand, in radians a second. */
 const SWUNG = 33;
 /** For so many milliseconds it is still on its way from the hand onto the way of the rules. */
-const JOINS = 340;
+const JOINS = 230;
 /** From so many tiles away on it comes toward the hand itself, and this close it lies in it. That is where the arm holds it, stretched out, and so a moment before the rules say that it is back. */
 const HOMES = 2.6, LANDS = 1.3;
 /** When the server says that it is back, it gets there within so many milliseconds. */
-const HURRIES = 90;
+const HURRIES = 70;
 interface Placed { at: number; p: THREE.Vector3; q: THREE.Quaternion; s: number }
 interface Flight {
   by: number; flies: Hurled; since: number; /** How far along it is, which may run a little slower than the clock. */ gone: number; /** So many milliseconds it still has to lose, because the server began later. */ late: number;

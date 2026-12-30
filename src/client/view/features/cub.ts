@@ -5,8 +5,7 @@ import type { Spots } from './rank-looks';
 import { kindOf } from '../../../rules/features/kinds';
 import { AMBUSH, CUB } from '../../../rules/features/kinds/cub';
 import { CHASE, pawOf, REND, warnOf } from '../../../rules/features/kinds/thistle-cub';
-import { reactsOf } from '../../../rules/features/reacts';
-import { springOf, whiteAt } from './reacts';
+import { reactsFor, springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { ball, softBrow, even, eye, MARK, onEgg, petal, spot, type Egg } from '../face';
 import { tube as bent } from '../model';
@@ -178,7 +177,7 @@ export class CubFigure {
   }
   get core(): Core { return { on: this.body, at: [0, 0.02, 0], wide: 0.24 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
-    const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind);
+    const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsFor(imp);
     // Your own punch shows at once, and the server's answer follows.
     const state = sinceHit < 0.25 && imp.state !== 'dead' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
     /** y: how far the belly is above its place. air: 1 when the legs hang free. reach: front paws forward and back paws behind. swing: how far the legs go in a step. */
@@ -221,7 +220,7 @@ export class CubFigure {
       case 'sprout': { const q = clamp(imp.t / CUB.sprout), u = q - 1, e = 1 + 2.2 * u ** 3 + 1.2 * u ** 2; size = Math.max(0.01, e); y = Math.sin(q * Math.PI) * 0.18; air = Math.sin(q * Math.PI); flare = 0.2 * (1 - q); break; }
     }
     // A hit squashes it for a moment, and nudges it before the server's push arrives. It trembles while the hit holds the picture.
-    const squash = springOf(imp.kind, sinceHit, 0.36), nudge = 0.24 * reacts.jerk * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
+    const squash = springOf(imp, sinceHit, 0.36), nudge = 0.24 * reacts.jerk * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
     const shiver = sinceHit < 0.1 ? Math.sin(now * 0.11) * 0.05 * reacts.jerk : 0, wide = 1 / Math.sqrt(1 + squash);
     this.group.visible = !(imp.state === 'dead' && imp.t > 220);
     this.group.position.set(imp.x + Math.sin(imp.hitDir) * nudge + Math.cos(imp.hitDir) * shiver, 0, imp.z + Math.cos(imp.hitDir) * nudge - Math.sin(imp.hitDir) * shiver);
@@ -241,7 +240,7 @@ export class CubFigure {
     this.front[1]!.rotation.x -= paw * 1.5; this.front[1]!.rotation.z = paw * 0.7; this.slashed(imp.state === 'slash' ? imp.t : 0, imp.form === REND);
     const sore = state === 'hurt' || state === 'dead' || !!imp.wince;
     this.faces.ouch.visible = sore; for (const m of ['calm', 'fierce', 'shut'] as const) this.faces[m].visible = !sore && mood === m;
-    const blink = whiteAt(imp.kind, sinceHit);
+    const blink = whiteAt(imp, now);
     this.flash.color.set(blink > hot ? 0xffffff : COLORS.corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
     this.flash.visible = this.flash.opacity > 0.01;
   }

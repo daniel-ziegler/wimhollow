@@ -92,6 +92,6 @@ export class StackMarks {
     const face = mark.box.firstElementChild as HTMLElement, more = many > mark.many;
     const [light, color] = TINTS[element]!;
     mark.many = many; mark.most = most; face.innerHTML = stackSymbol(element, many, most, color, light);
-    if (more && !this.calm.matches) face.animate([{ transform: `scale(${many >= most ? 1.7 : 1.3})` }, { transform: 'scale(1)' }], { duration: many >= most ? 260 : 180, easing: 'ease-out' });
+    if (more && !this.calm.matches) face.animate([{ transform: `scale(${many >= most ? 1.35 : 1.12})` }, { transform: 'scale(1)' }], { duration: many >= most ? 260 : 180, easing: 'ease-out' });
   }
 }

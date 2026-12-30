@@ -48,7 +48,7 @@ export function foesIn(adventure: Adventure, sleepers: boolean): Foe[] {
   for (const imp of impsIn(adventure).values()) {
     if (imp.state === 'dead' || imp.state === 'sprout' || (imp.rests && !sleepers)) continue;
     const kind = kindOf(imp), full = fullHealth(kind, imp, adventure.gear), left = imp.hp / full;
-    const worth = (SUPPORTERS.has(imp.kind) ? 3 : 0) + (imp.kind === 'thistlurk' && imp.form === SHUT ? -3 : 0) + (imp.shell ? 1 : 0) + (imp.state === 'swell' || imp.state === 'tired' || imp.state === 'dizzy' ? 1.2 : 0) + (1 - left) * 1.5;
+    const worth = (SUPPORTERS.has(imp.kind) ? 3 : 0) + (imp.kind === 'thistlurk' && imp.form === SHUT ? -3 : 0) + (imp.state === 'swell' || imp.state === 'tired' || imp.state === 'dizzy' ? 1.2 : 0) + (1 - left) * 1.5;
     all.push({ id: imp.id, x: imp.x, z: imp.z, radius: kind.target, body: kind.radius + 0.3, facing: imp.facing, target: imp.target, boss: false, left, might: threatOf(imp, adventure.gear), worth, awake: imp.target !== null || !!imp.rests || left < 1 });
   }
   const toad = toadOf(adventure);
@@ -336,7 +336,6 @@ function outside({ mark: m }: Threat, p: Spot): number {
   switch (m.shape) {
     case 'lane': { const { along, aside } = inLane(m, m.way, p), side = Math.abs(aside) - m.wide, long = Math.max(-along, along - m.long); return side < 0 && long < 0 ? side : Math.max(side, long); }
     case 'wedge': { const off = Math.abs(turnTo(m.way, wayFrom(m, p))) - m.arc, gap = far(m, p); return off < 0 && gap < m.radius ? Math.max(gap - m.radius, off * gap) : Math.max(gap - m.radius, Math.min(off * gap, gap)); }
-    case 'quilt': return isIn(m, p) ? -m.size / 4 : 0.2;
     default: return far(m, p) - m.radius;
   }
 }

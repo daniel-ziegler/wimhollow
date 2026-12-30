@@ -80,7 +80,7 @@ class Shine {
 function live(game: Game): Scene {
   const group = new THREE.Group(), shines: Shine[] = [];
   return {
-    group, early: true,
+    group, grounded: true, early: true,
     frame() {
       const me = game.me?.shown ?? game.position, { ghost, shown } = placing, inHand = ghost?.item === 'spirit_lamp', near = (at: { x: number; z: number }) => Math.hypot(at.x - me.x, at.z - me.z);
       const lamps = [...game.land.ofKind('spirit_lamp')].map(({ x, z }) => ({ x, z })).filter(l => near(l) < LAMPLIGHT_REACH + 30).sort((a, b) => near(a) - near(b)).slice(0, SHOWN);

@@ -77,7 +77,7 @@ export class Route {
   steps: readonly Spot[] = [];
   private open: Step[] = [];
   private readonly seen = new Map<number, number>();
-  private readonly first: Step; private best: Step; private looked = 0; private over = false;
+  private readonly first: Step; private best: Step; private looked = 0; /** How far the best one is from the place. */ private least: number; private over = false;
   private readonly ground = new Map<number, number>();
   /** Where one gets onto a known way, by tile, and how many steps are left from there. */
   private readonly joins = new Map<number, { way: Way; at: number; left: number }>();
@@ -85,11 +85,12 @@ export class Route {
   /** Once the search is over: what it found and how much of that is straight already, the known steps that follow and how many of them are looked at, and a stretch around something that stands there now. */
   private rest: { found: readonly Spot[]; i: number; line: Spot[]; on: readonly Spot[]; j: number; around: Route | null } | null = null;
 
-  /** known: ways to the same place, or past it. It only looks for the way to one of them, because searching across the whole land takes many seconds. */
-  constructor(private readonly land: Land, from: Spot, readonly to: Spot, known: readonly Way[] = [], private readonly most = MOST) {
+  /** ends: where it may end at all, for whoever needs more than to be close. known: ways to the same place, or past it. It only looks for the way to one of them, because searching across the whole land takes many seconds. */
+  constructor(private readonly land: Land, from: Spot, readonly to: Spot, known: readonly Way[] = [], private readonly most = MOST, private readonly ends?: (at: Spot) => boolean) {
     // You wake up on a rock, where nothing else would be free to stand.
     const { x, z } = land.canWalk(from.x, from.z) ? from : land.nearestFree(from.x, from.z);
     this.first = this.best = { x, z, from: null, cost: 0, left: this.far({ x, z }) };
+    this.least = !ends || ends(this.first) ? this.first.left : Infinity;
     const lefts = new Map<Way, number | null>();
     // How many steps it is from the first step of a way to the place, or null if that way doesn't come past it.
     const leftOf = (way: Way): number | null => {
@@ -124,8 +125,8 @@ export class Route {
     for (let n = 0; n < EACH; n++) {
       const at = this.pop();
       if (at && at.cost > (seen.get(tileOf(at)) ?? Infinity) + 1e-6) continue; // reached for less since
-      if (at && at.left < this.best.left) this.best = at;
-      if (this.best.left < CLOSE) { this.end(this.best); return; }
+      if (at && at.left < this.least && (!this.ends || this.ends(at))) { this.best = at; this.least = at.left; }
+      if (this.least < CLOSE) { this.end(this.best); return; }
       // Where nobody can get there, it ends as near as one can.
       if (!at || at.cost > this.furthest || ++this.looked > this.most) { if (this.join) this.end(this.join.step, this.join.to); else this.end(this.best); return; }
       const join = this.joins.get(tileOf(at));

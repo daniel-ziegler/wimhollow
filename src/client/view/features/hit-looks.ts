@@ -46,6 +46,8 @@ export const hitKnobs = (look: HitLook = hitLook.now): readonly Omit<Knob, 'item
   return { part: `Hit effect: ${HIT_NAMES[look]}`, key, name, min, max, step, was: OWN[look][key], get: () => HIT_LOOKS[look][key], set: value => { HIT_LOOKS[look][key] = value; } };
 });
 
+/** How large the hits of other people are next to your own. */
+const OTHERS = 0.65;
 /** The shapes that the shader knows. */
 const NEEDLE = 0, SPINE = 1, FLUFF = 2, DOT = 3, ARC = 4, EDGE = 5, SPLASH = 6, DENT = 7, LEAF = 8, WINK = 9, CHIP = 10, SHARD = 11;
 const SHREDS: Record<Shred, number> = { needle: NEEDLE, spine: SPINE, fluff: FLUFF, dot: DOT, chip: CHIP, shard: SHARD, petal: LEAF };
@@ -148,7 +150,7 @@ void main() {
 /** A piece on its way, or one of the large shapes, which stay with the enemy (`on`). x and y: its two half sides, in tiles in the world. */
 interface Piece { shape: number; way: Way; at: THREE.Vector3; goes: THREE.Vector3; falls: number; drag: number; age: number; life: number; long: number; wide: number; seed: number; matter: number; power: number; much: number; burns: boolean; /** Not yet, for so many seconds. */ wait: number; /** Leaves embers behind. */ embers: number; floats: number; on: { id: number; off: THREE.Vector3; x: THREE.Vector3; y: THREE.Vector3 } | null; /** Lightning jumps from here to this one. */ to: Piece | null }
 const EYE = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), x = new THREE.Vector3(), y = new THREE.Vector3(), at = new THREE.Vector3();
-export interface Blow { id: number; by: number; x: number; z: number; dir: number; weapon: WeaponName; move: number; across: ReturnType<typeof acrossOf>; /** 1 for most, up to about 2. */ hard: number; element: Element | undefined; /** The enemy's own size, as in FIGURES. */ wide: number; tall: number; /** How many the same swing hit. */ among: number; /** How high it was hit, if not in the middle. */ y?: number; /** From where it was struck, if that is known. */ from?: { x: number; z: number } | undefined }
+export interface Blow { id: number; by: number; x: number; z: number; dir: number; weapon: WeaponName; move: number; across: ReturnType<typeof acrossOf>; /** 1 for most, up to about 2. */ hard: number; element: Element | undefined; /** The enemy's own size, as in FIGURES. */ wide: number; tall: number; /** How many the same swing hit. */ among: number; /** Somebody else's: smaller, so that your own stand out in a group. */ quiet?: boolean; /** How high it was hit, if not in the middle. */ y?: number; /** From where it was struck, if that is known. */ from?: { x: number; z: number } | undefined }
 
 /** Which way each weapon in a hand really goes, from the last few pictures. */
 class Ways {
@@ -199,7 +201,7 @@ export class HitMarks {
   show(b: Blow, facing: THREE.Quaternion) {
     const look = hitLook.now; if (look === 'star') return;
     const l = HIT_LOOKS[look], way = wayOf(b.weapon, b.across), mixed = mixOf(b.weapon, b.element, null), made = mixed.making.material, power = mixed.element, last = b.move === WEAPONS[b.weapon].moves.length - 1 && moveIn(b.weapon, b.move).stagger >= 9;
-    const less = 1 + l.crowd * (b.among - 1), weight = (1 + (b.hard - 1) * l.heavy) * (last ? l.finish : 1), size = l.size * weight * (way === LIGHT ? 0.8 : 1) * (mixed.item.sorts.every(s => s.shape === 'dot') ? 0.6 : 1) / Math.sqrt(less);
+    const less = 1 + l.crowd * (b.among - 1), weight = (1 + (b.hard - 1) * l.heavy) * (last ? l.finish : 1) * (b.quiet ? OTHERS : 1), size = l.size * weight * (way === LIGHT ? 0.8 : 1) * (mixed.item.sorts.every(s => s.shape === 'dot') ? 0.6 : 1) / Math.sqrt(less);
     EYE.set(0, 0, 1).applyQuaternion(facing); this.paint();
     const through = this.through(b, way), matter = MATERIAL_IDS.indexOf(made), high = b.y ?? Math.min(1.15, Math.max(0.45, b.tall * 0.48));
     // Where the weapon met the body: on its near side, or for a blow from above on top.

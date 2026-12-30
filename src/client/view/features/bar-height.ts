@@ -15,7 +15,8 @@ const OVER: { readonly [K in ImpKind]?: readonly number[] } = {
   whirl: [1.25, 1.27, 1.42, 1.52, 1.7, 1.9],
   fleecer: [1.7, 1.7, 1.7, 1.76, 1.84, 1.98],
   oompaw: [2.08, 2.15, 2.4, 2.82, 2.95, 3.22],
-  geodeer: [2.1, 2.15, 2.25, 2.4, 2.5, 2.65],
+  prismhorn: [1.75, 1.8, 1.88, 2, 2.1, 2.25],
+  barkguard: [1.6, 1.65, 1.75, 1.9, 2, 2.15],
 };
 /** The same for a kind that changes its height: so much more than its `tallNow`. */
 const MORE: typeof OVER = { totter: [0, 0.06, 0.1, 0.14, 0.18, 0.22], mender: [0.3, 0.32, 0.38, 0.44, 0.52, 0.6], clockmane: [0, 0.04, 0.08, 0.15, 0.22, 0.3], huffball: [0, 0.15, 0.22, 0.3, 0.36, 0.45] };
