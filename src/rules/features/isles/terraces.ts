@@ -1,7 +1,7 @@
 import { FRONT, type Camp, type Stage } from './stage';
 
 export const terraces: Camp = {
-  name: 'The Honey Terraces', people: 'Two to four',
+  name: 'The Honey Terraces', people: 'Two to four', size: 'medium',
   line: 'Grumblehives have dug their hill into steps and planted each with flowers for their honey. The stairs go up from side to side, and whoever stands above throws honey down. Thistlurks sleep in the beds. The queen lives at the top, by the honey tree.',
   gives: { beeswax: 6, blue_silk: 2, golden_acorn: 4, gem_seed: 3 },
   build(s: Stage) {

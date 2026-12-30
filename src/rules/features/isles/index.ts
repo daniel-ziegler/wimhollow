@@ -14,10 +14,12 @@ import { harbour } from './harbour';
 import { lamps } from './lamps';
 import { quiet } from './quiet';
 import { Stage, type Camp } from './stage';
+import { lair, pier, ring, supper } from './small';
 import { terraces } from './terraces';
+import { town } from './town';
 import { watch } from './watch';
 
-export const CAMPS: { readonly [I in IsleId]: Camp } = { watch, lamps, quiet, harbour, terraces, den, court };
+export const CAMPS: { readonly [I in IsleId]: Camp } = { watch, lamps, quiet, harbour, terraces, den, court, supper, pier, ring, lair, town };
 const stages = new WeakMap<Adventure, Stage>();
 export const stageOf = (adventure: Adventure) => stages.get(adventure) ?? null;
 

@@ -410,6 +410,14 @@ const highStairs = (): Shape[] => {
 function lantern(x: number, y: number, z: number): Shape[] {
   return [bare(part(ball(0.12, 1.2), golds[2], x, y, z)), part(new THREE.CylinderGeometry(0.13, 0.14, 0.05, 10), woods[0], x, y - 0.15, z), part(new THREE.ConeGeometry(0.18, 0.14, 10), corals[1], x, y + 0.19, z), ...[0.4, 2.5, 4.6].map(a => pole(V(x + Math.sin(a) * 0.13, y - 0.14, z + Math.cos(a) * 0.13), V(x + Math.sin(a) * 0.13, y + 0.14, z + Math.cos(a) * 0.13), 0.016, woods[0]))];
 }
+/** A fire to rest at, with a kettle over it, mats around it and a small light. */
+const restFire = (): Shape[] => [
+  ...Array.from({ length: 11 }, (_, i) => { const a = i / 11 * Math.PI * 2; return part(boulder(0.17 + 0.03 * (i % 3), i % 7 + 2), stones[2 + i % 3]!, Math.sin(a) * 0.72, 0.06, Math.cos(a) * 0.72); }), bare(part(new THREE.CircleGeometry(0.62, 22).rotateX(-Math.PI / 2), woods[0], 0, 0.03)),
+  ...[0.3, 1.35, 2.4].map(a => put(part(new THREE.CylinderGeometry(0.075, 0.085, 0.95, 9).rotateZ(Math.PI / 2), woods[1]), [0, 0.14, 0], [0, a, 0.1])),
+  ...[0, 1, 2, 3, 4, 5].map(i => bare(part(new THREE.ConeGeometry(0.16 - i % 2 * 0.04, 0.6 - i % 3 * 0.12, 9), [teals[2], teals[3], golds[3]][i % 3]!, Math.sin(i * 1.05) * 0.2, 0.42, Math.cos(i * 1.05) * 0.2))),
+  ...[-1, 1].map(s => pole(V(s * 0.85, 0, 0), V(s * 0.78, 1.35, 0), 0.06, woods[2])), pole(V(-0.92, 1.3, 0), V(0.92, 1.34, 0), 0.05, woods[3]), pole(V(0, 1.3, 0), V(0, 1.02, 0), 0.025, woods[0]),
+  part(ball(0.24, 0.85), teals[1], 0, 0.86), part(new THREE.CylinderGeometry(0.13, 0.15, 0.06, 14), golds[1], 0, 1.05), pole(V(0.2, 0.86, 0), V(0.42, 1.02, 0), 0.045, teals[1]),
+];
 /** A tower of poles that leans on the cliff and rises above it, with a wheel, and a basket on a rope on its way up. */
 const hoist = (): Shape[] => {
   const corner = (x: number, z: number, y: number) => V(x * (0.95 - y * 0.045), y, z * (0.7 - y * 0.03)), corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const, tall = 5;
@@ -516,7 +524,7 @@ export const ISLE_SHAPES = {
   capgate: () => ({ solid: capGate() }), dancering: () => ({ solid: danceRing() }), feasttable: () => ({ solid: feastTable() }), toadseat: () => ({ solid: domed(0, 0, 0, 0.42, 0.26, corals[2]) }), petalthrone: () => ({ solid: petalThrone() }),
   bigcap: () => ({ solid: [...domed(0, 0, 0, 1.15, 1.5, violets[2]), ...domed(0.85, 0, 0.5, 0.45, 0.5, pinks[2])] }), bigcapred: () => ({ solid: [...domed(0, 0, 0, 1.05, 1.3, corals[2]), ...domed(-0.8, 0, 0.5, 0.5, 0.65, violets[2])] }),
   caplamp: () => ({ solid: capLamp(), glow: capLight() }),
-  stairhigh: () => ({ solid: [...highStairs(), ...besideStairs(leaves[2], true)] }), hoist: () => ({ solid: hoist() }), cliffcloth: () => ({ solid: cliffCloth() }), roperail: () => ({ solid: ropeRail() }), totem: () => ({ solid: totem() }),
+  stairhigh: () => ({ solid: [...highStairs(), ...besideStairs(leaves[2], true)] }), hoist: () => ({ solid: hoist() }), restfire: () => ({ solid: restFire() }), cliffcloth: () => ({ solid: cliffCloth() }), roperail: () => ({ solid: ropeRail() }), totem: () => ({ solid: totem() }),
   stairlogs: () => ({ solid: [...logStairs(), ...besideStairs(leaves[2])] }), stairstones: () => ({ solid: [...stoneStairs(), ...besideStairs(leaves[2])] }), stairroots: () => ({ solid: [...rootStairs(), ...besideStairs(violets[1])] }), staircombs: () => ({ solid: [...combStairs(), ...besideStairs(leaves[2])] }), warrug: () => ({ solid: warRug() }), drum: () => ({ solid: drum() }), rack: () => ({ solid: rack() }), roundbed: () => ({ solid: roundBed() }), bentbed: () => ({ solid: bentBed() }),
   wall: () => ({ solid: wall() }), wallface: () => ({ solid: wall(true) }), gatearch: () => ({ solid: gateArch() }), lookout: () => ({ solid: lookout() }), cookpot: () => ({ solid: cookpot() }), logseat: () => ({ solid: logSeat() }), bedroll: () => ({ solid: bedroll() }), bunting: () => ({ solid: bunting() }),
   chieftent: () => ({ solid: chiefTent() }), throne: () => ({ solid: throne() }), crates: () => ({ solid: crates() }), loot: () => ({ solid: loot() }),

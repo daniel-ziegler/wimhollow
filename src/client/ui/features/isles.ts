@@ -15,7 +15,7 @@ const campOf = (entry: string) => { const id = entry.startsWith(ENTRY) ? entry.s
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
 
 /** What the overview shows of the wider ones. */
-const SEEN: Partial<Record<IsleId, { at: At; wide: number; deep: number }>> = { den: { at: [0, -2], wide: 62, deep: 64 }, watch: { at: [0, -6], wide: 76, deep: 80 }, lamps: { at: [-3, -2], wide: 66, deep: 62 }, harbour: { at: [-3, -2], wide: 60, deep: 60 }, court: { at: [-3, -0.5], wide: 62, deep: 63 } };
+const SEEN: Partial<Record<IsleId, { at: At; wide: number; deep: number }>> = { supper: { at: [0, -4], wide: 38, deep: 40 }, pier: { at: [0, -5], wide: 36, deep: 38 }, ring: { at: [0, -4], wide: 36, deep: 38 }, lair: { at: [0, -5], wide: 40, deep: 46 }, town: { at: [2, -8], wide: 108, deep: 122 }, den: { at: [0, -2], wide: 62, deep: 64 }, watch: { at: [0, -6], wide: 76, deep: 80 }, lamps: { at: [-3, -2], wide: 66, deep: 62 }, harbour: { at: [-3, -2], wide: 60, deep: 60 }, court: { at: [-3, -0.5], wide: 62, deep: 63 } };
 
 export const isles: StartScreen = app => {
   if (!HERE) return {};
@@ -27,7 +27,7 @@ export const isles: StartScreen = app => {
   const along = button('', () => { friends = friends ? 0 : FRIENDS; app.ask('testing', { helpers: friends }); go(now, false); });
   const tell = () => {
     const camp = CAMPS[now], gets = [...(Object.entries(camp.gives) as [ItemId, number][]).map(([item, n]) => `${n} × ${ITEMS[item].name}`), ...(camp.rare && !camp.bonus?.includes('rare find') ? ['a rare find'] : [])].join(', ');
-    name.textContent = `${ISLE_IDS.indexOf(now) + 1}. ${camp.name}`; line.textContent = camp.line;
+    name.textContent = `${ISLE_IDS.indexOf(now) + 1}. ${camp.name} (${camp.size})`; line.textContent = camp.line;
     facts.replaceChildren(make('b', '', 'For '), `${camp.people[0]!.toLowerCase()}${camp.people.slice(1)}`, document.createElement('br'), make('b', '', 'Everyone gets '), gets || 'what they dare to go for', ...(camp.bonus ? [document.createElement('br'), camp.bonus] : []));
     along.textContent = friends ? `${FRIENDS} friends` : 'Alone';
     for (const [id, b] of picks) b.setAttribute('aria-pressed', String(id === now));
