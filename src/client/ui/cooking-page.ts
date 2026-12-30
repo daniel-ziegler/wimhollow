@@ -1,9 +1,11 @@
 // The Cooking page of the bag: every dish that you know, with what goes in and how much of it you have, and the shapes of those that you still have to find.
 // It comes with the recipe book, see giveBook in rules/features/cooking.ts. ui/features/cooking.ts hears from the server, and ui/features/bag.ts shows the page.
-import { boostOf, cookLevel, COOKS, LADLE } from '../../rules/cooks';
+import { boostOf, LADLE } from '../../rules/cooks';
+import { bringsAt, CRAFTS, FROM, isBigJump, type Craft, levelAt, smallOf, titleOf } from '../../rules/professions';
+import { eater, learned } from '../skills';
 import { WATER } from '../../rules/crops';
 import { allPlants, DISH_IDS, DISHES, EMPTY_BOOK, FILLINGS, INGREDIENTS, isFromEnemies, isIngredient, isPlatter, isStarlit, PLACES, plantsOf, POT, type Book, type DishId, type Ingredient } from '../../rules/dishes';
-import { BUFF_OF, FOODS, MOST_FOODS, type BuffId } from '../../rules/food';
+import { BUFF_OF, FOODS, type BuffId } from '../../rules/food';
 import { holds, ITEMS, listItems, RECIPES, type ItemId, type Items } from '../../rules/items';
 import { HOME_IDS, HOMES } from '../../rules/planters';
 import { LASTS, LONGER, MADE, SEASONS_FROM, STATION } from '../../rules/station';
@@ -14,8 +16,8 @@ import { picture } from './pictures';
 
 /** A drawing of the open recipe book. */
 export const BOOK = '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#1d1830" stroke-width="3.5" stroke-linejoin="round"><path d="M24 12C18 7 10 7 4 9v29c6-2 14-2 20 3 6-5 14-5 20-3V9c-6-2-14-2-20 3Z" fill="#fbf3dc"/><path d="M24 12v29" fill="none"/><path d="M10 17c3-.6 6-.2 8 1M10 24c3-.6 6-.2 8 1M30 18c2-1.200 5-1.600 8-1M30 25c2-1.200 5-1.600 8-1" fill="none" stroke="#b98a58" stroke-width="3" stroke-linecap="round"/></svg>';
-/** has: whether you have the book. learned: what you have learned about cooking. ladle: whether the golden ladle hangs in every pot. rose: the level that you just reached, until a card said so. heard: called when any of this changes. */
-export const cookbook = { book: EMPTY_BOOK as Book, has: false, learned: 0, ladle: false, rose: 0, heard: (): void => {}, /** Opens the bag at this page, at a dish or at how it all works. */ show: (_dish?: DishId): void => {} };
+/** has: whether you have the book. ladle: whether the golden ladle hangs in every pot. rose: the level that you just reached, until a card said so. heard: called when any of this changes. */
+export const cookbook = { book: EMPTY_BOOK as Book, has: false, ladle: false, rose: 0, heard: (): void => {}, /** Opens the bag at this page, at a dish or at how it all works. */ show: (_dish?: DishId): void => {} };
 export const knowsDish = (id: DishId) => cookbook.book.made.includes(id) || cookbook.book.pages.includes(id);
 
 export const mixOf = (id: DishId): Items => { const all: Items = {}; for (const one of DISHES[id].mix) all[one] = (all[one] ?? 0) + 1; return all; };
@@ -79,19 +81,21 @@ export const foundText = (): string => { const { book: { made }, ladle } = cookb
 const percent = (part: number) => Math.round(part * 100);
 /** Your cooking level with a bar that fills up toward the next one, and how often you make a boosted dish. step: at a station of this step, or null for what your level brings anywhere. */
 export function cookSign(step: number | null): string {
-  const { learned } = cookbook, level = cookLevel(learned), { name, from, boost } = COOKS[level - 1]!, next = COOKS[level], full = next ? (learned - from) / (next.from - from) : 1;
-  const says = step !== null ? `${percent(boostOf(step, learned, cookbook.ladle))} in 100 dishes boosted` : boost ? `${percent(boost)} more in 100 dishes boosted` : 'Every new dish teaches you a lot';
-  return `<div class="skill"><b aria-label="Cooking level ${level}">${level}</b><span>${name}</span><i role="img" aria-label="${next ? `${learned} of ${next.from} to the next level` : 'The highest level'}"><u style="width:${percent(full)}%"></u></i><small>${says}</small></div>`;
+  const { cooking } = learned, level = levelAt('cooking', cooking), from = FROM.cooking[level - 1]!, next = FROM.cooking[level], full = next ? (cooking - from) / (next - from) : 1, boost = smallOf('cooking', cooking);
+  const says = step !== null ? `${percent(boostOf(step, cooking, cookbook.ladle))} in 100 dishes boosted` : boost ? `${percent(boost)} more in 100 dishes boosted` : 'Every new dish teaches you a lot';
+  return `<div class="skill"><b aria-label="Cooking level ${level}">${level}</b><span>${titleOf('cooking', level)}</span><i role="img" aria-label="${next ? `${cooking} of ${next} points to the next level` : 'The highest level'}"><u style="width:${percent(full)}%"></u></i><small>${says}</small></div>`;
 }
 /** How long the card of a finished dish stays, in milliseconds, and longer when it tells something new. It has no buttons and lets every click through: the dish is in the bag already. */
 export const CARD_MS = { plain: 3200, new: 5500 } as const;
 /** Where the finished dish is. The server has put it there by the time this is asked, and lays it on the ground if the bag is full. */
 export const whereDish = (bag: Readonly<Items>, item: ItemId) => `<p class="soft kept">${bag[item] ? `In your bag: ${bag[item]}` : 'Your bag is full, so it lies beside you.'}</p>`;
+/** For a new level: its number, the new title if it has one, and what it brings. */
+export const roseWords = (craft: Craft, level: number) => `${CRAFTS[craft].name} level ${level}! ${isBigJump(level) ? `You’re ${/^[AE]/.test(titleOf(craft, level)) ? 'an' : 'a'} ${titleOf(craft, level)} now. ` : ''}${bringsAt(craft, level)}.${isBigJump(level) ? ' Click the level in your bag.' : ''}`;
 /** Says once that you reached a new level, or nothing. */
 export function roseText(): string {
   const { rose } = cookbook;
   cookbook.rose = 0;
-  return rose ? `You’re a ${COOKS[rose - 1]!.name.toLowerCase()} now! Boosted dishes come out more often.` : '';
+  return rose ? roseWords('cooking', rose) : '';
 }
 
 /** For the first time that you make a dish yourself. */
@@ -106,7 +110,7 @@ export function howToCook(): string {
     ${part('dewberry', '1. Pick', 'Berries, squash and mushrooms grow wild beside the paths. Each gives you a seed too, but a wild plant is gone once you pick it.')}
     ${part('planter', '2. Plant', 'Craft a planter at a workbench, put it down and plant the seed in it.', 'Mushrooms love the dark. They grow at night, or all day under a Shade Cover.')}
     ${part('cooking_fire', '3. Cook', `Craft a Cooking Fire (${listItems(fire).map(([item, n]) => `${n} ${item === 'branch' ? 'branches' : item === 'stone' ? 'stones' : ITEMS[item].name}`).join(' and ')}), put it down and open it. Put in three ingredients and press the button.`, 'Three of the same plant always make a dish. Then try mixes: with two of the same plant, its buff is the stronger one. If a mix doesn’t work, you get everything back.')}
-    ${part('dewberry_compote', '4. Eat', 'Star berries heal you, and so do dishes with one in them. Every other plant has a buff of its own.', `Take food in hand and eat it at any time. A raw plant helps you for ${minutes(FOODS.dewberry.lasts)} minutes, a dish for ${minutes(Math.min(...lasts))} to ${minutes(Math.max(...lasts))}.`, `Up to ${MOST_FOODS} different foods work at once. Eating the same one again starts its time over.`)}
+    ${part('dewberry_compote', '4. Eat', 'Star berries heal you, and so do dishes with one in them. Every other plant has a buff of its own.', `Take food in hand and eat it at any time. A raw plant helps you for ${minutes(FOODS.dewberry.lasts)} minutes, a dish for ${minutes(Math.min(...lasts))} to ${minutes(Math.max(...lasts))}.`, `Up to ${eater().foods} different foods work at once. Eating the same one again starts its time over.`)}
     ${part('pail', '5. Water', `Your first dish teaches you to craft a pail. Fill it at a pond and water your plants once a day. After ${WATER.most} days of water they grow ${WATER.quicker * WATER.most === 1 ? 'twice as fast' : `${Math.round(WATER.quicker * WATER.most * 100)}% faster`}.`, 'A dry plant never dies. It only takes longer.')}
     <section class="wide"><h4>Pot, pan, board or oven</h4><p>Click one at your station to see what is made there. Your mix goes to the right place by itself, and the button says which: Cook, Fry, Chop or Bake.</p><p>In the pan, press it once when the ring closes. A good flip makes a boosted dish more likely, and a missed one costs nothing.</p><p>At first you only have the pot. Press Upgrade at your station to see what the next step needs:</p><ol>${steps}</ol></section>
     <section class="wide"><h4>If a mix doesn’t work</h4><p>Sometimes you hear that two of your ingredients go well together. Leave those two in and try another plant as the third.</p><p>Recipe pages turn up while you explore and after you beat a boss. You can make a dish before you find its page.</p></section>

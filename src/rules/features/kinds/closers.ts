@@ -1,5 +1,5 @@
 // What strong enemies do about whoever shoots at them from afar: from Elite on, each kind that has no other way has one of its own, or people could walk backwards and shoot it for nothing.
-// The Thistle imp leaps, the Thistlurk winds itself up for long and then whirls after you, the Totterstack squeezes itself together and jumps, for one big slam. The Blarebell likes to be far away, so it stays there: it zaps you, which makes you slow, and its blast follows.
+// The Thistle imp leaps, the Thistlurk winds itself up for long and then whirls past you in a straight line, very fast, the Totterstack squeezes itself together and jumps, for one big slam. The Blarebell likes to be far away, so it stays there: it zaps you, which hurts nobody but makes you slow, and its blast follows.
 // The others need none: they run faster than people walk, leap or charge from afar, or throw something back.
 // Each only does it after someone has shot at it from a distance for a while, and stands there for a moment before. Nothing stops it then. The ground shows it, but for the leap of the imp, where its crouch has to be enough, because a circle made it harmless.
 import { STEP_MS } from '../../config';
@@ -24,19 +24,17 @@ export interface Closer {
   past: number;
   /** How far to each side of its way it hits, or how large the circle is that it lands in. */
   wide: number;
-  /** So fast it still turns after you on its way, in radians per second, until it is past you. */
-  steers?: number;
 }
 /** on: 0 is the way from before. waits: someone has to be out of its reach for so long, and hit it at least every `minds`. again: from one to the next. */
 export const CLOSERS = {
   on: 1, waits: 900, minds: 2500, again: 5000,
   imp: { near: 3, far: 10.5, wind: 700, lock: 140, speed: 16, long: 13, past: 0.3, wide: 1.05 } as Closer,
-  thistlurk: { near: 3.6, far: 10.5, wind: 1100, lock: 120, speed: 20, long: 15, past: 2.6, wide: 0.75, steers: 3.2 } as Closer,
+  thistlurk: { near: 3.6, far: 10.5, wind: 1100, lock: 120, speed: 20, long: 15, past: 2.6, wide: 0.75 } as Closer,
   totter: { near: 3.8, far: 10.5, wind: 750, lock: 160, speed: 13, long: 13, past: 0.2, wide: 1.8 } as Closer,
   /** Its zap is there at once. speed: only for how long it takes until its blast follows. */
   oompaw: { near: 3.4, far: 11, wind: 620, lock: 90, speed: 40, long: 13, past: 1.5, wide: 0.55 } as Closer,
-  /** What the zap takes, and how slow it makes people for how long. A dash is as fast as ever. */
-  zap: { damage: 8, lasts: 3000, pace: 0.35 },
+  /** How slow the zap makes people, and for how long. It takes no health, and a dash is as fast as ever. */
+  zap: { lasts: 3000, pace: 0.35 },
 };
 export type CloserKind = 'imp' | 'thistlurk' | 'totter' | 'oompaw';
 export const closerOf = (kind: ImpKind): Closer | null => (kind === 'imp' || kind === 'thistlurk' || kind === 'totter' || kind === 'oompaw' ? CLOSERS[kind] : null);
@@ -48,10 +46,8 @@ export const wayIn = (form: number) => Math.floor(form / ROOM) / 10;
 /** How long it is on its way, in milliseconds. */
 export const flightOf = ({ speed }: Closer, form: number) => Math.max(STEP_MS * 4, Math.round(wayIn(form) / speed * 1000 / STEP_MS) * STEP_MS);
 
-const wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI, TAU = Math.PI * 2;
-
 /** What a kind does with it. hits: what whoever is in its way takes, and how far it pushes them. lands: the circle hits, and not the way there. done: what it does when it is there. */
-export interface Arrival { damage: number; push: number; lands?: boolean; /** It stays where it is, and all of its way hits at once. met: whom it hit. */ zaps?: { met(who: Player): void }; done(): void }
+export interface Arrival { damage: number; push: number; lands?: boolean; /** It stays where it is, and all of its way hits at once, without hurting anybody. met: whom it reached, and from where. */ zaps?: { met(who: Player, dir: number): void }; done(): void }
 
 /** An Elite imp goes right on with its leap after its slashes. True when it does. */
 export function leapsOn(imp: Imp, { adventure: { now }, who, to, set }: KindStep): boolean {
@@ -85,8 +81,8 @@ export function closesIn(imp: Imp, step: KindStep, { damage, push, lands, zaps, 
     step.slow(14);
     if (who && t < C.wind - C.lock) {
       // Where they will be if they walk on like this, so that walking straight away isn't enough.
-      // A zap has no way to go, so it counts on them to go on just as they do right now, and only a dash or a turn at the last moment gets them out of it.
-      const at = zaps ? headsTo(imp, who, C.lock + STEP_MS * 2.5) : soonAt(imp, who, C.lock + far(who) / C.speed * 1000);
+      // The zap and the whirl are so fast that they count on them to go on just as they do right now, and only a dash or a turn at the last moment gets them out of it.
+      const flies = far(who) / C.speed * 1000, at = zaps ? headsTo(imp, who, C.lock + STEP_MS * 2.5) : imp.kind === 'thistlurk' ? headsTo(imp, who, C.lock + flies) : soonAt(imp, who, C.lock + flies);
       imp.dir = at.dir;
       let long = Math.max(1, Math.min(C.long, at.far + C.past));
       if (zaps) for (let d = 0.6; d < long; d += 0.3) if (step.adventure.land.stopsShot(imp.x + Math.sin(at.dir) * d, imp.z + Math.cos(at.dir) * d, 0.1)) { long = d; break; }
@@ -100,7 +96,7 @@ export function closesIn(imp: Imp, step: KindStep, { damage, push, lands, zaps, 
     return true;
   }
   const goal = { x: memory.toX!, z: memory.toZ! }, left = memory.flies! - t, wide = C.wide * step.reach * (lands ? step.size : 1);
-  const hit = (p: { id: number; x: number; z: number }) => { const player = players.get(p.id)!; if (memory[`met${p.id}`] !== imp.since && step.may(player) && step.sees(player)) { memory[`met${p.id}`] = imp.since; if (step.hurt(player, damage, push)) zaps?.met(player); } };
+  const hit = (p: { id: number; x: number; z: number }) => { const player = players.get(p.id)!; if (memory[`met${p.id}`] !== imp.since && step.may(player) && step.sees(player)) { memory[`met${p.id}`] = imp.since; if (zaps) zaps.met(player, to(p)); else step.hurt(player, damage, push); } };
   if (zaps) {
     step.slow(14);
     if (memory.zapped !== imp.since) {
@@ -109,13 +105,6 @@ export function closesIn(imp: Imp, step: KindStep, { damage, push, lands, zaps, 
       for (const p of players.values()) { const dx = p.x - imp.x, dz = p.z - imp.z, along = dx * sin + dz * cos; if (along > 0 && along < long + 0.3 && Math.abs(dx * cos - dz * sin) < wide) hit(p); }
     }
     if (left > 0) return true;
-  }
-  if (C.steers && left > 0) {
-    // It goes on after them until it is past them, and then straight on.
-    const off = who ? wrap(to(who) - imp.dir) : 0;
-    if (Math.abs(off) > Math.PI / 2) memory.past = imp.since;
-    if (memory.past !== imp.since) imp.dir += Math.max(-1, Math.min(1, off / (C.steers * STEP_MS / 1000))) * C.steers * STEP_MS / 1000;
-    goal.x = imp.x + Math.sin(imp.dir) * C.speed * left / 1000; goal.z = imp.z + Math.cos(imp.dir) * C.speed * left / 1000;
   }
   if (!lands && !zaps) for (const p of players.values()) if (far(p) < wide) hit(p);
   if (left > 0) {

@@ -2,7 +2,7 @@
 // To add a camp: its ground in isles-land.ts, a file here that says what stands and lives there, a line in CAMPS, and its place in CAMP_SITES, on land with a new name.
 import type { Adventure } from '../../adventure';
 import { campAt, type CampSite } from '../../camps-land';
-import type { IsleId } from '../../isles-land';
+import type { GameIsle, IsleId } from '../../isles-land';
 import { far } from '../../numbers';
 import { impsIn, rouse } from '../combat';
 import type { Feature } from '../feature';
@@ -20,7 +20,7 @@ import { terraces } from './terraces';
 import { town } from './town';
 import { watch } from './watch';
 
-export const CAMPS: { readonly [I in IsleId]: Camp } = { watch, lamps, quiet, harbour, terraces, den, court, supper, pier, ring, lair, town };
+export const CAMPS: { readonly [I in GameIsle]: Camp } = { watch, lamps, quiet, harbour, terraces, den, court, supper, pier, ring, lair, town };
 /** A camp is made ready when somebody comes this near to its middle, and taken down once everyone is this far away. Both are beyond what people see. */
 const COMES = 46, GOES = 60;
 const stages = new WeakMap<Adventure, Map<IsleId, Stage>>();
@@ -42,7 +42,7 @@ function openChest(adventure: Adventure, player: Player, thing: Thing) {
 }
 
 /** What lies or stands there by chance goes, but nothing that people made. */
-const STRAY: ReadonlySet<string> = new Set(['landmark', 'pickup', 'ore_rock']);
+const STRAY: ReadonlySet<string> = new Set(['landmark', 'pickup', 'ore_rock', 'rare_tree']);
 export const isles: Feature = {
   gear: true,
   open(adventure) {

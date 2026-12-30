@@ -192,8 +192,10 @@ export class Game {
 
   private tickNow(now: number) { return (this.clock ?? 0) + now / STEP_MS; }
 
-  /** How much faster your boots make you. The server asks them too, see World. */
-  private get quick() { const { boots } = this.worn; return boots ? itemInfo(boots).dash?.pace : 1; }
+  /** How many times as fast you walk by what you have learned, as the server last said (features/knacks.ts). */
+  fleet = 1;
+  /** With what your boots do on top. The server asks them too, see World. */
+  private get quick() { const { boots } = this.worn; return (boots ? itemInfo(boots).dash?.pace ?? 1 : 1) * this.fleet; }
 
   /** The server says where you were after step `ack`. Start from there and replay the steps it hasn't seen. */
   private correct(x: number, z: number, ack: number) {

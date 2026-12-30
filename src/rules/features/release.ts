@@ -1,4 +1,4 @@
-// What Shift does with the newer kind of gear: a pendant lets its energy go. Yellow is a Rush, in which their main hand is faster (features/energy.ts) and every swing that hits gives some back. Blue is a Surge: it spends a lot, and waits for the next right click, which is much stronger.
+// What Shift does with the newer kind of gear: a pendant lets its energy go. Yellow is a Rush, in which their main hand is faster (features/energy.ts) and every swing that hits gives some back. Blue is a Surge: it spends a lot, and waits for the next right click, which is stronger. Shift never does that click itself.
 // The numbers are in RELEASES (rules/spirit.ts).
 import type { Adventure, Note } from '../adventure';
 import { rightOf } from '../clicks';
@@ -12,9 +12,10 @@ import type { Feature } from './feature';
 import { hasUsed } from './first-energy';
 import { wornBy } from './gear';
 import { refill, spend } from './spirit';
+import { dealsAs } from './sources';
 
 /** What everyone hears: this person's energy is let go for so many milliseconds, or until it is used (null), or it is used up (0). more: one that is there already goes on for that long from now. */
-export interface ReleaseNews { by: number; kind: Energy; ms: number | null; more?: true; /** A Kettle Drum goes along with it, which has a ring of its own. */ drums?: true }
+export interface ReleaseNews { by: number; kind: Energy; ms: number | null; more?: true; /** A Kettle Drum goes along with it, which has a ring of its own. */ drums?: true; /** Only in your own browser: Shift was pressed again while a Surge waits, so it flares once more. */ again?: true }
 interface On { kind: Energy; /** When it began. */ at: number; until: number; /** The last swing that gave some back. */ swing: number }
 const on = new WeakMap<Player, On>();
 /** Called when someone lets their energy go. */
@@ -62,7 +63,7 @@ PARRIES.push((adventure, player, foe, damage) => {
   const power = surgeOf(adventure, player), who = impsIn(adventure).get(foe) ?? [...foesIn(adventure)].find(({ mind }) => mind?.id === foe);
   if (power <= 1) return false;
   surged(adventure, player);
-  if (who) harm(adventure, player, who, Math.round(damage * power));
+  if (who) dealsAs('ability', () => { harm(adventure, player, who, Math.round(damage * power)); });
   return true;
 });
 

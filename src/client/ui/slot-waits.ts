@@ -30,7 +30,7 @@ export interface SlotState {
   /** There isn't enough spirit energy for it. */ short?: boolean;
   /** There is no right click before there is a pendant, whose energy it needs. */ locked?: boolean;
   /** The red dot: raising the shield will taunt. */ taunts?: boolean;
-  /** A Surge waits here for the next right click. */ surge?: boolean;
+  /** A Surge waits here, in the weapon, for its next right click. */ surge?: boolean;
   /** How many are ready, for boots with more than one dash. */ charges?: readonly [ready: number, most: number];
 }
 /** Milliseconds: from this long on, a wait has a number and a small glow when it is over. Shorter ones are only the end of a swing. */

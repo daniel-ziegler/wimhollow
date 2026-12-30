@@ -4,7 +4,7 @@ import { TESTS_PATH, type OpenTest } from '../../rules/notes';
 import { VERSION, fetchPage, reloadBehindPicture } from '../still';
 import { labOf } from '../../rules/lab';
 import { onAnswered, onOpened, openEntry, without } from './answered';
-import { REST } from '../address';
+import { IN_COMBAT, REST } from '../address';
 import { hasSetup, setupNow } from './setup';
 import { hideSection, section, sidesOn as sides } from './sides';
 import { ALSO, attempt, chosen, heard, isArrival, keepSaid, LIST, newThere, OTHER, PAGE, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
@@ -90,6 +90,8 @@ export class Newer {
       if (REST !== null) this.address(REST);
       onOpened(() => { const entry = openEntry(), f = entry && LIST.find(l => l.id === entry.id); if (f && f.id !== this.page) { this.page = f.id; this.take(f); if (REST !== null) this.address(f.id); } this.show(); });
       this.show();
+      // In a camp the first blow folds the text, which would lie over the fight. The next camp shows its own.
+      if (IN_COMBAT) window.addEventListener('pointerdown', e => { if (this.told && e.target instanceof HTMLCanvasElement) { this.told = false; this.show(); } });
       window.addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat && REST !== null && this.told && this.now?.folds && !(e.target instanceof HTMLElement && e.target.matches('input, textarea, select, [contenteditable]'))) { this.told = false; this.show(); } });
       window.addEventListener('keydown', e => { if (e.code === HIDES && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLElement && e.target.matches('input:not([type="range"], [type="checkbox"]), textarea, select, [contenteditable]'))) this.hide(!document.body.classList.contains('only-play')); });
     } else bar.hidden = true;
@@ -107,8 +109,8 @@ export class Newer {
 
   private press(label: string, title: string, act: () => void, name = '') { const b = make('button', name, label); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', () => { b.blur(); act(); }); return b; }
   /** So that loading the page again comes back to this one. */
-  private address(id: string) { const here = new URL(location.href); here.searchParams.set('item', id); history.replaceState(null, '', here); }
-  private begin(f: ToTry) { chosen.id = ''; if (SMALL.matches) this.open = false; this.take(f); this.page = f.id; this.went = performance.now(); if (without.loads?.has(f.id)) this.address(f.id); attempt(f); this.show(); }
+  private address(id: string) { const here = new URL(location.href); if (PAGE === 'rest') here.searchParams.set('item', id); else { here.searchParams.delete('item'); here.searchParams.set('test', id); } history.replaceState(null, '', here); }
+  private begin(f: ToTry) { chosen.id = ''; if (IN_COMBAT) this.told = keptHere.read<boolean>(ABOUT) ?? !SMALL.matches; if (SMALL.matches) this.open = false; this.take(f); this.page = f.id; this.went = performance.now(); if (without.loads?.has(f.id)) this.address(f.id); attempt(f); this.show(); }
   private leaves(f: ToTry) { this.before = [...this.before.filter(id => id !== f.id), f.id].slice(-STEPS); keptHere.write(BEFORE, this.before); }
   /** The one before, also when it was answered, so that a wrong press can be put right. */
   private earlier() { return this.before.map(id => LIST.find(f => f.id === id)).findLast(f => f && f !== this.now); }
@@ -199,7 +201,7 @@ export class Newer {
     list.hidden = !open; document.body.classList.toggle('to-try-open', open);
     if (!now) return;
     // The page that “Next” or an answer opens. A newer version is there instead, once it is known.
-    const then = this.following(now); makeReady(then && !this.version && !without.loads?.has(then.id) ? `/?test=rest&item=${then.id}` : null);
+    const then = this.following(now); makeReady(PAGE === 'rest' && then && !this.version && !without.loads?.has(then.id) ? `/?test=rest&item=${then.id}` : null);
     const name = make('p', '', trying ? now.name : left.length ? `Next: ${now.name}` : 'You gave feedback on everything'), buttons = make('div', 'buttons');
     name.title = [now.name, now.line].filter(Boolean).join(': ');
     if (trying || left.length) this.title(name, now);
@@ -211,7 +213,7 @@ export class Newer {
       buttons.append(good!, notYet!, back); if (next) buttons.append(this.press('Next', 'Try the next one, and come back to this later', () => this.begin(next)));
       if (!done) buttons.append(already!);
       else {
-        name.append(make('small', 'given', said === ALREADY ? said : said ? `You said: “${said}”` : 'Answered')); name.title += said && `\nYou said: “${said}”`;
+        if (said || !now.within) name.append(make('small', 'given', said === ALREADY ? said : said ? `You said: “${said}”` : 'Answered')); name.title += said && `\nYou said: “${said}”`;
         if (said === GOOD) { good!.setAttribute('aria-pressed', 'true'); good!.disabled = true; }
         if (!now.old) buttons.append(this.press('Undo', `Take back your answer for “${now.name}”`, () => this.unanswer(now, said), 'plain'));
       }

@@ -1,7 +1,7 @@
 // The great horn at each enemy camp. Whoever blows it calls everyone in the world, and for a while each of them can come there at once, wherever they are.
 // Tobias saw in two playtests that people hardly ever got together, because the ways are long.
 import type { Adventure } from '../adventure';
-import type { IsleId } from '../isles-land';
+import type { GameIsle, IsleId } from '../isles-land';
 import { far } from '../numbers';
 import { isDown } from './combat';
 import type { Feature } from './feature';
@@ -20,7 +20,7 @@ export type RallyNews = { call: Call } | { came: string };
 interface Going { readonly camp: IsleId; readonly who: number; readonly by: string; readonly x: number; readonly z: number; readonly since: number }
 const calls = new WeakMap<Adventure, Map<IsleId, Going>>();
 const callsIn = (adventure: Adventure) => { let all = calls.get(adventure); if (!all) calls.set(adventure, all = new Map()); return all; };
-const tell = (adventure: Adventure, { camp, who, by, since }: Going, to: Parameters<Adventure['say']>[0]) => adventure.news('rally', { call: { camp, name: CAMPS[camp].name, who, by, ms: since + CALLS - adventure.now } } satisfies RallyNews, to);
+const tell = (adventure: Adventure, { camp, who, by, since }: Going, to: Parameters<Adventure['say']>[0]) => adventure.news('rally', { call: { camp, name: CAMPS[camp as GameIsle].name, who, by, ms: since + CALLS - adventure.now } } satisfies RallyNews, to);
 
 export const rally: Feature = {
   gear: true,

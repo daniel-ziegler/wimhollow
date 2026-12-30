@@ -2,6 +2,7 @@
 //
 // For other features: contents(), putIn() and takeOut(). They save and tell everyone. If you take a chest down, call
 // takeOut() first, or what is inside is lost.
+import { endOuting } from './found';
 import type { Adventure, Note } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
 import { isItemId, ITEM_IDS, isSeed, itemInfo, ITEMS, listItems, type ItemId, type Items } from '../items';
@@ -129,6 +130,7 @@ function store(adventure: Adventure, player: Player, chest: Thing, items: Items,
     if (some < 1 || !canStore(item)) continue;
     partWith(adventure, player, item, some, from, () => adventure.take(player, { [item]: some }) && (putIn(adventure, chest, item, some), true));
   }
+  if (stored(chest) > before) endOuting(adventure, player);
   if (stored(chest) > before) warn(adventure, player, before);
 }
 
