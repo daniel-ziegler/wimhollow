@@ -109,7 +109,7 @@ function firstBench(adventure: Adventure, player: Player) {
 export const byHand = (gear: boolean, recipe: RecipeId) => gear && recipe === 'workbench';
 
 const atWorkbench = (adventure: Adventure, player: Player) =>
-  adventure.thingsOf('workbench').some(t => farToUse(t, player) <= USE_REACH + USE_SLACK);
+  adventure.thingsOf('workbench').some(t => farToUse(t, player) <= USE_REACH + USE_SLACK && adventure.land.reaches(player, t));
 
 function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: number): boolean {
   if (!adventure.hasLearned(player, recipe)) return false;

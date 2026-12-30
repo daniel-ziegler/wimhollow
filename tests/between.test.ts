@@ -13,7 +13,7 @@ import { wearAll } from '../src/rules/features/gear';
 import { boardOf, lay, liftPockets } from '../src/rules/features/patchwork';
 import type { ItemId, WearSlot } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
-import { cellsOf, pack, pieceOf, settle, unpack, waitWith, work, wornIn, wornOn } from '../src/rules/patchwork';
+import { cellsOf, pack, pieceOf, settle, unpack, waitWith, withAllPockets, work, wornIn, wornOn } from '../src/rules/patchwork';
 import { SPIRIT } from '../src/rules/spirit';
 import { World } from '../src/rules/world';
 
@@ -124,11 +124,14 @@ it('a patch without the light or wind it needs stops, and a Sun Button takes Eff
   expect(cores.weapon!.efficacy).toBeLessThan(1); expect(cores.boots!.efficacy).toBe(1);
 });
 
-it('beads that lay in pockets stay where they are, and those pockets wait for a new place', () => {
+it('beads that lay in pockets stay where they are, and those pockets go somewhere else', () => {
   const old = { spaces: [[3, 4], [3, 5], [4, 3], [5, 3], [6, 3], [2, 2]], pieces: [['moonsliver', 0, 0, 1], ['yellow_pendant', 3, 3, 0], ['leather_boots', 5, 5, 1], ['glass_bead', 3, 4, 0], ['firecracker', 3, 5, 0], ['bead_string', 4, 3, 0]] };
   const bag = { moonsliver: 1, yellow_pendant: 1, leather_boots: 1, glass_bead: 1, firecracker: 1, bead_string: 1 }, board = unpack(old)!, now = settle(board, bag, wornOn(board), 11);
   expect(pack(now).pieces.map(String).sort()).toEqual(old.pieces.map(String).sort());
   expect(now.spaces).toEqual([[3, 5], [2, 2]]);
+  const all = withAllPockets(now, 6);
+  expect(all.pieces).toEqual(now.pieces); expect(all.spaces.slice(0, 2)).toEqual(now.spaces); expect(all.spaces.length).toBe(6);
+  expect(settle(all, bag, wornOn(all), 6)).toEqual(all);
   expect(pack(settle(now, bag, wornOn(now), 11))).toEqual(pack(now));
 });
 
@@ -213,11 +216,11 @@ it('bonuses of eight tags do their part in a fight, and stop once it is over', (
     lay(adventure, you, board);
     const { tags } = buildOf(adventure, you), foes = [0, 1].map(i => spawnFoe(adventure, 'cub', you.x + i - 0.5, you.z + 1.2)!), lost = [0, 0];
     expect(Math.max(tags.fire.count, tags.lightning.count, tags.life.count), id).toBe(8);
-    const run = (ms: number, hits: boolean) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; foes.forEach((foe, i) => { Object.assign(foe, { hp: 1e6, state: 'hurt', x: you.x + i - 0.5, z: you.z + 1.2 }); }); if (hits && t % 200 === 0) adventure.receive(you, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: now } }); world.step(STEP_MS); adventure.step(); foes.forEach((foe, i) => { lost[i]! += 1e6 - foe.hp; }); } };
+    const run = (ms: number, hits: boolean) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; foes.forEach((foe, i) => { Object.assign(foe, { hp: 1e6, state: 'hurt', x: you.x + i - 0.5, z: you.z + (hits ? 1.2 : 40) }); }); if (hits && t % 200 === 0) adventure.receive(you, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: now } }); world.step(STEP_MS); adventure.step(); foes.forEach((foe, i) => { lost[i]! += 1e6 - foe.hp; }); } };
     run(6000, true);
     const [a, b] = lost; if (process.env.SHOW) console.log(id, a, b);
     expect(a! > 60 && b! > 60, `${id}: ${a}, ${b}`).toBe(true);
-    // Long after the last hit nothing goes on.
+    // Long after they are gone nothing goes on.
     run(6000, false); const quiet = lost.join(); run(6000, false);
     expect(lost.join(), id).toBe(quiet);
   }

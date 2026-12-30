@@ -9,7 +9,7 @@ import { densOf } from '../src/rules/features/combat';
 import { DENS } from '../src/rules/features/dens';
 import { isLoose, isSeed, ITEM_IDS, listItems, spacesIn, spacesUsed, stackOf } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
-import { laneAt, laneOf } from '../src/rules/ride';
+import { BERTHS, laneAt, laneOf } from '../src/rules/ride';
 import { World } from '../src/rules/world';
 
 const map = LANDS[WORLDS.wide]();
@@ -41,6 +41,24 @@ it('brings someone to free ground on the beach, with the canoe to take along', (
   expect(ada.x).toBeLessThan(20); expect(world.land.isFree(ada.x, ada.z)).toBe(true);
   expect(adventure.thingsOf('canoe')).toHaveLength(1);
   use(); expect(canoe()).toBeUndefined(); expect(adventure.bag(ada).canoe).toBe(1);
+});
+it('gives everyone a place of their own on the beach, also beside canoes that lie there and with more people than places', () => {
+  const { world, adventure, ada, use, run } = beside(), river = besideRiver(map);
+  use();
+  const others = Array.from({ length: BERTHS }, (_, n) => { const p = world.join(`P${n}`, 0, { ...river, facing: 0 }); adventure.joined(p); adventure.give(p, { canoe: 1 }); return p; });
+  const rides = (p: typeof ada) => { adventure.moveTo(p, river.x, river.z); adventure.receive(p, { t: 'useItem', item: 'canoe', x: river.x, z: river.z }); adventure.receive(p, { t: 'use', id: adventure.thingsOf('canoe').find(t => t.state.afloat && !t.state.ridden)!.id }); };
+  for (const p of others) rides(p);
+  run(60_000);
+  const lie = adventure.thingsOf('canoe');
+  expect(lie).toHaveLength(BERTHS);
+  for (const a of lie) for (const b of lie) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1.2);
+  for (const p of [ada, ...others]) expect(world.land.isFree(p.x, p.z), `${p.x} ${p.z}`).toBe(true);
+  // Nobody loses theirs, and a place that is free again is taken again.
+  const last = others.at(-1)!, spot = lie[2]!;
+  expect(adventure.bag(last).canoe).toBe(1);
+  adventure.receive(others[1]!, { t: 'use', id: spot.id }); expect(adventure.bag(others[1]!).canoe).toBe(1);
+  rides(last); run(40_000);
+  expect(adventure.thingsOf('canoe').some(t => Math.hypot(t.x - spot.x, t.z - spot.z) < 0.1)).toBe(true);
 });
 it('goes along with someone who leaves in the middle of a ride, where nobody could reach it, and they are still sent to the river', () => {
   const { adventure, ada, canoe, use, run } = beside(), rode = () => adventure.recall('canoe:rode:ada');

@@ -30,6 +30,7 @@ import { hogs } from './hogs';
 import { honey } from './honey';
 import { nets } from './nets';
 import { tending } from './tending';
+import { tendrils } from './tendrils';
 import { fireball } from './fireball';
 import { levels } from './levels';
 import { map } from './map';
@@ -44,6 +45,7 @@ import { patchwork } from './patchwork';
 import { placing } from './placing';
 import { puzzle } from './puzzle';
 import { isles } from './isles';
+import { rally } from './rally';
 import { rain } from './rain';
 import { revive } from './revive';
 import { cave } from './cave';
@@ -68,4 +70,4 @@ import { waves } from './waves';
 import { wim } from './companion';
 
 /** In this order they hear of a press. The mist comes first, because someone asleep does nothing. The board comes before the bag, which gives it a place. The puzzle comes before building, so that the wand is quiet at a garden, and the cairns before the bag, because both use the number keys. The ruin, Wim and the hogs come before combat, so that a click can read the tablet, talk or pet one. The hogs come before food too, so that a click gives them the carrot in hand. */
-export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { isles, mist, guide, revive, canoe, furnishing, cairns, patchLessons, patchwork, bag, crafting, cooking, slicing, puzzle, crow, ruin, smallRuins, cave, wim, folk, cook, trader, homeward, waystones, requests, beachGate, market, tower, mending, building, placing, farming, rain, hogs, food, mining, chopping, combat, fireball, dash, abilities, release, spirit, tiers: weaponsTry, bow: movesTry, between, storage, waves, honey, nets, tending, toad, bosses, ending, bellstilt, crags, gathering, gear, goals, builds, map, levels, night, chatting, testing };
+export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { isles, mist, guide, revive, canoe, furnishing, cairns, patchLessons, patchwork, bag, crafting, cooking, slicing, puzzle, crow, ruin, smallRuins, cave, wim, folk, cook, trader, homeward, waystones, requests, beachGate, market, tower, mending, building, placing, farming, rain, hogs, food, mining, chopping, combat, fireball, dash, abilities, release, spirit, tiers: weaponsTry, bow: movesTry, between, storage, waves, honey, nets, tending, tendrils, toad, bosses, ending, bellstilt, crags, gathering, gear, goals, builds, map, levels, night, chatting, rally, testing };

@@ -11,6 +11,8 @@ import { hadPendant } from '../patch-steps';
 import { wayAround } from '../way';
 import { ahead, turnTo, wayTo, type Spot } from './marks';
 
+/** In their harder fights, which only the lab has for now, all bosses have more armor: it `stops` this part of every blow on top of the usual. It is off while they are stunned, which lasts `stunned` seconds there, so that a stun is worth a lot more. */
+export const GUARD = { stops: 0.2, stunned: 5 };
 export const steps = (seconds: number) => Math.round((seconds * 1000) / STEP_MS);
 export const seconds = (count: number) => (count * STEP_MS) / 1000;
 /** At home it looks at whoever watches the screen. */

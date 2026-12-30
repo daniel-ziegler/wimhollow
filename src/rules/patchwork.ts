@@ -49,8 +49,6 @@ export const BONUS = {
   /** What these change about their element's stacks, see Bend in elementals.ts. */
   wind: { mixes: 0.25, stacks: 0.4, more: 0.75 }, shadow: { stronger: 0.25, stacks: 0.4, more: 0.6 }, radiance: { further: 0.2, stacks: 0.4, more: 0.6 },
   life: { steals: 0.05, blooms: { health: 12, damage: 14, reach: 2.6 }, garden: { every: 1000, heals: 2, damage: 6, reach: 3.5 } },
-  /** A fight lasts this long after the last hit, on either side. */
-  fight: 4000,
 } as const;
 /** How many of one tag a board has. from: the pieces that count, by their places in board.pieces. much: how many times as strong its bonuses are, from the Efficacy of the patches that count: the average of all that count. */
 export interface Tagged { count: number; from: readonly number[]; much: number }
@@ -179,7 +177,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   // It takes as many squares as a main hand and an off-hand together, and as many arrows.
   greatsword: wear(both, 6), frostfang: wear(both, 6), storm_staff: { ...wear(both, 6), takes: 2, imbues: 0.1 }, edelweiss_spear: wear(both, 6),
   thorn_sword: wear(three, 3), moonsliver: wear(three, 3), ramhorn_bow: wear(three, 3), cloud_staff: wear(three, 3), bloom_staff: wear(three, 3), harvest_sickle: wear([[0, 0], [1, 0], [0, 1]], 3), acorn_maul: wear(four, 4), bellringer: wear(four, 4),
-  acorn_shield: wear(two, 2), silver_shield: wear(four, 4), silver_knives: wear(two, 3), willow_bow: wear(three, 3),
+  acorn_shield: wear(two, 3), silver_shield: wear(four, 4), silver_knives: wear(two, 3), willow_bow: wear(three, 3),
   // No patch works on a quiver, and none takes it for a piece behind that could pay, because it does nothing by itself.
   wooden_quiver: wear(two, 0),
   leather_boots: wear(two, 2), clover_boots: wear(two, 2),
@@ -277,7 +275,7 @@ export const wornIn = (item: ItemId): WearSlot | null => wearOf(item) ?? null;
 
 export interface Spot { x: number; y: number; /** Quarter turns, clockwise. */ turn: number }
 export interface Placed extends Spot { item: ItemId; /** Turned over. */ over?: true }
-/** spaces: the pockets that have been put somewhere. All are single ones, also the first two, which are only there from the start. */
+/** spaces: the pockets, all of which always lie on the board (withAllPockets). All are single ones, also the first two, which are only there from the start. */
 export interface Board { spaces: Cell[]; pieces: Placed[] }
 /** Two from the start, and one for each level after the first. */
 export const MOST_POCKETS = 11;
@@ -386,6 +384,28 @@ export function settle(board: Board, bag: Readonly<Items>, worn: Worn, pockets: 
   // Something new looks for room last, so that it moves nothing that lies well.
   for (const placed of homeless) { const there = nearest(now, placed); if (there) now.pieces.push(there); }
   return now;
+}
+
+/**
+ * The same board with every pocket that someone has on it. Pockets are never taken off, only moved, so those that are missing go on by themselves:
+ * after a new level, and in saves from when they waited beside the board. Each goes beside what people wear and beside the other pockets, always at the end of `spaces`.
+ */
+export function withAllPockets(board: Board, pockets: number): Board {
+  const spaces = [...board.spaces], most = Math.min(pockets, MOST_POCKETS);
+  if (spaces.length >= most) return board;
+  const keys = (cells: readonly Cell[]) => cells.map(c => keyOf(...c)), taken = new Set([...keys(spaces), ...keys(board.pieces.flatMap(cellsOf))]), cloth = new Set(keys(spaces)), worn = new Set(keys(board.pieces.filter(p => pieceOf(p.item)!.links).flatMap(cellsOf)));
+  while (spaces.length < most) {
+    let much = -Infinity, found: Cell | null = null;
+    for (let y = 0; y < FIELD; y++) for (let x = 0; x < FIELD; x++) {
+      if (taken.has(keyOf(x, y))) continue;
+      const around = WAYS.map(([dx, dy]): Cell => [x + dx, y + dy]).filter(inField), beside = (all: ReadonlySet<number>) => around.filter(c => all.has(keyOf(...c))).length;
+      const now = beside(worn) * 2 + Math.min(1, beside(cloth)) * 1.5 - Math.hypot(x - 3.5, y - 2.5) * 0.1;
+      if (now > much) { much = now; found = [x, y]; }
+    }
+    if (!found) break;
+    spaces.push(found); taken.add(keyOf(...found)); cloth.add(keyOf(...found));
+  }
+  return { ...board, spaces };
 }
 
 // ---- what the arrows do ----

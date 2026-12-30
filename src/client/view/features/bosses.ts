@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { BOSS, BOSS_KINDS, homeOf, type BossKind, type BossNews } from '../../../rules/features/bosses';
 import { JAB, RAM, SQUALL, type LambAct } from '../../../rules/features/bosses/bellwether';
 import { ahead, cross, reachOf, type Rock, type Spot } from '../../../rules/features/bosses/marks';
-import { BURST, HEM, MANTIS, QUILT, THROW, THREAD } from '../../../rules/features/bosses/seamantis';
+import { BURST, HEM, LARGE, MANTIS, THROW, THREAD } from '../../../rules/features/bosses/seamantis';
 import type { ItemId } from '../../../rules/items';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
@@ -32,7 +32,7 @@ import { acrossOf } from '../../makings/ways';
 import type { FeatureView, Scene } from './scene';
 import { bead, button, knot, needle, SeamantisFigure, wisp } from './seamantis-figure';
 import { SilkFigure } from './seamantis-silk';
-import { squaresOf, stitches, tail, web, WEB } from './seamantis-large';
+import { ribbon, tail, web, WEB } from './seamantis-large';
 import { far } from '../../../rules/numbers';
 
 const { golds } = COLORS;
@@ -75,6 +75,8 @@ function flewAt(s: number): { x: number; y: number; z: number; way: number } {
 }
 
 /** How high the Tollstorm is on its jump: up fast, hanging there for a moment, and then straight down ever faster. */
+/** The Seamantis: up, a long moment over you, and then down in a sixth of the time. */
+const drops = (t: number) => (t < 0.42 ? 1 - (1 - t / 0.42) ** 2.6 : t < 0.8 ? 1 + 0.07 * Math.sin((t - 0.42) / 0.38 * Math.PI) : Math.max(0, 1 - ((t - 0.8) / 0.16) ** 1.7));
 const soar = (t: number) => (t < 0.45 ? 1 - (1 - t / 0.45) ** 2.6 : t < 0.72 ? 1 + 0.06 * Math.sin((t - 0.45) / 0.27 * Math.PI) : Math.max(0, 1 - ((t - 0.72) / 0.28) ** 2.2));
 
 /** The scene of one of them. Both can be about at once, each in its own place. */
@@ -91,8 +93,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const nearest = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
   const between = (now: number) => { const t = Math.min(1, (now - heard) / gap), to = news ?? before; return { x: before.x + (to.x - before.x) * t, z: before.z + (to.z - before.z) * t, facing: before.facing + nearest(to.facing - before.facing) * t }; };
   const chunks: Bit[] = [], boulders = new Map<number, Boulder>(), rings: Ring[] = [], seams: Seam[] = [], needles: (Spot & { age: number; turn: number })[] = [], blows: { m: Hit; at: number }[] = [];
-  /** Of her large attacks: the needles that fly out from her, the stitches in the quilt, and the silk around her. */
-  const shots: Seam[] = [], crosses: (Spot & { age: number })[] = [], webs: (Spot & { age: number })[] = [];
+  /** Of her large attacks: the needles that fly out from her, the bands that she weaves, and the silk around her. */
+  const shots: Seam[] = [], bands: (Spot & { way: number; long: number; age: number; lies?: boolean })[] = [], webs: (Spot & { age: number })[] = [];
   /** Her needle on its way, with the thread behind it. */
   let needleOut: { from: Spot; way: number; at: number } | null = null;
   let thread: Thread | null = null, tied = 0, frayed = 9, onButton = false, shade: Shade | null = null, shadeAt: Shade | null = null, shadeHurt = 9;
@@ -171,7 +173,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     if (figure) group.remove(figure.group);
     if (silk) group.remove(silk.group);
     if (fight.boss?.name === kind) fight.boss = null;
-    figure = null; silk = null; open = false; news = null; shown = ''; thread = shade = shadeAt = needleOut = null; blows.length = parcels.length = shots.length = crosses.length = webs.length = seams.length = needles.length = 0; boulders.clear(); marks.clear();
+    figure = null; silk = null; open = false; news = null; shown = ''; thread = shade = shadeAt = needleOut = null; blows.length = parcels.length = shots.length = bands.length = webs.length = seams.length = needles.length = 0; boulders.clear(); marks.clear();
     for (const r of rings) dropRing(r); rings.length = 0;
     if (kind === 'seamantis') fight.knots.length = 0;
     storm?.clear(); armsOn = false; lambs.clear(); shadow.visible = false;
@@ -232,6 +234,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         for (let i = 0; i < 9; i++) { const a = Math.random() * 6.283, e = ahead({ x, z }, a, 1.4 + Math.random() ** 1.6 * 4); lightning().run({ x, y: 0.12, z }, { x: e.x, y: 0.12, z: e.z }); }
         break;
       }
+      case 'flick': lightning().strike(x, z, 0.6); burst('dust', x, 0.1, z, 4, 1.8, 0.9); note('crackle'); break;
       case 'bolt': {
         lightning().strike(x, z); burst('dust', x, 0.1, z, 8, 2.4, 1.3); note('zap'); break;
       }
@@ -257,7 +260,10 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'lambburst': shake(0.14); lightning().strike(x, z, 1.4); burst('dust', x, 0.8, z, 16, 3, 1.7); note('zap'); note('crash'); break;
       // The Seamantis
       case 'slice': case 'sweep': { const n = what === 'sweep' ? 2 : 0, from = ahead({ x, z }, at.facing, MANTIS.slash.ahead); claw('seamantis', from.x, from.z, at.facing, MANTIS.slash.arc[n]!, MANTIS.slash.radius[n]!, { ms: n ? 150 : 90, back: slices++ % 2 === 1 }); note('swoosh'); if (n) { burst('petal', x, 0.9, z, 14, 3.4, 1.2); burst('dust', x, 0.15, z, 14, 3, 1.4); } break; }
-      case 'pounce': shake(0.18); note('thud'); note('snip'); burst('dust', x, 0.15, z, 26, 4, 1.8); burst('petal', x, 0.6, z, 14, 3, 1.3); gust('seamantis', x, z, MANTIS.pounce.radius + 0.4); break;
+      case 'pounce': if (LARGE.on) {
+          shake(0.4); note('crash'); note('thud'); note('snip'); burst('dust', x, 0.15, z, 46, 6.2, 2.2); burst('chunk', x, 0.2, z, 16, 4.6, 0.9); burst('petal', x, 0.7, z, 24, 4.6, 1.4); ring('seamantis', x, z, 2.2); gust('seamantis', x, z, MANTIS.pounce.radius + 1.1, 0.28); break;
+        }
+        shake(0.18); note('thud'); note('snip'); burst('dust', x, 0.15, z, 26, 4, 1.8); burst('petal', x, 0.6, z, 14, 3, 1.3); gust('seamantis', x, z, MANTIS.pounce.radius + 0.4); break;
       case 'hop': note('swoosh'); burst('petal', x, 0.5, z, 7, 2, 1.1); burst('dust', x, 0.12, z, 8, 2, 1.2); break;
       case 'swat': claw('seamantis', x, z, at.facing, MANTIS.swat.arc, MANTIS.swat.radius, { deep: 0.38 }); note('swoosh'); break;
       case 'snip': {
@@ -270,8 +276,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'volley': note('swoosh'); note('thread'); shake(0.08); burst('petal', x, 1, z, 14, 3.6, 1.2); burst('dust', x, 0.15, z, 12, 3, 1.3); break;
       case 'shot': shots.push({ from: { x, z }, way, at: BURST.from, shown: 0 }); break;
       case 'hem': note('thud'); note('stitch'); shake(0.2); webs.push({ x, z, age: 0 }); burst('petal', x, 0.8, z, 18, 4.5, 1.3); burst('dust', x, 0.15, z, 24, 6, 1.7); gust('seamantis', x, z, HEM.radius, 0.34); break;
-      // A needle comes up in the middle of each square, and leaves its stitch.
-      case 'sewn': case 'sewn-odd': note('stitch'); note('snip'); shake(0.12); for (const s of squaresOf(x, z, QUILT.radius, QUILT.size, what === 'sewn' ? 0 : 1)) { crosses.push({ ...s, age: 0 }); needles.push({ ...s, age: 0, turn: 0.4 }); burst('dust', s.x, 0.1, s.z, 2, 1.8, 1.1); } break;
+      // A needle shoots through each band and pulls its silk behind it.
+      case 'woven': bands.push({ x, z, way, long, age: 0 }); if (performance.now() - forked > 100) { forked = performance.now(); note('stitch'); note('swoosh'); shake(0.14); } break;
       case 'throw': needleOut = { from: { x, z }, way, at: 0.8 }; note('swoosh'); break;
       case 'missed': needleOut = null; burst('dust', x, 0.1, z, 6, 1.6, 1); note('untied'); break;
       case 'tie': tied = 0; needleOut = null; note('thread'); burst('silk', x, 0.7, z, 10, 2.4, 0.8); break;
@@ -358,7 +364,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         const trembles = fight.frozen ? 0.05 * Math.sin(now * 0.4) : 0;
         const air = news.more.air as [number, number] | null | undefined, t = air ? Math.min(1, Math.max(0, (age - air[0]) / (air[1] - air[0]))) : 0;
         // Up fast, a moment at the top, and down faster.
-        const high = act === 'leap' ? HIGH.leap! * soar(t) : (act === 'pounce' && air && air[0] > 0.3 && air[1] - air[0] < 0.82 ? 2.9 : HIGH[act] ?? 0) * Math.sin(Math.PI * t ** 1.25) ** 0.8;
+        const high = act === 'leap' ? HIGH.leap! * soar(t) : act === 'pounce' && LARGE.on && air ? 4.6 * drops(t) : (act === 'pounce' && air && air[0] > 0.3 && air[1] - air[0] < 0.82 ? 2.9 : HIGH[act] ?? 0) * Math.sin(Math.PI * t ** 1.25) ** 0.8;
         shadow.visible = high > 0.05; shadow.position.set(at.x, 0.06, at.z); shadow.scale.setScalar(SIZE[kind].wide * (1 - high * 0.07)); (shadow.material as THREE.MeshBasicMaterial).opacity = 0.4 * Math.min(1, high);
         figure.group.position.set(at.x + shove.x * shove.size + trembles, high, at.z + shove.z * shove.size); figure.group.rotation.y = at.facing;
         if (yields) {
@@ -496,9 +502,15 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         up.push(matrix(p.x, y, p.z, s.way + Math.PI, 1.3, Math.PI / 2));
         if (s.at > 2) tails.push(matrix(eye.x, y, eye.z, s.way + Math.PI, [1, 1, long]));
       }
-      for (let i = crosses.length - 1; i >= 0; i--) { const c = crosses[i]!, t = (c.age += seconds); if (t > 0.95) { crosses.splice(i, 1); continue; } const size = Math.min(1, t / 0.12), sinks = Math.max(0, (t - 0.6) / 0.35); sewnOn.push(matrix(c.x, -sinks * 0.45, c.z, 0, [size, size + 0.5 * Math.sin(size * Math.PI), size])); }
+      for (let i = bands.length - 1; i >= 0; i--) {
+        const b = bands[i]!, t = (b.age += seconds); if (t > 0.75) { bands.splice(i, 1); continue; }
+        const at = Math.min(b.long, t / 0.16 * b.long), sinks = Math.max(0, (t - 0.35) / 0.4), n = ahead(b, b.way, at);
+        if (at < b.long) up.push(matrix(n.x, 0.45, n.z, b.way + Math.PI, 1.5, Math.PI / 2));
+        else if (!b.lies) { b.lies = true; for (let d = 0.6; d < b.long; d += 2.4) { const p = ahead(b, b.way, d); burst('dust', p.x, 0.1, p.z, 3, 1.8, 1); } }
+        sewnOn.push(matrix(b.x, -sinks * 0.4, b.z, b.way, [1.15, 0.8 + 1.2 * Math.max(0, 1 - t / 0.3), Math.max(0.05, at)]));
+      }
       for (let i = webs.length - 1; i >= 0; i--) { const w = webs[i]!, t = (w.age += seconds); if (t > 0.95) { webs.splice(i, 1); continue; } const size = 0.15 + 0.85 * (1 - (1 - Math.min(1, t / 0.16)) ** 2), sinks = Math.max(0, (t - 0.55) / 0.4), wide = size * HEM.radius / WEB; around.push(matrix(w.x, -sinks * 0.6, w.z, 0, [wide, 1 + 0.8 * Math.max(0, 1 - t / 0.35), wide])); }
-      place('tail', tail, tails); place('stitches', stitches, sewnOn); place('web', web, around);
+      place('tail', tail, tails); place('ribbon', ribbon, sewnOn); place('web', web, around);
       place('needle', needle, up);
 
       const spots = ends(), bows: THREE.Matrix4[] = [], loose: THREE.Matrix4[] = [], on: THREE.Matrix4[] = [], off: THREE.Matrix4[] = [];

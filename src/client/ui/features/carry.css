@@ -27,14 +27,16 @@
 #bag .neat > header h2 b { margin-left: .3rem; color: var(--t3); font: 600 1.05rem/1 Fredoka, sans-serif; }
 #bag .neat > header h2 b.full { color: #ffd98a; }
 #hud #bag .neat .tidy { min-height: 2rem; padding: 0 1rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--button); color: var(--ink); font: 600 .95rem/1 Fredoka, sans-serif; }
-#hud #bag .neat .tidy:hover { background: var(--button-top); }
+#bag .neat > header .showing { display: flex; align-items: center; gap: .7rem; color: #ffd98a; white-space: nowrap; }
+#hud #bag .neat .showing button { height: 2rem; margin-block: -.4rem; padding: 0 1rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--button); color: var(--ink); font: 600 .95rem/1 Fredoka, sans-serif; }
+#hud #bag .neat :is(.tidy, .showing button):hover { background: var(--button-top); }
 #bag .neat .pocket.none { touch-action: pan-y; }
 /* The free pocket for gear is only there while some is in hand, because gear takes no room. */
 body:not(.carrying-gear) #bag .neat :is([data-hole=gear], h3.idle), body:not(.carrying-seed) #hud#hud #bag .neat :is([data-hole=seed]:not(.stands), .seed-bag.idle) { display: none; }
 /* What was tapped, while there is no pointer to carry it. */
 .carrying:not(.dragging) #hud .leaves { outline: 3px dashed #ffe3a1; outline-offset: 2px; }
 /* On a phone the search and the button share the line below the heading, and nothing touches the frame beside a chest. */
-@media (max-width: 660px) { #bag .neat > header h2 { flex: 1 0 100%; } #bag .neat .search { max-width: none; margin-left: 0; } }
+@media (max-width: 660px) { #bag .neat > header h2 { flex: 1 0 100%; } #bag .neat > header .showing { gap: .5rem; font-size: 1.12rem; } #hud #bag .neat .showing button { padding: 0 .7rem; font-size: .88rem; } #bag .neat .search { max-width: none; margin-left: 0; } }
 #bag.with-chest .items:not(.windowed) .neat .pockets { padding-left: 10px; }
 /* The one place for every tooltip while the bag is open, beside the pockets (docksInBag in ui/tip.ts). Fingers have none: a tap picks something up there. */
 #bag .neat [data-tips] { display: none; }

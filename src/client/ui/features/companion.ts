@@ -65,7 +65,7 @@ export const wim: StartScreen = (app: App) => {
   };
   const click = (x: number, z: number) => {
     const { drift } = mine, at = { x: mine.at.x + drift.x, y: mine.at.y, z: mine.at.z + drift.z }, up = at.y / UP;
-    if (!mine.here || mine.telling || isBusy() || away() > reach()) return false;
+    if (!mine.here || mine.telling || mine.keepsQuiet || isBusy() || away() > reach()) return false;
     if (![0, up].some(high => Math.hypot(x - at.x + DOWN.x * high, z - at.z + DOWN.z * high) < ON_IT)) return false;
     talk();
     return true;
@@ -77,7 +77,7 @@ export const wim: StartScreen = (app: App) => {
   /** Beside something that still grows, E is for the plant. While that needs nothing, E does nothing: people who wanted to water it got Wim talking instead. A click on Wim still works. */
   const atPlant = () => { const { x, z } = game.position; for (const t of game.land.ofKind('planter')) if (cropOf(t) && !isRipe(t) && Math.hypot(t.x - x, t.z - z) < USE_REACH) return true; return false; };
   /** Whether it says that E talks to it. Where it leads you it speaks by itself, so there E only makes it say its short thing again. */
-  const canTalk = () => mine.here && !mine.telling && !mine.leading && still > STILL && !isBusy() && !atPlant() && !isQuiet() && away() < reach();
+  const canTalk = () => mine.here && !mine.telling && !mine.keepsQuiet && !mine.leading && still > STILL && !isBusy() && !atPlant() && !isQuiet() && away() < reach();
   return {
     welcome() { mine.forget(); },
     /** What you just did may have been what it told you. */
@@ -91,23 +91,25 @@ export const wim: StartScreen = (app: App) => {
       mine.frame(now, elapsedMs, CALLING.at !== null || document.body.classList.contains('picking') || document.querySelector('#waking:not(.called)') !== null, quiet);
       if (mine.here || document.getElementById('waking')) void readyVoice();
       if (mine.call && mine.call !== heard) speak(heard = mine.call);
-      // While it tells you something by itself, all of this waits.
-      const waits = quiet || mine.telling;
+      // An answer from before doesn't come along.
+      if (mine.isAnswer && mine.keepsQuiet) mine.hush();
+      // While it tells you something by itself, or you are where it keeps quiet, all of this waits.
+      const waits = quiet || mine.telling || mine.keepsQuiet;
       if (parted === false && mine.parts(elapsedMs, waits)) { parted = true; app.ask('wim', { parted: true }); }
       const found = animals && !waits ? newAnimal() : undefined;
       if (found && mine.points(found)) { animals = [...animals!, found]; app.ask('wim', { animal: found }); }
       if (rained === false && mine.hums(elapsedMs, SKY.uRain.value > RAINS, waits)) { rained = true; app.ask('wim', { rained: true }); }
       if (mistOf(game).north === false && mine.pointsNorth(elapsedMs, waits)) { mistOf(game).north = true; app.ask('wim', { north: true }); }
-      const warns = mine.warns(now, waits, isHidden() || mine.telling);
+      const warns = mine.warns(now, quiet || mine.telling, isHidden() || mine.telling);
       if (warns) app.ask('wim', { warned: warns });
       const words = isQuiet() || !mine.here || document.querySelector('#going-home:not([hidden])') ? null : mine.line, key = words ? JSON.stringify(words) : null;
       if (key !== shown) { shown = key; if (words) fillBubble(bubble, words); else app.pin(bubble, null); }
       bubble.classList.toggle('fades', mine.fades);
       if (words) overWim(app, bubble, { x: mine.at.x + mine.drift.x, y: mine.at.y + OVER, z: mine.at.z + mine.drift.z }, keepClear(game));
     },
-    offer: () => (canTalk() ? { word: 'Talk', name: 'Wim', far: LAST, at: { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, use: talk, ...(mine.words && { sign: bubble }) } : null),
+    offer: () => (canTalk() ? { word: 'Talk', name: 'Wim', far: LAST, through: true, at: { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, use: talk, ...(mine.words && { sign: bubble }) } : null),
     // Once it is only company, it takes more than a stray E to make it talk.
-    spare() { if (mine.here && !mine.telling && !mine.free && !isBusy() && !atPlant() && !isQuiet() && away() < reach()) talk(); },
+    spare() { if (mine.here && !mine.telling && !mine.keepsQuiet && !mine.free && !isBusy() && !atPlant() && !isQuiet() && away() < reach()) talk(); },
     press: click,
     tap: click,
   };

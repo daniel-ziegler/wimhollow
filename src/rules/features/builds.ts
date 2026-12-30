@@ -12,7 +12,7 @@ import type { Feature } from './feature';
 import { closedWithGear, hidden } from './gathering';
 import type { Spot } from './gathering-spots';
 import { isFrom } from './kinds/ranks';
-import { CHEST, OPENERS } from './regions';
+import { CHEST, TRIED } from './regions';
 
 /** How near somebody has to be for a camp's guards to come, and how far shadow is looked for. */
 const COMES = 24, SEES = 40, EVERY = 500, /** How often a weaker enemy has moss. Veterans always do, and Elites two. */ MOSS = 0.4;
@@ -47,7 +47,7 @@ export function startBuilds(adventure: Adventure, player: Player) {
   if (bench) adventure.add('workbench', bench.x, bench.z);
   trials.set(adventure, trial); BY_MATERIAL.add(adventure);
   adventure.news('builds', { on: true, dark: [] } satisfies BuildsNews as unknown as Note);
-  OPENERS.set(adventure, (player, chest) => openCamp(adventure, trial, player, chest));
+  TRIED.set(adventure, (player, chest) => openCamp(adventure, trial, player, chest));
 }
 /** False for a chest that isn't one of these. */
 function openCamp(adventure: Adventure, trial: Trial, player: Player, chest: Thing): boolean {
