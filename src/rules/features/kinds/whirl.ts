@@ -2,7 +2,7 @@
 // run-up and whirs after you in slow, swaying curves, bounces off trees, stones and walls, and gets dizzy in the end.
 // Hits hurt it but don't stop its spin, except one at the very last moment: then it flies off and stuns every enemy it meets for a moment.
 // In worlds with gear it is faster, and nothing sends it far: a hit, a wall or someone it ran into only makes it hop back a
-// little, and then it comes at you again. Hits in a steady beat keep it away, and hits in a hurry don't.
+// little, and then it comes at you again. That is the older version. What hits do to the one people meet is NEW_WHIRL in lighter.ts.
 import { PLAYER_RADIUS, STEP_MS } from '../../config';
 import type { Player } from '../../world';
 import type { Imp } from '../imps';
@@ -110,6 +110,10 @@ export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): b
   const { adventure, t, who } = step, { now, gear } = adventure, { memory } = imp, walk = gear ? WHIRL_WITH_GEAR.walk : WHIRLIGILL.speed;
   /** At full speed at once, the way it is going. */
   const fly = (speed: number) => { imp.vx = Math.sin(imp.dir) * speed * step.quick; imp.vz = Math.cos(imp.dir) * speed * step.quick; imp.facing = imp.dir; };
+  const { thrown } = imp, flung = !!thrown && now < thrown.at + thrown.ms;
+  // Flying, it goes straight on through whoever it meets, and stuns them. That stuns itself too, as it lands.
+  if (thrown?.flies && flung) for (const other of step.others) if (other.state !== 'dead' && other.state !== 'sprout' && !thrown.met.has(other.id) && step.far(other) < WHIRL.fly.near + step.wide(other)) { thrown.met.add(other.id); step.daze(other, own.stuns); }
+  if (thrown?.flies && !flung && thrown.met.size) { imp.thrown = undefined; memory.ready = now + own.stuns + WHIRL.every; step.daze(imp, own.stuns); return true; }
   switch (imp.state) {
     case 'chase': {
       if (!who) return false;
@@ -133,6 +137,7 @@ export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): b
       return true;
     case 'rush': {
       /** Goes on this way, and begins to sway anew from there. */
+      if (flung) { imp.facing = imp.dir = Math.atan2(thrown.to.x - thrown.from.x, thrown.to.z - thrown.from.z); memory.clock = now; memory.back = now; memory.wall = 0; if (who) memory.way = step.to(who); memory.even = t; return true; }
       const off = (way: number) => { imp.dir = memory.way = way; memory.even = t; };
       const { speed, spin, turn, aim } = gear ? WHIRL_WITH_GEAR : WHIRL, hops = now < (memory.back ?? 0);
       if (hops) {
@@ -149,7 +154,7 @@ export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): b
       const seen = trail(imp, now - WHIRL.late);
       memory.clock = now; memory.gap = Math.min(...[...adventure.players.values()].filter(p => step.may(p)).map(p => Math.hypot(p.x - seen.x, p.z - seen.z)));
       // While it hops back it hurts nobody, although people still see it come for a moment.
-      if (!hops && now >= memory.hit!) for (const p of adventure.players.values()) if (Math.hypot(p.x - seen.x, p.z - seen.z) < WHIRL.touch * step.reach && step.may(p) && step.sees(p) && step.hurt(p, own.damage)) { memory.hit = now + WHIRL.again; if (gear) hopBack(imp, away(p, seen), WHIRL_WITH_GEAR.met); else off(away(p, seen)); }
+      if (!hops && now >= memory.hit!) for (const p of adventure.players.values()) if (Math.hypot(p.x - seen.x, p.z - seen.z) < WHIRL.touch * step.reach && !step.strikes(p) && step.may(p) && step.sees(p) && step.hurt(p, own.damage)) { memory.hit = now + WHIRL.again; if (gear) hopBack(imp, away(p, seen), WHIRL_WITH_GEAR.met); else off(away(p, seen)); }
       if (memory.bounces! > WHIRL.bounces || t > spin) {
         // A higher one takes another run-up at once.
         if (who && memory.runs! < moreOf('whirl', imp.rank)) { memory.again = 1; imp.dir = step.to(who); step.set('wind'); return true; }
@@ -160,6 +165,13 @@ export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): b
       return true;
     }
     case 'slash': {
+      if (thrown) {
+        if (flung) return true;
+        imp.thrown = undefined;
+        if (own.rallies && !thrown.short && who && step.sees(who)) { imp.dir = step.to(who); step.set('wind'); return true; }
+        memory.ready = now + WHIRLIGILL.tired + WHIRL.every; step.set('tired');
+        return true;
+      }
       const { near } = WHIRL.fly, time = own.flight ?? WHIRL.fly.time, left = 1 - t / time, speed = own.flies ? (memory.flies ?? own.flies) * 2000 / (time * (1 + ENDS)) : WHIRL.fly.speed;
       if (bounce(imp, step, speed)) memory.crashed = 1;
       fly(speed * (ENDS + (1 - ENDS) * left));

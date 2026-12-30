@@ -4,11 +4,13 @@ import type { Adventure } from '../../adventure';
 import type { Player } from '../../world';
 import type { Imp, ImpState } from '../imps';
 import type { Power } from './ranks';
+import type { Throw } from './thrown';
 
 type Spot = { x: number; z: number };
 
 /** One hit. far: with something thrown, such as fire. */
-export interface Hit { readonly damage: number; readonly push: number; readonly far: boolean }
+/** soft: it only makes the enemy flinch, see Blow in combat.ts. */
+export interface Hit { readonly damage: number; readonly push: number; readonly far: boolean; readonly soft?: boolean }
 /** The last blow of a combo, fire, or another enemy that flies into it. */
 export const isHeavy = ({ push, far }: Hit) => far || push >= 2;
 
@@ -104,6 +106,8 @@ export interface Kind {
   thinksHurt?: boolean;
   /** Someone hit it, `angle` is the way they hit it, and it lives. Return the state it goes to, true to go on with what it was doing, or null for what every kind does: it is thrown back and goes to `hurt`. gear: whether the world has gear. full: its health when nothing has hurt it. */
   struck?(imp: Imp, angle: number, was: ImpState, blow: Hit, gear: boolean, full: number): ImpState | true | null;
+  /** For one that every hit throws just as far, whatever it was doing: how far this one does, or null for a hit that doesn't. The browser asks too, so it may look only at the hit. See thrown.ts. */
+  thrown?(hit: Pick<Hit, 'push' | 'soft'>): Throw | null;
   /** How much of a hit it feels, for one with something that protects it. 0 when the hit bounces off. The browser asks too, so it may look only at what is in `imp`. */
   takes?(imp: { readonly state: ImpState; readonly form: number; readonly facing: number }, angle: number, hit: Hit): number;
 }
@@ -137,6 +141,8 @@ export interface KindStep {
   far(at: Spot): number;
   /** Whether it may hurt someone: not while they are knocked out, just hurt, or at a fence puzzle. */
   may(player: Player): boolean;
+  /** Whether their blow has landed on their screen already, and only the news of it is still on its way here. Then it counts before a touch. */
+  strikes(player: Player): boolean;
   /** Whether someone is still where it goes after people, and not too far from its home. */
   keeps(player: Player): boolean;
   /** Whether no wall or tree stands between them. */

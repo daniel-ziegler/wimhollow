@@ -12,6 +12,7 @@ import { fedOf } from './fed';
 import { lureOf } from './lure';
 import { grudgesOf } from './grudges';
 import { QUICK } from './kinds/kind';
+import { alongThrow, endOf, type Thrown } from './kinds/thrown';
 import { blowOf, fullHealth, isWinding, kindOf, paceOf, type ImpKind } from './kinds';
 import { REMADE } from './kinds/remade';
 import { easeOut, roam, roomAt, wayRound } from './kinds/roomy';
@@ -97,6 +98,8 @@ export interface Imp {
   heavy?: number;
   /** What `heavy` was as it began what it does now. It stays so until that is over, so that nothing jumps and the ground shows the right moment. */
   held?: number | undefined;
+  /** The last throw by a hit, see kinds/thrown.ts. It goes that way until `isThrown` says no. */
+  thrown?: Thrown;
   /** Until when it moves slowly because it hit someone with a minty dish, see spices.ts. */
   numb?: number;
   /** It does nothing of its own, for looking at blows (situation.ts). */
@@ -165,6 +168,10 @@ export const gardensIn = (things: Iterable<Thing>): GardenSpot[] =>
   [...things].flatMap(t => { const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board); return garden ? [{ x: t.x, z: t.z, reach: reachOf(garden) }] : t.kind === 'cairns' ? [{ x: t.x, z: t.z, reach: CAIRNS_REACH }] : []; });
 
 const KEEP_TRAIL = 700;
+/** About how long ago people see enemies, for a hit that doesn't say it. */
+const SEEN_LATE = 130;
+/** Whether a hit still carries it along. */
+export const isThrown = (imp: Imp, now: number) => !!imp.thrown && now < imp.thrown.at + imp.thrown.ms;
 /** How near someone has to come to an imp for that, in tiles. */
 const TOUCH = 3.2;
 /** How far to each side of straight ahead someone sees, in radians. */
@@ -190,6 +197,8 @@ export class Imps {
     private readonly facing: (p: Player) => number,
     /** One enemy was thrown into another by this player. */
     private readonly bowl: (by: Player, imp: Imp, angle: number, hit: { damage: number; push: number }) => void,
+    /** See `strikes` in kinds/kind.ts. seen: the moment that people see now. */
+    private readonly strikes: (p: Player, seen: number) => boolean,
   ) {}
 
   /** Nobody goes after people in a safe home, except for those who were sent there, as in a raid. */
@@ -272,9 +281,17 @@ export class Imps {
 
   /** Where it was at a moment, for someone who saw it late. */
   static at(imp: Imp, when: number): { x: number; z: number } {
-    let best: { x: number; z: number } = imp, gap = Infinity;
-    for (const spot of imp.trail) if (Math.abs(spot.at - when) < gap) { best = spot; gap = Math.abs(spot.at - when); }
-    return best;
+    const { trail } = imp, next = trail.findIndex(spot => spot.at >= when);
+    if (next <= 0) return trail.at(next) ?? imp;
+    // Between two steps too: a fast one goes a third of a tile in each.
+    const a = trail[next - 1]!, b = trail[next]!, share = (when - a.at) / (b.at - a.at);
+    return { x: a.x + (b.x - a.x) * share, z: a.z + (b.z - a.z) * share };
+  }
+
+  /** The same for whoever threw it with a blow: they saw that the moment it landed, and so before the server knew. */
+  static seenBy(imp: Imp, who: number, when: number): { x: number; z: number } {
+    const { thrown } = imp;
+    return thrown?.by === who && when >= thrown.saw && when < thrown.at + thrown.ms ? alongThrow(thrown.from, thrown.to, (when - thrown.saw) / thrown.ms) : Imps.at(imp, when);
   }
 
   /** It goes for someone who didn't hit it. Returns whether that is news to it. */
@@ -286,7 +303,7 @@ export class Imps {
   }
 
   /** Someone hit it. `angle` is the way it is pushed. */
-  strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean }, far = false) {
+  strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean; soft?: boolean }, far = false, /** Who, where they saw it, and at which moment. */ saw: { by: number; x?: number; z?: number; when?: number } = { by: 0 }) {
     const own = kindOf(imp), blow = { ...hit, far };
     imp.hp = Math.max(0, imp.hp - (own.takes?.(imp, angle, blow) ?? hit.damage));
     imp.row++;
@@ -296,6 +313,16 @@ export class Imps {
     const drag = !dead && hit.drag;
     if (drag && imp.state === 'stunned') { imp.vx = Math.sin(angle) * hit.push * 1.5; imp.vz = Math.cos(angle) * hit.push * 1.5; }
     if (!dead && imp.state === 'stunned') return;
+    if (own.thrown) {
+      const { now, land } = this.adventure, goes = own.thrown(hit), when = saw.when ?? now - SEEN_LATE, from = saw.x === undefined || saw.z === undefined ? Imps.at(imp, when) : { x: saw.x, z: saw.z };
+      if (goes) {
+        const { x, z, short } = endOf(land, from, angle, goes.tiles);
+        imp.thrown = { ...goes, from, to: { x, z }, at: now, by: saw.by, saw: when, short, met: new Set() };
+      }
+      const next = dead ? 'dead' : goes ? own.struck?.(imp, angle, imp.state, blow, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? 'hurt' : imp.state === 'idle' ? 'chase' : true;
+      if (next !== true) { imp.barrier = null; this.set(imp, next); }
+      return;
+    }
     const tough = !dead && (own.steady?.(imp) || !drag && imp.mad && imp.state !== 'tired');
     const push = hit.still ? 0 : dead ? own.killPush : drag ? hit.push : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
     const reacts = reactsOf(imp.kind), { pushed = 1, slips = 0 } = own.power ?? {}, goes = push * (dead ? reacts.flies : drag ? 1 : reacts.push * pushed);
@@ -329,7 +356,7 @@ export class Imps {
     const { now } = this.adventure;
     if (imp.state === 'dead' || imp.state === 'sprout' || now < (rests === undefined ? imp.stun.again : imp.stun.over + rests)) return false;
     imp.stun = { ms, again: now + ms + STUN_AGAIN, over: now + ms };
-    imp.vx = imp.vz = 0; imp.barrier = null;
+    imp.vx = imp.vz = 0; imp.barrier = null; imp.thrown = undefined;
     this.set(imp, 'stunned');
     return true;
   }
@@ -348,7 +375,13 @@ export class Imps {
       holdTurn(imp, was, STEP, this.target(imp), this.comesRound.delete(imp));
       // What throws it back does so as far as ever.
       const pace = imp.state === 'hurt' || imp.state === 'dead' || imp.state === 'stunned' ? 1 : Math.min(imp.slowed ?? 1, this.adventure.now < (imp.numb ?? 0) ? SPICE.minty.keeps : 1);
-      this.move(imp, imp.vx * STEP * pace, imp.vz * STEP * pace);
+      if (imp.thrown && isThrown(imp, this.adventure.now)) {
+        // Straight to where it ends, also from a little further on, where it was by the time the server heard of the blow.
+        const { at, ms, to } = imp.thrown, left = 1 - (this.adventure.now - at) / ms, share = 1 - (Math.max(0, left - STEP_MS / ms) / left) ** 2;
+        imp.vx = (to.x - imp.x) * share / STEP; imp.vz = (to.z - imp.z) * share / STEP;
+        this.move(imp, imp.vx * STEP, imp.vz * STEP);
+        if (left <= STEP_MS / ms) imp.vx = imp.vz = 0;
+      } else this.move(imp, imp.vx * STEP * pace, imp.vz * STEP * pace);
       if (imp.state !== 'dead' && imp.state !== 'pounce' && imp.state !== 'scoot' && imp.state !== 'sprout' && imp.state !== 'slash') this.giveWay(imp);
       const { now } = this.adventure;
       imp.trail.push({ at: now, x: imp.x, z: imp.z });
@@ -521,7 +554,7 @@ export class Imps {
       const { adventure } = this, quick = power?.speed ?? 1, seen = this.target(imp), who = seen && (far(imp, seen) <= lose || this.minds(imp, seen)) ? seen : null;
       if (own.think(imp, {
         adventure, t, who, goal, quick, size: power?.size ?? 1, reach: power?.reach ?? 1, haste: (power?.haste ?? 1) * ((isWinding(imp.state) ? imp.held : imp.heavy) ?? 1), full: fullHealth(own, imp, adventure.gear), go: (speed, angle) => go(speed * quick, angle), slow, turn, to, set: state => { if (!this.waits(imp, state)) this.set(imp, state); }, far: at => far(imp, at),
-        may: p => this.canFight(imp, p), keeps: p => this.keeps(imp, p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, blow: damage => blowOf(own, damage, adventure.gear),
+        may: p => this.canFight(imp, p), strikes: p => this.strikes(p, now - SEEN_LATE), keeps: p => this.keeps(imp, p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, blow: damage => blowOf(own, damage, adventure.gear),
         hurt: (p, damage, push) => this.hurt(p, imp, blowOf(own, damage, adventure.gear), to(p), push),
         kin: this.kin(imp), split: form => this.split(imp, form), leave: () => { this.all.delete(imp.id); },
         others: [...this.all.values()].filter(o => o !== imp), wide: other => kindOf(other).target,
