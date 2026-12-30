@@ -1,5 +1,5 @@
 // The spirits that live in the rare trees: a small round one with a tuft of leaves, in the colors of its tree. rules/features/chopping.ts says when it gets away.
-// From the first blow on, the tree fades: its leaves turn into light one after the other, and the spirit leans out beside the trunk and looks on. Whoever is quick enough gets the wood from it as a gift. Otherwise it giggles, and off it goes with its tree to somewhere else. It never hurts.
+// From the first blow on, the tree fades: its leaves turn into light one after the other, and the spirit leans out beside the trunk and looks on. Whoever is quick enough gets the wood from it as a gift. Otherwise it giggles, and is gone with its tree. It never hurts.
 import * as THREE from 'three';
 import { RARE_WOODS, type RareWood } from '../../rules/chopping';
 import { clamp, out3, smooth } from '../../rules/numbers';
@@ -13,13 +13,11 @@ import { bare, join, leaf, part, put } from '../view/shapes';
 export const SPIRIT = { comes: 380, goes: 420 } as const;
 /** From when a tree gets away, in milliseconds. laughs: so long its spirit giggles beside it, while the tree turns into light. ends: it is out of sight. */
 export const FLIGHT = { laughs: 750, ends: 2000 } as const;
-/** From the last blow until the tree gives, in milliseconds. leaps: the spirit is in front. gives: the first thing comes out of its hands. sleeps: the tree begins to grow small. ends: it is asleep. */
-export const GIFT = { leaps: 420, gives: 620, sleeps: 1500, ends: 2500 } as const;
+/** From the last blow until the tree gives, in milliseconds. leaps: the spirit is in front. gives: the first thing comes out of its hands. goes: the tree and its spirit begin to go. ends: they are gone. */
+export const GIFT = { leaps: 420, gives: 620, goes: 1500, ends: 2500 } as const;
 
 const FLAT = Math.hypot(TO_CAMERA.x, TO_CAMERA.z), FRONT = Math.atan2(TO_CAMERA.x, TO_CAMERA.z), DOWN = { x: TO_CAMERA.x / FLAT, z: TO_CAMERA.z / FLAT };
 const UP = new THREE.Vector3(0, 1, 0);
-/** A leaf of light on the way to where a tree went. */
-export interface Mote { wood: RareWood; at: THREE.Vector3; dir: THREE.Vector3; size: number }
 /** Its skin, its cheeks and the light in its hands. */
 const COLORS: Readonly<Record<RareWood, { skin: number; cheek: number; light: number }>> = {
   golden: { skin: 0xffeab0, cheek: 0xf5a86a, light: 0xfff3c0 }, moon: { skin: 0xe9f0ff, cheek: 0xe3a6d0, light: 0xdff4ff }, ember: { skin: 0xffd2a6, cheek: 0xf0705c, light: 0xffe0a0 },
@@ -47,21 +45,21 @@ export interface Spirit { readonly side: 1 | -1; readonly from: number; leaves: 
 export const spiritAt = (now: number, side: 1 | -1): Spirit => ({ side, from: now, leaves: null });
 export const isIn = (s: Spirit, now: number) => s.leaves !== null && now > s.leaves + SPIRIT.goes;
 
-/** A tree as far as its spirit cares. high: of the cut over the ground. r: how thick the trunk is there. faded: how far it has faded, from 0 to 1. gives: since when it hands over its wood. flees: since when it gets away, and the way there, one tile long. */
-export interface Home { x: number; y: number; z: number; r: number; high: number; wood: RareWood; spirit: Spirit | null; faded: number; gives: number | null; flees: { since: number; dir: { x: number; z: number } } | null }
+/** A tree as far as its spirit cares. high: of the cut over the ground. r: how thick the trunk is there. faded: how far it has faded, from 0 to 1. gives: since when it hands over its wood. flees: since when it gets away. */
+export interface Home { x: number; y: number; z: number; r: number; high: number; wood: RareWood; spirit: Spirit | null; faded: number; gives: number | null; flees: number | null }
 /** Where its middle is. */
 export function placeOf(home: Home & { spirit: Spirit }, now: number): { at: THREE.Vector3; size: number; turn: number; hands: number } {
   const { x, y, z, r, high, spirit: s, gives, flees, faded } = home, across = (u: number, v: number, up: number) => new THREE.Vector3(x + DOWN.z * u + DOWN.x * v, y + up, z - DOWN.x * u + DOWN.z * v);
   const inside = across(0, 0, high + 1.35), out = across(s.side * (r + 0.5), r + 0.3, high + 1.3 + 0.05 * Math.sin(now / 480)), here = out3(clamp((now - s.from) / SPIRIT.comes));
   if (gives !== null) {
-    const t = now - gives, leap = clamp(t / GIFT.leaps), front = across(0, r + 1, high + 0.75 + 0.06 * Math.sin(now / 200)), back = smooth(clamp((t - GIFT.sleeps) / (GIFT.ends - GIFT.sleeps - 250)));
+    const t = now - gives, leap = clamp(t / GIFT.leaps), front = across(0, r + 1, high + 0.75 + 0.06 * Math.sin(now / 200)), back = smooth(clamp((t - GIFT.goes) / (GIFT.ends - GIFT.goes - 250)));
     const at = out.lerp(front, smooth(leap)); at.y += Math.sin(leap * Math.PI) * 0.7; at.lerp(across(0, 0, high + 0.5), back);
     return { at, size: (1 + 0.25 * leap) * (1 - back), turn: leap < 1 ? smooth(leap) * Math.PI * 2 : 0.16 * Math.sin(t / 130) * (1 - back), hands: 1 };
   }
-  if (flees) {
-    // It giggles, and then it is off with a leap, in the direction where its tree is next.
-    const t = now - flees.since, off = clamp((t - FLIGHT.laughs) / (FLIGHT.ends - FLIGHT.laughs)), far = 16 * off * off;
-    const at = out; at.y += t < FLIGHT.laughs ? 0.08 * Math.abs(Math.sin(t / 95)) : 5 * Math.sin(Math.min(1, off * 1.2) * Math.PI / 2); at.x += flees.dir.x * far; at.z += flees.dir.z * far;
+  if (flees !== null) {
+    // It giggles, and then it is off straight up. Nobody may see where to.
+    const t = now - flees, off = clamp((t - FLIGHT.laughs) / (FLIGHT.ends - FLIGHT.laughs));
+    const at = out; at.y += t < FLIGHT.laughs ? 0.08 * Math.abs(Math.sin(t / 95)) : 5 * Math.sin(Math.min(1, off * 1.2) * Math.PI / 2);
     return { at, size: 1.1 * (1 - smooth(clamp((off - 0.75) / 0.25))), turn: t < FLIGHT.laughs ? 0.15 * Math.sin(t / 75) : 0, hands: 1 };
   }
   // The further the tree has faded, the more it bounces with joy.
@@ -78,19 +76,19 @@ export class Spirits {
     if (!own) { this.made.set(wood, own = { calm: new Batch(body(wood, false), true), glad: new Batch(body(wood, true), true), hand: new Batch(handOf(wood), true), light: new Batch(lightOf(wood), true) }); this.group.add(...Object.values(own).map(b => b.group)); }
     return own;
   }
-  /** The leaves of a tree that fades turn into light and float up, and the last ones fly along with its spirit. */
+  /** The leaves of a tree that fades turn into light and float up, and the last ones go up with its spirit. */
   private rises({ x, y, z, faded, flees }: Home, light: THREE.Matrix4[], now: number) {
-    if (faded <= 0 || flees && now > flees.since + FLIGHT.ends) return;
-    const many = flees ? 14 : Math.ceil(3 + 9 * faded), off = flees ? clamp((now - flees.since - FLIGHT.laughs) / (FLIGHT.ends - FLIGHT.laughs)) : 0;
+    if (faded <= 0 || flees !== null && now > flees + FLIGHT.ends) return;
+    const many = flees !== null ? 14 : Math.ceil(3 + 9 * faded), off = flees !== null ? clamp((now - flees - FLIGHT.laughs) / (FLIGHT.ends - FLIGHT.laughs)) : 0;
     for (let i = 0; i < many; i++) {
-      const k = (now / 2100 + i * 0.618) % 1, a = i * 2.4 + 0.3 * Math.sin(now / 700 + i), out = 1.2 + 1.3 * ((i * 0.37) % 1), late = clamp(off * 1.35 - (i % 5) * 0.08), far = 16 * late * late;
-      const at = new THREE.Vector3(x + Math.sin(a) * out * (1 - 0.6 * late) + (flees?.dir.x ?? 0) * far, y + 3.2 + (i % 4) * 0.9 + 1.8 * k - 1.5 * late, z + Math.cos(a) * out * (1 - 0.6 * late) + (flees?.dir.z ?? 0) * far).addScaledVector(TO_CAMERA, 1.5);
-      const dir = late > 0.05 && flees ? new THREE.Vector3(flees.dir.x, 0.15, flees.dir.z).normalize() : new THREE.Vector3(0.5 * Math.sin(now / 500 + i * 2), 1, 0.5 * Math.cos(now / 430 + i)).normalize();
-      light.push(new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromUnitVectors(UP, dir), new THREE.Vector3().setScalar((flees ? 0.7 : 0.5) * Math.sin(Math.PI * k) ** 0.6 * (1 - smooth(clamp((late - 0.8) / 0.2))) + 0.001)));
+      const k = (now / 2100 + i * 0.618) % 1, a = i * 2.4 + 0.3 * Math.sin(now / 700 + i), out = 1.2 + 1.3 * ((i * 0.37) % 1), late = clamp(off * 1.35 - (i % 5) * 0.08);
+      const at = new THREE.Vector3(x + Math.sin(a) * out * (1 - 0.6 * late), y + 3.2 + (i % 4) * 0.9 + 1.8 * k + 4 * late * late, z + Math.cos(a) * out * (1 - 0.6 * late)).addScaledVector(TO_CAMERA, 1.5);
+      const dir = new THREE.Vector3(0.5 * Math.sin(now / 500 + i * 2), 1, 0.5 * Math.cos(now / 430 + i)).normalize();
+      light.push(new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromUnitVectors(UP, dir), new THREE.Vector3().setScalar((flees !== null ? 0.7 : 0.5) * Math.sin(Math.PI * k) ** 0.6 * (1 - smooth(clamp((late - 0.8) / 0.2))) + 0.001)));
     }
   }
-  draw(homes: readonly Home[], trail: readonly Mote[], now: number) {
-    if (!homes.length && !trail.length && !this.made.size) return;
+  draw(homes: readonly Home[], now: number) {
+    if (!homes.length && !this.made.size) return;
     const places = Object.fromEntries(RARE_WOODS.map(w => [w, { calm: [], glad: [], hand: [], light: [] }])) as unknown as Record<RareWood, Record<'calm' | 'glad' | 'hand' | 'light', THREE.Matrix4[]>>;
     for (const home of homes) {
       const { spirit, wood, gives, flees } = home, own = places[wood];
@@ -99,11 +97,10 @@ export class Spirits {
       const { at, size, turn, hands } = placeOf({ ...home, spirit }, now); if (size < 0.03) continue;
       // It looks up at whoever looks down on it.
       const spins = gives !== null && now - gives < GIFT.leaps, way = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.42, FRONT + (spins ? turn : 0), spins ? 0 : turn, 'YXZ')), whole = new THREE.Matrix4().compose(at, way, new THREE.Vector3().setScalar(size));
-      own[gives !== null || flees ? 'glad' : 'calm'].push(whole);
-      const lifts = gives !== null || flees ? 0.2 : 0.14 * hands, near = gives !== null || flees ? 0.31 : 0.29;
+      own[gives !== null || flees !== null ? 'glad' : 'calm'].push(whole);
+      const lifts = gives !== null || flees !== null ? 0.2 : 0.14 * hands, near = gives !== null || flees !== null ? 0.31 : 0.29;
       for (const k of [-1, 1]) own.hand.push(whole.clone().multiply(new THREE.Matrix4().makeTranslation(k * near, -0.1 + lifts, 0.14)));
     }
-    for (const { wood, at, dir, size } of trail) places[wood].light.push(new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromUnitVectors(UP, dir), new THREE.Vector3().setScalar(size)));
-    for (const [wood, own] of [...RARE_WOODS.filter(w => homes.some(h => h.wood === w) || trail.some(t => t.wood === w) || this.made.has(w))].map(w => [w, this.of(w)] as const)) for (const key of ['calm', 'glad', 'hand', 'light'] as const) own[key].place(places[wood][key]);
+    for (const [wood, own] of [...RARE_WOODS.filter(w => homes.some(h => h.wood === w) || this.made.has(w))].map(w => [w, this.of(w)] as const)) for (const key of ['calm', 'glad', 'hand', 'light'] as const) own[key].place(places[wood][key]);
   }
 }
