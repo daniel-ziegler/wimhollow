@@ -1,4 +1,4 @@
-// How the Barkguard looks: an old round stump on root feet that holds a great curved shield of bark in front of it with both arms. Only its eyes look over the top.
+// How the Barkguard looks: a crooked old tree with a crown of autumn leaves, a long nose of a twig and bushy brows, that hides behind the round door of somebody's house.
 // Its back is open: pale soft wood with rings, and mushrooms that glow there, so that everyone sees where to hit it.
 import * as THREE from 'three';
 import type { Core } from './cores';
@@ -13,8 +13,8 @@ import { ball, Beast, faceOn, join, lathe, O, part, past, put, TAU, type P } fro
 import type { Strip } from './figures';
 import { reactsFor, whiteAt } from './reacts';
 
-const BODY = 0xdca873, BARKS = 0x8a5f42, DARK = 0x6a4632, PLANK = 0x9c6c48, RIM = 0x5a3a2c, WOOD = 0xfbe4b8, RING = 0xe8b478, GLOW = 0xff9a5a, CAP = 0xf2703f, SPOTS = 0xfff0c8, LEAF = 0xe0a03a, BROW = 0x54341f, BLUSH = 0xd98a62;
-const HEAD: Egg = { at: [0, 0.92, 0], size: [0.42, 0.36, 0.4] };
+const DOOR = 0x3f8f9c, DOOR2 = 0x347e8c, BRASS = 0xf0c050, LEAVES = [0xe8793a, 0xf0a040, 0xd8582f] as const, BODY = 0xdca873, BARKS = 0x8a5f42, DARK = 0x6a4632, PLANK = 0x9c6c48, RIM = 0x5a3a2c, WOOD = 0xfbe4b8, RING = 0xe8b478, GLOW = 0xff9a5a, CAP = 0xf2703f, SPOTS = 0xfff0c8, BROW = 0x54341f, BLUSH = 0xd98a62;
+const HEAD: Egg = { at: [0, 0.93, 0.07], size: [0.36, 0.32, 0.36] };
 type Look = 'calm' | 'cross' | 'ouch';
 /** Where the shield stands, so far ahead of its middle. It leans over there. */
 const FOOT = 0.55;
@@ -24,12 +24,18 @@ const bent = (a: number, y: number, r = 0.66): P => [Math.sin(a) * r, y, Math.co
 
 function shapes() {
   const body = new Model(), foot = new Model(), arm = new Model(), shield = new Model();
-  body.add(lathe([[0.36, 0.12], [0.45, 0.2], [0.43, 0.5], [0.4, 0.9]], 11), BODY); body.parts.push(even(part(put(ball(22, 16), HEAD.at, O, HEAD.size), BODY), 0.4));
-  // Bark is left only around its foot.
-  for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; body.add(petal(5, 5), i % 2 ? DARK : BARKS, [Math.sin(a) * 0.4, 0.1, Math.cos(a) * 0.39], [Math.cos(a) * 0.12, 0, -Math.sin(a) * 0.12], [0.16, 0.26 + 0.07 * (i % 3), 0.09]); }
-  // Jagged wood around the top, and leaves of autumn.
-  for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; body.add(new THREE.ConeGeometry(0.1, 0.24 + 0.08 * (i % 3), 5), i % 2 ? DARK : BARKS, [Math.sin(a) * 0.27, 1.22 + 0.03 * (i % 3), Math.cos(a) * 0.25], [Math.cos(a) * 0.25, 0, -Math.sin(a) * 0.25]); }
-  for (const [x, turn] of [[0.12, -0.5], [-0.06, 0.4], [0.02, 0]] as const) body.add(petal(6, 6), LEAF, [x, 1.28, -0.04], [0.2, x * 5, turn], [0.085, 0.27, 0.03]);
+  // A trunk that spreads into roots, with a paler face where the bark is gone.
+  body.add(lathe([[0.5, 0.06], [0.42, 0.16], [0.37, 0.4], [0.35, 0.72], [0.35, 1.0], [0.33, 1.24], [0.2, 1.36], [0, 1.37]], 11), BARKS); body.parts.push(even(part(put(ball(22, 16), HEAD.at, O, HEAD.size), BODY), 0.4));
+  for (let i = 0; i < 9; i++) { const a = 0.95 + i / 8 * (TAU - 1.9), back = Math.abs(a - Math.PI) < 0.85; body.add(petal(5, 6), i % 2 ? DARK : PLANK, [Math.sin(a) * 0.4, back ? 1.0 : 0.12, Math.cos(a) * 0.38], [-Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05], [0.085, back ? 0.3 : 1.12, 0.06]); }
+  // Its nose is a twig with a leaf on it, and its brows are moss.
+  body.add(tube([[0, 0.95, 0.4], [0.01, 0.95, 0.53], [0.04, 1.0, 0.66]], t => 0.055 - 0.022 * t, 8, 7), DARK).add(petal(6, 6), LEAVES[1], [0.03, 1.02, 0.6], [0.3, 0.4, -0.7], [0.045, 0.17, 0.02]);
+  for (const x of [-1, 1]) for (const [k, turn] of [[0.07, 1.2], [0.15, 1.45], [0.23, 1.8]] as const) body.add(petal(5, 5), DARK, [x * k, 1.21, 0.36 - k * 0.35], [0.3, 0, -x * turn], [0.045, 0.15, 0.04]);
+  // Three clumps of leaves on crooked branches, the largest to one side.
+  for (const [x, y, z, r, n] of [[-0.36, 1.62, -0.06, 0.33, 34], [0.4, 1.5, -0.08, 0.23, 22], [0.08, 1.76, -0.14, 0.25, 24]] as const) {
+    body.add(tube([[x * 0.35, 1.2, z * 0.5], [x * 0.85, 1.34, z], [x, y - 0.1, z]], t => 0.085 - 0.04 * t, 9, 7), DARK).add(ball(12, 9), LEAVES[2], [x, y, z], O, [r * 0.86, r * 0.78, r * 0.86]);
+    for (let i = 0; i < n; i++) { const up = Math.asin(1 - 1.75 * (i + 0.5) / n), a = i * 2.4, c = Math.cos(up); body.in([x + Math.sin(a) * c * r * 0.72, y + Math.sin(up) * r * 0.64, z + Math.cos(a) * c * r * 0.72], [Math.PI / 2 - up + 0.45, a, 0], () => body.add(petal(5, 5), LEAVES[up > 0.45 ? 1 : i % 3 ? 0 : 2], O, O, [0.085, 0.2, 0.035])); }
+  }
+  for (const [r, z] of [[0.13, -0.466], [0.225, -0.436]] as const) body.mark(new THREE.TorusGeometry(r, 0.016, 5, 22), RING, [0, 0.62, z], [0.05, 0, 0], [1, 1.18, 1]);
   // Its soft back: a pale oval with rings in it.
   ([[1, WOOD], [0.76, RING], [0.66, WOOD], [0.44, RING], [0.32, WOOD]] as const).forEach(([k, color], i) => body[i ? 'mark' : 'add'](ball(20, 14), color, [0, 0.62, -0.3 - 0.018 * i], [0.05, 0, 0], [0.34 * k, 0.4 * k, 0.17]));
   for (const [x, y, s, lean] of [[0.2, 0.42, 1, 0.5], [-0.18, 0.55, 1.25, -0.45], [0.1, 0.82, 0.85, 0.25], [-0.05, 0.33, 0.75, -0.1]] as const) body.in([x, y, -0.43], [-1.05, lean, 0], () => {
@@ -39,13 +45,17 @@ function shapes() {
   for (const a of [-0.5, 0, 0.5]) foot.add(tube([[0, 0.17, 0], [Math.sin(a) * 0.1, 0.1, Math.cos(a) * 0.12], [Math.sin(a) * 0.17, 0.02, Math.cos(a) * 0.23]], t => 0.095 - 0.06 * t, 7, 7), DARK);
   // An arm is one tile long here, and stretched from its shoulder to the shield.
   arm.add(tube([O, [0.05, -0.05, 0.5], [0, 0, 1]], t => 0.085 - 0.02 * t, 10, 8), DARK);
-  // Seven thick planks, higher in the middle, with a rim of roots, two bands and a knot like an eye.
+  // A round door: seven painted planks in a frame of wood, two iron bands from its hinges, a small window and a ring to knock with.
+  const top = (a: number) => 0.56 + 0.44 * Math.sqrt(Math.max(0, 1 - (a / 1.08) ** 2));
   for (let i = 0; i < 7; i++) {
-    const a = (i - 3) * 0.3, high = 0.94 - 0.07 * Math.abs(i - 3), low = 0.1 + 0.035 * Math.abs(i - 3), [x, , z] = bent(a, 0);
-    shield.in([x, 0, z], [0, a, 0], () => { shield.add(new THREE.BoxGeometry(0.21, high - low, 0.11).translate(0, (high + low) / 2, 0), i % 2 ? PLANK : BARKS); shield.add(new THREE.ConeGeometry(0.142, 0.13, 4).rotateY(Math.PI / 4), i % 2 ? PLANK : BARKS, [0, high + 0.055, 0], O, [1, 1, 0.62]); for (const k of [-0.035, 0.04]) shield.mark(new THREE.BoxGeometry(0.014, (high - low) * 0.55, 0.01), RIM, [k, low + (high - low) * (k > 0 ? 0.62 : 0.4), 0.057]); });
+    const a = (i - 3) * 0.29, high = top(Math.abs(a) - 0.06), low = 0.07, [x, , z] = bent(a, 0);
+    shield.in([x, 0, z], [0, a, 0], () => { shield.add(new THREE.BoxGeometry(0.2, high - low, 0.1).translate(0, (high + low) / 2, 0), i % 2 ? DOOR2 : DOOR); for (const k of [-0.03, 0.045]) shield.mark(new THREE.BoxGeometry(0.012, (high - low) * 0.3, 0.01), RIM, [k, low + (high - low) * (k > 0 ? 0.24 : 0.5), 0.052]); });
   }
-  for (const y of [0.27, 0.68]) shield.add(tube(Array.from({ length: 9 }, (_, i) => bent((i - 4) * 0.245, y + 0.02 * Math.sin(i * 2), 0.73)), () => 0.042, 22, 7), RIM);
-  shield.add(ball(16, 10), DARK, bent(0, 0.46, 0.73), O, [0.17, 0.19, 0.08]).mark(ball(14, 9), WOOD, bent(0, 0.46, 0.765), O, [0.12, 0.14, 0.065]).mark(ball(12, 8), RING, bent(0, 0.46, 0.79), O, [0.075, 0.09, 0.055]).mark(ball(10, 7), RIM, bent(0, 0.46, 0.81), O, [0.035, 0.05, 0.045]);
+  shield.add(tube([[-1.06, 0.05], [-1.08, 0.3], [-1.07, 0.56], [-0.93, 0.8], [-0.62, 0.96], [-0.3, 1.02], [0, 1.04], [0.3, 1.02], [0.62, 0.96], [0.93, 0.8], [1.07, 0.56], [1.08, 0.3], [1.06, 0.05]].map(([a, y]) => bent(a!, y!, 0.68)), () => 0.062, 44, 8), PLANK);
+  for (const y of [0.24, 0.62]) shield.add(tube(Array.from({ length: 7 }, (_, i) => bent(-1 + i * 0.235, y, 0.725)), t => 0.036 - 0.012 * t, 18, 7), RIM).add(ball(8, 6), RIM, bent(0.44, y, 0.72), O, [0.055, 0.055, 0.03]);
+  shield.add(new THREE.CylinderGeometry(0.115, 0.115, 0.05, 16), PLANK, bent(0, 0.79, 0.71), [Math.PI / 2, 0, 0]).mark(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 16), WOOD, bent(0, 0.79, 0.72), [Math.PI / 2, 0, 0]);
+  for (const turn of [0, Math.PI / 2]) shield.add(new THREE.BoxGeometry(0.17, 0.02, 0.02), PLANK, bent(0, 0.79, 0.75), [0, 0, turn]);
+  shield.add(ball(10, 8), BRASS, bent(0.62, 0.45, 0.73), O, 0.05).add(new THREE.TorusGeometry(0.075, 0.018, 7, 18), BRASS, bent(0.62, 0.38, 0.76), [0.1, 0.62, 0]);
   const face = (look: Look) => join(faceOn(HEAD, look, { apart: 0.15, eyes: 0.17, w: 0.085, h: 0.095, brow: BROW, blush: BLUSH, cheek: [0.27, 0.08, 0.045] }));
   return { body: join(body.parts), foot: join(foot.parts), arm: join(arm.parts), shield: join(shield.parts), faces: Object.fromEntries(LOOKS.map(l => [l, face(l)])) as Record<Look, THREE.BufferGeometry> };
 }
@@ -99,7 +109,8 @@ export class BarkguardFigure extends Beast {
     this.feet.forEach((f, i) => { const w = Math.sin(this.stride + (i === 0 || i === 3 ? 0 : Math.PI)) * go; f.position.y = Math.max(0, w) * 0.09; f.position.z = (i < 2 ? 0.1 : -0.2) + 0.09 * w; });
     const seen: Look = look === 'ouch' || sinceHit < 0.16 ? 'ouch' : look;
     for (const name of LOOKS) this.faces[name].visible = name === seen;
-    this.light(whiteAt(imp, sinceHit), hot);
+    // Only half white, because the whole of it is one light color then.
+    this.light(Math.min(0.55, whiteAt(imp, now)), hot);
   }
 }
 /** The fan in front of it that its shield comes down on, and the way that it runs. */

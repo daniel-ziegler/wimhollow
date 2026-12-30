@@ -435,6 +435,37 @@ const hoist = (): Shape[] => {
     ...([[-0.14, 0.06, 0], [0.15, 0, 1], [0, -0.16, 2]] as const).map(([x, z, i]) => part(ball(0.17), [corals[2], golds[1], leaves[2]][i]!, 1.86 + x, 2.56, 0.5 + z)), ...lantern(-0.86, 3.5, 0.72),
   ];
 };
+/** A rope on the ground around the winch, between pegs with small flags. As wide as RING in rules/features/isles/ideas.ts. */
+const windRing = (): Shape[] => {
+  const wide = 4.6, pegs = 12, at = (i: number, r = wide) => { const a = (i + 0.5) / pegs * Math.PI * 2; return [Math.sin(a) * r, Math.cos(a) * r] as const; };
+  return Array.from({ length: pegs }, (_, i) => {
+    const [x, z] = at(i), [nx, nz] = at(i + 1), a = Math.atan2(x, z), mx = (x + nx) / 2 * 1.02, mz = (z + nz) / 2 * 1.02;
+    const rope = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(x, 0.42, z), V(mx, 0.2, mz), V(nx, 0.42, nz)]), 10, 0.035, 6);
+    return [
+      pole(V(x, 0, z), V(x * 1.01, 0.56, z * 1.01), 0.075, woods[1 + i % 2]!), part(ball(0.095), golds[1], x * 1.01, 0.58, z * 1.01), part(rope, golds[0]), part(boulder(0.13, i % 6 + 1), stones[2 + i % 3]!, x + Math.cos(a) * 0.17, 0.03, z - Math.sin(a) * 0.17),
+      ...(i % 2 ? [] : [put(part(new THREE.ConeGeometry(0.12, 0.26, 3).rotateX(Math.PI).scale(1, 1, 0.25), i % 4 ? teals[2] : corals[2]), [mx, 0.13, mz], [0, Math.atan2(mx, mz), 0])]),
+    ];
+  }).flat();
+};
+/** The chest that they are after, so far out of the water: 0 not at all, 3 all of it. */
+const pool = (step: 0 | 1 | 2 | 3): Shape[] => {
+  const y = [-9, -0.42, 0, 0.62][step]!, tilt = [0, 0.16, -0.1, 0.05][step]!, whole = (g: Shape, x = 0, up = 0, z = 0) => { g.translate(x, up, z); return put(g, [0, y, 0], [0, 0.18, tilt]); };
+  const wet = (r: number, color: number, up: number) => bare(part(new THREE.CircleGeometry(r, 30).rotateX(-Math.PI / 2), color, 0, up, 0));
+  return [
+    // The rim, of stones that don't match.
+    ...Array.from({ length: 15 }, (_, i) => { const a = i / 15 * Math.PI * 2, big = 0.25 + 0.07 * Math.abs(Math.sin(i * 1.9)); return part(boulder(big, i % 6 + 1), stones[1 + i % 4]!, Math.sin(a) * 1.42, 0.08, Math.cos(a) * 1.42); }),
+    ...[0.9, 3.3, 5.2].map(a => put(part(leaf(0.5, 0.2, 0.12), leaves[2]), [Math.sin(a) * 1.6, 0.1, Math.cos(a) * 1.6], [0.9, a, 0])),
+    wet(1.34, teals[0], 0.1), wet(1.02, teals[1], 0.115), ...(step ? [bare(part(new THREE.RingGeometry(0.86, 0.95, 28).rotateX(-Math.PI / 2), teals[3], 0, 0.13, 0))] : [[-0.4, 0.2, 0.1], [0.3, -0.3, 0.07], [0.1, 0.45, 0.08]].map(([x, z, r]) => part(ball(r!), teals[3], x, 0.14, z))),
+    ...(!step ? [] : [
+      whole(part(block(1.24, 0.56, 0.78, 0.07), woods[2]), 0, 0.28), whole(part(new THREE.CylinderGeometry(0.4, 0.4, 1.26, 18, 1, false, -Math.PI / 2, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.8, 1), corals[1]), 0, 0.56),
+      ...[-0.44, 0.44].map(x => whole(part(block(0.13, 0.6, 0.84, 0.03), golds[1]), x, 0.28)), ...[-0.44, 0.44].map(x => whole(part(torus(0.4, 0.055, 6, 16, Math.PI).rotateY(Math.PI / 2).scale(1, 0.84, 1), golds[1]), x, 0.56)),
+      whole(part(block(0.26, 0.28, 0.1, 0.04), golds[2]), 0, 0.5, 0.42), whole(part(ball(0.055), plums[0]), 0, 0.5, 0.48),
+      // Water plants that came up with it, and the ropes it hangs on.
+      ...[-0.3, 0.12, 0.5].map((x, i) => { const g = part(leaf(0.5, 0.14, 0.1), leaves[1 + i % 2]!); g.rotateX(2.5); return whole(g, x, 0.8 - i * 0.06, 0.34); }),
+      ...[-0.44, 0.44].map(x => pole(V(x, y + 0.9, 0), V(0, 3.1, 0), 0.03, golds[0])),
+    ]),
+  ];
+};
 /** A long cloth with the imps' face, hung up in front of the rock. */
 const cliffCloth = (): Shape[] => {
   const cloth = (wide: number, top: number, low: number, point: number, color: number, z: number) => { const g = new THREE.Shape([[-wide, top], [wide, top], [wide * 0.96, low], [wide * 0.5, low - point], [0, low], [-wide * 0.5, low - point], [-wide * 0.96, low]].map(([x, y]) => new THREE.Vector2(x, y))); return part(new THREE.ExtrudeGeometry(g, { depth: 0.03, bevelEnabled: false }), color, 0, 0, z); };
@@ -535,6 +566,7 @@ export const ISLE_SHAPES = {
   pierlamp: () => ({ solid: pierLamp(), glow: [part(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 8), golds[2], LAMP_AT.x, LAMP_AT.y, LAMP_AT.z)] }),
   flowerbed: () => ({ solid: flowerBed() }), flowerarch: () => ({ solid: flowerArch() }), honeysign: () => ({ solid: honeySign() }), honeypress: () => ({ solid: honeyPress() }), honeytree: () => ({ solid: honeyTree() }),
   deadwood: () => ({ solid: deadWood() }), drygrass: () => ({ solid: dryGrass() }), ramp: () => ({ solid: [...ramp(), ...besideStairs(leaves[2])] }), denmouth: () => ({ solid: denMouth() }),
+  windring: () => ({ solid: windRing() }), pool0: () => ({ solid: pool(0) }), pool1: () => ({ solid: pool(1) }), pool2: () => ({ solid: pool(2) }), pool3: () => ({ solid: pool(3) }),
   callhorn: () => ({ solid: callHorn() }), capsign: () => ({ solid: capSign() }), capgate: () => ({ solid: capGate() }), dancering: () => ({ solid: danceRing() }), feasttable: () => ({ solid: feastTable() }), toadseat: () => ({ solid: domed(0, 0, 0, 0.42, 0.26, corals[2]) }), petalthrone: () => ({ solid: petalThrone() }),
   bigcap: () => ({ solid: [...domed(0, 0, 0, 1.15, 1.5, violets[2]), ...domed(0.85, 0, 0.5, 0.45, 0.5, pinks[2])] }), bigcapred: () => ({ solid: [...domed(0, 0, 0, 1.05, 1.3, corals[2]), ...domed(-0.8, 0, 0.5, 0.5, 0.65, violets[2])] }),
   caplamp: () => ({ solid: capLamp(), glow: capLight() }),

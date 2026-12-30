@@ -1,4 +1,5 @@
 // Chopping at a table: you tap the berries, and the table itself (view/slicing/table.ts) shows and counts it. Here are the taps, the small panel under it and the card for the finished salad.
+import { eater } from '../../skills';
 import { CARD_MS, roseText, whereDish, xpText } from '../cooking-page';
 import { FINE_SALAD, isShining, shining } from '../../../rules/dishes';
 import { LONGER, stepOf } from '../../../rules/station';
@@ -95,11 +96,11 @@ export const slicing: StartScreen = app => {
     app.ask('slicing', { stop: true });
     level = n; won = null; cardAt = 0; card.hidden = true; table.clear(); table.setLevel(n); view(); begin(); draw();
   }
-  function shows({ item, first, xp }: NonNullable<typeof won>) {
+  function shows({ item, first, xp, second }: NonNullable<typeof won>) {
     const rose = roseText(), boosted = isShining(item), fine = item === FINE_SALAD || item === shining(FINE_SALAD);
     card.classList.toggle('fine', fine || boosted);
     card.innerHTML = `${first || boosted ? `<b class="new">${boosted ? 'Boosted!' : 'New dish!'}</b>` : ''}<div class="hero"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#ffdf86"/><polygon points="${star(14, 82, 65)}" fill="#fff8dc"/></svg>${picture(item, false, true)}</div><h2>${ITEMS[item].name}</h2>
-      <p>${shortOf(item)}</p><p class="soft">${boosted ? `Lasts ${LONGER} times as long.` : first ? 'It’s in your recipe book now.' : fine ? 'Your even beat made it better.' : 'An even beat makes it better.'}</p>${xp ? xpText(xp) : ''}${rose ? `<p class="rose">${rose}</p>` : ''}${whereDish(game.bag, item)}`;
+      <p>${shortOf(item)}</p><p class="soft">${boosted ? `Lasts ${LONGER * eater().glows} times as long.` : first ? 'It’s in your recipe book now.' : fine ? 'Your even beat made it better.' : 'An even beat makes it better.'}</p>${second ? '<p class="soft">Your cooking level brought 1 more.</p>' : ''}${xp ? xpText(xp) : ''}${rose ? `<p class="rose">${rose}</p>` : ''}${whereDish(game.bag, item)}`;
     card.hidden = false; won = null; cardAt = 0; cardFor = performance.now() + (first || xp || boosted || rose ? CARD_MS.new : CARD_MS.plain);
     draw();
   }

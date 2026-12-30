@@ -1,17 +1,21 @@
 // What shows where a tree is cut: the bright notch, the wood inside, and the wedges that split out. The trees themselves are the forest's own, see view/forest/held.ts.
 import * as THREE from 'three';
+import type { RareWood } from '../../rules/chopping';
 import type { Scenery } from '../../rules/map';
 import { tintOf } from '../view/forest/held';
 import { STYLE } from '../view/forest/style';
 import { Batch } from '../view/ink';
 import { bare, join, part, put } from '../view/shapes';
 
-export type TreeLook = 'green' | 'birch' | 'purple';
+export type TreeLook = 'green' | 'birch' | 'purple' | RareWood;
 interface Look { bark: number; wood: number; ring: number; leaves: readonly number[] }
 export const LOOKS: Record<TreeLook, Look> = {
   green: { bark: 0x785240, wood: 0xf0c890, ring: 0xc88a50, leaves: STYLE.leaves },
   birch: { bark: 0xf3ede2, wood: 0xf0d2a0, ring: 0xdba468, leaves: [0xe6ea86, 0xcfe07c, 0xa3c763, 0x7fb258, 0x4f9552] },
   purple: { bark: 0x5a4076, wood: 0xecc6ee, ring: 0xa678c0, leaves: STYLE.hollow.violet },
+  golden: { bark: 0x8a5a34, wood: 0xffe08a, ring: 0xe0a040, leaves: STYLE.rare.golden },
+  moon: { bark: 0x55608f, wood: 0xe4ecff, ring: 0x9fb0e0, leaves: STYLE.rare.moon },
+  ember: { bark: 0x6a3a38, wood: 0xffb070, ring: 0xe0561f, leaves: STYLE.rare.ember },
 };
 export const TREE_LOOKS = Object.keys(LOOKS) as TreeLook[];
 export const lookOf = ({ kind }: Scenery): TreeLook => (kind === 'oak' ? 'green' : kind === 'hollowtree' ? 'purple' : 'birch');

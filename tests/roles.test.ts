@@ -1,9 +1,10 @@
 // Alpha 1.0: whom enemies go for, the shield, healing and the glow, what pendants add, the board, levels, and what puzzles teach.
+import { setGathering } from '../src/rules/gathers';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fightOf } from '../src/client/fight';
 import { Game } from '../src/client/game';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
-import { oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
+import { windowsOf, oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
 import { DASH, STEP_MS } from '../src/rules/config';
 import { BLADE_WAYS, ONE_BY_ONE, sweepTime, touches } from '../src/rules/features/blade-way';
 import { boardWith, laidBoard } from '../src/rules/features/build';
@@ -675,6 +676,25 @@ describe('cutting wood', () => {
     ada.x = X + 1.2; m.run(11 * MINUTES); expect(land.felled.has(1)).toBe(true);
     for (const who of [ada, bo, idle]) who.x = X - 3; m.run(3000); expect(land.felled.has(1)).toBe(false);
   });
+  it('gives a rare tree once to everyone close by, and it grows back', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'axe_silver'), idle = m.join('Bo', X + 5, Z), away = m.join('Cy', X + 25, Z), tree = m.adventure.add('rare_tree', X + 1.4, Z, { wood: 'golden' }), blow = { tree: -tree.id, off: 0, long: 500 };
+    const has = () => [ada, idle, away].map(who => m.adventure.bag(who).golden_wood ?? 0);
+    for (let i = 0; i < 60 && !tree.state.gone; i++) { m.run(900); m.ask(ada, 'chopping', blow); }
+    expect(tree.state.gone).toBe(true);
+    const had = has(); expect(had[0]).toBeGreaterThan(0); expect(had[1]).toBeGreaterThan(0); expect(had[2]).toBe(0);
+    m.run(900); m.ask(ada, 'chopping', blow); expect(has()).toEqual(had);
+    ada.x = X - 3; m.run(31 * MINUTES); expect(tree.state.gone).toBe(false);
+  });
+  it('leaves whoever is too slow at a rare tree, but not two friends, and waits longer the next time', () => {
+    // Blows that are good but never perfect, each so many milliseconds after the last.
+    const long = 570, { right, gold } = windowsOf(long, 'moon', 'axe_rose'), off = (right + gold) / 2;
+    const goes = (apart: number, many: number, fled = 0) => {
+      const m = meadow(); setGathering(m.adventure, true); const tree = m.adventure.add('rare_tree', X + 1.4, Z, { wood: 'moon', fled }), all = ['Ada', 'Bo'].slice(0, many).map((name, i) => m.join(name, X, Z + i * 0.5, 'axe_rose'));
+      for (let t = 0; t < 120_000 && !tree.state.gone && !m.news('chopping').some(n => 'fled' in n || 'work' in n && (n.work as unknown[]).length); t += apart) { m.run(apart); for (const who of all) m.ask(who, 'chopping', { tree: -tree.id, off, long }); }
+      return tree.state.gone;
+    };
+    expect([goes(950, 1), goes(950, 2), goes(950, 1, 3)]).toEqual([false, true, true]);
+  });
   it('never grows back into what people built, and leaves alone what was felled for good', () => {
     const m = meadow(GROVE), { land } = m.adventure, ada = m.join('Ada', X, Z, 'axe_silver');
     m.adventure.fell(2);
@@ -699,7 +719,7 @@ describe('cutting wood', () => {
   });
   it('finds more than twice as much with an axe that needs half the blows', () => {
     for (const [weak, strong] of [['axe_stone', 'axe_amber'], ['axe_stone', 'axe_silver'], ['axe_amber', 'axe_silver']] as const) for (const rarity of RARITIES) {
-      const [a, b] = [weak, strong].map(axe => { const work = workOf('perfect', 600, 0, 'oak', axe as AxeId); return { work, odds: oddsOf(work, 'perfect', 'oak', axe as AxeId, false)[rarity] }; }) as [{ work: number; odds: number }, { work: number; odds: number }];
+      const [a, b] = [weak, strong].map(axe => { const work = workOf('perfect', 600, 0, 'oak', axe as AxeId, false); return { work, odds: oddsOf(work, 'perfect', 'oak', axe as AxeId, false)[rarity] }; }) as [{ work: number; odds: number }, { work: number; odds: number }];
       expect(b.odds / a.odds).toBeGreaterThan(b.work / a.work);
     }
   });

@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import type { Core } from './cores';
 import { BOSS } from '../../../rules/features/bosses';
-import { GATHER, JAB, RAM, ramLies, SQUALL } from '../../../rules/features/bosses/bellwether';
+import { CHASE, SWINGS } from '../../../rules/features/bosses/alike';
+import { GATHER, RAM, ramLies, SQUALL } from '../../../rules/features/bosses/bellwether';
 import { even, eye, MARK, onEgg, piece, softBrow, spot, type Egg } from '../face';
 import { COLORS } from '../palette';
 import { bare, boulder, join, part, put } from '../shapes';
@@ -126,9 +127,20 @@ export class BellwetherFigure extends BossFigure {
       // It shakes the rain out of its fleece, rears and strikes its bell.
       const shake = over(age, 0.05, 0.35) * (1 - over(age, 0.8, 1.05)), rear = over(age, 0.95, 1.35) * (1 - over(age, 1.6, 1.82));
       roll += Math.sin(age * 30) * 0.12 * shake; neckY += Math.sin(age * 30 + 1.4) * 0.3 * shake; puff += 0.09 * shake; rears = rear * 0.72; neckX -= rear * 0.35; lift[0] = lift[1] = rear;
-    } else if (act === 'butt' || act === 'jab') {
+    } else if (act === 'chase') {
+      // Head down, after you.
+      neckX += 0.34; pitch += 0.09; forward = 0.15;
+    } else if (act === 'swing') {
+      // Its whole body winds up to one side, with its head far back, trembles there for a moment, and whips across. The next one comes from the other side.
+      const dir = this.swings, lands = CHASE.lands * SWINGS.bellwether.slower, lasts = CHASE.lasts * SWINGS.bellwether.slower, back = over(age, 0, lands - 0.2), strain = over(age, lands - 0.3, lands - 0.1), hips = over(age, lands - 0.15, lands), cut = over(age, lands - 0.1, lands + 0.03), rest = over(age, lands + 0.18, lasts), stays = 1 - rest, wind = back + strain * 0.25;
+      part = String(dir); quick = 40;
+      neckY = dir * (-wind * 1.15 * (1 - cut) + 1.25 * cut * stays); neckZ = neckY * 0.45; neckX += (wind * 0.15 * (1 - cut) + cut * 0.35 * stays) - strain * (1 - cut) * 0.45;
+      roll += dir * (wind * 0.24 * (1 - hips) - 0.28 * hips * stays); forward = -wind * 0.75 * (1 - hips) + 1.15 * hips * stays; pitch += -wind * 0.12 * (1 - hips) + 0.2 * hips * stays;
+      y += Math.sin(over(age, lands - 0.2, lands + 0.06) * Math.PI) * 0.42 - wind * 0.2 * (1 - hips); tall = -strain * 0.13 * (1 - hips) + Math.sin(cut * Math.PI) * 0.12; puff += strain * 0.05 * (1 - hips); neckZ += Math.sin(age * 60) * 0.03 * strain * (1 - hips);
+      swing[0]! += (hips * stays - wind * (1 - hips)) * 0.3; swing[1]! += (hips * stays - wind * (1 - hips)) * 0.3;
+    } else if (act === 'butt') {
       // Down to one side, and up across in one swing, with all of its weight behind it.
-      const { lands, lasts } = act === 'jab' ? JAB : RAM.butt, back = over(age, 0, lands - 0.18), hit = over(age, lands - 0.17, lands + 0.05), rest = over(age, lands + 0.15, lasts), wind = back * (1 - hit), swung = hit * (1 - rest);
+      const { lands, lasts } = RAM.butt, back = over(age, 0, lands - 0.18), hit = over(age, lands - 0.17, lands + 0.05), rest = over(age, lands + 0.15, lasts), wind = back * (1 - hit), swung = hit * (1 - rest);
       neckX += wind * 0.7 - swung * 0.55; neckY = wind * -1 + swung * 1.05; forward = -wind * 0.6 + swung * 0.8; pitch += -wind * 0.06 + swung * 0.12; roll += wind * 0.16 - swung * 0.2; neckZ = neckY * 0.35;
       y += Math.sin(over(age, lands - 0.2, lands + 0.12) * Math.PI) * 0.3 - wind * 0.16; tall = -wind * 0.07 + Math.sin(hit * Math.PI) * 0.08; swing[0]! += swung * 0.25 - wind * 0.18; swing[1]! += swung * 0.25 - wind * 0.18;
     } else if (act === 'charge') {

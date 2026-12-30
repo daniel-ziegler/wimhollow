@@ -16,6 +16,9 @@ import { CAVE, caveIn, isGiven, risesOn } from '../../../rules/cave';
 import { FENCINGS } from '../../fencing';
 import { cookStageOf, smellsSoup } from '../../cook';
 import { farmMarks, hasWonHere } from '../../goals';
+import { isCut, nameOf, rareTreesOf, type RareWood } from '../../../rules/chopping';
+import { findsNear } from '../../finds-near';
+import { hunt } from '../../skills';
 import type { Game } from '../../game';
 import { HOME } from '../../home';
 import { hasUsed, shrineFor } from '../../levels';
@@ -36,6 +39,8 @@ export interface MapPlace {
   line?: string;
   /** A bigger icon. */
   boss?: true;
+  /** A smaller icon, for what there is a lot of. */
+  small?: true;
   /** You are told to go there now. So it shows at the edge of the small map while it is further away. */
   wanted?: boolean;
   /** Also where nobody has been yet. */
@@ -48,6 +53,7 @@ export interface MapPlace {
 
 /** What the cave of a solved puzzle changes about its mark: bright until somebody has opened what it keeps. */
 const ofCave = (state: ThingState | undefined): Partial<MapPlace> => (state && caveIn(state) !== CAVE.none && !isGiven(state) ? { name: 'Old cave', faded: false, line: 'Something waits inside.' } : {});
+const TREE_ICONS: Readonly<Record<RareWood, IconName>> = { golden: 'golden', moon: 'moon_tree', ember: 'ember_pine' };
 const REGION_ICONS: { readonly [K in ImpKind]?: IconName } = { imp: 'camp', cub: 'thistle', thistlurk: 'thistle', hive: 'honey', totter: 'caps', whirl: 'spin', bellstilt: 'bell' };
 const CAMP_ICONS: { readonly [I in IsleId]?: IconName } = { terraces: 'honey', court: 'caps' };
 const rides = new WeakMap<WorldMap, { x: number; z: number } | null>();
@@ -123,5 +129,9 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   ({ land: { map: { mountain } } }) => (mountain ? [{ ...(mountain === 'climb' ? fromMountain(-50, -240) : fromMountain(-2, -14)), icon: 'mountain', name: 'Snowy mountain' }] : []),
   // Last, so that they hide nothing.
   game => stones(game, false),
+  // Rare trees, once you have been near one.
+  ({ land }) => rareTreesOf(land).map(t => { const cut = isCut(land, t.id), moved = Number(land.things.get(-t.id)?.state.fled) > 0; return { ...(moved && { unseen: true as const }), x: t.x, z: t.z, icon: TREE_ICONS[t.wood as RareWood], name: nameOf(t), faded: cut, line: cut ? 'It is growing back.' : 'Everyone who stands by gets its wood.' }; }),
+  () => (hunt.mark ? [{ x: hunt.mark.x, z: hunt.mark.z, icon: 'mark', name: { tree: 'Marked tree', rock: 'Marked rock', plant: 'Marked plant', cache: 'Marked hiding place' }[hunt.mark.of], wanted: true, unseen: true, boss: true }] : []),
+  game => findsNear(game).map(({ x, z, name, icon, sensed }): MapPlace => ({ x, z, name, icon, unseen: true, ...(sensed ? { wanted: true, line: 'The closest find beyond your small map.' } : { small: true }) })),
 ];
 export const placesOn = (game: Game): MapPlace[] => PLACES.flatMap(of => of(game));

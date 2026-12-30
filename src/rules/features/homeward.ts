@@ -1,5 +1,6 @@
 // The Homeward Button, which people get from Ondalo: whoever stands still for a while goes home. Not in a fight, and a hit or a step stops it. Tobias asked for that.
 // Everyone chooses on the map where their own home is, once and for nothing. To change it later they pay Ondalo, so that nobody travels wherever they like with it. Becca asked for that. Where people wake up after a defeat is another thing, see revive.ts.
+import { endOuting } from './found';
 import type { Adventure } from '../adventure';
 import type { Items } from '../items';
 import type { Land } from '../land';
@@ -110,7 +111,7 @@ export const homeward: Feature = {
       else if (adventure.now >= go.until) {
         going.delete(player);
         const { x, z } = goesTo(adventure, player);
-        adventure.moveTo(player, x, z);
+        adventure.moveTo(player, x, z); endOuting(adventure, player);
         keepSafe(adventure, player, ARRIVES);
         all(adventure, player, { home: true });
       }

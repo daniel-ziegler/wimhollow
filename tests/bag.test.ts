@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import type { Packed } from '../src/rules/features/bag';
-import { isLoose, ITEM_IDS, listItems, roomFor, SPACES, spacesUsed, stackOf, type ItemId, type Items } from '../src/rules/items';
+import { GATHER_BAG_IDS, gatherSpacesIn, gatherSpacesUsed, isLoose, ITEM_IDS, listItems, roomFor, spacesIn, spacesUsed, stackOf, type ItemId, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
 import { EMPTY_BAR, NO_SLOTS, rearrange, settle, stacksIn, type Slots } from '../src/rules/slots';
@@ -116,7 +116,8 @@ describe('a full bag', () => {
   it('takes something new for as long as a slot of the bar is free, and every slot and space holds one stack at most', () => {
     let seed = 7; const random = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };
     for (let round = 0; round < 60; round++) {
-      let bag: Items = {}, now = NO_SLOTS;
+      // Every other one with a gatherer's bag, and some with backpacks too.
+      let bag: Items = round % 2 ? { [GATHER_BAG_IDS[round % 3]!]: 1, deeper_backpack: round % 4 } : {}, now = NO_SLOTS;
       for (let i = 0; i < 120; i++) {
         const item = loose[random(loose.length)]!, has = bag[item] ?? 0, room = roomFor(bag, item, now.bar), before = bag;
         if (!has && now.bar.includes(null)) expect(room).toBeGreaterThan(0);
@@ -130,7 +131,7 @@ describe('a full bag', () => {
           if (stack && next !== now && now.bar[slot] !== item) expect(stacksIn(bag, next, item).find(s => s.slot === slot)?.count).toBe(stack.count);
           now = next;
         }
-        expect(spacesUsed(bag, now.bar)).toBeLessThanOrEqual(SPACES);
+        expect(spacesUsed(bag, now.bar)).toBeLessThanOrEqual(spacesIn(bag)); expect(gatherSpacesUsed(bag, now.bar)).toBeLessThanOrEqual(gatherSpacesIn(bag));
         for (const id of now.bar) if (id) expect(bag[id]).toBeGreaterThan(0);
         for (const [id, all] of listItems(bag)) {
           const each = counts(bag, now, id);

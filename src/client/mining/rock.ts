@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { seeded } from '../../rules/map';
 import type { Ore } from '../../rules/mining';
-import { DAWN } from '../view/gear/dawnsilver';
+import { DAWN, NIGHT, ROSE } from '../view/gear/dawnsilver';
 import { Batch } from '../view/ink';
 import { rockShape } from '../view/forest/rocks';
 import { crystal, fine, part, put } from '../view/shapes';
@@ -13,12 +13,19 @@ export const TINTS: Record<Ore, { deep: number; main: number; pale: number; ring
   stone: { deep: 0x8f8792, main: 0xb9b0b0, pale: 0xe4dccf, rings: false },
   amber: { deep: 0xc8641c, main: 0xf59f2c, pale: 0xffdf86, rings: false },
   dawnsilver: { deep: DAWN.body, main: DAWN.light, pale: DAWN.edge, rings: true },
+  rose_quartz: { deep: ROSE.deep, main: ROSE.main, pale: ROSE.pale, rings: true },
+  nightglass: { deep: NIGHT.deep, main: NIGHT.main, pale: NIGHT.pale, rings: true },
 };
 
 const CELLS = 13, DETAIL = 9, FAR_IN = 0.78;
 /** From the ground to the camera, which never turns. */
 export const TO_CAMERA = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(42));
-const DUSK = [0x9c9bb4, 0x8886a3, 0x777494].map(c => new THREE.Color(c)), WARM = [0xcfae8c, 0xbd997f, 0xa98676].map(c => new THREE.Color(c)), STONE = [0xc4b8ab, 0xb4a8a6, 0xa59aa0].map(c => new THREE.Color(c)), MOSS = [0x86b04e, 0x6f9d48].map(c => new THREE.Color(c)), FRESH = [0xe6d9ba, 0xd8c9ae].map(c => new THREE.Color(c));
+const DUSK = [0x9c9bb4, 0x8886a3, 0x777494].map(c => new THREE.Color(c)), WARM = [0xcfae8c, 0xbd997f, 0xa98676].map(c => new THREE.Color(c)), STONE = [0xc4b8ab, 0xb4a8a6, 0xa59aa0].map(c => new THREE.Color(c)), PINK = [0xd6b3b4, 0xc49dab, 0xae88a0].map(c => new THREE.Color(c)), DARK = [0x6a648f, 0x57517d, 0x46416b].map(c => new THREE.Color(c)), MOSS = [0x86b04e, 0x6f9d48].map(c => new THREE.Color(c)), FRESH = [0xe6d9ba, 0xd8c9ae].map(c => new THREE.Color(c));
+
+/** What the outside of each is made of, and how many crystals show there: one for every so many corners, and at most so many. */
+const OUTSIDE: Record<Ore, { tones: readonly THREE.Color[]; every: number; most: number }> = {
+  stone: { tones: STONE, every: 3, most: 0 }, amber: { tones: WARM, every: 3, most: 3 }, dawnsilver: { tones: DUSK, every: 2, most: 5 }, rose_quartz: { tones: PINK, every: 2, most: 7 }, nightglass: { tones: DARK, every: 2, most: 7 },
+};
 
 export interface Shell { cell: number; batch: Batch; middle: THREE.Vector3; size: number }
 /** Everything about one kind of rock that is worked out ahead. */
@@ -86,7 +93,7 @@ export class RockKind {
     return this.sides.map(([i, j, k]) => {
       a.copy(this.at[j]!).sub(this.at[i]!).cross(b.copy(this.at[k]!).sub(this.at[i]!)).normalize();
       const key = a.toArray().map(v => Math.round(v * 2)).join();
-      if (!tones.has(key)) tones.set(key, (this.ore === 'dawnsilver' ? DUSK : this.ore === 'amber' ? WARM : STONE)[Math.floor(random() * STONE.length)]!);
+      if (!tones.has(key)) tones.set(key, OUTSIDE[this.ore].tones[Math.floor(random() * STONE.length)]!);
       const m = this.at[i]!, near = Math.hypot(m.x - moss.x, (m.y - moss.y) * 1.3, m.z - moss.z) + 0.05 * Math.sin(m.x * 23 + m.z * 31);
       return near < wide ? MOSS[near < wide * 0.6 ? 0 : 1]! : tones.get(key)!;
     });
@@ -116,7 +123,7 @@ export class RockKind {
     }
     // Bits of what is inside show on the outside, so that you know what you are about to get.
     const nubs = [...this.cellsAt].filter(([k, cells]) => cells.size > 2 && this.out[k]!.dot(TO_CAMERA) > 0.25 && this.at[k]!.y > 0.15).map(([k]) => k), glow = [this.made(floor, shine)].filter(() => floor.length);
-    for (const k of nubs.filter((_, i) => i % (this.ore === 'dawnsilver' ? 2 : 3) === 1).slice(0, this.ore === 'dawnsilver' ? 5 : this.ore === 'amber' ? 3 : 0)) {
+    for (const k of nubs.filter((_, i) => i % OUTSIDE[this.ore].every === 1).slice(0, OUTSIDE[this.ore].most)) {
       const turn = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), this.out[k]!), 'YXZ'), at = this.at[k]!.clone().addScaledVector(this.out[k]!, -0.05);
       for (const [i, [x, tall, lean]] of ([[0, 0.27, 0], [0.085, 0.19, 0.5], [-0.075, 0.16, -0.55]] as const).entries()) glow.push(part(put(put(crystal(0.062, tall), [x, 0, 0], [0, i, -lean]), at.toArray() as [number, number, number], [turn.x, turn.y, turn.z]), i === 1 ? deep : i ? main : pale));
     }
