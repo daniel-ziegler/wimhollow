@@ -971,6 +971,8 @@ const DUST = [0xe6d9ba], WARM = [0xf0634a, 0xff9a68, 0xfff3c0], FRESH = [0xa3c76
 
 /** How long after the end of a fight the sword goes back into its sheath, in milliseconds. */
 const AWAY = 3000;
+/** How long a weapon takes from the back into the hand at most, in milliseconds. */
+const TAKES_OUT = 140;
 /** A blow that begins partway in, right out of a dash, takes over from its pose in this time. */
 const TAKES = 90;
 /** Milliseconds: how long someone hurt is white, how long they are bent, and one blink after that. */
@@ -1090,6 +1092,8 @@ class CombatScene implements Scene {
       if (!sword || down) person.drawn = 0;
       // Whoever takes something from their bar in hand puts it away at once. A swing takes that out of their hand, which may reach us a moment later.
       else if (person.drawn > 0 && (now - held.fought > (slung?.stays ?? AWAY) || person.hand !== null && !busy && !guards && !person.empty && !fight.charging.has(person.id) && !(swing && now - swing.at < 900))) person.drawn = Math.max(0, person.drawn - seconds * 1000 / (slung?.away ?? (isSheathed(weapon) ? SHEATHING.takes : 420)));
+      // Nothing stays halfway over the shoulder. A beam that they let go of at once, a dash, or something from the bar that they took and put back stops it there, and then it goes on into the hand.
+      else if (person.drawn > 0 && person.drawn < 1 && person.hand === null && !busy && !guards && !fight.charging.has(person.id)) person.drawn = Math.min(1, person.drawn + seconds * 1000 / (slung?.out ?? TAKES_OUT));
       const fighting = busy || (slung ? !down && person.drawn === 1 : !down && ((swing && now - swing.at < 700) || fight.nearest(shown.x, shown.z, 5, true) !== null && (!sword || person.drawn === 1)));
       held.lie += ((down ? 1 : 0) - held.lie) * ease(14); held.ready += ((fighting ? 1 : 0) - held.ready) * ease(9);
       if (swing && swing !== held.swing) { gaits.get(person.id)?.strikes(); held.coasts = null; const last = held.swing, before = held.flows && held.moves && last?.weapon === 'storm_staff' && swing.weapon === 'storm_staff' ? { moves: held.moves, ms: msOf(last, swing.at), move: last.move } : null, spun = held.spin, sped = held.moves && swing.weapon === 'edelweiss_spear' ? speedOf(held.moves, held.was) : null, whippedOn = held.moves && last && whips(swing.weapon, swing.move) ? speedOf(held.moves, held.was) : null; held.swing = swing; held.was = swing.into ?? 0; held.from = held.stance; held.fromMore = held.more; held.came = held.goes; held.last = null; held.fromBlade = swing.weapon === 'storm_staff' || swing.weapon === 'bellringer' ? unwound(held.blade, waysOf(swing.weapon)![swing.move]!.blade[0]) : held.blade; held.thrown = false; const way = ways.get(person.id); held.moves = swing.turns ? twirling(swing.turns, held.from, held.fromBlade, held.came) : way && way !== 'today' && swing.weapon === 'thorn_sword' ? onTrial(way, swing.move, held.from, held.fromBlade, held.more) : whips(swing.weapon, swing.move) ? whipping(swing.weapon, swing.move, held.from, held.fromBlade, held.more, whippedOn) : swing.weapon === 'edelweiss_spear' ? springing(swing.weapon, swing.move, held.from, held.fromBlade, held.more, sped) : swing.weapon === 'storm_staff' && swing.move <= 4 ? stormMoves(swing.move, { stance: held.stance, blade: held.blade, spin: spun, hop: 0 }, before, held.came) : swing.weapon === 'storm_staff' ? shooting({ stance: held.stance, blade: held.blade, hop: 0 }, held.charged, moveIn(swing.weapon, swing.move).contact, pours(elements.edges.get(person.id))) : null; held.charged = 0; held.flows = false; if (element && sword) elements.cuts.push({ who: person.id, weapon: swing.weapon, move: swing.move, from: held.from, fromBlade: held.fromBlade, moves: held.moves }); }
@@ -1102,7 +1106,7 @@ class CombatScene implements Scene {
         held.was = ms;
         if (swing.weapon !== 'fists') {
           // A heavy weapon takes longer to come over the shoulder, as there is more time until it hits.
-          person.drawn = Math.min(1, person.drawn + seconds * 1000 / (slung?.out ?? Math.max(75, Math.min(140, contact * 0.55))));
+          person.drawn = Math.min(1, person.drawn + seconds * 1000 / (slung?.out ?? Math.max(75, Math.min(TAKES_OUT, contact * 0.55))));
           const { stance, blade, spin: turned = 0, hop: jumped = 0, more = null }: { stance: Stance; blade: Blade; spin?: number; hop?: number; more?: More | null } = held.moves ? held.moves(ms) : swing.weapon === 'bloom_staff' ? { ...casting(ms, held.from, held.fromBlade, swing.move), spin: 0 } : kinOf(swing.weapon) === 'willow_bow' ? { ...drawing(swing.weapon, swing.move, ms, held.from, held.fromBlade, held.fromMore), spin: 0 } : swinging(swing.weapon, swing.move, ms, held.from, held.fromBlade, held.came);
           held.stance = stance; held.blade = swing.weapon === 'bellringer' ? grounded(stance, blade, casts(swing.move, ms) ? 0.2 : swing.move ? 0.33 : 0.2 + 0.13 * smooth(clamp(ms / 200)), jumped) : blade; held.spin = turned; held.flows = held.moves !== null; hop = jumped; held.more = more;
           // One that begins partway in takes over from the dash softly, or the picture would jump.
