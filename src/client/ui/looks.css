@@ -1,0 +1,172 @@
+/* Three looks for the menus and the bars, on trial: Satchel linen, Wim's light and Night cloth. Tobias picked them out of ten. html[data-look] says which, see looks.ts.
+   Each look is only a list of values (--l-…), and the rules below them are the same for all. The patchwork keeps its own colors (.has-board), because Tobias asked for that. */
+html[data-look=linen] #hud {
+  --l-ink: #3f281c; --l-line: #4a2f22; --l-text: #3a2a22; --l-dim: #7d5836; --l-number: #3a2a22; --l-number-edge: #fbf1da;
+  --l-window: url("./looks/leather.webp") 0 0 / 360px; --l-window-line: #4a2f22; --l-window-shadow: inset 0 2px 0 #eebf8b, inset 0 -3px 5px rgb(80 40 10 / .4), 0 14px 26px rgb(20 12 5 / .45); --l-window-round: 26px; --l-stitch: #f6dfb4;
+  --l-full: url("./looks/linen.webp") 0 0 / 420px; --l-page: url("./looks/linen.webp") 0 0 / 420px; --l-page-line: #6b4426; --l-page-shadow: inset 0 5px 13px rgb(60 35 10 / .5);
+  --l-tab: url("./looks/leather-dark.webp") 0 0 / 300px; --l-tab-text: #f8e8c8; --l-tab-on: url("./looks/linen.webp") 0 0 / 420px; --l-tab-on-text: #3a2a22;
+  --l-kind: url("./looks/leather.webp") 0 0 / 300px; --l-kind-text: #402a1b; --l-kind-on: url("./looks/leather-dark.webp") 0 0 / 300px; --l-kind-on-text: #fff1d6;
+  --l-slot: rgb(255 251 238 / .78); --l-slot-line: transparent; --l-slot-shadow: 0 1.5px 3px rgb(80 50 15 / .45); --l-slot-stitch: #c2a472; --l-r: 24; --l-r2: 38;
+  --l-empty: rgb(120 85 40 / .1); --l-empty-shadow: inset 0 2px 4px rgb(80 50 15 / .26); --l-over: #fffdf4; --l-pick: #4a2f22;
+  --l-strip: url("./looks/leather-dark.webp") 0 0 / 300px; --l-strip-shadow: 0 3px 6px rgb(40 20 5 / .5); --l-strip-line: #4a2f22; --l-strip-slot: #f3e5c6;
+  --l-worn: url("./looks/leather.webp") 0 0 / 300px; --l-worn-shadow: 0 2px 5px rgb(50 25 5 / .45);
+  --l-field: rgb(255 250 235 / .7); --l-box: rgb(120 85 40 / .13);
+  --l-card: #fffaee; --l-card-line: transparent; --l-card-shadow: 0 3px 9px rgb(60 35 10 / .42); --l-card-stitch: none; --l-card-text: #3a2a22; --l-card-dim: #7d5836; --l-card-box: #efdfbf; --l-card-rule: #dcc497; --l-art: #efdfba;
+  --l-button: #f0dbb2; --l-button-top: #f8ead0; --l-key: #fdf3dc; --l-fill: #c98a2e; --l-fill-under: #d3bd92;
+  --l-seeds: url("./looks/leather.webp") 0 0 / 300px; --l-seeds-text: #402a1b; --l-line-art: brightness(.32) sepia(1) saturate(1.4);
+  --l-shape: brightness(0); --l-tag: #f0dbb2; --l-stage: #e6d3a6;
+}
+html[data-look=light] #hud {
+  --l-ink: #2b4270; --l-line: #8fc3f0; --l-text: #2b4270; --l-dim: #5876a3; --l-number: #2b4270; --l-number-edge: #fff;
+  --l-window: linear-gradient(#cfe8fb 64px, #f4fbff 64px 72%, #e8f5fe 0 88%, #d9eefb 0); --l-window-line: #9ccbf3; --l-window-shadow: 0 0 0 5px rgb(166 220 255 / .45), 0 0 28px 8px rgb(166 220 255 / .5); --l-window-round: 38px 31px 36px 33px / 32px 37px 30px 36px; --l-stitch: transparent;
+  --l-full: linear-gradient(#cfe8fb 72px, #f4fbff 72px 72%, #e8f5fe 0 88%, #d9eefb 0); --l-page: none; --l-page-line: transparent; --l-page-shadow: none;
+  --l-tab: #b9dbf5; --l-tab-text: #35568a; --l-tab-on: #f4fbff; --l-tab-on-text: #2b4270;
+  --l-kind: none; --l-kind-text: #46699d; --l-kind-on: #fff; --l-kind-on-text: #2b4270;
+  --l-slot: #fff; --l-slot-line: #cbe3f6; --l-slot-shadow: none; --l-slot-stitch: transparent; --l-r: 38; --l-r2: 38;
+  --l-empty: rgb(255 255 255 / .35); --l-empty-shadow: none; --l-over: #eaf6ff; --l-pick: #4d9ae6;
+  --l-strip: #d3eafa; --l-strip-shadow: none; --l-strip-line: #b4d8f4; --l-strip-slot: #fff;
+  --l-worn: #fff; --l-worn-shadow: 0 0 0 2px #cbe3f6;
+  --l-field: #fff; --l-box: rgb(190 222 246 / .38);
+  --l-card: #fff; --l-card-line: #cbe3f6; --l-card-shadow: 0 3px 10px rgb(90 150 205 / .18); --l-card-stitch: none; --l-card-text: #2b4270; --l-card-dim: #5876a3; --l-card-box: #e0effb; --l-card-rule: #cfe3f3; --l-art: #dceffd;
+  --l-button: #f2dfb6; --l-button-top: #faf0d8; --l-key: #fff; --l-fill: #6fb2ef; --l-fill-under: #cfe4f6;
+  --l-seeds: #d9ecfa; --l-seeds-text: #2b4270; --l-line-art: brightness(.45) sepia(1) hue-rotate(180deg) saturate(1.6);
+  --l-shape: brightness(0); --l-tag: #f2dfb6; --l-stage: #cfe6f8;
+}
+html[data-look=cloth] #hud {
+  --l-ink: #241c4d; --l-line: #1d1745; --l-text: #f7f2ff; --l-dim: #c9c1f5; --l-number: #fff; --l-number-edge: #1d1745;
+  --l-window: radial-gradient(120% 110% at 50% 20%, #4a45a3, #312b70 60%, #272159); --l-window-line: #171230; --l-window-shadow: 0 10px 0 rgb(16 11 38 / .4), inset 0 0 0 5px #272159, inset 0 0 0 6px #4c4596; --l-window-round: 26px; --l-stitch: #f3d88c;
+  --l-full: radial-gradient(120% 110% at 50% 20%, #4a45a3, #312b70 60%, #272159); --l-page: none; --l-page-line: transparent; --l-page-shadow: none;
+  --l-tab: #211a55; --l-tab-text: #d8d1fa; --l-tab-on: #f8ecc8; --l-tab-on-text: #241c4d;
+  --l-kind: none; --l-kind-text: #cfc7f7; --l-kind-on: #f8ecc8; --l-kind-on-text: #241c4d;
+  --l-slot: rgb(20 14 58 / .42); --l-slot-line: transparent; --l-slot-shadow: none; --l-slot-stitch: transparent; --l-r: 34; --l-r2: 34;
+  --l-empty: radial-gradient(circle, rgb(201 193 245 / .34) 3.5px, transparent 4.5px); --l-empty-shadow: none; --l-over: rgb(110 100 200 / .55); --l-pick: #fff7dc;
+  --l-strip: rgb(20 14 58 / .5); --l-strip-shadow: none; --l-strip-line: transparent; --l-strip-slot: rgb(78 70 165 / .75);
+  --l-worn: rgb(20 14 58 / .34); --l-worn-shadow: none;
+  --l-field: rgb(20 14 58 / .55); --l-box: rgb(20 14 58 / .34);
+  --l-card: #fbf4de; --l-card-line: transparent; --l-card-shadow: 0 4px 0 rgb(16 11 38 / .4); --l-card-stitch: 2px dashed #cdbb88; --l-card-text: #2a2150; --l-card-dim: #6d5a96; --l-card-box: #ece0c0; --l-card-rule: #cdbb88; --l-art: #47419b;
+  --l-button: #ecd2a6; --l-button-top: #f8ecc8; --l-key: #f8ecc8; --l-fill: #f3d88c; --l-fill-under: #1d1745;
+  --l-seeds: rgb(20 14 58 / .34); --l-seeds-text: #f8ecc8; --l-line-art: none;
+  --l-shape: brightness(0) invert(1); --l-tag: #f8ecc8; --l-stage: #47419b;
+}
+
+html[data-look] {
+  #hud#hud#hud :is(#hotbar, #worn, #swaps, #satchel, #tracks, #bag, #bench, #split, #dragged) { --ink: var(--l-ink); --paper: var(--l-text); --t3: var(--l-dim); --deep: var(--l-field); --t0: var(--l-empty); --t2: var(--l-dim); --cream: var(--l-pick); --button: var(--l-button); --button-top: var(--l-button-top); --tan: var(--l-button); }
+  /* The patchwork as it is. */
+  #hud#hud#hud #bag .has-board { --ink: #1d1830; --paper: #fbf3dc; --t3: #e9e2ff; --deep: #184557; --t0: #1f5768; --t1: #2f7f83; --t2: #59b3a4; --cream: #fff3c0; --button: #e5cea8; --button-top: #f5e9d2; --tan: #d9ae78; color: var(--paper); }
+
+  #hud#hud#hud#hud :is(#bag, #bench) {
+    /* ---- the window ---- */
+    .pane.windowed { border-color: var(--l-window-line); border-radius: var(--l-window-round); background: var(--l-window); box-shadow: var(--l-window-shadow); }
+    /* On a phone it is the whole screen, without a frame. */
+    .pane:not(.windowed, :has(.has-board)) { background: var(--l-full); }
+    .pane:not(.windowed) .on-you > div .nine::before { inset-inline: -3px; }
+    .pane::before { border-color: var(--l-stitch); }
+    .lining:not(.has-board) { border-color: var(--l-page-line); background: var(--l-page); box-shadow: var(--l-page-shadow); }
+    .tabs button { border-color: var(--l-line); background: var(--l-tab); color: var(--l-tab-text); }
+    .tabs button::after { content: none; }
+    .tabs [aria-pressed=true], .tabs [aria-selected=true], .tabs .on { background: var(--l-tab-on); color: var(--l-tab-on-text); }
+    .shut { border-color: var(--l-line); background: var(--l-button); color: var(--l-ink); }
+    nav button { border-color: transparent; background: var(--l-kind); color: var(--l-kind-text); }
+    nav button:hover { background: var(--l-button-top); color: var(--l-ink); }
+    nav [aria-pressed=true] { background: var(--l-kind-on); color: var(--l-kind-on-text); }
+    nav b { background: var(--l-ink); }
+    .hint { color: var(--l-dim); }
+
+    /* ---- what is on the page ---- */
+    .search, .tidy, .sorts button { border-color: var(--l-line); }
+    .search { background: var(--l-field); }
+    .skill i { border-color: transparent; background: var(--l-fill-under); }
+    .skill u { background: var(--l-fill); }
+    .pockets > h3, .whole h3, .silks h3 { color: var(--l-text); }
+    .whole h3 b, .pockets h3 b { color: var(--l-dim); }
+    .whole h3 b.full { color: color-mix(in srgb, #d2452c 78%, var(--l-text)); }
+    .pockets > h3::after { border-color: var(--l-dim); opacity: .6; }
+    .silks { background: var(--l-box); }
+    .silks button, .sort-by button { border-color: var(--l-line); }
+    .silks .sorts button { background: none; color: var(--l-dim); }
+    .silks .sorts [aria-pressed=true] { background: var(--l-button); color: var(--l-ink); }
+    .sort-by { color: var(--l-dim); }
+    .silks .turns button:disabled { background: none; color: var(--l-dim); }
+    .seed-bag { border-color: var(--l-page-line); border-radius: 16px; background: var(--l-seeds); }
+    .seed-bag h3, .seed-bag h3 b { color: var(--l-seeds-text); }
+    .nine.bar { background: var(--l-strip); box-shadow: 0 0 0 2px var(--l-strip-line), var(--l-strip-shadow, 0 0 #0000); }
+    .on-you > div { position: relative; isolation: isolate; }
+    .on-you > div .nine::before { content: ""; position: absolute; z-index: -1; inset: auto -6px -6px; height: calc(var(--one) + 12px); border-radius: 12px; background: var(--l-worn); box-shadow: var(--l-worn-shadow); }
+    .on-you .pocket:not(.none, .other) { background: var(--l-strip-slot); }
+
+    /* ---- slots ---- */
+    .pocket { border-color: var(--l-slot-line) !important; border-radius: calc(var(--l-r) * var(--p)) calc(var(--l-r) * var(--p)) calc(var(--l-r2) * var(--p)) calc(var(--l-r2) * var(--p)); background: var(--l-slot); box-shadow: var(--l-slot-shadow); color: var(--l-text); }
+    .pocket::after { inset: calc(9 * var(--p)); border: max(2 * var(--p), 1px) dashed var(--l-slot-stitch); border-radius: calc((var(--l-r) - 8) * var(--p)) calc((var(--l-r) - 8) * var(--p)) calc((var(--l-r2) - 8) * var(--p)) calc((var(--l-r2) - 8) * var(--p)); opacity: 1; }
+    .pocket > span:not(.no-picture) { color: var(--l-text); -webkit-text-stroke: 0; text-shadow: none; }
+    .pocket:is(.none, .other, .stays), .pocket.other:not(:hover, :focus-visible) { background: var(--l-empty); box-shadow: var(--l-empty-shadow); }
+    .pocket.none::after { border-color: transparent; }
+    .nine.bar .pocket:not(.none, .other) { background: var(--l-strip-slot); }
+    button.pocket:hover:not(.none) { background: var(--l-over); }
+    .pocket.picked, .pocket.chosen, .pocket[aria-pressed=true] { outline: 3px solid var(--l-pick); outline-offset: 1px; }
+    .pocket.chosen, .pocket[aria-pressed=true] { box-shadow: var(--l-slot-shadow); }
+
+    .pocket img.line { filter: var(--l-line-art); }
+    .recipes .unknown img { filter: var(--l-shape); opacity: .24; }
+    .pocket em:is(.is-ready, .is-worn) { border-color: var(--l-ink); background: var(--l-tag); color: var(--l-ink); }
+
+    /* ---- the card ---- */
+    .telling, .makes:not(.none) { border-color: var(--l-card-line); outline: var(--l-card-stitch); outline-offset: -9px; background: var(--l-card); color: var(--l-card-text); box-shadow: var(--l-card-shadow); }
+    .makes .tells { background: none; }
+    .makes.none { border-color: var(--l-dim); color: var(--l-dim); }
+    :is(.telling, .makes) { --paper: var(--l-card); --t3: var(--l-card-dim); }
+    :is(.telling, .makes) :is(h2, h3) { color: var(--l-card-text); }
+    :is(.telling, .makes) header p { color: var(--l-card-dim); }
+    :is(.telling, .makes) header > i { border-color: transparent; background: var(--l-art); box-shadow: none; padding: 0; }
+    :is(.telling, .makes) :is(.stats, .part, .needs) { border-color: var(--l-card-rule); }
+    :is(.telling, .makes) :is(.combo span:not(.last), .target) { background: var(--l-card-box); }
+    .takes { border-color: var(--l-card-rule); background: var(--l-card-box); }
+    .takes h4, .makes li small { color: var(--l-card-dim); }
+    .wardrobe .wearing { background: var(--l-card); color: var(--l-card-text); }
+    .wardrobe .wearing :is(h3, p) { color: var(--l-card-text); }
+    .wardrobe .wearing .stage { background: linear-gradient(var(--l-stage) 74%, var(--l-card-box) 0); }
+    .telling .do { border-color: var(--l-ink); }
+  }
+
+  /* ---- the numbers and keys, everywhere ---- */
+  #hud#hud#hud .count { color: var(--l-number); -webkit-text-stroke-color: var(--l-number-edge); }
+  #hud#hud#hud :is(#bag, #hotbar, #worn, #satchel) kbd { border-color: var(--l-ink); background: var(--l-key); color: var(--l-ink); }
+
+  /* ---- the bars below ---- */
+  #hud#hud#hud :is(#hotbar .strap, .items .strap, #worn .gear, #worn .kit) { border-color: var(--l-window-line); background: var(--l-window); box-shadow: 0 4px 9px rgb(20 12 20 / .4); }
+  #hud#hud#hud #worn :is(.gear, .kit) { outline: 1.5px dashed var(--l-stitch); outline-offset: calc(-9 * var(--p)); }
+  #hud#hud#hud :is(#hotbar, .items) .strap::before { border-color: var(--l-stitch); opacity: 1; }
+  #hud#hud#hud :is(#hotbar, #worn, .items .strap) .slot { border-color: var(--l-slot-line) !important; background: var(--l-strip-slot); box-shadow: none; }
+  #hud#hud#hud :is(#hotbar, #worn, .items .strap) .slot::after { border-color: transparent; }
+  #hud#hud#hud #hotbar .slot.on { outline: 3px solid var(--l-pick); background: var(--l-over); }
+  #hud#hud#hud #worn .right-click { border-color: var(--l-ink); background: var(--l-button); }
+
+  /* ---- health and energy ---- */
+  #hud#hud#hud #hearts::before { border-color: var(--l-window-line); background: var(--l-window); }
+
+  /* ---- rare things ---- A light tile in the color of their step, and its cut stone as everywhere. */
+  #hud#hud#hud#hud#hud#hud#hud :is(.pocket, .slot)[data-rare]:not(.other) { border-color: color-mix(in srgb, var(--rare) 78%, var(--l-ink)) !important; background: radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--rare-top) 45%, #fff), var(--rare-top) 78%); box-shadow: var(--l-slot-shadow); }
+  #hud#hud#hud#hud#hud#hud#hud :is(.pocket, .slot)[data-rare]:not(.other)::after { border-color: rgb(255 255 255 / .75); }
+  #hud#hud#hud#hud#hud#hud#hud :is(.pocket, .slot)[data-rare]:not(.other) > span:not(.no-picture) { color: var(--l-ink); }
+  #hud#hud#hud#hud#hud#hud#hud :is(.telling, .makes) header > i[data-rare] { background: radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--rare-top) 45%, #fff), var(--rare-top) 78%); }
+
+  /* ---- the tooltip on the same paper ---- */
+  #hud#hud#hud #tip.in-bag { border-color: var(--l-ink); background: var(--l-card); color: var(--l-card-text); }
+  #hud#hud#hud:has(.telling) #tip.in-bag.in-place { border-color: transparent; background: none; }
+  #hud#hud#hud #tip.in-bag :is(.stats, .part) { border-color: var(--l-card-rule); }
+  #hud#hud#hud #tip.in-bag .combo span:not(.last) { background: var(--l-card-box); }
+}
+
+/* Wim looks over the lower right corner of their own light. */
+html[data-look=light] #hud#hud#hud#hud #bag .items.pane.windowed { overflow: visible; }
+html[data-look=light] #hud#hud#hud#hud #bag .items.pane.windowed:not(:has(.by-chest))::after { content: ""; position: absolute; z-index: 2; right: -42px; bottom: -22px; width: 92px; height: 92px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-42 -40 84 84'%3E%3Ccircle r='40' cy='3' fill='%23bfe6ff' opacity='.35'/%3E%3Cpath d='M-4-37C-1-26 13-22 19-8 27 11 17 28 0 28S-27 12-20-7C-17-15-11-16-11-24-7-22-4-27-4-37Z' fill='%2386c4fb'/%3E%3Cpath d='M-3-26C0-18 10-16 14-5 21 10 13 23 0 23S-20 10-15-4C-12-11-6-12-6-19-4-19-3-22-3-26Z' fill='%23d8f0ff'/%3E%3Cellipse cy='12' rx='10' ry='8' fill='%23fff'/%3E%3Cellipse cx='-6' cy='4' rx='2.7' ry='4.2' fill='%233c4470'/%3E%3Cellipse cx='6' cy='4' rx='2.7' ry='4.2' fill='%233c4470'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
+html[data-look=light] #hud#hud#hud#hud #bag nav [aria-pressed=true] { box-shadow: 0 0 0 2px #9ccbf3; }
+/* A star at each corner where the golden thread turns. */
+html[data-look=cloth] #hud#hud#hud#hud :is(#bag, #bench) .pane.windowed { overflow: visible; }
+html[data-look=cloth] #hud#hud#hud#hud :is(#bag, #bench) .pane.windowed::after { content: ""; position: absolute; z-index: 2; inset: -8px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23fff7dc' d='M16 0 19 13 32 16 19 19 16 32 13 19 0 16 13 13Z'/%3E%3C/svg%3E") left top, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23fff7dc' d='M16 0 19 13 32 16 19 19 16 32 13 19 0 16 13 13Z'/%3E%3C/svg%3E") right top, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23fff7dc' d='M16 0 19 13 32 16 19 19 16 32 13 19 0 16 13 13Z'/%3E%3C/svg%3E") left bottom, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23fff7dc' d='M16 0 19 13 32 16 19 19 16 32 13 19 0 16 13 13Z'/%3E%3C/svg%3E") right bottom; background-size: 30px; background-repeat: no-repeat; pointer-events: none; }
+
+/* ---- the switch ---- with the one for rare things, whose looks are those of today */
+#rare-switch .looks { grid-column: 1 / -1; order: -3; display: grid; grid-template-columns: auto auto; gap: 4px; }
+#rare-switch .looks b { grid-column: 1 / -1; }
+html[data-look] #rare-switch :is([data-look], .for-rare) { display: none; }
+html[data-look] #rare-switch .finds { grid-column: 1 / -1; }
+@media (max-width: 760px) { #rare-switch .looks { display: block; } }

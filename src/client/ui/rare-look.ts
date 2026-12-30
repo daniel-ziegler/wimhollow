@@ -4,6 +4,7 @@ import type { ItemId } from '../../rules/items';
 import { TEST } from '../address';
 import { findTry, rankOf, RANK_WORDS } from './find-rank';
 import { gearTop } from './gear-top-on';
+import { chooseLook, hasLook, lookButtons, showLook } from './looks';
 import { kept } from './pane';
 import './rare-look.css';
 
@@ -11,9 +12,11 @@ const LOOKS = [['tile', 'Colored tile'], ['frame', 'Colored frame'], ['stone', '
 type Look = (typeof LOOKS)[number][0];
 const KEY = 'rare-look', stored = kept.read<string>(KEY);
 let chosen: Look = LOOKS.find(([id]) => id === stored)?.[0] ?? 'tile';
-const marks = () => { if (gearTop.on && chosen !== 'star') document.documentElement.dataset.rareLook = chosen; else delete document.documentElement.dataset.rareLook; };
+/** What is on: the new looks have one way of their own, a light tile, which goes with the marks of the tile. */
+const way = (): Look => (hasLook() ? 'tile' : chosen);
+const marks = () => { showLook(); if (gearTop.on && way() !== 'star') document.documentElement.dataset.rareLook = way(); else delete document.documentElement.dataset.rareLook; };
 /** The step of a rare thing while one of the looks is on. Null for everything else. */
-export const rareNow = (item: ItemId) => (gearTop.on && chosen !== 'star' ? rankOf(item) : null);
+export const rareNow = (item: ItemId) => (gearTop.on && way() !== 'star' ? rankOf(item) : null);
 /** For the pocket or slot that holds it. */
 export const rareMark = (item: ItemId | null): string => { const rank = item && rareNow(item); return rank ? ` data-rare="${rank}"` : ''; };
 export const rareWords = (item: ItemId): string | null => { const rank = rareNow(item); return rank && RANK_WORDS[rank]; };
@@ -24,11 +27,12 @@ export function rareSwitch(redraw: () => void) {
   if (TEST !== 'gear-on-top') return { changed: marks };
   const element = document.createElement('div');
   element.id = 'rare-switch'; element.setAttribute('role', 'group'); element.setAttribute('aria-label', 'How rare things look');
-  const draw = () => { marks(); element.hidden = !gearTop.on; element.innerHTML = `<b>Rare things</b>${LOOKS.map(([id, name]) => `<button type="button" data-look="${id}" aria-pressed="${id === chosen}">${name}</button>`).join('')}<button type="button" class="finds" data-finds>Show finds</button>`; };
+  const draw = () => { marks(); element.hidden = !gearTop.on; element.innerHTML = `${lookButtons()}<b class="for-rare">Rare things</b>${LOOKS.map(([id, name]) => `<button type="button" data-look="${id}" aria-pressed="${id === chosen}">${name}</button>`).join('')}<button type="button" class="finds" data-finds>Show finds</button>`; };
   element.addEventListener('pointerdown', e => e.stopPropagation());
   element.addEventListener('click', e => {
-    const { look, finds } = (e.target as Element).closest('button')?.dataset ?? {};
-    if (finds !== undefined) findTry.showAll();
+    const { look, finds, menuLook } = (e.target as Element).closest('button')?.dataset ?? {};
+    if (menuLook !== undefined) { chooseLook(menuLook); draw(); redraw(); }
+    else if (finds !== undefined) findTry.showAll();
     // On a phone there is only room for the one that is on, and a tap goes to the next.
     else if (look) { const at = LOOKS.findIndex(([id]) => id === look); chosen = look === chosen && innerWidth <= 760 ? LOOKS[(at + 1) % LOOKS.length]![0] : look as Look; kept.write(KEY, chosen); draw(); redraw(); }
   });
