@@ -156,7 +156,7 @@ export function feelPage(app: App) {
   };
   readLooks(query.get('look')); readHit(query.get('hit')); readWind(query.get('wind'), WIND); readMix(query.get('mix') ?? about?.mix ?? null);
   const { froze, back, says: frozeSays } = afterFreeze(['tune', 'foe', 'rank', 'spread', 'thread', 'large', 'crowd', 'elites', 'harder', 'versions', 'new', 'slow', 'stacks']);
-  largeFor(about); groupFor(about); dreadFor(about); harderFor(about); FROM.bare = about?.dread === true;
+  largeFor(about); groupFor(about); dreadFor(about); harderFor(about);
   if (!froze) { readLarge(query.get('large')); readCrowd(query.get('crowd')); readDread(query.get('elites')); readHarder(query.get('harder')); readMoved(query.get('tune')); readReacts(query.get('foe')); readStacks(query.get('stacks')); readRankMoves(query.get('rank')); readSpread(query.get('spread')); readThread(query.get('thread')); }
   const from = query.get('from') ?? about?.from; FROM.part = isPart(from) ? from : 'early';
   readRemade(froze ? null : (query.get('versions') ?? query.get('new')), true);
@@ -256,7 +256,7 @@ export function feelPage(app: App) {
     if (f.mix || mixed) { readMix(f.mix ?? null); mixes.again(); }
     const party = partyFor(f);
     if (party) { friends = 0; group.show(party); gather(party); } else if (group.now || friends !== friendsFor(f)) befriend(friendsFor(f));
-    useRemade(true); largeFor(f); groupFor(f); dreadFor(f); harderFor(f); harder.draw(); FROM.bare = f.dread === true; FROM.part = f.from ?? 'early';
+    useRemade(true); largeFor(f); groupFor(f); dreadFor(f); harderFor(f); harder.draw(); FROM.part = f.from ?? 'early';
     // The bag from before would lie over the fight. Whoever sews on goes on in it.
     if (!f.sews) app.ask('testing', { sees: false });
     meet(crowdFor(f)); tell(f); clearView(); unfoldNamed(f.line); unfoldNew(f); if (f.waves) waves.start(); if (f.food) foods.pack();

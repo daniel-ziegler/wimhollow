@@ -42,6 +42,6 @@ export function lastsAt(kind: ImpKind, danger: number, rank = 0, strong = false)
 }
 
 /** Only for the combat lab: which part of the game whoever comes there is from. */
-export const FROM: { part: Part; /** Without `least`: the scarier Elites (dread.ts) were measured before that came, and both together leave three people no chance. */ bare: boolean } = { part: 'early', bare: false };
+export const FROM: { part: Part } = { part: 'early' };
 export const lastsIn = (part: Part, kind: ImpKind, rank = 0): number => 1 + (lastsAt(kind, PARTS[part], rank) - 1) * (part === 'most' ? 1.5 : 1);
-export const lastsHere = (kind: ImpKind, rank: number): number => (FROM.bare && FROM.part === 'early' ? 1 : lastsIn(FROM.part, kind, rank));
+export const lastsHere = (kind: ImpKind, rank: number): number => lastsIn(FROM.part, kind, rank);
