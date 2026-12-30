@@ -32,15 +32,16 @@ export const BIGS = Object.fromEntries([...Object.entries(HUNTS).map(([id, h]) =
 export const CAMP_IDS: readonly string[] = ISLE_IDS;
 export interface Member { role: Role; rows: readonly Row[] }
 /** strength: how much more health everyone in the camp has than the game gives them. Their blows grow by its square root. 1 is the game. */
-export interface Setup { camp: string; members: readonly Member[]; skill: Skill; seed: number; strength?: number; /** For strongholds, see tier-spread.ts. */ danger?: number; say?: boolean }
+export interface Setup { camp: string; members: readonly Member[]; skill: Skill; seed: number; strength?: number; /** For strongholds, see tier-spread.ts. */ danger?: number; /** So many ranks higher everyone in a camp is than the game has them (HIGHER in isles/stage.ts). */ ranks?: number; say?: boolean }
 /** won: the camp is beaten. wiped: all lay on the ground at once. worn: they fell so often that people would have given up. late: the time ran out while they fought. stuck: they found no way, which says nothing about the camp. */
 export type End = 'won' | 'wiped' | 'worn' | 'late' | 'stuck';
 export interface Told { end: End; seconds: number; /** Of each member: how often they fell, what they lost and what they lost for each second that they stood, as parts of all their health. */ falls: number[]; lost: number[]; /** What they gave others and themselves back. */ healed: number[]; /** The part of all enemies' health that was left. */ left: number }
-/** So many falls of all together are too many, two for each. */
-export const WORN = 8;
+/** So many falls of each, on average, within WITHIN seconds, or twice as many in all, are too many. */
+export const WORN = 2;
+const WITHIN = 90;
 const MOST = 480, LOST_FOR = 60_000;
 
-export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35, say }: Setup): Told {
+export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35, ranks = 0, say }: Setup): Told {
   let now = 1e12, party: Party | null = null;
   const isle = CAMP_IDS.includes(camp) ? camp as IsleId : null, land = isle ? ISLES : OPEN, luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, world = new World(land as never), { spawn } = OPEN, ids: number[] = [], healed = members.map(() => 0);
   useDread(true);
@@ -59,7 +60,7 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
     liftPockets(adventure, p, 40); lay(adventure, p, boardWith(rows)); calmDown(p);
   });
   for (const kind of ['garden', 'bramble', 'cairns', 'chest', 'pickup'] as const) for (const thing of [...adventure.thingsOf(kind)]) adventure.remove(thing);
-  if (isle) enter(adventure, isle, 0, true);
+  if (isle) enter(adventure, isle, ranks, true);
   else {
     const who = strongholdAt(BIGS[camp]!, danger)!;
     for (let i = 0; i < 60; i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
@@ -69,7 +70,9 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
   const seen = new Set<number>(), stronger = () => { if (strength !== 1) for (const imp of impsIn(adventure).values()) if (!seen.has(imp.id)) { seen.add(imp.id); imp.lasts = (imp.lasts ?? 1) * strength; imp.hp *= strength; } };
   const stage = isle && stageOf(adventure), plan = isle ? PLANS[isle] : [], guide = party.allies[lead]!, harder = Math.sqrt(strength) - 1, was = players.map(p => healthOf(adventure, p).health), down = players.map(() => false), falls = players.map(() => 0), lost = players.map(() => 0);
   const alive = () => [...impsIn(adventure).values()].filter(i => i.state !== 'dead'), gap = (a: { x: number; z: number }) => Math.hypot(a.x - leader.x, a.z - leader.z);
-  const all = new Map<number, number>();
+  const all = new Map<number, number>(), fell: number[] = [], worn = WORN * members.length;
+  // Whoever fell is away until they are back at a friend who stands or at the fight. Once nobody is left there, the camp is lost.
+  const away = players.map(() => false), CLOSE = 12, near = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z) < CLOSE;
   let goal = 0, lefts = -1, since = now, seconds = MOST, end: End = 'late', still = now;
   const { receive } = adventure, strikes = (at: { x: number; z: number }) => receive.call(adventure, leader, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(at.x - leader.x, at.z - leader.z), seen: now } });
   for (let t = 0; t < MOST * 1000; t += STEP_MS) {
@@ -94,11 +97,12 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
     players.forEach((p, i) => {
       const hero = healthOf(adventure, p) as { health: number; most: number }, is = isDown(adventure, p), less = was[i]! - hero.health;
       // The blow itself was as strong as in the game. What comes on top never knocks anyone out, the next blow does.
-      if (less > 0) { const more = is ? 0 : Math.max(0, Math.min(less * harder, hero.health - 1)); hero.health -= more; lost[i]! += (less + more) / hero.most; }
-      if (is && !down[i]) { falls[i]!++; if (say) console.log(`   ${(t / 1000).toFixed(0)} s: ${members[i]!.role} ${members[i]!.rows[0]![0]} falls`); }
+      if (less > 0) { const more = is ? 0 : Math.min(less * harder, hero.health - 1); hero.health -= more; lost[i]! += (less + more) / hero.most; }
+      if (is && !down[i]) { falls[i]!++; fell.push(t / 1000); if (say) console.log(`   ${(t / 1000).toFixed(0)} s: ${members[i]!.role} ${members[i]!.rows[0]![0]} falls`); }
       down[i] = is; was[i] = hero.health;
     });
-    if (down.every(Boolean) || falls.reduce((a, b) => a + b, 0) >= WORN) { end = down.every(Boolean) ? 'wiped' : 'worn'; seconds = t / 1000; break; }
+    players.forEach((p, i) => { if (down[i]) away[i] = true; else if (away[i] && (foes.some(f => f.target !== null && near(f, p)) || players.some((o, j) => !away[j] && near(o, p)))) away[i] = false; });
+    if (away.every(Boolean) || fell.length >= 2 * worn || t / 1000 - (fell.at(-worn) ?? -Infinity) < WITHIN) { end = away.every(Boolean) ? 'wiped' : 'worn'; seconds = t / 1000; break; }
   }
   let had = 0, has = 0;
   for (const hp of all.values()) had += hp;
