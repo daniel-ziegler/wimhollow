@@ -61,7 +61,7 @@ export const THINGS = {
   /** Crops that grow wild, back after a while. See features/wild-crops.ts. */
   wild_dewberry: { name: 'Dewberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_bellsquash: { name: 'Bellsquash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_moonmorel: { name: 'Moonmorels', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_moonmorel: { name: 'Starry bilberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_cloudberry: { name: 'Cloudberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_starberry: { name: 'Star berries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   /** A rock to mine, see features/mining.ts. ore is what it is of, by its name in rules/mining.ts, and shape only changes its looks. While it is gone, until says when it comes back. */
@@ -92,15 +92,15 @@ export const THINGS = {
   spirit_cave: { name: 'Old cave', radius: s => (s.open ? 0 : 0.8), state: { of: 'even-2', open: false, read: false, given: false, by: 0 } },
   /** The round spots of that cave that nobody walks through. */
   cave_stone: { name: 'Old stone', radius: s => Number(s.wide), state: { wide: 0.4 } },
-  wild_elderberry: { name: 'Moonlit elderberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_elderberry: { name: 'Unicorn carrots', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_lantern_gourd: { name: 'Acorn squash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_acorn_squash: { name: 'Acorn squash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_unicorn_carrot: { name: 'Unicorn carrots', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_bilberry: { name: 'Starry bilberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_buckwheat: { name: 'Gilded buckwheat', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_buckwheat: { name: 'Starry bilberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_button_squash: { name: 'Bellsquash', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_heartbeet: { name: 'Heartbeets', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
-  wild_moon_truffle: { name: 'Moonmorels', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
+  wild_moon_truffle: { name: 'Starry bilberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   workbench: { name: 'Workbench', radius: 0.65, state: {}, use: () => 'Craft' },
   /** A fire with a pot. While something cooks, mix lists what is in it, dish says what comes out, and until says when, and by is who cooks. step says how far it has grown, see station.ts. See features/cooking.ts. */
   cooking_fire: { name: 'Cooking fire', radius: 0.62, state: { mix: '', dish: '', until: 0, by: 0, step: 1 }, use: s => (s.mix ? null : 'Cook') },

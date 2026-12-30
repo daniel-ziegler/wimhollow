@@ -3,9 +3,10 @@
 import { AXES, BETTER as WOOD_FINDS, findOf, axeFor, RARITIES, WOOD_IDS, WOODS, type AxeId } from '../../rules/chopping';
 import { rightOf } from '../../rules/clicks';
 import { AT_HOME, HOME_IDS, HOMES, STARLIT, TRINKETS, type HomeId, type TrinketId } from '../../rules/planters';
-import { cropFrom, cropInfo, lovesShade, CROP_IDS, PAILS, RAIN_CHAIN, type PailId, SICKLES, type SickleId, WATER, WILD_KINDS, WILD_CROPS, type WildKind } from '../../rules/crops';
+import { cropFrom, cropInfo, lovesShade, OLD_CROPS, CROP_IDS, PAILS, RAIN_CHAIN, type PailId, SICKLES, type SickleId, WATER, WILD_KINDS, WILD_CROPS, type WildKind } from '../../rules/crops';
 import { POT } from '../../rules/dishes';
-import { BUFFS, FOODS, GLOWS, healsInAll, isFood, NIGHT_CRITS, type BuffId, type Buffs, type FoodId } from '../../rules/food';
+import { BUFFS, foodWith, GLOWS, isEdible, NIGHT_CRITS, type BuffId, type Buffs, type FoodId } from '../../rules/food';
+import { FIXED, type Season } from '../../rules/spices';
 import { BOW } from '../../rules/features/bow';
 import { MAGPIE } from '../../rules/features/magpie';
 import { SHELL } from '../../rules/features/shell';
@@ -240,7 +241,7 @@ const HANGS: Readonly<Record<TrinketId, readonly Effect[]>> = {
   scarecrow: [use('scares')], giant_melon: [{ does: stat('giant', TRINKETS.giant_melon.chance) }],
 };
 /** In the words of a list: "dewberries", or the name of the fruit for those that have no other. */
-const lovedBy = (home: HomeId) => HOMES[home].loves.map(crop => itemInfo(cropInfo(crop).fruit).name);
+const lovedBy = (home: HomeId) => HOMES[home].loves.filter(crop => !OLD_CROPS.includes(crop)).map(crop => itemInfo(cropInfo(crop).fruit).name);
 const PARTS = Object.fromEntries([
   ...HOME_IDS.flatMap(home => [[HOMES[home].frame, () => [use('framed'), use('loves', { percent: AT_HOME, names: lovedBy(home) }), use('corners', { many: 1 })]], [HOMES[home].arch, () => [use('atop', { item: HOMES[home].frame }), use('corners', { many: 2 })]]]),
   ...(Object.keys(HANGS) as TrinketId[]).map(item => [item, () => [...HANGS[item], use('hangs')]]),
@@ -253,6 +254,7 @@ const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   whet_amber: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_amber')], whet_silver: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_silver')],
   planter: () => [use('holds', { many: 1 }), use('safe')], garden_plot: () => [use('holds', { many: 4 }), use('safe')], planter_row: () => [use('holds', { many: 3 }), use('safe')], long_planter: () => [use('holds', { many: 6 }), use('safe')], shade_cover: () => [use('shades'), use('sunless')], rain_chain: () => [use('catches'), use('mornings', { many: RAIN_CHAIN.mornings })], cooking_fire: () => [use('cooks', { many: POT }), use('shared')], stone_wall: () => [use('builds', { names: ['stone walls', 'gates'] })], lantern: () => [use('shines')], spirit_lamp: () => [use('wards'), use('kept')],
   ...PARTS, reed_cloth: () => [use('woven')], heirloom_seed: () => [use('golden'), { does: stat('starlit', STARLIT.golden / STARLIT.chance - 1) }],
+  grumble_honey: () => [use('honeyed', { percent: FIXED.longer })], edelweiss: () => [use('bold', { percent: FIXED.stronger })],
   recipe_book: () => [use('reads')], homeward_button: () => [use('home', { many: HOMEWARD.goes / 1000 }), use('kept')], deeper_backpack: () => [use('spaces', { many: 9 })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
   pail: () => waters('pail'), pail_lily: () => waters('pail_lily'),
 };
@@ -272,6 +274,7 @@ export function buffEffects(id: BuffId, power: number, lasts?: number): Effect[]
       case 'flow': return [{ does: stat('flow', power) }];
       case 'hides': return [{ does: { k: 'hides', longer: power > 1 } }];
       case 'saves': return [{ does: { k: 'saves', part: power } }];
+      case 'strikes': return [{ does: stat('damage', power) }];
       case 'rages': return [{ when: 'low', does: stat('damage', power) }];
       case 'quick': return [{ does: stat('attack', power) }];
       case 'dash': return [{ does: stat('dash', -power) }];
@@ -289,14 +292,15 @@ export function buffEffects(id: BuffId, power: number, lasts?: number): Effect[]
   };
   return does().map(e => (lasts ? { ...e, lasts } : e));
 }
-const foodEffects = (item: FoodId): Effect[] => {
-  const { heals, does = {}, lasts } = FOODS[item];
-  return [...(heals ? [{ does: { k: 'heal', much: healsInAll(item) }, over: heals.each * heals.times } satisfies Effect] : []), ...(Object.entries(does) as [BuffId, number][]).flatMap(([id, power]) => buffEffects(id, power, lasts))];
+const foodEffects = (item: FoodId, season?: Season): Effect[] => {
+  const { heals, does = {}, lasts } = foodWith(item, season);
+  return [...(heals ? [{ does: { k: 'heal', much: heals.much * heals.times }, over: heals.each * heals.times } satisfies Effect] : []), ...(Object.entries(does) as [BuffId, number][]).flatMap(([id, power]) => buffEffects(id, power, lasts))];
 };
 /** All that a food or some of its buffs do, a line each, in plain words. */
 /** What a trinket does, without where it goes. */
 export const linesOfTrinket = (item: TrinketId): string[] => linesOf(HANGS[item]).map(line => plainOf(line.html));
-export const linesOfFood = (item: FoodId): string[] => linesOf(foodEffects(item)).map(line => plainOf(line.html));
+/** season: with these spices, but for their tricks, which spiceText says. */
+export const linesOfFood = (item: FoodId, season?: Season): string[] => linesOf(foodEffects(item, season)).map(line => plainOf(line.html));
 export const linesOfBuffs = (does: Buffs): string[] => (Object.entries(does) as [BuffId, number][]).flatMap(([id, power]) => linesOf(buffEffects(id, power)).map(line => plainOf(line.html)));
 
 /** Everything that an item does by itself, but for a patch (effects.ts), the right click and Shift, which have a part of their own in the tooltip. */
@@ -305,7 +309,7 @@ export function itemEffects(item: ItemId, piece: SlotBuild = plain(item)): Effec
   if (isPatch(item) || item === 'buckle') return patchEffects(item);
   const seed = cropFrom(item), boss = OPENS[item], from = sourcesOf(item).map((source): Effect => ({ does: { k: 'source', ...source } })), power = powerOf(piece);
   if (seed) return [use('grows', { item: cropInfo(seed).fruit }), ...(cropInfo(seed).only ? [use('only', { item: HOMES[cropInfo(seed).only!].frame })] : []), ...(lovesShade(seed) ? [use('dark', { item: 'shade_cover' })] : []), ...from];
-  if (isFood(item)) return [...foodEffects(item), ...from];
+  if (isEdible(item)) return [...foodEffects(item), ...from];
   if (boss) return [use('wakes', { names: [bossName(boss)] }), use('marks'), use('kept')];
   switch (item) {
     case 'silver_knives': return [{ does: { k: 'knife', much: KNIVES.damage * power }, to: 'first' }, { does: { k: 'sticks', by: KNIVES.each } }, { does: { k: 'returns', ms: KNIVES.lies } }];

@@ -8,7 +8,7 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { roomOf } from './bag';
 import { showSweep } from './buckle';
-import { enemiesNear, harm, heal, HURT, impsIn, isDown, KILLED, STRUCK, stun, type Foe } from './combat';
+import { enemiesNear, harm, heal, isDown, KILLED, STRUCK, stun, type Foe } from './combat';
 import { DROPS } from './drops';
 import type { Feature } from './feature';
 import { hasSpice, setRest } from './fed';
@@ -50,10 +50,6 @@ KILLED.push((adventure, player, imp) => {
     adventure.give(player, { [item]: 1 });
     adventure.news('combat', { tuft: player.id, x: round(imp.x), z: round(imp.z), item });
   }
-});
-HURT.push((adventure, player, foe) => {
-  const imp = foe !== undefined && hasSpice(player, 'edelweiss') ? impsIn(adventure).get(foe) : undefined;
-  if (imp) imp.numb = adventure.now + SPICE.minty.lasts;
 });
 
 /** Whether nothing stands between someone and a spot, so that nothing comes over a hedge or through a wall. */
