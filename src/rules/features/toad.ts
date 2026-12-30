@@ -18,7 +18,7 @@ import type { Feature } from './feature';
 import { isOnOwn } from './guide-steps';
 import { fedOf } from './fed';
 import { gainXp, XP } from './levels';
-import { aboutPart, comesBack, crowdAt as countAt, crowdNow, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
+import { aboutPart, comesBack, crowdAt as countAt, crowdNow, goOn, GUARD, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './bosses/alike';
 import { EDGE, turnTo, wayTo } from './bosses/marks';
 import { far, round } from '../numbers';
 import { ONLY_NEAR, onlyOf } from './one-attack';
@@ -115,6 +115,8 @@ export const LOB = { throws: 1.1, falls: 0.65, again: 0.3, times: 2, more: 1, en
 export const GREAT = { starts: 0.6, lands: 6.5, ends: 1.1, radius: 7.5, damage: 55, needs: 0.08, spits: 0.7, first: 14, waits: 26 };
 /** It rushes at whoever healed the most, or else whoever is furthest away. Its lane follows them until `locks` before it runs. It runs straight, and the first person in its way takes the blow, so friends can step in with a shield. */
 export const HUNT = { aims: 1, locks: 0.35, speed: 13, long: 10, wide: 1.4, damage: 28 };
+/** How long it is stunned. */
+export const toadLies = () => (CROWD.on ? GUARD.stunned : TOAD.dizzy);
 export type ToadAct = 'wait' | 'walk' | 'smash' | 'slash' | 'fire' | 'dizzy' | 'beaten' | 'dash' | 'double' | 'rain' | 'shell' | 'grumble' | 'rise' | 'lob' | 'great' | 'hunt';
 const ACTS: readonly ToadAct[] = ['wait', 'walk', 'smash', 'slash', 'fire', 'dizzy', 'beaten', 'dash', 'double', 'rain', 'shell', 'grumble', 'rise', 'lob', 'great', 'hunt'];
 /** What the browser hears. `toad` comes ten times a second. aim is where the claw will land. */
@@ -246,7 +248,7 @@ export const isTucked = (act: ToadAct) => act === 'shell' || act === 'grumble';
 export const isFighting = (act: ToadAct) => act !== 'beaten' && !isTucked(act);
 export const toadOf = (adventure: Adventure): Readonly<Boss> | null => fightOf(adventure).boss;
 
-const share = (adventure: Adventure, b: Boss, to?: Player) => tell(adventure, { t: 'toad', x: round(b.x), z: round(b.z), facing: round(b.facing), act: ACTS.indexOf(b.act), age: round(seconds(b.age)), health: b.health, full: fullHealth(b), stagger: round(b.act === 'dizzy' ? Math.max(0, 1 - seconds(b.age) / TOAD.dizzy) : b.stagger / fullStagger(b)), aim: [round(b.aim.x), round(b.aim.z)], ...(b.act === 'great' && seconds(b.age) < GREAT.lands && { left: round(Math.max(0, b.fire) / (fullHealth(b) * GREAT.needs)) }), ...(b.lob && { circles: b.lob.circles.map(({ x, z }): [number, number] => [round(x), round(z)]), since: round(seconds(b.lob.age)) }), ...(b.act === 'fire' && b.balls.length && { aims: b.balls.map(({ to }): [number, number] => [round(to.x), round(to.z)]) }) }, to);
+const share = (adventure: Adventure, b: Boss, to?: Player) => tell(adventure, { t: 'toad', x: round(b.x), z: round(b.z), facing: round(b.facing), act: ACTS.indexOf(b.act), age: round(seconds(b.age)), health: b.health, full: fullHealth(b), stagger: round(b.act === 'dizzy' ? Math.max(0, 1 - seconds(b.age) / toadLies()) : b.stagger / fullStagger(b)), aim: [round(b.aim.x), round(b.aim.z)], ...(b.act === 'great' && seconds(b.age) < GREAT.lands && { left: round(Math.max(0, b.fire) / (fullHealth(b) * GREAT.needs)) }), ...(b.lob && { circles: b.lob.circles.map(({ x, z }): [number, number] => [round(x), round(z)]), since: round(seconds(b.lob.age)) }), ...(b.act === 'fire' && b.balls.length && { aims: b.balls.map(({ to }): [number, number] => [round(to.x), round(to.z)]) }) }, to);
 /** How often it attacks. */
 const paceOf = (adventure: Adventure) => (adventure.gear ? TOAD.gear.pace : TOAD.pace);
 const begin = (b: Boss, act: ToadAct) => { b.act = act; b.age = 0; };
@@ -494,7 +496,7 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
     return;
   }
   if (b.act === 'dizzy') {
-    if (now < TOAD.dizzy) return;
+    if (now < toadLies()) return;
     b.stagger = 0;
     done(0);
     return;
@@ -702,7 +704,7 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
     share(adventure, b);
     return true;
   }
-  const stunned = b.act === 'dizzy', small = adventure.gear && stagger === 0, stopped = small ? 0 : Math.min(damage, stunned ? TOAD.stunnedArmor : TOAD.armor);
+  const stunned = b.act === 'dizzy', small = adventure.gear && stagger === 0, stopped = small ? 0 : Math.min(damage, stunned ? TOAD.stunnedArmor : TOAD.armor + (CROWD.on ? damage * GUARD.stops : 0));
   const lost = adventure.gear && stunned ? damage * TOAD.gear.stunned : damage - stopped;
   b.health = Math.max(0, round(b.health - lost));
   if (adventure.gear) resent(adventure, player, TOAD_ID, lost, far);

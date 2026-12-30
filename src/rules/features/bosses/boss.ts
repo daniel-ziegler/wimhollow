@@ -11,7 +11,7 @@ import { bossPage } from '../cooking';
 import { gainXp } from '../levels';
 import { ONLY_NEAR, onlyOf } from '../one-attack';
 import { ITEMS, type Items, type ItemId, type RecipeId } from '../../items';
-import { aboutPart, crowdAt, crowdNow, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './alike';
+import { aboutPart, crowdAt, crowdNow, goOn, GUARD, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './alike';
 import { ahead, isIn, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
 import { far, round } from '../../numbers';
 
@@ -144,10 +144,12 @@ export abstract class Boss {
     this.flight = { from: { x: this.x, z: this.z }, to: ahead(this, way, Math.max(0, gap)), up: this.now, lands: this.now + long };
     return this.flight.to;
   }
+  /** How much of the way of a jump is done, by how much of its time is. */
+  protected glide(t: number) { return t; }
   private soar() {
     if (!this.flight) return;
-    const { from, to, up, lands } = this.flight, t = Math.min(1, (this.now - up) / (lands - up));
-    this.x = from.x + (to.x - from.x) * t; this.z = from.z + (to.z - from.z) * t;
+    const { from, to, up, lands } = this.flight, t = Math.min(1, (this.now - up) / (lands - up)), gone = this.glide(t);
+    this.x = from.x + (to.x - from.x) * gone; this.z = from.z + (to.z - from.z) * gone;
     if (t >= 1) this.flight = null;
   }
   /** Somebody else, if there is anybody, for the next of several blows. A taunt holds it. */
@@ -166,6 +168,10 @@ export abstract class Boss {
   private firm = 1;
   protected firmFor(_here: readonly Player[]): number { return 1; }
   get stunned() { return this.stuns.has(this.act); }
+  /** Whether this is its harder fight, and whether it has the armor of that right now. See GUARD. */
+  protected get harder(): boolean { return false; }
+  protected get guarded(): boolean { return this.harder; }
+  protected get lies() { return this.harder ? GUARD.stunned : BOSS.stunned; }
   protected get people() { return [...this.adventure.players.values()].filter(p => !isDown(this.adventure, p) && !this.passes(p)); }
   /** Whether someone only walks past. It leaves them alone, and doesn't grow stronger for them. */
   protected passes(_p: Player): boolean { return false; }
@@ -302,7 +308,7 @@ export abstract class Boss {
   /** A blow of `by`. */
   protected suffer(by: number, damage: number, stagger: number, thrown: boolean) {
     // Its armor takes nothing off what comes without a stagger, such as a burn.
-    const { stunned } = this, stopped = Math.min(damage, stunned ? BOSS.stunnedArmor : stagger ? BOSS.armor : 0), full = this.bar * this.crowd;
+    const { stunned } = this, stopped = Math.min(damage, stunned ? BOSS.stunnedArmor : stagger ? BOSS.armor + (this.guarded ? damage * GUARD.stops : 0) : 0), full = this.bar * this.crowd;
     this.health = Math.max(0, round(this.health - damage + stopped));
     if (!stunned) this.stagger = Math.min(full, this.stagger + stagger);
     this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by, big: stunned, blocked: stopped * 2 >= damage, far: thrown, did: round(damage - stopped), ...(thrown && !stagger && { extra: true }) });
@@ -357,7 +363,7 @@ export abstract class Boss {
     if (act === 'home') { if (this.people.some(p => far(p, this) < this.wakesWithin && this.opens(p) && !isChatting(this.adventure, p))) this.wake(); return; }
     if (act === 'beaten') { this.goodbye(now); return; }
     if (act === 'rise') { const [p] = this.people; if (p) this.face(wayTo(this, p), 0.1); if (now >= BOSS.rise) { this.begin('wait'); this.rest = steps(0.7); } return; }
-    if (this.stunned) { if (now >= BOSS.stunned) { this.stagger = 0; this.done(0); } return; }
+    if (this.stunned) { if (now >= this.lies) { this.stagger = 0; this.done(0); } return; }
     if (act !== 'wait' && act !== 'walk') { this.run(now); return; }
 
     const near = this.people.filter(p => far(p, this) < BOSS.chase.loses && far(p, this.home) < BOSS.chase.reach + 3).sort((p, q) => far(p, this) - far(q, this)), who = this.minds(near) ?? near[0];
@@ -418,6 +424,6 @@ export abstract class Boss {
 
   share(to?: Player) {
     this.tell({ t: 'boss', x: round(this.x), z: round(this.z), facing: round(this.facing), act: this.act, age: round(this.now), health: this.health, full: this.full,
-      stagger: round(this.stunned ? Math.max(0, 1 - this.now / BOSS.stunned) : this.stagger / (this.bar * this.crowd)), stunned: this.stunned, more: { ...this.more(), air: this.flight && [round(this.flight.up), round(this.flight.lands)] } }, to);
+      stagger: round(this.stunned ? Math.max(0, 1 - this.now / this.lies) : this.stagger / (this.bar * this.crowd)), stunned: this.stunned, more: { ...this.more(), air: this.flight && [round(this.flight.up), round(this.flight.lands)] } }, to);
   }
 }

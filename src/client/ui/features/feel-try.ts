@@ -27,11 +27,11 @@ import { HARDER } from '../../../rules/features/kinds/harder';
 import { setHarder } from '../../../rules/features/kinds/ranks';
 import { harderFor, harderKnob, harderMoved, harderText, harderWords, readHarder } from './harder-knobs';
 import { FIERCE, useFierce } from '../../../rules/features/bosses/bellwether';
-import { FIERCE_STARTS, fierceFor, fierceKnobs, fierceMoved, fierceText, fierceWords, readFierce } from './fierce-knobs';
+import { FIERCE_STARTS, guardKnobs, fierceFor, fierceKnobs, fierceMoved, fierceText, fierceWords, readFierce } from './fierce-knobs';
 import { crowdFor as groupFor, crowdKnobs, crowdMoved, crowdTextOf, crowdWords, readCrowd, STARTS } from './crowd-knobs';
 import { DREAD, useDread } from '../../../rules/features/kinds/dread';
 import { ELITES, dreadFor, dreadKnobs, dreadMoved, dreadText, dreadWords, readDread } from './dread-knobs';
-import { largeFor, largeKnobs, largeMoved, largeText, largeWords, readLarge } from './large-knobs';
+import { LARGE_STARTS, largeFor, largeKnobs, largeMoved, largeText, largeWords, readLarge } from './large-knobs';
 import { readThread, threadKnobs, threadMoved, threadMoves, threadWords } from './thread-knobs';
 import { readSpread, spreadKnobs, spreadMoved, spreadMoves, spreadWords } from './spread-knobs';
 import { rankKnobs, rankKnobsMoved, rankMoves, rankMoved, readRankMoves } from './rank-knobs';
@@ -438,7 +438,9 @@ export function feelPage(app: App) {
   // The slider moves while its section stands open, and new enemies come once it is let go, because their health is set when they come.
   const harder = harderKnob(() => { mark(); remember(); }), howHard = row('How hard all ordinary enemies are', ...([['Harder', 1], ['As in the game now', 0]] as const).map(([says, much]) => pressed(button(says, () => { setHarder(much); harder.draw(); mark(); remember(); meet({ ...crowd }); }), () => HARDER.much === much))).part;
   harder.element.addEventListener('change', () => meet({ ...crowd }));
-  fights.append(largeKnobs(remember, row('How she fights', ...([['With large attacks', true], ['As in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { LARGE.on = on; meet({ ...crowdOf('seamantis')! }); }), () => LARGE.on === on && crowd.boss === 'seamantis'))).part));
+  const howLarge = () => row('How she fights', ...([['With large attacks', true], ['As in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { LARGE.on = on; meet({ ...crowdOf('seamantis')! }); }), () => LARGE.on === on && crowd.boss === 'seamantis'))).part;
+  const largeStarts = row('Start one now', ...LARGE_STARTS.map(([says, act]) => button(says, () => { if (!LARGE.on || crowd.boss !== 'seamantis') { LARGE.on = true; meet({ ...crowdOf('seamantis')! }); } LARGE.next = act; }))).part;
+  fights.append(largeKnobs(remember, howLarge()), guardKnobs(remember));
   const howFierce = () => row('How it fights', ...([['The harder fight', true], ['As in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { useFierce(on); meet({ ...crowdOf('bellwether')! }); }), () => FIERCE.on === on && crowd.boss === 'bellwether'))).part;
   const fierceStarts = row('Start one now', ...FIERCE_STARTS.map(([says, act]) => button(says, () => { if (!FIERCE.on || crowd.boss !== 'bellwether') { useFierce(true); meet({ ...crowdOf('bellwether')! }); } FIERCE.next = act; }))).part;
   fights.append(fierceKnobs(remember, howFierce()));
@@ -491,6 +493,7 @@ export function feelPage(app: App) {
   setInterval(lastsNow, 300);
   slows.append(sliderLine(slow, remember), ...rhythm.map(k => sliderLine(k, remember)), lasts, more('How every weapon swings', ...[whip, lag, hangs, leap, head].map(k => sliderLine(k, remember))));
   section({ id: 'starts', name: 'The Wartlock', side: 'left', after: 'todo', element: inside(howCrowd(), starts) }); marks.push(() => hideSection('starts', !about?.crowd));
+  section({ id: 'large-starts', name: 'The Seamantis', side: 'left', after: 'todo', element: inside(howLarge(), largeStarts) }); marks.push(() => hideSection('large-starts', !about?.large));
   section({ id: 'fierce-starts', name: 'The Tollstorm', side: 'left', after: 'todo', element: inside(howFierce(), fierceStarts) }); marks.push(() => hideSection('fierce-starts', !about?.fierce));
   section({ id: 'dread', name: 'Scarier Elites', side: 'left', after: 'todo', element: inside(scarier) }); marks.push(() => hideSection('dread', !about?.dread || about.id === 'stronghold'));
   section({ id: 'harder', name: 'Harder enemies', side: 'left', after: 'todo', element: inside(howHard, harder.element) }); marks.push(() => hideSection('harder', !about?.harder));
