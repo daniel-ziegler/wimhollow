@@ -1,11 +1,11 @@
 // Which enemies you have to deal with (`yours` in client/aggro.ts): for a tank those that are getting away, and for everybody else those that are after them. Nothing is added to the screen for that: all other enemies step back instead.
-// bars: their health bars get small and pale. pale: their bodies fade. both: the two together. Whatever attacks near you is never faded. The eye from the playtest is there to compare in /?test=aggro.
+// bars: their health bars get small and pale. pale: their bodies fade. both: the two together. The eye from the playtest is there to compare in /?test=aggro.
 // Marks on the ground, at an enemy's feet or around your own, were tried in a fight with eight enemies and got lost: healing, honey and attacks are all there already.
 import * as THREE from 'three';
 import { BOSS_IDS, type Aggro } from '../../../rules/features/grudges';
 import { fullHealth, kindOf, largerOf } from '../../../rules/features/kinds';
 import { aggroLook, aggroOf, type Seen } from '../../aggro';
-import { fightOf, type SeenImp } from '../../fight';
+import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { INK } from '../palette';
 import { cover } from '../fused';
@@ -24,12 +24,6 @@ const STATES = { mine: 0, losing: 1, gaining: 2 } as const;
 
 /** What the others' bodies fade toward, and how far. */
 const PALE = { tone: 0x86ab78, much: 0.45 };
-/** What an enemy does while it can't hurt anybody. In all else, also in what comes to the game later, its body is a warning, so whoever could be hit sees it at full strength: also when it is after somebody else. */
-const HARMLESS: ReadonlySet<SeenImp['state']> = new Set(['sprout', 'idle', 'chase', 'tired', 'hurt', 'dead', 'lurk', 'gather', 'scoot', 'tumble', 'stunned', 'dizzy', 'topple']);
-/** From so much further away than it begins an attack, and at least from so far, in tiles. */
-const REACHES = { more: 3, least: 5 };
-/** Milliseconds: how fast it is back at full strength, how long it stays so after an attack, and how fast it fades again. */
-const BACK = { comes: 35, stays: 400, goes: 160 };
 const PLANE = new THREE.PlaneGeometry(1, 1);
 const color = (c: THREE.Color) => ({ value: c.clone() });
 
@@ -72,7 +66,7 @@ void main() {
   dispose() { this.mesh.material.dispose(); }
 }
 
-/** Lies over an enemy that isn't yours to deal with, face and all, so that it falls back toward the meadow behind it. As it attacks near you it is back at full strength, because its body warns of that. */
+/** Lies over an enemy that isn't yours to deal with, face and all, so that it falls back toward the meadow behind it. Nothing else about it changes, and its attack is still marked on the ground. */
 export class Pale {
   private readonly paint = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, defines: { ...PARTS.define }, uniforms: { ...PARTS.uniform(), uTone: { value: new THREE.Color(PALE.tone) }, uMuch: { value: 0 } },
     vertexShader: `${PARTS.place}
@@ -89,9 +83,7 @@ export class AggroMarks {
   readonly group = new THREE.Group();
   private readonly watch; private readonly fight; private readonly marks = new Map<number, Mark>();
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)'); private before = 0;
-  /** By enemy: when it was last in the middle of an attack that could reach you. */
-  private readonly warned = new Map<number, number>();
-  constructor(private readonly game: Game) { this.watch = aggroOf(game); this.fight = fightOf(game); }
+  constructor(game: Game) { this.watch = aggroOf(game); this.fight = fightOf(game); }
   /** For the shaders to be ready before the first fight. */
   samples() { return [new Mark().mesh]; }
   hear(all: readonly Aggro[]) { this.watch.hear(all); }
@@ -101,16 +93,11 @@ export class AggroMarks {
     const { fight, watch } = this, { boss, imps } = fight, { way } = aggroLook, elapsed = Math.min(100, now - this.before); this.before = now;
     watch.frame(now, boss && !boss.resting ? BOSS_IDS[boss.name] : null);
     if (way !== 'eye') { for (const one of this.marks.values()) { this.group.remove(one.mesh); one.dispose(); } this.marks.clear(); }
-    const k = 1 - Math.exp(-elapsed / 90), me = this.game.position;
-    for (const id of this.warned.keys()) if (!imps.has(id)) this.warned.delete(id);
+    const k = 1 - Math.exp(-elapsed / 90);
     for (const imp of imps.values()) {
       if (way !== 'before') imp.fought = watch.knows(imp.id);
       const others = watch.together && !watch.yours.has(imp.id), to = (was: number | undefined, on: boolean) => (was === undefined ? Number(on) : was + (Number(on) - was) * k);
-      imp.quiet = to(imp.quiet, others && (way === 'bars' || way === 'both'));
-      const { range, leap } = kindOf(imp);
-      if (!HARMLESS.has(imp.state) && Math.hypot(imp.x - me.x, imp.z - me.z) < Math.max(REACHES.least, range + leap + REACHES.more)) this.warned.set(imp.id, now);
-      const fades = others && (way === 'pale' || way === 'both') && now - (this.warned.get(imp.id) ?? -1e9) > BACK.stays, was = imp.pale ?? Number(fades);
-      imp.pale = was + (Number(fades) - was) * (1 - Math.exp(-elapsed / (fades ? BACK.goes : BACK.comes)));
+      imp.quiet = to(imp.quiet, others && (way === 'bars' || way === 'both')); imp.pale = to(imp.pale, others && (way === 'pale' || way === 'both'));
     }
     if (way === 'eye') this.eyes(now);
   }
