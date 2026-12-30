@@ -283,8 +283,9 @@ export class FightSounds {
       // The Fleecer: a growl that drops as it crouches, a bark for each leap, a bite, and a howl when its coat is gone.
       case 'snarl': [0, 0.07, 0.14, 0.21, 0.28, 0.35].forEach((d, i) => tone(t + d, 0.08, (150 + (i % 2) * 28) * p, 118, 0.22, 'sawtooth')); break;
       case 'snap': hiss(t, 0.05, 3400, 1800, 0.6, 0.002); tone(t, 0.07, 520 * p, 190, 0.35, 'triangle'); break;
-      case 'crouch': tone(t, 0.1, 150, 60, 0.6); hiss(t, 0.1, 900, 300, 0.35); break;
-      case 'spring': tone(t, 0.17, 620 * p, 330, 0.16, 'square'); hiss(t, 0.2, 1500, 500, 0.3); break;
+      // The Blarebell breathes in with its back to you, and toots itself backwards.
+      case 'crouch': if (h.kind === 'oompaw') { hiss(t, 0.8, 400, 1900, 0.34, 0.66); break; } tone(t, 0.1, 150, 60, 0.6); hiss(t, 0.1, 900, 300, 0.35); break;
+      case 'spring': if (h.kind === 'oompaw') { for (const f of [165, 247]) tone(t, 0.45, f, f * 0.9, 0.18, 'triangle'); hiss(t, 0.6, 2600, 500, 0.7, 0.02); break; } if (h.kind === 'totter') { for (let i = 0; i < 6; i++) tone(t + i * 0.14, 0.09, (i % 2 ? 120 : 92) * p, 60, 0.4, 'triangle'); hiss(t, 0.8, 320, 180, 0.4, 0.05); break; } tone(t, 0.17, 620 * p, 330, 0.16, 'square'); hiss(t, 0.2, 1500, 500, 0.3); break;
       case 'peel': hiss(t, 0.22, 2600, 700, 0.55, 0.01); for (const [f, v] of [[1, 0.3], [2.01, 0.09]] as const) { tone(t + 0.32, 0.2, 250 * f * p, 470 * f, v, 'triangle'); tone(t + 0.46, 0.75, 470 * f * p, 350 * f, v, 'triangle'); } hiss(t + 0.32, 0.6, 700, 1100, 0.12, 0.2); break;
       // The Oompaw: it breathes in, one big toot, and a long sad one when it is plugged.
       case 'brace': hiss(t, 0.84, 400, 1900, 0.34, 0.7); break;

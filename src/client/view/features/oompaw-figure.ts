@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { HORN, OOMPAW, type Horn } from '../../../rules/features/kinds/oompaw';
+import { CLOSERS } from '../../../rules/features/kinds/closers';
 import { reactsOf } from '../../../rules/features/reacts';
+import { wayDone } from './closer-strip';
 import { springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { even, MARK, petal, spot, type Egg } from '../face';
@@ -102,6 +104,9 @@ export class OompawFigure extends Beast {
         const q = clamp(t / blast.warns), e = smooth(clamp(q / 0.72)), held = smooth(clamp((q - 0.68) / 0.32)); puff = 0.1 + 1.0 * e + 0.35 * held; tall = 1 + 0.1 * e - 0.07 * held; pitch = -0.24 * e; back = 0.17 * e + 0.05 * held; hatUp = 0.05 * e + 0.09 * held; nod = -0.2 * e + 0.12 * held; shake = 0.008 * e + 0.022 * held; bell = 1 - 0.12 * e + (0.42 + 0.06 * Math.sin(t * 0.07)) * held; hot = 0.12 * e + 0.3 * held; mood = held > 0.1 ? 'cross' : 'puff'; break;
       }
       case 'brace': { const e = smooth(clamp(t / toot.breath)), q = clamp(t / toot.breath); puff = 0.1 + 0.95 * e; tall = 1 + 0.07 * e; pitch = -0.13 * e; back = 0.09 * e; hatUp = 0.05 * e; nod = -0.12 * e; shake = q > 0.7 ? 0.012 : 0; bell = 1 - 0.08 * e; hot = q > 0.75 ? 0.25 : 0; mood = 'cross'; break; }
+      // For whoever shoots at it: it turns its back to them, breathes in until it is round, and lets its own blast throw it backwards.
+      case 'crouch': { const C = CLOSERS.oompaw, q = clamp(t / C.wind), e = smooth(clamp(q / 0.75)), held = t > C.wind - C.lock; puff = 0.1 + 1.2 * e; tall = 1 + 0.08 * e; pitch = 0.16 * e; hatUp = 0.06 * e; nod = -0.1 * e; shake = held ? 0.022 : 0.006 * e; bell = 1 - 0.1 * e + (held ? 0.35 : 0); hot = held ? 0.3 : 0.1 * e; mood = 'cross'; break; }
+      case 'spring': { const q = wayDone(imp), e = 1 - smooth(clamp((q - 0.75) / 0.25)); puff = 1.2 * (1 - q); pitch = 0.42 * e; y = 0.42 * hump(q); tall = 1 - 0.08 * e; back = 0.2 * e; hatUp = 0.3 * hump(q); hatTilt = -0.12 + 0.5 * e; bell = 1 + 0.55 * e * (1 + 0.2 * Math.sin(t * 0.09)); shake = 0.016 * e; mood = 'cross'; break; }
       case 'blow': {
         // All of it at once. It is thrown back behind the horn, and its hat flies up.
         const e = Math.exp(-t / 210); puff = 1.35 * Math.exp(-t / 90) + 0.05; pitch = 0.34 * Math.exp(-t / 70) - 0.3 * hump(t / 520); back = 0.34 * e; tall = 1 - 0.2 * e; hatUp = hump(t / 640) * 0.75; hatTilt = -0.12 + smooth(clamp(t / 640)) * 6.283; bell = 1 + 0.75 * e * (1 + 0.2 * Math.sin(t * 0.09)); shake = 0.03 * e; hot = 0.3 * e; mood = t < 420 ? 'cross' : 'calm'; break;
