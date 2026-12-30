@@ -17,7 +17,7 @@ export const chestShape = () => join([
   ...[-0.43, 0.43].map(x => part(put(new THREE.TorusGeometry(0.09, 0.025, 8, 14), [x, 0.3, 0], [0, Math.PI / 2, 0]), golds[2])),
 ]);
 
-/** With things in it, its lid is up and treasure shows: more of it the nearer the chest is to bringing the raid. 0 is empty, 3 is full. */
+/** What shows in it while someone has it open (`up`): more treasure the nearer the chest is to bringing the raid. 0 is empty, 3 is full. */
 const levelOf = (state: ThingState) => { const count = stored({ state }); return count ? Math.min(3, 1 + Math.floor(count / RAID_AT * 2)) : 0; };
 const TREASURE = [
   [-0.2, 0, 0.09, 0.26, 'pink'], [0.16, 0.06, 0.08, 0.22, 'gold'],
@@ -38,9 +38,9 @@ const openChest = (level: number) => join([
 export const storage = {
   shapes: {
     storage_chest: {
-      look: state => String(levelOf(state)),
+      look: state => (state.up ? String(levelOf(state)) : 'shut'),
       draw: look => ({
-        solid: look === '0' ? chestShape() : openChest(Number(look)),
+        solid: look === 'shut' ? chestShape() : openChest(Number(look)),
         glow: part(block(0.15, 0.16, 0.06), golds[1], 0, 0.38, 0.33),
       }),
     },
