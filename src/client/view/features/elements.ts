@@ -17,10 +17,11 @@ import { LOOK } from '../../pack/look';
 import { burningArrows } from '../../pack/arrow-fire';
 import type { FlameBox } from '../flame-box';
 import { kinOf } from '../../../rules/features/combat';
-import { arrowFire, Coat, edges, flyingSlashes, oneFlame, Trails } from '../../pack/edge';
+import { arrowFire, Coat, edges, flyingSlashes, hasWake, oneFlame, Trails } from '../../pack/edge';
 import { Field } from '../../pack/field';
 import { Effects } from '../../pack/fx';
 import { Ripples } from '../../pack/ripples';
+import { type Core, coreOf, Stone, stones } from '../../pack/stone';
 import { sample } from '../../pack/sting';
 import { samples } from '../../pack/worn';
 import { isWeapon } from '../../../rules/features/combat';
@@ -63,7 +64,7 @@ class ElementScene implements Scene {
   private readonly fight; private readonly elements; private readonly casts;
   private readonly fx = new Map<Element, { effects: Effects; until: number }>();
   /** By person, and then by each element that their blade is made of. */
-  private readonly blades = new Map<number, { /** From 0, a blade at rest, to 1, a blade that strikes. */ roused: number; parts: Map<Element, Part> }>();
+  private readonly blades = new Map<number, { /** From 0, a blade at rest, to 1, a blade that strikes. */ roused: number; parts: Map<Element, Part>; /** Only with a weapon whose power sits in a stone. */ stone?: Stone }>();
   /** All weapons that burn are one fire. */
   private readonly fire = oneFlame();
   private readonly slashes = flyingSlashes(this.fire);
@@ -97,14 +98,14 @@ class ElementScene implements Scene {
     bolts.arcTo('lightning', under, under, 1e6); life.strand('life', under, under, { stay: 1e6 }); life.coil('life', under, 1e6); life.bloom('life', under, 0.1, 1e6, true);
   }
   /** The picture of heat that every flame starts as, and what is on blades. */
-  first() { const field = new Field(); field.wink({ x: 0, y: 0.5, z: 0 }); field.update(0.016); field.settle(); return [field.mesh, ...edges(), ...this.slashes.ready()]; }
+  first() { const field = new Field(); field.wink({ x: 0, y: 0.5, z: 0 }); field.update(0.016); field.settle(); return [field.mesh, ...edges(), ...stones(), ...this.slashes.ready()]; }
   onLand(land: ForestView) { this.ripples.view = land; this.slashes.kindles = (es, x, z, reach) => land.kindle(es, x, z, reach, (_dx, _dz, away) => 0.62 * (1 - away / reach)); }
   welcome() {
     this.ripples.clear(); this.slashes.clear();
     this.elements.clear(); this.growing.clear(); this.later.length = 0;
     for (const id of [...this.blades.keys()]) this.drop(id);
   }
-  private drop(id: number) { const b = this.blades.get(id); for (const p of b?.parts.values() ?? []) { this.group.remove(p.trails.group, p.coat.group); p.coat.end(); if (p.air) { this.group.remove(p.air.group); p.air.dispose(); } } this.blades.delete(id); }
+  private drop(id: number) { const b = this.blades.get(id); for (const p of b?.parts.values() ?? []) { this.group.remove(p.trails.group, p.coat.group); p.coat.end(); if (p.air) { this.group.remove(p.air.group); p.air.dispose(); } } if (b?.stone) { this.group.remove(b.stone.group); b.stone.dispose(); } this.blades.delete(id); }
 
   /** The effects of an element, which are drawn for as long as this needs. */
   private use(e: Element, ms: number): Effects {
@@ -258,10 +259,15 @@ class ElementScene implements Scene {
     for (const { who, weapon, move, from, fromBlade, moves } of elements.cuts) if (!sends({ weapon, move })) for (const e of elements.made.get(who) ?? []) if (!looseOnly(e)) { this.partOf(who, e).trails.begin(e, weapon, move, from, fromBlade, moves); this.use(e, 900); }
     elements.cuts = [];
     for (const [id, blade] of this.blades) for (const [e, part] of blade.parts) if (!elements.made.get(id)?.includes(e)) { part.coat.frame(null, now, id, { x: 0, z: 0 }, 0, 0); part.air?.end(); }
+    for (const [id, { stone }] of this.blades) if (stone && !elements.made.has(id)) stone.hide();
     for (const [id, all] of elements.made) {
       const person = game.people.get(id); if (!person) continue;
       const blade = this.bladeOf(id), busy = this.fight.busy(id, now); blade.roused += (Number(busy) - blade.roused) * (1 - Math.exp(-seconds * (busy ? 32 : 5)));
-      for (const e of all) this.edge(person, e, blade.roused, now, ms);
+      const core = person.holds && !(person.pose?.gone) ? coreOf(person.holds) : undefined;
+      if (core) this.stone(person, core, all, blade.roused, now, ms); else blade.stone?.hide();
+      // Some attacks make the whole weapon light up. With an element in the stone, only the stone does.
+      if (core && person.pose?.blade?.glow) person.pose.blade = { ...person.pose.blade, glow: person.pose.blade.glow * 0.2 };
+      for (const e of all) this.edge(person, e, blade.roused, now, ms, !!person.holds && !!coreOf(person.holds));
     }
     const lit = !!burningArrows.get(game)?.length; if (lit !== this.fire.burning.has(this.tips)) { if (lit) { this.fire.burning.add(this.tips); this.fire.scene.add(this.arrows.mesh); } else { this.fire.burning.delete(this.tips); this.fire.scene.remove(this.arrows.mesh); } }
     if (lit) this.arrows.frame(now);
@@ -277,18 +283,25 @@ class ElementScene implements Scene {
     if (!p) { parts.set(e, p = { trails: new Trails(), coat: new Coat(this.fire) }); this.group.add(p.trails.group, p.coat.group); }
     return p;
   }
-  private edge(person: Person, e: Element, roused: number, now: number, ms: number) {
+  /** A staff or a wand keeps an element in its stone. Its light falls on the ground too, a little at rest and more in an attack. */
+  private stone(person: Person, core: Core, all: readonly Element[], roused: number, now: number, ms: number) {
+    const blade = this.bladeOf(person.id); if (!blade.stone) this.group.add((blade.stone = new Stone()).group);
+    const at = blade.stone.frame(person.id, core, all, roused, now, this.fight.frozen && person.id === this.game.you ? 0 : ms); blade.stone.lean(FACING);
+    if (at && roused > 0.05) for (const e of all) this.use(e, 0).gleam(at, 0.45 * roused / all.length);
+  }
+  private edge(person: Person, e: Element, roused: number, now: number, ms: number, stone: boolean) {
     const blade = this.partOf(person.id, e), { shown, pose } = person, stopped = this.fight.frozen && person.id === this.game.you;
     const { wears } = POWERS[e], item = wielded.get(person.id)?.item;
-    if (wears && item && isWeapon(item)) { if (!blade.air) this.group.add((blade.air = new Carried(airOf(this.game))).group); blade.air.frame(wears, person.id, roused, stopped ? 0 : ms, tintOf(item, e)); } else blade.air?.end();
-    if (pose?.blade && (!wears || wears.shines)) pose.blade = { ...pose.blade, glow: Math.max(wears?.glows?.blade ?? 0, Coat.glow(e) * (0.1 + 0.9 * roused)), light: Coat.light(e) };
+    if (wears && item && isWeapon(item) && !stone) { if (!blade.air) this.group.add((blade.air = new Carried(airOf(this.game))).group); blade.air.frame(wears, person.id, roused, stopped ? 0 : ms, tintOf(item, e)); } else blade.air?.end();
+    if (pose?.blade && !stone && (!wears || wears.shines)) pose.blade = { ...pose.blade, glow: Math.max(wears?.glows?.blade ?? 0, Coat.glow(e) * (0.1 + 0.9 * roused)), light: Coat.light(e) };
     // A bow doesn't burn itself, only its arrows do (bow.ts). It has a faint glow, and now and then a small spark comes off it.
     const held = wielded.get(person.id), bow = e === 'fire' && !!held && kinOf(held.item) === 'willow_bow';
     if (bow) {
       if (pose?.blade) pose.blade = { ...pose.blade, glow: 0.3 + 0.08 * Math.sin(now / 420), light: LOOK[e].middle };
       if (held.drawn >= 1 && ms > 0 && Math.random() < ms * 0.0022) this.use(e, 900).glint(held.joint.localToWorld(PLACE.set(0, (Math.random() - 0.5) * 1.1, 0)));
     }
-    if (looseOnly(e) || bow) { blade.coat.frame(null, now, person.id, shown, 0, 0); blade.trails.frame(stopped ? 0 : ms, now, shown, 0); return; }
+    // Of the coat of a blade a stone has only the fire that a swing leaves behind.
+    if (looseOnly(e) || bow || (stone && !hasWake(e))) { blade.coat.frame(null, now, person.id, shown, 0, 0); blade.trails.frame(stopped ? 0 : ms, now, shown, 0).forEach(({ power, ...at }) => this.use(e, 0).gleam(at, power)); return; }
     const on = blade.coat.frame(e, now, person.id, shown, roused, stopped ? 0 : ms, this.fight.swings.get(person.id)?.move, !sends(this.fight.swings.get(person.id)));
     if (on) { const power = Math.max(0.4 * roused, 0.8 * on.wake); if (power > 0.02) this.use(e, 0).gleam(on, power); }
     for (const { power, ...at } of blade.trails.frame(stopped ? 0 : ms, now, shown, pose?.turn ?? shown.facing)) this.use(e, 0).gleam(at, power);
