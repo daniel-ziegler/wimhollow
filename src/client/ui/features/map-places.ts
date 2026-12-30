@@ -21,6 +21,8 @@ import { HOME } from '../../home';
 import { hasUsed, shrineFor } from '../../levels';
 import { isWaystoneId, waystoneOf, type WaystoneId } from '../../../rules/waystones';
 import { waystonesOf } from '../../waystones';
+import { markedOn } from '../../weapon-maps';
+import { itemInfo, type ItemId } from '../../../rules/items';
 import type { IconName } from './map-icons';
 import { WHOLE } from './map-whole';
 
@@ -39,6 +41,8 @@ export interface MapPlace {
   unseen?: true;
   /** Paler, for what is finished or used up. */
   faded?: boolean;
+  /** This item in a round sign, in place of the icon: its puzzle still waits, its recipe is learned, or it is made and the sign is small. */
+  shows?: { readonly item: ItemId; readonly how: 'waits' | 'known' | 'made' };
   /** A click on it on the big map takes you to this waystone. */
   go?: WaystoneId;
 }
@@ -81,6 +85,11 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   () => (HOME.at ? [{ ...HOME.at, icon: 'home', name: 'Your home', line: 'Your Homeward Button takes you here.', unseen: true }] : []),
   // First, so that nothing lies over one that you want to click.
   game => stones(game, true),
+  // Where your weapon maps lead, before the puzzles themselves, so that each shows its weapon and not a fence.
+  game => markedOn(game).map(({ id, step, x, z, next }) => ({
+    x, z, icon: 'garden' as const, name: itemInfo(id).name, unseen: true as const, wanted: next, shows: { item: id, how: step === 'made' ? 'made' as const : step === 'known' ? 'known' as const : 'waits' as const },
+    line: step === 'made' ? 'You have made it.' : step === 'known' ? 'You know the recipe. Craft it at a workbench.' : 'Solve this puzzle to learn the recipe.',
+  })),
   ({ gear, land: { map: { mantis } } }) => (gear && mantis ? [{ x: mantis.x, z: mantis.z, icon: 'seamantis', name: 'The Seamantis', line: 'Someone sleeps in all that silk.', boss: true }] : []),
   ({ gear, land: { map: { ram } } }) => (gear && ram ? [{ x: ram.x, z: ram.z, icon: 'bellwether', name: 'The Tollstorm', line: 'It sleeps very deeply.', boss: true }] : []),
   ({ land: { map: { boss } } }) => (boss ? [{ x: boss.x, z: boss.z, icon: 'wartlock', name: 'The Wartlock', line: 'Something snores in that shell.', boss: true }] : []),
