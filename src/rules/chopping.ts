@@ -143,6 +143,8 @@ export function workOf(grade: Grade, long: number, before: number, wood: Wood, a
 }
 /** From here on a tree falls. */
 export const DONE = 0.995;
+/** About how many milliseconds someone with some practice needs for a tree with just the right axe, where gathering is on trial. */
+export const needsFor = (wood: Wood): number => secondsFor(AXES[axeFor(wood)].level, WOODS[wood].level) * 1000;
 /** What a felled tree leaves. A few blows take it away for good, without the light, and then the tree never comes back. apart and rests: the milliseconds that lie at least between two blows, and after the last blow until its stump can be struck, which is while the tree falls, because Tobias wants it so. */
 export const STUMP = { blows: 3, apart: 300, rests: 450, gives: 1 } as const;
 /** Whoever has at least this share of perfect blows on a tree gets more of its wood. */

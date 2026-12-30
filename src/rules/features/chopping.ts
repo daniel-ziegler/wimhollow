@@ -2,7 +2,7 @@
 // Each blow can shake something rare loose, for whoever made it. Whoever helped gets everything that the tree gives.
 import { isGathering } from '../gathers';
 import type { Adventure } from '../adventure';
-import { AXES, bestAxe, cuts, isCut, isRare, RARE_SHARES, treeBy, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, STUMP, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type Rarity, type Tree, type Wood } from '../chopping';
+import { AXES, bestAxe, cuts, isCut, isRare, needsFor, RARE_SHARES, treeBy, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, STUMP, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type RareWood, type Rarity, type Tree, type Wood } from '../chopping';
 import { LUCKY } from '../mining';
 import type { ItemId, Items } from '../items';
 import { countsFrom } from '../late';
@@ -17,7 +17,8 @@ import { hunted, timesOf } from './hunt';
 import { underMoon } from './fed';
 import { wornBy } from './gear';
 import { gainXp, XP } from './levels';
-import { rareTreeSpots } from './rare-trees';
+import { FLEETING, lastsFor } from '../fleeting';
+import { leapFor, rareTreeSpots } from './rare-trees';
 import { insideOf, puzzleGround, wouldBlock } from './views';
 
 /** work: how far along the tree is, from 0 to 1. long: the speed of the light. streak: how many perfect blows in a row. find: what fell out. */
@@ -26,11 +27,15 @@ export interface BlowNews { blow: number; by: number; axe: AxeId; grade: Grade; 
 export interface FellNews { fell: number; by: number; helped: [player: number, well: boolean, items: Items][] }
 /** How far along trees are, for someone who arrives, and 0 for one that nobody went on with. */
 export interface WorkNews { work: [tree: number, work: number][] }
+/** A rare tree fades, and is gone after `lasts` milliseconds, of which so many are over. */
+export interface FadesNews { fades: number; lasts: number; over: number }
+/** It got away, and stands there now, with a number of its own. */
+export interface FledNews { fled: number; to: number; x: number; z: number }
 /** A blow on a stump. left: how many it still takes, and at 0 it is gone for good. */
 export interface StumpNews { stump: number; by: number; axe: AxeId; left: number }
 /** The trees whose stump is gone too, for someone who arrives. */
 export interface BareNews { bare: number[] }
-export type ChoppingNews = BlowNews | FellNews | WorkNews | StumpNews | BareNews;
+export type ChoppingNews = BlowNews | FellNews | WorkNews | FadesNews | FledNews | StumpNews | BareNews;
 
 /** Pages made for trying can ask for something rare with the next blows. */
 export const wish: { find: Rarity | null } = { find: null };
@@ -48,7 +53,7 @@ const BARE = 'chopping:bare';
 
 
 interface Part { blows: number; perfects: number; work: number }
-interface Cut { work: number; at: number; parts: Map<string, Part> }
+interface Cut { work: number; at: number; /** Since when it fades and for how long. Only for rare ones. */ began: number; lasts: number; parts: Map<string, Part> }
 interface State { trees: Map<number, Cut>; /** The same as is saved. */ down: Map<number, number>; /** The same as is saved. */ bare: Set<number>; stumps: Map<number, { blows: number; at: number }>; people: Map<number, { streak: number; at: number; /** See countsFrom. */ from: number }>; looked: number }
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure) => { let s = states.get(adventure); if (!s) states.set(adventure, s = { trees: new Map(), down: new Map((adventure.recall(DOWN) as [number, number][] | undefined) ?? []), bare: new Set((adventure.recall(BARE) as number[] | undefined) ?? []), stumps: new Map(), people: new Map(), looked: 0 }); return s; };
@@ -64,11 +69,12 @@ function strike(adventure: Adventure, player: Player, it: Tree, late: number, lo
   const last = people.get(player.id), since = last ? now - last.from : Infinity;
   const before = last && now - last.at < HELD.rests ? last.streak : 0, off = Math.max(-1000, Math.min(1000, late)), said = gradeOf(off, long, wood, axe, wideOf(adventure, player)), timed = since < soonest(long, said) ? 'early' : said;
   if (since < soonest(long, 'early')) return;
-  const tree = trees.get(id) ?? { work: 0, at: now, parts: new Map<string, Part>() }, key = adventure.key(player), part = tree.parts.get(key) ?? { blows: 0, perfects: 0, work: 0 };
+  const tree = trees.get(id) ?? { work: 0, at: now, began: now, lasts: id < 0 ? lastsFor(needsFor(wood), Number(adventure.things.get(-id)?.state.fled)) : Infinity, parts: new Map<string, Part>() }, key = adventure.key(player), part = tree.parts.get(key) ?? { blows: 0, perfects: 0, work: 0 };
   // In a full run, the first one at each tree is perfect for whoever has that knack.
   const grade = !part.blows && fliesNow(adventure, player) ? 'perfect' : timed, streak = grade === 'perfect' ? before + 1 : grade === 'good' ? before : 0;
   const work = workOf(grade, long, before, wood, axe, isGathering(adventure)) * struck(adventure, player, grade, findOf(wood, 'rare', adventure.random()));
   people.set(player.id, { streak, at: now, from: last ? countsFrom(last.from, soonest(long, timed), now) : now });
+  if (id < 0 && !trees.has(id)) tell(adventure, { fades: id, lasts: tree.lasts, over: 0 });
   trees.set(id, tree); tree.parts.set(key, part);
   part.blows++; part.work += work; if (grade === 'perfect') part.perfects++;
   tree.work += work; tree.at = now;
@@ -90,7 +96,7 @@ function strike(adventure: Adventure, player: Player, it: Tree, late: number, lo
   });
   tell(adventure, { fell: id, by: player.id, helped: helped.map(h => [h.who.id, h.well, h.items] as [number, boolean, Items]) });
   const thing = id < 0 ? adventure.things.get(-id) : undefined;
-  if (thing) adventure.change(thing, { gone: true, until: now + WOODS[wood].back }); else { down.set(id, now + WOODS[wood].back); adventure.remember(DOWN, [...down]); adventure.fell(id); }
+  if (thing) adventure.change(thing, { gone: true, until: now + WOODS[wood].back, fled: 0 }); else { down.set(id, now + WOODS[wood].back); adventure.remember(DOWN, [...down]); adventure.fell(id); }
   for (const { who, well, items, worked } of helped) {
     adventure.give(who, items);
     if (!worked) continue;
@@ -100,6 +106,25 @@ function strike(adventure: Adventure, player: Player, it: Tree, late: number, lo
     hunted(adventure, who, 'tree', id, rare);
     gainXp(adventure, who, XP.harvest, 'harvest');
   }
+}
+
+/** Those that people were too slow for stand somewhere else now. */
+function flee(adventure: Adventure) {
+  const { trees } = stateOf(adventure), { now } = adventure;
+  for (const [id, tree] of trees) {
+    if (id >= 0 || now < tree.began + tree.lasts + FLEETING.grace) continue;
+    trees.delete(id);
+    const thing = adventure.things.get(-id); if (!thing) continue;
+    const fled = Number(thing.state.fled) + 1, wood = thing.state.wood as RareWood, spot = leapFor(adventure, wood, thing, fled - 1);
+    // Without any room for it, it stays, and is whole again.
+    if (!spot) { adventure.change(thing, { fled }); tell(adventure, { work: [[id, 0]] }); continue; }
+    const there = putRare(adventure, wood, spot, fled); adventure.remove(thing);
+    tell(adventure, { fled: id, to: -there.id, x: spot.x, z: spot.z });
+  }
+}
+function putRare(adventure: Adventure, wood: string, { x, z }: { x: number; z: number }, fled = 0) {
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) adventure.clearGround(x + dx, z + dz);
+  return adventure.add('rare_tree', x, z, { wood, fled });
 }
 
 /** A blow on what a tree left. The last one takes it away, and the tree with it. */
@@ -147,8 +172,7 @@ export function hastenTrees(adventure: Adventure, ms: number) { const { down } =
 /** The rare trees, only where gathering is on trial. */
 export function layRareTrees(adventure: Adventure) {
   for (const [wood, spots] of Object.entries(rareTreeSpots(adventure))) for (const { x, z } of spots) {
-    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) adventure.clearGround(x + dx, z + dz);
-    adventure.add('rare_tree', x, z, { wood });
+    putRare(adventure, wood, { x, z });
   }
 }
 
@@ -166,15 +190,16 @@ export const chopping: Feature = {
     if (stands.length) { for (const id of stands) bare.delete(id); adventure.remember(BARE, [...bare]); }
     clearPuzzles(adventure);
   },
-  joined(adventure, player) { tell(adventure, { work: [...stateOf(adventure).trees].map(([id, t]) => [id, short(t.work)]) }, player); tell(adventure, { bare: [...stateOf(adventure).bare] }, player); },
+  joined(adventure, player) { tell(adventure, { work: [...stateOf(adventure).trees].map(([id, t]) => [id, short(t.work)]) }, player); tell(adventure, { bare: [...stateOf(adventure).bare] }, player); for (const [id, t] of stateOf(adventure).trees) if (id < 0) tell(adventure, { fades: id, lasts: t.lasts, over: adventure.now - t.began }, player); },
   left(adventure, player) { stateOf(adventure).people.delete(player.id); },
   step(adventure) {
     const state = stateOf(adventure), { now } = adventure;
+    flee(adventure);
     if (now - state.looked < 1000) return;
     state.looked = now;
     regrow(adventure);
     for (const thing of adventure.thingsOf('rare_tree')) if (thing.state.gone && now >= Number(thing.state.until) && ![...adventure.players.values()].some(p => far(p, thing) < 1.6)) adventure.change(thing, { gone: false, until: 0 });
-    for (const [id, tree] of state.trees) if (now - tree.at > HEALS) { state.trees.delete(id); tell(adventure, { work: [[id, 0]] }); }
+    for (const [id, tree] of state.trees) if (id >= 0 && now - tree.at > HEALS) { state.trees.delete(id); tell(adventure, { work: [[id, 0]] }); }
   },
   ask(adventure, player, { tree: id, stump, off, long }) {
     const { land } = adventure, cut = typeof stump === 'number' && land.felled.has(stump) ? treesOf(land).get(stump) : undefined, tree = typeof id === 'number' ? treeBy(land, id) : undefined;
