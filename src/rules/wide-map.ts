@@ -135,6 +135,8 @@ export const WIDE_GARDENS: { readonly [board: string]: Point } = {
 };
 /** The first imps live in a clearing right beside the stone path. Two of the three first puzzles were in these clearings once, and the trees still leave them open. */
 export const FIRST_IMPS = { x: 120.6, z: 52.6 };
+/** Two more homes of plain imps near the start, off the first trail, for thistle tufts: in the glade north of the waterfall, and south of the ruin, not far from where most people put their workbench. Who lives there is START in features/dens.ts. */
+export const START_IMPS: readonly Point[] = [[56, 38], [92, 95]];
 export const CLEARED: readonly (readonly [x: number, z: number, radius: number])[] = [[FIRST_IMPS.x, FIRST_IMPS.z, 5], [213, 92, 8]];
 export const WIDE_CAIRNS: { readonly [place: string]: Point } = { cairns6: [176, 196], cairns5: [316.1, 228.1], cairns2: [442, 177], cairns3: [420, 264] };
 
@@ -160,5 +162,5 @@ export const REGIONS: readonly Region[] = [
   { id: 'bells', name: 'The Bell Marsh', line: 'Hold your breath.', x: 318, z: 268, radius: 18, kind: 'bellstilt', apart: 12, group: [1], open: 0 },
 ];
 /** What only the wide land has. */
-export interface Places { readonly hedge: Hedge; readonly ruin: Point; readonly firstImps: Point; readonly gardens: typeof WIDE_GARDENS; readonly cairns: typeof WIDE_CAIRNS; readonly regions: readonly Region[]; /** Gardens that this land doesn't have, by the id of their board. */ readonly without?: readonly string[] }
-export const WIDE_PLACES: Places = { hedge: HEDGE, ruin: RUIN, firstImps: [FIRST_IMPS.x, FIRST_IMPS.z], gardens: WIDE_GARDENS, cairns: WIDE_CAIRNS, regions: REGIONS };
+export interface Places { readonly hedge: Hedge; readonly ruin: Point; readonly firstImps: Point; /** Near where people start. */ readonly startImps?: readonly Point[]; readonly gardens: typeof WIDE_GARDENS; readonly cairns: typeof WIDE_CAIRNS; readonly regions: readonly Region[]; /** Gardens that this land doesn't have, by the id of their board. */ readonly without?: readonly string[] }
+export const WIDE_PLACES: Places = { hedge: HEDGE, ruin: RUIN, firstImps: [FIRST_IMPS.x, FIRST_IMPS.z], startImps: START_IMPS, gardens: WIDE_GARDENS, cairns: WIDE_CAIRNS, regions: REGIONS };
