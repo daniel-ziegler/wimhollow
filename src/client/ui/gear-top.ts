@@ -6,11 +6,12 @@ import { picture } from './pictures';
 import { rareMark } from './rare-look';
 import { kindHtml, nowText, tipBody } from './tip';
 import { withWords } from './words';
+import { menus } from './menus-on';
 import './gear-top.css';
 
 if (DEV) offerTop();
 export { changePage, gearTop };
-export const changeButton = () => (gearTop.offered ? `<button type="button" class="tidy change" data-at="change" data-change>${gearTop.on ? 'Page before' : 'New page'}</button>` : '');
+export const changeButton = () => (gearTop.offered && !(menus.joined && gearTop.on) ? `<button type="button" class="tidy change" data-at="change" data-change>${gearTop.on ? 'Page before' : 'New page'}</button>` : '');
 
 /** What the card's button does. key: the key that does it too. then: what else comes of it. */
 export interface CardDeed { text: string; key?: string; then?: string; run(): void }

@@ -4,6 +4,7 @@ import type { ItemId } from '../../rules/items';
 import { TEST } from '../address';
 import { findTry, rankOf, RANK_WORDS } from './find-rank';
 import { gearTop } from './gear-top-on';
+import { chooseMenus, menuButtons } from './menus-on';
 import { chooseLook, hasLook, lookButtons, showLook } from './looks';
 import { kept } from './pane';
 import './rare-look.css';
@@ -27,11 +28,12 @@ export function rareSwitch(redraw: () => void) {
   if (TEST !== 'gear-on-top') return { changed: marks };
   const element = document.createElement('div');
   element.id = 'rare-switch'; element.setAttribute('role', 'group'); element.setAttribute('aria-label', 'How rare things look');
-  const draw = () => { marks(); element.hidden = !gearTop.on; element.innerHTML = `${lookButtons()}<b class="for-rare">Rare things</b>${LOOKS.map(([id, name]) => `<button type="button" data-look="${id}" aria-pressed="${id === chosen}">${name}</button>`).join('')}<button type="button" class="finds" data-finds>Show finds</button>`; };
+  const draw = () => { marks(); element.hidden = !gearTop.on; element.innerHTML = `${lookButtons()}${menuButtons()}<b class="for-rare">Rare things</b>${LOOKS.map(([id, name]) => `<button type="button" data-look="${id}" aria-pressed="${id === chosen}">${name}</button>`).join('')}<button type="button" class="finds" data-finds>Show finds</button>`; };
   element.addEventListener('pointerdown', e => e.stopPropagation());
   element.addEventListener('click', e => {
-    const { look, finds, menuLook } = (e.target as Element).closest('button')?.dataset ?? {};
+    const { look, finds, menuLook, menus } = (e.target as Element).closest('button')?.dataset ?? {};
     if (menuLook !== undefined) { chooseLook(menuLook); draw(); redraw(); }
+    else if (menus) { chooseMenus(menus); draw(); redraw(); }
     else if (finds !== undefined) findTry.showAll();
     // On a phone there is only room for the one that is on, and a tap goes to the next.
     else if (look) { const at = LOOKS.findIndex(([id]) => id === look); chosen = look === chosen && innerWidth <= 760 ? LOOKS[(at + 1) % LOOKS.length]![0] : look as Look; kept.write(KEY, chosen); draw(); redraw(); }

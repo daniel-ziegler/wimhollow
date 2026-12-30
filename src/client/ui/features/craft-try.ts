@@ -161,6 +161,9 @@ export function craftPage(app: App) {
         // A test link fills the bag before anyone arrives. A page made with `npm run try` does it here.
         if (__TRY__ && about) asks({ give: readBag(about.bag) });
         if (about?.book) asks({ book: true });
+        for (const craft of CRAFT_IDS) if (about?.levels?.[craft]) asks({ craft, level: about.levels[craft] });
+        for (const pick of about?.picked ?? []) app.ask('knacks', { pick });
+        if (about?.outfits) asks({ outfits: true });
         if (speed !== 1) asks({ speed });
         if (find) asks({ find });
         if (about?.id === 'finds') setTimeout(() => findTry.showAll(), 600);

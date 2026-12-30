@@ -3,6 +3,7 @@
 import type { Adventure } from '../adventure';
 import { RARITIES as IN_TREES } from '../chopping';
 import { onYard } from '../craft-yard';
+import { giveOutfits } from './outfits';
 import { HOMES, type HomeId } from '../planters';
 import { CROP_IDS, lovesShade, RIPE, WILD_KINDS } from '../crops';
 import { isItemId, isRecipeId, itemInfo, itemsOf, listItems, recipesOf, TOOLS, toolSlotOf, type ItemId, type Items } from '../items';
@@ -29,7 +30,7 @@ const GROWS: readonly ThingKind[] = ['planter', 'pickup', 'ore_rock', 'gem_plant
 /** How much faster than usual things grow, and come back. */
 export const SPEEDS = [1, 10, 100] as const;
 /** What the page can ask for. dishes: which the recipe book shows, almost: all but the Dewberry Compote. book: you have the recipe book, with its first dishes. foe: an enemy comes, for what a dish does in a fight. knows: only these recipes. find: this falls out of every rock and tree, and null is as usual. tool: this one, and none of the others of its kind. */
-export type YardAsk = { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'almost' | 'none' } | { /** Your level in this profession, from 1. almost: one point short of the next one. */ craft: Craft; level: number; almost?: true } | { book: true } | { foe: true };
+export type YardAsk = { outfits: true } | { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'almost' | 'none' } | { /** Your level in this profession, from 1. almost: one point short of the next one. */ craft: Craft; level: number; almost?: true } | { book: true } | { foe: true };
 
 interface State { speed: number; at: number; told: boolean }
 const states = new WeakMap<Adventure, State>();
@@ -111,6 +112,7 @@ const amounts = (value: unknown): Items => Object.fromEntries(Object.entries(val
 
 export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
   if ('back' in ask) { hasten(adventure, LONG); layWild(adventure, putOn(adventure)); }
+  if ('outfits' in ask) giveOutfits(adventure, player);
   if ('again' in ask) layYard(adventure);
   if ('empty' in ask) { adventure.take(player, adventure.bag(player)); emptyBar(adventure, player); }
   if ('speed' in ask) stateOf(adventure).speed = Math.min(1000, Math.max(1, Number(ask.speed) || 1));
