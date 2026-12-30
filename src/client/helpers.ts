@@ -53,6 +53,8 @@ export class Helpers {
     const party = this.party = new Party(this.world, this.adventure, this.leader, { ...group }, this.camps);
     for (const place of placesFor(group)) { const player = this.join(place.name, 1.8); this.adventure.joined(player); party.add(player, place); }
   }
+  /** Everyone in the group, with what their place is called. */
+  get members(): readonly { player: Player; place: string }[] { return this.party?.allies.map(({ player }, i) => ({ player, place: this.party!.places[i]! })) ?? []; }
   /** One more beside the leader. */
   private join(name: string, beside: number): Player {
     const n = this.all.length + 1, { x, z } = this.leader, { land } = this.adventure, wants = { x: x + (n % 2 ? beside : -beside), z: z + 0.5 }, at = land.canWalk(wants.x, wants.z) ? wants : { x, z }, player = this.world.join(name, n * 3, { ...at, facing: 0 });

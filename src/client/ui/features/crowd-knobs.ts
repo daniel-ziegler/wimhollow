@@ -14,7 +14,7 @@ const KNOBS: readonly Slider[] = [
 export const crowdMoved = () => KNOBS.filter(isMoved);
 /** What the entry began with, which counts as unchanged. */
 let begun = false;
-export const crowdWords = () => [...(CROWD.on === begun ? [] : [CROWD.on ? 'Wartlock: harder for groups' : 'Wartlock: as in the game now']), ...inWords('', KNOBS)];
+export const crowdWords = () => [...(CROWD.on === begun ? [] : [CROWD.on ? 'Wartlock: multiplayer' : 'Wartlock: solo']), ...inWords('', KNOBS)];
 /** What an entry of fresh.ts begins with. */
 export function crowdFor(f: Fresh | null) { begun = CROWD.on = f?.crowd === true; }
 /** "new,lob.times.3" for the address. */
@@ -29,7 +29,7 @@ export function readCrowd(text: string | null) {
   }
 }
 /** The buttons that start one of the three right away. */
-export const STARTS = [['Fire for everyone', 'lob'], ['Great fire', 'great'], ['Rush at the healer', 'hunt']] as const;
+export const STARTS = [['Fire for everyone', 'lob'], ['Great fire', 'great'], ['Rush at the healer', 'hunt'], ['Chase and swings', 'chase']] as const;
 /** changed: after each move. It counts from its next attack. choices: what stands above the sliders. */
 export function crowdKnobs(changed: () => void, choices: HTMLElement) {
   const element = document.createElement('details'), title = document.createElement('summary'), inside = document.createElement('div');

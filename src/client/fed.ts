@@ -1,5 +1,6 @@
 // What food does for you and for everyone around right now, as the rules last told this browser. The icons by your health, the lights in the world and eating itself look here.
 import type { FoodNews } from '../rules/features/food';
+import { eater } from './skills';
 import { afterEating, buffsNow, canEat, type Buffs, type Eaten, type FoodId } from '../rules/food';
 import { SPICE, type Seasoned, type SpiceId } from '../rules/spices';
 import type { Game } from './game';
@@ -33,9 +34,9 @@ export function keepSure(game: Game) {
   if (is !== sure.has(game.position)) { sure.clear(); if (is) sure.add(game.position); }
   if (hasSpice(game, 'cloudberry')) leaps.set(game.position, SPICE.airy); else leaps.clear();
 }
-export const wouldEat = (game: Game, food: FoodId): boolean => { const now = performance.now(), { eaten, healing } = fedOf(game); return canEat(eaten, healing && healing.until > now ? healing.food : null, food, now, spiceOn(game, food)); };
+export const wouldEat = (game: Game, food: FoodId): boolean => { const now = performance.now(), { eaten, healing } = fedOf(game); return canEat(eaten, healing && healing.until > now ? healing.food : null, food, now, spiceOn(game, food), eater()); };
 /** Which foods would make room if you ate this. */
 export function wouldLose(game: Game, food: FoodId): FoodId[] {
-  const { eaten } = fedOf(game), after = afterEating(eaten, food, performance.now(), spiceOn(game, food));
+  const { eaten } = fedOf(game), after = afterEating(eaten, food, performance.now(), spiceOn(game, food), eater());
   return after ? eaten.filter(e => e.until > performance.now() && !after.some(a => a.food === e.food)).map(e => e.food) : [];
 }

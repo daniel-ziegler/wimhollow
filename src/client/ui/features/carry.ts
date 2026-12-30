@@ -1,6 +1,6 @@
 // Moving things between the bag, the bar, what you wear and an open chest, in one way everywhere: drag it, or click it and then where it goes. ui/places.ts has the rules, ui/swap-motion.ts how it moves, shared with the patchwork.
 // Pockets with room get the patchwork's quiet tint. What is held settles where it will go, and what makes room shows its way there, all before letting go.
-import { isRecipeId, isSeed, ITEMS, listItems, spacesIn, takesSpace, wearOf, type ItemId, type Items, type WearSlot } from '../../../rules/items';
+import { gatherSpacesIn, isGathered, isRecipeId, isSeed, ITEMS, listItems, spacesIn, takesSpace, wearOf, type ItemId, type Items, type WearSlot } from '../../../rules/items';
 import type { Stack } from '../../../rules/slots';
 import { kept as stored } from '../pane';
 import { TEST } from '../../address';
@@ -41,27 +41,42 @@ export function carrying(host: Host) {
   // ---- what lies where ----
   const cells = new Map<string, readonly Kept[]>(TEST === null ? Object.entries(stored.read<Record<string, Kept[]>>('pockets') ?? {}) : []);
   let wishes: (Wish & { of: string; until: number })[] = [];
-  const wish = (of: string, item: ItemId, cell: number, leaves?: ItemId, fills = false) => { if (cell >= 0) wishes.push({ of, item, cell, leaves, fills, until: performance.now() + WAITS }); };
+  /** The bag is drawn as one row of cells: the inventory, and from this one on the gatherer's bag. Each keeps its own order. */
+  let pouchAt = Infinity;
+  const partOf = (cell: number): [of: string, cell: number] => (cell >= pouchAt ? ['pouch', cell - pouchAt] : ['bag', cell]);
+  const wish = (into: string, item: ItemId, at: number, leaves?: ItemId, fills = false) => { if (at < 0) return; const [of, cell] = into === 'bag' ? partOf(at) : [into, at]; wishes.push({ of, item, cell, leaves, fills, until: performance.now() + WAITS }); };
   const chestOf = () => { const at = host.chest(); return at ? `chest-${at.id}` : ''; };
   function laid(of: string, stacks: readonly Lying[], least: number) {
     const now = performance.now(), had = cells.get(of) ?? [];
     wishes = wishes.filter(w => w.until > now);
     // In a chest a stack gets full only by what is put onto it, also by somebody else. Into the bag a full one can come from the bar.
-    const full = of === 'bag' ? [] : had.flatMap((k, cell) => (k?.started ? [{ item: k.item, cell, fills: true }] : []));
+    const full = of === 'bag' || of === 'pouch' ? [] : had.flatMap((k, cell) => (k?.started ? [{ item: k.item, cell, fills: true }] : []));
     const next = arrange(had, stacks, least, [...full, ...wishes.filter(w => w.of === of)]), is = keep(next);
     if (JSON.stringify(is) !== JSON.stringify(had)) { cells.set(of, is); if (TEST === null) stored.write('pockets', Object.fromEntries([...cells].slice(-12))); }
     return next;
   }
   const mine = () => listItems(host.bag()).filter(([item]) => host.shows(item)).map(([item]) => item).sort(host.order);
-  const inBag = (): (Lying | null)[] => laid('bag', mine().filter(takesSpace).flatMap(item => host.stacks(item).flatMap((s, nth) => (s.slot === null ? [{ item, count: s.count, started: s.started, nth }] : []))), spacesIn(host.bag()));
+  /** What people gather lies in the gatherer's bag. Once that is full, the rest is in the inventory: what lay in it first stays in it. */
+  function inBag(): (Lying | null)[] {
+    const all = mine().filter(takesSpace).flatMap(item => host.stacks(item).flatMap((s, nth) => (s.slot === null ? [{ item, count: s.count, started: s.started, nth }] : []))), room = gatherSpacesIn(host.bag());
+    if (!room) { pouchAt = Infinity; return laid('bag', all, spacesIn(host.bag())); }
+    const left = all.filter(s => isGathered(s.item)), first: Lying[] = [], into = (is: (s: Lying) => boolean) => { const i = first.length < room ? left.findIndex(is) : -1; if (i >= 0) first.push(left.splice(i, 1)[0]!); };
+    const had = cells.get('pouch') ?? [];
+    for (const k of had) if (k) into(s => s.item === k.item && s.started === k.started);
+    for (const k of had) if (k && first.filter(s => s.item === k.item).length < had.filter(h => h?.item === k.item).length) into(s => s.item === k.item);
+    while (left.length && first.length < room) into(() => true);
+    const own = laid('bag', all.filter(s => !first.includes(s)), spacesIn(host.bag()));
+    pouchAt = own.length;
+    return [...own, ...laid('pouch', first, room)];
+  }
   /** A few pockets more than it has things, because a chest never gets full. */
   const inChest = (): (Lying | null)[] => { const at = host.chest(); return at ? laid(chestOf(), at.stacks, Math.max(20, Math.ceil((at.stacks.length + 1) / 5) * 5)) : []; };
   /** What takes no pocket: how many of it aren't worn. In the bar it lies there. */
   const spare = (item: ItemId) => (host.bag()[item] ?? 0) - (Object.values(host.worn()).includes(item) ? 1 : 0);
   const unpocketed = () => mine().filter(item => !takesSpace(item) && spare(item) > 0 && host.stacks(item).every(s => s.slot === null));
-  const around = (): Around => ({ bag: inBag(), chest: host.chest() ? inChest() : null, bar: Array.from({ length: NEW }, (_, i) => { const item = host.inSlot(i), s = host.stackIn(i); return item && s ? { item, count: s.count } : null; }), worn: host.worn(), gear: host.gear() });
+  const around = (): Around => ({ bag: inBag(), ...(pouchAt < Infinity && { pouch: pouchAt }), chest: host.chest() ? inChest() : null, bar: Array.from({ length: NEW }, (_, i) => { const item = host.inSlot(i), s = host.stackIn(i); return item && s ? { item, count: s.count } : null; }), worn: host.worn(), gear: host.gear() });
   /** Sorts the pockets of the bag or of the chest once. After that everything stays where it is put. */
-  function tidy(chest: boolean) { cells.delete(chest ? chestOf() : 'bag'); wishes = []; let_(); host.draw(); }
+  function tidy(chest: boolean) { if (chest) cells.delete(chestOf()); else { cells.delete('bag'); cells.delete('pouch'); } wishes = []; let_(); host.draw(); }
 
   // ---- in hand ----
   let held: (Held & { stack?: Stack }) | null = null, press: { id: number; x: number; y: number; moving: boolean; place: Place | null; again: boolean; wide: number } | null = null;
@@ -190,8 +205,9 @@ export function carrying(host: Host) {
     going = crosses;
     if (swap && 'cell' in swap.to) wish(swap.to.in === 'bag' ? 'bag' : chestOf(), swap.item, swap.to.cell, item);
     if (from.in === to.in && 'cell' in from && 'cell' in to) {
-      const name = from.in === 'bag' ? 'bag' : chestOf(), all = [...cells.get(name) ?? []], a = all[from.cell] ?? null;
-      all[from.cell] = all[to.cell] ?? null; all[to.cell] = a; cells.set(name, Array.from(all, k => k ?? null));
+      const spot = (cell: number): [string, number] => (from.in === 'bag' ? partOf(cell) : [chestOf(), cell]), [a, i] = spot(from.cell), [b, j] = spot(to.cell), read = (of: string, cell: number) => cells.get(of)?.[cell] ?? null, was = read(a, i), there = read(b, j);
+      const put = (of: string, cell: number, k: Kept) => { const all = [...cells.get(of) ?? []]; all[cell] = k; cells.set(of, Array.from(all, k => k ?? null)); };
+      put(a, i, there); put(b, j, was);
     } else if (to.in === 'ground') { host.drop(item, stack ?? { count, slot: null, started: false }); return; }
     else if (to.in === 'chest') { if (!joins) wish(chestOf(), item, to.cell); host.putIn(item, count, stack); }
     else if (to.in === 'worn') { if (from.in === 'chest') host.takeOut(item, 1, 'bag'); host.wear(item, to.slot); }
@@ -276,7 +292,7 @@ export function carrying(host: Host) {
   addEventListener('pointercancel', e => { if (press?.id === e.pointerId) { let_(); pressedOn = null; host.draw(); } });
 
   return {
-    mark() { mark(); come.drawn(); }, expects, tidy, let: () => { let_(); mark(); }, inBag, inChest, unpocketed, spare,
+    mark() { mark(); come.drawn(); }, expects, tidy, /** Which of the cells of `inBag` is the first of the gatherer's bag. */ get pouchAt() { return pouchAt; }, let: () => { let_(); mark(); }, inBag, inChest, unpocketed, spare,
     /** While something moves, nothing is drawn anew: a finger would lose it. */ get moving() { return press?.moving === true; },
     get held() { return held; },
     /** Whether a click was dealt with here. Keys make clicks too, without a pointer. */

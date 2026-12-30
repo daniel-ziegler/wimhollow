@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
 import type { Game } from '../../game';
 import { goalsOf, type Place } from '../../goals';
+import { hunt } from '../../skills';
 import { heightAt } from '../mountain/ground';
 import { BEHIND } from '../ink';
 import { LOOK_FROM, RIGHT, UP } from '../ruin/picture';
@@ -57,7 +58,9 @@ function live(game: Game): Scene {
 
   function look() {
     const { x, z } = game.position;
-    places = told.read || told.guide ? goalsOf(game, told).flatMap(goal => (goal.done ? [] : goal.places())).filter(p => Math.hypot(p.x - x, p.z - z) < SEEN) : [];
+    const goals = told.read || told.guide ? goalsOf(game, told).flatMap(goal => (goal.done ? [] : goal.places())) : [], { mark } = hunt;
+    // The tree, rock or plant that is marked for a gatherer, who has to tell it from the others.
+    places = [...goals, ...(mark ? [{ x: mark.x, z: mark.z, count: 8, front: 0.6, ...(mark.of === 'tree' ? { wide: 2.4, deep: 2.4, tall: 2.6 } : { wide: 1.5, deep: 1.5, tall: 1.1 }) }] : [])].filter(p => Math.hypot(p.x - x, p.z - z) < SEEN);
   }
   /** Mostly around the edge, so that the thing itself stays clear. */
   function born({ x, z, wide, deep, tall, front = 0.3 }: Place): Firefly {

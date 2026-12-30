@@ -1,10 +1,13 @@
 // The cooking station: it grows only for its price, keeps its step in the bag, and never loses or doubles what goes into it.
+import { setGathering } from '../src/rules/gathers';
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
-import { COOKS, TEACHES } from '../src/rules/cooks';
+import { TEACHES } from '../src/rules/cooks';
+import { FROM, levelAt } from '../src/rules/professions';
 import { COOK_MS, DISH_IDS, FLIP } from '../src/rules/dishes';
 import '../src/rules/features';
 import { hasRoom, setSkill, skillOf, writeBook } from '../src/rules/features/cooking';
+import { pickedBy, setLearned } from '../src/rules/features/skills';
 import { givenBack } from '../src/rules/features/given-back';
 import type { Items } from '../src/rules/items';
 import { Land } from '../src/rules/land';
@@ -65,8 +68,11 @@ it('teaches each cook, a dish that is new to them the most, and keeps it', () =>
   s.cook(broth); s.done(); expect(learned()).toBe(TEACHES.first);
   s.cook(broth); s.done(); expect(learned()).toBe(TEACHES.first + TEACHES.again);
   // By itself a fire of the first step never makes a boosted dish. A better cook does.
-  setSkill(s.adventure, s.ada, { learned: COOKS[1]!.from, made: ['glowcap_broth'] });
+  setSkill(s.adventure, s.ada, { learned: FROM.cooking[1]!, made: ['glowcap_broth'] });
   s.time.luck = 0.01; s.cook(broth); s.done(); expect(s.bag()).toEqual({ glowcap_broth: 2, shining_glowcap_broth: 1 });
+});
+it('leaves nobody from the five older cooking levels with a smaller number', () => {
+  [0, 10, 35, 80, 160].forEach((from, i) => expect(levelAt('cooking', from)).toBeGreaterThanOrEqual(i + 1));
 });
 it('cooks a batch in one go: only as many as the step allows and for all of its price, and gives all of it back when it stops', () => {
   const s = at(3, { glowcap: 20, dewberry: 4 }), broth = ['glowcap', 'glowcap', 'glowcap'], batch = (mix: string[], times: unknown, season?: string) => s.send('cooking', { fire: s.fire().id, mix, times, ...(season && { season }) });
@@ -105,4 +111,12 @@ it('makes a boosted dish likelier for a flip at the right moment only, and by it
     s.cook(['bellsquash', 'bellsquash', 'bellsquash']); s.time.now += wait; s.send('cooking', { flip: s.fire().id }); s.send('cooking', { flip: 'x' }); s.done();
     expect(s.bag()).toEqual({ [item]: 1 });
   }
+});
+it('lets people pick one knack at a big level, only once they are there, and takes a Gem fruit for each swap', () => {
+  const s = at(1, { glow_gem: 1 }), pick = (id: string) => { s.adventure.receive(s.ada, { t: 'ask', feature: 'knacks', ask: { pick: id } as never }); return [...pickedBy(s.adventure, s.ada)]; };
+  setGathering(s.adventure, true);
+  expect(pick('tailwind')).toEqual([]);
+  setLearned(s.adventure, s.ada, 'gathering', FROM.gathering[3]!);
+  expect([pick('tailwind'), pick('full_chain'), pick('tailwind'), s.bag()]).toEqual([['tailwind'], ['tailwind'], ['tailwind'], { glow_gem: 1 }]);
+  expect([pick('hot_streak'), s.bag(), pick('marked')]).toEqual([['hot_streak'], {}, ['hot_streak']]);
 });

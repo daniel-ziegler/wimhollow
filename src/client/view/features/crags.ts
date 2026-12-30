@@ -248,18 +248,20 @@ function live(game: Game): Scene {
     effects.flash(a.x, 0.6, a.z, 1.8, 0.25); effects.open('lightning', end, dir, 0.6, 0.6, []);
     for (let k = 0; k < 3; k++) rings.push({ x: a.x, y: 0.55, z: a.z, dir, at: now + k * 40, size: 0.5 - 0.1 * k, life: 260, speed: 22, thick: 0.7 });
   }
-  /** Whoever it hit has sparks around their legs for as long as they are slow. */
-  const numb = new Map<number, { ends: number; next: number }>();
+  /** For as long as somebody is slow, one small arc after the other crackles across them, so that everyone sees that the zap still holds them. Only a few, and thin, because it goes on for seconds. */
+  const numb = new Map<number, { ends: number; next: number; side: number }>();
   function sparks(now: number) {
     if (!effects) return;
     for (const [who, n] of numb) {
       const at = game.people.get(who)?.shown;
       if (now >= n.ends || !at) { numb.delete(who); continue; }
-      busy = Math.max(busy, now + 300);
+      busy = Math.max(busy, now + 400);
       if (now < n.next) continue;
-      n.next = now + 45; lift(at);
-      const a = Math.random() * TAU, b = a + 1.4 + Math.random(), r = 0.36, { x, z } = at, low = 0.08 + Math.random() * 0.2;
-      effects.arcTo('lightning', () => ({ x: x + Math.sin(a) * r, y: low, z: z + Math.cos(a) * r }), () => ({ x: x + Math.sin(b) * r, y: low + 0.15 + Math.random() * 0.25, z: z + Math.cos(b) * r }), 190, 1.05, 0.25);
+      n.next = now + 150; n.side = -n.side; lift(at);
+      // Across the front of the robe, from one side to the other, and it goes along with them. The face stays clear.
+      let last = { x: at.x, z: at.z }; const here = () => { const p = game.people.get(who)?.shown; if (p) last = { x: p.x, z: p.z }; return last; };
+      const { side } = n, low = 0.12 + Math.random() * 0.3, high = low + 0.1 + Math.random() * 0.25, r = 0.27 + Math.random() * 0.08;
+      effects.arcTo('lightning', () => { const p = here(); return { x: p.x - side * r, y: low, z: p.z + 0.12 }; }, () => { const p = here(); return { x: p.x + side * r, y: high, z: p.z + 0.12 }; }, 260, 0.62, 0.12, { front: 0.45, punch: 1.3 });
     }
   }
   const lift = (at: { x: number; z: number }) => { if (effects) effects.group.position.y = aboveYou(at.x, at.z); };
@@ -317,7 +319,7 @@ function live(game: Game): Scene {
           break;
         }
         case 'crack': crack(m, now); break;
-        case 'numb': if (m.left > 0) numb.set(m.who, { ends: now + m.left, next: 0 }); else numb.delete(m.who); break;
+        case 'numb': if (m.left > 0) numb.set(m.who, { ends: now + m.left, next: 0, side: 1 }); else numb.delete(m.who); break;
         case 'aim': case 'blast': {
           const way: Way = Array.from({ length: m.way.length / 2 }, (_, i) => ({ x: m.way[i * 2]!, z: m.way[i * 2 + 1]! }));
           if (m.t === 'aim') { const imp = fight.imps.get(m.by); if (imp?.kind === 'oompaw') { const s = staves.get(m.by) ?? stave(m.by); if (m.still) s.still = way.length ? way : null; else s.way = way; } } else { blastOff(way, now); sound('blast', way[0]!); }

@@ -10,7 +10,7 @@ import { isFood } from '../../../rules/food';
 import { OUTFIT_HEALTH, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown, canStore, contents, matching as matchingIn } from '../../../rules/features/storage';
 import { USE_REACH } from '../../../rules/config';
-import { GROUPS, holds, isItemId, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, stackOf, recipesOf, spacesIn, bestTool, toolSlotOf, heldIn, WEAR, WEAR_SLOTS, type Group, type ItemId, type RecipeId, type WearSlot } from '../../../rules/items';
+import { gatherBagOf, gatherSpacesIn, GROUPS, holds, isGatherBag, isItemId, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, stackOf, recipesOf, spacesIn, bestTool, toolSlotOf, heldIn, WEAR, WEAR_SLOTS, type Group, type ItemId, type RecipeId, type WearSlot } from '../../../rules/items';
 import { Gift } from '../gift';
 import { HOME } from '../../home';
 import { cookbook, cookingPage, knowsDish, sortClick } from '../cooking-page';
@@ -36,7 +36,7 @@ import { backIn, gearSlots, slotFor, toolSlots } from './gear';
 import { dashOf } from '../../dash';
 import { spiritOf } from '../../spirit';
 import { isSeed, SEED_POCKETS, takesSpace } from '../../../rules/items';
-import { RELEASES, type Energy } from '../../../rules/spirit';
+import { type Energy } from '../../../rules/spirit';
 import { fightOf } from '../../fight';
 import { goesOver, needsPlanter } from '../../../rules/features/farming';
 import { hasPlaceFor } from '../../placing';
@@ -98,7 +98,7 @@ const LEAST_TIP = 220;
 const DASH_CALL = '<span class="call dash-call"><span class="keys">Hold <kbd>Space</kbd> to Dash</span><span class="fingers">Tap Dash to dash</span></span>';
 /** The sign over someone's first pendant of each kind, until they let its energy go. */
 const energyCall = (words: string) => `<span class="call dash-call energy-call"><span>${words}</span></span>`;
-const ENERGY_CALLS: Record<Energy, string> = { yellow: energyCall('Press <kbd>Shift</kbd> to Rush'), get blue() { return energyCall(RELEASES.blue.fires >= 0.5 ? 'Press <kbd>Shift</kbd> to Surge' : 'Press <kbd>Shift</kbd>, then right click'); } };
+const ENERGY_CALLS: Record<Energy, string> = { yellow: energyCall('Press <kbd>Shift</kbd> to Rush'), blue: energyCall('Press <kbd>Shift</kbd>, then right click') };
 /** The same for fingers, beside the pendant's round button. */
 const ENERGY_TAPS: Record<Energy, () => string> = { yellow: () => 'Tap to Rush', blue: () => `Tap this, then the one ${matchMedia('(max-width: 660px)').matches ? 'above' : 'beside it'}` };
 /** How often to look whether the sign over something to put down should show, in milliseconds. It hides in combat. */
@@ -448,11 +448,17 @@ export const bag: StartScreen = app => {
   }).join('')}</nav>`;
   /** Each thing lies in one place: the pockets, always all of them, and below them what needs none. What is in the bar or worn is only there. */
   function items(now: typeof carry) {
-    const at = chest(), top = gearTop.on && game.gear, on = top ? wornNow() : [], cells = now.inBag(), used = cells.filter(Boolean).length, room = spacesIn(game.bag), rest = now.unpocketed().filter(item => !on.includes(item)), seeds = rest.filter(item => tabOf(item) === 'seeds'), gear = rest.filter(item => canPutDown(item) && !seeds.includes(item)), own = rest.filter(item => !canPutDown(item));
+    const at = chest(), top = gearTop.on && game.gear, on = top ? wornNow() : [], cells = now.inBag(), pouch = gatherBagOf(game.bag), from = Math.min(now.pouchAt, cells.length), used = cells.slice(0, from).filter(Boolean).length, room = spacesIn(game.bag), rest = now.unpocketed().filter(item => !on.includes(item) && !isGatherBag(item)), seeds = rest.filter(item => tabOf(item) === 'seeds'), gear = rest.filter(item => canPutDown(item) && !seeds.includes(item)), own = rest.filter(item => !canPutDown(item));
     const lit = (item: ItemId) => wanted(item) && listed(item);
     const pocket = (item: ItemId, n: number, nth: number, cell: number | null) => `<button type="button" class="pocket ${lit(item) ? '' : 'other'} ${chest() && !canStore(item) ? 'stays' : ''}" data-at="${cell === null ? `item-${item}` : `cell-${cell}`}" data-item="${item}"${rareMark(item)} data-nth="${nth}" ${cell === null ? '' : `data-cell="${cell}"`} data-tip="${item}">${picture(item)}${cell === null && n < 2 ? overlay(item) : many(item, n)}<span>${ITEMS[item].name}</span>${(item === made || unseen.has(item)) && !nth ? `<em${unseen.has(item) && rankOf(item) ? ` class="rank-${rankOf(item)}"` : ''}>${item === made && !found ? 'Just made' : 'New'}</em>` : ''}${toolOf(item) && bestTool(game.bag, toolOf(item)!) === item ? `<i class="worn" aria-label="In use">${TICK}</i>` : ''}</button>`;
     const only = (items: readonly ItemId[]) => items.map(item => pocket(item, now.spare(item), 0, null)).join('');
     const seedBag = (all: readonly ItemId[]) => `<div class="seed-bag ${all.length || group === 'seeds' ? '' : 'idle'}"><h3>${ICONS.seeds}<b>Seed bag</b></h3><div class="seeds">${only(all)}${group === 'seeds' ? empty(all.length + 1, SEED_POCKETS) : ''}<div class="pocket none ${group === 'seeds' ? 'stands' : ''}" data-hole="seed"></div></div></div>`;
+    // What people gather has a bag of its own, once they made one, with its own count.
+    const gatherBag = () => {
+      if (!pouch) return '';
+      const inIt = cells.slice(from), n = inIt.filter(Boolean).length, all = gatherSpacesIn(game.bag);
+      return `<div class="seed-bag gather-bag"><h3 data-tip="${pouch}" data-at="gather-bag">${picture(pouch)}<b>Gatherer’s bag</b> <b class="n ${n >= all ? 'full' : ''}" aria-label="${n} of ${all} in use">${n}/${all}</b></h3><div class="gathered">${drawCells(inIt, from)}</div></div>`;
+    };
     const wears = (item: ItemId) => `<button type="button" class="pocket wears ${lit(item) ? '' : 'other'}" data-at="worn-${item}" data-wear="${slotFor(item)}" data-tip="${item}" aria-label="${ITEMS[item].name}, worn">${picture(item)}<span>${ITEMS[item].name}</span><em class="is-worn">Worn</em></button>`;
     // While a tab or a search picks some, those are shown first. Only the view: each keeps its cell.
     const picks = group !== null || search.trim() !== '', fits = [...on.filter(lit).map(item => [item, wears(item)] as const), ...cells.flatMap((c, i) => (c && lit(c.item) ? [[c.item, pocket(c.item, c.count, c.nth, i)] as const] : [])), ...rest.filter(item => lit(item) && (canPutDown(item) || !chest())).map(item => [item, only([item])] as const)];
@@ -463,23 +469,25 @@ export const bag: StartScreen = app => {
     const first = picks ? `${group === 'seeds' ? seedBag(seeds) : ordered || (silkFits ? '' : '<p class="nothing">Nothing like that in here.</p>')}${silkFits ? silks : ''}<h3>Everything else</h3>` : '';
     const below = (items: readonly ItemId[]) => items.filter(item => !picks || !lit(item)), left = (all: readonly (readonly [ItemId | undefined, string])[]) => all.map(([item, drawn]) => (picks && item && lit(item) ? '' : drawn)).join('');
     const all = kinds([...new Set([...cells.flatMap(c => c?.item ?? []), ...on, ...rest])]), showingOne = group ? `<h2 class="showing">Showing ${KINDS_OF[group].toLowerCase()} <button type="button" data-group="all">Show all</button></h2>` : '';
-    const drawnCells = left(cells.map((c, i) => [c?.item, c ? pocket(c.item, c.count, c.nth, i) : `<div class="pocket none" data-cell="${i}"></div>`]));
+    const drawCells = (some: typeof cells, first: number) => left(some.map((c, i) => [c?.item, c ? pocket(c.item, c.count, c.nth, first + i) : `<div class="pocket none" data-cell="${first + i}"></div>`])), drawnCells = drawCells(cells.slice(0, from), 0);
     if (top) {
       // Wearing something else only moves the word "Worn": the order never depends on it.
       const mine = below([...on, ...rest.filter(item => slotFor(item))].sort(bySlot)), others = below(rest.filter(item => !slotFor(item) && !seeds.includes(item) && (!at || canPutDown(item)))), tools = others.filter(item => !isPatch(item)), patches = others.filter(isPatch), head = (name: string) => (picks ? '' : `<h3>${name}</h3>`);
       const bare = picks ? '' : WEAR_SLOTS.filter(slot => !heldIn(game.worn, slot) && !rest.some(item => slotFor(item) === slot)).map(slot => `<div class="pocket none bare" data-wear="${slot}"><svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${SLOT_ICONS[slot]}</svg><span>${WEAR[slot]}</span></div>`).join('');
       const ownGear = `${head('Gear')}${mine.map(item => (on.includes(item) ? wears(item) : only([item]))).join('')}${bare}<div class="pocket none" data-hole="gear"></div>
-        ${tools.length ? head('Tools') : ''}${only(tools)}${patches.length ? head('Patches') : ''}${only(patches)}`, loose = `<h3>Materials and food <b class="${used >= room ? 'full' : ''}" aria-label="${used} of ${room} pockets in use">${used}/${room}</b><button type="button" class="tidy" data-at="tidy" data-tidy="bag" title="Sorts your pockets by kind">Sort</button></h3>${drawnCells}
+        ${tools.length ? head('Tools') : ''}${only(tools)}${patches.length ? head('Patches') : ''}${only(patches)}`, loose = `${gatherBag()}<h3>Materials and food <b class="${used >= room ? 'full' : ''}" aria-label="${used} of ${room} pockets in use">${used}/${room}</b><button type="button" class="tidy" data-at="tidy" data-tidy="bag" title="Sorts your pockets by kind">Sort</button></h3>${drawnCells}
         ${silkFits ? '' : silks}${group === 'seeds' ? '' : seedBag(below(seeds))}`;
       // Beside an open chest that stands where the card is, and what is pointed at shows on a card of its own (besideChest). On a phone both share the screen, and what people put in most comes first.
       return `${all}<section class="with-gear whole-names neat gear-top ${at ? 'by-chest' : ''}"><header>${showingOne}${searchField('item-filter', search, 'Search your items')}${changeButton()}${at ? '' : levelRow(game)}</header>
         <div class="pockets">${first}${at && !windowed() ? loose + ownGear : ownGear + loose}</div>${at ? '' : '<aside class="telling"></aside>'}</section>`;
     }
+    // Beside the gatherer's bag, which comes first because most of what people carry lies in it, the pockets have a heading of their own.
+    const count = `Pockets <b class="${used >= room ? 'full' : ''}" aria-label="${used} of ${room} in use">${used}/${room}</b>`;
     return `${all}
-      <section class="with-gear whole-names neat"><header>${showingOne || `<h2>Pockets <b class="${used >= room ? 'full' : ''}" aria-label="${used} of ${room} in use">${used}/${room}</b></h2>`}
+      <section class="with-gear whole-names neat"><header>${showingOne || (pouch ? '<h2>Items</h2>' : `<h2>${count}</h2>`)}
         ${searchField('item-filter', search, 'Search your items')}
         <button type="button" class="tidy" data-at="tidy" data-tidy="bag" title="Sorts your pockets by kind">Sort</button>${game.gear && !chest() ? `${changeButton()}${levelRow(game)}` : ''}</header>
-        ${gearSlots(game.worn, undefined, game.gear, false, slot => backIn(game, slot))}<aside data-tips><p>Point at something to see what it does.</p></aside><div class="pockets">${first}${drawnCells}
+        ${gearSlots(game.worn, undefined, game.gear, false, slot => backIn(game, slot))}<aside data-tips><p>Point at something to see what it does.</p></aside><div class="pockets">${first}${pouch ? `${gatherBag()}<h3>${count}</h3>` : ''}${drawnCells}
         ${silkFits ? '' : silks}${group === 'seeds' ? '' : seedBag(below(seeds))}
         <h3 class="${below(gear).length ? '' : 'idle'}">Gear and tools</h3>${only(below(gear))}<div class="pocket none" data-hole="gear"></div>${below(own).length && !chest() ? `<h3>Always with you</h3>${only(below(own))}` : ''}</div></section>`;
   }

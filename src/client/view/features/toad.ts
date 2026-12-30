@@ -1,5 +1,6 @@
 // The Wartlock's fight: where its claw will land, its fireballs, and what flies around when something is hit.
 import * as THREE from 'three';
+import { CHASE, SWINGS } from '../../../rules/features/bosses/alike';
 import { actName, GREAT, HUNT, isTucked, LOB, TOAD, type ToadNews } from '../../../rules/features/toad';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
@@ -176,7 +177,7 @@ function live(game: Game): Scene {
   const blow = (m: Extract<ToadNews, { t: 'hit' }>) => {
     const heavy = m.big || fight.isHeavy(m.by), who = game.people.get(m.by)?.shown ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - m.x, who.z - m.z), x = m.x + Math.sin(way) * 1.45, z = m.z + Math.cos(way) * 1.45;
     fight.struck(m.by, x, z, way + Math.PI, m.blocked, heavy);
-    fight.harm('boss', m.by, m.did ?? 0, m, m.far === true, m.extra === true);
+    fight.harm('boss', m.by, m.did ?? 0, m, m.far === true, m.extra === true, m.from ?? 'swing');
     // A blow that its armor stops only knocks off a few pale chips, and it doesn't flinch.
     if (m.blocked) { burst('dust', x, 0.95, z, 5, 2.2, 0.8); if (!m.far) slivers.throw(x, 1.05, z, way, 4, 0.6, PALE, 2); return; }
     // Only your own blows light it up fully, or it would be white all the time with several people around it.
@@ -232,6 +233,7 @@ function live(game: Game): Scene {
         case 'land':
           if (actName(m.act) === 'great') { endGreat(); fire.splash(m.x, m.z, GREAT.radius); fire.wink({ x: m.x, y: 1, z: m.z }, 5); burst('ember', m.x, 0.6, m.z, 60, 9, 2); burst('dust', m.x, 0.2, m.z, 40, 8, 2.4); gust(m.x, m.z, GREAT.radius, 450); thump = 0; break; }
           if (actName(m.act) === 'smash') { gust(m.x, m.z, TOAD.smash.radius); burst('dust', m.x, 0.15, m.z, 22, 3.4, 1.7); shocks.push({ x: m.x, z: m.z, radius: TOAD.smash.radius, marks: mark('front', m.x, m.z, TOAD.smash.radius) }); }
+          else if (actName(m.act) === 'swing') { air.sweep({ x: m.x, z: m.z, y: 0.7, dir: at.facing, arc: CHASE.arc, far: SWINGS.wartlock.reach, deep: 0.55, back: toad?.swungBack ?? false, tint: tintOfBody('wartlock', 'fire') }, performance.now()); const tip = { x: m.x + Math.sin(at.facing) * 2.4, z: m.z + Math.cos(at.facing) * 2.4 }; burst('dust', tip.x, 0.15, tip.z, 7, 2.6, 1.2); }
           else air.sweep({ x: m.x, z: m.z, y: 0.7, dir: at.facing, arc: TOAD.slash.arc, far: TOAD.slash.radius, deep: 0.5, back: !(news !== null && actName(news.act) === 'double' && news.age > (TOAD.double.lands[0] + TOAD.double.lands[1]) / 2), tint: tintOfBody('wartlock', 'fire') }, performance.now());
           break;
         // It shows when the fist or blade gets there, which is a moment after the server decided.
@@ -290,7 +292,7 @@ function live(game: Game): Scene {
         words.visible = act === 'grumble' && age < TOAD.grumble.lasts;
         if (words.visible) { const t = age / TOAD.grumble.lasts, paint = words.material as THREE.MeshBasicMaterial; words.position.set(at.x, 2.5 + t * 0.5, at.z); words.scale.setScalar(Math.min(1, 0.5 + t * 4)); paint.opacity = Math.min(1, (1 - t) * 4); }
         toad.shine(elapsed); toad.wears(act === 'beaten' ? undefined : elementsOf(game).wears.get(0), now);
-        if (!fight.frozen) toad.pose(act, age, act === 'walk' || act === 'dash' || act === 'double' || act === 'hunt' ? Math.hypot(at.x - was.x, at.z - was.z) : 0, seconds);
+        if (!fight.frozen) toad.pose(act, age, act === 'walk' || act === 'dash' || act === 'double' || act === 'hunt' || act === 'chase' || act === 'swing' ? Math.hypot(at.x - was.x, at.z - was.z) : 0, seconds);
         if (smash && (act !== 'smash' || age >= TOAD.smash.lands)) endSmash();
         if (act === 'smash' && age < TOAD.smash.lands) {
           const { radius, lands } = TOAD.smash, { reach } = TOAD.shock, [x, z] = news.aim;
