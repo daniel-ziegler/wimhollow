@@ -1,6 +1,6 @@
 // The words that show while people cut wood. All of it is in #chopping, over the world and under every window.
 import type { Rarity } from '../../rules/chopping';
-import { rankLabel } from '../ui/find-rank';
+import { friendsFind } from '../ui/find-rank';
 import './chopping.css';
 
 const el = (kind: string, name = '', text = '') => { const e = document.createElement(kind); if (name) e.className = name; e.textContent = text; return e; };
@@ -22,7 +22,7 @@ export class Panel {
   /** What fell out of a friend's tree, for this long. */
   tell(name: string, over: string, look: Rarity, at: Spot, stays: number, under: string) {
     const { found } = this;
-    found.innerHTML = rankLabel(look, over); found.append(el('span', 'name', name), el('small', 'also', under)); found.className = 'found find'; found.dataset.rank = look; void found.offsetWidth; found.classList.add('shows');
+    found.innerHTML = friendsFind(look, over); found.append(el('span', 'name', name), el('small', 'also', under)); found.className = 'found find'; found.dataset.rank = look; void found.offsetWidth; found.classList.add('shows');
     found.style.left = `${within(at.x, found.offsetWidth / 2 + 8)}px`; found.style.top = `${Math.max(150, at.y)}px`; this.told = performance.now() + stays;
   }
   /** It goes at once, for whoever begins to work. */

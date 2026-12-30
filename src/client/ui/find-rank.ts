@@ -27,16 +27,20 @@ const GEMS: Record<Rank, readonly [outline: string, light: string, dark: string]
   epic: ['M20 1 26 12 38 10 32 20 38 30 26 28 20 39 14 28 2 30 8 20 2 10 14 12Z', 'M20 1 14 12 20 20ZM2 10 14 12 20 20 8 20ZM38 10 26 12 20 20Z', 'M20 39 26 28 20 20ZM38 30 26 28 20 20 32 20ZM2 30 14 28 20 20Z'],
 };
 export const gem = (rank: Rank) => { const [outline, light, dark] = GEMS[rank]; return `<svg class="gem" viewBox="-2 -2 44 44" aria-hidden="true"><path class="all" d="${outline}"/><path class="light" d="${light}"/><path class="dark" d="${dark}"/><path class="edge" d="${outline}"/></svg>`; };
-/** Points of light behind the picture, more for each step. */
-const RAYS: Record<Rank, number> = { uncommon: 8, rare: 10, superb: 12, epic: 16 };
-const rays = (rank: Rank) => { const n = RAYS[rank] * 2; return `<svg class="rays" viewBox="0 0 100 100" aria-hidden="true"><path d="M${Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, r = i % 2 ? 34 : 49; return `${(50 + Math.sin(a) * r).toFixed(1)} ${(50 - Math.cos(a) * r).toFixed(1)}`; }).join('L')}Z"/></svg>`; };
+/** Small lights that come and go around the tag, more for each step: how far right and down, in percent, and how large. */
+const LIGHTS: readonly (readonly [x: number, y: number, size: number])[] = [[97, 8, 1.1], [30, 3, 0.7], [70, 97, 0.8], [3, 88, 0.85], [84, 30, 0.6], [52, 0, 0.9], [99, 70, 0.7], [16, 100, 0.65]];
+const SPARKS: Record<Rank, number> = { uncommon: 3, rare: 4, superb: 6, epic: 8 };
+/** What is behind the words: a plate cut like a stone, the light around it, one band of light that goes over it, and the small lights. */
+const plate = (rank: Rank) => `<i class="glow"></i><i class="plate"><i class="shine"></i></i>${LIGHTS.slice(0, SPARKS[rank]).map(([x, y, size], i) => `<svg class="spark" viewBox="0 0 20 20" aria-hidden="true" style="left:${x}%;top:${y}%;--size:${size};animation-delay:${(i * 0.37 % 1.9).toFixed(2)}s"><path d="M10 0Q11 9 20 10 11 11 10 20 9 11 0 10 9 9 10 0Z"/></svg>`).join('')}`;
 
-export const rankLabel = (rank: Rank, says = RANK_WORDS[rank]) => `<small class="rank">${gem(rank)}<span>${says}</span></small>`;
+const label = (rank: Rank, says: string) => `<small class="rank">${gem(rank)}<span>${says}</span></small>`;
 /** What a find's line holds. picture: as HTML. */
-export const findLine = (rank: Rank, picture: string, name: string) => `<i class="art">${rays(rank)}${picture}</i><span class="words">${rankLabel(rank)}<span class="name">${name}</span></span><b></b><i class="shine"></i>`;
+export const findLine = (rank: Rank, picture: string, name: string) => `${plate(rank)}<i class="art">${picture}</i><span class="words">${label(rank, RANK_WORDS[rank])}<span class="name">${name}</span></span><b></b>`;
+/** The same over a friend's tree or rock, without a picture, because the find itself is there. */
+export const friendsFind = (rank: Rank, says: string) => `${plate(rank)}${label(rank, says)}`;
 
-/** The looks to choose from in the lab (/?test=finds). Once one is chosen, the others go. */
-export const FIND_LOOKS = { ribbon: 'Sewn ribbon', gem: 'Cut gem', burst: 'Sunburst' } as const;
+/** The looks to choose from in the lab (/?test=finds). Once one is chosen, the other goes. */
+export const FIND_LOOKS = { bright: 'Bright gem', deep: 'Deep gem' } as const;
 export type FindLook = keyof typeof FIND_LOOKS;
 export const isFindLook = (text: string | null): text is FindLook => !!text && Object.hasOwn(FIND_LOOKS, text);
 export const findLook = {
@@ -45,4 +49,4 @@ export const findLook = {
   /** Shows one of each step as if it had just come, for the lab. features/gathering.ts sets it. */
   showAll: () => {},
 };
-findLook.set('gem');
+findLook.set('bright');
