@@ -92,7 +92,7 @@
   #hud#hud #bag .gear-top .makes { grid-area: 2 / 2; align-self: stretch; margin: 12px 14px 10px 0; border: 3px solid var(--ink); box-shadow: 0 .3rem 0 rgb(29 24 48 / .4); }
 }
 /* A name never touches the edge of its pocket. It takes two lines instead. */
-#hud#hud #bag .gear-top .pocket > span:not(.no-picture) { box-sizing: border-box; width: 100%; padding-inline: calc(9 * var(--p)); overflow-wrap: anywhere; font-size: max(calc(22 * var(--p)), .72rem); }
+#hud#hud #bag :is(.gear-top, .pane:has(.by-chest) ~ .chest, .chest:has(~ .pane .by-chest)) .pocket > span:not(.no-picture) { box-sizing: border-box; width: 100%; padding-inline: calc(9 * var(--p)); overflow-wrap: anywhere; font-size: max(calc(22 * var(--p)), .72rem); }
 
 /* ---- cooking ---- The same again. The levels, the way to the first page of the book and the search share one row. */
 #hud#hud #bag .dishes.gear-top .skill { margin: 0; }

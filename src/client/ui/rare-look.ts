@@ -30,7 +30,7 @@ export function rareSwitch(redraw: () => void) {
     const { look, finds } = (e.target as Element).closest('button')?.dataset ?? {};
     if (finds !== undefined) findTry.showAll();
     // On a phone there is only room for the one that is on, and a tap goes to the next.
-    else if (look) { const at = LOOKS.findIndex(([id]) => id === look); chosen = look === chosen ? LOOKS[(at + 1) % LOOKS.length]![0] : look as Look; kept.write(KEY, chosen); draw(); redraw(); }
+    else if (look) { const at = LOOKS.findIndex(([id]) => id === look); chosen = look === chosen && innerWidth <= 760 ? LOOKS[(at + 1) % LOOKS.length]![0] : look as Look; kept.write(KEY, chosen); draw(); redraw(); }
   });
   document.body.append(element); draw();
   return { changed: draw };

@@ -13,10 +13,11 @@ html[data-rare-look=tile] #hud :is(.slot, .pocket)[data-rare]::after { border-co
 html[data-rare-look=frame] #hud#hud :is(#bag, #bench) .pocket[data-rare]:not(.other) { box-shadow: inset 0 0 0 calc(13 * var(--p)) var(--rare-top), inset 0 0 0 calc(17 * var(--p)) var(--ink); }
 html[data-rare-look=frame] #hud#hud .slot[data-rare] { box-shadow: inset 0 0 0 calc(11 * var(--p)) var(--rare-top), inset 0 0 0 calc(14 * var(--p)) var(--ink); }
 html[data-rare-look=frame] #hud :is(.slot, .pocket)[data-rare]::after { display: none; }
+html[data-rare-look=frame] #hud#hud#hud #bag .pocket[data-rare] > span:not(.no-picture) { bottom: calc(20 * var(--p)); padding-inline: calc(17 * var(--p)); }
 
 /* 3. The cut stone that the line of a find has, behind the picture. */
 html[data-rare-look=stone] #hud :is(.slot, .pocket)[data-rare]:not(.other)::before { content: ""; position: absolute; left: 50%; top: calc(24 * var(--p)); width: calc(116 * var(--p)); height: calc(116 * var(--p)); translate: -50% 0; background: linear-gradient(135deg, var(--rare-top) 50%, var(--rare) 50%); clip-path: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%); }
-html[data-rare-look=stone] #hud .slot[data-rare]::before { top: calc(16 * var(--p)); width: calc(98 * var(--p)); height: calc(98 * var(--p)); }
+html[data-rare-look=stone] #hud .slot[data-rare]:not(.other)::before { top: calc(16 * var(--p)); width: calc(98 * var(--p)); height: calc(98 * var(--p)); }
 
 /* The card and the tooltip: its step on a label in its color, the same in every look, and the picture on the same tile. */
 html[data-rare-look] #hud#hud .rare-word { display: inline-flex; align-items: center; gap: .35rem; padding: .1rem .6rem .1rem .3rem; border: 2px solid #1d1830; border-radius: 1rem; background: var(--rare-top); color: #1d1830; font-weight: 800; }
