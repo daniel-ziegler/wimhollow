@@ -11,7 +11,7 @@ export function isStraight(land: Land, from: Spot, to: Spot): boolean {
   return true;
 }
 /** Where to go first on the shortest way to within `near` of a spot, or null when there is none nearby. It is as far along that way as one can walk straight. */
-export function wayTo(land: Land, from: Spot, to: Spot, near: number, most = 6000): Spot | null {
+export function wayTo(land: Land, from: Spot, to: Spot, near: number, most = 6000, /** Pressed against something, so that the first step may brush it. */ tight = false): Spot | null {
   const key = (i: number, j: number) => i * 10_000 + j, spot = (k: number): Spot => ({ x: Math.floor(k / 10_000) * STEP, z: k % 10_000 * STEP }), first = key(Math.round(from.x / STEP), Math.round(from.z / STEP));
   const back = new Map<number, number>([[first, -1]]), queue = [first], free = (i: number, j: number) => land.canWalk(i * STEP, j * STEP);
   for (let head = 0; head < queue.length && head < most; head++) {
@@ -26,9 +26,9 @@ export function wayTo(land: Land, from: Spot, to: Spot, near: number, most = 600
       const k = key(i + di, j + dj);
       if (back.has(k) || !free(i + di, j + dj) || (di && dj && !(free(i + di, j) && free(i, j + dj)))) continue;
       // Between two free spots there can still be the end of a fence.
-      if (!isStraight(land, head ? spot(now) : from, spot(k))) continue;
+      if (!(tight && !head) && !isStraight(land, head ? spot(now) : from, spot(k))) continue;
       back.set(k, now); queue.push(k);
     }
   }
-  return null;
+  return tight || back.size > 1 ? null : wayTo(land, from, to, near, most, true);
 }
