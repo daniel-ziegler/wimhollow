@@ -57,6 +57,8 @@ export class Adventuring implements App {
   private offer: Offer | null = null;
   /** Whether you have taken something off the ground before. Until the server has said so either way, nothing small has a button. */
   private taken = true;
+  /** Something out in the world changed since the last picture. */
+  private thingsChanged = false;
   /** An item from the bag that the next tap on the ground uses. */
   aimed: ItemId | null = null;
   held: ItemId | null = null;
@@ -133,7 +135,8 @@ export class Adventuring implements App {
         for (const [, part] of [...this.scenes, ...this.screens]) part.welcome?.();
         this.changed();
         break;
-      case 'thing': case 'thingGone': this.view.things.stale = true; this.changed(); break;
+      // With friends around, many of these come between two pictures. An open window is drawn again once for all of them.
+      case 'thing': case 'thingGone': this.view.things.stale = this.thingsChanged = true; break;
       case 'bag': case 'learned': this.changed(); break;
       case 'news':
         for (const [name, part] of [...this.scenes, ...this.screens]) if (name === message.feature) part.news?.(message.news);
@@ -143,11 +146,13 @@ export class Adventuring implements App {
     }
   }
   private changed() {
+    this.thingsChanged = false;
     if (this.aimed && !this.game.bag[this.aimed]) this.aimed = null;
     for (const [, screen] of this.screens) screen.changed?.();
   }
 
   frame(now: number, elapsed: number, online: boolean) {
+    if (this.thingsChanged) this.changed();
     this.target = online && !this.game.people.get(this.game.you)?.pose?.afloat ? this.nearest(this.game.position, USE_REACH) : null;
     this.offer?.sign?.classList.remove('now');
     this.offer = null;
