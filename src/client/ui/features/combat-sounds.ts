@@ -17,7 +17,7 @@ import { codedSources, inSeconds, recordings, strikesFrom, weaving, Woven } from
 
 const FAR = 14;
 /** How high each kind's voice is, next to an imp's. */
-const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, totter: 1.25, whirl: 1.7, bellstilt: 0.6, fleecer: 0.8, oompaw: 0.45, moletain: 0.4, netter: 1.15, mender: 1.3, thistlurk: 1.35, clockmane: 0.7, huffball: 0.9, geodeer: 0.5, drizzlepot: 1.1 };
+const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, totter: 1.25, whirl: 1.7, bellstilt: 0.6, fleecer: 0.8, oompaw: 0.45, moletain: 0.4, netter: 1.15, mender: 1.3, thistlurk: 1.35, clockmane: 0.7, huffball: 0.9, prismhorn: 0.5, drizzlepot: 1.1, barkguard: 0.42 };
 
 export class FightSounds {
   on = true;
