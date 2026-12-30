@@ -47,7 +47,7 @@ export interface Threat {
 type Strike = Pick<Threat, 'mark' | 'lands' | 'harm'> & { until?: number };
 
 /** These throw things or put them on the ground, and that shows by itself. */
-const THROWS: ReadonlySet<string> = new Set(['netter', 'hive', 'bellstilt', 'mender', 'drizzlepot', 'sipcap', 'coddlehen']);
+const THROWS: ReadonlySet<string> = new Set(['netter', 'hive', 'bellstilt', 'mender', 'drizzlepot']);
 /** In the middle of a blow, which `isWinding` doesn't say. */
 const STRIKES: ReadonlySet<ImpState> = new Set(['pounce', 'slash', 'spring', 'snap', 'slap', 'rush']);
 
@@ -115,8 +115,6 @@ export class Threats {
   /** What showed once and was then gone from the rules: what flies, burns or was announced. */
   private heard: Threat[] = [];
   private serial = 0;
-  /** Whom a Sipcap's thread holds, and which one it is. */
-  readonly tied = new Map<number, number>();
   constructor(private readonly adventure: Adventure) {}
 
   private add(mark: Mark, lands: number, until: number, harm: number, foe: number | null = null) { const { now } = this.adventure; this.heard.push({ key: `h${++this.serial}`, mark, shows: now, lands: now + lands, until: now + until, foe, harm }); }
@@ -138,8 +136,6 @@ export class Threats {
       case 'tending': {
         const m = message.news as unknown as TendNews;
         if (m.t === 'aim') this.add(spot(m.x, m.z, m.wide), m.ms, m.ms + 100, 8);
-        else if (m.t === 'thread') this.tied.set(m.who, m.by);
-        else if (m.t === 'snap') for (const [who, by] of this.tied) if (by === m.by) this.tied.delete(who);
         break;
       }
     }

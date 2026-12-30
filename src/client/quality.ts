@@ -66,6 +66,38 @@ export class Fitting {
   private to(level: number) { this.pause(); this.easy = 0; const changed = level !== this.level; this.level = level; return changed; }
 }
 
+/** How sharp the world is behind an open window, of what it is without: as it is, and two steps for where both at once are too slow. */
+const SOFT = [1, 0.8, 0.65] as const;
+/** Behind a window a picture that usually takes longer than this, in milliseconds, is too slow. It looks for so long before it changes something, and not right after a window opened. */
+const KEEPS_UP = 21, LOOKS = 350, OPENS = 250;
+/** So long after the window closed the world is sharp again, so that closing itself is quick. */
+const SHARP_AFTER = 400;
+
+/** The world behind an open bag or workbench: it always moves as smoothly as it can, and rather gets a little less sharp. What fits here is kept until the page closes. */
+export class Behind {
+  private step = 0; private most: number = SOFT.length - 1; private now = 0;
+  private gaps: number[] = []; private watched = 0; private settling = 0; private closed = Infinity;
+  private trial = 0;
+  /** soften: draws so sharp from now on, where 1 is as usual. */
+  constructor(private readonly soften: (share: number) => void) {}
+  /** Call for every picture. open: whether a window lies over the world, and the world shows around it. */
+  frame(gap: number, open: boolean) {
+    if (!open) { this.closed = this.closed === Infinity ? 0 : this.closed + gap; if (this.now && this.closed >= SHARP_AFTER) this.show(0); return; }
+    if (this.closed > 0) { this.closed = 0; this.settle(OPENS); this.show(this.step); return; }
+    if (this.settling > 0) { this.settling -= gap; return; }
+    if (gap > 1000) return;
+    this.gaps.push(gap); this.watched += gap;
+    if (this.watched < LOOKS || this.gaps.length < FEWEST) return;
+    const usual = this.gaps.sort((a, b) => a - b)[this.gaps.length >> 1]!, { trial } = this;
+    this.settle(0); this.trial = 0;
+    // Where fewer points don't help, something else is slow, and then it stays sharp.
+    if (trial && usual > trial * HELPS) { this.most = --this.step; this.show(this.step); this.settle(OPENS); return; }
+    if (usual > KEEPS_UP && this.step < this.most) { this.trial = usual; this.show(++this.step); this.settle(OPENS); }
+  }
+  private settle(ms: number) { this.gaps = []; this.watched = 0; this.settling = ms; }
+  private show(step: number) { if (step !== this.now) { this.now = step; this.soften(SOFT[step]!); } }
+}
+
 const PICKED = 'quality', FITS = 'quality-fits', TOLD = 'no-chip-told';
 const NO_CHIP = 'This browser draws without your graphics chip, so the game is slow. Look for “graphics acceleration” in the browser’s settings, turn it on, and restart the browser.';
 const isPick = (v: unknown): v is Pick => v === 'auto' || v === 'low' || v === 'normal';

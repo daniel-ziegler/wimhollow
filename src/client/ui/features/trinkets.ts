@@ -63,9 +63,9 @@ export function trinketMenu(app: App, hides: () => boolean) {
     frame() {
       const { x, z } = game.position, far = (t: Thing) => Math.hypot(t.x - x, t.z - z);
       const chosen = open && game.land.things.get(open.planter);
-      if (open && (!chosen || hides() || far(chosen) > USE_REACH)) shut();
+      if (open && (!chosen || hides() || far(chosen) > USE_REACH || !game.land.reaches(game.position, chosen))) shut();
       near = open ? chosen ?? null : null;
-      if (!near && !hides()) for (const t of game.land.ofKind('planter')) if (stepOfPlanter(t) && far(t) < (near ? far(near) : USE_REACH)) near = t;
+      if (!near && !hides()) for (const t of game.land.ofKind('planter')) if (stepOfPlanter(t) && far(t) < (near ? far(near) : USE_REACH) && game.land.reaches(game.position, t)) near = t;
       SIDES.forEach((side, i) => {
         const button = buttons[i]!, shows = near !== null && canHang(near, side), has = shows ? on(side, near!) : null, name = has ? `Change the ${ITEMS[has].name}` : 'Hang a trinket here';
         app.pin(button, shows ? cornerOf(near!, side) : null);

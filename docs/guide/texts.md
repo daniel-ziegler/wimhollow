@@ -25,6 +25,7 @@
 - **Numbers are colored,** and they are what this person really gets: "1.5 damage per second per stack (7% of your damage per second)".
 - **Say a thing once.** Lines about the same moment or piece stand below each other, and only the first says which. A definition doesn't repeat the tooltip, so an element patch, which tells all about its stacks, doesn't explain them again on C.
 - **What stacks do has one form:** what a stack does, how long and up to how many in one line, then what they come to together, then that new ones refresh the old ones.
+- **A patch that throws or casts something says it in one sentence:** "**Special:** triggers a Fireball that deals 14 damage to the nearest enemy", and what else it does in one short line below. Tobias asked for this, in place of "Special: triggers this patch" and "On Trigger: deals 14 damage to the first enemy in its way".
 - **A price or penalty is red.**
 - **Arrows are shown, not said.** Tobias asked for this. A line about whatever lies at an arrow begins with a small arrow of the same color, so no text says "at yellow arrow". What people have in their hand is always a "Weapon", also a shield.
 - **A Combo shows as a strip,** one box for each hit with its damage. The Finisher is last and gold. An effect that a patch adds to a weapon has the same marks in front, lit for the hits that it happens at.

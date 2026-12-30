@@ -4,7 +4,7 @@ import { buildFrom, type SlotBuild } from '../../rules/features/build';
 import { rightWait } from '../../rules/clicks';
 import { SHELTER } from '../../rules/features/combat';
 import { LIGHTNING } from '../../rules/features/elements';
-import { givesOf } from '../../rules/features/shield';
+import { givesOf, ownGrudge } from '../../rules/features/shield';
 import { KEEN } from '../../rules/features/keen';
 import { energyIn, isShield, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { ENERGIES, ENERGY_PATCHES, holdsOf, RELEASES } from '../../rules/spirit';
@@ -62,7 +62,7 @@ function factsOf(piece: SlotBuild): Fact[] {
   if (piece.drinks) add('drinks', `+${tenth(piece.drinks)}`, '', NAMES.drinks);
   if (piece.finishes) facts.push(factOf('finishes', { ...more('damage', piece.finishes), if: { below: KEEN.low } }));
   if (isShield(piece.item)) { const { health, armor } = givesOf(piece.item); add('health', `+${health}`, `+${health}`, STATS.health); add('armor', `+${armor}`, `+${armor}`, STATS.armor); }
-  if (grudge !== 1) facts.push(factOf('grudge', more('grudge', grudge - 1)));
+  if (grudge !== 1 || isShield(piece.item)) { const own = ownGrudge(piece.item); add('grudge', signed(grudge - 1), own === 1 ? '' : signed(own - 1), STATS.grudge, grudge < own); }
   return facts;
 }
 

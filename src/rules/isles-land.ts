@@ -16,7 +16,7 @@ const ROW = 4, SIZE = CELL * ROW;
 /** So many tiles to the right on the screen, and so many up. */
 export type At = readonly [right: number, up: number];
 /** A strip of ground from one spot to another, this wide to each side. A round place has the same spot twice. */
-type Strip = readonly [right: number, up: number, toRight: number, toUp: number, wide: number];
+export type Strip = readonly [right: number, up: number, toRight: number, toUp: number, wide: number];
 interface Ground {
   /** Where people arrive, at the lower end. */
   readonly begins: At;
@@ -95,7 +95,7 @@ export const GROUNDS: { readonly [I in IsleId]: Ground } = {
   terraces: {
     begins: [3, -26],
     // It winds up the hill: each step reaches out to the other side than the one below, so that people look down on where they have been.
-    ground: [[3, -26, 3, -20, 4.8], [0, -13, 6, -12.6, 5.6], [-9, -3.6, 0, -3.4, 5.4], [1, 5, 9, 5.4, 5.4], [-3, 15, 2.6, 15, 5.8], [-1, 16, -1, 18.6, 8]],
+    ground: [[3, -26, 3, -20, 4.8], [0, -13, 6, -12.6, 5.6], [-9, -3.6, 0, -3.4, 5.4], [1, 5, 9, 5.4, 5.4], [-3, 15, 2.6, 15, 7.6], [0, 7, 0, 13, 7.6], [-1, 16, -1, 19, 9.8]],
     paths: [[[3, -29], [3, -17], [4, -13], [0, -11], [-2.6, -8.4], [-4, -5], [-8, -3.8], [-4, -2.6], [1.6, 0.6], [4, 3.6], [8.4, 5], [4.6, 7.2], [1, 9.7], [-0.6, 13], [-1, 19.4]]], stairs: ['staircombs', 'staircombs', 'staircombs'],
     rims: [[[7, -6.6], [3, -8], [0, -8.3], [-4, -8.4], [-7.6, -9.6]], [[9.5, -0.9], [7, -0.6], [4, 0.4], [1, 0.9], [-2, 1.2], [-6, 2.8]], [[9, 11.4], [5, 10], [2, 9.7], [-2, 9.7], [-6.4, 10.8]]],
     stands: [[-3.6, -16, 'bush'], [10.6, -12, 'bush'], [-13, -5.4, 'bush'], [-13.2, -1.4, 'rock', 1.1], [13.2, 3.4, 'bush'], [12.6, 7.4, 'rock', 1.1], [-8.4, 14.6, 'bush'], [7, 15.6, 'bush']],
@@ -181,17 +181,17 @@ export const onIsle = (id: IsleId, [right, up]: At) => { const { x, z } = middle
 export const wayOf = (right: number, up: number) => Math.atan2(0.743 * right - 0.669 * up, -0.669 * right - 0.743 * up);
 /** The island in whose square a place is, or null out at sea. */
 export const isleAt = (x: number, z: number): IsleId | null => (x < 0 || z < 0 || x >= SIZE ? null : SQUARES[Math.floor(z / CELL) * ROW + Math.floor(x / CELL)] ?? null);
-/** How far up the screen a place of an island is. */
 /** Where the middle of a camp's boardwalks is, which are one thing (client/view/features/decks.ts). */
 export const deckMiddle = (id: IsleId): At => { const all = GROUNDS[id].boards ?? [], mid = (some: readonly number[]) => (Math.min(...some) + Math.max(...some)) / 2; return [mid(all.flatMap(b => [b[0], b[2]])), mid(all.flatMap(b => [b[1], b[3]]))]; };
+/** How far up the screen a place of an island is. */
 export const upOf = (id: IsleId, { x, z }: { x: number; z: number }) => localOf(id, x, z)[1];
 const localOf = (id: IsleId, x: number, z: number): At => { const m = middleOf(id), dx = x - m.x, dz = z - m.z; return [0.743 * dx - 0.669 * dz, -0.669 * dx - 0.743 * dz]; };
 
-function away(r: number, u: number, a: At, b: At) {
+export function away(r: number, u: number, a: At, b: At) {
   const dr = b[0] - a[0], du = b[1] - a[1], along = Math.max(0, Math.min(1, ((r - a[0]) * dr + (u - a[1]) * du) / (dr * dr + du * du || 1)));
   return Math.hypot(r - a[0] - dr * along, u - a[1] - du * along);
 }
-const within = (strips: readonly Strip[], r: number, u: number) => Math.max(-99, ...strips.map(([ar, au, br, bu, wide]) => wide - away(r, u, [ar, au], [br, bu])));
+export const within = (strips: readonly Strip[], r: number, u: number) => Math.max(-99, ...strips.map(([ar, au, br, bu, wide]) => wide - away(r, u, [ar, au], [br, bu])));
 
 export function islesLand(): WorldMap {
   const land = meadow();

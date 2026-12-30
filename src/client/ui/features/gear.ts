@@ -28,15 +28,15 @@ export function backIn({ worn, lastWorn, bag }: Game, slot: WearSlot): ItemId | 
   return item && bag[item] && !Object.values(worn).includes(item) ? item : null;
 }
 
-/** picked: an item that waits for a slot. Its own one lights up. press: what a press on a full slot does, for screen readers.
+/** picked: an item that waits for a slot. Its own one lights up. press: what a press on a full slot does, for screen readers, for all of them or for each.
  * back: what a right click brings back into an empty slot, which shows faintly there.
  * call: a sign over a slot.
  * abilities: with what each slot's ability is up to, for the slots beside the bar. Without a weapon that is your fist. */
-export function gearSlots(worn: Worn, press = 'Press to take it off', withGear = false, abilities = false, back: (slot: WearSlot) => ItemId | null = () => null, call: { readonly [S in WearSlot]?: string } = {}): string {
+export function gearSlots(worn: Worn, press: string | ((slot: WearSlot) => string) = 'Press to take it off', withGear = false, abilities = false, back: (slot: WearSlot) => ItemId | null = () => null, call: { readonly [S in WearSlot]?: string } = {}): string {
   return `<div class="gear" role="group" aria-label="What you wear">${slotsOf(withGear).map(slot => {
     // A weapon for both hands takes the off-hand's slot too, which shows that and nothing of its own.
-    const item = heldIn(worn, slot), taken = item !== null && !worn[slot], fist = abilities && slot === 'weapon' && !item, wants = !item && slot === 'offhand' && lacksQuiver(worn), was = item || fist || wants ? null : back(slot);
-    return `<div><button type="button" class="slot ${item || fist ? '' : 'bare'} ${taken ? 'taken' : ''} ${wants ? 'wants' : ''} ${was ? 'was' : ''}" data-at="wear-${slot}" data-wear="${slot}" ${item || fist || wants || was ? `data-tip="${taken ? `both-${item}` : item ?? (wants ? 'no-quiver' : was ? `was-${slot}` : 'fists')}"` : ''} aria-label="${WEAR[slot]}: ${taken ? `taken, because your ${ITEMS[item].name} needs both hands` : item ? `${ITEMS[item].name}. ${press}` : fist ? `Fists. ${press}` : wants ? 'empty. Your bow needs a quiver' : was ? `empty. A right click puts the ${ITEMS[was].name} back on` : 'empty'}">${item ? picture(item, false, true) : fist ? FIST : wants ? picture('wooden_quiver', false, true) : was ? picture(was, false, true) : ICONS[slot]}${abilities ? slotSigns(slot, (!item && !fist) || (item !== null && isQuiver(item))) : ''}${call[slot] ?? ''}</button><span>${WEAR[slot]}</span></div>${abilities && slot === 'weapon' ? rightSign(item) : ''}`;
+    const item = heldIn(worn, slot), taken = item !== null && !worn[slot], fist = abilities && slot === 'weapon' && !item, wants = !item && slot === 'offhand' && lacksQuiver(worn), does = typeof press === 'string' ? press : press(slot), was = item || fist || wants ? null : back(slot);
+    return `<div><button type="button" class="slot ${item || fist ? '' : 'bare'} ${taken ? 'taken' : ''} ${wants ? 'wants' : ''} ${was ? 'was' : ''}" data-at="wear-${slot}" data-wear="${slot}" ${item || fist || wants || was ? `data-tip="${taken ? `both-${item}` : item ?? (wants ? 'no-quiver' : was ? `was-${slot}` : 'fists')}"` : ''} aria-label="${WEAR[slot]}: ${taken ? `taken, because your ${ITEMS[item].name} needs both hands` : item ? `${ITEMS[item].name}. ${does}` : fist ? `Fists. ${does}` : wants ? 'empty. Your bow needs a quiver' : was ? `empty. A right click puts the ${ITEMS[was].name} back on` : 'empty'}">${item ? picture(item, false, true) : fist ? FIST : wants ? picture('wooden_quiver', false, true) : was ? picture(was, false, true) : ICONS[slot]}${abilities ? slotSigns(slot, (!item && !fist) || (item !== null && isQuiver(item))) : ''}${call[slot] ?? ''}</button><span>${WEAR[slot]}</span></div>${abilities && slot === 'weapon' ? rightSign(item) : ''}`;
   }).join('')}</div>`;
 }
 

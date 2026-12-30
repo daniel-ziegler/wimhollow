@@ -136,7 +136,7 @@ export const cairns: StartScreen = app => {
         lastStep = Number(cairns.state.step);
       }
       document.body.classList.toggle('between-stones', now > cardFrom && now < cardFrom + CARD_MS);
-      const was = stacking.near, fighting = fightOf(app.game).fighting(now);
+      const was = stacking.near, fighting = fightOf(app.game).inCombat;
       if (fighting && was) { finger = null; canvas.style.cursor = ''; if (stacking.held) stacking.lift(null); }
       stacking.near = app.game.me !== undefined && !fighting && far < (was ? GO : COME) && (!stacking.solved || now < leaveAt);
       for (const place of CAIRN_PLACE_IDS) STACKINGS[place].frame(now);
