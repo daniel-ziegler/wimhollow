@@ -22,6 +22,8 @@ export interface Travels { who: number; now: 'leaves' | 'arrives' }
 const NEAR = 6, FIGHTS = 20, ROOM = 14;
 /** Someone who was hurt or swung at something is in a fight until their health comes back again, which is 6 seconds. In milliseconds: at rest it comes back this often. */
 const RESTS = 1000;
+/** One that stands this far from its place, in tiles, is put there again when a world opens, or as close as there is room. */
+const MOVED = 1;
 /** How long they take to dissolve, and to come together again, in milliseconds. They can't walk meanwhile. */
 export const DISSOLVES = 1100, RETURNS = 1100;
 /** Nothing hurts them so long after they arrive, in milliseconds. */
@@ -119,7 +121,7 @@ export const waystones: Feature = {
     const has = hasWaystones(adventure.land.map), there = new Set<unknown>();
     for (const old of adventure.thingsOf('waystone')) {
       const { stone } = old.state;
-      if (has && isWaystoneId(stone) && !there.has(stone) && far(old, waystoneOf(stone)) < ROOM + 2) there.add(stone); else adventure.remove(old);
+      if (has && isWaystoneId(stone) && !there.has(stone) && far(old, waystoneOf(stone)) < MOVED) there.add(stone); else adventure.remove(old);
     }
     if (!has) return;
     for (const id of WAYSTONE_IDS) {
