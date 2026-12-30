@@ -1,7 +1,7 @@
 // The browser's side of the prototype's features: passes news to each feature's own files, and knows what E would use.
 // Features live in view/features/ (drawing) and ui/features/ (screens). This file only connects them.
 import { Group } from 'three';
-import { APART } from './address';
+import { APART, WORLD } from './address';
 import { USE_REACH } from '../rules/config';
 import type { Scenery } from '../rules/map';
 import type { Move } from '../rules/land';
@@ -57,6 +57,8 @@ export class Adventuring implements App {
   private offer: Offer | null = null;
   /** Whether you have taken something off the ground before. Until the server has said so either way, nothing small has a button. */
   private taken = true;
+  /** Something out in the world changed since the last picture. */
+  private thingsChanged = false;
   /** An item from the bag that the next tap on the ground uses. */
   aimed: ItemId | null = null;
   held: ItemId | null = null;
@@ -69,7 +71,7 @@ export class Adventuring implements App {
     this.errand = new Errand(game, thing => this.links.send({ t: 'use', id: thing.id }), text => this.say(text));
     this.button.classList.add('now');
     for (const [name, { live }] of Object.entries(FEATURE_VIEWS)) {
-      if (APART && ELSEWHERE.has(name)) continue;
+      if (APART && ELSEWHERE.has(name) && !(name === 'regions' && WORLD === 'isles')) continue;
       const scene = live?.(game);
       if (!scene) continue;
       this.scenes.push([name as FeatureName, scene]);
@@ -134,7 +136,8 @@ export class Adventuring implements App {
         for (const [, part] of [...this.scenes, ...this.screens]) part.welcome?.();
         this.changed();
         break;
-      case 'thing': case 'thingGone': this.view.things.stale = true; this.changed(); break;
+      // With friends around, many of these come between two pictures. An open window is drawn again once for all of them.
+      case 'thing': case 'thingGone': this.view.things.stale = this.thingsChanged = true; break;
       case 'bag': case 'learned': this.changed(); break;
       case 'news':
         this.foretell(message.feature, message.news);
@@ -144,17 +147,19 @@ export class Adventuring implements App {
     }
   }
   private changed() {
+    this.thingsChanged = false;
     if (this.aimed && !this.game.bag[this.aimed]) this.aimed = null;
     for (const [, screen] of this.screens) screen.changed?.();
   }
 
   frame(now: number, elapsed: number, online: boolean) {
+    if (this.thingsChanged) this.changed();
     this.target = online && !this.game.people.get(this.game.you)?.pose?.afloat ? this.nearest(this.game.position, USE_REACH) : null;
     this.offer?.sign?.classList.remove('now');
     this.offer = null;
     const { x, z } = this.game.position;
     let far = this.target ? farToUse(this.target, { x, z }) : Infinity;
-    if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(); if (offer && offer.far < far) { this.offer = offer; far = offer.far; } }
+    if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(); if (offer && offer.far < far && (!offer.far || offer.through || this.game.land.reaches(this.game.position, offer.at))) { this.offer = offer; far = offer.far; } }
     if (this.offer) this.target = null;
     if (this.inFight(now)) this.fought = now;
     if (!online || this.still) this.errand.stop();
@@ -192,9 +197,9 @@ export class Adventuring implements App {
     const hidden = !offer && target && this.scenes.some(([, { hides }]) => hides === target.id);
     this.pin(button, offer?.sign || hidden || !shows ? null : at);
   }
-  /** The closest thing that can be used right now. */
+  /** The closest thing that can be used right now, with no wall between you and it. */
   private nearest(from: { x: number; z: number }, reach: number, leave?: (thing: Thing) => boolean): Thing | null {
-    return this.game.land.nearestThing(from, reach, thing => useWord(thing) !== null && !leave?.(thing));
+    return this.game.land.nearestThing(from, reach, thing => useWord(thing) !== null && !leave?.(thing) && this.game.land.reaches(this.game.position, thing));
   }
   /** Something to gather that the mouse is on. meant: only if the mouse was moved there. */
   private pointed(meant: boolean): Thing | null {
@@ -205,7 +210,7 @@ export class Adventuring implements App {
     const thing = target?.side === 'item' ? this.game.land.things.get(target.id) : undefined;
     return thing && gathers(thing) ? thing : null;
   }
-  private reaches(thing: Thing) { return farToUse(thing, this.game.position) <= USE_REACH; }
+  private reaches(thing: Thing) { return farToUse(thing, this.game.position) <= USE_REACH && this.game.land.reaches(this.game.position, thing); }
   private inFight(now: number): boolean {
     const { x, z } = this.game.position, fight = fightOf(this.game), near = fight.nearest(x, z, IN_A_FIGHT, true);
     return near !== null && !(near === fight.boss && fight.boss.resting) || fight.busy(this.game.you, now) && fight.nearest(x, z, IN_REACH) !== null;

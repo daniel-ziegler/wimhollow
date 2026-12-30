@@ -2,6 +2,7 @@
 // Each step makes it stronger by the same rules for every kind (`TIERS`), and on some steps a kind gets one thing more that suits it (`CLIMBS`).
 // What its attacks do from which step on is in the file of each kind, and its colors are in client/view/features/coats.ts. `powerOf` puts the numbers together,
 // and `kindOf` in index.ts gives everyone the numbers of a kind on its step. Enemies aren't saved, so all of this can change.
+import { HARDER, HARDER_KEYS, harderBy } from './harder';
 import type { ImpKind } from './index';
 
 /** Everything that a step can change. All but the last few are multiples of what the kind does by itself, so 1 changes nothing. */
@@ -93,6 +94,12 @@ export const CLIMBS: { readonly [K in ImpKind]: { readonly [T in TierId]?: Extra
   moletain: { veteran: 'tough', elite: 'stubborn', champion: 'deadly' },
   netter: { veteran: 'nimble', elite: 'fierce', champion: 'tough' },
   mender: { veteran: 'nimble', elite: 'tough', champion: 'stubborn' },
+  clockmane: { veteran: 'tough', elite: 'fierce', champion: 'deadly' },
+  huffball: { veteran: 'tough', elite: 'fierce', champion: 'deadly' },
+  prismhorn: { veteran: 'tough', elite: 'fierce', champion: 'deadly' },
+  barkguard: { veteran: 'tough', elite: 'fierce', champion: 'deadly' },
+  // Supporters last longer and hurry more. None of them learns to hit hard.
+  drizzlepot: { veteran: 'tough', elite: 'nimble', champion: 'stubborn' },
 };
 
 /** An enemy has its step as a number: 0 is a Grunt, 5 is Champion 1, 6 is Champion 2 and so on. level: only for a Champion. */
@@ -113,6 +120,8 @@ const known = new Map<string, Power>();
 /** Called when a number was moved. */
 export const FORGET: (() => void)[] = [() => known.clear()];
 export const powerIn = (id: TierId, key: keyof Power): number => values[id][key];
+/** Only for a world that runs in one page: how much harder all of them are, see harder.ts. */
+export function setHarder(much: number) { HARDER.much = much; for (const forget of FORGET) forget(); }
 /** Only for a world that runs in one page. */
 export function setPower(id: TierId, key: keyof Power, value: number) { values[id][key] = value; for (const forget of FORGET) forget(); }
 
@@ -125,6 +134,10 @@ export function powerOf(kind: ImpKind, rank: number): Power {
     power = { ...values[tierOf(rank)], above };
     for (const id of extrasOf(kind, rank)) for (const [k, value] of Object.entries(EXTRAS[id]) as [keyof Power, number][]) power[k] = TIMES.has(k) ? power[k] * value : power[k] + value;
     power.worth *= 1 + ABOVE.worth * above;
+    if (HARDER.much) {
+      for (const k of HARDER_KEYS) power[k] *= harderBy(k, stepOf(rank));
+      power.haste = Math.max(values[tierOf(rank)].haste, Math.min(HARDER.quickest, power.haste));
+    }
     known.set(key, power);
   }
   return power;
@@ -142,4 +155,4 @@ export function readRank(words: readonly string[]): number | null {
 /** "Veteran" or "Champion 3", for the combat page. The game shows it and never writes it. */
 export const rankName = (rank: number): string => { const level = levelOfChampion(rank); return level ? `Champion ${level}` : TIERS[tierOf(rank)].name; };
 /** How hard a plain one of each kind is to beat, next to an imp. */
-export const THREAT: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.3, hive: 1.4, totter: 2.2, whirl: 1.6, bellstilt: 2.8, fleecer: 4, oompaw: 3.5, moletain: 4.5, netter: 1.6, mender: 1.6, thistlurk: 1.4 };
+export const THREAT: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.3, hive: 1.4, totter: 2.2, whirl: 1.6, bellstilt: 2.8, fleecer: 4, oompaw: 3.5, moletain: 4.5, netter: 1.6, mender: 1.6, thistlurk: 1.4, clockmane: 5, huffball: 5, prismhorn: 5.5, drizzlepot: 1.8, barkguard: 5 };

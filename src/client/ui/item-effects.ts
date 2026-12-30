@@ -17,10 +17,10 @@ import { SOFTENS, WHIRLS } from '../../rules/features/larder';
 import { DROPS, INGREDIENTS_OF, RARE_DROPS, TROPHIES } from '../../rules/features/drops';
 import { LIFE, LIGHTNING, THROW as CAST } from '../../rules/features/elements';
 import { GLOW } from '../../rules/features/glow';
-import { RIFT } from '../../rules/features/greatsword';
+import { TOSS } from '../../rules/features/greatsword';
 import { TAUNT } from '../../rules/features/grudges';
 import { beamHeals, SICKLE, STAFF, sweepHeals, WAVES_OF_LIGHT } from '../../rules/features/healing';
-import { IMP_KIND_IDS, plainOf as kindNow } from '../../rules/features/kinds';
+import { IMP_KIND_IDS, LAB_ONLY, plainOf as kindNow } from '../../rules/features/kinds';
 import { GIANT_NAMES, type GiantId } from '../../rules/features/one-attack';
 import { BOLTS, CHARGED, grown, SPARKS, widthOf, type BoltWay } from '../../rules/features/magic-bolt';
 import { KNIVES } from '../../rules/features/offhands';
@@ -145,9 +145,9 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
   switch (item) {
     case 'thorn_sword': return [{ does: { k: 'move', far: LEAP.far } }, { does: hit, to: 'line' }];
     case 'moonsliver': return [{ does: hit, to: 'way', within: reach }];
-    case 'greatsword': return [{ does: hit, to: 'line', within: RIFT.far * bigger }, { does: { k: 'stun' }, to: 'hit', lasts: RIFT.stuns * efficacy }];
+    case 'greatsword': return [{ does: hit, to: 'cone', within: reach }, { does: { k: 'toss', much: special!.damage * TOSS.part * power }, to: 'hit' }, { does: damage(special!.damage * TOSS.splash * power), to: 'others', within: TOSS.near * bigger }, { does: { k: 'stun' }, to: 'hit', lasts: TOSS.dizzy * efficacy }];
     case 'frostfang': { const { many, each } = turnsOf(quicker); return [{ does: { k: 'spins' }, lasts: spinning().for }, { does: damage(special!.damage * each * power), to: 'all', within: reach, times: many }]; }
-    case 'harvest_sickle': return [{ does: hit, to: 'way', within: THROW.far * bigger }, { does: { k: 'back', part: 1 } }];
+    case 'harvest_sickle': return [{ does: hit, to: 'way', within: THROW.far * bigger, times: THROW.hits }, { does: { k: 'back', part: 1 } }];
     case 'acorn_maul': return [{ does: { k: 'pull' }, to: 'all', within: HOOK.wide * bigger }, { does: hit, to: 'hit' }];
     case 'bellringer': return [{ does: { k: 'move', far: SLAM.far } }, { does: hit, to: 'all', within: SLAM.wide * bigger }, { does: { k: 'damage', part: SLAM.part, of: 'hit' }, to: 'others', within: SLAM.ring * bigger }, { does: { k: 'stun' }, to: 'all', within: SLAM.ring * bigger, lasts: SLAM.stuns * efficacy }, { when: { held: SLAM.full }, does: stat('damage', SLAM.more.damage - 1) }, { when: { held: SLAM.full }, does: stat('range', SLAM.more.ring - 1) }];
     case 'willow_bow': return [{ when: 'tap', does: damage(special!.damage * HEAVY.damage[0] * power), to: 'way', within: HEAVY.reach[0] * bigger }, { when: { held: HEAVY.full }, does: damage(special!.damage * HEAVY.damage[1] * power), to: 'way', within: HEAVY.reach[1] * bigger }, { does: { k: 'push' }, to: 'hit' }];
@@ -204,12 +204,12 @@ export function sourcesOf(item: ItemId): Source[] {
     if (ORES[ore].gives[item]) all.push({ from: rock(ore) });
     for (const rarity of ['rare', 'epic'] as const) if ((OUT_OF_ROCKS[ore][rarity] as ItemId) === item) all.push({ from: rock(ore), rarity });
   }
-  if (item === 'pale_silk') all.push({ from: 'foes' }, { from: 'veterans' });
-  if (item === 'blue_silk') all.push({ from: 'bench' }, { from: 'elites' });
-  if (item === 'violet_silk') all.push({ from: 'bench' }, { from: 'bosses' });
-  if (item === 'golden_silk') all.push({ from: 'bench' });
+  if (item === 'pale_silk') all.push({ from: 'foes' }, { from: 'veterans' }, { from: 'silks' });
+  if (item === 'blue_silk') all.push({ from: 'silks' }, { from: 'elites' });
+  if (item === 'violet_silk') all.push({ from: 'silks' }, { from: 'bosses' });
+  if (item === 'golden_silk') all.push({ from: 'silks' });
   for (const id of CROP_IDS) if (cropInfo(id).fruit === item) all.push(...WILD_KINDS.filter(kind => WILD_CROPS[kind] === id).map((kind): Source => ({ from: WILD_IN[kind] })), { from: 'planters' });
-  for (const kind of IMP_KIND_IDS) { const from = { name: kindNow(kind).many }; if (DROPS[kind] === item || INGREDIENTS_OF[kind] === item || (item === 'thistle_tuft' && kind === 'imp')) all.push({ from }); if (RARE_DROPS[kind] === item) all.push({ from, rarity: 'rare' }); }
+  for (const kind of IMP_KIND_IDS) if (!LAB_ONLY.has(kind)) { const from = { name: kindNow(kind).many }; if (DROPS[kind] === item || INGREDIENTS_OF[kind] === item || (item === 'thistle_tuft' && kind === 'imp')) all.push({ from }); if (RARE_DROPS[kind] === item) all.push({ from, rarity: 'rare' }); }
   for (const boss of Object.keys(TROPHIES) as Boss[]) if (TROPHIES[boss] === item || FIRST[item] === boss) all.push({ from: { name: bossName(boss) } });
   return all;
 }
@@ -290,8 +290,8 @@ export function buffEffects(id: BuffId, power: number, lasts?: number): Effect[]
   return does().map(e => (lasts ? { ...e, lasts } : e));
 }
 const foodEffects = (item: FoodId): Effect[] => {
-  const { heals, does = {}, lasts } = FOODS[item];
-  return [...(heals ? [{ does: { k: 'heal', much: healsInAll(item) }, over: heals.each * heals.times } satisfies Effect] : []), ...(Object.entries(does) as [BuffId, number][]).flatMap(([id, power]) => buffEffects(id, power, lasts))];
+  const { heals, does = {}, lasts } = FOODS[item], healing = heals ? [{ does: { k: 'heal', much: healsInAll(item) }, over: heals.each * heals.times } satisfies Effect] : [];
+  return [...healing, ...(Object.entries(does) as [BuffId, number][]).flatMap(([id, power]) => buffEffects(id, power, lasts))];
 };
 /** All that a food or some of its buffs do, a line each, in plain words. */
 /** What a trinket does, without where it goes. */

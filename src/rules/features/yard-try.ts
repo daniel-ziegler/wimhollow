@@ -5,20 +5,24 @@ import { RARITIES as IN_TREES } from '../chopping';
 import { onYard } from '../craft-yard';
 import { HOMES, type HomeId } from '../planters';
 import { CROP_IDS, lovesShade, RIPE, WILD_KINDS } from '../crops';
-import { isItemId, isRecipeId, itemInfo, itemsOf, listItems, recipesOf, TOOLS, toolSlotOf, type ItemId, type Items } from '../items';
+import { isItemId, isRecipeId, itemInfo, itemsOf, listItems, recipesOf, TOOLS, toolSlotOf, type ItemId, type Items, type RecipeId } from '../items';
 import { ORES, type Ore } from '../mining';
-import type { ThingKind } from '../things';
+import type { Thing, ThingKind } from '../things';
 import type { Player } from '../world';
 import { COOKS } from '../cooks';
 import { DISH_IDS, EMPTY_BOOK } from '../dishes';
 import { emptyBar, hasPlaced } from './bag';
 import { hastenTrees, wish as fromTrees } from './chopping';
 import { spawnFoe } from './combat';
-import { loseLadle, setSkill, skillOf, writeBook } from './cooking';
+import { giveBook, loseLadle, setSkill, skillOf, writeBook } from './cooking';
 import { farming } from './farming';
 import { BACK_AFTER_MS } from './gathering';
 import { wish as fromRocks } from './mining';
 import { hastenRequests } from './requests';
+import { levelOf, readyAt } from './levels';
+import { lay } from './patchwork';
+import { NEW_BOARD, type Board } from '../patchwork';
+import { FROM_MANTIS } from '../teaches';
 
 /** What people use, and where it stands: so many tiles to the right of the middle, and so many up the screen. */
 const STATIONS: readonly (readonly [kind: ThingKind, right: number, up: number, state?: { step: number }])[] = [['workbench', 0, 3.2], ['storage_chest', 2.4, 3], ['cooking_fire', -4, 2.2, { step: 4 }], ['trader', -6.2, 0.4]];
@@ -27,8 +31,31 @@ const GROWS: readonly ThingKind[] = ['planter', 'pickup', 'ore_rock', 'gem_plant
 
 /** How much faster than usual things grow, and come back. */
 export const SPEEDS = [1, 10, 100] as const;
-/** What the page can ask for. dishes: which the recipe book shows, almost: all but the Dewberry Compote. cook: your cooking level, from 1. foe: an enemy comes, for what a dish does in a fight. knows: only these recipes. find: this falls out of every rock and tree, and null is as usual. tool: this one, and none of the others of its kind. */
-export type YardAsk = { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'almost' | 'none' } | { cook: number } | { foe: true };
+/** What the page can ask for. dishes: which the recipe book shows, almost: all but the Dewberry Compote. cook: your cooking level, from 1. book: you have the recipe book, with its first dishes. foe: an enemy comes, for what a dish does in a fight. knows: only these recipes. find: this falls out of every rock and tree, and null is as usual. tool: this one, and none of the others of its kind. */
+export type YardAsk = { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'almost' | 'none' } | { cook: number } | { book: true } | { foe: true } | { /** A new shrine beside you, and you are at this level with the XP for the next (client/ui/level-up.ts). */ shrine: number };
+
+/** The boards of the stages where people have their first level-up, and a later one (stages.ts). */
+const SEWN: Record<'first' | 'later', Pick<Board, 'spaces' | 'pieces'>> = {
+  first: { spaces: NEW_BOARD.spaces, pieces: [{ item: 'ladybird', x: 3, y: 2, turn: 0 }, { item: 'cloth_heart', x: 4, y: 2, turn: 0 }] },
+  later: { spaces: [...NEW_BOARD.spaces, [3, 3], [4, 3], [1, 2]], pieces: [{ item: 'ladybird', x: 3, y: 2, turn: 0 }, { item: 'wind_patch', x: 4, y: 2, turn: 0 }, { item: 'fire_patch', x: 3, y: 3, turn: 2 }, { item: 'cloth_heart', x: 4, y: 3, turn: 0 }] },
+};
+/** What the first level teaches in the game. */
+const FIRST_LEVEL: readonly RecipeId[] = FROM_MANTIS.recipes;
+let shrines = 0;
+/** The moment before a level-up, again and again. */
+function putShrine(adventure: Adventure, player: Player, level: number) {
+  for (const old of adventure.thingsOf('shrine')) adventure.remove(old);
+  adventure.give(player, Object.fromEntries((['needle', 'thorn_sword', 'leather_boots', 'ladybird', 'cloth_heart', ...(level > 1 ? ['fire_patch', 'wind_patch'] as const : [])] as const).filter(item => !adventure.bag(player)[item]).map(item => [item, 1])));
+  readyAt(adventure, player, level);
+  const { spaces, pieces } = SEWN[level > 1 ? 'later' : 'first'];
+  lay(adventure, player, { spaces, pieces: [{ item: 'thorn_sword', x: 2, y: 1, turn: 0 }, { item: 'leather_boots', x: 5, y: 2, turn: 0 }, ...pieces] });
+  if (level === 1) for (const id of FIRST_LEVEL) adventure.forget(id);
+  const { x, z } = onYard(4.4, -6.2);
+  for (const [dx, dz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]] as const) adventure.clearGround(x + dx, z + dz);
+  adventure.add('shrine', x, z, { name: `yard${++shrines}` });
+  const at = adventure.land.nearestFree(onYard(4.5, -8.4).x, onYard(4.5, -8.4).z);
+  adventure.moveTo(player, at.x, at.z);
+}
 
 interface State { speed: number; at: number; told: boolean }
 const states = new WeakMap<Adventure, State>();
@@ -39,18 +66,25 @@ const FINISHED = [
   { home: 'mountain', arch: 1, left: 'sun_catcher', right: 'giant_melon', crop: 'edelweiss', golden: 1 }, { home: 'hollow', arch: 1, left: 'moonlight', right: 'tortoise', crop: 'moonmorel', cover: 1 },
 ] as const;
 
+type Put = (kind: ThingKind, at: { x: number; z: number }, state?: Thing['state']) => Thing;
+const putOn = (adventure: Adventure): Put => (kind, { x, z }, state = {}) => { for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) adventure.clearGround(x + dx, z + dz); return adventure.add(kind, x, z, state); };
+/** What lies around, two of each, down the screen at the left, and a wild plant of each kind: whatever of it isn't there. Elsewhere what people can plant is gone for good once it is picked. */
+function layWild(adventure: Adventure, put: Put) {
+  const lay: Put = (kind, at, state) => [...adventure.thingsOf(kind)].find(t => Math.hypot(t.x - at.x, t.z - at.z) < 0.1) ?? put(kind, at, state);
+  (Object.keys(BACK_AFTER_MS) as ItemId[]).forEach((item, i) => { for (const n of [0, 1]) lay('pickup', onYard(-6.7 + (i % 5) * 1.5 + n * 0.7, -1.6 - Math.floor(i / 5) * 1.9 - n * 0.3), { item }); });
+  WILD_KINDS.forEach((kind, i) => lay(kind, onYard(-9.6 + (i % 5) * 1.5, -5.6 - Math.floor(i / 5) * 1.8)));
+}
+
 /** Puts everything in its place, in place of whatever is there. */
 export function layYard(adventure: Adventure) {
   for (const thing of [...adventure.things.values()]) adventure.remove(thing);
   hastenTrees(adventure, Infinity);
   adventure.regrow([...adventure.land.felled]);
-  const put = (kind: ThingKind, { x, z }: { x: number; z: number }, state = {}) => { for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) adventure.clearGround(x + dx, z + dz); return adventure.add(kind, x, z, state); };
+  const put = putOn(adventure);
   for (const [kind, right, up, state] of STATIONS) put(kind, onYard(right, up), state);
   // Two of each rock, the easy ones closest.
   (Object.keys(ORES) as Ore[]).forEach((ore, i) => { for (const row of [0, 1]) put('ore_rock', onYard(4 + row * 1.7, 0.2 + i * 1.9), { ore, shape: (i + row) % 3 }); });
-  // What lies around, two of each, down the screen at the left.
-  (Object.keys(BACK_AFTER_MS) as ItemId[]).forEach((item, i) => { for (const n of [0, 1]) put('pickup', onYard(-6.7 + (i % 5) * 1.5 + n * 0.7, -1.6 - Math.floor(i / 5) * 1.9 - n * 0.3), { item }); });
-  WILD_KINDS.forEach((kind, i) => put(kind, onYard(-9.6 + (i % 5) * 1.5, -5.6 - Math.floor(i / 5) * 1.8)));
+  layWild(adventure, put);
   // Beside the pond: a plot to plant in, and a ripe one of every crop.
   const { x, z } = onYard(2.6, -3.4), bedX = Math.round(x), bedZ = Math.round(z);
   let bed = 0;
@@ -89,6 +123,7 @@ export function keepYard(adventure: Adventure, player: Player) {
   state.at = adventure.now;
   // Nobody needs to be told here how to plant a seed or place a workbench.
   if (!state.told) { state.told = true; for (const item of itemsOf(adventure.gear)) if (itemInfo(item).use) hasPlaced(adventure, player, item); }
+  if (adventure.thingsOf('shrine').length && levelOf(adventure, player) === 2) for (const id of FIRST_LEVEL) if (!adventure.hasLearned(player, id)) adventure.learnFor(player, id);
   if (state.speed > 1) hasten(adventure, gone * (state.speed - 1));
 }
 
@@ -102,7 +137,7 @@ function hold(adventure: Adventure, player: Player, item: ItemId) {
 const amounts = (value: unknown): Items => Object.fromEntries(Object.entries(value ?? {}).filter((e): e is [ItemId, number] => isItemId(e[0]) && Number.isInteger(e[1]) && e[1] > 0 && e[1] < 1000));
 
 export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
-  if ('back' in ask) hasten(adventure, LONG);
+  if ('back' in ask) { hasten(adventure, LONG); layWild(adventure, putOn(adventure)); }
   if ('again' in ask) layYard(adventure);
   if ('empty' in ask) { adventure.take(player, adventure.bag(player)); emptyBar(adventure, player); }
   if ('speed' in ask) stateOf(adventure).speed = Math.min(1000, Math.max(1, Number(ask.speed) || 1));
@@ -119,7 +154,9 @@ export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
   }
   if ('dishes' in ask) { if (ask.dishes !== 'all') loseLadle(adventure); writeBook(adventure, { ...EMPTY_BOOK, made: ask.dishes === 'none' ? [] : DISH_IDS.filter(id => ask.dishes === 'all' || id !== 'dewberry_compote') }); }
   if ('cook' in ask && COOKS[ask.cook - 1]) setSkill(adventure, player, { learned: COOKS[ask.cook - 1]!.from, made: skillOf(adventure, player).made });
+  if ('book' in ask && giveBook(adventure, player)) adventure.news('cooking', { has: true }, player);
   if ('foe' in ask) [0, 1, 2, 3, 4, 5, 6, 7].some(i => spawnFoe(adventure, 'cub', player.x - Math.cos(i * 0.8) * 3, player.z + Math.sin(i * 0.8) * 3));
+  if ('shrine' in ask) putShrine(adventure, player, Math.min(9, Math.max(1, Math.floor(Number(ask.shrine)) || 1)));
   if ('tool' in ask && isItemId(ask.tool)) hold(adventure, player, ask.tool);
   if ('give' in ask) { const items = amounts(ask.give); if (listItems(items).length) adventure.give(player, items); }
 }

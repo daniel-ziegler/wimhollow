@@ -2,21 +2,33 @@
 // Everything has a place of its own: the bar at the top, the list where the left side stands otherwise, the sides (sides.ts), and the fight at the bottom. L hides all of it. What is being tried stands first in the list until it is answered, and the rest never changes its order.
 import { TESTS_PATH, type OpenTest } from '../../rules/notes';
 import { VERSION, fetchPage, reloadBehindPicture } from '../still';
-import { onAnswered, onOpened, openEntry } from './answered';
+import { labOf } from '../../rules/lab';
+import { onAnswered, onOpened, openEntry, without } from './answered';
+import { REST } from '../address';
 import { hasSetup, setupNow } from './setup';
-import { sidesOn } from './sides';
-import { ALSO, attempt, chosen, CRAFT, heard, keepSaid, LIST, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
+import { hideSection, section, sidesOn as sides } from './sides';
+import { ALSO, attempt, chosen, heard, isArrival, keepSaid, LIST, newThere, OTHER, PAGE, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
 import { keptHere } from './pane';
 import { hands } from '../hands';
 import './newer.css';
+import { makeReady } from './next-ready';
+import { whenOpened } from '../waiting';
 
-const ASKS_MS = 15_000, TESTS_MS = 60_000, TICK_MS = 1000, TRYING = 'trying-now', BEFORE = `tried-before${CRAFT}`, HIDES = 'KeyL', ABOUT = 'about-open', NEWS = 4, STEPS = 30, UNDO_MS = 6000, SETTLES_MS = 600;
+/** So long after a merge into the normal game, the lab should have it too. */
+const BEHIND_MS = 20 * 60_000;
+const ASKS_MS = 15_000, TESTS_MS = 60_000, TICK_MS = 1000, TRYING = 'trying-now', BEFORE = `tried-before-${PAGE}`, HIDES = 'KeyL', ABOUT = 'about-open', NEWS = 4, STEPS = 30, UNDO_MS = 6000, SETTLES_MS = 600;
+const other = OTHER;
 const GOOD = 'Feels good', NOT_YET = 'Not yet', ALREADY = 'Already answered', HOST = 'Tobias';
 const STATES: Record<State, string> = { new: 'Not tried', changed: 'Changed since your feedback', tried: 'Tried, no feedback yet', done: '' }, TESTS = { running: 'Early, still being tested', done: 'Tested' };
+/** Whether this page has a list to go through. */
+const sidesOn = () => REST !== null || sides();
+const WHERE = { prototype: 'Already in the prototype', lab: 'Only in the lab so far' };
 /** Here the list lies over the game, so it closes once something is chosen. */
 const SMALL = matchMedia('(max-width: 740px), (max-height: 500px)');
 interface Offered { id: string; name: string; round?: number }
-interface Version { build: string; made: number; pull: { title: string } | null; fresh?: Offered[]; craft?: Offered[]; merged?: (typeof __MERGED__)[number][] }
+interface Version { build: string; made: number; pull: { title: string } | null; fresh?: Offered[]; craft?: Offered[]; rest?: Offered[]; merged?: (typeof __MERGED__)[number][] }
+/** The first two by name, and how many more. */
+const some = (names: readonly string[]) => names.length > 2 ? `${names.slice(0, 2).map(n => `“${n}”`).join(', ')} and ${names.length - 2} more` : names.map(n => `“${n}”`).join(' and ');
 interface Around {
   at(): { x: number; z: number }; name(): string;
   /** What somebody commented on and what this version may answer. */ answers(made: number): { title: string; entry: string }[]; /** An entry was answered, so a comment about it is too. */ settled(entry: string): void;
@@ -25,6 +37,8 @@ interface Around {
 const doing = (f: ToTry) => f.line.replaceAll('PRESS', hands.touch ? 'Press the round button with your weapon' : 'Right click');
 const asTest = (f: ToTry): OpenTest => ({ id: f.id, title: f.name, line: '', checked: f.tests === 'done', who: '', changed: f.round });
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
+/** What to do, at the top of the left side of the page for combat. */
+const todo = make('div', 'todo');
 
 export class Newer {
   private readonly box = make('section');
@@ -32,10 +46,14 @@ export class Newer {
   private readonly button = make('button', 'latest', 'Load the latest');
   private readonly list = make('div', 'list');
   /** What the one in the bar is about, under it. It stays open from one entry to the next. */
-  private readonly about = make('div', 'about'); private told = keptHere.read<boolean>(ABOUT) ?? false; private tells = '';
+  private readonly about = make('div', 'about'); private told = keptHere.read<boolean>(ABOUT) ?? (REST !== null && !SMALL.matches); private tells = '';
   private readonly back = make('button', '', 'Show tools');
   /** What "Load the latest" brings. */
   private brings: string[] = [];
+  /** What is new to try here once it is loaded, what else changed, what is new in the other list, and what the normal game has and the lab doesn't. */
+  private toTry: string[] = []; private there: string[] = []; private behind: string[] = [];
+  /** When this version was made, small, at the end of the bar. */
+  private readonly when = make('small', 'when');
   /** The one in the bar: what is being tried, or what comes next. */
   private now: ToTry | null = null;
   /** What was answered last, for a few seconds, with whether that went on to the next one. */
@@ -61,18 +79,24 @@ export class Newer {
     // What stands below moves down as far as this grows (newer.css).
     const grows = new ResizeObserver(() => document.body.style.setProperty('--newer', `${bar.offsetHeight + (this.about.isConnected ? this.about.offsetHeight + 6 : 0)}px`)); grows.observe(bar); grows.observe(this.about);
     for (const type of ['pointerdown', 'wheel'] as const) box.addEventListener(type, e => e.stopPropagation());
+    if (REST !== null) document.body.classList.add('trying-rest');
     if (sidesOn()) {
       onAnswered(() => this.show());
       this.page = openEntry()?.id ?? new URLSearchParams(location.search).get('about') ?? '';
       // What the page has set up goes first, also one that was answered already: the bar never names anything else. After a reload it is still the same one, also when its gear was changed.
-      const again = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload' && sessionStorage.getItem(`${TRYING}${CRAFT}`), id = openEntry()?.id || again || this.page, open = LIST.find(f => f.id === id);
+      const again = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload' && sessionStorage.getItem(`${TRYING}-${PAGE}`), id = REST ?? (openEntry()?.id || again || this.page), open = LIST.find(f => f.id === id);
       if (open) this.take(open);
-      onOpened(() => { const entry = openEntry(), f = entry && LIST.find(l => l.id === entry.id); if (f && f.id !== this.page) { this.page = f.id; this.take(f); } this.show(); });
+      // So that loading it again, or passing the link on, comes back to this one.
+      if (REST !== null) this.address(REST);
+      onOpened(() => { const entry = openEntry(), f = entry && LIST.find(l => l.id === entry.id); if (f && f.id !== this.page) { this.page = f.id; this.take(f); if (REST !== null) this.address(f.id); } this.show(); });
       this.show();
+      window.addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat && REST !== null && this.told && this.now?.folds && !(e.target instanceof HTMLElement && e.target.matches('input, textarea, select, [contenteditable]'))) { this.told = false; this.show(); } });
       window.addEventListener('keydown', e => { if (e.code === HIDES && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLElement && e.target.matches('input:not([type="range"], [type="checkbox"]), textarea, select, [contenteditable]'))) this.hide(!document.body.classList.contains('only-play')); });
     } else bar.hidden = true;
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.asked = this.askedTests = -TESTS_MS; });
     window.setInterval(() => this.tick(), TICK_MS);
+    // While this page was made ready, somebody still used the one before it.
+    whenOpened(() => { this.before = keptHere.read<string[]>(BEFORE) ?? []; this.told = keptHere.read<boolean>(ABOUT) ?? false; if (this.trying && this.now) this.take(this.now); this.show(); });
   }
   /** For playing without any of it. */
   private hide(all: boolean) { this.back.blur(); document.body.classList.toggle('only-play', all); }
@@ -82,7 +106,9 @@ export class Newer {
   private shine() { this.box.classList.remove('shines'); void this.box.offsetWidth; this.box.classList.add('shines'); }
 
   private press(label: string, title: string, act: () => void, name = '') { const b = make('button', name, label); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', () => { b.blur(); act(); }); return b; }
-  private begin(f: ToTry) { chosen.id = ''; if (SMALL.matches) this.open = false; this.take(f); this.page = f.id; this.went = performance.now(); attempt(f); this.show(); }
+  /** So that loading the page again comes back to this one. */
+  private address(id: string) { const here = new URL(location.href); here.searchParams.set('item', id); history.replaceState(null, '', here); }
+  private begin(f: ToTry) { chosen.id = ''; if (SMALL.matches) this.open = false; this.take(f); this.page = f.id; this.went = performance.now(); if (without.loads?.has(f.id)) this.address(f.id); attempt(f); this.show(); }
   private leaves(f: ToTry) { this.before = [...this.before.filter(id => id !== f.id), f.id].slice(-STEPS); keptHere.write(BEFORE, this.before); }
   /** The one before, also when it was answered, so that a wrong press can be put right. */
   private earlier() { return this.before.map(id => LIST.find(f => f.id === id)).findLast(f => f && f !== this.now); }
@@ -92,10 +118,10 @@ export class Newer {
     this.before = this.before.slice(0, this.before.lastIndexOf(f.id)); keptHere.write(BEFORE, this.before);
     this.trying = false; this.begin(f);
   }
-  private following(now: ToTry) { const left = waiting(), at = LIST.indexOf(now); return left.find(f => LIST.indexOf(f) > at) ?? left.find(f => f !== now); }
-  private take(f: ToTry) { if (this.trying && this.now && this.now !== f) this.leaves(this.now); this.now = f; this.trying = true; this.after = null; sessionStorage.setItem(`${TRYING}${CRAFT}`, f.id); }
+  private following(now: ToTry) { const left = waiting(), at = LIST.indexOf(now); return left.find(f => f !== now && isArrival(f)) ?? left.find(f => LIST.indexOf(f) > at) ?? left.find(f => f !== now); }
+  private take(f: ToTry) { if (this.trying && this.now && this.now !== f) this.leaves(this.now); this.now = f; this.trying = true; this.after = null; sessionStorage.setItem(`${TRYING}-${PAGE}`, f.id); }
   /** Nothing is being tried any more, so the next one from the top is offered. */
-  private next() { this.now = waiting()[0] ?? null; this.trying = false; sessionStorage.removeItem(`${TRYING}${CRAFT}`); }
+  private next() { this.now = waiting()[0] ?? null; this.trying = false; sessionStorage.removeItem(`${TRYING}-${PAGE}`); }
   private tries(f: ToTry) { return this.press('Try it', `Try “${f.name}”`, () => this.begin(f)); }
   private answers(f: ToTry) {
     return [
@@ -136,7 +162,7 @@ export class Newer {
       ...(f.line ? [part('Try this', doing(f))] : []),
       ...(said && said !== ALREADY || comment ? [part('Your last feedback', ...(comment ? [`“${comment.text}”`] : [`“${said}”`]), ...(comment?.answer ? [`Claude: ${comment.answer}`] : []))] : []),
       ...(f.news.length ? [part('What changed', ...f.news.slice(0, NEWS).map(n => `${n.title} (${day(n.at)})`))] : []),
-      make('small', '', [f.tests && TESTS[f.tests], f.by && f.by !== HOST && `By ${f.by}`, 'N writes a note about it'].filter(Boolean).join(' · ')));
+      make('small', '', [f.tests && TESTS[f.tests], f.by && f.by !== HOST && `By ${f.by}`, f.where && WHERE[f.where], 'N writes a note about it'].filter(Boolean).join(' · ')));
     if (this.tells !== f.id) { this.tells = f.id; about.scrollTop = 0; }
   }
 
@@ -152,19 +178,36 @@ export class Newer {
     unsay(f, before); this.show();
     if (said && said !== ALREADY) void this.around.answer(asTest(f), `Took back: “${said}”`);
   }
+  /** One line under the bar's buttons, in plain words. Nothing loads by itself. */
+  private newly(): HTMLElement[] {
+    const { brings, toTry } = this, there = [...new Set([...newThere(), ...this.there])], line = make('p', 'newly');
+    if (toTry.length) line.append(`New to try: ${some(toTry)}. Press “Load the latest” when it suits you.`);
+    else if (brings.length) line.append(`Changed: ${some(brings)}. Press “Load the latest” when it suits you.`);
+    if (OTHER && there.length) { const a = make('a', '', some(there)); a.href = OTHER.link; line.append(line.childNodes.length ? ' ' : '', `New in the other list, ${OTHER.name}: `, a); }
+    return line.childNodes.length ? [line] : [];
+  }
+  private tellWhen() {
+    const made = new Date(__MADE__), today = made.toDateString() === new Date().toDateString(), { behind } = this;
+    this.when.textContent = `Updated ${made.toLocaleString('en', { ...(!today && { weekday: 'short' }), hour: 'numeric', minute: '2-digit' })}${behind.length ? ` · ${behind.length} still to come` : ''}`;
+    this.when.title = behind.length ? `In the normal game, but not here yet: ${behind.join(', ')}` : 'When this version was made';
+    this.when.classList.toggle('behind', behind.length > 0);
+  }
   private show() {
     // Other pages for trying only hear of what is newer.
     if (!sidesOn()) { this.button.title = this.brings.join('\n'); this.lay([make('p', '', `Ready: ${this.brings[0]}`)]); return; }
     const { list, after, button } = this, left = waiting(), now = this.now ??= left[0] ?? LIST[0] ?? null, open = this.open && !!now, trying = this.trying && !!now, done = !!now && stateOf(now) === 'done';
     list.hidden = !open; document.body.classList.toggle('to-try-open', open);
     if (!now) return;
+    // The page that “Next” or an answer opens. A newer version is there instead, once it is known.
+    const then = this.following(now); makeReady(then && !this.version && !without.loads?.has(then.id) ? `/?test=rest&item=${then.id}` : null);
     const name = make('p', '', trying ? now.name : left.length ? `Next: ${now.name}` : 'You gave feedback on everything'), buttons = make('div', 'buttons');
     name.title = [now.name, now.line].filter(Boolean).join(': ');
     if (trying || left.length) this.title(name, now);
     const saved = make('span', 'saved'); if (after) saved.append('Saved', this.press('Undo', `Take back “${after.said}” for “${after.f.name}”`, () => this.undo(), 'plain'));
     const back = this.press('Back', this.earlier() ? `Back to “${this.earlier()!.name}”` : 'Nothing was tried before this', () => this.goBack()), next = this.following(now); back.disabled = !this.earlier();
     if (trying) {
-      const [good, notYet, already] = this.answers(now), said = saidOf(now);
+      const [good, notYet, already] = this.answers(now), said = saidOf(now), { link } = now;
+      if (link) buttons.append(this.press(link.name, 'Opens in a tab of its own', () => window.open(link.to, '_blank', 'noopener')));
       buttons.append(good!, notYet!, back); if (next) buttons.append(this.press('Next', 'Try the next one, and come back to this later', () => this.begin(next)));
       if (!done) buttons.append(already!);
       else {
@@ -177,13 +220,15 @@ export class Newer {
     const more = this.press(left.length ? `${left.length} left` : 'All done', open ? 'Close the list' : `Show everything to try. ${left.length} still wait for your feedback`, () => { this.open = !this.open; this.show(); }, 'more');
     more.setAttribute('aria-expanded', String(open)); more.append(make('i'));
     const hide = this.press('', 'Hide all of this and just play (L)', () => this.hide(true), 'plain hide'); hide.append(make('span', '', 'Hide'), make('kbd', '', 'L'));
-    button.title = this.brings.join('\n');
+    button.title = this.brings.join('\n'); this.tellWhen();
     const told = this.told && (trying || left.length > 0), far = this.about.scrollTop;
     if (told) this.tell(now);
-    this.lay([name, ...(after ? [saved] : []), buttons], [more, hide, ...(told ? [this.about] : [])]); if (told) this.about.scrollTop = far;
+    this.lay([name, ...(after ? [saved] : []), buttons], [more, hide, this.when, ...this.newly(), ...(told ? [this.about] : [])]); if (told) this.about.scrollTop = far;
     if (open) this.fill(left, trying ? now : null);
-    // The list or the description says what to do already.
-    const notice = document.getElementById('notice'); if ((open || told) && trying && notice && notice.textContent?.startsWith(doing(now))) notice.hidden = true;
+    // Beside the fight, where it stays: a notice goes as soon as something else is said.
+    if (REST === null && sides()) { if (todo.textContent !== doing(now)) todo.textContent = doing(now); if (!todo.isConnected) section({ id: 'todo', name: 'Try this', side: 'left', element: todo }); hideSection('todo', !trying); }
+    // The list, the description or the left side says what to do already.
+    const notice = document.getElementById('notice'); if ((open || told || todo.checkVisibility()) && trying && notice && notice.textContent?.startsWith(doing(now))) notice.hidden = true;
   }
   private fill(left: readonly ToTry[], first: ToTry | null) {
     const { list, brings } = this, far = list.scrollTop, done = LIST.filter(f => f !== first && !left.includes(f));
@@ -191,14 +236,20 @@ export class Newer {
     fold.setAttribute('aria-expanded', String(this.done)); fold.append(make('i'));
     const others = this.press(`Also changed (${ALSO.length})`, 'What else came into the game. There is nothing to answer', () => { this.also = !this.also; this.show(); }, 'fold more');
     others.setAttribute('aria-expanded', String(this.also)); others.append(make('i'));
-    list.replaceChildren(...(brings.length ? [make('small', 'brings', `“Load the latest” brings: ${brings.join(', ')}`)] : []), ...[...(first ? [first] : []), ...left.filter(f => f !== first)].map(f => this.row(f, f === first)), ...(done.length ? [fold] : []), ...(this.done ? done.map(f => this.row(f)) : []), ...(ALSO.length ? [others] : []), ...(this.also ? ALSO.map(m => make('small', '', m.by && m.by !== HOST ? `${m.title}, by ${m.by}` : m.title)) : []));
+    list.replaceChildren(make('small', 'brings', this.when.textContent ?? ''), ...(brings.length ? [make('small', 'brings', `“Load the latest” brings: ${brings.join(', ')}`)] : []), ...[...(first ? [first] : []), ...left.filter(f => f !== first)].map(f => this.row(f, f === first)), ...(done.length ? [fold] : []), ...(this.done ? done.map(f => this.row(f)) : []), ...(ALSO.length ? [others] : []), ...(this.also ? ALSO.map(m => make('small', '', m.by && m.by !== HOST ? `${m.title}, by ${m.by}` : m.title)) : []), ...this.across());
     list.scrollTop = far;
+  }
+  /** The way to the other list, with how many wait there. */
+  private across(): HTMLElement[] {
+    if (!OTHER) return [];
+    const a = make('a', 'across', `${OTHER.name}: ${OTHER.waiting().length} left`); a.href = OTHER.link;
+    return [a];
   }
   /** A press on it tries it. The bar has the answers for the one being tried, and the others show theirs under the mouse. */
   private row(f: ToTry, now = false) {
     const state = stateOf(f), row = make('article', now ? 'now' : state), said = saidOf(f), comment = heard.get(f.id);
     // Nearly everything here is made with Tobias, so only others are named.
-    const facts = [now ? 'Trying it now' : state === 'done' ? (said === ALREADY ? said : said ? `“${said}”` : 'Feedback given') : STATES[state], f.by !== HOST && f.by && `by ${f.by}`, now && f.tests && TESTS[f.tests]].filter(Boolean).join(' · ');
+    const facts = [now ? 'Trying it now' : state === 'done' ? (said === ALREADY ? said : said ? `“${said}”` : 'Feedback given') : isArrival(f) && state === 'new' ? 'New' : STATES[state], f.by !== HOST && f.by && `by ${f.by}`, now && f.tests && TESTS[f.tests]].filter(Boolean).join(' · ');
     const rest = [comment ? `You said: “${comment.text}”` : state === 'changed' && said ? `You said: “${said}”` : '', comment?.answer ? `Claude: ${comment.answer}` : '', doing(f), f.better ? `Better since: ${f.better}` : ''].filter(Boolean);
     const name = this.press('', `${now ? 'Set it up again' : 'Try it'}: ${f.name}`, () => this.begin(f), 'name'); if (rest.length) name.title = rest.join('\n');
     name.append(make('strong', '', f.name), make('small', 'state', facts), ...(now ? rest.map(t => make('small', '', t)) : []));
@@ -211,7 +262,16 @@ export class Newer {
     const now = performance.now();
     if (document.hidden) return;
     if (now - this.asked > ASKS_MS) { this.asked = now; void this.ask(); }
-    if (sidesOn() && now - this.askedTests > TESTS_MS) { this.askedTests = now; void this.askTests(); }
+    if (sidesOn() && now - this.askedTests > TESTS_MS) { this.askedTests = now; void this.askTests(); void this.askBehind(); }
+  }
+  /** What the normal game got a while ago and this lab still lacks, because joining it failed. Only where the lab is shown in the place of the prototype's own pages. */
+  private async askBehind() {
+    if (!labOf(location.hostname)) return;
+    try {
+      const [game, lab] = await Promise.all(['/version.json', VERSION].map(async v => await (await fetch(v, { cache: 'no-store' })).json() as Version)), has = new Set((lab!.merged ?? []).map(m => m.n));
+      this.behind = has.size ? (game!.merged ?? []).filter(m => !has.has(m.n) && Date.now() - m.at > BEHIND_MS && m.at > Math.min(...lab!.merged!.map(l => l.at))).map(m => m.title) : [];
+      this.tellWhen();
+    } catch { /* the next time */ }
   }
   /** Without the family code there is no answer, and nothing is missed but what was said elsewhere. */
   private async askTests() {
@@ -221,16 +281,20 @@ export class Newer {
       if (this.now && !this.trying && stateOf(this.now) === 'done') this.now = null; this.show(); } } catch { /* the next time */ }
   }
   private async ask() {
-    if (!hasSetup() && sidesOn()) return;
+    if (!hasSetup() && sides()) return;
     try {
       const version = await (await fetch(VERSION, { cache: 'no-store' })).json() as Version;
       if (!(version.made > __MADE__) || version.build === __BUILD__ || version.build === this.version?.build || this.loading) return;
       this.version = version;
+      makeReady(null);
       const known = new Set(__MERGED__.map(m => m.n)), merged = (version.merged ?? []).filter(m => !known.has(m.n) && (known.size > 0 || m.at > __MADE__) && (!sidesOn() || showsHere(m)));
-      const fresh = sidesOn() ? ((CRAFT ? version.craft : version.fresh) ?? []).filter(f => !LIST.some(l => l.id === f.id && l.round >= (f.round ?? 0))) : [];
+      const fresh = sidesOn() ? (version[PAGE === 'feel' ? 'fresh' : PAGE] ?? []).filter(f => !LIST.some(l => l.id === f.id && l.round >= (f.round ?? 0))) : [];
       const what = [...this.around.answers(version.made).filter(a => !fresh.some(f => f.id === a.entry)).map(a => a.title), ...fresh.map(f => f.name), ...merged.filter(m => !m.brings.some(id => fresh.some(f => f.id === id))).map(m => m.title)];
+      const there = other ? (version[other.page === 'feel' ? 'fresh' : 'rest'] ?? []).filter(f => !other.has(f.id, f.round ?? 0)).map(f => f.name) : [];
+      if (there.join() !== this.there.join()) { this.there = there; this.show(); }
       // Something that can't be noticed here only waits in the list. Without a history nobody can tell.
       if (!what.length && version.merged?.length) return;
+      this.toTry = fresh.map(f => f.name);
       this.brings = what.length ? what : [version.pull?.title ?? 'small changes'];
       const first = this.button.hidden; this.button.hidden = this.bar.hidden = false; this.show(); if (first) this.shine();
     } catch { /* the next time */ }
@@ -249,7 +313,7 @@ export class Newer {
     this.loading = false; this.button.textContent = 'Not there yet. Try again';
   }
   private leave(reload: () => void) {
-    const link = setupNow()?.link;
+    const link = REST === null && setupNow()?.link;
     this.go = false;
     if (link) { const { x, z } = this.around.at(), to = new URL(link, location.origin); to.searchParams.set('at', `${x.toFixed(1)},${z.toFixed(1)}`); history.replaceState(null, '', `${to.pathname}${to.search}`); }
     reload();

@@ -41,8 +41,13 @@ const FOES: Readonly<Record<ImpKind, string>> = {
   imp: 'Small, grumpy and full of thistles.',
   netter: 'It knits. Not scarves.',
   mender: 'It smells of camomile tea.',
+  drizzlepot: 'It never goes anywhere without water.',
   cub: 'All prickles and big eyes. It wants to play. You don’t.',
   thistlurk: 'Was that flower there before?',
+  clockmane: 'Please don’t make a wish.',
+  huffball: 'It only wants a hug. With all of its arms.',
+  prismhorn: 'Look closely. No, the other one.',
+  barkguard: 'Knock on wood. It won’t mind. Try the back door.',
   hive: 'Something in there is humming. It smells sweet.',
   totter: 'Three mushrooms who go everywhere together.',
   whirl: 'It never sits still.',
@@ -70,6 +75,7 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
   wild_starberry: { tall: 0.45, wide: 0.5, text: 'Sweet, with stars for seeds.', what: 'Plant' },
   hideaway: { tall: 1.2, wide: 0.8, text: 'There could be something in it.' },
   lantern: { tall: 1.3, wide: 0.36, text: 'It glows all night.' },
+  glow_light: { tall: 1.6, wide: 0.5, text: 'It seems to know where glow caps grow.' },
   spirit_lamp: { tall: 2.3, wide: 0.42, text: 'Enemies do not spawn where its light falls.' },
   recipe_book: { tall: 0.5, wide: 0.5, text: 'Somebody wrote down what tastes good.' },
   cooking_fire: { tall: 1.35, wide: 0.8, text: 'Mix three things and see what comes out. It can be upgraded.' },
@@ -119,7 +125,7 @@ export class Around {
       } });
     }
     const mine = companionOf(game), wim = mine.here ? mine.at : null;
-    if (wim && near(wim)) out.push({ key: 'folk wim', side: 'folk', id: 0, x: wim.x, z: wim.z, tall: 1.5, wide: 0.35, low: 0.8, shape: this.soft(), tell: () => ({ name: 'Wim', what: 'Spirit', text: 'Goes where you go, mostly. Click to talk.', health: null, item: null, has: null }) });
+    if (wim && near(wim)) out.push({ key: 'folk wim', side: 'folk', id: 0, x: wim.x, z: wim.z, tall: 1.5, wide: 0.35, low: 0.8, shape: this.soft(), tell: () => ({ name: 'Wim', what: 'Spirit', text: `Goes where you go, mostly.${mine.keepsQuiet ? '' : ' Click to talk.'}`, health: null, item: null, has: null }) });
     for (const hog of pettingIn(game).hogs.values()) if (near(hog)) out.push({ key: `folk hog ${hog.id}`, side: 'folk', id: hog.id, x: hog.x, z: hog.z, tall: 0.62, wide: 0.42, low: 0, shape: figured(hog.figure), tell: () => ({ name: 'Thistlehog', what: 'Animal', text: game.gear ? 'Friendly. Likes to be petted, and loves unicorn carrots.' : 'Friendly, and likes to be petted.', health: null, item: null, has: null }) });
     const talk = talkIn(game);
     if (talk.figures) for (const [who, name, text] of [['moth', 'Moth', 'Lives by the pond. You can talk to her.'], ['heron', 'Heron', 'Lives by the pond. You can talk to him.']] as const) if (near(talk.at[who])) out.push({ key: `folk ${who}`, side: 'folk', id: 0, x: talk.at[who].x, z: talk.at[who].z, tall: who === 'moth' ? 1.25 : 1.35, wide: 0.4, low: who === 'moth' ? 0.5 : 0, shape: { figure: talk.figures[who] }, tell: () => ({ name, what: '', text, health: null, item: null, has: null }) });

@@ -10,24 +10,27 @@ import { chunkOf, type Cleared, type Land } from '../../../rules/land';
 import type { Scenery } from '../../../rules/map';
 import { OBJECTS } from '../../../rules/objects';
 import { solidRadius, thingInfo } from '../../../rules/things';
-import { LATE, lateShadows, SKY, type Lamp } from '../sky';
+import { LAMPLIGHT, LATE, lateShadows, SKY, type Lamp } from '../sky';
 import { LIGHT } from '../palette';
 import { Flapkins } from './flapkins';
 import { Fireflies, flowerLamp, moonsIn } from './night';
 import type { LandView, Look } from '../land';
+import { ontoBridges } from './bridge-ways';
 import { fromPath } from './earth';
 import type { Held } from './held';
 import { makePaint, type Paint } from './paint';
 import { clearedAround, clearing, growBed, NUMBERS, PLAIN, PLANTS, solidsUnder, wornAt, type Bed, type Solid } from './plants';
+import { logCovers } from '../features/hollow-log';
 import { HollowThings } from './hollow-things';
 import { layOut, type Plot } from './plot';
 import { IN_WATER, Ripples } from './ripples';
 import { CoastView } from '../coast/coast';
 import { seaMap } from '../coast/line';
-import { Drops } from '../coast/drops';
+import { Drops, endingAtRims } from '../coast/drops';
 import { CLUMPS } from './rocks';
 import { riverBand, riverStones, shoreAt } from './river';
 import { Pieces } from '../pieces';
+import { MORE } from './answers';
 import { Tread } from './tread';
 import { ahead } from '../ahead';
 import { openAt, Opening } from '../opening';
@@ -245,7 +248,7 @@ export class ForestView implements LandView {
   private readonly market: Market | null = null;
 
   constructor(private land: Land) {
-    this.wild = land.map.wild!;
+    this.wild = ontoBridges(endingAtRims(land.map.wild!));
     this.away = this.lookFrom.clone().negate();
     this.right = new THREE.Vector3().crossVectors(this.away, new THREE.Vector3(0, 1, 0)).normalize();
     this.up = new THREE.Vector3().crossVectors(this.right, this.away);
@@ -456,7 +459,7 @@ export class ForestView implements LandView {
     const { map } = this.land;
     if (!map.mountain || open === this.pathed) return;
     this.pathed = open;
-    this.wild = open ? withMountainPath(map, map.wild!) : map.wild!;
+    this.wild = ontoBridges(endingAtRims(open ? withMountainPath(map, map.wild!) : map.wild!));
     const { data, width } = this.place.image as { data: Uint8Array; width: number }, start = this.margin * CHUNK, chunks = new Set<Chunk>();
     for (const [x, z] of mountainPath(map)) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) {
       const tx = Math.floor(x) + a, tz = Math.floor(z) + b, chunk = this.chunks.get(this.key(Math.floor(tx / CHUNK), Math.floor(tz / CHUNK)));
@@ -523,6 +526,8 @@ export class ForestView implements LandView {
     for (const thing of this.land.things.values()) {
       // A whole tile, also under an open door. Items keep their spot while they are gone, so that plants don't come and go with them.
       if (thingInfo(thing.kind).grid === 'edge' && formOf(thing.state)) { for (const { x, z } of pathOf(thing, 4)) yield { x, z, r: 0.6 }; continue; }
+      // Grass grows right up to a hollow log, and it is longer than wide.
+      if (thing.kind === 'hideaway' && thing.state.look === 'log') { yield* logCovers(thing); continue; }
       const radius = thingInfo(thing.kind).grid ? 0.6 : thing.kind === 'pickup' ? 0.35 : thing.kind === 'loot' ? 0.6 : solidRadius(thing);
       if (radius > 0) yield { x: thing.x, z: thing.z, r: radius + 0.1 };
     }
@@ -662,6 +667,7 @@ export class ForestView implements LandView {
 
     const { x, z } = look.focus;
     this.hollow?.frame(look); if (this.areas) this.areas.hurried = this.hurried; this.areas?.frame(look, this.settings.fade ? this.settings.open : 0); this.heaps?.frame(look.focus.x, look.focus.z, look.wide, look.tall); this.waterfall?.frame(look);
+    if (this.drafts.length) { for (const d of this.drafts) d.age += look.elapsed; while (this.drafts[0] && this.drafts[0].age > 1.1) this.drafts.shift(); }
     this.fireflies.frame(look, [...this.chunks.values()].flatMap(c => c.lamp ?? []));
     this.flapkins.frame(look, this.chunks.values());
     this.regrow();
@@ -807,6 +813,18 @@ export class ForestView implements LandView {
   flatten(x: number, z: number, reach: number) { this.tread.flatten(x, z, reach, LIES); }
   /** Flapkins fly off from a blow. */
   startle(x: number, z: number, reach: number) { this.flapkins.startle(x, z, reach); }
+  /** The wind of a blow reaches lamps, fires and fireflies. burns: it is made of fire, which makes flames flare up. */
+  waft(x: number, z: number, reach: number, burns: boolean) { if (SKY.uDark.value <= 0) return; this.fireflies.scatter(x, z, reach); this.drafts.push({ x, z, reach: reach + 1, age: 0, burns }); if (this.drafts.length > 6) this.drafts.shift(); }
+  /** A light as the wind of a blow leaves it for a moment: a flame ducks and comes back unevenly. Other lights stay as they are. */
+  inWind(lamp: Lamp): Lamp {
+    if (!this.drafts.length || lamp.color !== LAMPLIGHT.gold) return lamp;
+    let k = 1;
+    for (const { x, z, reach, age, burns } of this.drafts) { const near = 1 - Math.hypot(lamp.x - x, lamp.z - z) / reach; if (near > 0) k += MORE.flicker * Math.min(1, near * 2.5) * Math.exp(-age * 4.2) * (burns ? 0.55 * Math.cos(age * 13) : -0.6 * Math.cos(age * 17)); }
+    k = Math.max(0.25, k); return k === 1 ? lamp : { ...lamp, color: [lamp.color[0] * k, lamp.color[1] * k, lamp.color[2] * k] };
+  }
+  private drafts: { x: number; z: number; reach: number; age: number; burns: boolean }[] = [];
+  /** The map of `kindle`, for what stands on the land. */
+  get kindled() { return this.tread.kindle.map; }
   /** A gust over the plants, see `Tread.gust`. */
   gust(...gust: Parameters<Tread['gust']>) {
     this.tread.gust(...gust);

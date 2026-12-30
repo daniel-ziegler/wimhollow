@@ -14,11 +14,16 @@ import { fromMountain } from '../../../rules/mountain';
 import { fallsAt } from '../../../rules/waterfall';
 import { CAVE, caveIn, isGiven, risesOn } from '../../../rules/cave';
 import { FENCINGS } from '../../fencing';
-import { farmMarks } from '../../goals';
+import { cookStageOf, smellsSoup } from '../../cook';
+import { farmMarks, hasWonHere } from '../../goals';
 import type { Game } from '../../game';
+import { HOME } from '../../home';
 import { hasUsed, shrineFor } from '../../levels';
 import { isWaystoneId, waystoneOf, type WaystoneId } from '../../../rules/waystones';
 import { waystonesOf } from '../../waystones';
+import { CAMPS } from '../../../rules/features/camp-grounds';
+import type { IsleId } from '../../../rules/isles-land';
+import { RALLIES } from '../../rallies';
 import type { IconName } from './map-icons';
 import { WHOLE } from './map-whole';
 
@@ -44,6 +49,7 @@ export interface MapPlace {
 /** What the cave of a solved puzzle changes about its mark: bright until somebody has opened what it keeps. */
 const ofCave = (state: ThingState | undefined): Partial<MapPlace> => (state && caveIn(state) !== CAVE.none && !isGiven(state) ? { name: 'Old cave', faded: false, line: 'Something waits inside.' } : {});
 const REGION_ICONS: { readonly [K in ImpKind]?: IconName } = { imp: 'camp', cub: 'thistle', thistlurk: 'thistle', hive: 'honey', totter: 'caps', whirl: 'spin', bellstilt: 'bell' };
+const CAMP_ICONS: { readonly [I in IsleId]?: IconName } = { terraces: 'honey', court: 'caps' };
 const rides = new WeakMap<WorldMap, { x: number; z: number } | null>();
 /** Where the stage of the canoe begins, looked for once because that takes a moment. */
 function rideOf(map: WorldMap) {
@@ -51,13 +57,14 @@ function rideOf(map: WorldMap) {
   if (at === undefined) rides.set(map, at = map.wild?.river?.ride ? besideRiver(map) : null);
   return at;
 }
-/** Marked only where the whole land shows (map-whole.ts): places that people should come upon by themselves. */
-const reviewed = ({ gear, land: { map, things } }: Game): MapPlace[] => {
+/** Marked only where the whole land shows (map-whole.ts): places that people should come upon by themselves. The cook waits even there until its soup smells. */
+const reviewed = (game: Game): MapPlace[] => {
+  const { gear, land: { map, things } } = game;
   const ride = gear ? rideOf(map) : null;
   return [
     { ...map.spawn, icon: 'start', name: 'Start', line: 'Everyone begins here.' },
     ...[...things.values()].flatMap((t): MapPlace[] => (t.kind === 'trader' ? [{ x: t.x, z: t.z, icon: 'trader', name: 'Ondalo', line: 'The trader at the end of the river.' }]
-      : t.kind === 'mushroom_cook' ? [{ x: t.x, z: t.z, icon: 'soup', name: 'Mushroom cook', line: 'It teaches cooking, for the answer to its riddle.' }]
+      : t.kind === 'mushroom_cook' && (cookStageOf(game) !== null || smellsSoup(game, hasWonHere(game))) ? [{ x: t.x, z: t.z, icon: 'soup', name: 'Mushroom cook', line: 'It teaches cooking, for the answer to its riddle.' }]
       : t.kind === 'moon_door' ? [{ x: t.x, z: t.z, icon: 'moon', name: 'Moon door', line: t.state.open ? 'It is open.' : 'It opens with a moon piece.' }]
       : t.kind === 'beach_gate' && isMiddle(t) ? [{ x: t.x, z: t.z, icon: 'gate', name: 'Driftwood gate', line: t.state.open ? 'It is open.' : 'It is barred on the side of the beach.' }] : [])),
     ...(map.market ? [{ ...fromMarket(0, 0), icon: 'market' as const, name: 'Ruined market' }] : []),
@@ -75,6 +82,7 @@ const stones = (game: Game, yours: boolean): MapPlace[] => {
 };
 /** Each gives the places of one kind, as they are now. It is asked 10 times a second, so keep it quick. Where two icons would lie on top of each other, only the one that comes first here shows. */
 export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
+  () => (HOME.at ? [{ ...HOME.at, icon: 'home', name: 'Your home', line: 'Your Homeward Button takes you here.', unseen: true }] : []),
   // First, so that nothing lies over one that you want to click.
   game => stones(game, true),
   ({ gear, land: { map: { mantis } } }) => (gear && mantis ? [{ x: mantis.x, z: mantis.z, icon: 'seamantis', name: 'The Seamantis', line: 'Someone sleeps in all that silk.', boss: true }] : []),
@@ -96,6 +104,11 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   }),
   // Shining while you can still use them, and gray with a tick after that.
   game => { const next = shrineFor(game); return [...game.land.things.values()].filter(t => t.kind === 'shrine').map(shrine => { const used = hasUsed(game, shrine); return { x: shrine.x, z: shrine.z, icon: used ? 'spent' as const : 'shrine' as const, name: used ? 'Used shrine' : 'New shrine', line: used ? 'You have leveled up here. It has nothing more for you.' : 'Level up here once.', wanted: shrine === next }; }); },
+  // Enemy camps with land of their own, and whoever calls people to one.
+  ({ gear, land: { map: { camps } } }) => (gear && camps ? camps.map((site): MapPlace => {
+    const { name, people } = CAMPS[site.id], by = RALLIES.of(site.id);
+    return { x: site.x, z: site.z, icon: CAMP_ICONS[site.id] ?? 'camp', name, line: by ? `${by} calls everyone here.` : `For ${people.toLowerCase()}. With each friend, everyone gets more.`, ...(by && { wanted: true, unseen: true as const }) };
+  }) : []),
   // The areas of the wide land.
   game => {
     const { gear, land: { map: { places } } } = game;

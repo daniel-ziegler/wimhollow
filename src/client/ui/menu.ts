@@ -45,7 +45,7 @@ const KEYS: readonly (readonly [keys: readonly string[], does: string])[] = [
   [['1', '–', '9'], 'Take from the bar'],
   [['Scroll'], 'Go through the bar'],
   [['Ctrl', 'Scroll'], 'Zoom (or pinch on a trackpad)'],
-  [['Q'], 'Put away'],
+  [['Q'], 'Put away, or drop from the open bag'],
   [['I'], 'Bag'],
   [['P'], 'Patchwork'],
   [['B'], 'Build'],

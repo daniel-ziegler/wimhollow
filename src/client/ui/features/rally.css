@@ -1,0 +1,16 @@
+/* Somebody calls you to a camp: a card under the short messages, with the time that is left. */
+#rally { position: absolute; z-index: 2; top: max(6.2rem, calc(env(safe-area-inset-top) + 5.8rem)); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(23rem, 90vw); padding: .7rem .9rem .8rem; border: 3px solid #1d1830; border-radius: 1.1rem; background: #fbf3dc; color: #1d1830; font: 500 1.02rem/1.25 Fredoka, sans-serif; text-align: center; pointer-events: auto; animation: rally-in .28s ease-out; }
+#rally[hidden] { display: none; }
+#rally p { margin: 0 0 .55rem; text-wrap: balance; }
+#rally strong { font-weight: 700; }
+#rally div { display: flex; gap: .5rem; justify-content: center; }
+#rally button { min-height: 2.6rem; padding: .3rem 1rem; border: 3px solid #1d1830; border-radius: .9rem; background: #e9dcb8; color: #1d1830; font: 600 1rem/1 Fredoka, sans-serif; cursor: pointer; }
+#rally button.go { background: #2f7f83; color: #fff; }
+#rally button:hover:not(:disabled) { filter: brightness(1.07); }
+#rally button:disabled { opacity: .5; cursor: default; }
+#rally > i { display: block; height: .45rem; margin-top: .6rem; border: 2px solid #1d1830; border-radius: 1rem; background: linear-gradient(90deg, #f0a13c calc(var(--left, 1) * 100%), #cdbf9d 0); }
+#hud:has(:is(#toad-bar, #boss-bar):not([hidden])) #rally { top: 10rem; }
+:is(body:is(.at-garden, .at-pot, .at-table), body:has(#map.big)) #rally { opacity: 0; pointer-events: none; }
+@keyframes rally-in { from { opacity: 0; transform: translate(-50%, -.8rem); } }
+@media (prefers-reduced-motion: reduce) { #rally { animation: none; } }
+@media (max-width: 640px) { #rally { top: calc(max(.6rem, env(safe-area-inset-top)) + 11.5rem); } }

@@ -6,7 +6,7 @@ import { FIRST_BAG, FRESH_CRAFT } from './fresh-craft';
 const COMBAT = 'show=feel&foes=cub,imp*3,hive', CRAFT = 'world=yard&show=craft';
 export const TEST_LINKS: Readonly<Record<string, string>> = {
   // Everything about combat is on this one page. Its lines, such as ?test=spear, are in fresh.ts.
-  ...Object.fromEntries(FRESH.map(({ id }) => [id, `${COMBAT}&about=${id}`])),
+  ...Object.fromEntries(FRESH.map(({ id, at }) => [id, `${COMBAT}&about=${id}${at ? `&at=${at}` : ''}`])),
   // The new versions of enemies one after the other, and links from when they came in batches.
   ...Object.fromEntries([['new-enemies', 'cub'], ['remade', 'cub'], ['remade-2', 'moletain'], ['remade-3', 'imp'], ['remade-4', 'bellwether']].map(([id, kind]) => [id, `${COMBAT}&about=new-${kind}`])),
   feel: COMBAT,
@@ -17,6 +17,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   cooking: 'world=gear&show=station&at=53.2,67.6&quiet',
   station: 'world=gear&show=station&at=53.2,67.6&quiet',
   crops: 'world=gear&show=crops',
+  // Trees, puddles and a pond on a rainy day, for what blows do to them.
+  'wet-grove': 'world=grove&show=feel&feel=moonsliver,-,yellow_pendant,leather_boots,board.only_fire&fight=none&at=26.8,46.6&when=rain',
   rain: 'world=gear&show=rain&at=88.5,133&quiet',
   // Three thistlehogs around you, and carrots to give them.
   'hog-treats': 'world=gear&show=hogs&at=57.6,62.6&quiet&say=Take the carrot in hand and give it to a thistlehog.',
@@ -26,8 +28,16 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   'one-hand': 'bag=branch*10,gem_seed*3&wear=ramhorn_bow,,leather_boots&foes=imp&still&say=Take something from the hotbar in hand, then shoot. Walk away from the imp, and a few seconds later it is back in your hand.',
   // The very first patch, as people have it after the Seamantis.
   'first-patch': 'first&wear=thorn_sword,leather_boots&bag=ladybird&say=Open the Patchwork (P) and put your first patch on.',
+  // The order in which patches come, to change, play and approve. With &step=4 it plays from that step.
+  patches: '',
   // Rounds through places full of one kind of enemy, with a count of how many fall in a minute.
+  // Enemy camps, each on a small island of its own, with buttons to go from one to the next. &isle=lamps begins at that one.
+  camps: 'world=isles&show=camps&quiet',
   hunting: 'world=divided&show=hunt&quiet',
+  // Places with a new look, with buttons for before and new, day and night (ui/features/look-try.ts).
+  'crystal-night': 'world=divided&show=look-crystals&at=14.6,-272.7&time=night&quiet',
+  'springs-meadow': 'world=divided&show=look-springs&at=117,-214.6&time=day&quiet',
+  'brook-flowers': 'world=divided&show=look-brook&at=281.5,482.8&time=day&quiet',
   canoe: 'world=wide&show=canoe&quiet',
   trader: 'world=wide&show=trader&quiet',
   // Two Spirit Lamps in the bag, at night, on open ground in the woods.

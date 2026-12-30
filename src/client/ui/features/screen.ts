@@ -52,7 +52,7 @@ export interface App {
   readonly still: boolean;
   /** What E would do right now: a thing, an offer, or nothing. */
   readonly using: Thing | Offer | null;
-  /** Where a point of the world is on the screen, in points from the top left. It may be outside it. */
+  /** Where a point of the world is on the screen, in points from the top left. It may be outside it. `y` counts from the ground at that place, so never add how high the ground is. */
   onScreen(at: { x: number; y: number; z: number }): { x: number; y: number };
   /** Draws these oaks too, in place of the last ones. Nobody bumps into them. */
   shelter(trees: readonly Scenery[]): void;
@@ -63,7 +63,7 @@ export interface App {
  * thing: the number of a thing that it belongs to, which then gets the line.
  * hold: what a press on the button does at once, for something that people hold. Letting go of the button is then up to you, and `use` is only for E.
  * sign: a button of your own that shows instead of the usual one. It has the class `now` while E does this. */
-export interface Offer extends Use { far: number; at: { x: number; y: number; z: number }; figure?: Object3D | null; thing?: number; use(): void; sign?: HTMLElement; hold?(): void }
+export interface Offer extends Use { far: number; at: { x: number; y: number; z: number }; figure?: Object3D | null; thing?: number; use(): void; sign?: HTMLElement; hold?(): void; /** Works through a wall too. Without it nothing does, unless `far` is 0 because you are at it already. */ through?: true }
 
 /** One feature's buttons and panels. Leave out what you don't need. */
 export interface Screen {

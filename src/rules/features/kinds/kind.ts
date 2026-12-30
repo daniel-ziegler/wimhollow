@@ -56,6 +56,12 @@ export interface Kind {
   sprout: number;
   /** What its step on the ladder makes of it, see ranks.ts. Only in what `kindOf` gives for one above a Grunt, and never in a kind's own file. */
   power?: Power;
+  /** So many times the health on top of that, see dread.ts. */
+  sturdy?: number;
+  /** So many times as much harm by every blow (dread.ts). */
+  fierce?: number;
+  /** What one blow takes at most, if not MOST_BLOW (strength.ts). */
+  heavy?: number | undefined;
   /** Within `range` it winds up for `wind` and stops turning for the last `lock` of that. Then it jumps `leap` tiles in `pounce`, and rests for `tired`. */
   range: number; wind: number; lock: number; pounce: number; leap: number; tired: number;
   /** How near a jump has to pass to hurt someone, and what it takes from their health. */
@@ -93,6 +99,10 @@ export interface Kind {
   ofRank?(rank: number): Partial<Kind>;
   /** Its health when nothing has hurt it, for one whose parts can be gone. Otherwise `hp`. */
   full?(imp: { readonly form: number }): number;
+  /** How large it is in this form, next to its `radius` and `target`, for one that grows or has small parts. */
+  bodyOf?(form: number): number;
+  /** A part that it only called up: it brings nothing, and doesn't have to be beaten too. Such a part goes by itself once the rest is beaten. */
+  extra?(imp: { readonly form: number }): boolean;
   /** Whether it is out of reach even for what harms without a blow, such as a burn. */
   covered?(imp: Imp): boolean;
   /** Whether hits don't stop it just now. */

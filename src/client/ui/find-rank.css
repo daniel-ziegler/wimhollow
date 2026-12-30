@@ -1,0 +1,56 @@
+/* Special finds, see find-rank.ts. Four steps, each with a color of its own and larger than the one before. */
+:is(.find, #satchel .waits)[data-rank=uncommon] { --pale: #dcf8e6; --light: #a6ecc4; --main: #62c893; --deep: #23704e; --big: 1; }
+:is(.find, #satchel .waits)[data-rank=rare] { --pale: #d9ecff; --light: #9ccbff; --main: #4f9fea; --deep: #235c98; --big: 1.08; }
+:is(.find, #satchel .waits)[data-rank=superb] { --pale: #ecdcff; --light: #cfa8ff; --main: #9a68e4; --deep: #56359f; --big: 1.18; }
+:is(.find, #satchel .waits)[data-rank=epic] { --pale: #fff3c4; --light: #ffdc72; --main: #f8b42c; --deep: #96560c; --big: 1.3; }
+.gem { display: block; flex: none; width: 1.25em; height: 1.25em; }
+.gem .all { fill: var(--main); } .gem .light { fill: var(--pale); } .gem .dark { fill: var(--deep); }
+.gem .edge { fill: none; stroke: #1d1830; stroke-width: 3; stroke-linejoin: round; }
+
+/* A tag cut like a stone: ink around it, a rim whose sides catch the light differently, and the face with a wide facet. Nothing in it is blurred but the light around it, which only changes its opacity. */
+.find { --cut: .95em; --ink: #1d1830; --face: var(--light); --facet: color-mix(in srgb, var(--light) 45%, var(--pale)); --text: #1d1830; --stage: color-mix(in srgb, var(--pale) 55%, #fff); isolation: isolate; }
+.find .plate, .find .plate::before, .find .plate::after { position: absolute; clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); }
+.find .plate { inset: 0; z-index: -1; background: var(--ink); }
+.find .plate::before { content: ''; inset: 3px; --cut: .86em; background: linear-gradient(168deg, var(--pale) 46%, var(--main) 46% 62%, color-mix(in srgb, var(--main) 55%, var(--deep)) 62%); }
+.find .plate::after { content: ''; inset: calc(3px + .24em); --cut: .74em; background: linear-gradient(112deg, var(--face) 0 46%, var(--facet) 46% 66%, var(--face) 66% 71%, var(--facet) 71% 75%, var(--face) 75%); }
+.find .shine { position: absolute; z-index: 1; inset: 0 auto 0 0; width: 2.4em; background: rgb(255 255 255 / .6); transform: translateX(-5em) skewX(-20deg); animation: find-shine 3.8s .3s ease-in-out infinite; }
+.find .glow { position: absolute; z-index: -2; inset: -.35em; border-radius: 1.4em; background: var(--main); filter: blur(.6em); animation: find-glow 1.9s ease-in-out infinite alternate; }
+.find .spark { position: absolute; z-index: 2; width: calc(1.15em * var(--size)); height: calc(1.15em * var(--size)); margin: calc(-.575em * var(--size)); overflow: visible; opacity: 0; animation: find-spark 1.9s ease-in-out infinite; }
+.find .spark path { fill: #fff; stroke: var(--main); stroke-width: 1.4; paint-order: stroke; }
+@keyframes find-in { from { opacity: 0; transform: translateX(-2rem) scale(.7); } }
+@keyframes find-shine { from { transform: translateX(-5em) skewX(-20deg); } 28%, to { transform: translateX(26em) skewX(-20deg); } }
+@keyframes find-glow { from { opacity: .45; } to { opacity: .95; } }
+@keyframes find-spark { 0%, 55%, to { opacity: 0; transform: scale(.2) rotate(-25deg); } 25% { opacity: 1; transform: none; } }
+
+#hud #gathered p.find { position: relative; gap: .75em; margin: .15em 0 .15em .2em; padding: .6em 1.35em .6em .8em; border-radius: 0; background: none; color: var(--text); font-size: calc(.98rem * var(--big)); text-shadow: none; transform-origin: 0 100%; animation: find-in .42s cubic-bezier(.2, 1.7, .45, 1); }
+/* The item lies in a cut frame of its own, with room on every side. */
+#gathered .find .art { position: relative; display: grid; place-items: center; flex: none; width: 3.9em; height: 3.9em; }
+#gathered .find .art > *, .find .art::before, .find .art::after { grid-area: 1 / 1; }
+.find .art::before, .find .art::after { content: ''; clip-path: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%); }
+.find .art::before { width: 100%; height: 100%; background: linear-gradient(135deg, var(--main) 50%, var(--deep) 50%); }
+.find .art::after { width: 84%; height: 84%; background: var(--stage); }
+#gathered .find .art :is(img, .no-picture) { position: relative; z-index: 1; width: 2.15em; height: 2.15em; }
+.find .words { display: grid; justify-items: start; gap: .14em; }
+.find .name { font: 600 1.1em/1.1 Fredoka, sans-serif; }
+#gathered .find b { align-self: end; margin-bottom: .55em; color: var(--text); font-size: 1.05em; line-height: 1.1; }
+#gathered .find b.one { display: none; }
+:is(#hud, #chopping, #mining) .find .rank { display: inline-flex; align-items: center; gap: .32em; margin: 0; padding: 0; background: none; color: #fff; font: 700 1.14em/1.15 Fredoka, sans-serif; text-shadow: none; }
+.find .rank span { -webkit-text-stroke: .27em #1d1830; paint-order: stroke fill; }
+.find .rank .gem { width: 1.3em; height: 1.3em; }
+
+/* Over the tree or rock where a friend found it. */
+:is(#chopping, #mining) .found.find { display: grid; justify-items: center; gap: .12em; padding: .7em 1.4em .75em; color: var(--text); font-size: calc(1rem * var(--big)); }
+
+/* A stone on the satchel until you open your bag. */
+#satchel .waits { position: absolute; z-index: 1; left: -4%; bottom: 0; font-size: max(calc(52 * var(--p)), 1.3rem); animation: find-waits 1.5s ease-in-out infinite alternate; }
+#satchel .waits .gem { filter: drop-shadow(0 .1em 0 rgb(29 24 48 / .45)); }
+@keyframes find-waits { from { transform: scale(.92); } to { transform: scale(1.12) rotate(6deg); } }
+#hud .pocket em.rank-uncommon { background: #a6ecc4; } #hud .pocket em.rank-rare { background: #9ccbff; } #hud .pocket em.rank-superb { background: #cfa8ff; } #hud .pocket em.rank-epic { background: #ffdc72; }
+#hud .pocket em[class^=rank-] { color: #1d1830; }
+@media (max-width: 660px) { #hud #gathered p.find { font-size: calc(.8rem * var(--big)); max-width: calc(100vw - 84px); }
+  /* Above the round button in the corner. */
+  body:not(.building) #hud #gathered:has(.find) { bottom: calc(var(--above) + 116px); }
+}
+/* On the page to try it, beside the settings and not under them. */
+@media (min-width: 900px) { .trying-feel #hud #gathered { left: max(320px, 50% - 1055 * var(--bar)); } }
+@media (prefers-reduced-motion: reduce) { #hud #gathered p.find, #satchel .waits, .find .glow { animation: none !important; } .find .shine, .find .spark { display: none; } }
