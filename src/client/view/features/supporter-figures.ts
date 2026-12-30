@@ -1,6 +1,6 @@
 // How the Drizzlepot looks and moves: a pitcher plant full of water. Its water in the air is in pour.ts, and its pool in tending.ts.
 import * as THREE from 'three';
-import { DRIZZLEPOT } from '../../../rules/features/kinds/drizzlepot';
+import { AT_PERSON, DRIZZLEPOT } from '../../../rules/features/kinds/drizzlepot';
 import { SHY, SHY_KIND } from '../../../rules/features/kinds/shy';
 import { clamp, out3, smooth } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
@@ -93,11 +93,13 @@ export class DrizzlepotFigure extends Supporter {
   }
   get spots(): Spots[] { const { flash, body } = this; return [{ flash, head: { on: body, at: [0, MOUTH + 0.03, 0], wide: 0.34 }, brow: { on: body, at: [0.15, 0.6, 0.35], turn: 0.4 }, neck: { on: body, at: [0, 0.76, 0], wide: 0.27 }, back: { on: body, at: [0, 0.5, -0.34], wide: 0.26 }, hands: this.arms.map((on, i) => ({ on, at: [i ? -0.33 : 0.33, 0.04, 0.05], way: [i ? -1 : 1, 0, 0.4] })) }]; }
   get core(): Core { return { on: this.body, at: [0, 0.45, 0], wide: 0.38 }; }
-  protected own({ state, t }: SeenImp, p: Pose, time: number) {
+  protected own(imp: SeenImp, p: Pose, time: number) {
+    const { state, t } = imp;
     let lid = 0.1 + Math.sin(time * 1.7) * 0.05 + p.walk * Math.sin(this.stride * 2) * 0.15, level = 0;
     // It leans back and fills to the brim, then tips over with the whole body, and pours.
-    if (state === 'swell') { const q = clamp(t / DRIZZLEPOT.swells), back = out3(clamp(q * 1.6)), on = smooth(clamp((q - 0.72) / 0.28)); p.pitch = -0.38 * back + 1.1 * on; p.tall = 1 + 0.14 * back - 0.08 * on; p.arms = 1.1 * back; p.roll = Math.sin(t * 0.03) * 0.04 * back; p.mood = 'cross'; p.hot = q > 0.72 ? 0.25 : 0; lid = -0.7 * back; level = 0.05 * back; }
-    if (state === 'toot') { const e = smooth(clamp((t - DRIZZLEPOT.pours + 260) / 260)); p.pitch = 0.72 * (1 - e); p.tall = 1 + Math.sin(t * 0.022) * 0.05; p.arms = 0.9 * (1 - e); p.mood = 'cross'; lid = -0.85 * (1 - e); }
+    // For its friends it only bobs up and tips at once.
+    if (state === 'swell') { const person = imp.form === AT_PERSON, q = clamp(t / DRIZZLEPOT.swells), back = person ? out3(clamp(q * 1.6)) : 0.35 * clamp(t / 80), on = person ? smooth(clamp((q - 0.72) / 0.28)) : smooth(clamp((t - 60) / 130)); p.pitch = -0.38 * back + 1.1 * on; p.tall = 1 + 0.14 * back - 0.08 * on; p.arms = 1.1 * back; p.roll = Math.sin(t * 0.03) * 0.04 * back; p.mood = 'cross'; p.hot = q > 0.72 ? 0.25 : 0; lid = -0.7 * back; level = 0.05 * back; }
+    if (state === 'toot') { const e = smooth(clamp((t - DRIZZLEPOT.pours + 90) / 160)) * 0.6; p.pitch = 0.72 * (1 - e); p.tall = 1 + Math.sin(t * 0.022) * 0.05; p.arms = 0.9 * (1 - e); p.mood = 'cross'; lid = -0.85 * (1 - e); }
     this.lid.rotation.x = lid; this.water.position.y = 0.84 + level;
     this.arms.forEach((a, i) => { a.rotation.z = (i ? -1 : 1) * p.arms; });
   }
