@@ -2,6 +2,7 @@
 // Colors and light follow the style guide. Plants and treetops are flat drawings instead, see forest/paint.ts.
 import * as THREE from 'three';
 import { sendShown } from './copies';
+import { MORE } from './forest/answers';
 import { HEIGHTS, HEIGHTS_GLSL } from './mountain/ground';
 import { INK, LIGHT } from './palette';
 import { GRAIN_GLSL, SKY, SKY_GLSL } from './sky';
@@ -15,6 +16,8 @@ const sunny = new THREE.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1);
 sunny.needsUpdate = true;
 const dryLand = new THREE.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
 dryLand.needsUpdate = true;
+const unlit = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
+unlit.needsUpdate = true;
 
 /** Shared by everything that is drawn. uMap says where the sun reaches the ground, see forest.ts. */
 export const INK_VALUES = {
@@ -24,10 +27,13 @@ export const INK_VALUES = {
   uSeaMap: { value: dryLand as THREE.Texture },
   /** The top of the rock where newcomers stand. The sun reaches it, though the ground below it lies in shade. The last number is 1 on land that has it. */
   uPerch: { value: new THREE.Vector3() },
+  /** The light of the elements that go by just now, a map that repeats every 64 tiles (forest/kindle.ts), and how strongly solid things show it. */
+  uKindle: { value: unlit as THREE.Texture }, uShines: { get value() { return MORE.shines; } },
   uLine: { value: 0.02 }, uInk: { value: new THREE.Color(INK) },
 };
 /** Call when a land appears. Without a ground map the sun shines everywhere, and Three.js draws the shadows. */
-export function lightFrom(map: { texture: THREE.Texture; box: THREE.Vector4; sea: THREE.Texture | null } | null) {
+export function lightFrom(map: { texture: THREE.Texture; box: THREE.Vector4; sea: THREE.Texture | null } | null, kindle: THREE.Texture | null = null) {
+  INK_VALUES.uKindle.value = kindle ?? unlit;
   INK_VALUES.uMap.value = map?.texture ?? sunny; INK_VALUES.uSeaMap.value = map?.sea ?? dryLand;
   if (map) INK_VALUES.uMapBox.value.copy(map.box); else INK_VALUES.uMapBox.value.set(0, 0, 0, 0);
   shadow.visible = shadows.visible = risingShadows.visible = map !== null;
@@ -102,8 +108,8 @@ void main() { gl_Position = projectionMatrix*viewMatrix*PLACE*vec4(position, 1.)
   return flash;
 }
 
-const FILL = /* glsl */`in vec3 color, aDeep, aPale; out vec3 vColor, vDeep, vPale, vNormal, vAt; out float vSun;
-void main() { mat4 place = PLACE; vColor = color; vDeep = aDeep; vPale = aPale; vNormal = mat3(place)*normal; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vSun = sunAt(place[3].xz); if (aPale.r > 1.5) vSun = mix(.2, 1., sunAt(w.xz - uToSun.xz/uToSun.y*w.y*.5)); gl_Position = projectionMatrix*viewMatrix*w; }`;
+const FILL = /* glsl */`in vec3 color, aDeep, aPale; out vec3 vColor, vDeep, vPale, vNormal, vAt, vShone; out float vSun; uniform sampler2D uKindle; uniform float uShines;
+void main() { mat4 place = PLACE; vColor = color; vDeep = aDeep; vPale = aPale; vNormal = mat3(place)*normal; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vShone = texture(uKindle, w.xz/64.).rgb; vShone *= vShone*uShines*smoothstep(2.8, .5, w.y); vSun = sunAt(place[3].xz); if (aPale.r > 1.5) vSun = mix(.2, 1., sunAt(w.xz - uToSun.xz/uToSun.y*w.y*.5)); gl_Position = projectionMatrix*viewMatrix*w; }`;
 /** What the light by day is for solid things, whatever the time is. */
 const per = (a: readonly number[], day: readonly number[]) => `vec3(${a.map((n, i) => (n / day[i]!).toFixed(5)).join(', ')})`;
 // The Hollow's plants add 2 to the red of their light tone (hollow-things.ts). Then they keep their form in the shade, and trees throw shade across them.
@@ -118,12 +124,14 @@ float cuts(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); retur
 vec3 toned(float t) { if (vPale.r > 5.5) { vec3 q = mod(vAt, 64.); if (vPale.b > 9.) return mix(vDeep, vColor, smoothstep(-.34, -.26, t - uToSun.y + .12*cuts(q*3.1)))*(1. - .035*smoothstep(.5, .56, cuts(q*vec3(1.6, 1., 3.)))); float a = cuts(q*3.1), b = cuts(q*8.3 + 5.); t += (a*.65 + b*.35 - .5)*.62; vec3 k = mix(mix(mix(vDeep, vColor, .22), vColor, smoothstep(.0, .07, t)), PALE, smoothstep(.62, .7, t)*.85); return k*(1. - .09*smoothstep(.56, .61, cuts(q*4.7 + 17.))); }
   if (vPale.r > 3.5) return mix(mix(mix(vDeep, vColor, .3), vColor, smoothstep(-.05, .1, t)), PALE, smoothstep(.55, .68, t)); return mix(mix(mix(vDeep, mix(vDeep, vColor, .42), smoothstep(-.5, -.1, t)), vColor, smoothstep(-.06, .3, t)), PALE, smoothstep(.55, .9, t)); }`;
 /** Two clean steps of light: turned to the sun, and facing it. */
-const STEPS = /* glsl */`in vec3 vColor, vNormal; in float vSun; ${SOFT}
+const STEPS = /* glsl */`in vec3 vColor, vNormal, vShone; in float vSun; ${SOFT}
+/** The light of a burning blade beside it, on its own color. */
+vec3 shone(vec3 c) { return (c*1.1 + .03)*vShone; }
 vec3 stepped(vec3 n) { if (vDeep.r > 0.) { float t = dot(n, uToSun); t = mix(min(t, vPale.r > 1.5 ? .62*t - .02 : .12*t - .08), t, vSun);
     vec3 k = lightOn(vAt); if (vPale.g > 1.5) k *= min(1., 1.12/max(k.r, max(k.g, k.b)));
-    return inLight(toned(t)*mix(uShade*${per([1, 1, 1], LIGHT.shade)}, uSun*${per([1, 1, 1], LIGHT.sun)}, smoothstep(-.2, .4, t)), k); }
+    return inLight(toned(t)*mix(uShade*${per([1, 1, 1], LIGHT.shade)}, uSun*${per([1, 1, 1], LIGHT.sun)}, smoothstep(-.2, .4, t)), k) + shone(vColor); }
   float d = dot(n, uToSun), b = (.12 + .55*smoothstep(-.02, .06, d) + .33*smoothstep(.5, .6, d))*vSun;
-  return inLight(vColor*mix(uShade*${per([0.46, 0.5, 0.68], LIGHT.shade)}*(.85 + .35*n.y), uSun*${per([1.2, 1.1, 0.92], LIGHT.sun)}, b), lightOn(vAt)); }`;
+  return inLight(vColor*mix(uShade*${per([0.46, 0.5, 0.68], LIGHT.shade)}*(.85 + .35*n.y), uSun*${per([1.2, 1.1, 0.92], LIGHT.sun)}, b), lightOn(vAt)) + shone(vColor); }`;
 export const inkFill = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`${STEPS}
 void main() { o = vec4(screen(inMist(stepped(normalize(vNormal)), mistOn(vAt))), 1.); }`, extra);
 /** For gems and flames: as bright in the shade as in the sun. */
