@@ -144,7 +144,7 @@ export class Threats {
         else if (m.t === 'drop') this.add(spot(m.x, m.z, m.r ?? TOAD.rain.radius), TOAD.rain.falls * 1000, (TOAD.rain.falls + (m.burns ?? TOAD.rain.burns)) * 1000, TOAD.rain.damage * (m.r ? 2 : 1));
         break;
       }
-      case 'honey': { const m = message.news as unknown as HoneyNews; if (m.t === 'fling') this.add(spot(m.to[0], m.to[1], HONEY.splash * m.size), HONEY.flies, HONEY.flies + 100, HONEY.damage); break; }
+      case 'honey': { const m = message.news as unknown as HoneyNews; if (m.t === 'fling') this.add(spot(m.to[0], m.to[1], HONEY.splash * m.size), m.flies, m.flies + 100, HONEY.damage); break; }
       case 'nets': { const m = message.news as unknown as NetNews; if (m.t === 'cast') this.add(spot(m.to[0], m.to[1], m.wide), m.flies, m.flies + 100, m.rock ? 6 : 15); break; }
       case 'tendrils': {
         const m = message.news as unknown as TendrilNews;
