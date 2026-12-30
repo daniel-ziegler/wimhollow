@@ -1,10 +1,11 @@
 // One setting that makes every ordinary enemy harder, on trial in the combat lab (/?test=harder) and off in the game: after a playtest enemies felt far too weak.
-// Higher steps of the ladder get more of everything. Most of it is in how they attack: sooner, wider, with less rest between, and at where people are running to. Bosses aren't in it.
+// Higher steps of the ladder get more of everything. They last much longer, and attack sooner, wider, with less rest between, and at where people are running to. Bosses aren't in it.
+// Tobias tried a first version and asked for double its health and a bit less damage. Those that are big already get less of the health, see EASES in strength.ts.
 
 /** What each step has so many times as much of, from Grunt to Champion, when `much` is 1. See Power in ranks.ts for what each does. */
 const TIMES = {
-  health: [1.1, 1.15, 1.25, 1.35, 1.45, 1.5],
-  damage: [1.2, 1.25, 1.3, 1.4, 1.5, 1.6],
+  health: [2.2, 2.3, 2.5, 2.7, 2.9, 3],
+  damage: [1.1, 1.14, 1.18, 1.26, 1.35, 1.44],
   speed: [1.04, 1.06, 1.08, 1.12, 1.14, 1.16],
   rest: [0.9, 0.87, 0.82, 0.75, 0.7, 0.65],
   reach: [1.05, 1.08, 1.12, 1.16, 1.2, 1.24],
