@@ -52,8 +52,13 @@ export function equip(adventure: Adventure, player: Player, pieces: Pieces): str
   return worn ? missing : [];
 }
 
+/** Which way leads out of all of these marks the soonest. */
+function wayOut(p: { x: number; z: number }, all: readonly Mark[]): number {
+  for (let long = 0.25; long < 8; long += 0.25) for (let k = 0; k < 16; k++) { const way = k / 16 * Math.PI * 2, at = { x: p.x + Math.sin(way) * long, z: p.z + Math.cos(way) * long }; if (!all.some(m => isIn(m, at))) return way; }
+  return 0;
+}
 /** skill: how likely someone sees an attack coming in time, and how much of the time that they could hit they do. */
-export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as BossName, health = 0, skill = 0.4, seed = 1, most = 300, rights = false } = {}): Result & { builds: Build[] } {
+export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as BossName, health = 0, skill = 0.4, seed = 1, most = 300, rights = false, /** They leave a mark by the shortest way out of all of them, and not away from the boss. */ sidesteps = false } = {}): Result & { builds: Build[] } {
   let now = 1e12;
   const luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, { spawn } = OPEN;
   const world = new World(OPEN as never), result: Result = { won: false, seconds: most, downs: 0, stuns: 0, blocks: 0, taken: roles.map(() => 0), healed: roles.map(() => 0), aimed: roles.map(() => 0), dealt: 0, acts: {}, blame: {} };
@@ -119,6 +124,10 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
         // Up just before a blow, and down again.
         const wants = comes && notices(`a${attack}`);
         if (wants !== isRaised(adventure, p)) FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir, up: wants });
+      } else if (sidesteps && comes) {
+        // Each mark is seen or missed by itself, as people do.
+        const seen = marks.filter(m => m.since > 0.3 && isIn(m.mark, p)).some(m => notices(`m${attack}:${Math.round(i - m.since * 1000 / STEP_MS)}`));
+        if (seen) { const out = wayOut(p, marks.map(m => m.mark)); dx = Math.sin(out); dz = Math.cos(out); flees = true; hurry = marks.some(m => m.mark.shape === 'spot' && isIn(m.mark, p)); }
       } else if (comes && notices(`a${attack}`)) { if (mark) { const to = ahead({ x: 0, z: 0 }, outOf(mark as Mark, p), 2); dx += to.x; dz += to.z; flees = true; } else away(toad?.act === 'smash' ? toad.aim : boss, 2); hurry = true; }
       else if (sweeps && notices(`s${Math.floor(now / 400)}`)) hurry = true;
       const wanted = bow ? 5.5 : staff ? 5 : toad ? 3.2 : 2.8;

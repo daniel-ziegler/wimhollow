@@ -138,7 +138,7 @@ void main() {
   #include <colorspace_fragment>
 }`;
 const SHAPE = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-type LandMesh = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+export type LandMesh = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 
 /** One of them, radius in tiles. reach: for the bell, how far it goes each way. Whoever takes it away disposes of its material. */
 export function landMark(look: LandLook, x: number, z: number, radius: number, { from = 0, reach, drawn = LAND.on || look === 'bell' || look === 'front' }: { /** Not plain, whatever the switch says: for what isn't a warning but there already. */ drawn?: boolean; /** For `outer`: where the circle inside it ends. */ from?: number; reach?: (way: number) => number } = {}): LandMesh {
@@ -159,6 +159,8 @@ export function landMark(look: LandLook, x: number, z: number, radius: number, {
   return mesh;
 }
 export const isLand = (m: THREE.Object3D | undefined): m is LandMesh => m instanceof THREE.Mesh && m.geometry === SHAPE;
+/** Lets go of one. All circles share one geometry, and others have their own. */
+export function dropMark(mesh: LandMesh) { if (mesh.geometry !== SHAPE) mesh.geometry.dispose(); mesh.material.dispose(); }
 /** fill: how close the hit is, and show: how clearly it can be seen, both from 0 to 1. age: in seconds. */
 export function fillMark({ material: { uniforms: u } }: LandMesh, fill: number, show: number, age: number, radius?: number) {
   u.uFill!.value = Math.min(1, fill); u.uShow!.value = show; u.uAge!.value = age;

@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { ahead, reachOf, type Mark } from '../../../rules/features/bosses/marks';
 import { ON_GROUND } from '../ink';
-import { fillMark, landMark } from './land-marks';
+import { dropMark, fillMark, landMark, type LandMesh } from './land-marks';
+import { quiltMark } from './seamantis-large';
 import { stretch, stripMesh, type StripLook, type StripMesh } from './strip';
 import { GroundLightning } from './ground-lightning';
 import { isVolt, isZaps, VoltMarks } from './volt-marks';
@@ -20,7 +21,7 @@ export class Marks {
   readonly group = new THREE.Group();
   readonly all = new Map<number, Shown>();
   /** Those that are drawn as what lands there (land-marks.ts). */
-  private readonly lands = new Map<number, { mesh: ReturnType<typeof landMark>; age: number; lands: number; off: number }>();
+  private readonly lands = new Map<number, { mesh: LandMesh; age: number; lands: number; off: number }>();
   private readonly volts = new VoltMarks();
   /** The bolts in the areas of the two big slams. */
   private readonly storms = new Map<number, { bolts: GroundLightning; age: number; lands: number; off: number }>();
@@ -33,8 +34,8 @@ export class Marks {
       this.group.add(bolts.group); this.storms.set(id, { bolts, age: 0, lands, off: -1 });
     }
     if (isVolt(look)) { this.volts.add(id, mark, lands, look); return; }
-    if (mark.shape === 'ring' || mark.shape === 'spot') {
-      const mesh = mark.shape === 'ring' ? landMark('bell', mark.x, mark.z, mark.radius, { reach: way => reachOf(mark, way, mark.radius, mark.rocks) }) : landMark('rip', mark.x, mark.z, mark.radius);
+    if (mark.shape === 'ring' || mark.shape === 'spot' || mark.shape === 'quilt') {
+      const mesh = mark.shape === 'quilt' ? quiltMark(mark.x, mark.z, mark.radius, mark.size, mark.odd) : mark.shape === 'ring' ? landMark('bell', mark.x, mark.z, mark.radius, { reach: way => reachOf(mark, way, mark.radius, mark.rocks) }) : landMark('rip', mark.x, mark.z, mark.radius);
       this.group.add(mesh); this.lands.set(id, { mesh, age: 0, lands, off: -1 }); return;
     }
     const strip = mark.shape === 'wedge' && !look ? 'slash' : WAYS[look] ?? 'bolt';
@@ -45,7 +46,7 @@ export class Marks {
   off(ids: readonly number[]) { this.volts.off(ids); for (const id of ids) { const s = this.storms.get(id); if (s && s.off < 0) s.off = 0; const l = this.lands.get(id); if (l && l.off < 0) l.off = 0; const m = this.all.get(id); if (m && m.off < 0) m.off = 0; } }
   clear() { this.volts.clear(); for (const id of [...this.storms.keys()]) this.calmDown(id); for (const id of [...this.lands.keys()]) this.lift(id); for (const id of [...this.all.keys()]) this.drop(id); }
   private calmDown(id: number) { const { bolts } = this.storms.get(id)!; this.group.remove(bolts.group); bolts.dispose(); this.storms.delete(id); }
-  private lift(id: number) { const { mesh } = this.lands.get(id)!; this.group.remove(mesh); mesh.material.dispose(); this.lands.delete(id); }
+  private lift(id: number) { const { mesh } = this.lands.get(id)!; this.group.remove(mesh); dropMark(mesh); this.lands.delete(id); }
   private drop(id: number) { const { group, mesh } = this.all.get(id)!; this.group.remove(group); mesh.geometry.dispose(); mesh.material.dispose(); this.all.delete(id); }
 
   /** boss: where it is drawn, for the marks that turn with it. */
