@@ -7,7 +7,7 @@ import { RELEASES, SPIRIT, type Energy } from '../spirit';
 import type { Player } from '../world';
 import type { Ability } from './abilities';
 import { buildOf } from './build';
-import { foesIn, harm, impsIn, isDown, PARRIES, STRUCK } from './combat';
+import { foesIn, harm, impsIn, isDown, PARRIES, rearm, STRUCK } from './combat';
 import type { Feature } from './feature';
 import { hasUsed } from './first-energy';
 import { wornBy } from './gear';
@@ -33,6 +33,7 @@ export const release = (kind: Energy): Ability => ({
     const lasts = kind === 'yellow' ? RELEASES.yellow.lasts : null;
     on.set(player, { kind, at: adventure.now, until: adventure.now + (lasts ?? Infinity), swing: 0 });
     tell(adventure, { by: player.id, kind, ms: lasts, ...(kind === 'blue' && buildOf(adventure, player).slots.pendant?.drums && { drums: true as const }) });
+    rearm(adventure, player);
     if (kind === 'yellow') hasUsed(adventure, player, kind);
     for (const heard of LET_GO) heard(adventure, player, kind);
     return true;
@@ -40,6 +41,8 @@ export const release = (kind: Energy): Ability => ({
 });
 const isOn = (adventure: Adventure, player: Player, kind: Energy) => { const has = on.get(player); return has?.kind === kind && has.until > adventure.now ? has : null; };
 
+/** Their Shift came to nothing after all, although their browser shows it already. */
+export const refuse = (adventure: Adventure, player: Player, kind: Energy) => { if (!isOn(adventure, player, kind)) adventure.news('release', { by: player.id, kind, ms: 0 } satisfies ReleaseNews as unknown as Note, player); };
 /** Whether they are in a Rush. */
 export const rushes = (adventure: Adventure, player: Player): boolean => !!isOn(adventure, player, 'yellow');
 /** Their Rush goes on for so much longer, but never more than `longest` in all. */
