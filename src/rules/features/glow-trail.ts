@@ -1,0 +1,154 @@
+// The glow cap hunt: a light in the Mushroom Hollow that flies ahead to a ring of glow caps. There people pick the ring, which puts the light out, or follow it on to a larger one. The last ring is guarded.
+// Only in the lab for now: it does nothing until `startTrails` is called, which a page does for `&glowtrail` in its address (client/alone.ts).
+import type { Adventure, Note } from '../adventure';
+import { far } from '../numbers';
+import type { Thing } from '../things';
+import type { Player } from '../world';
+import { impsIn, spawnFoe } from './combat';
+import type { Feature } from './feature';
+import { closedWithGear, hidden } from './gathering';
+import { inHollow, type Spot } from './gathering-spots';
+import type { ImpKind } from './kinds';
+
+export const TRAIL = {
+  /** How many glow caps stand in each ring, one after the other. */
+  rings: [3, 6, 12],
+  /** So far away the first light waits, and so far each ring is from the one before, in steps. */
+  first: [5, 7], next: [24, 34],
+  /** The light flies this many steps at once, so fast in tiles a second, and waits there until somebody is this close. */
+  hop: 6, speed: 6.5, close: 4.5,
+  /** It goes out when nobody is this close for so long. */
+  lost: 26, waits: 25_000,
+  /** The next light comes so long after the last one went out. */
+  again: 35_000,
+  /** One ring is picked at one press, one cap after the other. */
+  each: 90,
+  guards: ['totter', 'whirl', 'totter'] as readonly ImpKind[], rank: 1,
+} as const;
+/** Where the light is: it left `from` at `at` and gets to x, z after `ms`. size: how many rings it has been to. null: there is none. */
+export type TrailNews = { readonly light: { readonly x: number; readonly z: number; readonly from: readonly [number, number]; readonly at: number; readonly ms: number; readonly size: number } | null };
+interface Trail {
+  /** first: it waits to be found. flies: on its way. ring: people choose. guarded: the last ring, before its guards fall. picked: the caps come to whoever picked. */
+  state: 'none' | 'first' | 'flies' | 'ring' | 'guarded' | 'picked';
+  /** The next light comes then, or the next cap of a picked ring. */
+  due: number; at: Spot; ring: number; path: Spot[]; there: number; seen: number;
+  light: Thing | null; caps: Thing[]; guards: Set<number>; by: Player | null; told: Set<string>; news: TrailNews;
+}
+const trails = new WeakMap<Adventure, Trail>();
+/** From now on lights come to whoever is in the Hollow. */
+export function startTrails(adventure: Adventure) {
+  trails.set(adventure, { state: 'none', due: adventure.now + 1500, at: { x: 0, z: 0 }, ring: 0, path: [], there: 0, seen: 0, light: null, caps: [], guards: new Set(), by: null, told: new Set(), news: { light: null } });
+}
+
+const around = ({ x, z }: Spot, count: number): Spot[] => { const wide = 0.95 + count * 0.085; return Array.from({ length: count }, (_, i) => { const a = (i + 0.5) / count * Math.PI * 2; return { x: x + Math.sin(a) * wide, z: z + Math.cos(a) * wide }; }); };
+/** Walks out from a spot over free ground, and picks a place for a ring that is so many steps away. Returns the way there. */
+function wayFrom(adventure: Adventure, from: Spot, [near, most]: readonly [number, number], count: number): Spot[] | null {
+  const { land } = adventure, start = { x: Math.floor(from.x) + 0.5, z: Math.floor(from.z) + 0.5 }, keyOf = (s: Spot) => `${s.x},${s.z}`;
+  const back = new Map<string, Spot | null>([[keyOf(start), null]]), ends: Spot[] = [];
+  let edge = [start];
+  for (let steps = 1; steps <= most && edge.length; steps++) {
+    const next: Spot[] = [];
+    for (const s of edge) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
+      const to = { x: s.x + dx, z: s.z + dz };
+      if (back.has(keyOf(to)) || !land.isFree(to.x, to.z, 0.35) || (dx && dz && !(land.isFree(s.x + dx, s.z, 0.35) && land.isFree(s.x, s.z + dz, 0.35)))) continue;
+      back.set(keyOf(to), s); next.push(to);
+      if (steps >= near) ends.push(to);
+    }
+    edge = next;
+  }
+  const closed = closedWithGear(adventure), fits = (s: Spot) => inHollow(land, s) === 1 && (!land.map.boss || far(s, land.map.boss) > 16)
+    && [s, ...around(s, count)].every(c => land.isFree(c.x, c.z, 0.35) && !hidden(land, c.x, c.z) && !closed.some(k => far(k, c) < k.radius + 0.4));
+  for (let tries = 0; tries < 80 && ends.length; tries++) {
+    const end = ends.splice(Math.floor(adventure.random() * ends.length), 1)[0]!;
+    // Away from where it started, and not in a circle.
+    if (far(end, from) < near * 0.7 || !fits(end)) continue;
+    const way: Spot[] = [];
+    for (let s: Spot | null = end; s; s = back.get(keyOf(s)) ?? null) way.unshift(s);
+    return [...way.filter((_, i) => i > 0 && i % TRAIL.hop === 0 && way.length - 1 - i >= TRAIL.hop / 2), end];
+  }
+  return null;
+}
+
+function show(adventure: Adventure, t: Trail, light: TrailNews['light']) { t.news = { light }; adventure.news('glowTrail', t.news as unknown as Note); }
+/** A light that stands still, with its button. */
+function rest(adventure: Adventure, t: Trail) { t.light = adventure.add('glow_light', t.at.x, t.at.z, { size: t.ring }); }
+function clear(adventure: Adventure, t: Trail) { if (t.light) adventure.remove(t.light); t.light = null; for (const cap of t.caps) if (adventure.things.has(cap.id)) adventure.remove(cap); t.caps = []; }
+function end(adventure: Adventure, t: Trail) { clear(adventure, t); t.state = 'none'; t.due = adventure.now + TRAIL.again; show(adventure, t, null); }
+function grow(adventure: Adventure, t: Trail) {
+  t.caps = around(t.at, TRAIL.rings[t.ring - 1]!).map(({ x, z }) => { adventure.clearGround(x, z); return adventure.add('loot', x, z, { item: 'glowcap', count: 1, placed: true }); });
+}
+/** Each person hears what a choice means once. */
+function tellOnce(adventure: Adventure, t: Trail, at: Spot, id: string, text: string) {
+  for (const p of adventure.players.values()) { const key = `${id} ${adventure.key(p)}`; if (far(p, at) < 14 && !t.told.has(key)) { t.told.add(key); adventure.say(p, text); } }
+}
+function hop(adventure: Adventure, t: Trail) {
+  const to = t.path.shift()!, ms = Math.round(far(t.at, to) / TRAIL.speed * 1000);
+  t.there = adventure.now + ms;
+  show(adventure, t, { x: to.x, z: to.z, from: [t.at.x, t.at.z], at: adventure.now, ms, size: t.ring });
+  t.at = to;
+}
+function arrive(adventure: Adventure, t: Trail) {
+  t.ring++;
+  show(adventure, t, { x: t.at.x, z: t.at.z, from: [t.at.x, t.at.z], at: adventure.now, ms: 0, size: t.ring });
+  if (t.ring < TRAIL.rings.length) {
+    t.state = 'ring'; grow(adventure, t); rest(adventure, t);
+    tellOnce(adventure, t, t.at, 'ring', `Pick this ring of ${TRAIL.rings[t.ring - 1]}, or leave it and follow the light to one of ${TRAIL.rings[t.ring]}.`);
+    return;
+  }
+  t.state = 'guarded'; t.guards = new Set();
+  TRAIL.guards.forEach((kind, i) => { const a = i / TRAIL.guards.length * Math.PI * 2 + 0.6, foe = spawnFoe(adventure, kind, t.at.x + Math.sin(a) * 2.6, t.at.z + Math.cos(a) * 2.6, null, TRAIL.rank); if (foe) t.guards.add(foe.id); });
+  tellOnce(adventure, t, t.at, 'guarded', 'The last ring is guarded. Beat them and it comes up.');
+}
+
+export const glowTrail: Feature = {
+  // A world that stopped in the middle of a hunt forgets it.
+  open(adventure) { for (const light of adventure.thingsOf('glow_light')) adventure.remove(light); },
+  joined(adventure, player) { const t = trails.get(adventure); if (t) adventure.news('glowTrail', t.news as unknown as Note, player); },
+  step(adventure) {
+    const t = trails.get(adventure);
+    if (!t) return;
+    const { now } = adventure, people = [...adventure.players.values()], nearest = Math.min(...people.map(p => far(p, t.at)));
+    if (t.state === 'none') {
+      if (now < t.due) return;
+      t.due = now + 2000;
+      const who = people.find(p => inHollow(adventure.land, p) === 1), way = who && wayFrom(adventure, who, TRAIL.first, 0);
+      if (!way) return;
+      t.at = way.at(-1)!; t.ring = 0; t.state = 'first'; t.seen = now; rest(adventure, t);
+      show(adventure, t, { x: t.at.x, z: t.at.z, from: [t.at.x, t.at.z], at: now, ms: 0, size: 0 });
+      return;
+    }
+    if (t.state === 'picked') {
+      if (now < t.due) return;
+      t.due = now + TRAIL.each;
+      const cap = t.caps.shift();
+      if (!cap || !t.by) { end(adventure, t); return; }
+      if (adventure.things.has(cap.id)) { adventure.remove(cap); adventure.give(t.by, { glowcap: 1 }); }
+      return;
+    }
+    if (nearest < TRAIL.lost) t.seen = now;
+    if (now - t.seen > TRAIL.waits) { end(adventure, t); return; }
+    if (t.state === 'flies' && now >= t.there) { if (!t.path.length) arrive(adventure, t); else if (nearest < TRAIL.close) hop(adventure, t); }
+    if (t.state === 'guarded') {
+      const imps = impsIn(adventure);
+      for (const id of t.guards) { const imp = imps.get(id); if (!imp || imp.state === 'dead') t.guards.delete(id); }
+      if (!t.guards.size) { t.state = 'ring'; grow(adventure, t); }
+    }
+  },
+  use: {
+    glow_light(adventure, _player, light) {
+      const t = trails.get(adventure);
+      if (!t || t.light?.id !== light.id || (t.state !== 'first' && t.state !== 'ring')) return;
+      const path = wayFrom(adventure, t.at, TRAIL.next, TRAIL.rings[t.ring]!);
+      if (!path) return;
+      clear(adventure, t); t.path = path; t.state = 'flies'; hop(adventure, t);
+    },
+  },
+  /** Whoever picks one cap of a ring gets all of it. */
+  used(adventure, player, thing) {
+    const t = trails.get(adventure);
+    if (t?.state !== 'ring' || !t.caps.some(c => c.id === thing.id) || adventure.things.has(thing.id)) return;
+    t.caps = t.caps.filter(c => c.id !== thing.id); t.by = player; t.state = 'picked'; t.due = adventure.now + TRAIL.each;
+    if (t.light) adventure.remove(t.light);
+    t.light = null; show(adventure, t, null);
+  },
+};
