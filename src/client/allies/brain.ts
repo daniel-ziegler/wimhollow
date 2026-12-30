@@ -27,6 +27,7 @@ import type { Player, World } from '../../rules/world';
 import { isShield } from '../../rules/items';
 import type { Role, Skill } from './roles';
 import type { Threat, Threats } from './threats';
+import { stageOf } from '../../rules/features/isles';
 import { isStraight, wayTo } from './way';
 
 /** How somebody plays. Times are in milliseconds. */
@@ -93,6 +94,8 @@ export class Ally {
   private was = { x: 0, z: 0, at: 0 }; private stuck = 0; private aside = 0; private asideUntil = 0;
   /** Until then they look for a way around, even where it seems straight. */
   private windsUntil = 0;
+  /** In a camp of the lab whoever fell walks back from the way in, as people do, and isn't brought along. */
+  returns = false;
   private lowersAt = 0; private raises = 0; private raisedFor = '';
   private blocked = 0;
   /** For a test: how many attacks they saw and how many they missed. */
@@ -108,9 +111,10 @@ export class Ally {
 
   step(scene: Scene): void {
     const { adventure, world, now, leader, foes } = scene, me = this.player;
-    if (isDown(adventure, me)) { this.dash = 0; return; }
+    if (isDown(adventure, me)) { this.dash = 0; this.returns = !!stageOf(adventure); return; }
+    if (this.returns && far(me, leader) < 6) this.returns = false;
     const fighting = foes.filter(f => f.awake && far(f, me) < NEAR && (far(f, leader) < NEAR + 5 || f.target === me.id));
-    if (far(me, leader) > (fighting.length ? GONE : LOST)) { const at = adventure.land.nearestFree(leader.x + (this.nth % 2 ? 1.4 : -1.4), leader.z + 1); if (far(at, leader) < 4) adventure.moveTo(me, at.x, at.z); return; }
+    if (!this.returns && far(me, leader) > (fighting.length ? GONE : LOST)) { const at = adventure.land.nearestFree(leader.x + (this.nth % 2 ? 1.4 : -1.4), leader.z + 1); if (far(at, leader) < 4) adventure.moveTo(me, at.x, at.z); return; }
     if (this.dash) {
       world.receive(me, ++this.seq, [{ dx: Math.sin(this.dashWay), dz: Math.cos(this.dashWay), dash: this.dash }], me.face ?? me.facing);
       this.dash = this.dash < DASH.steps.length ? this.dash + 1 : 0;
@@ -266,7 +270,7 @@ export class Ally {
     if (!solid && !adventure.land.canWalk(want.x, want.z)) want = adventure.land.nearestFree(want.x, want.z);
     if (far(want, me) < near) return me;
     if (scene.now > this.windsUntil && isStraight(adventure.land, me, want)) { this.path = null; return want; }
-    if (!this.path || scene.now > this.path.at || far(this.path.to, me) < 0.4 || far(this.path.for, want) > 2) { const to = wayTo(adventure.land, me, want, solid || 0.45, this.leads ? 60_000 : 6000); this.path = { to: to ?? want, at: scene.now + (to ? 600 : 1500), for: want }; }
+    if (!this.path || scene.now > this.path.at || far(this.path.to, me) < 0.4 || far(this.path.for, want) > 2) { const to = wayTo(adventure.land, me, want, solid || 0.45, this.leads || this.returns ? 60_000 : 6000); this.path = { to: to ?? want, at: scene.now + (to && !this.returns ? 600 : 1500), for: want }; }
     return this.path.to;
   }
 
@@ -357,6 +361,7 @@ export class Ally {
   private heal(scene: Scene, target: Foe | null, name: ReturnType<typeof weaponOf>) {
     const { adventure, now, foes } = scene, me = this.player, piece = buildOf(adventure, me).slots.weapon, reach = WEAPONS[name].reach * (piece?.bigger ?? 1), share = (p: Player) => { const { health, most } = healthOf(adventure, p); return health / most; };
     const friend = this.needy(scene), close = foes.find(f => f.awake && !f.boss && far(f, me) - f.radius < 1.9), own = share(me), turnsTo = (to: Spot, foe?: number) => FEATURES.healing.ask!(adventure, me, { turn: [to.x, to.z], ...(foe !== undefined && { foe }) }), punch = (to: Spot) => FEATURES.combat.ask!(adventure, me, { punch: to === me ? me.facing : wayFrom(me, to), seen: now - 100, at: [to.x, to.z] });
+    if (piece?.item === 'harvest_sickle') { this.reap(scene, target, reach); return; }
     // Whatever got through to them is pushed away.
     if (close && piece && canSpend(adventure, me, rightCosts(piece.item))) FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir: wayFrom(me, close), x: close.x, z: close.z });
     // Energy goes into whoever is badly off: the wand's right click heals, and Shift makes it stronger or a staff faster.
@@ -371,6 +376,15 @@ export class Ally {
     const key = to === friend ? friend.id : 1e6 + to.id;
     if (this.on !== key) { this.on = key; if (to === friend) turnsTo(to); else if (to.id > 0) turnsTo(to, to.id); else FEATURES.healing.ask!(adventure, me, { stop: true }); }
     punch(to);
+  }
+  /** A sickle heals whoever needs it most nearby each time its last sweep or its throw hits an enemy, so they fight on, and never swing at a friend. */
+  private reap({ adventure, now }: Scene, target: Foe | null, reach: number) {
+    if (!target || (this.rests && !this.heals)) return;
+    const me = this.player, dir = wayFrom(me, target), gap = far(target, me) - target.radius, pendant = buildOf(adventure, me).slots.pendant, costs = rightCosts('harvest_sickle');
+    if (pendant && gap < reach + 1 && canSpend(adventure, me, 24 + costs)) FEATURES.abilities.ask!(adventure, me, { press: 'pendant', dir });
+    // Out of reach, or while somebody needs it: the throw counts as a last sweep.
+    if (now >= this.holdsAt && gap < 5 && (gap > reach || this.heals) && canSpend(adventure, me, costs)) { this.holdsAt = now + rightWait('harvest_sickle'); FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir, x: target.x, z: target.z }); return; }
+    if (gap < reach + 0.15) FEATURES.combat.ask!(adventure, me, { punch: dir, seen: now - 100 });
   }
   /** Whom their beam is on. */
   private on = 0;

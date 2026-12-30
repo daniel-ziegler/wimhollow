@@ -13,7 +13,7 @@ export const supper: Camp = {
     const cooks = s.squad([['imp', 'veteran', -1.4, -1.4], ['imp', 'scrapper', 2.6, -1.4], ['imp', 'scrapper', 0.6, 2.4], ['netter', 'scrapper', -3.4, 1.6]], { near: 6 });
     let home = false, over = false;
     s.each(() => {
-      if (!home && cooks.left <= 1) { home = true; s.come([['imp', 'elite', 0, -8.4, 0.5], ['imp', 'scrapper', -1.4, -9.2]], 'Two who were out for firewood come home!', squad => { others = squad; }); }
+      if (!home && cooks.left <= 1) { home = true; s.come([['imp', 'elite', 0, -8.4, 0.26], ['imp', 'scrapper', -1.4, -9.2]], 'Two who were out for firewood come home!', squad => { others = squad; }); }
       if (!over && others && !cooks.left && !others.left) { over = true; s.says = 'Supper is yours. Open the chest.'; }
     });
     s.says = 'Something smells good.';
@@ -30,7 +30,7 @@ export const pier: Camp = {
     s.put('boat', -8.6, -13.4, FRONT + 0.3); s.put('netrack', -5, -14, FRONT); s.put('pierlamp', 2, -13, FRONT); s.put('fishbarrel', -1.8, -14.2, FRONT);
     s.put('fishstall', 0, -1.6, FRONT); s.put('fishbarrel', 6, -5.6, FRONT); s.put('pierlamp', -2.2, -5.6, FRONT); s.put('pierlamp', 6.4, -1.4, FRONT); s.put('boat', 8.6, -4, FRONT + 0.8);
     s.put('smokehut', 4, 9, FRONT); s.put('netrack', 7.6, 4.6, FRONT - 0.2); s.put('loot', 0, 7.4, FRONT);
-    s.squad([['netter', 'elite', 3, 5.4, 0.42], ['netter', 'scrapper', 0, -3.4], ['imp', 'grunt', 4.4, -3.4]], { near: 6 });
+    s.squad([['netter', 'elite', 3, 5.4, 0.32], ['netter', 'scrapper', 0, -3.4], ['imp', 'grunt', 4.4, -3.4]], { near: 6 });
     s.says = 'They fish here, and not only for fish.';
     s.lastChest(1.6, 6.4);
   },
@@ -39,7 +39,7 @@ export const pier: Camp = {
 /** The second and the third dance in the Fairy Ring. They come in between the mushrooms. */
 const DANCES: readonly { says: string; who: readonly Who[] }[] = [
   { says: 'The second dance! Three more step into the ring.', who: [['whirl', 'elite', -5.6, 2.4, 0.75], ['whirl', 'grunt', 5.6, 2.4], ['whirl', 'grunt', 0, -5]] },
-  { says: 'The last dance! The oldest of them join in.', who: [['whirl', 'scrapper', 0, 5], ['totter', 'elite', -5.4, -1, 0.5], ['whirl', 'grunt', 5.4, -1]] },
+  { says: 'The last dance! The oldest of them join in.', who: [['whirl', 'scrapper', 0, 5], ['totter', 'elite', -5.4, -1, 0.36], ['whirl', 'grunt', 5.4, -1]] },
 ];
 
 export const ring: Camp = {
@@ -73,7 +73,7 @@ export const lair: Camp = {
     s.put('deadwood', -6.4, 4.4, FRONT + 0.2);
     s.squad([['thistlurk', 'elite', 4.6, -6.6], ['thistlurk', 'veteran', -5, -6.4]], { near: 5 });
     const mother = s.squad([['cub', 'master', 0, 7]], { near: 6.5 });
-    s.below(mother, 0.6, () => s.come([['cub', 'veteran', -5.4, 7], ['cub', 'veteran', 5.6, 3]], 'She roars, and her grown cubs come!'));
+    s.below(mother, 0.6, () => s.come([['cub', 'elite', -5.4, 7, 0.42], ['cub', 'veteran', 5.6, 3]], 'She roars, and her grown cubs come!'));
     s.says = 'Someone watches you from up there.';
     s.lastChest(2.4, 9.2, true);
   },
