@@ -133,6 +133,13 @@ export class FightSounds {
         const f = [523, 659, 784][h.n]!; tone(t, 0.3, f, f * 1.01, 0.09, 'triangle'); break; }
       // Dull and short, and it falls: nothing came.
       case 'fizzle': hiss(t, 0.16, 900, 220, 0.34 * h.part, 0.008); tone(t, 0.13, 175, 88, 0.2 * h.part, 'triangle'); break;
+      // It rises out of the pendant and arrives in the weapon with a soft ring. A Rush is quicker and brighter. Pressed again, only the ring comes.
+      case 'release': {
+        const blue = h.kind === 'blue', rings = blue ? 0.24 : 0.12;
+        if (!h.again) { hiss(t, rings + 0.1, blue ? 380 : 900, blue ? 2100 : 4200, 0.34, rings * 0.8); tone(t, rings + 0.08, blue ? 165 : 330, blue ? 495 : 880, 0.2, 'triangle'); }
+        const at = t + (h.again ? 0 : rings); tone(at, 0.34, blue ? 494 : 880, blue ? 494 : 880, 0.13, 'triangle'); tone(at, 0.22, blue ? 988 : 1319, blue ? 988 : 1319, 0.06);
+        break;
+      }
       // A strike from far away: air, and a high soft tone that answers it.
       case 'echo': hiss(t, 0.16, 900 * p, 3200 * p, 0.2 + 0.15 * h.heavy, 0.05); tone(t + 0.03, 0.26, 1175 * p, 880 * p, 0.05, 'sine'); if (h.heavy > 0.5) tone(t + 0.02, 0.2, 120, 55, 0.3); break;
       case 'swing':

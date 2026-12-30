@@ -10,10 +10,10 @@ export const ENERGIES: Record<Energy, { name: string; most: number; fights: numb
   blue: { name: 'Blue Spirit', most: 120, fights: 4, calm: 20 },
 };
 /** What Shift does with each kind. lasts: how long it goes on, or waits for you. wait: until it can be done again. Milliseconds.
- * costs: what it takes at once. yellow: every swing that hits gives back so much, and the main hand is so much faster. blue: the next right click is so many times as strong, however long it waits. fires: 1 if Shift does that right click itself as soon as it can, 0 if people have to (client/ui/features/abilities.ts). */
+ * costs: what it takes at once. yellow: every swing that hits gives back so much, and the main hand is so much faster. blue: the next right click is so many times as strong, however long it waits. */
 export const RELEASES = {
   yellow: { name: 'Rush', lasts: 4000, wait: 12000, costs: 15, gives: 8, quicker: 0.5 },
-  blue: { name: 'Surge', wait: 20_000, costs: 40, stronger: 1.6, fires: 1 },
+  blue: { name: 'Surge', wait: 20_000, costs: 40, stronger: 1.6 },
 };
 /** What patches cost each time they do something by themselves: use a piece of gear, burst, repeat a hit or cast a spell. Those have to be connected to the pendant. Whatever only passes something on, or makes the next use of something better, is free. */
 export const COSTS = { uses: 15, bursts: 10, echoes: 10, casts: 15 };

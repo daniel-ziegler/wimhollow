@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { ReleaseNews } from '../../../rules/features/release';
 import type { Energy } from '../../../rules/spirit';
+import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { carriedOn, SIZE } from '../people';
 import type { FeatureView, Scene } from './scene';
@@ -25,7 +26,7 @@ const TAU = Math.PI * 2, RING = 420, GOES = 260;
 interface Aura { kind: Energy; at: number; ends: number; /** When its ring last began. */ rang: number; group: THREE.Group; bits: THREE.Mesh[]; ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; halo: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; /** What sticks to the weapon. */ on: THREE.Group; shells: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] }
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), auras = new Map<number, Aura>(), bit = new THREE.OctahedronGeometry(1);
+  const group = new THREE.Group(), fight = fightOf(game), auras = new Map<number, Aura>(), bit = new THREE.OctahedronGeometry(1);
   const flat = (inner: number, color: string) => { const m = new THREE.Mesh(new THREE.RingGeometry(inner, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false })); m.position.y = 0.08; m.renderOrder = 3; return m; };
   const paints = Object.fromEntries(Object.entries(COLORS).map(([k, c]) => [k, [new THREE.MeshBasicMaterial({ color: k === 'blue' ? '#e4f4ff' : c.light }), new THREE.MeshBasicMaterial({ color: k === 'blue' ? c.light : c.rim })]])) as Record<Energy, [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial]>;
   const drop = (who: number) => { const a = auras.get(who); if (!a) return; group.remove(a.group); for (const m of [a.ring, a.halo]) m.geometry.dispose(); for (const m of [a.ring, a.halo, ...a.shells]) m.material.dispose(); auras.delete(who); };
@@ -51,12 +52,13 @@ function live(game: Game): Scene {
     group,
     welcome() { for (const who of [...auras.keys()]) drop(who); },
     news(news) {
-      const { by, kind, ms, more, drums } = news as unknown as ReleaseNews, now = performance.now(), had = auras.get(by);
+      const { by, kind, ms, more, drums, again } = news as unknown as ReleaseNews, now = performance.now(), had = auras.get(by);
       if (ms === 0) { if (had) { had.ends = Math.min(had.ends, now + (kind === 'blue' ? RING : GOES)); if (kind === 'blue') had.rang = now; } return; }
+      if (again) { if (had) had.rang = now; fight.note({ t: 'release', who: by, kind, again }); return; }
       if (more && had && ms !== null) { had.ends = now + ms; return; }
       // Your own is shown as you press Shift. What the server says a moment later only corrects it.
       if (had && by === game.you && had.kind === kind && now - had.at < FORETOLD && had.ends > now) { had.ends = ms === null ? Infinity : now + ms; if (drums) had.rang = -1e9; return; }
-      drop(by);
+      drop(by); fight.note({ t: 'release', who: by, kind, again: false });
       const { light, rim } = COLORS[kind], ring = flat(0.86, light), halo = flat(0.8, rim), all = new THREE.Group(), on = stuck(by);
       const bits = Array.from({ length: kind === 'blue' ? SURGE.many : RUSH.many }, (_, i) => { const m = new THREE.Mesh(bit, paints[kind][i % 2]); m.frustumCulled = false; (kind === 'blue' ? on : all).add(m); return m; });
       const shells = kind === 'blue' ? [true, false].map(back => { const m = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(bit, shine(back ? '#3f9fff' : '#56b0ff', back)); m.frustumCulled = false; on.add(m); return m; }) : [];
@@ -67,7 +69,7 @@ function live(game: Game): Scene {
       for (const [who, a] of auras) {
         const person = game.people.get(who);
         if (!person || now >= a.ends) { drop(who); continue; }
-        const { x, z } = person.shown, age = (now - a.at) / 1000, shown = Math.min(1, age * 6) * Math.min(1, (a.ends - now) / GOES), run = Math.min(1, (now - a.rang) / RING);
+        const { x, z } = person.shown, age = (now - a.at) / 1000, flares = a.kind === 'blue' && a.ends === Infinity && a.rang > a.at ? Math.max(0, 1 - (now - a.rang) / RING) : 0, shown = (1 + 0.8 * flares) * Math.min(1, age * 6) * Math.min(1, (a.ends - now) / GOES), run = Math.min(1, (now - a.rang) / RING);
         a.ring.position.set(x, 0.08, z); a.ring.visible = run < 1; a.ring.scale.setScalar(0.4 + 1.9 * (1 - (1 - run) ** 3)); a.ring.material.opacity = 0.9 * (1 - run * run);
         if (a.kind === 'blue') { charged(a, who, age, shown); continue; }
         a.halo.position.set(x, 0.08, z); a.halo.scale.setScalar(0.62 + 0.03 * Math.sin(age * 7)); a.halo.material.opacity = 0.75 * shown;
