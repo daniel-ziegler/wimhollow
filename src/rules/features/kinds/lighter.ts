@@ -58,9 +58,9 @@ export const NEW_IMP: Kind = Object.defineProperties({
 /** Where a slash hits, for the drawing too. size: how big this one is and how much further it reaches, see ranks.ts. */
 export const cutOf = (size: number) => ({ far: IMPS.far * size, arc: IMPS.arc });
 
-/** The Whirligill: a heavy blow while it spins bats it away, and it bowls over the enemies it meets. That, a tree or a wall makes it dizzy. Batted into nothing, it comes right back.
+/** The Whirligill: a heavy blow while it spins bats it away, and it stuns the enemies it meets, and itself, for a moment (`stuns`). A tree or a wall makes it dizzy. Batted into nothing, it comes right back.
  * flies: how many tiles a heavy blow sends it, in `flight`. Any other hit while it spins makes it hop back, `most` tiles just before it reaches somebody and `least` when it is still further away or was hit a moment ago. A hit while it winds up or is dizzy shoves it `least` tiles too, so that none looks ignored. */
-export const TOPS = { hp: 18, damage: 12, batted: 20, rallies: 1, flies: 3.4, flight: 500, least: 1, most: 2.2 };
+export const TOPS = { hp: 18, damage: 12, stuns: 500, rallies: 1, flies: 3.4, flight: 500, least: 1, most: 2.2 };
 /** How well timed a hit on it is, from 0 to 1: it is best when it has almost reached somebody. Where people see it, which is a little late. */
 const timed = ({ memory }: Imp) => Math.max(0, Math.min(1, 1 - ((memory.gap ?? Infinity) - WHIRL.touch) / 1.2));
 const HOP = 400;
