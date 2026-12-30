@@ -39,7 +39,7 @@ import { clothes, isReady } from './wear';
 
 const REST = { up: 0, out: 0 };
 /** How far a pose holds up each arm, so that walking doesn't take a punch away. */
-function raisedIn(pose: Pose | null): readonly [number, number] { const { arms = [REST, REST], more } = pose ?? {}; return [clamp(arms[0].up), Math.max(clamp(arms[1].up), more?.free.much ?? 0)]; }
+function raisedIn(pose: Pose | null): readonly [number, number] { const { arms = [REST, REST], more } = pose ?? {}; return [Math.max(clamp(arms[0].up), more?.holds?.much ?? 0), Math.max(clamp(arms[1].up), more?.free.much ?? 0)]; }
 /** Where an arm that holds something is joined on: a little further forward, so that it can reach across the chest. */
 const SHOULDER = [-6.2, 21, 2] as const;
 export const SIZE = 0.03; // makes the explorer 1.26 tall
@@ -849,7 +849,7 @@ export class PeopleView {
     }
   }
   /** What only the ways of moving on trial have. */
-  private more(up: THREE.Group, parts: Record<Part, THREE.Group>, { side, x, z, give, free, feet }: More, sway: number, folds: number) {
+  private more(up: THREE.Group, parts: Record<Part, THREE.Group>, { side, x, z, give, free, feet, holds }: More, sway: number, folds: number) {
     up.position.x = x; up.position.z = z; up.rotation.z += side; given(up.scale, give);
     // Their steps go before those of a swing.
     [parts.left, parts.right].forEach((foot, i) => { const [fx, fy, fz, turn] = feet[i]!, still = 1 - sway; foot.position.x += fx * still; foot.position.y += fy * still; foot.position.z += fz * still; foot.rotation.y += turn * still; });
@@ -861,6 +861,13 @@ export class PeopleView {
       aim.multiply(rest.setFromUnitVectors(away.normalize(), AHEAD));
       arm.quaternion.slerp(aim, free.much);
       arm.position.lerp(bent(fold3.set(-SHOULDER[0], SHOULDER[1], SHOULDER[2]), folds), free.much);
+    }
+    if (holds && holds.much > 0.001) {
+      const arm = parts.armL, k = holds.much, from = arm.position.lerp(bent(fold3.set(SHOULDER[0], SHOULDER[1], SHOULDER[2]), folds), k);
+      // From the shoulder to what they hold on to, in the turned body's own way. The sleeve stretches a little to get there.
+      const way = fold3.set(...holds.to).sub(up.position).applyQuaternion(fold.copy(up.quaternion).invert()).divide(up.scale).sub(from), far = Math.max(0.8, Math.min(1.9, Math.sqrt(Math.max(0, way.lengthSq() - 12)) / 8.4));
+      aim.setFromUnitVectors(away.set(0, -8.4 * far, 3.4).normalize(), way.normalize());
+      arm.quaternion.slerp(aim, k); arm.scale.lerp(away.set(1, far, 1), k);
     }
   }
   /** Steps while walking. ahead and side: which way they go, seen from the way they look: 1, 0 is straight ahead and -1, 0 backwards. Standing still, they breathe and look around. Arms are put up for a fight. */

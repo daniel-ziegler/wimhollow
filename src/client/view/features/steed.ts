@@ -5,6 +5,7 @@ import type { Game } from '../../game';
 import { hands } from '../../hands';
 import { BODY, BONES } from '../../steed/body';
 import { clamp, ease, mix, RIDE, Spring, steed } from '../../steed/ride';
+import { TailView } from '../../steed/tails';
 import { INK_VALUES } from '../ink';
 import { SKY } from '../sky';
 import type { FeatureView, Scene } from './scene';
@@ -65,6 +66,8 @@ function live(game: Game): Scene {
   mesh(shape, 8, { uniforms: { ...own, uOut: { value: 0 } }, transparent: true, colorWrite: false, vertexShader: VERTEX, fragmentShader: `precision highp float; uniform float uT; in vec3 vRest; out vec4 o; ${NOISE}${THERE} void main(){ if(there(vRest)<.45) discard; o=vec4(0.); }` });
   mesh(shape, 8.1, { ...PAINT, depthFunc: THREE.LessEqualDepth, uniforms: { ...own, uOut: { value: 0 } }, vertexShader: VERTEX, fragmentShader: LIGHT });
 
+  const tails = new TailView(mesh, own, PAINT, { ...PAINT, uniforms: own, fragmentShader: SHADE.fragment, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, stencilWrite: true, stencilRef: 0, stencilFuncMask: 2, stencilWriteMask: 2, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp, side: THREE.DoubleSide }, NOISE);
+
   // The reins: two soft cords of light from its mouth.
   const LONG = 18, ROUND = 6, cords = [0, 1].map(() => { const g = new THREE.BufferGeometry(), order: number[] = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((LONG + 1) * ROUND * 3), 3)); for (let i = 0; i < LONG; i++) for (let j = 0; j < ROUND; j++) { const a = i * ROUND + j, b = i * ROUND + (j + 1) % ROUND; order.push(a, b, a + ROUND, b, b + ROUND, a + ROUND); } g.setIndex(order); mesh(g, 8.15, { side: THREE.DoubleSide, uniforms: own, vertexShader: 'void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', fragmentShader: 'precision highp float; uniform float uDark; out vec4 o; void main(){ o=vec4(mix(vec3(1.,.93,.74),vec3(.85,.86,.9),uDark*.6),1.); }', transparent: true }); return g; });
 
@@ -82,13 +85,14 @@ function live(game: Game): Scene {
   const J = Object.fromEntries(BONES.map(([name], i) => [name, joints[i]!])) as Record<string, THREE.Object3D>, BASE = joints[0]!.position.y, BACK = joints[0]!.position.z;
   const placed = (name: string, x: number, y: number, z: number, to = new V3()) => to.set(x, y, z).applyMatrix4(uBones.value[id(name)]!);
   const skinned = (i: number, to: THREE.Vector3) => { const p = new V3().fromArray(position, i * 3); to.set(0, 0, 0); const q = new V3(); for (let j = 0; j < 4; j++) { const w = much[i * 4 + j]! / 255; if (w) to.addScaledVector(q.copy(p).applyMatrix4(uBones.value[bone[i * 4 + j]!]!), w); } return to; };
+  const flops = [0, 1].map(() => ({ ear: new Spring(0, 13, 0.28), lobe: new Spring(0, 10, 0.24), yaw: new Spring(0, 9, 0.35) })); let headWas = 1.9, headFast = 0;
   let air = 0, nose = 0, bank = 0, fast = 0, holds = 0;
 
   /** The stride. Every leg goes its own round: back while it carries, and up and forward again. */
   function run(t: number, dt: number) {
-    const { stride: p, gallop: g, speed } = steed, u = steed.jump?.u ?? 1; air += ((steed.jump && u < 0.82 ? 1 : 0) - air) * (1 - exp(-dt * 11)); nose += ((steed.jump ? 0.3 * cos(PI * u) : 0) - nose) * (1 - exp(-dt * 13)); const m = steed.moves * (1 - air), w = m * (1 - g), r = m * g, still = (1 - steed.moves) * (1 - air);
+    const { stride: p, gallop: g, speed } = steed, u = steed.jump?.u ?? 1; air += ((steed.jump && u < 0.86 ? 1 : 0) - air) * (1 - exp(-dt * 11)); nose += ((steed.jump ? 0.3 * cos(PI * u) : 0) - nose) * (1 - exp(-dt * 13)); const m = steed.moves * (1 - air), w = m * (1 - g), r = m * g, still = (1 - steed.moves) * (1 - air);
     fast += ((speed / RIDE.fast) - fast) * (1 - exp(-dt * 5)); bank += (steed.turns * (speed / RIDE.fast) * -0.085 - bank) * (1 - exp(-dt * 6));
-    root.position.set(steed.x, steed.ground + steed.up, steed.z); root.rotation.set(-nose - steed.tilt.x, steed.facing, bank, 'YXZ');
+    root.position.set(steed.x, steed.ground + steed.up, steed.z); tips += (pulls * -steed.side * 0.055 - tips) * (1 - exp(-dt * 9)); root.rotation.set(-nose - steed.tilt.x, steed.facing, bank + tips, 'YXZ');
     const wave = (at: number, times = 1) => cos(TAU * times * (p - at)), breath = sin(t * 1.7);
     J.body!.position.set(0, BASE + r * 0.1 * wave(0.97) + w * 0.022 * wave(0.1, 2) + still * 0.008 * breath + steed.dip.x - r * 0.03, BACK + r * 0.05 * wave(0.2));
     J.body!.rotation.set(-r * 0.095 * wave(0.42) + w * 0.018 * wave(0.3, 2) - steed.dip.x * 0.25, 0, w * 0.03 * wave(0.1));
@@ -109,15 +113,18 @@ function live(game: Game): Scene {
       }
     }
     // In a leap it folds its front legs under its chest and draws its hind legs after it.
-    if (air > 0.001) { const late = air * ease((u - 0.3) / 0.45); for (let i = 0; i < 2; i++) { J[`arm${i}`]!.rotation.x += air * (-0.95 + i * 0.16 + late * 0.25); J[`knee${i}`]!.rotation.x += air * (1.65 - late * 0.95); J[`toe${i}`]!.rotation.x += air * 0.5; J[`thigh${i}`]!.rotation.x += air * 0.75 - late * 1.15; J[`hock${i}`]!.rotation.x += -air * 0.15 + late * 1.0; J[`heel${i}`]!.rotation.x += air * 0.35 - late * 0.8; } J.neck!.rotation.x += air * 0.16; J.head!.rotation.x += nose - air * 0.1; J.tail1!.rotation.x += air * 0.2; }
+    if (air > 0.001) { const late = air * ease((u - 0.42) / 0.42); for (let i = 0; i < 2; i++) { J[`arm${i}`]!.rotation.x += air * (-0.95 + i * 0.16 + late * 0.25); J[`knee${i}`]!.rotation.x += air * (1.65 - late * 0.95); J[`toe${i}`]!.rotation.x += air * 0.5; J[`thigh${i}`]!.rotation.x += air * 0.75 - late * 1.15; J[`hock${i}`]!.rotation.x += -air * 0.15 + late * 1.0; J[`heel${i}`]!.rotation.x += air * 0.35 - late * 0.8; } J.neck!.rotation.x += air * 0.16; J.head!.rotation.x += nose - air * 0.1; J.tail1!.rotation.x += air * 0.2; }
     // Standing, one front foot is a little ahead.
     J.arm1!.rotation.x -= still * 0.1; J.knee1!.rotation.x += still * 0.12; J.thigh0!.rotation.x += still * 0.07;
+    // Its ears are heavy: they fly up as the head drops, swing after its turns and trail behind it at a run.
+    const headAt = steed.up + J.body!.position.y + J.neck!.rotation.x * -0.5, headGoes = (headAt - headWas) / max(dt, 0.004), jolt = clamp((headGoes - headFast) / max(dt, 0.004), -30, 30); headWas = headAt; headFast = headGoes;
+    flops.forEach((f, i) => { const s = i ? 1 : -1; f.ear.go(clamp(-headGoes * 0.2 - jolt * 0.006, -0.35, 0.6) + fast * 0.22 + still * 0.03 * sin(t * 1.3 + i), dt); f.lobe.go(clamp(-headGoes * 0.3 - jolt * 0.01, -0.45, 0.8) + fast * 0.3, dt); f.yaw.go(fast * 0.55 + clamp(steed.turns, -3, 3) * 0.08 * s, dt); J[`ear${i}`]!.rotation.set(0, s * f.yaw.x, s * f.ear.x); J[`lobe${i}`]!.rotation.set(f.yaw.x * 0.5, 0, s * f.lobe.x); });
     root.updateMatrixWorld(true); joints.forEach((o, i) => uBones.value[i]!.multiplyMatrices(o.matrixWorld, unrest[i]!));
     const s = placed('body', SEAT.x, SEAT.y, SEAT.z), h = placed('hips', SEAT.x, SEAT.y, SEAT.z); s.lerp(h, 0.35); steed.seat.x = s.x; steed.seat.y = s.y; steed.seat.z = s.z;
   }
 
   /** Whoever rides: they follow the back of the animal a moment late, lean into its turns and give with every stride. */
-  const bounce = new Spring(0, 24, 0.5), nods = new Spring(0, 13, 0.55), sways = new Spring(0, 10, 0.6); let seatWas = 1.2, seatFast = 0;
+  const bounce = new Spring(0, 24, 0.5), nods = new Spring(0, 13, 0.55), sways = new Spring(0, 10, 0.6); let seatWas = 1.2, seatFast = 0, pulls = 0, tips = 0; const grip = new V3();
   const hand = [new V3(), new V3()];
   function ride(dt: number) {
     const me = game.me; if (!me) return;
@@ -127,28 +134,34 @@ function live(game: Game): Scene {
     // As the back comes up it presses them together, and as it drops they are light for a moment.
     bounce.go(-push * 0.0021, dt); nods.go(r * (0.17 + 0.1 * cos(TAU * (p - 0.5))) + w * (0.02 + 0.03 * cos(TAU * 2 * (p - 0.35))) - steed.dip.x * 0.8 + nose * 0.75 + air * 0.08, dt); sways.go(-bank * 0.9 + w * 0.05 * cos(TAU * (p - 0.1)), dt);
     const up = max(-0.03, bounce.x * 0.8), give = clamp(-bounce.x * 1.1, -0.07, 0.1);
-    let sits = 1, x = seat.x, y = low + up, z = seat.z, facing = steed.facing, lean = nods.x, arms = 0.62 - r * 0.05 + 0.06 * r * cos(TAU * (p - 0.6)), out = 0.22 + 0.1 * r * cos(TAU * (p - 0.55)), drop = 0, tuck = 0, walking = false, squash = 0;
-    const turned = (from: number, to: number, k: number) => from + Math.atan2(sin(to - from), cos(to - from)) * k;
+    let sits = 1, x = seat.x, y = low + up, z = seat.z, facing = steed.facing, lean = nods.x, arms = 0.62 - r * 0.05 + 0.06 * r * cos(TAU * (p - 0.6)), out = 0.22 + 0.1 * r * cos(TAU * (p - 0.55)), drop = 0, hangs = 0, kick = 0, walking = false, squash = 0, grips = 0;
+    const turned = (from: number, to: number, k: number) => from + Math.atan2(sin(to - from), cos(to - from)) * k, ground = steed.ground, by = steed.beside(steed.side, RIDE.side), rides = { lean, arms, out };
+    // On the ground beside it, on the way up or down along its side, and over its back. They look at it, a little toward its head.
+    const toDeer = turned(steed.facing + steed.side * -PI / 2, steed.facing, 0.18); pulls = 0;
     if (mode === 'up') {
-      const { from, launch, walk } = steed, toDeer = Math.atan2(steed.x - launch.x, steed.z - launch.z), T = t - walk;
-      if (T < 0) { const k = t / walk; x = mix(from.x, launch.x, k); z = mix(from.z, launch.z, k); y = steed.ground; facing = turned(from.facing, toDeer, ease(k * 1.6)); walking = walk > 0.12; sits = 0; arms = 0; out = 0; lean = 0; }
-      else if (T < RIDE.crouch) { const k = ease(T / RIDE.crouch); x = launch.x; z = launch.z; y = steed.ground; facing = turned(toDeer, steed.facing, k * 0.25); sits = 0; drop = 5.5 * k; lean = 0.3 * k; arms = 0.35 * k; out = -0.6 * k; squash = 0.09 * k; }
-      else { const u = clamp((T - RIDE.crouch) / RIDE.leap), k = ease(u) * 0.55 + u * 0.45; x = mix(launch.x, seat.x, k); z = mix(launch.z, seat.z, k); y = mix(steed.ground, low, ease(u * 1.15)) + 0.62 * sin(PI * Math.pow(u, 0.86)); facing = turned(turned(toDeer, steed.facing, 0.25), steed.facing, ease(u * 1.1));
-        sits = ease((u - 0.35) / 0.6); drop = 5.5 * (1 - ease(u * 5)); squash = 0.09 * (1 - ease(u * 5)) - 0.09 * sin(PI * clamp(u * 1.6)); lean = mix(0.3, 0.12, u) + 0.16 * sin(PI * u); arms = mix(mix(0.35, 0.95, ease(u * 3)), arms, ease((u - 0.6) / 0.4)); out = mix(mix(-0.6, 0.3, ease(u * 3)), out, ease((u - 0.6) / 0.4)); tuck = sin(PI * u);
-        if (u >= 1 - dt * 2) { bounce.x = 0; bounce.v = -1.1; nods.x = lean; nods.v = 0.6; } }
+      const { from, launch, walk } = steed, T = t - walk;
+      if (T < 0) { const k = t / walk; x = mix(from.x, launch.x, k); z = mix(from.z, launch.z, k); y = ground; facing = turned(from.facing, toDeer, ease(k * 1.6)); walking = walk > 0.12; sits = 0; arms = 0; out = 0; lean = 0; }
+      else if (T < RIDE.reach) { const u = T / RIDE.reach, k = ease(u); x = mix(launch.x, by.x, k); z = mix(launch.z, by.z, k); y = ground; facing = turned(from.facing, toDeer, 1); sits = 0; grips = ease(u * 1.25); lean = 0.16 * k; drop = 3.6 * ease((u - 0.45) / 0.55); squash = 0.05 * ease((u - 0.45) / 0.55); lean += 0.06 * k; arms = 0.25 * k; out = 0; }
+      else if (T < RIDE.reach + RIDE.pull) { const u = (T - RIDE.reach) / RIDE.pull, k = ease(u); x = by.x; z = by.z; y = mix(ground, low - 0.02, k * 0.75 + u * u * 0.25); facing = toDeer; sits = 0; grips = 1; lean = 0.16 + 0.24 * k; drop = 3.6 * (1 - ease(u * 4)); squash = 0.05 * (1 - ease(u * 4)) - 0.05 * sin(PI * u); arms = mix(0.25, 0.8, k); out = 0; hangs = ease(u * 3); kick = sin(PI * clamp(u * 1.15)); pulls = sin(PI * u); }
+      else { const u = clamp((T - RIDE.reach - RIDE.pull) / RIDE.over), k = ease(u); x = mix(by.x, seat.x, k); z = mix(by.z, seat.z, k); y = mix(low - 0.02, low, k) + 0.13 * sin(PI * u); facing = turned(toDeer, steed.facing, ease(u * 1.05)); sits = ease((u - 0.2) / 0.75); hangs = 1 - k; kick = 0.5 * (1 - k); grips = 1 - ease((u - 0.35) / 0.5); lean = mix(0.4, rides.lean, k); arms = mix(0.8, rides.arms, k); out = rides.out * k;
+        if (u >= 1 - dt * 2) { bounce.x = 0; bounce.v = -0.6; nods.x = lean; nods.v = 0.3; } }
     } else if (mode === 'down') {
-      const { from, launch } = steed, u = clamp(t / RIDE.off), away = Math.atan2(launch.x - steed.x, launch.z - steed.z), k = ease(u) * 0.4 + u * 0.6, to = turned(steed.facing, away, 0.55);
-      x = mix(from.x, launch.x, k); z = mix(from.z, launch.z, k); y = mix(from.y || low, steed.ground, u * u * 0.8 + ease(u) * 0.2) + 0.42 * sin(PI * Math.pow(u, 0.8)) * (1 - u * 0.4); facing = turned(steed.facing, to, ease(u * 1.1)); sits = 1 - ease(u * 1.7); tuck = sin(PI * u) * 0.7; lean = mix(lean, 0.12, u); arms = mix(0.62, 0.5, u); out = mix(0.2, 0.35, u);
-      if (u >= 1) { const s = clamp((t - RIDE.off) / RIDE.lands), b = sin(PI * Math.pow(s, 0.6)); y = steed.ground; drop = 5 * b; squash = 0.09 * b; lean = 0.12 * (1 - s) + 0.14 * b; arms = 0.5 * (1 - ease(s)); out = 0.35 * (1 - ease(s)); sits = 0; }
+      const { launch, walk } = steed;
+      if (t < RIDE.turn) { const u = t / RIDE.turn, k = ease(u); x = mix(seat.x, by.x, k * 0.92); z = mix(seat.z, by.z, k * 0.92); y = low + 0.1 * sin(PI * u); facing = turned(steed.facing, toDeer, ease(u * 1.1)); sits = 1 - ease(u * 1.15); hangs = k; grips = ease((u - 0.25) / 0.5); lean = mix(rides.lean, 0.38, k); arms = mix(rides.arms, 0.8, k); out = rides.out * (1 - k); }
+      else if (t < RIDE.turn + RIDE.lower) { const u = (t - RIDE.turn) / RIDE.lower, k = ease(u) * 0.7 + u * u * 0.3, near = 0.92 + 0.08 * k; x = mix(seat.x, by.x, near); z = mix(seat.z, by.z, near); y = mix(low, ground, k); facing = toDeer; sits = 0; hangs = 1 - ease((u - 0.7) / 0.3); grips = 1; lean = mix(0.38, 0.12, k); arms = mix(0.8, 0.3, k); out = 0; squash = -0.04 * sin(PI * u); pulls = 0.8 * sin(PI * u); }
+      else if (t < RIDE.turn + RIDE.lower + RIDE.lands) { const u = (t - RIDE.turn - RIDE.lower) / RIDE.lands, b = sin(PI * Math.pow(u, 0.7)); x = by.x; z = by.z; y = ground; facing = toDeer; sits = 0; drop = 4 * b; squash = 0.06 * b; lean = 0.12 + 0.08 * b; grips = 1 - ease((u - 0.3) / 0.7); arms = 0.3 * (1 - u); out = 0; }
+      else { const u = clamp((t - RIDE.turn - RIDE.lower - RIDE.lands) / walk); x = mix(by.x, launch.x, u); z = mix(by.z, launch.z, u); y = ground; facing = turned(toDeer, Math.atan2(launch.x - by.x, launch.z - by.z), 0.6 * ease(u * 1.3)); sits = 0; lean = 0.12 * (1 - ease(u * 2)); arms = out = 0; walking = u < 1; }
     }
     const on = mode === 'on', side = on ? sways.x : bank * sits; steed.rider.x = x; steed.rider.y = y; steed.rider.z = z; steed.rider.facing = facing;
     if (on) steed.from.y = y;
     game.carry({ x, z, facing }); me.walking = walking; me.drawn = 0; me.empty = true;
-    // Their legs hang down on both sides. In the leap they pull them up.
-    const foot = (s: number) => [s * (4.6 * sits + 0.6 * tuck), 5.4 * sits + 4.5 * tuck * (1 - sits), (8 + 1.4 * r * cos(TAU * (p - 0.5))) * sits - 3 * tuck * (1 - sits), s * 0.3 * sits] as const;
+    const foot = (s: number) => [s * (4.6 * sits - 0.4 * hangs), 5.4 * sits + (s === steed.side ? 4.6 : 1.4) * kick * (1 - sits) - 0.8 * hangs * (1 - sits), (8 + 1.4 * r * cos(TAU * (p - 0.5))) * sits - (s === steed.side ? 2.6 : 1.2) * hangs * (1 - sits), s * 0.3 * sits] as const;
+    // Their right hand stays where it holds on to its back, wherever they are: up over their head at first, and beside them at the end.
+    let grasp: { to: readonly [number, number, number]; much: number } | undefined;
+    if (grips > 0) { const h = placed('body', steed.side * 0.17, 1.2, -0.1 - steed.side * 0.37, grip), dx = h.x - x, dz = h.z - z; grasp = { to: [(dx * cos(facing) - dz * sin(facing)) / UNIT, (h.y - y) / UNIT, (dx * sin(facing) + dz * cos(facing)) / UNIT], much: grips }; }
     me.pose = { afloat: true, lift: y, drop, turn: facing, lean, bend: 0.07 * r * sits, twist: on ? 0.04 * w * cos(TAU * p) + clamp(steed.turns, -2, 2) * 0.05 : 0, arms: [{ up: arms, out }, { up: arms, out }],
-      more: { side, x: 0, z: 0, give: give * (on ? 1 : 0) + squash, head: [on ? clamp(steed.turns, -3, 3) * 0.09 : 0, -lean * 0.7, -side * 0.6], free: { yaw: 0, elev: 0, far: 1, much: 0 }, feet: [foot(-1), foot(1)] } };
-    holds += ((on || (mode === 'up' && t > steed.walk + RIDE.crouch + RIDE.leap * 0.72) ? 1 : 0) - holds) * (1 - exp(-dt * 16)); holds = max(holds, 1e-3);
+      more: { side, x: 0, z: 0, give: give * (on ? 1 : 0) + squash, head: [on ? clamp(steed.turns, -3, 3) * 0.09 : 0, -lean * 0.7, -side * 0.6], free: { yaw: 0, elev: 0, far: 1, much: 0 }, feet: [foot(-1), foot(1)], ...(grasp && { holds: grasp }) } };
+    holds += ((on || (mode === 'up' && t > steed.walk + RIDE.reach + RIDE.pull + RIDE.over * 0.6) ? 1 : 0) - holds) * (1 - exp(-dt * 16)); holds = max(holds, 1e-3);
     const c = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean, facing, side, 'YXZ')).setPosition(x, y, z);
     hand.forEach((h, i) => { const a = -(1.75 - out * 0.25) * arms, Y = -9 * (1 + out * 0.4), Z = 3.4; h.set((i ? 1 : -1) * 5.4 * UNIT, (21 + Y * cos(a) - Z * sin(a)) * UNIT, (0.8 + Y * sin(a) + Z * cos(a)) * UNIT).applyMatrix4(c); });
   }
@@ -171,7 +184,7 @@ function live(game: Game): Scene {
     owed = min(40, owed + dt * MANY / 1.75 * mix(0.55, 1, clamp(quick * 1.4)));
     for (; owed >= 1; owed--) {
       let pick = random(), f = 0; while (f < FROM.length - 1 && pick > FROM[f]!.much) pick -= FROM[f++]!.much;
-      const from = FROM[f]!, all = spots[f]!, q = puffs[next = (next + 1) % MANY]!, a = random() * TAU, o = from.out * (0.4 + random() * 0.6), size = 0.75 + random() * 0.6; skinned(all[(random() * all.length) | 0]!, spot);
+      const from = FROM[f]!, all = spots[f]!, q = puffs[next = (next + 1) % MANY]!, a = random() * TAU, o = from.out * (0.4 + random() * 0.6), size = 0.75 + random() * 0.6; if (from.name === 'tail') tails.spot(spot, random); else skinned(all[(random() * all.length) | 0]!, spot);
       // Spread along the way of this picture, so that it never comes off in lumps.
       const k = random() * dt; q.x = spot.x - vx * k + sin(a) * 0.04; q.y = max(steed.ground + 0.06, spot.y + (random() - 0.4) * 0.05); q.z = spot.z - vz * k + cos(a) * 0.04;
       q.from.set(q.x, q.y, q.z); const keeps = 0.42 + random() * 0.2; q.vx = vx * keeps + sin(a) * o; q.vz = vz * keeps + cos(a) * o; q.vy = from.up * (0.6 + random() * 0.8); q.age = 0; q.lasts = from.lasts * (0.65 + random() * 0.7) * mix(1, 0.86, quick); q.a = from.size[0] * size; q.b = from.size[1] * size * (1 + quick * 0.5); q.thick = from.thick * (0.7 + random() * 0.5) * 1.25; q.turn = random() * TAU; q.spin = (random() - 0.5) * 1.3; q.seed = random(); q.lilac = random() * (from.name === 'tail' || from.name === 'antlers' ? 1 : 0.5);
@@ -195,7 +208,7 @@ function live(game: Game): Scene {
       const dt = min(0.05, max(0.001, elapsed / 1000)), t = now / 1000;
       if (!steed.placed) { if (__TRY__) Object.assign(globalThis, { steed, land: game.land }); // for trying it from a script
         const { x, z } = game.position; if (!game.me) return; for (const [dx, dz] of [[1.95, -0.9], [2, 0.7], [1, -1.95], [-2.6, -1.4], [-1.4, 2.8], [3.6, 0]] as const) if (!steed.placed && game.land.isFree(x + dx, z + dz, 0.6)) steed.put(x + dx, z + dz); if (!steed.placed) steed.put(x + 1.5, z); }
-      uT.value = t % 1000; steed.update(game, dt); run(t, dt); ride(dt); reins(); mist(t, dt); uLow.value = steed.ground;
+      uT.value = t % 1000; steed.update(game, dt); run(t, dt); tails.frame(steed.tail, uBones.value[id('tail1')]!, t, dt, steed.ground, clamp(fast)); ride(dt); reins(); mist(t, dt); uLow.value = steed.ground;
       walkers.forEach((o, i) => { const k = i ? -0.45 : 0.45; o.x = steed.x + sin(steed.facing) * k; o.z = steed.z + cos(steed.facing) * k; });
     },
   };

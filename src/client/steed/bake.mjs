@@ -8,13 +8,14 @@ export const BONES = [
   ['tail1', 1, [0, 1.1, -0.72]], ['tail2', 6, [0, 1.2, -0.98]], ['tail3', 7, [0, 1.16, -1.25]],
   ...S2.flatMap((s, i) => [[`arm${i}`, 2, [s * 0.15, 0.96, 0.4]], [`knee${i}`, 9 + i * 3, [s * 0.165, 0.56, 0.43]], [`toe${i}`, 10 + i * 3, [s * 0.165, 0.2, 0.41]]]),
   ...S2.flatMap((s, i) => [[`thigh${i}`, 1, [s * 0.16, 1.0, -0.48]], [`hock${i}`, 15 + i * 3, [s * 0.2, 0.72, -0.4]], [`heel${i}`, 16 + i * 3, [s * 0.19, 0.46, -0.62]]]),
+  ...S2.map((s, i) => [`ear${i}`, 5, [s * 0.14, 2.0, 0.78]]), ...S2.map((s, i) => [`lobe${i}`, 21 + i, [s * 0.36, 1.88, 0.73]]),
 ];
 const id = n => BONES.findIndex(b => b[0] === n);
 const parts = [];
 /** pts, radii, how soft it flows into the rest, and the bones along it: [how far along, bone]. */
-const tube = (pts, radii, bones, { n = 10, k = 0.08, flat = null } = {}) => {
+const tube = (pts, radii, bones, { n = 10, k = 0.08, flat = null, face = null } = {}) => {
   n = Math.round(n * 1.8); const c = new THREE.CatmullRomCurve3(pts.map(p => V(...p))), P = Array.from({ length: n + 1 }, (_, i) => c.getPoint(i / n)), R = Array.from({ length: n + 1 }, (_, i) => { const t = i / n * (radii.length - 1), j = Math.min(radii.length - 2, Math.floor(t)), u = t - j; return radii[j] + (radii[j + 1] - radii[j]) * u * u * (3 - 2 * u); });
-  const side = flat && P.slice(1).map((p, i) => V(0, 1, 0).cross(p.clone().sub(P[i])).normalize().add(V(0, flat[0], 0)).normalize()), mid = P.reduce((a, p) => a.add(p), V(0, 0, 0)).divideScalar(n + 1), far = Math.max(...P.map((p, i) => p.distanceTo(mid) + R[i] * (flat ? flat[1] : 1)));
+  const side = flat && P.slice(1).map((p, i) => face ? V(...face).projectOnPlane(p.clone().sub(P[i]).normalize()).normalize() : V(0, 1, 0).cross(p.clone().sub(P[i])).normalize().add(V(0, flat[0], 0)).normalize()), mid = P.reduce((a, p) => a.add(p), V(0, 0, 0)).divideScalar(n + 1), far = Math.max(...P.map((p, i) => p.distanceTo(mid) + R[i] * (flat ? flat[1] : 1)));
   parts.push({ k, mid, far, bones, d(p) { let best = 1e9, at = 0; for (let i = 0; i < n; i++) { const a = P[i], e = b.copy(P[i + 1]).sub(a), q = w.copy(p).sub(a), h = Math.max(0, Math.min(1, q.dot(e) / e.lengthSq())); q.addScaledVector(e, -h); if (side) q.addScaledVector(side[i], -q.dot(side[i]) * (1 - 1 / flat[1])); const t = q.length() - R[i] - (R[i + 1] - R[i]) * h; if (t < best) { best = t; at = (i + h) / n; } } this.at = at; return best; } });
 };
 const b = V(0, 0, 0), w = V(0, 0, 0);
@@ -27,14 +28,15 @@ tube([[0, 1.05, 0.62], [0, 0.88, 0.76], [0, 0.72, 0.74]], [0.13, 0.08, 0.004], [
 tube([[0, 1.62, 0.6], [0, 1.52, 0.42], [0, 1.6, 0.26]], [0.09, 0.055, 0.004], [[0, 'nape']], { n: 6, k: 0.1 }); tube([[0, 1.38, 0.46], [0, 1.27, 0.3], [0, 1.36, 0.16]], [0.09, 0.05, 0.004], [[0, 'neck']], { n: 6, k: 0.1 });
 S2.forEach((s, i) => {
   const H = [[0, 'head']];
-  tube([[s * 0.12, 1.95, 0.82], [s * 0.27, 2.0, 0.76], [s * 0.42, 1.94, 0.72]], [0.035, 0.05, 0.004], H, { n: 7, k: 0.05, flat: [0.6, 1.9] });
+  // Long soft ears that hang down beside the face.
+  tube([[s * 0.09, 1.95, 0.8], [s * 0.23, 1.99, 0.76], [s * 0.36, 1.88, 0.73], [s * 0.43, 1.66, 0.75], [s * 0.45, 1.42, 0.8]], [0.034, 0.036, 0.042, 0.042, 0.012], [[0.04, 'head'], [0.24, `ear${i}`], [0.45, `ear${i}`], [0.7, `lobe${i}`]], { n: 10, k: 0.04, flat: [0, 3], face: [s * 0.75, 0, -0.65] });
   tube([[s * 0.07, 1.97, 0.82], [s * 0.17, 2.14, 0.72], [s * 0.36, 2.3, 0.62], [s * 0.44, 2.54, 0.62], [s * 0.34, 2.78, 0.7], [s * 0.38, 2.95, 0.66]], [0.056, 0.054, 0.052, 0.046, 0.034, 0.003], H, { n: 14, k: 0.05 });
   tube([[s * 0.17, 2.13, 0.72], [s * 0.2, 2.27, 0.84], [s * 0.15, 2.42, 0.9]], [0.048, 0.038, 0.003], H, { n: 6, k: 0.06 }); tube([[s * 0.35, 2.29, 0.62], [s * 0.54, 2.38, 0.56], [s * 0.6, 2.58, 0.52]], [0.048, 0.038, 0.003], H, { n: 7, k: 0.06 }); tube([[s * 0.43, 2.53, 0.62], [s * 0.57, 2.66, 0.62], [s * 0.57, 2.84, 0.58]], [0.042, 0.032, 0.003], H, { n: 6, k: 0.06 });
   tube([[s * 0.15, 0.96, 0.4], [s * 0.165, 0.56, 0.43], [s * 0.165, 0.2, 0.41], [s * 0.165, 0.03, 0.45]], [0.155, 0.085, 0.064, 0.058], [[0.1, 'chest'], [0.2, `arm${i}`], [0.34, `arm${i}`], [0.46, `knee${i}`], [0.68, `knee${i}`], [0.82, `toe${i}`]], { n: 9, k: 0.1 });
   tube([[s * 0.16, 0.98, -0.48], [s * 0.2, 0.72, -0.4], [s * 0.19, 0.46, -0.62], [s * 0.19, 0.22, -0.58], [s * 0.19, 0.03, -0.5]], [0.21, 0.125, 0.074, 0.06, 0.058], [[0.05, 'hips'], [0.16, `thigh${i}`], [0.24, `thigh${i}`], [0.38, `hock${i}`], [0.48, `hock${i}`], [0.62, `heel${i}`]], { n: 9, k: 0.1 });
-  tube([[s * 0.1, 1.12, -0.7], [s * 0.14, 1.26, -0.95], [s * 0.05, 1.2, -1.2], [s * 0.16, 1.36 + s * 0.08, -1.42]], [0.09, 0.075, 0.05, 0.003], [[0, 'hips'], [0.25, 'tail1'], [0.55, 'tail2'], [0.85, 'tail3']], { n: 9, k: 0.1 });
 });
-tube([[0, 1.12, -0.7], [0, 1.2, -1.0], [0, 1.05, -1.3], [0, 1.14, -1.6]], [0.12, 0.1, 0.06, 0.003], [[0, 'hips'], [0.25, 'tail1'], [0.55, 'tail2'], [0.85, 'tail3']], { n: 9, k: 0.1 });
+// Only the root of its tail: tails.ts has the rest.
+tube([[0, 1.1, -0.68], [0, 1.19, -0.84], [0, 1.24, -0.95]], [0.12, 0.085, 0.02], [[0, 'hips'], [0.5, 'tail1']], { n: 6, k: 0.1 });
 
 const smin = (a, c, k) => { const h = Math.max(k - Math.abs(a - c), 0) / k; return Math.min(a, c) - h * h * k * 0.25; };
 const field = p => { let d = 1; for (const q of parts) { if (p.distanceTo(q.mid) - q.far > d + q.k) continue; d = smin(d, q.d(p), q.k); } return d; };

@@ -8,7 +8,7 @@ const { PI, sin, cos, min, max, abs, exp, hypot, atan2 } = Math;
 export const clamp = (v: number, a = 0, b = 1) => min(b, max(a, v)), ease = (t: number) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export const wrap = (a: number) => a - 2 * PI * Math.round(a / (2 * PI));
 /** Tiles and seconds. fast: at a gallop. */
-export const RIDE = { fast: 8.1, gains: 6, slows: 8, near: 2.3, crouch: 0.15, leap: 0.56, off: 0.5, lands: 0.22, beside: 0.8, /** Backwards. */ back: 2.1 } as const;
+export const RIDE = { fast: 8.1, gains: 6, slows: 8, near: 2.3, /** Getting on: the right arm reaches for its back, pulls them up along its side, and they swing over. */ reach: 0.34, pull: 0.62, over: 0.44, /** Getting off: they turn on its back, let themselves down by the same arm, and land. */ turn: 0.42, lower: 0.62, lands: 0.26, beside: 0.8, /** How far from its middle they are when they hang at its side. */ side: 0.5, /** Backwards. */ back: 2.1 } as const;
 /** Something that swings back to 0, or to wherever `to` is. */
 export class Spring { v = 0; constructor(public x: number, readonly firm: number, readonly calm: number) {}
   go(to: number, dt: number) { for (let n = Math.ceil(dt / 0.008), h = dt / n; n > 0; n--) { this.v += ((to - this.x) * this.firm * this.firm - 2 * this.calm * this.firm * this.v) * h; this.x += this.v * h; } return this.x; } }
@@ -62,7 +62,7 @@ class Steed {
   readonly seat = { x: 0, y: 1.2, z: 0 };
   /** Where whoever rides it is, how high, and how they are turned. */
   readonly rider = { x: 0, y: 0, z: 0, facing: 0 };
-  from = { x: 0, y: 0, z: 0, facing: 0 }; launch = { x: 0, z: 0 }; walk = 0.1; side = 1; leaving = false;
+  from = { x: 0, y: 0, z: 0, facing: 0 }; launch = { x: 0, z: 0 }; walk = 0.1; side = 1; leaving = false; /** Which of its tails it has, see tails.ts. */ tail = 0;
   private way = { dx: 0, dz: 0, at: -1e9 };
   private told = 0;
 
@@ -123,19 +123,19 @@ class Steed {
   }
   /** Whether only rocks that are small enough to leap over are in the way right ahead. Then it takes off. */
   private looksOver(land: Game['land']) {
-    const s = sin(this.facing), c = cos(this.facing), free = (d: number) => plain(land, this.x + s * d, this.z + c * d), reach = 0.5 + this.speed * 0.11;
+    const s = sin(this.facing), c = cos(this.facing), free = (d: number) => plain(land, this.x + s * d, this.z + c * d), reach = 0.95 + this.speed * 0.17;
     let near = 0.1; while (near <= reach && free(near)) near += 0.1;
     if (near > reach) return false;
     let far = near; for (; far < near + 3; far += 0.1) { if (!passable(land, this.x + s * far, this.z + c * far)) return false; if (free(far) && free(far + 0.2) && free(far + 0.4)) break; }
     if (far >= near + 3) return false;
-    // It comes down a little behind them if there is room.
-    while (far < near + 3 && far - near < 2.3 && free(far + 0.5)) far += 0.1;
+    // It comes down well behind them if there is room.
+    const glides = 0.45 + this.speed * 0.11; for (let more = 0; more < glides && free(far + 0.5); more += 0.1) far += 0.1;
     let tallest = 0.3; for (let d = near; d < far; d += 0.4) tallest = max(tallest, lifts(land, this.x + s * d, this.z + c * d));
-    const pace = max(this.speed, 4.4); this.jump = { x: this.x, z: this.z, tx: this.x + s * far, tz: this.z + c * far, high: 0.6 + far * 0.1 + 0.6 * tallest, takes: max(0.5, far / pace), u: 0 }; this.speed = max(this.speed, far / this.jump.takes * 0.9); this.dip.v -= 0.35; return true;
+    const pace = max(this.speed * 0.9, 4.2); this.jump = { x: this.x, z: this.z, tx: this.x + s * far, tz: this.z + c * far, high: 0.42 + min(far, 5) * 0.12 + 0.5 * tallest, takes: max(0.5, far / pace), u: 0 }; this.speed = max(this.speed, far / this.jump.takes * 0.9); this.dip.v -= 0.6; return true;
   }
   private leap(dt: number) {
-    const j = this.jump!; j.u = min(1, j.u + dt / j.takes); this.x = mix(j.x, j.tx, j.u); this.z = mix(j.z, j.tz, j.u); this.high = j.high * 4 * j.u * (1 - j.u); this.turns *= exp(-dt * 8);
-    if (j.u >= 1) { this.jump = null; this.high = 0; this.dip.v = -0.85; this.stride = 0.5; }
+    const j = this.jump!; j.u = min(1, j.u + dt / j.takes); this.x = mix(j.x, j.tx, j.u); this.z = mix(j.z, j.tz, j.u); /* Up quickly, a long glide, and down. */ this.high = j.high * (1 - Math.pow(abs(2 * j.u - 1), 2.4)); this.turns *= exp(-dt * 8);
+    if (j.u >= 1) { this.jump = null; this.high = 0; this.dip.v = -0.95; this.stride = 0.5; }
   }
   private finish(game: Game, dt: number) {
     // Over low stones it rises a little ahead of them, so that its feet never go through.
@@ -148,8 +148,8 @@ class Steed {
     this.dip.go(0, dt);
     if (this.leaving && this.mode === 'on' && this.speed < 0.7 && !this.jump) this.hopOff(game);
     if (this.mode === 'free') return;
-    if (this.mode === 'up' && this.t >= this.walk + RIDE.crouch + RIDE.leap) { this.mode = 'on'; this.t = 0; this.dip.v = -1.15; }
-    if (this.mode === 'down' && this.t >= RIDE.off + RIDE.lands) { this.mode = 'free'; this.t = 0; this.tell(true); }
+    if (this.mode === 'up' && this.t >= this.walk + RIDE.reach + RIDE.pull + RIDE.over) { this.mode = 'on'; this.t = 0; this.dip.v = -0.6; }
+    if (this.mode === 'down' && this.t >= RIDE.turn + RIDE.lower + RIDE.lands + this.walk) { this.mode = 'free'; this.t = 0; this.tell(true); }
     this.tell();
   }
   private hopOff(game: Game) {
@@ -157,7 +157,7 @@ class Steed {
     this.side = side; this.launch = at;
     // Among stones, the nearest place where a person can stand.
     find: if (!game.land.isFree(at.x, at.z)) for (let far = 1; far < 4; far += 0.3) for (let i = 0; i < 16; i++) { const x = this.x + sin(i * PI / 8) * far, z = this.z + cos(i * PI / 8) * far; if (game.land.isFree(x, z)) { this.launch = { x, z }; break find; } }
-    this.from = { x: this.rider.x, y: this.rider.y, z: this.rider.z, facing: this.facing }; this.mode = 'down'; this.t = 0; this.leaving = false; this.dip.v = -0.7;
+    this.from = { x: this.rider.x, y: this.rider.y, z: this.rider.z, facing: this.facing }; this.mode = 'down'; this.t = 0; this.leaving = false; this.dip.v = -0.3; const by = this.beside(side, RIDE.side); this.walk = max(0.22, hypot(this.launch.x - by.x, this.launch.z - by.z) / 2.4);
   }
   /** The rules of the page have to know where you are, too. */
   private tell(now = false) { const t = performance.now(); if (!now && t - this.told < 400) return; this.told = t; (globalThis as unknown as { goTo?(x: number, z: number): void }).goTo?.(this.mode === 'free' ? this.launch.x : this.x, this.mode === 'free' ? this.launch.z : this.z); }
