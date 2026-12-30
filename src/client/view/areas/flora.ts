@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { AREAS, type AreaId } from '../../../rules/areas-map';
 import { chance, noise, type Wild } from '../../../rules/forest';
 import { STYLE, type PlantKind } from '../forest/style';
+import { PRETTIER } from '../prettier';
 
 type Plant = readonly [kind: PlantKind, color: number];
 const patch = (x: number, z: number, wide: number, salt: number) => noise(x / wide + 50, z / wide + 50, salt);
@@ -37,7 +38,7 @@ const GROWS: Record<AreaId, (x: number, z: number, roll: number, shore: number) 
   },
   flowers: (x, z, roll) => drifts(x, z, roll, 0.74) ?? (patch(x, z, 2.6, 6) > 0.57 && roll < 0.3 ? ['fern', 0] : patch(x, z, 2.2, 40) < 0.27 && roll < 0.3 ? ['broad', 0] : null),
   brook: (x, z, roll, shore) => {
-    if (z > BESIDE) return amongBoulders(x, z, roll, shore);
+    if (PRETTIER.brook && z > BESIDE) return amongBoulders(x, z, roll, shore);
     const n = patch(x, z, 2.6, 12), m = patch(x, z, 2.2, 40);
     if (shore < 1.4 && n > 0.6 && roll < 0.3) return ['iris', 0];
     return m > 0.5 && roll < 0.3 ? ['fern', 0] : m < 0.24 && roll < 0.4 ? ['wild', 0] : n < 0.24 && roll < 0.3 ? ['broad', 0] : null;

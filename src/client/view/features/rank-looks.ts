@@ -164,7 +164,8 @@ export function dressFor(kind: ImpKind, rank: number, all: readonly Spots[]) {
   if (rank) all.forEach((spots, n) => { for (const id of grown) grow(kind, id, spots, n); });
 }
 function grow(kind: ImpKind, id: TierId | ExtraId, spots: Spots, n: number) {
-  const own = OWN[kind], step = TIER_IDS.indexOf(id as TierId), grows = !own ? LOOKS[id].grows : step > 0 ? (g: Growth) => own(g, step, n) : undefined, key = `${kind}.${id}.${n}`, had = made.get(key);
+  // The old Woolgather, which the lab still shows, hasn't the parts that its newer ranks grow on, so it grows what every kind can.
+  const old = kind === 'fleecer' && !spots.own, own = old ? undefined : OWN[kind], step = TIER_IDS.indexOf(id as TierId), grows = !own ? LOOKS[id].grows : step > 0 ? (g: Growth) => own(g, step, n) : undefined, key = `${kind}${old ? '-old' : ''}.${id}.${n}`, had = made.get(key);
   if (!grows) return;
   const g = new Growth(spots, !!had);
   grows(g);

@@ -1,5 +1,6 @@
 // What the elements of patches put on enemies: a look on the body that takes more of it with each stack (client/pack/worn.ts), flames that grow as wind stokes them, and what a hit sets off there.
 // The rules are in rules/features/stacks.ts. The effects are those of client/pack/, drawn by elements.ts beside this.
+import { buildsNow } from '../../builds';
 import * as THREE from 'three';
 import { ELEMENTALS, mixed } from '../../../rules/elementals';
 import { isWinding, kindOf } from '../../../rules/features/kinds';
@@ -82,6 +83,8 @@ const POOL = tuned('shadow_patch', 'Dark pool under whoever takes more', { least
 const HOLDS = { every: 380, lasts: 420, from: 0.45, far: 1.15, boss: 2.1, seldom: 1000, air: 0.9, things: 0.35 };
 /** How far shadow takes the body of whoever takes more. Nobody else wears any: their stacks only show in the symbol over their head. */
 const WRAP = tuned('shadow_patch', 'Shadow on whoever takes more', { least: 0.4, most: 1.2 }, { least: ['How far it takes the body with few stacks', 0, 1.35], most: ['How far when full', 0, 1.35] });
+/** The same for an enemy in a region of shadow, before anybody hits it. */
+const REGION = 0.85;
 const MOST_POOLS = 24;
 /** One flat square for each. aPool: how full they are, how much of it is there, and a number of its own. */
 function pools() {
@@ -215,16 +218,18 @@ class StackScene implements Scene {
       this.burn(one, now); this.hold(one, now, imp);
       if (!wears.has(id)) wears.set(id, { has: ELEMENT_IDS.map(() => 0), stoked: 0, x: 0, y: 0, z: 0, tall: id ? Math.min(1.7, Math.max(0.75, one.body.at().y * 2.1)) : BODY.tall });
     }
+    // In a region of shadow its enemies wear some of it from the start (features/builds.ts).
+    for (const id of buildsNow.dark) { const imp = this.fight.imps.get(id); if (imp && !wears.has(id)) wears.set(id, { has: ELEMENT_IDS.map(() => 0), stoked: 0, x: 0, y: 0, z: 0, tall: Math.min(1.7, Math.max(0.75, BODY.tall * (kindOf(imp).power?.size ?? 1))) }); }
     for (const [id, own] of wears) {
       const one = this.on.get(id), { x, z } = (id ? this.fight.imps.get(id) : this.fight.boss) ?? own, ease = 1 - Math.exp(-Math.min(100, elapsedMs) / BODY.comes);
       own.x = x; own.z = z; own.y = this.game.land.beyond(x, z) ? aboveYou(x, z) : 0;
       ELEMENT_IDS.forEach((e, i) => {
-        const marks = !!ELEMENTALS[e].hold.marks, h = marks && !one?.bonus ? undefined : one?.has.find(h => h.element === e), to = h ? (marks ? WRAP.least + (WRAP.most - WRAP.least) * Math.min(1, h.many / h.most) : Math.min(1.35, h.many / fullOf(e))) * Math.min(1, Math.max(0, h.until - now) / BODY.goes) + BODY.pulse * Math.max(0, 1 - (now - h.came) / BODY.beats) : 0;
+        const marks = !!ELEMENTALS[e].hold.marks, h = marks && !one?.bonus ? undefined : one?.has.find(h => h.element === e), asked = h ? (marks ? WRAP.least + (WRAP.most - WRAP.least) * Math.min(1, h.many / h.most) : Math.min(1.35, h.many / fullOf(e))) * Math.min(1, Math.max(0, h.until - now) / BODY.goes) + BODY.pulse * Math.max(0, 1 - (now - h.came) / BODY.beats) : 0, to = marks && buildsNow.dark.has(id) ? Math.max(REGION, asked) : asked;
         own.has[i]! += (to - own.has[i]!) * ease;
       });
       const [fire, wind] = (['fire', 'wind'] as const).map(e => one?.has.find(h => h.element === e)?.many ?? 0) as [number, number];
       own.stoked += (mixed(fire, wind) - own.stoked) * ease;
-      if (!one && own.has.every(n => n < 0.01)) wears.delete(id);
+      if (!one && !(buildsNow.dark.has(id) && this.fight.imps.has(id)) && own.has.every(n => n < 0.01)) wears.delete(id);
     }
     this.shine(now); this.pool(now, elapsedMs);
   }

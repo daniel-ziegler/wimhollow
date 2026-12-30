@@ -7,11 +7,12 @@ import { tube } from '../model';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import { cutOf, IMPS, SECOND, THIRD } from '../../../rules/features/kinds/lighter';
 import { kindOf } from '../../../rules/features/kinds';
+import { wayDone } from './closer-strip';
 import type { Strip } from './figures';
+import { CLOSERS } from '../../../rules/features/kinds/closers';
 import { ROCK } from '../../../rules/features/nets';
-import { reactsOf } from '../../../rules/features/reacts';
 import { hump } from './beast';
-import { springOf, whiteAt } from './reacts';
+import { reactsFor, springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { ball, even, eye, onEgg, petal, piece, softBrow, spot } from '../face';
 import { dark } from '../ink';
@@ -71,7 +72,7 @@ const crescent = () => {
   return new THREE.ShapeGeometry(s).rotateX(Math.PI / 2);
 };
 /** Where its blade is, by how far a slash is along: turned back and up on its right, and across to its left. The second goes the other way. */
-const HELD = { swing: 0.75, raise: -0.35, turn: 0 }, RIGHT = { swing: -0.75, raise: -0.85, turn: -0.65 }, LEFT = { swing: 2.35, raise: -0.3, turn: 0.75 }, OUT = { swing: 0.1, raise: -0.1, turn: -0.7 };
+const HELD = { swing: 0.75, raise: -0.35, turn: 0 }, RIGHT = { swing: -0.75, raise: -0.85, turn: -0.65 }, LEFT = { swing: 2.35, raise: -0.3, turn: 0.75 }, OUT = { swing: 0.1, raise: -0.1, turn: -0.7 }, OVER = { swing: -0.3, raise: -0.5, turn: -0.25 }, CHOPPED = { swing: 1.25, raise: 0.35, turn: 0.35 };
 type Hold = typeof HELD;
 /** How far out the crescent is, in the model's units. */
 const STREAK = 1.55 / UNIT;
@@ -190,9 +191,10 @@ export class ImpFigure {
   get hand() { return !this.snare ? null : { on: this.throws ? this.net! : this.rock!, held: this.net!.visible || this.rock!.visible }; }
   /** Whether the net is what it throws, or threw last. */
   private throws = false;
+  private leapt = false; private landed = -1e9;
   /** The poses follow the prototype, state by state. Heights are in the model's units. */
   pose(imp: SeenImp, now: number, seconds: number) {
-    const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), sp = Math.min(1, imp.speed / IMP.speed);
+    const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsFor(imp), sp = Math.min(1, imp.speed / IMP.speed);
     // Your own punch shows at once, and the server's answer follows.
     const state = sinceHit < 0.25 && imp.state !== 'dead' && imp.state !== 'slash' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
     let tall = 1, y = 0, pitch = 0, roll = 0, turn = 0, flare = 0, hurl: number | null = null, aside = 0.42, reach = 1, arms = 0, armX = 0, hot = 0, spin = 0, walk = 0, lifts = 0, held: Hold = HELD;
@@ -233,6 +235,15 @@ export class ImpFigure {
         hurl = mix(mix(LETS_GO, 2.5, q), 2.2, rest); reach = 1.5 - 0.5 * q; pitch = mix(0.28, 0.62, q) * (1 - 0.6 * rest); turn = mix(0.3, 0.75, q) * (1 - rest); y = Math.sin(clamp(imp.t / 200) * Math.PI) * 3; arms = 0.7; flare = -0.25 * (1 - rest); break;
       }
       if (this.snare) { const q = out3(clamp(imp.t / 180)); pitch = 0.55 * q; arms = 1.1; armX = -1.3 * q; flare = -0.2; break; } { const q = clamp(imp.t / IMP.pounce); y = Math.sin(q * Math.PI) * 13; tall = 1.1; pitch = 0.75 - 0.4 * q; arms = 1.3; armX = -1.1; flare = -0.35; hot = 0.2; break; }
+      // For whoever shoots at it: it sinks down like a cat, wriggles more and more with its blade high behind it, and freezes. Then it flies at them stretched out, and chops down as it lands.
+      case 'crouch': {
+        const C = CLOSERS.imp, q = clamp(imp.t / C.wind), e = out3(Math.min(1, q * 1.8)), last = imp.t > C.wind - C.lock;
+        held = between(HELD, OVER, e); tall = 1 - 0.34 * e - (last ? 0.08 : 0); pitch = -0.12 * e; roll = last ? 0 : Math.sin(t * 30) * 0.13 * e * q; turn = last ? 0 : Math.sin(t * 30 + 1) * 0.12 * e * q; flare = e * 0.55 + (last ? 0.45 : 0); arms = 1.25 * e; armX = 0.2 * e; hot = last ? 0.6 : 0.32 * e * (0.55 + 0.45 * Math.sin(t * 26)); break;
+      }
+      case 'spring': {
+        const q = wayDone(imp), chop = smooth(clamp((q - 0.62) / 0.3)), off = 1 - smooth(clamp(q / 0.25));
+        held = between(OVER, CHOPPED, chop); y = Math.sin(Math.min(1, q * 1.02) * Math.PI) * 34 + 3; tall = 1.34 - 0.12 * off - 0.2 * chop; pitch = mix(0.4, -0.05, q) + 0.75 * chop; arms = 1.5 - 0.6 * chop; armX = 0.7 - 1.7 * chop; flare = -0.45; hot = 0.35; break;
+      }
       // The second slash comes out of the first: it draws back a little further on the other side.
       case 'peek': { const e = out3(clamp(imp.t / 220)), last = imp.t > IMPS.again - IMPS.lock; held = imp.form === THIRD ? between(OUT, RIGHT, e) : between(LEFT, { ...LEFT, swing: LEFT.swing + 0.35, raise: -0.8, turn: LEFT.turn + 0.2 }, e); walk = sp; y = Math.abs(Math.sin(this.stride)) * 3 * sp; tall = 1 - 0.1 * e; flare = e * 0.7 + (last ? 0.4 : 0); arms = 0.5; hot = last ? 0.5 : 0.2 * e; break; }
       case 'slash': { const second = imp.form === SECOND, q = out3(clamp(imp.t / 140)), hop = clamp(imp.t / IMPS.cut); held = second ? between(LEFT, OUT, q) : between(RIGHT, LEFT, q); y = Math.sin(hop * Math.PI) * 4; tall = 1 + 0.08 * (1 - hop); pitch = 0.3 * q; flare = -0.25; arms = 0.9; hot = 0.15 * (1 - hop); break; }
@@ -241,10 +252,14 @@ export class ImpFigure {
       case 'dead': { const q = clamp(imp.t / 220); y = Math.sin(q * 1.6) * 14 * reacts.fling; pitch = -0.9 * q; spin = q * 5 * reacts.fling; tall = 1 + q * 0.15; arms = 1.4; flare = 0.8; break; }
       case 'sprout': { const q = clamp(imp.t / IMP.sprout), u = (q - 0.45) / 0.55 - 1, e = q < 0.45 ? 0.32 * out3(q / 0.45) : 0.32 + 0.68 * (1 + 2.4 * u ** 3 + 1.4 * u ** 2); y = -30 * (1 - e); roll = q < 0.55 ? Math.sin(time * 40) * 0.05 : 0; flare = q < 0.5 ? -0.35 : 0.3 * (1 - q); arms = 1 - q; break; }
     }
+    // It comes down hard after its leap.
+    if (imp.state === 'spring') this.leapt = true; else if (this.leapt) { this.leapt = false; this.landed = now; }
+    const since = now - this.landed;
+    if (since < 300) tall *= 1 - 0.45 * Math.exp(-since / 90) * Math.cos(since / 45);
     if (this.rock) { this.rock.visible = state === 'snarl'; if (state === 'snarl') this.throws = false; else if (state === 'wind') this.throws = true; }
     if (this.net) { this.net.visible = state === 'wind'; this.bundle!.visible = state === 'idle' || state === 'chase' || state === 'hurt' || state === 'sprout'; }
     // A hit squashes it for a moment, and nudges it before the server's push arrives.
-    const squash = springOf(imp.kind, sinceHit, 0.42), nudge = 0.24 * reacts.jerk * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
+    const squash = springOf(imp, sinceHit, 0.42), nudge = 0.24 * reacts.jerk * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
     // It trembles while the hit holds the picture.
     const shiver = sinceHit < 0.1 ? Math.sin(now * 0.11) * 0.05 * reacts.jerk : 0;
     tall *= 1 + squash;
@@ -265,17 +280,22 @@ export class ImpFigure {
     if (this.streak) {
       turn += held.turn; this.body.rotation.y = turn;
       this.arms[1]!.rotation.set(0, held.swing, held.raise);
-      const q = state === 'slash' ? clamp((imp.t - 30) / 190) : 1, way = imp.form === SECOND ? -1 : 1;
+      const q = state === 'slash' ? clamp((imp.t - 30) / 190) : state === 'spring' ? clamp((wayDone(imp) - 0.62) / 0.38) : 1, way = imp.form === SECOND ? -1 : 1;
       this.streak.visible = q > 0 && q < 1; this.streak.material.opacity = 0.9 * (1 - q ** 3);
+      this.streak.position.y = 13 + (state === 'spring' ? y * 0.75 : 0);
+      // It leaps with its blade far out.
+      this.arms[1]!.scale.setScalar(state === 'spring' || state === 'crouch' ? 1.35 : 1);
       this.streak.rotation.set(0, way * mix(-0.7, 0.2, out3(q)), way * 0.12); this.streak.scale.set(way * STREAK, STREAK, STREAK);
     }
     const w = Math.sin(this.stride) * walk, air = y > 1 ? y * 0.8 : 0, under = state === 'sprout' ? y : 0;
     this.feet[0]!.position.set(4.4, Math.max(0, w) * 3 + air + under, w * 5); this.feet[1]!.position.set(-4.4, Math.max(0, -w) * 3 + air + under, -w * 5);
+    // Feet first, like a bird of prey.
+    if (state === 'spring') { const q = wayDone(imp), out = Math.sin(clamp(q * 1.3) * Math.PI / 2) * (1 - clamp((q - 0.8) / 0.2)); this.feet.forEach((f, i) => { f.position.y += 3 * out; f.position.z = 9 * out; f.position.x = (i ? -1 : 1) * (4.4 + 2.2 * out); f.rotation.x = -0.9 * out; }); } else for (const f of this.feet) f.rotation.x = 0;
     // Also when it is too mad to stop, or those hits would seem to do nothing.
     const sore = state === 'hurt' || state === 'dead' || sinceHit < 0.25 || !!imp.wince;
-    const angry = !sore && (state === 'wind' || state === 'pounce' || state === 'peek' || state === 'slash' || state === 'snarl' || state === 'snap');
+    const angry = !sore && (state === 'wind' || state === 'pounce' || state === 'peek' || state === 'slash' || state === 'snarl' || state === 'snap' || state === 'crouch' || state === 'spring');
     this.ouch.visible = sore; this.angry.visible = angry; this.calm.visible = !sore && !angry;
-    const blink = whiteAt(imp.kind, sinceHit);
+    const blink = whiteAt(imp, now);
     this.flash.color.set(blink > hot ? COLORS.golds[3] : COLORS.corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
     this.flash.visible = this.flash.opacity > 0.01;
   }

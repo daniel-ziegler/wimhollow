@@ -3,7 +3,7 @@ import type { FightSounds } from './combat-sounds';
 
 /** One beat of the heart, as it sounds (combat-sounds.ts). */
 export interface Beat {
-  /** From 0 to 1. */
+  /** 1 is as loud as the single heartbeat from before there were stages. */
   loud: number;
   /** Seconds from its first thump to its second. */
   apart: number;
@@ -18,13 +18,13 @@ export interface Stage extends Beat {
   /** How strong the glow is between two beats, and at its strongest. */
   rests: number; glows: number;
 }
-/** From the calmest to the last. Each is about a quarter faster than the one before, which people can tell apart without looking. The first two are quiet, because someone may stay there for a while. */
+/** From the calmest to the last. Each is about a quarter faster than the one before, which people can tell apart without looking. The first two are the softest, because someone may stay there for a while, but still clearly heard and seen: at less than half the strength of the last one they were too weak. */
 export const STAGES: readonly Stage[] = [
-  { from: 0.2, every: 1500, loud: 0.4, apart: 0.27, high: 1, rests: 0.16, glows: 0.34 },
-  { from: 0.15, every: 1200, loud: 0.52, apart: 0.24, high: 1.03, rests: 0.27, glows: 0.5 },
-  { from: 0.1, every: 950, loud: 0.68, apart: 0.21, high: 1.07, rests: 0.39, glows: 0.67 },
-  { from: 0.06, every: 750, loud: 0.84, apart: 0.18, high: 1.12, rests: 0.52, glows: 0.84 },
-  { from: 0.03, every: 580, loud: 1, apart: 0.15, high: 1.18, rests: 0.66, glows: 1 },
+  { from: 0.2, every: 1400, loud: 0.68, apart: 0.26, high: 1, rests: 0.3, glows: 0.56 },
+  { from: 0.15, every: 1120, loud: 0.82, apart: 0.23, high: 1.03, rests: 0.41, glows: 0.7 },
+  { from: 0.1, every: 890, loud: 0.98, apart: 0.2, high: 1.07, rests: 0.52, glows: 0.82 },
+  { from: 0.06, every: 710, loud: 1.16, apart: 0.175, high: 1.12, rests: 0.63, glows: 0.92 },
+  { from: 0.03, every: 560, loud: 1.36, apart: 0.15, high: 1.18, rests: 0.74, glows: 1 },
 ];
 /** So much more than where a stage begins it takes to get back to the calmer one, as a share of the greatest health, so that it doesn't jump to and fro at a border. Above the first stage it stops at once. */
 const BACK = 0.01;

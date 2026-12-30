@@ -1,4 +1,5 @@
 // Cooking at a fire: a small panel under a close view of the pot, and the recipe book, which fills up as people find mixes that work.
+import { hands } from '../../hands';
 import { pieHint, secretText, BOOK, CARD_MS, cookbook, cookSign, foundText, howToCook, LADLE_PICTURE, knowsDish, mixOf, roseText, sortBar, sortClick, sortedDishes, whereDish, whereToFind, xpText } from '../cooking-page';
 import { linesOfFood } from '../item-effects';
 import { TRY } from '../../address';
@@ -21,7 +22,6 @@ import { star } from '../leaves';
 import { moments } from '../moments';
 import { picture } from '../pictures';
 import type { StartScreen } from './screen';
-import { hands } from '../../hands';
 import './cooking.css';
 
 const CROSS = '<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"><path d="m9 9 30 30M39 9 9 39"/></svg>';

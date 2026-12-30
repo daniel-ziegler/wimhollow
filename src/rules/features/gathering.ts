@@ -1,4 +1,5 @@
 // Items lying in the world. Branches, stones and whatever else nobody can grow come back after a while. What people can plant is gone for good.
+import { campCircles } from '../camps-land';
 import { smallRuinsOn } from '../small-ruins';
 import { CAVE_ROOM } from '../cave';
 import type { Adventure } from '../adventure';
@@ -106,7 +107,7 @@ export const gardensOn = (land: Land) => gardensLaid(land).map(aroundGarden);
 /** Also out of the brambles, and off the path between them. */
 export const keepOut = ({ land }: Pick<Adventure, 'land'>) => [...gardensOn(land), ...bramblesOn(land).map(b => ({ x: b.x, z: b.z, radius: 0.6 })), ...['first', 'pen'].flatMap(gate => trailFrom(land.map, gate)).map(({ x, z }) => ({ x, z, radius: 1.5 }))];
 /** With gear: also away from the cairns, the ruin, the boss, and whatever else lies around. */
-export const closedWithGear = (a: Adventure) => [...keepOut(a), ...smallRuinsOn(a.land.map).map(({ x, z, wide }) => ({ x, z, radius: wide })), ...[...a.things.values()].flatMap(({ kind, x, z }) => { const radius = kind === 'cairns' ? CAIRNS_REACH : kind === 'ruin' ? 6 : kind === 'bramble' ? 0 : 0.6; return radius ? [{ x, z, radius }] : []; }), ...[a.land.map.boss, a.land.map.arena].flatMap(b => (b ? [{ x: b.x, z: b.z, radius: b.radius + 1 }] : []))];
+export const closedWithGear = (a: Adventure) => [...keepOut(a), ...smallRuinsOn(a.land.map).map(({ x, z, wide }) => ({ x, z, radius: wide })), ...campCircles(a.land.map), ...[...a.things.values()].flatMap(({ kind, x, z }) => { const radius = kind === 'cairns' ? CAIRNS_REACH : kind === 'ruin' ? 6 : kind === 'bramble' ? 0 : 0.6; return radius ? [{ x, z, radius }] : []; }), ...[a.land.map.boss, a.land.map.arena].flatMap(b => (b ? [{ x: b.x, z: b.z, radius: b.radius + 1 }] : []))];
 const firstChest = (adventure: Adventure) => adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand');
 /** In a world saved before the first chest moved, the seeds still lie round its old place. */
 function seedsLeftBehind(adventure: Adventure) {

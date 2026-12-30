@@ -11,7 +11,7 @@ import { bossPage } from '../cooking';
 import { gainXp } from '../levels';
 import { ONLY_NEAR, onlyOf } from '../one-attack';
 import { ITEMS, type Items, type ItemId, type RecipeId } from '../../items';
-import { aboutPart, crowdAt, crowdNow, goOn, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './alike';
+import { aboutPart, crowdAt, crowdNow, goOn, GUARD, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via } from './alike';
 import { ahead, isIn, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
 import { far, round } from '../../numbers';
 
@@ -27,7 +27,7 @@ const ITEMS_ONLY = 'items';
 export const missedNote = (kind: BossKind, key: string) => `boss:missed:${kind}:${key}`;
 /** In seconds, tiles and health. */
 export const BOSS = {
-  /** Each further person near adds 80% of its health. It shrinks again once they have been away for `gone`. Its attacks stay the same for any number. */
+  /** Each further person near adds 80% of its health. That is less than one more person does, so friends always make it faster, as Tobias wants. It shrinks again once they have been away for `gone`. Its attacks stay the same for any number. */
   group: { more: 0.8, gone: 30 },
   armor: 1, stunnedArmor: -1,
   /** Its stagger bar for each person. After `waits` without a blow it goes down, a full one in `lasts`. When it is full, the boss is stunned. */
@@ -57,7 +57,7 @@ type Told =
   | { t: 'mark'; id: number; mark: Mark; lands: number; turns: boolean; look: string }
   /** Marks that nothing comes of any more. */
   | { t: 'off'; ids: number[] }
-  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far: boolean; /** How much health it took, and whether that came on top of a blow, such as a burn. */ did?: number; extra?: boolean }
+  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far: boolean; /** How much damage it did, also more than was left, and whether that came on top of a blow, such as a burn. */ did?: number; extra?: boolean }
   /** Something of its own happened. */
   | { t: 'did'; what: string; x: number; z: number; way?: number; long?: number }
   | { t: 'beaten'; x: number; z: number }
@@ -144,10 +144,12 @@ export abstract class Boss {
     this.flight = { from: { x: this.x, z: this.z }, to: ahead(this, way, Math.max(0, gap)), up: this.now, lands: this.now + long };
     return this.flight.to;
   }
+  /** How much of the way of a jump is done, by how much of its time is. */
+  protected glide(t: number) { return t; }
   private soar() {
     if (!this.flight) return;
-    const { from, to, up, lands } = this.flight, t = Math.min(1, (this.now - up) / (lands - up));
-    this.x = from.x + (to.x - from.x) * t; this.z = from.z + (to.z - from.z) * t;
+    const { from, to, up, lands } = this.flight, t = Math.min(1, (this.now - up) / (lands - up)), gone = this.glide(t);
+    this.x = from.x + (to.x - from.x) * gone; this.z = from.z + (to.z - from.z) * gone;
     if (t >= 1) this.flight = null;
   }
   /** Somebody else, if there is anybody, for the next of several blows. A taunt holds it. */
@@ -161,13 +163,20 @@ export abstract class Boss {
   /** From 1 down to 0. */
   protected get left() { return this.health / this.full; }
   protected get weak() { return this.health * 2 <= this.full; }
-  get full() { return healthFor(this.alone, this.crowd, BOSS.group.more); }
+  get full() { return Math.round(healthFor(this.alone, this.crowd, BOSS.group.more) * this.firm); }
+  /** How much more health it has for how strong the people here are. 1 is as usual. */
+  private firm = 1;
+  protected firmFor(_here: readonly Player[]): number { return 1; }
   get stunned() { return this.stuns.has(this.act); }
+  /** Whether this is its harder fight, and whether it has the armor of that right now. See GUARD. */
+  protected get harder(): boolean { return false; }
+  protected get guarded(): boolean { return this.harder; }
+  protected get lies() { return this.harder ? GUARD.stunned : BOSS.stunned; }
   protected get people() { return [...this.adventure.players.values()].filter(p => !isDown(this.adventure, p) && !this.passes(p)); }
   /** Whether someone only walks past. It leaves them alone, and doesn't grow stronger for them. */
   protected passes(_p: Player): boolean { return false; }
-  /** The places that are about to hurt, for helpers, and for how many seconds they have been there. */
-  get dangers(): { mark: Mark; since: number }[] { return this.warned.map(w => ({ mark: this.placed(w), since: seconds(w.since) })); }
+  /** The places that are about to hurt, for helpers, for how many seconds they have been there, and in how many they hurt. */
+  get dangers(): { mark: Mark; since: number; left: number }[] { return this.warned.map(w => ({ mark: this.placed(w), since: seconds(w.since), left: seconds(w.left) })); }
 
   protected begin(act: string) { this.act = act; this.age = 0; this.flight = null; this.begins(act); }
   protected tell(news: Told, to?: Player) { this.adventure.news('bosses', { ...news, kind: this.kind } as unknown as Note, to); }
@@ -259,13 +268,17 @@ export abstract class Boss {
     const words = this.words.get(p);
     if (words) { this.words.delete(p); this.adventure.say(p, words); }
   }
-  private near(within: number) { return crowdAt([...this.adventure.players.values()].filter(p => !this.passes(p)), this, within); }
+  private get here() { return [...this.adventure.players.values()].filter(p => !this.passes(p)); }
+  private near(within: number) { return crowdAt(this.here, this, within); }
   /** Someone joined the fight or left it: it keeps the share of health and of its bar that it had. */
   private fit() {
     const { crowd, fewer } = crowdNow(this, this.near(BOSS.sees), Math.max(1, this.near(BOSS.chase.loses)), BOSS.group.gone);
     this.fewer = fewer;
-    if (crowd === this.crowd) return;
+    // Taking patches off in the middle of a fight doesn't make it weaker, but someone who comes or goes counts anew.
+    const now = this.firmFor(this.here.filter(p => far(p, this) < BOSS.chase.loses)), firm = crowd === this.crowd ? Math.max(now, this.firm) : now;
+    if (crowd === this.crowd && firm === this.firm) return;
     const share = this.health / this.full;
+    this.firm = firm;
     this.stagger = this.stagger * crowd / this.crowd; this.crowd = crowd; this.health = round(share * this.full);
   }
 
@@ -295,10 +308,10 @@ export abstract class Boss {
   /** A blow of `by`. */
   protected suffer(by: number, damage: number, stagger: number, thrown: boolean) {
     // Its armor takes nothing off what comes without a stagger, such as a burn.
-    const { stunned } = this, stopped = Math.min(damage, stunned ? BOSS.stunnedArmor : stagger ? BOSS.armor : 0), full = this.bar * this.crowd, had = this.health;
+    const { stunned } = this, stopped = Math.min(damage, stunned ? BOSS.stunnedArmor : stagger ? BOSS.armor + (this.guarded ? damage * GUARD.stops : 0) : 0), full = this.bar * this.crowd;
     this.health = Math.max(0, round(this.health - damage + stopped));
     if (!stunned) this.stagger = Math.min(full, this.stagger + stagger);
-    this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by, big: stunned, blocked: stopped * 2 >= damage, far: thrown, did: round(had - this.health), ...(thrown && !stagger && { extra: true }) });
+    this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by, big: stunned, blocked: stopped * 2 >= damage, far: thrown, did: round(damage - stopped), ...(thrown && !stagger && { extra: true }) });
     if (this.health === 0) {
       this.call(true); this.ends(); this.begin('beaten');
       this.adventure.remember(backAt(this.kind), this.adventure.now + BOSS.home.returns * 60_000);
@@ -334,7 +347,7 @@ export abstract class Boss {
   private wake() {
     const share = this.keeps === null ? 1 : Math.max(this.keeps, this.left);
     this.wakes();
-    this.crowd = Math.max(1, this.near(BOSS.sees)); this.health = round(share * this.full); this.stagger = 0; this.fewer = 0; this.bored = 0; this.last = ''; this.hitBy.clear(); this.leavers.clear();
+    this.crowd = Math.max(1, this.near(BOSS.sees)); this.firm = this.firmFor(this.here.filter(p => far(p, this) < BOSS.chase.loses)); this.health = round(share * this.full); this.stagger = 0; this.fewer = 0; this.bored = 0; this.last = ''; this.hitBy.clear(); this.leavers.clear();
     this.begin('rise');
   }
   /** For trying it: awake without what usually wakes it. */
@@ -351,7 +364,7 @@ export abstract class Boss {
     if (act === 'home') { if (this.people.some(p => far(p, this) < this.wakesWithin && this.opens(p) && !isChatting(this.adventure, p))) this.wake(); return; }
     if (act === 'beaten') { this.goodbye(now); return; }
     if (act === 'rise') { const [p] = this.people; if (p) this.face(wayTo(this, p), 0.1); if (now >= BOSS.rise) { this.begin('wait'); this.rest = steps(0.7); } return; }
-    if (this.stunned) { if (now >= BOSS.stunned) { this.stagger = 0; this.done(0); } return; }
+    if (this.stunned) { if (now >= this.lies) { this.stagger = 0; this.done(0); } return; }
     if (act !== 'wait' && act !== 'walk') { this.run(now); return; }
 
     const near = this.people.filter(p => far(p, this) < BOSS.chase.loses && far(p, this.home) < BOSS.chase.reach + 3).sort((p, q) => far(p, this) - far(q, this)), who = this.minds(near) ?? near[0];
@@ -412,6 +425,6 @@ export abstract class Boss {
 
   share(to?: Player) {
     this.tell({ t: 'boss', x: round(this.x), z: round(this.z), facing: round(this.facing), act: this.act, age: round(this.now), health: this.health, full: this.full,
-      stagger: round(this.stunned ? Math.max(0, 1 - this.now / BOSS.stunned) : this.stagger / (this.bar * this.crowd)), stunned: this.stunned, more: { ...this.more(), air: this.flight && [round(this.flight.up), round(this.flight.lands)] } }, to);
+      stagger: round(this.stunned ? Math.max(0, 1 - this.now / this.lies) : this.stagger / (this.bar * this.crowd)), stunned: this.stunned, more: { ...this.more(), air: this.flight && [round(this.flight.up), round(this.flight.lands)] } }, to);
   }
 }

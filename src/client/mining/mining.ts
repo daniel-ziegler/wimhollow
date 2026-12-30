@@ -247,6 +247,8 @@ export class Mining implements Scene {
   /** Beside the rock you are mining, a press anywhere close to it goes on with that. */
   engaged(ground: { x: number; z: number }) { const rock = this.here(); return rock && this.now - Math.max(this.mine.touched, this.stroke) < 3500 && Math.hypot(ground.x - rock.x, ground.z - rock.z) < 3.4 ? rock : null; }
   /** Whether people swing, hold or are on their way, so that nothing else is asked of them. */
+  /** Whether people are at it, also between two blows, so that nothing big should come up in front of them. */
+  get working() { return this.busy || this.now - this.mine.touched < 2500; }
   get busy() { return this.isDown || this.going !== null || this.mine.blow !== null || this.now - this.mine.touched < 900; }
   /** The closest rock to mine, and how far it is. */
   get closest(): { rock: Rock; far: number } | null {
@@ -452,6 +454,7 @@ export class Mining implements Scene {
   // ---- every picture ----
   frame(now: number, elapsed: number, near?: Near) {
     this.now = now; this.seen.frame(now, elapsed); this.list();
+    if (this.busy) this.links?.panel.untell();
     const seconds = Math.max(0, Math.min(elapsed, 100)) / 1000, me = this.me;
     let any = this.flying.length + this.drops.length > 0 || this.shown !== null || this.miners.size > 1;
     if (this.known !== hasGround()) { this.known = hasGround(); for (const r of this.rocks.values()) { r.y = heightAt(r.x, r.z); r.at.position.y = r.y; r.at.updateMatrixWorld(true); } this.moved = true; }

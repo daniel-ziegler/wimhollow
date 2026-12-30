@@ -14,7 +14,7 @@ export const AIM = '<i class="goal" role="img" aria-label="One of your goals" ti
 /** The headings, in their order. */
 export const SHELVES = { weapon: 'Weapons', worn: 'Boots and pendants', tool: 'Tools', place: 'Things to place', charm: 'Patches: charms', connector: 'Patches: connectors', heart: 'Patches: hearts', rest: 'Other things' } as const;
 export type Shelf = keyof typeof SHELVES;
-function shelfOf(id: RecipeId): Shelf {
+export function shelfOf(id: RecipeId): Shelf {
   const item = RECIPES[id].makes, { group, use } = itemInfo(item), wear = wearOf(item);
   if (wear) return wear === 'weapon' ? 'weapon' : 'worn';
   if (isPatch(item)) { const piece = pieceOf(item)!; return piece.charm ? 'charm' : piece.health ? 'heart' : 'connector'; }
