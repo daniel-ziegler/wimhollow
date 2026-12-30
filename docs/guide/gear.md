@@ -122,7 +122,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
 - What people wear lies on the board itself and never in a pocket. Charms and hearts lie in pockets, except for the Buckle. Connectors lie beside the pockets, like gear. Any other piece that needs no pocket only has to say `free: true` in `PIECES`: where it fits, that it costs no pocket and the words for a wrong square follow from that. `isPatch` and `item-class.ts` count only connectors among those as patches, so a new one needs a word there too.
 - Putting a weapon on the board wears it, and wearing one puts it on the board. `gear.ts` still says what is worn.
 - R or the scroll wheel turns a piece, and F turns over one that has `over`: in hand, or what the mouse points at.
-- Nobody changes their board or their gear until 6 seconds after their last blow (`inFight` in `features/patchwork.ts`).
+- Nobody changes their board or their gear while they are in combat (`fighting.md`).
 - `buildOf` gives the same object until something changes, so it is fine to ask at every step.
 
 - **Patches lie between pieces.** Most charms join the piece behind them with the piece in front (`sewn` in `PIECES`), and most have a cost, so that where something lies is a choice:

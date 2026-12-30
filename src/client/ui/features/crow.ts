@@ -75,7 +75,7 @@ export const crow: StartScreen = app => {
     const { classList } = document.body;
     if (visitor.wants) {
       if (visitor.at && !talksUntil) talksUntil = now + TALKS;
-      if (talksUntil && (now > talksUntil || fightOf(game).fighting(now))) { visitor.leaves = true; talksUntil = 0; app.pin(says, null); return; }
+      if (talksUntil && (now > talksUntil || fightOf(game).inCombat)) { visitor.leaves = true; talksUntil = 0; app.pin(says, null); return; }
       app.pin(says, talksUntil && visitor.at ? { ...visitor.at, y: visitor.at.y + 0.75 } : null);
       return;
     }
