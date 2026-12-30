@@ -323,8 +323,9 @@ export class Fight {
   interrupt(now: number): boolean {
     const { you } = this.game, last = this.swings.get(you);
     if (!last || this.isDown || this.flurry || last.move >= WEAPONS[last.weapon].moves.length || !this.busy(you, now)) return false;
-    const { finale = 0, move, weapon } = last, { contact, charges } = moveIn(weapon, move, last.finale, last.flows), kin = kinOf(weapon), blade = bladeOf(weapon, move);
-    const lands = weapon === 'bloom_staff' ? STAFF.pulses.at(-1)!.at : kin === 'willow_bow' || weapon === 'cloud_staff' ? contact : charges ? contact + (blade ? Math.min(0, sweepTime(blade, this.arcOf(last)).from) : 0) : 0;
+    const { finale = 0, move, weapon } = last, { contact, charges } = moveIn(weapon, move, last.finale, last.flows), blade = bladeOf(weapon, move);
+    // Quick cuts are decided as they land too, so they can still be stopped until then.
+    const lands = weapon === 'bloom_staff' ? STAFF.pulses.at(-1)!.at : contact + (charges && blade ? Math.min(0, sweepTime(blade, this.arcOf(last)).from) : 0);
     if (msOf(last, now) >= lands) return false;
     this.cutShort(you, now); this.game.stopPull();
     this.rests = this.again = now; this.pairs = false;

@@ -31,7 +31,7 @@ import { backIn, gearSlots, slotFor, toolSlots } from './gear';
 import { dashOf } from '../../dash';
 import { spiritOf } from '../../spirit';
 import { isSeed, SEED_POCKETS, takesSpace } from '../../../rules/items';
-import type { Energy } from '../../../rules/spirit';
+import { RELEASES, type Energy } from '../../../rules/spirit';
 import { fightOf } from '../../fight';
 import { goesOver, hasPlaceFor, needsPlanter } from '../../placing';
 import { wand } from '../../building';
@@ -83,7 +83,7 @@ const SETTLES_MS = 3000, FLIES_MS = 520;
 const DASH_CALL = '<span class="call dash-call"><span class="keys">Hold <kbd>Space</kbd> to Dash</span><span class="fingers">Tap Dash to dash</span></span>';
 /** The sign over someone's first pendant of each kind, until they let its energy go. */
 const energyCall = (words: string) => `<span class="call dash-call energy-call"><span>${words}</span></span>`;
-const ENERGY_CALLS: Record<Energy, string> = { yellow: energyCall('Press <kbd>Shift</kbd> to Rush'), blue: energyCall('Press <kbd>Shift</kbd>, then right click') };
+const ENERGY_CALLS: Record<Energy, string> = { yellow: energyCall('Press <kbd>Shift</kbd> to Rush'), get blue() { return energyCall(RELEASES.blue.fires >= 0.5 ? 'Press <kbd>Shift</kbd> to Surge' : 'Press <kbd>Shift</kbd>, then right click'); } };
 /** The same for fingers, beside the pendant's round button. */
 const ENERGY_TAPS: Record<Energy, () => string> = { yellow: () => 'Tap to Rush', blue: () => `Tap this, then the one ${matchMedia('(max-width: 660px)').matches ? 'above' : 'beside it'}` };
 /** How near an angry enemy hides the sign over something to put down, in tiles, and how often to look whether it should show, in milliseconds. */
